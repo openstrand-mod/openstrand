@@ -545,9 +545,11 @@ namespace mod_runtime {
                         row+=std::string(ok?"delivered ":"not delivered ")+std::to_string(std::min<uint32_t>(*v,500))+" to the story catcher"+(g->catcherCopy()&&g->catcherCopy()->asleep()?" (an asleep copy)":"");
                     }
                     else if(l.understood&&l.kind==ds::broadcast::StoryBossTitan){
-                        // Not the titan: a hit with no attacker made his notify handler (DSCatcherTitanComponent::OnMsgDsNotify) read
-                        // a null entity, and the game hung (live 2026-12-17, replay 289, on a visitor's asleep copy).
-                        row+="refused: the titan's notify handler needs an attacker (a hit with none faulted live); use storybosshit";
+                        const auto part=std::find_if(l.parts.begin(),l.parts.end(),[](const auto& p){return p.titanDamage!=0;});
+                        const auto amount=std::min<uint32_t>(*v,500);
+                        const bool ok=cache.available&&!cache.gated&&part!=l.parts.end()&&g->titanStrike(*part,anchorNow().entity,float(amount),false);
+                        row+=std::string(ok?"delivered ":"not delivered ")+std::to_string(amount)+" to the BT Titan"
+                            +(g->catcherCopy()&&g->catcherCopy()->asleep()?" (an asleep copy)":"");
                     }
                     else if(l.understood&&l.kind==ds::broadcast::StoryBossWhale){
                         // The whale's own part (not a hunter it called; a visitor's asleep copy included): the same hit.

@@ -856,6 +856,71 @@ struct TitanWorld {
     }
     storyboss::Local local(){return storyboss::readLocal(sampler,Base,{10,3,10},0,true,false,true,ui::bit(15),true,true);}
 };
+static void titanArena(){
+    using namespace titanfight;
+    CHECK(fresh(1500,0)&&!fresh(1501,0)&&!fresh(0,1));
+    Stream stream;stream.select(1,2,true,false,100);
+    CHECK(stream.native({1,2,3},true,150));
+    Frame sent;stream.collect(sent,200);CHECK(sent.requests.size()==1&&sent.requests[0].flag);
+    Frame expired;stream.collect(expired,1700);CHECK(expired.requests.empty());
+    stream.last=8;stream.select(2,3,false,true,2000);CHECK(stream.last==0);
+    CHECK(!stream.native({},false,2050)&&stream.native({},false,2500));
+    stream.collect(expired,2010);CHECK(expired.requests.empty());
+    Frame f;f.start={{1,2,3},25,4};f.target={{-10,20,30},50,9};f.blend=.5f;f.level=17;
+    f.hunters=true;f.requests={{7,{2,3,4},true},{8,{-2,5,7},false}};
+    storyboss::State state;state.kind=bc::StoryBossTitan;state.lives={75};state.arena=f;
+    auto bytes=storyboss::encode(state);auto d=storyboss::decodeState(bytes);
+    CHECK(d&&d->arena&&d->arena->target.centre==f.target.centre&&d->arena->requests.size()==2);
+    for(size_t n=0;n<bytes.size();++n)CHECK(!storyboss::decodeState({bytes.begin(),bytes.begin()+n}));
+    auto bad=bytes;bad.back()=2;CHECK(!storyboss::decodeState(bad));
+    bad=bytes;bad[2]=bc::StoryBossWhale;CHECK(!storyboss::decodeState(bad));
+    auto invalid=f;invalid.level=std::numeric_limits<float>::infinity();CHECK(!valid(invalid));
+    invalid=f;invalid.requests[1].seq=7;CHECK(!valid(invalid));
+    invalid=f;invalid.hunters=false;CHECK(!valid(invalid));
+    TitanWorld w;uint32_t last=0;unsigned spawns=0,writes=0;
+    auto write=[&](uint64_t offset,const void* data,size_t n){
+        ++writes;
+        for(size_t i=0;i<n;++i)w.put(TitanWorld::Manager+offset+i,static_cast<const uint8_t*>(data)[i]);
+    };
+    auto spawn=[&](const Request& r){++spawns;CHECK(r.flag==(r.seq==7));};
+    CHECK(!follow(f,{3000,0,0},last,write,spawn)&&!writes&&!last);
+    CHECK(follow(f,{},last,write,spawn)&&follow(f,{},last,write,spawn)&&spawns==2&&last==8);
+    Frame back;CHECK(read(w.sampler,TitanWorld::Manager,back)&&back.level==17&&back.blend==.5f
+        &&back.start.centre==f.start.centre&&back.target.radius==50&&back.target.height==9);
+    const uint64_t e=TitanWorld::Entity,porter=e+0x10000,model=e+0x20000,table=model+0x1000;
+    w.put(porter,TitanWorld::Base+game::DSPlayerEntity::Vtable);
+    w.put(porter+game::Entity::ActorId,0x2323u);w.put(e+0xb8,model);w.put(model+0x58,3);w.put(model+0x60,table);
+    w.put(table+0xec,0u);w.put(table+0x1ec,0x100u);w.put(table+0x1d0,uint64_t(0));
+    CHECK(!hitPart(w.sampler,e,porter,0x2323));
+    w.put(table+0x2ec,0x100u);w.put(table+0x2d0,model+0x3000);w.put(model+0x3000,model+0x4000);w.put(model+0x40a8,model+0x5000);
+    CHECK(hitPart(w.sampler,e,porter,0x2323)==2&&!hitPart(w.sampler,e,porter,0x2324)&&!hitPart(w.sampler,e,0,0));
+    w.put(porter+game::Entity::ActorId,0u);CHECK(hitPart(w.sampler,e,porter,0)==2);
+    w.put(porter,uint64_t(0));CHECK(!hitPart(w.sampler,e,porter,0));
+    {TitanWorld extra;
+     auto rec=TitanWorld::Records+0x110;
+     extra.put(TitanWorld::Manager+0x88,2);
+     for(size_t i=0;i<0x110;++i)extra.bytes[rec+i]=0;
+     extra.put(rec,porter+0x20);extra.put(rec+0x20,78u);
+     extra.put(porter+0x90,1);extra.put(porter+0x98,table);extra.put(table,model);
+     extra.put(model,TitanWorld::Base+game::DSCatcherBaseComponent::Vtable);
+     extra.put(model+0x48,porter);extra.put(model+0x58,78u);extra.put(model+0x138,100.f);extra.put(model+0x13c,100.f);
+     auto l=extra.local();CHECK(l.parts.size()==1&&l.parts[0].titanEntity==e);}
+    for(bool enabled:{true,false}){
+        Sim sim;storyboss::Settings settings;settings.mirror=settings.hits=enabled;settings.finish=false;
+        auto& a=sim.add(1,{2,0,0},settings);auto& b=sim.add(2,{40,0,0},settings);
+        int hits=0;auto api=a.game.api([&]{return sim.now;});
+        api.titanHit=[&](const storyboss::Part&,float loss){++hits;a.game.hit(0,loss);return true;};
+        a.boss=std::make_unique<storyboss::StoryBoss>(settings,api,[](const std::string&){});
+        sim.run(1000);
+        for(auto* p:{&a,&b}){p->game.setBossPos({0,0,0});p->game.start(bc::StoryBossTitan,1);}
+        a.read=[&]{auto l=a.game.local(a.at);l.parts[0].titanDamage=1;l.arena=f;return l;};
+        sim.run(3000);CHECK(b.boss->joined()&&b.boss->ownerFrame().arena.has_value()==enabled);
+        b.game.hit(0,15);sim.run(3000);
+        CHECK(hits==int(enabled)&&a.game.writes==unsigned(!enabled)&&near(life(a),85)&&near(life(b),85));
+        b.game.hit(0,84.96f);sim.run(1500);
+        CHECK(hits==int(enabled)&&near(life(a),storyboss::Floor,.01f));
+    }
+}
 static void titanNativeHealth(){
     {TitanWorld w;auto l=w.local();
      CHECK(l.inBoss&&l.understood&&l.kind==bc::StoryBossTitan&&l.parts.size()==1&&l.hasBossPos&&std::fabs(l.bossDistance-10)<0.01);
@@ -1124,7 +1189,7 @@ int main(){
     placeWire();catcherOwnership();
     formats();whaleSharedFight();humanBossAndIsolation();replaysOptedIn();simultaneousMerge();
     handOffAndTakeover();mirrorRateAndThreshold();unknownRefused();startGrace();nativeReader();
-    humanNativeReaders();higgsActorHealth();titanNativeHealth();humanSharedNativeHealth();humanStartGrace();humanConfig();higgsPhases();misreadGrace();
+    humanNativeReaders();higgsActorHealth();titanArena();titanNativeHealth();humanSharedNativeHealth();humanStartGrace();humanConfig();higgsPhases();misreadGrace();
     mirrorWire();hitWire();relayedHits();lifeHeldByTheEngine();catcherFinish();humanDefeatInTheEnding();catchFeedConsumer();
     if(failures)return 1;
     std::puts("storyboss ok");return 0;

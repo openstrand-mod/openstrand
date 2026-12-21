@@ -1535,6 +1535,9 @@ class GroupBatch(unittest.TestCase):
             if args[:3] == ('cmd', 'puppet.cargo', 'bossstrike') and shape not in ('higgs', 'cliff') and fight['role'][slot] == 'visitor':
                 # the hematic finishing attack on the visitor's asleep copy: the game's own damage, reported and mirrored once
                 logs[slot] += 'BOSSMIRROR strike: delivered 500 to the BT Titan (an asleep copy)\n'
+                if shape == 'titan':
+                    for s in (0, 1): logs[s] += 'BOSSMIRROR titan part 2 porter 0 amount 500.000000 delivered\n'
+                    logs[owner] += 'STORYBOSS titan hit through the game for player 2\n' * (2 if duplicate else 1)
                 for s in (0, 1): life[s] -= 7 * (2 if duplicate else 1)
             if args[:3] == ('cmd', 'puppet.cargo', 'bossstrike') and shape in ('higgs', 'cliff') and fight['role'][slot] == 'visitor':
                 # mod/bossmirror_glue.cpp: the copy's applier catches the hit, the owner applies the pinned attack's life damage scaled for 2
@@ -1622,7 +1625,7 @@ class GroupBatch(unittest.TestCase):
         if mode == 'map': return report
         if shape in ('higgs', 'cliff'):   # the visitor's hit is the pinned attack's, relayed (bossstrike), not 15 points
             if not defeat: self.assertEqual([round(v, 3) for v in life], [round(60 - (505 / 1000 if shape == 'cliff' else 1190 / 6000) * 200 / 3, 3)] * 2)
-        else: self.assertEqual(life, [53.0, 53.0] if strike and shape != 'titan' else [45.0, 45.0])   # the titan is not struck
+        else: self.assertEqual(life, [53.0, 53.0] if strike else [45.0, 45.0])
         if mode == 'replay': return report
         self.assertEqual(report['chosen'], saves[boss_at])
         self.assertEqual(list(report['candidates']), list(saves[:boss_at + 1]))
@@ -1730,9 +1733,9 @@ class GroupBatch(unittest.TestCase):
         self.assertTrue(report['checks']['visitor_strike_delivered'] and report['checks']['hit_once_s0'])
         with self.assertRaises(AssertionError):   # a hit counted twice: the lives never agree on one lower value
             self.run_boss_scenario(mode='replay', replay=True, kind=111, shape='catcher', strike=True, duplicate=True)
-        # the titan is not struck (a hit with no attacker faulted his notify handler live): the writer, as without the option
+        # The titan needs a realized part and a porter on both sides.
         titan = self.run_boss_scenario(mode='replay', replay=True, kind=112, shape='titan', strike=True)
-        self.assertIn('skipped', titan['visitor_strike'])
+        self.assertTrue(titan['checks']['titan_owner_hit_once'] and titan['checks']['titan_attacker_s0'] and titan['checks']['titan_attacker_s1'])
         self.assertTrue(titan['checks']['hit_once_s0'] and titan['checks']['hit_once_s1'])
 
     def test_a_human_boss_is_fought_to_its_defeat_counted_in_both_games(self):

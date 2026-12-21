@@ -474,8 +474,38 @@ void catcherIdentity(){
     mem.put(entity+Entity::ActorId,actor+1);CHECK(!live());mem.put(entity+Entity::ActorId,actor);
     mem.deny(entity,8);CHECK(!live());
 }
+void titanDelivery(){
+    constexpr uint64_t base=0x140000000,porter=0x90000,entity=0x50000,comp=0x60000,state=0x70000;
+    constexpr uint64_t model=0x80000,table=model+0x1000,body=model+0x2000,vt=model+0x3000;
+    FakeNativeBoss world(mb::Kind::Cliff,0,entity,500);
+    world.put(porter,base+DSPlayerEntity::Vtable);world.put(porter+Entity::ActorId,0u);world.put(base+PorterActor::IdSlot,0u);
+    world.put(comp,base+DSCatcherTitanDamageComponent::Vtable);world.put(comp+EntityComponent::Owner,entity);
+    world.put(comp+storyboss::titan::State,state);world.put(state+storyboss::titan::Life,500.f);world.put(state+storyboss::titan::Full,2000.f);
+    world.put(entity+Entity::Model,model);world.put(model+0x58,2);world.put(model+0x60,table);
+    world.put(table+0x1ec,0x100u);world.put(table+0x1d0,body);world.put(body,vt);world.put(vt+0xa8,base+123);
+    world.put(entity+Entity::Position,75.0);
+    storyboss::Part p;p.titanEntity=entity;p.address=state+storyboss::titan::Life;p.titanDamage=comp;
+    da::Ops ops;
+    ops.read=[&](uint64_t a,void* out,size_t n){for(size_t i=0;i<n;++i)static_cast<uint8_t*>(out)[i]=world.get<uint8_t>(a+i);return true;};
+    ops.write=[&](uint64_t a,const void* in,size_t n){for(size_t i=0;i<n;++i)world.put(a+i,static_cast<const uint8_t*>(in)[i]);return true;};
+    discovery::Sampler s(ops.read,base);
+    unsigned hits=0,contexts=0;
+    ops.ctxCreate=[&](uint64_t owner,uint16_t attack){++contexts;CHECK(owner==porter&&attack==da::FinishAttack);return world.ctx;};
+    ops.ctxParams=[&](uint64_t){return world.params;};
+    ops.attackEntry=[&](uint16_t){return world.resource;};
+    ops.damageInfoInit=[](void*,uint64_t,float amount,const float*,float,uint32_t part){CHECK(near(amount,300)&&part==1);};
+    ops.onHitAddress=world.onHit;
+    ops.onHit=[&](uint64_t receiver,void* di){
+        ++hits;double x=0;std::memcpy(&x,static_cast<uint8_t*>(di)+DamageApply::DiPoint,8);
+        CHECK(receiver==entity+DamageApply::ReceiverOfEntity&&x==75);
+    };
+    ops.release=[](void*){};
+    auto strike=[&](float amount,bool percent){return mb::deliverTitan(s,ops,world.serial,p,porter,amount,percent,[](const std::string&){});};
+    CHECK(strike(15,true)&&strike(300,false)&&!strike(90,true));
+    world.put(table+0x1d0,uint64_t(0));CHECK(!strike(15,true)&&hits==2&&contexts==2);
+}
 int main(){
-    catcherIdentity();
+    titanDelivery();catcherIdentity();
     endToEndHumanScaling(mb::Kind::Cliff);
     endToEndHumanScaling(mb::Kind::Higgs);
     higgsSpecialAndPhase2Floor();

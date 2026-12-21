@@ -95,18 +95,32 @@ std::vector<uint8_t> encode(const State& s){
     const bool hasStagger=!s.stagger.empty();
     if(hasStagger&&s.stagger.size()!=s.lives.size())return b;
     if(s.mirror&&(!mirrorOk(*s.mirror)||(s.kind!=bc::StoryBossHiggs&&s.kind!=bc::StoryBossCliff)))return b;
+    if(s.arena&&(s.kind!=bc::StoryBossTitan||s.phase!=Phase::Running||!titanfight::valid(*s.arena)))return {};
     b.reserve(16+2*s.lives.size()*(hasStagger?2:1)+(s.mirror?MirrorBytes:0));
     b.push_back(StateFormat);
     b.push_back(uint8_t(s.phase));
     b.push_back(s.kind);
     b.push_back(uint8_t(s.lives.size()));
-    b.push_back(uint8_t((hasStagger?1u:0u)|(s.mirror?2u:0u)));
+    b.push_back(uint8_t((hasStagger?1u:0u)|(s.mirror?2u:0u)|(s.arena?4u:0u)));
     b.push_back(s.bossPhase);
     put(b,encodeDm(s.ownerDistance),2);
     put(b,s.handOffTo,8);
     for(float l:s.lives)put(b,uint16_t(std::lround(std::clamp(std::isfinite(l)?l:0.f,0.f,100.f)*100.f)),2);
     if(hasStagger)for(float g:s.stagger)put(b,uint16_t(std::lround(std::clamp(std::isfinite(g)?g:0.f,0.f,100.f)*100.f)),2);
     if(s.mirror)putMirror(b,*s.mirror);
+    if(s.arena){
+        auto& a=*s.arena;
+        for(auto& p:{a.start,a.target}){
+            for(double x:p.centre)put(b,uint32_t(cm(x)),4);
+            put(b,floatBits(p.radius),4);put(b,floatBits(p.height),4);
+        }
+        put(b,floatBits(a.blend),4);put(b,floatBits(a.level),4);
+        b.push_back(a.hunters);b.push_back(uint8_t(a.requests.size()));
+        for(auto& r:a.requests){
+            put(b,r.seq,4);for(double x:r.at)put(b,uint32_t(cm(x)),4);
+            b.push_back(r.flag);
+        }
+    }
     return b;
 }
 
@@ -114,11 +128,18 @@ std::optional<State> decodeState(const std::vector<uint8_t>& b){
     if(b.size()<16||b[0]!=StateFormat)return std::nullopt;
     if(b[1]<1||b[1]>3||!bc::storyBossFightKind(b[2]))return std::nullopt;
     const size_t n=b[3];if(n<1||n>MaxParts)return std::nullopt;
-    const uint8_t flags=b[4];if((flags&~3u)||b[5]>higgs::Phases)return std::nullopt;
+    const uint8_t flags=b[4];if((flags&~7u)||b[5]>higgs::Phases)return std::nullopt;
     const bool hasStagger=(flags&1u)!=0,hasMirror=(flags&2u)!=0;
     if(hasMirror&&b[2]!=bc::StoryBossHiggs&&b[2]!=bc::StoryBossCliff)return std::nullopt;
     const size_t expected=16+2*n*(hasStagger?2:1)+(hasMirror?MirrorBytes:0);
-    if(b.size()!=expected)return std::nullopt;
+    const bool arena=flags&4u;
+    if(arena){
+#ifndef MUTANT_STORYBOSS_TITAN_ARENA_KIND
+        if(b[2]!=bc::StoryBossTitan||b[1]!=uint8_t(Phase::Running))return {};
+#endif
+        if(b.size()<expected+50
+           ||b[expected+48]>1||b[expected+49]>titanfight::Limit||b.size()!=expected+50+17u*b[expected+49])return {};
+    }else if(b.size()!=expected)return {};
     State s;
     s.phase=Phase(b[1]);s.kind=b[2];s.bossPhase=b[5];
     s.ownerDistance=decodeDm(uint16_t(get(b.data()+6,2)));
@@ -141,6 +162,21 @@ std::optional<State> decodeState(const std::vector<uint8_t>& b){
         m.yaw=yawOf(uint16_t(get(b.data()+o+18,2)));
         for(unsigned k=0;k<3;++k)m.vel[k]=float(sget(b.data()+o+20+2*k,2))/100.f;
         s.mirror=m;
+    }
+    if(arena){
+        auto& a=s.arena.emplace();
+        auto word=[&]{o+=4;return uint32_t(get(b.data()+o-4,4));};
+        auto position=[&](auto& p){for(double& x:p)x=double(int32_t(word()))/100.;};
+        for(auto* p:{&a.start,&a.target}){
+            position(p->centre);p->radius=bitsFloat(word());p->height=bitsFloat(word());
+        }
+        a.blend=bitsFloat(word());a.level=bitsFloat(word());a.hunters=b[o++]!=0;
+        a.requests.resize(b[o++]);
+        for(auto& r:a.requests){
+            r.seq=word();position(r.at);if(b[o]>1)return {};
+            r.flag=b[o++]!=0;
+        }
+        if(!titanfight::valid(a))return {};
     }
     return s;
 }
@@ -311,6 +347,7 @@ void StoryBoss::postState(Phase phase,uint64_t handOffTo,const Local& l,bc::Clie
     }
     if(hasStagger)for(size_t i=0;i<parts_.size()&&i<MaxParts;++i)s.stagger.push_back(parts_[i].stagger);
     if(settings_.mirror&&l.mirror&&(kind_==bc::StoryBossHiggs||kind_==bc::StoryBossCliff))s.mirror=quantised(*l.mirror);
+    if(settings_.mirror&&kind_==bc::StoryBossTitan&&phase==Phase::Running)s.arena=l.arena;
     auto bytes=encode(s);
     if(!bytes.empty()&&client.postFight(bytes)){
         ++counters_.states;stateAt_=now;postedLives_=s.lives;
@@ -427,6 +464,7 @@ void StoryBoss::handleNews(const Local& l,bc::Client& client,uint64_t now){
         ++counters_.statesTaken;
         frame_.have=true;frame_.at=now;frame_.lifePercent=st->lives.empty()?-1.f:st->lives[0];frame_.bossPhase=st->bossPhase;
         frame_.defeated=st->phase==Phase::Defeated;
+        if(settings_.mirror)frame_.arena=st->arena;
         if(st->mirror)frame_.mirror=*st->mirror;else if(!placedKind(kind_))frame_.mirror=Mirror{};   // a catcher's, whale's or titan's place comes in its own message
         if(st->phase==Phase::HandOff){
             applyMirrored(*st,l,now,true);
@@ -484,6 +522,22 @@ void StoryBoss::handleReport(const bc::FightNews& n,const Local& l,uint64_t now)
         float next=std::max(was-due,Floor);
 #else
         float next=std::max(was-due,0.f);
+#endif
+        // A titan processes damage in its next update. Never write the same loss on delivery.
+#ifndef MUTANT_STORYBOSS_TITAN_HIT
+        if(kind_==bc::StoryBossTitan&&parts_[i].titanDamage&&settings_.hits&&api_.titanHit){
+            // A lethal report stays on the guarded writer unless lethal hits are enabled.
+#ifndef MUTANT_STORYBOSS_TITAN_FLOOR
+            const bool allowed=next>Floor+FinishSlack||settings_.lethal;
+#else
+            const bool allowed=true;
+#endif
+            if(allowed&&api_.titanHit(parts_[i],was-next)){
+                ++counters_.hitsApplied;++counters_.damageApplied;
+                log_("STORYBOSS titan hit through the game for player "+std::to_string(n.source)+"\n");
+                continue;
+            }
+        }
 #endif
         // The visitor's damage reaches the end of this part: a catcher is finished by one real hematic hit (the game ends it as it
         // ends one a player's own weapon took down), not left at the floor for the owner to land the last hit.
@@ -752,7 +806,7 @@ void StoryBoss::ownerTick(const Local& l,bc::Client& client,uint64_t now){
     postPlace(l,client,now);
     info_.place=l.at;info_.area=l.area;
     client.hostFight(info_,now);
-    bool changed=postedLives_.size()!=parts_.size();
+    bool changed=postedLives_.size()!=parts_.size()||(settings_.mirror&&l.arena.has_value());
     for(size_t i=0;!changed&&i<parts_.size();++i)if(std::fabs(parts_[i].percent-postedLives_[i])>=DamageThreshold)changed=true;
     if((changed&&now>=stateAt_+StateEveryMs)||now>=stateAt_+StateKeepMs)postState(Phase::Running,0,l,client,now);
 }
@@ -1299,6 +1353,12 @@ Local readLocal(const discovery::Sampler& s,mod::ImageBase base,const std::array
             Part p;p.address=cd.catcher.life;p.percent=cd.catcher.percent;p.catcherType=cd.catcher.type;p.catcherId=cd.catcher.id;p.titanDamage=cd.titanDamage;p.titanEntity=cd.titanEntity;
             l.parts.push_back(p);
         }
+#ifndef MUTANT_STORYBOSS_TITAN_PARTS
+        // Supporting catchers come and go in a different order on each machine.
+        // Never use one as the titan's health slot or shift the damage watermark.
+        if(chosen==bc::StoryBossTitan)
+            l.parts.erase(std::remove_if(l.parts.begin(),l.parts.end(),[](const Part& p){return p.catcherType!=3;}),l.parts.end());
+#endif
         // The distance to the boss itself: a whale's or titan's own body, not the hunters it calls (live 2026-12-15: a hunter at a
         // Sam's feet read the titan "0.0 m" away and handed it over every few seconds); the nearest catcher otherwise.
         for(auto& cd:catchers){

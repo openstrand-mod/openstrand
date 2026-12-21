@@ -26,6 +26,7 @@
 // setup, pause or cutscene flags. A human boss with its flag off is refused at once.
 #include "bts.h"
 #include "catchfeed.h"
+#include "titanfight.h"
 #include "bossmirror_rules.h"
 #include "../core/broadcast_client.h"
 #include <array>
@@ -119,6 +120,7 @@ struct State {
     std::vector<float> lives;
     std::vector<float> stagger;            // empty unless hasStagger
     std::optional<Mirror> mirror;          // the human boss's frame (State flags bit 1)
+    std::optional<titanfight::Frame> arena;
 };
 // The mirror as it travels (centimetres, 2^16 yaw steps): what the decoder gives back.
 Mirror quantised(const Mirror&);
@@ -202,6 +204,7 @@ struct Local {
     std::array<double,3> bossPos{};        // boss position in core/relay axes, when known
     std::optional<Mirror> mirror;          // a human boss's frame, read each look (the owner posts it)
     float bossLife=-1;                     // a human boss's life now, in the game's own units (-1 unknown): the lethal guard's
+    std::optional<titanfight::Frame> arena;
 };
 
 struct Api {
@@ -212,6 +215,7 @@ struct Api {
     std::function<bool(const Part&,const Hit&,const std::array<double,3>& point)> applyHit;
     // A catcher's last hit: one real hematic hit through the game's own path instead of a write to its life. True when delivered.
     std::function<bool(const Part&)> finish;
+    std::function<bool(const Part&,float percent)> titanHit;
 };
 // The owner's boss as the newest State left it (a visitor's side): what the copy follows.
 struct OwnerFrame {
@@ -222,6 +226,7 @@ struct OwnerFrame {
     bool defeated=false;                   // the owner's State said Defeated
     uint64_t at=0;                         // when it arrived
     uint64_t placeAt=0;                    // when the owner's catcher place (PlaceFormat) last arrived; the mirror holds it
+    std::optional<titanfight::Frame> arena;
 };
 
 struct Settings {

@@ -29,6 +29,9 @@ struct ScalePlan {
 ScalePlan scalePlanFor(bool scaleEnabled,bool hookInstalled,storyboss::Role role,const storyboss::Local& l,unsigned players,float factor);
 // A pending finisher still names the same catcher component, owning entity and actor.
 bool catcherStillLive(const discovery::Sampler&,uint64_t entity,uint64_t life,uint64_t vtable,uint32_t actor);
+// The native and game-free paths build and deliver the same DamageInfo.
+bool deliverTitan(const discovery::Sampler&,const damageapply::Ops&,uint32_t& serial,
+    const storyboss::Part&,uint64_t porter,float amount,bool percent,const std::function<void(const std::string&)>& log);
 class Glue {
 public:
     Glue(discovery::Sampler&,GlueSettings,std::function<void(const std::string&)> log);
@@ -46,6 +49,9 @@ public:
     // Lab: one hit on `entity` through the game's own path (the copy's applier then sees it like a weapon's hit).
     bool strike(uint64_t entity,uint16_t attack,float amount){return hit(entity,attack,amount);}
     const Engine* engine() const {return engine_.get();}
+    bool titanStrike(const storyboss::Part&,uint64_t porter,float amount,bool percent);
+    void arenaTick(storyboss::Local&,const storyboss::StoryBoss&,uint64_t now);
+    static bool stopArena();
     bool ready() const {return ready_;}
 private:
     bool hit(uint64_t entity,uint16_t attack,float amount);
@@ -59,7 +65,9 @@ private:
     uint64_t finishWorld_=0;
     std::unique_ptr<Engine> engine_;Kind engineKind_=Kind::Cliff;uint64_t engineActor_=0,engineEntity_=0;
     struct Defeat {Kind kind=Kind::Cliff;uint64_t actor=0,entity=0,nextAt=0;unsigned tries=0;bool on=false;} defeat_;
-    bool hookTried_=false;
+    bool hookTried_=false,arenaTried_=false;
+    uint64_t arenaLogAt_=0;
+    uint32_t lastRequest_=0;
     bool beatenHere_=false;   // this game's AfterBeatBoss (the copy's defeat ran)
     bool applyTold_=false;
     ScalePlan scaleLast_;

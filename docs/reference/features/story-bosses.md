@@ -97,9 +97,9 @@ Log lines: `STORYBOSS ready`, `STORYBOSS owning ...`, `STORYBOSS joining ...`, `
 `STORYBOSS handing off ...`, `STORYBOSS received hand-off ...`, `STORYBOSS refused safely: ...`,
 `STORYBOSS BossBattle without a boss yet: ...`, `STORYBOSS <boss> not spawned yet: ...`, `STORYBOSS test: ...` (lab command `puppet.cargo storybosshit 100+N`:
 N percent off the story boss as this reader sees it, through the same writer; refused during a load, a Game Over or a
-cutscene, and the row says whether the life changed; the titan and Higgs have no other lab hit). `mod_status` has
+cutscene, and the row says whether the life changed). `mod_status` has
 `"group_bosses"` (including `higgs`, `cliff` and both unit RVAs; `"fake_boss"` in the fake build). Tests:
-`storyboss_test.cpp` (42 mutants: `UNKNOWN_ALLOW`,
+`storyboss_test.cpp` (76 mutants, including `UNKNOWN_ALLOW`,
 `KIND_MIX`, `NO_BOSS_JOINS`, `REPLAY_HOSTS`, `REPLAY_OFF`, `REPLAY_READ`, `HEAL`, `KILL_ZERO`, `ECHO`, `DOUBLE`, `MIRROR_RATE`, `MIRROR_THRESHOLD`,
 `NO_HANDOFF`, `HANDOFF_FLAP`, `NO_MERGE`, `HIGGS_OFF`, `CLIFF_OFF`, `HUMAN_UNIT`, `HUMAN_BOUNDS`, `HUMAN_LIVE`,
 `HUMAN_AMBIGUOUS`, `HUMAN_HEALTH`, `HUMAN_STALE`, `HUMAN_WRITE_SAFE`, `HUMAN_CONFIG`, `HUMAN_RVA`, `START_REFUSES`, `HUMAN_START_REFUSES`, `HUMAN_ACTOR`, `HIGGS_PHASE`, `HIGGS_PHASE_CHANGE`,
@@ -156,7 +156,7 @@ addresses come from Stranded Together (TrollTaylor, pinned commit `937adbe`, `na
   refuses that State whole, so a catcher's place has its own message).
 - **The story catcher's, the whale's and the titan's copy** (`catchercopy.h`, glue in `bossmirror_glue.cpp`; the whale and
   the titan since 2026-12-15: before, each game ran its own, and two Sams standing still were grabbed at once by two titans).
-  For a whale or titan the copy follows its own part (beside the hunters it calls, which each game still runs for itself),
+  For a whale or titan the copy follows the boss’s own part,
   and its distance is to its own body, not the nearest hunter (a hunter at a Sam's feet read the titan 0 m away and handed
   it over every few seconds). The owner sends its catcher's place
   (`PlaceFormat` 112: kind, position in centimetres in core axes, yaw, velocity; 22 bytes) every 150 ms while it moves
@@ -173,6 +173,17 @@ addresses come from Stranded Together (TrollTaylor, pinned commit `937adbe`, `na
   (`catchercopy::poseKey`, `fights.md` "Every game shows the catcher's own movements"). Live (replays 289 and 291, two
   games, 2026-12-15): the visitor's titan and whale asleep at the owner's, posed by it, the visitor's Sam not grabbed; the
   owner's grab ended only the owner's game, and the visitor's then took the fight over.
+- **Titan tar and hands (In development, 2026-12-22).** With `group_boss_mirror`, the owner includes the terrain
+  pool’s start and target centres, radii, heights, blend and surface level in running titan states. The visitor
+  follows a state for up to 1.5 s. The owner also sends up to eight recent catcher hunter requests. Visitors replay
+  each sequence once at the owner’s impact point. The local game chooses the target and moves the hands.
+  If the native call site differs, hunter requests stay local. Whether replay 289 and the story missile both use
+  this impact path is unknown.
+- **Titan hits (In development, 2026-12-22).** With `group_boss_hits`, the owner converts a visitor’s new share of
+  damage to life units and sends a hematic hit through the owner’s porter. The game decides the reaction and
+  actual life loss. The writer remains the fallback for an unavailable attacker or body part, a refused hit,
+  damage over 1,000 units or a hit reaching the floor with `group_boss_hits_lethal` off. A delivered hit never
+  also writes life. The lab command uses the same checks and has no writer fallback.
 - **The copy** (`bossmirror.h`, rules in `bossmirror_rules.h`, layout in `boss_layout.h`). `guestStep` says each tick what to do:
   freeze (`MsgGameActorSequenceOccupied{1}` through `PostToActor`; never on a copy that is hidden or asleep, because the message shows and
   wakes it; never on one the game already holds), place, hold, re-freeze (at most 1 a second and 3 in 10 s), or release
@@ -210,9 +221,13 @@ addresses come from Stranded Together (TrollTaylor, pinned commit `937adbe`, `na
 - **The finish** (`group_boss_finish`). A visitor whose damage reaches the end of a catcher's life used to leave it at the 0.05 percent floor
   (the game only lets a catcher die on a hit of its own). Now `storyboss.cpp` and `fights.cpp` call the same game path with one hematic
   attack (`0x168`, amount 100, no owner), which ends the catcher as a player's weapon would. When that does not deliver, the floor is kept.
-  The Titan has the same path but the static check only; it is not different code.
-- **Lab.** `puppet.cargo bossstrike AMOUNT` makes one hit (the attack the boss's profile names; for the story catcher, the whale and a BT-area fight's catcher the finishing attack `0x168`, on a visitor's asleep copy too) on this game's own Cliff, Higgs, story catcher, whale or BT-area fight's catcher through the game's hit path. It refuses the titan: a hit with no attacker made his notify handler (`DSCatcherTitanComponent::OnMsgDsNotify`, `0x2a2f860`) read a null entity (live 2026-12-17, a first-chance fault and a 15 s hang in the visitor's game): on a frozen copy the applier captures it (`BOSSMIRROR hit captured on the copy`), on the owner it is a direct hit. `puppet.cargo bossapplier` reads the last non-watched applier entry the detours saw (`BOSSAPPLIER kind attack 0x.. raw .. out .. factor .. target matched|unarmed scaled|unchanged calls N`), so an acceptance can check the pinned attack's native life damage and the detour's write. The kit reads the copy with `tools/dskit/kit/bossmirror_read.py`, and the replay smoke's `BOSSES_APPLIER=1|control|solo` stage compares the owner's drop with `group_boss_scale` on (2 players), off (2 players) and one player alone (the applier unarmed, raw damage).
-- **Tests.** `bossmirror_rules_test.cpp` (9 mutants, `MIRROR_COPY_DEFEAT_LIFE`: a copy's life of 0 taken as its defeat), `bossmirror_hook_test.cpp` (Cliff and Higgs native applier scaling fake oracle, 8 mutants), `bossmirror_test.cpp` (engine over a fake copy, 5 mutants), `damageapply_test.cpp`
+  The titan uses its own damage component and skips the catcher finisher.
+- **Lab.** `puppet.cargo bossstrike AMOUNT` makes one hit through the game’s hit path. Cliff and Higgs use
+  the attack from their profile. The story catcher, whale, titan and BT-area catcher use the hematic attack
+  `0x168`. The titan requires a porter and a live model part. At `0x2a30013` the titan’s notify handler
+  dereferences the return from `0x234e200(entity, DamageInfo.part)`. The default part index of −1 returns null.
+  `puppet.cargo bossapplier` reads the last non-watched applier entry the detours saw (`BOSSAPPLIER kind attack 0x.. raw .. out .. factor .. target matched|unarmed scaled|unchanged calls N`), so an acceptance can check the pinned attack's native life damage and the detour's write. The kit reads the copy with `tools/dskit/kit/bossmirror_read.py`, and the replay smoke's `BOSSES_APPLIER=1|control|solo` stage compares the owner's drop with `group_boss_scale` on (2 players), off (2 players) and one player alone (the applier unarmed, raw damage).
+- **Tests.** `bossmirror_rules_test.cpp` (9 mutants, `MIRROR_COPY_DEFEAT_LIFE`: a copy's life of 0 taken as its defeat), `bossmirror_hook_test.cpp` (Cliff and Higgs native applier scaling and titan hit delivery, 13 mutants), `bossmirror_test.cpp` (engine over a fake copy, 5 mutants), `damageapply_test.cpp`
   (the DamageInfo sequence over a fake memory, 4 mutants), and the hit, mirror, finish and human-defeat cases of `storyboss_test.cpp`
   (`STORYBOSS_HUMAN_DEFEAT_DROPPED`: the beaten human boss's fight closed as a type change) and `fights_test.cpp` (`FIGHT_FINISH_OFF`).
 - **Live checks** (1, 2 and 3 run on 2026-12-10, 4 on 2026-12-17 for the Boss Battle replays of Higgs (290, one phase) and Cliff (292); the results are in `mod/game_offsets.md` and `docs/VERIFICATION.md`; 5 and 6 not run; check 2's mapping was disproved: the amount is ignored, the attack decides the damage): (1) a visitor's Cliff freezes on `Occupied{1}`, follows the owner and is released on `Occupied{0}`; (2) a relayed

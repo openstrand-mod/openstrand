@@ -1043,7 +1043,10 @@ namespace mod_runtime {
 #else
             try{
                 api.hurt=mod::storyboss::nativeHurt(*sampler);
-                if(auto* g=bossGlueGet()){api.applyHit=g->applyHit();api.finish=g->finishPart();}
+                if(auto* g=bossGlueGet()){api.applyHit=g->applyHit();api.finish=g->finishPart();
+                    api.titanHit=[this,g](const mod::storyboss::Part& p,float loss){
+                        return cache.available&&!cache.gated&&g->titanStrike(p,anchorNow().entity,loss,true);
+                    };}
             }catch(const std::exception& e){if(!storyBossTold){storyBossTold=true;note((std::string("STORYBOSS unavailable: ")+e.what()+"\n").c_str());health.refuse("group_bosses","story bosses cannot be fought together here (the game's boss calls differ); each of you fights alone",mod::nowMs());}return;}
 #endif
             mod::storyboss::Settings settings;settings.replays=config.groupBossReplays;
@@ -1069,7 +1072,7 @@ namespace mod_runtime {
 #endif
         const auto refusedBefore=storyBoss->counters().refusedUnknown;
 #ifndef MOD_FAKE_NETWORK
-        if(auto* g=bossGlueGet())g->tick(l,*storyBoss,now,cache.gated);   // the owner's frame in l; a visitor's copy; hits captured since
+        if(auto* g=bossGlueGet()){g->arenaTick(l,*storyBoss,now);g->tick(l,*storyBoss,now,cache.gated);}   // the owner's frame in l; a visitor's copy; hits captured since
 #endif
         storyBoss->tick(l,crowd->client(),now);
 #ifndef MOD_FAKE_NETWORK

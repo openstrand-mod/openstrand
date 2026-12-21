@@ -1,5 +1,9 @@
 #include "bossmirror_glue.h"
 #include "boss_layout.h"
+#include "btareas.h"
+#include "codepatch.h"
+#include <chrono>
+#include <mutex>
 #include "bossapi.h"
 #include "btprobe.h"
 #include "mule_goal.h"
@@ -76,6 +80,132 @@ uint64_t Glue::entityOfCatcher(uint64_t lifeAddress) const {
     const uint64_t component=lifeAddress-game::DSCatcherBaseComponent::Life;
     if(!s_.read(component,&vt,8)||vt!=s_.base+game::DSCatcherBaseComponent::Vtable||!s_.read(component+game::EntityComponent::Owner,&entity,8))return 0;
     return entity;
+}
+bool Glue::titanStrike(const storyboss::Part& p,uint64_t porter,float amount,bool percent){
+    return ready_&&deliverTitan(s_,ops_,serial_,p,porter,amount,percent,log_);
+}
+bool deliverTitan(const discovery::Sampler& s,const damageapply::Ops& ops,uint32_t& serial,
+                  const storyboss::Part& p,uint64_t porter,float amount,bool percent,const std::function<void(const std::string&)>& log){
+    if(!p.titanEntity||!storyboss::titanLifeFor(s,p,storyboss::Floor))return false;
+    uint32_t credit=0;if(!s.read(s.base+game::PorterActor::IdSlot,&credit,4))return false;
+    const auto part=titanfight::hitPart(s,p.titanEntity,porter,credit);
+    if(!part)return false;
+    damageapply::Request r;r.attack=damageapply::FinishAttack;r.part=*part;
+    if(!s.read(p.titanEntity+game::Entity::Position,r.point,24))return false;
+    if(percent){
+        float full=0;
+        if(!s.read(p.address+storyboss::titan::Full-storyboss::titan::Life,&full,4))return false;
+        amount=amount*.01f*full;
+    }
+    if(!(amount>0&&amount<=1000))return false;
+    r.amount=amount;
+#ifdef MUTANT_TITAN_NULL_CONTEXT
+    porter=0;
+#endif
+#ifdef MUTANT_TITAN_UNSET_PART
+    r.part=0xffffffffu;
+#endif
+    const auto result=damageapply::apply(ops,p.titanEntity,porter,credit,r,serial);
+    log("BOSSMIRROR titan part "+std::to_string(*part)+" porter "+std::to_string(credit)
+        +" amount "+std::to_string(amount)+" "+damageapply::text(result.step)+"\n");
+    return result.delivered;
+}
+#ifdef _WIN32
+namespace {
+// Only wrap the catcher request from DSWhaleBombComponent impact. Direct calls from
+// other features and the manager's ordinary gazer hunts are untouched.
+using HunterCall=void(*)(uint64_t,const double*,float,bool);
+HunterCall request=nullptr;
+std::mutex hunterLock;
+titanfight::Stream hunters;
+codepatch::Group hunterPatch("titan hunters");
+uint64_t stamp(){
+    return std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::steady_clock::now().time_since_epoch()).count();
+}
+void hunterCall(uint64_t manager,const double* at,float radius,bool flag){
+    {
+        std::lock_guard<std::mutex> hold(hunterLock);
+        if(!hunters.native({at[0],at[1],at[2]},flag,stamp()))return;
+    }
+    request(manager,at,radius,flag);
+}
+std::string installHunters(discovery::Sampler& s){
+    if(hunterPatch.live())return {};
+    auto why=btareas::handsPins(s);if(!why.empty())return why;
+    const auto call=s.base+titanfight::HunterCallSite,fn=s.base+btareas::HuntersRequest;
+    if(image::unmapped(call)||image::unmapped(fn))return "hunter call site unavailable";
+    static auto* thunk=codepatch::arena().put(codepatch::jump(codepatch::Jump::Ind14,0,reinterpret_cast<uint64_t>(&hunterCall)));
+    if(!thunk)return "hunter thunk unavailable";
+    request=reinterpret_cast<HunterCall>(fn);
+    const auto item=codepatch::code("catcher request",call,
+        codepatch::jump(codepatch::Jump::Call5,call,reinterpret_cast<uint64_t>(thunk)),
+        codepatch::jump(codepatch::Jump::Call5,call,fn));
+    if(!hunterPatch.apply({item},why))return why;
+    return {};
+}
+}
+#endif
+bool Glue::stopArena(){
+#ifdef _WIN32
+    {std::lock_guard<std::mutex> hold(hunterLock);hunters={};}
+    if(hunterPatch.live()){hunterPatch.restore();return true;}
+#endif
+    return false;
+}
+void Glue::arenaTick(storyboss::Local& l,const storyboss::StoryBoss& sb,uint64_t now){
+#ifdef _WIN32
+    const auto& frame=sb.ownerFrame();
+    const bool active=settings_.mirror&&l.available&&!l.settling&&!l.dead&&!l.defeated
+        &&l.kind==ds::broadcast::StoryBossTitan&&sb.kind()==l.kind&&storyCopyEntity(l);
+    if(!active&&!arenaTried_)return;
+    if(active&&!arenaTried_){
+        arenaTried_=true;
+        std::string why;
+        try{why=installHunters(s_);}catch(const std::exception& e){why=e.what();}
+        log_(why.empty()?"BOSSMIRROR titan hunter request ready\n":"BOSSMIRROR local hunters: "+why+"\n");
+    }
+    uint64_t m=0,h=0;titanfight::Frame local;
+    const bool pool=active&&s_.read(s_.base+titanfight::Environment,&m,8)&&titanfight::read(s_,m,local);
+    const bool mine=pool&&sb.role()==storyboss::Role::Owner;
+    const bool copy=pool&&sb.joined()&&frame.have&&titanfight::fresh(now,frame.at)&&frame.arena;
+    const bool hooked=pool&&hunterPatch.live()&&s_.read(s_.base+game::HunterManager::Slot,&h,8)&&h;
+    bool applied=false;
+    std::vector<titanfight::Request> spawn;
+    {
+        std::lock_guard<std::mutex> hold(hunterLock);
+        hunters.select(sb.owner(),sb.fight(),mine&&hooked,false,stamp());
+        if(mine){
+            local.hunters=hooked;
+            if(hooked)hunters.collect(local,stamp());
+            l.arena=std::move(local);
+        }else if(copy){
+            applied=titanfight::follow(*frame.arena,{l.at[0],l.at[2],l.at[1]},hunters.last,
+                [m](uint64_t offset,const void* data,size_t size){std::memcpy(reinterpret_cast<void*>(m+offset),data,size);},
+                [&](const auto& r){if(hooked)spawn.push_back(r);});
+            hunters.drop=applied&&hooked&&frame.arena->hunters;
+        }
+    }
+    if(mine||applied){
+        const auto& a=mine?*l.arena:*frame.arena;
+        if(now>=arenaLogAt_){
+            arenaLogAt_=now+5000;
+            char line[224];
+            std::snprintf(line,sizeof line,"BOSSMIRROR titan tar %s centre %.2f %.2f %.2f radius %.2f blend %.3f level %.3f hunters %u\n",
+                mine?"owner":"copy",a.target.centre[0],a.target.centre[1],a.target.centre[2],a.target.radius,a.blend,a.level,unsigned(a.hunters&&hooked));
+            log_(line);
+        }
+        if(mine)for(auto& r:a.requests)if(r.seq>lastRequest_){
+            lastRequest_=r.seq;
+            log_("BOSSMIRROR titan hunter request "+std::to_string(r.seq)+" captured\n");
+        }
+    }
+    for(auto& r:spawn){
+        request(h,r.at.data(),btareas::HuntersRadius,r.flag);
+        log_("BOSSMIRROR titan hunter request "+std::to_string(r.seq)+" replayed\n");
+    }
+#else
+    (void)l;(void)sb;(void)now;
+#endif
 }
 bool Glue::hit(uint64_t entity,uint16_t attack,float amount){
     if(!ready_||!entity)return false;
@@ -227,7 +357,7 @@ void Glue::finishTick(uint64_t now){
     }
 }
 const storyboss::Part* Glue::storyCopyPart(const storyboss::Local& l){
-    // The story catcher alone; the whale's or titan's own part beside the hunters it calls (each game's hunters are its own).
+    // The story catcher alone; the whale's or titan's own part beside the hunters it calls.
     if(l.kind==ds::broadcast::StoryBossCatcher)return l.parts.size()==1&&l.parts[0].catcherId?&l.parts[0]:nullptr;
     const uint8_t type=l.kind==ds::broadcast::StoryBossWhale?2:l.kind==ds::broadcast::StoryBossTitan?3:0xff;
     for(const auto& p:l.parts)if(p.catcherId&&p.catcherType==type)return &p;
