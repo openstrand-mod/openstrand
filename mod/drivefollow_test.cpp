@@ -202,7 +202,9 @@ static void lifecycle(){
      r.o.local=Seat::None;for(int i=0;i<5;++i)r.tickFed(400);CHECK(r.f.stage()==Stage::Idle||r.f.stage()==Stage::Attaching);}   // rearmed later
     // a passenger is carried: the same follower, wider thresholds
     {Rig r=attachedRig();r.o.local=Seat::Passenger;r.o.pos={0,6,0};r.feed(0,0,0);auto s=r.tick();CHECK(!s.teleport&&!s.detach);}   // 6 m off: far only from 8 m carried
-    {Rig r=attachedRig();r.o.pos={0,6,0};r.feed(0,0,0);auto s=r.tick();CHECK(s.teleport&&s.snap==Snap::Far);}                       // not carried: from 4 m
+    {Rig r=attachedRig();r.o.pos={0,6,0};r.feed(0,0,0);auto s=r.tick();CHECK(s.teleport&&s.snap==Snap::Far);                       // not carried: from 4 m
+     CHECK(s.bodyRead==r.o.bodyRead&&!s.carried&&near(s.errM,6,0.5));}                                                             // what the log line of a teleport says
+    {Rig r=attachedRig();r.o.local=Seat::Passenger;r.o.bodyRead=false;r.o.pos={0,12,0};r.feed(0,0,0);auto s=r.tick();CHECK(s.teleport&&s.carried&&!s.bodyRead);}
     // hand-over: the owner leaves the world
     {Rig r=attachedRig();r.o.ownerPresent=false;Step s;for(int i=0;i<60&&!s.detach;++i){r.feed(0,0,0);s=r.tick();}
      CHECK(s.detach&&s.why==Why::OwnerGone&&s.handOver&&r.f.stage()==Stage::Released&&r.f.counts.handOvers==1);}
@@ -364,6 +366,72 @@ static void simulation(){
     // a start 6 m off is a snap (far), once
     {Run r=simulate(20,true,6.0,0);CHECK(r.teleports==1&&r.maxLate<1.0);}
 }
+// What the glue feeds (mod_runtime_drive.cpp): the shown position of the owner (the core's sample of `delayMs` ago), the owner's DRIVEN
+// (inputs, velocities; sent at 20 Hz over a link of 60 to 100 ms, on a clock of its own) paired by HeardStream::at, stamped shownAt and
+// played at playAt; the glue's tick at 20 Hz, the owner at 11 m/s with an acceleration, a brake, another acceleration and slalom turns
+// (0.5 rad/s), a follower that is slower to answer the throttle and grips less than the owner's truck.
+struct Shown { double mean=0,max=0;unsigned ticks=0,teleports=0;uint64_t pushRejected=0; };
+static Drive ownerFast(double t){const double th=t<6?0.733*t/6.0:t<14?0.733:t<17?0.3:0.733;return {th,0.6*std::sin(6.283185307179586*t/7.0)};}
+static Shown simulateShown(double seconds,uint32_t delayMs,bool carried,unsigned seed=11){
+    Sim owner,ours;ours.tauV=0.8;ours.tauLat=0.22;
+    Follower f;f.gains.latSign=1.0;
+    HeardStream heard;std::mt19937 rng(seed);
+    struct Past{double t,x,y,psi;};std::vector<Past> past;
+    struct InFlight{uint64_t arrive;uint32_t clock;Heard h;};std::vector<InFlight> wire;
+    const double dt=1.0/20;Shown run;bool attached=false;uint64_t lastSent=0;Drive last{0,0};
+    const uint64_t t0=1000;      // the glue's clock does not start at 0
+    for(double t=0;t<seconds;t+=dt){
+        const uint64_t now=t0+uint64_t(t*1000+0.5);
+        const Drive od=ownerFast(t);owner.step(od.throttle,od.steer,dt);past.push_back({t,owner.x,owner.y,owner.psi});
+        if(now>=lastSent+50){lastSent=now;Heard h;h.kind=2;h.inputs=bytesOf(od);const auto v=owner.vel();h.haveBody=true;h.vel={v[0],v[1],v[2]};h.yawRate=owner.w;
+            wire.push_back({now+60+rng()%40,uint32_t(now+4000000000u),h});}   // the sender's clock wraps
+        for(size_t i=0;i<wire.size();)if(wire[i].arrive<=now){heard.add(wire[i].clock,wire[i].arrive,wire[i].h);wire.erase(wire.begin()+long(i));}else ++i;
+        // the shown position: the owner's place `delayMs` ago
+        const uint64_t at=shownAt(now,delayMs);   // the stamp the glue gives it
+        const double tw=double(now-delayMs)/1000.0-double(t0)/1000.0;   // the place it really is
+        if(tw>=0&&!past.empty()){
+            size_t k=0;while(k+1<past.size()&&past[k+1].t<=tw)++k;
+            const Past& a=past[k];const Past& b=past[std::min(k+1,past.size()-1)];
+            const double u=b.t>a.t?std::min(1.0,std::max(0.0,(tw-a.t)/(b.t-a.t))):0;
+            Frame fr;fr.t=at;fr.pos={a.x+(b.x-a.x)*u,a.y+(b.y-a.y)*u,0};Sim tmp;tmp.psi=a.psi+(b.psi-a.psi)*u;fr.rows=tmp.rows();
+            if(auto h=heard.at(at)){if(h->inputs.valid)fr.inputs=h->inputs;if(h->haveBody){fr.vel={h->vel[0],h->vel[1],h->vel[2]};fr.haveVel=true;fr.yawRate=h->yawRate;fr.haveYaw=true;}}
+            if(!f.push(fr))++run.pushRejected;
+        }
+        Observation o;o.now=now;o.play=playAt(now,delayMs);o.ownerPresent=o.ownerDriving=o.vehicleLive=true;o.kind=2;o.bodyRead=true;
+        if(carried)o.local=Seat::Passenger;
+        o.pos={ours.x,ours.y,0};o.rows=ours.rows();o.vel=ours.vel();o.yawRate=ours.w;o.steerNow=last.steer;
+        Step s=f.step(o);
+        if(s.attach){f.attached(true,now);attached=true;}
+        double th=0,st=0;if(s.feed){const Drive d=driveOf(s.inputs);th=d.throttle;st=d.steer;}last={th,st};
+        if(s.teleport){ours.x=s.to[0];ours.y=s.to[1];ours.psi=yawOf(s.toRows);++run.teleports;}
+        if(s.setVelocity)ours.set(s.v,s.wz);
+        ours.step(th,st,dt);
+        if(attached&&s.feed&&t>4.0){run.mean+=s.errM;++run.ticks;run.max=std::max(run.max,s.errM);}
+    }
+    if(run.ticks)run.mean/=run.ticks;
+    return run;
+}
+static void shownAgainstHeard(){
+    for(uint32_t d:{120u,300u,500u})for(bool carried:{false,true}){
+        Shown r=simulateShown(40,d,carried);
+        CHECK(r.ticks>600&&r.teleports==0&&r.pushRejected==0&&r.max<0.7&&r.mean<0.25);
+        if(d>=500)CHECK(r.max<0.5);   // the old stamping (the present on a position of the past) is 1.2 m here
+    }
+    // the sender's clock on ours: one clock offset for the whole window, the sender's wrap, a restart, a repeated datagram
+    HeardStream h;Heard a;a.kind=2;a.haveBody=true;a.vel={5,0,0};
+    for(unsigned i=0;i<10;++i){a.vel={double(i),0,0};h.add(uint32_t(4294967000u+i*50),10000+i*50+70,a);}   // wraps after 5 samples, 70 ms of link
+    CHECK(h.size()==10);
+    auto v=h.at(10070+9*50);CHECK(v&&v->haveBody&&near(v->vel[0],9,1e-9));          // the sample sent at 450 ms into the stream, whatever its arrival
+    v=h.at(10070+4*50);CHECK(v&&near(v->vel[0],4,1e-9));
+    h.add(uint32_t(4294967000u+9*50),20000,a);CHECK(h.size()==10);                    // the same clock again: dropped
+    CHECK(!h.at(10070+9*50+1000)->haveBody);                  // nothing sent within the gap
+    Heard in2=a;in2.inputs=idleInputs();h.add(uint32_t(4294967000u+10*50),10000+10*50+70,in2);
+    v=h.at(10070+10*50);CHECK(v&&v->inputs.valid&&v->haveBody);
+    Heard bike=a;bike.kind=1;h.add(uint32_t(4294967000u+11*50),10000+11*50+70,bike);    // another kind: the older ones are not his now
+    v=h.at(10070+10*50);CHECK(v&&v->kind==1&&!v->inputs.valid&&v->haveBody);
+    h.add(uint32_t(4294967000u+11*50)-100000u,40000,a);CHECK(h.size()==1);                                              // a restarted sender: start again
+    CHECK(shownAt(1000,120)==880&&shownAt(100,120)==0&&playAt(1000,120)==830&&playAt(100,120)==0);
+}
 static void choosing(){
     auto c=[](uint64_t id,double x,bool drives=true,uint8_t kind=2){Candidate k;k.id=id;k.driving=drives;k.at={x,0,0};k.kind=kind;return k;};
     const Vec here{0,0,0};
@@ -381,7 +449,7 @@ static void choosing(){
     CHECK(MaxFollowers==4);
 }
 int main(){
-    inputs();maths();track();followUnits();snaps();clearance();probe();lifecycle();readiness();simulation();choosing();
+    inputs();maths();track();followUnits();snaps();clearance();probe();lifecycle();readiness();simulation();shownAgainstHeard();choosing();
     if(failures){std::fprintf(stderr,"drivefollow_test: %d failures\n",failures);return 1;}
     std::puts("drivefollow_test: ok");return 0;
 }

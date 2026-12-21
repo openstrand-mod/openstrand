@@ -18,6 +18,7 @@
 // Frames carry game axes (x, y, z up) and the game's rotation rows (right, forward, up), as puppet::Transform does.
 #include <array>
 #include <cstdint>
+#include <deque>
 #include <optional>
 #include <vector>
 namespace mod::drivefollow {
@@ -67,6 +68,44 @@ public:
     void clear(){frames_.clear();}
 private:
     std::vector<Frame> frames_;
+};
+
+// ---- what is heard against what is shown (one clock for both)
+// The position of another player that the game shows is the core's sample of `delayMs` ago (Render::delayMs: 120 ms at the least, then
+// the link's 95th percentile plus 100 ms, up to 500). A DRIVEN (the owner's inputs and chassis velocities) is newer than that: the
+// moment it arrives. A frame made of the shown position and the latest DRIVEN, stamped with the clock of now, puts the velocity and the
+// inputs a whole delay ahead of the position they are paired with (and stamps a position of the past with the present), and the play
+// time then looks a further 150 ms back. Instead: a frame is stamped with the time its position belongs to (shownAt), carries the
+// DRIVEN that was SENT then (HeardStream: the sender's clock put on ours), and is played PlayBehindMs behind its own stamp.
+constexpr uint64_t PlayBehindMs=50;
+inline uint64_t shownAt(uint64_t now,uint32_t delayMs){
+#ifndef MUTANT_DRIVEFOLLOW_STAMP_NOW
+    return now>delayMs?now-delayMs:0;
+#else
+    (void)delayMs;return now;
+#endif
+}
+inline uint64_t playAt(uint64_t now,uint32_t delayMs){
+#ifndef MUTANT_DRIVEFOLLOW_STAMP_NOW
+    const uint64_t s=shownAt(now,delayMs);return s>PlayBehindMs?s-PlayBehindMs:0;
+#else
+    (void)delayMs;return now>150?now-150:0;
+#endif
+}
+struct Heard { uint8_t kind=0;Inputs inputs;bool haveBody=false;Vec vel{};double yawRate=0; };
+class HeardStream {
+public:
+    static constexpr size_t Cap=64;                // at 20 Hz more than three seconds: the window of the clock offset too
+    void add(uint32_t senderClock,uint64_t heardMs,const Heard&);
+    // What the sender sent nearest to local time `ms`: the inputs of the nearest sample that has valid ones, the velocities of the
+    // nearest that has them (each within maxGapMs), the kind of the newest. Nothing without samples.
+    std::optional<Heard> at(uint64_t ms,double maxGapMs=InputStaleMs) const;
+    uint64_t newestHeard() const {return items_.empty()?0:items_.back().heard;}
+    size_t size() const {return items_.size();}
+    void clear(){items_.clear();have_=false;}
+private:
+    struct Item { int64_t sent=0;uint64_t heard=0;Heard h; };
+    std::deque<Item> items_;bool have_=false;uint32_t lastClock_=0;int64_t ext_=0;
 };
 
 // ---- maths
@@ -197,6 +236,8 @@ struct Step {
     bool handOver=false;                          // the owner left: the vehicle stays here; `to` is where it should stand (settle)
     bool settle=false;
     double errM=0,angDeg=0;
+    // what the step saw (for the log line of a teleport): the body's velocities were read, the local porter rides it, our speed and the owner's (m/s)
+    bool bodyRead=false,carried=false;double ourSpeed=0,ownerSpeed=0;
 };
 class Follower {
 public:

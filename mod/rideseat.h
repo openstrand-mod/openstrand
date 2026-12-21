@@ -26,6 +26,11 @@ constexpr double VelocityMs=80;    // a vehicle's velocity is taken over this mu
 constexpr double LeadMaxMs=50;
 constexpr double JumpMetresPerMs=0.08;   // 80 m/s: faster than any vehicle drives, so a teleport or a new vehicle in the same entity
 constexpr double MissedMs=500;     // a vehicle not read this long (a torn read, a hitch) is dropped with its riders' seats     // the most a body is led along that velocity (a frame interval longer than this is a hitch)
+// Where a vehicle drawn here is in this frame. A display vehicle of the fleet (othervehicles.h) is moved by the mod's own playback
+// (`placed`: where it was last put); its entity's pose lags that by tens of metres while another player drives it (live), so a seat
+// taken from the entity's pose sat tens of metres off. A placed pose with no place (all zero: never put yet) is not one: the entity's
+// pose then, as movePassenger does. A follower (a real vehicle) and this porter's own have no `placed` and are read from the entity.
+bool placedUsable(const std::optional<Transform>& placed);
 // The place LOCAL (metres right, forward, up of the vehicle) as the world has it; its rotation is the vehicle's.
 Transform place(const Transform& vehicle,const Vec& local);
 // Where P is in the vehicle's own frame (right, forward, up).

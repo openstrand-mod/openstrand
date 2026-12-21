@@ -165,10 +165,13 @@ void plan(const std::vector<Shown>& shown,bool show,bool poses,bool animation,Pl
         out.wants.push_back(w);
     }
 }
-std::vector<nametag::Named> labels(const std::vector<Shown>& shown,const Bodies& bodies){
+std::vector<nametag::Named> labels(const std::vector<Shown>& shown,const Bodies& bodies,const std::function<uint64_t(uint64_t)>& bodyFallback){
     std::vector<nametag::Named> out;out.reserve(shown.size());
     for(const auto& v:shown){
         nametag::Named n;n.key=v.id;n.body=bodies.entity(v.id);
+#ifndef MUTANT_OTHERS_LABEL_CHARACTER
+        if(!n.body&&bodyFallback)n.body=bodyFallback(v.id);
+#endif
 #ifndef MUTANT_OTHERS_LABEL_BODY
         if(!n.body)continue;   // no body yet (one is made every MakeEveryMs), or the game refused one
 #endif

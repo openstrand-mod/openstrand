@@ -265,7 +265,8 @@ void whole(){
     Sim sim;auto& a=sim.add(1,{0,0,0});auto& e=sim.add(9,{3,0,0},true);
     e.bare->setState(bc::StateKind::Name,crowd::pack(join(nametag::encode("Ann"),nametag::encode("Eve"))));
     sim.run(2000);
-    CHECK(a.seen.count(9)&&a.seen[9].name.empty()&&a.crowd->counters().malformed==1);
+    // No name taken (a malformed share, or none yet): the roster's nickname stands in until a Name share arrives, never an empty name
+    CHECK(a.seen.count(9)&&a.seen[9].name=="Porter 9"&&a.crowd->counters().malformed==1);
     e.bare->setState(bc::StateKind::Name,crowd::pack(nametag::encode("Eve")));
     sim.run(1000);
     CHECK(a.seen.count(9)&&a.seen[9].name=="Eve"&&a.crowd->counters().malformed==1);

@@ -228,9 +228,11 @@ void Runtime::othersFrame(){
 // passenger's the driver 1.8 m ahead of his seat, both moved 16 times a second beside a truck moved in every frame.
 std::vector<Runtime::RiderVehicle> Runtime::riderVehicles(){
     std::vector<RiderVehicle> out;
-    if(localVehicle.riding&&localVehicle.entity&&localVehicle.kind&&mod::nowMs()<localVehicle.at+1500)out.push_back({localVehicle.entity,localVehicle.kind,0});   // a read this late: maybe no vehicle there now
-    for(const auto& [player,entity]:driveEntities){const auto d=driveSlots.find(player);if(d!=driveSlots.end()&&d->second.kind)out.push_back({entity,d->second.kind,player});}
-    if(fleet)for(const auto& v:fleet->vehicles())if(v.entity&&v.kind&&!driveEntities.count(v.id))out.push_back({v.entity,v.kind,v.id});
+    if(localVehicle.riding&&localVehicle.entity&&localVehicle.kind&&mod::nowMs()<localVehicle.at+1500)out.push_back({localVehicle.entity,localVehicle.kind,0,std::nullopt});   // a read this late: maybe no vehicle there now
+    for(const auto& [player,entity]:driveEntities){const auto d=driveSlots.find(player);if(d!=driveSlots.end()&&d->second.kind)out.push_back({entity,d->second.kind,player,std::nullopt});}
+    if(fleet)for(const auto& v:fleet->vehicles())if(v.entity&&v.kind&&!driveEntities.count(v.id)){
+        mod::puppet::Transform t;t.position=v.at.position;t.rotation=v.at.rotation;   // where the mod last put it (its entity's pose lags that while it is driven)
+        out.push_back({v.entity,v.kind,v.id,t});}
     return out;}
 const mod::others::Shown* Runtime::shownOf(uint64_t player) const {
     for(const auto& s:othersShown)if(s.id==player)return &s;
@@ -257,10 +259,14 @@ void Runtime::ridersFrame(){
     rideFrameAt=t;
     for(const auto& v:riderVehicles()){
         listed.insert(v.entity);
-        const auto p=mod::puppet::readEntityPose(*sampler,v.entity);
-        if(!p.available||!p.coherent)continue;   // kept a while (rideseat::MissedMs): one torn read is no vehicle gone
+        mod::puppet::Transform pose;
+        if(mod::rideseat::placedUsable(v.placed))pose=*v.placed;
+        else{
+            const auto p=mod::puppet::readEntityPose(*sampler,v.entity);
+            if(!p.available||!p.coherent)continue;   // kept a while (rideseat::MissedMs): one torn read is no vehicle gone
+            pose=mod::puppet::transform(p);}
         auto& track=rideTracks[v.entity];
-        track.push(t,mod::puppet::transform(p));}
+        track.push(t,pose);}
     for(auto it=rideTracks.begin();it!=rideTracks.end();)
         if(listed.count(it->first)&&!it->second.empty()&&t-it->second.newestAt()<=mod::rideseat::MissedMs){drawn.insert(it->first);++it;}else it=rideTracks.erase(it);
     for(auto it=riderSeats.begin();it!=riderSeats.end();){const auto* s=shownOf(it->first);const auto h=it->second.held();

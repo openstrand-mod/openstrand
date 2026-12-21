@@ -273,6 +273,9 @@ std::vector<others::Shown> Crowd::frame(uint64_t nowMs){
         v.render.visible=v.render.visible&&!local_.gated;   // this game in a cutscene or loading: nobody is shown
 #endif
         v.visible=v.connected&&v.render.visible;v.name=m.name;
+#ifndef MUTANT_CROWD_NAME_ROSTER
+        if(v.name.empty())if(auto r=client_.nearby().find(id);r!=client_.nearby().end())v.name=r->second;   // the Name share has not arrived (or was empty): the roster's nickname
+#endif
         if(v.connected)v.animation=client_.takeAnimation(id,nowMs);
         v.worn=m.worn;v.character=m.character;v.outfit=m.outfit;v.gearLooks=m.gearLooks;v.held=m.held;v.carried=m.carried;v.places=m.places;
         out.push_back(std::move(v));

@@ -24,6 +24,14 @@ teleport, hand-over when the owner leaves (the vehicle stays where they left it;
 1.5 s to come back before their vehicle goes), never driving a vehicle the local player
 sits in, and at most four followers at a time (they are real vehicles).
 
+One clock for what is shown and what is heard (`shownAt`, `playAt`, `HeardStream` in `mod/drivefollow.{h,cpp}`): the position of
+another player that the game shows is the core's sample of `Render::delayMs` ago (120 ms at the least, up to 500 on a slow link),
+while the owner's inputs and chassis velocities arrive newer than that. A frame is stamped with the time its position belongs to
+(not the present), carries the inputs and velocities the owner SENT at that time (his clock, put on this game's by the quickest
+datagram of the last 64), and is played 50 ms behind its own stamp, so the follower trails the owner's shown body by one delay and
+not by that plus a fixed 150 ms. Every teleport writes one log line (`VEHICLE-DRIVE teleport`: the rule that fired, the error, the
+angle, whether the chassis body was read, whether the local porter rides it, both speeds).
+
 `mod/drivenative.{h,cpp}` (the game calls, Windows only, pinned by bytes in `mod/drivepins.h`): the game's NPC drive
 controller built in the mod's memory and attached to the real vehicle (the full attach for a truck, the lite one for a bike),
 an input object whose update copies the fed bytes, the chassis body's velocity read and set, and the game's own teleport

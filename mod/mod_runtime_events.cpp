@@ -629,7 +629,7 @@ namespace mod_runtime {
         if(anchor.entity!=tagPorter){if(tagPorter)nameTags->forget("world changed");tagPorter=anchor.entity;}
         std::vector<mod::nametag::Named> named;
         // Every other player whose body exists (key: the player's id), with the name that player sent.
-        if(bodyTags&&otherBodies)for(auto& n:mod::others::labels(othersShown,*otherBodies))named.push_back(std::move(n));
+        if(bodyTags&&otherBodies)for(auto& n:mod::others::labels(othersShown,*otherBodies,[this](uint64_t id)->uint64_t{return charTagBody(id);}))named.push_back(std::move(n));
         for(auto& n:named)if(n.body)n.body=mod::charlooks::tagBody(n.body,charTagBody(n.key));   // a player drawn as a character: the tag on that body
         // group_roster: the watched player's name marked on his tag (roster.h).
         if(roster&&roster->watching())for(auto& n:named)if(n.key==roster->watching()&&n.body)n.name=u">> "+n.name+u" <<";
@@ -653,7 +653,7 @@ namespace mod_runtime {
         for(auto& f:caseFriendNames)named.push_back({f.key,0,f.name,f.at,playerColour(f.player)});
         for(auto& n:named)if(n.body)n.colour=playerColour(n.key);
         nameTags->limit(tagLimit);
-        nameTags->tick(!(inEvent&&!photoGuard.paused()),named,anchor.pose.available&&anchor.pose.coherent?&anchor.pose.position:nullptr);
+        nameTags->tick(!(inEvent&&!photoGuard.paused()),named,anchor.pose.available&&anchor.pose.coherent?&anchor.pose.position:nullptr,mod::nowMs());
     }
     void Runtime::tickCarry(uint64_t now) {
         // What this porter carries, for the other players (others_carry); each session has senders of its own.

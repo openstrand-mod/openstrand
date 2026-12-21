@@ -761,7 +761,7 @@ struct Runtime final {
     // Other players who ride (rideseat.h): the vehicles drawn here (this porter's own, the followers of the others' and their display
     // vehicles), each one's path as drawn in the last frames, and where a rider sits in one of them now. A passenger's seat, once found,
     // is kept for the ride while its vehicle is drawn (riderSeats, rideseat::Seating).
-    struct RiderVehicle{uint64_t entity=0;uint8_t kind=0;uint64_t owner=0;};   // owner: whose vehicle it is (0: this porter's own)
+    struct RiderVehicle{uint64_t entity=0;uint8_t kind=0;uint64_t owner=0;std::optional<mod::puppet::Transform> placed;};   // owner: whose vehicle it is (0: this porter's own); placed: a fleet display vehicle's playback pose (rideseat.h placedUsable)
     std::vector<RiderVehicle> riderVehicles();
     void ridersFrame();                      // every game frame, before the bodies: each vehicle's path goes on
     std::optional<mod::puppet::Transform> riderAt(uint64_t player,const ds::State& state,bool aheadOne,mod::puppet::Transform* exact=nullptr);
@@ -1335,8 +1335,8 @@ struct Runtime final {
     struct DriveSlot{mod::drivefollow::Follower f;int handle=0;uint8_t kind=0;bool asked=false;uint64_t askedAt=0,probeAt=0,promotedActor=0,stageAt=0,pushRejected=0;std::string stageNote,lastAttachWhy;};
     std::map<uint64_t,DriveSlot> driveSlots;std::optional<mod::drivenative::Api> driveApi;bool driveTried=false;
     uint64_t driveAt=0,drivePorter=0,driveNotedAt=0,driveLogAt=0,driveWouldAttach=0,driveAttaches=0,driveDetaches=0,driveSets=0,driveTeleports=0,driveSaid=0,driveUnread=0,driveHeard=0,driveRefused=0,driveSpawns=0,driveSpawnRefusals=0;
-    struct DriveHeard{mod::drivewire::Frame frame;uint64_t at=0;mod::drivefollow::Inputs inputs;uint64_t inputsAt=0;uint8_t inputsKind=0;};
-    std::map<uint64_t,DriveHeard> driveLast;   // the last DRIVEN each player sent (drivewire.h)
+    struct DriveHeard{mod::drivefollow::HeardStream stream;uint64_t at=0;};
+    std::map<uint64_t,DriveHeard> driveLast;   // the DRIVENs each player sent lately, on this clock (drivewire.h, drivefollow.h HeardStream)
     bool driveReady();
     void driveSay(uint64_t now);
     void tickVehicleDrive(const mod::puppet::Anchor& anchor,bool event,uint64_t now);
