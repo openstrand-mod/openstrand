@@ -159,10 +159,17 @@ def link(p):
     job('a checkpoint', 'put', 'checkpoint', '1145', '149', '395', expect=r'placed checkpoint')
     p.pad('F6: up, looking down', 'key F6 250', 'wait 2500', 'key E 2500', 'look 0 -1 450', 'wait 1500', expect=r'^STRANDBOX flying', capture=show, stop=True)
     p.pad('the shelf of enemies: a MULE placed', 'key W 1500', *['press BACK 120', 'wait 300'] * 4, 'press A 150', 'wait 800', expect=r'^STRANDBOX put ', capture=show, stop=True)
-    p.pad('back to the job shelf: an area', 'key D 2500', *['press BACK 120', 'wait 300'] * 4, 'press RIGHT 120', 'wait 300', 'press RIGHT 120', 'wait 300', 'press A 150', 'wait 800', expect=r'^STRANDBOX put area', capture=show, stop=True)
+    area, _ = p.pad('back to the job shelf: an area', 'key D 2500', *['press BACK 120', 'wait 300'] * 4, 'press RIGHT 120', 'wait 300', 'press RIGHT 120', 'wait 300', 'press A 150', 'wait 800', expect=r'^STRANDBOX put area', capture=show, stop=True)
     p.pad('over the enemy again', 'key A 2500', 'wait 800', capture=show); p.shot('link-aim')
     p.pad('Y: linked', 'press Y 150', 'wait 1200', expect=r'^STRANDBOX link \S+: it comes when someone gets here', capture=show); p.shot('linked')
     p.pad('B: down', 'press B 150', 'wait 3000', capture=show)
+    import re
+    m = re.search(r'put area (\S+) (\S+) ([\d.-]+)', '\n'.join(area['lines'])); x, z, y = m.groups() if m else ('0', '0', '0')
+    job('the dry run', 'dry', expect=r'^JOB state .* -> running', secs=25)
+    p.observe('no MULE while he is outside, though it is near', 8, show, bad=r'spawn mule|SPAWNREG group', idle_ok=True)
+    offset = p.mark(); p.ride('goto', x, y, str(float(z) + 1))
+    p.observe('in the area: the MULE comes', 20, show, until=r'^SPAWNREG group .* mule ready in', offset=offset); p.shot('link-came')
+    job('the dry run stopped', 'back', expect=r'^STRANDBOX (back|dry run stopped)')
     job('closed', 'close')
 
 STEPS = [('start', 'native', 'F6: Strandbox opens and the camera leaves Sam', start), ('up', 'native', 'up, and look down', up),
