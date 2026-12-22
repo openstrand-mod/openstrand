@@ -244,11 +244,34 @@ bool flycamAllowed(Runtime& r){return r.inWorldNow()&&!(r.cache.local.flags&(ds:
         flyResume.reset();flyReturn=FlyReturn::No;flyEditing=true;flyBlood.reset();flyBloodAt=0;
         if(!flyHand)flyHand=std::make_unique<mod::flyedit::Hand>(mod::creator::items(),mod::creator::bar());
         if(!flyPainter)flyPainter=std::make_unique<mod::creator::Painter>([this](double x,double y,double z){const auto g=groundUnder(x,y,z);return g.found&&std::fabs(g.z-z)<60?double(g.z):z;});
+        flyKits();flyHand->mine(mod::creator::mine(*editor));
+        editor->ground([this](double x,double z,double y)->std::optional<double>{const auto g=groundUnder(x,z,y);if(g.found&&std::fabs(g.z-y)<60)return double(g.z);return std::nullopt;});
         if(editor->things().size()<=1&&!flyHand->open()){flyHand->open(true);flyHand->point(0,mod::flyedit::Hand::npos);}   // nothing made yet: a whole job to begin with
         if(!flyLock.take&&sampler)flyLock=mod::dialog::nativeLock(*sampler,0x4d464c59);   // 'MFLY'
         flyLocked=flyLock.take&&flyLock.take();
         flycamPinning=true;flycamReleaseFrom=0;flycamObserver(true);editor->hide();
         note(("STRANDBOX flying"+std::string(flyLocked?"":" (the controls could not be locked)")+"\n").c_str());
+    }
+    // The things of his own (kits.h): one file each in jobs/kits, read once, written and deleted as he keeps and deletes them.
+    void Runtime::flyKits(){
+        if(flyKitsRead||!editor||modFolder.empty())return;
+        flyKitsRead=true;std::vector<mod::kits::Kit> all;std::error_code e;
+        for(std::filesystem::directory_iterator i(modFolder/"jobs"/"kits",e),end;!e&&i!=end&&all.size()<mod::kits::KitsMax;i.increment(e)){
+            if(i->path().extension()!=".json")continue;
+            std::ifstream f(i->path(),std::ios::binary);std::string text((std::istreambuf_iterator<char>(f)),{}),why;
+            if(auto k=mod::kits::decode(text,&why))all.push_back(std::move(*k));else note(("STRANDBOX own thing "+i->path().filename().string()+" is not read: "+why+"\n").c_str());}
+        note(("STRANDBOX own things: "+std::to_string(all.size())+"\n").c_str());editor->kits(std::move(all));
+    }
+    void Runtime::flyKeep(const std::string& id,const std::string& text){
+        try{const auto dir=modFolder/"jobs"/"kits";std::filesystem::create_directories(dir);std::string why;
+            if(!common::replaceFile(dir/(id+".json"),text+"\n",why))throw std::runtime_error(why.empty()?"the file cannot be written":why);
+            note(("STRANDBOX kept "+id+"\n").c_str());
+        }catch(const std::exception& e){note(("STRANDBOX "+id+" was not kept: "+e.what()+"\n").c_str());flySay="It could not be written to disk; you have it until you close the game";flyGood=false;}
+        if(flyHand)flyHand->mine(mod::creator::mine(*editor));
+    }
+    void Runtime::flyForget(const std::string& id){
+        auto k=editor->kits();k.erase(std::remove_if(k.begin(),k.end(),[&](auto& x){return x.id==id;}),k.end());editor->kits(std::move(k));
+        std::error_code e;std::filesystem::remove(modFolder/"jobs"/"kits"/(id+".json"),e);note(("STRANDBOX forgot "+id+"\n").c_str());if(flyHand)flyHand->mine(mod::creator::mine(*editor));
     }
     // The flight is over, whatever ended it.
     void Runtime::flyEnd(){
@@ -273,7 +296,7 @@ bool flycamAllowed(Runtime& r){return r.inWorldNow()&&!(r.cache.local.flags&(ds:
     // Writing a name or a message: the keyboard is the text's until Enter (kept) or Esc (left as it was).
     void Runtime::flyWrite(bool on){
         if(on==flyWriting)return;
-        flyWriting=on;
+        flyWriting=on;flyKeeps=false;
         if(on){flyAsks=editor->writing();flyTyped=flyAsks.text;if(editorKeys.take)editorKeys.take();note(("STRANDBOX writing: "+flyAsks.what+"\n").c_str());}
         else{if(editorKeys.give)editorKeys.give();if(flyHand)flyHand->stop();}   // what is still held down counts for nothing
     }
@@ -284,7 +307,7 @@ bool flycamAllowed(Runtime& r){return r.inWorldNow()&&!(r.cache.local.flags&(ds:
             if(p.kind==P::Char){if(p.ch>=0x20&&p.ch<0x7f&&flyTyped.size()<flyAsks.most)flyTyped+=char(p.ch);}
             else if(p.kind==P::Back){if(!flyTyped.empty())flyTyped.pop_back();}
             else if(p.kind==P::Escape){flyWrite(false);return true;}
-            else if(p.kind==P::Enter){const auto r=editor->apply("write "+flyTyped,{},now);note(("STRANDBOX write: "+routeJson(r.line)+"\n").c_str());
+            else if(p.kind==P::Enter){const auto r=editor->apply((flyKeeps?"keep ":"write ")+flyTyped,{},now);if(r.ok&&r.effect==mod::jobeditor::Effect::Keep)flyKeep(r.file,r.text);note(("STRANDBOX write: "+routeJson(r.line)+"\n").c_str());
                 flySay=r.line;flyGood=r.ok;flySaidAt=now;flySayUntil=now+3500;if(r.ok)flyWrite(false);return true;}}
         return false;
     }
@@ -308,6 +331,7 @@ bool flycamAllowed(Runtime& r){return r.inWorldNow()&&!(r.cache.local.flags&(ds:
     mod::creator::View Runtime::flyView(){
         mod::creator::View v;v.editor=editor.get();v.hand=flyHand.get();v.aim=flyAim;v.pad=flyPadUsed;v.eye=flycamView.at;const auto look=mod::flycam::forward(flycamView);v.heading=std::atan2(double(look[0]),double(look[1]))*180/3.14159265358979;
         v.seen.chosen=editor->selected().size();if(v.seen.chosen)v.seen.first=editor->selected().front();
+        if(v.seen.chosen>1){std::string g;v.seen.grouped=true;for(auto& o:editor->things())if(std::find(editor->selected().begin(),editor->selected().end(),o.id)!=editor->selected().end()){if(o.group.empty()||(!g.empty()&&g!=o.group))v.seen.grouped=false;g=o.group;}}
         for(auto& r:mod::creator::settings(*editor))v.seen.settings.push_back({r.less,r.more});
         v.seen.words=editor->writing().most==mod::jobs::MessageMax?"message":v.seen.chosen?"name":"name the job";
         if(!flySay.empty()&&mod::nowMs()<flySayUntil){v.say=flySay;v.good=flyGood;v.saidAt=flySaidAt;}
@@ -361,9 +385,9 @@ bool flycamAllowed(Runtime& r){return r.inWorldNow()&&!(r.cache.local.flags&(ds:
         mod::flyedit::Buttons b;
         if(!typing){
             b.act=p(0x1000);b.leave=p(0x2000);b.remove=p(0x4000);b.copy=p(0x8000);b.left=p(0x100);b.right=p(0x200);b.open=p(0x20);b.next=p(0x8);b.prev=p(0x4);b.more=p(0x1);b.fewer=p(0x2);b.undo=p(0x40);b.play=p(0x10);b.home=config.strandboxKey&&k(config.strandboxKey);
-            if(catalogue){b.right|=k(0x09);if(pad.lx>16000)b.next=true;if(pad.lx<-16000)b.prev=true;if(pad.ly>16000)b.more=true;if(pad.ly<-16000)b.fewer=true;}
+            if(catalogue){b.right|=k(0x09);b.remove|=k(0x2e);if(pad.lx>16000)b.next=true;if(pad.lx<-16000)b.prev=true;if(pad.ly>16000)b.more=true;if(pad.ly<-16000)b.fewer=true;}
             else{const bool ctrl=k(0x11);b.act|=click;b.leave|=k(0x1b);b.remove|=k(0x02)||k(0x2e)||(mouse&2);b.copy|=k('C');b.left|=k('Z')&&!ctrl;b.right|=k('X');b.open|=k(0x09);b.next|=k(0x27)||k('R');b.prev|=k(0x25)||k('F');b.more|=k(0x26)||k('T');b.fewer|=k(0x28)||k('G');
-                b.write=k('N');b.undo|=k(0x08)||(ctrl&&k('Z'));b.redo=ctrl&&k('Y');b.play|=k(0x0d);
+                b.write=k('N');b.add=ctrl;b.around=k('V');b.join=k('J');b.keep=k('K');b.undo|=k(0x08)||(ctrl&&k('Z'));b.redo=ctrl&&k('Y');b.play|=k(0x0d);
                 for(size_t i=0;i<flySlots.size();++i){const bool on=k(unsigned('1'+i));if(on&&!flySlots[i]){flyHand->slot(i);if(seen.chosen)editor->apply("sel none",{},now);}flySlots[i]=on;}}}
         // The catalogue: the keyboard writes the search, the mouse has a pointer.
         if(catalogue!=flyKeys){flyKeys=catalogue;if(catalogue){if(editorKeys.take)editorKeys.take();flyCursor=false;const auto z=mod::overlay::size();flyCx=float(z.first)/2;flyCy=float(z.second)/2;flyClick=click;}else if(editorKeys.give)editorKeys.give();}
@@ -385,10 +409,12 @@ bool flycamAllowed(Runtime& r){return r.inWorldNow()&&!(r.cache.local.flags&(ds:
         flyClick=click;
         auto out=flyHand->step(b,flyAim,seen,now);
         for(auto& l:out.lines){
+            if(l.rfind("forget kit:",0)==0){flyForget(l.substr(11));continue;}
             if(l.rfind("put start:",0)==0){flyBegin(l.substr(4,l.find(' ',4)-4),flyAim.at,now);continue;}
             const auto r=editor->apply(l,{},now);
             if(l.rfind("moveto",0)!=0)note(("STRANDBOX "+routeJson(l)+": "+routeJson(r.line)+"\n").c_str());
-            if(!r.ok||l=="del"||l=="undo"||l=="redo"||l.rfind("link",0)==0){flySay=r.line;flyGood=r.ok;flySaidAt=now;flySayUntil=now+3500;}}
+            if(!r.ok||l=="del"||l=="group"||l=="ungroup"||l.rfind("sel",0)==0&&l.rfind("sel ",0)!=0||l.rfind("put kit:",0)==0||l=="undo"||l=="redo"||l.rfind("link",0)==0){flySay=r.line;flyGood=r.ok;flySaidAt=now;flySayUntil=now+3500;}}
+        if(out.keep){flyWrite(true);flyKeeps=true;flyAsks={"Name of your own thing","",mod::kits::NameMax};flyTyped.clear();return;}
         if(out.write||std::any_of(out.lines.begin(),out.lines.end(),[](auto& l){return l.rfind("put message",0)==0;})){flyWrite(true);return;}
         if(!out.say.empty()){flyGood=false;flySay=out.say;flySaidAt=now;flySayUntil=now+4000;}
         if(out.leave==mod::flyedit::Leave::ToSam)flyBack(FlyReturn::ToSam);

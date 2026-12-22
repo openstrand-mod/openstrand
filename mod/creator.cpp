@@ -82,6 +82,18 @@ const std::vector<Kind>& kinds(){
     return v;}
 const Kind* find(const std::string& id){for(auto& k:kinds())if(k.id==id)return &k;return nullptr;}
 std::vector<flyedit::Item> items(){std::vector<flyedit::Item> v;for(auto& k:kinds())v.push_back({k.id,k.name,k.shelf,k.text});return v;}
+namespace {
+// What is in it, the most first: "3 MULE, Timefall shelter".
+std::string inIt(const kits::Kit& k,const char* between){
+    std::vector<std::pair<std::string,unsigned>> n;for(auto& o:k.things){const auto* x=find(!o.asset.empty()?o.asset:o.kind==scene::Kind::Checkpoint?"checkpoint":"area");const std::string name=x?x->name:o.asset;
+        auto i=std::find_if(n.begin(),n.end(),[&](auto& p){return p.first==name;});if(i==n.end())n.push_back({name,o.count});else i->second+=o.count;}
+    std::string s;for(auto& p:n)s+=(s.empty()?"":between)+(p.second>1?std::to_string(p.second)+" ":"")+p.first;return s;}
+const Kind* kitKind(const jobeditor::Editor& e,const std::string& id){   // valid until the next call
+    static Kind k;for(auto& x:e.kits())if("kit:"+x.id==id){k={id,x.name,inIt(x,", "),"Mine",uint16_t(Wand),Mint,flyedit::Hand::Mine};
+        if(const auto* f=x.things.size()==1||!x.things.front().asset.empty()?find(x.things.front().asset):nullptr)k.icon=f->icon;return &k;}
+    return nullptr;}
+}
+std::vector<flyedit::Item> mine(const jobeditor::Editor& e){std::vector<flyedit::Item> v;for(auto& k:e.kits())v.push_back({"kit:"+k.id,k.name,flyedit::Hand::Mine,inIt(k,", ")});std::sort(v.begin(),v.end(),[](auto& a,auto& b){return a.name<b.name;});return v;}
 std::vector<std::string> bar(){return {"checkpoint","finish","resins_small","capture","message","shelter","truck","mule","titan"};}
 std::vector<Part> parts(const std::string& id){
     if(id=="start:delivery")return {{"start",0,0,{}},{"resins_small",6,-3,{}},{"resins",6,0,{}},{"metals",6,3,{}},{"truck",2,12,{}},{"mule",60,-12,{"set count 2"}},{"mule",70,14,{}},{"finish",120,0,{"set size 15"}},{"",0,0,{"sel none"}}};
@@ -225,6 +237,10 @@ overlay::Scene Painter::paint(const View& v){
         if(!a||!b||ground2(a->at,b->at)<0.5)continue;
         auto p=at(a->at),q=at(b->at);p[2]+=1;q[2]+=1;overlay::Line r;r.color=Amber;r.width=3;r.flows=true;r.arrow=true;r.points={p,q};s.lines.push_back(r);}
     // What is in the hand, where it would go.
+    if(hand.item().rfind("kit:",0)==0&&v.aim.found&&v.aim.thing.empty()&&!e.dragging()&&!hand.open()&&v.waiting.empty()&&v.asks.empty())   // one of his own: every part of it, faint
+        for(auto& x:e.kits())if("kit:"+x.id==hand.item())for(auto& o:x.things){const auto* k=find(!o.asset.empty()?o.asset:o.kind==K::Checkpoint?"checkpoint":"area");const auto p=at(v.aim.at);
+            overlay::Ring g;g.at={p[0]+o.at.x,p[1]+o.at.z,p[2]+o.at.y};g.radius=std::max(1.5f,o.radius);g.color=((k?k->tint:White)&0xffffff)|0x90000000;g.width=2;s.rings.push_back(g);
+            overlay::Label l;l.at=g.at;l.at[2]+=1;l.icon=k?k->icon:uint16_t(Blank);l.color=k?k->tint:White;l.text=k?k->name:o.asset;l.weight=0;s.labels.push_back(l);}
     const auto* held=find(hand.item());
     if(held&&v.aim.found&&v.aim.thing.empty()&&!e.dragging()&&!hand.open()&&v.waiting.empty()&&v.asks.empty()){
         const auto p=at(v.aim.at);
@@ -244,9 +260,9 @@ overlay::Scene Painter::paint(const View& v){
     s.status=s.ready?"Ready to play":empty?"Place something, or begin with a whole job":e.errors().empty()?"Nothing to do in it yet":e.errors().front();
     if(!s.ready&&s.status.rfind("nothing to do yet",0)==0)s.status="Give it a goal: a checkpoint, a capture zone, or cargo with a delivery point";
     // The hand.
-    for(auto& id:hand.bar()){const auto* k=find(id);if(k)s.bar.push_back({k->name,k->text,k->tag,"","",k->icon,k->tint});}
+    for(auto& id:hand.bar()){const auto* k=find(id);if(!k)k=kitKind(e,id);if(k)s.bar.push_back({k->name,k->text,k->tag,"","",k->icon,k->tint});}
     s.slot=hand.slot();const auto h=hand.hints(v.aim,v.seen,v.pad);s.action=h.action;s.able=h.able;s.keys=h.keys;s.asks=v.asks;s.typed=v.typed;
-    if(hand.open()){auto& c=s.catalogue;c.open=true;c.shelves=shelves();c.shelf=hand.search().empty()?hand.shelf():size_t(-1);c.card=hand.card();c.search=hand.search();for(auto* i:hand.cards())if(const auto* k=find(i->id))c.cards.push_back({k->name,k->text,k->tag,facts(*k),whole(k->id)?"IN IT":"YOU CAN SET",k->icon,k->tint});if(empty&&hand.search().empty()&&hand.shelf()==0)c.title="What will you make?";s.cursor=v.cursor;s.cx=v.cx;s.cy=v.cy;}
+    if(hand.open()){auto& c=s.catalogue;c.open=true;c.shelves=shelves();if(!e.kits().empty())c.shelves.insert(c.shelves.begin()+1,{flyedit::Hand::Mine,Hands,Mint,e.kits().size()});c.shelf=hand.search().empty()?hand.shelf():size_t(-1);c.card=hand.card();c.search=hand.search();for(auto* i:hand.cards()){const auto* k=find(i->id);if(k)c.cards.push_back({k->name,k->text,k->tag,facts(*k),whole(k->id)?"IN IT":"YOU CAN SET",k->icon,k->tint});else if((k=kitKind(e,i->id)))for(auto& x:e.kits())if("kit:"+x.id==i->id)c.cards.push_back({k->name,k->text,"",inIt(x,"|"),"IN IT",k->icon,k->tint});}if(empty&&hand.search().empty()&&hand.shelf()==0)c.title="What will you make?";s.cursor=v.cursor;s.cx=v.cx;s.cy=v.cy;}
     // The settings.
     if(!chosen.empty()||hand.jobOpen()){const auto rows=settings(e);auto& q=s.panel;q.open=true;q.row=std::min(hand.row(),rows.empty()?size_t(0):rows.size()-1);for(auto& r:rows)q.rows.push_back(r.look);if(!rows.empty())q.help=rows[q.row].help;
         if(chosen.empty()){q.title="The rules";q.sub="How this job is played";q.icon=Gear;q.tint=Ice;}

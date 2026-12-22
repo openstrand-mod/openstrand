@@ -29,14 +29,18 @@ struct Buttons {      // held now                                          contr
     bool play=false;            // play the job from here                  Start        Enter
     bool leave=false;           // one step back: the choice, then to Sam  B            Esc
     bool home=false;            // back to Sam at once                     -            the Strandbox key
+    bool add=false;             // held with the first: choose one more, or leave it out   -   Ctrl
+    bool around=false;          // choose everything around the aim, again: further out    -   V
+    bool join=false;            // what is chosen stays together from now on, or no more   -   J
+    bool keep=false;            // what is chosen, kept as a thing of the player's own     -   K
 };
 enum class Link : uint8_t { No, On, Off };   // what the copy button does on the thing pointed at: nothing of this, the enemy comes when someone gets to the place, no more
 struct Aim { bool found=false;Point at,from;std::string thing;Link link=Link::No; };   // thing: the id of what is pointed at, "" none
 struct Setting { std::string less,more; };   // the edit lines one step down and up ("" at the end of the range)
-struct Seen { size_t chosen=0;std::string first;std::vector<Setting> settings;std::string words="name"; };   // what is chosen now, its first thing and its settings; words: what N writes
+struct Seen { size_t chosen=0;std::string first;std::vector<Setting> settings;std::string words="name";bool grouped=false; };   // what is chosen now, its first thing and its settings; words: what N writes
 struct Item { std::string id,name,shelf,text; };                                   // what `put` takes, its name for the player, its shelf, a line about it
 enum class Leave : uint8_t { No, ToSam, Play };
-struct Out { std::vector<std::string> lines;Leave leave=Leave::No;std::string say;bool write=false; };
+struct Out { std::vector<std::string> lines;Leave leave=Leave::No;std::string say;bool write=false,keep=false; };   // keep: ask for the name of a new thing of his own
 // A key while the catalogue is open.
 enum class Key : uint8_t { Up, Down, Left, Right, ShelfNext, ShelfBefore, Take, Close, Erase };
 constexpr double DragMetres=0.5,TurnDegrees=15;
@@ -51,10 +55,13 @@ public:
     // ---- The bar -------------------------------------------------------------------------------------------------------
     std::string item() const {return slot_<bar_.size()?bar_[slot_]:std::string();}
     const Item* itemOf(const std::string& id) const;
+    // The things of the player's own (kits.h, their ids "kit:..."), on the shelf after the first. Deleted there with the delete button: a line "forget ID".
+    static constexpr const char* Mine="My things";
+    void mine(std::vector<Item> items);
     const std::vector<std::string>& bar() const {return bar_;}
     size_t slot() const {return slot_;}
     void slot(size_t n){if(n<bar_.size())slot_=n;}
-    // A whole job (its id has a ":") is placed once: what was in its place before comes back.
+    // A whole job ("start:...") is placed once: what was in its place before comes back.
     void hold(const std::string& id);          // to it when it is on the bar, else in the place of what is in the hand
     // ---- The catalogue: shelves of cards, or what the search finds on all of them ----------------------------------------
     bool open() const {return open_;}
@@ -84,6 +91,7 @@ private:
     Buttons held_=all();        // held since before: nothing until let go (the key that starts the flight also ends it)
     static Buttons all();
     bool holding_=false,dragging_=false;Point grabbed_,last_;uint64_t dragAt_=0;
+    uint64_t aroundAt_=0;double around_=0;
     struct Repeat { uint64_t since=0,at=0; } turn_,value_,rows_,moveX_,moveY_;
     bool pressed(bool now,bool was,Repeat&,uint64_t t) const;
 };

@@ -8,18 +8,25 @@ std::string num(double v){char b[32];std::snprintf(b,sizeof b,"%.2f",v);return b
 std::string place(const Point& p){return num(p.x)+" "+num(p.y)+" "+num(p.z);}
 std::string low(std::string s){for(auto& c:s)c=char(c>='A'&&c<='Z'?c+32:c);return s;}
 bool Buttons::* const Every[]={&Buttons::act,&Buttons::remove,&Buttons::copy,&Buttons::left,&Buttons::right,&Buttons::next,&Buttons::prev,&Buttons::more,&Buttons::fewer,&Buttons::open,&Buttons::write,
-    &Buttons::undo,&Buttons::redo,&Buttons::play,&Buttons::leave,&Buttons::home};
+    &Buttons::undo,&Buttons::redo,&Buttons::play,&Buttons::leave,&Buttons::home,&Buttons::add,&Buttons::around,&Buttons::join,&Buttons::keep};
 }
 Hand::Hand(std::vector<Item> items,std::vector<std::string> bar):items_(std::move(items)){
     for(auto& i:items_)if(std::find(shelves_.begin(),shelves_.end(),i.shelf)==shelves_.end())shelves_.push_back(i.shelf);
     for(auto& b:bar)if(itemOf(b)&&bar_.size()<BarSlots)bar_.push_back(b);
     for(auto& i:items_)if(bar_.size()<BarSlots&&std::find(bar_.begin(),bar_.end(),i.id)==bar_.end())bar_.push_back(i.id);}
+void Hand::mine(std::vector<Item> mine){
+    const std::string on=shelf_<shelves_.size()?shelves_[shelf_]:std::string();
+    items_.erase(std::remove_if(items_.begin(),items_.end(),[](const Item& i){return i.shelf==Mine;}),items_.end());shelves_.erase(std::remove(shelves_.begin(),shelves_.end(),std::string(Mine)),shelves_.end());
+    if(!mine.empty()&&!shelves_.empty()){for(auto& i:mine)i.shelf=Mine;items_.insert(items_.end(),mine.begin(),mine.end());shelves_.insert(shelves_.begin()+1,Mine);}
+    for(auto& b:bar_)if(!itemOf(b)&&!items_.empty()){b=items_.front().id;for(auto& i:items_)if(i.id.find(':')==std::string::npos&&std::find(bar_.begin(),bar_.end(),i.id)==bar_.end()){b=i.id;break;}}   // one that is gone
+    shelf_=0;for(size_t i=0;i<shelves_.size();++i)if(shelves_[i]==on)shelf_=i;
+    const size_t n=cards().size();if(card_>=n)card_=n?n-1:0;}
 const Item* Hand::itemOf(const std::string& id) const {for(auto& i:items_)if(i.id==id)return &i;return nullptr;}
 void Hand::hold(const std::string& id){
     if(!itemOf(id))return;
     for(size_t i=0;i<bar_.size();++i)if(bar_[i]==id){slot_=i;return;}
     if(bar_.empty()){bar_.push_back(id);slot_=0;return;}
-    if(id.find(':')!=std::string::npos){if(bar_[slot_].find(':')==std::string::npos)before_=bar_[slot_];}
+    if(id.rfind("start:",0)==0){if(bar_[slot_].rfind("start:",0)!=0)before_=bar_[slot_];}
     bar_[slot_]=id;}
 // A press, and while it is held again and again after a moment.
 bool Hand::pressed(bool now,bool was,Repeat& r,uint64_t t) const {
@@ -82,6 +89,7 @@ Out Hand::step(const Buttons& given,const Aim& aim,const Seen& seen,uint64_t now
         if(b.right&&!w.right)key(Key::ShelfNext);
         if(b.left&&!w.left)key(Key::ShelfBefore);
         if(b.act&&!w.act)key(Key::Take);
+        else if(b.remove&&!w.remove){const auto l=cards();if(card_<l.size()&&l[card_]->id.rfind("kit:",0)==0)out.lines.push_back("forget "+l[card_]->id);}
         else if((b.leave&&!w.leave)||(b.open&&!w.open))open(false);
         if(!open_)stop();
         return out;}
@@ -96,10 +104,11 @@ Out Hand::step(const Buttons& given,const Aim& aim,const Seen& seen,uint64_t now
     if(b.play&&!w.play){out.lines=stop();out.leave=Leave::Play;return out;}
     // ---- The one button: place, or pick up and drag ----
     if(b.act&&!w.act){
-        if(!aim.thing.empty()){out.lines.push_back("sel "+aim.thing);holding_=true;grabbed_=last_=aim.at;}
+        if(b.add){if(!aim.thing.empty())out.lines.push_back("seladd "+aim.thing);else out.say="Point at a thing to choose it as well.";}
+        else if(!aim.thing.empty()){out.lines.push_back("sel "+aim.thing);holding_=true;grabbed_=last_=aim.at;}
         else if(!aim.found)out.say="Point at the ground to place it.";
         else if(!item().empty()){out.lines.push_back("put "+item()+" "+place(aim.at));
-            if(item().find(':')!=std::string::npos){if(!before_.empty())bar_[slot_]=before_;}   // a whole job: placed once, and not dragged
+            if(item().rfind("start:",0)==0){if(!before_.empty())bar_[slot_]=before_;}   // a whole job: placed once, and not dragged
             else{holding_=true;grabbed_=last_=aim.at;}}   // held on: it follows the aim
     }else if(b.act&&holding_&&aim.found){
         const double from=route::ground(aim.at,dragging_?last_:grabbed_);
@@ -127,6 +136,11 @@ Out Hand::step(const Buttons& given,const Aim& aim,const Seen& seen,uint64_t now
         else if(!aim.found)out.say="Point at the ground to place the copy.";
         else out.lines.push_back("dup "+place(aim.at));}
     if(b.write&&!w.write)out.write=true;
+    if(b.around&&!w.around){
+        if(!aim.found)out.say="Point at the ground: everything around it is chosen.";
+        else{around_=now<aroundAt_+2500&&around_>0&&around_<160?around_*2:20;aroundAt_=now;out.lines.push_back("selnear "+place(aim.at)+" "+num(around_));}}
+    if(b.join&&!w.join){if(seen.chosen<2)out.say="Choose two things or more first: hold Ctrl and click.";else out.lines.push_back(seen.grouped?"ungroup":"group");}
+    if(b.keep&&!w.keep){if(!seen.chosen)out.say="Choose what to keep first.";else out.keep=true;}
     if(b.undo&&!w.undo)out.lines.push_back("undo");
     if(b.redo&&!w.redo)out.lines.push_back("redo");
     const bool settings=seen.chosen||job_;const size_t bar=bar_.size();
@@ -143,7 +157,7 @@ Out Hand::step(const Buttons& given,const Aim& aim,const Seen& seen,uint64_t now
 }
 Hand::Hints Hand::hints(const Aim& aim,const Seen& seen,bool pad) const {
     Hints h;auto key=[&](const char* p,const char* k,const std::string& what){if(*(pad?p:k))h.keys.push_back({pad?p:k,what});};
-    if(open_){key("A","Enter","take it");key("LB RB","Tab","shelf");key("","A-Z","search");key("B","Esc","close");return h;}
+    if(open_){{const auto l=cards();if(card_<l.size()&&l[card_]->id.rfind("kit:",0)==0){key("A","Enter","take it");key("X","Delete","delete it");key("B","Esc","close");return h;}}key("A","Enter","take it");key("LB RB","Tab","shelf");key("","A-Z","search");key("B","Esc","close");return h;}
     const auto* i=itemOf(item());
     if(dragging_){h.action="Let go to leave it here";h.able=true;return h;}
     if(!aim.thing.empty()){h.action="Pick up";h.able=true;}
@@ -152,9 +166,9 @@ Hand::Hints Hand::hints(const Aim& aim,const Seen& seen,bool pad) const {
     if(seen.chosen){
         key("D-pad","Arrows","settings");key("LB RB","Z X","turn");
         key("Y","C",aim.link==Link::On?"comes when someone gets there":aim.link==Link::Off?"no longer comes from there":"copy");
-        key("X","Right click","delete");key("","N",seen.words);key("L3","Backspace","undo");key("B","Esc","done");return h;}
+        key("X","Right click","delete");key("","N",seen.words);key("","K","keep as my own");if(seen.chosen>1)key("","J",seen.grouped?"take apart":"join");key("L3","Backspace","undo");key("B","Esc","done");return h;}
     if(job_){key("D-pad","Arrows","change the rules");key("B","Esc","done");return h;}
-    key("Back","Tab","catalogue");key("LB RB","1-9","at hand");key("D-pad up","Up","rules");key("","N",seen.words);key("L3","Backspace","undo");key("Start","Enter","play");key("B","Esc","back to Sam");
+    key("Back","Tab","catalogue");key("LB RB","1-9","at hand");key("D-pad up","Up","rules");key("","N",seen.words);key("","V","choose around");key("L3","Backspace","undo");key("Start","Enter","play");key("B","Esc","back to Sam");
     return h;
 }
 std::string Hand::text(const Aim& aim,const Seen& seen,bool pad) const {

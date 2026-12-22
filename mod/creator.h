@@ -14,6 +14,7 @@ const std::vector<Kind>& kinds();                       // in the order of the s
 const Kind* find(const std::string& id);
 const std::vector<overlay::Shelf>& shelves();
 std::vector<flyedit::Item> items();
+std::vector<flyedit::Item> mine(const jobeditor::Editor&);   // the player's own things (kits.h), for the shelf "My things"
 std::vector<std::string> bar();                         // the nine at hand in the beginning
 // A whole job to begin with ("start:race"): its parts around the point aimed at, `ahead` metres the way the camera looks and `aside`
 // to its right. what "": only the lines of `then`; they follow the part, which is the chosen one then.

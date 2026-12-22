@@ -836,7 +836,7 @@ std::optional<Result> Editor::settingEdit(const std::vector<std::string>& w,uint
     draft_=j;changed();selected_=keep;setKey_=mark;setAt_=now;return done(line);
 }
 std::optional<Result> Editor::sceneEdit(const std::vector<std::string>& w,uint64_t now){
-    static const std::set<std::string> verbs{"put","pick","pickadd","sel","moveto","turn","dup","del","size","count","group","ungroup","drag","link","write","face","set","batch"};
+    static const std::set<std::string> verbs{"put","pick","pickadd","sel","seladd","selnear","keep","moveto","turn","dup","del","size","count","group","ungroup","drag","link","write","face","set","batch"};
     const std::string& v=w[0];if(!verbs.count(v))return std::nullopt;
     if(v=="set")return settingEdit(w,now);
     if(v=="batch"){if(w.size()!=2||(w[1]!="begin"&&w[1]!="end"))return refuse("batch begin or end");batch_=w[1]=="begin";batched_=false;return done(batch_?"...":"done");}
@@ -856,6 +856,19 @@ std::optional<Result> Editor::sceneEdit(const std::vector<std::string>& w,uint64
         const std::string id=w[1]=="next"||w[1]=="prev"?s.next(chosen.empty()?std::string():chosen.front(),w[1]=="next"?1:-1):w[1]=="none"?std::string():w[1];
         if(w[1]!="none"&&!s.find(id))return refuse(s.size()?"there is no "+id:"nothing is placed yet");
         s.select(id);selected_=s.selected();return done(selected_.empty()?"nothing chosen":"chosen: "+id);}
+    if(v=="seladd"){
+        if(w.size()!=2||!s.find(w[1]))return refuse("there is no such thing");
+        s.select(w[1],true);selected_=s.selected();return done(selected_.empty()?"nothing chosen":said(selected_.size())+" chosen");}
+    if(v=="selnear"){
+        if(n.size()!=4||n[3]<=0||n[3]>500)return refuse("selnear X Y Z METRES");
+        s.selectWithin(at(0),n[3]);auto l=s.selected();l.erase(std::remove(l.begin(),l.end(),std::string("start")),l.end());selected_=l;
+        return l.empty()?refuse("nothing is within "+std::to_string(int(n[3]))+" m"):done(said(l.size())+" chosen, within "+std::to_string(int(n[3]))+" m");}
+    if(v=="keep"){
+        std::vector<scene::Object> l;for(auto& id:chosen)l.push_back(*s.find(id));std::string why;
+        const auto k=kits::of(rest(w,1),l,&why);if(!k)return refuse(why);
+        if(kits_.size()>=kits::KitsMax&&std::none_of(kits_.begin(),kits_.end(),[&](auto& x){return x.id==k->id;}))return refuse("you have 200 things of your own: delete one first");
+        kits_.erase(std::remove_if(kits_.begin(),kits_.end(),[&](auto& x){return x.id==k->id;}),kits_.end());kits_.push_back(*k);
+        auto r=done("kept as your own: "+k->name+" ("+said(k->things.size())+")");r.effect=Effect::Keep;r.file=k->id;r.text=kits::encode(*k);return r;}
     if(v=="drag"){
         if(w.size()!=2||(w[1]!="begin"&&w[1]!="end"))return refuse("drag begin or end");
         dragging_=w[1]=="begin";dragged_=false;return done(dragging_?"moving":"moved");}
@@ -903,7 +916,24 @@ std::optional<Result> Editor::sceneEdit(const std::vector<std::string>& w,uint64
         return done(on?"it comes when someone gets here":"it comes when someone is near it again");}
     // ---- Changes ----
     std::string what;bool changedAny=false;std::vector<jobs::Path> routes;   // routes: of what was copied
-    if(v=="put"){
+    // Things that go somewhere together each stand on their own ground; the first is where it was put.
+    auto settle=[&](const std::vector<std::string>& ids){
+        if(!ground_||ids.size()<2||ids.size()>64)return;
+        for(size_t i=1;i<ids.size();++i){const auto p=s.find(ids[i])->at;if(const auto y=ground_(p.x,p.z,p.y))s.change({ids[i]},"",[&](scene::Object& o){o.at.y=*y;});}};
+    if(v=="put"&&w.size()==5&&w[1].rfind("kit:",0)==0){
+        const kits::Kit* k=nullptr;for(auto& x:kits_)if("kit:"+x.id==w[1])k=&x;
+        if(!k)return refuse("you have no "+w[1].substr(4)+" of your own");
+        if(n.size()!=3)return refuse("put kit:ID X Y Z");
+        std::vector<std::string> ids;unsigned enemies=0,cargo=jobs::ownCargo(draft_),cars=jobs::vehiclesOf(draft_),sky=jobs::weatherOf(draft_);size_t areas=draft_.areas.size(),cps=draft_.checkpoints.size();
+        for(auto o:k->things){using K=scene::Kind;
+            const bool known=o.kind==K::Area?o.asset.empty()||o.asset=="capture":o.kind==K::Checkpoint?true:o.kind==K::Weather?skykinds::find(o.asset)!=nullptr:o.kind==K::Vehicle?vehiclekinds::find(o.asset)!=nullptr:o.kind==K::Cargo?cargokinds::find(o.asset)!=nullptr:o.kind==K::Structure?buildkinds::find(o.asset)!=nullptr:[&]{const auto* e=spawnkinds::find(o.asset);return e&&spawnkinds::ready(*e);}();
+            if(!known)return refuse("this build cannot place the "+(o.asset.empty()?std::string("thing"):o.asset)+" in it");
+            enemies+=o.kind==K::Enemy;cargo+=o.kind==K::Cargo;cars+=o.kind==K::Vehicle;sky+=o.kind==K::Weather;areas+=o.kind==K::Area;cps+=o.kind==K::Checkpoint;
+            const auto p=at(0);o.at={o.at.x+p.x,o.at.y+p.y,o.at.z+p.z};if(o.kind==K::Checkpoint&&(o.name.empty()||o.name.rfind("CP ",0)==0))o.name="CP "+std::to_string(cps);ids.push_back(s.place(o));}
+        if(cargo>jobs::CasesMax)return refuse("at most 40 pieces of cargo");if(cars>vehiclekinds::Most)return refuse("at most 8 vehicles");if(sky>skykinds::Most)return refuse("at most 6 pieces of weather");
+        if(areas>jobs::AreasMax)return refuse("at most 64 areas");if(cps>jobs::CheckpointsMax)return refuse("at most 200 checkpoints");if(draft_.triggers.size()+enemies>jobs::TriggersMax||draft_.objects.size()+ids.size()>jobs::ObjectsMax)return refuse("this job is full");
+        settle(ids);if(ids.size()>1)s.group(ids);s.select(ids);what="placed "+k->name;changedAny=true;}
+    else if(v=="put"){
         if(w.size()<5||(n.size()!=3&&n.size()!=4))return refuse("put WHAT X Y Z [COUNT]");
         scene::Object o;o.at=at(0);const std::string& k=w[1];
         if(k=="start"){o.kind=scene::Kind::Start;}
@@ -932,15 +962,15 @@ std::optional<Result> Editor::sceneEdit(const std::vector<std::string>& w,uint64
     else{
         if(chosen.empty())return refuse("choose something first");
         if(v=="moveto"){if(n.size()!=3)return refuse("moveto X Y Z");const auto from=s.find(chosen.front())->at,to=at(0);
-            changedAny=s.move(chosen,{to.x-from.x,to.y-from.y,to.z-from.z});what="moved "+said(chosen.size());}
+            changedAny=s.move(chosen,{to.x-from.x,to.y-from.y,to.z-from.z});settle(chosen);what="moved "+said(chosen.size());}
         else if(v=="face"){if(n.size()!=1)return refuse("face DEGREES");changedAny=s.change(chosen,"",[&](scene::Object& o){o.yaw=float(n[0]);});what="faces "+w[1];}
-        else if(v=="turn"){if(n.size()!=1)return refuse("turn DEGREES");changedAny=s.turn(chosen,float(n[0]));what="turned "+said(chosen.size());}
+        else if(v=="turn"){if(n.size()!=1)return refuse("turn DEGREES");changedAny=s.turn(chosen,float(n[0]));settle(chosen);what="turned "+said(chosen.size());}
         else if(v=="dup"){if(n.size()!=3)return refuse("dup X Y Z");const auto from=s.find(chosen.front())->at,to=at(0);
             if(draft_.triggers.size()+chosen.size()>jobs::TriggersMax)return refuse("this job is full: at most 500 groups of enemies");
             {unsigned c=jobs::ownCargo(draft_);for(auto& id:chosen)c+=s.find(id)->kind==scene::Kind::Cargo;if(c>jobs::CasesMax)return refuse("at most 40 pieces of cargo");
              unsigned r=jobs::vehiclesOf(draft_);for(auto& id:chosen)r+=s.find(id)->kind==scene::Kind::Vehicle;if(r>vehiclekinds::Most)return refuse("at most 8 vehicles");
              unsigned y=jobs::weatherOf(draft_);for(auto& id:chosen)y+=s.find(id)->kind==scene::Kind::Weather;if(y>skykinds::Most)return refuse("at most 6 pieces of weather");}
-            const auto made=s.copy(chosen,{to.x-from.x,to.y-from.y,to.z-from.z});if(made.empty())return refuse("the start is there once");changedAny=true;what="copied "+said(made.size());
+            const auto made=s.copy(chosen,{to.x-from.x,to.y-from.y,to.z-from.z});if(made.empty())return refuse("the start is there once");changedAny=true;settle(made);what="copied "+said(made.size());
             // A copy walks a route of its own beside the first one's.
             const jobs::Point by{to.x-from.x,to.y-from.y,to.z-from.z};
             s.change(made,"",[&](scene::Object& o){const auto r=o.options.find("move.route");if(o.kind!=scene::Kind::Enemy||r==o.options.end())return;

@@ -2,16 +2,19 @@
 #include "flyedit.h"
 #include "creator.h"
 #include "jobeditor.h"
+#include "kits.h"
 #include "scene.h"
 #include "../common/test_support.h"
 #include "icons.h"
+#include <cmath>
 using namespace mod;using flyedit::Aim;using flyedit::Buttons;
 struct Bench {
-    jobeditor::Editor e;flyedit::Hand hand{creator::items(),creator::bar()};uint64_t now=1000;size_t refused=0;std::string said;flyedit::Leave left=flyedit::Leave::No;
+    jobeditor::Editor e;flyedit::Hand hand{creator::items(),creator::bar()};uint64_t now=1000;size_t refused=0;std::string said;bool keep=false;flyedit::Leave left=flyedit::Leave::No;
     Bench(){jobeditor::Here h;h.known=true;h.at={0,10,0};e.apply("new",h,1);step({},aim(0,900));}
     Aim aim(double x,double z){Aim a;a.found=true;a.at={x,10,z};a.from={x,60,z-30};scene::Scene s;s.load(e.things());a.thing=s.pick(a.from,a.at,2);return a;}
-    flyedit::Seen seen(){flyedit::Seen s;s.chosen=e.selected().size();if(s.chosen)s.first=e.selected()[0];for(auto& r:creator::settings(e))s.settings.push_back({r.less,r.more});return s;}
-    void step(const Buttons& b,const Aim& a,uint64_t ms=50){now+=ms;auto o=hand.step(b,a,seen(),now);said=o.say;left=o.leave;for(auto& l:o.lines)if(!e.apply(l,{},now).ok)++refused;}
+    flyedit::Seen seen(){flyedit::Seen s;s.chosen=e.selected().size();if(s.chosen)s.first=e.selected()[0];for(auto& r:creator::settings(e))s.settings.push_back({r.less,r.more});
+        s.grouped=s.chosen>1;for(auto& o:e.things())for(auto& id:e.selected())if(o.id==id&&o.group.empty())s.grouped=false;return s;}
+    void step(const Buttons& b,const Aim& a,uint64_t ms=50){now+=ms;auto o=hand.step(b,a,seen(),now);said=o.say;left=o.leave;keep=o.keep;for(auto& l:o.lines)if(!e.apply(l,{},now).ok)++refused;}
     void press(bool Buttons::*b,const Aim& a){Buttons x;x.*b=true;step(x,a);step({},a);}
 };
 int main(){
@@ -90,6 +93,29 @@ int main(){
     {flyedit::Hand h({{"area","Area","The job"}});Buttons none,y;y.copy=true;Aim a;a.found=true;a.thing="o1";flyedit::Seen s;s.chosen=1;h.step(none,a,s,0);
      a.link=flyedit::Link::On;auto o=h.step(y,a,s,10);CHECK(o.lines.size()==1&&o.lines[0]=="link o1");h.step(none,a,s,20);
      a.link=flyedit::Link::No;o=h.step(y,a,s,30);CHECK(o.lines.size()==1&&o.lines[0].rfind("dup ",0)==0);}
+    // Several at once: Ctrl and a click adds, V chooses what is around (again: further out), J joins them, and they move as one, each on its ground.
+    {Bench t;t.e.ground([](double x,double,double)->std::optional<double>{return x>=300?std::optional<double>(20+x/100):std::nullopt;});
+     for(auto l:{"put mule 40 10 0","set count 3","put mule 60 10 0","put shelter 50 10 30","put checkpoint 200 10 0","sel none"})t.e.apply(l,{},1);
+     t.press(&Buttons::act,t.aim(40,0));Buttons c;c.act=c.add=true;t.step(c,t.aim(60,0));t.step({},t.aim(60,0));CHECK(t.seen().chosen==2&&t.said.empty());
+     t.step(c,t.aim(60,0));t.step({},t.aim(60,0));CHECK(t.seen().chosen==1);t.press(&Buttons::join,t.aim(60,90));CHECK(!t.seen().grouped);              // one alone is not joined
+     t.press(&Buttons::around,t.aim(50,1));CHECK(t.seen().chosen==2);t.press(&Buttons::around,t.aim(50,1));CHECK(t.seen().chosen==3);               // 20 m, then 40 m
+     t.press(&Buttons::join,t.aim(50,10));CHECK(t.seen().grouped);t.press(&Buttons::leave,t.aim(50,90));t.press(&Buttons::act,t.aim(50,30));CHECK(t.seen().chosen==3);   // one of them is all of them
+     const auto was=t.e.draft();t.e.apply("moveto 340 20 0",{},t.now+=5000);CHECK(t.e.draft().objects[0].spawn.at.x-was.objects[0].spawn.at.x==t.e.draft().objects[1].spawn.at.x-was.objects[1].spawn.at.x);
+     std::vector<double> hs;for(auto& o:t.e.things())if(o.id!="start"&&o.kind!=scene::Kind::Checkpoint)hs.push_back(o.at.y-20-o.at.x/100);int own=0;for(double h:hs)own+=std::fabs(h)<1e-6;CHECK(hs.size()==3&&own>=2);
+     // Kept as a thing of his own, taken from the catalogue in another job, put down whole and undone whole; then forgotten.
+     {Buttons k;k.keep=true;t.step(k,t.aim(50,90));CHECK(t.keep);t.step({},t.aim(50,90));}const auto kept=t.e.apply("keep MULE camp",{},1);CHECK(kept.ok&&kept.effect==jobeditor::Effect::Keep&&kept.file=="mule-camp");
+     Bench u;std::string why;auto k=kits::decode(kept.text,&why);CHECK(k&&k->things.size()==3&&k->name=="MULE camp"&&kits::encode(*k)==kept.text);if(k){u.e.kits({*k});u.hand.mine(creator::mine(u.e));}
+     CHECK(u.hand.shelves().size()==creator::shelves().size()+1&&u.hand.shelves()[1]=="My things");u.hand.open(true);u.hand.point(1,flyedit::Hand::npos);CHECK(u.hand.cards().size()==1&&u.hand.cards()[0]->text=="4 MULE, Timefall shelter");
+     {creator::Painter p;creator::View v;v.editor=&u.e;v.hand=&u.hand;const auto s=p.paint(v);CHECK(s.catalogue.shelves.size()==u.hand.shelves().size()&&s.catalogue.cards.size()==1&&s.catalogue.cards[0].facts=="4 MULE|Timefall shelter");}
+     u.hand.key(flyedit::Key::Take);u.press(&Buttons::act,u.aim(100,0));CHECK(u.e.draft().objects.size()==3&&u.seen().chosen==3&&u.seen().grouped&&u.refused==0);
+     {creator::Painter p;creator::View v;v.editor=&u.e;v.hand=&u.hand;v.aim=u.aim(300,0);const auto s=p.paint(v);if(s.rings.size()!=7)std::printf("rings %zu labels %zu\n",s.rings.size(),s.labels.size());CHECK(s.rings.size()==4+3);}          // the three, the start, and where the next three would stand
+     u.press(&Buttons::undo,u.aim(300,0));CHECK(u.e.draft().objects.empty());
+     u.hand.open(true);u.hand.point(1,0);Buttons x;x.remove=true;const auto o=u.hand.step(x,u.aim(0,300),u.seen(),999999);CHECK(o.lines==std::vector<std::string>{"forget kit:mule-camp"});
+     u.e.kits({});u.hand.mine({});CHECK(u.hand.shelves().size()==creator::shelves().size()&&u.hand.itemOf(u.hand.item()));
+     // What is not a file of ours, or names something this build has not, is refused with a reason.
+     CHECK(!kits::decode("{}",&why)&&!kits::decode("no",&why)&&!kits::decode(R"({"format":1,"name":"x","things":[{"kind":"enemy","asset":"mule","at":[0,0,99999]}]})",&why)&&!kits::decode(R"({"format":1,"name":"x","things":[{"kind":"start","at":[0,0,0]}]})",&why));
+     auto odd=kits::decode(R"({"format":1,"name":"x","things":[{"kind":"enemy","asset":"dragon","at":[0,0,0]}]})",&why);CHECK(odd.has_value());if(odd){u.e.kits({*odd});CHECK(!u.e.apply("put kit:x 5 10 5",{},1).ok&&u.e.draft().objects.empty());}
+     CHECK(!t.e.apply("keep ",{},1).ok&&!Bench().e.apply("keep Gate",{},1).ok&&kits::idOf("  A b!!c ")=="a-b-c"&&kits::idOf("!!")=="thing");}
     if(!failures)std::puts("flyedit: place, choose, drag as one undo, settings, the bar, the catalogue and its search, every thing and every setting of it, whole jobs, the picture, play and leave");
     return failures?1:0;
 }

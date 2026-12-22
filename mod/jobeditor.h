@@ -16,6 +16,7 @@
 // A story job (Story page: story ENTRY) is the catalogue entry's own start and end; rules and triggers go on top of it.
 //
 // Pure: no game, no files, no clock. Axes: the presence axes of route.h (x and z on the ground, y up, metres).
+#include "kits.h"
 #include "assets.h"
 #include "jobs.h"
 #include "route.h"
@@ -87,7 +88,7 @@ std::vector<std::string> problems(const jobs::Job&);
 
 enum class Key : uint8_t { Up, Down, Left, Right, Enter, Back, PageUp, PageDown, Erase };
 // What the caller (mod.cpp) does after an edit: open the telop, write a file, read the clipboard, ask the server, ...
-enum class Effect : uint8_t { None, Show, Hide, Close, Save, Publish, Copy, DryRun, Back, Goto, OpenFile, OpenServer, OpenPaste };
+enum class Effect : uint8_t { None, Show, Hide, Close, Save, Publish, Copy, DryRun, Back, Goto, OpenFile, OpenServer, OpenPaste, Keep };
 struct Result {
     bool ok=false;std::string line;     // line: what the editor's log says ("refused ..." when not ok)
     Effect effect=Effect::None;
@@ -137,11 +138,16 @@ public:
     // Lines: `put WHAT X Y Z [COUNT]` (WHAT: start, checkpoint, area or a spawn registry kind; X Y Z as every place here: x and z on the
     // ground, y up), `pick X Y Z X Y Z` (from the camera through a point: chooses what it hits, or nothing),
     // `pickadd ...` (adds it or takes it out), `sel ID|next|prev|none`, `moveto X Y Z` (what is chosen, its first thing there),
-    // `turn DEGREES`, `dup X Y Z`, `del`, `size METRES`, `count N`, `group`, `ungroup`, and `drag begin|end` around the moves
+    // `seladd ID` (adds it or takes it out), `selnear X Y Z METRES`, `keep NAME` (what is chosen, as a thing of the player's own: kits.h; Effect::Keep
+    // with its file) and `put kit:ID X Y Z`, `turn DEGREES`, `dup X Y Z`, `del`, `size METRES`, `count N`, `group`, `ungroup`, and `drag begin|end` around the moves
     // of one drag (one step of undo).
     // `set KEY VALUE` changes one setting: of what is chosen (size, count, yaw, behaviour, capture, route, opt.NAME; `-` as VALUE: the
     // default again) or of the job (mode, points, minutes, teams, players, vehicles, deaths, travel). The same setting again within a
     // moment is the same step of undo. `redo` undoes an undo; `batch begin|end` makes all between them one step.
+    void kits(std::vector<kits::Kit> k){kits_=std::move(k);}
+    const std::vector<kits::Kit>& kits() const {return kits_;}
+    // The ground's height near a place (x, z, y): with it, several things moved, turned, copied or put down together each stand on their own ground.
+    void ground(std::function<std::optional<double>(double x,double z,double y)> g){ground_=std::move(g);}
     const std::vector<std::string>& selected() const {return selected_;}
     std::vector<scene::Object> things() const;
     Writing writing() const;
@@ -231,6 +237,7 @@ private:
     bool placing_=false;std::vector<std::array<double,2>> corners_;   // the polygon being placed
     std::vector<std::vector<Row>> rows_;unsigned level_=0;size_t page_=0,row_=0,param_=0;std::string typed_;
     std::deque<std::string> log_;std::vector<std::string> drafts_;unsigned edits_=0,refused_=0;uint64_t draftSerial_=1;
+    std::vector<kits::Kit> kits_;std::function<std::optional<double>(double,double,double)> ground_;
     std::vector<std::string> selected_;bool dragging_=false,dragged_=false;   // dragged_: this drag has its undo step
     uint64_t revision_=0,keptRevision_=0,keptSerial_=0,keptAt_=0;   // autosave: changes seen, and the last one written
 };
