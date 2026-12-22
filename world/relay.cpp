@@ -878,18 +878,21 @@ void Relay::signal(Player& s,const bc::Signal& k,uint64_t now){
         // Membership comes only from a JobJoin naming the convoy (sent at the countdown, at the start): he joins the group
         // of a member near him, or starts one. A JobEvent or JobLeave goes beyond the players near only from a member, to
         // his group: naming a convoy is not joining it.
-        const bool member=s.jobTeam&&s.jobTeam==team&&s.jobDigest==k.serial;
+        const bool member=s.jobTeam&&s.jobTeam==team&&s.jobDigest==k.serial,open=config_.askEveryone&&config_.askEveryone();
 #ifndef MUTANT_RELAY_JOB_MEMBER
         if(k.kind==bc::SignalKind::JobJoin&&team&&!member){
             uint64_t group=s.id;
             for(auto id:s.nearby){auto it=players_.find(id);if(it!=players_.end()&&it->second.jobTeam==team&&it->second.jobDigest==k.serial&&it->second.jobGroup){group=it->second.jobGroup;break;}}
+            // On a server open to everyone a run is found in its list, and who joins it comes from anywhere.
+            if(group==s.id&&open)for(auto& [id,q]:players_)if(id!=s.id&&!q.link&&q.jobTeam==team&&q.jobDigest==k.serial&&q.jobGroup){group=q.jobGroup;break;}
             s.jobTeam=team;s.jobDigest=k.serial;s.jobGroup=group;}
 #else
         if(k.kind!=bc::SignalKind::JobLeave&&team&&!member){s.jobTeam=team;s.jobDigest=k.serial;s.jobGroup=1;}
 #endif
         // The mode of the convoy he is a member of, as his JobJoin says it (3: a hostile race).
         if(k.kind==bc::SignalKind::JobJoin&&team&&s.jobTeam==team&&s.jobDigest==k.serial)s.jobMode=bc::jobField(k.target);
-        const uint64_t group=s.jobGroup;const bool routed=k.kind!=bc::SignalKind::JobJoin&&team&&s.jobTeam==team&&s.jobDigest==k.serial;
+        const uint64_t group=s.jobGroup;const bool routed=(open||k.kind!=bc::SignalKind::JobJoin)&&team&&s.jobTeam==team&&s.jobDigest==k.serial;
+        if(routed&&k.kind==bc::SignalKind::JobJoin&&bc::jobArg(k.target)==bc::JobStateRunning&&config_.running)config_.running(s.id,s.nickname,k.serial,bc::jobField(k.target),team);
         if(k.kind==bc::SignalKind::JobLeave&&routed){s.jobTeam=0;s.jobDigest=0;s.jobGroup=0;s.jobMode=0;}
         if(s.jobTeam!=team0||s.jobDigest!=digest0){   // another convoy: who comes first for him, and for those near him, changed
             select(s);flush(s);for(auto id:s.nearby){auto it=players_.find(id);if(it!=players_.end()&&!it->second.link){select(it->second);flush(it->second);}}}
@@ -898,7 +901,7 @@ void Relay::signal(Player& s,const bc::Signal& k,uint64_t now){
             auto it=players_.find(id);if(it==players_.end())continue;
             Player& r=it->second;if(r.link||!r.shown.count(s.id))continue;
             sendPlayer(r,b.data(),b.size());++stats_.signalsSent;told.insert(id);}
-        if(k.kind==bc::SignalKind::JobJoin&&!team&&config_.askEveryone&&config_.askEveryone()&&(!s.askedAt||now>=s.askedAt+RelayConfig::AskEveryMs)){
+        if(k.kind==bc::SignalKind::JobJoin&&!team&&open&&(!s.askedAt||now>=s.askedAt+RelayConfig::AskEveryMs)){
             s.askedAt=now;if(config_.asked)config_.asked(s.id,s.nickname,k.serial,bc::jobField(k.target));
             for(auto& [id,r]:players_){if(id==s.id||told.count(id)||r.link)continue;sendPlayer(r,b.data(),b.size());++stats_.signalsSent;}}
 #ifndef MUTANT_RELAY_JOB_TEAM

@@ -252,6 +252,8 @@ public:
     bool apply(const TeamEvent&);                       // false: seen before
     const std::set<uint64_t>& members() const {return members_;}
     std::set<uint64_t> active() const;                  // started and not out
+    void forget(uint64_t player);                       // he was out and comes back: as if he had never been here
+    unsigned late(uint64_t player) const {const auto i=late_.find(player);return i==late_.end()?0:i->second;}   // his Started's argument: 0 at the start with the others, else 1 + his side
     bool reached(unsigned cp,uint64_t player) const;
     bool reachedAny(unsigned cp) const;
     bool reachedAll(unsigned cp) const;                 // by every active member (at least one)
@@ -272,6 +274,7 @@ public:
     size_t applied() const {return seen_.size();}
     void teamBreach(unsigned restriction){teamRules_.insert(restriction);}   // which breaches fail everyone
 private:
+    std::map<uint64_t,unsigned> late_;
     std::set<std::pair<uint64_t,uint16_t>> seen_;std::set<uint64_t> members_,out_;std::map<uint64_t,unsigned> points_;
     std::map<unsigned,std::set<uint64_t>> reached_;unsigned stagesDone_=0;
     std::map<uint16_t,std::map<uint64_t,unsigned>> delivered_;std::set<uint16_t> done_;
@@ -339,6 +342,13 @@ public:
     void feed(const Sample&,Out&);
     // A start together: the run starts at `goMs` for a porter in the start zone (ready), with this convoy id.
     bool hold(uint64_t goMs,uint32_t team);
+    // Into a run that began at startedMs (before the start this follows): its clock is theirs, and in a team match he goes to the smallest side.
+    void late(uint64_t startedMs){lateFrom_=startedMs?startedMs:1;}
+    bool isLate() const {return lateFrom_!=0;}
+    // A player of the convoy stands at its start again: he left, or his game was started anew. false: he was not in it.
+    bool comesBack(uint64_t player){auto& t=racing(mode_)?field_:convoy_;if(player==self_||!t.members().count(player))return false;t.forget(player);return true;}
+    bool joinable() const;                    // others may still come in: a convoy or a points match under way, not full
+    size_t others() const {return (racing(mode_)?field_:convoy_).active().size()-(racing(mode_)?0:(convoy_.active().count(self_)));}
     void remote(const TeamEvent&,Out&);                 // a convoy member's event (co-op merges it, race only shows it)
     void abandon(const std::string& why,Out&);
     void arenaRefused(unsigned trigger,Out&);           // the glue could not post the arena's first line: go on running
@@ -426,6 +436,7 @@ private:
     Job doc_,job_;std::string digest_;uint64_t self_=0;Mode mode_;State state_=State::Loaded;Team convoy_;uint32_t team_=0;uint16_t seq_=0;
     unsigned stage_=0;uint64_t startMs_=0,endMs_=0,goMs_=0,lastMs_=0,stageMs_=0,result_=0,penaltyMs_=0,triggerAt_=0,trackAt_=0,suspendedSince_=0;
     bool together_=false,quiet_=false,trust_=false,casesVerified_=true;std::string reason_;
+    uint64_t lateFrom_=0;unsigned lateArg_=0;
     std::optional<Sample> prev_,speedFrom_,footFrom_,ready_;uint16_t failedRule_=0xffff;std::set<unsigned> beaten_;std::optional<std::vector<Sample::Piece>> cargo_;Point here_;unsigned points_=0,pointsSent_=0;uint64_t pointsAt_=0,pointsSentAt_=0,heldMs_=0;std::set<unsigned> pointsCp_,pointsTrap_;bool contested_=false,holding_=false;void scorePoints(const Sample&,Out&);Team field_;std::vector<bool> everIn_;double progress_=0,total_=0;
     std::vector<uint64_t> episode_;                     // per restriction: when the breach began (0 none)
     std::vector<bool> broken_;                          // per restriction: this episode already acted on

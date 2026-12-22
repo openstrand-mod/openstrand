@@ -7,7 +7,7 @@ namespace mod_runtime {
 #endif
 mod::finder::Run Runtime::finderRun(uint64_t now) const {
     mod::finder::Run r;const auto* run=jobGlue?jobGlue->runner():nullptr;if(!run)return r;
-    using S=mod::jobs::State;using Is=mod::finder::Run::Is;const auto st=run->state();const auto& j=run->job();r.name=j.name;r.min=run->mode()==mod::jobs::Mode::Coop?j.teamMin:1;
+    using S=mod::jobs::State;using Is=mod::finder::Run::Is;const auto st=run->state();const auto& j=run->job();r.name=j.name;r.digest=mod::jobs::digest32(run->digest());r.min=run->mode()==mod::jobs::Mode::Coop?j.teamMin:1;
     r.is=st==S::Loaded?Is::Loaded:st==S::Ready?Is::Ready:st==S::Held?Is::Starting:st==S::Running||st==S::Suspended?Is::Running:Is::Over;
     const auto& at=cache.local.position;r.metres=j.start.anywhere?0:mod::route::ground(mod::jobs::Point{at[0],at[1],at[2]},j.start.at);
     r.reachable=!j.start.region||!gameArea||j.start.region==gameArea;r.here=jobGlue->here(now);r.coming=jobGlue->coming(now);
@@ -64,11 +64,16 @@ void Runtime::tickFinder(uint64_t now){
     tickFinderMove(now);
     const bool world=inWorldNow()&&!pauseOnlyNow;
     if(world)finder->hello(now);
-    if(jobWorker&&world&&now>=finderListAt){finderListAt=now+(finder->shown()?10000:45000);jobWorker->post({"finder","GET",std::string(api::Jobs)+"?sort=new",""});}
+    if(jobWorker&&world&&now>=finderListAt){finderListAt=now+(finder->shown()||finderAlone?10000:45000);jobWorker->post({"finder","GET",std::string(api::Jobs)+"?sort=new",""});}
     const bool other=(debugPanel&&debugPanel->isOpen())||(editor&&editor->shown())||flyEditing||(jobBoard&&jobBoard->shown())||(chatBox&&chatBox->typing())||(helpPage&&helpPage->shown())||(roster&&roster->shown())||statusOpen||spectating();
     if(finder->shown()&&(!world||other||inEvent))finder->close();
     const auto run=finderRun(now);finder->saw(run,now);
+    {const bool alone=run.is==mod::finder::Run::Is::Ready&&!run.here;if(alone&&!finderAlone)finderListAt=0;finderAlone=alone;}   // are the others in the middle of it already?
     if(finderEdge.pressed(modKey(config.playKey),now)&&world&&!other&&!inEvent)finderDo(finder->press(run,now),now);
+    if(auto j=finder->takeJoin()){finderJoin=j;finderJoinUntil=now+60000;}
+    if(finderJoin){   // into a run under way: as soon as he stands at its start
+        if(now>finderJoinUntil)finderJoin.reset();
+        else if(run.is==mod::finder::Run::Is::Ready){const auto no=jobGlue->join(finderJoin->first,finderJoin->second,now);note(("FINDER joins the run under way: "+(no.empty()?std::string("yes"):no)+"\n").c_str());finderJoin.reset();}}
     if(finder->takeGoWhenLoaded())finderGoUntil=now+20000;
     if(finderGoUntil){using Is=mod::finder::Run::Is;if(now>finderGoUntil||run.is==Is::Ready)finderGoUntil=0;else if(run.is==Is::Loaded&&world){finderGoUntil=0;if(run.metres>mod::finder::GoMetres)finderGo(now);}}
     if(jobWorker)if(const auto id=finder->peek(run,now);!id.empty())jobWorker->post({"peek:"+id,"GET",std::string(api::Job)+"?id="+id,""});

@@ -87,13 +87,13 @@ bool Glue::load(const std::string& text,const std::string& mode,const jobaction:
     if(m==jobs::Mode::Hostile&&!f.hostile){if(why)*why="hostile mode is off here (the config's hostile, the server's policy)";return false;}
 #endif
     if(auto no=jobaction::Gate::allowed(*j,f);!no.empty()){if(why)*why="not on this server: "+no;return false;}
-    if(runner_&&(runner_->state()==jobs::State::Running||runner_->state()==jobs::State::Suspended))abandon("another job was loaded",0);
+    if(runner_&&(runner_->state()==jobs::State::Running||runner_->state()==jobs::State::Suspended)){abandon("another job was loaded",0);leave(1);}
     cleanupTraps("another job was loaded");spawns_.clear();arenaFights_.clear();preloading_.clear();
     digest32_=jobs::digest32(*j);digestHex_=jobs::digestHex(*j);
 #ifndef MUTANT_JOB_RUN_SERIAL
     ++serial_;
 #endif
-    runner_=std::make_unique<jobs::Runner>(*j,self_,m);gate_=jobaction::Gate();marks_.clear();joiners_.clear();coming_.clear();joined_.clear();countdown_=route::Countdown();
+    runner_=std::make_unique<jobs::Runner>(*j,self_,m);gate_=jobaction::Gate();marks_.clear();joiners_.clear();coming_.clear();joined_.clear();history_.clear();again_.clear();told_.clear();againAt_=0;rivalSaid_=0;countdown_=route::Countdown();
     posted_.clear();refused_.clear();notMade_.clear();left_=false;askedAt_=0;sideSaid_={99,0,0};lastState_=jobs::State::Loaded;own_.clear();verdict_.clear();
     bossOwn_=bossTotal_=0;bossKnown_=bossPrimed_=false;
 #ifndef MUTANT_HOSTILE_SCORE_RESET
@@ -106,6 +106,17 @@ bool Glue::load(const std::string& text,const std::string& mode,const jobaction:
     if(auto e=runner_->story())log_.push_back("JOB story "+e->id+" ("+(e->kind==jobs::StoryKind::BossReplay?"replay "+std::to_string(e->replay):"order "+std::to_string(e->order))+")\n");
     log_.push_back("JOB loaded "+clean(j->id)+" v"+std::to_string(j->version)+" digest "+digestHex_+" tier "+jobs::tierName(jobs::tier(*j))+" as "+jobs::modeName(m)+"\n");
     return true;
+}
+void Glue::leave(unsigned how){
+    if(left_||!runner_||!runner_->team())return;
+    left_=true;queue({bc::SignalKind::JobLeave,digest32_,bc::jobTarget(runner_->team(),uint8_t(how),0,0)});}
+// Taken away while the run is on: the convoy is told, or it would count him as one who is still there (live uw3).
+void Glue::unload(){
+    if(runner_&&(lastState_==jobs::State::Running||lastState_==jobs::State::Suspended))leave(1);
+    cleanupTraps("unloaded");runner_.reset();
+#ifdef MUTANT_LASTRUN_UNLOAD
+    last_run_.reset();   // the mutant: the last run forgotten with the job
+#endif
 }
 void Glue::abandon(const std::string& why,uint64_t now){
     if(!runner_){return;}jobs::Out o;runner_->abandon(why,o);cleanupTraps(why.empty()?std::string("abandoned"):why);
@@ -148,6 +159,33 @@ std::string Glue::go(uint64_t now,bool online){
     runner_->hold(now+CountdownMs,jobs::Runner::teamId(self_,digest32_));countdown_.arm(now+CountdownMs,"You");starter_=self_;
     log_.push_back("JOB countdown here (offline)\n");return {};
 }
+std::string Glue::join(uint32_t team,uint64_t startedMs,uint64_t now){
+    if(!runner_)return "no job loaded";
+    if(runner_->state()!=jobs::State::Ready||countdown_.armed())return "not at the start";
+    if(!team||!runner_->hold(now+LateMs,team))return "it cannot be joined";
+    runner_->late(startedMs);lateAt_=now+LateMs;joinAt_=0;say("You join "+runner_->job().name+" in "+std::to_string(LateMs/1000)+" s.");
+    log_.push_back("JOB joins convoy "+std::to_string(team)+", under way for "+std::to_string((now-std::min(now,startedMs))/1000)+" s\n");return {};
+}
+void Glue::remember(const jobs::TeamEvent& e){
+    using E=jobs::EventKind;auto same=[&](const jobs::TeamEvent& x){
+        if(e.kind==E::AreaIn||e.kind==E::AreaOut)return (x.kind==E::AreaIn||x.kind==E::AreaOut)&&x.arg==e.arg;
+        if(x.kind!=e.kind)return false;
+        return e.kind==E::Points||(e.kind==E::Delivered&&(x.arg&0xffc0)==(e.arg&0xffc0))||(e.kind==E::TrapLife&&x.arg>>7==e.arg>>7);};
+    history_.erase(std::remove_if(history_.begin(),history_.end(),same),history_.end());
+    if(history_.size()<HistoryMax)history_.push_back(e);
+}
+// Someone new names this convoy while the run is on: he is told who is in it, and what has happened.
+void Glue::tellAgain(uint64_t source,uint64_t now){
+    const auto st=runner_->state();if((st!=jobs::State::Running&&st!=jobs::State::Suspended)||runner_->elapsed()<LateAfterMs||source==self_)return;
+    const auto& known=(jobs::racing(runner_->mode())?runner_->field():runner_->convoy()).members();
+    const auto was=told_.find(source);                                         // twice, some seconds apart: a signal can be lost, and what comes again changes nothing
+    if(was==told_.end()?known.count(source)>0:was->second.first>=2||now<was->second.second+8000)return;
+    const bool first=was==told_.end();auto& t=told_[source];++t.first;t.second=now;
+    again_.push_back({bc::SignalKind::JobJoin,digest32_,bc::jobTarget(runner_->team(),uint8_t(runner_->mode()),stateCode(jobs::State::Running),0)});
+    for(auto& e:history_)again_.push_back({bc::SignalKind::JobEvent,digest32_,bc::jobTarget(runner_->team(),uint8_t(e.kind),e.arg,e.seq)});
+    againAt_=now;log_.push_back("JOB tells player "+std::to_string(source)+" what happened: "+std::to_string(history_.size())+" events\n");if(!first)return;
+    const auto i=names_.find(source);say((i==names_.end()?std::string("Someone"):i->second)+" joins.");
+}
 void Glue::signal(const SignalIn& n,uint64_t now){
     if(runner_&&bc::hostileKind(n.kind)){hostileSignal(n,now);return;}
     if(!runner_||n.serial!=digest32_)return;
@@ -158,9 +196,9 @@ void Glue::signal(const SignalIn& n,uint64_t now){
         if(countdown_.armed()||!runner_->hold(now+CountdownMs,jobs::Runner::teamId(n.source,digest32_))){log_.push_back("JOB start together from "+clean(who)+" ignored\n");return;}
         countdown_.arm(now+CountdownMs,who);askedAt_=0;starter_=n.source;log_.push_back("JOB start together from "+clean(who)+": convoy "+std::to_string(runner_->team())+"\n");return;}
     case bc::SignalKind::JobJoin:if(bc::jobArg(n.target)==stateCode(jobs::State::Loaded)){coming_[n.source]=now;return;}   // on his way: not at the start yet
-        coming_.erase(n.source);joiners_[n.source]=now;if(bc::jobTeam(n.target))joined_[n.source]=bc::jobTeam(n.target);return;
+        coming_.erase(n.source);joiners_[n.source]=now;if(bc::jobTeam(n.target)){joined_[n.source]=bc::jobTeam(n.target);if(bc::jobTeam(n.target)==runner_->team()){if(bc::jobArg(n.target)==stateCode(jobs::State::Held)&&runner_->elapsed()>=LateAfterMs){const auto t=told_.find(n.source);if((t==told_.end()||now>=t->second.second+LateAfterMs)&&runner_->comesBack(n.source))told_.erase(n.source);}tellAgain(n.source,now);}}return;
     case bc::SignalKind::JobEvent:case bc::SignalKind::JobLeave:{
-        if(bc::jobTeam(n.target)!=runner_->team()||!runner_->team())return;
+        if(bc::jobTeam(n.target)!=runner_->team()||!runner_->team()){if(runner_->isLate()&&dropped_<20){++dropped_;log_.push_back("JOB an event of convoy "+std::to_string(bc::jobTeam(n.target))+", not "+std::to_string(runner_->team())+"\n");}return;}
 #ifndef MUTANT_JOB_MEMBERS_ONLY
         // Only a member's: a player whose JobJoin at the countdown named this convoy (the relay routes the same way).
         {auto m=joined_.find(n.source);if(m==joined_.end()||m->second!=runner_->team())return;}
@@ -169,12 +207,13 @@ void Glue::signal(const SignalIn& n,uint64_t now){
         if(n.kind==bc::SignalKind::JobEvent){e.seq=bc::jobSeq(n.target);e.kind=jobs::EventKind(bc::jobField(n.target));e.arg=bc::jobArg(n.target);}
         else{e.seq=0;e.kind=bc::jobField(n.target)==3?jobs::EventKind::Finished:jobs::EventKind::Failed;e.arg=0xffff;}
         if(jobs::racing(runner_->mode()))standing(n.source,e.kind,e.seq,e.arg,now);
+        if(runner_->isLate()&&eventsIn_<40)log_.push_back("JOB hears of player "+std::to_string(n.source)+": event "+std::to_string(unsigned(e.kind))+" "+std::to_string(e.arg)+" seq "+std::to_string(e.seq)+"\n");
         ++eventsIn_;jobs::Out o;runner_->remote(e,o);pending_.push_back(std::move(o));return;}
     default:return;}
 }
 void Glue::handle(jobs::Out& o,const jobaction::Facts& f,uint64_t now,const jobs::Point& here){
     for(auto& n:o.notes)say(n.text,n.warning);
-    for(auto& e:o.send){++eventsOut_;mine(e);queue({bc::SignalKind::JobEvent,digest32_,bc::jobTarget(runner_->team(),uint8_t(e.kind),e.arg,e.seq)});
+    for(auto& e:o.send){++eventsOut_;mine(e);remember(e);queue({bc::SignalKind::JobEvent,digest32_,bc::jobTarget(runner_->team(),uint8_t(e.kind),e.arg,e.seq)});
 #ifndef MUTANT_JOB_TRAP_SYNC_REPORTED
         if(jobs::trapSync(e.kind))continue;   // the convoy's only: never reported to the server
 #endif
@@ -451,10 +490,22 @@ void Glue::tick(const jobs::Sample& s,const jobaction::Facts& f,uint64_t now){
     // At the start: JobJoin every 2 s (the others count who is there).
     if((st==jobs::State::Ready||st==jobs::State::Held||(st==jobs::State::Loaded&&!dry_))&&now>=joinAt_+(st==jobs::State::Loaded?uint64_t(10000):jobs::JoinEveryMs)){joinAt_=now;
         queue({bc::SignalKind::JobJoin,digest32_,bc::jobTarget(st==jobs::State::Held?runner_->team():0,uint8_t(runner_->mode()),stateCode(st),0)});}
+    // A run others may come into says so (the server's list has it), at once when it begins.
+    if(st==jobs::State::Running&&lastState_==jobs::State::Held)joinAt_=0;
+    if(st==jobs::State::Running&&!dry_&&runner_->team()&&runner_->joinable()&&now>=joinAt_+JoinRunningMs){joinAt_=now;
+        queue({bc::SignalKind::JobJoin,digest32_,bc::jobTarget(runner_->team(),uint8_t(runner_->mode()),stateCode(st),0)});}
+    if(!again_.empty()&&out_.empty()&&now>=againAt_+AgainEveryMs){againAt_=now;queue(again_.front());again_.pop_front();}
+    // Who came later: what the convoy has set off by now is his too (later_), and nobody there means it is over.
+    if(runner_->isLate()&&st==jobs::State::Running){
+        if(lastState_==jobs::State::Held&&runner_->mode()==jobs::Mode::Coop){const auto& j=runner_->job();
+            for(unsigned t=0;t<j.triggers.size();++t)if(j.triggers[t].who!=jobs::Who::Each&&runner_->convoy().fired(t)&&!runner_->trapOver(t))
+                for(auto& a:j.triggers[t].actions)if(a.kind==jobs::ActionKind::Spawn&&(a.options.get("games")=="all"||(a.options.get("games").empty()&&!jobs::spawnBoss(a)))&&later_.size()<LaterMax){
+                    jobs::Dispatch d;d.trigger=t;d.action=a;d.remote=true;later_.push_back({d,double(a.options.number("range",300)),trapStage(t,remoteStage()),0});}}
+        if(!runner_->others()&&runner_->elapsed()&&now>=lateAt_+AloneMs){abandon("the others are done",now);}}
     // The end: JobLeave for the convoy (abandoned 1, failed out 2, finished 3).
     if(!left_&&runner_->team()&&(st==jobs::State::Finished||st==jobs::State::Failed||st==jobs::State::Abandoned)&&
        (lastState_==jobs::State::Running||lastState_==jobs::State::Suspended)){
-        left_=true;queue({bc::SignalKind::JobLeave,digest32_,bc::jobTarget(runner_->team(),st==jobs::State::Abandoned?1:st==jobs::State::Failed?2:3,0,0)});
+        leave(st==jobs::State::Abandoned?1:st==jobs::State::Failed?2:3);
         char b[160];std::snprintf(b,sizeof b,"JOB result %s %llu ms%s%s\n",jobs::stateName(st),(unsigned long long)runner_->result(),runner_->casesVerified()?"":", cases unverified",
                                     runner_->reason().empty()?"":(" ("+clean(runner_->reason())+")").c_str());
         log_.push_back(b);
@@ -463,6 +514,7 @@ void Glue::tick(const jobs::Sample& s,const jobaction::Facts& f,uint64_t now){
     if(st!=lastState_&&st==jobs::State::Finished&&jobs::pointsOf(runner_->job()))say(runner_->job().name+": "+outcome());
     if(st!=lastState_&&(st==jobs::State::Failed||st==jobs::State::Abandoned))mine_.out=true;
     if(st!=lastState_){log_.push_back(std::string("JOB state ")+jobs::stateName(lastState_)+" -> "+jobs::stateName(st)+"\n");lastState_=st;}
+    if(jobs::pointsOf(runner_->job())&&jobs::racing(runner_->mode())&&runner_->pointsRival()/5!=rivalSaid_/5){rivalSaid_=runner_->pointsRival();log_.push_back("JOB points "+std::to_string(runner_->points())+", best rival "+std::to_string(rivalSaid_)+", together "+std::to_string(runner_->pointsTeam())+"\n");}
     if(const unsigned n=runner_->sides();n&&st==jobs::State::Running){   // a team match: whose side, and its score with the best other's
         const std::array<unsigned,3> seen{runner_->side(),runner_->pointsMine()/5,runner_->pointsRival()/5};
         if(seen!=sideSaid_){sideSaid_=seen;log_.push_back("JOB side "+std::to_string(seen[0])+" of "+std::to_string(n)+" has "+std::to_string(runner_->pointsMine())+", best other "+std::to_string(runner_->pointsRival())+"\n");}}

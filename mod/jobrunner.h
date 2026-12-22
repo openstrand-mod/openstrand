@@ -117,11 +117,7 @@ public:
     // Which run this is: a new number at every load (a runner's address may be reused by the next one).
     uint64_t serial() const {return serial_;}
     void abandon(const std::string& why,uint64_t now);
-    void unload(){cleanupTraps("unloaded");runner_.reset();
-#ifdef MUTANT_LASTRUN_UNLOAD
-        last_run_.reset();   // the mutant: the last run forgotten with the job
-#endif
-    }
+    void unload();
     // Start together: "" when asked (a RaceStart to send, or alone and offline a countdown here), else why not.
     std::string go(uint64_t now,bool online);
     void signal(const SignalIn&,uint64_t now);
@@ -196,6 +192,8 @@ public:
     std::pair<unsigned,unsigned> place() const;
     // Of the job loaded: how many others stand at its start, and how many are on their way (said within the last half minute).
     unsigned here(uint64_t now) const {unsigned n=0;for(auto& x:joiners_)n+=now<x.second+jobs::JoinFreshMs;return n;}
+    // Into a run under way: at its start now (Ready), its convoy and when it began (this game's clock). "" when he is on his way in, else why not.
+    std::string join(uint32_t team,uint64_t startedMs,uint64_t now);
     unsigned coming(uint64_t now) const {unsigned n=0;for(auto& x:coming_)n+=now<x.second+30000;return n;}
     // How a points match stands: who a row of Runner::scores is, and what is said at the end.
     std::string nameOf(const jobs::Runner::Score&) const;
@@ -244,6 +242,10 @@ private:
     void trapSync(const jobs::TrapSync&);   // a convoy trap's shared life or give-back here (trapsync)
     std::vector<Post> posts_;std::deque<SignalOut> out_;std::vector<std::string> lines_,log_,posted_,refused_;
     jobaction::Gate gate_;std::vector<Mark> marks_;std::map<uint64_t,uint64_t> joiners_,coming_;std::map<uint64_t,std::string> names_;
+    // What this player told the convoy, the newest of a kind (compact), told once more to each who comes later.
+    std::vector<jobs::TeamEvent> history_;std::deque<SignalOut> again_;uint64_t againAt_=0,lateAt_=0;static constexpr uint64_t LateMs=5000,LateAfterMs=8000,JoinRunningMs=10000,AgainEveryMs=400,AloneMs=12000;std::map<uint64_t,std::pair<unsigned,uint64_t>> told_;static constexpr size_t HistoryMax=400;
+    unsigned rivalSaid_=0;void leave(unsigned how);
+    void remember(const jobs::TeamEvent&);void tellAgain(uint64_t source,uint64_t now);
     std::map<uint64_t,uint32_t> joined_;   // the convoy each player's last JobJoin at the countdown named: only its members' events count
     route::Countdown countdown_;uint64_t joinAt_=0,askedAt_=0,eventsIn_=0,eventsOut_=0,dropped_=0;bool left_=false;
     std::vector<std::pair<jobs::TeamEvent,uint64_t>> own_;std::string verdict_;

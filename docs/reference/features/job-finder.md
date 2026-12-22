@@ -23,6 +23,10 @@ searches, **Enter** plays, **Esc** closes. A controller works too. Afterwards **
 You are not taken anywhere while you ride, are down or watch a scene. Jobs on the other map (east or central) say so and cannot be reached.
 In a **hostile match** the players may shove each other (**U**, or your own shove key); you take part by choosing one. It never costs blood or cargo there.
 
+**Under way.** A convoy or a points match that goes on and is not full is listed under **Right now** (`running` in `GET jobs`: its members say so every ten seconds). Joining
+takes the player to its start and in, on the others' clock; they tell him what happened (`Glue::tellAgain`: Started, checkpoints, triggers, points; events may come twice or in any
+order). In a team match he takes the smallest side. His run has no place on the boards. A plain race cannot be joined late.
+
 **A job from above.** The card looked at for a moment shows the job's places on a small map, north up: start, way, checkpoints, zones, cover, vehicles, cargo and enemies
 (`finder::planOf`, read once with `job`).
 

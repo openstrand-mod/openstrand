@@ -63,6 +63,9 @@ public:
     // In memory only. mode: 1 convoy, 2 race, 3 hostile, as the relay's.
     static constexpr int64_t AskSeconds=60;static constexpr size_t AsksMax=64;
     void ask(uint64_t relayId,const std::string& name,uint32_t digest,uint8_t mode,int64_t now);
+    // Runs under way that take others (their members say so every ten seconds), told in the list as `running` until RunningSeconds after the last.
+    static constexpr int64_t RunningSeconds=25;
+    void running(uint64_t relayId,const std::string& name,uint32_t digest,uint8_t mode,uint32_t team,int64_t now);
     // The rule job_events: now and then the server asks by itself, for EventSeconds, for the job that waited longest for it (then the most
     // liked). Only with two players or more, and never while a player asks or for a match in which players may be shoved. The name of what
     // it asked for now, "" none. Called every few seconds.
@@ -93,6 +96,7 @@ private:
     Entry& entry(const std::string&);const Version& version(const Entry&,int64_t) const;
     json::Value board(const Policy&,const std::string& job,const std::string& digest,size_t shown=10) const;
     struct Trial {std::string id,name;jobdoc::Document doc;int64_t at=0;};std::map<std::string,Trial> trials_;uint64_t nextTrial_=1;   // at: ms
+    struct Under {std::string name;uint8_t mode=0;int64_t since=0,at=0;std::map<uint64_t,int64_t> who;};std::map<std::pair<uint32_t,uint32_t>,Under> under_;   // by convoy and digest
     struct Ask {std::string name;uint32_t digest=0;uint8_t mode=0;int64_t at=0;};std::map<uint64_t,Ask> asks_;std::map<std::string,int64_t> eventAt_;int64_t eventUntil_=0,eventNext_=0;
     json::Value listingLocked(const Policy&,const std::string&,bool) const;
     json::Value runView(const Run&,bool privateData=false) const;

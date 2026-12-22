@@ -28,7 +28,10 @@ void Finder::jobs(std::vector<jobclient::Listed> v){
 }
 void Finder::show(const std::string& id){link_=id;}
 void Finder::asking(const std::vector<jobclient::Asking>& v,uint64_t now){
+    for(auto i=wants_.begin();i!=wants_.end();){bool there=!i->second.team;for(auto& a:v)there|=(a.team!=0)==(i->second.team!=0)&&a.player==i->first;there|=!i->second.team&&now<i->second.at+5000;if(there)++i;else i=wants_.erase(i);}   // a run that is over, a wish that is no more (one just heard is not in the list yet)
     for(auto& a:v){if(a.player==self_||a.ago<0||a.ago*1000>=int64_t(AskMs))continue;
+        if(a.team){auto& w=wants_[a.player];const bool seen=w.digest==a.digest&&w.team==a.team;const uint64_t began=now-std::min(now,uint64_t(a.since)*1000);
+            w={a.name,a.digest,a.mode,now,seen&&w.no,false,a.team,seen?std::min(w.began,began):began,a.players};continue;}
         auto& w=wants_[a.player];const uint64_t at=now-std::min(now,uint64_t(a.ago)*1000);
         if(w.digest!=a.digest)w={a.name,a.digest,a.mode,at,false,a.event};
         else{w.name=a.name;w.mode=a.mode;w.at=std::max(w.at,at);}}
@@ -42,7 +45,7 @@ bool Finder::heard(uint64_t player,uint32_t digest,uint64_t now){
 const jobclient::Listed* Finder::byDigest(uint32_t d) const {for(auto& j:jobs_)if(j.digest.size()>=8&&jobs::digest32(j.digest)==d)return &j;return nullptr;}
 std::pair<const Finder::Want*,const jobclient::Listed*> Finder::newest(uint64_t now) const {
     std::pair<const Want*,const jobclient::Listed*> best{};
-    for(auto& [id,w]:wants_)if(!w.no&&now<w.at+AskMs&&(!best.first||w.at>best.first->at))if(auto* j=byDigest(w.digest))best={&w,j};
+    for(auto& [id,w]:wants_)if(!w.team&&!w.no&&now<w.at+AskMs&&(!best.first||w.at>best.first->at))if(auto* j=byDigest(w.digest))best={&w,j};
     return best;}
 std::string Finder::modeOf(const jobclient::Listed& j) const {
     auto i=mode_.find(j.id);if(i!=mode_.end()&&has(j.modes,i->second.c_str()))return i->second;
@@ -54,7 +57,7 @@ std::vector<Finder::Item> Finder::items(const Run& run,uint64_t now) const {
     std::vector<Item> v;const std::string q=lower(search_);
     if(q.empty()&&shelf_==Now){
         std::map<const jobclient::Listed*,Item> by;std::vector<const jobclient::Listed*> order;
-        for(auto& [id,w]:wants_)if(now<w.at+AskMs)if(auto* j=byDigest(w.digest)){auto& i=by[j];if(!i.job)order.push_back(j);i.job=j;if(!i.want||w.at>i.want->at)i.want=&w;++i.wants;}
+        for(auto& [id,w]:wants_)if(now<w.at+AskMs)if(auto* j=byDigest(w.digest)){auto& i=by[j];if(!i.job)order.push_back(j);i.job=j;if(!i.want||(i.want->team&&!w.team)||(bool(i.want->team)==bool(w.team)&&w.at>i.want->at))i.want=&w;i.wants+=w.team?0:1;}   // who only wants to begin comes before a run under way
         for(auto* j:order)v.push_back(by[j]);
         const jobclient::Listed* last=nullptr;for(auto& j:jobs_)if(j.id==last_.first)last=&j;
         if(run.is==Run::Is::Over&&last){v.push_back({Item::Is::Again,last,nullptr,0});if(!last->trial&&!liked_.count(last->id))v.push_back({Item::Is::Like,last,nullptr,0});}
@@ -65,11 +68,15 @@ std::vector<Finder::Item> Finder::items(const Run& run,uint64_t now) const {
         if(j.trial)continue;   // a draft: only under Right now, while its maker asks
         if(!q.empty()){if(lower(j.name+" "+j.text+" "+j.author).find(q)==std::string::npos)continue;}
         else if((shelf_==Matches&&!j.match)||(shelf_==Deliveries&&(j.match||fight(j)))||(shelf_==Fights&&!fight(j)))continue;
-        Item i;i.job=&j;for(auto& [id,w]:wants_)if(now<w.at+AskMs&&byDigest(w.digest)==&j){i.want=&w;++i.wants;}
+        Item i;i.job=&j;for(auto& [id,w]:wants_)if(now<w.at+AskMs&&byDigest(w.digest)==&j){if(!i.want||i.want->team)i.want=&w;i.wants+=w.team?0:1;}
         v.push_back(i);if(v.size()>=CardsMost)break;}
     return v;
 }
 Act Finder::load(const jobclient::Listed& j,const std::string& mode){Act a;last_={j.id,mode};a.line="fetch "+j.id+" "+mode;shown_=false;search_.clear();return a;}
+const Finder::Want* Finder::underWay(const Run& run,uint64_t now) const {
+    if(run.is!=Run::Is::Ready||run.here||!run.digest)return nullptr;
+    for(auto& [id,w]:wants_)if(w.team&&w.digest==run.digest&&now<w.at+AskMs)return &w;
+    return nullptr;}
 Act Finder::press(const Run& run,uint64_t now){
     using Is=Run::Is;Act a;
     if(!firstAt_)firstAt_=now;
@@ -78,9 +85,10 @@ Act Finder::press(const Run& run,uint64_t now){
         if(run.metres<=GoMetres){say("The start is right here: "+far(run.metres)+" away. Walk to the marker.",now);return a;}
         if(!run.reachable||!run.why.empty()){say(run.reachable?run.why:"That job is on another part of the map. Travel there first.",now);return a;}
         a.go=true;return a;}
+    if(const auto* w=underWay(run,now)){join_={w->team,w->began};return a;}
     if(run.is==Is::Ready){a.line="go";return a;}
     if(run.is==Is::Starting)return a;
-    if(run.is!=Is::Running)if(const auto [w,j]=newest(now);w){goWhenLoaded_=true;return load(*j,w->mode.empty()?modeOf(*j):w->mode);}
+    if(run.is!=Is::Running)if(const auto [w,j]=newest(now);w){goWhenLoaded_=true;join_.reset();return load(*j,w->mode.empty()?modeOf(*j):w->mode);}
     open(now);a.refresh=true;if(items(run,now).empty())shelf_=All;
     return a;}
 Act Finder::key(Key k,const Run& run,uint64_t now){
@@ -99,10 +107,10 @@ Act Finder::key(Key k,const Run& run,uint64_t now){
         if(!n)break;const auto& i=v[card_];
         if(i.is==Item::Is::Leave){a.line="unload";shown_=false;break;}
         if(i.is==Item::Is::GoBack){a.back=true;shown_=false;break;}
-        if(i.is==Item::Is::Again){goWhenLoaded_=true;a=load(*i.job,last_.second);break;}
+        if(i.is==Item::Is::Again){goWhenLoaded_=true;join_.reset();a=load(*i.job,last_.second);break;}
         if(i.is==Item::Is::Like){liked_.insert(i.job->id);a.line="like "+i.job->id;say("Thank you: "+i.job->author+" sees it.",now);card_=0;break;}
         if(run.is==Run::Is::Running||run.is==Run::Is::Starting){say("You are still in "+run.name+". Leave it first, under Right now.",now);break;}
-        goWhenLoaded_=i.want!=nullptr;a=load(*i.job,i.want&&has(i.job->modes,i.want->mode.c_str())?i.want->mode:modeOf(*i.job));break;}}
+        goWhenLoaded_=i.want!=nullptr;join_.reset();if(i.want&&i.want->team)join_={i.want->team,i.want->began};a=load(*i.job,i.want&&has(i.job->modes,i.want->mode.c_str())?i.want->mode:modeOf(*i.job));break;}}
     return a;}
 void Finder::type(char32_t c){
     if(!shown_||c<32||c==127||search_.size()>=32||(c==32&&search_.empty()))return;
@@ -160,9 +168,9 @@ overlay::Catalogue Finder::catalogue(const Run& run,unsigned region,uint64_t now
         if(i.is==Item::Is::Like){k.name="I liked it";k.text="Tell "+(i.job->author.empty()?std::string("its maker"):i.job->author)+", and put "+i.job->name+" further up for everyone.";k.icon=icons::Star;k.tint=Amber;k.verb="Like";c.cards.push_back(k);continue;}
         const auto& j=*i.job;const bool boss=j.tier=="boss";const std::string mode=i.want&&has(j.modes,i.want->mode.c_str())?i.want->mode:modeOf(j);
         k.name=j.name;k.icon=j.match?icons::Capture:boss?icons::Skull:fight(j)?icons::Mule:mode=="race"?icons::Route:icons::Delivery;k.tint=j.match?Amber:fight(j)?Coral:Ice;
-        k.tag=i.wants?i.wants==1?i.want->event?std::string("Event"):i.want->name:std::to_string(i.wants)+" players":j.match?"Match":"";
+        k.tag=i.want&&i.want->team&&!i.wants?std::string("Under way"):i.wants?i.wants==1?i.want->event?std::string("Event"):i.want->name:std::to_string(i.wants)+" players":j.match?"Match":"";
         k.text=j.text.empty()?"By "+(j.author.empty()?std::string("a player"):j.author):j.text;
-        k.about=i.wants?(i.wants==1?i.want->event?std::string("Everyone on the server is invited"):i.want->name+" wants to play this now":std::to_string(i.wants)+" players want to play this now"):"By "+(j.author.empty()?std::string("a player"):j.author);
+        k.about=i.want&&i.want->team&&!i.wants?count(int64_t(i.want->players),"player is","players are")+" in it, for "+count(int64_t(std::max<uint64_t>(1,(now-std::min(now,i.want->began))/60000)),"minute","minutes"):i.wants?(i.wants==1?i.want->event?std::string("Everyone on the server is invited"):i.want->name+" wants to play this now":std::to_string(i.wants)+" players want to play this now"):"By "+(j.author.empty()?std::string("a player"):j.author);
         std::vector<std::string> f{modeWord(mode),j.teamMin==j.teamMax?count(j.teamMax,"player","players"):std::to_string(j.teamMin)+" to "+std::to_string(j.teamMax)+" players"};
         if(j.lengthM>=100)f.push_back(far(j.lengthM));
         if(boss)f.push_back("Boss");else if(fight(j))f.push_back("Enemies");
@@ -172,7 +180,7 @@ overlay::Catalogue Finder::catalogue(const Run& run,unsigned region,uint64_t now
         if(j.region&&region&&j.region!=region)f.push_back("On another part of the map");
         for(auto& x:f)k.facts+=(k.facts.empty()?"":"|")+x;
         if(const auto m=plans_.find(j.id);m!=plans_.end())k.plan=m->second;
-        k.verb=i.wants?"Join":"Play";c.cards.push_back(k);}
+        k.verb=i.want?"Join":"Play";c.cards.push_back(k);}
     c.card=v.empty()?0:std::min(card_,v.size()-1);
     if(c.cards.empty())c.nothing=!search_.empty()?"Nothing here is called that.":shelf_==Now?"Nobody is looking for players right now. Pick something and others are asked to join you.":jobs_.empty()?build_.empty()?std::string("There is nothing on this server yet."):"There is nothing on this server yet. Close this and press "+build_+" to build the first one.":"Nothing of this kind yet.";
     if(now<sayUntil_)c.nothing=say_;
@@ -186,7 +194,9 @@ overlay::Hint Finder::hint(const Run& run,uint64_t now) const {
         else if(!run.reachable){h.key.clear();h.text=run.name+" is on another part of the map";}
         else{h.text="Go to the start of "+run.name;h.sub=far(run.metres)+" away";}
         if(run.coming)h.sub+=(h.sub.empty()?"":", ")+std::to_string(run.coming)+" more on the way";return h;
-    case Is::Ready:h.on=true;h.color=Green;h.text="Start "+run.name;h.sub=run.here?std::to_string(run.here+1)+" players here":"Only you are here";
+    case Is::Ready:h.on=true;h.color=Green;
+        if(const auto* w=underWay(run,now)){h.text=run.name+" is under way";h.sub="Join: "+count(int64_t(w->players),"player is","players are")+" in it";return h;}
+        h.text="Start "+run.name;h.sub=run.here?std::to_string(run.here+1)+" players here":"Only you are here";
         if(run.coming)h.sub+=", "+std::to_string(run.coming)+" on the way";
         if(run.here+1<run.min){h.text="Waiting for players";h.sub=std::to_string(run.here+1)+" of "+std::to_string(run.min)+" here"+(run.coming?", "+std::to_string(run.coming)+" on the way":std::string());h.key.clear();}
         return h;

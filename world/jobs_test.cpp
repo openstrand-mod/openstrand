@@ -552,6 +552,13 @@ static void ladders(){
      int won=0,lost=0;for(const auto& x:ladder(s,p).items()){won+=x.get("wins").integer()==1&&(x.get("best").integer()==60||x.get("best").integer()==55);lost+=x.get("wins").integer()==0;}CHECK(won==2&&lost==2);}
     (void)row;
 }
+// Runs under way that take others: listed by convoy with how long and how many, gone soon after nobody says so any more.
+static void underWay(){
+    Server s;const int64_t t=int64_t(std::time(nullptr));auto list=[&]{return json::parse(s.jobs.listing(s.w.policy()).dump()).get("running");};
+    s.jobs.ask(1,"Ann",9,2,t);s.jobs.ask(5,"Di",9,2,t);s.jobs.running(1,"Ann",9,2,77,t-60);CHECK(list().isNull());s.policy("open_play=on");CHECK(list().items().empty()&&json::parse(s.jobs.listing(s.w.policy()).dump()).get("asking").items().size()==1);   // an old one; and Ann asks no more
+    s.jobs.running(1,"Ann",9,2,77,t-20);s.jobs.running(1,"Ann",9,2,77,t-10);s.jobs.running(2,"Bob",9,2,77,t-5);s.jobs.running(3,"Cy",9,1,78,t);
+    const auto v=list().items();CHECK(v.size()==2&&v[0].get("team").integer()==77&&v[0].get("digest").integer()==9&&v[0].get("name").string()=="Ann"&&v[0].get("mode").string()=="race"&&v[0].get("players").integer()==2&&v[0].get("since").integer()>=20&&v[0].get("since").integer()<=22&&v[1].get("mode").string()=="coop");
+}
 // The rule job_events: the server invites everyone by itself, one job after another, and never over a player's own wish.
 static void serverEvents(){
     Server s("friends");for(auto r:{"jobs=everyone","open_play=on","job_events=20"})s.policy(r);
@@ -571,7 +578,7 @@ static void serverEvents(){
     for(auto bad:{"job_events=121","job_events=yes"}){bool refused=false;try{s.policy(bad);}catch(const std::exception&){refused=true;}CHECK(refused);}
 }
 int main(){
-    serverEvents();
+    serverEvents();underWay();
     ladders();
     for(auto part:{publishAndRead,trials,tokensAndPolicy,dashboardEditor,runsAndReferee,relayReferee,delayedFinish,freeRoundedStart,limitsAndVersions,
                    storageBounds,namesAndConvoys,convoyClaims,convoyRelay,activeRuns,removalAndRoom,documentBytes,storyRuns,hostileRuns,hostileScores})

@@ -1460,7 +1460,7 @@ struct Runtime final {
     void jobServerAnswers(uint64_t now);
     // The run's reports (jobclient.h Reports): run-start at the go (the convoy id as its team), the runner's own events,
     // the result once; abandoned when the run is gone. Every tick, also with no job loaded (an unload ends the report).
-    void jobReports(uint64_t now);
+    void jobReports(uint64_t now);void jobSignalsOut(uint64_t now);std::array<double,3> jobHere{};
     // Hostile mode (hostile.h): a shove at the nearest rival of this hostile race the others' bodies show within 3 m
     // (puppet.job shove, or hostile_key); a shove that passed this game's gate drains this porter's stamina through the
     // test mode's checked writer (testmode::refusal: the game thread, the porter readable, no event, not dead or caught),
@@ -1570,7 +1570,7 @@ struct Runtime final {
     uint64_t cardsAt=0,cardsTitleAt=0,cardsOverAt=0;std::string cardsKey,cardsNoted;std::optional<mod::overlay::Greeting> cardsTitle;void tickCards(uint64_t now);bool cardsMatchShown() const;
     // Something to play (finder.h, mod_runtime_finder.cpp). finderMove: on his way to a start or back, held there until the ground is under him.
     struct FinderMove {std::array<double,3> to{};uint64_t from=0,until=0,at=0;bool on=false;unsigned stood=0;};
-    std::unique_ptr<mod::finder::Finder> finder;uint64_t finderListAt=0,finderGoUntil=0;FinderMove finderMove;std::optional<std::array<double,3>> finderFrom;
+    std::unique_ptr<mod::finder::Finder> finder;uint64_t finderListAt=0,finderGoUntil=0,finderJoinUntil=0;bool finderAlone=false;std::optional<std::pair<uint32_t,uint64_t>> finderJoin;FinderMove finderMove;std::optional<std::array<double,3>> finderFrom;
     bool finderKeysTaken=false;uint16_t finderPad=0;mod::marker::KeyEdge finderEdge;
     mod::finder::Run finderRun(uint64_t now) const;void finderDo(const mod::finder::Act&,uint64_t now);void finderGo(uint64_t now);void tickFinderMove(uint64_t now);void tickFinder(uint64_t now);
     void finderSignals(const std::vector<ds::broadcast::SignalNews>&,uint64_t now);std::string finderCommand(const std::vector<std::string>&,uint64_t now);

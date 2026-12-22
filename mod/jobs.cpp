@@ -762,12 +762,15 @@ std::optional<Job> decodePaste(const std::string& s,std::string* why){
 }
 
 // ---- A convoy's merged state ------------------------------------------------------------------------------------------
+void Team::forget(uint64_t p){
+    for(auto i=seen_.lower_bound({p,0});i!=seen_.end()&&i->first==p;)i=seen_.erase(i);
+    members_.erase(p);out_.erase(p);points_.erase(p);late_.erase(p);for(auto& a:inside_)a.second.erase(p);}
 bool Team::apply(const TeamEvent& e){
 #ifndef MUTANT_JOB_MERGE_DOUBLE
     if(!seen_.insert({e.player,e.seq}).second)return false;
 #endif
     switch(e.kind){
-    case EventKind::Started:members_.insert(e.player);break;
+    case EventKind::Started:members_.insert(e.player);if(e.arg)late_[e.player]=e.arg;break;
     case EventKind::Checkpoint:reached_[e.arg].insert(e.player);break;
     case EventKind::StageDone:stagesDone_=std::max<unsigned>(stagesDone_,unsigned(e.arg)+1);break;
     case EventKind::Trigger:{
@@ -910,10 +913,13 @@ void Runner::end(State s,const std::string& why,uint64_t ms,Out& out){
 }
 void Runner::start(const Sample& s,uint64_t at,Out& out){
     state_=State::Running;startMs_=at;stageMs_=at;lastMs_=s.ms;
+    if(lateFrom_){startMs_=stageMs_=std::min(at,lateFrom_);lateArg_=1;
+        if(const unsigned n=sides()){std::vector<std::pair<size_t,unsigned>> on(n);for(auto id:field_.active()){auto& x=on[side(id)];++x.first;x.second+=field_.points(id);}   // the smallest, then the one with fewer points
+            lateArg_=1+unsigned(std::min_element(on.begin(),on.end())-on.begin());}}
     if(!team_)team_=teamId(self_,digest32(digest_));
     if(ready_)keep(*ready_,true);
     keep(s,true);prev_=s;speedFrom_=s;footFrom_=s;
-    send(EventKind::Started,0,out);
+    send(EventKind::Started,uint16_t(lateArg_),out);
     out.notes.push_back({job_.name+(together_?" started together.":" started."),false});
     if(job_.stages.size()>1)out.notes.push_back({"Stage 1/"+std::to_string(job_.stages.size())+".",false});
     if(story_&&!trust_)storyStart(s,out);
@@ -1205,7 +1211,10 @@ bool Runner::objectiveDone(unsigned si,unsigned oi) const {
 unsigned Runner::sides() const {const auto* p=racing(mode_)?pointsOf(job_,stage_<job_.stages.size()?stage_:0):nullptr;return p?p->sides:0;}
 unsigned Runner::side(uint64_t player) const {
     const unsigned n=sides();if(!n)return 0;
-    auto all=field_.members();all.insert(self_);unsigned i=0;for(auto id:all){if(id==player)return i%n;++i;}return 0;}
+    const auto late=[&](uint64_t id){return id==self_?lateArg_:field_.late(id);};
+    if(const unsigned l=late(player))return (l-1)%n;                       // who came later said his own
+    auto all=field_.members();all.insert(self_);unsigned i=0;for(auto id:all){if(late(id))continue;if(id==player)return i%n;++i;}return 0;}
+bool Runner::joinable() const {return state_==State::Running&&!job_.story&&(mode_==Mode::Coop||pointsOf(job_,stage_<job_.stages.size()?stage_:0))&&others()+1<job_.teamMax;}
 std::vector<Runner::Score> Runner::scores() const {
     std::vector<Score> v;if(!pointsOf(job_,stage_<job_.stages.size()?stage_:0))return v;
     const Team& t=racing(mode_)?field_:convoy_;auto all=t.members();all.insert(self_);

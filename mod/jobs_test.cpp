@@ -885,6 +885,37 @@ static void lateTraps(){
     for(int i=0;i<50;++i)tick(140,0);
     CHECK(spawns()==(over?0u:1u));}
 }
+// A run under way joined: Cid is told what Ann and Bob did before, his clock is theirs, the enemies already set off come to him, and in a
+// team match he goes to the smaller side while nobody else changes his. With nobody left in it he is told so.
+static void joinedLate(){
+    using namespace mod::jobaction;using mod::jobrunner::Glue;namespace bc=ds::broadcast;Facts f;f.limit=Tier::Boss;f.cargoCommands=true;f.inWorld=true;f.spawner=true;
+    struct Net {std::vector<std::unique_ptr<Glue>> g;uint64_t ms=1000;std::vector<double> x;std::vector<std::vector<std::string>> posts,lines;const Facts& f;std::vector<uint32_t> team;
+        void add(const std::string& text,const char* mode,double at){std::string why;g.push_back(std::make_unique<Glue>(g.size()+1));CHECK(g.back()->load(text,mode,f,&why));x.push_back(at);posts.emplace_back();lines.emplace_back();team.push_back(0);}
+        void tick(){ms+=100;for(size_t i=0;i<g.size();++i){Sample s;s.ms=ms;s.at={x[i],10,0};s.flagsKnown=true;s.vitals=Vitals::Ok;s.cases=3;g[i]->tick(s,f,ms);for(auto& p:g[i]->takePosts())posts[i].push_back(p.text);for(auto& l:g[i]->takeLines())lines[i].push_back(l);}
+            // The relay: a start to all at the start, a join naming a convoy makes a member, a member's signals to the others of it.
+            for(size_t i=0;i<g.size();++i){auto out=g[i]->signals();g[i]->sent(out.size());for(auto& k:out){const auto t=bc::jobTeam(k.target);if(k.kind==bc::SignalKind::JobJoin&&t)team[i]=t;
+                for(size_t j=0;j<g.size();++j){if(k.kind==bc::SignalKind::RaceStart){if(x[j]<5)g[j]->signal({i+1,"",bc::SignalKind::RaceGo,k.serial,k.target},ms);}else if(j!=i&&(!t||team[j]==t))g[j]->signal({i+1,"P"+std::to_string(i+1),k.kind,k.serial,k.target},ms);}}}}
+        void run(int n){while(n--)tick();}
+        void walk(size_t i,double to){while(std::fabs(x[i]-to)>.6){x[i]+=x[i]<to?.6:-.6;tick();}}};
+    const std::string coop=replaceOnce(replaceOnce(replaceOnce(replaceOnce(example(),"\"must_follow\":true","\"must_follow\":false"),"\"countdown\":false","\"countdown\":true"),"\"format\":1","\"format\":2"),"{\"message\":\"Something is coming.\"}","{\"spawn\":{\"kind\":\"mule\",\"count\":3,\"at\":[150,10,0]}}");
+    {Net n{{},1000,{},{},{},f,{}};n.add(coop,"coop",0);n.add(coop,"coop",0);n.run(30);CHECK(n.g[0]->go(n.ms,true).empty());n.run(60);const uint64_t began=n.ms-1000;n.walk(0,140);n.run(20);
+     CHECK(n.g[0]->runner()->joinable()&&n.g[0]->runner()->convoy().reached(0,1));
+     n.add(coop,"coop",0);n.run(30);CHECK(!n.g[2]->join(0,began,n.ms).empty()&&n.g[2]->join(n.g[0]->runner()->team(),began,n.ms).empty());n.run(200);
+     {const auto& r=*n.g[2]->runner();CHECK(r.state()==State::Running&&r.isLate()&&r.convoy().reached(0,1)&&r.convoy().active().size()==3&&n.g[0]->runner()->convoy().active().count(3)==1&&n.g[1]->runner()->convoy().active().count(3)==1);
+     const auto apart=std::llabs(int64_t(r.elapsed())-int64_t(n.g[0]->runner()->elapsed()));CHECK(apart<1500);}
+     unsigned mules=0;for(auto& p:n.posts[2])mules+=p.rfind("spawn mule 3",0)==0;CHECK(mules==1);unsigned told=0;for(auto& l:n.lines[0])told+=l=="P3 joins.";CHECK(told==1);
+     n.run(200);mules=0;for(auto& p:n.posts[2])mules+=p.rfind("spawn mule 3",0)==0;CHECK(mules==1);
+     // He leaves and comes back: he is in it again, with what happened, and his new events count.
+     n.g[2]->abandon("gone",n.ms);n.run(10);CHECK(!n.g[0]->runner()->convoy().active().count(3));std::string why;CHECK(n.g[2]->load(coop,"coop",f,&why));n.x[2]=0;n.team[2]=0;n.run(30);
+     CHECK(n.g[2]->join(n.g[0]->runner()->team(),began,n.ms).empty());n.run(200);CHECK(n.g[0]->runner()->convoy().active().count(3)==1&&n.g[1]->runner()->convoy().active().count(3)==1&&n.g[2]->runner()->convoy().reached(0,1)&&n.g[2]->runner()->convoy().active().size()==3);
+     n.walk(0,201);n.run(20);CHECK(n.g[2]->runner()->stage()==1);}                                                                                                                             // the stage ends for him too
+    {const std::string match=R"({"format":4,"name":"Hill","modes":["race"],"team":{"min":1,"max":8},"start":{"at":[0,10,0],"radius":10,"countdown":true},"areas":[{"id":"a1","circle":{"at":[100,10,0],"radius":12},"capture":true}],"stages":[{"id":"s1","objectives":[{"points":{"to":400,"seconds":600,"teams":2}}]}]})";
+     Net n{{},1000,{},{},{},f,{}};for(int i=0;i<3;++i)n.add(match,"race",0);n.run(30);CHECK(n.g[0]->go(n.ms,true).empty());n.run(60);const uint64_t began=n.ms-1000;n.walk(0,100);n.run(100);
+     std::array<unsigned,3> was{};for(unsigned i=0;i<3;++i)was[i]=n.g[0]->runner()->side(i+1);CHECK(was==(std::array<unsigned,3>{0,1,0}));
+     n.add(match,"race",0);n.run(30);CHECK(n.g[3]->join(n.g[0]->runner()->team(),began,n.ms).empty());n.run(150);
+     for(auto& g:n.g){for(unsigned i=0;i<3;++i)CHECK(g->runner()->side(i+1)==was[i]);CHECK(g->runner()->side(4)==1);}CHECK(n.g[3]->runner()->field().points(1)>0&&n.g[3]->runner()->pointsRival()==n.g[0]->runner()->pointsMine());}
+    {Net n{{},1000,{},{},{},f,{}};n.add(coop,"coop",0);n.run(30);CHECK(n.g[0]->join(77,500,n.ms).empty());n.run(200);CHECK(n.g[0]->runner()->state()==State::Abandoned);}
+}
 static void convoyTraps(){
     using namespace mod::jobaction;using mod::jobrunner::Glue;namespace bc=ds::broadcast;
     std::string text=replaceOnce(replaceOnce(example(),"\"countdown\":false","\"countdown\":true"),"{\"message\":\"Something is coming.\"}",
@@ -1537,7 +1568,7 @@ int main(){
     teamMatch();
     pointsMatch();
     ownCargoRuns();
-    format();paste();imported();solo();triggerShapes();arena();team();convoy();replay();actions();traps();objects();spawnTraps();trapOptions();clearedTraps();coopTraps();convoyTraps();lateTraps();arenaTraps();server();liveDigest();caption();liveReplay();freeReplay();storyFormat();storyBoss();storyOrder();board();lastRun();hostileMode();
+    format();paste();imported();solo();triggerShapes();arena();team();convoy();replay();actions();traps();objects();spawnTraps();trapOptions();clearedTraps();coopTraps();convoyTraps();lateTraps();joinedLate();arenaTraps();server();liveDigest();caption();liveReplay();freeReplay();storyFormat();storyBoss();storyOrder();board();lastRun();hostileMode();
     if(failures){std::fprintf(stderr,"%u failures\n",failures);return 1;}
     std::puts("jobs tests passed");return 0;
 }

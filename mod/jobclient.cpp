@@ -55,6 +55,9 @@ std::vector<Asking> askingOf(const std::string& body){
         Asking x;const auto& id=a.get("player").string();if(id.empty()||id.size()>20||id.find_first_not_of("0123456789")!=std::string::npos)continue;
         x.player=std::strtoull(id.c_str(),nullptr,10);x.name=a.get("name").string();x.mode=a.get("mode").string();x.digest=uint32_t(a.get("digest").integer());x.ago=a.get("ago").integer();x.event=a.get("event").boolean();
         if(x.player&&out.size()<64)out.push_back(x);}
+    for(auto& a:v->get("running").items()){
+        Asking x;const auto team=a.get("team").integer(),players=a.get("players").integer();if(team<1||team>0xffffff||players<1||out.size()>=128)continue;
+        x.team=uint32_t(team);x.player=uint64_t(1)<<63|x.team;x.name=a.get("name").string();x.mode=a.get("mode").string();x.digest=uint32_t(a.get("digest").integer());x.since=std::clamp<int64_t>(a.get("since").integer(),0,43200);x.players=unsigned(std::min<int64_t>(players,999));out.push_back(x);}
     return out;
 }
 std::optional<Got> jobOf(const std::string& body,std::string* why){
@@ -180,7 +183,7 @@ bool Reports::same(const jobs::Runner* r,uint64_t serial) const {
 Reports::Tick Reports::tick(const jobs::Runner* r,uint64_t serial,const std::vector<std::pair<jobs::TeamEvent,uint64_t>>& own,const std::function<std::string()>& track,uint64_t now,const std::string& score){
     Tick t;
     const auto under=[](jobs::State s){return s==jobs::State::Running||s==jobs::State::Suspended;};
-    if(r&&(!report_||report_->done())&&!same(r,serial)&&serverId(r->job().id)&&!trialId(r->job().id)&&under(r->state())){
+    if(r&&(!report_||report_->done())&&!same(r,serial)&&serverId(r->job().id)&&!trialId(r->job().id)&&!r->isLate()&&under(r->state())){
         report_=std::make_unique<Reporter>(*r);serial_=serial;for_=r;ended_=false;told_=false;
         t.notes.push_back("JOB report: run start, convoy "+std::to_string(r->team())+"\n");}
     // The run this report was for is gone (unloaded, another job loaded): abandoned for the server.

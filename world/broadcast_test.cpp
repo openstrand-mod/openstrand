@@ -924,6 +924,21 @@ static void wishForEveryone(){
         s.step(3000);CHECK(a.client->signal(bc::SignalKind::JobJoin,7,bc::jobTarget(0,2,1,0),{0,0,0},a.clock(s.now)));s.step(20);CHECK(f.client->takeSignals().empty());   // not more than one every ten seconds
         s.step(8000);CHECK(a.client->signal(bc::SignalKind::JobJoin,7,bc::jobTarget(0,2,1,0),{0,0,0},a.clock(s.now)));s.step(20);CHECK(f.client->takeSignals().size()==size_t(open));}
 }
+// A run under way on a server open to everyone: who joins it from far away is of the same group, both hear each other, and the list is told of it.
+// Without the rule he is alone with the convoy's number, as before.
+static void runUnderWay(){
+    for(const bool open:{true,false}){
+        RelayConfig c;std::vector<std::string> told;c.askEveryone=[open]{return open;};c.running=[&](uint64_t id,const std::string& name,uint32_t digest,uint8_t mode,uint32_t team){told.push_back(std::to_string(id)+name+std::to_string(digest)+"/"+std::to_string(mode)+"/"+std::to_string(team));};
+        Sim s(c);auto& a=s.add(1,"Ann",{0,0,0});auto& f=s.add(3,"Fay",{9000,0,0});auto& x=s.add(4,"Xi",{9000,0,20});s.run(1500);
+        CHECK(a.client->signal(bc::SignalKind::JobJoin,7,bc::jobTarget(77,2,bc::JobStateHeld,0),{0,0,0},a.clock(s.now)));s.step(1000);CHECK(told.empty());
+        CHECK(a.client->signal(bc::SignalKind::JobJoin,7,bc::jobTarget(77,2,bc::JobStateRunning,0),{0,0,0},a.clock(s.now)));s.step(1000);CHECK(told==(open?std::vector<std::string>{"1Ann7/2/77"}:std::vector<std::string>{}));
+        for(auto* p:{&a,&f,&x})p->client->takeSignals();
+        CHECK(f.client->signal(bc::SignalKind::JobJoin,7,bc::jobTarget(77,2,bc::JobStateHeld,0),{9000,0,0},f.clock(s.now)));s.step(1000);
+        CHECK(a.client->takeSignals().size()==size_t(open));                                     // Ann hears that he comes
+        CHECK(a.client->signal(bc::SignalKind::JobEvent,7,bc::jobTarget(77,16,5,3),{0,0,0},a.clock(s.now)));s.step(1000);CHECK(f.client->takeSignals().size()==size_t(open));
+        CHECK(f.client->signal(bc::SignalKind::JobEvent,7,bc::jobTarget(77,1,0,1),{9000,0,0},f.clock(s.now)));s.step(1000);CHECK(a.client->takeSignals().size()==size_t(open));
+        bool stranger=false;for(auto& k:x.client->takeSignals())stranger|=k.source==1;CHECK(!stranger);}
+}
 static void jobRelay(){
     Sim s;
     auto& a=s.add(1,"Ann",{0,0,0});auto& b=s.add(2,"Bob",{10,0,0});auto& c=s.add(3,"Cy",{20,0,0},buildOf(1),ds::GameBuild,bc::Show::Nobody);
@@ -1006,7 +1021,7 @@ static void nearConvoy(){
 }
 
 int main(){
-    marks();signalsRelay();casePokeRelay();rescueRelay();scansRelay();carryRelay();raceRelay();wishForEveryone();jobRelay();hostileRelay();spots();steers();acts();actsNoPlace();shots();shotsNoPlace();sounds();soundsNoPlace();drives();drivesNoPlace();steerBudget();
+    marks();signalsRelay();casePokeRelay();rescueRelay();scansRelay();carryRelay();raceRelay();wishForEveryone();runUnderWay();jobRelay();hostileRelay();spots();steers();acts();actsNoPlace();shots();shotsNoPlace();sounds();soundsNoPlace();drives();drivesNoPlace();steerBudget();
     interest();teleport();shownState();senders();orderAndStamp();modesAndBuilds();batching();crowd();
     nearCap();nearConvoy();nearHysteresis();showChoice();hundred();
     if(failures)return 1;

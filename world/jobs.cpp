@@ -262,13 +262,25 @@ Value Jobs::listingLocked(const Policy& p,const std::string& query,bool geometry
             trials.push(row);}
         out.set("trials",trials);
         for(const auto& [id,a]:asks_){if(now-a.at>AskSeconds)continue;auto row=Value::object();row.set("player",std::to_string(id));row.set("name",a.name);row.set("digest",int64_t(a.digest));row.set("mode",a.mode==3?"hostile":a.mode==2?"race":"coop");row.set("ago",std::max<int64_t>(0,now-a.at));if(id==EventId)row.set("event",true);asking.push(row);}
-        out.set("asking",asking);}
+        out.set("asking",asking);
+        auto runs=Value::array();
+        for(const auto& [key,u]:under_){if(now-u.at>RunningSeconds)continue;auto row=Value::object();int64_t n=0;for(const auto& w:u.who)n+=now-w.second<=RunningSeconds;
+            row.set("team",int64_t(key.first));row.set("digest",int64_t(key.second));row.set("name",u.name);row.set("mode",u.mode==3?"hostile":u.mode==2?"race":"coop");row.set("since",std::max<int64_t>(0,now-u.since));row.set("players",n);runs.push(row);}
+        out.set("running",runs);}
     return out;
 }
 void Jobs::ask(uint64_t relayId,const std::string& name,uint32_t digest,uint8_t mode,int64_t now){
     std::lock_guard<std::mutex> g(lock_);
     for(auto i=asks_.begin();i!=asks_.end();)i=now-i->second.at>AskSeconds?asks_.erase(i):std::next(i);
     if(asks_.size()<AsksMax||asks_.count(relayId))asks_[relayId]={name.empty()?std::string("A player"):name,digest,mode,now};
+}
+void Jobs::running(uint64_t relayId,const std::string& name,uint32_t digest,uint8_t mode,uint32_t team,int64_t now){
+    std::lock_guard<std::mutex> g(lock_);
+    for(auto i=under_.begin();i!=under_.end();)i=now-i->second.at>RunningSeconds?under_.erase(i):std::next(i);
+    if(const auto w=asks_.find(relayId);w!=asks_.end()&&w->second.digest==digest)asks_.erase(w);   // he has what he asked for
+    const std::pair<uint32_t,uint32_t> key{team,digest};auto i=under_.find(key);
+    if(i==under_.end()){if(under_.size()>=AsksMax)return;i=under_.emplace(key,Under{name.empty()?std::string("A player"):name,mode,now,now,{}}).first;}
+    i->second.at=now;if(i->second.who.size()<size_t(mod::jobs::TeamMax)*2||i->second.who.count(relayId))i->second.who[relayId]=now;
 }
 std::string Jobs::event(const Policy& p,size_t players,int64_t now){
     std::lock_guard<std::mutex> g(lock_);

@@ -30,7 +30,8 @@ void apply(const std::optional<Policy>&,jobaction::Facts&);
 struct Listed { std::string id,name,digest,tier;unsigned version=0;int64_t runs=0,likes=0;std::vector<std::string> modes,traps;
     // For the job finder (finder.h): match: played for points, with its ladder's first; best: the board's fastest. place: it has a start.
     std::string text,author,best;bool match=false,place=false,trial=false;unsigned teamMin=1,teamMax=8,region=0;double lengthM=0;int64_t published=0;jobs::Point at{}; };
-struct Asking { uint64_t player=0;std::string name,mode;uint32_t digest=0;int64_t ago=0;bool event=false; };   // who wants to play what (the rule open_play); event: the server itself invites everyone (job_events)
+struct Asking { uint64_t player=0;std::string name,mode;uint32_t digest=0;int64_t ago=0;bool event=false;
+    uint32_t team=0;int64_t since=0;unsigned players=0; };   // team: not a wish but a run under way that takes others, its convoy; since: for so many seconds   // who wants to play what (the rule open_play); event: the server itself invites everyone (job_events)
 std::vector<Asking> askingOf(const std::string& body);
 std::vector<Listed> listOf(const std::string& body);
 struct Got { std::string job,digest,paste; };             // job: the canonical document as JSON text

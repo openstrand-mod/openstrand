@@ -468,7 +468,7 @@ void Client::signalled(const Signal& k){
     auto it=near_.find(k.player);
     // A convoy's event or leave comes from a member anywhere on the server (it routes them by convoy): no name then. So does a wish to play a job
     // that names no convoy yet: under the rule open_play the server passes it to everyone (RelayConfig::askEveryone).
-    if(it==near_.end()&&k.player!=config_.id&&(k.kind==SignalKind::JobEvent||k.kind==SignalKind::JobLeave||(k.kind==SignalKind::JobJoin&&!jobTeam(k.target)))){
+    if(it==near_.end()&&k.player!=config_.id&&(k.kind==SignalKind::JobEvent||k.kind==SignalKind::JobLeave||k.kind==SignalKind::JobJoin)){
         if(signals_.size()>=SignalNewsMax){++counters_.signalRefused;return;}
         ++counters_.signalled;signals_.push_back({k.player,std::string(),k.kind,k.serial,k.target,k.place});return;}
     if(it==near_.end()||k.player==config_.id){++counters_.signalRefused;return;}

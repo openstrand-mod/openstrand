@@ -222,6 +222,18 @@ namespace mod_runtime {
                 jobSay("Published: "+v.get("id").string()+".");continue;}
         }
     }
+    void Runtime::jobSignalsOut(uint64_t now){
+    // Out to the relay, in order; what the client holds back (its rate) waits for the next tick.
+        {auto& g=*jobGlue;size_t n=0;const auto& q=g.signals();
+         if(!crowd)n=q.size();
+#ifdef MOD_MUTANT_JOB_SIGNALS
+         else n=q.size();   // the mutant: nothing of the job reaches the relay
+#endif
+#ifndef MOD_MUTANT_JOB_SIGNALS
+         else{for(auto& x:q){if(!crowd->client().signal(x.kind,x.serial,x.target,jobHere,now))break;++n;}}
+#endif
+         g.sent(n);}
+    }
     void Runtime::jobReports(uint64_t now){
         if(!jobWorker)return;
         auto& g=*jobGlue;
@@ -281,6 +293,7 @@ namespace mod_runtime {
         jobServerAnswers(now);
         if(!g.loaded()){
             finderSignals(takeGroupSignals(SignalQueue::Jobs),now);
+            jobSignalsOut(now);   // that he left
             arena->arenaWanted={};arena->arenaNews.clear();   // nothing wanted: the arena drivers give back what they hold
             jobPostLines(now);   // a job unloaded mid-run (puppet.job unload, a stopped dry run): its traps' cleanup lines
             for(auto& l:g.takeLog())note(l.c_str());
@@ -392,17 +405,7 @@ namespace mod_runtime {
         }
         arena->arenaWanted=g.arenaWants(s.at,double(config.jobArenaPreloadMetres));
         jobPostLines(now);
-        // Out to the relay, in order; what the client holds back (its rate) waits for the next tick.
-        {size_t n=0;const auto& q=g.signals();
-         if(!crowd)n=q.size();
-#ifdef MOD_MUTANT_JOB_SIGNALS
-         else n=q.size();   // the mutant: nothing of the job reaches the relay
-#endif
-#ifndef MOD_MUTANT_JOB_SIGNALS
-         else{const std::array<double,3> here{s.at.x,s.at.y,s.at.z};
-             for(auto& x:q){if(!crowd->client().signal(x.kind,x.serial,x.target,here,now))break;++n;}}
-#endif
-         g.sent(n);}
+        jobHere={s.at.x,s.at.y,s.at.z};jobSignalsOut(now);
         jobReports(now);
         for(auto& l:g.takeLog())note(l.c_str());
         for(auto& l:g.takeLines())jobSay(l);
