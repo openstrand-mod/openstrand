@@ -5,6 +5,7 @@
 #include <cmath>
 #include <cstdio>
 #include <map>
+#include <numeric>
 namespace launcher::face {
 namespace {
 constexpr ImU32 rgb(uint32_t v,float a=1){return ImU32(a*255.f+.5f)<<24|(v&0xff)<<16|(v&0xff00)|(v>>16&0xff);}
@@ -12,17 +13,18 @@ ImU32 fade(ImU32 c,float a){return (c&0xffffff)|ImU32(std::clamp(float(c>>24)*a,
 ImU32 mix(ImU32 a,ImU32 b,float t){ImU32 o=0;for(int s=0;s<32;s+=8){const float x=float((a>>s)&255),y=float((b>>s)&255);o|=ImU32(x+(y-x)*t+.5f)<<s;}return o;}
 constexpr ImU32 Ink=rgb(0x06131A),Night=rgb(0x070B10),Deep=rgb(0x0B1219),Raised=rgb(0x141D26),Hair=rgb(0xCFE8F5,.10f),Text=rgb(0xF3F8FB),Soft=rgb(0xA9BAC6),Faint=rgb(0x73858F),Ice=rgb(0x8BE0FF),Sea=rgb(0x3FBFD4),Gold=rgb(0xFFCF5C),Good=rgb(0x8CE99A),Bad=rgb(0xFF7A78);
 ImU32 toneOf(Tone t,ImU32 plain){return t==Tone::Good?Good:t==Tone::Warn?Gold:t==Tone::Bad?Bad:t==Tone::Dim?Soft:plain;}
-constexpr float Body=16,Small=14,Strong=16,HeadingPx=20,TitlePx=30;
+constexpr float Body=16,Small=14,HeadingPx=20,TitlePx=30;   // as the letters look; Em makes ImGui's line height of them
+constexpr float Em=1.17f;
 struct Pen {
     ImDrawList* d;const Fonts& f;float k;double t;float dt;bool calm;
     static std::map<std::string,float>& eased(){static std::map<std::string,float> m;return m;}
     float ease(const std::string& id,float goal,float speed=14,float from=-1e9f) const {
         auto& m=eased();auto i=m.find(id);if(i==m.end())i=m.emplace(id,from>-1e8f?from:goal).first;
         i->second+=(goal-i->second)*(1-std::exp(-speed*dt));if(std::fabs(goal-i->second)<.002f)i->second=goal;return i->second;}
-    ImVec2 measure(ImFont* font,float px,const std::string& s,float wrap=0) const {return font->CalcTextSizeA(px*k,FLT_MAX,wrap,s.c_str(),s.c_str()+s.size());}
+    ImVec2 measure(ImFont* font,float px,const std::string& s,float wrap=0) const {return font->CalcTextSizeA(px*(font==f.icons?1.f:Em)*k,FLT_MAX,wrap,s.c_str(),s.c_str()+s.size());}
     // Places and widths in pixels, sizes in points.
     void text(ImFont* font,float px,float x,float y,ImU32 c,const std::string& s,float align=0,float wrap=0) const {
-        if(s.empty())return;if(align>0)x-=measure(font,px,s,wrap).x*align;d->AddText(font,px*k,{std::floor(x),std::floor(y)},c,s.c_str(),s.c_str()+s.size(),wrap);}
+        if(s.empty())return;if(align>0)x-=measure(font,px,s,wrap).x*align;d->AddText(font,px*(font==f.icons?1.f:Em)*k,{std::floor(x),std::floor(y-(font==f.icons?0.f:px*(Em-1)*.5f*k))},c,s.c_str(),s.c_str()+s.size(),wrap);}
     std::string fit(ImFont* font,float px,std::string s,float most) const {
         if(measure(font,px,s).x<=most)return s;
         while(s.size()>1&&measure(font,px,s+"...").x>most){do s.pop_back();while(!s.empty()&&(static_cast<unsigned char>(s.back())&0xc0)==0x80);}
@@ -30,7 +32,16 @@ struct Pen {
     void box(float x,float y,float w,float h,ImU32 c,float r) const {d->AddRectFilled({x,y},{x+w,y+h},c,r*k);}
     void edge(float x,float y,float w,float h,ImU32 c,float r,float t_=1) const {d->AddRect({x,y},{x+w,y+h},c,r*k,0,t_);}
     void down(float x,float y,float w,float h,ImU32 a,ImU32 b) const {d->AddRectFilledMultiColor({x,y},{x+w,y+h},a,a,b,b);}
-    void glow(float x,float y,float w,float h,float r,ImU32 c,float a) const {for(int i=1;i<=7;++i){const float g=float(i*i)*.62f*k;d->AddRectFilled({x-g,y-g+2*k},{x+w+g,y+h+g+3*k},fade(c,a*.055f),r*k+g);}}
+    // Light (or shadow) around a rounded box: rings of one mesh, so it fades without steps.
+    void glow(float x,float y,float w,float h,float r,ImU32 c,float a) const {
+        constexpr int Arc=8,N=4*(Arc+1),Rings=6;const float wide=(r>=12?32.f:15.f)*k,in=std::min({r*k,w/2,h/2});y+=2*k;const ImVec2 white=ImGui::GetFontTexUvWhitePixel();
+        d->PrimReserve(N*(Rings-1)*6,N*Rings);const auto first=ImDrawIdx(d->_VtxCurrentIdx);
+        const ImVec2 mid[4]={{x+w-in,y+in},{x+w-in,y+h-in},{x+in,y+h-in},{x+in,y+in}};
+        for(int g=0;g<Rings;++g){const float s=float(g)/(Rings-1),o=wide*s*s*.35f+wide*s*.65f,left=(1-s)*(1-s);const ImU32 col=fade(c,std::min(1.f,a*.36f*left));
+            for(int q=0;q<4;++q)for(int i=0;i<=Arc;++i){const float an=(float(q)-1+float(i)/Arc)*1.5707963f;d->PrimWriteVtx({mid[q].x+std::cos(an)*(in+o-1),mid[q].y+std::sin(an)*(in+o-1)},white,col);}}
+        for(int g=0;g+1<Rings;++g)for(int i=0;i<N;++i){const int j=(i+1)%N,A=g*N;for(int v:{A+i,A+j,A+N+j,A+i,A+N+j,A+N+i})d->PrimWriteIdx(ImDrawIdx(first+v));}}
+    // A rounded box that goes from one colour to another downwards.
+    void blend(float x,float y,float w,float h,ImU32 a,ImU32 b,float r) const {const int from=d->VtxBuffer.Size;box(x,y,w,h,rgb(0xFFFFFF),r);ImGui::ShadeVertsLinearColorGradientKeepAlpha(d,from,d->VtxBuffer.Size,{x,y},{x,y+h},a,b);}
     void icon(uint16_t i,float cx,float cy,float px,ImU32 c) const {
         if(!i)return;char u[4]={char(0xe0|i>>12),char(0x80|((i>>6)&63)),char(0x80|(i&63)),0};const auto m=measure(f.icons,px,u);d->AddText(f.icons,px*k,{std::floor(cx-m.x/2),std::floor(cy-m.y/2)},c,u);}
 };
@@ -84,7 +95,7 @@ bool button(const Pen& p,int id,float x,float y,float w,float h,const std::strin
     const auto i=hit(p,"b",id,x,y,w,h,enabled);const float g=i.glow;const float up=i.held?p.k:0;y+=up;help(i,tip);
     if(is==Is::Primary&&enabled){
         p.glow(x,y,w,h,12,Sea,.8f+g*1.1f);const ImU32 a=mix(rgb(0x7FDDF0),rgb(0xA8EDFB),g*.7f),b=mix(rgb(0x3AB4CB),rgb(0x5CCFE2),g*.7f);
-        p.box(x,y,w,h,b,12);for(int n=0;n<8;++n){p.d->PushClipRect({x,y+h*float(n)/8},{x+w,y+h*float(n+1)/8},true);p.box(x,y,w,h,mix(a,b,float(n)/7),12);p.d->PopClipRect();}
+        p.blend(x,y,w,h,a,b,12);
         const float sweep=p.calm?-1:float(std::fmod(p.t*.22,1.));if(sweep>=0&&sweep<.35f){const float sx=x+(w+120*p.k)*sweep/.35f-60*p.k;p.d->PushClipRect({x+10*p.k,y},{x+w-10*p.k,y+h},true);p.d->AddQuadFilled({sx,y},{sx+34*p.k,y},{sx+10*p.k,y+h},{sx-24*p.k,y+h},rgb(0xFFFFFF,.13f));p.d->PopClipRect();}
     }else{const ImU32 c=is==Is::Danger?Bad:Ice;p.box(x,y,w,h,enabled?mix(Raised,mix(Raised,c,.16f),g):rgb(0x10171E),10);p.edge(x,y,w,h,enabled?mix(Hair,fade(c,.75f),std::min(1.f,g)):fade(Hair,.6f),10,p.k);}
     const ImU32 ink=!enabled?Faint:is==Is::Primary?Ink:is==Is::Danger?mix(Bad,Text,g*.3f):mix(rgb(0xDCE8EF),Text,g);ImFont* f=is==Is::Primary?p.f.bold:p.f.text;const float px=is==Is::Primary?17.5f:Body;
@@ -94,7 +105,7 @@ void field(const Pen& p,const Node& n,float x,float y,float w,float h){
     auto& e=edits()[n.id];if(!e.active&&e.given!=n.text)e.now=e.given=n.text;else if(!e.active)e.now=n.text;
     ImGui::PushID(n.id);const bool was=e.active;const float g=p.ease("f"+std::to_string(n.id),was?1.f:0.f,16,0);
     if(g>.01f)p.glow(x,y,w,h,10,Sea,g*.7f);p.box(x,y,w,h,rgb(0x0C131A),10);p.edge(x,y,w,h,mix(rgb(0xCFE8F5,.16f),Ice,g),10,(1+g*.6f)*p.k);
-    ImGui::SetCursorScreenPos({x,y});ImGui::PushFont(p.f.text,n.lines?15*p.k:17*p.k);ImGui::PushStyleColor(ImGuiCol_FrameBg,0u);ImGui::PushStyleColor(ImGuiCol_Text,n.enabled?Text:Faint);ImGui::PushStyleColor(ImGuiCol_TextDisabled,Faint);
+    ImGui::SetCursorScreenPos({x,y});ImGui::PushFont(p.f.text,(n.lines?15:16)*Em*p.k);ImGui::PushStyleColor(ImGuiCol_FrameBg,0u);ImGui::PushStyleColor(ImGuiCol_Text,n.enabled?Text:Faint);ImGui::PushStyleColor(ImGuiCol_TextDisabled,Faint);
     ImGuiInputTextFlags f=ImGuiInputTextFlags_CallbackResize;if(n.number)f|=ImGuiInputTextFlags_CharsDecimal;if(n.is==Is::Text)f|=ImGuiInputTextFlags_ReadOnly;
     ImGui::BeginDisabled(!n.enabled);bool changed=false;e.now.reserve(e.now.size()+1);
     if(n.lines){ImGui::PushStyleVar(ImGuiStyleVar_FramePadding,ImVec2(12*p.k,10*p.k));changed=ImGui::InputTextMultiline("##t",e.now.data(),e.now.capacity()+1,{w,h},f|ImGuiInputTextFlags_WordWrap,resize,&e.now);ImGui::PopStyleVar();}
@@ -163,7 +174,7 @@ void node(const Pen& p,const Node& n,float ox,float oy,float right){
     case Is::Label:p.text(p.f.text,Body,x,y,toneOf(n.tone,rgb(0xDCE7EE)),n.text,0,w);break;
     case Is::Caption:p.text(p.f.text,Small,x,y,toneOf(n.tone,Soft),n.text,0,w);break;
     case Is::Back:{const auto i=hit(p,"b",n.id,x-6*p.k,y-4*p.k,96*p.k,32*p.k);p.icon(0xE72B,x+9*p.k-i.glow*3*p.k,y+12*p.k,15,mix(Ice,Text,i.glow*.6f));p.text(p.f.text,Body,x+26*p.k,y+1*p.k,mix(Ice,Text,i.glow*.6f),"Back");ring(p,i,x-6*p.k,y-4*p.k,96*p.k,32*p.k,8);if(i.clicked)click();break;}
-    case Is::Button:case Is::Primary:case Is::Danger:if(button(p,n.id,x,y,w,h,n.text,n.is,n.enabled,n.help))click();break;
+    case Is::Button:case Is::Primary:case Is::Danger:if(button(p,n.id,x,y,n.is==Is::Primary?std::min(w,400*p.k):w,h,n.text,n.is,n.enabled,n.help))click();break;
     case Is::Tile:case Is::Card:card(p,n,x,y,w,h);break;
     case Is::Check:case Is::Radio:check(p,n,x,y,w,h);break;
     case Is::Field:case Is::Text:field(p,n,x,y,w,h);break;
@@ -172,7 +183,14 @@ void node(const Pen& p,const Node& n,float ox,float oy,float right){
 }
 // ---- The first screen.
 void home(const Pen& p,const Scene& s,float x,float y,float w,float h){
-    const auto& m=s.home;if(m.modes.size()<4)return;const float gap=18*p.k,big=w*.585f,side=w-big-gap,foot=78*p.k,high=std::max(330*p.k,h-foot-gap);
+    const auto& m=s.home;if(m.modes.size()<4)return;
+    if(!m.news.empty()){   // something to know first: a crash of the game
+        const float bw=std::accumulate(m.answersTo.begin(),m.answersTo.end(),0.f,[&](float a,const Part& b){return a+p.measure(p.f.text,Body,b.name).x+44*p.k;}),wrap=w-bw-78*p.k;
+        const auto nm=p.measure(p.f.text,15,m.news,wrap);const float nh=std::max(58*p.k,nm.y+26*p.k);p.box(x,y,w,nh,rgb(0x2A2413,.92f),14);p.edge(x,y,w,nh,rgb(0xFFCF5C,.45f),14,p.k);p.icon(0xE7BA,x+27*p.k,y+nh/2,19,Gold);
+        p.text(p.f.text,15,x+52*p.k,y+(nh-nm.y)/2,rgb(0xFBE9BE),m.news,0,wrap);float bx=x+w-12*p.k;
+        for(size_t i=m.answersTo.size();i-->0;){const float one=p.measure(p.f.text,Body,m.answersTo[i].name).x+34*p.k;bx-=one;if(button(p,m.answersTo[i].id,bx,y+(nh-36*p.k)/2,one,36*p.k,m.answersTo[i].name,Is::Button,true)){Act a;a.what=Act::Click;a.id=m.answersTo[i].id;act(a);}bx-=10*p.k;}
+        y+=nh+16*p.k;h-=nh+16*p.k;}
+    const float gap=18*p.k,big=w*.585f,side=w-big-gap,foot=78*p.k,high=std::max(330*p.k,h-foot-gap);
     auto click=[&](int id){Act a;a.what=Act::Click;a.id=id;act(a);};
     {   // Play online: everyone in one world
         const auto& o=m.modes[0];const auto i=hit(p,"h",o.id,x,y,big,high);const float g=std::min(1.f,i.glow),yy=y-g*2*p.k;help(i,o.text);
@@ -221,6 +239,14 @@ void backdrop(const Pen& p,float w,float h,float strength){
 void begin(const char* name,float x,float y,float w,float h,ImGuiWindowFlags f=0){
     ImGui::SetNextWindowPos({x,y});ImGui::SetNextWindowSize({w,h});ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding,ImVec2(0,0));
     ImGui::Begin(name,nullptr,ImGuiWindowFlags_NoDecoration|ImGuiWindowFlags_NoMove|ImGuiWindowFlags_NoSavedSettings|ImGuiWindowFlags_NoBackground|f);ImGui::PopStyleVar();}
+// Room that hidden controls leave: a gap between rows is never more than a small one, and the first row is at the top. Rows whose buttons
+// differ a little in height become one height. Gives how high it all is then.
+float close(std::vector<Node>& nodes){
+    std::vector<Node*> by;for(auto& n:nodes)by.push_back(&n);std::stable_sort(by.begin(),by.end(),[](auto a,auto b){return a->at.y<b->at.y;});
+    auto plain=[](const Node& n){return n.is==Is::Button||n.is==Is::Primary||n.is==Is::Danger;};
+    for(auto a:by)for(auto b:by)if(plain(*a)&&plain(*b)&&std::fabs(a->at.y-b->at.y)<9&&std::fabs(a->at.h-b->at.h)<9){const float y=std::min(a->at.y,b->at.y),l=std::max(a->at.y+a->at.h,b->at.y+b->at.h);a->at.y=b->at.y=y;a->at.h=b->at.h=std::min(l-y,std::max(a->at.h,b->at.h));}
+    float low=0,off=0;bool any=false;for(auto n:by){const float most=n->is==Is::Heading?30.f:22.f,gap=n->at.y-(any?low:0);if(gap>(any?most:0))off+=gap-(any?most:0);low=std::max(low,n->at.y+n->at.h);any=true;n->at.y-=off;}
+    return low-off;}
 // The nodes of a page or a window, in a part that scrolls when they need more room.
 void body(const Pen& p,const View& v,float x,float y,float w,float h,const char* name,int skip=0){
     float low=0;for(auto& n:v.nodes)low=std::max(low,(n.at.y+n.at.h)*p.k);
@@ -253,7 +279,7 @@ std::vector<Act> draw(const Scene& s,const Fonts& f,float w,float h,float k,doub
     const float in=s.calm?1:float(std::clamp((seconds-since)/.28,0.,1.)),rise=(1-in)*(1-in)*16*k;
     if(s.home.on){p.text(f.bold,TitlePx,x,30*k+rise,Text,s.page.title);home(p,s,x,y+rise,cw,h-y-Foot*k);}
     else{
-        int title=0;std::string t=s.page.title;for(auto& n:s.page.nodes)if(n.is==Is::Title){title=n.id;break;}
+        int title=0;std::string t=s.page.title;for(auto& n:s.page.nodes)if(n.is==Is::Title){title=n.id;if(!n.text.empty())t=n.text;break;}
         float tx=x;for(auto& n:s.page.nodes)if(n.is==Is::Back){Node b=n;b.at={0,0,96,26};const auto i=hit(p,"b",n.id,x-4*k,29*k,40*k,40*k);p.box(x-4*k,29*k,40*k,40*k,mix(rgb(0x141D26),rgb(0x1E2F3A),i.glow),12);p.edge(x-4*k,29*k,40*k,40*k,mix(Hair,fade(Ice,.7f),std::min(1.f,i.glow)),12,k);p.icon(0xE72B,x+16*k-i.glow*2*k,49*k,17,mix(Ice,Text,i.glow*.5f));ring(p,i,x-4*k,29*k,40*k,40*k,12);if(i.clicked){Act a;a.what=Act::Click;a.id=n.id;act(a);}tx=x+52*k;}
         p.text(f.bold,TitlePx,tx,28*k,Text,t);
         if(!s.parts.empty()){float px=x;for(auto& a:s.parts){const float pw=p.measure(f.bold,15.5f,a.name).x+40*k,ph=38*k;const auto i=hit(p,"p",a.id,px,y,pw,ph);const float on=p.ease("part"+std::to_string(a.id),a.on?1.f:0.f,14),g=std::min(1.f,i.glow);
@@ -261,13 +287,14 @@ std::vector<Act> draw(const Scene& s,const Fonts& f,float w,float h,float k,doub
                 if(i.clicked&&!a.on){Act c;c.what=Act::Part;c.id=a.id;act(c);}px+=pw+10*k;}
             y+=PartsHigh*k;}
         View shown=s.page;shown.nodes.erase(std::remove_if(shown.nodes.begin(),shown.nodes.end(),[&](const Node& n){return n.id==title||n.is==Is::Back;}),shown.nodes.end());
-        float first=1e9f;for(auto& n:shown.nodes)first=std::min(first,n.at.y);for(auto& n:shown.nodes)n.at.y-=first>1e8f?0:first;
+        close(shown.nodes);
+        if(title&&!s.over.size()&&shown.nodes.size()<14){p.d->PushClipRect({Rail*k,0},{w,h},true);network(p,x+cw*.30f,h*.52f,cw*.74f,h*.46f,0,.30f*in);p.d->PopClipRect();}
         body(p,shown,x,y+rise,cw,h-y-Foot*k,("##page"+key).c_str());}
     const std::string tip=s.over.empty()&&!s.box.on?(helpNow.empty()?s.help:helpNow):std::string();
     if(!tip.empty()){const float a=p.ease("tip",1,8,0);p.text(f.text,13.5f,x,h-Foot*k+13*k,fade(Soft,a),p.fit(f.text,13.5f,tip,cw*2-80*k),0,cw);}
     ImGui::End();
     for(size_t i=0;i<s.over.size();++i){
-        const auto& v=s.over[i];const bool top=i+1==s.over.size()&&!s.box.on;const std::string id="##over"+std::to_string(i);const float a=p.ease(id+v.title,1,12,0);
+        View v=s.over[i];v.h=close(v.nodes);const bool top=i+1==s.over.size()&&!s.box.on;const std::string id="##over"+std::to_string(i);const float a=p.ease(id+v.title,1,12,0);
         const float pw=std::min(w-40*k,(v.w+56)*k),ph=std::min(h-40*k,(v.h+118)*k),px=(w-pw)/2,py=(h-ph)/2+(1-a)*18*k;
         begin(id.c_str(),0,0,w,h,top?0:ImGuiWindowFlags_NoInputs|ImGuiWindowFlags_NoNav);if(ImGui::IsWindowAppearing())ImGui::SetWindowFocus();
         const Pen q{ImGui::GetWindowDrawList(),f,k,p.t,dt,s.calm};q.d->AddRectFilled({0,0},{w,h},rgb(0x03060A,.66f*a));q.glow(px,py,pw,ph,20,rgb(0),2.4f*a);q.box(px,py,pw,ph,rgb(0x0D151D),20);q.edge(px,py,pw,ph,rgb(0x8BE0FF,.28f),20,1.2f*k);

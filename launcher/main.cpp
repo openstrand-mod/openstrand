@@ -2912,7 +2912,6 @@ void faceNodes(HWND parent,const std::vector<HWND>& all,float left,float top,fac
         }else if(k==L"Edit"){
             n.is=style&ES_READONLY?face::Is::Text:face::Is::Field;n.lines=(style&ES_MULTILINE)!=0;n.number=(style&ES_NUMBER)!=0;n.most=size_t(SendMessageW(c,EM_GETLIMITTEXT,0,0));if(n.most>32000)n.most=0;
             for(size_t at=0;(at=n.text.find('\r',at))!=std::string::npos;)n.text.erase(at,1);
-            if(n.lines)n.at={n.at.x-2,n.at.y-2,n.at.w+4,n.at.h+4};
         }else if(k==L"ComboBox"){
             n.is=face::Is::Combo;n.selected=int(SendMessageW(c,CB_GETCURSEL,0,0));const int count=int(SendMessageW(c,CB_GETCOUNT,0,0));
             for(int i=0;i<count;++i){const auto size=SendMessageW(c,CB_GETLBTEXTLEN,WPARAM(i),0);std::wstring w(size_t(std::max<LRESULT>(0,size))+1,0);SendMessageW(c,CB_GETLBTEXT,WPARAM(i),reinterpret_cast<LPARAM>(w.data()));w.resize(wcslen(w.c_str()));n.items.push_back(utf8(w));}
@@ -2922,9 +2921,10 @@ void faceNodes(HWND parent,const std::vector<HWND>& all,float left,float top,fac
             for(int i=0;i<count;++i){const auto size=SendMessageW(c,LB_GETTEXTLEN,WPARAM(i),0);std::wstring w(size_t(std::max<LRESULT>(0,size))+1,0);SendMessageW(c,LB_GETTEXT,WPARAM(i),reinterpret_cast<LPARAM>(w.data()));w.resize(wcslen(w.c_str()));n.items.push_back(utf8(w));if(n.many&&SendMessageW(c,LB_GETSEL,WPARAM(i),0)>0)n.chosen.push_back(i);}
             if(!n.many)n.selected=int(SendMessageW(c,LB_GETCURSEL,0,0));
         }else continue;
+        if(k==L"ListBox"||k==L"ComboBox"||k==L"Edit")n.at={n.at.x-2,n.at.y-2,n.at.w+4,n.at.h+4};   // the border the controls draw around themselves
         out.nodes.push_back(std::move(n));}
 }
-bool faceHome(){return selectedTab==PagePlay&&atHome&&!crashCard.show;}
+bool faceHome(){return selectedTab==PagePlay&&atHome;}
 face::Scene faceScene(){
     face::Scene s;s.tabs={{"Play",0xE768},{"Saves",0xE74E},{"Settings",0xE713},{"More",0xE712}};s.tab=tabOf(selectedTab);s.version="Version "+std::string(COOP_VERSION);
     if(updateOffer)s.update=updateOffer->tag;
@@ -2933,6 +2933,7 @@ face::Scene faceScene(){
     static const char* names[]={"Play","Saves","Settings","Settings","More","More","More"};s.page.title=names[std::clamp(selectedTab,0,int(Pages)-1)];
     if(faceHome()){
         s.page.title="What do you want to do?";auto& h=s.home;h.on=true;h.nameId=Name;h.name=narrowText(child(Name));h.story=playLine.rfind("Playing: ",0)==0?playLine.substr(9):playLine;
+        if(crashCard.show){h.news=crashCard.text;h.answersTo={{CrashSend,"Send diagnostics"},{CrashDismiss,"Dismiss"}};}
         const bool played=ownSave().has_value();auto mode=[&](int id,int c,const char* name,const char* words,uint16_t icon){h.modes.push_back({id,name,words,played&&choice==c?"Last time":"",icon});};
         mode(PubChoice,3,"Play online","Matches, deliveries and fights with everyone on the main server. No invite needed.",0xE774);mode(Host,0,"Host a game","Play your story with friends. You get an invite to send them.",0xE716);
         mode(Join,1,"Join a friend","Paste the invite your friend sent you.",0xE8FA);mode(Solo,2,"Play solo","Your co-op story on your own. You can host it later.",0xE77B);
