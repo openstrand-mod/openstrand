@@ -81,7 +81,11 @@ Reporter::Reporter(const jobs::Runner& r)
 #else
               r.team()){}
 #endif
-void Reporter::event(const jobs::TeamEvent& e,uint64_t ms){if(!ended_&&!done_)events_.push_back({e,ms});}
+void Reporter::event(const jobs::TeamEvent& e,uint64_t ms){
+    if(ended_||done_)return;
+    // A match gives points every second: of those still waiting only the newest is worth telling.
+    if(e.kind==jobs::EventKind::Points)events_.erase(std::remove_if(events_.begin(),events_.end(),[](const auto& x){return x.e.kind==jobs::EventKind::Points;}),events_.end());
+    events_.push_back({e,ms});}
 void Reporter::end(const std::string& outcome,uint64_t ms,const std::string& track,const std::string& score){if(ended_)return;score_=score;ended_=true;outcome_=outcome;ms_=ms;track_=track;}
 std::string Reporter::batch(size_t most){
 #ifdef MUTANT_JOB_REPORT_UNBATCHED
@@ -130,7 +134,7 @@ std::optional<Request> Reporter::next(uint64_t now){
     if(ended_&&!resultSent_&&events_.size()<=EventsPerCall&&resultDue){
         busy_=true;resultSent_=true;
         return Request{"run-result","POST",api::JobRunResult,"{\"run\":"+quote(run_)+",\"outcome\":"+quote(outcome_)+",\"ms\":"+std::to_string(ms_)
-                       +",\"events\":"+batch(EventsPerCall)+",\"track\":"+quote(track_)+",\"score\":"+score_+"}"};}
+                       +",\"events\":"+batch(EventsPerCall)+",\"track\":"+quote(track_)+",\"score\":"+score_+(side_?",\"side\":"+std::to_string(side_):std::string())+"}"};}
     return std::nullopt;
 }
 void Reporter::answer(const Request& r,const Answer& a,uint64_t now){
@@ -171,7 +175,7 @@ Reports::Tick Reports::tick(const jobs::Runner* r,uint64_t serial,const std::vec
         for(auto& e:own)report_->event(e.first,e.second);
         const auto st=r->state();
         if(!ended_&&(st==jobs::State::Finished||st==jobs::State::Failed||st==jobs::State::Abandoned)){
-            ended_=true;const bool done=st==jobs::State::Finished&&!r->lost();   // the time of a match belongs to who won it
+            ended_=true;const bool done=st==jobs::State::Finished;report_->side(r->side());
             report_->end(done?"finished":st==jobs::State::Failed?"failed":"abandoned",done?r->result():r->elapsed(),done&&track?track():std::string(),score);}}
     if(!report_)return t;
     t.post=report_->next(now);

@@ -209,6 +209,9 @@ namespace mod_runtime {
                     std::string score;
                     if(row.get("score").isObject()){const auto& s=row.get("score");score=" | hits "+std::to_string(s.get("hits_landed").integer())+"/"+std::to_string(s.get("hits_taken").integer())+" | boss "+(s.get("boss_share_bp").isNull()?std::string("unknown"):std::to_string(s.get("boss_share_bp").integer()/100)+"%");note(("JOB board score "+s.dump()+"\n").c_str());}
                     rows.push_back(std::to_string(place)+". "+routeJson(row.get("name").string())+" "+mod::route::clock(uint64_t(std::max<int64_t>(0,row.get("ms").integer())))+" "+row.get("verdict").string()+score);}
+                for(auto& row:v.get("ladder").items()){++place;const auto wins=row.get("wins").integer();   // a points match: who won most
+                    const std::string line=std::to_string(row.get("place").integer())+". "+routeJson(row.get("name").string())+" "+std::to_string(wins)+(wins==1?" win":" wins")+" of "+std::to_string(row.get("played").integer())+", best "+std::to_string(row.get("best").integer())+" points";
+                    note(("JOB ladder "+line+"\n").c_str());rows.push_back(line);}
                 if(!place)note("JOB board: empty\n");
                 if(jobBoard)jobBoard->scores(tag.substr(6),rows);continue;}
             if(tag=="like"){note(("JOB liked: "+ans.body+"\n").c_str());jobSay("Liked.");continue;}

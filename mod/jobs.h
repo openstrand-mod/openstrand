@@ -365,7 +365,6 @@ public:
     // A points match: this player's, the best of the others', everybody's together, and what is left of the time (ms; 0 no end).
     unsigned points() const {return points_;}
     unsigned pointsRival() const;
-    bool lost() const {return racing(mode_)&&pointsOf(job_)&&pointsRival()>pointsMine();}   // a points match someone else won
     unsigned pointsMine() const;          // his side's in a team match, else his own
     unsigned sides() const;               // of the points match under way; 0 none
     unsigned side(uint64_t player) const; // the runners in the order of their ids, dealt out one by one
