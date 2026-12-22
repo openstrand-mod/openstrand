@@ -269,6 +269,48 @@ def mouse(p):
     offset = p.mark(); real_keys(p, 'click:L:80', 'wait:1200'); p.observe('a click places it', 5, show, until=r'^STRANDBOX put ', offset=offset); p.shot('mouse-placed')
     p.command('closed', 'puppet.job', ['edit', 'close'], r'^STRANDBOX close', capture=show, kind='native')
 
+def whole_job(which, name):
+    """One of the catalogue's whole jobs, taken and placed by the buttons, played from the air and finished as a player would."""
+    def step(p):
+        import re, time
+        show = r'^(STRANDBOX|JOB|JOBCARGO|JOBVEHICLE|SPAWNREG|TRAPSYNC|GODMODE) '
+        p.ride('goto', *OUTDOORS)
+        p.command('nobody dies on this one', 'puppet.cargo', ['godmode', 'on'], r'^GODMODE', capture=show, stop=False)
+        p.command('a new draft', 'puppet.job', ['edit', 'new'], r'^STRANDBOX new', capture=show, kind='native')
+        p.pad('F6: the catalogue', 'key F6 250', 'wait 3000', *['press RIGHT 120', 'wait 200'] * which, 'press A 150', 'wait 500', expect=r'^STRANDBOX flying', capture=show, stop=True)
+        rec, _ = p.pad(f'{name}: placed', 'key E 2500', 'look 0 -1 420', 'wait 1200', 'press A 150', 'wait 3000', expect=r'^STRANDBOX put start ', bad=r': refused', capture=show, stop=True); p.shot(f'whole-{name}-air')
+        put = [(m[0], float(m[1]), float(m[3]), float(m[2])) for l in rec['lines'] for m in re.findall(r'^STRANDBOX put (\\S+) (\\S+) (\\S+) ([\\d.-]+)', l)]   # what, x, y, z of the game
+        where = lambda what: [q[1:] for q in put if q[0] == what]
+        mark = p.mark(); p.pad('played', 'press START 150', 'wait 16000', expect=r'^JOB state held -> running', capture=show, stop=True); p.shot(f'whole-{name}-start')
+        go = lambda x, y, z: p.ds('cmd', 'puppet.ride', 'goto', f'{x:g}', f'{y:g}', f'{z + 1:g}')
+        said = lambda rx: re.findall(rx, p.log()[mark:], re.M)
+        if name == 'delivery':
+            carried = lambda: int((said(r'^JOBCARGO \\d of \\d there, (\\d) carried') or ['0'])[-1])
+            for crate in ('o1', 'o2', 'o3'):
+                at = said(rf'^JOBCARGO {crate} lies at (\\S+) (\\S+) (\\S+)')
+                if not at: continue
+                x, y, z = map(float, at[-1]); had = carried()
+                for k, (dx, dy, h) in enumerate(((-.9, 0, 0), (.9, 0, 180), (0, -.9, 90), (0, .9, 270)) * 2):
+                    p.ds('cmd', 'puppet.ride', 'place', f'{x + dx:g}', f'{y + dy:g}', f'{z + .1:g}', str(h)); p.sleep(3)
+                    p.pad(f'{crate}: picked up', *(['key E 1500', 'wait 3500'] if k % 2 == 0 else ['tap C', 'wait 1500', 'tap C', 'wait 3500', 'key E 1000', 'wait 3500']), capture=show)
+                    if carried() > had: break
+            p.shot('whole-delivery-carried'); go(*where('finish')[0])
+        if name == 'race':   # no teleports in a race: 15 m at a time, as fast as a trike
+            x, y, z = where('start')[0]
+            for cx, cy, cz in where('checkpoint'):
+                n = max(1, int(((cx - x) ** 2 + (cy - y) ** 2) ** .5 / 15) + 1)
+                for i in range(1, n + 1): go(x + (cx - x) * i / n, y + (cy - y) * i / n, z + (cz - z) * i / n); p.sleep(.8)
+                x, y, z = cx, cy, cz; p.sleep(1)
+        if name == 'capture': go(*where('capture')[0]); p.sleep(60)
+        if name == 'ambush':
+            go(*where('area')[0]); p.observe('the ambush', 25, show, until=r'^SPAWNREG group .* mule ready in', offset=mark); p.sleep(5); p.shot('whole-ambush-sprung'); go(*where('checkpoint')[0])
+        if name == 'boss':
+            p.observe('the titan', 60, show, until=r'^SPAWNREG group .* titan ready in', offset=mark); p.sleep(12); p.shot('whole-boss-fight')
+            for life in ('50', '1', '0'): p.command(f'the titan at {life} %', 'puppet.cargo', ['traplife', (said(r'tag (\\d+)') or ['1'])[-1], '0', life], r'TRAPSYNC traplife|traplife', capture=r'TRAPSYNC|traplife', stop=False); p.sleep(6)
+        p.observe('its end', 90, show, until=r'^JOB state running -> (finished|failed)', bad=r'^JOB state running -> failed', offset=mark); p.shot(f'whole-{name}-end')
+        p.sleep(6); p.command('closed', 'puppet.job', ['edit', 'close'], r'^STRANDBOX close', capture=show, kind='native', stop=False); p.sleep(3)
+    return step
+
 STEPS = [('start', 'native', 'F6: Strandbox opens and the camera leaves Sam', start), ('up', 'native', 'up, and look down', up),
          ('build', 'native', 'place, drag, undo, an area', build), ('back', 'native', 'back to Sam, who walks', back), ('far', 'native', 'over a kilometre away and back', far),
          ('play', 'native', 'play the job from the air', play),
@@ -282,7 +324,8 @@ STEPS = [('start', 'native', 'F6: Strandbox opens and the camera leaves Sam', st
          ('match', 'native', 'a capture match in a storm, from the air to its end', match),
          ('boss', 'native', 'a titan placed from the air, met and gone with the job', boss),
          ('ui', 'native', 'the creator: catalogue, a whole job, rules, settings, undo, play', ui),
-         ('mouse', 'native', 'the catalogue by keyboard and mouse', mouse)]
+         ('mouse', 'native', 'the catalogue by keyboard and mouse', mouse),
+         *((f'whole-{n}', 'native', f'the whole job {n}, placed and played to its end', whole_job(i, n)) for i, n in enumerate(('delivery', 'race', 'capture', 'ambush', 'boss')))]
 def config(selected): return dict(puppet_probe=True, jobs=True, strandbox=True, virtual_pad=True, job_actions='boss', job_arena_bosses=True)
 PROBE = Probe('strandfly', __doc__, STEPS, 'ep3-28h', config)
 if __name__ == '__main__': raise SystemExit(PROBE.main())
