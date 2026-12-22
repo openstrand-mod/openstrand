@@ -22,7 +22,7 @@ std::vector<std::string> Hand::stop(){
     std::vector<std::string> l;if(dragging_)l.push_back("drag end");
     holding_=dragging_=false;was_=Buttons();held_=all();return l;}
 namespace {
-bool Buttons::* const Every[]={&Buttons::act,&Buttons::remove,&Buttons::copy,&Buttons::left,&Buttons::right,&Buttons::next,&Buttons::prev,&Buttons::category,&Buttons::more,&Buttons::fewer,&Buttons::undo,&Buttons::play,&Buttons::leave};
+bool Buttons::* const Every[]={&Buttons::act,&Buttons::remove,&Buttons::copy,&Buttons::left,&Buttons::right,&Buttons::next,&Buttons::prev,&Buttons::category,&Buttons::more,&Buttons::fewer,&Buttons::write,&Buttons::undo,&Buttons::play,&Buttons::leave};
 }
 Buttons Hand::all(){Buttons b;for(auto k:Every)b.*k=true;return b;}
 Out Hand::step(const Buttons& given,const Aim& aim,const Seen& seen,uint64_t now){
@@ -63,6 +63,7 @@ Out Hand::step(const Buttons& given,const Aim& aim,const Seen& seen,uint64_t now
         else if(!seen.chosen)out.say="Choose something to copy first.";
         else if(!aim.found)out.say="Point at the ground to place the copy.";
         else out.lines.push_back("dup "+place(aim.at));}
+    if(b.write&&!w.write)out.write=true;
     if(b.undo&&!w.undo)out.lines.push_back("undo");
     const bool turn=b.left!=b.right,turned=w.left!=w.right;
     if(pressed(turn,turned,turn_,now)&&seen.chosen)out.lines.push_back(std::string("turn ")+(b.left?"-":"")+num(TurnDegrees));
@@ -88,7 +89,7 @@ Hand::Hints Hand::hints(const Aim& aim,const Seen& seen,bool pad) const {
     if(dragging_)return h;
     key("A","Click",aim.thing.empty()?"place":"pick up, hold to move");key("Back","Tab","shelf");key("< >","R F","item");
     if(seen.chosen){key("X","Right click","delete");key("Y","C",aim.link==Link::On?"enemy comes when someone gets there":aim.link==Link::Off?"enemy no longer comes from there":"copy");key("LB RB","Z X","turn");if(seen.area||seen.count)key("^ v","T G",seen.area?"size":"how many");}
-    key("L3","Backspace","undo");key("Start","Enter","play");key("B","Esc","back to Sam");
+    key("N","N",seen.words);key("L3","Backspace","undo");key("Start","Enter","play");key("B","Esc","back to Sam");
     return h;
 }
 std::string Hand::text(const Aim& aim,const Seen& seen,bool pad) const {

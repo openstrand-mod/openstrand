@@ -34,6 +34,8 @@ inline constexpr const char* Autosave="autosave";                    // jobs/aut
 inline constexpr const char* AutosavePrevious="autosave-previous";   // the draft edited before it
 // The file a draft is saved in: `base` ("draft-NAME"), unless another draft has it. `own`: the file this draft was opened
 // from or saved in ("" none), kept while it is still named so. `exists`: is there a file of this name.
+// What `write TEXT` would change now, for the screen: what is asked, the text as it is, and how long it may be.
+struct Writing { std::string what,text;size_t most=0; };
 std::string saveName(const std::string& base,const std::string& own,const std::function<bool(const std::string&)>& exists);
 constexpr double UndoLineMetres=50;     // "rec undo": the last 50 m of the line
 constexpr size_t MarksMax=16;           // places drawn on the HUD while editing, the nearest first
@@ -139,6 +141,8 @@ public:
     // of one drag (one step of undo).
     const std::vector<std::string>& selected() const {return selected_;}
     std::vector<scene::Object> things() const;
+    Writing writing() const;
+    uint64_t revision() const {return revision_;}   // a new number after every change
     bool dragging() const {return dragging_;}
     // The server's id for the draft that was published (`draft`: Result::draft of its Publish): publishing again makes a
     // new version. Ignored when another draft is open now (opened, new or forked since the publish was asked).

@@ -172,6 +172,23 @@ def link(p):
     job('the dry run stopped', 'back', expect=r'^STRANDBOX (back|dry run stopped)')
     job('closed', 'close')
 
+def words(p):
+    # A patrol route drawn from a MULE, a message placed and typed, the job named; he walks the route, the message is shown, the job is saved.
+    show = r'^(STRANDBOX|JOB|SPAWNREG) '
+    job = lambda what, *line, **k: p.command(what, 'puppet.job', ['edit', *line], k.pop('expect', r'^STRANDBOX '), capture=show, kind='native', **k)
+    p.ride('goto', *OUTDOORS)
+    job('a new draft', 'new', expect=r'^STRANDBOX new')
+    p.pad('F6: up, looking down', 'key F6 250', 'wait 2500', 'key E 2500', 'look 0 -1 450', 'wait 1500', expect=r'^STRANDBOX flying', capture=show, stop=True)
+    p.pad('a MULE', 'key W 1200', *['press BACK 120', 'wait 300'] * 4, 'press A 150', 'wait 800', expect=r'^STRANDBOX put mule', capture=show, stop=True)
+    p.pad('the patrol point in the hand, three of them', 'press LEFT 120', 'wait 300', 'press LEFT 120', 'wait 300', 'key D 700', 'press A 150', 'wait 500', 'key W 700', 'press A 150', 'wait 500', 'key A 700', 'press A 150', 'wait 800',
+          expect=r'^STRANDBOX put patrol .*r1\.3', capture=show); p.shot('words-route')
+    p.pad('a message where the view is', *['press BACK 120', 'wait 300'] * 4, *['press RIGHT 120', 'wait 300'] * 3, 'key S 2500', 'press A 150', 'wait 800', expect=r'^STRANDBOX writing: Message', capture=show)
+    p.pad('typed', 'key H 80', 'wait 80', 'key E 80', 'wait 80', 'key Y 80', 'wait 300', capture=show); p.shot('words-typing')
+    p.pad('Enter keeps it', 'key ENTER 80', 'wait 800', expect=r'^STRANDBOX write: message: ', capture=show); p.shot('words-message')
+    job('the job named', 'name', 'Probe', 'walk'); p.pad('B: down, saved', 'press B 150', 'wait 3000', expect=r'^STRANDBOX save: ', capture=show)
+    job('the dry run', 'dry', expect=r'^SPAWNREG group .* mule ready in', secs=30); p.sleep(12); p.shot('words-walks')
+    job('stopped', 'back'); job('closed', 'close')
+
 STEPS = [('start', 'native', 'F6: Strandbox opens and the camera leaves Sam', start), ('up', 'native', 'up, and look down', up),
          ('build', 'native', 'place, drag, undo, an area', build), ('back', 'native', 'back to Sam, who walks', back), ('far', 'native', 'over a kilometre away and back', far),
          ('play', 'native', 'play the job from the air', play),
@@ -180,7 +197,8 @@ STEPS = [('start', 'native', 'F6: Strandbox opens and the camera leaves Sam', st
          ('cargo', 'native', 'a delivery made from the air, played to its end', cargo),
          ('car', 'native', 'a truck placed from the air, driven, gone with the job', car),
          ('loop', 'native', 'fly, build, play to the end, back in the same view', loop),
-         ('link', 'native', 'an area linked with an enemy from the air', link)]
+         ('link', 'native', 'an area linked with an enemy from the air', link),
+         ('words', 'native', 'a patrol route, a message and a name from the air', words)]
 def config(selected): return dict(puppet_probe=True, jobs=True, strandbox=True, virtual_pad=True)
 PROBE = Probe('strandfly', __doc__, STEPS, 'ep3-28h', config)
 if __name__ == '__main__': raise SystemExit(PROBE.main())

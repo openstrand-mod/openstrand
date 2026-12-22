@@ -22,6 +22,7 @@ struct Scene {
     bool ready=false;                                       // the main button does something
     std::vector<std::string> categories;size_t category=0;  // the shelves of things, and the open one
     std::string before,item,after;                          // the things in the hand: the one before, this one, the next
+    std::string asks,typed;                                 // while something is written: what is asked, and the text so far
     std::vector<std::pair<std::string,std::string>> keys;   // a button and what it does
 };
 struct Camera { Vec3 at{};std::array<float,9> rotation{};float fov=70; };   // rows right, forward, up; the field of view across, degrees

@@ -6,11 +6,62 @@ namespace mod::scenejob {
 using scene::Kind;
 namespace {
 unsigned whole(float v,unsigned lo,unsigned hi){const float r=std::round(v);return r<float(lo)?lo:r>float(hi)?hi:unsigned(r);}
+bool same(const jobs::Point& a,const jobs::Point& b){return a.x==b.x&&a.y==b.y&&a.z==b.z;}
 template<class L> bool has(const L& l,const std::string& id){for(auto& x:l)if(x.id==id)return true;return false;}
 bool byItself(const jobs::Trigger& t){   // made here for things placed with no trigger: they come when a runner is near
     if(t.when.kind!=jobs::WhenKind::Near||!t.once||t.who!=jobs::Who::First)return false;
     for(auto& a:t.actions)if(a.kind!=jobs::ActionKind::Spawn)return false;
     return true;}
+}
+namespace {
+const jobs::Object* walkerAtStart(const jobs::Job& j,const jobs::Path& p){   // who walks it from where he stands
+    for(auto& o:j.objects)if(!o.fixed()&&!p.decoded.empty()&&o.spawn.options.get("move.route")==p.id&&route::ground(o.spawn.at,p.decoded[0])<1)return &o;
+    return nullptr;}
+void noRoute(jobs::Job& j,const std::string& route){for(auto& o:j.objects)if(!o.fixed()&&o.spawn.options.get("move.route")==route){auto& l=o.spawn.options.set;
+    l.erase(std::remove_if(l.begin(),l.end(),[](auto& x){return x.first=="move.route"||x.first=="move.mode";}),l.end());}}
+}
+std::string routeOf(const jobs::Job& j,const std::string& enemy){for(auto& o:j.objects)if(o.id==enemy&&!o.fixed())return o.spawn.options.get("move.route");return {};}
+bool setRoute(jobs::Path& p,const std::vector<jobs::Point>& l){
+    route::Route r;r.name="Path";r.points=l;
+    try{const auto s=route::encode(r);const auto d=route::decode(s);if(!d)return false;p.points=s;p.decoded=d->points;return true;}catch(const std::exception&){return false;}}
+std::string patrol(jobs::Job& j,const std::string& after,const jobs::Point& at,std::string* why){
+    auto no=[&](const std::string& s){if(why)*why=s;return std::string();};
+    std::string id=after;size_t place=0;
+    if(const auto dot=after.find('.');dot!=std::string::npos){id=after.substr(0,dot);place=size_t(std::atoi(after.c_str()+dot+1))+1;}
+    else{jobs::Object* e=nullptr;for(auto& o:j.objects)if(o.id==after&&!o.fixed())e=&o;
+        if(!e)return no("choose an enemy first, then point at where it should walk");
+        id=routeOf(j,after);
+        if(id.empty()){
+            if(j.paths.size()>=jobs::PathsMax)return no("at most 16 patrol routes");
+            std::set<std::string> ids;for(auto& x:j.paths)ids.insert(x.id);
+            for(unsigned k=1;id.empty();++k)if(!ids.count("r"+std::to_string(k)))id="r"+std::to_string(k);
+            auto with=e->spawn.options;trapopts::put(with,"move.mode","route");trapopts::put(with,"move.route",id);const std::vector<std::string> known{id};
+            if(!trapopts::check(with,e->spawn.spawn,e->spawn.behaviour,&known).empty()||!trapopts::unbuilt(with,e->spawn.spawn,e->spawn.behaviour).empty())return no("this one cannot walk a route: MULEs, Demens and soldiers can");
+            jobs::Path p;p.id=id;if(!setRoute(p,{e->spawn.at,at}))return no("too near: point further away");
+            e->spawn.options=with;j.paths.push_back(p);jobs::expand(j);return id+".1";}
+        for(auto& p:j.paths)if(p.id==id)place=p.decoded.size();}
+    for(auto& p:j.paths)if(p.id==id){
+        if(p.decoded.size()>=PatrolMax)return no("at most 24 points in a route drawn by hand");
+        auto l=p.decoded;place=std::min(place,l.size());l.insert(l.begin()+long(place),at);
+        if(!setRoute(p,l))return no("this point cannot be part of the route");
+        return id+"."+std::to_string(place);}
+    return no("there is no such route");
+}
+std::string messageOf(const jobs::Job& j,const std::string& area){
+    for(auto& t:j.triggers)if(t.when.kind==jobs::WhenKind::Enter&&t.when.ref==area)for(auto& a:t.actions)if(a.kind==jobs::ActionKind::Message)return a.text;
+    return {};}
+bool setMessage(jobs::Job& j,const std::string& area,const std::string& text){
+    if(!has(j.areas,area))return false;
+    for(size_t i=0;i<j.triggers.size();++i){auto& t=j.triggers[i];if(t.when.kind!=jobs::WhenKind::Enter||t.when.ref!=area)continue;
+        for(size_t k=0;k<t.actions.size();++k)if(t.actions[k].kind==jobs::ActionKind::Message){
+            if(!text.empty()){t.actions[k].text=text;return true;}
+            t.actions.erase(t.actions.begin()+long(k));if(t.actions.empty())j.triggers.erase(j.triggers.begin()+long(i));
+            return true;}}
+    if(text.empty())return true;
+    std::set<std::string> ids;for(auto& x:j.triggers)ids.insert(x.id);
+    jobs::Trigger t;for(unsigned k=1;t.id.empty();++k)if(!ids.count("t"+std::to_string(k)))t.id="t"+std::to_string(k);
+    t.when.kind=jobs::WhenKind::Enter;t.when.ref=area;t.who=jobs::Who::Each;   // each player reads it when he gets there
+    jobs::Action a;a.kind=jobs::ActionKind::Message;a.text=text;t.actions.push_back(a);j.triggers.push_back(t);return true;
 }
 std::vector<scene::Object> objects(const jobs::Job& j){
     std::vector<scene::Object> v;
@@ -32,6 +83,7 @@ std::vector<scene::Object> objects(const jobs::Job& j){
         auto& o=add(Kind::Enemy,e.id,e.spawn.at,e.spawn.spread,e.name);
         o.asset=e.spawn.spawn;o.count=e.spawn.count;o.group=e.group;o.behaviour=spawnkinds::behaviourName(e.spawn.behaviour);
         for(auto& p:e.spawn.options.set){if(p.first=="yaw")o.yaw=float(std::atof(p.second.c_str()));else o.options[p.first]=p.second;}}
+    for(auto& p:j.paths)if(p.decoded.size()<=PatrolMax)for(size_t i=walkerAtStart(j,p)?1:0;i<p.decoded.size();++i)add(Kind::Patrol,p.id+"."+std::to_string(i),p.decoded[i],1,"");
     return v;
 }
 void prune(jobs::Job& j,std::vector<std::string>* removed){
@@ -106,6 +158,7 @@ jobs::Job compose(const jobs::Job& given,const std::vector<scene::Object>& l,std
     std::set<std::string> before;for(auto& o:old)before.insert(o.id);
     std::vector<std::string> fresh;
     for(auto& o:l)switch(o.kind){
+        case Kind::Patrol:break;   // below
         case Kind::Start:j.start.at=o.at;if(o.radius>0)j.start.radius=whole(o.radius,jobs::ZoneMin,jobs::ZoneMax);j.start.anywhere=false;break;
         case Kind::Finish:j.finish=jobs::Zone{o.at,whole(o.radius,jobs::ZoneMin,jobs::ZoneMax)};break;
         case Kind::Checkpoint:j.checkpoints.push_back({o.id,o.at,whole(o.radius,jobs::ZoneMin,jobs::ZoneMax),o.name});break;
@@ -129,6 +182,18 @@ jobs::Job compose(const jobs::Job& given,const std::vector<scene::Object>& l,std
             if(o.yaw!=0){auto with=a.options;if(trapopts::put(with,"yaw",std::to_string(int(std::lround(o.yaw))%360)).empty()&&trapopts::check(with,a.spawn,a.behaviour).empty()&&trapopts::unbuilt(with,a.spawn,a.behaviour).empty())a.options=with;}
             if(!before.count(o.id)&&!placed.count(o.id))fresh.push_back(o.id);
             j.objects.push_back(e);break;}}
+    // The routes: their points where they are now, those deleted gone, the first one with who walks from there.
+    for(size_t i=0;i<j.paths.size();){auto& p=j.paths[i];
+        bool used=false,uses=false;for(auto& o:old)used|=!o.fixed()&&o.spawn.options.get("move.route")==p.id;for(auto& o:j.objects)uses|=!o.fixed()&&o.spawn.options.get("move.route")==p.id;
+        if(used&&!uses){j.paths.erase(j.paths.begin()+long(i));continue;}   // nobody left to walk it
+        if(p.decoded.size()>PatrolMax){++i;continue;}
+        const auto* walker=walkerAtStart(given,p);std::vector<jobs::Point> now;
+        for(size_t k=0;k<p.decoded.size();++k){
+            if(!k&&walker){auto at=p.decoded[0];for(auto& o:j.objects)if(o.id==walker->id&&!same(o.spawn.at,walker->spawn.at))at=o.spawn.at;now.push_back(at);continue;}
+            const std::string id=p.id+"."+std::to_string(k);for(auto& o:l)if(o.kind==Kind::Patrol&&o.id==id)now.push_back(o.at);}
+        if(now.size()==p.decoded.size()&&std::equal(now.begin(),now.end(),p.decoded.begin(),same)){++i;continue;}
+        if(now.size()<2||!setRoute(p,now)){if(now.size()<2){noRoute(j,p.id);j.paths.erase(j.paths.begin()+long(i));continue;}}
+        ++i;}
     // One trigger each, so that each comes when a runner is near it, not all at once.
     for(auto& id:fresh)nearTrigger(j,id);
     prune(j,removed);jobs::expand(j);return j;

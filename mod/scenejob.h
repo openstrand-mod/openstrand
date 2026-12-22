@@ -18,6 +18,16 @@ jobs::Job compose(const jobs::Job&,const std::vector<scene::Object>&,std::vector
 // checkpoint, enemy} of the job.
 std::optional<bool> link(jobs::Job&,const std::string& source,const std::string& enemy);
 std::vector<std::pair<std::string,std::string>> links(const jobs::Job&);
+// Patrol routes. A route short enough to edit by hand (PatrolMax points) shows its points as things "ROUTE.N"; its first is not
+// one while an enemy that walks it stands there: it goes with him. patrol: another point after `after` (an enemy: at the end of
+// his route, a new one when he has none; a point: right after it). The new point's id, or "" with why.
+constexpr size_t PatrolMax=24;
+std::string patrol(jobs::Job&,const std::string& after,const jobs::Point& at,std::string* why=nullptr);
+std::string routeOf(const jobs::Job&,const std::string& enemy);       // the route he walks, "" none
+bool setRoute(jobs::Path&,const std::vector<jobs::Point>&);           // the points and their string; false: not a route
+// The message shown to whoever enters this area; "" none. setMessage: another text, or "" to take it away.
+std::string messageOf(const jobs::Job&,const std::string& area);
+bool setMessage(jobs::Job&,const std::string& area,const std::string& text);
 // Takes out every objective, trigger and action that names something the job does not have.
 void prune(jobs::Job&,std::vector<std::string>* removed=nullptr);
 }

@@ -524,6 +524,21 @@ int main(){
       assert(go("link "+m)&&d.draft().triggers.size()==2&&d.draft().triggers.back().when.kind==jobs::WhenKind::Near&&go("undo")&&go("undo")&&go("undo")&&d.document()==was);
       assert(go("sel "+m)&&go("link "+cp)&&d.draft().triggers.size()==2&&d.valid()&&!go("link "+n)&&go("sel "+area)&&!go("link "+cp));
       assert(go("sel "+cp)&&go("del")&&d.draft().triggers.size()>=1);}   // the place gone
+     // A route drawn point by point from an enemy: its points are things, he keeps its first; a copy has its own; it goes with him.
+     {jobeditor::Editor d;d.apply("new",at(0,0),1);auto go=[&](const std::string& l){return d.apply(l,at(0,0)).ok;};
+      assert(!go("put patrol 10 10 0")&&go("put checkpoint 300 10 0")&&!go("put patrol 10 10 0")&&go("put mule 50 10 0"));const auto m=d.draft().objects[0].id;const auto clean=d.document();
+      assert(go("put patrol 80 10 0")&&go("put patrol 80 10 30")&&go("put patrol 50 10 30")&&d.valid()&&d.selected().front()=="r1.3");
+      auto p=[&]()->const std::vector<jobs::Point>&{return d.draft().paths[0].decoded;};assert(p().size()==4&&p()[0].x==50&&scenejob::routeOf(d.draft(),m)=="r1"&&d.things().size()==3+3);
+      std::string why;jobeditor::Editor y;assert(y.load(d.document(),&why)&&y.things()==d.things());
+      assert(go("sel r1.1")&&go("moveto 90 10 0")&&p()[1].x==90&&go("put patrol 95 10 10")&&p().size()==5&&p()[2].x==95&&go("del")&&p().size()==4);
+      assert(go("sel "+m)&&go("moveto 40 10 0")&&d.draft().paths[0].decoded[0].x==40&&d.valid());
+      assert(go("dup 140 10 0")&&d.draft().paths.size()==2&&d.draft().paths[1].decoded[1].x==190&&scenejob::routeOf(d.draft(),d.selected().front())=="r2"&&d.valid());
+      assert(go("del")&&d.draft().paths.size()==1&&go("sel r1.1")&&go("del")&&go("sel r1.1")&&go("del")&&go("sel r1.1")&&go("del")&&d.draft().paths.empty()&&scenejob::routeOf(d.draft(),m).empty()&&d.valid());
+      // Its name, the area's message, the job's name.
+      assert(go("sel "+m)&&d.writing().what=="Name"&&go("write The big one")&&d.draft().objects[0].name=="The big one");
+      assert(go("put message 100 10 0"));const auto a=d.draft().areas[0].id;assert(d.writing().most==jobs::MessageMax&&go("write Turn back now")&&d.valid()&&scenejob::messageOf(d.draft(),a)=="Turn back now"&&d.writing().text=="Turn back now");
+      assert(go("write Too late")&&scenejob::messageOf(d.draft(),a)=="Too late"&&go("write")&&scenejob::messageOf(d.draft(),a).empty()&&d.valid());
+      assert(go("sel none")&&go("write Long way home")&&d.draft().name=="Long way home"&&!go("write"));}
      // The only checkpoint gone: nothing to do yet, said, not a broken job.
      while(!x.draft().checkpoints.empty())assert(ok("sel "+x.draft().checkpoints[0].id)&&ok("del"));assert(!x.valid()&&ok("undo")&&x.valid());
      {std::string why;auto j=jobs::parse(x.document(),&why);assert(j);jobeditor::Editor y;assert(y.load(x.document(),&why)&&y.things()==x.things());}}

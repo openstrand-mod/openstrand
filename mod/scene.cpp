@@ -2,7 +2,7 @@
 #include <algorithm>
 #include <cmath>
 namespace mod::scene {
-const char* kindName(Kind k){static const char* const n[]={"start","finish","checkpoint","area","enemy","structure","cargo","vehicle"};return n[size_t(k)];}
+const char* kindName(Kind k){static const char* const n[]={"start","finish","checkpoint","area","enemy","structure","cargo","vehicle","patrol"};return n[size_t(k)];}
 bool Object::operator==(const Object& o) const {
     return id==o.id&&kind==o.kind&&asset==o.asset&&name==o.name&&at.x==o.at.x&&at.y==o.at.y&&at.z==o.at.z&&yaw==o.yaw&&radius==o.radius
         &&count==o.count&&group==o.group&&options==o.options&&behaviour==o.behaviour&&corners==o.corners&&band==o.band&&low==o.low&&high==o.high;}
@@ -117,7 +117,7 @@ bool Scene::turn(const std::vector<std::string>& ids,float degrees){
 std::vector<std::string> Scene::copy(const std::vector<std::string>& ids,Point by){
     std::vector<std::string> made;Edit e;std::map<std::string,std::string> groups;
     for(auto& id:known(ids)){Object o=*find(id);
-        if(o.kind==Kind::Start||o.kind==Kind::Finish)continue;   // a job has one of each
+        if(o.kind==Kind::Start||o.kind==Kind::Finish||o.kind==Kind::Patrol)continue;   // a job has one of each; a route goes with who walks it
         o.id=idFor(o.kind,++lastId_);o.at.x+=by.x;o.at.y+=by.y;o.at.z+=by.z;
 #ifndef MUTANT_SCENE_COPY_SAME_GROUP
         if(!o.group.empty()){auto& g=groups[o.group];if(g.empty())g="g"+std::to_string(++lastGroup_);o.group=g;}
