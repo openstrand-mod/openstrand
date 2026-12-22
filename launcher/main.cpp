@@ -1883,6 +1883,7 @@ void layoutPlay(int W){
             :"You opened a link to a job. Your game starts on the main server, and the job is waiting for you there."));line(MainWhat,10);
         set(MainNowLine,wtext(mainJob.busy()&&!mainSeen?std::string("Looking at the main server..."):mainSeen?pl::mainLine(mainNow):std::string()));
         ui::tone(child(MainNowLine),mainSeen&&!mainNow.why.empty()?th::Tone::Warn:th::Tone::Good);line(MainNowLine,12);
+        if(!ownSave()){set(253,L"You have no co-op save yet, so the game would start a new story, and jobs are out in the open world. Copy a save you have first: Saves, Copy my saves into co-op.");ui::tone(child(253),th::Tone::Warn);line(253,12);}
         SendMessageW(child(PubOther),BM_SETCHECK,otherServers?BST_CHECKED:BST_UNCHECKED,0);int oh=optionH(PubOther,W);at(PubOther,X0,y,W,oh);y+=oh+10;}
     if(pub&&otherServers){
         line(PubLabel,4);at(PubAddr,X0,y,W-120,th::sizes.field);at(PubRefresh,X0+W-110,y,110,th::sizes.field);y+=th::sizes.field+8;

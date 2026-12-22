@@ -1,0 +1,48 @@
+# Something to play
+
+The job finder: one key in the game that finds a job or match on the server, asks the others, takes you to its start and begins it. For
+players, hosts and contributors. Status: Experimental; seen live with two game copies on one PC (2026-12-22).
+
+## For players
+
+It is on by itself on a server whose rule `open_play` is on, such as the main server (**Play online** in the launcher). The key is **F11**, and it
+always does the next thing; a line at the top of the screen says what:
+
+| When | F11 |
+|---|---|
+| Nothing is loaded | Opens **Find something to play** |
+| Another player wants to play something | Joins them: the job is loaded and you are taken to its start |
+| A job is loaded and its start is more than 60 m away | Takes you there |
+| You stand at the start | Starts it for everyone there |
+| A job runs | Opens the list; **Right now** has **Leave** |
+
+In the list: the arrow keys choose, **PgUp**/**PgDn** change the shelf (**Right now**, **Matches**, **Deliveries and races**, **Fights**, **Everything**), typing
+searches, **Enter** plays, **Esc** closes. A controller works too. Afterwards **Right now** offers **Go back** to where you were before.
+
+You are not taken anywhere while you ride, are down or watch a scene. Jobs on the other map (east or central) say so and cannot be reached.
+In a **hostile match** the players may shove each other (**U**, or your own shove key); you take part by choosing one. It never costs blood or cargo there.
+
+**Links.** Publishing a job on the main server copies its link. The link opens a page with **Open in the launcher**; the launcher then plays online and
+the finder opens on that job. Pasting the link under **Join a friend** does the same.
+
+## For hosts
+
+| Rule | Does |
+|---|---|
+| `open_play=on` | Every launcher that joins turns jobs, the finder and, with `jobs=everyone`, the Strandbox on, with no setting of the player's |
+| `jobs`, `job_actions`, `hostile` | Who publishes, how far a job may go, whether hostile matches exist |
+
+`openstrand-server --public-prefix NAME` opens a second address path beside the secret one, so nobody needs an invite; it needs `identity=keys`. The
+installer does both with `--open yes` ([rented server](../../hosting/rented-server.md)).
+
+## How it works
+
+- `mod/finder.h` decides (pure, `finder-test`), `mod/mod_runtime_finder.cpp` reads and moves, `mod/overlay_ui.cpp` draws ([overlay](overlay.md)).
+- The list is `GET /coop/jobs`, read every 45 s, every 10 s while open: with each job its start, map region and best result, and under `open_play`
+  `asking`: who wants to play what, told in the last minute.
+- A game with a job loaded says so every 10 s (`JobJoin` without a convoy, state loaded). Under `open_play` the relay passes one such wish every 10 s to
+  everyone on the server, not only to players near.
+- Far from here the ground is not loaded: the player is held at the start until the ground is there, at most 12 s, then set on it.
+- Config: `job_finder`, `play_key` (122), `job_open` (a job id), `job_links`; the launcher writes them.
+
+Live check: `JOBMATCH_PARTS=find dskit smoke jobmatch TAG`. Pictures without the game: `build/overlay-shot find|ask`.

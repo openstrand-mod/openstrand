@@ -6,6 +6,7 @@ a job, see [Strandbox](strandbox.md); the job format and the server's referee ar
 [Jobs (reference)](../reference/features/jobs.md).
 
 - [What a job is](#what-a-job-is)
+- [The easy way](#the-easy-way)
 - [Turning jobs on](#turning-jobs-on)
 - [Launcher Jobs tab](#launcher-jobs-tab)
 - [Loading a job](#loading-a-job)
@@ -30,6 +31,11 @@ starts the game's own content for story jobs.
   (`DSR1-...`) loads as a job with one stage ([Route challenges](route-challenges.md)).
 - A job is played alone, as a **convoy** (players completing it together) or as a **race** (players against each
   other). Jobs that list hostile mode also allow an opt-in [hostile race](#hostile-races).
+
+## The easy way
+
+Choose **Play online** in the launcher and press **F11** in the game: [Something to play](../reference/features/job-finder.md). Everything is on by itself there.
+The rest of this page is for other servers and for the details.
 
 ## Turning jobs on
 

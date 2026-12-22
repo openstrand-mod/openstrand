@@ -10,12 +10,18 @@ entry says so, on two game copies on one PC.
 
 ### New
 
+- **Play online: the main server, without an invite.** A card in the launcher joins it and shows how many are playing. Your own story and save.
+- **F11 finds something to play.** The server's matches, deliveries and fights in one list, with who made them and who leads. Pick one and
+  everyone on the server is asked; joining takes one key and takes you to the start. Seen live with two game copies.
+- **Links to jobs.** Publishing a job on the main server copies a link. It opens the launcher and the job waits for you in the game.
+- **Building jobs from the air** in the Strandbox: fly, look, place. Enemies, bosses, structures, cargo, vehicles, weather, zones and traps, tried at once.
+- **Points matches,** for everyone alone or in two to four teams: hold zones, reach checkpoints, beat enemies. The server keeps a ladder.
 - **The title screen says what to do.** A card beside the game's menu says whose game this is, what Continue and New Game do now and who
   else is there; a guest reads that they wait for the host. `"overlay": false` turns it off. Seen live.
 - **Points matches have a scoreboard,** with your own side first, the clock and whether you hold the zone, and the end says who won. A knocked-out
   player plays on from the start after 8 seconds (or what the match says) instead of about two minutes in the Seam. Seen live.
-- **A launcher that asks one thing at a time.** It opens on "What do you want to do?" with four cards: Host a game, Join a friend, Play solo,
-  Public servers. Each opens a step with only what it needs. Four tabs instead of seven: Settings holds Group settings, More holds About
+- **A launcher that asks one thing at a time.** It opens on "What do you want to do?" with four cards: Host a game, Join a friend, Play online,
+  Play solo. Each opens a step with only what it needs. Four tabs instead of seven: Settings holds Group settings, More holds About
   and help, Challenges and Jobs. The play styles say in one line what they are; the long lists come with Show every setting.
 - **A cleared BT area is cleared for everyone in the shared story.** When one player's catcher fight ends with the area cleared, the
   others get it too, also a player who arrives within five minutes. Not yet seen live.

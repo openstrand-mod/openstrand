@@ -23,7 +23,7 @@ For saves and test saves, see [test-saves.md](test-saves.md). For proximity voic
 ## First launch and keyboard controls
 
 1. Start **OpenStrand** from the desktop shortcut or `openstrand.exe`.
-2. **Play** asks what you want to do: **Host a game**, **Join a friend**, **Play solo** or **Public servers**. Set your player name there
+2. **Play** asks what you want to do: **Host a game**, **Join a friend**, **Play online** or **Play solo**. Set your player name there
    first (1–32 printable ASCII characters). Use a nickname; it appears over your character.
 3. In **Settings**, confirm the copy of DEATH STRANDING DIRECTOR'S CUT you play is selected (Steam, Epic Games Store or Xbox app). The game and co-op data
    folders may have any name, including letters outside English (a Windows user name like `José` or `Müller`, a
@@ -47,7 +47,7 @@ reads the pad only while its own window is in front.
 | **LB**, **RB** | Previous and next page |
 | **Start** | Goes to **Play**; there it opens your last choice, and in its step presses the main button |
 
-On **Public servers** every control works with the pad: the address (on-screen keyboard), **Refresh**, the region
+On the list of other servers every control works with the pad: the address (on-screen keyboard), **Refresh**, the region
 drop-down, the quick join button, the list (Up and Down move through the rows, **A** joins the selected server) and
 **Join selected server**.
 
@@ -104,10 +104,16 @@ the host's replaces is kept in that playthrough's history: **Change...**, **Undo
 
 ## Joining a public server
 
+**Play online** joins the main OpenStrand server: no invite, your own story and your own save, and the matches and deliveries everyone made. In
+the game press **F11** ([Something to play](../reference/features/job-finder.md)). The first time, the launcher shows the server's rules and your two choices.
+You need a save in the open world; without one the launcher says so.
+
+Other people's servers: tick **Choose another server from a list**.
+
 **Public servers** lists servers that opted in to a server directory, with the launcher's own ping to each. The
 launcher has no directory address built in: you need one from a directory operator.
 
-1. In **Play**, choose **Public servers**.
+1. In **Play**, choose **Play online** and tick **Choose another server from a list**.
 2. Enter the directory address (`https://HOST`) and choose **Refresh**. The launcher remembers it (`directory` in
    `launcher.ini`).
 3. The list shows each server's name, region, players and capacity, rules preset, version and ping, nearest first.
