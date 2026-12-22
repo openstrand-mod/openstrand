@@ -1214,7 +1214,7 @@ uint64_t Runner::pointsLeft() const {
 void Runner::scorePoints(const Sample& s,Out& out){
     if(trust_||!pointsOf(job_,stage_))return;
     const uint64_t dt=pointsAt_&&s.ms>pointsAt_?std::min<uint64_t>(s.ms-pointsAt_,1000):0;pointsAt_=s.ms;
-    const bool up=s.inWorld&&s.vitals!=Vitals::Dead&&s.vitals!=Vitals::Down&&s.vitals!=Vitals::Caught;
+    const bool up=s.inWorld&&!(s.flagsKnown&&(s.flags&FlagsAway))&&s.vitals!=Vitals::Dead&&s.vitals!=Vitals::Down&&s.vitals!=Vitals::Caught;
     contested_=holding_=false;const unsigned before=points_;
     for(unsigned a=0;a<job_.areas.size();++a){if(!job_.areas[a].capture||!up||!inArea(a,s.at))continue;
         if(racing(mode_)){bool foe=false,mate=false;for(auto id:field_.insideWho(a)){if(!sides()||side(id)!=side())foe=true;else mate|=id<self_;}   // a side scores once however many hold it
@@ -1309,7 +1309,9 @@ void Runner::triggers(const Sample& s,Out& out){
     if(s.inWorld){
         auto it=grid_.find({int(std::floor(s.at.x/GridMetres)),int(std::floor(s.at.z/GridMetres))});
         if(it!=grid_.end())for(auto a:it->second)in[a]=inArea(a,s.at);
-        for(auto a:wide_)in[a]=inArea(a,s.at);}
+        for(auto a:wide_)in[a]=inArea(a,s.at);
+        // Who is dead holds no zone and keeps nobody from one (live jm7: from the Seam he scored).
+        if((s.flagsKnown&&(s.flags&FlagsAway))||s.vitals==Vitals::Dead)for(unsigned a=0;a<in.size();++a)if(job_.areas[a].capture)in[a]=false;}
     for(unsigned a=0;a<job_.areas.size();++a)if(in[a]!=areaIn_[a]&&trapAreas_.count(a))send(in[a]?EventKind::AreaIn:EventKind::AreaOut,uint16_t(a),out);
     const std::vector<bool> was=areaIn_;areaIn_=in;
     for(unsigned t=0;t<job_.triggers.size()&&state_==State::Running;++t){

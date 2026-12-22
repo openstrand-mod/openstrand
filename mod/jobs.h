@@ -282,6 +282,8 @@ enum class Vitals : uint8_t { Ok, Down, Caught, Dead, Unknown };
 enum class CatchOutcome : uint8_t { Unknown=0, Defeated=1, Annihilated=2 };
 // The game's state flags (ui.h) the runner reads: bit 3 PrivateRoom, 13 GameOver, 15 BossBattle, 16 AfterBeatBoss.
 constexpr uint64_t FlagPrivateRoom=uint64_t(1)<<3,FlagGameOver=uint64_t(1)<<13,FlagBossBattle=uint64_t(1)<<15,FlagAfterBeat=uint64_t(1)<<16;
+// Dead, until he is on his feet in the world again: in the Seam (KnotSpace, and the space before it) or on the way there and back.
+constexpr uint64_t FlagsAway=uint64_t(1)<<8|uint64_t(1)<<9|uint64_t(1)<<42;
 struct Sample {
     uint64_t ms=0;Point at;bool vehicle=false;bool inWorld=true;   // inWorld: a pose, no loading screen or other event
     std::optional<unsigned> cases;Vitals vitals=Vitals::Unknown;
