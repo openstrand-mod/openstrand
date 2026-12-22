@@ -193,6 +193,7 @@ std::optional<TrapLife> parseTrapLife(const std::string& line,const std::string&
 Registry::TrapState Registry::trapState(const std::string& owner)const{
     TrapState t;
     for(const auto& [key,g]:groups_){if(g.p.owner!=owner)continue;++t.groups;
+        t.fallen+=g.beaten?uint32_t(g.members.size()):g.expired||g.despawned?0:g.fallen;
         if(g.state==State::Gone&&g.expired)++t.expired;
         if(g.state==State::Gone&&g.despawned&&!g.expired)++t.despawned;
 #ifndef MUTANT_SPAWNREG_CLEARED_RELEASED
@@ -364,6 +365,7 @@ void Registry::step(const Look& look,uint64_t now){
 #endif
         g.alive=std::min<uint32_t>(b.alive(g),uint32_t(g.members.size()));
         g.coming=b.coming?std::min<uint32_t>(b.coming(g),uint32_t(g.members.size())-g.alive):0;
+        g.fallen=std::max(g.fallen,uint32_t(g.members.size())-g.alive-g.coming);   // gone from the world
 #ifndef MUTANT_SPAWNREG_COMING_GONE
         if(!g.alive&&!g.coming){g.state=State::Gone;g.why="all gone (beaten, or their fight ended)";g.beaten=true;}
 #else
@@ -373,6 +375,7 @@ void Registry::step(const Look& look,uint64_t now){
 #ifndef MUTANT_SPAWNREG_LIFE_IGNORED
         if(g.state==State::Alive&&lifeNow&&g.alive&&!g.coming&&b.standing)
             if(const auto up=b.standing(g)){
+                if(const uint32_t of=uint32_t(g.members.size());*up<=of)g.fallen=std::max(g.fallen,of-*up);
 # ifndef MUTANT_SPAWNREG_LIFE_ANY
                 const bool all=*up==0;
 # else

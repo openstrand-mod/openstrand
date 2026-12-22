@@ -63,7 +63,8 @@ whether it can be played (top left), what is at hand (the bar at the bottom) and
 
 - An empty draft opens the catalogue on **Begin with**: a delivery, a race, a team battle, a capture match, an ambush, a last stand, a heist, a way through BTs or a boss fight, placed whole
   around the point you look at, each part on its own ground, as one step of undo.
-- **It comes** (an enemy linked with two or more): with each of them, or once all have happened (a trigger's `also`). **Comes after:** so many seconds after it is
+- **It comes** (an enemy linked with two or more): with each of them, or once all have happened (a trigger's `also`). **Comes once:** all, half or one of those before it is beaten.
+  **Comes after:** so many seconds after it is
   called (the option `wait`). Without a link it comes when someone is near.
 - While a draft is tried from the air, the line at the top says for 8 s what was set off and why (`creator::because`; `STRANDBOX set off` in the log).
 - **Try it with others** (**Save and share**; a server with `open_play`): the draft goes to the server for three hours (`job-trial`), the others are asked through the

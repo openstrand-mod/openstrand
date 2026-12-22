@@ -227,6 +227,8 @@ def main(tool, out_path):
     case("also", put(tg(two), ["format"], 3))
     bad("also not once", put(tg([two[0], dict(two[1], once=False, every=10)]), ["format"], 3)); bad("also empty", put(tg([two[0], dict(two[1], also=[])]), ["format"], 3))
     bad("also down", put(tg([two[0], dict(two[1], also=[{"down": True}])]), ["format"], 3)); bad("also itself", put(tg([two[0], dict(two[1], also=[{"cleared": "t2"}])]), ["format"], 3))
+    some = lambda n: tg([two[0], {"id": "t2", "when": {"cleared": "t1", "beaten": n}, "do": [{"message": "m"}]}])
+    case("beaten", put(some(2), ["format"], 3)); bad("beaten none", put(some(0), ["format"], 3)); bad("beaten text", put(some("2"), ["format"], 3))
     bad("cleared format 2", put(tg([{"id": "t1", "when": {"after": 1}, "do": [{"spawn": {"kind": "mule", "count": 1, "at": [0, 0, 0]}}]}, {"id": "t2", "when": {"cleared": "t1"}, "do": [{"message": "m"}]}]), ["format"], 2))
     bad("triggers 501", tg([{"id": "t%d" % i, "when": {"after": 1}, "do": [{"message": "m"}]} for i in range(501)]))
     case("triggers 500", tg([{"id": "t%d" % i, "when": {"after": 1}, "do": [{"message": "m"}]} for i in range(500)]))

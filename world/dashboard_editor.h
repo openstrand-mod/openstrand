@@ -85,7 +85,7 @@ function when(v,w){
   if(has(v,'since')){if(v.since!=='start'&&v.since!=='stage')bad(w+'.since must be start or stage');sinceStage=v.since==='stage';}return {kind:'after',seconds,sinceStage};}
  if(has(v,'down')||has(v,'caught')){only(v,w,['down','caught']);if(n!==1)bad(w+': one condition');if(Object.values(v)[0]!==true)bad(w+': must be true');return {kind:has(v,'down')?'down':'caught'};}
  if(has(v,'cases_below')){only(v,w,['cases_below']);return {kind:'cases_below',cases:whole(v.cases_below,w+'.cases_below',1,L.CasesMax)};}
- if(has(v,'cleared')){only(v,w,['cleared']);return {kind:'cleared',ref:ident(v.cleared,w+'.cleared')};}
+ if(has(v,'cleared')){only(v,w,['cleared','beaten']);const c={kind:'cleared',ref:ident(v.cleared,w+'.cleared')};if(has(v,'beaten'))c.beaten=whole(v.beaten,w+'.beaten',1,L.CountMax);return c;}
  if(has(v,'near')){only(v,w,['near']);return {kind:'near',metres:whole(v.near,w+'.near',L.NearMin,L.NearMax)};}
  if(has(v,'damage_above'))bad(w+': damage_above is not checkable in this build');
  bad(w+': unknown condition "'+Object.keys(v)[0]+'"');}
@@ -317,7 +317,7 @@ function whenJson(w){
  case 'caught':return '{"caught":true}';
  case 'near':return '{"near":'+w.metres+'}';
  case 'cases_below':return '{"cases_below":'+w.cases+'}';
- case 'cleared':return '{"cleared":'+q(w.ref)+'}';}
+ case 'cleared':return '{"cleared":'+q(w.ref)+(w.beaten?',"beaten":'+w.beaten:'')+'}';}
  return '{}';}
 function actionJson(a){
  const k='"'+a.kind+'":';let p;

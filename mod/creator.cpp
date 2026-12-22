@@ -135,7 +135,7 @@ std::string because(const jobs::Job& j,const std::string& trigger){
     auto why=[&](const jobs::When& w)->std::string{switch(w.kind){
         case W::Near:return "you are near";case W::Enter:return "someone is in the area";case W::Leave:return "someone left the area";
         case W::Checkpoint:for(size_t i=0;i<j.checkpoints.size();++i)if(j.checkpoints[i].id==w.ref)return "checkpoint "+std::to_string(i+1)+" is reached";return "a checkpoint is reached";
-        case W::Cleared:return "the others are beaten";case W::After:return std::to_string(w.seconds)+" s are over";case W::StageStart:return "a stage began";case W::StageEnd:return "a stage is done";
+        case W::Cleared:return w.beaten?std::to_string(w.beaten)+(w.beaten==1?" of the others is beaten":" of the others are beaten"):"the others are beaten";case W::After:return std::to_string(w.seconds)+" s are over";case W::StageStart:return "a stage began";case W::StageEnd:return "a stage is done";
         case W::Down:return "someone is down";case W::Caught:return "someone is caught";case W::CasesBelow:return "cargo was lost";}return {};};
     return what+": "+(t->also.empty()?why(t->when):"all of it has happened");}
 std::vector<std::string> ideas(const jobeditor::Editor& e,Words of){
@@ -243,6 +243,8 @@ std::vector<Setting> settings(const jobeditor::Editor& e){
         const jobs::Object* x=nullptr;for(auto& y:j.objects)if(y.id==o->id)x=&y;
         if(!x)break;
         const auto& has=x->spawn.options;
+        {unsigned of=0;const unsigned n=scenejob::after(j,o->id,&of);
+         if(of>1)r.choice("Comes once","enough",std::to_string(n),[&]{std::vector<std::pair<std::string,std::string>> v{{"0","All are beaten"}};if(of>2)v.push_back({std::to_string((of+1)/2),std::to_string((of+1)/2)+" are beaten"});v.push_back({"1","One is beaten"});if(n&&n!=1&&n!=(of+1)/2)v.push_back({std::to_string(n),std::to_string(n)+" are beaten"});return v;}(),"Of the "+std::to_string(of)+" that come before it.",n>0);}
         {bool all=false;const unsigned n=scenejob::sources(j,o->id,&all);
          if(n>1)r.choice("It comes","together",all?"1":"0",{{"0","With each of them"},{"1","Once all have happened"}},"It is linked with "+std::to_string(n)+" things. Each of them brings it, or it waits until every one has happened.",all);}
         for(auto& q:Options){const auto* d=trapopts::find(q.name);

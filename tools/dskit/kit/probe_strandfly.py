@@ -409,6 +409,25 @@ def chain(p):
     p.command('it came 10 s after it was called', 'puppet.cargo', ['spawnmembers'], r'^SPAWNMEMBERS ', secs=20, judge=lambda text: 'ok' if waited and 9 <= waited <= 12.5 else f'unexpected: waited {waited} s'); p.shot('chain-came')
     job('the dry run stopped', 'back'); job('closed', 'close')
 
+def enough(p):
+    # "One is beaten" is enough: the first of two waves falls, and the others come while the second wave is still to come.
+    import re
+    show = r'^(STRANDBOX|JOB|SPAWNREG|KILL) '
+    job = lambda what, *line, **k: p.command(what, 'puppet.job', ['edit', *line], k.pop('expect', r'^STRANDBOX '), capture=show, kind='native', **k)
+    ident = lambda text: (re.findall(r'placed \S+ \(?([aoc]\d+)', text) or ['?'])[-1]
+    p.ride('goto', *OUTDOORS)
+    job('a new draft', 'new', expect=r'^STRANDBOX new'); job('a checkpoint far off', 'put', 'checkpoint', '1145', '149', '495', expect=r'placed checkpoint')
+    a = ident(job('the first', 'put', 'mule', '1165', '149', '270', expect=r'placed mule')[1]); [job(' '.join(l), 'set', *l) for l in (('opt.aware', 'calm'), ('opt.wave.count', '2'), ('opt.wave.every', '120'))]
+    b = ident(job('the second', 'put', 'mule', '1120', '149', '320', expect=r'placed mule')[1]); job('calm', 'set', 'opt.aware', 'calm')
+    job('the first chosen', 'sel', a); job('after the first', 'link', b, expect=r'once the others are beaten'); job('the second chosen', 'sel', b); job('one is enough', 'set', 'enough', '1', expect=r'once 1 of them are beaten')
+    p.pad('F6: its settings', 'key F6 250', 'wait 2500', 'key E 1500', 'wait 1500', expect=r'^STRANDBOX flying', capture=show); p.shot('enough-air')
+    mark = p.mark(); p.pad('Enter: played', 'key ENTER 150', 'wait 14000', expect=r'^JOB state held -> running', capture=show, stop=True); p.observe('the first wave', 60, show, until=r'^SPAWNREG group .* mule ready in', offset=mark); p.sleep(6)
+    p.report['enough_early'] = len(re.findall(r'^JOB action spawn', p.log()[mark:], re.M)); at = p.mark()
+    p.command('it is beaten', 'puppet.cargo', ['killgroup', 'tag', '1'], r'killgroup|KILL|^SPAWNREG', capture=show, stop=False)
+    p.observe('the others come, the trap is not cleared', 25, show, until=r'^SPAWNREG group .* mule ready in', bad=r'Trap cleared', offset=at); p.shot('enough-came')
+    p.observe('and why', 1, show, until=r'^STRANDBOX set off \S+: MULE: 1 of the others is beaten', offset=at); print('enough early:', p.report['enough_early'])
+    job('the dry run stopped', 'back'); job('closed', 'close')
+
 def whole_job(which, name):
     """One of the catalogue's whole jobs, taken and placed by the buttons, played from the air and finished as a player would."""
     def step(p):
@@ -471,6 +490,7 @@ STEPS = [('start', 'native', 'F6: Strandbox opens and the camera leaves Sam', st
          ('pad', 'native', 'built, named and saved with a controller only', pad),
          ('stand', 'native', 'where the members of a group stand: side by side, on a circle, in rows', stand),
          ('chain', 'native', 'a group that waits for an area and for another group to be beaten, and 10 s more', chain),
+         ('enough', 'native', 'others that come once one of two waves is beaten', enough),
          ('enemykill', 'native', 'placed enemies killed for their points', enemykill),
          *((f'whole-{n}', 'native', f'the whole job {n}, placed and played to its end', whole_job(i, n)) for i, n in ((0, 'delivery'), (1, 'race'), (3, 'capture'), (4, 'ambush'), (8, 'boss')))]
 def config(selected): return dict(puppet_probe=True, jobs=True, strandbox=True, virtual_pad=True, job_actions='boss', job_arena_bosses=True)

@@ -196,6 +196,17 @@ unsigned sources(const jobs::Job& j,const std::string& enemy,bool* all){
     unsigned n=0;if(all)*all=false;
     for(auto& t:j.triggers)if(places(t,enemy)&&plain(t)&&!byItself(t)){n+=unsigned(conditions(t).size());if(all&&!t.also.empty())*all=true;}
     return n;}
+namespace {
+unsigned bodies(const jobs::Trigger& t){unsigned n=0;for(auto& a:t.actions)if(a.kind==jobs::ActionKind::Spawn)n+=std::max(1u,a.count)*unsigned(std::max(1,a.options.number("wave.count",1)));return n;}
+}
+unsigned after(const jobs::Job& j,const std::string& enemy,unsigned* of){
+    unsigned most=0,n=0;for(auto& t:j.triggers)if(places(t,enemy)&&plain(t))for(auto& w:conditions(t))if(w.kind==jobs::WhenKind::Cleared)if(const auto* x=named(j,w.ref);x&&bodies(*x)>most){most=bodies(*x);n=w.beaten<most?w.beaten:0;}
+    if(of)*of=most>1?most:0;
+    return n;}
+bool enough(jobs::Job& j,const std::string& enemy,unsigned n){
+    bool any=false;for(auto& t:j.triggers)if(places(t,enemy)&&plain(t)){auto set=[&](jobs::When& w){if(w.kind!=jobs::WhenKind::Cleared)return;const auto* x=named(j,w.ref);if(!x)return;w.beaten=n&&n<bodies(*x)?n:0;any=true;};
+        set(t.when);for(auto& w:t.also)set(w);}
+    return any;}
 bool together(jobs::Job& j,const std::string& enemy,bool all){
     const jobs::Object* e=nullptr;for(auto& o:j.objects)if(o.id==enemy&&!o.fixed())e=&o;
     if(!e)return false;

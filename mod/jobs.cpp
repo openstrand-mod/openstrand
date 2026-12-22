@@ -132,7 +132,7 @@ When when(const V& v,const std::string& w){
     else if(v.has("down")||v.has("caught")){only(v,w,{"down","caught"});if(v.members().size()!=1)bad(w+": one condition");
         const V& b=v.members()[0].second;if(!(b.kind()==V::Bool&&b.boolean()))bad(w+": must be true");c.kind=v.has("down")?WhenKind::Down:WhenKind::Caught;}
     else if(v.has("cases_below")){only(v,w,{"cases_below"});c.kind=WhenKind::CasesBelow;c.cases=whole(v.get("cases_below"),w+".cases_below",1,CasesMax);}
-    else if(v.has("cleared")){only(v,w,{"cleared"});c.kind=WhenKind::Cleared;c.ref=ident(v.get("cleared"),w+".cleared");}
+    else if(v.has("cleared")){only(v,w,{"cleared","beaten"});c.kind=WhenKind::Cleared;c.ref=ident(v.get("cleared"),w+".cleared");if(v.has("beaten"))c.beaten=whole(v.get("beaten"),w+".beaten",1,spawnkinds::CountMax);}
     else if(v.has("near")){only(v,w,{"near"});c.kind=WhenKind::Near;c.metres=whole(v.get("near"),w+".near",NearMin,NearMax);}
     else if(v.has("damage_above"))bad(w+": damage_above is not checkable in this build");
     else bad(w+": unknown condition \""+v.members()[0].first+"\"");
@@ -496,7 +496,7 @@ std::string whenJson(const When& w){
     case WhenKind::Down:return "{\"down\":true}";
     case WhenKind::Caught:return "{\"caught\":true}";
     case WhenKind::CasesBelow:return "{\"cases_below\":"+u(w.cases)+"}";
-    case WhenKind::Cleared:return "{\"cleared\":"+quote(w.ref)+"}";
+    case WhenKind::Cleared:return "{\"cleared\":"+quote(w.ref)+(w.beaten?",\"beaten\":"+u(w.beaten):std::string())+"}";
     case WhenKind::Near:return "{\"near\":"+u(w.metres)+"}";}
     return "{}";
 }
@@ -844,7 +844,7 @@ Runner::Runner(Job j,uint64_t self,Mode mode):doc_(j),job_(std::move(j)),digest_
     digest_=digestHex(job_);   // the mutant: the digest of the runner's copy, with the rules the mode added (live jb4)
 #endif
     episode_.assign(job_.restrictions.size(),0);broken_.assign(job_.restrictions.size(),false);
-    lastFired_.assign(job_.triggers.size(),0);condition_.assign(job_.triggers.size(),false);met_.assign(job_.triggers.size(),0);everIn_.assign(job_.triggers.size(),false);
+    lastFired_.assign(job_.triggers.size(),0);condition_.assign(job_.triggers.size(),false);met_.assign(job_.triggers.size(),0);fallen_.clear();everIn_.assign(job_.triggers.size(),false);
     areaIn_.assign(job_.areas.size(),false);holdSince_.assign(ObjectivesMax,0);surviveSince_.assign(ObjectivesMax,0);
     for(unsigned a=0;a<job_.areas.size();++a){
         const Area& r=job_.areas[a];double x0,x1,z0,z1;
@@ -1334,6 +1334,8 @@ void Runner::objectives(const Sample& s,Out& out){
         out.notes.push_back({"Stage "+std::to_string(stage_+1)+"/"+std::to_string(job_.stages.size())+".",false});}
 }
 void Runner::triggers(const Sample& s,Out& out){
+    auto isBeaten=[&](const When& c){for(unsigned x=0;x<job_.triggers.size();++x)if(job_.triggers[x].id==c.ref){const auto f=fallen_.find(x);return beaten_.count(x)>0||(c.beaten&&f!=fallen_.end()&&f->second>=c.beaten);}return false;};
+    for(auto& [t,seen]:s.spawns)if(t<job_.triggers.size()&&(convoy_.firedBy(t,self_)||convoy_.fired(t))){auto& n=fallen_[t];n=std::max(n,seen.fallen);}
     // Which areas the porter is in: the grid's cell, and the areas too big for it.
     std::vector<bool> in(job_.areas.size(),false);
     if(s.inWorld){
@@ -1364,7 +1366,7 @@ void Runner::triggers(const Sample& s,Out& out){
         case WhenKind::Down:now=s.vitals==Vitals::Down||s.vitals==Vitals::Dead;break;
         case WhenKind::Caught:now=s.vitals==Vitals::Caught;break;
         case WhenKind::CasesBelow:now=s.cases&&*s.cases<w.cases;break;
-        case WhenKind::Cleared:for(unsigned x=0;x<job_.triggers.size();++x)if(job_.triggers[x].id==w.ref)now=beaten_.count(x)>0;break;
+        case WhenKind::Cleared:now=isBeaten(w);break;
 #ifndef MUTANT_JOB_NEAR_ANYWHERE
         case WhenKind::Near:if(s.inWorld)for(auto& a:g.actions)if(a.kind==ActionKind::Spawn&&route::ground(a.at,s.at)<=double(w.metres))now=true;
             break;
@@ -1379,7 +1381,7 @@ void Runner::triggers(const Sample& s,Out& out){
                 case WhenKind::StageStart:return stage_>=stageOf(c.ref);
                 case WhenKind::StageEnd:return stage_>stageOf(c.ref);
                 case WhenKind::After:return s.ms>=(c.sinceStage?stageMs_:startMs_)+uint64_t(c.seconds)*1000;
-                case WhenKind::Cleared:for(unsigned x=0;x<job_.triggers.size();++x)if(job_.triggers[x].id==c.ref)return beaten_.count(x)>0;return false;
+                case WhenKind::Cleared:return isBeaten(c);
                 default:return false;}};
             if(done(w))met_[t]|=1;
             for(size_t i=0;i<g.also.size();++i)if(done(g.also[i]))met_[t]|=uint8_t(2u<<i);

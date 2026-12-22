@@ -668,6 +668,12 @@ static void clearedTraps(){
      g.spawnResult("spawn","");go(150,true);go(150.6,true);CHECK(has(lines,"Trap cleared")&&!has(lines,"Wave two"));   // entered and beaten, the minute is not over
      for(int i=0;i<300;++i)go(150+(i%2)*.3,true);CHECK(!has(lines,"Wave two"));
      for(int i=0;i<150;++i)go(150+(i%2)*.3,true);unsigned n=0;for(auto& l:lines)n+=l.find("Wave two")!=std::string::npos;CHECK(n==1);}
+    // beaten: so many of them are enough.
+    {const std::string two=replaceOnce(three(),"{\"cleared\":\"t1\"}","{\"cleared\":\"t1\",\"beaten\":2}");const Job k=must(two);CHECK(k.triggers[2].when.beaten==2&&canonical(k).find("{\"cleared\":\"t1\",\"beaten\":2}")!=std::string::npos&&canonical(must(canonical(k)))==canonical(k)&&refusal(replaceOnce(two,"\"beaten\":2","\"beaten\":0")).find("beaten")!=std::string::npos);
+     mod::jobrunner::Glue g(1);std::string why;CHECK(g.load(two,"race",f,&why));uint64_t ms=1000;std::vector<std::string> lines;auto go=[&](double x,unsigned n){auto s=sample(ms+=100,x,false);s.spawns[0].fallen=n;g.tick(s,f,ms);g.takePosts();for(auto& l:g.takeLines())lines.push_back(l);};
+     for(double x=0;x<=100;x+=0.6)go(x,3);CHECK(!has(lines,"Wave two"));   // before it was set off: another run's
+     for(double x=100;x<=150;x+=0.6)go(x,0);
+     g.spawnResult("spawn","");go(150,1);go(150.5,1);CHECK(!has(lines,"Wave two"));go(150,2);go(150.5,2);CHECK(has(lines,"Wave two")&&!has(lines,"Trap cleared"));}
     // until.after=run: the trap is kept past its stage.
     for(const bool run:{false,true}){
         mod::jobrunner::Glue g(1);std::string why;

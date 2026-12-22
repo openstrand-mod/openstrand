@@ -652,7 +652,7 @@ after the setup before the reads), `asserts` and `cleanup`. Each assert names a 
   Live-proven (value 2, size M) | none | Depends on: SB-TRIG-009 | Accept: The combined trigger fires only when both
   hold. | Matrix: yes
 - [ ] **SB-TRIG-014** Counters: "N of M members beaten", items collected, laps.
-  Not started (value 2, size M) | boss-trap-options.md (`defeat` count N) is the first | Depends on: SB-CARGO-016 |
+  Built not live (value 2, size M) | boss-trap-options.md (`defeat` count N) is the first | Depends on: SB-CARGO-016 |
   Accept: A trigger on 2 of 3 beaten fires after the second kill. | Matrix: no row yet
 - [ ] **SB-TRIG-015** A random choice among actions (one of N traps).
   Not started (value 1, size S) | none | Depends on: SB-TRIG-011 | Accept: Over 20 runs each of two choices fires at

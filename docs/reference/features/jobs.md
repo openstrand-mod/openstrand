@@ -934,7 +934,7 @@ runs and boards to the new digest.
 | `stages` | 1..32 `{"id", "any": false, "objectives": [1..8]}` |
 | `finish` | null or `{"at", "radius": 2..50 (10)}` |
 | `restrictions` | at most 16 `{"rule", "on": "fail", "who": "each", …}`: `corridor` (needs `route.must_follow`), `no_vehicles`, `time_limit` (`"seconds"` 1..43200), `min_cases` (`"cases"` 1..40), `no_death`, `no_down`, `no_caught`, `no_fast_travel`; `on: "penalty"` needs `"penalty"` 1..3600 s. Phase 2 rules are refused "not checkable in this build" |
-| `triggers` | at most 500 `{"id", "when", "also": [1..7 more conditions] (left out: none), "who": "first", "once": true, "every": 0 or 10..3600, "do": [1..8 actions]}`; `once: false` needs `every`. With `also` it fires once `when` and each of them has come true at some time in the run (`enter`, `checkpoint`, `stage`, `after`, `cleared`; `once` only; what any member of a convoy did counts) |
+| `triggers` | at most 500 `{"id", "when", "also": [1..7 more conditions] (left out: none), "who": "first", "once": true, "every": 0 or 10..3600, "do": [1..8 actions]}`; `once: false` needs `every`. With `also` it fires once `when` and each of them has come true at some time in the run (`enter`, `checkpoint`, `stage`, `after`, `cleared`; `once` only; what any member of a convoy did counts). `cleared` may have `"beaten"`: so many of its members are enough |
 | `pvp` | null (shove only), or `actions` listing `shove` and/or `battery`, each once; `friendly_fire` must be false |
 
 Ids (`paths`, `checkpoints`, `areas`, `objects`, `stages`, `triggers`): 1..16 of `a-z 0-9 _ -`, unique across the whole job; `start` and

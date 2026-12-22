@@ -98,7 +98,8 @@ struct Restriction { Rule rule=Rule::NoVehicles;On on=On::Fail;bool team=false;u
 enum class WhenKind : uint8_t { Enter, Leave, Checkpoint, StageStart, StageEnd, After, Down, Caught, CasesBelow, Cleared, Near };
 // Near: a runner is within `metres` (on the ground) of something this trigger places. What stands far away comes only when
 // someone does: its ground is loaded then, and it is not fighting the wildlife for an hour before.
-struct When { WhenKind kind=WhenKind::Enter;std::string ref;unsigned seconds=0;bool sinceStage=false;unsigned cases=0,metres=0; };
+// Cleared: every group of that trigger beaten, or `beaten` of its members when that is not 0.
+struct When { WhenKind kind=WhenKind::Enter;std::string ref;unsigned seconds=0;bool sinceStage=false;unsigned cases=0,metres=0,beaten=0; };
 constexpr unsigned NearMin=20,NearMax=400,NearDefault=200;   // the ground is loaded for about 600 m around a runner
 // Action kinds (named, never command lines). BossTrap is the design's boss trap at a place, by the open-world spawner:
 // a catcher ("catcher" any kind, "octopus", "quad") runs (spawners.h catcherat, inside a loaded BT area); a titan or a
@@ -309,7 +310,8 @@ struct Sample {
     // lives: the trap's boss members' life in percent in this game, by member (nullopt: not read); gone: every group of it
     // given back here by its lifetime (not beaten, not cleaned up by the job); despawned: given back here by a despawn
     // (spawnreg TrapState::despawned: a release asked of the registry, not the job's cleanup, a load or a Game Over).
-    struct SpawnSeen { bool cleared=false,gone=false,despawned=false;std::vector<std::optional<float>> lives; };
+    struct SpawnSeen { bool cleared=false,gone=false,despawned=false;unsigned fallen=0;   // fallen: its members beaten so far
+        std::vector<std::optional<float>> lives; };
     std::map<unsigned,SpawnSeen> spawns;
 };
 // What one call asks of the caller: lines to tell, actions to run (the glue maps them through jobaction.h), events to
@@ -427,7 +429,7 @@ private:
     std::optional<Sample> prev_,speedFrom_,footFrom_,ready_;uint16_t failedRule_=0xffff;std::set<unsigned> beaten_;std::optional<std::vector<Sample::Piece>> cargo_;Point here_;unsigned points_=0,pointsSent_=0;uint64_t pointsAt_=0,pointsSentAt_=0,heldMs_=0;std::set<unsigned> pointsCp_,pointsTrap_;bool contested_=false,holding_=false;void scorePoints(const Sample&,Out&);Team field_;std::vector<bool> everIn_;double progress_=0,total_=0;
     std::vector<uint64_t> episode_;                     // per restriction: when the breach began (0 none)
     std::vector<bool> broken_;                          // per restriction: this episode already acted on
-    std::vector<uint64_t> lastFired_;std::vector<bool> condition_,areaIn_;std::vector<uint8_t> met_;std::vector<uint64_t> holdSince_,surviveSince_;
+    std::vector<uint64_t> lastFired_;std::vector<bool> condition_,areaIn_;std::vector<uint8_t> met_;std::map<unsigned,unsigned> fallen_;std::vector<uint64_t> holdSince_,surviveSince_;
     std::map<std::pair<unsigned,unsigned>,unsigned> deliveredSaid_;
     std::map<std::pair<int,int>,std::vector<unsigned>> grid_;std::vector<unsigned> wide_;   // areas by grid cell, and those too big for it
     std::set<unsigned> trapAreas_;                      // areas whose in and out the convoy is told (all triggers, hold)

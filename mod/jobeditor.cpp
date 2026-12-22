@@ -819,6 +819,10 @@ std::optional<Result> Editor::settingEdit(const std::vector<std::string>& w,uint
     else{
         if(keep.empty())return refuse("choose something first");
         scene::Scene s;s.load(scenejob::objects(j));s.select(std::vector<std::string>(keep));bool any=false;std::string why;using K=scene::Kind;
+        if(k=="enough"){if(!num||*num<0)return refuse("set enough N, 0 all of them");
+            jobs::Job j=draft_;bool any=false;for(auto& id:selected_)any|=scenejob::enough(j,id,unsigned(*num));
+            if(!any)return refuse("it does not come after others");
+            remember();draft_=j;const auto held=selected_;changed();selected_=held;return done(*num?"it comes once "+value+" of them are beaten":"it comes once all of them are beaten");}
         if(k=="together"){if(value!="0"&&value!="1")return refuse("set together 0 or 1");
             jobs::Job j=draft_;bool any=false;for(auto& id:selected_)any|=scenejob::together(j,id,value=="1");
             if(!any)return refuse("it does not wait for two things");

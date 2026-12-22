@@ -533,6 +533,10 @@ int main(){
       assert(scenejob::links(d.draft()).size()==3&&go("sel "+id[2])&&!go("link "+id[0])&&!go("link "+id[2]));
       std::string why;jobeditor::Editor y;assert(y.load(d.document(),&why)&&y.document()==d.document());
       assert(go("sel "+id[0])&&go("link "+id[2])&&of(id[2]).when.kind==jobs::WhenKind::Near&&go("link "+id[2])&&go("del")&&d.valid()&&of(id[2]).when.kind==jobs::WhenKind::Near&&d.draft().objects.size()==2);}
+     // How many of those before it are enough: half, one, all; their own number changes, and it never asks for more than there are.
+     {jobeditor::Editor d;d.apply("new",at(0,0),1);auto go=[&](const std::string& l){return d.apply(l,at(0,0)).ok;};assert(go("put checkpoint 50 10 0")&&go("put mule 120 10 0")&&go("set count 5")&&go("put mule 150 10 0"));const auto a=d.draft().objects[0].id,b=d.draft().objects[1].id;unsigned of=9;
+      assert(scenejob::after(d.draft(),b,&of)==0&&of==0&&!go("set enough 3")&&go("sel "+a)&&go("link "+b)&&scenejob::after(d.draft(),b,&of)==0&&of==5&&go("sel "+b)&&go("set enough 3")&&d.valid()&&scenejob::after(d.draft(),b,&of)==3);
+      assert(go("sel "+a)&&go("set count 2")&&scenejob::after(d.draft(),b,&of)==0&&of==2&&go("sel "+b)&&go("set enough 1")&&scenejob::after(d.draft(),b,&of)==1&&go("set enough 0")&&scenejob::after(d.draft(),b,&of)==0&&d.valid());}
      // Two places bring it: with each, or once both have happened; a third joins them; one gone, the other stays; back to each.
      {jobeditor::Editor d;d.apply("new",at(0,0),1);auto go=[&](const std::string& l){return d.apply(l,at(0,0)).ok;};assert(go("put checkpoint 50 10 0")&&go("put area 100 10 0")&&go("put mule 120 10 0")&&go("put mule 150 10 0"));
       const auto area=d.draft().areas[0].id,cp=d.draft().checkpoints[0].id,a=d.draft().objects[0].id,b=d.draft().objects[1].id;bool all=true;

@@ -20,6 +20,10 @@ std::optional<bool> link(jobs::Job&,const std::string& source,const std::string&
 std::vector<std::pair<std::string,std::string>> links(const jobs::Job&);
 // How many places and groups bring this enemy, 0 when it comes by itself; all: it waits until every one of them has happened.
 // together: it waits for all from now on, or comes with each of them; false: there are not two.
+// How many of the group before it have to be beaten: of, how many there are (0: it does not come after one group of two or more); the
+// answer, how many of them, 0 all. enough: another number, for every group before it at most as many as it has.
+unsigned after(const jobs::Job&,const std::string& enemy,unsigned* of);
+bool enough(jobs::Job&,const std::string& enemy,unsigned n);
 unsigned sources(const jobs::Job&,const std::string& enemy,bool* all=nullptr);
 bool together(jobs::Job&,const std::string& enemy,bool all);
 // Patrol routes. A route short enough to edit by hand (PatrolMax points) shows its points as things "ROUTE.N"; its first is not

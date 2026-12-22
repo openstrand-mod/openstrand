@@ -67,7 +67,8 @@ struct Placement {std::string kind;Vec3 at{};uint32_t count=1;double spread=-1;B
 // a release asked of the registry (release, releaseOwner, releaseAll: a despawn) while it was queued, placing or alive
 // (never by its lifetime, a load or a Game Over); respawns, still to come.
 struct Group {uint32_t key=0;Placement p;State state=State::Queued;std::string why;std::vector<uint64_t> members;uint32_t alive=0,coming=0;uint64_t since=0,retry=0,releasing=0;
-    uint64_t born=0,notBefore=0,offset=0;uint32_t respawns=0;bool beaten=false,expired=false,despawned=false;
+    uint64_t born=0,notBefore=0,offset=0;uint32_t respawns=0;bool beaten=false,expired=false,despawned=false;uint32_t fallen=0;   // fallen: the most of its members seen beaten so far
+    
     uint64_t asked=0;bool told=false;     // asked: the first step that saw it (its 'ready in N ms'), told: said
     // byLife: beaten by its members' own life (every one dead or down in a fight, read by Backend::standing) while the
     // spawner still held them; false with beaten: its members left the world (`killgroup`, or the game took them).
@@ -122,9 +123,10 @@ public:
     // gone: given back by its lifetime here (trapsync TrapGone); despawned: none left and some given back by a despawn here
     // (trapsync TrapDespawned; the job's own cleanup releases a trap it no longer reads).
     // byLife: of the beaten, those beaten by their members' life (a fight) rather than gone from the world (killgroup).
-    struct TrapState {size_t groups=0,pending=0,beaten=0,other=0,expired=0,despawned=0,byLife=0;bool cleared()const{return groups&&!pending&&!other&&beaten==groups;}
+    struct TrapState {uint32_t fallen=0;size_t groups=0,pending=0,beaten=0,other=0,expired=0,despawned=0,byLife=0;bool cleared()const{return groups&&!pending&&!other&&beaten==groups;}
         bool gone()const{return groups&&!pending&&expired;}
         bool despawnedAll()const{return groups&&!pending&&despawned;}};
+    // fallen: its members beaten so far, over all of its groups (waves and respawns too).
     // The boss members of a trap in placement order (the groups by key, each group's members): trapsync's member index.
     std::vector<uint64_t> bossMembers(const std::string& owner)const;
     TrapState trapState(const std::string& owner)const;
