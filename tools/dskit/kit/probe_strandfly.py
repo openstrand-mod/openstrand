@@ -9,7 +9,8 @@ FLY = r'^(STRANDBOX|FLYCAM|PAD) '
 def start(p):
     p.ride('goto', *OUTDOORS)
     p.shot('before')
-    p.pad('F6: a new draft, and out of the body', 'key F6 250', 'wait 3000', expect=r'^STRANDBOX flying', bad=r'cannot leave Sam|not flying', capture=FLY, stop=True)
+    p.command('a new draft (the last one is kept over a restart)', 'puppet.job', ['edit', 'new'], r'^STRANDBOX new', capture=FLY, kind='native', stop=True)
+    p.pad('F6: out of the body', 'key F6 250', 'wait 3000', expect=r'^STRANDBOX flying', bad=r'cannot leave Sam|not flying', capture=FLY, stop=True)
     p.shot('flying')
 
 def up(p):
