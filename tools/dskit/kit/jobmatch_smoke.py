@@ -230,6 +230,7 @@ def starters():
             got = until(lambda: re.search(r'^GROUNDZ \S+ \S+ (-?[\d.]+) ', log(0)[mark:], re.M), 8)
             if not got: missing += 1; continue
             z = round(float(got.group(1)), 2); moved = max(moved, abs(z - p[1])); p[1] = z
+        steep = [round((p[1] - at0[1]) / max(1.0, ((p[0] - at0[0]) ** 2 + (p[2] - at0[2]) ** 2) ** .5), 2) for p in places(doc)[1:]]
         text = json.dumps(doc)
         (done / file.name).write_text(text)
         for m in mods: (Path(m).parent / 'jobs' / (name + '.dsjob.json')).write_text(text)
@@ -240,8 +241,8 @@ def starters():
         running = ready and both(r'^JOB state held -> running', 30, marks); time.sleep(30); live.pictures('starter-' + name)
         lines = [[l for l in log(s)[marks[s]:].splitlines() if re.match(r'(JOB|STAGE|SPAWN|VEHICLE)', l) and ' sample:' not in l] for s in ALL]
         refused = [l for part in lines for l in part if re.search(r'refused|could not|unavailable|no ground', l)]
-        report['starters'][name] = dict(ready=bool(ready), running=bool(running), moved=round(moved, 1), missing=missing, refused=refused[:12], lines=[x[-25:] for x in lines])
-        check('starter_' + name, bool(running) and not refused and not missing)
+        report['starters'][name] = dict(ready=bool(ready), running=bool(running), moved=round(moved, 1), missing=missing, steep=max([abs(x) for x in steep], default=0), refused=refused[:12], lines=[x[-25:] for x in lines])
+        check('starter_' + name, bool(running) and not refused and not missing and report['starters'][name]['steep'] < 0.25)
         for s in ALL: ds(s, 'cmd', 'puppet.job', 'abandon')
         time.sleep(2)
         for s in ALL: ds(s, 'cmd', 'puppet.job', 'unload')
