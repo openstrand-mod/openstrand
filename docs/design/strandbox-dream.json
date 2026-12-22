@@ -148,9 +148,9 @@
   }
  ],
  "summary": {
-  "Live-proven": 109,
+  "Live-proven": 110,
   "Built not live": 62,
-  "Designed": 17,
+  "Designed": 16,
   "Not started": 16,
   "Needs research": 28
  },
@@ -5061,7 +5061,7 @@
    "id": "SB-TEST-007",
    "area": "Testing a job",
    "behaviour": "The panel shows each trigger as it fires during a dry run.",
-   "status": "Designed",
+   "status": "Live-proven",
    "evidence": "jobs.md#4-the-editor-in-the-game (Test page)",
    "value": 2,
    "size": "S",

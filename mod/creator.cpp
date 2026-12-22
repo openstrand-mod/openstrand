@@ -119,6 +119,23 @@ std::vector<Deed> deeds(const jobeditor::Editor& e,const std::vector<std::string
     for(auto& f:saved){if(f.rfind("draft-",0)!=0)continue;std::string n=f.substr(6);for(auto& c:n)if(c=='-')c=' ';if(!n.empty()&&n[0]>='a'&&n[0]<='z')n[0]=char(n[0]-32);add("do:open "+f,n,"A job you saved on this PC","",Route,Gold,"Open");}
     return v;}
 std::vector<flyedit::Item> deedItems(const std::vector<Deed>& d){std::vector<flyedit::Item> v;for(auto& x:d)v.push_back({x.id,x.card.name,flyedit::Hand::Share,x.card.text});return v;}
+std::string because(const jobs::Job& j,const std::string& trigger){
+    const jobs::Trigger* t=nullptr;for(auto& x:j.triggers)if(x.id==trigger)t=&x;
+    if(!t)return {};
+    std::string what;int wait=0;using A=jobs::ActionKind;using W=jobs::WhenKind;
+    for(auto& a:t->actions){std::string one;
+        if(a.kind==A::Spawn){const auto* k=find(a.spawn);std::string name=k?k->name:a.spawn;for(auto& o:j.objects)if(o.id==a.object&&!o.name.empty())name=o.name;
+            one=(a.count>1?std::to_string(a.count)+" ":"")+name;wait=std::max(wait,a.options.number("wait",0));}
+        else if(a.kind==A::Message)one="A message";else if(a.kind==A::Rain)one="Timefall";else if(a.kind==A::Succeed)one="The job is done";else if(a.kind==A::Fail)one="The job is lost";else if(a.kind==A::Stage)one="Another stage";else one="A trap";
+        what+=(what.empty()?"":", ")+one;}
+    if(what.empty())return {};
+    if(wait)what+=", in "+std::to_string(wait)+" s";
+    auto why=[&](const jobs::When& w)->std::string{switch(w.kind){
+        case W::Near:return "you are near";case W::Enter:return "someone is in the area";case W::Leave:return "someone left the area";
+        case W::Checkpoint:for(size_t i=0;i<j.checkpoints.size();++i)if(j.checkpoints[i].id==w.ref)return "checkpoint "+std::to_string(i+1)+" is reached";return "a checkpoint is reached";
+        case W::Cleared:return "the others are beaten";case W::After:return std::to_string(w.seconds)+" s are over";case W::StageStart:return "a stage began";case W::StageEnd:return "a stage is done";
+        case W::Down:return "someone is down";case W::Caught:return "someone is caught";case W::CasesBelow:return "cargo was lost";}return {};};
+    return what+": "+(t->also.empty()?why(t->when):"all of it has happened");}
 std::vector<std::string> ideas(const jobeditor::Editor& e,Words of){
     if(of==Words::Message)return {"Enemies ahead","This way","Watch your step","Hold this place","It gets worse from here","Take cover","Almost there","Do not stop here","Look up","Well done","Turn back","Listen"};
     if(of==Words::Own)return {"My camp","My arena","My outpost","My ambush","My course","My base","My fort","My stage"};

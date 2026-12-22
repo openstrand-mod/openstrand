@@ -110,6 +110,9 @@ int main(){
        CHECK(go(0).empty()&&go(0).empty()&&go(5).empty()&&go(4).empty()&&go(5).empty()&&go(5)==std::vector<std::string>{"forget do:open draft-old-road"});t.hand.point(flyedit::Hand::npos,0);}
       t.press(&Buttons::act,t.aim(0,300));CHECK(!t.hand.open()&&t.hand.item()==held&&t.hand.taken()=="do:publish"&&t.hand.taken().empty()&&t.e.draft().checkpoints.size()==1);
      t.press(&Buttons::open,t.aim(0,300));t.press(&Buttons::left,t.aim(0,300));t.press(&Buttons::left,t.aim(0,300));CHECK(t.hand.shelves()[t.hand.shelf()]=="Save and share");}                               // on a controller: Back, LB twice
+    // What was set off and why, for whoever tries it.
+    {Bench t;for(auto l:{"put area 100 10 0","put mule 120 10 0","set count 3","set opt.wait 10"})t.e.apply(l,{},1);const auto area=t.e.draft().areas[0].id,m=t.e.draft().objects[0].id;auto say=[&]{return creator::because(t.e.draft(),t.e.draft().triggers.back().id);};
+     CHECK(say()=="3 MULE, in 10 s: you are near");t.e.apply("sel "+area,{},1);t.e.apply("link "+m,{},1);CHECK(say()=="3 MULE, in 10 s: someone is in the area"&&creator::because(t.e.draft(),"none").empty());}
     // Words to choose from: they fit the job, are all different, and the editor takes each of them.
     {using W=creator::Words;Bench t;t.e.apply("put capture 50 10 0",{},1);t.e.apply("sel none",{},1);auto v=creator::ideas(t.e,W::Job);CHECK(v.size()>=8&&v[0].find(" match")!=std::string::npos);
      t.e.apply("set teams 2",{},1);CHECK(creator::ideas(t.e,W::Job)[0].find(" battle")!=std::string::npos);Bench c;c.e.apply("put resins 9 10 0",{},1);c.e.apply("sel none",{},1);CHECK(creator::ideas(c.e,W::Job)[0].find(" delivery")!=std::string::npos);

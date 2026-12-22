@@ -53,8 +53,12 @@ void Runtime::tickCards(uint64_t now){
     if(config.overlay&&world&&!inEvent&&!pauseOnlyNow){if(placesPaint(*scene)){scene->play=true;
         const auto& me=cache.local.position;scene->bodies.push_back({me[0],me[2],me[1]});for(auto& o:othersShown)if(!o.render.stale&&scene->bodies.size()<33){const auto& q=o.render.state.position;scene->bodies.push_back({q[0],q[2],q[1]});}
        key+=(key.empty()?"arena|":"+arena|")+std::to_string(now/100);}}else arenaCamera=0;
-    // While a draft is tried: how to get back to building it.
-    if(config.overlay&&world&&editorDry&&flyResume&&config.strandboxKey&&!inEvent&&!pauseOnlyNow){auto& h=scene->hint;h.on=true;h.ask=false;h.key=keyName(config.strandboxKey);h.text="Back to building";h.sub=editor?editor->draft().name:std::string();h.color=0xffffe08b;scene->play=true;key+="|dry";}
+    // While a draft is tried: how to get back to building it, and what was just set off and why.
+    if(!editorDry||!jobGlue||!jobGlue->runner()){dryFired.clear();dryTold.clear();}
+    else{std::string told;for(auto& id:jobGlue->runner()->firedIds())if(dryFired.insert(id).second){const auto t=mod::creator::because(jobGlue->runner()->job(),id);if(!t.empty()){told+=(told.empty()?"":". ")+t;note(("STRANDBOX set off "+id+": "+t+"\n").c_str());}}
+        if(!told.empty()){dryTold=told.size()>120?told.substr(0,117)+"...":told;dryToldAt=now;}
+        if(now>dryToldAt+8000)dryTold.clear();}
+    if(config.overlay&&world&&editorDry&&flyResume&&config.strandboxKey&&!inEvent&&!pauseOnlyNow){auto& h=scene->hint;h.on=true;h.ask=false;h.key=keyName(config.strandboxKey);h.text="Back to building";h.sub=!dryTold.empty()?dryTold:editor?editor->draft().name:std::string();h.color=0xffffe08b;scene->play=true;key+="|dry"+dryTold;}
     scene->play|=scene->score.on;
     if(key==cardsKey)return;
     const bool had=!cardsKey.empty();cardsKey=key;

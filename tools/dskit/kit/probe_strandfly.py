@@ -391,10 +391,11 @@ def chain(p):
     area = ident(job('an area', 'put', 'area', '1145', '149', '360', expect=r'placed area')[1]); job('small', 'set', 'size', '10')
     job('with the area', 'link', b, expect=r'link .*it comes when someone gets here'); job('the first chosen', 'sel', a); job('after the first', 'link', b, expect=r'once the others are beaten')
     job('the second chosen', 'sel', b); job('both', 'set', 'together', '1', expect=r'once all of them have happened')
-    p.pad('F6: seen from the air', 'key F6 250', 'wait 2500', 'key E 1500', 'wait 1500', expect=r'^STRANDBOX flying', capture=show); p.shot('chain-air'); p.pad('F6: down', 'key F6 150', 'wait 3000', capture=show)
-    mark = p.mark(); job('the dry run', 'dry', expect=r'^JOB state .* -> running', secs=25); p.observe('the first comes', 60, show, until=r'^SPAWNREG group .* mule ready in', offset=mark); p.sleep(3)
+    p.pad('F6: seen from the air', 'key F6 250', 'wait 2500', 'key E 1500', 'wait 1500', expect=r'^STRANDBOX flying', capture=show); p.shot('chain-air')
+    mark = p.mark(); p.pad('Enter: played from the air', 'key ENTER 150', 'wait 14000', expect=r'^JOB state held -> running', capture=show, stop=True); p.observe('the first comes', 60, show, until=r'^SPAWNREG group .* mule ready in', offset=mark); p.sleep(3)
     tag = (re.findall(r'^JOB action spawn .* tag (\d+)', p.log()[mark:], re.M) or ['1'])[-1]
     at = p.mark(); p.command('the first beaten', 'puppet.cargo', ['killgroup', 'tag', tag], r'killgroup|KILL|^SPAWNREG', capture=show, stop=False)
+    p.observe('and it was told why it came', 1, show, until=r'^STRANDBOX set off \S+: MULE: you are near', offset=mark)
     p.observe('beaten alone: nobody else comes', 14, show, bad=r'JOB action spawn', offset=at, idle_ok=True)
     import time
     def when(pattern, secs):   # seconds until the log has it, None: not in time
@@ -403,7 +404,7 @@ def chain(p):
             if re.search(pattern, p.log()[at:], re.M): return time.time()
             time.sleep(.2)
     at = p.mark(); p.dry or p.ds('cmd', 'puppet.ride', 'goto', '1145', '360', '165')
-    called = when(r'^JOB action spawn', 25); came = when(r'^SPAWNREG group .* mule ready in', 30); waited = round(came - called, 1) if called and came else None
+    called = when(r'^JOB action spawn', 25); p.sleep(1); p.shot('chain-told'); came = when(r'^SPAWNREG group .* mule ready in', 30); waited = round(came - called, 1) if called and came else None
     p.report['chain_waited_s'] = waited; print('chain waited', waited, 's')
     p.command('it came 10 s after it was called', 'puppet.cargo', ['spawnmembers'], r'^SPAWNMEMBERS ', secs=20, judge=lambda text: 'ok' if waited and 9 <= waited <= 12.5 else f'unexpected: waited {waited} s'); p.shot('chain-came')
     job('the dry run stopped', 'back'); job('closed', 'close')
