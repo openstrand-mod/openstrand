@@ -32,7 +32,7 @@ struct Buttons {      // held now                                          contr
     bool add=false;             // held with the first: choose one more, or leave it out   -   Ctrl
     bool around=false;          // choose everything around the aim, again: further out    -   V
     bool join=false;            // what is chosen stays together from now on, or no more   -   J
-    bool map=false;             // all of the job from above, and back                     -   M
+    bool map=false;             // all of the job from above, and back       R3, not moving   M
     bool after=false,before=false;   // the next thing, the one before: chosen and looked at   -   PgDn PgUp
     bool keep=false;            // what is chosen, kept as a thing of the player's own     -   K
 };

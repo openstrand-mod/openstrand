@@ -399,7 +399,7 @@ bool flycamAllowed(Runtime& r){return r.inWorldNow()&&!(r.cache.local.flags&(ds:
         if(pad.buttons||std::abs(pad.lx)>8000||std::abs(pad.rx)>8000){flyPadUsed=true;flyCursor=false;}else if(click||(!catalogue&&(k('W')||k('A')||k('S')||k('D'))))flyPadUsed=false;
         mod::flyedit::Buttons b;
         if(!typing){
-            b.act=p(0x1000);b.leave=p(0x2000);b.remove=p(0x4000);b.copy=p(0x8000);b.left=p(0x100);b.right=p(0x200);b.open=p(0x20);b.next=p(0x8);b.prev=p(0x4);b.more=p(0x1);b.fewer=p(0x2);b.undo=p(0x40);b.play=p(0x10);b.home=config.strandboxKey&&k(config.strandboxKey);
+            b.act=p(0x1000);b.leave=p(0x2000);b.remove=p(0x4000);b.copy=p(0x8000);b.left=p(0x100);b.right=p(0x200);b.open=p(0x20);b.next=p(0x8);b.prev=p(0x4);b.more=p(0x1);b.fewer=p(0x2);b.undo=p(0x40);b.play=p(0x10);b.map=p(0x80)&&std::abs(pad.lx)<8000&&std::abs(pad.ly)<8000&&!pad.leftTrigger&&!pad.rightTrigger;b.home=config.strandboxKey&&k(config.strandboxKey);
             if(catalogue){b.right|=k(0x09);b.remove|=k(0x2e);if(pad.lx>16000)b.next=true;if(pad.lx<-16000)b.prev=true;if(pad.ly>16000)b.more=true;if(pad.ly<-16000)b.fewer=true;}
             else{const bool ctrl=k(0x11);b.act|=click;b.leave|=k(0x1b);b.remove|=k(0x02)||k(0x2e)||(mouse&2);b.copy|=k('C');b.left|=k('Z')&&!ctrl;b.right|=k('X');b.open|=k(0x09);b.next|=k(0x27)||k('R');b.prev|=k(0x25)||k('F');b.more|=k(0x26)||k('T');b.fewer|=k(0x28)||k('G');
                 b.write=k('N');b.add=ctrl;b.around=k('V');b.join=k('J');b.keep=k('K');b.map=k('M');b.after=k(0x22);b.before=k(0x21);b.undo|=k(0x08)||(ctrl&&k('Z'));b.redo=ctrl&&k('Y');b.play|=k(0x0d);

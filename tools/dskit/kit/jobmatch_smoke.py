@@ -11,6 +11,7 @@ online    the server's part: a hostile match published by s0 and fetched by both
           is knocked out by a real fall in the middle of it, stands at the start again in seconds and scores; s0 wins; the server takes both
           results and its ladder says one win for s0 and none for s1.
 find      the job finder: s0 finds the match and is taken to its start, s1 is asked by name and joins with one key, both play.
+events    the server invites both to its job by itself (rule job_events), and both come.
 starters  the jobs of a new server (STARTERS: their folder): put on the real ground, started, nothing refused.
 teams     three copies, two sides: a mate's points count for both, two mates in the zone score once, the other side stops them,
           one mate is knocked out and comes back, and the two win. dskit trio deploy TAG first.
@@ -56,12 +57,12 @@ JOBS['online'] = job('Smoke online match', modes=['hostile', 'race'], pvp=dict(a
 
 def configure(c, slot):
     c.update(jobs=True, job_actions='boss', virtual_pad=True, puppet_probe=True)
-    if 'online' in PARTS or 'find' in PARTS:   # the server listens by now: a job token for this copy's account, as hostile_smoke
+    if 'online' in PARTS or 'find' in PARTS or 'events' in PARTS:   # the server listens by now: a job token for this copy's account, as hostile_smoke
         c.update(hostile=True)
         token = live.http('POST', '/coop/job-token', {'player': ACCOUNTS[slot], 'publish': True}, header='X-Coop-Job-Token').get('token', '')
         check(f'job_token_s{slot}', bool(token))
         c.update(online_server=f'http://127.0.0.1:{live.port}/{live.key}/k/{ACCOUNTS[slot]}/auth/ds', job_token=token)
-    if 'find' in PARTS: c.update(job_finder=True, hostile_key=0x55)
+    if 'find' in PARTS or 'events' in PARTS: c.update(job_finder=True, hostile_key=0x55)
 
 
 def write_jobs():
@@ -214,6 +215,18 @@ def find():
     report['finder_lines'] = [re.findall(r'^FINDER (?!state).*$', log(s)[m[s]:], re.M)[-12:] for s in (0, 1)]
 
 
+def events():
+    """The rule job_events: nobody asks for anything, and the server itself invites both to its job; both take it with their key and stand at its start."""
+    until(lambda: all('JOBS server policy' in log(s) for s in (0, 1)), 40, 2); mark = len(log(0)); ds(0, 'cmd', 'puppet.job', 'publish', 'online')
+    live.require('event_published', bool(until(lambda: re.search(r'^JOB published ', log(0)[mark:], re.M), 20)))
+    goto(0, 200, 0, 40); goto(1, -200, 0, 40); m = [len(log(s)) for s in (0, 1)]
+    said = until(lambda: all('starts now' in state(s) for s in (0, 1)), 200, 6); report['events'] = [state(s) for s in (0, 1)]; live.pictures('event')
+    live.require('both_invited_by_the_server', bool(said))
+    for s in (0, 1): ds(s, 'cmd', 'puppet.job', 'find', 'press')
+    check('both_came', both(r'^JOB state loaded -> ready', 60, m))
+    for s in (0, 1): ds(s, 'cmd', 'puppet.job', 'unload')
+
+
 def places(doc):
     """Every place of a job document, as the lists that hold it (x, height, y)."""
     out = [doc['start']['at']] + [o['at'] for k in ('checkpoints', 'objects') for o in doc.get(k) or []] + [a['circle']['at'] for a in doc.get('areas') or [] if a.get('circle')]
@@ -276,10 +289,10 @@ def teams():
 
 
 try:
-    live.setup(configure, (*(('--policy-set', 'hostile=on') if 'online' in PARTS or 'find' in PARTS else ()), *(('--policy-set', 'open_play=on') if 'find' in PARTS else ())), before_launch=write_jobs)
+    live.setup(configure, (*(('--policy-set', 'hostile=on') if 'online' in PARTS or 'find' in PARTS or 'events' in PARTS else ()), *(('--policy-set', 'open_play=on') if 'find' in PARTS or 'events' in PARTS else ()), *(('--policy-set', 'job_events=2') if 'events' in PARTS else ())), before_launch=write_jobs)
     for slot in ALL: ds(slot, 'cmd', 'puppet.ride', 'on')
     time.sleep(3)
-    for part in PARTS: dict(match=match, delivery=delivery, online=online, teams=teams, find=find, starters=starters)[part]()
+    for part in PARTS: dict(match=match, delivery=delivery, online=online, teams=teams, find=find, starters=starters, events=events)[part]()
     check('alive', live.alive())
 except (Exception, SystemExit, KeyboardInterrupt):
     live.ok = False
