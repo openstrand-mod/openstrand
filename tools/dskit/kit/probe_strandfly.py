@@ -279,15 +279,15 @@ def whole_job(which, name):
         p.command('a new draft', 'puppet.job', ['edit', 'new'], r'^STRANDBOX new', capture=show, kind='native')
         p.pad('F6: the catalogue', 'key F6 250', 'wait 3000', *['press RIGHT 120', 'wait 200'] * which, 'press A 150', 'wait 500', expect=r'^STRANDBOX flying', capture=show, stop=True)
         rec, _ = p.pad(f'{name}: placed', 'key E 2500', 'look 0 -1 420', 'wait 1200', 'press A 150', 'wait 3000', expect=r'^STRANDBOX put start ', bad=r': refused', capture=show, stop=True); p.shot(f'whole-{name}-air')
-        put = [(m[0], float(m[1]), float(m[3]), float(m[2])) for l in rec['lines'] for m in re.findall(r'^STRANDBOX put (\\S+) (\\S+) (\\S+) ([\\d.-]+)', l)]   # what, x, y, z of the game
+        put = [(m[0], float(m[1]), float(m[3]), float(m[2])) for l in rec['lines'] for m in re.findall(r'^STRANDBOX put (\S+) (\S+) (\S+) ([\d.-]+)', l)]   # what, x, y, z of the game
         where = lambda what: [q[1:] for q in put if q[0] == what]
         mark = p.mark(); p.pad('played', 'press START 150', 'wait 16000', expect=r'^JOB state held -> running', capture=show, stop=True); p.shot(f'whole-{name}-start')
         go = lambda x, y, z: p.ds('cmd', 'puppet.ride', 'goto', f'{x:g}', f'{y:g}', f'{z + 1:g}')
         said = lambda rx: re.findall(rx, p.log()[mark:], re.M)
         if name == 'delivery':
-            carried = lambda: int((said(r'^JOBCARGO \\d of \\d there, (\\d) carried') or ['0'])[-1])
+            carried = lambda: int((said(r'^JOBCARGO \d of \d there, (\d) carried') or ['0'])[-1])
             for crate in ('o1', 'o2', 'o3'):
-                at = said(rf'^JOBCARGO {crate} lies at (\\S+) (\\S+) (\\S+)')
+                at = said(rf'^JOBCARGO {crate} lies at (\S+) (\S+) (\S+)')
                 if not at: continue
                 x, y, z = map(float, at[-1]); had = carried()
                 for k, (dx, dy, h) in enumerate(((-.9, 0, 0), (.9, 0, 180), (0, -.9, 90), (0, .9, 270)) * 2):
@@ -306,7 +306,7 @@ def whole_job(which, name):
             go(*where('area')[0]); p.observe('the ambush', 25, show, until=r'^SPAWNREG group .* mule ready in', offset=mark); p.sleep(5); p.shot('whole-ambush-sprung'); go(*where('checkpoint')[0])
         if name == 'boss':
             p.observe('the titan', 60, show, until=r'^SPAWNREG group .* titan ready in', offset=mark); p.sleep(12); p.shot('whole-boss-fight')
-            for life in ('50', '1', '0'): p.command(f'the titan at {life} %', 'puppet.cargo', ['traplife', (said(r'tag (\\d+)') or ['1'])[-1], '0', life], r'TRAPSYNC traplife|traplife', capture=r'TRAPSYNC|traplife', stop=False); p.sleep(6)
+            for life in ('50', '1', '0'): p.command(f'the titan at {life} %', 'puppet.cargo', ['traplife', (said(r'tag (\d+)') or ['1'])[-1], '0', life], r'TRAPSYNC traplife|traplife', capture=r'TRAPSYNC|traplife', stop=False); p.sleep(6)
         p.observe('its end', 90, show, until=r'^JOB state running -> (finished|failed)', bad=r'^JOB state running -> failed', offset=mark); p.shot(f'whole-{name}-end')
         p.sleep(6); p.command('closed', 'puppet.job', ['edit', 'close'], r'^STRANDBOX close', capture=show, kind='native', stop=False); p.sleep(3)
     return step
