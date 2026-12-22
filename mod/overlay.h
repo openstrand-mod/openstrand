@@ -50,7 +50,8 @@ std::string trouble();                          // why it cannot draw, "" when i
 std::pair<unsigned,unsigned> size();            // the picture's, 0 before the first frame
 // Where a place is on a picture of w by h: x, y and the depth in metres (behind the camera: not above 0).
 std::array<double,3> project(const Camera&,const Vec3&,double w,double h);
-bool behind(const Camera&,const std::vector<Vec3>& bodies,const Vec3& place,double w,double h);   // one of them stands in front of this place
+// How much of a place shows past the people who stand in front of it: 0 hidden, 1 clear, between them at their edges.
+float clear(const Camera&,const std::vector<Vec3>& bodies,const Vec3& place,double w,double h);
 // Where the catalogue's parts are on a picture of w by h, for the drawing and for the pointer.
 struct Box { float x=0,y=0,w=0,h=0;bool has(float px,float py) const {return px>=x&&px<x+w&&py>=y&&py<y+h;} };
 // How large everything is drawn: as designed for a picture 1080 high, and on a smaller one not smaller than can be read.

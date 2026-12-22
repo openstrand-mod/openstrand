@@ -65,7 +65,7 @@ struct Pen {
 };
 struct World {
     Pen& p;const Camera& c;const std::vector<Vec3>& bodies;
-    bool hidden(const Vec3& a,const Vec3& b,double up=0) const {return !bodies.empty()&&behind(c,bodies,{(a[0]+b[0])/2,(a[1]+b[1])/2,(a[2]+b[2])/2+up},p.w,p.h);}
+    float seen(const Vec3& a,const Vec3& b,double up=0) const {return bodies.empty()?1.f:clear(c,bodies,{(a[0]+b[0])/2,(a[1]+b[1])/2,(a[2]+b[2])/2+up},p.w,p.h);}
     double depth(const Vec3& q) const {return (q[0]-c.at[0])*c.rotation[3]+(q[1]-c.at[1])*c.rotation[4]+(q[2]-c.at[2])*c.rotation[5];}
     bool cut(Vec3& a,Vec3& b) const {const double da=depth(a),db=depth(b);if(da<Near&&db<Near)return false;
         auto to=[&](Vec3& m,const Vec3& n,double dm,double dn){const double u=(Near-dm)/(dn-dm);for(int i=0;i<3;++i)m[size_t(i)]+=(n[size_t(i)]-m[size_t(i)])*u;};
@@ -87,9 +87,9 @@ struct World {
         if(l->empty()){const int n=r.radius<8?32:r.radius<60?64:96;for(int i=0;i<n;++i){const double a=i*6.283185307179586/n;flat.push_back({r.at[0]+r.radius*std::sin(a),r.at[1]+r.radius*std::cos(a),r.at[2]+.1});}l=&flat;}
         const float near=far(std::sqrt(std::pow(r.at[0]-c.at[0],2)+std::pow(r.at[1]-c.at[1],2)+std::pow(r.at[2]-c.at[2],2)));const float pulse=r.strong?.82f+.18f*float(std::sin(p.t*4)):1;
         const size_t n=l->size();
-        for(size_t i=0;i<n;++i){const auto &a=(*l)[i],&b=(*l)[(i+1)%n];if(r.wall>0&&!hidden(a,b)&&!hidden(a,b,r.wall*.35))wall(a,b,r.wall*(r.strong?1.25f:1),fade((r.color&0xffffff)|0x70000000,near*pulse));}
-        for(size_t i=0;i<n;++i){const auto &a=(*l)[i],&b=(*l)[(i+1)%n];if(!hidden(a,b))line(a,b,fade(r.color,.20f*near),r.width*3.4f);}
-        for(size_t i=0;i<n;++i){const auto &a=(*l)[i],&b=(*l)[(i+1)%n];if(!hidden(a,b))line(a,b,fade(r.color,near*pulse),r.width);}}
+        for(size_t i=0;i<n;++i){const auto &a=(*l)[i],&b=(*l)[(i+1)%n];if(r.wall>0)if(const float v=std::min(seen(a,b),seen(a,b,r.wall*.35));v>.01f)wall(a,b,r.wall*(r.strong?1.25f:1),fade((r.color&0xffffff)|0x70000000,near*pulse*v));}
+        for(size_t i=0;i<n;++i){const auto &a=(*l)[i],&b=(*l)[(i+1)%n];if(const float v=seen(a,b);v>.01f)line(a,b,fade(r.color,.20f*near*v),r.width*3.4f);}
+        for(size_t i=0;i<n;++i){const auto &a=(*l)[i],&b=(*l)[(i+1)%n];if(const float v=seen(a,b);v>.01f)line(a,b,fade(r.color,near*pulse*v),r.width);}}
     void path(const Line& l) const {
         std::vector<Vec3> q=l.points;if(l.closed&&q.size()>2)q.push_back(q.front());
         if(q.size()<2)return;

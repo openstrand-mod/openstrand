@@ -35,7 +35,8 @@ int main(){
     CHECK(q.paint(g,t)&&t.rings.size()==1&&t.rings[0].radius==12&&t.lines.size()==1&&t.lines[0].points[1][2]>18);
     // Someone who stands in front of a place hides it; one behind it, beside the line of sight or behind the camera does not.
     {overlay::Camera cam;cam.at={0,-5,1.7};const std::vector<overlay::Vec3> me{{0,0,0}},back{{0,20,0}},aside{{3,0,0}},gone{{0,-9,0}};const overlay::Vec3 far{0,12,0.1};
-     CHECK(overlay::behind(cam,me,far,1920,1080)&&!overlay::behind(cam,back,far,1920,1080)&&!overlay::behind(cam,aside,far,1920,1080)&&!overlay::behind(cam,gone,far,1920,1080)&&!overlay::behind(cam,me,{0,-1,0},1920,1080));}
+     auto see=[&](const std::vector<overlay::Vec3>& b,const overlay::Vec3& p){return overlay::clear(cam,b,p,1920,1080);};
+     CHECK(see(me,far)==0&&see(back,far)==1&&see(aside,far)==1&&see(gone,far)==1&&see(me,{0,-1,0})==1);float last=0;for(double x=0;x<4;x+=.1){const float v=see(me,{x,12,0.1});CHECK(v>=last);last=v;}CHECK(last==1);}
     if(failures)return 1;
     std::puts("arena tests passed");return 0;
 }
