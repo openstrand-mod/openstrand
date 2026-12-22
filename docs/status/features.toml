@@ -618,7 +618,7 @@ verified = "2026-12-22"
 record = "docs/VERIFICATION.md#main-server"
 next = "live-test"
 task = "Build a job from nothing, publish it and have a friend play it from its link."
-test = "Setup: **Play online**. Do: press **F6**, choose a whole job under **Begin with**, move and change its parts, press **Enter** to play it, then publish it (Strandbox menu, **Share**) and send the copied link. Expect: it plays as you built it, and the link opens it in your friend's game."
+test = "Setup: **Play online**. Do: press **F6**, choose a whole job under **Begin with**, move and change its parts, press **Enter** to play it, then publish it (**P**, **Publish**) and send the copied link. Expect: it plays as you built it, and the link opens it in your friend's game."
 needs = "two-pcs"
 priority = 3
 

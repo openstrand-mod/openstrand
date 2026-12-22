@@ -1259,6 +1259,9 @@ bool Editor::load(const std::string& text,std::string* why){
     placing_=false;corners_.clear();
     draft_=*j;undo_.clear();redo_.clear();selected_.clear();dragging_=false;dry_=false;++draftSerial_;
     if(draft_.id.rfind("local-",0)==0)draft_.id.clear();
+    // A document lists its modes in a fixed order (together, race, hostile). The draft's first is what its maker wants, as the finder reads it:
+    // a job is a convoy unless he says otherwise, so one that can be a race was made as one (live pu4: a race opened again was a convoy).
+    std::sort(draft_.modes.begin(),draft_.modes.end(),[](jobs::Mode a,jobs::Mode b){return a>b;});
     // Managed: one stage of the editor's own shape (reach every checkpoint in order, follow the line).
     managed_=draft_.stages.size()==1;
     if(managed_)for(auto& o:draft_.stages[0].objectives)managed_&=(o.kind==jobs::ObjectiveKind::Reach&&o.order&&!o.all)||o.kind==jobs::ObjectiveKind::Follow||o.kind==jobs::ObjectiveKind::Defeat||o.kind==jobs::ObjectiveKind::Points

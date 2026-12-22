@@ -246,15 +246,15 @@ bool flycamAllowed(Runtime& r){return r.inWorldNow()&&!(r.cache.local.flags&(ds:
         for(auto& d:flyDeeds)if(d.id==id&&!d.card.tag.empty()){say(d.card.text,false);return;}               // not yet: why
         if((what=="publish"||what=="save")&&editor->draft().name=="New job"){editor->apply("sel none",{},now);flyThen=id;flyWrite(true);flyTyped.clear();return;}   // its name first, then on
         if(what=="publish"){say("Publishing...",true);strandboxEdit("publish",now);}
-        else if(what=="save"){strandboxEdit("save",now);say("Saved: "+editor->draft().name,true);}
-        else if(what=="copy"){strandboxEdit("copy",now);say("Copied. Paste it to a friend",true);}
+        else if(what=="save"){say("Saved: "+editor->draft().name,true);strandboxEdit("save",now);}
+        else if(what=="copy"){say("Copied. Paste it to a friend",true);strandboxEdit("copy",now);}
         else{
             flySave();
             if(what=="new"){mod::jobeditor::Here h;h.known=true;h.at=flyAim.at;h.region=gameArea;if(!flyAim.found){say("Look at the ground where it should start",false);return;}const auto r=editor->apply("new",h,now);say(r.ok?"A new job: it starts here":r.line,r.ok);if(r.ok){flyHand->open(true);flyHand->point(0,mod::flyedit::Hand::npos);}}
-            else{const auto was=editor->draftSerial();strandboxEdit(what,now);                                       // open FILE
+            else{const auto was=editor->draftSerial();flyGood=true;strandboxEdit(what,now);                          // open FILE, open paste
                 if(editor->draftSerial()!=was){say("Opened: "+editor->draft().name,true);const auto& s=editor->draft().start.at;   // to its start, from the south
                     flycamView.at={s.x,s.z-28,s.y+24};flycamView.yaw=0;flycamView.pitch=0.7;}
-                else say("It could not be opened",false);}
+                else if(flyGood)say("It could not be opened",false);}   // the reason, when one was said
             editor->hide();}
         flyShelf(true);
     }

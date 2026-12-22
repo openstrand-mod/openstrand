@@ -227,7 +227,12 @@ def publish():
     finally: os.environ.pop('DS_REAL_KEYS', None)
     check('published', said(r'^JOB published \S+ v1 .*\(Strandbox\)', 20)); time.sleep(1); live.pictures('published')
     check('saved_too', any((Path(mods[0]).parent / 'jobs').glob('draft-ridge*.dsjob.json')))
-    ds(1, 'pad', 'tap F11', 'wait 500'); ds(1, 'cmd', 'puppet.job', 'find', 'press'); check('the_other_finds_it', bool(until(lambda: 'ridge' in state(1).lower(), 60, 5))); report['found'] = state(1); live.pictures('publish-found')
+    right = ('press RIGHT 120', 'wait 200')
+    ds(0, 'pad', 'key P 120', 'wait 800', *right * 2, 'press A 150', 'wait 1500'); check('copied_as_text', said(r'^STRANDBOX copied DSJ1-', 10))
+    ds(0, 'pad', 'key P 120', 'wait 800', *right * 4, 'press A 150', 'wait 1500'); check('opened_from_the_text', said(r'^STRANDBOX opened ridge from the clipboard', 10)); live.pictures('publish-pasted')
+    ds(0, 'pad', 'key ENTER 150', 'wait 1000'); check('played_as_a_race', said(r'^JOB loaded .* as race$', 60)); report['played'] = re.findall(r'^(?:JOB|STRANDBOX) .*$', log(0)[m[0]:], re.M)[-14:]; time.sleep(4); live.pictures('publish-played')
+    ds(0, 'pad', 'key F6 150', 'wait 4000')
+    ds(1, 'cmd', 'puppet.job', 'find', 'press'); check('the_other_finds_it', bool(until(lambda: 'ridge' in state(1).lower(), 60, 5))); report['found'] = state(1); check('its_finder_is_open', not report['found'].startswith('closed')); live.pictures('publish-found')
     ds(0, 'pad', 'key F6 150', 'wait 3000')
 
 

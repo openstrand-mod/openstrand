@@ -99,6 +99,7 @@ std::vector<Deed> deeds(const jobeditor::Editor& e,const std::vector<std::string
     add("do:save","Save",lacks.empty()?named?"Keeps \""+name+"\" on this PC":"Keeps it on this PC. You name it first":lacks,lacks.empty()?"":"Not yet",Save,Ice,"Save");
     add("do:copy","Copy as text",lacks.empty()?"A text on the clipboard that others can paste into their Strandbox":lacks,lacks.empty()?"":"Not yet",Copy,Ice,"Copy");
     add("do:new","New job","Starts with nothing, where you look. This one stays saved if it has a name","",Wand,Mint,"New job");
+    add("do:open paste","Open copied text","A job somebody sent you as text: copy it, then open it here","",Route,Mint,"Open");
     for(auto& f:saved){if(f.rfind("draft-",0)!=0)continue;std::string n=f.substr(6);for(auto& c:n)if(c=='-')c=' ';if(!n.empty()&&n[0]>='a'&&n[0]<='z')n[0]=char(n[0]-32);add("do:open "+f,n,"A job you saved on this PC","",Route,Gold,"Open");}
     return v;}
 std::vector<flyedit::Item> deedItems(const std::vector<Deed>& d){std::vector<flyedit::Item> v;for(auto& x:d)v.push_back({x.id,x.card.name,flyedit::Hand::Share,x.card.text});return v;}
