@@ -11,6 +11,7 @@ online    the server's part: a hostile match published by s0 and fetched by both
           is knocked out by a real fall in the middle of it, stands at the start again in seconds and scores; s0 wins; the server takes both
           results and its ladder says one win for s0 and none for s1.
 find      the job finder: s0 finds the match and is taken to its start, s1 is asked by name and joins with one key, both play.
+starters  the jobs of a new server (STARTERS: their folder): put on the real ground, started, nothing refused.
 teams     three copies, two sides: a mate's points count for both, two mates in the zone score once, the other side stops them,
           one mate is knocked out and comes back, and the two win. dskit trio deploy TAG first.
 PASS: every check of the parts run; both alive. Saves compared and slots verified by the standard ending."""
@@ -210,6 +211,43 @@ def find():
     report['finder_lines'] = [re.findall(r'^FINDER (?!state).*$', log(s)[m[s]:], re.M)[-12:] for s in (0, 1)]
 
 
+def places(doc):
+    """Every place of a job document, as the lists that hold it (x, height, y)."""
+    out = [doc['start']['at']] + [o['at'] for k in ('checkpoints', 'objects') for o in doc.get(k) or []] + [a['circle']['at'] for a in doc.get('areas') or [] if a.get('circle')]
+    return out + ([doc['finish']['at']] if doc.get('finish') else [])
+
+
+def starters():
+    """The jobs a server begins with (STARTERS: their folder): every place is put on the ground of the real map (written back to
+    STARTERS/ground), then each is loaded, started and looked at for half a minute: nothing in it may be refused."""
+    folder = Path(os.environ['STARTERS']); done = folder / 'ground'; done.mkdir(exist_ok=True); report['starters'] = {}
+    for file in sorted(folder.glob('*.dsjob.json')):
+        name = file.name.split('.')[0]; doc = json.loads(file.read_text()); at0 = doc['start']['at']
+        for s in ALL: ds(s, 'cmd', 'puppet.ride', 'goto', f'{at0[0] + 3 * s:g}', f'{at0[2] + 3 * s:g}', f'{at0[1] + 16:g}')
+        time.sleep(10); moved = 0.0; missing = 0
+        for p in places(doc):
+            mark = len(log(0)); ds(0, 'cmd', 'puppet.cargo', 'groundz', f'{p[0]:g}', f'{p[2]:g}', f'{p[1]:g}')
+            got = until(lambda: re.search(r'^GROUNDZ \S+ \S+ (-?[\d.]+) ', log(0)[mark:], re.M), 8)
+            if not got: missing += 1; continue
+            z = round(float(got.group(1)), 2); moved = max(moved, abs(z - p[1])); p[1] = z
+        text = json.dumps(doc)
+        (done / file.name).write_text(text)
+        for m in mods: (Path(m).parent / 'jobs' / (name + '.dsjob.json')).write_text(text)
+        marks = [len(log(s)) for s in ALL]
+        for s in ALL: ds(s, 'cmd', 'puppet.job', 'load', name, doc['modes'][0])
+        ready = both(r'^JOB state loaded -> ready', 30, marks); time.sleep(3)
+        if ready: ds(0, 'cmd', 'puppet.job', 'go')
+        running = ready and both(r'^JOB state held -> running', 30, marks); time.sleep(30); live.pictures('starter-' + name)
+        lines = [[l for l in log(s)[marks[s]:].splitlines() if re.match(r'(JOB|STAGE|SPAWN|VEHICLE)', l) and ' sample:' not in l] for s in ALL]
+        refused = [l for part in lines for l in part if re.search(r'refused|could not|unavailable|no ground', l)]
+        report['starters'][name] = dict(ready=bool(ready), running=bool(running), moved=round(moved, 1), missing=missing, refused=refused[:12], lines=[x[-25:] for x in lines])
+        check('starter_' + name, bool(running) and not refused and not missing)
+        for s in ALL: ds(s, 'cmd', 'puppet.job', 'abandon')
+        time.sleep(2)
+        for s in ALL: ds(s, 'cmd', 'puppet.job', 'unload')
+        time.sleep(3)
+
+
 def teams():
     """Three players, two sides: two of them are mates."""
     m = begin('teams', 'race')
@@ -237,7 +275,7 @@ try:
     live.setup(configure, (*(('--policy-set', 'hostile=on') if 'online' in PARTS or 'find' in PARTS else ()), *(('--policy-set', 'open_play=on') if 'find' in PARTS else ())), before_launch=write_jobs)
     for slot in ALL: ds(slot, 'cmd', 'puppet.ride', 'on')
     time.sleep(3)
-    for part in PARTS: dict(match=match, delivery=delivery, online=online, teams=teams, find=find)[part]()
+    for part in PARTS: dict(match=match, delivery=delivery, online=online, teams=teams, find=find, starters=starters)[part]()
     check('alive', live.alive())
 except (Exception, SystemExit, KeyboardInterrupt):
     live.ok = False
