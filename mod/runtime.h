@@ -1560,7 +1560,7 @@ struct Runtime final {
     bool flyEditing=false,flyWanted=false,flyLocked=false,flyPadUsed=false,flyPlay=false;FlyReturn flyReturn=FlyReturn::No;uint64_t flyReturnFrom=0,flySettleMs=0,flySayUntil=0;
     std::optional<mod::flycam::View> flyResume;std::unique_ptr<mod::flyedit::Hand> flyHand;mod::flyedit::Aim flyAim;std::string flySay;mod::dialog::Lock flyLock;
     std::optional<float> flyBlood;uint64_t flyBloodAt=0;bool flyHurt(uint64_t now);   // Sam lost blood since the last look
-    void flyOpen();void flyEnd();void flyTick(uint64_t now);void flyBack(FlyReturn);std::string flyText() const;
+    void flyOpen();void flyEnd();void flyTick(uint64_t now);void flyBack(FlyReturn);std::string flyText() const;void flyDraw();void flyCamera(const mod::puppet::Transform&);bool flyOverlayNoted=false;
     mod::pad::Gamepad flyPad(uint8_t* mouse=nullptr) const;
     void tickFlycam(uint64_t now);void flycamFrame();void flycamStop(const char* why);void flycamObserver(bool on);void flycamStatus(const char* what);
     mod::marker::KeyEdge chatEdge;std::vector<mod::colours::Text> chatLines;std::filesystem::path chatCommand;std::vector<mod::chat::Press> chatScripted;bool chatOpenCommand=false;

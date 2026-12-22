@@ -185,7 +185,7 @@ bool flycamAllowed(Runtime& r){return r.inWorldNow()&&!(r.cache.local.flags&(ds:
                 in.mouseDx+=int32_t(stick(pad.rx)*TurnPerSecond*std::min(dt,mod::flycam::MaxStep)/mod::flycam::MouseRadians);
                 in.mouseDy-=int32_t(stick(pad.ry)*TurnPerSecond*std::min(dt,mod::flycam::MaxStep)/mod::flycam::MouseRadians);}}
         flycamView=mod::flycam::step(flycamView,in,dt);
-        if(const auto t=mod::flycam::transform(flycamView))if(flycamCamera->write(*t))++flycamFrames;
+        if(const auto t=mod::flycam::transform(flycamView))if(flycamCamera->write(*t)){++flycamFrames;if(flyEditing)flyCamera(*t);}
     }
     // ---- Strandbox from the air ------------------------------------------------------------------------------------------
     namespace {
@@ -225,7 +225,7 @@ bool flycamAllowed(Runtime& r){return r.inWorldNow()&&!(r.cache.local.flags&(ds:
     // The flight is over, whatever ended it.
     void Runtime::flyEnd(){
         if(!flyEditing)return;
-        flyEditing=false;flyReturn=FlyReturn::No;
+        flyEditing=false;flyReturn=FlyReturn::No;mod::overlay::publish(nullptr);
         if(flyHand&&editor)for(auto& l:flyHand->stop())editor->apply(l,{},mod::nowMs());
         if(flyLocked&&flyLock.give)flyLock.give();
         flyLocked=false;flyAim={};flySay.clear();
@@ -250,6 +250,7 @@ bool flycamAllowed(Runtime& r){return r.inWorldNow()&&!(r.cache.local.flags&(ds:
     }
     void Runtime::flyTick(uint64_t now){
         if(!editor||!editor->active()){flycamStop("the draft was closed");return;}
+        flyDraw();
         if(flyReturn!=FlyReturn::No){
             const auto& p=flycamSamT.position;const auto g=groundUnder(p[0],p[1],p[2]);
             const bool there=g.found&&std::fabs(g.z-p[2])<5&&now>=flyReturnFrom+flySettleMs;
@@ -291,6 +292,40 @@ bool flycamAllowed(Runtime& r){return r.inWorldNow()&&!(r.cache.local.flags&(ds:
         if(out.leave==mod::flyedit::Leave::Play){
             if(!editor->valid()){flySay="Not ready to play: "+(editor->errors().empty()?std::string("nothing to do yet"):editor->errors().front());flySayUntil=now+6000;}
             else flyBack(FlyReturn::Play);}
+    }
+    void Runtime::flyCamera(const mod::puppet::Transform& t){
+        mod::overlay::Camera c;c.at=t.position;for(size_t i=0;i<9;++i)c.rotation[i]=t.rotation[i];
+        float fov=0;if(sampler&&sampler->read(flycamCamera->camera()+0x3c4,&fov,4)&&fov>10&&fov<150)c.fov=fov;   // CameraEntity::FOV
+        mod::overlay::camera(c);
+    }
+    // What the overlay shows: every thing the job places with its size and name, the line of checkpoints, the hand and the buttons.
+    void Runtime::flyDraw(){
+        auto s=std::make_shared<mod::overlay::Scene>();
+        auto at=[](const mod::flyedit::Point& p){return mod::overlay::Vec3{p.x,p.z,p.y};};   // y up to the game's z up
+        constexpr uint32_t Gold=0xff5ad2ff,White=0xffffffff,Blue=0xffffb450,Red=0xff5a5aff,Green=0xff7ae07a,Orange=0xff3ca0ff;
+        const auto things=editor->things();const auto& chosen=editor->selected();
+        mod::overlay::Line way;way.color=0x90ffffff;way.width=2;size_t n=0;
+        for(auto& o:things){
+            using K=mod::scene::Kind;const bool on=std::find(chosen.begin(),chosen.end(),o.id)!=chosen.end(),aimed=flyAim.thing==o.id;
+            uint32_t c=o.kind==K::Start?Green:o.kind==K::Checkpoint?White:o.kind==K::Area?Blue:Red;if(on)c=Gold;
+            const float w=on||aimed?4.f:2.f;const auto p=at(o.at);
+            if(o.corners.empty())s->rings.push_back({p,std::max(1.5f,o.kind==K::Enemy?std::max(3.f,o.radius):o.radius),c,w});
+            else{mod::overlay::Line l;l.color=c;l.width=w;l.closed=true;for(auto& k:o.corners)l.points.push_back({o.at.x+k[0],o.at.z+k[1],o.at.y});s->lines.push_back(l);}
+            const double tall=o.kind==K::Area?0:o.kind==K::Enemy?3:6;
+            if(tall>0){mod::overlay::Line pole;pole.color=c;pole.width=w;pole.points={p,{p[0],p[1],p[2]+tall}};s->lines.push_back(pole);}
+            std::string name=o.kind==K::Start?"Start":o.kind==K::Checkpoint?(o.name.empty()?"Checkpoint":o.name)+(++n?"":""):o.kind==K::Area?"Area "+std::to_string(int(o.radius))+" m":(o.name.empty()?o.asset:o.name)+(o.count>1?" x"+std::to_string(o.count):"");
+            s->labels.push_back({{p[0],p[1],p[2]+tall},name,c});
+            if(o.kind==K::Start||o.kind==K::Checkpoint)way.points.push_back({p[0],p[1],p[2]+0.5});}
+        if(way.points.size()>1)s->lines.push_back(way);
+        for(auto& l:editor->draft().paths){mod::overlay::Line r;r.color=Orange;r.closed=l.mode==mod::jobs::PathMode::Loop;for(auto& p:l.decoded)r.points.push_back(at(p));s->lines.push_back(r);}
+        mod::flyedit::Seen seen;seen.chosen=chosen.size();for(auto& o:things)if(seen.chosen&&o.id==chosen.front())seen.area=o.kind==mod::scene::Kind::Area;
+        s->title=editor->draft().name;
+        if(flyReturn!=FlyReturn::No)s->action=flyReturn==FlyReturn::Play?"Going to the start of the job...":"Back to Sam...";
+        else{const auto h=flyHand->hints(flyAim,seen,flyPadUsed);s->action=h.action;s->ready=h.ready;s->before=h.before;s->item=h.item;s->after=h.after;s->keys=h.keys;}
+        if(!flySay.empty()&&mod::nowMs()<flySayUntil)s->say=flySay;
+        mod::overlay::publish(std::move(s));
+        if(!flyOverlayNoted&&(mod::overlay::drawing()||!mod::overlay::trouble().empty())){flyOverlayNoted=true;
+            note(("OVERLAY "+(mod::overlay::trouble().empty()?std::string("drawing"):"not drawing: "+mod::overlay::trouble())+"\n").c_str());}
     }
     std::string Runtime::flyText() const {
         if(!flyEditing||!flyHand||!editor)return {};

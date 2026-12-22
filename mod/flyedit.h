@@ -9,6 +9,7 @@
 #include <cstdint>
 #include <functional>
 #include <string>
+#include <utility>
 #include <vector>
 namespace mod::flyedit {
 using Point=route::Point;
@@ -39,6 +40,9 @@ public:
     std::vector<std::string> stop();
     std::string item() const {return index_?items_[index_-1].id:std::string();}
     void hold(const std::string& id);          // take this item into the hand ("" none)
+    // The same for the overlay: what the main button does now, the hand with its neighbours, the other buttons that do something.
+    struct Hints { std::string action,before,item,after;bool ready=false;std::vector<std::pair<std::string,std::string>> keys; };
+    Hints hints(const Aim&,const Seen&,bool pad) const;
     // Two or three lines for the screen: what is in the hand, what pressing does now, the other buttons.
     std::string text(const Aim&,const Seen&,bool pad) const;
 private:

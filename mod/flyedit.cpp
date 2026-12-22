@@ -72,6 +72,20 @@ Out Hand::step(const Buttons& given,const Aim& aim,const Seen& seen,uint64_t now
     if(b.prev&&!w.prev)index_=(index_+n-1)%n;
     return out;
 }
+Hand::Hints Hand::hints(const Aim& aim,const Seen& seen,bool pad) const {
+    Hints h;auto key=[&](const char* p,const char* k,const std::string& what){h.keys.push_back({pad?p:k,what});};
+    const size_t n=items_.size()+1;auto name=[&](size_t i){return i?items_[i-1].name:std::string("Choose");};
+    h.before=name((index_+n-1)%n);h.item=name(index_);h.after=name((index_+1)%n);
+    if(dragging_){h.action="Let go to leave it here";h.ready=true;}
+    else if(!aim.thing.empty()){h.action="Pick up";h.ready=true;}
+    else if(!aim.found)h.action="No ground here";
+    else if(index_){h.action="Place";h.ready=true;}
+    if(dragging_)return h;
+    key("A","Click",aim.thing.empty()?"place":"pick up, hold to move");key("< >","R F","item");
+    if(seen.chosen){key("X","Right click","delete");key("Y","C","copy");key("LB RB","Z X","turn");key("^ v","T G",seen.area?"size":"how many");}
+    key("L3","Backspace","undo");key("Start","Enter","play");key("B","Esc","back to Sam");
+    return h;
+}
 std::string Hand::text(const Aim& aim,const Seen& seen,bool pad) const {
     auto key=[&](const char* p,const char* k){return std::string(pad?p:k);};
     std::string s="In your hand: "+(index_?items_[index_-1].name:std::string("nothing (choose things)"))+"\n";

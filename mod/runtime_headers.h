@@ -130,6 +130,7 @@ constexpr int INVALID_SOCKET=-1;
 #include "spectate.h"
 #include "flycam.h"
 #include "flyedit.h"
+#include "overlay.h"
 #include "chat.h"
 #include "colours.h"
 #include "quickchat.h"

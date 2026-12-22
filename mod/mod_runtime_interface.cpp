@@ -626,7 +626,8 @@ namespace mod_runtime {
         if(!editor->shown()&&editorKeysTaken){editorKeysTaken=false;if(!(chatBox&&chatBox->typing()))editorKeys.give();}
         // The telop, paced as the job's caption (jobrunner.h Caption): hidden before each show, at most one show a second
         // and only on a change (live jb7: shows without hides piled up in the game's telop queue and crashed it).
-        {std::string text;if(flyEditing)text=flyText();else if(editor->shown())text=editor->title()+"\n"+editor->body(here);
+        {std::string text;if(flyEditing)text=mod::overlay::drawing()?std::string():flyText();   // the caption only where the overlay cannot draw
+         else if(editor->shown())text=editor->title()+"\n"+editor->body(here);
          const auto st=editorCaption.tick(text,false,now);
          if((st.hide||st.show)&&jobHudReady()){
              using W=mod::jobrunner::Telop::Who;
@@ -636,10 +637,11 @@ namespace mod_runtime {
              else if(st.hide&&telopOwner.hide(W::Editor))jobHud->hide();}
          editorUp=editorCaption.up();}
         // From the air: where the view meets the ground, so the player sees where a thing will go.
-        if(flyEditing&&flyReturn==FlyReturn::No&&flyAim.found&&jobMarksNow.size()<mod::hudmarkers::MaxMarks){
+        const bool drawn=flyEditing&&mod::overlay::drawing();
+        if(!drawn&&flyEditing&&flyReturn==FlyReturn::No&&flyAim.found&&jobMarksNow.size()<mod::hudmarkers::MaxMarks){
             mod::hudmarkers::Mark k;k.x=float(flyAim.at.x);k.y=float(flyAim.at.z);k.z=float(flyAim.at.y);k.id=(uint64_t(0x5342)<<48)|1;jobMarksNow.push_back(k);}
         // Its places on the HUD (tickJobs filled the job's own this tick), not during a dry run.
-        if(editor->active()&&!editorDry)for(auto& m:editor->marks(flyEditing?mod::jobeditor::Here{true,flyAim.at,true}:here)){
+        if(editor->active()&&!editorDry&&!drawn)for(auto& m:editor->marks(flyEditing?mod::jobeditor::Here{true,flyAim.at,true}:here)){
             if(jobMarksNow.size()>=mod::hudmarkers::MaxMarks)break;
             mod::hudmarkers::Mark k;k.x=float(m.at.x);k.y=float(m.at.z);k.z=float(m.at.y);   // game axes: z up
             const uint64_t h=common::fnv1a64(m.what,common::Fnv64ShortBasis);k.id=(uint64_t(0x5342)<<48)|(h&0xffffffffffffull);jobMarksNow.push_back(k);}
