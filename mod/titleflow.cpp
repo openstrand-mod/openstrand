@@ -1228,7 +1228,7 @@ const codepins::Table& continuePins(){
     // push rbx; sub rsp,0x20; mov rdx,[rcx+0x108]; mov rbx,rcx; call the cue; ... byte [rbx+0x130]=0 (start type Continue).
     // Not in the Xbox app's map yet: there it is not hooked, and a refused Continue still goes black.
     static const codepins::Table t={{"title Continue",ContinueRva,{0x40,0x53,0x48,0x83,0xec,0x20,0x48,0x8b,0x91,0x08,0x01,0x00,0x00,0x48,0x8b,0xd9,0xe8}},
-                                    {"title Continue, its start type",ContinueRva+0x2f,{0xc6,0x83,0x30,0x01,0x00,0x00,0x00}}};
+                                    {"title Continue, its start type",ContinueTypeSite,{0xc6,0x83,0x30,0x01,0x00,0x00,0x00}}};
     return t;
 }
 

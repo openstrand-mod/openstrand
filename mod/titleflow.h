@@ -134,7 +134,7 @@ std::vector<LoadRefusal> takeLoadRefusals();
 // DSUITitleMenuFunction's Continue (0x32778f0) fades the whole title out, hides it (0x327b1a0) and only then asks for the load, so a
 // load refused there left a black screen for good (live tc4, 2026-12-22). A Continue that has to wait is therefore refused here,
 // before the fade: the menu stays. A refusal is kept as one of the load; a Continue that may start is not yet a load that passed.
-constexpr uint64_t ContinueRva=0x32778f0;
+constexpr uint64_t ContinueRva=0x32778f0,ContinueTypeSite=0x327791f;
 const codepins::Table& continuePins();
 bool continueMayStart(double nowMs);
 // The title loads the gate let through (this game's own Continue/Load on the title, or the mod's own authorized load): the
