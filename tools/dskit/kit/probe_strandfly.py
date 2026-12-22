@@ -284,7 +284,7 @@ def own(p):
     p.pad('done with it; elsewhere', 'press B 120', 'wait 300', 'key D 3000', 'wait 500', 'press BACK 120', 'wait 700', capture=show)
     real_keys(p, *(f'tap:{ord(c):x}:60' for c in 'CAMP'), 'wait:500'); p.shot('own-shelf')
     p.pad('taken and put down', 'press A 150', 'wait 700', 'press A 150', 'wait 2500', expect=r'^STRANDBOX put kit:camp .*placed camp', bad=r': refused', capture=show); p.shot('own-placed')
-    p.pad('forgotten', 'press B 120', 'wait 300', 'press BACK 120', 'wait 700', 'press X 150', 'wait 700', expect=r'^STRANDBOX forgot camp', capture=show)
+    p.pad('forgotten', 'press B 120', 'wait 300', 'press BACK 120', 'wait 700', 'press X 150', 'wait 400', 'press X 150', 'wait 700', expect=r'^STRANDBOX forgot camp', capture=show)
     p.pad('F6: down', 'press B 120', 'wait 300', 'key F6 150', 'wait 3000', capture=show); job('closed', 'close')
 
 def view(p):
@@ -319,6 +319,22 @@ def here(p):
     offset = p.mark(); p.pad('F6: the test ends', 'key F6 200', 'wait 6000', expect=r'^STRANDBOX the player ended the dry run', capture=show)
     p.observe('back in the air', 8, show, until=r'^STRANDBOX flying', offset=offset); p.shot('here-back')
     p.pad('F6: down', 'key F6 150', 'wait 3000', capture=show); job('closed', 'close')
+
+def pad(p):
+    # A controller only: a whole job placed, the shelf Save and share, a name chosen among the ready ones, saved under it.
+    show = r'^(STRANDBOX|FLYCAM) '
+    p.ride('goto', *OUTDOORS)
+    p.command('a new draft', 'puppet.job', ['edit', 'new'], r'^STRANDBOX new', capture=FLY, kind='native', stop=True)
+    p.pad('F6: the catalogue is open by itself', 'key F6 250', 'wait 3000', expect=r'^STRANDBOX flying', capture=show, stop=True)
+    p.pad('the capture match taken and placed', 'press RIGHT 120', 'wait 200', 'press RIGHT 120', 'wait 300', 'press A 150', 'wait 600', 'key E 2500', 'look 0 -1 330', 'wait 1000', 'press A 150', 'wait 3000',
+          expect=r'^STRANDBOX set minutes 10', capture=show, stop=True)
+    p.pad('Back, LB: the last shelf', 'press BACK 120', 'wait 500', *('press LB 120', 'wait 300') * 2, 'wait 400', capture=show); p.shot('pad-shelf')
+    p.pad('the second card: save', 'press RIGHT 120', 'wait 300', 'press A 150', 'wait 900', expect=r'^STRANDBOX writing: Name of the job', capture=show, stop=True); p.shot('pad-name')
+    p.pad('two names further, and keep it', 'press DOWN 120', 'wait 300', 'press DOWN 120', 'wait 500', capture=show); p.shot('pad-another')
+    p.pad('A keeps it', 'press A 150', 'wait 1500', expect=r'^STRANDBOX write: the job is named \w+ battle', capture=show); p.shot('pad-saved')
+    p.pad('to the last of the saved ones, X once: nothing goes', 'press BACK 120', 'wait 500', *('press LB 120', 'wait 300') * 2, *('press DOWN 120', 'wait 200') * 6, 'press X 120', 'wait 700', capture=show, bad=r'^STRANDBOX deleted'); p.shot('pad-once')
+    p.pad('X again: it is gone from the shelf', 'press X 120', 'wait 900', expect=r'^STRANDBOX deleted draft-', capture=show); p.shot('pad-gone')
+    p.pad('F6: down', 'key F6 150', 'wait 3000', capture=show); p.command('closed', 'puppet.job', ['edit', 'close'], r'^STRANDBOX close', capture=FLY, kind='native')
 
 def enemykill(p):
     # Two MULEs of a points match killed: 25 points for the group, and with them the match; the same path gives a boss its 100.
@@ -393,6 +409,7 @@ STEPS = [('start', 'native', 'F6: Strandbox opens and the camera leaves Sam', st
          ('own', 'native', 'several things joined, kept as one of his own, placed again and forgotten', own),
          ('view', 'native', 'from above, thing by thing, and a test in which nothing hurts', view),
          ('here', 'native', 'a test from the point looked at, ended with F6', here),
+         ('pad', 'native', 'built, named and saved with a controller only', pad),
          ('enemykill', 'native', 'placed enemies killed for their points', enemykill),
          *((f'whole-{n}', 'native', f'the whole job {n}, placed and played to its end', whole_job(i, n)) for i, n in ((0, 'delivery'), (1, 'race'), (3, 'capture'), (4, 'ambush'), (8, 'boss')))]
 def config(selected): return dict(puppet_probe=True, jobs=True, strandbox=True, virtual_pad=True, job_actions='boss', job_arena_bosses=True)

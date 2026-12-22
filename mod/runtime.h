@@ -1558,7 +1558,7 @@ struct Runtime final {
     // locked. flyReturn: on the way back to him (or to the job's start, to play it), until the ground there is loaded.
     enum class FlyReturn : uint8_t {No,ToSam,Play};
     bool flyEditing=false,flyWanted=false,flyLocked=false,flyPadUsed=false,flyPlay=false;FlyReturn flyReturn=FlyReturn::No;uint64_t flyReturnFrom=0,flySettleMs=0,flySayUntil=0;
-    std::optional<mod::flycam::View> flyResume;std::unique_ptr<mod::flyedit::Hand> flyHand;mod::flyedit::Aim flyAim;std::string flySay;bool flyGood=false,flyWriting=false;std::string flyTyped;mod::jobeditor::Writing flyAsks;void flyWrite(bool on);bool flyType(uint64_t now);void flySave();void flyBegin(const std::string& id,const mod::flyedit::Point& at,uint64_t now);bool flyKeys=false,flyCursor=false,flyClick=false;float flyCx=0,flyCy=0,flyWasX=0,flyWasY=0;uint64_t flySaidAt=0;std::array<bool,9> flySlots{};std::unique_ptr<mod::creator::Painter> flyPainter;mod::creator::View flyView();uint64_t flySaved=0;mod::dialog::Lock flyLock;
+    std::optional<mod::flycam::View> flyResume;std::unique_ptr<mod::flyedit::Hand> flyHand;mod::flyedit::Aim flyAim;std::string flySay;bool flyGood=false,flyWriting=false;std::string flyTyped;mod::jobeditor::Writing flyAsks;std::vector<std::string> flyIdeas;size_t flyIdea=0;bool flyAsked=false,flyReady=false;uint16_t flyWritePad=0xffff;void flyWrite(bool on);bool flyType(uint64_t now);void flySave();void flyBegin(const std::string& id,const mod::flyedit::Point& at,uint64_t now);bool flyKeys=false,flyCursor=false,flyClick=false;float flyCx=0,flyCy=0,flyWasX=0,flyWasY=0;uint64_t flySaidAt=0;std::array<bool,9> flySlots{};std::unique_ptr<mod::creator::Painter> flyPainter;mod::creator::View flyView();uint64_t flySaved=0;mod::dialog::Lock flyLock;
     // A job's structures in this game (stageset.h): the draft's while it is edited, else the loaded job's.
     mod::stageset::Set stageSet;uint64_t stageAt=0,stagePorter=0;std::vector<mod::stageset::Want> stageWants;bool stageNoted=false;void tickStageSet(uint64_t now);
     // A run's own cargo (cargoset.h), and where its pieces are for the runner.
@@ -1576,7 +1576,7 @@ struct Runtime final {
     struct JobVehicle {std::string id;uint64_t at=0,run=0;bool there=false;};std::map<std::string,JobVehicle> jobVehicles;uint64_t jobVehicleAt=0,jobVehiclePorter=0,jobVehicleSerial=0;bool jobVehicleNoted=false;void tickJobVehicles(uint64_t now);
     std::optional<float> flyBlood;uint64_t flyBloodAt=0;bool flyHurt(uint64_t now);   // Sam lost blood since the last look
     struct {mod::flycam::View from,to;uint64_t at=0;} flyGlide;std::optional<mod::flycam::View> flyBelow;void flyLook(bool map);bool dryGod=false;
-    bool flyKitsRead=false,flyKeeps=false;void flyKits();void flyKeep(const std::string& id,const std::string& text);void flyForget(const std::string& id);
+    bool flyKitsRead=false,flyKeeps=false;void flyKits();void flyKeep(const std::string& id,const std::string& text);void flyForget(const std::string& id);void flyDiscard(const std::string& file,uint64_t now);
     std::vector<mod::creator::Deed> flyDeeds;std::vector<std::string> flySaved_;std::string flyThen;uint64_t flyShelfAt=0;void flyShelf(bool read);void flyDeed(const std::string& id,uint64_t now);
     void flyOpen();void flyEnd();void flyTick(uint64_t now);void flyBack(FlyReturn);std::string flyText() const;void flyDraw();void flyCamera(const mod::puppet::Transform&);bool flyOverlayNoted=false;
     mod::pad::Gamepad flyPad(uint8_t* mouse=nullptr) const;

@@ -274,6 +274,13 @@ bool flycamAllowed(Runtime& r){return r.inWorldNow()&&!(r.cache.local.flags&(ds:
         }catch(const std::exception& e){note(("STRANDBOX "+id+" was not kept: "+e.what()+"\n").c_str());flySay="It could not be written to disk; you have it until you close the game";flyGood=false;}
         if(flyHand)flyHand->mine(mod::creator::mine(*editor));
     }
+    // A saved job goes to jobs/deleted, where a player finds it again; an older one of that name there makes room.
+    void Runtime::flyDiscard(const std::string& file,uint64_t now){
+        std::error_code e;const auto dir=modFolder/"jobs",to=dir/"deleted";const std::string n=file+".dsjob.json";
+        std::filesystem::create_directories(to,e);std::filesystem::remove(to/n,e);e.clear();std::filesystem::rename(dir/n,to/n,e);
+        note(("STRANDBOX deleted "+file+(e?": "+e.message():std::string())+"\n").c_str());
+        flySay=e?"It could not be deleted":"Deleted. It is still in the folder jobs/deleted";flyGood=!e;flySaidAt=now;flySayUntil=now+5000;flyShelf(true);
+    }
     void Runtime::flyForget(const std::string& id){
         auto k=editor->kits();k.erase(std::remove_if(k.begin(),k.end(),[&](auto& x){return x.id==id;}),k.end());editor->kits(std::move(k));
         std::error_code e;std::filesystem::remove(modFolder/"jobs"/"kits"/(id+".json"),e);note(("STRANDBOX forgot "+id+"\n").c_str());if(flyHand)flyHand->mine(mod::creator::mine(*editor));
@@ -326,14 +333,23 @@ bool flycamAllowed(Runtime& r){return r.inWorldNow()&&!(r.cache.local.flags&(ds:
     // Writing a name or a message: the keyboard is the text's until Enter (kept) or Esc (left as it was).
     void Runtime::flyWrite(bool on){
         if(on==flyWriting)return;
-        flyWriting=on;flyKeeps=false;
+        flyWriting=on;flyKeeps=false;flyAsked=false;flyWritePad=0xffff;
         if(on){flyAsks=editor->writing();flyTyped=flyAsks.text;if(editorKeys.take)editorKeys.take();note(("STRANDBOX writing: "+flyAsks.what+"\n").c_str());}
         else{if(editorKeys.give)editorKeys.give();if(flyHand)flyHand->stop();}   // what is still held down counts for nothing
     }
     bool Runtime::flyType(uint64_t now){
         auto presses=editorKeys.presses?editorKeys.presses():std::vector<mod::chat::Press>{};presses.insert(presses.end(),chatScripted.begin(),chatScripted.end());chatScripted.clear();
         using P=mod::chat::Press;
+        // Ready words, up and down through them: on a controller they are the only ones, so the first is there already.
+        {const uint16_t was=flyWritePad;flyWritePad=flyPad().buttons;const uint16_t now_=uint16_t(flyWritePad&~was);if(now_)flyPadUsed=true;else if(!presses.empty())flyPadUsed=false;
+         if(!flyAsked){flyAsked=true;using W=mod::creator::Words;flyIdeas=mod::creator::ideas(*editor,flyKeeps?W::Own:flyAsks.most==mod::jobs::MessageMax?W::Message:flyAsks.what=="Name of the job"?W::Job:W::Thing);flyIdea=flyIdeas.size()-1;
+             flyReady=false;if(flyPadUsed&&flyTyped.empty()){flyIdea=0;flyTyped=flyIdeas[0];flyReady=true;}}
+         for(auto b:{std::pair<uint16_t,P::Kind>{0x1,P::Up},{0x2,P::Down},{0x8,P::Down},{0x4,P::Up},{0x1000,P::Enter},{0x2000,P::Escape}})if(now_&b.first){P x{};x.kind=b.second;presses.push_back(x);}
+         if(now_&0x4000)flyTyped.clear();}
         for(auto& p:presses){
+            if(p.kind==P::Up||p.kind==P::Down){const size_t n=flyIdeas.size();flyIdea=p.kind==P::Down?(flyIdea+1)%n:(flyIdea+n-1)%n;flyTyped=flyIdeas[flyIdea];flyReady=true;continue;}
+            if(flyReady&&p.kind==P::Char)flyTyped.clear();   // his own words instead of the ready ones
+            flyReady=false;
             if(p.kind==P::Char){if(p.ch>=0x20&&p.ch<0x7f&&flyTyped.size()<flyAsks.most)flyTyped+=char(p.ch);}
             else if(p.kind==P::Back){if(!flyTyped.empty())flyTyped.pop_back();}
             else if(p.kind==P::Escape){flyThen.clear();flyWrite(false);return true;}
@@ -453,6 +469,7 @@ bool flycamAllowed(Runtime& r){return r.inWorldNow()&&!(r.cache.local.flags&(ds:
         if(const auto t=flyHand->taken();!t.empty()){flyDeed(t,now);return;}
         for(auto& l:out.lines){
             if(l.rfind("forget kit:",0)==0){flyForget(l.substr(11));continue;}
+            if(l.rfind("forget do:open ",0)==0){flyDiscard(l.substr(15),now);continue;}
             if(l.rfind("put start:",0)==0){flyBegin(l.substr(4,l.find(' ',4)-4),flyAim.at,now);continue;}
             const auto r=editor->apply(l,{},now);
             if(l.rfind("moveto",0)!=0)note(("STRANDBOX "+routeJson(l)+": "+routeJson(r.line)+"\n").c_str());

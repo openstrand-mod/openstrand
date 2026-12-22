@@ -58,7 +58,7 @@ public:
     // ---- The bar -------------------------------------------------------------------------------------------------------
     std::string item() const {return slot_<bar_.size()?bar_[slot_]:std::string();}
     const Item* itemOf(const std::string& id) const;
-    // The things of the player's own (kits.h, their ids "kit:..."), on the shelf after the first. Deleted there with the delete button: a line "forget ID".
+    // The things of the player's own (kits.h, their ids "kit:..."), on the shelf after the first. Deleted there with the delete button, pressed twice: a line "forget ID"; the saved jobs on the last shelf too.
     static constexpr const char* Mine="My things";
     void mine(std::vector<Item> items);
     const std::vector<std::string>& bar() const {return bar_;}
@@ -93,7 +93,7 @@ public:
     std::string text(const Aim&,const Seen&,bool pad) const;
 private:
     std::vector<Item> items_;std::vector<std::string> bar_,shelves_;size_t slot_=0;std::string before_;
-    bool open_=false;size_t shelf_=0,card_=0;std::string search_,taken_;
+    bool open_=false;size_t shelf_=0,card_=0;std::string search_,taken_,doomed_;   // doomed_: the card whose delete button was pressed once
     size_t row_=0;bool job_=false;std::string rowOf_;
     Buttons was_;
     Buttons held_=all();        // held since before: nothing until let go (the key that starts the flight also ends it)

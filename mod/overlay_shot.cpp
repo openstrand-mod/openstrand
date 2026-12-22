@@ -25,14 +25,15 @@ struct Stage {
 }
 int main(int n,char** a){
     if(n<5){std::puts("overlay-shot empty|build|mine|several|enemy|rules|catalogue|bosses|search|begin|write|wait|host|guest|match|out|won|find|ask BACKGROUND.ppm OUT.ppm FONTS/ [WIDTH HEIGHT]");return 2;}
-    const std::string what=a[1];Stage s;s.v.pad=what=="enemy"||what=="bosses";using B=flyedit::Buttons;
+    const std::string what=a[1];Stage s;s.v.pad=what=="enemy"||what=="bosses"||what=="name";using B=flyedit::Buttons;
     s.v.aim.found=true;s.v.aim.at={6,100,-8};
-    if(what=="build"||what=="enemy"||what=="write"||what=="wait"||what=="rules"){
+    if(what=="build"||what=="enemy"||what=="write"||what=="name"||what=="wait"||what=="rules"){
         s.begin("start:capture",0,10);s.go("put mule 25 100 5");s.go("set count 3");s.go("put patrol 45 100 25");s.go("put patrol 15 100 45");s.go("put message -30 100 -20");s.go("write Hold the hill. They are coming.");s.go("put truck -20 100 -5");s.go("set yaw 45");s.go("sel none");
         if(what=="build"){s.v.say="placed Truck";s.v.good=true;s.v.saidAt=1;s.hand.hold("shelter");}
         if(what=="enemy"){for(auto& o:s.e.things())if(o.asset=="mule")s.go("sel "+o.id);s.go("set opt.life 250");s.press(&B::fewer,3);}
         if(what=="rules"){s.press(&B::fewer);s.press(&B::fewer,1);}
         if(what=="write"){s.v.asks="Message for whoever enters here";s.v.typed="Leave the cargo. Run";}
+        if(what=="name"){s.go("sel none");s.v.asks="Name of the job";s.v.typed=creator::ideas(s.e,creator::Words::Job)[0];}
         if(what=="wait")s.v.waiting="Going to the start of the job";}
     if(what=="catalogue"||what=="bosses"||what=="search"){s.begin("start:delivery",0,-30);s.go("sel none");s.hand.hold(what=="bosses"?"octopus":"watchtower");s.hand.open(true);if(what=="search"){for(char c:std::string("tar"))s.hand.type(c);s.v.cursor=true;s.v.cx=900;s.v.cy=420;}}
     if(what=="begin"){s.hand.hold("start:delivery");s.hand.open(true);}

@@ -105,8 +105,16 @@ int main(){
      CHECK(creator::deeds(t.e,{},"No server")[0].card.text=="No server"&&creator::deeds(t.e,{},"No server")[1].card.tag.empty());
      t.hand.share(creator::deedItems(d));const auto held=t.hand.item();t.press(&Buttons::share,t.aim(0,300));CHECK(t.hand.open()&&t.hand.shelves()[t.hand.shelf()]=="Save and share"&&t.hand.cards().size()==6);
      {creator::Painter p;creator::View v;v.editor=&t.e;v.hand=&t.hand;v.deeds=d;const auto s=p.paint(v);CHECK(s.catalogue.shelves.back().name=="Save and share"&&s.catalogue.cards.size()==6&&s.catalogue.cards[0].verb=="Publish"&&s.catalogue.shelves.size()==t.hand.shelves().size());}
-     t.press(&Buttons::act,t.aim(0,300));CHECK(!t.hand.open()&&t.hand.item()==held&&t.hand.taken()=="do:publish"&&t.hand.taken().empty()&&t.e.draft().checkpoints.size()==1);
+     // A saved job goes with the delete button pressed twice on it; one press, or another card in between, deletes nothing.
+      {Buttons x;x.remove=true;auto go=[&](size_t card){t.hand.point(flyedit::Hand::npos,card);t.hand.step({},t.aim(0,300),t.seen(),2000000);const auto o=t.hand.step(x,t.aim(0,300),t.seen(),2000010);t.hand.step({},t.aim(0,300),t.seen(),2000020);return o.lines;};
+       CHECK(go(0).empty()&&go(0).empty()&&go(5).empty()&&go(4).empty()&&go(5).empty()&&go(5)==std::vector<std::string>{"forget do:open draft-old-road"});t.hand.point(flyedit::Hand::npos,0);}
+      t.press(&Buttons::act,t.aim(0,300));CHECK(!t.hand.open()&&t.hand.item()==held&&t.hand.taken()=="do:publish"&&t.hand.taken().empty()&&t.e.draft().checkpoints.size()==1);
      t.press(&Buttons::open,t.aim(0,300));t.press(&Buttons::left,t.aim(0,300));t.press(&Buttons::left,t.aim(0,300));CHECK(t.hand.shelves()[t.hand.shelf()]=="Save and share");}                               // on a controller: Back, LB twice
+    // Words to choose from: they fit the job, are all different, and the editor takes each of them.
+    {using W=creator::Words;Bench t;t.e.apply("put capture 50 10 0",{},1);t.e.apply("sel none",{},1);auto v=creator::ideas(t.e,W::Job);CHECK(v.size()>=8&&v[0].find(" match")!=std::string::npos);
+     t.e.apply("set teams 2",{},1);CHECK(creator::ideas(t.e,W::Job)[0].find(" battle")!=std::string::npos);Bench c;c.e.apply("put resins 9 10 0",{},1);c.e.apply("sel none",{},1);CHECK(creator::ideas(c.e,W::Job)[0].find(" delivery")!=std::string::npos);
+     for(auto w:{W::Job,W::Thing,W::Own,W::Message}){auto all=creator::ideas(t.e,w);CHECK(std::set<std::string>(all.begin(),all.end()).size()==all.size()&&all.size()>=8);for(auto& x:all)CHECK(x.size()<=(w==W::Own?kits::NameMax:w==W::Message?jobs::MessageMax:jobs::NameMax));}
+     for(auto& x:creator::ideas(t.e,W::Job))CHECK(t.e.apply("write "+x,{},1).ok&&t.e.draft().name==x);}
     // Y on a thing that can be linked links it instead of copying onto it.
     {flyedit::Hand h({{"area","Area","The job"}});Buttons none,y;y.copy=true;Aim a;a.found=true;a.thing="o1";flyedit::Seen s;s.chosen=1;h.step(none,a,s,0);
      a.link=flyedit::Link::On;auto o=h.step(y,a,s,10);CHECK(o.lines.size()==1&&o.lines[0]=="link o1");h.step(none,a,s,20);
@@ -128,7 +136,7 @@ int main(){
      u.hand.key(flyedit::Key::Take);u.press(&Buttons::act,u.aim(100,0));CHECK(u.e.draft().objects.size()==3&&u.seen().chosen==3&&u.seen().grouped&&u.refused==0);
      {creator::Painter p;creator::View v;v.editor=&u.e;v.hand=&u.hand;v.aim=u.aim(300,0);const auto s=p.paint(v);if(s.rings.size()!=7)std::printf("rings %zu labels %zu\n",s.rings.size(),s.labels.size());CHECK(s.rings.size()==4+3);}          // the three, the start, and where the next three would stand
      u.press(&Buttons::undo,u.aim(300,0));CHECK(u.e.draft().objects.empty());
-     u.hand.open(true);u.hand.point(1,0);Buttons x;x.remove=true;const auto o=u.hand.step(x,u.aim(0,300),u.seen(),999999);CHECK(o.lines==std::vector<std::string>{"forget kit:mule-camp"});
+     u.hand.open(true);u.hand.point(1,0);Buttons x;x.remove=true;auto o=u.hand.step(x,u.aim(0,300),u.seen(),999999);CHECK(o.lines.empty());u.hand.step({},u.aim(0,300),u.seen(),1000010);o=u.hand.step(x,u.aim(0,300),u.seen(),1000020);CHECK(o.lines==std::vector<std::string>{"forget kit:mule-camp"});
      u.e.kits({});u.hand.mine({});CHECK(u.hand.shelves().size()==creator::shelves().size()&&u.hand.itemOf(u.hand.item()));
      // What is not a file of ours, or names something this build has not, is refused with a reason.
      CHECK(!kits::decode("{}",&why)&&!kits::decode("no",&why)&&!kits::decode(R"({"format":1,"name":"x","things":[{"kind":"enemy","asset":"mule","at":[0,0,99999]}]})",&why)&&!kits::decode(R"({"format":1,"name":"x","things":[{"kind":"start","at":[0,0,0]}]})",&why));

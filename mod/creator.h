@@ -30,6 +30,10 @@ using Ground=std::function<double(double x,double y,double z)>;   // game axes: 
 struct Deed { std::string id;overlay::Card card; };
 std::vector<Deed> deeds(const jobeditor::Editor&,const std::vector<std::string>& saved,const std::string& why);
 std::vector<flyedit::Item> deedItems(const std::vector<Deed>&);
+// Words to choose from instead of typing them (a controller has no letters): names for this job, for a thing of it or of the player's own, messages.
+// They fit the job as it is, and another job begins with another one.
+enum class Words : uint8_t { Job, Thing, Own, Message };
+std::vector<std::string> ideas(const jobeditor::Editor&,Words);
 struct View {
     std::vector<Deed> deeds;
     const jobeditor::Editor* editor=nullptr;const flyedit::Hand* hand=nullptr;flyedit::Aim aim;flyedit::Seen seen;bool pad=false;

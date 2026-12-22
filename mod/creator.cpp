@@ -117,6 +117,17 @@ std::vector<Deed> deeds(const jobeditor::Editor& e,const std::vector<std::string
     for(auto& f:saved){if(f.rfind("draft-",0)!=0)continue;std::string n=f.substr(6);for(auto& c:n)if(c=='-')c=' ';if(!n.empty()&&n[0]>='a'&&n[0]<='z')n[0]=char(n[0]-32);add("do:open "+f,n,"A job you saved on this PC","",Route,Gold,"Open");}
     return v;}
 std::vector<flyedit::Item> deedItems(const std::vector<Deed>& d){std::vector<flyedit::Item> v;for(auto& x:d)v.push_back({x.id,x.card.name,flyedit::Hand::Share,x.card.text});return v;}
+std::vector<std::string> ideas(const jobeditor::Editor& e,Words of){
+    if(of==Words::Message)return {"Enemies ahead","This way","Watch your step","Hold this place","It gets worse from here","Take cover","Almost there","Do not stop here","Look up","Well done","Turn back","Listen"};
+    if(of==Words::Own)return {"My camp","My arena","My outpost","My ambush","My course","My base","My fort","My stage"};
+    if(of==Words::Thing)return {"First stop","Halfway","The climb","The crossing","The camp","The gate","The drop","The ruins","Last stretch","The top"};
+    const auto& j=e.draft();const auto things=e.things();const auto* p=jobs::pointsOf(j);bool cargo=false,enemy=false,boss=false;
+    for(auto& o:things){const auto* k=find(o.asset);if(!k)continue;cargo|=k->shelf==std::string("Cargo");boss|=k->shelf==std::string("Bosses");enemy|=o.kind==scene::Kind::Enemy;}
+    const std::string what=p&&p->sides?"battle":p?"match":boss?"hunt":cargo?"delivery":j.modes.front()!=jobs::Mode::Coop?"race":enemy?"raid":"walk";
+    const char* const first[]={"Storm","Ridge","Silent","Tar","Dawn","Iron","Broken","Cold","High","Lost","Night","Long"};constexpr size_t n=sizeof first/sizeof *first;
+    const size_t from=(size_t(std::llabs(std::llround(j.start.at.x)))+size_t(std::llabs(std::llround(j.start.at.z)))+things.size())%n;
+    std::vector<std::string> v;for(size_t i=0;i<n;++i)v.push_back(std::string(first[(from+i)%n])+" "+what);
+    return v;}
 std::vector<std::string> bar(){return {"checkpoint","finish","resins_small","capture","message","shelter","truck","mule","titan"};}
 std::vector<Part> parts(const std::string& id){
     if(id=="start:delivery")return {{"start",0,0,{}},{"resins_small",6,-3,{}},{"resins",6,0,{}},{"metals",6,3,{}},{"truck",2,12,{}},{"mule",60,-12,{"set count 2"}},{"mule",70,14,{}},{"finish",120,0,{"set size 15"}},{"",0,0,{"sel none"}}};
@@ -292,6 +303,7 @@ overlay::Scene Painter::paint(const View& v){
     // The hand.
     for(auto& id:hand.bar()){const auto* k=find(id);if(!k)k=kitKind(e,id);if(k)s.bar.push_back({k->name,k->text,k->tag,"","",k->icon,k->tint});}
     s.slot=hand.slot();const auto h=hand.hints(v.aim,v.seen,v.pad);s.action=h.action;s.able=h.able;s.keys=h.keys;s.asks=v.asks;s.typed=v.typed;
+    if(!s.asks.empty()){if(v.pad)s.keys={{"A","keep it"},{"D-pad","another"},{"X","empty"},{"B","leave it as it was"}};else s.keys={{"Enter","keep it"},{"Up Down","ideas"},{"Esc","leave it as it was"}};}
     if(hand.open()){auto& c=s.catalogue;c.open=true;c.shelves=shelves();if(!e.kits().empty())c.shelves.insert(c.shelves.begin()+1,{flyedit::Hand::Mine,Hands,Mint,e.kits().size()});if(!v.deeds.empty())c.shelves.push_back({flyedit::Hand::Share,Message,Leaf,v.deeds.size()});c.shelf=hand.search().empty()?hand.shelf():size_t(-1);c.card=hand.card();c.search=hand.search();for(auto* i:hand.cards()){const auto* k=find(i->id);if(i->id.rfind("do:",0)==0){for(auto& d:v.deeds)if(d.id==i->id)c.cards.push_back(d.card);}else if(k)c.cards.push_back({k->name,k->text,k->tag,facts(*k),whole(k->id)?"IN IT":"YOU CAN SET",k->icon,k->tint});else if((k=kitKind(e,i->id)))for(auto& x:e.kits())if("kit:"+x.id==i->id)c.cards.push_back({k->name,k->text,"",inIt(x,"|"),"IN IT",k->icon,k->tint});}if(empty&&hand.search().empty()&&hand.shelf()==0)c.title="What will you make?";s.cursor=v.cursor;s.cx=v.cx;s.cy=v.cy;}
     // The settings.
     if(!chosen.empty()||hand.jobOpen()){const auto rows=settings(e);auto& q=s.panel;q.open=true;q.row=std::min(hand.row(),rows.empty()?size_t(0):rows.size()-1);for(auto& r:rows)q.rows.push_back(r.look);if(!rows.empty())q.help=rows[q.row].help;

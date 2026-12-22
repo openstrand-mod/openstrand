@@ -7,6 +7,7 @@ namespace {
 std::string num(double v){char b[32];std::snprintf(b,sizeof b,"%.2f",v);return b;}
 std::string place(const Point& p){return num(p.x)+" "+num(p.y)+" "+num(p.z);}
 std::string low(std::string s){for(auto& c:s)c=char(c>='A'&&c<='Z'?c+32:c);return s;}
+bool ownFile(const std::string& id){return id.rfind("kit:",0)==0||id.rfind("do:open draft-",0)==0;}   // a card of the player's own, which he can delete
 bool Buttons::* const Every[]={&Buttons::act,&Buttons::remove,&Buttons::copy,&Buttons::left,&Buttons::right,&Buttons::next,&Buttons::prev,&Buttons::more,&Buttons::fewer,&Buttons::open,&Buttons::write,
     &Buttons::undo,&Buttons::redo,&Buttons::play,&Buttons::leave,&Buttons::home,&Buttons::add,&Buttons::around,&Buttons::join,&Buttons::keep,&Buttons::map,&Buttons::after,&Buttons::before,&Buttons::share};
 }
@@ -93,8 +94,9 @@ Out Hand::step(const Buttons& given,const Aim& aim,const Seen& seen,uint64_t now
         if(pressed(y,wy,moveY_,now))key(b.more?Key::Up:Key::Down);
         if(b.right&&!w.right)key(Key::ShelfNext);
         if(b.left&&!w.left)key(Key::ShelfBefore);
+        {const auto l=cards();if(card_>=l.size()||l[card_]->id!=doomed_)doomed_.clear();}
         if(b.act&&!w.act)key(Key::Take);
-        else if(b.remove&&!w.remove){const auto l=cards();if(card_<l.size()&&l[card_]->id.rfind("kit:",0)==0)out.lines.push_back("forget "+l[card_]->id);}
+        else if(b.remove&&!w.remove){const auto l=cards();if(card_<l.size()&&ownFile(l[card_]->id)){const std::string id=l[card_]->id;if(doomed_==id){doomed_.clear();out.lines.push_back("forget "+id);}else doomed_=id;}}   // twice: the first press asks
         else if((b.leave&&!w.leave)||(b.open&&!w.open))open(false);
         if(!open_)stop();
         return out;}
@@ -167,7 +169,7 @@ Out Hand::step(const Buttons& given,const Aim& aim,const Seen& seen,uint64_t now
 }
 Hand::Hints Hand::hints(const Aim& aim,const Seen& seen,bool pad) const {
     Hints h;auto key=[&](const char* p,const char* k,const std::string& what){if(*(pad?p:k))h.keys.push_back({pad?p:k,what});};
-    if(open_){{const auto l=cards();if(card_<l.size()&&l[card_]->id.rfind("kit:",0)==0){key("A","Enter","take it");key("X","Delete","delete it");key("B","Esc","close");return h;}}key("A","Enter","take it");key("LB RB","Tab","shelf");key("","A-Z","search");key("B","Esc","close");return h;}
+    if(open_){{const auto l=cards();if(card_<l.size()&&ownFile(l[card_]->id)){key("A","Enter","take it");key("X","Delete",doomed_==l[card_]->id?"once more: it is deleted":"delete it");if(l[card_]->shelf==Share)key("LB RB","Tab","shelf");key("B","Esc","close");return h;}}key("A","Enter","take it");key("LB RB","Tab","shelf");key("","A-Z","search");key("B","Esc","close");return h;}
     const auto* i=itemOf(item());
     if(dragging_){h.action="Let go to leave it here";h.able=true;return h;}
     if(!aim.thing.empty()){h.action="Pick up";h.able=true;}

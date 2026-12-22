@@ -208,11 +208,11 @@ void catalogue(const Pen& p,const Scene& s){
      else if(!c.nothing.empty()){const auto m=p.measure(p.f.text,18,c.nothing,272);p.text(p.f.text,18,b.x+(b.w-m.x)/2,b.y+60*k+dy,fade(Soft,in),c.nothing,0,272);}}
     if(s.cursor){const float x=s.cx,y=s.cy;const ImVec2 q[]={{x,y},{x,y+24*k},{x+6*k,y+18.5f*k},{x+10.5f*k,y+27*k},{x+14*k,y+25*k},{x+9.8f*k,y+17*k},{x+17*k,y+16.5f*k}};d.AddConcavePolyFilled(q,7,fade(Text,in));d.AddPolyline(q,7,fade(Ink,in),ImDrawFlags_Closed,1.6f*k);}}
 void writing(const Pen& p,const Scene& s){
-    static std::string asks,typed;if(!s.asks.empty()){asks=s.asks;typed=s.typed;}
+    static std::string asks,typed;static std::vector<std::pair<std::string,std::string>> keys;if(!s.asks.empty()){asks=s.asks;typed=s.typed;keys=s.keys;}
     const float a=p.ease("writing",s.asks.empty()?0.f:1.f,18,0);if(a<.01f)return;
     const float k=p.k,W=std::max(620*k,p.wide(p.f.text,26,typed)+90*k),H=150*k,x=(p.w-W)/2,y=p.h/2-H-70*k+(1-a)*14*k;p.d->AddRectFilled({0,0},{p.w,p.h},rgb(0x04070A,.4f*a));p.glass(x,y,W,H,18*k,a);
     p.text(p.f.text,17,x+30*k,y+18*k,fade(Accent,a),asks);p.box(x+24*k,y+48*k,W-48*k,50*k,fade(rgb(0x060A0E,.8f),a),12*k);p.edge(x+24*k,y+48*k,W-48*k,50*k,fade(Accent,a),12*k,1.6f*k);p.text(p.f.text,26,x+42*k,y+55*k,fade(Text,a),typed+(std::fmod(p.t,1.)<.55?"|":""));
-    float cx=x+28*k;cx+=p.cap("Enter",cx,y+110*k,a)+8*k;p.text(p.f.text,16,cx,y+112*k,fade(Soft,a),"keep it");cx+=p.wide(p.f.text,16,"keep it")+20*k;cx+=p.cap("Esc",cx,y+110*k,a)+8*k;p.text(p.f.text,16,cx,y+112*k,fade(Soft,a),"leave it as it was");}
+    float cx=x+28*k;for(auto& q:keys){cx+=p.cap(q.first,cx,y+110*k,a)+8*k;p.text(p.f.text,16,cx,y+112*k,fade(Soft,a),q.second);cx+=p.wide(p.f.text,16,q.second)+20*k;}}
 void greeting(const Pen& p,const Greeting& g){
     const float k=p.k,W=450*k,pad=26*k,wrap=(W-2*pad)/k-16;float H=88*k;std::vector<float> high;
     for(auto& r:g.rows){high.push_back(34*k+p.measure(p.f.text,18,r.text,wrap).y+16*k);H+=high.back();}
