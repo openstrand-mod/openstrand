@@ -136,6 +136,19 @@ struct Walk {
     bool said(const std::string& part) const {for(auto& n:out.notes)if(n.text.find(part)!=std::string::npos)return true;return false;}
     size_t posted(ActionKind k) const {size_t n=0;for(auto& a:out.actions)if(a.action.kind==k)++n;return n;}
 };
+// A job's own cargo: only its pieces count, carried or set down there, and the guide goes to them first.
+void ownCargoRuns(){
+    std::string why;const auto j=parse(R"({"format":4,"name":"Boxes","start":{"at":[0,10,0],"countdown":false},"objects":[{"id":"o1","asset":"resins","at":[20,10,0]},{"id":"o2","asset":"metals","at":[30,10,0]}],"finish":{"at":[100,10,0],"radius":10},"stages":[{"id":"s1","objectives":[{"deliver":{"cases":2,"to":"finish"}}]}]})",&why);
+    CHECK(j&&ownCargo(*j)==2);if(!j){std::puts(why.c_str());return;}
+    Job k=*j;Runner r(k,1,Mode::Coop);Out o;uint64_t ms=1000;using P=Sample::Piece;
+    auto feed=[&](double x,std::vector<P> c){Sample s;s.ms=ms+=100;s.at={x,10,0};s.cases=9;s.vitals=Vitals::Ok;s.flagsKnown=true;s.cargo=c;r.feed(s,o);};
+    const P a{{20,10,0},true,false},b{{30,10,0},false,false};
+    for(int i=0;i<3;++i)feed(0,{a,b});for(int i=1;i<=15;++i)feed(i,{a,b});CHECK(r.state()==State::Running);
+    CHECK(r.target()&&r.target()->first=="Cargo"&&r.target()->second.x==20);
+    feed(20,{{{20,10,0},true,true},b});CHECK(r.target()&&r.target()->second.x==30);
+    for(double x=20;x<=100;x+=0.6)feed(x,{{{x,10,0},true,true},b});CHECK(r.state()==State::Running);   // nine of his own do not count
+    feed(100,{{{97,10,0},true,false},{{100,10,0},true,true}});feed(100,{{{97,10,0},true,false},{{100,10,0},true,true}});CHECK(r.state()==State::Finished);
+}
 static void solo(){
     Job j=must(example());
     {   Walk w(j);w.at(0,0);w.to(20,0);w.to(100,0);w.to(200,0);CHECK(w.r.stage()==1&&w.said("Ridge reached.")&&w.said("Pass reached."));
@@ -1442,6 +1455,7 @@ static void hostileMode(){
     CHECK(a.load(hostileJob(),"hostile",fa,&why));CHECK(json::parse(a.scoreJson()).get("hits_landed").integer()==0);
 }
 int main(){
+    ownCargoRuns();
     format();paste();imported();solo();triggerShapes();arena();team();convoy();replay();actions();traps();objects();spawnTraps();trapOptions();clearedTraps();coopTraps();convoyTraps();arenaTraps();server();liveDigest();caption();liveReplay();freeReplay();storyFormat();storyBoss();storyOrder();board();lastRun();hostileMode();
     if(failures){std::fprintf(stderr,"%u failures\n",failures);return 1;}
     std::puts("jobs tests passed");return 0;

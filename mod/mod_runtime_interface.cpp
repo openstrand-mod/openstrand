@@ -287,7 +287,7 @@ namespace mod_runtime {
         mod::jobs::Sample s;s.ms=now;s.at={cache.local.position[0],cache.local.position[1],cache.local.position[2]};
         s.vehicle=(cache.local.flags&(ds::Vehicle|ds::Passenger))!=0;
         const auto facts=jobFacts();s.inWorld=facts.inWorld;
-        if(g.runner()&&g.runner()->state()!=mod::jobs::State::Loaded)s.cases=routeCases(now);
+        if(g.runner()&&g.runner()->state()!=mod::jobs::State::Loaded){s.cases=routeCases(now);if(mod::jobs::ownCargo(g.runner()->job()))s.cargo=jobCargo?*jobCargo:std::vector<mod::jobs::Sample::Piece>{};}
         s.vitals=!vitalsSeen.known?mod::jobs::Vitals::Unknown:vitalsSeen.caught?mod::jobs::Vitals::Caught:vitalsSeen.dead?mod::jobs::Vitals::Dead:mod::jobs::Vitals::Ok;
 #ifdef MOD_FAKE_NETWORK
         if(fakeVitalsSet)s.vitals=fakeVitals.caught?mod::jobs::Vitals::Caught:fakeVitals.dead?mod::jobs::Vitals::Dead:mod::jobs::Vitals::Ok;

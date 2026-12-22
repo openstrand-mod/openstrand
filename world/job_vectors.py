@@ -278,6 +278,9 @@ def main(tool, out_path):
     hut = {"id": "hut", "asset": "shelter", "at": [5.1, 0, 3], "yaw": 90, "name": "Dry spot"}
     case("structure", ob([hut, camp], [{"place": ["camp"]}])); case("structure plain", ob([drop(drop(hut, ["yaw"]), ["name"])], [{"message": "m"}])); bad("structure placed", ob([hut], [{"place": ["hut"]}]))
     bad("structure yaw 360", ob([put(hut, ["yaw"], 360)], [{"message": "m"}])); bad("structure count", ob([put(hut, ["count"], 2)], [{"message": "m"}])); bad("structure no at", ob([drop(hut, ["at"])], [{"message": "m"}]))
+    box = {"id": "box", "asset": "resins", "at": [5.1, 0, 3], "name": "Fragile", "group": "g2"}
+    case("cargo", ob([box, hut, camp], [{"place": ["camp"]}])); case("cargo plain", ob([drop(drop(box, ["group"]), ["name"])], [{"message": "m"}])); bad("cargo placed", ob([box], [{"place": ["box"]}]))
+    bad("cargo yaw", ob([put(box, ["yaw"], 90)], [{"message": "m"}])); bad("cargo no at", ob([drop(box, ["at"])], [{"message": "m"}]))
     bad("place unknown", ob([camp], [{"place": ["nobody"]}])); bad("place twice", ob([camp], [{"place": ["camp", "camp"]}])); bad("place none", ob([camp], [{"place": []}]))
     bad("place text", ob([camp], [{"place": "camp"}])); bad("place where", ob([camp], [{"place": ["camp"], "where": "here"}])); bad("place and more", ob([camp], [{"place": ["camp"], "message": "m"}]))
     bad("object twice", ob([camp, camp], [{"message": "m"}])); bad("object reserved", ob([put(camp, ["id"], "start")], [{"message": "m"}])); bad("object no id", ob([drop(camp, ["id"])], [{"message": "m"}]))

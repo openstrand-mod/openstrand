@@ -109,6 +109,7 @@ public:
     void selfName(const std::string& n){selfName_=n;}
     // The convoy's host for games=host: who started it together (RaceGo's sender; alone: this player).
     uint64_t host() const {return starter_?starter_:self_;}
+    bool mayHost() const {return host()==self_;}
     // A job from a paste string (DSJ1-), a route challenge (DSR1-) or a document; mode "coop", "race" or "" (the
     // job's first). false with `why`: unreadable, no such mode, or above what this server allows.
     bool load(const std::string& text,const std::string& mode,const jobaction::Facts&,std::string* why);

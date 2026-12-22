@@ -1561,6 +1561,8 @@ struct Runtime final {
     std::optional<mod::flycam::View> flyResume;std::unique_ptr<mod::flyedit::Hand> flyHand;mod::flyedit::Aim flyAim;std::string flySay;mod::dialog::Lock flyLock;
     // A job's structures in this game (stageset.h): the draft's while it is edited, else the loaded job's.
     mod::stageset::Set stageSet;uint64_t stageAt=0,stagePorter=0;std::vector<mod::stageset::Want> stageWants;bool stageNoted=false;void tickStageSet(uint64_t now);
+    // A run's own cargo (cargoset.h), and where its pieces are for the runner.
+    mod::cargoset::Set jobCargoSet;uint64_t jobCargoAt=0,jobCargoRun=0;bool jobCargoNoted=false;std::string jobCargoLine;std::optional<std::vector<mod::jobs::Sample::Piece>> jobCargo;void tickJobCargo(uint64_t now);
     std::optional<float> flyBlood;uint64_t flyBloodAt=0;bool flyHurt(uint64_t now);   // Sam lost blood since the last look
     void flyOpen();void flyEnd();void flyTick(uint64_t now);void flyBack(FlyReturn);std::string flyText() const;void flyDraw();void flyCamera(const mod::puppet::Transform&);bool flyOverlayNoted=false;
     mod::pad::Gamepad flyPad(uint8_t* mouse=nullptr) const;

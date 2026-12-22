@@ -1,0 +1,56 @@
+#pragma once
+// A job's own cargo in this game: each piece made once at its place when someone is near, known by the record the game made for
+// it, followed while it is carried or lies somewhere, and taken away when the run is over. A piece whose record is gone (broken,
+// recycled) is lost: it is not made again, and its number is never looked at again. Pure: the calls are the caller's.
+#include <array>
+#include <cmath>
+#include <cstdint>
+#include <map>
+#include <set>
+#include <string>
+#include <vector>
+namespace mod::cargoset {
+struct Want { std::string id;uint32_t hash=0;std::array<double,3> at{}; };                              // game axes
+struct Seen { uint32_t index=0,hash=0;bool lying=false,carried=false;std::array<double,3> at{}; };      // a cargo record; carried: by this porter
+struct Piece { std::string id;std::array<double,3> at{};bool there=false,carried=false; };              // there: made; else where it will be
+constexpr double NearMetres=300,MatchMetres=6;constexpr uint64_t AppearMs=8000;constexpr unsigned MakesPerStep=2;
+struct Step { std::vector<Want> make;std::vector<uint32_t> remove;std::vector<Piece> pieces,found;std::vector<std::string> lost; };   // found: made since the last step, where it lies
+class Set {
+public:
+    // running: the run is under way (its cargo is made); false: whatever is left of it goes. Never with a table that could not be read.
+    Step step(const std::vector<Want>&,bool running,const std::vector<Seen>&,const std::array<double,3>& porter,uint64_t now);
+    bool idle() const {return mine_.empty();}
+    void forget(){mine_.clear();}
+private:
+    struct Mine { Want want;uint64_t at=0;int64_t index=-1;bool lost=false;std::set<uint32_t> before; };   // before: records of its kind that were there already
+    std::map<std::string,Mine> mine_;
+};
+inline Step Set::step(const std::vector<Want>& wants,bool running,const std::vector<Seen>& seen,const std::array<double,3>& p,uint64_t now){
+    Step s;std::map<uint32_t,const Seen*> by;for(auto& x:seen)by[x.index]=&x;
+    std::set<uint32_t> taken;for(auto& m:mine_)if(m.second.index>=0)taken.insert(uint32_t(m.second.index));
+    for(auto& [id,m]:mine_){if(m.lost)continue;
+        if(m.index<0){const Seen* best=nullptr;double d=MatchMetres;
+            for(auto& x:seen){const double away=std::hypot(x.at[0]-m.want.at[0],x.at[1]-m.want.at[1]);
+                if(x.hash==m.want.hash&&x.lying&&!m.before.count(x.index)&&!taken.count(x.index)&&away<=d){best=&x;d=away;}}
+            if(best){s.found.push_back({id,best->at,true,false});m.index=best->index;taken.insert(best->index);}
+            else if(now>=m.at+AppearMs){m.lost=true;s.lost.push_back(id);}}
+        else if(const auto x=by.find(uint32_t(m.index));x==by.end()||x->second->hash!=m.want.hash){m.lost=true;m.index=-1;s.lost.push_back(id);}}
+    if(!running){
+        for(auto it=mine_.begin();it!=mine_.end();){auto& m=it->second;
+            if(!m.lost&&m.index<0){++it;continue;}   // still on its way: it goes once it is here
+            if(!m.lost)s.remove.push_back(uint32_t(m.index));
+            it=mine_.erase(it);}
+        return s;}
+    for(auto& w:wants){
+        auto it=mine_.find(w.id);
+        if(it==mine_.end()){
+            if(s.make.size()<MakesPerStep&&std::hypot(w.at[0]-p[0],w.at[1]-p[1])<=NearMetres){
+                Mine m;m.want=w;m.at=now;for(auto& x:seen)if(x.hash==w.hash)m.before.insert(x.index);
+                mine_[w.id]=std::move(m);s.make.push_back(w);}
+            s.pieces.push_back({w.id,w.at,false,false});continue;}
+        const auto& m=it->second;if(m.lost)continue;
+        if(m.index<0){s.pieces.push_back({w.id,w.at,false,false});continue;}
+        const auto& x=*by[uint32_t(m.index)];s.pieces.push_back({w.id,x.carried?p:x.at,true,x.carried});}
+    return s;
+}
+}

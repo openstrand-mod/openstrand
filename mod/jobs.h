@@ -10,6 +10,7 @@
 #include "spawnkinds.h"
 #include "trapopts.h"
 #include "buildkinds.h"
+#include "cargokinds.h"
 #include <array>
 #include <cstdint>
 #include <map>
@@ -128,7 +129,8 @@ struct Trigger { std::string id;When when;Who who=Who::First;bool once=true;unsi
 // Something the job places: `spawn` holds what (kind, count, place, behaviour, spread, options; its `where` and `object`
 // are not used). name and group are the player's own and not part of the rules.
 // A structure (buildkinds.h) has only its kind (`structure`), its place and its facing: it stands while the job is loaded and no trigger names it.
-struct Object { std::string id,name,group;Action spawn;std::string structure;unsigned yaw=0; };
+// Cargo (cargokinds.h, `cargo`) likewise: it lies at its place once the run is under way, and only it counts for a delivery.
+struct Object { std::string id,name,group;Action spawn;std::string structure,cargo;unsigned yaw=0;bool fixed() const {return !structure.empty()||!cargo.empty();} };
 struct Content { std::string catalogue,entry; };   // a story job's entry in the story catalogue
 struct HostileRules { bool shove=true,battery=false; };   // explicit pvp rules always keep friendly fire off
 struct Job {
@@ -152,6 +154,7 @@ std::string canonical(const Job&);
 // The objects and the spawn actions that place them say the same thing twice, so that a runner needs no lookup. After a
 // change to the actions, adopt: each action's object takes what the action says (one not listed yet gets an object of its
 // own), then expand. After a change to the objects, expand: each action takes what its object says.
+unsigned ownCargo(const Job&);   // how many pieces of cargo the job brings
 void adopt(Job&);
 void expand(Job&);
 // What the rules digest covers: canonical without name, text, author, forked_from and version.
@@ -265,6 +268,8 @@ constexpr uint64_t FlagPrivateRoom=uint64_t(1)<<3,FlagGameOver=uint64_t(1)<<13,F
 struct Sample {
     uint64_t ms=0;Point at;bool vehicle=false;bool inWorld=true;   // inWorld: a pose, no loading screen or other event
     std::optional<unsigned> cases;Vitals vitals=Vitals::Unknown;
+    // The job's own cargo (cargoset.h): each piece not lost, where it is (or will be: not there yet); nullopt: not followed here.
+    struct Piece { Point at;bool there=true,carried=false; };std::optional<std::vector<Piece>> cargo;
     bool flagsKnown=false;uint64_t flags=0;
     bool suspended=false;                                // replay only: the track says this point was suspended
     bool story=false;                                    // replay only: the track says the story entry's end was reached here
@@ -377,7 +382,7 @@ private:
     Job doc_,job_;std::string digest_;uint64_t self_=0;Mode mode_;State state_=State::Loaded;Team convoy_;uint32_t team_=0;uint16_t seq_=0;
     unsigned stage_=0;uint64_t startMs_=0,endMs_=0,goMs_=0,lastMs_=0,stageMs_=0,result_=0,penaltyMs_=0,triggerAt_=0,trackAt_=0,suspendedSince_=0;
     bool together_=false,quiet_=false,trust_=false,casesVerified_=true;std::string reason_;
-    std::optional<Sample> prev_,speedFrom_,footFrom_,ready_;uint16_t failedRule_=0xffff;std::set<unsigned> beaten_;Team field_;std::vector<bool> everIn_;double progress_=0,total_=0;
+    std::optional<Sample> prev_,speedFrom_,footFrom_,ready_;uint16_t failedRule_=0xffff;std::set<unsigned> beaten_;std::optional<std::vector<Sample::Piece>> cargo_;Point here_;Team field_;std::vector<bool> everIn_;double progress_=0,total_=0;
     std::vector<uint64_t> episode_;                     // per restriction: when the breach began (0 none)
     std::vector<bool> broken_;                          // per restriction: this episode already acted on
     std::vector<uint64_t> lastFired_;std::vector<bool> condition_,areaIn_;std::vector<uint64_t> holdSince_,surviveSince_;

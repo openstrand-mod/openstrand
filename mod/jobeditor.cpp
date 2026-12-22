@@ -359,9 +359,12 @@ void Editor::changed(){
                 if(trap)
 #endif
                 s.objectives.push_back(o);break;}
-        draft_.stages={s};
         if(draft_.line&&!draft_.line->decoded.empty())draft_.finish=jobs::Zone{draft_.line->decoded.back(),finishRadius_};
-        else draft_.finish.reset();}
+        else if(!undo_.empty()&&undo_.back().line)draft_.finish.reset();   // it was the line's end
+        // Cargo and a delivery point: bring it all there.
+        if(const unsigned n=jobs::ownCargo(draft_);n&&draft_.finish){jobs::Objective o;o.kind=jobs::ObjectiveKind::Deliver;o.cases=std::min(n,jobs::CasesMax);o.to="finish";
+            if(s.objectives.size()<jobs::ObjectivesMax)s.objectives.push_back(o);}
+        draft_.stages={s};}
     // What the menus change is a trigger's action: its object follows (jobs::adopt). An object no trigger places any more
     // because this change deleted what placed it goes with it; one that was already placed by nothing stays.
 #ifndef MUTANT_STRANDBOX_OBJECT_LEFT
@@ -756,7 +759,7 @@ Result Editor::storyEdit(const std::vector<std::string>& w){
 std::vector<scene::Object> Editor::things() const {
     auto v=scenejob::objects(draft_);
     // A draft that Strandbox manages ends where its line ends: that finish is not a thing of its own.
-    if(managed_)v.erase(std::remove_if(v.begin(),v.end(),[](const scene::Object& o){return o.kind==scene::Kind::Finish;}),v.end());
+    if(managed_&&draft_.line)v.erase(std::remove_if(v.begin(),v.end(),[](const scene::Object& o){return o.kind==scene::Kind::Finish;}),v.end());
     return v;
 }
 std::optional<Result> Editor::sceneEdit(const std::vector<std::string>& w){
@@ -789,7 +792,11 @@ std::optional<Result> Editor::sceneEdit(const std::vector<std::string>& w){
         if(k=="start"){o.kind=scene::Kind::Start;}
         else if(k=="checkpoint"){o.kind=scene::Kind::Checkpoint;o.radius=10;o.name="CP "+std::to_string(draft_.checkpoints.size()+1);if(draft_.checkpoints.size()>=jobs::CheckpointsMax)return refuse("at most 200 checkpoints");}
         else if(k=="area"){o.kind=scene::Kind::Area;o.radius=30;if(draft_.areas.size()>=jobs::AreasMax)return refuse("at most 64 areas");}
-        else if(k=="finish")return refuse("the last checkpoint is the finish (or the end of the line)");
+        else if(k=="finish"){if(draft_.line)return refuse("the end of the line is where this job ends");
+            o.kind=scene::Kind::Finish;o.radius=float(draft_.finish?draft_.finish->radius:finishRadius_);}
+        else if(cargokinds::find(k)){if(jobs::ownCargo(draft_)>=jobs::CasesMax)return refuse("at most 40 pieces of cargo");
+            if(draft_.objects.size()>=jobs::ObjectsMax)return refuse("at most 1000 things");
+            o.kind=scene::Kind::Cargo;o.asset=k;o.radius=1;}
         else if(const auto* b=buildkinds::find(k)){if(draft_.objects.size()>=jobs::ObjectsMax)return refuse("at most 1000 things");
             o.kind=scene::Kind::Structure;o.asset=k;o.radius=b->radius;}
         else{const auto* kind=spawnkinds::find(k);if(!kind)return refuse("there is no "+k+" to place");
@@ -805,10 +812,11 @@ std::optional<Result> Editor::sceneEdit(const std::vector<std::string>& w){
         else if(v=="turn"){if(n.size()!=1)return refuse("turn DEGREES");changedAny=s.turn(chosen,float(n[0]));what="turned "+said(chosen.size());}
         else if(v=="dup"){if(n.size()!=3)return refuse("dup X Y Z");const auto from=s.find(chosen.front())->at,to=at(0);
             if(draft_.triggers.size()+chosen.size()>jobs::TriggersMax)return refuse("this job is full: at most 500 groups of enemies");
+            {unsigned c=jobs::ownCargo(draft_);for(auto& id:chosen)c+=s.find(id)->kind==scene::Kind::Cargo;if(c>jobs::CasesMax)return refuse("at most 40 pieces of cargo");}
             const auto made=s.copy(chosen,{to.x-from.x,to.y-from.y,to.z-from.z});if(made.empty())return refuse("the start is there once");changedAny=true;what="copied "+said(made.size());}
         else if(v=="del"){std::vector<std::string> l;for(auto& id:chosen)if(id!="start")l.push_back(id);
             if(l.empty())return refuse("a job needs its start: move it instead");changedAny=s.remove(l);what="deleted "+said(l.size());}
-        else if(v=="size"){if(n.size()!=1||n[0]<0||n[0]>500)return refuse("size: 0 to 500 m");changedAny=s.change(chosen,"",[&](scene::Object& o){if(o.corners.empty()&&o.kind!=scene::Kind::Structure)o.radius=float(n[0]);});what="size "+w[1]+" m";}
+        else if(v=="size"){if(n.size()!=1||n[0]<0||n[0]>500)return refuse("size: 0 to 500 m");changedAny=s.change(chosen,"",[&](scene::Object& o){if(o.corners.empty()&&o.kind!=scene::Kind::Structure&&o.kind!=scene::Kind::Cargo)o.radius=float(n[0]);});what="size "+w[1]+" m";}
         else if(v=="count"){if(n.size()!=1||n[0]<1||n[0]!=std::floor(n[0])||n[0]>8192)return refuse("count: 1 or more");
             changedAny=s.change(chosen,"",[&](scene::Object& o){if(o.kind==scene::Kind::Enemy)o.count=unsigned(n[0]);});what="count "+w[1];}
         else if(v=="group"){changedAny=s.group(chosen);if(!changedAny)return refuse("choose two or more things to group");what="grouped "+said(chosen.size());}
@@ -822,7 +830,7 @@ std::optional<Result> Editor::sceneEdit(const std::vector<std::string>& w){
 #endif
     dragged_=dragging_;
     std::vector<std::string> removed;const auto finish=draft_.finish;
-    draft_=scenejob::compose(draft_,s.objects(),&removed);if(managed_)draft_.finish=finish;
+    draft_=scenejob::compose(draft_,s.objects(),&removed);if(managed_&&draft_.line)draft_.finish=finish;
     changed();selected_=s.selected();
     if(!removed.empty()){what+="; with it: ";for(size_t i=0;i<removed.size();++i)what+=(i?", ":"")+removed[i];}
     return done(what);
@@ -1111,7 +1119,8 @@ bool Editor::load(const std::string& text,std::string* why){
     if(draft_.id.rfind("local-",0)==0)draft_.id.clear();
     // Managed: one stage of the editor's own shape (reach every checkpoint in order, follow the line).
     managed_=draft_.stages.size()==1;
-    if(managed_)for(auto& o:draft_.stages[0].objectives)managed_&=(o.kind==jobs::ObjectiveKind::Reach&&o.order&&!o.all)||o.kind==jobs::ObjectiveKind::Follow||o.kind==jobs::ObjectiveKind::Defeat;
+    if(managed_)for(auto& o:draft_.stages[0].objectives)managed_&=(o.kind==jobs::ObjectiveKind::Reach&&o.order&&!o.all)||o.kind==jobs::ObjectiveKind::Follow||o.kind==jobs::ObjectiveKind::Defeat
+        ||(o.kind==jobs::ObjectiveKind::Deliver&&o.to=="finish"&&jobs::ownCargo(draft_)&&o.cases==std::min(jobs::ownCargo(draft_),jobs::CasesMax));
     if(managed_&&draft_.finish)finishRadius_=draft_.finish->radius;
     active_=true;shown_=true;level_=0;page_=0;row_=0;changed();edits_=0;
     return true;
@@ -1313,6 +1322,7 @@ std::vector<Mark> Editor::marks(const Here& h) const {
     for(size_t k=0;k<corners_.size();++k){jobs::Point p;p.x=corners_[k][0];p.z=corners_[k][1];p.y=h.known?h.at.y:draft_.start.at.y;v.push_back({p,"Corner "+std::to_string(k+1)});}
     for(auto& t:draft_.triggers)for(auto& a:t.actions)if(a.kind==jobs::ActionKind::BossTrap||a.kind==jobs::ActionKind::MuleTrap||a.kind==jobs::ActionKind::Spawn)v.push_back({a.at,"Trap "+t.id});
     for(auto& p:draft_.paths)if(!p.decoded.empty())v.push_back({p.decoded.front(),"Route "+p.id});
+    for(auto& o:draft_.objects)if(const auto* c=cargokinds::find(o.cargo))v.push_back({o.spawn.at,o.name.empty()?c->title:o.name});
     if(recording_&&!raw_.empty())v.push_back({raw_.back(),"Recording"});
     if(h.known)std::stable_sort(v.begin(),v.end(),[&](const Mark& a,const Mark& b){return route::ground(a.at,h.at)<route::ground(b.at,h.at);});
     if(v.size()>MarksMax)v.resize(MarksMax);

@@ -27,6 +27,7 @@ std::vector<scene::Object> objects(const jobs::Job& j){
         for(auto& k:a.corners)o.corners.push_back({k[0]-x,k[1]-z});
         if(a.band){o.band=true;o.low=a.low-o.at.y;o.high=a.high-o.at.y;}}
     for(auto& e:j.objects){if(!e.structure.empty()){auto& b=add(Kind::Structure,e.id,e.spawn.at,0,e.name);b.asset=e.structure;b.group=e.group;b.yaw=float(e.yaw);b.radius=buildkinds::find(e.structure)->radius;continue;}
+        if(!e.cargo.empty()){auto& b=add(Kind::Cargo,e.id,e.spawn.at,1,e.name);b.asset=e.cargo;b.group=e.group;continue;}
         auto& o=add(Kind::Enemy,e.id,e.spawn.at,e.spawn.spread,e.name);
         o.asset=e.spawn.spawn;o.count=e.spawn.count;o.group=e.group;o.behaviour=spawnkinds::behaviourName(e.spawn.behaviour);
         for(auto& p:e.spawn.options.set){if(p.first=="yaw")o.yaw=float(std::atof(p.second.c_str()));else o.options[p.first]=p.second;}}
@@ -78,6 +79,8 @@ jobs::Job compose(const jobs::Job& given,const std::vector<scene::Object>& l,std
             j.areas.push_back(a);break;}
         case Kind::Structure:{if(!buildkinds::find(o.asset))break;
             jobs::Object e;e.id=o.id;e.name=o.name;e.group=o.group;e.structure=o.asset;e.spawn.at=o.at;e.yaw=unsigned(std::lround(o.yaw))%360;j.objects.push_back(e);break;}
+        case Kind::Cargo:{if(!cargokinds::find(o.asset))break;
+            jobs::Object e;e.id=o.id;e.name=o.name;e.group=o.group;e.cargo=o.asset;e.spawn.at=o.at;j.objects.push_back(e);break;}
         case Kind::Enemy:{const auto* k=spawnkinds::find(o.asset);if(!k)break;
             jobs::Object e;e.id=o.id;e.name=o.name;e.group=o.group;auto& a=e.spawn;a.kind=jobs::ActionKind::Spawn;a.spawn=k->name;a.at=o.at;
             a.count=std::max(1u,std::min(o.count,std::min(spawnkinds::CountMax,k->limit)));a.spread=whole(o.radius,0,unsigned(spawnkinds::SpreadMax));

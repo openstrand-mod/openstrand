@@ -82,11 +82,39 @@ def stage(p):
     p.pad('B: back', 'press B 150', 'wait 2500', capture=STAGE); p.shot('stage-ground')
     job('the draft closed: all of it gone', 'close', expect=r'^STAGE record \d+ taken down'); p.sleep(4); p.shot('stage-gone')
 
+CARGO = r'^(JOBCARGO|STRANDBOX|JOB) '
+def cargo(p):
+    # The whole of a delivery made from the air: a delivery point and a crate placed by the buttons, played, picked up, brought there, gone.
+    job = lambda what, *line, **k: p.command(what, 'puppet.job', ['edit', *line], k.pop('expect', r'^STRANDBOX '), capture=CARGO, kind='native', **k)
+    def placed(rec):
+        import re
+        m = re.search(r'put \S+ (-?[\d.]+) (-?[\d.]+) (-?[\d.]+)', '\n'.join(rec['lines'])); return m.groups() if m else ('0', '0', '0')
+    p.ride('goto', *OUTDOORS)
+    job('a new draft', 'new', expect=r'^STRANDBOX new')
+    p.pad('F6: up, looking down', 'key F6 250', 'wait 2500', 'key E 1500', 'look 0 -1 450', 'wait 1500', expect=r'^STRANDBOX flying', capture=CARGO, stop=True)
+    end, _ = p.pad('right: the delivery point, placed', 'key D 1500', 'press RIGHT 120', 'wait 400', 'press A 150', 'wait 800', expect=r'^STRANDBOX put finish', capture=CARGO, stop=True)
+    crate, _ = p.pad('Back: the cargo shelf; a crate placed', 'key W 1500', 'press BACK 120', 'wait 400', 'press A 150', 'wait 800', expect=r'^STRANDBOX put resins_small', capture=CARGO, stop=True)
+    p.shot('cargo-air')
+    p.pad('B: back to Sam', 'press B 150', 'wait 3000', capture=CARGO)
+    offset = p.mark(); _, text = job('the dry run: the crate comes', 'dry', expect=r'^JOBCARGO 1 of 1 there', secs=30)
+    p.observe('under way', 15, CARGO, until=r'^JOB state held -> running', offset=offset)
+    import re
+    m = re.search(r'^JOBCARGO o1 lies at (\S+) (\S+) (\S+)', text, re.M); x, y, z = m.groups() if m else ('0', '0', '0')
+    for k, (dx, dy, h) in enumerate(((-.9, 0, 0), (.9, 0, 180), (0, -.9, 90), (0, .9, 270))):   # the hand-over run's four sides
+        p.ride('place', str(float(x) + dx), str(float(y) + dy), str(float(z) + .1), str(h)); p.sleep(3)
+        p.command('where Sam is', 'puppet.flycam', ['status'], r'^FLYCAM status', capture=FLY); p.shot('cargo-crate%d' % k)
+        rec, _ = p.pad('E: picked up', 'tap C', 'wait 1500', 'tap C', 'wait 2500', 'tap E 200', 'wait 3000', expect=r'^JOBCARGO 1 of 1 there, 1 carried', capture=CARGO)
+        if rec['verdict'] == 'ok': break
+    p.shot('cargo-carried')
+    offset = p.mark(); x, y, z = placed(end); p.ride('goto', x, z, str(float(y) + 1))
+    p.observe('brought there: the job is done and the crate is gone', 15, CARGO, until=r'^JOBCARGO record \d+ taken away', offset=offset); p.shot('cargo-done')
+
 STEPS = [('start', 'native', 'F6: Strandbox opens and the camera leaves Sam', start), ('up', 'native', 'up, and look down', up),
          ('build', 'native', 'place, drag, undo, an area', build), ('back', 'native', 'back to Sam, who walks', back), ('far', 'native', 'over a kilometre away and back', far),
          ('play', 'native', 'play the job from the air', play),
          ('near', 'native', 'an enemy placed with no trigger comes when Sam is near', near),
-         ('stage', 'native', 'structures really there, copied, turned, deleted and gone', stage)]
+         ('stage', 'native', 'structures really there, copied, turned, deleted and gone', stage),
+         ('cargo', 'native', 'a delivery made from the air, played to its end', cargo)]
 def config(selected): return dict(puppet_probe=True, jobs=True, strandbox=True, virtual_pad=True)
 PROBE = Probe('strandfly', __doc__, STEPS, 'ep3-28h', config)
 if __name__ == '__main__': raise SystemExit(PROBE.main())

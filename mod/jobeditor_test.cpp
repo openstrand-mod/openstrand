@@ -481,7 +481,7 @@ int main(){
      x.key(Key::Enter,at(0,0),1);x.key(Key::Enter,at(0,0),1);assert(x.body(at(0,0)).find("entry: < 1 >")!=std::string::npos&&x.body(at(0,0)).find("Boss Battle: the first catcher")!=std::string::npos);}
     // ---- The draft as things in the world (the free camera's edits) -------------------------------------------------------------
     {jobeditor::Editor x;x.apply("new",at(0,0),1);auto ok=[&](const std::string& l){return x.apply(l,at(0,0)).ok;};
-     assert(!ok("moveto 1 2 3")&&!ok("put dragon 1 2 3")&&!ok("put mule 1 2")&&!ok("put mule 1 2 x")&&!ok("put finish 1 2 3"));
+     assert(!ok("moveto 1 2 3")&&!ok("put dragon 1 2 3")&&!ok("put mule 1 2")&&!ok("put mule 1 2 x"));
      assert(ok("put checkpoint 50 10 0")&&ok("put checkpoint 100 10 0")&&x.valid()&&x.draft().checkpoints.size()==2&&x.draft().stages[0].objectives[0].checkpoints.size()==2);
      // Enemies placed with no trigger come when a runner is near: a trigger each.
      assert(ok("put mule 60 10 5 3")&&ok("put soldier 70 10 5")&&x.valid()&&x.draft().objects.size()==2&&x.draft().objects[0].spawn.count==3);
@@ -503,6 +503,15 @@ int main(){
      // A structure stands by itself: no trigger, its facing kept, and it goes through the document unchanged.
      {const auto triggers=x.draft().triggers.size();assert(ok("put shelter 70 10 30")&&ok("turn 90")&&x.valid()&&x.draft().triggers.size()==triggers&&x.draft().objects.back().structure=="shelter"&&x.draft().objects.back().yaw==90);
       jobeditor::Editor y;std::string why;assert(y.load(x.document(),&why)&&y.things()==x.things());assert(ok("dup 90 10 30")&&ok("del")&&ok("undo")&&ok("undo")&&ok("undo")&&ok("undo"));}
+     // Cargo and a delivery point: the job is to bring all of it there, however much is added, moved or taken away.
+     {jobeditor::Editor d;d.apply("new",at(0,0),1);auto go=[&](const char* l){return d.apply(l,at(0,0)).ok;};
+      assert(go("put resins 20 10 0")&&!d.valid()&&go("put finish 80 10 0")&&d.valid()&&d.draft().stages[0].objectives.size()==1);
+      const auto& o=[&]()->const jobs::Objective&{return d.draft().stages[0].objectives.back();};
+      assert(o().kind==jobs::ObjectiveKind::Deliver&&o().cases==1&&o().to=="finish"&&d.draft().triggers.empty());
+      assert(go("put metals 25 10 0")&&o().cases==2&&go("dup 30 10 0")&&o().cases==3&&go("del")&&o().cases==2);
+      assert(go("put finish 90 10 0")&&d.draft().finish->at.x==90&&go("size 20")&&d.draft().finish->radius==20&&go("put checkpoint 50 10 0")&&d.draft().stages[0].objectives.size()==2&&d.valid());
+      std::string why;jobeditor::Editor y;assert(y.load(d.document(),&why)&&y.things()==d.things());assert(y.apply("put resins 40 10 0",at(0,0)).ok&&y.draft().stages[0].objectives.back().cases==3);
+      assert(go("sel finish")&&go("del")&&!d.draft().finish&&d.valid()&&d.draft().stages[0].objectives.size()==1);}
      // The only checkpoint gone: nothing to do yet, said, not a broken job.
      while(!x.draft().checkpoints.empty())assert(ok("sel "+x.draft().checkpoints[0].id)&&ok("del"));assert(!x.valid()&&ok("undo")&&x.valid());
      {std::string why;auto j=jobs::parse(x.document(),&why);assert(j);jobeditor::Editor y;assert(y.load(x.document(),&why)&&y.things()==x.things());}}

@@ -228,6 +228,7 @@ void expand(Job& j){
     for(auto& t:j.triggers)for(auto& a:t.actions)if(a.kind==ActionKind::Spawn)if(const Object* o=objectOf(j,a.object)){
         const auto where=a.where;const std::string id=a.object;a=o->spawn;a.where=where;a.object=id;}
 }
+unsigned ownCargo(const Job& j){unsigned n=0;for(auto& o:j.objects)n+=!o.cargo.empty();return n;}
 void adopt(Job& j){
     std::set<std::string> ids;
     for(auto& x:j.paths)ids.insert(x.id);
@@ -341,6 +342,9 @@ std::optional<Job> parse(const std::string& s,std::string* why){
                 if(x.get("asset").isString()&&buildkinds::find(x.get("asset").string())){
                     only(x,w,{"id","asset","at","yaw","name","group"});if(!x.has("at"))bad(w+" needs at");
                     o.structure=x.get("asset").string();o.spawn.at=point(x.get("at"),w+".at");o.yaw=whole(x,"yaw",w,0,359,0);}
+                else if(x.get("asset").isString()&&cargokinds::find(x.get("asset").string())){
+                    only(x,w,{"id","asset","at","name","group"});if(!x.has("at"))bad(w+" needs at");
+                    o.cargo=x.get("asset").string();o.spawn.at=point(x.get("at"),w+".at");}
                 else{only(x,w,{"id","asset","count","at","behaviour","spread","options","name","group"});o.spawn=spawnOf(x,w,"asset");}
                 o.name=text(x,"name",w,NameMax,true,"");if(x.has("group"))o.group=ident(x.get("group"),w+".group");j.objects.push_back(o);}}
         {const V& l=v.get("stages");if(!l.isArray()||l.items().empty()||l.items().size()>StagesMax)bad("stages: 1 to 32");
@@ -388,6 +392,7 @@ std::optional<Job> parse(const std::string& s,std::string* why){
                         const Object* o=nullptr;for(auto& x:j.objects)if(x.id==id)o=&x;
                         if(!o)bad(w+": object "+id+" does not exist");
                         if(!o->structure.empty())bad(w+": "+id+" is a structure: it stands without a trigger");
+                        if(!o->cargo.empty())bad(w+": "+id+" is cargo: it lies there without a trigger");
                         Action a=o->spawn;a.where=where;a.object=id;t.actions.push_back(a);}}
                 j.triggers.push_back(t);}}
         // References.
@@ -418,7 +423,7 @@ std::optional<Job> parse(const std::string& s,std::string* why){
             std::vector<std::string> paths;for(auto& x:j.paths)paths.push_back(x.id);
             for(auto& a:t.actions)if(a.kind==ActionKind::Spawn)if(auto why=trapopts::check(a.options,a.spawn,a.behaviour,&paths);!why.empty())bad(w+": "+why);}
         {std::vector<std::string> paths;for(auto& x:j.paths)paths.push_back(x.id);
-         for(auto& o:j.objects)if(o.structure.empty())if(auto why=trapopts::check(o.spawn.options,o.spawn.spawn,o.spawn.behaviour,&paths);!why.empty())bad("object "+o.id+": "+why);}
+         for(auto& o:j.objects)if(!o.fixed())if(auto why=trapopts::check(o.spawn.options,o.spawn.spawn,o.spawn.behaviour,&paths);!why.empty())bad("object "+o.id+": "+why);}
         adopt(j);if(j.objects.size()>ObjectsMax)bad("objects: at most 1000");
         if(j.story){unsigned n=0,first=0;
             for(size_t i=0;i<j.stages.size();++i)for(auto& o:j.stages[i].objectives)if(o.kind==ObjectiveKind::Story){++n;if(i==0)++first;}
@@ -512,6 +517,9 @@ std::string write(const Job& given,bool rules,bool id){
     o+="],\"objects\":[";
     for(size_t i=0;i<j.objects.size();++i){auto& x=j.objects[i];auto& a=x.spawn;
         if(!x.structure.empty()){o+=std::string(i?",":"")+"{\"id\":"+quote(x.id)+",\"asset\":"+quote(x.structure)+",\"at\":"+pt(a.at)+",\"yaw\":"+u(x.yaw);
+            if(!rules)o+=(x.name.empty()?std::string():",\"name\":"+quote(x.name))+(x.group.empty()?std::string():",\"group\":"+quote(x.group));
+            o+="}";continue;}
+        if(!x.cargo.empty()){o+=std::string(i?",":"")+"{\"id\":"+quote(x.id)+",\"asset\":"+quote(x.cargo)+",\"at\":"+pt(a.at);
             if(!rules)o+=(x.name.empty()?std::string():",\"name\":"+quote(x.name))+(x.group.empty()?std::string():",\"group\":"+quote(x.group));
             o+="}";continue;}
         o+=std::string(i?",":"")+"{\"id\":"+quote(x.id)+",\"asset\":"+quote(a.spawn)+",\"count\":"+u(a.count)+",\"at\":"+pt(a.at)+",\"behaviour\":\""+spawnkinds::behaviourName(a.behaviour)+"\",\"spread\":"+u(a.spread)
@@ -897,7 +905,7 @@ void Runner::storyEnd(bool done,const std::string& why,Out& out){
 void Runner::feed(const Sample& s,Out& out){
     if(state_==State::Idle||state_==State::Finished||state_==State::Failed||state_==State::Abandoned)return;
     if(s.ms<lastMs_)return;
-    if(state_==State::Running||state_==State::Suspended){lastMs_=s.ms;running(s,out);return;}
+    if(state_==State::Running||state_==State::Suspended){lastMs_=s.ms;cargo_=s.cargo;here_=s.at;running(s,out);return;}
     lastMs_=s.ms;
     // A story Boss Battle replay started anywhere may also start in the private room (the replay's code at once).
     const bool room=s.flagsKnown&&(s.flags&FlagPrivateRoom)&&job_.start.anywhere&&story_&&story_->kind==StoryKind::BossReplay;
@@ -1188,7 +1196,10 @@ void Runner::objectives(const Sample& s,Out& out){
         case ObjectiveKind::Deliver:{
             Point at;unsigned radius=0;if(!deliverPlace(o.to,at,radius))break;
             if(s.inWorld&&inZone(at,radius,s.at)){
-                unsigned n=o.cases;if(s.cases)n=std::min<unsigned>(*s.cases,63);else casesVerified_=false;
+                unsigned n=o.cases;
+                // A job with cargo of its own: only that counts, in his hands or set down inside the zone.
+                if(s.cargo){n=0;for(auto& x:*s.cargo)if(x.there&&(x.carried||inZone(at,radius,x.at)))++n;n=std::min(n,63u);}
+                else if(s.cases)n=std::min<unsigned>(*s.cases,63);else casesVerified_=false;
                 auto& said=deliveredSaid_[{stage_,oi}];
                 if(n>said){said=n;send(EventKind::Delivered,deliveredArg(stage_,oi,n),out);}}
             done=objectiveDone(stage_,oi);break;}
@@ -1388,7 +1399,12 @@ std::optional<std::pair<std::string,Point>> Runner::target() const {
                 if(!ok)return std::make_pair(job_.checkpoints[c].name.empty()?id:job_.checkpoints[c].name,job_.checkpoints[c].at);}
             break;
         case ObjectiveKind::Follow:return std::make_pair(std::string("Finish"),job_.finish?job_.finish->at:job_.line->decoded.back());
-        case ObjectiveKind::Deliver:{Point at;unsigned r=0;if(deliverPlace(o.to,at,r))return std::make_pair(o.to=="finish"?std::string("Finish"):o.to,at);break;}
+        case ObjectiveKind::Deliver:{Point at;unsigned r=0;if(!deliverPlace(o.to,at,r))break;
+            // Its own cargo first: the nearest piece still lying about, until enough of it is with him or there.
+            if(cargo_){unsigned have=0;const Sample::Piece* next=nullptr;
+                for(auto& x:*cargo_)if(x.there&&(x.carried||inZone(at,r,x.at)))++have;else if(!next||route::ground(x.at,here_)<route::ground(next->at,here_))next=&x;
+                if(have<o.cases&&next)return std::make_pair(std::string("Cargo"),next->at);}
+            return std::make_pair(o.to=="finish"?std::string("Finish"):o.to,at);}
         case ObjectiveKind::Hold:case ObjectiveKind::Survive:
             for(auto& a:job_.areas)if(a.id==o.area){Point c=a.at;if(!a.circle){c={0,0,0};for(auto& k:a.corners){c.x+=k[0];c.z+=k[1];}c.x/=double(a.corners.size());c.z/=double(a.corners.size());}return std::make_pair(a.id,c);}
             break;
@@ -1407,8 +1423,11 @@ std::string Runner::objectiveLine(const Point& here) const {
     if(state_==State::Loaded)return "Go to the start: "+metres(d);
     if(state_==State::Ready)return "At the start";
     if(state_==State::Held)return "Starting together...";
+    if(cargo_&&t->first=="Cargo"){const auto n=std::count_if(cargo_->begin(),cargo_->end(),[](auto& x){return x.carried;});
+        return "Pick up the cargo"+(cargo_->size()>1?" ("+std::to_string(n)+" of "+std::to_string(cargo_->size())+" with you)":std::string())+": "+metres(d);}
+    if(cargo_&&t->first=="Finish")for(auto& x:*cargo_)if(x.carried)return "Bring the cargo to the finish: "+metres(d);
     if(stage_<job_.stages.size())for(auto& o:job_.stages[stage_].objectives){
-        if(o.kind==ObjectiveKind::Deliver)return "Deliver "+std::to_string(o.cases)+" cases to "+t->first+": "+metres(d);
+        if(o.kind==ObjectiveKind::Deliver)return "Deliver "+std::to_string(o.cases)+(o.cases==1?" case to ":" cases to ")+t->first+": "+metres(d);
         if(o.kind==ObjectiveKind::Hold)return "Hold "+t->first+": "+metres(d);
         if(o.kind==ObjectiveKind::Survive)return "Survive";
         break;}
