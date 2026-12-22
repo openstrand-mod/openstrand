@@ -24,7 +24,7 @@ struct Stage {
 };
 }
 int main(int n,char** a){
-    if(n<5){std::puts("overlay-shot empty|build|enemy|rules|catalogue|bosses|search|begin|write|wait|host|guest|match|out|won|find|ask BACKGROUND.ppm OUT.ppm FONTS/ [WIDTH HEIGHT]");return 2;}
+    if(n<5){std::puts("overlay-shot empty|build|mine|several|enemy|rules|catalogue|bosses|search|begin|write|wait|host|guest|match|out|won|find|ask BACKGROUND.ppm OUT.ppm FONTS/ [WIDTH HEIGHT]");return 2;}
     const std::string what=a[1];Stage s;s.v.pad=what=="enemy"||what=="bosses";using B=flyedit::Buttons;
     s.v.aim.found=true;s.v.aim.at={6,100,-8};
     if(what=="build"||what=="enemy"||what=="write"||what=="wait"||what=="rules"){
@@ -36,6 +36,9 @@ int main(int n,char** a){
         if(what=="wait")s.v.waiting="Going to the start of the job";}
     if(what=="catalogue"||what=="bosses"||what=="search"){s.begin("start:delivery",0,-30);s.go("sel none");s.hand.hold(what=="bosses"?"octopus":"watchtower");s.hand.open(true);if(what=="search"){for(char c:std::string("tar"))s.hand.type(c);s.v.cursor=true;s.v.cx=900;s.v.cy=420;}}
     if(what=="begin"){s.hand.hold("start:delivery");s.hand.open(true);}
+    if(what=="mine"||what=="several"){
+        for(auto l:{"put mule 20 100 0","set count 3","put mule 40 100 14","put watchtower 30 100 -12","sel none","selnear 30 100 0 30"})s.go(l);if(what=="several")s.go("group");
+        if(what=="mine"){s.go("keep MULE camp");s.go("sel none");s.go("put shelter -20 100 5");s.go("put generator -30 100 5");s.go("selnear -25 100 5 9");s.go("keep Rest stop");s.go("sel none");s.hand.mine(creator::mine(s.e));s.hand.open(true);s.hand.point(1,1);}}
     if(what=="ghost")s.hand.hold("start:race");
     overlay::Scene card;bool carded=true;
     if(what=="host"||what=="guest"){cards::TitleFacts t;t.group=t.shared=true;t.focus="itm_continue";t.groupKey="F4";t.statusKey="F5";if(what=="host"){t.host=true;t.here={"Visiting Sam"};}else{t.hostSeen=t.hostWaits=true;t.hostName="Host Sam";t.here={"Host Sam"};}card.greeting=cards::title(t);}
