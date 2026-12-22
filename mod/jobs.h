@@ -325,7 +325,7 @@ struct Sample {
 };
 // What one call asks of the caller: lines to tell, actions to run (the glue maps them through jobaction.h), events to
 // send to the convoy, the run's end.
-struct Note { std::string text;bool warning=false; };
+struct Note { std::string text;bool warning=false,card=false; };   // card: the card of a run says it too (cards.h run)
 struct Dispatch { unsigned trigger=0;Action action;bool remote=false;unsigned step=0;unsigned stage=0;bool story=false; };   // remote: fired by another member (team actions);
                                                                                           // step: the arena's second line (the replay code);
                                                                                           // stage: the stage running when it fired;

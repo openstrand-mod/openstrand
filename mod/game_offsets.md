@@ -16451,3 +16451,29 @@ override is on):
 - **Back to Sam:** clearing the override while Sam's area was unloaded made the game itself show its loading screen
   (UI flags Loading+SystemPause) while it streamed his area back, then return to play with Sam standing at his place
   (148.90; ground 148.79). The probe ended its flight at the loading screen (its in-play gate). Saves unchanged at the end.
+
+## Songs
+
+Build 13300582, read in the pinned executable and tried live 2026-12-23 (`mod/music.h`, `dskit probe strandfly --steps songs` with a recording of the game's own sound).
+
+- **The list.** `*(image+0x7c0d6e0)` is the `DSMusicPlayerSystemResource`; its tracks are at `+0x30` (count and pointer), each a `DSMusicPlayerTrackResource`: id `+0x20`, seconds `+0x24`,
+  album `+0x30` (artist `+0x30` of it), title `+0x38`, both `LocalizedTextResource`s in the player's language. 44 tracks have a sound that can be played anywhere.
+- **The sound.** A track's own sound is only heard in a private room: setting the music player's enum fact elsewhere plays nothing. The races have the same songs as `DSRaceMissionBGMResource`s:
+  `*(*(image+0x7c0b000)+0x28)+0x2b8` is their list, matched with a track by its race id (`+0x48`).
+- **Playing it.** `SoundManager` = `*(image+0x7ae8700)`: make an instance `0x1db61a0` (manager, node, resource, flags), place it `0x1dc70d0` (manager, instance, matrix, speed), play
+  `0x1dbe850`, is it playing `0x1dbbe90`, stop over so many ms `0x1dc8290`, destroy `0x1dc5320` (manager, instance*). On the game's thread only.
+- **It has to be placed at the listener**, every tick: made and played without a place it lies at the world's origin and is silent, though the manager says that it plays.
+- The Xbox app's build has the list of races at another place that is not found yet: no songs there.
+
+## What a player sees again and again
+
+Build 13300582 (`mod/flow.h`; live 2026-12-23, `dskit probe veteran`).
+
+- **The scanner's scene at BTs.** Profile value 36 (`EDSPlayerProfileValueType::OdradekDemoSkip`, a byte in the profile's table that the difficulty is read from) is the game's option: 1 once per
+  save, 0 every time. `playerSystem+0x10382` and `+0x10383` (both saved) are the marks that it was seen. The scene is one demo request, and its id is at `playerSystem+0x20708`: `0x377addf`,
+  `0x10275e2b`, `0x624cdd28` one after the other, 12 s; `0x7c51ba5b` is the second camera's. With the option at 1 and the marks set the request is never made.
+- **The pages after a delivery.** `hub+0x288` (hub `*(image+0x7c00128)`), vtable `0x3e90138`: `+0x22` the auto-skip, which the game clears when the page opens, between two results and when it
+  closes; `+0x28` the part (1 the order, 2 the porter's grade, 3 the question whether to try again); results at `+0x48`/`+0x58`; the part's page at `+0x60` or `+0x68`, whose menu (`+0x30`,
+  vtable `0x3e8ed10`) advances when its byte `+0x141` is set. The last page is the one the auto-skip leaves to the player.
+- **The scenes it repeats.** 400 scene ids of 16 bytes at `image+0x7c0b010`: the ones the game counts how often they were seen.
+- **A loading screen that waits.** Game state bit `WaitCloseLoadingScreen` with the screen shown and no load pending; `0x3258eb0` is the press (`mod/areachange.h`).

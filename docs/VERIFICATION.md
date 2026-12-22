@@ -303,9 +303,24 @@ Design: [jobs.md](reference/features/jobs.md#hostile-mode).
   It found that **P** also opened the server's page, and that a race opened again was a convoy; both fixed.
 - **Live 2026-12-23, the v0.5.1 player build** (Setup over v0.5.0, the launcher's **Play online**, the game through Steam, the main server still on v0.5.0; one player): the title card,
   the hint for **F11** with the server's nine jobs, **F6**, a checkpoint placed with the real mouse, **P** with **Publish** ready. Nothing was published there.
+- **Live 2026-12-23, building together and the songs** (`dskit smoke jobmatch`, part `together`, two copies; `dskit probe strandfly`, one copy, with a recording of the game's own sound): a
+  draft opened by one player, found with **F11** by the other, both see what the other places, chooses and looks at, the same draft in both games, one player's undo leaves the other's things;
+  a song heard in the catalogue, at the start of a job and silent after it; enemies, cargo and a truck standing there while the job is built; **Surprise me** placed and played three times.
+- **Live 2026-12-23, racing the best run** (`dskit smoke jobmatch`, part `best`, two copies): the first run is kept, the second player hears at each checkpoint how far behind it he is, the first
+  player then runs against himself; the flight along the job before its first run, the countdown and the card in both.
 - **Without the game, same day:** four simulated players in a team match through the real relay; 100 simulated players in one spot used 5 % of a core,
   27 MB and 16 Mbit/s on the server, 200 spread out 3 %.
 - **Not checked:** more than two real players, Epic and Xbox copies, HDR, a boss match won with a weapon.
+
+<a id="veteran"></a>
+### I have played this before (`skip_bt_camera`, `skip_results`, `skip_loading_wait`, `skip_scenes`)
+
+- **Live 2026-12-23, one copy** (`dskit probe veteran`; design: [veteran.md](reference/features/veteran.md)). The camera: the same BT area walked up to in the rain four times with the
+  game's own option at "every time", off, on, off, on: the scanner's scene of 12 s came both times without the setting and never with it. The delivery: order 1 of the story handed in from
+  the same save twice, once pressed through as a player does and once with no key after the confirmation. Both ended with the same likes, the same next order under way and nothing
+  carried; the second took a third of the time. Its pages went by in 5 s, and the scenes after them and the loading screen before the private room without a key.
+- It found that a scene that goes on after a film in it was asked only once, and that one asked too early was not skipped; both are asked again now.
+- **Not checked:** a group with other players near, a facility that levels up at the hand-in, races and timed orders, the Epic and Xbox copies.
 
 <a id="strandbox"></a>
 ### Strandbox, the job editor (`strandbox`)

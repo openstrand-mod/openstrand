@@ -87,20 +87,23 @@ struct World {
         if(l->empty()){const int n=r.radius<8?32:r.radius<60?64:96;for(int i=0;i<n;++i){const double a=i*6.283185307179586/n;flat.push_back({r.at[0]+r.radius*std::sin(a),r.at[1]+r.radius*std::cos(a),r.at[2]+.1});}l=&flat;}
         const float near=far(std::sqrt(std::pow(r.at[0]-c.at[0],2)+std::pow(r.at[1]-c.at[1],2)+std::pow(r.at[2]-c.at[2],2)));const float pulse=r.strong?.82f+.18f*float(std::sin(p.t*4)):1;
         const size_t n=l->size();
-        for(size_t i=0;i<n;++i){const auto &a=(*l)[i],&b=(*l)[(i+1)%n];if(r.wall>0)if(const float v=std::min(seen(a,b),seen(a,b,r.wall*.35));v>.01f)wall(a,b,r.wall*(r.strong?1.25f:1),fade((r.color&0xffffff)|0x70000000,near*pulse*v));}
+        for(size_t i=0;i<n;++i){const auto &a=(*l)[i],&b=(*l)[(i+1)%n];if(r.wall>0)if(const float v=std::min(seen(a,b),seen(a,b,r.wall*.35));v>.01f)wall(a,b,r.wall*(r.strong?1.25f:1),fade((r.color&0xffffff)|0x70000000,near*pulse*v*float(r.color>>24)/255));}
         for(size_t i=0;i<n;++i){const auto &a=(*l)[i],&b=(*l)[(i+1)%n];if(const float v=seen(a,b);v>.01f)line(a,b,fade(r.color,.20f*near*v),r.width*3.4f);}
         for(size_t i=0;i<n;++i){const auto &a=(*l)[i],&b=(*l)[(i+1)%n];if(const float v=seen(a,b);v>.01f)line(a,b,fade(r.color,near*pulse*v),r.width);}}
     // Where he is now, a column of light; his way fades out behind him.
     void racer(const Racer& r,std::vector<Label>& names) const {
         if(r.path.size()<2||p.t<r.path.front().first||p.t>r.path.back().first+.5)return;
         auto to=[](const Vec3& a,const Vec3& b,double u){return Vec3{a[0]+(b[0]-a[0])*u,a[1]+(b[1]-a[1])*u,a[2]+(b[2]-a[2])*u};};
+        // Right in front of the camera he would fill the picture.
+        auto close=[&](const Vec3& q){return float(std::clamp((std::sqrt(std::pow(q[0]-c.at[0],2)+std::pow(q[1]-c.at[1],2)+std::pow(q[2]-c.at[2],2))-3)/7,0.,1.));};
         Vec3 here=r.path.back().second,last=r.path.front().second;const double from=r.path.front().first;
         for(size_t i=1;i<r.path.size();++i){const auto &a=r.path[i-1],&b=r.path[i];const bool now=p.t<b.first;const double u=now?std::clamp((p.t-a.first)/std::max(.001,b.first-a.first),0.,1.):1;const Vec3 q=to(a.second,b.second,u);
-            const float age=float(std::clamp((b.first-from)/std::max(.1,p.t-from),0.,1.));Vec3 x=last,y=q;x[2]+=.12;y[2]+=.12;line(x,y,fade(r.color,.55f*age*age),3.4f*age);line(x,y,fade(r.color,.16f*age*age),13*age);
+            const float age=float(std::clamp((b.first-from)/std::max(.1,p.t-from),0.,1.));Vec3 x=last,y=q;x[2]+=.12;y[2]+=.12;const float a2=age*age*close(y);line(x,y,fade(r.color,.55f*a2),3.4f*age);line(x,y,fade(r.color,.16f*a2),13*age);
             last=here=q;if(now)break;}
-        Ring body;body.at=here;body.radius=.34f;body.color=r.color;body.width=2.2f;body.wall=1.5f;body.strong=true;ring(body);
+        const float seen_=close(here);if(seen_<.02f)return;auto thin=[&](uint32_t v){return (v&0xffffff)|uint32_t(float(v>>24)*seen_)<<24;};
+        Ring body;body.at=here;body.radius=.34f;body.color=thin(r.color);body.width=2.2f;body.wall=1.5f;body.strong=true;ring(body);
         {const double far_=std::sqrt(std::pow(here[0]-c.at[0],2)+std::pow(here[1]-c.at[1],2));Vec3 x=here,y=here;x[2]+=1.7;y[2]+=1.7+std::clamp(far_*.09,.0,22.);if(far_>12)line(x,y,(r.color&0xffffff)|0x80000000,2);}   // to be found from afar
-        Ring core=body;core.radius=.12f;core.color=0xffffffff;core.wall=1.1f;core.width=1;ring(core);
+        Ring core=body;core.radius=.12f;core.color=thin(0xffffffff);core.wall=1.1f;core.width=1;ring(core);
         Label l;l.at={here[0],here[1],here[2]+2.35};l.text=r.name;l.sub=r.sub;l.color=r.color;l.icon=icons::Trophy;l.weight=1;names.push_back(std::move(l));}
     void path(const Line& l) const {
         std::vector<Vec3> q=l.points;if(l.closed&&q.size()>2)q.push_back(q.front());

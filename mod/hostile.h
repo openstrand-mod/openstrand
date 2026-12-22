@@ -84,7 +84,7 @@ private:
 };
 // A runner's standing in a race: checkpoints reached and stages done (score), finished (and when), out (failed or
 // abandoned).
-struct Standing { unsigned score=0;bool finished=false,out=false;uint64_t finishedAt=0; };
+struct Standing { unsigned score=0;bool finished=false,out=false;uint64_t finishedAt=0,scoreAt=0; };   // scoreAt: when he had that score, 0 not kept
 // 1 + the rivals ahead: finished before him (or finished while he has not), or not finished with a higher score while he
 // has not finished either. Rivals out are not counted. field: him and every rival not out.
 unsigned place(const Standing& me,const std::map<uint64_t,Standing>& rivals);

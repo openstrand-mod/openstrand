@@ -1488,6 +1488,7 @@ static void hostileMode(){
     h::Standing me{1,false,false,0};CHECK(h::place(me,st)==2&&h::field(st)==3);
     me.finished=true;me.finishedAt=500;CHECK(h::place(me,st)==1);
     st[7].finished=true;st[7].finishedAt=400;CHECK(h::place(me,st)==2);
+    {std::map<uint64_t,h::Standing> level;level[3].score=2;level[3].scoreAt=900;h::Standing mine;mine.score=2;mine.scoreAt=1000;CHECK(h::place(mine,level)==2);mine.scoreAt=800;CHECK(h::place(mine,level)==1);level[3].scoreAt=0;mine.scoreAt=1000;CHECK(h::place(mine,level)==1);}   // level: who was there first
     // The glue: off unless this player opted in (and the server's policy says on, jobclient.h apply).
     mod::jobaction::Facts fa;fa.limit=Tier::Boss;fa.inWorld=true;
     {mod::jobrunner::Glue g(1);std::string why;CHECK(!g.load(hostileJob(),"hostile",fa,&why)&&why.find("hostile mode is off")!=npos);}

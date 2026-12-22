@@ -238,6 +238,7 @@ private:
     std::vector<Trap> traps_;std::deque<std::pair<std::string,Trap>> spawns_;   // traps posted and not cleaned up; spawner lines awaiting their result
     std::map<uint32_t,ArenaWant> arenaFights_;uint32_t arenaSerial_=0;std::set<uint32_t> arenaRan_;std::string preloading_;bool arenaOk_=false;   // the titan or whale trap's fight wanted; the boss preloaded; may one run here
     void queue(SignalOut s){if(out_.size()<SendQueueMax)out_.push_back(s);else ++dropped_;}
+    void tell(const jobs::Note& n){if(drawn_&&n.card)log_.push_back("JOB "+n.text+"\n");else say(n.text,n.warning);}   // what the card at the top says is not said twice
     void say(const std::string& line,bool warning=false){lines_.push_back(line);log_.push_back(std::string("JOB ")+(warning?"warning: ":"")+line+"\n");}
     uint64_t self_=0,serial_=0;uint32_t trapKey_=0;std::unique_ptr<jobs::Runner> runner_;uint32_t digest32_=0;std::string digestHex_;
     std::string selfName_;uint64_t starter_=0;

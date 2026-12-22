@@ -912,8 +912,9 @@ void Runner::end(State s,const std::string& why,uint64_t ms,Out& out){
     const bool started=state_==State::Running||state_==State::Suspended;
     state_=s;reason_=why;endMs_=ms;
     if(started){if(prev_)keep(*prev_,true);}
-    if(s==State::Finished){result_=(endMs_>startMs_?endMs_-startMs_:0)+penaltyMs_;send(EventKind::Finished,0,out);
-        if(!pointsOf(job_))out.notes.push_back({job_.name+" finished in "+route::clock(result_)+(penaltyMs_?" ("+route::clock(penaltyMs_)+" of penalties)":"")+".",false});}
+    if(s==State::Finished){result_=(endMs_>startMs_?endMs_-startMs_:0)+penaltyMs_;send(EventKind::Finished,uint16_t(std::min<uint64_t>(65534,result_/100)),out);   // his time goes with it: the others need not guess it from when they hear of it
+        
+        if(!pointsOf(job_))out.notes.push_back({job_.name+" finished in "+route::clock(result_)+(penaltyMs_?" ("+route::clock(penaltyMs_)+" of penalties)":"")+".",false,true});}
     else if(s==State::Failed){result_=endMs_>startMs_?endMs_-startMs_:0;
         if(started)send(EventKind::Failed,failedRule_,out);
         out.notes.push_back({job_.name+" failed: "+why+".",true});}
@@ -928,7 +929,7 @@ void Runner::start(const Sample& s,uint64_t at,Out& out){
     if(ready_)keep(*ready_,true);
     keep(s,true);prev_=s;speedFrom_=s;footFrom_=s;
     send(EventKind::Started,uint16_t(lateArg_),out);
-    out.notes.push_back({job_.name+(together_?" started together.":" started."),false});
+    out.notes.push_back({job_.name+(together_?" started together.":" started."),false,true});
     if(job_.stages.size()>1)out.notes.push_back({"Stage 1/"+std::to_string(job_.stages.size())+".",false});
     if(story_&&!trust_)storyStart(s,out);
 }
@@ -979,13 +980,13 @@ void Runner::feed(const Sample& s,Out& out){
 #endif
     if(state_==State::Ready&&leftStart&&!job_.start.countdown&&s.inWorld){start(s,s.ms,out);running(s,out);return;}
     if(ready){
-        if(state_!=State::Ready)out.notes.push_back({"At the start of "+job_.name+". "+(job_.start.countdown?"Start it when everyone is here.":"Go when ready."),false});
+        if(state_!=State::Ready)out.notes.push_back({"At the start of "+job_.name+". "+(job_.start.countdown?"Start it when everyone is here.":"Go when ready."),false,true});
         state_=State::Ready;ready_=s;return;}
     if(state_==State::Ready&&!zone&&job_.start.countdown)out.notes.push_back({job_.name+" starts with the countdown: go back to the start.",false});
     if(zone&&!enough&&state_!=State::Loaded)out.notes.push_back({"Carry at least "+std::to_string(job_.start.cases)+" cases to start "+job_.name+".",false});
     state_=State::Loaded;
     if(!quiet_&&s.inWorld&&(!awayTold_||s.ms>=awayTold_+60000)){awayTold_=s.ms;
-        out.notes.push_back({job_.name+": go to the start ("+metres(route::ground(s.at,job_.start.at))+").",false});}
+        out.notes.push_back({job_.name+": go to the start ("+metres(route::ground(s.at,job_.start.at))+").",false,true});}
 }
 void Runner::breach(unsigned r,const std::string& why,uint64_t ms,Out& out){
     const Restriction& x=job_.restrictions[r];
@@ -1302,7 +1303,7 @@ void Runner::objectives(const Sample& s,Out& out){
                 if(!mine&&s.inWorld&&inZone(job_.checkpoints[i].at,job_.checkpoints[i].radius,s.at)){
                     send(EventKind::Checkpoint,uint16_t(i),out);keep(s,true);
                     const std::string name=job_.checkpoints[i].name.empty()?job_.checkpoints[i].id:job_.checkpoints[i].name;
-                    out.notes.push_back({name+" reached.",false});}
+                    out.notes.push_back({name+" reached.",false,true});}
                 // In order: the next one counts only once this one is done by the objective's rule.
                 const bool ok=racing(mode_)?convoy_.reached(i,self_):(o.all?convoy_.reachedAll(i):convoy_.reachedAny(i));
 #ifndef MUTANT_JOB_ORDER_IGNORED

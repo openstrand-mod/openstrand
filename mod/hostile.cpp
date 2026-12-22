@@ -71,7 +71,7 @@ namespace {
 bool ahead(const Standing& r,const Standing& me){
     if(r.out)return false;
     if(r.finished)return !me.finished||r.finishedAt<me.finishedAt;
-    return !me.finished&&r.score>me.score;
+    return !me.finished&&(r.score>me.score||(r.score==me.score&&r.score&&r.scoreAt&&me.scoreAt&&r.scoreAt<me.scoreAt));   // level: who was there first
 }
 }
 unsigned place(const Standing& me,const std::map<uint64_t,Standing>& rivals){

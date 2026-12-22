@@ -102,7 +102,7 @@ bool Glue::load(const std::string& text,const std::string& mode,const jobaction:
     hostileGate_=hostile::Gate();hits_.clear();shovesOut_.clear();standings_.clear();standSeen_.clear();mine_={};last_.reset();hostileOk_=f.hostile;hostileLevel_=f.hostileLevel;hostileHitCap_=f.hostileHitCap;hostileBudget_=f.hostileBudget;hostileRoundBlood_=f.hostileRoundBlood;
     order_=OrderWatch();orderTold_="-";dry_=false;started_=false;
     if(auto e=runner_->story();e&&e->kind==jobs::StoryKind::StandardOrder)order_=OrderWatch(e->order);
-    say(j->name+" loaded ("+(m==jobs::Mode::Coop?"convoy":m==jobs::Mode::Race?"race":"hostile race")+", "+std::to_string(j->stages.size())+(j->stages.size()==1?" stage":" stages")+")."+(j->start.anywhere?" Start it when ready.":" Go to its start."));
+    tell({j->name+" loaded ("+(m==jobs::Mode::Coop?"convoy":m==jobs::Mode::Race?"race":"hostile race")+", "+std::to_string(j->stages.size())+(j->stages.size()==1?" stage":" stages")+")."+(j->start.anywhere?" Start it when ready.":" Go to its start."),false,true});
     if(auto e=runner_->story())log_.push_back("JOB story "+e->id+" ("+(e->kind==jobs::StoryKind::BossReplay?"replay "+std::to_string(e->replay):"order "+std::to_string(e->order))+")\n");
     log_.push_back("JOB loaded "+clean(j->id)+" v"+std::to_string(j->version)+" digest "+digestHex_+" tier "+jobs::tierName(jobs::tier(*j))+" as "+jobs::modeName(m)+"\n");
     return true;
@@ -121,7 +121,7 @@ void Glue::unload(){
 }
 void Glue::abandon(const std::string& why,uint64_t now){
     if(!runner_){return;}jobs::Out o;runner_->abandon(why,o);cleanupTraps(why.empty()?std::string("abandoned"):why);
-    for(auto& n:o.notes)say(n.text,n.warning);
+    for(auto& n:o.notes)tell(n);
     for(auto x:o.songs)song_=x;
     for(auto& e:o.send){mine(e);queue({bc::SignalKind::JobEvent,digest32_,bc::jobTarget(runner_->team(),uint8_t(e.kind),e.arg,e.seq)});if(own_.size()<4096)own_.push_back({e,runner_->elapsed()});}
     keepEnd(now);
@@ -157,7 +157,7 @@ std::string Glue::go(uint64_t now,bool online){
     size_t here=1;for(auto& [id,at]:joiners_)if(now<at+jobs::JoinFreshMs)++here;
     const auto& j=runner_->job();
     if(runner_->mode()==jobs::Mode::Coop&&here<j.teamMin)return "the convoy needs "+std::to_string(j.teamMin)+" at the start ("+std::to_string(here)+" here)";
-    if(online){queue({bc::SignalKind::RaceStart,digest32_,0});askedAt_=now;say("Starting "+j.name+" together...");return {};}
+    if(online){queue({bc::SignalKind::RaceStart,digest32_,0});askedAt_=now;tell({"Starting "+j.name+" together...",false,true});return {};}
     runner_->hold(now+CountdownMs,jobs::Runner::teamId(self_,digest32_));countdown_.arm(now+CountdownMs,"You");starter_=self_;
     log_.push_back("JOB countdown here (offline)\n");return {};
 }
@@ -215,7 +215,7 @@ void Glue::signal(const SignalIn& n,uint64_t now){
     default:return;}
 }
 void Glue::handle(jobs::Out& o,const jobaction::Facts& f,uint64_t now,const jobs::Point& here){
-    for(auto& n:o.notes)say(n.text,n.warning);
+    for(auto& n:o.notes)tell(n);
     for(auto x:o.songs)song_=x;
     for(auto& e:o.send){++eventsOut_;mine(e);remember(e);queue({bc::SignalKind::JobEvent,digest32_,bc::jobTarget(runner_->team(),uint8_t(e.kind),e.arg,e.seq)});
 #ifndef MUTANT_JOB_TRAP_SYNC_REPORTED
@@ -514,7 +514,7 @@ void Glue::tick(const jobs::Sample& s,const jobaction::Facts& f,uint64_t now){
                                     runner_->reason().empty()?"":(" ("+clean(runner_->reason())+")").c_str());
         log_.push_back(b);
         if(runner_->mode()==jobs::Mode::Hostile){log_.push_back("JOB hostile score "+scoreJson()+"\n");say("Hostile result: "+std::to_string(landedOut_)+" hits landed, "+std::to_string(hitsLanded_)+" taken.");}}
-    if(st!=lastState_&&st==jobs::State::Finished&&!mine_.finished&&!jobs::pointsOf(runner_->job())){mine_.finished=true;mine_.finishedAt=now;}
+    if(st!=lastState_&&st==jobs::State::Finished&&!mine_.finished&&!jobs::pointsOf(runner_->job())){mine_.finished=true;mine_.finishedAt=beganAt_?beganAt_+runner_->result():now;}
     if(st!=lastState_&&st==jobs::State::Finished&&jobs::pointsOf(runner_->job()))say(runner_->job().name+": "+outcome());
     if(st!=lastState_&&(st==jobs::State::Failed||st==jobs::State::Abandoned))mine_.out=true;
     if(st==jobs::State::Running&&lastState_!=jobs::State::Running&&lastState_!=jobs::State::Suspended)beganAt_=now-std::min(now,runner_->elapsed());
@@ -609,7 +609,7 @@ void Glue::mine(const jobs::TeamEvent& e){
     if(runner_&&jobs::pointsOf(runner_->job())){
         if(e.kind==jobs::EventKind::Points&&runner_->points()/5!=mine_.score/5)log_.push_back("JOB points "+std::to_string(runner_->points())+", best rival "+std::to_string(runner_->pointsRival())+", together "+std::to_string(runner_->pointsTeam())+"\n");
         mine_.score=runner_->points();return;}
-    if(e.kind==jobs::EventKind::Checkpoint||e.kind==jobs::EventKind::StageDone)++mine_.score;}
+    if(e.kind==jobs::EventKind::Checkpoint||e.kind==jobs::EventKind::StageDone){++mine_.score;mine_.scoreAt=beganAt_+runner_->elapsed();}}
 void Glue::standing(uint64_t source,jobs::EventKind k,uint16_t seq,uint16_t arg,uint64_t now){
     if(source==self_)return;
     if(seq&&!standSeen_.insert({source,seq}).second)return;   // a repeated event counts once
@@ -617,8 +617,8 @@ void Glue::standing(uint64_t source,jobs::EventKind k,uint16_t seq,uint16_t arg,
     if(runner_&&jobs::pointsOf(runner_->job())){   // a points match: only the points place him, whoever ends it
         if(k==jobs::EventKind::Points)r.score=std::max<unsigned>(r.score,arg);else if(k==jobs::EventKind::Failed)r.out=true;
         return;}
-    if(k==jobs::EventKind::Checkpoint||k==jobs::EventKind::StageDone)++r.score;
-    else if(k==jobs::EventKind::Finished&&!r.finished&&!r.out){r.finished=true;r.finishedAt=now;}
+    if(k==jobs::EventKind::Checkpoint||k==jobs::EventKind::StageDone){++r.score;r.scoreAt=now;}
+    else if(k==jobs::EventKind::Finished&&!r.finished&&!r.out){r.finished=true;r.finishedAt=arg&&arg!=0xffff&&beganAt_?beganAt_+uint64_t(arg)*100:now;}
     else if(k==jobs::EventKind::Failed&&!r.finished)r.out=true;}
 std::string Glue::nameOf(const jobs::Runner::Score& x) const {
     if(runner_&&runner_->sides())return jobs::SideNames[x.side%jobs::SidesMax];
