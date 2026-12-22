@@ -275,6 +275,9 @@ def main(tool, out_path):
     near = lambda m, do: put(ob([camp], do), ["triggers", 0, "when"], {"near": m})
     case("near 20", near(20, [{"place": ["camp"]}])); case("near 400", near(400, [{"message": "m"}, {"place": ["camp"]}])); bad("near 19", near(19, [{"place": ["camp"]}])); bad("near 401", near(401, [{"place": ["camp"]}]))
     bad("near nothing", near(100, [{"message": "m"}])); bad("near text", near("100", [{"place": ["camp"]}]))
+    hut = {"id": "hut", "asset": "shelter", "at": [5.1, 0, 3], "yaw": 90, "name": "Dry spot"}
+    case("structure", ob([hut, camp], [{"place": ["camp"]}])); case("structure plain", ob([drop(drop(hut, ["yaw"]), ["name"])], [{"message": "m"}])); bad("structure placed", ob([hut], [{"place": ["hut"]}]))
+    bad("structure yaw 360", ob([put(hut, ["yaw"], 360)], [{"message": "m"}])); bad("structure count", ob([put(hut, ["count"], 2)], [{"message": "m"}])); bad("structure no at", ob([drop(hut, ["at"])], [{"message": "m"}]))
     bad("place unknown", ob([camp], [{"place": ["nobody"]}])); bad("place twice", ob([camp], [{"place": ["camp", "camp"]}])); bad("place none", ob([camp], [{"place": []}]))
     bad("place text", ob([camp], [{"place": "camp"}])); bad("place where", ob([camp], [{"place": ["camp"], "where": "here"}])); bad("place and more", ob([camp], [{"place": ["camp"], "message": "m"}]))
     bad("object twice", ob([camp, camp], [{"message": "m"}])); bad("object reserved", ob([put(camp, ["id"], "start")], [{"message": "m"}])); bad("object no id", ob([drop(camp, ["id"])], [{"message": "m"}]))

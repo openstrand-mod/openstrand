@@ -2,6 +2,10 @@
 #include "runtime.h"
 #include "runtime_headers.h"
 #include "assets.h"
+#include "buildkinds.h"
+#include "own_strand.h"
+#include "mule_goal.h"
+#include "serverworld.h"
 #include "groupsignals.h"
 #include "scene.h"
 #include "testmode.h"
@@ -215,6 +219,7 @@ bool flycamAllowed(Runtime& r){return r.inWorldNow()&&!(r.cache.local.flags&(ds:
         if(!why.empty()||!flycamStart(flyResume,why)){strandboxSay("cannot leave Sam now: "+why);strandboxShow();return;}
         flyResume.reset();flyReturn=FlyReturn::No;flyEditing=true;flyBlood.reset();flyBloodAt=0;
         if(!flyHand){std::vector<mod::flyedit::Item> items{{"checkpoint","Checkpoint"},{"area","Area"},{"start","Start of the job"}};
+            for(auto& b:mod::buildkinds::Kinds)items.push_back({b.name,b.title});
             for(size_t i=0;i<mod::assets::count();++i){const auto a=mod::assets::at(i);if(a.refused.empty())items.push_back({a.name,a.name});}
             flyHand=std::make_unique<mod::flyedit::Hand>(std::move(items));flyHand->hold("checkpoint");}
         if(!flyLock.take&&sampler)flyLock=mod::dialog::nativeLock(*sampler,0x4d464c59);   // 'MFLY'
@@ -307,13 +312,14 @@ bool flycamAllowed(Runtime& r){return r.inWorldNow()&&!(r.cache.local.flags&(ds:
         mod::overlay::Line way;way.color=0x90ffffff;way.width=2;size_t n=0;
         for(auto& o:things){
             using K=mod::scene::Kind;const bool on=std::find(chosen.begin(),chosen.end(),o.id)!=chosen.end(),aimed=flyAim.thing==o.id;
-            uint32_t c=o.kind==K::Start?Green:o.kind==K::Checkpoint?White:o.kind==K::Area?Blue:Red;if(on)c=Gold;
+            uint32_t c=o.kind==K::Start?Green:o.kind==K::Checkpoint?White:o.kind==K::Area?Blue:o.kind==K::Structure?Orange:Red;if(on)c=Gold;
             const float w=on||aimed?4.f:2.f;const auto p=at(o.at);
             if(o.corners.empty())s->rings.push_back({p,std::max(1.5f,o.kind==K::Enemy?std::max(3.f,o.radius):o.radius),c,w});
             else{mod::overlay::Line l;l.color=c;l.width=w;l.closed=true;for(auto& k:o.corners)l.points.push_back({o.at.x+k[0],o.at.z+k[1],o.at.y});s->lines.push_back(l);}
-            const double tall=o.kind==K::Area?0:o.kind==K::Enemy?3:6;
+            const double tall=o.kind==K::Area?0:o.kind==K::Enemy?3:o.kind==K::Structure?4:6;
+            if(o.kind==K::Structure){const double r=o.yaw*3.14159265358979/180;const double m=std::max(3.f,o.radius)*1.3;s->lines.push_back({{p,{p[0]+m*std::sin(r),p[1]+m*std::cos(r),p[2]}},c,w,false});}   // which way it faces
             if(tall>0){mod::overlay::Line pole;pole.color=c;pole.width=w;pole.points={p,{p[0],p[1],p[2]+tall}};s->lines.push_back(pole);}
-            std::string name=o.kind==K::Start?"Start":o.kind==K::Checkpoint?(o.name.empty()?"Checkpoint":o.name)+(++n?"":""):o.kind==K::Area?"Area "+std::to_string(int(o.radius))+" m":(o.name.empty()?o.asset:o.name)+(o.count>1?" x"+std::to_string(o.count):"");
+            std::string name=o.kind==K::Start?"Start":o.kind==K::Checkpoint?(o.name.empty()?"Checkpoint":o.name)+(++n?"":""):o.kind==K::Area?"Area "+std::to_string(int(o.radius))+" m":(o.name.empty()?(o.kind==K::Structure?std::string(mod::buildkinds::find(o.asset)->title):o.asset):o.name)+(o.count>1?" x"+std::to_string(o.count):"");
             s->labels.push_back({{p[0],p[1],p[2]+tall},name,c});
             if(o.kind==K::Start||o.kind==K::Checkpoint)way.points.push_back({p[0],p[1],p[2]+0.5});}
         if(way.points.size()>1)s->lines.push_back(way);
@@ -337,6 +343,47 @@ bool flycamAllowed(Runtime& r){return r.inWorldNow()&&!(r.cache.local.flags&(ds:
         s+=flyHand->text(flyAim,seen,flyPadUsed);
         if(!flySay.empty()&&mod::nowMs()<flySayUntil)s+="\n"+flySay;
         return s;
+    }
+    void Runtime::tickStageSet(uint64_t now){
+        if(now<stageAt+100||!sampler)return;
+        stageAt=now;
+        const mod::jobs::Job* job=nullptr;
+        if(editor&&editor->active()&&!editorDry)job=&editor->draft();
+        else if(jobGlue&&jobGlue->runner()){using S=mod::jobs::State;const auto st=jobGlue->runner()->state();
+            if(st!=S::Finished&&st!=S::Failed&&st!=S::Abandoned)job=&jobGlue->runner()->job();}
+        if(!job&&stageSet.idle())return;
+        if(!inWorldNow()&&!flyEditing)return;
+#ifndef MOD_FAKE_NETWORK
+        const auto anchor=anchorNow();if(!anchor.entity)return;
+        if(stagePorter!=anchor.entity){stagePorter=anchor.entity;stageSet.forget();}   // another world
+        // What is dragged stays where it was until it is let go: a structure is not built again at every step.
+        if(!(editor&&editor->dragging())){stageWants.clear();
+            if(job)for(auto& o:job->objects)if(const auto* k=mod::buildkinds::find(o.structure)){const auto& p=o.spawn.at;stageWants.push_back({o.id,k->type,{p.x,p.z,p.y},float(o.yaw)});}}
+        if(stageWants.empty()&&stageSet.idle())return;
+        if(!constructRequest||!liveWrite){
+            if(!liveWrite)try{auto writable=mod::mulegoal::nativeWritable();auto poke=mod::mulegoal::nativePoke();
+                liveWrite=[writable,poke](uint64_t a,const void* from,size_t n){if(!writable(a,n))return false;poke(a,from,n);return true;};}catch(const std::exception&){}
+            if(!constructRequest||!liveWrite){if(!stageNoted){stageNoted=true;note("STAGE structures cannot be built in this game build\n");}return;}}
+        if(!imageSize)for(auto& sec:sampler->sections)imageSize=std::max(imageSize,sampler->base.offset(sec.address+sec.size));
+        std::vector<mod::stageset::Seen> seen;std::map<uint32_t,mod::livebuild::Seen> objects;
+        for(auto& s:mod::own_strand::readStructures(*sampler,sampler->base,imageSize)){if(s.owner!=2)continue;
+            seen.push_back({s.record.id,s.record.state});mod::livebuild::Seen v;v.owner=s.owner;v.state=s.record.state;v.id=s.record.id;v.object=s.record.object;objects[v.id]=v;}
+        // Never in a save: the writer skips a record with this bit (serverworld.h SkipBit).
+        for(auto r:stageSet.records())if(auto it=objects.find(r);it!=objects.end()){uint8_t f=0;
+            if(sampler->read(it->second.object+mod::serverworld::SkipAt,&f,1)&&!(f&mod::serverworld::SkipBit)){f|=mod::serverworld::SkipBit;liveWrite(it->second.object+mod::serverworld::SkipAt,&f,1);}}
+        const auto focus=flyEditing?flycamView.at:anchor.pose.position;
+        const auto step=stageSet.step(stageWants,seen,focus,now);
+        auto* sp=&*sampler;
+        for(auto r:step.remove)if(auto it=objects.find(r);it!=objects.end()){
+            const bool gone=mod::livebuild::takeDown([sp](uint64_t a,void* o,size_t n){return sp->read(a,o,n);},liveWrite,sampler->base,it->second);
+            stageSet.removed(r);note(("STAGE record "+std::to_string(r)+(gone?" taken down\n":" could not be taken down\n")).c_str());}
+        for(auto& w:step.build){
+            const double a=w.yaw*3.14159265358979/180,c=std::cos(a),s=std::sin(a);
+            mod::puppet::Transform t;t.position=w.at;t.rotation={float(c),float(-s),0,float(s),float(c),0,0,0,1};   // rows right, forward, up; 0 north, 90 east
+            const auto g=groundUnder(w.at[0],w.at[1],w.at[2]+2);if(g.found&&std::fabs(g.z-w.at[2])<4)t.position[2]=g.z;
+            const uint32_t id=constructRequest(w.type,t,{0x63d,0x63e});stageSet.made(w,id,now);
+            note(("STAGE "+w.id+" type "+std::to_string(w.type)+" asked for as record "+std::to_string(id)+"\n").c_str());}
+#endif
     }
 #ifndef _WIN32
 #pragma GCC visibility pop

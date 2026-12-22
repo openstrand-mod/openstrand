@@ -139,6 +139,7 @@ public:
     // of one drag (one step of undo).
     const std::vector<std::string>& selected() const {return selected_;}
     std::vector<scene::Object> things() const;
+    bool dragging() const {return dragging_;}
     // The server's id for the draft that was published (`draft`: Result::draft of its Publish): publishing again makes a
     // new version. Ignored when another draft is open now (opened, new or forked since the publish was asked).
     void published(const std::string& id,unsigned version,uint64_t draft);

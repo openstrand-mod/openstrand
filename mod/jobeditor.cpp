@@ -790,6 +790,8 @@ std::optional<Result> Editor::sceneEdit(const std::vector<std::string>& w){
         else if(k=="checkpoint"){o.kind=scene::Kind::Checkpoint;o.radius=10;o.name="CP "+std::to_string(draft_.checkpoints.size()+1);if(draft_.checkpoints.size()>=jobs::CheckpointsMax)return refuse("at most 200 checkpoints");}
         else if(k=="area"){o.kind=scene::Kind::Area;o.radius=30;if(draft_.areas.size()>=jobs::AreasMax)return refuse("at most 64 areas");}
         else if(k=="finish")return refuse("the last checkpoint is the finish (or the end of the line)");
+        else if(const auto* b=buildkinds::find(k)){if(draft_.objects.size()>=jobs::ObjectsMax)return refuse("at most 1000 things");
+            o.kind=scene::Kind::Structure;o.asset=k;o.radius=b->radius;}
         else{const auto* kind=spawnkinds::find(k);if(!kind)return refuse("there is no "+k+" to place");
             if(!spawnkinds::ready(*kind))return refuse(k+": not available: "+spawnkinds::refusal(*kind));
             if(draft_.objects.size()>=jobs::ObjectsMax||draft_.triggers.size()>=jobs::TriggersMax)return refuse("this job is full: at most 500 groups of enemies");
@@ -806,7 +808,7 @@ std::optional<Result> Editor::sceneEdit(const std::vector<std::string>& w){
             const auto made=s.copy(chosen,{to.x-from.x,to.y-from.y,to.z-from.z});if(made.empty())return refuse("the start is there once");changedAny=true;what="copied "+said(made.size());}
         else if(v=="del"){std::vector<std::string> l;for(auto& id:chosen)if(id!="start")l.push_back(id);
             if(l.empty())return refuse("a job needs its start: move it instead");changedAny=s.remove(l);what="deleted "+said(l.size());}
-        else if(v=="size"){if(n.size()!=1||n[0]<0||n[0]>500)return refuse("size: 0 to 500 m");changedAny=s.change(chosen,"",[&](scene::Object& o){if(o.corners.empty())o.radius=float(n[0]);});what="size "+w[1]+" m";}
+        else if(v=="size"){if(n.size()!=1||n[0]<0||n[0]>500)return refuse("size: 0 to 500 m");changedAny=s.change(chosen,"",[&](scene::Object& o){if(o.corners.empty()&&o.kind!=scene::Kind::Structure)o.radius=float(n[0]);});what="size "+w[1]+" m";}
         else if(v=="count"){if(n.size()!=1||n[0]<1||n[0]!=std::floor(n[0])||n[0]>8192)return refuse("count: 1 or more");
             changedAny=s.change(chosen,"",[&](scene::Object& o){if(o.kind==scene::Kind::Enemy)o.count=unsigned(n[0]);});what="count "+w[1];}
         else if(v=="group"){changedAny=s.group(chosen);if(!changedAny)return refuse("choose two or more things to group");what="grouped "+said(chosen.size());}

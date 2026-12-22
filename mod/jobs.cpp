@@ -336,9 +336,13 @@ std::optional<Job> parse(const std::string& s,std::string* why){
                         a.band=true;a.low=coordinate(y.items()[0],w+".y");a.high=coordinate(y.items()[1],w+".y");if(a.high<=a.low)bad(w+".y: high must be above low");}}
                 j.areas.push_back(a);}}
         if(v.has("objects")){const V& l=v.get("objects");if(!l.isArray()||l.items().size()>ObjectsMax)bad("objects: at most 1000");
-            for(auto& x:l.items()){only(x,"objects",{"id","asset","count","at","behaviour","spread","options","name","group"});if(!x.has("id"))bad("an object needs id");
+            for(auto& x:l.items()){if(!x.isObject()||!x.has("id"))bad("an object needs id");
                 Object o;o.id=ident(x.get("id"),"objects.id");fresh(o.id,"objects");const std::string w="object "+o.id;
-                o.spawn=spawnOf(x,w,"asset");o.name=text(x,"name",w,NameMax,true,"");if(x.has("group"))o.group=ident(x.get("group"),w+".group");j.objects.push_back(o);}}
+                if(x.get("asset").isString()&&buildkinds::find(x.get("asset").string())){
+                    only(x,w,{"id","asset","at","yaw","name","group"});if(!x.has("at"))bad(w+" needs at");
+                    o.structure=x.get("asset").string();o.spawn.at=point(x.get("at"),w+".at");o.yaw=whole(x,"yaw",w,0,359,0);}
+                else{only(x,w,{"id","asset","count","at","behaviour","spread","options","name","group"});o.spawn=spawnOf(x,w,"asset");}
+                o.name=text(x,"name",w,NameMax,true,"");if(x.has("group"))o.group=ident(x.get("group"),w+".group");j.objects.push_back(o);}}
         {const V& l=v.get("stages");if(!l.isArray()||l.items().empty()||l.items().size()>StagesMax)bad("stages: 1 to 32");
             for(auto& x:l.items()){only(x,"stages",{"id","any","objectives"});if(!x.has("id")||!x.has("objectives"))bad("a stage needs id and objectives");
                 Stage st;st.id=ident(x.get("id"),"stages.id");fresh(st.id,"stages");st.any=flag(x,"any","stage "+st.id,false);
@@ -383,6 +387,7 @@ std::optional<Job> parse(const std::string& s,std::string* why){
                     for(auto& i:l.items()){const auto id=ident(i,w+".do.place");if(!once.insert(id).second)bad(w+".do.place: "+id+" twice");
                         const Object* o=nullptr;for(auto& x:j.objects)if(x.id==id)o=&x;
                         if(!o)bad(w+": object "+id+" does not exist");
+                        if(!o->structure.empty())bad(w+": "+id+" is a structure: it stands without a trigger");
                         Action a=o->spawn;a.where=where;a.object=id;t.actions.push_back(a);}}
                 j.triggers.push_back(t);}}
         // References.
@@ -413,7 +418,7 @@ std::optional<Job> parse(const std::string& s,std::string* why){
             std::vector<std::string> paths;for(auto& x:j.paths)paths.push_back(x.id);
             for(auto& a:t.actions)if(a.kind==ActionKind::Spawn)if(auto why=trapopts::check(a.options,a.spawn,a.behaviour,&paths);!why.empty())bad(w+": "+why);}
         {std::vector<std::string> paths;for(auto& x:j.paths)paths.push_back(x.id);
-         for(auto& o:j.objects)if(auto why=trapopts::check(o.spawn.options,o.spawn.spawn,o.spawn.behaviour,&paths);!why.empty())bad("object "+o.id+": "+why);}
+         for(auto& o:j.objects)if(o.structure.empty())if(auto why=trapopts::check(o.spawn.options,o.spawn.spawn,o.spawn.behaviour,&paths);!why.empty())bad("object "+o.id+": "+why);}
         adopt(j);if(j.objects.size()>ObjectsMax)bad("objects: at most 1000");
         if(j.story){unsigned n=0,first=0;
             for(size_t i=0;i<j.stages.size();++i)for(auto& o:j.stages[i].objectives)if(o.kind==ObjectiveKind::Story){++n;if(i==0)++first;}
@@ -506,6 +511,9 @@ std::string write(const Job& given,bool rules,bool id){
             o+="],\"y\":"+(a.band?"["+num(a.low)+","+num(a.high)+"]":std::string("null"))+"}";}}
     o+="],\"objects\":[";
     for(size_t i=0;i<j.objects.size();++i){auto& x=j.objects[i];auto& a=x.spawn;
+        if(!x.structure.empty()){o+=std::string(i?",":"")+"{\"id\":"+quote(x.id)+",\"asset\":"+quote(x.structure)+",\"at\":"+pt(a.at)+",\"yaw\":"+u(x.yaw);
+            if(!rules)o+=(x.name.empty()?std::string():",\"name\":"+quote(x.name))+(x.group.empty()?std::string():",\"group\":"+quote(x.group));
+            o+="}";continue;}
         o+=std::string(i?",":"")+"{\"id\":"+quote(x.id)+",\"asset\":"+quote(a.spawn)+",\"count\":"+u(a.count)+",\"at\":"+pt(a.at)+",\"behaviour\":\""+spawnkinds::behaviourName(a.behaviour)+"\",\"spread\":"+u(a.spread)
           +(a.options.empty()?std::string():",\"options\":"+trapopts::json(a.options));
 #ifndef MUTANT_JOB_OBJECT_NAME_RULES

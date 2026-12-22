@@ -500,6 +500,9 @@ int main(){
      assert(ok("message 0 0 0 Careful")&&x.draft().triggers.size()==3&&x.valid());assert(ok("sel "+area));
      {const auto r=x.apply("del",at(0,0));assert(r.ok&&r.line.find("trigger t3")!=std::string::npos&&x.valid()&&x.draft().triggers.size()==2&&x.draft().areas.empty());}
      assert(ok("undo")&&x.draft().triggers.size()==3&&x.draft().areas.size()==1&&x.valid());
+     // A structure stands by itself: no trigger, its facing kept, and it goes through the document unchanged.
+     {const auto triggers=x.draft().triggers.size();assert(ok("put shelter 70 10 30")&&ok("turn 90")&&x.valid()&&x.draft().triggers.size()==triggers&&x.draft().objects.back().structure=="shelter"&&x.draft().objects.back().yaw==90);
+      jobeditor::Editor y;std::string why;assert(y.load(x.document(),&why)&&y.things()==x.things());assert(ok("dup 90 10 30")&&ok("del")&&ok("undo")&&ok("undo")&&ok("undo")&&ok("undo"));}
      // The only checkpoint gone: nothing to do yet, said, not a broken job.
      while(!x.draft().checkpoints.empty())assert(ok("sel "+x.draft().checkpoints[0].id)&&ok("del"));assert(!x.valid()&&ok("undo")&&x.valid());
      {std::string why;auto j=jobs::parse(x.document(),&why);assert(j);jobeditor::Editor y;assert(y.load(x.document(),&why)&&y.things()==x.things());}}

@@ -63,10 +63,29 @@ def near(p):
     p.shot('mule')
     job('the dry run stopped', 'back', expect=r'^STRANDBOX (back|dry run stopped)')
 
+STAGE = r'^(STAGE|STRANDBOX|FLYCAM) '
+def stage(p):
+    # Structures are really there while the draft is edited: built, copied, turned and deleted by the buttons, gone when the draft closes.
+    job = lambda what, *line, **k: p.command(what, 'puppet.job', ['edit', *line], k.pop('expect', r'^STRANDBOX '), capture=STAGE, kind='native', **k)
+    p.ride('goto', *OUTDOORS)
+    job('a new draft', 'new', expect=r'^STRANDBOX new')
+    job('a shelter', 'put', 'shelter', '1150', '149', '275', expect=r'^STAGE o\d+ type 19 asked')
+    job('a generator', 'put', 'generator', '1160', '149', '270', expect=r'^STAGE o\d+ type 16 asked')
+    job('a watchtower', 'put', 'watchtower', '1140', '149', '265', expect=r'^STAGE o\d+ type 10 asked')
+    p.sleep(4)
+    p.pad('F6: up', 'key F6 250', 'wait 2500', 'key E 1200', 'look 0 -1 150', 'wait 1500', expect=r'^STRANDBOX flying', capture=STAGE); p.shot('stage')
+    job('choose the shelter', 'sel', 'o1')
+    p.pad('RB: turned', 'press RB 120', 'wait 2500', expect=r'^STAGE o1 type 19 asked', capture=STAGE)
+    p.pad('Y: a copy where the view points', 'press Y 120', 'wait 2500', expect=r'^STAGE o\d+ type 19 asked', capture=STAGE); p.shot('copy')
+    p.pad('X: the copy deleted', 'press X 120', 'wait 2500', expect=r'^STAGE record \d+ taken down', capture=STAGE)
+    p.pad('B: back', 'press B 150', 'wait 2500', capture=STAGE); p.shot('stage-ground')
+    job('the draft closed: all of it gone', 'close', expect=r'^STAGE record \d+ taken down'); p.sleep(4); p.shot('stage-gone')
+
 STEPS = [('start', 'native', 'F6: Strandbox opens and the camera leaves Sam', start), ('up', 'native', 'up, and look down', up),
          ('build', 'native', 'place, drag, undo, an area', build), ('back', 'native', 'back to Sam, who walks', back), ('far', 'native', 'over a kilometre away and back', far),
          ('play', 'native', 'play the job from the air', play),
-         ('near', 'native', 'an enemy placed with no trigger comes when Sam is near', near)]
+         ('near', 'native', 'an enemy placed with no trigger comes when Sam is near', near),
+         ('stage', 'native', 'structures really there, copied, turned, deleted and gone', stage)]
 def config(selected): return dict(puppet_probe=True, jobs=True, strandbox=True, virtual_pad=True)
 PROBE = Probe('strandfly', __doc__, STEPS, 'ep3-28h', config)
 if __name__ == '__main__': raise SystemExit(PROBE.main())

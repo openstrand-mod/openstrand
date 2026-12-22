@@ -131,6 +131,7 @@ constexpr int INVALID_SOCKET=-1;
 #include "flycam.h"
 #include "flyedit.h"
 #include "overlay.h"
+#include "stageset.h"
 #include "chat.h"
 #include "colours.h"
 #include "quickchat.h"

@@ -9,6 +9,7 @@
 #include "route.h"
 #include "spawnkinds.h"
 #include "trapopts.h"
+#include "buildkinds.h"
 #include <array>
 #include <cstdint>
 #include <map>
@@ -126,7 +127,8 @@ inline unsigned arenaKey(unsigned trigger,const std::string& boss){return trigge
 struct Trigger { std::string id;When when;Who who=Who::First;bool once=true;unsigned every=0;std::vector<Action> actions; };
 // Something the job places: `spawn` holds what (kind, count, place, behaviour, spread, options; its `where` and `object`
 // are not used). name and group are the player's own and not part of the rules.
-struct Object { std::string id,name,group;Action spawn; };
+// A structure (buildkinds.h) has only its kind (`structure`), its place and its facing: it stands while the job is loaded and no trigger names it.
+struct Object { std::string id,name,group;Action spawn;std::string structure;unsigned yaw=0; };
 struct Content { std::string catalogue,entry; };   // a story job's entry in the story catalogue
 struct HostileRules { bool shove=true,battery=false; };   // explicit pvp rules always keep friendly fire off
 struct Job {

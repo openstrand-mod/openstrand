@@ -19,6 +19,7 @@ const L=Object.freeze({Format:4,ObjectsMax:1000,BytesMax:65536,CheckpointsMax:20
 const MODES=['coop','race','hostile'],WHO=['first','each','all','team'],ON=['warn','fail','penalty'],WHERE=['self','team','one'];
 const BOSSES=['catcher','octopus','quad','whale','titan','higgs','cliff'],ITEMS=['resins'],PATH_MODES=['loop','pingpong','once'];
 const RULES=['corridor','no_vehicles','time_limit','min_cases','no_death','no_down','no_caught','no_fast_travel'];
+const BUILDS=['shelter','generator','postbox','watchtower','zipline','ladder','bridge_30','bridge_45','chiral_bridge','jump_ramp'];   // mod/buildkinds.h
 const PHASE2_RULES=['vehicle','cargo_damage','max_weight','min_weight','no_structures','equipment','night','timefall'];
 const PHASE2_ACTIONS=['spawn_mules','bt_area','spawn_boss','spawn_vehicle','weather','time'];
 // spawnkinds.h: [name, ceiling alive at once, behaviours (1 hold, 2 roam, 4 toward), default spread, boss]
@@ -192,8 +193,10 @@ function parseValue(v){
      if(a.high<=a.low)bad(w+'.y: high must be above low');}}
    j.areas.push(a);}}
  if(has(v,'objects')){const l=v.objects;if(!Array.isArray(l)||l.length>L.ObjectsMax)bad('objects: at most 1000');
-  for(const x of l){only(x,'objects',['id','asset','count','at','behaviour','spread','options','name','group']);if(!has(x,'id'))bad('an object needs id');
-   const id=ident(x.id,'objects.id');fresh(id,'objects');const w='object '+id,o=Object.assign({id,name:'',group:''},spawnOf(x,w,'asset'));
+  for(const x of l){if(!isObj(x)||!has(x,'id'))bad('an object needs id');
+   const id=ident(x.id,'objects.id');fresh(id,'objects');const w='object '+id,build=BUILDS.includes(x.asset);let o;
+   if(build){only(x,w,['id','asset','at','yaw','name','group']);if(!has(x,'at'))bad(w+' needs at');o={id,name:'',group:'',structure:x.asset,at:point(x.at,w+'.at'),yaw:wholeKey(x,'yaw',w,0,359,0)};}
+   else{only(x,w,['id','asset','count','at','behaviour','spread','options','name','group']);o=Object.assign({id,name:'',group:''},spawnOf(x,w,'asset'));}
    o.name=textKey(x,'name',w,L.NameMax,true,'');if(has(x,'group'))o.group=ident(x.group,w+'.group');j.objects.push(o);}}
  {const l=v.stages;if(!Array.isArray(l)||l.length===0||l.length>L.StagesMax)bad('stages: 1 to 32');
   for(const x of l){only(x,'stages',['id','any','objectives']);if(!has(x,'id')||!has(x,'objectives'))bad('a stage needs id and objectives');
@@ -232,6 +235,7 @@ function parseValue(v){
     const where=has(y,'where')?WHERE[pick(y.where,w+'.do.where',WHERE)]:'self',once=new Set();
     for(const i of l){const id=ident(i,w+'.do.place');if(once.has(id))bad(w+'.do.place: '+id+' twice');once.add(id);
      const o=j.objects.find(k=>k.id===id);if(!o)bad(w+': object '+id+' does not exist');
+     if(o.structure)bad(w+': '+id+' is a structure: it stands without a trigger');
      t.actions.push(Object.assign({kind:'spawn',where,object:id},placement(o)));}}
    j.triggers.push(t);}}
  const has1=(list,id)=>list.some(c=>c.id===id);
@@ -310,7 +314,7 @@ function actionJson(a){
  case 'stage':p=q(a.stage);break;}
  return '{'+k+p+',"where":"'+a.where+'"}';}
 const authorJson=a=>'{"key":'+q(a.key)+',"name":'+q(a.name)+'}';
-const objectJson=(o,rules)=>'{"id":'+q(o.id)+',"asset":'+q(o.spawn)+',"count":'+o.count+',"at":'+pt(o.at)+',"behaviour":"'+o.behaviour+'","spread":'+o.spread
+const objectJson=(o,rules)=>o.structure?'{"id":'+q(o.id)+',"asset":'+q(o.structure)+',"at":'+pt(o.at)+',"yaw":'+o.yaw+(rules?'':(o.name?',"name":'+q(o.name):'')+(o.group?',"group":'+q(o.group):''))+'}':'{"id":'+q(o.id)+',"asset":'+q(o.spawn)+',"count":'+o.count+',"at":'+pt(o.at)+',"behaviour":"'+o.behaviour+'","spread":'+o.spread
   +(o.options&&Object.keys(o.options).length?',"options":'+JSON.stringify(o.options):'')
   +(rules?'':(o.name?',"name":'+q(o.name):'')+(o.group?',"group":'+q(o.group):''))+'}';
 // Objects placed one after another, by the same games, are one action; an object placed again begins another.
