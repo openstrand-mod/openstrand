@@ -51,10 +51,10 @@ void draw(){
     if(!s.h||s.drawing||!s.target||IsIconic(s.h))return;
     const auto now=GetTickCount64();const bool front=GetForegroundWindow()==s.h;
     if(now<s.drawn+(s.still?250:front?0:90))return;   // behind another window, or beside a running game: few pictures
-    s.drawing=true;s.drawn=now;if(s.last&&!s.still&&front)s.clock+=std::min(.1,double(now-s.last)/1000);s.last=now;
+    s.drawing=true;s.drawn=now;if(s.last&&!s.still)s.clock+=std::min(.1,double(now-s.last)/1000);s.last=now;
     const auto scene=s.calls.scene();
     ImGui_ImplDX11_NewFrame();ImGui_ImplWin32_NewFrame();ImGui::NewFrame();const auto& io=ImGui::GetIO();
-    auto acts=face::draw(scene,s.fonts,io.DisplaySize.x,io.DisplaySize.y,scale(),20+s.clock+(front?0:double(now%1000000)/1e9));
+    auto acts=face::draw(scene,s.fonts,io.DisplaySize.x,io.DisplaySize.y,scale(),20+s.clock);
     ImGui::Render();const float clear[4]={.027f,.043f,.063f,1};s.context->OMSetRenderTargets(1,&s.target,nullptr);s.context->ClearRenderTargetView(s.target,clear);ImGui_ImplDX11_RenderDrawData(ImGui::GetDrawData());
     const HRESULT r=s.chain->Present(front?1:0,0);s.drawing=false;
     if(r==DXGI_ERROR_DEVICE_REMOVED||r==DXGI_ERROR_DEVICE_RESET||s.lost){   // the driver was updated or fell over: everything again

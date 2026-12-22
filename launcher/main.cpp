@@ -52,13 +52,15 @@ namespace face=launcher::face;namespace fw=launcher::facewin;
 // ---- The drawn face (face.h, face_win.h). With it the launcher's own window is never shown: it holds the controls, laid out for the size the face
 // has, and faceScene() reads them. A question or a message (say) and a window of its own (runPopup) are drawn by it too; each waits in its own loop.
 face::Box faceBox;int faceAnswer=0;std::vector<HWND> facePopups;bool classicLook=false;
+int faceFocus=0;void focusOn(HWND c){if(!fw::on())SetFocus(c);else faceFocus=GetDlgCtrlID(c);}   // the controls are never seen with the face: the keyboard stays in its window
 HWND faceOwner(HWND h){return fw::on()?fw::window():h;}   // for the file dialogs of Windows
 int say(HWND h,const wchar_t* text,const wchar_t* title,UINT flags){
     if(!fw::on())return MessageBoxW(h,text,title,flags);
     auto narrow=[](const wchar_t* w){const int n=WideCharToMultiByte(CP_UTF8,0,w,-1,nullptr,0,nullptr,nullptr);std::string v(size_t(std::max(1,n)),0);WideCharToMultiByte(CP_UTF8,0,w,-1,v.data(),n,nullptr,nullptr);v.resize(size_t(std::max(1,n))-1);return v;};
     const auto before=faceBox;const int answer0=faceAnswer;const UINT buttons=flags&MB_TYPEMASK,icon=flags&MB_ICONMASK;
     faceBox={true,narrow(title),narrow(text),buttons==MB_YESNO||buttons==MB_YESNOCANCEL?"Yes":"OK",buttons==MB_YESNO||buttons==MB_YESNOCANCEL?"No":buttons==MB_OKCANCEL?"Cancel":"",icon==MB_ICONERROR?face::Tone::Bad:icon==MB_ICONWARNING?face::Tone::Warn:face::Tone::Plain};
-    for(const char* s:{" - try again"})if(const auto at=faceBox.title.find(s);at!=std::string::npos)faceBox.title="That did not work";
+    faceBox.careful=(flags&MB_DEFMASK)==MB_DEFBUTTON2;
+    if(icon==MB_ICONERROR&&buttons==MB_OK&&faceBox.title=="OpenStrand - try again")faceBox.title="That did not work";
     faceAnswer=0;MSG m{};BOOL got=1;
     while(!faceAnswer&&(got=GetMessageW(&m,nullptr,0,0))>0){TranslateMessage(&m);DispatchMessageW(&m);}
     const int out=got==0?0:faceAnswer;faceBox=before;faceAnswer=answer0;if(got==0)PostQuitMessage(int(m.wParam));
@@ -599,7 +601,7 @@ bool choicesScreen(const strand::Policy& rules,const std::string& mine,strand::C
         popupControl(h,OldNo,L"BUTTON",L"No: only what I build while connected goes to this server",BS_AUTORADIOBUTTON,40,511,720,26);
         popupControl(h,Go,L"BUTTON",go,BS_DEFPUSHBUTTON|WS_GROUP,20,555,480,40);popupControl(h,Cancel,L"BUTTON",L"Cancel",0,520,555,244,40);
         SendMessageW(GetDlgItem(h,c.offerBuilds=="no"?BuildNo:c.offerBuilds=="ask"?BuildAsk:BuildYes),BM_SETCHECK,BST_CHECKED,0);
-        SendMessageW(GetDlgItem(h,c.offerOld=="yes"?OldYes:OldNo),BM_SETCHECK,BST_CHECKED,0);SetFocus(GetDlgItem(h,Go));})==1;
+        SendMessageW(GetDlgItem(h,c.offerOld=="yes"?OldYes:OldNo),BM_SETCHECK,BST_CHECKED,0);focusOn(GetDlgItem(h,Go));})==1;
 }
 // Before a joiner's game connects: the server's rules and his choices for it (remembered per server, sent to it).
 // false: he cancelled, nothing is started. An older server without rules to show is said so and joined.
@@ -696,7 +698,7 @@ void importView(const strand::Target& t,const strand::Transport& send){
         if(id==Close){pop.done=true;return;}
         if(id==Load){
             wchar_t file[MAX_PATH]{};auto folder=(options.data/"collections").wstring();
-            OPENFILENAMEW o{};o.lStructSize=sizeof o;o.hwndOwner=pop.h;o.lpstrFilter=L"Collections (*.dsk)\0*.dsk\0Text (*.txt)\0*.txt\0All files\0*.*\0";o.lpstrFile=file;o.nMaxFile=MAX_PATH;
+            OPENFILENAMEW o{};o.lStructSize=sizeof o;o.hwndOwner=faceOwner(pop.h);o.lpstrFilter=L"Collections (*.dsk)\0*.dsk\0Text (*.txt)\0*.txt\0All files\0*.*\0";o.lpstrFile=file;o.nMaxFile=MAX_PATH;
             o.lpstrInitialDir=folder.c_str();o.Flags=OFN_FILEMUSTEXIST|OFN_PATHMUSTEXIST|OFN_NOCHANGEDIR;
             if(!GetOpenFileNameW(&o))return;
             std::string text,description,why;
@@ -1101,7 +1103,7 @@ pf::Answer askJoin(const pf::Plan& plan,const std::string& mineName){
         popupControl(h,Text,L"EDIT",wtext(crlf(pf::askText(plan,mineName,localOffset(int64_t(std::time(nullptr)))))).c_str(),ES_READONLY|ES_MULTILINE|WS_VSCROLL,20,20,764,436);
         popupControl(h,Mine,L"BUTTON",L"Use my own save",BS_DEFPUSHBUTTON,20,476,764,46);
         popupControl(h,Take,L"BUTTON",L"Use the host's save",0,20,532,374,40);popupControl(h,Cancel,L"BUTTON",L"Cancel: do not start the game",0,410,532,374,40);
-        ui::role(GetDlgItem(h,Mine),ui::Role::Primary);SetFocus(GetDlgItem(h,Mine));});
+        ui::role(GetDlgItem(h,Mine),ui::Role::Primary);focusOn(GetDlgItem(h,Mine));});
     return answer;
 }
 // The server's id is whatever it says: when it names a playthrough the player has but the invite is another one, ask.
@@ -1114,7 +1116,7 @@ pf::Spoof askSpoof(const std::string& serverName,const std::string& oldName){
         popupControl(h,Text,L"EDIT",wtext(crlf("This server says it is "+serverName+", but its invite is not the one you joined with.\n\nYou have a playthrough for a server with that name: \""+oldName+"\". Anyone can run a server and give it any name, so taking a save into your playthrough could replace what you play.\n\nStart a new playthrough for this invite, or use \""+oldName+"\" anyway. Nothing changes until you choose; Esc does not start the game.")).c_str(),ES_READONLY|ES_MULTILINE|WS_VSCROLL,20,20,724,250);
         popupControl(h,New,L"BUTTON",L"Start a new one",BS_DEFPUSHBUTTON,20,290,724,46);
         popupControl(h,Old,L"BUTTON",L"Use that playthrough",0,20,346,724,40);
-        ui::role(GetDlgItem(h,New),ui::Role::Primary);SetFocus(GetDlgItem(h,New));});
+        ui::role(GetDlgItem(h,New),ui::Role::Primary);focusOn(GetDlgItem(h,New));});
     return answer;
 }
 // The host's save from the server, with its progress and a Cancel (the part already received is kept to resume).
@@ -1362,7 +1364,7 @@ void acknowledgeCrash(){
 }
 // The game starts and stops: sharing follows it, and the Play line and the index follow the saves.
 void watchGame(){
-    static DWORD last=0;auto now=GetTickCount();if(now-last<2000||gameFolder.empty())return;last=now;
+    static DWORD last=0;auto now=GetTickCount();if(now-last<2000||gameFolder.empty()||uiPreview=="playing")return;last=now;
     bool up=false;try{up=gameRunning(gameFolder,!options.direct);}catch(const std::exception& e){launcher::logSwallow("looking for the game (finished story)",e);return;}
     if(up&&!gameWasUp){gameWasUp=true;share.seenGame=true;share.exiting=false;share.exitDone=false;share.next=0;crashCheck();}
     else if(!up&&gameWasUp){
@@ -2339,11 +2341,11 @@ void typeWithPad(HWND field){
             int n=int(r.size()),gap=6,w=(640-(n-1)*gap)/n;
             for(int k=0;k<n;++k){buttons.push_back(popupControl(h,700+int(index),L"BUTTON",wtext(r[size_t(k)].label).c_str(),BS_PUSHBUTTON,20+k*(w+gap),y,w,44));++index;}
             y+=52;}
-        refresh();SetFocus(buttons[buttons.size()>10&&!numeric?10:0]);});
+        refresh();focusOn(buttons[buttons.size()>10&&!numeric?10:0]);});
     if(osk.done()&&!osk.cancelled())SetWindowTextW(field,wtext(osk.text()).c_str());   // the field's own EN_CHANGE does the rest
 }
 void padFocus(HWND scope,HWND c){
-    SetFocus(c);padnav::showFocusRectangles(scope);setRing(c);
+    focusOn(c);padnav::showFocusRectangles(scope);setRing(c);
     if(padnav::className(c)==L"Edit"&&!(GetWindowLongPtrW(c,GWL_STYLE)&(ES_MULTILINE|ES_READONLY)))SendMessageW(c,EM_SETSEL,0,-1);
 }
 // A control the pad was on is usable again (the list was being read and Refresh was off): the focus goes back to it.
@@ -2474,6 +2476,7 @@ void preview(const std::string& name){
         goStep(0);hostSet.story=name=="host-shared"?pf::Story::Shared:pf::Story::Own;
         if(name=="host-shared"){share.line="Shared story: your newest save is on the server (Order In Progress: No. 12 \"Delivery\" - 12:05:09, 2026-12-01 10:30).";}
         render();return;}
+    if(name=="playing"){gameWasUp=true;choice=0;atHome=false;return;}   // while the game runs
     if(name=="crash"){crashCard.show=true;crashCard.newestMs=1;crashCard.text=cc::decide(cc::Evidence{1796825040000LL,"the game's crash report (error.txt)"},0,1796825040000LL,false,0).text;render();return;}   // the card after a game crash
     if(name=="solo"){goStep(2);render();return;}
     if(name=="online"||name=="joblink"){goStep(3);if(name=="joblink")openJobId="abcdef012345";render();return;}
@@ -2623,10 +2626,10 @@ LRESULT CALLBACK procedure(HWND h,UINT msg,WPARAM wp,LPARAM lp){
                 if(selectedTab==PagePlay&&!initializing)render();}
             if(event==BN_CLICKED){
                 if(id>=JRefresh&&id<=JClear)jobAction(id);
-                if(id>=Host&&id<=Solo){goStep(id-Host);saveSettings();render();SetFocus(child(id==Join?int(Paste):int(Primary)));}
-                if(id==StepBack){goHome();render();SetFocus(child(std::array<int,4>{Host,Join,Solo,PubChoice}[size_t(std::clamp(choice,0,3))]));}
+                if(id>=Host&&id<=Solo){goStep(id-Host);saveSettings();render();focusOn(child(id==Join?int(Paste):int(Primary)));}
+                if(id==StepBack){goHome();render();focusOn(child(std::array<int,4>{Host,Join,Solo,PubChoice}[size_t(std::clamp(choice,0,3))]));}
                 if(id==HostStyleChange)switchTab(PageGroup);
-                for(auto& [sub,page]:SubPages)if(id==sub&&page!=selectedTab){switchTab(page);SetFocus(child(id));}
+                for(auto& [sub,page]:SubPages)if(id==sub&&page!=selectedTab){switchTab(page);focusOn(child(id));}
                 if(id==HostShared||id==HostOwn){hostSet.story=id==HostShared?pf::Story::Shared:pf::Story::Own;saveSettings();render();}
                 if(id==PlayChange)playthroughsView();
                 if(id==CrashDismiss)acknowledgeCrash();
@@ -2634,7 +2637,7 @@ LRESULT CALLBACK procedure(HWND h,UINT msg,WPARAM wp,LPARAM lp){
                     say(h,(L"Saved:\n"+file.wstring()+L"\n\nAttach this zip to a bug report. Nothing was uploaded.").c_str(),L"Diagnostics saved",MB_OK);
                     }catch(...){EnableWindow(child(CrashSend),TRUE);throw;}EnableWindow(child(CrashSend),TRUE);}
                 if(id==PubOther){otherServers=SendMessageW(child(id),BM_GETCHECK,0,0)==BST_CHECKED;render();}
-                if(id==PubChoice){goStep(3);saveSettings();render();SetFocus(child(IsWindowEnabled(child(Primary))?int(Primary):int(StepBack)));if(!publicLoaded&&!directorySetting.empty())startPublicList();else showPublic();}
+                if(id==PubChoice){goStep(3);saveSettings();render();focusOn(child(IsWindowEnabled(child(Primary))?int(Primary):int(StepBack)));if(!publicLoaded&&!directorySetting.empty())startPublicList();else showPublic();}
                 if(id==PubRefresh)startPublicList();
                 if(id==PubQuick)startQuickJoin();
                 if(id==Primary)primary();
@@ -2924,11 +2927,23 @@ void faceNodes(HWND parent,const std::vector<HWND>& all,float left,float top,fac
         if(k==L"ListBox"||k==L"ComboBox"||k==L"Edit")n.at={n.at.x-2,n.at.y-2,n.at.w+4,n.at.h+4};   // the border the controls draw around themselves
         out.nodes.push_back(std::move(n));}
 }
+constexpr int FaceGame=2100,FaceDetails=2101;bool faceDetails=false;
+void showGame(){   // brings the game's window to the front
+    EnumWindows([](HWND h,LPARAM)->BOOL{
+        if(!IsWindowVisible(h)||GetWindow(h,GW_OWNER))return TRUE;DWORD pid=0;GetWindowThreadProcessId(h,&pid);const HANDLE p=OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION,FALSE,pid);if(!p)return TRUE;
+        wchar_t path[MAX_PATH*2]={};DWORD n=MAX_PATH*2;const bool ok=QueryFullProcessImageNameW(p,0,path,&n);CloseHandle(p);const auto name=fs::path(path).filename().wstring();
+        if(!ok||(_wcsicmp(name.c_str(),L"ds.exe")&&_wcsicmp(name.c_str(),L"DeathStranding.exe")))return TRUE;
+        if(IsIconic(h))ShowWindow(h,SW_RESTORE);SetForegroundWindow(h);return FALSE;},0);}
 bool faceHome(){return selectedTab==PagePlay&&atHome;}
 face::Scene faceScene(){
     face::Scene s;s.tabs={{"Play",0xE768},{"Saves",0xE74E},{"Settings",0xE713},{"More",0xE712}};s.tab=tabOf(selectedTab);s.version="Version "+std::string(COOP_VERSION);
     if(updateOffer)s.update=updateOffer->tag;
-    s.box=faceBox;s.calm=gameWasUp;
+    s.box=faceBox;s.calm=gameWasUp;fw::still(gameWasUp);s.focus=std::exchange(faceFocus,0);
+    static bool wasUp=false;if(gameWasUp!=wasUp){wasUp=gameWasUp;faceDetails=false;}
+    if(gameWasUp&&selectedTab==PagePlay&&!faceDetails){auto& p=s.playing;p.on=true;const bool hosts=share.active||choice==0;
+        p.title="You are playing";p.text=hosts?"Leave this window open while you play. Your friends join with your invite.":"Leave this window open while you play.";
+        if(choice==3){p.text="Leave this window open while you play. In the game, F11 finds something to play.";p.players=std::max(0,mainNow.online);}
+        p.link=linkLine;p.does={{FaceGame,"Back to the game"}};if(choice==0)p.does.push_back({Copy,"Copy invite"});p.does.push_back({FaceDetails,"Details"});}
     if(selectedTab>=PageSettings)for(auto& [id,page]:SubPages)if(tabOf(page)==tabOf(selectedTab))s.parts.push_back({id,narrowText(child(id)),page==selectedTab});
     static const char* names[]={"Play","Saves","Settings","Settings","More","More","More"};s.page.title=names[std::clamp(selectedTab,0,int(Pages)-1)];
     if(faceHome()){
@@ -2953,7 +2968,8 @@ void faceDid(const face::Act& a){
         if(facePopups.empty()){
             if(a.what==W::Tab){if(a.index==0)goHome();switchTab(pageOfTab(a.index));return;}
             if(a.what==W::Part){for(auto& [id,page]:SubPages)if(id==a.id)switchTab(page);return;}
-            if(a.what==W::Update){startUpdateDownload(false);return;}}
+            if(a.what==W::Update){startUpdateDownload(false);return;}
+            if(a.id==FaceGame){showGame();return;}if(a.id==FaceDetails){faceDetails=true;return;}}
         const HWND c=faceControl(a.id);if(!c||!IsWindowEnabled(c))return;
         const auto k=ui::className(c);auto tell=[&](UINT code){SendMessageW(parent,WM_COMMAND,MAKEWPARAM(a.id,code),reinterpret_cast<LPARAM>(c));};
         if(a.what==W::Click&&k==L"Edit"){if(a.pad)typeWithPad(c);return;}
