@@ -517,6 +517,7 @@ void Glue::tick(const jobs::Sample& s,const jobaction::Facts& f,uint64_t now){
     if(st!=lastState_&&st==jobs::State::Finished&&!mine_.finished&&!jobs::pointsOf(runner_->job())){mine_.finished=true;mine_.finishedAt=now;}
     if(st!=lastState_&&st==jobs::State::Finished&&jobs::pointsOf(runner_->job()))say(runner_->job().name+": "+outcome());
     if(st!=lastState_&&(st==jobs::State::Failed||st==jobs::State::Abandoned))mine_.out=true;
+    if(st==jobs::State::Running&&lastState_!=jobs::State::Running&&lastState_!=jobs::State::Suspended)beganAt_=now-std::min(now,runner_->elapsed());
     if(st!=lastState_){log_.push_back(std::string("JOB state ")+jobs::stateName(lastState_)+" -> "+jobs::stateName(st)+"\n");lastState_=st;}
     if(jobs::pointsOf(runner_->job())&&jobs::racing(runner_->mode())&&runner_->pointsRival()/5!=rivalSaid_/5){rivalSaid_=runner_->pointsRival();log_.push_back("JOB points "+std::to_string(runner_->points())+", best rival "+std::to_string(rivalSaid_)+", together "+std::to_string(runner_->pointsTeam())+"\n");}
     if(const unsigned n=runner_->sides();n&&st==jobs::State::Running){   // a team match: whose side, and its score with the best other's
@@ -637,6 +638,13 @@ std::pair<unsigned,unsigned> Glue::place() const {
     if(!runner_||!jobs::racing(runner_->mode())||!runner_->team()||standings_.empty())return {0,0};
     if(runner_->sides())return runner_->sidePlace();
     return {hostile::place(mine_,standings_),hostile::field(standings_)};}
+std::vector<Glue::Runner_> Glue::field() const {
+    std::vector<Runner_> v;if(!runner_||!jobs::racing(runner_->mode())||!runner_->team()||standings_.empty()||jobs::pointsOf(runner_->job()))return v;
+    auto add=[&](const hostile::Standing& s,const std::string& name,bool mine){Runner_ r;r.name=name;r.done=s.score;r.finished=s.finished;r.out=s.out;r.mine=mine;
+        r.ms=!s.finished?0:mine?runner_->result():s.finishedAt>beganAt_?s.finishedAt-beganAt_:0;v.push_back(std::move(r));};
+    add(mine_,selfName_.empty()?"You":selfName_,true);for(auto& [id,s]:standings_){const auto it=names_.find(id);add(s,it==names_.end()?"A player":it->second,false);}
+    std::stable_sort(v.begin(),v.end(),[](const Runner_& a,const Runner_& b){const int x=a.finished?0:a.out?2:1,y=b.finished?0:b.out?2:1;return x!=y?x<y:x==0?a.ms<b.ms:a.done>b.done;});
+    return v;}
 hostile::Facts Glue::hostileFacts() const {
     hostile::Facts f;f.optedIn=hostileOk_;f.damage=hostileLevel_;f.hitCap=hostileHitCap_;f.budget=hostileBudget_;f.roundBlood=hostileRoundBlood_;
     if(!runner_)return f;

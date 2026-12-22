@@ -321,6 +321,18 @@ def best():
     first = run(0, 'first', 5, .45); check('nobody_before_him', 'RIVAL best run' not in first)
     second = run(1, 'second', 3, .4, (2, 6, 11, 16, 24, 32, 40)); check('he_runs_against_the_best', bool(re.search(r'^RIVAL best run of ', second, re.M))); check('behind_at_each', len(re.findall(r'^RIVAL checkpoint \d: .* behind ', second, re.M)) >= 2)
     third = run(0, 'third', 5, .45, (4, 10)); check('his_own_best', bool(re.search(r'^RIVAL best run \(his own\)', third, re.M)))
+    # Both at once: the places while they run, and everyone's time at the end.
+    m = [len(log(s)) for s in (0, 1)]
+    for s in (0, 1): goto(s, 3 * s, 3 * s); time.sleep(2); ds(s, 'cmd', 'puppet.job', 'fetch', ident, 'race')
+    live.require('both_ready', bool(both(r'^JOB state loaded -> ready', 40, m))); time.sleep(12); ds(0, 'cmd', 'puppet.job', 'go'); live.require('both_run', bool(both(r'^JOB state held -> running', 30, m)))
+    way = [(a[0] + (b[0] - a[0]) * i / 8, a[1] + (b[1] - a[1]) * i / 8) for a, b in zip(WAY, WAY[1:]) for i in range(1, 9)]; at_ = [0, 0]; step = 0
+    while min(at_) < len(way):
+        step += 1
+        for s in (0, 1):
+            if at_[s] < len(way) and (s == 0 or step % 3): goto(s, *way[at_[s]], 6); at_[s] += 1
+        time.sleep(.35)
+        if step == 14: live.pictures('both-way')
+    check('both_finished', bool(both(r'^JOB state running -> finished', 25, m))); time.sleep(2.5); live.pictures('both-end')
 
 
 def under():

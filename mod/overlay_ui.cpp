@@ -279,8 +279,15 @@ void countdown(const Pen& p,double go){
         const float size=96*big;const auto m=p.measure(p.f.bold,size,std::to_string(n),0);p.text(p.f.bold,size,cx,cy-m.y/2,fade(Text,a),std::to_string(n),.5f);return;}
     const float u=float(-left/1.1),a=(1-u)*(1-u),size=110*(1+.5f*u);const auto m=p.measure(p.f.bold,size,"GO",0);
     p.d->AddCircle({cx,cy},(86+190*u)*k,fade(rgb(0x7EE08A),.8f*a),64,7*k*(1-u));p.text(p.f.bold,size,cx,cy-m.y/2,fade(rgb(0xD9FFE0),a),"GO",.5f,0,true);}
+// Everyone of a race under its end, one after the other.
+void field(const Pen& p,const std::vector<Run::Row>& rows){
+    static std::vector<Run::Row> last;const float on=p.ease("field",rows.empty()?0.f:1.f,5,0);if(!rows.empty())last=rows;if(on<.02f)return;
+    const float k=p.k,W=440*k,h=42*k,x=(p.w-W)/2;float y=p.h*.25f+134*k;
+    for(size_t i=0;i<last.size();++i){const auto& r=last[i];const float in=std::clamp(on*2.4f-float(i)*.16f,0.f,1.f);if(in<=0)break;const ImU32 c=r.quiet?fade(Soft,.7f*in):fade(Text,in);
+        p.glass(x,y+(1-in)*12*k,W,h-6*k,9*k,in);if(r.mine)p.edge(x,y+(1-in)*12*k,W,h-6*k,fade(Accent,.8f*in),9*k,1.6f*k);
+        const float ty=y+(1-in)*12*k+6*k;p.text(p.f.bold,18,x+18*k,ty,i==0&&!r.quiet?fade(rgb(0xF5C85C),in):c,r.place);p.text(p.f.bold,18,x+52*k,ty,c,p.fit(p.f.bold,18,r.name,W-190*k));p.text(p.f.text,18,x+W-18*k,ty,c,r.text,1);y+=h;}}
 void run(const Pen& p,const Run& s,bool hinted){
-    static Run last;const float in=p.ease("run",s.on?1.f:0.f,8,0);if(s.on)last=s;verdict(p,"runend",s.big,s.small,s.bigColor);if(in<.01f)return;
+    static Run last;const float in=p.ease("run",s.on?1.f:0.f,8,0);if(s.on)last=s;verdict(p,"runend",s.big,s.small,s.bigColor);field(p,s.field);if(in<.01f)return;
     const Run& r=last;const float k=p.k,mid=168*k,H=66*k,gap=8*k,y=26*k-(1-in)*20*k,left=340*k,right=150*k;
     const bool step=!r.step.empty(),place=!r.place.empty();const float x=(p.w-mid)/2;
     if(!r.clock.empty()){p.glass(x,y,mid,H,13*k,in);const float beat=r.hurry?.65f+.35f*float(std::sin(p.t*6)):1;

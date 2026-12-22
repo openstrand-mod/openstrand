@@ -40,6 +40,7 @@ struct Racer { std::vector<std::pair<double,Vec3>> path;uint32_t color=0xfffffff
 struct Run {
     bool on=false,hurry=false;std::string clock,under,step,sub,place,of,gap,big,small;uint16_t icon=0;uint32_t stepColor=0xffffffff,gapColor=0xffffffff,bigColor=0xffffffff;
     unsigned done=0,all=0;
+    struct Row { std::string place,name,text;bool mine=false,quiet=false; };std::vector<Row> field;   // at the end of a race: everyone, the best first; quiet: gave up
 };
 struct Song { bool on=false;std::string title,artist; };   // what begins to play: its name for a while, low on the left
 struct Scene {

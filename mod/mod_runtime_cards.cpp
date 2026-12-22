@@ -82,15 +82,15 @@ void Runtime::tickCards(uint64_t now){
             f.won=over&&(f.together||(!f.rows.empty()&&f.rows[0].mine&&(f.rows.size()<2||f.rows[0].points>f.rows[1].points)));
             scene->score=mod::cards::match(f);const auto& s=scene->score;
             key="match|"+s.clock+"|"+s.zone+"|"+s.big+"|"+std::to_string(s.count);for(auto& x:s.sides)key+="|"+x.name+std::to_string(x.points);}
-        else if(!p&&!tourAt&&world&&!inEvent&&!pauseOnlyNow&&(st==St::Loaded||st==St::Ready||st==St::Held||st==St::Running||(over&&now<cardsOverAt+12000))){
+        else if(!p&&!tourAt&&world&&!inEvent&&!pauseOnlyNow&&(st==St::Loaded||st==St::Ready||st==St::Held||st==St::Running||(over&&now<cardsOverAt+(jobGlue->field().size()>1?25000:12000)))){
             using N=mod::cards::RunFacts::Now;mod::cards::RunFacts f;f.now=st==St::Finished?N::Done:st==St::Failed?N::Failed:st==St::Running?N::Running:N::Before;
             f.ms=st==St::Finished?run->result():run->elapsed();f.penaltyMs=run->penalty();for(auto& x:run->job().restrictions)if(x.rule==mod::jobs::Rule::TimeLimit)f.limitMs=uint64_t(x.seconds)*1000;
             const auto& at=cache.local.position;f.objective=run->objectiveLine({at[0],at[1],at[2]});f.cargo=f.objective.find("argo")!=std::string::npos||f.objective.rfind("Deliver ",0)==0;f.enemies=f.objective.rfind("Beat ",0)==0||f.objective.rfind("Stay ",0)==0;
             const auto [place,field]=jobGlue->place();f.place=place;f.field=field;if(!mod::jobs::racing(run->mode())&&run->team())f.together=unsigned(run->convoy().active().size());
             f.all=unsigned(run->job().checkpoints.size())+(run->job().finish?1:0);f.done=rivalGap.done()+(st==St::Finished&&run->job().finish?1:0);
             if(rivalBest){f.best=rivalBest->ms;f.bestName=rivalBest->name;f.bestMine=rivalBest->mine;}
-            f.gap=rivalSaid;f.ahead=rivalAhead;f.reason=run->reason();f.verdict=jobGlue->verdictText();
-            scene->run=mod::cards::run(f);scene->play=true;const auto& r=scene->run;key="run|"+r.clock+"|"+r.under+"|"+r.step+"|"+r.sub+"|"+r.place+"|"+std::to_string(r.done)+"|"+r.gap+"|"+r.big+"|"+r.small;}}
+            f.gap=rivalSaid;f.ahead=rivalAhead;f.reason=run->reason();f.verdict=jobGlue->verdictText();for(auto& x:jobGlue->field())f.rows.push_back({x.name,x.done,x.ms,x.finished,x.out,x.mine});
+            scene->run=mod::cards::run(f);scene->play=true;const auto& r=scene->run;key="run|"+r.clock+"|"+r.under+"|"+r.step+"|"+r.sub+"|"+r.place+"|"+std::to_string(r.done)+"|"+r.gap+"|"+r.big+"|"+r.small;for(auto& x:r.field)key+="|"+x.name+x.text;}}
     // Three, two, one: until the start and a moment past it.
     if(const auto* run=config.overlay&&world&&!inEvent&&!pauseOnlyNow&&jobGlue?jobGlue->runner():nullptr){
         const uint64_t go=jobGlue->goAt();const double at=mod::overlay::clock();

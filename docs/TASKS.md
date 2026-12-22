@@ -26,11 +26,11 @@ Grids of the same work by piece: [Strandbox entities](status/entities.md), [stor
 
 | Group | Live tests wanted | Build | Research | Design | Polish | All |
 |---|---:|---:|---:|---:|---:|---:|
-| [New — please test](#new--please-test) | 88 | 0 | 0 | 0 | 0 | 88 |
+| [New — please test](#new--please-test) | 91 | 0 | 0 | 0 | 0 | 91 |
 | [Working](#working) | 11 | 0 | 0 | 0 | 1 | 12 |
 | [In development — not ready for testing](#in-development--not-ready-for-testing) | 55 | 3 | 12 | 6 | 1 | 77 |
 | [Legacy (kept, not developed)](#legacy-kept-not-developed) | 0 | 0 | 0 | 0 | 0 | 0 |
-| All | 154 | 3 | 12 | 6 | 2 | 177 |
+| All | 157 | 3 | 12 | 6 | 2 | 180 |
 
 ## New — please test
 
@@ -52,9 +52,15 @@ Grids of the same work by piece: [Strandbox entities](status/entities.md), [stor
 - **Story cargo through the case ledger (`share_story_cases`, `story_finish`)** (id `shared-story-cases`) (shared): Experimental; needs two PCs. [status](../STATUS.md#shared-story-cases) · [record](VERIFICATION.md#shared-story-cases)
   - Task: Play split orders after No. 5 and orders with several destinations over a real network, with a late joiner, a holder who disconnects and an older save loaded. Orders 1 and 5 passed with two and three games (2026-12-01), before the ledger carried the story cases; the ledger path has not run a story order live.
   - Test: Setup: players on one group server, the launcher's group play (story cargo is always split), each with the same main or sub order under way. Do: carry different cases, put one down, hand in a partial load, disconnect a holder, then finish at each terminal. Expect: each case is in one porter's hands at a time and whoever takes it has it; a delivered unit stays delivered for everyone; each player finishes with the game's story.
+- **Racing the best run: it runs beside you as a light, with the difference at each checkpoint, on a card with clock, place and next checkpoint; a flight along the job before the first time (`jobs`, `overlay`, `job_tour`)** (id `best-run`): Experimental; needs two PCs. [status](../STATUS.md#best-run) · [reference](reference/features/jobs.md#the-best-run-to-run-against)
+  - Task: Race a published job someone else holds the best time of, on foot and with a trike.
+  - Test: Setup: **Play online**, a race with checkpoints that a friend finished. Do: take it with **F11**, watch or skip the flight, start it and finish. Expect: a light with your friend's name runs the way your friend took; at each checkpoint a line says how far ahead or behind you are; at the end your time and how it compares. Beat it, and your friend sees yours the next time.
 - **Points matches: capture zones, checkpoints and enemies, alone or in two to four teams, with a scoreboard and a ladder (`jobs`)** (id `points-matches`): Experimental; needs two PCs. [status](../STATUS.md#points-matches) · [record](VERIFICATION.md#main-server)
   - Task: Play a team match with four players: the live checks had two games, and four players were simulated.
   - Test: Setup: four players on the main server. Do: play **Hold the hill: teams**. Expect: each side's points count together, a side in the zone alone scores one point a second, two sides in it score nothing, and everyone sees the same winner.
+- **I have played this before: no camera swing at BTs, the pages after a delivery, loading screens and cutscenes go by themselves (`skip_bt_camera`, `skip_results`, `skip_loading_wait`, `skip_scenes`)** (id `veteran`): Experimental; needs the game. [status](../STATUS.md#veteran) · [reference](reference/features/veteran.md)
+  - Task: Play an hour with all of it on: every delivery gives its likes and grade, and no scene leaves the picture black or a menu open.
+  - Test: Setup: turn the five switches on under **Group settings**, **I have played this before**. Do: walk into a BT area, hand in two orders, rest in a private room and leave it. Expect: the camera stays where you look; after each hand-in you can walk on without a key; the likes and the grade are the same as without it.
 - **See yourself as your character (`self_character`)** (id `self-view`): Experimental; needs the game. [status](../STATUS.md#self-view) · [record](VERIFICATION.md#seeing-yourself-as-your-character-self_character)
   - Task: Check a clothes change outside a load (the private room's own load, a cutscene, the bike, walking, running and the camera against a wall were checked live on the merged build); then playtesters.
   - Test: Setup: one game with My character set to Fragile and See myself as my character on (the default), a second game on the same server with it off. Do: walk, run, ride a bike, enter the private room from a terminal and leave it, watch a cutscene. Expect: the first game's own screen shows Fragile in place of Sam outside, plain Sam in the room, the cutscene and loads; the log says SELFVIEW showing and Sam shown again with the reason, throw calm, trips 0; the second game draws the first player as Fragile as before.
@@ -67,6 +73,9 @@ Grids of the same work by piece: [Strandbox entities](status/entities.md), [stor
 - **Early-finish questions as dialogs of the game's own (`story_dialogs`)** (id `story-decision-dialogs`) (shared): Experimental; needs two PCs. [status](../STATUS.md#story-decision-dialogs) · [reference](reference/features/group-orders.md#dialogs-story_dialogs)
   - Task: Verify the dialogs live: the common dialogue opens unpaused with our title, a non-default button (LEFT then ENTER) reaches the mod, the title's countdown is rewritten, and the asker's wait opens once the terminal's menu has closed. Decline and withdraw are proven in the fake world only.
   - Test: Setup: two or three players on one group server at the same story order's terminal with **Finishing early** set to ask. Do: one player confirms a hand-in with cases missing; the others press LEFT then ENTER on Decline; repeat and press LEFT twice then ENTER on Agree; repeat, leave the terminal's menu and choose Withdraw on the asker's dialog (or hold F10 in the menu). Expect: the friends' dialogs show the name, the cases and the seconds; the asker sees Waiting for your friends; a decline ends the question for everybody; Withdraw closes the friends' dialogs; Later closes one and a short F10 tap opens it again.
+- **The job of the day: one of the server's jobs for everyone, with today's best (`job_finder`; rule `open_play`)** (id `job-of-the-day`): In development; needs two PCs. [status](../STATUS.md#job-of-the-day) · [reference](reference/features/job-finder.md)
+  - Task: Check on the main server that everyone has the same job of the day and that its best of today changes with a better run.
+  - Test: Setup: **Play online** with a friend. Do: both press **F11**. Expect: the same job stands first with the tag Today; after one of you finishes it, the other sees that time as the best so far.
 - **Building jobs from the air: fly, look, place, change and play (`strandbox`, `overlay`)** (id `strandbox-air`): Experimental; needs two PCs. [status](../STATUS.md#strandbox-air) · [record](VERIFICATION.md#main-server)
   - Task: Build a job from nothing, publish it and have a friend play it from its link.
   - Test: Setup: **Play online**. Do: press **F6**, choose a whole job under **Begin with**, move and change its parts, press **Enter** to play it, then publish it (**P**, **Publish**) and send the copied link. Expect: it plays as you built it, and the link opens it in your friend's game.

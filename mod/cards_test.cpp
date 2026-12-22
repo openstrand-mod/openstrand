@@ -26,6 +26,8 @@ int main(){
     f.place=0;f.field=0;f.together=2;CHECK(run(f).place=="2"&&run(f).of=="together");f.gap="1.2 s ahead of Ann";f.ahead=true;CHECK(run(f).gap==f.gap);
     f.now=RunFacts::Now::Done;f.ms=79400;f.best=80000;f.field=3;f.place=1;r=run(f);CHECK(!r.on&&r.big=="1:19.4"&&r.small=="The best run so far, 0.6 s faster than Ann. 1st of 3"&&r.bigColor==bestColor());
     f.ms=82100;f.place=11;f.field=12;CHECK(run(f).small=="2.1 s behind Ann. 11th of 12");f.best=0;f.place=f.field=0;CHECK(run(f).small=="Done");
+    f.rows={{"Ann",7,80000,true,false,false},{"Me",7,82100,true,false,true},{"Bob",3,0,false,false,false},{"Cid",1,0,false,true,false}};r=run(f);CHECK(r.field.size()==4&&r.field[0].text=="1:20.0"&&r.field[1].text=="+2.1 s"&&r.field[1].mine&&r.field[2].text=="3 of 7"&&r.field[2].place=="3"&&r.field[3].text=="gave up"&&r.field[3].place.empty());
+    {auto g=f;g.rows.clear();for(int i=0;i<20;++i)g.rows.push_back({"P"+std::to_string(i),7,uint64_t(80000+i*1000),true,false,i==15});r=run(g);CHECK(r.field.size()==8&&r.field.back().mine&&r.field.back().place=="16");}f.rows.clear();
     f.now=RunFacts::Now::Failed;f.reason="the time is over";r=run(f);CHECK(r.big=="Failed"&&r.small=="The time is over");
     if(!failures)std::puts("cards: the title says whose game it is and what to choose; the scoreboard puts his own first");
     return failures?1:0;

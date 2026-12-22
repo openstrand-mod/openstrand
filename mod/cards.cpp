@@ -57,6 +57,14 @@ std::string whole(uint64_t ms){const auto t=ms/1000;return std::to_string(t/60)+
 std::string nth(unsigned n){const unsigned t=n%100;return std::to_string(n)+(t>=11&&t<=13?"th":n%10==1?"st":n%10==2?"nd":n%10==3?"rd":"th");}
 }
 uint32_t bestColor(){return 0xff5cc8f5;}
+namespace {
+void field(const RunFacts& f,overlay::Run& r){
+    if(f.rows.size()<2)return;
+    const uint64_t first=f.rows[0].finished?f.rows[0].ms:0;unsigned n=0;const size_t most=8;size_t mine=0;for(size_t i=0;i<f.rows.size();++i)if(f.rows[i].mine)mine=i;
+    for(size_t i=0;i<f.rows.size();++i){const auto& x=f.rows[i];++n;if(r.field.size()==most-1&&mine>i&&i+1<f.rows.size())continue;if(r.field.size()>=most)break;   // his own row is always there
+        overlay::Run::Row o;o.mine=x.mine;o.quiet=x.out;o.name=x.name;o.place=x.out?"":std::to_string(n);
+        o.text=x.out?"gave up":!x.finished?f.all?std::to_string(std::min(x.done,f.all))+" of "+std::to_string(f.all):"on the way":x.ms<=first?tenths(x.ms):"+"+apart(x.ms-first);r.field.push_back(o);}}
+}
 overlay::Run run(const RunFacts& f){
     using N=RunFacts::Now;overlay::Run r;r.on=true;r.done=f.done;r.all=f.all;const std::string who=f.bestMine?"your best":f.bestName.empty()?std::string("the best"):f.bestName;
     if(f.now==N::Done){r.on=false;r.big=tenths(f.ms);r.bigColor=Mine;std::string& t=r.small;
@@ -64,8 +72,8 @@ overlay::Run run(const RunFacts& f){
         else if(f.best)t=apart(f.ms-f.best)+" behind "+who;
         if(f.field>1&&f.place)t+=(t.empty()?"":". ")+nth(f.place)+" of "+std::to_string(f.field);
         if(t.empty())t=f.verdict.empty()?"Done":f.verdict;
-        return r;}
-    if(f.now==N::Failed){r.on=false;r.big="Failed";r.bigColor=Coral;r.small=f.reason;if(!r.small.empty()&&r.small[0]>='a'&&r.small[0]<='z')r.small[0]=char(r.small[0]-32);return r;}
+        field(f,r);return r;}
+    if(f.now==N::Failed){r.on=false;r.big="Failed";r.bigColor=Coral;r.small=f.reason;if(!r.small.empty()&&r.small[0]>='a'&&r.small[0]<='z')r.small[0]=char(r.small[0]-32);field(f,r);return r;}
     // What to do now: its last ": 120 m" is the distance.
     std::string s=f.objective;const auto at=s.rfind(": ");
     if(at!=std::string::npos&&at+2<s.size()&&s[at+2]>='0'&&s[at+2]<='9'&&s.back()=='m'){r.sub=s.substr(at+2);s=s.substr(0,at);}
