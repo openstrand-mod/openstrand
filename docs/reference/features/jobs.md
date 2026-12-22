@@ -1321,6 +1321,24 @@ libraries, no `innerHTML`). For contributors (engineering reference). It makes t
 - **Not done:** editing a spawn's trap options and patrol `paths` (kept when imported), story jobs, duplicate keys in an imported file
   (the server catches them), the rules digest in the browser.
 
+## Points matches
+
+An objective `{"points": {"to": 100, "seconds": 600, "teams": 0}}` makes a job a match: it ends for everyone when a runner (or a team,
+2 to 4) has `to` points or `seconds` are over (0: no end). An area with `"capture": true` gives a point a second while one side
+alone is in it; a checkpoint 10, once; a trap beaten 25, one with a boss 100. In a convoy the points are everybody's together. A
+match allows dying and fast travel unless its rules say otherwise. Who is dead or in the Seam holds no zone and contests none.
+
+Each game counts its own points and tells the others at most once a second (`JobEvent` kind 16, the total so far); the last one always
+goes out. Game and relay have to know kind 16: they ship together.
+
+**The ladder.** `job-run-result` of a race or hostile race with points is not ranked by time. The server keeps what everyone of one
+start scored (from the run's `points` events) and works out the winner from that at every read: the side with the most points wins,
+nobody wins alone or in a draw. `job-board` and the listing give `ladder`: rows of `place`, `name`, `wins`, `played`, `best`, most wins
+first, then the best score. More points than the job can give in the time since the start are refused (403). On a public server only
+relay-verified results count. Kept: the last 100 matches of a job version, 4000 results in all (`matches` in the world file).
+
+Tests: `jobs-test` in `mod` (`pointsMatch`, `teamMatch`) and in `world` (`ladders`); two games: `dskit smoke jobmatch`.
+
 ## Hostile mode
 
 Hostile mode is the competitive job mode with contact: a job that lists `hostile` among its modes can be run as a **hostile race**. It is a race (independent
