@@ -124,4 +124,35 @@ namespace mod_runtime {
         }
         if(!scene.active&&!cutvoteTrigger.pending())cutvoteLab=false;
     }
+    // What he has seen before, gone through by itself (flow.h). His own game only.
+    void Runtime::tickFlow(uint64_t now){
+        if(!sampler||!config.gameThread||!dispatchVerified||(!config.skipBtCamera&&!config.skipResults&&config.skipScenes=="off"))return;
+#if defined(_WIN32) && !defined(MOD_FAKE_NETWORK)
+        const auto read=[this](uint64_t a,void* p,size_t n){return sampler->read(a,p,n);};
+        const auto write=[this](uint64_t a,const void* p,size_t n){return liveWriteReady()&&liveWrite(a,p,n);};
+        const auto pointer=[&](uint64_t a){uint64_t p=0;return a&&read(a,&p,8)?p:0;};
+        const uint64_t hub=pointer(sampler->base+mod::game::UIHub::Slot);
+        if(config.skipResults&&hub){using P=mod::flow::Page;const auto did=flowResults.tick(read,write,pointer(hub+mod::flow::HubResults),[this](uint64_t r){return sampler->base+r;});
+            if(did!=P::None)note(did==P::Held?"FLOW results: the game's own auto-skip on\n":"FLOW results: the last page confirmed\n");}
+        if(config.skipBtCamera&&now>=flowAt+1000){flowAt=now;
+            const uint64_t profile=pointer(sampler->base+mod::settingsmatch::ProfileGlobalRva),options=profile?pointer(profile+mod::settingsmatch::ProfileBlock+mod::settingsmatch::ProfileBytes):0;
+            if(flowCamera.tick(read,write,options,cache.available?pointer(sampler->base+mod::game::DSPlayerSystem::Slot):0))note("FLOW the camera at BTs: the game's own option on\n");}
+        // Under a vote the group decides: there his vote is cast (tickCutvote). Alone or each for himself the game's own skip is asked.
+        const auto want=mod::flow::scenesOf(config.skipScenes).value_or(mod::flow::Scenes::Off);
+        if(want==mod::flow::Scenes::Off)return;
+        const bool vote=cutvoteRule!=mod::cutscene::Rule::Each&&cutvoteScene.active;
+        mod::cutscene::Scene scene=cutvoteScene;
+        if(!vote){const auto state=mod::cutscene::read(*sampler);const auto& o=cutTrack.now();flowIdentify.expectRoot(1500);flowIdentify.root(o.kind!=mod::cutstate::Kind::None&&o.rootKnown?&o.root:nullptr);
+            mod::cutscene::native::sync(*sampler,state,false,{},{});scene=flowIdentify.sample(state,now);}
+        const auto& o=cutTrack.now();const bool repeated=o.kind!=mod::cutstate::Kind::None&&o.rootKnown&&flowListed.has(read,sampler->base+mod::flow::SceneList,o.root);
+        const bool others=config.cutsceneFollow&&crowd&&crowd->client().online()&&!crowd->client().nearby().empty();
+        if(flowSkipper.ask(scene.occurrence,scene.active,scene.skippable,want==mod::flow::Scenes::All||repeated,others,now)){
+            note(("FLOW scene "+std::to_string(scene.id)+(repeated?" (one the game repeats)":"")+": skipped by itself\n").c_str());
+            if(vote)cutvote.vote(scene.id,true,now);else flowTrigger.ask(scene);}
+        if(!vote){mod::cutscene::Trigger::Ops ops;ops.open=[&]{return mod::cutscene::native::open(*sampler,scene);};ops.skip=[&]{return mod::cutscene::native::skip(*sampler,scene);};flowTrigger.tick(scene,now,ops);}
+        if(!scene.active&&!flowTrigger.pending())flowTrigger.reset();
+#else
+        (void)now;
+#endif
+    }
 }

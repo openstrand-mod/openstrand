@@ -21,6 +21,15 @@ struct Line { std::string file,text; };   // the command file and "VERB ARGS" (t
 // paths: the job's drawn routes; a spawn whose move.route names one carries its points (route.points=X,Y,Z/..., the
 // game's axes) and route.mode, which the registry walks (spawnreg.h patrols).
 std::optional<Line> line(const jobs::Action&,unsigned step=0,uint32_t trap=0,const std::vector<jobs::Path>* paths=nullptr);
+// A group of enemies to look at while its job is built, in this game only: asleep where the kind can be, all at once, with nothing that would
+// bring, move or take them later. nullopt with why: a boss (its arena is another place), a kind not in this build, above the server's tier.
+struct Facts;
+std::optional<Line> shown(const jobs::Action&,uint32_t tag,const Facts&,std::string* why=nullptr);
+bool sleeps(const jobs::Action&);   // a kind that can stand there asleep: nothing it would do to whoever builds
+// Which groups of the job stand there when all of it does: those that can sleep, the nearest to the eye first, so many and no further than this; one
+// that stands there already goes only when he is well away.
+constexpr unsigned StandMost=60;constexpr double StandMetres=250,StandLeave=350;
+std::set<std::string> standing(const jobs::Job&,const jobs::Point& eye,const std::set<std::string>& now);
 // A story job's start (jobs.h Runner::storyStart): a Boss Battle replay is the arena's two lines (`privateroom 1`, then
 // `replaycode CODE+256` in the room, step 1); a standard order is `order ID` (the game's start request, the id in
 // decimal). nullopt for anything else and out of bounds.

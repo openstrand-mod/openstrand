@@ -11,6 +11,12 @@
 namespace mod::creator {
 struct Kind { std::string id,name,text,tag;uint16_t icon=0;uint32_t tint=0xffffffff;std::string shelf; };
 const std::vector<Kind>& kinds();                       // in the order of the shelves; what this build cannot make is not in it
+// The game's own songs (music.h), a shelf of their own: known once the world is loaded. true: they are other ones than before (a hand made
+// before that has the old shelf).
+struct Song { unsigned id=0;std::string title,artist;unsigned seconds=0; };
+bool songs(std::vector<Song>);
+const std::vector<Song>& songs();
+std::string songName(unsigned id);                      // "Bones, LOW ROAR"; "Song 22" when it is not known here
 const Kind* find(const std::string& id);
 const std::vector<overlay::Shelf>& shelves();
 std::vector<flyedit::Item> items();
@@ -32,7 +38,7 @@ struct Deed { std::string id;overlay::Card card; };
 std::vector<Deed> deeds(const jobeditor::Editor&,const std::vector<std::string>& saved,const std::string& why,const std::string& tryWhy={});
 std::vector<flyedit::Item> deedItems(const std::vector<Deed>&);
 // What this trigger does and why, for whoever tries the job: "3 MULE, in 10 s: the others are beaten". "" when it does nothing worth telling.
-std::string because(const jobs::Job&,const std::string& trigger);
+std::string because(const jobs::Job&,const std::string& trigger,unsigned picked=0);   // picked: of several, which came (from 1)
 // Words to choose from instead of typing them (a controller has no letters): names for this job, for a thing of it or of the player's own, messages.
 // They fit the job as it is, and another job begins with another one.
 enum class Words : uint8_t { Job, Thing, Own, Message };

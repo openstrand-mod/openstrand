@@ -246,6 +246,12 @@ void hint(const Pen& p,const Hint& s,bool under){
     p.glass(x,y,W,H,14*k,in);p.edge(x,y,W,H,fade(h.color,in*(h.ask?beat:.45f)),14*k,(h.ask?2.f:1.2f)*k);
     if(kw>0)p.cap(h.key,x+24*k,y+(H-26*k)/2,in);
     p.text(p.f.bold,20,x+24*k+kw,y+(h.sub.empty()?8:7)*k,fade(Text,in),h.text);p.text(p.f.text,16,x+24*k+kw,y+34*k,fade(rgb(0xC4D3DD),in),h.sub);}
+// The name of a song as it begins, the way the game does it: low on the left, nothing around it.
+void song(const Pen& p,const Song& s){
+    static Song last;const float in=p.ease("song",s.on?1.f:0.f,s.on?2.2f:3.f,0);if(s.on)last=s;if(in<.01f)return;
+    const float k=p.k,x=96*k+(1-in)*-24*k,y=p.h*.62f;
+    p.box(x,y+4*k,3*k,58*k*in,fade(rgb(0xF2F7FA),in),1.5f*k);
+    p.text(p.f.bold,30,x+20*k,y,fade(Text,in),last.title,0,0,true);p.text(p.f.text,20,x+20*k,y+40*k,fade(rgb(0xC4D3DD),in),last.artist,0,0,true);}
 void score(const Pen& p,const Score& s){
     const float k=p.k,H=62*k,cell=236*k,mid=s.clock.empty()&&!s.to?0:128*k,gap=8*k,y=26*k;const size_t n=s.sides.size();
     // His own side to the left of the clock, the others to the right.
@@ -278,6 +284,7 @@ void draw(const Scene& s,const Camera& c,float w,float h,const Fonts& f,double s
     static double last=0;const float dt=float(std::clamp(seconds-last,0.,.1));last=seconds;
     Pen p{ImGui::GetBackgroundDrawList(),f,scale(h),w,h,seconds,dt};World world{p,c,s.bodies};
     if(s.greeting.on){greeting(p,s.greeting);return;}
+    if(!s.catalogue.open)song(p,s.song);
     if(s.play&&!s.catalogue.open){for(auto& l:s.lines)world.path(l);for(auto& r:s.rings)world.ring(r);world.labels(s.labels);}   // the places of the job he plays (arena.h)
     if(s.score.on)score(p,s.score);
     if(s.play){if(s.catalogue.open)catalogue(p,s);else hint(p,s.hint,s.score.on);return;}   // not the editor

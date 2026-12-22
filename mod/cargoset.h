@@ -37,6 +37,11 @@ inline Step Set::step(const std::vector<Want>& wants,bool running,const std::vec
             else if(now>=m.at+AppearMs){m.lost=true;s.lost.push_back(id);}}
         else if(const auto x=by.find(uint32_t(m.index));x==by.end()||x->second->hash!=m.want.hash){m.lost=true;m.index=-1;s.lost.push_back(id);}
         else if(x->second->carried)m.moved=true;}
+    // No longer wanted, or wanted somewhere else (a draft being built): it goes, and comes again where it is wanted now.
+    if(running)for(auto it=mine_.begin();it!=mine_.end();){auto& m=it->second;const Want* w=nullptr;for(auto& x:wants)if(x.id==it->first)w=&x;
+        if((w&&w->hash==m.want.hash&&w->at==m.want.at)||(!m.lost&&m.index<0)){++it;continue;}
+        if(!m.lost)s.remove.push_back(uint32_t(m.index));
+        it=mine_.erase(it);}
     if(running)for(auto it=mine_.begin();it!=mine_.end();){auto& m=it->second;const auto x=m.index>=0?by.find(uint32_t(m.index)):by.end();
         if(!m.lost&&!m.moved&&x!=by.end()&&x->second->at[2]<m.want.at[2]-FallenMetres){s.remove.push_back(uint32_t(m.index));it=mine_.erase(it);}else ++it;}
     if(!running){

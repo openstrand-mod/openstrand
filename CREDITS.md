@@ -8,7 +8,7 @@ comes from. OpenStrand's own code is under the [MIT licence](LICENSE).
 [Stranded Together](https://github.com/TrollTaylor/stranded-together) is a DEATH STRANDING co-op mod by TrollTaylor. Its
 author gave permission to reuse their work in OpenStrand. Thank you. Their repository is under
 the GNU GPLv3 since 2026-12-14; the author's permission covers all of their code, so what is used here is under OpenStrand's MIT licence. This page is
-the record of what OpenStrand took. Each item names the commit it was taken from (`937adbe`, release v1.0.5, `781ee2a`, release v1.0.9, `89858fc`, a later commit, or `05c5d18`, v1.0.15). Their
+the record of what OpenStrand took. Each item names the commit it was taken from (`937adbe`, release v1.0.5, `781ee2a`, release v1.0.9, `89858fc`, a later commit, `05c5d18`, v1.0.15, or `316aa91`, v1.0.18). Their
 launcher says it builds on [Diamond Dogs Together](https://github.com/TrollTaylor/diamond-dogs-together), a co-op mod for
 another game by the same author; the launcher items marked "launcher core" below come from those parts.
 
@@ -40,6 +40,7 @@ server authority and any number of players unless the row says otherwise.
 | design, code: the MULE vitals (send on a step of 5 or more at most every 200 ms, the copy's write clamped to [1, max] within 0.5, never on a down or sleeping copy or a warrior component) | `native/mod/enemy_combat.cpp`, `enemy_rules.hpp@781ee2a` | [`mod/enemyhit.h`](mod/enemyhit.h), [Enemies](docs/reference/features/enemies.md#the-same-mule-health-on-every-screen-group_enemy_vitals) |
 | design, code: a gazer's lowered health shared (a drop of 2 % at most every 200 ms, applied only lower and never to 0, the writer's own write not echoed) | `native/mod/bt_sync.cpp`, `bt_rules.hpp@781ee2a` | [`mod/bts.h`](mod/bts.h), [Enemies](docs/reference/features/enemies.md#a-gazer-another-player-hurt-group_gazer_health) |
 | research, design: corpse state and leases, MULE corpse cleanup and the baggage move gate | `native/mod/enemy_rules.hpp`, `enemy_sync.cpp`, `mule_theft.cpp`, `mule_theft_rules.hpp@937adbe` | [`mod/corpse.h`](mod/corpse.h), [`mod/baggagegate.h`](mod/baggagegate.h) |
+| research, design: what the mod refuses while a cargo menu puts pieces back (the force flag, the crash at a row with no slot), and a lost package's own order that is no order's cargo | `native/mod/cargo_rules.hpp` (`MayRefuse`), `lost_take_rules.hpp` (`OrderBlocksHold`)`@316aa91` | [`mod/baggagegate.h`](mod/baggagegate.h), [`mod/cargo.cpp`](mod/cargo.cpp) |
 | design, code: a followed MULE copy kept 0.6 m off the local Sam's body (issue #30: standing, conscious copies, same level, ahead of the Sam's facing when they coincide) | `native/mod/enemy_rules.hpp@781ee2a` (`Separate`, `SeparateApplies`), `tests/enemy_rules_tests.cpp` (`TestSeparate`, informed, not copied) | [`mod/enemysep.h`](mod/enemysep.h), [`mod/enemysep_test.cpp`](mod/enemysep_test.cpp) |
 
 ### Story: cutscenes, orders and facts

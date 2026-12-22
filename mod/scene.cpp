@@ -9,8 +9,10 @@ bool Object::operator==(const Object& o) const {
 float turned(float yaw,float degrees){float v=std::fmod(yaw+degrees,360.f);if(v<0)v+=360.f;return v>=360.f?0.f:v;}
 namespace {
 std::string things(size_t n){return n==1?"1 thing":std::to_string(n)+" things";}
-uint64_t numberOf(const std::string& id){uint64_t n=0;if(id.size()<2||id.size()>19)return 0;for(size_t i=1;i<id.size();++i){if(id[i]<'0'||id[i]>'9')return 0;n=n*10+uint64_t(id[i]-'0');}return n;}
+// The number of "o12", and of "o12b" (one of someone who builds along: tail).
+uint64_t numberOf(const std::string& id){uint64_t n=0;if(id.size()<2||id.size()>19)return 0;size_t i=1;for(;i<id.size()&&id[i]>='0'&&id[i]<='9';++i)n=n*10+uint64_t(id[i]-'0');for(;i<id.size();++i)if(id[i]<'a'||id[i]>'z')return 0;return n;}
 }
+std::string& tail(){static std::string t;return t;}
 const Object* Scene::find(const std::string& id) const {auto it=index_.find(id);return it==index_.end()?nullptr:&objects_[it->second];}
 std::vector<std::string> Scene::known(const std::vector<std::string>& ids) const {
     std::vector<std::string> v;std::set<std::string> seen;for(auto& id:ids)if(index_.count(id)&&seen.insert(id).second)v.push_back(id);return v;}
@@ -73,7 +75,7 @@ void Scene::load(std::vector<Object> l){
     for(auto& o:objects_){lastId_=std::max(lastId_,numberOf(o.id));if(!o.group.empty())lastGroup_=std::max(lastGroup_,numberOf(o.group));}
 }
 namespace {
-std::string idFor(Kind k,uint64_t n){return k==Kind::Start?"start":k==Kind::Finish?"finish":(k==Kind::Checkpoint?"c":k==Kind::Area?"a":"o")+std::to_string(n);}
+std::string idFor(Kind k,uint64_t n){return k==Kind::Start?"start":k==Kind::Finish?"finish":(k==Kind::Checkpoint?"c":k==Kind::Area?"a":"o")+std::to_string(n)+tail();}
 }
 std::string Scene::place(Object o){
     if((o.kind==Kind::Start||o.kind==Kind::Finish)&&find(kindName(o.kind))){   // a job has one of each: it goes there
@@ -120,7 +122,7 @@ std::vector<std::string> Scene::copy(const std::vector<std::string>& ids,Point b
         if(o.kind==Kind::Start||o.kind==Kind::Finish||o.kind==Kind::Patrol)continue;   // a job has one of each; a route goes with who walks it
         o.id=idFor(o.kind,++lastId_);o.at.x+=by.x;o.at.y+=by.y;o.at.z+=by.z;
 #ifndef MUTANT_SCENE_COPY_SAME_GROUP
-        if(!o.group.empty()){auto& g=groups[o.group];if(g.empty())g="g"+std::to_string(++lastGroup_);o.group=g;}
+        if(!o.group.empty()){auto& g=groups[o.group];if(g.empty())g="g"+std::to_string(++lastGroup_)+tail();o.group=g;}
 #endif
         Change c{o.id,std::nullopt,o,objects_.size()};put(c,true);e.changes.push_back(c);made.push_back(o.id);}
     if(made.empty())return made;
@@ -128,7 +130,7 @@ std::vector<std::string> Scene::copy(const std::vector<std::string>& ids,Point b
 }
 bool Scene::group(const std::vector<std::string>& ids){
     const auto k=known(ids);if(k.size()<2)return false;
-    const std::string g="g"+std::to_string(++lastGroup_);return change(k,"Grouped "+things(k.size()),[&](Object& o){o.group=g;});}
+    const std::string g="g"+std::to_string(++lastGroup_)+tail();return change(k,"Grouped "+things(k.size()),[&](Object& o){o.group=g;});}
 bool Scene::ungroup(const std::vector<std::string>& ids){return change(ids,"Ungrouped",[](Object& o){o.group.clear();});}
 void Scene::select(const std::string& id,bool add){
     const Object* o=find(id);if(!o){if(!add)selected_.clear();return;}

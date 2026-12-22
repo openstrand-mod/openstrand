@@ -12,7 +12,12 @@ bool intoMule(uint8_t c){
     return c==carrier::Mule;
 #endif
 }
-bool refuse(bool on,uint8_t dstCarrier,bool intoPuppet,bool postsHeld){
+bool refuse(bool on,uint8_t dstCarrier,bool intoPuppet,bool postsHeld,bool forced){
+#ifndef MUTANT_BAGGAGEGATE_FORCED
+    if(forced)return false;                             // the game puts back what it had taken out
+#else
+    (void)forced;
+#endif
 #ifndef MUTANT_BAGGAGEGATE_OFF
     if(!on)return false;
 #endif
@@ -101,7 +106,8 @@ uint64_t hook(void* list,void* dst,void* extra){
         else{
             uint64_t set[PuppetsMax];for(size_t i=0;i<n&&i<PuppetsMax;++i)set[i]=puppetSet[i].load(std::memory_order_relaxed);
             const bool intoPuppet=car==carrier::Mule&&isPuppet(set,n,carrierPtr);
-            if(refuse(true,car,intoPuppet,posts)){
+            uint8_t forced=0;if(!reader->read(image+Forced,&forced,1))forced=0;   // a build without it: as before
+            if(refuse(true,car,intoPuppet,posts,forced!=0)){
                 *reinterpret_cast<volatile uint32_t*>(image+Reason)=Refused;           // the game's own "cannot move"; nothing moves
                 ++nRefused;return 0;}
             if(car==carrier::Mule)++nOwnMule;}

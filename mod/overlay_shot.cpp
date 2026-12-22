@@ -24,8 +24,11 @@ struct Stage {
 };
 }
 int main(int n,char** a){
-    if(n<5){std::puts("overlay-shot empty|build|mine|several|enemy|rules|catalogue|bosses|search|begin|write|wait|host|guest|match|out|won|find|ask BACKGROUND.ppm OUT.ppm FONTS/ [WIDTH HEIGHT]");return 2;}
-    const std::string what=a[1];Stage s;s.v.pad=what=="enemy"||what=="bosses"||what=="name";using B=flyedit::Buttons;
+    if(n<5){std::puts("overlay-shot empty|build|mine|several|enemy|rules|catalogue|bosses|search|begin|write|wait|songs|song|host|guest|match|out|won|find|ask BACKGROUND.ppm OUT.ppm FONTS/ [WIDTH HEIGHT]");return 2;}
+    const std::string what=a[1];
+    // Some of the songs a game has, for the pictures.
+    if(what=="songs"||what=="song"||what=="catalogue")creator::songs({{41,"Ghost","Alan Walker & Au/Ra",176},{106,"Path","Apocalyptica",186},{101,"Alone","Biting Elbows",180},{44,"Ludens","Bring Me The Horizon",276},{42,"Trigger","Khalid & Major Lazer",170},{22,"Bones","LOW ROAR",169},{21,"Don't Be So Serious","LOW ROAR",373},{15,"Anything You Need","LOW ROAR",195},{60,"Car Go Fast","Ludvig Forssell",325},{100,"Fragile","Midge Ure",379},{31,"Asylums For The Feeling feat. Leila Adu","SILENT POETS",428},{43,"Meanwhile... In Genova","The S.L.P.",205},{104,"Pale Yellow","Woodkid",250}});
+    Stage s;s.v.pad=what=="enemy"||what=="bosses"||what=="name";using B=flyedit::Buttons;
     s.v.aim.found=true;s.v.aim.at={6,100,-8};
     if(what=="build"||what=="enemy"||what=="write"||what=="name"||what=="wait"||what=="rules"){
         s.begin("start:capture",0,10);s.go("put mule 25 100 5");s.go("set count 3");s.go("put patrol 45 100 25");s.go("put patrol 15 100 45");s.go("put message -30 100 -20");s.go("write Hold the hill. They are coming.");s.go("put truck -20 100 -5");s.go("set yaw 45");s.go("sel none");
@@ -36,6 +39,8 @@ int main(int n,char** a){
         if(what=="name"){s.go("sel none");s.v.asks="Name of the job";s.v.typed=creator::ideas(s.e,creator::Words::Job)[0];}
         if(what=="wait")s.v.waiting="Going to the start of the job";}
     if(what=="catalogue"||what=="bosses"||what=="search"){s.begin("start:delivery",0,-30);s.go("sel none");s.hand.hold(what=="bosses"?"octopus":"watchtower");s.hand.open(true);if(what=="search"){for(char c:std::string("tar"))s.hand.type(c);s.v.cursor=true;s.v.cx=900;s.v.cy=420;}}
+    if(what=="songs"){s.begin("start:delivery",0,-30);s.go("sel none");s.hand.hold("song:21");s.hand.open(true);}
+    if(what=="song"){s.begin("start:delivery",0,-30);s.go("put song:21 10 100 20");s.go("sel none");s.go("set song 22");s.go("sel "+s.e.draft().areas.back().id);s.v.say="placed Don't Be So Serious";s.v.good=true;s.v.saidAt=1;}
     if(what=="begin"){s.hand.hold("start:delivery");s.hand.open(true);}
     if(what=="mine"||what=="several"){
         for(auto l:{"put mule 20 100 0","set count 3","put mule 40 100 14","put watchtower 30 100 -12","sel none","selnear 30 100 0 30"})s.go(l);if(what=="several")s.go("group");
@@ -67,6 +72,6 @@ int main(int n,char** a){
     const int W=n>6?std::atoi(a[5]):1920,H=n>6?std::atoi(a[6]):1080;auto out=back.scaled(W,H);
     ImGui::CreateContext();auto& io=ImGui::GetIO();io.IniFilename=nullptr;io.LogFilename=nullptr;io.BackendFlags|=ImGuiBackendFlags_RendererHasTextures;io.DisplaySize={float(W),float(H)};io.DeltaTime=.05f;
     const auto f=overlay::ui::fonts(a[4]);
-    for(int i=0;i<40;++i){ImGui::NewFrame();overlay::ui::draw(carded?card:s.scene(),s.cam,float(W),float(H),f,10+i*.05);ImGui::Render();shot::textures(ImGui::GetDrawData());}   // until everything that moves is at rest
+    for(int i=0;i<40;++i){ImGui::NewFrame();auto picture=carded?card:s.scene();if(what=="song")picture.song={true,"Don't Be So Serious","LOW ROAR"};overlay::ui::draw(picture,s.cam,float(W),float(H),f,10+i*.05);ImGui::Render();shot::textures(ImGui::GetDrawData());}   // until everything that moves is at rest
     shot::draw(ImGui::GetDrawData(),out);return out.writePpm(a[3])?0:1;
 }

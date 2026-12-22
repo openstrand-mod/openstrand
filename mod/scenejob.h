@@ -29,6 +29,15 @@ bool enough(jobs::Job&,const std::string& enemy,unsigned n);
 // trigger of their own where they come with others that need not be. false: not possible (no such enemy, or the stage is full).
 std::set<std::string> goals(const jobs::Job&);
 bool goal(jobs::Job&,const std::string& enemy,bool on);
+void bringAll(jobs::Job&);   // enemies nothing brings come when a runner is near them
+// A song of the game's own that begins at a place: an area (someone walks in), a checkpoint (it is reached), "" (the job begins). Each player hears it
+// when he gets there, at the start all of them. 0: none.
+unsigned songAt(const jobs::Job&,const std::string& source);
+bool setSong(jobs::Job&,const std::string& source,unsigned song);
+// One of several groups comes, another each time: how many share the pick this enemy is in, 0 none. pick: these from now on, with what brings
+// the first of them; off: each by itself again, with the same.
+unsigned picks(const jobs::Job&,const std::string& enemy);
+bool pick(jobs::Job&,const std::vector<std::string>& enemies,bool on);
 unsigned sources(const jobs::Job&,const std::string& enemy,bool* all=nullptr);
 bool together(jobs::Job&,const std::string& enemy,bool all);
 // Patrol routes. A route short enough to edit by hand (PatrolMax points) shows its points as things "ROUTE.N"; its first is not

@@ -26,6 +26,7 @@
 #include <deque>
 #include <functional>
 #include <optional>
+#include <set>
 #include <string>
 #include <vector>
 namespace mod::jobeditor {
@@ -133,12 +134,24 @@ public:
     // The next dry run begins here instead: the start is moved to it, and the checkpoints that are to be reached in order before the one
     // nearest to it count as behind him. nullopt: from the job's own start. For one run.
     void dryFrom(std::optional<jobs::Point> p){dryFrom_=p;}
+    // What stands there for real while he builds (`set shown 0|1`): the chosen groups of enemies, or with nothing chosen all of the job, its cargo
+    // and vehicles too. The player's, not the job's. (Structures and weather always do.)
+    // ---- Building together (buildmerge.h) ----
+    // text: the draft as it is, ready or not. agreed: everyone has this one now. ahead: something was changed here since. take: what the others made of
+    // the one agreed on last, put together with what was changed here; his undo takes back only what he did. false with why: it stays as it is.
+    std::string text() const {return jobs::canonical(draft_);}
+    void agreed(){agreed_=text();}
+    bool ahead() const {return text()!=agreed_;}
+    bool take(const std::string& theirs,std::string* why=nullptr);
+    std::set<std::string> shownNow() const;
+    bool showsAll() const {return showAll_;}
+    void showNone(){shownNow_.clear();}                                // the flight is over; whether all of it stands there stays as he chose
     bool dryUnhurt() const {return unhurt_;}            // he cannot be hurt while he tries it (`set unhurt 0|1`): the player's, not the job's
     const jobs::Point& dryStart() const {return dryFrom_?*dryFrom_:draft_.start.at;}
     std::string status() const;                         // "Pass run | convoy 1-8 | 3 checkpoints, ... | tier enemies"
     // ---- Edits: one command line, "VERB ARGS" without "edit" (the mod strips it) --------------------------------------
     Result apply(const std::string& verbAndArgs,const Here&,uint64_t now=0);
-    bool load(const std::string& text,std::string* why);   // a document, a DSJ1- string or a DSR1- route: the new draft
+    bool load(const std::string& text,std::string* why=nullptr,bool draft=false);   // a document, a DSJ1- string or a DSR1- route: the new draft
     // ---- The draft as things in the world (scene.h): what the free camera points at, chooses, places and moves ----------
     // Lines: `put WHAT X Y Z [COUNT]` (WHAT: start, checkpoint, area or a spawn registry kind; X Y Z as every place here: x and z on the
     // ground, y up), `pick X Y Z X Y Z` (from the camera through a point: chooses what it hits, or nothing),
@@ -242,7 +255,8 @@ private:
     bool placing_=false;std::vector<std::array<double,2>> corners_;   // the polygon being placed
     std::vector<std::vector<Row>> rows_;unsigned level_=0;size_t page_=0,row_=0,param_=0;std::string typed_;
     std::deque<std::string> log_;std::vector<std::string> drafts_;unsigned edits_=0,refused_=0;uint64_t draftSerial_=1;
-    bool unhurt_=false;std::optional<jobs::Point> dryFrom_;
+    std::string agreed_;
+    bool unhurt_=false,showAll_=true;std::set<std::string> shownNow_;std::optional<jobs::Point> dryFrom_;
     std::vector<kits::Kit> kits_;std::function<std::optional<double>(double,double,double)> ground_;
     std::vector<std::string> selected_;bool dragging_=false,dragged_=false;   // dragged_: this drag has its undo step
     uint64_t revision_=0,keptRevision_=0,keptSerial_=0,keptAt_=0;   // autosave: changes seen, and the last one written

@@ -11,7 +11,7 @@
 namespace world {
 inline const char* jobEditorCore(){return R"JS('use strict';
 const JobEditorCore=(()=>{
-const L=Object.freeze({Format:4,ObjectsMax:1000,BytesMax:65536,CheckpointsMax:200,AreasMax:64,StagesMax:32,ObjectivesMax:8,RestrictionsMax:16,TriggersMax:500,NearMin:20,NearMax:400,ActionsMax:8,
+const L=Object.freeze({Format:4,ObjectsMax:1000,BytesMax:65536,CheckpointsMax:200,AreasMax:64,StagesMax:32,ObjectivesMax:8,RestrictionsMax:16,TriggersMax:500,SongMax:999,NearMin:20,NearMax:400,ActionsMax:8,
  PathsMax:16,GiveMax:4,CornersMin:3,CornersMax:32,NameMax:48,TextMax:280,MessageMax:120,IdMax:16,AuthorKeyMax:128,AuthorNameMax:24,VersionMax:1000000,
  TeamMax:32,ZoneMin:2,ZoneMax:50,CircleMax:500,CasesMax:40,SecondsMax:43200,PenaltyMax:3600,EveryMin:10,RainMin:10,RainMax:600,MarkerMin:5,MarkerMax:600,
  MulesEastMax:50,MuleTrapMax:8,ReplayFirst:287,ReplayLast:298,SpreadMax:500,CountMax:8192,Quantum:0.25,WorldMax:200000,
@@ -124,6 +124,7 @@ function action(v,w){
  if(kind==='message'||kind==='succeed'||kind==='fail')a.text=text(p,at,L.MessageMax,false);
  else if(kind==='marker'){only(p,at,['at','seconds']);if(!has(p,'at'))bad(at+' needs at');a.at=point(p.at,at+'.at');a.seconds=wholeKey(p,'seconds',at,L.MarkerMin,L.MarkerMax,30);}
  else if(kind==='rain'){only(p,at,['seconds']);if(!has(p,'seconds'))bad(at+' needs seconds');a.seconds=whole(p.seconds,at+'.seconds',L.RainMin,L.RainMax);}
+ else if(kind==='song')a.song=whole(p,at,0,L.SongMax);
  else if(kind==='alarm'||kind==='catcher'){if(p!==true)bad(at+' must be true');}
  else if(kind==='mules_to'){only(p,at,['east']);if(!has(p,'east'))bad(at+' needs east');a.east=whole(p.east,at+'.east',1,L.MulesEastMax);}
  else if(kind==='boss_trap'){only(p,at,['boss','at']);if(!has(p,'boss')||!has(p,'at'))bad(at+' needs boss and at');a.boss=BOSSES[pick(p.boss,at+'.boss',BOSSES)];a.at=point(p.at,at+'.at');}
@@ -230,7 +231,7 @@ function parseValue(v){
    for(const o of j.restrictions)if(o.rule===name)bad(w+' is given twice');
    j.restrictions.push(r);}}
  if(has(v,'triggers')){const l=v.triggers;if(!Array.isArray(l)||l.length>L.TriggersMax)bad('triggers: at most 500');
-  for(const x of l){only(x,'triggers',['id','when','also','who','once','every','do']);if(!has(x,'id')||!has(x,'when')||!has(x,'do'))bad('a trigger needs id, when and do');
+  for(const x of l){only(x,'triggers',['id','when','also','who','once','every','pick','do']);if(!has(x,'id')||!has(x,'when')||!has(x,'do'))bad('a trigger needs id, when and do');
    const t={id:ident(x.id,'triggers.id'),when:null,who:'first',once:true,every:0,actions:[]};fresh(t.id,'triggers');const w='trigger '+t.id;
    t.when=when(x.when,w+'.when');if(has(x,'who'))t.who=WHO[pick(x.who,w+'.who',WHO)];
    t.once=flag(x,'once',w,true);t.every=has(x,'every')?whole(x.every,w+'.every',0,3600):0;
@@ -252,6 +253,7 @@ function parseValue(v){
      if(o.weather)bad(w+': '+id+' is weather: it is there without a trigger');
      if(o.cargo)bad(w+': '+id+' is cargo: it lies there without a trigger');
      t.actions.push(Object.assign({kind:'spawn',where,object:id},placement(o)));}}
+   if(flag(x,'pick',w,false)){t.pick=true;if(t.actions.filter(a=>a.kind==='spawn').length<2)bad(w+': pick needs two things it places');if(!t.once)bad(w+': pick is for once: true');}
    j.triggers.push(t);}}
  const has1=(list,id)=>list.some(c=>c.id===id);
  const cp=(id,w)=>{if(!has1(j.checkpoints,id))bad(w+': checkpoint '+id+' does not exist');};
@@ -325,6 +327,7 @@ function actionJson(a){
  case 'message':case 'succeed':case 'fail':p=q(a.text);break;
  case 'marker':p='{"at":'+pt(a.at)+',"seconds":'+a.seconds+'}';break;
  case 'rain':p='{"seconds":'+a.seconds+'}';break;
+ case 'song':p=''+a.song;break;
  case 'boss_trap':p='{"boss":'+q(a.boss)+',"at":'+pt(a.at)+'}';break;
  case 'mule_trap':p='{"count":'+a.count+',"at":'+pt(a.at)+'}';break;
  case 'arena':p='{"replay":'+a.replay+'}';break;
@@ -361,7 +364,7 @@ function write(given,rules,id){const j=clone(given);j.objects=j.objects||[];adop
  o+='],"finish":'+(j.finish?'{"at":'+pt(j.finish.at)+',"radius":'+j.finish.radius+'}':'null');
  o+=',"restrictions":['+j.restrictions.map(r=>'{"rule":"'+r.rule+'","on":"'+r.on+'","who":"'+(r.team?'team':'each')+'"'
   +(r.rule==='time_limit'?',"seconds":'+r.seconds:'')+(r.rule==='min_cases'?',"cases":'+r.cases:'')+(r.on==='penalty'?',"penalty":'+r.penalty:'')+'}').join(',');
- o+='],"triggers":['+j.triggers.map(t=>'{"id":'+q(t.id)+',"when":'+whenJson(t.when)+(t.also&&t.also.length?',"also":['+t.also.map(whenJson).join(',')+']':'')+',"who":"'+t.who+'","once":'+t.once+',"every":'+t.every+',"do":['
+ o+='],"triggers":['+j.triggers.map(t=>'{"id":'+q(t.id)+',"when":'+whenJson(t.when)+(t.also&&t.also.length?',"also":['+t.also.map(whenJson).join(',')+']':'')+',"who":"'+t.who+'","once":'+t.once+',"every":'+t.every+(t.pick?',"pick":true':'')+',"do":['
   +actionsJson(t.actions)+']}').join(',');
  o+='],"pvp":';
  if(!j.pvp)o+='null';else{o+='{"actions":[';if(j.pvp.shove)o+='"shove"';if(j.pvp.battery)o+=(j.pvp.shove?',':'')+'"battery"';o+='],"friendly_fire":false}';}
@@ -546,6 +549,7 @@ function prune(j){
    const lost=w=>((w.kind==='enter'||w.kind==='leave')&&!ar(w.ref))||(w.kind==='checkpoint'&&!cp(w.ref))||((w.kind==='stage_start'||w.kind==='stage_end')&&!st(w.ref))
     ||(w.kind==='cleared'&&!j.triggers.some(x=>x.id===w.ref&&x.actions.some(a=>a.kind==='spawn')));
    if(t.also){t.also=t.also.filter(w=>!lost(w));if(lost(t.when)&&t.also.length)t.when=t.also.shift();if(!t.also.length)delete t.also;}
+   if(t.pick&&t.actions.filter(a=>a.kind==='spawn').length<2)delete t.pick;
    const dead=!t.actions.length||lost(t.when);
    if(dead){j.triggers.splice(j.triggers.indexOf(t),1);say('trigger '+t.id);again=true;}}}
  return went;}
@@ -696,6 +700,7 @@ const ACTIONS={
  message:{label:'Message',make:()=>({text:'Something is coming.'}),fields:[['text','text',L.MessageMax]]},
  marker:{label:'Marker on the HUD',make:c=>({at:c,seconds:30}),fields:[['at','place'],['seconds','int',L.MarkerMin,L.MarkerMax]]},
  rain:{label:'Timefall (weather)',make:()=>({seconds:60}),fields:[['seconds','int',L.RainMin,L.RainMax]]},
+ song:{label:'Song (its number in the game\'s music player, 0 stops)',make:()=>({song:21}),fields:[['song','int',0,L.SongMax]]},
  alarm:{label:'Alarm the MULE camps (enemies)',make:()=>({}),fields:[]},
  mules_to:{label:'MULEs go east (enemies)',make:()=>({east:20}),fields:[['east','int',1,L.MulesEastMax]]},
  mule_trap:{label:'MULE trap (enemies)',make:c=>({count:3,at:c}),fields:[['count','int',1,L.MuleTrapMax],['at','place']]},

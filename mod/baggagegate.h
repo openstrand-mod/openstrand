@@ -25,6 +25,9 @@
 #include <vector>
 namespace mod::baggagegate {
 constexpr uint64_t Check=0x2cd2390,Reason=0x7bf4950,ReasonStore=0x2cd23e7;
+// Set while the game itself puts pieces where they were (its cargo menu's restore 0x2ca61c0, a rebuild of slots): they are out of every slot then, so a
+// refusal would leave one with no place, and the menu reads that place (Stranded Together v1.0.16's crash at ds.exe+0x3124365). Never refused.
+constexpr uint64_t Forced=0x7bf4955;
 namespace carrier { constexpr uint8_t Sam=1,Mule=8,MulePost=9; }
 constexpr uint32_t Refused=3;
 constexpr uint64_t DstCarrierPtr=0x28,ActorCarrierPtr=0xe58;
@@ -34,7 +37,7 @@ bool intoMule(uint8_t dstCarrier);
 // The rule. `on`: the feature's key. intoPuppet: the destination is the pack of a MULE this game follows for another game.
 // postsHeld: this game follows MULEs and runs none itself. A move into a MULE is refused only into a puppet; into a MULE post only
 // while postsHeld; anything else never.
-bool refuse(bool on,uint8_t dstCarrier,bool intoPuppet,bool postsHeld);
+bool refuse(bool on,uint8_t dstCarrier,bool intoPuppet,bool postsHeld,bool forced=false);
 // The puppets' carrier components (at most PuppetsMax, zeros dropped): is `carrierPtr` one of them.
 bool isPuppet(const uint64_t* puppets,size_t n,uint64_t carrierPtr);
 // The pins of the check's entry (its first 30 bytes) and the reason store (the mov to the reason global).

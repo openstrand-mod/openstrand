@@ -112,7 +112,18 @@ int main(){
      t.press(&Buttons::open,t.aim(0,300));t.press(&Buttons::left,t.aim(0,300));t.press(&Buttons::left,t.aim(0,300));CHECK(t.hand.shelves()[t.hand.shelf()]=="Save and share");}                               // on a controller: Back, LB twice
     // What was set off and why, for whoever tries it.
     {Bench t;for(auto l:{"put area 100 10 0","put mule 120 10 0","set count 3","set opt.wait 10"})t.e.apply(l,{},1);const auto area=t.e.draft().areas[0].id,m=t.e.draft().objects[0].id;auto say=[&]{return creator::because(t.e.draft(),t.e.draft().triggers.back().id);};
-     CHECK(say()=="3 MULE, in 10 s: you are near");t.e.apply("sel "+area,{},1);t.e.apply("link "+m,{},1);CHECK(say()=="3 MULE, in 10 s: someone is in the area"&&creator::because(t.e.draft(),"none").empty());}
+     CHECK(say()=="3 MULE, in 10 s: you are near");t.e.apply("sel "+area,{},1);t.e.apply("link "+m,{},1);CHECK(say()=="3 MULE, in 10 s: someone is in the area"&&creator::because(t.e.draft(),"none").empty());
+     t.e.apply("put soldier 130 10 0",{},1);const auto k=t.e.draft().objects[1].id;t.e.apply("sel "+m,{},1);t.e.apply("seladd "+k,{},1);CHECK(t.e.apply("set pick 1",{},1).ok);const auto id=t.e.draft().triggers.back().id;CHECK(creator::because(t.e.draft(),id,2)=="This time "+std::string(creator::find("soldier")->name)+": someone is in the area"&&creator::because(t.e.draft(),id,1)=="This time 3 MULE, in 10 s: someone is in the area");}
+    // The game's songs, once they are known: a shelf of their own, found by the search, placed as a zone that says which; before that no shelf and no row.
+    {Bench t;t.e.apply("put area 100 10 0",{},1);auto row=[&](const char* l)->const creator::Setting*{static std::vector<creator::Setting> v;v=creator::settings(t.e);for(auto& r:v)if(r.look.label==l)return &r;return nullptr;};
+     const size_t before=creator::kinds().size(),shelves=creator::shelves().size();CHECK(!row("Song")&&!creator::find("song:22"));
+     CHECK(creator::songs({{22,"Bones","LOW ROAR",169},{60,"Car Go Fast","Ludvig Forssell",325}})&&!creator::songs({{22,"Bones","LOW ROAR",169},{60,"Car Go Fast","Ludvig Forssell",325}})&&creator::kinds().size()==before+2&&creator::shelves().size()==shelves+1);
+     const auto* k=creator::find("song:22");CHECK(k&&k->name=="Bones"&&k->text=="LOW ROAR, 2:49"&&k->shelf=="Songs");
+     flyedit::Hand h(creator::items(),creator::bar());h.open(true);for(char c:std::string("car go"))h.type(c);CHECK(h.cards().size()==1&&h.cards()[0]->id=="song:60");
+     CHECK(row("Song")&&row("Song")->look.value=="None"&&row("Song")->more=="set song 22"&&t.e.apply("set song 22",{},1).ok&&row("Song")->look.value=="Bones"&&row("Song")->help.find("LOW ROAR")!=std::string::npos&&row("Song")->more=="set song 60"&&row("Song")->less=="set song 0");
+     CHECK(creator::because(t.e.draft(),t.e.draft().triggers.back().id)=="Bones, LOW ROAR: someone is in the area");creator::Painter p;creator::View v;v.editor=&t.e;v.hand=&t.hand;bool said=false;for(auto& l:p.paint(v).labels)said|=l.text=="Bones, LOW ROAR";CHECK(said);
+     t.e.apply("sel none",{},1);CHECK(row("Song at the start")&&t.e.apply("set song 60",{},1).ok&&creator::because(t.e.draft(),t.e.draft().triggers.back().id)=="Car Go Fast, Ludvig Forssell: the job begins");
+     CHECK(creator::songs({})&&creator::kinds().size()==before&&creator::shelves().size()==shelves&&creator::songName(22)=="Song 22");}
     // Words to choose from: they fit the job, are all different, and the editor takes each of them.
     {using W=creator::Words;Bench t;t.e.apply("put capture 50 10 0",{},1);t.e.apply("sel none",{},1);auto v=creator::ideas(t.e,W::Job);CHECK(v.size()>=8&&v[0].find(" match")!=std::string::npos);
      t.e.apply("set teams 2",{},1);CHECK(creator::ideas(t.e,W::Job)[0].find(" battle")!=std::string::npos);Bench c;c.e.apply("put resins 9 10 0",{},1);c.e.apply("sel none",{},1);CHECK(creator::ideas(c.e,W::Job)[0].find(" delivery")!=std::string::npos);

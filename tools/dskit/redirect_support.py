@@ -354,7 +354,8 @@ def quiet_env(environ=None):
     value = (os.environ if environ is None else environ).get('DS_TEST_QUIET', '1')
     if value not in ('0', '1', ''):
         raise ValueError('DS_TEST_QUIET must be 0 or 1, not ' + repr(value))
-    return {} if value == '0' else dict(QUIET_COPY)
+    record = {'COOP_AUDIO_RECORD': '1'} if (os.environ if environ is None else environ).get('DS_AUDIO_RECORD') == '1' else {}   # the silenced sound, as audio.wav next to the audit log
+    return {} if value == '0' else {**QUIET_COPY, **record}
 
 
 class Bridge:

@@ -1,5 +1,6 @@
 #include "jobeditor.h"
 #include "scenejob.h"
+#include "buildmerge.h"
 #include <algorithm>
 #include <set>
 #include <cmath>
@@ -324,7 +325,7 @@ std::string Editor::dryRunDocument() const {
 void Editor::fresh(const Here& h){
     draft_=jobs::Job();draft_.name="New job";draft_.modes={jobs::Mode::Coop};draft_.teamMin=1;draft_.teamMax=8;
     draft_.start.at=h.at;draft_.start.radius=10;draft_.stages={jobs::Stage{"s1",false,{}}};
-    managed_=true;finishRadius_=10;recording_=false;recordingPath_=false;raw_.clear();undo_.clear();redo_.clear();dry_=false;placing_=false;corners_.clear();selected_.clear();dragging_=false;++draftSerial_;
+    managed_=true;finishRadius_=10;recording_=false;recordingPath_=false;raw_.clear();undo_.clear();redo_.clear();dry_=false;placing_=false;corners_.clear();selected_.clear();shownNow_.clear();dragging_=false;++draftSerial_;
 }
 void Editor::remember(){redo_.clear();setKey_.clear();if(batch_&&batched_)return;batched_=true;undo_.push_back(draft_);while(undo_.size()>UndoMax)undo_.pop_front();}
 std::string saveName(const std::string& base,const std::string& own,const std::function<bool(const std::string&)>& exists){
@@ -822,10 +823,18 @@ std::optional<Result> Editor::settingEdit(const std::vector<std::string>& w,uint
     else if(k=="vehicles"||k=="deaths"||k=="travel"){if(!whole(0,1))return refuse(k+": 0 or 1");
         rule(k=="vehicles"?jobs::Rule::NoVehicles:k=="deaths"?jobs::Rule::NoDeath:jobs::Rule::NoFastTravel,*num==0);
         line=k=="vehicles"?(*num?"vehicles allowed":"on foot only"):k=="deaths"?(*num?"dying does not end it":"dying ends it"):(*num?"fast travel allowed":"no fast travel");}
+    // Of what is chosen, or with nothing chosen of the job's start.
+    else if(k=="song"){if(!whole(0,int64_t(jobs::SongMax)))return refuse("set song NUMBER, 0 none");
+        bool any=false;if(keep.empty())any=scenejob::setSong(j,"",unsigned(*num));else for(auto& id:keep)any|=scenejob::setSong(j,id,unsigned(*num));
+        if(!any)return refuse("a song begins at an area, a checkpoint or the start of the job");
+        line=*num?"a song begins here":"no song";}
     // ---- Of what is chosen ----
     else{
         if(keep.empty())return refuse("choose something first");
         scene::Scene s;s.load(scenejob::objects(j));s.select(std::vector<std::string>(keep));bool any=false;std::string why;using K=scene::Kind;
+        if(k=="pick"){if(value!="0"&&value!="1")return refuse("set pick 0 or 1");
+            jobs::Job j=draft_;if(!scenejob::pick(j,selected_,value=="1"))return refuse(value=="1"?"choose two to eight groups of enemies first":"they come each by itself already");
+            remember();draft_=j;const auto held=selected_;changed();selected_=held;return done(value=="1"?"only one of them comes, another each time":"each of them comes");}
         if(k=="goal"){if(value!="0"&&value!="1")return refuse("set goal 0 or 1");
             if(!managed_||jobs::pointsOf(draft_))return refuse("a match for points ends with the points");
             jobs::Job j=draft_;bool any=false;for(auto& id:selected_)any|=scenejob::goal(j,id,value=="1");
@@ -862,9 +871,32 @@ std::optional<Result> Editor::settingEdit(const std::vector<std::string>& w,uint
     if(!same)remember();
     draft_=j;changed();selected_=keep;setKey_=mark;setAt_=now;return done(line);
 }
+bool Editor::take(const std::string& theirs,std::string* why){
+    const auto mine=text();const bool only=mine==agreed_;
+    auto j=buildmerge::together(agreed_,mine,theirs,why);if(!j)return false;
+    // Each step of his undo has what they did as well; a long history of a large job is cut short.
+    const size_t steps=std::max<size_t>(4,std::min<size_t>(UndoMax,400000/std::max<size_t>(1,mine.size())));
+    for(auto* l:{&undo_,&redo_}){while(l->size()>steps)l->pop_front();
+        for(auto i=l->begin();i!=l->end();)if(auto x=buildmerge::together(agreed_,jobs::canonical(*i),theirs)){*i=*x;++i;}else i=l->erase(i);}
+    const auto held=selected_;draft_=*j;std::sort(draft_.modes.begin(),draft_.modes.end(),[](jobs::Mode a,jobs::Mode b){return a>b;});changed();   // the maker's mode first, as load does
+   selected_.clear();
+    for(auto& o:things())if(std::find(held.begin(),held.end(),o.id)!=held.end())selected_.push_back(o.id);
+    std::stable_sort(selected_.begin(),selected_.end(),[&](auto& a,auto& b){return std::find(held.begin(),held.end(),a)<std::find(held.begin(),held.end(),b);});
+    setKey_.clear();agreed_=only?text():theirs;return true;}
+std::set<std::string> Editor::shownNow() const {
+    if(!showAll_)return shownNow_;
+    std::set<std::string> v;for(auto& o:draft_.objects)if(!o.fixed()&&!jobs::spawnBoss(o.spawn))v.insert(o.id);
+    return v;}
 std::optional<Result> Editor::sceneEdit(const std::vector<std::string>& w,uint64_t now){
     static const std::set<std::string> verbs{"put","pick","pickadd","sel","seladd","selnear","keep","moveto","turn","dup","del","size","count","group","ungroup","drag","link","write","face","set","batch"};
     const std::string& v=w[0];if(!verbs.count(v))return std::nullopt;
+    // Seen while he builds (`set shown 0|1`): the chosen groups of enemies, or with nothing chosen none any more. Not the job's.
+    if(v=="set"&&w.size()==3&&w[1]=="shown"){if(w[2]!="0"&&w[2]!="1")return refuse("shown: 0 or 1");
+        if(selected_.empty()){shownNow_.clear();showAll_=w[2]=="1";return done(showAll_?"all of it stands there now, the enemies asleep":"nothing is shown any more");}
+        if(showAll_){shownNow_=shownNow();showAll_=false;}
+        bool any=false;for(auto& id:selected_)for(auto& o:draft_.objects)if(o.id==id&&!o.fixed()&&!jobs::spawnBoss(o.spawn)){any=true;if(w[2]=="1")shownNow_.insert(id);else shownNow_.erase(id);}
+        if(!any)return refuse("only enemies can be shown, and no bosses");
+        return done(w[2]=="1"?"there to look at, asleep":"gone again");}
     if(v=="set"&&w.size()==3&&w[1]=="unhurt"){if(w[2]!="0"&&w[2]!="1")return refuse("unhurt: 0 or 1");unhurt_=w[2]=="1";return done(unhurt_?"nothing hurts you while you try it":"you can be hurt while you try it");}
     if(v=="set")return settingEdit(w,now);
     if(v=="batch"){if(w.size()!=2||(w[1]!="begin"&&w[1]!="end"))return refuse("batch begin or end");batch_=w[1]=="begin";batched_=false;return done(batch_?"...":"done");}
@@ -971,7 +1003,7 @@ std::optional<Result> Editor::sceneEdit(const std::vector<std::string>& w,uint64
         else if(skykinds::find(k)){if(jobs::weatherOf(draft_)>=skykinds::Most)return refuse("at most 6 pieces of weather");
             if(draft_.objects.size()>=jobs::ObjectsMax)return refuse("at most 1000 things");
             o.kind=scene::Kind::Weather;o.asset=k;o.radius=float(skykinds::RadiusDefault);}
-        else if(k=="area"||k=="message"){o.kind=scene::Kind::Area;o.radius=k=="area"?30:10;if(draft_.areas.size()>=jobs::AreasMax)return refuse("at most 64 areas");}
+        else if(k=="area"||k=="message"||k.rfind("song:",0)==0){o.kind=scene::Kind::Area;o.radius=k=="area"?30:k=="message"?10:25;if(draft_.areas.size()>=jobs::AreasMax)return refuse("at most 64 areas");}
         else if(k=="finish"){if(draft_.line)return refuse("the end of the line is where this job ends");
             o.kind=scene::Kind::Finish;o.radius=float(draft_.finish?draft_.finish->radius:finishRadius_);}
         else if(const auto* c=vehiclekinds::find(k)){if(jobs::vehiclesOf(draft_)>=vehiclekinds::Most)return refuse("at most 8 vehicles");
@@ -1005,7 +1037,7 @@ std::optional<Result> Editor::sceneEdit(const std::vector<std::string>& w,uint64
             s.change(made,"",[&](scene::Object& o){const auto r=o.options.find("move.route");if(o.kind!=scene::Kind::Enemy||r==o.options.end())return;
                 std::set<std::string> ids;for(auto& x:draft_.paths)ids.insert(x.id);for(auto& x:routes)ids.insert(x.id);
                 for(auto& p:draft_.paths)if(p.id==r->second&&draft_.paths.size()+routes.size()<jobs::PathsMax){jobs::Path c=p;auto l=p.decoded;for(auto& q:l){q.x+=by.x;q.y+=by.y;q.z+=by.z;}
-                    c.id.clear();for(unsigned k=1;c.id.empty();++k)if(!ids.count("r"+std::to_string(k)))c.id="r"+std::to_string(k);
+                    c.id.clear();for(unsigned k=1;c.id.empty();++k)if(!ids.count("r"+std::to_string(k)+scene::tail()))c.id="r"+std::to_string(k)+scene::tail();
                     if(scenejob::setRoute(c,l)){routes.push_back(c);r->second=c.id;return;}}
                 o.options.erase("move.route");o.options.erase("move.mode");});}
         else if(v=="del"){std::vector<std::string> l;for(auto& id:chosen)if(id!="start")l.push_back(id);
@@ -1027,6 +1059,7 @@ std::optional<Result> Editor::sceneEdit(const std::vector<std::string>& w,uint64
     dragged_=dragging_;
     std::vector<std::string> removed;const auto finish=draft_.finish;
     draft_=scenejob::compose(draft_,s.objects(),&removed);draft_.paths.insert(draft_.paths.end(),routes.begin(),routes.end());if(managed_&&draft_.line)draft_.finish=finish;
+    if(v=="put"&&w[1].rfind("song:",0)==0&&!s.selected().empty())scenejob::setSong(draft_,s.selected().front(),unsigned(std::atoi(w[1].c_str()+5)));
     if(v=="put"&&w[1]=="capture"&&draft_.modes==std::vector<jobs::Mode>{jobs::Mode::Coop}){draft_.modes={jobs::Mode::Race,jobs::Mode::Coop};what+="; whoever holds it alone scores";}
     changed();selected_=s.selected();
     if(!removed.empty()){what+="; with it: ";for(size_t i=0;i<removed.size();++i)what+=(i?", ":"")+removed[i];}
@@ -1307,16 +1340,16 @@ Result Editor::apply(const std::string& text,const Here& h,uint64_t now){
         return result(r);}
     return result(refuse("unknown edit \""+v+"\""));
 }
-bool Editor::load(const std::string& text,std::string* why){
+bool Editor::load(const std::string& text,std::string* why,bool draft){
     std::string t;for(char c:text)if(c!='\n'&&c!='\r')t+=c;
     std::optional<jobs::Job> j;std::string w;
     if(t.rfind("DSJ1-",0)==0||t.rfind("dsj1-",0)==0)j=jobs::decodePaste(t,&w);
     else if(t.rfind("DSR1-",0)==0||t.rfind("dsr1-",0)==0)j=jobs::importRoute(t,&w);
-    else j=jobs::parse(text,&w);
+    else j=jobs::parse(text,&w,draft);   // draft: one that others build, ready or not
     if(!j){if(why)*why=w;return false;}
     if(recording_){recording_=false;raw_.clear();}
     placing_=false;corners_.clear();
-    draft_=*j;undo_.clear();redo_.clear();selected_.clear();dragging_=false;dry_=false;++draftSerial_;
+    draft_=*j;undo_.clear();redo_.clear();selected_.clear();shownNow_.clear();dragging_=false;dry_=false;++draftSerial_;
     if(draft_.id.rfind("local-",0)==0)draft_.id.clear();
     // A document lists its modes in a fixed order (together, race, hostile). The draft's first is what its maker wants, as the finder reads it:
     // a job is a convoy unless he says otherwise, so one that can be a race was made as one (live pu4: a race opened again was a convoy).

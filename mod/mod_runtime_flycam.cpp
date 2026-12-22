@@ -246,7 +246,7 @@ bool flycamAllowed(Runtime& r){return r.inWorldNow()&&!(r.cache.local.flags&(ds:
         else if(!flycamApis.observer.available())why="the world cannot follow the camera in this game build";
         if(!why.empty()||!flycamStart(flyResume,why)){strandboxSay("cannot leave Sam now: "+why);strandboxShow();return;}
         flyResume.reset();flyReturn=FlyReturn::No;flyEditing=true;flyingKey=config.strandboxKey?config.strandboxKey:0xffffu;flyBlood.reset();flyBloodAt=0;
-        if(!flyHand)flyHand=std::make_unique<mod::flyedit::Hand>(mod::creator::items(),mod::creator::bar());
+        if(flySongs()||!flyHand)flyHand=std::make_unique<mod::flyedit::Hand>(mod::creator::items(),mod::creator::bar());
         if(!flyPainter)flyPainter=std::make_unique<mod::creator::Painter>([this](double x,double y,double z){const auto g=groundUnder(x,y,z);return g.found&&std::fabs(g.z-z)<60?double(g.z):z;});
         flyKits();flyHand->mine(mod::creator::mine(*editor));
         editor->ground([this](double x,double z,double y)->std::optional<double>{const auto g=groundUnder(x,z,y);if(g.found&&std::fabs(g.z-y)<60)return double(g.z);return std::nullopt;});
@@ -340,11 +340,30 @@ bool flycamAllowed(Runtime& r){return r.inWorldNow()&&!(r.cache.local.flags&(ds:
     // The flight is over, whatever ended it.
     void Runtime::flyEnd(){
         if(!flyEditing)return;
-        flyWrite(false);flySave();if(flyHand)flyHand->open(false);if(flyKeys){flyKeys=false;if(editorKeys.give)editorKeys.give();}
+        flyWrite(false);flySave();flyShow(mod::nowMs(),true);if(flyHand)flyHand->open(false);if(flyKeys){flyKeys=false;if(editorKeys.give)editorKeys.give();}
         flyEditing=false;flyingKey=0;flyReturn=FlyReturn::No;mod::overlay::publish(nullptr);
         if(flyHand&&editor)for(auto& l:flyHand->stop())editor->apply(l,{},mod::nowMs());
         if(flyLocked&&flyLock.give)flyLock.give();
         flyLocked=false;flyAim={};flySay.clear();
+    }
+    // Groups he wants to look at stand there as they are in the draft; changed or moved, they come again once he leaves them alone for a moment.
+    // Their tags are far above a job's own (nextTrapKey), so neither takes the other's away.
+    void Runtime::flyShow(uint64_t now,bool none){
+        auto post=[&](const std::string& l){jobPosts.push_back({"puppet.cargo",l});};
+        auto away=[&](FlyShown& s){if(s.tag)post("despawn tag "+std::to_string(s.tag));s.tag=0;s.line.clear();};
+        if(none&&editor)editor->showNone();
+        auto shown=editor?editor->shownNow():std::set<std::string>();
+        if(editor&&editor->showsAll()&&!none){std::set<std::string> now_;for(auto& s:flyShown)now_.insert(s.first);shown=mod::jobaction::standing(editor->draft(),worldPoint(flycamView.at),now_);
+            if(editor->dragging())for(auto& id:editor->selected())shown.erase(id);}   // away until it is let go
+        for(auto i=flyShown.begin();i!=flyShown.end();){bool stays=false;if(!none&&editor&&shown.count(i->first))for(auto& o:editor->draft().objects)stays|=o.id==i->first&&!o.fixed();
+            if(stays)++i;else{away(i->second);i=flyShown.erase(i);}}
+        if(none||!editor||shown.empty())return;
+        for(auto& o:editor->draft().objects){if(o.fixed()||!shown.count(o.id))continue;
+            auto& s=flyShown[o.id];std::string why;const auto l=mod::jobaction::shown(o.spawn,1,jobFacts(),&why);
+            const std::string wants=l?l->text:"! "+why;
+            if(wants!=s.wants){s.wants=wants;s.since=now;if(!l){away(s);s.line=wants;if(!editor->showsAll())flySay="Not shown: "+why;flyGood=false;flySaidAt=now;flySayUntil=now+4000;}continue;}
+            if(!l||wants==s.line||(!s.line.empty()&&now<s.since+1200))continue;
+            away(s);s.tag=0xf00000+(++flyShownTag&0xfffff);s.line=wants;post(mod::jobaction::shown(o.spawn,s.tag,jobFacts())->text);}
     }
     // Back to Sam, or to the job's start to play it: the world is loaded there first, so nobody falls and no loading screen comes.
     void Runtime::flyBack(FlyReturn to){
@@ -443,6 +462,7 @@ bool flycamAllowed(Runtime& r){return r.inWorldNow()&&!(r.cache.local.flags&(ds:
             if(there)flycamSamT.position[2]=g.z+0.1;
             flycamStop(play?"to play the job":"back to Sam");flyPlay=play;
             return;}
+        flyShow(now);
         // Someone hurts him while his player is away: back to him at once, with the reason.
         if(flyHurt(now)){strandboxSay("Sam is being hurt: back to him");note("STRANDBOX Sam lost blood in flight\n");flyBack(FlyReturn::ToSam);return;}
         // Where the middle of the view meets the ground, and what is there.
@@ -501,6 +521,7 @@ bool flycamAllowed(Runtime& r){return r.inWorldNow()&&!(r.cache.local.flags&(ds:
             if(l.rfind("put start:",0)==0){flyBegin(l.substr(4,l.find(' ',4)-4),flyAim.at,now);continue;}
             const auto r=editor->apply(l,{},now);
             if(l.rfind("moveto",0)!=0)note(("STRANDBOX "+routeJson(l)+": "+routeJson(r.line)+"\n").c_str());
+            if(r.ok&&(l.rfind("set song ",0)==0||l.rfind("put song:",0)==0)){songTried=now;const auto id=unsigned(std::atoi(l.c_str()+9));if(!musicDeck||musicDeck->song()!=id)playSong(id,"given a place",now);}
             if(!r.ok||l=="del"||l=="group"||l=="ungroup"||l.rfind("sel",0)==0&&l.rfind("sel ",0)!=0||l.rfind("put kit:",0)==0||l=="undo"||l=="redo"||l.rfind("link",0)==0){flySay=r.line;flyGood=r.ok;flySaidAt=now;flySayUntil=now+3500;}}
         if(out.look!=mod::flyedit::Out::Look::No)flyLook(out.look==mod::flyedit::Out::Look::Map);
         if(out.keep){flyWrite(true);flyKeeps=true;flyAsks={"Name of your own thing","",mod::kits::NameMax};flyTyped.clear();return;}
@@ -520,7 +541,7 @@ bool flycamAllowed(Runtime& r){return r.inWorldNow()&&!(r.cache.local.flags&(ds:
     // What the overlay shows is creator.h's picture of the draft, the hand and what they point at.
     void Runtime::flyDraw(){
         if(!flyPainter||!flyHand)return;
-        if(config.overlay)mod::overlay::publish(std::make_shared<mod::overlay::Scene>(flyPainter->paint(flyView())));
+        if(config.overlay){auto s=flyPainter->paint(flyView());if(songTold&&mod::nowMs()<songTold+6500)s.song=songNow;mod::overlay::publish(std::make_shared<mod::overlay::Scene>(std::move(s)));}
         if(!flyOverlayNoted&&(mod::overlay::drawing()||!mod::overlay::trouble().empty())){flyOverlayNoted=true;
             note(("OVERLAY "+(mod::overlay::trouble().empty()?std::string("drawing"):"not drawing: "+mod::overlay::trouble())+"\n").c_str());}
     }
@@ -629,13 +650,14 @@ bool flycamAllowed(Runtime& r){return r.inWorldNow()&&!(r.cache.local.flags&(ds:
     void Runtime::tickJobCargo(uint64_t now){
         if(now<jobCargoAt+500||!sampler)return;
         jobCargoAt=now;
-        const mod::jobs::Job* job=nullptr;bool host=true,alone=true;
+        const mod::jobs::Job* job=nullptr;bool host=true,alone=true,draft=false;uint64_t run=0;
         if(jobGlue&&jobGlue->runner()){using S=mod::jobs::State;const auto& r=*jobGlue->runner();const auto st=r.state();
             if((st==S::Held||st==S::Running||st==S::Suspended)&&mod::jobs::ownCargo(r.job()))job=&r.job();
-            if(jobGlue->serial()!=jobCargoRun){if(jobCargoSet.idle())jobCargoRun=jobGlue->serial();else job=nullptr;}   // the last run's goes first
-            host=jobGlue->mayHost();alone=r.team()==0;}
-        if(!job)jobCargo.reset();
-        if((!job&&jobCargoSet.idle())||!inWorldNow())return;
+            run=jobGlue->serial();host=jobGlue->mayHost();alone=r.team()==0;}
+        if(!job&&flyShowsAll()&&mod::jobs::ownCargo(editor->draft())){job=&editor->draft();draft=host=alone=true;run=0;}   // looked at while it is built
+        if(job&&run!=jobCargoRun){if(jobCargoSet.idle())jobCargoRun=run;else job=nullptr;}   // the last run's goes first
+        if(!job||draft)jobCargo.reset();
+        if((!job&&jobCargoSet.idle())||(!inWorldNow()&&!flyEditing))return;
         const auto anchor=anchorNow();uint64_t manager=0;
         if(!anchor.entity||!cargoManagerSlot||!sampler->read(cargoManagerSlot,&manager,8)||!manager)return;
         if(!cargoCreate||!cargoDelete){if(!jobCargoNoted){jobCargoNoted=true;note("JOBCARGO cargo cannot be made in this game build\n");}return;}
@@ -643,7 +665,8 @@ bool flycamAllowed(Runtime& r){return r.inWorldNow()&&!(r.cache.local.flags&(ds:
         const auto carried=mod::carry::readCarried(*sampler,anchor.entity,sampler->base+mod::carry::ComponentVtable,manager);
         if(table.empty()||!carried)return;
         std::vector<mod::cargoset::Want> wants;
-        if(job)for(auto& o:job->objects)if(const auto* k=mod::cargokinds::find(o.cargo)){const auto& p=o.spawn.at;wants.push_back({o.id,k->hash,{p.x,p.z,p.y}});}
+        const auto held=draft&&editor->dragging()?editor->selected():std::vector<std::string>();   // away until it is let go
+        if(job)for(auto& o:job->objects)if(const auto* k=mod::cargokinds::find(o.cargo);k&&std::find(held.begin(),held.end(),o.id)==held.end()){const auto& p=o.spawn.at;wants.push_back({o.id,k->hash,{p.x,p.z,p.y}});}
         std::vector<mod::jobs::Sample::Piece> pieces;auto point=[](const std::array<double,3>& p){return mod::jobs::Point{p[0],p[2],p[1]};};
         if(!host){   // the host's pieces have records of their own here: told by their kind
             std::map<uint32_t,unsigned> have;for(auto& c:*carried)++have[c.hash];
@@ -651,7 +674,7 @@ bool flycamAllowed(Runtime& r){return r.inWorldNow()&&!(r.cache.local.flags&(ds:
             jobCargo=pieces;return;}
         std::set<uint32_t> with;for(auto& c:*carried)with.insert(c.index);
         std::vector<mod::cargoset::Seen> seen;for(auto& r:table)seen.push_back({r.index,r.hash,mod::cargo::location(r)==mod::cargo::InWorld,with.count(r.index)>0,r.position});
-        const auto step=jobCargoSet.step(wants,job!=nullptr,seen,anchor.pose.position,now);
+        const auto step=jobCargoSet.step(wants,job!=nullptr,seen,flyEditing?flycamView.at:anchor.pose.position,now);
         for(auto i:step.remove){cargoDelete(i);note(("JOBCARGO record "+std::to_string(i)+" taken away\n").c_str());}
         for(auto& w:step.make){mod::puppet::Transform t;t.position=w.at;t.position[2]=jobGround(w.at)+0.3;t.rotation={1,0,0,0,1,0,0,0,1};cargoCreate(w.hash,t);
             note(("JOBCARGO "+w.id+" asked for\n").c_str());}
@@ -659,7 +682,7 @@ bool flycamAllowed(Runtime& r){return r.inWorldNow()&&!(r.cache.local.flags&(ds:
         for(auto& f:step.pieces)if(f.there&&!f.carried){auto& l=jobCargoLies[f.id];const double moved=std::hypot(f.at[0]-l.said[0],f.at[1]-l.said[1],f.at[2]-l.said[2]),still=std::hypot(f.at[0]-l.last[0],f.at[1]-l.last[1],f.at[2]-l.last[2]);l.last=f.at;
             if(moved>0.3&&still<0.05){l.said=f.at;char b[160];std::snprintf(b,sizeof b,"JOBCARGO %s lies at %.2f %.2f %.2f\n",f.id.c_str(),f.at[0],f.at[1],f.at[2]);note(b);}}
         for(auto& id:step.lost)note(("JOBCARGO "+id+" is lost\n").c_str());
-        if(!job)return;
+        if(!job||draft)return;
         // In a convoy only what someone carries counts: a set-down piece would be counted by everyone who sees it.
         unsigned there=0,mine=0;for(auto& p:step.pieces){there+=p.there;mine+=p.carried;pieces.push_back({point(p.at),p.there&&(alone||p.carried),p.carried});}
         const std::string line="JOBCARGO "+std::to_string(there)+" of "+std::to_string(wants.size())+" there, "+std::to_string(mine)+" carried\n";
@@ -674,7 +697,11 @@ bool flycamAllowed(Runtime& r){return r.inWorldNow()&&!(r.cache.local.flags&(ds:
         const mod::jobs::Job* job=nullptr;uint64_t run=0;
         if(jobGlue&&jobGlue->runner()){using S=mod::jobs::State;const auto& r=*jobGlue->runner();const auto st=r.state();
             if((st==S::Held||st==S::Running||st==S::Suspended)&&mod::jobs::vehiclesOf(r.job())){job=&r.job();run=jobGlue->serial();}}
-        if((!job&&jobVehicles.empty())||!inWorldNow())return;
+        const bool draft=!job&&flyShowsAll()&&mod::jobs::vehiclesOf(editor->draft());if(draft)job=&editor->draft();   // looked at while it is built
+        const auto held=draft&&editor->dragging()?editor->selected():std::vector<std::string>();
+        auto stamp=[&](const mod::jobs::Object& o){if(!draft)return run;
+            std::ostringstream s;s<<o.vehicle<<' '<<o.spawn.at.x<<' '<<o.spawn.at.y<<' '<<o.spawn.at.z<<' '<<o.yaw;return uint64_t(std::hash<std::string>{}(s.str()))|1ull<<63;};   // moved or turned: another
+        if((!job&&jobVehicles.empty())||(!inWorldNow()&&!flyEditing))return;
         const auto anchor=anchorNow();if(!anchor.entity)return;
         if(!debugVehicles){if(jobVehicleNoted)return;
 #ifdef MOD_FAKE_NETWORK
@@ -687,19 +714,20 @@ bool flycamAllowed(Runtime& r){return r.inWorldNow()&&!(r.cache.local.flags&(ds:
         const auto copies=debugVehicles->copies();mod::vehicle::Reader reader(*sampler);const auto riding=reader.read(mod::nowUs());
         for(auto it=jobVehicles.begin();it!=jobVehicles.end();){auto& v=it->second;const auto c=copies.find(v.id);
             if(c!=copies.end()&&c->second.entity&&!v.there){v.there=true;note(("JOBVEHICLE "+it->first+" stands there as "+v.id+"\n").c_str());}
-            if(job&&v.run==run){++it;continue;}
+            bool stays=false;if(job)for(auto& o:job->objects)stays|=o.id==it->first&&!o.vehicle.empty()&&v.run==stamp(o)&&std::find(held.begin(),held.end(),o.id)==held.end();
+            if(stays){++it;continue;}
             if(c==copies.end()){if(!v.there&&now<v.at+mod::parked::AppearMs){++it;continue;}it=jobVehicles.erase(it);continue;}   // gone, or never came
             if(!riding.available||riding.riding){++it;continue;}   // never from under him
             if(debugVehicles->remove(v.id)){note(("JOBVEHICLE "+it->first+" taken away\n").c_str());it=jobVehicles.erase(it);}else ++it;}
         if(!job)return;
-        for(auto& o:job->objects){const auto* k=mod::vehiclekinds::find(o.vehicle);if(!k||jobVehicles.count(o.id))continue;
-            const auto& p=o.spawn.at;const auto& me=anchor.pose.position;if(std::hypot(p.x-me[0],p.z-me[1])>300)continue;
+        for(auto& o:job->objects){const auto* k=mod::vehiclekinds::find(o.vehicle);if(!k||jobVehicles.count(o.id)||std::find(held.begin(),held.end(),o.id)!=held.end())continue;
+            const auto& p=o.spawn.at;const auto& me=flyEditing?flycamView.at:anchor.pose.position;if(std::hypot(p.x-me[0],p.z-me[1])>300)continue;
             const double a=o.yaw*3.14159265358979/180;const float c=float(std::cos(a)),s=float(std::sin(a));
             mod::parked::Vehicle v;v.id="yjob-"+std::to_string(std::hash<std::string>{}(mod::runStamp())%1000000)+"-"+std::to_string(++jobVehicleSerial);
             v.kind=k->kind;v.area=gameArea;v.at.position={p.x,p.z,jobGround({p.x,p.z,p.y})+0.5};v.at.rotation={c,-s,0,s,c,0,0,0,1};   // rows right, forward, up; 0 north, 90 east
             std::set<uint64_t> before;if(debugVehicles->unitActors)for(auto& u:debugVehicles->unitActors(v.kind))before.insert(u.actor);
             const bool asked=debugVehicles->spawn(v);note(("JOBVEHICLE "+o.id+" "+o.vehicle+(asked?" asked for as ":" refused as ")+v.id+"\n").c_str());
-            jobVehicles[o.id]={v.id,now,run,false};
+            jobVehicles[o.id]={v.id,now,stamp(o),false};
             if(asked){if(vehicleBodyPorter!=anchor.entity)vehicleBodyRequests.clear();
                 vehicleBodyPorter=anchor.entity;vehicleBodyRequests.push_back({mod::vehiclebody::Probe(v,std::move(before),now),false,true});}
             break;}   // one a step

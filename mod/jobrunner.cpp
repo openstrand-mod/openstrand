@@ -122,6 +122,7 @@ void Glue::unload(){
 void Glue::abandon(const std::string& why,uint64_t now){
     if(!runner_){return;}jobs::Out o;runner_->abandon(why,o);cleanupTraps(why.empty()?std::string("abandoned"):why);
     for(auto& n:o.notes)say(n.text,n.warning);
+    for(auto x:o.songs)song_=x;
     for(auto& e:o.send){mine(e);queue({bc::SignalKind::JobEvent,digest32_,bc::jobTarget(runner_->team(),uint8_t(e.kind),e.arg,e.seq)});if(own_.size()<4096)own_.push_back({e,runner_->elapsed()});}
     keepEnd(now);
 }
@@ -215,6 +216,7 @@ void Glue::signal(const SignalIn& n,uint64_t now){
 }
 void Glue::handle(jobs::Out& o,const jobaction::Facts& f,uint64_t now,const jobs::Point& here){
     for(auto& n:o.notes)say(n.text,n.warning);
+    for(auto x:o.songs)song_=x;
     for(auto& e:o.send){++eventsOut_;mine(e);remember(e);queue({bc::SignalKind::JobEvent,digest32_,bc::jobTarget(runner_->team(),uint8_t(e.kind),e.arg,e.seq)});
 #ifndef MUTANT_JOB_TRAP_SYNC_REPORTED
         if(jobs::trapSync(e.kind))continue;   // the convoy's only: never reported to the server
@@ -501,7 +503,7 @@ void Glue::tick(const jobs::Sample& s,const jobaction::Facts& f,uint64_t now){
     if(runner_->isLate()&&st==jobs::State::Running){
         if(lastState_==jobs::State::Held&&runner_->mode()==jobs::Mode::Coop){const auto& j=runner_->job();
             for(unsigned t=0;t<j.triggers.size();++t)if(j.triggers[t].who!=jobs::Who::Each&&runner_->convoy().fired(t)&&!runner_->trapOver(t))
-                for(auto& a:j.triggers[t].actions)if(a.kind==jobs::ActionKind::Spawn&&(a.options.get("games")=="all"||(a.options.get("games").empty()&&!jobs::spawnBoss(a)))&&later_.size()<LaterMax){
+                for(auto& a:j.triggers[t].actions)if(runner_->does(t,size_t(&a-j.triggers[t].actions.data()))&&a.kind==jobs::ActionKind::Spawn&&(a.options.get("games")=="all"||(a.options.get("games").empty()&&!jobs::spawnBoss(a)))&&later_.size()<LaterMax){
                     jobs::Dispatch d;d.trigger=t;d.action=a;d.remote=true;later_.push_back({d,double(a.options.number("range",300)),trapStage(t,remoteStage()),0});}}
         if(!runner_->others()&&runner_->elapsed()&&now>=lateAt_+AloneMs){abandon("the others are done",now);}}
     // The end: JobLeave for the convoy (abandoned 1, failed out 2, finished 3).

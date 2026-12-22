@@ -32,7 +32,9 @@ struct Hint { bool on=false,ask=false;std::string key,text,sub;uint32_t color=0x
 struct Greeting { struct Row { std::string name,text;bool now=false; };bool on=false,waits=false;std::string title,tip;std::vector<Row> rows;std::vector<std::string> here; };   // the title screen's card (cards.h); now: the menu row chosen; waits: for someone
 struct Score { struct Side { std::string name;unsigned points=0;uint32_t color=0xffffffff;bool mine=false; };
     bool on=false,hurry=false,beat=false;std::string job,clock,zone,big,small;std::vector<Side> sides;unsigned to=0,count=0;uint32_t zoneColor=0xffffffff,bigColor=0xffffffff;float part=0; };   // a match (cards.h); big: in the middle, count: its seconds, part: what is left of them
+struct Song { bool on=false;std::string title,artist; };   // what begins to play: its name for a while, low on the left
 struct Scene {
+    Song song;
     bool play=false;Hint hint;Greeting greeting;Score score;                          // instead of the editor's
     std::vector<Ring> rings;std::vector<Line> lines;std::vector<Label> labels;
     std::vector<Vec3> bodies;                              // where people stand: what lies behind them on the ground is not drawn over them
@@ -70,7 +72,7 @@ struct Layout {
 inline Layout Layout::of(float w,float h){
     Layout l;const float k=l.k=scale(h);const float W=std::min(w-120*k,1620*k),H=std::min(h-170*k,850*k);
     l.window={(w-W)/2,(h-H)/2-20*k,W,H};const float p=30*k,top=96*k;
-    l.shelfH=std::min(56*k,(H-top-p)/11);l.shelves={l.window.x+p,l.window.y+top,236*k,H-top-p};
+    l.shelfH=std::min(56*k,(H-top-p)/14);l.shelves={l.window.x+p,l.window.y+top,236*k,H-top-p};
     const float detail=330*k;l.detail={l.window.x+W-p-detail,l.window.y+top,detail,H-top-p};
     l.grid={l.shelves.x+l.shelves.w+26*k,l.window.y+top,l.detail.x-26*k-(l.shelves.x+l.shelves.w+26*k),H-top-p};
     l.search={l.detail.x,l.window.y+28*k,detail,44*k};

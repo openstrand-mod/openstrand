@@ -987,6 +987,21 @@ static void coopTraps(){
         for(double x=0;x<=140;x+=0.6)tick(w,x,0);for(int i=0;i<5;++i)tick(w,140,0);};
     auto has=[](const std::vector<std::string>& v,const std::string& x){size_t n=0;for(auto& l:v)n+=l.find(x)!=std::string::npos;return n;};
     auto key=[](const std::vector<std::string>& v){for(auto& l:v)if(l.rfind("spawn titan",0)==0)return l.substr(l.find(" tag ")+5,l.find(' ',l.find(" tag ")+5)-l.find(" tag ")-5);return std::string();};
+    // pick: of several one comes, in both games the same, not always the same one; the document keeps it and refuses what makes no sense.
+    {const std::string three="{\"spawn\":{\"kind\":\"mule\",\"count\":1,\"at\":[150,10,0]}},{\"spawn\":{\"kind\":\"soldier\",\"count\":2,\"at\":[150,10,5]}},{\"spawn\":{\"kind\":\"demens\",\"count\":3,\"at\":[150,10,9]}},{\"message\":\"There\"}";
+     std::string t=replaceOnce(replaceOnce(example(),"\"countdown\":false","\"countdown\":true"),"{\"message\":\"Something is coming.\"}",three);t=replaceOnce(t,"\"format\":1","\"format\":3");
+     const auto do1=t.rfind("\"do\":[",t.find(three));CHECK(do1!=std::string::npos);const std::string p=t.substr(0,do1)+"\"pick\":true,"+t.substr(do1);
+     const Job k=must(p);unsigned at=99;for(unsigned i=0;i<k.triggers.size();++i)if(k.triggers[i].pick)at=i;CHECK(at!=99&&canonical(must(canonical(k)))==canonical(k)&&canonical(k).find("\"pick\":true")!=std::string::npos&&canonical(must(t)).find("pick")==std::string::npos);
+     CHECK(refusal(replaceOnce(p,"\"once\":true,\"pick\":true,","\"once\":false,\"every\":30,\"pick\":true,")).find("pick is for once")!=std::string::npos&&refusal(replaceOnce(p,three,"{\"message\":\"a\"},{\"spawn\":{\"kind\":\"mule\",\"count\":1,\"at\":[150,10,0]}}")).find("pick needs two")!=std::string::npos);
+     CHECK(triggerOf(triggerArg(499,8))==499&&pickOf(triggerArg(499,8))==8&&pickOf(triggerArg(499,0))==0);
+     // A song for whoever comes, and one for the whole convoy.
+     {std::string sky=replaceOnce(p,three,"{\"song\":21}");sky=replaceOnce(sky,"\"pick\":true,","");const Job q=must(sky);CHECK(canonical(q).find("{\"song\":21,\"where\":\"self\"}")!=std::string::npos&&canonical(must(canonical(q)))==canonical(q)&&actionName(ActionKind::Song)==std::string("song"));
+      for(const bool all:{false,true}){Two w;std::string why;w.a.selfName("Ann");w.b.selfName("Bob");const auto x=all?replaceOnce(sky,"{\"song\":21}","{\"song\":21,\"where\":\"team\"}"):sky;CHECK(w.a.load(x,"coop",f,&why)&&w.b.load(x,"coop",f,&why));start(w);for(int i=0;i<5;++i)tick(w,140,60);
+        const auto a=w.a.takeSong(),b=w.b.takeSong();CHECK(a&&*a==21&&bool(b)==all&&(!all||*b==21)&&!w.a.takeSong());}}
+     std::set<std::string> came;for(uint64_t s=0;s<24;++s){Two w;w.ms=1000+s*137;std::string why;w.a.selfName("Ann");w.b.selfName("Bob");CHECK(w.a.load(p,"coop",f,&why)&&w.b.load(p,"coop",f,&why));start(w);for(int i=0;i<5;++i)tick(w,140,60);
+        auto one=[&](const std::vector<std::string>& v){std::string r;unsigned n=0;for(auto& l:v)if(l.rfind("spawn ",0)==0){r=l.substr(0,l.find(" tag "));++n;}CHECK(n==1);return r;};
+        const auto a=one(w.pa),b=one(w.pb);CHECK(a==b&&w.a.runner()->convoy().picked(at)==w.b.runner()->convoy().picked(at)&&w.a.runner()->convoy().picked(at)>0&&has(w.la,"There")==1);came.insert(a);}
+     CHECK(came.size()==3);}
     {Two w;run(w,"{\"games\":\"all\"}");start(w);
      CHECK(has(w.pa,"spawn titan 1 150 0 10")==1&&has(w.pb,"spawn titan 1 150 0 10")==1);   // a boss in both games, one place
      const std::string kb=key(w.pb);CHECK(!kb.empty());

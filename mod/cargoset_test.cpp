@@ -18,6 +18,10 @@ int main(){
     Set t;const std::vector<Want> one{{"o1",7,{10,0,100}}};a=t.step(one,true,{},{0,0,100},0);std::vector<Seen> f{{3,7,true,false,{10,0,99}}};a=t.step(one,true,f,{0,0,100},100);CHECK(a.pieces[0].there);
     f[0].at[2]=-12;a=t.step(one,true,f,{0,0,100},200);CHECK(a.remove==std::vector<uint32_t>{3}&&a.make.size()==1&&!a.pieces[0].there);
     f[0]={4,7,true,false,{10,0,99}};a=t.step(one,true,f,{0,0,100},300);f[0].carried=true;f[0].lying=false;a=t.step(one,true,f,{0,0,50},400);f[0].carried=false;f[0].lying=true;f[0].at[2]=40;a=t.step(one,true,f,{0,0,40},500);CHECK(a.remove.empty()&&a.pieces[0].there);
+    // A draft: moved, it goes and comes again there; taken out, it goes; on its way, it is waited for.
+    {Set d;const std::vector<Want> was{{"o1",7,{10,0,0}},{"o2",7,{20,0,0}}};a=d.step(was,true,{},{0,0,0},0);std::vector<Seen> l{{3,7,true,false,{10,0,0}},{4,7,true,false,{20,0,0}}};a=d.step(was,true,l,{0,0,0},100);CHECK(a.pieces[0].there&&a.pieces[1].there);
+     const std::vector<Want> now{{"o1",7,{50,0,0}}};a=d.step(now,true,l,{0,0,0},200);CHECK(a.remove==std::vector<uint32_t>({3,4})&&a.make.size()==1&&a.make[0].at[0]==50);
+     a=d.step({},true,{},{0,0,0},300);CHECK(a.remove.empty()&&!d.idle());a=d.step({},true,{{9,7,true,false,{50,0,0}}},{0,0,0},400);CHECK(a.remove.empty()||a.remove==std::vector<uint32_t>{9});a=d.step({},true,{{9,7,true,false,{50,0,0}}},{0,0,0},500);CHECK(d.idle());}
     if(!failures)std::puts("cargoset: made near, told from his own, followed, not made twice, taken away");
     return failures?1:0;
 }

@@ -107,7 +107,8 @@ void set_exit_originals(FARPROC exitProcess,FARPROC terminateProcess) noexcept;
 VOID WINAPI hook_ExitProcess(UINT code);
 BOOL WINAPI hook_TerminateProcess(HANDLE process,UINT code);
 // Starts the thread that finds IAudioRenderClient::ReleaseBuffer and puts the silencing hook in its vtable slot. Never
-// waits (the caller may hold the loader lock); logs the outcome as AUDIO_MUTE.
+// waits (the caller may hold the loader lock); logs the outcome as AUDIO_MUTE. With COOP_AUDIO_RECORD=1 what it silences is kept as audio.wav
+// next to the audit log.
 void start_audio_mute() noexcept;
 }
 #endif

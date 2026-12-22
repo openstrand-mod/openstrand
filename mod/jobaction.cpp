@@ -1,4 +1,5 @@
 #include "jobaction.h"
+#include <algorithm>
 #include <cmath>
 #include <cstdio>
 namespace mod::jobaction {
@@ -66,6 +67,28 @@ std::optional<Line> line(const jobs::Action& a,unsigned step,uint32_t trap,const
 #endif
     default:return std::nullopt;}
 }
+std::optional<Line> shown(const jobs::Action& given,uint32_t tag,const Facts& f,std::string* why){
+    auto no=[&](const std::string& s){if(why)*why=s;return std::optional<Line>();};
+    const auto* k=given.kind==jobs::ActionKind::Spawn?spawnkinds::find(given.spawn):nullptr;
+    if(!k)return no("no such kind");
+    if(jobs::spawnBoss(given))return no("a boss comes only when the job is played");
+    if(!spawnkinds::ready(*k))return no(given.spawn+" is not available in this build");
+    if(tierOf(given)>f.limit)return no(std::string("this server's jobs have no enemies (")+jobs::tierName(f.limit)+")");
+    if(!f.spawner||!f.cargoCommands)return no("enemies are off here");
+    auto a=given;auto& l=a.options.set;
+    l.erase(std::remove_if(l.begin(),l.end(),[](auto& o){static const std::set<std::string> later{"wait","games","player","owner","sync","range","target","aware","preload"};
+        return later.count(o.first)||o.first.rfind("until.",0)==0||o.first.rfind("respawn.",0)==0||o.first.rfind("wave.",0)==0||o.first.rfind("move.",0)==0;}),l.end());
+    auto calm=a.options;if(trapopts::put(calm,"aware","calm").empty()&&trapopts::check(calm,a.spawn,a.behaviour).empty()&&trapopts::unbuilt(calm,a.spawn,a.behaviour).empty())a.options=calm;
+    auto r=line(a,0,tag);return r?r:no("out of bounds");}
+bool sleeps(const jobs::Action& a){
+    if(jobs::spawnBoss(a))return false;
+    trapopts::Options calm;return trapopts::put(calm,"aware","calm").empty()&&trapopts::check(calm,a.spawn,a.behaviour).empty()&&trapopts::unbuilt(calm,a.spawn,a.behaviour).empty();}
+std::set<std::string> standing(const jobs::Job& j,const jobs::Point& eye,const std::set<std::string>& now){
+    std::vector<std::pair<double,const jobs::Object*>> l;
+    for(auto& o:j.objects)if(!o.fixed()&&sleeps(o.spawn)){const bool here=now.count(o.id)>0;const double d=std::hypot(o.spawn.at.x-eye.x,o.spawn.at.z-eye.z);if(d<=(here?StandLeave:StandMetres))l.push_back({here?d-(StandLeave-StandMetres):d,&o});}
+    std::stable_sort(l.begin(),l.end(),[](auto& a,auto& b){return a.first<b.first;});
+    std::set<std::string> v;unsigned n=0;for(auto& x:l){const unsigned k=std::max(1u,x.second->spawn.count);if(n+k>StandMost&&n)continue;n+=k;v.insert(x.second->id);if(n>=StandMost)break;}
+    return v;}
 std::optional<Line> storyLine(const jobs::StoryEntry& e,unsigned step){
     if(!e.verified)return std::nullopt;
     if(e.kind==jobs::StoryKind::BossReplay){

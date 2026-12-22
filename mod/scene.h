@@ -48,6 +48,8 @@ struct Change { std::string id;std::optional<Object> before,after;size_t index=0
 struct Edit { std::string what;std::vector<Change> changes; };                         // what: for the player ("Moved 3 things")
 constexpr size_t HistoryMax=500;
 
+// The end of every id made here: "" alone; each player who builds along has his own letters (buildmerge.h), so that two never make the same id.
+std::string& tail();
 class Scene {
 public:
     const std::vector<Object>& objects() const {return objects_;}

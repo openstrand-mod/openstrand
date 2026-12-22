@@ -537,6 +537,65 @@ int main(){
      {jobeditor::Editor d;d.apply("new",at(0,0),1);auto go=[&](const std::string& l){return d.apply(l,at(0,0)).ok;};assert(go("put checkpoint 50 10 0")&&go("put mule 120 10 0")&&go("set count 5")&&go("put mule 150 10 0"));const auto a=d.draft().objects[0].id,b=d.draft().objects[1].id;unsigned of=9;
       assert(scenejob::after(d.draft(),b,&of)==0&&of==0&&!go("set enough 3")&&go("sel "+a)&&go("link "+b)&&scenejob::after(d.draft(),b,&of)==0&&of==5&&go("sel "+b)&&go("set enough 3")&&d.valid()&&scenejob::after(d.draft(),b,&of)==3);
       assert(go("sel "+a)&&go("set count 2")&&scenejob::after(d.draft(),b,&of)==0&&of==2&&go("sel "+b)&&go("set enough 1")&&scenejob::after(d.draft(),b,&of)==1&&go("set enough 0")&&scenejob::after(d.draft(),b,&of)==0&&d.valid());}
+     // One of several: whichever comes, comes with what brought the first of them; it stays one through links, goals and deleting; each by itself again.
+     {jobeditor::Editor d;d.apply("new",at(0,0),1);auto go=[&](const std::string& l){return d.apply(l,at(0,0)).ok;};assert(go("put checkpoint 50 10 0")&&go("put area 100 10 0"));const auto area=d.draft().areas[0].id,cp=d.draft().checkpoints[0].id;
+      std::string id[4];const char* kind[]={"mule","soldier","demens","mule"};for(int i=0;i<4;++i){assert(go(std::string("put ")+kind[i]+" "+std::to_string(120+20*i)+" 10 0"));id[i]=d.draft().objects.back().id;}
+      auto of=[&](const std::string& o){const jobs::Trigger* r=nullptr;unsigned n=0;for(auto& t:d.draft().triggers)for(auto& a:t.actions)if(a.object==o){r=&t;++n;}assert(n==1);return *r;};auto n=[&](int i){return scenejob::picks(d.draft(),id[i]);};
+      auto all=[&]{assert(go("sel "+id[0])&&go("seladd "+id[1])&&go("seladd "+id[2]));};
+      assert(go("sel "+id[0])&&!go("set pick 1")&&go("sel "+area)&&go("link "+id[0]));all();assert(go("set pick 1")&&d.valid()&&n(0)==3&&n(2)==3&&n(3)==0&&of(id[1]).id==of(id[0]).id&&of(id[2]).when.ref==area&&d.selected().size()==3&&d.draft().triggers.size()==2);
+      std::string why;jobeditor::Editor y;assert(y.load(d.document(),&why)&&y.document()==d.document()&&scenejob::picks(y.draft(),id[1])==3);
+      assert(go("sel "+id[1])&&go("link "+id[3])&&d.valid()&&n(1)==3&&of(id[3]).when.kind==jobs::WhenKind::Cleared&&of(id[3]).when.ref==of(id[0]).id&&go("sel "+id[3])&&!go("link "+id[2]));   // the last comes once the one that came is beaten
+      assert(go("sel "+cp)&&go("link "+id[3])&&go("sel "+id[2])&&go("set goal 1")&&scenejob::goals(d.draft())==std::set<std::string>({id[0],id[1],id[2]})&&n(0)==3&&go("set goal 0")&&scenejob::goals(d.draft()).empty());
+      assert(go("sel "+area)&&go("del")&&n(0)==3&&of(id[1]).when.kind==jobs::WhenKind::Near&&go("sel "+cp)&&go("link "+id[1])&&n(0)==3&&of(id[0]).when.kind==jobs::WhenKind::Checkpoint&&go("link "+id[2])&&n(0)==3&&of(id[0]).when.kind==jobs::WhenKind::Near);
+      assert(go("sel "+id[1])&&go("del")&&n(0)==2&&d.valid()&&go("undo")&&n(0)==3&&go("sel "+id[0])&&go("set pick 0")&&d.valid()&&n(0)==0&&of(id[0]).id!=of(id[1]).id&&of(id[1]).id!=of(id[2]).id&&!go("set pick 0"));}
+     // Building together: what each does reaches the others, both on one thing, one deleting what the other uses; each undoes his own only.
+     {struct Room {std::string text;uint64_t rev=0;} room;struct Builder {jobeditor::Editor e;uint64_t rev=0;std::string tail;};
+      auto go=[&](Builder& b,const std::string& l){scene::tail()=b.tail;const bool ok=b.e.apply(l,at(0,0)).ok;scene::tail().clear();return ok;};
+      auto sync=[&](Builder& b){scene::tail()=b.tail;std::string why;if(b.rev<room.rev){const bool took=b.e.take(room.text,&why);if(!took)std::fprintf(stderr,"take: %s\n",why.c_str());assert(took);b.rev=room.rev;}if(b.e.ahead()||!room.rev){room.text=b.e.text();b.rev=++room.rev;b.e.agreed();}scene::tail().clear();};
+      Builder ann,bob;bob.tail="b";ann.e.apply("new",at(0,0),1);bob.e.apply("new",at(0,0),1);
+      assert(go(ann,"put checkpoint 50 10 0")&&go(ann,"put mule 100 10 0"));sync(ann);bob.e.load(room.text,nullptr,true);bob.e.agreed();bob.rev=room.rev;assert(bob.e.things().size()==ann.e.things().size()&&!bob.e.ahead()&&!ann.e.ahead());
+      const auto m=ann.e.draft().objects[0].id;
+      // Each places something, both at once: both are there, under names of their own; Bob's undo takes back only his.
+      assert(go(ann,"put truck 60 10 5")&&go(bob,"put shelter 70 10 5")&&go(bob,"put checkpoint 90 10 0"));const auto s=bob.e.draft().objects.back().id;assert(s.back()=='b');sync(ann);sync(bob);sync(ann);sync(bob);
+      assert(ann.e.text()==bob.e.text()&&ann.e.draft().objects.size()==3&&ann.e.draft().checkpoints.size()==2&&ann.e.valid()&&!ann.e.ahead()&&!bob.e.ahead());const auto r=room.rev;sync(ann);sync(bob);assert(room.rev==r);
+      assert(go(bob,"undo")&&bob.e.draft().checkpoints.size()==1&&bob.e.draft().objects.size()==3&&go(bob,"undo")&&bob.e.draft().objects.size()==2);sync(bob);sync(ann);assert(ann.e.draft().objects.size()==2&&jobs::vehiclesOf(ann.e.draft())==1);
+      // The same MULE: one sets how many, the other what it does; then both the same thing, and whoever is later has it.
+      assert(go(ann,"sel "+m)&&go(ann,"set count 5")&&go(bob,"sel "+m)&&go(bob,"set behaviour hold"));sync(ann);sync(bob);sync(ann);
+      auto mule=[&](Builder& b)->const jobs::Object&{for(auto& o:b.e.draft().objects)if(o.id==m)return o;std::fprintf(stderr,"no %s in %s\n",m.c_str(),b.e.text().c_str());assert(false);return b.e.draft().objects[0];};
+      assert(mule(ann).spawn.count==5&&mule(ann).spawn.behaviour==mod::spawnkinds::Behaviour::Hold&&ann.e.text()==bob.e.text()&&ann.e.selected()==std::vector<std::string>{m}&&bob.e.selected()==std::vector<std::string>{m});
+      assert(go(ann,"set count 2")&&go(bob,"set count 9"));sync(ann);sync(bob);sync(ann);assert(mule(ann).spawn.count==9&&mule(bob).spawn.count==9);
+      // Bob links it with an area Ann takes away meanwhile: it comes by itself again. Ann deletes what Bob changes: it stays.
+      assert(go(ann,"put area 100 10 20"));const auto a=ann.e.draft().areas[0].id;sync(ann);sync(bob);assert(go(ann,"sel "+a)&&go(ann,"del")&&go(bob,"sel "+a)&&go(bob,"link "+m));sync(ann);sync(bob);sync(ann);
+      assert(ann.e.text()==bob.e.text()&&ann.e.valid()&&ann.e.draft().areas.empty()&&ann.e.draft().triggers.size()==1&&ann.e.draft().triggers[0].when.kind==jobs::WhenKind::Near);
+      assert(go(ann,"sel "+m)&&go(ann,"del")&&go(bob,"sel "+m)&&go(bob,"set count 3"));sync(ann);sync(bob);sync(ann);assert(mule(ann).spawn.count==3&&ann.e.text()==bob.e.text());
+      assert(!ann.e.take("{}")&&ann.e.valid());
+      // Three of them at random, now and then in step: in the end all have the same, it is whole, and everything that only one touched is there.
+      for(unsigned seed=1;seed<=60;++seed){uint32_t x=seed*2654435761u;auto rnd=[&](unsigned n){x^=x<<13;x^=x>>17;x^=x<<5;return x%n;};
+       Room was=room;room={};Builder b[3];b[1].tail="b";b[2].tail="c";b[0].e.apply("new",at(0,0),1);go(b[0],"put checkpoint 50 10 0");sync(b[0]);for(int i=1;i<3;++i){b[i].e.load(room.text,nullptr,true);b[i].e.agreed();b[i].rev=room.rev;}
+       std::set<std::string> placed;
+       for(int k=0;k<60;++k){auto& y=b[rnd(3)];const auto t=y.e.things();const auto& any=t[rnd(unsigned(t.size()))].id;const std::string p=" "+std::to_string(40+rnd(300))+" 10 "+std::to_string(rnd(200));
+        static const char* what[]={"mule","soldier","checkpoint","area","shelter","truck","resins","timefall","message","song:21","demens","titan"};
+        switch(rnd(12)){case 0:case 1:case 2:case 3:go(y,std::string("put ")+what[rnd(12)]+p);break;case 4:go(y,"sel "+any);go(y,"moveto"+p);break;case 5:go(y,"sel "+any);go(y,"set count "+std::to_string(1+rnd(9)));break;
+         case 6:{go(y,"sel "+any);go(y,"link "+t[rnd(unsigned(t.size()))].id);break;}case 7:go(y,"sel "+any);go(y,"set goal 1");break;case 8:go(y,"undo");break;case 9:if(rnd(3)==0){go(y,"sel "+any);go(y,"del");}break;case 10:go(y,"sel none");go(y,"set minutes "+std::to_string(rnd(20)));break;case 11:go(y,"sel "+any);go(y,"set song "+std::to_string(rnd(3)*21));break;}
+        if(rnd(3)==0)sync(b[rnd(3)]);}
+       for(int round=0;round<6;++round)for(auto& y:b)sync(y);
+       const auto r2=room.rev;for(auto& y:b)sync(y);assert(room.rev==r2);assert(b[0].e.text()==b[1].e.text()&&b[1].e.text()==b[2].e.text());std::string why;assert(jobs::parse(b[0].e.text(),&why,true));
+       if(!b[0].e.valid())for(auto& z:b[0].e.errors())assert(z.find("nothing to do yet")!=std::string::npos||z.find("objectives")!=std::string::npos||(std::fprintf(stderr,"seed %u: %s\n",seed,z.c_str()),false));
+       room=was;}}
+     // A song begins at an area, a checkpoint or with the job; another takes its place, none ends it, and it goes with its place.
+     {jobeditor::Editor d;d.apply("new",at(0,0),1);auto go=[&](const std::string& l){return d.apply(l,at(0,0)).ok;};assert(go("put checkpoint 50 10 0")&&go("put song:21 100 10 0")&&d.valid());const auto a=d.draft().areas[0].id,c=d.draft().checkpoints[0].id;auto song=[&](const std::string& s){return scenejob::songAt(d.draft(),s);};
+      assert(song(a)==21&&song(c)==0&&song("")==0&&d.draft().areas[0].radius==25&&d.draft().triggers.back().who==jobs::Who::Each&&go("set song 22")&&song(a)==22&&d.draft().triggers.size()==1&&go("sel "+c)&&go("set song 5")&&song(c)==5&&go("sel none")&&go("set song 60")&&song("")==60&&d.valid()&&d.draft().triggers.size()==3);
+      std::string why;jobeditor::Editor y;assert(y.load(d.document(),&why)&&y.document()==d.document()&&jobs::tier(y.draft())==jobs::Tier::Message);
+      assert(go("put mule 120 10 0")&&go("sel "+a)&&go("link "+d.draft().objects[0].id)&&song(a)==22&&go("write Listen")&&song(a)==22&&go("del")&&song(a)==0&&song("")==60&&go("undo")&&song(a)==22&&go("sel none")&&go("set song 0")&&song("")==0&&!go("set song 1000")&&!go("set song x")&&go("sel "+d.draft().objects[0].id)&&!go("set song 5"));}
+     // Shown while he builds: his, not the job's; only enemies, no bosses; with nothing chosen all go.
+     {jobeditor::Editor d;d.apply("new",at(0,0),1);auto go=[&](const std::string& l){return d.apply(l,at(0,0)).ok;};assert(go("put mule 120 10 0")&&go("set opt.wait 20")&&go("put titan 200 10 0")&&go("put checkpoint 50 10 0"));const auto m=d.draft().objects[0].id,t=d.draft().objects[1].id;const auto was=d.document();
+      assert(d.showsAll()&&go("sel none")&&go("set shown 0")&&go("sel "+t)&&!go("set shown 1")&&go("sel "+m)&&go("set shown 1")&&d.shownNow()==std::set<std::string>{m}&&d.document()==was&&go("set shown 0")&&d.shownNow().empty()&&go("set shown 1")&&go("sel none")&&go("set shown 0")&&d.shownNow().empty()&&!d.showsAll());
+      // All of it: what is placed later too; one of them off again leaves the others.
+      assert(go("set shown 1")&&d.showsAll()&&d.shownNow()==std::set<std::string>{m}&&go("put soldier 140 10 0")&&d.shownNow().size()==2&&go("set shown 0")&&!d.showsAll()&&d.shownNow()==std::set<std::string>{m}&&go("undo")&&d.document()==was);d.showNone();assert(d.shownNow().empty());
+      {using mod::jobaction::standing;jobs::Job j=d.draft();for(int i=0;i<5;++i){auto o=j.objects[0];o.id="x"+std::to_string(i);o.spawn.count=20;o.spawn.at.x=120+10*i;j.objects.push_back(o);}auto gun=j.objects[0];gun.id="gun";gun.spawn.spawn="gun_ww1";gun.spawn.behaviour=mod::spawnkinds::Behaviour::Hold;j.objects.push_back(gun);
+       const auto v=standing(j,{120,10,0},{});assert(v==std::set<std::string>({m,"x0","x1"})&&standing(j,{1000,10,0},{}).empty()&&standing(j,{120-300,10,0},{m}).count(m)&&!standing(j,{120-300,10,0},{}).count(m)&&!standing(j,{120-400,10,0},{m}).count(m));}   // the nearest, so many, no guns and no bosses; what stands there stays a little longer
+      mod::jobaction::Facts f;f.limit=jobs::Tier::Boss;f.spawner=f.cargoCommands=true;std::string why;auto l=mod::jobaction::shown(d.draft().objects[0].spawn,0xf00001,f,&why);assert(l&&l->text.find("spawn mule 1 120 0 10")==0&&l->text.find(" tag 15728641 aware=calm")!=std::string::npos&&l->text.find("wait")==std::string::npos);
+      assert(!mod::jobaction::shown(d.draft().objects[1].spawn,1,f,&why)&&why.find("boss")!=std::string::npos);f.limit=jobs::Tier::Message;assert(!mod::jobaction::shown(d.draft().objects[0].spawn,1,f,&why)&&why.find("server")!=std::string::npos);}
      // Goals: enemies that have to be beaten, and a time to stay alive for. They stay goals whatever brings them; others that come with them are not.
      {jobeditor::Editor d;d.apply("new",at(0,0),1);auto go=[&](const std::string& l){return d.apply(l,at(0,0)).ok;};assert(go("put mule 120 10 0")&&go("put mule 150 10 0")&&!d.valid());const auto a=d.draft().objects[0].id,b=d.draft().objects[1].id;using O=jobs::ObjectiveKind;
       auto count=[&](O k){unsigned n=0;for(auto& o:d.draft().stages[0].objectives)n+=o.kind==k;return n;};auto is=[&](std::set<std::string> v){return scenejob::goals(d.draft())==v&&d.valid();};

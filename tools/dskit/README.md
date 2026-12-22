@@ -188,6 +188,7 @@ holder. Nothing waits. A copy started by hand with `ds.py launch` does not take 
 | `DSKIT_ADD_CONFIG` | A JSON object of mod.json keys added to every copy at launch; a key the smoke wrote itself keeps its value (`kit/addconfig.py`) |
 | `DSKIT_SETTLE` | Seconds to wait for late writes before comparing real saves (0) |
 | `DS_BACKGROUND_FPS` | Frame cap of a copy without the focus (`0` removes it) |
+| `DS_AUDIO_RECORD` | `1`: a silenced copy keeps what it would have played as `audio.wav` (mono) next to the proxy's audit log |
 | `DS_TEST_QUIET` | `1` (default): every copy starts with `COOP_MUTE_AUDIO=1` (its audio is flagged silent) and `COOP_EXIT_TRACE=1` (how it ends is written to the proxy's audit log as `EXIT_TRACE`, with the caller's stack); `0` leaves both off, for hearing a copy |
 
 ## Driving a copy

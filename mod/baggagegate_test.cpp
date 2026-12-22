@@ -21,6 +21,8 @@ int main(){
     CHECK(!refuse(true,carrier::Mule,false,true));                                              // even while it follows others (live ae8ma)
     CHECK(refuse(true,carrier::MulePost,false,true)&&refuse(true,carrier::MulePost,true,true)); // a post where this game runs no MULE
     CHECK(!refuse(true,carrier::MulePost,false,false));                                         // a post in a split camp: its MULEs deliver
+    // While the game puts pieces back where they were (its menu's restore), nothing is refused: a piece out of every slot would have no place.
+    CHECK(!refuse(true,carrier::Mule,true,true,true)&&!refuse(true,carrier::MulePost,false,true,true));
     // Which MULE: by the carrier component, zeros never match, at most PuppetsMax looked at.
     {   const uint64_t set[3]={0x7000,0x7100,0};
         CHECK(isPuppet(set,3,0x7100)&&!isPuppet(set,3,0x7200)&&!isPuppet(set,3,0)&&!isPuppet(set,0,0x7000)&&!isPuppet(nullptr,3,0x7000));

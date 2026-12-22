@@ -72,7 +72,13 @@ std::memcpy(&r.state,block+baggage::Kind,4);std::memcpy(&r.hash,block+baggage::H
 #ifndef MUTANT_CARGO_POINT
         std::memcpy(&r.point,block+baggage::Point,4);
 #endif
-        std::memcpy(r.position.data(),block+baggage::Position,24);std::memcpy(&r.holder,block+baggage::Holder,4);r.index=i;std::memcpy(&r.mission,block+baggage::Mission,8);r.unit=block[baggage::Unit];r.def=item;
+        std::memcpy(r.position.data(),block+baggage::Position,24);std::memcpy(&r.holder,block+baggage::Holder,4);r.index=i;std::memcpy(&r.mission,block+baggage::Mission,8);r.unit=block[baggage::Unit];
+#ifndef MUTANT_CARGO_LOST_OWN
+        // A lost package gets an order of its own, its key the package's own id (bit 61), when a cargo menu opens within 4 m of it or it is
+        // first picked up (0x33af510): it is no order's cargo and is shared as before (Stranded Together v1.0.18: taken for order cargo, both kept one).
+        if(r.mission==r.slot&&(r.mission>>61)==1)r.mission=0;
+#endif
+       r.def=item;
         std::memcpy(&r.amount,block+baggage::Amount,4);
         // A shared crate the game made from an online mission (claimed from a Share Locker; handle 0x40000000..., flags bit 26) has
         // no hash at +0xc8: its item's own hash (+0x34, what addMissions sends as `nm`) is the same value (live wulw9b: Resins

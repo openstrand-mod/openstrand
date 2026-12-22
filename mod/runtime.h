@@ -7,6 +7,9 @@
 #include "ownlook.h"
 #include "enemysep.h"
 #include "enemyattack.h"
+#include "music.h"
+#include "flow.h"
+#include "cutscene_game.h"
 // The types the runtime holds only through a unique_ptr, declared here so that their headers stay out of
 // runtime_headers.h: the parts that use one include its header (and so do mod.cpp, which makes the Runtime, and
 // mod_runtime_tick.cpp, which ends it).
@@ -909,7 +912,8 @@ struct Runtime final {
     // Read-only vehicle diagnostics. No changes to presence or actor control (vehicle.h).
     std::filesystem::path vehicleCommand;std::unique_ptr<mod::vehicle::Monitor> vehicleMonitor;
     // Optional environment sampling and host time setter. Only the verified callback can call the export.
-    std::filesystem::path environmentCommand;std::unique_ptr<mod::environment::Reader> environmentReader;
+    std::filesystem::path environmentCommand;std::unique_ptr<mod::environment::Reader> environmentReader;mod::flow::Camera flowCamera;mod::flow::Results flowResults;mod::flow::Listed flowListed;mod::flow::Skipper flowSkipper;mod::cutscene::Identify flowIdentify{500};mod::cutscene::Trigger flowTrigger;uint64_t flowAt=0;unsigned flowSeen=0;void tickFlow(uint64_t now);bool liveWriteReady();
+    std::optional<mod::music::Api> musicApi;std::optional<mod::music::Deck> musicDeck;uint64_t musicAt=0;void tickSky(uint64_t now);std::vector<mod::music::Track> musicTracks;mod::overlay::Song songNow;uint64_t songTold=0,songEnds=0,songCardAt=0,songTried=0;unsigned songCard=0;bool songOfJob=false;bool flySongs();void playSong(unsigned id,const char* why,uint64_t now);bool musicNoted=false;bool musicReady();void environmentLine(const std::string& verb);
     std::function<void(uint64_t,const mod::puppet::Transform&)> cargoPlace;   // record address, new place (research H7b)
     std::function<void(uint32_t)> cargoGive,cargoDelete;std::function<void(uint8_t,const mod::puppet::Transform&,bool)> construct;std::function<uint32_t(uint8_t,const mod::puppet::Transform&,const std::vector<uint16_t>&)> constructRequest;std::function<bool(uint64_t,unsigned,bool)> partToggle;
     std::function<void(const std::array<float,4>&,const std::array<float,4>&,const mod::puppet::Transform&,bool,bool,bool)> unconstruct;
@@ -1578,6 +1582,7 @@ struct Runtime final {
     std::optional<float> flyBlood;uint64_t flyBloodAt=0;bool flyHurt(uint64_t now);   // Sam lost blood since the last look
     struct {mod::flycam::View from,to;uint64_t at=0;} flyGlide;std::optional<mod::flycam::View> flyBelow;void flyLook(bool map);bool dryGod=false,editorTrial=false;std::string editorTrialId;void strandboxTrial(const mod::jobclient::Answer&,uint64_t now);void strandboxBuild(const mod::jobclient::Answer&,uint64_t now);std::set<std::string> dryFired;std::string dryTold;uint64_t dryToldAt=0;
     bool flyKitsRead=false,flyKeeps=false;void flyKits();void flyKeep(const std::string& id,const std::string& text);void flyForget(const std::string& id);void flyDiscard(const std::string& file,uint64_t now);
+    struct FlyShown{std::string wants,line;uint32_t tag=0;uint64_t since=0;};std::map<std::string,FlyShown> flyShown;uint32_t flyShownTag=0;void flyShow(uint64_t now,bool none=false);bool flyShowsAll() const {return flyEditing&&flyReturn==FlyReturn::No&&editor&&editor->active()&&editor->showsAll();}   // groups to look at while he builds
     std::vector<mod::creator::Deed> flyDeeds;std::vector<std::string> flySaved_;std::string flyThen;uint64_t flyShelfAt=0;void flyShelf(bool read);void flyDeed(const std::string& id,uint64_t now);
     void flyOpen();void flyEnd();void flyTick(uint64_t now);void flyBack(FlyReturn);std::string flyText() const;void flyDraw();void flyCamera(const mod::puppet::Transform&);bool flyOverlayNoted=false;
     mod::pad::Gamepad flyPad(uint8_t* mouse=nullptr) const;

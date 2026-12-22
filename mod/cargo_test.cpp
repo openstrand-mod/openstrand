@@ -73,6 +73,8 @@ int main(){
             CHECK(r[2].index==12&&r[2].hash==name);                  // an order's case keeps its name (the order cargo creator's)
             CHECK(r[0].hash==1010);                                  // its item cannot be read: kept
             at(box,known,0);r=readRecords(sm,manager,vt);CHECK(r[1].hash==known);   // an id the game knows is kept
+            {const uint64_t own=0x2000000000000123ull;put(box+0x18,own);at(box,known,own);r=readRecords(sm,manager,vt);CHECK(r[1].mission==0&&r[1].slot==own);   // a lost package with its own order: no order's
+             at(box,known,own+1);r=readRecords(sm,manager,vt);CHECK(r[1].mission==own+1);put(box+0x18,uint64_t(0x77));at(box,known,0x77);r=readRecords(sm,manager,vt);CHECK(r[1].mission==0x77);put(box+0x18,uint64_t(0));at(box,known,0);r=readRecords(sm,manager,vt);}
             const uint32_t stranger=0x5555;std::memcpy(mem.data()+(def-base)+0x34,&stranger,4);
             at(box,name,0);r=readRecords(sm,manager,vt);CHECK(r[1].hash==name);      // neither known: +c8 kept (the guard refuses it)
             CHECK(makeId(0,ladder,true)==ladder&&makeId(name,ladder,false)==ladder&&makeId(name,ladder,true)==name);

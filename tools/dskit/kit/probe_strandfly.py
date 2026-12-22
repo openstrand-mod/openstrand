@@ -442,6 +442,59 @@ def goals(p):
     at = p.mark(); p.command('beaten', 'puppet.cargo', ['killgroup', 'tag', '1'], r'killgroup|KILL|^SPAWNREG', capture=show, stop=False); p.observe('beaten, not done yet', 8, show, bad=r'JOB state running -> finished', offset=at, idle_ok=True); p.shot('goals-alive')
     p.observe('the minute is over: done', 70, show, until=r'^JOB state running -> finished', offset=at); p.sleep(8); job('closed', 'close', stop=False)
 
+def shown(p):
+    # A group stands there while he builds, follows a change, and goes; of three groups one comes when it is played.
+    import re
+    show = r'^(STRANDBOX|JOB|SPAWNREG) '
+    job = lambda what, *line, **k: p.command(what, 'puppet.job', ['edit', *line], k.pop('expect', r'^STRANDBOX '), capture=show, kind='native', **k)
+    p.ride('goto', *OUTDOORS)
+    job('a new draft', 'new', expect=r'^STRANDBOX new'); job('four MULEs', 'put', 'mule', '1165', '149', '262', '4', expect=r'placed mule')
+    p.pad('F6: their settings', 'key F6 250', 'wait 2500', 'key E 1500', 'wait 1500', expect=r'^STRANDBOX flying', capture=show)
+    job('nothing by itself', 'sel', 'none'); job('off', 'set', 'shown', '0', expect=r'nothing is shown'); job('the MULEs', 'selnear', '1165', '149', '262', '10')
+    at = p.mark(); job('shown', 'set', 'shown', '1', expect=r'there to look at'); p.observe('they stand there', 60, show, until=r'^SPAWNREG group .* mule ready in', offset=at); p.sleep(5); p.shot('shown')
+    at = p.mark(); job('in rows', 'set', 'opt.formation', 'grid'); job('six', 'set', 'count', '6'); p.observe('they come again as they are now', 60, show, until=r'^SPAWNREG group .* mule ready in', offset=at); p.sleep(5); p.shot('shown-grid')
+    new = re.findall(r'^JOB posted|^COMMAND.*spawn mule|^SPAWNREG queued group \d+: (\d+) mule', p.log()[at:], re.M); print('queued:', new)
+    job('nothing chosen', 'sel', 'none'); p.sleep(1); p.shot('shown-rules')
+    at = p.mark(); job('all away', 'set', 'shown', '0', expect=r'nothing is shown'); p.observe('gone', 10, show, until=r'^SPAWNREG 1 group\(s\) of tag \d+ to release', offset=at); p.sleep(3); p.shot('shown-none')
+    job('soldiers', 'put', 'soldier', '1175', '149', '262', expect=r'placed soldier'); job('Demens', 'put', 'demens', '1160', '149', '262', expect=r'placed demens')
+    job('all of them', 'selnear', '1165', '149', '262', '30'); job('one of these comes', 'set', 'pick', '1', expect=r'only one of them comes'); p.sleep(1); p.shot('pick'); job('a checkpoint', 'put', 'checkpoint', '1200', '149', '330', expect=r'placed checkpoint')
+    at = p.mark(); p.pad('Enter: played', 'press B 120', 'wait 400', 'key ENTER 150', 'wait 14000', expect=r'^JOB state held -> running', capture=show, stop=True)
+    p.observe('one comes', 60, show, until=r'^STRANDBOX set off \S+: This time ', offset=at); p.sleep(8); p.shot('picked')
+    p.report['picked'] = re.findall(r'^SPAWNREG queued group \d+: (\d+ \w+)', p.log()[at:], re.M); print('came:', p.report['picked'])
+    if len(p.report['picked']) != 1: raise SystemExit('FAIL shown: one of the three should come, came %s' % p.report['picked'])
+    job('stopped', 'back'); job('closed', 'close')
+
+def songs(p):
+    # The game's songs: looked through and heard in the catalogue, placed as a zone, one for the start, and played as the job is
+    # (what is heard: DS_AUDIO_RECORD=1, audio.wav next to the proxy's log).
+    import time
+    show = r'^(STRANDBOX|MUSIC|JOB) '
+    job = lambda what, *line, **k: p.command(what, 'puppet.job', ['edit', *line], k.pop('expect', r'^STRANDBOX '), capture=show, kind='native', **k)
+    p.ride('goto', *OUTDOORS)
+    p.command('the songs', 'puppet.environment', ['sky', 'music', 'list'], r'^MUSIC \d+ song', capture=r'^MUSIC \d+ song', kind='native')
+    job('a new draft', 'new', expect=r'^STRANDBOX new'); job('a checkpoint', 'put', 'checkpoint', '1160', '149', '240', expect=r'placed checkpoint'); job('nothing chosen', 'sel', 'none')
+    p.pad('F6', 'key F6 250', 'wait 2500', expect=r'^STRANDBOX flying', capture=show)
+    print('looked at', time.strftime('%H:%M:%S')); p.pad('the shelf of songs: the first is heard', 'press BACK 120', 'wait 500', *(('press RB 120', 'wait 220') * 6), 'wait 7000', expect=r'^MUSIC \d+ .*to listen to it', capture=show); p.shot('songs-heard')
+    p.pad('three further', *(('press RIGHT 120', 'wait 220') * 3), 'wait 6000', expect=r'^MUSIC \d+ .*to listen to it', capture=show); p.shot('songs-third')
+    p.pad('taken and placed', 'press A 120', 'wait 500', 'key D 1500', 'key S 700', 'look 0 -1 250', 'wait 500', 'press A 150', 'wait 2500', expect=r'^STRANDBOX put song:\d+', capture=show); p.shot('songs-placed')
+    p.pad('nothing chosen, the rules', 'press B 120', 'wait 400', 'press UP 120', 'wait 700', capture=show); job('one for the start', 'set', 'song', '22', expect=r'a song begins here'); p.sleep(1); p.shot('songs-rules')
+    print('played', time.strftime('%H:%M:%S')); at = p.mark(); p.pad('Enter: played', 'press B 120', 'wait 400', 'key ENTER 150', 'wait 1500', expect=r'^STRANDBOX', capture=show, stop=True); p.observe('it begins with the job', 45, show, until=r'^MUSIC 22 .*the job', offset=at); p.sleep(1); p.shot('songs-played')
+    p.sleep(6); at = p.mark(); job('stopped', 'back'); p.observe('silence', 10, show, until=r'^MUSIC silence', offset=at); print('over', time.strftime('%H:%M:%S')); job('closed', 'close')
+
+def everything(p):
+    # All of the job stands there while it is built: enemies asleep, cargo, a vehicle; one moved goes along; off, and all of it is gone.
+    import re
+    show = r'^(STRANDBOX|JOB|JOBCARGO|JOBVEHICLE|SPAWNREG) '
+    job = lambda what, *line, **k: p.command(what, 'puppet.job', ['edit', *line], k.pop('expect', r'^STRANDBOX '), capture=show, kind='native', **k)
+    p.ride('goto', *OUTDOORS)
+    job('a new draft', 'new', expect=r'^STRANDBOX new'); job('a checkpoint', 'put', 'checkpoint', '1175', '149', '250', expect=r'placed checkpoint')
+    job('three MULEs', 'put', 'mule', '1168', '149', '262', expect=r'placed mule'); job('three', 'set', 'count', '3')
+    job('cargo', 'put', 'resins', '1160', '149', '268', expect=r'placed resins'); job('a truck', 'put', 'truck', '1172', '149', '272', expect=r'placed truck')
+    at = p.mark(); p.pad('F6: out of the body', 'key F6 250', 'wait 2500', 'key E 1200', 'wait 1000', expect=r'^STRANDBOX flying', capture=show); job('nothing chosen', 'sel', 'none')
+    p.observe('the MULEs', 60, show, until=r'^SPAWNREG group .* mule ready in', offset=at); p.observe('the truck', 60, show, until=r'^JOBVEHICLE \S+ stands there', offset=at); p.observe('the cargo', 30, show, until=r'^JOBCARGO \S+ lies at', offset=at); p.sleep(4); p.shot('all-on')
+    ids = re.findall(r'^JOBCARGO (\S+) asked for', p.log()[at:], re.M); at = p.mark(); job('the cargo chosen', 'sel', ids[0]); job('and moved', 'moveto', '1158', '149', '258'); p.observe('it goes along', 30, show, until=r'^JOBCARGO \S+ lies at', offset=at); p.sleep(2); p.shot('all-moved')
+    job('nothing chosen', 'sel', 'none'); at = p.mark(); job('all away', 'set', 'shown', '0', expect=r'nothing is shown'); p.observe('the truck goes', 20, show, until=r'^JOBVEHICLE \S+ taken away', offset=at); p.sleep(4); p.shot('all-gone'); job('closed', 'close')
+
 def whole_job(which, name):
     """One of the catalogue's whole jobs, taken and placed by the buttons, played from the air and finished as a player would."""
     def step(p):
@@ -506,6 +559,9 @@ STEPS = [('start', 'native', 'F6: Strandbox opens and the camera leaves Sam', st
          ('chain', 'native', 'a group that waits for an area and for another group to be beaten, and 10 s more', chain),
          ('enough', 'native', 'others that come once one of two waves is beaten', enough),
          ('goals', 'native', 'enemies that have to be beaten and a minute to stay alive', goals),
+         ('everything', 'native', 'enemies, cargo and a vehicle stand there while he builds', everything),
+         ('songs', 'native', 'the songs, heard in the catalogue, placed, and played with the job', songs),
+         ('shown', 'native', 'a group to look at while he builds, and one of three that comes', shown),
          ('enemykill', 'native', 'placed enemies killed for their points', enemykill),
          *((f'whole-{n}', 'native', f'the whole job {n}, placed and played to its end', whole_job(i, n)) for i, n in ((0, 'delivery'), (1, 'race'), (3, 'capture'), (4, 'ambush'), (8, 'boss')))]
 def config(selected): return dict(puppet_probe=True, jobs=True, strandbox=True, virtual_pad=True, job_actions='boss', job_arena_bosses=True)

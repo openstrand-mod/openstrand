@@ -110,10 +110,11 @@ constexpr unsigned NearMin=20,NearMax=400,NearDefault=200;   // the ground is lo
 // Spawn (format 2): `count` of a spawn registry kind (spawnkinds.h: every boss and enemy, refused ones accepted in a
 // document and refused when they would run, with their reason) at a place, with a behaviour (hold, roam, toward: what the
 // kind takes) and a spread (the group's ring radius; a BT area's radius), through the registry (`spawn ... tag K`).
-enum class ActionKind : uint8_t { Message, Marker, Rain, BossTrap, Arena, Catcher, Alarm, MulesTo, Succeed, Fail, Stage, MuleTrap, Spawn };
+enum class ActionKind : uint8_t { Message, Marker, Rain, BossTrap, Arena, Catcher, Alarm, MulesTo, Succeed, Fail, Stage, MuleTrap, Spawn, Song };
+constexpr unsigned SongMax=999;   // Song: one of the game's own (music.h), 0 none any more
 const char* actionName(ActionKind);
 enum class Where : uint8_t { Self, Team, One };
-struct Action { ActionKind kind=ActionKind::Message;Where where=Where::Self;std::string text,boss,stage;Point at;unsigned seconds=0,replay=0,east=0,count=0;
+struct Action { ActionKind kind=ActionKind::Message;Where where=Where::Self;std::string text,boss,stage;Point at;unsigned seconds=0,replay=0,east=0,count=0,song=0;
                 std::string spawn;spawnkinds::Behaviour behaviour=spawnkinds::Behaviour::Roam;unsigned spread=0;   // spawn: the kind
                 trapopts::Options options;     // a spawn's options: only those not at their default
                 std::string object; };         // a spawn: the object it places (Job::objects), "" one not listed yet (adopt)
@@ -136,7 +137,7 @@ constexpr size_t MaxArenaTraps=2;
 inline unsigned arenaKey(unsigned trigger,const std::string& boss){return trigger*2+(boss=="whale"?1u:0u);}
 // also: more conditions; it fires once each of them, and `when`, has come true at some time in the run (once only). In a convoy
 // what any member did counts for all.
-struct Trigger { std::string id;When when;Who who=Who::First;bool once=true;unsigned every=0;std::vector<Action> actions;std::vector<When> also={}; };
+struct Trigger { std::string id;When when;Who who=Who::First;bool once=true;unsigned every=0;std::vector<Action> actions;std::vector<When> also={};bool pick=false; };   // pick: of what it places only one comes, another each time
 constexpr size_t AlsoMax=7;
 inline bool canWait(WhenKind k){return k==WhenKind::Enter||k==WhenKind::Checkpoint||k==WhenKind::StageStart||k==WhenKind::StageEnd||k==WhenKind::After||k==WhenKind::Cleared;}   // a condition of `also`, or beside it
 // Something the job places: `spawn` holds what (kind, count, place, behaviour, spread, options; its `where` and `object`
@@ -161,7 +162,7 @@ struct Job {
 // The document's checks: nullopt with `why` (one sentence naming the field) for anything outside the format: unknown fields
 // or kinds, wrong types, out of range, a reference to an id that does not exist, a rule or action this build cannot check
 // or run ("not checkable in this build", "needs the open-world spawner"), over the limits. A missing `id` is the local one.
-std::optional<Job> parse(const std::string& json,std::string* why=nullptr);
+std::optional<Job> parse(const std::string& json,std::string* why=nullptr,bool draft=false);   // draft: still being built, so it may have no goal yet and name what is gone
 // The canonical form: every field, keys in the documented order, no spaces; positions in quarter metres printed as the
 // shortest decimal ("1520", "210.5", "-880.25"); the line's points re-encoded as a DSR1 string named "Job".
 // parse(canonical(j)) gives j back and canonical is idempotent.
@@ -240,6 +241,10 @@ inline unsigned trapLifeTrigger(uint16_t a){return a>>10;}
 inline unsigned trapLifeMember(uint16_t a){return (a>>7)&7;}
 inline unsigned trapLifePercent(uint16_t a){return a&127;}
 constexpr uint64_t TrapLifeEveryMs=1000;   // a trap's life sent at most once a second
+// Trigger: the index in 9 bits (TriggersMax); above them, for a trigger that picks, which of its actions it was, from 1. Whoever sets it off picks.
+inline unsigned triggerOf(uint16_t a){return a&511;}
+inline unsigned pickOf(uint16_t a){return a>>9;}
+inline uint16_t triggerArg(unsigned t,unsigned picked){return uint16_t(t|picked<<9);}
 struct TeamEvent { uint64_t player=0;uint16_t seq=0;EventKind kind=EventKind::Started;uint16_t arg=0; };
 // Delivered: arg = stage << 10 | objective << 6 | cases; ObjectiveDone: stage << 4 | objective; Breach and Failed: the
 // restriction's index (Failed 0xffff: another reason); Trigger, Checkpoint, StageDone, AreaIn/Out: the index.
@@ -262,6 +267,7 @@ public:
     bool objectiveDone(unsigned stage,unsigned objective) const {return done_.count(objectiveArg(stage,objective))!=0;}
     std::optional<std::pair<uint16_t,uint64_t>> fired(unsigned trigger) const;   // once: the winner (lowest seq, then player)
     bool firedBy(unsigned trigger,uint64_t player) const;
+    unsigned picked(unsigned trigger) const {const auto i=picks_.find(trigger);return i==picks_.end()?0:i->second.second;}   // what the one who set it off picked
     unsigned points(uint64_t player) const {auto it=points_.find(player);return it==points_.end()?0:it->second;}
     unsigned pointsAll() const {unsigned n=0;for(auto& p:points_)n+=p.second;return n;}
     unsigned pointsBest() const {unsigned n=0;for(auto& p:points_)n=std::max(n,p.second);return n;}
@@ -274,7 +280,7 @@ public:
     size_t applied() const {return seen_.size();}
     void teamBreach(unsigned restriction){teamRules_.insert(restriction);}   // which breaches fail everyone
 private:
-    std::map<uint64_t,unsigned> late_;
+    std::map<uint64_t,unsigned> late_;std::map<unsigned,std::pair<std::pair<uint16_t,uint64_t>,unsigned>> picks_;
     std::set<std::pair<uint64_t,uint16_t>> seen_;std::set<uint64_t> members_,out_;std::map<uint64_t,unsigned> points_;
     std::map<unsigned,std::set<uint64_t>> reached_;unsigned stagesDone_=0;
     std::map<uint16_t,std::map<uint64_t,unsigned>> delivered_;std::set<uint16_t> done_;
@@ -329,7 +335,7 @@ constexpr unsigned StoryTrigger=0xffff;                 // a story start's Dispa
 // `percent` (member >= 0), or give the trap's copy back (despawn; cause: TrapCleared, TrapGone or TrapDespawned, for
 // the log).
 struct TrapSync { unsigned trigger=0;int member=-1;float percent=100;bool despawn=false;EventKind cause=EventKind::TrapGone; };
-struct Out { std::vector<Note> notes;std::vector<Dispatch> actions;std::vector<TeamEvent> send;std::vector<TrapSync> traps; };
+struct Out { std::vector<Note> notes;std::vector<Dispatch> actions;std::vector<TeamEvent> send;std::vector<TrapSync> traps;std::vector<unsigned> songs; };   // songs: what begins to play now in this game, 0 silence
 struct Breach { unsigned restriction=0;uint64_t ms=0;std::string why; };
 struct TrackPoint { uint64_t ms=0;Point at;bool vehicle=false,suspended=false,story=false; };
 constexpr uint64_t TrackEveryMs=2000;constexpr size_t TrackPointsMax=1024;
@@ -404,6 +410,8 @@ public:
     double progress() const {return progress_;}
     const std::vector<Breach>& breaches() const {return breaches_;}
     const std::vector<TrackPoint>& track() const {return track_;}
+    // Whether this action of the trigger is done: all of them, but of a trigger that picks only the one picked.
+    bool does(unsigned trigger,size_t action) const;
     std::vector<std::string> firedIds() const;
     // This trigger's spawn trap is over: beaten, or given back or taken away in some game of the convoy.
     bool trapOver(unsigned t) const {const auto i=trapSync_.find(t);return beaten_.count(t)||(i!=trapSync_.end()&&(i->second.gone||i->second.despawned||i->second.cleared));}

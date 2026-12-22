@@ -50,18 +50,36 @@ std::string facts(const Kind& k){
 const auto* x=spawnkinds::find(k.id);
     if(x){if(x->limit>1)v={"How many","Spread"};int ways=0;for(auto b:{spawnkinds::Behaviour::Roam,spawnkinds::Behaviour::Hold,spawnkinds::Behaviour::Toward})ways+=spawnkinds::allows(*x,b);if(ways>1)v.push_back("What it does");
         for(auto& q:Options)if(offered(q,k.id,{},spawnkinds::allows(*x,spawnkinds::Behaviour::Roam)?spawnkinds::Behaviour::Roam:spawnkinds::Behaviour::Hold))v.push_back(q.label);}
-    else if(k.shelf=="Structures"||k.shelf=="Vehicles")v={"Facing"};else if(k.shelf=="Weather")v={"Size"};else if(k.id=="patrol")v={"At the end of it"};else if(k.id=="message")v={"The words","Size"};else if(k.shelf=="The job"||k.shelf=="Compete")v={"Size"};
+    else if(k.shelf=="Structures"||k.shelf=="Vehicles")v={"Facing"};else if(k.shelf=="Weather")v={"Size"};else if(k.id=="patrol")v={"At the end of it"};else if(k.id=="message")v={"The words","Size"};else if(k.shelf=="Songs")v={"Which song","Size"};else if(k.shelf=="The job"||k.shelf=="Compete")v={"Size"};
     if(k.id!="patrol"&&k.id!="message"&&k.id!="start"&&k.id!="finish"&&k.id!="capture")v.push_back("Name");
     std::string s;for(auto& i:v)s+=(s.empty()?"":"|")+i;return s;}
 }
+namespace { std::vector<Song>& known(){static std::vector<Song> v;return v;} bool stale=false;
+std::string clock(unsigned s){char b[16];std::snprintf(b,sizeof b,"%u:%02u",s/60,s%60);return b;} }
+const std::vector<Song>& songs(){return known();}
+std::string songName(unsigned id){for(auto& s:known())if(s.id==id)return s.title+(s.artist.empty()?"":", "+s.artist);return "Song "+std::to_string(id);}
 const std::vector<overlay::Shelf>& shelves(){
-    static const std::vector<overlay::Shelf> v=[]{std::vector<overlay::Shelf> s{{"Begin with",Wand,Ice,0},{"The job",Flag,Ice,0},{"Compete",Capture,Amber,0},{"Cargo",Crate,Gold,0},{"Vehicles",Truck,Mint,0},{"Structures",Shelter,Clay,0},{"Weather",Rain,Sky,0},
+    static size_t with=size_t(-1);static std::vector<overlay::Shelf> v;
+    if(with==known().size()&&!stale)return v;
+    with=known().size();stale=false;v=[]{std::vector<overlay::Shelf> s{{"Begin with",Wand,Ice,0},{"The job",Flag,Ice,0},{"Compete",Capture,Amber,0},{"Cargo",Crate,Gold,0},{"Vehicles",Truck,Mint,0},{"Structures",Shelter,Clay,0},{"Weather",Rain,Sky,0},{"Songs",Note,Leaf,0},
         {"Enemies",Mule,Coral,0},{"BTs",Bt,Violet,0},{"War machines",Tank,Rose,0},{"Bosses",Titan,Blood,0}};
         for(auto& k:kinds())for(auto& x:s)x.count+=x.name==k.shelf;
+        s.erase(std::remove_if(s.begin(),s.end(),[](auto& x){return !x.count;}),s.end());
         return s;}();
     return v;}
-const std::vector<Kind>& kinds(){
-    static const std::vector<Kind> v=[]{
+namespace { std::vector<Kind>& table(); }
+const std::vector<Kind>& kinds(){return table();}
+bool songs(std::vector<Song> v){
+    auto same=[](const Song& a,const Song& b){return a.id==b.id&&a.title==b.title;};
+    if(v.size()==known().size()&&std::equal(v.begin(),v.end(),known().begin(),same))return false;
+    known()=std::move(v);stale=true;auto& k=table();
+    k.erase(std::remove_if(k.begin(),k.end(),[](const Kind& x){return x.shelf=="Songs";}),k.end());
+    auto after=k.begin();for(auto i=k.begin();i!=k.end();++i)if(i->shelf=="Weather")after=i+1;
+    std::vector<Kind> add;for(auto& s:known())add.push_back({"song:"+std::to_string(s.id),s.title,s.artist+(s.seconds?", "+clock(s.seconds):""),"",uint16_t(Note),Leaf,"Songs"});
+    k.insert(after,add.begin(),add.end());return true;}
+namespace {
+std::vector<Kind>& table(){
+    static std::vector<Kind> v=[]{
         std::vector<Kind> k{
             {"start:delivery","Delivery","Crates here, a delivery point there, and MULEs on the way.","",Delivery,Ice,"Begin with"},
             {"start:race","Race","Four checkpoints and two trikes to reach them with.","Compete",Speed,Ice,"Begin with"},
@@ -86,6 +104,7 @@ const std::vector<Kind>& kinds(){
         for(size_t i=0;i<k.size();++i)if(k[i].id=="mule"){k.insert(k.begin()+long(i),{"patrol","Patrol point","Choose an enemy, then place where it should walk.","",Route,Coral,"Enemies"});break;}
         return k;}();
     return v;}
+}
 const Kind* find(const std::string& id){for(auto& k:kinds())if(k.id==id)return &k;return nullptr;}
 std::vector<flyedit::Item> items(){std::vector<flyedit::Item> v;for(auto& k:kinds())v.push_back({k.id,k.name,k.shelf,k.text});return v;}
 namespace {
@@ -122,21 +141,22 @@ std::vector<Deed> deeds(const jobeditor::Editor& e,const std::vector<std::string
     for(auto& f:saved){if(f.rfind("draft-",0)!=0)continue;std::string n=f.substr(6);for(auto& c:n)if(c=='-')c=' ';if(!n.empty()&&n[0]>='a'&&n[0]<='z')n[0]=char(n[0]-32);add("do:open "+f,n,"A job you saved on this PC","",Route,Gold,"Open");}
     return v;}
 std::vector<flyedit::Item> deedItems(const std::vector<Deed>& d){std::vector<flyedit::Item> v;for(auto& x:d)v.push_back({x.id,x.card.name,flyedit::Hand::Share,x.card.text});return v;}
-std::string because(const jobs::Job& j,const std::string& trigger){
+std::string because(const jobs::Job& j,const std::string& trigger,unsigned picked){
     const jobs::Trigger* t=nullptr;for(auto& x:j.triggers)if(x.id==trigger)t=&x;
     if(!t)return {};
     std::string what;int wait=0;using A=jobs::ActionKind;using W=jobs::WhenKind;
-    for(auto& a:t->actions){std::string one;
+    for(auto& a:t->actions){std::string one;if(picked&&a.kind==A::Spawn&&picked!=unsigned(&a-t->actions.data())+1)continue;
         if(a.kind==A::Spawn){const auto* k=find(a.spawn);std::string name=k?k->name:a.spawn;for(auto& o:j.objects)if(o.id==a.object&&!o.name.empty())name=o.name;
             one=(a.count>1?std::to_string(a.count)+" ":"")+name;wait=std::max(wait,a.options.number("wait",0));}
-        else if(a.kind==A::Message)one="A message";else if(a.kind==A::Rain)one="Timefall";else if(a.kind==A::Succeed)one="The job is done";else if(a.kind==A::Fail)one="The job is lost";else if(a.kind==A::Stage)one="Another stage";else one="A trap";
+        else if(a.kind==A::Message)one="A message";else if(a.kind==A::Rain)one="Timefall";else if(a.kind==A::Song)one=a.song?songName(a.song):"Silence";else if(a.kind==A::Succeed)one="The job is done";else if(a.kind==A::Fail)one="The job is lost";else if(a.kind==A::Stage)one="Another stage";else one="A trap";
         what+=(what.empty()?"":", ")+one;}
     if(what.empty())return {};
+    if(picked)what="This time "+what;
     if(wait)what+=", in "+std::to_string(wait)+" s";
     auto why=[&](const jobs::When& w)->std::string{switch(w.kind){
         case W::Near:return "you are near";case W::Enter:return "someone is in the area";case W::Leave:return "someone left the area";
         case W::Checkpoint:for(size_t i=0;i<j.checkpoints.size();++i)if(j.checkpoints[i].id==w.ref)return "checkpoint "+std::to_string(i+1)+" is reached";return "a checkpoint is reached";
-        case W::Cleared:return w.beaten?std::to_string(w.beaten)+(w.beaten==1?" of the others is beaten":" of the others are beaten"):"the others are beaten";case W::After:return std::to_string(w.seconds)+" s are over";case W::StageStart:return "a stage began";case W::StageEnd:return "a stage is done";
+        case W::Cleared:return w.beaten?std::to_string(w.beaten)+(w.beaten==1?" of the others is beaten":" of the others are beaten"):"the others are beaten";case W::After:return std::to_string(w.seconds)+" s are over";case W::StageStart:return !j.stages.empty()&&w.ref==j.stages[0].id?"the job begins":"a stage began";case W::StageEnd:return "a stage is done";
         case W::Down:return "someone is down";case W::Caught:return "someone is caught";case W::CasesBelow:return "cargo was lost";}return {};};
     return what+": "+(t->also.empty()?why(t->when):"all of it has happened");}
 std::vector<std::string> ideas(const jobeditor::Editor& e,Words of){
@@ -213,7 +233,13 @@ std::vector<Setting> settings(const jobeditor::Editor& e){
         r.number("Players","players",int(j.teamMax),1,32,"","How many can play it together.",1);
         r.toggle("Vehicles","vehicles",!rule(jobs::Rule::NoVehicles),"Off: on foot only.");r.toggle("Dying is allowed","deaths",!rule(jobs::Rule::NoDeath),"Off: who dies is out.");r.toggle("Fast travel","travel",!rule(jobs::Rule::NoFastTravel),"Off: no jumping there with Fragile.");
         if(e.managed()&&!p){int m=0;for(auto& o:j.stages[0].objectives)if(o.kind==jobs::ObjectiveKind::Survive)m=int(o.seconds/60);r.number("Stay alive for","survive",m,0,60," min","The job is done only after this long.",m>=10?5:1);if(!m)r.v.back().look.value="Off";}
+        if(!known().empty()||scenejob::songAt(j,"")){const unsigned now=scenejob::songAt(j,"");std::vector<std::pair<std::string,std::string>> v{{"0","None"}};for(auto& x:known())v.push_back({std::to_string(x.id),x.title});
+            r.choice("Song at the start","song",std::to_string(now),v,now?songName(now)+". Everyone hears it as the job begins.":"One of the game's own songs, for everyone as the job begins.",now>0);}
         r.toggle("Unhurt while you try it","unhurt",e.dryUnhurt(),"Only when you try it from here. For the others, and for you once it is published, everything hurts.");
+        // Everything as it will be: only where something would come that is not there already.
+        {const auto shown=e.shownNow();unsigned all=0;for(auto& o:j.objects)all+=(!o.fixed()&&!jobs::spawnBoss(o.spawn))||!o.cargo.empty()||!o.vehicle.empty();
+         if(all||!shown.empty()){r.toggle("Show it as it will be","shown",e.showsAll()||!shown.empty(),"Enemies stand there asleep while you build, cargo and vehicles too. Bosses, BTs and guns come only when it is played.");
+            if(!e.showsAll()&&!shown.empty()){r.v.back().look.label="Shown now";r.v.back().look.value=std::to_string(shown.size())+(shown.size()==1?" group":" groups");r.v.back().help="Off takes away what you had shown.";}}}
         // What there is room for.
         const unsigned c=jobs::ownCargo(j),v=jobs::vehiclesOf(j),w=jobs::weatherOf(j);unsigned groups=0,bodies=0;for(auto& o:j.objects)if(!o.fixed()){++groups;bodies+=std::max(1u,o.spawn.count);}
         // People and MULEs share the game's 288 places for weapons and 256 for actors: what does not fit waits until others are gone.
@@ -228,11 +254,17 @@ std::vector<Setting> settings(const jobeditor::Editor& e){
     auto size=[&](const char* label,int lo,int hi,const char* help){if(o->corners.empty())r.number(label,"size",int(std::lround(o->radius)),lo,hi," m",help);};
     auto facing=[&](const char* help){const int y=int(std::lround(o->yaw))%360;r.number("Facing","yaw",y,0,345,"\xc2\xb0",help,15);
         r.v.back().less="set yaw "+std::to_string((y+345)%360);r.v.back().more="set yaw "+std::to_string((y+15)%360);};
+    // The songs by their artist, one after the other, none before the first.
+    auto song=[&](const std::string& source,const char* help){const unsigned now=scenejob::songAt(j,source);if(known().empty()&&!now)return;
+        std::vector<std::pair<std::string,std::string>> v{{"0","None"}};for(auto& x:known())v.push_back({std::to_string(x.id),x.title});
+        bool listed=!now;for(auto& x:known())listed|=x.id==now;if(!listed)v.push_back({std::to_string(now),songName(now)});
+        r.choice("Song","song",std::to_string(now),v,now?songName(now)+". "+help:help,now>0);};
     switch(o->kind){
     case K::Start:size("Size",2,50,"How near everyone has to stand to begin.");break;
     case K::Finish:size("Size",2,50,"How near the cargo has to come.");break;
-    case K::Checkpoint:size("Size",2,50,"How near counts as reached.");break;
-    case K::Area:size("Size",2,500,"From its middle to its edge.");r.toggle("Capture zone","capture",o->asset=="capture","Whoever holds it alone scores a point a second.");break;
+    case K::Checkpoint:size("Size",2,50,"How near counts as reached.");song(o->id,"It begins for each player who reaches this checkpoint.");break;
+    case K::Area:{const bool tune=scenejob::songAt(j,o->id)>0;const char* begins="It begins for each player who walks in.";if(tune)song(o->id,begins);   // what it is there for comes first
+        size("Size",2,500,"From its middle to its edge.");r.toggle("Capture zone","capture",o->asset=="capture","Whoever holds it alone scores a point a second.");if(!tune)song(o->id,begins);break;}
     case K::Weather:size("Size",int(skykinds::RadiusMin),int(skykinds::RadiusMax),"How far it reaches.");break;
     case K::Structure:facing("Which way it stands. The line on the ground shows its front.");break;
     case K::Vehicle:facing("Which way it is parked.");break;
@@ -249,6 +281,10 @@ std::vector<Setting> settings(const jobeditor::Editor& e){
         const jobs::Object* x=nullptr;for(auto& y:j.objects)if(y.id==o->id)x=&y;
         if(!x)break;
         const auto& has=x->spawn.options;
+        if(!jobs::spawnBoss(x->spawn))r.toggle("Show it now","shown",e.shownNow().count(o->id)>0,"They stand there while you build, asleep. Nobody else sees them.",e.shownNow().count(o->id)>0);
+        {const unsigned n=scenejob::picks(j,o->id);unsigned chosen=0;for(auto& id:e.selected())for(auto& y:j.objects)chosen+=y.id==id&&!y.fixed();
+         if(n)r.toggle("Only one of "+std::to_string(n)+" comes","pick",true,"Another each time it is played. Off: they all come.",true);
+         else if(chosen>1&&chosen<=jobs::ActionsMax)r.toggle("Only one of these comes","pick",false,"Of the "+std::to_string(chosen)+" chosen, another each time it is played.");}
         if(e.managed()&&!jobs::pointsOf(j)){const bool must=scenejob::goals(j).count(o->id)>0;r.toggle("Has to be beaten","goal",must,"The job is done only once they are beaten.",must);}
         {unsigned of=0;const unsigned n=scenejob::after(j,o->id,&of);
          if(of>1)r.choice("Comes once","enough",std::to_string(n),[&]{std::vector<std::pair<std::string,std::string>> v{{"0","All are beaten"}};if(of>2)v.push_back({std::to_string((of+1)/2),std::to_string((of+1)/2)+" are beaten"});v.push_back({"1","One is beaten"});if(n&&n!=1&&n!=(of+1)/2)v.push_back({std::to_string(n),std::to_string(n)+" are beaten"});return v;}(),"Of the "+std::to_string(of)+" that come before it.",n>0);}
@@ -289,8 +325,8 @@ overlay::Scene Painter::paint(const View& v){
     for(auto& o:things){
         const bool on=std::find(chosen.begin(),chosen.end(),o.id)!=chosen.end(),aimed=v.aim.thing==o.id;const auto p=at(o.at);
         const auto* k=find(!o.asset.empty()?o.asset:o.kind==K::Start?"start":o.kind==K::Finish?"finish":o.kind==K::Checkpoint?"checkpoint":o.kind==K::Patrol?"patrol":"area");
-        const std::string message=o.kind==K::Area?scenejob::messageOf(d,o.id):std::string();
-        uint32_t c=k?k->tint:White;const uint16_t icon=!message.empty()?uint16_t(Message):k?k->icon:uint16_t(Blank);if(o.kind==K::Start||o.kind==K::Finish)c=Leaf;
+        const std::string message=o.kind==K::Area?scenejob::messageOf(d,o.id):std::string();const unsigned song=o.kind==K::Area||o.kind==K::Checkpoint?scenejob::songAt(d,o.id):0;
+        uint32_t c=k?k->tint:White;if(song&&o.kind==K::Area&&message.empty()&&o.asset.empty())c=Leaf;const uint16_t icon=!message.empty()?uint16_t(Message):song&&o.kind==K::Area&&o.asset.empty()?uint16_t(Note):k?k->icon:uint16_t(Blank);if(o.kind==K::Start||o.kind==K::Finish)c=Leaf;
         const uint32_t edge=on?Chosen:c;const float w=on||aimed?4.f:2.5f;
         if(o.corners.empty()){
             const bool zone=o.kind==K::Area||o.kind==K::Weather;const double r=o.kind==K::Patrol?1.2:o.kind==K::Cargo?1.2:std::max(o.kind==K::Enemy?3.0:1.5,double(o.radius));
@@ -305,8 +341,10 @@ overlay::Scene Painter::paint(const View& v){
         overlay::Label l;l.at={p[0],p[1],p[2]+tall};l.color=edge;l.icon=icon;l.weight=on||aimed?2:o.kind==K::Patrol?0:1;
         l.text=!message.empty()?"\""+message+"\"":o.kind==K::Patrol?o.id.substr(o.id.find('.')+1):!o.name.empty()?o.name:k?k->name:o.asset;
         if(o.kind==K::Checkpoint&&o.name.rfind("CP ",0)==0)l.text="Checkpoint "+std::to_string(cp);
+        if(song&&o.kind==K::Area&&o.asset.empty()&&message.empty()&&o.name.empty())l.text=songName(song);
         if(o.count>1)l.text+=" x"+std::to_string(o.count);
         const double away=std::hypot(p[0]-v.eye[0],p[1]-v.eye[1],p[2]-v.eye[2]);if(l.weight==2||away>150)l.sub=trim(away)+" m";
+        if(song&&l.text!=songName(song))l.sub+=(l.sub.empty()?"":"  ")+std::string("\xe2\x99\xaa ")+songName(song);
         s.labels.push_back(l);
         if(o.kind==K::Start||o.kind==K::Checkpoint)way.points.push_back({p[0],p[1],p[2]+0.6});
         if(o.kind==K::Finish)way.points.push_back({p[0],p[1],p[2]+0.6});}
@@ -327,7 +365,7 @@ overlay::Scene Painter::paint(const View& v){
         const auto p=at(v.aim.at);
         if(whole(held->id)){const double h=v.heading*3.14159265358979/180;for(auto& part:parts(held->id)){const auto* k=find(part.what);if(!k)continue;
             overlay::Label l;l.at={p[0]+part.ahead*std::sin(h)+part.aside*std::cos(h),p[1]+part.ahead*std::cos(h)-part.aside*std::sin(h),p[2]+1};l.icon=k->icon;l.color=k->tint;l.text=k->name;l.weight=0;s.labels.push_back(l);overlay::Ring g;g.at=l.at;g.at[2]-=1;g.radius=2.5;g.color=(k->tint&0xffffff)|0x90000000;s.rings.push_back(g);}}
-        else{double r=2;if(auto* b=buildkinds::find(held->id))r=b->radius;else if(auto* c=vehiclekinds::find(held->id))r=c->radius;else if(held->id=="capture")r=20;else if(held->id=="area")r=30;else if(held->id=="message"||held->id=="checkpoint"||held->id=="finish"||held->id=="start")r=10;else if(skykinds::find(held->id))r=skykinds::RadiusDefault;else if(auto* x=spawnkinds::find(held->id))r=std::max(3.0,x->spread);
+        else{double r=2;if(auto* b=buildkinds::find(held->id))r=b->radius;else if(auto* c=vehiclekinds::find(held->id))r=c->radius;else if(held->id=="capture")r=20;else if(held->id=="area")r=30;else if(held->shelf=="Songs")r=25;else if(held->id=="message"||held->id=="checkpoint"||held->id=="finish"||held->id=="start")r=10;else if(skykinds::find(held->id))r=skykinds::RadiusDefault;else if(auto* x=spawnkinds::find(held->id))r=std::max(3.0,x->spread);
             overlay::Ring g;g.at=p;g.radius=float(r);g.color=(held->tint&0xffffff)|0xa0000000;g.width=2;s.rings.push_back(g);}}
     for(auto i=rims_.begin();i!=rims_.end();)i=alive.count(i->first)?std::next(i):rims_.erase(i);
     // The job, and whether it can be played.

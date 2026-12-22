@@ -3,6 +3,7 @@
 #include "catchfeed.h"
 #include "body.h"
 #include "environment.h"
+#include "commands.h"
 #include "groupreplay.h"
 #include "hotload_host.h"
 #include "lostcargo.h"
@@ -138,6 +139,7 @@ namespace mod_runtime {
     // Before the provider's read.
     constexpr TickRow TickFirst[]={
         TICK_ROW(tickCutvote,Game,tickCutvote(now)),
+        TICK_ROW(tickFlow,Game,tickFlow(now)),   // after it: the scene it read, and the vote's rule
         TICK_ROW(tickTimers,Game,tickTimers(now)),
         TICK_ROW(tickCutFollow,Game,tickCutFollow(now)),
         TICK_ROW(tickSteps,Game,tickSteps(now)),
@@ -195,7 +197,7 @@ namespace mod_runtime {
         TICK_ROW(tickReplayWatch,Game,tickReplayWatch(now)),
         TICK_ROW(tickPlayerColours,Always,tickPlayerColours()),TICK_ROW(tickServerFailures,Always,tickServerFailures(now)),
         Stage("chat"),TICK_ROW(tickChat,Game,tickChat(now)),TICK_ROW(tickQuickChat,Game,tickQuickChat(now)),
-        Stage("spectate"),TICK_ROW(tickSpectate,Game,tickSpectate(now)),TICK_ROW(tickFlycam,Game,tickFlycam(now)),TICK_ROW(tickStageSet,Game,tickStageSet(now)),TICK_ROW(tickJobCargo,Game,tickJobCargo(now)),TICK_ROW(tickJobVehicles,Game,tickJobVehicles(now)),TICK_ROW(tickJobSky,Game,tickJobSky(now)),TICK_ROW(tickJobBack,Game,tickJobBack(now)),TICK_ROW(tickFinder,Game,tickFinder(now)),TICK_ROW(tickCards,Game,tickCards(now)),
+        Stage("spectate"),TICK_ROW(tickSpectate,Game,tickSpectate(now)),TICK_ROW(tickFlycam,Game,tickFlycam(now)),TICK_ROW(tickStageSet,Game,tickStageSet(now)),TICK_ROW(tickSky,Game,tickSky(now)),TICK_ROW(tickJobCargo,Game,tickJobCargo(now)),TICK_ROW(tickJobVehicles,Game,tickJobVehicles(now)),TICK_ROW(tickJobSky,Game,tickJobSky(now)),TICK_ROW(tickJobBack,Game,tickJobBack(now)),TICK_ROW(tickFinder,Game,tickFinder(now)),TICK_ROW(tickCards,Game,tickCards(now)),
         Stage("notices"),TICK_ROW(tickNotices,Game,tickNotices(now)),
         Stage("help"),TICK_ROW(tickHelp,Game,tickHelp(now)),
         Stage("enemies"),
@@ -409,6 +411,7 @@ namespace mod_runtime {
             runFeature("environment",[&]{
             if(environmentReader&&commandWaiting(environmentCommand)) {
                 auto command=takeCommand(environmentCommand,"environment");
+                if(auto l=mod::commands::arguments(command,"sky",mod::runStamp())){environmentLine(*l);return;}   // `sky music list|play ID|stop`
                 if(!mod::environment::readCommand(command,mod::runStamp())){note("ENVIRONMENT ignored command for another process or malformed command\n");return;}
                 std::array<double,3> position{cache.local.position[0],cache.local.position[2],cache.local.position[1]};
                 if(!cache.available)position.fill(std::nan("")); // no stale porter position for a weather query in menus
