@@ -18,6 +18,7 @@ struct Label { Vec3 at;std::string text;uint32_t color=0xffffffff; };
 struct Scene {
     std::vector<Ring> rings;std::vector<Line> lines;std::vector<Label> labels;
     std::string title,action,say;                           // the draft's name; what the main button does now; a message
+    bool good=false;                                         // the message says that it was done, not why not
     bool ready=false;                                       // the main button does something
     std::vector<std::string> categories;size_t category=0;  // the shelves of things, and the open one
     std::string before,item,after;                          // the things in the hand: the one before, this one, the next

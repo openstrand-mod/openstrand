@@ -1558,7 +1558,7 @@ struct Runtime final {
     // locked. flyReturn: on the way back to him (or to the job's start, to play it), until the ground there is loaded.
     enum class FlyReturn : uint8_t {No,ToSam,Play};
     bool flyEditing=false,flyWanted=false,flyLocked=false,flyPadUsed=false,flyPlay=false;FlyReturn flyReturn=FlyReturn::No;uint64_t flyReturnFrom=0,flySettleMs=0,flySayUntil=0;
-    std::optional<mod::flycam::View> flyResume;std::unique_ptr<mod::flyedit::Hand> flyHand;mod::flyedit::Aim flyAim;std::string flySay;mod::dialog::Lock flyLock;
+    std::optional<mod::flycam::View> flyResume;std::unique_ptr<mod::flyedit::Hand> flyHand;mod::flyedit::Aim flyAim;std::string flySay;bool flyGood=false;mod::dialog::Lock flyLock;
     // A job's structures in this game (stageset.h): the draft's while it is edited, else the loaded job's.
     mod::stageset::Set stageSet;uint64_t stageAt=0,stagePorter=0;std::vector<mod::stageset::Want> stageWants;bool stageNoted=false;void tickStageSet(uint64_t now);
     // A run's own cargo (cargoset.h), and where its pieces are for the runner.

@@ -303,11 +303,11 @@ bool flycamAllowed(Runtime& r){return r.inWorldNow()&&!(r.cache.local.flags&(ds:
         auto out=flyHand->step(b,flyAim,seen,now);
         for(auto& l:out.lines){const auto r=editor->apply(l,{},now);
             if(l.rfind("moveto",0)!=0)note(("STRANDBOX "+routeJson(l)+": "+routeJson(r.line)+"\n").c_str());
-            if(!r.ok||l=="del"||l=="undo"||l.rfind("link",0)==0){flySay=r.line;flySayUntil=now+4000;}}
-        if(!out.say.empty()){flySay=out.say;flySayUntil=now+4000;}
+            if(!r.ok||l=="del"||l=="undo"||l.rfind("link",0)==0){flySay=r.line;flyGood=r.ok;flySayUntil=now+4000;}}
+        if(!out.say.empty()){flyGood=false;flySay=out.say;flySayUntil=now+4000;}
         if(out.leave==mod::flyedit::Leave::ToSam)flyBack(FlyReturn::ToSam);
         if(out.leave==mod::flyedit::Leave::Play){
-            if(!editor->valid()){flySay="Not ready to play: "+(editor->errors().empty()?std::string("nothing to do yet"):editor->errors().front());flySayUntil=now+6000;}
+            if(!editor->valid()){flyGood=false;flySay="Not ready to play: "+(editor->errors().empty()?std::string("nothing to do yet"):editor->errors().front());flySayUntil=now+6000;}
             else flyBack(FlyReturn::Play);}
     }
     void Runtime::flyCamera(const mod::puppet::Transform& t){
@@ -346,7 +346,7 @@ bool flycamAllowed(Runtime& r){return r.inWorldNow()&&!(r.cache.local.flags&(ds:
         s->title=editor->draft().name;
         if(flyReturn!=FlyReturn::No)s->action=flyReturn==FlyReturn::Play?"Going to the start of the job...":"Back to Sam...";
         else{const auto h=flyHand->hints(flyAim,seen,flyPadUsed);s->action=h.action;s->ready=h.ready;s->before=h.before;s->item=h.item;s->after=h.after;s->keys=h.keys;s->categories=h.categories;s->category=h.category;}
-        if(!flySay.empty()&&mod::nowMs()<flySayUntil)s->say=flySay;
+        if(!flySay.empty()&&mod::nowMs()<flySayUntil){s->say=flySay;s->good=flyGood;}
         mod::overlay::publish(std::move(s));
         if(!flyOverlayNoted&&(mod::overlay::drawing()||!mod::overlay::trouble().empty())){flyOverlayNoted=true;
             note(("OVERLAY "+(mod::overlay::trouble().empty()?std::string("drawing"):"not drawing: "+mod::overlay::trouble())+"\n").c_str());}
