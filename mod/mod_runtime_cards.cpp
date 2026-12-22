@@ -11,7 +11,7 @@ bool Runtime::placesPaint(mod::overlay::Scene& scene){
     if(!run||(run->state()!=St::Running&&run->state()!=St::Ready)){arenaCamera=0;arenaPainter.reset();return false;}
     placesLook();if(!arenaCamera)return false;
     if(!arenaPainter)arenaPainter=std::make_unique<mod::arena::Painter>([this](double x,double y,double z){const auto g=groundUnder(x,y,z);return g.found&&std::fabs(g.z-z)<60?double(g.z):z;});
-    mod::arena::Facts f;f.job=&run->job();f.ready=run->state()==St::Ready;f.zones=run->zones();f.next=run->target();f.eye=arenaEye;
+    mod::arena::Facts f;f.job=&run->job();f.ready=run->state()==St::Ready;f.zones=run->zones();f.next=run->target();f.then=run->afterNext();f.eye=arenaEye;
     if(f.next){for(auto& c:f.job->checkpoints)if(mod::route::ground(c.at,f.next->second)<1)f.nextRadius=c.radius;if(f.job->finish&&mod::route::ground(f.job->finish->at,f.next->second)<1)f.nextRadius=f.job->finish->radius;}
     return arenaPainter->paint(f,scene);
 }
@@ -54,7 +54,7 @@ bool Runtime::rivalPaint(mod::overlay::Scene& scene){
 void Runtime::tickCards(uint64_t now){
     if(flyEditing){cardsKey="editor";arenaCamera=0;return;}                       // the editor has the picture (flyDraw)
     if(now<cardsAt+100)return;
-    cardsAt=now;rivalTick(now);
+    cardsAt=now;rivalTick(now);if(jobGlue)jobGlue->drawn(config.overlay&&mod::overlay::drawing());
     auto scene=std::make_shared<mod::overlay::Scene>();std::string key;
     const bool world=inWorldNow();
     if(config.overlay&&!world&&sampler&&now>=cardsTitleAt+200){     // the title menu itself: not its lists or questions
@@ -91,6 +91,11 @@ void Runtime::tickCards(uint64_t now){
             if(rivalBest){f.best=rivalBest->ms;f.bestName=rivalBest->name;f.bestMine=rivalBest->mine;}
             f.gap=rivalSaid;f.ahead=rivalAhead;f.reason=run->reason();f.verdict=jobGlue->verdictText();
             scene->run=mod::cards::run(f);scene->play=true;const auto& r=scene->run;key="run|"+r.clock+"|"+r.under+"|"+r.step+"|"+r.sub+"|"+r.place+"|"+std::to_string(r.done)+"|"+r.gap+"|"+r.big+"|"+r.small;}}
+    // Three, two, one: until the start and a moment past it.
+    if(const auto* run=config.overlay&&world&&!inEvent&&!pauseOnlyNow&&jobGlue?jobGlue->runner():nullptr){
+        const uint64_t go=jobGlue->goAt();const double at=mod::overlay::clock();
+        if(run->state()==mod::jobs::State::Held&&go>now)scene->go=at+double(go-now)/1000;else if(run->state()==mod::jobs::State::Running&&run->elapsed()<1500&&run->together())scene->go=at-double(run->elapsed())/1000;
+        if(scene->go>0){scene->play=true;key+=(key.empty()?"go|":"+go|")+std::to_string(now/100);}}
     if(config.overlay&&finder&&world&&!inEvent&&!pauseOnlyNow){   // the finder, or what its key does now
         const auto run=finderRun(now);scene->play=true;scene->catalogue=finder->catalogue(run,gameArea,now);if(!scene->catalogue.open)scene->hint=finder->hint(run,now);
         if(scene->catalogue.open||scene->hint.on)key+=(key.empty()?"find|":"+find|")+std::to_string(now/100);}

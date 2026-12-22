@@ -231,6 +231,21 @@ Value Jobs::board(const Policy& p,const std::string& id,const std::string& diges
         break;}
     return out;
 }
+Value Jobs::today(const Policy& p,int64_t seconds) const {
+    const int64_t day=seconds/86400,from=day*86400*1000;const Entry* pick=nullptr;uint32_t of=0;bool settled=false;
+    for(const auto& [id,e]:entries_){if(e.removed||e.versions.empty())continue;
+        const bool before=e.versions.front().when<from;const std::string of_=std::to_string(day)+":"+id;const uint32_t h=mod::route::crc32(reinterpret_cast<const uint8_t*>(of_.data()),of_.size());   // one published today does not take the day over
+        if(!pick||(before&&!settled)||(before==settled&&h<of)){pick=&e;of=h;settled=before;}}
+    if(!pick)return Value();
+    const auto& doc=pick->versions.back().doc;const auto rule=pointsRule(doc.value);const bool points=!rule.isNull();
+    struct Row { std::string name;int64_t score=0,when=0; };std::map<std::string,Row> rows;
+    auto take=[&](const std::string& account,const std::string& name,int64_t score,int64_t when){auto& r=rows[account];if(!r.when||(points?score>r.score:score<r.score))r={name,score,when};};
+    if(points){if(const auto m=matches_.find(key(pick->id,doc.digest));m!=matches_.end())for(const auto& x:m->second)if(x.when>=from)for(const auto& q:x.players)if(p.preset!="public"||q.verified)take(q.account,q.name,q.points,x.when);}
+    else for(const auto& [id,r]:runs_)if(r.job==pick->id&&r.digest==doc.digest&&r.done&&r.outcome=="finished"&&r.verdict!="refused"&&r.when>=from&&ranked(p,r))take(r.account,r.name,r.ms,r.when);
+    std::vector<Row> l;for(auto& x:rows)l.push_back(x.second);std::sort(l.begin(),l.end(),[&](const Row& a,const Row& b){return a.score!=b.score?points?a.score>b.score:a.score<b.score:a.when<b.when;});
+    auto out=Value::object(),board=Value::array();out.set("id",pick->id);out.set("left",std::max<int64_t>(0,(day+1)*86400-seconds));out.set("players",int64_t(l.size()));
+    if(p.jobBoard=="on")for(const auto& r:l){if(board.items().size()>=3)break;auto v=Value::object();v.set("name",r.name);v.set(points?"points":"ms",r.score);board.push(v);}
+    out.set("board",board);return out;}
 Value Jobs::listingLocked(const Policy& p,const std::string& query,bool geometry) const {
     auto q=queryFields(query);for(const auto& f:q)if(f.first!="sort"&&f.first!="x"&&f.first!="z"&&f.first!="mode"&&f.first!="search")fail(400,"unknown list query field");
     const std::string sort=q.count("sort")?q["sort"]:"new",mode=q["mode"],search=q["search"];
@@ -257,7 +272,8 @@ Value Jobs::listingLocked(const Policy& p,const std::string& query,bool geometry
         list.push(row);}
     out.set("jobs",list);
     if(auto builds=rooms_.listing(int64_t(std::time(nullptr))*1000);!builds.items().empty())out.set("builds",builds);
-    if(p.openPlay=="on"){auto asking=Value::array();const int64_t now=int64_t(std::time(nullptr));
+    if(p.openPlay=="on"){if(auto t=today(p,int64_t(std::time(nullptr)));t.isObject())out.set("today",t);
+        auto asking=Value::array();const int64_t now=int64_t(std::time(nullptr));
         // The drafts tried with others: their own list, so that a game that does not know them never offers one.
         auto trials=Value::array();
         for(const auto& [account,t]:trials_){if(now-t.at/1000>TrialSeconds)continue;const auto& d=t.doc.value;auto row=Value::object();

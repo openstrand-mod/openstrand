@@ -979,7 +979,7 @@ void Runner::feed(const Sample& s,Out& out){
 #endif
     if(state_==State::Ready&&leftStart&&!job_.start.countdown&&s.inWorld){start(s,s.ms,out);running(s,out);return;}
     if(ready){
-        if(state_!=State::Ready)out.notes.push_back({"At the start of "+job_.name+". "+(job_.start.countdown?"Start it (the countdown) when the convoy is here.":"Go when ready."),false});
+        if(state_!=State::Ready)out.notes.push_back({"At the start of "+job_.name+". "+(job_.start.countdown?"Start it when everyone is here.":"Go when ready."),false});
         state_=State::Ready;ready_=s;return;}
     if(state_==State::Ready&&!zone&&job_.start.countdown)out.notes.push_back({job_.name+" starts with the countdown: go back to the start.",false});
     if(zone&&!enough&&state_!=State::Loaded)out.notes.push_back({"Carry at least "+std::to_string(job_.start.cases)+" cases to start "+job_.name+".",false});
@@ -1536,6 +1536,15 @@ bool Runner::does(unsigned t,size_t action) const {
     const unsigned p=std::max(convoy_.picked(t),racing(mode_)?field_.picked(t):0u);return p==action+1;}
 std::vector<std::string> Runner::firedIds() const {
     std::vector<std::string> v;for(unsigned t=0;t<job_.triggers.size();++t)if(convoy_.firedBy(t,self_)||(mode_==Mode::Coop&&convoy_.fired(t)))v.push_back(job_.triggers[t].id);return v;}
+std::optional<std::pair<Point,unsigned>> Runner::afterNext() const {
+    if(state_!=State::Running||stage_>=job_.stages.size())return std::nullopt;
+    bool next=false;
+    for(size_t k=stage_;k<job_.stages.size();++k)for(unsigned oi=0;oi<job_.stages[k].objectives.size();++oi){const Objective& o=job_.stages[k].objectives[oi];
+        if(k==stage_&&objectiveDone(stage_,oi))continue;
+        if(o.kind==ObjectiveKind::Reach){for(auto& id:o.checkpoints)for(unsigned c=0;c<job_.checkpoints.size();++c)if(job_.checkpoints[c].id==id&&!has(c)){if(next)return std::make_pair(job_.checkpoints[c].at,job_.checkpoints[c].radius);next=true;}}
+        else if(next&&o.kind==ObjectiveKind::Deliver&&o.to=="finish"&&job_.finish)return std::make_pair(job_.finish->at,job_.finish->radius);
+        else return std::nullopt;}
+    return std::nullopt;}
 std::optional<std::pair<std::string,Point>> Runner::target() const {
     if(state_==State::Loaded||state_==State::Ready||state_==State::Held){if(job_.start.anywhere)return std::nullopt;return std::make_pair(std::string("Start"),job_.start.at);}
     if(state_!=State::Running||stage_>=job_.stages.size())return std::nullopt;
@@ -1571,7 +1580,7 @@ std::optional<std::pair<std::string,Point>> Runner::target() const {
 std::string Runner::objectiveLine(const Point& here) const {
     auto t=target();
     if(state_==State::Suspended)return arena_.trigger==StoryTrigger&&arena_.step==1?std::string("To the private room..."):arena_.trigger==StoryTrigger?std::string("Beat the boss."):std::string("Trap: beat the boss.");
-    if(job_.start.anywhere&&(state_==State::Loaded||state_==State::Ready))return "Start it when ready (the countdown)";
+    if(job_.start.anywhere&&(state_==State::Loaded||state_==State::Ready))return "Start it when ready";
     if(job_.start.anywhere&&state_==State::Held)return "Starting together...";
     if(story_&&state_==State::Running&&!storyDone_&&stage_==0)return "Complete "+story_->name;
     if(const auto* p=!t&&state_==State::Running?pointsOf(job_,stage_):nullptr)return std::to_string(racing(mode_)?pointsMine():convoy_.pointsAll())+" of "+std::to_string(p->cases)+" points";

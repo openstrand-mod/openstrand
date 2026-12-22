@@ -25,6 +25,11 @@ int main(){
     auto h=f.hint(r,t);CHECK(h.on&&h.ask&&h.text=="Bea wants to play Hill");a=f.press(r,t);CHECK(a.line=="fetch aaaaaaaaaaa1 race"&&f.takeGoWhenLoaded()&&!f.takeGoWhenLoaded());
     CHECK(!f.hint(r,t+AskMs).on);{Finder e(7,"F11");e.jobs({job("aaaaaaaaaaa1","Hill","0000000a00000000",{"race","coop"},true,"message",2)});e.asking({{UINT64_MAX,"OpenStrand","race",0xa,2,true}},t);auto n=e.hint(r,t);CHECK(n.ask&&n.text=="Hill starts now");}f.movedFrom(true);f.open(t);c=f.catalogue(r,2,t);CHECK(c.cards.size()==2&&c.cards[0].tag=="Bea"&&c.cards[0].verb=="Join"&&c.cards[1].name=="Go back");
     f.key(Key::Right,r,t);CHECK(f.key(Key::Enter,r,t).back);
+    // The job of the day: first of everything, also under Right now, in the first hint, with the best of today.
+    {Finder e(7,"F11");auto l=std::vector<Listed>{job("aaaaaaaaaaa1","Hill","0000000a00000000",{"race"},false,"message",2),job("aaaaaaaaaaa2","Parcel","0000000b00000000",{"coop"},false,"message",9)};l[0].today=true;l[0].todayLeft=5*3600;Run o;
+     e.hello(t);e.jobs(l);CHECK(e.hint(o,t).sub=="Today: Hill");e.press(o,t);auto k=e.catalogue(o,2,t);CHECK(k.shelf==4&&k.cards.size()==2&&k.cards[0].name=="Hill"&&k.cards[0].tag=="Today"&&k.cards[0].about.find("Nobody has done it yet")!=std::string::npos&&k.cards[0].facts.find("5 h left today")!=std::string::npos&&k.shelves[0].count==1);
+     l[0].todayBest="Ann, 1:20.0";l[0].todayPlayers=3;e.jobs(l);k=e.catalogue(o,2,t);CHECK(k.cards[0].about.find("Best so far: Ann, 1:20.0")!=std::string::npos&&k.cards[0].facts.find("3 players today")!=std::string::npos);
+     e.close();e.asking({{9,"Bea","race",0xa,1}},t);e.press(o,t);}
     // When it is over: again (the others are asked by it), a like that is given once, or back.
     {Finder e(7,"F11");e.jobs({job("aaaaaaaaaaa1","Hill","0000000a00000000",{"race","coop"},true,"message",2)});Run o;e.press(o,t);while(e.shown()&&e.catalogue(o,2,t).shelf!=4)e.key(Key::PageDown,o,t);
      CHECK(e.key(Key::Enter,o,t).line=="fetch aaaaaaaaaaa1 race"&&!e.takeGoWhenLoaded());o.is=Run::Is::Running;o.name="Hill";e.saw(o,t);CHECK(!e.hint(o,t).on||e.hint(o,t).text!="What next?");

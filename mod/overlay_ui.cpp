@@ -269,6 +269,16 @@ void verdict(const Pen& p,const char* id,const std::string& big,const std::strin
     const float k=p.k,in=p.ease(id,big.empty()?0.f:1.f,9,0);if(big.empty())return;
     const float W=std::max(p.wide(p.f.bold,40,big),p.wide(p.f.text,19,small))+90*k,H=(small.empty()?84:116)*k,x=(p.w-W)/2,y=p.h*.25f-(1-in)*18*k;
     p.glass(x,y,W,H,20*k,in);p.edge(x,y,W,H,fade(color,.75f*in),20*k,2*k);p.text(p.f.bold,40,p.w/2,y+16*k,fade(Text,in),big,.5f);p.text(p.f.text,19,p.w/2,y+72*k,fade(mix(color,Text,.6f),in),small,.5f);}
+// Three, two, one, go: each number comes large and settles, its second runs round it; the start flies apart.
+void countdown(const Pen& p,double go){
+    const double left=go-p.t;if(go<=0||left>9||left<-1.1)return;
+    const float k=p.k,cx=p.w/2,cy=p.h*.36f;
+    if(left>0){const int n=int(std::ceil(left));const float u=float(double(n)-left),in=std::min(1.f,u*5),big=1+.45f*(1-in)*(1-in),out=u>.85f?(1-u)/.15f:1.f,a=in*(.35f+.65f*out),R=86*k;const ImU32 c=n<=3?rgb(0xFFD27A):Accent;
+        p.d->AddCircleFilled({cx,cy},R,rgb(0x0A1016,.62f*a),64);p.d->AddCircle({cx,cy},R,fade(rgb(0xCFE8F5),.16f*a),64,5*k);
+        p.d->PathArcTo({cx,cy},R,-1.5708f,-1.5708f+6.28318f*(1-u),64);p.d->PathStroke(fade(c,a),0,6*k);
+        const float size=96*big;const auto m=p.measure(p.f.bold,size,std::to_string(n),0);p.text(p.f.bold,size,cx,cy-m.y/2,fade(Text,a),std::to_string(n),.5f);return;}
+    const float u=float(-left/1.1),a=(1-u)*(1-u),size=110*(1+.5f*u);const auto m=p.measure(p.f.bold,size,"GO",0);
+    p.d->AddCircle({cx,cy},(86+190*u)*k,fade(rgb(0x7EE08A),.8f*a),64,7*k*(1-u));p.text(p.f.bold,size,cx,cy-m.y/2,fade(rgb(0xD9FFE0),a),"GO",.5f,0,true);}
 void run(const Pen& p,const Run& s,bool hinted){
     static Run last;const float in=p.ease("run",s.on?1.f:0.f,8,0);if(s.on)last=s;verdict(p,"runend",s.big,s.small,s.bigColor);if(in<.01f)return;
     const Run& r=last;const float k=p.k,mid=168*k,H=66*k,gap=8*k,y=26*k-(1-in)*20*k,left=340*k,right=150*k;
@@ -319,7 +329,7 @@ void draw(const Scene& s,const Camera& c,float w,float h,const Fonts& f,double s
     if(!s.catalogue.open)song(p,s.song);
     if(s.play&&!s.catalogue.open){for(auto& l:s.lines)world.path(l);for(auto& r:s.rings)world.ring(r);auto names=s.labels;for(auto& r:s.racers)world.racer(r,names);world.labels(names);}   // the places of the job he plays (arena.h)
     if(s.score.on)score(p,s.score);
-    if(s.play)run(p,s.run,s.hint.on);
+    if(s.play){run(p,s.run,s.hint.on);countdown(p,s.go);}
     if(s.play){if(s.catalogue.open)catalogue(p,s);else hint(p,s.hint,s.score.on||s.run.on);return;}   // not the editor
     for(auto& l:s.lines)world.path(l);
     for(auto& r:s.rings)world.ring(r);

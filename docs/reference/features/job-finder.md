@@ -17,6 +17,8 @@ always does the next thing; a line at the top of the screen says what:
 | A job is over | Opens **Right now**: **Play again** (the others are asked too), **I liked it** (once; its maker is told and it moves up the list), **Go back** |
 | A job runs | Opens the list; **Right now** has **Leave** |
 
+The **job of the day** stands first and under **Right now**, with the best of today and how long it lasts. When nobody looks for players F11 opens on it.
+
 In the list: the arrow keys choose, **PgUp**/**PgDn** change the shelf (**Right now**, **Matches**, **Deliveries and races**, **Fights**, **Everything**), typing
 searches, **Enter** plays, **Esc** closes. A controller works too. Afterwards **Right now** offers **Go back** to where you were before.
 

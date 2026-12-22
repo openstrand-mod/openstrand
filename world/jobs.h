@@ -102,6 +102,8 @@ private:
     BuildRooms rooms_;
     struct Under {std::string name;uint8_t mode=0;int64_t since=0,at=0;std::map<uint64_t,int64_t> who;};std::map<std::pair<uint32_t,uint32_t>,Under> under_;   // by convoy and digest
     struct Ask {std::string name;uint32_t digest=0;uint8_t mode=0;int64_t at=0;};std::map<uint64_t,Ask> asks_;std::map<std::string,int64_t> eventAt_;int64_t eventUntil_=0,eventNext_=0;
+    // The job of the day (UTC), the same for everyone and after a restart: which one is worked out from the day, its board from the runs since it began.
+    json::Value today(const Policy&,int64_t seconds) const;
     json::Value listingLocked(const Policy&,const std::string&,bool) const;
     json::Value runView(const Run&,bool privateData=false) const;
     void prune(int64_t now);

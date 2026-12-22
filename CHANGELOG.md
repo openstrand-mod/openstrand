@@ -13,6 +13,8 @@ In no download yet. Checked with game-free tests; seen live only where an entry 
   others place, what they have chosen and where they look from. Undo takes back only what you did yourself. Needs a server of this version. Seen live.
 - **Race the best run.** The best run of a job runs beside you as a light with its player's name, and at each checkpoint you hear how far ahead or behind you are. Beat it and yours
   is the one the others race. Needs a server of this version.
+- **The job of the day.** Where players find each other, F11 has one job that is everyone's for the day, with who did it best today.
+- **A race starts with three, two, one,** and the checkpoint after the next one is shown too, with an arrow to it.
 - **A run has its own card.** Clock, best time, what to do next and how far, your place and the checkpoints at the top of the screen, instead of a caption over the game's gauges.
 - **I have played this before.** Four switches for players who know the game, each off until you want it, in every mode and alone: no camera swing when BTs are near, the pages after a
   delivery go by themselves, loading screens close by themselves, and scenes are skipped, the repeated ones or all. The camera switch seen live.
@@ -52,15 +54,14 @@ In no download yet. Checked with game-free tests; seen live only where an entry 
 - **Enemies whose area or checkpoint you delete come by themselves again.** They never came at all.
 - **Strandbox: groups stand as you say:** in a circle, side by side, in rows or scattered, and each one's place is drawn. **Spread** now counts for MULEs,
   Demens, soldiers and guns; it was ignored for them. Seen live.
-- **A cargo menu could crash the game of someone who follows another player's MULEs.** The mod could refuse a piece the menu was putting back. Found by comparing with Stranded Together
-  v1.0.16; not seen in OpenStrand.
-- **A lost package next to an open cargo menu stays shared.** The game gives it an order of its own then, and it could end up with both players (Stranded Together v1.0.18).
 - **Saved jobs can be deleted** from their shelf; they stay in the folder `jobs/deleted`. Seen live.
 
 ### Fixed
 
 - **Several players hurting one BT at the same time all count.** Only the largest blow did. Needs a server of this version (Stranded Together fixed the same).
-- **The game no longer stops when a cargo menu opens while a friend's cargo is put back**, and a lost package picked up beside an open menu stays yours (both found by Stranded Together).
+- **A cargo menu could crash the game of someone who follows another player's MULEs.** The mod could refuse a piece the menu was putting back. Found by comparing with Stranded Together
+  v1.0.16; not seen in OpenStrand.
+- **A lost package next to an open cargo menu stays shared.** The game gives it an order of its own then, and it could end up with both players (Stranded Together v1.0.18).
 
 ## v0.5.1 (2026-12-23, alpha)
 

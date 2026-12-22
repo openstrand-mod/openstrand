@@ -469,7 +469,7 @@ void Glue::tick(const jobs::Sample& s,const jobaction::Facts& f,uint64_t now){
     for(auto& o:pending_){handle(o,f,now,s.at);}pending_.clear();
     late(f,now,s.at);
     fallTick(s,now);
-    if(auto line=countdown_.tick(now,runner_->job().name))say(*line);
+    if(auto line=countdown_.tick(now,runner_->job().name)){if(drawn_)log_.push_back("JOB countdown: "+clean(*line)+"\n");else say(*line);}
     if(askedAt_&&now>askedAt_+3000){askedAt_=0;say("No answer: this server cannot start jobs together.",true);}
     jobs::Out o;runner_->feed(s,o);handle(o,f,now,s.at);
     // A trap that did not start, with none of its other groups made: a run that needs it beaten cannot be finished.

@@ -710,7 +710,8 @@ static void server(){
         {auto x=facts(Level::Full,odd);CHECK(!x.hostile);}                                                         // a level this build does not know
         {auto x=facts(Level::Full,std::nullopt);CHECK(x.hostile&&x.hostileLevel==Level::Stamina);}                 // the server has not said: stamina applies
     }
-    auto l=listOf(listing);CHECK(l.size()==1&&l[0].id=="ab12cd34ef56"&&l[0].version==2&&l[0].tier=="weather");
+    auto l=listOf(listing);CHECK(l.size()==1&&l[0].id=="ab12cd34ef56"&&l[0].version==2&&l[0].tier=="weather"&&!l[0].today);
+    {auto day=listing;day.insert(day.rfind('}'),R"(,"today":{"id":"ab12cd34ef56","left":7200,"players":2,"board":[{"name":"Ann","ms":80000},{"name":"Bob","ms":90000}]})");const auto t=listOf(day);CHECK(t.size()==1&&t[0].today&&t[0].todayLeft==7200&&t[0].todayPlayers==2&&t[0].todayBest=="Ann, 1:20.0");}
     CHECK(serverId("ab12cd34ef56")&&!serverId("local-12345678")&&!serverId("AB12CD34EF56")&&!serverId("ab12cd34ef5i"));
     {std::string why;auto j=jobOf(R"({"job":{"format":1,"name":"x"},"digest":"d","paste":"DSJ1-0"})",&why);CHECK(j&&j->job=="{\"format\":1,\"name\":\"x\"}"&&j->digest=="d");CHECK(!jobOf("{}",&why));}
     // A run: nothing but the start until the server named the run.

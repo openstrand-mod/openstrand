@@ -36,7 +36,11 @@ bool Painter::paint(const Facts& f,overlay::Scene& s){
         bool isZone=false;for(auto& a:f.job->areas)isZone|=a.capture&&route::ground(a.at,f.next->second)<1;
         if(!isZone&&away(p)-r<=FarMetres){ring("next",p,r,Next,away(p)<r?1.f:3.f,true);
             // A light over it, to be seen from behind a hill.
-            overlay::Line up;up.color=(Next&0xffffff)|0x90000000;up.width=3;up.points={{p[0],p[1],p[2]+r*.2},{p[0],p[1],p[2]+std::clamp(away(p)*.12,8.,45.)}};s.lines.push_back(std::move(up));}}
+            overlay::Line up;up.color=(Next&0xffffff)|0x90000000;up.width=3;up.points={{p[0],p[1],p[2]+r*.2},{p[0],p[1],p[2]+std::clamp(away(p)*.12,8.,45.)}};s.lines.push_back(std::move(up));}
+        if(!isZone&&f.then){const auto q=at(f.then->first);const double x=q[0]-p[0],y=q[1]-p[1],n=std::hypot(x,y),r2=std::max(2u,f.then->second);
+            if(away(q)-r2<=FarMetres){ring("then",q,r2,(Next&0xffffff)|0x58000000,0,false);}
+            if(n>r+r2+4&&away(p)-r<=200){const double l=std::clamp(n*.12,4.,14.),a=r+1.2,z=(q[2]-p[2])/n;overlay::Line w;w.color=(Next&0xffffff)|0xc0000000;w.width=3.5f;w.arrow=true;
+                w.points={{p[0]+x/n*a,p[1]+y/n*a,p[2]+.4+std::clamp(z*a,-2.,2.)},{p[0]+x/n*(a+l),p[1]+y/n*(a+l),p[2]+.4+std::clamp(z*(a+l),-5.,5.)}};s.lines.push_back(std::move(w));}}}
     if(f.ready){const auto p=at(f.job->start.at);const double r=std::max(2u,f.job->start.radius);if(away(p)-r<=FarMetres)ring("start",p,r,Next,away(p)<r?1.f:3.f,true);}
     rims_.keep(alive);return s.rings.size()+s.lines.size()>before;}
 }

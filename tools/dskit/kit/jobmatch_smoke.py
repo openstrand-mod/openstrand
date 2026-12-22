@@ -24,7 +24,7 @@ teams     three copies, two sides: a mate's points count for both, two mates in 
 PASS: every check of the parts run; both alive. Saves compared and slots verified by the standard ending."""
 from feature_smoke import entry
 entry('jobmatch', __doc__, __file__)
-import json, os, re, sys, time, traceback
+import json, math, os, re, sys, time, traceback
 from pathlib import Path
 from group_live import Live, in_world, until
 PARTS = [x for x in os.environ.get('JOBMATCH_PARTS', 'match,delivery,online').split(',') if x]
@@ -61,8 +61,8 @@ JOBS['chain'] = job('Smoke chain', checkpoints=[dict(id='c1', name='End', at=at(
                     objects=[dict(id='o1', asset='mule', count=2, at=at(20, -25), options=dict(aware='calm', formation='line')), dict(id='o2', asset='mule', count=3, at=at(-25, 25), spread=5, options=dict(aware='calm', formation='line', wait=10))],
                     triggers=[dict(id='t1', when=dict(near=200), do=[dict(place=['o1'])]), dict(id='t2', when=dict(enter='z1'), also=[dict(cleared='t1')], do=[dict(place=['o2'])])],
                     stages=[dict(id='s1', objectives=[dict(reach=['c1'], order=True, by='any')])])
-WAY = [(0, 0), (0, 70), (45, 120), (0, 185)]          # a race over three checkpoints
-JOBS['best'] = job('Smoke ridge run', modes=['race'], checkpoints=[dict(id=f'c{i}', name=n, at=at(*WAY[i]), radius=9) for i, n in ((1, 'Halfway'), (2, 'The bend'), (3, 'The end'))],
+WAY = [(0, 0), (42, 8), (38, -30), (-30, -34)]        # a race over three checkpoints, on the flat ground
+JOBS['best'] = job('Smoke ridge run', modes=['race'], checkpoints=[dict(id=f'c{i}', name=n, at=at(*WAY[i]), radius=7) for i, n in ((1, 'Halfway'), (2, 'The bend'), (3, 'The end'))],
                    stages=[dict(id='s1', objectives=[dict(reach=['c1', 'c2', 'c3'], order=True, by='any')])])
 JOBS['late'] = job('Smoke late', checkpoints=[dict(id='c1', name='End', at=at(0, 900), radius=10)],
                    objects=[dict(id='o1', asset='mule', count=3, at=at(0, 200), spread=5, options=dict(aware='calm', formation='line'))], triggers=[dict(id='t1', when=dict(near=60), do=[dict(place=['o1'])])],
@@ -284,6 +284,18 @@ def together():
     ds(1, 'pad', 'key P 120', 'wait 900'); time.sleep(2); live.pictures('together-with'); ds(1, 'pad', 'press B 120', 'wait 300', 'key F6 150', 'wait 3000'); edit(1, 'close'); time.sleep(2); ds(0, 'pad', 'key F6 150', 'wait 3000'); edit(0, 'close')
 
 
+def run_pid(slot): return json.loads((Path(__import__('kitenv').N + '-live') / f'run-{live.tag}a{"-s1" if slot else ""}.json').read_text())['pid']
+
+
+def face(slot, want):
+    # The camera turned to a heading (degrees from north, clockwise), by the right stick.
+    import camyaw
+    for _ in range(7):
+        off = (want - camyaw.cam(run_pid(slot))[2][1] + 540) % 360 - 180
+        if abs(off) < 10: return
+        ds(slot, 'pad', f'look {1 if off > 0 else -1} 0 {int(min(1200, max(120, abs(off) * 7)))}', 'wait 200'); time.sleep(1.2)
+
+
 def best():
     # The best run is run against: s0 sets it, s1 sees its light beside him and hears at each checkpoint how far behind he is, s0 then runs against himself.
     until(lambda: all('JOBS server policy' in log(s) for s in (0, 1)), 40, 2); mark = len(log(0)); ds(0, 'cmd', 'puppet.job', 'publish', 'best')
@@ -293,6 +305,8 @@ def best():
         m = len(log(slot)); said = lambda rx, secs: bool(until(lambda: re.search(rx, log(slot)[m:], re.M), secs))
         goto(slot, 0, 0); time.sleep(5); ds(slot, 'cmd', 'puppet.job', 'fetch', ident, 'race'); live.require(name + '_ready', said(r'^JOB state loaded -> ready', 40)); time.sleep(4)
         if shots: live.pictures(name + '-before')
+        if shots:   # the camera along the way, for the pictures
+            face(slot, math.degrees(math.atan2(WAY[1][0], WAY[1][1])) % 360)
         ds(slot, 'cmd', 'puppet.job', 'go'); live.require(name + '_running', said(r'^JOB state held -> running', 30)); n = 0
         for (ax, ay), (bx, by) in zip(WAY, WAY[1:]):
             steps = max(1, int(((bx - ax) ** 2 + (by - ay) ** 2) ** .5 / metres + .99))
@@ -304,9 +318,9 @@ def best():
         live.require(name + '_finished', said(r'^JOB state running -> finished', 20)); time.sleep(3)
         if shots: ds(slot, 'shot', f'{name}-end')
         lines = re.findall(r'^(?:RIVAL|JOB (?:result|Smoke ridge)).*$', log(slot)[m:], re.M); report[name] = lines; ds(slot, 'cmd', 'puppet.job', 'unload'); goto(slot, 0, -200, 40); time.sleep(4); return '\n'.join(lines)
-    first = run(0, 'first', 9, .25); check('nobody_before_him', 'RIVAL best run' not in first)
-    second = run(1, 'second', 6, .55, (4, 9, 16, 22)); check('he_runs_against_the_best', bool(re.search(r'^RIVAL best run of ', second, re.M))); check('behind_at_each', len(re.findall(r'^RIVAL checkpoint \d: .* behind ', second, re.M)) >= 2)
-    third = run(0, 'third', 9, .25, (5,)); check('his_own_best', bool(re.search(r'^RIVAL best run \(his own\)', third, re.M)))
+    first = run(0, 'first', 5, .45); check('nobody_before_him', 'RIVAL best run' not in first)
+    second = run(1, 'second', 3, .4, (2, 6, 11, 16, 24, 32, 40)); check('he_runs_against_the_best', bool(re.search(r'^RIVAL best run of ', second, re.M))); check('behind_at_each', len(re.findall(r'^RIVAL checkpoint \d: .* behind ', second, re.M)) >= 2)
+    third = run(0, 'third', 5, .45, (4, 10)); check('his_own_best', bool(re.search(r'^RIVAL best run \(his own\)', third, re.M)))
 
 
 def under():

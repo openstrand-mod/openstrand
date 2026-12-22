@@ -20,7 +20,7 @@ std::string count(int64_t n,const char* one,const char* more){return std::to_str
 std::string modeWord(const std::string& m){return m=="hostile"?"Hostile match":m=="race"?"Against each other":"Together";}
 }
 void Finder::jobs(std::vector<jobclient::Listed> v){
-    std::stable_sort(v.begin(),v.end(),[](const jobclient::Listed& a,const jobclient::Listed& b){return liked(a)!=liked(b)?liked(a)>liked(b):a.published>b.published;});
+    std::stable_sort(v.begin(),v.end(),[](const jobclient::Listed& a,const jobclient::Listed& b){return a.today!=b.today?a.today:liked(a)!=liked(b)?liked(a)>liked(b):a.published>b.published;});
     jobs_=std::move(v);
     if(link_.empty())return;
     size_t i=0;for(auto& j:jobs_){if(j.id==link_){shown_=true;shelf_=All;card_=i;search_.clear();link_.clear();return;}++i;}
@@ -59,6 +59,7 @@ std::vector<Finder::Item> Finder::items(const Run& run,uint64_t now) const {
         std::map<const jobclient::Listed*,Item> by;std::vector<const jobclient::Listed*> order;
         for(auto& [id,w]:wants_)if(now<w.at+AskMs)if(auto* j=byDigest(w.digest)){auto& i=by[j];if(!i.job)order.push_back(j);i.job=j;if(!i.want||(i.want->team&&!w.team)||(bool(i.want->team)==bool(w.team)&&w.at>i.want->at))i.want=&w;i.wants+=w.team?0:1;}   // who only wants to begin comes before a run under way
         for(auto* j:order)v.push_back(by[j]);
+        if(run.is!=Run::Is::Starting&&run.is!=Run::Is::Running)for(auto& j:jobs_)if(j.today&&!by.count(&j)){Item i;i.job=&j;v.push_back(i);}   // always something to do
         if(!build_.empty()&&run.is!=Run::Is::Starting&&run.is!=Run::Is::Running)for(auto& r:rooms_)v.push_back({Item::Is::Along,nullptr,nullptr,0,&r});
         const jobclient::Listed* last=nullptr;for(auto& j:jobs_)if(j.id==last_.first)last=&j;
         if(run.is==Run::Is::Over&&last){v.push_back({Item::Is::Again,last,nullptr,0,nullptr});if(!last->trial&&!liked_.count(last->id))v.push_back({Item::Is::Like,last,nullptr,0,nullptr});}
@@ -91,7 +92,7 @@ Act Finder::press(const Run& run,uint64_t now){
     if(run.is==Is::Ready){a.line="go";return a;}
     if(run.is==Is::Starting)return a;
     if(run.is!=Is::Running)if(const auto [w,j]=newest(now);w){goWhenLoaded_=true;join_.reset();return load(*j,w->mode.empty()?modeOf(*j):w->mode);}
-    open(now);a.refresh=true;if(items(run,now).empty())shelf_=All;
+    open(now);a.refresh=true;{const auto v=items(run,now);if(std::all_of(v.begin(),v.end(),[](const Item& i){return i.is==Item::Is::Job&&!i.want;}))shelf_=All;}   // nobody asks: everything, the job of the day first
     return a;}
 Act Finder::key(Key k,const Run& run,uint64_t now){
     Act a;if(!shown_)return a;
@@ -174,14 +175,15 @@ overlay::Catalogue Finder::catalogue(const Run& run,unsigned region,uint64_t now
         if(i.is==Item::Is::Like){k.name="I liked it";k.text="Tell "+(i.job->author.empty()?std::string("its maker"):i.job->author)+", and put "+i.job->name+" further up for everyone.";k.icon=icons::Star;k.tint=Amber;k.verb="Like";c.cards.push_back(k);continue;}
         const auto& j=*i.job;const bool boss=j.tier=="boss";const std::string mode=i.want&&has(j.modes,i.want->mode.c_str())?i.want->mode:modeOf(j);
         k.name=j.name;k.icon=j.match?icons::Capture:boss?icons::Skull:fight(j)?icons::Mule:mode=="race"?icons::Route:icons::Delivery;k.tint=j.match?Amber:fight(j)?Coral:Ice;
-        k.tag=i.want&&i.want->team&&!i.wants?std::string("Under way"):i.wants?i.wants==1?i.want->event?std::string("Event"):i.want->name:std::to_string(i.wants)+" players":j.match?"Match":"";
+        k.tag=i.want&&i.want->team&&!i.wants?std::string("Under way"):i.wants?i.wants==1?i.want->event?std::string("Event"):i.want->name:std::to_string(i.wants)+" players":j.today?"Today":j.match?"Match":"";
         k.text=j.text.empty()?"By "+(j.author.empty()?std::string("a player"):j.author):j.text;
-        k.about=i.want&&i.want->team&&!i.wants?count(int64_t(i.want->players),"player is","players are")+" in it, for "+count(int64_t(std::max<uint64_t>(1,(now-std::min(now,i.want->began))/60000)),"minute","minutes"):i.wants?(i.wants==1?i.want->event?std::string("Everyone on the server is invited"):i.want->name+" wants to play this now":std::to_string(i.wants)+" players want to play this now"):"By "+(j.author.empty()?std::string("a player"):j.author);
+        k.about=i.want&&i.want->team&&!i.wants?count(int64_t(i.want->players),"player is","players are")+" in it, for "+count(int64_t(std::max<uint64_t>(1,(now-std::min(now,i.want->began))/60000)),"minute","minutes"):i.wants?(i.wants==1?i.want->event?std::string("Everyone on the server is invited"):i.want->name+" wants to play this now":std::to_string(i.wants)+" players want to play this now"):j.today?j.todayBest.empty()?std::string("The job of the day. Nobody has done it yet"):"The job of the day. Best so far: "+j.todayBest:"By "+(j.author.empty()?std::string("a player"):j.author);
         std::vector<std::string> f{modeWord(mode),j.teamMin==j.teamMax?count(j.teamMax,"player","players"):std::to_string(j.teamMin)+" to "+std::to_string(j.teamMax)+" players"};
         if(j.lengthM>=100)f.push_back(far(j.lengthM));
         if(boss)f.push_back("Boss");else if(fight(j))f.push_back("Enemies");
         if(mode=="hostile")f.push_back("Players may shove you");
         if(j.runs)f.push_back("Played "+count(j.runs,"time","times"));if(j.likes)f.push_back(count(j.likes,"like","likes"));if(!j.best.empty())f.push_back("Best: "+j.best);
+        if(j.today){const auto h=(j.todayLeft+1800)/3600;f.push_back(h>1?std::to_string(h)+" h left today":"Its last hour");if(j.todayPlayers)f.push_back(count(j.todayPlayers,"player","players")+" today");}
         if(j.trial)f.push_back("Still being built");
         if(j.region&&region&&j.region!=region)f.push_back("On another part of the map");
         for(auto& x:f)k.facts+=(k.facts.empty()?"":"|")+x;
@@ -210,7 +212,7 @@ overlay::Hint Finder::hint(const Run& run,uint64_t now) const {
     default:break;}
     if(const auto [w,j]=newest(now);w){h.on=true;h.ask=true;h.color=Green;h.text=w->event?j->name+" starts now":j->trial?w->name+" is building "+j->name+" and wants to try it":w->name+" wants to play "+j->name;h.sub="Join: you are taken to the start";return h;}
     if(run.is==Is::Over&&overAt_&&now<overAt_+AfterMs&&!last_.first.empty()){h.on=true;h.color=Ice;h.text="What next?";h.sub=liked_.count(last_.first)?"Again, or something else":"Again, like it, or something else";return h;}
-    if(firstAt_&&now<firstAt_+HelloMs){h.on=true;h.color=Ice;h.text="Find something to play";h.sub=jobs_.empty()?std::string():count(int64_t(jobs_.size()),"job","jobs")+" on this server";}
+    if(firstAt_&&now<firstAt_+HelloMs){h.on=true;h.color=Ice;h.text="Find something to play";const jobclient::Listed* day=nullptr;for(auto& j:jobs_)if(j.today)day=&j;h.sub=day?"Today: "+day->name:jobs_.empty()?std::string():count(int64_t(jobs_.size()),"job","jobs")+" on this server";}
     else if(firstAt_&&!build_.empty()&&now<firstAt_+2*HelloMs){h.on=true;h.color=Ice;h.key=build_;h.text="Build your own job";h.sub="Fly over the world and place anything";}
     return h;}
 }

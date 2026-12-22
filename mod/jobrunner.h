@@ -188,6 +188,8 @@ public:
     std::vector<Hit> takeHits(){auto v=std::move(hits_);hits_.clear();return v;}
     void landed(const Hit&,float before,float after);   // drained: the shover is answered (HostileAck)
     void missed(const Hit&,const std::string& why);     // not drained (no gauge, at its floor, ...)
+    void drawn(bool yes){drawn_=yes;}                     // the overlay counts down in the middle of the picture: not in the messages too
+    uint64_t goAt() const {return countdown_.armed()?countdown_.go():0;}   // when the countdown under way ends, 0 none
     bool hostileRun() const {return runner_&&runner_->mode()==jobs::Mode::Hostile&&(runner_->state()==jobs::State::Running||runner_->state()==jobs::State::Suspended||runner_->state()==jobs::State::Held);}
     // A race's place: 1 + the runners ahead, of the field (0, 0: not a race started together, or nobody else in it).
     std::pair<unsigned,unsigned> place() const;
@@ -248,7 +250,7 @@ private:
     unsigned rivalSaid_=0;void leave(unsigned how);
     void remember(const jobs::TeamEvent&);void tellAgain(uint64_t source,uint64_t now);
     std::map<uint64_t,uint32_t> joined_;   // the convoy each player's last JobJoin at the countdown named: only its members' events count
-    route::Countdown countdown_;uint64_t joinAt_=0,askedAt_=0,eventsIn_=0,eventsOut_=0,dropped_=0;bool left_=false;
+    route::Countdown countdown_;uint64_t joinAt_=0,askedAt_=0,eventsIn_=0,eventsOut_=0,dropped_=0;bool left_=false,drawn_=false;
     std::vector<std::pair<jobs::TeamEvent,uint64_t>> own_;std::string verdict_;
     std::optional<LastRun> last_run_;bool dry_=false,started_=false;
     void keepEnd(uint64_t now);   // the run's end recorded once (last_run_), after a tick or an abandon

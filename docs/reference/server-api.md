@@ -921,6 +921,8 @@ Calls (under the secret prefix; bodies checked whole, an unknown field is 400):
 
 - **`jobs`:** each entry has id, version, digest, name, text, the author's name, modes, team, tier, traps, length, runs,
   likes and the best three; `policy` has `jobs`, `job_actions`, `job_saves`, `job_fallback`, `job_board`, `hostile`, `hostile_damage`, `hostile_hit_cap` and `hostile_budget` (an older server has none of the last three: `stamina`).
+- **`today` in `jobs`** (rule `open_play`): the job of the day (UTC): `id`, `left` seconds, `players` who did it since it began, and `board`, its three best of today (`name` and `ms`, or `points` for a match).
+  Which one it is follows from the day and the jobs' ids, so it is the same for everyone and after a restart; one published today waits until tomorrow.
 - **`running` and `trials` in `jobs`** (rule `open_play`): `running` has the runs under way that take others (`team`, `digest`, `name`, `mode`, `since` seconds, `players`), told by
   their members' JobJoin with the state running and gone 25 s after the last; `trials` the drafts tried with others.
 - **`job`:** `job` is the canonical document, `paste` its `DSJ1-` string.

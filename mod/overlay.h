@@ -44,6 +44,7 @@ struct Run {
 struct Song { bool on=false;std::string title,artist; };   // what begins to play: its name for a while, low on the left
 struct Scene {
     Song song;
+    double go=0;                                           // when the start is (clock()): it is counted down to, 0 none
     bool play=false;Hint hint;Greeting greeting;Score score;Run run;std::vector<Racer> racers;                          // instead of the editor's
     std::vector<Ring> rings;std::vector<Line> lines;std::vector<Label> labels;
     std::vector<Vec3> bodies;                              // where people stand: what lies behind them on the ground is not drawn over them

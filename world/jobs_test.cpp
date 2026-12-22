@@ -372,6 +372,18 @@ static void bestRun(){
     Server t;CHECK(t.jobs.restore(saved)==0);CHECK(json::parse(best(t,"").body).get("track").string()==fast.text);
     s.policy("job_board=off");CHECK(best(s,a).status==404);
 }
+// The job of the day: one of the server's, the same each time it is asked, with who did it best today; only where players find each other.
+static void jobOfTheDay(){
+    Server s;s.policy("open_play=on");CHECK(json::parse(s.jobs.listing(s.w.policy()).dump()).get("today").isNull());
+    auto a=s.token("ann"),b=s.token("bob");std::vector<Value> pubs;for(double l:{300.,320.,340.}){pubs.push_back(s.publish(document(l),a));s.now+=61000;}
+    const auto today=[&]{return json::parse(s.jobs.listing(s.w.policy()).dump()).get("today");};const auto id=today().get("id").string();
+    CHECK(!id.empty()&&today().get("id").string()==id&&today().get("board").items().empty()&&today().get("left").integer()>0&&today().get("left").integer()<=86400);
+    Value pub;for(auto& x:pubs)if(x.get("id").string()==id)pub=x;CHECK(!pub.isNull());const auto doc=s.fetch(pub);const auto fast=track(doc),slow=track(doc,4);
+    auto run=s.start(pub,a);s.now+=slow.last;CHECK(s.end(run,a,slow.text,slow.ms).status==200);run=s.start(pub,b);s.now+=fast.last;CHECK(s.end(run,b,fast.text,fast.ms).status==200);
+    const auto t=today();CHECK(t.get("players").integer()==2&&t.get("board").items().size()==2&&t.get("board").items()[0].get("ms").integer()==fast.ms&&t.get("board").items()[1].get("ms").integer()==slow.ms);
+    s.policy("job_board=off");CHECK(today().get("board").items().empty()&&today().get("players").integer()==2);
+    CHECK(s.call("POST","job-remove",object({{"id",Value(id)}}),a).status==200&&today().get("id").string()!=id);s.policy("open_play=off");CHECK(today().isNull());
+}
 // A convoy member's track against the relay over all of it (review: only its first second was compared).
 static void convoyRelay(){
     Server s("public");s.policy("jobs=everyone");auto k=id::makeKeys();const auto who=id::account(k.pub);auto tok=s.token(who,true,&k);
@@ -606,7 +618,7 @@ static void serverEvents(){
 int main(){
     serverEvents();underWay();
     ladders();
-    for(auto part:{publishAndRead,trials,buildRooms,bestRun,tokensAndPolicy,dashboardEditor,runsAndReferee,relayReferee,delayedFinish,freeRoundedStart,limitsAndVersions,
+    for(auto part:{publishAndRead,trials,buildRooms,bestRun,jobOfTheDay,tokensAndPolicy,dashboardEditor,runsAndReferee,relayReferee,delayedFinish,freeRoundedStart,limitsAndVersions,
                    storageBounds,namesAndConvoys,convoyClaims,convoyRelay,activeRuns,removalAndRoom,documentBytes,storyRuns,hostileRuns,hostileScores})
         try{part();}catch(const std::exception& e){std::fprintf(stderr,"jobs oracle: exception %s\n",e.what());++failures;}
     if(failures)std::fprintf(stderr,"jobs oracle: %u failures\n",failures);else std::puts("jobs: storage, versions, tokens, policy, runs, clocks, relay, boards, limits and persistence passed");return failures?1:0;}

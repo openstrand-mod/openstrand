@@ -47,6 +47,9 @@ std::vector<Listed> listOf(const std::string& body){
         if(l.match&&!j.get("ladder").items().empty()){const auto& r=j.get("ladder").items()[0];const auto wins=r.get("wins").integer();l.best=r.get("name").string()+", "+std::to_string(wins)+(wins==1?" win":" wins");}
         else if(!l.match&&j.get("best").isArray()&&!j.get("best").items().empty()){const auto& r=j.get("best").items()[0];l.best=r.get("name").string()+", "+route::clock(uint64_t(std::max<int64_t>(0,r.get("ms").integer())));}
         out.push_back(l);}
+    if(const auto& t=v->get("today");t.isObject())for(auto& l:out)if(!l.trial&&!l.id.empty()&&l.id==t.get("id").string()){
+        l.today=true;l.todayLeft=std::clamp<int64_t>(t.get("left").integer(),0,86400);l.todayPlayers=std::clamp<int64_t>(t.get("players").integer(),0,100000);
+        if(const auto& b=t.get("board");b.isArray()&&!b.items().empty()){const auto& r=b.items()[0];l.todayBest=r.get("name").string().substr(0,48)+", "+(r.has("points")?std::to_string(r.get("points").integer())+" points":route::clock(uint64_t(std::max<int64_t>(0,r.get("ms").integer()))));}}
     return out;
 }
 std::vector<Building> buildingOf(const std::string& body){
