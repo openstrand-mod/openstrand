@@ -80,9 +80,9 @@ bool ranked(const Policy& p,const Jobs::Run& r){
     (void)p;(void)r;
 #endif
     return true;}
-// Event kinds by name, in mod::jobs::EventKind's order (1..11).
+// Event kinds by name, in mod::jobs::EventKind's order (1..11), and the points of a match (16); the traps' (12..15) stay in the convoy.
 bool eventKind(const std::string& k){
-    for(const char* n:{"started","checkpoint","stage","trigger","delivered","objective","breach","area_in","area_out","finished","failed"})if(k==n)return true;
+    for(const char* n:{"started","checkpoint","stage","trigger","delivered","objective","breach","area_in","area_out","finished","failed","points"})if(k==n)return true;
     return false;}
 std::string newId(uint64_t n){const char* digits="0123456789abcdefghjkmnpqrstvwxyz";std::string out(12,'0');for(size_t i=12;i>0;){out[--i]=digits[n&31];n>>=5;}return out;}
 // A player's name as a job document, a run and a convoy row take it (mod::route::nameText: 1..24 printable ASCII
@@ -112,6 +112,7 @@ void eventBatch(Jobs::Run& r,const Value& events,int64_t now,bool finishing){
         if(seq<=r.lastSeq||ms<r.lastClient||now<r.start||ms>now-r.start+3000)fail(403,"events out of order or ahead of server clock");
 #endif
         r.lastSeq=seq;r.lastClient=ms;e.set("server_ms",now);
+        if(e.get("kind").string()=="points"){r.points=std::max(r.points,e.get("arg").integer());continue;}   // only the last of them matters
 #ifndef MUTANT_JOB_EVENTS_KEPT
         if(r.events.items().size()<JobEventsKept)
 #endif
@@ -147,6 +148,7 @@ Value runSaved(const Jobs::Run& r){
 constexpr size_t RunBytes=1792+JobEventsKept*112+201*64+JobConvoyMax*(mod::route::AuthorMax+8);   // fields, events, stamps, convoy
 constexpr size_t JobsBytesWorst=JobDocumentBytesMax+JobsMax*(512+JobLikesMax*80)+JobsMax*JobVersionsMax*256   // documents, entries, likes
     +JobRunsMax*(RunBytes+JobTrackBytes)+JobActiveMax*RunBytes+JobBoardRowsMax*(1792+JobConvoyMax*(mod::route::AuthorMax+8))
+    +JobMatchRows*(256+224)                                                                                      // points matches
     +MaxAccounts*96;                                                                                            // publish times
 static_assert(JobsBytesWorst<=MaxWorldFileBytes/3,"jobs could fill the world file past what loadWorld reads");
 }
@@ -185,6 +187,29 @@ Value Jobs::runView(const Run& r,bool priv) const {
     if(!r.reason.empty())v.set("reason",r.reason);
     if(priv){v.set("events",r.events);v.set("track",r.track);v.set("stamps",r.stamps);}return v;
 }
+namespace {
+// The `points` objective of a job's document (its first stage), null none; and the most a runner can have scored in so many ms.
+Value pointsRule(const Value& d){for(const auto& s:d.get("stages").items()){for(const auto& o:s.get("objectives").items())if(o.has("points"))return o.get("points");break;}return Value();}
+int64_t pointsMost(const Value& d,int64_t ms){
+    int64_t zones=0,traps=0;for(const auto& a:d.get("areas").items())zones+=a.get("capture").kind()==Value::Bool&&a.get("capture").boolean();
+    for(const auto& t:d.get("triggers").items())for(const auto& a:t.get("do").items())if(a.has("place")||a.has("boss_trap")||a.has("arena")){++traps;break;}
+    return zones*(ms/1000+3)+int64_t(d.get("checkpoints").items().size())*mod::jobs::PointsCheckpoint+traps*mod::jobs::PointsBoss;}
+}
+Value Jobs::ladder(const Policy& p,const std::string& k,bool sides,size_t shown) const {
+    struct Row { std::string name;int64_t wins=0,played=0,best=0,when=0; };std::map<std::string,Row> rows;
+    const auto found=matches_.find(k);
+    if(found!=matches_.end())for(const auto& m:found->second){
+        std::map<std::string,int64_t> sum;auto of=[&](const Player& x){return sides?std::to_string(x.side):x.account;};
+        std::vector<const Player*> in;for(const auto& x:m.players)if(p.preset!="public"||x.verified)in.push_back(&x);
+        for(const auto* x:in)sum[of(*x)]+=x->points;
+        int64_t top=0;for(const auto& s:sum)top=std::max(top,s.second);
+        int first=0;for(const auto& s:sum)first+=s.second==top;
+        for(const auto* x:in){auto& r=rows[x->account];++r.played;r.best=std::max(r.best,x->points);if(m.when>=r.when){r.when=m.when;r.name=x->name;}
+            r.wins+=sum.size()>1&&top>0&&first==1&&sum[of(*x)]==top;}}   // alone nobody wins, nor in a draw
+    std::vector<std::pair<std::string,Row>> l(rows.begin(),rows.end());
+    std::sort(l.begin(),l.end(),[](const auto& a,const auto& b){return a.second.wins!=b.second.wins?a.second.wins>b.second.wins:a.second.best!=b.second.best?a.second.best>b.second.best:a.second.played!=b.second.played?a.second.played<b.second.played:a.first<b.first;});
+    auto out=Value::array();for(const auto& [account,r]:l){if(out.items().size()>=shown)break;auto v=Value::object();v.set("place",int64_t(out.items().size()+1));v.set("account",account);v.set("name",r.name);v.set("wins",r.wins);v.set("played",r.played);v.set("best",r.best);out.push(v);}
+    return out;}
 Value Jobs::board(const Policy& p,const std::string& id,const std::string& digest,size_t shown) const {
     auto out=Value::object(),rows=Value::array();out.set("id",id);out.set("digest",digest);out.set("on",p.jobBoard=="on");
     auto b=boards_.find(key(id,digest));
@@ -197,7 +222,11 @@ Value Jobs::board(const Policy& p,const std::string& id,const std::string& diges
         if(!ranked(p,r))continue;
         auto v=runView(r);v.set("place",int64_t(rows.items().size()+1));rows.push(v);if(rows.items().size()>=shown)break;
     }
-    out.set("board",rows);return out;
+    out.set("board",rows);
+    if(const auto e=entries_.find(id);e!=entries_.end()&&!e->second.removed)for(const auto& v:e->second.versions)if(v.doc.digest==digest){const auto rule=pointsRule(v.doc.value);
+        if(!rule.isNull())out.set("ladder",p.jobBoard=="on"?ladder(p,key(id,digest),rule.get("teams").integer()>1,shown):Value::array());
+        break;}
+    return out;
 }
 Value Jobs::listingLocked(const Policy& p,const std::string& query,bool geometry) const {
     auto q=queryFields(query);for(const auto& f:q)if(f.first!="sort"&&f.first!="x"&&f.first!="z"&&f.first!="mode"&&f.first!="search")fail(400,"unknown list query field");
@@ -219,7 +248,7 @@ Value Jobs::listingLocked(const Policy& p,const std::string& query,bool geometry
     auto out=Value::object(),list=Value::array();out.set("format",1);out.set("policy",policyView(p));
     for(const auto* e:sorted){const auto& v=e->versions.back();const auto& d=v.doc.value;auto row=Value::object();
         row.set("id",e->id);row.set("version",d.get("version"));row.set("digest",v.doc.digest);row.set("name",d.get("name"));row.set("text",d.get("text"));row.set("author",e->name);row.set("modes",d.get("modes"));row.set("team",d.get("team"));row.set("tier",v.doc.tier);row.set("rules_text",v.doc.rules);row.set("traps",v.doc.traps);row.set("saves",v.doc.saves);row.set("length_m",v.doc.length);row.set("runs",e->runs);row.set("likes",int64_t(e->likes.size()));row.set("published",v.when);
-        row.set("best",board(p,e->id,v.doc.digest,3).get("board"));
+        {const auto b=board(p,e->id,v.doc.digest,3);row.set("best",b.get("board"));if(b.has("ladder"))row.set("ladder",b.get("ladder"));}
         if(geometry){row.set("start",d.get("start"));row.set("finish",d.get("finish"));row.set("route",d.get("route"));row.set("checkpoints",d.get("checkpoints"));row.set("areas",d.get("areas"));}
         list.push(row);}
     out.set("jobs",list);return out;
@@ -234,6 +263,7 @@ void Jobs::purge(const std::string& job){
     entries_.erase(job);
     for(auto i=runs_.begin();i!=runs_.end();)if(i->second.job==job)i=runs_.erase(i);else ++i;
     for(auto i=boards_.begin();i!=boards_.end();)if(i->first.compare(0,job.size()+1,job+":")==0)i=boards_.erase(i);else ++i;
+    for(auto i=matches_.begin();i!=matches_.end();)if(i->first.compare(0,job.size()+1,job+":")==0)i=matches_.erase(i);else ++i;
     dirty_=true;
 }
 size_t Jobs::documentBytes(const std::string& account) const {
@@ -412,7 +442,7 @@ Reply Jobs::api(World& w,const std::string& method,const std::string& call,const
             r.version=in.get("version").integer();r.digest=digest;r.mode=mode;r.team=team;r.start=start;runs_[r.id]=r;started_[account]=now;dirty_=true;return ok(runView(r));
         }
         if(call=="job-run-event"||call=="job-run-result"){
-            if(call=="job-run-event")fields(in,{"run","events"});else fields(in,{"run","outcome","ms","events","track","score"});
+            if(call=="job-run-event")fields(in,{"run","events"});else fields(in,{"run","outcome","ms","events","track","score","side"});
             const auto id=str(in,"run",64);auto found=runs_.find(id);if(found==runs_.end())fail(404,"unknown run");Run r=found->second;
 #ifndef MUTANT_JOB_RUN_SCOPE
             if(r.account!=account)fail(403,"only your own run");
@@ -431,7 +461,7 @@ Reply Jobs::api(World& w,const std::string& method,const std::string& call,const
 #else
             r.track=in.get("track");
 #endif
-            r.when=now;r.done=true;
+            r.when=now;r.done=true;if(in.has("side"))r.side=number(in,"side",0,mod::jobs::SidesMax-1);
             int64_t place=0,likes=0;
 #ifdef MUTANT_JOB_EVENTS_REFUSED
             eventBatch(r,in.get("events"),now,true);
@@ -518,6 +548,22 @@ Reply Jobs::api(World& w,const std::string& method,const std::string& call,const
                             if(!seen.insert(other.second.account).second||r.convoy.items().size()>=JobConvoyMax)continue;
 #endif
                             r.convoy.push(jobName(other.second.name));}}
+                // A points match between runners: its score, not its time, is what counts.
+                const auto& matchDoc=version(entry(r.job),r.version).doc.value;const auto rule=pointsRule(matchDoc);
+                if(!rule.isNull()&&racing(r.mode)){
+#ifndef MUTANT_JOB_POINTS_BOUND
+                    if(r.points>pointsMost(matchDoc,now-r.start)){r.verdict="refused";r.reason="more points than the time allows";r.track=Value();found->second=r;dirty_=true;fail(403,"more points than the time allows");}
+#endif
+                    if(r.team){auto& all=matches_[key(r.job,r.digest)];
+                        auto m=std::find_if(all.begin(),all.end(),[&](const Match& x){return x.mode==r.mode&&x.team==r.team&&x.start==r.start;});
+                        if(m==all.end()){if(all.size()>=JobMatchesMax)all.erase(std::min_element(all.begin(),all.end(),[](const Match& a,const Match& b){return a.when<b.when;}));all.push_back({r.mode,r.team,r.start,now,{}});m=std::prev(all.end());}
+                        if(m->players.size()<JobMatchPlayers&&std::none_of(m->players.begin(),m->players.end(),[&](const Player& x){return x.account==r.account;}))m->players.push_back({r.account,r.name,r.points,r.side,r.verdict=="verified"});
+                        size_t total=0;for(const auto& x:matches_)for(const auto& y:x.second)total+=y.players.size();
+                        while(total>JobMatchRows){auto old=matches_.end();for(auto i=matches_.begin();i!=matches_.end();++i)if(!i->second.empty()&&(old==matches_.end()||i->second.front().when<old->second.front().when))old=i;if(old==matches_.end())break;total-=old->second.front().players.size();old->second.erase(old->second.begin());if(old->second.empty())matches_.erase(old);}}
+                    ++entry(r.job).runs;r.done=true;found->second=r;dirty_=true;
+                    int64_t rank=0;const auto all=p.jobBoard=="on"?ladder(p,key(r.job,r.digest),rule.get("teams").integer()>1,SIZE_MAX):Value::array();
+                    for(const auto& x:all.items())if(x.get("account").string()==r.account)rank=x.get("place").integer();
+                    auto out=runView(r,true);out.set("place",rank);out.set("likes",int64_t(0));out.set("points",r.points);return ok(out);}
                 auto& b=boards_[key(r.job,r.digest)];
                 auto mine=std::find_if(b.begin(),b.end(),[&](const Run& a){return a.account==r.account&&a.mode==r.mode;});
 #ifndef MUTANT_JOB_BEST
@@ -586,13 +632,16 @@ Value Jobs::snapshot(uint64_t* generation) const {
         v.set("versions",versions);v.set("likes",likes);entries.push(v);}
     out.set("entries",entries);auto runs=Value::array();for(const auto& r:runs_)runs.push(runSaved(r.second));out.set("runs",runs);
     auto boards=Value::array();for(const auto& b:boards_){auto v=Value::object(),rows=Value::array();v.set("key",b.first);for(const auto& r:b.second)rows.push(runSaved(r));v.set("rows",rows);boards.push(v);}out.set("boards",boards);
+    auto matches=Value::array();for(const auto& x:matches_)for(const auto& m:x.second){auto v=Value::object(),l=Value::array();v.set("key",x.first);v.set("mode",m.mode);v.set("team",m.team);v.set("start",m.start);v.set("when",m.when);
+        for(const auto& q:m.players){auto o=Value::object();o.set("account",q.account);o.set("name",q.name);o.set("points",q.points);o.set("side",q.side);o.set("verified",q.verified);l.push(o);}v.set("players",l);matches.push(v);}
+    out.set("matches",matches);
     auto pub=Value::object();for(const auto& p:published_)pub.set(p.first,p.second);out.set("published",pub);return out;
 }
 size_t Jobs::restore(const Value& in){
-    if(in.isNull()){std::lock_guard<std::mutex> g(lock_);entries_.clear();runs_.clear();boards_.clear();published_.clear();nextJob_=nextRun_=1;dirty_=false;return 0;}
+    if(in.isNull()){std::lock_guard<std::mutex> g(lock_);entries_.clear();runs_.clear();boards_.clear();matches_.clear();published_.clear();nextJob_=nextRun_=1;dirty_=false;return 0;}
     // The top level is strict (an unknown format is another program's); each entry, run, board row and publish time below
     // is read alone and skipped when damaged, so one bad item never keeps the server from starting.
-    Jobs next;size_t skipped=0;fields(in,{"format","next_job","next_run","entries","runs","boards","published"});
+    Jobs next;size_t skipped=0;fields(in,{"format","next_job","next_run","entries","runs","boards","matches","published"});
     if(number(in,"format",1,1)!=1)fail(400,"world file: unknown jobs format");
     next.nextJob_=uint64_t(number(in,"next_job",1,INT64_MAX));next.nextRun_=uint64_t(number(in,"next_run",1,INT64_MAX));
     if(!in.get("entries").isArray()||!in.get("runs").isArray()||!in.get("boards").isArray()||!in.get("published").isObject())fail(400,"world file: malformed jobs");
@@ -602,6 +651,10 @@ size_t Jobs::restore(const Value& in){
 #endif
         (void)e;++skipped;};
     std::map<std::string,size_t> counts;
+    // A job stored in an older format reads as the present one (mod/jobs.h), so its digest is another: its runs and its
+    // board go over to the new one. "job:digest" as stored -> the digest now.
+    std::map<std::string,std::string> converted;
+    auto now=[&](const std::string& job,const std::string& digest){auto it=converted.find(key(job,digest));return it==converted.end()?digest:it->second;};
     for(const auto& v:in.get("entries").items())try{
         if(next.entries_.size()>=JobsMax)fail(400,"world file: jobs limit");
         fields(v,{"id","account","name","removed","removed_by","runs","versions","likes"});
@@ -612,8 +665,15 @@ size_t Jobs::restore(const Value& in){
         for(const auto& ver:v.get("versions").items()){
             fields(ver,{"job","digest","when","signature"});
             Version x;x.doc=jobdoc::parse(ver.get("job"));x.when=number(ver,"when",0,INT64_MAX);x.signature=str(ver,"signature",1024,true);
+            const auto stored=str(ver,"digest",32);const auto& format=ver.get("job").get("format");
+#ifndef MUTANT_JOB_RESTORE_OLD_FORMAT
+            const bool old=format.isInt()&&format.integer()<x.doc.value.get("format").integer();
+#else
+            const bool old=false;(void)format;
+#endif
+            if(old)converted[key(e.id,stored)]=x.doc.digest;
 #ifndef MUTANT_JOB_RESTORE
-            if(x.doc.digest!=str(ver,"digest",32)||x.doc.value.get("id").string()!=e.id||x.doc.value.get("author").get("key").string()!=e.account||x.doc.value.get("version").integer()!=int64_t(e.versions.size()+1))fail(400,"world file: inconsistent job version");
+            if((!old&&x.doc.digest!=stored)||x.doc.value.get("id").string()!=e.id||x.doc.value.get("author").get("key").string()!=e.account||x.doc.value.get("version").integer()!=int64_t(e.versions.size()+1))fail(400,"world file: inconsistent job version");
 #endif
             e.versions.push_back(x);}
         // Likes: a damaged one or one past JobLikesMax is dropped.
@@ -627,7 +687,7 @@ size_t Jobs::restore(const Value& in){
     }catch(const std::exception& e){skip(e);}
     auto readRun=[&](const Value& v,bool row){
         fields(v,{"id","job","account","name","version","digest","mode","team","start","last_event","last_seq","last_client","done","outcome","verdict","ms","when","events","track","stamps","reason","convoy","score"});
-        Run r;r.id=str(v,"id",64);r.job=str(v,"job",12);r.account=str(v,"account");r.name=jobName(v.get("name").isString()?v.get("name").string():std::string());r.version=number(v,"version",1,20);r.digest=str(v,"digest",32);r.mode=str(v,"mode",8);r.team=number(v,"team",0,0xffffff);r.start=number(v,"start",0,INT64_MAX-JobRunMaxMs);
+        Run r;r.id=str(v,"id",64);r.job=str(v,"job",12);r.account=str(v,"account");r.name=jobName(v.get("name").isString()?v.get("name").string():std::string());r.version=number(v,"version",1,20);r.digest=now(r.job,str(v,"digest",32));r.mode=str(v,"mode",8);r.team=number(v,"team",0,0xffffff);r.start=number(v,"start",0,INT64_MAX-JobRunMaxMs);
         r.lastEvent=number(v,"last_event",0,INT64_MAX);r.lastSeq=number(v,"last_seq",0,1000000000);r.lastClient=number(v,"last_client",0,JobRunMaxMs);r.ms=number(v,"ms",0,JobRunMaxMs);r.when=number(v,"when",0,INT64_MAX);r.done=v.get("done").boolean();r.outcome=str(v,"outcome",16,true);r.verdict=str(v,"verdict",16,true);
         r.reason=v.get("reason").isString()?v.get("reason").string().substr(0,200):std::string();
         // Trimmed to what the API keeps: the convoy's names (each once, at most JobConvoyMax), the first events, the stamps.
@@ -655,7 +715,8 @@ size_t Jobs::restore(const Value& in){
         auto r=readRun(v,false);if(!next.runs_.emplace(r.id,r).second)fail(400,"world file: duplicate run");
     }catch(const std::exception& e){skip(e);}
     for(const auto& b:in.get("boards").items())try{
-        const auto k=str(b,"key",64);if(next.boards_.count(k)||!b.get("rows").isArray())fail(400,"world file: malformed board");std::set<std::string> seen;
+        const auto stored=str(b,"key",64);const auto colon=stored.find(':');
+        const auto k=colon==std::string::npos?stored:key(stored.substr(0,colon),now(stored.substr(0,colon),stored.substr(colon+1)));if(next.boards_.count(k)||!b.get("rows").isArray())fail(400,"world file: malformed board");std::set<std::string> seen;
         for(const auto& v:b.get("rows").items())try{
             auto r=readRun(v,true);
             if(!r.done||r.outcome!="finished"||(r.verdict!="verified"&&r.verdict!="track-only")||key(r.job,r.digest)!=k||next.boards_[k].size()>=JobBoardMax||!seen.insert(r.account+":"+r.mode).second)fail(400,"world file: inconsistent board");
@@ -666,8 +727,19 @@ size_t Jobs::restore(const Value& in){
 #ifndef MUTANT_JOB_BOARD_ROWS
     next.boardRows();
 #endif
+    if(in.has("matches"))for(const auto& v:in.get("matches").items())try{   // worlds before the matches have none
+        fields(v,{"key","mode","team","start","when","players"});const auto stored=str(v,"key",64);const auto colon=stored.find(':');if(colon==std::string::npos)fail(400,"world file: malformed match");
+        const auto k=key(stored.substr(0,colon),now(stored.substr(0,colon),stored.substr(colon+1)));if(!next.entries_.count(stored.substr(0,colon)))fail(400,"world file: a match of no job");
+        Match m;m.mode=str(v,"mode",8);m.team=number(v,"team",1,INT64_MAX);m.start=number(v,"start",0,INT64_MAX);m.when=number(v,"when",0,INT64_MAX);if(!racing(m.mode))fail(400,"world file: malformed match");
+        std::set<std::string> seen;for(const auto& q:v.get("players").items()){fields(q,{"account","name","points","side","verified"});Player x;x.account=str(q,"account");x.name=jobName(q.get("name").isString()?q.get("name").string():std::string());x.points=number(q,"points",0,65535);x.side=number(q,"side",0,mod::jobs::SidesMax-1);x.verified=q.get("verified").boolean();
+            if(!accountKeyText(x.account)||!seen.insert(x.account).second||m.players.size()>=JobMatchPlayers)fail(400,"world file: malformed match");
+            m.players.push_back(x);}
+        size_t total=m.players.size();for(const auto& x:next.matches_)for(const auto& y:x.second)total+=y.players.size();
+        if(m.players.empty()||next.matches_[k].size()>=JobMatchesMax||total>JobMatchRows)fail(400,"world file: matches limit");
+        next.matches_[k].push_back(std::move(m));
+    }catch(const std::exception& e){skip(e);}
     for(const auto& p:in.get("published").members()){if(accountKeyText(p.first)&&p.second.isInt()&&p.second.integer()>=0)next.published_[p.first]=p.second.integer();else ++skipped;}
-    std::lock_guard<std::mutex> g(lock_);entries_=std::move(next.entries_);runs_=std::move(next.runs_);boards_=std::move(next.boards_);published_=std::move(next.published_);nextJob_=next.nextJob_;nextRun_=next.nextRun_;dirty_=false;
+    std::lock_guard<std::mutex> g(lock_);entries_=std::move(next.entries_);runs_=std::move(next.runs_);boards_=std::move(next.boards_);matches_=std::move(next.matches_);published_=std::move(next.published_);nextJob_=next.nextJob_;nextRun_=next.nextRun_;dirty_=false;
     return skipped;
 }
 }

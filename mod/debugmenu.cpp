@@ -577,19 +577,21 @@ std::u16string wide(const std::string& s){
     }
     return out;
 }
-uint16_t nativePad(){
+bool nativeGamepad(pad::Gamepad& out){
 #ifdef _WIN32
-    HWND front=GetForegroundWindow();DWORD pid=0;if(!front)return 0;
-    GetWindowThreadProcessId(front,&pid);if(pid!=GetCurrentProcessId())return 0;
+    HWND front=GetForegroundWindow();DWORD pid=0;if(!front)return false;
+    GetWindowThreadProcessId(front,&pid);if(pid!=GetCurrentProcessId())return false;
     // Through the xinput1_4.dll the game already loaded (never LoadLibrary), as the quick-chat wheel reads the stick.
-    HMODULE x=GetModuleHandleW(L"xinput1_4.dll");if(!x)return 0;
+    HMODULE x=GetModuleHandleW(L"xinput1_4.dll");if(!x)return false;
     struct Pad {uint16_t buttons;uint8_t lt,rt;int16_t lx,ly,rx,ry;};struct State {uint32_t packet;Pad pad;};
     using Fn=DWORD(WINAPI*)(DWORD,State*);
-    auto fn=reinterpret_cast<Fn>(reinterpret_cast<void*>(GetProcAddress(x,"XInputGetState")));if(!fn)return 0;
-    State st{};if(fn(0,&st)!=0)return 0;
-    return st.pad.buttons;
+    auto fn=reinterpret_cast<Fn>(reinterpret_cast<void*>(GetProcAddress(x,"XInputGetState")));if(!fn)return false;
+    State st{};if(fn(0,&st)!=0)return false;
+    out.buttons=st.pad.buttons;out.leftTrigger=st.pad.lt;out.rightTrigger=st.pad.rt;out.lx=st.pad.lx;out.ly=st.pad.ly;out.rx=st.pad.rx;out.ry=st.pad.ry;
+    return true;
 #else
-    return 0;
+    (void)out;return false;
 #endif
 }
+uint16_t nativePad(){pad::Gamepad g;return nativeGamepad(g)?g.buttons:uint16_t(0);}
 }

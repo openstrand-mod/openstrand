@@ -682,6 +682,12 @@ Coordinator::NewGameCoordView Coordinator::newGameState(double nowMs) const {
     return v;
 }
 
+Coordinator::Seen Coordinator::seen(double nowMs) const {
+    Seen s;s.leader=isLeader_;s.hostSeen=sawOwner_;s.hostWaits=!isLeader_&&ownerOnTitle(nowMs);
+    const auto* d=activeDirective(nowMs);s.newGame=!isLeader_&&d&&d->phase==of::TitleStartNewGame;
+    for(const auto& kv:peers_){const PeerState& p=kv.second;if(p.leader)s.hostName=p.name;
+        if(p.party!=me_&&nowMs-p.heardAt<KeepMs&&p.phase!=of::TitleIdle)s.here.push_back(p.name.empty()?"A player":p.name);}
+    return s;}
 std::string Coordinator::describe(double nowMs) const {
     std::ostringstream o;
     o<<"phase="<<phaseName(localPhase_)<<" session="<<sessionKey_<<" nonce="<<localNonce_

@@ -26,4 +26,18 @@ inline Asset at(size_t i){
 }
 inline bool known(const std::string& name){return spawnkinds::find(name)!=nullptr;}
 inline Family familyOf(const std::string& name){(void)name;return Family::Enemy;}   // every known asset is an enemy today
+// The name a player sees and the shelf it is on in the editor; an asset with none shows its own name.
+struct Shown { const char* name;const char* title;const char* shelf; };
+inline Shown shown(const std::string& n){
+    static constexpr Shown k[]={{"titan","Titan","Bosses"},{"whale","Whale","Bosses"},{"octopus","Octopus catcher","Bosses"},{"quad","Lion catcher","Bosses"},{"ghost","Ghost catcher","Bosses"},
+        {"higgs","Higgs","Bosses"},{"cliff","Cliff, WW1","Bosses"},{"cliff_ww2","Cliff, WW2","Bosses"},{"cliff_vn","Cliff, Vietnam","Bosses"},
+        {"gazer","BT","BTs"},{"jellyfish","BT jellyfish","BTs"},{"btarea","BT area with timefall","BTs"},{"hands","BT hands","BTs"},
+        {"mule","MULE","Enemies"},{"demens","Homo Demens","Enemies"},{"mule_friendly","Friendly MULE","Enemies"},{"soldier","Soldier, WW1","Enemies"},{"soldier_ww2","Soldier, WW2","Enemies"},
+        {"soldier_vn","Soldier, Vietnam","Enemies"},{"soldier_afg","Soldier, Afghanistan","Enemies"},
+        {"gun_ww1","Fixed gun, WW1","War machines"},{"gun_demens","Fixed gun, Demens","War machines"},{"gun_rubber","Fixed gun, rubber","War machines"},{"launcher","Shell launcher, WW1","War machines"},
+        {"launcher_b","Shell launcher, barrage","War machines"},{"launcher_ww2","Shell launcher, WW2","War machines"},{"launcher_vn","Mortar, Vietnam","War machines"},{"tank","Tank","War machines"},
+        {"plane_ww1","Planes, WW1","War machines"},{"plane_ww2","Fighters, WW2","War machines"},{"plane_vn","Helicopters, Vietnam","War machines"}};
+    for(auto& x:k)if(n==x.name)return x;
+    return {nullptr,nullptr,"Enemies"};
+}
 }

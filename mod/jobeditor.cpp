@@ -1,5 +1,7 @@
 #include "jobeditor.h"
+#include "scenejob.h"
 #include <algorithm>
+#include <set>
 #include <cmath>
 #include <cstdio>
 #include <sstream>
@@ -315,10 +317,31 @@ std::string Editor::dryRunDocument() const {
 void Editor::fresh(const Here& h){
     draft_=jobs::Job();draft_.name="New job";draft_.modes={jobs::Mode::Coop};draft_.teamMin=1;draft_.teamMax=8;
     draft_.start.at=h.at;draft_.start.radius=10;draft_.stages={jobs::Stage{"s1",false,{}}};
-    managed_=true;finishRadius_=10;recording_=false;recordingPath_=false;raw_.clear();undo_.clear();dry_=false;placing_=false;corners_.clear();++draftSerial_;
+    managed_=true;finishRadius_=10;recording_=false;recordingPath_=false;raw_.clear();undo_.clear();redo_.clear();dry_=false;placing_=false;corners_.clear();selected_.clear();dragging_=false;++draftSerial_;
 }
-void Editor::remember(){undo_.push_back(draft_);while(undo_.size()>UndoMax)undo_.pop_front();}
+void Editor::remember(){redo_.clear();setKey_.clear();if(batch_&&batched_)return;batched_=true;undo_.push_back(draft_);while(undo_.size()>UndoMax)undo_.pop_front();}
+std::string saveName(const std::string& base,const std::string& own,const std::function<bool(const std::string&)>& exists){
+    auto numbered=[&](const std::string& f){if(f==base)return true;
+        if(f.size()<=base.size()+1||f.compare(0,base.size()+1,base+"-")!=0)return false;
+        return f.find_first_not_of("0123456789",base.size()+1)==std::string::npos;};
+#ifndef MUTANT_STRANDBOX_SAVE_OVER
+    if(!own.empty()&&numbered(own))return own;
+    if(!exists(base))return base;
+    for(unsigned n=2;;++n){const auto f=base+"-"+std::to_string(n);if(!exists(f))return f;}
+#else
+    (void)numbered;(void)own;(void)exists;return base;
+#endif
+}
+std::optional<Editor::Kept> Editor::autosave(uint64_t now){
+    if(draft_.name.empty()||!edits_||revision_==keptRevision_||!valid()||(keptAt_&&now<keptAt_+AutosaveMs))return std::nullopt;
+    Kept k{document(),keptSerial_!=draftSerial_};
+#ifdef MUTANT_STRANDBOX_AUTOSAVE_OVER
+    k.first=false;
+#endif
+    keptRevision_=revision_;keptSerial_=draftSerial_;keptAt_=now;return k;
+}
 void Editor::changed(){
+    ++revision_;
 #ifndef MUTANT_STRANDBOX_STAGES_REBUILT
     if(managed_){
 #else
@@ -336,20 +359,23 @@ void Editor::changed(){
                 if(trap)
 #endif
                 s.objectives.push_back(o);break;}
-        draft_.stages={s};
         if(draft_.line&&!draft_.line->decoded.empty())draft_.finish=jobs::Zone{draft_.line->decoded.back(),finishRadius_};
-        else draft_.finish.reset();}
-    // A spawn trap needs format 2 (jobs.h SpawnFormat), its options or a patrol route format 3; a draft without them keeps
-    // its format (older builds read it).
-#ifndef MUTANT_STRANDBOX_SPAWN_FORMAT
-    for(auto& t:draft_.triggers)for(auto& a:t.actions)if(a.kind==jobs::ActionKind::Spawn&&draft_.format<jobs::SpawnFormat)draft_.format=jobs::SpawnFormat;
+        else if(!undo_.empty()&&undo_.back().line)draft_.finish.reset();   // it was the line's end
+        // Cargo and a delivery point: bring it all there.
+        if(const unsigned n=jobs::ownCargo(draft_);n&&draft_.finish){jobs::Objective o;o.kind=jobs::ObjectiveKind::Deliver;o.cases=std::min(n,jobs::CasesMax);o.to="finish";
+            if(s.objectives.size()<jobs::ObjectivesMax)s.objectives.push_back(o);}
+        // A points match is only about the points; a capture zone makes one of any job.
+        const auto* was=jobs::pointsOf(draft_);bool zones=false;for(auto& a:draft_.areas)zones|=a.capture;
+        if(was||zones){jobs::Objective o;if(was)o=*was;else{o.kind=jobs::ObjectiveKind::Points;o.cases=100;o.seconds=600;}s.objectives={o};}
+        draft_.stages={s};}
+    // What the menus change is a trigger's action: its object follows (jobs::adopt). An object no trigger places any more
+    // because this change deleted what placed it goes with it; one that was already placed by nothing stays.
+#ifndef MUTANT_STRANDBOX_OBJECT_LEFT
+    if(!undo_.empty()){auto placed=[](const jobs::Job& j){std::set<std::string> v;for(auto& t:j.triggers)for(auto& a:t.actions)if(!a.object.empty())v.insert(a.object);return v;};
+        const auto before=placed(undo_.back()),now=placed(draft_);auto& l=draft_.objects;
+        l.erase(std::remove_if(l.begin(),l.end(),[&](const jobs::Object& o){return before.count(o.id)&&!now.count(o.id);}),l.end());}
 #endif
-#ifndef MUTANT_STRANDBOX_OPTIONS_FORMAT
-    bool three=!draft_.paths.empty();for(auto& t:draft_.triggers){three|=t.when.kind==jobs::WhenKind::Cleared;for(auto& a:t.actions)three|=!a.options.empty();}
-    for(auto& st:draft_.stages)for(auto& o:st.objectives)if(o.kind==jobs::ObjectiveKind::Defeat)
-        for(auto& t:draft_.triggers)if(t.id==o.trigger)for(auto& a:t.actions)three|=a.kind==jobs::ActionKind::Spawn;
-    if(three&&draft_.format<jobs::OptionsFormat)draft_.format=jobs::OptionsFormat;
-#endif
+    jobs::adopt(draft_);
     errors_=problems(draft_);
     // A draft never published keeps no id: the local id follows the rules (localId), as the parser gives it.
     ++edits_;
@@ -453,7 +479,7 @@ Result Editor::trigger(jobs::Trigger t,const std::vector<std::string>& w,size_t 
     auto on=number(w[at]),which=number(w[at+1]),sec=number(w[at+2]);
     if(!on||!which||!sec)return refuse("the condition's numbers");
     std::string why;if(!when(t,*on,*which,*sec,why))return refuse(why);
-    if(draft_.triggers.size()>=jobs::TriggersMax)return refuse("at most 64 triggers");
+    if(draft_.triggers.size()>=jobs::TriggersMax)return refuse("at most 500 triggers");
     remember();t.id=nextId('t');t.who=jobs::Who::First;t.once=true;draft_.triggers.push_back(t);changed();
     std::string cond=t.when.kind==jobs::WhenKind::After?"after "+std::to_string(t.when.seconds)+" s":t.when.kind==jobs::WhenKind::CasesBelow?"cases below "+std::to_string(t.when.cases):std::string(onName(unsigned(*on)))+(t.when.ref.empty()?"":" "+t.when.ref);
     return done(t.id+": "+cond+" -> "+jobs::actionName(t.actions.front().kind));
@@ -728,10 +754,224 @@ Result Editor::storyEdit(const std::vector<std::string>& w){
     if(w.size()!=2)return refuse("story ENTRY (a catalogue entry's id, or order-HEX)");
     std::string why;auto e=jobs::storyEntry(jobs::CatalogueId,w[1],&why);
     if(!e)return refuse(why);
-    recording_=false;recordingPath_=false;raw_.clear();undo_.clear();dry_=false;placing_=false;corners_.clear();++draftSerial_;
+    recording_=false;recordingPath_=false;raw_.clear();undo_.clear();redo_.clear();dry_=false;placing_=false;corners_.clear();++draftSerial_;
     draft_=jobs::storyJob(*e);draft_.id.clear();managed_=false;finishRadius_=10;
     active_=true;shown_=true;level_=0;page_=0;row_=0;changed();edits_=0;
     return done("story job: "+e->name+"; add rules and triggers on top",Effect::Show);
+}
+std::vector<scene::Object> Editor::things() const {
+    auto v=scenejob::objects(draft_);
+    // A draft that Strandbox manages ends where its line ends: that finish is not a thing of its own.
+    if(managed_&&draft_.line)v.erase(std::remove_if(v.begin(),v.end(),[](const scene::Object& o){return o.kind==scene::Kind::Finish;}),v.end());
+    return v;
+}
+Writing Editor::writing() const {
+    if(!selected_.empty())for(auto& o:things())if(o.id==selected_.front()){using K=scene::Kind;
+        if(o.kind==K::Area)return {"Message for whoever enters here",scenejob::messageOf(draft_,o.id),jobs::MessageMax};
+        if(o.kind==K::Weather)return {"Name",o.name,jobs::NameMax};
+        if(o.kind!=K::Start&&o.kind!=K::Finish&&o.kind!=K::Patrol)return {"Name",o.name,jobs::NameMax};}
+    return {"Name of the job",draft_.name,jobs::NameMax};
+}
+std::optional<Result> Editor::settingEdit(const std::vector<std::string>& w,uint64_t now){
+    if(w.size()!=3)return refuse("set KEY VALUE");
+    const std::string& k=w[1];const std::string& value=w[2];const auto num=number(value);const auto keep=selected_;
+    // Another step of the same setting belongs to the step of undo that began it.
+    std::string mark=k;for(auto& id:keep)mark+=" "+id;
+    const bool same=mark==setKey_&&now&&now<setAt_+1500&&!undo_.empty();
+    jobs::Job j=draft_;std::string line;using M=jobs::Mode;
+    auto rule=[&](jobs::Rule r,bool on,unsigned seconds=0){auto& l=j.restrictions;l.erase(std::remove_if(l.begin(),l.end(),[&](auto& x){return x.rule==r;}),l.end());
+        if(on){jobs::Restriction x;x.rule=r;x.on=jobs::On::Fail;x.seconds=seconds;l.push_back(x);}};
+    auto whole=[&](int64_t lo,int64_t hi){return num&&*num>=lo&&*num<=hi;};
+    jobs::Objective* points=nullptr;if(!j.stages.empty())for(auto& o:j.stages[0].objectives)if(o.kind==jobs::ObjectiveKind::Points)points=&o;
+    // ---- The job's ----
+    if(k=="mode"){
+        if(value=="convoy")j.modes={M::Coop};else if(value=="race")j.modes={M::Race,M::Coop};else if(value=="hostile"){j.modes={M::Hostile,M::Race};if(!j.pvp)j.pvp=jobs::HostileRules{true,true};}else return refuse("mode convoy, race or hostile");
+        line=value=="convoy"?"played together":value=="race"?"a race: everyone for himself":"a hostile race: runners may shove and drain each other";}
+    else if(k=="points"){
+        if(!managed_)return refuse("this job has its own stages");
+        bool zones=false;for(auto& a:j.areas)zones|=a.capture;
+        if(!whole(0,jobs::PointsLimit)||(*num&&*num<int64_t(jobs::PointsMin)))return refuse("points: 0 for none, or 10 to 10000");
+        if(!*num&&zones)return refuse("a capture zone needs points: delete the zone first");
+        if(!*num)j.stages[0].objectives.clear();
+        else if(points)points->cases=unsigned(*num);
+        else{jobs::Objective o;o.kind=jobs::ObjectiveKind::Points;o.cases=unsigned(*num);o.seconds=600;j.stages[0].objectives={o};}
+        line=*num?"first to "+value+" points":"no points: the job ends when it is done";}
+    else if(k=="minutes"){if(!whole(0,720))return refuse("minutes: 0 for no end, to 720");
+        if(points)points->seconds=unsigned(*num)*60;else rule(jobs::Rule::TimeLimit,*num>0,unsigned(*num)*60);
+        line=*num?value+(*num==1?" minute":" minutes"):"no time limit";}
+    else if(k=="teams"){if(!points)return refuse("teams play for points: set the points first");
+        if(!whole(0,jobs::SidesMax)||*num==1)return refuse("teams: 0 for none, or 2 to 4");
+        points->sides=unsigned(*num);if(*num&&j.modes.front()==M::Coop)j.modes={M::Race,M::Coop};line=*num?value+" teams":"everyone for himself";}
+    else if(k=="back"){if(!points)return refuse("the quick return is for a points match: set the points first");
+        if(!whole(0,jobs::BackMax))return refuse("back: 0 for the game's own way, to 60 seconds");points->back=unsigned(*num);line=*num?"knocked out: back after "+value+" s":"knocked out: the game's own way back";}
+    else if(k=="players"){if(!whole(1,jobs::TeamMax))return refuse("players: 1 to 32");j.teamMax=unsigned(*num);j.teamMin=std::min(j.teamMin,j.teamMax);line="up to "+value+(*num==1?" player":" players");}
+    else if(k=="vehicles"||k=="deaths"||k=="travel"){if(!whole(0,1))return refuse(k+": 0 or 1");
+        rule(k=="vehicles"?jobs::Rule::NoVehicles:k=="deaths"?jobs::Rule::NoDeath:jobs::Rule::NoFastTravel,*num==0);
+        line=k=="vehicles"?(*num?"vehicles allowed":"on foot only"):k=="deaths"?(*num?"dying does not end it":"dying ends it"):(*num?"fast travel allowed":"no fast travel");}
+    // ---- Of what is chosen ----
+    else{
+        if(keep.empty())return refuse("choose something first");
+        scene::Scene s;s.load(scenejob::objects(j));s.select(std::vector<std::string>(keep));bool any=false;std::string why;using K=scene::Kind;
+        if(k=="size"||k=="count"||k=="yaw"){if(!num)return refuse(k+" is a number");auto edit=sceneEdit({k=="yaw"?"face":k,value},now);return edit;}
+        if(k=="capture"){if(!whole(0,1))return refuse("capture: 0 or 1");any=s.change(keep,"",[&](scene::Object& o){if(o.kind==K::Area)o.asset=*num?"capture":"";});line=*num?"whoever holds it alone scores":"no longer a capture zone";}
+        else if(k=="behaviour"){any=s.change(keep,"",[&](scene::Object& o){spawnkinds::Behaviour b;const auto* kind=spawnkinds::find(o.asset);if(o.kind==K::Enemy&&kind&&spawnkinds::behaviourNamed(value,b)&&spawnkinds::allows(*kind,b))o.behaviour=value;});line=value;}
+        else if(k=="route"){const auto dot=keep.front().find('.');const auto id=dot==std::string::npos?scenejob::routeOf(j,keep.front()):keep.front().substr(0,dot);
+            for(auto& p:j.paths)if(p.id==id)for(auto m:{jobs::PathMode::Loop,jobs::PathMode::Pingpong,jobs::PathMode::Once})if(value==jobs::pathModeName(m)){any=p.mode!=m;p.mode=m;}
+            if(!any)return done("nothing to change");
+            line="the route: "+value;}
+        else if(k.rfind("opt.",0)==0){const auto name=k.substr(4);const auto* d=trapopts::find(name);if(!d)return refuse("there is no setting "+name);
+            for(auto& o:j.objects){if(o.fixed()||std::find(keep.begin(),keep.end(),o.id)==keep.end()||!trapopts::takes(*d,o.spawn.spawn))continue;
+                auto with=o.spawn.options;if(value=="-"){auto& l=with.set;l.erase(std::remove_if(l.begin(),l.end(),[&](auto& x){return x.first==name;}),l.end());}
+                else if(auto no=trapopts::put(with,name,value);!no.empty()){why=no;continue;}
+                std::vector<std::string> paths;for(auto& p:j.paths)paths.push_back(p.id);
+                if(auto no=trapopts::check(with,o.spawn.spawn,o.spawn.behaviour,&paths);!no.empty()){why=no;continue;}
+                if(auto no=trapopts::unbuilt(with,o.spawn.spawn,o.spawn.behaviour);!no.empty()){why=no;continue;}
+                any|=!(with==o.spawn.options);o.spawn.options=with;}
+            if(!any&&!why.empty())return refuse(why);
+            jobs::expand(j);line=std::string(d->name)+" "+(value=="-"?"as usual":value);}
+        else return refuse("there is no setting "+k);
+        if(!any)return done("nothing to change");
+        if(k=="capture"||k=="behaviour")j=scenejob::compose(j,s.objects());}
+    if(!same)remember();
+    draft_=j;changed();selected_=keep;setKey_=mark;setAt_=now;return done(line);
+}
+std::optional<Result> Editor::sceneEdit(const std::vector<std::string>& w,uint64_t now){
+    static const std::set<std::string> verbs{"put","pick","pickadd","sel","moveto","turn","dup","del","size","count","group","ungroup","drag","link","write","face","set","batch"};
+    const std::string& v=w[0];if(!verbs.count(v))return std::nullopt;
+    if(v=="set")return settingEdit(w,now);
+    if(v=="batch"){if(w.size()!=2||(w[1]!="begin"&&w[1]!="end"))return refuse("batch begin or end");batch_=w[1]=="begin";batched_=false;return done(batch_?"...":"done");}
+    if(draft_.story)return refuse("a story job has its own places");
+    std::vector<double> n;   // the numbers after the verb (and after WHAT)
+    for(size_t i=v=="put"?2:1;i<w.size();++i){char* e=nullptr;const double d=std::strtod(w[i].c_str(),&e);if(e==w[i].c_str()||*e||!std::isfinite(d)||std::fabs(d)>200000){n.clear();break;}n.push_back(d);}
+    auto at=[&](size_t i){return jobs::Point{n[i],n[i+1],n[i+2]};};
+    scene::Scene s;s.load(things());s.select(selected_);const auto chosen=s.selected();
+    auto said=[&](size_t k){return k==1?std::string("1 thing"):std::to_string(k)+" things";};
+    // ---- Choosing: no change of the draft ----
+    if(v=="pick"||v=="pickadd"){
+        if(n.size()!=6)return refuse(v+" X Y Z X Y Z");
+        const auto id=s.pick(at(0),at(3));s.select(id,v=="pickadd");selected_=s.selected();
+        return done(selected_.empty()?"nothing chosen":id.empty()?said(selected_.size())+" chosen":"chosen: "+id);}
+    if(v=="sel"){
+        if(w.size()!=2)return refuse("sel ID, next, prev or none");
+        const std::string id=w[1]=="next"||w[1]=="prev"?s.next(chosen.empty()?std::string():chosen.front(),w[1]=="next"?1:-1):w[1]=="none"?std::string():w[1];
+        if(w[1]!="none"&&!s.find(id))return refuse(s.size()?"there is no "+id:"nothing is placed yet");
+        s.select(id);selected_=s.selected();return done(selected_.empty()?"nothing chosen":"chosen: "+id);}
+    if(v=="drag"){
+        if(w.size()!=2||(w[1]!="begin"&&w[1]!="end"))return refuse("drag begin or end");
+        dragging_=w[1]=="begin";dragged_=false;return done(dragging_?"moving":"moved");}
+    if(v=="write"){
+        const auto now=writing();const std::string t=rest(w,1);const bool job=now.what=="Name of the job",message=now.most==jobs::MessageMax;
+        if(!printable(t,now.most,!job))return refuse(job?"a name is 1 to 48 printable characters":"at most "+std::to_string(now.most)+" printable characters");
+        const auto keep=selected_;jobs::Job j=draft_;
+        if(job)j.name=t;else if(message)scenejob::setMessage(j,keep.front(),t);
+        else{for(auto& c:j.checkpoints)if(c.id==keep.front())c.name=t;for(auto& o:j.objects)if(o.id==keep.front())o.name=t;}
+        if(j.triggers.size()>jobs::TriggersMax)return refuse("this job is full");
+        remember();draft_=j;changed();selected_=keep;return done(job?"the job is named "+t:t.empty()?"no text":message?"message: "+t:"named "+t);}
+    if(v=="put"&&w.size()>1){   // what is set for the whole job: where it is put does not matter
+        const std::string& k=w[1];const auto keep=selected_;using M=jobs::Mode;auto set=[&](const std::string& line){changed();selected_=keep;return done(line);};
+        if(k=="convoy"){remember();draft_.modes={M::Coop};return set("played together, as a convoy");}
+        if(k=="race"){remember();draft_.modes={M::Race,M::Coop};return set("a race: everyone for himself");}
+        if(k=="hostile"){remember();draft_.modes={M::Hostile,M::Race};draft_.pvp=jobs::HostileRules{true,true};return set("a hostile race: runners may shove and drain each other");}
+        if(k=="teams"){
+            if(!managed_)return refuse("this job has its own stages");
+            remember();auto& l=draft_.stages[0].objectives;if(!jobs::pointsOf(draft_)){jobs::Objective o;o.kind=jobs::ObjectiveKind::Points;o.cases=100;o.seconds=600;l={o};}
+            auto& n=l[0].sides;n=!n?2:n<jobs::SidesMax?n+1:0;if(n&&draft_.modes.front()==M::Coop)draft_.modes={M::Race,M::Coop};
+            return set(n?std::to_string(n)+" teams: a zone is held against the others, and a team's points count together":"no teams: everyone for himself");}
+        if(k=="points"){
+            if(!managed_)return refuse("this job has its own stages");
+            bool zones=false;for(auto& a:draft_.areas)zones|=a.capture;
+            const auto* p=jobs::pointsOf(draft_);const unsigned sides=p?p->sides:0,back=p?p->back:jobs::BackDefault;unsigned to=!p?100:p->cases<250?250:p->cases<500?500:p->cases<1000?1000:0;
+            if(!to&&zones)to=100;
+            remember();auto& l=draft_.stages[0].objectives;l.clear();
+            if(!to)return set("no points: the job ends when it is done");
+            jobs::Objective o;o.kind=jobs::ObjectiveKind::Points;o.cases=to;o.seconds=600;o.sides=sides;o.back=back;l.push_back(o);
+            return set("a points match: first to "+std::to_string(to)+", or the most after 10 minutes");}}
+    if(v=="put"&&w.size()==5&&w[1]=="patrol"){
+        if(n.size()!=3)return refuse("put patrol X Y Z");
+        std::string why;jobs::Job j=draft_;const auto id=scenejob::patrol(j,chosen.empty()?std::string():chosen.front(),at(0),&why);
+        if(id.empty())return refuse(why);
+        remember();draft_=j;changed();selected_={id};return done("walks here ("+id+")");}
+    if(v=="link"){   // between what is chosen and ID, whichever of them is the place
+        if(w.size()!=2||!s.find(w[1]))return refuse("link ID");
+        auto place=[&](const std::string& id){const auto k=s.find(id)->kind;return k==scene::Kind::Area||k==scene::Kind::Checkpoint;};
+        jobs::Job j=draft_;unsigned on=0,off=0;
+        for(auto& id:chosen){const bool from=place(id);if(from==place(w[1]))continue;
+            if(const auto r=from?scenejob::link(j,id,w[1]):scenejob::link(j,w[1],id))++(*r?on:off);}
+        if(!on&&!off)return refuse("choose an area or a checkpoint, then point at an enemy");
+        if(j.triggers.size()>jobs::TriggersMax)return refuse("this job is full");
+        remember();draft_=j;const auto keep=selected_;changed();selected_=keep;
+        return done(on?"it comes when someone gets here":"it comes when someone is near it again");}
+    // ---- Changes ----
+    std::string what;bool changedAny=false;std::vector<jobs::Path> routes;   // routes: of what was copied
+    if(v=="put"){
+        if(w.size()<5||(n.size()!=3&&n.size()!=4))return refuse("put WHAT X Y Z [COUNT]");
+        scene::Object o;o.at=at(0);const std::string& k=w[1];
+        if(k=="start"){o.kind=scene::Kind::Start;}
+        else if(k=="checkpoint"){o.kind=scene::Kind::Checkpoint;o.radius=10;o.name="CP "+std::to_string(draft_.checkpoints.size()+1);if(draft_.checkpoints.size()>=jobs::CheckpointsMax)return refuse("at most 200 checkpoints");}
+        else if(k=="capture"){o.kind=scene::Kind::Area;o.asset="capture";o.radius=20;if(draft_.areas.size()>=jobs::AreasMax)return refuse("at most 64 areas");}
+        else if(skykinds::find(k)){if(jobs::weatherOf(draft_)>=skykinds::Most)return refuse("at most 6 pieces of weather");
+            if(draft_.objects.size()>=jobs::ObjectsMax)return refuse("at most 1000 things");
+            o.kind=scene::Kind::Weather;o.asset=k;o.radius=float(skykinds::RadiusDefault);}
+        else if(k=="area"||k=="message"){o.kind=scene::Kind::Area;o.radius=k=="area"?30:10;if(draft_.areas.size()>=jobs::AreasMax)return refuse("at most 64 areas");}
+        else if(k=="finish"){if(draft_.line)return refuse("the end of the line is where this job ends");
+            o.kind=scene::Kind::Finish;o.radius=float(draft_.finish?draft_.finish->radius:finishRadius_);}
+        else if(const auto* c=vehiclekinds::find(k)){if(jobs::vehiclesOf(draft_)>=vehiclekinds::Most)return refuse("at most 8 vehicles");
+            if(draft_.objects.size()>=jobs::ObjectsMax)return refuse("at most 1000 things");
+            o.kind=scene::Kind::Vehicle;o.asset=k;o.radius=c->radius;}
+        else if(cargokinds::find(k)){if(jobs::ownCargo(draft_)>=jobs::CasesMax)return refuse("at most 40 pieces of cargo");
+            if(draft_.objects.size()>=jobs::ObjectsMax)return refuse("at most 1000 things");
+            o.kind=scene::Kind::Cargo;o.asset=k;o.radius=1;}
+        else if(const auto* b=buildkinds::find(k)){if(draft_.objects.size()>=jobs::ObjectsMax)return refuse("at most 1000 things");
+            o.kind=scene::Kind::Structure;o.asset=k;o.radius=b->radius;}
+        else{const auto* kind=spawnkinds::find(k);if(!kind)return refuse("there is no "+k+" to place");
+            if(!spawnkinds::ready(*kind))return refuse(k+": not available: "+spawnkinds::refusal(*kind));
+            if(draft_.objects.size()>=jobs::ObjectsMax||draft_.triggers.size()>=jobs::TriggersMax)return refuse("this job is full: at most 500 groups of enemies");
+            o.kind=scene::Kind::Enemy;o.asset=k;o.radius=float(kind->spread);o.count=1;}
+        if(n.size()==4){if(n[3]<1||n[3]!=std::floor(n[3])||n[3]>8192)return refuse("how many: 1 or more");o.count=unsigned(n[3]);}
+        const auto id=s.place(o);selected_=s.selected();what="placed "+k+" ("+id+")";changedAny=true;}
+    else{
+        if(chosen.empty())return refuse("choose something first");
+        if(v=="moveto"){if(n.size()!=3)return refuse("moveto X Y Z");const auto from=s.find(chosen.front())->at,to=at(0);
+            changedAny=s.move(chosen,{to.x-from.x,to.y-from.y,to.z-from.z});what="moved "+said(chosen.size());}
+        else if(v=="face"){if(n.size()!=1)return refuse("face DEGREES");changedAny=s.change(chosen,"",[&](scene::Object& o){o.yaw=float(n[0]);});what="faces "+w[1];}
+        else if(v=="turn"){if(n.size()!=1)return refuse("turn DEGREES");changedAny=s.turn(chosen,float(n[0]));what="turned "+said(chosen.size());}
+        else if(v=="dup"){if(n.size()!=3)return refuse("dup X Y Z");const auto from=s.find(chosen.front())->at,to=at(0);
+            if(draft_.triggers.size()+chosen.size()>jobs::TriggersMax)return refuse("this job is full: at most 500 groups of enemies");
+            {unsigned c=jobs::ownCargo(draft_);for(auto& id:chosen)c+=s.find(id)->kind==scene::Kind::Cargo;if(c>jobs::CasesMax)return refuse("at most 40 pieces of cargo");
+             unsigned r=jobs::vehiclesOf(draft_);for(auto& id:chosen)r+=s.find(id)->kind==scene::Kind::Vehicle;if(r>vehiclekinds::Most)return refuse("at most 8 vehicles");
+             unsigned y=jobs::weatherOf(draft_);for(auto& id:chosen)y+=s.find(id)->kind==scene::Kind::Weather;if(y>skykinds::Most)return refuse("at most 6 pieces of weather");}
+            const auto made=s.copy(chosen,{to.x-from.x,to.y-from.y,to.z-from.z});if(made.empty())return refuse("the start is there once");changedAny=true;what="copied "+said(made.size());
+            // A copy walks a route of its own beside the first one's.
+            const jobs::Point by{to.x-from.x,to.y-from.y,to.z-from.z};
+            s.change(made,"",[&](scene::Object& o){const auto r=o.options.find("move.route");if(o.kind!=scene::Kind::Enemy||r==o.options.end())return;
+                std::set<std::string> ids;for(auto& x:draft_.paths)ids.insert(x.id);for(auto& x:routes)ids.insert(x.id);
+                for(auto& p:draft_.paths)if(p.id==r->second&&draft_.paths.size()+routes.size()<jobs::PathsMax){jobs::Path c=p;auto l=p.decoded;for(auto& q:l){q.x+=by.x;q.y+=by.y;q.z+=by.z;}
+                    c.id.clear();for(unsigned k=1;c.id.empty();++k)if(!ids.count("r"+std::to_string(k)))c.id="r"+std::to_string(k);
+                    if(scenejob::setRoute(c,l)){routes.push_back(c);r->second=c.id;return;}}
+                o.options.erase("move.route");o.options.erase("move.mode");});}
+        else if(v=="del"){std::vector<std::string> l;for(auto& id:chosen)if(id!="start")l.push_back(id);
+            if(l.empty())return refuse("a job needs its start: move it instead");changedAny=s.remove(l);what="deleted "+said(l.size());}
+        else if(v=="size"){if(n.size()!=1||n[0]<0||n[0]>500)return refuse("size: 0 to 500 m");changedAny=s.change(chosen,"",[&](scene::Object& o){if(o.corners.empty()&&o.kind!=scene::Kind::Structure&&o.kind!=scene::Kind::Cargo&&o.kind!=scene::Kind::Vehicle)o.radius=float(n[0]);});what="size "+w[1]+" m";}
+        else if(v=="count"){if(n.size()!=1||n[0]<1||n[0]!=std::floor(n[0])||n[0]>8192)return refuse("count: 1 or more");
+            changedAny=s.change(chosen,"",[&](scene::Object& o){if(o.kind==scene::Kind::Enemy)o.count=unsigned(n[0]);});what="count "+w[1];}
+        else if(v=="group"){changedAny=s.group(chosen);if(!changedAny)return refuse("choose two or more things to group");what="grouped "+said(chosen.size());}
+        else if(v=="ungroup"){changedAny=s.ungroup(chosen);what="ungrouped";}}
+    if(!changedAny)return done("nothing to change");
+    // One drag is one step of undo, however many places it goes through.
+#ifndef MUTANT_STRANDBOX_DRAG_STEPS
+    const std::string mark=v=="size"||v=="count"||v=="face"||v=="turn"?[&]{std::string m=v;for(auto& id:chosen)m+=" "+id;return m;}():std::string();
+    if((!dragging_||!dragged_)&&!(!mark.empty()&&mark==setKey_&&now&&now<setAt_+1500&&!undo_.empty()))remember();
+    if(!mark.empty()){setKey_=mark;setAt_=now;}
+#else
+    remember();
+#endif
+    dragged_=dragging_;
+    std::vector<std::string> removed;const auto finish=draft_.finish;
+    draft_=scenejob::compose(draft_,s.objects(),&removed);draft_.paths.insert(draft_.paths.end(),routes.begin(),routes.end());if(managed_&&draft_.line)draft_.finish=finish;
+    if(v=="put"&&w[1]=="capture"&&draft_.modes==std::vector<jobs::Mode>{jobs::Mode::Coop}){draft_.modes={jobs::Mode::Race,jobs::Mode::Coop};what+="; whoever holds it alone scores";}
+    changed();selected_=s.selected();
+    if(!removed.empty()){what+="; with it: ";for(size_t i=0;i<removed.size();++i)what+=(i?", ":"")+removed[i];}
+    return done(what);
 }
 Result Editor::apply(const std::string& text,const Here& h,uint64_t now){
     (void)now;
@@ -749,7 +989,10 @@ Result Editor::apply(const std::string& text,const Here& h,uint64_t now){
     if(v=="open"){
         if(w.size()<2)return result(refuse("open what: a draft's name, server ID, paste or a DSJ1 string"));
         if(w[1]=="paste")return result(done("reading the clipboard",Effect::OpenPaste));
-        if(w[1]=="last"){if(draft_.name.empty())return result(refuse("no draft yet: start a new job"));active_=true;shown_=true;return result(done("back to "+draft_.name,Effect::Show));}
+        if(w[1]=="last"){if(draft_.name.empty()){   // none in this game yet: the one kept on the disk, when there is one
+                if(std::find(drafts_.begin(),drafts_.end(),Autosave)==drafts_.end())return result(refuse("no draft yet: start a new job"));
+                Result r=done("opening your last draft",Effect::OpenFile);r.file=Autosave;return result(r);}
+            active_=true;shown_=true;return result(done("back to "+draft_.name,Effect::Show));}
         if(w[1]=="server"){if(w.size()!=3)return result(refuse("open server ID"));Result r=done("asking the server for "+w[2],Effect::OpenServer);r.text=w[2];return result(r);}
         if(w[1].rfind("DSJ1-",0)==0||w[1].rfind("dsj1-",0)==0||w[1].rfind("DSR1-",0)==0){std::string why;
             if(!load(rest(w,1),&why))return result(refuse(why));return result(done("opened "+draft_.name,Effect::Show));}
@@ -760,16 +1003,20 @@ Result Editor::apply(const std::string& text,const Here& h,uint64_t now){
     if(!active_)return result(refuse("no draft open: start a new job (edit new)"));
     if(v=="show"){shown_=true;return result(done("shown",Effect::Show));}
     if(v=="hide"){hide();return result(done("hidden (F7 shows it again)",Effect::Hide));}
-    if(v=="close"){if(recording_)stopRecording();active_=false;shown_=false;level_=0;return result(done("Strandbox closed; the draft stays until the game ends",Effect::Close));}
+    if(v=="close"){if(recording_)stopRecording();active_=false;shown_=false;level_=0;return result(done("Strandbox closed; your draft is kept",Effect::Close));}
     if(v=="undo"){
         if(undo_.empty())return result(refuse("nothing to undo"));
-        draft_=undo_.back();undo_.pop_back();
+        redo_.push_back(draft_);setKey_.clear();draft_=undo_.back();undo_.pop_back();
 #ifndef MUTANT_STRANDBOX_UNDO_KEEPS
         changed();
 #endif
         return result(done("undone"));}
+    if(v=="redo"){
+        if(redo_.empty())return result(refuse("nothing to do again"));
+        undo_.push_back(draft_);setKey_.clear();draft_=redo_.back();redo_.pop_back();changed();return result(done("done again"));}
     // During a dry run the draft stays as it is: what changes it waits; saving, copying and publishing it do not.
     if(dry_&&v!="back"&&v!="save"&&v!="copy"&&v!="publish"&&v!="goto")return result(refuse("a dry run is under way: stop it first (Dry run)"));
+    if(auto r=sceneEdit(w,now))return result(*r);
     // ---- Job ----
     if(v=="name"||v=="text"){
         const std::string t=rest(w,1);const bool name=v=="name";
@@ -1009,11 +1256,12 @@ bool Editor::load(const std::string& text,std::string* why){
     if(!j){if(why)*why=w;return false;}
     if(recording_){recording_=false;raw_.clear();}
     placing_=false;corners_.clear();
-    draft_=*j;undo_.clear();dry_=false;++draftSerial_;
+    draft_=*j;undo_.clear();redo_.clear();selected_.clear();dragging_=false;dry_=false;++draftSerial_;
     if(draft_.id.rfind("local-",0)==0)draft_.id.clear();
     // Managed: one stage of the editor's own shape (reach every checkpoint in order, follow the line).
     managed_=draft_.stages.size()==1;
-    if(managed_)for(auto& o:draft_.stages[0].objectives)managed_&=(o.kind==jobs::ObjectiveKind::Reach&&o.order&&!o.all)||o.kind==jobs::ObjectiveKind::Follow||o.kind==jobs::ObjectiveKind::Defeat;
+    if(managed_)for(auto& o:draft_.stages[0].objectives)managed_&=(o.kind==jobs::ObjectiveKind::Reach&&o.order&&!o.all)||o.kind==jobs::ObjectiveKind::Follow||o.kind==jobs::ObjectiveKind::Defeat||o.kind==jobs::ObjectiveKind::Points
+        ||(o.kind==jobs::ObjectiveKind::Deliver&&o.to=="finish"&&jobs::ownCargo(draft_)&&o.cases==std::min(jobs::ownCargo(draft_),jobs::CasesMax));
     if(managed_&&draft_.finish)finishRadius_=draft_.finish->radius;
     active_=true;shown_=true;level_=0;page_=0;row_=0;changed();edits_=0;
     return true;
@@ -1215,6 +1463,8 @@ std::vector<Mark> Editor::marks(const Here& h) const {
     for(size_t k=0;k<corners_.size();++k){jobs::Point p;p.x=corners_[k][0];p.z=corners_[k][1];p.y=h.known?h.at.y:draft_.start.at.y;v.push_back({p,"Corner "+std::to_string(k+1)});}
     for(auto& t:draft_.triggers)for(auto& a:t.actions)if(a.kind==jobs::ActionKind::BossTrap||a.kind==jobs::ActionKind::MuleTrap||a.kind==jobs::ActionKind::Spawn)v.push_back({a.at,"Trap "+t.id});
     for(auto& p:draft_.paths)if(!p.decoded.empty())v.push_back({p.decoded.front(),"Route "+p.id});
+    for(auto& o:draft_.objects)if(const auto* c=vehiclekinds::find(o.vehicle))v.push_back({o.spawn.at,o.name.empty()?c->title:o.name});
+    for(auto& o:draft_.objects)if(const auto* c=cargokinds::find(o.cargo))v.push_back({o.spawn.at,o.name.empty()?c->title:o.name});
     if(recording_&&!raw_.empty())v.push_back({raw_.back(),"Recording"});
     if(h.known)std::stable_sort(v.begin(),v.end(),[&](const Mark& a,const Mark& b){return route::ground(a.at,h.at)<route::ground(b.at,h.at);});
     if(v.size()>MarksMax)v.resize(MarksMax);

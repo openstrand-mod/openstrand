@@ -122,11 +122,18 @@ std::string Gate::check(const jobs::Dispatch& d,const Facts& f,uint64_t now){
         if(f.inEvent)return "a game event runs";
         if(f.down)return "the porter is down";
         if(k==K::Arena&&arenas_.count(d.trigger))return "this trap's arena already ran";
-        if(arena||spawn){   // a titan and a whale may come at once (one driver each); one of each boss (or spawn kind) every 5 s
+        if(arena||spawn){   // a titan and a whale may come at once (one driver each); one of each boss every 5 s
             const std::string what=spawn?"spawn "+d.action.spawn:d.action.boss;
-            auto at=lastArena_.find(what);
+            // A spawn is one group: a trigger may make several of one kind (soldiers from both sides), so only the same group
+            // again within 5 s is refused (a convoy member's copy of a trigger that fired here as well).
+#ifndef MUTANT_JOB_SPAWN_KIND_RATE
+            const std::string once=spawn?what+" "+std::to_string(d.trigger)+" "+gamePlace(d.action.at):what;
+#else
+            const std::string once=what;
+#endif
+            auto at=lastArena_.find(once);
             if(at!=lastArena_.end()&&now<at->second+KindEveryMs)return "one "+what+" every 5 s";
-            lastArena_[what]=now;}
+            lastArena_[once]=now;}
         else{
         auto it=last_.find(k);
         if(it!=last_.end()&&now<it->second+KindEveryMs)return "one of its kind every 5 s";

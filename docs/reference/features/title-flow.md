@@ -80,7 +80,8 @@ on its default server no game led and each guest loaded its own save.) In `mod/t
 - **Guests wait for the host on the title.** While the host's game is on the title (its fresh `titleflow` entry is not
   `Idle`), a guest's Continue or Load is refused (`TITLEFLOW refused title load slot ..: waiting for the host to release
   Continue/Load`). Continue is refused before the title fades (`0x32778f0`; the log says `Continue is held before the title fades`), so
-  the menu stays; refused only at the load, as on the Xbox app, the screen stays black until the host continues. A guest whose host is in the world, or whose host entry expired (60 s), is free. (Before 2026-12-16 a
+  the menu stays; refused only at the load, as on the Xbox app, the screen stays black until the host continues. A card on the title says
+  what to wait for ([overlay](overlay.md)). A guest whose host is in the world, or whose host entry expired (60 s), is free. (Before 2026-12-16 a
   guest that had once heard the owner stayed gated for good.)
 - **The host's Continue/Load releases the guests.** The gate records each title load it lets through; the host's own
   load becomes `AllowLoad` (`TITLEFLOW the host loads slot 15 255: the guests are released (nonce N, their games

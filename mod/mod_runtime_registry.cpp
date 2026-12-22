@@ -2107,7 +2107,7 @@ namespace mod_runtime {
     }
     void Runtime::runSpawnLine(const mod::spawnreg::Command& c){
         namespace sr=mod::spawnreg;
-        auto news=[&](const std::string& refused){if(c.tag&&spawnNews.size()<16)spawnNews.push_back({"spawn",refused});};   // a job's spawn trap (tickJobs)
+        auto news=[&](const std::string& refused){if(c.tag&&spawnNews.size()<16)spawnNews.push_back({"spawn",refused,*c.tag});};   // a job's spawn trap (tickJobs)
         if(!(config.puppetProbe&&!cargoCommand.empty())){note("SPAWNREG refused: needs puppet_probe (the lab's command files)\n");news("off here (the spawn registry needs puppet_probe)");return;}
         spawnRegSetup();
         if(c.verb==sr::Verb::Census){note(spawnFront.census().c_str());note(bossFront.census().c_str());return;}

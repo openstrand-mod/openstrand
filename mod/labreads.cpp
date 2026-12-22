@@ -115,11 +115,7 @@ std::string jobdocJson(const jobeditor::Editor* e){
     if(!e||!e->active())return "{\"open\":false}";
     const auto& d=e->draft();const std::string doc=e->document();
     std::optional<jobs::Job> back;if(!doc.empty())back=jobs::parse(doc);
-#ifndef MUTANT_JOBDOC_FORMAT
     const unsigned format=back?back->format:d.format;
-#else
-    const unsigned format=jobs::Format;   // the mutant: the build's newest format, not the document's
-#endif
     std::string o="{\"open\":true,\"name\":"+q(d.name)+",\"id\":"+q(d.id)+",\"valid\":"+tf(e->valid())+",\"errors\":[";
     for(size_t i=0;i<e->errors().size();++i)o+=std::string(i?",":"")+q(e->errors()[i]);
     o+="],\"format\":"+std::to_string(format)+",\"digest\":"+(back?q(jobs::digestHex(*back)):std::string("null"))+",\"tier\":"+q(jobs::tierName(jobs::tier(d)));

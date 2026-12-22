@@ -397,8 +397,8 @@ class Spawn(unittest.TestCase):
         self.assertEqual(s['spawn_stages'][1][0], dict(kind='titan', count=2, behaviour='hold'))
         self.assertEqual((s['spawn_end'], s['spawn_start'], s['spawn_step'], s['spawn_side'], s['spawn_format1']), ('finish', s['open_at'], 80, 40, True))
         text = '\n'.join(steps)
-        order = [text.index(w) for w in ('godmode on', 'spawn-place1..N', 'spawn-format1', 'spawnold', 'Format 1 still runs.', 'spawn-format-gate',
-                                         'a spawn action needs format 2', 'spawn-load', 'format 2, traps [spawn], tier boss', 'spawn-go',
+        order = [text.index(w) for w in ('godmode on', 'spawn-place1..N', 'spawn-format1', 'spawnold', 'Format 1 still runs.',
+                                         'spawn-load', 'format 4, traps [spawn], tier boss', 'spawn-go',
                                          'spawn-stage1-alive', 'spawn soldier 3 1225 335 165 roam', 'spawn-stage1-despawn', 'JOB Stage 2/3.',
                                          'despawn tag K', 'spawn-stage2-alive', 'spawn titan 2 1305 335 165 hold', 'spawn quad 1 1305 335 165 roam',
                                          'spawn-stage3-alive', 'spawn soldier_ww2 2 1385 335 165 roam', 'spawn-stage3-despawn', 'c3 1385 295 165: JOB result finished',
@@ -494,9 +494,9 @@ class Spawn(unittest.TestCase):
         self.assertIn("command('puppet.job', 'fetch', pub['id'], 'coop'", live)
         self.assertIn('last_pub[0] + 62', live)
         self.assertIn("for p in SERVER_PARTS", source[source.index('def live(tag):'):])
-        # Godmode before anything spawns; the format-1 regression and the gate before the spawn job; the stage's
+        # Godmode before anything spawns; the format-1 regression before the spawn job; the stage's
         # groups judged alive before the porter moves; the despawn awaited after; nothing held at the end.
-        order = [live.index(w) for w in ("god('on')", "load('spawnold', doc)", "load', 'spawnbad', 'coop'", "load('spawn', spawn_job(", "mark0 = len(log()); ds('cmd', 'puppet.job', 'go')",
+        order = [live.index(w) for w in ("god('on')", "load('spawnold', doc)", "load('spawn', spawn_job(", "mark0 = len(log()); ds('cmd', 'puppet.job', 'go')",
                                          'rows, loads = wait_settled(tags)', "step(f'{name}-alive'", "command('puppet.job', 'abandon'",
                                          "ds('cmd', 'puppet.ride', 'goto', *(f'{v:g}' for v in cps[i]))", 'gone = wait_gone(tags)',
                                          "step(f'{name}-despawn'", "step('spawn-empty'", "command('puppet.cargo', 'despawn', 'all'", "god('off')")]
@@ -504,7 +504,7 @@ class Spawn(unittest.TestCase):
         self.assertIn('ok_not_early=not early', live)
         self.assertIn("ok_cleanup_line=all(f'JOB action cleanup of spawn{why} -> puppet.cargo despawn tag {t}' in text for t in tags)", live)
         self.assertIn("ok_nothing_held=not held", live)
-        self.assertIn("'spawn', 'spawnold', 'spawnbad'", source[source.index("for name in ('smoke'"):])   # the job files removed at the end
+        self.assertIn("'spawn', 'spawnold'", source[source.index("for name in ('smoke'"):])   # the job files removed at the end
         self.assertLess(source.index("        if 'spawn' in s['parts']:\n            spawn_part()"), source.index("        if 'arena' in s['parts']:\n            arena()"))
 
 

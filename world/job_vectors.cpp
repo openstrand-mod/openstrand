@@ -37,7 +37,7 @@ int main(){
     Value meta=Value::object();
     auto limit=[&](const char* k,double x){meta.set(k,x);};
     limit("BytesMax",double(j::BytesMax));limit("CheckpointsMax",double(j::CheckpointsMax));limit("AreasMax",double(j::AreasMax));limit("StagesMax",double(j::StagesMax));
-    limit("ObjectivesMax",double(j::ObjectivesMax));limit("RestrictionsMax",double(j::RestrictionsMax));limit("TriggersMax",double(j::TriggersMax));
+    limit("ObjectivesMax",double(j::ObjectivesMax));limit("RestrictionsMax",double(j::RestrictionsMax));limit("TriggersMax",double(j::TriggersMax));limit("NearMin",double(j::NearMin));limit("NearMax",double(j::NearMax));
     limit("ActionsMax",double(j::ActionsMax));limit("PathsMax",double(j::PathsMax));limit("GiveMax",double(j::GiveMax));limit("CornersMin",double(j::CornersMin));
     limit("CornersMax",double(j::CornersMax));limit("NameMax",double(j::NameMax));limit("TextMax",double(j::TextMax));limit("MessageMax",double(j::MessageMax));
     limit("IdMax",double(j::IdMax));limit("AuthorKeyMax",double(j::AuthorKeyMax));limit("AuthorNameMax",double(mod::route::AuthorMax));limit("VersionMax",double(j::VersionMax));

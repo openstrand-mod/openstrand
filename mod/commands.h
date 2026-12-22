@@ -14,8 +14,13 @@
 #include <string>
 #include <vector>
 namespace mod::commands {
-constexpr size_t MaxQueued=16;          // posted and not taken yet, all files together; more are refused
-constexpr size_t MaxLine=256;           // a command line, stamp included (the command files are read up to 4096 bytes)
+constexpr size_t MaxQueued=64;          // posted and not taken yet, all files together; more are refused (a job's trigger may set off 8 actions at once)
+#ifndef MUTANT_JOB_COMMAND_LINE_SHORT
+constexpr size_t MaxLine=32768;         // a posted line, stamp included: a spawn with every option and a drawn route of 512 points fits (jobs_test.cpp)
+                                        // (a command file is still read up to 4096 bytes)
+#else
+constexpr size_t MaxLine=256;
+#endif
 constexpr uint64_t TakeWithinMs=10000;  // a command no handler took in this time is dropped (its feature is off here)
 // "VERB ARGS STAMP\n": the line a test driver writes into the command file. verbAndArgs is trimmed; "" when it is empty or holds a
 // control character (a line break would make two commands of one).

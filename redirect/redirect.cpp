@@ -21,6 +21,7 @@
 #include "iat_patch.h"
 #include "module_hold.h"
 #include "module_policy.h"
+#include "overlay_hook.h"
 #include "package_win.h"
 #include "audit_throttle.h"
 #include "hook_list.h"
@@ -611,6 +612,9 @@ FARPROC WINAPI hook_GetProcAddress(HMODULE m,LPCSTR name) {
     if(scope.nested()) return real_gpa(m,name);
     auto p=real_gpa(m,name);
     for(auto& e:entries) if(p==e.original) return e.hook;
+    if(p&&name&&(reinterpret_cast<uintptr_t>(name)>>16)&&!std::strncmp(name,"CreateDXGIFactory",17)){
+        overlay_hook::say=[](const wchar_t* what){note(L"OVERLAY",what,L"");};
+        if(auto ours=overlay_hook::lookup(name,p))return ours;}
     // Cheap name test first: only the XInputGetState lookup pays for the module-name query.
     if(pad_enabled&&p&&name&&(reinterpret_cast<uintptr_t>(name)>>16)&&!std::strcmp(name,"XInputGetState")) {
         wchar_t path[MAX_PATH];DWORD n=GetModuleFileNameW(m,path,MAX_PATH);
@@ -1466,6 +1470,7 @@ BOOL CALLBACK bootstrap_mod(PINIT_ONCE,PVOID,PVOID*) {
             note(L"MOD_FAILED",L"optional mod failed to load/start",dll);return TRUE;
         }
         if(pad_enabled) {
+            overlay_hook::frame=reinterpret_cast<overlay_hook::Frame>(reinterpret_cast<void*>(real_gpa(mod_handle,"mod_overlay_present")));
             auto pad=reinterpret_cast<PadFn>(real_gpa(mod_handle,"mod_pad"));
             if(!pad) fatal("redirect: virtual pad export missing\n");
             pad_source.store(pad,std::memory_order_release);

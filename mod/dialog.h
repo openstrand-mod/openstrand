@@ -46,6 +46,8 @@ private:
 uint8_t setting(size_t rows);
 unsigned rowOf(size_t rows,uint8_t type);
 Api nativeApi(discovery::Sampler&);
+// The game's input lock on player 0's controller, every function (the dialogues' own; other users take an id of theirs).
+Lock nativeLock(discovery::Sampler&,uint32_t id);
 // The menu resource (DSUIMenuResource) members: CommonDialogueMenuPage and Fact_CommonDialogue_Opened. The Xbox app's build
 // has 16 more bytes in its MenuResource base (two members of its own), so every member after it sits 0x10 later there
 // (RTTI of both builds; its own simple dialogue call 0x366d640 reads [res+0x228] and [res+0x3d8]).

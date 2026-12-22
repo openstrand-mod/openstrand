@@ -302,6 +302,7 @@ def configure(c, slot):
     live.keys_configure(c, slot)
     if (NG_DIRECT and slot == 0) or NG_PAIRED:
         c.update(title_flow_newgame_lab=True)
+    if os.environ.get('TITLEFLOW_OVERLAY') == '0': c.update(overlay=False)   # the title without the card
     CONFIGURED[slot] = c
 
 
@@ -418,10 +419,14 @@ def guest_refused_waiting():
     report['after_refusal_s1'] = (after or '')[:200]
     check('guest_not_in_world_after_refusal', not in_world(after))
     check('guest_still_on_title_after_refusal', title_screen(after))
+    # The card on the title says it (mod/cards.h): the host hosts, the guest waits for him.
+    if os.environ.get('TITLEFLOW_OVERLAY') != '0':
+        check('host_card', re.search(r'^CARD title: You host this story$', log(0), re.M) is not None)
+        check('guest_card_waits', re.search(r'^CARD title: You joined .* \(waits\)$', log(1), re.M) is not None)
     for wait in (0, 6): time.sleep(wait); title_pictures(f'refused{wait}')
     # The menu is still there: a refusal after the game's own fade left a black screen (live tc4).
     for slot in (0, 1): check(f'held_before_the_fade_s{slot}', 'TITLEFLOW Continue is held before the title fades' in log(slot))
-    lit = re.search(r'"mean":([0-9.]+)', report['picture_refused6_s1'])   # the title about 110, a black screen 0
+    lit = re.search(r'"mean":([0-9.]+)', report['picture_refused6_s1'])   # the title about 110, a black screen with the card 2
     check('guest_title_not_black', bool(lit) and float(lit.group(1)) > 40)
 
 

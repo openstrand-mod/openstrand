@@ -213,7 +213,7 @@ registry uses the same code underneath.
 
 `trapopts.h` is the table of every option a spawn may carry beyond its kind, count, place, behaviour and spread
 (placement, movement, targeting, awareness, difficulty, kind options, lifetime, respawn, which games make it, spawn style).
-The job format (format 3 `options`), the lab line (`NAME=VALUE`), Strandbox (`spawnopt`) and `Registry::place` read the
+The job format (an object's `options`), the lab line (`NAME=VALUE`), Strandbox (`spawnopt`) and `Registry::place` read the
 same table. Every option parses and is stored; `place()` refuses an option of another kind (`kind.dive is not an option
 of quad`), a hold radius without `hold`, and any option whose effect is not built for the kind, by name:
 `not built yet: NAME=VALUE` (for KIND).
@@ -273,8 +273,7 @@ with its own key; a boss spawned is the member's own fight only.
 Strandbox's Traps page has **Spawn here** and **Spawn at a checkpoint**: kind (the registry's list, a refused kind
 shown with "not available" and its reason), count 1 to the kind's ceiling (`spawnkinds.h` `limit`: one ghost, 256
 gazers, 8192 soldiers), behaviour, spread (0: the kind's own) and the trigger's condition; **Spawn option of trigger N**
-sets one option. Adding a spawn makes the draft format 2, an option or a patrol route format 3; documents without them
-keep their format, so their digest and older builds are unaffected.
+sets one option. Each spawn is an object of the job ([the document](jobs.md#interfaces-as-built)).
 
 ## Tests
 

@@ -101,15 +101,15 @@ void jobdoc(){
     {auto v=json::parse(jobdocJson(&e));CHECK(v.get("open").boolean()&&!v.get("valid").boolean(true)&&!v.get("errors").items().empty());}
     CHECK(e.apply("cp 10",at(100,0)).ok&&e.valid());
     {const auto text=jobdocJson(&e);auto v=json::parse(text);const auto back=mod::jobs::parse(e.document());CHECK(back.has_value());
-     CHECK(v.get("valid").boolean()&&v.get("errors").items().empty()&&v.get("format").integer()==1&&back&&v.get("digest").string()==mod::jobs::digestHex(*back));
-     CHECK(v.get("doc").get("format").integer()==1&&v.get("doc").get("checkpoints").items().size()==1&&v.get("doc").get("modes").items().size()==1);
+     CHECK(v.get("valid").boolean()&&v.get("errors").items().empty()&&v.get("format").integer()==4&&back&&v.get("digest").string()==mod::jobs::digestHex(*back));
+     CHECK(v.get("doc").get("format").integer()==4&&v.get("doc").get("checkpoints").items().size()==1&&v.get("doc").get("modes").items().size()==1);
      CHECK(text.find(",\"doc\":"+e.document()+"}")!=std::string::npos);   // the canonical document itself, unchanged
      const auto& cp=v.get("doc").get("checkpoints").items()[0].get("at").items();CHECK(cp.size()==3&&cp[0].real()==100&&cp[1].real()==5&&cp[2].real()==0);}   // presence axes
     const auto quad=std::to_string(mod::spawnkinds::indexOf("quad"));
     CHECK(e.apply("spawn "+quad+" 2 0 0 3 0 60 0",at(10,4)).ok);
-    CHECK(json::parse(jobdocJson(&e)).get("format").integer()==2);
+    CHECK(json::parse(jobdocJson(&e)).get("format").integer()==4);
     CHECK(e.apply("spawnopt 0 move.radius 25",at(0,0)).ok);
-    {auto v=json::parse(jobdocJson(&e));CHECK(v.get("format").integer()==3&&v.get("doc").get("triggers").items().size()==1&&v.get("tier").string()=="boss");}
+    {auto v=json::parse(jobdocJson(&e));CHECK(v.get("format").integer()==4&&v.get("doc").get("triggers").items().size()==1&&v.get("tier").string()=="boss");}
     CHECK(e.apply("mode 1",at(0,0)).ok);
     {auto v=json::parse(jobdocJson(&e));const auto& m=v.get("doc").get("modes").items();CHECK(m.size()==1&&m[0].string()=="race");}
 }

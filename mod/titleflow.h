@@ -235,6 +235,9 @@ public:
     // Game reaches about 1.5 s after its accept, long before its opening cutscenes end and the porter is in the world.
     Step step(bool onTitle,bool inWorld,double nowMs,bool worldModule=false);
     std::string describe(double nowMs) const;
+    // For the card on the title screen (cards.h): who leads, whether he waits there too or has begun a new game, who else is on the title.
+    struct Seen {bool leader=false,hostSeen=false,hostWaits=false,newGame=false;std::string hostName;std::vector<std::string> here;};
+    Seen seen(double nowMs) const;
 private:
     uint32_t highestHeardNonce() const;
     const PeerState* activeDirective(double nowMs) const;

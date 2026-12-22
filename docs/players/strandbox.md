@@ -166,8 +166,7 @@ A new trap or trigger fires once, for the first runner who sets it off (change t
   (1 up to the kind's own limit: one ghost, one set of hands, 256 gazers, 8192 soldiers), what they do (hold, roam or toward you; not every kind takes every one; titans, whales, octopuses, quads, soldiers, MULEs, Demens and Higgs can hold their place) and how far apart (0: the kind's
   own spacing; for a BT area its radius). A ghost's encounter is its grab: it ends once you are free. Hands must be placed inside a BT area: the game's own hands come once one of
   the area's gazers is hunting (it brings the nearest to the point, waiting up to a minute for one), and outside a BT
-  area they are refused. Kinds the mod cannot place yet are listed with "not available" and why. A
-  job with a spawn trap is saved in job format 2.
+  area they are refused. Kinds the mod cannot place yet are listed with "not available" and why.
 - **Arena (a Boss Battle replay):** the temporary fallback for a boss: the porter goes to the private room, fights the
   replay's boss and comes back. The picker names the replays; one not yet verified as a job is listed with "not
   available" and why. An arena runs only where the game's config allows `job_arena_fallback` and the server's
@@ -186,7 +185,7 @@ A new trap or trigger fires once, for the first runner who sets it off (change t
   `spawnopt N player "Porter D"`; double quotes and backslashes inside the name use `\"` and `\\`), `range` and
   `owner` (with all: whose game the others' copies follow, who set it off or
   the host). Every other option is saved with the job and Strandbox says
-  "not built yet": such a trap is refused when it fires, with that reason. A job with options is saved in job format 3.
+  "not built yet": such a trap is refused when it fires, with that reason.
 
 **Triggers** (page Triggers):
 
@@ -266,6 +265,10 @@ The draft cannot be changed during a dry run; it can be saved, copied and publis
 the server. A dry run is refused while another job's run is under way.
 
 ## Save, copy and publish
+
+Your draft is kept for you: a few seconds after each change it is on your disk, so a crash or closing the game does not
+lose it. Press **F6** in the next game to carry on. A change that leaves a problem (a line starting with "!") is kept once
+the problem is fixed. **Save draft** gives a draft a file of its own; two drafts with the same name never replace each other.
 
 Strandbox checks the draft after every change, as the server will. While the draft has a problem (for example
 `! trigger t1: area a1 does not exist`, or `nothing to do yet` for a job with no checkpoint and no line), save, copy,

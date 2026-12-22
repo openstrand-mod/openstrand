@@ -1,0 +1,33 @@
+#pragma once
+// A job (jobs.h) seen as a scene (scene.h) and back: its start, finish, checkpoints, areas and objects with their own ids.
+// Everything else of the job (stages, triggers, rules, the line) stays in the job. Writing a scene back takes out what
+// named a thing that is gone and says so, as the web editor does. Pure.
+#include "jobs.h"
+#include "scene.h"
+#include <optional>
+#include <string>
+#include <utility>
+#include <vector>
+namespace mod::scenejob {
+std::vector<scene::Object> objects(const jobs::Job&);
+// The job with the scene's things in it. `removed`: what went with a deleted thing, one line each for the player.
+// A group of enemies that no trigger places yet gets one of its own: it comes when a runner is near.
+jobs::Job compose(const jobs::Job&,const std::vector<scene::Object>&,std::vector<std::string>* removed=nullptr);
+// What sets off what: an enemy comes when someone enters this area or reaches this checkpoint. link: from now on (true) or no more
+// (false: then it comes when a runner is near again); nullopt when these two cannot be linked. links: every pair {area or
+// checkpoint, enemy} of the job.
+std::optional<bool> link(jobs::Job&,const std::string& source,const std::string& enemy);
+std::vector<std::pair<std::string,std::string>> links(const jobs::Job&);
+// Patrol routes. A route short enough to edit by hand (PatrolMax points) shows its points as things "ROUTE.N"; its first is not
+// one while an enemy that walks it stands there: it goes with him. patrol: another point after `after` (an enemy: at the end of
+// his route, a new one when he has none; a point: right after it). The new point's id, or "" with why.
+constexpr size_t PatrolMax=24;
+std::string patrol(jobs::Job&,const std::string& after,const jobs::Point& at,std::string* why=nullptr);
+std::string routeOf(const jobs::Job&,const std::string& enemy);       // the route he walks, "" none
+bool setRoute(jobs::Path&,const std::vector<jobs::Point>&);           // the points and their string; false: not a route
+// The message shown to whoever enters this area; "" none. setMessage: another text, or "" to take it away.
+std::string messageOf(const jobs::Job&,const std::string& area);
+bool setMessage(jobs::Job&,const std::string& area,const std::string& text);
+// Takes out every objective, trigger and action that names something the job does not have.
+void prune(jobs::Job&,std::vector<std::string>* removed=nullptr);
+}

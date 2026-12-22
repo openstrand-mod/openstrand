@@ -4,6 +4,7 @@
 // then the action kinds to command lines and their gates; story jobs (the catalogue, a boss replay, a standard order) and
 // the job board. Every protection has a mutant (Makefile JOBS_MUTANTS).
 #include "jobs.h"
+#include "commands.h"
 #include "jobaction.h"
 #include "jobrunner.h"
 #include "jobclient.h"
@@ -80,10 +81,8 @@ static void format(){
     CHECK(refusal(replaceOnce(example(),"{\"message\":\"Something is coming.\"}","{\"boss_trap\":{\"boss\":\"titan\",\"at\":[150,10,0]}}")).empty());   // a boss trap is a format 1 kind
     {Job k=must(replaceOnce(replaceOnce(example(),"{\"message\":\"Something is coming.\"}","{\"boss_trap\":{\"boss\":\"titan\",\"at\":[150,10,0]}}"),"{\"follow\":true}","{\"defeat\":\"t1\"}"));CHECK(tier(k)==Tier::Boss);}
     CHECK(!refusal(replaceOnce(example(),"{\"follow\":true}","{\"defeat\":\"t2\"}")).empty());   // t2 has no boss trap
-    CHECK(!refusal(replaceOnce(example(),"\"format\":1","\"format\":4")).empty()&&!refusal(replaceOnce(example(),"\"format\":1","\"format\":0")).empty());
-    {Job k=must(replaceOnce(example(),"\"format\":1","\"format\":3"));CHECK(k.format==3&&canonical(k).rfind("{\"format\":3,",0)==0);}   // format 3 reads
-    {Job k=must(replaceOnce(example(),"\"format\":1","\"format\":2"));CHECK(k.format==2&&canonical(k).rfind("{\"format\":2,",0)==0);}   // format 2 reads; it stays 2
-    CHECK(j.format==1&&canonical(j).rfind("{\"format\":1,",0)==0);   // a format 1 document stays 1 (its digest unchanged)
+    CHECK(!refusal(replaceOnce(example(),"\"format\":1","\"format\":5")).empty()&&!refusal(replaceOnce(example(),"\"format\":1","\"format\":0")).empty());
+    for(const char* f:{"1","2","3","4"}){Job k=must(replaceOnce(example(),"\"format\":1",std::string("\"format\":")+f));CHECK(k.format==4&&canonical(k)==canonical(j)&&canonical(k).rfind("{\"format\":4,",0)==0);}   // read in any format, kept in one
     CHECK(!refusal("").empty()&&!refusal("[]").empty()&&!refusal("{\"format\":1}").empty());
     CHECK(!refusal(std::string(BytesMax+1,' ')).empty());
     // Every truncation of the canonical form is refused (and nothing crashes).
@@ -137,6 +136,19 @@ struct Walk {
     bool said(const std::string& part) const {for(auto& n:out.notes)if(n.text.find(part)!=std::string::npos)return true;return false;}
     size_t posted(ActionKind k) const {size_t n=0;for(auto& a:out.actions)if(a.action.kind==k)++n;return n;}
 };
+// A job's own cargo: only its pieces count, carried or set down there, and the guide goes to them first.
+void ownCargoRuns(){
+    std::string why;const auto j=parse(R"({"format":4,"name":"Boxes","start":{"at":[0,10,0],"countdown":false},"objects":[{"id":"o1","asset":"resins","at":[20,10,0]},{"id":"o2","asset":"metals","at":[30,10,0]}],"finish":{"at":[100,10,0],"radius":10},"stages":[{"id":"s1","objectives":[{"deliver":{"cases":2,"to":"finish"}}]}]})",&why);
+    CHECK(j&&ownCargo(*j)==2);if(!j){std::puts(why.c_str());return;}
+    Job k=*j;Runner r(k,1,Mode::Coop);Out o;uint64_t ms=1000;using P=Sample::Piece;
+    auto feed=[&](double x,std::vector<P> c){Sample s;s.ms=ms+=100;s.at={x,10,0};s.cases=9;s.vitals=Vitals::Ok;s.flagsKnown=true;s.cargo=c;r.feed(s,o);};
+    const P a{{20,10,0},true,false},b{{30,10,0},false,false};
+    for(int i=0;i<3;++i)feed(0,{a,b});for(int i=1;i<=15;++i)feed(i,{a,b});CHECK(r.state()==State::Running);
+    CHECK(r.target()&&r.target()->first=="Cargo"&&r.target()->second.x==20);
+    feed(20,{{{20,10,0},true,true},b});CHECK(r.target()&&r.target()->second.x==30);
+    for(double x=20;x<=100;x+=0.6)feed(x,{{{x,10,0},true,true},b});CHECK(r.state()==State::Running);   // nine of his own do not count
+    feed(100,{{{97,10,0},true,false},{{100,10,0},true,true}});feed(100,{{{97,10,0},true,false},{{100,10,0},true,true}});CHECK(r.state()==State::Finished);
+}
 static void solo(){
     Job j=must(example());
     {   Walk w(j);w.at(0,0);w.to(20,0);w.to(100,0);w.to(200,0);CHECK(w.r.stage()==1&&w.said("Ridge reached.")&&w.said("Pass reached."));
@@ -437,13 +449,45 @@ static void traps(){
 static std::string spawnJob(const std::string& spawn="{\"kind\":\"soldier\",\"count\":4,\"at\":[1330,200,216]}"){
     return replaceOnce(replaceOnce(example(),"{\"message\":\"Something is coming.\"}","{\"spawn\":"+spawn+"}"),"\"format\":1","\"format\":2");
 }
+// The objects of a job (format 4): placed by id, by one or several triggers; what the player calls them is not a rule.
+static void objects(){
+    auto doc=[](const std::string& objects,const std::string& does){
+        return replaceOnce(replaceOnce(replaceOnce(example(),"{\"message\":\"Something is coming.\"}",does),"\"format\":1","\"format\":4"),"\"stages\":[","\"objects\":["+objects+"],\"stages\":[");};
+    const std::string a="{\"id\":\"camp\",\"asset\":\"soldier\",\"count\":4,\"at\":[1330,200,216],\"options\":{\"weather\":\"off\"},\"name\":\"North gate\",\"group\":\"g1\"}",b="{\"id\":\"o7\",\"asset\":\"mule\",\"count\":2,\"at\":[1390,200,216]}";
+    Job j=must(doc(a+","+b,"{\"place\":[\"camp\",\"o7\"]}"));
+    CHECK(j.objects.size()==2&&j.triggers[0].actions.size()==3&&j.triggers[0].actions[0].object=="camp"&&j.triggers[0].actions[0].spawn=="soldier"&&j.triggers[0].actions[0].options.get("weather")=="off"&&j.triggers[0].actions[1].count==2);
+    CHECK(canonical(must(canonical(j)))==canonical(j)&&canonical(j).find("{\"place\":[\"camp\",\"o7\"],\"where\":\"self\"}")!=std::string::npos&&canonical(j).find("\"name\":\"North gate\",\"group\":\"g1\"")!=std::string::npos);
+    {Job k=j;k.objects[0].name="South gate";k.objects[0].group.clear();CHECK(digestHex(k)==digestHex(j)&&canonical(k)!=canonical(j));k.objects[0].spawn.at.x+=1;expand(k);CHECK(digestHex(k)!=digestHex(j));}
+    // Changed as an object (the editor's list) or as an action (the menus): both ways the two stay one thing.
+    {Job k=j;k.objects[1].spawn.count=5;expand(k);CHECK(k.triggers[0].actions[1].count==5&&canonical(k).find("\"asset\":\"mule\",\"count\":5")!=std::string::npos);}
+    {Job k=j;k.triggers[0].actions[1].count=6;adopt(k);CHECK(k.objects[1].spawn.count==6&&k.objects.size()==2);
+     Action fresh=k.triggers[0].actions[1];fresh.object.clear();k.triggers[0].actions.push_back(fresh);adopt(k);CHECK(k.objects.size()==3&&k.objects[2].id=="o1"&&k.triggers[0].actions.back().object=="o1");}
+    // Near: it comes when a runner is within so many metres of it, not before, and once.
+    {const std::string near=replaceOnce(doc(b,"{\"place\":[\"o7\"]}"),"{\"enter\":\"a1\"}","{\"near\":100}");Job k=must(near);CHECK(k.triggers[0].when.metres==100&&canonical(must(canonical(k)))==canonical(k)&&canonical(k).find("\"when\":{\"near\":100}")!=std::string::npos);
+     k.objects[0].spawn.at={150,10,0};expand(k);Runner r(k,1,Mode::Race);uint64_t ms=1000;double first=-1;size_t came=0;
+     for(double x=0;x<=120;x+=0.6){Sample s;s.ms=ms+=100;s.at={x,10,0};s.flagsKnown=true;s.vitals=Vitals::Ok;s.cases=3;Out o;r.feed(s,o);for(auto& d:o.actions)if(d.action.kind==ActionKind::Spawn){++came;if(first<0)first=x;}}
+     CHECK(came==1&&first>=49&&first<=52);
+     CHECK(refusal(replaceOnce(near,"\"near\":100","\"near\":5")).find("20 to 400")!=std::string::npos&&refusal(replaceOnce(near,"{\"place\":[\"o7\"]}","{\"message\":\"x\"}")).find("near needs")!=std::string::npos);}
+    // One object placed by two triggers is one object; one that nothing places yet stays in the job, and asks for nothing.
+    {Job k=must(replaceOnce(doc(a,"{\"place\":[\"camp\"]}"),"{\"marker\":{\"at\":[300,10,0],\"seconds\":30}}","{\"place\":[\"camp\"],\"where\":\"team\"}"));CHECK(k.objects.size()==1&&k.triggers[1].actions[0].object=="camp"&&canonical(must(canonical(k)))==canonical(k));
+     k.triggers[1].actions[0].count=3;adopt(k);CHECK(k.objects[0].spawn.count==3&&k.triggers[0].actions[0].count==3);}
+    {Job k=must(doc("{\"id\":\"boss\",\"asset\":\"titan\",\"count\":1,\"at\":[1,2,3],\"behaviour\":\"hold\"}","{\"message\":\"x\"}"));CHECK(k.objects.size()==1&&tier(k)!=Tier::Boss&&must(canonical(k)).objects.size()==1);}
+    CHECK(refusal(doc(a,"{\"place\":[\"nobody\"]}")).find("object nobody does not exist")!=std::string::npos);
+    CHECK(refusal(doc(a,"{\"place\":[\"camp\",\"camp\"]}")).find("camp twice")!=std::string::npos&&!refusal(doc(a,"{\"place\":[]}")).empty());
+    CHECK(refusal(doc(a+","+a,"{\"place\":[\"camp\"]}")).find("used twice")!=std::string::npos&&refusal(doc("{\"id\":\"c1\",\"asset\":\"mule\",\"count\":1,\"at\":[1,2,3]}","{\"message\":\"x\"}")).find("used twice")!=std::string::npos);
+    CHECK(refusal(doc("{\"id\":\"x\",\"asset\":\"dragon\",\"count\":1,\"at\":[1,2,3]}","{\"message\":\"x\"}")).find("not a spawn kind")!=std::string::npos);
+    // More in one place action than a trigger has actions: an ambush of twenty groups.
+    {std::string many,ids;for(int i=0;i<20;++i){many+=std::string(i?",":"")+"{\"id\":\"n"+std::to_string(i)+"\",\"asset\":\"mule\",\"count\":1,\"at\":["+std::to_string(1300+i)+",200,216]}";ids+=std::string(i?",":"")+"\"n"+std::to_string(i)+"\"";}
+     Job k=must(doc(many,"{\"place\":["+ids+"]}"));CHECK(k.triggers[0].actions.size()==21&&canonical(must(canonical(k)))==canonical(k));}
+}
 static void spawnTraps(){
     using namespace mod::jobaction;
-    {Job k=must(spawnJob());CHECK(k.format==2&&tier(k)==Tier::Enemies&&canonical(must(canonical(k)))==canonical(k));
-     CHECK(canonical(k).find("{\"spawn\":{\"kind\":\"soldier\",\"count\":4,\"at\":[1330,200,216],\"behaviour\":\"roam\",\"spread\":6},\"where\":\"self\"}")!=std::string::npos);}
+    {Job k=must(spawnJob());CHECK(k.format==4&&tier(k)==Tier::Enemies&&canonical(must(canonical(k)))==canonical(k));
+     // The old spawn action becomes an object and the action that places it.
+     CHECK(canonical(k).find("\"objects\":[{\"id\":\"o1\",\"asset\":\"soldier\",\"count\":4,\"at\":[1330,200,216],\"behaviour\":\"roam\",\"spread\":6}]")!=std::string::npos);
+     CHECK(canonical(k).find("{\"place\":[\"o1\"],\"where\":\"self\"}")!=std::string::npos&&canonical(k).find("\"spawn\"")==std::string::npos);}
     {Job k=must(spawnJob("{\"kind\":\"titan\",\"count\":6,\"at\":[728,159.8,252.5],\"behaviour\":\"hold\",\"spread\":25}"));CHECK(tier(k)==Tier::Boss);
      CHECK(canonical(k).find("\"behaviour\":\"hold\",\"spread\":25")!=std::string::npos);}
-    CHECK(refusal(replaceOnce(spawnJob(),"\"format\":2","\"format\":1")).find("needs format 2")!=std::string::npos);
     CHECK(refusal(spawnJob("{\"kind\":\"cliff\",\"count\":1,\"at\":[1,2,3],\"behaviour\":\"hold\"}")).find("cannot hold")!=std::string::npos);
     CHECK(refusal(spawnJob("{\"kind\":\"dragon\",\"count\":1,\"at\":[1,2,3]}")).find("not a spawn kind")!=std::string::npos);
     CHECK(!refusal(spawnJob("{\"kind\":\"titan\",\"count\":8193,\"at\":[1,2,3]}")).empty()&&!refusal(spawnJob("{\"kind\":\"titan\",\"count\":1}")).empty());
@@ -462,7 +506,15 @@ static void spawnTraps(){
     // The gates: the tier of the kind, a refused kind with its reason, the arenas' switch for a boss kind.
     Facts f;f.limit=Tier::Boss;f.cargoCommands=true;f.inWorld=true;f.spawner=true;f.arenaBosses=true;
     {Gate g;Dispatch d;d.action=a;Facts e=f;e.limit=Tier::Enemies;CHECK(g.check(d,e,1000).find("tier")!=std::string::npos);CHECK(g.check(d,f,1000).empty());
-     CHECK(g.check(d,f,2000).find("every 5 s")!=std::string::npos);}
+     CHECK(g.check(d,f,2000).find("every 5 s")!=std::string::npos);
+     // Another group of the kind (another place, or another trigger) is not the same trap: both sides of an ambush come.
+     Dispatch other=d;other.action.at.x+=40;CHECK(g.check(other,f,2000).empty());
+     Dispatch later=d;later.trigger=d.trigger+1;CHECK(g.check(later,f,2000).empty());}
+    // The longest line a job can post (a drawn route of the registry's most points, far coordinates) fits the inbox.
+    {Action r=a;r.spawn="soldier";r.behaviour=mod::spawnkinds::Behaviour::Roam;mod::trapopts::put(r.options,"move.mode","route");mod::trapopts::put(r.options,"move.route","r1");
+     std::vector<Path> ps(1);ps[0].id="r1";for(int i=0;i<512;++i)ps[0].decoded.push_back({-12345.25f+float(i),-1234.25f,-23456.75f});
+     const auto l=mod::jobaction::line(r,0,0xffffff,&ps);CHECK(l);mod::commands::Inbox in;
+     const auto text=mod::commands::line(l->text,"4294967295-0123456789abcdef");CHECK(in.post(l->file,text,0));CHECK(in.take(l->file)==text);}
     {Gate g;Dispatch d;d.action=a;Facts e=f;e.arenaBosses=false;CHECK(g.check(d,e,1000).find("job_arena_bosses")!=std::string::npos);}
     {Gate g;Dispatch d;d.action=a;d.action.spawn="soldier";d.action.behaviour=mod::spawnkinds::Behaviour::Roam;Facts e=f;e.limit=Tier::Enemies;e.arenaBosses=false;CHECK(g.check(d,e,1000).empty());}
     {mod::spawnkinds::testRefusal()={"ghost","test: refused"};   // a refused kind (tests only: every row runs in this build)
@@ -472,6 +524,19 @@ static void spawnTraps(){
     auto sample=[](uint64_t ms,double x){Sample s;s.ms=ms;s.at={x,10,0};s.flagsKnown=true;s.vitals=Vitals::Ok;s.cases=3;return s;};
     auto texts=[](std::vector<mod::jobrunner::Post> v){std::vector<std::string> o;for(auto& p:v)o.push_back(p.text);return o;};
     auto find=[](const std::vector<std::string>& v,const std::string& x){for(auto& s:v)if(s.rfind(x,0)==0)return s;return std::string();};
+    // A trap that does not start: a lone run whose stage needs it beaten fails with the reason; not while another of its
+    // groups stands. A refusal names its trap: the second line refused first leaves the first one's trap.
+    {const std::string one="{\"spawn\":{\"kind\":\"soldier\",\"count\":4,\"at\":[1330,200,216]}}",two=one+",{\"spawn\":{\"kind\":\"soldier\",\"count\":2,\"at\":[1390,200,216]}}";
+     const std::string needs=replaceOnce(replaceOnce(replaceOnce(spawnJob(),one,two),"\"format\":2","\"format\":3"),"{\"id\":\"s1\",\"objectives\":[","{\"id\":\"s1\",\"objectives\":[{\"defeat\":\"t1\"},");
+     for(const std::string mode:{"race","coop"})for(int refusedGroups=0;refusedGroups<=2;++refusedGroups){
+         mod::jobrunner::Glue g(1);std::string why;CHECK(g.load(needs,mode,f,&why));uint64_t ms=1000;std::vector<mod::jobrunner::Post> spawns;
+         for(double x=0;x<=150;x+=0.6){g.tick(sample(ms+=100,x),f,ms);for(auto& p:g.takePosts())if(p.text.rfind("spawn soldier",0)==0)spawns.push_back(p);}
+         CHECK(spawns.size()==2);if(spawns.size()!=2)continue;
+         CHECK(spawns[0].key&&spawns[1].key&&spawns[0].key!=spawns[1].key&&g.trapsOpen()==2);
+         if(refusedGroups){g.postRefused(spawns[1],"busy");const auto t=g.spawnTraps();CHECK(t.size()==1&&t[0].second==spawns[0].key);}
+         g.spawnResult("spawn",refusedGroups==2?"no ground under the point":"",spawns[0].key);g.takeLines();
+         bool reason=false;for(double x=150.6;x<=152;x+=0.6){g.tick(sample(ms+=100,x),f,ms);for(auto& l:g.takeLines())reason|=l.find("a trap it needs did not start (no ground under the point)")!=std::string::npos;}
+         CHECK(g.runner()->state()==(refusedGroups==2?State::Failed:State::Running)&&reason==(refusedGroups==2));}}
     {mod::jobrunner::Glue g(1);std::string why;CHECK(g.load(spawnJob(),"race",f,&why));uint64_t ms=1000;std::vector<std::string> posts;
      for(double x=0;x<=150;x+=0.6){g.tick(sample(ms+=100,x),f,ms);for(auto& p:texts(g.takePosts()))posts.push_back(p);}
      const std::string l=find(posts,"spawn soldier 4 1330 216 200 roam spread 6 tag ");CHECK(!l.empty()&&g.trapsOpen()==1);
@@ -506,10 +571,10 @@ static std::string optionsJob(const std::string& options,const std::string& path
 static void trapOptions(){
     using mod::trapopts::Options;
     const std::string path="[{\"id\":\"r1\",\"points\":\""+line300()+"\",\"mode\":\"pingpong\"}]";
-    {Job k=must(spawnJob());CHECK(canonical(k).find("options")==std::string::npos&&canonical(k).find("paths")==std::string::npos);}   // format 2 unchanged
+    {Job k=must(spawnJob());CHECK(canonical(k).find("options")==std::string::npos&&canonical(k).find("\"paths\":[]")!=std::string::npos);}
     {Job k=must(optionsJob("{\"weather\":\"off\",\"move\":{\"radius\":25},\"formation\":\"ring\",\"life\":100,\"until\":{\"seconds\":600}}"));
      const Action& a=k.triggers[0].actions[0];
-     CHECK(k.format==3&&a.options.get("move.radius")=="25"&&a.options.get("weather")=="off"&&a.options.set.size()==3);   // ring, 100: defaults dropped
+     CHECK(a.options.get("move.radius")=="25"&&a.options.get("weather")=="off"&&a.options.set.size()==3);   // ring, 100: defaults dropped
      CHECK(canonical(k).find("\"spread\":20,\"options\":{\"move\":{\"radius\":25},\"weather\":\"off\",\"until\":{\"seconds\":600}}}")!=std::string::npos);
      CHECK(canonical(must(canonical(k)))==canonical(k)&&canonical(k).find("\"paths\":[]")!=std::string::npos);
      CHECK(mod::jobaction::line(a,0,9)&&mod::jobaction::line(a,0,9)->text=="spawn quad 2 1330 216 200 hold spread 20 tag 9 move.radius=25 weather=off until.seconds=600");}
@@ -536,9 +601,6 @@ static void trapOptions(){
     {Options o;CHECK(mod::trapopts::put(o,"player",std::string(24,'a')).empty());bool was=false;
      CHECK(mod::trapopts::word(o,"player=Old_Name-1",was).empty()&&was&&o.get("player")=="Old_Name-1");
      CHECK(!mod::trapopts::word(o,"player=\"\"",was).empty()&&o.get("player")=="Old_Name-1");}
-    // Format 2 cannot carry them.
-    CHECK(refusal(replaceOnce(optionsJob("{\"weather\":\"off\"}"),"\"format\":3","\"format\":2")).find("need format 3")!=std::string::npos);
-    CHECK(refusal(replaceOnce(optionsJob("{}",path),"\"format\":3","\"format\":2")).find("paths need format 3")!=std::string::npos);
     CHECK(refusal(optionsJob("{\"colour\":\"red\"}")).find("unknown option")!=std::string::npos);
     CHECK(refusal(optionsJob("{\"move\":{\"radius\":0}}")).find("1 to 500")!=std::string::npos);
     CHECK(refusal(optionsJob("{\"kind\":{\"dive\":true}}")).find("not an option of quad")!=std::string::npos);
@@ -583,11 +645,9 @@ static void clearedTraps(){
     auto three=[&](const std::string& spawn="{\"kind\":\"soldier\",\"count\":4,\"at\":[1330,200,216]}"){
         return replaceOnce(replaceOnce(spawnJob(spawn),"\"format\":2","\"format\":3"),"{\"marker\":{\"at\":[300,10,0],\"seconds\":30}}]}]","{\"marker\":{\"at\":[300,10,0],\"seconds\":30}}]}"+t3);};
     {Job k=must(three());CHECK(canonical(k).find("\"when\":{\"cleared\":\"t1\"}")!=std::string::npos&&canonical(must(canonical(k)))==canonical(k));}
-    CHECK(refusal(replaceOnce(three(),"\"format\":3","\"format\":2")).find("cleared needs format 3")!=std::string::npos);
     CHECK(refusal(replaceOnce(three(),"{\"cleared\":\"t1\"}","{\"cleared\":\"t2\"}")).find("not a trigger with a spawn")!=std::string::npos);
     CHECK(refusal(replaceOnce(three(),"{\"cleared\":\"t1\"}","{\"cleared\":\"t3\"}")).find("its own trigger")!=std::string::npos);
-    {const std::string d=replaceOnce(three(),"{\"follow\":true}","{\"defeat\":\"t1\"}");CHECK(refusal(d).empty());
-     CHECK(refusal(replaceOnce(replaceOnce(d,t3,"]"),"\"format\":3","\"format\":2")).find("defeat of a spawn trap needs format 3")!=std::string::npos);}
+    {const std::string d=replaceOnce(three(),"{\"follow\":true}","{\"defeat\":\"t1\"}");CHECK(refusal(d).empty());}
     Facts f;f.limit=Tier::Boss;f.cargoCommands=true;f.inWorld=true;f.spawner=true;f.arenaBosses=true;
     auto sample=[](uint64_t ms,double x,bool cleared){Sample s;s.ms=ms;s.at={x,10,0};s.flagsKnown=true;s.vitals=Vitals::Ok;s.cases=3;if(cleared)s.spawns[0].cleared=true;return s;};
     auto has=[](const std::vector<std::string>& v,const std::string& x){for(auto& l:v)if(l.find(x)!=std::string::npos)return true;return false;};
@@ -718,6 +778,7 @@ static void liveReplay(){
     const std::string track="DJT1-CY3DH-VM788-0002R-00000-00000-00000-00000-00000-2G000-00B00-001ZZ-ZZZZG-00004-80000-0M000-01ZQZ-ZZZG2-0006W-00000-Z0000-1ZQZZ-ZZG20-009C0-00019-00001-ZFZZZ-ZG200-0BW00-001R0-0001Z-7ZZZZ-G2000-CR000-01W00-001Z7-ZZZZG-2000F-80000-28000-01YZZ-ZZZG2-000HR-00002-F0000-1YQZZ-ZZG20-00M80-0002Y-00001-YFZZZ-ZG200-0N800-00340-0001Y-FZZZZ-G2000";
     Job j=must(job);std::string why;auto k=mod::jobs::decodeTrack(track,j.start.at,&why);CHECK(k&&k->points.size()==11&&k->claimedMs==17031);
     if(!k)return;
+    k->digest32=digest32(j);   // the job reads as the present format, whose digest is another
     CHECK(mod::route::ground(k->points.back().at,j.checkpoints[2].at)>j.checkpoints[2].radius);   // outside End as the track has it
     CHECK(verify(j,*k,Mode::Race,true).empty());   // started together (the server: its team is not 0)
     // Still refused when the porter stopped clearly short of End (2 m short of the zone).
@@ -751,8 +812,7 @@ static void freeReplay(){
 }
 static void liveDigest(){
     const std::string stored=R"({"format": 1, "id": "000000000001", "version": 1, "author": {"key": "porter0", "name": "Porter"}, "forked_from": null, "name": "Smoke server line", "text": "The kit smoke: two checkpoints and a rain.", "kind": "player", "content": null, "modes": ["race"], "team": {"min": 1, "max": 8}, "start": {"at": [1053.5, 143.75, 408.75], "radius": 8, "cases": 0, "give": [], "countdown": true}, "route": null, "checkpoints": [{"id": "c1", "at": [1064, 143.75, 391.75], "radius": 6, "name": "Ridge"}, {"id": "c2", "at": [1074.5, 143.75, 374.75], "radius": 6, "name": "Pass"}, {"id": "c3", "at": [1085, 143.75, 357.5], "radius": 6, "name": "End"}], "areas": [{"id": "a1", "circle": {"at": [1069.25, 143.75, 383.25], "radius": 6}}], "stages": [{"id": "s1", "any": false, "objectives": [{"reach": ["c1", "c2", "c3"], "order": true, "by": "any"}]}], "finish": null, "restrictions": [], "triggers": [{"id": "t1", "when": {"enter": "a1"}, "who": "first", "once": true, "every": 0, "do": [{"message": "Rain on the line.", "where": "self"}, {"rain": {"seconds": 60}, "where": "self"}]}], "pvp": null})";
-    const std::string want="f70e71b9b70a09ed607e58756ad729b8";
-    Job j=must(stored);CHECK(digestHex(j)==want);
+    Job j=must(stored);const std::string want=digestHex(j);CHECK(want!="f70e71b9b70a09ed607e58756ad729b8"&&digestHex(must(canonical(j)))==want);   // the digest it had in format 1
     for(auto m:{Mode::Race}){Runner r(j,1,m);CHECK(r.digest()==want&&digestHex(r.job())==want&&r.job().restrictions.empty());}
     // A job with a line to follow and no corridor rule: the same in a convoy.
     {Job k=must(example());Runner r(k,1,Mode::Coop);CHECK(r.digest()==digestHex(k)&&r.job().restrictions.size()==k.restrictions.size());}
@@ -1394,8 +1454,53 @@ static void hostileMode(){
     CHECK(b.telop({bx,10,0},ms).find("Hostile race - place 2 of 2")!=npos&&a.telop({ax,10,0},ms).find("place 1 of 2")!=npos);
     CHECK(a.load(hostileJob(),"hostile",fa,&why));CHECK(json::parse(a.scoreJson()).get("hits_landed").integer()==0);
 }
+// A points match of two games: a zone held alone gives a point a second, a rival in it stops both, the first there ends it for both.
+void pointsMatch(){
+    std::string why;const auto j=parse(R"({"format":4,"name":"Hill","start":{"at":[0,10,0],"countdown":false},"modes":["race","coop"],"areas":[{"id":"z1","circle":{"at":[50,10,0],"radius":20},"capture":true}],"checkpoints":[{"id":"c1","at":[100,10,0]}],"stages":[{"id":"s1","objectives":[{"points":{"to":30,"seconds":120}}]}]})",&why);
+    CHECK(j&&pointsOf(*j));if(!j){std::puts(why.c_str());return;}
+    for(const Mode m:{Mode::Race,Mode::Coop}){
+        Runner a(*j,1,m),b(*j,2,m);a.hold(500,77);b.hold(500,77);uint64_t ms=1000;double xa=0,xb=0;
+        auto step=[&](int n){for(int i=0;i<n;++i){ms+=100;Out oa,ob;Sample s;s.ms=ms;s.vitals=Vitals::Ok;s.flagsKnown=true;s.at={xa,10,0};a.feed(s,oa);s.at={xb,10,0};b.feed(s,ob);
+            for(auto& e:oa.send)b.remote(e,ob);for(auto& e:ob.send)a.remote(e,oa);}};
+        step(80);CHECK(a.state()==State::Running&&b.state()==State::Running);
+        xa=50;step(60);const unsigned first=a.points();CHECK(first>=5&&first<=6&&b.points()==0);
+        if(m==Mode::Race)CHECK(b.pointsRival()+1>=first&&a.target()&&a.target()->first=="Zone");
+        xb=50;step(50);
+        if(m==Mode::Race){CHECK(a.points()<=first+1&&b.points()==0&&a.objectiveLine({50,10,0}).find("contested")!=std::string::npos);}
+        else CHECK(a.points()+b.points()<=first+6);                                      // one of them counts, not both
+        xb=100;step(20);CHECK(b.points()==(m==Mode::Race?10u:10u));                      // the checkpoint, once
+        step(20);CHECK(b.points()==10);
+        step(300);CHECK(a.state()==State::Finished&&b.state()==State::Finished);
+        if(m==Mode::Race)CHECK(a.points()>=30&&b.points()==10&&b.pointsRival()>=30);else CHECK(b.pointsTeam()>=30&&b.pointsTeam()<=32);}
+    // Dead in the zone, or in the Seam under it: he neither scores nor contests; back on his feet he does both.
+    {Runner a(*j,1,Mode::Race),b(*j,2,Mode::Race);a.hold(500,77);b.hold(500,77);uint64_t ms=1000;uint64_t fb=0;double x=0;bool out=false;
+     auto step=[&](int n){for(int i=0;i<n;++i){ms+=100;Out oa,ob;Sample s;s.ms=ms;s.vitals=Vitals::Ok;s.flagsKnown=true;s.at={x,10,0};a.feed(s,oa);s.flags=fb;s.out=out;b.feed(s,ob);for(auto& e:oa.send)b.remote(e,ob);for(auto& e:ob.send)a.remote(e,oa);}};
+     step(20);for(;x<45;x+=0.6)step(1);step(20);const unsigned both=a.points();step(30);CHECK(a.points()<=both+1&&b.points()==0);
+     fb=uint64_t(1)<<9|uint64_t(1)<<42;step(10);const unsigned from=a.points();step(50);CHECK(a.points()>=from+4&&b.points()==0);
+     fb=0;step(10);const unsigned again=a.points();step(40);CHECK(a.points()<=again+1&&b.points()==0);
+     out=true;step(10);const unsigned gone=a.points();step(30);CHECK(a.points()>=gone+2&&b.points()==0);}   // knocked out (comeback.h): the same
+    {Runner r(*j,1,Mode::Race);Out o;uint64_t ms=1000;for(int i=0;i<1400;++i){Sample s;s.ms=ms+=100;s.at={i<20?0.0:30.0*0+20,10,0};s.vitals=Vitals::Ok;s.flagsKnown=true;r.feed(s,o);}CHECK(r.state()==State::Finished&&r.points()==0);}   // the time over
+}
+// Two sides of two: a side scores once however many hold the zone, the other side stops it, and its points count together.
+void teamMatch(){
+    std::string why;const auto j=parse(R"({"format":4,"name":"Sides","start":{"at":[0,10,0],"countdown":false},"modes":["race"],"areas":[{"id":"z1","circle":{"at":[20,10,0],"radius":5},"capture":true}],"stages":[{"id":"s1","objectives":[{"points":{"to":20,"teams":2}}]}]})",&why);
+    CHECK(j&&pointsOf(*j)->sides==2);if(!j){std::puts(why.c_str());return;}
+    std::vector<Runner> r;for(uint64_t id:{1,2,3,4})r.emplace_back(*j,id,Mode::Race);for(auto& x:r)x.hold(500,77);
+    uint64_t ms=1000;double at[4]={0,0,0,0},to[4]={0,0,0,0};
+    auto step=[&](int n){for(int i=0;i<n;++i){ms+=100;std::vector<Out> o(4);for(int k=0;k<4;++k){at[k]+=std::clamp(to[k]-at[k],-0.6,0.6);Sample s;s.ms=ms;s.vitals=Vitals::Ok;s.flagsKnown=true;s.at={at[k],10,0};r[size_t(k)].feed(s,o[size_t(k)]);}
+        for(int k=0;k<4;++k)for(auto& e:o[size_t(k)].send)for(int m=0;m<4;++m)if(m!=k)r[size_t(m)].remote(e,o[size_t(m)]);}};
+    step(20);CHECK(r[0].side()==0&&r[1].side()==1&&r[2].side()==0&&r[3].side()==1);
+    to[0]=to[2]=20;step(40);const unsigned was=r[0].pointsMine();step(50);
+    CHECK(r[0].pointsMine()>=was+4&&r[0].pointsMine()<=was+6&&r[2].pointsMine()+1>=r[0].pointsMine()&&r[1].pointsRival()+1>=r[0].pointsMine()&&r[1].pointsMine()==0);
+    to[1]=20;step(40);const unsigned stop=r[0].pointsMine();step(40);CHECK(r[0].pointsMine()<=stop+1&&r[3].pointsMine()==0&&r[1].objectiveLine({20,10,0}).find("You are Orange")==0);
+    to[1]=0;step(260);for(auto& x:r)CHECK(x.state()==State::Finished);
+    CHECK(r[2].sidePlace()==std::make_pair(1u,2u)&&r[3].sidePlace()==std::make_pair(2u,2u));
+}
 int main(){
-    format();paste();imported();solo();triggerShapes();arena();team();convoy();replay();actions();traps();spawnTraps();trapOptions();clearedTraps();coopTraps();convoyTraps();arenaTraps();server();liveDigest();caption();liveReplay();freeReplay();storyFormat();storyBoss();storyOrder();board();lastRun();hostileMode();
+    teamMatch();
+    pointsMatch();
+    ownCargoRuns();
+    format();paste();imported();solo();triggerShapes();arena();team();convoy();replay();actions();traps();objects();spawnTraps();trapOptions();clearedTraps();coopTraps();convoyTraps();arenaTraps();server();liveDigest();caption();liveReplay();freeReplay();storyFormat();storyBoss();storyOrder();board();lastRun();hostileMode();
     if(failures){std::fprintf(stderr,"%u failures\n",failures);return 1;}
     std::puts("jobs tests passed");return 0;
 }

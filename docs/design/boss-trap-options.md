@@ -396,8 +396,8 @@ value shown greyed with its reason, as refused kinds are today.
 
 ## Job format
 
-Format 2 is unchanged. A document whose spawn action has `options`, or that has `paths`, says `"format": 3`. In format 3
-`options` holds only the options that differ from their defaults, in the order of the table below; with none it is
+Since 2026-12-22 there is one job format, 4 ([jobs.md](../reference/features/jobs.md#interfaces-as-built)): a spawn is an
+object with these `options`. The design below was written for format 3. `options` holds only the options that differ from their defaults, in the order of the table below; with none it is
 left out. So a new option needs no new format and does not change the digest of a document that does not use it; a
 build that does not know an option refuses the document (an unknown key is refused today), never ignores it.
 

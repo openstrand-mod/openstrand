@@ -19,7 +19,7 @@ strand server, and exact-placement recipes for terminals and orders. Part of the
 ## How a probe runs
 
 `dskit probe NAME TAG [--steps a,b,c]` runs `kit/probe_NAME.py` under the live lock like `smoke` does. The probes are `ui
-labcmd showcase census matrix huntertar`. `dskit probe NAME --list` prints the steps; `--dry` prints every `ds.py` invocation and the
+labcmd showcase census matrix huntertar strandfly`. `dskit probe NAME --list` prints the steps; `--dry` prints every `ds.py` invocation and the
 config JSON without launching anything.
 
 A probe is not a regression. It automates the one-copy steps of a feature's live checklist: the reads before anything that
@@ -53,6 +53,7 @@ The report and the log:
   `probekit.crowd(N)` puts the mod's lab crowd beside the porter (`LABCMD_CROWD`).
 - **`showcase`**: one scene of every boss and enemy kind, with stand-ins around it. See [showcase](#showcase).
 - **`census`**: the game's unit census at several stops. See [census](#census).
+- **`strandfly`**: Strandbox from the air by the player's own buttons: F6 out of the body, checkpoints placed, one dragged and taken back, an area, back to Sam.
 - **`huntertar`**: read-only A5 observation of nonempty hunter tar and crowd records during a natural BT hunt/grab. See [huntertar](#huntertar).
 - **`matrix`**: every row of the matrix files in one launch. See [The live matrix](#the-live-matrix).
 

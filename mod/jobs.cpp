@@ -112,6 +112,10 @@ Objective objective(const V& v,const std::string& w){
         only(v,w,{"hold"});o.kind=ObjectiveKind::Hold;const V& d=v.get("hold");only(d,w+".hold",{"area","players","seconds"});
         if(!d.has("area")||!d.has("seconds"))bad(w+".hold needs area and seconds");
         o.area=ident(d.get("area"),w+".hold.area");o.players=whole(d,"players",w+".hold",1,TeamMax,1);o.seconds=whole(d.get("seconds"),w+".hold.seconds",1,SecondsMax);
+    }else if(v.has("points")){
+        only(v,w,{"points"});o.kind=ObjectiveKind::Points;const V& d=v.get("points");only(d,w+".points",{"to","seconds","teams","back"});
+        if(!d.has("to"))bad(w+".points needs to");
+        o.cases=whole(d.get("to"),w+".points.to",PointsMin,PointsLimit);o.sides=whole(d,"teams",w+".points",0,SidesMax,0);if(o.sides==1)bad(w+".points.teams must be 0 or 2 to 4");o.seconds=whole(d,"seconds",w+".points",0,SecondsMax,0);o.back=whole(d,"back",w+".points",0,BackMax,BackDefault);
     }else bad(w+": unknown objective \""+k+"\"");
     return o;
 }
@@ -129,6 +133,7 @@ When when(const V& v,const std::string& w){
         const V& b=v.members()[0].second;if(!(b.kind()==V::Bool&&b.boolean()))bad(w+": must be true");c.kind=v.has("down")?WhenKind::Down:WhenKind::Caught;}
     else if(v.has("cases_below")){only(v,w,{"cases_below"});c.kind=WhenKind::CasesBelow;c.cases=whole(v.get("cases_below"),w+".cases_below",1,CasesMax);}
     else if(v.has("cleared")){only(v,w,{"cleared"});c.kind=WhenKind::Cleared;c.ref=ident(v.get("cleared"),w+".cleared");}
+    else if(v.has("near")){only(v,w,{"near"});c.kind=WhenKind::Near;c.metres=whole(v.get("near"),w+".near",NearMin,NearMax);}
     else if(v.has("damage_above"))bad(w+": damage_above is not checkable in this build");
     else bad(w+": unknown condition \""+v.members()[0].first+"\"");
     return c;
@@ -154,6 +159,29 @@ trapopts::Options options(const V& o,const std::string& at){
         else one(m.first,m.second);}
     return out;
 }
+// What an object (or an old spawn action) places; `what`: the field with its kind ("asset", "kind").
+Action spawnOf(const V& p,const std::string& at,const char* what){
+    if(!p.has(what)||!p.has("count")||!p.has("at"))bad(at+" needs "+what+", count and at");
+    Action a;a.kind=ActionKind::Spawn;
+    const V& k=p.get(what);if(!k.isString())bad(at+"."+what+" must be text");
+    const auto* info=spawnkinds::find(k.string());if(!info)bad(at+"."+what+" \""+k.string()+"\" is not a spawn kind");
+        // At most the kind's own ceiling alive at once (spawnkinds.h limit: a ghost 1, gazers 256, a soldier kind 8192).
+#ifndef MUTANT_JOB_SPAWN_LIMIT
+        const unsigned most=std::min(spawnkinds::CountMax,info->limit);
+#else
+        const unsigned most=spawnkinds::CountMax;
+#endif
+        a.spawn=info->name;a.count=whole(p.get("count"),at+".count",1,most);a.at=point(p.get("at"),at+".at");
+        if(p.has("behaviour")){const V& b=p.get("behaviour");if(!b.isString()||!spawnkinds::behaviourNamed(b.string(),a.behaviour))bad(at+".behaviour must be hold, roam or toward");}
+#ifndef MUTANT_JOB_SPAWN_BEHAVIOUR
+        if(!spawnkinds::allows(*info,a.behaviour))bad(at+": "+a.spawn+" cannot "+spawnkinds::behaviourName(a.behaviour));
+#endif
+        a.spread=whole(p,"spread",at,0,unsigned(spawnkinds::SpreadMax),unsigned(info->spread));
+        if(a.spawn=="btarea"&&a.spread<10)bad(at+".spread is a BT area's radius: 10 to 500");
+        if(p.has("options")){a.options=options(p.get("options"),at+".options");
+            if(auto why=trapopts::check(a.options,a.spawn,a.behaviour);!why.empty())bad(at+".options: "+why);}
+    return a;
+}
 Action action(const V& v,const std::string& w){
     if(!v.isObject()||v.members().empty())bad(w+" must be an action");
     Action a;std::string kind;
@@ -172,25 +200,7 @@ Action action(const V& v,const std::string& w){
         a.boss=BossNames[pick(p.get("boss"),at+".boss",BossNames)];a.at=point(p.get("at"),at+".at");}
     else if(kind=="mule_trap"){a.kind=ActionKind::MuleTrap;only(p,at,{"count","at"});if(!p.has("count")||!p.has("at"))bad(at+" needs count and at");
         a.count=whole(p.get("count"),at+".count",1,MuleTrapMax);a.at=point(p.get("at"),at+".at");}
-    else if(kind=="spawn"){a.kind=ActionKind::Spawn;only(p,at,{"kind","count","at","behaviour","spread","options"});
-        if(!p.has("kind")||!p.has("count")||!p.has("at"))bad(at+" needs kind, count and at");
-        const V& k=p.get("kind");if(!k.isString())bad(at+".kind must be text");
-        const auto* info=spawnkinds::find(k.string());if(!info)bad(at+".kind \""+k.string()+"\" is not a spawn kind");
-        // At most the kind's own ceiling alive at once (spawnkinds.h limit: a ghost 1, gazers 256, a soldier kind 8192).
-#ifndef MUTANT_JOB_SPAWN_LIMIT
-        const unsigned most=std::min(spawnkinds::CountMax,info->limit);
-#else
-        const unsigned most=spawnkinds::CountMax;
-#endif
-        a.spawn=info->name;a.count=whole(p.get("count"),at+".count",1,most);a.at=point(p.get("at"),at+".at");
-        if(p.has("behaviour")){const V& b=p.get("behaviour");if(!b.isString()||!spawnkinds::behaviourNamed(b.string(),a.behaviour))bad(at+".behaviour must be hold, roam or toward");}
-#ifndef MUTANT_JOB_SPAWN_BEHAVIOUR
-        if(!spawnkinds::allows(*info,a.behaviour))bad(at+": "+a.spawn+" cannot "+spawnkinds::behaviourName(a.behaviour));
-#endif
-        a.spread=whole(p,"spread",at,0,unsigned(spawnkinds::SpreadMax),unsigned(info->spread));
-        if(a.spawn=="btarea"&&a.spread<10)bad(at+".spread is a BT area's radius: 10 to 500");
-        if(p.has("options")){a.options=options(p.get("options"),at+".options");
-            if(auto why=trapopts::check(a.options,a.spawn,a.behaviour);!why.empty())bad(at+".options: "+why);}}
+    else if(kind=="spawn"){only(p,at,{"kind","count","at","behaviour","spread","options"});const auto where=a.where;a=spawnOf(p,at,"kind");a.where=where;}
     else if(kind=="arena"){a.kind=ActionKind::Arena;only(p,at,{"replay"});if(!p.has("replay"))bad(at+" needs replay");a.replay=whole(p.get("replay"),at+".replay",ReplayFirst,ReplayLast);}
     else if(kind=="succeed"||kind=="fail"){a.kind=kind=="succeed"?ActionKind::Succeed:ActionKind::Fail;a.text=text(p,at,MessageMax,false);}
     else if(kind=="stage"){a.kind=ActionKind::Stage;a.stage=ident(p,at);}
@@ -212,6 +222,37 @@ const char* actionName(ActionKind k){static const char* const n[]={"message","ma
 const char* pathModeName(PathMode m){static const char* const n[]={"loop","pingpong","once"};return n[size_t(m)];}
 const char* stateName(State s){static const char* const n[]={"idle","loaded","ready","held","running","suspended","finished","failed","abandoned"};return n[size_t(s)];}
 
+// ---- Objects and the actions that place them ---------------------------------------------------------------------------
+namespace {
+bool samePlacement(const Action& a,const Action& b){
+    return a.spawn==b.spawn&&a.count==b.count&&a.at.x==b.at.x&&a.at.y==b.at.y&&a.at.z==b.at.z&&a.behaviour==b.behaviour&&a.spread==b.spread&&a.options.set==b.options.set;}
+Object* objectOf(Job& j,const std::string& id){for(auto& o:j.objects)if(o.id==id)return &o;return nullptr;}
+}
+void expand(Job& j){
+    for(auto& t:j.triggers)for(auto& a:t.actions)if(a.kind==ActionKind::Spawn)if(const Object* o=objectOf(j,a.object)){
+        const auto where=a.where;const std::string id=a.object;a=o->spawn;a.where=where;a.object=id;}
+}
+unsigned ownCargo(const Job& j){unsigned n=0;for(auto& o:j.objects)n+=!o.cargo.empty();return n;}
+unsigned weatherOf(const Job& j){unsigned n=0;for(auto& o:j.objects)n+=!o.weather.empty();return n;}
+const Objective* pointsOf(const Job& j,unsigned stage){if(stage<j.stages.size())for(auto& o:j.stages[stage].objectives)if(o.kind==ObjectiveKind::Points)return &o;return nullptr;}
+unsigned vehiclesOf(const Job& j){unsigned n=0;for(auto& o:j.objects)n+=!o.vehicle.empty();return n;}
+void adopt(Job& j){
+    std::set<std::string> ids;
+    for(auto& x:j.paths)ids.insert(x.id);
+    for(auto& x:j.checkpoints)ids.insert(x.id);
+    for(auto& x:j.areas)ids.insert(x.id);
+    for(auto& x:j.stages)ids.insert(x.id);
+    for(auto& x:j.triggers)ids.insert(x.id);
+    for(auto& x:j.objects)ids.insert(x.id);
+    unsigned n=0;
+    for(auto& t:j.triggers)for(auto& a:t.actions){if(a.kind!=ActionKind::Spawn)continue;
+        Object* o=a.object.empty()?nullptr:objectOf(j,a.object);
+        if(o){if(!samePlacement(o->spawn,a)){o->spawn=a;o->spawn.object.clear();o->spawn.where=Where::Self;}continue;}
+        if(a.object.empty()){do a.object="o"+std::to_string(++n);while(ids.count(a.object));}
+        ids.insert(a.object);Object made;made.id=a.object;made.spawn=a;made.spawn.object.clear();made.spawn.where=Where::Self;j.objects.push_back(made);}
+    expand(j);
+}
+
 // ---- The document -----------------------------------------------------------------------------------------------------
 std::optional<Job> parse(const std::string& s,std::string* why){
     try{
@@ -219,11 +260,12 @@ std::optional<Job> parse(const std::string& s,std::string* why){
         V v;
         try{v=json::Parser::parse(s,BytesMax);}catch(const Bad&){throw;}catch(const std::exception& e){bad(std::string("not JSON (")+e.what()+")");}
         only(v,"the job",{"format","id","version","author","forked_from","name","text","kind","content","modes","team","start","route","paths",
-                          "checkpoints","areas","stages","finish","restrictions","triggers","pvp"});
+                          "checkpoints","areas","objects","stages","finish","restrictions","triggers","pvp"});
         for(auto k:{"format","name","stages"})if(!v.has(k))bad(std::string("the job needs ")+k);
         Job j;
         j.format=whole(v.get("format"),"format",0,1000);
-        if(j.format<FormatFirst||j.format>Format)bad("format must be 1 to 3");
+        if(j.format<FormatFirst||j.format>Format)bad("format must be 1 to 4");
+        j.format=Format;
         if(v.has("id")){const V& i=v.get("id");if(!i.isString()||!jobId(i.string()))bad("id must be 12 of a-z and 0-9, or local- and 8 hex digits");j.id=i.string();}
         j.version=whole(v,"version","the job",1,VersionMax,1);
         if(v.has("author")&&!v.get("author").isNull())j.author=author(v.get("author"),"author");
@@ -291,7 +333,7 @@ std::optional<Job> parse(const std::string& s,std::string* why){
                 Checkpoint c;c.id=ident(x.get("id"),"checkpoints.id");fresh(c.id,"checkpoints");c.at=point(x.get("at"),"checkpoint "+c.id+".at");
                 c.radius=whole(x,"radius","checkpoint "+c.id,ZoneMin,ZoneMax,10);c.name=text(x,"name","checkpoint "+c.id,NameMax,true,"");j.checkpoints.push_back(c);}}
         if(v.has("areas")){const V& l=v.get("areas");if(!l.isArray()||l.items().size()>AreasMax)bad("areas: at most 64");
-            for(auto& x:l.items()){only(x,"areas",{"id","circle","polygon","y"});if(!x.has("id"))bad("an area needs id");
+            for(auto& x:l.items()){only(x,"areas",{"id","circle","polygon","y","capture"});if(!x.has("id"))bad("an area needs id");
                 Area a;a.id=ident(x.get("id"),"areas.id");fresh(a.id,"areas");const std::string w="area "+a.id;
                 if(x.has("circle")==x.has("polygon"))bad(w+" is a circle or a polygon");
                 if(x.has("circle")){if(x.has("y"))bad(w+": y is for polygons");const V& c=x.get("circle");only(c,w+".circle",{"at","radius"});
@@ -300,7 +342,24 @@ std::optional<Job> parse(const std::string& s,std::string* why){
                     for(auto& k:p.items()){if(!k.isArray()||k.items().size()!=2)bad(w+".polygon: a corner is [x, z]");a.corners.push_back({coordinate(k.items()[0],w),coordinate(k.items()[1],w)});}
                     if(x.has("y")&&!x.get("y").isNull()){const V& y=x.get("y");if(!y.isArray()||y.items().size()!=2)bad(w+".y is [low, high]");
                         a.band=true;a.low=coordinate(y.items()[0],w+".y");a.high=coordinate(y.items()[1],w+".y");if(a.high<=a.low)bad(w+".y: high must be above low");}}
-                j.areas.push_back(a);}}
+                a.capture=flag(x,"capture",w,false);j.areas.push_back(a);}}
+        if(v.has("objects")){const V& l=v.get("objects");if(!l.isArray()||l.items().size()>ObjectsMax)bad("objects: at most 1000");
+            for(auto& x:l.items()){if(!x.isObject()||!x.has("id"))bad("an object needs id");
+                Object o;o.id=ident(x.get("id"),"objects.id");fresh(o.id,"objects");const std::string w="object "+o.id;
+                if(x.get("asset").isString()&&buildkinds::find(x.get("asset").string())){
+                    only(x,w,{"id","asset","at","yaw","name","group"});if(!x.has("at"))bad(w+" needs at");
+                    o.structure=x.get("asset").string();o.spawn.at=point(x.get("at"),w+".at");o.yaw=whole(x,"yaw",w,0,359,0);}
+                else if(x.get("asset").isString()&&vehiclekinds::find(x.get("asset").string())){
+                    only(x,w,{"id","asset","at","yaw","name","group"});if(!x.has("at"))bad(w+" needs at");
+                    o.vehicle=x.get("asset").string();o.spawn.at=point(x.get("at"),w+".at");o.yaw=whole(x,"yaw",w,0,359,0);}
+                else if(x.get("asset").isString()&&skykinds::find(x.get("asset").string())){
+                    only(x,w,{"id","asset","at","radius","name","group"});if(!x.has("at"))bad(w+" needs at");
+                    o.weather=x.get("asset").string();o.spawn.at=point(x.get("at"),w+".at");o.spawn.spread=whole(x,"radius",w,skykinds::RadiusMin,skykinds::RadiusMax,skykinds::RadiusDefault);}
+                else if(x.get("asset").isString()&&cargokinds::find(x.get("asset").string())){
+                    only(x,w,{"id","asset","at","name","group"});if(!x.has("at"))bad(w+" needs at");
+                    o.cargo=x.get("asset").string();o.spawn.at=point(x.get("at"),w+".at");}
+                else{only(x,w,{"id","asset","count","at","behaviour","spread","options","name","group"});o.spawn=spawnOf(x,w,"asset");}
+                o.name=text(x,"name",w,NameMax,true,"");if(x.has("group"))o.group=ident(x.get("group"),w+".group");j.objects.push_back(o);}}
         {const V& l=v.get("stages");if(!l.isArray()||l.items().empty()||l.items().size()>StagesMax)bad("stages: 1 to 32");
             for(auto& x:l.items()){only(x,"stages",{"id","any","objectives"});if(!x.has("id")||!x.has("objectives"))bad("a stage needs id and objectives");
                 Stage st;st.id=ident(x.get("id"),"stages.id");fresh(st.id,"stages");st.any=flag(x,"any","stage "+st.id,false);
@@ -327,7 +386,7 @@ std::optional<Job> parse(const std::string& s,std::string* why){
                 if(r.rule==Rule::Corridor&&!(j.line&&j.line->mustFollow))bad("rule corridor needs a route with must_follow");
                 for(auto& o:j.restrictions)if(o.rule==r.rule)bad(w+" is given twice");
                 j.restrictions.push_back(r);}}
-        if(v.has("triggers")){const V& l=v.get("triggers");if(!l.isArray()||l.items().size()>TriggersMax)bad("triggers: at most 64");
+        if(v.has("triggers")){const V& l=v.get("triggers");if(!l.isArray()||l.items().size()>TriggersMax)bad("triggers: at most 500");
             for(auto& x:l.items()){only(x,"triggers",{"id","when","who","once","every","do"});if(!x.has("id")||!x.has("when")||!x.has("do"))bad("a trigger needs id, when and do");
                 Trigger t;t.id=ident(x.get("id"),"triggers.id");fresh(t.id,"triggers");const std::string w="trigger "+t.id;
                 t.when=when(x.get("when"),w+".when");
@@ -337,13 +396,19 @@ std::optional<Job> parse(const std::string& s,std::string* why){
                 if(t.once&&t.every)bad(w+": every is for once: false");
                 if(!t.once&&!t.every)bad(w+": once: false needs every (10 to 3600 s)");
                 const V& d=x.get("do");if(!d.isArray()||d.items().empty()||d.items().size()>ActionsMax)bad(w+".do: 1 to 8 actions");
-                for(auto& y:d.items())t.actions.push_back(action(y,w+".do"));
-#ifndef MUTANT_JOB_SPAWN_FORMAT
-                for(auto& a:t.actions)if(a.kind==ActionKind::Spawn&&j.format<SpawnFormat)bad(w+": a spawn action needs format 2");
-#endif
-#ifndef MUTANT_JOB_OPTIONS_FORMAT
-                for(auto& a:t.actions)if(!a.options.empty()&&j.format<OptionsFormat)bad(w+": a spawn's options need format 3");
-#endif
+                for(auto& y:d.items()){
+                    if(!y.isObject()||!y.has("place")){t.actions.push_back(action(y,w+".do"));continue;}
+                    // The objects it places, each as a spawn action of its own.
+                    only(y,w+".do",{"place","where"});const V& l=y.get("place");if(!l.isArray()||l.items().empty())bad(w+".do.place lists objects");
+                    const auto where=y.has("where")?Where(pick(y.get("where"),w+".do.where",WhereNames)):Where::Self;std::set<std::string> once;
+                    for(auto& i:l.items()){const auto id=ident(i,w+".do.place");if(!once.insert(id).second)bad(w+".do.place: "+id+" twice");
+                        const Object* o=nullptr;for(auto& x:j.objects)if(x.id==id)o=&x;
+                        if(!o)bad(w+": object "+id+" does not exist");
+                        if(!o->structure.empty())bad(w+": "+id+" is a structure: it stands without a trigger");
+                        if(!o->cargo.empty())bad(w+": "+id+" is cargo: it lies there without a trigger");
+                        if(!o->vehicle.empty())bad(w+": "+id+" is a vehicle: it stands there without a trigger");
+                        if(!o->weather.empty())bad(w+": "+id+" is weather: it is there without a trigger");
+                        Action a=o->spawn;a.where=where;a.object=id;t.actions.push_back(a);}}
                 j.triggers.push_back(t);}}
         // References.
         auto cp=[&](const std::string& id,const std::string& w){for(auto& c:j.checkpoints)if(c.id==id)return;bad(w+": checkpoint "+id+" does not exist");};
@@ -355,25 +420,30 @@ std::optional<Job> parse(const std::string& s,std::string* why){
             if(o.kind==ObjectiveKind::Deliver){if(o.to=="finish"){if(!j.finish)bad(w+": deliver to the finish needs a finish");}else cp(o.to,w);}
             if(o.kind==ObjectiveKind::Survive&&!o.area.empty())area(o.area,w);
             if(o.kind==ObjectiveKind::Hold){area(o.area,w);if(o.players>j.teamMax)bad(w+": hold needs more players than the team may have");}
+            if(o.kind==ObjectiveKind::Points){bool any=!j.checkpoints.empty();for(auto& a:j.areas)any|=a.capture;for(auto& t:j.triggers)for(auto& a:t.actions)any|=a.kind==ActionKind::Spawn||a.kind==ActionKind::BossTrap||a.kind==ActionKind::Arena;
+                if(!any)bad(w+": nothing gives points: add a capture zone, a checkpoint or enemies");}
             if(o.kind==ObjectiveKind::Story&&!j.story)bad(w+": the story objective is for a story job");
             if(o.kind==ObjectiveKind::Defeat){bool ok=false,spawn=false;
                 for(auto& t:j.triggers)if(t.id==o.trigger)for(auto& a:t.actions){if(a.kind==ActionKind::BossTrap||a.kind==ActionKind::Arena)ok=true;if(a.kind==ActionKind::Spawn)spawn=true;}
-                // A spawn trap's defeat (format 3): every group of it beaten, its waves and respawns too.
-                if(!ok&&spawn&&j.format<OptionsFormat)bad(w+": defeat of a spawn trap needs format 3");
+                // A spawn trap's defeat: every group of it beaten, its waves and respawns too.
                 if(!ok&&!spawn)bad(w+": defeat names "+o.trigger+", which is not a trigger with a boss trap, an arena or a spawn");}}
         for(auto& t:j.triggers){const std::string w="trigger "+t.id;
             if(t.when.kind==WhenKind::Enter||t.when.kind==WhenKind::Leave)area(t.when.ref,w);
             if(t.when.kind==WhenKind::Checkpoint)cp(t.when.ref,w);
             if(t.when.kind==WhenKind::StageStart||t.when.kind==WhenKind::StageEnd)stage(t.when.ref,w);
-            if(t.when.kind==WhenKind::Cleared){bool spawn=false;   // format 3: another trigger with a spawn action
-                if(j.format<OptionsFormat)bad(w+": cleared needs format 3");
+            if(t.when.kind==WhenKind::Near){bool places=false;for(auto& a:t.actions)places|=a.kind==ActionKind::Spawn;if(!places)bad(w+": near needs something it places");}
+            if(t.when.kind==WhenKind::Cleared){bool spawn=false;   // another trigger that places something
                 if(t.when.ref==t.id)bad(w+": cleared names its own trigger");
                 for(auto& x:j.triggers)if(x.id==t.when.ref)for(auto& a:x.actions)spawn|=a.kind==ActionKind::Spawn;
                 if(!spawn)bad(w+": cleared names "+t.when.ref+", which is not a trigger with a spawn");}
             for(auto& a:t.actions)if(a.kind==ActionKind::Stage)stage(a.stage,w);
             std::vector<std::string> paths;for(auto& x:j.paths)paths.push_back(x.id);
             for(auto& a:t.actions)if(a.kind==ActionKind::Spawn)if(auto why=trapopts::check(a.options,a.spawn,a.behaviour,&paths);!why.empty())bad(w+": "+why);}
-        if(!j.paths.empty()&&j.format<OptionsFormat)bad("paths need format 3");
+        {std::vector<std::string> paths;for(auto& x:j.paths)paths.push_back(x.id);
+         for(auto& o:j.objects)if(!o.fixed())if(auto why=trapopts::check(o.spawn.options,o.spawn.spawn,o.spawn.behaviour,&paths);!why.empty())bad("object "+o.id+": "+why);}
+        adopt(j);if(j.objects.size()>ObjectsMax)bad("objects: at most 1000");
+        if(vehiclesOf(j)>vehiclekinds::Most)bad("objects: at most 8 vehicles");
+        if(weatherOf(j)>skykinds::Most)bad("objects: at most 6 of weather");
         if(j.story){unsigned n=0,first=0;
             for(size_t i=0;i<j.stages.size();++i)for(auto& o:j.stages[i].objectives)if(o.kind==ObjectiveKind::Story){++n;if(i==0)++first;}
             if(n!=1||first!=1)bad("a story job has one story objective, in its first stage");}
@@ -404,6 +474,7 @@ std::string objectiveJson(const Objective& o){
     case ObjectiveKind::Defeat:return "{\"defeat\":"+quote(o.trigger)+"}";
     case ObjectiveKind::Survive:return "{\"survive\":{\"seconds\":"+u(o.seconds)+",\"in\":"+(o.area.empty()?std::string("null"):quote(o.area))+"}}";
     case ObjectiveKind::Hold:return "{\"hold\":{\"area\":"+quote(o.area)+",\"players\":"+u(o.players)+",\"seconds\":"+u(o.seconds)+"}}";
+    case ObjectiveKind::Points:return "{\"points\":{\"to\":"+u(o.cases)+",\"seconds\":"+u(o.seconds)+",\"teams\":"+u(o.sides)+",\"back\":"+u(o.back)+"}}";
     case ObjectiveKind::Story:return "{\"story\":true}";}
     return "{}";
 }
@@ -418,7 +489,8 @@ std::string whenJson(const When& w){
     case WhenKind::Down:return "{\"down\":true}";
     case WhenKind::Caught:return "{\"caught\":true}";
     case WhenKind::CasesBelow:return "{\"cases_below\":"+u(w.cases)+"}";
-    case WhenKind::Cleared:return "{\"cleared\":"+quote(w.ref)+"}";}
+    case WhenKind::Cleared:return "{\"cleared\":"+quote(w.ref)+"}";
+    case WhenKind::Near:return "{\"near\":"+u(w.metres)+"}";}
     return "{}";
 }
 std::string actionJson(const Action& a){
@@ -429,8 +501,7 @@ std::string actionJson(const Action& a){
     case ActionKind::Rain:p="{\"seconds\":"+u(a.seconds)+"}";break;
     case ActionKind::BossTrap:p="{\"boss\":"+quote(a.boss)+",\"at\":"+pt(a.at)+"}";break;
     case ActionKind::MuleTrap:p="{\"count\":"+u(a.count)+",\"at\":"+pt(a.at)+"}";break;
-    case ActionKind::Spawn:p="{\"kind\":"+quote(a.spawn)+",\"count\":"+u(a.count)+",\"at\":"+pt(a.at)+",\"behaviour\":\""+spawnkinds::behaviourName(a.behaviour)+"\",\"spread\":"+u(a.spread)
-        +(a.options.empty()?std::string():",\"options\":"+trapopts::json(a.options))+"}";break;
+    case ActionKind::Spawn:break;   // written as `place` (write)
     case ActionKind::Arena:p="{\"replay\":"+u(a.replay)+"}";break;
     case ActionKind::Catcher:case ActionKind::Alarm:p="true";break;
     case ActionKind::MulesTo:p="{\"east\":"+u(a.east)+"}";break;
@@ -438,7 +509,8 @@ std::string actionJson(const Action& a){
     return "{"+k+p+",\"where\":\""+WhereNames[size_t(a.where)]+"\"}";
 }
 // The whole form; `rules`: without name, text, author, forked_from, version; `id`: with the id.
-std::string write(const Job& j,bool rules,bool id){
+std::string write(const Job& given,bool rules,bool id){
+    Job j=given;adopt(j);
     std::string o="{\"format\":"+u(j.format);
     if(id)o+=",\"id\":"+quote(j.id);
     if(!rules){o+=",\"version\":"+u(j.version)+",\"author\":"+(j.author?authorJson(*j.author):"null");
@@ -452,16 +524,34 @@ std::string write(const Job& j,bool rules,bool id){
         for(size_t i=0;i<j.start.give.size();++i)o+=std::string(i?",":"")+"{\"item\":"+quote(j.start.give[i].item)+",\"count\":"+u(j.start.give[i].count)+"}";
         o+="],\"countdown\":"+b(j.start.countdown)+"}";}
     o+=",\"route\":"+(j.line?"{\"points\":"+quote(j.line->points)+",\"width\":"+u(j.line->width)+",\"must_follow\":"+b(j.line->mustFollow)+",\"grace\":"+u(j.line->grace)+"}":std::string("null"));
-    if(j.format>=OptionsFormat){o+=",\"paths\":[";   // format 3 writes its paths, also none; older formats have no field
-        for(size_t i=0;i<j.paths.size();++i){auto& x=j.paths[i];o+=std::string(i?",":"")+"{\"id\":"+quote(x.id)+",\"points\":"+quote(x.points)+",\"mode\":\""+pathModeName(x.mode)+"\"}";}
-        o+="]";}
+    o+=",\"paths\":[";
+    for(size_t i=0;i<j.paths.size();++i){auto& x=j.paths[i];o+=std::string(i?",":"")+"{\"id\":"+quote(x.id)+",\"points\":"+quote(x.points)+",\"mode\":\""+pathModeName(x.mode)+"\"}";}
+    o+="]";
     o+=",\"checkpoints\":[";
     for(size_t i=0;i<j.checkpoints.size();++i){auto& c=j.checkpoints[i];o+=std::string(i?",":"")+"{\"id\":"+quote(c.id)+",\"at\":"+pt(c.at)+",\"radius\":"+u(c.radius)+",\"name\":"+quote(c.name)+"}";}
     o+="],\"areas\":[";
     for(size_t i=0;i<j.areas.size();++i){auto& a=j.areas[i];o+=std::string(i?",":"")+"{\"id\":"+quote(a.id);
-        if(a.circle)o+=",\"circle\":{\"at\":"+pt(a.at)+",\"radius\":"+u(a.radius)+"}}";
+        if(a.circle)o+=",\"circle\":{\"at\":"+pt(a.at)+",\"radius\":"+u(a.radius)+"}"+(a.capture?",\"capture\":true}":"}");
         else{o+=",\"polygon\":[";for(size_t k=0;k<a.corners.size();++k)o+=std::string(k?",":"")+"["+num(a.corners[k][0])+","+num(a.corners[k][1])+"]";
-            o+="],\"y\":"+(a.band?"["+num(a.low)+","+num(a.high)+"]":std::string("null"))+"}";}}
+            o+="],\"y\":"+(a.band?"["+num(a.low)+","+num(a.high)+"]":std::string("null"))+(a.capture?",\"capture\":true}":"}");}}
+    o+="],\"objects\":[";
+    for(size_t i=0;i<j.objects.size();++i){auto& x=j.objects[i];auto& a=x.spawn;
+        if(!x.structure.empty()||!x.vehicle.empty()){o+=std::string(i?",":"")+"{\"id\":"+quote(x.id)+",\"asset\":"+quote(x.structure.empty()?x.vehicle:x.structure)+",\"at\":"+pt(a.at)+",\"yaw\":"+u(x.yaw);
+            if(!rules)o+=(x.name.empty()?std::string():",\"name\":"+quote(x.name))+(x.group.empty()?std::string():",\"group\":"+quote(x.group));
+            o+="}";continue;}
+        if(!x.weather.empty()){o+=std::string(i?",":"")+"{\"id\":"+quote(x.id)+",\"asset\":"+quote(x.weather)+",\"at\":"+pt(a.at)+",\"radius\":"+u(a.spread);
+            if(!rules)o+=(x.name.empty()?std::string():",\"name\":"+quote(x.name))+(x.group.empty()?std::string():",\"group\":"+quote(x.group));
+            o+="}";continue;}
+        if(!x.cargo.empty()){o+=std::string(i?",":"")+"{\"id\":"+quote(x.id)+",\"asset\":"+quote(x.cargo)+",\"at\":"+pt(a.at);
+            if(!rules)o+=(x.name.empty()?std::string():",\"name\":"+quote(x.name))+(x.group.empty()?std::string():",\"group\":"+quote(x.group));
+            o+="}";continue;}
+        o+=std::string(i?",":"")+"{\"id\":"+quote(x.id)+",\"asset\":"+quote(a.spawn)+",\"count\":"+u(a.count)+",\"at\":"+pt(a.at)+",\"behaviour\":\""+spawnkinds::behaviourName(a.behaviour)+"\",\"spread\":"+u(a.spread)
+          +(a.options.empty()?std::string():",\"options\":"+trapopts::json(a.options));
+#ifndef MUTANT_JOB_OBJECT_NAME_RULES
+        if(!rules)
+#endif
+            o+=(x.name.empty()?std::string():",\"name\":"+quote(x.name))+(x.group.empty()?std::string():",\"group\":"+quote(x.group));
+        o+="}";}
     o+="],\"stages\":[";
     for(size_t i=0;i<j.stages.size();++i){auto& s=j.stages[i];o+=std::string(i?",":"")+"{\"id\":"+quote(s.id)+",\"any\":"+b(s.any)+",\"objectives\":[";
         for(size_t k=0;k<s.objectives.size();++k){o+=std::string(k?",":"")+objectiveJson(s.objectives[k]);}o+="]}";}
@@ -476,7 +566,13 @@ std::string write(const Job& j,bool rules,bool id){
     o+="],\"triggers\":[";
     for(size_t i=0;i<j.triggers.size();++i){auto& t=j.triggers[i];
         o+=std::string(i?",":"")+"{\"id\":"+quote(t.id)+",\"when\":"+whenJson(t.when)+",\"who\":\""+WhoNames[size_t(t.who)]+"\",\"once\":"+b(t.once)+",\"every\":"+u(t.every)+",\"do\":[";
-        for(size_t k=0;k<t.actions.size();++k){o+=std::string(k?",":"")+actionJson(t.actions[k]);}o+="]}";}
+        for(size_t k=0;k<t.actions.size();++k){const auto& a=t.actions[k];o+=std::string(k?",":"");
+            if(a.kind!=ActionKind::Spawn){o+=actionJson(a);continue;}
+            // Objects placed one after another, by the same games, are one action; an object placed again begins another.
+            std::set<std::string> once{a.object};o+="{\"place\":["+quote(a.object);
+            while(k+1<t.actions.size()&&t.actions[k+1].kind==ActionKind::Spawn&&t.actions[k+1].where==a.where&&once.insert(t.actions[k+1].object).second){o+=","+quote(t.actions[k+1].object);++k;}
+            o+=std::string("],\"where\":\"")+WhereNames[size_t(a.where)]+"\"}";}
+        o+="]}";}
     o+="],\"pvp\":";
     if(!j.pvp)o+="null";
     else{o+="{\"actions\":[";if(j.pvp->shove)o+="\"shove\"";if(j.pvp->battery)o+=std::string(j.pvp->shove?",":"")+"\"battery\"";o+="],\"friendly_fire\":false}";}
@@ -682,6 +778,7 @@ bool Team::apply(const TeamEvent& e){
     case EventKind::Breach:if(teamRules_.count(e.arg))teamFailed_=true;break;
     case EventKind::AreaIn:inside_[e.arg][e.player]=true;break;
     case EventKind::AreaOut:inside_[e.arg][e.player]=false;break;
+    case EventKind::Points:{auto& p=points_[e.player];p=std::max<unsigned>(p,e.arg);break;}
     case EventKind::Finished:finished_=true;out_.insert(e.player);break;
     case EventKind::Failed:out_.insert(e.player);break;
     case EventKind::TrapLife:case EventKind::TrapCleared:case EventKind::TrapGone:case EventKind::TrapDespawned:break;   // the runner acts on them (remote)
@@ -699,6 +796,8 @@ unsigned Team::delivered(unsigned stage,unsigned objective) const {
     unsigned n=0;for(auto& m:it->second)n+=m.second;return n;}
 std::optional<std::pair<uint16_t,uint64_t>> Team::fired(unsigned t) const {auto it=fired_.find(t);if(it==fired_.end())return std::nullopt;return it->second;}
 bool Team::firedBy(unsigned t,uint64_t p) const {return firedBy_.count({t,p})!=0;}
+std::set<uint64_t> Team::insideWho(unsigned area) const {
+    std::set<uint64_t> w;auto it=inside_.find(area);if(it==inside_.end())return w;const auto a=active();for(auto& m:it->second)if(m.second&&a.count(m.first))w.insert(m.first);return w;}
 unsigned Team::inside(unsigned area) const {
     auto it=inside_.find(area);if(it==inside_.end())return 0;auto a=active();unsigned n=0;
     for(auto& m:it->second){if(m.second&&a.count(m.first))++n;}return n;}
@@ -728,7 +827,7 @@ Runner::Runner(Job j,uint64_t self,Mode mode):doc_(j),job_(std::move(j)),digest_
     story_=storyOf(doc_);
     // Race: no fast travel, always (the doc's rule); a line to follow: its corridor unless a rule says how.
     bool fast=false,corridor=false;for(auto& r:job_.restrictions){fast|=r.rule==Rule::NoFastTravel;corridor|=r.rule==Rule::Corridor;}
-    if(racing(mode_)&&!fast)job_.restrictions.push_back({Rule::NoFastTravel,On::Fail,false,0,0,0});
+    if(racing(mode_)&&!fast&&!pointsOf(job_))job_.restrictions.push_back({Rule::NoFastTravel,On::Fail,false,0,0,0});
     if(job_.line&&job_.line->mustFollow&&!corridor)job_.restrictions.push_back({Rule::Corridor,On::Fail,false,0,0,0});
     for(unsigned i=0;i<job_.restrictions.size();++i)if(job_.restrictions[i].team&&job_.restrictions[i].on==On::Fail)convoy_.teamBreach(i);
     if(job_.line)total_=route::length(job_.line->decoded);
@@ -750,6 +849,7 @@ Runner::Runner(Job j,uint64_t self,Mode mode):doc_(j),job_(std::move(j)),digest_
             for(unsigned a=0;a<job_.areas.size();++a)if(job_.areas[a].id==t.when.ref)trapAreas_.insert(a);
         for(auto& s:job_.stages)for(auto& o:s.objectives)if(o.kind==ObjectiveKind::Hold)
             for(unsigned a=0;a<job_.areas.size();++a)if(job_.areas[a].id==o.area)trapAreas_.insert(a);}
+    if(pointsOf(job_))for(unsigned a=0;a<job_.areas.size();++a)if(job_.areas[a].capture)trapAreas_.insert(a);
 }
 double Runner::slack() const {
 #ifndef MUTANT_JOB_REPLAY_EXACT
@@ -791,7 +891,7 @@ void Runner::end(State s,const std::string& why,uint64_t ms,Out& out){
     state_=s;reason_=why;endMs_=ms;
     if(started){if(prev_)keep(*prev_,true);}
     if(s==State::Finished){result_=(endMs_>startMs_?endMs_-startMs_:0)+penaltyMs_;send(EventKind::Finished,0,out);
-        out.notes.push_back({job_.name+" finished in "+route::clock(result_)+(penaltyMs_?" ("+route::clock(penaltyMs_)+" of penalties)":"")+".",false});}
+        if(!pointsOf(job_))out.notes.push_back({job_.name+" finished in "+route::clock(result_)+(penaltyMs_?" ("+route::clock(penaltyMs_)+" of penalties)":"")+".",false});}
     else if(s==State::Failed){result_=endMs_>startMs_?endMs_-startMs_:0;
         if(started)send(EventKind::Failed,failedRule_,out);
         out.notes.push_back({job_.name+" failed: "+why+".",true});}
@@ -832,7 +932,7 @@ void Runner::storyEnd(bool done,const std::string& why,Out& out){
 void Runner::feed(const Sample& s,Out& out){
     if(state_==State::Idle||state_==State::Finished||state_==State::Failed||state_==State::Abandoned)return;
     if(s.ms<lastMs_)return;
-    if(state_==State::Running||state_==State::Suspended){lastMs_=s.ms;running(s,out);return;}
+    if(state_==State::Running||state_==State::Suspended){lastMs_=s.ms;cargo_=s.cargo;here_=s.at;running(s,out);return;}
     lastMs_=s.ms;
     // A story Boss Battle replay started anywhere may also start in the private room (the replay's code at once).
     const bool room=s.flagsKnown&&(s.flags&FlagPrivateRoom)&&job_.start.anywhere&&story_&&story_->kind==StoryKind::BossReplay;
@@ -958,7 +1058,9 @@ void Runner::running(const Sample& s,Out& out){
                 if(!sibling&&!unbeaten_.count(trap.trigger))beaten_.insert(trap.trigger);
                 drop=true;std::string w=who;w[0]=char(w[0]-32);out.notes.push_back({w+" beaten.",false});};
             if(trust_){beaten_.insert(trap.trigger);drop=true;}
-            else if(s.flagsKnown&&(s.flags&FlagGameOver)){end(State::Failed,"the "+who+" won",s.ms,out);return;}
+            else if(s.flagsKnown&&(s.flags&FlagGameOver)){
+                if(pointsOf(job_,stage_)){watched_.erase(watched_.begin()+long(i));unbeaten_.insert(trap.trigger);continue;}   // a match goes on: he comes back
+                end(State::Failed,"the "+who+" won",s.ms,out);return;}
             else if(fight&&*fight){trap.fighting=true;
 #ifndef MUTANT_JOB_ARENA_LIFE
                 if(trap.arena
@@ -1044,8 +1146,8 @@ void Runner::running(const Sample& s,Out& out){
             if(*s.cases<x.cases){if(!episode_[r])episode_[r]=s.ms;if(!broken_[r]&&s.ms-episode_[r]>=CasesGraceMs){broken_[r]=true;breach(r,"put the cargo down",s.ms,out);}}
             else{episode_[r]=0;broken_[r]=false;}
             continue;
-        case Rule::NoDeath:now=s.vitals==Vitals::Dead;why="died";break;
-        case Rule::NoDown:now=s.vitals==Vitals::Down||s.vitals==Vitals::Dead;why="went down";break;   // the game's "dead" is dead or collapsed
+        case Rule::NoDeath:now=s.out||s.vitals==Vitals::Dead;why="died";break;
+        case Rule::NoDown:now=s.out||s.vitals==Vitals::Down||s.vitals==Vitals::Dead;why="went down";break;   // the game's "dead" is dead or collapsed
         case Rule::NoCaught:now=s.vitals==Vitals::Caught;why="was caught by BTs";break;
         case Rule::NoFastTravel:{
             if(prev_&&s.ms>prev_->ms&&s.ms-prev_->ms<route::JumpMs&&route::ground(prev_->at,s.at)>route::JumpMetres)now=true;
@@ -1080,12 +1182,65 @@ bool Runner::objectiveDone(unsigned si,unsigned oi) const {
             const bool ok=racing(mode_)?convoy_.reached(i,self_):(o.all&&!trust_?convoy_.reachedAll(i):convoy_.reachedAny(i));
             if(!ok)return false;}
         return true;
+    case ObjectiveKind::Points:   // everyone in the match reads the same end from the same points; a track does not show it
+        return !trust_&&((racing(mode_)&&field_.finished())||(racing(mode_)?std::max(pointsMine(),pointsRival()):convoy_.pointsAll())>=o.cases||(o.seconds&&lastMs_>=stageMs_+uint64_t(o.seconds)*1000));
     case ObjectiveKind::Deliver:return trust_||convoy_.delivered(si,oi)>=o.cases;
     case ObjectiveKind::Defeat:for(unsigned t=0;t<job_.triggers.size();++t)if(job_.triggers[t].id==o.trigger&&beaten_.count(t))return true;return trust_&&false;
     case ObjectiveKind::Hold:return false;   // said by the member whose clock reached it (ObjectiveDone)
     case ObjectiveKind::Story:return storyDone_;
     default:return false;
     }
+}
+unsigned Runner::sides() const {const auto* p=racing(mode_)?pointsOf(job_,stage_<job_.stages.size()?stage_:0):nullptr;return p?p->sides:0;}
+unsigned Runner::side(uint64_t player) const {
+    const unsigned n=sides();if(!n)return 0;
+    auto all=field_.members();all.insert(self_);unsigned i=0;for(auto id:all){if(id==player)return i%n;++i;}return 0;}
+std::vector<Runner::Score> Runner::scores() const {
+    std::vector<Score> v;if(!pointsOf(job_,stage_<job_.stages.size()?stage_:0))return v;
+    const Team& t=racing(mode_)?field_:convoy_;auto all=t.members();all.insert(self_);
+    if(const unsigned n=sides()){for(unsigned s=0;s<n;++s)v.push_back({0,s,0,s==side()});std::set<unsigned> there;
+        for(auto id:all){const unsigned s=side(id);there.insert(s);v[s].points+=id==self_?points_:t.points(id);}
+        v.erase(std::remove_if(v.begin(),v.end(),[&](const Score& x){return !there.count(x.side);}),v.end());}
+    else for(auto id:all)v.push_back({id,0,id==self_?points_:t.points(id),id==self_});
+    std::stable_sort(v.begin(),v.end(),[](const Score& a,const Score& b){return a.points>b.points;});return v;}
+unsigned Runner::pointsMine() const {
+    if(!sides())return points_;
+    unsigned n=points_;for(auto id:field_.members())if(side(id)==side())n+=field_.points(id);return n;}
+unsigned Runner::pointsRival() const {
+    const unsigned n=sides();if(!n)return field_.pointsBest();
+    std::array<unsigned,SidesMax> sum{};for(auto id:field_.members())sum[side(id)]+=field_.points(id);
+    unsigned best=0;for(unsigned s=0;s<n;++s)if(s!=side())best=std::max(best,sum[s]);return best;}
+std::pair<unsigned,unsigned> Runner::sidePlace() const {
+    const unsigned n=sides();if(!n)return {0,0};
+    std::array<unsigned,SidesMax> sum{};std::set<unsigned> there{side()};for(auto id:field_.members()){sum[side(id)]+=field_.points(id);there.insert(side(id));}
+    unsigned place=1;for(auto s:there)if(s!=side()&&sum[s]>pointsMine())++place;return {place,unsigned(there.size())};}
+namespace { std::string minutes(uint64_t ms){const auto s=ms/1000;char b[24];std::snprintf(b,sizeof b,"%u:%02u",unsigned(s/60),unsigned(s%60));return b;} }
+uint64_t Runner::pointsLeft() const {
+    const auto* p=pointsOf(job_,stage_);if(!p||!p->seconds)return 0;const uint64_t end=stageMs_+uint64_t(p->seconds)*1000;return lastMs_<end?end-lastMs_:0;}
+// What this player has scored since the last sample. In a convoy each thing is scored by one of them: a zone by the first of those
+// in it, a checkpoint by who got there first, a trap by who set it off.
+void Runner::scorePoints(const Sample& s,Out& out){
+    if(trust_||!pointsOf(job_,stage_))return;
+    const uint64_t dt=pointsAt_&&s.ms>pointsAt_?std::min<uint64_t>(s.ms-pointsAt_,1000):0;pointsAt_=s.ms;
+    const bool up=s.inWorld&&!s.out&&!(s.flagsKnown&&(s.flags&FlagsAway))&&s.vitals!=Vitals::Dead&&s.vitals!=Vitals::Down&&s.vitals!=Vitals::Caught;
+    contested_=holding_=false;const unsigned before=points_;
+    for(unsigned a=0;a<job_.areas.size();++a){if(!job_.areas[a].capture||!up||!inArea(a,s.at))continue;
+        if(racing(mode_)){bool foe=false,mate=false;for(auto id:field_.insideWho(a)){if(!sides()||side(id)!=side())foe=true;else mate|=id<self_;}   // a side scores once however many hold it
+            if(foe){contested_=true;continue;}if(mate){holding_=true;continue;}}
+        else{const auto who=convoy_.insideWho(a);if(!who.empty()&&*who.begin()!=self_){holding_=true;continue;}}
+        holding_=true;heldMs_+=dt;}
+    while(heldMs_>=1000){heldMs_-=1000;++points_;}
+    for(unsigned c=0;c<job_.checkpoints.size();++c){if(!up||pointsCp_.count(c)||!inZone(job_.checkpoints[c].at,job_.checkpoints[c].radius,s.at))continue;
+        pointsCp_.insert(c);if(mode_==Mode::Coop&&convoy_.reachedAny(c))continue;
+        if(!convoy_.reached(c,self_))send(EventKind::Checkpoint,uint16_t(c),out);
+        points_+=PointsCheckpoint;out.notes.push_back({(job_.checkpoints[c].name.empty()?job_.checkpoints[c].id:job_.checkpoints[c].name)+": +"+std::to_string(PointsCheckpoint)+" points.",false});}
+    for(auto t:beaten_)if(pointsTrap_.insert(t).second){
+        if(mode_==Mode::Coop){const auto f=convoy_.fired(t);if(f&&f->second!=self_)continue;}
+        bool boss=false;for(auto& a:job_.triggers[t].actions)boss|=a.kind==ActionKind::BossTrap||a.kind==ActionKind::Arena||(a.kind==ActionKind::Spawn&&spawnBoss(a));
+        const unsigned n=boss?PointsBoss:PointsTrap;points_+=n;out.notes.push_back({std::string(boss?"Boss":"Enemies")+" beaten: +"+std::to_string(n)+" points.",false});}
+    points_=std::min(points_,65535u);
+    const auto* goal=pointsOf(job_,stage_);   // the last one always goes out: it ends the match for the others too (live jm1: it did not)
+    if(points_!=pointsSent_&&(points_>before+1||s.ms>=pointsSentAt_+1000||(racing(mode_)?pointsMine():convoy_.pointsAll())+points_-pointsSent_>=goal->cases||(goal->seconds&&!pointsLeft()))){pointsSent_=points_;pointsSentAt_=s.ms;send(EventKind::Points,uint16_t(points_),out);}
 }
 void Runner::objectives(const Sample& s,Out& out){
     if(stage_>=job_.stages.size())return;
@@ -1095,7 +1250,7 @@ void Runner::objectives(const Sample& s,Out& out){
         ++stage_;stageMs_=s.ms;std::fill(holdSince_.begin(),holdSince_.end(),0);std::fill(surviveSince_.begin(),surviveSince_.end(),0);
         if(stage_<job_.stages.size())out.notes.push_back({"Stage "+std::to_string(stage_+1)+"/"+std::to_string(job_.stages.size())+".",false});}
     if(stage_>=job_.stages.size()){end(State::Finished,"",s.ms,out);return;}
-    const Stage& st=job_.stages[stage_];
+    const Stage& st=job_.stages[stage_];scorePoints(s,out);
     for(unsigned oi=0;oi<st.objectives.size();++oi){
         const Objective& o=st.objectives[oi];
         if(objectiveDone(stage_,oi))continue;
@@ -1123,11 +1278,15 @@ void Runner::objectives(const Sample& s,Out& out){
         case ObjectiveKind::Deliver:{
             Point at;unsigned radius=0;if(!deliverPlace(o.to,at,radius))break;
             if(s.inWorld&&inZone(at,radius,s.at)){
-                unsigned n=o.cases;if(s.cases)n=std::min<unsigned>(*s.cases,63);else casesVerified_=false;
+                unsigned n=o.cases;
+                // A job with cargo of its own: only that counts, in his hands or set down inside the zone.
+                if(s.cargo){n=0;for(auto& x:*s.cargo)if(x.there&&(x.carried||inZone(at,radius,x.at)))++n;n=std::min(n,63u);}
+                else if(s.cases)n=std::min<unsigned>(*s.cases,63);else casesVerified_=false;
                 auto& said=deliveredSaid_[{stage_,oi}];
                 if(n>said){said=n;send(EventKind::Delivered,deliveredArg(stage_,oi,n),out);}}
             done=objectiveDone(stage_,oi);break;}
         case ObjectiveKind::Defeat:done=objectiveDone(stage_,oi);break;
+        case ObjectiveKind::Points:done=objectiveDone(stage_,oi);break;
         case ObjectiveKind::Story:done=storyDone_;break;
         case ObjectiveKind::Survive:{
             bool inside=true;if(!o.area.empty())for(unsigned a=0;a<job_.areas.size();++a)if(job_.areas[a].id==o.area)inside=s.inWorld&&inArea(a,s.at);
@@ -1158,7 +1317,9 @@ void Runner::triggers(const Sample& s,Out& out){
     if(s.inWorld){
         auto it=grid_.find({int(std::floor(s.at.x/GridMetres)),int(std::floor(s.at.z/GridMetres))});
         if(it!=grid_.end())for(auto a:it->second)in[a]=inArea(a,s.at);
-        for(auto a:wide_)in[a]=inArea(a,s.at);}
+        for(auto a:wide_)in[a]=inArea(a,s.at);
+        // Who is dead holds no zone and keeps nobody from one (live jm7: from the Seam he scored).
+        if(s.out||(s.flagsKnown&&(s.flags&FlagsAway))||s.vitals==Vitals::Dead)for(unsigned a=0;a<in.size();++a)if(job_.areas[a].capture)in[a]=false;}
     for(unsigned a=0;a<job_.areas.size();++a)if(in[a]!=areaIn_[a]&&trapAreas_.count(a))send(in[a]?EventKind::AreaIn:EventKind::AreaOut,uint16_t(a),out);
     const std::vector<bool> was=areaIn_;areaIn_=in;
     for(unsigned t=0;t<job_.triggers.size()&&state_==State::Running;++t){
@@ -1182,6 +1343,12 @@ void Runner::triggers(const Sample& s,Out& out){
         case WhenKind::Caught:now=s.vitals==Vitals::Caught;break;
         case WhenKind::CasesBelow:now=s.cases&&*s.cases<w.cases;break;
         case WhenKind::Cleared:for(unsigned x=0;x<job_.triggers.size();++x)if(job_.triggers[x].id==w.ref)now=beaten_.count(x)>0;break;
+#ifndef MUTANT_JOB_NEAR_ANYWHERE
+        case WhenKind::Near:if(s.inWorld)for(auto& a:g.actions)if(a.kind==ActionKind::Spawn&&route::ground(a.at,s.at)<=double(w.metres))now=true;
+            break;
+#else
+        case WhenKind::Near:now=true;break;
+#endif
         }
         const bool edge=now&&!condition_[t];condition_[t]=now;
         if(!edge)continue;
@@ -1241,6 +1408,17 @@ void Runner::trapRefused(unsigned t,const std::string& why,Out& out,const std::s
     if(it==watched_.end())return;
     if(it->arena)unbeaten_.insert(t);
     watched_.erase(it);out.notes.push_back({"The trap did not start"+(why.empty()?std::string():": "+why)+". "+job_.name+" goes on.",true});
+}
+void Runner::spawnRefused(unsigned t,const std::string& why,Out& out){
+    if(state_!=State::Running||t>=job_.triggers.size()||beaten_.count(t)||!job_.triggers[t].once)return;   // not once: it may come next time
+    if(mode_==Mode::Coop)for(auto id:convoy_.active())if(id!=self_)return;
+#ifndef MUTANT_JOB_SPAWN_REFUSED_WAITS
+    for(size_t s=stage_;s<job_.stages.size();++s){if(job_.stages[s].any)continue;
+        for(auto& o:job_.stages[s].objectives)if(o.kind==ObjectiveKind::Defeat&&o.trigger==job_.triggers[t].id){
+            failedRule_=0xffff;end(State::Failed,"a trap it needs did not start"+(why.empty()?std::string():" ("+why+")"),lastMs_,out);return;}}
+#else
+    (void)why;(void)out;
+#endif
 }
 void Runner::arenaRefused(unsigned t,Out& out){
     if(state_!=State::Suspended||arena_.trigger!=t)return;
@@ -1306,7 +1484,17 @@ std::optional<std::pair<std::string,Point>> Runner::target() const {
                 if(!ok)return std::make_pair(job_.checkpoints[c].name.empty()?id:job_.checkpoints[c].name,job_.checkpoints[c].at);}
             break;
         case ObjectiveKind::Follow:return std::make_pair(std::string("Finish"),job_.finish?job_.finish->at:job_.line->decoded.back());
-        case ObjectiveKind::Deliver:{Point at;unsigned r=0;if(deliverPlace(o.to,at,r))return std::make_pair(o.to=="finish"?std::string("Finish"):o.to,at);break;}
+        case ObjectiveKind::Deliver:{Point at;unsigned r=0;if(!deliverPlace(o.to,at,r))break;
+            // Its own cargo first: the nearest piece still lying about, until enough of it is with him or there.
+            if(cargo_){unsigned have=0;const Sample::Piece* next=nullptr;
+                for(auto& x:*cargo_)if(x.there&&(x.carried||inZone(at,r,x.at)))++have;else if(!next||route::ground(x.at,here_)<route::ground(next->at,here_))next=&x;
+                if(have<o.cases&&next)return std::make_pair(std::string("Cargo"),next->at);}
+            return std::make_pair(o.to=="finish"?std::string("Finish"):o.to,at);}
+        case ObjectiveKind::Points:{const Area* z=nullptr;auto mid=[](const Area& a){Point c=a.at;if(!a.circle){c={0,0,0};for(auto& k:a.corners){c.x+=k[0];c.z+=k[1];}c.x/=double(a.corners.size());c.z/=double(a.corners.size());}return c;};
+            for(auto& a:job_.areas)if(a.capture&&(!z||route::ground(mid(a),here_)<route::ground(mid(*z),here_)))z=&a;
+            if(z)return std::make_pair(std::string("Zone"),mid(*z));
+            for(unsigned c=0;c<job_.checkpoints.size();++c)if(!pointsCp_.count(c))return std::make_pair(job_.checkpoints[c].name.empty()?job_.checkpoints[c].id:job_.checkpoints[c].name,job_.checkpoints[c].at);
+            break;}
         case ObjectiveKind::Hold:case ObjectiveKind::Survive:
             for(auto& a:job_.areas)if(a.id==o.area){Point c=a.at;if(!a.circle){c={0,0,0};for(auto& k:a.corners){c.x+=k[0];c.z+=k[1];}c.x/=double(a.corners.size());c.z/=double(a.corners.size());}return std::make_pair(a.id,c);}
             break;
@@ -1320,13 +1508,22 @@ std::string Runner::objectiveLine(const Point& here) const {
     if(job_.start.anywhere&&(state_==State::Loaded||state_==State::Ready))return "Start it when ready (the countdown)";
     if(job_.start.anywhere&&state_==State::Held)return "Starting together...";
     if(story_&&state_==State::Running&&!storyDone_&&stage_==0)return "Complete "+story_->name;
+    if(const auto* p=!t&&state_==State::Running?pointsOf(job_,stage_):nullptr)return std::to_string(racing(mode_)?pointsMine():convoy_.pointsAll())+" of "+std::to_string(p->cases)+" points";
     if(!t)return state_==State::Running?std::string("Stage "+std::to_string(stage_+1)):std::string();
     const double d=route::ground(here,t->second);
     if(state_==State::Loaded)return "Go to the start: "+metres(d);
     if(state_==State::Ready)return "At the start";
     if(state_==State::Held)return "Starting together...";
+    if(const auto* p=pointsOf(job_,stage_)){const bool race=racing(mode_);
+        std::string l=(sides()?std::string("You are ")+SideNames[side()]+": ":std::string())+std::to_string(race?pointsMine():convoy_.pointsAll())+" of "+std::to_string(p->cases)+" points";
+        if(race&&pointsRival())l+=std::string(sides()?" (their best ":" (best rival ")+std::to_string(pointsRival())+")";
+        if(p->seconds)l+=", "+minutes(pointsLeft())+" left";
+        return l+(contested_?" - contested!":holding_?" - holding":" - "+t->first+": "+metres(d));}
+    if(cargo_&&t->first=="Cargo"){const auto n=std::count_if(cargo_->begin(),cargo_->end(),[](auto& x){return x.carried;});
+        return "Pick up the cargo"+(cargo_->size()>1?" ("+std::to_string(n)+" of "+std::to_string(cargo_->size())+" with you)":std::string())+": "+metres(d);}
+    if(cargo_&&t->first=="Finish")for(auto& x:*cargo_)if(x.carried)return "Bring the cargo to the finish: "+metres(d);
     if(stage_<job_.stages.size())for(auto& o:job_.stages[stage_].objectives){
-        if(o.kind==ObjectiveKind::Deliver)return "Deliver "+std::to_string(o.cases)+" cases to "+t->first+": "+metres(d);
+        if(o.kind==ObjectiveKind::Deliver)return "Deliver "+std::to_string(o.cases)+(o.cases==1?" case to ":" cases to ")+t->first+": "+metres(d);
         if(o.kind==ObjectiveKind::Hold)return "Hold "+t->first+": "+metres(d);
         if(o.kind==ObjectiveKind::Survive)return "Survive";
         break;}
@@ -1373,7 +1570,7 @@ std::string verify(const Job& j,const Track& t,Mode m,bool together){
         if(r.state()==State::Finished)break;}
     // A convoy member's track: the convoy's objectives are not all in it (the others reached what he did not), so the
     // replay checks the rules over the whole track and the claimed time against its span from the start.
-    if(m==Mode::Coop){
+    if(m==Mode::Coop||pointsOf(j)){   // nor does a points match: the others' points are not in it either
         if(r.state()!=State::Running&&r.state()!=State::Suspended)return "the replay does not start";
         const uint64_t span=t.points.back().ms-(together?t.points.front().ms:std::min<uint64_t>(t.points.back().ms,t.points[1].ms));
         if(t.claimedMs>span+r.penalty()+ClaimSlackMs)return "the claimed time "+route::clock(t.claimedMs)+" is longer than the track's "+route::clock(span);

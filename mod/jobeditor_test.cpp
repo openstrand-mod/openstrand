@@ -4,8 +4,10 @@
 // rules digest; boss kinds with no open-world spawner (Higgs, Cliff) are refused, the whale and the titan offered; the
 // spawn rows take every kind of the spawn registry, refused ones named with their reason.
 #include "jobeditor.h"
+#include "scenejob.h"
 #include "jobaction.h"
 #include "commands.h"
+#include <set>
 #include <cassert>
 #include <cstdio>
 #include <string>
@@ -112,11 +114,11 @@ int main(){
     assert(e.apply("boss 4 3 0 60 0",at(160,4)).ok&&e.draft().triggers.back().actions[0].boss=="titan"&&e.apply("trigdel 0",at(0,0)).ok);
     assert(e.apply("boss 3 3 0 60 0",at(160,4)).ok&&e.draft().triggers.back().actions[0].boss=="whale"&&e.apply("trigdel 0",at(0,0)).ok);
     for(unsigned k=5;k<jobeditor::BossKinds;++k){auto r=e.apply("boss "+std::to_string(k)+" 3 0 60 0",at(0,0));assert(!r.ok&&r.line.find("open-world spawner")!=std::string::npos);}
-    // Spawn: any registry kind; six titans holding here, after 60 s: the draft becomes format 2 and stays a valid job.
-    {const auto titan=std::to_string(mod::spawnkinds::indexOf("titan"));assert(e.draft().format==1);
-     assert(e.apply("spawn "+titan+" 6 0 25 3 0 60 0",at(160,4)).ok&&e.valid()&&e.draft().format==2);
+    // Spawn: any registry kind; six titans holding here, after 60 s: the draft gets an object and stays a valid job.
+    {const auto titan=std::to_string(mod::spawnkinds::indexOf("titan"));assert(e.draft().format==4&&e.draft().objects.empty());
+     assert(e.apply("spawn "+titan+" 6 0 25 3 0 60 0",at(160,4)).ok&&e.valid()&&e.draft().objects.size()==1&&e.draft().objects[0].spawn.spawn=="titan");
      auto& a=e.draft().triggers.back().actions[0];assert(a.kind==jobs::ActionKind::Spawn&&a.spawn=="titan"&&a.count==6&&a.behaviour==mod::spawnkinds::Behaviour::Hold&&a.spread==25);
-     assert(e.document().find("\"spawn\":{\"kind\":\"titan\",\"count\":6")!=std::string::npos&&e.apply("trigdel 0",at(0,0)).ok);}
+     assert(e.document().find("\"asset\":\"titan\",\"count\":6")!=std::string::npos&&e.apply("trigdel 0",at(0,0)).ok);}
     {const auto soldier=std::to_string(mod::spawnkinds::indexOf("soldier"));   // spread 0: the kind's own; at checkpoint 2
      assert(e.apply("spawn "+soldier+" 4 1 0 2 1 30 2",at(0,0)).ok&&e.draft().triggers.back().actions[0].spread==6&&std::abs(e.draft().triggers.back().actions[0].at.x-200)<0.5);
      assert(e.apply("trigdel 0",at(0,0)).ok);}
@@ -203,7 +205,7 @@ int main(){
         // Load the paired games/player options together: neither alone is a valid placement.
         auto doc=json::parse(x.document());auto job=jobs::parse(doc.dump());assert(job);
         auto& o=job->triggers.back().actions[0].options;
-        assert(trapopts::put(o,"games","player").empty()&&trapopts::put(o,"player","Old").empty());job->format=3;
+        assert(trapopts::put(o,"games","player").empty()&&trapopts::put(o,"player","Old").empty());
         assert(x.load(jobs::canonical(*job),nullptr));
         const auto line=commands::line("edit spawnopt 0 player "+json::Value(name).dump(),"stamp");
         commands::Inbox inbox;assert(inbox.post("puppet.job",line,1));const auto posted=inbox.take("puppet.job");assert(posted);
@@ -221,9 +223,9 @@ int main(){
     {posted.clear();jobeditor::Editor x([](const std::string& l){posted.push_back(l);return true;});
      assert(x.apply("new",at(0,0),1).ok&&x.apply("cp 10",at(100,0)).ok);
      const auto quad=std::to_string(mod::spawnkinds::indexOf("quad"));
-     assert(x.apply("spawn "+quad+" 2 0 0 3 0 60 0",at(10,4)).ok&&x.draft().format==2);
+     assert(x.apply("spawn "+quad+" 2 0 0 3 0 60 0",at(10,4)).ok&&x.draft().objects.size()==1);
      auto r=x.apply("spawnopt 0 move.radius 25",at(0,0));
-     assert(r.ok&&r.line.find("not built")==std::string::npos&&x.draft().format==3&&x.valid());
+     assert(r.ok&&r.line.find("not built")==std::string::npos&&x.draft().objects[0].spawn.options.set==x.draft().triggers.back().actions[0].options.set&&x.valid());
      assert(x.draft().triggers.back().actions[0].options.get("move.radius")=="25");
      r=x.apply("spawnopt 0 formation 1",at(0,0));assert(r.ok&&r.line.find("not built yet: formation=line")!=std::string::npos);
      assert(x.apply("spawnopt 0 formation -1",at(0,0)).ok&&!x.draft().triggers.back().actions[0].options.has("formation"));
@@ -246,7 +248,7 @@ int main(){
      assert(x.apply("pathmode 1 2",at(0,0)).ok&&x.draft().paths[0].mode==jobs::PathMode::Once);
      r=x.apply("spawnopt 0 move.route 1",at(0,0));assert(r.ok&&r.line.find("not built yet: move.mode=route")!=std::string::npos);
      assert(!x.apply("spawnopt 0 move.mode route",at(0,0)).ok||x.draft().triggers.back().actions[0].options.get("move.route")=="r1");
-     {std::string why;auto j=jobs::parse(x.document(),&why);assert(j&&j->format==3&&j->paths.size()==1);
+     {std::string why;auto j=jobs::parse(x.document(),&why);assert(j&&j->paths.size()==1);
       assert(x.document().find("\"move\":{\"radius\":25,\"mode\":\"route\"")==std::string::npos);   // table order: mode, radius, route
       assert(x.document().find("\"move\":{\"mode\":\"route\",\"radius\":25,\"route\":\"r1\"}")!=std::string::npos);}
      assert(!x.apply("pathdel 1",at(0,0)).ok);   // the spawn walks it
@@ -262,7 +264,7 @@ int main(){
      {bool d=false;for(auto& o:x.draft().stages[0].objectives)d|=o.kind==jobs::ObjectiveKind::Defeat&&o.trigger=="t1";assert(d);}
      assert(x.apply("cp 10",at(150,0)).ok);   // the managed stage is rebuilt: the defeat stays
      {bool d=false;for(auto& o:x.draft().stages[0].objectives)d|=o.kind==jobs::ObjectiveKind::Defeat;assert(d);}
-     {std::string why;auto j=jobs::parse(x.document(),&why);assert(j&&j->format==3&&x.document().find("{\"defeat\":\"t1\"}")!=std::string::npos&&x.document().find("{\"cleared\":\"t1\"}")!=std::string::npos);}
+     {std::string why;auto j=jobs::parse(x.document(),&why);assert(j&&x.document().find("{\"defeat\":\"t1\"}")!=std::string::npos&&x.document().find("{\"cleared\":\"t1\"}")!=std::string::npos);}
      assert(x.apply("defeat 1",at(0,0)).ok);{bool d=false;for(auto& o:x.draft().stages[0].objectives)d|=o.kind==jobs::ObjectiveKind::Defeat;assert(!d);}
      assert(!x.apply("defeat 2",at(0,0)).ok);
      // The kind's own ceiling.
@@ -377,8 +379,10 @@ int main(){
      assert(x.apply("actadd boss 1 4 0",at(60,0)).ok&&x.draft().triggers[0].actions[1].boss=="titan"&&x.draft().triggers[0].actions[1].at.x==60);
      assert(x.apply("actadd mule 1 3 0",at(60,0)).ok&&!x.apply("actadd mule 1 9 0",at(0,0)).ok&&!x.apply("actadd mule 1 3 5",at(0,0)).ok);
      {const size_t k=spawnkinds::indexOf("ghost");assert(!x.apply("actadd spawn 1 "+std::to_string(k)+" 2 1 0 0",at(0,0)).ok);   // a ghost: one
-      assert(x.draft().format==1);
-      assert(x.apply("actadd spawn 1 "+std::to_string(k)+" 1 1 0 0",at(70,0)).ok&&x.draft().format>=2&&x.valid());}
+      assert(x.draft().objects.empty());
+      assert(x.apply("actadd spawn 1 "+std::to_string(k)+" 1 1 0 0",at(70,0)).ok&&x.draft().objects.size()==1&&x.valid());
+      // What placed it deleted: the object goes with it; undone, it is back.
+      const auto acts=x.draft().triggers[0].actions.size();assert(x.apply("actdel 1 "+std::to_string(acts),at(0,0)).ok&&x.draft().objects.empty());assert(x.apply("undo",at(0,0)).ok&&x.draft().objects.size()==1&&x.valid());}
      assert(x.apply("defeat 1",at(0,0)).ok&&x.valid());
      assert(x.apply("actdel 1 4",at(0,0)).ok);                                                                // the spawn goes: the defeat with it
      assert(x.valid());
@@ -401,7 +405,7 @@ int main(){
      assert(!x.apply("arena 293 3 0 30",at(0,0)).ok&&!x.apply("arena 200 3 0 30",at(0,0)).ok);               // not verified; no such replay
      {auto r=x.apply("arena 287 3 0 30",at(0,0));assert(r.ok&&r.line.find("job_arena_fallback")!=std::string::npos);}
      assert(x.draft().triggers[0].actions[0].kind==jobs::ActionKind::Arena&&x.draft().triggers[0].actions[0].replay==287&&x.valid());
-     assert(jobs::usesFallback(x.draft())&&x.draft().format==1);
+     assert(jobs::usesFallback(x.draft()));
      assert(x.apply("defeat 1",at(0,0)).ok&&x.valid());                                                       // the finish needs its boss beaten
      assert(x.document().find("{\"defeat\":\"t1\"}")!=std::string::npos);
      assert(x.apply("actadd arena 1 289",at(0,0)).ok&&x.draft().triggers[0].actions.size()==2&&!x.apply("actadd arena 1 293",at(0,0)).ok);
@@ -476,6 +480,99 @@ int main(){
      while(x.level()>0)x.key(Key::Back,at(0,0),1);while(x.page()!=jobeditor::Page::Story)x.key(Key::Down,at(0,0),1);
      assert(x.rows().size()==2&&x.rowLine(size_t(jobeditor::Page::Story),0)=="edit story boss-octopus"&&x.rows()[1].text);
      x.key(Key::Enter,at(0,0),1);x.key(Key::Enter,at(0,0),1);assert(x.body(at(0,0)).find("entry: < 1 >")!=std::string::npos&&x.body(at(0,0)).find("Boss Battle: the first catcher")!=std::string::npos);}
+    // ---- The draft as things in the world (the free camera's edits) -------------------------------------------------------------
+    {jobeditor::Editor x;x.apply("new",at(0,0),1);auto ok=[&](const std::string& l){return x.apply(l,at(0,0)).ok;};
+     assert(!ok("moveto 1 2 3")&&!ok("put dragon 1 2 3")&&!ok("put mule 1 2")&&!ok("put mule 1 2 x"));
+     assert(ok("put checkpoint 50 10 0")&&ok("put checkpoint 100 10 0")&&x.valid()&&x.draft().checkpoints.size()==2&&x.draft().stages[0].objectives[0].checkpoints.size()==2);
+     // Enemies placed with no trigger come when a runner is near: a trigger each.
+     assert(ok("put mule 60 10 5 3")&&ok("put soldier 70 10 5")&&x.valid()&&x.draft().objects.size()==2&&x.draft().objects[0].spawn.count==3);
+     assert(x.draft().triggers.size()==2&&x.draft().triggers[0].when.kind==jobs::WhenKind::Near&&x.draft().triggers[0].actions.size()==1&&x.draft().triggers[1].actions[0].object==x.draft().objects[1].id);
+     const auto mule=x.draft().objects[0].id,soldier=x.draft().objects[1].id;assert(x.selected()==std::vector<std::string>{soldier});
+     // Pointed at from above, moved, and taken back in one step though the drag went through many places.
+     assert(ok("pick 60 110 5 60 100 5")&&x.selected()==std::vector<std::string>{mule});
+     assert(ok("drag begin"));for(int i=1;i<=20;++i)assert(ok("moveto "+std::to_string(60+i)+" 10 5"));assert(ok("drag end")&&x.draft().objects[0].spawn.at.x==80&&x.draft().triggers[0].actions[0].at.x==80);
+     assert(ok("undo")&&x.draft().objects[0].spawn.at.x==60&&x.draft().triggers[0].actions[0].at.x==60);
+     assert(ok("pickadd 70 110 5 70 100 5")&&x.selected().size()==2&&ok("group")&&ok("sel none")&&ok("sel "+mule)&&x.selected().size()==2);
+     assert(ok("dup 160 10 5")&&x.draft().objects.size()==4&&x.draft().objects[3].spawn.at.x==170&&x.draft().objects[2].group!=x.draft().objects[0].group&&x.draft().triggers.size()==4&&x.valid());
+     {const auto d=x.apply("del",at(0,0));assert(d.ok&&d.line.find("trigger")==std::string::npos);}assert(x.draft().objects.size()==2&&x.draft().triggers.size()==2&&x.valid()&&x.selected().empty());
+     assert(ok("sel next")&&x.selected().front()=="start"&&!ok("del")&&ok("moveto 5 10 5")&&x.draft().start.at.x==5&&x.draft().start.radius==10);
+     // Deleting an area takes the trigger it set off with it, and says so; undo brings both back.
+     assert(ok("put area 90 10 0")&&ok("size 40")&&x.draft().areas[0].radius==40);const auto area=x.draft().areas[0].id;
+     assert(ok("message 0 0 0 Careful")&&x.draft().triggers.size()==3&&x.valid());assert(ok("sel "+area));
+     {const auto r=x.apply("del",at(0,0));assert(r.ok&&r.line.find("trigger t3")!=std::string::npos&&x.valid()&&x.draft().triggers.size()==2&&x.draft().areas.empty());}
+     assert(ok("undo")&&x.draft().triggers.size()==3&&x.draft().areas.size()==1&&x.valid());
+     // A structure stands by itself: no trigger, its facing kept, and it goes through the document unchanged.
+     {const auto triggers=x.draft().triggers.size();assert(ok("put shelter 70 10 30")&&ok("turn 90")&&x.valid()&&x.draft().triggers.size()==triggers&&x.draft().objects.back().structure=="shelter"&&x.draft().objects.back().yaw==90);
+      jobeditor::Editor y;std::string why;assert(y.load(x.document(),&why)&&y.things()==x.things());assert(ok("dup 90 10 30")&&ok("del")&&ok("undo")&&ok("undo")&&ok("undo")&&ok("undo"));}
+     // Cargo and a delivery point: the job is to bring all of it there, however much is added, moved or taken away.
+     {jobeditor::Editor d;d.apply("new",at(0,0),1);auto go=[&](const char* l){return d.apply(l,at(0,0)).ok;};
+      assert(go("put resins 20 10 0")&&!d.valid()&&go("put finish 80 10 0")&&d.valid()&&d.draft().stages[0].objectives.size()==1);
+      const auto& o=[&]()->const jobs::Objective&{return d.draft().stages[0].objectives.back();};
+      assert(o().kind==jobs::ObjectiveKind::Deliver&&o().cases==1&&o().to=="finish"&&d.draft().triggers.empty());
+      assert(go("put metals 25 10 0")&&o().cases==2&&go("dup 30 10 0")&&o().cases==3&&go("del")&&o().cases==2);
+      assert(go("put finish 90 10 0")&&d.draft().finish->at.x==90&&go("size 20")&&d.draft().finish->radius==20&&go("put checkpoint 50 10 0")&&d.draft().stages[0].objectives.size()==2&&d.valid());
+      std::string why;jobeditor::Editor y;assert(y.load(d.document(),&why)&&y.things()==d.things());assert(y.apply("put resins 40 10 0",at(0,0)).ok&&y.draft().stages[0].objectives.back().cases==3);
+      assert(go("put truck 10 10 10")&&go("turn 90")&&d.draft().objects.back().vehicle=="truck"&&d.draft().objects.back().yaw==90&&d.valid());{jobeditor::Editor z;assert(z.load(d.document(),&why)&&z.things()==d.things());}
+      assert(go("sel finish")&&go("del")&&!d.draft().finish&&d.valid()&&d.draft().stages[0].objectives.size()==1);}
+     // An enemy comes when someone enters the area or gets to the checkpoint it is linked with; again, and it comes by itself.
+     {jobeditor::Editor d;d.apply("new",at(0,0),1);auto go=[&](const std::string& l){return d.apply(l,at(0,0)).ok;};
+      assert(go("put checkpoint 50 10 0")&&go("put area 100 10 0"));const auto area=d.draft().areas[0].id,cp=d.draft().checkpoints[0].id;
+      assert(go("put mule 120 10 0"));const auto m=d.draft().objects[0].id;assert(go("put mule 130 10 0"));const auto n=d.draft().objects[1].id;assert(d.draft().triggers.size()==2);
+      const auto was=d.document();assert(go("sel "+area)&&go("link "+m)&&go("link "+n)&&d.valid());
+      assert(d.draft().triggers.size()==1&&d.draft().triggers[0].when.kind==jobs::WhenKind::Enter&&d.draft().triggers[0].when.ref==area&&d.draft().triggers[0].actions.size()==2&&d.selected().front()==area);
+      std::string why;jobeditor::Editor y;assert(y.load(d.document(),&why)&&scenejob::links(y.draft()).size()==2);
+      assert(go("link "+m)&&d.draft().triggers.size()==2&&d.draft().triggers.back().when.kind==jobs::WhenKind::Near&&go("undo")&&go("undo")&&go("undo")&&d.document()==was);
+      assert(go("sel "+m)&&go("link "+cp)&&d.draft().triggers.size()==2&&d.valid()&&!go("link "+n)&&go("sel "+area)&&!go("link "+cp));
+      assert(go("sel "+cp)&&go("del")&&d.draft().triggers.size()>=1);}   // the place gone
+     // A route drawn point by point from an enemy: its points are things, he keeps its first; a copy has its own; it goes with him.
+     {jobeditor::Editor d;d.apply("new",at(0,0),1);auto go=[&](const std::string& l){return d.apply(l,at(0,0)).ok;};
+      assert(!go("put patrol 10 10 0")&&go("put checkpoint 300 10 0")&&!go("put patrol 10 10 0")&&go("put mule 50 10 0"));const auto m=d.draft().objects[0].id;const auto clean=d.document();
+      assert(go("put patrol 80 10 0")&&go("put patrol 80 10 30")&&go("put patrol 50 10 30")&&d.valid()&&d.selected().front()=="r1.3");
+      auto p=[&]()->const std::vector<jobs::Point>&{return d.draft().paths[0].decoded;};assert(p().size()==4&&p()[0].x==50&&scenejob::routeOf(d.draft(),m)=="r1"&&d.things().size()==3+3);
+      std::string why;jobeditor::Editor y;assert(y.load(d.document(),&why)&&y.things()==d.things());
+      assert(go("sel r1.1")&&go("moveto 90 10 0")&&p()[1].x==90&&go("put patrol 95 10 10")&&p().size()==5&&p()[2].x==95&&go("del")&&p().size()==4);
+      assert(go("sel "+m)&&go("moveto 40 10 0")&&d.draft().paths[0].decoded[0].x==40&&d.valid());
+      assert(go("dup 140 10 0")&&d.draft().paths.size()==2&&d.draft().paths[1].decoded[1].x==190&&scenejob::routeOf(d.draft(),d.selected().front())=="r2"&&d.valid());
+      assert(go("del")&&d.draft().paths.size()==1&&go("sel r1.1")&&go("del")&&go("sel r1.1")&&go("del")&&go("sel r1.1")&&go("del")&&d.draft().paths.empty()&&scenejob::routeOf(d.draft(),m).empty()&&d.valid());
+      // Its name, the area's message, the job's name.
+      assert(go("sel "+m)&&d.writing().what=="Name"&&go("write The big one")&&d.draft().objects[0].name=="The big one");
+      assert(go("put message 100 10 0"));const auto a=d.draft().areas[0].id;assert(d.writing().most==jobs::MessageMax&&go("write Turn back now")&&d.valid()&&scenejob::messageOf(d.draft(),a)=="Turn back now"&&d.writing().text=="Turn back now");
+      assert(go("write Too late")&&scenejob::messageOf(d.draft(),a)=="Too late"&&go("write")&&scenejob::messageOf(d.draft(),a).empty()&&d.valid());
+      assert(go("sel none")&&go("write Long way home")&&d.draft().name=="Long way home"&&!go("write"));}
+     // A match made from the air: zones to hold, weather, the hour, the rules. Points come back out of the document as they went in.
+     {jobeditor::Editor d;d.apply("new",at(0,0),1);auto go=[&](const std::string& l){return d.apply(l,at(0,0)).ok;};
+      assert(go("put capture 50 10 0")&&d.valid()&&d.draft().areas[0].capture&&jobs::pointsOf(d.draft())->cases==100&&d.draft().modes.front()==jobs::Mode::Race);
+      assert(go("put points")&&jobs::pointsOf(d.draft())->cases==250&&go("put timefall 50 10 0")&&go("size 200")&&d.draft().objects[0].spawn.spread==200&&go("put hostile")&&d.draft().modes.front()==jobs::Mode::Hostile&&d.valid());
+      std::string why;jobeditor::Editor y;assert(y.load(d.document(),&why)&&y.things()==d.things()&&jobs::pointsOf(y.draft())->cases==250);
+      assert(go("put checkpoint 80 10 0")&&d.draft().stages[0].objectives.size()==1);
+      assert(go("sel a1")&&go("del")&&d.valid()&&go("put points")&&go("put points")&&go("put points")&&!jobs::pointsOf(d.draft())&&d.valid());}
+     // The only checkpoint gone: nothing to do yet, said, not a broken job.
+     while(!x.draft().checkpoints.empty())assert(ok("sel "+x.draft().checkpoints[0].id)&&ok("del"));assert(!x.valid()&&ok("undo")&&x.valid());
+     {std::string why;auto j=jobs::parse(x.document(),&why);assert(j);jobeditor::Editor y;assert(y.load(x.document(),&why)&&y.things()==x.things());}}
+    // An area with corners keeps its shape and its height band through a move.
+    {jobeditor::Editor x;std::string why;assert(x.load(R"({"format":1,"name":"Poly","start":{"at":[0,0,0]},"checkpoints":[{"id":"c1","at":[50,0,0]}],"areas":[{"id":"a1","polygon":[[0,0],[20,0],[20,20],[0,20]],"y":[-5,25]}],"stages":[{"id":"s1","objectives":[{"reach":["c1"]}]}]})",&why));
+     const auto was=x.document();assert(x.apply("sel a1",at(0,0)).ok&&x.apply("moveto 110 10 10",at(0,0)).ok);const auto& a=x.draft().areas[0];
+     assert(a.corners[0][0]==100&&a.corners[2][1]==20&&a.low==-5&&a.high==25);assert(x.apply("undo",at(0,0)).ok&&x.document()==was);}
+    // ---- The draft kept on the disk --------------------------------------------------------------------------------------------
+    {jobeditor::Editor x;assert(!x.autosave(1)&&!x.apply("open last",at(0,0)).ok);
+     x.apply("new",at(0,0),1);assert(!x.autosave(5000));                                   // nothing made yet
+     x.apply("cp 10",at(40,0));auto k=x.autosave(5000);assert(k&&k->first&&k->text==x.document()&&!x.autosave(9000));
+     x.apply("cp 10",at(80,0));assert(!x.autosave(5000+jobeditor::AutosaveMs-1));k=x.autosave(5000+jobeditor::AutosaveMs);assert(k&&!k->first&&k->text==x.document());
+     x.apply("undo",at(0,0));k=x.autosave(20000);assert(k&&k->text==x.document());          // an undo is a change
+     // A draft with a problem is not written over the last good one; once mended it is.
+     x.apply("area 10",at(40,0));x.apply("message 0 0 0 Hi",at(0,0));assert(x.valid()&&x.autosave(30000));
+     x.apply("areadel 1",at(0,0));assert(!x.valid()&&!x.autosave(40000));x.apply("undo",at(0,0));assert(x.valid()&&x.autosave(50000));
+     // Closed right after an edit: still kept. It opens in a new game as it was.
+     x.apply("cp 10",at(120,0));x.apply("close",at(0,0));k=x.autosave(60000);assert(k);
+     jobeditor::Editor y;y.drafts({jobeditor::Autosave,"draft-a"});auto r=y.apply("open last",at(0,0));assert(r.ok&&r.effect==jobeditor::Effect::OpenFile&&r.file==jobeditor::Autosave);
+     std::string why;assert(y.load(k->text,&why)&&y.document()==k->text&&!y.autosave(70000));
+     // Another draft's first one says so: the file of the one before is moved aside, not written over.
+     x.apply("new",at(0,0),1);x.apply("cp 10",at(40,0));k=x.autosave(80000);assert(k&&k->first);}
+    // Saving never goes over another draft's file; a draft keeps its own.
+    {std::set<std::string> files{"draft-run","draft-run-2","draft-run-x"};auto there=[&](const std::string& f){return files.count(f)!=0;};using jobeditor::saveName;
+     assert(saveName("draft-new","",there)=="draft-new"&&saveName("draft-run","",there)=="draft-run-3");
+     assert(saveName("draft-run","draft-run",there)=="draft-run"&&saveName("draft-run","draft-run-2",there)=="draft-run-2");
+     assert(saveName("draft-run","draft-other",there)=="draft-run-3"&&saveName("draft-run","draft-run-x",there)=="draft-run-3");}   // renamed since
     // ---- The telop's new pages ---------------------------------------------------------------------------------------------------
     {jobeditor::Editor x;x.apply("new",at(0,0),1);
      std::vector<std::string> names;for(unsigned i=0;i<jobeditor::PageCount;++i)names.push_back(jobeditor::pageName(jobeditor::Page(i)));

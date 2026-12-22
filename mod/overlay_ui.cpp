@@ -1,0 +1,267 @@
+#if defined(_WIN32) || defined(OVERLAY_SHOT)   // the drawing library is in the Windows build and the pictures (overlay_shot.cpp) only
+#include "overlay_ui.h"
+#include "icons.h"
+#include "../vendor/imgui/imgui.h"
+#include "../vendor/imgui/imgui_internal.h"
+#include <algorithm>
+#include <cmath>
+#include <cstdio>
+#include <cstdlib>
+#include <map>
+#include <string>
+namespace mod::overlay {
+namespace ui {
+namespace {
+constexpr double Near=0.3;
+constexpr ImU32 rgb(uint32_t v,float a=1){return ImU32(a*255.f+.5f)<<24|(v&0xff)<<16|(v&0xff00)|(v>>16&0xff);}
+ImU32 fade(ImU32 c,float a){return (c&0xffffff)|ImU32(std::clamp(float(c>>24)*a,0.f,255.f))<<24;}
+ImU32 mix(ImU32 a,ImU32 b,float t){ImU32 o=0;for(int s=0;s<32;s+=8){const float x=float((a>>s)&255),y=float((b>>s)&255);o|=ImU32(x+(y-x)*t+.5f)<<s;}return o;}
+constexpr ImU32 Ink=rgb(0x0A0F14),Glass=rgb(0x0D131A,.90f),Raised=rgb(0x18212B,.96f),Hair=rgb(0xCFE8F5,.12f),Text=rgb(0xF3F8FB),Soft=rgb(0xA9BAC6),Faint=rgb(0x6F818E),Accent=rgb(0x8BE0FF),Gold=rgb(0xFFCF5C),Good=rgb(0x8CE99A),Bad=rgb(0xFF7A78);
+struct Pen {
+    ImDrawList* d;const Fonts& f;float k,w,h;double t;float dt;
+    static std::map<std::string,float>& eased(){static std::map<std::string,float> m;return m;}
+    // A value on its way to its goal; the first time it is there already unless `from` says where it begins.
+    float ease(const std::string& id,float goal,float speed=14,float from=-1e9f) const {
+        auto& m=eased();auto i=m.find(id);if(i==m.end())i=m.emplace(id,from>-1e8f?from:goal).first;
+        i->second+=(goal-i->second)*(1-std::exp(-speed*dt));if(std::fabs(goal-i->second)<.002f)i->second=goal;return i->second;}
+    ImVec2 measure(ImFont* font,float size,const std::string& s,float wrap=0) const {return font->CalcTextSizeA(size*k,4096,wrap*k,s.c_str());}
+    float wide(ImFont* font,float size,const std::string& s) const {return measure(font,size,s).x;}
+    // Sizes in points of a 1080-line picture; places in pixels.
+    void text(ImFont* font,float size,float x,float y,ImU32 c,const std::string& s,float align=0,float wrap=0,bool shadow=false) const {
+        if(s.empty())return;
+        if(align>0)x-=measure(font,size,s,wrap).x*align;
+        x=std::floor(x);y=std::floor(y);
+        if(shadow)d->AddText(font,size*k,{x+1,y+1.5f*k},rgb(0x000000,.6f*float(c>>24)/255),s.c_str(),nullptr,wrap*k);
+        d->AddText(font,size*k,{x,y},c,s.c_str(),nullptr,wrap*k);}
+    std::string fit(ImFont* font,float size,std::string s,float most) const {if(wide(font,size,s)<=most)return s;while(s.size()>1&&wide(font,size,s+"...")>most)s.pop_back();while(!s.empty()&&s.back()==' ')s.pop_back();return s+"...";}
+    void box(float x,float y,float W,float H,ImU32 c,float r) const {d->AddRectFilled({x,y},{x+W,y+H},c,r);}
+    void edge(float x,float y,float W,float H,ImU32 c,float r,float t=1) const {d->AddRect({x,y},{x+W,y+H},c,r,0,t);}
+    void shadow(float x,float y,float W,float H,float r,float a=1) const {for(int i=1;i<=6;++i){const float g=float(i*i)*.55f*k;d->AddRectFilled({x-g,y-g+3*k},{x+W+g,y+H+g+5*k},rgb(0,.036f*a),r+g);}}
+    void glass(float x,float y,float W,float H,float r,float a=1) const {
+        shadow(x,y,W,H,r,a);box(x,y,W,H,fade(Glass,a),r);edge(x,y,W,H,fade(Hair,a),r,1);
+        d->AddLine({x+r,y+.5f},{x+W-r,y+.5f},fade(rgb(0xDDF3FF,.22f),a),1);}
+    void icon(uint16_t i,float cx,float cy,float size,ImU32 c) const {   // size: its height in points
+        if(i>=0xE000){char u[4]={char(0xe0|i>>12),char(0x80|((i>>6)&63)),char(0x80|(i&63)),0};const auto m=measure(f.icons,size,u);d->AddText(f.icons,size*k,{std::floor(cx-m.x/2),std::floor(cy-m.y/2)},c,u);return;}
+        const char* p=icons::drawing(i);const float s=size*k/32,x0=cx-16*s,y0=cy-16*s,line=std::max(1.2f,1.9f*s);
+        auto num=[&]{char* e=nullptr;const float v=std::strtof(p,&e);p=e;return v;};auto at=[&]{const float x=num(),y=num();return ImVec2(x0+x*s,y0+y*s);};
+        while(*p){const char o=*p++;
+            if(o=='m'){d->PathStroke(c,0,line);d->PathLineTo(at());}
+            else if(o=='l')d->PathLineTo(at());
+            else if(o=='q'){const auto a=at(),b=at();d->PathBezierQuadraticCurveTo(a,b,12);}
+            else if(o=='z')d->PathStroke(c,ImDrawFlags_Closed,line);
+            else if(o=='o'){d->PathStroke(c,0,line);const auto a=at();d->AddCircle(a,num()*s,c,0,line);}
+            else if(o=='d'){d->PathStroke(c,0,line);const auto a=at();d->AddCircleFilled(a,num()*s,c);}}
+        d->PathStroke(c,0,line);}
+    // An icon on a tile of its own colour.
+    void tile(uint16_t i,float x,float y,float side,ImU32 tint,float a=1,float r=10) const {box(x,y,side,side,fade((tint&0xffffff)|0x2c000000,a),r*k);icon(i,x+side/2,y+side/2,side/k*.56f,fade(tint,a));}
+    float cap(const std::string& s,float x,float y,float a=1) const {   // a button; gives its width
+        const float W=std::max(26*k,wide(f.bold,15,s)+14*k),H=26*k;box(x,y,W,H,rgb(0xEAF6FC,.94f*a),6*k);d->AddLine({x+5*k,y+H-1.5f*k},{x+W-5*k,y+H-1.5f*k},rgb(0x7D98A8,.7f*a),2*k);text(f.bold,15,x+W/2,y+3.5f*k,rgb(0x0E161D,a),s,.5f);return W;}
+};
+struct World {
+    Pen& p;const Camera& c;
+    double depth(const Vec3& q) const {return (q[0]-c.at[0])*c.rotation[3]+(q[1]-c.at[1])*c.rotation[4]+(q[2]-c.at[2])*c.rotation[5];}
+    bool cut(Vec3& a,Vec3& b) const {const double da=depth(a),db=depth(b);if(da<Near&&db<Near)return false;
+        auto to=[&](Vec3& m,const Vec3& n,double dm,double dn){const double u=(Near-dm)/(dn-dm);for(int i=0;i<3;++i)m[size_t(i)]+=(n[size_t(i)]-m[size_t(i)])*u;};
+        if(da<Near)to(a,b,da,db);else if(db<Near)to(b,a,db,da);
+        return true;}
+    ImVec2 on(const Vec3& q) const {const auto s=project(c,q,p.w,p.h);return {float(s[0]),float(s[1])};}
+    static float far(double metres){return float(std::clamp(1.25-metres/1400,.35,1.0));}
+    void line(Vec3 a,Vec3 b,ImU32 col,float width) const {if(cut(a,b))p.d->AddLine(on(a),on(b),col,width*p.k);}
+    // A strip of light from the ground up, gone at its top.
+    void wall(Vec3 a,Vec3 b,float high,ImU32 col) const {
+        if(!cut(a,b))return;
+        Vec3 u=a,v=b;u[2]+=high;v[2]+=high;if(depth(u)<Near||depth(v)<Near)return;
+        const auto uv=ImGui::GetFontTexUvWhitePixel();auto* d=p.d;const ImVec2 q[4]={on(a),on(b),on(v),on(u)};
+        d->PrimReserve(6,4);const auto n=ImDrawIdx(d->_VtxCurrentIdx);for(int i:{0,1,2,0,2,3})d->PrimWriteIdx(ImDrawIdx(n+i));for(int i=0;i<4;++i)d->PrimWriteVtx(q[i],uv,i<2?col:(col&0xffffff));}
+    void ring(const Ring& r) const {
+        std::vector<Vec3> flat;const auto* l=&r.rim;
+        if(!l->empty()){   // round between the places looked at, and the ground's height eased from one to the next
+            const size_t n=l->size(),m=std::max<size_t>(1,std::min<size_t>(4,192/n));if(m>1){for(size_t i=0;i<n;++i)for(size_t j=0;j<m;++j){const double u=double(j)/double(m),e=u*u*(3-2*u),a=(double(i)+u)*6.283185307179586/double(n);flat.push_back({r.at[0]+r.radius*std::sin(a),r.at[1]+r.radius*std::cos(a),(*l)[i][2]+((*l)[(i+1)%n][2]-(*l)[i][2])*e});}l=&flat;}}
+        if(l->empty()){const int n=r.radius<8?32:r.radius<60?64:96;for(int i=0;i<n;++i){const double a=i*6.283185307179586/n;flat.push_back({r.at[0]+r.radius*std::sin(a),r.at[1]+r.radius*std::cos(a),r.at[2]+.1});}l=&flat;}
+        const float near=far(std::sqrt(std::pow(r.at[0]-c.at[0],2)+std::pow(r.at[1]-c.at[1],2)+std::pow(r.at[2]-c.at[2],2)));const float pulse=r.strong?.82f+.18f*float(std::sin(p.t*4)):1;
+        const size_t n=l->size();
+        for(size_t i=0;i<n;++i){const auto &a=(*l)[i],&b=(*l)[(i+1)%n];if(r.wall>0)wall(a,b,r.wall*(r.strong?1.25f:1),fade((r.color&0xffffff)|0x70000000,near*pulse));}
+        for(size_t i=0;i<n;++i){const auto &a=(*l)[i],&b=(*l)[(i+1)%n];line(a,b,fade(r.color,.20f*near),r.width*3.4f);}
+        for(size_t i=0;i<n;++i){const auto &a=(*l)[i],&b=(*l)[(i+1)%n];line(a,b,fade(r.color,near*pulse),r.width);}}
+    void path(const Line& l) const {
+        std::vector<Vec3> q=l.points;if(l.closed&&q.size()>2)q.push_back(q.front());
+        if(q.size()<2)return;
+        auto length=[](const Vec3& a,const Vec3& b){return std::sqrt(std::pow(a[0]-b[0],2)+std::pow(a[1]-b[1],2)+std::pow(a[2]-b[2],2));};
+        if(!l.flows)for(size_t i=1;i<q.size();++i){line(q[i-1],q[i],fade(l.color,.2f),l.width*3);line(q[i-1],q[i],l.color,l.width);}
+        else{double all=0;for(size_t i=1;i<q.size();++i)all+=length(q[i-1],q[i]);
+            const double dash=std::max(1.6,all/90),step=dash*1.8;double at=std::fmod(p.t*dash*1.6,step)-step;   // it runs the way the line goes
+            for(size_t i=1;i<q.size();++i){line(q[i-1],q[i],fade(l.color,.22f),l.width);
+                const double len=length(q[i-1],q[i]);if(len<.01)continue;
+                auto part=[&](double u){Vec3 v;for(size_t n=0;n<3;++n)v[n]=q[i-1][n]+(q[i][n]-q[i-1][n])*std::clamp(u/len,0.,1.);return v;};
+                double u=at;for(;u<len;u+=step)if(u+dash>0)line(part(u),part(u+dash),l.color,l.width);
+                at=u-len;if(at>0)at-=step;}}
+        if(l.arrow){const auto &b=q.back(),&a=q[q.size()-2];const double x=b[0]-a[0],y=b[1]-a[1],n=std::hypot(x,y);if(n<.1)return;const double ux=x/n,uy=y/n,s=std::clamp(n*.25,.8,3.);
+            line(b,{b[0]-ux*s-uy*s*.55,b[1]-uy*s+ux*s*.55,b[2]},l.color,l.width);line(b,{b[0]-ux*s+uy*s*.55,b[1]-uy*s-ux*s*.55,b[2]},l.color,l.width);}}
+    void labels(const std::vector<Label>& all) const {
+        struct At { const Label* l;ImVec2 q;double z;ImVec4 r; };std::vector<At> v;
+        for(auto& l:all){const auto s=project(c,l.at,p.w,p.h);if(s[2]<Near||s[0]<-200||s[0]>p.w+200||s[1]<-100||s[1]>p.h+100)continue;v.push_back({&l,{float(s[0]),float(s[1])},s[2],{}});}
+        std::sort(v.begin(),v.end(),[](const At& a,const At& b){return a.l->weight!=b.l->weight?a.l->weight>b.l->weight:a.z<b.z;});
+        const float k=p.k;std::vector<ImVec4> taken{{p.w/2-90*k,p.h/2-30*k,p.w/2+90*k,p.h/2+70*k}};std::vector<At> shown;   // the middle is the hand's
+        for(auto& a:v){const auto& l=*a.l;const bool small=l.weight==0;const float size=l.weight==2?19.f:17.f,H=(small?26.f:34.f)*k;const std::string text=p.fit(p.f.bold,size,l.text,260*k);
+            const float W=H+(small&&l.text.size()>3?p.wide(p.f.bold,15,text)+14*k:small?0:p.wide(p.f.bold,size,text)+14*k+(l.sub.empty()?0:p.wide(p.f.text,15,l.sub)+8*k));
+            a.r={a.q.x-W/2,a.q.y-H-6*k,a.q.x+W/2,a.q.y-6*k};bool hit=false;for(auto& t:taken)hit|=a.r.x<t.z+4*k&&a.r.z>t.x-4*k&&a.r.y<t.w+2*k&&a.r.w>t.y-2*k;
+            if(l.weight==2&&a.r.x<p.w/2+40*k&&a.r.z>p.w/2-40*k&&a.r.w>p.h/2-26*k&&a.r.y<p.h/2+30*k){const float up=a.r.w-(p.h/2-26*k);a.r.y-=up;a.r.w-=up;}   // not over the hand
+            if(hit&&l.weight<2){a.r={a.q.x-7*k,a.q.y-20*k,a.q.x+7*k,a.q.y-6*k};a.z=-a.z;}   // no room: only a dot
+            else taken.push_back(a.r);
+            shown.push_back(a);}
+        for(auto i=shown.rbegin();i!=shown.rend();++i){const auto& a=*i;const auto& l=*a.l;const float near=l.weight==2?1:far(std::fabs(a.z));
+            if(a.z<0){p.d->AddCircleFilled({a.q.x,a.q.y-13*k},6*k,fade(Glass,near));p.d->AddCircleFilled({a.q.x,a.q.y-13*k},3.5f*k,fade(l.color,near));continue;}
+            const float H=a.r.w-a.r.y,W=a.r.z-a.r.x;const bool small=l.weight==0;
+            p.d->AddTriangleFilled({a.q.x-5*k,a.r.w-1},{a.q.x+5*k,a.r.w-1},{a.q.x,a.r.w+6*k},fade(Glass,near));
+            p.box(a.r.x,a.r.y,W,H,fade(Glass,near),H/2);p.edge(a.r.x,a.r.y,W,H,fade(l.color,near*(l.weight==2?1:.35f)),H/2,l.weight==2?2*k:1);
+            p.d->AddCircleFilled({a.r.x+H/2,a.r.y+H/2},H/2-4*k,fade((l.color&0xffffff)|0x38000000,near));
+            if(small&&l.text.size()<=3){p.text(p.f.bold,15,a.r.x+H/2,a.r.y+3*k,fade(l.color,near),l.text,.5f);continue;}
+            p.icon(l.icon,a.r.x+H/2,a.r.y+H/2,small?13:17,fade(l.color,near));const float size=small?15.f:l.weight==2?19.f:17.f;const std::string text=p.fit(p.f.bold,size,l.text,260*k);
+            const float tx=a.r.x+H+1*k,ty=a.r.y+(H-size*1.33f*k)/2-.5f*k;p.text(p.f.bold,size,tx,ty,fade(Text,near),text);
+            if(!small&&!l.sub.empty())p.text(p.f.text,15,tx+p.wide(p.f.bold,size,text)+8*k,a.r.y+(H-20*k)/2,fade(Soft,near),l.sub);}}
+};
+void job(const Pen& p,const Scene& s){
+    const float k=p.k,x=40*k,y=36*k;float chips=0;for(auto& c:s.chips)chips+=p.wide(p.f.text,16,c.text)+44*k;
+    const float W=std::max({chips+32*k-8*k,p.wide(p.f.bold,28,s.title)+48*k,p.wide(p.f.text,17,s.status)+70*k,300*k}),H=136*k;
+    p.glass(x,y,W,H,14*k);p.text(p.f.bold,28,x+22*k,y+12*k,Text,s.title);
+    float cx=x+20*k;for(auto& c:s.chips){const float w=p.wide(p.f.text,16,c.text)+36*k;p.box(cx,y+56*k,w,28*k,(c.tint&0xffffff)|0x22000000,14*k);p.icon(c.icon,cx+15*k,y+70*k,14,c.tint);p.text(p.f.text,16,cx+27*k,y+59.5f*k,mix(c.tint,Text,.45f),c.text);cx+=w+8*k;}
+    const ImU32 c=s.ready?Good:Gold;const float beat=s.ready?1:.6f+.4f*float(std::sin(p.t*3));p.d->AddCircleFilled({x+28*k,y+110*k},5*k,c);p.d->AddCircle({x+28*k,y+110*k},9*k,fade(c,.45f*beat),0,2*k);p.text(p.f.text,17,x+46*k,y+99*k,s.ready?mix(Good,Text,.5f):mix(Gold,Text,.55f),s.status);}
+void keys(const Pen& p,const Scene& s,float y,float mid){
+    const float k=p.k;float all=0;for(auto& b:s.keys)all+=std::max(26*k,p.wide(p.f.bold,15,b.first)+14*k)+p.wide(p.f.text,16,b.second)+30*k;
+    float x=mid-(all-22*k)/2;for(auto& b:s.keys){x+=p.cap(b.first,x,y)+8*k;p.text(p.f.text,16,x,y+2*k,rgb(0xDCE8EF),b.second,0,0,true);x+=p.wide(p.f.text,16,b.second)+22*k;}}
+void bar(const Pen& p,const Scene& s){
+    if(s.bar.empty())return;
+    const float k=p.k,side=66*k,gap=8*k,pad=12*k;const float W=side*float(s.bar.size())+gap*float(s.bar.size()-1)+pad*2,H=side+pad*2,x=(p.w-W)/2,y=p.h-68*k-H;
+    p.glass(x,y,W,H,18*k);
+    for(size_t i=0;i<s.bar.size();++i){const auto& c=s.bar[i];const bool on=i==s.slot;const float up=p.ease("slot"+std::to_string(i),on?1.f:0.f,18);const float g=up*5*k,sx=x+pad+float(i)*(side+gap)-g,sy=y+pad-g-up*4*k,S=side+2*g;
+        p.box(sx,sy,S,S,mix(rgb(0x1A242E,.9f),mix(rgb(0x1A242E),c.tint|0xff000000,.26f),up),12*k);if(up>.02f)p.edge(sx,sy,S,S,fade(c.tint,up),12*k,2.2f*k);
+        p.icon(c.icon,sx+S/2,sy+S/2+2*k,30+up*4,mix(fade(c.tint,.85f),c.tint,up));p.text(p.f.bold,12,sx+7*k,sy+4*k,on?c.tint:Faint,std::to_string(i+1));}
+    const auto& c=s.bar[std::min(s.slot,s.bar.size()-1)];
+    if(!s.panel.open){p.text(p.f.bold,20,p.w/2,y-58*k,Text,c.name,.5f,0,true);p.text(p.f.text,16,p.w/2,y-31*k,rgb(0xC6D5DE),c.text,.5f,0,true);}}
+void reticle(const Pen& p,const Scene& s){
+    const float k=p.k,x=p.w/2,y=p.h/2;const float on=p.ease("able",s.able?1.f:0.f,16);const ImU32 c=mix(rgb(0xFFFFFF,.55f),Accent,on);const float r=(9+3*on)*k;
+    p.d->AddCircle({x,y},r+1.5f*k,rgb(0,.45f),0,4*k);p.d->AddCircle({x,y},r,c,0,2*k);p.d->AddCircleFilled({x,y},2.4f*k,c);
+    for(int i=0;i<4;++i){const float a=float(i)*1.5707963f,ca=std::cos(a),sa=std::sin(a),i0=r+4*k,i1=r+(8+4*on)*k;p.d->AddLine({x+ca*i0,y+sa*i0},{x+ca*i1,y+sa*i1},c,2*k);}
+    if(!s.action.empty()){const float w=p.wide(p.f.bold,18,s.action);p.box(x-w/2-14*k,y+34*k,w+28*k,32*k,rgb(0x0D131A,.72f),16*k);p.text(p.f.bold,18,x,y+37.5f*k,s.able?Text:Soft,s.action,.5f);}}
+void panel(const Pen& p,const Panel& given){
+    static Panel last;const float in=p.ease("panel",given.open?1.f:0.f,16,0);if(given.open)last=given;if(in<.01f)return;
+    const Panel& s=last;const float k=p.k,W=390*k,row=54*k;const size_t shown=std::min<size_t>(s.rows.size(),std::max(3,int((p.h/k-520)/54)));
+    const float help=s.help.empty()?0:p.measure(p.f.text,16,s.help,330).y+34*k;const float H=104*k+float(shown)*row+help+(s.rows.empty()?0:6*k),x=p.w-(40*k+W)*in+(1-in)*40*k,y=std::max(150*k,(p.h-H)/2-60*k);
+    p.glass(x,y,W,H,16*k,in);p.tile(s.icon,x+22*k,y+22*k,56*k,s.tint,in,14);p.text(p.f.bold,24,x+94*k,y+20*k,fade(Text,in),p.fit(p.f.bold,24,s.title,W-116*k));p.text(p.f.text,16,x+94*k,y+52*k,fade(Soft,in),s.sub);
+    const float top=y+100*k;p.d->AddLine({x+22*k,top},{x+W-22*k,top},fade(Hair,in),1);
+    const size_t first=s.rows.size()<=shown?0:std::min(s.row>=shown-1?s.row-(shown-1)+(s.row+1<s.rows.size()?1:0):size_t(0),s.rows.size()-shown);
+    const float ay=p.ease("panelrow"+s.title,float(s.row-first),22);
+    if(!s.rows.empty()){const float ry=top+3*k+ay*row;p.box(x+10*k,ry+2*k,W-20*k,row-4*k,fade((s.tint&0xffffff)|0x24000000,in),10*k);p.box(x+10*k,ry+14*k,3.5f*k,row-28*k,fade(s.tint,in),2*k);}
+    for(size_t i=0;i<shown;++i){const auto& r=s.rows[first+i];const bool on=first+i==s.row;const float ry=top+3*k+float(i)*row,right=x+W-26*k;
+        const bool slider=r.part>=0;p.text(on?p.f.bold:p.f.text,18,x+28*k,ry+(slider?7:14)*k,fade(on?Text:rgb(0xC9D7E0),in),r.label);
+        if(r.toggle){const float a=p.ease("sw"+s.title+r.label,r.on?1.f:0.f,20),w=46*k,h=25*k,sx=right-w,sy=ry+(row-h)/2;p.box(sx,sy,w,h,fade(mix(rgb(0x33404C),s.tint|0xff000000,a*.85f),in),h/2);p.d->AddCircleFilled({sx+h/2+a*(w-h),sy+h/2},h/2-3.5f*k,fade(Text,in));continue;}
+        const ImU32 vc=fade(r.changed||on?mix(s.tint|0xff000000,Text,.35f):Text,in);const float vw=p.wide(p.f.bold,18,r.value);
+        if(slider){p.text(p.f.bold,18,right,ry+7*k,vc,r.value,1);const float bx=x+28*k,bw=right-bx,by=ry+37*k,f=p.ease("bar"+s.title+r.label,r.part,20);p.box(bx,by,bw,4*k,fade(rgb(0x33404C),in),2*k);p.box(bx,by,std::max(4*k,bw*f),4*k,fade(on?s.tint:rgb(0x8FA3B0),in),2*k);if(on)p.d->AddCircleFilled({bx+std::max(4*k,bw*f),by+2*k},7*k,fade(s.tint,in));}
+        else{const float r0=right-(on?20*k:0);p.text(p.f.bold,18,r0,ry+14*k,vc,r.value,1);if(on){p.text(p.f.bold,18,right,ry+14*k,fade(s.tint,in),">",1);p.text(p.f.bold,18,r0-vw-10*k,ry+14*k,fade(s.tint,in),"<",1);}}}
+    if(s.rows.size()>shown){const float th=float(shown)*row-12*k,f=float(shown)/float(s.rows.size());p.box(x+W-9*k,top+9*k+th*float(first)/float(s.rows.size()),3*k,th*f,fade(rgb(0x8FA3B0,.7f),in),2*k);}
+    if(help>0){const float hy=y+H-help;if(!s.rows.empty())p.d->AddLine({x+22*k,hy},{x+W-22*k,hy},fade(Hair,in),1);p.text(p.f.text,16,x+28*k,hy+14*k,fade(Soft,in),s.help,0,334);}}
+void toast(const Pen& p,const Scene& s){
+    static std::string words;static bool good=false;static uint64_t of=0;const bool on=!s.say.empty();if(on){if(of!=s.saidAt||words!=s.say){Pen::eased()["toast"]=std::min(Pen::eased()["toast"],.35f);of=s.saidAt;}words=s.say;good=s.good;}
+    const float a=p.ease("toast",on?1.f:0.f,13,0);if(a<.01f||words.empty())return;
+    std::string t=words;t[0]=char(t[0]>='a'&&t[0]<='z'?t[0]-32:t[0]);const float k=p.k,w=std::min(900*k,p.wide(p.f.text,18,t))+72*k,x=(p.w-w)/2,y=(24+22*a)*k;const ImU32 c=good?Good:Bad;t=p.fit(p.f.text,18,t,900*k);
+    p.glass(x,y,w,46*k,23*k,a);p.d->AddCircleFilled({x+25*k,y+23*k},13*k,fade((c&0xffffff)|0x30000000,a));p.icon(good?icons::Tick:icons::Warn,x+25*k,y+23*k,14,fade(c,a));p.text(p.f.text,18,x+50*k,y+10.5f*k,fade(Text,a),t);}
+void catalogue(const Pen& p,const Scene& s){
+    static Catalogue last;const auto& given=s.catalogue;const float in=p.ease("catalogue",given.open?1.f:0.f,18,0);if(given.open)last=given;if(in<.01f)return;
+    const auto& c=last;const auto l=Layout::of(p.w,p.h);const float k=p.k;const float dy=(1-in)*18*k;auto& d=*p.d;
+    d.AddRectFilled({0,0},{p.w,p.h},rgb(0x04070A,.62f*in));p.glass(l.window.x,l.window.y+dy,l.window.w,l.window.h,22*k,in);
+    p.text(p.f.bold,30,l.shelves.x+2*k,l.window.y+26*k+dy,fade(Text,in),c.title);
+    // The search.
+    {const bool on=!c.search.empty();const auto& b=l.search;p.box(b.x,b.y+dy,b.w,b.h,fade(rgb(0x060A0E,.7f),in),12*k);p.edge(b.x,b.y+dy,b.w,b.h,fade(on?Accent:Hair,in),12*k,on?1.6f*k:1);p.icon(icons::Search,b.x+23*k,b.y+b.h/2+dy,16,fade(on?Accent:Soft,in));
+     p.text(p.f.text,18,b.x+44*k,b.y+9.5f*k+dy,fade(on?Text:Faint,in),on?c.search+(std::fmod(p.t,1.)<.5?"|":""):"Type to search");}
+    // The shelves.
+    if(c.shelf<c.shelves.size()){const float sy=p.ease("shelf",float(c.shelf),22);const auto t=c.shelves[c.shelf].tint;p.box(l.shelves.x,l.shelves.y+sy*l.shelfH+dy,l.shelves.w,l.shelfH-4*k,fade((t&0xffffff)|0x2a000000,in),12*k);}
+    for(size_t i=0;i<c.shelves.size();++i){const auto& x=c.shelves[i];const auto b=l.shelf(i);const bool on=i==c.shelf;const float my=b.y+(l.shelfH-4*k)/2+dy;p.icon(x.icon,b.x+26*k,my,21,fade(on?x.tint:mix(x.tint,Soft,.55f),in));
+        p.text(on?p.f.bold:p.f.text,18,b.x+52*k,my-12.5f*k,fade(on?Text:rgb(0xBCCBD5),in),x.name);p.text(p.f.text,15,b.x+b.w-14*k,my-10.5f*k,fade(on?x.tint:Faint,in),std::to_string(x.count),1);}
+    // The cards.
+    const size_t first=l.firstRow(c.card,c.cards.size());
+    if(c.cards.empty()){p.icon(icons::Search,l.grid.x+l.grid.w/2,l.grid.y+l.grid.h/2-50*k+dy,48,fade(Faint,in));p.text(p.f.text,20,l.grid.x+l.grid.w/2,l.grid.y+l.grid.h/2+dy,fade(Soft,in),"Nothing is called that",.5f);}
+    for(size_t i=0;i<c.cards.size();++i){auto b=l.card(i,first);if(b.w<=0)continue;const auto& x=c.cards[i];const bool on=i==c.card;const float up=on?1.f:0.f,g=up*3*k;b.x-=g;b.y+=dy-g;b.w+=2*g;b.h+=2*g;
+        if(on)p.shadow(b.x,b.y,b.w,b.h,16*k,in*.8f);
+        p.box(b.x,b.y,b.w,b.h,fade(on?mix(rgb(0x1B2530),x.tint|0xff000000,.16f):rgb(0x151D26,.92f),in),16*k);p.edge(b.x,b.y,b.w,b.h,fade(on?x.tint:Hair,in),16*k,on?2.2f*k:1);
+        const float side=64*k;p.tile(x.icon,b.x+16*k,b.y+16*k,side,x.tint,in,14);
+        if(!x.tag.empty()){const float w=p.wide(p.f.bold,13,x.tag)+16*k;p.box(b.x+b.w-w-12*k,b.y+14*k,w,21*k,fade((x.tint&0xffffff)|0x34000000,in),10*k);p.text(p.f.bold,13,b.x+b.w-w/2-12*k,b.y+15.5f*k,fade(x.tint,in),x.tag,.5f);}
+        p.text(p.f.bold,18,b.x+16*k,b.y+91*k,fade(Text,in),p.fit(p.f.bold,18,x.name,b.w-30*k));
+        std::string t=x.text;const float wrap=(b.w-30*k)/k;while(!t.empty()&&p.measure(p.f.text,15,t,wrap).y>42*k){t=t.substr(0,t.find_last_of(' ')==std::string::npos?0:t.find_last_of(' '));}
+        p.text(p.f.text,15,b.x+16*k,b.y+117*k,fade(Soft,in),t.size()<x.text.size()?t+"...":t,0,wrap);}
+    const size_t all=c.cards.empty()?0:(c.cards.size()-1)/l.columns+1;if(all>l.rows){const float th=float(l.rows)*(l.cardH+l.gap)-l.gap;p.box(l.grid.x+l.grid.w+9*k,l.grid.y+th*float(first)/float(all)+dy,4*k,th*float(l.rows)/float(all),fade(rgb(0x8FA3B0,.6f),in),2*k);}
+    // The one looked at.
+    {const auto& b=l.detail;p.box(b.x,b.y+dy,b.w,b.h,fade(rgb(0x070B10,.62f),in),16*k);p.edge(b.x,b.y+dy,b.w,b.h,fade(Hair,in),16*k,1);
+     if(c.card<c.cards.size()){const auto& x=c.cards[c.card];const float side=150*k,cx=b.x+b.w/2,top=b.y+34*k+dy;for(int i=4;i>=1;--i)d.AddCircleFilled({cx,top+side/2},side/2+float(i)*11*k,fade((x.tint&0xffffff)|0x0b000000,in),64);d.AddCircleFilled({cx,top+side/2},side/2,fade((x.tint&0xffffff)|0x26000000,in),64);p.icon(x.icon,cx,top+side/2,86,fade(x.tint,in));
+        float y=top+side+34*k;p.text(p.f.bold,25,cx,y,fade(Text,in),x.name,.5f);y+=44*k;const auto m=p.measure(p.f.text,18,x.text,272);p.text(p.f.text,18,b.x+(b.w-m.x)/2,y,fade(rgb(0xC4D3DD),in),x.text,0,272);
+        if(!x.facts.empty()){y+=m.y+26*k;d.AddLine({b.x+30*k,y},{b.x+b.w-30*k,y},fade(Hair,in),1);p.text(p.f.bold,14,b.x+30*k,y+16*k,fade(x.tint,in),x.about);float fx=b.x+30*k,fy=y+44*k;size_t from=0;
+            while(from<x.facts.size()){size_t to=x.facts.find('|',from);if(to==std::string::npos)to=x.facts.size();const auto w=x.facts.substr(from,to-from);from=to+1;const float fw=p.wide(p.f.text,15,w)+20*k;if(fx+fw>b.x+b.w-24*k){fx=b.x+30*k;fy+=33*k;}
+                if(fy>b.y+b.h-140*k)break;
+                p.box(fx,fy+dy,fw,27*k,fade(rgb(0x1C2732),in),13.5f*k);p.text(p.f.text,15,fx+10*k,fy+3*k+dy,fade(rgb(0xD5E2EA),in),w);fx+=fw+7*k;}}
+        const float by=b.y+b.h-72*k+dy;p.box(b.x+24*k,by,b.w-48*k,48*k,fade(x.tint|0xff000000,in),12*k);p.text(p.f.bold,19,cx,by+10*k,fade(Ink,in),"Take",.5f);}}
+    if(s.cursor){const float x=s.cx,y=s.cy;const ImVec2 q[]={{x,y},{x,y+24*k},{x+6*k,y+18.5f*k},{x+10.5f*k,y+27*k},{x+14*k,y+25*k},{x+9.8f*k,y+17*k},{x+17*k,y+16.5f*k}};d.AddConcavePolyFilled(q,7,fade(Text,in));d.AddPolyline(q,7,fade(Ink,in),ImDrawFlags_Closed,1.6f*k);}}
+void writing(const Pen& p,const Scene& s){
+    static std::string asks,typed;if(!s.asks.empty()){asks=s.asks;typed=s.typed;}
+    const float a=p.ease("writing",s.asks.empty()?0.f:1.f,18,0);if(a<.01f)return;
+    const float k=p.k,W=std::max(620*k,p.wide(p.f.text,26,typed)+90*k),H=150*k,x=(p.w-W)/2,y=p.h/2-H-70*k+(1-a)*14*k;p.d->AddRectFilled({0,0},{p.w,p.h},rgb(0x04070A,.4f*a));p.glass(x,y,W,H,18*k,a);
+    p.text(p.f.text,17,x+30*k,y+18*k,fade(Accent,a),asks);p.box(x+24*k,y+48*k,W-48*k,50*k,fade(rgb(0x060A0E,.8f),a),12*k);p.edge(x+24*k,y+48*k,W-48*k,50*k,fade(Accent,a),12*k,1.6f*k);p.text(p.f.text,26,x+42*k,y+55*k,fade(Text,a),typed+(std::fmod(p.t,1.)<.55?"|":""));
+    float cx=x+28*k;cx+=p.cap("Enter",cx,y+110*k,a)+8*k;p.text(p.f.text,16,cx,y+112*k,fade(Soft,a),"keep it");cx+=p.wide(p.f.text,16,"keep it")+20*k;cx+=p.cap("Esc",cx,y+110*k,a)+8*k;p.text(p.f.text,16,cx,y+112*k,fade(Soft,a),"leave it as it was");}
+void greeting(const Pen& p,const Greeting& g){
+    const float k=p.k,W=450*k,pad=26*k,wrap=(W-2*pad)/k-16;float H=88*k;std::vector<float> high;
+    for(auto& r:g.rows){high.push_back(34*k+p.measure(p.f.text,18,r.text,wrap).y+16*k);H+=high.back();}
+    std::string here;for(auto& n:g.here)here+=(here.empty()?"":", ")+n;
+    const float hereH=here.empty()?0:p.measure(p.f.text,16,"Here too: "+here,wrap).y+16*k,tipH=g.tip.empty()?0:p.measure(p.f.text,15,g.tip,wrap+16).y+22*k;H+=hereH+tipH+8*k;
+    const float in=p.ease("greeting",1,6,0),x=64*k-(1-in)*30*k,y=p.h-64*k-H;p.glass(x,y,W,H,16*k,in);
+    p.text(p.f.bold,14,x+pad,y+20*k,fade(Accent,in),"OPENSTRAND");p.text(p.f.bold,26,x+pad,y+38*k,fade(Text,in),p.fit(p.f.bold,26,g.title,W-2*pad));
+    if(g.waits)for(int i=0;i<3;++i)p.d->AddCircleFilled({x+W-pad-float(2-i)*13*k,y+29*k},3.6f*k,fade(Accent,in*(.25f+.75f*std::max(0.f,float(std::sin(p.t*3.2-i*.8))))));
+    float at=y+88*k;for(size_t i=0;i<g.rows.size();++i){const auto& r=g.rows[i];const float on=p.ease("greet"+r.name,r.now||g.waits?1.f:0.f,14);
+        if(on>.01f){p.box(x+12*k,at-4*k,W-24*k,high[i]-6*k,fade((Accent&0xffffff)|0x20000000,in*on),10*k);p.box(x+12*k,at+4*k,3.5f*k,high[i]-22*k,fade(Accent,in*on),2*k);}
+        p.text(p.f.bold,20,x+pad+4*k,at+2*k,fade(Text,in),r.name);p.text(p.f.text,18,x+pad+4*k,at+30*k,fade(rgb(0xC4D3DD),in),r.text,0,wrap);at+=high[i];}
+    if(!here.empty()){p.text(p.f.text,16,x+pad+4*k,at+4*k,fade(mix(Good,Text,.45f),in),"Here too: "+here,0,wrap);at+=hereH;}
+    if(!g.tip.empty()){p.d->AddLine({x+pad,at+4*k},{x+W-pad,at+4*k},fade(Hair,in),1);p.text(p.f.text,15,x+pad+4*k,at+12*k,fade(Soft,in),g.tip,0,wrap+16);}}
+void score(const Pen& p,const Score& s){
+    const float k=p.k,H=62*k,cell=236*k,mid=s.clock.empty()&&!s.to?0:128*k,gap=8*k,y=26*k;const size_t n=s.sides.size();
+    // His own side to the left of the clock, the others to the right.
+    auto side=[&](const Score::Side& e,float x){
+        p.glass(x,y,cell,H,12*k);if(e.mine)p.edge(x,y,cell,H,fade(e.color,.85f),12*k,1.8f*k);
+        const float up=p.ease("score"+e.name,float(e.points),10);p.text(p.f.bold,20,x+16*k,y+14*k,mix(e.color,Text,.35f),p.fit(p.f.bold,20,e.name,cell-100*k));
+        p.text(p.f.bold,32,x+cell-16*k,y+6*k,Text,std::to_string(int(up+.5f)),1);
+        const float w=cell-32*k,part=s.to?std::clamp(up/float(s.to),0.f,1.f):0;p.box(x+16*k,y+H-11*k,w,4*k,rgb(0xCFE8F5,.14f),2*k);if(part>0)p.box(x+16*k,y+H-11*k,std::max(4*k,w*part),4*k,e.color,2*k);};
+    const float all=float(n)*cell+mid+float(n)*gap;float x=n<=2?p.w/2-mid/2-gap-cell:(p.w-all)/2;
+    for(size_t i=0;i<n;++i){side(s.sides[i],x);x+=cell+gap;
+        if(i==0&&mid>0){p.glass(x,y,mid,H,12*k);const float beat=s.hurry?.65f+.35f*float(std::sin(p.t*6)):1;
+            if(s.clock.empty())p.text(p.f.bold,24,x+mid/2,y+7*k,Text,std::to_string(s.to),.5f);else p.text(p.f.bold,28,x+mid/2,y+3*k,fade(s.hurry?Bad:Text,beat),s.clock,.5f);
+            p.text(p.f.text,16,x+mid/2,y+36*k,rgb(0xC4D3DD),s.clock.empty()?"points to win":"first to "+std::to_string(s.to),.5f);x+=mid+gap;}}
+    if(!s.zone.empty()){const float w=p.wide(p.f.bold,17,s.zone)+46*k,zx=(p.w-w)/2,zy=y+H+10*k,beat=s.beat?.55f+.45f*float(std::sin(p.t*7)):1;p.glass(zx,zy,w,32*k,16*k);
+        p.d->AddCircleFilled({zx+18*k,zy+16*k},5*k,fade(s.zoneColor,beat));p.text(p.f.bold,17,zx+31*k,zy+4.5f*k,mix(s.zoneColor,Text,.5f),s.zone);}
+    const float in=p.ease("big",s.big.empty()?0.f:1.f,9,0);if(s.big.empty())return;
+    const float bw=std::max(p.wide(p.f.bold,34,s.big),p.wide(p.f.text,18,s.small))+(s.count?150*k:80*k),bh=(s.count?104:86)*k,bx=(p.w-bw)/2,by=p.h*.27f-(1-in)*16*k;
+    p.glass(bx,by,bw,bh,18*k,in);p.edge(bx,by,bw,bh,fade(s.bigColor,.7f*in),18*k,2*k);
+    if(s.count){const ImVec2 c{bx+58*k,by+bh/2};p.d->AddCircle(c,32*k,fade(rgb(0xCFE8F5,.18f),in),48,5*k);p.d->PathArcTo(c,32*k,-1.5708f,-1.5708f+6.28318f*p.ease("part",s.part,6,1),48);p.d->PathStroke(fade(s.bigColor,in),0,5*k);
+        p.text(p.f.bold,30,c.x,c.y-20*k,fade(Text,in),std::to_string(s.count),.5f);p.text(p.f.bold,32,bx+112*k,by+18*k,fade(Text,in),s.big);p.text(p.f.text,18,bx+112*k,by+60*k,fade(Soft,in),s.small);}
+    else p.text(p.f.bold,34,p.w/2,by+18*k,fade(Text,in),s.big,.5f);}
+}
+Fonts fonts(const std::string& folder){
+    auto& io=ImGui::GetIO();Fonts f;auto load=[&](const char* n)->ImFont*{const auto path=folder+n;FILE* x=std::fopen(path.c_str(),"rb");if(!x)return nullptr;std::fclose(x);return io.Fonts->AddFontFromFileTTF(path.c_str(),20);};
+    f.text=load("segoeui.ttf");if(!f.text)f.text=io.Fonts->AddFontDefault();
+    f.bold=load("seguisb.ttf");if(!f.bold)f.bold=f.text;
+    f.icons=load("segmdl2.ttf");if(!f.icons)f.icons=load("SegoeIcons.ttf");if(!f.icons)f.icons=f.text;   // Windows 11's name for it
+    return f;}
+void draw(const Scene& s,const Camera& c,float w,float h,const Fonts& f,double seconds){
+    static double last=0;const float dt=float(std::clamp(seconds-last,0.,.1));last=seconds;
+    Pen p{ImGui::GetBackgroundDrawList(),f,scale(h),w,h,seconds,dt};World world{p,c};
+    if(s.greeting.on){greeting(p,s.greeting);return;}
+    if(s.score.on){score(p,s.score);return;}
+    for(auto& l:s.lines)world.path(l);
+    for(auto& r:s.rings)world.ring(r);
+    world.labels(s.labels);
+    if(!s.waiting.empty()){const float k=p.k,W=p.wide(f.bold,22,s.waiting)+100*k,x=(w-W)/2,y=h/2-35*k;p.glass(x,y,W,70*k,35*k);for(int i=0;i<8;++i){const float a=float(i)*.7853982f;const float on=float(std::fmod(8-std::fmod(seconds*9,8.)+i,8.))/8;p.d->AddCircleFilled({x+38*k+std::cos(a)*13*k,y+35*k+std::sin(a)*13*k},2.6f*k,fade(Accent,.2f+.8f*on));}
+        p.text(f.bold,22,x+68*k,y+19*k,Text,s.waiting);return;}
+    if(!s.catalogue.open)job(p,s);
+    if(s.barOn&&s.asks.empty()){reticle(p,s);bar(p,s);}
+    panel(p,s.catalogue.open?Panel{}:s.panel);catalogue(p,s);
+    if(s.asks.empty())keys(p,s,h-44*p.k,w/2);
+    writing(p,s);toast(p,s);
+}
+}
+}
+#endif

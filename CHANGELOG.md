@@ -10,6 +10,10 @@ entry says so, on two game copies on one PC.
 
 ### New
 
+- **The title screen says what to do.** A card beside the game's menu says whose game this is, what Continue and New Game do now and who
+  else is there; a guest reads that they wait for the host. `"overlay": false` turns it off. Seen live.
+- **Points matches have a scoreboard,** with your own side first, the clock and whether you hold the zone, and the end says who won. A knocked-out
+  player plays on from the start after 8 seconds (or what the match says) instead of about two minutes in the Seam. Seen live.
 - **A launcher that asks one thing at a time.** It opens on "What do you want to do?" with four cards: Host a game, Join a friend, Play solo,
   Public servers. Each opens a step with only what it needs. Four tabs instead of seven: Settings holds Group settings, More holds About
   and help, Challenges and Jobs. The play styles say in one line what they are; the long lists come with Show every setting.

@@ -19,6 +19,7 @@
 #include "assets.h"
 #include "jobs.h"
 #include "route.h"
+#include "scene.h"
 #include <array>
 #include <cstdint>
 #include <deque>
@@ -27,7 +28,15 @@
 #include <string>
 #include <vector>
 namespace mod::jobeditor {
-constexpr size_t UndoMax=32;            // edits that can be undone
+constexpr size_t UndoMax=200;           // edits that can be undone
+constexpr uint64_t AutosaveMs=2000;     // the draft is kept on the disk this long after a change, at the latest
+inline constexpr const char* Autosave="autosave";                    // jobs/autosave.dsjob.json: the draft as last edited
+inline constexpr const char* AutosavePrevious="autosave-previous";   // the draft edited before it
+// The file a draft is saved in: `base` ("draft-NAME"), unless another draft has it. `own`: the file this draft was opened
+// from or saved in ("" none), kept while it is still named so. `exists`: is there a file of this name.
+// What `write TEXT` would change now, for the screen: what is asked, the text as it is, and how long it may be.
+struct Writing { std::string what,text;size_t most=0; };
+std::string saveName(const std::string& base,const std::string& own,const std::function<bool(const std::string&)>& exists);
 constexpr double UndoLineMetres=50;     // "rec undo": the last 50 m of the line
 constexpr size_t MarksMax=16;           // places drawn on the HUD while editing, the nearest first
 constexpr size_t RowsShown=8,LogShown=3,LogKept=24,ErrorsShown=2;
@@ -51,7 +60,7 @@ const char* bossName(unsigned);
 std::string bossUnavailable(unsigned);  // "" when a boss trap of this kind can run in this build
 // The spawn kinds (the spawn registry's, spawnkinds.h, in its order): the Traps page's "Spawn" rows take any of them; a
 // kind refused in this build is listed greyed with its reason and its edit is refused. A spawn trap makes the draft
-// format 2 (jobs.h SpawnFormat).
+// (jobs.h Object).
 size_t spawnKinds();                    // the placeable assets (assets.h): the `spawn` line's KIND indexes them
 std::string spawnName(size_t);
 std::string spawnUnavailable(size_t);   // "" when it can run in this build, else why not
@@ -124,9 +133,30 @@ public:
     // ---- Edits: one command line, "VERB ARGS" without "edit" (the mod strips it) --------------------------------------
     Result apply(const std::string& verbAndArgs,const Here&,uint64_t now=0);
     bool load(const std::string& text,std::string* why);   // a document, a DSJ1- string or a DSR1- route: the new draft
+    // ---- The draft as things in the world (scene.h): what the free camera points at, chooses, places and moves ----------
+    // Lines: `put WHAT X Y Z [COUNT]` (WHAT: start, checkpoint, area or a spawn registry kind; X Y Z as every place here: x and z on the
+    // ground, y up), `pick X Y Z X Y Z` (from the camera through a point: chooses what it hits, or nothing),
+    // `pickadd ...` (adds it or takes it out), `sel ID|next|prev|none`, `moveto X Y Z` (what is chosen, its first thing there),
+    // `turn DEGREES`, `dup X Y Z`, `del`, `size METRES`, `count N`, `group`, `ungroup`, and `drag begin|end` around the moves
+    // of one drag (one step of undo).
+    // `set KEY VALUE` changes one setting: of what is chosen (size, count, yaw, behaviour, capture, route, opt.NAME; `-` as VALUE: the
+    // default again) or of the job (mode, points, minutes, teams, players, vehicles, deaths, travel). The same setting again within a
+    // moment is the same step of undo. `redo` undoes an undo; `batch begin|end` makes all between them one step.
+    const std::vector<std::string>& selected() const {return selected_;}
+    std::vector<scene::Object> things() const;
+    Writing writing() const;
+    bool canUndo() const {return !undo_.empty();}
+    bool canRedo() const {return !redo_.empty();}
+    uint64_t revision() const {return revision_;}   // a new number after every change
+    bool dragging() const {return dragging_;}
     // The server's id for the draft that was published (`draft`: Result::draft of its Publish): publishing again makes a
     // new version. Ignored when another draft is open now (opened, new or forked since the publish was asked).
     void published(const std::string& id,unsigned version,uint64_t draft);
+    // The draft to write to jobs/autosave now, or nullopt: nothing changed since the last one, too soon, or it has a
+    // problem (only a document that opens again is kept, so the last good one stays). `first`: this draft's first one, so
+    // the caller moves the file of the draft before it to AutosavePrevious.
+    struct Kept {std::string text;bool first=false;};
+    std::optional<Kept> autosave(uint64_t now);
     uint64_t draftSerial() const {return draftSerial_;}     // a new number for every new, opened or forked draft
     void dryRunOver(const std::string& line);           // the dry run ended: shown again with its result
     bool dryRun() const {return dry_;}
@@ -181,6 +211,7 @@ private:
     Result triggerEdit(const std::string& v,const std::vector<std::string>& w,const Here&);
     Result actionEdit(const std::string& v,const std::vector<std::string>& w,const Here&);
     Result storyEdit(const std::vector<std::string>& w);
+    std::optional<Result> sceneEdit(const std::vector<std::string>& w,uint64_t now);   // nullopt: not one of its verbs
     std::string ownStages() const;                      // "" when the draft's stages are its own, else why not
     std::optional<size_t> stageAt(int64_t n) const;     // N the Nth stage (1-based)
     std::optional<size_t> triggerAt(int64_t n) const;   // 0 the last trigger, N the Nth (1-based)
@@ -194,10 +225,13 @@ private:
     void post(size_t page,size_t row);
     std::function<bool(const std::string&)> post_;
     jobs::Job draft_;bool active_=false,shown_=false,managed_=true,dry_=false,recording_=false,recordingPath_=false;   // recordingPath_: a patrol route, not the line
-    std::vector<std::string> errors_;std::deque<jobs::Job> undo_;
+    std::vector<std::string> errors_;std::deque<jobs::Job> undo_,redo_;bool batch_=false,batched_=false;std::string setKey_;uint64_t setAt_=0;   // batch_: everything until its end is one step of undo; setKey_: the setting changed last
+    std::optional<Result> settingEdit(const std::vector<std::string>& w,uint64_t now);
     std::vector<jobs::Point> raw_;uint64_t rawAt_=0;unsigned finishRadius_=10;
     bool placing_=false;std::vector<std::array<double,2>> corners_;   // the polygon being placed
     std::vector<std::vector<Row>> rows_;unsigned level_=0;size_t page_=0,row_=0,param_=0;std::string typed_;
     std::deque<std::string> log_;std::vector<std::string> drafts_;unsigned edits_=0,refused_=0;uint64_t draftSerial_=1;
+    std::vector<std::string> selected_;bool dragging_=false,dragged_=false;   // dragged_: this drag has its undo step
+    uint64_t revision_=0,keptRevision_=0,keptSerial_=0,keptAt_=0;   // autosave: changes seen, and the last one written
 };
 }

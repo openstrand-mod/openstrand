@@ -109,7 +109,7 @@ def main(tool, out_path):
     def bad(name, doc):
         case("bad: " + name, doc)
 
-    bad("format 0", put(minimal, ["format"], 0)); bad("format 4", put(minimal, ["format"], 4)); bad("format text", put(minimal, ["format"], "1"))
+    bad("format 0", put(minimal, ["format"], 0)); case("format 4", put(minimal, ["format"], 4)); bad("format 5", put(minimal, ["format"], 5)); bad("format text", put(minimal, ["format"], "1"))
     bad("format fraction", put(minimal, ["format"], 1.5))
     bad("no name", drop(minimal, ["name"])); bad("no stages", drop(minimal, ["stages"])); bad("no start", drop(minimal, ["start"])); bad("no format", drop(minimal, ["format"]))
     bad("unknown field", put(minimal, ["colour"], 1)); bad("unknown nested", put(minimal, ["start", "colour"], 1))
@@ -224,8 +224,8 @@ def main(tool, out_path):
         bad("when " + json.dumps(w), tg([{"id": "t1", "when": w, "do": [{"message": "m"}]}]))
     case("when cleared", put(tg([{"id": "t1", "when": {"after": 1}, "do": [{"spawn": {"kind": "mule", "count": 1, "at": [0, 0, 0]}}]}, {"id": "t2", "when": {"cleared": "t1"}, "do": [{"message": "m"}]}]), ["format"], 3))
     bad("cleared format 2", put(tg([{"id": "t1", "when": {"after": 1}, "do": [{"spawn": {"kind": "mule", "count": 1, "at": [0, 0, 0]}}]}, {"id": "t2", "when": {"cleared": "t1"}, "do": [{"message": "m"}]}]), ["format"], 2))
-    bad("triggers 65", tg([{"id": "t%d" % i, "when": {"after": 1}, "do": [{"message": "m"}]} for i in range(65)]))
-    case("triggers 64", tg([{"id": "t%d" % i, "when": {"after": 1}, "do": [{"message": "m"}]} for i in range(64)]))
+    bad("triggers 501", tg([{"id": "t%d" % i, "when": {"after": 1}, "do": [{"message": "m"}]} for i in range(501)]))
+    case("triggers 500", tg([{"id": "t%d" % i, "when": {"after": 1}, "do": [{"message": "m"}]} for i in range(500)]))
     bad("trigger no do", tg([{"id": "t1", "when": {"after": 1}}])); bad("trigger no when", tg([{"id": "t1", "do": [{"message": "m"}]}])); bad("trigger no id", tg([{"when": {"after": 1}, "do": [{"message": "m"}]}]))
     bad("trigger who", tg([{"id": "t1", "when": {"after": 1}, "who": "some", "do": [{"message": "m"}]}])); bad("trigger every with once", tg([{"id": "t1", "when": {"after": 1}, "every": 30, "do": [{"message": "m"}]}]))
     bad("trigger not once no every", tg([{"id": "t1", "when": {"after": 1}, "once": False, "do": [{"message": "m"}]}])); bad("trigger every 9", tg([{"id": "t1", "when": {"after": 1}, "once": False, "every": 9, "do": [{"message": "m"}]}]))
@@ -264,6 +264,41 @@ def main(tool, out_path):
     case("pvp none", put(minimal, ["pvp"], {"actions": []})); case("pvp both", put(minimal, ["pvp"], {"actions": ["battery", "shove"]})); case("pvp null", put(minimal, ["pvp"], None))
     bad("not an object", "[]"); bad("not json", "{"); bad("not json word", "hello"); bad("empty", ""); bad("number", "5")
     bad("too long", json.dumps(put(minimal, ["text"], "t" * 280)) + " " * 66000)
+    ob = lambda l, do: put(put(put(minimal, ["format"], 4), ["objects"], l), ["triggers"], [{"id": "t1", "when": {"after": 1}, "do": do}])
+    camp = {"id": "camp", "asset": "soldier", "count": 4, "at": [1.13, 0, 3], "options": {"weather": "off"}, "name": "North gate", "group": "g1"}
+    two = {"id": "o1", "asset": "mule", "count": 2, "at": [5, 0, 3], "behaviour": "hold", "spread": 3}
+    old = {"spawn": {"kind": "mule", "count": 1, "at": [0, 0, 0]}}
+    case("objects", ob([camp, two], [{"place": ["camp", "o1"]}])); case("object unplaced", ob([camp], [{"message": "m"}]))
+    case("object placed team", ob([camp, two], [{"place": ["camp"], "where": "team"}, {"place": ["o1"]}, {"message": "m"}, {"place": ["camp"], "where": "one"}]))
+    case("objects and old spawns", ob([camp, two], [old, {"place": ["camp"]}, old]))
+    case("object placed twice after another", ob([camp], [{"place": ["camp"]}, {"place": ["camp"]}]))
+    near = lambda m, do: put(ob([camp], do), ["triggers", 0, "when"], {"near": m})
+    case("near 20", near(20, [{"place": ["camp"]}])); case("near 400", near(400, [{"message": "m"}, {"place": ["camp"]}])); bad("near 19", near(19, [{"place": ["camp"]}])); bad("near 401", near(401, [{"place": ["camp"]}]))
+    bad("near nothing", near(100, [{"message": "m"}])); bad("near text", near("100", [{"place": ["camp"]}]))
+    hut = {"id": "hut", "asset": "shelter", "at": [5.1, 0, 3], "yaw": 90, "name": "Dry spot"}
+    case("structure", ob([hut, camp], [{"place": ["camp"]}])); case("structure plain", ob([drop(drop(hut, ["yaw"]), ["name"])], [{"message": "m"}])); bad("structure placed", ob([hut], [{"place": ["hut"]}]))
+    bad("structure yaw 360", ob([put(hut, ["yaw"], 360)], [{"message": "m"}])); bad("structure count", ob([put(hut, ["count"], 2)], [{"message": "m"}])); bad("structure no at", ob([drop(hut, ["at"])], [{"message": "m"}]))
+    box = {"id": "box", "asset": "resins", "at": [5.1, 0, 3], "name": "Fragile", "group": "g2"}
+    case("cargo", ob([box, hut, camp], [{"place": ["camp"]}])); case("cargo plain", ob([drop(drop(box, ["group"]), ["name"])], [{"message": "m"}])); bad("cargo placed", ob([box], [{"place": ["box"]}]))
+    bad("cargo yaw", ob([put(box, ["yaw"], 90)], [{"message": "m"}])); bad("cargo no at", ob([drop(box, ["at"])], [{"message": "m"}]))
+    car = {"id": "car", "asset": "truck", "at": [5.1, 0, 3], "yaw": 45, "name": "Hauler"}
+    case("vehicle", ob([car, box], [{"message": "m"}])); case("vehicle plain", ob([drop(drop(car, ["yaw"]), ["name"])], [{"message": "m"}])); bad("vehicle placed", ob([car], [{"place": ["car"]}])); bad("vehicle count", ob([put(car, ["count"], 1)], [{"message": "m"}]))
+    case("vehicles 8", ob([put(car, ["id"], "v%d" % i) for i in range(8)], [{"message": "m"}])); bad("vehicles 9", ob([put(car, ["id"], "v%d" % i) for i in range(9)], [{"message": "m"}]))
+    storm = {"id": "storm", "asset": "timefall", "at": [5.1, 0, 3], "radius": 150, "name": "Downpour"}
+    case("weather", ob([storm, put(put(storm, ["id"], "sun"), ["asset"], "clear_sky")], [{"message": "m"}])); case("weather plain", ob([drop(storm, ["radius"])], [{"message": "m"}])); bad("weather placed", ob([storm], [{"place": ["storm"]}]))
+    bad("weather 19 m", ob([put(storm, ["radius"], 19)], [{"message": "m"}])); bad("weather 7", ob([put(storm, ["id"], "v%d" % i) for i in range(7)], [{"message": "m"}])); bad("weather yaw", ob([put(storm, ["yaw"], 1)], [{"message": "m"}]))
+    bad("hour", put(minimal, ["hour"], 3)); case("storm", ob([put(storm, ["asset"], "storm")], [{"message": "m"}]))
+    match = {"format": 4, "name": "Match", "start": {"at": [0, 0, 0]}, "areas": [{"id": "z1", "circle": {"at": [9, 0, 0], "radius": 20}, "capture": True}, {"id": "z2", "polygon": [[0, 0], [9, 0], [9, 9]], "capture": True}], "stages": [{"id": "s1", "objectives": [{"points": {"to": 100, "seconds": 600}}]}]}
+    case("points", match); case("points no end", put(match, ["stages", 0, "objectives", 0], {"points": {"to": 10}})); bad("points 9", put(match, ["stages", 0, "objectives", 0], {"points": {"to": 9}})); bad("points nothing", put(match, ["areas"], []))
+    case("points teams", put(match, ["stages", 0, "objectives", 0], {"points": {"to": 50, "teams": 2}})); bad("points 1 team", put(match, ["stages", 0, "objectives", 0], {"points": {"to": 50, "teams": 1}})); bad("points 5 teams", put(match, ["stages", 0, "objectives", 0], {"points": {"to": 50, "teams": 5}}))
+    case("points back", put(match, ["stages", 0, "objectives", 0], {"points": {"to": 50, "back": 0}})); bad("points back 61", put(match, ["stages", 0, "objectives", 0], {"points": {"to": 50, "back": 61}}))
+    bad("points field", put(match, ["stages", 0, "objectives", 0], {"points": {"to": 10, "color": 1}})); case("capture false", put(match, ["areas", 1, "capture"], False)); bad("capture text", put(match, ["areas", 0, "capture"], "yes"))
+    bad("place unknown", ob([camp], [{"place": ["nobody"]}])); bad("place twice", ob([camp], [{"place": ["camp", "camp"]}])); bad("place none", ob([camp], [{"place": []}]))
+    bad("place text", ob([camp], [{"place": "camp"}])); bad("place where", ob([camp], [{"place": ["camp"], "where": "here"}])); bad("place and more", ob([camp], [{"place": ["camp"], "message": "m"}]))
+    bad("object twice", ob([camp, camp], [{"message": "m"}])); bad("object reserved", ob([put(camp, ["id"], "start")], [{"message": "m"}])); bad("object no id", ob([drop(camp, ["id"])], [{"message": "m"}]))
+    bad("object asset", ob([put(camp, ["asset"], "dragon")], [{"message": "m"}])); bad("object no asset", ob([drop(camp, ["asset"])], [{"message": "m"}])); bad("object count", ob([put(two, ["count"], 0)], [{"message": "m"}]))
+    bad("object field", ob([put(camp, ["speed"], 3)], [{"message": "m"}])); bad("object group", ob([put(camp, ["group"], "A b")], [{"message": "m"}])); bad("object name", ob([put(camp, ["name"], "n" * 49)], [{"message": "m"}]))
+    bad("object id of a checkpoint", ob([put(camp, ["id"], "c1")], [{"message": "m"}])); bad("objects not a list", put(minimal, ["objects"], {}))
     case("ids across lists", {"format": 1, "name": "Ids", "start": {"at": [0, 0, 0]}, "checkpoints": [{"id": "a-1_x", "at": [0, 0, 0]}], "areas": [{"id": "a2", "circle": {"at": [0, 0, 0], "radius": 5}}],
                               "stages": [{"id": "s1", "objectives": [{"reach": ["a-1_x"]}]}]})
     bad("id across lists", {"format": 1, "name": "Ids", "start": {"at": [0, 0, 0]}, "checkpoints": [{"id": "x1", "at": [0, 0, 0]}], "areas": [{"id": "x1", "circle": {"at": [0, 0, 0], "radius": 5}}],

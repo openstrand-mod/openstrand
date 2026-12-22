@@ -1,0 +1,90 @@
+#pragma once
+// Building from the air: what the free camera's buttons do to the Strandbox draft. Point at the ground and press to
+// place; point at a thing and press to pick it up, hold to drag it. Nine things are at hand (the bar), all others are in the
+// catalogue, and what is chosen has its settings beside it. Every button is one thing, the same on a controller and on
+// keyboard and mouse, one press back is one step back, and every change can be taken back.
+//
+// The caller reads the buttons and the aim each tick; step() answers with edit lines (jobeditor.h) in the order to
+// run them. Pure: no game, no files, no clock. Axes: the presence axes (x and z on the ground, y up, metres).
+#include "route.h"
+#include <cstdint>
+#include <functional>
+#include <map>
+#include <string>
+#include <utility>
+#include <vector>
+namespace mod::flyedit {
+using Point=route::Point;
+struct Buttons {      // held now                                          controller   keyboard and mouse
+    bool act=false;             // place, or pick up and drag              A            left mouse
+    bool remove=false;          // delete what is pointed at or chosen     X            right mouse, Delete
+    bool copy=false;            // a copy of what is chosen, here; on something it can be linked with: linked   Y   C
+    bool left=false,right=false;// turn it; nothing chosen: along the bar  LB RB        Z X
+    bool next=false,prev=false; // more or less of the setting; nothing chosen: along the bar   D-pad right, left   arrows, R F
+    bool more=false,fewer=false;// the setting above, below                D-pad up, down   arrows, T G
+    bool open=false;            // the catalogue                           Back         Tab
+    bool write=false;           // its name or message, on the keyboard    -            N
+    bool undo=false;            // take back                               L3           Backspace, Ctrl+Z
+    bool redo=false;            // and forth                               -            Ctrl+Y
+    bool play=false;            // play the job from here                  Start        Enter
+    bool leave=false;           // one step back: the choice, then to Sam  B            Esc
+    bool home=false;            // back to Sam at once                     -            the Strandbox key
+};
+enum class Link : uint8_t { No, On, Off };   // what the copy button does on the thing pointed at: nothing of this, the enemy comes when someone gets to the place, no more
+struct Aim { bool found=false;Point at,from;std::string thing;Link link=Link::No; };   // thing: the id of what is pointed at, "" none
+struct Setting { std::string less,more; };   // the edit lines one step down and up ("" at the end of the range)
+struct Seen { size_t chosen=0;std::string first;std::vector<Setting> settings;std::string words="name"; };   // what is chosen now, its first thing and its settings; words: what N writes
+struct Item { std::string id,name,shelf,text; };                                   // what `put` takes, its name for the player, its shelf, a line about it
+enum class Leave : uint8_t { No, ToSam, Play };
+struct Out { std::vector<std::string> lines;Leave leave=Leave::No;std::string say;bool write=false; };
+// A key while the catalogue is open.
+enum class Key : uint8_t { Up, Down, Left, Right, ShelfNext, ShelfBefore, Take, Close, Erase };
+constexpr double DragMetres=0.5,TurnDegrees=15;
+constexpr uint64_t DragEveryMs=66,RepeatFirstMs=350,RepeatMs=90;
+constexpr size_t BarSlots=9,CatalogueColumns=4;
+class Hand {
+public:
+    explicit Hand(std::vector<Item> items,std::vector<std::string> bar={});
+    Out step(const Buttons&,const Aim&,const Seen&,uint64_t now);
+    // The flight ended, or something else had the buttons: a drag under way is finished, and what is held now counts for nothing next time.
+    std::vector<std::string> stop();
+    // ---- The bar -------------------------------------------------------------------------------------------------------
+    std::string item() const {return slot_<bar_.size()?bar_[slot_]:std::string();}
+    const Item* itemOf(const std::string& id) const;
+    const std::vector<std::string>& bar() const {return bar_;}
+    size_t slot() const {return slot_;}
+    void slot(size_t n){if(n<bar_.size())slot_=n;}
+    // A whole job (its id has a ":") is placed once: what was in its place before comes back.
+    void hold(const std::string& id);          // to it when it is on the bar, else in the place of what is in the hand
+    // ---- The catalogue: shelves of cards, or what the search finds on all of them ----------------------------------------
+    bool open() const {return open_;}
+    void open(bool on);
+    void key(Key);                             // on the controller and on the keyboard
+    void type(char);                           // a letter of the search
+    void point(size_t shelf,size_t card);      // the pointer is over this one (npos: none)
+    const std::string& search() const {return search_;}
+    const std::vector<std::string>& shelves() const {return shelves_;}
+    size_t shelf() const {return shelf_;}
+    size_t card() const {return card_;}
+    std::vector<const Item*> cards() const;
+    static constexpr size_t npos=size_t(-1);
+    // ---- The settings beside what is chosen, or (nothing chosen) the job's ------------------------------------------------
+    size_t row() const {return row_;}
+    bool jobOpen() const {return job_;}
+    // What the main button does now, and the buttons that do something.
+    struct Hints { std::string action;bool able=false;std::vector<std::pair<std::string,std::string>> keys; };
+    Hints hints(const Aim&,const Seen&,bool pad) const;
+    // The same as two or three lines, for the game's own caption where the overlay cannot draw.
+    std::string text(const Aim&,const Seen&,bool pad) const;
+private:
+    std::vector<Item> items_;std::vector<std::string> bar_,shelves_;size_t slot_=0;std::string before_;
+    bool open_=false;size_t shelf_=0,card_=0;std::string search_;
+    size_t row_=0;bool job_=false;std::string rowOf_;
+    Buttons was_;
+    Buttons held_=all();        // held since before: nothing until let go (the key that starts the flight also ends it)
+    static Buttons all();
+    bool holding_=false,dragging_=false;Point grabbed_,last_;uint64_t dragAt_=0;
+    struct Repeat { uint64_t since=0,at=0; } turn_,value_,rows_,moveX_,moveY_;
+    bool pressed(bool now,bool was,Repeat&,uint64_t t) const;
+};
+}

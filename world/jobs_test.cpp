@@ -2,6 +2,7 @@
 #include "../mod/jobs.h"
 #include "front.h"
 #include "api.h"
+#include <set>
 #include <algorithm>
 #include <cctype>
 #include <cstdio>
@@ -128,22 +129,19 @@ static void tokensAndPolicy(){
         d.set("triggers",json::parse(std::string(R"([{"id":"t1","when":{"after":10},"do":[{"spawn":{"kind":")")+kind+R"(","count":6,"at":[10,0,5]}}]}])"));return d;};
     {Server sp;auto st=sp.token("ann");sp.policy("job_actions=enemies");CHECK(sp.call("POST","job-publish",object({{"job",spawned("titan")}}),st).status==403);
      auto soldiers=sp.publish(spawned("soldier"),st);CHECK(!soldiers.get("id").string().empty());
-     const auto doc=world::jobdoc::parse(spawned("soldier"));CHECK(doc.tier=="enemies"&&doc.traps.items().size()==1&&doc.traps.items()[0].string()=="spawn"&&doc.canonical.rfind("{\"format\":2,",0)==0);
-     sp.policy("job_actions=boss");sp.now+=60000;CHECK(!sp.publish(spawned("titan"),st).get("id").string().empty());
-     auto old=spawned("soldier");old.set("format",1);sp.now+=60000;CHECK(sp.call("POST","job-publish",object({{"job",old}}),st).status==400);}   // a spawn needs format 2
-    // Trap options (format 3, ../mod/trapopts.h): the server reads them with the same parser, keeps them in the canonical
-    // form and refuses them in a format 2 document.
+     const auto doc=world::jobdoc::parse(spawned("soldier"));CHECK(doc.tier=="enemies"&&doc.traps.items().size()==1&&doc.traps.items()[0].string()=="spawn"&&doc.canonical.rfind("{\"format\":4,",0)==0&&doc.canonical.find("\"asset\":\"soldier\"")!=std::string::npos);
+     sp.policy("job_actions=boss");sp.now+=60000;CHECK(!sp.publish(spawned("titan"),st).get("id").string().empty());}
+    // Trap options (../mod/trapopts.h): the server reads them with the same parser and keeps them in the canonical form.
     {Server sp;auto st=sp.token("ann");sp.policy("job_actions=enemies");
      auto d=document();d.set("format",3);
      d.set("triggers",json::parse(R"([{"id":"t1","when":{"after":10},"do":[{"spawn":{"kind":"soldier","count":6,"at":[10,0,5],"behaviour":"hold","options":{"move":{"radius":12},"life":150}}}]}])"));
-     const auto doc=world::jobdoc::parse(d);CHECK(doc.canonical.rfind("{\"format\":3,",0)==0&&doc.canonical.find("\"options\":{\"move\":{\"radius\":12},\"life\":150}")!=std::string::npos);
-     CHECK(!sp.publish(d,st).get("id").string().empty());
-     auto two=d;two.set("format",2);sp.now+=60000;CHECK(sp.call("POST","job-publish",object({{"job",two}}),st).status==400);}
+     const auto doc=world::jobdoc::parse(d);CHECK(doc.canonical.rfind("{\"format\":4,",0)==0&&doc.canonical.find("\"options\":{\"move\":{\"radius\":12},\"life\":150}")!=std::string::npos);
+     CHECK(!sp.publish(d,st).get("id").string().empty());}
     // Publish, fetch and restore the actual stored job document without losing a player's spelling.
     for(const std::string name:{"Ana", "Ana D", "Ana  D", "A\"B", "A=B", "A\\B", "Zoë 山", "😀 D"}){
         Server sp;const auto token=sp.token("ann");sp.policy("job_actions=enemies");
         auto job=j::parse(document().dump());CHECK(job);if(!job)continue;
-        job->format=3;j::Trigger t;t.id="t1";t.when.kind=j::WhenKind::After;t.when.seconds=10;
+        j::Trigger t;t.id="t1";t.when.kind=j::WhenKind::After;t.when.seconds=10;
         j::Action a;a.kind=j::ActionKind::Spawn;a.spawn="soldier";a.count=1;a.at={10,0,5};
         CHECK(mod::trapopts::put(a.options,"games","player").empty()&&mod::trapopts::put(a.options,"player",name).empty());
         t.actions.push_back(a);job->triggers.push_back(t);
@@ -195,6 +193,13 @@ static void runsAndReferee(){
     CHECK(s.end(ra,a,trace.text,trace.ms).status==200);r=s.end(rb,b,trace.text,trace.ms);CHECK(r.status==200&&json::parse(r.body).get("likes").integer()==1&&json::parse(r.body).get("place").integer()>0&&json::parse(r.body).get("convoy").items().size()==2);
     World rw;rw.restore(s.w.snapshot());CHECK(!rw.jobAccount(a,false,s.now/1000).empty());
     auto data=s.jobs.snapshot();Jobs copy;copy.restore(data);CHECK(first(copy.listing(s.w.policy()).get("jobs")).get("runs").integer()==4);
+    // A world file from before format 4: its jobs, their runs and their boards are all there, under the digests they have now.
+    {const std::string want=copy.snapshot().dump();std::string old=want;size_t swaps=0;
+     auto all=[&](const std::string& a,const std::string& b){size_t n=0;for(size_t at=0;(at=old.find(a,at))!=std::string::npos;at+=b.size()){old.replace(at,a.size(),b);++n;}return n;};
+     swaps+=all("{\"format\":4,\"id\"","{\"format\":1,\"id\"");CHECK(swaps>0&&all(",\"objects\":[]","")==swaps&&all(",\"paths\":[]","")==swaps);
+     const auto now=json::parse(want);std::set<std::string> digests;for(const auto& e:now.get("entries").items())for(const auto& v:e.get("versions").items())digests.insert(v.get("digest").string());
+     char c='a';for(const auto& d:digests)CHECK(all(d,std::string(31,'0')+c++)>0);
+     Jobs before;CHECK(before.restore(json::parse(old))==0&&before.snapshot().dump()==want);CHECK(!digests.empty()&&now.get("boards").items().size()>0&&now.get("runs").items().size()>0);}
     data.set("format",2);bool refused=false;try{copy.restore(data);}catch(...){refused=true;}CHECK(refused);
     auto corrupt=s.jobs.snapshot();auto en=corrupt.get("entries").items();auto vs=en[0].get("versions").items();vs[0].set("digest",std::string(32,'f'));auto ver=Value::array();for(const auto& v:vs)ver.push(v);en[0].set("versions",ver);auto entries=Value::array();for(const auto& v:en)entries.push(v);corrupt.set("entries",entries);CHECK(copy.restore(corrupt)>=1&&copy.listing(s.w.policy()).get("jobs").items().empty());   // the damaged entry alone is skipped
 }
@@ -505,7 +510,37 @@ static void dashboardEditor(){
     o.now+=60000;o.policy("dashboard=off");CHECK(o.call("POST","job-publish",object({{"job",document(330)}}),ot,nullptr,"x-coop-token").status==403);
     o.policy("dashboard=owner");CHECK(o.call("POST","job-publish",object({{"job",document(330)}}),ot,nullptr,"x-coop-token").status==200);
 }
+// Points matches: the winner is worked out from what everyone of one start scored, whoever reports first; not by time, not alone,
+// not in a draw, not with more points than the time gives; and it is all there after a restart.
+static void ladders(){
+    const auto doc=[](int teams){return json::parse(R"({"format":4,"name":"Hill","start":{"at":[0,0,0],"countdown":false},"modes":["race"],"areas":[{"id":"z1","circle":{"at":[20,0,0],"radius":10},"capture":true}],"checkpoints":[{"id":"c1","at":[40,0,0]}],"stages":[{"id":"s1","objectives":[{"points":{"to":100,"seconds":300,"teams":)"+std::to_string(teams)+"}}]}]}");};
+    auto run=[](Server& s,const Value& run,const std::string& tok,const Value& published,int64_t points,int64_t side,int64_t ms=120000){
+        const auto full=s.fetch(published);const auto job=j::parse(full.dump());CHECK(job.has_value());j::Track t;t.digest32=j::digest32(*job);t.claimedMs=uint64_t(ms);
+        t.points.push_back({0,{0,0,0},false,false});t.points.push_back({200,{12,0,0},false,false});for(int64_t at=2000;at<=ms+200;at+=2000)t.points.push_back({uint64_t(at),{20,0,0},false,false});if(int64_t(t.points.back().ms)<ms+200)t.points.push_back({uint64_t(ms+200),{20,0,0},false,false});
+        auto e=Value::array();e.push(object({{"seq",int64_t(2)},{"kind","points"},{"arg",points/2},{"ms",int64_t(1000)}}));e.push(object({{"seq",int64_t(3)},{"kind","points"},{"arg",points},{"ms",ms-1000}}));
+        auto r=s.call("POST","job-run-result",object({{"run",run.get("run")},{"outcome","finished"},{"ms",ms},{"events",e},{"track",j::encodeTrack(t,job->start.at)},{"side",side}}),tok);return r;};
+    auto ladder=[](Server& s,const Value& p){auto r=s.call("GET","job-board?id="+p.get("id").string()+"&digest="+p.get("digest").string());CHECK(r.status==200);const auto v=json::parse(r.body);CHECK(v.get("board").items().empty());return v.get("ladder");};
+    auto row=[](const Value& l,const std::string& name)->Value{for(const auto& x:l.items())if(x.get("name").string()==name)return x;return Value();};
+    {Server s;const auto a=s.token("ann"),b=s.token("bob");const auto p=s.publish(doc(0),a);
+     auto match=[&](int64_t team,int64_t pa,int64_t pb){s.now+=600000;const auto ra=s.start(p,a,"race",team),rb=s.start(p,b,"race",team);s.now+=125000;const auto x=run(s,ra,a,p,pa,0),y=run(s,rb,b,p,pb,0);if(x.status!=200)std::puts(x.body.c_str());CHECK(x.status==200&&y.status==200);return json::parse(y.body);};
+     match(5,40,100);auto l=ladder(s,p);CHECK(l.items().size()==2&&l.items()[0].get("wins").integer()==1&&l.items()[0].get("best").integer()==100&&l.items()[1].get("wins").integer()==0&&l.items()[1].get("played").integer()==1);
+     const auto y=match(6,100,30);CHECK(y.get("place").integer()==2||y.get("place").integer()==1);match(7,100,20);match(8,50,50);l=ladder(s,p);   // the last a draw
+     CHECK(l.items()[0].get("wins").integer()==2&&l.items()[0].get("played").integer()==4&&l.items()[1].get("wins").integer()==1);
+     const auto c=s.token("cat");
+     // Alone: played, not won. More than the time gives: refused, and not in it.
+     s.now+=600000;{const auto r=s.start(p,c,"race",0);s.now+=125000;CHECK(run(s,r,c,p,100,0).status==200);}CHECK(ladder(s,p).items().size()==2);
+     s.now+=600000;{const auto r=s.start(p,c,"race",9);s.now+=125000;CHECK(run(s,r,c,p,900,0).status==403);}CHECK(ladder(s,p).items().size()==2);
+     const auto kept=s.jobs.snapshot();Jobs again;CHECK(again.restore(kept)==0&&again.snapshot().dump()==kept.dump());
+     auto old=kept;old.erase("matches");Jobs before;CHECK(before.restore(old)==0);
+     const auto list=json::parse(s.call("GET","jobs").body).get("jobs").items();CHECK(list.size()==1&&list[0].get("ladder").items().size()==2);}
+    // Two sides: the side wins, not only its best.
+    {Server s;std::vector<std::string> t;for(int i=0;i<4;++i)t.push_back(s.token("p"+std::to_string(i)));const auto p=s.publish(doc(2),t[0]);s.now+=600000;std::vector<Value> r;for(auto& x:t)r.push_back(s.start(p,x,"race",5));s.now+=125000;
+     const int64_t pts[]={60,90,55,10};for(int i=3;i>=0;--i)CHECK(run(s,r[size_t(i)],t[size_t(i)],p,pts[i],i%2).status==200);
+     int won=0,lost=0;for(const auto& x:ladder(s,p).items()){won+=x.get("wins").integer()==1&&(x.get("best").integer()==60||x.get("best").integer()==55);lost+=x.get("wins").integer()==0;}CHECK(won==2&&lost==2);}
+    (void)row;
+}
 int main(){
+    ladders();
     for(auto part:{publishAndRead,tokensAndPolicy,dashboardEditor,runsAndReferee,relayReferee,delayedFinish,freeRoundedStart,limitsAndVersions,
                    storageBounds,namesAndConvoys,convoyClaims,convoyRelay,activeRuns,removalAndRoom,documentBytes,storyRuns,hostileRuns,hostileScores})
         try{part();}catch(const std::exception& e){std::fprintf(stderr,"jobs oracle: exception %s\n",e.what());++failures;}

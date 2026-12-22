@@ -195,7 +195,9 @@ struct Runtime final {
     uint64_t titanBefore(const mod::spawners::Command& c);
     void spawnRefused(const std::string& why);
     void runSpawnerLine(const mod::spawners::Command& c,const mod::puppet::Anchor& anchor,bool gameContext,uint64_t retryUntil,bool queue);
-    std::vector<std::pair<std::string,std::string>> spawnNews;   // what the spawner commands did (verb, refusal or ""), for tickJobs
+    std::deque<mod::jobrunner::Post> jobPosts;   // a job's lines waiting for room in the command inbox (jobPostLines)
+    struct SpawnNews {std::string verb,refused;uint32_t key=0;};
+    std::vector<SpawnNews> spawnNews;   // what the spawner commands did (verb, refusal or "", a spawn line's tag), for tickJobs
     // ---- Titan and whale traps (bosstrap.h, docs/reference/features/jobs.md "Titan and whale traps") -----------------
     // The driver runs on the game thread (tickArenaTrap): each step through the lab commands' own guarded code (the
     // arena load's and the spawners' gates, pins and checks; no command lines). The job glue's want is taken in tickJobs
@@ -1490,6 +1492,9 @@ struct Runtime final {
     std::vector<std::string> strandboxDrafts();
     // A file of the mod folder's jobs\, written over.
     bool jobsWrite(const std::string& name,const std::string& text);
+    std::string editorFile;uint64_t editorFileOf=0;   // the file the open draft was opened from or saved in, and the draft it is (draftSerial)
+    std::string strandboxFile(const std::string& base,uint64_t draft);   // where to save a draft: never over another draft's file
+    void strandboxAutosave(uint64_t now);std::future<std::string> editorKept;   // the autosave being written: "" or why it was not
     bool clipboardSet(const std::string& text);
     std::string clipboardGet();
     void strandboxSay(const std::string& line);
@@ -1538,6 +1543,35 @@ struct Runtime final {
     // back to its map marker.
     bool spectateCameraOverridden() const;
     void applySpectateFrame();
+    // The editor's free camera, research probe (flycam.h; lab only: puppet_probe, the command file puppet.flycam).
+    struct FlycamApis {mod::spectate::StackApi stack;mod::flycam::ObserverApi observer;mod::flycam::Cast cast;std::string why;};
+    std::filesystem::path flycamCommand;Background<FlycamApis> flycamJob;bool flycamTried=false;FlycamApis flycamApis;
+    std::unique_ptr<mod::spectate::PushedCamera> flycamCamera;mod::spectate::InputGate flycamInput;bool flycamInputHeld=false;
+    mod::flycam::View flycamView;bool flycamObserving=false;std::optional<uint8_t> flycamNoSaveWas;
+    std::array<double,3> flycamSamAt{};uint64_t flycamLastFrame=0,flycamLastStatus=0,flycamFrames=0;mod::marker::KeyEdge flycamEscEdge;
+    // Sam is held where he stood while the world streams around the camera (his ground unloads; live fc1 he fell and died):
+    // put back exactly when he moved, until the camera stops and the ground under him is back (or ReleaseMs).
+    mod::puppet::Transform flycamSamT{};bool flycamPinning=false;uint64_t flycamPins=0,flycamReleaseFrom=0;
+    void flycamPin(uint64_t now);
+    bool flycamStart(const std::optional<mod::flycam::View>& from,std::string& why);
+    // Strandbox from the air (flyedit.h): the camera with the draft in its hand. Sam is held where he stood, his controls
+    // locked. flyReturn: on the way back to him (or to the job's start, to play it), until the ground there is loaded.
+    enum class FlyReturn : uint8_t {No,ToSam,Play};
+    bool flyEditing=false,flyWanted=false,flyLocked=false,flyPadUsed=false,flyPlay=false;FlyReturn flyReturn=FlyReturn::No;uint64_t flyReturnFrom=0,flySettleMs=0,flySayUntil=0;
+    std::optional<mod::flycam::View> flyResume;std::unique_ptr<mod::flyedit::Hand> flyHand;mod::flyedit::Aim flyAim;std::string flySay;bool flyGood=false,flyWriting=false;std::string flyTyped;mod::jobeditor::Writing flyAsks;void flyWrite(bool on);bool flyType(uint64_t now);void flySave();void flyBegin(const std::string& id,const mod::flyedit::Point& at,uint64_t now);bool flyKeys=false,flyCursor=false,flyClick=false;float flyCx=0,flyCy=0,flyWasX=0,flyWasY=0;uint64_t flySaidAt=0;std::array<bool,9> flySlots{};std::unique_ptr<mod::creator::Painter> flyPainter;mod::creator::View flyView();uint64_t flySaved=0;mod::dialog::Lock flyLock;
+    // A job's structures in this game (stageset.h): the draft's while it is edited, else the loaded job's.
+    mod::stageset::Set stageSet;uint64_t stageAt=0,stagePorter=0;std::vector<mod::stageset::Want> stageWants;bool stageNoted=false;void tickStageSet(uint64_t now);
+    // A run's own cargo (cargoset.h), and where its pieces are for the runner.
+    mod::cargoset::Set jobCargoSet;double jobGround(const std::array<double,3>& at);struct JobCargoLies {std::array<double,3> said{},last{};};std::map<std::string,JobCargoLies> jobCargoLies;uint64_t jobCargoAt=0,jobCargoRun=0;bool jobCargoNoted=false;std::string jobCargoLine;std::optional<std::vector<mod::jobs::Sample::Piece>> jobCargo;void tickJobCargo(uint64_t now);
+    // A draft's or a run's weather (skykinds.h).
+    std::optional<mod::weather::Api> jobWeather;std::string jobSkyKey;uint64_t jobSkyAt=0,jobSkyRenewed=0,jobSkyPorter=0;bool jobSkyNoted=false;void tickJobSky(uint64_t now);
+    mod::comeback::Back jobBack;bool jobBackNoted=false;void tickJobBack(uint64_t now);
+    uint64_t cardsAt=0,cardsTitleAt=0,cardsOverAt=0;std::string cardsKey,cardsNoted;std::optional<mod::overlay::Greeting> cardsTitle;void tickCards(uint64_t now);bool cardsMatchShown() const;
+    struct JobVehicle {std::string id;uint64_t at=0,run=0;bool there=false;};std::map<std::string,JobVehicle> jobVehicles;uint64_t jobVehicleAt=0,jobVehiclePorter=0,jobVehicleSerial=0;bool jobVehicleNoted=false;void tickJobVehicles(uint64_t now);
+    std::optional<float> flyBlood;uint64_t flyBloodAt=0;bool flyHurt(uint64_t now);   // Sam lost blood since the last look
+    void flyOpen();void flyEnd();void flyTick(uint64_t now);void flyBack(FlyReturn);std::string flyText() const;void flyDraw();void flyCamera(const mod::puppet::Transform&);bool flyOverlayNoted=false;
+    mod::pad::Gamepad flyPad(uint8_t* mouse=nullptr) const;
+    void tickFlycam(uint64_t now);void flycamFrame();void flycamStop(const char* why);void flycamObserver(bool on);void flycamStatus(const char* what);
     mod::marker::KeyEdge chatEdge;std::vector<mod::colours::Text> chatLines;std::filesystem::path chatCommand;std::vector<mod::chat::Press> chatScripted;bool chatOpenCommand=false;
     // P: the server page (serverinfo.h, tickServerInfo).
     struct MapWhere {std::atomic<float> x{0},y{0};std::atomic<uint32_t> area{0};std::atomic<bool> known{false};};std::shared_ptr<MapWhere> mapWhere=std::make_shared<MapWhere>();
@@ -1661,7 +1695,7 @@ struct Runtime final {
     static std::u16string wide(const std::string& t);
     // New debug actions share one parser/dispatcher for the menu and puppet.debug.
     mod::commands::DebugActions debugActions;
-    struct VehicleBodyRequest {mod::vehiclebody::Probe probe;bool debug=false;};
+    struct VehicleBodyRequest {mod::vehiclebody::Probe probe;bool debug=false,job=false;};
     std::vector<VehicleBodyRequest> vehicleBodyRequests;uint64_t vehicleBodyPorter=0;
     void tickVehicleBodies(uint64_t now,bool gameContext);
     std::optional<mod::parked::Api> debugVehicles;

@@ -83,11 +83,10 @@ spawn  (only when asked, JOBS_PARTS=spawn; after board, before arena; mod featur
        2, spawnreg.h; starts the server as `server`; job_arena_bosses set when a kind is a boss) the spawn registry's job
        traps. goto JOBS_SPAWN_START (the open ground), `godmode on` (GODMODE on; off at the end), goto each stage's spawn
        place for its ground. spawn-format1 (JOBS_SPAWN_FORMAT1, 1): a format-1 job (one checkpoint 25 m east, a message)
-       published, the server's copy format 1 with no traps, fetched, `go`, goto the checkpoint: the message, `JOB result
-       finished`, no spawn line. spawn-format-gate: the spawn job saying format 1 is refused at load (`a spawn action
-       needs format 2`). spawn-load: the format-2 job (a convoy job of one; stage i reaches checkpoint i, JOBS_SPAWN_STEP
+       published, the server's copy format 4 with no traps, fetched, `go`, goto the checkpoint: the message, `JOB result
+       finished`, no spawn line. spawn-load: the spawn job, written with the old `spawn` action (a convoy job of one; stage i reaches checkpoint i, JOBS_SPAWN_STEP
        (80) m apart east; at each stage's start a trigger spawns its groups JOBS_SPAWN_SIDE (40) m north of the stage's
-       checkpoint) published (one publish a minute: tried again after it), the server's copy format 2 with traps
+       checkpoint) published (one publish a minute: tried again after it), the server's copy format 4 with traps
        [spawn] and its tier, fetched. JOBS_SPAWN_STAGES (`soldier 3;titan 2 hold,quad 1;soldier_ww2 2`: stages by `;`,
        groups by `,`, `KIND N [hold|roam|toward]`). For each stage: -alive (`JOB posted puppet.cargo spawn KIND N X Y Z
        BEHAVIOUR spread S tag K` for each group, `spawned` until each is placed, JOBS_SPAWN_WAIT_S (150): each group of
@@ -483,8 +482,7 @@ def spawn_places(start, n, step, side):
 
 def spawn_job(start, cps, places, stages, fmt=2, radius=15):
     """The spawn job (game axes in): a convoy job of one, stage i reaching checkpoint i; at each stage's start its
-    groups are spawned at its place (the format's `spawn` action, format 2). FMT 1 is the format gate's mutant: the
-    mod refuses it (`a spawn action needs format 2`)."""
+    groups are spawned at its place (the old `spawn` action, which the mod and the server read as an object placed)."""
     return dict(format=fmt, name='Smoke spawns', text='The kit smoke: spawn traps at each stage, each cleaned up.', modes=['coop'],
                 team=dict(min=1, max=8), start=dict(at=presence(start), radius=10, countdown=True),
                 checkpoints=[dict(id=f'c{i + 1}', at=presence(c), radius=radius, name=f'Spawn {i + 1}') for i, c in enumerate(cps)],
@@ -657,11 +655,10 @@ def spawn_plan(s):
     steps = [f"spawn-start: goto {game_line(s['spawn_start'])} (open ground); puppet.cargo godmode on: GODMODE on",
              'spawn-place1..N: goto each stage\'s spawn place (its ground height): ' + '; '.join(game_line(p) for p in places)]
     if s['spawn_format1']:
-        steps += [f"spawn-format1: write jobs/spawnold.dsjob.json (format 1, no spawn: one checkpoint 25 m east, a message); {via}; the server's job "
-                  f"format 1, no traps; go, goto the checkpoint: '{FORMAT1_MESSAGE}', JOB result finished, no spawn line posted"]
-    steps += ['spawn-format-gate: jobs/spawnbad.dsjob.json (the spawn job saying format 1): puppet.job load spawnbad coop: JOB not loaded: ... a spawn action needs format 2',
-              f"spawn-load: write jobs/spawn.dsjob.json (format 2, a convoy job of one, {n} stage(s): reach the checkpoint "
-              f"{s['spawn_step']:g} m apart east; at each stage's start its spawn actions); {via}: the server's job format 2, traps [spawn], tier "
+        steps += [f"spawn-format1: write jobs/spawnold.dsjob.json (written as format 1, no spawn: one checkpoint 25 m east, a message); {via}; the server's job "
+                  f"format 4, no traps; go, goto the checkpoint: '{FORMAT1_MESSAGE}', JOB result finished, no spawn line posted"]
+    steps += [f"spawn-load: write jobs/spawn.dsjob.json (a convoy job of one, {n} stage(s): reach the checkpoint "
+              f"{s['spawn_step']:g} m apart east; at each stage's start its spawn actions); {via}: the server's job format 4, traps [spawn], tier "
               f"{'boss' if spawn_boss(stages) else 'enemies'}; ready",
               'spawn-go: at the start, puppet.job go: held -> running']
     for i, groups in enumerate(stages):
@@ -999,7 +996,7 @@ def live(tag):
                 A['lines'] = arena_lines(log()[part:])
     # -- the spawn part's live helpers --
     def spawn_part():
-        """The spawn part: a format-1 job still runs, the format gate, then a format-2 job whose stages spawn groups of
+        """The spawn part: an old format-1 job still runs, then a job whose stages spawn groups of
         the registry's kinds (`spawn` actions), each group alive, then despawned at its stage's end and at the run's
         end (finished or abandoned), nothing left."""
         stages, n = s['spawn_stages'], len(s['spawn_stages'])
@@ -1068,19 +1065,15 @@ def live(tag):
                 until(lambda: result(log()[mark:]), 30, 1)
                 text = log()[mark:]; r = result(text); srv = got['server'] or {}
                 step('spawn-format1', via=got['via'], published=got['published'], server_job=got['server'], lines=job_lines(got['text'] + text)[-16:], result=r,
-                     ok_server=got['via'] == 'server' and got['fetched'], ok_server_format1=srv.get('format') == 1 and not srv.get('traps'),
+                     ok_server=got['via'] == 'server' and got['fetched'], ok_server_format=srv.get('format') == 4 and not srv.get('traps'),
                      ok_loaded=said(got['text'], 'Smoke format 1 loaded'), ok_running=running, ok_message=said(text, FORMAT1_MESSAGE),
                      ok_finished=bool(r) and r['state'] == 'finished', ok_no_spawn=not spawn_posts(text))
                 command('puppet.job', 'unload', wait=2)
-            # 2. the format gate: a spawn action in a document that says format 1 is refused.
-            write_job('spawnbad', spawn_job(start, cps, places, stages, fmt=1))
-            text = command('puppet.job', 'load', 'spawnbad', 'coop', wait=6, until_text='JOB not loaded')
-            step('spawn-format-gate', lines=[l for l in text.splitlines() if l.startswith('JOB')][-4:], ok_refused='a spawn action needs format 2' in text)
-            # 3. the format-2 job: published, fetched, at the start, go.
+            # 2. the spawn job: published, fetched, at the start, go.
             here = goto('spawn-back', start, settle=6) or start
             got = load('spawn', spawn_job(start, cps, places, stages)); srv = got['server'] or {}
             step('spawn-load', via=got['via'], published=got['published'], server_job=got['server'], lines=job_lines(got['text'])[-10:],
-                 ok_server=got['via'] == 'server' and got['fetched'], ok_server_format2=srv.get('format') == 2 and 'spawn' in (srv.get('traps') or []),
+                 ok_server=got['via'] == 'server' and got['fetched'], ok_server_format=srv.get('format') == 4 and 'spawn' in (srv.get('traps') or []),
                  ok_tier=srv.get('tier') == ('boss' if spawn_boss(stages) else 'enemies'), ok_loaded=said(got['text'], 'Smoke spawns loaded'))
             at_start(here, 'spawn')
             mark0 = len(log()); ds('cmd', 'puppet.job', 'go')
@@ -1350,7 +1343,7 @@ def live(tag):
             subprocess.run(['powershell.exe', '-NoProfile', '-Command',
                             "Get-Process openstrand-server -ErrorAction SilentlyContinue | Where-Object { $_.Path -like '*\\jobs-%s\\*' } | Stop-Process -Force" % tag], capture_output=True, timeout=60)
         tmp = M.with_suffix('.tmp'); tmp.write_text(original); tmp.replace(M)
-        for name in ('smoke', 'traps', 'srv', 'brd', 'arena', 'spawn', 'spawnold', 'spawnbad'):
+        for name in ('smoke', 'traps', 'srv', 'brd', 'arena', 'spawn', 'spawnold'):
             try: (MODDIR / 'jobs' / f'{name}.dsjob.json').unlink()
             except OSError: pass
         faults = __import__('crashlog').run_faults(EV, 0, t0, missing=0)   # this run's launches only (crashlog.py)

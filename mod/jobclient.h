@@ -49,6 +49,7 @@ public:
     explicit Reporter(const jobs::Runner&);   // free starts report team 0; relay convoy ids also exist for free starts
     void event(const jobs::TeamEvent&,uint64_t ms);       // the runner's own events, ms on the run's clock
     void end(const std::string& outcome,uint64_t ms,const std::string& track,const std::string& score="null");   // finished, failed, abandoned
+    void side(unsigned n){side_=n;}   // his team in a points match
     std::optional<Request> next(uint64_t now);            // nothing while a call is out, or nothing to send yet
     void answer(const Request&,const Answer&,uint64_t now);
     bool done() const {return done_;}
@@ -59,7 +60,7 @@ public:
     uint64_t sent() const {return sentEvents_;}
 private:
     std::string id_,digest_,mode_;unsigned version_;uint32_t team_;
-    std::string run_,refused_,outcome_,track_,score_="null";uint64_t ms_=0,lastEvents_=0,sentEvents_=0,resultAt_=0;
+    std::string run_,refused_,outcome_,track_,score_="null";uint64_t ms_=0,lastEvents_=0,sentEvents_=0,resultAt_=0;unsigned side_=0;
     unsigned eventFails_=0,resultFails_=0;   // calls in a row with no answer, 429 or 5xx: each waits twice as long (Backoff)
     bool startSent_=false,busy_=false,ended_=false,resultSent_=false,done_=false;
     struct E { jobs::TeamEvent e;uint64_t ms; };std::deque<E> events_;std::vector<E> out_;

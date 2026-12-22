@@ -76,6 +76,20 @@ const AnswerFn answerTable[1]={answeredFn};
 Answered answered{answerTable};
 }
 #endif
+Lock nativeLock(discovery::Sampler& sampler,uint32_t id){
+    Lock lock;
+#ifdef _WIN32
+    auto* sp=&sampler;const auto b=sampler.base;auto lockedPc=std::make_shared<uint64_t>(0);
+    lock.take=[sp,b,lockedPc,id]{std::string why;const auto pc=uinative::controller(*sp,b,why);if(!pc)return false;
+        reinterpret_cast<void(*)(uint64_t,uint32_t,uint8_t)>(b+uinative::LockAllRva)(*pc,id,0);*lockedPc=*pc;return true;};
+    lock.give=[sp,b,lockedPc,id]{std::string why;const auto pc=uinative::controller(*sp,b,why);
+        if(pc&&*pc==*lockedPc)reinterpret_cast<void(*)(uint64_t,uint32_t)>(b+uinative::UnlockRva)(*pc,id);
+        *lockedPc=0;};
+#else
+    (void)sampler;(void)id;
+#endif
+    return lock;
+}
 Api nativeApi(discovery::Sampler& s){
 #ifndef _WIN32
     (void)s;throw std::runtime_error("native dialogue API requires Windows");
@@ -137,14 +151,7 @@ Api nativeApi(discovery::Sampler& s){
     auto rows=std::make_shared<size_t>(0);
     // The player's controls while a dialogue of ours is up (Hold): the game's own lock on player 0's controller, given
     // back only to the controller it was taken on (a load makes a new controller, and the old lock goes with it).
-    constexpr uint32_t LockId=0x4d444c47;   // 'MDLG'
-    auto lockedPc=std::make_shared<uint64_t>(0);
-    Lock lock;
-    lock.take=[sp,b,lockedPc]{std::string why;const auto pc=uinative::controller(*sp,b,why);if(!pc)return false;
-        reinterpret_cast<void(*)(uint64_t,uint32_t,uint8_t)>(b+uinative::LockAllRva)(*pc,LockId,0);*lockedPc=*pc;return true;};
-    lock.give=[sp,b,lockedPc]{std::string why;const auto pc=uinative::controller(*sp,b,why);
-        if(pc&&*pc==*lockedPc)reinterpret_cast<void(*)(uint64_t,uint32_t)>(b+uinative::UnlockRva)(*pc,LockId);
-        *lockedPc=0;};
+    const Lock lock=nativeLock(*sp,0x4d444c47);   // 'MDLG'
     auto hold=std::make_shared<Hold>(lock);
     Api a;
     a.free=[sp,menuSlot,box]{

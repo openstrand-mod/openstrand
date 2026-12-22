@@ -10,7 +10,7 @@
 #include <optional>
 #include <string>
 namespace mod::weather {
-enum class Mode {None, Rain, Clear};
+enum class Mode {None, Rain, Clear, Storm};   // Storm: heavier than the game's own rain call (a map condition below -1.5)
 struct Api {
     // The local map condition at a game-axis position (nothing when unreadable).
     std::function<std::optional<float>(const std::array<double,3>&)> conditionAt;

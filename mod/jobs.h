@@ -9,6 +9,10 @@
 #include "route.h"
 #include "spawnkinds.h"
 #include "trapopts.h"
+#include "buildkinds.h"
+#include "cargokinds.h"
+#include "vehiclekinds.h"
+#include "skykinds.h"
 #include <array>
 #include <cstdint>
 #include <map>
@@ -17,15 +21,14 @@
 #include <string>
 #include <vector>
 namespace mod::jobs {
-// The newest format this build reads; older documents load as they are (their canonical form and digest unchanged).
-// Format 2 adds the `spawn` action (the spawn registry, spawnreg.h); a document that uses it must say format 2, and
-// a document without it keeps format 1 (a new one starts at FormatFirst), so builds that read only format 1 still read it.
-// Format 3 adds a spawn's `options` (trapopts.h) and the job's drawn `paths`; a document with either must say format 3,
-// and one without keeps the format it says (its canonical form and digest unchanged).
-constexpr unsigned Format=3,FormatFirst=1,SpawnFormat=2,OptionsFormat=3;
+// The one format jobs are kept in. Its `objects` are what the job places (a group of a spawn registry kind each: kind,
+// count, place, behaviour, spread, options, and the player's name and group for it); a trigger's `place` action names
+// them. A document of formats 1 to 3 is read once more: a `spawn` action becomes an object with a `place` (objects
+// "o1", "o2", ... in the order met), and it is written as format 4 from then on.
+constexpr unsigned Format=4,FormatFirst=1;
 constexpr size_t BytesMax=65536;                       // a document, UTF-8
-constexpr size_t CheckpointsMax=200,AreasMax=64,StagesMax=32,ObjectivesMax=8,RestrictionsMax=16,TriggersMax=64,ActionsMax=8;
-constexpr size_t PathsMax=16,GiveMax=4,CornersMin=3,CornersMax=32,NameMax=48,TextMax=280,MessageMax=120,IdMax=16,AuthorKeyMax=128;
+constexpr size_t CheckpointsMax=200,AreasMax=64,StagesMax=32,ObjectivesMax=8,RestrictionsMax=16,TriggersMax=500,ActionsMax=8;
+constexpr size_t ObjectsMax=1000,PathsMax=16,GiveMax=4,CornersMin=3,CornersMax=32,NameMax=48,TextMax=280,MessageMax=120,IdMax=16,AuthorKeyMax=128;
 constexpr unsigned VersionMax=1000000,TeamMax=32,ZoneMin=2,ZoneMax=50,CircleMax=500,CasesMax=40;
 constexpr unsigned SecondsMax=43200,PenaltyMax=3600,EveryMin=10,RainMin=10,RainMax=600,MarkerMin=5,MarkerMax=600,MulesEastMax=50;
 constexpr unsigned ReplayFirst=287,ReplayLast=298;     // the Boss Battle replays started live (debugmenu.cpp: menu code + 256)
@@ -70,15 +73,21 @@ enum class PathMode : uint8_t { Loop, Pingpong, Once };
 const char* pathModeName(PathMode);
 struct Path { std::string id,points;std::vector<Point> decoded;PathMode mode=PathMode::Loop; };
 struct Area { std::string id;bool circle=true;Point at;unsigned radius=10;std::vector<std::array<double,2>> corners;   // corners: x, z
-              bool band=false;double low=0,high=0; };
+              bool band=false;double low=0,high=0;
+              bool capture=false; };   // a capture zone: whoever holds it alone scores (ObjectiveKind::Points)
 // Story: the story entry's own end (a story job only, in its first stage): an order completed, a replay's boss beaten.
-enum class ObjectiveKind : uint8_t { Reach, Follow, Deliver, Defeat, Survive, Hold, Story };
+enum class ObjectiveKind : uint8_t { Reach, Follow, Deliver, Defeat, Survive, Hold, Story, Points };
+// Points: the first to `cases` points, or the most when `seconds` are over (0: no end). A capture zone held alone gives a point a
+// second, a checkpoint 10 once, a trap beaten 25, a boss 100. In a convoy the points are everybody's together.
+constexpr unsigned PointsMin=10,PointsLimit=10000,PointsCheckpoint=10,PointsTrap=25,PointsBoss=100,SidesMax=4,BackDefault=8,BackMax=60;
+inline constexpr const char* SideNames[]={"Blue","Orange","Green","Purple"};   // the sides of a team match (Objective::sides: 0 everyone for himself, 2..4)
 struct Objective {
     ObjectiveKind kind=ObjectiveKind::Reach;
     std::vector<std::string> checkpoints;bool order=true,all=false;   // reach; all: "by": "all"
     unsigned cases=0;std::string to;                                  // deliver: "finish" or a checkpoint id
     std::string trigger;                                              // defeat: the trigger whose boss trap or arena it is
     unsigned seconds=0;std::string area;unsigned players=1;           // survive (area optional), hold
+    unsigned sides=0,back=BackDefault;   // Points; back: seconds until who is knocked out plays on (comeback.h), 0: the game's own way back
 };
 struct Stage { std::string id;bool any=false;std::vector<Objective> objectives; };
 struct Zone { Point at;unsigned radius=10; };
@@ -86,8 +95,11 @@ enum class Rule : uint8_t { Corridor, NoVehicles, TimeLimit, MinCases, NoDeath, 
 const char* ruleName(Rule);
 struct Restriction { Rule rule=Rule::NoVehicles;On on=On::Fail;bool team=false;unsigned seconds=0,cases=0,penalty=0; };
 // Cleared (format 3): every group of a trigger's spawn traps beaten (its waves and respawns too; spawnreg TrapState).
-enum class WhenKind : uint8_t { Enter, Leave, Checkpoint, StageStart, StageEnd, After, Down, Caught, CasesBelow, Cleared };
-struct When { WhenKind kind=WhenKind::Enter;std::string ref;unsigned seconds=0;bool sinceStage=false;unsigned cases=0; };
+enum class WhenKind : uint8_t { Enter, Leave, Checkpoint, StageStart, StageEnd, After, Down, Caught, CasesBelow, Cleared, Near };
+// Near: a runner is within `metres` (on the ground) of something this trigger places. What stands far away comes only when
+// someone does: its ground is loaded then, and it is not fighting the wildlife for an hour before.
+struct When { WhenKind kind=WhenKind::Enter;std::string ref;unsigned seconds=0;bool sinceStage=false;unsigned cases=0,metres=0; };
+constexpr unsigned NearMin=20,NearMax=400,NearDefault=200;   // the ground is loaded for about 600 m around a runner
 // Action kinds (named, never command lines). BossTrap is the design's boss trap at a place, by the open-world spawner:
 // a catcher ("catcher" any kind, "octopus", "quad") runs (spawners.h catcherat, inside a loaded BT area); a titan or a
 // whale runs through the arena load (bosstrap.h: the boss's arena objects streamed where the porter is, then catcherfar
@@ -102,7 +114,8 @@ const char* actionName(ActionKind);
 enum class Where : uint8_t { Self, Team, One };
 struct Action { ActionKind kind=ActionKind::Message;Where where=Where::Self;std::string text,boss,stage;Point at;unsigned seconds=0,replay=0,east=0,count=0;
                 std::string spawn;spawnkinds::Behaviour behaviour=spawnkinds::Behaviour::Roam;unsigned spread=0;   // spawn: the kind
-                trapopts::Options options; };   // a spawn's options (format 3): only those not at their default
+                trapopts::Options options;     // a spawn's options: only those not at their default
+                std::string object; };         // a spawn: the object it places (Job::objects), "" one not listed yet (adopt)
 // A spawn action's kind is a boss (the boss tier; a convoy member's copy is never made: the fight is the member's own).
 inline bool spawnBoss(const Action& a){const auto* k=spawnkinds::find(a.spawn);return k&&k->boss;}
 // A boss trap's catcher type for the spawner (0 octopus, 1 quad, 8 any); nullopt: no open-world spawner for that boss.
@@ -121,19 +134,26 @@ constexpr size_t MaxArenaTraps=2;
 // An arena trap's key in Sample::arenas: its trigger and boss (one trigger may name a titan and a whale).
 inline unsigned arenaKey(unsigned trigger,const std::string& boss){return trigger*2+(boss=="whale"?1u:0u);}
 struct Trigger { std::string id;When when;Who who=Who::First;bool once=true;unsigned every=0;std::vector<Action> actions; };
+// Something the job places: `spawn` holds what (kind, count, place, behaviour, spread, options; its `where` and `object`
+// are not used). name and group are the player's own and not part of the rules.
+// A structure (buildkinds.h) has only its kind (`structure`), its place and its facing: it stands while the job is loaded and no trigger names it.
+// Cargo (cargokinds.h, `cargo`) likewise: it lies at its place once the run is under way, and only it counts for a delivery.
+// A vehicle (vehiclekinds.h, `vehicle`) stands there from then on too, facing `yaw`.
+// Weather (skykinds.h, `weather`) hangs over its place from then on, `spawn.spread` metres around.
+struct Object { std::string id,name,group;Action spawn;std::string structure,cargo,vehicle,weather;unsigned yaw=0;bool fixed() const {return !structure.empty()||!cargo.empty()||!vehicle.empty()||!weather.empty();} };
 struct Content { std::string catalogue,entry; };   // a story job's entry in the story catalogue
 struct HostileRules { bool shove=true,battery=false; };   // explicit pvp rules always keep friendly fire off
 struct Job {
-    unsigned format=FormatFirst;std::string id;unsigned version=1;std::optional<Author> author;std::optional<Fork> forkedFrom;
+    unsigned format=Format;std::string id;unsigned version=1;std::optional<Author> author;std::optional<Fork> forkedFrom;
     std::string name,text;bool story=false;Content contentRef;   // story: "kind": "story" with "content"
     std::vector<Mode> modes{Mode::Coop,Mode::Race};
     std::optional<HostileRules> pvp;
     unsigned teamMin=1,teamMax=8;Start start;std::optional<Line> line;std::vector<Path> paths;std::vector<Checkpoint> checkpoints;std::vector<Area> areas;
     std::vector<Stage> stages;std::optional<Zone> finish;std::vector<Restriction> restrictions;std::vector<Trigger> triggers;
+    std::vector<Object> objects;   // what the job places; a `place` action is held as one Spawn action per object, with its id and a copy of it
     bool has(Mode m) const {for(auto x:modes)if(x==m)return true;return false;}
 };
-// The document's checks: nullopt with `why` (one sentence naming the field) for anything outside formats 1 and 2 (a spawn
-// action only in format 2): unknown fields
+// The document's checks: nullopt with `why` (one sentence naming the field) for anything outside the format: unknown fields
 // or kinds, wrong types, out of range, a reference to an id that does not exist, a rule or action this build cannot check
 // or run ("not checkable in this build", "needs the open-world spawner"), over the limits. A missing `id` is the local one.
 std::optional<Job> parse(const std::string& json,std::string* why=nullptr);
@@ -141,6 +161,15 @@ std::optional<Job> parse(const std::string& json,std::string* why=nullptr);
 // shortest decimal ("1520", "210.5", "-880.25"); the line's points re-encoded as a DSR1 string named "Job".
 // parse(canonical(j)) gives j back and canonical is idempotent.
 std::string canonical(const Job&);
+// The objects and the spawn actions that place them say the same thing twice, so that a runner needs no lookup. After a
+// change to the actions, adopt: each action's object takes what the action says (one not listed yet gets an object of its
+// own), then expand. After a change to the objects, expand: each action takes what its object says.
+unsigned ownCargo(const Job&);   // how many pieces of cargo the job brings
+unsigned vehiclesOf(const Job&);
+unsigned weatherOf(const Job&);
+const Objective* pointsOf(const Job&,unsigned stage=0);   // the stage's points objective, nullptr none
+void adopt(Job&);
+void expand(Job&);
 // What the rules digest covers: canonical without name, text, author, forked_from and version.
 std::string rulesText(const Job&);
 std::array<uint8_t,16> digest(const Job&);             // SHA-512 of rulesText, its first 16 bytes
@@ -196,8 +225,8 @@ Job storyJob(const StoryEntry&);
 // to the server.
 enum class EventKind : uint8_t { Started=1, Checkpoint=2, StageDone=3, Trigger=4, Delivered=5, ObjectiveDone=6, Breach=7,
                                  AreaIn=8, AreaOut=9, Finished=10, Failed=11, TrapLife=12, TrapCleared=13, TrapGone=14,
-                                 TrapDespawned=15 };
-constexpr uint8_t EventKindLast=15;
+                                 TrapDespawned=15, Points=16 };   // Points: the sender's points so far
+constexpr uint8_t EventKindLast=16;
 inline bool trapSync(EventKind k){return k==EventKind::TrapLife||k==EventKind::TrapCleared||k==EventKind::TrapGone||k==EventKind::TrapDespawned;}
 // TrapLife: trigger 6 bits, member 3 bits (the first 8 boss members of a trap share their life), life 0..100 percent.
 constexpr unsigned TrapSharedMembers=8;
@@ -226,6 +255,10 @@ public:
     bool objectiveDone(unsigned stage,unsigned objective) const {return done_.count(objectiveArg(stage,objective))!=0;}
     std::optional<std::pair<uint16_t,uint64_t>> fired(unsigned trigger) const;   // once: the winner (lowest seq, then player)
     bool firedBy(unsigned trigger,uint64_t player) const;
+    unsigned points(uint64_t player) const {auto it=points_.find(player);return it==points_.end()?0:it->second;}
+    unsigned pointsAll() const {unsigned n=0;for(auto& p:points_)n+=p.second;return n;}
+    unsigned pointsBest() const {unsigned n=0;for(auto& p:points_)n=std::max(n,p.second);return n;}
+    std::set<uint64_t> insideWho(unsigned area) const;
     unsigned inside(unsigned area) const;               // active members whose last AreaIn/Out says inside
     bool insideAll(unsigned area) const;
     bool teamFailed() const {return teamFailed_;}
@@ -234,7 +267,7 @@ public:
     size_t applied() const {return seen_.size();}
     void teamBreach(unsigned restriction){teamRules_.insert(restriction);}   // which breaches fail everyone
 private:
-    std::set<std::pair<uint64_t,uint16_t>> seen_;std::set<uint64_t> members_,out_;
+    std::set<std::pair<uint64_t,uint16_t>> seen_;std::set<uint64_t> members_,out_;std::map<uint64_t,unsigned> points_;
     std::map<unsigned,std::set<uint64_t>> reached_;unsigned stagesDone_=0;
     std::map<uint16_t,std::map<uint64_t,unsigned>> delivered_;std::set<uint16_t> done_;
     std::map<unsigned,std::pair<uint16_t,uint64_t>> fired_;std::set<std::pair<unsigned,uint64_t>> firedBy_;
@@ -249,9 +282,14 @@ enum class Vitals : uint8_t { Ok, Down, Caught, Dead, Unknown };
 enum class CatchOutcome : uint8_t { Unknown=0, Defeated=1, Annihilated=2 };
 // The game's state flags (ui.h) the runner reads: bit 3 PrivateRoom, 13 GameOver, 15 BossBattle, 16 AfterBeatBoss.
 constexpr uint64_t FlagPrivateRoom=uint64_t(1)<<3,FlagGameOver=uint64_t(1)<<13,FlagBossBattle=uint64_t(1)<<15,FlagAfterBeat=uint64_t(1)<<16;
+// Dead, until he is on his feet in the world again: in the Seam (KnotSpace, and the space before it) or on the way there and back.
+constexpr uint64_t FlagsAway=uint64_t(1)<<8|uint64_t(1)<<9|uint64_t(1)<<42;
 struct Sample {
     uint64_t ms=0;Point at;bool vehicle=false;bool inWorld=true;   // inWorld: a pose, no loading screen or other event
+    bool out=false;                                      // knocked out of a points match (comeback.h): as dead until he is back
     std::optional<unsigned> cases;Vitals vitals=Vitals::Unknown;
+    // The job's own cargo (cargoset.h): each piece not lost, where it is (or will be: not there yet); nullopt: not followed here.
+    struct Piece { Point at;bool there=true,carried=false; };std::optional<std::vector<Piece>> cargo;
     bool flagsKnown=false;uint64_t flags=0;
     bool suspended=false;                                // replay only: the track says this point was suspended
     bool story=false;                                    // replay only: the track says the story entry's end was reached here
@@ -297,6 +335,9 @@ public:
     void abandon(const std::string& why,Out&);
     void arenaRefused(unsigned trigger,Out&);           // the glue could not post the arena's first line: go on running
     void trapRefused(unsigned trigger,const std::string& why,Out&,const std::string& boss="");   // a boss trap's catcher did not come (boss: which arena trap of the trigger): the run goes on
+    // A spawn trap this run set off made nothing here. Alone (or in a race) a run whose stages need it beaten cannot be
+    // finished: it fails with why, instead of waiting for ever. In a convoy another member's game may have made it.
+    void spawnRefused(unsigned trigger,const std::string& why,Out&);
     // A story job's start and end, from the glue: the start refused (the run fails with why), an order under way, its end.
     void storyRefused(const std::string& why,Out&);
     void storyStarted(Out&);
@@ -318,12 +359,25 @@ public:
     const Job& job() const {return doc_;}
     const std::string& digest() const {return digest_;}   // digestHex of the document as given
     Mode mode() const {return mode_;}
+    bool contested() const {return contested_;}bool holding() const {return holding_;}   // a points match: the zone he stands in
     unsigned stage() const {return stage_;}             // the stage running (== stages.size() when all are done)
     uint64_t elapsed() const;                           // the clock (penalties not added)
     uint64_t result() const {return result_;}           // finished: the time with penalties
     uint64_t penalty() const {return penaltyMs_;}
     const std::string& reason() const {return reason_;}
     uint32_t team() const {return team_;}
+    // A points match: this player's, the best of the others', everybody's together, and what is left of the time (ms; 0 no end).
+    unsigned points() const {return points_;}
+    unsigned pointsRival() const;
+    // The score of a points match, the most first: a row for each side, or for each player where there are none (a convoy too).
+    struct Score { uint64_t player=0;unsigned side=0,points=0;bool mine=false; };std::vector<Score> scores() const;
+    unsigned pointsMine() const;          // his side's in a team match, else his own
+    unsigned sides() const;               // of the points match under way; 0 none
+    unsigned side(uint64_t player) const; // the runners in the order of their ids, dealt out one by one
+    unsigned side() const {return side(self_);}
+    std::pair<unsigned,unsigned> sidePlace() const;   // his side's place, of how many with someone on them
+    unsigned pointsTeam() const {return convoy_.pointsAll();}
+    uint64_t pointsLeft() const;
     const Team& convoy() const {return convoy_;}
     const Team& field() const {return field_;}           // a race: the other runners' events, shown only
     bool casesVerified() const {return casesVerified_;}
@@ -361,7 +415,7 @@ private:
     Job doc_,job_;std::string digest_;uint64_t self_=0;Mode mode_;State state_=State::Loaded;Team convoy_;uint32_t team_=0;uint16_t seq_=0;
     unsigned stage_=0;uint64_t startMs_=0,endMs_=0,goMs_=0,lastMs_=0,stageMs_=0,result_=0,penaltyMs_=0,triggerAt_=0,trackAt_=0,suspendedSince_=0;
     bool together_=false,quiet_=false,trust_=false,casesVerified_=true;std::string reason_;
-    std::optional<Sample> prev_,speedFrom_,footFrom_,ready_;uint16_t failedRule_=0xffff;std::set<unsigned> beaten_;Team field_;std::vector<bool> everIn_;double progress_=0,total_=0;
+    std::optional<Sample> prev_,speedFrom_,footFrom_,ready_;uint16_t failedRule_=0xffff;std::set<unsigned> beaten_;std::optional<std::vector<Sample::Piece>> cargo_;Point here_;unsigned points_=0,pointsSent_=0;uint64_t pointsAt_=0,pointsSentAt_=0,heldMs_=0;std::set<unsigned> pointsCp_,pointsTrap_;bool contested_=false,holding_=false;void scorePoints(const Sample&,Out&);Team field_;std::vector<bool> everIn_;double progress_=0,total_=0;
     std::vector<uint64_t> episode_;                     // per restriction: when the breach began (0 none)
     std::vector<bool> broken_;                          // per restriction: this episode already acted on
     std::vector<uint64_t> lastFired_;std::vector<bool> condition_,areaIn_;std::vector<uint64_t> holdSince_,surviveSince_;

@@ -94,7 +94,7 @@ bool Glue::load(const std::string& text,const std::string& mode,const jobaction:
     ++serial_;
 #endif
     runner_=std::make_unique<jobs::Runner>(*j,self_,m);gate_=jobaction::Gate();marks_.clear();joiners_.clear();joined_.clear();countdown_=route::Countdown();
-    posted_.clear();refused_.clear();left_=false;askedAt_=0;lastState_=jobs::State::Loaded;own_.clear();verdict_.clear();
+    posted_.clear();refused_.clear();notMade_.clear();left_=false;askedAt_=0;sideSaid_={99,0,0};lastState_=jobs::State::Loaded;own_.clear();verdict_.clear();
     bossOwn_=bossTotal_=0;bossKnown_=bossPrimed_=false;
 #ifndef MUTANT_HOSTILE_SCORE_RESET
     shoves_=landedOut_=hitsIn_=hitsLanded_=hitsRefused_=0;shoveAt_=0;shoveSeq_=0;
@@ -167,7 +167,7 @@ void Glue::signal(const SignalIn& n,uint64_t now){
         jobs::TeamEvent e;e.player=n.source;
         if(n.kind==bc::SignalKind::JobEvent){e.seq=bc::jobSeq(n.target);e.kind=jobs::EventKind(bc::jobField(n.target));e.arg=bc::jobArg(n.target);}
         else{e.seq=0;e.kind=bc::jobField(n.target)==3?jobs::EventKind::Finished:jobs::EventKind::Failed;e.arg=0xffff;}
-        if(jobs::racing(runner_->mode()))standing(n.source,e.kind,e.seq,now);
+        if(jobs::racing(runner_->mode()))standing(n.source,e.kind,e.seq,e.arg,now);
         ++eventsIn_;jobs::Out o;runner_->remote(e,o);pending_.push_back(std::move(o));return;}
     default:return;}
 }
@@ -220,6 +220,7 @@ void Glue::handle(jobs::Out& o,const jobaction::Facts& f,uint64_t now,const jobs
             say("A trap did not run ("+what+"): "+no+".",true);
             if(d.action.kind==jobs::ActionKind::Arena&&d.step==0){jobs::Out r;runner_->arenaRefused(d.trigger,r);for(auto& n:r.notes)say(n.text,n.warning);}
             if(d.action.kind==jobs::ActionKind::BossTrap){jobs::Out r;runner_->trapRefused(d.trigger,no,r);}
+            if(d.action.kind==jobs::ActionKind::Spawn&&!d.remote)notMade(d.trigger,no);
             continue;}
         if(d.action.kind==jobs::ActionKind::BossTrap&&!jobs::catcherType(d.action.boss)&&jobs::arenaType(d.action.boss)){
             // A titan or whale trap: no command line; the arena driver (bosstrap.h, mod.cpp) loads the arena when it is
@@ -237,19 +238,19 @@ void Glue::handle(jobs::Out& o,const jobaction::Facts& f,uint64_t now,const jobs
             continue;}
         const uint32_t key=d.action.kind==jobs::ActionKind::MuleTrap||d.action.kind==jobs::ActionKind::Spawn?nextTrapKey():0;
         auto l=jobaction::line(d.action,d.step,key,runner_?&runner_->job().paths:nullptr);if(!l)continue;
-        post(*l,what);
+        post(*l,what,false,key);
 #ifndef MUTANT_JOB_TRAP_STAGE_AFTER
         const unsigned own=d.stage;        // the stage it fired in (a checkpoint can fire it and end that stage in one sample)
 #else
         const unsigned own=runner_->stage();
 #endif
         if(jobaction::cleanup(d.action.kind,key)){Trap k{d.action.kind,d.trigger,trapStage(d.trigger,d.remote?remoteStage():own),key};
-            k.run=d.action.options.get("until.after")=="run";k.all=d.action.options.get("games")=="all";k.owner=d.action.options.get("owner");k.authority=k.all&&mod::trapopts::syncOf(d.action.options,d.action.kind==jobs::ActionKind::Spawn?d.action.spawn:std::string())=="authority";
+            k.remote=d.remote;k.run=d.action.options.get("until.after")=="run";k.all=d.action.options.get("games")=="all";k.owner=d.action.options.get("owner");k.authority=k.all&&mod::trapopts::syncOf(d.action.options,d.action.kind==jobs::ActionKind::Spawn?d.action.spawn:std::string())=="authority";
 #ifdef MUTANT_JOB_TRAP_COPY_KEPT
             if(!d.remote)   // the mutant: a convoy member's copy is never cleaned up here
 #endif
             traps_.push_back(k);
-            spawns_.push_back({d.action.kind==jobs::ActionKind::BossTrap?"catcherat":d.action.kind==jobs::ActionKind::Spawn?"spawn":"mulereinforce",k});if(spawns_.size()>8)spawns_.pop_front();}}
+            spawns_.push_back({d.action.kind==jobs::ActionKind::BossTrap?"catcherat":d.action.kind==jobs::ActionKind::Spawn?"spawn":"mulereinforce",k});if(spawns_.size()>8192)spawns_.pop_front();}}
 }
 // The stage a convoy member's trap fired in: the convoy's, which this runner may not have taken yet (its stage moves on
 // the next sample; the member's StageDone came before the trigger).
@@ -317,8 +318,8 @@ void Glue::trapSync(const jobs::TrapSync& t){
         if(t.member>=0)post(jobaction::trapLife(it->key,unsigned(t.member),unsigned(t.percent)),"shared life of a spawn trap");
         ++it;}
 }
-void Glue::post(const jobaction::Line& l,const std::string& what,bool visit){
-    posts_.push_back({l.file,l.text,visit});
+void Glue::post(const jobaction::Line& l,const std::string& what,bool visit,uint32_t key){
+    posts_.push_back({l.file,l.text,visit,key});
     posted_.push_back(l.file+" "+l.text);if(posted_.size()>PostsKept)posted_.erase(posted_.begin());
     log_.push_back("JOB action "+what+" -> "+l.file+" "+l.text+(visit?" (if this game shows the fight)":"")+"\n");
 }
@@ -333,14 +334,26 @@ void Glue::cleanupTraps(const std::string& why){
     for(auto& k:traps_)cleanup(k," ("+why+")");
     traps_.clear();
 }
-void Glue::spawnResult(const std::string& verb,const std::string& refused){
+void Glue::postRefused(const Post& p,const std::string& why){
+#ifndef MUTANT_JOB_POST_REFUSED_SILENT
+    const std::string verb=p.text.substr(0,p.text.find(' '));
+    if(verb=="spawn"||verb=="mulereinforce"||verb=="catcherat")spawnResult(verb,why,p.key);
+#else
+    (void)p;(void)why;
+#endif
+}
+void Glue::spawnResult(const std::string& verb,const std::string& refused,uint32_t key){
     for(auto it=spawns_.begin();it!=spawns_.end();++it){
         if(it->first!=verb)continue;
+#ifndef MUTANT_JOB_SPAWN_RESULT_ANY
+        if(key&&it->second.key!=key)continue;
+#endif
         const Trap k=it->second;spawns_.erase(it);
         if(refused.empty()){log_.push_back("JOB trap "+verb+" ran\n");return;}
         say("The trap did not start ("+std::string(jobs::actionName(k.kind))+"): "+refused+".",true);
         refused_.push_back(std::string(jobs::actionName(k.kind))+": "+refused);if(refused_.size()>PostsKept)refused_.erase(refused_.begin());
-        for(auto t=traps_.begin();t!=traps_.end();++t)if(t->kind==k.kind&&t->trigger==k.trigger){traps_.erase(t);break;}   // nothing to clean up
+        for(auto t=traps_.begin();t!=traps_.end();++t)if(t->kind==k.kind&&t->trigger==k.trigger&&t->key==k.key){traps_.erase(t);break;}   // nothing to clean up
+        if(k.kind==jobs::ActionKind::Spawn&&!k.remote)notMade(k.trigger,refused);
         if(runner_&&k.kind==jobs::ActionKind::BossTrap){jobs::Out o;runner_->trapRefused(k.trigger,refused,o);for(auto& n:o.notes)log_.push_back("JOB "+n.text+"\n");}
         return;}
 }
@@ -400,6 +413,10 @@ void Glue::tick(const jobs::Sample& s,const jobaction::Facts& f,uint64_t now){
     if(auto line=countdown_.tick(now,runner_->job().name))say(*line);
     if(askedAt_&&now>askedAt_+3000){askedAt_=0;say("No answer: this server cannot start jobs together.",true);}
     jobs::Out o;runner_->feed(s,o);handle(o,f,now,s.at);
+    // A trap that did not start, with none of its other groups made: a run that needs it beaten cannot be finished.
+    if(!notMade_.empty()){auto none=std::move(notMade_);notMade_.clear();
+        for(auto& [t,why]:none){bool made=false;for(auto& k:traps_)made|=k.kind==jobs::ActionKind::Spawn&&k.trigger==t;
+            if(!made){jobs::Out r;runner_->spawnRefused(t,why,r);handle(r,f,now,s.at);}}}
     const auto st=runner_->state();
     // Traps: cleaned up when the stage they fired in is over, or the run is.
     {const bool over=st==jobs::State::Finished||st==jobs::State::Failed||st==jobs::State::Abandoned;
@@ -426,9 +443,13 @@ void Glue::tick(const jobs::Sample& s,const jobaction::Facts& f,uint64_t now){
                                     runner_->reason().empty()?"":(" ("+clean(runner_->reason())+")").c_str());
         log_.push_back(b);
         if(runner_->mode()==jobs::Mode::Hostile){log_.push_back("JOB hostile score "+scoreJson()+"\n");say("Hostile result: "+std::to_string(landedOut_)+" hits landed, "+std::to_string(hitsLanded_)+" taken.");}}
-    if(st!=lastState_&&st==jobs::State::Finished&&!mine_.finished){mine_.finished=true;mine_.finishedAt=now;}
+    if(st!=lastState_&&st==jobs::State::Finished&&!mine_.finished&&!jobs::pointsOf(runner_->job())){mine_.finished=true;mine_.finishedAt=now;}
+    if(st!=lastState_&&st==jobs::State::Finished&&jobs::pointsOf(runner_->job()))say(runner_->job().name+": "+outcome());
     if(st!=lastState_&&(st==jobs::State::Failed||st==jobs::State::Abandoned))mine_.out=true;
     if(st!=lastState_){log_.push_back(std::string("JOB state ")+jobs::stateName(lastState_)+" -> "+jobs::stateName(st)+"\n");lastState_=st;}
+    if(const unsigned n=runner_->sides();n&&st==jobs::State::Running){   // a team match: whose side, and its score with the best other's
+        const std::array<unsigned,3> seen{runner_->side(),runner_->pointsMine()/5,runner_->pointsRival()/5};
+        if(seen!=sideSaid_){sideSaid_=seen;log_.push_back("JOB side "+std::to_string(seen[0])+" of "+std::to_string(n)+" has "+std::to_string(runner_->pointsMine())+", best other "+std::to_string(runner_->pointsRival())+"\n");}}
     keepEnd(now);
     marks_.erase(std::remove_if(marks_.begin(),marks_.end(),[&](const Mark& m){return now>=m.until;}),marks_.end());
 }
@@ -457,7 +478,8 @@ std::string Glue::telop(const jobs::Point& here,uint64_t) const {
         for(auto& x:j.restrictions)if(x.rule==jobs::Rule::TimeLimit)a+=" (limit "+seconds(uint64_t(x.seconds)*1000)+")";
         if(r.penalty())a+=" +"+seconds(r.penalty());}
     std::string b;
-    if(st==jobs::State::Finished)b="Finished"+(verdict_.empty()?std::string():": "+verdict_);
+    if(st==jobs::State::Finished&&jobs::pointsOf(j)){const auto [p,n]=place();b=outcome()+(n>2&&p>1?" Place "+std::to_string(p)+" of "+std::to_string(n)+".":std::string())+(verdict_.empty()?std::string():" ("+verdict_+")");}
+    else if(st==jobs::State::Finished)b="Finished"+(verdict_.empty()?std::string():": "+verdict_);
     else if(st==jobs::State::Failed)b="Failed: "+r.reason()+(verdict_.empty()?std::string():" ("+verdict_+")");
     else b=r.objectiveLine(here);
     std::string c=r.mode()==jobs::Mode::Coop?"Convoy":r.mode()==jobs::Mode::Race?"Race":"Hostile race";
@@ -465,7 +487,7 @@ std::string Glue::telop(const jobs::Point& here,uint64_t) const {
     if(auto [p,n]=place();n>1)c+=" - place "+std::to_string(p)+" of "+std::to_string(n);
     for(auto& x:j.restrictions)if(x.rule==jobs::Rule::NoVehicles)c+=" - no vehicles";
     if(r.mode()==jobs::Mode::Hostile&&(st==jobs::State::Finished||st==jobs::State::Failed))
-        c+=" | hits "+std::to_string(landedOut_)+" landed / "+std::to_string(hitsLanded_)+" taken | boss "+(bossKnown_&&bossTotal_>0?std::to_string(int(100*bossOwn_/bossTotal_))+"%":std::string("unknown"));
+        c+=" | hits "+std::to_string(landedOut_)+" landed / "+std::to_string(hitsLanded_)+" taken"+(bossKnown_&&bossTotal_>0?" | boss "+std::to_string(int(100*bossOwn_/bossTotal_))+"%":jobs::pointsOf(j)?std::string():std::string(" | boss unknown"));
     return a+"\n"+b+"\n"+c;
 }
 std::string Glue::statusJson() const {
@@ -476,6 +498,8 @@ std::string Glue::statusJson() const {
     o+=",\"mode\":\""+std::string(jobs::modeName(r.mode()))+"\",\"stage\":"+std::to_string(r.stage())+",\"stages\":"+std::to_string(j.stages.size());
     o+=",\"elapsed_ms\":"+std::to_string(r.elapsed())+",\"result_ms\":"+std::to_string(r.result())+",\"penalty_ms\":"+std::to_string(r.penalty());
     o+=",\"reason\":\""+clean(r.reason())+"\",\"team\":"+std::to_string(r.team())+",\"together\":"+(r.together()?"true":"false");
+    o+=",\"points\":"+std::to_string(r.points())+",\"points_rival\":"+std::to_string(r.pointsRival())+",\"points_team\":"+std::to_string(r.pointsTeam());
+    if(r.sides())o+=",\"side\":"+std::to_string(r.side())+",\"sides\":"+std::to_string(r.sides())+",\"points_side\":"+std::to_string(r.pointsMine());
     o+=",\"members\":"+std::to_string(r.convoy().members().size())+",\"active\":"+std::to_string(r.convoy().active().size());
     o+=",\"events_out\":"+std::to_string(eventsOut_)+",\"events_in\":"+std::to_string(eventsIn_)+",\"queued\":"+std::to_string(out_.size())+",\"dropped\":"+std::to_string(dropped_);
     o+=",\"arena_fight\":"+std::to_string(arenaFights_.empty()?0:arenaFights_.begin()->second.serial)+",\"arena_fights\":"+std::to_string(arenaFights_.size())+",\"arena_preload\":\""+clean(preloading_)+"\"";
@@ -509,16 +533,37 @@ std::string Glue::scoreJson() const {
 }
 // ---- Hostile mode and a race's places (hostile.h) -----------------------------------------------------------------
 void Glue::mine(const jobs::TeamEvent& e){
+    if(runner_&&jobs::pointsOf(runner_->job())){
+        if(e.kind==jobs::EventKind::Points&&runner_->points()/5!=mine_.score/5)log_.push_back("JOB points "+std::to_string(runner_->points())+", best rival "+std::to_string(runner_->pointsRival())+", together "+std::to_string(runner_->pointsTeam())+"\n");
+        mine_.score=runner_->points();return;}
     if(e.kind==jobs::EventKind::Checkpoint||e.kind==jobs::EventKind::StageDone)++mine_.score;}
-void Glue::standing(uint64_t source,jobs::EventKind k,uint16_t seq,uint64_t now){
+void Glue::standing(uint64_t source,jobs::EventKind k,uint16_t seq,uint16_t arg,uint64_t now){
     if(source==self_)return;
     if(seq&&!standSeen_.insert({source,seq}).second)return;   // a repeated event counts once
     auto& r=standings_[source];
+    if(runner_&&jobs::pointsOf(runner_->job())){   // a points match: only the points place him, whoever ends it
+        if(k==jobs::EventKind::Points)r.score=std::max<unsigned>(r.score,arg);else if(k==jobs::EventKind::Failed)r.out=true;
+        return;}
     if(k==jobs::EventKind::Checkpoint||k==jobs::EventKind::StageDone)++r.score;
     else if(k==jobs::EventKind::Finished&&!r.finished&&!r.out){r.finished=true;r.finishedAt=now;}
     else if(k==jobs::EventKind::Failed&&!r.finished)r.out=true;}
+std::string Glue::nameOf(const jobs::Runner::Score& x) const {
+    if(runner_&&runner_->sides())return jobs::SideNames[x.side%jobs::SidesMax];
+    if(x.mine)return selfName_.empty()?"You":selfName_;
+    const auto it=names_.find(x.player);return it==names_.end()?"A player":it->second;}
+std::string Glue::outcome() const {
+    const auto v=runner_?runner_->scores():std::vector<jobs::Runner::Score>{};if(v.empty())return {};
+    const auto n=[](unsigned p){return std::to_string(p)+(p==1?" point":" points");};
+    if(!jobs::racing(runner_->mode())){unsigned all=0;for(auto& x:v)all+=x.points;return n(all)+" together.";}
+    if(v.size()<2)return n(v[0].points)+".";
+    if(v[0].points==v[1].points)return "A draw at "+n(v[0].points)+".";
+    const std::string to=n(v[0].points)+" to "+std::to_string(v[1].points)+".";
+    if(v[0].mine)return (runner_->sides()?"Your side wins, ":"You win, ")+to;
+    unsigned mine=0;for(auto& x:v)if(x.mine)mine=x.points;
+    return nameOf(v[0])+" wins, "+n(v[0].points)+" to "+std::to_string(mine)+".";}
 std::pair<unsigned,unsigned> Glue::place() const {
     if(!runner_||!jobs::racing(runner_->mode())||!runner_->team()||standings_.empty())return {0,0};
+    if(runner_->sides())return runner_->sidePlace();
     return {hostile::place(mine_,standings_),hostile::field(standings_)};}
 hostile::Facts Glue::hostileFacts() const {
     hostile::Facts f;f.optedIn=hostileOk_;f.damage=hostileLevel_;f.hitCap=hostileHitCap_;f.budget=hostileBudget_;f.roundBlood=hostileRoundBlood_;
@@ -532,7 +577,7 @@ hostile::Facts Glue::hostileFacts() const {
 std::set<uint64_t> Glue::rivalIds() const {
     std::set<uint64_t> r;
     if(!runner_||runner_->mode()!=jobs::Mode::Hostile)return r;
-    for(auto& [id,st]:standings_)if(!st.out&&!st.finished)r.insert(id);
+    for(auto& [id,st]:standings_)if(!st.out&&!st.finished&&!(runner_&&runner_->sides()&&runner_->side(id)==runner_->side()))r.insert(id);   // his own side is no rival
     return r;}
 std::string Glue::shove(const jobs::Point& here,const std::vector<hostile::Rival>& rivals,uint64_t now,bool battery){
     if(!runner_)return "no job loaded";

@@ -508,6 +508,7 @@ int main() {
        assert(defaults.loginTicketGuard&&!mod::parseConfig(withKeys(cases,"\"login_ticket_guard\":false")).loginTicketGuard&&mod::parseConfig(withKeys(cases,"\"login_ticket_guard\":true")).loginTicketGuard);
        assert(refused(withKeys(cases,"\"login_ticket_guard\":\"yes\""))&&refused(withKeys(cases,"\"login_ticket_guard\":0")));
        // story_shared (the launcher's word that the group plays one shared story): off unless it is said, a switch only.
+       assert(defaults.overlay&&!mod::parseConfig(withKeys(cases,"\"overlay\":false")).overlay);   // the title card, the scoreboard and the editor's screens
        assert(!defaults.storyShared&&mod::parseConfig(withKeys(cases,"\"story_shared\":true")).storyShared&&!mod::parseConfig(withKeys(cases,"\"story_shared\":false")).storyShared);
        assert(refused(withKeys(cases,"\"story_shared\":\"yes\""))&&refused(withKeys(cases,"\"story_shared\":1")));
        // Who leads a story order: nobody is refused (each) unless chosen; the server's rule may override it.

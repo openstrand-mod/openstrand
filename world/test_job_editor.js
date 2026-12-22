@@ -155,15 +155,14 @@ function operations(E) {
   // The finish: a delivery to it goes with it.
   d.edit(j => { j.finish = {at: [1, 1, 1], radius: 10}; j.stages.push({id: 's4', any: false, objectives: [{kind: 'deliver', cases: 2, to: 'finish'}]}); });
   assert.deepEqual(plain(d.clearFinish().removed), ['objectives of stage s4', 'stage s4']);
-  // The format moves up with what the draft uses, never down.
-  d = new Draft(); d.setStart(0, 0, 0); d.addCheckpoint(10, 0, 0); d.deriveStage(); assert.equal(E.neededFormat(d.job), 1);
+  // A spawn is an object of the job and the action that places it: made with the action, changed with it, gone with it.
+  d = new Draft(); d.setStart(0, 0, 0); d.addCheckpoint(10, 0, 0); d.deriveStage();
   d.edit(j => { j.triggers.push({id: 't1', when: {kind: 'after', seconds: 1, sinceStage: false}, who: 'first', once: true, every: 0,
-    actions: [{kind: 'spawn', where: 'self', spawn: 'mule', count: 2, at: [1, 2, 3], behaviour: 'roam', spread: 6}]}); });
-  assert.equal(E.neededFormat(d.job), 2); assert.match(E.document(d.job).text, /^\{"format":2,/);
-  d.edit(j => { j.stages.push({id: 's2', any: false, objectives: [{kind: 'defeat', trigger: 't1'}]}); });
-  assert.equal(E.neededFormat(d.job), 3); assert.match(E.document(d.job).text, /^\{"format":3,.*"paths":\[\]/);
-  d.edit(j => { j.stages.pop(); }); assert.equal(E.neededFormat(d.job), 2);
-  d.edit(j => { j.format = 3; }); assert.equal(E.neededFormat(d.job), 3, 'a document keeps the format it says');
+    actions: [{kind: 'message', where: 'self', text: 'hi'}, {kind: 'spawn', where: 'self', spawn: 'mule', count: 2, at: [1, 2, 3], behaviour: 'roam', spread: 6}]}); });
+  assert.match(E.document(d.job).text, /^\{"format":4,.*"objects":\[\{"id":"o1","asset":"mule","count":2,"at":\[1,2,3\],"behaviour":"roam","spread":6\}\].*\{"place":\["o1"\],"where":"self"\}/);
+  d.edit(j => { j.triggers[0].actions[1].count = 5; }); assert.equal(d.job.objects.length, 1); assert.equal(d.job.objects[0].count, 5);
+  d.edit(j => { j.objects[0].name = 'Gate'; }); assert.match(E.document(d.job).text, /"spread":6,"name":"Gate"\}/);
+  d.removeAction('t1', 1); assert.equal(d.job.objects.length, 0, 'the object goes with the last action that placed it');
   // Fork: only a published job; the copy has no id and names its source.
   d = new Draft(E.parse(JSON.stringify({format: 1, id: 'abcdefghij12', version: 4, author: {key: 'ed25519-aa', name: 'Ann'}, name: 'Old',
     start: {at: [0, 0, 0]}, checkpoints: [{id: 'c1', at: [1, 0, 0]}], stages: [{id: 's1', objectives: [{reach: ['c1']}]}]})).job);
@@ -324,13 +323,14 @@ const mutants = [
   ['reserved ids pass', core => core.replace("if(id==='start'||id==='finish')bad(", 'if(false)bad(')],
   ['ids may repeat', core => core.replace("if(ids.has(id))bad(", 'if(false)bad(')],
   ['a reference may dangle', core => core.replace("if(!has1(j.checkpoints,id))bad(", 'if(false)bad(')],
-  ['a spawn needs no format 2', core => core.replace("if(a.kind==='spawn'&&j.format<2)bad(", 'if(false)bad(')],
+  ['an unknown object may be placed', core => core.replace("if(!o)bad(w+': object '", "if(!o)continue;if(false)bad(w+': object '")],
+  ['an object may be placed twice at once', core => core.replace("if(once.has(id))bad(", 'if(false)bad(')],
   ['the paste CRC is not checked', core => core.replace('if(crc32(z)!==c)return {why:damaged};', '')],
   ['base32 groups of six', core => core.replace('n%5===0', 'n%6===0')],
   ['the compressor stops short', core => core.replace('if(best>=3){flush(i)', 'if(best>=4){flush(i)')],
   ['DSR1 numbers lose their sign', core => core.replace('let z=v<0?(-(v+1))*2+1:v*2;', 'let z=v<0?(-(v+1))*2:v*2;')],
   ['DSR1 CRC not checked', core => core.replace('if(crc32(b.slice(0,n-4))!==sum)return no(damaged);', '')],
-  ['canonical drops the format bump', core => core.replace("if(kinds.includes('spawn')){f=Math.max(f,2);", "if(kinds.includes('spawn')){")],
+  ['an object stays when nothing places it', core => core.replace('before.has(o.id)&&!now.has(o.id)', 'false')],
   ['a polygon may have two corners', core => core.replace("if(c.length<L.CornersMin)errors.push(", 'if(false)errors.push(')],
   ['a flat polygon is a polygon', core => core.replace('c.every(k=>Math.abs(', 'false&&c.every(k=>Math.abs(')],
   ['a crossing polygon goes unremarked', core => core.replace('if(crossing)warnings.push', 'if(false)warnings.push')],

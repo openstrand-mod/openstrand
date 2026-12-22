@@ -29,6 +29,7 @@ constexpr size_t JobEventsMax=4096,JobEventBatchMax=64,JobTrackMax=8192,JobActiv
 // most JobTrackBytes), the convoy's names, board rows without events, track or stamps and JobBoardRowsMax of them on all
 // boards together (the oldest row goes first), JobLikesMax likers a job, and the documents' bytes (canonical text and
 // signature of every version) JobDocumentBytesMax on the server and JobAuthorBytesMax for one author.
+constexpr size_t JobMatchesMax=100,JobMatchRows=4000,JobMatchPlayers=32;   // JobMatchRows: players of all matches kept together
 constexpr size_t JobEventsKept=128,JobConvoyMax=32,JobBoardRowsMax=5000,JobLikesMax=500;
 constexpr size_t JobTrackBytes=30*1024,JobDocumentBytesMax=32u*1024*1024,JobAuthorBytesMax=2u*1024*1024;
 constexpr int64_t JobRunMaxMs=12*3600*1000,JobPublishEveryMs=60000,JobEventEveryMs=1000;
@@ -44,7 +45,7 @@ public:
     struct Entry {std::string id,account,name,removedBy;bool removed=false;int64_t runs=0;std::vector<Version> versions;std::set<std::string> likes;};
     struct RelaySample {int64_t ms=0;std::array<double,3> at{};};
     struct Run {
-        std::string id,job,account,name,digest,mode,outcome,verdict,reason;int64_t team=0,version=0,start=0,lastEvent=0,lastSeq=0,lastClient=0,ms=0,when=0;
+        std::string id,job,account,name,digest,mode,outcome,verdict,reason;int64_t team=0,version=0,start=0,lastEvent=0,lastSeq=0,lastClient=0,ms=0,when=0,points=0,side=0;   // points: the last it reported (a points match), side: his team in it
         uint64_t relayId=0;
         json::Value score;
         bool done=false;json::Value events=json::Value::array(),track,stamps=json::Value::array(),convoy=json::Value::array();
@@ -68,6 +69,12 @@ public:
     void saved(uint64_t generation=UINT64_MAX){std::lock_guard<std::mutex> g(lock_);dirty_.savedUpTo(generation);}
 private:
     mutable std::mutex lock_;std::map<std::string,Entry> entries_;std::map<std::string,Run> runs_;
+    // Points matches (a race job with a `points` objective): what everyone of one start scored. Who won is worked out from it each time, so
+    // a result that comes late, or never, cannot leave a wrong winner. By job and digest, the last JobMatchesMax of each.
+    struct Player { std::string account,name;int64_t points=0,side=0;bool verified=false; };
+    struct Match { std::string mode;int64_t team=0,start=0,when=0;std::vector<Player> players; };
+    std::map<std::string,std::vector<Match>> matches_;
+    json::Value ladder(const Policy&,const std::string& key,bool sides,size_t shown) const;   // wins, then the best score
     std::map<std::string,std::vector<Run>> boards_;std::map<std::string,int64_t> published_;
     std::map<std::string,int64_t> started_,rewarded_;   // in memory: an account's last run-start and convoy like
     uint64_t nextJob_=1,nextRun_=1;Dirty dirty_;
