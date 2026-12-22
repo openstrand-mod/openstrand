@@ -151,9 +151,16 @@ def online():
     dead = until(lambda: (runtime.reader(1, 'groupstate.py', 'vitals') or {}).get('dead'), 40, .5); check('visitor_died', bool(dead)); live.pictures('dead')
     # Nobody holds the zone while he is away, so the match is still open when he is on his feet again (the Seam, then his body).
     goto(0, 0, 0)
-    for _ in range(8):
+    # Once: held again it opens the scene's pause page (live jm6). A second one only when the first did nothing for two minutes.
+    states = report.setdefault('after_death', []); t = time.time()
+    def up():
+        state, vitals = live.ui(1), runtime.reader(1, 'groupstate.py', 'vitals') or {'dead': True}
+        if not states or states[-1][1] != state[:90]: states.append([round(time.time() - t), state[:90], vitals.get('dead')])
+        return in_world(state) and not vitals.get('dead') and 'Subspace' not in state
+    for _ in range(2):
         ds(1, 'pad', 'key LMB 5000', 'wait 1000')
-        if until(lambda: in_world(live.ui(1)) and not (runtime.reader(1, 'groupstate.py', 'vitals') or {'dead': True}).get('dead'), 12, 2): break
+        if until(up, 110, 2): break
+    report['away_seconds'] = round(time.time() - t)
     check('visitor_back_in_the_world', in_world(live.ui(1))); live.pictures('back')
     goto(1, 40, 0); check('visitor_scores_after_death', bool(until(lambda: points(1, m[1])[0] >= 5, 40))); live.pictures('scores')
     goto(1, 0, 0); goto(0, 40, 0)
