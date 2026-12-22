@@ -10,6 +10,9 @@ entry says so, on two game copies on one PC.
 
 ### New
 
+- **A launcher that asks one thing at a time.** It opens on "What do you want to do?" with four cards: Host a game, Join a friend, Play solo,
+  Public servers. Each opens a step with only what it needs. Four tabs instead of seven: Settings holds Group settings, More holds About
+  and help, Challenges and Jobs. The play styles say in one line what they are; the long lists come with Show every setting.
 - **A cleared BT area is cleared for everyone in the shared story.** When one player's catcher fight ends with the area cleared, the
   others get it too, also a player who arrives within five minutes. Not yet seen live.
 

@@ -80,7 +80,7 @@ hosts.
   part (story or post-story) and your time zone. **#how-to-test** explains the channels.
 - **Two or more players, the way to test:** a group server. One player hosts it from the launcher, or on a rented machine, and sends
   the `DSG-...` invite. Hosting from the launcher: **Play**, **Host a game**, **Shared story** or **Each our own story**, then
-  **Host and play**; the host's Windows Firewall must allow the server's port, and players in other
+  **Start the shared story**; the host's Windows Firewall must allow the server's port, and players in other
   homes need a route to the host (the launcher's **Open my router's port while hosting** setting, a port forwarded by hand,
   or a VPN: [players outside your home network](../hosting/group-server.md#players-outside-your-home-network)). A rented machine avoids this:
   [group-server.md](../hosting/group-server.md#hosting-from-the-launcher),
@@ -116,7 +116,7 @@ Only the live tests are for testers. The Test result form asks for the task id: 
 1. Start **OpenStrand**. In **Play**, set your name. Use a nickname: it is shown over your character.
 2. If the task names a test save, choose it in **Saves**, **Use this test save**, so every player starts in the same
    place. Your own co-op saves are kept in a backups folder.
-3. To join a group server, choose **Join a friend**, paste the `DSG-...` invite and choose **Join group**.
+3. To join a group server, choose **Join a friend**, paste the `DSG-...` invite and choose **Join**.
 4. The launcher shows the server's rules and asks two things: whether to share what you build there, and whether the
    server may take the structures already in your save. Choose, then **Join with these choices**. The game starts.
 
