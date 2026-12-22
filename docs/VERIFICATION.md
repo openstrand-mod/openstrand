@@ -298,6 +298,9 @@ Design: [jobs.md](reference/features/jobs.md#hostile-mode).
 - **Live 2026-12-23, the player build** (Setup, the launcher's **Play online**, the game through Steam, the main server; one player): the title card,
   the job finder on its real key, a team match started from it, and a delivery placed from the air with the real mouse, at 149 frames a second.
   It found that nothing was drawn outside test copies (the picture hook waited for the virtual controller); fixed before the release.
+- **Live 2026-12-23, publishing from the air** (`dskit smoke jobmatch`, part `publish`, two copies; `dskit smoke mainserver`, one copy with the config the launcher writes for
+  **Play online**, real key presses): built, **P**, named, published, the link on the clipboard, found by the other player; copied as text and opened again; tried as the race it was made as.
+  It found that **P** also opened the server's page, and that a race opened again was a convoy; both fixed.
 - **Without the game, same day:** four simulated players in a team match through the real relay; 100 simulated players in one spot used 5 % of a core,
   27 MB and 16 Mbit/s on the server, 200 spread out 3 %.
 - **Not checked:** more than two real players, Epic and Xbox copies, HDR, a boss match won with a weapon.
