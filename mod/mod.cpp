@@ -73,6 +73,7 @@ PadShared padShared;
 // One of the mod's own keys (like, ping): held by the player (focused window only), or by a running pad script, so an
 // unattended test presses it like any other scripted key.
 std::atomic<bool> chatTyping{false};   // text is being typed: letters are not the mod's keys (chat.h)
+std::atomic<unsigned> flyingKey{0};      // building from the air: its own key, the only one of the mod's that counts then (0: not flying)
 std::atomic<bool> spectatingNow{false}; // spectating another player: mod hotkeys are held back (spectate.h)
 std::atomic<bool> menuOpenNow{false};   // the debug menu (F7) has the keyboard: the mod's own keys are held back
 // A debug-menu Press (debugmenu.h): one of the mod's keys held for the player from..until (ms), read like a held key.
@@ -94,6 +95,8 @@ bool modKey(unsigned vk) {
     if(spectatingNow.load(std::memory_order_relaxed))return false;
 #endif
     if(menuOpenNow.load(std::memory_order_relaxed))return false;
+    // Building from the air has the whole keyboard: only its own key counts (live ow1: K kept a thing and began to record a line as well).
+    if(const unsigned own=flyingKey.load(std::memory_order_relaxed);own&&vk!=own)return false;
     return rawKeyDown(vk);
 }
 

@@ -261,6 +261,10 @@ smokes are in [group-smokes.md](group-smokes.md).
   sign in to the shared world as two players. The server starts before the launchers: a joiner's launcher reads the server's
   rules first and refuses (exit 3) a server it cannot reach. Needs `DS_MOD` when run by hand outside `dskit`. Its evidence
   names the porter's real Steam account id (the shared world's player key): do not publish it.
+- **`mainserver`** (about 3 minutes). One copy on a server open to everyone (the rules of `deploy/vps/install.sh --open yes`, on
+  loopback), with the config the launcher writes for **Play online** (`--play-online --main-server`). Only `auto_continue` is added, so
+  what depends on the debug menu, test mode or the scripted pad fails here. **F6**, **P**, a name, published, the link on the clipboard, **F11**, all with
+  real key presses: the game has to stay in front.
 - **`linked`** (about 5 minutes). Two copies, each on its own `openstrand-server` ("north" for s0, "south" for s1), the
   servers linked with `--link-presence yes`, both games in broadcast mode pointed only at their own server. Each must show the
   other with their server in the name (the mod logs the name's length: 21 and 17 bytes), and stopping south must drop s1 from

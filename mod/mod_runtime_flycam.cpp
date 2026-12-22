@@ -223,7 +223,7 @@ bool flycamAllowed(Runtime& r){return r.inWorldNow()&&!(r.cache.local.flags&(ds:
         else if(!flycamApis.cast)why="the ground cannot be read in this game build";
         else if(!flycamApis.observer.available())why="the world cannot follow the camera in this game build";
         if(!why.empty()||!flycamStart(flyResume,why)){strandboxSay("cannot leave Sam now: "+why);strandboxShow();return;}
-        flyResume.reset();flyReturn=FlyReturn::No;flyEditing=true;flyBlood.reset();flyBloodAt=0;
+        flyResume.reset();flyReturn=FlyReturn::No;flyEditing=true;flyingKey=config.strandboxKey?config.strandboxKey:0xffffu;flyBlood.reset();flyBloodAt=0;
         if(!flyHand)flyHand=std::make_unique<mod::flyedit::Hand>(mod::creator::items(),mod::creator::bar());
         if(!flyPainter)flyPainter=std::make_unique<mod::creator::Painter>([this](double x,double y,double z){const auto g=groundUnder(x,y,z);return g.found&&std::fabs(g.z-z)<60?double(g.z):z;});
         flyShelf(true);
@@ -262,7 +262,7 @@ bool flycamAllowed(Runtime& r){return r.inWorldNow()&&!(r.cache.local.flags&(ds:
     void Runtime::flyEnd(){
         if(!flyEditing)return;
         flyWrite(false);flySave();if(flyHand)flyHand->open(false);if(flyKeys){flyKeys=false;if(editorKeys.give)editorKeys.give();}
-        flyEditing=false;flyReturn=FlyReturn::No;mod::overlay::publish(nullptr);
+        flyEditing=false;flyingKey=0;flyReturn=FlyReturn::No;mod::overlay::publish(nullptr);
         if(flyHand&&editor)for(auto& l:flyHand->stop())editor->apply(l,{},mod::nowMs());
         if(flyLocked&&flyLock.give)flyLock.give();
         flyLocked=false;flyAim={};flySay.clear();

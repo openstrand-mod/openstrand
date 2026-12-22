@@ -68,7 +68,7 @@ std::string readConfig(const std::filesystem::path& p);
 uint64_t nonce();
 uint32_t currentThread();
 extern PadShared padShared;
-extern std::atomic<bool> chatTyping, spectatingNow, menuOpenNow;
+extern std::atomic<bool> chatTyping, spectatingNow, menuOpenNow;extern std::atomic<unsigned> flyingKey;
 extern std::atomic<unsigned> menuKey;
 extern std::atomic<uint64_t> menuKeyFrom, menuKeyUntil;
 bool rawKeyDown(unsigned vk);

@@ -14,6 +14,7 @@ Only the game's side changes: a server from v0.5.0 works with it.
   With a controller it is the catalogue's last shelf. A job without a name is asked for one first. Seen live with two game copies: built,
   named and published by one, found by the other.
 - **A race stays a race when you open it again.** A saved or copied race or match opened as a convoy, and **Enter** in the building view played it as one.
+- **Keys do one thing while you build from the air.** Letters like **K**, **H** and **P** also did what they do on foot, such as recording a route.
 - **What the server answered is shown while you build,** also when it refuses the job.
 
 ## v0.5.0 (2026-12-23, alpha)
