@@ -53,7 +53,7 @@ std::string hostDescription(Story s) {
     return "Everyone plays their own story with their own saves. This PC runs the server, and players who are near each other see each other.";
 }
 std::string primaryLabel(Story s) {
-    return s==Story::Shared?"Host the shared story and play":"Host and play";
+    return s==Story::Shared?"Start the shared story":"Start the game";
 }
 
 // ---- words ----

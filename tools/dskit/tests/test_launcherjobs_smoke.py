@@ -21,8 +21,9 @@ MAIN = '''enum Page {PagePlay=0,PageSaves,PageChallenges,PageJobs,PageSettings,P
 enum {Name=101,Host,Join,Solo,Primary,Paste,Rows,Status,
       ChRecorded=0x200,ChName, JList,JSort,JFilter,JRefresh,JDetails,JPaste,JImport,JCopy,JLike,JUnlike,JMode,JQueue,JClear,JNote,JQueued,JInfo};
 void buildControls(){
-    for(auto name:{L"Play",L"Saves",L"Challenges",L"Jobs",L"Settings",L"About"}){TCITEMW t{};}
-}'''
+    for(auto name:TabNames){TCITEMW t{};}
+}
+const wchar_t* TabNames[]={L"Play",L"Saves",L"Settings",L"More"};'''
 
 
 def run(*args, cwd=None, **extra):
@@ -108,8 +109,7 @@ class Readers(unittest.TestCase):
         self.assertEqual((ids['Name'], ids['Host'], ids['Primary'], ids['Status']), (101, 102, 105, 108))
         self.assertEqual((ids['ChRecorded'], ids['ChName'], ids['JList'], ids['JInfo']), (0x200, 0x201, 0x202, 0x202 + 15))
         self.assertNotIn('PagePlay', ids)   # the pages' enum is not the controls'
-        self.assertEqual(smoke.tab_names(MAIN), ['Play', 'Saves', 'Challenges', 'Jobs', 'Settings', 'About'])
-        self.assertEqual(smoke.tab_names(MAIN).index('Jobs'), 3)
+        self.assertEqual(smoke.tab_names(MAIN), ['Play', 'Saves', 'Settings', 'More'])
         for bad in ('', 'enum {A=1,B};'):
             with self.assertRaises(ValueError):
                 smoke.control_ids(bad)

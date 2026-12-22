@@ -61,18 +61,19 @@ int WINAPI GdipDrawImageRectI(void*,void*,int,int,int,int);
 }
 
 // ---- What a control is for (set by the page that creates it; the defaults are right for most).
-enum class Role {Secondary,Primary,Danger,Tile};                  // push buttons; Tile: a radio button drawn as a segment
-enum class Kind {Body,Dim,Heading,Caption,Status,Help};           // static text
+enum class Role {Secondary,Primary,Danger,Tile,Card,Quiet};                  // push buttons; Tile: a radio button drawn as a segment; Card: a large one with a line of explanation (cards); Quiet: text only, for Back
+enum class Kind {Body,Dim,Heading,Caption,Status,Help,Title};           // static text
 
 struct State {
     theme::Palette pal=theme::dark();
     int dpi=theme::StandardDpi;
-    HFONT body=nullptr,caption=nullptr,strong=nullptr,heading=nullptr,title=nullptr;
+    HFONT body=nullptr,caption=nullptr,strong=nullptr,heading=nullptr,title=nullptr,icon=nullptr;
     HBRUSH bgBrush=nullptr,cardBrush=nullptr;
     ULONG_PTR gdip=0;void* logo=nullptr,*logoDark=nullptr;UINT logoW=0,logoH=0;   // logo: white line art for a dark window; logoDark: for a light one
     std::unordered_map<HWND,Role> roles;
     std::unordered_map<HWND,Kind> kinds;
     std::unordered_map<HWND,theme::Tone> tones;
+    struct CardText {std::wstring sub,tag;wchar_t icon=0;};std::unordered_map<HWND,CardText> cards;   // what a Card says under its name, the small note in its corner, its icon (Segoe MDL2 Assets)
     std::unordered_map<HWND,std::wstring> hints;   // the quiet text of a drop-down with nothing chosen
     HWND hotTab=nullptr;int hotTabItem=-1;
 };
@@ -106,12 +107,13 @@ inline void loadPalette() {
 inline HFONT makeFont(int px_,int weight){return CreateFontW(-px_,0,0,0,weight,FALSE,FALSE,FALSE,DEFAULT_CHARSET,0,0,CLEARTYPE_QUALITY,DEFAULT_PITCH,L"Segoe UI");}
 inline void loadFonts() {
     auto& s=state();
-    for(HFONT* f:{&s.body,&s.caption,&s.strong,&s.heading,&s.title})if(*f){DeleteObject(*f);*f=nullptr;}
+    for(HFONT* f:{&s.body,&s.caption,&s.strong,&s.heading,&s.title,&s.icon})if(*f){DeleteObject(*f);*f=nullptr;}
     s.body=makeFont(px(theme::type.body.px),theme::type.body.weight);s.caption=makeFont(px(theme::type.caption.px),theme::type.caption.weight);
     s.strong=makeFont(px(theme::type.strong.px),theme::type.strong.weight);s.heading=makeFont(px(theme::type.heading.px),theme::type.heading.weight);
     s.title=makeFont(px(theme::type.title.px),theme::type.title.weight);
+    s.icon=CreateFontW(-px(30),0,0,0,400,FALSE,FALSE,FALSE,DEFAULT_CHARSET,0,0,ANTIALIASED_QUALITY,DEFAULT_PITCH,L"Segoe MDL2 Assets");
 }
-inline HFONT fontOf(Kind k){auto& s=state();switch(k){case Kind::Heading:return s.heading;case Kind::Caption:case Kind::Help:return s.caption;default:return s.body;}}
+inline HFONT fontOf(Kind k){auto& s=state();switch(k){case Kind::Heading:return s.heading;case Kind::Title:return s.title;case Kind::Caption:case Kind::Help:return s.caption;default:return s.body;}}
 
 // ---- Anti-aliased shapes over a DC.
 struct Gfx {
@@ -218,6 +220,7 @@ inline void skin(HWND h) {
     if(set)set(h,L"DarkMode_Explorer",nullptr);
 }
 inline void role(HWND h,Role r){state().roles[h]=r;}
+inline void card(HWND h,wchar_t icon,const std::wstring& sub,const std::wstring& tag=L""){auto& c=state().cards[h];if(c.icon==icon&&c.sub==sub&&c.tag==tag)return;c={sub,tag,icon};InvalidateRect(h,nullptr,FALSE);}
 inline void hint(HWND h,const std::wstring& s){state().hints[h]=s;InvalidateRect(h,nullptr,FALSE);}
 inline void kind(HWND h,Kind k){auto& s=state();s.kinds[h]=k;SendMessageW(h,WM_SETFONT,reinterpret_cast<WPARAM>(fontOf(k)),TRUE);}
 inline void tone(HWND h,theme::Tone t){auto& s=state();auto it=s.tones.find(h);if(it!=s.tones.end()&&it->second==t)return;s.tones[h]=t;InvalidateRect(h,nullptr,TRUE);}
@@ -281,7 +284,26 @@ inline LRESULT drawButton(NMCUSTOMDRAW* nm) {
     int inset=px(2),radius=px(theme::sizes.radius);
     Gfx g(dc);
     auto ring=[&](Rgb c){RECT r=all;g.round(r,radius+px(1),nullptr,&c,px(theme::sizes.focusRing));};
-    if(isRadio&&role_==Role::Tile) {
+    if(role_==Role::Card) {
+        const State::CardText none;auto it=state().cards.find(h);const auto& c=it==state().cards.end()?none:it->second;
+        RECT face=deflate(all,inset);const bool lit=enabled&&(hot||pressed||focus);
+        Rgb fillc=!enabled?p.bg:checked?p.selection:pressed?p.pressed:hot?p.hover:p.card,line=checked||lit||!c.tag.empty()?p.accent:p.rule;
+        g.round(face,px(theme::sizes.radius+4),&fillc,&line,checked?px(2):px(1));
+        const Rgb name=!enabled?p.disabledInk:checked?p.selectionInk:p.ink,quiet=!enabled?p.disabledInk:checked?p.selectionInk:p.dim;
+        const int pad=px(20);RECT r=face;InflateRect(&r,-pad,-px(14));
+        const bool tall=c.icon&&hgt>=px(130);
+        if(c.icon){RECT i=r;if(tall)i.bottom=i.top+px(36);else i.right=i.left+px(36);drawText(dc,i,std::wstring(1,c.icon),state().icon,enabled?p.accent:p.disabledInk,DT_LEFT|DT_SINGLELINE|DT_NOPREFIX);}
+        if(!c.tag.empty()){RECT t=r;t.bottom=t.top+px(18);drawText(dc,t,c.tag,state().caption,p.accent,DT_RIGHT|DT_SINGLELINE|DT_NOPREFIX);}
+        if(tall)r.top+=px(36)+px(14);else if(c.icon)r.left+=px(36)+px(18);
+        const int nameH=px(26),subH=c.sub.empty()?0:std::min(textHeight(c.sub,width(r),state().body),height(r)-nameH);
+        if(!tall)r.top+=std::max(0,(height(r)-nameH-subH)/2);
+        RECT n=r;n.bottom=n.top+nameH;drawText(dc,n,text,state().heading,name,DT_LEFT|DT_SINGLELINE|DT_END_ELLIPSIS|DT_NOPREFIX);
+        RECT s=r;s.top=n.bottom;s.bottom=s.top+subH;if(subH>0)drawText(dc,s,c.sub,state().body,quiet,DT_LEFT|DT_WORDBREAK|DT_NOPREFIX);
+        if(focus)ring(p.accent);
+    } else if(role_==Role::Quiet) {
+        RECT t=all;drawText(dc,t,text,state().body,!enabled?p.disabledInk:hot||pressed?p.ink:p.accent,DT_LEFT|DT_SINGLELINE|DT_NOPREFIX);
+        if(focus)ring(p.accent);
+    } else if(isRadio&&role_==Role::Tile) {
         RECT face=deflate(all,inset);
         Rgb fillc=checked?p.selection:pressed?p.pressed:hot?p.hover:p.card;Rgb line=checked?p.accent:p.rule;
         if(!enabled){fillc=p.bg;line=p.rule;}

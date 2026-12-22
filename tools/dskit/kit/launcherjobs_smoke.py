@@ -119,11 +119,11 @@ def control_ids(source):
 
 
 def tab_names(source):
-    """The tabs in order: the list buildControls inserts into the tab control."""
-    m = re.search(r'for\(auto name:\{((?:L"[^"]*",?)+)\}\)\{TCITEMW', source)
-    if not m:
+    """The launcher's tabs, in order (main.cpp TabNames); Jobs is one of the tiles under More."""
+    found = re.search(r'TabNames\[\]=\{([^}]*)\}', source)
+    if not found:
         raise ValueError('launcher/main.cpp: no tab list')
-    return re.findall(r'L"([^"]*)"', m.group(1))
+    return re.findall(r'L"([^"]*)"', found.group(1))
 
 
 def ini_get(text, section, key):
@@ -376,13 +376,13 @@ def main():
         # Play: host the group from this window (the tab's server is the one this window last hosted or joined).
         before = mods[0].stat().st_mtime_ns
         label = texts(snap(texts=[ID['Primary']]), 'Primary')['Primary']
-        pressed = press('Primary')
+        press('Host'); pressed = press('Primary')   # the first screen, then the step
         s = seen(lambda s: 'Configuration prepared' in (texts(s, 'Status')['Status'] or '') or s.get('boxes'), 45, texts=[ID['Status']])
         step('group_hosted_in_window', 'Configuration prepared' in (texts(s, 'Status')['Status'] or '') and not s.get('boxes'),
              button=label, pressed=pressed, status=texts(s, 'Status')['Status'], boxes=boxes(s), config_written=mods[0].stat().st_mtime_ns != before)
         clear_boxes('host')
         # The Jobs tab: its list is read from the server when the tab opens.
-        moved = ui('tab', pid=state['pid'], index=TAB)
+        moved = ui('tab', pid=state['pid'], index=TAB); time.sleep(1); press('SubJobs')
         s = seen(lambda s: s.get('tab') == TAB, 20)
         step('jobs_tab_open', s.get('tab') == TAB, asked=moved, tab=s.get('tab'), tabs=s.get('tabs'))
         jobs_view = dict(texts=[ID[n] for n in ('JNote', 'JDetails', 'JQueued')], lists=[ID['JList']], combos=[ID['JMode'], ID['JFilter'], ID['JSort']],
@@ -495,11 +495,11 @@ def main():
     try:
         source = (W / 'launcher/main.cpp').read_text(errors='replace')
         ID, tabs = control_ids(source), tab_names(source)
-        needed = ('Primary', 'Status', 'JList', 'JSort', 'JFilter', 'JRefresh', 'JDetails', 'JPaste', 'JImport', 'JCopy', 'JLike', 'JUnlike', 'JMode',
+        needed = ('Host', 'SubJobs', 'Primary', 'Status', 'JList', 'JSort', 'JFilter', 'JRefresh', 'JDetails', 'JPaste', 'JImport', 'JCopy', 'JLike', 'JUnlike', 'JMode',
                   'JQueue', 'JNote', 'JQueued')
         report['launcher_source'] = dict(tabs=tabs, missing=[n for n in needed if n not in ID])
-        live.require('launcher_has_jobs_tab', LAUNCHER.is_file() and 'Jobs' in tabs and all(n in ID for n in needed))
-        TAB = tabs.index('Jobs')
+        live.require('launcher_has_jobs_tab', LAUNCHER.is_file() and 'More' in tabs and all(n in ID for n in needed))
+        TAB = tabs.index('More')
         live.savebase(('ep3-28h',))
         # s0's launcher.ini: a group key the window hosts with, and no queue left from before.
         text = ini_before[0].decode('utf-8', 'replace') if ini_before[0] is not None else ''

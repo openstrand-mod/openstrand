@@ -23,12 +23,16 @@ For saves and test saves, see [test-saves.md](test-saves.md). For proximity voic
 ## First launch and keyboard controls
 
 1. Start **OpenStrand** from the desktop shortcut or `openstrand.exe`.
-2. In **Play**, set your player name (1–32 printable ASCII characters). Use a nickname; it appears over your character.
+2. **Play** asks what you want to do: **Host a game**, **Join a friend**, **Play solo** or **Public servers**. Set your player name there
+   first (1–32 printable ASCII characters). Use a nickname; it appears over your character.
 3. In **Settings**, confirm the copy of DEATH STRANDING DIRECTOR'S CUT you play is selected (Steam, Epic Games Store or Xbox app). The game and co-op data
    folders may have any name, including letters outside English (a Windows user name like `José` or `Müller`, a
    library in `D:\Spiele\Ä`).
 
-Keyboard shortcuts in the launcher: **Enter** confirms the focused button, **Esc** returns to **Play**, and **F1** opens the quick guide.
+Each choice opens a step with only what it needs; **Back** returns to the first screen. There are four tabs: **Play**, **Saves**, **Settings**
+(**Game and launcher**, **Group settings**) and **More** (**About and help**, **Challenges**, **Jobs**).
+
+Keyboard shortcuts in the launcher: **Enter** confirms the focused button, **Esc** returns to the first screen, and **F1** opens the quick guide.
 
 ## Using a controller
 
@@ -39,9 +43,9 @@ reads the pad only while its own window is in front.
 |---|---|
 | D-pad or left stick | Moves the focus (a frame shows where it is); on a list, changes the selection; on a drop-down, Left and Right change the value |
 | **A** | Presses the focused button or box; opens a drop-down; opens the on-screen keyboard on a text field |
-| **B** | Back to **Play**; closes a popup or message box; **Play** itself is left alone |
+| **B** | Back to the first screen of **Play**; closes a popup or message box |
 | **LB**, **RB** | Previous and next page |
-| **Start** | Goes to **Play**; on **Play**, presses the main button (Host, Join or Play solo) |
+| **Start** | Goes to **Play**; there it opens your last choice, and in its step presses the main button |
 
 On **Public servers** every control works with the pad: the address (on-screen keyboard), **Refresh**, the region
 drop-down, the quick join button, the list (Up and Down move through the rows, **A** joins the selected server) and
@@ -60,7 +64,7 @@ no lobby or Ready step.
 
 1. In **Play**, choose **Join a friend**.
 2. Paste the `DSG-...` group invite (a code, a web join link or an `openstrand://` link; a copied invite is
-   offered from the clipboard) and choose **Join group**.
+   offered from the clipboard) and choose **Join**.
 3. Review the server's rules and your existing items there, then set your two choices for this server:
    - **Share what I build here:** **Yes** (shared under the server's rules), **No** (kept as your personal archive on
      that server) or **Ask me** (waits until you offer it).
@@ -150,7 +154,7 @@ Structures brought in across an OpenStrand link from another server are not list
 
    Copy the `DSG-...` group invite shown there for your players. Delete the `group_secret` line in `launcher.ini` if you
    want to generate a new invite key.
-3. Choose **Host the shared story and play** or **Host and play**. The launcher starts `openstrand-server.exe` on port 49100 (by default, TCP and UDP)
+3. Choose **Start the shared story** or **Start the game**. The launcher starts `openstrand-server.exe` on port 49100 (by default, TCP and UDP)
    and launches your game. Allow `openstrand-server.exe` through Windows Firewall when Windows prompts. The server stops
    automatically 6 hours after the last player leaves.
 

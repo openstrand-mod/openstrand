@@ -19,6 +19,7 @@ struct StyleText {
     const char* who;                   // who it is for, one line
     std::vector<const char*> means;    // what happens, one sentence each
     const char* watch;                 // what it costs, one or two sentences
+    const char* brief;                 // the tile's own line
 };
 const std::vector<StyleText>& styles();        // the three to choose from, the recommended one first
 const StyleText& text(Style);                  // not Custom
