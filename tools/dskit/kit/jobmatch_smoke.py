@@ -12,6 +12,7 @@ online    the server's part: a hostile match published by s0 and fetched by both
           results and its ladder says one win for s0 and none for s1.
 find      the job finder: s0 finds the match and is taken to its start, s1 is asked by name and joins with one key, both play.
 events    the server invites both to its job by itself (rule job_events), and both come.
+chain     a convoy: a second group waits until the first is beaten (by s0) and somebody was in the area (s1), and comes 10 s later, once in each game.
 publish   a match built from the air and published there, as a player without the debug menu does it.
 starters  the jobs of a new server (STARTERS: their folder): put on the real ground, started, nothing refused.
 teams     three copies, two sides: a mate's points count for both, two mates in the zone score once, the other side stops them,
@@ -52,6 +53,10 @@ JOBS = {
 
 ACCOUNTS = ('hostsam', 'visitsam', 'thirdsam')
 JOBS['teams'] = job('Smoke team match', modes=['race'], areas=JOBS['match']['areas'], stages=[dict(id='s1', objectives=[dict(points=dict(to=60, seconds=600, teams=2, back=6))])])
+JOBS['chain'] = job('Smoke chain', checkpoints=[dict(id='c1', name='End', at=at(0, 200), radius=10)], areas=[dict(id='z1', circle=dict(at=at(0, 65), radius=10))],
+                    objects=[dict(id='o1', asset='mule', count=2, at=at(20, -25), options=dict(aware='calm', formation='line')), dict(id='o2', asset='mule', count=3, at=at(-25, 25), spread=5, options=dict(aware='calm', formation='line', wait=10))],
+                    triggers=[dict(id='t1', when=dict(near=200), do=[dict(place=['o1'])]), dict(id='t2', when=dict(enter='z1'), also=[dict(cleared='t1')], do=[dict(place=['o2'])])],
+                    stages=[dict(id='s1', objectives=[dict(reach=['c1'], order=True, by='any')])])
 JOBS['online'] = job('Smoke online match', modes=['hostile', 'race'], pvp=dict(actions=['shove'], friendly_fire=False), areas=JOBS['match']['areas'],
                      stages=[dict(id='s1', objectives=[dict(points=dict(to=50, seconds=600))])])
 
@@ -230,6 +235,20 @@ def events():
     for s in (0, 1): ds(s, 'cmd', 'puppet.job', 'unload')
 
 
+def chain():
+    m = begin('chain', 'coop'); calls = lambda s: re.findall(r'^JOB action spawn .*spawn mule (\d) .* tag (\d+)', log(s)[m[s]:], re.M); ready = lambda s: len(re.findall(r'^SPAWNREG group \d+ mule ready in', log(s)[m[s]:], re.M))
+    live.require('first_in_both', bool(until(lambda: all(ready(s) == 1 for s in (0, 1)), 60))); time.sleep(4); live.pictures('first')
+    ds(0, 'cmd', 'puppet.cargo', 'killgroup', 'tag', calls(0)[0][1])
+    live.require('beaten_in_both', both(r'^JOB Trap cleared', 45, m)); time.sleep(8)
+    check('beaten_alone_calls_nobody', all(len(calls(s)) == 1 for s in (0, 1)))
+    goto(1, 0, 65)   # the other one, who did not beat them
+    t0 = until(lambda: all(len(calls(s)) == 2 for s in (0, 1)) and time.time(), 30); live.require('second_called_in_both', bool(t0)); early = [ready(s) for s in (0, 1)]
+    done = until(lambda: all(ready(s) == 2 for s in (0, 1)) and time.time(), 30); report['chain_wait_s'] = round(done - t0, 1) if done else None; report['chain_early'] = early
+    check('second_comes_later_in_both', bool(done) and early == [1, 1] and 6 <= done - t0 <= 14); time.sleep(12); live.pictures('second')
+    check('once_in_each', all(len(calls(s)) == 2 and ready(s) == 2 for s in (0, 1))); report['chain_calls'] = [calls(s) for s in (0, 1)]
+    for s in (0, 1): ds(s, 'cmd', 'puppet.job', 'abandon')
+
+
 def publish():
     """As a player on the main server: a match built from the air, P, its name, published; the other one finds it, the link is copied, and it is saved."""
     until(lambda: all('JOBS server policy' in log(s) for s in (0, 1)), 40, 2); goto(0, 0, 0); time.sleep(8); m = [len(log(s)) for s in (0, 1)]
@@ -319,7 +338,7 @@ try:
     live.setup(configure, (*on('hostile=on', 'online', 'find', 'publish', 'events'), *on('open_play=on', 'find', 'publish', 'events'), *on('job_events=2', 'events')), before_launch=write_jobs)
     for slot in ALL: ds(slot, 'cmd', 'puppet.ride', 'on')
     time.sleep(3)
-    for part in PARTS: dict(match=match, delivery=delivery, online=online, teams=teams, find=find, starters=starters, events=events, publish=publish)[part]()
+    for part in PARTS: dict(match=match, delivery=delivery, online=online, teams=teams, find=find, starters=starters, events=events, publish=publish, chain=chain)[part]()
     check('alive', live.alive())
 except (Exception, SystemExit, KeyboardInterrupt):
     live.ok = False
