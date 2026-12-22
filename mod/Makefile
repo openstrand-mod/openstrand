@@ -2745,6 +2745,8 @@ BOSSMIRROR_HOOK_MUTANTS = BOSSMIRROR_HOOK_XBOX_BYTES APPLIER_NO_SCALE APPLIER_SC
 build/bossmirror-hook-test: $(BOSSMIRROR_HOOK_SRC) xboxpins_test.h fakexbox.h bossmirror_hook.h bossmirror_glue.h bossmirror.h bossmirror_rules.h boss_layout.h damageapply.h storyboss.h codepins.h ../common/test_support.h | build
 	$(CXX) $(FLAGS) $(BOSSMIRROR_HOOK_SRC) -o $@
 BOSSMIRROR_HOOK_MUTANTS += FINISH_CATCHER_IDENTITY TITAN_NULL_CONTEXT TITAN_UNSET_PART APPLIER_FINISH APPLIER_CAPTURE_KIND
+BOSSMIRROR_HOOK_MUTANTS += APPLIER_RETRY APPLIER_LATE APPLIER_STALE APPLIER_MERGE APPLIER_UNBOUNDED
+BOSSMIRROR_HOOK_MUTANTS += APPLIER_ROLE APPLIER_LETHAL APPLIER_STAMP
 bossmirror-hook-test: build/bossmirror-hook-test
 	./build/bossmirror-hook-test
 	python3 -B mutants.py --sources "$(BOSSMIRROR_HOOK_SRC)" --prefix build/mutant-bossmirror-hook- $(BOSSMIRROR_HOOK_MUTANTS) && echo KILLED $(words $(BOSSMIRROR_HOOK_MUTANTS)) boss mirror hook mutants

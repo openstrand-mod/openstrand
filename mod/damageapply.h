@@ -29,16 +29,18 @@ struct Request {
     uint32_t part=0xffffffffu;
     double point[3]={};                    // world, game axes
     float normal[3]={0,0,1},impulse[3]={};
+    bool trackArrival=false;          // read back the serial and check for Cliff queue merging
     bool noOwner=false;                    // no owner: a blast's damage does not fall off from its owner's place
     uint32_t serialPrefix=SerialPrefix;    // top byte stamped on ParamSerial (default boss 0x5B; MULE uses 0x5C)
 };
 // Refused before anything is called: an attack no hit carries, an amount that is no damage.
 bool requestOk(const Request&);
-enum class Step : uint8_t { Ready, NoContext, NotContext, NoAttack, NoReceiver, Delivered };
+enum class Step : uint8_t { Ready, NoContext, NotContext, NoAttack, NoReceiver, Delivered, NoSerial };
 const char* text(Step);
 struct Result {
     bool delivered=false;
     Step step=Step::Ready;
+    bool mayMerge=true; // Cliff combines resource bit 22 hits under one serial. Unknown is unsafe to retry.
     uint32_t serial=0;
 };
 // The game's calls and memory the apply needs (the native ones check their pins; a test gives fakes).

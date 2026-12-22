@@ -577,8 +577,7 @@ namespace mod_runtime {
                         const bool asFinish=finish&&k==mod::bossmirror::Kind::Higgs;
                         if(finish&&!asFinish)row+="refused: the kind-6 finish is Higgs's phase-2 finish only";
                         else{
-                            const bool ok=asFinish?g->strikeFinish(l.parts[0].humanEntity,mod::bossmirror::profile(k).testAttack,float(std::min<uint32_t>(*v,500)))
-                                                  :g->strike(l.parts[0].humanEntity,mod::bossmirror::profile(k).testAttack,float(std::min<uint32_t>(*v,500)));
+                            const bool ok=g->strikeHuman(l.parts[0],float(std::min<uint32_t>(*v,500)),asFinish);
                             row+=std::string(ok?"delivered ":"not delivered ")+std::to_string(std::min<uint32_t>(*v,500))+" to "+mod::storyboss::kindName(l.kind)
                                 +(asFinish?" as the phase-2 finish (kind 6)":"");
                         }

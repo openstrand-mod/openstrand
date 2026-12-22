@@ -8,6 +8,7 @@
 #include <cmath>
 #include <cstring>
 #include <mutex>
+#include <map>
 #include <stdexcept>
 namespace mod::bossmirror::hook {
 namespace {
@@ -19,8 +20,26 @@ std::atomic<bool> hooked{false};
 std::atomic<uint64_t> watched[2]{{0},{0}};
 std::atomic<uint64_t> scaledTarget[2]{{0},{0}};
 std::atomic<uint32_t> scaledBits[2]{{OneBits},{OneBits}};
-std::atomic<uint64_t> finishEntity{0};
-std::atomic<uint16_t> finishAttack{0};
+struct Sent { Kind kind; uint64_t target; bool finish,copy; Arrival state=Arrival::Waiting; };
+std::mutex sentLock;
+std::map<uint32_t,Sent> sent;
+bool accept(Kind kind,uint64_t target,bool copy,uint8_t* entry,bool& finish){
+    uint32_t serial=0;
+    std::memcpy(&serial,entry+(kind==Kind::Cliff?BossApplier::CliffSerial:BossApplier::HiggsSerial),4);
+    std::lock_guard<std::mutex> hold(sentLock);
+    auto it=sent.find(serial);
+    if(it==sent.end()||it->second.kind!=kind||it->second.target!=target)return true;
+    auto& hit=it->second;
+#ifndef MUTANT_APPLIER_LATE
+    if(hit.state!=Arrival::Waiting)return false;
+#ifndef MUTANT_APPLIER_ROLE
+    if(hit.copy!=copy)return false;
+#endif
+#endif
+    hit.state=Arrival::Arrived;
+    finish=hit.finish;
+    return true;
+}
 std::atomic<uint64_t> droppedCount{0};
 std::atomic<uint64_t> scaledCount{0};
 std::mutex lock;
@@ -83,13 +102,24 @@ void scale(Kind k,uint64_t target,float factor){
     scaledBits[i].store(floatBits(s),std::memory_order_release);
     scaledTarget[i].store(target,std::memory_order_release);
 }
-void finishNext(uint64_t entity,uint16_t attack){
-    finishAttack.store(attack,std::memory_order_release);
-    finishEntity.store(entity,std::memory_order_release);
+void worldChanged(){std::lock_guard<std::mutex> hold(sentLock);sent.clear();}
+void expect(uint32_t serial,Kind k,uint64_t target,bool finish,bool copy){
+    std::lock_guard<std::mutex> hold(sentLock);
+    sent[serial]={k,target,finish,copy};
 }
-void cancelFinish(){finishEntity.store(0,std::memory_order_release);finishAttack.store(0,std::memory_order_release);}
+Arrival receipt(uint32_t serial,bool close){
+    std::lock_guard<std::mutex> hold(sentLock);
+    auto it=sent.find(serial);
+    if(it==sent.end())return Arrival::Missing;
+    auto state=it->second.state;
+    if(state==Arrival::Arrived)sent.erase(it);
+    else if(close)state=it->second.state=Arrival::Missing;
+    return state;
+}
 Action dispatchCliff(uint64_t actualActor,bool watchedMatch,uint8_t* entry){
     if(!entry)return Action::Pass;
+    bool finish=false;
+    if(!accept(Kind::Cliff,actualActor,watchedMatch,entry,finish))return Action::Drop;
     if(watchedMatch){
 #ifndef MUTANT_APPLIER_SCALE_WATCHED
         Captured c;c.kind=Kind::Cliff;
@@ -126,24 +156,14 @@ Action dispatchCliff(uint64_t actualActor,bool watchedMatch,uint8_t* entry){
 }
 Action dispatchHiggs(uint64_t actualEntity,bool watchedMatch,uint8_t* entry){
     if(!entry)return Action::Pass;
-    // A pending finish for this entity: the next entry it queues is Higgs's kind-6 phase-2 finish (the game's player action
-    // sends it as a MsgDSHiggsTarryDamage entry; a relayed finish and the copy's own defeat arrive as a normal hit entry).
     bool finishMarked=false;
-    if(actualEntity){
-        const uint64_t want=finishEntity.load(std::memory_order_acquire);
-        if(want&&want==actualEntity){
-            finishEntity.store(0,std::memory_order_release);
-            uint16_t a=0;std::memcpy(&a,entry+BossApplier::HiggsAttack,2);
-            const uint16_t fa=finishAttack.load(std::memory_order_acquire);
+    if(!accept(Kind::Higgs,actualEntity,watchedMatch,entry,finishMarked))return Action::Drop;
 #ifndef MUTANT_APPLIER_FINISH
-            if(fa==0||a==fa){
-                const uint32_t k=BossApplier::HiggsKindSpecial;
-                std::memcpy(entry+BossApplier::HiggsKind,&k,4);
-                finishMarked=true;
-            }
-#endif
-        }
+    if(finishMarked){
+        const uint32_t k=BossApplier::HiggsKindSpecial;
+        std::memcpy(entry+BossApplier::HiggsKind,&k,4);
     }
+#endif
     if(watchedMatch){
 #ifndef MUTANT_APPLIER_SCALE_WATCHED
         Captured c;c.kind=Kind::Higgs;float d=0;uint16_t a=0;uint32_t k=0;
@@ -193,7 +213,7 @@ ApplierRead lastApplier(){std::lock_guard<std::mutex> l(readLock);return lastRea
 void resetState(){
     watched[0].store(0,std::memory_order_release);watched[1].store(0,std::memory_order_release);
     scale(Kind::Cliff,0,1.f);scale(Kind::Higgs,0,1.f);
-    cancelFinish();
+    worldChanged();
     droppedCount.store(0);scaledCount.store(0);
     {std::lock_guard<std::mutex> l(lock);captured.clear();}
     {std::lock_guard<std::mutex> l(readLock);lastRead=ApplierRead{};applierCalls=0;}
