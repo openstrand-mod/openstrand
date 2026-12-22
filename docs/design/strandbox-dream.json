@@ -148,10 +148,10 @@
   }
  ],
  "summary": {
-  "Live-proven": 104,
-  "Built not live": 62,
+  "Live-proven": 105,
+  "Built not live": 63,
   "Designed": 18,
-  "Not started": 20,
+  "Not started": 18,
   "Needs research": 28
  },
  "items": [
@@ -5881,7 +5881,7 @@
    "id": "SB-UI-003",
    "area": "Interface in the game",
    "behaviour": "Everything works from a controller alone: open, record, place, choose, type.",
-   "status": "Not started",
+   "status": "Live-proven",
    "evidence": "F6 and K are keyboard keys; the debug menu opens with both sticks",
    "value": 3,
    "size": "M",
@@ -6200,7 +6200,7 @@
    "id": "SB-UI-016",
    "area": "Interface in the game",
    "behaviour": "The F1 page and a first-use hint explain Strandbox's keys.",
-   "status": "Not started",
+   "status": "Built not live",
    "evidence": "",
    "value": 2,
    "size": "S",

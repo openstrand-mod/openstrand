@@ -827,8 +827,8 @@ after the setup before the reads), `asserts` and `cleanup`. Each assert names a 
 - [x] **SB-UI-002** Strandbox opens from the debug menu (F7).
   Live-proven (value 2, size S) | VERIFICATION.md#strandbox (live 2026-11-23) | Depends on: none | Accept: The menu's
   new-job row opens the editor. | Matrix: yes
-- [ ] **SB-UI-003** Everything works from a controller alone: open, record, place, choose, type.
-  Not started (value 3, size M) | F6 and K are keyboard keys; the debug menu opens with both sticks | Depends on:
+- [x] **SB-UI-003** Everything works from a controller alone: open, record, place, choose, type.
+  Live-proven (value 3, size M) | F6 and K are keyboard keys; the debug menu opens with both sticks | Depends on:
   SB-UI-001 | Accept: With pad lines only, a draft is opened, a checkpoint placed and the draft saved. | Matrix: yes
 - [x] **SB-UI-004** Pages, rows and number pickers with the arrows, Enter, Esc, PgUp and PgDn.
   Live-proven (value 3, size S) | VERIFICATION.md#strandbox (live 2026-11-23) | Depends on: none | Accept: Down then
@@ -869,7 +869,7 @@ after the setup before the reads), `asserts` and `cleanup`. Each assert names a 
   docs/reference/features/strandbox.md#building-from-the-air; live 2026-12-22 (one copy) | Depends on: SB-PLACE-004 |
   Accept: unknown until designed | Matrix: no
 - [ ] **SB-UI-016** The F1 page and a first-use hint explain Strandbox's keys.
-  Not started (value 2, size S) | none | Depends on: none | Accept: The F1 page lists F6 and K while Strandbox is on. |
+  Built not live (value 2, size S) | none | Depends on: none | Accept: The F1 page lists F6 and K while Strandbox is on. |
   Matrix: no
 - [ ] **SB-UI-017** A list page of every placed item, with a jump (teleport in test mode) to each.
   Not started (value 2, size M) | none | Depends on: SB-PLACE-017 | Accept: Jumping to item 3 puts the porter within 5 m
