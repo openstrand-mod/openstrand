@@ -6,6 +6,9 @@
 #include "scenejob.h"
 #include "cargokinds.h"
 #include "vehiclekinds.h"
+#include "skykinds.h"
+#include "environment.h"
+#include "weather.h"
 #include "own_strand.h"
 #include "mule_goal.h"
 #include "serverworld.h"
@@ -222,12 +225,16 @@ bool flycamAllowed(Runtime& r){return r.inWorldNow()&&!(r.cache.local.flags&(ds:
         if(!why.empty()||!flycamStart(flyResume,why)){strandboxSay("cannot leave Sam now: "+why);strandboxShow();return;}
         flyResume.reset();flyReturn=FlyReturn::No;flyEditing=true;flyBlood.reset();flyBloodAt=0;
         if(!flyHand){std::vector<mod::flyedit::Item> items{{"checkpoint","Checkpoint","The job"},{"finish","Delivery point","The job"},{"area","Area","The job"},{"message","Message","The job"},{"start","Start of the job","The job"}};
+            items.push_back({"capture","Capture zone","Compete"});
+            for(auto& x:std::initializer_list<std::pair<const char*,const char*>>{{"points","Points match"},{"race","Race"},{"hostile","Hostile race"},{"convoy","Play together"}})items.push_back({x.first,x.second,"Compete",true});
+            for(auto& c:mod::skykinds::Kinds)items.push_back({c.name,c.title,"Sky"});
+            for(auto& c:mod::skykinds::Hours)items.push_back({c.name,c.title,"Sky",true});
             for(auto& c:mod::cargokinds::Kinds)items.push_back({c.name,c.title,"Cargo"});
             for(auto& c:mod::vehiclekinds::Kinds)items.push_back({c.name,c.title,"Vehicles"});
             for(auto& b:mod::buildkinds::Kinds)items.push_back({b.name,b.title,"Structures"});
             for(size_t i=0;i<mod::assets::count();++i){const auto a=mod::assets::at(i);if(a.refused.empty()){const auto t=mod::assets::shown(a.name);items.push_back({a.name,t.title?t.title:a.name,t.shelf});}}
             items.push_back({"patrol","Patrol point","Enemies"});
-            static const std::vector<std::string> order{"The job","Cargo","Vehicles","Structures","Enemies","BTs","War machines","Bosses"};
+            static const std::vector<std::string> order{"The job","Compete","Cargo","Vehicles","Structures","Sky","Enemies","BTs","War machines","Bosses"};
             std::stable_sort(items.begin(),items.end(),[&](const auto& a,const auto& b){auto at=[&](const std::string& c){return std::find(order.begin(),order.end(),c)-order.begin();};return at(a.category)<at(b.category);});
             flyHand=std::make_unique<mod::flyedit::Hand>(std::move(items));flyHand->hold("checkpoint");}
         if(!flyLock.take&&sampler)flyLock=mod::dialog::nativeLock(*sampler,0x4d464c59);   // 'MFLY'
@@ -310,7 +317,7 @@ bool flycamAllowed(Runtime& r){return r.inWorldNow()&&!(r.cache.local.flags&(ds:
         if(a.found&&!flyAim.thing.empty()){const auto& t=s.find(flyAim.thing)->at;
             if(std::hypot(t.x-flyAim.from.x,t.y-flyAim.from.y,t.z-flyAim.from.z)>a.distance+15)flyAim.thing.clear();}
         mod::flyedit::Seen seen;seen.chosen=editor->selected().size();
-        if(seen.chosen)if(const auto* o=s.find(editor->selected().front())){seen.area=o->kind==mod::scene::Kind::Area||o->kind==mod::scene::Kind::Finish;seen.size=o->radius;seen.count=o->kind==mod::scene::Kind::Enemy?o->count:0;}
+        if(seen.chosen)if(const auto* o=s.find(editor->selected().front())){seen.area=o->kind==mod::scene::Kind::Area||o->kind==mod::scene::Kind::Weather||o->kind==mod::scene::Kind::Finish;seen.size=o->radius;seen.count=o->kind==mod::scene::Kind::Enemy?o->count:0;}
         // Between a place (an area, a checkpoint) and an enemy, whichever is chosen: what the link button would do.
         if(seen.chosen&&!flyAim.thing.empty()){using K=mod::scene::Kind;auto place=[](K x){return x==K::Area||x==K::Checkpoint;};
             const auto* a1=s.find(editor->selected().front());const auto* a2=s.find(flyAim.thing);
@@ -347,19 +354,19 @@ bool flycamAllowed(Runtime& r){return r.inWorldNow()&&!(r.cache.local.flags&(ds:
     void Runtime::flyDraw(){
         auto s=std::make_shared<mod::overlay::Scene>();
         auto at=[](const mod::flyedit::Point& p){return mod::overlay::Vec3{p.x,p.z,p.y};};   // y up to the game's z up
-        constexpr uint32_t Gold=0xff5ad2ff,White=0xffffffff,Blue=0xffffb450,Red=0xff5a5aff,Yellow=0xff40e0ff,Green=0xff7ae07a,Orange=0xff3ca0ff;
+        constexpr uint32_t Gold=0xff5ad2ff,White=0xffffffff,Blue=0xffffb450,Red=0xff5a5aff,Yellow=0xff40e0ff,Gold2=0xff20a0ff,Sky=0xffe0c080,Green=0xff7ae07a,Orange=0xff3ca0ff;
         const auto things=editor->things();const auto& chosen=editor->selected();
         mod::overlay::Line way;way.color=0x90ffffff;way.width=2;size_t n=0;
         for(auto& o:things){
             using K=mod::scene::Kind;const bool on=std::find(chosen.begin(),chosen.end(),o.id)!=chosen.end(),aimed=flyAim.thing==o.id;
-            uint32_t c=o.kind==K::Start?Green:o.kind==K::Checkpoint?White:o.kind==K::Area?Blue:o.kind==K::Structure?Orange:o.kind==K::Patrol?Orange:o.kind==K::Cargo||o.kind==K::Vehicle?Yellow:o.kind==K::Finish?Green:Red;if(on)c=Gold;
+            uint32_t c=o.kind==K::Start?Green:o.kind==K::Checkpoint?White:o.kind==K::Area?(o.asset=="capture"?Gold2:Blue):o.kind==K::Weather?Sky:o.kind==K::Structure?Orange:o.kind==K::Patrol?Orange:o.kind==K::Cargo||o.kind==K::Vehicle?Yellow:o.kind==K::Finish?Green:Red;if(on)c=Gold;
             const float w=on||aimed?4.f:2.f;const auto p=at(o.at);
             if(o.corners.empty())s->rings.push_back({p,std::max(1.5f,o.kind==K::Enemy?std::max(3.f,o.radius):o.radius),c,w});
             else{mod::overlay::Line l;l.color=c;l.width=w;l.closed=true;for(auto& k:o.corners)l.points.push_back({o.at.x+k[0],o.at.z+k[1],o.at.y});s->lines.push_back(l);}
-            const double tall=o.kind==K::Area?0:o.kind==K::Cargo||o.kind==K::Patrol?1.5:o.kind==K::Enemy?3:o.kind==K::Structure?4:6;
+            const double tall=o.kind==K::Area||o.kind==K::Weather?0:o.kind==K::Cargo||o.kind==K::Patrol?1.5:o.kind==K::Enemy?3:o.kind==K::Structure?4:6;
             if(o.kind==K::Structure||o.kind==K::Vehicle){const double r=o.yaw*3.14159265358979/180;const double m=std::max(3.f,o.radius)*1.3;s->lines.push_back({{p,{p[0]+m*std::sin(r),p[1]+m*std::cos(r),p[2]}},c,w,false});}   // which way it faces
             if(tall>0){mod::overlay::Line pole;pole.color=c;pole.width=w;pole.points={p,{p[0],p[1],p[2]+tall}};s->lines.push_back(pole);}
-            std::string name=o.kind==K::Start?"Start":o.kind==K::Finish?"Delivery point":o.kind==K::Vehicle?(o.name.empty()?std::string(mod::vehiclekinds::find(o.asset)->title):o.name):o.kind==K::Cargo?(o.name.empty()?std::string(mod::cargokinds::find(o.asset)->title):o.name):o.kind==K::Checkpoint?(o.name.empty()?"Checkpoint":o.name)+(++n?"":""):o.kind==K::Patrol?o.id.substr(o.id.find('.')+1):o.kind==K::Area?(mod::scenejob::messageOf(editor->draft(),o.id).empty()?"Area "+std::to_string(int(o.radius))+" m":"\""+mod::scenejob::messageOf(editor->draft(),o.id)+"\""):(o.name.empty()?(o.kind==K::Structure?std::string(mod::buildkinds::find(o.asset)->title):mod::assets::shown(o.asset).title?std::string(mod::assets::shown(o.asset).title):o.asset):o.name)+(o.count>1?" x"+std::to_string(o.count):"");
+            std::string name=o.kind==K::Start?"Start":o.kind==K::Finish?"Delivery point":o.kind==K::Vehicle?(o.name.empty()?std::string(mod::vehiclekinds::find(o.asset)->title):o.name):o.kind==K::Cargo?(o.name.empty()?std::string(mod::cargokinds::find(o.asset)->title):o.name):o.kind==K::Checkpoint?(o.name.empty()?"Checkpoint":o.name)+(++n?"":""):o.kind==K::Patrol?o.id.substr(o.id.find('.')+1):o.kind==K::Weather?std::string(mod::skykinds::find(o.asset)->title)+" "+std::to_string(int(o.radius))+" m":o.kind==K::Area&&o.asset=="capture"?std::string("Capture zone"):o.kind==K::Area?(mod::scenejob::messageOf(editor->draft(),o.id).empty()?"Area "+std::to_string(int(o.radius))+" m":"\""+mod::scenejob::messageOf(editor->draft(),o.id)+"\""):(o.name.empty()?(o.kind==K::Structure?std::string(mod::buildkinds::find(o.asset)->title):mod::assets::shown(o.asset).title?std::string(mod::assets::shown(o.asset).title):o.asset):o.name)+(o.count>1?" x"+std::to_string(o.count):"");
             s->labels.push_back({{p[0],p[1],p[2]+tall},name,c});
             if(o.kind==K::Start||o.kind==K::Checkpoint)way.points.push_back({p[0],p[1],p[2]+0.5});}
         if(way.points.size()>1)s->lines.push_back(way);
@@ -371,6 +378,11 @@ bool flycamAllowed(Runtime& r){return r.inWorldNow()&&!(r.cache.local.flags&(ds:
             r.points={p,q,{q[0]-ux*h-uy*h*0.5,q[1]-uy*h+ux*h*0.5,q[2]},q,{q[0]-ux*h+uy*h*0.5,q[1]-uy*h-ux*h*0.5,q[2]}};s->lines.push_back(r);}
         for(auto& l:editor->draft().paths){mod::overlay::Line r;r.color=Orange;r.closed=l.mode==mod::jobs::PathMode::Loop;for(auto& p:l.decoded)r.points.push_back(at(p));s->lines.push_back(r);}
         mod::flyedit::Seen seen;seen.chosen=chosen.size();for(auto& o:things)if(seen.chosen&&o.id==chosen.front()){seen.area=o.kind==mod::scene::Kind::Area||o.kind==mod::scene::Kind::Finish;seen.count=o.kind==mod::scene::Kind::Enemy?o.count:0;}
+        seen.words=editor->writing().most==mod::jobs::MessageMax?"message":seen.chosen?"name":"name the job";
+        {const auto& d=editor->draft();std::string rules=d.has(mod::jobs::Mode::Hostile)?"Hostile race":d.has(mod::jobs::Mode::Race)?"Race":"Played together";
+         if(const auto* p=mod::jobs::pointsOf(d))rules+="  |  first to "+std::to_string(p->cases)+" points";
+         if(d.hour)for(auto& h:mod::skykinds::Hours)if(h.hour==*d.hour)rules+=std::string("  |  ")+h.title;
+         s->rules=rules;}
         s->title=editor->draft().name;if(flyWriting){s->asks=flyAsks.what+"   (Enter keeps it, Esc leaves it)";s->typed=flyTyped;}
         if(flyReturn!=FlyReturn::No)s->action=flyReturn==FlyReturn::Play?"Going to the start of the job...":"Back to Sam...";
         else{const auto h=flyHand->hints(flyAim,seen,flyPadUsed);s->action=h.action;s->ready=h.ready;s->before=h.before;s->item=h.item;s->after=h.after;s->keys=h.keys;s->categories=h.categories;s->category=h.category;}
@@ -431,6 +443,35 @@ bool flycamAllowed(Runtime& r){return r.inWorldNow()&&!(r.cache.local.flags&(ds:
             const uint32_t id=constructRequest(w.type,t,{0x63d,0x63e});stageSet.made(w,id,now);
             note(("STAGE "+w.id+" type "+std::to_string(w.type)+" asked for as record "+std::to_string(id)+"\n").c_str());}
 #endif
+    }
+    // The weather and the hour of the draft (seen while it is made) or of the run under way, in this game only; the hour it was before
+    // comes back afterwards.
+    void Runtime::tickJobSky(uint64_t now){
+        if(now<jobSkyAt+250||!sampler)return;
+        jobSkyAt=now;
+        const mod::jobs::Job* job=nullptr;
+        if(editor&&editor->active())job=&editor->draft();
+        else if(jobGlue&&jobGlue->runner()){using S=mod::jobs::State;const auto st=jobGlue->runner()->state();if(st==S::Held||st==S::Running||st==S::Suspended)job=&jobGlue->runner()->job();}
+        const bool sky=job&&(job->hour||mod::jobs::weatherOf(*job));
+        if((!sky&&!jobHourWas)||(!inWorldNow()&&!flyEditing))return;
+        const auto anchor=anchorNow();if(!anchor.entity)return;
+        if(jobSkyPorter!=anchor.entity){jobSkyPorter=anchor.entity;jobHour.reset();jobHourWas.reset();jobSkyRenewed=0;}   // a load: its own hour again
+        try{
+            if(sky&&mod::jobs::weatherOf(*job)&&!jobWeather)jobWeather=mod::weather::nativeApi(*sampler);
+            if(job&&jobWeather){std::string key;for(auto& o:job->objects)if(!o.weather.empty())key+=o.weather+std::to_string(int(o.spawn.at.x))+","+std::to_string(int(o.spawn.at.z))+","+std::to_string(o.spawn.spread)+";";
+                if(!key.empty()&&(key!=jobSkyKey||now>=jobSkyRenewed+mod::skykinds::RenewMs)){
+                    if(key!=jobSkyKey)note(("JOBSKY "+key+"\n").c_str());
+                    jobSkyKey=key;jobSkyRenewed=now;unsigned slot=mod::skykinds::FirstSlot;
+                    for(auto& o:job->objects)if(const auto* k=mod::skykinds::find(o.weather))
+                        jobWeather->influence(k->rain?mod::weather::Mode::Rain:mod::weather::Mode::Clear,{o.spawn.at.x,o.spawn.at.z,o.spawn.at.y},float(o.spawn.spread),mod::skykinds::LifetimeS,slot++);}}
+            const std::optional<unsigned> want=job?job->hour:std::nullopt;
+            if(want!=jobHour){
+                if(!jobSetTime)jobSetTime=mod::environment::nativeSetTime(*sampler);
+                const auto o=mod::environment::Reader(*sampler).read(anchor.pose.position);if(!o.available)return;
+                if(want){if(!jobHourWas)jobHourWas=o.hour;jobSetTime(float(*want),2);note(("JOBSKY hour "+std::to_string(*want)+" (it was "+std::to_string(o.hour)+")\n").c_str());}
+                else if(jobHourWas){jobSetTime(*jobHourWas,2);note(("JOBSKY hour back to "+std::to_string(*jobHourWas)+"\n").c_str());jobHourWas.reset();}
+                jobHour=want;}
+        }catch(const std::exception& e){if(!jobSkyNoted){jobSkyNoted=true;note((std::string("JOBSKY unavailable: ")+e.what()+"\n").c_str());}}
     }
     // The loaded run's own cargo: made at its places once the run is under way (the convoy's host makes it, the others see it as
     // any case set down), followed, and taken away when the run is over. What Runner is told: jobCargo.

@@ -30,7 +30,7 @@ struct Buttons {      // held now
 enum class Link : uint8_t { No, On, Off };   // what the copy button does on the thing pointed at: nothing of this, the enemy comes when someone gets to the place, no more
 struct Aim { bool found=false;Point at,from;std::string thing;Link link=Link::No; };   // thing: the id of what is pointed at, "" none
 struct Seen { size_t chosen=0;unsigned count=0;float size=0;bool area=false;std::string words="name"; };   // words: what N writes   // what is chosen now: how many things, the first one's count and size
-struct Item { std::string id,name,category; };                                  // what `put` takes, and its name for the player
+struct Item { std::string id,name,category;bool setting=false; };                                  // what `put` takes, and its name for the player
 enum class Leave : uint8_t { No, ToSam, Play };
 struct Out { std::vector<std::string> lines;Leave leave=Leave::No;std::string say;bool write=false; };
 constexpr double DragMetres=0.5,TurnDegrees=15;

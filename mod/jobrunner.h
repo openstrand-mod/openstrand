@@ -244,7 +244,7 @@ private:
     OrderWatch order_;std::string orderTold_="-";
     // Hostile mode and a race's places.
     void hostileSignal(const SignalIn&,uint64_t now);
-    void standing(uint64_t source,jobs::EventKind,uint16_t seq,uint64_t now);
+    void standing(uint64_t source,jobs::EventKind,uint16_t seq,uint16_t arg,uint64_t now);
     void mine(const jobs::TeamEvent&);
     hostile::Facts hostileFacts() const;
     hostile::Gate hostileGate_;std::vector<Hit> hits_;std::map<uint32_t,std::pair<uint64_t,bool>> shovesOut_;   // serial -> the runner shoved

@@ -71,14 +71,16 @@ std::vector<scene::Object> objects(const jobs::Job& j){
     if(j.finish)add(Kind::Finish,"finish",j.finish->at,j.finish->radius,"");
     for(auto& c:j.checkpoints)add(Kind::Checkpoint,c.id,c.at,c.radius,c.name);
     for(auto& a:j.areas){
-        if(a.circle){add(Kind::Area,a.id,a.at,a.radius,"");continue;}
+        if(a.circle){auto& o=add(Kind::Area,a.id,a.at,a.radius,"");if(a.capture)o.asset="capture";continue;}
         double x=0,z=0;for(auto& k:a.corners){x+=k[0];z+=k[1];}
         x/=double(a.corners.size());z/=double(a.corners.size());
         auto& o=add(Kind::Area,a.id,{x,a.band?(a.low+a.high)/2:j.start.at.y,z},0,"");
         for(auto& k:a.corners)o.corners.push_back({k[0]-x,k[1]-z});
+        if(a.capture)o.asset="capture";
         if(a.band){o.band=true;o.low=a.low-o.at.y;o.high=a.high-o.at.y;}}
     for(auto& e:j.objects){if(!e.structure.empty()){auto& b=add(Kind::Structure,e.id,e.spawn.at,0,e.name);b.asset=e.structure;b.group=e.group;b.yaw=float(e.yaw);b.radius=buildkinds::find(e.structure)->radius;continue;}
         if(!e.vehicle.empty()){auto& b=add(Kind::Vehicle,e.id,e.spawn.at,0,e.name);b.asset=e.vehicle;b.group=e.group;b.yaw=float(e.yaw);b.radius=vehiclekinds::find(e.vehicle)->radius;continue;}
+        if(!e.weather.empty()){auto& b=add(Kind::Weather,e.id,e.spawn.at,e.spawn.spread,e.name);b.asset=e.weather;b.group=e.group;continue;}
         if(!e.cargo.empty()){auto& b=add(Kind::Cargo,e.id,e.spawn.at,1,e.name);b.asset=e.cargo;b.group=e.group;continue;}
         auto& o=add(Kind::Enemy,e.id,e.spawn.at,e.spawn.spread,e.name);
         o.asset=e.spawn.spawn;o.count=e.spawn.count;o.group=e.group;o.behaviour=spawnkinds::behaviourName(e.spawn.behaviour);
@@ -165,11 +167,13 @@ jobs::Job compose(const jobs::Job& given,const std::vector<scene::Object>& l,std
         case Kind::Area:{jobs::Area a;a.id=o.id;a.at=o.at;a.circle=o.corners.empty();if(a.circle)a.radius=whole(o.radius,2,jobs::CircleMax);
             for(auto& k:o.corners)a.corners.push_back({o.at.x+k[0],o.at.z+k[1]});
             if(o.band){a.band=true;a.low=o.at.y+o.low;a.high=o.at.y+o.high;}
-            j.areas.push_back(a);break;}
+            a.capture=o.asset=="capture";j.areas.push_back(a);break;}
         case Kind::Structure:{if(!buildkinds::find(o.asset))break;
             jobs::Object e;e.id=o.id;e.name=o.name;e.group=o.group;e.structure=o.asset;e.spawn.at=o.at;e.yaw=unsigned(std::lround(o.yaw))%360;j.objects.push_back(e);break;}
         case Kind::Vehicle:{if(!vehiclekinds::find(o.asset))break;
             jobs::Object e;e.id=o.id;e.name=o.name;e.group=o.group;e.vehicle=o.asset;e.spawn.at=o.at;e.yaw=unsigned(std::lround(o.yaw))%360;j.objects.push_back(e);break;}
+        case Kind::Weather:{if(!skykinds::find(o.asset))break;
+            jobs::Object e;e.id=o.id;e.name=o.name;e.group=o.group;e.weather=o.asset;e.spawn.at=o.at;e.spawn.spread=whole(o.radius,skykinds::RadiusMin,skykinds::RadiusMax);j.objects.push_back(e);break;}
         case Kind::Cargo:{if(!cargokinds::find(o.asset))break;
             jobs::Object e;e.id=o.id;e.name=o.name;e.group=o.group;e.cargo=o.asset;e.spawn.at=o.at;j.objects.push_back(e);break;}
         case Kind::Enemy:{const auto* k=spawnkinds::find(o.asset);if(!k)break;

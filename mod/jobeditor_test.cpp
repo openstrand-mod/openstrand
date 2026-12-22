@@ -539,6 +539,13 @@ int main(){
       assert(go("put message 100 10 0"));const auto a=d.draft().areas[0].id;assert(d.writing().most==jobs::MessageMax&&go("write Turn back now")&&d.valid()&&scenejob::messageOf(d.draft(),a)=="Turn back now"&&d.writing().text=="Turn back now");
       assert(go("write Too late")&&scenejob::messageOf(d.draft(),a)=="Too late"&&go("write")&&scenejob::messageOf(d.draft(),a).empty()&&d.valid());
       assert(go("sel none")&&go("write Long way home")&&d.draft().name=="Long way home"&&!go("write"));}
+     // A match made from the air: zones to hold, weather, the hour, the rules. Points come back out of the document as they went in.
+     {jobeditor::Editor d;d.apply("new",at(0,0),1);auto go=[&](const std::string& l){return d.apply(l,at(0,0)).ok;};
+      assert(go("put capture 50 10 0")&&d.valid()&&d.draft().areas[0].capture&&jobs::pointsOf(d.draft())->cases==100&&d.draft().modes.front()==jobs::Mode::Race);
+      assert(go("put points")&&jobs::pointsOf(d.draft())->cases==250&&go("put timefall 50 10 0")&&go("size 200")&&d.draft().objects[0].spawn.spread==200&&go("put night")&&*d.draft().hour==0&&go("put hostile")&&d.draft().modes.front()==jobs::Mode::Hostile&&d.valid());
+      std::string why;jobeditor::Editor y;assert(y.load(d.document(),&why)&&y.things()==d.things()&&jobs::pointsOf(y.draft())->cases==250&&*y.draft().hour==0);
+      assert(go("put night")&&!d.draft().hour&&go("undo")&&d.draft().hour&&go("put checkpoint 80 10 0")&&d.draft().stages[0].objectives.size()==1);
+      assert(go("sel a1")&&go("del")&&d.valid()&&go("put points")&&go("put points")&&go("put points")&&!jobs::pointsOf(d.draft())&&d.valid());}
      // The only checkpoint gone: nothing to do yet, said, not a broken job.
      while(!x.draft().checkpoints.empty())assert(ok("sel "+x.draft().checkpoints[0].id)&&ok("del"));assert(!x.valid()&&ok("undo")&&x.valid());
      {std::string why;auto j=jobs::parse(x.document(),&why);assert(j);jobeditor::Editor y;assert(y.load(x.document(),&why)&&y.things()==x.things());}}

@@ -364,6 +364,9 @@ void Editor::changed(){
         // Cargo and a delivery point: bring it all there.
         if(const unsigned n=jobs::ownCargo(draft_);n&&draft_.finish){jobs::Objective o;o.kind=jobs::ObjectiveKind::Deliver;o.cases=std::min(n,jobs::CasesMax);o.to="finish";
             if(s.objectives.size()<jobs::ObjectivesMax)s.objectives.push_back(o);}
+        // A points match is only about the points; a capture zone makes one of any job.
+        const auto* was=jobs::pointsOf(draft_);bool zones=false;for(auto& a:draft_.areas)zones|=a.capture;
+        if(was||zones){jobs::Objective o;if(was)o=*was;else{o.kind=jobs::ObjectiveKind::Points;o.cases=100;o.seconds=600;}s.objectives={o};}
         draft_.stages={s};}
     // What the menus change is a trigger's action: its object follows (jobs::adopt). An object no trigger places any more
     // because this change deleted what placed it goes with it; one that was already placed by nothing stays.
@@ -765,6 +768,7 @@ std::vector<scene::Object> Editor::things() const {
 Writing Editor::writing() const {
     if(!selected_.empty())for(auto& o:things())if(o.id==selected_.front()){using K=scene::Kind;
         if(o.kind==K::Area)return {"Message for whoever enters here",scenejob::messageOf(draft_,o.id),jobs::MessageMax};
+        if(o.kind==K::Weather)return {"Name",o.name,jobs::NameMax};
         if(o.kind!=K::Start&&o.kind!=K::Finish&&o.kind!=K::Patrol)return {"Name",o.name,jobs::NameMax};}
     return {"Name of the job",draft_.name,jobs::NameMax};
 }
@@ -798,6 +802,21 @@ std::optional<Result> Editor::sceneEdit(const std::vector<std::string>& w){
         else{for(auto& c:j.checkpoints)if(c.id==keep.front())c.name=t;for(auto& o:j.objects)if(o.id==keep.front())o.name=t;}
         if(j.triggers.size()>jobs::TriggersMax)return refuse("this job is full");
         remember();draft_=j;changed();selected_=keep;return done(job?"the job is named "+t:t.empty()?"no text":message?"message: "+t:"named "+t);}
+    if(v=="put"&&w.size()>1){   // what is set for the whole job: where it is put does not matter
+        const std::string& k=w[1];const auto keep=selected_;using M=jobs::Mode;auto set=[&](const std::string& line){changed();selected_=keep;return done(line);};
+        if(k=="convoy"){remember();draft_.modes={M::Coop};return set("played together, as a convoy");}
+        if(k=="race"){remember();draft_.modes={M::Race,M::Coop};return set("a race: everyone for himself");}
+        if(k=="hostile"){remember();draft_.modes={M::Hostile,M::Race};draft_.pvp=jobs::HostileRules{true,true};return set("a hostile race: runners may shove and drain each other");}
+        if(const auto* h=skykinds::hour(k)){remember();if(draft_.hour&&*draft_.hour==h->hour){draft_.hour.reset();return set("played at any time of day");}draft_.hour=h->hour;return set(std::string("played at ")+k);}
+        if(k=="points"){
+            if(!managed_)return refuse("this job has its own stages");
+            bool zones=false;for(auto& a:draft_.areas)zones|=a.capture;
+            const auto* p=jobs::pointsOf(draft_);unsigned to=!p?100:p->cases<250?250:p->cases<500?500:p->cases<1000?1000:0;
+            if(!to&&zones)to=100;
+            remember();auto& l=draft_.stages[0].objectives;l.clear();
+            if(!to)return set("no points: the job ends when it is done");
+            jobs::Objective o;o.kind=jobs::ObjectiveKind::Points;o.cases=to;o.seconds=600;l.push_back(o);
+            return set("a points match: first to "+std::to_string(to)+", or the most after 10 minutes");}}
     if(v=="put"&&w.size()==5&&w[1]=="patrol"){
         if(n.size()!=3)return refuse("put patrol X Y Z");
         std::string why;jobs::Job j=draft_;const auto id=scenejob::patrol(j,chosen.empty()?std::string():chosen.front(),at(0),&why);
@@ -820,6 +839,10 @@ std::optional<Result> Editor::sceneEdit(const std::vector<std::string>& w){
         scene::Object o;o.at=at(0);const std::string& k=w[1];
         if(k=="start"){o.kind=scene::Kind::Start;}
         else if(k=="checkpoint"){o.kind=scene::Kind::Checkpoint;o.radius=10;o.name="CP "+std::to_string(draft_.checkpoints.size()+1);if(draft_.checkpoints.size()>=jobs::CheckpointsMax)return refuse("at most 200 checkpoints");}
+        else if(k=="capture"){o.kind=scene::Kind::Area;o.asset="capture";o.radius=20;if(draft_.areas.size()>=jobs::AreasMax)return refuse("at most 64 areas");}
+        else if(skykinds::find(k)){if(jobs::weatherOf(draft_)>=skykinds::Most)return refuse("at most 6 pieces of weather");
+            if(draft_.objects.size()>=jobs::ObjectsMax)return refuse("at most 1000 things");
+            o.kind=scene::Kind::Weather;o.asset=k;o.radius=float(skykinds::RadiusDefault);}
         else if(k=="area"||k=="message"){o.kind=scene::Kind::Area;o.radius=k=="area"?30:10;if(draft_.areas.size()>=jobs::AreasMax)return refuse("at most 64 areas");}
         else if(k=="finish"){if(draft_.line)return refuse("the end of the line is where this job ends");
             o.kind=scene::Kind::Finish;o.radius=float(draft_.finish?draft_.finish->radius:finishRadius_);}
@@ -845,7 +868,8 @@ std::optional<Result> Editor::sceneEdit(const std::vector<std::string>& w){
         else if(v=="dup"){if(n.size()!=3)return refuse("dup X Y Z");const auto from=s.find(chosen.front())->at,to=at(0);
             if(draft_.triggers.size()+chosen.size()>jobs::TriggersMax)return refuse("this job is full: at most 500 groups of enemies");
             {unsigned c=jobs::ownCargo(draft_);for(auto& id:chosen)c+=s.find(id)->kind==scene::Kind::Cargo;if(c>jobs::CasesMax)return refuse("at most 40 pieces of cargo");
-             unsigned r=jobs::vehiclesOf(draft_);for(auto& id:chosen)r+=s.find(id)->kind==scene::Kind::Vehicle;if(r>vehiclekinds::Most)return refuse("at most 8 vehicles");}
+             unsigned r=jobs::vehiclesOf(draft_);for(auto& id:chosen)r+=s.find(id)->kind==scene::Kind::Vehicle;if(r>vehiclekinds::Most)return refuse("at most 8 vehicles");
+             unsigned y=jobs::weatherOf(draft_);for(auto& id:chosen)y+=s.find(id)->kind==scene::Kind::Weather;if(y>skykinds::Most)return refuse("at most 6 pieces of weather");}
             const auto made=s.copy(chosen,{to.x-from.x,to.y-from.y,to.z-from.z});if(made.empty())return refuse("the start is there once");changedAny=true;what="copied "+said(made.size());
             // A copy walks a route of its own beside the first one's.
             const jobs::Point by{to.x-from.x,to.y-from.y,to.z-from.z};
@@ -872,6 +896,7 @@ std::optional<Result> Editor::sceneEdit(const std::vector<std::string>& w){
     dragged_=dragging_;
     std::vector<std::string> removed;const auto finish=draft_.finish;
     draft_=scenejob::compose(draft_,s.objects(),&removed);draft_.paths.insert(draft_.paths.end(),routes.begin(),routes.end());if(managed_&&draft_.line)draft_.finish=finish;
+    if(v=="put"&&w[1]=="capture"&&draft_.modes==std::vector<jobs::Mode>{jobs::Mode::Coop}){draft_.modes={jobs::Mode::Race,jobs::Mode::Coop};what+="; whoever holds it alone scores";}
     changed();selected_=s.selected();
     if(!removed.empty()){what+="; with it: ";for(size_t i=0;i<removed.size();++i)what+=(i?", ":"")+removed[i];}
     return done(what);
@@ -1160,7 +1185,7 @@ bool Editor::load(const std::string& text,std::string* why){
     if(draft_.id.rfind("local-",0)==0)draft_.id.clear();
     // Managed: one stage of the editor's own shape (reach every checkpoint in order, follow the line).
     managed_=draft_.stages.size()==1;
-    if(managed_)for(auto& o:draft_.stages[0].objectives)managed_&=(o.kind==jobs::ObjectiveKind::Reach&&o.order&&!o.all)||o.kind==jobs::ObjectiveKind::Follow||o.kind==jobs::ObjectiveKind::Defeat
+    if(managed_)for(auto& o:draft_.stages[0].objectives)managed_&=(o.kind==jobs::ObjectiveKind::Reach&&o.order&&!o.all)||o.kind==jobs::ObjectiveKind::Follow||o.kind==jobs::ObjectiveKind::Defeat||o.kind==jobs::ObjectiveKind::Points
         ||(o.kind==jobs::ObjectiveKind::Deliver&&o.to=="finish"&&jobs::ownCargo(draft_)&&o.cases==std::min(jobs::ownCargo(draft_),jobs::CasesMax));
     if(managed_&&draft_.finish)finishRadius_=draft_.finish->radius;
     active_=true;shown_=true;level_=0;page_=0;row_=0;changed();edits_=0;

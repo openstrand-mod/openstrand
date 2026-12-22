@@ -96,6 +96,7 @@ void draw(const Scene& s,const Camera& c){
     d->AddCircle({cx,cy},11*k,0x90000000,24,4*k);d->AddCircle({cx,cy},11*k,ink,24,2*k);d->AddCircleFilled({cx,cy},2.5f*k,ink);
     if(!s.action.empty())p.text(cx,cy+24*k,24*k,ink,s.action,0.5f);
     if(!s.title.empty())p.text(40*k,32*k,26*k,0xffffffff,s.title);
+    if(!s.rules.empty())p.text(40*k,66*k,20*k,0xffffe6a0,s.rules);
     if(!s.say.empty()){const float m=p.width(24*k,s.say)/2+16*k;d->AddRectFilled({cx-m,90*k},{cx+m,130*k},s.good?0xd0403018:0xd0202060,6*k);p.text(cx,97*k,24*k,0xffffffff,s.say,0.5f);}
     if(!s.asks.empty()){const float m=std::max(260*k,p.width(28*k,s.typed+"|")/2+24*k),top=cy-150*k;d->AddRectFilled({cx-m,top},{cx+m,top+96*k},0xf0201810,8*k);d->AddRect({cx-m,top},{cx+m,top+96*k},0xffffe6a0,8*k,0,2*k);
         p.text(cx,top+10*k,20*k,0xffffe6a0,s.asks,0.5f);p.text(cx,top+44*k,28*k,0xffffffff,s.typed+(ms()/500%2?"|":" "),0.5f);}

@@ -37,6 +37,7 @@ Out Hand::step(const Buttons& given,const Aim& aim,const Seen& seen,uint64_t now
     if(b.act&&!w.act){
         if(!aim.thing.empty()){out.lines.push_back("sel "+aim.thing);holding_=true;grabbed_=last_=aim.at;}
         else if(!index_){if(seen.chosen)out.lines.push_back("sel none");}
+        else if(items_[index_-1].setting)out.lines.push_back("put "+item());
         else if(!aim.found)out.say="Point at the ground to place it.";
         else{out.lines.push_back("put "+item()+" "+place(aim.at));holding_=true;grabbed_=last_=aim.at;}   // held on: it follows the aim
     }else if(b.act&&holding_&&aim.found){
@@ -84,6 +85,7 @@ Hand::Hints Hand::hints(const Aim& aim,const Seen& seen,bool pad) const {
     h.before=name((at+n-1)%n);h.item=name(at%n);h.after=name((at+1)%n);h.categories=shelves();h.category=size_t(std::find(h.categories.begin(),h.categories.end(),shelf_)-h.categories.begin());
     if(dragging_){h.action="Let go to leave it here";h.ready=true;}
     else if(!aim.thing.empty()){h.action="Pick up";h.ready=true;}
+    else if(index_&&items_[index_-1].setting){h.action="Set for the job";h.ready=true;}
     else if(!aim.found)h.action="No ground here";
     else if(index_){h.action="Place";h.ready=true;}
     if(dragging_)return h;

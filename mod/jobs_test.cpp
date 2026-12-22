@@ -1454,7 +1454,28 @@ static void hostileMode(){
     CHECK(b.telop({bx,10,0},ms).find("Hostile race - place 2 of 2")!=npos&&a.telop({ax,10,0},ms).find("place 1 of 2")!=npos);
     CHECK(a.load(hostileJob(),"hostile",fa,&why));CHECK(json::parse(a.scoreJson()).get("hits_landed").integer()==0);
 }
+// A points match of two games: a zone held alone gives a point a second, a rival in it stops both, the first there ends it for both.
+void pointsMatch(){
+    std::string why;const auto j=parse(R"({"format":4,"name":"Hill","start":{"at":[0,10,0],"countdown":false},"modes":["race","coop"],"areas":[{"id":"z1","circle":{"at":[50,10,0],"radius":20},"capture":true}],"checkpoints":[{"id":"c1","at":[100,10,0]}],"stages":[{"id":"s1","objectives":[{"points":{"to":30,"seconds":120}}]}]})",&why);
+    CHECK(j&&pointsOf(*j));if(!j){std::puts(why.c_str());return;}
+    for(const Mode m:{Mode::Race,Mode::Coop}){
+        Runner a(*j,1,m),b(*j,2,m);a.hold(500,77);b.hold(500,77);uint64_t ms=1000;double xa=0,xb=0;
+        auto step=[&](int n){for(int i=0;i<n;++i){ms+=100;Out oa,ob;Sample s;s.ms=ms;s.vitals=Vitals::Ok;s.flagsKnown=true;s.at={xa,10,0};a.feed(s,oa);s.at={xb,10,0};b.feed(s,ob);
+            for(auto& e:oa.send)b.remote(e,ob);for(auto& e:ob.send)a.remote(e,oa);}};
+        step(80);CHECK(a.state()==State::Running&&b.state()==State::Running);
+        xa=50;step(60);const unsigned first=a.points();CHECK(first>=5&&first<=6&&b.points()==0);
+        if(m==Mode::Race)CHECK(b.pointsRival()+1>=first&&a.target()&&a.target()->first=="Zone");
+        xb=50;step(50);
+        if(m==Mode::Race){CHECK(a.points()<=first+1&&b.points()==0&&a.objectiveLine({50,10,0}).find("contested")!=std::string::npos);}
+        else CHECK(a.points()+b.points()<=first+6);                                      // one of them counts, not both
+        xb=100;step(20);CHECK(b.points()==(m==Mode::Race?10u:10u));                      // the checkpoint, once
+        step(20);CHECK(b.points()==10);
+        step(300);CHECK(a.state()==State::Finished&&b.state()==State::Finished);
+        if(m==Mode::Race)CHECK(a.points()>=30&&b.points()==10);else CHECK(b.pointsTeam()>=30&&b.pointsTeam()<=32);}
+    {Runner r(*j,1,Mode::Race);Out o;uint64_t ms=1000;for(int i=0;i<1400;++i){Sample s;s.ms=ms+=100;s.at={i<20?0.0:30.0*0+20,10,0};s.vitals=Vitals::Ok;s.flagsKnown=true;r.feed(s,o);}CHECK(r.state()==State::Finished&&r.points()==0);}   // the time over
+}
 int main(){
+    pointsMatch();
     ownCargoRuns();
     format();paste();imported();solo();triggerShapes();arena();team();convoy();replay();actions();traps();objects();spawnTraps();trapOptions();clearedTraps();coopTraps();convoyTraps();arenaTraps();server();liveDigest();caption();liveReplay();freeReplay();storyFormat();storyBoss();storyOrder();board();lastRun();hostileMode();
     if(failures){std::fprintf(stderr,"%u failures\n",failures);return 1;}

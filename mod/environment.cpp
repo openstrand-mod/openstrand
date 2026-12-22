@@ -95,6 +95,15 @@ Observation Reader::read(const std::array<double,3>& position) const {
     } catch(const std::exception& e) {o.weather=0;o.forecastTime=o.rainFromMap=0;o.weatherReason=e.what();}
     return o;
 }
+std::function<void(float,float)> nativeSetTime(const discovery::Sampler& s,Sites p){
+    validated(s);require(code(s,p.setTime)&&code(s,p.setTimeBody)&&code(s,p.getTime),"time setter signature differs");
+#ifdef _WIN32
+    const auto set=reinterpret_cast<void(*)(float,float)>(s.base+p.setTime.rva);
+    return [set](float hour,float seconds){if(std::isfinite(hour)&&hour>=0&&hour<24&&std::isfinite(seconds)&&seconds>=0)set(hour,seconds);};
+#else
+    throw std::runtime_error("the time setter requires Windows");
+#endif
+}
 bool readCommand(const std::string& content,const std::string& runStamp) {
     return !runStamp.empty()&&content=="read "+runStamp+"\n";
 }

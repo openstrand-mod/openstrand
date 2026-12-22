@@ -12,6 +12,7 @@
 #include "buildkinds.h"
 #include "cargokinds.h"
 #include "vehiclekinds.h"
+#include "skykinds.h"
 #include <array>
 #include <cstdint>
 #include <map>
@@ -72,9 +73,13 @@ enum class PathMode : uint8_t { Loop, Pingpong, Once };
 const char* pathModeName(PathMode);
 struct Path { std::string id,points;std::vector<Point> decoded;PathMode mode=PathMode::Loop; };
 struct Area { std::string id;bool circle=true;Point at;unsigned radius=10;std::vector<std::array<double,2>> corners;   // corners: x, z
-              bool band=false;double low=0,high=0; };
+              bool band=false;double low=0,high=0;
+              bool capture=false; };   // a capture zone: whoever holds it alone scores (ObjectiveKind::Points)
 // Story: the story entry's own end (a story job only, in its first stage): an order completed, a replay's boss beaten.
-enum class ObjectiveKind : uint8_t { Reach, Follow, Deliver, Defeat, Survive, Hold, Story };
+enum class ObjectiveKind : uint8_t { Reach, Follow, Deliver, Defeat, Survive, Hold, Story, Points };
+// Points: the first to `cases` points, or the most when `seconds` are over (0: no end). A capture zone held alone gives a point a
+// second, a checkpoint 10 once, a trap beaten 25, a boss 100. In a convoy the points are everybody's together.
+constexpr unsigned PointsMin=10,PointsLimit=10000,PointsCheckpoint=10,PointsTrap=25,PointsBoss=100;
 struct Objective {
     ObjectiveKind kind=ObjectiveKind::Reach;
     std::vector<std::string> checkpoints;bool order=true,all=false;   // reach; all: "by": "all"
@@ -132,14 +137,15 @@ struct Trigger { std::string id;When when;Who who=Who::First;bool once=true;unsi
 // A structure (buildkinds.h) has only its kind (`structure`), its place and its facing: it stands while the job is loaded and no trigger names it.
 // Cargo (cargokinds.h, `cargo`) likewise: it lies at its place once the run is under way, and only it counts for a delivery.
 // A vehicle (vehiclekinds.h, `vehicle`) stands there from then on too, facing `yaw`.
-struct Object { std::string id,name,group;Action spawn;std::string structure,cargo,vehicle;unsigned yaw=0;bool fixed() const {return !structure.empty()||!cargo.empty()||!vehicle.empty();} };
+// Weather (skykinds.h, `weather`) hangs over its place from then on, `spawn.spread` metres around.
+struct Object { std::string id,name,group;Action spawn;std::string structure,cargo,vehicle,weather;unsigned yaw=0;bool fixed() const {return !structure.empty()||!cargo.empty()||!vehicle.empty()||!weather.empty();} };
 struct Content { std::string catalogue,entry; };   // a story job's entry in the story catalogue
 struct HostileRules { bool shove=true,battery=false; };   // explicit pvp rules always keep friendly fire off
 struct Job {
     unsigned format=Format;std::string id;unsigned version=1;std::optional<Author> author;std::optional<Fork> forkedFrom;
     std::string name,text;bool story=false;Content contentRef;   // story: "kind": "story" with "content"
     std::vector<Mode> modes{Mode::Coop,Mode::Race};
-    std::optional<HostileRules> pvp;
+    std::optional<HostileRules> pvp;std::optional<unsigned> hour;   // hour: the time of day it is played at (0..23)
     unsigned teamMin=1,teamMax=8;Start start;std::optional<Line> line;std::vector<Path> paths;std::vector<Checkpoint> checkpoints;std::vector<Area> areas;
     std::vector<Stage> stages;std::optional<Zone> finish;std::vector<Restriction> restrictions;std::vector<Trigger> triggers;
     std::vector<Object> objects;   // what the job places; a `place` action is held as one Spawn action per object, with its id and a copy of it
@@ -158,6 +164,8 @@ std::string canonical(const Job&);
 // own), then expand. After a change to the objects, expand: each action takes what its object says.
 unsigned ownCargo(const Job&);   // how many pieces of cargo the job brings
 unsigned vehiclesOf(const Job&);
+unsigned weatherOf(const Job&);
+const Objective* pointsOf(const Job&,unsigned stage=0);   // the stage's points objective, nullptr none
 void adopt(Job&);
 void expand(Job&);
 // What the rules digest covers: canonical without name, text, author, forked_from and version.
@@ -215,8 +223,8 @@ Job storyJob(const StoryEntry&);
 // to the server.
 enum class EventKind : uint8_t { Started=1, Checkpoint=2, StageDone=3, Trigger=4, Delivered=5, ObjectiveDone=6, Breach=7,
                                  AreaIn=8, AreaOut=9, Finished=10, Failed=11, TrapLife=12, TrapCleared=13, TrapGone=14,
-                                 TrapDespawned=15 };
-constexpr uint8_t EventKindLast=15;
+                                 TrapDespawned=15, Points=16 };   // Points: the sender's points so far
+constexpr uint8_t EventKindLast=16;
 inline bool trapSync(EventKind k){return k==EventKind::TrapLife||k==EventKind::TrapCleared||k==EventKind::TrapGone||k==EventKind::TrapDespawned;}
 // TrapLife: trigger 6 bits, member 3 bits (the first 8 boss members of a trap share their life), life 0..100 percent.
 constexpr unsigned TrapSharedMembers=8;
@@ -245,6 +253,10 @@ public:
     bool objectiveDone(unsigned stage,unsigned objective) const {return done_.count(objectiveArg(stage,objective))!=0;}
     std::optional<std::pair<uint16_t,uint64_t>> fired(unsigned trigger) const;   // once: the winner (lowest seq, then player)
     bool firedBy(unsigned trigger,uint64_t player) const;
+    unsigned points(uint64_t player) const {auto it=points_.find(player);return it==points_.end()?0:it->second;}
+    unsigned pointsAll() const {unsigned n=0;for(auto& p:points_)n+=p.second;return n;}
+    unsigned pointsBest() const {unsigned n=0;for(auto& p:points_)n=std::max(n,p.second);return n;}
+    std::set<uint64_t> insideWho(unsigned area) const;
     unsigned inside(unsigned area) const;               // active members whose last AreaIn/Out says inside
     bool insideAll(unsigned area) const;
     bool teamFailed() const {return teamFailed_;}
@@ -253,7 +265,7 @@ public:
     size_t applied() const {return seen_.size();}
     void teamBreach(unsigned restriction){teamRules_.insert(restriction);}   // which breaches fail everyone
 private:
-    std::set<std::pair<uint64_t,uint16_t>> seen_;std::set<uint64_t> members_,out_;
+    std::set<std::pair<uint64_t,uint16_t>> seen_;std::set<uint64_t> members_,out_;std::map<uint64_t,unsigned> points_;
     std::map<unsigned,std::set<uint64_t>> reached_;unsigned stagesDone_=0;
     std::map<uint16_t,std::map<uint64_t,unsigned>> delivered_;std::set<uint16_t> done_;
     std::map<unsigned,std::pair<uint16_t,uint64_t>> fired_;std::set<std::pair<unsigned,uint64_t>> firedBy_;
@@ -348,6 +360,11 @@ public:
     uint64_t penalty() const {return penaltyMs_;}
     const std::string& reason() const {return reason_;}
     uint32_t team() const {return team_;}
+    // A points match: this player's, the best of the others', everybody's together, and what is left of the time (ms; 0 no end).
+    unsigned points() const {return points_;}
+    unsigned pointsRival() const {return field_.pointsBest();}
+    unsigned pointsTeam() const {return convoy_.pointsAll();}
+    uint64_t pointsLeft() const;
     const Team& convoy() const {return convoy_;}
     const Team& field() const {return field_;}           // a race: the other runners' events, shown only
     bool casesVerified() const {return casesVerified_;}
@@ -385,7 +402,7 @@ private:
     Job doc_,job_;std::string digest_;uint64_t self_=0;Mode mode_;State state_=State::Loaded;Team convoy_;uint32_t team_=0;uint16_t seq_=0;
     unsigned stage_=0;uint64_t startMs_=0,endMs_=0,goMs_=0,lastMs_=0,stageMs_=0,result_=0,penaltyMs_=0,triggerAt_=0,trackAt_=0,suspendedSince_=0;
     bool together_=false,quiet_=false,trust_=false,casesVerified_=true;std::string reason_;
-    std::optional<Sample> prev_,speedFrom_,footFrom_,ready_;uint16_t failedRule_=0xffff;std::set<unsigned> beaten_;std::optional<std::vector<Sample::Piece>> cargo_;Point here_;Team field_;std::vector<bool> everIn_;double progress_=0,total_=0;
+    std::optional<Sample> prev_,speedFrom_,footFrom_,ready_;uint16_t failedRule_=0xffff;std::set<unsigned> beaten_;std::optional<std::vector<Sample::Piece>> cargo_;Point here_;unsigned points_=0,pointsSent_=0;uint64_t pointsAt_=0,pointsSentAt_=0,heldMs_=0;std::set<unsigned> pointsCp_,pointsTrap_;bool contested_=false,holding_=false;void scorePoints(const Sample&,Out&);Team field_;std::vector<bool> everIn_;double progress_=0,total_=0;
     std::vector<uint64_t> episode_;                     // per restriction: when the breach began (0 none)
     std::vector<bool> broken_;                          // per restriction: this episode already acted on
     std::vector<uint64_t> lastFired_;std::vector<bool> condition_,areaIn_;std::vector<uint64_t> holdSince_,surviveSince_;

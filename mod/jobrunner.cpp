@@ -167,7 +167,7 @@ void Glue::signal(const SignalIn& n,uint64_t now){
         jobs::TeamEvent e;e.player=n.source;
         if(n.kind==bc::SignalKind::JobEvent){e.seq=bc::jobSeq(n.target);e.kind=jobs::EventKind(bc::jobField(n.target));e.arg=bc::jobArg(n.target);}
         else{e.seq=0;e.kind=bc::jobField(n.target)==3?jobs::EventKind::Finished:jobs::EventKind::Failed;e.arg=0xffff;}
-        if(jobs::racing(runner_->mode()))standing(n.source,e.kind,e.seq,now);
+        if(jobs::racing(runner_->mode()))standing(n.source,e.kind,e.seq,e.arg,now);
         ++eventsIn_;jobs::Out o;runner_->remote(e,o);pending_.push_back(std::move(o));return;}
     default:return;}
 }
@@ -443,7 +443,7 @@ void Glue::tick(const jobs::Sample& s,const jobaction::Facts& f,uint64_t now){
                                     runner_->reason().empty()?"":(" ("+clean(runner_->reason())+")").c_str());
         log_.push_back(b);
         if(runner_->mode()==jobs::Mode::Hostile){log_.push_back("JOB hostile score "+scoreJson()+"\n");say("Hostile result: "+std::to_string(landedOut_)+" hits landed, "+std::to_string(hitsLanded_)+" taken.");}}
-    if(st!=lastState_&&st==jobs::State::Finished&&!mine_.finished){mine_.finished=true;mine_.finishedAt=now;}
+    if(st!=lastState_&&st==jobs::State::Finished&&!mine_.finished&&!jobs::pointsOf(runner_->job())){mine_.finished=true;mine_.finishedAt=now;}
     if(st!=lastState_&&(st==jobs::State::Failed||st==jobs::State::Abandoned))mine_.out=true;
     if(st!=lastState_){log_.push_back(std::string("JOB state ")+jobs::stateName(lastState_)+" -> "+jobs::stateName(st)+"\n");lastState_=st;}
     keepEnd(now);
@@ -474,7 +474,8 @@ std::string Glue::telop(const jobs::Point& here,uint64_t) const {
         for(auto& x:j.restrictions)if(x.rule==jobs::Rule::TimeLimit)a+=" (limit "+seconds(uint64_t(x.seconds)*1000)+")";
         if(r.penalty())a+=" +"+seconds(r.penalty());}
     std::string b;
-    if(st==jobs::State::Finished)b="Finished"+(verdict_.empty()?std::string():": "+verdict_);
+    if(st==jobs::State::Finished&&jobs::pointsOf(j)){const auto [p,n]=place();b=(n>1?(p==1?std::string("You win"):"Place "+std::to_string(p)+" of "+std::to_string(n)):std::string("Finished"))+": "+std::to_string(jobs::racing(r.mode())?r.points():r.pointsTeam())+" points"+(verdict_.empty()?std::string():" ("+verdict_+")");}
+    else if(st==jobs::State::Finished)b="Finished"+(verdict_.empty()?std::string():": "+verdict_);
     else if(st==jobs::State::Failed)b="Failed: "+r.reason()+(verdict_.empty()?std::string():" ("+verdict_+")");
     else b=r.objectiveLine(here);
     std::string c=r.mode()==jobs::Mode::Coop?"Convoy":r.mode()==jobs::Mode::Race?"Race":"Hostile race";
@@ -526,11 +527,15 @@ std::string Glue::scoreJson() const {
 }
 // ---- Hostile mode and a race's places (hostile.h) -----------------------------------------------------------------
 void Glue::mine(const jobs::TeamEvent& e){
+    if(runner_&&jobs::pointsOf(runner_->job())){mine_.score=runner_->points();return;}
     if(e.kind==jobs::EventKind::Checkpoint||e.kind==jobs::EventKind::StageDone)++mine_.score;}
-void Glue::standing(uint64_t source,jobs::EventKind k,uint16_t seq,uint64_t now){
+void Glue::standing(uint64_t source,jobs::EventKind k,uint16_t seq,uint16_t arg,uint64_t now){
     if(source==self_)return;
     if(seq&&!standSeen_.insert({source,seq}).second)return;   // a repeated event counts once
     auto& r=standings_[source];
+    if(runner_&&jobs::pointsOf(runner_->job())){   // a points match: only the points place him, whoever ends it
+        if(k==jobs::EventKind::Points)r.score=std::max<unsigned>(r.score,arg);else if(k==jobs::EventKind::Failed)r.out=true;
+        return;}
     if(k==jobs::EventKind::Checkpoint||k==jobs::EventKind::StageDone)++r.score;
     else if(k==jobs::EventKind::Finished&&!r.finished&&!r.out){r.finished=true;r.finishedAt=now;}
     else if(k==jobs::EventKind::Failed&&!r.finished)r.out=true;}
