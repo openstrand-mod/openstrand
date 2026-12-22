@@ -69,6 +69,7 @@ struct Command {
 };
 Command parse(const std::string& line,const std::string& stamp);
 // ---- The observer override (native) ----------------------------------------------------------------------------------
+constexpr uint64_t CameraFov=0x3c4;   // CameraEntity::FOV, a float: degrees across
 constexpr uint64_t SetObserverRva=0x2642ba0,ClearObserverRva=0x2642a70;
 constexpr uint64_t ObserverOn=0x481,ObserverNoSave=0x482,ObserverAt=0x488;
 struct ObserverApi {
