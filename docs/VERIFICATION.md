@@ -88,6 +88,12 @@ of the two-player link and "group play" for players on one server.
 - Higgs: hits by owner and visitor and his defeat counted in both games in one of three runs. In the other two the visitor's hit
   was sent and never reached his damage applier. v0.4.4 did the same in one of two runs, so this is older than these changes.
   A fight with several phases has not been run: no test save starts near Order 65.
+- Higgs with hits matched to their arrival: four runs of four passed (owner's and visitor's hits, his defeat in both games). In two of them
+  the first hit on the visitor's copy was missed ("Higgs consumed hit without applier") and its one retry landed.
+- Order 16, three copies, from the save after Order 15: the arrival scene was followed and skipped by all, and one catcher was shared. Each
+  500-point lab hit by any player took 7.14 % in all three games. The order succeeded in all three and was saved. At a rest of life
+  below 0.05 % visitors' hits did nothing until the owner hit. The owner's game now ends such a catcher after two seconds: tested
+  without a game only.
 
 **2026-12-16, live, three copies on one PC, Order 16 on the default keys.** The copies began at Order 15 complete
 (`story-25-order15-done`, per-slot saves) with the kit's group config and no `group_bosses`, `group_boss_higgs`,
