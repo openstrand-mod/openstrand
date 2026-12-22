@@ -5,6 +5,7 @@ What OpenStrand draws over the game's finished picture, and when. For players an
 | Where | What | Code |
 |---|---|---|
 | The title screen | A card at the lower left: whose game this is, what Continue and New Game do now, who else waits there. A guest reads that Continue waits for the host. | `mod/cards.h` |
+| Any job while it is played | Its places in the world (`mod/arena.h`): a ring with a glow for each capture zone in the colour of who holds it, with its name and state; the next checkpoint or finish under a light; before the start, the start. From 700 m on |
 | A points match | The scoreboard at the top: your side first, the clock, the points to win; under it whether you hold the zone; in the middle the seconds until you play on, and who won. The run's caption is left out while it is drawn. | `mod/cards.h` |
 | Building from the air | The [Strandbox](strandbox.md)'s screens. | `mod/creator.h` |
 

@@ -673,6 +673,7 @@ int main(int argc,char** argv){
         relayConfig.spotted=[&w](uint64_t id,uint32_t area,const std::array<double,3>& at,bool haveYaw,double yaw,const std::string& name){auto s=world::relaySpot(at,haveYaw,yaw,nowSeconds());s.name=name;s.area=area;w.noteSpot(id,s);if(w.policy().identity=="keys")jobs.spot(id,at,int64_t(diag::UtcMs()));};
         relayConfig.asked=[](uint64_t id,const std::string& name,uint32_t digest,uint8_t mode){jobs.ask(id,name,digest,mode,int64_t(std::time(nullptr)));};
         relayConfig.askEveryone=[&w]{return w.policy().openPlay=="on";};
+        relayConfig.everyFew=[&w](size_t players){const auto what=jobs.event(w.policy(),players,int64_t(std::time(nullptr)));if(!what.empty())line("the server invites everyone to \""+what+"\" (job_events)");};
         relayConfig.online=[&w](std::vector<std::string> names){directoryPlayers=int(names.size());w.setOnline(std::move(names));};   // who is on, for the policy
         if(!regionGroup.empty())relayConfig.regionLinks=[]{std::lock_guard<std::mutex> g(regionLock);return std::exchange(regionPending,{});};
         relayConfig.steer=[&w]{return w.policy().enemies=="on";};   // MULE positions in group play: the rule `enemies`

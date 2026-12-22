@@ -219,6 +219,7 @@ struct Policy {
 #else
     std::string hostile="on";
 #endif
+    int64_t jobEvents=0;            // job_events 0..120: under open_play, every so many minutes the server itself invites everyone to one of its jobs (Jobs::event); 0 never
     std::string openPlay="off";     // open_play on|off: the launcher turns the job finder, jobs and (who may publish) the Strandbox on for everyone who joins, with no setting of their own
     std::string friendlyFire="off"; // friendly_fire on|off: in a hostile race, friends may shove each other too
 #ifndef MUTANT_POLICY_DAMAGE_DEFAULT

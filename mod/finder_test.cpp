@@ -22,7 +22,7 @@ int main(){
     // Someone asks: his own wish never; an unknown one has the list read once; the key joins and goes along.
     r=Run();CHECK(!f.heard(7,0xa,t)&&f.heard(9,0xa,t)&&!f.heard(9,0xa,t+100));f.asking({{9,"Bea","race",0xa,2},{7,"Me","race",0xa,1},{8,"Old","coop",0xb,900}},t);
     auto h=f.hint(r,t);CHECK(h.on&&h.ask&&h.text=="Bea wants to play Hill");a=f.press(r,t);CHECK(a.line=="fetch aaaaaaaaaaa1 race"&&f.takeGoWhenLoaded()&&!f.takeGoWhenLoaded());
-    CHECK(!f.hint(r,t+AskMs).on);f.movedFrom(true);f.open(t);c=f.catalogue(r,2,t);CHECK(c.cards.size()==2&&c.cards[0].tag=="Bea"&&c.cards[0].verb=="Join"&&c.cards[1].name=="Go back");
+    CHECK(!f.hint(r,t+AskMs).on);{Finder e(7,"F11");e.jobs({job("aaaaaaaaaaa1","Hill","0000000a00000000",{"race","coop"},true,"message",2)});e.asking({{UINT64_MAX,"OpenStrand","race",0xa,2,true}},t);auto n=e.hint(r,t);CHECK(n.ask&&n.text=="Hill starts now");}f.movedFrom(true);f.open(t);c=f.catalogue(r,2,t);CHECK(c.cards.size()==2&&c.cards[0].tag=="Bea"&&c.cards[0].verb=="Join"&&c.cards[1].name=="Go back");
     f.key(Key::Right,r,t);CHECK(f.key(Key::Enter,r,t).back);
     // Searching, shelves, and nothing found.
     f.open(t);for(char32_t x:std::u32string(U"titan"))f.type(x);c=f.catalogue(r,2,t);CHECK(c.cards.size()==1&&c.cards[0].facts.find("Boss")!=std::string::npos&&c.cards[0].facts.find("shove")!=std::string::npos);

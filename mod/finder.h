@@ -38,7 +38,7 @@ public:
     overlay::Hint hint(const Run&,uint64_t now) const;                             // on: false when there is nothing to tell
     size_t known() const {return jobs_.size();}
 private:
-    struct Want { std::string name;uint32_t digest=0;std::string mode;uint64_t at=0;bool no=false; };
+    struct Want { std::string name;uint32_t digest=0;std::string mode;uint64_t at=0;bool no=false,event=false; };
     struct Item { enum class Is : uint8_t { Job,Leave,GoBack } is=Is::Job;const jobclient::Listed* job=nullptr;const Want* want=nullptr;unsigned wants=0; };
     std::vector<Item> items(const Run&,uint64_t now) const;
     const jobclient::Listed* byDigest(uint32_t) const;

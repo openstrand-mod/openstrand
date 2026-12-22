@@ -63,6 +63,11 @@ public:
     // In memory only. mode: 1 convoy, 2 race, 3 hostile, as the relay's.
     static constexpr int64_t AskSeconds=60;static constexpr size_t AsksMax=64;
     void ask(uint64_t relayId,const std::string& name,uint32_t digest,uint8_t mode,int64_t now);
+    // The rule job_events: now and then the server asks by itself, for EventSeconds, for the job that waited longest for it (then the most
+    // liked). Only with two players or more, and never while a player asks or for a match in which players may be shoved. The name of what
+    // it asked for now, "" none. Called every few seconds.
+    static constexpr int64_t EventSeconds=120;static constexpr uint64_t EventId=UINT64_MAX;
+    std::string event(const Policy&,size_t players,int64_t now);
     json::Value listing(const Policy&,const std::string& query="",bool geometry=false) const;
     json::Value snapshot(uint64_t* generation=nullptr) const;   // and the count of changes it holds
     // Lenient below the top level: a damaged entry, run, board row or publish time is skipped (and counted in the answer)
@@ -84,7 +89,7 @@ private:
     uint64_t nextJob_=1,nextRun_=1;Dirty dirty_;
     Entry& entry(const std::string&);const Version& version(const Entry&,int64_t) const;
     json::Value board(const Policy&,const std::string& job,const std::string& digest,size_t shown=10) const;
-    struct Ask {std::string name;uint32_t digest=0;uint8_t mode=0;int64_t at=0;};std::map<uint64_t,Ask> asks_;
+    struct Ask {std::string name;uint32_t digest=0;uint8_t mode=0;int64_t at=0;};std::map<uint64_t,Ask> asks_;std::map<std::string,int64_t> eventAt_;int64_t eventUntil_=0,eventNext_=0;
     json::Value listingLocked(const Policy&,const std::string&,bool) const;
     json::Value runView(const Run&,bool privateData=false) const;
     void prune(int64_t now);

@@ -80,6 +80,7 @@ std::string settingText(const std::string& key,const std::string& value,size_t p
     if(key=="hostile_round_blood")return value=="0"?"A round that lands under full hostile damage does only what the game itself does.":"Under full hostile damage, each round that lands on a player takes "+value+" blood from the player on top of what the game does (within the hit cap and the per-second budget, never below a fifth of the player's blood).";
     if(key=="hostile_budget")return "Under full hostile damage, all hits on one player together take at most "+value+" of the player's blood in a second.";
     if(key=="friendly_fire")return value=="on"?"In a hostile race, friends may shove each other too.":"In a hostile race, friends cannot shove each other.";
+    if(key=="job_events")return value=="0"?"The server never starts something by itself.":"Every "+value+" minutes the server invites everyone to one of its jobs or matches, when at least two are here and nobody else asks (with open_play).";
     if(key=="open_play")return value=="on"?"Everyone who joins can look for something to play in the game: this server's jobs and matches, and the Strandbox to make their own when they may publish. No setting is needed.":
                               "Jobs and the Strandbox are on only for players who turned them on in their launcher.";
     if(key=="job_board")return value=="on"?"Job boards and ranks are shown.":"Job boards and ranks are hidden; runs are kept for their players.";

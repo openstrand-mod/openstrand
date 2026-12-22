@@ -539,7 +539,26 @@ static void ladders(){
      int won=0,lost=0;for(const auto& x:ladder(s,p).items()){won+=x.get("wins").integer()==1&&(x.get("best").integer()==60||x.get("best").integer()==55);lost+=x.get("wins").integer()==0;}CHECK(won==2&&lost==2);}
     (void)row;
 }
+// The rule job_events: the server invites everyone by itself, one job after another, and never over a player's own wish.
+static void serverEvents(){
+    Server s("friends");for(auto r:{"jobs=everyone","open_play=on","job_events=20"})s.policy(r);
+    auto one=document(),two=document();one.set("name","First");two.set("name","Second");const auto tok=s.token("Ann");s.publish(one,tok);s.now+=61000;s.publish(two,tok);
+    int64_t t=int64_t(std::time(nullptr))-20000;auto run=[&](size_t players,int64_t seconds){std::string said;for(int64_t e=t+seconds;t<e;t+=5)if(const auto n=s.jobs.event(s.w.policy(),players,t);!n.empty())said+=n+";";return said;};
+    CHECK(run(1,3600).empty());                                     // nobody to play with
+    const auto first=run(2,90);CHECK(first=="First;"||first=="Second;");
+    CHECK(run(2,1100).empty());const auto second=run(2,200);CHECK(second==(first=="First;"?"Second;":"First;"));   // twenty minutes on, the other one
+    CHECK(run(2,1000).empty());s.jobs.ask(7,"Bob",1,2,t);for(int i=0;i<40;++i){CHECK(run(2,5).empty());s.jobs.ask(7,"Bob",1,2,t);}      // Bob asks: the server waits
+    CHECK(run(2,300)==first);
+    // What a game reads: the invitation is new for as long as it stands, and is marked as the server's.
+    t=int64_t(std::time(nullptr))-3;Server u("friends");for(auto r:{"jobs=everyone","open_play=on","job_events=20"})u.policy(r);u.publish(one,u.token("Ann"));
+    u.jobs.event(u.w.policy(),2,t-100);CHECK(u.jobs.event(u.w.policy(),2,t-30)=="First");u.jobs.event(u.w.policy(),2,t);
+    const auto rows=json::parse(u.jobs.listing(u.w.policy()).dump()).get("asking").items();
+    CHECK(rows.size()==1&&rows[0].get("name").string()=="OpenStrand"&&rows[0].get("event").boolean()&&rows[0].get("ago").integer()<10&&rows[0].get("mode").string()==json::parse(one.dump()).get("modes").items()[0].string());
+    u.policy("job_events=0");u.jobs.event(u.w.policy(),2,t+5);CHECK(json::parse(u.jobs.listing(u.w.policy()).dump()).get("asking").items().empty());
+    for(auto bad:{"job_events=121","job_events=yes"}){bool refused=false;try{s.policy(bad);}catch(const std::exception&){refused=true;}CHECK(refused);}
+}
 int main(){
+    serverEvents();
     ladders();
     for(auto part:{publishAndRead,tokensAndPolicy,dashboardEditor,runsAndReferee,relayReferee,delayedFinish,freeRoundedStart,limitsAndVersions,
                    storageBounds,namesAndConvoys,convoyClaims,convoyRelay,activeRuns,removalAndRoom,documentBytes,storyRuns,hostileRuns,hostileScores})

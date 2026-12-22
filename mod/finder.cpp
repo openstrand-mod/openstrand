@@ -29,7 +29,7 @@ void Finder::show(const std::string& id){link_=id;}
 void Finder::asking(const std::vector<jobclient::Asking>& v,uint64_t now){
     for(auto& a:v){if(a.player==self_||a.ago<0||a.ago*1000>=int64_t(AskMs))continue;
         auto& w=wants_[a.player];const uint64_t at=now-std::min(now,uint64_t(a.ago)*1000);
-        if(w.digest!=a.digest)w={a.name,a.digest,a.mode,at,false};
+        if(w.digest!=a.digest)w={a.name,a.digest,a.mode,at,false,a.event};
         else{w.name=a.name;w.mode=a.mode;w.at=std::max(w.at,at);}}
 }
 bool Finder::heard(uint64_t player,uint32_t digest,uint64_t now){
@@ -110,9 +110,9 @@ overlay::Catalogue Finder::catalogue(const Run& run,unsigned region,uint64_t now
         if(i.is==Item::Is::GoBack){k.name="Go back";k.text="Back to where you were before you went to the start.";k.icon=icons::Route;k.tint=Ice;k.verb="Go back";c.cards.push_back(k);continue;}
         const auto& j=*i.job;const bool boss=j.tier=="boss";const std::string mode=i.want&&has(j.modes,i.want->mode.c_str())?i.want->mode:modeOf(j);
         k.name=j.name;k.icon=j.match?icons::Capture:boss?icons::Skull:fight(j)?icons::Mule:mode=="race"?icons::Route:icons::Delivery;k.tint=j.match?Amber:fight(j)?Coral:Ice;
-        k.tag=i.wants?i.wants==1?i.want->name:std::to_string(i.wants)+" players":j.match?"Match":"";
+        k.tag=i.wants?i.wants==1?i.want->event?std::string("Event"):i.want->name:std::to_string(i.wants)+" players":j.match?"Match":"";
         k.text=j.text.empty()?"By "+(j.author.empty()?std::string("a player"):j.author):j.text;
-        k.about=i.wants?(i.wants==1?i.want->name+" wants to play this now":std::to_string(i.wants)+" players want to play this now"):"By "+(j.author.empty()?std::string("a player"):j.author);
+        k.about=i.wants?(i.wants==1?i.want->event?std::string("Everyone on the server is invited"):i.want->name+" wants to play this now":std::to_string(i.wants)+" players want to play this now"):"By "+(j.author.empty()?std::string("a player"):j.author);
         std::vector<std::string> f{modeWord(mode),j.teamMin==j.teamMax?count(j.teamMax,"player","players"):std::to_string(j.teamMin)+" to "+std::to_string(j.teamMax)+" players"};
         if(j.lengthM>=100)f.push_back(far(j.lengthM));
         if(boss)f.push_back("Boss");else if(fight(j))f.push_back("Enemies");
@@ -140,7 +140,7 @@ overlay::Hint Finder::hint(const Run& run,uint64_t now) const {
         return h;
     case Is::Starting:case Is::Running:return h;
     default:break;}
-    if(const auto [w,j]=newest(now);w){h.on=true;h.ask=true;h.color=Green;h.text=w->name+" wants to play "+j->name;h.sub="Join: you are taken to the start";return h;}
+    if(const auto [w,j]=newest(now);w){h.on=true;h.ask=true;h.color=Green;h.text=w->event?j->name+" starts now":w->name+" wants to play "+j->name;h.sub="Join: you are taken to the start";return h;}
     if(firstAt_&&now<firstAt_+HelloMs){h.on=true;h.color=Ice;h.text="Find something to play";h.sub=jobs_.empty()?std::string():count(int64_t(jobs_.size()),"job","jobs")+" on this server";}
     return h;}
 }

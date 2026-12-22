@@ -53,7 +53,7 @@ std::vector<Asking> askingOf(const std::string& body){
     std::vector<Asking> out;auto v=parsed(body);if(!v)return out;
     for(auto& a:v->get("asking").items()){
         Asking x;const auto& id=a.get("player").string();if(id.empty()||id.size()>20||id.find_first_not_of("0123456789")!=std::string::npos)continue;
-        x.player=std::strtoull(id.c_str(),nullptr,10);x.name=a.get("name").string();x.mode=a.get("mode").string();x.digest=uint32_t(a.get("digest").integer());x.ago=a.get("ago").integer();
+        x.player=std::strtoull(id.c_str(),nullptr,10);x.name=a.get("name").string();x.mode=a.get("mode").string();x.digest=uint32_t(a.get("digest").integer());x.ago=a.get("ago").integer();x.event=a.get("event").boolean();
         if(x.player&&out.size()<64)out.push_back(x);}
     return out;
 }

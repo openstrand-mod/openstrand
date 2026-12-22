@@ -152,6 +152,7 @@ struct RelayConfig {
     // Set and true: a player who wants to play a job (a JobJoin that names no convoy yet) is told to everyone on the server, not only to
     // those near him, once every AskEveryMs (the rule open_play: players are spread over the whole map).
     std::function<void(uint64_t id,const std::string& name,uint32_t digest,uint8_t mode)> asked;   // told each such wish (the job list names who is looking for players)
+    std::function<void(size_t players)> everyFew;   // every five seconds: how many of this server's players are on
     std::function<bool()> askEveryone;static constexpr uint64_t AskEveryMs=10000;
     size_t maxPlayers=RelayPlayersMax;       // 1..RelayPlayersMax
     uint32_t seed=1;                         // roster stream numbers start here: random in the server, fixed in tests
@@ -276,6 +277,9 @@ public:
     void setSealedSender(std::function<bool(uint64_t,const RelayAddress&,const uint8_t*,size_t)> sealed);
     void tick(uint64_t nowMs); // drops the players who went silent; call it a few times a second
     size_t players() const {return players_.size()-remotes_;}   // the players of this server
+private:
+    uint64_t nextFew_=0;                 // RelayConfig::everyFew
+public:
     size_t remotePlayers() const {return remotes_;}             // the linked servers' players held now
     bool known(uint64_t id) const {return players_.count(id)!=0;}
     // Adds a presence link while running, with the checks of the configuration. Same key and peer: nothing changes

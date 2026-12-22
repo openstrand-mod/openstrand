@@ -30,6 +30,7 @@ the finder opens on that job. Pasting the link under **Join a friend** does the 
 | Rule | Does |
 |---|---|
 | `open_play=on` | Every launcher that joins turns jobs, the finder and, with `jobs=everyone`, the Strandbox on, with no setting of the player's |
+| `job_events=20` | Every 20 minutes the server itself invites everyone to one of its jobs or matches, the one that waited longest, when at least two players are on and nobody else asks. The invitation stands two minutes. Never a hostile match |
 | `jobs`, `job_actions`, `hostile` | Who publishes, how far a job may go, whether hostile matches exist |
 
 `openstrand-server --public-prefix NAME` opens a second address path beside the secret one, so nobody needs an invite; it needs `identity=keys`. The

@@ -470,6 +470,7 @@ void Relay::remove(uint64_t id,const char* why){
 void Relay::tick(uint64_t now){
     now_=std::max(now_,now);
     if(config_.regionLinks)for(auto& l:config_.regionLinks())addLink(l);
+    if(config_.everyFew&&now_>=nextFew_){nextFew_=now_+5000;config_.everyFew(players());}
 #ifndef MUTANT_RELAY_EVICT
     if(config_.evicted)for(auto id:config_.evicted()){auto it=players_.find(id);if(it!=players_.end()&&!it->second.link)remove(id,"removed by the owner");}
 #endif

@@ -254,7 +254,7 @@ Value Jobs::listingLocked(const Policy& p,const std::string& query,bool geometry
         list.push(row);}
     out.set("jobs",list);
     if(p.openPlay=="on"){auto asking=Value::array();const int64_t now=int64_t(std::time(nullptr));
-        for(const auto& [id,a]:asks_){if(now-a.at>AskSeconds)continue;auto row=Value::object();row.set("player",std::to_string(id));row.set("name",a.name);row.set("digest",int64_t(a.digest));row.set("mode",a.mode==3?"hostile":a.mode==2?"race":"coop");row.set("ago",std::max<int64_t>(0,now-a.at));asking.push(row);}
+        for(const auto& [id,a]:asks_){if(now-a.at>AskSeconds)continue;auto row=Value::object();row.set("player",std::to_string(id));row.set("name",a.name);row.set("digest",int64_t(a.digest));row.set("mode",a.mode==3?"hostile":a.mode==2?"race":"coop");row.set("ago",std::max<int64_t>(0,now-a.at));if(id==EventId)row.set("event",true);asking.push(row);}
         out.set("asking",asking);}
     return out;
 }
@@ -262,6 +262,25 @@ void Jobs::ask(uint64_t relayId,const std::string& name,uint32_t digest,uint8_t 
     std::lock_guard<std::mutex> g(lock_);
     for(auto i=asks_.begin();i!=asks_.end();)i=now-i->second.at>AskSeconds?asks_.erase(i):std::next(i);
     if(asks_.size()<AsksMax||asks_.count(relayId))asks_[relayId]={name.empty()?std::string("A player"):name,digest,mode,now};
+}
+std::string Jobs::event(const Policy& p,size_t players,int64_t now){
+    std::lock_guard<std::mutex> g(lock_);
+    if(p.openPlay!="on"||p.jobs=="off"||!p.jobEvents){asks_.erase(EventId);eventNext_=0;return {};}
+    if(auto i=asks_.find(EventId);i!=asks_.end()){if(now<eventUntil_){i->second.at=now;return {};}asks_.erase(i);}
+    if(!eventNext_)eventNext_=now+60;                                  // a server just started: people come in first
+    if(players<2||now<eventNext_)return {};
+    for(const auto& a:asks_)if(now-a.second.at<=AskSeconds){eventNext_=now+60;return {};}   // they found something themselves
+    const Entry* best=nullptr;std::string mode;std::tuple<int64_t,int64_t> of{};
+    for(const auto& e:entries_){if(e.second.removed)continue;const auto& d=e.second.versions.back().doc.value;
+        if(d.get("team").get("min").integer()>int64_t(players))continue;
+        std::string m;for(const auto& x:d.get("modes").items())if(x.string()=="race"||x.string()=="coop"){m=x.string();break;}
+        if(m.empty())continue;
+        const auto i=eventAt_.find(e.first);const std::tuple<int64_t,int64_t> k{i==eventAt_.end()?0:i->second,-(e.second.runs+3*int64_t(e.second.likes.size()))};
+        if(!best||k<of){best=&e.second;mode=m;of=k;}}
+    eventNext_=now+p.jobEvents*60;if(!best)return {};
+    const auto& doc=best->versions.back().doc;eventAt_[best->id]=now;eventUntil_=now+EventSeconds;
+    asks_[EventId]={"OpenStrand",mod::jobs::digest32(doc.digest),uint8_t(mode=="race"?2:1),now};
+    return doc.value.get("name").string();
 }
 Value Jobs::listing(const Policy& p,const std::string& q,bool geometry) const {std::lock_guard<std::mutex> g(lock_);return listingLocked(p,q,geometry);}
 void Jobs::prune(int64_t now){

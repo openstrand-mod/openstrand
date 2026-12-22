@@ -10,6 +10,11 @@ entry says so, on two game copies on one PC.
 
 ### New
 
+- **A new launcher.** One drawn window: a large **Play online** card, host, join and solo beside it, large switches and cards everywhere, questions
+  inside the window, and a screen of its own while you play. `--classic`, a screen reader or high contrast keep the plain controls.
+- **A new Setup.** It finds your Steam, Epic and Xbox copies, installs with one button, updates every copy at once, and shows when it is done.
+- **You see a match in the world.** Capture zones glow in the colour of who holds them, and the next checkpoint stands under a light.
+- **The main server starts things by itself.** Every 20 minutes it invites everyone to one of its jobs or matches (server rule `job_events`).
 - **Play online: the main server, without an invite.** A card in the launcher joins it and shows how many are playing. Your own story and save.
 - **F11 finds something to play.** The server's matches, deliveries and fights in one list, with who made them and who leads. Pick one and
   everyone on the server is asked; joining takes one key and takes you to the start. Seen live with two game copies.
