@@ -40,7 +40,7 @@ struct Pen {
     void shadow(float x,float y,float W,float H,float r,float a=1) const {
         constexpr int Arc=8,N=4*(Arc+1),Rings=5;const float far=24*k,in=std::min({r,W/2,H/2});y+=4*k;const ImVec2 white=ImGui::GetFontTexUvWhitePixel();
         d->PrimReserve(N*(Rings-1)*6,N*Rings);const auto first=ImDrawIdx(d->_VtxCurrentIdx);const ImVec2 mid[4]={{x+W-in,y+in},{x+W-in,y+H-in},{x+in,y+H-in},{x+in,y+in}};
-        for(int g=0;g<Rings;++g){const float s=float(g)/(Rings-1),o=far*s*(.6f+.4f*s),left=(1-s)*(1-s);
+        for(int g=0;g<Rings;++g){const float s=float(g)/(Rings-1),o=g?far*s*(.6f+.4f*s):-4*k,left=(1-s)*(1-s);
             for(int q=0;q<4;++q)for(int i=0;i<=Arc;++i){const float an=(float(q)-1+float(i)/Arc)*1.5707963f;d->PrimWriteVtx({mid[q].x+std::cos(an)*(in+o-1),mid[q].y+std::sin(an)*(in+o-1)},white,rgb(0,.26f*a*left));}}
         for(int g=0;g+1<Rings;++g)for(int i=0;i<N;++i){const int j=(i+1)%N,A=g*N;for(int v:{A+i,A+j,A+N+j,A+i,A+N+j,A+N+i})d->PrimWriteIdx(ImDrawIdx(first+v));}}
     void glass(float x,float y,float W,float H,float r,float a=1) const {
