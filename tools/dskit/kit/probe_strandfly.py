@@ -38,6 +38,7 @@ def play(p):
     p.pad('F6 again: the same draft from the air', 'key F6 250', 'wait 3000', expect=r'^STRANDBOX flying', capture=FLY)
     p.pad('START: play it, and back to the same view', 'press START 150', 'wait 14000', expect=r'^STRANDBOX dry run: the countdown', capture=r'^(STRANDBOX|FLYCAM|JOB) ')
     p.shot('playing')
+    p.command('stop it: back to the same view', 'puppet.job', ['edit', 'back'], r'^STRANDBOX (back|dry run stopped|flying)', capture=r'^(STRANDBOX|JOB) ', kind='native')
 
 def far(p):
     p.pad('F6: up again', 'key F6 250', 'wait 2500', expect=r'^STRANDBOX flying', capture=FLY)
