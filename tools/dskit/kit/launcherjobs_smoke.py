@@ -120,7 +120,10 @@ def control_ids(source):
 
 def tab_names(source):
     """The launcher's tabs, in order (main.cpp TabNames); Jobs is one of the tiles under More."""
-    found = re.search(r'TabNames\[\]=\{([^}]*)\}', source); return re.findall(r'L"([^"]*)"', found.group(1)) if found else []
+    found = re.search(r'TabNames\[\]=\{([^}]*)\}', source)
+    if not found:
+        raise ValueError('launcher/main.cpp: no tab list')
+    return re.findall(r'L"([^"]*)"', found.group(1))
 
 
 def ini_get(text, section, key):
