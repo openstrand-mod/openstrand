@@ -32,7 +32,7 @@ def build(p):
     p.shot('built')
 
 def back(p):
-    p.pad('B: back to Sam', 'press B 150', 'wait 3000', expect=r'^FLYCAM stopped \(back to Sam\)', capture=FLY, stop=True)
+    p.pad('F6: back to Sam', 'key F6 150', 'wait 3000', expect=r'^FLYCAM stopped \(back to Sam\)', capture=FLY, stop=True)
     p.sleep(3)
     p.command('Sam after it', 'puppet.flycam', ['status'], r'^FLYCAM status', capture=FLY)
     p.shot('back')
@@ -48,7 +48,7 @@ def far(p):
     p.pad('F6: up again', 'key F6 250', 'wait 2500', expect=r'^STRANDBOX flying', capture=FLY)
     p.pad('fast and far', 'key E 2000', 'key W+SHIFT 20000', 'wait 4000', capture=FLY)
     p.command('far from Sam, the world loaded there', 'puppet.flycam', ['status'], r'^FLYCAM status', capture=FLY); p.shot('far')
-    p.pad('B: back over all that way', 'press B 150', 'wait 24000', expect=r'^FLYCAM sam released: the ground under him is back',
+    p.pad('F6: back over all that way', 'key F6 150', 'wait 24000', expect=r'^FLYCAM sam released: the ground under him is back',
           bad=r'^UI state: loading|no longer held', capture=r'^(STRANDBOX|FLYCAM|UI state) ')
     p.command('Sam where he was', 'puppet.flycam', ['status'], r'^FLYCAM status', capture=FLY); p.shot('back-far')
 
@@ -83,7 +83,7 @@ def stage(p):
     p.pad('Y: a copy where the view points', 'press Y 120', 'wait 2500', expect=r'^STAGE o\d+ type 19 asked', capture=STAGE); p.shot('copy')
     p.pad('X: the copy deleted', 'press X 120', 'wait 2500', expect=r'^STAGE record \d+ taken down', capture=STAGE)
     p.pad('Back: the next shelf', 'press BACK 120', 'wait 1500', capture=STAGE); p.shot('shelf')
-    p.pad('B: back', 'press B 150', 'wait 2500', capture=STAGE); p.shot('stage-ground')
+    p.pad('F6: back', 'key F6 150', 'wait 2500', capture=STAGE); p.shot('stage-ground')
     job('the draft closed: all of it gone', 'close', expect=r'^STAGE record \d+ taken down'); p.sleep(4); p.shot('stage-gone')
 
 CARGO = r'^(JOBCARGO|STRANDBOX|JOB) '
@@ -99,7 +99,7 @@ def cargo(p):
     end, _ = p.pad('right: the delivery point, placed', 'key D 1500', 'key 2 120', 'wait 400', 'press A 150', 'wait 800', expect=r'^STRANDBOX put finish', capture=CARGO, stop=True)
     crate, _ = p.pad('Back: the cargo shelf; a crate placed', 'key W 1500', 'key 3 120', 'wait 400', 'press A 150', 'wait 800', expect=r'^STRANDBOX put resins_small', capture=CARGO, stop=True)
     p.shot('cargo-air')
-    p.pad('B: back to Sam', 'press B 150', 'wait 3000', capture=CARGO)
+    p.pad('F6: back to Sam', 'key F6 150', 'wait 3000', capture=CARGO)
     offset = p.mark(); job('the dry run: the crate comes', 'dry', expect=r'^JOBCARGO 1 of 1 there', secs=30)
     p.observe('under way', 15, CARGO, until=r'^JOB state held -> running', offset=offset)
     import re
@@ -124,7 +124,7 @@ def car(p):
     p.pad('a checkpoint', 'key D 2500', 'press A 150', 'wait 800', expect=r'^STRANDBOX put checkpoint', capture=show, stop=True)
     rec, _ = p.pad('Back twice: vehicles; the truck', 'key W 3500', 'key 7 120', 'wait 400', 'press A 150', 'wait 800', expect=r'^STRANDBOX put truck', capture=show, stop=True)
     p.shot('car-air')
-    p.pad('B: back to Sam', 'press B 150', 'wait 3000', capture=show)
+    p.pad('F6: back to Sam', 'key F6 150', 'wait 3000', capture=show)
     job('the dry run: the truck comes', 'dry', expect=r'^JOBVEHICLE o\d+ stands there', secs=40); p.shot('car-there')
     m = re.search(r'put truck (\S+) (\S+) ([\d.-]+)', '\n'.join(rec['lines'])); x, z, y = (float(v) for v in m.groups()) if m else (0, 0, 0)
     for dx, h in ((-2.4, 0), (2.4, 180)):
@@ -151,7 +151,7 @@ def loop(p):
     offset = p.mark(); p.ride('goto', x, y, str(float(z) + 1))
     p.observe('finished: back in the air by itself', 25, show, until=r'^STRANDBOX flying', offset=offset); p.sleep(3); p.shot('loop-back')
     p.command('the view after', 'puppet.flycam', ['status'], r'^FLYCAM status', capture=FLY)
-    p.pad('B: down', 'press B 150', 'wait 4000', capture=show); p.shot('loop-down')
+    p.pad('F6: down', 'key F6 150', 'wait 4000', capture=show); p.shot('loop-down')
     p.command('closed: the shelter goes', 'puppet.job', ['edit', 'close'], r'^STAGE record \d+ taken down', capture=show, kind='native')
 
 def link(p):
@@ -166,7 +166,7 @@ def link(p):
     area, _ = p.pad('back to the job shelf: an area', 'key D 2500', *TAKE_AREA, 'press A 150', 'wait 800', expect=r'^STRANDBOX put area', capture=show, stop=True)
     p.pad('over the enemy again', 'key A 2500', 'wait 800', capture=show); p.shot('link-aim')
     p.pad('Y: linked', 'press Y 150', 'wait 1200', expect=r'^STRANDBOX link \S+: it comes when someone gets here', capture=show); p.shot('linked')
-    p.pad('B: down', 'press B 150', 'wait 3000', capture=show)
+    p.pad('F6: down', 'key F6 150', 'wait 3000', capture=show)
     import re
     m = re.search(r'put area (\S+) (\S+) ([\d.-]+)', '\n'.join(area['lines'])); x, z, y = m.groups() if m else ('0', '0', '0')
     job('the dry run', 'dry', expect=r'^JOB state .* -> running', secs=25)
@@ -197,7 +197,7 @@ def words(p):
     p.pad('a message where the view is', 'key 5 120', 'wait 300', 'key S 2500', 'press A 150', 'wait 800', expect=r'^STRANDBOX writing: Message', capture=show)
     real_keys(p, 'tap:W:60', 'tap:A:60', 'tap:S:60', 'tap:D:60', 'wait:400'); p.shot('words-typing')
     offset = p.mark(); real_keys(p, 'tap:ENTER:60', 'wait:600'); p.observe('Enter keeps it', 6, show, until=r'^STRANDBOX write: message: wasd', offset=offset); p.shot('words-message')
-    job('a checkpoint', 'put', 'checkpoint', '1145', '149', '395'); job('the job named', 'name', 'Probe', 'walk'); p.pad('B: down, saved', 'press B 150', 'wait 3000', expect=r'^STRANDBOX save: ', capture=show)
+    job('a checkpoint', 'put', 'checkpoint', '1145', '149', '395'); job('the job named', 'name', 'Probe', 'walk'); p.pad('F6: down, saved', 'key F6 150', 'wait 3000', expect=r'^STRANDBOX save: ', capture=show)
     job('the dry run', 'dry', expect=r'^SPAWNREG group .* mule ready in', secs=30); p.sleep(12); p.shot('words-walks')
     job('stopped', 'back'); job('closed', 'close')
 
@@ -212,7 +212,7 @@ def match(p):
     zone, _ = p.pad('the next shelf: a capture zone', 'key D 2500', 'key 4 120', 'wait 300', 'press A 150', 'wait 800', expect=r'^STRANDBOX put capture', capture=show, stop=True); p.shot('match-zone')
     job('a storm over it', 'put', 'storm', '1145', '149', '295', expect=r'^JOBSKY storm')
     p.sleep(8); p.shot('match-storm'); look('the hour and weather now')
-    p.pad('B: down', 'press B 150', 'wait 4000', capture=show); p.shot('match-ground')
+    p.pad('F6: down', 'key F6 150', 'wait 4000', capture=show); p.shot('match-ground')
     job('the match', 'dry', expect=r'^JOB state held -> running', secs=30)
     import re
     m = re.search(r'put capture (\S+) (\S+) ([\d.-]+)', '\n'.join(zone['lines'])); x, z, y = m.groups() if m else ('0', '0', '0')
@@ -228,7 +228,7 @@ def boss(p):
     job('a new draft', 'new', expect=r'^STRANDBOX new'); job('a points match', 'put', 'points')
     p.pad('F6: up, looking down', 'key F6 250', 'wait 2500', 'press B 120', 'wait 400', 'key E 2500', 'look 0 -1 450', 'wait 1500', expect=r'^STRANDBOX flying', capture=show, stop=True)
     p.pad('the last shelf: a titan', 'key W 3000', 'key 9 120', 'wait 300', 'press A 150', 'wait 800', expect=r'^STRANDBOX put titan', capture=show, stop=True); p.shot('boss-air')
-    p.pad('B: down', 'press B 150', 'wait 3000', capture=show)
+    p.pad('F6: down', 'key F6 150', 'wait 3000', capture=show)
     offset = p.mark(); job('the match', 'dry', expect=r'^JOB state held -> running', secs=30)
     p.observe('the titan comes', 90, show, until=r'^SPAWNREG group .* titan ready in', offset=offset); p.sleep(3); p.shot('boss-there'); p.sleep(8); p.shot('boss-fight')
     job('stopped: it goes', 'back'); p.sleep(4); p.shot('boss-gone'); job('closed', 'close')
@@ -246,7 +246,7 @@ def ui(p):
     p.pad('two teams', 'press DOWN 150', 'wait 300', 'press RIGHT 150', 'wait 600', expect=r'^STRANDBOX set teams 2', capture=show)
     p.pad('done; the bosses by shelf', 'press B 120', 'wait 300', 'press BACK 120', 'wait 300', *['press LB 120', 'wait 200'] * 2, 'wait 500', capture=show); p.shot('ui-bosses')
     p.pad('closed; a MULE', 'press B 120', 'wait 300', 'key 8 120', 'key D 1500', 'press A 150', 'wait 600', expect=r'^STRANDBOX put mule', capture=show)
-    p.pad('its settings: more of them, tougher', 'press RIGHT 120', 'wait 200', 'press RIGHT 120', 'wait 200', *['press DOWN 120', 'wait 150'] * 3, *['press RIGHT 120', 'wait 150'] * 3, 'wait 600', expect=r'^STRANDBOX set opt\\.', capture=show); p.shot('ui-mule')
+    p.pad('its settings: more of them, tougher', 'press RIGHT 120', 'wait 200', 'press RIGHT 120', 'wait 200', *['press DOWN 120', 'wait 150'] * 3, *['press RIGHT 120', 'wait 150'] * 3, 'wait 600', expect=r'^STRANDBOX set opt.', capture=show); p.shot('ui-mule')
     p.pad('undo, three times', *['press LS 120', 'wait 300'] * 3, expect=r'^STRANDBOX undo', capture=show)
     offset = p.mark(); p.pad('played', 'press B 120', 'wait 300', 'press START 150', 'wait 14000', expect=r'^JOB state held -> running', capture=show); p.shot('ui-playing')
     p.command('stopped', 'puppet.job', ['edit', 'back'], r'^STRANDBOX (back|dry run stopped|flying)', capture=show, kind='native')
