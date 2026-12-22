@@ -386,7 +386,7 @@ bool flycamAllowed(Runtime& r){return r.inWorldNow()&&!(r.cache.local.flags&(ds:
     // What the overlay shows is creator.h's picture of the draft, the hand and what they point at.
     void Runtime::flyDraw(){
         if(!flyPainter||!flyHand)return;
-        mod::overlay::publish(std::make_shared<mod::overlay::Scene>(flyPainter->paint(flyView())));
+        if(config.overlay)mod::overlay::publish(std::make_shared<mod::overlay::Scene>(flyPainter->paint(flyView())));
         if(!flyOverlayNoted&&(mod::overlay::drawing()||!mod::overlay::trouble().empty())){flyOverlayNoted=true;
             note(("OVERLAY "+(mod::overlay::trouble().empty()?std::string("drawing"):"not drawing: "+mod::overlay::trouble())+"\n").c_str());}
     }

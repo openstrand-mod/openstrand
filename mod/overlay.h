@@ -1,6 +1,6 @@
 #pragma once
-// The Strandbox overlay: outlines, labels and the building controls drawn over the game's finished picture, only while a
-// player builds from the air. The game thread publishes what to draw (Scene) and where the camera is; the proxy calls
+// The Strandbox overlay: outlines, labels and the building controls drawn over the game's finished picture, while a
+// player builds from the air, on the title screen and in a points match (cards.h). The game thread publishes what to draw (Scene) and where the camera is; the proxy calls
 // mod_overlay_present on the game's present thread before the picture is shown (redirect/overlay_hook.h). That thread reads
 // no game memory and waits for nothing: a frame that cannot be drawn at once goes out without the overlay.
 // What it looks like is overlay_ui.cpp (Dear ImGui, vendor/imgui), the same code that draws it into a file (overlay_shot.cpp).
@@ -24,7 +24,11 @@ struct Chip { std::string text;uint16_t icon=0;uint32_t tint=0xffffffff; };
 struct Row { std::string label,value;float part=-1;bool toggle=false,on=false,changed=false; };   // part: 0..1 along its range, below 0 none
 struct Panel { bool open=false;std::string title,sub,help;uint16_t icon=0;uint32_t tint=0xffffffff;std::vector<Row> rows;size_t row=0; };
 struct Catalogue { bool open=false;std::string title="Catalogue";std::vector<Shelf> shelves;size_t shelf=0;std::vector<Card> cards;size_t card=0;std::string search; };
+struct Greeting { struct Row { std::string name,text;bool now=false; };bool on=false,waits=false;std::string title,tip;std::vector<Row> rows;std::vector<std::string> here; };   // the title screen's card (cards.h); now: the menu row chosen; waits: for someone
+struct Score { struct Side { std::string name;unsigned points=0;uint32_t color=0xffffffff;bool mine=false; };
+    bool on=false,hurry=false,beat=false;std::string job,clock,zone,big,small;std::vector<Side> sides;unsigned to=0,count=0;uint32_t zoneColor=0xffffffff,bigColor=0xffffffff;float part=0; };   // a match (cards.h); big: in the middle, count: its seconds, part: what is left of them
 struct Scene {
+    Greeting greeting;Score score;                          // instead of the editor's
     std::vector<Ring> rings;std::vector<Line> lines;std::vector<Label> labels;
     std::string title;std::vector<Chip> chips;std::string status;bool ready=false;   // the job, and whether it can be played
     std::string action;bool able=false;                     // what the main button does now, and whether it does

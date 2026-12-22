@@ -133,6 +133,7 @@ constexpr int INVALID_SOCKET=-1;
 #include "overlay.h"
 #include "stageset.h"
 #include "comeback.h"
+#include "cards.h"
 #include "cargoset.h"
 #include "creator.h"
 #include "chat.h"

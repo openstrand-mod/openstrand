@@ -1,6 +1,7 @@
 // The editor's screens as pictures, without the game: overlay-shot SCREEN BACKGROUND.ppm OUT.ppm FONTS/ (make overlay-shot).
 // The draft, the hand and the picture are the real ones; only the ground is made up.
 #include "creator.h"
+#include "cards.h"
 #include "overlay_shot.h"
 #include "overlay_ui.h"
 #include <cstring>
@@ -21,7 +22,7 @@ struct Stage {
 };
 }
 int main(int n,char** a){
-    if(n<5){std::puts("overlay-shot empty|build|enemy|rules|catalogue|bosses|search|begin|write|wait BACKGROUND.ppm OUT.ppm FONTS/ [WIDTH HEIGHT]");return 2;}
+    if(n<5){std::puts("overlay-shot empty|build|enemy|rules|catalogue|bosses|search|begin|write|wait|host|guest|match|out|won BACKGROUND.ppm OUT.ppm FONTS/ [WIDTH HEIGHT]");return 2;}
     const std::string what=a[1];Stage s;s.v.pad=what=="enemy"||what=="bosses";using B=flyedit::Buttons;
     s.v.aim.found=true;s.v.aim.at={6,100,-8};
     if(what=="build"||what=="enemy"||what=="write"||what=="wait"||what=="rules"){
@@ -34,10 +35,15 @@ int main(int n,char** a){
     if(what=="catalogue"||what=="bosses"||what=="search"){s.begin("start:delivery",0,-30);s.go("sel none");s.hand.hold(what=="bosses"?"octopus":"watchtower");s.hand.open(true);if(what=="search"){for(char c:std::string("tar"))s.hand.type(c);s.v.cursor=true;s.v.cx=900;s.v.cy=420;}}
     if(what=="begin"){s.hand.hold("start:delivery");s.hand.open(true);}
     if(what=="ghost")s.hand.hold("start:race");
+    overlay::Scene card;bool carded=true;
+    if(what=="host"||what=="guest"){cards::TitleFacts t;t.group=t.shared=true;t.focus="itm_continue";t.groupKey="F4";t.statusKey="F5";if(what=="host"){t.host=true;t.here={"Visiting Sam"};}else{t.hostSeen=t.hostWaits=true;t.hostName="Host Sam";t.here={"Host Sam"};}card.greeting=cards::title(t);}
+    else if(what=="match"||what=="out"||what=="won"){cards::MatchFacts m;m.job="Hold the hill";m.sides=true;m.rows={{"Orange",1,64,false},{"Blue",0,41,true}};m.to=100;m.timed=true;m.leftMs=252000;m.zone=cards::MatchFacts::Zone::Holding;
+        if(what=="out"){m.out=5;m.outOf=8;}if(what=="won"){m.over=m.won=true;m.timed=false;m.rows={{"Blue",0,100,true},{"Orange",1,64,false}};m.outcome="Your side wins, 100 points to 64.";}card.score=cards::match(m);}
+    else carded=false;
     shot::Picture back;if(!back.readPpm(a[2])){std::puts("no background");return 1;}
     const int W=n>6?std::atoi(a[5]):1920,H=n>6?std::atoi(a[6]):1080;auto out=back.scaled(W,H);
     ImGui::CreateContext();auto& io=ImGui::GetIO();io.IniFilename=nullptr;io.LogFilename=nullptr;io.BackendFlags|=ImGuiBackendFlags_RendererHasTextures;io.DisplaySize={float(W),float(H)};io.DeltaTime=.05f;
     const auto f=overlay::ui::fonts(a[4]);
-    for(int i=0;i<40;++i){ImGui::NewFrame();overlay::ui::draw(s.scene(),s.cam,float(W),float(H),f,10+i*.05);ImGui::Render();shot::textures(ImGui::GetDrawData());}   // until everything that moves is at rest
+    for(int i=0;i<40;++i){ImGui::NewFrame();overlay::ui::draw(carded?card:s.scene(),s.cam,float(W),float(H),f,10+i*.05);ImGui::Render();shot::textures(ImGui::GetDrawData());}   // until everything that moves is at rest
     shot::draw(ImGui::GetDrawData(),out);return out.writePpm(a[3])?0:1;
 }

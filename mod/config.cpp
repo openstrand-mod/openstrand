@@ -822,6 +822,7 @@ Config parseConfig(const std::string& s) {
         c.storyPanelKey=unsigned(k);}
     // The mod status screen (modstatus.h): on in every mode, a key (F5) opens it and turns its pages; 0 leaves only the one-time notice.
     c.statusScreen=boolean("status_screen",true);
+    c.overlay=boolean("overlay",true);
     if(values.count("status_key")){
         auto k=number("status_key");
         if(k>0xfe)throw std::runtime_error("status_key must be a virtual-key code 0..254 (0: off)");

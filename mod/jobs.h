@@ -359,6 +359,7 @@ public:
     const Job& job() const {return doc_;}
     const std::string& digest() const {return digest_;}   // digestHex of the document as given
     Mode mode() const {return mode_;}
+    bool contested() const {return contested_;}bool holding() const {return holding_;}   // a points match: the zone he stands in
     unsigned stage() const {return stage_;}             // the stage running (== stages.size() when all are done)
     uint64_t elapsed() const;                           // the clock (penalties not added)
     uint64_t result() const {return result_;}           // finished: the time with penalties

@@ -100,6 +100,7 @@ def match():
     goto(0, 40, 0); time.sleep(14)
     a, b = points(0, m[0]), points(1, m[1]); report['alone'] = [a, b]
     check('alone_scores', a[0] >= 5 and b[0] == 0); live.pictures('alone')
+    check('scoreboard_drawn', bool(both(r'^CARD match', 5)))
     goto(1, 42, 2); time.sleep(4)
     before = points(0, m[0]); time.sleep(12); after, rival = points(0, m[0]), points(1, m[1])
     report['contested'] = [before, after, rival]

@@ -205,6 +205,40 @@ void writing(const Pen& p,const Scene& s){
     const float k=p.k,W=std::max(620*k,p.wide(p.f.text,26,typed)+90*k),H=150*k,x=(p.w-W)/2,y=p.h/2-H-70*k+(1-a)*14*k;p.d->AddRectFilled({0,0},{p.w,p.h},rgb(0x04070A,.4f*a));p.glass(x,y,W,H,18*k,a);
     p.text(p.f.text,17,x+30*k,y+18*k,fade(Accent,a),asks);p.box(x+24*k,y+48*k,W-48*k,50*k,fade(rgb(0x060A0E,.8f),a),12*k);p.edge(x+24*k,y+48*k,W-48*k,50*k,fade(Accent,a),12*k,1.6f*k);p.text(p.f.text,26,x+42*k,y+55*k,fade(Text,a),typed+(std::fmod(p.t,1.)<.55?"|":""));
     float cx=x+28*k;cx+=p.cap("Enter",cx,y+110*k,a)+8*k;p.text(p.f.text,16,cx,y+112*k,fade(Soft,a),"keep it");cx+=p.wide(p.f.text,16,"keep it")+20*k;cx+=p.cap("Esc",cx,y+110*k,a)+8*k;p.text(p.f.text,16,cx,y+112*k,fade(Soft,a),"leave it as it was");}
+void greeting(const Pen& p,const Greeting& g){
+    const float k=p.k,W=450*k,pad=26*k,wrap=(W-2*pad)/k-16;float H=88*k;std::vector<float> high;
+    for(auto& r:g.rows){high.push_back(34*k+p.measure(p.f.text,18,r.text,wrap).y+16*k);H+=high.back();}
+    std::string here;for(auto& n:g.here)here+=(here.empty()?"":", ")+n;
+    const float hereH=here.empty()?0:p.measure(p.f.text,16,"Here too: "+here,wrap).y+16*k,tipH=g.tip.empty()?0:p.measure(p.f.text,15,g.tip,wrap+16).y+22*k;H+=hereH+tipH+8*k;
+    const float in=p.ease("greeting",1,6,0),x=64*k-(1-in)*30*k,y=p.h-64*k-H;p.glass(x,y,W,H,16*k,in);
+    p.text(p.f.bold,14,x+pad,y+20*k,fade(Accent,in),"OPENSTRAND");p.text(p.f.bold,26,x+pad,y+38*k,fade(Text,in),p.fit(p.f.bold,26,g.title,W-2*pad));
+    if(g.waits)for(int i=0;i<3;++i)p.d->AddCircleFilled({x+W-pad-float(2-i)*13*k,y+29*k},3.6f*k,fade(Accent,in*(.25f+.75f*std::max(0.f,float(std::sin(p.t*3.2-i*.8))))));
+    float at=y+88*k;for(size_t i=0;i<g.rows.size();++i){const auto& r=g.rows[i];const float on=p.ease("greet"+r.name,r.now||g.waits?1.f:0.f,14);
+        if(on>.01f){p.box(x+12*k,at-4*k,W-24*k,high[i]-6*k,fade((Accent&0xffffff)|0x20000000,in*on),10*k);p.box(x+12*k,at+4*k,3.5f*k,high[i]-22*k,fade(Accent,in*on),2*k);}
+        p.text(p.f.bold,20,x+pad+4*k,at+2*k,fade(Text,in),r.name);p.text(p.f.text,18,x+pad+4*k,at+30*k,fade(rgb(0xC4D3DD),in),r.text,0,wrap);at+=high[i];}
+    if(!here.empty()){p.text(p.f.text,16,x+pad+4*k,at+4*k,fade(mix(Good,Text,.45f),in),"Here too: "+here,0,wrap);at+=hereH;}
+    if(!g.tip.empty()){p.d->AddLine({x+pad,at+4*k},{x+W-pad,at+4*k},fade(Hair,in),1);p.text(p.f.text,15,x+pad+4*k,at+12*k,fade(Soft,in),g.tip,0,wrap+16);}}
+void score(const Pen& p,const Score& s){
+    const float k=p.k,H=62*k,cell=210*k,mid=s.clock.empty()&&!s.to?0:128*k,gap=8*k,y=26*k;const size_t n=s.sides.size();
+    // His own side to the left of the clock, the others to the right.
+    auto side=[&](const Score::Side& e,float x){
+        p.glass(x,y,cell,H,12*k);if(e.mine)p.edge(x,y,cell,H,fade(e.color,.85f),12*k,1.8f*k);
+        const float up=p.ease("score"+e.name,float(e.points),10);p.text(p.f.bold,17,x+16*k,y+17*k,mix(e.color,Text,.35f),p.fit(p.f.bold,17,e.name,cell-100*k));
+        p.text(p.f.bold,32,x+cell-16*k,y+6*k,Text,std::to_string(int(up+.5f)),1);
+        const float w=cell-32*k,part=s.to?std::clamp(up/float(s.to),0.f,1.f):0;p.box(x+16*k,y+H-11*k,w,4*k,rgb(0xCFE8F5,.14f),2*k);if(part>0)p.box(x+16*k,y+H-11*k,std::max(4*k,w*part),4*k,e.color,2*k);};
+    const float all=float(n)*cell+mid+float(n)*gap;float x=n<=2?p.w/2-mid/2-gap-cell:(p.w-all)/2;
+    for(size_t i=0;i<n;++i){side(s.sides[i],x);x+=cell+gap;
+        if(i==0&&mid>0){p.glass(x,y,mid,H,12*k);const float beat=s.hurry?.65f+.35f*float(std::sin(p.t*6)):1;
+            if(s.clock.empty())p.text(p.f.bold,24,x+mid/2,y+7*k,Text,std::to_string(s.to),.5f);else p.text(p.f.bold,28,x+mid/2,y+3*k,fade(s.hurry?Bad:Text,beat),s.clock,.5f);
+            p.text(p.f.text,14,x+mid/2,y+37*k,Soft,s.clock.empty()?"points to win":"first to "+std::to_string(s.to),.5f);x+=mid+gap;}}
+    if(!s.zone.empty()){const float w=p.wide(p.f.bold,17,s.zone)+46*k,zx=(p.w-w)/2,zy=y+H+10*k,beat=s.beat?.55f+.45f*float(std::sin(p.t*7)):1;p.glass(zx,zy,w,32*k,16*k);
+        p.d->AddCircleFilled({zx+18*k,zy+16*k},5*k,fade(s.zoneColor,beat));p.text(p.f.bold,17,zx+31*k,zy+4.5f*k,mix(s.zoneColor,Text,.5f),s.zone);}
+    const float in=p.ease("big",s.big.empty()?0.f:1.f,9,0);if(s.big.empty())return;
+    const float bw=std::max(p.wide(p.f.bold,34,s.big),p.wide(p.f.text,18,s.small))+(s.count?150*k:80*k),bh=(s.count?104:86)*k,bx=(p.w-bw)/2,by=p.h*.27f-(1-in)*16*k;
+    p.glass(bx,by,bw,bh,18*k,in);p.edge(bx,by,bw,bh,fade(s.bigColor,.7f*in),18*k,2*k);
+    if(s.count){const ImVec2 c{bx+58*k,by+bh/2};p.d->AddCircle(c,32*k,fade(rgb(0xCFE8F5,.18f),in),48,5*k);p.d->PathArcTo(c,32*k,-1.5708f,-1.5708f+6.28318f*p.ease("part",s.part,6,1),48);p.d->PathStroke(fade(s.bigColor,in),0,5*k);
+        p.text(p.f.bold,30,c.x,c.y-20*k,fade(Text,in),std::to_string(s.count),.5f);p.text(p.f.bold,32,bx+112*k,by+18*k,fade(Text,in),s.big);p.text(p.f.text,18,bx+112*k,by+60*k,fade(Soft,in),s.small);}
+    else p.text(p.f.bold,34,p.w/2,by+18*k,fade(Text,in),s.big,.5f);}
 }
 Fonts fonts(const std::string& folder){
     auto& io=ImGui::GetIO();Fonts f;auto load=[&](const char* n)->ImFont*{const auto path=folder+n;FILE* x=std::fopen(path.c_str(),"rb");if(!x)return nullptr;std::fclose(x);return io.Fonts->AddFontFromFileTTF(path.c_str(),20);};
@@ -215,6 +249,8 @@ Fonts fonts(const std::string& folder){
 void draw(const Scene& s,const Camera& c,float w,float h,const Fonts& f,double seconds){
     static double last=0;const float dt=float(std::clamp(seconds-last,0.,.1));last=seconds;
     Pen p{ImGui::GetBackgroundDrawList(),f,scale(h),w,h,seconds,dt};World world{p,c};
+    if(s.greeting.on){greeting(p,s.greeting);return;}
+    if(s.score.on){score(p,s.score);return;}
     for(auto& l:s.lines)world.path(l);
     for(auto& r:s.rings)world.ring(r);
     world.labels(s.labels);
