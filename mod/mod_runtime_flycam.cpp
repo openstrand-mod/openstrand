@@ -4,6 +4,7 @@
 #include "assets.h"
 #include "buildkinds.h"
 #include "cargokinds.h"
+#include "vehiclekinds.h"
 #include "own_strand.h"
 #include "mule_goal.h"
 #include "serverworld.h"
@@ -221,9 +222,10 @@ bool flycamAllowed(Runtime& r){return r.inWorldNow()&&!(r.cache.local.flags&(ds:
         flyResume.reset();flyReturn=FlyReturn::No;flyEditing=true;flyBlood.reset();flyBloodAt=0;
         if(!flyHand){std::vector<mod::flyedit::Item> items{{"checkpoint","Checkpoint","The job"},{"finish","Delivery point","The job"},{"area","Area","The job"},{"start","Start of the job","The job"}};
             for(auto& c:mod::cargokinds::Kinds)items.push_back({c.name,c.title,"Cargo"});
+            for(auto& c:mod::vehiclekinds::Kinds)items.push_back({c.name,c.title,"Vehicles"});
             for(auto& b:mod::buildkinds::Kinds)items.push_back({b.name,b.title,"Structures"});
             for(size_t i=0;i<mod::assets::count();++i){const auto a=mod::assets::at(i);if(a.refused.empty()){const auto t=mod::assets::shown(a.name);items.push_back({a.name,t.title?t.title:a.name,t.shelf});}}
-            static const std::vector<std::string> order{"The job","Cargo","Structures","Enemies","BTs","War machines","Bosses"};
+            static const std::vector<std::string> order{"The job","Cargo","Vehicles","Structures","Enemies","BTs","War machines","Bosses"};
             std::stable_sort(items.begin(),items.end(),[&](const auto& a,const auto& b){auto at=[&](const std::string& c){return std::find(order.begin(),order.end(),c)-order.begin();};return at(a.category)<at(b.category);});
             flyHand=std::make_unique<mod::flyedit::Hand>(std::move(items));flyHand->hold("checkpoint");}
         if(!flyLock.take&&sampler)flyLock=mod::dialog::nativeLock(*sampler,0x4d464c59);   // 'MFLY'
@@ -315,14 +317,14 @@ bool flycamAllowed(Runtime& r){return r.inWorldNow()&&!(r.cache.local.flags&(ds:
         mod::overlay::Line way;way.color=0x90ffffff;way.width=2;size_t n=0;
         for(auto& o:things){
             using K=mod::scene::Kind;const bool on=std::find(chosen.begin(),chosen.end(),o.id)!=chosen.end(),aimed=flyAim.thing==o.id;
-            uint32_t c=o.kind==K::Start?Green:o.kind==K::Checkpoint?White:o.kind==K::Area?Blue:o.kind==K::Structure?Orange:o.kind==K::Cargo?Yellow:o.kind==K::Finish?Green:Red;if(on)c=Gold;
+            uint32_t c=o.kind==K::Start?Green:o.kind==K::Checkpoint?White:o.kind==K::Area?Blue:o.kind==K::Structure?Orange:o.kind==K::Cargo||o.kind==K::Vehicle?Yellow:o.kind==K::Finish?Green:Red;if(on)c=Gold;
             const float w=on||aimed?4.f:2.f;const auto p=at(o.at);
             if(o.corners.empty())s->rings.push_back({p,std::max(1.5f,o.kind==K::Enemy?std::max(3.f,o.radius):o.radius),c,w});
             else{mod::overlay::Line l;l.color=c;l.width=w;l.closed=true;for(auto& k:o.corners)l.points.push_back({o.at.x+k[0],o.at.z+k[1],o.at.y});s->lines.push_back(l);}
             const double tall=o.kind==K::Area?0:o.kind==K::Cargo?1.5:o.kind==K::Enemy?3:o.kind==K::Structure?4:6;
-            if(o.kind==K::Structure){const double r=o.yaw*3.14159265358979/180;const double m=std::max(3.f,o.radius)*1.3;s->lines.push_back({{p,{p[0]+m*std::sin(r),p[1]+m*std::cos(r),p[2]}},c,w,false});}   // which way it faces
+            if(o.kind==K::Structure||o.kind==K::Vehicle){const double r=o.yaw*3.14159265358979/180;const double m=std::max(3.f,o.radius)*1.3;s->lines.push_back({{p,{p[0]+m*std::sin(r),p[1]+m*std::cos(r),p[2]}},c,w,false});}   // which way it faces
             if(tall>0){mod::overlay::Line pole;pole.color=c;pole.width=w;pole.points={p,{p[0],p[1],p[2]+tall}};s->lines.push_back(pole);}
-            std::string name=o.kind==K::Start?"Start":o.kind==K::Finish?"Delivery point":o.kind==K::Cargo?(o.name.empty()?std::string(mod::cargokinds::find(o.asset)->title):o.name):o.kind==K::Checkpoint?(o.name.empty()?"Checkpoint":o.name)+(++n?"":""):o.kind==K::Area?"Area "+std::to_string(int(o.radius))+" m":(o.name.empty()?(o.kind==K::Structure?std::string(mod::buildkinds::find(o.asset)->title):mod::assets::shown(o.asset).title?std::string(mod::assets::shown(o.asset).title):o.asset):o.name)+(o.count>1?" x"+std::to_string(o.count):"");
+            std::string name=o.kind==K::Start?"Start":o.kind==K::Finish?"Delivery point":o.kind==K::Vehicle?(o.name.empty()?std::string(mod::vehiclekinds::find(o.asset)->title):o.name):o.kind==K::Cargo?(o.name.empty()?std::string(mod::cargokinds::find(o.asset)->title):o.name):o.kind==K::Checkpoint?(o.name.empty()?"Checkpoint":o.name)+(++n?"":""):o.kind==K::Area?"Area "+std::to_string(int(o.radius))+" m":(o.name.empty()?(o.kind==K::Structure?std::string(mod::buildkinds::find(o.asset)->title):mod::assets::shown(o.asset).title?std::string(mod::assets::shown(o.asset).title):o.asset):o.name)+(o.count>1?" x"+std::to_string(o.count):"");
             s->labels.push_back({{p[0],p[1],p[2]+tall},name,c});
             if(o.kind==K::Start||o.kind==K::Checkpoint)way.points.push_back({p[0],p[1],p[2]+0.5});}
         if(way.points.size()>1)s->lines.push_back(way);
@@ -428,6 +430,44 @@ bool flycamAllowed(Runtime& r){return r.inWorldNow()&&!(r.cache.local.flags&(ds:
         const std::string line="JOBCARGO "+std::to_string(there)+" of "+std::to_string(wants.size())+" there, "+std::to_string(mine)+" carried\n";
         if(line!=jobCargoLine){jobCargoLine=line;note(line.c_str());}
         jobCargo=pieces;
+    }
+    // The loaded run's vehicles, in every player's game its own: the game's online-vehicle request (parked.h) and the promotion that
+    // gives it a body, once the run is under way and he is near. Taken away when the run is over and he is out of it.
+    void Runtime::tickJobVehicles(uint64_t now){
+        if(now<jobVehicleAt+500||!sampler)return;
+        jobVehicleAt=now;
+        const mod::jobs::Job* job=nullptr;uint64_t run=0;
+        if(jobGlue&&jobGlue->runner()){using S=mod::jobs::State;const auto& r=*jobGlue->runner();const auto st=r.state();
+            if((st==S::Held||st==S::Running||st==S::Suspended)&&mod::jobs::vehiclesOf(r.job())){job=&r.job();run=jobGlue->serial();}}
+        if((!job&&jobVehicles.empty())||!inWorldNow())return;
+        const auto anchor=anchorNow();if(!anchor.entity)return;
+        if(!debugVehicles){if(jobVehicleNoted)return;
+#ifdef MOD_FAKE_NETWORK
+            debugVehicles=fakeParkedApi();
+#else
+            try{debugVehicles=mod::parked::nativeApi(*sampler);}catch(const std::exception& e){jobVehicleNoted=true;note((std::string("JOBVEHICLE unavailable: ")+e.what()+"\n").c_str());return;}
+#endif
+        }
+        if(jobVehiclePorter!=anchor.entity){jobVehiclePorter=anchor.entity;jobVehicles.clear();}   // another world
+        const auto copies=debugVehicles->copies();mod::vehicle::Reader reader(*sampler);const auto riding=reader.read(mod::nowUs());
+        for(auto it=jobVehicles.begin();it!=jobVehicles.end();){auto& v=it->second;const auto c=copies.find(v.id);
+            if(c!=copies.end()&&c->second.entity&&!v.there){v.there=true;note(("JOBVEHICLE "+it->first+" stands there as "+v.id+"\n").c_str());}
+            if(job&&v.run==run){++it;continue;}
+            if(c==copies.end()){if(!v.there&&now<v.at+mod::parked::AppearMs){++it;continue;}it=jobVehicles.erase(it);continue;}   // gone, or never came
+            if(!riding.available||riding.riding){++it;continue;}   // never from under him
+            if(debugVehicles->remove(v.id)){note(("JOBVEHICLE "+it->first+" taken away\n").c_str());it=jobVehicles.erase(it);}else ++it;}
+        if(!job)return;
+        for(auto& o:job->objects){const auto* k=mod::vehiclekinds::find(o.vehicle);if(!k||jobVehicles.count(o.id))continue;
+            const auto& p=o.spawn.at;const auto& me=anchor.pose.position;if(std::hypot(p.x-me[0],p.z-me[1])>300)continue;
+            const double a=o.yaw*3.14159265358979/180;const float c=float(std::cos(a)),s=float(std::sin(a));
+            mod::parked::Vehicle v;v.id="yjob-"+std::to_string(std::hash<std::string>{}(mod::runStamp())%1000000)+"-"+std::to_string(++jobVehicleSerial);
+            v.kind=k->kind;v.area=gameArea;v.at.position={p.x,p.z,p.y+0.5};v.at.rotation={c,-s,0,s,c,0,0,0,1};   // rows right, forward, up; 0 north, 90 east
+            std::set<uint64_t> before;if(debugVehicles->unitActors)for(auto& u:debugVehicles->unitActors(v.kind))before.insert(u.actor);
+            const bool asked=debugVehicles->spawn(v);note(("JOBVEHICLE "+o.id+" "+o.vehicle+(asked?" asked for as ":" refused as ")+v.id+"\n").c_str());
+            jobVehicles[o.id]={v.id,now,run,false};
+            if(asked){if(vehicleBodyPorter!=anchor.entity)vehicleBodyRequests.clear();
+                vehicleBodyPorter=anchor.entity;vehicleBodyRequests.push_back({mod::vehiclebody::Probe(v,std::move(before),now),false,true});}
+            break;}   // one a step
     }
 #ifndef _WIN32
 #pragma GCC visibility pop

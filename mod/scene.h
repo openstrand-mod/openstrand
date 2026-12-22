@@ -24,7 +24,7 @@
 #include <vector>
 namespace mod::scene {
 using Point=route::Point;
-enum class Kind : uint8_t { Start, Finish, Checkpoint, Area, Enemy, Structure, Cargo };   // later: Vehicle, Sign
+enum class Kind : uint8_t { Start, Finish, Checkpoint, Area, Enemy, Structure, Cargo, Vehicle };   // later: Sign
 const char* kindName(Kind);
 struct Object {
     std::string id;                               // "c1", "a2", "o3", ... ("start", "finish"): a number is never used again in this scene

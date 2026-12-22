@@ -229,6 +229,7 @@ void expand(Job& j){
         const auto where=a.where;const std::string id=a.object;a=o->spawn;a.where=where;a.object=id;}
 }
 unsigned ownCargo(const Job& j){unsigned n=0;for(auto& o:j.objects)n+=!o.cargo.empty();return n;}
+unsigned vehiclesOf(const Job& j){unsigned n=0;for(auto& o:j.objects)n+=!o.vehicle.empty();return n;}
 void adopt(Job& j){
     std::set<std::string> ids;
     for(auto& x:j.paths)ids.insert(x.id);
@@ -342,6 +343,9 @@ std::optional<Job> parse(const std::string& s,std::string* why){
                 if(x.get("asset").isString()&&buildkinds::find(x.get("asset").string())){
                     only(x,w,{"id","asset","at","yaw","name","group"});if(!x.has("at"))bad(w+" needs at");
                     o.structure=x.get("asset").string();o.spawn.at=point(x.get("at"),w+".at");o.yaw=whole(x,"yaw",w,0,359,0);}
+                else if(x.get("asset").isString()&&vehiclekinds::find(x.get("asset").string())){
+                    only(x,w,{"id","asset","at","yaw","name","group"});if(!x.has("at"))bad(w+" needs at");
+                    o.vehicle=x.get("asset").string();o.spawn.at=point(x.get("at"),w+".at");o.yaw=whole(x,"yaw",w,0,359,0);}
                 else if(x.get("asset").isString()&&cargokinds::find(x.get("asset").string())){
                     only(x,w,{"id","asset","at","name","group"});if(!x.has("at"))bad(w+" needs at");
                     o.cargo=x.get("asset").string();o.spawn.at=point(x.get("at"),w+".at");}
@@ -393,6 +397,7 @@ std::optional<Job> parse(const std::string& s,std::string* why){
                         if(!o)bad(w+": object "+id+" does not exist");
                         if(!o->structure.empty())bad(w+": "+id+" is a structure: it stands without a trigger");
                         if(!o->cargo.empty())bad(w+": "+id+" is cargo: it lies there without a trigger");
+                        if(!o->vehicle.empty())bad(w+": "+id+" is a vehicle: it stands there without a trigger");
                         Action a=o->spawn;a.where=where;a.object=id;t.actions.push_back(a);}}
                 j.triggers.push_back(t);}}
         // References.
@@ -425,6 +430,7 @@ std::optional<Job> parse(const std::string& s,std::string* why){
         {std::vector<std::string> paths;for(auto& x:j.paths)paths.push_back(x.id);
          for(auto& o:j.objects)if(!o.fixed())if(auto why=trapopts::check(o.spawn.options,o.spawn.spawn,o.spawn.behaviour,&paths);!why.empty())bad("object "+o.id+": "+why);}
         adopt(j);if(j.objects.size()>ObjectsMax)bad("objects: at most 1000");
+        if(vehiclesOf(j)>vehiclekinds::Most)bad("objects: at most 8 vehicles");
         if(j.story){unsigned n=0,first=0;
             for(size_t i=0;i<j.stages.size();++i)for(auto& o:j.stages[i].objectives)if(o.kind==ObjectiveKind::Story){++n;if(i==0)++first;}
             if(n!=1||first!=1)bad("a story job has one story objective, in its first stage");}
@@ -516,7 +522,7 @@ std::string write(const Job& given,bool rules,bool id){
             o+="],\"y\":"+(a.band?"["+num(a.low)+","+num(a.high)+"]":std::string("null"))+"}";}}
     o+="],\"objects\":[";
     for(size_t i=0;i<j.objects.size();++i){auto& x=j.objects[i];auto& a=x.spawn;
-        if(!x.structure.empty()){o+=std::string(i?",":"")+"{\"id\":"+quote(x.id)+",\"asset\":"+quote(x.structure)+",\"at\":"+pt(a.at)+",\"yaw\":"+u(x.yaw);
+        if(!x.structure.empty()||!x.vehicle.empty()){o+=std::string(i?",":"")+"{\"id\":"+quote(x.id)+",\"asset\":"+quote(x.structure.empty()?x.vehicle:x.structure)+",\"at\":"+pt(a.at)+",\"yaw\":"+u(x.yaw);
             if(!rules)o+=(x.name.empty()?std::string():",\"name\":"+quote(x.name))+(x.group.empty()?std::string():",\"group\":"+quote(x.group));
             o+="}";continue;}
         if(!x.cargo.empty()){o+=std::string(i?",":"")+"{\"id\":"+quote(x.id)+",\"asset\":"+quote(x.cargo)+",\"at\":"+pt(a.at);

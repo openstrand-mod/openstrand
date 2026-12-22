@@ -195,7 +195,7 @@ namespace mod_runtime {
         TICK_ROW(tickReplayWatch,Game,tickReplayWatch(now)),
         TICK_ROW(tickPlayerColours,Always,tickPlayerColours()),TICK_ROW(tickServerFailures,Always,tickServerFailures(now)),
         Stage("chat"),TICK_ROW(tickChat,Game,tickChat(now)),TICK_ROW(tickQuickChat,Game,tickQuickChat(now)),
-        Stage("spectate"),TICK_ROW(tickSpectate,Game,tickSpectate(now)),TICK_ROW(tickFlycam,Game,tickFlycam(now)),TICK_ROW(tickStageSet,Game,tickStageSet(now)),TICK_ROW(tickJobCargo,Game,tickJobCargo(now)),
+        Stage("spectate"),TICK_ROW(tickSpectate,Game,tickSpectate(now)),TICK_ROW(tickFlycam,Game,tickFlycam(now)),TICK_ROW(tickStageSet,Game,tickStageSet(now)),TICK_ROW(tickJobCargo,Game,tickJobCargo(now)),TICK_ROW(tickJobVehicles,Game,tickJobVehicles(now)),
         Stage("notices"),TICK_ROW(tickNotices,Game,tickNotices(now)),
         Stage("help"),TICK_ROW(tickHelp,Game,tickHelp(now)),
         Stage("enemies"),

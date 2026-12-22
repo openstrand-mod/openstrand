@@ -794,6 +794,9 @@ std::optional<Result> Editor::sceneEdit(const std::vector<std::string>& w){
         else if(k=="area"){o.kind=scene::Kind::Area;o.radius=30;if(draft_.areas.size()>=jobs::AreasMax)return refuse("at most 64 areas");}
         else if(k=="finish"){if(draft_.line)return refuse("the end of the line is where this job ends");
             o.kind=scene::Kind::Finish;o.radius=float(draft_.finish?draft_.finish->radius:finishRadius_);}
+        else if(const auto* c=vehiclekinds::find(k)){if(jobs::vehiclesOf(draft_)>=vehiclekinds::Most)return refuse("at most 8 vehicles");
+            if(draft_.objects.size()>=jobs::ObjectsMax)return refuse("at most 1000 things");
+            o.kind=scene::Kind::Vehicle;o.asset=k;o.radius=c->radius;}
         else if(cargokinds::find(k)){if(jobs::ownCargo(draft_)>=jobs::CasesMax)return refuse("at most 40 pieces of cargo");
             if(draft_.objects.size()>=jobs::ObjectsMax)return refuse("at most 1000 things");
             o.kind=scene::Kind::Cargo;o.asset=k;o.radius=1;}
@@ -812,11 +815,12 @@ std::optional<Result> Editor::sceneEdit(const std::vector<std::string>& w){
         else if(v=="turn"){if(n.size()!=1)return refuse("turn DEGREES");changedAny=s.turn(chosen,float(n[0]));what="turned "+said(chosen.size());}
         else if(v=="dup"){if(n.size()!=3)return refuse("dup X Y Z");const auto from=s.find(chosen.front())->at,to=at(0);
             if(draft_.triggers.size()+chosen.size()>jobs::TriggersMax)return refuse("this job is full: at most 500 groups of enemies");
-            {unsigned c=jobs::ownCargo(draft_);for(auto& id:chosen)c+=s.find(id)->kind==scene::Kind::Cargo;if(c>jobs::CasesMax)return refuse("at most 40 pieces of cargo");}
+            {unsigned c=jobs::ownCargo(draft_);for(auto& id:chosen)c+=s.find(id)->kind==scene::Kind::Cargo;if(c>jobs::CasesMax)return refuse("at most 40 pieces of cargo");
+             unsigned r=jobs::vehiclesOf(draft_);for(auto& id:chosen)r+=s.find(id)->kind==scene::Kind::Vehicle;if(r>vehiclekinds::Most)return refuse("at most 8 vehicles");}
             const auto made=s.copy(chosen,{to.x-from.x,to.y-from.y,to.z-from.z});if(made.empty())return refuse("the start is there once");changedAny=true;what="copied "+said(made.size());}
         else if(v=="del"){std::vector<std::string> l;for(auto& id:chosen)if(id!="start")l.push_back(id);
             if(l.empty())return refuse("a job needs its start: move it instead");changedAny=s.remove(l);what="deleted "+said(l.size());}
-        else if(v=="size"){if(n.size()!=1||n[0]<0||n[0]>500)return refuse("size: 0 to 500 m");changedAny=s.change(chosen,"",[&](scene::Object& o){if(o.corners.empty()&&o.kind!=scene::Kind::Structure&&o.kind!=scene::Kind::Cargo)o.radius=float(n[0]);});what="size "+w[1]+" m";}
+        else if(v=="size"){if(n.size()!=1||n[0]<0||n[0]>500)return refuse("size: 0 to 500 m");changedAny=s.change(chosen,"",[&](scene::Object& o){if(o.corners.empty()&&o.kind!=scene::Kind::Structure&&o.kind!=scene::Kind::Cargo&&o.kind!=scene::Kind::Vehicle)o.radius=float(n[0]);});what="size "+w[1]+" m";}
         else if(v=="count"){if(n.size()!=1||n[0]<1||n[0]!=std::floor(n[0])||n[0]>8192)return refuse("count: 1 or more");
             changedAny=s.change(chosen,"",[&](scene::Object& o){if(o.kind==scene::Kind::Enemy)o.count=unsigned(n[0]);});what="count "+w[1];}
         else if(v=="group"){changedAny=s.group(chosen);if(!changedAny)return refuse("choose two or more things to group");what="grouped "+said(chosen.size());}
@@ -1322,6 +1326,7 @@ std::vector<Mark> Editor::marks(const Here& h) const {
     for(size_t k=0;k<corners_.size();++k){jobs::Point p;p.x=corners_[k][0];p.z=corners_[k][1];p.y=h.known?h.at.y:draft_.start.at.y;v.push_back({p,"Corner "+std::to_string(k+1)});}
     for(auto& t:draft_.triggers)for(auto& a:t.actions)if(a.kind==jobs::ActionKind::BossTrap||a.kind==jobs::ActionKind::MuleTrap||a.kind==jobs::ActionKind::Spawn)v.push_back({a.at,"Trap "+t.id});
     for(auto& p:draft_.paths)if(!p.decoded.empty())v.push_back({p.decoded.front(),"Route "+p.id});
+    for(auto& o:draft_.objects)if(const auto* c=vehiclekinds::find(o.vehicle))v.push_back({o.spawn.at,o.name.empty()?c->title:o.name});
     for(auto& o:draft_.objects)if(const auto* c=cargokinds::find(o.cargo))v.push_back({o.spawn.at,o.name.empty()?c->title:o.name});
     if(recording_&&!raw_.empty())v.push_back({raw_.back(),"Recording"});
     if(h.known)std::stable_sort(v.begin(),v.end(),[&](const Mark& a,const Mark& b){return route::ground(a.at,h.at)<route::ground(b.at,h.at);});

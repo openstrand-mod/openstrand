@@ -109,12 +109,36 @@ def cargo(p):
     offset = p.mark(); x, y, z = placed(end); p.ride('goto', x, z, str(float(y) + 1))
     p.observe('brought there: the job is done and the crate is gone', 15, CARGO, until=r'^JOBCARGO record \d+ taken away', offset=offset); p.shot('cargo-done')
 
+def car(p):
+    # A truck placed from the air stands there when the job runs; he gets in, drives, gets out, and it goes with the job.
+    import re
+    show = r'^(JOBVEHICLE|VEHICLEBODY|STRANDBOX|JOB|RIDE) '
+    job = lambda what, *line, **k: p.command(what, 'puppet.job', ['edit', *line], k.pop('expect', r'^STRANDBOX '), capture=show, kind='native', **k)
+    p.ride('goto', *OUTDOORS)
+    job('a new draft', 'new', expect=r'^STRANDBOX new')
+    p.pad('F6: up, looking down', 'key F6 250', 'wait 2500', 'key E 1500', 'look 0 -1 450', 'wait 1500', expect=r'^STRANDBOX flying', capture=show, stop=True)
+    p.pad('a checkpoint', 'key S 1500', 'press A 150', 'wait 800', expect=r'^STRANDBOX put checkpoint', capture=show, stop=True)
+    rec, _ = p.pad('Back twice: vehicles; the truck', 'key W 3500', 'press BACK 120', 'wait 400', 'press BACK 120', 'wait 400', 'press RIGHT 120', 'wait 400', 'press A 150', 'wait 800', expect=r'^STRANDBOX put truck', capture=show, stop=True)
+    p.shot('car-air')
+    p.pad('B: back to Sam', 'press B 150', 'wait 3000', capture=show)
+    job('the dry run: the truck comes', 'dry', expect=r'^JOBVEHICLE o1 stands there', secs=40); p.shot('car-there')
+    m = re.search(r'put truck (\S+) (\S+) ([\d.-]+)', '\n'.join(rec['lines'])); x, z, y = (float(v) for v in m.groups()) if m else (0, 0, 0)
+    for dx, h in ((-2.4, 0), (2.4, 180)):
+        p.ride('place', str(x + dx), str(y + .8), str(z + .5), str(h)); p.sleep(2)
+        got, _ = p.pad('F: in', 'key F 300', 'wait 9000', expect=r'^RIDE local kind=2', capture=show)
+        if got['verdict'] == 'ok': break
+    p.shot('car-in')
+    p.pad('driven', 'key W 5000', 'key S 1500', 'wait 1500', capture=show); p.shot('car-driven')
+    p.pad('F: out', 'key F 300', 'wait 6000', expect=r'^RIDE local kind=0', capture=show)
+    job('the job stopped: the truck goes', 'back', expect=r'^JOBVEHICLE o1 taken away', secs=20); p.sleep(2); p.shot('car-gone')
+
 STEPS = [('start', 'native', 'F6: Strandbox opens and the camera leaves Sam', start), ('up', 'native', 'up, and look down', up),
          ('build', 'native', 'place, drag, undo, an area', build), ('back', 'native', 'back to Sam, who walks', back), ('far', 'native', 'over a kilometre away and back', far),
          ('play', 'native', 'play the job from the air', play),
          ('near', 'native', 'an enemy placed with no trigger comes when Sam is near', near),
          ('stage', 'native', 'structures really there, copied, turned, deleted and gone', stage),
-         ('cargo', 'native', 'a delivery made from the air, played to its end', cargo)]
+         ('cargo', 'native', 'a delivery made from the air, played to its end', cargo),
+         ('car', 'native', 'a truck placed from the air, driven, gone with the job', car)]
 def config(selected): return dict(puppet_probe=True, jobs=True, strandbox=True, virtual_pad=True)
 PROBE = Probe('strandfly', __doc__, STEPS, 'ep3-28h', config)
 if __name__ == '__main__': raise SystemExit(PROBE.main())

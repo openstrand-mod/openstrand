@@ -511,6 +511,7 @@ int main(){
       assert(go("put metals 25 10 0")&&o().cases==2&&go("dup 30 10 0")&&o().cases==3&&go("del")&&o().cases==2);
       assert(go("put finish 90 10 0")&&d.draft().finish->at.x==90&&go("size 20")&&d.draft().finish->radius==20&&go("put checkpoint 50 10 0")&&d.draft().stages[0].objectives.size()==2&&d.valid());
       std::string why;jobeditor::Editor y;assert(y.load(d.document(),&why)&&y.things()==d.things());assert(y.apply("put resins 40 10 0",at(0,0)).ok&&y.draft().stages[0].objectives.back().cases==3);
+      assert(go("put truck 10 10 10")&&go("turn 90")&&d.draft().objects.back().vehicle=="truck"&&d.draft().objects.back().yaw==90&&d.valid());{jobeditor::Editor z;assert(z.load(d.document(),&why)&&z.things()==d.things());}
       assert(go("sel finish")&&go("del")&&!d.draft().finish&&d.valid()&&d.draft().stages[0].objectives.size()==1);}
      // The only checkpoint gone: nothing to do yet, said, not a broken job.
      while(!x.draft().checkpoints.empty())assert(ok("sel "+x.draft().checkpoints[0].id)&&ok("del"));assert(!x.valid()&&ok("undo")&&x.valid());

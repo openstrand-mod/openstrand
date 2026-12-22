@@ -840,7 +840,7 @@ namespace mod_runtime {
         // Both native APIs use the same actor reader and promotion adapter. Observations do not submit new requests.
         const auto* api=debugVehicles?&*debugVehicles:parkedApi?&*parkedApi:nullptr;
         if(!api)return;
-        for(auto& p:vehicleBodyRequests){g.enabled=p.debug?mod::debugmenu::enabled(config):config.parkedVehicles;
+        for(auto& p:vehicleBodyRequests){g.enabled=p.job?true:p.debug?mod::debugmenu::enabled(config):config.parkedVehicles;
             p.probe.step(now,g,*api,[this](const std::string& s){note((s+"\n").c_str());});}
         vehicleBodyRequests.erase(std::remove_if(vehicleBodyRequests.begin(),vehicleBodyRequests.end(),[](const auto& p){return p.probe.done();}),vehicleBodyRequests.end());
     }

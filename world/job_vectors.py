@@ -281,6 +281,9 @@ def main(tool, out_path):
     box = {"id": "box", "asset": "resins", "at": [5.1, 0, 3], "name": "Fragile", "group": "g2"}
     case("cargo", ob([box, hut, camp], [{"place": ["camp"]}])); case("cargo plain", ob([drop(drop(box, ["group"]), ["name"])], [{"message": "m"}])); bad("cargo placed", ob([box], [{"place": ["box"]}]))
     bad("cargo yaw", ob([put(box, ["yaw"], 90)], [{"message": "m"}])); bad("cargo no at", ob([drop(box, ["at"])], [{"message": "m"}]))
+    car = {"id": "car", "asset": "truck", "at": [5.1, 0, 3], "yaw": 45, "name": "Hauler"}
+    case("vehicle", ob([car, box], [{"message": "m"}])); case("vehicle plain", ob([drop(drop(car, ["yaw"]), ["name"])], [{"message": "m"}])); bad("vehicle placed", ob([car], [{"place": ["car"]}])); bad("vehicle count", ob([put(car, ["count"], 1)], [{"message": "m"}]))
+    case("vehicles 8", ob([put(car, ["id"], "v%d" % i) for i in range(8)], [{"message": "m"}])); bad("vehicles 9", ob([put(car, ["id"], "v%d" % i) for i in range(9)], [{"message": "m"}]))
     bad("place unknown", ob([camp], [{"place": ["nobody"]}])); bad("place twice", ob([camp], [{"place": ["camp", "camp"]}])); bad("place none", ob([camp], [{"place": []}]))
     bad("place text", ob([camp], [{"place": "camp"}])); bad("place where", ob([camp], [{"place": ["camp"], "where": "here"}])); bad("place and more", ob([camp], [{"place": ["camp"], "message": "m"}]))
     bad("object twice", ob([camp, camp], [{"message": "m"}])); bad("object reserved", ob([put(camp, ["id"], "start")], [{"message": "m"}])); bad("object no id", ob([drop(camp, ["id"])], [{"message": "m"}]))

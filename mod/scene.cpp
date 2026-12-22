@@ -2,7 +2,7 @@
 #include <algorithm>
 #include <cmath>
 namespace mod::scene {
-const char* kindName(Kind k){static const char* const n[]={"start","finish","checkpoint","area","enemy","structure","cargo"};return n[size_t(k)];}
+const char* kindName(Kind k){static const char* const n[]={"start","finish","checkpoint","area","enemy","structure","cargo","vehicle"};return n[size_t(k)];}
 bool Object::operator==(const Object& o) const {
     return id==o.id&&kind==o.kind&&asset==o.asset&&name==o.name&&at.x==o.at.x&&at.y==o.at.y&&at.z==o.at.z&&yaw==o.yaw&&radius==o.radius
         &&count==o.count&&group==o.group&&options==o.options&&behaviour==o.behaviour&&corners==o.corners&&band==o.band&&low==o.low&&high==o.high;}

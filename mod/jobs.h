@@ -11,6 +11,7 @@
 #include "trapopts.h"
 #include "buildkinds.h"
 #include "cargokinds.h"
+#include "vehiclekinds.h"
 #include <array>
 #include <cstdint>
 #include <map>
@@ -130,7 +131,8 @@ struct Trigger { std::string id;When when;Who who=Who::First;bool once=true;unsi
 // are not used). name and group are the player's own and not part of the rules.
 // A structure (buildkinds.h) has only its kind (`structure`), its place and its facing: it stands while the job is loaded and no trigger names it.
 // Cargo (cargokinds.h, `cargo`) likewise: it lies at its place once the run is under way, and only it counts for a delivery.
-struct Object { std::string id,name,group;Action spawn;std::string structure,cargo;unsigned yaw=0;bool fixed() const {return !structure.empty()||!cargo.empty();} };
+// A vehicle (vehiclekinds.h, `vehicle`) stands there from then on too, facing `yaw`.
+struct Object { std::string id,name,group;Action spawn;std::string structure,cargo,vehicle;unsigned yaw=0;bool fixed() const {return !structure.empty()||!cargo.empty()||!vehicle.empty();} };
 struct Content { std::string catalogue,entry; };   // a story job's entry in the story catalogue
 struct HostileRules { bool shove=true,battery=false; };   // explicit pvp rules always keep friendly fire off
 struct Job {
@@ -155,6 +157,7 @@ std::string canonical(const Job&);
 // change to the actions, adopt: each action's object takes what the action says (one not listed yet gets an object of its
 // own), then expand. After a change to the objects, expand: each action takes what its object says.
 unsigned ownCargo(const Job&);   // how many pieces of cargo the job brings
+unsigned vehiclesOf(const Job&);
 void adopt(Job&);
 void expand(Job&);
 // What the rules digest covers: canonical without name, text, author, forked_from and version.
