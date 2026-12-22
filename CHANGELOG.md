@@ -3,10 +3,9 @@
 User-visible changes in each OpenStrand release, newest first. For players and server hosts. Feature-by-feature
 verification status is in [STATUS.md](STATUS.md).
 
-## v0.5.0 (2026-12-23, alpha)
+## Unreleased
 
-The group's server has to be updated together with the game. Checked with game-free tests; live where an
-entry says so, on two game copies on one PC.
+In no download yet. Checked with game-free tests; not yet seen live unless an entry says so.
 
 ### New
 
@@ -17,6 +16,16 @@ entry says so, on two game copies on one PC.
 - **Your own things in the Strandbox.** Choose several things at once, join them, and keep a camp or an arena under a name to put down in any job.
   Four more whole jobs to begin with: a team battle, a last stand, a heist and a way through the BTs.
 - **The main server starts things by itself.** Every 20 minutes it invites everyone to one of its jobs or matches (server rule `job_events`).
+- **After a job, F11 asks what next:** play it again with everyone, say you liked it, or go back.
+- **Strandbox: play from where you look** (Ctrl and Enter), and F6 ends a test at once.
+
+## v0.5.0 (2026-12-23, alpha)
+
+The group's server has to be updated together with the game. Checked with game-free tests; live where an
+entry says so, on two game copies on one PC.
+
+### New
+
 - **Play online: the main server, without an invite.** A card in the launcher joins it and shows how many are playing. Your own story and save.
 - **F11 finds something to play.** The server's matches, deliveries and fights in one list, with who made them and who leads. Pick one and
   everyone on the server is asked; joining takes one key and takes you to the start. Seen live with two game copies.

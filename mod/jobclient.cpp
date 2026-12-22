@@ -38,7 +38,7 @@ std::vector<Listed> listOf(const std::string& body){
     for(auto& j:v->get("jobs").items()){
         Listed l;l.id=j.get("id").string();l.name=j.get("name").string();l.digest=j.get("digest").string();l.tier=j.get("tier").string();
         l.version=unsigned(j.get("version").integer());l.runs=j.get("runs").integer();l.likes=j.get("likes").integer();
-        for(auto& m:j.get("modes").items())l.modes.push_back(m.string());
+        for(auto& m:j.get("modes").items())if(m.string()!="hostile"||!v->get("policy").has("hostile")||v->get("policy").get("hostile").string()=="on")l.modes.push_back(m.string());   // hostile: only where the server has it
         for(auto& t:j.get("traps").items())l.traps.push_back(t.string());
         l.text=j.get("text").string();l.author=j.get("author").string();l.lengthM=j.get("length_m").real();l.published=j.get("published").integer();l.region=unsigned(std::clamp<int64_t>(j.get("region").integer(),0,1000));
         {const auto& t=j.get("team");if(t.isObject()){l.teamMin=unsigned(std::clamp<int64_t>(t.get("min").integer(),1,jobs::TeamMax));l.teamMax=unsigned(std::clamp<int64_t>(t.get("max").integer(),1,jobs::TeamMax));}}

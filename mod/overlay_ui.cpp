@@ -185,7 +185,7 @@ void catalogue(const Pen& p,const Scene& s){
         p.text(on?p.f.bold:p.f.text,18,b.x+52*k,my-12.5f*k,fade(on?Text:rgb(0xBCCBD5),in),x.name);p.text(p.f.text,15,b.x+b.w-14*k,my-10.5f*k,fade(on?x.tint:Faint,in),std::to_string(x.count),1);}
     // The cards.
     const size_t first=l.firstRow(c.card,c.cards.size());
-    if(c.cards.empty()){p.icon(icons::Search,l.grid.x+l.grid.w/2,l.grid.y+l.grid.h/2-50*k+dy,48,fade(Faint,in));p.text(p.f.text,20,l.grid.x+l.grid.w/2,l.grid.y+l.grid.h/2+dy,fade(Soft,in),"Nothing is called that",.5f);}
+    if(c.cards.empty()){p.icon(icons::Search,l.grid.x+l.grid.w/2,l.grid.y+l.grid.h/2-50*k+dy,48,fade(Faint,in));p.text(p.f.text,20,l.grid.x+l.grid.w/2,l.grid.y+l.grid.h/2+dy,fade(Soft,in),c.search.empty()?"Nothing here right now":"Nothing is called that",.5f);}
     for(size_t i=0;i<c.cards.size();++i){auto b=l.card(i,first);if(b.w<=0)continue;const auto& x=c.cards[i];const bool on=i==c.card;const float up=on?1.f:0.f,g=up*3*k;b.x-=g;b.y+=dy-g;b.w+=2*g;b.h+=2*g;
         if(on)p.shadow(b.x,b.y,b.w,b.h,16*k,in*.8f);
         p.box(b.x,b.y,b.w,b.h,fade(on?mix(rgb(0x1B2530),x.tint|0xff000000,.16f):rgb(0x151D26,.92f),in),16*k);p.edge(b.x,b.y,b.w,b.h,fade(on?x.tint:Hair,in),16*k,on?2.2f*k:1);

@@ -30,6 +30,10 @@ int main(){
      o.is=Run::Is::Over;e.saw(o,t);e.saw(o,t+9000);CHECK(e.hint(o,t+9000).text=="What next?"&&e.hint(o,t+9000).sub.find("like")!=std::string::npos&&e.hint(o,t+AfterMs).text!="What next?");
      e.press(o,t);auto w=e.catalogue(o,2,t);CHECK(w.cards.size()==2&&w.cards[0].name=="Play again"&&w.cards[1].name=="I liked it");
      e.key(Key::Right,o,t);CHECK(e.key(Key::Enter,o,t).line=="like aaaaaaaaaaa1");w=e.catalogue(o,2,t);CHECK(w.cards.size()==1);CHECK(e.key(Key::Enter,o,t).line=="fetch aaaaaaaaaaa1 race"&&e.takeGoWhenLoaded()&&!e.shown());}
+    // A match starts as what it was made for, however its document lists the modes; a hostile one where the server has that.
+    {const std::string row=R"("id":"aaaaaaaaaaa1","version":1,"digest":"0000000a00000000","name":"Hill","text":"","author":"Bea","modes":["coop","race","hostile"],"team":{"min":1,"max":8},"tier":"message","ladder":[])";
+     for(const bool on:{true,false}){auto l=mod::jobclient::listOf(std::string(R"({"policy":{"hostile":")")+(on?"on":"off")+"\"},\"jobs\":[{"+row+"}]}");CHECK(l.size()==1);Finder e(7,"F11");e.jobs(l);Run o;e.press(o,t);while(e.shown()&&e.catalogue(o,2,t).shelf!=4)e.key(Key::PageDown,o,t);
+      CHECK(e.key(Key::Enter,o,t).line==std::string("fetch aaaaaaaaaaa1 ")+(on?"hostile":"race"));}}
     // Searching, shelves, and nothing found.
     f.open(t);for(char32_t x:std::u32string(U"titan"))f.type(x);c=f.catalogue(r,2,t);CHECK(c.cards.size()==1&&c.cards[0].facts.find("Boss")!=std::string::npos&&c.cards[0].facts.find("shove")!=std::string::npos);
     f.type(U'x');CHECK(f.catalogue(r,2,t).cards.empty()&&!f.catalogue(r,2,t).nothing.empty());f.key(Key::Back,r,t);CHECK(f.shown());f.key(Key::Back,r,t);CHECK(!f.shown());

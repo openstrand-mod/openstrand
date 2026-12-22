@@ -1,11 +1,10 @@
 // arena.h: what a match shows in the world, from two games' runners.
 #include "arena.h"
 #include "cards.h"
+#include "../common/test_support.h"
 #include <algorithm>
 #include <cstdio>
 using namespace mod;using namespace mod::jobs;
-static unsigned failures=0;
-#define CHECK(x) do{if(!(x)){++failures;std::fprintf(stderr,"%s:%d: %s\n",__FILE__,__LINE__,#x);}}while(0)
 static Job job(const char* text){std::string why;const auto j=parse(text,&why);if(!j){std::fprintf(stderr,"%s\n",why.c_str());++failures;return {};}return *j;}
 int main(){
     using Who=ZoneNow::Who;
@@ -34,6 +33,6 @@ int main(){
     const auto r=job(R"({"format":4,"name":"Run","start":{"at":[0,10,0],"countdown":false},"modes":["race"],"checkpoints":[{"id":"c1","at":[100,10,0],"radius":12}],"finish":{"at":[200,10,0]},"stages":[{"id":"s1","objectives":[{"reach":["c1"]}]}]})");
     arena::Facts g;g.job=&r;g.next=std::make_pair(std::string("c1"),Point{100,10,0});g.nextRadius=12;arena::Painter q;overlay::Scene t;
     CHECK(q.paint(g,t)&&t.rings.size()==1&&t.rings[0].radius==12&&t.lines.size()==1&&t.lines[0].points[1][2]>18);
-    if(failures){std::fprintf(stderr,"%u failures\n",failures);return 1;}
+    if(failures)return 1;
     std::puts("arena tests passed");return 0;
 }
