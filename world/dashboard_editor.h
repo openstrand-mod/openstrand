@@ -230,13 +230,16 @@ function parseValue(v){
    for(const o of j.restrictions)if(o.rule===name)bad(w+' is given twice');
    j.restrictions.push(r);}}
  if(has(v,'triggers')){const l=v.triggers;if(!Array.isArray(l)||l.length>L.TriggersMax)bad('triggers: at most 500');
-  for(const x of l){only(x,'triggers',['id','when','who','once','every','do']);if(!has(x,'id')||!has(x,'when')||!has(x,'do'))bad('a trigger needs id, when and do');
+  for(const x of l){only(x,'triggers',['id','when','also','who','once','every','do']);if(!has(x,'id')||!has(x,'when')||!has(x,'do'))bad('a trigger needs id, when and do');
    const t={id:ident(x.id,'triggers.id'),when:null,who:'first',once:true,every:0,actions:[]};fresh(t.id,'triggers');const w='trigger '+t.id;
    t.when=when(x.when,w+'.when');if(has(x,'who'))t.who=WHO[pick(x.who,w+'.who',WHO)];
    t.once=flag(x,'once',w,true);t.every=has(x,'every')?whole(x.every,w+'.every',0,3600):0;
    if(t.every&&t.every<L.EveryMin)bad(w+'.every must be 0 or 10 to 3600');
    if(t.once&&t.every)bad(w+': every is for once: false');
    if(!t.once&&!t.every)bad(w+': once: false needs every (10 to 3600 s)');
+   if(has(x,'also')){const a=x.also,can=k=>['enter','checkpoint','stage_start','stage_end','after','cleared'].includes(k);if(!Array.isArray(a)||!a.length||a.length>7)bad(w+'.also: 1 to 7 conditions');
+    t.also=a.map(y=>when(y,w+'.also'));if(!t.once)bad(w+': also is for once: true');
+    if(!can(t.when.kind))bad(w+': also goes with enter, checkpoint, stage, after or cleared');if(!t.also.every(y=>can(y.kind)))bad(w+'.also: enter, checkpoint, stage, after or cleared');}
    const d=x.do;if(!Array.isArray(d)||d.length===0||d.length>L.ActionsMax)bad(w+'.do: 1 to 8 actions');
    for(const y of d){
     if(!isObj(y)||!has(y,'place')){t.actions.push(action(y,w+'.do'));continue;}
@@ -266,13 +269,13 @@ function parseValue(v){
    for(const t of j.triggers)if(t.id===o.trigger)for(const a of t.actions){if(a.kind==='boss_trap'||a.kind==='arena')ok=true;if(a.kind==='spawn')spawn=true;}
    if(!ok&&!spawn)bad(w+': defeat names '+o.trigger+', which is not a trigger with a boss trap, an arena or a spawn');}}
  for(const t of j.triggers){const w='trigger '+t.id,k=t.when.kind;
-  if(k==='enter'||k==='leave')area(t.when.ref,w);
-  if(k==='checkpoint')cp(t.when.ref,w);
-  if(k==='stage_start'||k==='stage_end')stage(t.when.ref,w);
+  for(const c of [t.when,...(t.also||[])]){if(c.kind==='enter'||c.kind==='leave')area(c.ref,w);
+   if(c.kind==='checkpoint')cp(c.ref,w);
+   if(c.kind==='stage_start'||c.kind==='stage_end')stage(c.ref,w);}
   if(k==='near'&&!t.actions.some(a=>a.kind==='spawn'))bad(w+': near needs something it places');
-  if(k==='cleared'){let spawn=false;if(t.when.ref===t.id)bad(w+': cleared names its own trigger');
-   for(const x of j.triggers)if(x.id===t.when.ref)for(const a of x.actions)spawn=spawn||a.kind==='spawn';
-   if(!spawn)bad(w+': cleared names '+t.when.ref+', which is not a trigger with a spawn');}
+  for(const c of [t.when,...(t.also||[])])if(c.kind==='cleared'){let spawn=false;if(c.ref===t.id)bad(w+': cleared names its own trigger');
+   for(const x of j.triggers)if(x.id===c.ref)for(const a of x.actions)spawn=spawn||a.kind==='spawn';
+   if(!spawn)bad(w+': cleared names '+c.ref+', which is not a trigger with a spawn');}
   for(const a of t.actions)if(a.kind==='stage')stage(a.stage,w);}
  adopt(j);if(j.objects.length>L.ObjectsMax)bad('objects: at most 1000');
  if(j.objects.filter(o=>o.vehicle).length>8)bad('objects: at most 8 vehicles');
@@ -358,7 +361,7 @@ function write(given,rules,id){const j=clone(given);j.objects=j.objects||[];adop
  o+='],"finish":'+(j.finish?'{"at":'+pt(j.finish.at)+',"radius":'+j.finish.radius+'}':'null');
  o+=',"restrictions":['+j.restrictions.map(r=>'{"rule":"'+r.rule+'","on":"'+r.on+'","who":"'+(r.team?'team':'each')+'"'
   +(r.rule==='time_limit'?',"seconds":'+r.seconds:'')+(r.rule==='min_cases'?',"cases":'+r.cases:'')+(r.on==='penalty'?',"penalty":'+r.penalty:'')+'}').join(',');
- o+='],"triggers":['+j.triggers.map(t=>'{"id":'+q(t.id)+',"when":'+whenJson(t.when)+',"who":"'+t.who+'","once":'+t.once+',"every":'+t.every+',"do":['
+ o+='],"triggers":['+j.triggers.map(t=>'{"id":'+q(t.id)+',"when":'+whenJson(t.when)+(t.also&&t.also.length?',"also":['+t.also.map(whenJson).join(',')+']':'')+',"who":"'+t.who+'","once":'+t.once+',"every":'+t.every+',"do":['
   +actionsJson(t.actions)+']}').join(',');
  o+='],"pvp":';
  if(!j.pvp)o+='null';else{o+='{"actions":[';if(j.pvp.shove)o+='"shove"';if(j.pvp.battery)o+=(j.pvp.shove?',':'')+'"battery"';o+='],"friendly_fire":false}';}
@@ -540,10 +543,10 @@ function prune(j){
   for(const t of j.triggers.slice()){const n=t.actions.length;
    t.actions=t.actions.filter(a=>a.kind!=='stage'||st(a.stage));
    if(t.actions.length!==n)say('actions of trigger '+t.id);
-   const k=t.when.kind;
-   const dead=!t.actions.length||((k==='enter'||k==='leave')&&!ar(t.when.ref))||(k==='checkpoint'&&!cp(t.when.ref))
-    ||((k==='stage_start'||k==='stage_end')&&!st(t.when.ref))
-    ||(k==='cleared'&&!j.triggers.some(x=>x.id===t.when.ref&&x.actions.some(a=>a.kind==='spawn')));
+   const lost=w=>((w.kind==='enter'||w.kind==='leave')&&!ar(w.ref))||(w.kind==='checkpoint'&&!cp(w.ref))||((w.kind==='stage_start'||w.kind==='stage_end')&&!st(w.ref))
+    ||(w.kind==='cleared'&&!j.triggers.some(x=>x.id===w.ref&&x.actions.some(a=>a.kind==='spawn')));
+   if(t.also){t.also=t.also.filter(w=>!lost(w));if(lost(t.when)&&t.also.length)t.when=t.also.shift();if(!t.also.length)delete t.also;}
+   const dead=!t.actions.length||lost(t.when);
    if(dead){j.triggers.splice(j.triggers.indexOf(t),1);say('trigger '+t.id);again=true;}}}
  return went;}
 // ---- Draft -------------------------------------------------------------------------------------------------------------

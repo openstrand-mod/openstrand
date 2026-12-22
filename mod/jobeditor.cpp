@@ -819,6 +819,10 @@ std::optional<Result> Editor::settingEdit(const std::vector<std::string>& w,uint
     else{
         if(keep.empty())return refuse("choose something first");
         scene::Scene s;s.load(scenejob::objects(j));s.select(std::vector<std::string>(keep));bool any=false;std::string why;using K=scene::Kind;
+        if(k=="together"){if(value!="0"&&value!="1")return refuse("set together 0 or 1");
+            jobs::Job j=draft_;bool any=false;for(auto& id:selected_)any|=scenejob::together(j,id,value=="1");
+            if(!any)return refuse("it does not wait for two things");
+            remember();draft_=j;const auto held=selected_;changed();selected_=held;return done(value=="1"?"it comes once all of them have happened":"it comes with each of them");}
         if(k=="size"||k=="count"||k=="yaw"){if(!num)return refuse(k+" is a number");auto edit=sceneEdit({k=="yaw"?"face":k,value},now);return edit;}
         if(k=="capture"){if(!whole(0,1))return refuse("capture: 0 or 1");any=s.change(keep,"",[&](scene::Object& o){if(o.kind==K::Area)o.asset=*num?"capture":"";});line=*num?"whoever holds it alone scores":"no longer a capture zone";}
         else if(k=="behaviour"){any=s.change(keep,"",[&](scene::Object& o){spawnkinds::Behaviour b;const auto* kind=spawnkinds::find(o.asset);if(o.kind==K::Enemy&&kind&&spawnkinds::behaviourNamed(value,b)&&spawnkinds::allows(*kind,b))o.behaviour=value;});line=value;}

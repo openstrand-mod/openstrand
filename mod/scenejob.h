@@ -18,6 +18,10 @@ jobs::Job compose(const jobs::Job&,const std::vector<scene::Object>&,std::vector
 // checkpoint or enemy, enemy} of the job.
 std::optional<bool> link(jobs::Job&,const std::string& source,const std::string& enemy);
 std::vector<std::pair<std::string,std::string>> links(const jobs::Job&);
+// How many places and groups bring this enemy, 0 when it comes by itself; all: it waits until every one of them has happened.
+// together: it waits for all from now on, or comes with each of them; false: there are not two.
+unsigned sources(const jobs::Job&,const std::string& enemy,bool* all=nullptr);
+bool together(jobs::Job&,const std::string& enemy,bool all);
 // Patrol routes. A route short enough to edit by hand (PatrolMax points) shows its points as things "ROUTE.N"; its first is not
 // one while an enemy that walks it stands there: it goes with him. patrol: another point after `after` (an enemy: at the end of
 // his route, a new one when he has none; a point: right after it). The new point's id, or "" with why.

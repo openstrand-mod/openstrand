@@ -224,6 +224,8 @@ std::vector<Setting> settings(const jobeditor::Editor& e){
         const jobs::Object* x=nullptr;for(auto& y:j.objects)if(y.id==o->id)x=&y;
         if(!x)break;
         const auto& has=x->spawn.options;
+        {bool all=false;const unsigned n=scenejob::sources(j,o->id,&all);
+         if(n>1)r.choice("It comes","together",all?"1":"0",{{"0","With each of them"},{"1","Once all have happened"}},"It is linked with "+std::to_string(n)+" things. Each of them brings it, or it waits until every one has happened.",all);}
         for(auto& q:Options){const auto* d=trapopts::find(q.name);
             if(!offered(q,o->asset,has,x->spawn.behaviour))continue;
             if(std::string(q.name)=="formation"&&o->count<2)continue;

@@ -133,7 +133,11 @@ constexpr uint64_t ArenaTrapFightMs=120000;constexpr float ArenaBeatenPercent=0.
 constexpr size_t MaxArenaTraps=2;
 // An arena trap's key in Sample::arenas: its trigger and boss (one trigger may name a titan and a whale).
 inline unsigned arenaKey(unsigned trigger,const std::string& boss){return trigger*2+(boss=="whale"?1u:0u);}
-struct Trigger { std::string id;When when;Who who=Who::First;bool once=true;unsigned every=0;std::vector<Action> actions; };
+// also: more conditions; it fires once each of them, and `when`, has come true at some time in the run (once only). In a convoy
+// what any member did counts for all.
+struct Trigger { std::string id;When when;Who who=Who::First;bool once=true;unsigned every=0;std::vector<Action> actions;std::vector<When> also={}; };
+constexpr size_t AlsoMax=7;
+inline bool canWait(WhenKind k){return k==WhenKind::Enter||k==WhenKind::Checkpoint||k==WhenKind::StageStart||k==WhenKind::StageEnd||k==WhenKind::After||k==WhenKind::Cleared;}   // a condition of `also`, or beside it
 // Something the job places: `spawn` holds what (kind, count, place, behaviour, spread, options; its `where` and `object`
 // are not used). name and group are the player's own and not part of the rules.
 // A structure (buildkinds.h) has only its kind (`structure`), its place and its facing: it stands while the job is loaded and no trigger names it.
@@ -421,7 +425,7 @@ private:
     std::optional<Sample> prev_,speedFrom_,footFrom_,ready_;uint16_t failedRule_=0xffff;std::set<unsigned> beaten_;std::optional<std::vector<Sample::Piece>> cargo_;Point here_;unsigned points_=0,pointsSent_=0;uint64_t pointsAt_=0,pointsSentAt_=0,heldMs_=0;std::set<unsigned> pointsCp_,pointsTrap_;bool contested_=false,holding_=false;void scorePoints(const Sample&,Out&);Team field_;std::vector<bool> everIn_;double progress_=0,total_=0;
     std::vector<uint64_t> episode_;                     // per restriction: when the breach began (0 none)
     std::vector<bool> broken_;                          // per restriction: this episode already acted on
-    std::vector<uint64_t> lastFired_;std::vector<bool> condition_,areaIn_;std::vector<uint64_t> holdSince_,surviveSince_;
+    std::vector<uint64_t> lastFired_;std::vector<bool> condition_,areaIn_;std::vector<uint8_t> met_;std::vector<uint64_t> holdSince_,surviveSince_;
     std::map<std::pair<unsigned,unsigned>,unsigned> deliveredSaid_;
     std::map<std::pair<int,int>,std::vector<unsigned>> grid_;std::vector<unsigned> wide_;   // areas by grid cell, and those too big for it
     std::set<unsigned> trapAreas_;                      // areas whose in and out the convoy is told (all triggers, hold)

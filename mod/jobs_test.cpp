@@ -659,6 +659,15 @@ static void clearedTraps(){
      g.tick(sample(ms+=100,150,true),f,ms);for(auto& l:g.takeLines())lines.push_back(l);
      g.tick(sample(ms+=100,150.6,true),f,ms);for(auto& l:g.takeLines())lines.push_back(l);
      CHECK(has(lines,"Trap cleared")&&has(lines,"Wave two"));}
+    // also: it fires once every condition has come true, in whatever order, each remembered; not before the last one.
+    {const std::string all=replaceOnce(three(),"\"when\":{\"cleared\":\"t1\"}","\"when\":{\"after\":60,\"since\":\"start\"},\"also\":[{\"enter\":\"a1\"},{\"cleared\":\"t1\"}]");
+     const Job k=must(all);CHECK(k.triggers[2].also.size()==2&&canonical(k).find("\"also\":[{\"enter\":\"a1\"},{\"cleared\":\"t1\"}],\"who\"")!=std::string::npos&&canonical(must(canonical(k)))==canonical(k));
+     CHECK(refusal(replaceOnce(all,"{\"enter\":\"a1\"}","{\"enter\":\"a9\"}")).find("a9 does not exist")!=std::string::npos&&refusal(replaceOnce(all,"[{\"enter\":\"a1\"},","[{\"down\":true},")).find("also")!=std::string::npos&&refusal(replaceOnce(all,"{\"cleared\":\"t1\"}","{\"cleared\":\"t3\"}")).find("its own trigger")!=std::string::npos);
+     mod::jobrunner::Glue g(1);std::string why;CHECK(g.load(all,"race",f,&why));uint64_t ms=1000;std::vector<std::string> lines;auto go=[&](double x,bool c){g.tick(sample(ms+=100,x,c),f,ms);g.takePosts();for(auto& l:g.takeLines())lines.push_back(l);};
+     for(double x=0;x<=150;x+=0.6)go(x,false);
+     g.spawnResult("spawn","");go(150,true);go(150.6,true);CHECK(has(lines,"Trap cleared")&&!has(lines,"Wave two"));   // entered and beaten, the minute is not over
+     for(int i=0;i<300;++i)go(150+(i%2)*.3,true);CHECK(!has(lines,"Wave two"));
+     for(int i=0;i<150;++i)go(150+(i%2)*.3,true);unsigned n=0;for(auto& l:lines)n+=l.find("Wave two")!=std::string::npos;CHECK(n==1);}
     // until.after=run: the trap is kept past its stage.
     for(const bool run:{false,true}){
         mod::jobrunner::Glue g(1);std::string why;

@@ -94,10 +94,15 @@ void prune(jobs::Job& j,std::vector<std::string>* removed){
     for(bool again=true;again;){again=false;
         // Triggers first: what sets them off, then what they do.
         for(size_t i=0;i<j.triggers.size();){auto& t=j.triggers[i];bool gone=false;
-            if(t.when.kind==W::Enter||t.when.kind==W::Leave)gone=!has(j.areas,t.when.ref);
-            if(t.when.kind==W::Checkpoint)gone=!has(j.checkpoints,t.when.ref);
-            if(t.when.kind==W::StageStart||t.when.kind==W::StageEnd)gone=!has(j.stages,t.when.ref);
-            if(t.when.kind==W::Cleared){gone=true;for(auto& x:j.triggers)if(x.id==t.when.ref)for(auto& a:x.actions)if(a.kind==A::Spawn)gone=false;}
+            auto lost=[&](const jobs::When& w){
+                if(w.kind==W::Enter||w.kind==W::Leave)return !has(j.areas,w.ref);
+                if(w.kind==W::Checkpoint)return !has(j.checkpoints,w.ref);
+                if(w.kind==W::StageStart||w.kind==W::StageEnd)return !has(j.stages,w.ref);
+                if(w.kind==W::Cleared){for(auto& x:j.triggers)if(x.id==w.ref)for(auto& a:x.actions)if(a.kind==A::Spawn)return false;return true;}
+                return false;};
+            // Of several conditions the others stay.
+            t.also.erase(std::remove_if(t.also.begin(),t.also.end(),lost),t.also.end());
+            gone=lost(t.when);if(gone&&!t.also.empty()){t.when=t.also.front();t.also.erase(t.also.begin());gone=false;}
             const size_t before=t.actions.size();
             t.actions.erase(std::remove_if(t.actions.begin(),t.actions.end(),[&](const jobs::Action& a){
                 return (a.kind==A::Spawn&&!a.object.empty()&&!has(j.objects,a.object))||(a.kind==A::Stage&&!has(j.stages,a.stage));}),t.actions.end());
@@ -133,55 +138,77 @@ bool fromPlace(const jobs::Trigger& t,const std::string& source){
     return true;}
 bool places(const jobs::Trigger& t,const std::string& id){for(auto& a:t.actions)if(a.kind==jobs::ActionKind::Spawn&&a.object==id)return true;return false;}
 }
+namespace {
+std::vector<jobs::When> conditions(const jobs::Trigger& t){std::vector<jobs::When> v{t.when};v.insert(v.end(),t.also.begin(),t.also.end());return v;}
+const jobs::Trigger* named(const jobs::Job& j,const std::string& id){for(auto& t:j.triggers)if(t.id==id)return &t;return nullptr;}
+bool byPlace(const jobs::When& w){return w.kind==jobs::WhenKind::Enter||w.kind==jobs::WhenKind::Checkpoint;}
+bool isFrom(const jobs::Job& j,const jobs::When& w,const std::string& source){   // SOURCE, an area, a checkpoint or enemies, makes this true
+    if(byPlace(w))return w.ref==source;
+    const auto* t=w.kind==jobs::WhenKind::Cleared?named(j,w.ref):nullptr;return t&&places(*t,source);}
+std::string freshId(const jobs::Job& j){for(unsigned k=1;;++k)if(!named(j,"t"+std::to_string(k)))return "t"+std::to_string(k);}
+void without(jobs::Job& j,size_t i,const std::string& enemy){auto& l=j.triggers[i].actions;l.erase(std::remove_if(l.begin(),l.end(),[&](const jobs::Action& a){return a.kind==jobs::ActionKind::Spawn&&a.object==enemy;}),l.end());}
+void sweep(jobs::Job& j){j.triggers.erase(std::remove_if(j.triggers.begin(),j.triggers.end(),[](const jobs::Trigger& t){return t.actions.empty();}),j.triggers.end());}
+// One condition less; false: there is none left.
+bool lose(jobs::Trigger& t,size_t i){
+    if(i){t.also.erase(t.also.begin()+long(i-1));return true;}
+    if(t.also.empty())return false;
+    t.when=t.also.front();t.also.erase(t.also.begin());return true;}
+bool plain(const jobs::Trigger& t){return t.once&&t.who==jobs::Who::First;}
+}
 std::vector<std::pair<std::string,std::string>> links(const jobs::Job& j){
     std::vector<std::pair<std::string,std::string>> v;
-    for(auto& t:j.triggers)if(t.when.kind==jobs::WhenKind::Enter||t.when.kind==jobs::WhenKind::Checkpoint)for(auto& a:t.actions)if(a.kind==jobs::ActionKind::Spawn&&!a.object.empty())v.push_back({t.when.ref,a.object});
-    for(auto& t:j.triggers)if(t.when.kind==jobs::WhenKind::Cleared)for(auto& x:j.triggers)if(x.id==t.when.ref)
-        for(auto& f:x.actions)for(auto& a:t.actions)if(f.kind==jobs::ActionKind::Spawn&&a.kind==jobs::ActionKind::Spawn&&!f.object.empty()&&!a.object.empty())v.push_back({f.object,a.object});
+    for(auto& t:j.triggers)for(auto& a:t.actions)if(a.kind==jobs::ActionKind::Spawn&&!a.object.empty())for(auto& w:conditions(t)){
+        if(byPlace(w))v.push_back({w.ref,a.object});
+        else if(const auto* x=w.kind==jobs::WhenKind::Cleared?named(j,w.ref):nullptr)for(auto& f:x->actions)if(f.kind==jobs::ActionKind::Spawn&&!f.object.empty())v.push_back({f.object,a.object});}
     return v;}
 namespace {
 bool leadsTo(const jobs::Job& j,const std::string& from,const std::string& to){   // beaten one after another, from FROM to TO
     std::set<std::string> seen;std::vector<std::string> at{from};const auto all=links(j);
     while(!at.empty()){const auto x=at.back();at.pop_back();if(x==to)return true;if(!seen.insert(x).second)continue;for(auto& l:all)if(l.first==x)at.push_back(l.second);}
     return false;}
-void drop(jobs::Job& j,size_t i,const std::string& enemy){   // ENEMY out of this trigger; an empty one stays for the caller
-    auto& l=j.triggers[i].actions;l.erase(std::remove_if(l.begin(),l.end(),[&](const jobs::Action& a){return a.kind==jobs::ActionKind::Spawn&&a.object==enemy;}),l.end());}
-std::string freshId(const jobs::Job& j){std::set<std::string> ids;for(auto& x:j.triggers)ids.insert(x.id);for(unsigned k=1;;++k)if(!ids.count("t"+std::to_string(k)))return "t"+std::to_string(k);}
-// ENEMY comes once SOURCE, another group, is beaten.
-std::optional<bool> chain(jobs::Job& j,const std::string& source,const std::string& enemy,const jobs::Action& spawn){
-    auto after=[&](const jobs::Trigger& t){if(t.when.kind!=jobs::WhenKind::Cleared||!places(t,enemy))return false;for(auto& x:j.triggers)if(x.id==t.when.ref)return places(x,source);return false;};
-    bool was=false;for(size_t i=0;i<j.triggers.size();)if(after(j.triggers[i])){was=true;drop(j,i,enemy);if(j.triggers[i].actions.empty()){j.triggers.erase(j.triggers.begin()+long(i));continue;}++i;}else ++i;
-    if(was){bool still=false;for(auto& t:j.triggers)still|=places(t,enemy);if(!still)nearTrigger(j,enemy);prune(j);jobs::expand(j);return false;}
-    if(source==enemy||leadsTo(j,enemy,source))return std::nullopt;   // round in a circle: neither would ever come
-    size_t from=j.triggers.size();for(size_t i=0;i<j.triggers.size()&&from==j.triggers.size();++i)if(places(j.triggers[i],source))from=i;
-    if(from==j.triggers.size())return std::nullopt;
-    // Beaten means every group of that trigger: SOURCE gets one of its own when it comes with others.
-    unsigned spawns=0;for(auto& a:j.triggers[from].actions)spawns+=a.kind==jobs::ActionKind::Spawn;
-    if(spawns>1){auto t=j.triggers[from];t.id=freshId(j);t.actions.erase(std::remove_if(t.actions.begin(),t.actions.end(),[&](const jobs::Action& a){return a.kind!=jobs::ActionKind::Spawn||a.object!=source;}),t.actions.end());
-        drop(j,from,source);j.triggers.push_back(t);from=j.triggers.size()-1;}
-    const std::string ref=j.triggers[from].id;
-    for(size_t i=0;i<j.triggers.size();){if(byItself(j.triggers[i])&&places(j.triggers[i],enemy)){drop(j,i,enemy);if(j.triggers[i].actions.empty()){j.triggers.erase(j.triggers.begin()+long(i));continue;}}++i;}
-    jobs::Trigger t;t.id=freshId(j);t.when.kind=jobs::WhenKind::Cleared;t.when.ref=ref;t.actions.push_back(spawn);j.triggers.push_back(t);
-    jobs::expand(j);return true;}
 }
 std::optional<bool> link(jobs::Job& j,const std::string& source,const std::string& enemy){
     const bool area=has(j.areas,source),cp=has(j.checkpoints,source);
-    const jobs::Object* e=nullptr;bool first=false;for(auto& o:j.objects)if(!o.fixed()){if(o.id==enemy)e=&o;first|=o.id==source;}
-    if(!e||(!area&&!cp&&!first))return std::nullopt;
-    if(first){auto a=e->spawn;a.object=enemy;a.where=jobs::Where::Self;return chain(j,source,enemy,a);}
-    bool was=false;for(auto& t:j.triggers)was|=(t.when.kind==jobs::WhenKind::Enter||t.when.kind==jobs::WhenKind::Checkpoint)&&t.when.ref==source&&places(t,enemy);
-    // Out of what brought it until now: this place, or its being near. Triggers written by hand for other reasons stay.
-    for(size_t i=0;i<j.triggers.size();){auto& t=j.triggers[i];
-        const bool here=was?(t.when.kind==jobs::WhenKind::Enter||t.when.kind==jobs::WhenKind::Checkpoint)&&t.when.ref==source:byItself(t);
-        if(here&&places(t,enemy)){t.actions.erase(std::remove_if(t.actions.begin(),t.actions.end(),[&](const jobs::Action& a){return a.kind==jobs::ActionKind::Spawn&&a.object==enemy;}),t.actions.end());
-            if(t.actions.empty()){j.triggers.erase(j.triggers.begin()+long(i));continue;}}
-        ++i;}
-    if(was){bool still=false;for(auto& t:j.triggers)still|=places(t,enemy);if(!still)nearTrigger(j,enemy);prune(j);jobs::expand(j);return false;}
-    auto a=e->spawn;a.object=enemy;a.where=jobs::Where::Self;
-    for(auto& t:j.triggers)if(fromPlace(t,source)&&t.actions.size()<jobs::ActionsMax){t.actions.push_back(a);jobs::expand(j);return true;}
-    nearTrigger(j,enemy);auto& t=j.triggers.back();t.when=jobs::When();t.when.kind=area?jobs::WhenKind::Enter:jobs::WhenKind::Checkpoint;t.when.ref=source;
-    jobs::expand(j);return true;
+    const jobs::Object* e=nullptr;bool enemies=false;for(auto& o:j.objects)if(!o.fixed()){if(o.id==enemy)e=&o;enemies|=o.id==source;}
+    if(!e||(!area&&!cp&&!enemies))return std::nullopt;
+    auto spawn=e->spawn;spawn.object=enemy;spawn.where=jobs::Where::Self;
+    // No more: out of what brought it, or this one condition less where it waits for several.
+    bool was=false;
+    for(auto& t:j.triggers)if(places(t,enemy))for(size_t i=0;i<conditions(t).size();)if(isFrom(j,conditions(t)[i],source)){was=true;
+        if(t.also.empty()||!lose(t,i)){without(j,size_t(&t-j.triggers.data()),enemy);break;}}else ++i;
+    if(was){sweep(j);bool still=false;for(auto& t:j.triggers)still|=places(t,enemy);if(!still)nearTrigger(j,enemy);prune(j);jobs::expand(j);return false;}
+    if(enemies&&(source==enemy||leadsTo(j,enemy,source)))return std::nullopt;   // round in a circle: neither would ever come
+    jobs::When w;w.kind=area?jobs::WhenKind::Enter:cp?jobs::WhenKind::Checkpoint:jobs::WhenKind::Cleared;w.ref=source;
+    if(enemies){   // beaten means every group of that trigger: SOURCE gets one of its own when it comes with others
+        size_t from=0;while(from<j.triggers.size()&&!places(j.triggers[from],source))++from;
+        if(from==j.triggers.size())return std::nullopt;
+        unsigned spawns=0;for(auto& a:j.triggers[from].actions)spawns+=a.kind==jobs::ActionKind::Spawn;
+        if(spawns>1){auto t=j.triggers[from];t.id=freshId(j);t.actions.erase(std::remove_if(t.actions.begin(),t.actions.end(),[&](const jobs::Action& a){return a.kind!=jobs::ActionKind::Spawn||a.object!=source;}),t.actions.end());
+            without(j,from,source);j.triggers.push_back(t);from=j.triggers.size()-1;}
+        w.ref=j.triggers[from].id;}
+    for(size_t i=0;i<j.triggers.size();++i)if(byItself(j.triggers[i]))without(j,i,enemy);
+    sweep(j);
+    for(auto& t:j.triggers)if(!t.also.empty()&&places(t,enemy)&&t.also.size()<jobs::AlsoMax){t.also.push_back(w);jobs::expand(j);return true;}   // it waits for this one too
+    if(!enemies)for(auto& t:j.triggers)if(t.also.empty()&&fromPlace(t,source)&&t.actions.size()<jobs::ActionsMax){t.actions.push_back(spawn);jobs::expand(j);return true;}
+    jobs::Trigger t;t.id=freshId(j);t.when=w;t.actions.push_back(spawn);j.triggers.push_back(t);jobs::expand(j);return true;
 }
+unsigned sources(const jobs::Job& j,const std::string& enemy,bool* all){
+    unsigned n=0;if(all)*all=false;
+    for(auto& t:j.triggers)if(places(t,enemy)&&plain(t)&&!byItself(t)){n+=unsigned(conditions(t).size());if(all&&!t.also.empty())*all=true;}
+    return n;}
+bool together(jobs::Job& j,const std::string& enemy,bool all){
+    const jobs::Object* e=nullptr;for(auto& o:j.objects)if(o.id==enemy&&!o.fixed())e=&o;
+    if(!e)return false;
+    std::vector<jobs::When> w;for(auto& t:j.triggers)if(places(t,enemy)&&plain(t))for(auto& c:conditions(t)){if(!jobs::canWait(c.kind))return false;w.push_back(c);}
+    if(w.size()<2||(all&&w.size()>jobs::AlsoMax+1))return false;
+    auto spawn=e->spawn;spawn.object=enemy;spawn.where=jobs::Where::Self;
+    // Others wait for this group to be beaten: the trigger they name stays the one that brings it.
+    std::string keep;for(auto& t:j.triggers)if(places(t,enemy)&&plain(t)&&t.actions.size()==1){bool asked=false;for(auto& x:j.triggers)for(auto& c:conditions(x))asked|=c.kind==jobs::WhenKind::Cleared&&c.ref==t.id;if(asked)keep=t.id;}
+    for(size_t i=0;i<j.triggers.size();++i)if(places(j.triggers[i],enemy)&&plain(j.triggers[i]))without(j,i,enemy);
+    sweep(j);
+    for(size_t i=0;i<w.size();++i){if(all&&i){j.triggers.back().also.push_back(w[i]);continue;}
+        jobs::Trigger t;t.id=!keep.empty()&&!i?keep:freshId(j);t.when=w[i];t.actions.push_back(spawn);j.triggers.push_back(t);}
+    jobs::expand(j);return true;}
 jobs::Job compose(const jobs::Job& given,const std::vector<scene::Object>& l,std::vector<std::string>* removed){
     jobs::Job j=given;const auto old=j.objects;j.checkpoints.clear();j.areas.clear();j.objects.clear();j.finish.reset();
     std::set<std::string> placed;for(auto& t:j.triggers)for(auto& a:t.actions)if(a.kind==jobs::ActionKind::Spawn)placed.insert(a.object);

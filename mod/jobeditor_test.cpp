@@ -533,6 +533,15 @@ int main(){
       assert(scenejob::links(d.draft()).size()==3&&go("sel "+id[2])&&!go("link "+id[0])&&!go("link "+id[2]));
       std::string why;jobeditor::Editor y;assert(y.load(d.document(),&why)&&y.document()==d.document());
       assert(go("sel "+id[0])&&go("link "+id[2])&&of(id[2]).when.kind==jobs::WhenKind::Near&&go("link "+id[2])&&go("del")&&d.valid()&&of(id[2]).when.kind==jobs::WhenKind::Near&&d.draft().objects.size()==2);}
+     // Two places bring it: with each, or once both have happened; a third joins them; one gone, the other stays; back to each.
+     {jobeditor::Editor d;d.apply("new",at(0,0),1);auto go=[&](const std::string& l){return d.apply(l,at(0,0)).ok;};assert(go("put checkpoint 50 10 0")&&go("put area 100 10 0")&&go("put mule 120 10 0")&&go("put mule 150 10 0"));
+      const auto area=d.draft().areas[0].id,cp=d.draft().checkpoints[0].id,a=d.draft().objects[0].id,b=d.draft().objects[1].id;bool all=true;
+      assert(scenejob::sources(d.draft(),b,&all)==0&&!all&&go("sel "+b)&&!go("set together 1")&&go("sel "+area)&&go("link "+b)&&go("sel "+a)&&go("link "+b)&&scenejob::sources(d.draft(),b,&all)==2&&!all);
+      assert(go("sel "+b)&&go("set together 1")&&d.valid()&&scenejob::sources(d.draft(),b,&all)==2&&all&&scenejob::links(d.draft()).size()==2);
+      auto of=[&]{const jobs::Trigger* r=nullptr;for(auto& t:d.draft().triggers)for(auto& x:t.actions)if(x.object==b){assert(!r);r=&t;}assert(r);return *r;};assert(of().also.size()==1);
+      std::string why;jobeditor::Editor y;assert(y.load(d.document(),&why)&&y.document()==d.document());
+      assert(go("sel "+cp)&&go("link "+b)&&of().also.size()==2&&go("sel "+area)&&go("del")&&d.valid()&&of().also.size()==1&&go("sel "+cp)&&go("link "+b)&&of().also.empty()&&of().when.kind==jobs::WhenKind::Cleared);
+      assert(go("link "+b)&&scenejob::sources(d.draft(),b,&all)==2&&!all&&go("sel "+b)&&go("set together 1")&&go("set together 0")&&scenejob::sources(d.draft(),b,&all)==2&&!all&&d.valid());}
      // A route drawn point by point from an enemy: its points are things, he keeps its first; a copy has its own; it goes with him.
      {jobeditor::Editor d;d.apply("new",at(0,0),1);auto go=[&](const std::string& l){return d.apply(l,at(0,0)).ok;};
       assert(!go("put patrol 10 10 0")&&go("put checkpoint 300 10 0")&&!go("put patrol 10 10 0")&&go("put mule 50 10 0"));const auto m=d.draft().objects[0].id;const auto clean=d.document();

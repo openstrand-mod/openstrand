@@ -335,7 +335,7 @@ const mutants = [
   ['a flat polygon is a polygon', core => core.replace('c.every(k=>Math.abs(', 'false&&c.every(k=>Math.abs(')],
   ['a crossing polygon goes unremarked', core => core.replace('if(crossing)warnings.push', 'if(false)warnings.push')],
   ['a deleted checkpoint stays in its stage', core => core.replace("o.checkpoints=o.checkpoints.filter(cp);return o.checkpoints.length>0;", 'return true;')],
-  ['a deleted area keeps its trigger', core => core.replace("((k==='enter'||k==='leave')&&!ar(t.when.ref))||", '')],
+  ['a deleted area keeps its trigger', core => core.replace("((w.kind==='enter'||w.kind==='leave')&&!ar(w.ref))||", '')],
   ['the map is upside down', core => core.replace('return [this.cx+(px-this.width/2)/this.scale,this.cz-(py-this.height/2)/this.scale];', 'return [this.cx+(px-this.width/2)/this.scale,this.cz+(py-this.height/2)/this.scale];')],
   ['zoom moves the point under the cursor', core => core.replace('this.cx=x-(px-this.width/2)/this.scale;', 'this.cx=x;')],
   ['the checkpoint limit is not enforced', core => core.replace("if(j.checkpoints.length>=L.CheckpointsMax)return {error:'at most 200 checkpoints'};", '')],

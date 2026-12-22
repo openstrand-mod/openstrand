@@ -45,7 +45,7 @@ whether it can be played (top left), what is at hand (the bar at the bottom) and
 | Along the bar | LB, RB | 1 to 9 |
 | The settings of what is chosen; nothing chosen: the job's rules | D-pad | arrows |
 | Turn, copy, delete | LB RB, Y, X | Z X, C, right mouse |
-| An area or a checkpoint chosen, an enemy pointed at: it comes when someone gets there | Y | C |
+| An area or a checkpoint chosen, an enemy pointed at: it comes when someone gets there; enemies chosen: it comes once they are beaten | Y | C |
 | Its name, an area's message, the job's name | | N |
 | While writing: a ready one that fits (`creator::ideas`), keep it, empty, leave it | D-pad, A, X, B | Up and Down, Enter, -, Esc |
 | Choose one more, or leave it out | | Ctrl and left mouse |
@@ -63,6 +63,8 @@ whether it can be played (top left), what is at hand (the bar at the bottom) and
 
 - An empty draft opens the catalogue on **Begin with**: a delivery, a race, a team battle, a capture match, an ambush, a last stand, a heist, a way through BTs or a boss fight, placed whole
   around the point you look at, each part on its own ground, as one step of undo.
+- **It comes** (an enemy linked with two or more): with each of them, or once all have happened (a trigger's `also`). **Comes after:** so many seconds after it is
+  called (the option `wait`). Without a link it comes when someone is near.
 - **They stand** (a group of two or more): in a circle, side by side, in rows or scattered (`formation`, `mod/formation.h`); **Spread** is the circle's radius or the distance
   between two. Side by side and in rows the group can be turned.
 - <a id="your-own-things"></a>**Your own things:** choose a camp, a gate or a whole arena, press **K** and give it a name. It is on the shelf **My things** from then on, in

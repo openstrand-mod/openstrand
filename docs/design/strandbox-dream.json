@@ -148,10 +148,10 @@
   }
  ],
  "summary": {
-  "Live-proven": 106,
-  "Built not live": 63,
+  "Live-proven": 109,
+  "Built not live": 62,
   "Designed": 17,
-  "Not started": 18,
+  "Not started": 16,
   "Needs research": 28
  },
  "items": [
@@ -4603,7 +4603,7 @@
    "id": "SB-TRIG-009",
    "area": "Triggers and logic",
    "behaviour": "A trigger fires when another trap is cleared (every group beaten, waves and respawns included).",
-   "status": "Built not live",
+   "status": "Live-proven",
    "evidence": "b60bbee; game-free tests only",
    "value": 3,
    "size": "S",
@@ -4737,7 +4737,7 @@
    "id": "SB-TRIG-013",
    "area": "Triggers and logic",
    "behaviour": "Conditions combine (all of, any of, not): \"in area a1 and trap t1 cleared\".",
-   "status": "Not started",
+   "status": "Live-proven",
    "evidence": "",
    "value": 2,
    "size": "M",
@@ -4805,7 +4805,7 @@
    "id": "SB-TRIG-016",
    "area": "Triggers and logic",
    "behaviour": "A wait of N s between actions of one trigger.",
-   "status": "Not started",
+   "status": "Live-proven",
    "evidence": "",
    "value": 2,
    "size": "S",

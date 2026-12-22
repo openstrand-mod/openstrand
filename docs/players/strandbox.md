@@ -41,6 +41,7 @@ On the main server (**Play online** in the launcher) this is on by itself. On an
 | Choose along the bar | **1** to **9** | LB, RB |
 | Settings of what is chosen; nothing chosen: the job's rules | Arrows | D-pad |
 | Turn, copy, delete | **Z** **X**, **C**, right mouse | LB RB, Y, X |
+| Link: with an area, a checkpoint or enemies chosen, point at an enemy. It comes when someone gets there, or once those are beaten | **C** | Y |
 | Write a name or a message | **N**; **Up** and **Down** offer ready ones | D-pad offers ready ones, A keeps one |
 | Choose one more; everything around, and again: further | **Ctrl** and left mouse; **V** | |
 | Join what is chosen, or take it apart | **J** | |

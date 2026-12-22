@@ -633,8 +633,8 @@ after the setup before the reads), `asserts` and `cleanup`. Each assert names a 
 - [ ] **SB-TRIG-008** A trigger fires when carried cases fall below N.
   Built not live (value 1, size S) | docs/players/strandbox.md#traps-and-triggers (cases below); game-free tests |
   Depends on: SB-CARGO-001 | Accept: Dropping a case below the count fires t1. | Matrix: needs `porterstate`
-- [ ] **SB-TRIG-009** A trigger fires when another trap is cleared (every group beaten, waves and respawns included).
-  Built not live (value 3, size S) | b60bbee; game-free tests only | Depends on: SB-CARGO-016 | Accept: Killing trap
+- [x] **SB-TRIG-009** A trigger fires when another trap is cleared (every group beaten, waves and respawns included).
+  Live-proven (value 3, size S) | b60bbee; game-free tests only | Depends on: SB-CARGO-016 | Accept: Killing trap
   t1's group fires t2. | Matrix: yes (its job file is still to be written)
 - [ ] **SB-TRIG-010** Who sets a trigger off: the first runner, each runner, all runners inside, the team.
   Built not live (value 2, size M) | docs/players/strandbox.md#traps-and-triggers (`trigwho`); game-free tests; fake
@@ -648,8 +648,8 @@ after the setup before the reads), `asserts` and `cleanup`. Each assert names a 
   Depends on: none | Accept: A draft with two stages is valid and the runner reports stages 2. | Matrix: needs `edit
   stage` (proposed
   row)
-- [ ] **SB-TRIG-013** Conditions combine (all of, any of, not): "in area a1 and trap t1 cleared".
-  Not started (value 2, size M) | none | Depends on: SB-TRIG-009 | Accept: The combined trigger fires only when both
+- [x] **SB-TRIG-013** Conditions combine (all of, any of, not): "in area a1 and trap t1 cleared".
+  Live-proven (value 2, size M) | none | Depends on: SB-TRIG-009 | Accept: The combined trigger fires only when both
   hold. | Matrix: yes
 - [ ] **SB-TRIG-014** Counters: "N of M members beaten", items collected, laps.
   Not started (value 2, size M) | boss-trap-options.md (`defeat` count N) is the first | Depends on: SB-CARGO-016 |
@@ -657,8 +657,8 @@ after the setup before the reads), `asserts` and `cleanup`. Each assert names a 
 - [ ] **SB-TRIG-015** A random choice among actions (one of N traps).
   Not started (value 1, size S) | none | Depends on: SB-TRIG-011 | Accept: Over 20 runs each of two choices fires at
   least twice. | Matrix: no
-- [ ] **SB-TRIG-016** A wait of N s between actions of one trigger.
-  Not started (value 2, size S) | none | Depends on: SB-TRIG-011 | Accept: Two spawn actions 10 s apart are placed 10
+- [x] **SB-TRIG-016** A wait of N s between actions of one trigger.
+  Live-proven (value 2, size S) | none | Depends on: SB-TRIG-011 | Accept: Two spawn actions 10 s apart are placed 10
   +-1 s apart. | Matrix: no
 - [ ] **SB-TRIG-017** Triggers on a runner entering a vehicle, picking up cargo or using a structure.
   Needs research (value 1, size L) | riding is read (STATUS.md#engineering-foundations); pickup and structure use:

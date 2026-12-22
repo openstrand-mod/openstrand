@@ -378,6 +378,36 @@ def enemykill(p):
     p.observe('beaten: the points and the end', 45, show, until=r'^JOB state running -> finished', offset=mark); p.shot('kill-end')
     p.sleep(5); job('closed', 'close', stop=False)
 
+def chain(p):
+    # One group after another: the second waits until the first is beaten AND someone was in the area, and comes 10 s after that.
+    import re
+    show = r'^(STRANDBOX|JOB|SPAWNREG|KILL) '
+    job = lambda what, *line, **k: p.command(what, 'puppet.job', ['edit', *line], k.pop('expect', r'^STRANDBOX '), capture=show, kind='native', **k)
+    ident = lambda text: (re.findall(r'placed \S+ \(?([aoc]\d+)', text) or re.findall(r'\b([ao]\d+)\b', text) or ['?'])[-1]
+    p.ride('goto', *OUTDOORS)
+    job('a new draft', 'new', expect=r'^STRANDBOX new'); job('a checkpoint far off', 'put', 'checkpoint', '1145', '149', '495', expect=r'placed checkpoint')
+    a = ident(job('the first', 'put', 'mule', '1165', '149', '270', expect=r'placed mule')[1]); job('calm', 'set', 'opt.aware', 'calm')
+    b = ident(job('the second', 'put', 'mule', '1120', '149', '320', expect=r'placed mule')[1]); job('calm', 'set', 'opt.aware', 'calm'); job('10 s later', 'set', 'opt.wait', '10')
+    area = ident(job('an area', 'put', 'area', '1145', '149', '360', expect=r'placed area')[1]); job('small', 'set', 'size', '10')
+    job('with the area', 'link', b, expect=r'link .*it comes when someone gets here'); job('the first chosen', 'sel', a); job('after the first', 'link', b, expect=r'once the others are beaten')
+    job('the second chosen', 'sel', b); job('both', 'set', 'together', '1', expect=r'once all of them have happened')
+    p.pad('F6: seen from the air', 'key F6 250', 'wait 2500', 'key E 1500', 'wait 1500', expect=r'^STRANDBOX flying', capture=show); p.shot('chain-air'); p.pad('F6: down', 'key F6 150', 'wait 3000', capture=show)
+    mark = p.mark(); job('the dry run', 'dry', expect=r'^JOB state .* -> running', secs=25); p.observe('the first comes', 60, show, until=r'^SPAWNREG group .* mule ready in', offset=mark); p.sleep(3)
+    tag = (re.findall(r'^JOB action spawn .* tag (\d+)', p.log()[mark:], re.M) or ['1'])[-1]
+    at = p.mark(); p.command('the first beaten', 'puppet.cargo', ['killgroup', 'tag', tag], r'killgroup|KILL|^SPAWNREG', capture=show, stop=False)
+    p.observe('beaten alone: nobody else comes', 14, show, bad=r'JOB action spawn', offset=at, idle_ok=True)
+    import time
+    def when(pattern, secs):   # seconds until the log has it, None: not in time
+        t0 = time.time()
+        while time.time() - t0 < secs and not p.dry:
+            if re.search(pattern, p.log()[at:], re.M): return time.time()
+            time.sleep(.2)
+    at = p.mark(); p.dry or p.ds('cmd', 'puppet.ride', 'goto', '1145', '360', '165')
+    called = when(r'^JOB action spawn', 25); came = when(r'^SPAWNREG group .* mule ready in', 30); waited = round(came - called, 1) if called and came else None
+    p.report['chain_waited_s'] = waited; print('chain waited', waited, 's')
+    p.command('it came 10 s after it was called', 'puppet.cargo', ['spawnmembers'], r'^SPAWNMEMBERS ', secs=20, judge=lambda text: 'ok' if waited and 9 <= waited <= 12.5 else f'unexpected: waited {waited} s'); p.shot('chain-came')
+    job('the dry run stopped', 'back'); job('closed', 'close')
+
 def whole_job(which, name):
     """One of the catalogue's whole jobs, taken and placed by the buttons, played from the air and finished as a player would."""
     def step(p):
@@ -439,6 +469,7 @@ STEPS = [('start', 'native', 'F6: Strandbox opens and the camera leaves Sam', st
          ('here', 'native', 'a test from the point looked at, ended with F6', here),
          ('pad', 'native', 'built, named and saved with a controller only', pad),
          ('stand', 'native', 'where the members of a group stand: side by side, on a circle, in rows', stand),
+         ('chain', 'native', 'a group that waits for an area and for another group to be beaten, and 10 s more', chain),
          ('enemykill', 'native', 'placed enemies killed for their points', enemykill),
          *((f'whole-{n}', 'native', f'the whole job {n}, placed and played to its end', whole_job(i, n)) for i, n in ((0, 'delivery'), (1, 'race'), (3, 'capture'), (4, 'ambush'), (8, 'boss')))]
 def config(selected): return dict(puppet_probe=True, jobs=True, strandbox=True, virtual_pad=True, job_actions='boss', job_arena_bosses=True)

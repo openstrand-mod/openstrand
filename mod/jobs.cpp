@@ -387,7 +387,7 @@ std::optional<Job> parse(const std::string& s,std::string* why){
                 for(auto& o:j.restrictions)if(o.rule==r.rule)bad(w+" is given twice");
                 j.restrictions.push_back(r);}}
         if(v.has("triggers")){const V& l=v.get("triggers");if(!l.isArray()||l.items().size()>TriggersMax)bad("triggers: at most 500");
-            for(auto& x:l.items()){only(x,"triggers",{"id","when","who","once","every","do"});if(!x.has("id")||!x.has("when")||!x.has("do"))bad("a trigger needs id, when and do");
+            for(auto& x:l.items()){only(x,"triggers",{"id","when","also","who","once","every","do"});if(!x.has("id")||!x.has("when")||!x.has("do"))bad("a trigger needs id, when and do");
                 Trigger t;t.id=ident(x.get("id"),"triggers.id");fresh(t.id,"triggers");const std::string w="trigger "+t.id;
                 t.when=when(x.get("when"),w+".when");
                 if(x.has("who"))t.who=Who(pick(x.get("who"),w+".who",WhoNames));
@@ -395,6 +395,11 @@ std::optional<Job> parse(const std::string& s,std::string* why){
                 if(t.every&&t.every<EveryMin)bad(w+".every must be 0 or 10 to 3600");
                 if(t.once&&t.every)bad(w+": every is for once: false");
                 if(!t.once&&!t.every)bad(w+": once: false needs every (10 to 3600 s)");
+                if(x.has("also")){const V& a=x.get("also");if(!a.isArray()||a.items().empty()||a.items().size()>AlsoMax)bad(w+".also: 1 to 7 conditions");
+                    for(auto& y:a.items())t.also.push_back(when(y,w+".also"));
+                    if(!t.once)bad(w+": also is for once: true");
+                    if(!canWait(t.when.kind))bad(w+": also goes with enter, checkpoint, stage, after or cleared");
+                    for(auto& y:t.also)if(!canWait(y.kind))bad(w+".also: enter, checkpoint, stage, after or cleared");}
                 const V& d=x.get("do");if(!d.isArray()||d.items().empty()||d.items().size()>ActionsMax)bad(w+".do: 1 to 8 actions");
                 for(auto& y:d.items()){
                     if(!y.isObject()||!y.has("place")){t.actions.push_back(action(y,w+".do"));continue;}
@@ -428,14 +433,16 @@ std::optional<Job> parse(const std::string& s,std::string* why){
                 // A spawn trap's defeat: every group of it beaten, its waves and respawns too.
                 if(!ok&&!spawn)bad(w+": defeat names "+o.trigger+", which is not a trigger with a boss trap, an arena or a spawn");}}
         for(auto& t:j.triggers){const std::string w="trigger "+t.id;
-            if(t.when.kind==WhenKind::Enter||t.when.kind==WhenKind::Leave)area(t.when.ref,w);
-            if(t.when.kind==WhenKind::Checkpoint)cp(t.when.ref,w);
-            if(t.when.kind==WhenKind::StageStart||t.when.kind==WhenKind::StageEnd)stage(t.when.ref,w);
+            std::vector<When> all{t.when};all.insert(all.end(),t.also.begin(),t.also.end());
+            for(auto& x:all){
+                if(x.kind==WhenKind::Enter||x.kind==WhenKind::Leave)area(x.ref,w);
+                if(x.kind==WhenKind::Checkpoint)cp(x.ref,w);
+                if(x.kind==WhenKind::StageStart||x.kind==WhenKind::StageEnd)stage(x.ref,w);}
             if(t.when.kind==WhenKind::Near){bool places=false;for(auto& a:t.actions)places|=a.kind==ActionKind::Spawn;if(!places)bad(w+": near needs something it places");}
-            if(t.when.kind==WhenKind::Cleared){bool spawn=false;   // another trigger that places something
-                if(t.when.ref==t.id)bad(w+": cleared names its own trigger");
-                for(auto& x:j.triggers)if(x.id==t.when.ref)for(auto& a:x.actions)spawn|=a.kind==ActionKind::Spawn;
-                if(!spawn)bad(w+": cleared names "+t.when.ref+", which is not a trigger with a spawn");}
+            for(auto& c:all)if(c.kind==WhenKind::Cleared){bool spawn=false;   // another trigger that places something
+                if(c.ref==t.id)bad(w+": cleared names its own trigger");
+                for(auto& x:j.triggers)if(x.id==c.ref)for(auto& a:x.actions)spawn|=a.kind==ActionKind::Spawn;
+                if(!spawn)bad(w+": cleared names "+c.ref+", which is not a trigger with a spawn");}
             for(auto& a:t.actions)if(a.kind==ActionKind::Stage)stage(a.stage,w);
             std::vector<std::string> paths;for(auto& x:j.paths)paths.push_back(x.id);
             for(auto& a:t.actions)if(a.kind==ActionKind::Spawn)if(auto why=trapopts::check(a.options,a.spawn,a.behaviour,&paths);!why.empty())bad(w+": "+why);}
@@ -493,6 +500,7 @@ std::string whenJson(const When& w){
     case WhenKind::Near:return "{\"near\":"+u(w.metres)+"}";}
     return "{}";
 }
+std::string alsoJson(const Trigger& t){if(t.also.empty())return {};std::string o=",\"also\":[";for(size_t i=0;i<t.also.size();++i)o+=(i?",":"")+whenJson(t.also[i]);return o+"]";}
 std::string actionJson(const Action& a){
     std::string k=std::string("\"")+actionName(a.kind)+"\":",p;
     switch(a.kind){
@@ -566,7 +574,7 @@ std::string write(const Job& given,bool rules,bool id){
         o+="}";}
     o+="],\"triggers\":[";
     for(size_t i=0;i<j.triggers.size();++i){auto& t=j.triggers[i];
-        o+=std::string(i?",":"")+"{\"id\":"+quote(t.id)+",\"when\":"+whenJson(t.when)+",\"who\":\""+WhoNames[size_t(t.who)]+"\",\"once\":"+b(t.once)+",\"every\":"+u(t.every)+",\"do\":[";
+        o+=std::string(i?",":"")+"{\"id\":"+quote(t.id)+",\"when\":"+whenJson(t.when)+alsoJson(t)+",\"who\":\""+WhoNames[size_t(t.who)]+"\",\"once\":"+b(t.once)+",\"every\":"+u(t.every)+",\"do\":[";
         for(size_t k=0;k<t.actions.size();++k){const auto& a=t.actions[k];o+=std::string(k?",":"");
             if(a.kind!=ActionKind::Spawn){o+=actionJson(a);continue;}
             // Objects placed one after another, by the same games, are one action; an object placed again begins another.
@@ -836,7 +844,7 @@ Runner::Runner(Job j,uint64_t self,Mode mode):doc_(j),job_(std::move(j)),digest_
     digest_=digestHex(job_);   // the mutant: the digest of the runner's copy, with the rules the mode added (live jb4)
 #endif
     episode_.assign(job_.restrictions.size(),0);broken_.assign(job_.restrictions.size(),false);
-    lastFired_.assign(job_.triggers.size(),0);condition_.assign(job_.triggers.size(),false);everIn_.assign(job_.triggers.size(),false);
+    lastFired_.assign(job_.triggers.size(),0);condition_.assign(job_.triggers.size(),false);met_.assign(job_.triggers.size(),0);everIn_.assign(job_.triggers.size(),false);
     areaIn_.assign(job_.areas.size(),false);holdSince_.assign(ObjectivesMax,0);surviveSince_.assign(ObjectivesMax,0);
     for(unsigned a=0;a<job_.areas.size();++a){
         const Area& r=job_.areas[a];double x0,x1,z0,z1;
@@ -848,6 +856,8 @@ Runner::Runner(Job j,uint64_t self,Mode mode):doc_(j),job_(std::move(j)),digest_
     if(mode_==Mode::Coop){
         for(auto& t:job_.triggers)if(t.who==Who::All&&(t.when.kind==WhenKind::Enter||t.when.kind==WhenKind::Leave))
             for(unsigned a=0;a<job_.areas.size();++a)if(job_.areas[a].id==t.when.ref)trapAreas_.insert(a);
+        for(auto& t:job_.triggers)if(!t.also.empty()){auto tell=[&](const When& w){if(w.kind==WhenKind::Enter)for(unsigned a=0;a<job_.areas.size();++a)if(job_.areas[a].id==w.ref)trapAreas_.insert(a);};
+            tell(t.when);for(auto& w:t.also)tell(w);}
         for(auto& s:job_.stages)for(auto& o:s.objectives)if(o.kind==ObjectiveKind::Hold)
             for(unsigned a=0;a<job_.areas.size();++a)if(job_.areas[a].id==o.area)trapAreas_.insert(a);}
     if(pointsOf(job_))for(unsigned a=0;a<job_.areas.size();++a)if(job_.areas[a].capture)trapAreas_.insert(a);
@@ -1362,6 +1372,18 @@ void Runner::triggers(const Sample& s,Out& out){
         case WhenKind::Near:now=true;break;
 #endif
         }
+        if(!g.also.empty()){   // each counts from when it came true, whoever of the convoy did it
+            auto done=[&](const When& c){switch(c.kind){
+                case WhenKind::Enter:{const unsigned a=areaOf(c.ref);return bool(in[a])||(convoy&&convoy_.inside(a)>0);}
+                case WhenKind::Checkpoint:{const unsigned p=cpOf(c.ref);return convoy?convoy_.reachedAny(p)||(s.inWorld&&inZone(job_.checkpoints[p].at,job_.checkpoints[p].radius,s.at)):s.inWorld&&inZone(job_.checkpoints[p].at,job_.checkpoints[p].radius,s.at);}
+                case WhenKind::StageStart:return stage_>=stageOf(c.ref);
+                case WhenKind::StageEnd:return stage_>stageOf(c.ref);
+                case WhenKind::After:return s.ms>=(c.sinceStage?stageMs_:startMs_)+uint64_t(c.seconds)*1000;
+                case WhenKind::Cleared:for(unsigned x=0;x<job_.triggers.size();++x)if(job_.triggers[x].id==c.ref)return beaten_.count(x)>0;return false;
+                default:return false;}};
+            if(done(w))met_[t]|=1;
+            for(size_t i=0;i<g.also.size();++i)if(done(g.also[i]))met_[t]|=uint8_t(2u<<i);
+            now=met_[t]==uint8_t((2u<<g.also.size())-1);}
         const bool edge=now&&!condition_[t];condition_[t]=now;
         if(!edge)continue;
         if(g.once){
