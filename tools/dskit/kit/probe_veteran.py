@@ -68,7 +68,7 @@ def hand_in(p, by_itself):
     took = round((free or time.time()) - t0, 1); p.shot('veteran-after'); p.sleep(5); after = left(p)
     log = p.log()[mark:]; lines = [l for l in log.splitlines() if re.search(r'^(FLOW|CUTSCENE)', l)]
     p.record('what came', None, lines[:120], 'ok', took=took, seam_after=back, states=seen)
-    good = bool(free) and after['order']['result4'] and after['next']['under_way'] and not after['carried']
+    good = bool(free) and not after['order']['progress'] and after['next']['under_way'] and not after['carried']
     p.record(f'handed in, free after {took} s', None, [json.dumps(after)], 'ok' if good else 'unexpected', before=before, after=after)
     return after, took
 

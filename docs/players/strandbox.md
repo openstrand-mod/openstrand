@@ -27,7 +27,7 @@ On the main server (**Play online** in the launcher) this is on by itself. On an
 
 1. In the world, press **F6**, or both sticks of a controller. Your view leaves Sam and you fly. Sam stays where he is; if he is hurt, you are back with him.
 2. An empty job opens the catalogue on **Begin with**: a whole delivery, race, team battle, capture match, ambush, last stand,
-   heist, way through BTs or boss fight. Take one, or close it and
+   heist, way through BTs or boss fight, or **Surprise me**: another job every time. Take one, or close it and
    start with nothing.
 3. Look at the ground and place what is in your hand. Point at something to pick it up, move it, turn it or change its settings.
 4. **Enter** plays it at once. You come back to the same view afterwards.
@@ -62,6 +62,8 @@ The card at the top left says whether the job can be played and, if not, what is
 - **What you place is there at once:** enemies asleep, cargo, vehicles, structures and weather. Bosses, BTs and guns come only when the job is played. **Show it as it will be** in the rules turns it off.
 - **Songs:** the shelf **Songs** has the game's own. Stay on one to hear it. Placed, it is a zone: whoever walks in hears it. A checkpoint and the start of the job (the rules) can have one too.
 - **Only one of these comes:** choose two to eight groups of enemies and turn it on in their settings. Another one comes each time the job is played.
+- **In this job:** the shelf before the last one has everything you placed, with what brings it and how far it is. Take a card and you are there.
+- **Set them out:** with three things or more chosen, put them in a circle, a line or rows in their settings, as far apart as you like.
 - **My things:** choose a camp or a whole arena, press **K** and name it. From then on it is on a shelf of its own in every job you build.
 
 ## Publish, save and share

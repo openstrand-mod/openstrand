@@ -25,6 +25,7 @@ struct Facts {
     std::vector<jobs::ZoneNow> zones;                                    // one for each area of the job
     std::optional<std::pair<std::string,jobs::Point>> next;unsigned nextRadius=0;   // where to go now
     std::optional<std::pair<jobs::Point,unsigned>> then;                  // and after that: which way to leave it
+    bool tour=false;                                                     // seen from the air before it is played: all its places, with their names
     overlay::Vec3 eye{};                                                 // the camera
 };
 class Painter {

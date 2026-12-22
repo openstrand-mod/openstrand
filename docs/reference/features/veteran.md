@@ -28,6 +28,11 @@ The code is `mod/flow.{h,cpp}` (pure, `flow_test.cpp`) and `Runtime::tickFlow` (
   after it began, and 3 s after when other players are near and [cutscenes are followed](cutscene-follow.md), so that they hear of it. In a group with a [vote](cutscene-vote.md) it casts this player's
   vote instead. A scene that goes on after a film in it is asked again, every 4 s, eight times at most. A scene the game does not let a player skip plays.
 
+## On the other stores' versions
+
+The Epic Games Store's version has all of it. On the Xbox app's version the camera, the loading screens and **Skip every cutscene** are there; the pages after a delivery and the list of
+repeated scenes are not found in that build yet, so those two do nothing.
+
 ## What it does not do
 
 Animations of Sam himself (picking a case up, loading the back, getting up) are not cutscenes and play as before: no way to shorten them was found that leaves the cargo right.

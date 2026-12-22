@@ -284,7 +284,7 @@ def together():
     ds(1, 'pad', 'key P 120', 'wait 900'); time.sleep(2); live.pictures('together-with'); ds(1, 'pad', 'press B 120', 'wait 300', 'key F6 150', 'wait 3000'); edit(1, 'close'); time.sleep(2); ds(0, 'pad', 'key F6 150', 'wait 3000'); edit(0, 'close')
 
 
-def run_pid(slot): return json.loads((Path(__import__('kitenv').N + '-live') / f'run-{live.tag}a{"-s1" if slot else ""}.json').read_text())['pid']
+def run_pid(slot): return json.loads((Path(__import__('kitenv').N + '-live') / f'run-{live.tag}{"-s1" if slot else ""}.json').read_text())['pid']
 
 
 def face(slot, want):
@@ -304,7 +304,7 @@ def best():
     def run(slot, name, metres, pause, shots=()):
         m = len(log(slot)); said = lambda rx, secs: bool(until(lambda: re.search(rx, log(slot)[m:], re.M), secs))
         goto(slot, 0, 0); time.sleep(5); ds(slot, 'cmd', 'puppet.job', 'fetch', ident, 'race'); live.require(name + '_ready', said(r'^JOB state loaded -> ready', 40)); time.sleep(4)
-        if shots: live.pictures(name + '-before')
+        if shots: live.pictures(name + '-flight'); until(lambda: re.search(r'^TOUR over', log(slot)[m:], re.M), 12); time.sleep(1); live.pictures(name + '-before')
         if shots:   # the camera along the way, for the pictures
             face(slot, math.degrees(math.atan2(WAY[1][0], WAY[1][1])) % 360)
         ds(slot, 'cmd', 'puppet.job', 'go'); live.require(name + '_running', said(r'^JOB state held -> running', 30)); n = 0

@@ -11,6 +11,7 @@
 #include "areachange.h"
 #include "flow.h"
 #include "rival.h"
+#include "tour.h"
 #include "buildalong.h"
 #include "cutscene_game.h"
 // The types the runtime holds only through a unique_ptr, declared here so that their headers stay out of
@@ -1589,6 +1590,8 @@ struct Runtime final {
     void finderSignals(const std::vector<ds::broadcast::SignalNews>&,uint64_t now);std::string finderCommand(const std::vector<std::string>&,uint64_t now);
     struct JobVehicle {std::string id;uint64_t at=0,run=0;bool there=false;};std::map<std::string,JobVehicle> jobVehicles;uint64_t jobVehicleAt=0,jobVehiclePorter=0,jobVehicleSerial=0;bool jobVehicleNoted=false;void tickJobVehicles(uint64_t now);
     std::optional<float> flyBlood;uint64_t flyBloodAt=0;bool flyHurt(uint64_t now);   // Sam lost blood since the last look
+    // The flight along a job before he plays it for the first time (tour.h). tourAt: since when, 0 not flying.
+    std::optional<mod::tour::Flight> tourFlight;uint64_t tourAt=0,tourStillAt=0;std::array<float,3> tourStood{};std::set<std::string> tourSeen;bool tourKeys=true;void tickTour(uint64_t now);bool anyKey() const;
     struct {mod::flycam::View from,to;uint64_t at=0;} flyGlide;std::optional<mod::flycam::View> flyBelow;void flyLook(bool map);bool dryGod=false,editorTrial=false;std::string editorTrialId;void strandboxTrial(const mod::jobclient::Answer&,uint64_t now);void strandboxBuild(const mod::jobclient::Answer&,uint64_t now);std::set<std::string> dryFired;std::string dryTold;uint64_t dryToldAt=0;
     bool flyKitsRead=false,flyKeeps=false;void flyKits();void flyKeep(const std::string& id,const std::string& text);void flyForget(const std::string& id);void flyDiscard(const std::string& file,uint64_t now);
     struct FlyShown{std::string wants,line;uint32_t tag=0;uint64_t since=0;};std::map<std::string,FlyShown> flyShown;uint32_t flyShownTag=0;void flyShow(uint64_t now,bool none=false);bool flyShowsAll() const {return flyEditing&&flyReturn==FlyReturn::No&&editor&&editor->active()&&editor->showsAll();}   // groups to look at while he builds

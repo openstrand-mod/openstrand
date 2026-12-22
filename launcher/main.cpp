@@ -2030,7 +2030,7 @@ void layoutGroup(int W){
     auto list=[&](int labelId,int fieldId,const char* key){row(labelId,fieldId,W-col);y-=2;effect(key,col);};
     auto box=[&](int id,const char* key){
         show(id,true);int h=optionH(id,W);place(id,X0,y,W,h);y+=h;
-        int e=effectId(key);set(e,wtext(ad::switchEffect(a,key)));line(e,30,10);};
+        int e=effectId(key);set(e,wtext(ad::switchEffect(a,key)));line(e,fw::on()?55:30,10);};
     // The play style: one choice that sets the rest, and what it means.
     head(HStyle,true);
     set(StyleNote,styleForAll?L"Choose a style. Everyone who joins you plays it too. When you join a friend, theirs applies for that session.":L"Choose a style. Your friends should choose the same one. It applies from the next game start.");
@@ -2054,7 +2054,7 @@ void layoutGroup(int W){
     if(style==ad::Style::Custom){at(StyleReset,X0,y,std::min(W,320),th::sizes.button);y+=th::sizes.button+12;}
     at(StyleForAll,X0,y,W,th::sizes.checkRow);y+=th::sizes.checkRow;
     set(StyleForAllFx,styleForAll?L"On: friends need no settings of their own, and cannot choose differently in your game. Their saved settings stay.":L"Off: each friend's own settings apply, and options marked \"everyone\" work only between players who both turn them on.");
-    line(StyleForAllFx,30,10);
+    line(StyleForAllFx,fw::on()?55:30,10);
     head(HMine);showCharacter();
     row(297,MyCharacter,W-col);y-=2;line(298,col,10);
     row(299,JoinerCargo,W-col);y-=2;line(281,col,10);

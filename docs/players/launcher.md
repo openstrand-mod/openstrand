@@ -281,6 +281,16 @@ between players who both turn it on. Settings that cannot act are hidden (the vo
 tag of each option is described under Settings above. A key that the game or OpenStrand
 already uses is named under the key lists.
 
+**I have played this before** is on the same page, for players who know the game. Each switch is yours alone, off until you want it, and works in every mode and alone:
+
+| Switch | What it does |
+|---|---|
+| **No camera swing at BTs** | When BTs are near, the picture stays where you look |
+| **Pages after a delivery go by themselves** | The score, the likes and the grade run through without a key. You still get all of it |
+| **Loading screens close by themselves** | A loading screen that is done does not wait for Resume Game |
+| **Skip scenes the game repeats** | Scenes you see again and again are skipped, new ones play |
+| **Skip every cutscene** | Every scene that can be skipped is skipped, the story too. In a group with a vote it votes for you |
+
 | Choice | What it does | Who | Label |
 |---|---|---|---|
 | **Finish story orders** | Finish alone, or meet at your destinations first. The host may have set this. | everyone | New — please test |

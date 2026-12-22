@@ -67,6 +67,8 @@ public:
     // What is done with the whole job (its ids begin with "do:"): publish, save, a new one, the saved ones. The last shelf. Taking one
     // puts nothing in the hand: the caller asks for it (taken) and does it.
     static constexpr const char* Share="Save and share";
+    // Everything the job has (ids "do:see ID"): taking one goes to it and chooses it.
+    static constexpr const char* Placed="In this job";
     void share(std::vector<Item> items);
     std::string taken(){return std::exchange(taken_,std::string());}
     // A whole job ("start:...") is placed once: what was in its place before comes back.

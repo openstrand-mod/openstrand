@@ -37,6 +37,14 @@ starts the game's own content for story jobs.
 Choose **Play online** in the launcher and press **F11** in the game: [Something to play](../reference/features/job-finder.md). Everything is on by itself there.
 The rest of this page is for other servers and for the details.
 
+What you see on the way:
+
+- **The flight along it.** At the start of a job you have not played yet the camera flies along it once. Any key ends it.
+- **Three, two, one, go.**
+- **The card at the top:** your time and the best one, what to do next and how far, your place in a race, the checkpoints.
+- **The best run** runs beside you as a light with its player's name. At each checkpoint you hear how far ahead or behind you are. Beat it, and yours is the one the others see.
+- **The job of the day** stands first in the list: one job for everyone, with who did it best today.
+
 ## Turning jobs on
 
 The job runner is off by default. It is on when one of these applies:

@@ -11,7 +11,7 @@ bool Runtime::placesPaint(mod::overlay::Scene& scene){
     if(!run||(run->state()!=St::Running&&run->state()!=St::Ready)){arenaCamera=0;arenaPainter.reset();return false;}
     placesLook();if(!arenaCamera)return false;
     if(!arenaPainter)arenaPainter=std::make_unique<mod::arena::Painter>([this](double x,double y,double z){const auto g=groundUnder(x,y,z);return g.found&&std::fabs(g.z-z)<60?double(g.z):z;});
-    mod::arena::Facts f;f.job=&run->job();f.ready=run->state()==St::Ready;f.zones=run->zones();f.next=run->target();f.then=run->afterNext();f.eye=arenaEye;
+    mod::arena::Facts f;f.job=&run->job();f.ready=run->state()==St::Ready;f.zones=run->zones();f.next=run->target();f.then=run->afterNext();f.tour=tourAt!=0;f.eye=arenaEye;
     if(f.next){for(auto& c:f.job->checkpoints)if(mod::route::ground(c.at,f.next->second)<1)f.nextRadius=c.radius;if(f.job->finish&&mod::route::ground(f.job->finish->at,f.next->second)<1)f.nextRadius=f.job->finish->radius;}
     return arenaPainter->paint(f,scene);
 }
@@ -82,7 +82,7 @@ void Runtime::tickCards(uint64_t now){
             f.won=over&&(f.together||(!f.rows.empty()&&f.rows[0].mine&&(f.rows.size()<2||f.rows[0].points>f.rows[1].points)));
             scene->score=mod::cards::match(f);const auto& s=scene->score;
             key="match|"+s.clock+"|"+s.zone+"|"+s.big+"|"+std::to_string(s.count);for(auto& x:s.sides)key+="|"+x.name+std::to_string(x.points);}
-        else if(!p&&world&&!inEvent&&!pauseOnlyNow&&(st==St::Loaded||st==St::Ready||st==St::Held||st==St::Running||(over&&now<cardsOverAt+12000))){
+        else if(!p&&!tourAt&&world&&!inEvent&&!pauseOnlyNow&&(st==St::Loaded||st==St::Ready||st==St::Held||st==St::Running||(over&&now<cardsOverAt+12000))){
             using N=mod::cards::RunFacts::Now;mod::cards::RunFacts f;f.now=st==St::Finished?N::Done:st==St::Failed?N::Failed:st==St::Running?N::Running:N::Before;
             f.ms=st==St::Finished?run->result():run->elapsed();f.penaltyMs=run->penalty();for(auto& x:run->job().restrictions)if(x.rule==mod::jobs::Rule::TimeLimit)f.limitMs=uint64_t(x.seconds)*1000;
             const auto& at=cache.local.position;f.objective=run->objectiveLine({at[0],at[1],at[2]});f.cargo=f.objective.find("argo")!=std::string::npos||f.objective.rfind("Deliver ",0)==0;f.enemies=f.objective.rfind("Beat ",0)==0||f.objective.rfind("Stay ",0)==0;
@@ -109,7 +109,9 @@ void Runtime::tickCards(uint64_t now){
         if(!told.empty()){dryTold=told.size()>120?told.substr(0,117)+"...":told;dryToldAt=now;}
         if(now>dryToldAt+8000)dryTold.clear();}
     if(config.overlay&&world&&editorDry&&!(editorTrial&&scene->hint.on)&&flyResume&&config.strandboxKey&&!inEvent&&!pauseOnlyNow){auto& h=scene->hint;h.on=true;h.ask=false;h.key=keyName(config.strandboxKey);h.text="Back to building";h.sub=!dryTold.empty()?dryTold:editor?editor->draft().name:std::string();h.color=0xffffe08b;scene->play=true;key+="|dry"+dryTold;}
-    if(config.overlay&&world&&!inEvent&&!pauseOnlyNow&&songTold&&now<songTold+6500){scene->song=songNow;scene->play=true;key+=(key.empty()?"song|":"+song|")+songNow.title;}
+    if(tourAt&&jobGlue&&jobGlue->runner()&&now<tourAt+uint64_t(tourFlight?tourFlight->length():0)){const auto* run=jobGlue->runner();   // its name while the camera flies along it
+        scene->song={true,run->job().name,mod::tour::facts(run->job(),run->mode())};scene->play=true;key+=(key.empty()?"tour|":"+tour|")+run->job().name;}
+    if(!tourAt&&config.overlay&&world&&!inEvent&&!pauseOnlyNow&&songTold&&now<songTold+6500){scene->song=songNow;scene->play=true;key+=(key.empty()?"song|":"+song|")+songNow.title;}
     scene->play|=scene->score.on;
     if(key==cardsKey)return;
     const bool had=!cardsKey.empty();cardsKey=key;
@@ -121,5 +123,5 @@ void Runtime::tickCards(uint64_t now){
 // The scoreboard says it: the run's caption is not needed over the gauges.
 bool Runtime::cardsMatchShown() const {
     const auto* run=jobGlue?jobGlue->runner():nullptr;const bool told=run&&!mod::jobs::pointsOf(run->job())&&(run->state()==mod::jobs::State::Finished||run->state()==mod::jobs::State::Failed);   // the card said how it went
-    return config.overlay&&(told||cardsKey.rfind("match|",0)==0||cardsKey.rfind("run|",0)==0)&&mod::overlay::drawing();}
+    return config.overlay&&(told||tourAt||cardsKey.rfind("match|",0)==0||cardsKey.rfind("run|",0)==0)&&mod::overlay::drawing();}
 }

@@ -148,6 +148,24 @@ std::vector<Deed> deeds(const jobeditor::Editor& e,const std::vector<std::string
     add("do:open paste","Open copied text","A job somebody sent you as text: copy it, then open it here","",Route,Mint,"Open");
     for(auto& f:saved){if(f.rfind("draft-",0)!=0)continue;std::string n=f.substr(6);for(auto& c:n)if(c=='-')c=' ';if(!n.empty()&&n[0]>='a'&&n[0]<='z')n[0]=char(n[0]-32);add("do:open "+f,n,"A job you saved on this PC","",Route,Gold,"Open");}
     return v;}
+std::vector<Deed> placed(const jobeditor::Editor& e,const flyedit::Point& from){
+    std::vector<Deed> v;const auto& j=e.draft();const auto things=e.things();if(things.size()<3)return v;
+    using K=scene::Kind;unsigned nth=0;
+    auto called=[&](const std::string& id)->std::string{for(auto& o:things)if(o.id==id){if(!o.name.empty()&&o.name.rfind("CP ",0)!=0)return o.name;const auto* k=find(!o.asset.empty()?o.asset:o.kind==K::Checkpoint?"checkpoint":"area");return k?k->name:id;}return id;};
+    for(auto& o:things){
+        if(o.kind==K::Patrol)continue;                                         // a route goes with who walks it
+        const auto* k=find(!o.asset.empty()?o.asset:o.kind==K::Start?"start":o.kind==K::Finish?"finish":o.kind==K::Checkpoint?"checkpoint":"area");
+        overlay::Card c;c.icon=k?k->icon:uint16_t(Blank);c.tint=k?k->tint:White;c.verb="Go to it";
+        const std::string kind=k?k->name:o.asset;c.name=!o.name.empty()&&o.name.rfind("CP ",0)!=0?o.name:kind;if(o.kind==K::Checkpoint){++nth;if(c.name==kind)c.name+=" "+std::to_string(nth);}
+        if(o.count>1)c.name+=" x"+std::to_string(o.count);
+        // What brings it: the places and groups linked with it, or by itself.
+        if(o.kind==K::Enemy){std::string by;unsigned n=0;for(auto& l:scenejob::links(j))if(l.second==o.id&&n<2){by+=(n?" and ":"")+called(l.first);++n;}
+            c.text=n?"Comes with "+by:"Comes when somebody is near";for(auto& x:j.objects)if(x.id==o.id&&x.spawn.options.has("wait"))c.text+=", "+x.spawn.options.get("wait")+" s later";}
+        else if(o.kind==K::Area){std::string of;unsigned n=0;for(auto& l:scenejob::links(j))if(l.first==o.id&&n<2){of+=(n?" and ":"")+called(l.second);++n;}c.text=n?"Brings "+of:k?k->text:"";}
+        else c.text=c.name==kind||o.kind==K::Checkpoint?k?k->text:"":kind;
+        const double d=std::hypot(o.at.x-from.x,o.at.z-from.z);c.tag=d>=1000?std::to_string(int(d/100+.5)/10)+"."+std::to_string(int(d/100+.5)%10)+" km":std::to_string(int(d+.5))+" m";
+        v.push_back({"do:see "+o.id,c});}
+    return v;}
 std::vector<flyedit::Item> deedItems(const std::vector<Deed>& d){std::vector<flyedit::Item> v;for(auto& x:d)v.push_back({x.id,x.card.name,flyedit::Hand::Share,x.card.text});return v;}
 std::string because(const jobs::Job& j,const std::string& trigger,unsigned picked){
     const jobs::Trigger* t=nullptr;for(auto& x:j.triggers)if(x.id==trigger)t=&x;
@@ -445,7 +463,7 @@ overlay::Scene Painter::paint(const View& v){
     for(auto& id:hand.bar()){const auto* k=find(id);if(!k)k=kitKind(e,id);if(k)s.bar.push_back({k->name,k->text,k->tag,"","",k->icon,k->tint});}
     s.slot=hand.slot();const auto h=hand.hints(v.aim,v.seen,v.pad);s.action=h.action;s.able=h.able;s.keys=h.keys;s.asks=v.asks;s.typed=v.typed;
     if(!s.asks.empty()){if(v.pad)s.keys={{"A","keep it"},{"D-pad","another"},{"X","empty"},{"B","leave it as it was"}};else s.keys={{"Enter","keep it"},{"Up Down","ideas"},{"Esc","leave it as it was"}};}
-    if(hand.open()){auto& c=s.catalogue;c.open=true;c.shelves=shelves();if(!e.kits().empty())c.shelves.insert(c.shelves.begin()+1,{flyedit::Hand::Mine,Hands,Mint,e.kits().size()});if(!v.deeds.empty())c.shelves.push_back({flyedit::Hand::Share,Message,Leaf,v.deeds.size()});c.shelf=hand.search().empty()?hand.shelf():size_t(-1);c.card=hand.card();c.search=hand.search();for(auto* i:hand.cards()){const auto* k=find(i->id);if(i->id.rfind("do:",0)==0){for(auto& d:v.deeds)if(d.id==i->id)c.cards.push_back(d.card);}else if(k)c.cards.push_back({k->name,k->text,k->tag,facts(*k),whole(k->id)?"IN IT":"YOU CAN SET",k->icon,k->tint});else if((k=kitKind(e,i->id)))for(auto& x:e.kits())if("kit:"+x.id==i->id)c.cards.push_back({k->name,k->text,"",inIt(x,"|"),"IN IT",k->icon,k->tint});}if(empty&&hand.search().empty()&&hand.shelf()==0)c.title="What will you make?";s.cursor=v.cursor;s.cx=v.cx;s.cy=v.cy;}
+    if(hand.open()){auto& c=s.catalogue;c.open=true;c.shelves=shelves();if(!e.kits().empty())c.shelves.insert(c.shelves.begin()+1,{flyedit::Hand::Mine,Hands,Mint,e.kits().size()});{const size_t seen=size_t(std::count_if(v.deeds.begin(),v.deeds.end(),[](const Deed& d){return d.id.rfind("do:see ",0)==0;}));if(seen)c.shelves.push_back({flyedit::Hand::Placed,Layers,Ice,seen});if(v.deeds.size()>seen)c.shelves.push_back({flyedit::Hand::Share,Message,Leaf,v.deeds.size()-seen});}c.shelf=hand.search().empty()?hand.shelf():size_t(-1);c.card=hand.card();c.search=hand.search();for(auto* i:hand.cards()){const auto* k=find(i->id);if(i->id.rfind("do:",0)==0){for(auto& d:v.deeds)if(d.id==i->id)c.cards.push_back(d.card);}else if(k)c.cards.push_back({k->name,k->text,k->tag,facts(*k),whole(k->id)?"IN IT":"YOU CAN SET",k->icon,k->tint});else if((k=kitKind(e,i->id)))for(auto& x:e.kits())if("kit:"+x.id==i->id)c.cards.push_back({k->name,k->text,"",inIt(x,"|"),"IN IT",k->icon,k->tint});}if(empty&&hand.search().empty()&&hand.shelf()==0)c.title="What will you make?";s.cursor=v.cursor;s.cx=v.cx;s.cy=v.cy;}
     // The settings.
     if(!chosen.empty()||hand.jobOpen()){const auto rows=settings(e);auto& q=s.panel;q.open=true;q.row=std::min(hand.row(),rows.empty()?size_t(0):rows.size()-1);for(auto& r:rows)q.rows.push_back(r.look);if(!rows.empty())q.help=rows[q.row].help;
         if(chosen.empty()){q.title="The rules";q.sub="How this job is played";q.icon=Gear;q.tint=Ice;}

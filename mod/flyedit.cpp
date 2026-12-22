@@ -23,9 +23,11 @@ void Hand::mine(std::vector<Item> mine){
     shelf_=0;for(size_t i=0;i<shelves_.size();++i)if(shelves_[i]==on)shelf_=i;
     const size_t n=cards().size();if(card_>=n)card_=n?n-1:0;}
 void Hand::share(std::vector<Item> v){
-    items_.erase(std::remove_if(items_.begin(),items_.end(),[](const Item& i){return i.shelf==Share;}),items_.end());shelves_.erase(std::remove(shelves_.begin(),shelves_.end(),std::string(Share)),shelves_.end());
-    if(!v.empty()){for(auto& i:v)i.shelf=Share;items_.insert(items_.end(),v.begin(),v.end());shelves_.push_back(Share);}
-    if(shelf_>=shelves_.size())shelf_=0;
+    const std::string on=shelf_<shelves_.size()?shelves_[shelf_]:std::string();
+    items_.erase(std::remove_if(items_.begin(),items_.end(),[](const Item& i){return i.shelf==Share||i.shelf==Placed;}),items_.end());for(const char* n:{Share,Placed})shelves_.erase(std::remove(shelves_.begin(),shelves_.end(),std::string(n)),shelves_.end());
+    bool placed=false,share=false;for(auto& i:v){const bool p=i.id.rfind("do:see ",0)==0;i.shelf=p?Placed:Share;(p?placed:share)=true;}
+    items_.insert(items_.end(),v.begin(),v.end());if(placed)shelves_.push_back(Placed);if(share)shelves_.push_back(Share);
+    shelf_=0;for(size_t i=0;i<shelves_.size();++i)if(shelves_[i]==on)shelf_=i;
     const size_t n=cards().size();if(card_>=n)card_=n?n-1:0;}
 const Item* Hand::itemOf(const std::string& id) const {for(auto& i:items_)if(i.id==id)return &i;return nullptr;}
 void Hand::hold(const std::string& id){

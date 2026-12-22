@@ -127,7 +127,33 @@ bool flycamAllowed(Runtime& r){return r.inWorldNow()&&!(r.cache.local.flags&(ds:
 #endif
         return true;
     }
+    // Something pressed: a key a player uses, a mouse button, anything on the controller.
+    bool Runtime::anyKey() const {
+        for(unsigned vk:{0x01u,0x02u,0x08u,0x09u,0x0Du,0x1Bu,0x20u,0x10u,0x11u,0x25u,0x26u,0x27u,0x28u,0x57u,0x41u,0x53u,0x44u,0x45u,0x46u,0x43u,0x51u,0x52u})if(rawKeyDown(vk))return true;
+        if(config.playKey&&rawKeyDown(config.playKey))return true;
+        uint8_t mouse=0;const auto pad=flyPad(&mouse);auto far=[](int16_t v){return std::abs(int(v))>14000;};return mouse||pad.buttons||far(pad.lx)||far(pad.ly)||pad.leftTrigger>60||pad.rightTrigger>60;}
+    void Runtime::tickTour(uint64_t now){
+        using St=mod::jobs::State;const auto* run=jobGlue?jobGlue->runner():nullptr;const bool ready=run&&run->state()==St::Ready&&!jobGlue->goAt();
+        if(tourAt){
+            const bool held=flycamCamera&&flycamCamera->held(),any=anyKey();const bool skipped=any&&!tourKeys;tourKeys=any;
+            const char* why=!held?"":skipped?"a key ended the flight":!ready?"the job goes on":flyHurt(now)?"Sam is being hurt":now>=tourAt+uint64_t(tourFlight->length())?"the way was shown":nullptr;
+            if(!why)return;
+            if(held)flycamStop(why);
+            note(("TOUR over after "+std::to_string(now-tourAt)+" ms: "+(held?why:"the camera was taken")+"\n").c_str());tourAt=0;tourFlight.reset();return;}
+        if(!ready||!config.jobTour||!config.overlay||flyEditing||flyWanted||!mod::overlay::drawing()||!mod::jobclient::serverId(run->job().id)||tourSeen.count(run->digest())||run->job().start.anywhere){tourStillAt=0;return;}
+        // Once he stands still with nothing pressed: he is there, and not on his way through.
+        const auto& p=cache.local.position;const bool moved=std::hypot(p[0]-tourStood[0],p[1]-tourStood[1],p[2]-tourStood[2])>.25;
+        if(moved||anyKey()||(finder&&finder->shown())||(cache.local.flags&ds::Vehicle)||!flycamAllowed(*this)){tourStood={float(p[0]),float(p[1]),float(p[2])};tourStillAt=now;return;}
+        if(!tourStillAt)tourStillAt=now;
+        if(now<tourStillAt+900||!flycamReady())return;
+        tourSeen.insert(run->digest());std::string why;flyBlood.reset();flyBloodAt=0;
+        if(!flycamStart(std::nullopt,why)){note(("TOUR not flown: "+why+"\n").c_str());return;}
+        tourFlight.emplace(run->job(),flycamView,[this](double x,double y,double z){const auto g=groundUnder(x,y,z);return g.found&&std::fabs(g.z-z)<60?double(g.z):z;});
+        if(tourFlight->length()<=0){flycamStop("nothing to fly along");tourFlight.reset();return;}
+        tourAt=now;tourKeys=true;note(("TOUR of "+run->job().name+": "+std::to_string(int(tourFlight->length()))+" ms, "+std::to_string(mod::tour::places(run->job()).size())+" places\n").c_str());
+    }
     void Runtime::tickFlycam(uint64_t now){
+        tickTour(now);
         flycamPin(now);if(along.on()&&!alongDraft&&!flyEditing)tickAlong(now);   // asked from the ground (the finder)
         if(!config.puppetProbe||!sampler||flycamCommand.empty())return;
         const bool flying=flycamCamera&&flycamCamera->held();
@@ -197,6 +223,7 @@ bool flycamAllowed(Runtime& r){return r.inWorldNow()&&!(r.cache.local.flags&(ds:
         if(!flycamCamera||!flycamCamera->held())return;
         const uint64_t now=mod::nowMs();
         const double dt=flycamLastFrame&&now>flycamLastFrame?double(now-flycamLastFrame)/1000.0:0;flycamLastFrame=now;
+        if(tourAt&&tourFlight){if(flycamInput.poll)(void)flycamInput.poll();flycamView=tourFlight->at(double(now-tourAt));if(const auto t=mod::flycam::transform(flycamView))flycamCamera->write(*t);return;}
         mod::flycam::Input in;
         if(flycamInput.poll){const auto s=flycamInput.poll();in.mouseDx=s.mouseDx;in.mouseDy=s.mouseDy;}
         auto key=[](unsigned vk){return rawKeyDown(vk)?1.0:0.0;};
@@ -290,11 +317,12 @@ bool flycamAllowed(Runtime& r){return r.inWorldNow()&&!(r.cache.local.flags&(ds:
         if(!editor||!flyHand)return;
         if(read)flySaved_=strandboxDrafts();
         const std::string why=!jobWorker?"Only on a server that takes jobs: the main server does":jobPolicy&&jobPolicy->jobs=="nobody"?"This server takes no jobs":"";
-        flyDeeds=mod::creator::deeds(*editor,flySaved_,why,config.jobFinder?std::string():"Only where players can find each other: on the main server",[&]{mod::creator::Along a;a.on=along.on();a.mine=along.mine();a.by=along.by();for(auto& b:along.others())a.with.push_back(b.name);a.open=alongOpen;return a;}());flyHand->share(mod::creator::deedItems(flyDeeds));
+        flyDeeds=mod::creator::deeds(*editor,flySaved_,why,config.jobFinder?std::string():"Only where players can find each other: on the main server",[&]{mod::creator::Along a;a.on=along.on();a.mine=along.mine();a.by=along.by();for(auto& b:along.others())a.with.push_back(b.name);a.open=alongOpen;return a;}());{auto all=mod::creator::placed(*editor,worldPoint(flycamView.at));flyDeeds.insert(flyDeeds.begin(),all.begin(),all.end());}flyHand->share(mod::creator::deedItems(flyDeeds));
     }
     void Runtime::flyDeed(const std::string& id,uint64_t now){
         const std::string what=id.substr(3);note(("STRANDBOX taken: "+what+"\n").c_str());
         auto say=[&](const std::string& t,bool good){flySay=t;flyGood=good;flySaidAt=now;flySayUntil=now+6000;};
+        if(what.rfind("see ",0)==0){editor->apply("sel "+what.substr(4),{},now);flyLook(false);return;}
         for(auto& d:flyDeeds)if(d.id==id&&!d.card.tag.empty()){say(d.card.text,false);return;}               // not yet: why
         if((what=="publish"||what=="save"||what=="trial")&&editor->draft().name=="New job"){editor->apply("sel none",{},now);flyThen=id;flyWrite(true);flyTyped.clear();return;}   // its name first, then on
         if(what=="publish"){say("Publishing...",true);strandboxEdit("publish",now);}

@@ -43,6 +43,8 @@ struct Deed { std::string id;overlay::Card card; };
 // With others (buildalong.h): whether he builds with others now, whose job it is, who they are; and the jobs others build now, which he may join.
 struct Along { bool on=false,mine=true;std::string by;std::vector<std::string> with;std::vector<jobclient::Building> open; };
 std::vector<Deed> deeds(const jobeditor::Editor&,const std::vector<std::string>& saved,const std::string& why,const std::string& tryWhy={},const Along& along={});
+// Everything the job has, one card each (ids "do:see ID"), in the order it is met: what it is, what brings it, how far from `from`.
+std::vector<Deed> placed(const jobeditor::Editor&,const flyedit::Point& from);
 std::vector<flyedit::Item> deedItems(const std::vector<Deed>&);
 // What this trigger does and why, for whoever tries the job: "3 MULE, in 10 s: the others are beaten". "" when it does nothing worth telling.
 std::string because(const jobs::Job&,const std::string& trigger,unsigned picked=0);   // picked: of several, which came (from 1)
