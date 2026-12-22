@@ -113,9 +113,9 @@ Objective objective(const V& v,const std::string& w){
         if(!d.has("area")||!d.has("seconds"))bad(w+".hold needs area and seconds");
         o.area=ident(d.get("area"),w+".hold.area");o.players=whole(d,"players",w+".hold",1,TeamMax,1);o.seconds=whole(d.get("seconds"),w+".hold.seconds",1,SecondsMax);
     }else if(v.has("points")){
-        only(v,w,{"points"});o.kind=ObjectiveKind::Points;const V& d=v.get("points");only(d,w+".points",{"to","seconds","teams"});
+        only(v,w,{"points"});o.kind=ObjectiveKind::Points;const V& d=v.get("points");only(d,w+".points",{"to","seconds","teams","back"});
         if(!d.has("to"))bad(w+".points needs to");
-        o.cases=whole(d.get("to"),w+".points.to",PointsMin,PointsLimit);o.sides=whole(d,"teams",w+".points",0,SidesMax,0);if(o.sides==1)bad(w+".points.teams must be 0 or 2 to 4");o.seconds=whole(d,"seconds",w+".points",0,SecondsMax,0);
+        o.cases=whole(d.get("to"),w+".points.to",PointsMin,PointsLimit);o.sides=whole(d,"teams",w+".points",0,SidesMax,0);if(o.sides==1)bad(w+".points.teams must be 0 or 2 to 4");o.seconds=whole(d,"seconds",w+".points",0,SecondsMax,0);o.back=whole(d,"back",w+".points",0,BackMax,BackDefault);
     }else bad(w+": unknown objective \""+k+"\"");
     return o;
 }
@@ -474,7 +474,7 @@ std::string objectiveJson(const Objective& o){
     case ObjectiveKind::Defeat:return "{\"defeat\":"+quote(o.trigger)+"}";
     case ObjectiveKind::Survive:return "{\"survive\":{\"seconds\":"+u(o.seconds)+",\"in\":"+(o.area.empty()?std::string("null"):quote(o.area))+"}}";
     case ObjectiveKind::Hold:return "{\"hold\":{\"area\":"+quote(o.area)+",\"players\":"+u(o.players)+",\"seconds\":"+u(o.seconds)+"}}";
-    case ObjectiveKind::Points:return "{\"points\":{\"to\":"+u(o.cases)+",\"seconds\":"+u(o.seconds)+",\"teams\":"+u(o.sides)+"}}";
+    case ObjectiveKind::Points:return "{\"points\":{\"to\":"+u(o.cases)+",\"seconds\":"+u(o.seconds)+",\"teams\":"+u(o.sides)+",\"back\":"+u(o.back)+"}}";
     case ObjectiveKind::Story:return "{\"story\":true}";}
     return "{}";
 }
@@ -1146,8 +1146,8 @@ void Runner::running(const Sample& s,Out& out){
             if(*s.cases<x.cases){if(!episode_[r])episode_[r]=s.ms;if(!broken_[r]&&s.ms-episode_[r]>=CasesGraceMs){broken_[r]=true;breach(r,"put the cargo down",s.ms,out);}}
             else{episode_[r]=0;broken_[r]=false;}
             continue;
-        case Rule::NoDeath:now=s.vitals==Vitals::Dead;why="died";break;
-        case Rule::NoDown:now=s.vitals==Vitals::Down||s.vitals==Vitals::Dead;why="went down";break;   // the game's "dead" is dead or collapsed
+        case Rule::NoDeath:now=s.out||s.vitals==Vitals::Dead;why="died";break;
+        case Rule::NoDown:now=s.out||s.vitals==Vitals::Down||s.vitals==Vitals::Dead;why="went down";break;   // the game's "dead" is dead or collapsed
         case Rule::NoCaught:now=s.vitals==Vitals::Caught;why="was caught by BTs";break;
         case Rule::NoFastTravel:{
             if(prev_&&s.ms>prev_->ms&&s.ms-prev_->ms<route::JumpMs&&route::ground(prev_->at,s.at)>route::JumpMetres)now=true;
@@ -1214,7 +1214,7 @@ uint64_t Runner::pointsLeft() const {
 void Runner::scorePoints(const Sample& s,Out& out){
     if(trust_||!pointsOf(job_,stage_))return;
     const uint64_t dt=pointsAt_&&s.ms>pointsAt_?std::min<uint64_t>(s.ms-pointsAt_,1000):0;pointsAt_=s.ms;
-    const bool up=s.inWorld&&!(s.flagsKnown&&(s.flags&FlagsAway))&&s.vitals!=Vitals::Dead&&s.vitals!=Vitals::Down&&s.vitals!=Vitals::Caught;
+    const bool up=s.inWorld&&!s.out&&!(s.flagsKnown&&(s.flags&FlagsAway))&&s.vitals!=Vitals::Dead&&s.vitals!=Vitals::Down&&s.vitals!=Vitals::Caught;
     contested_=holding_=false;const unsigned before=points_;
     for(unsigned a=0;a<job_.areas.size();++a){if(!job_.areas[a].capture||!up||!inArea(a,s.at))continue;
         if(racing(mode_)){bool foe=false,mate=false;for(auto id:field_.insideWho(a)){if(!sides()||side(id)!=side())foe=true;else mate|=id<self_;}   // a side scores once however many hold it
@@ -1311,7 +1311,7 @@ void Runner::triggers(const Sample& s,Out& out){
         if(it!=grid_.end())for(auto a:it->second)in[a]=inArea(a,s.at);
         for(auto a:wide_)in[a]=inArea(a,s.at);
         // Who is dead holds no zone and keeps nobody from one (live jm7: from the Seam he scored).
-        if((s.flagsKnown&&(s.flags&FlagsAway))||s.vitals==Vitals::Dead)for(unsigned a=0;a<in.size();++a)if(job_.areas[a].capture)in[a]=false;}
+        if(s.out||(s.flagsKnown&&(s.flags&FlagsAway))||s.vitals==Vitals::Dead)for(unsigned a=0;a<in.size();++a)if(job_.areas[a].capture)in[a]=false;}
     for(unsigned a=0;a<job_.areas.size();++a)if(in[a]!=areaIn_[a]&&trapAreas_.count(a))send(in[a]?EventKind::AreaIn:EventKind::AreaOut,uint16_t(a),out);
     const std::vector<bool> was=areaIn_;areaIn_=in;
     for(unsigned t=0;t<job_.triggers.size()&&state_==State::Running;++t){

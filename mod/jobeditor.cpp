@@ -802,6 +802,8 @@ std::optional<Result> Editor::settingEdit(const std::vector<std::string>& w,uint
     else if(k=="teams"){if(!points)return refuse("teams play for points: set the points first");
         if(!whole(0,jobs::SidesMax)||*num==1)return refuse("teams: 0 for none, or 2 to 4");
         points->sides=unsigned(*num);if(*num&&j.modes.front()==M::Coop)j.modes={M::Race,M::Coop};line=*num?value+" teams":"everyone for himself";}
+    else if(k=="back"){if(!points)return refuse("the quick return is for a points match: set the points first");
+        if(!whole(0,jobs::BackMax))return refuse("back: 0 for the game's own way, to 60 seconds");points->back=unsigned(*num);line=*num?"knocked out: back after "+value+" s":"knocked out: the game's own way back";}
     else if(k=="players"){if(!whole(1,jobs::TeamMax))return refuse("players: 1 to 32");j.teamMax=unsigned(*num);j.teamMin=std::min(j.teamMin,j.teamMax);line="up to "+value+(*num==1?" player":" players");}
     else if(k=="vehicles"||k=="deaths"||k=="travel"){if(!whole(0,1))return refuse(k+": 0 or 1");
         rule(k=="vehicles"?jobs::Rule::NoVehicles:k=="deaths"?jobs::Rule::NoDeath:jobs::Rule::NoFastTravel,*num==0);
@@ -878,11 +880,11 @@ std::optional<Result> Editor::sceneEdit(const std::vector<std::string>& w,uint64
         if(k=="points"){
             if(!managed_)return refuse("this job has its own stages");
             bool zones=false;for(auto& a:draft_.areas)zones|=a.capture;
-            const auto* p=jobs::pointsOf(draft_);const unsigned sides=p?p->sides:0;unsigned to=!p?100:p->cases<250?250:p->cases<500?500:p->cases<1000?1000:0;
+            const auto* p=jobs::pointsOf(draft_);const unsigned sides=p?p->sides:0,back=p?p->back:jobs::BackDefault;unsigned to=!p?100:p->cases<250?250:p->cases<500?500:p->cases<1000?1000:0;
             if(!to&&zones)to=100;
             remember();auto& l=draft_.stages[0].objectives;l.clear();
             if(!to)return set("no points: the job ends when it is done");
-            jobs::Objective o;o.kind=jobs::ObjectiveKind::Points;o.cases=to;o.seconds=600;o.sides=sides;l.push_back(o);
+            jobs::Objective o;o.kind=jobs::ObjectiveKind::Points;o.cases=to;o.seconds=600;o.sides=sides;o.back=back;l.push_back(o);
             return set("a points match: first to "+std::to_string(to)+", or the most after 10 minutes");}}
     if(v=="put"&&w.size()==5&&w[1]=="patrol"){
         if(n.size()!=3)return refuse("put patrol X Y Z");

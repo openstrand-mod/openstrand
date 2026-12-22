@@ -132,6 +132,7 @@ constexpr int INVALID_SOCKET=-1;
 #include "flyedit.h"
 #include "overlay.h"
 #include "stageset.h"
+#include "comeback.h"
 #include "cargoset.h"
 #include "creator.h"
 #include "chat.h"

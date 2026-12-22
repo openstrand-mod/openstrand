@@ -79,7 +79,7 @@ struct Area { std::string id;bool circle=true;Point at;unsigned radius=10;std::v
 enum class ObjectiveKind : uint8_t { Reach, Follow, Deliver, Defeat, Survive, Hold, Story, Points };
 // Points: the first to `cases` points, or the most when `seconds` are over (0: no end). A capture zone held alone gives a point a
 // second, a checkpoint 10 once, a trap beaten 25, a boss 100. In a convoy the points are everybody's together.
-constexpr unsigned PointsMin=10,PointsLimit=10000,PointsCheckpoint=10,PointsTrap=25,PointsBoss=100,SidesMax=4;
+constexpr unsigned PointsMin=10,PointsLimit=10000,PointsCheckpoint=10,PointsTrap=25,PointsBoss=100,SidesMax=4,BackDefault=8,BackMax=60;
 inline constexpr const char* SideNames[]={"Blue","Orange","Green","Purple"};   // the sides of a team match (Objective::sides: 0 everyone for himself, 2..4)
 struct Objective {
     ObjectiveKind kind=ObjectiveKind::Reach;
@@ -87,7 +87,7 @@ struct Objective {
     unsigned cases=0;std::string to;                                  // deliver: "finish" or a checkpoint id
     std::string trigger;                                              // defeat: the trigger whose boss trap or arena it is
     unsigned seconds=0;std::string area;unsigned players=1;           // survive (area optional), hold
-    unsigned sides=0;   // Points
+    unsigned sides=0,back=BackDefault;   // Points; back: seconds until who is knocked out plays on (comeback.h), 0: the game's own way back
 };
 struct Stage { std::string id;bool any=false;std::vector<Objective> objectives; };
 struct Zone { Point at;unsigned radius=10; };
@@ -286,6 +286,7 @@ constexpr uint64_t FlagPrivateRoom=uint64_t(1)<<3,FlagGameOver=uint64_t(1)<<13,F
 constexpr uint64_t FlagsAway=uint64_t(1)<<8|uint64_t(1)<<9|uint64_t(1)<<42;
 struct Sample {
     uint64_t ms=0;Point at;bool vehicle=false;bool inWorld=true;   // inWorld: a pose, no loading screen or other event
+    bool out=false;                                      // knocked out of a points match (comeback.h): as dead until he is back
     std::optional<unsigned> cases;Vitals vitals=Vitals::Unknown;
     // The job's own cargo (cargoset.h): each piece not lost, where it is (or will be: not there yet); nullopt: not followed here.
     struct Piece { Point at;bool there=true,carried=false; };std::optional<std::vector<Piece>> cargo;

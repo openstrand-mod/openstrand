@@ -12894,7 +12894,8 @@ each titan's position sampled for 30 s stays within 15 m (horizontal) of its own
 ## Porter invulnerability for the lab (godmode)
 
 **Evidence:** Static, 2026-11-24 (read-only disassembly of the pinned executable; nothing called, no live run).
-Fake-memory tests only (`godmode_test.cpp`). The mod's use is `mod/godmode.h`; the command is in
+Fake-memory tests only (`godmode_test.cpp`). The mod's use is `mod/godmode.h`, and `NEVER_DEAD` alone in `mod/comeback.h`: live 2026-12-22, a fall
+of 80 m with only that flag held left blood at 1 and no death state followed; filled and moved at once, he played on. The command is in
 [debug-menu.md](../docs/reference/debug-menu.md#porter-invulnerability-godmode).
 
 How the game decides whether the porter loses blood or dies, and the switches it has for it. RVAs from `0x140000000`.

@@ -299,6 +299,7 @@ namespace mod_runtime {
 #else
         if(sampler){auto u=mod::ui::read(*sampler,sampler->base,cache.available);s.flagsKnown=u.flagsKnown;s.flags=u.flags;}
 #endif
+        s.out=jobBack.left(now)>0;
         for(auto& n:spawnNews)g.spawnResult(n.verb,n.refused,n.key);spawnNews.clear();
         // The titan and whale trap driver's news for the fights it was asked for.
         for(auto& n:arena->arenaNews){using K=mod::bosstrap::News::Kind;   // a load refused for a wanted fight carries its serial (tickArenaTrap)
@@ -403,7 +404,7 @@ namespace mod_runtime {
         jobMarksNow.clear();
         for(auto& m:g.marks(now)){mod::hudmarkers::Mark k;k.x=float(m.at.x);k.y=float(m.at.z);k.z=float(m.at.y);   // game axes: z up
             const uint64_t h=common::fnv1a64(m.what,common::Fnv64ShortBasis);k.id=(uint64_t(0x4a42)<<48)|(h&0xffffffffffffull);jobMarksNow.push_back(k);}
-        std::string text=g.telop(s.at,now);std::u16string wide;for(unsigned char c:text)wide+=char16_t(c=='\n'?u'\n':(c>=0x20&&c<0x7f?c:'?'));
+        std::string text=g.telop(s.at,now);if(const unsigned left=jobBack.left(now);left&&!text.empty())text="Knocked out. Back in "+std::to_string(left)+".\n"+text;std::u16string wide;for(unsigned char c:text)wide+=char16_t(c=='\n'?u'\n':(c>=0x20&&c<0x7f?c:'?'));
         jobTelop(now,wide);
     }
     bool Runtime::jobHudReady(){

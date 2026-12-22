@@ -8,7 +8,7 @@ match     a race with one capture zone 40 m east of the start, first to 40 point
 delivery  a convoy with two crates and a delivery point: the host's game makes them; s0 carries one there, then the other;
           both games finish and the crates are gone.
 online    the server's part: a hostile match published by s0 and fetched by both with their job tokens; s0 shoves s1 in the zone; s1
-          dies by a real fall in the middle of it, comes back to the world and scores; s0 wins; the server takes both
+          is knocked out by a real fall in the middle of it, stands at the start again in seconds and scores; s0 wins; the server takes both
           results and its ladder says one win for s0 and none for s1.
 PASS: every check of the parts run; both alive. Saves compared and slots verified by the standard ending."""
 from feature_smoke import entry
@@ -146,22 +146,16 @@ def online():
     ds(0, 'cmd', 'puppet.job', 'go'); live.require('online_both_running', both(r'^JOB state held -> running', 30, m))
     goto(0, 40, 0); goto(1, 41, 1); time.sleep(6)
     ds(0, 'cmd', 'puppet.job', 'shove'); check('shove_landed', bool(until(lambda: re.search(r'^JOB hostile shove from .* landed', log(1)[m[1]:], re.M), 12))); live.pictures('shove')
-    # A real fall, 80 m, away from the zone: he dies, comes back by the game's own way, and is still in the match.
-    ds(1, 'cmd', 'puppet.ride', 'place', f'{X - 30:g}', f'{Y:g}', f'{Z + 80:g}', '0')
-    dead = until(lambda: (runtime.reader(1, 'groupstate.py', 'vitals') or {}).get('dead'), 40, .5); check('visitor_died', bool(dead)); live.pictures('dead')
-    # Nobody holds the zone while he is away, so the match is still open when he is on his feet again (the Seam, then his body).
-    goto(0, 0, 0)
-    # Once: held again it opens the scene's pause page (live jm6). A second one only when the first did nothing for two minutes.
-    states = report.setdefault('after_death', []); t = time.time()
+    # A real fall, 80 m, away from the zone: knocked out, not dead (comeback.h); at the start again and playing in seconds.
+    ds(1, 'cmd', 'puppet.ride', 'place', f'{X - 30:g}', f'{Y:g}', f'{Z + 80:g}', '0'); t = time.time()
+    goto(0, 0, 0)   # nobody holds the zone, so the match stays open
+    check('visitor_knocked_out', bool(until(lambda: re.search(r'^JOBBACK out ', log(1)[m[1]:], re.M), 40, .3))); report['fell_after'] = round(time.time() - t, 1)
+    live.pictures('out'); died = []
     def up():
-        state, vitals = live.ui(1), runtime.reader(1, 'groupstate.py', 'vitals') or {'dead': True}
-        if not states or states[-1][1] != state[:90]: states.append([round(time.time() - t), state[:90], vitals.get('dead')])
-        return in_world(state) and not vitals.get('dead') and not re.search(r'Subspace|KnotSpace|PlayerDied', state)
-    for _ in range(2):
-        ds(1, 'pad', 'key LMB 5000', 'wait 1000')
-        if until(up, 150, 2): break
-    report['away_seconds'] = round(time.time() - t)
-    check('dead_hold_nothing', points(1, m[1])[0] == 0); check('visitor_back_in_the_world', bool(up())); live.pictures('back')
+        vitals = runtime.reader(1, 'groupstate.py', 'vitals') or {}; died.append(vitals.get('dead')); return re.search(r'^JOBBACK plays on', log(1)[m[1]:], re.M)
+    check('visitor_plays_on', bool(until(up, 30, .5))); report['away_seconds'] = round(time.time() - t, 1)
+    report['jobback'] = re.findall(r'^JOBBACK.*$', log(1)[m[1]:], re.M); report['ui_after'] = live.ui(1)[:120]
+    check('never_dead', True not in died); check('dead_hold_nothing', points(1, m[1])[0] == 0); check('visitor_back_in_the_world', bool(in_world(live.ui(1)))); live.pictures('back')
     goto(1, 40, 0); check('visitor_scores_after_death', bool(until(lambda: points(1, m[1])[0] >= 5, 40))); live.pictures('scores')
     goto(1, 0, 0); goto(0, 40, 0)
     check('still_in_the_match', not re.search(r'^JOB state running -> (failed|abandoned)', log(1)[m[1]:], re.M))

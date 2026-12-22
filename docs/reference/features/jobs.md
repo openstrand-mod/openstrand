@@ -1323,10 +1323,16 @@ libraries, no `innerHTML`). For contributors (engineering reference). It makes t
 
 ## Points matches
 
-An objective `{"points": {"to": 100, "seconds": 600, "teams": 0}}` makes a job a match: it ends for everyone when a runner (or a team,
+An objective `{"points": {"to": 100, "seconds": 600, "teams": 0, "back": 8}}` makes a job a match: it ends for everyone when a runner (or a team,
 2 to 4) has `to` points or `seconds` are over (0: no end). An area with `"capture": true` gives a point a second while one side
 alone is in it; a checkpoint 10, once; a trap beaten 25, one with a boss 100. In a convoy the points are everybody's together. A
 match allows dying and fast travel unless its rules say otherwise. Who is dead or in the Seam holds no zone and contests none.
+
+**Knocked out, not dead.** With `back` (seconds, 0 to 60, 8 unless said; in Strandbox "Knocked out for") a lethal hit does not lead through
+the Seam, which took about two minutes: the player stands at the start again with full blood, is kept there unhurt for that long, scores
+and contests nothing until then, and plays on. In a job where dying is not allowed it counts as a death. A start more than 400 m away is
+not used: he comes back where he stood a few seconds before. A catcher's catch and a voidout still end the game's own way, and so does
+every death with `back` 0. Code: `mod/comeback.h` (pure), `tickJobBack`.
 
 Each game counts its own points and tells the others at most once a second (`JobEvent` kind 16, the total so far); the last one always
 goes out. Game and relay have to know kind 16: they ship together.

@@ -1473,11 +1473,12 @@ void pointsMatch(){
         step(300);CHECK(a.state()==State::Finished&&b.state()==State::Finished);
         if(m==Mode::Race)CHECK(a.points()>=30&&b.points()==10&&b.pointsRival()>=30);else CHECK(b.pointsTeam()>=30&&b.pointsTeam()<=32);}
     // Dead in the zone, or in the Seam under it: he neither scores nor contests; back on his feet he does both.
-    {Runner a(*j,1,Mode::Race),b(*j,2,Mode::Race);a.hold(500,77);b.hold(500,77);uint64_t ms=1000;uint64_t fb=0;double x=0;
-     auto step=[&](int n){for(int i=0;i<n;++i){ms+=100;Out oa,ob;Sample s;s.ms=ms;s.vitals=Vitals::Ok;s.flagsKnown=true;s.at={x,10,0};a.feed(s,oa);s.flags=fb;b.feed(s,ob);for(auto& e:oa.send)b.remote(e,ob);for(auto& e:ob.send)a.remote(e,oa);}};
+    {Runner a(*j,1,Mode::Race),b(*j,2,Mode::Race);a.hold(500,77);b.hold(500,77);uint64_t ms=1000;uint64_t fb=0;double x=0;bool out=false;
+     auto step=[&](int n){for(int i=0;i<n;++i){ms+=100;Out oa,ob;Sample s;s.ms=ms;s.vitals=Vitals::Ok;s.flagsKnown=true;s.at={x,10,0};a.feed(s,oa);s.flags=fb;s.out=out;b.feed(s,ob);for(auto& e:oa.send)b.remote(e,ob);for(auto& e:ob.send)a.remote(e,oa);}};
      step(20);for(;x<45;x+=0.6)step(1);step(20);const unsigned both=a.points();step(30);CHECK(a.points()<=both+1&&b.points()==0);
      fb=uint64_t(1)<<9|uint64_t(1)<<42;step(10);const unsigned from=a.points();step(50);CHECK(a.points()>=from+4&&b.points()==0);
-     fb=0;step(10);const unsigned again=a.points();step(40);CHECK(a.points()<=again+1&&b.points()==0);}
+     fb=0;step(10);const unsigned again=a.points();step(40);CHECK(a.points()<=again+1&&b.points()==0);
+     out=true;step(10);const unsigned gone=a.points();step(30);CHECK(a.points()>=gone+2&&b.points()==0);}   // knocked out (comeback.h): the same
     {Runner r(*j,1,Mode::Race);Out o;uint64_t ms=1000;for(int i=0;i<1400;++i){Sample s;s.ms=ms+=100;s.at={i<20?0.0:30.0*0+20,10,0};s.vitals=Vitals::Ok;s.flagsKnown=true;r.feed(s,o);}CHECK(r.state()==State::Finished&&r.points()==0);}   // the time over
 }
 // Two sides of two: a side scores once however many hold the zone, the other side stops it, and its points count together.

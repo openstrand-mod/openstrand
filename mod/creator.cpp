@@ -133,7 +133,8 @@ std::vector<Setting> settings(const jobeditor::Editor& e){
         r.choice("Played as","mode",j.has(M::Hostile)?"hostile":j.modes.front()==M::Race?"race":"convoy",{{"convoy","A convoy"},{"race","A race"},{"hostile","A hostile race"}},"A convoy works together. In a race everyone is for himself; hostile lets them shove each other.");
         if(e.managed()){
             r.number("Points to win","points",p?int(p->cases):0,0,1000,"","Zones, checkpoints, enemies and bosses give points. 0: no points.",p&&p->cases>=500?100:p&&p->cases>=100?50:10);r.v.back().look.value=p?std::to_string(p->cases):"Off";
-            if(p)r.choice("Teams","teams",std::to_string(p->sides),{{"0","None"},{"2","Two"},{"3","Three"},{"4","Four"}},"Sides are dealt out when it starts, and a side's points count together.");}
+            if(p)r.choice("Teams","teams",std::to_string(p->sides),{{"0","None"},{"2","Two"},{"3","Three"},{"4","Four"}},"Sides are dealt out when it starts, and a side's points count together.");
+            if(p){r.number("Knocked out for","back",int(p->back),0,60," s","Who is beaten stands at the start again after this long. 0: the game's own way back, about two minutes.",p->back>=20?10:p->back>=10?5:2);if(!p->back)r.v.back().look.value="The Seam";}}
         const auto* t=rule(jobs::Rule::TimeLimit);const int minutes=p?int(p->seconds/60):t?int(t->seconds/60):0;
         r.number("Time limit","minutes",minutes,0,120," min",p?"When it is over, the most points win.":"When it is over, the job is failed.",minutes>=30?10:minutes>=10?5:1);if(!minutes)r.v.back().look.value="None";
         r.number("Players","players",int(j.teamMax),1,32,"","How many can play it together.",1);
