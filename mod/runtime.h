@@ -1557,7 +1557,7 @@ struct Runtime final {
     // Strandbox from the air (flyedit.h): the camera with the draft in its hand. Sam is held where he stood, his controls
     // locked. flyReturn: on the way back to him (or to the job's start, to play it), until the ground there is loaded.
     enum class FlyReturn : uint8_t {No,ToSam,Play};
-    bool flyEditing=false,flyWanted=false,flyLocked=false,flyPadUsed=false,flyPlay=false;FlyReturn flyReturn=FlyReturn::No;uint64_t flyReturnFrom=0,flySayUntil=0;
+    bool flyEditing=false,flyWanted=false,flyLocked=false,flyPadUsed=false,flyPlay=false;FlyReturn flyReturn=FlyReturn::No;uint64_t flyReturnFrom=0,flySettleMs=0,flySayUntil=0;
     std::optional<mod::flycam::View> flyResume;std::unique_ptr<mod::flyedit::Hand> flyHand;mod::flyedit::Aim flyAim;std::string flySay;mod::dialog::Lock flyLock;
     std::optional<float> flyBlood;uint64_t flyBloodAt=0;bool flyHurt(uint64_t now);   // Sam lost blood since the last look
     void flyOpen();void flyEnd();void flyTick(uint64_t now);void flyBack(FlyReturn);std::string flyText() const;

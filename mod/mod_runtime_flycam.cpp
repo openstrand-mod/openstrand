@@ -192,6 +192,11 @@ bool flycamAllowed(Runtime& r){return r.inWorldNow()&&!(r.cache.local.flags&(ds:
     mod::flyedit::Point worldPoint(const mod::flycam::Vec3& g){return {g[0],g[2],g[1]};}   // the game's z up to y up
     constexpr double FlyNearMetres=500;      // Sam's ground stays loaded with the focus this near (game_offsets.md: about 600)
     constexpr uint64_t FlyReturnMs=20000;
+    // After a long way the focus stays on the place he comes back to for this long before the camera goes. The ground there is
+    // no sign that it is loaded: it still read under Sam with the view 1.2 km away, the override was cleared at once and the
+    // game put its own loading screen up, and was not in play for the 24 s after it (live sf4, 2026-12-22). A place is loaded about 3 s
+    // after the focus comes to it (live fc1).
+    constexpr uint64_t FlySettleMs=8000;
     }
     // The controller now: the real one, or a pad script's (tests); mouse: its buttons (1 left, 2 right).
     mod::pad::Gamepad Runtime::flyPad(uint8_t* mouse) const {
@@ -231,7 +236,9 @@ bool flycamAllowed(Runtime& r){return r.inWorldNow()&&!(r.cache.local.flags&(ds:
         if(to==FlyReturn::Play){flyResume=flycamView;
             const auto& at=editor->draft().start.at;flycamSamT.position={at.x,at.z,at.y};flycamSamAt=flycamSamT.position;}
         const auto& p=flycamSamT.position;
-        if(std::hypot(p[0]-flycamView.at[0],p[1]-flycamView.at[1])>FlyNearMetres||to==FlyReturn::Play){flycamView.at={p[0],p[1]-6,p[2]+4};flycamView.yaw=0;flycamView.pitch=0.4;}
+        const bool farAway=std::hypot(p[0]-flycamView.at[0],p[1]-flycamView.at[1])>FlyNearMetres;
+        flySettleMs=farAway?FlySettleMs:0;
+        if(farAway||to==FlyReturn::Play){flycamView.at={p[0],p[1]-6,p[2]+4};flycamView.yaw=0;flycamView.pitch=0.4;}
         flycamApis.observer.set(flycamView.at);
     }
     bool Runtime::flyHurt(uint64_t now){
@@ -245,7 +252,7 @@ bool flycamAllowed(Runtime& r){return r.inWorldNow()&&!(r.cache.local.flags&(ds:
         if(!editor||!editor->active()){flycamStop("the draft was closed");return;}
         if(flyReturn!=FlyReturn::No){
             const auto& p=flycamSamT.position;const auto g=groundUnder(p[0],p[1],p[2]);
-            const bool there=g.found&&std::fabs(g.z-p[2])<5;
+            const bool there=g.found&&std::fabs(g.z-p[2])<5&&now>=flyReturnFrom+flySettleMs;
             if(!there&&now<flyReturnFrom+FlyReturnMs)return;
             const bool play=flyReturn==FlyReturn::Play&&there;
             if(flyReturn==FlyReturn::Play&&!there)strandboxSay("the start of the job did not load: back to Sam");
