@@ -2162,7 +2162,7 @@ finder-test: build/finder-test
 	./build/finder-test
 .PHONY: finder-test
 test: finder-test
-ARENA_SRC = arena_test.cpp arena.cpp cards.cpp jobs.cpp route.cpp ../vendor/monocypher/monocypher.c ../vendor/monocypher/monocypher-ed25519.c
+ARENA_SRC = arena_test.cpp arena.cpp overlay.cpp cards.cpp jobs.cpp route.cpp ../vendor/monocypher/monocypher.c ../vendor/monocypher/monocypher-ed25519.c
 build/arena-test: $(ARENA_SRC) arena.h cards.h jobs.h overlay.h | build
 	$(CXX) $(FLAGS) $(ARENA_SRC) -o $@
 arena-test: build/arena-test

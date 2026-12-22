@@ -50,7 +50,9 @@ void Runtime::tickCards(uint64_t now){
     if(config.overlay&&finder&&world&&!inEvent&&!pauseOnlyNow){   // the finder, or what its key does now
         const auto run=finderRun(now);scene->play=true;scene->catalogue=finder->catalogue(run,gameArea,now);if(!scene->catalogue.open)scene->hint=finder->hint(run,now);
         if(scene->catalogue.open||scene->hint.on)key+=(key.empty()?"find|":"+find|")+std::to_string(now/100);}
-    if(config.overlay&&world&&!inEvent&&!pauseOnlyNow){if(placesPaint(*scene)){scene->play=true;key+=(key.empty()?"arena|":"+arena|")+std::to_string(now/100);}}else arenaCamera=0;
+    if(config.overlay&&world&&!inEvent&&!pauseOnlyNow){if(placesPaint(*scene)){scene->play=true;
+        const auto& me=cache.local.position;scene->bodies.push_back({me[0],me[2],me[1]});for(auto& o:othersShown)if(!o.render.stale&&scene->bodies.size()<33){const auto& q=o.render.state.position;scene->bodies.push_back({q[0],q[2],q[1]});}
+       key+=(key.empty()?"arena|":"+arena|")+std::to_string(now/100);}}else arenaCamera=0;
     // While a draft is tried: how to get back to building it.
     if(config.overlay&&world&&editorDry&&flyResume&&config.strandboxKey&&!inEvent&&!pauseOnlyNow){auto& h=scene->hint;h.on=true;h.ask=false;h.key=keyName(config.strandboxKey);h.text="Back to building";h.sub=editor?editor->draft().name:std::string();h.color=0xffffe08b;scene->play=true;key+="|dry";}
     scene->play|=scene->score.on;

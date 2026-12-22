@@ -29,6 +29,15 @@ std::array<double,3> project(const Camera& c,const Vec3& p,double w,double h){
     const double f=w/2/std::tan(double(c.fov)*3.14159265358979/360);
     return {w/2+(z>0?x/z*f:0),h/2-(z>0?y/z*f:0),z};
 }
+bool behind(const Camera& c,const std::vector<Vec3>& bodies,const Vec3& place,double w,double h){
+    const auto q=project(c,place,w,h);
+    for(auto& b:bodies){
+        const auto feet=project(c,b,w,h),head=project(c,{b[0],b[1],b[2]+2},w,h);
+        if(feet[2]<.5||head[2]<.5||q[2]<feet[2]+.4)continue;                      // behind the camera, or the place is nearer than he is
+        const double tall=feet[1]-head[1],wide=tall*.24;                          // a porter with a load on his back
+        if(std::fabs(q[0]-feet[0])<wide&&q[1]<feet[1]&&q[1]>head[1])return true;}
+    return false;
+}
 #ifdef _WIN32
 namespace {
 struct Buffer { ID3D12CommandAllocator* allocator=nullptr;ID3D12Resource* target=nullptr;D3D12_CPU_DESCRIPTOR_HANDLE rtv{};UINT64 fence=0; };

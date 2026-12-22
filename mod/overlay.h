@@ -31,6 +31,7 @@ struct Score { struct Side { std::string name;unsigned points=0;uint32_t color=0
 struct Scene {
     bool play=false;Hint hint;Greeting greeting;Score score;                          // instead of the editor's
     std::vector<Ring> rings;std::vector<Line> lines;std::vector<Label> labels;
+    std::vector<Vec3> bodies;                              // where people stand: what lies behind them on the ground is not drawn over them
     std::string title;std::vector<Chip> chips;std::string status;bool ready=false;   // the job, and whether it can be played
     std::string action;bool able=false;                     // what the main button does now, and whether it does
     std::string say;bool good=false;uint64_t saidAt=0;      // a message: done, or why not
@@ -49,6 +50,7 @@ std::string trouble();                          // why it cannot draw, "" when i
 std::pair<unsigned,unsigned> size();            // the picture's, 0 before the first frame
 // Where a place is on a picture of w by h: x, y and the depth in metres (behind the camera: not above 0).
 std::array<double,3> project(const Camera&,const Vec3&,double w,double h);
+bool behind(const Camera&,const std::vector<Vec3>& bodies,const Vec3& place,double w,double h);   // one of them stands in front of this place
 // Where the catalogue's parts are on a picture of w by h, for the drawing and for the pointer.
 struct Box { float x=0,y=0,w=0,h=0;bool has(float px,float py) const {return px>=x&&px<x+w&&py>=y&&py<y+h;} };
 // How large everything is drawn: as designed for a picture 1080 high, and on a smaller one not smaller than can be read.

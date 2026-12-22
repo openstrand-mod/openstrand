@@ -33,6 +33,9 @@ int main(){
     const auto r=job(R"({"format":4,"name":"Run","start":{"at":[0,10,0],"countdown":false},"modes":["race"],"checkpoints":[{"id":"c1","at":[100,10,0],"radius":12}],"finish":{"at":[200,10,0]},"stages":[{"id":"s1","objectives":[{"reach":["c1"]}]}]})");
     arena::Facts g;g.job=&r;g.next=std::make_pair(std::string("c1"),Point{100,10,0});g.nextRadius=12;arena::Painter q;overlay::Scene t;
     CHECK(q.paint(g,t)&&t.rings.size()==1&&t.rings[0].radius==12&&t.lines.size()==1&&t.lines[0].points[1][2]>18);
+    // Someone who stands in front of a place hides it; one behind it, beside the line of sight or behind the camera does not.
+    {overlay::Camera cam;cam.at={0,-5,1.7};const std::vector<overlay::Vec3> me{{0,0,0}},back{{0,20,0}},aside{{3,0,0}},gone{{0,-9,0}};const overlay::Vec3 far{0,12,0.1};
+     CHECK(overlay::behind(cam,me,far,1920,1080)&&!overlay::behind(cam,back,far,1920,1080)&&!overlay::behind(cam,aside,far,1920,1080)&&!overlay::behind(cam,gone,far,1920,1080)&&!overlay::behind(cam,me,{0,-1,0},1920,1080));}
     if(failures)return 1;
     std::puts("arena tests passed");return 0;
 }

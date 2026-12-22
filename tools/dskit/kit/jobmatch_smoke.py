@@ -206,7 +206,10 @@ def find():
     check('sees_both_there', '2 players here' in report['find_ready']); live.pictures('ready')
     ds(0, 'pad', 'tap F11', 'wait 1000'); live.require('find_running', both(r'^JOB state held -> running', 30, m))
     goto(0, 40, 0); check('find_finished', bool(both(r'^JOB state running -> finished', 110, m))); time.sleep(3)
-    ds(1, 'cmd', 'puppet.job', 'find', 'press'); time.sleep(1); report['find_after'] = state(1); check('offers_the_way_back', 'Go back' in report['find_after'])
+    ds(1, 'cmd', 'puppet.job', 'find', 'press'); time.sleep(1); report['find_after'] = state(1); check('offers_the_way_back', 'on Play again' in report['find_after'])   # again, a like, then the way back
+    ds(1, 'cmd', 'puppet.job', 'find', 'key', 'right'); ds(1, 'cmd', 'puppet.job', 'find', 'key', 'enter')
+    check('liked', bool(until(lambda: re.search(r'^JOB liked', log(1)[m[1]:], re.M), 12))); live.pictures('next')
+    ds(1, 'cmd', 'puppet.job', 'find', 'key', 'right'); report['find_back'] = state(1); check('way_back_beside_it', 'on Go back' in report['find_back'])
     ds(1, 'cmd', 'puppet.job', 'find', 'key', 'enter'); check('went_back', bool(until(lambda: re.search(r'^FINDER back to where he was', log(1)[m[1]:], re.M), 10))); time.sleep(10); live.pictures('back')
     report['finder_lines'] = [re.findall(r'^FINDER (?!state).*$', log(s)[m[s]:], re.M)[-12:] for s in (0, 1)]
 
