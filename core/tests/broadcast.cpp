@@ -656,8 +656,9 @@ static void signalsTest(){
             auto b=encodeSignalled(k);u.client.receive(b.data(),b.size(),u.now);};
         signalled(9,SignalKind::JobEvent,jobTarget(5,2,0,1));signalled(9,SignalKind::JobJoin,jobTarget(0,1,0,0));signalled(2,SignalKind::JobJoin,jobTarget(0,1,0,0));signalled(9,SignalKind::JobJoin,jobTarget(5,1,0,0));signalled(9,SignalKind::JobLeave,jobTarget(5,1,0,0));
         auto got=u.client.takeSignals();
-        // ... and a stranger's wish to play, which the server passes on under open_play (it was dropped: live st2, nobody far away was asked); one that names a convoy is only for those near.
-        CHECK(got.size()==4&&got[0].source==9&&got[0].name.empty()&&got[0].kind==SignalKind::JobEvent&&got[1].source==9&&got[1].name.empty()&&got[1].kind==SignalKind::JobJoin&&got[2].name=="Ann"&&got[3].kind==SignalKind::JobLeave);}
+        // ... and a stranger's wish to play, which the server passes on under open_play (it was dropped: live st2, nobody far away was asked), and a member's
+        // JobJoin naming his convoy: the server passes it to the convoy's members only (relay.cpp; ../world/broadcast_test.cpp runUnderWay).
+        CHECK(got.size()==5&&got[0].source==9&&got[0].name.empty()&&got[0].kind==SignalKind::JobEvent&&got[1].source==9&&got[1].name.empty()&&got[1].kind==SignalKind::JobJoin&&got[2].name=="Ann"&&got[3].source==9&&got[3].kind==SignalKind::JobJoin&&jobTeam(got[3].target)==5&&got[4].kind==SignalKind::JobLeave);}
 }
 
 // Odradek scans: kind 69 with its marks after the ping's bytes, byte for byte, refused when bad; the player's side sends
