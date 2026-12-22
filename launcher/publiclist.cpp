@@ -331,7 +331,7 @@ MainNow lookAtMain(const Clock& clock,unsigned timeoutMs){
     MainNow m;m.server=mainServer();
     strand::Target t;t.address=m.server.address;t.port=m.server.port;t.prefix=m.server.prefix;
     strand::Http h;const auto from=clock();
-    if(!strand::transport(t,timeoutMs)("GET","/"+m.server.prefix+"/coop/policy",{},"",h)||h.status!=200){m.why="The main server does not answer. Check your internet connection, or try again in a few minutes.";return m;}
+    if(!strand::transport(t,timeoutMs)("GET","/"+m.server.prefix+api::Policy,{},"",h)||h.status!=200){m.why="The main server does not answer. Check your internet connection, or try again in a few minutes.";return m;}
     return readMain(m.server,h.body,clock()-from);}
 std::string mainLine(const MainNow& m){
     if(!m.why.empty())return m.why;
