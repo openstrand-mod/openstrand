@@ -20,7 +20,14 @@ same code: [`launcher/install.h`](../../launcher/install.h) and [`launcher/insta
 It is portable C++17 using `std::filesystem` with no Windows API calls, so it builds and runs its tests on Linux. It
 follows the co-op mod standard (rules G1, G2 and J1 to J10).
 
-Setup's graphical window (`dist/installer-gui.ps1`) and command-line verbs (`dist/openstrand-setup.ps1`) call
+Setup's window is the launcher's: `OpenStrand-Setup.exe` unpacks the package and starts `openstrand.exe --setup window`
+([`launcher/setup_window.h`](../../launcher/setup_window.h), drawn by `launcher/face.h`). It lists every copy of the game it
+finds (Steam, Epic Games Store, Xbox app), one large button installs, updates or repairs, an update takes every copy that
+needs it, and three switches set the desktop shortcut, invite links and firewall rules. Work runs beside the window, which
+cannot be closed in the middle of an install. On a PC that cannot draw it, `dist/installer-gui.ps1` opens instead. With
+`--data-dir <folder>` and `--game-dir <folder>` (tests) it looks at those game folders only and changes no Windows setting.
+
+The plain window (`dist/installer-gui.ps1`) and command-line verbs (`dist/openstrand-setup.ps1`) call
 `openstrand.exe --setup ...` from the package and present its output; they make no file decisions of their
 own. This replaced the launcher's earlier `setupInstall` and retired the Python installer (`coop_install.py`,
 `make_package.py`) so there is one install implementation, one test suite and one set of mutants. PowerShell handles
@@ -108,7 +115,8 @@ openstrand.exe --setup uninstall <game folder> --yes
 
 `OpenStrand-Setup.exe status|install|uninstall ...` forwards the same arguments through
 `dist/openstrand-setup.ps1`, which also removes optional desktop integration (shortcut, invite links, firewall
-rules) on uninstall.
+rules) on uninstall. `openstrand-setup.ps1 options <game folder> [shortcut=on|off invites=on|off firewall=on|off]` is the
+window's own step for the three switches: without choices it prints them as JSON.
 
 Exit codes: `0` done, `1` failed, `2` usage error, `3` unsupported game build, `4` game running. `--data-dir <folder>`
 overrides the co-op data folder for tests only.

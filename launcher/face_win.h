@@ -10,6 +10,7 @@ struct Calls {
     std::function<void(const face::Act&)> act;             // what the player did
     std::function<void(float w,float h)> sized;            // the window's inside, in logical pixels (first call: before the first frame)
     std::function<void(int dpi)> scaled;
+    std::function<std::vector<face::Act>(const face::Fonts&,float w,float h,float scale,double seconds)> picture;   // another picture than the launcher's (Setup); scene is not asked then
     std::function<void()> closing,front;                   // its close box; it came to the front
 };
 // False: this PC cannot (no Direct3D 11, no fonts); `why` says it, and the launcher shows its own controls.

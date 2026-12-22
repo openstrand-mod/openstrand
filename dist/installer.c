@@ -1,5 +1,5 @@
-/* OpenStrand-Setup.exe: a small windowless entry point; the window is readable PowerShell (installer-gui.ps1) and
- * every file decision is the launcher's (openstrand.exe --setup ..., launcher/install.cpp). Adapted from the
+/* OpenStrand-Setup.exe: a small windowless entry point; the window is the launcher's (openstrand.exe --setup window; readable
+ * PowerShell, installer-gui.ps1, on a PC that cannot draw it) and every file decision is the launcher's (openstrand.exe --setup ..., launcher/install.cpp). Adapted from the
  * MDK2 co-op Setup.
  *
  * Two forms of the same program (tools/release.sh builds both):
@@ -159,6 +159,15 @@ static void start_gui(const wchar_t *dir, int *code)   /* the Setup exe's own pa
     swprintf(script, MAX_PATH, L"%ls\\installer-gui.ps1", dir);
     if (!powershell_path(powershell)) { *code = EXIT_FAIL; return; }
     if (!GetModuleFileNameW(NULL, self, MAX_PATH)) self[0] = 0;
+    /* The drawn window: the launcher's own (openstrand.exe --setup window). It opens the script itself where it cannot be drawn. */
+    swprintf(cmd, MAX_PATH * 4, L"\"%ls\\openstrand.exe\" --setup window --from \"%ls\"", dir, self);
+    startup.cb = sizeof(startup);
+    if (CreateProcessW(NULL, cmd, NULL, NULL, FALSE, 0, NULL, dir, &startup, &process)) {
+        AllowSetForegroundWindow(process.dwProcessId);
+        CloseHandle(process.hThread);
+        CloseHandle(process.hProcess);
+        return;
+    }
     swprintf(cmd, MAX_PATH * 4, L"\"%ls\" -NoProfile -ExecutionPolicy Bypass -STA -File \"%ls\" -SetupExe \"%ls\"", powershell, script, self);
     startup.cb = sizeof(startup);
     if (!CreateProcessW(powershell, cmd, NULL, NULL, FALSE, CREATE_NO_WINDOW, NULL, dir, &startup, &process)) {

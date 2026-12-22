@@ -34,7 +34,23 @@ rewrites an unreadable file, tested by `settings-test`), `diagnose.h` (the diagn
 and leaves one line in the launcher's log ("<where> failed (carried on): ..."; the same failure at the same place is written once).
 The window program points the sink at its log when it opens it.
 
-## Look
+## The drawn face
+
+What the player sees is drawn by Dear ImGui with Direct3D 11 in one window. It has no logic of its own:
+
+- `face.h`, `face.cpp`: what is drawn, from a `Scene` (the page, windows over it, a question, the home screen, the screen while the
+  game runs) to a list of `Act`s (a click, typed text, a choice). No Windows header: `make build/face-shot` builds a program that
+  draws the same screens into a picture on Linux (`build/face-shot home OUT.ppm FONTS/`).
+- `face_win.h`, `face_win.cpp`: the window, the device, the controller and the frame timer. Slow frames behind other windows, and four
+  a second while the game runs.
+- `main.cpp`: `faceScene()` reads the launcher's controls and `faceDid()` does to them what the player did. The window with the controls
+  stays hidden and holds every text, choice and rule, so a new option still is one `control(...)` and one `place(...)`. `say(...)` asks and
+  tells in place of `MessageBoxW`; `focusOn(...)` in place of `SetFocus`.
+- `setup_window.h`: Setup's window (`--setup window`), see [the installer](../docs/reference/installer.md).
+
+`--classic`, a screen reader, Windows' high-contrast mode, or a PC without Direct3D 11 show the controls themselves, as below.
+
+## Look of the controls
 
 The launcher is dark and uses the project's brand colours (the join page's tokens, `docs/join/index.html`). `theme.h` and
 `theme.cpp` hold the portable part: the palette (dark, light, and the system colours in Windows' high-contrast mode),

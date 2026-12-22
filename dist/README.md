@@ -5,8 +5,9 @@ exporter (`diag.ps1`, `diag-rules.json`). For contributors.
 
 - `installer.c`, `setup-core.h`, `sha256.h`, `installer.rc`, `installer.manifest`: Setup executable and embedded
   payload verifier.
-- `installer-gui.ps1`, `openstrand-setup.ps1`, `install-state.ps1`: Windows GUI, CLI verb forwarding and
-  desktop integration (shortcut, invite links, firewall rule).
+- `openstrand-setup.ps1`, `install-state.ps1`: CLI verb forwarding and desktop integration (shortcut, invite links,
+  firewall rule). The window is the launcher's (`openstrand.exe --setup window`, `launcher/setup_window.h`).
+- `installer-gui.ps1`: the plain window for a PC that cannot draw that one.
 - `diag.ps1`, `diag-rules.json`: diagnostics exporter embedded as launcher resources.
 - `README.txt`, `THIRD-PARTY-NOTICES.txt`: files included in release packages.
 

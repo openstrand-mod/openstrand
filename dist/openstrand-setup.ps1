@@ -46,6 +46,19 @@ try {
             }
             exit $code
         }
+        'options' {   # the Setup window's three choices (launcher/setup_window.h); not a public verb
+            if ($words.Count -lt 2) { [Console]::Error.WriteLine($usage); exit $script:DsExitUsage }
+            $game = $words[1]
+            if ($words.Count -eq 2) { [Console]::Out.Write((Get-DsOptions $game | ConvertTo-Json -Compress)); exit 0 }
+            $on = @{}
+            foreach ($word in $words[2..($words.Count - 1)]) {
+                if ($word -notmatch '^(shortcut|invites|firewall)=(on|off)$') { [Console]::Error.WriteLine($usage); exit $script:DsExitUsage }
+                $on[$Matches[1]] = $Matches[2] -eq 'on'
+            }
+            Set-DsUserOptions ([bool]$on['shortcut']) ([bool]$on['invites'])
+            Set-DsFirewallWish $game ([bool]$on['firewall'])
+            exit 0
+        }
         'firewall' {
             if ($words.Count -ne 3 -or $words[1] -notin 'add', 'remove') { [Console]::Error.WriteLine($usage); exit $script:DsExitUsage }
             Set-DsFirewallNow $words[2] ($words[1] -eq 'remove')

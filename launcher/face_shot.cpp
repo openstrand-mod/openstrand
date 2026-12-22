@@ -24,8 +24,10 @@ int main(int n,char** a){
         auto& c=add(v,Is::Combo,30,0,466,300,38,"");c.items={"Off","Push to talk","Voice activation"};c.selected=1;auto& l=add(v,Is::List,31,320,466,w-320,90,"");l.items={"Anna's game | 1/8 | 4 ms","Tailscale host | 2/4 | 23 ms"};l.selected=0;
         add(v,Is::Primary,32,0,574,w,48,"Start the shared story");
         if(what=="over"){View o;o.title="Before you join: this server's rules";o.w=760;o.h=420;add(o,Is::Text,40,0,0,760,300,"Everyone may join.\nWhat you build is shared.\nNobody can hurt you outside a hostile match.").lines=true;add(o,Is::Primary,41,560,340,200,44,"Join with these choices");add(o,Is::Button,42,420,340,128,44,"Cancel");s.over.push_back(o);}}
+    Setup u;u.version="0.5.0";u.title="Add co-op to DEATH STRANDING";u.text="Setup found your game. Press Install: it takes a few seconds.";u.games={{"Steam","C:\\Program Files (x86)\\Steam\\steamapps\\common\\DEATH STRANDING DIRECTORS CUT","Ready to install",true},{"Epic Games Store","D:\\Epic\\DeathStranding","Another version",false}};u.selected=0;u.ready=true;u.stage=Setup::Ready;
+    if(what=="setup-work"){u.stage=Setup::Working;u.title="Installing...";u.text="Adding OpenStrand to the game";}if(what=="setup-done"){u.stage=Setup::Done;u.title="OpenStrand is ready";u.text="You find it on your desktop. Start the game from there, not from Steam.";u.primary="Open OpenStrand";}
     ImGui::CreateContext();auto& io=ImGui::GetIO();io.IniFilename=nullptr;io.LogFilename=nullptr;io.BackendFlags|=ImGuiBackendFlags_RendererHasTextures;io.DisplaySize={float(W),float(H)};io.DeltaTime=.05f;
     const auto f=fonts(a[3]);style(k);shot::Picture out;out.w=W;out.h=H;out.rgb.assign(size_t(W*H*3),8);
-    for(int i=0;i<40;++i){ImGui::NewFrame();draw(s,f,float(W),float(H),k,20+i*.05);ImGui::Render();shot::textures(ImGui::GetDrawData());}
+    for(int i=0;i<40;++i){ImGui::NewFrame();if(what.rfind("setup",0)==0)drawSetup(u,f,float(W),float(H),k,20+i*.05);else draw(s,f,float(W),float(H),k,20+i*.05);ImGui::Render();shot::textures(ImGui::GetDrawData());}
     shot::draw(ImGui::GetDrawData(),out);return out.writePpm(a[2])?0:1;
 }

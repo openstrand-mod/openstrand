@@ -230,13 +230,16 @@ void playing(const Pen& p,const Playing& m,float x,float y,float w,float h){
     const auto tm=p.measure(p.f.text,17,m.text,room);up-=tm.y;p.text(p.f.text,17,x+pad,up,rgb(0xCFE0EA),m.text,0,room);p.text(p.f.bold,38,x+pad,up-54*p.k,Text,m.title);
     float bx=x+pad;for(size_t i=0;i<m.does.size();++i){const float bw=std::max(150*p.k,p.measure(i?p.f.text:p.f.bold,17.5f,m.does[i].name).x+52*p.k);if(button(p,m.does[i].id,bx,by,bw,48*p.k,m.does[i].name,i?Is::Button:Is::Primary,true)){Act a;a.what=Act::Click;a.id=m.does[i].id;act(a);}bx+=bw+12*p.k;}
 }
-void rail(const Pen& p,const Scene& s,float h){
-    const float w=Rail*p.k;p.d->AddRectFilledMultiColor({0,0},{w,h},rgb(0x0B131A,.97f),rgb(0x0B131A,.97f),rgb(0x070C11,.97f),rgb(0x070C11,.97f));p.d->AddLine({w,0},{w,h},Hair,p.k);
-    {   // The mark: strands meeting over a horizon
-        const float cx=w/2,cy=62*p.k,r=27*p.k;for(int g=4;g>0;--g)p.d->AddCircleFilled({cx,cy},r+float(g)*6*p.k,rgb(0x3FBFD4,.022f));p.d->PathArcTo({cx,cy},r,3.1416f,6.2832f,40);p.d->PathStroke(rgb(0xEAF6FC),0,1.8f*p.k);
+// The mark: strands meeting over a horizon.
+void mark(const Pen& o,float cx,float cy,float size){
+    const Pen p{o.d,o.f,o.k*size,o.t,o.dt,o.calm};
+    const float r=27*p.k;for(int g=4;g>0;--g)p.d->AddCircleFilled({cx,cy},r+float(g)*6*p.k,rgb(0x3FBFD4,.022f));p.d->PathArcTo({cx,cy},r,3.1416f,6.2832f,40);p.d->PathStroke(rgb(0xEAF6FC),0,1.8f*p.k);
         const ImVec2 hill[]={{cx-37*p.k,cy+9*p.k},{cx-21*p.k,cy-1*p.k},{cx-13*p.k,cy+3*p.k},{cx,cy-15*p.k},{cx+12*p.k,cy+2*p.k},{cx+20*p.k,cy-3*p.k},{cx+37*p.k,cy+9*p.k}};p.d->AddPolyline(hill,7,rgb(0xEAF6FC),0,1.8f*p.k);
         for(int i=-2;i<=2;++i){const float x=cx+float(i)*12*p.k,top=i==0?cy-34*p.k:cy+9*p.k,sway=std::sin(float(p.t)*.9f+float(i))*1.4f*p.k;p.d->AddLine({x,top},{x+sway,cy+(i%2?19:26)*p.k},rgb(0x8BE0FF,.75f),1.2f*p.k);p.d->AddCircleFilled({x+sway,cy+(i%2?19:26)*p.k},1.7f*p.k,Ice);}
         p.text(p.f.bold,16.5f,cx,cy+38*p.k,Text,"O P E N S T R A N D",.5f);}
+void rail(const Pen& p,const Scene& s,float h){
+    const float w=Rail*p.k;p.d->AddRectFilledMultiColor({0,0},{w,h},rgb(0x0B131A,.97f),rgb(0x0B131A,.97f),rgb(0x070C11,.97f),rgb(0x070C11,.97f));p.d->AddLine({w,0},{w,h},Hair,p.k);
+    mark(p,w/2,62*p.k,1);
     float y=158*p.k;for(size_t i=0;i<s.tabs.size();++i){const auto& t=s.tabs[i];const float x=14*p.k,rw=w-28*p.k,rh=48*p.k;const auto k=hit(p,"t",int(i),x,y,rw,rh);const float on=p.ease("tab"+std::to_string(i),int(i)==s.tab?1.f:0.f,14),g=std::min(1.f,k.glow);
         p.box(x,y,rw,rh,mix(rgb(0xFFFFFF,.05f*g),rgb(0x8BE0FF,.15f),on),12);if(on>.01f)p.box(x,y+rh*.5f-11*p.k*on,3.5f*p.k,22*p.k*on,Ice,2);p.icon(t.icon,x+27*p.k,y+rh/2,19,mix(mix(Soft,Text,g),Ice,on));
         p.text(on>.5f?p.f.bold:p.f.text,16.5f,x+51*p.k,y+(rh-p.measure(p.f.text,16.5f,"X").y)/2,mix(mix(rgb(0xC4D2DB),Text,g),Text,on),t.name);ring(p,k,x,y,rw,rh,12);
@@ -269,6 +272,20 @@ void body(const Pen& p,const View& v,float x,float y,float w,float h,const char*
         for(auto& n:v.nodes)if(n.id!=skip)node(q,n,o.x+room,o.y+above,o.x+room+w);
         ImGui::SetCursorScreenPos({o.x,o.y});ImGui::Dummy({1,low+above+24*p.k});}
     ImGui::EndChild();}
+// A question or a message, over everything.
+void question(const Pen& p,const Box& b,float w,float h){
+    const float k=p.k,dt=p.dt;const auto& f=p.f;
+        const float a=p.ease("box"+b.text,1,14,0),bw=std::min(w-60*k,560*k),pad=30*k;begin("##box",0,0,w,h);if(ImGui::IsWindowAppearing())ImGui::SetWindowFocus();
+        const Pen q{ImGui::GetWindowDrawList(),f,k,p.t,dt,p.calm};const auto m=q.measure(p.f.text,Body,b.text,bw-2*pad);const float most=h-240*k,th=std::min(m.y,most),bh=th+158*k,bx=(w-bw)/2,by=(h-bh)/2+(1-a)*18*k;
+        q.d->AddRectFilled({0,0},{w,h},rgb(0x03060A,.7f*a));q.glow(bx,by,bw,bh,20,rgb(0),2.4f*a);q.box(bx,by,bw,bh,rgb(0x0F1821),20);const ImU32 c=toneOf(b.tone,Ice);q.edge(bx,by,bw,bh,fade(c,.45f),20,1.3f*k);
+        q.d->AddCircleFilled({bx+pad+14*k,by+39*k},17*k,fade(c,.16f));q.icon(b.tone==Tone::Bad?0xEA39:b.tone==Tone::Warn?0xE7BA:b.no.empty()?0xE946:0xE897,bx+pad+14*k,by+39*k,17,c);q.text(p.f.bold,21,bx+pad+44*k,by+25*k,Text,q.fit(p.f.bold,21,b.title,bw-pad*2-44*k));
+        ImGui::SetCursorScreenPos({bx+pad,by+72*k});if(ImGui::BeginChild("##t",{bw-2*pad+12*k,th+4*k},0,ImGuiWindowFlags_NoBackground)){const auto o=ImGui::GetCursorScreenPos();const Pen r{ImGui::GetWindowDrawList(),f,k,p.t,dt,p.calm};r.text(p.f.text,Body,o.x,o.y,rgb(0xD3E0E8),b.text,0,bw-2*pad);ImGui::Dummy({1,m.y});}ImGui::EndChild();
+        const float yw=std::max(130*k,q.measure(p.f.bold,17.5f,b.yes).x+50*k),ny=by+bh-62*k;float rx=bx+bw-pad-yw;
+        if(ImGui::IsWindowAppearing())ImGui::SetKeyboardFocusHere();
+        const bool enter=ImGui::IsKeyPressed(ImGuiKey_Enter,false)&&!navSeen(),careful=b.careful&&!b.no.empty();if(button(q,900002,rx,ny,yw,42*k,b.yes,careful?Is::Danger:Is::Primary,true)||(enter&&!careful)){Act x_;x_.what=Act::Yes;act(x_);}
+        if(!b.no.empty()){const float nw=std::max(110*k,q.measure(p.f.text,Body,b.no).x+44*k);rx-=nw+12*k;if(button(q,900003,rx,ny,nw,42*k,b.no,careful?Is::Primary:Is::Button,true)||(enter&&careful)){Act x_;x_.what=Act::No;act(x_);}}
+        if(ImGui::IsKeyPressed(ImGuiKey_Escape,false)||ImGui::IsKeyPressed(ImGuiKey_GamepadFaceRight,false)){Act x_;x_.what=b.no.empty()?Act::Yes:Act::No;act(x_);}
+        ImGui::End();}
 }
 Fonts fonts(const std::string& folder){
     auto& io=ImGui::GetIO();Fonts f;auto load=[&](std::initializer_list<const char*> names)->ImFont*{for(auto n:names){const auto path=folder+n;FILE* x=std::fopen(path.c_str(),"rb");if(!x)continue;std::fclose(x);if(auto* got=io.Fonts->AddFontFromFileTTF(path.c_str(),20))return got;}return nullptr;};
@@ -316,21 +333,54 @@ std::vector<Act> draw(const Scene& s,const Fonts& f,float w,float h,float k,doub
         body(q,v,px+28*k,py+78*k,pw-56*k,ph-78*k-(helpNow.empty()?14:40)*k,"##b");
         if(!helpNow.empty())q.text(f.text,13.5f,px+28*k,py+ph-32*k,Soft,q.fit(f.text,13.5f,helpNow,pw-56*k));
         ImGui::End();}
-    if(s.box.on){
-        const float a=p.ease("box"+s.box.text,1,14,0),bw=std::min(w-60*k,560*k),pad=30*k;begin("##box",0,0,w,h);if(ImGui::IsWindowAppearing())ImGui::SetWindowFocus();
-        const Pen q{ImGui::GetWindowDrawList(),f,k,p.t,dt,s.calm};const auto m=q.measure(f.text,Body,s.box.text,bw-2*pad);const float most=h-240*k,th=std::min(m.y,most),bh=th+158*k,bx=(w-bw)/2,by=(h-bh)/2+(1-a)*18*k;
-        q.d->AddRectFilled({0,0},{w,h},rgb(0x03060A,.7f*a));q.glow(bx,by,bw,bh,20,rgb(0),2.4f*a);q.box(bx,by,bw,bh,rgb(0x0F1821),20);const ImU32 c=toneOf(s.box.tone,Ice);q.edge(bx,by,bw,bh,fade(c,.45f),20,1.3f*k);
-        q.d->AddCircleFilled({bx+pad+14*k,by+39*k},17*k,fade(c,.16f));q.icon(s.box.tone==Tone::Bad?0xEA39:s.box.tone==Tone::Warn?0xE7BA:s.box.no.empty()?0xE946:0xE897,bx+pad+14*k,by+39*k,17,c);q.text(f.bold,21,bx+pad+44*k,by+25*k,Text,q.fit(f.bold,21,s.box.title,bw-pad*2-44*k));
-        ImGui::SetCursorScreenPos({bx+pad,by+72*k});if(ImGui::BeginChild("##t",{bw-2*pad+12*k,th+4*k},0,ImGuiWindowFlags_NoBackground)){const auto o=ImGui::GetCursorScreenPos();const Pen r{ImGui::GetWindowDrawList(),f,k,p.t,dt,s.calm};r.text(f.text,Body,o.x,o.y,rgb(0xD3E0E8),s.box.text,0,bw-2*pad);ImGui::Dummy({1,m.y});}ImGui::EndChild();
-        const float yw=std::max(130*k,q.measure(f.bold,17.5f,s.box.yes).x+50*k),ny=by+bh-62*k;float rx=bx+bw-pad-yw;
-        if(ImGui::IsWindowAppearing())ImGui::SetKeyboardFocusHere();
-        const bool enter=ImGui::IsKeyPressed(ImGuiKey_Enter,false)&&!navSeen(),careful=s.box.careful&&!s.box.no.empty();if(button(q,900002,rx,ny,yw,42*k,s.box.yes,careful?Is::Danger:Is::Primary,true)||(enter&&!careful)){Act x_;x_.what=Act::Yes;act(x_);}
-        if(!s.box.no.empty()){const float nw=std::max(110*k,q.measure(f.text,Body,s.box.no).x+44*k);rx-=nw+12*k;if(button(q,900003,rx,ny,nw,42*k,s.box.no,careful?Is::Primary:Is::Button,true)||(enter&&careful)){Act x_;x_.what=Act::No;act(x_);}}
-        if(ImGui::IsKeyPressed(ImGuiKey_Escape,false)||ImGui::IsKeyPressed(ImGuiKey_GamepadFaceRight,false)){Act x_;x_.what=s.box.no.empty()?Act::Yes:Act::No;act(x_);}
-        ImGui::End();}
+    if(s.box.on)question(p,s.box,w,h);
     // Enter is the large button of what is in front, when no other thing has the keyboard's frame.
     if(!s.box.on&&!s.home.on&&acts.empty()&&(sent||(!navSeen()&&ImGui::IsKeyPressed(ImGuiKey_Enter,false)))&&!ImGui::IsPopupOpen(nullptr,ImGuiPopupFlags_AnyPopup)){
         const View& v=s.over.empty()?s.page:s.over.back();bool writing=false;for(auto& n:v.nodes)if(n.is==Is::Field&&n.lines&&edits()[n.id].active)writing=true;
         if(!writing)for(auto& n:v.nodes)if(n.is==Is::Primary&&n.enabled){Act a;a.what=Act::Click;a.id=n.id;act(a);break;}}
     return acts;}
+// ---- Setup. One screen: the game it found, one large button, three choices.
+std::vector<Act> drawSetup(const Setup& s,const Fonts& f,float w,float h,float k,double seconds){
+    static double last=0;const float dt=float(std::clamp(seconds-last,0.,.1));last=seconds;acts.clear();helpNow.clear();sent=false;
+    begin("##setup",0,0,w,h,ImGuiWindowFlags_NoBringToFrontOnFocus|(s.box.on?ImGuiWindowFlags_NoInputs|ImGuiWindowFlags_NoNav:0));Pen p{ImGui::GetWindowDrawList(),f,k,seconds,dt,false};
+    auto click=[&](int id){Act a;a.what=Act::Click;a.id=id;act(a);};const bool busy=s.stage==Setup::Looking||s.stage==Setup::Working;
+    p.d->AddRectFilledMultiColor({0,0},{w,h},rgb(0x0C151D),rgb(0x0A1118),Night,Night);
+    {   // The picture: places that light up as it goes
+        const float pw=300*k;p.d->AddRectFilled({0,0},{pw,h},rgb(0x0C1A23));p.d->PushClipRect({0,0},{pw,h},true);for(int r=9;r>0;--r)p.d->AddCircleFilled({pw*.5f,h*.58f},float(r)*h*.07f,rgb(0x1E6C84,.055f));
+        contours(p,0,0,pw,h,rgb(0x8BE0FF,.075f),float(p.t)*1.6f,24);const float lit=p.ease("lit",s.stage==Setup::Done?15.f:s.stage==Setup::Working?11.f:0.f,s.stage==Setup::Working?.8f:3.f,0);network(p,14*k,h*.30f,pw-28*k,h*.66f,int(lit+.5f),1);
+        p.down(0,0,pw,h*.36f,rgb(0x081018,.85f),rgb(0x081018,0));p.d->PopClipRect();p.d->AddLine({pw,0},{pw,h},Hair,k);mark(p,pw/2,84*k,1.25f);
+        p.text(f.text,13,pw/2,h-32*k,Faint,s.version.empty()?"":"Version "+s.version.substr(s.version[0]=='v'?1:0),.5f);}
+    const float x=340*k,cw=w-x-40*k;static int was=-1;static double since=0;if(was!=int(s.stage)){was=int(s.stage);since=seconds;}
+    const float in=float(std::clamp((seconds-since)/.32,0.,1.)),rise=(1-in)*(1-in)*16*k;
+    if(s.stage==Setup::Done||s.stage==Setup::Working||s.stage==Setup::Looking){
+        const float cx=x+cw/2,cy=h*.36f+rise,r=46*k;p.glow(cx-r,cy-r,2*r,2*r,46,Sea,.8f);p.d->AddCircleFilled({cx,cy},r,rgb(0x10222C));
+        if(s.stage==Setup::Done){const float t=float(std::clamp((seconds-since)/.5,0.,1.));p.d->AddCircle({cx,cy},r,Ice,0,2.5f*k);const ImVec2 a{cx-19*k,cy+1*k},b{cx-5*k,cy+15*k},c{cx+20*k,cy-14*k};auto at=[](ImVec2 u,ImVec2 v,float q){return ImVec2(u.x+(v.x-u.x)*q,u.y+(v.y-u.y)*q);};
+            const float one=std::min(1.f,t/.4f),two=std::max(0.f,(t-.4f)/.6f);p.d->PathLineTo(a);p.d->PathLineTo(at(a,b,one));if(two>0)p.d->PathLineTo(at(b,c,two));p.d->PathStroke(Ice,0,5*k);}
+        else{p.d->AddCircle({cx,cy},r,rgb(0x8BE0FF,.18f),0,3*k);const float a=float(seconds)*3.4f,l=1.1f+.7f*std::sin(float(seconds)*2.1f);p.d->PathArcTo({cx,cy},r,a,a+l,32);p.d->PathStroke(Ice,0,3.4f*k);}
+        p.text(f.bold,28,cx,cy+r+26*k,Text,s.title,.5f);
+        const auto tm=p.measure(f.text,16,s.text,cw-40*k);p.text(f.text,16,cx-tm.x/2,cy+r+72*k,Soft,s.text,0,cw-40*k);
+        if(s.stage==Setup::Done){const float bw=240*k;if(button(p,Setup::Primary,cx-bw/2,cy+r+96*k+tm.y,bw,52*k,s.primary,Is::Primary,true,{},0xE768)||(!s.box.on&&!navSeen()&&ImGui::IsKeyPressed(ImGuiKey_Enter,false)))click(Setup::Primary);
+            if(button(p,Setup::Close,cx-bw/2,cy+r+160*k+tm.y,bw,42*k,"Close",Is::Button,true))click(Setup::Close);}
+    }else{
+        float y=38*k+rise;p.text(f.bold,28,x,y,Text,p.fit(f.bold,28,s.title,cw));y+=44*k;{const auto tm=p.measure(f.text,16,s.text,cw);p.text(f.text,16,x,y,toneOf(s.tone,Soft),s.text,0,cw);y+=tm.y+18*k;}
+        const float foot=h-92*k,options=132*k,room=foot-options-y-44*k;const float row=68*k;
+        ImGui::SetCursorScreenPos({x-8*k,y});
+        if(ImGui::BeginChild("##games",{cw+16*k,std::max(row,std::min(room,float(s.games.size())*(row+10*k)+4*k))},ImGuiChildFlags_NavFlattened,ImGuiWindowFlags_NoBackground)){const Pen q{ImGui::GetWindowDrawList(),f,k,p.t,dt,false};
+            for(size_t n=0;n<s.games.size();++n){const auto& g=s.games[n];const auto at=ImGui::GetCursorScreenPos();const float bx=at.x+8*k,by=at.y+2*k;const auto i=hit(q,"g",int(n),bx,by,cw,row);const bool sel=int(n)==s.selected;const float on=q.ease("g"+g.folder,sel?1.f:0.f,14),gl=std::min(1.f,i.glow);
+                q.box(bx,by,cw,row,mix(mix(rgb(0x111921),rgb(0x17222C),gl),rgb(0x14323C),on),14);q.edge(bx,by,cw,row,mix(mix(Hair,fade(Ice,.5f),gl),Ice,on),14,(1+on*.6f)*k);
+                q.box(bx+14*k,by+(row-40*k)/2,40*k,40*k,rgb(0x8BE0FF,.13f),11);q.icon(g.usable?0xE7FC:0xE7BA,bx+34*k,by+row/2,20,g.usable?Ice:Gold);
+                const float tw=q.measure(f.bold,13,g.state).x+20*k;q.box(bx+cw-tw-14*k,by+(row-25*k)/2,tw,25*k,g.usable?rgb(0x8CE99A,.14f):rgb(0xFFCF5C,.14f),12);q.text(f.bold,13,bx+cw-14*k-tw/2,by+(row-25*k)/2+3.5f*k,g.usable?Good:Gold,g.state,.5f);
+                q.text(f.bold,17,bx+68*k,by+12*k,Text,g.store);q.text(f.text,14,bx+68*k,by+36*k,Soft,q.fit(f.text,14,g.folder,cw-tw-104*k));ring(q,i,bx,by,cw,row,14);if(i.clicked&&!sel){Act a;a.what=Act::Choose;a.index=int(n);act(a);}
+                ImGui::SetCursorScreenPos({at.x,at.y+row+10*k});}
+            ImGui::Dummy({1,1});}
+        ImGui::EndChild();y+=std::max(row,std::min(room,float(s.games.size())*(row+10*k)+4*k))+(s.games.empty()?-row:0)+2*k;
+        {const float bw=p.measure(f.text,Body,"Choose another folder...").x+34*k;if(button(p,Setup::Browse,x,y,bw,36*k,"Choose another folder...",Is::Button,!busy))click(Setup::Browse);if(button(p,Setup::Again,x+bw+10*k,y,120*k,36*k,"Look again",Is::Button,!busy))click(Setup::Again);}
+        float oy=foot-options+4*k;const std::pair<int,std::pair<const char*,bool>> all[]={{Setup::Shortcut,{"Put OpenStrand on my desktop",s.shortcut}},{Setup::Invites,{"Open invite links from friends with OpenStrand",s.invites}},{Setup::Firewall,{"Let friends join the games I host  (Windows asks you once)",s.firewall}}};
+        for(auto& o:all){Node n;n.id=o.first;n.is=Is::Check;n.text=o.second.first;if(const auto t=n.text.find("  (");t!=std::string::npos)n.text.erase(t);n.checked=o.second.second;n.enabled=!s.games.empty();const float before=acts.size();check(p,n,x,oy,cw,28*k);(void)before;
+            if(o.first==Setup::Firewall)p.text(f.text,13.5f,x+55*k+p.measure(f.text,Body,n.text).x+12*k,oy+5*k,Faint,"Windows asks you once");oy+=36*k;}
+        p.d->AddLine({x,foot+2*k},{x+cw,foot+2*k},Hair,k);const float by=foot+20*k,bw=std::max(210*k,p.measure(f.bold,17.5f,s.primary).x+70*k);
+        if(button(p,Setup::Primary,x+cw-bw,by,bw,50*k,s.primary,Is::Primary,s.ready)||(s.ready&&!s.box.on&&!navSeen()&&ImGui::IsKeyPressed(ImGuiKey_Enter,false)))click(Setup::Primary);
+        if(s.removable){if(button(p,Setup::Remove,x,by+5*k,190*k,40*k,"Remove OpenStrand",Is::Danger,true))click(Setup::Remove);}
+        else p.text(f.text,14,x,by+7*k,Faint,"Setup adds one file to the game folder. Your own saves are not touched.",0,cw-bw-24*k);}
+    ImGui::End();if(s.box.on)question(p,s.box,w,h);return acts;}
 }

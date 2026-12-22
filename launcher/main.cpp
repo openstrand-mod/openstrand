@@ -433,6 +433,7 @@ int setupVerb(int argc,wchar_t** argv,const install::Migration& migration){
     }catch(const install::Error& e){out(se,std::string(e.what())+"\n");return e.code;}
     catch(const std::exception& e){out(se,std::string(e.what())+"\n");return install::Failed;}
 }
+#include "setup_window.h"
 // launcher.ini: the [launcher] settings, and a [server-ID] section per group server with the player's choices there.
 std::string readIni(){return launcher::settings::read(settingsFile);}
 // The file as a read-modify-write caller needs it: an unreadable launcher.ini throws, so nothing is written back from "" (the
@@ -3003,6 +3004,12 @@ int WINAPI wWinMain(HINSTANCE instance,HINSTANCE,PWSTR,int showCommand){
          if(v)LocalFree(v);
          if(!lab)migration=install::migrateData(known(FOLDERID_LocalAppData),[]{return earlierProgramsRunning();});}
         {int n=0;auto v=CommandLineToArgvW(GetCommandLineW(),&n);   // Setup's verbs: no window, no network
+         if(v&&n>=3&&std::wstring(v[1])==L"--setup"&&std::wstring(v[2])==L"window"){   // Setup's window; where it cannot be drawn, the earlier one
+             fs::path data=known(FOLDERID_LocalAppData)/install::DataFolder;bool test=false;std::wstring from;std::vector<fs::path> given;for(int i=3;i+1<n;++i)if(std::wstring(v[i])==L"--data-dir"){data=v[++i];test=true;}else if(std::wstring(v[i])==L"--from")from=v[++i];else if(std::wstring(v[i])==L"--game-dir")given.push_back(v[++i]);
+             LocalFree(v);const int c=setupwindow::open(instance,showCommand,data,test,given,migration);if(c>=0)return c;
+             wchar_t self[32768],system[MAX_PATH];if(!GetModuleFileNameW(nullptr,self,32768)||!GetSystemDirectoryW(system,MAX_PATH))return install::Failed;
+             const auto words=L"-NoProfile -ExecutionPolicy Bypass -STA -WindowStyle Hidden -File \""+(fs::path(self).parent_path()/L"installer-gui.ps1").wstring()+L"\" -SetupExe \""+from+L"\"";
+             return reinterpret_cast<INT_PTR>(ShellExecuteW(nullptr,L"open",(std::wstring(system)+L"\\WindowsPowerShell\\v1.0\\powershell.exe").c_str(),words.c_str(),nullptr,SW_HIDE))>32?install::Ok:install::Failed;}
          if(v&&n>=2&&std::wstring(v[1])==L"--setup"){auto c=setupVerb(n,v,migration);LocalFree(v);return c;}
          if(v)LocalFree(v);}
         CoInitializeEx(nullptr,COINIT_APARTMENTTHREADED);WSADATA ws;if(WSAStartup(MAKEWORD(2,2),&ws))return 1;

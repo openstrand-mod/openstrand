@@ -32,11 +32,18 @@ struct Scene {
     std::string version,help,update;bool busy=false,calm=false;          // calm: a game runs, or nobody looks: nothing moves
 };
 struct Act { enum What : uint8_t { None,Click,Type,Pick,Choose,Tab,Part,Close,Yes,No,Update } what=None;int id=0,index=0;std::string text;std::vector<int> rows;bool pad=false; };
+// Setup's window (setup_window.h): the game folders it found, one large button, three choices.
+struct Found { std::string store,folder,state;bool usable=false; };
+struct Setup {
+    enum Stage : uint8_t { Looking,Ready,Working,Done } stage=Looking;enum Id { Primary=1,Remove,Browse,Again,Close,Shortcut,Invites,Firewall };
+    std::string version,title,text,primary="Install";Tone tone=Tone::Dim;std::vector<Found> games;int selected=-1;bool shortcut=true,invites=true,firewall=false,ready=false,removable=false;Box box;
+};
 struct Fonts { ImFont* text=nullptr;ImFont* bold=nullptr;ImFont* icons=nullptr; };
 Fonts fonts(const std::string& folder);
 void style(float scale);                                                // ImGui's own colours and sizes, for the fields
 // Between ImGui's NewFrame and Render; w and h in pixels, `scale` pixels to a logical one. What the player did since the last frame.
 std::vector<Act> draw(const Scene&,const Fonts&,float w,float h,float scale,double seconds);
+std::vector<Act> drawSetup(const Setup&,const Fonts&,float w,float h,float scale,double seconds);
 // The part of the window a page has, in logical pixels: main.cpp lays its controls out in a window of this size.
 struct Size { float w=0,h=0; };
 Size content(float w,float h,bool parts);

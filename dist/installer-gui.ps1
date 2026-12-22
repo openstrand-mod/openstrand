@@ -1,4 +1,5 @@
-# OpenStrand Setup: the window (co-op mod standard G1 to G4). OpenStrand-Setup.exe starts it.
+# OpenStrand Setup: the plain window (co-op mod standard G1 to G4). OpenStrand-Setup.exe opens the drawn one
+# (openstrand.exe --setup window, launcher/setup_window.h); this one opens on a PC that cannot draw it.
 # Every install found in the Steam libraries is a card with its build check; Browse adds a folder. One button says what
 # it will do (Install, Update, Repair, Up to date, Needs attention); after an install it becomes Play. Uninstall takes the
 # co-op files, the shortcut, the invite links and the firewall rules away and keeps the co-op saves.
@@ -132,10 +133,7 @@ function Get-Failure($result, [string]$what) {
         default { $e = "$($result.Error)".Trim(); if (-not $e) { $e = "Setup could not $($what.ToLower()) (exit $($result.ExitCode))." }; return $e }
     }
 }
-function Set-Firewall([string]$game, [bool]$on) {   # rules under the earlier name are always replaced or removed
-    if ($on -eq (Test-DsFirewall $game) -and -not @(Get-DsFirewallRules $game -Legacy).Count) { return }
-    Set-DsFirewall $game (-not $on)
-}
+function Set-Firewall([string]$game, [bool]$on) { Set-DsFirewallWish $game $on }
 
 $list.Add_SelectedIndexChanged({ if (-not $script:applying) { $script:played = $false; Update-Screen } })
 $browse.Add_Click({

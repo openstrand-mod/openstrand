@@ -172,6 +172,12 @@ function Set-DsFirewall([string]$game, [bool]$remove) {
     catch { throw 'Windows Firewall was not changed: administrator permission was not given.' }
     if ($p.ExitCode -ne 0) { throw 'Windows Firewall could not be changed.' }
 }
+# The rules as wished, with a prompt only when something changes; rules under the earlier name are always replaced or removed.
+function Set-DsFirewallWish([string]$game, [bool]$on) {
+    if ($on -eq (Test-DsFirewall $game) -and -not @(Get-DsFirewallRules $game -Legacy).Count) { return }
+    if (-not $on -and -not @(Get-DsFirewallRules $game).Count) { return }
+    Set-DsFirewall $game (-not $on)
+}
 # An option an install under the earlier name had on reads as on, so Update keeps it under the new name.
 function Get-DsOptions([string]$game) {
     return [pscustomobject]@{
