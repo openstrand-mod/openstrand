@@ -47,9 +47,25 @@ def far(p):
           bad=r'^UI state: loading|no longer held', capture=r'^(STRANDBOX|FLYCAM|UI state) ')
     p.command('Sam where he was', 'puppet.flycam', ['status'], r'^FLYCAM status', capture=FLY); p.shot('back-far')
 
+def near(p):
+    # A MULE 300 m east of the start, with no trigger of its own: nothing while Sam is at the start, there once he is near.
+    job = lambda what, *line, **k: p.command(what, 'puppet.job', ['edit', *line], k.pop('expect', r'^STRANDBOX '), capture=r'^(STRANDBOX|JOB) ', kind='native', **k)
+    p.ride('goto', *OUTDOORS)
+    job('a new draft', 'new', expect=r'^STRANDBOX new')
+    job('a checkpoint behind him', 'put', 'checkpoint', '1145', '149', '395', expect=r'placed checkpoint')
+    job('a MULE 300 m east', 'put', 'mule', '1445', '149', '295', expect=r'placed mule')
+    job('the dry run', 'dry', expect=r'^JOB state .* -> running', secs=25)
+    p.observe('no MULE while he is far', 8, r'^(JOB|SPAWNREG) ', bad=r'spawn mule', idle_ok=True)
+    offset = p.mark()
+    p.ride('goto', '1290', '295', '165')
+    p.observe('near it: the MULE comes', 20, r'^(JOB|SPAWNREG) ', until=r'^SPAWNREG group .* mule ready in', offset=offset)
+    p.shot('mule')
+    job('the dry run stopped', 'back', expect=r'^STRANDBOX (back|dry run stopped)')
+
 STEPS = [('start', 'native', 'F6: Strandbox opens and the camera leaves Sam', start), ('up', 'native', 'up, and look down', up),
          ('build', 'native', 'place, drag, undo, an area', build), ('back', 'native', 'back to Sam, who walks', back), ('far', 'native', 'over a kilometre away and back', far),
-         ('play', 'native', 'play the job from the air', play)]
+         ('play', 'native', 'play the job from the air', play),
+         ('near', 'native', 'an enemy placed with no trigger comes when Sam is near', near)]
 def config(selected): return dict(puppet_probe=True, jobs=True, strandbox=True, virtual_pad=True)
 PROBE = Probe('strandfly', __doc__, STEPS, 'ep3-28h', config)
 if __name__ == '__main__': raise SystemExit(PROBE.main())
