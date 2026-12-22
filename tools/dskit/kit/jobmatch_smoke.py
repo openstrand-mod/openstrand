@@ -8,14 +8,14 @@ match     a race with one capture zone 40 m east of the start, first to 40 point
 delivery  a convoy with two crates and a delivery point: the host's game makes them; s0 carries one there, then the other;
           both games finish and the crates are gone.
 online    the server's part: a hostile match published by s0 and fetched by both with their job tokens; s0 shoves s1 in the zone; s1
-          dies by a real fall in the middle of it, comes back and is still in the match; s0 wins; the server takes both
+          dies by a real fall in the middle of it, comes back to the world and scores; s0 wins; the server takes both
           results and its ladder says one win for s0 and none for s1.
 PASS: every check of the parts run; both alive. Saves compared and slots verified by the standard ending."""
 from feature_smoke import entry
 entry('jobmatch', __doc__, __file__)
 import json, os, re, sys, time, traceback
 from pathlib import Path
-from group_live import Live, until
+from group_live import Live, in_world, until
 live = Live('jobmatch', sys.argv[1], 47987)
 runtime, mods, originals = live.runtime, live.mods, live.originals
 check, report, ds, log = live.check, live.report, live.ds, live.since
@@ -149,16 +149,21 @@ def online():
     # A real fall, 80 m, away from the zone: he dies, comes back by the game's own way, and is still in the match.
     ds(1, 'cmd', 'puppet.ride', 'place', f'{X - 30:g}', f'{Y:g}', f'{Z + 80:g}', '0')
     dead = until(lambda: (runtime.reader(1, 'groupstate.py', 'vitals') or {}).get('dead'), 40, .5); check('visitor_died', bool(dead)); live.pictures('dead')
-    ds(1, 'pad', 'key LMB 5000', 'wait 1000')
-    back = until(lambda: not (runtime.reader(1, 'groupstate.py', 'vitals') or {'dead': True}).get('dead'), 120, 2); check('visitor_back', bool(back))
+    # Nobody holds the zone while he is away, so the match is still open when he is on his feet again (the Seam, then his body).
+    goto(0, 0, 0)
+    for _ in range(8):
+        ds(1, 'pad', 'key LMB 5000', 'wait 1000')
+        if until(lambda: in_world(live.ui(1)) and not (runtime.reader(1, 'groupstate.py', 'vitals') or {'dead': True}).get('dead'), 12, 2): break
+    check('visitor_back_in_the_world', in_world(live.ui(1))); live.pictures('back')
+    goto(1, 40, 0); check('visitor_scores_after_death', bool(until(lambda: points(1, m[1])[0] >= 5, 40))); live.pictures('scores')
+    goto(1, 0, 0); goto(0, 40, 0)
     check('still_in_the_match', not re.search(r'^JOB state running -> (failed|abandoned)', log(1)[m[1]:], re.M))
-    live.pictures('back')
     check('online_both_finished', bool(both(r'^JOB state running -> finished', 90, m)))
     check('online_both_recorded', bool(both(r'^JOB verdict (track-only|verified)', 30, m)))
     report['verdicts'] = [re.findall(r'^JOB (?:verdict|run not|report|hostile).*$', log(s)[m[s]:], re.M)[-5:] for s in (0, 1)]
     board = live.http('GET', f'/coop/job-board?id={ident}&digest={digest}'); report['ladder'] = board.get('ladder')
     rows = board.get('ladder') or []
-    check('ladder_right', len(rows) == 2 and rows[0]['wins'] == 1 and rows[0]['best'] >= 50 and rows[1]['wins'] == 0 and all(r['played'] == 1 for r in rows))
+    check('ladder_right', len(rows) == 2 and rows[0]['wins'] == 1 and rows[0]['best'] >= 50 and rows[1]['wins'] == 0 and rows[1]['best'] >= 5 and all(r['played'] == 1 for r in rows))
     ds(0, 'cmd', 'puppet.job', 'board', ident, digest); check('ladder_in_the_game', bool(until(lambda: re.search(r'^JOB ladder 1\. .* 1 win of 1', log(0)[m[0]:], re.M), 12)))
 
 

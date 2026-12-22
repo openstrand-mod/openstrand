@@ -483,7 +483,7 @@ std::string Glue::telop(const jobs::Point& here,uint64_t) const {
     if(auto [p,n]=place();n>1)c+=" - place "+std::to_string(p)+" of "+std::to_string(n);
     for(auto& x:j.restrictions)if(x.rule==jobs::Rule::NoVehicles)c+=" - no vehicles";
     if(r.mode()==jobs::Mode::Hostile&&(st==jobs::State::Finished||st==jobs::State::Failed))
-        c+=" | hits "+std::to_string(landedOut_)+" landed / "+std::to_string(hitsLanded_)+" taken | boss "+(bossKnown_&&bossTotal_>0?std::to_string(int(100*bossOwn_/bossTotal_))+"%":std::string("unknown"));
+        c+=" | hits "+std::to_string(landedOut_)+" landed / "+std::to_string(hitsLanded_)+" taken"+(bossKnown_&&bossTotal_>0?" | boss "+std::to_string(int(100*bossOwn_/bossTotal_))+"%":jobs::pointsOf(j)?std::string():std::string(" | boss unknown"));
     return a+"\n"+b+"\n"+c;
 }
 std::string Glue::statusJson() const {

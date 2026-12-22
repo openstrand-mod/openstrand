@@ -182,7 +182,7 @@ Reports::Tick Reports::tick(const jobs::Runner* r,uint64_t serial,const std::vec
     if(report_->done()&&!told_){told_=true;
         if(auto v=report_->verdict()){
             t.notes.push_back("JOB verdict "+printable(v->verdict)+" place "+std::to_string(v->place)+" likes "+std::to_string(v->likes)+(v->reason.empty()?std::string():" ("+printable(v->reason)+")")+"\n");
-            if(same(r,serial))t.verdict=text(*v);}
+            if(same(r,serial))t.verdict=jobs::pointsOf(r->job())&&jobs::racing(r->mode())&&v->place?"number "+std::to_string(v->place)+" on this server's ladder":text(*v);}
         else t.notes.push_back("JOB run not recorded by the server: "+printable(report_->refused())+"\n");}
     return t;
 }
