@@ -1567,7 +1567,7 @@ void mainTick(){
 void joinPublic(){
     if(!otherServers){
         if(!mainSeen||!mainNow.why.empty())throw std::runtime_error(mainSeen?mainNow.why:"Looking at the main server. Try again in a moment.");
-        auto mine=chosenSession();mine.openJob=openJobId;joinSession(pl::join(mainNow.server,mine),true);openJobId.clear();return;}
+        auto mine=chosenSession();mine.openJob=openJobId;mine.mainServer=true;joinSession(pl::join(mainNow.server,mine),true);openJobId.clear();return;}
     auto server=publicSelected();
     if(!server)throw std::runtime_error("Choose a server from the list first. Refresh the list if it is empty.");
     joinSession(pl::join(*server,chosenSession()));

@@ -2,6 +2,7 @@
 // The draft, the hand and the picture are the real ones; only the ground is made up.
 #include "creator.h"
 #include "cards.h"
+#include "finder.h"
 #include "overlay_shot.h"
 #include "overlay_ui.h"
 #include <cstring>
@@ -22,7 +23,7 @@ struct Stage {
 };
 }
 int main(int n,char** a){
-    if(n<5){std::puts("overlay-shot empty|build|enemy|rules|catalogue|bosses|search|begin|write|wait|host|guest|match|out|won BACKGROUND.ppm OUT.ppm FONTS/ [WIDTH HEIGHT]");return 2;}
+    if(n<5){std::puts("overlay-shot empty|build|enemy|rules|catalogue|bosses|search|begin|write|wait|host|guest|match|out|won|find|ask BACKGROUND.ppm OUT.ppm FONTS/ [WIDTH HEIGHT]");return 2;}
     const std::string what=a[1];Stage s;s.v.pad=what=="enemy"||what=="bosses";using B=flyedit::Buttons;
     s.v.aim.found=true;s.v.aim.at={6,100,-8};
     if(what=="build"||what=="enemy"||what=="write"||what=="wait"||what=="rules"){
@@ -39,6 +40,18 @@ int main(int n,char** a){
     if(what=="host"||what=="guest"){cards::TitleFacts t;t.group=t.shared=true;t.focus="itm_continue";t.groupKey="F4";t.statusKey="F5";if(what=="host"){t.host=true;t.here={"Visiting Sam"};}else{t.hostSeen=t.hostWaits=true;t.hostName="Host Sam";t.here={"Host Sam"};}card.greeting=cards::title(t);}
     else if(what=="match"||what=="out"||what=="won"){cards::MatchFacts m;m.job="Hold the hill";m.sides=true;m.rows={{"Orange",1,64,false},{"Blue",0,41,true}};m.to=100;m.timed=true;m.leftMs=252000;m.zone=cards::MatchFacts::Zone::Holding;
         if(what=="out"){m.out=5;m.outOf=8;}if(what=="won"){m.over=m.won=true;m.timed=false;m.rows={{"Blue",0,100,true},{"Orange",1,64,false}};m.outcome="Your side wins, 100 points to 64.";}card.score=cards::match(m);}
+    else if(what=="find"||what=="ask"){
+        finder::Finder f(1,"F11");finder::Run r;std::vector<jobclient::Listed> v;
+        auto add=[&](const char* id,const char* name,const char* text,const char* by,const char* digest,std::vector<std::string> modes,bool match,const char* tier,int64_t runs,int64_t likes,double length,const char* best){
+            jobclient::Listed l;l.id=id;l.name=name;l.text=text;l.author=by;l.digest=digest;l.modes=modes;l.match=match;l.tier=tier;l.runs=runs;l.likes=likes;l.lengthM=length;l.best=best;l.region=2;v.push_back(l);};
+        add("a1","Hold the hill","One hill, two sides, five minutes. Bring a friend or two.","Host Sam","0000000a",{"hostile","race"},true,"weather",64,21,0,"Visiting Sam, 9 wins");
+        add("a2","Timefall express","Two crates over the ridge before the storm catches you.","Porter 7","0000000b",{"coop","race"},false,"weather",38,17,2400,"Host Sam, 6:41.2");
+        add("a3","Titan at the crossing","Bring rockets. Bring more rockets.","Bea","0000000c",{"coop"},false,"boss",22,19,0,"");
+        add("a4","Three hills","Hold more of them than the others.","Bea","0000000d",{"race"},true,"message",20,6,0,"Bea, 4 wins");
+        add("a5","Down the river","A race to Lake Knot, on foot.","Porter 7","0000000e",{"race"},false,"message",12,3,5200,"Bea, 14:02.9");
+        add("a6","MULE country","Get your cargo through their camp.","Host Sam","0000000f",{"coop"},false,"enemies",9,4,1300,"");
+        f.jobs(v);f.asking({{9,"Visiting Sam","hostile",0xa,3}},100000);card.play=true;
+        if(what=="find"){f.open(100000);f.key(finder::Key::PageUp,r,100000);card.catalogue=f.catalogue(r,2,100000);}else card.hint=f.hint(r,100000);}
     else carded=false;
     shot::Picture back;if(!back.readPpm(a[2])){std::puts("no background");return 1;}
     const int W=n>6?std::atoi(a[5]):1920,H=n>6?std::atoi(a[6]):1080;auto out=back.scaled(W,H);

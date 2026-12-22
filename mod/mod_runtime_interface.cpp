@@ -568,7 +568,10 @@ namespace mod_runtime {
         const std::string id=v.get("id").string();const auto version=unsigned(v.get("version").integer());
         uint64_t draft=0;try{draft=std::stoull(tag.substr(tag.find(':')+1));}catch(const std::exception&){}
         editor->published(id,version,draft);
-        note(("JOB published "+id+" v"+std::to_string(version)+" digest "+v.get("digest").string()+" (Strandbox)\n").c_str());jobSay("Published: "+id+".");
+        note(("JOB published "+id+" v"+std::to_string(version)+" digest "+v.get("digest").string()+" (Strandbox)\n").c_str());
+        if(config.jobLinks&&clipboardSet(mod::finder::linkOf(id))){strandboxSay("published. Its link is copied: paste it anywhere, and it opens this job");jobSay("Published. The link is copied: paste it to your friends.");}
+        else jobSay("Published: "+id+".");
+        finderListAt=0;
     }
     bool Runtime::strandboxToggle(){
         if(!editor||!editor->active()||editorDry)return false;

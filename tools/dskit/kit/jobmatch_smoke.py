@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Two copies in the two kinds of job Strandbox makes from the air (docs/reference/features/strandbox.md; mod feature
-jobs). Usage: jobmatch_smoke.py TAG [--dry|--plan] (dskit smoke jobmatch TAG). JOBMATCH_PARTS=match,delivery,online picks; teams alone: three copies.
+jobs). Usage: jobmatch_smoke.py TAG [--dry|--plan] (dskit smoke jobmatch TAG). JOBMATCH_PARTS=match,delivery,online,find picks; teams alone: three copies.
 
 match     a race with one capture zone 40 m east of the start, first to 40 points, in a storm, a shelter and a truck
           placed: s0 alone in the zone scores and s1 sees his points; s1 in it too: neither scores; s1 out again: s0 gets
@@ -10,6 +10,7 @@ delivery  a convoy with two crates and a delivery point: the host's game makes t
 online    the server's part: a hostile match published by s0 and fetched by both with their job tokens; s0 shoves s1 in the zone; s1
           is knocked out by a real fall in the middle of it, stands at the start again in seconds and scores; s0 wins; the server takes both
           results and its ladder says one win for s0 and none for s1.
+find      the job finder: s0 finds the match and is taken to its start, s1 is asked by name and joins with one key, both play.
 teams     three copies, two sides: a mate's points count for both, two mates in the zone score once, the other side stops them,
           one mate is knocked out and comes back, and the two win. dskit trio deploy TAG first.
 PASS: every check of the parts run; both alive. Saves compared and slots verified by the standard ending."""
@@ -54,11 +55,12 @@ JOBS['online'] = job('Smoke online match', modes=['hostile', 'race'], pvp=dict(a
 
 def configure(c, slot):
     c.update(jobs=True, job_actions='boss', virtual_pad=True, puppet_probe=True)
-    if 'online' in PARTS:   # the server listens by now: a job token for this copy's account, as hostile_smoke
+    if 'online' in PARTS or 'find' in PARTS:   # the server listens by now: a job token for this copy's account, as hostile_smoke
         c.update(hostile=True)
         token = live.http('POST', '/coop/job-token', {'player': ACCOUNTS[slot], 'publish': True}, header='X-Coop-Job-Token').get('token', '')
         check(f'job_token_s{slot}', bool(token))
         c.update(online_server=f'http://127.0.0.1:{live.port}/{live.key}/k/{ACCOUNTS[slot]}/auth/ds', job_token=token)
+    if 'find' in PARTS: c.update(job_finder=True, hostile_key=0x55)
 
 
 def write_jobs():
@@ -178,6 +180,36 @@ def side(slot, mark):
     found = re.findall(r'^JOB side (\d) of 2 has (\d+), best other (\d+)', log(slot)[mark:], re.M); return tuple(map(int, found[-1])) if found else None
 
 
+def state(slot):
+    """What the job finder says now: its state line."""
+    mark = len(log(slot)); ds(slot, 'cmd', 'puppet.job', 'find', 'state')
+    found = until(lambda: re.search(r'^FINDER state (.*)$', log(slot)[mark:], re.M), 12, .5); return found.group(1) if found else ''
+
+
+def find():
+    """The finder: s0 looks for the match by name and is taken to its start 300 m away; s1, 500 m off, is asked and joins with the real key;
+    s0 begins, both play, and s1 goes back to where he was."""
+    until(lambda: all('JOBS server policy' in log(s) for s in (0, 1)), 40, 2)
+    mark = len(log(0)); ds(0, 'cmd', 'puppet.job', 'publish', 'online')
+    live.require('find_published', bool(until(lambda: re.search(r'^JOB published ', log(0)[mark:], re.M), 20)))
+    goto(0, 300, 0, 40); goto(1, -500, 0, 60); time.sleep(12); m = [len(log(s)) for s in (0, 1)]
+    ds(0, 'pad', 'tap F11', 'wait 1500'); time.sleep(3); report['find_open'] = state(0); live.pictures('find')
+    check('finder_opens_with_the_job', 'open' in report['find_open'] and 'Smoke online match' in report['find_open'])
+    ds(0, 'cmd', 'puppet.job', 'find', 'type', 'online'); ds(0, 'cmd', 'puppet.job', 'find', 'key', 'enter')
+    live.require('find_loaded', bool(until(lambda: re.search(r'^JOB loaded ', log(0)[m[0]:], re.M), 15)))
+    report['find_hint'] = state(0); check('told_to_go', 'Go to the start' in report['find_hint'])
+    asked = until(lambda: 'wants to play' in state(1), 40, 3); report['find_asked'] = state(1); check('other_is_asked_by_name', bool(asked) and 'Host Sam wants to play' in report['find_asked']); live.pictures('asked')
+    ds(1, 'cmd', 'puppet.job', 'find', 'press'); ds(0, 'pad', 'tap F11', 'wait 1000')   # the real key reaches only the game in front
+    live.require('both_at_the_start', both(r'^JOB state loaded -> ready', 60, m)); until(lambda: '2 players here' in state(0), 30, 3)
+    report['moved'] = [re.findall(r'^FINDER .*$', log(s)[m[s]:], re.M)[-6:] for s in (0, 1)]; report['find_ready'] = state(0)
+    check('sees_both_there', '2 players here' in report['find_ready']); live.pictures('ready')
+    ds(0, 'pad', 'tap F11', 'wait 1000'); live.require('find_running', both(r'^JOB state held -> running', 30, m))
+    goto(0, 40, 0); check('find_finished', bool(both(r'^JOB state running -> finished', 110, m))); time.sleep(3)
+    ds(1, 'cmd', 'puppet.job', 'find', 'press'); time.sleep(1); report['find_after'] = state(1); check('offers_the_way_back', 'Go back' in report['find_after'])
+    ds(1, 'cmd', 'puppet.job', 'find', 'key', 'enter'); check('went_back', bool(until(lambda: re.search(r'^FINDER back to where he was', log(1)[m[1]:], re.M), 10))); time.sleep(10); live.pictures('back')
+    report['finder_lines'] = [re.findall(r'^FINDER (?!state).*$', log(s)[m[s]:], re.M)[-12:] for s in (0, 1)]
+
+
 def teams():
     """Three players, two sides: two of them are mates."""
     m = begin('teams', 'race')
@@ -202,10 +234,10 @@ def teams():
 
 
 try:
-    live.setup(configure, ('--policy-set', 'hostile=on') if 'online' in PARTS else (), before_launch=write_jobs)
+    live.setup(configure, (*(('--policy-set', 'hostile=on') if 'online' in PARTS or 'find' in PARTS else ()), *(('--policy-set', 'open_play=on') if 'find' in PARTS else ())), before_launch=write_jobs)
     for slot in ALL: ds(slot, 'cmd', 'puppet.ride', 'on')
     time.sleep(3)
-    for part in PARTS: dict(match=match, delivery=delivery, online=online, teams=teams)[part]()
+    for part in PARTS: dict(match=match, delivery=delivery, online=online, teams=teams, find=find)[part]()
     check('alive', live.alive())
 except (Exception, SystemExit, KeyboardInterrupt):
     live.ok = False

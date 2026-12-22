@@ -66,6 +66,7 @@ struct Session {
     // Joiner cargo (docs/design/joiner-cargo.md): the id of the host save this start loads as taken ("" when the save is the player's own, playthroughs.h hostGeneration); the mod's hello says it.
     std::string hostGeneration;
     std::string jobToken;
+    bool mainServer=false; // the project's own server (publiclist.h mainServer): a job published there has a link anyone can open
     std::string openJob;   // a job link: the finder opens on it in the game
     bool openPlay=false,openPublish=false;   // the server's rule open_play: jobs and the job finder for everyone who joins; openPublish: and the Strandbox, as everyone may publish there
     bool playJobs=false; // queue opt-in; read/run token, never publishing permission

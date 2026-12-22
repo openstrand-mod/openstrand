@@ -12,6 +12,7 @@
 #include <vector>
 namespace mod::finder {
 constexpr uint64_t AskMs=45000,HelloMs=15000,SayMs=6000;   // how long an ask is offered, the first hint shown, a line said
+inline std::string linkOf(const std::string& id){return "https://openstrand-mod.github.io/openstrand/join/#job="+id;}   // as the launcher's jobLinkOf
 constexpr double GoMetres=60;                              // farther from the start than this the key takes him there
 // The job loaded in this game, as the key needs it.
 struct Run { enum class Is : uint8_t { None,Loaded,Ready,Starting,Running,Over } is=Is::None;std::string name,why;double metres=0;unsigned here=0,coming=0,min=1;bool reachable=true; };   // why: he cannot go there now

@@ -2153,8 +2153,8 @@ stageset-test: build/stageset-test
 	./build/stageset-test
 .PHONY: stageset-test
 # The editor's screens as pictures, without the game: build/overlay-shot SCREEN BACKGROUND.ppm OUT.ppm FONTS/
-build/overlay-shot: cards.cpp cards.h overlay_shot.cpp overlay_shot.h overlay_ui.cpp overlay_ui.h overlay.cpp overlay.h creator.cpp creator.h icons.h flyedit.cpp jobeditor.cpp scenejob.cpp scene.cpp commands.cpp jobaction.cpp jobs.cpp route.cpp | build
-	$(CXX) $(FLAGS) -DOVERLAY_SHOT -w overlay_shot.cpp cards.cpp overlay_ui.cpp overlay.cpp creator.cpp flyedit.cpp jobeditor.cpp scenejob.cpp scene.cpp commands.cpp jobaction.cpp jobs.cpp route.cpp ../vendor/monocypher/monocypher.c ../vendor/monocypher/monocypher-ed25519.c ../vendor/imgui/imgui.cpp ../vendor/imgui/imgui_draw.cpp ../vendor/imgui/imgui_tables.cpp ../vendor/imgui/imgui_widgets.cpp -o $@
+build/overlay-shot: cards.cpp cards.h finder.cpp finder.h overlay_shot.cpp overlay_shot.h overlay_ui.cpp overlay_ui.h overlay.cpp overlay.h creator.cpp creator.h icons.h flyedit.cpp jobeditor.cpp scenejob.cpp scene.cpp commands.cpp jobaction.cpp jobs.cpp route.cpp | build
+	$(CXX) $(FLAGS) -DOVERLAY_SHOT -w overlay_shot.cpp cards.cpp finder.cpp jobclient.cpp jobrunner.cpp hostile.cpp hostiledmg.cpp overlay_ui.cpp overlay.cpp creator.cpp flyedit.cpp jobeditor.cpp scenejob.cpp scene.cpp commands.cpp jobaction.cpp jobs.cpp route.cpp ../vendor/monocypher/monocypher.c ../vendor/monocypher/monocypher-ed25519.c ../vendor/imgui/imgui.cpp ../vendor/imgui/imgui_draw.cpp ../vendor/imgui/imgui_tables.cpp ../vendor/imgui/imgui_widgets.cpp -o $@
 test: stageset-test
 build/finder-test: finder_test.cpp finder.cpp finder.h overlay.h jobclient.cpp jobs.cpp route.cpp | build
 	$(CXX) $(FLAGS) finder_test.cpp finder.cpp jobclient.cpp jobs.cpp route.cpp jobrunner.cpp jobaction.cpp hostile.cpp hostiledmg.cpp commands.cpp ../vendor/monocypher/monocypher.c ../vendor/monocypher/monocypher-ed25519.c -o $@
