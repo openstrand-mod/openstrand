@@ -37,7 +37,7 @@ struct Pen {
         constexpr int Arc=8,N=4*(Arc+1),Rings=6;const float wide=(r>=12?32.f:15.f)*k,in=std::min({r*k,w/2,h/2});y+=2*k;const ImVec2 white=ImGui::GetFontTexUvWhitePixel();
         d->PrimReserve(N*(Rings-1)*6,N*Rings);const auto first=ImDrawIdx(d->_VtxCurrentIdx);
         const ImVec2 mid[4]={{x+w-in,y+in},{x+w-in,y+h-in},{x+in,y+h-in},{x+in,y+in}};
-        for(int g=0;g<Rings;++g){const float s=float(g)/(Rings-1),o=wide*s*s*.35f+wide*s*.65f,left=(1-s)*(1-s);const ImU32 col=fade(c,std::min(1.f,a*.36f*left));
+        for(int g=0;g<Rings;++g){const float s=float(g)/(Rings-1),o=g?wide*s*s*.35f+wide*s*.65f:-2*k,left=(1-s)*(1-s);const ImU32 col=fade(c,std::min(1.f,a*.36f*left));
             for(int q=0;q<4;++q)for(int i=0;i<=Arc;++i){const float an=(float(q)-1+float(i)/Arc)*1.5707963f;d->PrimWriteVtx({mid[q].x+std::cos(an)*(in+o-1),mid[q].y+std::sin(an)*(in+o-1)},white,col);}}
         for(int g=0;g+1<Rings;++g)for(int i=0;i<N;++i){const int j=(i+1)%N,A=g*N;for(int v:{A+i,A+j,A+N+j,A+i,A+N+j,A+N+i})d->PrimWriteIdx(ImDrawIdx(first+v));}}
     // A rounded box that goes from one colour to another downwards.
