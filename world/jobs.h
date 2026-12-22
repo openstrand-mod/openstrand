@@ -31,6 +31,7 @@ constexpr size_t JobEventsMax=4096,JobEventBatchMax=64,JobTrackMax=8192,JobActiv
 // boards together (the oldest row goes first), JobLikesMax likers a job, and the documents' bytes (canonical text and
 // signature of every version) JobDocumentBytesMax on the server and JobAuthorBytesMax for one author.
 constexpr size_t JobMatchesMax=100,JobMatchRows=4000,JobMatchPlayers=32;   // JobMatchRows: players of all matches kept together
+constexpr int64_t WeekJob=10,WeekWin=15,WeekBest=25,WeekMade=2,WeekMadeMost=40,WeekWinsADay=10;   // points: a job done (each once a day), a match won, a best run set and held, somebody else's run of a job he made
 constexpr size_t JobEventsKept=128,JobConvoyMax=32,JobBoardRowsMax=5000,JobLikesMax=500;
 constexpr size_t JobTrackBytes=30*1024,JobDocumentBytesMax=32u*1024*1024,JobAuthorBytesMax=2u*1024*1024;
 constexpr int64_t JobRunMaxMs=12*3600*1000,JobPublishEveryMs=60000,JobEventEveryMs=1000;
@@ -104,7 +105,9 @@ private:
     struct Ask {std::string name;uint32_t digest=0;uint8_t mode=0;int64_t at=0;};std::map<uint64_t,Ask> asks_;std::map<std::string,int64_t> eventAt_;int64_t eventUntil_=0,eventNext_=0;
     // The job of the day (UTC), the same for everyone and after a restart: which one is worked out from the day, its board from the runs since it began.
     json::Value today(const Policy&,int64_t seconds) const;
-    json::Value listingLocked(const Policy&,const std::string&,bool) const;
+    // The porters of the week (from Monday, UTC), worked out each time from the runs, matches and boards kept anyway. account: whose own row goes with it.
+    json::Value week(const Policy&,const std::string& account,int64_t seconds) const;
+    json::Value listingLocked(const Policy&,const std::string&,bool,const std::string& account={}) const;
     json::Value runView(const Run&,bool privateData=false) const;
     void prune(int64_t now);
     void purge(const std::string& job);                 // a removed entry gone with its runs and boards

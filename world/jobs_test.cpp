@@ -384,6 +384,17 @@ static void jobOfTheDay(){
     s.policy("job_board=off");CHECK(today().get("board").items().empty()&&today().get("players").integer()==2);
     CHECK(s.call("POST","job-remove",object({{"id",Value(id)}}),a).status==200&&today().get("id").string()!=id);s.policy("open_play=off");CHECK(today().isNull());
 }
+// The porters of the week: a job done counts once a day, a best run only when somebody was beaten, the maker gets something of the others' runs; his own row goes to who asks.
+static void weekOfPorters(){
+    Server s;s.policy("open_play=on");auto a=s.token("ann"),b=s.token("bob");auto pub=s.publish(document(),a),doc=s.fetch(pub);const auto fast=track(doc),slow=track(doc,4);
+    const auto week=[&](const std::string& tok){auto r=s.call("GET","jobs",Value(),tok);CHECK(r.status==200);return json::parse(r.body).get("week");};
+    CHECK(week("").get("rows").items().empty()&&week("").get("left").integer()>0&&week("").get("left").integer()<=7*86400&&week(a).get("me").isNull());
+    auto run=s.start(pub,a);s.now+=slow.last;CHECK(s.end(run,a,slow.text,slow.ms).status==200);auto w=week(a);CHECK(w.get("rows").items().size()==1&&w.get("me").get("points").integer()==WeekJob);      // alone on the board, and his own job
+    run=s.start(pub,b);s.now+=fast.last;CHECK(s.end(run,b,fast.text,fast.ms).status==200);run=s.start(pub,b);s.now+=fast.last;CHECK(s.end(run,b,fast.text,fast.ms).status==200);
+    w=week(b);CHECK(w.get("players").integer()==2&&w.get("rows").items()[0].get("points").integer()==WeekJob+WeekBest&&w.get("me").get("place").integer()==1&&w.get("me").get("jobs").integer()==1&&w.get("me").get("best").integer()==1);
+    CHECK(w.get("rows").items()[1].get("points").integer()==WeekJob+WeekMade&&week(a).get("me").get("place").integer()==2);
+    CHECK(s.call("POST","job-remove",object({{"id",pub.get("id")}}),a).status==200&&week(a).get("rows").items().empty());s.policy("open_play=off");CHECK(week(a).isNull());
+}
 // A convoy member's track against the relay over all of it (review: only its first second was compared).
 static void convoyRelay(){
     Server s("public");s.policy("jobs=everyone");auto k=id::makeKeys();const auto who=id::account(k.pub);auto tok=s.token(who,true,&k);
@@ -618,7 +629,7 @@ static void serverEvents(){
 int main(){
     serverEvents();underWay();
     ladders();
-    for(auto part:{publishAndRead,trials,buildRooms,bestRun,jobOfTheDay,tokensAndPolicy,dashboardEditor,runsAndReferee,relayReferee,delayedFinish,freeRoundedStart,limitsAndVersions,
+    for(auto part:{publishAndRead,trials,buildRooms,bestRun,jobOfTheDay,weekOfPorters,tokensAndPolicy,dashboardEditor,runsAndReferee,relayReferee,delayedFinish,freeRoundedStart,limitsAndVersions,
                    storageBounds,namesAndConvoys,convoyClaims,convoyRelay,activeRuns,removalAndRoom,documentBytes,storyRuns,hostileRuns,hostileScores})
         try{part();}catch(const std::exception& e){std::fprintf(stderr,"jobs oracle: exception %s\n",e.what());++failures;}
     if(failures)std::fprintf(stderr,"jobs oracle: %u failures\n",failures);else std::puts("jobs: storage, versions, tokens, policy, runs, clocks, relay, boards, limits and persistence passed");return failures?1:0;}

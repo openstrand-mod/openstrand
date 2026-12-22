@@ -246,7 +246,32 @@ Value Jobs::today(const Policy& p,int64_t seconds) const {
     auto out=Value::object(),board=Value::array();out.set("id",pick->id);out.set("left",std::max<int64_t>(0,(day+1)*86400-seconds));out.set("players",int64_t(l.size()));
     if(p.jobBoard=="on")for(const auto& r:l){if(board.items().size()>=3)break;auto v=Value::object();v.set("name",r.name);v.set(points?"points":"ms",r.score);board.push(v);}
     out.set("board",board);return out;}
-Value Jobs::listingLocked(const Policy& p,const std::string& query,bool geometry) const {
+Value Jobs::week(const Policy& p,const std::string& account,int64_t seconds) const {
+    const int64_t day=seconds/86400,monday=(day+3)/7*7-3,from=monday*86400*1000;                     // 1970 began on a Thursday
+    struct Row { std::string name;int64_t jobs=0,wins=0,best=0,made=0,when=0;int64_t points() const {return jobs*WeekJob+wins*WeekWin+best*WeekBest+made;} };std::map<std::string,Row> rows;
+    auto of=[&](const std::string& who,const std::string& name,int64_t when)->Row&{auto& r=rows[who];if(when>=r.when){r.when=when;r.name=name;}return r;};
+    std::set<std::tuple<std::string,std::string,int64_t>> done;std::map<std::string,std::set<std::string>> guests;
+    for(const auto& [id,r]:runs_){if(r.when<from||!r.done||r.outcome!="finished"||r.verdict=="refused"||r.verdict.empty()||!ranked(p,r))continue;
+        const auto e=entries_.find(r.job);if(e==entries_.end()||e->second.removed)continue;
+        if(done.insert({r.account,r.job,r.when/86400000}).second)++of(r.account,r.name,r.when).jobs;
+        if(e->second.account!=r.account&&guests[r.job].insert(r.account).second){auto& m=rows[e->second.account];if(m.name.empty())m.name=e->second.name;m.made+=WeekMade;}}
+    for(const auto& [job,who]:guests)if(const int64_t over=int64_t(who.size())*WeekMade-WeekMadeMost;over>0)rows[entries_.at(job).account].made-=over;   // one job cannot carry its maker all week
+    std::map<std::pair<std::string,int64_t>,int64_t> wins;
+    for(const auto& [k,all]:matches_){const auto e=entries_.find(k.substr(0,k.find(':')));if(e==entries_.end()||e->second.removed)continue;const auto rule=pointsRule(e->second.versions.back().doc.value);const bool sides=!rule.isNull()&&rule.get("teams").integer()>1;
+        for(const auto& m:all){if(m.when<from)continue;std::map<std::string,int64_t> sum;auto side=[&](const Player& x){return sides?std::to_string(x.side):x.account;};
+            for(const auto& x:m.players)if(p.preset!="public"||x.verified)sum[side(x)]+=x.points;
+            int64_t top=0,first=0;for(const auto& x:sum)top=std::max(top,x.second);for(const auto& x:sum)first+=x.second==top;if(sum.size()<2||top<=0||first!=1)continue;
+            for(const auto& x:m.players)if((p.preset!="public"||x.verified)&&sum[side(x)]==top&&++wins[{x.account,m.when/86400000}]<=WeekWinsADay)++of(x.account,x.name,m.when).wins;}}
+    for(const auto& [k,b]:boards_){const auto e=entries_.find(k.substr(0,k.find(':')));if(e==entries_.end()||e->second.removed||k!=key(e->first,e->second.versions.back().doc.digest))continue;
+        std::map<std::string,std::pair<const Run*,size_t>> best;for(const auto& r:b)if(ranked(p,r)){auto& x=best[r.mode];if(!x.first)x.first=&r;++x.second;}
+        for(const auto& [mode,x]:best)if(x.second>1&&x.first->when>=from)++of(x.first->account,x.first->name,x.first->when).best;}                                                // alone on a board nobody was beaten
+    std::vector<std::pair<std::string,Row>> l(rows.begin(),rows.end());l.erase(std::remove_if(l.begin(),l.end(),[](const auto& x){return x.second.points()<=0;}),l.end());
+    std::sort(l.begin(),l.end(),[](const auto& a,const auto& b){return a.second.points()!=b.second.points()?a.second.points()>b.second.points():a.second.when!=b.second.when?a.second.when<b.second.when:a.first<b.first;});
+    auto view=[&](size_t i){const auto& r=l[i].second;auto v=Value::object();v.set("place",int64_t(i+1));v.set("name",r.name);v.set("points",r.points());v.set("jobs",r.jobs);v.set("wins",r.wins);v.set("best",r.best);v.set("made",r.made);return v;};
+    auto out=Value::object(),list=Value::array();out.set("left",(monday+7)*86400-seconds);out.set("players",int64_t(l.size()));
+    for(size_t i=0;i<l.size();++i){if(i<10)list.push(view(i));if(!account.empty()&&l[i].first==account)out.set("me",view(i));}
+    out.set("rows",list);return out;}
+Value Jobs::listingLocked(const Policy& p,const std::string& query,bool geometry,const std::string& account) const {
     auto q=queryFields(query);for(const auto& f:q)if(f.first!="sort"&&f.first!="x"&&f.first!="z"&&f.first!="mode"&&f.first!="search")fail(400,"unknown list query field");
     const std::string sort=q.count("sort")?q["sort"]:"new",mode=q["mode"],search=q["search"];
     if(sort!="new"&&sort!="runs"&&sort!="likes"&&sort!="near")fail(400,"unknown jobs sort");
@@ -272,7 +297,7 @@ Value Jobs::listingLocked(const Policy& p,const std::string& query,bool geometry
         list.push(row);}
     out.set("jobs",list);
     if(auto builds=rooms_.listing(int64_t(std::time(nullptr))*1000);!builds.items().empty())out.set("builds",builds);
-    if(p.openPlay=="on"){if(auto t=today(p,int64_t(std::time(nullptr)));t.isObject())out.set("today",t);
+    if(p.openPlay=="on"){if(auto t=today(p,int64_t(std::time(nullptr)));t.isObject())out.set("today",t);if(p.jobBoard=="on")out.set("week",week(p,account,int64_t(std::time(nullptr))));
         auto asking=Value::array();const int64_t now=int64_t(std::time(nullptr));
         // The drafts tried with others: their own list, so that a game that does not know them never offers one.
         auto trials=Value::array();
@@ -357,7 +382,7 @@ Reply Jobs::api(World& w,const std::string& method,const std::string& call,const
         if(method!=(read?"GET":"POST"))return error(404,"not found");
         Value in=Value::object();auto q=queryFields(query);
         if(!read){if(body.size()>1024*1024)fail(400,"job body too large");in=json::parseBody(body,JobBodyValues);}
-        if(call=="jobs"){std::lock_guard<std::mutex> g(lock_);return ok(listingLocked(p,query,false));}
+        if(call=="jobs"){const auto who=!signer.empty()?signer:token.empty()?std::string():w.jobAccount(token,false,now/1000);std::lock_guard<std::mutex> g(lock_);return ok(listingLocked(p,query,false,who));}
         if(call=="job-token"){
             fields(in,{"player","publish"});const auto account=str(in,"player");
             if(in.has("publish")&&in.get("publish").kind()!=Value::Bool)fail(400,"publish is boolean");

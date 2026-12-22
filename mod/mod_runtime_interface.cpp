@@ -193,7 +193,7 @@ namespace mod_runtime {
             if(tag.rfind("publish-sb:",0)==0||tag=="edit-fetch"){strandboxAnswer(tag,ans);continue;}
             if(ans.status!=200){note(("JOB server "+tag+": "+(ans.status?std::to_string(ans.status)+" "+mod::jobclient::errorOf(ans.body):std::string("no answer"))+"\n").c_str());
                 if(tag!="policy"&&tag!="finder")jobSay("The server said no ("+tag+"): "+(ans.status?mod::jobclient::errorOf(ans.body):std::string("no answer"))+".");continue;}
-            if(tag=="finder"){alongOpen=mod::jobclient::buildingOf(ans.body);if(finder){finder->building(alongOpen);finder->jobs(mod::jobclient::listOf(ans.body));finder->asking(mod::jobclient::askingOf(ans.body),now);}continue;}
+            if(tag=="finder"){alongOpen=mod::jobclient::buildingOf(ans.body);if(finder){finder->building(alongOpen);finder->week(mod::jobclient::weekOf(ans.body));finder->jobs(mod::jobclient::listOf(ans.body));finder->asking(mod::jobclient::askingOf(ans.body),now);}continue;}
             if(tag=="policy"||tag=="list"){
                 if(auto p=mod::jobclient::policyOf(ans.body)){jobPolicy=p;jobPolicyAt=now;
                     note(("JOBS server policy: publish "+p->jobs+", actions up to "+mod::jobs::tierName(p->actions)+", saves "+(p->saves?"on":"off")+", fallback "+(p->fallback?"on":"off")+"\n").c_str());

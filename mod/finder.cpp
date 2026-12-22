@@ -10,7 +10,7 @@ namespace mod::finder {
 namespace {
 constexpr uint32_t Ice=0xffffe08b,Amber=0xff5ccfff,Coral=0xff787aff,Green=0xff9ae98c,Violet=0xffff9cc4,Grey=0xffc6baa9;   // 0xAABBGGRR
 constexpr size_t CardsMost=200;
-enum Shelf : size_t { Now=0,Matches,Deliveries,Fights,All,Shelves };
+enum Shelf : size_t { Now=0,Matches,Deliveries,Fights,All,Porters,Shelves };
 bool has(const std::vector<std::string>& v,const char* x){return std::find(v.begin(),v.end(),x)!=v.end();}
 bool fight(const jobclient::Listed& j){return j.tier=="boss"||j.tier=="enemies"||!j.traps.empty();}
 int64_t liked(const jobclient::Listed& j){return j.runs+3*j.likes;}
@@ -67,6 +67,7 @@ std::vector<Finder::Item> Finder::items(const Run& run,uint64_t now) const {
         if(run.is!=Run::Is::None&&run.is!=Run::Is::Over)v.push_back({Item::Is::Leave,nullptr,nullptr,0,nullptr});
         if(canGoBack_&&run.is!=Run::Is::Running&&run.is!=Run::Is::Starting)v.push_back({Item::Is::GoBack,nullptr,nullptr,0,nullptr});
         return v;}
+    if(q.empty()&&shelf_==Porters){if(week_)for(auto& p:week_->rows){Item i;i.is=Item::Is::Porter;i.porter=&p;v.push_back(i);}return v;}
     for(auto& j:jobs_){
         if(j.trial)continue;   // a draft: only under Right now, while its maker asks
         if(!q.empty()){if(lower(j.name+" "+j.text+" "+j.author).find(q)==std::string::npos)continue;}
@@ -108,6 +109,7 @@ Act Finder::key(Key k,const Run& run,uint64_t now){
     case Key::Down:if(card_+Columns<n)card_+=Columns;else if(n&&card_/Columns<(n-1)/Columns)card_=n-1;break;
     case Key::Enter:{
         if(!n)break;const auto& i=v[card_];
+        if(i.is==Item::Is::Porter){shelf_=All;card_=0;break;}
         if(i.is==Item::Is::Leave){a.line="unload";shown_=false;break;}
         if(i.is==Item::Is::GoBack){a.back=true;shown_=false;break;}
         if(i.is==Item::Is::Build){a.build=i.job->id;shown_=false;break;}
@@ -164,9 +166,14 @@ overlay::Catalogue Finder::catalogue(const Run& run,unsigned region,uint64_t now
     overlay::Catalogue c;c.open=shown_;c.title="Find something to play";c.search=search_;c.shelf=shelf_;
     size_t matches=0,deliveries=0,fights=0,all=0;for(auto& j:jobs_){if(j.trial)continue;++all;matches+=j.match;fights+=fight(j);deliveries+=!j.match&&!fight(j);}
     const auto v=items(run,now);
-    {auto copy=*this;copy.search_.clear();copy.shelf_=Now;c.shelves={{"Right now",icons::Hands,Green,copy.items(run,now).size()},{"Matches",icons::Capture,Amber,matches},{"Deliveries and races",icons::Delivery,Ice,deliveries},{"Fights",icons::Skull,Coral,fights},{"Everything",icons::Route,Violet,all}};}
+    {auto copy=*this;copy.search_.clear();copy.shelf_=Now;c.shelves={{"Right now",icons::Hands,Green,copy.items(run,now).size()},{"Matches",icons::Capture,Amber,matches},{"Deliveries and races",icons::Delivery,Ice,deliveries},{"Fights",icons::Skull,Coral,fights},{"Everything",icons::Route,Violet,all},{"Porters of the week",icons::Trophy,Amber,week_?week_->rows.size():0}};}
     for(auto& i:v){
         overlay::Card k;
+        if(i.is==Item::Is::Porter){const auto& r=*i.porter;constexpr uint32_t Medal[]={0xff5cc8f5,0xffd9d2c8,0xff6fa0d8};const auto h=(week_->left+1800)/3600;
+            k.name=std::to_string(r.place)+".  "+(r.name.empty()?std::string("A player"):r.name);k.tag=r.mine?"You":"";k.icon=r.place<=3?icons::Trophy:icons::Person;k.tint=r.place>=1&&r.place<=3?Medal[r.place-1]:Grey;k.text=count(r.points,"point","points");
+            for(auto& [n,one,more]:{std::tuple{r.jobs,"job done","jobs done"},{r.wins,"match won","matches won"},{r.best,"best run held","best runs held"}})if(n)k.facts+=(k.facts.empty()?"":"|")+count(n,one,more);
+            if(r.made)k.facts+=(k.facts.empty()?"":"|")+std::string("Others played their jobs");
+            k.about="This week, "+(h>48?std::to_string(h/24)+" days":count(std::max<int64_t>(1,h),"hour","hours"))+" left. A job done: 10 points, a match won: 15, a best run that beats somebody: 25, others playing a job you made: 2 each.";k.verb="Find a job";c.cards.push_back(k);continue;}
         if(i.is==Item::Is::Leave){k.name="Leave "+run.name;k.text="Give it up. You can start it again later.";k.icon=icons::Route;k.tint=Grey;k.verb="Leave";c.cards.push_back(k);continue;}
         if(i.is==Item::Is::GoBack){k.name="Go back";k.text="Back to where you were before you went to the start.";k.icon=icons::Route;k.tint=Ice;k.verb="Go back";c.cards.push_back(k);continue;}
         if(i.is==Item::Is::Again){k.name="Play again";k.text=i.job->name+": everyone who is still here is asked too.";k.icon=icons::Turn;k.tint=Green;k.verb="Again";c.cards.push_back(k);continue;}
@@ -190,7 +197,7 @@ overlay::Catalogue Finder::catalogue(const Run& run,unsigned region,uint64_t now
         if(const auto m=plans_.find(j.id);m!=plans_.end())k.plan=m->second;
         k.verb=i.want?"Join":"Play";c.cards.push_back(k);}
     c.card=v.empty()?0:std::min(card_,v.size()-1);
-    if(c.cards.empty())c.nothing=!search_.empty()?"Nothing here is called that.":shelf_==Now?"Nobody is looking for players right now. Pick something and others are asked to join you.":jobs_.empty()?build_.empty()?std::string("There is nothing on this server yet."):"There is nothing on this server yet. Close this and press "+build_+" to build the first one.":"Nothing of this kind yet.";
+    if(c.cards.empty())c.nothing=!search_.empty()?"Nothing here is called that.":shelf_==Porters?std::string(week_?"Nobody has points yet this week. Finish a job, win a match or set a best run.":"This server keeps no ranking."):shelf_==Now?"Nobody is looking for players right now. Pick something and others are asked to join you.":jobs_.empty()?build_.empty()?std::string("There is nothing on this server yet."):"There is nothing on this server yet. Close this and press "+build_+" to build the first one.":"Nothing of this kind yet.";
     if(now<sayUntil_)c.nothing=say_;
     return c;}
 overlay::Hint Finder::hint(const Run& run,uint64_t now) const {

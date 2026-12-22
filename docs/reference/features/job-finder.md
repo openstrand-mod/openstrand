@@ -19,6 +19,9 @@ always does the next thing; a line at the top of the screen says what:
 
 The **job of the day** stands first and under **Right now**, with the best of today and how long it lasts. When nobody looks for players F11 opens on it.
 
+The last shelf, **Porters of the week**, has the ten players with the most points since Monday and your own place: a job done is 10 points (each job once a day), a match won 15, a best run
+that beats somebody 25, and every other player who does a job you made 2.
+
 In the list: the arrow keys choose, **PgUp**/**PgDn** change the shelf (**Right now**, **Matches**, **Deliveries and races**, **Fights**, **Everything**), typing
 searches, **Enter** plays, **Esc** closes. A controller works too. Afterwards **Right now** offers **Go back** to where you were before.
 

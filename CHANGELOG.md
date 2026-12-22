@@ -15,6 +15,7 @@ In no download yet. Checked with game-free tests; seen live only where an entry 
   is the one the others race. Needs a server of this version.
 - **You see a job before you play it.** At the start of a job you have not played yet the camera flies along it once, past its checkpoints to the end and back. Any key ends it.
 - **The job of the day.** Where players find each other, F11 has one job that is everyone's for the day, with who did it best today.
+- **Porters of the week.** F11 has a ranking that begins anew every Monday: points for jobs done, matches won, best runs held and for jobs of yours that others play. Needs a server of this version.
 - **A race starts with three, two, one,** and the checkpoint after the next one is shown too, with an arrow to it.
 - **A run has its own card.** Clock, best time, what to do next and how far, your place and the checkpoints at the top of the screen, instead of a caption over the game's gauges.
 - **I have played this before.** Five switches for players who know the game, each off until you want it, in every mode and alone: no camera swing when BTs are near, the pages after a

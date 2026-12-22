@@ -923,6 +923,10 @@ Calls (under the secret prefix; bodies checked whole, an unknown field is 400):
   likes and the best three; `policy` has `jobs`, `job_actions`, `job_saves`, `job_fallback`, `job_board`, `hostile`, `hostile_damage`, `hostile_hit_cap` and `hostile_budget` (an older server has none of the last three: `stamina`).
 - **`today` in `jobs`** (rule `open_play`): the job of the day (UTC): `id`, `left` seconds, `players` who did it since it began, and `board`, its three best of today (`name` and `ms`, or `points` for a match).
   Which one it is follows from the day and the jobs' ids, so it is the same for everyone and after a restart; one published today waits until tomorrow.
+- **`week` in `jobs`** (rules `open_play` and `job_board`): the porters of the week, from Monday 00:00 UTC: `left` seconds, `players` with points, `rows` the ten best (`place`, `name`, `points`, `jobs`, `wins`,
+  `best`, `made`), and `me` the same for whose job token or signature asks. Worked out each time from the runs, matches and boards that are kept anyway, so nothing new is stored: a job
+  done is 10 points, once a day each; a match won 15, at most ten a day; a best run set this week that beats somebody 25; each other player who did a job is 2 for its maker, at most 40 a job.
+  Removed jobs count for nothing, and a public server counts only what its boards show.
 - **`running` and `trials` in `jobs`** (rule `open_play`): `running` has the runs under way that take others (`team`, `digest`, `name`, `mode`, `since` seconds, `players`), told by
   their members' JobJoin with the state running and gone 25 s after the last; `trials` the drafts tried with others.
 - **`job`:** `job` is the canonical document, `paste` its `DSJ1-` string.

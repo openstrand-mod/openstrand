@@ -44,6 +44,7 @@ What you see on the way:
 - **The card at the top:** your time and the best one, what to do next and how far, your place in a race, the checkpoints.
 - **The best run** runs beside you as a light with its player's name. At each checkpoint you hear how far ahead or behind you are. Beat it, and yours is the one the others see.
 - **The job of the day** stands first in the list: one job for everyone, with who did it best today.
+- **Porters of the week** is the last shelf: the ten with the most points since Monday, and your own place.
 
 ## Turning jobs on
 

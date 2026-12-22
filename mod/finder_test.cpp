@@ -30,6 +30,13 @@ int main(){
      e.hello(t);e.jobs(l);CHECK(e.hint(o,t).sub=="Today: Hill");e.press(o,t);auto k=e.catalogue(o,2,t);CHECK(k.shelf==4&&k.cards.size()==2&&k.cards[0].name=="Hill"&&k.cards[0].tag=="Today"&&k.cards[0].about.find("Nobody has done it yet")!=std::string::npos&&k.cards[0].facts.find("5 h left today")!=std::string::npos&&k.shelves[0].count==1);
      l[0].todayBest="Ann, 1:20.0";l[0].todayPlayers=3;e.jobs(l);k=e.catalogue(o,2,t);CHECK(k.cards[0].about.find("Best so far: Ann, 1:20.0")!=std::string::npos&&k.cards[0].facts.find("3 players today")!=std::string::npos);
      e.close();e.asking({{9,"Bea","race",0xa,1}},t);e.press(o,t);}
+    // The porters of the week: the ten best and he himself, wherever he stands; Enter goes on to the jobs.
+    {std::string body=R"({"week":{"left":180000,"players":14,"rows":[)";for(int i=1;i<=10;++i)body+=std::string(i>1?",":"")+R"({"place":)"+std::to_string(i)+R"(,"name":"P)"+std::to_string(i)+R"(","points":)"+std::to_string(200-i*10)+R"(,"jobs":)"+std::to_string(11-i)+R"(,"wins":1,"best":0,"made":0})";
+     const auto w=mod::jobclient::weekOf(body+R"(],"me":{"place":12,"name":"Me","points":10,"jobs":1}}})");CHECK(w&&w->rows.size()==11&&w->rows.back().mine&&w->rows.back().place==12&&!mod::jobclient::weekOf("{}")&&!mod::jobclient::weekOf("x"));
+     {const auto in=mod::jobclient::weekOf(body+R"(],"me":{"place":3,"name":"P3","points":170}}})");CHECK(in&&in->rows.size()==10&&in->rows[2].mine);}
+     Finder e(7,"F11");Run o;e.jobs({job("aaaaaaaaaaa1","Hill","0000000a00000000",{"race"},false,"message",2)});e.press(o,t);e.key(Key::PageDown,o,t);auto k=e.catalogue(o,2,t);CHECK(k.shelf==5&&k.cards.empty()&&k.nothing.find("no ranking")!=std::string::npos);
+     e.week(w);k=e.catalogue(o,2,t);CHECK(k.cards.size()==11&&k.cards[0].name=="1.  P1"&&k.cards[0].text=="190 points"&&k.cards[0].facts=="10 jobs done|1 match won"&&k.cards[10].tag=="You"&&k.cards[0].about.find("2 days left")!=std::string::npos&&k.shelves[5].count==11);
+     e.key(Key::Enter,o,t);k=e.catalogue(o,2,t);CHECK(e.shown()&&k.shelf==4&&k.cards.size()==1);}
     // When it is over: again (the others are asked by it), a like that is given once, or back.
     {Finder e(7,"F11");e.jobs({job("aaaaaaaaaaa1","Hill","0000000a00000000",{"race","coop"},true,"message",2)});Run o;e.press(o,t);while(e.shown()&&e.catalogue(o,2,t).shelf!=4)e.key(Key::PageDown,o,t);
      CHECK(e.key(Key::Enter,o,t).line=="fetch aaaaaaaaaaa1 race"&&!e.takeGoWhenLoaded());o.is=Run::Is::Running;o.name="Hill";e.saw(o,t);CHECK(!e.hint(o,t).on||e.hint(o,t).text!="What next?");
@@ -68,7 +75,7 @@ int main(){
      if(can){g.press(o,n);for(int i=0;i<5&&g.catalogue(o,2,n).shelf;++i)g.key(Key::PageUp,o,n);while(g.catalogue(o,2,n).cards[g.catalogue(o,2,n).card].name!="Change it")g.key(Key::Right,o,n);const auto a=g.key(Key::Enter,o,n);CHECK(a.build=="aaaaaaaaaaa1"&&a.line.empty()&&!g.shown());}}
     // A draft tried with others: offered only while its maker asks, in no shelf of the jobs, and never liked.
     {Finder g(7,"F11");Run o;auto d=job("tryaaaaaaaa1","Ridge","0000000900000000",{"race","coop"},false,"enemies",0);d.trial=true;g.jobs({job("aaaaaaaaaaa1","Hill","0000000500000000",{"race"},false,"message",0),d});uint64_t n=100000;
-     g.press(o,n);g.key(Key::PageUp,o,n);auto w=g.catalogue(o,2,n);CHECK(w.shelves.back().count==1);for(int k=0;k<5;++k){for(auto& x:g.catalogue(o,2,n).cards)CHECK(x.name!="Ridge");g.key(Key::PageDown,o,n);}g.close();
+     g.press(o,n);g.key(Key::PageUp,o,n);auto w=g.catalogue(o,2,n);CHECK(w.shelves[4].count==1);for(int k=0;k<5;++k){for(auto& x:g.catalogue(o,2,n).cards)CHECK(x.name!="Ridge");g.key(Key::PageDown,o,n);}g.close();
      g.asking({{9,"Bea","race",9,1,false}},n);auto h=g.hint(o,n);CHECK(h.ask&&h.text=="Bea is building Ridge and wants to try it");CHECK(g.press(o,n).line=="fetch tryaaaaaaaa1 race"&&g.takeGoWhenLoaded());}
     return failures?1:0;
 }

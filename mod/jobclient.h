@@ -37,6 +37,10 @@ std::vector<Asking> askingOf(const std::string& body);
 struct Building { std::string id,name,by;unsigned building=0; };           // a job that players build together now (buildalong.h): whoever wants may build along
 std::vector<Building> buildingOf(const std::string& body);
 std::vector<Listed> listOf(const std::string& body);
+// The porters of the week: the ten best, and this player's own row wherever it is.
+struct Porter { unsigned place=0;std::string name;int64_t points=0,jobs=0,wins=0,best=0,made=0;bool mine=false; };
+struct Week { std::vector<Porter> rows;int64_t left=0,players=0; };   // left: seconds
+std::optional<Week> weekOf(const std::string& body);                  // nothing: a server without it
 struct Got { std::string job,digest,paste;bool mine=false; };             // job: the canonical document as JSON text
 std::optional<Got> jobOf(const std::string& body,std::string* why=nullptr);
 inline bool trialId(const std::string& id){return id.rfind("try",0)==0;}   // a draft tried with others: nobody's published job, so no runs are told, no board, no like
