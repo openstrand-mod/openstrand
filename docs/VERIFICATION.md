@@ -78,6 +78,17 @@ of the two-player link and "group play" for players on one server.
 <a id="story-bosses-in-group-play"></a>
 ### Story bosses in group play (`group_bosses`, on by default in group play since 2026-12-16; 2026-11-21)
 
+**2026-12-22, live, two copies on one PC, Boss Battle replays of the BT Titan (289) and Higgs (290, one phase).**
+
+- Titan: the owner's hit of 10 % reached both games. A visitor's hit of 500 on its asleep copy (life 200,000) was taken from the
+  queue there, relayed, and applied once by the owner's titan with the porter as attacker: 90 to 89.7 % in both games, no hang.
+  Two runs; in the first the smoke's threshold was above the hit's size. Before the queue capture the same hit changed nothing.
+- Titan's tar: the terrain pool read the same in both games (radius 200) throughout, and no hunter request was made in three fights,
+  so the sharing of either is not proven by these runs.
+- Higgs: hits by owner and visitor and his defeat counted in both games in one of three runs. In the other two the visitor's hit
+  was sent and never reached his damage applier. v0.4.4 did the same in one of two runs, so this is older than these changes.
+  A fight with several phases has not been run: no test save starts near Order 65.
+
 **2026-12-16, live, three copies on one PC, Order 16 on the default keys.** The copies began at Order 15 complete
 (`story-25-order15-done`, per-slot saves) with the kit's group config and no `group_bosses`, `group_boss_higgs`,
 `group_boss_cliff`, `host_fights`, `join_fights` or `catch_feed` key written (only `lab_godmode`, which keeps the Sams
@@ -580,6 +591,14 @@ terminal's cargo menu, an item that is not a case yet, two PCs, the Xbox app's c
 
 ### MULE cargo (`share_world_cargo`, `case_ledger`)
 
+**2026-12-22, live, two copies on one PC (`dskit smoke mulesteal`, fast timers).** With a lost-cargo case as bait
+(`MULESTEAL_ITEM=0x3d58915b`, `MULESTEAL_RECIPES=natural`) a camp MULE took it by its own AI in 3 of 3 runs: after 33 s and 161 s
+with no porter near, and after 442 s with one near. Each run then passed every stage: the server's `mule`, the post in both games, the
+other player's take from the post, one record at the end. The mod took the case home in these three (`delivered_by` `home`). In two runs
+with the theft forced by the game's take call the MULE put the case in the post itself, 21 s and 35 s after the start.
+The camp's baggage radar (`0x2ca8850`) counts Locked items (order and lost cargo) and decoy cargo only. The smoke's
+default case, Resins, is neither, so earlier runs in which no MULE took it do not show a fault in the mod.
+
 **2026-12-17, game-free: stolen cases home to the MULE post.** Before this change, live runs of `dskit smoke mulesteal`
 saw the thief's own delivery to its post once in three thefts: one thief kept fighting a porter in sight for 13 minutes,
 one loaded the case onto the camp's truck (the ledger then said `vehicle`), and by the code a camp hand-over left the case
@@ -699,6 +718,12 @@ got in and the vehicle was driven and returned. The later walk past the body's o
 a whole is not a pass. Ladder use stays unverified.
 
 ### Driven vehicles of other players
+
+**2026-12-22, live, truck, two copies on one PC (`dskit smoke vehicles2`, `VEHICLES2_NATIVE_PROMPT=1`), two runs.** The visitor boarded the
+host's driven truck with Use Vehicle and rode about 30 m, then about 55 s of driving. No teleport while riding. Before boarding the follower
+teleported 7 and 6 times (0.5 to 7.6 m, rules `stopped`, `stuck`, `angle` and `far`) as the driver set off. The teleports of 8 to 14 m seen on
+2026-12-21 did not come back and were not reproduced without a game, so their cause is not established. Both runs failed later stages of
+the smoke: a script error, and terrain that stopped the truck before 150 m.
 
 **2026-12-10, live, truck.** Two copies on one PC with `vehicle_drive_apply`, `others_vehicles` and `parked_vehicles`
 enabled. The host drove the garage truck. The guest received 321 drive frames, attached one controller to a native

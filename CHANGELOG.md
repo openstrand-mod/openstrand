@@ -3,6 +3,38 @@
 User-visible changes in each OpenStrand release, newest first. For players and server hosts. Feature-by-feature
 verification status is in [STATUS.md](STATUS.md).
 
+## Unreleased
+
+In no download yet. The group's server has to be updated together with the game. Checked with game-free tests; live where an
+entry says so, on two game copies on one PC.
+
+### New
+
+- **A cleared BT area is cleared for everyone in the shared story.** When one player's catcher fight ends with the area cleared, the
+  others get it too, also a player who arrives within five minutes. Not yet seen live.
+
+### Fixed
+
+- **A player's name shows while their name is still on its way,** comes back some seconds after a pause menu or a load kept it away,
+  and shows over a player seen as another character without a Sam body.
+- **A visitor's hits hurt the BT Titan.** They were taken by the visitor's copy and went nowhere. Each hit now goes through the owner's
+  game once, with the game's own damage. Seen live.
+- **A Higgs fight with several phases carries on in a visitor's game:** his phase follows the owner's, and the last hit ends him for
+  everyone. Not yet seen live; the one-phase replay fight is.
+- **Another player's truck is steered by what its driver did at that moment,** not by newer input on an older position. On a slow link it
+  was up to a metre further off.
+- **A passenger's seat follows the vehicle as it is drawn** when that vehicle is only shown and not simulated in your game.
+
+### Known issues
+
+- No longer listed: "MULEs do not always carry stolen cargo all the way home". With lost cargo as bait a MULE took it by itself and it reached
+  the post in three runs of three. The earlier tests used materials, which a camp's radar does not count.
+- Another player's truck can still jump by some metres on your screen when its driver sets off. None was seen while riding in it.
+- A visitor's hit on Higgs or Cliff is sometimes lost. The cause is being looked for.
+- The titan's own tar wave and his tentacle grabs are each player's own.
+- A player's own Sam was once found without suit, boots and backpack. The cause is unknown; the log now records when it happens
+  (`OWNWEAR`).
+
 ## v0.4.4 (2026-12-22, alpha)
 
 Other players, your own character and anyone riding in a vehicle now move in every frame your game draws instead of about

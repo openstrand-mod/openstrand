@@ -43,11 +43,11 @@ Live checks used two or three copies of the game on one PC; the main paths also 
 
 | Group | Supported | Experimental | In development | Planned | All |
 |---|---:|---:|---:|---:|---:|
-| [New — please test](#new--please-test) | 0 | 39 | 46 | 0 | 85 |
+| [New — please test](#new--please-test) | 0 | 40 | 45 | 0 | 85 |
 | [Working](#working) | 42 | 8 | 0 | 0 | 50 |
 | [In development — not ready for testing](#in-development--not-ready-for-testing) | 0 | 35 | 30 | 18 | 83 |
 | [Legacy (kept, not developed)](#legacy-kept-not-developed) | 1 | 0 | 0 | 0 | 1 |
-| All | 43 | 82 | 76 | 18 | 219 |
+| All | 43 | 83 | 75 | 18 | 219 |
 
 Open work for contributors and testers: [docs/TASKS.md](docs/TASKS.md).
 Grids: [Strandbox entities](docs/status/entities.md), [story](docs/status/story.md).
@@ -83,7 +83,7 @@ Story co-op features built and not yet verified, or verified once and wanting mo
 | <a id="group-enemy-authority"></a>The world's camp MULEs and Demens react to every Sam: each one is run by the game of the Sam it engages, the other games show an asleep copy that follows it (`group_enemy_authority`) | <a id="both-enemies"></a>Both | Experimental | 2026-12-02 | [record](docs/VERIFICATION.md#mules-that-react-to-every-sam-group_enemy_authority) |
 | <a id="group-enemy-puppets"></a>A camp MULE another game runs is frozen and driven in your game, and a camp changes hands as a whole (`group_enemy_puppets`, `group_enemy_camp_gate`, `group_enemy_restrain`, `enemy_separate`) | Both | Experimental | 2026-12-13 | [record](docs/VERIFICATION.md#mule-camp-authority-and-copies) |
 | <a id="host-fights"></a>Fights with visitors: BT catcher fights joined by others (`host_fights`, `join_fights`) | Both | Experimental | 2026-11-23 | [record](docs/VERIFICATION.md#fights-with-visitors) |
-| <a id="group-bosses"></a>Story bosses together: the six Boss Battle bosses, BT and human (`group_bosses`, `group_boss_higgs`, `group_boss_cliff`, `group_boss_mirror`, `group_boss_hits`, `group_boss_hits_lethal`, `group_boss_finish`, `group_boss_scale`) | <a id="story-bosses"></a>Story (side-by-side) | Experimental | 2026-12-17 | [record](docs/VERIFICATION.md#story-bosses-in-group-play) |
+| <a id="group-bosses"></a>Story bosses together: the six Boss Battle bosses, BT and human (`group_bosses`, `group_boss_higgs`, `group_boss_cliff`, `group_boss_mirror`, `group_boss_hits`, `group_boss_hits_lethal`, `group_boss_finish`, `group_boss_scale`) | <a id="story-bosses"></a>Story (side-by-side) | Experimental | 2026-12-22 | [record](docs/VERIFICATION.md#story-bosses-in-group-play) |
 | <a id="group-load"></a>Loading cargo onto another player's vehicle, H (`group_load`; rule `cargo`) | Both | In development | Partly, 2026-11-22 | [record](docs/VERIFICATION.md#cargo-loaded-onto-another-players-vehicle) |
 | <a id="group-signals"></a>Signals: down, caught, calls, vitals (`group_signals`, `group_shout`) | Both | In development | — | [record](docs/VERIFICATION.md#down-caught-calls-shouts-and-vitals-of-the) |
 | <a id="group-carry"></a>Carrying a downed player, H (`group_carry`) | Both | In development | — | [record](docs/VERIFICATION.md#carrying-another-player-in-group-play) |
@@ -108,7 +108,7 @@ Story co-op features built and not yet verified, or verified once and wanting mo
 | <a id="character-looks"></a>Looks on character bodies: suit colour, hood, covered head, skeleton, name tag (`character_looks`) | Both | Experimental | 2026-12-16 | [record](docs/VERIFICATION.md#character-looks) |
 | <a id="others-held"></a>Weapons and tools in other players' hands (`others_held`, `others_held_apply`) | Both | Experimental | 2026-12-10 | [record](docs/VERIFICATION.md#held-item-replication) |
 | <a id="others-gearlooks"></a>Gear looks and the BB light on other players' bodies (`others_gearlooks`, `others_gearlooks_apply`) | Both | Experimental | 2026-12-13 | [record](docs/VERIFICATION.md#gear-looks-and-bb-pod-lighting) |
-| <a id="vehicle-drive"></a>Other players' vehicles driven as real vehicles (`vehicle_drive`, `vehicle_drive_apply`) | Both | Experimental | 2026-12-11 | [record](docs/VERIFICATION.md#driven-vehicles-of-other-players) |
+| <a id="vehicle-drive"></a>Other players' vehicles driven as real vehicles (`vehicle_drive`, `vehicle_drive_apply`) | Both | Experimental | 2026-12-22 | [record](docs/VERIFICATION.md#driven-vehicles-of-other-players) |
 | <a id="player-hud"></a>Far players as HUD markers (`player_hud`) | Both | Experimental | 2026-11-20 | [record](docs/VERIFICATION.md#other-players-beyond-the-bodies-drawn-as-hud) |
 | <a id="spectate"></a>Watching another player (`spectate`) | Both | Experimental | 2026-11-22 | [record](docs/VERIFICATION.md#watching-another-player) |
 | <a id="rider-pose"></a>Seated rider, safe set-down, solid vehicles (`rider_pose`, `vehicle_push`) | Both | In development | — | [record](docs/VERIFICATION.md#a-seated-rider-safe-set-down-and-solid-vehicles) |
@@ -121,7 +121,7 @@ Story co-op features built and not yet verified, or verified once and wanting mo
 | <a id="travel"></a>Travelling to another player (`travel`; rule `travel`) | Both | In development | — | [record](docs/VERIFICATION.md#go-to-another-player-in-group-play) |
 | <a id="group-world-cargo"></a>Lost cargo the game generates in the open world: one item for the whole group (`share_world_cargo`; rules `cargo`, `world_cargo`) | Both | In development | — | [reference](docs/reference/features/group-cargo.md#generated-lost-cargo-share_world_cargo) |
 | <a id="group-map-cargo"></a>Map-placed cargo: first take claims it for the group (`share_world_cargo`, `case_ledger`; rules `cargo`, `world_cargo`) | Both | In development | — | [reference](docs/reference/features/group-cargo.md#map-placed-cargo-share_world_cargo) |
-| <a id="group-mule-cargo"></a>MULE cargo: shared loot rounds and stolen cases (`share_world_cargo`, `case_ledger`; rules `cargo`, `mule_restock_minutes`) | Both | In development | — | [reference](docs/reference/features/group-cargo.md#mule-cargo-share_world_cargo) |
+| <a id="group-mule-cargo"></a>MULE cargo: shared loot rounds and stolen cases (`share_world_cargo`, `case_ledger`; rules `cargo`, `mule_restock_minutes`) | Both | Experimental | 2026-12-22 | [record](docs/VERIFICATION.md#mule-cargo-share_world_cargo-case_ledger) |
 | <a id="group-mule-posts"></a>MULE posts and lockers as shared holders (`share_world_cargo`, `case_ledger`; rules `cargo`, `world_cargo`) | Both | In development | — | [reference](docs/reference/features/group-cargo.md#mule-posts-and-lockers) |
 | <a id="case-absent"></a>A porter who leaves: their cases lie on the ground again (rule `case_absent_seconds`) | Both | In development | — | [record](docs/VERIFICATION.md#cargo-set-down-for-the-others) |
 | <a id="structure-levels"></a>Structure levels shared (world events `level`) | Both | Experimental | 2026-11-20 | [record](docs/VERIFICATION.md#structure-levels-in-group-play) |
