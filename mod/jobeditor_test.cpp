@@ -4,6 +4,7 @@
 // rules digest; boss kinds with no open-world spawner (Higgs, Cliff) are refused, the whale and the titan offered; the
 // spawn rows take every kind of the spawn registry, refused ones named with their reason.
 #include "jobeditor.h"
+#include "scenejob.h"
 #include "jobaction.h"
 #include "commands.h"
 #include <set>
@@ -513,6 +514,16 @@ int main(){
       std::string why;jobeditor::Editor y;assert(y.load(d.document(),&why)&&y.things()==d.things());assert(y.apply("put resins 40 10 0",at(0,0)).ok&&y.draft().stages[0].objectives.back().cases==3);
       assert(go("put truck 10 10 10")&&go("turn 90")&&d.draft().objects.back().vehicle=="truck"&&d.draft().objects.back().yaw==90&&d.valid());{jobeditor::Editor z;assert(z.load(d.document(),&why)&&z.things()==d.things());}
       assert(go("sel finish")&&go("del")&&!d.draft().finish&&d.valid()&&d.draft().stages[0].objectives.size()==1);}
+     // An enemy comes when someone enters the area or gets to the checkpoint it is linked with; again, and it comes by itself.
+     {jobeditor::Editor d;d.apply("new",at(0,0),1);auto go=[&](const std::string& l){return d.apply(l,at(0,0)).ok;};
+      assert(go("put checkpoint 50 10 0")&&go("put area 100 10 0"));const auto area=d.draft().areas[0].id,cp=d.draft().checkpoints[0].id;
+      assert(go("put mule 120 10 0"));const auto m=d.draft().objects[0].id;assert(go("put mule 130 10 0"));const auto n=d.draft().objects[1].id;assert(d.draft().triggers.size()==2);
+      const auto was=d.document();assert(go("sel "+area)&&go("link "+m)&&go("link "+n)&&d.valid());
+      assert(d.draft().triggers.size()==1&&d.draft().triggers[0].when.kind==jobs::WhenKind::Enter&&d.draft().triggers[0].when.ref==area&&d.draft().triggers[0].actions.size()==2&&d.selected().front()==area);
+      std::string why;jobeditor::Editor y;assert(y.load(d.document(),&why)&&scenejob::links(y.draft()).size()==2);
+      assert(go("link "+m)&&d.draft().triggers.size()==2&&d.draft().triggers.back().when.kind==jobs::WhenKind::Near&&go("undo")&&go("undo")&&go("undo")&&d.document()==was);
+      assert(go("sel "+m)&&go("link "+cp)&&d.draft().triggers.size()==2&&d.valid()&&!go("link "+n)&&go("sel "+area)&&!go("link "+cp));
+      assert(go("sel "+cp)&&go("del")&&d.draft().triggers.size()>=1);}   // the place gone
      // The only checkpoint gone: nothing to do yet, said, not a broken job.
      while(!x.draft().checkpoints.empty())assert(ok("sel "+x.draft().checkpoints[0].id)&&ok("del"));assert(!x.valid()&&ok("undo")&&x.valid());
      {std::string why;auto j=jobs::parse(x.document(),&why);assert(j);jobeditor::Editor y;assert(y.load(x.document(),&why)&&y.things()==x.things());}}

@@ -763,7 +763,7 @@ std::vector<scene::Object> Editor::things() const {
     return v;
 }
 std::optional<Result> Editor::sceneEdit(const std::vector<std::string>& w){
-    static const std::set<std::string> verbs{"put","pick","pickadd","sel","moveto","turn","dup","del","size","count","group","ungroup","drag"};
+    static const std::set<std::string> verbs{"put","pick","pickadd","sel","moveto","turn","dup","del","size","count","group","ungroup","drag","link"};
     const std::string& v=w[0];if(!verbs.count(v))return std::nullopt;
     if(draft_.story)return refuse("a story job has its own places");
     std::vector<double> n;   // the numbers after the verb (and after WHAT)
@@ -784,6 +784,16 @@ std::optional<Result> Editor::sceneEdit(const std::vector<std::string>& w){
     if(v=="drag"){
         if(w.size()!=2||(w[1]!="begin"&&w[1]!="end"))return refuse("drag begin or end");
         dragging_=w[1]=="begin";dragged_=false;return done(dragging_?"moving":"moved");}
+    if(v=="link"){   // between what is chosen and ID, whichever of them is the place
+        if(w.size()!=2||!s.find(w[1]))return refuse("link ID");
+        auto place=[&](const std::string& id){const auto k=s.find(id)->kind;return k==scene::Kind::Area||k==scene::Kind::Checkpoint;};
+        jobs::Job j=draft_;unsigned on=0,off=0;
+        for(auto& id:chosen){const bool from=place(id);if(from==place(w[1]))continue;
+            if(const auto r=from?scenejob::link(j,id,w[1]):scenejob::link(j,w[1],id))++(*r?on:off);}
+        if(!on&&!off)return refuse("choose an area or a checkpoint, then point at an enemy");
+        if(j.triggers.size()>jobs::TriggersMax)return refuse("this job is full");
+        remember();draft_=j;const auto keep=selected_;changed();selected_=keep;
+        return done(on?"it comes when someone gets here":"it comes when someone is near it again");}
     // ---- Changes ----
     std::string what;bool changedAny=false;
     if(v=="put"){

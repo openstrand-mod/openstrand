@@ -65,6 +65,41 @@ void prune(jobs::Job& j,std::vector<std::string>* removed){
         // The last stage stays, empty: the editor says there is nothing to do yet.
         for(size_t i=0;i<j.stages.size()&&j.stages.size()>1;)if(j.stages[i].objectives.empty()){say("stage "+j.stages[i].id);j.stages.erase(j.stages.begin()+long(i));again=true;}else ++i;}
 }
+namespace {
+void nearTrigger(jobs::Job& j,const std::string& id){   // it comes when a runner is near it
+    std::set<std::string> ids;for(auto& x:j.triggers)ids.insert(x.id);
+    for(auto& e:j.objects)if(e.id==id){
+        jobs::Trigger t;for(unsigned k=1;t.id.empty();++k)if(!ids.count("t"+std::to_string(k)))t.id="t"+std::to_string(k);
+        t.when.kind=jobs::WhenKind::Near;t.when.metres=jobs::NearDefault;
+        auto a=e.spawn;a.object=id;a.where=jobs::Where::Self;t.actions.push_back(a);j.triggers.push_back(t);return;}}
+// A trigger the link made or could have: someone enters or reaches SOURCE, and enemies come.
+bool fromPlace(const jobs::Trigger& t,const std::string& source){
+    if((t.when.kind!=jobs::WhenKind::Enter&&t.when.kind!=jobs::WhenKind::Checkpoint)||(!source.empty()&&t.when.ref!=source)||!t.once||t.who!=jobs::Who::First)return false;
+    for(auto& a:t.actions)if(a.kind!=jobs::ActionKind::Spawn)return false;
+    return true;}
+bool places(const jobs::Trigger& t,const std::string& id){for(auto& a:t.actions)if(a.kind==jobs::ActionKind::Spawn&&a.object==id)return true;return false;}
+}
+std::vector<std::pair<std::string,std::string>> links(const jobs::Job& j){
+    std::vector<std::pair<std::string,std::string>> v;
+    for(auto& t:j.triggers)if(t.when.kind==jobs::WhenKind::Enter||t.when.kind==jobs::WhenKind::Checkpoint)for(auto& a:t.actions)if(a.kind==jobs::ActionKind::Spawn&&!a.object.empty())v.push_back({t.when.ref,a.object});
+    return v;}
+std::optional<bool> link(jobs::Job& j,const std::string& source,const std::string& enemy){
+    const bool area=has(j.areas,source),cp=has(j.checkpoints,source);if(!area&&!cp)return std::nullopt;
+    const jobs::Object* e=nullptr;for(auto& o:j.objects)if(o.id==enemy&&!o.fixed())e=&o;
+    if(!e)return std::nullopt;
+    bool was=false;for(auto& t:j.triggers)was|=(t.when.kind==jobs::WhenKind::Enter||t.when.kind==jobs::WhenKind::Checkpoint)&&t.when.ref==source&&places(t,enemy);
+    // Out of what brought it until now: this place, or its being near. Triggers written by hand for other reasons stay.
+    for(size_t i=0;i<j.triggers.size();){auto& t=j.triggers[i];
+        const bool here=was?(t.when.kind==jobs::WhenKind::Enter||t.when.kind==jobs::WhenKind::Checkpoint)&&t.when.ref==source:byItself(t);
+        if(here&&places(t,enemy)){t.actions.erase(std::remove_if(t.actions.begin(),t.actions.end(),[&](const jobs::Action& a){return a.kind==jobs::ActionKind::Spawn&&a.object==enemy;}),t.actions.end());
+            if(t.actions.empty()){j.triggers.erase(j.triggers.begin()+long(i));continue;}}
+        ++i;}
+    if(was){bool still=false;for(auto& t:j.triggers)still|=places(t,enemy);if(!still)nearTrigger(j,enemy);prune(j);jobs::expand(j);return false;}
+    auto a=e->spawn;a.object=enemy;a.where=jobs::Where::Self;
+    for(auto& t:j.triggers)if(fromPlace(t,source)&&t.actions.size()<jobs::ActionsMax){t.actions.push_back(a);jobs::expand(j);return true;}
+    nearTrigger(j,enemy);auto& t=j.triggers.back();t.when=jobs::When();t.when.kind=area?jobs::WhenKind::Enter:jobs::WhenKind::Checkpoint;t.when.ref=source;
+    jobs::expand(j);return true;
+}
 jobs::Job compose(const jobs::Job& given,const std::vector<scene::Object>& l,std::vector<std::string>* removed){
     jobs::Job j=given;const auto old=j.objects;j.checkpoints.clear();j.areas.clear();j.objects.clear();j.finish.reset();
     std::set<std::string> placed;for(auto& t:j.triggers)for(auto& a:t.actions)if(a.kind==jobs::ActionKind::Spawn)placed.insert(a.object);
@@ -95,12 +130,7 @@ jobs::Job compose(const jobs::Job& given,const std::vector<scene::Object>& l,std
             if(!before.count(o.id)&&!placed.count(o.id))fresh.push_back(o.id);
             j.objects.push_back(e);break;}}
     // One trigger each, so that each comes when a runner is near it, not all at once.
-    std::set<std::string> ids;for(auto& x:j.triggers)ids.insert(x.id);
-    unsigned k=1;
-    for(auto& id:fresh)for(auto& e:j.objects)if(e.id==id){
-        jobs::Trigger t;for(;t.id.empty();++k)if(!ids.count("t"+std::to_string(k)))t.id="t"+std::to_string(k);
-        t.when.kind=jobs::WhenKind::Near;t.when.metres=jobs::NearDefault;
-        auto a=e.spawn;a.object=id;a.where=jobs::Where::Self;t.actions.push_back(a);j.triggers.push_back(t);}
+    for(auto& id:fresh)nearTrigger(j,id);
     prune(j,removed);jobs::expand(j);return j;
 }
 }

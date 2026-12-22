@@ -150,6 +150,21 @@ def loop(p):
     p.pad('B: down', 'press B 150', 'wait 4000', capture=show); p.shot('loop-down')
     p.command('closed: the shelter goes', 'puppet.job', ['edit', 'close'], r'^STAGE record \d+ taken down', capture=show, kind='native')
 
+def link(p):
+    # An area chosen, an enemy pointed at, Y: the enemy comes when he enters the area, not when he is near.
+    show = r'^(STRANDBOX|JOB|SPAWNREG) '
+    job = lambda what, *line, **k: p.command(what, 'puppet.job', ['edit', *line], k.pop('expect', r'^STRANDBOX '), capture=show, kind='native', **k)
+    p.ride('goto', *OUTDOORS)
+    job('a new draft', 'new', expect=r'^STRANDBOX new')
+    job('a checkpoint', 'put', 'checkpoint', '1145', '149', '395', expect=r'placed checkpoint')
+    p.pad('F6: up, looking down', 'key F6 250', 'wait 2500', 'key E 2500', 'look 0 -1 450', 'wait 1500', expect=r'^STRANDBOX flying', capture=show, stop=True)
+    p.pad('the shelf of enemies: a MULE placed', 'key W 1500', *['press BACK 120', 'wait 300'] * 4, 'press A 150', 'wait 800', expect=r'^STRANDBOX put ', capture=show, stop=True)
+    p.pad('back to the job shelf: an area', 'key D 2500', *['press BACK 120', 'wait 300'] * 4, 'press RIGHT 120', 'wait 300', 'press RIGHT 120', 'wait 300', 'press A 150', 'wait 800', expect=r'^STRANDBOX put area', capture=show, stop=True)
+    p.pad('over the enemy again', 'key A 2500', 'wait 800', capture=show); p.shot('link-aim')
+    p.pad('Y: linked', 'press Y 150', 'wait 1200', expect=r'^STRANDBOX link \S+: it comes when someone gets here', capture=show); p.shot('linked')
+    p.pad('B: down', 'press B 150', 'wait 3000', capture=show)
+    job('closed', 'close')
+
 STEPS = [('start', 'native', 'F6: Strandbox opens and the camera leaves Sam', start), ('up', 'native', 'up, and look down', up),
          ('build', 'native', 'place, drag, undo, an area', build), ('back', 'native', 'back to Sam, who walks', back), ('far', 'native', 'over a kilometre away and back', far),
          ('play', 'native', 'play the job from the air', play),
@@ -157,7 +172,8 @@ STEPS = [('start', 'native', 'F6: Strandbox opens and the camera leaves Sam', st
          ('stage', 'native', 'structures really there, copied, turned, deleted and gone', stage),
          ('cargo', 'native', 'a delivery made from the air, played to its end', cargo),
          ('car', 'native', 'a truck placed from the air, driven, gone with the job', car),
-         ('loop', 'native', 'fly, build, play to the end, back in the same view', loop)]
+         ('loop', 'native', 'fly, build, play to the end, back in the same view', loop),
+         ('link', 'native', 'an area linked with an enemy from the air', link)]
 def config(selected): return dict(puppet_probe=True, jobs=True, strandbox=True, virtual_pad=True)
 PROBE = Probe('strandfly', __doc__, STEPS, 'ep3-28h', config)
 if __name__ == '__main__': raise SystemExit(PROBE.main())

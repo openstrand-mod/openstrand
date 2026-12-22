@@ -17,7 +17,7 @@ using Point=route::Point;
 struct Buttons {      // held now
     bool act=false;             // place, or pick up and drag           A       left mouse
     bool remove=false;          // delete what is pointed at or chosen  X       right mouse, Delete
-    bool copy=false;            // a copy of what is chosen, here       Y       C
+    bool copy=false;            // a copy of what is chosen, here; on something it can be linked with: linked   Y   C
     bool left=false,right=false;// turn it                              LB RB   Z X
     bool next=false,prev=false; // the thing in your hand               D-pad right, left    R F
     bool category=false;        // the next shelf of things          Back    Tab
@@ -26,7 +26,8 @@ struct Buttons {      // held now
     bool play=false;            // play the job from here               Start   Enter
     bool leave=false;           // back to Sam                          B       Esc
 };
-struct Aim { bool found=false;Point at,from;std::string thing; };   // thing: the id of what is pointed at, "" none
+enum class Link : uint8_t { No, On, Off };   // what the copy button does on the thing pointed at: nothing of this, the enemy comes when someone gets to the place, no more
+struct Aim { bool found=false;Point at,from;std::string thing;Link link=Link::No; };   // thing: the id of what is pointed at, "" none
 struct Seen { size_t chosen=0;unsigned count=0;float size=0;bool area=false; };   // what is chosen now: how many things, the first one's count and size
 struct Item { std::string id,name,category; };                                  // what `put` takes, and its name for the player
 enum class Leave : uint8_t { No, ToSam, Play };

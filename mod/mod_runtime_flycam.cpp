@@ -3,6 +3,7 @@
 #include "runtime_headers.h"
 #include "assets.h"
 #include "buildkinds.h"
+#include "scenejob.h"
 #include "cargokinds.h"
 #include "vehiclekinds.h"
 #include "own_strand.h"
@@ -285,6 +286,12 @@ bool flycamAllowed(Runtime& r){return r.inWorldNow()&&!(r.cache.local.flags&(ds:
             if(std::hypot(t.x-flyAim.from.x,t.y-flyAim.from.y,t.z-flyAim.from.z)>a.distance+15)flyAim.thing.clear();}
         mod::flyedit::Seen seen;seen.chosen=editor->selected().size();
         if(seen.chosen)if(const auto* o=s.find(editor->selected().front())){seen.area=o->kind==mod::scene::Kind::Area||o->kind==mod::scene::Kind::Finish;seen.size=o->radius;seen.count=o->kind==mod::scene::Kind::Enemy?o->count:0;}
+        // Between a place (an area, a checkpoint) and an enemy, whichever is chosen: what the link button would do.
+        if(seen.chosen&&!flyAim.thing.empty()){using K=mod::scene::Kind;auto place=[](K x){return x==K::Area||x==K::Checkpoint;};
+            const auto* a1=s.find(editor->selected().front());const auto* a2=s.find(flyAim.thing);
+            if(a1&&a2&&((place(a1->kind)&&a2->kind==K::Enemy)||(place(a2->kind)&&a1->kind==K::Enemy))){
+                const auto& from=place(a1->kind)?a1->id:a2->id;const auto& to=place(a1->kind)?a2->id:a1->id;flyAim.link=mod::flyedit::Link::On;
+                for(auto& l:mod::scenejob::links(editor->draft()))if(l.first==from&&l.second==to)flyAim.link=mod::flyedit::Link::Off;}}
         uint8_t mouse=0;const auto pad=flyPad(&mouse);auto k=[](unsigned vk){return rawKeyDown(vk);};auto p=[&](uint16_t bit){return (pad.buttons&bit)!=0;};
         const bool typing=chatTyping.load();
         mod::flyedit::Buttons b;
@@ -296,7 +303,7 @@ bool flycamAllowed(Runtime& r){return r.inWorldNow()&&!(r.cache.local.flags&(ds:
         auto out=flyHand->step(b,flyAim,seen,now);
         for(auto& l:out.lines){const auto r=editor->apply(l,{},now);
             if(l.rfind("moveto",0)!=0)note(("STRANDBOX "+routeJson(l)+": "+routeJson(r.line)+"\n").c_str());
-            if(!r.ok||l=="del"||l=="undo"){flySay=r.line;flySayUntil=now+4000;}}
+            if(!r.ok||l=="del"||l=="undo"||l.rfind("link",0)==0){flySay=r.line;flySayUntil=now+4000;}}
         if(!out.say.empty()){flySay=out.say;flySayUntil=now+4000;}
         if(out.leave==mod::flyedit::Leave::ToSam)flyBack(FlyReturn::ToSam);
         if(out.leave==mod::flyedit::Leave::Play){
@@ -328,6 +335,12 @@ bool flycamAllowed(Runtime& r){return r.inWorldNow()&&!(r.cache.local.flags&(ds:
             s->labels.push_back({{p[0],p[1],p[2]+tall},name,c});
             if(o.kind==K::Start||o.kind==K::Checkpoint)way.points.push_back({p[0],p[1],p[2]+0.5});}
         if(way.points.size()>1)s->lines.push_back(way);
+        // What sets off what: from the place to the enemy it brings.
+        for(auto& l:mod::scenejob::links(editor->draft())){const mod::scene::Object *a=nullptr,*b=nullptr;for(auto& o:things){if(o.id==l.first)a=&o;if(o.id==l.second)b=&o;}
+            if(!a||!b)continue;
+            auto p=at(a->at),q=at(b->at);const double d=std::hypot(q[0]-p[0],q[1]-p[1]);if(d<0.5)continue;
+            const double ux=(q[0]-p[0])/d,uy=(q[1]-p[1])/d,h=std::min(3.0,d/4);mod::overlay::Line r;r.color=Blue;r.width=3;p[2]+=0.5;q[2]+=0.5;
+            r.points={p,q,{q[0]-ux*h-uy*h*0.5,q[1]-uy*h+ux*h*0.5,q[2]},q,{q[0]-ux*h+uy*h*0.5,q[1]-uy*h-ux*h*0.5,q[2]}};s->lines.push_back(r);}
         for(auto& l:editor->draft().paths){mod::overlay::Line r;r.color=Orange;r.closed=l.mode==mod::jobs::PathMode::Loop;for(auto& p:l.decoded)r.points.push_back(at(p));s->lines.push_back(r);}
         mod::flyedit::Seen seen;seen.chosen=chosen.size();for(auto& o:things)if(seen.chosen&&o.id==chosen.front()){seen.area=o.kind==mod::scene::Kind::Area||o.kind==mod::scene::Kind::Finish;seen.count=o.kind==mod::scene::Kind::Enemy?o.count:0;}
         s->title=editor->draft().name;
@@ -353,7 +366,7 @@ bool flycamAllowed(Runtime& r){return r.inWorldNow()&&!(r.cache.local.flags&(ds:
         if(now<stageAt+100||!sampler)return;
         stageAt=now;
         const mod::jobs::Job* job=nullptr;
-        if(editor&&editor->active()&&!editorDry)job=&editor->draft();
+        if(editor&&editor->active())job=&editor->draft();   // while it is tried too: what stands stays
         else if(jobGlue&&jobGlue->runner()){using S=mod::jobs::State;const auto st=jobGlue->runner()->state();
             if(st!=S::Finished&&st!=S::Failed&&st!=S::Abandoned)job=&jobGlue->runner()->job();}
         if(!job&&stageSet.idle())return;

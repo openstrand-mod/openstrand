@@ -59,7 +59,8 @@ Out Hand::step(const Buttons& given,const Aim& aim,const Seen& seen,uint64_t now
         if(!aim.thing.empty())out.lines.push_back("sel "+aim.thing);
         if(!aim.thing.empty()||seen.chosen)out.lines.push_back("del");else out.say="Point at something to delete it.";}
     if(b.copy&&!w.copy){
-        if(!seen.chosen)out.say="Choose something to copy first.";
+        if(aim.link!=Link::No&&!aim.thing.empty())out.lines.push_back("link "+aim.thing);
+        else if(!seen.chosen)out.say="Choose something to copy first.";
         else if(!aim.found)out.say="Point at the ground to place the copy.";
         else out.lines.push_back("dup "+place(aim.at));}
     if(b.undo&&!w.undo)out.lines.push_back("undo");
@@ -86,7 +87,7 @@ Hand::Hints Hand::hints(const Aim& aim,const Seen& seen,bool pad) const {
     else if(index_){h.action="Place";h.ready=true;}
     if(dragging_)return h;
     key("A","Click",aim.thing.empty()?"place":"pick up, hold to move");key("Back","Tab","shelf");key("< >","R F","item");
-    if(seen.chosen){key("X","Right click","delete");key("Y","C","copy");key("LB RB","Z X","turn");if(seen.area||seen.count)key("^ v","T G",seen.area?"size":"how many");}
+    if(seen.chosen){key("X","Right click","delete");key("Y","C",aim.link==Link::On?"enemy comes when someone gets there":aim.link==Link::Off?"enemy no longer comes from there":"copy");key("LB RB","Z X","turn");if(seen.area||seen.count)key("^ v","T G",seen.area?"size":"how many");}
     key("L3","Backspace","undo");key("Start","Enter","play");key("B","Esc","back to Sam");
     return h;
 }

@@ -44,6 +44,10 @@ int main(){
      t.press(&Buttons::act,t.aim(200,0));t.press(&Buttons::undo,t.aim(300,0));CHECK(t.e.draft().checkpoints.size()==1&&t.e.draft().checkpoints[0].at.x==60);
      Buttons play;play.play=true;t.step(play,t.aim(0,0));CHECK(t.left==flyedit::Leave::Play);
      CHECK(t.hand.text(t.aim(0,200),t.seen(),true).find("A: place it here")!=std::string::npos&&t.hand.text(t.aim(0,200),t.seen(),false).find("Click: place it here")!=std::string::npos&&t.hand.text(sky,t.seen(),true).find("Point at the ground")!=std::string::npos);}
+    // Y on a thing that can be linked links it instead of copying onto it.
+    {Hand h({{"area","Area","The job"}});Buttons none,y;y.copy=true;Aim a;a.found=true;a.thing="o1";Seen s;s.chosen=1;h.step(none,a,s,0);
+     a.link=Link::On;auto o=h.step(y,a,s,10);CHECK(o.lines.size()==1&&o.lines[0]=="link o1");h.step(none,a,s,20);
+     a.link=Link::No;o=h.step(y,a,s,30);CHECK(o.lines.size()==1&&o.lines[0].rfind("dup ",0)==0);}
     if(!failures)std::puts("flyedit: place, choose, drag as one undo, copy, turn, count, size, delete what is pointed at, play and leave");
     return failures?1:0;
 }
