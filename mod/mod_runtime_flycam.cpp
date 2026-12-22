@@ -190,7 +190,7 @@ bool flycamAllowed(Runtime& r){return r.inWorldNow()&&!(r.cache.local.flags&(ds:
         if(!arenaCamera||flyEditing||!sampler)return;
         const auto p=flycamApis.stack.read(arenaCamera);if(!p.available){arenaCamera=0;return;}
         mod::overlay::Camera c;c.at=p.position;for(size_t i=0;i<9;++i)c.rotation[i]=p.rotation[i];
-        float fov=0;if(sampler->read(arenaCamera+0x3c4,&fov,4)&&fov>10&&fov<150)c.fov=fov;   // CameraEntity::FOV
+        float fov=0;if(sampler->read(arenaCamera+mod::flycam::CameraFov,&fov,4)&&fov>10&&fov<150)c.fov=fov;
         arenaEye=c.at;mod::overlay::camera(c);
     }
     void Runtime::flycamFrame(){
