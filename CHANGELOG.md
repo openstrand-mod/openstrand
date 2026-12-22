@@ -19,7 +19,7 @@ In no download yet. Checked with game-free tests; seen live only where an entry 
 - **After a job, F11 asks what next:** play it again with everyone, say you liked it, or go back.
 - **Strandbox: play from where you look** (Ctrl and Enter), and F6 ends a test at once. **Unhurt while you try it** keeps you alive in a test. Seen live.
 - **Strandbox: see the whole job from above** (M, or the right stick pressed), and go through it thing by thing (PgUp, PgDn). Seen live.
-- **Strandbox with a controller only.** Names and messages can be chosen from ready ones that fit the job. Seen live.
+- **Strandbox with a controller only.** Both sticks pressed open it. Names and messages can be chosen from ready ones that fit the job. Seen live.
 - **Saved jobs can be deleted** from their shelf; they stay in the folder `jobs/deleted`. Seen live.
 
 ## v0.5.1 (2026-12-23, alpha)
@@ -34,6 +34,7 @@ Only the game's side changes: a server from v0.5.0 works with it.
   named and published by one, found by the other.
 - **A race stays a race when you open it again.** A saved or copied race or match opened as a convoy, and **Enter** in the building view played it as one.
 - **Keys do one thing while you build from the air.** Letters like **K**, **H** and **P** also did what they do on foot, such as recording a route.
+- **The game says that you can build.** After joining, a line names the key for finding something to play, then the one for building (**F6**). Both are on the **F1** page.
 - **What the server answered is shown while you build,** also when it refuses the job.
 
 ## v0.5.0 (2026-12-23, alpha)

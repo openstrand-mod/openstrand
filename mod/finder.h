@@ -32,6 +32,7 @@ public:
     Act press(const Run&,uint64_t now);                                            // the play key
     Act key(Key,const Run&,uint64_t now);
     void type(char32_t c);
+    void builder(std::string keyName){build_=std::move(keyName);}                 // the key that builds a job here, "" none: told after the finder's own
     void hello(uint64_t now){if(!firstAt_)firstAt_=now;}                           // in the world for the first time: the key is shown for a while
     void movedFrom(bool yes){canGoBack_=yes;}
     void saw(const Run& r,uint64_t now){if(r.is!=Run::Is::Over)overAt_=0;else if(!overAt_)overAt_=now;}   // every tick: when a run ended
@@ -49,7 +50,7 @@ private:
     Act load(const jobclient::Listed&,const std::string& mode);
     uint64_t self_;std::string key_;std::vector<jobclient::Listed> jobs_;std::map<uint64_t,Want> wants_;std::map<std::string,std::string> mode_;
     std::pair<std::string,std::string> last_;std::set<std::string> liked_;   // the job he loaded last here (id, mode); those he has liked
-    bool shown_=false,canGoBack_=false;size_t shelf_=0,card_=0;std::string search_,link_,say_;uint64_t overAt_=0,sayUntil_=0,openedAt_=0,firstAt_=0,readAt_=0;bool goWhenLoaded_=false;
+    bool shown_=false,canGoBack_=false;size_t shelf_=0,card_=0;std::string search_,link_,say_,build_;uint64_t overAt_=0,sayUntil_=0,openedAt_=0,firstAt_=0,readAt_=0;bool goWhenLoaded_=false;
 public:
     bool takeGoWhenLoaded(){return std::exchange(goWhenLoaded_,false);}             // he joined someone: to the start as soon as the job is there
 };

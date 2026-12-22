@@ -325,7 +325,7 @@ def pad(p):
     show = r'^(STRANDBOX|FLYCAM) '
     p.ride('goto', *OUTDOORS)
     p.command('a new draft', 'puppet.job', ['edit', 'new'], r'^STRANDBOX new', capture=FLY, kind='native', stop=True)
-    p.pad('F6: the catalogue is open by itself', 'key F6 250', 'wait 3000', expect=r'^STRANDBOX flying', capture=show, stop=True)
+    p.pad('both sticks pressed: the catalogue is open by itself', 'hold LS+RS 250', 'wait 3000', expect=r'^STRANDBOX flying', capture=show, stop=True); p.shot('pad-open')
     p.pad('the capture match taken and placed', 'press RIGHT 120', 'wait 200', 'press RIGHT 120', 'wait 300', 'press A 150', 'wait 600', 'key E 2500', 'look 0 -1 330', 'wait 1000', 'press A 150', 'wait 3000',
           expect=r'^STRANDBOX set minutes 10', capture=show, stop=True)
     p.pad('Back, LB: the last shelf', 'press BACK 120', 'wait 500', *('press LB 120', 'wait 300') * 2, 'wait 400', capture=show); p.shot('pad-shelf')
@@ -334,7 +334,7 @@ def pad(p):
     p.pad('A keeps it', 'press A 150', 'wait 1500', expect=r'^STRANDBOX write: the job is named \w+ battle', capture=show); p.shot('pad-saved')
     p.pad('to the last of the saved ones, X once: nothing goes', 'press BACK 120', 'wait 500', *('press LB 120', 'wait 300') * 2, *('press DOWN 120', 'wait 200') * 6, 'press X 120', 'wait 700', capture=show, bad=r'^STRANDBOX deleted'); p.shot('pad-once')
     p.pad('X again: it is gone from the shelf', 'press X 120', 'wait 900', expect=r'^STRANDBOX deleted draft-', capture=show); p.shot('pad-gone')
-    p.pad('F6: down', 'key F6 150', 'wait 3000', capture=show); p.command('closed', 'puppet.job', ['edit', 'close'], r'^STRANDBOX close', capture=FLY, kind='native')
+    p.pad('B twice: the catalogue, then down', 'press B 150', 'wait 600', 'press B 150', 'wait 3000', expect=r'^FLYCAM stopped \(back to Sam\)', capture=show); p.command('closed', 'puppet.job', ['edit', 'close'], r'^STRANDBOX close', capture=FLY, kind='native')
 
 def enemykill(p):
     # Two MULEs of a points match killed: 25 points for the group, and with them the match; the same path gives a boss its 100.

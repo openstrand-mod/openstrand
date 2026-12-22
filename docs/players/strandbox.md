@@ -25,7 +25,7 @@ Engineering details: [Strandbox (reference)](../reference/features/strandbox.md)
 
 On the main server (**Play online** in the launcher) this is on by itself. On another server see [Requirements](#requirements).
 
-1. In the world, press **F6**. Your view leaves Sam and you fly. Sam stays where he is; if he is hurt, you are back with him.
+1. In the world, press **F6**, or both sticks of a controller. Your view leaves Sam and you fly. Sam stays where he is; if he is hurt, you are back with him.
 2. An empty job opens the catalogue on **Begin with**: a whole delivery, race, team battle, capture match, ambush, last stand,
    heist, way through BTs or boss fight. Take one, or close it and
    start with nothing.
@@ -50,7 +50,7 @@ On the main server (**Play online** in the launcher) this is on by itself. On an
 | Undo, redo | **Backspace**, **Ctrl+Y** | L3 |
 | Play it | **Enter** | Start |
 | Play it from where you look | **Ctrl** and **Enter** | |
-| End the try | **F6** | |
+| End the try | **F6** | Both sticks pressed |
 | Publish, save, copy, open | **P** | Back, then the last shelf |
 | Back to Sam | **Esc**, or **F6** at once | B |
 

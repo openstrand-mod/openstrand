@@ -132,7 +132,7 @@ overlay::Catalogue Finder::catalogue(const Run& run,unsigned region,uint64_t now
         for(auto& x:f)k.facts+=(k.facts.empty()?"":"|")+x;
         k.verb=i.wants?"Join":"Play";c.cards.push_back(k);}
     c.card=v.empty()?0:std::min(card_,v.size()-1);
-    if(c.cards.empty())c.nothing=!search_.empty()?"Nothing here is called that.":shelf_==Now?"Nobody is looking for players right now. Pick something and others are asked to join you.":jobs_.empty()?"There is nothing on this server yet. Make the first one in the Strandbox.":"Nothing of this kind yet.";
+    if(c.cards.empty())c.nothing=!search_.empty()?"Nothing here is called that.":shelf_==Now?"Nobody is looking for players right now. Pick something and others are asked to join you.":jobs_.empty()?build_.empty()?std::string("There is nothing on this server yet."):"There is nothing on this server yet. Close this and press "+build_+" to build the first one.":"Nothing of this kind yet.";
     if(now<sayUntil_)c.nothing=say_;
     return c;}
 overlay::Hint Finder::hint(const Run& run,uint64_t now) const {
@@ -153,5 +153,6 @@ overlay::Hint Finder::hint(const Run& run,uint64_t now) const {
     if(const auto [w,j]=newest(now);w){h.on=true;h.ask=true;h.color=Green;h.text=w->event?j->name+" starts now":w->name+" wants to play "+j->name;h.sub="Join: you are taken to the start";return h;}
     if(run.is==Is::Over&&overAt_&&now<overAt_+AfterMs&&!last_.first.empty()){h.on=true;h.color=Ice;h.text="What next?";h.sub=liked_.count(last_.first)?"Again, or something else":"Again, like it, or something else";return h;}
     if(firstAt_&&now<firstAt_+HelloMs){h.on=true;h.color=Ice;h.text="Find something to play";h.sub=jobs_.empty()?std::string():count(int64_t(jobs_.size()),"job","jobs")+" on this server";}
+    else if(firstAt_&&!build_.empty()&&now<firstAt_+2*HelloMs){h.on=true;h.color=Ice;h.key=build_;h.text="Build your own job";h.sub="Fly over the world and place anything";}
     return h;}
 }

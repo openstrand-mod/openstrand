@@ -600,7 +600,12 @@ namespace mod_runtime {
 #else
         const bool keyOn=config.strandboxKey!=0&&mod::debugmenu::enabled(config);   // the mutant: the key only beside the debug menu
 #endif
-        const bool openKey=keyOn&&editorEdge.pressed(modKey(config.strandboxKey),now);   // read in flight too: the press that lands is not one that takes off
+        bool openKey=keyOn&&editorEdge.pressed(modKey(config.strandboxKey),now);   // read in flight too: the press that lands is not one that takes off
+        // Both sticks of a controller pressed do the same, where they do not open the debug menu.
+        if(keyOn&&!mod::debugmenu::enabled(config)&&!flyEditing&&!chatTyping.load()&&!spectatingNow.load()&&!menuOpenNow.load()){
+            uint16_t pad=mod::debugmenu::nativePad();
+            if(padShared.enabled.load(std::memory_order_acquire)){std::lock_guard<std::mutex> l(padShared.lock);mod::pad::Gamepad g;if(padShared.player.sample(mod::nowMs(),g))pad|=g.buttons;}
+            openKey|=mod::debugmenu::padChord(editorPad,pad);}
         if(openKey&&!flyEditing){
             std::error_code ec;const bool kept=std::filesystem::exists(modFolder/"jobs"/(std::string(mod::jobeditor::Autosave)+".dsjob.json"),ec);
             const std::string open=editor->draft().name.empty()&&!kept?"new":"open last";
@@ -772,6 +777,7 @@ namespace mod_runtime {
             else if(verb=="show"||verb=="hide")helpHeld=verb=="show";
         }
         mod::help::Facts f;f.ping=config.groupPings&&crowd?mod::grouppings::PingKey:0;f.pingAim=config.groupPings&&crowd;f.like=config.groupPings&&crowd;f.gestures=config.gestures;f.rescue=(config.groupRescue||config.groupPullFree)&&crowd&&keyFree(mod::rescue::Key)?mod::rescue::Key:0;f.pullFree=config.groupPullFree;f.route=config.routeRecordKey;
+        f.play=finder?config.playKey:0;f.build=editor?config.strandboxKey:0;
         f.handover=config.groupHandover&&crowd&&keyFree(config.handoverKey)?config.handoverKey:0;
         f.carry=config.groupCarry&&crowd&&keyFree(mod::carryplayer::Key)?mod::carryplayer::Key:0;
         f.load=config.groupLoad&&config.groupHandover&&crowd&&keyFree(config.handoverKey)?config.handoverKey:0;
