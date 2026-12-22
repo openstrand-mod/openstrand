@@ -1,10 +1,12 @@
 # Strandbox
 
-How to make a job in the game with Strandbox, the in-game job editor: opening it, recording a line, placing points,
-areas, traps and triggers, setting rules, the dry run, and saving, copying and publishing. For players and testers.
+How to make a job in the game with Strandbox, the in-game job editor: building from the air and publishing, then the older
+menu with every setting. For players and testers.
 Playing jobs: [Jobs](jobs.md).
 Engineering details: [Strandbox (reference)](../reference/features/strandbox.md).
 
+- [Building from the air](#building-from-the-air)
+- [Publish, save and share](#publish-save-and-share)
 - [Requirements](#requirements)
 - [Opening Strandbox](#opening-strandbox)
 - [Keys](#keys)
@@ -19,7 +21,52 @@ Engineering details: [Strandbox (reference)](../reference/features/strandbox.md)
 - [Save, copy and publish](#save-copy-and-publish)
 - [Limits](#limits)
 
+## Building from the air
+
+On the main server (**Play online** in the launcher) this is on by itself. On another server see [Requirements](#requirements).
+
+1. In the world, press **F6**. Your view leaves Sam and you fly. Sam stays where he is; if he is hurt, you are back with him.
+2. An empty job opens the catalogue on **Begin with**: a whole delivery, race, capture match, ambush or boss fight. Take one, or close it and
+   start with nothing.
+3. Look at the ground and place what is in your hand. Point at something to pick it up, move it, turn it or change its settings.
+4. **Enter** plays it at once. You come back to the same view afterwards.
+5. **P** publishes it.
+
+| To | Keyboard and mouse | Controller |
+|---|---|---|
+| Fly | WASD, **E** up, **Q** down, mouse to look | Sticks and triggers |
+| Place; pick up what you point at, hold to drag | Left mouse | A |
+| Open the catalogue; type to search | **Tab** | Back |
+| Choose along the bar | **1** to **9** | LB, RB |
+| Settings of what is chosen; nothing chosen: the job's rules | Arrows | D-pad |
+| Turn, copy, delete | **Z** **X**, **C**, right mouse | LB RB, Y, X |
+| Write a name or a message | **N** | |
+| Undo, redo | **Backspace**, **Ctrl+Y** | L3 |
+| Play it | **Enter** | Start |
+| Publish, save, copy, open | **P** | Back, then the last shelf |
+| Back to Sam | **Esc**, or **F6** at once | B |
+
+The card at the top left says whether the job can be played and, if not, what is missing. Building from the air is off on the Xbox app version.
+
+## Publish, save and share
+
+**P** opens the shelf **Save and share**:
+
+| Card | What it does |
+|---|---|
+| Publish | Asks for a name if the job has none, then puts it on this server. Everyone finds it with **F11**. On the main server its link is copied too: paste it to a friend and it opens your job. Publishing again makes a new version of the same job |
+| Save | Keeps the job on your PC under its name |
+| Copy as text | Puts the whole job on the clipboard as text, for somebody on another server |
+| Open copied text | Opens a job somebody sent you as text |
+| New job | Starts again with nothing, where you look. A job with a name is saved first |
+| A saved job | Opens it and takes your view to its start |
+
+A card marked **Not yet** says what is missing. Writing a name needs the keyboard. A server takes one job a minute from each player.
+
 ## Requirements
+
+The rest of this page is about the older menu, which has every setting. It opens with **F7** in test mode, and with **F6** where your view cannot leave Sam.
+
 
 - **Strandbox:** either of these:
   - the launcher setting **Publish jobs from Strandbox on group servers (opt-in)** (below), which turns on jobs and
@@ -36,10 +83,8 @@ Engineering details: [Strandbox (reference)](../reference/features/strandbox.md)
 
 ## Opening Strandbox
 
-**With F6** (whenever Strandbox is on; the debug menu is not needed):
-
-1. In the world, press **F6**. Strandbox opens the last draft, or a new draft with its start where your porter stands.
-2. **F6** shows and hides Strandbox. The Job page opens other drafts, `DSJ1-` strings and server jobs.
+**With F6** you build [from the air](#building-from-the-air), whenever Strandbox is on. Where your view cannot leave Sam (always on the Xbox
+app version), **F6** opens this menu instead.
 
 **From the debug menu** (test mode):
 
@@ -65,7 +110,7 @@ run.
 | **PgUp** / **PgDn** | Change the selected number by ten steps |
 | Typing | Enter the text of a text row (name, description, message, a job's id) |
 | **K** | Start or stop recording the draft's line |
-| **F6** | Show or hide Strandbox |
+| **F6** | [From the air](#building-from-the-air) |
 
 Strandbox shows the page, eight rows at a time, then what the page holds, a summary of the draft (modes, team,
 counts, line length, the action tier it needs), up to two problems and the last three edits. While a draft is open,

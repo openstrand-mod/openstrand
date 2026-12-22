@@ -502,22 +502,28 @@ namespace mod_runtime {
         return clipboardText;
 #endif
     }
-    void Runtime::strandboxSay(const std::string& line){if(editor)editor->note(line);note(("STRANDBOX "+line+"\n").c_str());}
+    void Runtime::strandboxSay(const std::string& line){
+        if(editor)editor->note(line);
+        note(("STRANDBOX "+line+"\n").c_str());
+        if(flyEditing&&!line.empty()){flySay=line;flySay[0]=char(std::toupper(static_cast<unsigned char>(line[0])));flyGood=line.rfind("not ",0)!=0&&line.rfind("refused",0)!=0&&line.rfind("the server said no",0)!=0;flySaidAt=mod::nowMs();flySayUntil=flySaidAt+8000;}   // from the air there is no other place for it
+    }
     void Runtime::strandboxShow(){
-        if(!editor)return;editor->drafts(strandboxDrafts());editor->show();
+        if(!editor)return;
+        editor->drafts(strandboxDrafts());if(flyEditing)return;   // the air has its own screens
+        editor->show();
         if(debugPanel&&debugPanel->isOpen())debugPanel->close();}
     void Runtime::strandboxEdit(const std::string& line,uint64_t now){
         if(!editor){note("STRANDBOX refused: strandbox is off\n");return;}
         if(line.rfind("open last",0)==0)editor->drafts(strandboxDrafts());   // the draft kept on the disk opens again in a new game
         auto r=editor->apply(line,editorHere(),now);
         note(("STRANDBOX "+routeJson(line.substr(0,60))+": "+routeJson(r.line)+"\n").c_str());
-        if(!r.ok)return;
+        if(!r.ok){if(flyEditing)strandboxSay("not done: "+r.line);return;}
         using E=mod::jobeditor::Effect;
         switch(r.effect){
         case E::Show:strandboxShow();break;
-        case E::Save:{const auto file=strandboxFile(r.file,r.draft);editor->note(jobsWrite(file+".dsjob.json",r.text+"\n")?"written: jobs/"+file+".dsjob.json":"not written: the jobs folder is unavailable");editor->drafts(strandboxDrafts());break;}
+        case E::Save:{const auto file=strandboxFile(r.file,r.draft);if(jobsWrite(file+".dsjob.json",r.text+"\n"))editor->note("written: jobs/"+file+".dsjob.json");else strandboxSay("not written: the jobs folder is unavailable");editor->drafts(strandboxDrafts());break;}
         case E::Copy:{const bool clip=clipboardSet(r.text);const bool file=jobsWrite(r.file,r.text+"\n");
-            note(("STRANDBOX copied "+r.text+"\n").c_str());editor->note(std::string(clip?"on the clipboard":"not on the clipboard")+(file?", and in jobs/"+r.file:""));break;}
+            note(("STRANDBOX copied "+r.text+"\n").c_str());if(!clip)strandboxSay("not copied: the clipboard is in use, try again");editor->note(std::string(clip?"on the clipboard":"not on the clipboard")+(file?", and in jobs/"+r.file:""));break;}
         case E::Publish:{
             jobsWrite(strandboxFile(r.file,r.draft)+".dsjob.json",r.text+"\n");editor->drafts(strandboxDrafts());
             if(!jobWorker){strandboxSay("not published: publishing needs the job token (job_token) and online_server");break;}
@@ -526,9 +532,10 @@ namespace mod_runtime {
             // Tagged with the draft it is for: the answer names that draft, not whatever is open when it comes back.
             jobWorker->post({"publish-sb:"+std::to_string(r.draft),"POST",api::JobPublish,"{\"job\":"+::json::quote(mod::jobs::encodePaste(*j))+"}"});break;}
         case E::DryRun:{
-            std::string why;
+            std::string why,dryMode;const auto facts=jobFacts();   // as its maker wants it played; hostile only where that is allowed, else its next mode
+            for(auto m:editor->draft().modes)if(m!=mod::jobs::Mode::Hostile||facts.hostile){dryMode=mod::jobs::modeName(m);break;}
             if(const auto* x=jobGlue->runner();x&&(x->state()==mod::jobs::State::Running||x->state()==mod::jobs::State::Suspended||x->state()==mod::jobs::State::Held))why="a job is under way";
-            else if(!jobGlue->load(r.text,"",jobFacts(),&why)){}
+            else if(!jobGlue->load(r.text,dryMode,facts,&why)){}
             else{editorDry=true;editorDryEnd=0;jobGlue->markDry();
                 if(editor->dryUnhurt()&&!godmode.isOn()&&godReady()){const auto why=godmode.on(*sampler,anchorNow().entity,godGate(true),*godApi);dryGod=godmode.isOn();note(("STRANDBOX unhurt: "+(dryGod?std::string("yes"):why)+"\n").c_str());}
                for(auto& l:jobGlue->takeLog())note(l.c_str());for(auto& l:jobGlue->takeLines())jobSay(l);break;}
@@ -572,7 +579,7 @@ namespace mod_runtime {
         editor->published(id,version,draft);
         note(("JOB published "+id+" v"+std::to_string(version)+" digest "+v.get("digest").string()+" (Strandbox)\n").c_str());
         if(config.jobLinks&&clipboardSet(mod::finder::linkOf(id))){strandboxSay("published. Its link is copied: paste it anywhere, and it opens this job");jobSay("Published. The link is copied: paste it to your friends.");}
-        else jobSay("Published: "+id+".");
+        else{strandboxSay("published: everyone on this server can find it and play it");jobSay("Published: "+id+".");}
         finderListAt=0;
     }
     bool Runtime::strandboxToggle(){

@@ -26,7 +26,12 @@ struct Setting { overlay::Row look;std::string help,less,more; };
 std::vector<Setting> settings(const jobeditor::Editor&);
 // ---- The picture ----
 using Ground=std::function<double(double x,double y,double z)>;   // game axes: the ground's height near z (z itself when unknown)
+// The shelf "Save and share": what can be done with this job, and the saved ones (file names). why: publishing is not possible here now, "" it is.
+struct Deed { std::string id;overlay::Card card; };
+std::vector<Deed> deeds(const jobeditor::Editor&,const std::vector<std::string>& saved,const std::string& why);
+std::vector<flyedit::Item> deedItems(const std::vector<Deed>&);
 struct View {
+    std::vector<Deed> deeds;
     const jobeditor::Editor* editor=nullptr;const flyedit::Hand* hand=nullptr;flyedit::Aim aim;flyedit::Seen seen;bool pad=false;
     overlay::Vec3 eye{};double heading=0;               // the camera, game axes; heading: the way it looks, degrees, 0 north
     std::string say;bool good=false;uint64_t saidAt=0;std::string asks,typed,waiting;bool cursor=false;float cx=0,cy=0;

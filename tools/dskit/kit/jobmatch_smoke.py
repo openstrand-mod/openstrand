@@ -12,6 +12,7 @@ online    the server's part: a hostile match published by s0 and fetched by both
           results and its ladder says one win for s0 and none for s1.
 find      the job finder: s0 finds the match and is taken to its start, s1 is asked by name and joins with one key, both play.
 events    the server invites both to its job by itself (rule job_events), and both come.
+publish   a match built from the air and published there, as a player without the debug menu does it.
 starters  the jobs of a new server (STARTERS: their folder): put on the real ground, started, nothing refused.
 teams     three copies, two sides: a mate's points count for both, two mates in the zone score once, the other side stops them,
           one mate is knocked out and comes back, and the two win. dskit trio deploy TAG first.
@@ -57,12 +58,13 @@ JOBS['online'] = job('Smoke online match', modes=['hostile', 'race'], pvp=dict(a
 
 def configure(c, slot):
     c.update(jobs=True, job_actions='boss', virtual_pad=True, puppet_probe=True)
-    if 'online' in PARTS or 'find' in PARTS or 'events' in PARTS:   # the server listens by now: a job token for this copy's account, as hostile_smoke
+    if {'online', 'find', 'publish', 'events'} & set(PARTS):   # the server listens by now: a job token for this copy's account, as hostile_smoke
         c.update(hostile=True)
         token = live.http('POST', '/coop/job-token', {'player': ACCOUNTS[slot], 'publish': True}, header='X-Coop-Job-Token').get('token', '')
         check(f'job_token_s{slot}', bool(token))
         c.update(online_server=f'http://127.0.0.1:{live.port}/{live.key}/k/{ACCOUNTS[slot]}/auth/ds', job_token=token)
-    if 'find' in PARTS or 'events' in PARTS: c.update(job_finder=True, hostile_key=0x55)
+    if 'publish' in PARTS: c.update(strandbox=True)
+    if {'find', 'publish', 'events'} & set(PARTS): c.update(job_finder=True, hostile_key=0x55)
 
 
 def write_jobs():
@@ -227,6 +229,29 @@ def events():
     for s in (0, 1): ds(s, 'cmd', 'puppet.job', 'unload')
 
 
+def publish():
+    """As a player on the main server: a match built from the air, P, its name, published; the other one finds it, the link is copied, and it is saved."""
+    until(lambda: all('JOBS server policy' in log(s) for s in (0, 1)), 40, 2); goto(0, 0, 0); time.sleep(8); m = [len(log(s)) for s in (0, 1)]
+    said = lambda rx, seconds, s=0: bool(until(lambda: re.search(rx, log(s)[m[s]:], re.M), seconds))
+    ds(0, 'cmd', 'puppet.job', 'edit', 'new'); time.sleep(1)
+    ds(0, 'pad', 'key F6 250', 'wait 3000', 'press RIGHT 120', 'wait 200', 'press RIGHT 120', 'wait 300', 'press A 150', 'wait 600', 'key E 2500', 'look 0 -1 330', 'wait 1000', 'press A 150', 'wait 3000')
+    live.require('built', said(r'^STRANDBOX set minutes 10', 25))
+    ds(0, 'pad', 'key P 120', 'wait 800'); time.sleep(3); live.pictures('publish-shelf')
+    ds(0, 'pad', 'press A 150', 'wait 800'); live.require('its_name_is_asked', said(r'^STRANDBOX writing: Name of the job', 10)); live.pictures('publish-name')
+    os.environ['DS_REAL_KEYS'] = '1'
+    try: report['typed'] = str(ds(0, 'keys', 'focus', *(f'tap:{ord(c):x}:60' for c in 'RIDGE'), 'wait:400', 'tap:ENTER:60'))[-120:]
+    finally: os.environ.pop('DS_REAL_KEYS', None)
+    check('published', said(r'^JOB published \S+ v1 .*\(Strandbox\)', 20)); time.sleep(1); live.pictures('published')
+    check('saved_too', any((Path(mods[0]).parent / 'jobs').glob('draft-ridge*.dsjob.json')))
+    right = ('press RIGHT 120', 'wait 200')
+    ds(0, 'pad', 'key P 120', 'wait 800', *right * 2, 'press A 150', 'wait 1500'); check('copied_as_text', said(r'^STRANDBOX copied DSJ1-', 10))
+    ds(0, 'pad', 'key P 120', 'wait 800', *right * 4, 'press A 150', 'wait 1500'); check('opened_from_the_text', said(r'^STRANDBOX opened ridge from the clipboard', 10)); live.pictures('publish-pasted')
+    ds(0, 'pad', 'key ENTER 150', 'wait 1000'); check('played_as_a_race', said(r'^JOB loaded .* as race$', 60)); report['played'] = re.findall(r'^(?:JOB|STRANDBOX) .*$', log(0)[m[0]:], re.M)[-14:]; time.sleep(4); live.pictures('publish-played')
+    ds(0, 'pad', 'key F6 150', 'wait 4000')
+    ds(1, 'cmd', 'puppet.job', 'find', 'press'); check('the_other_finds_it', bool(until(lambda: 'ridge' in state(1).lower(), 60, 5))); report['found'] = state(1); check('its_finder_is_open', not report['found'].startswith('closed')); live.pictures('publish-found')
+    ds(0, 'pad', 'key F6 150', 'wait 3000')
+
+
 def places(doc):
     """Every place of a job document, as the lists that hold it (x, height, y)."""
     out = [doc['start']['at']] + [o['at'] for k in ('checkpoints', 'objects') for o in doc.get(k) or []] + [a['circle']['at'] for a in doc.get('areas') or [] if a.get('circle')]
@@ -289,10 +314,11 @@ def teams():
 
 
 try:
-    live.setup(configure, (*(('--policy-set', 'hostile=on') if 'online' in PARTS or 'find' in PARTS or 'events' in PARTS else ()), *(('--policy-set', 'open_play=on') if 'find' in PARTS or 'events' in PARTS else ()), *(('--policy-set', 'job_events=2') if 'events' in PARTS else ())), before_launch=write_jobs)
+    on = lambda rule, *parts: ('--policy-set', rule) if set(parts) & set(PARTS) else ()
+    live.setup(configure, (*on('hostile=on', 'online', 'find', 'publish', 'events'), *on('open_play=on', 'find', 'publish', 'events'), *on('job_events=2', 'events')), before_launch=write_jobs)
     for slot in ALL: ds(slot, 'cmd', 'puppet.ride', 'on')
     time.sleep(3)
-    for part in PARTS: dict(match=match, delivery=delivery, online=online, teams=teams, find=find, starters=starters, events=events)[part]()
+    for part in PARTS: dict(match=match, delivery=delivery, online=online, teams=teams, find=find, starters=starters, events=events, publish=publish)[part]()
     check('alive', live.alive())
 except (Exception, SystemExit, KeyboardInterrupt):
     live.ok = False

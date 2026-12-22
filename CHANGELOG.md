@@ -18,6 +18,19 @@ In no download yet. Checked with game-free tests; not yet seen live unless an en
 - **The main server starts things by itself.** Every 20 minutes it invites everyone to one of its jobs or matches (server rule `job_events`).
 - **After a job, F11 asks what next:** play it again with everyone, say you liked it, or go back.
 - **Strandbox: play from where you look** (Ctrl and Enter), and F6 ends a test at once.
+## v0.5.1 (2026-12-23, alpha)
+
+Only the game's side changes: a server from v0.5.0 works with it.
+
+### Fixed
+
+- **You can publish what you built from the air.** In v0.5.0 the only way to publish, save or open a job was the debug menu, which players on
+  the main server do not have. Now **P** opens **Save and share**: publish, save, copy as text, open copied text, a new job, and your saved jobs.
+  With a controller it is the catalogue's last shelf. A job without a name is asked for one first. Seen live with two game copies: built,
+  named and published by one, found by the other.
+- **A race stays a race when you open it again.** A saved or copied race or match opened as a convoy, and **Enter** in the building view played it as one.
+- **Keys do one thing while you build from the air.** Letters like **K**, **H** and **P** also did what they do on foot, such as recording a route.
+- **What the server answered is shown while you build,** also when it refuses the job.
 
 ## v0.5.0 (2026-12-23, alpha)
 

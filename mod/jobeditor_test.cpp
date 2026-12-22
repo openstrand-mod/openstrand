@@ -544,6 +544,7 @@ int main(){
       assert(go("put capture 50 10 0")&&d.valid()&&d.draft().areas[0].capture&&jobs::pointsOf(d.draft())->cases==100&&d.draft().modes.front()==jobs::Mode::Race);
       assert(go("put points")&&jobs::pointsOf(d.draft())->cases==250&&go("put timefall 50 10 0")&&go("size 200")&&d.draft().objects[0].spawn.spread==200&&go("put hostile")&&d.draft().modes.front()==jobs::Mode::Hostile&&d.valid());
       std::string why;jobeditor::Editor y;assert(y.load(d.document(),&why)&&y.things()==d.things()&&jobs::pointsOf(y.draft())->cases==250);
+      for(const char* m:{"race","hostile","convoy"}){jobeditor::Editor r,s;assert(r.load(d.document(),&why)&&r.apply(std::string("set mode ")+m,at(0,0)).ok&&s.load(r.document(),&why)&&s.draft().modes==r.draft().modes);}   // opened again as what it was made
       assert(go("put checkpoint 80 10 0")&&d.draft().stages[0].objectives.size()==1);
       assert(go("sel a1")&&go("del")&&d.valid()&&go("put points")&&go("put points")&&go("put points")&&!jobs::pointsOf(d.draft())&&d.valid());}
      // The only checkpoint gone: nothing to do yet, said, not a broken job.

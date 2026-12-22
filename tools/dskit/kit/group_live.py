@@ -475,12 +475,12 @@ class Live:
             self.require('both_shown', until(lambda: all(all_shown(self.log(s), len(self.slots)) for s in self.slots), 90))
 
     def pictures(self, name):
-        """A picture of each launched game's screen (for the record, never judged), and its UI line from the log."""
+        """A picture of each launched game's screen, NAME-s0, NAME-s1 (for the record, never judged), and its UI line from the log."""
         out = {}
         for slot in sorted(self.runtime.active):
             try:
                 lines = re.findall(r'^UI state: .*$', self.log(slot), re.M)
-                out[f's{slot}'] = dict(picture=self.ds(slot, 'shot', name)[-200:], ui=lines[-1][:200] if lines else None)
+                out[f's{slot}'] = dict(picture=self.ds(slot, 'shot', f'{name}-s{slot}')[-200:], ui=lines[-1][:200] if lines else None)
             except Exception as e:
                 out[f's{slot}'] = dict(picture='no picture: ' + str(e)[-160:])
         return out

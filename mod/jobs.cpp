@@ -517,7 +517,8 @@ std::string write(const Job& given,bool rules,bool id){
         o+=",\"forked_from\":"+(j.forkedFrom?"{\"id\":"+quote(j.forkedFrom->id)+",\"version\":"+u(j.forkedFrom->version)+",\"author\":"+authorJson(j.forkedFrom->author)+"}":std::string("null"));
         o+=",\"name\":"+quote(j.name)+",\"text\":"+quote(j.text);}
     o+=j.story?",\"kind\":\"story\",\"content\":{\"catalogue\":"+quote(j.contentRef.catalogue)+",\"entry\":"+quote(j.contentRef.entry)+"},\"modes\":[":",\"kind\":\"player\",\"content\":null,\"modes\":[";
-    for(size_t i=0;i<j.modes.size();++i)o+=std::string(i?",":"")+"\""+ModeNames[size_t(j.modes[i])]+"\"";
+    {auto modes=j.modes;std::sort(modes.begin(),modes.end());   // the document's order, whatever the maker's: the same job is the same text
+     for(size_t i=0;i<modes.size();++i)o+=std::string(i?",":"")+"\""+ModeNames[size_t(modes[i])]+"\"";}
     o+="],\"team\":{\"min\":"+u(j.teamMin)+",\"max\":"+u(j.teamMax)+"}";
     if(j.start.anywhere)o+=",\"start\":null";
     else{o+=",\"start\":{\"at\":"+pt(j.start.at)+(j.start.region?",\"region\":"+u(j.start.region):std::string())+",\"radius\":"+u(j.start.radius)+",\"cases\":"+u(j.start.cases)+",\"give\":[";

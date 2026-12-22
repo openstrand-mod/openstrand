@@ -99,6 +99,14 @@ int main(){
      const auto on=t.e.selected();Buttons u;u.before=true;t.step(u,t.aim(0,300));t.step({},t.aim(0,300));t.step(d,t.aim(0,300));CHECK(t.e.selected()==on&&t.refused==0);}
     // Unhurt is the player's, not the job's: the document does not change.
     {Bench t;const auto was=t.e.document();CHECK(!t.e.dryUnhurt()&&t.e.apply("set unhurt 1",{},1).ok&&t.e.dryUnhurt()&&t.e.document()==was&&!t.e.apply("set unhurt 2",{},1).ok);}
+    // Save and share: P opens its shelf, the last; what is taken there is asked of the caller and is not in the hand. Publishing says why not.
+    {Bench t;auto d=creator::deeds(t.e,{"draft-old-road","notes"},"");CHECK(d.size()==6&&d[0].id=="do:publish"&&d[0].card.tag=="Not yet"&&d[0].card.text.find("begin with a whole job")!=std::string::npos&&d[4].id=="do:open paste"&&d[5].id=="do:open draft-old-road"&&d[5].card.name=="Old road");
+     t.e.apply("put checkpoint 50 10 0",{},1);t.e.apply("sel none",{},1);d=creator::deeds(t.e,{"draft-old-road"},"");CHECK(d[0].card.tag.empty()&&d[0].card.text.find("name it first")!=std::string::npos&&d[1].card.tag.empty());
+     CHECK(creator::deeds(t.e,{},"No server")[0].card.text=="No server"&&creator::deeds(t.e,{},"No server")[1].card.tag.empty());
+     t.hand.share(creator::deedItems(d));const auto held=t.hand.item();t.press(&Buttons::share,t.aim(0,300));CHECK(t.hand.open()&&t.hand.shelves()[t.hand.shelf()]=="Save and share"&&t.hand.cards().size()==6);
+     {creator::Painter p;creator::View v;v.editor=&t.e;v.hand=&t.hand;v.deeds=d;const auto s=p.paint(v);CHECK(s.catalogue.shelves.back().name=="Save and share"&&s.catalogue.cards.size()==6&&s.catalogue.cards[0].verb=="Publish"&&s.catalogue.shelves.size()==t.hand.shelves().size());}
+     t.press(&Buttons::act,t.aim(0,300));CHECK(!t.hand.open()&&t.hand.item()==held&&t.hand.taken()=="do:publish"&&t.hand.taken().empty()&&t.e.draft().checkpoints.size()==1);
+     t.press(&Buttons::open,t.aim(0,300));t.press(&Buttons::left,t.aim(0,300));t.press(&Buttons::left,t.aim(0,300));CHECK(t.hand.shelves()[t.hand.shelf()]=="Save and share");}                               // on a controller: Back, LB twice
     // Y on a thing that can be linked links it instead of copying onto it.
     {flyedit::Hand h({{"area","Area","The job"}});Buttons none,y;y.copy=true;Aim a;a.found=true;a.thing="o1";flyedit::Seen s;s.chosen=1;h.step(none,a,s,0);
      a.link=flyedit::Link::On;auto o=h.step(y,a,s,10);CHECK(o.lines.size()==1&&o.lines[0]=="link o1");h.step(none,a,s,20);

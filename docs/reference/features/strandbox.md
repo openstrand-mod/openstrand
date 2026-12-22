@@ -52,6 +52,7 @@ whether it can be played (top left), what is at hand (the bar at the bottom) and
 | Join what is chosen, so it moves as one; or take it apart | | J |
 | Keep what is chosen as a thing of your own | | K |
 | Undo, redo | L3 | Backspace or Ctrl+Z, Ctrl+Y |
+| Publish, save, copy as text, open copied text, a new job, the saved ones | Back, last shelf | P |
 | Play it, and come back to the same view | Start | Enter |
 | Play it from the point you look at; checkpoints before it count as done | | Ctrl and Enter |
 | While you try it: back to building at once | | F6 |
@@ -66,6 +67,8 @@ whether it can be played (top left), what is at hand (the bar at the bottom) and
   The rules set the points to win, the time, two to four teams, and race or hostile race.
 - Only settings that work on the thing are listed (`flyedit-test` turns every one of them both ways).
 - A job with a name of its own is saved when you land or play it.
+- **Save and share** is the catalogue's last shelf. A card that cannot be used yet says why; publishing or saving a job without a name asks for it
+  first, and goes on by itself. What the server answered is shown at the top of the screen (`jobmatch_smoke.py`, part `publish`).
 - The game's own HUD stays on screen; no switch for it is known (`mod/game_offsets.md`, the game-state flags).
 
 The interface is `mod/creator.*` (what there is and what is shown), `mod/flyedit.*` (what the buttons do) and `mod/overlay_ui.*` (how it

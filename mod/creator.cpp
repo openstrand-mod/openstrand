@@ -96,8 +96,27 @@ const Kind* kitKind(const jobeditor::Editor& e,const std::string& id){   // vali
     static Kind k;for(auto& x:e.kits())if("kit:"+x.id==id){k={id,x.name,inIt(x,", "),"Mine",uint16_t(Wand),Mint,flyedit::Hand::Mine};
         if(const auto* f=x.things.size()==1||!x.things.front().asset.empty()?find(x.things.front().asset):nullptr)k.icon=f->icon;return &k;}
     return nullptr;}
+// Why it cannot be played yet, for the player; "" when it can.
+std::string missing(const jobeditor::Editor& e){
+    if(e.valid())return {};
+    if(e.things().size()<=1)return "Place something, or begin with a whole job";
+    std::string s=e.errors().empty()?"Nothing to do in it yet":e.errors().front();
+    if(s.rfind("nothing to do yet",0)==0)s="Give it a goal: a checkpoint, a capture zone, or cargo with a delivery point";
+    return s;}
 }
 std::vector<flyedit::Item> mine(const jobeditor::Editor& e){std::vector<flyedit::Item> v;for(auto& k:e.kits())v.push_back({"kit:"+k.id,k.name,flyedit::Hand::Mine,inIt(k,", ")});std::sort(v.begin(),v.end(),[](auto& a,auto& b){return a.name<b.name;});return v;}
+std::vector<Deed> deeds(const jobeditor::Editor& e,const std::vector<std::string>& saved,const std::string& why){
+    std::vector<Deed> v;const std::string lacks=missing(e),name=e.draft().name;const bool named=name!="New job";
+    auto add=[&](const std::string& id,const std::string& n,const std::string& text,const char* tag,uint16_t icon,uint32_t tint,const char* verb){overlay::Card c;c.name=n;c.text=text;c.tag=tag;c.icon=icon;c.tint=tint;c.verb=verb;v.push_back({id,c});};
+    const std::string no=!why.empty()?why:lacks;
+    add("do:publish","Publish",!no.empty()?no:std::string("Puts it on this server for everyone to play")+(named?"":". You name it first"),no.empty()?"":"Not yet",Message,no.empty()?Leaf:White,"Publish");
+    add("do:save","Save",lacks.empty()?named?"Keeps \""+name+"\" on this PC":"Keeps it on this PC. You name it first":lacks,lacks.empty()?"":"Not yet",Save,Ice,"Save");
+    add("do:copy","Copy as text",lacks.empty()?"A text on the clipboard that others can paste into their Strandbox":lacks,lacks.empty()?"":"Not yet",Copy,Ice,"Copy");
+    add("do:new","New job","Starts with nothing, where you look. This one stays saved if it has a name","",Wand,Mint,"New job");
+    add("do:open paste","Open copied text","A job somebody sent you as text: copy it, then open it here","",Route,Mint,"Open");
+    for(auto& f:saved){if(f.rfind("draft-",0)!=0)continue;std::string n=f.substr(6);for(auto& c:n)if(c=='-')c=' ';if(!n.empty()&&n[0]>='a'&&n[0]<='z')n[0]=char(n[0]-32);add("do:open "+f,n,"A job you saved on this PC","",Route,Gold,"Open");}
+    return v;}
+std::vector<flyedit::Item> deedItems(const std::vector<Deed>& d){std::vector<flyedit::Item> v;for(auto& x:d)v.push_back({x.id,x.card.name,flyedit::Hand::Share,x.card.text});return v;}
 std::vector<std::string> bar(){return {"checkpoint","finish","resins_small","capture","message","shelter","truck","mule","titan"};}
 std::vector<Part> parts(const std::string& id){
     if(id=="start:delivery")return {{"start",0,0,{}},{"resins_small",6,-3,{}},{"resins",6,0,{}},{"metals",6,3,{}},{"truck",2,12,{}},{"mule",60,-12,{"set count 2"}},{"mule",70,14,{}},{"finish",120,0,{"set size 15"}},{"",0,0,{"sel none"}}};
@@ -269,13 +288,11 @@ overlay::Scene Painter::paint(const View& v){
     if(p&&p->sides)s.chips.push_back({std::to_string(p->sides)+" teams",People,Mint});
     if(p&&p->seconds)s.chips.push_back({std::to_string(p->seconds/60)+" min",Clock,White});else for(auto& r:d.restrictions)if(r.rule==jobs::Rule::TimeLimit)s.chips.push_back({std::to_string(r.seconds/60)+" min",Clock,White});
     s.chips.push_back({"Up to "+std::to_string(d.teamMax),Person,White});
-    s.ready=e.valid();const bool empty=things.size()<=1;
-    s.status=s.ready?"Ready to play":empty?"Place something, or begin with a whole job":e.errors().empty()?"Nothing to do in it yet":e.errors().front();
-    if(!s.ready&&s.status.rfind("nothing to do yet",0)==0)s.status="Give it a goal: a checkpoint, a capture zone, or cargo with a delivery point";
+    s.ready=e.valid();const bool empty=things.size()<=1;s.status=s.ready?"Ready to play":missing(e);
     // The hand.
     for(auto& id:hand.bar()){const auto* k=find(id);if(!k)k=kitKind(e,id);if(k)s.bar.push_back({k->name,k->text,k->tag,"","",k->icon,k->tint});}
     s.slot=hand.slot();const auto h=hand.hints(v.aim,v.seen,v.pad);s.action=h.action;s.able=h.able;s.keys=h.keys;s.asks=v.asks;s.typed=v.typed;
-    if(hand.open()){auto& c=s.catalogue;c.open=true;c.shelves=shelves();if(!e.kits().empty())c.shelves.insert(c.shelves.begin()+1,{flyedit::Hand::Mine,Hands,Mint,e.kits().size()});c.shelf=hand.search().empty()?hand.shelf():size_t(-1);c.card=hand.card();c.search=hand.search();for(auto* i:hand.cards()){const auto* k=find(i->id);if(k)c.cards.push_back({k->name,k->text,k->tag,facts(*k),whole(k->id)?"IN IT":"YOU CAN SET",k->icon,k->tint});else if((k=kitKind(e,i->id)))for(auto& x:e.kits())if("kit:"+x.id==i->id)c.cards.push_back({k->name,k->text,"",inIt(x,"|"),"IN IT",k->icon,k->tint});}if(empty&&hand.search().empty()&&hand.shelf()==0)c.title="What will you make?";s.cursor=v.cursor;s.cx=v.cx;s.cy=v.cy;}
+    if(hand.open()){auto& c=s.catalogue;c.open=true;c.shelves=shelves();if(!e.kits().empty())c.shelves.insert(c.shelves.begin()+1,{flyedit::Hand::Mine,Hands,Mint,e.kits().size()});if(!v.deeds.empty())c.shelves.push_back({flyedit::Hand::Share,Message,Leaf,v.deeds.size()});c.shelf=hand.search().empty()?hand.shelf():size_t(-1);c.card=hand.card();c.search=hand.search();for(auto* i:hand.cards()){const auto* k=find(i->id);if(i->id.rfind("do:",0)==0){for(auto& d:v.deeds)if(d.id==i->id)c.cards.push_back(d.card);}else if(k)c.cards.push_back({k->name,k->text,k->tag,facts(*k),whole(k->id)?"IN IT":"YOU CAN SET",k->icon,k->tint});else if((k=kitKind(e,i->id)))for(auto& x:e.kits())if("kit:"+x.id==i->id)c.cards.push_back({k->name,k->text,"",inIt(x,"|"),"IN IT",k->icon,k->tint});}if(empty&&hand.search().empty()&&hand.shelf()==0)c.title="What will you make?";s.cursor=v.cursor;s.cx=v.cx;s.cy=v.cy;}
     // The settings.
     if(!chosen.empty()||hand.jobOpen()){const auto rows=settings(e);auto& q=s.panel;q.open=true;q.row=std::min(hand.row(),rows.empty()?size_t(0):rows.size()-1);for(auto& r:rows)q.rows.push_back(r.look);if(!rows.empty())q.help=rows[q.row].help;
         if(chosen.empty()){q.title="The rules";q.sub="How this job is played";q.icon=Gear;q.tint=Ice;}
