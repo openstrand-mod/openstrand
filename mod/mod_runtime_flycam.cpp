@@ -229,13 +229,13 @@ bool flycamAllowed(Runtime& r){return r.inWorldNow()&&!(r.cache.local.flags&(ds:
         if(editor->things().size()<=1&&!flyHand->open()){flyHand->open(true);flyHand->point(0,mod::flyedit::Hand::npos);}   // nothing made yet: a whole job to begin with
         if(!flyLock.take&&sampler)flyLock=mod::dialog::nativeLock(*sampler,0x4d464c59);   // 'MFLY'
         flyLocked=flyLock.take&&flyLock.take();
-        flycamPinning=true;flycamReleaseFrom=0;flycamObserver(true);editor->hide();flyHud(false);
+        flycamPinning=true;flycamReleaseFrom=0;flycamObserver(true);editor->hide();
         note(("STRANDBOX flying"+std::string(flyLocked?"":" (the controls could not be locked)")+"\n").c_str());
     }
     // The flight is over, whatever ended it.
     void Runtime::flyEnd(){
         if(!flyEditing)return;
-        flyWrite(false);flySave();flyHud(true);if(flyHand)flyHand->open(false);if(flyKeys){flyKeys=false;if(editorKeys.give)editorKeys.give();}
+        flyWrite(false);flySave();if(flyHand)flyHand->open(false);if(flyKeys){flyKeys=false;if(editorKeys.give)editorKeys.give();}
         flyEditing=false;flyReturn=FlyReturn::No;mod::overlay::publish(nullptr);
         if(flyHand&&editor)for(auto& l:flyHand->stop())editor->apply(l,{},mod::nowMs());
         if(flyLocked&&flyLock.give)flyLock.give();
@@ -274,17 +274,6 @@ bool flycamAllowed(Runtime& r){return r.inWorldNow()&&!(r.cache.local.flags&(ds:
     void Runtime::flySave(){
         if(!editor||!editor->active()||editor->draft().name=="New job"||!editor->valid()||editor->revision()==flySaved)return;
         flySaved=editor->revision();strandboxEdit("save",mod::nowMs());
-    }
-    // The game's own HUD, off while he builds: the game-state bit it has for that (HUDHideImmediately, ui.h), asked for under its lock
-    // as its setter does (0x2dce3d0, 0x2dd3b80). Only where the state object is the one known.
-    void Runtime::flyHud(bool shown){
-        if(shown==!flyHudHidden)return;
-#ifdef _WIN32
-        uint64_t state=0,type=0;if(!sampler||!sampler->read(sampler->base+0x7bf6e88,&state,8)||!state||!sampler->read(state,&type,8)||type!=sampler->base+0x3dfedb0)return;
-        auto* lock=reinterpret_cast<PSRWLOCK>(state+0x20);auto* next=reinterpret_cast<volatile uint64_t*>(state+mod::ui::FlagsNext);
-        AcquireSRWLockExclusive(lock);*next=shown?*next&~mod::ui::bit(44):*next|mod::ui::bit(44);ReleaseSRWLockExclusive(lock);
-        flyHudHidden=!shown;note(shown?"STRANDBOX the game's HUD is back\n":"STRANDBOX the game's HUD is off\n");
-#endif
     }
     // A whole job around the point aimed at, turned the way the view looks, every part of it on its own ground; one step of undo.
     void Runtime::flyBegin(const std::string& id,const mod::flyedit::Point& at,uint64_t now){

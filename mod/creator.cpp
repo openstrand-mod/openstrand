@@ -8,6 +8,7 @@
 #include "vehiclekinds.h"
 #include <algorithm>
 #include <cmath>
+#include <map>
 #include <set>
 namespace mod::creator {
 namespace {
@@ -41,8 +42,10 @@ extern const Option Options[18];
 bool offered(const Option&,const std::string& kind,const trapopts::Options& has,spawnkinds::Behaviour);   // this build can do it with this one
 // What can be set on a thing, for the catalogue: "Size|Name|...".
 std::string facts(const Kind& k){
-    if(whole(k.id))return {};
-    std::vector<std::string> v;const auto* x=spawnkinds::find(k.id);
+    std::vector<std::string> v;
+    if(whole(k.id)){std::map<std::string,int> n;for(auto& p:parts(k.id))if(!p.what.empty()&&p.what!="start"){const auto* x=find(p.what);const std::string name=x?x->name:p.what;if(!n[name]++)v.push_back(name);}
+        std::string s;for(auto& i:v)s+=(s.empty()?"":"|")+i+(n[i]>1?" x"+std::to_string(n[i]):"");return s;}
+const auto* x=spawnkinds::find(k.id);
     if(x){if(x->limit>1)v={"How many","Spread"};int ways=0;for(auto b:{spawnkinds::Behaviour::Roam,spawnkinds::Behaviour::Hold,spawnkinds::Behaviour::Toward})ways+=spawnkinds::allows(*x,b);if(ways>1)v.push_back("What it does");
         for(auto& q:Options)if(offered(q,k.id,{},spawnkinds::allows(*x,spawnkinds::Behaviour::Roam)?spawnkinds::Behaviour::Roam:spawnkinds::Behaviour::Hold))v.push_back(q.label);}
     else if(k.shelf=="Structures"||k.shelf=="Vehicles")v={"Facing"};else if(k.shelf=="Weather")v={"Size"};else if(k.id=="patrol")v={"At the end of it"};else if(k.id=="message")v={"The words","Size"};else if(k.shelf=="The job"||k.shelf=="Compete")v={"Size"};
@@ -240,9 +243,9 @@ overlay::Scene Painter::paint(const View& v){
     s.status=s.ready?"Ready to play":empty?"Place something, or begin with a whole job":e.errors().empty()?"Nothing to do in it yet":e.errors().front();
     if(!s.ready&&s.status.rfind("nothing to do yet",0)==0)s.status="Give it a goal: a checkpoint, a capture zone, or cargo with a delivery point";
     // The hand.
-    for(auto& id:hand.bar()){const auto* k=find(id);if(k)s.bar.push_back({k->name,k->text,k->tag,"",k->icon,k->tint});}
+    for(auto& id:hand.bar()){const auto* k=find(id);if(k)s.bar.push_back({k->name,k->text,k->tag,"","",k->icon,k->tint});}
     s.slot=hand.slot();const auto h=hand.hints(v.aim,v.seen,v.pad);s.action=h.action;s.able=h.able;s.keys=h.keys;s.asks=v.asks;s.typed=v.typed;
-    if(hand.open()){auto& c=s.catalogue;c.open=true;c.shelves=shelves();c.shelf=hand.search().empty()?hand.shelf():size_t(-1);c.card=hand.card();c.search=hand.search();for(auto* i:hand.cards())if(const auto* k=find(i->id))c.cards.push_back({k->name,k->text,k->tag,facts(*k),k->icon,k->tint});s.cursor=v.cursor;s.cx=v.cx;s.cy=v.cy;}
+    if(hand.open()){auto& c=s.catalogue;c.open=true;c.shelves=shelves();c.shelf=hand.search().empty()?hand.shelf():size_t(-1);c.card=hand.card();c.search=hand.search();for(auto* i:hand.cards())if(const auto* k=find(i->id))c.cards.push_back({k->name,k->text,k->tag,facts(*k),whole(k->id)?"IN IT":"YOU CAN SET",k->icon,k->tint});if(empty&&hand.search().empty()&&hand.shelf()==0)c.title="What will you make?";s.cursor=v.cursor;s.cx=v.cx;s.cy=v.cy;}
     // The settings.
     if(!chosen.empty()||hand.jobOpen()){const auto rows=settings(e);auto& q=s.panel;q.open=true;q.row=std::min(hand.row(),rows.empty()?size_t(0):rows.size()-1);for(auto& r:rows)q.rows.push_back(r.look);if(!rows.empty())q.help=rows[q.row].help;
         if(chosen.empty()){q.title="The rules";q.sub="How this job is played";q.icon=Gear;q.tint=Ice;}

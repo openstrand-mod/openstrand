@@ -252,6 +252,18 @@ def ui(p):
     p.command('stopped', 'puppet.job', ['edit', 'back'], r'^STRANDBOX (back|dry run stopped|flying)', capture=show, kind='native')
     p.command('closed', 'puppet.job', ['edit', 'close'], r'^STRANDBOX close', capture=show, kind='native'); p.sleep(2); p.shot('ui-hud-back')
 
+def mouse(p):
+    # The catalogue as a player with a mouse has it: letters search, the pointer finds a card, a click takes it (real input).
+    show = r'^(STRANDBOX|OVERLAY) '
+    p.ride('goto', *OUTDOORS)
+    p.command('a new draft', 'puppet.job', ['edit', 'new'], r'^STRANDBOX new', capture=show, kind='native')
+    p.pad('F6', 'key F6 250', 'wait 3000', expect=r'^STRANDBOX flying', capture=show, stop=True)
+    real_keys(p, 'tap:W:60', 'tap:A:60', 'wait:700'); p.shot('mouse-search')
+    real_keys(p, 'tap:BACK:60', 'tap:BACK:60', 'wait:300', 'look:-260:-150', 'wait:500'); p.shot('mouse-pointer')
+    real_keys(p, 'click:L:80', 'wait:700'); p.shot('mouse-taken')
+    p.pad('the rest by the pad: down and placed', 'key E 2000', 'look 0 -1 330', 'wait 800', 'press A 150', 'wait 1500', expect=r'^STRANDBOX put ', capture=show); p.shot('mouse-placed')
+    p.command('closed', 'puppet.job', ['edit', 'close'], r'^STRANDBOX close', capture=show, kind='native')
+
 STEPS = [('start', 'native', 'F6: Strandbox opens and the camera leaves Sam', start), ('up', 'native', 'up, and look down', up),
          ('build', 'native', 'place, drag, undo, an area', build), ('back', 'native', 'back to Sam, who walks', back), ('far', 'native', 'over a kilometre away and back', far),
          ('play', 'native', 'play the job from the air', play),
@@ -264,7 +276,8 @@ STEPS = [('start', 'native', 'F6: Strandbox opens and the camera leaves Sam', st
          ('words', 'native', 'a patrol route, a message and a name from the air', words),
          ('match', 'native', 'a capture match in a storm, from the air to its end', match),
          ('boss', 'native', 'a titan placed from the air, met and gone with the job', boss),
-         ('ui', 'native', 'the creator: catalogue, a whole job, rules, settings, undo, play', ui)]
+         ('ui', 'native', 'the creator: catalogue, a whole job, rules, settings, undo, play', ui),
+         ('mouse', 'native', 'the catalogue by keyboard and mouse', mouse)]
 def config(selected): return dict(puppet_probe=True, jobs=True, strandbox=True, virtual_pad=True, job_actions='boss', job_arena_bosses=True)
 PROBE = Probe('strandfly', __doc__, STEPS, 'ep3-28h', config)
 if __name__ == '__main__': raise SystemExit(PROBE.main())

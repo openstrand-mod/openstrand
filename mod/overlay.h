@@ -18,12 +18,12 @@ using Vec3=std::array<double,3>;
 struct Ring { Vec3 at{};float radius=1;uint32_t color=0xffffffff;float width=2;std::vector<Vec3> rim;float wall=0;bool strong=false; };   // rim: its edge on the ground; wall: a glow so many metres high
 struct Line { std::vector<Vec3> points;uint32_t color=0xffffffff;float width=2;bool closed=false,flows=false,arrow=false; };   // flows: dashes that run along it
 struct Label { Vec3 at{};std::string text,sub;uint32_t color=0xffffffff;uint16_t icon=0;int weight=1; };                      // weight: 0 quiet, 1, 2 chosen or pointed at
-struct Card { std::string name,text,tag,facts;uint16_t icon=0;uint32_t tint=0xffffffff; };
+struct Card { std::string name,text,tag,facts,about;uint16_t icon=0;uint32_t tint=0xffffffff; };
 struct Shelf { std::string name;uint16_t icon=0;uint32_t tint=0xffffffff;size_t count=0; };
 struct Chip { std::string text;uint16_t icon=0;uint32_t tint=0xffffffff; };
 struct Row { std::string label,value;float part=-1;bool toggle=false,on=false,changed=false; };   // part: 0..1 along its range, below 0 none
 struct Panel { bool open=false;std::string title,sub,help;uint16_t icon=0;uint32_t tint=0xffffffff;std::vector<Row> rows;size_t row=0; };
-struct Catalogue { bool open=false;std::vector<Shelf> shelves;size_t shelf=0;std::vector<Card> cards;size_t card=0;std::string search; };
+struct Catalogue { bool open=false;std::string title="Catalogue";std::vector<Shelf> shelves;size_t shelf=0;std::vector<Card> cards;size_t card=0;std::string search; };
 struct Scene {
     std::vector<Ring> rings;std::vector<Line> lines;std::vector<Label> labels;
     std::string title;std::vector<Chip> chips;std::string status;bool ready=false;   // the job, and whether it can be played
@@ -46,6 +46,8 @@ std::pair<unsigned,unsigned> size();            // the picture's, 0 before the f
 std::array<double,3> project(const Camera&,const Vec3&,double w,double h);
 // Where the catalogue's parts are on a picture of w by h, for the drawing and for the pointer.
 struct Box { float x=0,y=0,w=0,h=0;bool has(float px,float py) const {return px>=x&&px<x+w&&py>=y&&py<y+h;} };
+// How large everything is drawn: as designed for a picture 1080 high, and on a smaller one not smaller than can be read.
+inline float scale(float h){return std::max(h/1080.f,std::min(.8f,h/900.f));}
 struct Layout {
     float k=1;Box window,shelves,grid,detail,search;unsigned columns=4,rows=3;float cardW=0,cardH=0,gap=0,shelfH=0;
     static Layout of(float w,float h);
@@ -54,7 +56,7 @@ struct Layout {
     Box shelf(size_t i) const {return {shelves.x,shelves.y+float(i)*shelfH,shelves.w,shelfH};}
 };
 inline Layout Layout::of(float w,float h){
-    Layout l;const float k=l.k=h/1080.f;const float W=std::min(w-120*k,1620*k),H=std::min(h-170*k,850*k);
+    Layout l;const float k=l.k=scale(h);const float W=std::min(w-120*k,1620*k),H=std::min(h-170*k,850*k);
     l.window={(w-W)/2,(h-H)/2-20*k,W,H};const float p=30*k,top=96*k;
     l.shelfH=std::min(56*k,(H-top-p)/11);l.shelves={l.window.x+p,l.window.y+top,236*k,H-top-p};
     const float detail=330*k;l.detail={l.window.x+W-p-detail,l.window.y+top,detail,H-top-p};

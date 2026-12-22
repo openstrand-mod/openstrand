@@ -17,7 +17,7 @@ struct Picture { int w=0,h=0;std::vector<uint8_t> rgb;
             for(int c=0;c<3;++c){auto p=[&](int X,int Y){return float(rgb[(size_t(Y)*size_t(w)+size_t(X))*3+size_t(c)]);};o.rgb[(size_t(y)*size_t(W)+size_t(x))*3+size_t(c)]=uint8_t((p(x0,y0)*(1-a)+p(x1,y0)*a)*(1-b)+(p(x0,y1)*(1-a)+p(x1,y1)*a)*b);}}
         return o;}
 };
-inline void textures(ImDrawData* d){if(d->Textures)for(ImTextureData* t:*d->Textures)if(t->Status!=ImTextureStatus_OK){if(t->Status==ImTextureStatus_WantDestroy){t->SetStatus(ImTextureStatus_Destroyed);continue;}t->SetTexID(ImTextureID(reinterpret_cast<uintptr_t>(t)));t->SetStatus(ImTextureStatus_OK);}}
+inline void textures(ImDrawData* d){if(d->Textures)for(ImTextureData* t:*d->Textures)if(t->Status!=ImTextureStatus_OK){if(t->Status==ImTextureStatus_WantDestroy){t->SetTexID(ImTextureID_Invalid);t->SetStatus(ImTextureStatus_Destroyed);continue;}t->SetTexID(ImTextureID(reinterpret_cast<uintptr_t>(t)));t->SetStatus(ImTextureStatus_OK);}}
 inline void draw(ImDrawData* data,Picture& out){
     textures(data);
     for(const ImDrawList* l:data->CmdLists)for(const ImDrawCmd& cmd:l->CmdBuffer){

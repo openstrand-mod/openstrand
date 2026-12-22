@@ -74,6 +74,8 @@ struct World {
         d->PrimReserve(6,4);const auto n=ImDrawIdx(d->_VtxCurrentIdx);for(int i:{0,1,2,0,2,3})d->PrimWriteIdx(ImDrawIdx(n+i));for(int i=0;i<4;++i)d->PrimWriteVtx(q[i],uv,i<2?col:(col&0xffffff));}
     void ring(const Ring& r) const {
         std::vector<Vec3> flat;const auto* l=&r.rim;
+        if(!l->empty()){   // round between the places looked at, and the ground's height eased from one to the next
+            const size_t n=l->size(),m=std::max<size_t>(1,std::min<size_t>(4,192/n));if(m>1){for(size_t i=0;i<n;++i)for(size_t j=0;j<m;++j){const double u=double(j)/double(m),e=u*u*(3-2*u),a=(double(i)+u)*6.283185307179586/double(n);flat.push_back({r.at[0]+r.radius*std::sin(a),r.at[1]+r.radius*std::cos(a),(*l)[i][2]+((*l)[(i+1)%n][2]-(*l)[i][2])*e});}l=&flat;}}
         if(l->empty()){const int n=r.radius<8?32:r.radius<60?64:96;for(int i=0;i<n;++i){const double a=i*6.283185307179586/n;flat.push_back({r.at[0]+r.radius*std::sin(a),r.at[1]+r.radius*std::cos(a),r.at[2]+.1});}l=&flat;}
         const float near=far(std::sqrt(std::pow(r.at[0]-c.at[0],2)+std::pow(r.at[1]-c.at[1],2)+std::pow(r.at[2]-c.at[2],2)));const float pulse=r.strong?.82f+.18f*float(std::sin(p.t*4)):1;
         const size_t n=l->size();
@@ -165,7 +167,7 @@ void catalogue(const Pen& p,const Scene& s){
     static Catalogue last;const auto& given=s.catalogue;const float in=p.ease("catalogue",given.open?1.f:0.f,18,0);if(given.open)last=given;if(in<.01f)return;
     const auto& c=last;const auto l=Layout::of(p.w,p.h);const float k=p.k;const float dy=(1-in)*18*k;auto& d=*p.d;
     d.AddRectFilled({0,0},{p.w,p.h},rgb(0x04070A,.62f*in));p.glass(l.window.x,l.window.y+dy,l.window.w,l.window.h,22*k,in);
-    p.text(p.f.bold,30,l.shelves.x+2*k,l.window.y+26*k+dy,fade(Text,in),"Catalogue");
+    p.text(p.f.bold,30,l.shelves.x+2*k,l.window.y+26*k+dy,fade(Text,in),c.title);
     // The search.
     {const bool on=!c.search.empty();const auto& b=l.search;p.box(b.x,b.y+dy,b.w,b.h,fade(rgb(0x060A0E,.7f),in),12*k);p.edge(b.x,b.y+dy,b.w,b.h,fade(on?Accent:Hair,in),12*k,on?1.6f*k:1);p.icon(icons::Search,b.x+23*k,b.y+b.h/2+dy,16,fade(on?Accent:Soft,in));
      p.text(p.f.text,18,b.x+44*k,b.y+9.5f*k+dy,fade(on?Text:Faint,in),on?c.search+(std::fmod(p.t,1.)<.5?"|":""):"Type to search");}
@@ -189,7 +191,7 @@ void catalogue(const Pen& p,const Scene& s){
     {const auto& b=l.detail;p.box(b.x,b.y+dy,b.w,b.h,fade(rgb(0x070B10,.62f),in),16*k);p.edge(b.x,b.y+dy,b.w,b.h,fade(Hair,in),16*k,1);
      if(c.card<c.cards.size()){const auto& x=c.cards[c.card];const float side=150*k,cx=b.x+b.w/2,top=b.y+34*k+dy;for(int i=4;i>=1;--i)d.AddCircleFilled({cx,top+side/2},side/2+float(i)*11*k,fade((x.tint&0xffffff)|0x0b000000,in),64);d.AddCircleFilled({cx,top+side/2},side/2,fade((x.tint&0xffffff)|0x26000000,in),64);p.icon(x.icon,cx,top+side/2,86,fade(x.tint,in));
         float y=top+side+34*k;p.text(p.f.bold,25,cx,y,fade(Text,in),x.name,.5f);y+=44*k;const auto m=p.measure(p.f.text,18,x.text,272);p.text(p.f.text,18,b.x+(b.w-m.x)/2,y,fade(rgb(0xC4D3DD),in),x.text,0,272);
-        if(!x.facts.empty()){y+=m.y+26*k;d.AddLine({b.x+30*k,y},{b.x+b.w-30*k,y},fade(Hair,in),1);p.text(p.f.bold,14,b.x+30*k,y+16*k,fade(x.tint,in),"YOU CAN SET");float fx=b.x+30*k,fy=y+44*k;size_t from=0;
+        if(!x.facts.empty()){y+=m.y+26*k;d.AddLine({b.x+30*k,y},{b.x+b.w-30*k,y},fade(Hair,in),1);p.text(p.f.bold,14,b.x+30*k,y+16*k,fade(x.tint,in),x.about);float fx=b.x+30*k,fy=y+44*k;size_t from=0;
             while(from<x.facts.size()){size_t to=x.facts.find('|',from);if(to==std::string::npos)to=x.facts.size();const auto w=x.facts.substr(from,to-from);from=to+1;const float fw=p.wide(p.f.text,15,w)+20*k;if(fx+fw>b.x+b.w-24*k){fx=b.x+30*k;fy+=33*k;}
                 if(fy>b.y+b.h-140*k)break;
                 p.box(fx,fy+dy,fw,27*k,fade(rgb(0x1C2732),in),13.5f*k);p.text(p.f.text,15,fx+10*k,fy+3*k+dy,fade(rgb(0xD5E2EA),in),w);fx+=fw+7*k;}}
@@ -199,7 +201,7 @@ void writing(const Pen& p,const Scene& s){
     static std::string asks,typed;if(!s.asks.empty()){asks=s.asks;typed=s.typed;}
     const float a=p.ease("writing",s.asks.empty()?0.f:1.f,18,0);if(a<.01f)return;
     const float k=p.k,W=std::max(620*k,p.wide(p.f.text,26,typed)+90*k),H=150*k,x=(p.w-W)/2,y=p.h/2-H-70*k+(1-a)*14*k;p.d->AddRectFilled({0,0},{p.w,p.h},rgb(0x04070A,.4f*a));p.glass(x,y,W,H,18*k,a);
-    p.text(p.f.text,17,x+30*k,y+18*k,fade(Accent,a),asks);p.box(x+24*k,y+48*k,W-48*k,50*k,fade(rgb(0x060A0E,.8f),a),12*k);p.edge(x+24*k,y+48*k,W-48*k,50*k,fade(Accent,a),12*k,1.6f*k);p.text(p.f.text,26,x+42*k,y+53*k,fade(Text,a),typed+(std::fmod(p.t,1.)<.55?"|":""));
+    p.text(p.f.text,17,x+30*k,y+18*k,fade(Accent,a),asks);p.box(x+24*k,y+48*k,W-48*k,50*k,fade(rgb(0x060A0E,.8f),a),12*k);p.edge(x+24*k,y+48*k,W-48*k,50*k,fade(Accent,a),12*k,1.6f*k);p.text(p.f.text,26,x+42*k,y+55*k,fade(Text,a),typed+(std::fmod(p.t,1.)<.55?"|":""));
     float cx=x+28*k;cx+=p.cap("Enter",cx,y+110*k,a)+8*k;p.text(p.f.text,16,cx,y+112*k,fade(Soft,a),"keep it");cx+=p.wide(p.f.text,16,"keep it")+20*k;cx+=p.cap("Esc",cx,y+110*k,a)+8*k;p.text(p.f.text,16,cx,y+112*k,fade(Soft,a),"leave it as it was");}
 }
 Fonts fonts(const std::string& folder){
@@ -210,7 +212,7 @@ Fonts fonts(const std::string& folder){
     return f;}
 void draw(const Scene& s,const Camera& c,float w,float h,const Fonts& f,double seconds){
     static double last=0;const float dt=float(std::clamp(seconds-last,0.,.1));last=seconds;
-    Pen p{ImGui::GetBackgroundDrawList(),f,h/1080.f,w,h,seconds,dt};World world{p,c};
+    Pen p{ImGui::GetBackgroundDrawList(),f,scale(h),w,h,seconds,dt};World world{p,c};
     for(auto& l:s.lines)world.path(l);
     for(auto& r:s.rings)world.ring(r);
     world.labels(s.labels);

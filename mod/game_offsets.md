@@ -8116,6 +8116,10 @@ name hash) can set bits 15, 34, 38, 49, 51, 53 and 58 only, which are script-own
 sets bits 31, 32 and 57 side by side (`0x32c8288`..). The enum's table lists value `0x20000` twice; the second is
 taken as bit 18 of that enum.
 
+**Live (2026-12-22, hu1, one lab copy, written from outside):** bits 44, 45, 44 with 45, 49 and 56 stay set when asked for (read back in
+`+0x8` and `+0x10` a second later) and none of them hides the open-world HUD (the item wheel and the battery at the bottom left):
+the names HUDHideImmediately and HUDHideFadeout are not a switch for it. What does hide it is not found.
+
 **Unknown:** which bits are set on the title screen and during the start-up notices (the stopping test is true there,
 but it also asks `0x26303b0`, a save-dialog and streaming test); which bit the map, the structure menu and a paused
 cutscene's Continue/Skip page set; whether `Setup` and `Renovation` are screens.
