@@ -15,6 +15,7 @@ Only the game's side changes: a server from v0.5.0 works with it.
   named and published by one, found by the other.
 - **A race stays a race when you open it again.** A saved or copied race or match opened as a convoy, and **Enter** in the building view played it as one.
 - **Keys do one thing while you build from the air.** Letters like **K**, **H** and **P** also did what they do on foot, such as recording a route.
+- **The game says that you can build.** After joining, a line names the key for finding something to play, then the one for building (**F6**). Both are on the **F1** page.
 - **What the server answered is shown while you build,** also when it refuses the job.
 
 ## v0.5.0 (2026-12-23, alpha)

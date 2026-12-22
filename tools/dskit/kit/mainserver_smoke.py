@@ -92,7 +92,7 @@ try:
     report['launch'] = ds(0, 'launch')[-100:]; started = True
     require('in_world', 'AUTO in game' in (ds(0, 'wait', 'AUTO in game', '240') or ''))
     require('jobs_allowed', said(r'^JOBS server policy: publish everyone', 60)); time.sleep(8)
-    mark = len(modlog(0)); report['keys_f6'] = keys('tap:75', 'wait:4000')
+    ds(0, 'shot', 'hello'); time.sleep(15); ds(0, 'shot', 'hello-build'); mark = len(modlog(0)); report['keys_f6'] = keys('tap:75', 'wait:4000')
     require('took_off', said(r'^STRANDBOX flying', 15, mark)); ds(0, 'shot', 'air')
     report['keys_p'] = keys('tap:50', 'wait:1500'); ds(0, 'shot', 'shelf')
     keys('tap:ENTER', 'wait:1000'); require('publish_taken', said(r'^STRANDBOX taken: publish', 10, mark)); require('its_name_is_asked', said(r'^STRANDBOX writing: Name of the job', 10, mark)); ds(0, 'shot', 'name')

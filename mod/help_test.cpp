@@ -18,6 +18,7 @@ int main(){
         Facts f;f.ping=0x42;f.like=true;f.rescue=0x4e;f.route=0x4b;f.materials=0x55;f.story=0x78;f.debug=0x72;f.server=0x50;f.chat=0x59;f.quickChat=0x58;t=body(f);CHECK(has(t,u"\nY  Text chat")&&has(t,u"\nX (hold)  Quick chat")&&has(t,u"\nF3  Test mode switches")&&has(t,u"\nP  Server and players"));
         f.pullFree=true;CHECK(has(body(f),u"N  Help a nearby player caught by BTs struggle free"));f.pullFree=false;
         CHECK(has(t,u"\nB  Ping")&&has(t,u"\nL  Like")&&has(t,u"\nN  Give blood")&&!has(t,u"Ride")&&has(t,u"\nK  Record")&&has(t,u"\nU  Drop")&&has(t,u"\nF9  Catch up"));
+        CHECK(!has(t,u"Find something")&&!has(t,u"Build your own"));f.play=0x7a;f.build=0x75;CHECK(has(body(f),u"\nF11  Find something to play\nF6  Build your own job, from the air"));
         CHECK(has(t,u"\nL  Like the nearest player")&&!has(t,u"partner"));CHECK(!has(t,u"Gestures"));f.gestures=true;CHECK(has(body(f),u"\nNumPad 1-5  Gestures"));}
     {   // Group keys are independent: show only enabled features and use the configured hand-over key.
         Facts f;auto t=body(f);

@@ -59,7 +59,7 @@ std::string Runtime::finderCommand(const std::vector<std::string>& w,uint64_t no
     return {};}
 void Runtime::tickFinder(uint64_t now){
     if(!config.jobFinder||!jobGlue)return;
-    if(!finder){finder=std::make_unique<mod::finder::Finder>(config.playerId,keyName(config.playKey));if(!config.jobOpen.empty())finder->show(config.jobOpen);
+    if(!finder){finder=std::make_unique<mod::finder::Finder>(config.playerId,keyName(config.playKey));if(editor&&config.strandboxKey&&config.overlay)finder->builder(keyName(config.strandboxKey));if(!config.jobOpen.empty())finder->show(config.jobOpen);
         note(("FINDER on: "+keyName(config.playKey)+(config.jobOpen.empty()?std::string():", opens on "+config.jobOpen)+"\n").c_str());}
     tickFinderMove(now);
     const bool world=inWorldNow()&&!pauseOnlyNow;

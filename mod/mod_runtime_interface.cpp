@@ -768,6 +768,7 @@ namespace mod_runtime {
             else if(verb=="show"||verb=="hide")helpHeld=verb=="show";
         }
         mod::help::Facts f;f.ping=config.groupPings&&crowd?mod::grouppings::PingKey:0;f.pingAim=config.groupPings&&crowd;f.like=config.groupPings&&crowd;f.gestures=config.gestures;f.rescue=(config.groupRescue||config.groupPullFree)&&crowd&&keyFree(mod::rescue::Key)?mod::rescue::Key:0;f.pullFree=config.groupPullFree;f.route=config.routeRecordKey;
+        f.play=finder?config.playKey:0;f.build=editor?config.strandboxKey:0;
         f.handover=config.groupHandover&&crowd&&keyFree(config.handoverKey)?config.handoverKey:0;
         f.carry=config.groupCarry&&crowd&&keyFree(mod::carryplayer::Key)?mod::carryplayer::Key:0;
         f.load=config.groupLoad&&config.groupHandover&&crowd&&keyFree(config.handoverKey)?config.handoverKey:0;

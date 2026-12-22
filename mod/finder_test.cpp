@@ -6,7 +6,8 @@ static Listed job(const char* id,const char* name,const char* digest,std::vector
 int main(){
     Finder f(7,"F11");Run r;uint64_t t=1000;
     f.hello(t);f.jobs({job("aaaaaaaaaaa1","Hill","0000000a00000000",{"race","coop"},true,"message",2),job("aaaaaaaaaaa2","Parcel","0000000b00000000",{"coop"},false,"message",9),job("aaaaaaaaaaa3","Titan","0000000c00000000",{"hostile"},false,"boss",0)});
-    CHECK(f.hint(r,t).on&&f.hint(r,t).text=="Find something to play"&&!f.hint(r,t+HelloMs+1).on);t+=20000;
+    CHECK(f.hint(r,t).on&&f.hint(r,t).text=="Find something to play"&&!f.hint(r,t+HelloMs+1).on);
+    f.builder("F6");CHECK(f.hint(r,t).key!="F6"&&f.hint(r,t+HelloMs+1).key=="F6"&&f.hint(r,t+HelloMs+1).text=="Build your own job"&&!f.hint(r,t+2*HelloMs+1).on);f.builder("");t+=20000;
     // Nobody asks: the key opens everything, the most played first.
     auto a=f.press(r,t);CHECK(f.shown()&&a.refresh&&a.line.empty());auto c=f.catalogue(r,2,t);
     CHECK(c.open&&c.cards.size()==3&&c.cards[0].name=="Parcel"&&c.shelves[1].count==1&&c.shelves[3].count==1&&!f.hint(r,t).on);
