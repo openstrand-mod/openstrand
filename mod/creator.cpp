@@ -159,6 +159,11 @@ std::vector<Setting> settings(const jobeditor::Editor& e){
         r.number("Time limit","minutes",minutes,0,120," min",p?"When it is over, the most points win.":"When it is over, the job is failed.",minutes>=30?10:minutes>=10?5:1);if(!minutes)r.v.back().look.value="None";
         r.number("Players","players",int(j.teamMax),1,32,"","How many can play it together.",1);
         r.toggle("Vehicles","vehicles",!rule(jobs::Rule::NoVehicles),"Off: on foot only.");r.toggle("Dying is allowed","deaths",!rule(jobs::Rule::NoDeath),"Off: who dies is out.");r.toggle("Fast travel","travel",!rule(jobs::Rule::NoFastTravel),"Off: no jumping there with Fragile.");
+        r.toggle("Unhurt while you try it","unhurt",e.dryUnhurt(),"Only when you try it from here. For the others, and for you once it is published, everything hurts.");
+        // What there is room for.
+        const unsigned c=jobs::ownCargo(j),v=jobs::vehiclesOf(j),w=jobs::weatherOf(j);unsigned groups=0,bodies=0;for(auto& o:j.objects)if(!o.fixed()){++groups;bodies+=std::max(1u,o.spawn.count);}
+        Setting room;room.look.label="In it now";room.look.value=std::to_string(j.objects.size()+j.checkpoints.size()+j.areas.size())+" things";
+        room.help=std::to_string(bodies)+" enemies in "+std::to_string(groups)+" groups, cargo "+std::to_string(c)+" of "+std::to_string(jobs::CasesMax)+", vehicles "+std::to_string(v)+" of "+std::to_string(vehiclekinds::Most)+", weather "+std::to_string(w)+" of "+std::to_string(skykinds::Most)+", zones "+std::to_string(j.areas.size())+" of "+std::to_string(jobs::AreasMax)+".";r.v.push_back(room);
         return r.v;}
     const auto things=e.things();const scene::Object* o=nullptr;for(auto& x:things)if(x.id==e.selected().front())o=&x;
     if(!o)return r.v;

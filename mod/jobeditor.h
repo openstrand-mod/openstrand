@@ -133,6 +133,7 @@ public:
     // The next dry run begins here instead: the start is moved to it, and the checkpoints that are to be reached in order before the one
     // nearest to it count as behind him. nullopt: from the job's own start. For one run.
     void dryFrom(std::optional<jobs::Point> p){dryFrom_=p;}
+    bool dryUnhurt() const {return unhurt_;}            // he cannot be hurt while he tries it (`set unhurt 0|1`): the player's, not the job's
     const jobs::Point& dryStart() const {return dryFrom_?*dryFrom_:draft_.start.at;}
     std::string status() const;                         // "Pass run | convoy 1-8 | 3 checkpoints, ... | tier enemies"
     // ---- Edits: one command line, "VERB ARGS" without "edit" (the mod strips it) --------------------------------------
@@ -241,7 +242,7 @@ private:
     bool placing_=false;std::vector<std::array<double,2>> corners_;   // the polygon being placed
     std::vector<std::vector<Row>> rows_;unsigned level_=0;size_t page_=0,row_=0,param_=0;std::string typed_;
     std::deque<std::string> log_;std::vector<std::string> drafts_;unsigned edits_=0,refused_=0;uint64_t draftSerial_=1;
-    std::optional<jobs::Point> dryFrom_;
+    bool unhurt_=false;std::optional<jobs::Point> dryFrom_;
     std::vector<kits::Kit> kits_;std::function<std::optional<double>(double,double,double)> ground_;
     std::vector<std::string> selected_;bool dragging_=false,dragged_=false;   // dragged_: this drag has its undo step
     uint64_t revision_=0,keptRevision_=0,keptSerial_=0,keptAt_=0;   // autosave: changes seen, and the last one written

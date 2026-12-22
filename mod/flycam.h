@@ -45,6 +45,14 @@ Vec3 forward(const View&);
 std::optional<puppet::Transform> transform(const View&);
 // The view a transform shows (its forward row); nullopt for a non-finite or degenerate one.
 std::optional<View> viewOf(const puppet::Transform&);
+// From above over all these places, `yaw` up: as high as they need with some room, never so high that the aim's ray ends in the air.
+constexpr double OverMin=70,OverMax=480;
+View over(const std::vector<Vec3>& places,double yaw,double fovDegrees,double aspect);
+// One place seen from `yaw`, near enough to work on; `size`: its radius in metres.
+View facing(const Vec3& place,double yaw,double size);
+// From one view to another in `u` 0..1, the short way round, slow at both ends.
+View between(const View& from,const View& to,double u);
+constexpr uint64_t GlideMs=650;
 // ---- Aim (game-free) -------------------------------------------------------------------------------------------------
 using Cast=std::function<std::optional<std::vector<Vec3>>(const Vec3& from,const Vec3& to)>;
 struct Aim {bool found=false;Vec3 at{};double distance=0;size_t hits=0;std::string why;};

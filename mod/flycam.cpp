@@ -56,6 +56,19 @@ std::optional<View> viewOf(const puppet::Transform& t){
     View v;v.at=t.position;v.yaw=std::atan2(fx/n,fy/n);v.pitch=clampPitch(-std::asin(std::clamp(fz/n,-1.0,1.0)));
     return v;
 }
+View over(const std::vector<Vec3>& places,double yaw,double fovDegrees,double aspect){
+    View v;v.yaw=yaw;v.pitch=MaxPitch;if(places.empty())return v;
+    const double s=std::sin(yaw),c=std::cos(yaw);double lx=1e300,hx=-1e300,ly=1e300,hy=-1e300,top=-1e300;
+    for(auto& p:places){const double x=p[0]*c-p[1]*s,y=p[0]*s+p[1]*c;lx=std::min(lx,x);hx=std::max(hx,x);ly=std::min(ly,y);hy=std::max(hy,y);top=std::max(top,p[2]);}
+    const double t=std::tan(std::clamp(fovDegrees,20.,120.)*3.14159265358979/360),high=std::clamp(std::max((hx-lx)/2/t,(hy-ly)/2*std::max(1.,aspect)/t)*1.3+20,OverMin,OverMax);
+    const double x=(lx+hx)/2,y=(ly+hy)/2-high/std::tan(MaxPitch);   // it does not look quite straight down
+    v.at={x*c+y*s,-x*s+y*c,top+high};return v;}
+View facing(const Vec3& place,double yaw,double size){
+    const double far=std::clamp(size*2.2+14,16.,160.);View v;v.yaw=yaw;v.pitch=0.6;
+    v.at={place[0]-std::sin(yaw)*far*std::cos(v.pitch),place[1]-std::cos(yaw)*far*std::cos(v.pitch),place[2]+far*std::sin(v.pitch)+1};return v;}
+View between(const View& a,const View& b,double u){
+    u=std::clamp(u,0.,1.);u=u*u*(3-2*u);View v;for(size_t i=0;i<3;++i)v.at[i]=a.at[i]+(b.at[i]-a.at[i])*u;
+    v.yaw=a.yaw+std::remainder(b.yaw-a.yaw,2*3.14159265358979323846)*u;v.pitch=a.pitch+(b.pitch-a.pitch)*u;return v;}
 std::optional<Vec3> nearest(const std::vector<Vec3>& hits,const Vec3& from,const Vec3& to){
     const Vec3 d{to[0]-from[0],to[1]-from[1],to[2]-from[2]};
     const double len2=d[0]*d[0]+d[1]*d[1]+d[2]*d[2];

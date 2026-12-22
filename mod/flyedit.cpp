@@ -8,7 +8,7 @@ std::string num(double v){char b[32];std::snprintf(b,sizeof b,"%.2f",v);return b
 std::string place(const Point& p){return num(p.x)+" "+num(p.y)+" "+num(p.z);}
 std::string low(std::string s){for(auto& c:s)c=char(c>='A'&&c<='Z'?c+32:c);return s;}
 bool Buttons::* const Every[]={&Buttons::act,&Buttons::remove,&Buttons::copy,&Buttons::left,&Buttons::right,&Buttons::next,&Buttons::prev,&Buttons::more,&Buttons::fewer,&Buttons::open,&Buttons::write,
-    &Buttons::undo,&Buttons::redo,&Buttons::play,&Buttons::leave,&Buttons::home,&Buttons::add,&Buttons::around,&Buttons::join,&Buttons::keep};
+    &Buttons::undo,&Buttons::redo,&Buttons::play,&Buttons::leave,&Buttons::home,&Buttons::add,&Buttons::around,&Buttons::join,&Buttons::keep,&Buttons::map,&Buttons::after,&Buttons::before};
 }
 Hand::Hand(std::vector<Item> items,std::vector<std::string> bar):items_(std::move(items)){
     for(auto& i:items_)if(std::find(shelves_.begin(),shelves_.end(),i.shelf)==shelves_.end())shelves_.push_back(i.shelf);
@@ -142,6 +142,8 @@ Out Hand::step(const Buttons& given,const Aim& aim,const Seen& seen,uint64_t now
         if(!aim.found)out.say="Point at the ground: everything around it is chosen.";
         else{around_=now<aroundAt_+2500&&around_>0&&around_<160?around_*2:20;aroundAt_=now;out.lines.push_back("selnear "+place(aim.at)+" "+num(around_));}}
     if(b.join&&!w.join){if(seen.chosen<2)out.say="Choose two things or more first: hold Ctrl and click.";else out.lines.push_back(seen.grouped?"ungroup":"group");}
+    if(b.map&&!w.map)out.look=Out::Look::Map;
+    if((b.after&&!w.after)||(b.before&&!w.before)){out.lines.push_back(b.after?"sel next":"sel prev");out.look=Out::Look::Chosen;}
     if(b.keep&&!w.keep){if(!seen.chosen)out.say="Choose what to keep first.";else out.keep=true;}
     if(b.undo&&!w.undo)out.lines.push_back("undo");
     if(b.redo&&!w.redo)out.lines.push_back("redo");
@@ -170,7 +172,7 @@ Hand::Hints Hand::hints(const Aim& aim,const Seen& seen,bool pad) const {
         key("Y","C",aim.link==Link::On?"comes when someone gets there":aim.link==Link::Off?"no longer comes from there":"copy");
         key("X","Right click","delete");key("","N",seen.words);key("","K","keep as my own");if(seen.chosen>1)key("","J",seen.grouped?"take apart":"join");key("L3","Backspace","undo");key("B","Esc","done");return h;}
     if(job_){key("D-pad","Arrows","change the rules");key("B","Esc","done");return h;}
-    key("Back","Tab","catalogue");key("LB RB","1-9","at hand");key("D-pad up","Up","rules");key("","N",seen.words);key("","V","choose around");key("L3","Backspace","undo");key("Start","Enter","play");key("","Ctrl Enter","play from here");key("B","Esc","back to Sam");
+    key("Back","Tab","catalogue");key("LB RB","1-9","at hand");key("D-pad up","Up","rules");key("","N",seen.words);key("","V","choose around");key("","M","from above");key("","PgDn","next thing");key("L3","Backspace","undo");key("Start","Enter","play");key("","Ctrl Enter","play from here");key("B","Esc","back to Sam");
     return h;
 }
 std::string Hand::text(const Aim& aim,const Seen& seen,bool pad) const {

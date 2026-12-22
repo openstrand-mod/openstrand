@@ -280,12 +280,30 @@ def own(p):
     p.pad('V, further and further: all around is chosen', *['key V 120', 'wait 500'] * 3, expect=r'^STRANDBOX selnear .*2 things chosen', capture=show); p.shot('own-chosen')
     p.pad('J: joined', 'key J 120', 'wait 600', expect=r'^STRANDBOX group: grouped 2 things', capture=show)
     p.pad('K: a name is asked', 'key K 120', 'wait 800', capture=show); p.shot('own-name')
-    offset = p.mark(); real_keys(p, 'tap:C:60', 'tap:A:60', 'tap:M:60', 'tap:P:60', 'wait:300', 'tap:ENTER:60', 'wait:800'); p.observe('kept', 6, show, until=r'^STRANDBOX kept camp', offset=offset)
+    offset = p.mark(); real_keys(p, *(f'tap:{ord(c):x}:60' for c in 'CAMP'), 'wait:300', 'tap:ENTER:60', 'wait:800'); p.observe('kept', 6, show, until=r'^STRANDBOX kept camp', offset=offset)
     p.pad('done with it; elsewhere', 'press B 120', 'wait 300', 'key D 3000', 'wait 500', 'press BACK 120', 'wait 700', capture=show)
-    real_keys(p, 'tap:C:60', 'tap:A:60', 'tap:M:60', 'tap:P:60', 'wait:500'); p.shot('own-shelf')
+    real_keys(p, *(f'tap:{ord(c):x}:60' for c in 'CAMP'), 'wait:500'); p.shot('own-shelf')
     p.pad('taken and put down', 'press A 150', 'wait 700', 'press A 150', 'wait 2500', expect=r'^STRANDBOX put kit:camp .*placed camp', bad=r': refused', capture=show); p.shot('own-placed')
     p.pad('forgotten', 'press B 120', 'wait 300', 'press BACK 120', 'wait 700', 'press X 150', 'wait 700', expect=r'^STRANDBOX forgot camp', capture=show)
     p.pad('F6: down', 'press B 120', 'wait 300', 'key F6 150', 'wait 3000', capture=show); job('closed', 'close')
+
+def view(p):
+    # From above over the whole job and back; one thing after another; a test in which nothing hurts him.
+    show = r'^(STRANDBOX|JOB|GODMODE) '
+    job = lambda what, *line, **k: p.command(what, 'puppet.job', ['edit', *line], k.pop('expect', r'^STRANDBOX '), capture=show, kind='native', **k)
+    p.ride('goto', *OUTDOORS)
+    job('a new draft', 'new', expect=r'^STRANDBOX new')
+    for what, x, y in (('checkpoint', '1145', '205'), ('capture', '1195', '245'), ('mule', '1105', '165'), ('truck', '1155', '285')): job(what, 'put', what, x, '146', y, expect=r'placed ')
+    job('nothing chosen', 'sel', 'none')
+    p.pad('F6: up', 'key F6 250', 'wait 2500', 'key E 1200', 'wait 500', expect=r'^STRANDBOX flying', capture=show, stop=True); p.shot('view-before')
+    p.pad('M: from above', 'key M 120', 'wait 6000', expect=r'^STRANDBOX view from above', capture=show); p.shot('view-above')
+    p.pad('M: back', 'key M 120', 'wait 2500', expect=r'^STRANDBOX view back', capture=show); p.shot('view-back')
+    job('the truck chosen', 'sel', 'o2')
+    p.pad('PgUp: the one before', 'key PGUP 120', 'wait 2500', expect=r'^STRANDBOX view to ', capture=show); p.shot('view-thing')
+    job('nothing chosen', 'sel', 'none'); job('unhurt while he tries it', 'set', 'unhurt', '1', expect=r'nothing hurts you')
+    p.pad('Enter: tried', 'press START 200', 'wait 14000', expect=r'^STRANDBOX unhurt: yes', capture=show); p.shot('view-unhurt')
+    p.pad('F6: over', 'key F6 200', 'wait 5000', expect=r'^STRANDBOX unhurt over: ', capture=show)
+    p.pad('F6: down', 'key F6 150', 'wait 3000', capture=show); job('closed', 'close')
 
 def here(p):
     # Ctrl and Enter: the test begins at the point aimed at, with what lies before it done; F6 ends it at once and he is back in the same view.
@@ -373,6 +391,7 @@ STEPS = [('start', 'native', 'F6: Strandbox opens and the camera leaves Sam', st
          ('ui', 'native', 'the creator: catalogue, a whole job, rules, settings, undo, play', ui),
          ('mouse', 'native', 'the catalogue by keyboard and mouse', mouse),
          ('own', 'native', 'several things joined, kept as one of his own, placed again and forgotten', own),
+         ('view', 'native', 'from above, thing by thing, and a test in which nothing hurts', view),
          ('here', 'native', 'a test from the point looked at, ended with F6', here),
          ('enemykill', 'native', 'placed enemies killed for their points', enemykill),
          *((f'whole-{n}', 'native', f'the whole job {n}, placed and played to its end', whole_job(i, n)) for i, n in ((0, 'delivery'), (1, 'race'), (3, 'capture'), (4, 'ambush'), (8, 'boss')))]

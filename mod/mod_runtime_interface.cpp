@@ -529,7 +529,9 @@ namespace mod_runtime {
             std::string why;
             if(const auto* x=jobGlue->runner();x&&(x->state()==mod::jobs::State::Running||x->state()==mod::jobs::State::Suspended||x->state()==mod::jobs::State::Held))why="a job is under way";
             else if(!jobGlue->load(r.text,"",jobFacts(),&why)){}
-            else{editorDry=true;editorDryEnd=0;jobGlue->markDry();for(auto& l:jobGlue->takeLog())note(l.c_str());for(auto& l:jobGlue->takeLines())jobSay(l);break;}
+            else{editorDry=true;editorDryEnd=0;jobGlue->markDry();
+                if(editor->dryUnhurt()&&!godmode.isOn()&&godReady()){const auto why=godmode.on(*sampler,anchorNow().entity,godGate(true),*godApi);dryGod=godmode.isOn();note(("STRANDBOX unhurt: "+(dryGod?std::string("yes"):why)+"\n").c_str());}
+               for(auto& l:jobGlue->takeLog())note(l.c_str());for(auto& l:jobGlue->takeLines())jobSay(l);break;}
             editor->dryRunOver("not started: "+why);break;}
         case E::Back:
             if(editorDry){jobGlue->abandon("dry run stopped",now);jobGlue->unload();editorDry=false;editorDryEnd=0;note("STRANDBOX dry run stopped\n");}
@@ -582,6 +584,7 @@ namespace mod_runtime {
         if(cache.available&&!cache.gated)editorHeight.feed({cache.local.position[0],cache.local.position[1],cache.local.position[2]},now);
         editorSettled=editorHeight.settled(now);
         if(!editor)return;
+        if(dryGod&&!editorDry){dryGod=false;note(("STRANDBOX unhurt over: "+(godmode.isOn()&&godApi?godmode.off(*sampler,*godApi,"the test is over"):std::string("already off"))+"\n").c_str());}   // however the test ended
         const auto here=editorHere();
         // Its own key (F6 by default): shown <-> hidden, or the last draft (a new one when there is none). It needs no
         // debug menu: a player with Strandbox but neither test mode nor debug_menu opens it with this key alone.

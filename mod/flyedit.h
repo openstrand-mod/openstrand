@@ -32,6 +32,8 @@ struct Buttons {      // held now                                          contr
     bool add=false;             // held with the first: choose one more, or leave it out   -   Ctrl
     bool around=false;          // choose everything around the aim, again: further out    -   V
     bool join=false;            // what is chosen stays together from now on, or no more   -   J
+    bool map=false;             // all of the job from above, and back                     -   M
+    bool after=false,before=false;   // the next thing, the one before: chosen and looked at   -   PgDn PgUp
     bool keep=false;            // what is chosen, kept as a thing of the player's own     -   K
 };
 enum class Link : uint8_t { No, On, Off };   // what the copy button does on the thing pointed at: nothing of this, the enemy comes when someone gets to the place, no more
@@ -40,7 +42,7 @@ struct Setting { std::string less,more; };   // the edit lines one step down and
 struct Seen { size_t chosen=0;std::string first;std::vector<Setting> settings;std::string words="name";bool grouped=false; };   // what is chosen now, its first thing and its settings; words: what N writes
 struct Item { std::string id,name,shelf,text; };                                   // what `put` takes, its name for the player, its shelf, a line about it
 enum class Leave : uint8_t { No, ToSam, Play, PlayHere };   // PlayHere: from the point aimed at
-struct Out { std::vector<std::string> lines;Leave leave=Leave::No;std::string say;bool write=false,keep=false; };   // keep: ask for the name of a new thing of his own
+struct Out { std::vector<std::string> lines;Leave leave=Leave::No;std::string say;bool write=false,keep=false;enum class Look : uint8_t { No, Map, Chosen } look=Look::No; };   // keep: ask for the name of a new thing of his own
 // A key while the catalogue is open.
 enum class Key : uint8_t { Up, Down, Left, Right, ShelfNext, ShelfBefore, Take, Close, Erase };
 constexpr double DragMetres=0.5,TurnDegrees=15;

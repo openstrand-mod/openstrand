@@ -55,6 +55,12 @@ int main(){
      CHECK(parse("on","run").kind==Command::Kind::None&&parse("on other","run").kind==Command::Kind::None);
      CHECK(parse("goto 1 2 run","run").kind==Command::Kind::None&&parse("goto 1 x 3 run","run").kind==Command::Kind::None);
      CHECK(parse("goto 1 2 1e12 run","run").kind==Command::Kind::None&&parse("observer maybe run","run").kind==Command::Kind::None);}
+    // From above everything is in the picture, whichever way is up; one place is in its middle; a glide goes the short way round.
+    for(double yaw:{0.,1.,-2.5})for(double wide:{5.,200.,600.}){if(wide>400&&yaw!=0)continue;   // the highest view shows some 380 m from bottom to top
+        const std::vector<Vec3> p{{1000-wide/2,300,140},{1000+wide/2,310,150},{990,300-wide/4,145},{1010,300+wide/4,139}};const auto v=over(p,yaw,70,16/9.);const auto t=transform(v);CHECK(t&&v.at[2]<=150+OverMax);
+        if(t)for(auto& q:p){double c[3]={};for(size_t r=0;r<3;++r)for(size_t i=0;i<3;++i)c[r]+=(q[i]-t->position[i])*t->rotation[r*3+i];const double f=std::tan(35*Pi/180);CHECK(c[1]>10&&std::fabs(c[0]/c[1])<f&&std::fabs(c[2]/c[1])<f*9/16);}}
+    {const Vec3 q{500,-200,80};const auto v=facing(q,2,10);const auto f=forward(v);const Vec3 d{q[0]-v.at[0],q[1]-v.at[1],q[2]-v.at[2]};const double n=std::sqrt(d[0]*d[0]+d[1]*d[1]+d[2]*d[2]);CHECK((d[0]*f[0]+d[1]*f[1]+d[2]*f[2])/n>0.99&&n>16&&n<60);}
+    {View a,b;a.yaw=3;b.yaw=-3;b.at={10,0,0};const auto m=between(a,b,.5);CHECK(std::fabs(std::fabs(std::remainder(m.yaw,2*Pi))-Pi)<.01&&near(m.at[0],5)&&near(between(a,b,2).at[0],10)&&between(a,b,0).at==a.at);}
     if(failures)return 1;
     std::puts("flycam tests passed");return 0;
 }

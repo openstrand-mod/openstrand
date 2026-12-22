@@ -845,6 +845,7 @@ std::optional<Result> Editor::settingEdit(const std::vector<std::string>& w,uint
 std::optional<Result> Editor::sceneEdit(const std::vector<std::string>& w,uint64_t now){
     static const std::set<std::string> verbs{"put","pick","pickadd","sel","seladd","selnear","keep","moveto","turn","dup","del","size","count","group","ungroup","drag","link","write","face","set","batch"};
     const std::string& v=w[0];if(!verbs.count(v))return std::nullopt;
+    if(v=="set"&&w.size()==3&&w[1]=="unhurt"){if(w[2]!="0"&&w[2]!="1")return refuse("unhurt: 0 or 1");unhurt_=w[2]=="1";return done(unhurt_?"nothing hurts you while you try it":"you can be hurt while you try it");}
     if(v=="set")return settingEdit(w,now);
     if(v=="batch"){if(w.size()!=2||(w[1]!="begin"&&w[1]!="end"))return refuse("batch begin or end");batch_=w[1]=="begin";batched_=false;return done(batch_?"...":"done");}
     if(draft_.story)return refuse("a story job has its own places");
