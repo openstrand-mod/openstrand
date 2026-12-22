@@ -59,11 +59,12 @@ std::vector<Finder::Item> Finder::items(const Run& run,uint64_t now) const {
         std::map<const jobclient::Listed*,Item> by;std::vector<const jobclient::Listed*> order;
         for(auto& [id,w]:wants_)if(now<w.at+AskMs)if(auto* j=byDigest(w.digest)){auto& i=by[j];if(!i.job)order.push_back(j);i.job=j;if(!i.want||(i.want->team&&!w.team)||(bool(i.want->team)==bool(w.team)&&w.at>i.want->at))i.want=&w;i.wants+=w.team?0:1;}   // who only wants to begin comes before a run under way
         for(auto* j:order)v.push_back(by[j]);
+        if(!build_.empty()&&run.is!=Run::Is::Starting&&run.is!=Run::Is::Running)for(auto& r:rooms_)v.push_back({Item::Is::Along,nullptr,nullptr,0,&r});
         const jobclient::Listed* last=nullptr;for(auto& j:jobs_)if(j.id==last_.first)last=&j;
-        if(run.is==Run::Is::Over&&last){v.push_back({Item::Is::Again,last,nullptr,0});if(!last->trial&&!liked_.count(last->id))v.push_back({Item::Is::Like,last,nullptr,0});}
-        if(last&&!last->trial&&!build_.empty()&&run.is!=Run::Is::Starting&&run.is!=Run::Is::Running)v.push_back({Item::Is::Build,last,nullptr,0});
-        if(run.is!=Run::Is::None&&run.is!=Run::Is::Over)v.push_back({Item::Is::Leave,nullptr,nullptr,0});
-        if(canGoBack_&&run.is!=Run::Is::Running&&run.is!=Run::Is::Starting)v.push_back({Item::Is::GoBack,nullptr,nullptr,0});
+        if(run.is==Run::Is::Over&&last){v.push_back({Item::Is::Again,last,nullptr,0,nullptr});if(!last->trial&&!liked_.count(last->id))v.push_back({Item::Is::Like,last,nullptr,0,nullptr});}
+        if(last&&!last->trial&&!build_.empty()&&run.is!=Run::Is::Starting&&run.is!=Run::Is::Running)v.push_back({Item::Is::Build,last,nullptr,0,nullptr});
+        if(run.is!=Run::Is::None&&run.is!=Run::Is::Over)v.push_back({Item::Is::Leave,nullptr,nullptr,0,nullptr});
+        if(canGoBack_&&run.is!=Run::Is::Running&&run.is!=Run::Is::Starting)v.push_back({Item::Is::GoBack,nullptr,nullptr,0,nullptr});
         return v;}
     for(auto& j:jobs_){
         if(j.trial)continue;   // a draft: only under Right now, while its maker asks
@@ -109,6 +110,7 @@ Act Finder::key(Key k,const Run& run,uint64_t now){
         if(i.is==Item::Is::Leave){a.line="unload";shown_=false;break;}
         if(i.is==Item::Is::GoBack){a.back=true;shown_=false;break;}
         if(i.is==Item::Is::Build){a.build=i.job->id;shown_=false;break;}
+        if(i.is==Item::Is::Along){a.along=i.room->id;shown_=false;break;}
         if(i.is==Item::Is::Again){goWhenLoaded_=true;join_.reset();a=load(*i.job,last_.second);break;}
         if(i.is==Item::Is::Like){liked_.insert(i.job->id);a.line="like "+i.job->id;say("Thank you: "+i.job->author+" sees it.",now);card_=0;break;}
         if(run.is==Run::Is::Running||run.is==Run::Is::Starting){say("You are still in "+run.name+". Leave it first, under Right now.",now);break;}
@@ -168,6 +170,7 @@ overlay::Catalogue Finder::catalogue(const Run& run,unsigned region,uint64_t now
         if(i.is==Item::Is::GoBack){k.name="Go back";k.text="Back to where you were before you went to the start.";k.icon=icons::Route;k.tint=Ice;k.verb="Go back";c.cards.push_back(k);continue;}
         if(i.is==Item::Is::Again){k.name="Play again";k.text=i.job->name+": everyone who is still here is asked too.";k.icon=icons::Turn;k.tint=Green;k.verb="Again";c.cards.push_back(k);continue;}
         if(i.is==Item::Is::Build){k.name="Change it";k.text="Open "+i.job->name+" in the Strandbox. Someone else's becomes a copy of your own.";k.icon=icons::Wand;k.tint=Ice;k.verb="Open";c.cards.push_back(k);continue;}
+        if(i.is==Item::Is::Along){k.name="Build with "+i.room->by;k.text="\""+i.room->name+"\" is being made right now. Fly over it and build along.";k.tag="Now";k.about=count(int64_t(i.room->building),"player builds","players build")+" it";k.icon=icons::People;k.tint=Green;k.verb="Build along";c.cards.push_back(k);continue;}
         if(i.is==Item::Is::Like){k.name="I liked it";k.text="Tell "+(i.job->author.empty()?std::string("its maker"):i.job->author)+", and put "+i.job->name+" further up for everyone.";k.icon=icons::Star;k.tint=Amber;k.verb="Like";c.cards.push_back(k);continue;}
         const auto& j=*i.job;const bool boss=j.tier=="boss";const std::string mode=i.want&&has(j.modes,i.want->mode.c_str())?i.want->mode:modeOf(j);
         k.name=j.name;k.icon=j.match?icons::Capture:boss?icons::Skull:fight(j)?icons::Mule:mode=="race"?icons::Route:icons::Delivery;k.tint=j.match?Amber:fight(j)?Coral:Ice;

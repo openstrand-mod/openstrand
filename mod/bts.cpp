@@ -79,6 +79,7 @@ std::vector<GazerHp::Say> GazerHp::observe(const std::vector<Gazer>& gazers,uint
 #ifndef MUTANT_BT_HP_DYNAMIC
         if(dynamic(g.flags))continue;
 #endif
+        if(k&&g.life<=0)own_.erase(k);
         if(!k||seen[k]!=1||!(g.life>0)||!std::isfinite(g.life))continue;
 #ifndef MUTANT_BT_HP_SKIP
         if(skip&&skip(k))continue;
@@ -90,7 +91,9 @@ std::vector<GazerHp::Say> GazerHp::observe(const std::vector<Gazer>& gazers,uint
 #ifndef MUTANT_BT_HP_MUTE
         if(mute&&mute(k)){t.base=std::min(t.base,g.life);continue;}   // a copy the authority runs: it learns, it does not say
 #endif
-        const float step=std::max(t.full*HpStep,0.001f);
+        const float step=std::max(t.full*HpStep,0.001f);Own& own=own_[k];
+        auto took=[&]{if(g.life<t.base)own.dealt=std::min(1000.f,own.dealt+(t.base-g.life)/t.full*1000);t.base=std::min(t.base,g.life);};
+        const bool owed=own.dealt-own.told>=HpStep*1000;           // his blow that another's life was written over before it was said
 #ifndef MUTANT_BT_HP_NOISE
         const bool drop=t.base-g.life>=step;
 #else
@@ -100,13 +103,14 @@ std::vector<GazerHp::Say> GazerHp::observe(const std::vector<Gazer>& gazers,uint
 #ifndef MUTANT_BT_HP_GAP
         if(t.sent&&now>=t.sentAt&&now-t.sentAt<HpGapMs&&!again)continue;
 #endif
-        if(!drop&&!refresh&&!again)continue;
+        if(!drop&&!refresh&&!again&&!owed)continue;
 #ifndef MUTANT_BT_HP_NEAR
-        if(!nearby){t.base=std::min(t.base,g.life);continue;}   // nobody to tell: the baseline moves, the next arrival hears it
+        if(!nearby){took();continue;}   // nobody to tell: the baseline moves, the next arrival hears it
 #endif
-        t.base=std::min(t.base,g.life);t.sentAt=now;t.sent=true;
-        out.push_back({k,permilleOf(t.base,t.full)});++c_.said;
+        took();t.sentAt=now;t.sent=true;own.told=own.dealt;
+        out.push_back({k,permilleOf(t.base,t.full),uint16_t(std::lround(own.dealt))});++c_.said;
     }
+    if(own_.size()>512)for(auto i=own_.begin();i!=own_.end();)i=alive.count(i->first)?std::next(i):own_.erase(i);
     for(auto it=track_.begin();it!=track_.end();)if(!alive.count(it->first))it=track_.erase(it);else ++it;   // gone or dead: learned again
     return out;
 }
@@ -116,7 +120,7 @@ void GazerHp::heard(uint64_t k,uint16_t permille,uint64_t now){
     if(it==heard_.end())heard_[k]={permille,now};
     else{it->second.permille=std::min(it->second.permille,permille);it->second.at=now;}
 }
-std::vector<GazerHp::Write> GazerHp::apply(const std::vector<Gazer>& gazers,uint64_t now,const Skip& skip){
+std::vector<GazerHp::Write> GazerHp::apply(const std::vector<Gazer>& gazers,uint64_t now,const Skip& skip,const Skip& mute){
     std::vector<Write> out;std::map<uint64_t,int> seen;
     for(auto& g:gazers)++seen[key(g.uuid)];
     for(auto it=heard_.begin();it!=heard_.end();){
@@ -146,6 +150,9 @@ std::vector<GazerHp::Write> GazerHp::apply(const std::vector<Gazer>& gazers,uint
         const bool lower=want!=g->life;
 #endif
         if(lower){out.push_back({k,g->address,want,g->life});
+#ifndef MUTANT_BT_HP_ADDS
+            if(g->life<tr.base&&!(mute&&mute(k))){auto& own=own_[k];own.dealt=std::min(1000.f,own.dealt+(tr.base-g->life)/tr.full*1000);}   // his own, not said yet: it still counts
+#endif
 #ifndef MUTANT_BT_HP_ECHO
             tr.base=want;                                           // written for the others: not news
 #endif

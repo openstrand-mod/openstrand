@@ -24,7 +24,7 @@ constexpr const char* Owner="/coop/owner/",*OwnerPlayers="/coop/owner/players",*
     *OwnerStorySave="/coop/owner/story-save";
 // Jobs and route challenges (world/jobs.h, world/challenges.h)
 constexpr const char* Jobs="/coop/jobs",*Job="/coop/job",*JobBoard="/coop/job-board",*JobToken="/coop/job-token",
-    *JobPublish="/coop/job-publish",*JobTrial="/coop/job-trial",*JobLike="/coop/job-like",*JobRunStart="/coop/job-run-start",
+    *JobPublish="/coop/job-publish",*JobTrial="/coop/job-trial",*JobBuild="/coop/job-build",*JobLike="/coop/job-like",*JobRunStart="/coop/job-run-start",
     *JobRunEvent="/coop/job-run-event",*JobRunResult="/coop/job-run-result",*Challenges="/coop/challenges",
     *ChallengePublish="/coop/challenge-publish",*ChallengeResult="/coop/challenge-result";
 // Between linked servers (world/link.h) and the game's gateway

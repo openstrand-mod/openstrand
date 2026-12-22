@@ -69,6 +69,15 @@ whether it can be played (top left), what is at hand (the bar at the bottom) and
 - While a draft is tried from the air, the line at the top says for 8 s what was set off and why (`creator::because`; `STRANDBOX set off` in the log).
 - **Try it with others** (**Save and share**; a server with `open_play`): the draft goes to the server for three hours (`job-trial`), the others are asked through the
   [job finder](job-finder.md), and it is played as any job (`jobmatch_smoke.py`, part `trial`).
+- <a id="building-together"></a>**Building together** (**Save and share**; a server of the same version): the server keeps one draft and its revision (`job-build`, `world/buildrooms.h`); a game sends its
+  draft only on top of the newest one, and whoever is behind gets that and puts his own changes on it (`mod/buildmerge.h`: thing by thing, field by field; what both changed is as the later one has
+  it; what one deleted and the other changed stays; a link to something gone makes the enemies come by themselves). Every step of the undo gets the others' changes too, so it takes back only his own. The
+  others' ids end in a letter of their own (`scene::tail`). What he drags is neither sent nor changed until he lets go. While he plays the draft nothing is exchanged. `mod/buildalong.h` is the
+  game's side; `buildalong-test` runs four builders with slow and lost answers against the server's own code; `jobmatch_smoke.py`, part `together`, two games.
+- **Show it as it will be** (the rules; `set shown 0|1` with nothing chosen): cargo, vehicles and the enemies that can be asleep (`jobaction::shown`, `standing`: up to 60, within 250 m) stand there while
+  he builds, in this game only, under tags of their own. With a group chosen, **Show it now** shows that one alone.
+- **Songs** (`mod/music.h`): the game's music player's tracks, played through the game's own sound manager as a race plays them; a trigger's `song`. `probe_strandfly.py`, step `songs`.
+- **Only one of these comes** (`set pick 1`): one trigger that places them all and picks one (`pick`); whoever sets it off picks and tells the others.
 - **Has to be beaten** (an enemy, not in a match for points): the job is done only once they are beaten (a `defeat` of the trigger that brings them, kept when what brings them
   changes: `scenejob::goal`). **Stay alive for** (the rules): so many minutes (`survive`).
 - **They stand** (a group of two or more): in a circle, side by side, in rows or scattered (`formation`, `mod/formation.h`); **Spread** is the circle's radius or the distance

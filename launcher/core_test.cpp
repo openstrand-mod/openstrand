@@ -1020,7 +1020,7 @@ int main(int argc,char** argv) {
         // written only where the mod's own parser accepts it, so a session never fails to start because of a choice.
         using launcher::Group;using launcher::GroupChoices;
         auto cfgOk=[&](const launcher::Session& x){try{return launcher::config(x);}catch(const std::exception& e){require_exit_msg(false,std::string("a key choice never makes a config the mod refuses: ")+e.what());}return std::string();};
-        require_exit_msg(launcher::extras().size()==27,"twenty-seven features have a box");
+        require_exit_msg(launcher::extras().size()==31,"thirty-one features have a box");
         {std::set<std::string> seen;for(auto& e:launcher::extras())require_exit_msg(seen.insert(e.key).second&&(GroupChoices{}.*e.field)==e.on,std::string("one entry each, at its default: ")+e.key);}
         // what each feature needs, written out here independently of the code under test
         auto expected=[&](const std::string& key,bool token,bool handover,bool buildReceived,const GroupChoices& c){
@@ -1037,7 +1037,7 @@ int main(int argc,char** argv) {
                 {"group_roster",m.groupRoster},{"group_carry",m.groupCarry},{"case_markers",m.caseMarkers}};
             auto it=fields.find(key);require_exit_msg(it!=fields.end(),"known feature: "+key);return it!=fields.end()&&it->second;};
         for(auto group:{Group::Host,Group::Join})for(bool token:{false,true})for(bool build:{true,false})for(int fights=0;fights<2;++fights)for(auto& e:launcher::extras()){
-            if(std::string(e.key)=="status_screen"||std::string(e.key)=="overlay"||std::string(e.key)=="keep_own_look")continue;   // on in the mod unless written false: their own checks below
+            if(std::string(e.key)=="status_screen"||std::string(e.key)=="overlay"||std::string(e.key)=="keep_own_look"||launcher::veteran(e.key))continue;   // on in the mod unless written false, or the player's own in every mode: their own checks below
             launcher::Session s;s.group=group;s.server="100.70.1.2";s.playerId=77;s.noticeToken=token?"Ab12cd34":"";s.buildReceived=build;
             {for(auto& x:launcher::extras())s.choices.*x.field=false;s.choices.spectate=false;}   // one feature at a time
             s.choices.*e.field=true;s.choices.fights=fights==1;s.choices.storyBosses=false;
@@ -1054,12 +1054,17 @@ int main(int argc,char** argv) {
             launcher::Session zero;zero.group=Group::Host;zero.playerId=77;zero.noticeToken="Ab12cd34";zero.othersDrawn=0;zero.choices.groupScan=zero.choices.groupCarry=true;
             bool refused=false;try{launcher::config(zero);}catch(const std::exception&){refused=true;}require_exit_msg(refused,"zero bodies stays refused as before");
             require_exit_msg(launcher::groupChoicesConfig(zero).find("group_scan")==std::string::npos&&launcher::groupChoicesConfig(zero).find("group_carry")==std::string::npos,"features that need bodies are not written for zero bodies");}
+        for(auto group:{Group::None,Group::Host,Group::Join}){   // "I have played this before": off is not written, on reaches the mod in every mode and alone, all of them wins over the repeated ones
+            launcher::Session s;s.group=group;if(group!=Group::None){s.server="100.70.1.2";s.playerId=77;s.noticeToken="Ab12cd34";}
+            const auto off=launcher::config(s);require_exit_msg(off.find("skip_")==std::string::npos&&mod::parseConfig(off).skipScenes=="off","nothing goes by itself unless chosen");
+            s.choices.skipBtCamera=s.choices.skipKnownScenes=true;auto m=mod::parseConfig(launcher::config(s));require_exit_msg(m.skipBtCamera&&!m.skipResults&&m.skipScenes=="repeated","the camera and the repeated scenes");
+            s.choices.skipResults=s.choices.skipAllScenes=true;m=mod::parseConfig(launcher::config(s));require_exit_msg(m.skipBtCamera&&m.skipResults&&m.skipScenes=="all","everything goes by itself");}
         {   // all of them at once, with everything they build on, parse
             launcher::Session all;all.group=Group::Host;all.server="100.70.1.2";all.playerId=77;all.noticeToken="Ab12cd34";
             for(auto& e:launcher::extras())all.choices.*e.field=true;
             all.choices.storyBosses=all.choices.fights=true;
             auto parsed=mod::parseConfig(launcher::config(all));
-            bool every=true;for(auto& e:launcher::extras())every=every&&(std::string(e.key)=="status_screen"||std::string(e.key)=="overlay"||std::string(e.key)=="keep_own_look"||mod_has(parsed,e.key));require_exit_msg(every,"every feature at once reaches the mod");}
+            bool every=true;for(auto& e:launcher::extras())every=every&&(launcher::veteran(e.key)||std::string(e.key)=="status_screen"||std::string(e.key)=="overlay"||std::string(e.key)=="keep_own_look"||mod_has(parsed,e.key));require_exit_msg(every,"every feature at once reaches the mod");}
         {   // The mod status screen is on in the mod unless written false, in every session: solo and group play alike.
             for(auto mode:{0,1,2}){
                 launcher::Session s;s.server="100.70.1.2";s.playerId=77;s.noticeToken="Ab12cd34";
@@ -1096,7 +1101,7 @@ int main(int argc,char** argv) {
             {std::string ini;GroupChoices set;set.joinerCargo="order";for(auto& kv:launcher::groupChoicesPairs(set))ini=launcher::strand::iniSet(ini,"launcher",kv.first,kv.second);
              require_exit_msg(launcher::groupChoicesFromIni(ini).joinerCargo=="order"&&launcher::groupChoicesFromIni(launcher::strand::iniSet(ini,"launcher","joiner_cargo","everything")).joinerCargo=="ask"&&launcher::groupChoicesFromIni("").joinerCargo=="ask","the standing answer is kept in launcher.ini; a value that is not one of them asks");}}
         {   // a solo config never gets them
-            launcher::Session solo;for(auto& e:launcher::extras())solo.choices.*e.field=true;launcher::Session plain;
+            launcher::Session solo;for(auto& e:launcher::extras())if(!launcher::veteran(e.key))solo.choices.*e.field=true;launcher::Session plain;
             require_exit_msg(launcher::config(solo)==launcher::config(plain),"the group features leave a solo config unchanged");}
         {   // kept in launcher.ini, and an invalid value is the default
             GroupChoices set;for(auto& e:launcher::extras())set.*e.field=true;set.routeKey=0x77;set.jobBoardKey=0x4a;set.hostileKey=0x73;set.cutsceneWindow=300;

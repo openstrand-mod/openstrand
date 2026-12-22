@@ -269,7 +269,7 @@ namespace mod_runtime {
             if(e.kind=="bosslife"){++gazerHpSeen;if(e.key>=0&&(uint64_t(e.key)&mod::bts::HpKeyBit))++gazerHpSeenGazer;}
             if(e.kind=="bosslife"&&e.key>=0&&(uint64_t(e.key)&mod::bts::HpKeyBit)&&e.value>=1&&e.value<=1000)gazerHp.heard(uint64_t(e.key)&~mod::bts::HpKeyBit,uint16_t(e.value),now);}
         const auto fol=followedGazers(*this,config.playerId,gazers);
-        for(const auto& w:gazerHp.apply(gazers,now,[&](uint64_t k){return fol.owners.count(k)!=0;})){
+        for(const auto& w:gazerHp.apply(gazers,now,[&](uint64_t k){return fol.owners.count(k)!=0;},[&](uint64_t k){return fol.puppets.count(k)!=0;})){
             static const auto poke=mod::mulegoal::nativePoke();
             poke(w.address+bp::ActorLife,&w.life,4);
             // A puppet's life written here is not a blow of this game's player: wbtHits must not say it to the authority as one.
@@ -281,8 +281,8 @@ namespace mod_runtime {
         const bool near=!crowd||!crowd->client().nearby().empty();
         const auto fol=followedGazers(*this,config.playerId,gazers);
         for(const auto& s:gazerHp.observe(gazers,now,near,{},[&](uint64_t k){return fol.puppets.count(k)!=0;})){
-            out.push_back({"bosslife",int64_t(s.key|mod::bts::HpKeyBit),s.permille});
-            if(gazerHp.counters().said<=20||gazerHp.counters().said%20==0)note(("BTHP a gazer was hurt here: key "+hexKey(s.key)+" at "+std::to_string(s.permille)+" permille -> server ("+std::to_string(gazerHp.counters().said)+" so far)\n").c_str());}}
+            mod::groupevents::Event e;e.kind="bosslife";e.key=int64_t(s.key|mod::bts::HpKeyBit);e.value=s.permille;e.dealt=s.dealt;out.push_back(std::move(e));
+            if(gazerHp.counters().said<=20||gazerHp.counters().said%20==0)note(("BTHP a gazer was hurt here: key "+hexKey(s.key)+" at "+std::to_string(s.permille)+" permille, "+std::to_string(s.dealt)+" of them his -> server ("+std::to_string(gazerHp.counters().said)+" so far)\n").c_str());}}
     // Lab: `gazerhp read STAMP`: one `GAZERHP row key K life L full F permille P lod D m M` per living gazer within 150 m of this porter, the nearest first
     // (at most 8), then `GAZERHP row=end`; `gazerhp hurt PERCENT STAMP`: the nearest gazer with a body loses that share (1..90) of its life, as a blow of this
     // game's player would take it (the scan then says it), `GAZERHP hurt key K life A -> B` or `GAZERHP hurt none`.

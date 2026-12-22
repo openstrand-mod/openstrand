@@ -52,13 +52,14 @@ Set apply(Style style,Set s) {
         c.cutsceneWatch="off";   // each at their own pace: a friend's cutscene moves nobody
         // company only: the features that were not on before the new ones stay off, loading too
         c.spectate=c.storyBosses=false;s.quickChat=false;
-        for(auto& e:extras()){const std::string k=e.key;c.*e.field=k=="group_materials"||k=="group_signs"||k=="story_panel"||k=="status_screen"||k=="overlay"||k=="keep_own_look";}
+        for(auto& e:extras()){const std::string k=e.key;if(veteran(k))continue;c.*e.field=k=="group_materials"||k=="group_signs"||k=="story_panel"||k=="status_screen"||k=="overlay"||k=="keep_own_look";}
         return s;
     }
     // every new feature on, the shared catcher fights too; the in-development modes and the unfinished stay off (extras() has them off)
     c.storyEarly="ask";c.cutsceneSkip="majority";
     c.spectate=c.storyBosses=true;s.quickChat=true;
     for(auto& e:extras()){
+        if(veteran(e.key))continue;   // his own, whatever the style
 #ifndef MUTANT_ADVICE_UNFINISHED
         c.*e.field=e.on&&!unfinished(e.key);
 #else
@@ -127,6 +128,10 @@ const std::vector<Setting>& settings() {
             {"status_screen","Mod status screen","F5 shows what OpenStrand is doing in this game: the server, which features run and which do not work and why. A short message also says when a feature stops working.","You see nothing of this in the game; the log still has it."},
             {"overlay","Drawing over the game","The title screen says what to do, matches have a scoreboard, and the Strandbox builds from the air. Turn it off if the picture flickers or the game stops at the start.","None of these are drawn; the game's own captions say the rest."},
             {"keep_own_look","Keep my own look in the host's save","Your own glasses, cap, suit colour and worn hats are put back once the host's save has loaded, and a change at a locker is remembered.","The host's save brings the host's look."},
+            {"skip_bt_camera","No camera swing at BTs","When BTs are near, the picture stays where you look. The scanner still points at them.","The first time BTs are near, the camera swings round to the scanner on your shoulder."},
+            {"skip_results","Pages after a delivery go by themselves","The score, the likes and the grade run through without a key. You still get all of it.","You confirm the pages after each delivery."},
+            {"skip_known_scenes","Skip scenes the game repeats","Scenes the game shows again and again (handing in an order, the private room, the lift) are skipped by themselves. New ones play.","You skip the scenes you know yourself."},
+            {"skip_all_scenes","Skip every cutscene","Every cutscene that can be skipped is skipped by itself, the story too. In a group with a vote, it votes for you.","Cutscenes play."},
             {"story_dialogs","Questions as dialogs","A friend's question to finish a story order early opens as a dialog of the game's own, where you agree or decline.","Questions to finish early come as short messages; you answer with the group panel's keys."},
             {"case_markers","Story cases on the map","Cases of a shared story order show where they lie on the ground, and the map marks each one. A friend carrying one is marked on their own marker.","You see shared story cases only in the game's own view and the story panel."},
             {"group_pull_free","Help a caught player struggle free","Press N next to a caught friend to help them.","A caught player has to struggle free alone."},
@@ -211,7 +216,7 @@ bool styleNamed(const std::string& name,Style& out) {
 }
 }
 bool shared(const std::string& key) {
-    for(auto own:{"quick_chat","spectate","gestures","group_roster","rider_pose","vehicle_push","story_dialogs","status_screen","overlay","keep_own_look","my_character","show_characters","self_character","joiner_cargo"})if(key==own)return false;   // personal: never the host's style
+    for(auto own:{"quick_chat","spectate","gestures","group_roster","rider_pose","vehicle_push","story_dialogs","status_screen","overlay","keep_own_look","skip_bt_camera","skip_results","skip_known_scenes","skip_all_scenes","my_character","show_characters","self_character","joiner_cargo"})if(key==own)return false;   // personal: never the host's style
     return setting(key)!=nullptr;
 }
 std::string rule(const Set& s) {

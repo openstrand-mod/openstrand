@@ -59,6 +59,9 @@ The card at the top left says whether the job can be played and, if not, what is
 
 - **Goals:** checkpoints, a capture zone, cargo with a delivery point, enemies that **have to be beaten** (their settings), and **Stay alive for** some minutes (the job's rules).
 - **Unhurt while you try it** is among the job's rules. It is only for your own test and is not saved with the job.
+- **What you place is there at once:** enemies asleep, cargo, vehicles, structures and weather. Bosses, BTs and guns come only when the job is played. **Show it as it will be** in the rules turns it off.
+- **Songs:** the shelf **Songs** has the game's own. Stay on one to hear it. Placed, it is a zone: whoever walks in hears it. A checkpoint and the start of the job (the rules) can have one too.
+- **Only one of these comes:** choose two to eight groups of enemies and turn it on in their settings. Another one comes each time the job is played.
 - **My things:** choose a camp or a whole arena, press **K** and name it. From then on it is on a shelf of its own in every job you build.
 
 ## Publish, save and share
@@ -69,6 +72,8 @@ The card at the top left says whether the job can be played and, if not, what is
 |---|---|
 | Publish | Asks for a name if the job has none, then puts it on this server. Everyone finds it with **F11**. On the main server its link is copied too: paste it to a friend and it opens your job. Publishing again makes a new version of the same job. To change a published job later: take it in **F11**, then **Change it** under **Right now** |
 | Try it with others | Everyone on the server is asked to try it with you, and joins with **F11**. Nothing is published. You start it with **F11** when they are there; **F6** brings you back to building |
+| Build it together | Others here can open your job and build it with you, all at the same time: they find it on this shelf or with **F11**. You see what they place and where they look from. Undo takes back only what you did. Only you can publish it; the others keep a copy |
+| Build with ... | A job somebody builds right now, to build along |
 | Save | Keeps the job on your PC under its name |
 | Copy as text | Puts the whole job on the clipboard as text, for somebody on another server |
 | Open copied text | Opens a job somebody sent you as text |

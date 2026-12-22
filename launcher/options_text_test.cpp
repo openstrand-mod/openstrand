@@ -178,7 +178,7 @@ int main(int argc,char** argv){
             // a feature that needs another choice, the server or other players shown says so in its own text
             if(o)check_msg(std::string(o->what).find("Needs")!=std::string::npos||std::string(o->what).find("must allow")!=std::string::npos||std::string(o->what).find("Group play only")!=std::string::npos,std::string("it says what it needs: ")+e.key);
         }
-        check_msg(listed.size()==27,"twenty-seven group features have a box");
+        check_msg(listed.size()==31,"thirty-one group features have a box");
         auto load=op::forIni("group_load");check_msg(load&&std::string(load->what).find("keeps the cases")!=std::string::npos,"load needs the server that keeps the cases, and says so");
         auto br=op::forIni("group_replays");check_msg(br&&std::string(br->what).find("Story bosses together")!=std::string::npos&&!op::forIni("group_boss_replays")&&!op::forControl("BossReplays"),"one box for Boss Battle replays together: it says what the story bosses add, and the boss on demand has no box of its own");
         auto zip=op::forIni("group_ziplines");check_msg(zip&&std::string(zip->what).find("Build other players")!=std::string::npos,"ziplines need the received structures, and say so");

@@ -33,6 +33,8 @@ struct Listed { std::string id,name,digest,tier;unsigned version=0;int64_t runs=
 struct Asking { uint64_t player=0;std::string name,mode;uint32_t digest=0;int64_t ago=0;bool event=false;
     uint32_t team=0;int64_t since=0;unsigned players=0; };   // team: not a wish but a run under way that takes others, its convoy; since: for so many seconds   // who wants to play what (the rule open_play); event: the server itself invites everyone (job_events)
 std::vector<Asking> askingOf(const std::string& body);
+struct Building { std::string id,name,by;unsigned building=0; };           // a job that players build together now (buildalong.h): whoever wants may build along
+std::vector<Building> buildingOf(const std::string& body);
 std::vector<Listed> listOf(const std::string& body);
 struct Got { std::string job,digest,paste;bool mine=false; };             // job: the canonical document as JSON text
 std::optional<Got> jobOf(const std::string& body,std::string* why=nullptr);

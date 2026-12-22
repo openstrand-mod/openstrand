@@ -495,6 +495,28 @@ def everything(p):
     ids = re.findall(r'^JOBCARGO (\S+) asked for', p.log()[at:], re.M); at = p.mark(); job('the cargo chosen', 'sel', ids[0]); job('and moved', 'moveto', '1158', '149', '258'); p.observe('it goes along', 30, show, until=r'^JOBCARGO \S+ lies at', offset=at); p.sleep(2); p.shot('all-moved')
     job('nothing chosen', 'sel', 'none'); at = p.mark(); job('all away', 'set', 'shown', '0', expect=r'nothing is shown'); p.observe('the truck goes', 20, show, until=r'^JOBVEHICLE \S+ taken away', offset=at); p.sleep(4); p.shot('all-gone'); job('closed', 'close')
 
+def surprise(p):
+    """"Surprise me" three times: each another job, seen before it is placed, playable as it comes; the last one's things set out in a circle."""
+    import re
+    show = r'^(STRANDBOX|JOB|JOBCARGO|JOBVEHICLE|SPAWNREG|TRAPSYNC|GODMODE) '; p.ride('goto', *OUTDOORS); names = []
+    p.command('nobody dies on this one', 'puppet.cargo', ['godmode', 'on'], r'^GODMODE', capture=show, stop=False)
+    for i in range(3):
+        p.command('a new draft', 'puppet.job', ['edit', 'new'], r'^STRANDBOX new', capture=show, kind='native')
+        p.pad('the catalogue', 'key F6 250', 'wait 4500', *['press RIGHT 120', 'wait 250'] * 9, 'wait 300', expect=r'^STRANDBOX flying', capture=show, stop=True); p.shot(f'surprise-card-{i}') if not i else None
+        p.pad('in the hand', 'press A 150', 'wait 500', 'key E 3000', 'look 0 -1 420', 'wait 1500'); p.shot(f'surprise-hand-{i}')
+        rec, _ = p.pad('placed', 'press A 150', 'wait 5000', expect=r'^STRANDBOX put start ', bad=r': refused', capture=show, stop=True); p.shot(f'surprise-air-{i}')
+        names += re.findall(r'^STRANDBOX write ([^:]+):', '\n'.join(rec['lines']), re.M)
+        mark = p.mark(); p.pad('played', 'press START 150', 'wait 14000', expect=r'^JOB state held -> running', capture=show, stop=True); p.shot(f'surprise-play-{i}')
+        p.pad('back', 'key F6 200', 'wait 5000')
+        if i == 2:
+            job = lambda n, *a, **k: p.command(n, 'puppet.job', ['edit', *a], k.pop('expect', r'^STRANDBOX '), capture=show, kind='native', **k)
+            for k in range(6): job('a checkpoint', 'put', 'checkpoint', f'{1165 + 9 * k}', '149', f'{262 + (k * 37) % 23}')
+            job('chosen', 'selnear', '1187', '149', '273', '34')
+            for how in ('ring', 'line', 'grid'): job(how, 'set', 'arrange', how, expect=r'in (a circle|a line|rows)'); p.sleep(2); p.shot(f'surprise-{how}')
+        p.command('closed', 'puppet.job', ['edit', 'close'], r'^STRANDBOX close', capture=show, kind='native', stop=False); p.sleep(3)
+    print('names', names)
+
+
 def whole_job(which, name):
     """One of the catalogue's whole jobs, taken and placed by the buttons, played from the air and finished as a player would."""
     def step(p):
@@ -561,6 +583,7 @@ STEPS = [('start', 'native', 'F6: Strandbox opens and the camera leaves Sam', st
          ('goals', 'native', 'enemies that have to be beaten and a minute to stay alive', goals),
          ('everything', 'native', 'enemies, cargo and a vehicle stand there while he builds', everything),
          ('songs', 'native', 'the songs, heard in the catalogue, placed, and played with the job', songs),
+         ('surprise', 'native', 'three surprises, each seen, placed and played, and things set out in a circle, a line and rows', surprise),
          ('shown', 'native', 'a group to look at while he builds, and one of three that comes', shown),
          ('enemykill', 'native', 'placed enemies killed for their points', enemykill),
          *((f'whole-{n}', 'native', f'the whole job {n}, placed and played to its end', whole_job(i, n)) for i, n in ((0, 'delivery'), (1, 'race'), (3, 'capture'), (4, 'ambush'), (8, 'boss')))]

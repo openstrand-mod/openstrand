@@ -49,6 +49,10 @@ std::vector<Listed> listOf(const std::string& body){
         out.push_back(l);}
     return out;
 }
+std::vector<Building> buildingOf(const std::string& body){
+    std::vector<Building> v;const auto l=parsed(body);if(!l)return v;
+    for(auto& r:l->get("builds").items()){const auto& id=r.get("id").string();const auto n=r.get("building").integer();if(id.empty()||id.size()>24||v.size()>=16)continue;v.push_back({id,r.get("name").string().substr(0,jobs::NameMax),r.get("by").string().substr(0,48),unsigned(n>0&&n<1000?n:0)});}
+    return v;}
 std::vector<Asking> askingOf(const std::string& body){
     std::vector<Asking> out;auto v=parsed(body);if(!v)return out;
     for(auto& a:v->get("asking").items()){

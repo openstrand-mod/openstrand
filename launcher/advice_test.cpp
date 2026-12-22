@@ -14,6 +14,9 @@
 namespace {
 }
 int main(){
+    // "I have played this before" is each player's own: no style turns it on or off, and it does not make a mix of a style.
+    for(auto st:{launcher::advice::Style::Story,launcher::advice::Style::Together,launcher::advice::Style::Own}){launcher::advice::Set s;s.choices.skipResults=s.choices.skipAllScenes=true;s=launcher::advice::apply(st,s);
+        if(!(s.choices.skipResults&&s.choices.skipAllScenes&&!s.choices.skipBtCamera&&launcher::advice::styleOf(s)==st&&!launcher::advice::shared("skip_results")&&launcher::advice::rule(s).find("skip_")==std::string::npos)){std::puts("advice: a style touches what the player goes through by himself");return 1;}}
     namespace ad=launcher::advice;using S=ad::Style;
     const ad::Set none=ad::apply(S::Own,ad::Set{});   // every choice off (what a defaulted Set has on is on in every style but Own)
     check_msg(ad::styles().size()==3&&ad::styles().front().style==S::Story,"three styles, the recommended one first");

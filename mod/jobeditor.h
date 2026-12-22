@@ -136,11 +136,14 @@ public:
     void dryFrom(std::optional<jobs::Point> p){dryFrom_=p;}
     // What stands there for real while he builds (`set shown 0|1`): the chosen groups of enemies, or with nothing chosen all of the job, its cargo
     // and vehicles too. The player's, not the job's. (Structures and weather always do.)
+    // How the chosen things stand to each other (`set arrange ring|line|grid`, `set apart METRES`), as long as the same ones are chosen: "" as they were placed.
+    std::pair<std::string,int> arranged() const {return arrangedOf_==selected_&&!selected_.empty()?std::make_pair(arranged_,apart_):std::make_pair(std::string(),0);}
     // ---- Building together (buildmerge.h) ----
     // text: the draft as it is, ready or not. agreed: everyone has this one now. ahead: something was changed here since. take: what the others made of
     // the one agreed on last, put together with what was changed here; his undo takes back only what he did. false with why: it stays as it is.
     std::string text() const {return jobs::canonical(draft_);}
     void agreed(){agreed_=text();}
+    void agreed(const std::string& text){agreed_=text;}
     bool ahead() const {return text()!=agreed_;}
     bool take(const std::string& theirs,std::string* why=nullptr);
     std::set<std::string> shownNow() const;
@@ -256,6 +259,7 @@ private:
     std::vector<std::vector<Row>> rows_;unsigned level_=0;size_t page_=0,row_=0,param_=0;std::string typed_;
     std::deque<std::string> log_;std::vector<std::string> drafts_;unsigned edits_=0,refused_=0;uint64_t draftSerial_=1;
     std::string agreed_;
+    std::string arranged_;int apart_=0;std::vector<std::string> arrangedOf_;   // how the chosen things were set out last, and how far apart
     bool unhurt_=false,showAll_=true;std::set<std::string> shownNow_;std::optional<jobs::Point> dryFrom_;
     std::vector<kits::Kit> kits_;std::function<std::optional<double>(double,double,double)> ground_;
     std::vector<std::string> selected_;bool dragging_=false,dragged_=false;   // dragged_: this drag has its undo step

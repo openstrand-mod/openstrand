@@ -20,6 +20,7 @@ void Runtime::finderDo(const mod::finder::Act& a,uint64_t now){
     if(a.refresh)finderListAt=0;
     if(!a.line.empty()){note(("FINDER "+a.line+"\n").c_str());commandInbox.post("puppet.job",mod::commands::line(a.line,mod::runStamp()),now);}
     if(!a.build.empty()&&jobWorker){note(("FINDER opens "+a.build+" to change it\n").c_str());jobWorker->post({"build","GET",std::string(api::Job)+"?id="+a.build,""});finder->say("Opening it...",now);}
+    if(!a.along.empty()){note(("FINDER builds along: "+a.along+"\n").c_str());alongJoin(a.along,now);finder->say("Opening it...",now);}
     if(a.go)finderGo(now);
     if(a.back&&finderFrom){finderMove={*finderFrom,now,now+12000,0,true};finderFrom.reset();finder->movedFrom(false);note("FINDER back to where he was\n");}}
 void Runtime::finderGo(uint64_t now){

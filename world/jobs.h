@@ -4,6 +4,7 @@
 // track replayed by the mod's own Runner, the server's clock, the relay's places of the runner under identity keys).
 // The document, its digest, the paste string and the track are the shared pure core ../mod/jobs.* (job_document.cpp
 // adapts it); the server has no reading of a job of its own.
+#include "buildrooms.h"
 #include "dirty.h"
 #include "world.h"
 #include <deque>
@@ -75,6 +76,7 @@ public:
     // A draft tried with others before it is published (job-trial): each account's last one, read by its id and listed by itself (`trials`, not
     // among the jobs), gone TrialSeconds after it was sent. In memory only; no runs, boards or likes.
     static constexpr int64_t TrialSeconds=3*3600;static constexpr size_t TrialsMax=64;static constexpr int64_t TrialEveryMs=5000;
+    // Jobs that several players build at the same time (job-build, buildrooms.h): in memory only.
     json::Value listing(const Policy&,const std::string& query="",bool geometry=false) const;
     json::Value snapshot(uint64_t* generation=nullptr) const;   // and the count of changes it holds
     // Lenient below the top level: a damaged entry, run, board row or publish time is skipped (and counted in the answer)
@@ -97,6 +99,7 @@ private:
     Entry& entry(const std::string&);const Version& version(const Entry&,int64_t) const;
     json::Value board(const Policy&,const std::string& job,const std::string& digest,size_t shown=10) const;
     struct Trial {std::string id,name;jobdoc::Document doc;int64_t at=0;};std::map<std::string,Trial> trials_;uint64_t nextTrial_=1;   // at: ms
+    BuildRooms rooms_;
     struct Under {std::string name;uint8_t mode=0;int64_t since=0,at=0;std::map<uint64_t,int64_t> who;};std::map<std::pair<uint32_t,uint32_t>,Under> under_;   // by convoy and digest
     struct Ask {std::string name;uint32_t digest=0;uint8_t mode=0;int64_t at=0;};std::map<uint64_t,Ask> asks_;std::map<std::string,int64_t> eventAt_;int64_t eventUntil_=0,eventNext_=0;
     json::Value listingLocked(const Policy&,const std::string&,bool) const;

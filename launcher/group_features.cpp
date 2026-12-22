@@ -40,7 +40,8 @@ const std::vector<Extra>& extras() {
         {"group_replays",&GroupChoices::groupReplays,false},
         {"group_signals",&GroupChoices::groupSignals,true},{"group_shout",&GroupChoices::groupShout,true},{"group_rescue",&GroupChoices::groupRescue,true},
         {"lost_cargo_notices",&GroupChoices::lostCargoNotices,true},{"group_materials",&GroupChoices::groupMaterials,true},{"group_signs",&GroupChoices::groupSigns,true},{"story_panel",&GroupChoices::storyPanel,true},
-        {"case_markers",&GroupChoices::caseMarkers,true},{"status_screen",&GroupChoices::statusScreen,true},{"overlay",&GroupChoices::overlay,true},{"keep_own_look",&GroupChoices::keepOwnLook,true}};
+        {"case_markers",&GroupChoices::caseMarkers,true},{"status_screen",&GroupChoices::statusScreen,true},{"overlay",&GroupChoices::overlay,true},{"keep_own_look",&GroupChoices::keepOwnLook,true},
+        {"skip_bt_camera",&GroupChoices::skipBtCamera,false},{"skip_results",&GroupChoices::skipResults,false},{"skip_known_scenes",&GroupChoices::skipKnownScenes,false},{"skip_all_scenes",&GroupChoices::skipAllScenes,false}};
     return v;
 }
 const std::vector<KeyOption>& keyOptions() {
@@ -255,6 +256,14 @@ std::string ownLookConfig(const Session& s) {
 #endif
     return out;
 }
+bool veteran(const std::string& key) {return key=="skip_bt_camera"||key=="skip_results"||key=="skip_known_scenes"||key=="skip_all_scenes";}
+std::string veteranConfig(const Session& s) {
+    std::string out;const auto& c=s.choices;
+    if(c.skipBtCamera)out+=",\"skip_bt_camera\":true";
+    if(c.skipResults)out+=",\"skip_results\":true";
+    if(c.skipAllScenes||c.skipKnownScenes)out+=std::string(",\"skip_scenes\":\"")+(c.skipAllScenes?"all":"repeated")+"\"";
+    return out;
+}
 std::string joinerConfig(const Session& s) {
     std::string out;
 #ifndef MUTANT_JOINER_PREFER_DROPPED
@@ -369,7 +378,7 @@ std::string groupChoicesConfig(const Session& s) {
         const bool handover=token&&others;                                        // group_handover, as groupFeaturesConfig writes it
         for(auto& e:extras()){
             std::string k=e.key;
-            if(k=="case_markers"||k=="status_screen"||k=="overlay"||k=="keep_own_look")continue;   // written by the group config itself, true or false, with the case ledger
+            if(k=="case_markers"||k=="status_screen"||k=="overlay"||k=="keep_own_look"||veteran(k))continue;   // written by the group config itself, true or false, with the case ledger
             if(!(c.*e.field))continue;
             bool met=true;
             if(k=="group_markers"||k=="parked_vehicles"||k=="group_voidouts"||k=="group_footpaths"||k=="group_wear"||k=="group_board"||k=="group_replays"||k=="lost_cargo_notices"||k=="group_materials"||k=="group_signs")met=token;

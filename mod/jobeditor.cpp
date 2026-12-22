@@ -1,6 +1,7 @@
 #include "jobeditor.h"
 #include "scenejob.h"
 #include "buildmerge.h"
+#include "formation.h"
 #include <algorithm>
 #include <set>
 #include <cmath>
@@ -898,6 +899,18 @@ std::optional<Result> Editor::sceneEdit(const std::vector<std::string>& w,uint64
         if(!any)return refuse("only enemies can be shown, and no bosses");
         return done(w[2]=="1"?"there to look at, asleep":"gone again");}
     if(v=="set"&&w.size()==3&&w[1]=="unhurt"){if(w[2]!="0"&&w[2]!="1")return refuse("unhurt: 0 or 1");unhurt_=w[2]=="1";return done(unhurt_?"nothing hurts you while you try it":"you can be hurt while you try it");}
+    // Several things set out in a circle, a line or in rows around their middle, each on its own ground.
+    if(v=="set"&&w.size()==3&&(w[1]=="arrange"||w[1]=="apart")){
+        const auto was=arranged();std::string how=was.first;int apart=was.second;if(selected_.size()<3)return refuse("choose three things or more");
+        scene::Scene c;c.load(things());double most=0;for(auto& id:selected_)if(const auto* o=c.find(id))most=std::max(most,double(o->kind==scene::Kind::Area||o->kind==scene::Kind::Weather?5.f:std::min(o->radius,20.f)));
+        if(w[1]=="arrange"){if(w[2]!="ring"&&w[2]!="line"&&w[2]!="grid")return refuse("arrange ring, line or grid");how=w[2];if(!apart)apart=int(std::lround(2*most+3));}
+        else{const auto m=number(w[2]);if(!m||*m<1||*m>200)return refuse("apart: 1 to 200 m");if(how.empty())return refuse("set them out first: in a circle, a line or rows");apart=int(*m);}
+        const auto ids=selected_;const auto spots=formation::offsets(uint32_t(ids.size()),how=="ring"?std::max(1.0,apart*double(ids.size())/6.283185307179586):apart,how);
+        jobs::Point mid{};for(auto& id:ids){const auto& p=c.find(id)->at;mid.x+=p.x/double(ids.size());mid.y+=p.y/double(ids.size());mid.z+=p.z/double(ids.size());}
+        for(size_t i=0;i<ids.size();++i)c.change({ids[i]},"",[&](scene::Object& o){o.at.x=mid.x+spots[i][0];o.at.z=mid.z+spots[i][1];if(ground_)if(const auto y=ground_(o.at.x,o.at.z,mid.y))o.at.y=*y;});
+        const std::string mark="arrange";const bool same=setKey_==mark&&arrangedOf_==ids&&now&&now<setAt_+1500&&!undo_.empty();if(!same)remember();
+        draft_=scenejob::compose(draft_,c.objects());changed();selected_=ids;arranged_=how;apart_=apart;arrangedOf_=ids;setKey_=mark;setAt_=now;
+        return done(how=="ring"?"in a circle":how=="line"?"in a line":"in rows");}
     if(v=="set")return settingEdit(w,now);
     if(v=="batch"){if(w.size()!=2||(w[1]!="begin"&&w[1]!="end"))return refuse("batch begin or end");batch_=w[1]=="begin";batched_=false;return done(batch_?"...":"done");}
     if(draft_.story)return refuse("a story job has its own places");

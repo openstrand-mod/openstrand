@@ -140,6 +140,14 @@ static void events(){
       CHECK(say(ta,R"({"kind":"bosslife","key":4503599635370315,"value":700})")==200&&say(ta,R"({"kind":"bosslife","key":4503599635370315,"value":400})")==200);
       auto g=read(tb,v5).get("events").items();CHECK(g.size()==1&&g[0].get("kind").string()=="bosslife"&&g[0].get("key").integer()==4503599635370315LL&&g[0].get("value").integer()==400);
       bool mine=false;for(auto& e:read(ta).get("events").items())if(e.get("kind").string()=="bosslife")mine=true;CHECK(!mine);}
+     // Two hurt one gazer: what each took adds up, both hear what is left, a say again counts once, a game begun anew goes on from there, and its death ends it.
+     {const std::string k="\"kind\":\"bosslife\",\"key\":4503599635370999";auto life=[&](const std::string& token){int64_t v=-1;for(auto& e:read(token).get("events").items())if(e.get("key").integer()==4503599635370999LL)v=e.get("value").integer();return v;};
+      ta=s.token("ann");tb=s.token("bob");CHECK(say(ta,"{"+k+",\"value\":700,\"dealt\":300}")==200&&life(tb)==700&&life(ta)==-1);
+      CHECK(say(tb,"{"+k+",\"value\":800,\"dealt\":200}")==200&&life(ta)==500&&life(tb)==500);CHECK(say(tb,"{"+k+",\"value\":500,\"dealt\":200}")==200&&life(ta)==500&&life(tb)==-1);
+      CHECK(say(ta,"{"+k+",\"value\":450,\"dealt\":50}")==200&&life(tb)==450);CHECK(say(ta,"{"+k+",\"value\":450,\"dealt\":900}")==200&&life(tb)==1);
+      CHECK(say(tb,"{\"kind\":\"gazer\",\"key\":8000631999,\"value\":0}")==200);CHECK(say(tb,"{\"kind\":\"gazer\",\"key\":"+std::to_string(4503599635370999LL-(1LL<<52))+",\"value\":0}")==200&&life(ta)==-1);
+      CHECK(say(ta,"{"+k+",\"value\":900,\"dealt\":100}")==200&&life(tb)==900);CHECK(say(tb,"{\"kind\":\"bosslife\",\"key\":77,\"value\":600,\"dealt\":900}")==200);
+      for(auto& e:read(ta).get("events").items())if(e.get("key").integer()==77)CHECK(e.get("value").integer()==600);}
      Server off("friends",{"enemies=off"});off.signIn("cid","Cid");auto tc=off.token("cid");
      CHECK(off.raw("POST","/s3cret/coop/events",R"({"kind":"replay","key":1,"value":31})",{{"x-coop-token",tc}}).status==403);}
     // A structure's level (key: its online id's hash) stays a month; the rest go after an hour.

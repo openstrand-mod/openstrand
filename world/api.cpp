@@ -865,7 +865,18 @@ Reply World::eventSay(const std::string& token,const std::string& body,int64_t n
         return refuse(403,"order-party","only the player who took this order for their party starts or gives it up");
 #endif
     players_.at(me->key).stats.event(kind,key,party,value);dirty_=true;
-    auto& e=events_[at];e.by=me->id;e.value=value;e.at=now;e.stamp=++stamps_;
+    // A gazer several players hurt: what each took of it adds up, however they said it, and everyone hears what is left. A say that
+    // takes back what he took before is a game begun anew. Its death (`gazer`) ends the sum.
+    int64_t left=value;bool everyone=false;auto& e=events_[at];
+    if(const int64_t dealt=d.get("dealt").isInt()?d.get("dealt").integer():-1;kind=="bosslife"&&key>=GazerLifeBit&&dealt>=0){
+        if(dealt>0){auto& his=e.dealt[me->id];if(dealt<his.second)his.first=std::min<int64_t>(1000,his.first+his.second);his.second=std::min<int64_t>(1000,dealt);}
+        int64_t all=0;for(auto& x:e.dealt)all+=x.second.first+x.second.second;
+#ifndef MUTANT_GAZER_LIFE_LOWEST
+        left=std::max<int64_t>(1,std::min(value,1000-all));
+#endif
+        everyone=left<value;}
+    if(kind=="gazer")events_.erase(std::make_tuple(std::string("bosslife"),key|GazerLifeBit,int64_t(0)));
+    e.by=me->id;e.value=left;e.everyone=everyone;e.at=now;e.stamp=++stamps_;
     if(kind=="caseready"){
         if(orderNumber)e.number=orderNumber;
         if(!orderCategory.empty())e.category=orderCategory;
@@ -1032,7 +1043,7 @@ Reply World::eventRead(const std::string& token,const std::string& since,int64_t
         if(kind=="supply"){const Player* by=playerById(e.second.by);if(!by||!contributes(*by))continue;}   // whatever stops him now stops what he put in before
 #endif
 #ifndef MUTANT_EVENTS_OWN
-        if(e.second.by==myId&&kind!="caseready"&&!storycases::finishKind(kind)
+        if(e.second.by==myId&&!e.second.everyone&&kind!="caseready"&&!storycases::finishKind(kind)
 #ifndef MUTANT_FACTS_OWN
            &&kind!="fact"
 #endif

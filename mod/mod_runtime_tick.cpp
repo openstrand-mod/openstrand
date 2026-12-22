@@ -411,6 +411,7 @@ namespace mod_runtime {
             runFeature("environment",[&]{
             if(environmentReader&&commandWaiting(environmentCommand)) {
                 auto command=takeCommand(environmentCommand,"environment");
+                if(auto l=mod::commands::arguments(command,"flow",mod::runStamp())){flowLine(*l);return;}
                 if(auto l=mod::commands::arguments(command,"sky",mod::runStamp())){environmentLine(*l);return;}   // `sky music list|play ID|stop`
                 if(!mod::environment::readCommand(command,mod::runStamp())){note("ENVIRONMENT ignored command for another process or malformed command\n");return;}
                 std::array<double,3> position{cache.local.position[0],cache.local.position[2],cache.local.position[1]};

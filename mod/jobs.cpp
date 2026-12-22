@@ -410,7 +410,7 @@ std::optional<Job> parse(const std::string& s,std::string* why,bool draft){
                     const auto where=y.has("where")?Where(pick(y.get("where"),w+".do.where",WhereNames)):Where::Self;std::set<std::string> once;
                     for(auto& i:l.items()){const auto id=ident(i,w+".do.place");if(!once.insert(id).second)bad(w+".do.place: "+id+" twice");
                         const Object* o=nullptr;for(auto& x:j.objects)if(x.id==id)o=&x;
-                        if(!o&&draft)continue;
+                        if(draft&&(!o||o->fixed()))continue;   // gone, or another thing has its name now
                         if(!o)bad(w+": object "+id+" does not exist");
                         if(!o->structure.empty())bad(w+": "+id+" is a structure: it stands without a trigger");
                         if(!o->cargo.empty())bad(w+": "+id+" is cargo: it lies there without a trigger");
@@ -454,8 +454,8 @@ std::optional<Job> parse(const std::string& s,std::string* why,bool draft){
         {std::vector<std::string> paths;for(auto& x:j.paths)paths.push_back(x.id);
          for(auto& o:j.objects)if(!o.fixed())if(auto why=trapopts::check(o.spawn.options,o.spawn.spawn,o.spawn.behaviour,&paths);!why.empty())bad("object "+o.id+": "+why);}}
         adopt(j);if(j.objects.size()>ObjectsMax)bad("objects: at most 1000");
-        if(vehiclesOf(j)>vehiclekinds::Most)bad("objects: at most 8 vehicles");
-        if(weatherOf(j)>skykinds::Most)bad("objects: at most 6 of weather");
+        if(!draft&&vehiclesOf(j)>vehiclekinds::Most)bad("objects: at most 8 vehicles");
+        if(!draft&&weatherOf(j)>skykinds::Most)bad("objects: at most 6 of weather");
         if(j.story){unsigned n=0,first=0;
             for(size_t i=0;i<j.stages.size();++i)for(auto& o:j.stages[i].objectives)if(o.kind==ObjectiveKind::Story){++n;if(i==0)++first;}
             if(n!=1||first!=1)bad("a story job has one story objective, in its first stage");}

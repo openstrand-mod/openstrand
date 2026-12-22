@@ -9,6 +9,16 @@ In no download yet. Checked with game-free tests; seen live only where an entry 
 
 ### New
 
+- **Strandbox: build a job together, live.** **Save and share**, then **Build it together**: others on the server find it there or with **F11** and build along. Everyone sees what the
+  others place, what they have chosen and where they look from. Undo takes back only what you did yourself. Needs a server of this version. Seen live.
+- **Strandbox: Surprise me.** One more thing to begin with: another whole job every time, a delivery, a race, a match, a boss or waves, with its places, enemies, weather and song. Play it
+  as it is or change it.
+- **Strandbox: set things out.** Choose three things or more, and put them in a circle, a line or rows, as far apart as you like.
+- **Strandbox: the game's own songs.** A shelf with all 44 of them; stay on one to hear it. Put a song down as a zone, at a checkpoint or at the start of the job, and it plays
+  for whoever gets there, with its name on the screen. Seen live.
+- **Strandbox: what you place is there at once.** Enemies stand there asleep while you build, cargo and vehicles too, and go along when you change them. Bosses, BTs and guns come only when it is
+  played. **Show it as it will be** in the job's rules turns it off. Seen live.
+- **Strandbox: only one of several comes.** Choose two to eight groups of enemies and turn on **Only one of these comes**: another each time the job is played. Seen live.
 - **A new launcher.** One drawn window: a large **Play online** card, host, join and solo beside it, large switches and cards everywhere, questions
   inside the window, and a screen of its own while you play. `--classic`, a screen reader or high contrast keep the plain controls.
 - **A new Setup.** It finds your Steam, Epic and Xbox copies, installs with one button, updates every copy at once, and shows when it is done.
@@ -37,6 +47,9 @@ In no download yet. Checked with game-free tests; seen live only where an entry 
 - **Enemies whose area or checkpoint you delete come by themselves again.** They never came at all.
 - **Strandbox: groups stand as you say:** in a circle, side by side, in rows or scattered, and each one's place is drawn. **Spread** now counts for MULEs,
   Demens, soldiers and guns; it was ignored for them. Seen live.
+- **A cargo menu could crash the game of someone who follows another player's MULEs.** The mod could refuse a piece the menu was putting back. Found by comparing with Stranded Together
+  v1.0.16; not seen in OpenStrand.
+- **A lost package next to an open cargo menu stays shared.** The game gives it an order of its own then, and it could end up with both players (Stranded Together v1.0.18).
 - **Saved jobs can be deleted** from their shelf; they stay in the folder `jobs/deleted`. Seen live.
 
 ## v0.5.1 (2026-12-23, alpha)

@@ -172,7 +172,7 @@ bool Jobs::hostileAllowed(uint32_t digest,bool battery,bool friends) const {
     (void)digest;(void)battery;(void)friends;return true;   // the mutant: any action, whatever the job says
 #endif
 }
-bool jobCall(const std::string& c){return c=="jobs"||c=="job"||c=="job-publish"||c=="job-trial"||c=="job-remove"||c=="job-like"||c=="job-token"||c=="job-run-start"||c=="job-run-event"||c=="job-run-result"||c=="job-board"||c=="job-runs";}
+bool jobCall(const std::string& c){return c=="jobs"||c=="job"||c=="job-publish"||c=="job-trial"||c=="job-build"||c=="job-remove"||c=="job-like"||c=="job-token"||c=="job-run-start"||c=="job-run-event"||c=="job-run-result"||c=="job-board"||c=="job-runs";}
 Jobs::Entry& Jobs::entry(const std::string& id){auto i=entries_.find(id);if(i==entries_.end())fail(404,"unknown job");return i->second;}
 const Jobs::Version& Jobs::version(const Entry& e,int64_t n) const {
     if(n==0&&!e.versions.empty())return e.versions.back();
@@ -253,6 +253,7 @@ Value Jobs::listingLocked(const Policy& p,const std::string& query,bool geometry
         if(geometry){row.set("start",d.get("start"));row.set("finish",d.get("finish"));row.set("route",d.get("route"));row.set("checkpoints",d.get("checkpoints"));row.set("areas",d.get("areas"));}
         list.push(row);}
     out.set("jobs",list);
+    if(auto builds=rooms_.listing(int64_t(std::time(nullptr))*1000);!builds.items().empty())out.set("builds",builds);
     if(p.openPlay=="on"){auto asking=Value::array();const int64_t now=int64_t(std::time(nullptr));
         // The drafts tried with others: their own list, so that a game that does not know them never offers one.
         auto trials=Value::array();
@@ -348,7 +349,7 @@ Reply Jobs::api(World& w,const std::string& method,const std::string& call,const
             if(!accountKeyText(account)||w.banned(account))fail(403,"invalid or banned player");
             return ok(w.apiJobToken(account,in.get("publish").boolean(),now/1000,source));
         }
-        std::string account=signer;bool publishing=call=="job-publish"||call=="job-trial";
+        std::string account=signer;bool publishing=call=="job-publish"||call=="job-trial"||call=="job-build";
         if(account.empty()&&!token.empty())account=w.jobAccount(token,publishing,now/1000);
         if(account.empty()&&!read)fail(403,"a job token or signed call is required");
         if(!account.empty()&&w.banned(account))fail(403,"player is banned");
@@ -378,6 +379,12 @@ Reply Jobs::api(World& w,const std::string& method,const std::string& call,const
             if(call=="job-board"){const auto digest=q["digest"].empty()?e.versions.back().doc.digest:q["digest"];return ok(board(p,e.id,digest));}
             const auto& v=version(e,q["version"].empty()?0:queryInt(q["version"]));auto out=Value::object();out.set("job",v.doc.value);out.set("digest",v.doc.digest);out.set("paste",jobdoc::paste(v.doc));out.set("tier",v.doc.tier);out.set("traps",v.doc.traps);out.set("liked",!account.empty()&&e.likes.count(account)!=0);out.set("mine",!account.empty()&&e.account==account);out.set("likes",int64_t(e.likes.size()));return ok(out);
         }
+        if(call=="job-build"){
+            fields(in,{"player","id","rev","job","at","chosen","leave"});
+#ifndef MUTANT_JOB_BUILD_POLICY
+            if(p.jobs=="nobody"||(p.jobs=="owner"&&!owner)||(p.jobs=="members"&&!w.apiMe(account).get("member").boolean()))fail(403,"building is restricted by jobs policy");
+#endif
+            try{return ok(rooms_.step(account,jobName(w.jobPlayerName(account,source)),in,now,nextTrial_++));}catch(const BuildRooms::Refused& e){fail(e.status,e.why);}}
         if(call=="job-publish"||call=="job-trial"){
             fields(in,{"player","job"});
 #ifndef MUTANT_JOB_POLICY

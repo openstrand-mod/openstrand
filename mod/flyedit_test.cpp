@@ -4,6 +4,7 @@
 #include "jobeditor.h"
 #include "kits.h"
 #include "scene.h"
+#include "scenejob.h"
 #include "../common/test_support.h"
 #include "icons.h"
 #include <cmath>
@@ -66,6 +67,15 @@ int main(){
             const auto x=t.e.apply(line,{},now+=5000);++turned;if(!x.ok)std::printf("%s: %s: %s\n",k.id.c_str(),line.c_str(),x.line.c_str());CHECK(x.ok&&!l[i].help.empty());}
         if(t.e.draft().objects.size()&&k.id!="patrol"){t.e.apply("put checkpoint 300 10 0",{},now+=9000);if(!t.e.valid())std::printf("%s: %s\n",k.id.c_str(),t.e.errors().empty()?"":t.e.errors()[0].c_str());CHECK(t.e.valid());}}
      CHECK(turned>250);}
+    // "Surprise me": another whole job for every number, each one playable as it comes and small enough for the game, and none only about the same thing.
+    {creator::songs({{101,"One","A"},{202,"Two","B"}});std::set<std::string> all,about;size_t with=0;
+     for(uint32_t n=1;n<=400;++n){Bench t;std::string made;auto run=[&](const std::string& l){const auto r=t.e.apply(l,{},6);if(!r.ok)std::printf("surprise %u: %s: %s\n",n,l.c_str(),r.line.c_str());CHECK(r.ok);};
+        t.e.apply("batch begin",{},5);creator::deal(n);const auto parts=creator::parts("start:surprise");
+        for(auto& p:parts){if(!p.what.empty()){CHECK(creator::find(p.what)!=nullptr);char b[120];std::snprintf(b,sizeof b,"put %s %.1f 10 %.1f",p.what.c_str(),p.aside,p.ahead);run(b);made+=std::string(b)+";";}for(auto& l:p.then)run(l);}
+        run("write "+creator::ideas(t.e,creator::Words::Job).front());t.e.apply("batch end",{},8);
+        if(!t.e.valid())std::printf("surprise %u: %s\n",n,t.e.errors().empty()?"":t.e.errors()[0].c_str());CHECK(t.e.valid()&&t.e.things().size()>=4);all.insert(made);const auto& name=t.e.draft().name;about.insert(name.substr(name.find(' ')));with+=scenejob::songAt(t.e.draft(),"")>0;
+        t.e.apply("undo",{},9);CHECK(t.e.things().size()==1);}
+     if(all.size()<390)std::printf("%zu different, %zu subjects, %zu with a song\n",all.size(),about.size(),with);CHECK(all.size()>=390&&about.size()>=5&&with>200&&with<400);creator::songs({});}
     // Every whole job can be played as it comes, and is one step of undo.
     for(auto& k:creator::kinds())if(creator::whole(k.id)){Bench t;t.hand.hold(k.id);const auto was=t.e.draft().checkpoints.size();std::vector<std::string> made;t.e.apply("batch begin",{},5);
         for(auto& p:creator::parts(k.id)){if(!p.what.empty()){char b[120];std::snprintf(b,sizeof b,"put %s %.1f 10 %.1f",p.what.c_str(),p.aside,p.ahead);CHECK(t.e.apply(b,{},6).ok);made.push_back(t.e.selected()[0]);}
@@ -73,6 +83,15 @@ int main(){
         t.e.apply("batch end",{},8);if(!t.e.valid())std::printf("%s: %s\n",k.id.c_str(),t.e.errors().empty()?"":t.e.errors()[0].c_str());CHECK(t.e.valid()&&t.e.things().size()>=4);t.e.apply("undo",{},9);CHECK(t.e.things().size()==1&&t.e.draft().checkpoints.size()==was);
         // Placed once: what was at hand before is back.
         Buttons a;a.act=true;const auto o=t.hand.step(a,t.aim(0,90),t.seen(),99999);CHECK(o.lines.size()==1&&o.lines[0].rfind("put start:",0)==0&&t.hand.item()=="checkpoint");}
+    // Several things set out in a circle, a line or rows around their middle, closer and wider, and by hand again.
+    {Bench t;for(int i=0;i<5;++i)t.e.apply("put checkpoint "+std::to_string(40+17*i)+" 10 "+std::to_string(i%2?30:-5),{},100+i);
+     auto rows=[&]{return creator::settings(t.e);};auto row=[&](const char* n){for(auto& r:rows())if(r.look.label==n)return r;return creator::Setting{};};auto far=[&](size_t a,size_t b){const auto& c=t.e.draft().checkpoints;return std::hypot(c[a].at.x-c[b].at.x,c[a].at.z-c[b].at.z);};
+     t.e.apply("sel c1",{},200);CHECK(row("Set them out").look.label.empty());for(int i=2;i<=5;++i)CHECK(t.e.apply("seladd c"+std::to_string(i),{},202).ok);
+     CHECK(row("Set them out").look.value=="As placed"&&row("How far apart").look.label.empty()&&!t.e.apply("set apart 5",{},203).ok);jobs::Point was{};for(auto& c:t.e.draft().checkpoints){was.x+=c.at.x/5;was.z+=c.at.z/5;}
+     CHECK(t.e.apply(row("Set them out").more,{},9000).ok&&row("Set them out").look.value=="In a circle"&&t.e.valid());
+     const double side=far(0,1);for(size_t i=1;i<5;++i)CHECK(std::abs(far(i,(i+1)%5)-side)<.2);jobs::Point is{};for(auto& c:t.e.draft().checkpoints){is.x+=c.at.x/5;is.z+=c.at.z/5;}CHECK(std::abs(is.x-was.x)<.1&&std::abs(is.z-was.z)<.1);
+     CHECK(t.e.apply(row("How far apart").more,{},9100).ok&&far(0,1)>side);CHECK(t.e.apply(row("Set them out").more,{},20000).ok&&row("Set them out").look.value=="In a line");for(auto& c:t.e.draft().checkpoints)CHECK(std::abs(c.at.z-t.e.draft().checkpoints[0].at.z)<.1);
+     CHECK(t.e.apply(row("Set them out").more,{},20100).ok&&row("Set them out").look.value=="In rows");t.e.apply("undo",{},20200);CHECK(row("Set them out").look.value!="In rows"||t.e.draft().checkpoints[1].at.z!=t.e.draft().checkpoints[0].at.z);t.e.apply("undo",{},20300);t.e.apply("undo",{},20400);CHECK(t.e.draft().checkpoints[0].at.x==40);}
     // The picture of a draft: each thing has its ring and label, the chosen one its settings, a long route no flood of looks at the ground.
     {Bench t;for(auto l:{"put checkpoint 50 10 0","put capture 90 10 0","put mule 90 10 30"})t.e.apply(l,{},1);size_t looks=0;creator::Painter p{[&](double,double,double z){++looks;return z+1;}};creator::View v;v.editor=&t.e;v.hand=&t.hand;v.seen=t.seen();
      auto s=p.paint(v);CHECK(looks<=160&&s.labels.size()==4&&s.rings.size()==4&&s.panel.open&&s.panel.title=="MULE"&&s.panel.rows.size()==t.seen().settings.size()&&s.bar.size()==9&&s.ready);
@@ -100,16 +119,22 @@ int main(){
     // Unhurt is the player's, not the job's: the document does not change.
     {Bench t;const auto was=t.e.document();CHECK(!t.e.dryUnhurt()&&t.e.apply("set unhurt 1",{},1).ok&&t.e.dryUnhurt()&&t.e.document()==was&&!t.e.apply("set unhurt 2",{},1).ok);}
     // Save and share: P opens its shelf, the last; what is taken there is asked of the caller and is not in the hand. Publishing says why not.
-    {Bench t;auto d=creator::deeds(t.e,{"draft-old-road","notes"},"");CHECK(d.size()==7&&d[1].id=="do:trial"&&d[0].id=="do:publish"&&d[0].card.tag=="Not yet"&&d[0].card.text.find("begin with a whole job")!=std::string::npos&&d[5].id=="do:open paste"&&d[6].id=="do:open draft-old-road"&&d[6].card.name=="Old road");
-     t.e.apply("put checkpoint 50 10 0",{},1);t.e.apply("sel none",{},1);d=creator::deeds(t.e,{"draft-old-road"},"");CHECK(d[0].card.tag.empty()&&d[0].card.text.find("name it first")!=std::string::npos&&d[1].card.tag.empty()&&d[2].card.tag.empty()&&creator::deeds(t.e,{},"","Not here")[1].card.text=="Not here");
-     CHECK(creator::deeds(t.e,{},"No server")[0].card.text=="No server"&&creator::deeds(t.e,{},"No server")[1].card.text=="No server"&&creator::deeds(t.e,{},"No server")[2].card.tag.empty());
-     t.hand.share(creator::deedItems(d));const auto held=t.hand.item();t.press(&Buttons::share,t.aim(0,300));CHECK(t.hand.open()&&t.hand.shelves()[t.hand.shelf()]=="Save and share"&&t.hand.cards().size()==7);
-     {creator::Painter p;creator::View v;v.editor=&t.e;v.hand=&t.hand;v.deeds=d;const auto s=p.paint(v);CHECK(s.catalogue.shelves.back().name=="Save and share"&&s.catalogue.cards.size()==7&&s.catalogue.cards[0].verb=="Publish"&&s.catalogue.shelves.size()==t.hand.shelves().size());}
+    {Bench t;auto d=creator::deeds(t.e,{"draft-old-road","notes"},"");CHECK(d.size()==8&&d[2].id=="do:together"&&d[1].id=="do:trial"&&d[0].id=="do:publish"&&d[0].card.tag=="Not yet"&&d[0].card.text.find("begin with a whole job")!=std::string::npos&&d[6].id=="do:open paste"&&d[7].id=="do:open draft-old-road"&&d[7].card.name=="Old road");
+     t.e.apply("put checkpoint 50 10 0",{},1);t.e.apply("sel none",{},1);d=creator::deeds(t.e,{"draft-old-road"},"");CHECK(d[0].card.tag.empty()&&d[0].card.text.find("name it first")!=std::string::npos&&d[1].card.tag.empty()&&d[3].card.tag.empty()&&creator::deeds(t.e,{},"","Not here")[1].card.text=="Not here");
+     CHECK(creator::deeds(t.e,{},"No server")[0].card.text=="No server"&&creator::deeds(t.e,{},"No server")[1].card.text=="No server"&&creator::deeds(t.e,{},"No server")[3].card.tag.empty());
+     t.hand.share(creator::deedItems(d));const auto held=t.hand.item();t.press(&Buttons::share,t.aim(0,300));CHECK(t.hand.open()&&t.hand.shelves()[t.hand.shelf()]=="Save and share"&&t.hand.cards().size()==8);
+     {creator::Painter p;creator::View v;v.editor=&t.e;v.hand=&t.hand;v.deeds=d;const auto s=p.paint(v);CHECK(s.catalogue.shelves.back().name=="Save and share"&&s.catalogue.cards.size()==8&&s.catalogue.cards[0].verb=="Publish"&&s.catalogue.shelves.size()==t.hand.shelves().size());}
      // A saved job goes with the delete button pressed twice on it; one press, or another card in between, deletes nothing.
       {Buttons x;x.remove=true;auto go=[&](size_t card){t.hand.point(flyedit::Hand::npos,card);t.hand.step({},t.aim(0,300),t.seen(),2000000);const auto o=t.hand.step(x,t.aim(0,300),t.seen(),2000010);t.hand.step({},t.aim(0,300),t.seen(),2000020);return o.lines;};
-       CHECK(go(0).empty()&&go(0).empty()&&go(6).empty()&&go(5).empty()&&go(6).empty()&&go(6)==std::vector<std::string>{"forget do:open draft-old-road"});t.hand.point(flyedit::Hand::npos,0);}
+       CHECK(go(0).empty()&&go(0).empty()&&go(7).empty()&&go(6).empty()&&go(7).empty()&&go(7)==std::vector<std::string>{"forget do:open draft-old-road"});t.hand.point(flyedit::Hand::npos,0);}
       t.press(&Buttons::act,t.aim(0,300));CHECK(!t.hand.open()&&t.hand.item()==held&&t.hand.taken()=="do:publish"&&t.hand.taken().empty()&&t.e.draft().checkpoints.size()==1);
      t.press(&Buttons::open,t.aim(0,300));t.press(&Buttons::left,t.aim(0,300));t.press(&Buttons::left,t.aim(0,300));CHECK(t.hand.shelves()[t.hand.shelf()]=="Save and share");}                               // on a controller: Back, LB twice
+    // With others: open to them, those who came, what others build now; only whoever opened it publishes. Who builds along is seen, and what he has chosen.
+    {Bench t;t.e.apply("put checkpoint 50 10 0",{},1);t.e.apply("put mule 80 10 0",{},1);creator::Along a;a.open={{"b7","Ridge run","Ann",2}};auto of=[&](const char* id)->const overlay::Card*{static std::vector<creator::Deed> d;d=creator::deeds(t.e,{},"","",a);for(auto& x:d)if(x.id==id)return &x.card;return nullptr;};
+     CHECK(of("do:together")&&of("do:along b7")&&of("do:along b7")->name=="Build with Ann"&&of("do:along b7")->text.find("Ridge run")!=std::string::npos&&!of("do:alone"));
+     a.on=true;a.mine=false;a.by="Ann";a.with={"Ann","Bea"};CHECK(!of("do:together")&&!of("do:along b7")&&of("do:alone")->text.find("Ann and Bea build this job with you")==0&&of("do:publish")->tag=="Not yet"&&of("do:publish")->text.find("only Ann")!=std::string::npos);a.mine=true;CHECK(of("do:publish")->tag.empty());
+     creator::Painter p;creator::View v;v.editor=&t.e;v.hand=&t.hand;t.e.apply("sel none",{},1);v.builders={{"Bea",{10,20,30},90,{t.e.draft().objects[0].id}}};const auto s=p.paint(v);bool eye=false,held=false;for(auto& l:s.labels){eye|=l.text=="Bea"&&l.at[0]==10;held|=l.sub.find("Bea")!=std::string::npos;}CHECK(eye&&held&&s.chips.back().text=="With Bea");
+     v.builders[0].at={20,20,30};double x=0;for(int i=0;i<3;++i)for(auto& l:p.paint(v).labels)if(l.text=="Bea")x=l.at[0];CHECK(x>10&&x<20);}
     // What was set off and why, for whoever tries it.
     {Bench t;for(auto l:{"put area 100 10 0","put mule 120 10 0","set count 3","set opt.wait 10"})t.e.apply(l,{},1);const auto area=t.e.draft().areas[0].id,m=t.e.draft().objects[0].id;auto say=[&]{return creator::because(t.e.draft(),t.e.draft().triggers.back().id);};
      CHECK(say()=="3 MULE, in 10 s: you are near");t.e.apply("sel "+area,{},1);t.e.apply("link "+m,{},1);CHECK(say()=="3 MULE, in 10 s: someone is in the area"&&creator::because(t.e.draft(),"none").empty());

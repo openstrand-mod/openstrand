@@ -33,6 +33,7 @@ struct GroupChoices {
         groupWear=true,
          groupZiplines=true,groupBoard=true,groupPullFree=true,groupScan=false,groupRoster=true,groupCarry=true,
          groupSignals=true,groupShout=true,groupRescue=true,lostCargoNotices=true,groupMaterials=true,groupSigns=true,storyPanel=true,
+         skipBtCamera=false,skipResults=false,skipKnownScenes=false,skipAllScenes=false,   // "I have played this before" (the mod's skip_bt_camera, skip_results, skip_scenes): the player's own, in every mode and alone, no style touches them
          keepOwnLook=true,    // keep_own_look: the player's own look is put back after a start from another player's save; on in every mode, written only when turned off
          statusScreen=true,   // status_screen: the mod status screen (F5), on in every mode; written only when turned off (the mod defaults to on)
          overlay=true,        // overlay: what the mod draws over the game (title card, scoreboard, finder, building from the air); written only when turned off
@@ -92,6 +93,9 @@ std::string statusScreenConfig(const Session&);
 // The player's own look (the mod's keep_own_look): "keep_own_look":false when the player turned it off; else "look_player" (the Steam account,
 // when known) and "look_from_other":true when this start loads another player's save (the mod puts the player's look back); else nothing.
 std::string ownLookConfig(const Session&);
+// What a player who knows the game goes through by itself; in every mode and alone. Written only when chosen.
+bool veteran(const std::string& key);
+std::string veteranConfig(const Session&);
 // "joiner_origin":"host-save" and "joiner_generation" when this start loads the host's save as taken (Session::hostGeneration); else nothing.
 std::string joinerConfig(const Session&);
 // What a saved character pick comes to for a server: `key` is what is written (Sam: nothing is), `note` says why a pick was not kept

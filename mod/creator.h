@@ -3,6 +3,7 @@
 // begin with, the settings of what is chosen, and the picture made of it all (overlay.h). Pure: the draft and the hand in, a
 // scene out; the runtime gives it the game's places, and overlay_shot.cpp made-up ones.
 #include "flyedit.h"
+#include "jobclient.h"
 #include "jobeditor.h"
 #include "overlay.h"
 #include <functional>
@@ -26,6 +27,10 @@ std::vector<std::string> bar();                         // the nine at hand in t
 // to its right. what "": only the lines of `then`; they follow the part, which is the chosen one then.
 struct Part { std::string what;double ahead=0,aside=0;std::vector<std::string> then; };
 std::vector<Part> parts(const std::string& id);
+// "start:surprise": another whole job for every number, for someone who has no idea yet: what it is about, where things are, who is in the way, the
+// weather and a song. Only what this build and this game have.
+std::vector<Part> surprise(uint32_t number);
+void deal(uint32_t number);   // which one `parts` gives from now on: what is seen in the hand is what is placed
 inline bool whole(const std::string& id){return id.rfind("start:",0)==0;}
 // The settings of what is chosen, else the job's own.
 struct Setting { overlay::Row look;std::string help,less,more; };
@@ -35,7 +40,9 @@ using Ground=std::function<double(double x,double y,double z)>;   // game axes: 
 // The shelf "Save and share": what can be done with this job, and the saved ones (file names). why: publishing is not possible here now, "" it is.
 struct Deed { std::string id;overlay::Card card; };
 // tryWhy: the same for trying it with others first.
-std::vector<Deed> deeds(const jobeditor::Editor&,const std::vector<std::string>& saved,const std::string& why,const std::string& tryWhy={});
+// With others (buildalong.h): whether he builds with others now, whose job it is, who they are; and the jobs others build now, which he may join.
+struct Along { bool on=false,mine=true;std::string by;std::vector<std::string> with;std::vector<jobclient::Building> open; };
+std::vector<Deed> deeds(const jobeditor::Editor&,const std::vector<std::string>& saved,const std::string& why,const std::string& tryWhy={},const Along& along={});
 std::vector<flyedit::Item> deedItems(const std::vector<Deed>&);
 // What this trigger does and why, for whoever tries the job: "3 MULE, in 10 s: the others are beaten". "" when it does nothing worth telling.
 std::string because(const jobs::Job&,const std::string& trigger,unsigned picked=0);   // picked: of several, which came (from 1)
@@ -47,6 +54,8 @@ struct View {
     std::vector<Deed> deeds;
     const jobeditor::Editor* editor=nullptr;const flyedit::Hand* hand=nullptr;flyedit::Aim aim;flyedit::Seen seen;bool pad=false;
     overlay::Vec3 eye{};double heading=0;               // the camera, game axes; heading: the way it looks, degrees, 0 north
+    struct Builder { std::string name;overlay::Vec3 at{};double heading=0;std::vector<std::string> chosen; };
+    std::vector<Builder> builders;                      // who builds along: where they look from and what they have chosen
     std::string say;bool good=false;uint64_t saidAt=0;std::string asks,typed,waiting;bool cursor=false;float cx=0,cy=0;
 };
 class Painter {
@@ -56,6 +65,7 @@ public:
 private:
     Ground ground_;
     struct Rim { double x=0,y=0,z=0,r=0;std::vector<overlay::Vec3> points; };
+    std::map<std::string,overlay::Vec3> eyes_;          // where each builder is drawn, on the way to where he was last seen
     std::map<std::string,Rim> rims_;                    // the edge of each round thing on the ground, made once per place
     std::vector<overlay::Vec3> rim(const std::string& id,const overlay::Vec3&,double r,unsigned& budget);
 };

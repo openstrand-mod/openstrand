@@ -29,6 +29,7 @@ struct Event { std::string kind; int64_t key=0, value=0, party=0; std::vector<do
     bool leader=false;                                    // fact (storyfacts.h): the server's leader said it last
     int64_t since=0;                                      // orderclaim (ordergate.h): the server's place in line of the claim, a stamp
     std::string text{},speaker{};                         // subtitle (subrelay.h): the line and who says it
+    int64_t dealt=-1;                                     // bosslife of a gazer (bts.h GazerHp): what this player took of its life altogether, permille; -1: not said
     bool operator==(const Event& o) const {return kind==o.kind&&key==o.key&&value==o.value&&party==o.party&&place==o.place&&data==o.data;} };
 struct Answer { bool read=false,on=true,orders=true,full=false,readyRefused=false,finishRefused=false; int64_t you=0; std::string version; uint64_t waitMs=2000; std::vector<Event> events; };
 Answer parse(const std::string& body);

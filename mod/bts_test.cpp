@@ -119,6 +119,18 @@ int main(){
       GazerHp h;h.heard(key(gazer(1,0).uuid),600,t);h.apply({},t+HpHoldMs+1);CHECK(h.pending()==0);
       // the lowest of what was heard counts
       GazerHp m;m.observe(at(300),t,true);m.heard(key(gazer(1,0).uuid),700,t);m.heard(key(gazer(1,0).uuid),900,t);CHECK(m.apply(at(300),t)[0].life<210.1f); }
+    // Two hurt it at the same moment: each says what he took himself, also when the other's life was written over his blow before he said it.
+    { auto at=[](float life){return std::vector<Gazer>{gazer(1,life)};};const uint64_t k=key(gazer(1,0).uuid);
+      GazerHp a,b;uint64_t t=1000;a.observe(at(300),t,true);b.observe(at(300),t,true);
+      auto s=a.observe(at(210),t+=1000,true);CHECK(s.size()==1&&s[0].permille==700&&s[0].dealt==300);
+      b.heard(k,700,t);auto w=b.apply(at(240),t);CHECK(w.size()==1&&w[0].life>209&&w[0].life<211);        // b took 60 and had not said it
+      s=b.observe(at(210),t+=1000,true);CHECK(s.size()==1&&s[0].permille==700&&s[0].dealt==200);          // ... and does now
+      for(auto* g:{&a,&b}){g->heard(k,500,t);w=g->apply(at(210),t);CHECK(w.size()==1&&w[0].life>149&&w[0].life<151);}   // the server: 1000-300-200
+      CHECK(a.observe(at(150),t+=1000,true).empty()&&b.observe(at(150),t,true).empty());
+      // What was written here is never his; more of his own adds to what he took; it is kept while the gazer is out of sight, and ends with it.
+      s=a.observe(at(120),t+=1000,true);CHECK(s.size()==1&&s[0].dealt==400);a.observe({},t+=1000,true);a.observe(at(300),t+=1000,true);s=a.observe(at(270),t+=1000,true);CHECK(s.size()==1&&s[0].dealt==500);
+      a.observe(at(0),t+=1000,true);a.observe(at(300),t+=1000,true);s=a.observe(at(270),t+=1000,true);CHECK(s.size()==1&&s[0].dealt==100);
+      GazerHp p;auto mute=[](uint64_t){return true;};p.observe(at(300),t,true,{},mute);p.heard(k,500,t);p.apply(at(200),t,{},mute);CHECK(p.observe(at(150),t+=1000,true).empty()); }   // the authority has his blow already
     // Said only while another player is near; the baseline still follows, so the player who arrives hears the gazer's life; and again while it stays hurt.
     { auto at=[](float life){return std::vector<Gazer>{gazer(1,life)};};
       GazerHp a;uint64_t t=0;a.observe(at(300),t,false);

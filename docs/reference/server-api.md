@@ -521,10 +521,11 @@ The mod carries no private key; the launcher fetches a notice token (`POST .../c
   - Expiry / persistence: 1 minute (memory)
   - Special rules: Newest wins per `(kind, key)`.
 - `replay`, `bosslife`
-  - Payload: `key` (mission+fight / +part), `value` (code / permille)
+  - Payload: `key` (mission+fight / +part, or a gazer's key with bit 52 set), `value` (code / permille), for a gazer also `dealt` (permille this player took of it altogether)
   - Rule: `enemies`
   - Expiry / persistence: 5 minutes (memory)
-  - Special rules: Newest wins per `(kind, key)`.
+  - Special rules: Newest wins per `(kind, key)`. A gazer said with `dealt`: what every player took adds up, `value` is the lower of the one said and what is left (at least 1), and
+    who said it hears it too when others took more. A `gazer` event with its key ends the sum.
 - `level`
   - Payload: `key` (52-bit online-ID hash), `value` (level)
   - Rule: Always allowed (even with `enemies=off`)
@@ -905,6 +906,7 @@ Calls (under the secret prefix; bodies checked whole, an unknown field is 400):
 | `GET job?id=&version=` | anyone (a removed job: its author, its runners, the owner) | `job`, `digest`, `paste`, `tier`, `traps` |
 | `POST job-token {"player","publish"}` | signed under keys | a **job token** ([below](#job-call-fields)) |
 | `POST job-trial {"player"?,"job"}` | as `job-publish`; rule `open_play` | a draft for others to try: `{"id","digest"}`, an id that begins with `try`. Only `GET job?id=` reads it and `GET jobs` lists it under `trials`; each account has one, for 3 hours, in memory; one every 5 s. No runs, boards or likes |
+| `POST job-build {"id"?,"rev"?,"job"?,"at"?,"chosen"?,"leave"?}` | as `job-publish` | one job built by several at once. Without `id`: opens it with `job` (the draft's text). With it: `rev` is the revision he has, `job` his draft on top of it. Answers `{"id","rev","tail","by","mine","who"}` and, when he is behind, the newest `job`; his is not taken then. `at` `[x,y,z,heading]` and `chosen` (ids) are told to the others in `who`. `GET jobs` lists open ones under `builds`. In memory, gone 10 minutes after the last call; 64 at most |
 | `POST job-publish {"player"?,"job"}` | job token with `publish`, or a signed call | a new job or version ([below](#job-call-fields)) |
 | `POST job-remove {"player"?,"id"}` | its author, or the owner (signed or with their job token) | hidden from the list; boards and runs stay readable to their players |
 | `POST job-like {"player"?,"id"}` | token or signed | one like a player and job, at most 500 a job |

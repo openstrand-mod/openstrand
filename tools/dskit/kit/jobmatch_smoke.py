@@ -70,13 +70,13 @@ JOBS['online'] = job('Smoke online match', modes=['hostile', 'race'], pvp=dict(a
 
 def configure(c, slot):
     c.update(jobs=True, job_actions='boss', virtual_pad=True, puppet_probe=True)
-    if {'online', 'find', 'publish', 'events', 'trial', 'under', 'change'} & set(PARTS):   # the server listens by now: a job token for this copy's account, as hostile_smoke
+    if {'online', 'find', 'publish', 'events', 'trial', 'under', 'change', 'together'} & set(PARTS):   # the server listens by now: a job token for this copy's account, as hostile_smoke
         c.update(hostile=True)
         token = live.http('POST', '/coop/job-token', {'player': ACCOUNTS[slot], 'publish': True}, header='X-Coop-Job-Token').get('token', '')
         check(f'job_token_s{slot}', bool(token))
         c.update(online_server=f'http://127.0.0.1:{live.port}/{live.key}/k/{ACCOUNTS[slot]}/auth/ds', job_token=token)
-    if {'publish', 'trial', 'change'} & set(PARTS): c.update(strandbox=True)
-    if {'find', 'publish', 'events', 'trial', 'under', 'change'} & set(PARTS): c.update(job_finder=True, hostile_key=0x55)
+    if {'publish', 'trial', 'change', 'together'} & set(PARTS): c.update(strandbox=True)
+    if {'find', 'publish', 'events', 'trial', 'under', 'change', 'together'} & set(PARTS): c.update(job_finder=True, hostile_key=0x55)
 
 
 def write_jobs():
@@ -258,6 +258,29 @@ def trial():
     ds(1, 'cmd', 'puppet.job', 'unload'); ds(0, 'pad', 'key F6 150', 'wait 3000')
 
 
+def together():
+    # One job built by two at the same time: opened from the shelf, found in the finder, each sees what the other places and where he looks from.
+    until(lambda: all('JOBS server policy' in log(s) for s in (0, 1)), 40, 2); goto(0, 0, 0); goto(1, -200, 0, 40); time.sleep(8); m = [len(log(s)) for s in (0, 1)]
+    said = lambda rx, seconds, s=0: bool(until(lambda: re.search(rx, log(s)[m[s]:], re.M), seconds))
+    draft = lambda s: (re.findall(r'^STRANDBOX together: the draft is (\S+), (\d+) things', log(s)[m[s]:], re.M) or [None])[-1]
+    edit = lambda s, *line: ds(s, 'cmd', 'puppet.job', 'edit', *line)
+    edit(0, 'new'); time.sleep(1); edit(0, 'write', 'Ridge'); time.sleep(1); ds(0, 'pad', 'key F6 250', 'wait 3000', 'press B 120', 'wait 300', 'key E 1500', 'wait 500'); live.require('flying', said(r'^STRANDBOX flying', 20)); time.sleep(8)
+    edit(0, 'put', 'checkpoint', '1165', '149', '262'); time.sleep(1); edit(0, 'sel', 'none')
+    ds(0, 'pad', 'key P 120', 'wait 800', 'press RIGHT 120', 'wait 250', 'press RIGHT 120', 'wait 500'); time.sleep(2); live.pictures('together-shelf'); ds(0, 'pad', 'press A 150', 'wait 800')
+    live.require('open', said(r'^STRANDBOX together: Open:', 20))
+    ds(1, 'cmd', 'puppet.job', 'find', 'press'); time.sleep(6)
+    for _ in range(5):
+        if 'on Build with' in state(1): break
+        ds(1, 'cmd', 'puppet.job', 'find', 'key', 'pgup'); time.sleep(2)
+    report['together_card'] = state(1); live.pictures('together-card'); live.require('offered', 'on Build with' in state(1)); ds(1, 'cmd', 'puppet.job', 'find', 'key', 'enter')
+    live.require('along', said(r'^STRANDBOX together: You build along with', 40, 1) and said(r'^STRANDBOX flying', 40, 1)); live.require('told', said(r'^STRANDBOX together: \S.* builds along', 20)); time.sleep(3); live.pictures('together-both')
+    edit(1, 'put', 'mule', '1172', '149', '270', '3'); edit(0, 'put', 'truck', '1150', '149', '275'); edit(0, 'put', 'shelter', '1140', '149', '268')
+    same = lambda n: bool(until(lambda: draft(0) and draft(0) == draft(1) and draft(0)[1] == str(n), 30)); live.require('both_have_all', same(5)); time.sleep(8); live.pictures('together-placed')
+    edit(1, 'undo'); check('his_undo_is_his', same(4)); edit(1, 'redo'); check('and_back', same(5)); edit(0, 'sel', 'next'); time.sleep(3); live.pictures('together-chosen')
+    report['together_draft'] = [draft(s) for s in (0, 1)]
+    ds(1, 'pad', 'key P 120', 'wait 900'); time.sleep(2); live.pictures('together-with'); ds(1, 'pad', 'press B 120', 'wait 300', 'key F6 150', 'wait 3000'); edit(1, 'close'); time.sleep(2); ds(0, 'pad', 'key F6 150', 'wait 3000'); edit(0, 'close')
+
+
 def under():
     until(lambda: all('JOBS server policy' in log(s) for s in (0, 1)), 40, 2); mark = len(log(0)); ds(0, 'cmd', 'puppet.job', 'publish', 'match')
     live.require('match_published', bool(until(lambda: re.search(r'^JOB published ', log(0)[mark:], re.M), 20)))
@@ -416,7 +439,7 @@ try:
     live.setup(configure, (*on('hostile=on', 'online', 'find', 'publish', 'events', 'trial', 'under', 'change'), *on('open_play=on', 'find', 'publish', 'events', 'trial', 'under', 'change'), *on('job_events=2', 'events')), before_launch=write_jobs)
     for slot in ALL: ds(slot, 'cmd', 'puppet.ride', 'on')
     time.sleep(3)
-    for part in PARTS: dict(match=match, delivery=delivery, online=online, teams=teams, find=find, starters=starters, events=events, publish=publish, chain=chain, trial=trial, late=late, under=under, change=change)[part]()
+    for part in PARTS: dict(match=match, delivery=delivery, online=online, teams=teams, find=find, starters=starters, events=events, publish=publish, chain=chain, trial=trial, late=late, under=under, change=change, together=together)[part]()
     check('alive', live.alive())
 except (Exception, SystemExit, KeyboardInterrupt):
     live.ok = False

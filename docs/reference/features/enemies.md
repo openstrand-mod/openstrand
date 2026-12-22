@@ -304,6 +304,11 @@ every gazer a player's game has, whatever the number of players:
   gazer, as a server `bosslife` event whose key is the gazer's key with bit 52 set. The server keeps one entry per key (the next say replaces it, 300 s);
   a server or mod that knows no gazer life ignores a key it has no boss for, so older ones work unchanged and need no new event kind. Nothing is said while no
   other player is near (the relay's roster); the baseline still follows, so a player who arrives is told at once, and a gazer that stays hurt is said again every 5 s.
+- **Several at once.** With the share goes `dealt`: how much of the gazer's life this game's player took altogether, in permille of the full life, never what was
+  written here from others. The server adds up what each player took and answers with what is left, `min(said, 1000 - sum)`, at least 1, to everyone and also to who said it
+  (`world/api.cpp`). So two blows at the same moment both count (Stranded Together v1.0.16 fixed the same). A say repeated counts once; a `dealt` below the last one is a game begun
+  anew and adds to what was there; a blow another's share was written over before it was said is said at the next look. The gazer's death (`gazer`) ends the sum. A say without `dealt`
+  replaces the share as before.
 - **Written.** A game that has the gazer (a living one, not one the game made for the moment, with one locator in this game) lowers its copy to the same
   share of its own full life: never raised, never to 0 (a death is the `gazer` event's), a difference under 0.5 % of full left alone. A say for a gazer not streamed in
   is held for 30 s. The write moves the baseline, so it is not said back.

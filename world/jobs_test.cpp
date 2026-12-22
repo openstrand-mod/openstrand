@@ -108,6 +108,19 @@ static void trials(){
     s.now+=Jobs::TrialSeconds*1000+1;CHECK(s.call("GET","job?id="+next).status==404);
     s.policy("jobs=nobody");CHECK(send(t).status==403);
 }
+// A job that several build at once: opened, gone along with, each change on top of the newest, listed while someone is there; the publishing rules hold.
+static void buildRooms(){
+    Server s;s.now=int64_t(std::time(nullptr))*1000;auto t=s.token("ann"),b=s.token("bob");auto call=[&](const std::string& tok,const Value& v){return s.call("POST","job-build",v,tok);};auto doc=[&](const char* name){auto d=*j::parse(document().dump());d.name=name;return j::canonical(d);};
+    CHECK(call("",object({{"job",doc("One")}})).status==403&&call(s.token("cat",false),object({{"job",doc("One")}})).status==403&&call(t,object({{"job","{}"}})).status==400&&call(t,object({{"job",doc("One")},{"x",1}})).status==400);
+    auto r=call(t,object({{"job",doc("One")}}));CHECK(r.status==200);auto v=json::parse(r.body);const auto id=v.get("id").string();CHECK(v.get("rev").integer()==1&&v.get("mine").boolean()&&v.get("tail").string().empty()&&!v.has("job"));
+    v=json::parse(call(b,object({{"id",id},{"rev",0}})).body);CHECK(v.get("job").string()==doc("One")&&v.get("rev").integer()==1&&v.get("tail").string()=="b"&&!v.get("mine").boolean()&&v.get("who").items().size()==1);
+    v=json::parse(call(b,object({{"id",id},{"rev",1},{"job",doc("Two")}})).body);CHECK(v.get("rev").integer()==2&&!v.has("job"));
+    v=json::parse(call(t,object({{"id",id},{"rev",1},{"job",doc("Three")}})).body);CHECK(v.get("rev").integer()==2&&v.get("job").string()==doc("Two"));   // behind: not taken, the newest comes back
+    auto list=json::parse(s.jobs.listing(s.w.policy()).dump());CHECK(list.get("builds").items().size()==1&&list.get("builds").items()[0].get("name").string()=="Two"&&list.get("builds").items()[0].get("building").integer()==2&&list.get("jobs").items().empty());
+    CHECK(s.jobs.snapshot().dump().find(id+"\"")==std::string::npos&&call(b,object({{"id",id},{"leave",true}})).status==200&&call(t,object({{"id",id},{"leave",true}})).status==200&&call(t,object({{"id",id},{"rev",2}})).status==404&&!json::parse(s.jobs.listing(s.w.policy()).dump()).has("builds"));
+    CHECK(call(t,object({{"job",doc("One")}})).status==200);s.now+=(world::BuildRooms::RoomSeconds+1)*1000;CHECK(call(b,object({{"id","b99"},{"rev",0}})).status==404);
+    s.policy("jobs=nobody");CHECK(call(t,object({{"job",doc("One")}})).status==403);
+}
 static void tokensAndPolicy(){
     Server s;const auto no=s.token("ann",false);CHECK(s.call("POST","job-publish",object({{"job",document()}}),no).status==403);
     const auto yes=s.token("ann",true);CHECK(s.w.jobAccount(no,false,s.now/1000).empty());CHECK(!s.w.jobAccount(yes,true,s.now/1000).empty());
@@ -580,7 +593,7 @@ static void serverEvents(){
 int main(){
     serverEvents();underWay();
     ladders();
-    for(auto part:{publishAndRead,trials,tokensAndPolicy,dashboardEditor,runsAndReferee,relayReferee,delayedFinish,freeRoundedStart,limitsAndVersions,
+    for(auto part:{publishAndRead,trials,buildRooms,tokensAndPolicy,dashboardEditor,runsAndReferee,relayReferee,delayedFinish,freeRoundedStart,limitsAndVersions,
                    storageBounds,namesAndConvoys,convoyClaims,convoyRelay,activeRuns,removalAndRoom,documentBytes,storyRuns,hostileRuns,hostileScores})
         try{part();}catch(const std::exception& e){std::fprintf(stderr,"jobs oracle: exception %s\n",e.what());++failures;}
     if(failures)std::fprintf(stderr,"jobs oracle: %u failures\n",failures);else std::puts("jobs: storage, versions, tokens, policy, runs, clocks, relay, boards, limits and persistence passed");return failures?1:0;}

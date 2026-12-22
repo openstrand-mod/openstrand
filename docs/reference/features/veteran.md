@@ -1,0 +1,30 @@
+# I have played this before
+
+Three things the game shows a player again and again go by themselves. For players who know the game. Each is its own setting, off by default, and each player's own: nothing is sent,
+nobody else is affected, and every step still runs, so what a delivery or a scene gives is given. Works in every mode and alone.
+
+Configuration: `skip_bt_camera`, `skip_results`, `skip_scenes`. In the launcher: Group settings, **I have played this before**.
+
+| Setting | Launcher | What it does |
+|---|---|---|
+| `skip_bt_camera` | No camera swing at BTs | The camera does not swing round to the scanner when BTs come near |
+| `skip_results` | Pages after a delivery go by themselves | The likes, the score and the grade after a delivery run through without a key |
+| `skip_scenes: "repeated"` | Skip scenes the game repeats | The scenes on the game's own list of repeated ones are skipped once they begin |
+| `skip_scenes: "all"` | Skip every cutscene | Every scene the game lets a player skip is skipped |
+
+## How it works
+
+The code is `mod/flow.{h,cpp}` (pure, `flow_test.cpp`) and `Runtime::tickFlow` (`mod/mod_runtime_cutscene.cpp`). Everything uses what the game has for it.
+
+- **The camera.** The game has an option for it (the profile value `OdradekDemoSkip`, in its Game options). The mod sets that option and the two marks the player system keeps for "seen
+  already", once a second, because a load brings the save's own back. If the player changes any of the
+  game's options while the setting is on, the game keeps this one on too; it is in the game's own Options, Game.
+- **The pages after a delivery.** The results object of the UI hub has an auto-skip of its own, which the game switches on while the skip key is held and off again at every delivery. The
+  mod holds it on. The last page waits for a confirmation, and the mod gives it once per delivery.
+- **Cutscenes.** The game counts how often 400 of its scenes were seen, the ones it shows again and again: `repeated` means those. A scene is skipped through the game's own skip, 0.4 s
+  after it began, and 3 s after when other players are near and [cutscenes are followed](cutscene-follow.md), so that they hear of it. In a group with a [vote](cutscene-vote.md) it casts this player's
+  vote instead. A scene the game does not let a player skip plays.
+
+## What it does not do
+
+Animations of Sam himself (picking a case up, loading the back, getting up) are not cutscenes and play as before: no way to shorten them was found that leaves the cargo right.

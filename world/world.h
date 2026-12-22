@@ -91,6 +91,7 @@ constexpr int64_t MapFreshSeconds=5,MapWaitMinMs=2000,MapWaitMaxMs=30000;constex
 // remembered (an older version reads everything again), and how many objects one full read lists.
 constexpr int64_t BuiltWaitMs=3000;constexpr size_t BuiltGoneMax=4096,BuiltFullMax=2000;
 constexpr int64_t SignsWaitMs=3000;constexpr size_t SignsFullMax=1000;   // signs (signs): how often, how many one full read lists
+constexpr int64_t GazerLifeBit=int64_t(1)<<52;   // in the key of a `bosslife`: a gazer's life, not a boss part's (mod/bts.h HpKeyBit)
 constexpr int64_t EventWaitMs=2000,EventKeepSeconds=3600,LevelKeepSeconds=30*24*3600,RainKeepSeconds=60,ReplayKeepSeconds=300;constexpr size_t EventsMax=20000;   // world events (eventSay, eventRead)
 // Orders taken together (README, "Orders taken together"): kinds `order` and `unit` are kept per party (a run of one
 // order that its leader started), a day; a party is a number 1..MaxParty; `place` and `data` hold at most 3 numbers.
@@ -583,7 +584,8 @@ private:
     void parkedGoneId(const std::string& id){parkedGone_.emplace_back(id,++stamps_);if(parkedGone_.size()>VehicleGoneMax){parkedFloor_=parkedGone_.front().second;parkedGone_.pop_front();}}
     void parkedPrune(int64_t now);
     // leader: for an order's party, who said its start (only he may say its start or its end in failure again).
-    struct Event { std::string by,leader,name,category;int64_t value=0,at=0,number=0;uint64_t stamp=0;std::vector<double> place,data;std::map<std::string,uint64_t> serials; };
+    struct Event { std::string by,leader,name,category;int64_t value=0,at=0,number=0;uint64_t stamp=0;std::vector<double> place,data;std::map<std::string,uint64_t> serials;
+        std::map<std::string,std::pair<int64_t,int64_t>> dealt;bool everyone=false; };   // a hurt gazer: per player what he took (before his game began anew, since); everyone: who said it hears it too
     std::map<std::tuple<std::string,int64_t,int64_t>,Event> events_;   // (kind, key, party: 0 but for orders)
     struct LinkedEvents {std::string server;int64_t heard=0,lease=15;Filter objectImport,objectExport;std::map<EventKey,LinkEvent> entries;};
     std::map<std::string,LinkedEvents> linkedEvents_; // isolated by configured link, never re-exported or saved

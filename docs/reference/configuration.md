@@ -294,6 +294,9 @@ With `job_token`, the server's job policy wins over `job_actions`, `job_saves` a
 | `job_links` | bool | false | On the main server: a published job's web link goes to the clipboard | [doc](features/job-finder.md) |
 | `overlay` | bool | true | Drawing over the game's picture: the card on the title screen, the scoreboard of a points match and the Strandbox's building screens. `false`: the game's own captions only | [doc](features/overlay.md) |
 | `status_screen` | bool | true | The mod status screen: what runs, what is not working and why; a short notice when a feature stops working | [doc](features/status-screen.md) |
+| `skip_bt_camera` | bool | false | The camera does not swing round to the scanner when BTs come near (the game's own option for it) | [doc](features/veteran.md) |
+| `skip_results` | bool | false | The pages after a delivery run through by themselves | [doc](features/veteran.md) |
+| `skip_scenes` | string | off | Cutscenes skipped by themselves: `off`, `repeated` (those the game shows again and again) or `all` that can be skipped | [doc](features/veteran.md) |
 | `keep_own_look` | bool | true | The player's own look (glasses, cap, suit colour, worn head items) is remembered and put back once after a start from another player's save | [doc](features/own-look.md) |
 | `look_player` | int | 0 | The Steam account that plays, from the launcher; names the file the look is remembered in; 0: one file for this game; needs `keep_own_look` | [doc](features/own-look.md) |
 | `look_from_other` | bool | false | The launcher says this start loads another player's save (the host's, as taken); needs `keep_own_look` | [doc](features/own-look.md) |

@@ -128,7 +128,7 @@ bool flycamAllowed(Runtime& r){return r.inWorldNow()&&!(r.cache.local.flags&(ds:
         return true;
     }
     void Runtime::tickFlycam(uint64_t now){
-        flycamPin(now);
+        flycamPin(now);if(along.on()&&!alongDraft&&!flyEditing)tickAlong(now);   // asked from the ground (the finder)
         if(!config.puppetProbe||!sampler||flycamCommand.empty())return;
         const bool flying=flycamCamera&&flycamCamera->held();
         // The job played from the air begins once Sam stands at its start.
@@ -254,7 +254,7 @@ bool flycamAllowed(Runtime& r){return r.inWorldNow()&&!(r.cache.local.flags&(ds:
         if(editor->things().size()<=1&&!flyHand->open()){flyHand->open(true);flyHand->point(0,mod::flyedit::Hand::npos);}   // nothing made yet: a whole job to begin with
         if(!flyLock.take&&sampler)flyLock=mod::dialog::nativeLock(*sampler,0x4d464c59);   // 'MFLY'
         flyLocked=flyLock.take&&flyLock.take();
-        flycamPinning=true;flycamReleaseFrom=0;flycamObserver(true);editor->hide();
+        flycamPinning=true;flycamReleaseFrom=0;flycamObserver(true);editor->hide();mod::creator::deal(uint32_t(mod::nowMs()));
         note(("STRANDBOX flying"+std::string(flyLocked?"":" (the controls could not be locked)")+"\n").c_str());
     }
     // The things of his own (kits.h): one file each in jobs/kits, read once, written and deleted as he keeps and deletes them.
@@ -290,7 +290,7 @@ bool flycamAllowed(Runtime& r){return r.inWorldNow()&&!(r.cache.local.flags&(ds:
         if(!editor||!flyHand)return;
         if(read)flySaved_=strandboxDrafts();
         const std::string why=!jobWorker?"Only on a server that takes jobs: the main server does":jobPolicy&&jobPolicy->jobs=="nobody"?"This server takes no jobs":"";
-        flyDeeds=mod::creator::deeds(*editor,flySaved_,why,config.jobFinder?std::string():"Only where players can find each other: on the main server");flyHand->share(mod::creator::deedItems(flyDeeds));
+        flyDeeds=mod::creator::deeds(*editor,flySaved_,why,config.jobFinder?std::string():"Only where players can find each other: on the main server",[&]{mod::creator::Along a;a.on=along.on();a.mine=along.mine();a.by=along.by();for(auto& b:along.others())a.with.push_back(b.name);a.open=alongOpen;return a;}());flyHand->share(mod::creator::deedItems(flyDeeds));
     }
     void Runtime::flyDeed(const std::string& id,uint64_t now){
         const std::string what=id.substr(3);note(("STRANDBOX taken: "+what+"\n").c_str());
@@ -301,6 +301,9 @@ bool flycamAllowed(Runtime& r){return r.inWorldNow()&&!(r.cache.local.flags&(ds:
         else if(what=="trial"){
             auto j=mod::jobs::parse(editor->document());if(!j){say("The job could not be read back",false);return;}
             say("Asking the server...",true);jobWorker->post({"trial","POST",api::JobTrial,"{\"job\":"+::json::quote(mod::jobs::encodePaste(*j))+"}"});}
+        else if(what=="together"){along.open();alongDraft=editor->draftSerial();say("Asking the server...",true);}
+        else if(what=="alone"){if(auto q=along.leave())jobWorker->post(*q);say("You build alone again",true);}
+        else if(what.rfind("along ",0)==0)alongJoin(what.substr(6),now);
         else if(what=="save"){say("Saved: "+editor->draft().name,true);strandboxEdit("save",now);}
         else if(what=="copy"){say("Copied. Paste it to a friend",true);strandboxEdit("copy",now);}
         else{
@@ -336,6 +339,32 @@ bool flycamAllowed(Runtime& r){return r.inWorldNow()&&!(r.cache.local.flags&(ds:
         if(jobGlue&&jobGlue->runner()){jobGlue->unload();}
         flySay=got->mine?"Your job: P publishes its next version":"Your own copy now: change what you like";flyGood=true;flySaidAt=now;flySayUntil=now+8000;
         const auto& s=editor->draft().start.at;mod::flycam::View v;v.at={s.x,s.z-28,s.y+24};v.yaw=0;v.pitch=0.7;flyResume=v;flyWanted=true;
+    }
+    // ---- Building one job with others (buildalong.h) ----
+    void Runtime::alongJoin(const std::string& id,uint64_t now){
+        if(!editor||!jobWorker)return;
+        for(auto& r:alongOpen)if(r.id==id){if(auto q=along.leave())jobWorker->post(*q);
+            flySave();along.join(r);note(("STRANDBOX builds along: "+r.id+" of "+r.by+"\n").c_str());flySay="Going along with "+r.by+"...";flyGood=true;flySaidAt=now;flySayUntil=now+6000;return;}
+        flySay="It is no longer built";flyGood=false;flySaidAt=now;flySayUntil=now+4000;}
+    void Runtime::tickAlong(uint64_t now){
+        if(!editor||!jobWorker)return;
+        if(along.on()&&alongDraft&&(editor->draftSerial()!=alongDraft||!editor->active())){note("STRANDBOX another draft: no longer built together\n");alongDraft=0;if(auto q=along.leave())jobWorker->post(*q);}
+        if(flyEditing&&now>=alongListAt){alongListAt=now+8000;jobWorker->post({"along-list","GET",std::string(api::Jobs)+"?sort=new",""});}
+        if(!along.on()||(alongDraft&&(!flyEditing||flyReturn!=FlyReturn::No)))return;                      // on the ground he plays it: nothing is sent, nothing changes
+        const auto look=mod::flycam::forward(flycamView);
+        if(auto q=along.next(*editor,{flycamView.at,std::atan2(double(look[0]),double(look[1]))*180/3.141592653589793},now))jobWorker->post(*q);}
+    void Runtime::alongAnswer(const mod::jobclient::Answer& ans,uint64_t now){
+        if(!editor)return;
+        using N=mod::buildalong::Along::News;const auto before=along.others().size();const auto t=along.answer(ans,*editor,now);
+        auto say=[&](const std::string& s,bool good){flySay=s;flyGood=good;flySaidAt=now;flySayUntil=now+7000;note(("STRANDBOX together: "+s+"\n").c_str());};
+        if(t.news==N::Began){alongDraft=editor->draftSerial();say("Open: others here can build along now, from Save and share",true);}
+        else if(t.news==N::Opened){alongDraft=editor->draftSerial();if(jobGlue&&jobGlue->runner())jobGlue->unload();say("You build along with "+along.by(),true);
+            const auto& s=editor->draft().start.at;mod::flycam::View v;v.at={s.x,s.z-28,s.y+24};v.yaw=0;v.pitch=0.7;editor->hide();if(flyEditing)flycamView=v;else{flyResume=v;flyWanted=true;}}
+        else if(t.news==N::Over){alongDraft=0;say(t.say,false);}
+        // What everyone has now, for whoever compares two games' logs.
+        if(along.on()&&alongDraft&&editor->revision()!=alongTold&&!editor->ahead()){alongTold=editor->revision();const auto text=editor->text();char c[16];std::snprintf(c,sizeof c,"%08x",mod::route::crc32(reinterpret_cast<const uint8_t*>(text.data()),text.size()));
+            note(("STRANDBOX together: the draft is "+std::string(c)+", "+std::to_string(editor->things().size())+" things\n").c_str());}
+        if(along.on()&&along.others().size()!=before){std::string who;for(auto& b:along.others())who+=(who.empty()?"":", ")+b.name;note(("STRANDBOX together with: "+(who.empty()?std::string("nobody"):who)+"\n").c_str());if(along.others().size()>before&&t.news!=N::Opened)say(along.others().back().name+" builds along",true);}
     }
     // The flight is over, whatever ended it.
     void Runtime::flyEnd(){
@@ -412,13 +441,15 @@ bool flycamAllowed(Runtime& r){return r.inWorldNow()&&!(r.cache.local.flags&(ds:
     void Runtime::flyBegin(const std::string& id,const mod::flyedit::Point& at,uint64_t now){
         const auto look=mod::flycam::forward(flycamView);const double h=std::atan2(double(look[0]),double(look[1]));std::vector<std::string> made;unsigned refused=0;
         auto run=[&](const std::string& l){const auto r=editor->apply(l,{},now);note(("STRANDBOX "+routeJson(l)+": "+routeJson(r.line)+"\n").c_str());refused+=!r.ok;};
+        const bool any=id=="start:surprise",had=editor->things().size()>1;
         editor->apply("batch begin",{},now);
         for(auto& p:mod::creator::parts(id)){
             if(!p.what.empty()){const double x=at.x+p.ahead*std::sin(h)+p.aside*std::cos(h),y=at.z+p.ahead*std::cos(h)-p.aside*std::sin(h);const auto g=groundUnder(x,y,at.y);
                 char b[160];std::snprintf(b,sizeof b,"put %s %.2f %.2f %.2f",p.what.c_str(),x,g.found?double(g.z):at.y,y);run(b);made.push_back(editor->selected().empty()?std::string():editor->selected().front());}
             for(auto l:p.then){if(const auto n=l.find('@');n!=std::string::npos){const size_t k=size_t(std::atoi(l.c_str()+n+1));l=l.substr(0,n)+(k<made.size()?made[k]:std::string());}run(l);}}
-        editor->apply("batch end",{},now);
-        const auto* k=mod::creator::find(id);flySay=refused?"Some of it could not be placed here":(k?k->name:id)+" placed: change anything, or press play";flyGood=!refused;flySaidAt=now;flySayUntil=now+5000;
+        if(any&&editor->draft().name=="New job")run("write "+mod::creator::ideas(*editor,mod::creator::Words::Job).front());   // a name that fits it
+        editor->apply("batch end",{},now);if(any){mod::creator::deal(uint32_t(now));if(!had&&!refused){flyBelow.reset();flyLook(true);}}   // another one the next time; and all of it to look at, M goes back down
+        const auto* k=mod::creator::find(id);flySay=refused?"Some of it could not be placed here":(any?"\""+editor->draft().name+"\"":k?k->name:id)+" placed: change anything, or press play";flyGood=!refused;flySaidAt=now;flySayUntil=now+5000;
     }
     mod::creator::View Runtime::flyView(){
         mod::creator::View v;v.deeds=flyDeeds;v.editor=editor.get();v.hand=flyHand.get();v.aim=flyAim;v.pad=flyPadUsed;v.eye=flycamView.at;const auto look=mod::flycam::forward(flycamView);v.heading=std::atan2(double(look[0]),double(look[1]))*180/3.14159265358979;
@@ -428,6 +459,7 @@ bool flycamAllowed(Runtime& r){return r.inWorldNow()&&!(r.cache.local.flags&(ds:
         v.seen.words=editor->writing().most==mod::jobs::MessageMax?"message":v.seen.chosen?"name":"name the job";
         if(!flySay.empty()&&mod::nowMs()<flySayUntil){v.say=flySay;v.good=flyGood;v.saidAt=flySaidAt;}
         if(flyWriting){v.asks=flyAsks.what;v.typed=flyTyped;}
+        for(auto& b:along.others())v.builders.push_back({b.name,b.at,b.heading,b.chosen});
         if(flyReturn!=FlyReturn::No)v.waiting=flyReturn==FlyReturn::Play?"Going there to play it":"Back to Sam";
         v.cursor=flyCursor;v.cx=flyCx;v.cy=flyCy;return v;
     }
@@ -462,7 +494,7 @@ bool flycamAllowed(Runtime& r){return r.inWorldNow()&&!(r.cache.local.flags&(ds:
             if(there)flycamSamT.position[2]=g.z+0.1;
             flycamStop(play?"to play the job":"back to Sam");flyPlay=play;
             return;}
-        flyShow(now);
+        flyShow(now);tickAlong(now);
         // Someone hurts him while his player is away: back to him at once, with the reason.
         if(flyHurt(now)){strandboxSay("Sam is being hurt: back to him");note("STRANDBOX Sam lost blood in flight\n");flyBack(FlyReturn::ToSam);return;}
         // Where the middle of the view meets the ground, and what is there.

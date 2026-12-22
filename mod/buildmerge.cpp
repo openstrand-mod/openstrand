@@ -24,6 +24,7 @@ std::optional<V> three(const V* b,const V* m,const V* t){
     if(!m||!t)return give(m?m:t);
     // Another kind of thing (an area sets it off here, a checkpoint there): never half of each.
     if(m->isObject()&&t->isObject()&&!m->members().empty()&&!t->members().empty()&&m->members().front().first!=t->members().front().first)return *m;
+    if(m->isObject()&&t->isObject()&&m->get("asset").string()!=t->get("asset").string())return *m;   // another thing under a name used before (undone, then something else placed)
     if(m->isObject()&&t->isObject()){
         V o=V::object();auto put=[&](const std::string& k){if(o.has(k))return;if(auto v=three(b&&b->isObject()?field(*b,k):nullptr,field(*m,k),field(*t,k)))o.set(k,std::move(*v));};
         for(auto& x:t->members())put(x.first);
@@ -51,6 +52,9 @@ std::string merge(const std::string& base,const std::string& mine,const std::str
     tidy(*v);return v->dump();}
 std::optional<jobs::Job> together(const std::string& base,const std::string& mine,const std::string& theirs,std::string* why){
     try{auto j=jobs::parse(merge(base,mine,theirs),why,true);if(!j)return std::nullopt;
+        // Together they placed more than a job may have: the last ones go.
+        for(size_t i=j->objects.size();i-->0;){const auto& o=j->objects[i];
+            if((!o.vehicle.empty()&&jobs::vehiclesOf(*j)>vehiclekinds::Most)||(!o.weather.empty()&&jobs::weatherOf(*j)>skykinds::Most)||(!o.cargo.empty()&&jobs::ownCargo(*j)>jobs::CasesMax))j->objects.erase(j->objects.begin()+long(i));}
         scenejob::bringAll(*j);return scenejob::compose(*j,scenejob::objects(*j));}
     catch(const std::exception& e){if(why)*why=e.what();return std::nullopt;}}
 }

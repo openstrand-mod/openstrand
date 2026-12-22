@@ -124,14 +124,25 @@ namespace mod_runtime {
         }
         if(!scene.active&&!cutvoteTrigger.pending())cutvoteLab=false;
     }
+    // The lab's line (puppet.environment): `flow camera|results on|off`, `flow scenes off|repeated|all`, `flow watch on|off`.
+    void Runtime::flowLine(const std::string& line){
+        std::istringstream in(line);std::string what,value;in>>what>>value;const bool on=value=="on";
+        if(what=="camera"){config.skipBtCamera=on;if(!on)flowCamera.restore([this](uint64_t a,const void* p,size_t n){return liveWriteReady()&&liveWrite(a,p,n);});}
+        else if(what=="results")config.skipResults=on;else if(what=="scenes"&&mod::flow::scenesOf(value))config.skipScenes=value;else if(what=="watch")flowWatch=on;
+        else{note("FLOW lab: camera|results|watch on|off, scenes off|repeated|all\n");return;}
+        note(("FLOW lab: camera "+std::string(config.skipBtCamera?"on":"off")+", results "+(config.skipResults?"on":"off")+", scenes "+config.skipScenes+", watch "+(flowWatch?"on":"off")+"\n").c_str());}
     // What he has seen before, gone through by itself (flow.h). His own game only.
     void Runtime::tickFlow(uint64_t now){
-        if(!sampler||!config.gameThread||!dispatchVerified||(!config.skipBtCamera&&!config.skipResults&&config.skipScenes=="off"))return;
+        if(!sampler||!config.gameThread||!dispatchVerified||(!config.skipBtCamera&&!config.skipResults&&config.skipScenes=="off"&&!flowWatch))return;
 #if defined(_WIN32) && !defined(MOD_FAKE_NETWORK)
         const auto read=[this](uint64_t a,void* p,size_t n){return sampler->read(a,p,n);};
         const auto write=[this](uint64_t a,const void* p,size_t n){return liveWriteReady()&&liveWrite(a,p,n);};
         const auto pointer=[&](uint64_t a){uint64_t p=0;return a&&read(a,&p,8)?p:0;};
         const uint64_t hub=pointer(sampler->base+mod::game::UIHub::Slot);
+        if(flowWatch){   // lab: the slow motion the scanner's scene asks for (its id decides the camera), and the page after a delivery
+            uint32_t demo=0;if(const auto player=cache.available?pointer(sampler->base+mod::game::DSPlayerSystem::Slot):0)read(player+0x20708,&demo,4);
+            char c[160];const auto r=hub?pointer(hub+mod::flow::HubResults):0;uint8_t part=0,held=0;int32_t at=0,count=0;if(r&&pointer(r)==sampler->base+mod::flow::ResultsVtable){read(r+mod::flow::ResultsPart,&part,1);read(r+mod::flow::ResultsAuto,&held,1);read(r+mod::flow::ResultsNow,&at,4);read(r+mod::flow::ResultsCount,&count,4);}
+            std::snprintf(c,sizeof c,"FLOW demo %08x results %s part %u auto %u at %d of %d\n",demo,r?"up":"none",part,held,at,count);if(flowSaw!=c){flowSaw=c;note(c);}}
         if(config.skipResults&&hub){using P=mod::flow::Page;const auto did=flowResults.tick(read,write,pointer(hub+mod::flow::HubResults),[this](uint64_t r){return sampler->base+r;});
             if(did!=P::None)note(did==P::Held?"FLOW results: the game's own auto-skip on\n":"FLOW results: the last page confirmed\n");}
         if(config.skipBtCamera&&now>=flowAt+1000){flowAt=now;

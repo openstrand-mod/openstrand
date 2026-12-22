@@ -99,7 +99,7 @@ Answer parse(const std::string& text){
     return a;
 }
 int64_t levelKey(const std::string& online){return common::key52(online);}
-std::string body(const Event& e){json::Value v=json::Value::object();v.set("kind",e.kind);v.set("key",e.key);v.set("value",e.value);
+std::string body(const Event& e){json::Value v=json::Value::object();v.set("kind",e.kind);v.set("key",e.key);v.set("value",e.value);if(e.dealt>=0)v.set("dealt",e.dealt);
     const bool finishing=world::storycases::finishKind(e.kind);
     if((e.kind=="caseready"||finishing)&&e.serial)v.set("serial",int64_t(e.serial));
     if(e.kind=="caseready"){

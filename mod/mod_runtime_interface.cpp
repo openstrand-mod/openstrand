@@ -185,11 +185,14 @@ namespace mod_runtime {
             if(tag.rfind("run-",0)==0){jobReports_.answer(req,ans,now);continue;}
             if(tag=="trial"){strandboxTrial(ans,now);continue;}
             if(tag=="build"){strandboxBuild(ans,now);continue;}
+            if(tag=="along"){alongAnswer(ans,now);continue;}
+            if(tag=="along-left")continue;
+            if(tag=="along-list"){if(ans.status==200){alongOpen=mod::jobclient::buildingOf(ans.body);if(finder)finder->building(alongOpen);}continue;}
             if(tag.rfind("peek:",0)==0){const auto got=ans.status==200?mod::jobclient::jobOf(ans.body):std::nullopt;if(got&&finder){const auto n=finder->plan(tag.substr(5),got->job);note(("FINDER plan of "+tag.substr(5)+": "+std::to_string(n)+" places\n").c_str());}continue;}   // without it the card has its icon
             if(tag.rfind("publish-sb:",0)==0||tag=="edit-fetch"){strandboxAnswer(tag,ans);continue;}
             if(ans.status!=200){note(("JOB server "+tag+": "+(ans.status?std::to_string(ans.status)+" "+mod::jobclient::errorOf(ans.body):std::string("no answer"))+"\n").c_str());
                 if(tag!="policy"&&tag!="finder")jobSay("The server said no ("+tag+"): "+(ans.status?mod::jobclient::errorOf(ans.body):std::string("no answer"))+".");continue;}
-            if(tag=="finder"){if(finder){finder->jobs(mod::jobclient::listOf(ans.body));finder->asking(mod::jobclient::askingOf(ans.body),now);}continue;}
+            if(tag=="finder"){alongOpen=mod::jobclient::buildingOf(ans.body);if(finder){finder->building(alongOpen);finder->jobs(mod::jobclient::listOf(ans.body));finder->asking(mod::jobclient::askingOf(ans.body),now);}continue;}
             if(tag=="policy"||tag=="list"){
                 if(auto p=mod::jobclient::policyOf(ans.body)){jobPolicy=p;jobPolicyAt=now;
                     note(("JOBS server policy: publish "+p->jobs+", actions up to "+mod::jobs::tierName(p->actions)+", saves "+(p->saves?"on":"off")+", fallback "+(p->fallback?"on":"off")+"\n").c_str());
