@@ -14,6 +14,10 @@ int main(){
     // Over before it was there: taken away when it comes.
     a=s.step({w[0]},true,{},{0,0,0},1000);CHECK(a.make.size()==1);a=s.step({w[0]},false,{},{0,0,0},1100);CHECK(!s.idle()&&a.remove.empty());
     a=s.step({w[0]},false,{{9,7,true,false,{10,0,0}}},{0,0,0},1200);CHECK(a.remove==std::vector<uint32_t>{9}&&s.idle());
+    // Fallen through the ground before anyone had it: made again; carried down a hill and set down: left there.
+    Set t;const std::vector<Want> one{{"o1",7,{10,0,100}}};a=t.step(one,true,{},{0,0,100},0);std::vector<Seen> f{{3,7,true,false,{10,0,99}}};a=t.step(one,true,f,{0,0,100},100);CHECK(a.pieces[0].there);
+    f[0].at[2]=-12;a=t.step(one,true,f,{0,0,100},200);CHECK(a.remove==std::vector<uint32_t>{3}&&a.make.size()==1&&!a.pieces[0].there);
+    f[0]={4,7,true,false,{10,0,99}};a=t.step(one,true,f,{0,0,100},300);f[0].carried=true;f[0].lying=false;a=t.step(one,true,f,{0,0,50},400);f[0].carried=false;f[0].lying=true;f[0].at[2]=40;a=t.step(one,true,f,{0,0,40},500);CHECK(a.remove.empty()&&a.pieces[0].there);
     if(!failures)std::puts("cargoset: made near, told from his own, followed, not made twice, taken away");
     return failures?1:0;
 }

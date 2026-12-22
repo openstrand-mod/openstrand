@@ -171,7 +171,7 @@ Reports::Tick Reports::tick(const jobs::Runner* r,uint64_t serial,const std::vec
         for(auto& e:own)report_->event(e.first,e.second);
         const auto st=r->state();
         if(!ended_&&(st==jobs::State::Finished||st==jobs::State::Failed||st==jobs::State::Abandoned)){
-            ended_=true;const bool done=st==jobs::State::Finished;
+            ended_=true;const bool done=st==jobs::State::Finished&&!r->lost();   // the time of a match belongs to who won it
             report_->end(done?"finished":st==jobs::State::Failed?"failed":"abandoned",done?r->result():r->elapsed(),done&&track?track():std::string(),score);}}
     if(!report_)return t;
     t.post=report_->next(now);

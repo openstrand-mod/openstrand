@@ -462,6 +462,10 @@ bool flycamAllowed(Runtime& r){return r.inWorldNow()&&!(r.cache.local.flags&(ds:
                         jobWeather->influence(k->mode==2?mod::weather::Mode::Storm:k->mode?mod::weather::Mode::Rain:mod::weather::Mode::Clear,{o.spawn.at.x,o.spawn.at.z,o.spawn.at.y},float(o.spawn.spread),mod::skykinds::LifetimeS,slot++);}}
         }catch(const std::exception& e){if(!jobSkyNoted){jobSkyNoted=true;note((std::string("JOBSKY unavailable: ")+e.what()+"\n").c_str());}}
     }
+    // Where a thing of a job really stands: the ground here when the job's height is a little under or over it (another game, a
+    // height typed or rounded). Live jm3: crates 1 m under it fell out of the world. A roof well above the place is not its ground.
+    double Runtime::jobGround(const std::array<double,3>& at){
+        const auto g=groundUnder(at[0],at[1],at[2]);return g.found&&std::fabs(g.z-at[2])<4?double(g.z):at[2];}
     // The loaded run's own cargo: made at its places once the run is under way (the convoy's host makes it, the others see it as
     // any case set down), followed, and taken away when the run is over. What Runner is told: jobCargo.
     void Runtime::tickJobCargo(uint64_t now){
@@ -491,7 +495,7 @@ bool flycamAllowed(Runtime& r){return r.inWorldNow()&&!(r.cache.local.flags&(ds:
         std::vector<mod::cargoset::Seen> seen;for(auto& r:table)seen.push_back({r.index,r.hash,mod::cargo::location(r)==mod::cargo::InWorld,with.count(r.index)>0,r.position});
         const auto step=jobCargoSet.step(wants,job!=nullptr,seen,anchor.pose.position,now);
         for(auto i:step.remove){cargoDelete(i);note(("JOBCARGO record "+std::to_string(i)+" taken away\n").c_str());}
-        for(auto& w:step.make){mod::puppet::Transform t;t.position=w.at;t.position[2]+=0.3;t.rotation={1,0,0,0,1,0,0,0,1};cargoCreate(w.hash,t);
+        for(auto& w:step.make){mod::puppet::Transform t;t.position=w.at;t.position[2]=jobGround(w.at)+0.3;t.rotation={1,0,0,0,1,0,0,0,1};cargoCreate(w.hash,t);
             note(("JOBCARGO "+w.id+" asked for\n").c_str());}
         // Where each lies: when it comes, and again when it has come to rest somewhere else.
         for(auto& f:step.pieces)if(f.there&&!f.carried){auto& l=jobCargoLies[f.id];const double moved=std::hypot(f.at[0]-l.said[0],f.at[1]-l.said[1],f.at[2]-l.said[2]),still=std::hypot(f.at[0]-l.last[0],f.at[1]-l.last[1],f.at[2]-l.last[2]);l.last=f.at;
@@ -534,7 +538,7 @@ bool flycamAllowed(Runtime& r){return r.inWorldNow()&&!(r.cache.local.flags&(ds:
             const auto& p=o.spawn.at;const auto& me=anchor.pose.position;if(std::hypot(p.x-me[0],p.z-me[1])>300)continue;
             const double a=o.yaw*3.14159265358979/180;const float c=float(std::cos(a)),s=float(std::sin(a));
             mod::parked::Vehicle v;v.id="yjob-"+std::to_string(std::hash<std::string>{}(mod::runStamp())%1000000)+"-"+std::to_string(++jobVehicleSerial);
-            v.kind=k->kind;v.area=gameArea;v.at.position={p.x,p.z,p.y+0.5};v.at.rotation={c,-s,0,s,c,0,0,0,1};   // rows right, forward, up; 0 north, 90 east
+            v.kind=k->kind;v.area=gameArea;v.at.position={p.x,p.z,jobGround({p.x,p.z,p.y})+0.5};v.at.rotation={c,-s,0,s,c,0,0,0,1};   // rows right, forward, up; 0 north, 90 east
             std::set<uint64_t> before;if(debugVehicles->unitActors)for(auto& u:debugVehicles->unitActors(v.kind))before.insert(u.actor);
             const bool asked=debugVehicles->spawn(v);note(("JOBVEHICLE "+o.id+" "+o.vehicle+(asked?" asked for as ":" refused as ")+v.id+"\n").c_str());
             jobVehicles[o.id]={v.id,now,run,false};

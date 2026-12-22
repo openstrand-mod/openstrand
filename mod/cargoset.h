@@ -14,6 +14,7 @@ struct Want { std::string id;uint32_t hash=0;std::array<double,3> at{}; };      
 struct Seen { uint32_t index=0,hash=0;bool lying=false,carried=false;std::array<double,3> at{}; };      // a cargo record; carried: by this porter
 struct Piece { std::string id;std::array<double,3> at{};bool there=false,carried=false; };              // there: made; else where it will be
 constexpr double NearMetres=300,MatchMetres=6;constexpr uint64_t AppearMs=8000;constexpr unsigned MakesPerStep=2;
+constexpr double FallenMetres=30;   // never carried and this far under its place: it fell through the ground, and is made again
 struct Step { std::vector<Want> make;std::vector<uint32_t> remove;std::vector<Piece> pieces,found;std::vector<std::string> lost; };   // found: made since the last step, where it lies
 class Set {
 public:
@@ -22,7 +23,7 @@ public:
     bool idle() const {return mine_.empty();}
     void forget(){mine_.clear();}
 private:
-    struct Mine { Want want;uint64_t at=0;int64_t index=-1;bool lost=false;std::set<uint32_t> before; };   // before: records of its kind that were there already
+    struct Mine { Want want;uint64_t at=0;int64_t index=-1;bool lost=false,moved=false;std::set<uint32_t> before; };   // before: records of its kind that were there already
     std::map<std::string,Mine> mine_;
 };
 inline Step Set::step(const std::vector<Want>& wants,bool running,const std::vector<Seen>& seen,const std::array<double,3>& p,uint64_t now){
@@ -34,7 +35,10 @@ inline Step Set::step(const std::vector<Want>& wants,bool running,const std::vec
                 if(x.hash==m.want.hash&&x.lying&&!m.before.count(x.index)&&!taken.count(x.index)&&away<=d){best=&x;d=away;}}
             if(best){s.found.push_back({id,best->at,true,false});m.index=best->index;taken.insert(best->index);}
             else if(now>=m.at+AppearMs){m.lost=true;s.lost.push_back(id);}}
-        else if(const auto x=by.find(uint32_t(m.index));x==by.end()||x->second->hash!=m.want.hash){m.lost=true;m.index=-1;s.lost.push_back(id);}}
+        else if(const auto x=by.find(uint32_t(m.index));x==by.end()||x->second->hash!=m.want.hash){m.lost=true;m.index=-1;s.lost.push_back(id);}
+        else if(x->second->carried)m.moved=true;}
+    if(running)for(auto it=mine_.begin();it!=mine_.end();){auto& m=it->second;const auto x=m.index>=0?by.find(uint32_t(m.index)):by.end();
+        if(!m.lost&&!m.moved&&x!=by.end()&&x->second->at[2]<m.want.at[2]-FallenMetres){s.remove.push_back(uint32_t(m.index));it=mine_.erase(it);}else ++it;}
     if(!running){
         for(auto it=mine_.begin();it!=mine_.end();){auto& m=it->second;
             if(!m.lost&&m.index<0){++it;continue;}   // still on its way: it goes once it is here
