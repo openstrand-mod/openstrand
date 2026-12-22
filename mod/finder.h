@@ -8,10 +8,11 @@
 #include <cstdint>
 #include <map>
 #include <optional>
+#include <set>
 #include <string>
 #include <vector>
 namespace mod::finder {
-constexpr uint64_t AskMs=45000,HelloMs=15000,SayMs=6000;   // how long an ask is offered, the first hint shown, a line said
+constexpr uint64_t AskMs=45000,HelloMs=15000,SayMs=6000,AfterMs=40000;   // how long an ask is offered, the first hint shown, a line said, what comes next asked after a run
 inline std::string linkOf(const std::string& id){return "https://openstrand-mod.github.io/openstrand/join/#job="+id;}   // as the launcher's jobLinkOf
 constexpr double GoMetres=60;                              // farther from the start than this the key takes him there
 // The job loaded in this game, as the key needs it.
@@ -33,20 +34,22 @@ public:
     void type(char32_t c);
     void hello(uint64_t now){if(!firstAt_)firstAt_=now;}                           // in the world for the first time: the key is shown for a while
     void movedFrom(bool yes){canGoBack_=yes;}
+    void saw(const Run& r,uint64_t now){if(r.is!=Run::Is::Over)overAt_=0;else if(!overAt_)overAt_=now;}   // every tick: when a run ended
     void say(const std::string& t,uint64_t now){say_=t;sayUntil_=now+SayMs;}
     overlay::Catalogue catalogue(const Run&,unsigned region,uint64_t now) const;
     overlay::Hint hint(const Run&,uint64_t now) const;                             // on: false when there is nothing to tell
     size_t known() const {return jobs_.size();}
 private:
     struct Want { std::string name;uint32_t digest=0;std::string mode;uint64_t at=0;bool no=false,event=false; };
-    struct Item { enum class Is : uint8_t { Job,Leave,GoBack } is=Is::Job;const jobclient::Listed* job=nullptr;const Want* want=nullptr;unsigned wants=0; };
+    struct Item { enum class Is : uint8_t { Job,Leave,GoBack,Again,Like } is=Is::Job;const jobclient::Listed* job=nullptr;const Want* want=nullptr;unsigned wants=0; };
     std::vector<Item> items(const Run&,uint64_t now) const;
     const jobclient::Listed* byDigest(uint32_t) const;
     std::pair<const Want*,const jobclient::Listed*> newest(uint64_t now) const;
     std::string modeOf(const jobclient::Listed&) const;
     Act load(const jobclient::Listed&,const std::string& mode);
     uint64_t self_;std::string key_;std::vector<jobclient::Listed> jobs_;std::map<uint64_t,Want> wants_;std::map<std::string,std::string> mode_;
-    bool shown_=false,canGoBack_=false;size_t shelf_=0,card_=0;std::string search_,link_,say_;uint64_t sayUntil_=0,openedAt_=0,firstAt_=0,readAt_=0;bool goWhenLoaded_=false;
+    std::pair<std::string,std::string> last_;std::set<std::string> liked_;   // the job he loaded last here (id, mode); those he has liked
+    bool shown_=false,canGoBack_=false;size_t shelf_=0,card_=0;std::string search_,link_,say_;uint64_t overAt_=0,sayUntil_=0,openedAt_=0,firstAt_=0,readAt_=0;bool goWhenLoaded_=false;
 public:
     bool takeGoWhenLoaded(){return std::exchange(goWhenLoaded_,false);}             // he joined someone: to the start as soon as the job is there
 };

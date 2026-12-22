@@ -67,7 +67,7 @@ void Runtime::tickFinder(uint64_t now){
     if(jobWorker&&world&&now>=finderListAt){finderListAt=now+(finder->shown()?10000:45000);jobWorker->post({"finder","GET",std::string(api::Jobs)+"?sort=new",""});}
     const bool other=(debugPanel&&debugPanel->isOpen())||(editor&&editor->shown())||flyEditing||(jobBoard&&jobBoard->shown())||(chatBox&&chatBox->typing())||(helpPage&&helpPage->shown())||(roster&&roster->shown())||statusOpen||spectating();
     if(finder->shown()&&(!world||other||inEvent))finder->close();
-    const auto run=finderRun(now);
+    const auto run=finderRun(now);finder->saw(run,now);
     if(finderEdge.pressed(modKey(config.playKey),now)&&world&&!other&&!inEvent)finderDo(finder->press(run,now),now);
     if(finder->takeGoWhenLoaded())finderGoUntil=now+20000;
     if(finderGoUntil){using Is=mod::finder::Run::Is;if(now>finderGoUntil||run.is==Is::Ready)finderGoUntil=0;else if(run.is==Is::Loaded&&world){finderGoUntil=0;if(run.metres>mod::finder::GoMetres)finderGo(now);}}

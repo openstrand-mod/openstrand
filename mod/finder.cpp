@@ -53,6 +53,8 @@ std::vector<Finder::Item> Finder::items(const Run& run,uint64_t now) const {
         std::map<const jobclient::Listed*,Item> by;std::vector<const jobclient::Listed*> order;
         for(auto& [id,w]:wants_)if(now<w.at+AskMs)if(auto* j=byDigest(w.digest)){auto& i=by[j];if(!i.job)order.push_back(j);i.job=j;if(!i.want||w.at>i.want->at)i.want=&w;++i.wants;}
         for(auto* j:order)v.push_back(by[j]);
+        const jobclient::Listed* last=nullptr;for(auto& j:jobs_)if(j.id==last_.first)last=&j;
+        if(run.is==Run::Is::Over&&last){v.push_back({Item::Is::Again,last,nullptr,0});if(!liked_.count(last->id))v.push_back({Item::Is::Like,last,nullptr,0});}
         if(run.is!=Run::Is::None&&run.is!=Run::Is::Over)v.push_back({Item::Is::Leave,nullptr,nullptr,0});
         if(canGoBack_&&run.is!=Run::Is::Running&&run.is!=Run::Is::Starting)v.push_back({Item::Is::GoBack,nullptr,nullptr,0});
         return v;}
@@ -63,7 +65,7 @@ std::vector<Finder::Item> Finder::items(const Run& run,uint64_t now) const {
         v.push_back(i);if(v.size()>=CardsMost)break;}
     return v;
 }
-Act Finder::load(const jobclient::Listed& j,const std::string& mode){Act a;a.line="fetch "+j.id+" "+mode;shown_=false;search_.clear();return a;}
+Act Finder::load(const jobclient::Listed& j,const std::string& mode){Act a;last_={j.id,mode};a.line="fetch "+j.id+" "+mode;shown_=false;search_.clear();return a;}
 Act Finder::press(const Run& run,uint64_t now){
     using Is=Run::Is;Act a;
     if(!firstAt_)firstAt_=now;
@@ -93,6 +95,8 @@ Act Finder::key(Key k,const Run& run,uint64_t now){
         if(!n)break;const auto& i=v[card_];
         if(i.is==Item::Is::Leave){a.line="unload";shown_=false;break;}
         if(i.is==Item::Is::GoBack){a.back=true;shown_=false;break;}
+        if(i.is==Item::Is::Again){goWhenLoaded_=true;a=load(*i.job,last_.second);break;}
+        if(i.is==Item::Is::Like){liked_.insert(i.job->id);a.line="like "+i.job->id;say("Thank you: "+i.job->author+" sees it.",now);card_=0;break;}
         if(run.is==Run::Is::Running||run.is==Run::Is::Starting){say("You are still in "+run.name+". Leave it first, under Right now.",now);break;}
         goWhenLoaded_=i.want!=nullptr;a=load(*i.job,i.want&&has(i.job->modes,i.want->mode.c_str())?i.want->mode:modeOf(*i.job));break;}}
     return a;}
@@ -109,6 +113,8 @@ overlay::Catalogue Finder::catalogue(const Run& run,unsigned region,uint64_t now
         overlay::Card k;
         if(i.is==Item::Is::Leave){k.name="Leave "+run.name;k.text="Give it up. You can start it again later.";k.icon=icons::Route;k.tint=Grey;k.verb="Leave";c.cards.push_back(k);continue;}
         if(i.is==Item::Is::GoBack){k.name="Go back";k.text="Back to where you were before you went to the start.";k.icon=icons::Route;k.tint=Ice;k.verb="Go back";c.cards.push_back(k);continue;}
+        if(i.is==Item::Is::Again){k.name="Play again";k.text=i.job->name+": everyone who is still here is asked too.";k.icon=icons::Turn;k.tint=Green;k.verb="Again";c.cards.push_back(k);continue;}
+        if(i.is==Item::Is::Like){k.name="I liked it";k.text="Tell "+(i.job->author.empty()?std::string("its maker"):i.job->author)+", and put "+i.job->name+" further up for everyone.";k.icon=icons::Star;k.tint=Amber;k.verb="Like";c.cards.push_back(k);continue;}
         const auto& j=*i.job;const bool boss=j.tier=="boss";const std::string mode=i.want&&has(j.modes,i.want->mode.c_str())?i.want->mode:modeOf(j);
         k.name=j.name;k.icon=j.match?icons::Capture:boss?icons::Skull:fight(j)?icons::Mule:mode=="race"?icons::Route:icons::Delivery;k.tint=j.match?Amber:fight(j)?Coral:Ice;
         k.tag=i.wants?i.wants==1?i.want->event?std::string("Event"):i.want->name:std::to_string(i.wants)+" players":j.match?"Match":"";
@@ -142,6 +148,7 @@ overlay::Hint Finder::hint(const Run& run,uint64_t now) const {
     case Is::Starting:case Is::Running:return h;
     default:break;}
     if(const auto [w,j]=newest(now);w){h.on=true;h.ask=true;h.color=Green;h.text=w->event?j->name+" starts now":w->name+" wants to play "+j->name;h.sub="Join: you are taken to the start";return h;}
+    if(run.is==Is::Over&&overAt_&&now<overAt_+AfterMs&&!last_.first.empty()){h.on=true;h.color=Ice;h.text="What next?";h.sub=liked_.count(last_.first)?"Again, or something else":"Again, like it, or something else";return h;}
     if(firstAt_&&now<firstAt_+HelloMs){h.on=true;h.color=Ice;h.text="Find something to play";h.sub=jobs_.empty()?std::string():count(int64_t(jobs_.size()),"job","jobs")+" on this server";}
     return h;}
 }
