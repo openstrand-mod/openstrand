@@ -1102,6 +1102,9 @@ class GroupBatch(unittest.TestCase):
                         'control_s1_stays', 'authority_not_counted_twice', 'alive'),
             'smooth': ('self_character', 'own_character_moves_in_every_frame_s0', 'other_sam_moves_in_every_frame_s0',
                        'other_character_moves_in_every_frame_s1', 'alive'),
+            'jobmatch': ('jobs', 'alone_scores', 'scoreboard_drawn', 'contested_stops_both', 's0_won_by_points', 'both_delivered',
+                         'visitor_knocked_out', 'visitor_scores_after_death', 'ladder_right', 'other_is_asked_by_name', 'went_back',
+                         'the_mates_won', 'alive'),
             'ownlook': ('keep_own_look', 'own_file_holds_the_save_look', 'look_in_memory_is_the_remembered_one', 'control_leaves_the_save_look',
                         'control_file_untouched', 'alive'),
         }

@@ -131,7 +131,7 @@ FEATURES = {
 BACKLOG_SMOKES = {'groupscan', 'groupfootpaths', 'groupvoidouts', 'grouptogether', 'travel', 'buildsocial', 'playermap', 'playerhud',
                   'playerstats', 'routepub', 'serverrules', 'dashboard', 'bugmarks', 'playerkeys', 'crowd', 'collide', 'soundsync'}
 # Smokes that take a picture for the record (never judged: no check reads it).
-RECORD_SHOTS = {'smooth', 'handprompt', 'vehicles2', 'lockers', 'bosses', 'hostile', 'cutvote', 'muleapply', 'settingmatch'}   # lockers: only in its LOCKER_DISCOVER=1 mode
+RECORD_SHOTS = {'smooth', 'handprompt', 'vehicles2', 'lockers', 'bosses', 'hostile', 'cutvote', 'muleapply', 'settingmatch', 'titleflow'}   # titleflow: how bright the title is, not what is in the picture. lockers: only in its LOCKER_DISCOVER=1 mode
 GROUP_BATCH = {'smooth', 'gazerhp', 'bodyrecover', 'ownlook', 'held', 'throwprops', 'settingmatch', 'shelfmoves', 'orderhide', 'fights2', 'wasted', 'contracts', 'groupextras', 'groupload', 'bosses', 'jobconvoy', 'jobmatch', 'convoytraps', 'mulesam', 'cutvote', 'caseledger', 'storyledger', 'storyfacts', 'ledgerstorage', 'ledgerdeath', 'voidoutcargo', 'handprompt', 'ledgerplaces', 'ordertimers', 'looks', 'gearlooks', 'lostsource', 'mulesteal', 'joinercargo', 'muleapply'}
 # Save baselines other than ep3-28h (savebase.py arguments after the slot). bosses: candidate checkpoints of the `full` baseline,
 # tried in turn (BOSSES_SAVE, comma-separated, at most three): quicksave21 (order 68, the black-screen checkpoint
