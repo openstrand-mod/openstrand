@@ -1,0 +1,52 @@
+#pragma once
+// Something to play (docs/reference/features/job-finder.md; config `job_finder`, on by itself on a server with the rule open_play): the
+// server's jobs and matches on the overlay's catalogue, who wants to play what right now, and one key (`play_key`, F11) that always does
+// the next thing: look, join a player who asks, go to the start, begin. What a press does is a puppet.job line (fetch, go, unload) or a
+// move of the porter; the caller carries it out. Pure: no game, no server, no clock but the caller's.
+#include "jobclient.h"
+#include "overlay.h"
+#include <cstdint>
+#include <map>
+#include <optional>
+#include <string>
+#include <vector>
+namespace mod::finder {
+constexpr uint64_t AskMs=45000,HelloMs=15000,SayMs=6000;   // how long an ask is offered, the first hint shown, a line said
+constexpr double GoMetres=60;                              // farther from the start than this the key takes him there
+// The job loaded in this game, as the key needs it.
+struct Run { enum class Is : uint8_t { None,Loaded,Ready,Starting,Running,Over } is=Is::None;std::string name,why;double metres=0;unsigned here=0,coming=0,min=1;bool reachable=true; };   // why: he cannot go there now
+struct Act { std::string line,say;bool go=false,back=false,refresh=false; };   // line: for puppet.job; go: to the loaded job's start; back: where he came from
+enum class Key : uint8_t { Up,Down,Left,Right,Enter,Back,PageUp,PageDown,Erase };
+class Finder {
+public:
+    explicit Finder(uint64_t self,std::string keyName):self_(self),key_(std::move(keyName)){}
+    void jobs(std::vector<jobclient::Listed>);                                     // the server's list
+    void asking(const std::vector<jobclient::Asking>&,uint64_t now);               // and who wants to play
+    bool heard(uint64_t player,uint32_t digest,uint64_t now);                      // a wish just told; true: the list has to be read again (not known, or no name)
+    void open(uint64_t now){shown_=true;shelf_=card_=0;search_.clear();openedAt_=now;}
+    void show(const std::string& id);                                              // a job link: opens on it once the list has it
+    void close(){shown_=false;search_.clear();}
+    bool shown() const {return shown_;}
+    Act press(const Run&,uint64_t now);                                            // the play key
+    Act key(Key,const Run&,uint64_t now);
+    void type(char32_t c);
+    void hello(uint64_t now){if(!firstAt_)firstAt_=now;}                           // in the world for the first time: the key is shown for a while
+    void movedFrom(bool yes){canGoBack_=yes;}
+    void say(const std::string& t,uint64_t now){say_=t;sayUntil_=now+SayMs;}
+    overlay::Catalogue catalogue(const Run&,unsigned region,uint64_t now) const;
+    overlay::Hint hint(const Run&,uint64_t now) const;                             // on: false when there is nothing to tell
+    size_t known() const {return jobs_.size();}
+private:
+    struct Want { std::string name;uint32_t digest=0;std::string mode;uint64_t at=0;bool no=false; };
+    struct Item { enum class Is : uint8_t { Job,Leave,GoBack } is=Is::Job;const jobclient::Listed* job=nullptr;const Want* want=nullptr;unsigned wants=0; };
+    std::vector<Item> items(const Run&,uint64_t now) const;
+    const jobclient::Listed* byDigest(uint32_t) const;
+    std::pair<const Want*,const jobclient::Listed*> newest(uint64_t now) const;
+    std::string modeOf(const jobclient::Listed&) const;
+    Act load(const jobclient::Listed&,const std::string& mode);
+    uint64_t self_;std::string key_;std::vector<jobclient::Listed> jobs_;std::map<uint64_t,Want> wants_;std::map<std::string,std::string> mode_;
+    bool shown_=false,canGoBack_=false;size_t shelf_=0,card_=0;std::string search_,link_,say_;uint64_t sayUntil_=0,openedAt_=0,firstAt_=0,readAt_=0;bool goWhenLoaded_=false;
+public:
+    bool takeGoWhenLoaded(){return std::exchange(goWhenLoaded_,false);}             // he joined someone: to the start as soon as the job is there
+};
+}

@@ -897,6 +897,9 @@ void Relay::signal(Player& s,const bc::Signal& k,uint64_t now){
             auto it=players_.find(id);if(it==players_.end())continue;
             Player& r=it->second;if(r.link||!r.shown.count(s.id))continue;
             sendPlayer(r,b.data(),b.size());++stats_.signalsSent;told.insert(id);}
+        if(k.kind==bc::SignalKind::JobJoin&&!team&&config_.askEveryone&&config_.askEveryone()&&(!s.askedAt||now>=s.askedAt+RelayConfig::AskEveryMs)){
+            s.askedAt=now;if(config_.asked)config_.asked(s.id,s.name,k.serial,bc::jobField(k.target));
+            for(auto& [id,r]:players_){if(id==s.id||told.count(id)||r.link)continue;sendPlayer(r,b.data(),b.size());++stats_.signalsSent;}}
 #ifndef MUTANT_RELAY_JOB_TEAM
         if(routed)
             for(auto& [id,r]:players_){

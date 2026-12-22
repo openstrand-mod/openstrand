@@ -97,7 +97,7 @@ struct Result {
 // The porter's place (presence axes: y is the height). settled: his height has held still (HeightWatch below); a place
 // taken "here" while he falls (live jsp1: a teleport into ground not streamed yet left him 165 m under the surface) is
 // refused, so a trap or a checkpoint never records a height he only passed through.
-struct Here { bool known=false;jobs::Point at;bool settled=true; };
+struct Here { bool known=false;jobs::Point at;bool settled=true;unsigned region=0; };   // region: the game's map (east, central), 0 not known
 // His height over the last SettleMs: settled while a recent sample exists and they all stay within SettleMetres (a
 // walk on a slope moves less than that in 1.5 s; a fall far more).
 constexpr uint64_t SettleMs=1500;constexpr double SettleMetres=1.5;

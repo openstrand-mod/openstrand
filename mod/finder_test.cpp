@@ -1,0 +1,35 @@
+#include "finder.h"
+#include "jobs.h"
+#include "../common/test_support.h"
+using namespace mod::finder;using mod::jobclient::Listed;using mod::jobclient::Asking;
+static Listed job(const char* id,const char* name,const char* digest,std::vector<std::string> modes,bool match,const char* tier,int64_t runs){Listed l;l.id=id;l.name=name;l.digest=digest;l.modes=std::move(modes);l.match=match;l.tier=tier;l.runs=runs;l.author="Ann";l.region=2;return l;}
+int main(){
+    Finder f(7,"F11");Run r;uint64_t t=1000;
+    f.hello(t);f.jobs({job("aaaaaaaaaaa1","Hill","0000000a00000000",{"race","coop"},true,"message",2),job("aaaaaaaaaaa2","Parcel","0000000b00000000",{"coop"},false,"message",9),job("aaaaaaaaaaa3","Titan","0000000c00000000",{"hostile"},false,"boss",0)});
+    CHECK(f.hint(r,t).on&&f.hint(r,t).text=="Find something to play"&&!f.hint(r,t+HelloMs+1).on);t+=20000;
+    // Nobody asks: the key opens everything, the most played first.
+    auto a=f.press(r,t);CHECK(f.shown()&&a.refresh&&a.line.empty());auto c=f.catalogue(r,2,t);
+    CHECK(c.open&&c.cards.size()==3&&c.cards[0].name=="Parcel"&&c.shelves[1].count==1&&c.shelves[3].count==1&&!f.hint(r,t).on);
+    CHECK(f.catalogue(r,1,t).cards[0].facts.find("another part of the map")!=std::string::npos&&c.cards[0].facts.find("another")==std::string::npos);
+    f.key(Key::Right,r,t);a=f.key(Key::Enter,r,t);CHECK(a.line=="fetch aaaaaaaaaaa1 race"&&!f.shown()&&!f.takeGoWhenLoaded());
+    // The key then: to the start when it is far, a walk when it is near, begin, nothing while it runs.
+    r.is=Run::Is::Loaded;r.name="Hill";r.metres=900;CHECK(f.press(r,t).go&&f.hint(r,t).sub=="900 m away");
+    r.reachable=false;CHECK(!f.press(r,t).go&&f.hint(r,t).text.find("another part")!=std::string::npos);r.reachable=true;t+=SayMs+1;
+    r.why="Get off your vehicle first.";CHECK(!f.press(r,t).go&&f.hint(r,t).text==r.why);r.why.clear();t+=SayMs+1;
+    r.metres=30;CHECK(!f.press(r,t).go);t+=SayMs+1;CHECK(f.hint(r,t).text=="Walk to the start: 30 m");
+    r.is=Run::Is::Ready;r.here=1;CHECK(f.press(r,t).line=="go"&&f.hint(r,t).sub=="2 players here");r.min=3;CHECK(f.hint(r,t).text=="Waiting for players");r.min=1;
+    r.is=Run::Is::Running;CHECK(!f.hint(r,t).on);f.press(r,t);CHECK(f.shown());c=f.catalogue(r,2,t);CHECK(c.cards.size()==1&&c.cards[0].verb=="Leave"&&f.key(Key::Enter,r,t).line=="unload");
+    // Someone asks: his own wish never; an unknown one has the list read once; the key joins and goes along.
+    r=Run();CHECK(!f.heard(7,0xa,t)&&f.heard(9,0xa,t)&&!f.heard(9,0xa,t+100));f.asking({{9,"Bea","race",0xa,2},{7,"Me","race",0xa,1},{8,"Old","coop",0xb,900}},t);
+    auto h=f.hint(r,t);CHECK(h.on&&h.ask&&h.text=="Bea wants to play Hill");a=f.press(r,t);CHECK(a.line=="fetch aaaaaaaaaaa1 race"&&f.takeGoWhenLoaded()&&!f.takeGoWhenLoaded());
+    CHECK(!f.hint(r,t+AskMs).on);f.movedFrom(true);f.open(t);c=f.catalogue(r,2,t);CHECK(c.cards.size()==2&&c.cards[0].tag=="Bea"&&c.cards[0].verb=="Join"&&c.cards[1].name=="Go back");
+    f.key(Key::Right,r,t);CHECK(f.key(Key::Enter,r,t).back);
+    // Searching, shelves, and nothing found.
+    f.open(t);for(char32_t x:std::u32string(U"titan"))f.type(x);c=f.catalogue(r,2,t);CHECK(c.cards.size()==1&&c.cards[0].facts.find("Boss")!=std::string::npos&&c.cards[0].facts.find("shove")!=std::string::npos);
+    f.type(U'x');CHECK(f.catalogue(r,2,t).cards.empty()&&!f.catalogue(r,2,t).nothing.empty());f.key(Key::Back,r,t);CHECK(f.shown());f.key(Key::Back,r,t);CHECK(!f.shown());
+    // A link opens on its job once the list is there.
+    Finder g(1,"F11");g.show("aaaaaaaaaaa2");CHECK(!g.shown());g.jobs({job("aaaaaaaaaaa1","Hill","0a",{"race"},true,"message",5),job("aaaaaaaaaaa2","Parcel","0b",{"coop"},false,"message",0)});CHECK(g.shown()&&g.catalogue(r,2,t).cards[g.catalogue(r,2,t).card].name=="Parcel");
+    Finder n(1,"F11");n.show("zzzzzzzzzzz2");n.jobs({});CHECK(!n.shown()&&n.hint(r,t).text.find("not on this server")!=std::string::npos);
+    if(!failures)std::puts("finder: looks, joins who asks, goes to the start, begins, leaves, goes back; search, shelves and links");
+    return failures?1:0;
+}

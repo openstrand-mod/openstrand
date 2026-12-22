@@ -185,7 +185,8 @@ namespace mod_runtime {
             if(tag.rfind("run-",0)==0){jobReports_.answer(req,ans,now);continue;}
             if(tag.rfind("publish-sb:",0)==0||tag=="edit-fetch"){strandboxAnswer(tag,ans);continue;}
             if(ans.status!=200){note(("JOB server "+tag+": "+(ans.status?std::to_string(ans.status)+" "+mod::jobclient::errorOf(ans.body):std::string("no answer"))+"\n").c_str());
-                if(tag!="policy")jobSay("The server said no ("+tag+"): "+(ans.status?mod::jobclient::errorOf(ans.body):std::string("no answer"))+".");continue;}
+                if(tag!="policy"&&tag!="finder")jobSay("The server said no ("+tag+"): "+(ans.status?mod::jobclient::errorOf(ans.body):std::string("no answer"))+".");continue;}
+            if(tag=="finder"){if(finder){finder->jobs(mod::jobclient::listOf(ans.body));finder->asking(mod::jobclient::askingOf(ans.body),now);}continue;}
             if(tag=="policy"||tag=="list"){
                 if(auto p=mod::jobclient::policyOf(ans.body)){jobPolicy=p;jobPolicyAt=now;
                     note(("JOBS server policy: publish "+p->jobs+", actions up to "+mod::jobs::tierName(p->actions)+", saves "+(p->saves?"on":"off")+", fallback "+(p->fallback?"on":"off")+"\n").c_str());
@@ -271,18 +272,21 @@ namespace mod_runtime {
             else if(w[0]=="unload"&&w.size()==2){g.abandon("unloaded",now);g.unload();note("JOB unloaded\n");}
             else if(w[0]=="story"&&(w.size()==3||w.size()==4))jobStory(w[1],w.size()==4?w[2]:std::string());
             else if(w[0]=="page"&&(w.size()==3||w.size()==4))jobBoardCommand(w,now);
+            else if(w[0]=="find"&&w.size()>=3){auto no=finderCommand(w,now);if(!no.empty())note(("FINDER "+no+"\n").c_str());}
             else if((w[0]=="fetch"&&(w.size()==3||w.size()==4))||((w[0]=="list"||w[0]=="board"||w[0]=="like")&&w.size()==2)||(w[0]=="board"&&w.size()==4)||(w[0]=="like"&&w.size()==3)||(w[0]=="publish"&&w.size()==3)){
                 auto no=jobServerCommand(w);note(no.empty()?("JOB server "+w[0]+" asked\n").c_str():("JOB server "+w[0]+" not asked: "+no+"\n").c_str());if(!no.empty())jobSay("Not asked: "+no+".");}
             else note("JOB unknown command\n");}
         jobServerAnswers(now);
         if(!g.loaded()){
+            finderSignals(takeGroupSignals(SignalQueue::Jobs),now);
             arena->arenaWanted={};arena->arenaNews.clear();   // nothing wanted: the arena drivers give back what they hold
             jobPostLines(now);   // a job unloaded mid-run (puppet.job unload, a stopped dry run): its traps' cleanup lines
             for(auto& l:g.takeLog())note(l.c_str());
             for(auto& l:g.takeLines())jobSay(l);
             jobMarksNow.clear();jobTelop(now,std::u16string());jobReports(now);return;}   // an unloaded run's report ends as abandoned
         // The convoy's signals (and the start together's answer).
-        for(auto& n:takeGroupSignals(SignalQueue::Jobs)){mod::jobrunner::SignalIn in;in.source=n.source;in.name=n.name;in.kind=n.kind;in.serial=n.serial;in.target=n.target;g.signal(in,now);}
+        const auto news=takeGroupSignals(SignalQueue::Jobs);finderSignals(news,now);
+        for(auto& n:news){mod::jobrunner::SignalIn in;in.source=n.source;in.name=n.name;in.kind=n.kind;in.serial=n.serial;in.target=n.target;g.signal(in,now);}
         jobHits();
         if(config.hostileKey&&hostileEdge.pressed(cache.available&&!cache.gated&&!inEvent&&keyFree(config.hostileKey)&&modKey(config.hostileKey),now)){
             auto no=jobShove(now);note(no.empty()?"JOB hostile shove (key)\n":("JOB hostile shove not sent: "+no+"\n").c_str());if(!no.empty())jobSay("No shove: "+no+".");}
@@ -433,7 +437,7 @@ namespace mod_runtime {
     }
     mod::jobeditor::Here Runtime::editorHere() const {
         mod::jobeditor::Here h;h.known=cache.available&&!cache.gated;h.at={cache.local.position[0],cache.local.position[1],cache.local.position[2]};   // presence axes
-        h.settled=editorSettled;return h;}
+        h.settled=editorSettled;h.region=gameArea<=1000?gameArea:0;return h;}
     void Runtime::strandboxStart(){
 #ifndef MOD_MUTANT_STRANDBOX_UNGATED
         if(!config.strandbox||!jobGlue)return;

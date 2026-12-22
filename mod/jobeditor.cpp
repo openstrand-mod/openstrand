@@ -979,6 +979,7 @@ Result Editor::apply(const std::string& text,const Here& h,uint64_t now){
     auto result=[&](Result r){if(r.ok)note(r.line);else{++refused_;note(r.line);}return r;};
     if(w.empty())return result(refuse("an empty edit"));
     if(w[0]=="spawnopt"&&!trapopts::splitWords(text,w))return result(refuse("invalid quoted option value"));
+    struct Region {jobs::Job& d;const Here& h;~Region(){if(h.known&&h.region&&!d.start.anywhere&&route::ground(h.at,d.start.at)<3000)d.start.region=h.region;}} region{draft_,h};   // which map the job is on
     const std::string& v=w[0];
     auto n=[&](size_t i)->std::optional<int64_t>{return i<w.size()?number(w[i]):std::nullopt;};
     // Opening a draft works with none open.

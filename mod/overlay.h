@@ -18,17 +18,18 @@ using Vec3=std::array<double,3>;
 struct Ring { Vec3 at{};float radius=1;uint32_t color=0xffffffff;float width=2;std::vector<Vec3> rim;float wall=0;bool strong=false; };   // rim: its edge on the ground; wall: a glow so many metres high
 struct Line { std::vector<Vec3> points;uint32_t color=0xffffffff;float width=2;bool closed=false,flows=false,arrow=false; };   // flows: dashes that run along it
 struct Label { Vec3 at{};std::string text,sub;uint32_t color=0xffffffff;uint16_t icon=0;int weight=1; };                      // weight: 0 quiet, 1, 2 chosen or pointed at
-struct Card { std::string name,text,tag,facts,about;uint16_t icon=0;uint32_t tint=0xffffffff; };
+struct Card { std::string name,text,tag,facts,about;uint16_t icon=0;uint32_t tint=0xffffffff;std::string verb="Take"; };
 struct Shelf { std::string name;uint16_t icon=0;uint32_t tint=0xffffffff;size_t count=0; };
 struct Chip { std::string text;uint16_t icon=0;uint32_t tint=0xffffffff; };
 struct Row { std::string label,value;float part=-1;bool toggle=false,on=false,changed=false; };   // part: 0..1 along its range, below 0 none
 struct Panel { bool open=false;std::string title,sub,help;uint16_t icon=0;uint32_t tint=0xffffffff;std::vector<Row> rows;size_t row=0; };
-struct Catalogue { bool open=false;std::string title="Catalogue";std::vector<Shelf> shelves;size_t shelf=0;std::vector<Card> cards;size_t card=0;std::string search; };
+struct Catalogue { bool open=false;std::string title="Catalogue";std::vector<Shelf> shelves;size_t shelf=0;std::vector<Card> cards;size_t card=0;std::string search,nothing; };   // nothing: said where no card is
+struct Hint { bool on=false,ask=false;std::string key,text,sub;uint32_t color=0xffffffff; };   // one line at the top: what a key does now (finder.h)
 struct Greeting { struct Row { std::string name,text;bool now=false; };bool on=false,waits=false;std::string title,tip;std::vector<Row> rows;std::vector<std::string> here; };   // the title screen's card (cards.h); now: the menu row chosen; waits: for someone
 struct Score { struct Side { std::string name;unsigned points=0;uint32_t color=0xffffffff;bool mine=false; };
     bool on=false,hurry=false,beat=false;std::string job,clock,zone,big,small;std::vector<Side> sides;unsigned to=0,count=0;uint32_t zoneColor=0xffffffff,bigColor=0xffffffff;float part=0; };   // a match (cards.h); big: in the middle, count: its seconds, part: what is left of them
 struct Scene {
-    Greeting greeting;Score score;                          // instead of the editor's
+    bool play=false;Hint hint;Greeting greeting;Score score;                          // instead of the editor's
     std::vector<Ring> rings;std::vector<Line> lines;std::vector<Label> labels;
     std::string title;std::vector<Chip> chips;std::string status;bool ready=false;   // the job, and whether it can be played
     std::string action;bool able=false;                     // what the main button does now, and whether it does

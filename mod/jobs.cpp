@@ -305,8 +305,8 @@ std::optional<Job> parse(const std::string& s,std::string* why){
             if(j.teamMax<j.teamMin)bad("team.max must be at least team.min");}
         if(!v.has("start")&&!j.story)bad("the job needs start");
         if(j.story&&(!v.has("start")||v.get("start").isNull()))j.start.anywhere=true;   // started where the porter is, by the countdown
-        else{const V& t=v.get("start");only(t,"start",{"at","radius","cases","give","countdown"});if(!t.has("at"))bad("start needs at");
-            j.start.at=point(t.get("at"),"start.at");j.start.radius=whole(t,"radius","start",ZoneMin,ZoneMax,10);j.start.cases=whole(t,"cases","start",0,CasesMax,0);
+        else{const V& t=v.get("start");only(t,"start",{"at","region","radius","cases","give","countdown"});if(!t.has("at"))bad("start needs at");
+            j.start.at=point(t.get("at"),"start.at");j.start.region=whole(t,"region","start",0,1000,0);j.start.radius=whole(t,"radius","start",ZoneMin,ZoneMax,10);j.start.cases=whole(t,"cases","start",0,CasesMax,0);
             j.start.countdown=flag(t,"countdown","start",true);
             if(t.has("give")){const V& g=t.get("give");if(!g.isArray()||g.items().size()>GiveMax)bad("start.give lists at most 4 items");
                 for(auto& x:g.items()){only(x,"start.give",{"item","count"});if(!x.has("item"))bad("start.give needs item");
@@ -520,7 +520,7 @@ std::string write(const Job& given,bool rules,bool id){
     for(size_t i=0;i<j.modes.size();++i)o+=std::string(i?",":"")+"\""+ModeNames[size_t(j.modes[i])]+"\"";
     o+="],\"team\":{\"min\":"+u(j.teamMin)+",\"max\":"+u(j.teamMax)+"}";
     if(j.start.anywhere)o+=",\"start\":null";
-    else{o+=",\"start\":{\"at\":"+pt(j.start.at)+",\"radius\":"+u(j.start.radius)+",\"cases\":"+u(j.start.cases)+",\"give\":[";
+    else{o+=",\"start\":{\"at\":"+pt(j.start.at)+(j.start.region?",\"region\":"+u(j.start.region):std::string())+",\"radius\":"+u(j.start.radius)+",\"cases\":"+u(j.start.cases)+",\"give\":[";
         for(size_t i=0;i<j.start.give.size();++i)o+=std::string(i?",":"")+"{\"item\":"+quote(j.start.give[i].item)+",\"count\":"+u(j.start.give[i].count)+"}";
         o+="],\"countdown\":"+b(j.start.countdown)+"}";}
     o+=",\"route\":"+(j.line?"{\"points\":"+quote(j.line->points)+",\"width\":"+u(j.line->width)+",\"must_follow\":"+b(j.line->mustFollow)+",\"grace\":"+u(j.line->grace)+"}":std::string("null"));

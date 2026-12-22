@@ -197,7 +197,8 @@ void catalogue(const Pen& p,const Scene& s){
             while(from<x.facts.size()){size_t to=x.facts.find('|',from);if(to==std::string::npos)to=x.facts.size();const auto w=x.facts.substr(from,to-from);from=to+1;const float fw=p.wide(p.f.text,15,w)+20*k;if(fx+fw>b.x+b.w-24*k){fx=b.x+30*k;fy+=33*k;}
                 if(fy>b.y+b.h-140*k)break;
                 p.box(fx,fy+dy,fw,27*k,fade(rgb(0x1C2732),in),13.5f*k);p.text(p.f.text,15,fx+10*k,fy+3*k+dy,fade(rgb(0xD5E2EA),in),w);fx+=fw+7*k;}}
-        const float by=b.y+b.h-72*k+dy;p.box(b.x+24*k,by,b.w-48*k,48*k,fade(x.tint|0xff000000,in),12*k);p.text(p.f.bold,19,cx,by+10*k,fade(Ink,in),"Take",.5f);}}
+        const float by=b.y+b.h-72*k+dy;p.box(b.x+24*k,by,b.w-48*k,48*k,fade(x.tint|0xff000000,in),12*k);p.text(p.f.bold,19,cx,by+10*k,fade(Ink,in),x.verb,.5f);}
+     else if(!c.nothing.empty()){const auto m=p.measure(p.f.text,18,c.nothing,272);p.text(p.f.text,18,b.x+(b.w-m.x)/2,b.y+60*k+dy,fade(Soft,in),c.nothing,0,272);}}
     if(s.cursor){const float x=s.cx,y=s.cy;const ImVec2 q[]={{x,y},{x,y+24*k},{x+6*k,y+18.5f*k},{x+10.5f*k,y+27*k},{x+14*k,y+25*k},{x+9.8f*k,y+17*k},{x+17*k,y+16.5f*k}};d.AddConcavePolyFilled(q,7,fade(Text,in));d.AddPolyline(q,7,fade(Ink,in),ImDrawFlags_Closed,1.6f*k);}}
 void writing(const Pen& p,const Scene& s){
     static std::string asks,typed;if(!s.asks.empty()){asks=s.asks;typed=s.typed;}
@@ -218,6 +219,13 @@ void greeting(const Pen& p,const Greeting& g){
         p.text(p.f.bold,20,x+pad+4*k,at+2*k,fade(Text,in),r.name);p.text(p.f.text,18,x+pad+4*k,at+30*k,fade(rgb(0xC4D3DD),in),r.text,0,wrap);at+=high[i];}
     if(!here.empty()){p.text(p.f.text,16,x+pad+4*k,at+4*k,fade(mix(Good,Text,.45f),in),"Here too: "+here,0,wrap);at+=hereH;}
     if(!g.tip.empty()){p.d->AddLine({x+pad,at+4*k},{x+W-pad,at+4*k},fade(Hair,in),1);p.text(p.f.text,15,x+pad+4*k,at+12*k,fade(Soft,in),g.tip,0,wrap+16);}}
+void hint(const Pen& p,const Hint& s,bool under){
+    static Hint last;const float in=p.ease("hint",s.on?1.f:0.f,10,0);if(s.on)last=s;if(in<.01f)return;
+    const Hint& h=last;const float k=p.k,tw=std::max(p.wide(p.f.bold,20,h.text),p.wide(p.f.text,16,h.sub)),kw=h.key.empty()?0:std::max(26*k,p.wide(p.f.bold,15,h.key)+14*k)+14*k;
+    const float W=tw+kw+52*k,H=(h.sub.empty()?44:64)*k,x=(p.w-W)/2,y=(under?148:26)*k-(1-in)*18*k,beat=h.ask?.55f+.45f*float(std::sin(p.t*4)):1;
+    p.glass(x,y,W,H,14*k,in);p.edge(x,y,W,H,fade(h.color,in*(h.ask?beat:.45f)),14*k,(h.ask?2.f:1.2f)*k);
+    if(kw>0)p.cap(h.key,x+24*k,y+(H-26*k)/2,in);
+    p.text(p.f.bold,20,x+24*k+kw,y+(h.sub.empty()?8:7)*k,fade(Text,in),h.text);p.text(p.f.text,16,x+24*k+kw,y+34*k,fade(rgb(0xC4D3DD),in),h.sub);}
 void score(const Pen& p,const Score& s){
     const float k=p.k,H=62*k,cell=236*k,mid=s.clock.empty()&&!s.to?0:128*k,gap=8*k,y=26*k;const size_t n=s.sides.size();
     // His own side to the left of the clock, the others to the right.
@@ -250,7 +258,8 @@ void draw(const Scene& s,const Camera& c,float w,float h,const Fonts& f,double s
     static double last=0;const float dt=float(std::clamp(seconds-last,0.,.1));last=seconds;
     Pen p{ImGui::GetBackgroundDrawList(),f,scale(h),w,h,seconds,dt};World world{p,c};
     if(s.greeting.on){greeting(p,s.greeting);return;}
-    if(s.score.on){score(p,s.score);return;}
+    if(s.score.on)score(p,s.score);
+    if(s.play){if(s.catalogue.open)catalogue(p,s);else hint(p,s.hint,s.score.on);return;}   // not the editor
     for(auto& l:s.lines)world.path(l);
     for(auto& r:s.rings)world.ring(r);
     world.labels(s.labels);

@@ -65,7 +65,7 @@ struct Author { std::string key,name; };
 struct Fork { std::string id;unsigned version=0;Author author; };
 struct Give { std::string item;unsigned count=1; };
 // anywhere: a story job's start ("start": null): no place, started by the countdown wherever the porter is.
-struct Start { Point at;unsigned radius=10,cases=0;std::vector<Give> give;bool countdown=true,anywhere=false; };
+struct Start { Point at;unsigned region=0,radius=10,cases=0;std::vector<Give> give;bool countdown=true,anywhere=false; };
 struct Line { std::string points;std::vector<Point> decoded;unsigned width=10;bool mustFollow=true;unsigned grace=5; };   // "route"
 struct Checkpoint { std::string id;Point at;unsigned radius=10;std::string name; };
 // A patrol route drawn in Strandbox (format 3): a spawn's `move.route` names it.

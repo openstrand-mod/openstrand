@@ -248,10 +248,20 @@ Value Jobs::listingLocked(const Policy& p,const std::string& query,bool geometry
     auto out=Value::object(),list=Value::array();out.set("format",1);out.set("policy",policyView(p));
     for(const auto* e:sorted){const auto& v=e->versions.back();const auto& d=v.doc.value;auto row=Value::object();
         row.set("id",e->id);row.set("version",d.get("version"));row.set("digest",v.doc.digest);row.set("name",d.get("name"));row.set("text",d.get("text"));row.set("author",e->name);row.set("modes",d.get("modes"));row.set("team",d.get("team"));row.set("tier",v.doc.tier);row.set("rules_text",v.doc.rules);row.set("traps",v.doc.traps);row.set("saves",v.doc.saves);row.set("length_m",v.doc.length);row.set("runs",e->runs);row.set("likes",int64_t(e->likes.size()));row.set("published",v.when);
+        {const auto& start=d.get("start");if(start.isObject()){row.set("at",start.get("at"));if(start.has("region"))row.set("region",start.get("region"));}}
         {const auto b=board(p,e->id,v.doc.digest,3);row.set("best",b.get("board"));if(b.has("ladder"))row.set("ladder",b.get("ladder"));}
         if(geometry){row.set("start",d.get("start"));row.set("finish",d.get("finish"));row.set("route",d.get("route"));row.set("checkpoints",d.get("checkpoints"));row.set("areas",d.get("areas"));}
         list.push(row);}
-    out.set("jobs",list);return out;
+    out.set("jobs",list);
+    if(p.openPlay=="on"){auto asking=Value::array();const int64_t now=int64_t(std::time(nullptr));
+        for(const auto& [id,a]:asks_){if(now-a.at>AskSeconds)continue;auto row=Value::object();row.set("player",std::to_string(id));row.set("name",a.name);row.set("digest",int64_t(a.digest));row.set("mode",a.mode==3?"hostile":a.mode==2?"race":"coop");row.set("ago",std::max<int64_t>(0,now-a.at));asking.push(row);}
+        out.set("asking",asking);}
+    return out;
+}
+void Jobs::ask(uint64_t relayId,const std::string& name,uint32_t digest,uint8_t mode,int64_t now){
+    std::lock_guard<std::mutex> g(lock_);
+    for(auto i=asks_.begin();i!=asks_.end();)i=now-i->second.at>AskSeconds?asks_.erase(i):std::next(i);
+    if(asks_.size()<AsksMax||asks_.count(relayId))asks_[relayId]={name.empty()?std::string("A player"):name,digest,mode,now};
 }
 Value Jobs::listing(const Policy& p,const std::string& q,bool geometry) const {std::lock_guard<std::mutex> g(lock_);return listingLocked(p,q,geometry);}
 void Jobs::prune(int64_t now){

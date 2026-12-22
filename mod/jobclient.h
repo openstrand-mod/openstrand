@@ -27,7 +27,11 @@ struct Policy { std::string jobs="everyone";jobs::Tier actions=jobs::Tier::Boss;
 std::optional<Policy> policyOf(const std::string& body);
 // The facts the gates use, with the server's policy over the config's when the server said it.
 void apply(const std::optional<Policy>&,jobaction::Facts&);
-struct Listed { std::string id,name,digest,tier;unsigned version=0;int64_t runs=0,likes=0;std::vector<std::string> modes,traps; };
+struct Listed { std::string id,name,digest,tier;unsigned version=0;int64_t runs=0,likes=0;std::vector<std::string> modes,traps;
+    // For the job finder (finder.h): match: played for points, with its ladder's first; best: the board's fastest. place: it has a start.
+    std::string text,author,best;bool match=false,place=false;unsigned teamMin=1,teamMax=8,region=0;double lengthM=0;int64_t published=0;jobs::Point at{}; };
+struct Asking { uint64_t player=0;std::string name,mode;uint32_t digest=0;int64_t ago=0; };   // who wants to play what (the rule open_play)
+std::vector<Asking> askingOf(const std::string& body);
 std::vector<Listed> listOf(const std::string& body);
 struct Got { std::string job,digest,paste; };             // job: the canonical document as JSON text
 std::optional<Got> jobOf(const std::string& body,std::string* why=nullptr);

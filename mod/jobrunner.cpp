@@ -93,7 +93,7 @@ bool Glue::load(const std::string& text,const std::string& mode,const jobaction:
 #ifndef MUTANT_JOB_RUN_SERIAL
     ++serial_;
 #endif
-    runner_=std::make_unique<jobs::Runner>(*j,self_,m);gate_=jobaction::Gate();marks_.clear();joiners_.clear();joined_.clear();countdown_=route::Countdown();
+    runner_=std::make_unique<jobs::Runner>(*j,self_,m);gate_=jobaction::Gate();marks_.clear();joiners_.clear();coming_.clear();joined_.clear();countdown_=route::Countdown();
     posted_.clear();refused_.clear();notMade_.clear();left_=false;askedAt_=0;sideSaid_={99,0,0};lastState_=jobs::State::Loaded;own_.clear();verdict_.clear();
     bossOwn_=bossTotal_=0;bossKnown_=bossPrimed_=false;
 #ifndef MUTANT_HOSTILE_SCORE_RESET
@@ -157,7 +157,8 @@ void Glue::signal(const SignalIn& n,uint64_t now){
         const std::string who=n.source==self_?std::string("You"):(n.name.empty()?"player "+std::to_string(n.source):n.name);
         if(countdown_.armed()||!runner_->hold(now+CountdownMs,jobs::Runner::teamId(n.source,digest32_))){log_.push_back("JOB start together from "+clean(who)+" ignored\n");return;}
         countdown_.arm(now+CountdownMs,who);askedAt_=0;starter_=n.source;log_.push_back("JOB start together from "+clean(who)+": convoy "+std::to_string(runner_->team())+"\n");return;}
-    case bc::SignalKind::JobJoin:joiners_[n.source]=now;if(bc::jobTeam(n.target))joined_[n.source]=bc::jobTeam(n.target);return;
+    case bc::SignalKind::JobJoin:if(bc::jobArg(n.target)==stateCode(jobs::State::Loaded)){coming_[n.source]=now;return;}   // on his way: not at the start yet
+        coming_.erase(n.source);joiners_[n.source]=now;if(bc::jobTeam(n.target))joined_[n.source]=bc::jobTeam(n.target);return;
     case bc::SignalKind::JobEvent:case bc::SignalKind::JobLeave:{
         if(bc::jobTeam(n.target)!=runner_->team()||!runner_->team())return;
 #ifndef MUTANT_JOB_MEMBERS_ONLY
@@ -433,7 +434,7 @@ void Glue::tick(const jobs::Sample& s,const jobaction::Facts& f,uint64_t now){
 #endif
      traps_=keep;}
     // At the start: JobJoin every 2 s (the others count who is there).
-    if((st==jobs::State::Ready||st==jobs::State::Held)&&now>=joinAt_+jobs::JoinEveryMs){joinAt_=now;
+    if((st==jobs::State::Ready||st==jobs::State::Held||(st==jobs::State::Loaded&&!dry_))&&now>=joinAt_+(st==jobs::State::Loaded?uint64_t(10000):jobs::JoinEveryMs)){joinAt_=now;
         queue({bc::SignalKind::JobJoin,digest32_,bc::jobTarget(st==jobs::State::Held?runner_->team():0,uint8_t(runner_->mode()),stateCode(st),0)});}
     // The end: JobLeave for the convoy (abandoned 1, failed out 2, finished 3).
     if(!left_&&runner_->team()&&(st==jobs::State::Finished||st==jobs::State::Failed||st==jobs::State::Abandoned)&&

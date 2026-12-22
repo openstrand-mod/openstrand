@@ -149,6 +149,10 @@ struct RelayConfig {
     std::function<std::vector<RelayLink>()> regionLinks;
     double enterMetres=150,leaveMetres=200;  // 1..65535, leave >= enter
     uint32_t timeoutMs=10000;
+    // Set and true: a player who wants to play a job (a JobJoin that names no convoy yet) is told to everyone on the server, not only to
+    // those near him, once every AskEveryMs (the rule open_play: players are spread over the whole map).
+    std::function<void(uint64_t id,const std::string& name,uint32_t digest,uint8_t mode)> asked;   // told each such wish (the job list names who is looking for players)
+    std::function<bool()> askEveryone;static constexpr uint64_t AskEveryMs=10000;
     size_t maxPlayers=RelayPlayersMax;       // 1..RelayPlayersMax
     uint32_t seed=1;                         // roster stream numbers start here: random in the server, fixed in tests
     double fullMetres=30;                    // every update of a player this near (0..65535)
@@ -339,6 +343,7 @@ private:
         std::deque<uint64_t> jobs;   // when his job signals were taken (the last minute; their own rate)
         // The convoy he is a member of: the convoy and job his last JobJoin naming one (at the countdown) named, and the
         // group (the id of its first member near him) whose events reach him and his reach them; 0 none, JobLeave ends it.
+        uint64_t askedAt=0;               // when his wish to play a job was last told to everyone (RelayConfig::askEveryone)
         uint32_t jobTeam=0,jobDigest=0;uint64_t jobGroup=0;
         uint8_t jobMode=0;                // that convoy's mode as his JobJoin said it (3: a hostile race; 0: unknown)
         std::deque<uint64_t> hostile;     // when his hostile mode signals were taken (the last minute; their own rate)

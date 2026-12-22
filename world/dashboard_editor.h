@@ -164,7 +164,7 @@ function parseValue(v){
  if(has(v,'team')){const t=v.team;only(t,'team',['min','max']);j.teamMin=wholeKey(t,'min','team',1,L.TeamMax,1);j.teamMax=wholeKey(t,'max','team',1,L.TeamMax,8);
   if(j.teamMax<j.teamMin)bad('team.max must be at least team.min');}
  if(!has(v,'start'))bad('the job needs start');
- {const t=v.start;only(t,'start',['at','radius','cases','give','countdown']);if(!has(t,'at'))bad('start needs at');
+ {const t=v.start;only(t,'start',['at','region','radius','cases','give','countdown']);j.start.region=wholeKey(t,'region','start',0,1000,0);if(!has(t,'at'))bad('start needs at');
   j.start.at=point(t.at,'start.at');j.start.radius=wholeKey(t,'radius','start',L.ZoneMin,L.ZoneMax,10);j.start.cases=wholeKey(t,'cases','start',0,L.CasesMax,0);
   j.start.countdown=flag(t,'countdown','start',true);
   if(has(t,'give')){const g=t.give;if(!Array.isArray(g)||g.length>L.GiveMax)bad('start.give lists at most 4 items');
@@ -346,7 +346,7 @@ function write(given,rules,id){const j=clone(given);j.objects=j.objects||[];adop
   o+=',"forked_from":'+(j.forkedFrom?'{"id":'+q(j.forkedFrom.id)+',"version":'+j.forkedFrom.version+',"author":'+authorJson(j.forkedFrom.author)+'}':'null');
   o+=',"name":'+q(j.name)+',"text":'+q(j.text);}
  o+=',"kind":"player","content":null,"modes":['+j.modes.map(q).join(',')+'],"team":{"min":'+j.teamMin+',"max":'+j.teamMax+'}';
- o+=',"start":{"at":'+pt(j.start.at)+',"radius":'+j.start.radius+',"cases":'+j.start.cases+',"give":['
+ o+=',"start":{"at":'+pt(j.start.at)+(j.start.region?',"region":'+j.start.region:'')+',"radius":'+j.start.radius+',"cases":'+j.start.cases+',"give":['
   +j.start.give.map(g=>'{"item":'+q(g.item)+',"count":'+g.count+'}').join(',')+'],"countdown":'+j.start.countdown+'}';
  o+=',"route":'+(j.route?'{"points":'+q(j.route.points)+',"width":'+j.route.width+',"must_follow":'+j.route.mustFollow+',"grace":'+j.route.grace+'}':'null');
  o+=',"paths":['+j.paths.map(x=>'{"id":'+q(x.id)+',"points":'+q(x.points)+',"mode":"'+x.mode+'"}').join(',')+']';

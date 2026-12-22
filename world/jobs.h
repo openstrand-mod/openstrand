@@ -59,6 +59,10 @@ public:
     bool hostileAllowed(uint32_t digest,bool battery,bool friends) const;
     // Only the authenticated local relay's samples, keyed by account-derived relay id. Never a name or client id.
     void spot(uint64_t relayId,const std::array<double,3>& presenceAt,int64_t serverMs);
+    // Who wants to play which job now (the relay's JobJoin without a convoy, under the rule open_play), told in the list for AskSeconds.
+    // In memory only. mode: 1 convoy, 2 race, 3 hostile, as the relay's.
+    static constexpr int64_t AskSeconds=60;static constexpr size_t AsksMax=64;
+    void ask(uint64_t relayId,const std::string& name,uint32_t digest,uint8_t mode,int64_t now);
     json::Value listing(const Policy&,const std::string& query="",bool geometry=false) const;
     json::Value snapshot(uint64_t* generation=nullptr) const;   // and the count of changes it holds
     // Lenient below the top level: a damaged entry, run, board row or publish time is skipped (and counted in the answer)
@@ -80,6 +84,7 @@ private:
     uint64_t nextJob_=1,nextRun_=1;Dirty dirty_;
     Entry& entry(const std::string&);const Version& version(const Entry&,int64_t) const;
     json::Value board(const Policy&,const std::string& job,const std::string& digest,size_t shown=10) const;
+    struct Ask {std::string name;uint32_t digest=0;uint8_t mode=0;int64_t at=0;};std::map<uint64_t,Ask> asks_;
     json::Value listingLocked(const Policy&,const std::string&,bool) const;
     json::Value runView(const Run&,bool privateData=false) const;
     void prune(int64_t now);

@@ -1,0 +1,92 @@
+// Something to play in the game (finder.h): the server's jobs and who wants to play them, read in the background; the play key; the
+// way to a job's start and back. The picture is mod_runtime_cards.cpp's.
+#include "runtime.h"
+namespace mod_runtime {
+#ifndef _WIN32
+#pragma GCC visibility push(hidden)
+#endif
+mod::finder::Run Runtime::finderRun(uint64_t now) const {
+    mod::finder::Run r;const auto* run=jobGlue?jobGlue->runner():nullptr;if(!run)return r;
+    using S=mod::jobs::State;using Is=mod::finder::Run::Is;const auto st=run->state();const auto& j=run->job();r.name=j.name;r.min=run->mode()==mod::jobs::Mode::Coop?j.teamMin:1;
+    r.is=st==S::Loaded?Is::Loaded:st==S::Ready?Is::Ready:st==S::Held?Is::Starting:st==S::Running||st==S::Suspended?Is::Running:Is::Over;
+    const auto& at=cache.local.position;r.metres=j.start.anywhere?0:mod::route::ground(mod::jobs::Point{at[0],at[1],at[2]},j.start.at);
+    r.reachable=!j.start.region||!gameArea||j.start.region==gameArea;r.here=jobGlue->here(now);r.coming=jobGlue->coming(now);
+    if(cache.local.flags&(ds::Vehicle|ds::Passenger))r.why="Get off your vehicle first.";
+    else if(cache.local.flags&(ds::Down|ds::Caught))r.why="Not while you are down.";
+    else if(inEvent)r.why="Not right now.";
+    return r;}
+void Runtime::finderDo(const mod::finder::Act& a,uint64_t now){
+    if(!a.say.empty())finder->say(a.say,now);
+    if(a.refresh)finderListAt=0;
+    if(!a.line.empty()){note(("FINDER "+a.line+"\n").c_str());commandInbox.post("puppet.job",mod::commands::line(a.line,mod::runStamp()),now);}
+    if(a.go)finderGo(now);
+    if(a.back&&finderFrom){finderMove={*finderFrom,now,now+12000,0,true};finderFrom.reset();finder->movedFrom(false);note("FINDER back to where he was\n");}}
+void Runtime::finderGo(uint64_t now){
+    const auto* run=jobGlue?jobGlue->runner():nullptr;if(!run)return;
+    const auto r=finderRun(now);if(!r.reachable||!r.why.empty()){finder->say(r.reachable?r.why:"That job is on another part of the map. Travel there first.",now);return;}
+    const auto& at=cache.local.position;if(!finderFrom)finderFrom={at[0],at[2],at[1]};finder->movedFrom(true);
+    // Not all on one spot; game axes (z up).
+    const auto& s=run->job().start;const double a=double(config.playerId%16)*0.392699,off=std::min(3.0,s.radius*.5);
+    finderMove={{s.at.x+off*std::cos(a),s.at.z+off*std::sin(a),s.at.y},now,now+12000,0,true};
+    note(("FINDER to the start of "+run->job().name+", "+std::to_string(int(r.metres))+" m\n").c_str());}
+// Far away the ground is not there yet: he is held at the place until it is under him, then set on it.
+void Runtime::tickFinderMove(uint64_t now){
+    if(!finderMove.on||now<finderMove.at)return;
+    if(!inWorldNow()){if(now>finderMove.until)finderMove.on=false;return;}
+    finderMove.at=now+200;const auto& to=finderMove.to;
+    const auto g=groundUnder(to[0],to[1],to[2]);const bool ground=g.found&&std::fabs(g.z-to[2])<6;
+    mod::puppet::Transform t;t.position=to;t.rotation={1,0,0,0,1,0,0,0,1};t.position[2]=(ground?double(g.z):to[2])+(ground?0.3:1.0);
+    const auto& at=cache.local.position;const bool there=std::hypot(at[0]-to[0],at[2]-to[1])<4;
+    if(ground&&there&&now>=finderMove.from+1500){
+        if(++finderMove.stood==1)movePorter(t,true);
+        else if(finderMove.stood>=5){finderMove.on=false;note("FINDER he stands there\n");}
+        return;}
+    if(now>finderMove.until){finderMove.on=false;movePorter(t,ground);note(ground?"FINDER he was set down there\n":"FINDER no ground was found under the place\n");return;}
+    if(!movePorter(t,false))noteLimited("finder-move",5000,"FINDER he could not be moved\n");}
+void Runtime::finderSignals(const std::vector<ds::broadcast::SignalNews>& in,uint64_t now){
+    if(!finder)return;
+    for(auto& n:in)if(n.kind==ds::broadcast::SignalKind::JobJoin&&!ds::broadcast::jobTeam(n.target)&&finder->heard(n.source,n.serial,now))finderListAt=0;}
+std::string Runtime::finderCommand(const std::vector<std::string>& w,uint64_t now){
+    if(!finder)return "the job finder is off here";
+    using K=mod::finder::Key;static const std::map<std::string,K> keys={{"up",K::Up},{"down",K::Down},{"left",K::Left},{"right",K::Right},{"enter",K::Enter},{"back",K::Back},{"pgup",K::PageUp},{"pgdn",K::PageDown},{"erase",K::Erase}};
+    if(w[1]=="press"&&w.size()==3)finderDo(finder->press(finderRun(now),now),now);
+    else if(w[1]=="key"&&w.size()==4&&keys.count(w[2]))finderDo(finder->key(keys.at(w[2]),finderRun(now),now),now);
+    else if(w[1]=="type"&&w.size()==4)for(char c:w[2])finder->type(char32_t(static_cast<unsigned char>(c)));
+    else if(w[1]!="state")return "find press, key KEY, type WORD or state";
+    const auto c=finder->catalogue(finderRun(now),gameArea,now);const auto h=finder->hint(finderRun(now),now);
+    note(("FINDER state "+std::string(finder->shown()?"open":"closed")+", "+std::to_string(finder->known())+" jobs, shelf "+(c.shelf<c.shelves.size()?c.shelves[c.shelf].name:std::string())+", "+std::to_string(c.cards.size())+" cards"
+          +(c.cards.empty()?std::string():", on "+c.cards[c.card].name+" ("+c.cards[c.card].verb+")")+(h.on?"; "+h.key+": "+h.text+(h.sub.empty()?"":" - "+h.sub):std::string())+"\n").c_str());
+    return {};}
+void Runtime::tickFinder(uint64_t now){
+    if(!config.jobFinder||!jobGlue)return;
+    if(!finder){finder=std::make_unique<mod::finder::Finder>(config.playerId,keyName(config.playKey));if(!config.jobOpen.empty())finder->show(config.jobOpen);
+        note(("FINDER on: "+keyName(config.playKey)+(config.jobOpen.empty()?std::string():", opens on "+config.jobOpen)+"\n").c_str());}
+    tickFinderMove(now);
+    const bool world=inWorldNow()&&!pauseOnlyNow;
+    if(world)finder->hello(now);
+    if(jobWorker&&world&&now>=finderListAt){finderListAt=now+(finder->shown()?10000:45000);jobWorker->post({"finder","GET",std::string(api::Jobs)+"?sort=new",""});}
+    const bool other=(debugPanel&&debugPanel->isOpen())||(editor&&editor->shown())||flyEditing||(jobBoard&&jobBoard->shown())||(chatBox&&chatBox->typing())||(helpPage&&helpPage->shown())||(roster&&roster->shown())||statusOpen||spectating();
+    if(finder->shown()&&(!world||other||inEvent))finder->close();
+    const auto run=finderRun(now);
+    if(finderEdge.pressed(modKey(config.playKey),now)&&world&&!other&&!inEvent)finderDo(finder->press(run,now),now);
+    if(finder->takeGoWhenLoaded())finderGoUntil=now+20000;
+    if(finderGoUntil){using Is=mod::finder::Run::Is;if(now>finderGoUntil||run.is==Is::Ready)finderGoUntil=0;else if(run.is==Is::Loaded&&world){finderGoUntil=0;if(run.metres>mod::finder::GoMetres)finderGo(now);}}
+    // Its keys, as the job board takes them: the game does not hear them while it is open.
+    const bool shown=finder->shown();
+    if(shown&&!finderKeysTaken)finderKeysTaken=boardKeys.take();
+    using K=mod::finder::Key;
+    if(finderKeysTaken)for(auto& p:boardKeys.presses()){
+        using P=mod::chat::Press;std::optional<K> k;
+        switch(p.kind){case P::Up:k=K::Up;break;case P::Down:k=K::Down;break;case P::Left:k=K::Left;break;case P::Right:k=K::Right;break;case P::PageUp:k=K::PageUp;break;case P::PageDown:k=K::PageDown;break;
+            case P::Enter:k=K::Enter;break;case P::Escape:k=K::Back;break;case P::Back:k=K::Erase;break;case P::Char:finder->type(char32_t(p.ch));break;}
+        if(k&&finder->shown())finderDo(finder->key(*k,run,now),now);}
+    {uint16_t pad=mod::debugmenu::nativePad();
+     if(padShared.enabled.load(std::memory_order_acquire)){std::lock_guard<std::mutex> l(padShared.lock);mod::pad::Gamepad g;if(padShared.player.sample(mod::nowMs(),g))pad|=g.buttons;}
+     using N=mod::debugmenu::Nav;
+     if(shown&&!mod::debugmenu::padChord(finderPad,pad))for(auto n:mod::debugmenu::padKeys(finderPad,pad)){
+         const K k=n==N::Up?K::Up:n==N::Down?K::Down:n==N::Left?K::Left:n==N::Right?K::Right:n==N::Enter?K::Enter:n==N::Back?K::Back:n==N::PageUp?K::PageUp:K::PageDown;
+         if(finder->shown())finderDo(finder->key(k,run,now),now);}
+     finderPad=pad;}
+    if(!finder->shown()&&finderKeysTaken){finderKeysTaken=false;if(!(chatBox&&chatBox->typing()))boardKeys.give();}
+}
+}

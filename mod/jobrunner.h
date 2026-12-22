@@ -194,6 +194,9 @@ public:
     bool hostileRun() const {return runner_&&runner_->mode()==jobs::Mode::Hostile&&(runner_->state()==jobs::State::Running||runner_->state()==jobs::State::Suspended||runner_->state()==jobs::State::Held);}
     // A race's place: 1 + the runners ahead, of the field (0, 0: not a race started together, or nobody else in it).
     std::pair<unsigned,unsigned> place() const;
+    // Of the job loaded: how many others stand at its start, and how many are on their way (said within the last half minute).
+    unsigned here(uint64_t now) const {unsigned n=0;for(auto& x:joiners_)n+=now<x.second+jobs::JoinFreshMs;return n;}
+    unsigned coming(uint64_t now) const {unsigned n=0;for(auto& x:coming_)n+=now<x.second+30000;return n;}
     // How a points match stands: who a row of Runner::scores is, and what is said at the end.
     std::string nameOf(const jobs::Runner::Score&) const;
     std::string outcome() const;
@@ -237,7 +240,7 @@ private:
     bool makesHere(const jobs::Dispatch&,double away,std::string& why) const;
     void trapSync(const jobs::TrapSync&);   // a convoy trap's shared life or give-back here (trapsync)
     std::vector<Post> posts_;std::deque<SignalOut> out_;std::vector<std::string> lines_,log_,posted_,refused_;
-    jobaction::Gate gate_;std::vector<Mark> marks_;std::map<uint64_t,uint64_t> joiners_;std::map<uint64_t,std::string> names_;
+    jobaction::Gate gate_;std::vector<Mark> marks_;std::map<uint64_t,uint64_t> joiners_,coming_;std::map<uint64_t,std::string> names_;
     std::map<uint64_t,uint32_t> joined_;   // the convoy each player's last JobJoin at the countdown named: only its members' events count
     route::Countdown countdown_;uint64_t joinAt_=0,askedAt_=0,eventsIn_=0,eventsOut_=0,dropped_=0;bool left_=false;
     std::vector<std::pair<jobs::TeamEvent,uint64_t>> own_;std::string verdict_;
