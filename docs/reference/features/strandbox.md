@@ -47,12 +47,19 @@ whether it can be played (top left), what is at hand (the bar at the bottom) and
 | Turn, copy, delete | LB RB, Y, X | Z X, C, right mouse |
 | An area or a checkpoint chosen, an enemy pointed at: it comes when someone gets there | Y | C |
 | Its name, an area's message, the job's name | | N |
+| Choose one more, or leave it out | | Ctrl and left mouse |
+| Choose everything within 20 m, again: 40, 80, 160 m | | V |
+| Join what is chosen, so it moves as one; or take it apart | | J |
+| Keep what is chosen as a thing of your own | | K |
 | Undo, redo | L3 | Backspace or Ctrl+Z, Ctrl+Y |
 | Play it, and come back to the same view | Start | Enter |
 | One step back: the choice, the rules, then to Sam | B | Esc (F6: to Sam at once) |
 
-- An empty draft opens the catalogue on **Begin with**: a delivery, a race, a capture match, an ambush or a boss fight, placed whole
+- An empty draft opens the catalogue on **Begin with**: a delivery, a race, a team battle, a capture match, an ambush, a last stand, a heist, a way through BTs or a boss fight, placed whole
   around the point you look at, each part on its own ground, as one step of undo.
+- <a id="your-own-things"></a>**Your own things:** choose a camp, a gate or a whole arena, press **K** and give it a name. It is on the shelf **My things** from then on, in
+  every job, and is put down whole, each part on its own ground. **Delete** on its card removes it. The files are `jobs/kits/*.json`
+  (`mod/kits.h`). The start, the finish and patrol routes are the job's and are not kept in one.
 - **Compete:** a capture zone gives a point a second to whoever holds it alone; checkpoints give 10, beaten enemies 25, a boss 100.
   The rules set the points to win, the time, two to four teams, and race or hostile race.
 - Only settings that work on the thing are listed (`flyedit-test` turns every one of them both ways).
