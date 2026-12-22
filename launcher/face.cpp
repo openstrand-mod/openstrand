@@ -176,7 +176,7 @@ void node(const Pen& p,const Node& n,float ox,float oy,float right){
     case Is::Label:p.text(p.f.text,Body,x,y,toneOf(n.tone,rgb(0xDCE7EE)),n.text,0,w);break;
     case Is::Caption:p.text(p.f.text,Small,x,y,toneOf(n.tone,Soft),n.text,0,w);break;
     case Is::Back:{const auto i=hit(p,"b",n.id,x-6*p.k,y-4*p.k,96*p.k,32*p.k);p.icon(0xE72B,x+9*p.k-i.glow*3*p.k,y+12*p.k,15,mix(Ice,Text,i.glow*.6f));p.text(p.f.text,Body,x+26*p.k,y+1*p.k,mix(Ice,Text,i.glow*.6f),"Back");ring(p,i,x-6*p.k,y-4*p.k,96*p.k,32*p.k,8);if(i.clicked)click();break;}
-    case Is::Button:case Is::Primary:case Is::Danger:if(button(p,n.id,x,y,n.is==Is::Primary?std::min(w,400*p.k):w,h,n.text,n.is,n.enabled,n.help))click();break;
+    case Is::Button:case Is::Primary:case Is::Danger:if(button(p,n.id,x,y,n.is==Is::Primary&&w>600*p.k?400*p.k:w,h,n.text,n.is,n.enabled,n.help))click();break;
     case Is::Tile:case Is::Card:card(p,n,x,y,w,h);break;
     case Is::Check:case Is::Radio:check(p,n,x,y,w,h);break;
     case Is::Field:case Is::Text:field(p,n,x,y,w,h);break;
