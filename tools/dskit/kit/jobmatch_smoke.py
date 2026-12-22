@@ -98,12 +98,13 @@ def crate(name, m):
 
 
 def fetch(name, m):
-    where = crate(name, m)
-    if not where: return False
+    if not until(lambda: crate(name, m), 15): return False
+    time.sleep(4); where = crate(name, m); report.setdefault('crates', {})[name] = where
     had = len(re.findall(r'^JOBCARGO \d of 2 there, [12] carried', log(0)[m[0]:], re.M))
     # The teleport stands him up: E held at once; on the next sides after C twice, for a Sam who sat down again.
     for k, (dx, dy, h) in enumerate(((-.9, 0, 0), (.9, 0, 180), (0, -.9, 90), (0, .9, 270)) * 2):
         ds(0, 'cmd', 'puppet.ride', 'place', f'{where[0] + dx:g}', f'{where[1] + dy:g}', f'{where[2] + .1:g}', str(h)); time.sleep(3)
+        if not k: live.pictures('at-' + name)
         live.pad_done(0, ['key E 1500', 'wait 3500'] if k % 2 == 0 else ['tap C', 'wait 1500', 'tap C', 'wait 3500', 'key E 1000', 'wait 3500'])
         if until(lambda: len(re.findall(r'^JOBCARGO \d of 2 there, [12] carried', log(0)[m[0]:], re.M)) > had, 4, 1): return True
     return False

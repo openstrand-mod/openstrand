@@ -493,7 +493,9 @@ bool flycamAllowed(Runtime& r){return r.inWorldNow()&&!(r.cache.local.flags&(ds:
         for(auto i:step.remove){cargoDelete(i);note(("JOBCARGO record "+std::to_string(i)+" taken away\n").c_str());}
         for(auto& w:step.make){mod::puppet::Transform t;t.position=w.at;t.position[2]+=0.3;t.rotation={1,0,0,0,1,0,0,0,1};cargoCreate(w.hash,t);
             note(("JOBCARGO "+w.id+" asked for\n").c_str());}
-        for(auto& f:step.found){char b[160];std::snprintf(b,sizeof b,"JOBCARGO %s lies at %.2f %.2f %.2f\n",f.id.c_str(),f.at[0],f.at[1],f.at[2]);note(b);}
+        // Where each lies: when it comes, and again when it has come to rest somewhere else.
+        for(auto& f:step.pieces)if(f.there&&!f.carried){auto& l=jobCargoLies[f.id];const double moved=std::hypot(f.at[0]-l.said[0],f.at[1]-l.said[1],f.at[2]-l.said[2]),still=std::hypot(f.at[0]-l.last[0],f.at[1]-l.last[1],f.at[2]-l.last[2]);l.last=f.at;
+            if(moved>0.3&&still<0.05){l.said=f.at;char b[160];std::snprintf(b,sizeof b,"JOBCARGO %s lies at %.2f %.2f %.2f\n",f.id.c_str(),f.at[0],f.at[1],f.at[2]);note(b);}}
         for(auto& id:step.lost)note(("JOBCARGO "+id+" is lost\n").c_str());
         if(!job)return;
         // In a convoy only what someone carries counts: a set-down piece would be counted by everyone who sees it.

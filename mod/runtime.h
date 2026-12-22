@@ -1562,7 +1562,7 @@ struct Runtime final {
     // A job's structures in this game (stageset.h): the draft's while it is edited, else the loaded job's.
     mod::stageset::Set stageSet;uint64_t stageAt=0,stagePorter=0;std::vector<mod::stageset::Want> stageWants;bool stageNoted=false;void tickStageSet(uint64_t now);
     // A run's own cargo (cargoset.h), and where its pieces are for the runner.
-    mod::cargoset::Set jobCargoSet;uint64_t jobCargoAt=0,jobCargoRun=0;bool jobCargoNoted=false;std::string jobCargoLine;std::optional<std::vector<mod::jobs::Sample::Piece>> jobCargo;void tickJobCargo(uint64_t now);
+    mod::cargoset::Set jobCargoSet;struct JobCargoLies {std::array<double,3> said{},last{};};std::map<std::string,JobCargoLies> jobCargoLies;uint64_t jobCargoAt=0,jobCargoRun=0;bool jobCargoNoted=false;std::string jobCargoLine;std::optional<std::vector<mod::jobs::Sample::Piece>> jobCargo;void tickJobCargo(uint64_t now);
     // A draft's or a run's weather (skykinds.h).
     std::optional<mod::weather::Api> jobWeather;std::string jobSkyKey;uint64_t jobSkyAt=0,jobSkyRenewed=0,jobSkyPorter=0;bool jobSkyNoted=false;void tickJobSky(uint64_t now);
     struct JobVehicle {std::string id;uint64_t at=0,run=0;bool there=false;};std::map<std::string,JobVehicle> jobVehicles;uint64_t jobVehicleAt=0,jobVehiclePorter=0,jobVehicleSerial=0;bool jobVehicleNoted=false;void tickJobVehicles(uint64_t now);

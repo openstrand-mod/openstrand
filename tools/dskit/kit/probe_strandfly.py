@@ -96,10 +96,10 @@ def cargo(p):
     crate, _ = p.pad('Back: the cargo shelf; a crate placed', 'key W 1500', 'press BACK 120', 'wait 400', 'press BACK 120', 'wait 400', 'press A 150', 'wait 800', expect=r'^STRANDBOX put resins_small', capture=CARGO, stop=True)
     p.shot('cargo-air')
     p.pad('B: back to Sam', 'press B 150', 'wait 3000', capture=CARGO)
-    offset = p.mark(); _, text = job('the dry run: the crate comes', 'dry', expect=r'^JOBCARGO 1 of 1 there', secs=30)
+    offset = p.mark(); job('the dry run: the crate comes', 'dry', expect=r'^JOBCARGO 1 of 1 there', secs=30)
     p.observe('under way', 15, CARGO, until=r'^JOB state held -> running', offset=offset)
     import re
-    m = re.search(r'^JOBCARGO o1 lies at (\S+) (\S+) (\S+)', text, re.M); x, y, z = m.groups() if m else ('0', '0', '0')
+    p.sleep(3); m = re.findall(r'^JOBCARGO o1 lies at (\S+) (\S+) (\S+)', p.log()[offset:], re.M); x, y, z = m[-1] if m else ('0', '0', '0')
     for k, (dx, dy, h) in enumerate(((-.9, 0, 0), (.9, 0, 180), (0, -.9, 90), (0, .9, 270))):   # the hand-over run's four sides
         p.ride('place', str(float(x) + dx), str(float(y) + dy), str(float(z) + .1), str(h)); p.sleep(3)
         p.command('where Sam is', 'puppet.flycam', ['status'], r'^FLYCAM status', capture=FLY); p.shot('cargo-crate%d' % k)
@@ -216,6 +216,19 @@ def match(p):
     offset = p.mark(); p.observe('first to 100: it ends', 110, show, until=r'^JOB state running -> finished', offset=offset); p.shot('match-won'); p.sleep(4)
     job('closed', 'close'); p.sleep(3); look('the weather after'); p.shot('match-after')
 
+def boss(p):
+    # A titan placed from the air in a points match: it comes when Sam is near, fights, and goes with the job.
+    show = r'^(STRANDBOX|JOB|SPAWNREG) '
+    job = lambda what, *line, **k: p.command(what, 'puppet.job', ['edit', *line], k.pop('expect', r'^STRANDBOX '), capture=show, kind='native', **k)
+    p.ride('goto', *OUTDOORS)
+    job('a new draft', 'new', expect=r'^STRANDBOX new'); job('a points match', 'put', 'points')
+    p.pad('F6: up, looking down', 'key F6 250', 'wait 2500', 'key E 2500', 'look 0 -1 450', 'wait 1500', expect=r'^STRANDBOX flying', capture=show, stop=True)
+    p.pad('the last shelf: a titan', 'key W 3000', *['press BACK 120', 'wait 300'] * 9, 'press A 150', 'wait 800', expect=r'^STRANDBOX put titan', capture=show, stop=True); p.shot('boss-air')
+    p.pad('B: down', 'press B 150', 'wait 3000', capture=show)
+    offset = p.mark(); job('the match', 'dry', expect=r'^JOB state held -> running', secs=30)
+    p.observe('the titan comes', 90, show, until=r'^SPAWNREG group .* titan ready in', offset=offset); p.sleep(3); p.shot('boss-there'); p.sleep(8); p.shot('boss-fight')
+    job('stopped: it goes', 'back'); p.sleep(4); p.shot('boss-gone'); job('closed', 'close')
+
 STEPS = [('start', 'native', 'F6: Strandbox opens and the camera leaves Sam', start), ('up', 'native', 'up, and look down', up),
          ('build', 'native', 'place, drag, undo, an area', build), ('back', 'native', 'back to Sam, who walks', back), ('far', 'native', 'over a kilometre away and back', far),
          ('play', 'native', 'play the job from the air', play),
@@ -226,7 +239,8 @@ STEPS = [('start', 'native', 'F6: Strandbox opens and the camera leaves Sam', st
          ('loop', 'native', 'fly, build, play to the end, back in the same view', loop),
          ('link', 'native', 'an area linked with an enemy from the air', link),
          ('words', 'native', 'a patrol route, a message and a name from the air', words),
-         ('match', 'native', 'a capture match in a storm, from the air to its end', match)]
-def config(selected): return dict(puppet_probe=True, jobs=True, strandbox=True, virtual_pad=True)
+         ('match', 'native', 'a capture match in a storm, from the air to its end', match),
+         ('boss', 'native', 'a titan placed from the air, met and gone with the job', boss)]
+def config(selected): return dict(puppet_probe=True, jobs=True, strandbox=True, virtual_pad=True, job_actions='boss')
 PROBE = Probe('strandfly', __doc__, STEPS, 'ep3-28h', config)
 if __name__ == '__main__': raise SystemExit(PROBE.main())
