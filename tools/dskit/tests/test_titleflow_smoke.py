@@ -48,6 +48,8 @@ SDR_UNPINNED = SDR.replace('focus=lst_item_sdr_config_sdr#0 text="Screen Brightn
 SDR_SETTLING = SDR.replace('layers=6/0', 'layers=0/0').replace(
     'focus=lst_item_sdr_config_sdr#0 text="Screen Brightness|Screen Brightness|5"', 'focus=none')
 GATE = 'TITLEFLOW Continue/Load gate detour installed'
+HELD = 'TITLEFLOW Continue is held before the title fades'
+CARDS = ('CARD title: You host this story', 'CARD title: You joined Sam (waits)')
 REFUSE = 'TITLEFLOW refused title load slot 15 255: waiting for the host to release Continue/Load'
 RELEASE = 'TITLEFLOW synchronized load nonce 2 slot 15 255: asked the game to load'
 FLOW_ON = 'TITLEFLOW on: shared-story title flow (session 1, apply on)'
@@ -102,7 +104,7 @@ def titleflow_world(mode='auto', *, flow_on=True, leader=True, owner_seen=True, 
                     start_dialog=True, difficulty_confirm=True, dialog_default='cancel', unknown_dialog_focus=False,
                     break_after=None, row_name=True, direct=False, guest_directive=True, paired=False,
                     paired_guest_ready=True, paired_guest_diff=None, paired_unready_dispatches=False,
-                    paired_world=(True, True), paired_sdr=(None, None)):
+                    paired_world=(True, True), paired_sdr=(None, None), cards=True, lit=110.9):
     """A fake title screen and server. Mutants switch one keyword argument off.
 
     The New Game panels follow titleflow_ui.stage_plan: the plain title, the start dialog, the difficulty list, the
@@ -129,8 +131,11 @@ def titleflow_world(mode='auto', *, flow_on=True, leader=True, owner_seen=True, 
     def launch(w, slot, args):
         if gate_installed:
             w.log(slot, GATE)
+            w.log(slot, HELD)
         if flow_on:
             w.log(slot, FLOW_ON)
+        if cards:
+            w.log(slot, CARDS[slot])
         return ''
 
     observers = set()
@@ -369,6 +374,7 @@ def titleflow_world(mode='auto', *, flow_on=True, leader=True, owner_seen=True, 
         w.on_ds(r'titleflow (newgame|direct|ready)', direct_command)
         w.on_ds(r'titleflow adapter', adapter)
     w.on_ds(r'^pad ', pad)
+    w.on_ds(r'^shot ', lambda w, slot, args: f'{{"width":1280,"height":720,"mean":{lit}}}')
     w.route('GET', r'/coop/policy', policy)
     return w
 
@@ -376,7 +382,8 @@ def titleflow_world(mode='auto', *, flow_on=True, leader=True, owner_seen=True, 
 CONTINUE_CHECKS = ['server_friends', 'story_save_on', 'cargo_on', 'on_title_s0', 'on_title_s1', 'gate_installed_s0',
                    'gate_installed_s1', 'host_coord_on_title', 'guest_coord_on_title', 'host_gate_sent', 'guest_hears_gate',
                    'guest_continue_refused', 'refusal_is_continue_slot', 'refusal_waits_for_leader',
-                   'guest_not_in_world_after_refusal', 'guest_still_on_title_after_refusal', 'host_allow_sent',
+                   'guest_not_in_world_after_refusal', 'guest_still_on_title_after_refusal', 'host_card', 'guest_card_waits',
+                   'held_before_the_fade_s0', 'held_before_the_fade_s1', 'guest_title_not_black', 'host_allow_sent',
                    'guest_release_load', 'release_is_continue_slot', 'guest_in_world_after_allow', 'alive',
                    'crash_records_clean', 'saves_unchanged', 'slots_verified', 'servers_stopped']
 ANY_CHECKS = ['server_friends', 'story_save_on', 'cargo_on', 'on_title_s0', 'on_title_s1', 'gate_installed_s0',
@@ -862,6 +869,10 @@ class Scenario(unittest.TestCase):
 
     def test_a_gate_that_is_not_installed_fails(self):
         self.verdict(lab_world(gate_installed=False), CONTINUE_CHECKS, env=LAB, failing='gate_installed_s0')
+
+    def test_a_title_without_its_card_or_gone_black_fails(self):
+        self.verdict(lab_world(cards=False), CONTINUE_CHECKS, env=LAB, failing='guest_card_waits')
+        self.verdict(lab_world(lit=2.1), CONTINUE_CHECKS, env=LAB, failing='guest_title_not_black')
 
     def test_a_continue_that_is_not_refused_fails(self):
         self.verdict(lab_world(refuse=False), CONTINUE_CHECKS, env=LAB, failing='guest_continue_refused')
