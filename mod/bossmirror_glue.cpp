@@ -82,6 +82,7 @@ Glue::Glue(discovery::Sampler& s,GlueSettings g,std::function<void(const std::st
     catch(const std::exception& e){log_(std::string("BOSSMIRROR the game's hit path is not available: ")+e.what()+"\n");}
 }
 Glue::~Glue(){
+    humanHits_.clear();
     hook::scale(Kind::Cliff,0,1.f);hook::scale(Kind::Higgs,0,1.f);
     if(engine_)hook::watch(engineKind_,0);
 }
@@ -271,6 +272,87 @@ bool Glue::hit(uint64_t entity,uint16_t attack,float amount){
     if(!res.delivered)log_(std::string("BOSSMIRROR a hit was not delivered: ")+damageapply::text(res.step)+"\n");
     return res.delivered;
 }
+bool HumanHits::send(const damageapply::Ops& ops,uint32_t credit,uint32_t& serial,Hit h,uint64_t now,const Log& log,bool retry){
+    const auto& p=h.part;
+    if(!human(p.humanKind)||!p.humanActor||!p.humanEntity)return false;
+    const Kind k=kindOf(p.humanKind);
+    uint32_t flags=0;
+    const bool immune=ops.read&&ops.read(p.humanEntity+game::Entity::Flags,&flags,4)&&(flags&0x100);
+    auto delivery=ops;
+    delivery.noteSynthetic=[&](uint32_t id){
+        hook::expect(id,k,hook::scaleTargetOf(k,p.humanActor,p.humanEntity),h.finish,h.use==Use::Copy);
+    };
+    h.request.trackArrival=true;
+    const auto res=damageapply::apply(delivery,p.humanEntity,0,credit,h.request,serial);
+    if(!res.delivered){
+        log(std::string("BOSSMIRROR human hit not sent: ")+damageapply::text(res.step)+"\n");
+        return false;
+    }
+    pending_.push_back({h,res.serial,now+500,retry,k==Kind::Cliff&&res.mayMerge,immune});
+    return true;
+}
+void HumanHits::clear(){
+    for(const auto& job:pending_)hook::receipt(job.serial,true);
+    pending_.clear();
+}
+namespace {
+// Sample only the current body. A matching last serial proves the handler accepted this hit.
+// Another serial is inconclusive when several visitors hit during the same update.
+std::string missedStage(const damageapply::Ops& ops,mod::ImageBase base,const storyboss::Part& p,uint32_t serial){
+    using namespace game;
+    uint32_t flags=0;
+    if(!ops.read||!ops.read(p.humanEntity+Entity::Flags,&flags,4))return "entity flags unavailable";
+    if(flags&0x100)return "entity immune at timeout";
+    if(!(flags&(1u<<29))||(flags&(1u<<31)))return "entity outside world damage dispatch at timeout";
+    if(p.humanKind==ds::broadcast::StoryBossHiggs&&base){
+        uint32_t n=0;uint64_t list=0;
+        if(ops.read(p.humanEntity+Entity::ComponentCount,&n,4)&&n<=96&&ops.read(p.humanEntity+Entity::Components,&list,8)&&list)
+            for(uint32_t i=0;i<n;++i){
+                uint64_t comp=0,vt=0;uint32_t last=0,count=0;
+                if(!ops.read(list+i*8,&comp,8)||!comp||!ops.read(comp,&vt,8)||vt!=base+DSHiggsDamageComponent::Vtable)continue;
+                if(ops.read(comp+DSHiggsDamageComponent::LastSerial,&last,4)&&last==serial&&
+                   ops.read(comp+DSHiggsDamageComponent::QueueCount,&count,4))
+                    return count?"Higgs accepted hit, queue still busy":"Higgs consumed hit without applier";
+            }
+    }
+    return "game gate or delay unknown";
+}
+}
+void HumanHits::tick(const damageapply::Ops& ops,uint32_t credit,uint32_t& serial,const storyboss::Part* current,
+                     Use use,uint64_t now,const Log& log,mod::ImageBase base,float guardedLife){
+    if(pending_.empty())return;
+    auto jobs=std::move(pending_);
+    pending_.clear();
+    for(const auto& job:jobs){
+        const auto& h=job.hit;
+        const auto& p=h.part;
+        const auto state=hook::receipt(job.serial,now>=job.due);
+        if(state==hook::Arrival::Waiting){pending_.push_back(job);continue;}
+        const auto label=std::string("BOSSMIRROR ")+profile(kindOf(p.humanKind)).name+" serial "+std::to_string(job.serial);
+        if(state==hook::Arrival::Arrived){log(label+" reached applier\n");continue;}
+        const bool same=current&&current->humanActor==p.humanActor&&current->humanEntity==p.humanEntity
+            &&current->humanKind==p.humanKind&&current->humanPhase==p.humanPhase&&use==h.use;
+        // Defeat already has its own bounded loop, which rechecks the section/phase and life before each blow.
+        const bool lethal=h.use==Use::Owner&&!h.finish&&guardedLife>=0&&
+            lethalRefused(profile(kindOf(p.humanKind)),false,guardedLife,p.humanPhase);
+        const std::string reason=lethal?"lethal guard now active":job.immune?"entity immune at send":job.merge?"Cliff entry may have merged":
+            same?missedStage(ops,base,p,job.serial):"target, phase or role unavailable";
+        bool again=same&&!lethal&&!job.retry&&!job.merge&&h.use!=Use::Defeat;
+#ifdef MUTANT_APPLIER_LETHAL
+        again=same&&!job.retry&&!job.merge&&h.use!=Use::Defeat;
+#elif defined(MUTANT_APPLIER_STALE)
+        again=!job.retry&&!job.merge;
+#elif defined(MUTANT_APPLIER_MERGE)
+        again=same&&!job.retry;
+#elif defined(MUTANT_APPLIER_UNBOUNDED)
+        again=same&&!job.merge;
+#elif defined(MUTANT_APPLIER_RETRY)
+        again=false;
+#endif
+        log(label+" missed applier after 500 ms: "+reason+(again?", retry once":", no retry")+"\n");
+        if(again)send(ops,credit,serial,h,now,log,true);
+    }
+}
 std::function<bool(const storyboss::Part&,const storyboss::Hit&,const std::array<double,3>&)> Glue::applyHit(){
     if(!ready_||!settings_.hits)return nullptr;
     return [this](const storyboss::Part& p,const storyboss::Hit& h,const std::array<double,3>& at){
@@ -283,19 +365,17 @@ std::function<bool(const storyboss::Part&,const storyboss::Hit&,const std::array
                 if(!finishNoHookTold_){finishNoHookTold_=true;log_("BOSSMIRROR a relayed finish was refused: the applier hook is not installed\n");}
                 return false;
             }
-            // The player's Tarry entry carries no attack (+0x5c is 0): the hit path needs the profile's pinned attack to
-            // reach the same Higgs damage component, and the detour marks that entry kind 6 whatever its damage.
-            hook::finishNext(p.humanEntity,profile(Kind::Higgs).testAttack);
         }
         damageapply::Request r;r.attack=finish?profile(Kind::Higgs).testAttack:h.attack;r.amount=h.amount;r.part=h.part;r.noOwner=false;
         // core axes (x, y up, z) to the game's (x, y flat, z up)
         r.point[0]=at[0];r.point[1]=at[2];r.point[2]=at[1];
-        auto res=damageapply::apply(ops_,p.humanEntity,0,damageapply::creditId(s_),r,serial_);
-        if(!res.delivered&&finish)hook::cancelFinish();   // nothing was queued: never leave the mark for another entry
-        if(!res.delivered&&!applyTold_){applyTold_=true;log_(std::string("BOSSMIRROR a relayed hit was not delivered: ")+damageapply::text(res.step)+"\n");}
-        if(res.delivered)log_("BOSSMIRROR relayed hit applied: attack "+std::to_string(h.attack)+" amount "+std::to_string(h.amount)+
+        const bool sent=hook::installed()?humanHits_.send(ops_,damageapply::creditId(s_),serial_,
+            {p,r,HumanHits::Use::Owner,finish},mod::nowMs(),log_):
+            damageapply::apply(ops_,p.humanEntity,0,damageapply::creditId(s_),r,serial_).delivered;
+        if(!sent)log_("BOSSMIRROR a relayed hit was not delivered\n");
+        if(sent)log_("BOSSMIRROR relayed hit sent: attack "+std::to_string(h.attack)+" amount "+std::to_string(h.amount)+
             (finish?" as the phase-2 finish (kind 6)":"")+"\n");
-        return res.delivered;};
+        return sent;};
 }
 std::function<bool(const bts::Catcher&)> Glue::finishCatcher(){
     if(!ready_||!settings_.finish)return nullptr;
@@ -308,12 +388,14 @@ std::function<bool(const storyboss::Part&)> Glue::finishPart(){
     if(!ready_||!settings_.finish)return nullptr;
     return [this](const storyboss::Part& p){return finishNow(p);};
 }
-bool Glue::strikeFinish(uint64_t entity,uint16_t attack,float amount){
-    if(!hook::installed())return false;
-    hook::finishNext(entity,attack);
-    const bool ok=hit(entity,attack,amount);
-    if(!ok)hook::cancelFinish();
-    return ok;
+bool Glue::strikeHuman(const storyboss::Part& p,float amount,bool finish){
+    if(!ready_||!p.humanEntity)return false;
+    damageapply::Request r;r.attack=profile(kindOf(p.humanKind)).testAttack;r.amount=amount;r.noOwner=true;
+    if(!hook::installed())return !finish&&hit(p.humanEntity,r.attack,amount);
+    s_.read(p.humanEntity+game::Entity::Position,r.point,sizeof r.point);
+    const auto use=defeat_.on&&defeat_.entity==p.humanEntity?HumanHits::Use::Defeat:
+        engine_&&engine_->frozen()&&engineEntity_==p.humanEntity?HumanHits::Use::Copy:HumanHits::Use::Owner;
+    return humanHits_.send(ops_,damageapply::creditId(s_),serial_,{p,r,use,finish},mod::nowMs(),log_);
 }
 bool Glue::finishNow(const storyboss::Part& p){
     // The titan has its own damage component (no catcher base component): not through here.
@@ -328,7 +410,7 @@ bool Glue::finishWorld(){
     const auto world=cutfollow::nativeWorld(s_);
     if(!world)return false; // No sample: do not retry a native hit.
     finisher_.world(*world);
-    if(finishWorld_!=*world){defeat_=Defeat{};finishWorld_=*world;}
+    if(finishWorld_!=*world){humanHits_.clear();hook::worldChanged();defeat_=Defeat{};finishWorld_=*world;}
     return *world!=0;
 }
 bool Glue::startFinish(uint64_t entity,uint64_t life){
@@ -398,6 +480,8 @@ void Glue::finishTick(uint64_t now){
         [this](uint64_t entity,uint16_t attack){return hit(entity,attack,damageapply::FinishAmount);});
     // The real defeat of a visitor's copy: hits through the game's own path until its death runs (or the tries are spent).
     if(defeat_.on&&now>=defeat_.nextAt){
+        // A long gap between looks can also span the receipt deadline. Close the previous blow before sending another.
+        if(humanHits_.pending())humanHits_.tick(ops_,damageapply::creditId(s_),serial_,nullptr,HumanHits::Use::Defeat,now,log_,s_.base);
         View v=nativeView(s_,defeat_.kind,defeat_.actor,defeat_.entity);
         const bool done=copyDefeatDone(defeat_.kind,v.realized,v.dead,v.phase,beatenHere_);
         if(done||defeat_.tries>=DefeatTries){
@@ -424,11 +508,13 @@ void Glue::finishTick(uint64_t now){
             const uint8_t fin=copyDefeatKind(defeat_.kind,v.phase);
             bool finishMarked=false;
             if(fin==game::BossApplier::HiggsKindSpecial){
-                if(hook::installed()){hook::finishNext(defeat_.entity,profile(defeat_.kind).testAttack);finishMarked=true;}
+                if(hook::installed())finishMarked=true;
                 else if(!finishNoHookTold_){finishNoHookTold_=true;log_("BOSSMIRROR the copy's finish was not marked: the applier hook is not installed\n");}
             }
-            const bool landed=hit(defeat_.entity,profile(defeat_.kind).testAttack,HitAmountMax);
-            if(!landed&&finishMarked)hook::cancelFinish();
+            storyboss::Part part;part.humanActor=defeat_.actor;part.humanEntity=defeat_.entity;
+            part.humanKind=defeat_.kind==Kind::Higgs?ds::broadcast::StoryBossHiggs:ds::broadcast::StoryBossCliff;
+            part.humanPhase=uint8_t(v.phase);
+            const bool landed=strikeHuman(part,HitAmountMax,finishMarked);
             const auto a=hook::lastApplier();
             // what the copy was and what its applier did (each try: the game decides; the record says why it did not die)
             char t[256];uint32_t sections=0;
@@ -702,6 +788,17 @@ void Glue::tick(storyboss::Local& l,storyboss::StoryBoss& sb,uint64_t now,bool c
         hook::watch(engineKind_,0);sb.setLifeOwned(false);
         if(!hold)engine_.reset();
     }
+    if(humanHits_.pending()){
+        const bool copy=visiting&&engine_&&engine_->frozen();
+        const bool owner=sb.role()==storyboss::Role::Owner;
+        const bool live=isHuman&&l.available&&!cutscene&&!l.dead&&!l.settling&&!l.defeated&&!ownerDefeated&&
+            hitOwner_==sb.owner()&&hitFight_==sb.fight()&&(copy||owner)&&l.mirror&&!l.mirror->asleep&&
+            !l.mirror->hidden&&l.mirror->state!=2&&l.bossLife>0;
+        const auto* current=live?&l.parts.front():nullptr;
+        humanHits_.tick(ops_,damageapply::creditId(s_),serial_,current,copy?HumanHits::Use::Copy:HumanHits::Use::Owner,
+                        now,log_,s_.base,owner&&!settings_.lethal?l.bossLife:-1.f);
+    }
+    hitOwner_=sb.owner();hitFight_=sb.fight();
     syncScale(l,sb,now);
 }
 }

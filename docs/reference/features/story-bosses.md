@@ -222,10 +222,12 @@ addresses come from Stranded Together (TrollTaylor, pinned commit `937adbe`, `na
   at most 10 hits a second from one visitor, and, unless `group_boss_hits_lethal`, not when the boss's life is at 1 or less. A kind-6
   finish is accepted only on Higgs in his phase 2 and skips the lethal guard: it is the ending, not damage (mutant `MIRROR_FINISH`). A hit
   that passes is applied through the game's own path (`damageapply.h`: an attack context, one DamageInfo, the boss's `OnHit`), so the
-  game's damage, stagger and credit rules run. A relayed finish marks the next applier entry for that Higgs entity as kind 6
-  (`hook::finishNext`), so the owner's own applier sets his phase-2 life to 0 and his game ends him (mutants `APPLIER_FINISH`,
-  `APPLIER_CAPTURE_KIND`); a pending mark is cleared when the hit is not delivered or the entry is not that entity's. With
-  `group_boss_scale`, when n >= 2 players share the boss (`damageScale`: 1/(1+0.5(n-1)), floor 0.1), the owner's applier detours
+  game's damage, stagger and credit rules run. The detour matches the target and attack serial before marking a
+  relayed phase-2 finish as kind 6. The game then ends Higgs. With the hooks installed, each sent human boss hit has its own receipt.
+  After 500 ms without an applier entry the mod cancels that serial before one retry on the same boss,
+  phase and side of the same fight. Cliff hits that can merge get no retry. Copy defeat keeps its own
+  bounded loop. See [Human boss hit delivery](../../../mod/game_offsets.md#human-boss-hit-delivery-static-2026-12-22).
+  With `group_boss_scale`, when n >= 2 players share the boss (`damageScale`: 1/(1+0.5(n-1)), floor 0.1), the owner's applier detours
   (`0x2fb6fb0` Cliff `entry+0x00`, `0x2fea2e0` Higgs `entry+0x40`, leaving Higgs phase-2 special `kind == 6` untouched) scale the
   native life-damage entry for the owner's active Cliff or Higgs actor/entity (both bosses ignore `DamageInfo.amount` and derive damage
   from the attack id). Solo fights, visitors, unrelated actors, disabled `group_boss_scale` and unpinned builds pass untouched. Static

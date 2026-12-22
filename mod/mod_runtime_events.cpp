@@ -1022,7 +1022,7 @@ namespace mod_runtime {
 #else
         if(!bossGlue&&!bossGlueTried&&sampler&&(config.groupBossMirror||config.groupBossHits||config.groupBossFinish||config.groupBossScale)){
             bossGlueTried=true;
-            mod::bossmirror::GlueSettings g;g.mirror=config.groupBossMirror;g.hits=config.groupBossHits;g.finish=config.groupBossFinish;g.scale=config.groupBossScale;
+            mod::bossmirror::GlueSettings g;g.mirror=config.groupBossMirror;g.hits=config.groupBossHits;g.finish=config.groupBossFinish;g.scale=config.groupBossScale;g.lethal=config.groupBossHitsLethal;
             bossGlue=std::make_unique<mod::bossmirror::Glue>(*sampler,g,[this](const std::string& row){note(row.c_str());});
         }
         return bossGlue.get();

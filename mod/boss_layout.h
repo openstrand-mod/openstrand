@@ -41,6 +41,8 @@ constexpr uint64_t Phase=0x154,Life=0x158,PhaseFull=0x160,Down=0x174,Flags=0x150
 constexpr uint64_t PhaseRelease=0x172,PhaseDifficulty=0x16c,PhaseDifficultyOut=0x15c;
 constexpr uint32_t Occupied=0x20;
 }
+// OnMsgDamage stamps LastSerial after appending to the queue (0x2fc8ce0).
+namespace DSHiggsDamageComponent { constexpr uint64_t Vtable=0x3e291f0,QueueCount=0xb0,LastSerial=0x1a0; }
 // The common actor calls: the actor teleport (vt+0x40), Entity_ExportedSetWorldTransform, PostToActor (registry, actor id,
 // message, immediate) and the Occupied message (constructor 0x22fd130, vtable 0x3cfc0b8, flag byte +0x10).
 namespace BossCalls {
@@ -61,6 +63,7 @@ constexpr uint32_t Type=0x17,Hash=0x34d394f,NoId=0x1fffff;
 // phase-2 special), attack u16 +0x5c (read by the caller 0x2fdb010, not by the applier).
 namespace BossApplier {
 constexpr uint64_t Cliff=0x2fb6fb0,Higgs=0x2fea2e0;
+constexpr uint64_t CliffSerial=0x60,HiggsSerial=0x48; // attack parameters +8, copied by the two MsgDamage handlers
 constexpr uint64_t CliffDamage=0x0,CliffStamina=0x8,CliffAttack=0xc,CliffPoint=0x50;
 constexpr uint64_t HiggsDamage=0x40,HiggsKind=0x68,HiggsAttack=0x5c,HiggsComponentEntity=0x48;
 constexpr uint32_t HiggsKindSpecial=6;
@@ -77,7 +80,7 @@ constexpr uint64_t Sixteen=0x7bc3b80,AttackRegistry=0x7beb0f8;
 constexpr uint64_t ReceiverOfEntity=0x38,ReceiverVt=0x10,ReceiverTag=8;
 constexpr uint64_t ParamsFromCtx=0x120,ParamAttack=0x0c,ParamResource=0x18,ParamSerial=0x08,ParamB12e=0x0e,ParamV130=0x10,ParamB180=0x60,
     ParamPower=0x64,ParamV188=0x68,ParamCredit=0x20,CtxRef=0xe8;
-constexpr uint64_t RegistryCount=0x60,RegistryList=0x68,AttackId=0x20,RegistryPlayerSlot=0x40;
+constexpr uint64_t RegistryCount=0x60,RegistryList=0x68,AttackId=0x20,AttackFlags=0x90,RegistryPlayerSlot=0x40;
 constexpr uint64_t DamageInfoBytes=0xb0,DiPart=0x68,DiMult=0x48,DiNormal=0x50,DiHandle=0x28,DiPoint=0x80,DiFlag=0x98,DiZero=0x60;
 }
 

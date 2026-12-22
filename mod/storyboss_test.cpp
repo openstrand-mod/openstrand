@@ -359,7 +359,7 @@ static void catcherFinish(){
     // above the floor, and the finishing hit still lands
     Sim u;auto& o4=u.add(10,{3,0,0});auto& v4=u.add(11,{12,0,0});u.run(1000);
     o4.game.setBossPos({0,0,0});o4.game.start(bc::StoryBossCatcher,1,true,false);v4.game.setBossPos({0,0,0});v4.game.start(bc::StoryBossCatcher,1,true,false);
-    u.run(2500);o4.game.hit(0,10.f);u.run(1500);v4.game.hit(0,15.f);u.run(1500);v4.game.hit(0,74.95f);u.run(2500);
+    u.run(2500);o4.game.hit(0,10.f);u.run(1500);v4.game.hit(0,15.f);u.run(1500);v4.game.hit(0,74.95f);u.run(1500);   // before FloorFinishMs could end it instead
     CHECK(o4.game.finishes==1&&life(o4)==0.f&&o4.game.finishesAtFloor==1);   // the part was at the floor when the finishing hit landed
     // the owner's catcher ended and its fight closed: the visitor's game is told, to end its own catcher the same way
     u.run(1500);CHECK(v4.boss->takeOwnerDefeated());
@@ -373,6 +373,13 @@ static void catcherFinish(){
     o2.game.setBossPos({0,0,0});o2.game.start(bc::StoryBossCatcher,1,true,false);v2.game.setBossPos({0,0,0});v2.game.start(bc::StoryBossCatcher,1,true,false);
     t.run(2500);o2.game.finishOk=false;o2.game.hit(0,30.f);v2.game.hit(0,99.f);t.run(2000);
     CHECK(o2.game.finishes==0&&o2.boss->counters().finishFailed==1&&near(life(o2),storyboss::Floor,0.02f));
+    // the owner's own hits leave a rest under the floor (order 16: 14 hits of 1/14): a visitor has nothing left to take off, the owner's game ends it
+    Sim f;auto& o6=f.add(10,{3,0,0});auto& v6=f.add(11,{12,0,0});f.run(1000);
+    for(auto* p:{&o6,&v6}){p->game.setBossPos({0,0,0});p->game.start(bc::StoryBossCatcher,1,true,false);}
+    f.run(2500);o6.game.hit(0,99.98f);f.run(1000);CHECK(o6.game.finishes==0);f.run(3000);CHECK(o6.game.finishes==1&&life(o6)==0.f);
+    // alone it stays the game's own business
+    Sim g;auto& o7=g.add(10,{3,0,0});g.run(1000);o7.game.setBossPos({0,0,0});o7.game.start(bc::StoryBossCatcher,1,true,false);
+    g.run(2500);o7.game.hit(0,99.98f);g.run(5000);CHECK(o7.game.finishes==0);
     // a human boss is never finished this way (its hits go through the hit ring)
     Sim h;storyboss::Settings humans;humans.cliff=true;auto& o3=h.add(10,{3,0,0},humans);auto& v3=h.add(11,{12,0,0},humans);h.run(1000);
     o3.game.setBossPos({0,0,0});o3.game.start(bc::StoryBossCliff,1,true,false);v3.game.setBossPos({0,0,0});v3.game.start(bc::StoryBossCliff,1,true,false);

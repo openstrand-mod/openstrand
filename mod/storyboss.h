@@ -56,6 +56,7 @@ constexpr uint64_t PlaceEveryMs=150,PlaceKeepMs=1000;constexpr double PlaceMoveM
 constexpr size_t MaxParts=8;
 constexpr uint16_t BossRange=300;
 constexpr float FinishSlack=0.01f;       // percent: float noise in `was - due` (live: 0.0500305 for a visitor at the floor); a part this near the floor is finished
+constexpr uint64_t FloorFinishMs=2000;     // a catcher this long at the floor in a shared fight is ended by its owner's game
 constexpr float Floor=0.05f;               // percent: never write 0 (a catcher written to 0 cannot die)
 constexpr float DamageThreshold=0.05f;     // percent: minimum damage step counted/applied
 constexpr float MirrorThreshold=0.25f;     // percent: minimum delta written when mirroring owner's health
@@ -382,7 +383,7 @@ private:
     };
     std::map<uint64_t,VisitorInfo> visitors_;
     uint64_t handOffCandidateId_=0,handOffCandidateSince_=0;
-    bool handingOff_=false;
+    uint64_t atFloorSince_=0;bool handingOff_=false;
     uint64_t handOffSentAt_=0,handOffSentTo_=0;
 
     // Visitor state.

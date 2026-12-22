@@ -828,6 +828,20 @@ void StoryBoss::ownerTick(const Local& l,bc::Client& client,uint64_t now){
     postPlace(l,client,now);
     info_.place=l.at;info_.area=l.area;
     client.hostFight(info_,now);
+    // A catcher left at the floor (a rounding rest of the owner's own hits, or a finishing hit that was lost) has no life a visitor's hit could
+    // still take off, so no report comes any more and only the owner's own hit would end it (live 2026-12-22, order 16). End it here.
+#ifndef MUTANT_STORYBOSS_FLOOR_STUCK
+    if(settings_.finish&&api_.finish&&kind_!=bc::StoryBossTitan&&!isHumanKind(kind_)&&!visitors_.empty()){
+        bool low=false;for(auto& p:parts_)low=low||p.percent<=Floor+FinishSlack;
+        if(!low)atFloorSince_=0;
+        else if(!atFloorSince_)atFloorSince_=now;
+        else if(now>=atFloorSince_+FloorFinishMs){
+            atFloorSince_=now;   // a finish that does not land is tried again after the same wait
+            for(auto& p:parts_)if(p.percent<=Floor+FinishSlack&&api_.finish(p)){
+                ++counters_.finishes;log_("STORYBOSS a catcher left at the floor is ended with a real hit\n");}
+        }
+    }else atFloorSince_=0;
+#endif
     bool changed=postedLives_.size()!=parts_.size()||(settings_.mirror&&l.arena.has_value());
     for(size_t i=0;!changed&&i<parts_.size();++i)if(std::fabs(parts_[i].percent-postedLives_[i])>=DamageThreshold)changed=true;
     if((changed&&now>=stateAt_+StateEveryMs)||now>=stateAt_+StateKeepMs)postState(Phase::Running,0,l,client,now);

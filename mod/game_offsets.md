@@ -15543,6 +15543,48 @@ here.
   a multi-phase Higgs's defeat on a visitor's copy (phases 1 and 2, and his kind-6 finish; the mod now follows the owner's phase on the
   copy and mirrors the finish, static and game-free only); the HUD id of Cliff's gauge on a copy (the gauge shows, its value was not read).
 
+### Human boss hit delivery (static, 2026-12-22)
+
+For the pinned build, a return from entity OnHit proves submission only. These are the gates between a
+`damageapply` send and entry to a human boss applier. Bit numbers start at zero.
+
+- `0x2349a10` passes the entity to world slot `+0x40` (`0x357f3d0`). A null target ends the call.
+  With a resolved source, the dealt and flags messages can defer the original through `0x358e460`
+  (world `+0x131` or `+0x132`, pair test `0x2401d20` false, respective DamageInfo bits 1 and 5 clear).
+  An absent source skips these messages. Modifiers and the target's `MsgModifyDamage` precede
+  `0x2315740`. It rejects zero amount with squared impulse below 1e-12, neither flag in mask 6 and
+  zero float at `+0x24`, or both `MsgCanReceiveDamage` reply bytes clear. The mod supplies -1 at
+  `+0x24`. A target with `+0x68` nonzero uses a separate event route only if `0x245e970` accepts
+  (context byte `+0xd0` equals 2 or the two context/local values agree).
+- Otherwise slot `+0x38` appends a weak target and a copy. Drain `0x2379840` skips expired references
+  and entities without bit 29 or with bit 31 at `+0x88`. Bits 8 or 17 and, during restricted updates,
+  a clear root bit 16 can defer delivery. `0x236a6f0` / `0x2375c20` select immediate or queued work.
+  Deferred callback `0x2380420` drops a gone target. `0x235b250` repeats `0x2315740`, builds
+  `MsgDamage` and dispatches through `0x237c430`. A missing listener or an earlier listener consuming
+  the message (message `+8`) can prevent component delivery.
+- Higgs `0x2fc8ce0` rejects entity bit 8, attacks outside `higgsAttackOk`, and the last accepted
+  serial (component `+0x1a0`). The active `damage_down` event rejects all except `0x106`, `0x11e`
+  and `0x11f` (event id at `[component+0x68]`, resolved by `0x2fce880`, animation slot `+0xe8`).
+  `0x2fb6c40` appends a 0x70-byte entry with serial at `+0x48`. Update `0x2fdb010` takes one
+  per update. It removes the head without calling `0x2fea2e0` when key `0x4cad73c` reads 20 or 21,
+  or when entry `+0x64` is zero, attack differs from `0x15d`, component `+0x1b0` differs from 9,
+  key `0x4cad730` is true and `0x4cad734` false. The latter sets `0x4cad734` true.
+  No player credit, part, range or elapsed-time test here. Tarry damage enters separately at `0x2fd8310`.
+- Cliff `0x2fc8160` rejects bit 8 on the entity at component `+0x58`, actor state 2 or phase 3,
+  attacks `0x180`, `0x162`, `0x71`, `0x72` and resource `+0x90` bit 25. A repeated serial in
+  the ring at `+0xc0` is blocked for four seconds with resource bit 6, otherwise for FLT_MAX.
+  The serial is recorded before the credit check. Non-player credit needs resource bit 4 and
+  then gives zero damage. Actor flag 20 rejects attacks `0x117..0x11c`. Part and source position
+  affect reaction or damage. Resource bit 22 can merge into another entry, losing the incoming
+  serial. Update `0x2fda110` consumes entries (serial `+0x60`) without `0x2fb6fb0` for state 2,
+  phase 3, actor flag 9, or actor flag 2 with resource bit 17 except attacks `0x11e..0x11f`.
+- For repeated misses of fresh `0x104` hits in phase 0, persistent immunity, `damage_down` or
+  update state 20/21 fit a whole fight. Next check world eligibility and stalled updates. A one-shot
+  latch or queue delay better explains isolated misses. Occupied itself is absent from these tests.
+  The precise gate in any particular fight is unknown without a sample. A weapon collision using
+  this receiver encounters the same gates before capture. A relayed hit on a live owner and a
+  copy's defeat both start again at OnHit. The mod's range and lethal checks run separately.
+
 ### Titan damage, tar and tentacles (static, 2026-12-22)
 
 - `0x2551cb0` changes the AI individual's state byte at `+0x48`. It sends no entity sleep message.

@@ -17,7 +17,7 @@
 #include <string>
 
 namespace mod::bossmirror {
-struct GlueSettings {bool mirror=true,hits=true,finish=true,scale=true;};
+struct GlueSettings {bool mirror=true,hits=true,finish=true,scale=true,lethal=false;};
 // Pure decision for arming A4 applier-level scaling on the owner's native Cliff/Higgs boss.
 struct ScalePlan {
     bool active=false;
@@ -32,6 +32,26 @@ bool catcherStillLive(const discovery::Sampler&,uint64_t entity,uint64_t life,ui
 // The native and game-free paths build and deliver the same DamageInfo.
 bool deliverTitan(const discovery::Sampler&,const damageapply::Ops&,uint32_t& serial,
     const storyboss::Part&,uint64_t porter,float amount,bool percent,const std::function<void(const std::string&)>& log);
+// Game thread owns the requests. The detours only acknowledge their serials under the hook lock.
+class HumanHits {
+public:
+    enum class Use { Owner, Copy, Defeat };
+    struct Hit {
+        storyboss::Part part;
+        damageapply::Request request;
+        Use use;
+        bool finish=false;
+    };
+    using Log=std::function<void(const std::string&)>;
+    bool send(const damageapply::Ops&,uint32_t credit,uint32_t& serial,Hit,uint64_t now,const Log&,bool retry=false);
+    void tick(const damageapply::Ops&,uint32_t credit,uint32_t& serial,const storyboss::Part* current,Use,
+              uint64_t now,const Log&,mod::ImageBase base={},float guardedLife=-1);
+    void clear();
+    bool pending() const {return !pending_.empty();}
+private:
+    struct Pending { Hit hit; uint32_t serial; uint64_t due; bool retry,merge,immune; };
+    std::vector<Pending> pending_;
+};
 class Glue {
 public:
     Glue(discovery::Sampler&,GlueSettings,std::function<void(const std::string&)> log);
@@ -48,9 +68,7 @@ public:
     void finishTick(uint64_t now);
     // Lab: one hit on `entity` through the game's own path (the copy's applier then sees it like a weapon's hit).
     bool strike(uint64_t entity,uint16_t attack,float amount){return hit(entity,attack,amount);}
-    // Lab: the same hit as Higgs's kind-6 phase-2 finish (the applier detour marks the entry; on a frozen copy it is caught
-    // as a finish and relayed, on a live boss the native applier ends him).
-    bool strikeFinish(uint64_t entity,uint16_t attack,float amount);
+    bool strikeHuman(const storyboss::Part&,float amount,bool finish);
     const Engine* engine() const {return engine_.get();}
     bool titanStrike(const storyboss::Part&,uint64_t porter,float amount,bool percent);
     void arenaTick(storyboss::Local&,const storyboss::StoryBoss&,uint64_t now);
@@ -64,6 +82,8 @@ private:
     uint64_t entityOfCatcher(uint64_t lifeAddress) const;
     discovery::Sampler& s_;GlueSettings settings_;std::function<void(const std::string&)> log_;
     damageapply::Ops ops_;bool ready_=false;uint32_t serial_=0;
+    HumanHits humanHits_;
+    uint64_t hitOwner_=0;uint32_t hitFight_=0;
     damageapply::Finisher finisher_;
     uint64_t finishWorld_=0;
     std::unique_ptr<Engine> engine_;Kind engineKind_=Kind::Cliff;uint64_t engineActor_=0,engineEntity_=0;
@@ -72,7 +92,7 @@ private:
     uint64_t arenaLogAt_=0;
     uint32_t lastRequest_=0;
     bool beatenHere_=false;   // this game's AfterBeatBoss (the copy's defeat ran)
-    bool applyTold_=false,finishTold_=false,finishNoHookTold_=false;
+    bool finishNoHookTold_=false;
     ScalePlan scaleLast_;
     // The story catcher's copy in a visitor's game (catchercopy.h): this game's catcher entity it follows with, and the calls.
     void catcherTick(storyboss::Local& l,storyboss::StoryBoss& sb,uint64_t now,bool ownerDefeated);

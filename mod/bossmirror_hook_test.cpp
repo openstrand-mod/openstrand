@@ -80,7 +80,7 @@ struct FakeNativeBoss {
         queue.push_back(entry);
     }
     // Delivers a hit through damageapply::apply -> OnHit -> OnMsgDamage (ignoring DamageInfo.amount).
-    bool deliverViaDamageApply(uint16_t attack,float diAmount){
+    da::Ops ops(){
         da::Ops o;
         o.read=[this](uint64_t a,void* out,size_t n){for(size_t i=0;i<n;++i)reinterpret_cast<uint8_t*>(out)[i]=get<uint8_t>(a+i);return true;};
         o.write=[this](uint64_t a,const void* in,size_t n){for(size_t i=0;i<n;++i)mem[a+i]=reinterpret_cast<const uint8_t*>(in)[i];return true;};
@@ -93,9 +93,16 @@ struct FakeNativeBoss {
             // ignores DamageInfo.amount and queues the attack-id-derived entry for OnMsgEntityUpdate.
             const uint16_t atk=get<uint16_t>(params+DamageApply::ParamAttack);
             enqueueFromAttack(atk,0);
+            const auto id=get<uint32_t>(params+DamageApply::ParamSerial);
+            std::memcpy(queue.back().data()+(kind==mb::Kind::Cliff?0x60:0x48),&id,4);
         };
         o.release=[](void*){};
         o.onHitAddress=onHit;
+        return o;
+    }
+    bool deliverViaDamageApply(uint16_t attack,float diAmount,bool finish=false){
+        auto o=ops();
+        if(finish)o.noteSynthetic=[this](uint32_t id){mb::hook::expect(id,kind,entity,true,false);};
         da::Request req;req.attack=attack;req.amount=diAmount;req.point[0]=1;req.point[1]=2;req.point[2]=3;
         return da::apply(o,entity,0,0x1001,req,serial).delivered;
     }
@@ -180,9 +187,7 @@ void endToEndHumanScaling(mb::Kind kind){
             Peer* raw=p.get();
             storyboss::Api api;
             api.applyHit=[raw](const storyboss::Part&,const storyboss::Hit& h,const std::array<double,3>&){
-                // As Glue::applyHit: a kind-6 finish marks the next entry for the owner's entity before the hit path runs.
-                if(h.kind==BossApplier::HiggsKindSpecial)mb::hook::finishNext(raw->native->entity,h.attack);
-                return raw->native->deliverViaDamageApply(h.attack,h.amount);
+                return raw->native->deliverViaDamageApply(h.attack,h.amount,h.kind==BossApplier::HiggsKindSpecial);
             };
             p->boss=std::make_unique<storyboss::StoryBoss>(s,std::move(api),nullptr);
             peers.push_back(std::move(p));
@@ -362,8 +367,7 @@ void higgsFinishRelay(){
     // the owner's game: the relayed finish through the hit path (a normal entry, marked by the detour) ends phase 2
     FakeNativeBoss owner(mb::Kind::Higgs,0xB3000,0xE3000,6000.f);
     owner.phase=2;owner.life=1;owner.downLatch=1;
-    mb::hook::finishNext(owner.entity,caps[0].attack);
-    CHECK(owner.deliverViaDamageApply(caps[0].attack,caps[0].amount));
+    CHECK(owner.deliverViaDamageApply(caps[0].attack,caps[0].amount,true));
     owner.drainUpdate();
     CHECK(owner.life==0.f);
     {const auto r=mb::hook::lastApplier();
@@ -376,14 +380,13 @@ void higgsFinishRelay(){
     // the visitor's copy defeat: the marker then the hit through the copy's own applier
     FakeNativeBoss beat(mb::Kind::Higgs,0xB5000,0xE5000,6000.f);
     beat.phase=2;beat.life=1;
-    mb::hook::finishNext(beat.entity,0x104);
-    CHECK(beat.deliverViaDamageApply(0x104,500.f));
+    CHECK(beat.deliverViaDamageApply(0x104,500.f,true));
     beat.drainUpdate();
     CHECK(beat.life==0.f&&mb::hook::lastApplier().finish);
-    // a pending finish is consumed by the next entry of that entity; an entry of another attack is not marked
+    // Neither another attack nor a real weapon with the same attack inherits a pending finish.
     FakeNativeBoss other(mb::Kind::Higgs,0xB6000,0xE6000,6000.f);
     other.phase=2;other.life=500;
-    mb::hook::finishNext(other.entity,0x104);
+    mb::hook::expect(123,other.kind,other.entity,true,false);
     other.enqueueFromAttack(0x106,0);other.drainUpdate();
     CHECK(other.life<500&&other.life>1&&!mb::hook::lastApplier().finish);
     other.enqueueFromAttack(0x104,0);other.drainUpdate();
@@ -391,7 +394,7 @@ void higgsFinishRelay(){
     // a finish pending on one entity is not applied to another's entry
     FakeNativeBoss a(mb::Kind::Higgs,0xB7000,0xE7000,6000.f),b(mb::Kind::Higgs,0xB8000,0xE8000,6000.f);
     a.phase=2;a.life=1;b.phase=2;b.life=500;
-    mb::hook::finishNext(a.entity,0x104);
+    mb::hook::expect(0,a.kind,a.entity,true,false);
     b.enqueueFromAttack(0x104,0);b.drainUpdate();
     CHECK(b.life==1.f&&b.downLatch==1&&!mb::hook::lastApplier().finish);   // b's normal hit took him to the floor, not to 0
     a.enqueueFromAttack(0x104,0);a.drainUpdate();
@@ -565,7 +568,63 @@ void titanDelivery(){
     CHECK(strike(15,true)&&strike(300,false)&&!strike(90,true));
     world.put(table+0x1d0,uint64_t(0));CHECK(!strike(15,true)&&hits==2&&contexts==2);
 }
+void lostHits(mb::Kind k,bool copy){
+    using Stream=mb::HumanHits;
+    mb::hook::resetState();
+    const bool cliff=k==mb::Kind::Cliff;
+    FakeNativeBoss f(k,0x40000,0x50000,10000);
+    f.watched=copy;
+    auto ops=f.ops();
+    Stream stream;
+    storyboss::Part part;part.humanKind=cliff?bc::StoryBossCliff:bc::StoryBossHiggs;
+    part.humanActor=f.actor;part.humanEntity=f.entity;
+    da::Request r;r.amount=500;r.attack=mb::profile(k).testAttack;
+    auto use=copy?Stream::Use::Copy:Stream::Use::Owner;
+    std::string rows;
+    auto log=[&](const std::string& line){rows+=line;};
+    auto send=[&](uint64_t now){CHECK(stream.send(ops,0,f.serial,{part,r,use},now,log));};
+    auto tick=[&](uint64_t now){stream.tick(ops,0,f.serial,&part,use,now,log,0x140000000);};
+    auto failed=ops;failed.write=[](uint64_t,const void*,size_t){return false;};
+    uint32_t badSerial=0;
+    CHECK(!stream.send(failed,0,badSerial,{part,r,use},0,log)&&f.queue.empty()&&!stream.pending());
+    // Three same-attack visitors. Only the middle hit arrives on time. One original arrives after the retry.
+    send(0);send(0);send(0);
+    auto late=f.queue.front();
+    f.queue={f.queue[1]};f.drainUpdate();
+    tick(499);CHECK(f.serial==3);
+    tick(500);CHECK(f.serial==5&&f.queue.size()==2);
+    f.queue.insert(f.queue.begin(),late);f.drainUpdate();tick(1000);
+    CHECK(f.serial==5&&f.queue.empty());
+    CHECK(mb::hook::take().size()==(copy?3u:0u));
+    CHECK(near(f.life,10000-(copy?0:3*FakeNativeBoss::nativeDamageFor(k,r.attack))));
+    CHECK(rows.find("missed applier")!=std::string::npos&&rows.find("reached applier")!=std::string::npos);
+    // Both attempts lost. Stop after one retry, even with a persistent immunity bit.
+    f.put(f.entity+Entity::Flags,0x100u);
+    send(1100);f.queue.clear();tick(1600);f.queue.clear();tick(2100);tick(2600);
+    CHECK(f.serial==7&&rows.find("immune at send")!=std::string::npos);
+    f.put(f.entity+Entity::Flags,1u<<29);
+    send(3000);f.queue.clear();++part.humanPhase;tick(3500);CHECK(f.serial==8);
+    if(!cliff){
+        f.put(f.entity+0x90,1u);f.put(f.entity+0x98,uint64_t(0x90000));
+        f.put(0x90000,uint64_t(0xa0000));f.put(0xa0000,uint64_t(0x143e291f0));
+        send(4000);f.queue.clear();f.put(0xa01a0,da::SerialPrefix|f.serial);tick(4500);
+        CHECK(rows.find("consumed hit without applier")!=std::string::npos);
+        stream.clear();f.drainUpdate();CHECK(f.actions.back()==mb::hook::Action::Drop&&mb::hook::take().empty());
+    }else{
+        f.put(f.resource+0x90,1u<<22);
+        send(4000);f.queue.clear();tick(4500);CHECK(f.serial==9&&rows.find("merged")!=std::string::npos);
+    }
+    // A hand-off in the gap between submission and the update cannot reverse capture and local application.
+    send(5000);f.watched=!copy;f.drainUpdate();stream.clear();
+    CHECK(f.actions.back()==mb::hook::Action::Drop&&mb::hook::take().empty());
+    if(cliff&&!copy){
+        f.put(f.resource+0x90,0u);send(6000);f.queue.clear();
+        stream.tick(ops,0,f.serial,&part,use,6500,log,{},1.f);
+        CHECK(f.queue.empty()&&rows.find("lethal guard")!=std::string::npos);
+    }
+}
 int main(){
+    for(auto k:{mb::Kind::Cliff,mb::Kind::Higgs})for(bool copy:{true,false})lostHits(k,copy);
     titanDelivery();catcherIdentity();
     endToEndHumanScaling(mb::Kind::Cliff);
     endToEndHumanScaling(mb::Kind::Higgs);

@@ -17,8 +17,8 @@ bool requestOk(const Request& r){
     return true;
 }
 const char* text(Step s){
-    static const char* const k[]={"ready","no attack context","not an attack context","no attack resource","its receiver is not an entity receiver with OnHit","delivered"};
-    return k[unsigned(s)<6?unsigned(s):0];
+    static const char* const k[]={"ready","no attack context","not an attack context","no attack resource","its receiver is not an entity receiver with OnHit","delivered","attack serial write failed"};
+    return k[unsigned(s)<7?unsigned(s):0];
 }
 namespace {
 template<class T> T get(const Ops& o,uint64_t at,T dflt=T{}){T v=dflt;if(!o.read||!o.read(at,&v,sizeof v))return dflt;return v;}
@@ -76,6 +76,7 @@ Result apply(const Ops& o,uint64_t entity,uint64_t owner,uint32_t credit,const R
         const uint64_t e=o.attackEntry(r.attack);
         if(!e)return res;
         put<uint64_t>(o,P+DamageApply::ParamResource,e);
+        resource=e;
     }
     // A fresh serial per hit (the handler remembers the serials it saw, and capture ignores synthetic prefixes).
     serial=(serial+1)&0x00ffffffu;if(!serial)serial=1;
@@ -86,6 +87,12 @@ Result apply(const Ops& o,uint64_t entity,uint64_t owner,uint32_t credit,const R
     res.serial=0;
 #endif
     put<uint32_t>(o,P+DamageApply::ParamSerial,res.serial);
+    if(r.trackArrival){
+#ifndef MUTANT_APPLIER_STAMP
+        if(!res.serial||get<uint32_t>(o,P+DamageApply::ParamSerial)!=res.serial){res.step=Step::NoSerial;return res;}
+#endif
+        res.mayMerge=(get<uint32_t>(o,resource+DamageApply::AttackFlags,~0u)&(1u<<22))!=0;
+    }
     if(o.noteSynthetic)o.noteSynthetic(res.serial);   // before OnHit: a synchronous capture of this hit sees the exact serial
     put<uint8_t>(o,P+DamageApply::ParamB12e,0);
     put<uint32_t>(o,P+DamageApply::ParamV130,0);

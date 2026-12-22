@@ -33,7 +33,7 @@ struct ApplierRead {
     uint16_t attack=0;
     float raw=0,out=0,factor=1.f;          // the entry's life damage before/after the detour's write
     bool targetMatch=false,scaled=false;
-    bool finish=false;                      // the detour marked this entry as Higgs's kind-6 phase-2 finish (finishNext)
+    bool finish=false;                      // the detour marked this entry as Higgs's kind-6 phase-2 finish (matched serial)
     uint64_t calls=0;                       // recorded non-watched applier calls (a new call raises it)
 };
 // The last recorded ApplierRead (zeroed valid=false before the detours first run).
@@ -51,11 +51,12 @@ void watch(Kind,uint64_t actor);
 // Scale the owner's active boss at the applier (target: Cliff actor at comp+0x60; Higgs entity at comp+0x48; 0: off).
 // `factor` is sanitized into [ScaleMin, 1.0]; >= 1.0 or target 0 disables scaling.
 void scale(Kind,uint64_t target,float factor);
-// Mark the next applier entry for Higgs's entity as his phase-2 finish (kind 6, whatever the attack it was queued with: a
-// relayed player's finish, or the copy's defeat). The dispatch writes it into the entry before the native applier runs; one
-// entry consumes it (the one with this attack; another attack for the same entity uses it up without the mark). 0 attack: any.
-void finishNext(uint64_t entity,uint16_t attack=0);
-void cancelFinish();
+// Sent before OnHit. Closing a missing serial and accepting it in dispatch are mutually exclusive.
+// Only a matching target and serial can mark a finish. A late cancelled entry must never reach capture or native damage.
+void expect(uint32_t serial,Kind,uint64_t target,bool finish,bool copy);
+enum class Arrival { Waiting, Arrived, Missing };
+Arrival receipt(uint32_t serial,bool close);
+void worldChanged(); // old world queues no longer exist
 // The pointer value the applier compares without dereferencing the stored target (Cliff: actor; Higgs: entity).
 inline constexpr uint64_t scaleTargetOf(Kind k,uint64_t actor,uint64_t entity){return k==Kind::Cliff?actor:entity;}
 // Portable applier dispatch used by both the Windows detours and the game-free fake oracle.
