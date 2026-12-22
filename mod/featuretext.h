@@ -61,6 +61,7 @@ inline constexpr Text Table[]={
     {"story_panel","Story orders on screen","A strip under the order tracker says what a shared story order waits for.","Group settings"},
     {"case_markers","Story cases on the map","The cases of your shared story orders show where they lie on the ground, and the map marks each one.","Group settings"},
     {"status_screen","Mod status screen","Press F5 in the game to see what OpenStrand is doing: the server, the features that run, and the ones that do not work and why.","Group settings"},
+    {"overlay","Drawing over the game","The card on the title screen, the scoreboard of a match, the job finder and building from the air are drawn over the game's picture.","Group settings"},
     {"keep_own_look","Keep my own look in the host's save","Your own glasses, cap, suit colour and worn hats are put back after the host's save loads, and a change at a locker is remembered.","Group settings"},
     {"my_character","My character","Others see you as this character, and with See myself as my character on, so do you.","Group settings"},
     {"joiner_cargo","Host's cargo in my game","First join of a shared story: your game holds a copy of the host's loose cargo.","Group settings"},
