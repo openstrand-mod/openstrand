@@ -3,9 +3,9 @@
 User-visible changes in each OpenStrand release, newest first. For players and server hosts. Feature-by-feature
 verification status is in [STATUS.md](STATUS.md).
 
-## Unreleased
+## v0.5.0 (2026-12-23, alpha)
 
-In no download yet. The group's server has to be updated together with the game. Checked with game-free tests; live where an
+The group's server has to be updated together with the game. Checked with game-free tests; live where an
 entry says so, on two game copies on one PC.
 
 ### New
@@ -17,7 +17,7 @@ entry says so, on two game copies on one PC.
 - **Building jobs from the air** in the Strandbox: fly, look, place. Enemies, bosses, structures, cargo, vehicles, weather, zones and traps, tried at once.
 - **Points matches,** for everyone alone or in two to four teams: hold zones, reach checkpoints, beat enemies. The server keeps a ladder.
 - **The title screen says what to do.** A card beside the game's menu says whose game this is, what Continue and New Game do now and who
-  else is there; a guest reads that they wait for the host. `"overlay": false` turns it off. Seen live.
+  else is there; a guest reads that they wait for the host. **Drawing over the game** in the launcher's settings turns it off. Seen live.
 - **Points matches have a scoreboard,** with your own side first, the clock and whether you hold the zone, and the end says who won. A knocked-out
   player plays on from the start after 8 seconds (or what the match says) instead of about two minutes in the Seam. Seen live.
 - **A launcher that asks one thing at a time.** It opens on "What do you want to do?" with four cards: Host a game, Join a friend, Play online,

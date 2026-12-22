@@ -26,11 +26,11 @@ Grids of the same work by piece: [Strandbox entities](status/entities.md), [stor
 
 | Group | Live tests wanted | Build | Research | Design | Polish | All |
 |---|---:|---:|---:|---:|---:|---:|
-| [New — please test](#new--please-test) | 85 | 0 | 0 | 0 | 0 | 85 |
+| [New — please test](#new--please-test) | 88 | 0 | 0 | 0 | 0 | 88 |
 | [Working](#working) | 11 | 0 | 0 | 0 | 1 | 12 |
 | [In development — not ready for testing](#in-development--not-ready-for-testing) | 55 | 3 | 12 | 6 | 1 | 77 |
 | [Legacy (kept, not developed)](#legacy-kept-not-developed) | 0 | 0 | 0 | 0 | 0 | 0 |
-| All | 151 | 3 | 12 | 6 | 2 | 174 |
+| All | 154 | 3 | 12 | 6 | 2 | 177 |
 
 ## New — please test
 
@@ -40,6 +40,9 @@ Grids of the same work by piece: [Strandbox entities](status/entities.md), [stor
 - **Story orders on screen: the order strip and the group panel, hold F4 (`story_panel`)** (id `story-panel`) (shared): Experimental; needs two PCs. [status](../STATUS.md#story-panel) · [record](VERIFICATION.md#the-group-story-display-story_panel)
   - Task: Check the strip and the panel at 1440p and with three players (two games at 1080p were checked: one row per element, hidden in cutscenes, loading and the pause menu; the hand-in card at the terminal).
   - Test: Setup: two players on one shared story order with the default settings (play style **Story with friends**), one holding a case. Do: look top-left under the order tracker; hold **F4**; open the pause menu while holding **F4**; start a cutscene. Expect: a strip of up to three lines saying who has which case and what the order waits for; the whole panel while **F4** is held, also over the pause menu, with your confirm button shown at the terminal options; nothing drawn in the cutscene.
+- **Something to play: one key lists the server's jobs and matches, asks everyone, and takes you to the start (`job_finder`, `play_key`; rule `open_play`)** (id `job-finder`): Experimental; needs two PCs. [status](../STATUS.md#job-finder) · [record](VERIFICATION.md#main-server)
+  - Task: Play a match from the finder with three or more players on the main server.
+  - Test: Setup: **Play online** in the launcher, with two friends or more. Do: one presses **F11** and picks a match; the others press **F11** when asked. Expect: everyone stands at the start within a few seconds, **F11** starts it, and afterwards **Go back** returns you.
 - **Mod status screen, F5: what runs and what does not work (`status_screen`)** (id `status-screen`): Experimental; needs the game. [status](../STATUS.md#status-screen) · [reference](reference/features/status-screen.md)
   - Task: Check it reads at 1440p and with two players in one group (one game at 1080p was checked: pages, F5 and Escape, the health of every feature).
   - Test: Setup: one game with the default settings. Do: press **F5**, press it again twice, press it a fourth time; press **F5** and then **Escape**; press **F5** and open the pause menu. Expect: three pages (Summary, Problems, On in this game) in the corner under the order tracker, the fourth press and Escape and the pause menu close it, "No problems." on a clean game.
@@ -49,6 +52,9 @@ Grids of the same work by piece: [Strandbox entities](status/entities.md), [stor
 - **Story cargo through the case ledger (`share_story_cases`, `story_finish`)** (id `shared-story-cases`) (shared): Experimental; needs two PCs. [status](../STATUS.md#shared-story-cases) · [record](VERIFICATION.md#shared-story-cases)
   - Task: Play split orders after No. 5 and orders with several destinations over a real network, with a late joiner, a holder who disconnects and an older save loaded. Orders 1 and 5 passed with two and three games (2026-12-01), before the ledger carried the story cases; the ledger path has not run a story order live.
   - Test: Setup: players on one group server, the launcher's group play (story cargo is always split), each with the same main or sub order under way. Do: carry different cases, put one down, hand in a partial load, disconnect a holder, then finish at each terminal. Expect: each case is in one porter's hands at a time and whoever takes it has it; a delivered unit stays delivered for everyone; each player finishes with the game's story.
+- **Points matches: capture zones, checkpoints and enemies, alone or in two to four teams, with a scoreboard and a ladder (`jobs`)** (id `points-matches`): Experimental; needs two PCs. [status](../STATUS.md#points-matches) · [record](VERIFICATION.md#main-server)
+  - Task: Play a team match with four players: the live checks had two games, and four players were simulated.
+  - Test: Setup: four players on the main server. Do: play **Hold the hill: teams**. Expect: each side's points count together, a side in the zone alone scores one point a second, two sides in it score nothing, and everyone sees the same winner.
 - **See yourself as your character (`self_character`)** (id `self-view`): Experimental; needs the game. [status](../STATUS.md#self-view) · [record](VERIFICATION.md#seeing-yourself-as-your-character-self_character)
   - Task: Check a clothes change outside a load (the private room's own load, a cutscene, the bike, walking, running and the camera against a wall were checked live on the merged build); then playtesters.
   - Test: Setup: one game with My character set to Fragile and See myself as my character on (the default), a second game on the same server with it off. Do: walk, run, ride a bike, enter the private room from a terminal and leave it, watch a cutscene. Expect: the first game's own screen shows Fragile in place of Sam outside, plain Sam in the room, the cutscene and loads; the log says SELFVIEW showing and Sam shown again with the reason, throw calm, trips 0; the second game draws the first player as Fragile as before.
@@ -61,6 +67,9 @@ Grids of the same work by piece: [Strandbox entities](status/entities.md), [stor
 - **Early-finish questions as dialogs of the game's own (`story_dialogs`)** (id `story-decision-dialogs`) (shared): Experimental; needs two PCs. [status](../STATUS.md#story-decision-dialogs) · [reference](reference/features/group-orders.md#dialogs-story_dialogs)
   - Task: Verify the dialogs live: the common dialogue opens unpaused with our title, a non-default button (LEFT then ENTER) reaches the mod, the title's countdown is rewritten, and the asker's wait opens once the terminal's menu has closed. Decline and withdraw are proven in the fake world only.
   - Test: Setup: two or three players on one group server at the same story order's terminal with **Finishing early** set to ask. Do: one player confirms a hand-in with cases missing; the others press LEFT then ENTER on Decline; repeat and press LEFT twice then ENTER on Agree; repeat, leave the terminal's menu and choose Withdraw on the asker's dialog (or hold F10 in the menu). Expect: the friends' dialogs show the name, the cases and the seconds; the asker sees Waiting for your friends; a decline ends the question for everybody; Withdraw closes the friends' dialogs; Later closes one and a short F10 tap opens it again.
+- **Building jobs from the air: fly, look, place, change and play (`strandbox`, `overlay`)** (id `strandbox-air`): Experimental; needs two PCs. [status](../STATUS.md#strandbox-air) · [record](VERIFICATION.md#main-server)
+  - Task: Build a job from nothing, publish it and have a friend play it from its link.
+  - Test: Setup: **Play online**. Do: press **F6**, choose a whole job under **Begin with**, move and change its parts, press **Enter** to play it, then publish it (Strandbox menu, **Share**) and send the copied link. Expect: it plays as you built it, and the link opens it in your friend's game.
 - **Story cases on the map (`case_markers`)** (id `story-case-markers`) (shared): Experimental; needs two PCs. [status](../STATUS.md#story-case-markers) · [reference](reference/features/story-case-markers.md)
   - Task: Check that a case's map pin and HUD marker go when a friend picks it up (a dropped case's marker and pin were checked in two games).
   - Test: Setup: two players on one group server with the same story order under way and a case per unit in the ledger. Do: one puts a case on the ground within 300 m of the other; look at the other's HUD and map; take the case. Expect: `Case K . dropped by NAME` at the case and `Order N case K (ground)` on the map; a friend holding a case has it on their own marker; the pin goes when the case is taken.

@@ -285,6 +285,20 @@ Design: [jobs.md](reference/features/jobs.md#hostile-mode).
 > maximum charge, kept the 20 % floor, and was refused during the 10 s immunity. A job's own `pvp` rules were
 > applied. Per-run scores appeared in the result and on the job board. Result: passed.
 
+<a id="main-server"></a>
+### The main server's play: finder, matches and building from the air (`job_finder`, `overlay`, `strandbox`; rule `open_play`)
+
+- **Live 2026-12-22, one PC, two copies of the game and a server** (`dskit smoke jobmatch`, `titleflow`; one copy: `dskit probe strandfly`). A points
+  match with a capture zone: alone in it scores, a rival in it stops both, both games name the same winner. The same as a hostile match
+  published on the server: a shove lands, a player who falls to their death is back at the start in seconds and scores, the server's
+  ladder has the win. A convoy delivery of the job's own two crates. The finder: the key opens it, a search finds the match, the other player is asked by name,
+  both are taken to its start from 300 and 500 m away, play, and one goes back. The title screen's card for host and guest.
+  Building from the air: flying, placing by aim, structures, vehicles, cargo with a delivery point, enemies that come when an area is entered; four of the five whole
+  jobs were played to their end.
+- **Without the game, same day:** four simulated players in a team match through the real relay; 100 simulated players in one spot used 5 % of a core,
+  27 MB and 16 Mbit/s on the server, 200 spread out 3 %.
+- **Not checked:** more than two real players, Epic and Xbox copies, HDR, a boss match won with a weapon.
+
 <a id="strandbox"></a>
 ### Strandbox, the job editor (`strandbox`)
 

@@ -43,11 +43,11 @@ Live checks used two or three copies of the game on one PC; the main paths also 
 
 | Group | Supported | Experimental | In development | Planned | All |
 |---|---:|---:|---:|---:|---:|
-| [New — please test](#new--please-test) | 0 | 40 | 45 | 0 | 85 |
+| [New — please test](#new--please-test) | 0 | 43 | 45 | 0 | 88 |
 | [Working](#working) | 42 | 8 | 0 | 0 | 50 |
 | [In development — not ready for testing](#in-development--not-ready-for-testing) | 0 | 35 | 30 | 18 | 83 |
 | [Legacy (kept, not developed)](#legacy-kept-not-developed) | 1 | 0 | 0 | 0 | 1 |
-| All | 43 | 83 | 75 | 18 | 219 |
+| All | 43 | 86 | 75 | 18 | 222 |
 
 Open work for contributors and testers: [docs/TASKS.md](docs/TASKS.md).
 Grids: [Strandbox entities](docs/status/entities.md), [story](docs/status/story.md).
@@ -66,13 +66,16 @@ Story co-op features built and not yet verified, or verified once and wanting mo
 | Feature | Part | Status | Verified live | Record |
 |---|---|---|---|---|
 | <a id="story-panel"></a>Story orders on screen: the order strip and the group panel, hold F4 (`story_panel`) | <a id="story-mode"></a><a id="story-together"></a>Story (shared) | Experimental | Partly, 2026-12-05 | [record](docs/VERIFICATION.md#the-group-story-display-story_panel) |
+| <a id="job-finder"></a>Something to play: one key lists the server's jobs and matches, asks everyone, and takes you to the start (`job_finder`, `play_key`; rule `open_play`) | <a id="post-story-mode"></a><a id="post-story-jobs"></a><a id="orders-races-and-jobs"></a>Post-story | Experimental | 2026-12-22 | [record](docs/VERIFICATION.md#main-server) |
 | <a id="status-screen"></a>Mod status screen, F5: what runs and what does not work (`status_screen`) | <a id="both-parts"></a><a id="both-together"></a>Both | Experimental | 2026-12-05 | [reference](docs/reference/features/status-screen.md) |
 | <a id="group-cargo"></a>Cargo through the case ledger: set down, picked up, handed over, story cargo (`case_ledger`; rule `cargo`) | <a id="both-world"></a>Both | Experimental | 2026-12-03 | [record](docs/VERIFICATION.md#cargo-set-down-for-the-others) |
 | <a id="shared-story-cases"></a>Story cargo through the case ledger (`share_story_cases`, `story_finish`) | <a id="story-orders"></a>Story (shared) | Experimental | Partly, 2026-12-01 | [record](docs/VERIFICATION.md#shared-story-cases) |
+| <a id="points-matches"></a>Points matches: capture zones, checkpoints and enemies, alone or in two to four teams, with a scoreboard and a ladder (`jobs`) | Post-story | Experimental | 2026-12-22 | [record](docs/VERIFICATION.md#main-server) |
 | <a id="self-view"></a>See yourself as your character (`self_character`) | Both | Experimental | 2026-12-21 | [record](docs/VERIFICATION.md#seeing-yourself-as-your-character-self_character) |
 | <a id="own-look"></a>Your own look after a start from another player's save (`keep_own_look`) | Both | Experimental | 2026-12-13 | [reference](docs/reference/features/own-look.md) |
 | <a id="story-early-finish"></a>Finishing a story order early (`story_early_finish`) | Story (shared) | Experimental | Partly, 2026-12-01 | [record](docs/VERIFICATION.md#shared-story-cases) |
 | <a id="story-decision-dialogs"></a>Early-finish questions as dialogs of the game's own (`story_dialogs`) | Story (shared) | Experimental | Yes (undated) | [reference](docs/reference/features/group-orders.md#dialogs-story_dialogs) |
+| <a id="strandbox-air"></a>Building jobs from the air: fly, look, place, change and play (`strandbox`, `overlay`) | <a id="post-story-strandbox"></a>Post-story | Experimental | 2026-12-22 | [record](docs/VERIFICATION.md#main-server) |
 | <a id="story-case-markers"></a>Story cases on the map (`case_markers`) | Story (shared) | Experimental | Partly, 2026-12-05 | [reference](docs/reference/features/story-case-markers.md) |
 | <a id="group-handover"></a>Handing cargo to another player, H (`group_handover`; rule `cargo`) | Both | Experimental | 2026-11-21 | [record](docs/VERIFICATION.md#cargo-handed-to-another-player) |
 | <a id="group-handover-prompt"></a>The next H hand-over action in the game's HUD (`handover_prompt`; rule `cargo`) | Both | In development | — | [record](docs/VERIFICATION.md#hand-over-action-hud) |
@@ -214,13 +217,13 @@ Built or planned, outside this release's testing focus (story co-op). Kept; do n
 
 | Feature | Part | Status | Verified live | Record |
 |---|---|---|---|---|
-| <a id="group-replays"></a>Boss Battle replays together (`group_replays`) | <a id="post-story-mode"></a><a id="post-story-bosses"></a>Post-story | In development | — | [record](docs/VERIFICATION.md#story-bosses-together) |
+| <a id="group-replays"></a>Boss Battle replays together (`group_replays`) | <a id="post-story-bosses"></a>Post-story | In development | — | [record](docs/VERIFICATION.md#story-bosses-together) |
 | <a id="group-boss-replays"></a>A story BT boss on demand (`group_boss_replays`) | Post-story | In development | — | [record](docs/VERIFICATION.md#story-bt-boss-on-demand) |
 | <a id="route"></a>Route challenges: record a line, run it in a corridor, K (`route`) | <a id="post-story-races"></a>Post-story | Experimental | 2026-11-18 | [record](docs/VERIFICATION.md#route-challenges) |
 | <a id="route-together"></a>Races: challenges started together and the game's leaderboards (`route_together`) | Post-story | In development | — | [record](docs/VERIFICATION.md#racing-together-the-games-leaderboards-and) |
 | <a id="player-stats"></a>Player statistics and server leaderboards (`player_stats`) | Post-story | In development | — | [record](docs/VERIFICATION.md#player-statistics-and-leaderboards) |
 | <a id="route-test-mode-marks"></a>Route challenge results from a game in test mode, marked and kept apart on boards | Post-story | In development | — | [reference](docs/reference/features/route-challenges.md#test-mode-results) |
-| <a id="community-jobs"></a>Jobs: community jobs run alone, as a convoy or as a race; the server's job store, referee and boards (`jobs`) | <a id="post-story-jobs"></a><a id="orders-races-and-jobs"></a>Post-story | Experimental | 2026-11-23 | [record](docs/VERIFICATION.md#jobs) |
+| <a id="community-jobs"></a>Jobs: community jobs run alone, as a convoy or as a race; the server's job store, referee and boards (`jobs`) | Post-story | Experimental | 2026-11-23 | [record](docs/VERIFICATION.md#jobs) |
 | <a id="story-jobs"></a>Story jobs: six Boss Battle replays and standard orders from the built-in catalogue (`jobs`) | Post-story | Experimental | 2026-11-23 | [record](docs/VERIFICATION.md#jobs) |
 | <a id="job-board"></a>The job board page in the game: community and story jobs, load, start, board, like (`jobs`, `job_board_key`) | Post-story | Experimental | 2026-11-23 | [record](docs/VERIFICATION.md#jobs) |
 | <a id="launcher-jobs-tab"></a>Launcher Jobs tab: browse, copy/import, like/unlike and queue for next launch | Post-story | Experimental | 2026-11-23 | [record](docs/VERIFICATION.md#launcher-jobs-tab) |
@@ -231,7 +234,7 @@ Built or planned, outside this release's testing focus (story co-op). Kept; do n
 | <a id="job-cargo"></a>A job's own cargo, tracked and handed in at a terminal or a finish | Post-story | Planned | — | [reference](docs/reference/features/jobs.md#phase-2-spawners-and-the-catalogue) |
 | <a id="jobs-link"></a>Jobs and job runs over an OpenStrand link | Post-story | Planned | — | [reference](docs/reference/features/jobs.md#sharing-and-browsing) |
 | <a id="native-orders"></a>Native custom orders: an order at a terminal with its cargo, handed in at another | Post-story | Planned | — | [reference](docs/reference/features/route-challenges.md#planned-extensions) |
-| <a id="strandbox-editor"></a>Strandbox: the in-game job editor, with dry runs (`strandbox`) | <a id="post-story-strandbox"></a>Post-story | Experimental | 2026-11-23 | [record](docs/VERIFICATION.md#strandbox) |
+| <a id="strandbox-editor"></a>Strandbox: the in-game job editor, with dry runs (`strandbox`) | Post-story | Experimental | 2026-11-23 | [record](docs/VERIFICATION.md#strandbox) |
 | <a id="strandbox-key"></a>Strandbox's own key, **F6**, without the debug menu (`strandbox_key`; the launcher's publishing setting) | Post-story | In development | — | [record](docs/VERIFICATION.md#strandbox) |
 | <a id="job-web-editor"></a>A web editor for jobs on the dashboard's map: polygons and checkpoints | Post-story | In development | — | [reference](docs/reference/features/jobs.md#the-web-job-editor) |
 | <a id="traps"></a>Traps: catcher boss traps and MULE traps spawned in the open world by a job | <a id="post-story-spawning"></a>Post-story | Experimental | 2026-11-23 | [record](docs/VERIFICATION.md#open-world-spawners) |
