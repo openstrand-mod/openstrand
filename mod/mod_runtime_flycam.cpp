@@ -425,7 +425,7 @@ bool flycamAllowed(Runtime& r){return r.inWorldNow()&&!(r.cache.local.flags&(ds:
     }
     void Runtime::flyCamera(const mod::puppet::Transform& t){
         mod::overlay::Camera c;c.at=t.position;for(size_t i=0;i<9;++i)c.rotation[i]=t.rotation[i];
-        float fov=0;if(sampler&&sampler->read(flycamCamera->camera()+0x3c4,&fov,4)&&fov>10&&fov<150)c.fov=fov;   // CameraEntity::FOV
+        float fov=0;if(sampler&&sampler->read(flycamCamera->camera()+mod::flycam::CameraFov,&fov,4)&&fov>10&&fov<150)c.fov=fov;
         mod::overlay::camera(c);
     }
     // What the overlay shows is creator.h's picture of the draft, the hand and what they point at.
