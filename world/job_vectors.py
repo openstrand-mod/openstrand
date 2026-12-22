@@ -287,7 +287,7 @@ def main(tool, out_path):
     storm = {"id": "storm", "asset": "timefall", "at": [5.1, 0, 3], "radius": 150, "name": "Downpour"}
     case("weather", ob([storm, put(put(storm, ["id"], "sun"), ["asset"], "clear_sky")], [{"message": "m"}])); case("weather plain", ob([drop(storm, ["radius"])], [{"message": "m"}])); bad("weather placed", ob([storm], [{"place": ["storm"]}]))
     bad("weather 19 m", ob([put(storm, ["radius"], 19)], [{"message": "m"}])); bad("weather 7", ob([put(storm, ["id"], "v%d" % i) for i in range(7)], [{"message": "m"}])); bad("weather yaw", ob([put(storm, ["yaw"], 1)], [{"message": "m"}]))
-    case("hour 0", put(minimal, ["hour"], 0)); case("hour 23", put(minimal, ["hour"], 23)); case("hour null", put(minimal, ["hour"], None)); bad("hour 24", put(minimal, ["hour"], 24)); bad("hour text", put(minimal, ["hour"], "night"))
+    bad("hour", put(minimal, ["hour"], 3)); case("storm", ob([put(storm, ["asset"], "storm")], [{"message": "m"}]))
     match = {"format": 4, "name": "Match", "start": {"at": [0, 0, 0]}, "areas": [{"id": "z1", "circle": {"at": [9, 0, 0], "radius": 20}, "capture": True}, {"id": "z2", "polygon": [[0, 0], [9, 0], [9, 9]], "capture": True}], "stages": [{"id": "s1", "objectives": [{"points": {"to": 100, "seconds": 600}}]}]}
     case("points", match); case("points no end", put(match, ["stages", 0, "objectives", 0], {"points": {"to": 10}})); bad("points 9", put(match, ["stages", 0, "objectives", 0], {"points": {"to": 9}})); bad("points nothing", put(match, ["areas"], []))
     bad("points field", put(match, ["stages", 0, "objectives", 0], {"points": {"to": 10, "team": 1}})); case("capture false", put(match, ["areas", 1, "capture"], False)); bad("capture text", put(match, ["areas", 0, "capture"], "yes"))

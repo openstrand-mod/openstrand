@@ -32,8 +32,6 @@ public:
     explicit Reader(const discovery::Sampler& s,Sites sites={}):memory_(s),sites_(sites) {}
     Observation read(const std::array<double,3>& gamePosition) const;
 };
-// The game's own setter (Game_SetTimeOfDay), its code checked first; throws when it differs. Game thread only.
-std::function<void(float hour,float seconds)> nativeSetTime(const discovery::Sampler&,Sites sites={});
 bool readCommand(const std::string& content,const std::string& runStamp);
 std::string row(const Observation&);
 }

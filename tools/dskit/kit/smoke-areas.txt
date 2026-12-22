@@ -486,6 +486,7 @@ smoke vehdrive       covers: vehicles
 smoke vehfollow      covers: vehicles
 smoke hostile        covers: hostile
 smoke jobconvoy      covers: jobs
+smoke jobmatch       covers: jobs
 smoke convoytraps    covers: jobs enemies mule-authority
 smoke mulesam        covers: mule-authority enemies
 smoke launcherjobs   covers: launcher-jobs jobs

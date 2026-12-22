@@ -260,7 +260,7 @@ std::optional<Job> parse(const std::string& s,std::string* why){
         V v;
         try{v=json::Parser::parse(s,BytesMax);}catch(const Bad&){throw;}catch(const std::exception& e){bad(std::string("not JSON (")+e.what()+")");}
         only(v,"the job",{"format","id","version","author","forked_from","name","text","kind","content","modes","team","start","route","paths",
-                          "checkpoints","areas","objects","stages","finish","restrictions","triggers","pvp","hour"});
+                          "checkpoints","areas","objects","stages","finish","restrictions","triggers","pvp"});
         for(auto k:{"format","name","stages"})if(!v.has(k))bad(std::string("the job needs ")+k);
         Job j;
         j.format=whole(v.get("format"),"format",0,1000);
@@ -297,7 +297,6 @@ std::optional<Job> parse(const std::string& s,std::string* why){
                 if(!a.isString()||!seen.insert(a.string()).second)bad("pvp.actions: each action once");
                 if(a.string()=="shove")r.shove=true;else if(a.string()=="battery")r.battery=true;else bad("pvp.actions: unknown action");}
             j.pvp=r;}
-        if(v.has("hour")&&!v.get("hour").isNull())j.hour=whole(v.get("hour"),"hour",0,23);
         if(v.has("modes")){
             const V& m=v.get("modes");if(!m.isArray()||m.items().empty()||m.items().size()>3)bad("modes must list coop, race or hostile");
             bool seen[4]={};for(auto& x:m.items()){int i=pick(x,"modes",ModeNames,1);if(seen[i])bad("modes: each once");seen[i]=true;}
@@ -577,7 +576,6 @@ std::string write(const Job& given,bool rules,bool id){
     o+="],\"pvp\":";
     if(!j.pvp)o+="null";
     else{o+="{\"actions\":[";if(j.pvp->shove)o+="\"shove\"";if(j.pvp->battery)o+=std::string(j.pvp->shove?",":"")+"\"battery\"";o+="],\"friendly_fire\":false}";}
-    if(j.hour)o+=",\"hour\":"+u(*j.hour);   // only when it has one: older jobs keep their digest
     o+="}";
     return o;
 }

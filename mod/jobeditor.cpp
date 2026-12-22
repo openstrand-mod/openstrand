@@ -807,7 +807,6 @@ std::optional<Result> Editor::sceneEdit(const std::vector<std::string>& w){
         if(k=="convoy"){remember();draft_.modes={M::Coop};return set("played together, as a convoy");}
         if(k=="race"){remember();draft_.modes={M::Race,M::Coop};return set("a race: everyone for himself");}
         if(k=="hostile"){remember();draft_.modes={M::Hostile,M::Race};draft_.pvp=jobs::HostileRules{true,true};return set("a hostile race: runners may shove and drain each other");}
-        if(const auto* h=skykinds::hour(k)){remember();if(draft_.hour&&*draft_.hour==h->hour){draft_.hour.reset();return set("played at any time of day");}draft_.hour=h->hour;return set(std::string("played at ")+k);}
         if(k=="points"){
             if(!managed_)return refuse("this job has its own stages");
             bool zones=false;for(auto& a:draft_.areas)zones|=a.capture;

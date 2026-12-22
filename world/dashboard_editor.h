@@ -22,7 +22,7 @@ const RULES=['corridor','no_vehicles','time_limit','min_cases','no_death','no_do
 const BUILDS=['shelter','generator','postbox','watchtower','zipline','ladder','bridge_30','bridge_45','chiral_bridge','jump_ramp'];   // mod/buildkinds.h
 const CARGO=['resins_small','resins','metals','ceramics','chemicals','special_alloys','chiral_crystals'];   // mod/cargokinds.h
 const VEHICLES=['trike','truck'];   // mod/vehiclekinds.h
-const WEATHER=['timefall','clear_sky'];   // mod/skykinds.h
+const WEATHER=['timefall','storm','clear_sky'];   // mod/skykinds.h
 const PHASE2_RULES=['vehicle','cargo_damage','max_weight','min_weight','no_structures','equipment','night','timefall'];
 const PHASE2_ACTIONS=['spawn_mules','bt_area','spawn_boss','spawn_vehicle','weather','time'];
 // spawnkinds.h: [name, ceiling alive at once, behaviours (1 hold, 2 roam, 4 toward), default spread, boss]
@@ -134,7 +134,7 @@ function action(v,w){
  else bad(w+': unknown action "'+kind+'"');
  return a;}
 function parseValue(v){
- only(v,'the job',['format','id','version','author','forked_from','name','text','kind','content','modes','team','start','route','paths','checkpoints','areas','objects','stages','finish','restrictions','triggers','pvp','hour']);
+ only(v,'the job',['format','id','version','author','forked_from','name','text','kind','content','modes','team','start','route','paths','checkpoints','areas','objects','stages','finish','restrictions','triggers','pvp']);
  for(const k of ['format','name','stages'])if(!has(v,k))bad('the job needs '+k);
  const j={format:whole(v.format,'format',0,1000),id:'',version:1,author:null,forkedFrom:null,name:'',text:'',modes:['coop','race'],pvp:null,teamMin:1,teamMax:8,
   start:{at:[0,0,0],radius:10,cases:0,give:[],countdown:true},route:null,paths:[],checkpoints:[],areas:[],objects:[],stages:[],finish:null,restrictions:[],triggers:[]};
@@ -151,7 +151,6 @@ function parseValue(v){
  if(has(v,'kind')){if(v.kind!=='player'&&v.kind!=='story')bad('kind must be player or story');
   if(v.kind==='story')bad('a story job is made in the game, not here');}
  if(has(v,'content')&&v.content!==null)bad('content must be null for a player job');
- if(has(v,'hour')&&v.hour!==null)j.hour=whole(v.hour,'hour',0,23);
  if(has(v,'pvp')&&v.pvp!==null){const p=v.pvp;only(p,'pvp',['actions','friendly_fire']);
   if(flag(p,'friendly_fire','pvp',false))bad('pvp.friendly_fire must be false: team members cannot hit each other');
   if(!Array.isArray(p.actions)||p.actions.length>2)bad('pvp.actions lists shove and battery, each once (or none)');
@@ -363,7 +362,6 @@ function write(given,rules,id){const j=clone(given);j.objects=j.objects||[];adop
   +actionsJson(t.actions)+']}').join(',');
  o+='],"pvp":';
  if(!j.pvp)o+='null';else{o+='{"actions":[';if(j.pvp.shove)o+='"shove"';if(j.pvp.battery)o+=(j.pvp.shove?',':'')+'"battery"';o+='],"friendly_fire":false}';}
- if(j.hour!==undefined)o+=',"hour":'+j.hour;
  return o+'}';}
 const canonical=j=>write(j,false,true);
 const rulesText=j=>write(j,true,true);

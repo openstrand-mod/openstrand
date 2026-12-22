@@ -145,7 +145,7 @@ struct Job {
     unsigned format=Format;std::string id;unsigned version=1;std::optional<Author> author;std::optional<Fork> forkedFrom;
     std::string name,text;bool story=false;Content contentRef;   // story: "kind": "story" with "content"
     std::vector<Mode> modes{Mode::Coop,Mode::Race};
-    std::optional<HostileRules> pvp;std::optional<unsigned> hour;   // hour: the time of day it is played at (0..23)
+    std::optional<HostileRules> pvp;
     unsigned teamMin=1,teamMax=8;Start start;std::optional<Line> line;std::vector<Path> paths;std::vector<Checkpoint> checkpoints;std::vector<Area> areas;
     std::vector<Stage> stages;std::optional<Zone> finish;std::vector<Restriction> restrictions;std::vector<Trigger> triggers;
     std::vector<Object> objects;   // what the job places; a `place` action is held as one Spawn action per object, with its id and a copy of it

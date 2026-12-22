@@ -494,6 +494,7 @@ std::string Glue::statusJson() const {
     o+=",\"mode\":\""+std::string(jobs::modeName(r.mode()))+"\",\"stage\":"+std::to_string(r.stage())+",\"stages\":"+std::to_string(j.stages.size());
     o+=",\"elapsed_ms\":"+std::to_string(r.elapsed())+",\"result_ms\":"+std::to_string(r.result())+",\"penalty_ms\":"+std::to_string(r.penalty());
     o+=",\"reason\":\""+clean(r.reason())+"\",\"team\":"+std::to_string(r.team())+",\"together\":"+(r.together()?"true":"false");
+    o+=",\"points\":"+std::to_string(r.points())+",\"points_rival\":"+std::to_string(r.pointsRival())+",\"points_team\":"+std::to_string(r.pointsTeam());
     o+=",\"members\":"+std::to_string(r.convoy().members().size())+",\"active\":"+std::to_string(r.convoy().active().size());
     o+=",\"events_out\":"+std::to_string(eventsOut_)+",\"events_in\":"+std::to_string(eventsIn_)+",\"queued\":"+std::to_string(out_.size())+",\"dropped\":"+std::to_string(dropped_);
     o+=",\"arena_fight\":"+std::to_string(arenaFights_.empty()?0:arenaFights_.begin()->second.serial)+",\"arena_fights\":"+std::to_string(arenaFights_.size())+",\"arena_preload\":\""+clean(preloading_)+"\"";
@@ -527,7 +528,9 @@ std::string Glue::scoreJson() const {
 }
 // ---- Hostile mode and a race's places (hostile.h) -----------------------------------------------------------------
 void Glue::mine(const jobs::TeamEvent& e){
-    if(runner_&&jobs::pointsOf(runner_->job())){mine_.score=runner_->points();return;}
+    if(runner_&&jobs::pointsOf(runner_->job())){
+        if(e.kind==jobs::EventKind::Points&&runner_->points()/5!=mine_.score/5)log_.push_back("JOB points "+std::to_string(runner_->points())+", best rival "+std::to_string(runner_->pointsRival())+", together "+std::to_string(runner_->pointsTeam())+"\n");
+        mine_.score=runner_->points();return;}
     if(e.kind==jobs::EventKind::Checkpoint||e.kind==jobs::EventKind::StageDone)++mine_.score;}
 void Glue::standing(uint64_t source,jobs::EventKind k,uint16_t seq,uint16_t arg,uint64_t now){
     if(source==self_)return;

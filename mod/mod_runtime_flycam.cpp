@@ -7,7 +7,6 @@
 #include "cargokinds.h"
 #include "vehiclekinds.h"
 #include "skykinds.h"
-#include "environment.h"
 #include "weather.h"
 #include "own_strand.h"
 #include "mule_goal.h"
@@ -228,7 +227,6 @@ bool flycamAllowed(Runtime& r){return r.inWorldNow()&&!(r.cache.local.flags&(ds:
             items.push_back({"capture","Capture zone","Compete"});
             for(auto& x:std::initializer_list<std::pair<const char*,const char*>>{{"points","Points match"},{"race","Race"},{"hostile","Hostile race"},{"convoy","Play together"}})items.push_back({x.first,x.second,"Compete",true});
             for(auto& c:mod::skykinds::Kinds)items.push_back({c.name,c.title,"Sky"});
-            for(auto& c:mod::skykinds::Hours)items.push_back({c.name,c.title,"Sky",true});
             for(auto& c:mod::cargokinds::Kinds)items.push_back({c.name,c.title,"Cargo"});
             for(auto& c:mod::vehiclekinds::Kinds)items.push_back({c.name,c.title,"Vehicles"});
             for(auto& b:mod::buildkinds::Kinds)items.push_back({b.name,b.title,"Structures"});
@@ -381,7 +379,6 @@ bool flycamAllowed(Runtime& r){return r.inWorldNow()&&!(r.cache.local.flags&(ds:
         seen.words=editor->writing().most==mod::jobs::MessageMax?"message":seen.chosen?"name":"name the job";
         {const auto& d=editor->draft();std::string rules=d.has(mod::jobs::Mode::Hostile)?"Hostile race":d.has(mod::jobs::Mode::Race)?"Race":"Played together";
          if(const auto* p=mod::jobs::pointsOf(d))rules+="  |  first to "+std::to_string(p->cases)+" points";
-         if(d.hour)for(auto& h:mod::skykinds::Hours)if(h.hour==*d.hour)rules+=std::string("  |  ")+h.title;
          s->rules=rules;}
         s->title=editor->draft().name;if(flyWriting){s->asks=flyAsks.what+"   (Enter keeps it, Esc leaves it)";s->typed=flyTyped;}
         if(flyReturn!=FlyReturn::No)s->action=flyReturn==FlyReturn::Play?"Going to the start of the job...":"Back to Sam...";
@@ -444,33 +441,25 @@ bool flycamAllowed(Runtime& r){return r.inWorldNow()&&!(r.cache.local.flags&(ds:
             note(("STAGE "+w.id+" type "+std::to_string(w.type)+" asked for as record "+std::to_string(id)+"\n").c_str());}
 #endif
     }
-    // The weather and the hour of the draft (seen while it is made) or of the run under way, in this game only; the hour it was before
-    // comes back afterwards.
+    // The weather of the draft (seen while it is made) or of the run under way, in this game only; it blows over by itself.
     void Runtime::tickJobSky(uint64_t now){
         if(now<jobSkyAt+250||!sampler)return;
         jobSkyAt=now;
         const mod::jobs::Job* job=nullptr;
         if(editor&&editor->active())job=&editor->draft();
         else if(jobGlue&&jobGlue->runner()){using S=mod::jobs::State;const auto st=jobGlue->runner()->state();if(st==S::Held||st==S::Running||st==S::Suspended)job=&jobGlue->runner()->job();}
-        const bool sky=job&&(job->hour||mod::jobs::weatherOf(*job));
-        if((!sky&&!jobHourWas)||(!inWorldNow()&&!flyEditing))return;
+        const bool sky=job&&mod::jobs::weatherOf(*job);
+        if(!sky||(!inWorldNow()&&!flyEditing)){if(!sky)jobSkyKey.clear();return;}
         const auto anchor=anchorNow();if(!anchor.entity)return;
-        if(jobSkyPorter!=anchor.entity){jobSkyPorter=anchor.entity;jobHour.reset();jobHourWas.reset();jobSkyRenewed=0;}   // a load: its own hour again
+        if(jobSkyPorter!=anchor.entity){jobSkyPorter=anchor.entity;jobSkyRenewed=0;}
         try{
-            if(sky&&mod::jobs::weatherOf(*job)&&!jobWeather)jobWeather=mod::weather::nativeApi(*sampler);
-            if(job&&jobWeather){std::string key;for(auto& o:job->objects)if(!o.weather.empty())key+=o.weather+std::to_string(int(o.spawn.at.x))+","+std::to_string(int(o.spawn.at.z))+","+std::to_string(o.spawn.spread)+";";
+            if(!jobWeather)jobWeather=mod::weather::nativeApi(*sampler);
+            {std::string key;for(auto& o:job->objects)if(!o.weather.empty())key+=o.weather+std::to_string(int(o.spawn.at.x))+","+std::to_string(int(o.spawn.at.z))+","+std::to_string(o.spawn.spread)+";";
                 if(!key.empty()&&(key!=jobSkyKey||now>=jobSkyRenewed+mod::skykinds::RenewMs)){
                     if(key!=jobSkyKey)note(("JOBSKY "+key+"\n").c_str());
                     jobSkyKey=key;jobSkyRenewed=now;unsigned slot=mod::skykinds::FirstSlot;
                     for(auto& o:job->objects)if(const auto* k=mod::skykinds::find(o.weather))
-                        jobWeather->influence(k->rain?mod::weather::Mode::Rain:mod::weather::Mode::Clear,{o.spawn.at.x,o.spawn.at.z,o.spawn.at.y},float(o.spawn.spread),mod::skykinds::LifetimeS,slot++);}}
-            const std::optional<unsigned> want=job?job->hour:std::nullopt;
-            if(want!=jobHour){
-                if(!jobSetTime)jobSetTime=mod::environment::nativeSetTime(*sampler);
-                const auto o=mod::environment::Reader(*sampler).read(anchor.pose.position);if(!o.available)return;
-                if(want){if(!jobHourWas)jobHourWas=o.hour;jobSetTime(float(*want),2);note(("JOBSKY hour "+std::to_string(*want)+" (it was "+std::to_string(o.hour)+")\n").c_str());}
-                else if(jobHourWas){jobSetTime(*jobHourWas,2);note(("JOBSKY hour back to "+std::to_string(*jobHourWas)+"\n").c_str());jobHourWas.reset();}
-                jobHour=want;}
+                        jobWeather->influence(k->mode==2?mod::weather::Mode::Storm:k->mode?mod::weather::Mode::Rain:mod::weather::Mode::Clear,{o.spawn.at.x,o.spawn.at.z,o.spawn.at.y},float(o.spawn.spread),mod::skykinds::LifetimeS,slot++);}}
         }catch(const std::exception& e){if(!jobSkyNoted){jobSkyNoted=true;note((std::string("JOBSKY unavailable: ")+e.what()+"\n").c_str());}}
     }
     // The loaded run's own cargo: made at its places once the run is under way (the convoy's host makes it, the others see it as

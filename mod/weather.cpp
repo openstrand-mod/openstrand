@@ -13,6 +13,7 @@ bool q(const discovery::Sampler& s,uint64_t a,uint64_t& v){return s.read(a,&v,8)
 #endif
 CoreArgs coreArgs(Mode m){
     if(m==Mode::Rain)return {-1.f,2,true};
+    if(m==Mode::Storm)return {-2.f,2,true};   // the rain wrapper's call (0x2e14f60: target, type, owner, detach on the stack), as wet as the map goes
 #ifndef MUTANT_WEATHER_CLEAR_AS_RAIN
     if(m==Mode::Clear)return {1.f,0,true};
 #else
@@ -42,7 +43,7 @@ void influence(const discovery::Sampler& s,Mode m,uint64_t w,const double* posit
     using InfluenceFn=void(*)(uint64_t,const double*,float,float,void*,bool);
     using CoreFn=void(*)(uint64_t,const double*,float,float,float,uint8_t,void*,bool);
     const auto a=coreArgs(m);if(!a.ok)return;
-    if(pinTable(codepins::buildName(s)).size()==1)
+    if(m==Mode::Storm||pinTable(codepins::buildName(s)).size()==1)
         reinterpret_cast<CoreFn>(s.base+Core)(w,position,radius,lifetime,a.target,a.type,owner,false);
     else reinterpret_cast<InfluenceFn>(s.base+(m==Mode::Rain?RainFn:ClearFn))(w,position,radius,lifetime,owner,false);
 }

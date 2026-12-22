@@ -198,7 +198,7 @@ def words(p):
     job('stopped', 'back'); job('closed', 'close')
 
 def match(p):
-    # A match made from the air: timefall over a capture zone at night, first to a number of points; the hour comes back at the end.
+    # A match made from the air: a storm over a capture zone, first to a number of points.
     show = r'^(STRANDBOX|JOB|JOBSKY|ENVIRONMENT) '
     job = lambda what, *line, **k: p.command(what, 'puppet.job', ['edit', *line], k.pop('expect', r'^STRANDBOX '), capture=show, kind='native', **k)
     look = lambda what: p.command(what, 'puppet.environment', ['read'], r'^ENVIRONMENT ', capture=show)
@@ -206,15 +206,15 @@ def match(p):
     job('a new draft', 'new', expect=r'^STRANDBOX new')
     p.pad('F6: up, looking down', 'key F6 250', 'wait 2500', 'key E 2500', 'look 0 -1 450', 'wait 1500', expect=r'^STRANDBOX flying', capture=show, stop=True)
     zone, _ = p.pad('the next shelf: a capture zone', 'key D 2500', 'press BACK 120', 'wait 300', 'press A 150', 'wait 800', expect=r'^STRANDBOX put capture', capture=show, stop=True); p.shot('match-zone')
-    job('timefall over it', 'put', 'timefall', '1145', '149', '295', expect=r'^JOBSKY timefall'); job('at night', 'put', 'night', expect=r'^JOBSKY hour 0')
-    p.sleep(8); p.shot('match-night'); look('the hour and weather now')
+    job('a storm over it', 'put', 'storm', '1145', '149', '295', expect=r'^JOBSKY storm')
+    p.sleep(8); p.shot('match-storm'); look('the hour and weather now')
     p.pad('B: down', 'press B 150', 'wait 4000', capture=show); p.shot('match-ground')
     job('the match', 'dry', expect=r'^JOB state held -> running', secs=30)
     import re
     m = re.search(r'put capture (\S+) (\S+) ([\d.-]+)', '\n'.join(zone['lines'])); x, z, y = m.groups() if m else ('0', '0', '0')
     p.ride('goto', x, y, str(float(z) + 1)); p.sleep(12); p.shot('match-holding'); p.command('the points', 'puppet.job', ['status'], r'^JOB ', capture=show)
     offset = p.mark(); p.observe('first to 100: it ends', 110, show, until=r'^JOB state running -> finished', offset=offset); p.shot('match-won'); p.sleep(4)
-    job('closed: the hour comes back', 'close', expect=r'^JOBSKY hour back'); p.sleep(3); look('the hour and weather after'); p.shot('match-after')
+    job('closed', 'close'); p.sleep(3); look('the weather after'); p.shot('match-after')
 
 STEPS = [('start', 'native', 'F6: Strandbox opens and the camera leaves Sam', start), ('up', 'native', 'up, and look down', up),
          ('build', 'native', 'place, drag, undo, an area', build), ('back', 'native', 'back to Sam, who walks', back), ('far', 'native', 'over a kilometre away and back', far),
@@ -226,7 +226,7 @@ STEPS = [('start', 'native', 'F6: Strandbox opens and the camera leaves Sam', st
          ('loop', 'native', 'fly, build, play to the end, back in the same view', loop),
          ('link', 'native', 'an area linked with an enemy from the air', link),
          ('words', 'native', 'a patrol route, a message and a name from the air', words),
-         ('match', 'native', 'a capture match at night in timefall, from the air to its end', match)]
+         ('match', 'native', 'a capture match in a storm, from the air to its end', match)]
 def config(selected): return dict(puppet_probe=True, jobs=True, strandbox=True, virtual_pad=True)
 PROBE = Probe('strandfly', __doc__, STEPS, 'ep3-28h', config)
 if __name__ == '__main__': raise SystemExit(PROBE.main())

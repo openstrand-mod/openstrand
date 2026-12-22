@@ -29,6 +29,8 @@ FEATURES = {
     'fights2': ('fight_handoff', 'Each catcher hit is applied once and ownership transfers with health intact.'),
     'jobconvoy': ('jobs', 'A convoy job\'s traps set off by one copy reach the other: its catcher fight joined as a visitor, its MULEs '
                   'made in both games, each game cleaning up its part.'),
+    'jobmatch': ('jobs', 'Two copies in a points match (a zone held alone scores, a rival in it stops both, one end and the places agree) and then in a '
+                 'convoy delivery of the job\'s own crates, with a truck and a shelter in each game. JOBMATCH_PARTS picks match, delivery.'),
     'convoytraps': ('jobs', 'A convoy job of two whose spawn traps say which games make them (games all, trigger, player): '
                     'listed per copy; a MULE moved in the owner\'s copy followed in the other (or not, with the server rule enemies '
                     'off); one boss life; cleared and given back once for the convoy. CONVOYTRAPS_STAGES picks stages.'),
@@ -130,7 +132,7 @@ BACKLOG_SMOKES = {'groupscan', 'groupfootpaths', 'groupvoidouts', 'grouptogether
                   'playerstats', 'routepub', 'serverrules', 'dashboard', 'bugmarks', 'playerkeys', 'crowd', 'collide', 'soundsync'}
 # Smokes that take a picture for the record (never judged: no check reads it).
 RECORD_SHOTS = {'smooth', 'handprompt', 'vehicles2', 'lockers', 'bosses', 'hostile', 'cutvote', 'muleapply', 'settingmatch'}   # lockers: only in its LOCKER_DISCOVER=1 mode
-GROUP_BATCH = {'smooth', 'gazerhp', 'bodyrecover', 'ownlook', 'held', 'throwprops', 'settingmatch', 'shelfmoves', 'orderhide', 'fights2', 'wasted', 'contracts', 'groupextras', 'groupload', 'bosses', 'jobconvoy', 'convoytraps', 'mulesam', 'cutvote', 'caseledger', 'storyledger', 'storyfacts', 'ledgerstorage', 'ledgerdeath', 'voidoutcargo', 'handprompt', 'ledgerplaces', 'ordertimers', 'looks', 'gearlooks', 'lostsource', 'mulesteal', 'joinercargo', 'muleapply'}
+GROUP_BATCH = {'smooth', 'gazerhp', 'bodyrecover', 'ownlook', 'held', 'throwprops', 'settingmatch', 'shelfmoves', 'orderhide', 'fights2', 'wasted', 'contracts', 'groupextras', 'groupload', 'bosses', 'jobconvoy', 'jobmatch', 'convoytraps', 'mulesam', 'cutvote', 'caseledger', 'storyledger', 'storyfacts', 'ledgerstorage', 'ledgerdeath', 'voidoutcargo', 'handprompt', 'ledgerplaces', 'ordertimers', 'looks', 'gearlooks', 'lostsource', 'mulesteal', 'joinercargo', 'muleapply'}
 # Save baselines other than ep3-28h (savebase.py arguments after the slot). bosses: candidate checkpoints of the `full` baseline,
 # tried in turn (BOSSES_SAVE, comma-separated, at most three): quicksave21 (order 68, the black-screen checkpoint
 # between Port Knot's terminal and the beach), then quicksave22 (order 69, M650Beach) with the walk-forward trigger.
