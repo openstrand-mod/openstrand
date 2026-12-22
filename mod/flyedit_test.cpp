@@ -5,7 +5,7 @@
 #include "../common/test_support.h"
 using namespace mod;using flyedit::Aim;using flyedit::Buttons;
 struct Bench {
-    jobeditor::Editor e;flyedit::Hand hand{{{"checkpoint","Checkpoint"},{"area","Area"},{"mule","MULE"}}};uint64_t now=1000;size_t refused=0;std::string said;flyedit::Leave left=flyedit::Leave::No;
+    jobeditor::Editor e;flyedit::Hand hand{{{"checkpoint","Checkpoint","Job"},{"area","Area","Job"},{"mule","MULE","Enemies"}}};uint64_t now=1000;size_t refused=0;std::string said;flyedit::Leave left=flyedit::Leave::No;
     Bench(){jobeditor::Here h;h.known=true;h.at={0,10,0};e.apply("new",h,1);step({},aim(0,900));}
     Aim aim(double x,double z){Aim a;a.found=true;a.at={x,10,z};a.from={x,60,z-30};scene::Scene s;s.load(e.things());a.thing=s.pick(a.from,a.at,2);return a;}
     flyedit::Seen seen(){flyedit::Seen s;s.chosen=e.selected().size();for(auto& o:e.things())if(s.chosen&&o.id==e.selected()[0]){s.area=o.kind==scene::Kind::Area;s.size=o.radius;s.count=o.kind==scene::Kind::Enemy?o.count:0;}return s;}
@@ -32,7 +32,7 @@ int main(){
      t.step({},t.aim(50,20));t.press(&Buttons::copy,t.aim(90,0));CHECK(t.e.draft().objects.size()==2&&t.e.draft().objects[1].spawn.at.x==90);
      t.press(&Buttons::remove,t.aim(50,0));CHECK(t.e.draft().objects.size()==1&&t.e.draft().objects[0].spawn.at.x==90);   // what is pointed at, not what was chosen
      t.press(&Buttons::remove,t.aim(200,0));CHECK(t.e.draft().objects.size()==1);
-     t.press(&Buttons::prev,t.aim(0,50));CHECK(t.hand.item()=="area");t.press(&Buttons::act,t.aim(0,60));t.press(&Buttons::more,t.aim(0,90));CHECK(t.e.draft().areas.size()==1&&t.e.draft().areas[0].radius==35&&t.refused==0);}
+     t.press(&Buttons::category,t.aim(0,50));CHECK(t.hand.item()=="checkpoint");t.press(&Buttons::next,t.aim(0,50));CHECK(t.hand.item()=="area");t.press(&Buttons::category,t.aim(0,50));CHECK(t.hand.item()=="mule");t.press(&Buttons::category,t.aim(0,50));CHECK(t.hand.item()=="area");t.press(&Buttons::act,t.aim(0,60));t.press(&Buttons::more,t.aim(0,90));CHECK(t.e.draft().areas.size()==1&&t.e.draft().areas[0].radius==35&&t.refused==0);}
     // The key that began the flight is still down (live 2026-12-22: F6 landed again in the tick it took off): it counts once let go.
     {Bench t;t.hand.stop();Buttons key;key.leave=true;for(int i=0;i<5;++i){t.step(key,t.aim(0,900));CHECK(t.left==flyedit::Leave::No);}
      t.step({},t.aim(0,900));t.step(key,t.aim(0,900));CHECK(t.left==flyedit::Leave::ToSam);t.step(key,t.aim(0,900));CHECK(t.left==flyedit::Leave::No);

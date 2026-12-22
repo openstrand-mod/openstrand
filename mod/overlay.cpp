@@ -101,6 +101,9 @@ void draw(const Scene& s,const Camera& c){
     const float y=float(gpu.h)-118*k;const float half=p.width(30*k,s.item)/2+26*k;
     if(!s.item.empty()){d->AddRectFilled({cx-half,y-8*k},{cx+half,y+38*k},0xc0302418,8*k);d->AddRect({cx-half,y-8*k},{cx+half,y+38*k},0xffffe6a0,8*k,0,2*k);
         p.text(cx,y,30*k,0xffffffff,s.item,0.5f);p.text(cx-half-24*k,y+4*k,22*k,0xa0ffffff,s.before,1);p.text(cx+half+24*k,y+4*k,22*k,0xa0ffffff,s.after);}
+    if(!s.categories.empty()){float all=0;for(auto& c:s.categories)all+=p.width(20*k,c)+28*k;float at=cx-all/2+14*k;
+        for(size_t i=0;i<s.categories.size();++i){const bool open=i==s.category;const float cw=p.width(20*k,s.categories[i]);
+            p.text(at,y-44*k,20*k,open?0xffffe6a0:0x90ffffff,s.categories[i]);if(open)d->AddLine({at,y-18*k},{at+cw,y-18*k},0xffffe6a0,2*k);at+=cw+28*k;}}
     float total=0;const float ks=19*k;for(auto& b:s.keys)total+=p.width(ks,b.first)+p.width(ks,b.second)+40*k;
     float x=cx-total/2;const float ky=float(gpu.h)-54*k;
     for(auto& b:s.keys){const float kw=p.width(ks,b.first);d->AddRectFilled({x,ky-3*k},{x+kw+14*k,ky+ks+5*k},0xe0f0f0f0,4*k);d->AddText(gpu.font,ks,{x+7*k,ky},0xff201810,b.first.c_str());

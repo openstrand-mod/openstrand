@@ -7,8 +7,10 @@ namespace {
 std::string num(double v){char b[32];std::snprintf(b,sizeof b,"%.2f",v);return b;}
 std::string place(const Point& p){return num(p.x)+" "+num(p.y)+" "+num(p.z);}
 }
-Hand::Hand(std::vector<Item> items):items_(std::move(items)){}
-void Hand::hold(const std::string& id){index_=0;for(size_t i=0;i<items_.size();++i)if(items_[i].id==id)index_=i+1;}
+Hand::Hand(std::vector<Item> items):items_(std::move(items)){if(!items_.empty())shelf_=items_[0].category;}
+void Hand::hold(const std::string& id){index_=0;for(size_t i=0;i<items_.size();++i)if(items_[i].id==id){index_=i+1;shelf_=items_[i].category;}}
+std::vector<std::string> Hand::shelves() const {std::vector<std::string> v;for(auto& i:items_)if(std::find(v.begin(),v.end(),i.category)==v.end())v.push_back(i.category);return v;}
+std::vector<size_t> Hand::onShelf() const {std::vector<size_t> v{0};for(size_t i=0;i<items_.size();++i)if(items_[i].category==shelf_)v.push_back(i+1);return v;}
 // A press, and while it is held again and again after a moment.
 bool Hand::pressed(bool now,bool was,Repeat& r,uint64_t t) const {
     if(!now)return false;
@@ -20,7 +22,7 @@ std::vector<std::string> Hand::stop(){
     std::vector<std::string> l;if(dragging_)l.push_back("drag end");
     holding_=dragging_=false;was_=Buttons();held_=all();return l;}
 namespace {
-bool Buttons::* const Every[]={&Buttons::act,&Buttons::remove,&Buttons::copy,&Buttons::left,&Buttons::right,&Buttons::next,&Buttons::prev,&Buttons::more,&Buttons::fewer,&Buttons::undo,&Buttons::play,&Buttons::leave};
+bool Buttons::* const Every[]={&Buttons::act,&Buttons::remove,&Buttons::copy,&Buttons::left,&Buttons::right,&Buttons::next,&Buttons::prev,&Buttons::category,&Buttons::more,&Buttons::fewer,&Buttons::undo,&Buttons::play,&Buttons::leave};
 }
 Buttons Hand::all(){Buttons b;for(auto k:Every)b.*k=true;return b;}
 Out Hand::step(const Buttons& given,const Aim& aim,const Seen& seen,uint64_t now){
@@ -67,22 +69,24 @@ Out Hand::step(const Buttons& given,const Aim& aim,const Seen& seen,uint64_t now
     if(pressed(amount,amounted,amount_,now)&&seen.chosen){
         if(seen.area){const double by=seen.size>=50?10:5,to=std::max(5.0,std::min(500.0,double(seen.size)+(b.more?by:-by)));out.lines.push_back("size "+num(to));}
         else if(seen.count){const unsigned to=b.more?seen.count+1:seen.count>1?seen.count-1:1;if(to!=seen.count)out.lines.push_back("count "+std::to_string(to));}}
-    const size_t n=items_.size()+1;
-    if(b.next&&!w.next)index_=(index_+1)%n;
-    if(b.prev&&!w.prev)index_=(index_+n-1)%n;
+    if(b.category&&!w.category&&!items_.empty()){
+        if(index_)last_in_[shelf_]=index_;
+        const auto all=shelves();const size_t at=size_t(std::find(all.begin(),all.end(),shelf_)-all.begin());shelf_=all[(at+1)%all.size()];
+        const auto l=last_in_.find(shelf_);index_=l!=last_in_.end()?l->second:onShelf()[1];}
+    if((b.next&&!w.next)||(b.prev&&!w.prev)){const auto l=onShelf();const size_t n=l.size(),at=size_t(std::find(l.begin(),l.end(),index_)-l.begin());index_=l[(at+(b.next&&!w.next?1:n-1))%n];}
     return out;
 }
 Hand::Hints Hand::hints(const Aim& aim,const Seen& seen,bool pad) const {
     Hints h;auto key=[&](const char* p,const char* k,const std::string& what){h.keys.push_back({pad?p:k,what});};
-    const size_t n=items_.size()+1;auto name=[&](size_t i){return i?items_[i-1].name:std::string("Choose");};
-    h.before=name((index_+n-1)%n);h.item=name(index_);h.after=name((index_+1)%n);
+    const auto l=onShelf();const size_t n=l.size(),at=size_t(std::find(l.begin(),l.end(),index_)-l.begin());auto name=[&](size_t i){return l[i]?items_[l[i]-1].name:std::string("Choose");};
+    h.before=name((at+n-1)%n);h.item=name(at%n);h.after=name((at+1)%n);h.categories=shelves();h.category=size_t(std::find(h.categories.begin(),h.categories.end(),shelf_)-h.categories.begin());
     if(dragging_){h.action="Let go to leave it here";h.ready=true;}
     else if(!aim.thing.empty()){h.action="Pick up";h.ready=true;}
     else if(!aim.found)h.action="No ground here";
     else if(index_){h.action="Place";h.ready=true;}
     if(dragging_)return h;
-    key("A","Click",aim.thing.empty()?"place":"pick up, hold to move");key("< >","R F","item");
-    if(seen.chosen){key("X","Right click","delete");key("Y","C","copy");key("LB RB","Z X","turn");key("^ v","T G",seen.area?"size":"how many");}
+    key("A","Click",aim.thing.empty()?"place":"pick up, hold to move");key("Back","Tab","shelf");key("< >","R F","item");
+    if(seen.chosen){key("X","Right click","delete");key("Y","C","copy");key("LB RB","Z X","turn");if(seen.area||seen.count)key("^ v","T G",seen.area?"size":"how many");}
     key("L3","Backspace","undo");key("Start","Enter","play");key("B","Esc","back to Sam");
     return h;
 }

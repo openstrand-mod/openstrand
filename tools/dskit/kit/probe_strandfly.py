@@ -78,6 +78,7 @@ def stage(p):
     p.pad('RB: turned', 'press RB 120', 'wait 2500', expect=r'^STAGE o1 type 19 asked', capture=STAGE)
     p.pad('Y: a copy where the view points', 'press Y 120', 'wait 2500', expect=r'^STAGE o\d+ type 19 asked', capture=STAGE); p.shot('copy')
     p.pad('X: the copy deleted', 'press X 120', 'wait 2500', expect=r'^STAGE record \d+ taken down', capture=STAGE)
+    p.pad('Back: the next shelf', 'press BACK 120', 'wait 1500', capture=STAGE); p.shot('shelf')
     p.pad('B: back', 'press B 150', 'wait 2500', capture=STAGE); p.shot('stage-ground')
     job('the draft closed: all of it gone', 'close', expect=r'^STAGE record \d+ taken down'); p.sleep(4); p.shot('stage-gone')
 

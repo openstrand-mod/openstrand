@@ -8,6 +8,7 @@
 #include "route.h"
 #include <cstdint>
 #include <functional>
+#include <map>
 #include <string>
 #include <utility>
 #include <vector>
@@ -19,6 +20,7 @@ struct Buttons {      // held now
     bool copy=false;            // a copy of what is chosen, here       Y       C
     bool left=false,right=false;// turn it                              LB RB   Z X
     bool next=false,prev=false; // the thing in your hand               D-pad right, left    R F
+    bool category=false;        // the next shelf of things          Back    Tab
     bool more=false,fewer=false;// how many, or how big an area         D-pad up, down       T G
     bool undo=false;            // take back                            L3      Backspace
     bool play=false;            // play the job from here               Start   Enter
@@ -26,7 +28,7 @@ struct Buttons {      // held now
 };
 struct Aim { bool found=false;Point at,from;std::string thing; };   // thing: the id of what is pointed at, "" none
 struct Seen { size_t chosen=0;unsigned count=0;float size=0;bool area=false; };   // what is chosen now: how many things, the first one's count and size
-struct Item { std::string id,name; };                                  // what `put` takes, and its name for the player
+struct Item { std::string id,name,category; };                                  // what `put` takes, and its name for the player
 enum class Leave : uint8_t { No, ToSam, Play };
 struct Out { std::vector<std::string> lines;Leave leave=Leave::No;std::string say; };
 constexpr double DragMetres=0.5,TurnDegrees=15;
@@ -41,12 +43,14 @@ public:
     std::string item() const {return index_?items_[index_-1].id:std::string();}
     void hold(const std::string& id);          // take this item into the hand ("" none)
     // The same for the overlay: what the main button does now, the hand with its neighbours, the other buttons that do something.
-    struct Hints { std::string action,before,item,after;bool ready=false;std::vector<std::pair<std::string,std::string>> keys; };
+    struct Hints { std::vector<std::string> categories;size_t category=0;std::string action,before,item,after;bool ready=false;std::vector<std::pair<std::string,std::string>> keys; };
     Hints hints(const Aim&,const Seen&,bool pad) const;
     // Two or three lines for the screen: what is in the hand, what pressing does now, the other buttons.
     std::string text(const Aim&,const Seen&,bool pad) const;
 private:
-    std::vector<Item> items_;size_t index_=0;Buttons was_;
+    std::vector<Item> items_;size_t index_=0;std::map<std::string,size_t> last_in_;   // the thing last held of each shelf
+    std::string shelf_;std::vector<std::string> shelves() const;std::vector<size_t> onShelf() const;   // onShelf: indices as index_, the empty hand first
+    Buttons was_;
     Buttons held_=all();        // held since before the flight: nothing until let go (the key that starts it also ends it)
     static Buttons all();
     bool holding_=false,dragging_=false;Point grabbed_,last_;uint64_t dragAt_=0;
