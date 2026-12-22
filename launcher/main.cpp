@@ -18,6 +18,7 @@
 #include "update_win.h"
 #include "update_stage.h"
 #include "publiclist_win.h"
+#include "face_win.h"
 #include "padnav_win.h"
 #include "theme_win.h"
 #include "options_text.h"
@@ -47,6 +48,21 @@ diag::Session diagnostic;
 HWND window,tab;
 namespace ui=launcher::look;
 namespace th=launcher::theme;
+namespace face=launcher::face;namespace fw=launcher::facewin;
+// ---- The drawn face (face.h, face_win.h). With it the launcher's own window is never shown: it holds the controls, laid out for the size the face
+// has, and faceScene() reads them. A question or a message (say) and a window of its own (runPopup) are drawn by it too; each waits in its own loop.
+face::Box faceBox;int faceAnswer=0;std::vector<HWND> facePopups;bool classicLook=false;
+HWND faceOwner(HWND h){return fw::on()?fw::window():h;}   // for the file dialogs of Windows
+int say(HWND h,const wchar_t* text,const wchar_t* title,UINT flags){
+    if(!fw::on())return MessageBoxW(h,text,title,flags);
+    auto narrow=[](const wchar_t* w){const int n=WideCharToMultiByte(CP_UTF8,0,w,-1,nullptr,0,nullptr,nullptr);std::string v(size_t(std::max(1,n)),0);WideCharToMultiByte(CP_UTF8,0,w,-1,v.data(),n,nullptr,nullptr);v.resize(size_t(std::max(1,n))-1);return v;};
+    const auto before=faceBox;const int answer0=faceAnswer;const UINT buttons=flags&MB_TYPEMASK,icon=flags&MB_ICONMASK;
+    faceBox={true,narrow(title),narrow(text),buttons==MB_YESNO||buttons==MB_YESNOCANCEL?"Yes":"OK",buttons==MB_YESNO||buttons==MB_YESNOCANCEL?"No":buttons==MB_OKCANCEL?"Cancel":"",icon==MB_ICONERROR?face::Tone::Bad:icon==MB_ICONWARNING?face::Tone::Warn:face::Tone::Plain};
+    for(const char* s:{" - try again"})if(const auto at=faceBox.title.find(s);at!=std::string::npos)faceBox.title="That did not work";
+    faceAnswer=0;MSG m{};BOOL got=1;
+    while(!faceAnswer&&(got=GetMessageW(&m,nullptr,0,0))>0){TranslateMessage(&m);DispatchMessageW(&m);}
+    const int out=got==0?0:faceAnswer;faceBox=before;faceAnswer=answer0;if(got==0)PostQuitMessage(int(m.wParam));
+    if(buttons==MB_OK)return IDOK;if(buttons==MB_OKCANCEL)return out==1?IDOK:IDCANCEL;return out==1?IDYES:IDNO;}
 std::string playStatus;   // what the Play page says it is doing (its status line)
 LaunchOptions options;
 fs::path settingsFile,executable;
@@ -124,7 +140,7 @@ std::wstring text(HWND h){int n=GetWindowTextLengthW(h);std::wstring s(n+1,0);Ge
 std::wstring text_(HWND h){return text(h);}   // where a local `text` hides the one above
 std::string utf8(const std::wstring& s){if(s.empty())return {};int n=WideCharToMultiByte(CP_UTF8,0,s.data(),int(s.size()),nullptr,0,nullptr,nullptr);std::string v(n,0);WideCharToMultiByte(CP_UTF8,0,s.data(),int(s.size()),v.data(),n,nullptr,nullptr);return v;}
 void set(int id,const std::wstring& s){if(text(child(id))!=s)SetWindowTextW(child(id),s.c_str());}
-void error(const std::exception& e){diagnostic.Line(std::string("error: ")+e.what());MessageBoxW(window,wtext(e.what()).c_str(),L"OpenStrand - try again",MB_OK|MB_ICONERROR);}
+void error(const std::exception& e){diagnostic.Line(std::string("error: ")+e.what());say(window,wtext(e.what()).c_str(),L"OpenStrand - try again",MB_OK|MB_ICONERROR);}
 // ---- Controls and layout. Pages are laid out in logical pixels (96 DPI) as a column of rows from y=0 at the top of the
 // content area; place() scales to the window's DPI, moves a page that is taller than the window up by its scroll
 // position and keeps each field inside the frame the window paints for it (theme_win.h). Controls are created by
@@ -292,11 +308,11 @@ void importSaves(HWND h){
     auto id=gameAccount();if(!id.known())throw std::runtime_error(noAccount());
     auto from=ordinaryGame(id)/id.folder(),to=coopGame(id)/id.folder();
     bool have=bool(saves::newest(to));
-    if(MessageBoxW(h,have?L"Copy your ordinary Death Stranding saves into co-op?\n\nYour current co-op saves move to a backups folder. Your ordinary saves are only read, never changed."
+    if(say(h,have?L"Copy your ordinary Death Stranding saves into co-op?\n\nYour current co-op saves move to a backups folder. Your ordinary saves are only read, never changed."
                          :L"Copy your ordinary Death Stranding saves into co-op?\n\nYour ordinary saves are only read, never changed.",L"Copy my saves",MB_YESNO|MB_ICONQUESTION)!=IDYES)return;
     auto aside=options.data/"backups"/("before-import-"+std::to_string(std::time(nullptr)));
     int copied=saves::importOrdinary(from,to,aside);afterSavesChanged();
-    MessageBoxW(h,(std::to_wstring(copied)+L" save(s) copied into co-op. Continue in the game loads the newest."+(have?L"\n\nEarlier co-op saves: "+aside.wstring():L"")).c_str(),L"Copy complete",MB_OK);
+    say(h,(std::to_wstring(copied)+L" save(s) copied into co-op. Continue in the game loads the newest."+(have?L"\n\nEarlier co-op saves: "+aside.wstring():L"")).c_str(),L"Copy complete",MB_OK);
 }
 // Checkpoints the re-sign damaged before 2026-11-24 (testsaves.h repairCoopSaves): repaired at each start while the
 // game is closed (any copy of ds.exe: it could be writing a save), every one in the diagnostic log, the damaged files
@@ -305,7 +321,7 @@ void repairSaves(HWND h){
     if(!backupAllowed(gameRunning(gameFolder,true)))return;
     auto r=testsaves::repairCoopSaves(options.data,std::time(nullptr));
     for(auto& line:r.lines)diagnostic.Line("save repair: "+line+" (the damaged file is in backups\\"+r.aside.filename().string()+")");
-    if(r.count)MessageBoxW(h,wtext(std::to_string(r.count)+" co-op save(s) that the game called corrupted are repaired: their last bytes were damaged when they "
+    if(r.count)say(h,wtext(std::to_string(r.count)+" co-op save(s) that the game called corrupted are repaired: their last bytes were damaged when they "
         "were signed for a Steam account (test saves from 0.1.0-alpha.1). The damaged copies are in backups\\"+r.aside.filename().string()+".").c_str(),
         L"Co-op saves repaired",MB_OK|MB_ICONINFORMATION);
 }
@@ -334,11 +350,11 @@ void useTestSave(HWND h){
     auto i=int(SendMessageW(child(TestList),LB_GETCURSEL,0,0));if(!testPack||i<0||size_t(i)>=testPack->sets.size())return;
     auto set=testPack->sets[size_t(i)];
     if(!backupAllowed(gameRunning(gameFolder)))throw std::runtime_error("Close the game before using a test save.");
-    if(MessageBoxW(h,wtext("Use the test save \""+set.title+"\"?\n\nYour current co-op saves move to a backups folder (never deleted). The test save is signed for your "+storeName()+" account. Your ordinary "+storeName()+" saves are not touched.").c_str(),L"Use this test save",MB_YESNO|MB_ICONQUESTION)!=IDYES)return;
+    if(say(h,wtext("Use the test save \""+set.title+"\"?\n\nYour current co-op saves move to a backups folder (never deleted). The test save is signed for your "+storeName()+" account. Your ordinary "+storeName()+" saves are not touched.").c_str(),L"Use this test save",MB_YESNO|MB_ICONQUESTION)!=IDYES)return;
     auto o=testsaves::useCommand(testPack->location(),set.id,options.data,known(FOLDERID_LocalAppData),gameAccount(),backupAllowed(gameRunning(gameFolder)),std::time(nullptr));
     if(o.code!=testsaves::ExitOk)throw std::runtime_error(o.message);
     afterSavesChanged();
-    MessageBoxW(h,wtext(o.message+"\n\nStart the game with Play solo, Host or Join.").c_str(),L"Test save ready",MB_OK);
+    say(h,wtext(o.message+"\n\nStart the game with Play solo, Host or Join.").c_str(),L"Test save ready",MB_OK);
 }
 // Setup: the package this launcher was started from goes into the game, by the install logic Setup uses too
 // (install.h). Asked once per start while needed. The launcher's own folder stays where it is (Setup's install puts a
@@ -350,22 +366,22 @@ void offerSetup(HWND h){
     auto l=ownLayout();
     if(!fs::is_regular_file(l.package/install::ManifestName))return;   // a development build: no package beside the launcher
     auto r=install::status(l);
-    if(r.state==install::State::Conflict){MessageBoxW(h,(L"OpenStrand cannot be installed into this game folder yet."+lines(r.problems)).c_str(),L"OpenStrand setup",MB_OK|MB_ICONWARNING);return;}
+    if(r.state==install::State::Conflict){say(h,(L"OpenStrand cannot be installed into this game folder yet."+lines(r.problems)).c_str(),L"OpenStrand setup",MB_OK|MB_ICONWARNING);return;}
     if(r.state!=install::State::NotInstalled&&r.state!=install::State::UpdateAvailable&&r.state!=install::State::NeedsRepair)return;
     std::wstring ask=std::wstring(r.state==install::State::UpdateAvailable?L"Update OpenStrand in your game to this package's version?":r.state==install::State::NeedsRepair?L"Repair OpenStrand in your game?":L"Install OpenStrand into your game?")
         +L"\n\nGame: "+gameFolder+L"\nCo-op data and saves: "+options.data.wstring()
         +L"\n\nIt adds one file (avrt.dll) to the game folder; no file of the game is replaced, and your ordinary saves are not touched.";
-    if(MessageBoxW(h,ask.c_str(),L"OpenStrand setup",MB_YESNO|MB_ICONQUESTION)!=IDYES)return;
+    if(say(h,ask.c_str(),L"OpenStrand setup",MB_YESNO|MB_ICONQUESTION)!=IDYES)return;
     install::install(l,[&]{return gameRunning(gameFolder);});
-    MessageBoxW(h,L"Installed. Choose Host, Join or Play solo.\n\nTo remove it later: About, Remove OpenStrand from the game.",L"OpenStrand setup",MB_OK);
+    say(h,L"Installed. Choose Host, Join or Play solo.\n\nTo remove it later: About, Remove OpenStrand from the game.",L"OpenStrand setup",MB_OK);
 }
 void removeSetup(HWND h){
-    if(MessageBoxW(h,L"Remove OpenStrand from the game folder?\n\nYour co-op saves and settings are kept.",L"Remove OpenStrand",MB_YESNO|MB_ICONQUESTION)!=IDYES)return;
+    if(say(h,L"Remove OpenStrand from the game folder?\n\nYour co-op saves and settings are kept.",L"Remove OpenStrand",MB_YESNO|MB_ICONQUESTION)!=IDYES)return;
     auto u=install::uninstall(ownLayout(),[&]{return gameRunning(gameFolder);});
     std::wstring done=L"Removed. The game starts without OpenStrand.";
     if(!u.kept.empty())done=L"Removed, except files changed since they were installed (left in place):"+lines(u.kept);
     if(!u.foreign.empty())done+=L"\n\nLeft alone (not OpenStrand's files):"+lines(u.foreign);
-    MessageBoxW(h,done.c_str(),L"Remove OpenStrand",MB_OK);
+    say(h,done.c_str(),L"Remove OpenStrand",MB_OK);
 }
 // Setup's verbs, without a window (../dist/openstrand-setup.ps1 runs them; co-op mod standard J9):
 //   --setup status [--json] [<game folder>]   without a folder: every install found in the Steam libraries
@@ -522,7 +538,7 @@ LRESULT CALLBACK popupProcedure(HWND h,UINT msg,WPARAM wp,LPARAM lp){
             static std::wstring tip;auto d=reinterpret_cast<NMTTDISPINFOW*>(lp);tip=wtext(popup->help(reinterpret_cast<HWND>(d->hdr.idFrom)));d->lpszText=tip.data();return 0;}
         {LRESULT out=0;if(ui::handle(h,msg,wp,lp,out))return out;}
         if(msg==WM_PAINT||msg==WM_PRINTCLIENT){ui::paintWindow(h,reinterpret_cast<HDC>(wp),[&](HDC dc){ui::paintFrames(h,dc);});if(ringControl&&GetParent(ringControl)==h)padnav::drawRing(h,ringControl);return 0;}
-    }catch(const std::exception& e){MessageBoxW(h,wtext(e.what()).c_str(),L"OpenStrand - try again",MB_OK|MB_ICONERROR);}
+    }catch(const std::exception& e){say(h,wtext(e.what()).c_str(),L"OpenStrand - try again",MB_OK|MB_ICONERROR);}
     return DefWindowProcW(h,msg,wp,lp);
 }
 // A control of a pop-up at (x,y,w,h) in logical pixels (the same scaling and field frames as the pages).
@@ -553,13 +569,14 @@ int runPopup(Popup& p,const wchar_t* title,int width,int height,const std::funct
         p.tips=CreateWindowExW(WS_EX_TOPMOST,TOOLTIPS_CLASSW,nullptr,WS_POPUP|TTS_ALWAYSTIP|TTS_NOPREFIX,0,0,0,0,p.h,nullptr,nullptr,nullptr);
         if(p.tips){SendMessageW(p.tips,TTM_SETMAXTIPWIDTH,0,520);SendMessageW(p.tips,TTM_SETDELAYTIME,TTDT_INITIAL,500);
             for(HWND c=GetWindow(p.h,GW_CHILD);c;c=GetWindow(c,GW_HWNDNEXT))if(!p.help(c).empty()){TOOLINFOW ti{};ti.cbSize=sizeof(ti);ti.uFlags=TTF_IDISHWND|TTF_SUBCLASS;ti.hwnd=p.h;ti.uId=reinterpret_cast<UINT_PTR>(c);ti.lpszText=LPSTR_TEXTCALLBACKW;SendMessageW(p.tips,TTM_ADDTOOLW,0,reinterpret_cast<LPARAM>(&ti));}}}
-    EnableWindow(owner,FALSE);ShowWindow(p.h,SW_SHOW);
+    if(fw::on())facePopups.push_back(p.h);else{EnableWindow(owner,FALSE);ShowWindow(p.h,SW_SHOW);}
     MSG msg{};BOOL got=1;
     while(!p.done&&(got=GetMessageW(&msg,nullptr,0,0))>0){
         if(msg.message==WM_KEYDOWN&&msg.wParam==VK_ESCAPE){p.done=true;p.result=0;continue;}
         if(!IsDialogMessageW(p.h,&msg)){TranslateMessage(&msg);DispatchMessageW(&msg);}}
     if(p.tick)KillTimer(p.h,1);
-    EnableWindow(owner,TRUE);DestroyWindow(p.h);popup=previous;SetForegroundWindow(owner);
+    if(fw::on())facePopups.pop_back();else EnableWindow(owner,TRUE);
+    DestroyWindow(p.h);popup=previous;if(!fw::on())SetForegroundWindow(owner);
     if(got==0)PostQuitMessage(int(msg.wParam));   // the launcher was asked to close meanwhile
     return p.result;
 }
@@ -592,7 +609,7 @@ bool agreeToServer(Session& s,strand::Policy* rulesOut=nullptr,bool mainServer=f
     if(fetched==strand::Fetch::Old){
         if(s.publishJobs)throw std::runtime_error("This server does not support job publishing. Turn off Publish jobs from Strandbox to join.");
         if(t.account.empty())throw std::runtime_error(strand::noAccount(t));
-        MessageBoxW(window,wtext(strand::fetchText(fetched)).c_str(),L"Group server",MB_OK|MB_ICONINFORMATION);return true;}
+        say(window,wtext(strand::fetchText(fetched)).c_str(),L"Group server",MB_OK|MB_ICONINFORMATION);return true;}
     if(fetched!=strand::Fetch::Ok)throw std::runtime_error(strand::fetchText(fetched));
     {std::string why;if(!strand::identify(t,rules,int64_t(std::time(nullptr)),why))throw std::runtime_error(why);}   // a server that takes keys: as this install's key
     if(t.account.empty())throw std::runtime_error(strand::noAccount(t));
@@ -747,7 +764,7 @@ void strandView(){
             if(n>0)SendMessageW(item(List),LB_GETSELITEMS,WPARAM(n),reinterpret_cast<LPARAM>(at.data()));
             for(int i:at)if(i>=0&&size_t(i)<rows.size())ids.push_back(rows[size_t(i)].id);}
         if(ids.empty())throw std::runtime_error("Select one or more rows first.");
-        if(std::string(call)=="withdraw"&&MessageBoxW(pop.h,rules.value("withdrawal")=="stay"
+        if(std::string(call)=="withdraw"&&say(pop.h,rules.value("withdrawal")=="stay"
                 ?L"Take these back from this server?\n\nWhat you shared stays for the other players as a remnant under your name that nobody owns, not even you. The rest is removed. The server does not touch your save."
                 :L"Take these back from this server?\n\nThey are removed for every player. The server does not touch your save.",L"Withdraw",MB_YESNO|MB_ICONQUESTION)!=IDYES)return;
         std::string said;
@@ -874,11 +891,11 @@ void ownerView(){
             run({id==AcceptPlayer?"accept-player":"member",p.id,id==AcceptPlayer?"":id==MemberYes?"yes":"no","",{}});}
         if(id==RejectPlayer){
             auto& p=player();
-            if(MessageBoxW(pop.h,wtext("Reject everything of "+p.name+" that waits for you?\n\nIt is kept for that player alone, not removed, and nobody else is handed it.").c_str(),L"Reject all of a player",MB_YESNO|MB_ICONQUESTION)!=IDYES)return;
+            if(say(pop.h,wtext("Reject everything of "+p.name+" that waits for you?\n\nIt is kept for that player alone, not removed, and nobody else is handed it.").c_str(),L"Reject all of a player",MB_YESNO|MB_ICONQUESTION)!=IDYES)return;
             run({"reject-player",p.id,"","",{}});}
         if(id==RemovePlayer){
             auto& p=player();
-            if(MessageBoxW(pop.h,wtext(owner::removalText(view.policy,p)).c_str(),L"Remove all of a player's objects",MB_YESNO|MB_ICONWARNING|MB_DEFBUTTON2)!=IDYES)return;
+            if(say(pop.h,wtext(owner::removalText(view.policy,p)).c_str(),L"Remove all of a player's objects",MB_YESNO|MB_ICONWARNING|MB_DEFBUTTON2)!=IDYES)return;
             run({"remove",p.id,"","",{}});}
         if(id==AcceptSelected||id==RejectSelected){
             int n=int(SendMessageW(item(Queue),LB_GETSELCOUNT,0,0));std::vector<int> at(size_t(n>0?n:0));
@@ -902,7 +919,7 @@ void ownerView(){
             run({"policy","","","",{st.key+"="+value}});}
         if(id==UsePreset){
             auto i=SendMessageW(item(Preset),CB_GETCURSEL,0,0);if(i<0||i>2)throw std::runtime_error("Choose a preset first.");
-            if(MessageBoxW(pop.h,wtext(std::string(orl::presetSentence(PolicyNames[i]))+"\n\nUse the "+PolicyNames[i]+" preset? Every rule becomes the preset's; what you changed is lost. It applies to uploads from now on.").c_str(),L"Server rules",MB_YESNO|MB_ICONQUESTION|MB_DEFBUTTON2)!=IDYES)return;
+            if(say(pop.h,wtext(std::string(orl::presetSentence(PolicyNames[i]))+"\n\nUse the "+PolicyNames[i]+" preset? Every rule becomes the preset's; what you changed is lost. It applies to uploads from now on.").c_str(),L"Server rules",MB_YESNO|MB_ICONQUESTION|MB_DEFBUTTON2)!=IDYES)return;
             run({"policy","","",PolicyNames[i],{}});}};
     runPopup(pop,L"Server owner",1000,650,[&](HWND h){
         popupControl(h,Info,L"EDIT",L"",ES_READONLY|ES_MULTILINE,20,10,960,64);
@@ -1409,10 +1426,10 @@ void playthroughsView(){
         if(id==PtUse){auto left=store->get(store->active());store->activate(p->id);afterSavesChanged();refresh(p->id);
             note("Playing \""+p->name+"\" now."+(left?" \""+left->name+"\" keeps its saves: choose it again to go back.":""));return;}
         if(id==PtRemove){
-            if(MessageBoxW(pop.h,wtext("Remove \""+p->name+"\"?\n\nIts saves are moved to the trash folder ("+utf8((options.data/"playthroughs"/"trash").wstring())+"). Nothing is deleted.").c_str(),L"Remove this playthrough",MB_YESNO|MB_ICONQUESTION)!=IDYES)return;
+            if(say(pop.h,wtext("Remove \""+p->name+"\"?\n\nIts saves are moved to the trash folder ("+utf8((options.data/"playthroughs"/"trash").wstring())+"). Nothing is deleted.").c_str(),L"Remove this playthrough",MB_YESNO|MB_ICONQUESTION)!=IDYES)return;
             store->remove(p->id);refresh("");note("\""+p->name+"\" is in the trash: "+utf8((options.data/"playthroughs"/"trash").wstring())+". Its saves are not deleted.");return;}
         if(id==PtUndo){
-            if(MessageBoxW(pop.h,wtext("Put back the save that the host's save replaced in \""+p->name+"\"?\n\nThe save that is there now goes to the history, so you can undo this too.").c_str(),L"Undo last host save",MB_YESNO|MB_ICONQUESTION)!=IDYES)return;
+            if(say(pop.h,wtext("Put back the save that the host's save replaced in \""+p->name+"\"?\n\nThe save that is there now goes to the history, so you can undo this too.").c_str(),L"Undo last host save",MB_YESNO|MB_ICONQUESTION)!=IDYES)return;
             bool done=store->undo(p->id,gameAccount());afterSavesChanged();refresh(p->id);
             note(done?"Put back the save that the host's save replaced. The save that was there is in the history.":"There is nothing to undo here.");return;}
     };
@@ -1560,7 +1577,7 @@ void lookAtMain(){
     mainJob.start([]{mainGot=pl::lookAtMain([]{return int64_t(GetTickCount64());});});
 }
 void mainTick(){
-    if(selectedTab==PagePlay&&(atHome||choice==3)&&IsWindowVisible(window))lookAtMain();
+    if(selectedTab==PagePlay&&(atHome||choice==3)&&(fw::on()||IsWindowVisible(window)))lookAtMain();
     if(!mainJob.finished())return;
     mainJob.collect();mainNow=mainGot;mainSeen=true;if(selectedTab==PagePlay&&!popup)render();
 }
@@ -1709,7 +1726,7 @@ void refreshServer(){
 void publishRoute(){
     auto text=editedRoute();strand::Transport send;auto t=challengeTarget(send);std::string id,why;
     if(!challenges::publish(t,send,text,id,why))throw std::runtime_error("Not published: "+why);
-    refreshServer();MessageBoxW(window,wtext("Published on the group server as "+id+". Everyone there can run it.").c_str(),L"Challenge published",MB_OK);}
+    refreshServer();say(window,wtext("Published on the group server as "+id+". Everyone there can run it.").c_str(),L"Challenge published",MB_OK);}
 void sendResult(){
     int i=selectedRow(ChResults);if(i<0||i>=int(runResults.size()))throw std::runtime_error("Choose a finished run first.");
     auto& r=runResults[size_t(i)];if(r.outcome!="finished")throw std::runtime_error("Only a finished run goes to the server.");
@@ -1717,7 +1734,7 @@ void sendResult(){
     if(!challenges::fetchList(t,send,serverList,why))throw std::runtime_error(why);
     auto id=challenges::challengeOf(serverList,r);if(id.empty())throw std::runtime_error("That challenge is not on the group server: publish it there first, then run it again.");
     int64_t place=0;bool test=false;if(!challenges::submit(t,send,id,r,place,why,&test))throw std::runtime_error("Not counted: "+why);
-    refreshServer();MessageBoxW(window,wtext(test?"Counted on the test-mode board (apart from the normal one): place "+std::to_string(place)+" on "+id+".":"Counted: place "+std::to_string(place)+" on "+id+".").c_str(),L"Run sent",MB_OK);}
+    refreshServer();say(window,wtext(test?"Counted on the test-mode board (apart from the normal one): place "+std::to_string(place)+" on "+id+".":"Counted: place "+std::to_string(place)+" on "+id+".").c_str(),L"Run sent",MB_OK);}
 // Jobs: the portable core owns the format, server calls, policy and queue. This tab only binds controls.
 std::vector<jobs::Listed> jobRows;
 std::optional<jobs::Detail> jobDetail;
@@ -2212,7 +2229,7 @@ void offerClipboard(){
     ci_invite invite{};char name[33],prompt[256];const char* prefix=GroupPrefix;   // a group invite (DSG-...)
     if(!ci_find_invite(value.data(),value.size(),prefix,&invite,name))return;
     ci_clipboard_prompt(name,prompt,sizeof(prompt));
-    if(MessageBoxW(window,wtext(prompt).c_str(),L"OpenStrand invite",MB_YESNO|MB_ICONQUESTION)==IDYES){char code[CI_CODE_MAX];ci_encode(&invite,prefix,code,sizeof(code));set(Paste,wtext(code));goStep(1);switchTab(PagePlay);}
+    if(say(window,wtext(prompt).c_str(),L"OpenStrand invite",MB_YESNO|MB_ICONQUESTION)==IDYES){char code[CI_CODE_MAX];ci_encode(&invite,prefix,code,sizeof(code));set(Paste,wtext(code));goStep(1);switchTab(PagePlay);}
 }
 void primary(){
     if(choice==0)startGroup();
@@ -2250,15 +2267,15 @@ void startUpdateCheck(bool manual){
 void startUpdateDownload(bool confirmed){
     if(!updateOffer||updateJob.busy())return;
     auto why=update::blocked(gameBusy());
-    if(!why.empty()){MessageBoxW(window,wtext(why).c_str(),L"OpenStrand update",MB_OK|MB_ICONINFORMATION);return;}
+    if(!why.empty()){say(window,wtext(why).c_str(),L"OpenStrand update",MB_OK|MB_ICONINFORMATION);return;}
     auto release=*updateOffer;
-    if(!confirmed&&MessageBoxW(window,wtext("Download OpenStrand "+release.tag+" and run its Setup?\n\nThe download is checked against the SHA-256 published with the release. This launcher closes when Setup starts; choose Update there. Your co-op saves and settings are kept.").c_str(),L"OpenStrand update",MB_YESNO|MB_ICONQUESTION)!=IDYES)return;
+    if(!confirmed&&say(window,wtext("Download OpenStrand "+release.tag+" and run its Setup?\n\nThe download is checked against the SHA-256 published with the release. This launcher closes when Setup starts; choose Update there. Your co-op saves and settings are kept.").c_str(),L"OpenStrand update",MB_YESNO|MB_ICONQUESTION)!=IDYES)return;
     updateDownloading=true;updateNote="Downloading "+release.tag+"...";
     updateJob.start([release]{updateGot=update::download(update::winhttpFetch,release);});
     updateShow();
 }
 void finishUpdateDownload(){
-    auto fail=[&](const std::string& why){updateNote=why;diagnostic.Line("update: "+why);updateShow();MessageBoxW(window,wtext(why).c_str(),L"OpenStrand update",MB_OK|MB_ICONWARNING);};
+    auto fail=[&](const std::string& why){updateNote=why;diagnostic.Line("update: "+why);updateShow();say(window,wtext(why).c_str(),L"OpenStrand update",MB_OK|MB_ICONWARNING);};
     if(!updateGot.ok||!updateOffer){fail(updateGot.message.empty()?"The download did not finish.":updateGot.message);return;}
     auto why=update::blocked(gameBusy());   // the game may have started during the download
     if(!why.empty()){fail(why+" The download is discarded; choose Download and install again afterwards.");return;}
@@ -2285,7 +2302,7 @@ void updateTick(){
     else if(o.state==S::Offline&&updateManual)updateNote=o.message+" Check your internet connection.";
     diagnostic.Line("update check: "+(updateNote.empty()?std::string("nothing to report"):updateNote));
     updateShow();
-    if(o.state==S::Available&&!updateManual&&!gameBusy()&&MessageBoxW(window,wtext("OpenStrand "+o.release.tag+" is available (this is "+COOP_VERSION+").\n\nDownload it now and run its Setup? The download is checked against the SHA-256 published with the release. Choose No to decide later: About has the button.").c_str(),L"OpenStrand update",MB_YESNO|MB_ICONQUESTION)==IDYES)
+    if(o.state==S::Available&&!updateManual&&!gameBusy()&&say(window,wtext("OpenStrand "+o.release.tag+" is available (this is "+COOP_VERSION+").\n\nDownload it now and run its Setup? The download is checked against the SHA-256 published with the release. Choose No to decide later: About has the button.").c_str(),L"OpenStrand update",MB_YESNO|MB_ICONQUESTION)==IDYES)
         startUpdateDownload(true);
 }
 // ---- Controller (padnav.h). A timer polls the pad while one of this launcher's windows is in front; the core decides
@@ -2535,6 +2552,7 @@ LRESULT CALLBACK procedure(HWND h,UINT msg,WPARAM wp,LPARAM lp){
         {LRESULT out=0;if(ui::handle(h,msg,wp,lp,out))return out;}
         if(msg==WM_SIZE){if(wp!=SIZE_MINIMIZED)render();return 0;}
         if(msg==WM_GETMINMAXINFO){
+            if(fw::on()||fw::window())return 0;
             auto p=reinterpret_cast<MINMAXINFO*>(lp);RECT nc{0,0,ui::px(th::MinWindowWidth),ui::px(th::MinWindowHeight)};
             AdjustWindowRectEx(&nc,GetWindowLongW(h,GWL_STYLE),FALSE,GetWindowLongW(h,GWL_EXSTYLE));
             p->ptMinTrackSize={nc.right-nc.left,nc.bottom-nc.top};return 0;}
@@ -2545,7 +2563,7 @@ LRESULT CALLBACK procedure(HWND h,UINT msg,WPARAM wp,LPARAM lp){
         if(msg==ui::ScrollMoved){scrollTo(int(wp));return 0;}
         if(msg==WM_ACTIVATE&&LOWORD(wp)!=WA_INACTIVE&&!initializing){PostMessageW(h,WM_APP+2,0,0);}
         if(msg==WM_APP+2){offerClipboard();return 0;}
-        if(msg==WM_TIMER){if(wp==2)padPoll();else{timer();updateHelp();}return 0;}
+        if(msg==WM_TIMER){if(wp==2){if(!fw::on())padPoll();}else{timer();if(!fw::on())updateHelp();}return 0;}
         if(msg==WM_PAINT||msg==WM_PRINTCLIENT){ui::paintWindow(h,reinterpret_cast<HDC>(wp),[&](HDC dc){ui::paintFrames(h,dc);paintRules(dc);});if(ringControl&&GetParent(ringControl)==h)padnav::drawRing(h,ringControl);return 0;}
         if(msg==WM_NOTIFY&&tips&&reinterpret_cast<NMHDR*>(lp)->hwndFrom==tips&&reinterpret_cast<NMHDR*>(lp)->code==TTN_GETDISPINFOW){   // a tooltip asks for its text
             auto d=reinterpret_cast<NMTTDISPINFOW*>(lp);tipText=wtext(helpOf(reinterpret_cast<HWND>(d->hdr.idFrom)));d->lpszText=tipText.data();return 0;}
@@ -2613,7 +2631,7 @@ LRESULT CALLBACK procedure(HWND h,UINT msg,WPARAM wp,LPARAM lp){
                 if(id==PlayChange)playthroughsView();
                 if(id==CrashDismiss)acknowledgeCrash();
                 if(id==CrashSend){EnableWindow(child(CrashSend),FALSE);try{auto file=saveDiagnosticsZip();acknowledgeCrash();
-                    MessageBoxW(h,(L"Saved:\n"+file.wstring()+L"\n\nAttach this zip to a bug report. Nothing was uploaded.").c_str(),L"Diagnostics saved",MB_OK);
+                    say(h,(L"Saved:\n"+file.wstring()+L"\n\nAttach this zip to a bug report. Nothing was uploaded.").c_str(),L"Diagnostics saved",MB_OK);
                     }catch(...){EnableWindow(child(CrashSend),TRUE);throw;}EnableWindow(child(CrashSend),TRUE);}
                 if(id==PubOther){otherServers=SendMessageW(child(id),BM_GETCHECK,0,0)==BST_CHECKED;render();}
                 if(id==PubChoice){goStep(3);saveSettings();render();SetFocus(child(IsWindowEnabled(child(Primary))?int(Primary):int(StepBack)));if(!publicLoaded&&!directorySetting.empty())startPublicList();else showPublic();}
@@ -2651,7 +2669,7 @@ LRESULT CALLBACK procedure(HWND h,UINT msg,WPARAM wp,LPARAM lp){
                     *flag=checked;saveSettings();render();}
                 for(auto& t:StyleTiles)if(id==t.first){   // a style replaces the player's own mix only when they say so
                     auto a=adviceSet();
-                    if(ad::styleOf(a)==ad::Style::Custom&&MessageBoxW(h,(L"This replaces your own mix of settings with \""+wtext(ad::text(t.second).label)+L"\".\n\nContinue?").c_str(),L"Play style",MB_YESNO|MB_ICONQUESTION)!=IDYES){render();break;}
+                    if(ad::styleOf(a)==ad::Style::Custom&&say(h,(L"This replaces your own mix of settings with \""+wtext(ad::text(t.second).label)+L"\".\n\nContinue?").c_str(),L"Play style",MB_YESNO|MB_ICONQUESTION)!=IDYES){render();break;}
                     takeStyle(t.second);showChoices();saveSettings();render();}
                 if(id==StyleReset){takeStyle(ad::Style::Story);showChoices();saveSettings();render();}
                 if(id==StyleForAll){styleForAll=SendMessageW(child(id),BM_GETCHECK,0,0)==BST_CHECKED;saveSettings();render();}
@@ -2664,13 +2682,13 @@ LRESULT CALLBACK procedure(HWND h,UINT msg,WPARAM wp,LPARAM lp){
                     auto checked=SendMessageW(child(id),BM_GETCHECK,0,0)==BST_CHECKED;
                     for(auto& x:launcher::extras())if(std::string(x.key)==e.second)groupChoices.*x.field=checked;
                     saveSettings();render();}
-                if(id==Protocol){registerHandler(executable);MessageBoxW(h,L"Invite links now open this launcher for your Windows account.",L"Invite links",MB_OK);}
+                if(id==Protocol){registerHandler(executable);say(h,L"Invite links now open this launcher for your Windows account.",L"Invite links",MB_OK);}
                 if(id==OpenSaves){fs::create_directories(options.data/"redirect-data");ShellExecuteW(h,L"open",(options.data/"redirect-data").c_str(),nullptr,nullptr,SW_SHOWNORMAL);}
-                if(id==BackUp){if(!backupAllowed(gameRunning(gameFolder)))throw std::runtime_error("Close the game before backing up.");auto made=launcher::backups::make(options.data,std::time(nullptr),[&](const fs::path& into){backup(options.data,into);});MessageBoxW(h,(L"Co-op saves backed up to:\n"+made.dir.wstring()+(made.removed.empty()?L"":L"\n\nBack up keeps the newest "+std::to_wstring(launcher::backups::Keep)+L" backups it made; "+std::to_wstring(made.removed.size())+L" older "+(made.removed.size()==1?L"one was":L"ones were")+L" removed.")).c_str(),L"Backup complete",MB_OK);}
-                if(id==Guide)MessageBoxW(h,L"Host: choose Shared story (everyone starts from your save) or Each our own story; this PC runs the group server and your game, and friends paste the invite under Join a friend.\nPlaying: shows which playthrough your saves are in; Change... lists them, switches and undoes.\nTab moves focus; Enter confirms; Esc returns to Play.\nCo-op saves are separate. Back up with the game closed.\nThis development build exchanges read-only presence.\nProximity voice (group play): Settings, Proximity voice; the server owner must allow it.\nPublic servers: Play, Public servers.",L"Quick guide",MB_OK);
+                if(id==BackUp){if(!backupAllowed(gameRunning(gameFolder)))throw std::runtime_error("Close the game before backing up.");auto made=launcher::backups::make(options.data,std::time(nullptr),[&](const fs::path& into){backup(options.data,into);});say(h,(L"Co-op saves backed up to:\n"+made.dir.wstring()+(made.removed.empty()?L"":L"\n\nBack up keeps the newest "+std::to_wstring(launcher::backups::Keep)+L" backups it made; "+std::to_wstring(made.removed.size())+L" older "+(made.removed.size()==1?L"one was":L"ones were")+L" removed.")).c_str(),L"Backup complete",MB_OK);}
+                if(id==Guide)say(h,L"Host: choose Shared story (everyone starts from your save) or Each our own story; this PC runs the group server and your game, and friends paste the invite under Join a friend.\nPlaying: shows which playthrough your saves are in; Change... lists them, switches and undoes.\nTab moves focus; Enter confirms; Esc returns to Play.\nCo-op saves are separate. Back up with the game closed.\nThis development build exchanges read-only presence.\nProximity voice (group play): Settings, Proximity voice; the server owner must allow it.\nPublic servers: Play, Public servers.",L"Quick guide",MB_OK);
                 if(id==Home)ShellExecuteW(h,L"open",L"https://github.com/openstrand-mod/openstrand",nullptr,nullptr,SW_SHOWNORMAL);
                 if(id==Diagnose){EnableWindow(child(Diagnose),FALSE);try{auto file=saveDiagnosticsZip();
-                    MessageBoxW(h,(L"Saved:\n"+file.wstring()+L"\n\nAttach this zip to a bug report. Nothing was uploaded.").c_str(),L"Diagnostics saved",MB_OK);
+                    say(h,(L"Saved:\n"+file.wstring()+L"\n\nAttach this zip to a bug report. Nothing was uploaded.").c_str(),L"Diagnostics saved",MB_OK);
                     }catch(...){EnableWindow(child(Diagnose),TRUE);throw;}EnableWindow(child(Diagnose),TRUE);}
             }return 0;
         }
@@ -2866,6 +2884,95 @@ void buildControls(){
     helpTexts[PagePlay]=L"";
 }
 }
+// What the controls say now, for the face. Places in logical pixels, from the page's own corner.
+std::string narrowText(HWND c){return utf8(text(c));}
+void faceNodes(HWND parent,const std::vector<HWND>& all,float left,float top,face::View& out){
+    static std::map<int,std::string> words;   // the help texts do not change
+    RECT base;GetClientRect(parent,&base);
+    for(HWND c:all){
+        const auto style=GetWindowLongPtrW(c,GWL_STYLE);if(!(style&WS_VISIBLE))continue;
+        const auto k=ui::className(c);const int id=GetDlgCtrlID(c);face::Node n;n.id=id;
+        RECT r=rectOf(c);if(parent!=window){GetWindowRect(c,&r);MapWindowPoints(nullptr,parent,reinterpret_cast<POINT*>(&r),2);}
+        n.at={float(ui::lg(r.left))-left,float(ui::lg(r.top))-top,float(ui::lg(r.right-r.left)),float(ui::lg(r.bottom-r.top))};
+        n.enabled=IsWindowEnabled(c)!=0;
+        if(k!=L"ListBox"&&k!=L"ComboBox")n.text=narrowText(c);
+        if(parent==window&&k!=L"Static"){auto i=words.find(id);if(i==words.end())i=words.emplace(id,helpOf(c)).first;n.help=i->second;}
+        else if(k!=L"Static"&&popup&&popup->h==parent&&popup->help)n.help=popup->help(c);
+        if(k==L"Static"){
+            if(n.text.empty())continue;
+            const auto kind=ui::kindOf(c);n.is=kind==ui::Kind::Title?face::Is::Title:kind==ui::Kind::Heading?face::Is::Heading:kind==ui::Kind::Caption||kind==ui::Kind::Help?face::Is::Caption:face::Is::Label;
+            if(kind==ui::Kind::Dim)n.tone=face::Tone::Dim;
+            if(auto i=ui::state().tones.find(c);i!=ui::state().tones.end())n.tone=i->second==th::Tone::Good?face::Tone::Good:i->second==th::Tone::Warn?face::Tone::Warn:i->second==th::Tone::Bad?face::Tone::Bad:n.tone;
+        }else if(k==L"Button"){
+            const auto type=style&BS_TYPEMASK;const auto role=ui::roleOf(c);n.checked=SendMessageW(c,BM_GETCHECK,0,0)==BST_CHECKED;
+            if(role==ui::Role::Card||role==ui::Role::Tile){n.is=face::Is::Card;if(auto i=ui::state().cards.find(c);i!=ui::state().cards.end()){n.sub=utf8(i->second.sub);n.tag=utf8(i->second.tag);n.icon=uint16_t(i->second.icon);}}
+            else if(type==BS_AUTOCHECKBOX||type==BS_CHECKBOX)n.is=face::Is::Check;else if(type==BS_AUTORADIOBUTTON||type==BS_RADIOBUTTON)n.is=face::Is::Radio;
+            else n.is=role==ui::Role::Primary?face::Is::Primary:role==ui::Role::Danger?face::Is::Danger:role==ui::Role::Quiet?face::Is::Back:face::Is::Button;
+            if(n.is==face::Is::Button&&type==BS_DEFPUSHBUTTON&&n.text!="Close")n.is=face::Is::Primary;
+        }else if(k==L"Edit"){
+            n.is=style&ES_READONLY?face::Is::Text:face::Is::Field;n.lines=(style&ES_MULTILINE)!=0;n.number=(style&ES_NUMBER)!=0;n.most=size_t(SendMessageW(c,EM_GETLIMITTEXT,0,0));if(n.most>32000)n.most=0;
+            for(size_t at=0;(at=n.text.find('\r',at))!=std::string::npos;)n.text.erase(at,1);
+            if(n.lines)n.at={n.at.x-2,n.at.y-2,n.at.w+4,n.at.h+4};
+        }else if(k==L"ComboBox"){
+            n.is=face::Is::Combo;n.selected=int(SendMessageW(c,CB_GETCURSEL,0,0));const int count=int(SendMessageW(c,CB_GETCOUNT,0,0));
+            for(int i=0;i<count;++i){const auto size=SendMessageW(c,CB_GETLBTEXTLEN,WPARAM(i),0);std::wstring w(size_t(std::max<LRESULT>(0,size))+1,0);SendMessageW(c,CB_GETLBTEXT,WPARAM(i),reinterpret_cast<LPARAM>(w.data()));w.resize(wcslen(w.c_str()));n.items.push_back(utf8(w));}
+            if(auto i=ui::state().hints.find(c);i!=ui::state().hints.end())n.hint=utf8(i->second);
+        }else if(k==L"ListBox"){
+            n.is=face::Is::List;n.many=(style&(LBS_MULTIPLESEL|LBS_EXTENDEDSEL))!=0;const int count=int(SendMessageW(c,LB_GETCOUNT,0,0));
+            for(int i=0;i<count;++i){const auto size=SendMessageW(c,LB_GETTEXTLEN,WPARAM(i),0);std::wstring w(size_t(std::max<LRESULT>(0,size))+1,0);SendMessageW(c,LB_GETTEXT,WPARAM(i),reinterpret_cast<LPARAM>(w.data()));w.resize(wcslen(w.c_str()));n.items.push_back(utf8(w));if(n.many&&SendMessageW(c,LB_GETSEL,WPARAM(i),0)>0)n.chosen.push_back(i);}
+            if(!n.many)n.selected=int(SendMessageW(c,LB_GETCURSEL,0,0));
+        }else continue;
+        out.nodes.push_back(std::move(n));}
+}
+bool faceHome(){return selectedTab==PagePlay&&atHome&&!crashCard.show;}
+face::Scene faceScene(){
+    face::Scene s;s.tabs={{"Play",0xE768},{"Saves",0xE74E},{"Settings",0xE713},{"More",0xE712}};s.tab=tabOf(selectedTab);s.version="Version "+std::string(COOP_VERSION);
+    if(updateOffer)s.update=updateOffer->tag;
+    s.box=faceBox;s.calm=gameWasUp;
+    if(selectedTab>=PageSettings)for(auto& [id,page]:SubPages)if(tabOf(page)==tabOf(selectedTab))s.parts.push_back({id,narrowText(child(id)),page==selectedTab});
+    static const char* names[]={"Play","Saves","Settings","Settings","More","More","More"};s.page.title=names[std::clamp(selectedTab,0,int(Pages)-1)];
+    if(faceHome()){
+        s.page.title="What do you want to do?";auto& h=s.home;h.on=true;h.nameId=Name;h.name=narrowText(child(Name));h.story=playLine.rfind("Playing: ",0)==0?playLine.substr(9):playLine;
+        const bool played=ownSave().has_value();auto mode=[&](int id,int c,const char* name,const char* words,uint16_t icon){h.modes.push_back({id,name,words,played&&choice==c?"Last time":"",icon});};
+        mode(PubChoice,3,"Play online","Matches, deliveries and fights with everyone on the main server. No invite needed.",0xE774);mode(Host,0,"Host a game","Play your story with friends. You get an invite to send them.",0xE716);
+        mode(Join,1,"Join a friend","Paste the invite your friend sent you.",0xE8FA);mode(Solo,2,"Play solo","Your co-op story on your own. You can host it later.",0xE77B);
+        if(mainSeen){h.online=pl::mainLine(mainNow);h.answers=mainNow.why.empty();h.players=mainNow.online;if(!h.answers)h.online="The main server does not answer now";}
+    }else{std::vector<HWND> shown;for(auto c:controls[selectedTab]){const int id=GetDlgCtrlID(c);bool part=false;for(auto& x:SubPages)part|=x.first==id;if(!part)shown.push_back(c);}
+        faceNodes(window,shown,float(X0),float(contentTop-scrollY[selectedTab]),s.page);}
+    for(HWND h:facePopups){face::View v;v.title=narrowText(h);RECT r;GetClientRect(h,&r);std::vector<HWND> all;for(HWND c=GetWindow(h,GW_CHILD);c;c=GetWindow(c,GW_HWNDNEXT))all.push_back(c);
+        std::reverse(all.begin(),all.end());faceNodes(h,all,20,14,v);float w=0,low=0;for(auto& n:v.nodes){w=std::max(w,n.at.x+n.at.w);low=std::max(low,n.at.y+n.at.h);}v.w=std::min(float(ui::lg(r.right))-40,w);v.h=low;s.over.push_back(std::move(v));}
+    return s;}
+HWND faceControl(int id){return GetDlgItem(facePopups.empty()?window:facePopups.back(),id);}
+void faceDid(const face::Act& a){
+    using W=face::Act;const HWND parent=facePopups.empty()?window:facePopups.back();
+    try{
+        if(a.what==W::Yes||a.what==W::No){if(faceBox.on)faceAnswer=a.what==W::Yes?1:2;return;}
+        if(faceBox.on)return;
+        if(a.what==W::Close){if(popup){popup->result=0;popup->done=true;}return;}
+        if(facePopups.empty()){
+            if(a.what==W::Tab){if(a.index==0)goHome();switchTab(pageOfTab(a.index));return;}
+            if(a.what==W::Part){for(auto& [id,page]:SubPages)if(id==a.id)switchTab(page);return;}
+            if(a.what==W::Update){startUpdateDownload(false);return;}}
+        const HWND c=faceControl(a.id);if(!c||!IsWindowEnabled(c))return;
+        const auto k=ui::className(c);auto tell=[&](UINT code){SendMessageW(parent,WM_COMMAND,MAKEWPARAM(a.id,code),reinterpret_cast<LPARAM>(c));};
+        if(a.what==W::Click&&k==L"Edit"){if(a.pad)typeWithPad(c);return;}
+        if(a.what==W::Click){   // as the button class does it itself: its mark first, then the word to the window
+            const auto type=GetWindowLongPtrW(c,GWL_STYLE)&BS_TYPEMASK;
+            if(type==BS_AUTOCHECKBOX)SendMessageW(c,BM_SETCHECK,SendMessageW(c,BM_GETCHECK,0,0)==BST_CHECKED?BST_UNCHECKED:BST_CHECKED,0);
+            if(type==BS_AUTORADIOBUTTON){for(HWND g=GetNextDlgGroupItem(parent,c,FALSE);g&&g!=c;g=GetNextDlgGroupItem(parent,g,FALSE))if((GetWindowLongPtrW(g,GWL_STYLE)&BS_TYPEMASK)==BS_AUTORADIOBUTTON)SendMessageW(g,BM_SETCHECK,BST_UNCHECKED,0);SendMessageW(c,BM_SETCHECK,BST_CHECKED,0);}
+            tell(BN_CLICKED);}
+        else if(a.what==W::Type)SetWindowTextW(c,wtext(a.text).c_str());   // tells the window itself (EN_CHANGE)
+        else if(a.what==W::Pick){SendMessageW(c,CB_SETCURSEL,WPARAM(a.index),0);tell(CBN_SELCHANGE);}
+        else if(a.what==W::Choose){if(GetWindowLongPtrW(c,GWL_STYLE)&(LBS_MULTIPLESEL|LBS_EXTENDEDSEL)){SendMessageW(c,LB_SETSEL,FALSE,-1);for(int r:a.rows)SendMessageW(c,LB_SETSEL,TRUE,r);}else SendMessageW(c,LB_SETCURSEL,WPARAM(a.index),0);tell(LBN_SELCHANGE);}
+    }catch(const std::exception& e){error(e);}
+}
+// The controls laid out for the room the face has; its page scrolls by itself.
+void faceSized(float w,float h){
+    const auto c=face::content(w,h,false);RECT r{0,0,ui::px(int(c.w)+2*X0),ui::px(int(c.h)+th::sizes.header+th::sizes.margin/2+4+th::sizes.help)};
+    AdjustWindowRectEx(&r,DWORD(GetWindowLongPtrW(window,GWL_STYLE)),FALSE,DWORD(GetWindowLongPtrW(window,GWL_EXSTYLE)));SetWindowPos(window,nullptr,0,0,r.right-r.left,r.bottom-r.top,SWP_NOMOVE|SWP_NOZORDER|SWP_NOACTIVATE);render();}
+bool faceWanted(){
+    BOOL reader=FALSE;SystemParametersInfoW(SPI_GETSCREENREADER,0,&reader,0);
+    return !classicLook&&!reader&&!ui::pal().highContrast;}
 int WINAPI wWinMain(HINSTANCE instance,HINSTANCE,PWSTR,int showCommand){
     struct EndLog {~EndLog(){diagnostic.Close();}} endLog;
     try {
@@ -2893,8 +3000,8 @@ int WINAPI wWinMain(HINSTANCE instance,HINSTANCE,PWSTR,int showCommand){
         launcher::swallowed().sink([](const std::string& line){diagnostic.Line(line);});   // every failure the launcher carries on after (swallow.h)
         {using M=install::Migration::Result;
          if(migration.result!=M::Nothing)diagnostic.Line("data folder: "+migration.message);
-         if(!headless&&(migration.result==M::Busy||migration.result==M::Refused)){MessageBoxW(nullptr,wtext(migration.message).c_str(),L"OpenStrand",MB_OK|MB_ICONWARNING);return 1;}
-         if(!headless&&migration.result==M::Partial&&!migration.moved.empty())MessageBoxW(nullptr,wtext(migration.message).c_str(),L"OpenStrand",MB_OK|MB_ICONINFORMATION);}
+         if(!headless&&(migration.result==M::Busy||migration.result==M::Refused)){say(nullptr,wtext(migration.message).c_str(),L"OpenStrand",MB_OK|MB_ICONWARNING);return 1;}
+         if(!headless&&migration.result==M::Partial&&!migration.moved.empty())say(nullptr,wtext(migration.message).c_str(),L"OpenStrand",MB_OK|MB_ICONINFORMATION);}
         // launcher.ini is UTF-8 (writeSettings): read as such, not through GetPrivateProfileStringW, which reads a file
         // without a byte-order mark in the ANSI code page (a game folder in D:\Spiele\Ä came back as D:\Spiele\Ã„).
         auto read=[&](const wchar_t* key,const wchar_t* fallback){try{auto v=strand::iniGet(readIni(),"launcher",utf8(key));return v.empty()?std::wstring(fallback):wtext(v);}catch(const std::exception& e){launcher::logSwallow(std::string("launcher.ini: reading ")+utf8(key),e);return std::wstring(fallback);}};
@@ -2908,7 +3015,7 @@ int WINAPI wWinMain(HINSTANCE instance,HINSTANCE,PWSTR,int showCommand){
             launcher::advice::Upgrade up;
             try{const auto now=readIniForChange();up=launcher::advice::upgradeDefaults(now);if(up.ini!=now)atomicWrite(settingsFile,up.ini);}
             catch(const std::exception& e){diagnostic.Line(std::string("defaults upgrade: ")+e.what());up=launcher::advice::Upgrade{};}
-            if(!up.turnedOn.empty()&&!headless)MessageBoxW(nullptr,wtext(launcher::advice::upgradeNotice(up.turnedOn)).c_str(),L"OpenStrand",MB_OK|MB_ICONINFORMATION);
+            if(!up.turnedOn.empty()&&!headless)say(nullptr,wtext(launcher::advice::upgradeNotice(up.turnedOn)).c_str(),L"OpenStrand",MB_OK|MB_ICONINFORMATION);
         }
         quickChat=strand::iniGet(readIni(),"launcher","quick_chat")!="0";   // on unless turned off
         othersDrawn=std::min(unsigned(GetPrivateProfileIntW(L"launcher",L"others_drawn",int(GroupOthers),settingsFile.c_str())),32u);
@@ -2933,6 +3040,7 @@ int WINAPI wWinMain(HINSTANCE instance,HINSTANCE,PWSTR,int showCommand){
         int argc=0;auto argv=CommandLineToArgvW(GetCommandLineW(),&argc);if(!argv)throw std::runtime_error("Cannot read launcher arguments.");
         for(int i=1;i<argc;++i){std::wstring a=argv[i];auto value=[&](){if(++i>=argc)throw std::runtime_error("Missing launcher option value.");return std::wstring(argv[i]);};
             if(a==L"--dev-direct")options.direct=true;
+            else if(a==L"--classic")classicLook=true;   // the launcher's own controls, not the drawn face
             else if(a==L"--ui-preview")uiPreview=utf8(value());
             else if(a==L"--game-dir")gameFolder=value();
             else if(a==L"--data-dir")options.data=value();
@@ -3076,7 +3184,10 @@ int WINAPI wWinMain(HINSTANCE instance,HINSTANCE,PWSTR,int showCommand){
         }
         buildControls();restyle();if(!pasted.empty()){set(Paste,wtext(pasted));goStep(1);}if(!openJobId.empty())goStep(3);initializing=false;
    // written now, so the line shows once
-       crashCheck();render();ShowWindow(window,showCommand);if(!uiPreview.empty()&&options.direct)PostMessageW(window,WM_APP+3,0,0);SetTimer(window,1,100,nullptr);SetTimer(window,2,33,nullptr);        try{offerSetup(window);}catch(const std::exception& e){error(e);}
+       crashCheck();render();
+       if(faceWanted()){fw::Calls calls;calls.scene=faceScene;calls.act=faceDid;calls.sized=faceSized;calls.scaled=[](int dpi){applyDpi(dpi,nullptr);};calls.closing=[]{PostMessageW(window,WM_CLOSE,0,0);};calls.front=[]{if(!initializing)PostMessageW(window,WM_APP+2,0,0);};
+           std::string why;if(!fw::open(instance,L"OpenStrand",1,1240,800,980,660,showCommand,calls,why))diagnostic.Line("the drawn face is not used: "+why);}
+       if(!fw::on())ShowWindow(window,showCommand);if(!uiPreview.empty()&&options.direct)PostMessageW(window,WM_APP+3,0,0);SetTimer(window,1,100,nullptr);SetTimer(window,2,33,nullptr);        try{offerSetup(window);}catch(const std::exception& e){error(e);}
         if(!options.direct&&!options.prepareOnly&&update::due(updateSettings,int64_t(std::time(nullptr))))startUpdateCheck(false);   // lab copies and scripted runs never ask the network
         try{repairSaves(window);}catch(const std::exception& e){error(e);}
         if(!options.direct&&!options.prepareOnly)startPortCleanup();
@@ -3090,6 +3201,6 @@ int WINAPI wWinMain(HINSTANCE instance,HINSTANCE,PWSTR,int showCommand){
                 focusMoved();
             }catch(const std::exception& e){error(e);}
         }
-        update::stopFetching=true;stopVoice();stopPortMapping();WSACleanup();CoUninitialize();return 0;
-    }catch(const std::exception& e){diagnostic.Line(std::string("fatal: ")+e.what());MessageBoxW(nullptr,wtext(e.what()).c_str(),L"OpenStrand",MB_OK|MB_ICONERROR);return 1;}
+        fw::close();update::stopFetching=true;stopVoice();stopPortMapping();WSACleanup();CoUninitialize();return 0;
+    }catch(const std::exception& e){diagnostic.Line(std::string("fatal: ")+e.what());say(nullptr,wtext(e.what()).c_str(),L"OpenStrand",MB_OK|MB_ICONERROR);return 1;}
 }

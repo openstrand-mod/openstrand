@@ -32,9 +32,20 @@ PORTMAP_SRC = portmap.cpp
 OPTIONS_SRC = options_text.cpp owner_rules.cpp
 VOICE_SRC = voice.cpp voice_client.cpp
 VOICE_HEADERS = voice.h voice_wire.h voice_client.h voice_wasapi_win.h ../vendor/g711/g711.h
-build/openstrand.exe: main.cpp padnav.cpp theme.cpp $(SRC) $(CHALLENGE_SRC) $(VOICE_SRC) $(PORTMAP_SRC) $(OPTIONS_SRC) options_text.h portmap.h portmap_win.h voice_wasapi_win.cpp challenges.h ../mod/route.h $(HEADERS) $(VOICE_HEADERS) launcher.rc launcher.manifest assets/openstrand.ico ../docs/assets/openstrand-logo-white.png ../docs/assets/openstrand-logo-dark.png build/version.rc ../dist/diag.ps1 ../dist/diag-rules.json | build
+# The drawn face: Dear ImGui as one unit, its window, and what it draws (face.h). face-shot: its screens as pictures, without Windows.
+FACE_FLAGS = -std=c++17 -O2 -w -DUNICODE -D_UNICODE -D_WIN32_WINNT=0x0A00 -DWINVER=0x0A00 -DNOMINMAX
+build/face_imgui.o: face_imgui.cpp $(wildcard ../vendor/imgui/*) | build
+	$(CXX) $(FACE_FLAGS) -c face_imgui.cpp -o $@
+build/face_win.o: face_win.cpp face_win.h face.h $(wildcard ../vendor/imgui/*.h) | build
+	$(CXX) $(FACE_FLAGS) -c face_win.cpp -o $@
+build/face.o: face.cpp face.h $(wildcard ../vendor/imgui/*.h) | build
+	$(CXX) $(FACE_FLAGS) -c face.cpp -o $@
+FACE_OBJ = build/face.o build/face_win.o build/face_imgui.o
+build/face-shot: face_shot.cpp face.cpp face.h ../mod/overlay_shot.h | build
+	$(HOSTCXX) -std=c++17 -O2 -w face_shot.cpp face.cpp ../vendor/imgui/imgui.cpp ../vendor/imgui/imgui_draw.cpp ../vendor/imgui/imgui_tables.cpp ../vendor/imgui/imgui_widgets.cpp -o $@
+build/openstrand.exe: $(FACE_OBJ) face_win.h face.h main.cpp padnav.cpp theme.cpp $(SRC) $(CHALLENGE_SRC) $(VOICE_SRC) $(PORTMAP_SRC) $(OPTIONS_SRC) options_text.h portmap.h portmap_win.h voice_wasapi_win.cpp challenges.h ../mod/route.h $(HEADERS) $(VOICE_HEADERS) launcher.rc launcher.manifest assets/openstrand.ico ../docs/assets/openstrand-logo-white.png ../docs/assets/openstrand-logo-dark.png build/version.rc ../dist/diag.ps1 ../dist/diag-rules.json | build
 	$(WINDRES) launcher.rc -o build/launcher-res.o
-	$(CXX) $(FLAGS) -DCOOP_VERSION='"$(VERSION)"' -municode -mwindows main.cpp padnav.cpp theme.cpp $(SRC) $(CHALLENGE_SRC) $(VOICE_SRC) $(PORTMAP_SRC) $(OPTIONS_SRC) voice_wasapi_win.cpp build/launcher-res.o -o $@ -lcomctl32 -lgdiplus -lcomdlg32 -lshell32 -lole32 -loleaut32 -luuid -lws2_32 -liphlpapi -lbcrypt -lwinhttp
+	$(CXX) $(FLAGS) -DCOOP_VERSION='"$(VERSION)"' -municode -mwindows main.cpp padnav.cpp theme.cpp $(SRC) $(CHALLENGE_SRC) $(VOICE_SRC) $(PORTMAP_SRC) $(OPTIONS_SRC) voice_wasapi_win.cpp $(FACE_OBJ) build/launcher-res.o -o $@ -ld3d11 -ldxgi -ld3dcompiler_47 -ldwmapi -limm32 -lcomctl32 -lgdiplus -lcomdlg32 -lshell32 -lole32 -loleaut32 -luuid -lws2_32 -liphlpapi -lbcrypt -lwinhttp
 build/core-test: core_test.cpp $(SRC) $(HEADERS) ../world/signatures.cpp ../world/signatures.h | build
 	$(HOSTCXX) -std=c++17 -O2 -Wall -Wextra -Werror core_test.cpp $(SRC) ../world/signatures.cpp -o $@
 # The install core shared with Setup (install.h), in fake folders.
