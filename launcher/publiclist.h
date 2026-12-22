@@ -101,6 +101,7 @@ Server quickPlace(const Fetch&,const Probe&,const Clock&,const std::string& sett
 // The project's own public server: Play online joins it with no invite and no directory. Its name in the address is known to everyone
 // (openstrand-server --public-prefix); players are told apart by their keys. `reached`, `pingMs` and `players` are of the last look.
 Server mainServer();
+bool useMain(const std::string& addressPortPrefixId);   // a test copy (--dev-direct): "ADDRESS:PORT:PREFIX:SERVERID" stands for it; false: not that form
 struct MainNow {Server server;int online=-1;bool openPlay=false;std::string why;};   // online: -1 not known; why: "" when it can be joined
 MainNow lookAtMain(const Clock&,unsigned timeoutMs=PingTimeoutMs);
 MainNow readMain(Server,const std::string& policyBody,int64_t ms);                    // the same from its answer

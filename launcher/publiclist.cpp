@@ -310,7 +310,13 @@ std::string rowText(const Server& s) {
     return s.name+" | "+s.region+" | "+std::to_string(s.players)+"/"+std::to_string(s.capacity)+" | "+s.preset+" | "+s.version+" | "+
         (s.reached?std::to_string(s.pingMs)+" ms":std::string("no answer"));
 }
+namespace { std::optional<Server> testMain; }
+bool useMain(const std::string& text){
+    std::vector<std::string> v{""};for(char c:text)if(c==':')v.push_back("");else v.back()+=c;
+    if(v.size()!=4||!hex(v[3],16)||v[1].empty()||v[1].size()>5||v[1].find_first_not_of("0123456789")!=std::string::npos)return false;
+    Server s;s.address=v[0];s.port=s.relayPort=unsigned(std::stoul(v[1]));s.prefix=v[2];s.id=v[3];s.name="Test";s.region="Test";s.preset="public";s.capacity=1;testMain=s;return true;}
 Server mainServer(){
+    if(testMain)return *testMain;
     Server s;s.id="58ae3eea56e51133";s.name="OpenStrand";s.address="149.28.170.93";s.prefix="public";s.region="Oceania";s.preset="public";s.port=s.relayPort=49100;s.capacity=1;return s;}
 MainNow readMain(Server s,const std::string& body,int64_t ms){
     MainNow m;m.server=std::move(s);

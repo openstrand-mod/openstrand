@@ -1567,7 +1567,7 @@ void mainTick(){
 void joinPublic(){
     if(!otherServers){
         if(!mainSeen||!mainNow.why.empty())throw std::runtime_error(mainSeen?mainNow.why:"Looking at the main server. Try again in a moment.");
-        auto mine=chosenSession();mine.openJob=openJobId;mine.mainServer=true;joinSession(pl::join(mainNow.server,mine),true);openJobId.clear();return;}
+        auto mine=chosenSession();mine.openJob=openJobId;mine.mainServer=true;joinSession(pl::join(mainNow.server,mine,{options.direct}),true);openJobId.clear();return;}
     auto server=publicSelected();
     if(!server)throw std::runtime_error("Choose a server from the list first. Refresh the list if it is empty.");
     joinSession(pl::join(*server,chosenSession()));
@@ -2924,7 +2924,7 @@ int WINAPI wWinMain(HINSTANCE instance,HINSTANCE,PWSTR,int showCommand){
         {auto kept=utf8(read(L"group_policy",L"friends"));for(auto name:PolicyNames)if(kept==name)groupPolicy=name;}
         std::string listTests,useTest;bool listTestsOnly=false;   // --list-test-saves, --use-test-save ID
         bool registerOnly=false,devStart=false,diagnosticsOnly=false,diagnosticsZipOnly=false,devSessionGiven=false;std::string groupTarget;uint32_t devSession=1;
-        int groupMode=0;   // --group-host (1), --group-join INVITE-OR-ADDRESS (2)
+        std::string mainGiven;int groupMode=0;   // --play-online (3), --main-server ADDRESS:PORT:PREFIX:ID (a test copy); --group-host (1), --group-join INVITE-OR-ADDRESS (2)
         strand::Choices given;std::string strandReport;bool policyGiven=false;   // --strand-builds, --strand-old, --strand-policy FILE|-; --group-policy
         owner::Action ownerAction;std::string ownerReport;   // --owner-... (one action) and --owner-report FILE|-: the server owner's calls without the window
         std::string ownerError;   // reported in --owner-report, never in a dialog
@@ -2947,6 +2947,8 @@ int WINAPI wWinMain(HINSTANCE instance,HINSTANCE,PWSTR,int showCommand){
             else if(a==L"--dev-session"){auto v=utf8(value());if(v.empty()||v.size()>10||v.find_first_not_of("0123456789")!=std::string::npos||std::stoull(v)>UINT32_MAX)throw std::runtime_error("Invalid development session.");devSession=uint32_t(std::stoull(v));devSessionGiven=true;}
             else if(a==L"--publish-jobs")publishJobs=true;
             else if(a==L"--group-host")groupMode=1;
+            else if(a==L"--play-online")groupMode=3;           // the main server, as the window's Play online
+            else if(a==L"--main-server")mainGiven=utf8(value());
             else if(a==L"--group-join"){groupMode=2;groupTarget=utf8(value());}
             else if(a==L"--dev-client")choice=1;
             else if(a==L"--strand-builds")given.offerBuilds=utf8(value());
@@ -2968,6 +2970,8 @@ int WINAPI wWinMain(HINSTANCE instance,HINSTANCE,PWSTR,int showCommand){
             else if(a.rfind(L"openstrand://",0)==0||a.rfind(L"deathstranding-coop://",0)==0){pasted=utf8(a);choice=1;}   // and the earlier name's links
             else throw std::runtime_error("Unknown launcher option.");
         }LocalFree(argv);
+        if(!mainGiven.empty()&&(!options.direct||!pl::useMain(mainGiven)))throw std::runtime_error("--main-server ADDRESS:PORT:PREFIX:SERVERID goes with --dev-direct.");
+        if(groupMode==3&&!devStart)throw std::runtime_error("--play-online goes with --dev-direct --dev-start.");
         if(groupMode==1)choice=0;
         if(groupMode==2){pasted=groupTarget;choice=1;}
         auto defaultData=known(FOLDERID_LocalAppData)/install::DataFolder;
@@ -3024,8 +3028,10 @@ int WINAPI wWinMain(HINSTANCE instance,HINSTANCE,PWSTR,int showCommand){
             if(groupMode==1){s.group=Group::Host;s.secret=devSessionGiven?devSession:groupKey();s.ownerKey=world::identity::hex(keys.pub);
                 launchGame(options,s,[&](Session& prepared){hostIdentity(prepared);if(!options.prepareOnly||options.hostServer)shareBeforeStart(prepared);});jobLaunched(s);return 0;}
             else {
-                cr_result r{};bool group=false;int kind=recognise(groupTarget,r,group);
-                if(group&&(kind==CR_INVITE||kind==CR_LINK))s=groupJoin(r.invite,groupRoute(r.invite,probeServers(r.invite)),s);
+                cr_result r{};bool group=false;int kind=groupMode==3?int(CR_EMPTY):recognise(groupTarget,r,group);
+                if(groupMode==3){const auto now=pl::lookAtMain([]{return int64_t(GetTickCount64());});diagnostic.Line("main server: "+pl::mainLine(now));if(!now.why.empty())return 3;
+                    s.openJob=openJobId;s=pl::join(now.server,s,{true});s.mainServer=true;}
+                else if(group&&(kind==CR_INVITE||kind==CR_LINK))s=groupJoin(r.invite,groupRoute(r.invite,probeServers(r.invite)),s);
                 else if(!group&&kind==CR_ADDRESS&&!r.code[0]) {   // ADDRESS[:SERVER-PORT] with --dev-session as the group's key; not probed
                     ci_invite v{};v.secret=devSession;v.port=uint16_t(r.port?r.port:worldPort(s));v.n=1;v.route[0].kind=CI_LAN;memcpy(v.route[0].ip,r.ip,4);
                     s=groupJoin(v,0,s);

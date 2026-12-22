@@ -354,6 +354,7 @@ static int placeRun(unsigned directoryPort,const std::string& region,const std::
 
 // The main server, and links to its jobs.
 static void mainServerTest(){
+    CHECK(!launcher::publiclist::useMain("127.0.0.1:1")&&!launcher::publiclist::useMain("127.0.0.1:x:open:0123456789abcdef"));
     namespace pl=launcher::publiclist;const auto s=pl::mainServer();
     CHECK(pl::publicAddress(s.address)&&s.id.size()==16&&!s.prefix.empty()&&!s.reached);
     const auto body=[&](const std::string& id,const std::string& identity,int online){return "{\"format\":1,\"server\":\""+id+"\",\"preset\":\"public\",\"time\":5,\"players\":{\"count\":9,\"limit\":10},"+(online<0?std::string():"\"online\":{\"count\":"+std::to_string(online)+",\"names\":[]},")
