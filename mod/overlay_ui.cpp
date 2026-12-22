@@ -219,18 +219,18 @@ void greeting(const Pen& p,const Greeting& g){
     if(!here.empty()){p.text(p.f.text,16,x+pad+4*k,at+4*k,fade(mix(Good,Text,.45f),in),"Here too: "+here,0,wrap);at+=hereH;}
     if(!g.tip.empty()){p.d->AddLine({x+pad,at+4*k},{x+W-pad,at+4*k},fade(Hair,in),1);p.text(p.f.text,15,x+pad+4*k,at+12*k,fade(Soft,in),g.tip,0,wrap+16);}}
 void score(const Pen& p,const Score& s){
-    const float k=p.k,H=62*k,cell=210*k,mid=s.clock.empty()&&!s.to?0:128*k,gap=8*k,y=26*k;const size_t n=s.sides.size();
+    const float k=p.k,H=62*k,cell=236*k,mid=s.clock.empty()&&!s.to?0:128*k,gap=8*k,y=26*k;const size_t n=s.sides.size();
     // His own side to the left of the clock, the others to the right.
     auto side=[&](const Score::Side& e,float x){
         p.glass(x,y,cell,H,12*k);if(e.mine)p.edge(x,y,cell,H,fade(e.color,.85f),12*k,1.8f*k);
-        const float up=p.ease("score"+e.name,float(e.points),10);p.text(p.f.bold,17,x+16*k,y+17*k,mix(e.color,Text,.35f),p.fit(p.f.bold,17,e.name,cell-100*k));
+        const float up=p.ease("score"+e.name,float(e.points),10);p.text(p.f.bold,20,x+16*k,y+14*k,mix(e.color,Text,.35f),p.fit(p.f.bold,20,e.name,cell-100*k));
         p.text(p.f.bold,32,x+cell-16*k,y+6*k,Text,std::to_string(int(up+.5f)),1);
         const float w=cell-32*k,part=s.to?std::clamp(up/float(s.to),0.f,1.f):0;p.box(x+16*k,y+H-11*k,w,4*k,rgb(0xCFE8F5,.14f),2*k);if(part>0)p.box(x+16*k,y+H-11*k,std::max(4*k,w*part),4*k,e.color,2*k);};
     const float all=float(n)*cell+mid+float(n)*gap;float x=n<=2?p.w/2-mid/2-gap-cell:(p.w-all)/2;
     for(size_t i=0;i<n;++i){side(s.sides[i],x);x+=cell+gap;
         if(i==0&&mid>0){p.glass(x,y,mid,H,12*k);const float beat=s.hurry?.65f+.35f*float(std::sin(p.t*6)):1;
             if(s.clock.empty())p.text(p.f.bold,24,x+mid/2,y+7*k,Text,std::to_string(s.to),.5f);else p.text(p.f.bold,28,x+mid/2,y+3*k,fade(s.hurry?Bad:Text,beat),s.clock,.5f);
-            p.text(p.f.text,14,x+mid/2,y+37*k,Soft,s.clock.empty()?"points to win":"first to "+std::to_string(s.to),.5f);x+=mid+gap;}}
+            p.text(p.f.text,16,x+mid/2,y+36*k,rgb(0xC4D3DD),s.clock.empty()?"points to win":"first to "+std::to_string(s.to),.5f);x+=mid+gap;}}
     if(!s.zone.empty()){const float w=p.wide(p.f.bold,17,s.zone)+46*k,zx=(p.w-w)/2,zy=y+H+10*k,beat=s.beat?.55f+.45f*float(std::sin(p.t*7)):1;p.glass(zx,zy,w,32*k,16*k);
         p.d->AddCircleFilled({zx+18*k,zy+16*k},5*k,fade(s.zoneColor,beat));p.text(p.f.bold,17,zx+31*k,zy+4.5f*k,mix(s.zoneColor,Text,.5f),s.zone);}
     const float in=p.ease("big",s.big.empty()?0.f:1.f,9,0);if(s.big.empty())return;
