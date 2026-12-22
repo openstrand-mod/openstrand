@@ -3,6 +3,22 @@
 User-visible changes in each OpenStrand release, newest first. For players and server hosts. Feature-by-feature
 verification status is in [STATUS.md](STATUS.md).
 
+## Unreleased
+
+In no download yet. Seen live on two game copies on one PC (Steam) where an entry says so.
+
+### New
+
+- **The title screen says what to do.** A card beside the game's menu says whose game this is, what Continue and New Game do now and who
+  else is there; a guest reads that they wait for the host. `"overlay": false` turns it off. Seen live.
+- **Points matches have a scoreboard,** with your own side first, the clock and whether you hold the zone, and the end says who won. A knocked-out
+  player plays on from the start after 8 seconds (or what the match says) instead of about two minutes in the Seam. Seen live.
+
+### Fixed
+
+- **A guest who chooses Continue before the host no longer gets a black screen.** The title faded out before the load was refused and stayed
+  black until the host continued. The menu now stays. Seen live. Not on the Xbox app yet.
+
 ## v0.4.4 (2026-12-22, alpha)
 
 Other players, your own character and anyone riding in a vehicle now move in every frame your game draws instead of about
