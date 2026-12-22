@@ -82,7 +82,7 @@ Act Finder::key(Key k,const Run& run,uint64_t now){
     constexpr size_t Columns=4;auto v=items(run,now);const size_t n=v.size();if(card_>=n)card_=n?n-1:0;
     switch(k){
     case Key::Back:if(!search_.empty()){search_.clear();card_=0;}else shown_=false;break;
-    case Key::Erase:if(!search_.empty()){search_=common::utf8::cut(search_,search_.size()-1);card_=0;}break;   // a whole last character
+    case Key::Erase:if(!search_.empty()){search_=unicode::cut(search_,search_.size()-1);card_=0;}break;   // a whole last character
     case Key::PageUp:search_.clear();shelf_=(shelf_+Shelves-1)%Shelves;card_=0;break;
     case Key::PageDown:search_.clear();shelf_=(shelf_+1)%Shelves;card_=0;break;
     case Key::Left:if(n&&card_%Columns)--card_;else{search_.clear();shelf_=(shelf_+Shelves-1)%Shelves;card_=0;}break;
