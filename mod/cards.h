@@ -26,5 +26,18 @@ struct MatchFacts {
     bool over=false,won=false;std::string outcome;
 };
 overlay::Score match(const MatchFacts&);
+// A run that is no points match: its clock against the best run's, what to do now, his place, the checkpoints.
+struct RunFacts {
+    enum class Now : uint8_t { Before,Running,Done,Failed } now=Now::Before;
+    uint64_t ms=0,limitMs=0,penaltyMs=0;                 // his clock (done: his time with its penalties); the job's limit, 0 none
+    std::string objective;bool cargo=false,enemies=false;// jobs::Runner::objectiveLine; what it is about
+    unsigned place=0,field=0,together=0;                 // of a race: 0 not known; a convoy: how many play it
+    unsigned done=0,all=0;                               // checkpoints
+    uint64_t best=0;std::string bestName;bool bestMine=false;   // the best run's time, 0 none
+    std::string gap;bool ahead=false;                    // said for a while after a checkpoint
+    std::string reason,verdict;                          // why it failed; what the server says of it
+};
+overlay::Run run(const RunFacts&);
+uint32_t bestColor();                                    // the best run's, in the world too
 uint32_t sideColor(unsigned side);uint32_t mineColor();uint32_t rivalColor();   // of the score, for what lies in the world too
 }

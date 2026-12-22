@@ -61,6 +61,9 @@ JOBS['chain'] = job('Smoke chain', checkpoints=[dict(id='c1', name='End', at=at(
                     objects=[dict(id='o1', asset='mule', count=2, at=at(20, -25), options=dict(aware='calm', formation='line')), dict(id='o2', asset='mule', count=3, at=at(-25, 25), spread=5, options=dict(aware='calm', formation='line', wait=10))],
                     triggers=[dict(id='t1', when=dict(near=200), do=[dict(place=['o1'])]), dict(id='t2', when=dict(enter='z1'), also=[dict(cleared='t1')], do=[dict(place=['o2'])])],
                     stages=[dict(id='s1', objectives=[dict(reach=['c1'], order=True, by='any')])])
+WAY = [(0, 0), (0, 70), (45, 120), (0, 185)]          # a race over three checkpoints
+JOBS['best'] = job('Smoke ridge run', modes=['race'], checkpoints=[dict(id=f'c{i}', name=n, at=at(*WAY[i]), radius=9) for i, n in ((1, 'Halfway'), (2, 'The bend'), (3, 'The end'))],
+                   stages=[dict(id='s1', objectives=[dict(reach=['c1', 'c2', 'c3'], order=True, by='any')])])
 JOBS['late'] = job('Smoke late', checkpoints=[dict(id='c1', name='End', at=at(0, 900), radius=10)],
                    objects=[dict(id='o1', asset='mule', count=3, at=at(0, 200), spread=5, options=dict(aware='calm', formation='line'))], triggers=[dict(id='t1', when=dict(near=60), do=[dict(place=['o1'])])],
                    stages=[dict(id='s1', objectives=[dict(reach=['c1'], order=True, by='any')])])
@@ -70,13 +73,13 @@ JOBS['online'] = job('Smoke online match', modes=['hostile', 'race'], pvp=dict(a
 
 def configure(c, slot):
     c.update(jobs=True, job_actions='boss', virtual_pad=True, puppet_probe=True)
-    if {'online', 'find', 'publish', 'events', 'trial', 'under', 'change', 'together'} & set(PARTS):   # the server listens by now: a job token for this copy's account, as hostile_smoke
+    if {'online', 'find', 'publish', 'events', 'trial', 'under', 'change', 'together', 'best'} & set(PARTS):   # the server listens by now: a job token for this copy's account, as hostile_smoke
         c.update(hostile=True)
         token = live.http('POST', '/coop/job-token', {'player': ACCOUNTS[slot], 'publish': True}, header='X-Coop-Job-Token').get('token', '')
         check(f'job_token_s{slot}', bool(token))
         c.update(online_server=f'http://127.0.0.1:{live.port}/{live.key}/k/{ACCOUNTS[slot]}/auth/ds', job_token=token)
-    if {'publish', 'trial', 'change', 'together'} & set(PARTS): c.update(strandbox=True)
-    if {'find', 'publish', 'events', 'trial', 'under', 'change', 'together'} & set(PARTS): c.update(job_finder=True, hostile_key=0x55)
+    if {'publish', 'trial', 'change', 'together', 'best'} & set(PARTS): c.update(strandbox=True)
+    if {'find', 'publish', 'events', 'trial', 'under', 'change', 'together', 'best'} & set(PARTS): c.update(job_finder=True, hostile_key=0x55)
 
 
 def write_jobs():
@@ -281,6 +284,31 @@ def together():
     ds(1, 'pad', 'key P 120', 'wait 900'); time.sleep(2); live.pictures('together-with'); ds(1, 'pad', 'press B 120', 'wait 300', 'key F6 150', 'wait 3000'); edit(1, 'close'); time.sleep(2); ds(0, 'pad', 'key F6 150', 'wait 3000'); edit(0, 'close')
 
 
+def best():
+    # The best run is run against: s0 sets it, s1 sees its light beside him and hears at each checkpoint how far behind he is, s0 then runs against himself.
+    until(lambda: all('JOBS server policy' in log(s) for s in (0, 1)), 40, 2); mark = len(log(0)); ds(0, 'cmd', 'puppet.job', 'publish', 'best')
+    live.require('race_published', bool(until(lambda: re.search(r'^JOB published ', log(0)[mark:], re.M), 20)))
+    ident = re.findall(r'^JOB published (\S+)', log(0)[mark:], re.M)[-1]; goto(0, 0, 0); goto(1, 0, -200, 40); time.sleep(8)
+    def run(slot, name, metres, pause, shots=()):
+        m = len(log(slot)); said = lambda rx, secs: bool(until(lambda: re.search(rx, log(slot)[m:], re.M), secs))
+        goto(slot, 0, 0); time.sleep(5); ds(slot, 'cmd', 'puppet.job', 'fetch', ident, 'race'); live.require(name + '_ready', said(r'^JOB state loaded -> ready', 40)); time.sleep(4)
+        if shots: live.pictures(name + '-before')
+        ds(slot, 'cmd', 'puppet.job', 'go'); live.require(name + '_running', said(r'^JOB state held -> running', 30)); n = 0
+        for (ax, ay), (bx, by) in zip(WAY, WAY[1:]):
+            steps = max(1, int(((bx - ax) ** 2 + (by - ay) ** 2) ** .5 / metres + .99))
+            for i in range(1, steps + 1):
+                goto(slot, ax + (bx - ax) * i / steps, ay + (by - ay) * i / steps, 6); time.sleep(pause); n += 1
+                if n in shots: ds(slot, 'shot', f'{name}-{n}')
+            time.sleep(.6)
+            if shots: ds(slot, 'shot', f'{name}-gap')
+        live.require(name + '_finished', said(r'^JOB state running -> finished', 20)); time.sleep(3)
+        if shots: ds(slot, 'shot', f'{name}-end')
+        lines = re.findall(r'^(?:RIVAL|JOB (?:result|Smoke ridge)).*$', log(slot)[m:], re.M); report[name] = lines; ds(slot, 'cmd', 'puppet.job', 'unload'); goto(slot, 0, -200, 40); time.sleep(4); return '\n'.join(lines)
+    first = run(0, 'first', 9, .25); check('nobody_before_him', 'RIVAL best run' not in first)
+    second = run(1, 'second', 6, .55, (4, 9, 16, 22)); check('he_runs_against_the_best', bool(re.search(r'^RIVAL best run of ', second, re.M))); check('behind_at_each', len(re.findall(r'^RIVAL checkpoint \d: .* behind ', second, re.M)) >= 2)
+    third = run(0, 'third', 9, .25, (5,)); check('his_own_best', bool(re.search(r'^RIVAL best run \(his own\)', third, re.M)))
+
+
 def under():
     until(lambda: all('JOBS server policy' in log(s) for s in (0, 1)), 40, 2); mark = len(log(0)); ds(0, 'cmd', 'puppet.job', 'publish', 'match')
     live.require('match_published', bool(until(lambda: re.search(r'^JOB published ', log(0)[mark:], re.M), 20)))
@@ -439,7 +467,7 @@ try:
     live.setup(configure, (*on('hostile=on', 'online', 'find', 'publish', 'events', 'trial', 'under', 'change'), *on('open_play=on', 'find', 'publish', 'events', 'trial', 'under', 'change'), *on('job_events=2', 'events')), before_launch=write_jobs)
     for slot in ALL: ds(slot, 'cmd', 'puppet.ride', 'on')
     time.sleep(3)
-    for part in PARTS: dict(match=match, delivery=delivery, online=online, teams=teams, find=find, starters=starters, events=events, publish=publish, chain=chain, trial=trial, late=late, under=under, change=change, together=together)[part]()
+    for part in PARTS: dict(match=match, delivery=delivery, online=online, teams=teams, find=find, starters=starters, events=events, publish=publish, chain=chain, trial=trial, late=late, under=under, change=change, together=together, best=best)[part]()
     check('alive', live.alive())
 except (Exception, SystemExit, KeyboardInterrupt):
     live.ok = False

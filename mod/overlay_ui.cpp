@@ -90,6 +90,18 @@ struct World {
         for(size_t i=0;i<n;++i){const auto &a=(*l)[i],&b=(*l)[(i+1)%n];if(r.wall>0)if(const float v=std::min(seen(a,b),seen(a,b,r.wall*.35));v>.01f)wall(a,b,r.wall*(r.strong?1.25f:1),fade((r.color&0xffffff)|0x70000000,near*pulse*v));}
         for(size_t i=0;i<n;++i){const auto &a=(*l)[i],&b=(*l)[(i+1)%n];if(const float v=seen(a,b);v>.01f)line(a,b,fade(r.color,.20f*near*v),r.width*3.4f);}
         for(size_t i=0;i<n;++i){const auto &a=(*l)[i],&b=(*l)[(i+1)%n];if(const float v=seen(a,b);v>.01f)line(a,b,fade(r.color,near*pulse*v),r.width);}}
+    // Where he is now, a column of light; his way fades out behind him.
+    void racer(const Racer& r,std::vector<Label>& names) const {
+        if(r.path.size()<2||p.t<r.path.front().first||p.t>r.path.back().first+.5)return;
+        auto to=[](const Vec3& a,const Vec3& b,double u){return Vec3{a[0]+(b[0]-a[0])*u,a[1]+(b[1]-a[1])*u,a[2]+(b[2]-a[2])*u};};
+        Vec3 here=r.path.back().second,last=r.path.front().second;const double from=r.path.front().first;
+        for(size_t i=1;i<r.path.size();++i){const auto &a=r.path[i-1],&b=r.path[i];const bool now=p.t<b.first;const double u=now?std::clamp((p.t-a.first)/std::max(.001,b.first-a.first),0.,1.):1;const Vec3 q=to(a.second,b.second,u);
+            const float age=float(std::clamp((b.first-from)/std::max(.1,p.t-from),0.,1.));Vec3 x=last,y=q;x[2]+=.12;y[2]+=.12;line(x,y,fade(r.color,.55f*age*age),3.4f*age);line(x,y,fade(r.color,.16f*age*age),13*age);
+            last=here=q;if(now)break;}
+        Ring body;body.at=here;body.radius=.34f;body.color=r.color;body.width=2.2f;body.wall=1.5f;body.strong=true;ring(body);
+        {const double far_=std::sqrt(std::pow(here[0]-c.at[0],2)+std::pow(here[1]-c.at[1],2));Vec3 x=here,y=here;x[2]+=1.7;y[2]+=1.7+std::clamp(far_*.09,.0,22.);if(far_>12)line(x,y,(r.color&0xffffff)|0x80000000,2);}   // to be found from afar
+        Ring core=body;core.radius=.12f;core.color=0xffffffff;core.wall=1.1f;core.width=1;ring(core);
+        Label l;l.at={here[0],here[1],here[2]+2.35};l.text=r.name;l.sub=r.sub;l.color=r.color;l.icon=icons::Trophy;l.weight=1;names.push_back(std::move(l));}
     void path(const Line& l) const {
         std::vector<Vec3> q=l.points;if(l.closed&&q.size()>2)q.push_back(q.front());
         if(q.size()<2)return;
@@ -252,6 +264,26 @@ void song(const Pen& p,const Song& s){
     const float k=p.k,x=96*k+(1-in)*-24*k,y=p.h*.62f;
     p.box(x,y+4*k,3*k,58*k*in,fade(rgb(0xF2F7FA),in),1.5f*k);
     p.text(p.f.bold,30,x+20*k,y,fade(Text,in),last.title,0,0,true);p.text(p.f.text,20,x+20*k,y+40*k,fade(rgb(0xC4D3DD),in),last.artist,0,0,true);}
+// What was reached and how it went, in the middle for a while: the end of a match or of a run.
+void verdict(const Pen& p,const char* id,const std::string& big,const std::string& small,uint32_t color){
+    const float k=p.k,in=p.ease(id,big.empty()?0.f:1.f,9,0);if(big.empty())return;
+    const float W=std::max(p.wide(p.f.bold,40,big),p.wide(p.f.text,19,small))+90*k,H=(small.empty()?84:116)*k,x=(p.w-W)/2,y=p.h*.25f-(1-in)*18*k;
+    p.glass(x,y,W,H,20*k,in);p.edge(x,y,W,H,fade(color,.75f*in),20*k,2*k);p.text(p.f.bold,40,p.w/2,y+16*k,fade(Text,in),big,.5f);p.text(p.f.text,19,p.w/2,y+72*k,fade(mix(color,Text,.6f),in),small,.5f);}
+void run(const Pen& p,const Run& s,bool hinted){
+    static Run last;const float in=p.ease("run",s.on?1.f:0.f,8,0);if(s.on)last=s;verdict(p,"runend",s.big,s.small,s.bigColor);if(in<.01f)return;
+    const Run& r=last;const float k=p.k,mid=168*k,H=66*k,gap=8*k,y=26*k-(1-in)*20*k,left=340*k,right=150*k;
+    const bool step=!r.step.empty(),place=!r.place.empty();const float x=(p.w-mid)/2;
+    if(!r.clock.empty()){p.glass(x,y,mid,H,13*k,in);const float beat=r.hurry?.65f+.35f*float(std::sin(p.t*6)):1;
+        p.text(p.f.bold,31,x+mid/2,y+(r.under.empty()?14:4)*k,fade(r.hurry?Bad:Text,in*beat),r.clock,.5f);p.text(p.f.text,15.5f,x+mid/2,y+41*k,fade(rgb(0xC4D3DD),in),p.fit(p.f.text,15.5f,r.under,mid-20*k),.5f);}
+    if(step){const float sx=x-gap-left;p.glass(sx,y,left,H,13*k,in);p.box(sx+12*k,y+12*k,42*k,42*k,fade((r.stepColor&0xffffff)|0x30000000,in),11*k);p.icon(r.icon,sx+33*k,y+33*k,22,fade(r.stepColor,in));
+        const float w=left-80*k;if(r.sub.empty())p.text(p.f.bold,19,sx+66*k,y+20*k,fade(Text,in),p.fit(p.f.bold,19,r.step,w));else{p.text(p.f.bold,19,sx+66*k,y+9*k,fade(Text,in),p.fit(p.f.bold,19,r.step,w));p.text(p.f.text,16,sx+66*k,y+35*k,fade(rgb(0xC4D3DD),in),p.fit(p.f.text,16,r.sub,w));}}
+    if(place){const float px=x+mid+gap;p.glass(px,y,right,H,13*k,in);p.text(p.f.bold,30,px+18*k,y+11*k,fade(Text,in),r.place);p.text(p.f.text,17,px+24*k+p.wide(p.f.bold,30,r.place),y+25*k,fade(rgb(0xC4D3DD),in),r.of);}
+    float under=y+H+8*k;
+    if(r.all>1){const unsigned n=std::min(r.all,40u);const float W=step?left+gap+mid+(place?gap+right:0):mid,bx=step?x-gap-left:x,g=std::min(4*k,W/float(n)*.25f),w=(W-g*float(n-1))/float(n);
+        for(unsigned i=0;i<n;++i){const unsigned at=i*r.all/n;const float f=p.ease("leg"+std::to_string(i),at<r.done?1.f:0.f,7);const float lx=bx+float(i)*(w+g);p.box(lx-1*k,under-1*k,w+2*k,7*k,rgb(0x0A1016,.6f*in),3.5f*k);p.box(lx,under,w,5*k,fade(rgb(0xCFE8F5,at==r.done?.42f+.2f*float(std::sin(p.t*3)):.16f),in),2.5f*k);if(f>.01f)p.box(lx,under,w*f,5*k,fade(Accent,in),2.5f*k);}
+        under+=14*k;}
+    static std::string was;static uint32_t tint=0;const float g=p.ease("gap",s.gap.empty()?0.f:1.f,s.gap.empty()?4.f:11.f,0);if(!s.gap.empty()){was=s.gap;tint=s.gapColor;}
+    if(g>.01f&&in>.5f){const float W=p.wide(p.f.bold,22,was)+56*k,gx=(p.w-W)/2,gy=(hinted?224*k:under+6*k)+(1-g)*10*k;p.glass(gx,gy,W,44*k,22*k,g);p.edge(gx,gy,W,44*k,fade(tint,.8f*g),22*k,1.8f*k);p.d->AddCircleFilled({gx+22*k,gy+22*k},5*k,fade(tint,g));p.text(p.f.bold,22,gx+36*k,gy+7*k,fade(mix(tint,Text,.45f),g),was);}}
 void score(const Pen& p,const Score& s){
     const float k=p.k,H=62*k,cell=236*k,mid=s.clock.empty()&&!s.to?0:128*k,gap=8*k,y=26*k;const size_t n=s.sides.size();
     // His own side to the left of the clock, the others to the right.
@@ -285,9 +317,10 @@ void draw(const Scene& s,const Camera& c,float w,float h,const Fonts& f,double s
     Pen p{ImGui::GetBackgroundDrawList(),f,scale(h),w,h,seconds,dt};World world{p,c,s.bodies};
     if(s.greeting.on){greeting(p,s.greeting);return;}
     if(!s.catalogue.open)song(p,s.song);
-    if(s.play&&!s.catalogue.open){for(auto& l:s.lines)world.path(l);for(auto& r:s.rings)world.ring(r);world.labels(s.labels);}   // the places of the job he plays (arena.h)
+    if(s.play&&!s.catalogue.open){for(auto& l:s.lines)world.path(l);for(auto& r:s.rings)world.ring(r);auto names=s.labels;for(auto& r:s.racers)world.racer(r,names);world.labels(names);}   // the places of the job he plays (arena.h)
     if(s.score.on)score(p,s.score);
-    if(s.play){if(s.catalogue.open)catalogue(p,s);else hint(p,s.hint,s.score.on);return;}   // not the editor
+    if(s.play)run(p,s.run,s.hint.on);
+    if(s.play){if(s.catalogue.open)catalogue(p,s);else hint(p,s.hint,s.score.on||s.run.on);return;}   // not the editor
     for(auto& l:s.lines)world.path(l);
     for(auto& r:s.rings)world.ring(r);
     world.labels(s.labels);

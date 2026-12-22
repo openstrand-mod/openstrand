@@ -187,6 +187,7 @@ namespace mod_runtime {
             if(tag=="build"){strandboxBuild(ans,now);continue;}
             if(tag=="along"){alongAnswer(ans,now);continue;}
             if(tag=="along-left")continue;
+            if(tag.rfind("best ",0)==0){rivalAnswer(tag,ans);continue;}
             if(tag=="along-list"){if(ans.status==200){alongOpen=mod::jobclient::buildingOf(ans.body);if(finder)finder->building(alongOpen);}continue;}
             if(tag.rfind("peek:",0)==0){const auto got=ans.status==200?mod::jobclient::jobOf(ans.body):std::nullopt;if(got&&finder){const auto n=finder->plan(tag.substr(5),got->job);note(("FINDER plan of "+tag.substr(5)+": "+std::to_string(n)+" places\n").c_str());}continue;}   // without it the card has its icon
             if(tag.rfind("publish-sb:",0)==0||tag=="edit-fetch"){strandboxAnswer(tag,ans);continue;}

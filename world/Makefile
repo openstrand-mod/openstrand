@@ -460,7 +460,7 @@ jobs-socket-test: build/openstrand-server
 # Focused coverage for the job-like endpoint's optional, strictly boolean liked state.
 jobs-likes-test: build/jobs-test
 	./build/jobs-test
-	python3 -B ../mod/mutants.py --sources "$(JOBS_TEST_SOURCES)" --prefix build/mutant-job-likes- JOB_UNLIKE JOB_LIKE_TYPE && echo KILLED 2 job like mutants
+	python3 -B ../mod/mutants.py --sources "$(JOBS_TEST_SOURCES)" --prefix build/mutant-job-likes- JOB_UNLIKE JOB_LIKE_TYPE JOB_BUILD_POLICY && echo KILLED 3 job like and building mutants
 .PHONY: jobs-likes-test
 
 # Focused hostile job protections, without the unrelated server mutant families.

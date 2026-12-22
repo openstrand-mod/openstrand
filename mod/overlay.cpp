@@ -20,6 +20,7 @@ uint64_t ms(){return uint64_t(std::chrono::duration_cast<std::chrono::millisecon
 }
 void publish(std::shared_ptr<const Scene> s){std::lock_guard<std::mutex> g(lock);on=bool(s);scene=std::move(s);}
 void camera(const Camera& c){std::lock_guard<std::mutex> g(lock);view=c;}
+double clock(){return double(ms()%86400000)/1000;}
 bool drawing(){const auto at=drawnAt.load();return at&&ms()<at+1500;}
 std::pair<unsigned,unsigned> size(){const auto v=sized.load();return {unsigned(v>>32),unsigned(v&0xffffffff)};}
 std::string trouble(){std::lock_guard<std::mutex> g(lock);return why;}
@@ -89,7 +90,7 @@ void present(IDXGISwapChain* chain,ID3D12CommandQueue* queue){
     auto& b=gpu.buffers[gpu.chain->GetCurrentBackBufferIndex()%gpu.buffers.size()];
     if(b.fence&&gpu.fence->GetCompletedValue()<b.fence)return;   // never wait for the GPU
     ImGui_ImplDX12_NewFrame();auto& io=ImGui::GetIO();io.DisplaySize={float(gpu.w),float(gpu.h)};io.DeltaTime=1/60.f;ImGui::NewFrame();
-    ui::draw(*s,c,float(gpu.w),float(gpu.h),gpu.fonts,double(ms()%86400000)/1000);ImGui::Render();sized=uint64_t(gpu.w)<<32|gpu.h;
+    ui::draw(*s,c,float(gpu.w),float(gpu.h),gpu.fonts,clock());ImGui::Render();sized=uint64_t(gpu.w)<<32|gpu.h;
     if(FAILED(b.allocator->Reset())||FAILED(gpu.list->Reset(b.allocator,nullptr))){fail("the command list did not reset");return;}
     D3D12_RESOURCE_BARRIER t{};t.Type=D3D12_RESOURCE_BARRIER_TYPE_TRANSITION;t.Transition.pResource=b.target;t.Transition.Subresource=D3D12_RESOURCE_BARRIER_ALL_SUBRESOURCES;
     t.Transition.StateBefore=D3D12_RESOURCE_STATE_PRESENT;t.Transition.StateAfter=D3D12_RESOURCE_STATE_RENDER_TARGET;gpu.list->ResourceBarrier(1,&t);

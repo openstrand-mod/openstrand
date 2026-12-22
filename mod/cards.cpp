@@ -1,4 +1,5 @@
 #include "cards.h"
+#include "icons.h"
 #include <algorithm>
 namespace mod::cards {
 namespace {
@@ -49,4 +50,32 @@ overlay::Score match(const MatchFacts& f){
     else if(f.zone==Z::Holding){s.zone="You hold it: 1 point a second";s.zoneColor=s.sides.empty()?Mine:s.sides[0].color;}
     else if(!f.next.empty()){s.zone=f.next+"  "+std::to_string(int(f.metres+.5))+" m";s.zoneColor=Other;}
     return s;}
+namespace {
+std::string tenths(uint64_t ms){const auto t=(ms+50)/100;const auto s=t/10%60;return std::to_string(t/600)+":"+(s<10?"0":"")+std::to_string(s)+"."+std::to_string(t%10);}
+std::string apart(uint64_t ms){const auto t=(ms+50)/100;return t>=600?tenths(ms):std::to_string(t/10)+"."+std::to_string(t%10)+" s";}
+std::string whole(uint64_t ms){const auto t=ms/1000;return std::to_string(t/60)+":"+(t%60<10?"0":"")+std::to_string(t%60);}
+std::string nth(unsigned n){const unsigned t=n%100;return std::to_string(n)+(t>=11&&t<=13?"th":n%10==1?"st":n%10==2?"nd":n%10==3?"rd":"th");}
+}
+uint32_t bestColor(){return 0xff5cc8f5;}
+overlay::Run run(const RunFacts& f){
+    using N=RunFacts::Now;overlay::Run r;r.on=true;r.done=f.done;r.all=f.all;const std::string who=f.bestMine?"your best":f.bestName.empty()?std::string("the best"):f.bestName;
+    if(f.now==N::Done){r.on=false;r.big=tenths(f.ms);r.bigColor=Mine;std::string& t=r.small;
+        if(f.best&&f.ms<f.best){r.bigColor=0xff5cc8f5;t="The best run so far, "+apart(f.best-f.ms)+" faster than "+who;}
+        else if(f.best)t=apart(f.ms-f.best)+" behind "+who;
+        if(f.field>1&&f.place)t+=(t.empty()?"":". ")+nth(f.place)+" of "+std::to_string(f.field);
+        if(t.empty())t=f.verdict.empty()?"Done":f.verdict;
+        return r;}
+    if(f.now==N::Failed){r.on=false;r.big="Failed";r.bigColor=Coral;r.small=f.reason;if(!r.small.empty()&&r.small[0]>='a'&&r.small[0]<='z')r.small[0]=char(r.small[0]-32);return r;}
+    // What to do now: its last ": 120 m" is the distance.
+    std::string s=f.objective;const auto at=s.rfind(": ");
+    if(at!=std::string::npos&&at+2<s.size()&&s[at+2]>='0'&&s[at+2]<='9'&&s.back()=='m'){r.sub=s.substr(at+2);s=s.substr(0,at);}
+    r.step=s;r.icon=f.cargo?icons::Crate:f.enemies?icons::Target:icons::Flag;r.stepColor=f.cargo?0xff66c9ff:f.enemies?Coral:0xffffe08b;
+    if(f.now==N::Before){r.clock=f.best?tenths(f.best):std::string("0:00.0");r.under=f.best?"to beat: "+who:"";r.done=0;return r;}
+    const uint64_t left=f.limitMs>f.ms?f.limitMs-f.ms:0;
+    if(f.limitMs&&left<=60000){r.clock=whole(left+999);r.under="left";r.hurry=true;}
+    else{r.clock=tenths(f.ms);r.under=f.best?"best "+tenths(f.best):f.limitMs?"of "+whole(f.limitMs):std::string();}
+    if(f.penaltyMs)r.under="+"+whole(f.penaltyMs)+" penalty";
+    if(f.place&&f.field>1){r.place=nth(f.place);r.of="of "+std::to_string(f.field);}
+    else if(f.together>1){r.place=std::to_string(f.together);r.of="together";}
+    r.gap=f.gap;r.gapColor=f.ahead?0xff7ee08a:Coral;return r;}
 }

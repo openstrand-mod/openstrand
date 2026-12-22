@@ -127,13 +127,13 @@ namespace mod_runtime {
     // The lab's line (puppet.environment): `flow camera|results on|off`, `flow scenes off|repeated|all`, `flow watch on|off`.
     void Runtime::flowLine(const std::string& line){
         std::istringstream in(line);std::string what,value;in>>what>>value;const bool on=value=="on";
-        if(what=="camera"){config.skipBtCamera=on;if(!on)flowCamera.restore([this](uint64_t a,const void* p,size_t n){return liveWriteReady()&&liveWrite(a,p,n);});}
+        if(what=="loading")config.skipLoadingWait=on;else if(what=="camera"){config.skipBtCamera=on;if(!on)flowCamera.restore([this](uint64_t a,const void* p,size_t n){return liveWriteReady()&&liveWrite(a,p,n);});}
         else if(what=="results")config.skipResults=on;else if(what=="scenes"&&mod::flow::scenesOf(value))config.skipScenes=value;else if(what=="watch")flowWatch=on;
-        else{note("FLOW lab: camera|results|watch on|off, scenes off|repeated|all\n");return;}
-        note(("FLOW lab: camera "+std::string(config.skipBtCamera?"on":"off")+", results "+(config.skipResults?"on":"off")+", scenes "+config.skipScenes+", watch "+(flowWatch?"on":"off")+"\n").c_str());}
+        else{note("FLOW lab: camera|results|loading|watch on|off, scenes off|repeated|all\n");return;}
+        note(("FLOW lab: camera "+std::string(config.skipBtCamera?"on":"off")+", results "+(config.skipResults?"on":"off")+", loading "+(config.skipLoadingWait?"on":"off")+", scenes "+config.skipScenes+", watch "+(flowWatch?"on":"off")+"\n").c_str());}
     // What he has seen before, gone through by itself (flow.h). His own game only.
     void Runtime::tickFlow(uint64_t now){
-        if(!sampler||!config.gameThread||!dispatchVerified||(!config.skipBtCamera&&!config.skipResults&&config.skipScenes=="off"&&!flowWatch))return;
+        if(!sampler||!config.gameThread||!dispatchVerified||(!config.skipBtCamera&&!config.skipResults&&config.skipScenes=="off"&&!config.skipLoadingWait&&!flowWatch))return;
 #if defined(_WIN32) && !defined(MOD_FAKE_NETWORK)
         const auto read=[this](uint64_t a,void* p,size_t n){return sampler->read(a,p,n);};
         const auto write=[this](uint64_t a,const void* p,size_t n){return liveWriteReady()&&liveWrite(a,p,n);};
@@ -148,6 +148,13 @@ namespace mod_runtime {
         if(config.skipBtCamera&&now>=flowAt+1000){flowAt=now;
             const uint64_t profile=pointer(sampler->base+mod::settingsmatch::ProfileGlobalRva),options=profile?pointer(profile+mod::settingsmatch::ProfileBlock+mod::settingsmatch::ProfileBytes):0;
             if(flowCamera.tick(read,write,options,cache.available?pointer(sampler->base+mod::game::DSPlayerSystem::Slot):0))note("FLOW the camera at BTs: the game's own option on\n");}
+        // The world is loaded and the loading screen waits for "Resume game": pressed once that held for a moment (areachange.h, the group's travel does the same).
+        if(config.skipLoadingWait){
+            if(!flowLoadPins){auto s=*sampler;if(s.sections.empty())s.sections=mod::areachange::imageSections(s);flowLoadPins=mod::areachange::pins(s);}
+            if(!flowLoadPins->empty()){if(flowLoadAt!=~0ull){flowLoadAt=~0ull;note(("FLOW loading screens: not on this build: "+*flowLoadPins+"\n").c_str());}}
+            else if(!mod::areachange::acceptWaiting(mod::areachange::read(*sampler)))flowLoadAt=0;
+            else if(!flowLoadAt)flowLoadAt=now;
+            else if(now>=flowLoadAt+800){flowLoadAt=now+1200;const uint64_t f=sampler->base.at(mod::areachange::PressAccept);if(!mod::image::unmapped(f)){reinterpret_cast<void(*)(void*)>(f)(nullptr);note("FLOW loading screen: resumed by itself\n");}}}
         // Under a vote the group decides: there his vote is cast (tickCutvote). Alone or each for himself the game's own skip is asked.
         const auto want=mod::flow::scenesOf(config.skipScenes).value_or(mod::flow::Scenes::Off);
         if(want==mod::flow::Scenes::Off)return;

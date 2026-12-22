@@ -11,6 +11,11 @@ In no download yet. Checked with game-free tests; seen live only where an entry 
 
 - **Strandbox: build a job together, live.** **Save and share**, then **Build it together**: others on the server find it there or with **F11** and build along. Everyone sees what the
   others place, what they have chosen and where they look from. Undo takes back only what you did yourself. Needs a server of this version. Seen live.
+- **Race the best run.** The best run of a job runs beside you as a light with its player's name, and at each checkpoint you hear how far ahead or behind you are. Beat it and yours
+  is the one the others race. Needs a server of this version.
+- **A run has its own card.** Clock, best time, what to do next and how far, your place and the checkpoints at the top of the screen, instead of a caption over the game's gauges.
+- **I have played this before.** Four switches for players who know the game, each off until you want it, in every mode and alone: no camera swing when BTs are near, the pages after a
+  delivery go by themselves, loading screens close by themselves, and scenes are skipped, the repeated ones or all. The camera switch seen live.
 - **Strandbox: Surprise me.** One more thing to begin with: another whole job every time, a delivery, a race, a match, a boss or waves, with its places, enemies, weather and song. Play it
   as it is or change it.
 - **Strandbox: set things out.** Choose three things or more, and put them in a circle, a line or rows, as far apart as you like.
@@ -51,6 +56,11 @@ In no download yet. Checked with game-free tests; seen live only where an entry 
   v1.0.16; not seen in OpenStrand.
 - **A lost package next to an open cargo menu stays shared.** The game gives it an order of its own then, and it could end up with both players (Stranded Together v1.0.18).
 - **Saved jobs can be deleted** from their shelf; they stay in the folder `jobs/deleted`. Seen live.
+
+### Fixed
+
+- **Several players hurting one BT at the same time all count.** Only the largest blow did. Needs a server of this version (Stranded Together fixed the same).
+- **The game no longer stops when a cargo menu opens while a friend's cargo is put back**, and a lost package picked up beside an open menu stays yours (both found by Stranded Together).
 
 ## v0.5.1 (2026-12-23, alpha)
 

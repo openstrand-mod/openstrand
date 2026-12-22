@@ -16,13 +16,14 @@ from probekit import Probe, Stop
 _text = (Path(__file__).resolve().parent / 'cutvote_smoke.py').read_text()   # its head: the save, the terminal and the readers of the same order, without its run
 _head = dict(__name__='cutvote_head', __file__=__file__); exec(compile(_text[:_text.index('\nCHOSEN_RULE = ')], 'cutvote_smoke.py', 'exec'), _head); C = types.SimpleNamespace(**_head)
 
+SEAM = 'flags=KnotSpace+PlayerDied'
 SHOW = r'^(FLOW|CUTSCENE|UI state|PROGRESS|ORDER)'
 KEPT = lambda p: Path(p.EV) / 'veteran-byhand.json'
 
 
 def left(p):
     """The order's rows, the units, the cases carried, the like counters: what a hand-in leaves behind."""
-    snap = C.parse_snapshot(p.reader('missions.py')); likes = p.reader('likes.py', '0x140000000')
+    snap = C.parse_snapshot(p.reader('missions.py')); likes = p.reader('likes.py', p.reader('modbase.py', 'ds.exe').strip() or '0x140000000')
     return dict(order=C.order_view(snap, C.ORDER), next=C.order_view(snap, C.NEXT), units=snap['units'], carried=snap['carried'], likes=re.findall(r'(\+\w+) (-?\d+)', likes))
 
 
@@ -30,7 +31,7 @@ def flow(p, *words): p.command('lab: ' + ' '.join(words), 'puppet.environment', 
 
 
 def hand_in(p, by_itself):
-    flow(p, 'watch', 'on'); flow(p, 'results', 'on' if by_itself else 'off'); flow(p, 'scenes', 'all' if by_itself else 'off')
+    flow(p, 'watch', 'on'); flow(p, 'results', 'on' if by_itself else 'off'); flow(p, 'loading', 'on' if by_itself else 'off'); flow(p, 'scenes', 'all' if by_itself else 'off')
     if p.dry: print('  (the terminal, Complete Order, then ' + ('no key at all' if by_itself else 'storydrive skip') + ' until he can walk)'); return {}, 0
     p.awake(); before = left(p); p.record('before', None, [json.dumps(before)], 'ok' if before['order']['progress'] and before['carried'] == [0, 1, 2, 3] else 'unexpected', stop=True)
     for _ in range(3):
@@ -47,20 +48,26 @@ def hand_in(p, by_itself):
         if C.layer_count(p.ui_state() or '') == 1: p.pad('a box', 'tap ENTER', 'wait 600'); boxes += 1; continue
         if boxes or i >= 4: break
         p.sleep(1.5)
-    p.shot('veteran-complete'); mark = p.mark(); p.pad('Complete Order', *C.CONFIRM); t0 = time.time(); seen = []; free = None
+    p.shot('veteran-complete'); mark = p.mark(); p.pad('Complete Order', *C.CONFIRM); t0 = time.time(); seen = []; free = seam = back = None
     if by_itself:
-        while time.time() - t0 < 420:
+        while time.time() - t0 < 600:
             ui = p.ui_state() or ''; key = re.sub(r'\d{4,}', '', ui)[:200]
             if not seen or seen[-1][1] != key: seen.append((round(time.time() - t0, 1), key)); p.shot(f'veteran-{len(seen):02d}') if len(seen) < 25 else None
-            busy = re.search(r'Cutscene|Result|TerminalOperation|Loading|loading|dialog=(?!none)|SystemPause|menu=(?!none)', ui)
+            if SEAM in ui and 'Cutscene' not in ui and 'Pause' not in ui:   # the chain of this order ends in the Seam, where he moves himself
+                seam = seam or time.time()
+                if time.time() - seam > 5 and not back: back = round(seam - t0, 1); p.shot('veteran-seam'); p.pad('back to life', 'key F 4000')
+                time.sleep(.7); continue
+            busy = re.search(r'Cutscene|Result|TerminalOperation|Loading|loading|dialog=(?!none|unknown)|SystemPause|menu=(?!none|unknown|-)', ui)
             free = None if busy or not ui else free or time.time()
             if free and time.time() - free > 12: break
             time.sleep(.7)
     else:
-        rc, text = storyplay.storydrive(p.game_tag or p.run_tag, 0, 'skip', '420', timeout=600); seen = [(0, text[-1500:])]; free = time.time()
+        rc, text = storyplay.storydrive(p.game_tag or p.run_tag, 0, 'skip', '420', timeout=600); seen = [(0, text[-1500:])]
+        if SEAM in text[-1500:]: back = round(time.time() - t0, 1); p.shot('veteran-seam'); p.pad('back to life', 'key F 4000'); rc, text = storyplay.storydrive(p.game_tag or p.run_tag, 0, 'skip', '420', timeout=600); seen.append((back, text[-1500:]))
+        free = time.time()
     took = round((free or time.time()) - t0, 1); p.shot('veteran-after'); p.sleep(5); after = left(p)
     log = p.log()[mark:]; lines = [l for l in log.splitlines() if re.search(r'^(FLOW|CUTSCENE)', l)]
-    p.record('what came', None, lines[:120], 'ok', took=took, states=seen)
+    p.record('what came', None, lines[:120], 'ok', took=took, seam_after=back, states=seen)
     good = bool(free) and after['order']['result4'] and after['next']['under_way'] and not after['carried']
     p.record(f'handed in, free after {took} s', None, [json.dumps(after)], 'ok' if good else 'unexpected', before=before, after=after)
     return after, took

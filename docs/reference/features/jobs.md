@@ -1294,6 +1294,20 @@ typing chat, while spectating, and when Strandbox or the debug menu takes the te
   list, a community job loaded and its board asked, a story job loaded and started from the board; no board without
   `jobs`); `mod/unit.cpp` (`job_board_key`).
 
+## The best run, to run against
+
+The server keeps the checked track of the best run of each mode beside its board row (`bestTracks`, `world/jobs.cpp`; the other rows have none) and gives it out with `GET job-best`.
+Once a server's job is loaded the mod asks for it (`Runtime::rivalTick`), and `mod/rival.h` turns it into places and times:
+
+- **His clock.** A track counts from its first point, his time from when he left the start zone; the difference (`lead`) is taken off, so both clocks begin together.
+- **Where he is.** A track has a place every 2 s; between them he runs a curve through them, on this game's own ground. Not shown while he was in an arena, nor over a jump.
+- **At each checkpoint** the difference is said for 6 s: how far ahead of him or behind. When he reached it is worked out from the track.
+- **The light.** `overlay::Racer`: a column of light as high as a man with his name and time and his way of the last 3 s. The scene is published ten times a second with where he will be,
+  and the drawing runs him along between, so he moves at the picture's own rate.
+
+The card of a run (`cards::run`, `overlay::Run`) says the clock, what to do now and how far, the place in a race, the checkpoints, the time to beat; at the end the time and how it compares.
+With it the game's own caption, which lies over the gauges, is not shown. Points matches have their scoreboard instead and no best run.
+
 ## The web job editor
 
 The editor on the server dashboard's map (`world/dashboard_editor.h`, served as `/dashboard-editor.js`; plain JavaScript, no

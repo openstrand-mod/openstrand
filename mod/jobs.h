@@ -400,6 +400,7 @@ public:
     unsigned sides() const;               // of the points match under way; 0 none
     unsigned side(uint64_t player) const; // the runners in the order of their ids, dealt out one by one
     unsigned side() const {return side(self_);}
+    bool has(unsigned checkpoint) const {return racing(mode_)?convoy_.reached(checkpoint,self_):convoy_.reachedAny(checkpoint);}   // it counts for him
     std::pair<unsigned,unsigned> sidePlace() const;   // his side's place, of how many with someone on them
     unsigned pointsTeam() const {return convoy_.pointsAll();}
     uint64_t pointsLeft() const;

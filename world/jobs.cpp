@@ -80,6 +80,9 @@ bool ranked(const Policy& p,const Jobs::Run& r){
     (void)p;(void)r;
 #endif
     return true;}
+// Of a board only the best run of each mode keeps its track, for `job-best`: the first row, and the first the relay saw (a public server's best).
+void bestTracks(std::vector<Jobs::Run>& rows){
+    std::set<std::string> any,seen;for(auto& r:rows){const bool first=any.insert(r.mode).second,sure=r.verdict=="verified"&&seen.insert(r.mode).second;if(!first&&!sure)r.track=Value();}}
 // Event kinds by name, in mod::jobs::EventKind's order (1..11), and the points of a match (16); the traps' (12..15) stay in the convoy.
 bool eventKind(const std::string& k){
     for(const char* n:{"started","checkpoint","stage","trigger","delivered","objective","breach","area_in","area_out","finished","failed","points"})if(k==n)return true;
@@ -172,7 +175,7 @@ bool Jobs::hostileAllowed(uint32_t digest,bool battery,bool friends) const {
     (void)digest;(void)battery;(void)friends;return true;   // the mutant: any action, whatever the job says
 #endif
 }
-bool jobCall(const std::string& c){return c=="jobs"||c=="job"||c=="job-publish"||c=="job-trial"||c=="job-build"||c=="job-remove"||c=="job-like"||c=="job-token"||c=="job-run-start"||c=="job-run-event"||c=="job-run-result"||c=="job-board"||c=="job-runs";}
+bool jobCall(const std::string& c){return c=="jobs"||c=="job"||c=="job-best"||c=="job-publish"||c=="job-trial"||c=="job-build"||c=="job-remove"||c=="job-like"||c=="job-token"||c=="job-run-start"||c=="job-run-event"||c=="job-run-result"||c=="job-board"||c=="job-runs";}
 Jobs::Entry& Jobs::entry(const std::string& id){auto i=entries_.find(id);if(i==entries_.end())fail(404,"unknown job");return i->second;}
 const Jobs::Version& Jobs::version(const Entry& e,int64_t n) const {
     if(n==0&&!e.versions.empty())return e.versions.back();
@@ -334,7 +337,7 @@ Reply Jobs::api(World& w,const std::string& method,const std::string& call,const
     AccountSource source=remote;source.now=now/1000;
     try{
         if(!jobCall(call))return error(404,"not found");
-        const auto p=w.policy();const bool read=call=="jobs"||call=="job"||call=="job-board"||call=="job-runs";
+        const auto p=w.policy();const bool read=call=="jobs"||call=="job"||call=="job-board"||call=="job-best"||call=="job-runs";
         if(method!=(read?"GET":"POST"))return error(404,"not found");
         Value in=Value::object();auto q=queryFields(query);
         if(!read){if(body.size()>1024*1024)fail(400,"job body too large");in=json::parseBody(body,JobBodyValues);}
@@ -366,6 +369,16 @@ Reply Jobs::api(World& w,const std::string& method,const std::string& call,const
             if(account.empty()||(!q["player"].empty()&&q["player"]!=account))fail(403,"only your own runs");
             auto out=Value::object(),list=Value::array();for(const auto& r:runs_)if(r.second.account==account)list.push(runView(r.second,true));out.set("runs",list);return ok(out);
         }
+        if(call=="job-best"){   // the best run of a mode with its track, to run against
+            for(const auto& f:q)if(f.first!="id"&&f.first!="digest"&&f.first!="mode")fail(400,"unknown job query");
+            const auto& e=entry(q["id"]);const auto mode=q["mode"].empty()?std::string("race"):q["mode"];if(e.removed)fail(404,"job is hidden");
+#ifndef MUTANT_JOB_BEST_OFF
+            if(p.jobBoard!="on")fail(404,"this server shows no boards");
+#endif
+            const auto b=boards_.find(key(e.id,q["digest"].empty()?e.versions.back().doc.digest:q["digest"]));
+            if(b!=boards_.end())for(const auto& r:b->second)if(r.mode==mode&&ranked(p,r)){if(!r.track.isString())break;
+                auto out=Value::object();out.set("id",r.job);out.set("digest",r.digest);out.set("mode",r.mode);out.set("name",r.name);out.set("ms",r.ms);out.set("mine",!account.empty()&&r.account==account);out.set("track",r.track);return ok(out);}
+            fail(404,"nobody has finished it yet");}
         if(call=="job"||call=="job-board"){
             for(const auto& f:q)if(f.first!="id"&&f.first!=(call=="job"?"version":"digest"))fail(400,"unknown job query");
             if(call=="job")for(const auto& [who,t]:trials_)if(t.id==q["id"]&&now-t.at<=TrialSeconds*1000){auto out=Value::object();out.set("job",t.doc.value);out.set("digest",t.doc.digest);out.set("paste",jobdoc::paste(t.doc));out.set("tier",t.doc.tier);out.set("traps",t.doc.traps);out.set("trial",true);return ok(out);}
@@ -642,10 +655,13 @@ Reply Jobs::api(World& w,const std::string& method,const std::string& call,const
                     // A board row is what a board shows: no events, track or stamps (those stay in the player's runs).
                     Run row=r;
 #ifndef MUTANT_JOB_BOARD_STRIP
-                    row.events=Value::array();row.track=Value();row.stamps=Value::array();row.relay.clear();row.stamped.clear();
+                    row.events=Value::array();row.stamps=Value::array();row.relay.clear();row.stamped.clear();
 #endif
                     b.push_back(row);
                     std::sort(b.begin(),b.end(),[](const Run& a,const Run& b){return a.ms!=b.ms?a.ms<b.ms:a.when<b.when;});if(b.size()>JobBoardMax)b.resize(JobBoardMax);
+#ifndef MUTANT_JOB_BOARD_STRIP
+                    bestTracks(b);
+#endif
                 }
                 if(p.jobBoard=="on"){
                     int64_t rank=0;
@@ -773,6 +789,8 @@ size_t Jobs::restore(const Value& in){
             auto bytes=v.get("track").isString()&&v.get("track").string().compare(0,5,"DJT1-")==0?mod::route::unbase32(v.get("track").string().substr(5)):std::nullopt;
             if(!bytes)fail(400,"world file: bad run track");
             r.track=Value("DJT1-"+mod::route::base32(*bytes));if(r.track.string().size()>JobTrackBytes)fail(400,"world file: bad run track");}
+        if(taken&&row&&v.get("track").isString()&&v.get("track").string().compare(0,5,"DJT1-")==0)if(auto bytes=mod::route::unbase32(v.get("track").string().substr(5))){
+            r.track=Value("DJT1-"+mod::route::base32(*bytes));if(r.track.string().size()>JobTrackBytes)r.track=Value();}
         const auto& d=next.version(next.entry(r.job),r.version).doc;if(d.digest!=r.digest)fail(400,"world file: run digest mismatch");
         r.score=checkedScore(v.get("score"),r,JobRunMaxMs);
         // Interrupted runs cannot become verified after losing their relay evidence on restart.
@@ -789,7 +807,7 @@ size_t Jobs::restore(const Value& in){
             if(!r.done||r.outcome!="finished"||(r.verdict!="verified"&&r.verdict!="track-only")||key(r.job,r.digest)!=k||next.boards_[k].size()>=JobBoardMax||!seen.insert(r.account+":"+r.mode).second)fail(400,"world file: inconsistent board");
             next.boards_[k].push_back(r);
         }catch(const std::exception& e){skip(e);}
-        auto& rows=next.boards_[k];std::sort(rows.begin(),rows.end(),[](const Run& a,const Run& b){return a.ms!=b.ms?a.ms<b.ms:a.when<b.when;});
+        auto& rows=next.boards_[k];std::sort(rows.begin(),rows.end(),[](const Run& a,const Run& b){return a.ms!=b.ms?a.ms<b.ms:a.when<b.when;});bestTracks(rows);
     }catch(const std::exception& e){skip(e);}
 #ifndef MUTANT_JOB_BOARD_ROWS
     next.boardRows();

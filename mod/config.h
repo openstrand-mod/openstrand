@@ -210,7 +210,7 @@ struct Config {
     std::string storyFinish="each",storyEarlyFinish="allow";
     std::string storyLead="each";   // story_lead: each | one. each: nobody is refused a story order; one: one player leads each main or sub order (the order gate refuses the others; it also needs order_gate_apply). The server's rule story_lead may override it
     bool storyDialogs=false;     // story_dialogs: the early-finish questions as dialogs of the game's own (storydialog.h); on with share_story_cases unless "story_dialogs":false
-    bool skipBtCamera=false,skipResults=false;std::string skipScenes="off";   // skip_bt_camera, skip_results, skip_scenes off | repeated | all: gone through by themselves for a player who knows them (flow.h)
+    bool skipBtCamera=false,skipResults=false,skipLoadingWait=false;std::string skipScenes="off";   // skip_bt_camera, skip_results, skip_loading_wait, skip_scenes off | repeated | all: gone through by themselves for a player who knows them (flow.h)
     std::string cutsceneSkip="each";   // cutscene_skip: each | majority | all | host, how the players in one cutscene skip it (cutscenevote.h)
     unsigned cutsceneVoteSeconds=60,cutsceneWindowSeconds=120;   // cutscene_vote_seconds 10..120, cutscene_window_seconds 10..600
     bool cutsceneState=true;       // cutscene_state: who is in which cutscene, read from each game's sequence and named from the story tables (cutstate.h); read only

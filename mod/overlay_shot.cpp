@@ -54,6 +54,14 @@ int main(int n,char** a){
         // Its places on the ground (arena.h): the zone he holds, one the others have, one nobody has.
         static jobs::Job j;j.start.at={0,100,-40};auto zone=[&](double x,double z,unsigned r){jobs::Area z_;z_.id="z"+std::to_string(j.areas.size());z_.at={x,100,z};z_.radius=r;z_.capture=true;j.areas.push_back(z_);};zone(0,-48,16);zone(-48,14,14);zone(52,30,14);
         using Who=jobs::ZoneNow::Who;arena::Facts f;f.job=&j;f.zones={{Who::Mine,true,0},{Who::Rival,true,1},{Who::Free,true,0}};f.eye=s.cam.at;arena::Painter p([](double x,double y,double){return 100+1.2*std::sin(x/11)+.9*std::cos(y/9);});for(int i=0;i<4;++i){card.rings.clear();card.labels.clear();card.lines.clear();p.paint(f,card);}}
+    else if(what.rfind("run",0)==0){   // a race with the best run beside him, before it, under way, at its end
+        cards::RunFacts r;r.objective="Reach Halfway: 140 m";r.best=201300;r.bestName="Host Sam";r.all=7;r.done=3;r.place=2;r.field=3;r.ms=94200;r.limitMs=600000;r.now=cards::RunFacts::Now::Running;
+        if(what=="runcargo"){r.objective="Pick up the cargo (1 of 3 with you): 24 m";r.cargo=true;r.all=1;r.done=0;r.place=r.field=0;r.best=0;r.together=2;}
+        if(what=="runbefore"){r.now=cards::RunFacts::Now::Before;r.objective="Go to the start: 36 m";}if(what=="rungap"){r.gap="1.2 s ahead of Host Sam";r.ahead=true;}if(what=="runlate"){r.ms=573000;r.gap="4.7 s behind Host Sam";}
+        if(what=="rundone"){r.now=cards::RunFacts::Now::Done;r.ms=199800;r.place=1;}if(what=="runfailed"){r.now=cards::RunFacts::Now::Failed;r.reason="the time is over";}
+        card.run=cards::run(r);card.play=true;
+        overlay::Racer g;g.color=cards::bestColor();g.name="Host Sam";g.sub="3:21.3";const double t=(what=="rundone"||what=="runfailed"||what=="runbefore")?1e9:11.95;for(int i=-30;i<=12;++i){const double u=i*.1,x=8+u*5.2,y=-12+u*2.4;g.path.push_back({t+u,{x,y,100+1.2*std::sin(x/11)+.9*std::cos(y/9)}});}card.racers.push_back(g);
+        overlay::Ring n;n.at={14,-22,100};n.radius=8;n.color=0xffffe08b;n.wall=3;n.strong=true;card.rings.push_back(n);}
     else if(what=="find"||what=="ask"){
         finder::Finder f(1,"F11");finder::Run r;std::vector<jobclient::Listed> v;
         auto add=[&](const char* id,const char* name,const char* text,const char* by,const char* digest,std::vector<std::string> modes,bool match,const char* tier,int64_t runs,int64_t likes,double length,const char* best){

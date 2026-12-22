@@ -34,8 +34,8 @@ int main(){
     // The game's own list of scenes it repeats; empty until the game has made it.
     {Mem m;Listed l;std::array<uint8_t,16> a{},z{};a[0]=7;a[15]=9;for(size_t i=0;i<ScenesListed*16;++i)m.put<uint8_t>(0x20000+i,0);CHECK(!l.has(m.read,0x20000,a));for(size_t i=0;i<16;++i)m.put<uint8_t>(0x20000+16*399+i,a[i]);CHECK(l.has(m.read,0x20000,a)&&!l.has(m.read,0x20000,z));a[1]=1;CHECK(!l.has(m.read,0x20000,a));}
     // Once per scene, a moment after it began; longer with others about.
-    {Skipper s;CHECK(!s.ask(1,true,true,true,false,1000)&&s.ask(1,true,true,true,false,1400)&&!s.ask(1,true,true,true,false,9000));CHECK(!s.ask(2,true,true,true,true,9000)&&!s.ask(2,true,true,true,true,11900)&&s.ask(2,true,true,true,true,12000));
+    {Skipper s;CHECK(!s.ask(1,true,true,true,false,1000)&&s.ask(1,true,true,true,false,1400)&&!s.ask(1,true,true,true,false,5300)&&s.ask(1,true,true,true,false,5400));{unsigned n=2;for(uint64_t t=5500;t<120000;t+=100)n+=s.ask(1,true,true,true,false,t);CHECK(n==Skipper::Most);}CHECK(!s.ask(2,true,true,true,true,9000)&&!s.ask(2,true,true,true,true,11900)&&s.ask(2,true,true,true,true,12000));
      CHECK(!s.ask(3,true,false,true,false,20000)&&s.ask(3,true,true,true,false,21000));s.ask(3,false,false,false,false,22000);CHECK(!s.ask(3,true,true,true,false,23000)&&s.ask(3,true,true,true,false,23400)&&!s.ask(4,true,true,false,false,30000)&&!s.ask(4,true,true,false,false,40000));}
-    if(!failures)std::puts("flow: the camera's option, the results held and confirmed, the scenes that repeat, one ask a scene");
+    if(!failures)std::puts("flow: the camera's option, the results held and confirmed, the scenes that repeat, a scene asked again while it goes on");
     return failures?1:0;
 }

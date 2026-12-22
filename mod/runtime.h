@@ -8,7 +8,9 @@
 #include "enemysep.h"
 #include "enemyattack.h"
 #include "music.h"
+#include "areachange.h"
 #include "flow.h"
+#include "rival.h"
 #include "buildalong.h"
 #include "cutscene_game.h"
 // The types the runtime holds only through a unique_ptr, declared here so that their headers stay out of
@@ -913,7 +915,8 @@ struct Runtime final {
     // Read-only vehicle diagnostics. No changes to presence or actor control (vehicle.h).
     std::filesystem::path vehicleCommand;std::unique_ptr<mod::vehicle::Monitor> vehicleMonitor;
     // Optional environment sampling and host time setter. Only the verified callback can call the export.
-    std::filesystem::path environmentCommand;std::unique_ptr<mod::environment::Reader> environmentReader;mod::flow::Camera flowCamera;mod::flow::Results flowResults;mod::flow::Listed flowListed;mod::flow::Skipper flowSkipper;bool flowWatch=false;std::string flowSaw;void flowLine(const std::string&);   // the lab's look at it
+    std::filesystem::path environmentCommand;std::unique_ptr<mod::environment::Reader> environmentReader;mod::flow::Camera flowCamera;mod::flow::Results flowResults;mod::flow::Listed flowListed;mod::flow::Skipper flowSkipper;bool flowWatch=false;std::string flowSaw;std::optional<std::string> flowLoadPins;uint64_t flowLoadAt=0;   // areachange.h
+    void flowLine(const std::string&);   // the lab's look at it
     mod::cutscene::Identify flowIdentify{500};mod::cutscene::Trigger flowTrigger;uint64_t flowAt=0;unsigned flowSeen=0;void tickFlow(uint64_t now);bool liveWriteReady();
     std::optional<mod::music::Api> musicApi;std::optional<mod::music::Deck> musicDeck;uint64_t musicAt=0;void tickSky(uint64_t now);std::vector<mod::music::Track> musicTracks;mod::overlay::Song songNow;uint64_t songTold=0,songEnds=0,songCardAt=0,songTried=0;unsigned songCard=0;bool songOfJob=false;bool flySongs();void playSong(unsigned id,const char* why,uint64_t now);bool musicNoted=false;bool musicReady();void environmentLine(const std::string& verb);
     std::function<void(uint64_t,const mod::puppet::Transform&)> cargoPlace;   // record address, new place (research H7b)
@@ -1573,7 +1576,11 @@ struct Runtime final {
     // A draft's or a run's weather (skykinds.h).
     std::optional<mod::weather::Api> jobWeather;std::string jobSkyKey;uint64_t jobSkyAt=0,jobSkyRenewed=0,jobSkyPorter=0;bool jobSkyNoted=false;void tickJobSky(uint64_t now);
     mod::comeback::Back jobBack;bool jobBackNoted=false;void tickJobBack(uint64_t now);
-    uint64_t cardsAt=0,cardsTitleAt=0,cardsOverAt=0;std::string cardsKey,cardsNoted;std::optional<mod::overlay::Greeting> cardsTitle;void tickCards(uint64_t now);bool cardsMatchShown() const;
+    uint64_t cardsAt=0,cardsTitleAt=0,cardsOverAt=0;std::string cardsKey,cardsNoted;std::optional<mod::overlay::Greeting> cardsTitle;void tickCards(uint64_t now);
+    // The best run of the job he plays, run against (rival.h): asked for once it is loaded, a light beside him, the difference at each checkpoint.
+    std::optional<mod::rival::Best> rivalBest;mod::rival::Gap rivalGap;std::string rivalAsked,rivalSaid;bool rivalAhead=false,rivalRuns=false;uint64_t rivalSaidAt=0;std::map<std::pair<int,int>,double> rivalGround;
+    void rivalTick(uint64_t now);void rivalAnswer(const std::string& tag,const mod::jobclient::Answer&);bool rivalPaint(mod::overlay::Scene&);
+   bool cardsMatchShown() const;
     // Something to play (finder.h, mod_runtime_finder.cpp). finderMove: on his way to a start or back, held there until the ground is under him.
     struct FinderMove {std::array<double,3> to{};uint64_t from=0,until=0,at=0;bool on=false;unsigned stood=0;};
     std::unique_ptr<mod::finder::Finder> finder;uint64_t finderListAt=0,finderGoUntil=0,finderJoinUntil=0;bool finderAlone=false;std::optional<std::pair<uint32_t,uint64_t>> finderJoin;FinderMove finderMove;std::optional<std::array<double,3>> finderFrom;

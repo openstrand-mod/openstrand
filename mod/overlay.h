@@ -32,10 +32,19 @@ struct Hint { bool on=false,ask=false;std::string key,text,sub;uint32_t color=0x
 struct Greeting { struct Row { std::string name,text;bool now=false; };bool on=false,waits=false;std::string title,tip;std::vector<Row> rows;std::vector<std::string> here; };   // the title screen's card (cards.h); now: the menu row chosen; waits: for someone
 struct Score { struct Side { std::string name;unsigned points=0;uint32_t color=0xffffffff;bool mine=false; };
     bool on=false,hurry=false,beat=false;std::string job,clock,zone,big,small;std::vector<Side> sides;unsigned to=0,count=0;uint32_t zoneColor=0xffffffff,bigColor=0xffffffff;float part=0; };   // a match (cards.h); big: in the middle, count: its seconds, part: what is left of them
+// Someone who is not there: a light as high as a man that runs, his name over it and his way of the last seconds behind it. path: where he is
+// when (clock()), drawn between those places, so that he runs smoothly however seldom the scene is published.
+struct Racer { std::vector<std::pair<double,Vec3>> path;uint32_t color=0xffffffff;std::string name,sub; };
+// A run under way (cards.h): the clock in the middle, what to do now on its left, his place on its right, the checkpoints under them, and how far
+// from the best run he was at the last one.
+struct Run {
+    bool on=false,hurry=false;std::string clock,under,step,sub,place,of,gap,big,small;uint16_t icon=0;uint32_t stepColor=0xffffffff,gapColor=0xffffffff,bigColor=0xffffffff;
+    unsigned done=0,all=0;
+};
 struct Song { bool on=false;std::string title,artist; };   // what begins to play: its name for a while, low on the left
 struct Scene {
     Song song;
-    bool play=false;Hint hint;Greeting greeting;Score score;                          // instead of the editor's
+    bool play=false;Hint hint;Greeting greeting;Score score;Run run;std::vector<Racer> racers;                          // instead of the editor's
     std::vector<Ring> rings;std::vector<Line> lines;std::vector<Label> labels;
     std::vector<Vec3> bodies;                              // where people stand: what lies behind them on the ground is not drawn over them
     std::string title;std::vector<Chip> chips;std::string status;bool ready=false;   // the job, and whether it can be played
@@ -51,6 +60,7 @@ struct Scene {
 struct Camera { Vec3 at{};std::array<float,9> rotation{1,0,0,0,1,0,0,0,1};float fov=70; };   // rows right, forward, up; the field of view across, degrees
 void publish(std::shared_ptr<const Scene>);     // nullptr: nothing is drawn
 void camera(const Camera&);                     // every frame
+double clock();                                 // the seconds the drawing goes by (Racer)
 bool drawing();                                 // the overlay has drawn a frame lately: the game's own caption is not needed
 std::string trouble();                          // why it cannot draw, "" when it can (or has not tried)
 std::pair<unsigned,unsigned> size();            // the picture's, 0 before the first frame

@@ -296,7 +296,7 @@ static Value runOf(Server& s,const std::string& tok,const Value& run){const auto
 static Value eventsOf(int from,int n){auto v=Value::array();for(int i=0;i<n;++i)v.push(object({{"seq",from+i},{"kind","checkpoint"},{"arg",0},{"ms",0}}));return v;}
 // What the world file keeps of runs (review 2026-11-23: ~520 failed runs with 1 MB tracks passed the 512 MB load limit):
 // no track on a run that did not finish, the first JobEventsKept events, a finished track in its canonical spelling,
-// board rows without events, track or stamps, and likes up to JobLikesMax.
+// board rows without events or stamps (the best of a mode with its track), and likes up to JobLikesMax.
 static void storageBounds(){
     Server s;auto a=s.token("ann");auto pub=s.publish(document(),a),doc=s.fetch(pub);auto trace=track(doc);
     auto run=s.start(pub,a);s.now+=1000;
@@ -307,13 +307,13 @@ static void storageBounds(){
     CHECK(s.end(run,a,big,0,"failed").status==200);
     {auto r=runOf(s,a,run);CHECK(r.get("track").isNull()&&r.get("events").items().size()==JobEventsKept&&r.get("outcome").string()=="failed");}
     CHECK(s.jobs.snapshot().dump().size()<200*1024);
-    // A finished track padded with separators is kept as the encoder spells it; the board's row carries none of it.
+    // A finished track padded with separators is kept as the encoder spells it; the board's row, the best of its mode, carries it so.
     s.now+=JobStartEveryMs;run=s.start(pub,a);s.now+=trace.last;
     auto padded=trace.text;padded.insert(5,std::string(4000,'-'));
     CHECK(s.end(run,a,padded,trace.ms).status==200);
     CHECK(runOf(s,a,run).get("track").string()==trace.text);
     {auto snap=s.jobs.snapshot();auto row=first(first(snap.get("boards")).get("rows"));
-     CHECK(row.get("track").isNull()&&row.get("events").items().empty()&&row.get("stamps").items().empty()&&row.get("account").string()=="ann");}
+     CHECK(row.get("track").string()==trace.text&&row.get("events").items().empty()&&row.get("stamps").items().empty()&&row.get("account").string()=="ann");}
     // Likes: at most JobLikesMax likers a job.
     for(size_t i=0;i<JobLikesMax;++i)CHECK(s.call("POST","job-like",object({{"id",pub.get("id")}}),s.token("fan"+std::to_string(i),false)).status==200);
     CHECK(s.call("POST","job-like",object({{"id",pub.get("id")}}),s.token("late",false)).status==403);
@@ -358,6 +358,19 @@ static void convoyClaims(){
     CHECK(ends(other,otherTrace)==0);                       // within JobRewardEveryMs
     s.now+=JobRewardEveryMs;CHECK(ends(pub,trace)==0);      // the same job version again
     CHECK(ends(other,otherTrace)==1);
+}
+// The best run of a mode comes with its track, whoever asks; a slower one does not take it, a better one does, the board's others carry none,
+// the world file keeps it, and a server without boards says nothing.
+static void bestRun(){
+    Server s;auto a=s.token("ann"),b=s.token("bob");auto pub=s.publish(document(),a),doc=s.fetch(pub);const auto fast=track(doc),slow=track(doc,4);
+    const auto best=[&](Server& x,const std::string& tok,const std::string& more=""){return x.call("GET","job-best?id="+pub.get("id").string()+more,Value(),tok);};
+    CHECK(best(s,a).status==404);auto run=s.start(pub,a);s.now+=slow.last;CHECK(s.end(run,a,slow.text,slow.ms).status==200);
+    auto r=best(s,a);CHECK(r.status==200);auto v=json::parse(r.body);CHECK(v.get("track").string()==slow.text);CHECK(v.get("ms").integer()==slow.ms&&!v.get("name").string().empty()&&v.get("mine").boolean());
+    run=s.start(pub,b);s.now+=fast.last;CHECK(s.end(run,b,fast.text,fast.ms).status==200);v=json::parse(best(s,a).body);CHECK(v.get("track").string()==fast.text&&v.get("ms").integer()==first(s.board(pub)).get("ms").integer()&&!v.get("mine").boolean());
+    CHECK(best(s,a,"&mode=coop").status==404&&best(s,a,"&mode=race&digest="+pub.get("digest").string()).status==200&&best(s,a,"&digest=0").status==404&&best(s,a,"&who=me").status==400&&best(s,"").status==200);
+    size_t with=0;const auto saved=s.jobs.snapshot();for(const auto& x:saved.get("boards").items())for(const auto& y:x.get("rows").items())with+=y.get("track").isString();CHECK(with==1);
+    Server t;CHECK(t.jobs.restore(saved)==0);CHECK(json::parse(best(t,"").body).get("track").string()==fast.text);
+    s.policy("job_board=off");CHECK(best(s,a).status==404);
 }
 // A convoy member's track against the relay over all of it (review: only its first second was compared).
 static void convoyRelay(){
@@ -593,7 +606,7 @@ static void serverEvents(){
 int main(){
     serverEvents();underWay();
     ladders();
-    for(auto part:{publishAndRead,trials,buildRooms,tokensAndPolicy,dashboardEditor,runsAndReferee,relayReferee,delayedFinish,freeRoundedStart,limitsAndVersions,
+    for(auto part:{publishAndRead,trials,buildRooms,bestRun,tokensAndPolicy,dashboardEditor,runsAndReferee,relayReferee,delayedFinish,freeRoundedStart,limitsAndVersions,
                    storageBounds,namesAndConvoys,convoyClaims,convoyRelay,activeRuns,removalAndRoom,documentBytes,storyRuns,hostileRuns,hostileScores})
         try{part();}catch(const std::exception& e){std::fprintf(stderr,"jobs oracle: exception %s\n",e.what());++failures;}
     if(failures)std::fprintf(stderr,"jobs oracle: %u failures\n",failures);else std::puts("jobs: storage, versions, tokens, policy, runs, clocks, relay, boards, limits and persistence passed");return failures?1:0;}

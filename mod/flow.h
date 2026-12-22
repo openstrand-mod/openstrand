@@ -50,9 +50,10 @@ private:
 // When a scene is to be skipped by itself: once it has begun, after `wait` (a leader's group hears of his cutscene two seconds after it began).
 class Skipper {
 public:
-    static constexpr uint64_t AloneMs=400,GroupMs=3000;
-    bool ask(uint64_t occurrence,bool active,bool skippable,bool wanted,bool others,uint64_t now);   // true once per scene
+    static constexpr uint64_t AloneMs=400,GroupMs=3000,AgainMs=4000;static constexpr unsigned Most=8;
+    // true: skip it now. Once for a scene, and again while it still runs: some go on under the same name after a film in them (live vtb2: cs00_s00500).
+    bool ask(uint64_t occurrence,bool active,bool skippable,bool wanted,bool others,uint64_t now);
 private:
-    uint64_t occurrence_=0,since_=0;bool seen_=false,asked_=false;
+    uint64_t occurrence_=0,since_=0;bool seen_=false;unsigned asked_=0;
 };
 }

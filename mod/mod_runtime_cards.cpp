@@ -15,10 +15,46 @@ bool Runtime::placesPaint(mod::overlay::Scene& scene){
     if(f.next){for(auto& c:f.job->checkpoints)if(mod::route::ground(c.at,f.next->second)<1)f.nextRadius=c.radius;if(f.job->finish&&mod::route::ground(f.job->finish->at,f.next->second)<1)f.nextRadius=f.job->finish->radius;}
     return arenaPainter->paint(f,scene);
 }
+// ---- The best run, to run against (rival.h) ----
+void Runtime::rivalTick(uint64_t now){
+    using St=mod::jobs::State;const auto* run=jobGlue?jobGlue->runner():nullptr;const auto st=run?run->state():St::Idle;
+    if(!run||mod::jobs::pointsOf(run->job())||st==St::Idle||st==St::Abandoned){rivalBest.reset();rivalAsked.clear();rivalSaid.clear();rivalGap.reset();rivalRuns=false;rivalGround.clear();return;}
+    const std::string mode=mod::jobs::modeName(run->mode()),key="best "+run->digest()+" "+mode;
+    if((st==St::Loaded||st==St::Ready)&&rivalRuns){rivalRuns=false;rivalAsked.clear();rivalGap.reset();rivalSaid.clear();}   // once more: the best may be another by now, his own too
+    if(st==St::Running)rivalRuns=true;
+    if(rivalAsked!=key){rivalAsked=key;rivalBest.reset();rivalGround.clear();
+        if(jobWorker&&mod::jobclient::serverId(run->job().id))jobWorker->post({key,"GET",std::string(api::JobBest)+"?id="+run->job().id+"&digest="+run->digest()+"&mode="+mode,""});}
+    std::vector<bool> has;for(unsigned c=0;c<run->job().checkpoints.size();++c)has.push_back(run->has(c));
+    if(st==St::Loaded||st==St::Ready||st==St::Held)rivalGap.reset();
+    if(const auto gap=rivalGap.tick(rivalBest?&*rivalBest:nullptr,has,run->elapsed())){rivalSaid=mod::rival::said(*gap,*rivalBest);rivalAhead=*gap<0;rivalSaidAt=now;note(("RIVAL checkpoint "+std::to_string(rivalGap.done())+": "+rivalSaid+"\n").c_str());}
+    if(now>rivalSaidAt+6000)rivalSaid.clear();
+}
+void Runtime::rivalAnswer(const std::string& tag,const mod::jobclient::Answer& ans){
+    const auto* run=jobGlue?jobGlue->runner():nullptr;if(!run||tag!=rivalAsked)return;
+    if(ans.status!=200){if(ans.status!=404)note(("RIVAL no best run: "+std::to_string(ans.status)+"\n").c_str());return;}
+    std::string why;rivalBest=mod::rival::bestOf(ans.body,run->job(),&why);
+    if(!rivalBest||rivalBest->digest!=run->digest()){rivalBest.reset();note(("RIVAL best run not taken: "+(why.empty()?std::string("of another version"):why)+"\n").c_str());return;}
+    note(("RIVAL best run "+std::string(rivalBest->mine?"(his own)":"of "+rivalBest->name)+": "+mod::route::clock(rivalBest->ms)+", "+std::to_string(rivalBest->track.size())+" places\n").c_str());
+}
+// Where he was at this moment of his run: three seconds of his way and the next one, for the drawing to run him along.
+bool Runtime::rivalPaint(mod::overlay::Scene& scene){
+    const auto* run=jobGlue?jobGlue->runner():nullptr;if(!run||!rivalBest||run->state()!=mod::jobs::State::Running||!arenaCamera)return false;
+    const int64_t clock=int64_t(run->elapsed());if(clock>int64_t(rivalBest->ms)+4000)return false;
+    mod::overlay::Racer r;r.color=mod::cards::bestColor();r.name=rivalBest->mine?"Your best":rivalBest->name.empty()?std::string("Best run"):rivalBest->name;r.sub=mod::route::clock(rivalBest->ms);
+    const double at=mod::overlay::clock();unsigned looks=8;
+    for(int i=-30;i<=12;++i){const auto p=mod::rival::spot(*rivalBest,clock+i*100);if(!p){if(i<0){r.path.clear();continue;}break;}
+        double z=(*p)[2];const std::pair<int,int> cell{int(std::floor((*p)[0])),int(std::floor((*p)[1]))};auto g=rivalGround.find(cell);
+        if(g==rivalGround.end()&&looks){--looks;const auto u=groundUnder((*p)[0],(*p)[1],z+2);if(rivalGround.size()>4000)rivalGround.clear();g=rivalGround.emplace(cell,u.found?double(u.z):-1e9).first;}
+        if(g!=rivalGround.end()&&std::fabs(g->second-z)<4)z=g->second;
+        if(!r.path.empty()&&std::fabs(z-r.path.back().second[2])<1.5)z=r.path.back().second[2]*.6+z*.4;                 // from cell to cell without a step
+        r.path.push_back({at+i*.1,{(*p)[0],(*p)[1],z}});}
+    if(r.path.size()<2)return false;
+    scene.racers.push_back(std::move(r));return true;
+}
 void Runtime::tickCards(uint64_t now){
     if(flyEditing){cardsKey="editor";arenaCamera=0;return;}                       // the editor has the picture (flyDraw)
     if(now<cardsAt+100)return;
-    cardsAt=now;
+    cardsAt=now;rivalTick(now);
     auto scene=std::make_shared<mod::overlay::Scene>();std::string key;
     const bool world=inWorldNow();
     if(config.overlay&&!world&&sampler&&now>=cardsTitleAt+200){     // the title menu itself: not its lists or questions
@@ -34,9 +70,8 @@ void Runtime::tickCards(uint64_t now){
     if(world)cardsTitle.reset();
     if(cardsTitle){scene->greeting=*cardsTitle;const auto& g=*cardsTitle;key="title|"+g.title+"|"+g.tip;for(auto& r:g.rows)key+="|"+r.name+r.text+(r.now?"*":"");for(auto& h:g.here)key+="|"+h;}
     else if(const auto* run=config.overlay&&jobGlue?jobGlue->runner():nullptr){
-        using St=mod::jobs::State;const auto st=run->state();const bool over=st==St::Finished;
+        using St=mod::jobs::State;const auto st=run->state();const auto* p=mod::jobs::pointsOf(run->job());const bool over=st==St::Finished||(!p&&st==St::Failed);
         if(!over)cardsOverAt=0;else if(!cardsOverAt)cardsOverAt=now;
-        const auto* p=mod::jobs::pointsOf(run->job());
         if(p&&(st==St::Running||(over&&now<cardsOverAt+12000))&&world&&!inEvent&&!pauseOnlyNow){
             mod::cards::MatchFacts f;f.job=run->job().name;f.to=p->cases;f.timed=p->seconds&&!over;f.leftMs=run->pointsLeft();
             f.sides=run->sides()!=0;f.together=!mod::jobs::racing(run->mode());
@@ -46,11 +81,20 @@ void Runtime::tickCards(uint64_t now){
             f.out=jobBack.left(now);f.outOf=p->back;f.over=over;f.outcome=over?jobGlue->outcome():std::string();
             f.won=over&&(f.together||(!f.rows.empty()&&f.rows[0].mine&&(f.rows.size()<2||f.rows[0].points>f.rows[1].points)));
             scene->score=mod::cards::match(f);const auto& s=scene->score;
-            key="match|"+s.clock+"|"+s.zone+"|"+s.big+"|"+std::to_string(s.count);for(auto& x:s.sides)key+="|"+x.name+std::to_string(x.points);}}
+            key="match|"+s.clock+"|"+s.zone+"|"+s.big+"|"+std::to_string(s.count);for(auto& x:s.sides)key+="|"+x.name+std::to_string(x.points);}
+        else if(!p&&world&&!inEvent&&!pauseOnlyNow&&(st==St::Loaded||st==St::Ready||st==St::Held||st==St::Running||(over&&now<cardsOverAt+12000))){
+            using N=mod::cards::RunFacts::Now;mod::cards::RunFacts f;f.now=st==St::Finished?N::Done:st==St::Failed?N::Failed:st==St::Running?N::Running:N::Before;
+            f.ms=st==St::Finished?run->result():run->elapsed();f.penaltyMs=run->penalty();for(auto& x:run->job().restrictions)if(x.rule==mod::jobs::Rule::TimeLimit)f.limitMs=uint64_t(x.seconds)*1000;
+            const auto& at=cache.local.position;f.objective=run->objectiveLine({at[0],at[1],at[2]});f.cargo=f.objective.find("argo")!=std::string::npos||f.objective.rfind("Deliver ",0)==0;f.enemies=f.objective.rfind("Beat ",0)==0||f.objective.rfind("Stay ",0)==0;
+            const auto [place,field]=jobGlue->place();f.place=place;f.field=field;if(!mod::jobs::racing(run->mode())&&run->team())f.together=unsigned(run->convoy().active().size());
+            f.all=unsigned(run->job().checkpoints.size())+(run->job().finish?1:0);f.done=rivalGap.done()+(st==St::Finished&&run->job().finish?1:0);
+            if(rivalBest){f.best=rivalBest->ms;f.bestName=rivalBest->name;f.bestMine=rivalBest->mine;}
+            f.gap=rivalSaid;f.ahead=rivalAhead;f.reason=run->reason();f.verdict=jobGlue->verdictText();
+            scene->run=mod::cards::run(f);scene->play=true;const auto& r=scene->run;key="run|"+r.clock+"|"+r.under+"|"+r.step+"|"+r.sub+"|"+r.place+"|"+std::to_string(r.done)+"|"+r.gap+"|"+r.big+"|"+r.small;}}
     if(config.overlay&&finder&&world&&!inEvent&&!pauseOnlyNow){   // the finder, or what its key does now
         const auto run=finderRun(now);scene->play=true;scene->catalogue=finder->catalogue(run,gameArea,now);if(!scene->catalogue.open)scene->hint=finder->hint(run,now);
         if(scene->catalogue.open||scene->hint.on)key+=(key.empty()?"find|":"+find|")+std::to_string(now/100);}
-    if(config.overlay&&world&&!inEvent&&!pauseOnlyNow){if(placesPaint(*scene)){scene->play=true;
+    if(config.overlay&&world&&!inEvent&&!pauseOnlyNow){const bool places=placesPaint(*scene),runner=rivalPaint(*scene);if(places||runner){scene->play=true;
         const auto& me=cache.local.position;scene->bodies.push_back({me[0],me[2],me[1]});for(auto& o:othersShown)if(!o.render.stale&&scene->bodies.size()<33){const auto& q=o.render.state.position;scene->bodies.push_back({q[0],q[2],q[1]});}
        key+=(key.empty()?"arena|":"+arena|")+std::to_string(now/100);}}else arenaCamera=0;
     // While a draft is tried: how to get back to building it, and what was just set off and why.
@@ -70,5 +114,7 @@ void Runtime::tickCards(uint64_t now){
     if(what!=cardsNoted){cardsNoted=what;note(("CARD "+what+"\n").c_str());}
 }
 // The scoreboard says it: the run's caption is not needed over the gauges.
-bool Runtime::cardsMatchShown() const {return cardsKey.rfind("match|",0)==0&&mod::overlay::drawing();}
+bool Runtime::cardsMatchShown() const {
+    const auto* run=jobGlue?jobGlue->runner():nullptr;const bool told=run&&!mod::jobs::pointsOf(run->job())&&(run->state()==mod::jobs::State::Finished||run->state()==mod::jobs::State::Failed);   // the card said how it went
+    return config.overlay&&(told||cardsKey.rfind("match|",0)==0||cardsKey.rfind("run|",0)==0)&&mod::overlay::drawing();}
 }

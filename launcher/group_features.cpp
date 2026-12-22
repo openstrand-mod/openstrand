@@ -41,7 +41,7 @@ const std::vector<Extra>& extras() {
         {"group_signals",&GroupChoices::groupSignals,true},{"group_shout",&GroupChoices::groupShout,true},{"group_rescue",&GroupChoices::groupRescue,true},
         {"lost_cargo_notices",&GroupChoices::lostCargoNotices,true},{"group_materials",&GroupChoices::groupMaterials,true},{"group_signs",&GroupChoices::groupSigns,true},{"story_panel",&GroupChoices::storyPanel,true},
         {"case_markers",&GroupChoices::caseMarkers,true},{"status_screen",&GroupChoices::statusScreen,true},{"overlay",&GroupChoices::overlay,true},{"keep_own_look",&GroupChoices::keepOwnLook,true},
-        {"skip_bt_camera",&GroupChoices::skipBtCamera,false},{"skip_results",&GroupChoices::skipResults,false},{"skip_known_scenes",&GroupChoices::skipKnownScenes,false},{"skip_all_scenes",&GroupChoices::skipAllScenes,false}};
+        {"skip_bt_camera",&GroupChoices::skipBtCamera,false},{"skip_results",&GroupChoices::skipResults,false},{"skip_loading_wait",&GroupChoices::skipLoadingWait,false},{"skip_known_scenes",&GroupChoices::skipKnownScenes,false},{"skip_all_scenes",&GroupChoices::skipAllScenes,false}};
     return v;
 }
 const std::vector<KeyOption>& keyOptions() {
@@ -256,11 +256,12 @@ std::string ownLookConfig(const Session& s) {
 #endif
     return out;
 }
-bool veteran(const std::string& key) {return key=="skip_bt_camera"||key=="skip_results"||key=="skip_known_scenes"||key=="skip_all_scenes";}
+bool veteran(const std::string& key) {return key=="skip_bt_camera"||key=="skip_results"||key=="skip_loading_wait"||key=="skip_known_scenes"||key=="skip_all_scenes";}
 std::string veteranConfig(const Session& s) {
     std::string out;const auto& c=s.choices;
     if(c.skipBtCamera)out+=",\"skip_bt_camera\":true";
     if(c.skipResults)out+=",\"skip_results\":true";
+    if(c.skipLoadingWait)out+=",\"skip_loading_wait\":true";
     if(c.skipAllScenes||c.skipKnownScenes)out+=std::string(",\"skip_scenes\":\"")+(c.skipAllScenes?"all":"repeated")+"\"";
     return out;
 }

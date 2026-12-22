@@ -18,6 +18,15 @@ int main(){
     m.out=0;m.over=m.won=true;m.outcome="Your side wins, 100 points to 30.";s=match(m);CHECK(s.big==m.outcome&&s.bigColor==s.sides[0].color&&!s.count);
     m={};m.rows={{"a",0,9,false},{"b",0,8,false},{"c",0,7,false},{"d",0,6,false},{"me",0,1,true}};s=match(m);CHECK(s.sides.size()==4&&s.sides[0].name=="me"&&s.sides[3].name=="c"&&s.clock.empty());
     m.together=true;s=match(m);CHECK(s.sides.size()==1&&s.sides[0].points==31);
+    // A run: before it, the time to beat; under way, what to do and how far, the clock, his place; a minute before the limit the clock counts down; then how it went.
+    RunFacts f;f.objective="Go to the start: 120 m";f.best=80000;f.bestName="Ann";f.all=7;auto r=run(f);CHECK(r.on&&r.clock=="1:20.0"&&r.under=="to beat: Ann"&&r.step=="Go to the start"&&r.sub=="120 m"&&r.place.empty());
+    f.now=RunFacts::Now::Running;f.ms=61234;f.limitMs=600000;f.objective="Pick up the cargo (1 of 3 with you): 1.2 km";f.cargo=true;f.place=2;f.field=3;f.done=3;r=run(f);
+    CHECK(r.clock=="1:01.2"&&r.under=="best 1:20.0"&&r.step=="Pick up the cargo (1 of 3 with you)"&&r.sub=="1.2 km"&&r.place=="2nd"&&r.of=="of 3"&&r.done==3&&r.all==7&&!r.hurry);
+    f.best=0;CHECK(run(f).under=="of 10:00");f.ms=555000;r=run(f);CHECK(r.hurry&&r.clock=="0:45"&&r.under=="left");f.objective="Stay alive: 2 min left";CHECK(run(f).step=="Stay alive: 2 min left");
+    f.place=0;f.field=0;f.together=2;CHECK(run(f).place=="2"&&run(f).of=="together");f.gap="1.2 s ahead of Ann";f.ahead=true;CHECK(run(f).gap==f.gap);
+    f.now=RunFacts::Now::Done;f.ms=79400;f.best=80000;f.field=3;f.place=1;r=run(f);CHECK(!r.on&&r.big=="1:19.4"&&r.small=="The best run so far, 0.6 s faster than Ann. 1st of 3"&&r.bigColor==bestColor());
+    f.ms=82100;f.place=11;f.field=12;CHECK(run(f).small=="2.1 s behind Ann. 11th of 12");f.best=0;f.place=f.field=0;CHECK(run(f).small=="Done");
+    f.now=RunFacts::Now::Failed;f.reason="the time is over";r=run(f);CHECK(r.big=="Failed"&&r.small=="The time is over");
     if(!failures)std::puts("cards: the title says whose game it is and what to choose; the scoreboard puts his own first");
     return failures?1:0;
 }

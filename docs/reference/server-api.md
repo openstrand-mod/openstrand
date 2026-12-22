@@ -914,6 +914,7 @@ Calls (under the secret prefix; bodies checked whole, an unknown field is 400):
 | `POST job-run-event {"run","events"}` | the run's player | the run's events; answers the server's `stamps` |
 | `POST job-run-result {"run","outcome","ms","events","track","score"}` | the run's player, once | `verdict`, `place`, `likes`, a convoy's members; a hostile run's `score` |
 | `GET job-board?id=&digest=` | anyone | ten rows: name, ms, verdict, when, mode, the convoy's names, a hostile run's `score` |
+| `GET job-best?id=&digest=&mode=` | anyone | the best run of a mode (default `race`) with its track: `name`, `ms`, `mine`, `track` (`DJT1-`); on a public server the best the relay saw. `404`: nobody finished it yet, or the server shows no boards |
 | `GET job-runs` | the player (token or signed) | their runs with their events, stamps, track and a refusal's reason |
 
 <a id="job-call-fields"></a>Details of the calls:

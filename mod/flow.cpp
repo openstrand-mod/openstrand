@@ -45,7 +45,7 @@ bool Listed::has(const Read& r,uint64_t list,const std::array<uint8_t,16>& root)
     return false;}
 bool Skipper::ask(uint64_t occurrence,bool active,bool skippable,bool wanted,bool others,uint64_t now){
     if(!active){seen_=false;return false;}
-    if(!seen_||occurrence!=occurrence_){seen_=true;asked_=false;occurrence_=occurrence;since_=now;}
-    if(asked_||!skippable||!wanted||now<since_+(others?GroupMs:AloneMs))return false;
-    asked_=true;return true;}
+    if(!seen_||occurrence!=occurrence_){seen_=true;asked_=0;occurrence_=occurrence;since_=now;}
+    if(asked_>=Most||!skippable||!wanted||now<since_+(asked_?AgainMs:others?GroupMs:AloneMs))return false;
+    ++asked_;since_=now;return true;}
 }
