@@ -502,9 +502,15 @@ namespace mod_runtime {
         return clipboardText;
 #endif
     }
-    void Runtime::strandboxSay(const std::string& line){if(editor)editor->note(line);note(("STRANDBOX "+line+"\n").c_str());}
+    void Runtime::strandboxSay(const std::string& line){
+        if(editor)editor->note(line);
+        note(("STRANDBOX "+line+"\n").c_str());
+        if(flyEditing&&!line.empty()){flySay=line;flySay[0]=char(std::toupper(static_cast<unsigned char>(line[0])));flyGood=line.rfind("not ",0)!=0&&line.rfind("refused",0)!=0&&line.rfind("the server said no",0)!=0;flySaidAt=mod::nowMs();flySayUntil=flySaidAt+8000;}   // from the air there is no other place for it
+    }
     void Runtime::strandboxShow(){
-        if(!editor)return;editor->drafts(strandboxDrafts());editor->show();
+        if(!editor)return;
+        editor->drafts(strandboxDrafts());if(flyEditing)return;   // the air has its own screens
+        editor->show();
         if(debugPanel&&debugPanel->isOpen())debugPanel->close();}
     void Runtime::strandboxEdit(const std::string& line,uint64_t now){
         if(!editor){note("STRANDBOX refused: strandbox is off\n");return;}

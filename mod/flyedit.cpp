@@ -8,12 +8,17 @@ std::string num(double v){char b[32];std::snprintf(b,sizeof b,"%.2f",v);return b
 std::string place(const Point& p){return num(p.x)+" "+num(p.y)+" "+num(p.z);}
 std::string low(std::string s){for(auto& c:s)c=char(c>='A'&&c<='Z'?c+32:c);return s;}
 bool Buttons::* const Every[]={&Buttons::act,&Buttons::remove,&Buttons::copy,&Buttons::left,&Buttons::right,&Buttons::next,&Buttons::prev,&Buttons::more,&Buttons::fewer,&Buttons::open,&Buttons::write,
-    &Buttons::undo,&Buttons::redo,&Buttons::play,&Buttons::leave,&Buttons::home};
+    &Buttons::undo,&Buttons::redo,&Buttons::play,&Buttons::leave,&Buttons::home,&Buttons::share};
 }
 Hand::Hand(std::vector<Item> items,std::vector<std::string> bar):items_(std::move(items)){
     for(auto& i:items_)if(std::find(shelves_.begin(),shelves_.end(),i.shelf)==shelves_.end())shelves_.push_back(i.shelf);
     for(auto& b:bar)if(itemOf(b)&&bar_.size()<BarSlots)bar_.push_back(b);
     for(auto& i:items_)if(bar_.size()<BarSlots&&std::find(bar_.begin(),bar_.end(),i.id)==bar_.end())bar_.push_back(i.id);}
+void Hand::share(std::vector<Item> v){
+    items_.erase(std::remove_if(items_.begin(),items_.end(),[](const Item& i){return i.shelf==Share;}),items_.end());shelves_.erase(std::remove(shelves_.begin(),shelves_.end(),std::string(Share)),shelves_.end());
+    if(!v.empty()){for(auto& i:v)i.shelf=Share;items_.insert(items_.end(),v.begin(),v.end());shelves_.push_back(Share);}
+    if(shelf_>=shelves_.size())shelf_=0;
+    const size_t n=cards().size();if(card_>=n)card_=n?n-1:0;}
 const Item* Hand::itemOf(const std::string& id) const {for(auto& i:items_)if(i.id==id)return &i;return nullptr;}
 void Hand::hold(const std::string& id){
     if(!itemOf(id))return;
@@ -56,7 +61,7 @@ void Hand::key(Key k){
     case Key::Erase:if(!search_.empty()){search_.pop_back();card_=0;}return;
     case Key::ShelfNext:if(!shelves_.empty())shelf(shelf_+1);return;
     case Key::ShelfBefore:if(!shelves_.empty())shelf(shelf_+shelves_.size()-1);return;
-    case Key::Take:{const auto l=cards();if(card_<l.size()){hold(l[card_]->id);open(false);}return;}
+    case Key::Take:{const auto l=cards();if(card_<l.size()){if(l[card_]->id.rfind("do:",0)==0)taken_=l[card_]->id;else hold(l[card_]->id);open(false);}return;}
     case Key::Left:if(card_)--card_;return;
     case Key::Right:if(card_+1<n)++card_;return;
     case Key::Up:if(card_>=c)card_-=c;return;
@@ -118,6 +123,7 @@ Out Hand::step(const Buttons& given,const Aim& aim,const Seen& seen,uint64_t now
     if(dragging_)return out;   // one thing at a time
     // ---- The others ----
     if(b.open&&!w.open){open(true);stop();return out;}
+    if(b.share&&!w.share&&!shelves_.empty()&&shelves_.back()==Share){open(true);shelf_=shelves_.size()-1;card_=0;stop();return out;}
     if(b.remove&&!w.remove){
         if(!aim.thing.empty())out.lines.push_back("sel "+aim.thing);
         if(!aim.thing.empty()||seen.chosen)out.lines.push_back("del");else out.say="Point at something to delete it.";}
@@ -154,7 +160,7 @@ Hand::Hints Hand::hints(const Aim& aim,const Seen& seen,bool pad) const {
         key("Y","C",aim.link==Link::On?"comes when someone gets there":aim.link==Link::Off?"no longer comes from there":"copy");
         key("X","Right click","delete");key("","N",seen.words);key("L3","Backspace","undo");key("B","Esc","done");return h;}
     if(job_){key("D-pad","Arrows","change the rules");key("B","Esc","done");return h;}
-    key("Back","Tab","catalogue");key("LB RB","1-9","at hand");key("D-pad up","Up","rules");key("","N",seen.words);key("L3","Backspace","undo");key("Start","Enter","play");key("B","Esc","back to Sam");
+    key("Back","Tab","catalogue");key("LB RB","1-9","at hand");key("D-pad up","Up","rules");key("","N",seen.words);key("L3","Backspace","undo");key("Start","Enter","play");key("","P","publish, save");key("B","Esc","back to Sam");
     return h;
 }
 std::string Hand::text(const Aim& aim,const Seen& seen,bool pad) const {

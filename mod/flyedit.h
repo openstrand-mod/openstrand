@@ -29,6 +29,7 @@ struct Buttons {      // held now                                          contr
     bool play=false;            // play the job from here                  Start        Enter
     bool leave=false;           // one step back: the choice, then to Sam  B            Esc
     bool home=false;            // back to Sam at once                     -            the Strandbox key
+    bool share=false;           // the shelf that saves, publishes and opens jobs   (Back, LB LB)   P
 };
 enum class Link : uint8_t { No, On, Off };   // what the copy button does on the thing pointed at: nothing of this, the enemy comes when someone gets to the place, no more
 struct Aim { bool found=false;Point at,from;std::string thing;Link link=Link::No; };   // thing: the id of what is pointed at, "" none
@@ -55,6 +56,11 @@ public:
     size_t slot() const {return slot_;}
     void slot(size_t n){if(n<bar_.size())slot_=n;}
     // A whole job (its id has a ":") is placed once: what was in its place before comes back.
+    // What is done with the whole job (its ids begin with "do:"): publish, save, a new one, the saved ones. The last shelf. Taking one
+    // puts nothing in the hand: the caller asks for it (taken) and does it.
+    static constexpr const char* Share="Save and share";
+    void share(std::vector<Item> items);
+    std::string taken(){return std::exchange(taken_,std::string());}
     void hold(const std::string& id);          // to it when it is on the bar, else in the place of what is in the hand
     // ---- The catalogue: shelves of cards, or what the search finds on all of them ----------------------------------------
     bool open() const {return open_;}
@@ -78,7 +84,7 @@ public:
     std::string text(const Aim&,const Seen&,bool pad) const;
 private:
     std::vector<Item> items_;std::vector<std::string> bar_,shelves_;size_t slot_=0;std::string before_;
-    bool open_=false;size_t shelf_=0,card_=0;std::string search_;
+    bool open_=false;size_t shelf_=0,card_=0;std::string search_,taken_;
     size_t row_=0;bool job_=false;std::string rowOf_;
     Buttons was_;
     Buttons held_=all();        // held since before: nothing until let go (the key that starts the flight also ends it)

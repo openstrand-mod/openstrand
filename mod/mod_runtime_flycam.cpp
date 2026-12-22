@@ -226,11 +226,37 @@ bool flycamAllowed(Runtime& r){return r.inWorldNow()&&!(r.cache.local.flags&(ds:
         flyResume.reset();flyReturn=FlyReturn::No;flyEditing=true;flyBlood.reset();flyBloodAt=0;
         if(!flyHand)flyHand=std::make_unique<mod::flyedit::Hand>(mod::creator::items(),mod::creator::bar());
         if(!flyPainter)flyPainter=std::make_unique<mod::creator::Painter>([this](double x,double y,double z){const auto g=groundUnder(x,y,z);return g.found&&std::fabs(g.z-z)<60?double(g.z):z;});
+        flyShelf(true);
         if(editor->things().size()<=1&&!flyHand->open()){flyHand->open(true);flyHand->point(0,mod::flyedit::Hand::npos);}   // nothing made yet: a whole job to begin with
         if(!flyLock.take&&sampler)flyLock=mod::dialog::nativeLock(*sampler,0x4d464c59);   // 'MFLY'
         flyLocked=flyLock.take&&flyLock.take();
         flycamPinning=true;flycamReleaseFrom=0;flycamObserver(true);editor->hide();
         note(("STRANDBOX flying"+std::string(flyLocked?"":" (the controls could not be locked)")+"\n").c_str());
+    }
+    // The shelf "Save and share": publish, save, copy, a new job, the saved ones.
+    void Runtime::flyShelf(bool read){
+        if(!editor||!flyHand)return;
+        if(read)flySaved_=strandboxDrafts();
+        const std::string why=!jobWorker?"Only on a server that takes jobs: the main server does":jobPolicy&&jobPolicy->jobs=="nobody"?"This server takes no jobs":"";
+        flyDeeds=mod::creator::deeds(*editor,flySaved_,why);flyHand->share(mod::creator::deedItems(flyDeeds));
+    }
+    void Runtime::flyDeed(const std::string& id,uint64_t now){
+        const std::string what=id.substr(3);note(("STRANDBOX taken: "+what+"\n").c_str());
+        auto say=[&](const std::string& t,bool good){flySay=t;flyGood=good;flySaidAt=now;flySayUntil=now+6000;};
+        for(auto& d:flyDeeds)if(d.id==id&&!d.card.tag.empty()){say(d.card.text,false);return;}               // not yet: why
+        if((what=="publish"||what=="save")&&editor->draft().name=="New job"){editor->apply("sel none",{},now);flyThen=id;flyWrite(true);flyTyped.clear();return;}   // its name first, then on
+        if(what=="publish"){say("Publishing...",true);strandboxEdit("publish",now);}
+        else if(what=="save"){strandboxEdit("save",now);say("Saved: "+editor->draft().name,true);}
+        else if(what=="copy"){strandboxEdit("copy",now);say("Copied. Paste it to a friend",true);}
+        else{
+            flySave();
+            if(what=="new"){mod::jobeditor::Here h;h.known=true;h.at=flyAim.at;h.region=gameArea;if(!flyAim.found){say("Look at the ground where it should start",false);return;}const auto r=editor->apply("new",h,now);say(r.ok?"A new job: it starts here":r.line,r.ok);if(r.ok){flyHand->open(true);flyHand->point(0,mod::flyedit::Hand::npos);}}
+            else{const auto was=editor->draftSerial();strandboxEdit(what,now);                                       // open FILE
+                if(editor->draftSerial()!=was){say("Opened: "+editor->draft().name,true);const auto& s=editor->draft().start.at;   // to its start, from the south
+                    flycamView.at={s.x,s.z-28,s.y+24};flycamView.yaw=0;flycamView.pitch=0.7;}
+                else say("It could not be opened",false);}
+            editor->hide();}
+        flyShelf(true);
     }
     // The flight is over, whatever ended it.
     void Runtime::flyEnd(){
@@ -265,9 +291,9 @@ bool flycamAllowed(Runtime& r){return r.inWorldNow()&&!(r.cache.local.flags&(ds:
         for(auto& p:presses){
             if(p.kind==P::Char){if(p.ch>=0x20&&p.ch<0x7f&&flyTyped.size()<flyAsks.most)flyTyped+=char(p.ch);}
             else if(p.kind==P::Back){if(!flyTyped.empty())flyTyped.pop_back();}
-            else if(p.kind==P::Escape){flyWrite(false);return true;}
+            else if(p.kind==P::Escape){flyThen.clear();flyWrite(false);return true;}
             else if(p.kind==P::Enter){const auto r=editor->apply("write "+flyTyped,{},now);note(("STRANDBOX write: "+routeJson(r.line)+"\n").c_str());
-                flySay=r.line;flyGood=r.ok;flySaidAt=now;flySayUntil=now+3500;if(r.ok)flyWrite(false);return true;}}
+                flySay=r.line;flyGood=r.ok;flySaidAt=now;flySayUntil=now+3500;if(r.ok){flyWrite(false);if(!flyThen.empty())flyDeed(std::exchange(flyThen,std::string()),now);}return true;}}
         return false;
     }
     // A job with a name of its own is saved under it whenever he comes down or plays it; the last draft is kept in any case.
@@ -288,7 +314,7 @@ bool flycamAllowed(Runtime& r){return r.inWorldNow()&&!(r.cache.local.flags&(ds:
         const auto* k=mod::creator::find(id);flySay=refused?"Some of it could not be placed here":(k?k->name:id)+" placed: change anything, or press play";flyGood=!refused;flySaidAt=now;flySayUntil=now+5000;
     }
     mod::creator::View Runtime::flyView(){
-        mod::creator::View v;v.editor=editor.get();v.hand=flyHand.get();v.aim=flyAim;v.pad=flyPadUsed;v.eye=flycamView.at;const auto look=mod::flycam::forward(flycamView);v.heading=std::atan2(double(look[0]),double(look[1]))*180/3.14159265358979;
+        mod::creator::View v;v.deeds=flyDeeds;v.editor=editor.get();v.hand=flyHand.get();v.aim=flyAim;v.pad=flyPadUsed;v.eye=flycamView.at;const auto look=mod::flycam::forward(flycamView);v.heading=std::atan2(double(look[0]),double(look[1]))*180/3.14159265358979;
         v.seen.chosen=editor->selected().size();if(v.seen.chosen)v.seen.first=editor->selected().front();
         for(auto& r:mod::creator::settings(*editor))v.seen.settings.push_back({r.less,r.more});
         v.seen.words=editor->writing().most==mod::jobs::MessageMax?"message":v.seen.chosen?"name":"name the job";
@@ -306,6 +332,7 @@ bool flycamAllowed(Runtime& r){return r.inWorldNow()&&!(r.cache.local.flags&(ds:
     }
     void Runtime::flyTick(uint64_t now){
         if(!editor||!editor->active()){flycamStop("the draft was closed");return;}
+        if(now>=flyShelfAt+500){flyShelfAt=now;flyShelf(false);}
         flyDraw();
         if(flyReturn!=FlyReturn::No){
             const auto& p=flycamSamT.position;const auto g=groundUnder(p[0],p[1],p[2]);
@@ -345,7 +372,7 @@ bool flycamAllowed(Runtime& r){return r.inWorldNow()&&!(r.cache.local.flags&(ds:
             b.act=p(0x1000);b.leave=p(0x2000);b.remove=p(0x4000);b.copy=p(0x8000);b.left=p(0x100);b.right=p(0x200);b.open=p(0x20);b.next=p(0x8);b.prev=p(0x4);b.more=p(0x1);b.fewer=p(0x2);b.undo=p(0x40);b.play=p(0x10);b.home=config.strandboxKey&&k(config.strandboxKey);
             if(catalogue){b.right|=k(0x09);if(pad.lx>16000)b.next=true;if(pad.lx<-16000)b.prev=true;if(pad.ly>16000)b.more=true;if(pad.ly<-16000)b.fewer=true;}
             else{const bool ctrl=k(0x11);b.act|=click;b.leave|=k(0x1b);b.remove|=k(0x02)||k(0x2e)||(mouse&2);b.copy|=k('C');b.left|=k('Z')&&!ctrl;b.right|=k('X');b.open|=k(0x09);b.next|=k(0x27)||k('R');b.prev|=k(0x25)||k('F');b.more|=k(0x26)||k('T');b.fewer|=k(0x28)||k('G');
-                b.write=k('N');b.undo|=k(0x08)||(ctrl&&k('Z'));b.redo=ctrl&&k('Y');b.play|=k(0x0d);
+                b.write=k('N');b.share=k('P');b.undo|=k(0x08)||(ctrl&&k('Z'));b.redo=ctrl&&k('Y');b.play|=k(0x0d);
                 for(size_t i=0;i<flySlots.size();++i){const bool on=k(unsigned('1'+i));if(on&&!flySlots[i]){flyHand->slot(i);if(seen.chosen)editor->apply("sel none",{},now);}flySlots[i]=on;}}}
         // The catalogue: the keyboard writes the search, the mouse has a pointer.
         if(catalogue!=flyKeys){flyKeys=catalogue;if(catalogue){if(editorKeys.take)editorKeys.take();flyCursor=false;const auto z=mod::overlay::size();flyCx=float(z.first)/2;flyCy=float(z.second)/2;flyClick=click;}else if(editorKeys.give)editorKeys.give();}
@@ -362,10 +389,11 @@ bool flycamAllowed(Runtime& r){return r.inWorldNow()&&!(r.cache.local.flags&(ds:
                 if(click&&!flyClick){if(shelf<flyHand->shelves().size())flyHand->point(shelf,mod::flyedit::Hand::npos);else if(over<n){flyHand->point(mod::flyedit::Hand::npos,over);flyHand->key(K::Take);}else if(l.detail.has(flyCx,flyCy))flyHand->key(K::Take);else if(!l.window.has(flyCx,flyCy))flyHand->open(false);}}
             // What closed it is still down: it counts for nothing until it is let go, not even in this tick (live ui6: the click that took a
             // card placed it as well).
-            if(!flyHand->open()){flyHand->stop();flyClick=click;return;}
+            if(!flyHand->open()){flyHand->stop();flyClick=click;if(const auto t=flyHand->taken();!t.empty())flyDeed(t,now);return;}
         }
         flyClick=click;
         auto out=flyHand->step(b,flyAim,seen,now);
+        if(const auto t=flyHand->taken();!t.empty()){flyDeed(t,now);return;}
         for(auto& l:out.lines){
             if(l.rfind("put start:",0)==0){flyBegin(l.substr(4,l.find(' ',4)-4),flyAim.at,now);continue;}
             const auto r=editor->apply(l,{},now);
