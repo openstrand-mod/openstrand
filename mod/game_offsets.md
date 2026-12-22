@@ -16318,6 +16318,9 @@ override is on):
   130.9 m with the vertical query agreeing (166.66). The picture at 2 km is full detail. Unknown: the vertical query from
   the sky over the camera's place at 2 km gave 1001.49 (above the camera at 250.8 and the aimed ground at 166.66), a high
   surface the probe did not identify.
+- **The ground is no sign that a place is loaded** (live sf4, 2026-12-22): with the focus 1.2 km away the ground under Sam
+  still read 148.72, and clearing the override at once brought the game's loading screen. `0x7ae90d4` is not a sign either:
+  the per-frame update (`0x26404bc`) writes it as "no override is set".
 - **Back to Sam:** clearing the override while Sam's area was unloaded made the game itself show its loading screen
   (UI flags Loading+SystemPause) while it streamed his area back, then return to play with Sam standing at his place
   (148.90; ground 148.79). The probe ended its flight at the loading screen (its in-play gate). Saves unchanged at the end.

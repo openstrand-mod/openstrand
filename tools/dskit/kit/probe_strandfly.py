@@ -43,7 +43,8 @@ def far(p):
     p.pad('F6: up again', 'key F6 250', 'wait 2500', expect=r'^STRANDBOX flying', capture=FLY)
     p.pad('fast and far', 'key E 2000', 'key W+SHIFT 20000', 'wait 4000', capture=FLY)
     p.command('far from Sam, the world loaded there', 'puppet.flycam', ['status'], r'^FLYCAM status', capture=FLY); p.shot('far')
-    p.pad('B: back over all that way', 'press B 150', 'wait 24000', expect=r'^FLYCAM stopped \(back to Sam\)', capture=FLY)
+    p.pad('B: back over all that way', 'press B 150', 'wait 24000', expect=r'^FLYCAM sam released: the ground under him is back',
+          bad=r'^UI state: loading|no longer held', capture=r'^(STRANDBOX|FLYCAM|UI state) ')
     p.command('Sam where he was', 'puppet.flycam', ['status'], r'^FLYCAM status', capture=FLY); p.shot('back-far')
 
 STEPS = [('start', 'native', 'F6: Strandbox opens and the camera leaves Sam', start), ('up', 'native', 'up, and look down', up),
