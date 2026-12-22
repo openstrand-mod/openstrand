@@ -912,6 +912,18 @@ static void raceRelay(){
 // events reach the convoy. Her JobJoin reaches Bob only. After Di's JobLeave her events stop reaching him. Job signals
 // have their own rate: a second one within JobEveryMs (the player's spacing, brought closer on the way) is taken, a ninth
 // within JobBurstMs is refused, a ping beside it is not.
+// The rule open_play: a wish to play a job reaches every player of the server, however far, and the job list is told; without the rule only those near.
+static void wishForEveryone(){
+    for(const bool open:{true,false}){
+        RelayConfig c;std::vector<std::string> told;c.askEveryone=[open]{return open;};c.asked=[&](uint64_t id,const std::string& name,uint32_t digest,uint8_t mode){told.push_back(std::to_string(id)+name+std::to_string(digest)+"/"+std::to_string(mode));};
+        Sim s(c);auto& a=s.add(1,"Ann",{0,0,0});auto& b=s.add(2,"Bob",{10,0,0});auto& f=s.add(3,"Fay",{9000,0,0});s.run(1500);for(auto* p:{&a,&b,&f})p->client->takeSignals();
+        CHECK(a.client->signal(bc::SignalKind::JobJoin,7,bc::jobTarget(0,2,1,0),{0,0,0},a.clock(s.now)));s.step(20);
+        const auto near=b.client->takeSignals(),far=f.client->takeSignals();
+        CHECK(near.size()==1&&near[0].name=="Ann"&&far.size()==size_t(open)&&told==(open?std::vector<std::string>{"1Ann7/2"}:std::vector<std::string>{}));
+        if(open)CHECK(far[0].source==1&&far[0].kind==bc::SignalKind::JobJoin&&far[0].serial==7);
+        s.step(3000);CHECK(a.client->signal(bc::SignalKind::JobJoin,7,bc::jobTarget(0,2,1,0),{0,0,0},a.clock(s.now)));s.step(20);CHECK(f.client->takeSignals().empty());   // not more than one every ten seconds
+        s.step(8000);CHECK(a.client->signal(bc::SignalKind::JobJoin,7,bc::jobTarget(0,2,1,0),{0,0,0},a.clock(s.now)));s.step(20);CHECK(f.client->takeSignals().size()==size_t(open));}
+}
 static void jobRelay(){
     Sim s;
     auto& a=s.add(1,"Ann",{0,0,0});auto& b=s.add(2,"Bob",{10,0,0});auto& c=s.add(3,"Cy",{20,0,0},buildOf(1),ds::GameBuild,bc::Show::Nobody);
@@ -994,7 +1006,7 @@ static void nearConvoy(){
 }
 
 int main(){
-    marks();signalsRelay();casePokeRelay();rescueRelay();scansRelay();carryRelay();raceRelay();jobRelay();hostileRelay();spots();steers();acts();actsNoPlace();shots();shotsNoPlace();sounds();soundsNoPlace();drives();drivesNoPlace();steerBudget();
+    marks();signalsRelay();casePokeRelay();rescueRelay();scansRelay();carryRelay();raceRelay();wishForEveryone();jobRelay();hostileRelay();spots();steers();acts();actsNoPlace();shots();shotsNoPlace();sounds();soundsNoPlace();drives();drivesNoPlace();steerBudget();
     interest();teleport();shownState();senders();orderAndStamp();modesAndBuilds();batching();crowd();
     nearCap();nearConvoy();nearHysteresis();showChoice();hundred();
     if(failures)return 1;

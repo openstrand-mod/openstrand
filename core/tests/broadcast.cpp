@@ -654,9 +654,10 @@ static void signalsTest(){
         Bench u;u.online();u.roster({{true,2,"Ann"}});
         auto signalled=[&](uint64_t source,SignalKind kind,uint64_t target){Signal k;k.player=source;k.kind=kind;k.target=target;k.serial=7;k.place={5,6,7};
             auto b=encodeSignalled(k);u.client.receive(b.data(),b.size(),u.now);};
-        signalled(9,SignalKind::JobEvent,jobTarget(5,2,0,1));signalled(9,SignalKind::JobJoin,jobTarget(0,1,0,0));signalled(2,SignalKind::JobJoin,jobTarget(0,1,0,0));signalled(9,SignalKind::JobLeave,jobTarget(5,1,0,0));
+        signalled(9,SignalKind::JobEvent,jobTarget(5,2,0,1));signalled(9,SignalKind::JobJoin,jobTarget(0,1,0,0));signalled(2,SignalKind::JobJoin,jobTarget(0,1,0,0));signalled(9,SignalKind::JobJoin,jobTarget(5,1,0,0));signalled(9,SignalKind::JobLeave,jobTarget(5,1,0,0));
         auto got=u.client.takeSignals();
-        CHECK(got.size()==3&&got[0].source==9&&got[0].name.empty()&&got[0].kind==SignalKind::JobEvent&&got[1].name=="Ann"&&got[2].kind==SignalKind::JobLeave);}
+        // ... and a stranger's wish to play, which the server passes on under open_play (it was dropped: live st2, nobody far away was asked); one that names a convoy is only for those near.
+        CHECK(got.size()==4&&got[0].source==9&&got[0].name.empty()&&got[0].kind==SignalKind::JobEvent&&got[1].source==9&&got[1].name.empty()&&got[1].kind==SignalKind::JobJoin&&got[2].name=="Ann"&&got[3].kind==SignalKind::JobLeave);}
 }
 
 // Odradek scans: kind 69 with its marks after the ping's bytes, byte for byte, refused when bad; the player's side sends

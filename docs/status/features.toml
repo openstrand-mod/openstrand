@@ -431,6 +431,37 @@ test = "Setup: two players on one group server that allows jobs; queue the same 
 needs = "two-pcs"
 
 [[feature]]
+id = "job-finder"
+name = "Something to play: one key lists the server's jobs and matches, asks everyone, and takes you to the start"
+pillar = "post-story"
+area = "jobs"
+keys = ["job_finder", "play_key"]
+rules = ["open_play"]
+status = "Experimental"
+verified = "2026-12-22"
+record = "docs/VERIFICATION.md#main-server"
+next = "live-test"
+task = "Play a match from the finder with three or more players on the main server."
+test = "Setup: **Play online** in the launcher, with two friends or more. Do: one presses **F11** and picks a match; the others press **F11** when asked. Expect: everyone stands at the start within a few seconds, **F11** starts it, and afterwards **Go back** returns you."
+needs = "two-pcs"
+priority = 1
+
+[[feature]]
+id = "points-matches"
+name = "Points matches: capture zones, checkpoints and enemies, alone or in two to four teams, with a scoreboard and a ladder"
+pillar = "post-story"
+area = "jobs"
+keys = ["jobs"]
+status = "Experimental"
+verified = "2026-12-22"
+record = "docs/VERIFICATION.md#main-server"
+next = "live-test"
+task = "Play a team match with four players: the live checks had two games, and four players were simulated."
+test = "Setup: four players on the main server. Do: play **Hold the hill: teams**. Expect: each side's points count together, a side in the zone alone scores one point a second, two sides in it score nothing, and everyone sees the same winner."
+needs = "two-pcs"
+priority = 2
+
+[[feature]]
 id = "story-jobs"
 name = "Story jobs: six Boss Battle replays and standard orders from the built-in catalogue"
 pillar = "post-story"
@@ -575,6 +606,21 @@ next = "live-test"
 task = "Run the editor parts built on 2026-11-29 in the game (they ran only without it): a polygon placed corner by corner with a height band, a renamed checkpoint, a trigger's `who` and `every` with a second action, a second stage, the arena fallback and a story job made from the catalogue."
 test = "Setup: a test copy with `strandbox` and `job_arena_fallback` on, standing on open ground. Do: open Strandbox (F6), **New job here**. On **Areas** choose **Polygon: start placing corners**, walk to four places and choose **Polygon: add a corner here** at each, then **Polygon: close it** with a band of 15; on **Points** drop a checkpoint and rename it; on **Triggers** make a message trigger, set it to **team** and **every** 20 s; on **Actions** add timefall to it; on **Stages** add a stage and a reach objective for the checkpoint; on **Traps** add an arena (the first catcher) at 30 s; on **Dry run** run the draft. Then on **Story** make a story job of the first catcher entry and dry-run it. Expect: the HUD shows the polygon's corners, the draft stays valid after every edit, the message repeats every 20 s in the dry run, the arena takes the porter to the private room and back, and the story job starts the Boss Battle replay."
 needs = "none"
+
+[[feature]]
+id = "strandbox-air"
+name = "Building jobs from the air: fly, look, place, change and play"
+pillar = "post-story"
+area = "strandbox"
+keys = ["strandbox", "overlay"]
+status = "Experimental"
+verified = "2026-12-22"
+record = "docs/VERIFICATION.md#main-server"
+next = "live-test"
+task = "Build a job from nothing, publish it and have a friend play it from its link."
+test = "Setup: **Play online**. Do: press **F6**, choose a whole job under **Begin with**, move and change its parts, press **Enter** to play it, then publish it (Strandbox menu, **Share**) and send the copied link. Expect: it plays as you built it, and the link opens it in your friend's game."
+needs = "two-pcs"
+priority = 3
 
 [[feature]]
 id = "strandbox-key"
