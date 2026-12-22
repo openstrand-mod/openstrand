@@ -3,8 +3,11 @@
 // player builds from the air. The game thread publishes what to draw (Scene) and where the camera is; the proxy calls
 // mod_overlay_present on the game's present thread before the picture is shown (redirect/overlay_hook.h). That thread reads
 // no game memory and waits for nothing: a frame that cannot be drawn at once goes out without the overlay.
-// Drawing: Dear ImGui (vendor/imgui). Places are the game's axes (z up), metres; colours 0xAABBGGRR.
+// What it looks like is overlay_ui.cpp (Dear ImGui, vendor/imgui), the same code that draws it into a file (overlay_shot.cpp).
+// Places are the game's axes (z up), metres; colours 0xAABBGGRR; icons are icons.h.
+#include <algorithm>
 #include <array>
+#include <cmath>
 #include <cstdint>
 #include <memory>
 #include <string>
@@ -12,24 +15,56 @@
 #include <vector>
 namespace mod::overlay {
 using Vec3=std::array<double,3>;
-struct Ring { Vec3 at;float radius=1;uint32_t color=0xffffffff;float width=2;bool fill=false; };
-struct Line { std::vector<Vec3> points;uint32_t color=0xffffffff;float width=2;bool closed=false; };
-struct Label { Vec3 at;std::string text;uint32_t color=0xffffffff; };
+struct Ring { Vec3 at{};float radius=1;uint32_t color=0xffffffff;float width=2;std::vector<Vec3> rim;float wall=0;bool strong=false; };   // rim: its edge on the ground; wall: a glow so many metres high
+struct Line { std::vector<Vec3> points;uint32_t color=0xffffffff;float width=2;bool closed=false,flows=false,arrow=false; };   // flows: dashes that run along it
+struct Label { Vec3 at{};std::string text,sub;uint32_t color=0xffffffff;uint16_t icon=0;int weight=1; };                      // weight: 0 quiet, 1, 2 chosen or pointed at
+struct Card { std::string name,text,tag,facts;uint16_t icon=0;uint32_t tint=0xffffffff; };
+struct Shelf { std::string name;uint16_t icon=0;uint32_t tint=0xffffffff;size_t count=0; };
+struct Chip { std::string text;uint16_t icon=0;uint32_t tint=0xffffffff; };
+struct Row { std::string label,value;float part=-1;bool toggle=false,on=false,changed=false; };   // part: 0..1 along its range, below 0 none
+struct Panel { bool open=false;std::string title,sub,help;uint16_t icon=0;uint32_t tint=0xffffffff;std::vector<Row> rows;size_t row=0; };
+struct Catalogue { bool open=false;std::vector<Shelf> shelves;size_t shelf=0;std::vector<Card> cards;size_t card=0;std::string search; };
 struct Scene {
     std::vector<Ring> rings;std::vector<Line> lines;std::vector<Label> labels;
-    std::string title,rules,action,say;                           // the draft's name; what the main button does now; a message
-    bool good=false;                                         // the message says that it was done, not why not
-    bool ready=false;                                       // the main button does something
-    std::vector<std::string> categories;size_t category=0;  // the shelves of things, and the open one
-    std::string before,item,after;                          // the things in the hand: the one before, this one, the next
+    std::string title;std::vector<Chip> chips;std::string status;bool ready=false;   // the job, and whether it can be played
+    std::string action;bool able=false;                     // what the main button does now, and whether it does
+    std::string say;bool good=false;uint64_t saidAt=0;      // a message: done, or why not
+    std::vector<Card> bar;size_t slot=0;bool barOn=true;    // the things at hand
+    Panel panel;Catalogue catalogue;
     std::string asks,typed;                                 // while something is written: what is asked, and the text so far
     std::vector<std::pair<std::string,std::string>> keys;   // a button and what it does
+    bool cursor=false;float cx=0,cy=0;                      // the mouse's own pointer, in the catalogue
+    std::string waiting;                                    // instead of everything else: on the way somewhere
 };
-struct Camera { Vec3 at{};std::array<float,9> rotation{};float fov=70; };   // rows right, forward, up; the field of view across, degrees
+struct Camera { Vec3 at{};std::array<float,9> rotation{1,0,0,0,1,0,0,0,1};float fov=70; };   // rows right, forward, up; the field of view across, degrees
 void publish(std::shared_ptr<const Scene>);     // nullptr: nothing is drawn
 void camera(const Camera&);                     // every frame
 bool drawing();                                 // the overlay has drawn a frame lately: the game's own caption is not needed
 std::string trouble();                          // why it cannot draw, "" when it can (or has not tried)
+std::pair<unsigned,unsigned> size();            // the picture's, 0 before the first frame
 // Where a place is on a picture of w by h: x, y and the depth in metres (behind the camera: not above 0).
 std::array<double,3> project(const Camera&,const Vec3&,double w,double h);
+// Where the catalogue's parts are on a picture of w by h, for the drawing and for the pointer.
+struct Box { float x=0,y=0,w=0,h=0;bool has(float px,float py) const {return px>=x&&px<x+w&&py>=y&&py<y+h;} };
+struct Layout {
+    float k=1;Box window,shelves,grid,detail,search;unsigned columns=4,rows=3;float cardW=0,cardH=0,gap=0,shelfH=0;
+    static Layout of(float w,float h);
+    size_t firstRow(size_t card,size_t cards) const;                    // the first row shown, so that `card` is
+    Box card(size_t i,size_t first) const;                              // of the row it is in; outside the grid when not shown
+    Box shelf(size_t i) const {return {shelves.x,shelves.y+float(i)*shelfH,shelves.w,shelfH};}
+};
+inline Layout Layout::of(float w,float h){
+    Layout l;const float k=l.k=h/1080.f;const float W=std::min(w-120*k,1620*k),H=std::min(h-170*k,850*k);
+    l.window={(w-W)/2,(h-H)/2-20*k,W,H};const float p=30*k,top=96*k;
+    l.shelfH=std::min(56*k,(H-top-p)/11);l.shelves={l.window.x+p,l.window.y+top,236*k,H-top-p};
+    const float detail=330*k;l.detail={l.window.x+W-p-detail,l.window.y+top,detail,H-top-p};
+    l.grid={l.shelves.x+l.shelves.w+26*k,l.window.y+top,l.detail.x-26*k-(l.shelves.x+l.shelves.w+26*k),H-top-p};
+    l.search={l.detail.x,l.window.y+28*k,detail,44*k};
+    l.gap=14*k;l.columns=4;l.cardW=(l.grid.w-l.gap*float(l.columns-1))/float(l.columns);l.cardH=168*k;l.rows=unsigned(std::max(1.f,std::floor((l.grid.h+l.gap)/(l.cardH+l.gap))));return l;}
+inline size_t Layout::firstRow(size_t card,size_t cards) const {
+    const size_t all=cards?(cards-1)/columns+1:0,at=card/columns;if(all<=rows)return 0;
+    return std::min(at>=rows-1?at-(rows-1)+(at+1<all?1:0):size_t(0),all-rows);}
+inline Box Layout::card(size_t i,size_t first) const {
+    const long row=long(i/columns)-long(first);const Box b{grid.x+float(i%columns)*(cardW+gap),grid.y+float(row)*(cardH+gap),cardW,cardH};
+    return row<0||row>=long(rows)?Box{}:b;}
 }

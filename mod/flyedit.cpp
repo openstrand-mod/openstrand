@@ -6,11 +6,21 @@ namespace mod::flyedit {
 namespace {
 std::string num(double v){char b[32];std::snprintf(b,sizeof b,"%.2f",v);return b;}
 std::string place(const Point& p){return num(p.x)+" "+num(p.y)+" "+num(p.z);}
+std::string low(std::string s){for(auto& c:s)c=char(c>='A'&&c<='Z'?c+32:c);return s;}
+bool Buttons::* const Every[]={&Buttons::act,&Buttons::remove,&Buttons::copy,&Buttons::left,&Buttons::right,&Buttons::next,&Buttons::prev,&Buttons::more,&Buttons::fewer,&Buttons::open,&Buttons::write,
+    &Buttons::undo,&Buttons::redo,&Buttons::play,&Buttons::leave,&Buttons::home};
 }
-Hand::Hand(std::vector<Item> items):items_(std::move(items)){if(!items_.empty())shelf_=items_[0].category;}
-void Hand::hold(const std::string& id){index_=0;for(size_t i=0;i<items_.size();++i)if(items_[i].id==id){index_=i+1;shelf_=items_[i].category;}}
-std::vector<std::string> Hand::shelves() const {std::vector<std::string> v;for(auto& i:items_)if(std::find(v.begin(),v.end(),i.category)==v.end())v.push_back(i.category);return v;}
-std::vector<size_t> Hand::onShelf() const {std::vector<size_t> v{0};for(size_t i=0;i<items_.size();++i)if(items_[i].category==shelf_)v.push_back(i+1);return v;}
+Hand::Hand(std::vector<Item> items,std::vector<std::string> bar):items_(std::move(items)){
+    for(auto& i:items_)if(std::find(shelves_.begin(),shelves_.end(),i.shelf)==shelves_.end())shelves_.push_back(i.shelf);
+    for(auto& b:bar)if(itemOf(b)&&bar_.size()<BarSlots)bar_.push_back(b);
+    for(auto& i:items_)if(bar_.size()<BarSlots&&std::find(bar_.begin(),bar_.end(),i.id)==bar_.end())bar_.push_back(i.id);}
+const Item* Hand::itemOf(const std::string& id) const {for(auto& i:items_)if(i.id==id)return &i;return nullptr;}
+void Hand::hold(const std::string& id){
+    if(!itemOf(id))return;
+    for(size_t i=0;i<bar_.size();++i)if(bar_[i]==id){slot_=i;return;}
+    if(bar_.empty()){bar_.push_back(id);slot_=0;return;}
+    if(id.find(':')!=std::string::npos){if(bar_[slot_].find(':')==std::string::npos)before_=bar_[slot_];}
+    bar_[slot_]=id;}
 // A press, and while it is held again and again after a moment.
 bool Hand::pressed(bool now,bool was,Repeat& r,uint64_t t) const {
     if(!now)return false;
@@ -21,25 +31,76 @@ bool Hand::pressed(bool now,bool was,Repeat& r,uint64_t t) const {
 std::vector<std::string> Hand::stop(){
     std::vector<std::string> l;if(dragging_)l.push_back("drag end");
     holding_=dragging_=false;was_=Buttons();held_=all();return l;}
-namespace {
-bool Buttons::* const Every[]={&Buttons::act,&Buttons::remove,&Buttons::copy,&Buttons::left,&Buttons::right,&Buttons::next,&Buttons::prev,&Buttons::category,&Buttons::more,&Buttons::fewer,&Buttons::write,&Buttons::undo,&Buttons::play,&Buttons::leave};
-}
 Buttons Hand::all(){Buttons b;for(auto k:Every)b.*k=true;return b;}
+// ---- The catalogue ----
+std::vector<const Item*> Hand::cards() const {
+    std::vector<const Item*> v;const auto s=low(search_);
+    if(s.empty()){for(auto& i:items_)if(shelf_<shelves_.size()&&i.shelf==shelves_[shelf_])v.push_back(&i);return v;}
+    // Names first, then what only its shelf or its line speaks of.
+    for(auto& i:items_)if(low(i.name).find(s)!=std::string::npos)v.push_back(&i);
+    for(auto& i:items_)if(low(i.name).find(s)==std::string::npos&&(low(i.shelf).find(s)!=std::string::npos||low(i.text).find(s)!=std::string::npos))v.push_back(&i);
+    return v;}
+void Hand::open(bool on){
+    if(on==open_)return;
+    open_=on;search_.clear();
+    if(!on)return;
+    // Where the thing in the hand is.
+    if(const auto* i=itemOf(item()))for(size_t s=0;s<shelves_.size();++s)if(shelves_[s]==i->shelf)shelf_=s;
+    card_=0;const auto l=cards();for(size_t i=0;i<l.size();++i)if(l[i]->id==item())card_=i;}
+void Hand::key(Key k){
+    if(!open_)return;
+    const size_t n=cards().size(),c=CatalogueColumns;
+    auto shelf=[&](size_t to){search_.clear();shelf_=to%shelves_.size();card_=0;};
+    switch(k){
+    case Key::Close:if(!search_.empty()){search_.clear();card_=0;}else open(false);return;
+    case Key::Erase:if(!search_.empty()){search_.pop_back();card_=0;}return;
+    case Key::ShelfNext:if(!shelves_.empty())shelf(shelf_+1);return;
+    case Key::ShelfBefore:if(!shelves_.empty())shelf(shelf_+shelves_.size()-1);return;
+    case Key::Take:{const auto l=cards();if(card_<l.size()){hold(l[card_]->id);open(false);}return;}
+    case Key::Left:if(card_)--card_;return;
+    case Key::Right:if(card_+1<n)++card_;return;
+    case Key::Up:if(card_>=c)card_-=c;return;
+    case Key::Down:if(card_+c<n)card_+=c;else if(n&&card_/c<(n-1)/c)card_=n-1;return;}   // into a short last row
+}
+void Hand::type(char ch){if(open_&&ch>=0x20&&ch<0x7f&&search_.size()<24&&!(search_.empty()&&ch==' ')){search_+=ch;card_=0;}}
+void Hand::point(size_t shelf,size_t card){
+    if(!open_)return;
+    if(shelf<shelves_.size()&&(shelf!=shelf_||!search_.empty())){search_.clear();shelf_=shelf;card_=0;}
+    if(card<cards().size())card_=card;}
+// ---- The buttons ----
 Out Hand::step(const Buttons& given,const Aim& aim,const Seen& seen,uint64_t now){
     Buttons b=given;
 #ifndef MUTANT_FLYEDIT_HELD_COUNTS
     for(auto k:Every){held_.*k=held_.*k&&given.*k;if(held_.*k)b.*k=false;}
 #endif
     Out out;const Buttons w=was_;was_=b;
-    if(b.leave&&!w.leave){out.lines=stop();out.leave=Leave::ToSam;return out;}
+    if(open_){   // the catalogue has the buttons: the same ones, as its keys
+        if(b.home&&!w.home){open(false);out.lines=stop();out.leave=Leave::ToSam;return out;}
+        const bool x=b.next!=b.prev,wx=w.next!=w.prev,y=b.more!=b.fewer,wy=w.more!=w.fewer;
+        if(pressed(x,wx,moveX_,now))key(b.next?Key::Right:Key::Left);
+        if(pressed(y,wy,moveY_,now))key(b.more?Key::Up:Key::Down);
+        if(b.right&&!w.right)key(Key::ShelfNext);
+        if(b.left&&!w.left)key(Key::ShelfBefore);
+        if(b.act&&!w.act)key(Key::Take);
+        else if((b.leave&&!w.leave)||(b.open&&!w.open))open(false);
+        if(!open_)stop();
+        return out;}
+    if(seen.first!=rowOf_){rowOf_=seen.first;row_=0;if(seen.chosen)job_=false;}
+    if(row_>=seen.settings.size())row_=seen.settings.empty()?0:seen.settings.size()-1;
+    if(b.home&&!w.home){out.lines=stop();out.leave=Leave::ToSam;return out;}
+    if(b.leave&&!w.leave){   // one step back
+        if(dragging_||holding_){out.lines=stop();return out;}
+        if(job_){job_=false;return out;}
+        if(seen.chosen){out.lines.push_back("sel none");return out;}
+        out.lines=stop();out.leave=Leave::ToSam;return out;}
     if(b.play&&!w.play){out.lines=stop();out.leave=Leave::Play;return out;}
     // ---- The one button: place, or pick up and drag ----
     if(b.act&&!w.act){
         if(!aim.thing.empty()){out.lines.push_back("sel "+aim.thing);holding_=true;grabbed_=last_=aim.at;}
-        else if(!index_){if(seen.chosen)out.lines.push_back("sel none");}
-        else if(items_[index_-1].setting)out.lines.push_back("put "+item());
         else if(!aim.found)out.say="Point at the ground to place it.";
-        else{out.lines.push_back("put "+item()+" "+place(aim.at));holding_=true;grabbed_=last_=aim.at;}   // held on: it follows the aim
+        else if(!item().empty()){out.lines.push_back("put "+item()+" "+place(aim.at));
+            if(item().find(':')!=std::string::npos){if(!before_.empty())bar_[slot_]=before_;}   // a whole job: placed once, and not dragged
+            else{holding_=true;grabbed_=last_=aim.at;}}   // held on: it follows the aim
     }else if(b.act&&holding_&&aim.found){
         const double from=route::ground(aim.at,dragging_?last_:grabbed_);
         // A press is not a drag: the hand has to move first, or a click would shift the thing under it.
@@ -56,6 +117,7 @@ Out Hand::step(const Buttons& given,const Aim& aim,const Seen& seen,uint64_t now
         holding_=dragging_=false;}
     if(dragging_)return out;   // one thing at a time
     // ---- The others ----
+    if(b.open&&!w.open){open(true);stop();return out;}
     if(b.remove&&!w.remove){
         if(!aim.thing.empty())out.lines.push_back("sel "+aim.thing);
         if(!aim.thing.empty()||seen.chosen)out.lines.push_back("del");else out.say="Point at something to delete it.";}
@@ -66,44 +128,40 @@ Out Hand::step(const Buttons& given,const Aim& aim,const Seen& seen,uint64_t now
         else out.lines.push_back("dup "+place(aim.at));}
     if(b.write&&!w.write)out.write=true;
     if(b.undo&&!w.undo)out.lines.push_back("undo");
-    const bool turn=b.left!=b.right,turned=w.left!=w.right;
-    if(pressed(turn,turned,turn_,now)&&seen.chosen)out.lines.push_back(std::string("turn ")+(b.left?"-":"")+num(TurnDegrees));
-    const bool amount=b.more!=b.fewer,amounted=w.more!=w.fewer;
-    if(pressed(amount,amounted,amount_,now)&&seen.chosen){
-        if(seen.area){const double by=seen.size>=50?10:5,to=std::max(5.0,std::min(500.0,double(seen.size)+(b.more?by:-by)));out.lines.push_back("size "+num(to));}
-        else if(seen.count){const unsigned to=b.more?seen.count+1:seen.count>1?seen.count-1:1;if(to!=seen.count)out.lines.push_back("count "+std::to_string(to));}}
-    if(b.category&&!w.category&&!items_.empty()){
-        if(index_)last_in_[shelf_]=index_;
-        const auto all=shelves();const size_t at=size_t(std::find(all.begin(),all.end(),shelf_)-all.begin());shelf_=all[(at+1)%all.size()];
-        const auto l=last_in_.find(shelf_);index_=l!=last_in_.end()?l->second:onShelf()[1];}
-    if((b.next&&!w.next)||(b.prev&&!w.prev)){const auto l=onShelf();const size_t n=l.size(),at=size_t(std::find(l.begin(),l.end(),index_)-l.begin());index_=l[(at+(b.next&&!w.next?1:n-1))%n];}
+    if(b.redo&&!w.redo)out.lines.push_back("redo");
+    const bool settings=seen.chosen||job_;const size_t bar=bar_.size();
+    auto along=[&](bool on){if(bar)slot_=(slot_+(on?1:bar-1))%bar;};
+    if(pressed(b.left!=b.right,w.left!=w.right,turn_,now)){if(seen.chosen)out.lines.push_back(std::string("turn ")+(b.left?"-":"")+num(TurnDegrees));else along(b.right);}
+    if(pressed(b.next!=b.prev,w.next!=w.prev,value_,now)){
+        if(!settings)along(b.next);
+        else if(row_<seen.settings.size()){const auto& l=b.next?seen.settings[row_].more:seen.settings[row_].less;if(!l.empty())out.lines.push_back(l);}}
+    if(pressed(b.more!=b.fewer,w.more!=w.fewer,rows_,now)){
+        const size_t n=seen.settings.size();
+        if(!settings){job_=true;row_=0;}                                   // nothing chosen: the job's own settings
+        else if(n)row_=(row_+(b.fewer?1:n-1))%n;}
     return out;
 }
 Hand::Hints Hand::hints(const Aim& aim,const Seen& seen,bool pad) const {
-    Hints h;auto key=[&](const char* p,const char* k,const std::string& what){h.keys.push_back({pad?p:k,what});};
-    const auto l=onShelf();const size_t n=l.size(),at=size_t(std::find(l.begin(),l.end(),index_)-l.begin());auto name=[&](size_t i){return l[i]?items_[l[i]-1].name:std::string("Choose");};
-    h.before=name((at+n-1)%n);h.item=name(at%n);h.after=name((at+1)%n);h.categories=shelves();h.category=size_t(std::find(h.categories.begin(),h.categories.end(),shelf_)-h.categories.begin());
-    if(dragging_){h.action="Let go to leave it here";h.ready=true;}
-    else if(!aim.thing.empty()){h.action="Pick up";h.ready=true;}
-    else if(index_&&items_[index_-1].setting){h.action="Set for the job";h.ready=true;}
+    Hints h;auto key=[&](const char* p,const char* k,const std::string& what){if(*(pad?p:k))h.keys.push_back({pad?p:k,what});};
+    if(open_){key("A","Enter","take it");key("LB RB","Tab","shelf");key("","A-Z","search");key("B","Esc","close");return h;}
+    const auto* i=itemOf(item());
+    if(dragging_){h.action="Let go to leave it here";h.able=true;return h;}
+    if(!aim.thing.empty()){h.action="Pick up";h.able=true;}
     else if(!aim.found)h.action="No ground here";
-    else if(index_){h.action="Place";h.ready=true;}
-    if(dragging_)return h;
-    key("A","Click",aim.thing.empty()?"place":"pick up, hold to move");key("Back","Tab","shelf");key("< >","R F","item");
-    if(seen.chosen){key("X","Right click","delete");key("Y","C",aim.link==Link::On?"enemy comes when someone gets there":aim.link==Link::Off?"enemy no longer comes from there":"copy");key("LB RB","Z X","turn");if(seen.area||seen.count)key("^ v","T G",seen.area?"size":"how many");}
-    key("N","N",seen.words);key("L3","Backspace","undo");key("Start","Enter","play");key("B","Esc","back to Sam");
+    else if(i){h.action="Place "+i->name;h.able=true;}
+    if(seen.chosen){
+        key("D-pad","Arrows","settings");key("LB RB","Z X","turn");
+        key("Y","C",aim.link==Link::On?"comes when someone gets there":aim.link==Link::Off?"no longer comes from there":"copy");
+        key("X","Right click","delete");key("","N",seen.words);key("L3","Backspace","undo");key("B","Esc","done");return h;}
+    if(job_){key("D-pad","Arrows","change the rules");key("B","Esc","done");return h;}
+    key("Back","Tab","catalogue");key("LB RB","1-9","at hand");key("D-pad up","Up","rules");key("","N",seen.words);key("L3","Backspace","undo");key("Start","Enter","play");key("B","Esc","back to Sam");
     return h;
 }
 std::string Hand::text(const Aim& aim,const Seen& seen,bool pad) const {
-    auto key=[&](const char* p,const char* k){return std::string(pad?p:k);};
-    std::string s="In your hand: "+(index_?items_[index_-1].name:std::string("nothing (choose things)"))+"\n";
-    if(dragging_)s+="Let go to leave it here";
-    else if(!aim.thing.empty())s+=key("A","Click")+": pick up "+aim.thing+", hold to move it";
-    else if(!aim.found)s+="Point at the ground";
-    else if(index_)s+=key("A","Click")+": place it here";
-    else s+="Point at something, or take something in your hand";
-    if(seen.chosen&&!dragging_)s+="\n"+key("X","Right click")+" delete   "+key("Y","C")+" copy   "+key("LB RB","Z X")+" turn   "+key("D-pad up/down","T G")+(seen.area?" size":" how many");
-    s+="\n"+key("D-pad left/right","R F")+" change item   "+key("Left stick press","Backspace")+" undo   "+key("Start","Enter")+" play   "+key("B","Esc")+" back to Sam";
+    const auto h=hints(aim,seen,pad);std::string s;
+    if(open_){const auto l=cards();s=(search_.empty()?shelf_<shelves_.size()?shelves_[shelf_]:std::string():"Search: "+search_)+"\n"+(card_<l.size()?l[card_]->name+": "+l[card_]->text:std::string("nothing found"))+"\n";}
+    else{const auto* i=itemOf(item());s="In your hand: "+(i?i->name:std::string("nothing"))+"\n"+(pad?"A":"Click")+": "+h.action+"\n";}
+    for(size_t k=0;k<h.keys.size();++k)s+=(k?"   ":"")+h.keys[k].first+" "+h.keys[k].second;
     return s;
 }
 }

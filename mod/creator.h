@@ -1,0 +1,43 @@
+#pragma once
+// What the Strandbox creator offers and shows: every thing that can be placed with its icon and a line about it, whole jobs to
+// begin with, the settings of what is chosen, and the picture made of it all (overlay.h). Pure: the draft and the hand in, a
+// scene out; the runtime gives it the game's places, and overlay_shot.cpp made-up ones.
+#include "flyedit.h"
+#include "jobeditor.h"
+#include "overlay.h"
+#include <functional>
+#include <string>
+#include <vector>
+namespace mod::creator {
+struct Kind { std::string id,name,text,tag;uint16_t icon=0;uint32_t tint=0xffffffff;std::string shelf; };
+const std::vector<Kind>& kinds();                       // in the order of the shelves; what this build cannot make is not in it
+const Kind* find(const std::string& id);
+const std::vector<overlay::Shelf>& shelves();
+std::vector<flyedit::Item> items();
+std::vector<std::string> bar();                         // the nine at hand in the beginning
+// A whole job to begin with ("start:race"): its parts around the point aimed at, `ahead` metres the way the camera looks and `aside`
+// to its right. what "": only the lines of `then`; they follow the part, which is the chosen one then.
+struct Part { std::string what;double ahead=0,aside=0;std::vector<std::string> then; };
+std::vector<Part> parts(const std::string& id);
+inline bool whole(const std::string& id){return id.rfind("start:",0)==0;}
+// The settings of what is chosen, else the job's own.
+struct Setting { overlay::Row look;std::string help,less,more; };
+std::vector<Setting> settings(const jobeditor::Editor&);
+// ---- The picture ----
+using Ground=std::function<double(double x,double y,double z)>;   // game axes: the ground's height near z (z itself when unknown)
+struct View {
+    const jobeditor::Editor* editor=nullptr;const flyedit::Hand* hand=nullptr;flyedit::Aim aim;flyedit::Seen seen;bool pad=false;
+    overlay::Vec3 eye{};double heading=0;               // the camera, game axes; heading: the way it looks, degrees, 0 north
+    std::string say;bool good=false;uint64_t saidAt=0;std::string asks,typed,waiting;bool cursor=false;float cx=0,cy=0;
+};
+class Painter {
+public:
+    explicit Painter(Ground g={}):ground_(std::move(g)){}
+    overlay::Scene paint(const View&);
+private:
+    Ground ground_;
+    struct Rim { double x=0,y=0,z=0,r=0;std::vector<overlay::Vec3> points; };
+    std::map<std::string,Rim> rims_;                    // the edge of each round thing on the ground, made once per place
+    std::vector<overlay::Vec3> rim(const std::string& id,const overlay::Vec3&,double r,unsigned& budget);
+};
+}

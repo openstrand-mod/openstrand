@@ -139,9 +139,14 @@ public:
     // `pickadd ...` (adds it or takes it out), `sel ID|next|prev|none`, `moveto X Y Z` (what is chosen, its first thing there),
     // `turn DEGREES`, `dup X Y Z`, `del`, `size METRES`, `count N`, `group`, `ungroup`, and `drag begin|end` around the moves
     // of one drag (one step of undo).
+    // `set KEY VALUE` changes one setting: of what is chosen (size, count, yaw, behaviour, capture, route, opt.NAME; `-` as VALUE: the
+    // default again) or of the job (mode, points, minutes, teams, players, vehicles, deaths, travel). The same setting again within a
+    // moment is the same step of undo. `redo` undoes an undo; `batch begin|end` makes all between them one step.
     const std::vector<std::string>& selected() const {return selected_;}
     std::vector<scene::Object> things() const;
     Writing writing() const;
+    bool canUndo() const {return !undo_.empty();}
+    bool canRedo() const {return !redo_.empty();}
     uint64_t revision() const {return revision_;}   // a new number after every change
     bool dragging() const {return dragging_;}
     // The server's id for the draft that was published (`draft`: Result::draft of its Publish): publishing again makes a
@@ -206,7 +211,7 @@ private:
     Result triggerEdit(const std::string& v,const std::vector<std::string>& w,const Here&);
     Result actionEdit(const std::string& v,const std::vector<std::string>& w,const Here&);
     Result storyEdit(const std::vector<std::string>& w);
-    std::optional<Result> sceneEdit(const std::vector<std::string>& w);   // nullopt: not one of its verbs
+    std::optional<Result> sceneEdit(const std::vector<std::string>& w,uint64_t now);   // nullopt: not one of its verbs
     std::string ownStages() const;                      // "" when the draft's stages are its own, else why not
     std::optional<size_t> stageAt(int64_t n) const;     // N the Nth stage (1-based)
     std::optional<size_t> triggerAt(int64_t n) const;   // 0 the last trigger, N the Nth (1-based)
@@ -220,7 +225,8 @@ private:
     void post(size_t page,size_t row);
     std::function<bool(const std::string&)> post_;
     jobs::Job draft_;bool active_=false,shown_=false,managed_=true,dry_=false,recording_=false,recordingPath_=false;   // recordingPath_: a patrol route, not the line
-    std::vector<std::string> errors_;std::deque<jobs::Job> undo_;
+    std::vector<std::string> errors_;std::deque<jobs::Job> undo_,redo_;bool batch_=false,batched_=false;std::string setKey_;uint64_t setAt_=0;   // batch_: everything until its end is one step of undo; setKey_: the setting changed last
+    std::optional<Result> settingEdit(const std::vector<std::string>& w,uint64_t now);
     std::vector<jobs::Point> raw_;uint64_t rawAt_=0;unsigned finishRadius_=10;
     bool placing_=false;std::vector<std::array<double,2>> corners_;   // the polygon being placed
     std::vector<std::vector<Row>> rows_;unsigned level_=0;size_t page_=0,row_=0,param_=0;std::string typed_;

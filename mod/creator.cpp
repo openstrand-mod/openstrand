@@ -1,0 +1,256 @@
+#include "creator.h"
+#include "assets.h"
+#include "buildkinds.h"
+#include "cargokinds.h"
+#include "icons.h"
+#include "scenejob.h"
+#include "skykinds.h"
+#include "vehiclekinds.h"
+#include <algorithm>
+#include <cmath>
+#include <set>
+namespace mod::creator {
+namespace {
+using namespace icons;
+// 0xAABBGGRR
+constexpr uint32_t rgb(uint32_t v){return 0xff000000|(v&0xff)<<16|(v&0xff00)|(v>>16&0xff);}
+constexpr uint32_t Ice=rgb(0x8BE0FF),Amber=rgb(0xFFB84D),Gold=rgb(0xFFDC73),Mint=rgb(0x6FE3C4),Clay=rgb(0xFFA978),Sky=rgb(0xA9C6FF),Coral=rgb(0xFF8178),Violet=rgb(0xCBA4FF),Rose=rgb(0xFF93B0),Blood=rgb(0xFF5C70),White=rgb(0xF2F7FA),Leaf=rgb(0x8CE99A),Chosen=rgb(0xFFCF5C);
+struct Text { const char* id;const char* text;uint16_t icon;const char* tag; };
+// What each thing is, for someone who has never seen it.
+const Text Texts[]={
+    {"shelter","Keeps the timefall off. Rest and repair cargo under it.",Shelter,""},{"generator","Charges vehicles and gear next to it.",Generator,""},{"postbox","Stores cargo for everyone.",Postbox,""},
+    {"watchtower","Climb it to look far and mark what you see.",Tower,""},{"zipline","Two within reach of each other carry you across.",Zipline,""},{"ladder","Up a cliff, or across a gap.",Ladder,""},
+    {"bridge_30","Crosses up to 30 metres.",Bridge,""},{"bridge_45","Crosses up to 45 metres.",Bridge,""},{"chiral_bridge","A light bridge over a chasm.",Bridge,""},{"jump_ramp","Sends a trike flying.",Ramp,""},
+    {"trike","Fast, light, and it jumps.",Trike,""},{"truck","Slow and strong: carries a lot of cargo.",Truck,""},
+    {"timefall","Rain that ages what it touches.",Rain,""},{"storm","The heaviest timefall there is.",Storm,""},{"clear_sky","Holds the rain back here.",Sun,""},
+    {"resins_small","The lightest crate.",Crate,""},{"resins","Light to carry.",Crate,""},{"metals","Heavy to carry.",Crate,""},{"ceramics","Heavy to carry.",Crate,""},{"chemicals","Middling to carry.",Crate,""},{"special_alloys","The heaviest crate.",Crate,""},{"chiral_crystals","Light, and worth picking up.",Crystal,""},
+    {"mule","Wants your cargo, and throws spears to get it.",Mule,""},{"demens","Like a MULE, but shoots to kill.",Mule,"Deadly"},{"mule_friendly","A MULE on your side.",Mule,""},{"soldier","A skeleton soldier from the trenches.",Soldier,""},
+    {"soldier_ww2","A skeleton soldier from the ruined city.",Soldier,""},{"soldier_vn","A skeleton soldier from the jungle.",Soldier,""},{"soldier_afg","A skeleton soldier from the desert.",Soldier,""},
+    {"gazer","Drifts about and listens. Hold your breath.",Bt,""},{"jellyfish","Floats, and bursts when touched.",Jellyfish,""},{"btarea","Timefall and BTs all around this place.",Bt,""},{"hands","Reach out of the tar and pull you in. Needs a BT area.",Hands,""},
+    {"gun_ww1","Holds a trench on its own.",Gun,""},{"gun_demens","A gun nest of the Demens.",Gun,""},{"gun_rubber","Rubber bullets: hurts, does not kill.",Gun,""},{"launcher","Shells from afar.",Mortar,""},{"launcher_b","Shell after shell after shell.",Mortar,""},
+    {"launcher_ww2","Shells from afar.",Mortar,""},{"launcher_vn","Drops shells on you from above.",Mortar,""},{"tank","Rolls in with its gun turning.",Tank,""},{"plane_ww1","Biplanes and bombers overhead.",Plane,""},{"plane_ww2","Fighters that strafe the ground.",Plane,""},{"plane_vn","Helicopters, and napalm.",Plane,""},
+    {"titan","As tall as a tower. The ground around it turns to tar.",Titan,"Boss"},{"whale","Swims through tar and sky.",Whale,"Boss"},{"octopus","A catcher with grabbing arms.",Octopus,"Boss"},{"quad","A lion of tar: fast, and it leaps.",Lion,"Boss"},{"ghost","Rises where you stand, and grabs.",Bt,"Boss"},
+    {"higgs","The man in the golden mask.",Skull,"Boss"},{"cliff","Leads his soldiers through the trenches.",Skull,"Boss"},{"cliff_ww2","Leads his soldiers through the ruined city.",Skull,"Boss"},{"cliff_vn","Leads his soldiers through the jungle.",Skull,"Boss"}};
+const Text* textOf(const std::string& id){for(auto& t:Texts)if(id==t.id)return &t;return nullptr;}
+std::string trim(double v){char b[32];std::snprintf(b,sizeof b,"%.0f",v);return b;}
+double ground2(const jobs::Point& a,const jobs::Point& b){return std::hypot(a.x-b.x,a.z-b.z);}
+}
+namespace {
+struct Option { const char* name;const char* label;const char* unit;const char* off;int first,step;const char* help; };
+extern const Option Options[18];
+bool offered(const Option&,const std::string& kind,const trapopts::Options& has,spawnkinds::Behaviour);   // this build can do it with this one
+// What can be set on a thing, for the catalogue: "Size|Name|...".
+std::string facts(const Kind& k){
+    if(whole(k.id))return {};
+    std::vector<std::string> v;const auto* x=spawnkinds::find(k.id);
+    if(x){if(x->limit>1)v={"How many","Spread"};int ways=0;for(auto b:{spawnkinds::Behaviour::Roam,spawnkinds::Behaviour::Hold,spawnkinds::Behaviour::Toward})ways+=spawnkinds::allows(*x,b);if(ways>1)v.push_back("What it does");
+        for(auto& q:Options)if(offered(q,k.id,{},spawnkinds::allows(*x,spawnkinds::Behaviour::Roam)?spawnkinds::Behaviour::Roam:spawnkinds::Behaviour::Hold))v.push_back(q.label);}
+    else if(k.shelf=="Structures"||k.shelf=="Vehicles")v={"Facing"};else if(k.shelf=="Weather")v={"Size"};else if(k.id=="patrol")v={"At the end of it"};else if(k.id=="message")v={"The words","Size"};else if(k.shelf=="The job"||k.shelf=="Compete")v={"Size"};
+    if(k.id!="patrol"&&k.id!="message"&&k.id!="start"&&k.id!="finish"&&k.id!="capture")v.push_back("Name");
+    std::string s;for(auto& i:v)s+=(s.empty()?"":"|")+i;return s;}
+}
+const std::vector<overlay::Shelf>& shelves(){
+    static const std::vector<overlay::Shelf> v=[]{std::vector<overlay::Shelf> s{{"Begin with",Wand,Ice,0},{"The job",Flag,Ice,0},{"Compete",Capture,Amber,0},{"Cargo",Crate,Gold,0},{"Vehicles",Truck,Mint,0},{"Structures",Shelter,Clay,0},{"Weather",Rain,Sky,0},
+        {"Enemies",Mule,Coral,0},{"BTs",Bt,Violet,0},{"War machines",Tank,Rose,0},{"Bosses",Titan,Blood,0}};
+        for(auto& k:kinds())for(auto& x:s)x.count+=x.name==k.shelf;
+        return s;}();
+    return v;}
+const std::vector<Kind>& kinds(){
+    static const std::vector<Kind> v=[]{
+        std::vector<Kind> k{
+            {"start:delivery","Delivery","Crates here, a delivery point there, and MULEs on the way.","",Delivery,Ice,"Begin with"},
+            {"start:race","Race","Four checkpoints and two trikes to reach them with.","Compete",Speed,Ice,"Begin with"},
+            {"start:capture","Capture match","A zone to hold in a storm, with cover around it.","Compete",Capture,Ice,"Begin with"},
+            {"start:ambush","Ambush","A quiet road, until someone walks into the wrong place.","",Warn,Ice,"Begin with"},
+            {"start:boss","Boss fight","A titan, a shelter to hide in, and points for beating it.","Boss",Titan,Ice,"Begin with"},
+            {"checkpoint","Checkpoint","A place to reach, in the order you place them.","",Pin,Ice,"The job"},{"finish","Delivery point","Where the cargo goes.","",Delivery,Ice,"The job"},
+            {"area","Area","Link enemies with it: they come when someone walks in.","",Layers,Ice,"The job"},{"message","Message","Words shown to whoever walks in here.","",Message,Ice,"The job"},{"start","Start","Where the job begins.","",Flag,Ice,"The job"},
+            {"capture","Capture zone","A point a second for whoever holds it alone.","",Capture,Amber,"Compete"}};
+        constexpr uint32_t Crates[]={rgb(0xF2C14E),rgb(0xF2A33C),rgb(0xB9C7D6),rgb(0xE6DCC8),rgb(0x9BD770),rgb(0xD49BE8),rgb(0xF6E27A)};size_t n=0;
+        auto add=[&](const std::string& id,const std::string& name,const char* shelf,uint32_t tint){const auto* t=textOf(id);k.push_back({id,name,t?t->text:"",t?t->tag:"",t?t->icon:uint16_t(Blank),tint,shelf});};
+        for(auto& c:cargokinds::Kinds)add(c.name,c.title,"Cargo",Crates[n++%7]);
+        for(auto& c:vehiclekinds::Kinds)add(c.name,c.title,"Vehicles",Mint);
+        for(auto& c:buildkinds::Kinds)add(c.name,c.title,"Structures",Clay);
+        for(auto& c:skykinds::Kinds)add(c.name,c.title,"Weather",Sky);
+        for(auto s:{"Enemies","BTs","War machines","Bosses"})for(size_t i=0;i<assets::count();++i){const auto a=assets::at(i);const auto t=assets::shown(a.name);
+            if(a.refused.empty()&&std::string(t.shelf)==s)add(a.name,t.title?t.title:a.name,s,*s=='E'?Coral:s[1]=='T'?Violet:*s=='W'?Rose:Blood);}
+        for(size_t i=0;i<k.size();++i)if(k[i].id=="mule"){k.insert(k.begin()+long(i),{"patrol","Patrol point","Choose an enemy, then place where it should walk.","",Route,Coral,"Enemies"});break;}
+        return k;}();
+    return v;}
+const Kind* find(const std::string& id){for(auto& k:kinds())if(k.id==id)return &k;return nullptr;}
+std::vector<flyedit::Item> items(){std::vector<flyedit::Item> v;for(auto& k:kinds())v.push_back({k.id,k.name,k.shelf,k.text});return v;}
+std::vector<std::string> bar(){return {"checkpoint","finish","resins_small","capture","message","shelter","truck","mule","titan"};}
+std::vector<Part> parts(const std::string& id){
+    if(id=="start:delivery")return {{"start",0,0,{}},{"resins_small",6,-3,{}},{"resins",6,0,{}},{"metals",6,3,{}},{"truck",2,12,{}},{"mule",60,-12,{"set count 2"}},{"mule",70,14,{}},{"finish",120,0,{"set size 15"}},{"",0,0,{"sel none"}}};
+    if(id=="start:race")return {{"start",0,0,{}},{"trike",5,-4,{}},{"trike",5,4,{}},{"checkpoint",60,20,{}},{"checkpoint",120,-20,{}},{"checkpoint",180,25,{}},{"checkpoint",240,0,{"set size 15"}},{"",0,0,{"sel none","set mode race"}}};
+    if(id=="start:capture")return {{"start",-60,0,{}},{"capture",0,0,{"set size 25"}},{"shelter",0,-45,{}},{"watchtower",0,45,{}},{"storm",0,0,{"set size 150"}},{"",0,0,{"sel none","set mode race","set points 100","set minutes 10"}}};
+    if(id=="start:ambush")return {{"start",0,0,{}},{"checkpoint",120,0,{"set size 15"}},{"mule",70,-18,{"set count 2"}},{"mule",70,18,{"set count 2"}},{"area",60,0,{"set size 20","link @2","link @3","sel none"}}};
+    if(id=="start:boss")return {{"start",-70,0,{}},{"titan",0,0,{}},{"shelter",-60,-15,{}},{"generator",-60,15,{}},{"",0,0,{"sel none","set points 100","set minutes 15"}}};
+    return {};
+}
+// ---- The settings ----
+namespace {
+int stepOf(int v){return v<20?1:v<100?5:v<300?10:v<1000?50:100;}
+struct Rows {
+    std::vector<Setting> v;
+    void number(const std::string& label,const std::string& key,int value,int lo,int hi,const std::string& unit,const std::string& help,int step=0,bool changed=false){
+        Setting s;s.look.label=label;s.look.value=std::to_string(value)+unit;s.look.part=hi>lo?float(value-lo)/float(hi-lo):0;s.look.changed=changed;s.help=help;
+        const int down=step?step:stepOf(value-1),up=step?step:stepOf(value);
+        if(value>lo)s.less="set "+key+" "+std::to_string(std::max(lo,step?value-down:(value-down)/down*down));
+        if(value<hi)s.more="set "+key+" "+std::to_string(std::min(hi,step?value+up:(value+up)/up*up));
+        v.push_back(s);}
+    void choice(const std::string& label,const std::string& key,const std::string& value,const std::vector<std::pair<std::string,std::string>>& all,const std::string& help,bool changed=false){
+        Setting s;s.look.label=label;s.look.changed=changed;s.help=help;size_t at=0;for(size_t i=0;i<all.size();++i)if(all[i].first==value)at=i;
+        if(all.empty())return;
+        s.look.value=all[at].second;s.less="set "+key+" "+all[(at+all.size()-1)%all.size()].first;s.more="set "+key+" "+all[(at+1)%all.size()].first;v.push_back(s);}
+    void toggle(const std::string& label,const std::string& key,bool on,const std::string& help,bool changed=false,const char* yes="1",const char* no="0"){
+        Setting s;s.look.label=label;s.look.toggle=true;s.look.on=on;s.look.changed=changed;s.help=help;s.less=s.more="set "+key+" "+(on?no:yes);v.push_back(s);}
+};
+// The enemies' options a player gets, in his words (trapopts.h has them all). off: what it says with no value of its own.
+extern const Option Options[18]={
+    {"life","Health"," %","",0,25,"How much it takes to bring it down."},{"damage","Damage"," %","",0,25,"How hard it hits."},{"speed","Speed"," %","",0,25,"How fast it walks."},{"detect","Senses"," %","",0,25,"From how far it notices you."},
+    {"aware","It begins","","",0,0,"Calm does not expect you. Alert is already looking."},{"mercy","Never kills","","",0,0,"A catch lets you go again."},{"steal","Steals cargo","","",0,0,"Off: it fights instead of stealing."},
+    {"move.engage","Turns on you within"," m","Any distance",20,10,"Closer than this, it leaves its route or its post."},{"kind.rooted","Stands still","","",0,0,"The titan does not walk."},{"kind.fly","Flies","","",0,0,"The whale leaves the tar."},{"kind.reinforce","Calls for help","","",0,0,"More catchers come."},
+    {"tar.structures","Structures in its tar","","",0,0,"Whether your buildings sink during the fight."},{"weather","Brings its own rain","","",0,0,"Off: the sky stays as it is."},{"wave.count","Waves","","One",2,1,"The next wave comes when this one has had its time."},{"wave.every","Between waves"," s","30 s",10,10,"Seconds from one wave to the next."},
+    {"respawn.seconds","Comes back after"," s","Never",30,15,"Beaten, it returns after this long."},{"respawn.times","Comes back"," times","",1,1,"How often it returns."},{"games","Shared with everyone","","",0,0,"All players near meet the same one."}};
+bool offered(const Option& q,const std::string& kind,const trapopts::Options& has,spawnkinds::Behaviour b){
+    const auto* d=trapopts::find(q.name);const std::string n=q.name;if(!d||!trapopts::takes(*d,kind))return false;
+    if((n=="respawn.times"&&!has.has("respawn.seconds"))||(n=="wave.every"&&!has.has("wave.count")))return false;
+    auto with=has;std::string some=d->type==trapopts::Type::Int?std::to_string(std::max(d->lo,q.first?q.first:125)):d->type==trapopts::Type::Bool?(d->def&&std::string(d->def)=="true"?"false":"true"):trapopts::values(*d).back();
+    if(n=="games")some="all";
+    if(n=="wave.every")some="40";
+    if(!trapopts::put(with,q.name,some).empty())return false;
+    std::vector<std::string> paths{has.get("move.route")};
+    return trapopts::check(with,kind,b,&paths).empty()&&trapopts::unbuilt(with,kind,b).empty();}
+}
+std::vector<Setting> settings(const jobeditor::Editor& e){
+    Rows r;const auto& j=e.draft();using M=jobs::Mode;using K=scene::Kind;
+    if(e.selected().empty()){
+        const auto* p=jobs::pointsOf(j);auto rule=[&](jobs::Rule x)->const jobs::Restriction*{for(auto& y:j.restrictions)if(y.rule==x)return &y;return nullptr;};
+        r.choice("Played as","mode",j.has(M::Hostile)?"hostile":j.modes.front()==M::Race?"race":"convoy",{{"convoy","A convoy"},{"race","A race"},{"hostile","A hostile race"}},"A convoy works together. In a race everyone is for himself; hostile lets them shove each other.");
+        if(e.managed()){
+            r.number("Points to win","points",p?int(p->cases):0,0,1000,"","Zones, checkpoints, enemies and bosses give points. 0: no points.",p&&p->cases>=500?100:p&&p->cases>=100?50:10);r.v.back().look.value=p?std::to_string(p->cases):"Off";
+            if(p)r.choice("Teams","teams",std::to_string(p->sides),{{"0","None"},{"2","Two"},{"3","Three"},{"4","Four"}},"Sides are dealt out when it starts, and a side's points count together.");}
+        const auto* t=rule(jobs::Rule::TimeLimit);const int minutes=p?int(p->seconds/60):t?int(t->seconds/60):0;
+        r.number("Time limit","minutes",minutes,0,120," min",p?"When it is over, the most points win.":"When it is over, the job is failed.",minutes>=30?10:minutes>=10?5:1);if(!minutes)r.v.back().look.value="None";
+        r.number("Players","players",int(j.teamMax),1,32,"","How many can play it together.",1);
+        r.toggle("Vehicles","vehicles",!rule(jobs::Rule::NoVehicles),"Off: on foot only.");r.toggle("Dying is allowed","deaths",!rule(jobs::Rule::NoDeath),"Off: who dies is out.");r.toggle("Fast travel","travel",!rule(jobs::Rule::NoFastTravel),"Off: no jumping there with Fragile.");
+        return r.v;}
+    const auto things=e.things();const scene::Object* o=nullptr;for(auto& x:things)if(x.id==e.selected().front())o=&x;
+    if(!o)return r.v;
+    auto size=[&](const char* label,int lo,int hi,const char* help){if(o->corners.empty())r.number(label,"size",int(std::lround(o->radius)),lo,hi," m",help);};
+    auto facing=[&](const char* help){const int y=int(std::lround(o->yaw))%360;r.number("Facing","yaw",y,0,345,"\xc2\xb0",help,15);
+        r.v.back().less="set yaw "+std::to_string((y+345)%360);r.v.back().more="set yaw "+std::to_string((y+15)%360);};
+    switch(o->kind){
+    case K::Start:size("Size",2,50,"How near everyone has to stand to begin.");break;
+    case K::Finish:size("Size",2,50,"How near the cargo has to come.");break;
+    case K::Checkpoint:size("Size",2,50,"How near counts as reached.");break;
+    case K::Area:size("Size",2,500,"From its middle to its edge.");r.toggle("Capture zone","capture",o->asset=="capture","Whoever holds it alone scores a point a second.");break;
+    case K::Weather:size("Size",int(skykinds::RadiusMin),int(skykinds::RadiusMax),"How far it reaches.");break;
+    case K::Structure:facing("Which way it stands. The line on the ground shows its front.");break;
+    case K::Vehicle:facing("Which way it is parked.");break;
+    case K::Cargo:break;
+    case K::Patrol:{std::string mode="loop";for(auto& p:j.paths)if(o->id.rfind(p.id+".",0)==0)mode=jobs::pathModeName(p.mode);
+        r.choice("At the end of it","route",mode,{{"loop","Round again"},{"pingpong","Back the same way"},{"once","Stays there"}},"What it does when it has walked the whole route.");break;}
+    case K::Enemy:{
+        const auto* k=spawnkinds::find(o->asset);if(!k)break;
+        if(k->limit>1)r.number("How many","count",int(o->count),1,int(std::min<uint32_t>(k->limit,64)),"","They stand around the point.",1);
+        size("Spread",0,int(std::min(500.0,double(spawnkinds::SpreadMax))),"How far apart they stand.");
+        std::vector<std::pair<std::string,std::string>> does;for(auto& b:{std::make_pair(spawnkinds::Behaviour::Roam,"Wanders"),std::make_pair(spawnkinds::Behaviour::Hold,"Holds its post"),std::make_pair(spawnkinds::Behaviour::Toward,"Comes for you")})if(spawnkinds::allows(*k,b.first))does.push_back({spawnkinds::behaviourName(b.first),b.second});
+        if(does.size()>1)r.choice("What it does","behaviour",o->behaviour,does,"Before it has seen you.");
+        const jobs::Object* x=nullptr;for(auto& y:j.objects)if(y.id==o->id)x=&y;
+        if(!x)break;
+        const auto& has=x->spawn.options;
+        for(auto& q:Options){const auto* d=trapopts::find(q.name);
+            if(!offered(q,o->asset,has,x->spawn.behaviour))continue;
+            const bool set=has.has(q.name);const std::string value=has.get(q.name),key=std::string("opt.")+q.name;
+            if(std::string(q.name)=="games"){r.toggle(q.label,key,value=="all",q.help,set,"all","-");continue;}
+            if(d->type==trapopts::Type::Bool){r.toggle(q.label,key,value=="true",q.help,set,"true",d->def&&std::string(d->def)=="true"?"false":"-");continue;}
+            if(d->type==trapopts::Type::Enum){std::vector<std::pair<std::string,std::string>> all;for(auto& n:trapopts::values(*d)){std::string t=n=="sink"?"Sink":n=="spare"?"Stay up":n=="on"?"Yes":n=="off"?"No":n;t[0]=char(t[0]>='a'&&t[0]<='z'?t[0]-32:t[0]);all.push_back({n,t});}
+                r.choice(q.label,key,value,all,q.help,set);continue;}
+            const int lo=std::max(d->lo,q.step>1&&*q.off==0?q.step:d->lo),hi=std::min(d->hi,*q.unit==' '&&q.unit[1]=='%'?400:300);
+            if(value.empty()){Setting s;s.look.label=q.label;s.look.value=*q.off?q.off:"As usual";s.help=q.help;s.look.part=0;s.more="set "+key+" "+std::to_string(q.first?q.first:100);r.v.push_back(s);continue;}
+            r.number(q.label,key,std::atoi(value.c_str()),lo,hi,q.unit,q.help,q.step,set);
+            if(*q.off&&std::atoi(value.c_str())<=q.first)r.v.back().less="set "+key+" -";}
+        break;}
+    }
+    return r.v;
+}
+// ---- The picture ----
+std::vector<overlay::Vec3> Painter::rim(const std::string& id,const overlay::Vec3& at,double r,unsigned& budget){
+    auto& c=rims_[id];const bool here=c.r==r&&c.x==at[0]&&c.y==at[1]&&c.z==at[2]&&!c.points.empty();
+    if(here||!ground_)return c.points;
+    // At most a few hundred looks at the ground a step: a large zone gets its edge a moment later, and is round and flat until then.
+    const unsigned n=r<8?24:r<60?48:72;if(budget<n)return {};
+    budget-=n;c={at[0],at[1],at[2],r,{}};double z=at[2];
+    for(unsigned i=0;i<n;++i){const double a=i*6.283185307179586/n;const double x=at[0]+r*std::sin(a),y=at[1]+r*std::cos(a);z=ground_(x,y,z);c.points.push_back({x,y,z+0.12});}
+    return c.points;}
+overlay::Scene Painter::paint(const View& v){
+    overlay::Scene s;const auto& e=*v.editor;const auto& hand=*v.hand;const auto& d=e.draft();
+    s.say=v.say;s.good=v.good;s.saidAt=v.saidAt;s.waiting=v.waiting;
+    auto at=[](const jobs::Point& p){return overlay::Vec3{p.x,p.z,p.y};};   // y up to the game's z up
+    const auto things=e.things();const auto& chosen=e.selected();unsigned budget=160;std::set<std::string> alive;
+    auto ring=[&](const std::string& id,const overlay::Vec3& p,double r,uint32_t c,float w,float wall,bool strong){overlay::Ring g;g.at=p;g.radius=float(r);g.color=c;g.width=w;g.wall=wall;g.strong=strong;g.rim=rim(id,p,r,budget);alive.insert(id);s.rings.push_back(std::move(g));};
+    overlay::Line way;way.color=Ice;way.width=3;way.flows=true;size_t cp=0;using K=scene::Kind;
+    for(auto& o:things){
+        const bool on=std::find(chosen.begin(),chosen.end(),o.id)!=chosen.end(),aimed=v.aim.thing==o.id;const auto p=at(o.at);
+        const auto* k=find(!o.asset.empty()?o.asset:o.kind==K::Start?"start":o.kind==K::Finish?"finish":o.kind==K::Checkpoint?"checkpoint":o.kind==K::Patrol?"patrol":"area");
+        const std::string message=o.kind==K::Area?scenejob::messageOf(d,o.id):std::string();
+        uint32_t c=k?k->tint:White;const uint16_t icon=!message.empty()?uint16_t(Message):k?k->icon:uint16_t(Blank);if(o.kind==K::Start||o.kind==K::Finish)c=Leaf;
+        const uint32_t edge=on?Chosen:c;const float w=on||aimed?4.f:2.5f;
+        if(o.corners.empty()){
+            const bool zone=o.kind==K::Area||o.kind==K::Weather;const double r=o.kind==K::Patrol?1.2:o.kind==K::Cargo?1.2:std::max(o.kind==K::Enemy?3.0:1.5,double(o.radius));
+            ring(o.id,p,r,edge,w,zone?(o.asset=="capture"?6.f:o.kind==K::Weather?0.f:3.f):o.kind==K::Checkpoint||o.kind==K::Start||o.kind==K::Finish?2.5f:0.f,on||aimed);}
+        else{overlay::Line l;l.color=edge;l.width=w;l.closed=true;for(auto& q:o.corners)l.points.push_back({o.at.x+q[0],o.at.z+q[1],o.at.y+0.1});s.lines.push_back(l);}
+        if(o.kind==K::Structure||o.kind==K::Vehicle){const double a=o.yaw*3.14159265358979/180,m=std::max(3.f,o.radius);overlay::Line l;l.color=edge;l.width=w;l.arrow=true;l.points={{p[0]+m*.4*std::sin(a),p[1]+m*.4*std::cos(a),p[2]+.2},{p[0]+m*1.35*std::sin(a),p[1]+m*1.35*std::cos(a),p[2]+.2}};s.lines.push_back(l);}
+        const double tall=o.kind==K::Area||o.kind==K::Weather?1.5:o.kind==K::Patrol||o.kind==K::Cargo?1.4:o.kind==K::Enemy?3:o.kind==K::Structure||o.kind==K::Vehicle?3.5:4.5;
+        if(o.kind==K::Checkpoint)++cp;
+        overlay::Label l;l.at={p[0],p[1],p[2]+tall};l.color=edge;l.icon=icon;l.weight=on||aimed?2:o.kind==K::Patrol?0:1;
+        l.text=!message.empty()?"\""+message+"\"":o.kind==K::Patrol?o.id.substr(o.id.find('.')+1):!o.name.empty()?o.name:k?k->name:o.asset;
+        if(o.kind==K::Checkpoint&&o.name.rfind("CP ",0)==0)l.text="Checkpoint "+std::to_string(cp);
+        if(o.count>1)l.text+=" x"+std::to_string(o.count);
+        const double away=std::hypot(p[0]-v.eye[0],p[1]-v.eye[1],p[2]-v.eye[2]);if(l.weight==2||away>150)l.sub=trim(away)+" m";
+        s.labels.push_back(l);
+        if(o.kind==K::Start||o.kind==K::Checkpoint)way.points.push_back({p[0],p[1],p[2]+0.6});
+        if(o.kind==K::Finish)way.points.push_back({p[0],p[1],p[2]+0.6});}
+    // From the start through the checkpoints to the end.
+    if(way.points.size()>1){std::vector<overlay::Vec3> ordered;auto put=[&](K kind){for(auto& o:things)if(o.kind==kind){auto p=at(o.at);p[2]+=0.6;ordered.push_back(p);}};put(K::Start);put(K::Checkpoint);put(K::Finish);way.points=ordered;s.lines.push_back(way);}
+    for(auto& l:d.paths){overlay::Line r;r.color=Coral;r.width=2.5;r.flows=true;r.closed=l.mode==jobs::PathMode::Loop;for(auto& p:l.decoded){auto q=at(p);q[2]+=0.3;r.points.push_back(q);}s.lines.push_back(r);}
+    // What sets off what.
+    for(auto& l:scenejob::links(d)){const scene::Object *a=nullptr,*b=nullptr;for(auto& o:things){if(o.id==l.first)a=&o;if(o.id==l.second)b=&o;}
+        if(!a||!b||ground2(a->at,b->at)<0.5)continue;
+        auto p=at(a->at),q=at(b->at);p[2]+=1;q[2]+=1;overlay::Line r;r.color=Amber;r.width=3;r.flows=true;r.arrow=true;r.points={p,q};s.lines.push_back(r);}
+    // What is in the hand, where it would go.
+    const auto* held=find(hand.item());
+    if(held&&v.aim.found&&v.aim.thing.empty()&&!e.dragging()&&!hand.open()&&v.waiting.empty()&&v.asks.empty()){
+        const auto p=at(v.aim.at);
+        if(whole(held->id)){const double h=v.heading*3.14159265358979/180;for(auto& part:parts(held->id)){const auto* k=find(part.what);if(!k)continue;
+            overlay::Label l;l.at={p[0]+part.ahead*std::sin(h)+part.aside*std::cos(h),p[1]+part.ahead*std::cos(h)-part.aside*std::sin(h),p[2]+1};l.icon=k->icon;l.color=k->tint;l.text=k->name;l.weight=0;s.labels.push_back(l);overlay::Ring g;g.at=l.at;g.at[2]-=1;g.radius=2.5;g.color=(k->tint&0xffffff)|0x90000000;s.rings.push_back(g);}}
+        else{double r=2;if(auto* b=buildkinds::find(held->id))r=b->radius;else if(auto* c=vehiclekinds::find(held->id))r=c->radius;else if(held->id=="capture")r=20;else if(held->id=="area")r=30;else if(held->id=="message"||held->id=="checkpoint"||held->id=="finish"||held->id=="start")r=10;else if(skykinds::find(held->id))r=skykinds::RadiusDefault;else if(auto* x=spawnkinds::find(held->id))r=std::max(3.0,x->spread);
+            overlay::Ring g;g.at=p;g.radius=float(r);g.color=(held->tint&0xffffff)|0xa0000000;g.width=2;s.rings.push_back(g);}}
+    for(auto i=rims_.begin();i!=rims_.end();)i=alive.count(i->first)?std::next(i):rims_.erase(i);
+    // The job, and whether it can be played.
+    s.title=d.name;const auto* p=jobs::pointsOf(d);
+    s.chips.push_back(d.has(jobs::Mode::Hostile)?overlay::Chip{"Hostile race",Bolt,Coral}:d.modes.front()==jobs::Mode::Race?overlay::Chip{"Race",Speed,Amber}:overlay::Chip{"Convoy",People,Ice});
+    if(p)s.chips.push_back({"First to "+std::to_string(p->cases),Trophy,Gold});
+    if(p&&p->sides)s.chips.push_back({std::to_string(p->sides)+" teams",People,Mint});
+    if(p&&p->seconds)s.chips.push_back({std::to_string(p->seconds/60)+" min",Clock,White});else for(auto& r:d.restrictions)if(r.rule==jobs::Rule::TimeLimit)s.chips.push_back({std::to_string(r.seconds/60)+" min",Clock,White});
+    s.chips.push_back({"Up to "+std::to_string(d.teamMax),Person,White});
+    s.ready=e.valid();const bool empty=things.size()<=1;
+    s.status=s.ready?"Ready to play":empty?"Place something, or begin with a whole job":e.errors().empty()?"Nothing to do in it yet":e.errors().front();
+    if(!s.ready&&s.status.rfind("nothing to do yet",0)==0)s.status="Give it a goal: a checkpoint, a capture zone, or cargo with a delivery point";
+    // The hand.
+    for(auto& id:hand.bar()){const auto* k=find(id);if(k)s.bar.push_back({k->name,k->text,k->tag,"",k->icon,k->tint});}
+    s.slot=hand.slot();const auto h=hand.hints(v.aim,v.seen,v.pad);s.action=h.action;s.able=h.able;s.keys=h.keys;s.asks=v.asks;s.typed=v.typed;
+    if(hand.open()){auto& c=s.catalogue;c.open=true;c.shelves=shelves();c.shelf=hand.search().empty()?hand.shelf():size_t(-1);c.card=hand.card();c.search=hand.search();for(auto* i:hand.cards())if(const auto* k=find(i->id))c.cards.push_back({k->name,k->text,k->tag,facts(*k),k->icon,k->tint});s.cursor=v.cursor;s.cx=v.cx;s.cy=v.cy;}
+    // The settings.
+    if(!chosen.empty()||hand.jobOpen()){const auto rows=settings(e);auto& q=s.panel;q.open=true;q.row=std::min(hand.row(),rows.empty()?size_t(0):rows.size()-1);for(auto& r:rows)q.rows.push_back(r.look);if(!rows.empty())q.help=rows[q.row].help;
+        if(chosen.empty()){q.title="The rules";q.sub="How this job is played";q.icon=Gear;q.tint=Ice;}
+        else for(auto& o:things)if(o.id==chosen.front()){const auto* k=find(!o.asset.empty()?o.asset:o.kind==K::Start?"start":o.kind==K::Finish?"finish":o.kind==K::Checkpoint?"checkpoint":o.kind==K::Patrol?"patrol":"area");
+            q.title=!o.name.empty()&&o.name.rfind("CP ",0)!=0?o.name:k?k->name:o.asset;q.sub=chosen.size()>1?std::to_string(chosen.size())+" things":k?k->shelf:"";q.icon=k?k->icon:uint16_t(Blank);q.tint=k?k->tint:White;
+            if(o.kind==K::Patrol)q.sub="Point "+o.id.substr(o.id.find('.')+1)+" of its route";
+            if(q.rows.empty())q.help=k?k->text:"";}}
+    s.barOn=!s.catalogue.open;
+    return s;
+}
+}

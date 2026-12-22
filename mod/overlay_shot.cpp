@@ -1,0 +1,43 @@
+// The editor's screens as pictures, without the game: overlay-shot SCREEN BACKGROUND.ppm OUT.ppm FONTS/ (make overlay-shot).
+// The draft, the hand and the picture are the real ones; only the ground is made up.
+#include "creator.h"
+#include "overlay_shot.h"
+#include "overlay_ui.h"
+#include <cstring>
+using namespace mod;
+namespace {
+struct Stage {
+    jobeditor::Editor e;flyedit::Hand hand{creator::items(),creator::bar()};creator::Painter painter{[](double x,double y,double){return 100+1.2*std::sin(x/11)+.9*std::cos(y/9);}};
+    creator::View v;overlay::Camera cam;uint64_t now=1000;double yaw=0;
+    Stage(){jobeditor::Here h;h.known=true;h.at={0,100,-40};e.apply("new",h,1);look(0,-75,140,0,.42);}
+    void look(double x,double y,double z,double heading,double pitch){const double h=heading*3.14159265358979/180;const float sh=float(std::sin(h)),ch=float(std::cos(h)),sp=float(std::sin(pitch)),cp=float(std::cos(pitch));
+        cam.at={x,y,z};cam.rotation={ch,-sh,0,sh*cp,ch*cp,-sp,sh*sp,ch*sp,cp};cam.fov=75;yaw=heading;v.eye=cam.at;v.heading=heading;}
+    void go(const std::string& l){const auto r=e.apply(l,{},now+=5000);if(!r.ok)std::fprintf(stderr,"%s: %s\n",l.c_str(),r.line.c_str());}
+    void begin(const std::string& id,double x,double z){std::vector<std::string> made;const double h=yaw*3.14159265358979/180;
+        for(auto& p:creator::parts(id)){if(!p.what.empty()){char b[160];std::snprintf(b,sizeof b,"put %s %.2f 100 %.2f",p.what.c_str(),x+p.ahead*std::sin(h)+p.aside*std::cos(h),z+p.ahead*std::cos(h)-p.aside*std::sin(h));go(b);made.push_back(e.selected().empty()?"":e.selected().front());}
+            for(auto l:p.then){if(const auto at=l.find('@');at!=std::string::npos)l=l.substr(0,at)+made[size_t(std::atoi(l.c_str()+at+1))];go(l);}}}
+    overlay::Scene scene(){v.editor=&e;v.hand=&hand;v.seen={};v.seen.chosen=e.selected().size();if(v.seen.chosen)v.seen.first=e.selected().front();for(auto& s:creator::settings(e))v.seen.settings.push_back({s.less,s.more});v.seen.words=e.writing().most==jobs::MessageMax?"message":v.seen.chosen?"name":"name the job";return painter.paint(v);}
+    void press(bool flyedit::Buttons::* b,int times=1){for(int i=0;i<times;++i){scene();flyedit::Buttons k;hand.step({},v.aim,v.seen,now+=1000);k.*b=true;for(auto& l:hand.step(k,v.aim,v.seen,now+=1000).lines)go(l);}hand.step({},v.aim,v.seen,now+=1000);}
+};
+}
+int main(int n,char** a){
+    if(n<5){std::puts("overlay-shot empty|build|enemy|rules|catalogue|bosses|search|begin|write|wait BACKGROUND.ppm OUT.ppm FONTS/ [WIDTH HEIGHT]");return 2;}
+    const std::string what=a[1];Stage s;s.v.pad=what=="enemy"||what=="bosses";using B=flyedit::Buttons;
+    s.v.aim.found=true;s.v.aim.at={6,100,-8};
+    if(what=="build"||what=="enemy"||what=="write"||what=="wait"||what=="rules"){
+        s.begin("start:capture",0,10);s.go("put mule 25 100 5");s.go("set count 3");s.go("put patrol 45 100 25");s.go("put patrol 15 100 45");s.go("put message -30 100 -20");s.go("write Hold the hill. They are coming.");s.go("put truck -20 100 -5");s.go("set yaw 45");s.go("sel none");
+        if(what=="build"){s.v.say="placed Truck";s.v.good=true;s.v.saidAt=1;s.hand.hold("shelter");}
+        if(what=="enemy"){for(auto& o:s.e.things())if(o.asset=="mule")s.go("sel "+o.id);s.go("set opt.life 250");s.press(&B::fewer,3);}
+        if(what=="rules"){s.press(&B::fewer);s.press(&B::fewer,1);}
+        if(what=="write"){s.v.asks="Message for whoever enters here";s.v.typed="Leave the cargo. Run";}
+        if(what=="wait")s.v.waiting="Going to the start of the job";}
+    if(what=="catalogue"||what=="bosses"||what=="search"){s.begin("start:delivery",0,-30);s.go("sel none");s.hand.hold(what=="bosses"?"octopus":"watchtower");s.hand.open(true);if(what=="search"){for(char c:std::string("tar"))s.hand.type(c);s.v.cursor=true;s.v.cx=900;s.v.cy=420;}}
+    if(what=="begin"){s.hand.hold("start:delivery");s.hand.open(true);}
+    if(what=="ghost")s.hand.hold("start:race");
+    shot::Picture back;if(!back.readPpm(a[2])){std::puts("no background");return 1;}
+    const int W=n>6?std::atoi(a[5]):1920,H=n>6?std::atoi(a[6]):1080;auto out=back.scaled(W,H);
+    ImGui::CreateContext();auto& io=ImGui::GetIO();io.IniFilename=nullptr;io.LogFilename=nullptr;io.BackendFlags|=ImGuiBackendFlags_RendererHasTextures;io.DisplaySize={float(W),float(H)};io.DeltaTime=.05f;
+    const auto f=overlay::ui::fonts(a[4]);
+    for(int i=0;i<40;++i){ImGui::NewFrame();overlay::ui::draw(s.scene(),s.cam,float(W),float(H),f,10+i*.05);ImGui::Render();shot::textures(ImGui::GetDrawData());}   // until everything that moves is at rest
+    shot::draw(ImGui::GetDrawData(),out);return out.writePpm(a[3])?0:1;
+}
