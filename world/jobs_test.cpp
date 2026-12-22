@@ -95,6 +95,19 @@ static void publishAndRead(){
     // A signature carrying a different account cannot mint that account's credential.
     auto k=id::makeKeys();CHECK(s.call("POST","job-token",object({{"player","ann"}}),"",&k).status==403);
 }
+// A draft tried with others: fetched by its id while it is new, listed by itself, a job of nobody; the publishing rules hold.
+static void trials(){
+    Server s;s.now=int64_t(std::time(nullptr))*1000;auto t=s.token("ann"),b=s.token("bob");auto send=[&](const std::string& tok,double m=300){return s.call("POST","job-trial",object({{"job",document(m)}}),tok);};
+    CHECK(send(t).status==403);s.policy("open_play=on");CHECK(send("").status==403&&send(s.token("cat",false)).status==403);
+    auto r=send(t);CHECK(r.status==200);const auto one=json::parse(r.body);const auto id=one.get("id").string();CHECK(id.size()==12&&id.rfind("try",0)==0&&send(t).status==429);
+    auto got=s.call("GET","job?id="+id);CHECK(got.status==200);const auto v=json::parse(got.body);CHECK(v.get("trial").boolean()&&v.get("digest").string()==one.get("digest").string()&&[&]{auto d=*j::parse(document().dump());d.id=id;return j::digestHex(d);}()==one.get("digest").string());
+    auto list=json::parse(s.jobs.listing(s.w.policy()).dump());CHECK(list.get("jobs").items().empty()&&list.get("trials").items().size()==1&&list.get("trials").items()[0].get("author").string()==v.get("job").get("author").get("name").string());
+    CHECK(s.call("POST","job-run-start",object({{"id",id},{"version",1},{"digest",one.get("digest")},{"mode","race"},{"team",0}}),b).status!=200&&s.call("POST","job-like",object({{"id",id},{"liked",true}}),b).status==404);
+    s.now+=6000;r=send(t,310);CHECK(r.status==200&&s.call("GET","job?id="+id).status==404&&json::parse(s.jobs.listing(s.w.policy()).dump()).get("trials").items().size()==1);   // his last one
+    const auto next=json::parse(r.body).get("id").string();CHECK(s.jobs.snapshot().dump().find(next)==std::string::npos);
+    s.now+=Jobs::TrialSeconds*1000+1;CHECK(s.call("GET","job?id="+next).status==404);
+    s.policy("jobs=nobody");CHECK(send(t).status==403);
+}
 static void tokensAndPolicy(){
     Server s;const auto no=s.token("ann",false);CHECK(s.call("POST","job-publish",object({{"job",document()}}),no).status==403);
     const auto yes=s.token("ann",true);CHECK(s.w.jobAccount(no,false,s.now/1000).empty());CHECK(!s.w.jobAccount(yes,true,s.now/1000).empty());
@@ -560,7 +573,7 @@ static void serverEvents(){
 int main(){
     serverEvents();
     ladders();
-    for(auto part:{publishAndRead,tokensAndPolicy,dashboardEditor,runsAndReferee,relayReferee,delayedFinish,freeRoundedStart,limitsAndVersions,
+    for(auto part:{publishAndRead,trials,tokensAndPolicy,dashboardEditor,runsAndReferee,relayReferee,delayedFinish,freeRoundedStart,limitsAndVersions,
                    storageBounds,namesAndConvoys,convoyClaims,convoyRelay,activeRuns,removalAndRoom,documentBytes,storyRuns,hostileRuns,hostileScores})
         try{part();}catch(const std::exception& e){std::fprintf(stderr,"jobs oracle: exception %s\n",e.what());++failures;}
     if(failures)std::fprintf(stderr,"jobs oracle: %u failures\n",failures);else std::puts("jobs: storage, versions, tokens, policy, runs, clocks, relay, boards, limits and persistence passed");return failures?1:0;}

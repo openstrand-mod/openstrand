@@ -66,6 +66,8 @@ whether it can be played (top left), what is at hand (the bar at the bottom) and
 - **It comes** (an enemy linked with two or more): with each of them, or once all have happened (a trigger's `also`). **Comes after:** so many seconds after it is
   called (the option `wait`). Without a link it comes when someone is near.
 - While a draft is tried from the air, the line at the top says for 8 s what was set off and why (`creator::because`; `STRANDBOX set off` in the log).
+- **Try it with others** (**Save and share**; a server with `open_play`): the draft goes to the server for three hours (`job-trial`), the others are asked through the
+  [job finder](job-finder.md), and it is played as any job (`jobmatch_smoke.py`, part `trial`).
 - **They stand** (a group of two or more): in a circle, side by side, in rows or scattered (`formation`, `mod/formation.h`); **Spread** is the circle's radius or the distance
   between two. Side by side and in rows the group can be turned.
 - <a id="your-own-things"></a>**Your own things:** choose a camp, a gate or a whole arena, press **K** and give it a name. It is on the shelf **My things** from then on, in

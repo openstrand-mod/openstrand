@@ -67,6 +67,7 @@ The card at the top left says whether the job can be played and, if not, what is
 | Card | What it does |
 |---|---|
 | Publish | Asks for a name if the job has none, then puts it on this server. Everyone finds it with **F11**. On the main server its link is copied too: paste it to a friend and it opens your job. Publishing again makes a new version of the same job |
+| Try it with others | Everyone on the server is asked to try it with you, and joins with **F11**. Nothing is published. You start it with **F11** when they are there; **F6** brings you back to building |
 | Save | Keeps the job on your PC under its name |
 | Copy as text | Puts the whole job on the clipboard as text, for somebody on another server |
 | Open copied text | Opens a job somebody sent you as text |

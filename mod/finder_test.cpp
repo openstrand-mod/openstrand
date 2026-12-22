@@ -42,5 +42,9 @@ int main(){
     Finder g(1,"F11");g.show("aaaaaaaaaaa2");CHECK(!g.shown());g.jobs({job("aaaaaaaaaaa1","Hill","0a",{"race"},true,"message",5),job("aaaaaaaaaaa2","Parcel","0b",{"coop"},false,"message",0)});CHECK(g.shown()&&g.catalogue(r,2,t).cards[g.catalogue(r,2,t).card].name=="Parcel");
     Finder n(1,"F11");n.show("zzzzzzzzzzz2");n.jobs({});CHECK(!n.shown()&&n.hint(r,t).text.find("not on this server")!=std::string::npos);
     if(!failures)std::puts("finder: looks, joins who asks, goes to the start, begins, leaves, goes back; search, shelves and links");
+    // A draft tried with others: offered only while its maker asks, in no shelf of the jobs, and never liked.
+    {Finder g(7,"F11");Run o;auto d=job("tryaaaaaaaa1","Ridge","0000000900000000",{"race","coop"},false,"enemies",0);d.trial=true;g.jobs({job("aaaaaaaaaaa1","Hill","0000000500000000",{"race"},false,"message",0),d});uint64_t n=100000;
+     g.press(o,n);g.key(Key::PageUp,o,n);auto w=g.catalogue(o,2,n);CHECK(w.shelves.back().count==1);for(int k=0;k<5;++k){for(auto& x:g.catalogue(o,2,n).cards)CHECK(x.name!="Ridge");g.key(Key::PageDown,o,n);}g.close();
+     g.asking({{9,"Bea","race",9,1,false}},n);auto h=g.hint(o,n);CHECK(h.ask&&h.text=="Bea is building Ridge and wants to try it");CHECK(g.press(o,n).line=="fetch tryaaaaaaaa1 race"&&g.takeGoWhenLoaded());}
     return failures?1:0;
 }

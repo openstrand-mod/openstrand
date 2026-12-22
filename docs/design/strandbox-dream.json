@@ -148,10 +148,10 @@
   }
  ],
  "summary": {
-  "Live-proven": 110,
+  "Live-proven": 111,
   "Built not live": 62,
   "Designed": 16,
-  "Not started": 16,
+  "Not started": 15,
   "Needs research": 28
  },
  "items": [
@@ -5093,7 +5093,7 @@
    "id": "SB-TEST-009",
    "area": "Testing a job",
    "behaviour": "A test run with friends before publishing (a convoy dry run).",
-   "status": "Not started",
+   "status": "Live-proven",
    "evidence": "",
    "value": 2,
    "size": "M",

@@ -29,12 +29,13 @@ std::optional<Policy> policyOf(const std::string& body);
 void apply(const std::optional<Policy>&,jobaction::Facts&);
 struct Listed { std::string id,name,digest,tier;unsigned version=0;int64_t runs=0,likes=0;std::vector<std::string> modes,traps;
     // For the job finder (finder.h): match: played for points, with its ladder's first; best: the board's fastest. place: it has a start.
-    std::string text,author,best;bool match=false,place=false;unsigned teamMin=1,teamMax=8,region=0;double lengthM=0;int64_t published=0;jobs::Point at{}; };
+    std::string text,author,best;bool match=false,place=false,trial=false;unsigned teamMin=1,teamMax=8,region=0;double lengthM=0;int64_t published=0;jobs::Point at{}; };
 struct Asking { uint64_t player=0;std::string name,mode;uint32_t digest=0;int64_t ago=0;bool event=false; };   // who wants to play what (the rule open_play); event: the server itself invites everyone (job_events)
 std::vector<Asking> askingOf(const std::string& body);
 std::vector<Listed> listOf(const std::string& body);
 struct Got { std::string job,digest,paste; };             // job: the canonical document as JSON text
 std::optional<Got> jobOf(const std::string& body,std::string* why=nullptr);
+inline bool trialId(const std::string& id){return id.rfind("try",0)==0;}   // a draft tried with others: nobody's published job, so no runs are told, no board, no like
 bool serverId(const std::string& id);                     // a published job's id (12 of the server's base32)
 const char* eventName(jobs::EventKind);
 struct Verdict { std::string verdict,reason;int64_t place=0,likes=0;std::vector<std::string> convoy; };

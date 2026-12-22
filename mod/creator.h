@@ -28,7 +28,8 @@ std::vector<Setting> settings(const jobeditor::Editor&);
 using Ground=std::function<double(double x,double y,double z)>;   // game axes: the ground's height near z (z itself when unknown)
 // The shelf "Save and share": what can be done with this job, and the saved ones (file names). why: publishing is not possible here now, "" it is.
 struct Deed { std::string id;overlay::Card card; };
-std::vector<Deed> deeds(const jobeditor::Editor&,const std::vector<std::string>& saved,const std::string& why);
+// tryWhy: the same for trying it with others first.
+std::vector<Deed> deeds(const jobeditor::Editor&,const std::vector<std::string>& saved,const std::string& why,const std::string& tryWhy={});
 std::vector<flyedit::Item> deedItems(const std::vector<Deed>&);
 // What this trigger does and why, for whoever tries the job: "3 MULE, in 10 s: the others are beaten". "" when it does nothing worth telling.
 std::string because(const jobs::Job&,const std::string& trigger);

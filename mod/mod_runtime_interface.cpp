@@ -183,6 +183,7 @@ namespace mod_runtime {
         for(auto& [req,ans]:jobWorker->take()){
             const std::string& tag=req.tag;
             if(tag.rfind("run-",0)==0){jobReports_.answer(req,ans,now);continue;}
+            if(tag=="trial"){strandboxTrial(ans,now);continue;}
             if(tag.rfind("publish-sb:",0)==0||tag=="edit-fetch"){strandboxAnswer(tag,ans);continue;}
             if(ans.status!=200){note(("JOB server "+tag+": "+(ans.status?std::to_string(ans.status)+" "+mod::jobclient::errorOf(ans.body):std::string("no answer"))+"\n").c_str());
                 if(tag!="policy"&&tag!="finder")jobSay("The server said no ("+tag+"): "+(ans.status?mod::jobclient::errorOf(ans.body):std::string("no answer"))+".");continue;}
@@ -535,13 +536,13 @@ namespace mod_runtime {
             std::string why,dryMode;const auto facts=jobFacts();   // as its maker wants it played; hostile only where that is allowed, else its next mode
             for(auto m:editor->draft().modes)if(m!=mod::jobs::Mode::Hostile||facts.hostile){dryMode=mod::jobs::modeName(m);break;}
             if(const auto* x=jobGlue->runner();x&&(x->state()==mod::jobs::State::Running||x->state()==mod::jobs::State::Suspended||x->state()==mod::jobs::State::Held))why="a job is under way";
-            else if(!jobGlue->load(r.text,dryMode,facts,&why)){}
-            else{editorDry=true;editorDryEnd=0;jobGlue->markDry();
-                if(editor->dryUnhurt()&&!godmode.isOn()&&godReady()){const auto why=godmode.on(*sampler,anchorNow().entity,godGate(true),*godApi);dryGod=godmode.isOn();note(("STRANDBOX unhurt: "+(dryGod?std::string("yes"):why)+"\n").c_str());}
+            else if(!jobGlue->load([&]{auto j=editorTrial?mod::jobs::parse(r.text):std::nullopt;if(!j)return r.text;j->id=editorTrialId;return mod::jobs::canonical(*j);}(),dryMode,facts,&why)){}   // under the id the others fetch: the id is part of the digest
+            else{editorDry=true;editorDryEnd=0;if(!editorTrial)jobGlue->markDry();   // tried with others: a job like any other, which they join and he starts
+                if(!editorTrial&&editor->dryUnhurt()&&!godmode.isOn()&&godReady()){const auto why=godmode.on(*sampler,anchorNow().entity,godGate(true),*godApi);dryGod=godmode.isOn();note(("STRANDBOX unhurt: "+(dryGod?std::string("yes"):why)+"\n").c_str());}
                for(auto& l:jobGlue->takeLog())note(l.c_str());for(auto& l:jobGlue->takeLines())jobSay(l);break;}
-            editor->dryRunOver("not started: "+why);break;}
+            editorTrial=false;editor->dryRunOver("not started: "+why);break;}
         case E::Back:
-            if(editorDry){jobGlue->abandon("dry run stopped",now);jobGlue->unload();editorDry=false;editorDryEnd=0;note("STRANDBOX dry run stopped\n");}
+            if(editorDry){jobGlue->abandon("dry run stopped",now);jobGlue->unload();editorDry=editorTrial=false;editorDryEnd=0;note("STRANDBOX dry run stopped\n");}
             strandboxShow();break;
         case E::Goto:{
             const auto at=editor->draft().start.at;
@@ -611,7 +612,7 @@ namespace mod_runtime {
             const std::string open=editor->draft().name.empty()&&!kept?"new":"open last";
 #ifndef MOD_FAKE_NETWORK
             // It leaves Sam's body, to build from the air (flyOpen); the pages of the menu are F7's.
-            if(editorDry){editorDryEnd=now>3000?now-3000:1;note("STRANDBOX the player ended the dry run\n");}   // at once back to building
+            if(editorDry){editorDryEnd=now>9000?now-9000:1;note("STRANDBOX the player ended the dry run\n");}   // at once back to building
             else{if(!editor->active())strandboxEdit(open,now);flyWanted=editor->active();}
 #else
             if(!strandboxToggle())strandboxEdit(open,now);   // the fake world has no camera: the menu
@@ -622,14 +623,14 @@ namespace mod_runtime {
         strandboxAutosave(now);
         // The dry run: back to the editor a few seconds after it ends.
         // The dry run at its start: its countdown here (alone and offline), as `puppet.job go` would ask.
-        if(editorDry&&now>=editorGoAt+1000)if(const auto* r=jobGlue->runner();r&&r->state()==mod::jobs::State::Ready){
+        if(editorDry&&!editorTrial&&now>=editorGoAt+1000)if(const auto* r=jobGlue->runner();r&&r->state()==mod::jobs::State::Ready){
             editorGoAt=now;auto no=jobGlue->go(now,false);note(no.empty()?"STRANDBOX dry run: the countdown\n":("STRANDBOX dry run not started: "+no+"\n").c_str());}
         if(editorDry){const auto* r=jobGlue->runner();const auto st=r?r->state():mod::jobs::State::Idle;
             if(!r||editorDryEnd||st==mod::jobs::State::Finished||st==mod::jobs::State::Failed||st==mod::jobs::State::Abandoned){
                 if(!editorDryEnd)editorDryEnd=now;
-                if(now>=editorDryEnd+3000){
+                if(now>=editorDryEnd+(editorTrial&&st!=mod::jobs::State::Abandoned&&r?9000:3000)){   // the others' result is worth a look
                     const std::string line=!r?"stopped":st==mod::jobs::State::Finished?"finished in "+mod::route::clock(r->result()):st==mod::jobs::State::Failed?"failed: "+r->reason():"abandoned";
-                    note(("STRANDBOX dry run "+routeJson(line)+"\n").c_str());jobGlue->unload();editorDry=false;editorDryEnd=0;editor->dryRunOver(line);strandboxShow();
+                    note(("STRANDBOX dry run "+routeJson(line)+"\n").c_str());jobGlue->unload();editorDry=editorTrial=false;editorDryEnd=0;editor->dryRunOver(line);strandboxShow();
 #ifndef MOD_FAKE_NETWORK
                     if(flyResume)flyWanted=true;   // played from the air: back up to the same view
 #endif

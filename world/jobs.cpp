@@ -172,7 +172,7 @@ bool Jobs::hostileAllowed(uint32_t digest,bool battery,bool friends) const {
     (void)digest;(void)battery;(void)friends;return true;   // the mutant: any action, whatever the job says
 #endif
 }
-bool jobCall(const std::string& c){return c=="jobs"||c=="job"||c=="job-publish"||c=="job-remove"||c=="job-like"||c=="job-token"||c=="job-run-start"||c=="job-run-event"||c=="job-run-result"||c=="job-board"||c=="job-runs";}
+bool jobCall(const std::string& c){return c=="jobs"||c=="job"||c=="job-publish"||c=="job-trial"||c=="job-remove"||c=="job-like"||c=="job-token"||c=="job-run-start"||c=="job-run-event"||c=="job-run-result"||c=="job-board"||c=="job-runs";}
 Jobs::Entry& Jobs::entry(const std::string& id){auto i=entries_.find(id);if(i==entries_.end())fail(404,"unknown job");return i->second;}
 const Jobs::Version& Jobs::version(const Entry& e,int64_t n) const {
     if(n==0&&!e.versions.empty())return e.versions.back();
@@ -254,6 +254,13 @@ Value Jobs::listingLocked(const Policy& p,const std::string& query,bool geometry
         list.push(row);}
     out.set("jobs",list);
     if(p.openPlay=="on"){auto asking=Value::array();const int64_t now=int64_t(std::time(nullptr));
+        // The drafts tried with others: their own list, so that a game that does not know them never offers one.
+        auto trials=Value::array();
+        for(const auto& [account,t]:trials_){if(now-t.at/1000>TrialSeconds)continue;const auto& d=t.doc.value;auto row=Value::object();
+            row.set("id",t.id);row.set("version",int64_t(1));row.set("digest",t.doc.digest);row.set("name",d.get("name"));row.set("text",d.get("text"));row.set("author",t.name);row.set("modes",d.get("modes"));row.set("team",d.get("team"));row.set("tier",t.doc.tier);row.set("traps",t.doc.traps);row.set("length_m",t.doc.length);
+            const auto& start=d.get("start");if(start.isObject()){row.set("at",start.get("at"));if(start.has("region"))row.set("region",start.get("region"));}
+            trials.push(row);}
+        out.set("trials",trials);
         for(const auto& [id,a]:asks_){if(now-a.at>AskSeconds)continue;auto row=Value::object();row.set("player",std::to_string(id));row.set("name",a.name);row.set("digest",int64_t(a.digest));row.set("mode",a.mode==3?"hostile":a.mode==2?"race":"coop");row.set("ago",std::max<int64_t>(0,now-a.at));if(id==EventId)row.set("event",true);asking.push(row);}
         out.set("asking",asking);}
     return out;
@@ -328,7 +335,7 @@ Reply Jobs::api(World& w,const std::string& method,const std::string& call,const
             if(!accountKeyText(account)||w.banned(account))fail(403,"invalid or banned player");
             return ok(w.apiJobToken(account,in.get("publish").boolean(),now/1000,source));
         }
-        std::string account=signer;bool publishing=call=="job-publish";
+        std::string account=signer;bool publishing=call=="job-publish"||call=="job-trial";
         if(account.empty()&&!token.empty())account=w.jobAccount(token,publishing,now/1000);
         if(account.empty()&&!read)fail(403,"a job token or signed call is required");
         if(!account.empty()&&w.banned(account))fail(403,"player is banned");
@@ -347,6 +354,7 @@ Reply Jobs::api(World& w,const std::string& method,const std::string& call,const
         }
         if(call=="job"||call=="job-board"){
             for(const auto& f:q)if(f.first!="id"&&f.first!=(call=="job"?"version":"digest"))fail(400,"unknown job query");
+            if(call=="job")for(const auto& [who,t]:trials_)if(t.id==q["id"]&&now-t.at<=TrialSeconds*1000){auto out=Value::object();out.set("job",t.doc.value);out.set("digest",t.doc.digest);out.set("paste",jobdoc::paste(t.doc));out.set("tier",t.doc.tier);out.set("traps",t.doc.traps);out.set("trial",true);return ok(out);}
             auto& e=entry(q["id"]);
             if(e.removed){
                 bool own=e.account==account;
@@ -357,11 +365,21 @@ Reply Jobs::api(World& w,const std::string& method,const std::string& call,const
             if(call=="job-board"){const auto digest=q["digest"].empty()?e.versions.back().doc.digest:q["digest"];return ok(board(p,e.id,digest));}
             const auto& v=version(e,q["version"].empty()?0:queryInt(q["version"]));auto out=Value::object();out.set("job",v.doc.value);out.set("digest",v.doc.digest);out.set("paste",jobdoc::paste(v.doc));out.set("tier",v.doc.tier);out.set("traps",v.doc.traps);out.set("liked",!account.empty()&&e.likes.count(account)!=0);out.set("likes",int64_t(e.likes.size()));return ok(out);
         }
-        if(call=="job-publish"){
+        if(call=="job-publish"||call=="job-trial"){
             fields(in,{"player","job"});
 #ifndef MUTANT_JOB_POLICY
             if(p.jobs=="nobody"||(p.jobs=="owner"&&!owner)||(p.jobs=="members"&&!w.apiMe(account).get("member").boolean()))fail(403,"publishing is restricted by jobs policy");
 #endif
+            if(call=="job-trial"){
+                if(p.openPlay!="on")fail(403,"trying a draft with others needs a server that is open to everyone (open_play)");
+                for(auto i=trials_.begin();i!=trials_.end();)i=now-i->second.at>TrialSeconds*1000?trials_.erase(i):std::next(i);
+                const auto had=trials_.find(account);
+                if(had!=trials_.end()&&now-had->second.at<TrialEveryMs)fail(429,"one try every five seconds");
+                if(had==trials_.end()&&trials_.size()>=TrialsMax)fail(403,"too many drafts are tried here now");
+                auto d=jobdoc::parse(in.get("job"));allowed(p,d);
+                const std::string name=jobName(w.jobPlayerName(account,source)),id="try"+newId(nextTrial_++).substr(3);   // the same rules, so the same digest as the sender's
+                auto author=Value::object();author.set("key",account);author.set("name",name);d.value.set("id",id);d.value.set("version",int64_t(1));d.value.set("author",author);d=jobdoc::parse(d.value);
+                trials_[account]={id,name,d,now};auto out=Value::object();out.set("id",id);out.set("digest",d.digest);return ok(out);}
 #ifndef MUTANT_JOB_PUBLISH_RATE
             if(published_.count(account)&&now-published_.at(account)<JobPublishEveryMs)fail(429,"one publish a minute");
 #endif

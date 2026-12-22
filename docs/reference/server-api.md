@@ -904,6 +904,7 @@ Calls (under the secret prefix; bodies checked whole, an unknown field is 400):
 | `GET jobs?sort=new\|runs\|likes\|near&x=&z=&mode=coop\|race\|hostile&search=` | anyone | the list and `policy` ([fields](#job-call-fields)) |
 | `GET job?id=&version=` | anyone (a removed job: its author, its runners, the owner) | `job`, `digest`, `paste`, `tier`, `traps` |
 | `POST job-token {"player","publish"}` | signed under keys | a **job token** ([below](#job-call-fields)) |
+| `POST job-trial {"player"?,"job"}` | as `job-publish`; rule `open_play` | a draft for others to try: `{"id","digest"}`, an id that begins with `try`. Only `GET job?id=` reads it and `GET jobs` lists it under `trials`; each account has one, for 3 hours, in memory; one every 5 s. No runs, boards or likes |
 | `POST job-publish {"player"?,"job"}` | job token with `publish`, or a signed call | a new job or version ([below](#job-call-fields)) |
 | `POST job-remove {"player"?,"id"}` | its author, or the owner (signed or with their job token) | hidden from the list; boards and runs stay readable to their players |
 | `POST job-like {"player"?,"id"}` | token or signed | one like a player and job, at most 500 a job |

@@ -57,11 +57,12 @@ std::vector<Finder::Item> Finder::items(const Run& run,uint64_t now) const {
         for(auto& [id,w]:wants_)if(now<w.at+AskMs)if(auto* j=byDigest(w.digest)){auto& i=by[j];if(!i.job)order.push_back(j);i.job=j;if(!i.want||w.at>i.want->at)i.want=&w;++i.wants;}
         for(auto* j:order)v.push_back(by[j]);
         const jobclient::Listed* last=nullptr;for(auto& j:jobs_)if(j.id==last_.first)last=&j;
-        if(run.is==Run::Is::Over&&last){v.push_back({Item::Is::Again,last,nullptr,0});if(!liked_.count(last->id))v.push_back({Item::Is::Like,last,nullptr,0});}
+        if(run.is==Run::Is::Over&&last){v.push_back({Item::Is::Again,last,nullptr,0});if(!last->trial&&!liked_.count(last->id))v.push_back({Item::Is::Like,last,nullptr,0});}
         if(run.is!=Run::Is::None&&run.is!=Run::Is::Over)v.push_back({Item::Is::Leave,nullptr,nullptr,0});
         if(canGoBack_&&run.is!=Run::Is::Running&&run.is!=Run::Is::Starting)v.push_back({Item::Is::GoBack,nullptr,nullptr,0});
         return v;}
     for(auto& j:jobs_){
+        if(j.trial)continue;   // a draft: only under Right now, while its maker asks
         if(!q.empty()){if(lower(j.name+" "+j.text+" "+j.author).find(q)==std::string::npos)continue;}
         else if((shelf_==Matches&&!j.match)||(shelf_==Deliveries&&(j.match||fight(j)))||(shelf_==Fights&&!fight(j)))continue;
         Item i;i.job=&j;for(auto& [id,w]:wants_)if(now<w.at+AskMs&&byDigest(w.digest)==&j){i.want=&w;++i.wants;}
@@ -109,9 +110,9 @@ void Finder::type(char32_t c){
     card_=0;}
 overlay::Catalogue Finder::catalogue(const Run& run,unsigned region,uint64_t now) const {
     overlay::Catalogue c;c.open=shown_;c.title="Find something to play";c.search=search_;c.shelf=shelf_;
-    size_t matches=0,deliveries=0,fights=0;for(auto& j:jobs_){matches+=j.match;fights+=fight(j);deliveries+=!j.match&&!fight(j);}
+    size_t matches=0,deliveries=0,fights=0,all=0;for(auto& j:jobs_){if(j.trial)continue;++all;matches+=j.match;fights+=fight(j);deliveries+=!j.match&&!fight(j);}
     const auto v=items(run,now);
-    {auto copy=*this;copy.search_.clear();copy.shelf_=Now;c.shelves={{"Right now",icons::Hands,Green,copy.items(run,now).size()},{"Matches",icons::Capture,Amber,matches},{"Deliveries and races",icons::Delivery,Ice,deliveries},{"Fights",icons::Skull,Coral,fights},{"Everything",icons::Route,Violet,jobs_.size()}};}
+    {auto copy=*this;copy.search_.clear();copy.shelf_=Now;c.shelves={{"Right now",icons::Hands,Green,copy.items(run,now).size()},{"Matches",icons::Capture,Amber,matches},{"Deliveries and races",icons::Delivery,Ice,deliveries},{"Fights",icons::Skull,Coral,fights},{"Everything",icons::Route,Violet,all}};}
     for(auto& i:v){
         overlay::Card k;
         if(i.is==Item::Is::Leave){k.name="Leave "+run.name;k.text="Give it up. You can start it again later.";k.icon=icons::Route;k.tint=Grey;k.verb="Leave";c.cards.push_back(k);continue;}
@@ -128,6 +129,7 @@ overlay::Catalogue Finder::catalogue(const Run& run,unsigned region,uint64_t now
         if(boss)f.push_back("Boss");else if(fight(j))f.push_back("Enemies");
         if(mode=="hostile")f.push_back("Players may shove you");
         if(j.runs)f.push_back("Played "+count(j.runs,"time","times"));if(j.likes)f.push_back(count(j.likes,"like","likes"));if(!j.best.empty())f.push_back("Best: "+j.best);
+        if(j.trial)f.push_back("Still being built");
         if(j.region&&region&&j.region!=region)f.push_back("On another part of the map");
         for(auto& x:f)k.facts+=(k.facts.empty()?"":"|")+x;
         k.verb=i.wants?"Join":"Play";c.cards.push_back(k);}
@@ -150,7 +152,7 @@ overlay::Hint Finder::hint(const Run& run,uint64_t now) const {
         return h;
     case Is::Starting:case Is::Running:return h;
     default:break;}
-    if(const auto [w,j]=newest(now);w){h.on=true;h.ask=true;h.color=Green;h.text=w->event?j->name+" starts now":w->name+" wants to play "+j->name;h.sub="Join: you are taken to the start";return h;}
+    if(const auto [w,j]=newest(now);w){h.on=true;h.ask=true;h.color=Green;h.text=w->event?j->name+" starts now":j->trial?w->name+" is building "+j->name+" and wants to try it":w->name+" wants to play "+j->name;h.sub="Join: you are taken to the start";return h;}
     if(run.is==Is::Over&&overAt_&&now<overAt_+AfterMs&&!last_.first.empty()){h.on=true;h.color=Ice;h.text="What next?";h.sub=liked_.count(last_.first)?"Again, or something else":"Again, like it, or something else";return h;}
     if(firstAt_&&now<firstAt_+HelloMs){h.on=true;h.color=Ice;h.text="Find something to play";h.sub=jobs_.empty()?std::string():count(int64_t(jobs_.size()),"job","jobs")+" on this server";}
     else if(firstAt_&&!build_.empty()&&now<firstAt_+2*HelloMs){h.on=true;h.color=Ice;h.key=build_;h.text="Build your own job";h.sub="Fly over the world and place anything";}

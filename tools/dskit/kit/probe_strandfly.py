@@ -329,7 +329,7 @@ def pad(p):
     p.pad('the capture match taken and placed', 'press RIGHT 120', 'wait 200', 'press RIGHT 120', 'wait 300', 'press A 150', 'wait 600', 'key E 2500', 'look 0 -1 330', 'wait 1000', 'press A 150', 'wait 3000',
           expect=r'^STRANDBOX set minutes 10', capture=show, stop=True)
     p.pad('Back, LB: the last shelf', 'press BACK 120', 'wait 500', *('press LB 120', 'wait 300') * 2, 'wait 400', capture=show); p.shot('pad-shelf')
-    p.pad('the second card: save', 'press RIGHT 120', 'wait 300', 'press A 150', 'wait 900', expect=r'^STRANDBOX writing: Name of the job', capture=show, stop=True); p.shot('pad-name')
+    p.pad('the third card: save', 'press RIGHT 120', 'wait 200', 'press RIGHT 120', 'wait 300', 'press A 150', 'wait 900', expect=r'^STRANDBOX writing: Name of the job', capture=show, stop=True); p.shot('pad-name')
     p.pad('two names further, and keep it', 'press DOWN 120', 'wait 300', 'press DOWN 120', 'wait 500', capture=show); p.shot('pad-another')
     p.pad('A keeps it', 'press A 150', 'wait 1500', expect=r'^STRANDBOX write: the job is named \w+ battle', capture=show); p.shot('pad-saved')
     p.pad('to the last of the saved ones, X once: nothing goes', 'press BACK 120', 'wait 500', *('press LB 120', 'wait 300') * 2, *('press DOWN 120', 'wait 200') * 6, 'press X 120', 'wait 700', capture=show, bad=r'^STRANDBOX deleted'); p.shot('pad-once')

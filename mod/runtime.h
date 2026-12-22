@@ -1576,7 +1576,7 @@ struct Runtime final {
     void finderSignals(const std::vector<ds::broadcast::SignalNews>&,uint64_t now);std::string finderCommand(const std::vector<std::string>&,uint64_t now);
     struct JobVehicle {std::string id;uint64_t at=0,run=0;bool there=false;};std::map<std::string,JobVehicle> jobVehicles;uint64_t jobVehicleAt=0,jobVehiclePorter=0,jobVehicleSerial=0;bool jobVehicleNoted=false;void tickJobVehicles(uint64_t now);
     std::optional<float> flyBlood;uint64_t flyBloodAt=0;bool flyHurt(uint64_t now);   // Sam lost blood since the last look
-    struct {mod::flycam::View from,to;uint64_t at=0;} flyGlide;std::optional<mod::flycam::View> flyBelow;void flyLook(bool map);bool dryGod=false;std::set<std::string> dryFired;std::string dryTold;uint64_t dryToldAt=0;
+    struct {mod::flycam::View from,to;uint64_t at=0;} flyGlide;std::optional<mod::flycam::View> flyBelow;void flyLook(bool map);bool dryGod=false,editorTrial=false;std::string editorTrialId;void strandboxTrial(const mod::jobclient::Answer&,uint64_t now);std::set<std::string> dryFired;std::string dryTold;uint64_t dryToldAt=0;
     bool flyKitsRead=false,flyKeeps=false;void flyKits();void flyKeep(const std::string& id,const std::string& text);void flyForget(const std::string& id);void flyDiscard(const std::string& file,uint64_t now);
     std::vector<mod::creator::Deed> flyDeeds;std::vector<std::string> flySaved_;std::string flyThen;uint64_t flyShelfAt=0;void flyShelf(bool read);void flyDeed(const std::string& id,uint64_t now);
     void flyOpen();void flyEnd();void flyTick(uint64_t now);void flyBack(FlyReturn);std::string flyText() const;void flyDraw();void flyCamera(const mod::puppet::Transform&);bool flyOverlayNoted=false;

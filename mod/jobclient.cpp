@@ -35,7 +35,7 @@ void apply(const std::optional<Policy>& p,jobaction::Facts& f){
 }
 std::vector<Listed> listOf(const std::string& body){
     std::vector<Listed> out;auto v=parsed(body);if(!v)return out;
-    for(auto& j:v->get("jobs").items()){
+    for(const char* key:{"jobs","trials"})for(auto& j:v->get(key).items()){   // trials: drafts tried with others, offered only while someone asks
         Listed l;l.id=j.get("id").string();l.name=j.get("name").string();l.digest=j.get("digest").string();l.tier=j.get("tier").string();
         l.version=unsigned(j.get("version").integer());l.runs=j.get("runs").integer();l.likes=j.get("likes").integer();
         for(auto& m:j.get("modes").items())if(m.string()!="hostile"||!v->get("policy").has("hostile")||v->get("policy").get("hostile").string()=="on")l.modes.push_back(m.string());   // hostile: only where the server has it
@@ -43,7 +43,7 @@ std::vector<Listed> listOf(const std::string& body){
         l.text=j.get("text").string();l.author=j.get("author").string();l.lengthM=j.get("length_m").real();l.published=j.get("published").integer();l.region=unsigned(std::clamp<int64_t>(j.get("region").integer(),0,1000));
         {const auto& t=j.get("team");if(t.isObject()){l.teamMin=unsigned(std::clamp<int64_t>(t.get("min").integer(),1,jobs::TeamMax));l.teamMax=unsigned(std::clamp<int64_t>(t.get("max").integer(),1,jobs::TeamMax));}}
         {const auto& a=j.get("at");if(a.isArray()&&a.items().size()==3){l.at={a.items()[0].real(),a.items()[1].real(),a.items()[2].real()};l.place=std::isfinite(l.at.x)&&std::isfinite(l.at.y)&&std::isfinite(l.at.z)&&std::fabs(l.at.x)<16000&&std::fabs(l.at.z)<16000;}}
-        l.match=j.get("ladder").isArray();
+        l.match=j.get("ladder").isArray();l.trial=key[0]=='t';
         if(l.match&&!j.get("ladder").items().empty()){const auto& r=j.get("ladder").items()[0];const auto wins=r.get("wins").integer();l.best=r.get("name").string()+", "+std::to_string(wins)+(wins==1?" win":" wins");}
         else if(!l.match&&j.get("best").isArray()&&!j.get("best").items().empty()){const auto& r=j.get("best").items()[0];l.best=r.get("name").string()+", "+route::clock(uint64_t(std::max<int64_t>(0,r.get("ms").integer())));}
         out.push_back(l);}
@@ -180,7 +180,7 @@ bool Reports::same(const jobs::Runner* r,uint64_t serial) const {
 Reports::Tick Reports::tick(const jobs::Runner* r,uint64_t serial,const std::vector<std::pair<jobs::TeamEvent,uint64_t>>& own,const std::function<std::string()>& track,uint64_t now,const std::string& score){
     Tick t;
     const auto under=[](jobs::State s){return s==jobs::State::Running||s==jobs::State::Suspended;};
-    if(r&&(!report_||report_->done())&&!same(r,serial)&&serverId(r->job().id)&&under(r->state())){
+    if(r&&(!report_||report_->done())&&!same(r,serial)&&serverId(r->job().id)&&!trialId(r->job().id)&&under(r->state())){
         report_=std::make_unique<Reporter>(*r);serial_=serial;for_=r;ended_=false;told_=false;
         t.notes.push_back("JOB report: run start, convoy "+std::to_string(r->team())+"\n");}
     // The run this report was for is gone (unloaded, another job loaded): abandoned for the server.

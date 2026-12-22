@@ -107,11 +107,13 @@ std::string missing(const jobeditor::Editor& e){
     return s;}
 }
 std::vector<flyedit::Item> mine(const jobeditor::Editor& e){std::vector<flyedit::Item> v;for(auto& k:e.kits())v.push_back({"kit:"+k.id,k.name,flyedit::Hand::Mine,inIt(k,", ")});std::sort(v.begin(),v.end(),[](auto& a,auto& b){return a.name<b.name;});return v;}
-std::vector<Deed> deeds(const jobeditor::Editor& e,const std::vector<std::string>& saved,const std::string& why){
+std::vector<Deed> deeds(const jobeditor::Editor& e,const std::vector<std::string>& saved,const std::string& why,const std::string& tryWhy){
     std::vector<Deed> v;const std::string lacks=missing(e),name=e.draft().name;const bool named=name!="New job";
     auto add=[&](const std::string& id,const std::string& n,const std::string& text,const char* tag,uint16_t icon,uint32_t tint,const char* verb){overlay::Card c;c.name=n;c.text=text;c.tag=tag;c.icon=icon;c.tint=tint;c.verb=verb;v.push_back({id,c});};
     const std::string no=!why.empty()?why:lacks;
     add("do:publish","Publish",!no.empty()?no:std::string("Puts it on this server for everyone to play")+(named?"":". You name it first"),no.empty()?"":"Not yet",Message,no.empty()?Leaf:White,"Publish");
+    const std::string hold=!why.empty()?why:!tryWhy.empty()?tryWhy:lacks;
+    add("do:trial","Try it with others",!hold.empty()?hold:"Everyone here is asked to try it with you. It is not published",hold.empty()?"":"Not yet",Hands,hold.empty()?Mint:White,"Try it");
     add("do:save","Save",lacks.empty()?named?"Keeps \""+name+"\" on this PC":"Keeps it on this PC. You name it first":lacks,lacks.empty()?"":"Not yet",Save,Ice,"Save");
     add("do:copy","Copy as text",lacks.empty()?"A text on the clipboard that others can paste into their Strandbox":lacks,lacks.empty()?"":"Not yet",Copy,Ice,"Copy");
     add("do:new","New job","Starts with nothing, where you look. This one stays saved if it has a name","",Wand,Mint,"New job");

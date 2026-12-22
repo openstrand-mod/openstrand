@@ -698,8 +698,8 @@ after the setup before the reads), `asserts` and `cleanup`. Each assert names a 
 - [x] **SB-TEST-008** A dry run with the porter unhurt (godmode) to check traps without dying.
   Live-proven (value 2, size S) | backing: `godmode` (STATUS.md, In development) | Depends on: SB-TEST-001 | Accept: With
   the option on, blood is full after a catch. | Matrix: needs `porterstate`
-- [ ] **SB-TEST-009** A test run with friends before publishing (a convoy dry run).
-  Not started (value 2, size M) | none | Depends on: SB-TEST-001, SB-MODE-001 | Accept: Two copies run the same draft as
+- [x] **SB-TEST-009** A test run with friends before publishing (a convoy dry run).
+  Live-proven (value 2, size M) | none | Depends on: SB-TEST-001, SB-MODE-001 | Accept: Two copies run the same draft as
   a convoy without publishing it. | Matrix: needs `copy2`
 - [ ] **SB-TEST-010** Every edit is checked as the server checks it; problems are shown at once.
   Built not live (value 3, size S) | jobeditor-test mutant STRANDBOX_NO_CHECK; the live loop saw a valid draft only, a

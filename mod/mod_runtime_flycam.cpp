@@ -290,14 +290,17 @@ bool flycamAllowed(Runtime& r){return r.inWorldNow()&&!(r.cache.local.flags&(ds:
         if(!editor||!flyHand)return;
         if(read)flySaved_=strandboxDrafts();
         const std::string why=!jobWorker?"Only on a server that takes jobs: the main server does":jobPolicy&&jobPolicy->jobs=="nobody"?"This server takes no jobs":"";
-        flyDeeds=mod::creator::deeds(*editor,flySaved_,why);flyHand->share(mod::creator::deedItems(flyDeeds));
+        flyDeeds=mod::creator::deeds(*editor,flySaved_,why,config.jobFinder?std::string():"Only where players can find each other: on the main server");flyHand->share(mod::creator::deedItems(flyDeeds));
     }
     void Runtime::flyDeed(const std::string& id,uint64_t now){
         const std::string what=id.substr(3);note(("STRANDBOX taken: "+what+"\n").c_str());
         auto say=[&](const std::string& t,bool good){flySay=t;flyGood=good;flySaidAt=now;flySayUntil=now+6000;};
         for(auto& d:flyDeeds)if(d.id==id&&!d.card.tag.empty()){say(d.card.text,false);return;}               // not yet: why
-        if((what=="publish"||what=="save")&&editor->draft().name=="New job"){editor->apply("sel none",{},now);flyThen=id;flyWrite(true);flyTyped.clear();return;}   // its name first, then on
+        if((what=="publish"||what=="save"||what=="trial")&&editor->draft().name=="New job"){editor->apply("sel none",{},now);flyThen=id;flyWrite(true);flyTyped.clear();return;}   // its name first, then on
         if(what=="publish"){say("Publishing...",true);strandboxEdit("publish",now);}
+        else if(what=="trial"){
+            auto j=mod::jobs::parse(editor->document());if(!j){say("The job could not be read back",false);return;}
+            say("Asking the server...",true);jobWorker->post({"trial","POST",api::JobTrial,"{\"job\":"+::json::quote(mod::jobs::encodePaste(*j))+"}"});}
         else if(what=="save"){say("Saved: "+editor->draft().name,true);strandboxEdit("save",now);}
         else if(what=="copy"){say("Copied. Paste it to a friend",true);strandboxEdit("copy",now);}
         else{
@@ -309,6 +312,16 @@ bool flycamAllowed(Runtime& r){return r.inWorldNow()&&!(r.cache.local.flags&(ds:
                 else if(flyGood)say("It could not be opened",false);}   // the reason, when one was said
             editor->hide();}
         flyShelf(true);
+    }
+    // The server has the draft: down to its start, where the others are asked as for any job.
+    void Runtime::strandboxTrial(const mod::jobclient::Answer& ans,uint64_t){
+        if(!editor)return;
+        if(ans.status!=200){strandboxSay(ans.status==404?"not here: this server cannot do that yet":"the server said no: "+(ans.status?mod::jobclient::errorOf(ans.body):std::string("no answer")));return;}
+        std::string id;try{id=json::parse(ans.body).get("id").string();}catch(const std::exception&){}
+        if(!mod::jobclient::serverId(id)){strandboxSay("the server's answer cannot be read");return;}
+        note(("STRANDBOX the draft is tried with others as "+id+"\n").c_str());
+        if(!flyEditing)return;
+        editor->dryFrom(std::nullopt);editorTrial=true;editorTrialId=id;flyBack(FlyReturn::Play);
     }
     // The flight is over, whatever ended it.
     void Runtime::flyEnd(){
@@ -483,7 +496,7 @@ bool flycamAllowed(Runtime& r){return r.inWorldNow()&&!(r.cache.local.flags&(ds:
         if(out.leave==mod::flyedit::Leave::Play||out.leave==mod::flyedit::Leave::PlayHere){
             editor->dryFrom(out.leave==mod::flyedit::Leave::PlayHere?std::optional<mod::jobs::Point>(flyAim.at):std::nullopt);
             if(!editor->valid()){flyGood=false;flySay="Not ready to play: "+(editor->errors().empty()?std::string("nothing to do yet"):editor->errors().front());flySaidAt=now;flySayUntil=now+6000;}
-            else flyBack(FlyReturn::Play);}
+            else{editorTrial=false;flyBack(FlyReturn::Play);}}
     }
     void Runtime::flyCamera(const mod::puppet::Transform& t){
         mod::overlay::Camera c;c.at=t.position;for(size_t i=0;i<9;++i)c.rotation[i]=t.rotation[i];
