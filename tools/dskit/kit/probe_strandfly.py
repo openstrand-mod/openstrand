@@ -241,6 +241,6 @@ STEPS = [('start', 'native', 'F6: Strandbox opens and the camera leaves Sam', st
          ('words', 'native', 'a patrol route, a message and a name from the air', words),
          ('match', 'native', 'a capture match in a storm, from the air to its end', match),
          ('boss', 'native', 'a titan placed from the air, met and gone with the job', boss)]
-def config(selected): return dict(puppet_probe=True, jobs=True, strandbox=True, virtual_pad=True, job_actions='boss')
+def config(selected): return dict(puppet_probe=True, jobs=True, strandbox=True, virtual_pad=True, job_actions='boss', job_arena_bosses=True)
 PROBE = Probe('strandfly', __doc__, STEPS, 'ep3-28h', config)
 if __name__ == '__main__': raise SystemExit(PROBE.main())

@@ -1032,16 +1032,17 @@ Config parseConfig(const std::string& s) {
 #endif
     if(c.catchFeed&&(c.provider!="game"||!c.gameThread))throw std::runtime_error("catch_feed requires the game provider and game_thread");
     auto optional=[&](const char* k,const std::string& d){return values.count(k)?text(k):d;};
-    c.job=optional("job","");c.jobMode=optional("job_mode","");c.jobActions=optional("job_actions",c.testMode.on?"boss":"enemies");
+    c.job=optional("job","");c.jobMode=optional("job_mode","");const bool maker=c.testMode.on||(values.count("strandbox")&&boolean("strandbox",false));   // who makes jobs tries all of them: bosses too
+    c.jobActions=optional("job_actions",maker?"boss":"enemies");
     {   // `job`: a paste string (DSJ1-, DSR1-; base32 and dashes) or a file name of jobs\ (a-z, 0-9, _ and -, without .dsjob.json)
         const bool string=c.job.size()>5&&(c.job.compare(0,5,"DSJ1-")==0||c.job.compare(0,5,"DSR1-")==0)&&c.job.size()<=120000&&c.job.find_first_not_of("0123456789ABCDEFGHJKMNPQRSTVWXYZ-",5)==std::string::npos;
         const bool file=!c.job.empty()&&c.job.size()<=48&&c.job.find_first_not_of("abcdefghijklmnopqrstuvwxyz0123456789_-")==std::string::npos;
         if(!c.job.empty()&&!string&&!file)throw std::runtime_error("job must be a job string (DSJ1-...), a route challenge (DSR1-...) or a file name of jobs\\ (a-z, 0-9, _, -)");}
     c.jobSaves=boolean("job_saves",false);c.jobArenaFallback=boolean("job_arena_fallback",false);
     // Titan and whale traps (bosstrap.h): their arena loaded where the porter is and the boss made at the trap's place.
-    // On in test mode, off otherwise until the job wiring has run live (docs/VERIFICATION.md). The arena is loaded ahead
+    // On in test mode and with Strandbox (a titan placed from the air came live, sb2 2026-12-22), off otherwise. The arena is loaded ahead
     // when the porter comes within job_arena_preload_metres (flat) of such a trap's place (0: only when it fires).
-    c.jobArenaBosses=boolean("job_arena_bosses",c.testMode.on);
+    c.jobArenaBosses=boolean("job_arena_bosses",c.testMode.on||(maker&&c.jobs));
     if(values.count("job_arena_preload_metres")){auto n=number("job_arena_preload_metres");if(n>5000)throw std::runtime_error("job_arena_preload_metres must be 0..5000");c.jobArenaPreloadMetres=unsigned(n);}
     if(c.jobArenaBosses&&!c.jobs&&values.count("job_arena_bosses"))throw std::runtime_error("job_arena_bosses requires jobs");
     if(c.jobs&&(c.provider!="game"||!c.gameThread))throw std::runtime_error("jobs requires the game provider and game_thread");
