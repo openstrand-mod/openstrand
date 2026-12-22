@@ -90,6 +90,8 @@ of the two-player link and "group play" for players on one server.
   A fight with several phases has not been run: no test save starts near Order 65.
 - Higgs with hits matched to their arrival: four runs of four passed (owner's and visitor's hits, his defeat in both games). In two of them
   the first hit on the visitor's copy was missed ("Higgs consumed hit without applier") and its one retry landed.
+- Cliff (292), one run: passed, defeat in both games. On the owner's side some relayed hits missed his damage applier twice
+  ("game gate or delay unknown"), so they were lost. The reason is not known.
 - Order 16, three copies, from the save after Order 15: the arrival scene was followed and skipped by all, and one catcher was shared. Each
   500-point lab hit by any player took 7.14 % in all three games. The order succeeded in all three and was saved. At a rest of life
   below 0.05 % visitors' hits did nothing until the owner hit. The owner's game now ends such a catcher after two seconds: tested

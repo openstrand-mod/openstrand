@@ -22,7 +22,7 @@ entry says so, on two game copies on one PC.
 - **A Higgs fight with several phases carries on in a visitor's game:** his phase follows the owner's, and the last hit ends him for
   everyone. Not yet seen live; the one-phase replay fight is.
 - **A visitor's hit on Higgs is no longer lost.** His game sometimes threw a hit away; it is noticed and sent once more. Seen live: four replay
-  fights of four, the retry needed in two. Cliff has the same code, not yet seen live.
+  fights of four, the retry needed in two.
 - **Visitors can finish a catcher that has almost no life left.** Only the player whose game ran the fight could. Not yet seen live.
 - **Another player's truck is steered by what its driver did at that moment,** not by newer input on an older position. On a slow link it
   was up to a metre further off.
@@ -33,6 +33,7 @@ entry says so, on two game copies on one PC.
 - No longer listed: "MULEs do not always carry stolen cargo all the way home". With lost cargo as bait a MULE took it by itself and it reached
   the post in three runs of three. The earlier tests used materials, which a camp's radar does not count.
 - Another player's truck can still jump by some metres on your screen when its driver sets off. None was seen while riding in it.
+- Some of a visitor's hits on Cliff are still lost, also after one retry. He can be beaten together (seen live once).
 - The titan's own tar wave and his tentacle grabs are each player's own.
 - A player's own Sam was once found without suit, boots and backpack. The cause is unknown; the log now records when it happens
   (`OWNWEAR`).
