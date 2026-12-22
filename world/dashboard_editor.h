@@ -72,8 +72,8 @@ function objective(v,w){
  if(has(v,'story')){only(v,w,['story']);if(v.story!==true)bad(w+'.story must be true');return {kind:'story'};}
  if(has(v,'hold')){only(v,w,['hold']);const d=v.hold;only(d,w+'.hold',['area','players','seconds']);if(!has(d,'area')||!has(d,'seconds'))bad(w+'.hold needs area and seconds');
   const area=ident(d.area,w+'.hold.area'),players=wholeKey(d,'players',w+'.hold',1,L.TeamMax,1);return {kind:'hold',area,players,seconds:whole(d.seconds,w+'.hold.seconds',1,L.SecondsMax)};}
- if(has(v,'points')){only(v,w,['points']);const d=v.points;only(d,w+'.points',['to','seconds']);if(!has(d,'to'))bad(w+'.points needs to');
-  const to=whole(d.to,w+'.points.to',10,10000);return {kind:'points',to,seconds:wholeKey(d,'seconds',w+'.points',0,L.SecondsMax,0)};}
+ if(has(v,'points')){only(v,w,['points']);const d=v.points;only(d,w+'.points',['to','seconds','teams']);if(!has(d,'to'))bad(w+'.points needs to');
+  const to=whole(d.to,w+'.points.to',10,10000),teams=wholeKey(d,'teams',w+'.points',0,4,0);if(teams===1)bad(w+'.points.teams must be 0 or 2 to 4');return {kind:'points',to,teams,seconds:wholeKey(d,'seconds',w+'.points',0,L.SecondsMax,0)};}
  bad(w+': unknown objective "'+k+'"');}
 function when(v,w){
  if(!isObj(v)||Object.keys(v).length===0)bad(w+' must be a condition');const n=Object.keys(v).length;
@@ -299,7 +299,7 @@ function objectiveJson(o){
  case 'defeat':return '{"defeat":'+q(o.trigger)+'}';
  case 'survive':return '{"survive":{"seconds":'+o.seconds+',"in":'+(o.area?q(o.area):'null')+'}}';
  case 'hold':return '{"hold":{"area":'+q(o.area)+',"players":'+o.players+',"seconds":'+o.seconds+'}}';
- case 'points':return '{"points":{"to":'+o.to+',"seconds":'+o.seconds+'}}';
+ case 'points':return '{"points":{"to":'+o.to+',"seconds":'+o.seconds+',"teams":'+o.teams+'}}';
  case 'story':return '{"story":true}';}
  return '{}';}
 function whenJson(w){
@@ -719,7 +719,7 @@ const OBJECTIVES={
  deliver:{label:'Deliver cases',make:()=>({cases:1,to:'finish'})},
  defeat:{label:'Defeat a trap',make:j=>({trigger:(j.triggers.find(t=>t.actions.some(a=>a.kind==='boss_trap'||a.kind==='arena'||a.kind==='spawn'))||{id:''}).id})},
  survive:{label:'Survive',make:()=>({seconds:60,area:''})},
- points:{label:'Score points',make:()=>({to:100,seconds:600})},
+ points:{label:'Score points',make:()=>({to:100,seconds:600,teams:0})},
  hold:{label:'Hold an area',make:j=>({area:j.areas.length?j.areas[0].id:'',players:1,seconds:30})}};
 function actionForm(j,t,a,i){
  const spec=ACTIONS[a.kind];

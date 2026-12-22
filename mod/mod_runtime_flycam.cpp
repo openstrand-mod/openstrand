@@ -225,7 +225,7 @@ bool flycamAllowed(Runtime& r){return r.inWorldNow()&&!(r.cache.local.flags&(ds:
         flyResume.reset();flyReturn=FlyReturn::No;flyEditing=true;flyBlood.reset();flyBloodAt=0;
         if(!flyHand){std::vector<mod::flyedit::Item> items{{"checkpoint","Checkpoint","The job"},{"finish","Delivery point","The job"},{"area","Area","The job"},{"message","Message","The job"},{"start","Start of the job","The job"}};
             items.push_back({"capture","Capture zone","Compete"});
-            for(auto& x:std::initializer_list<std::pair<const char*,const char*>>{{"points","Points match"},{"race","Race"},{"hostile","Hostile race"},{"convoy","Play together"}})items.push_back({x.first,x.second,"Compete",true});
+            for(auto& x:std::initializer_list<std::pair<const char*,const char*>>{{"points","Points match"},{"teams","Teams"},{"race","Race"},{"hostile","Hostile race"},{"convoy","Play together"}})items.push_back({x.first,x.second,"Compete",true});
             for(auto& c:mod::skykinds::Kinds)items.push_back({c.name,c.title,"Sky"});
             for(auto& c:mod::cargokinds::Kinds)items.push_back({c.name,c.title,"Cargo"});
             for(auto& c:mod::vehiclekinds::Kinds)items.push_back({c.name,c.title,"Vehicles"});
@@ -378,7 +378,7 @@ bool flycamAllowed(Runtime& r){return r.inWorldNow()&&!(r.cache.local.flags&(ds:
         mod::flyedit::Seen seen;seen.chosen=chosen.size();for(auto& o:things)if(seen.chosen&&o.id==chosen.front()){seen.area=o.kind==mod::scene::Kind::Area||o.kind==mod::scene::Kind::Finish;seen.count=o.kind==mod::scene::Kind::Enemy?o.count:0;}
         seen.words=editor->writing().most==mod::jobs::MessageMax?"message":seen.chosen?"name":"name the job";
         {const auto& d=editor->draft();std::string rules=d.has(mod::jobs::Mode::Hostile)?"Hostile race":d.has(mod::jobs::Mode::Race)?"Race":"Played together";
-         if(const auto* p=mod::jobs::pointsOf(d))rules+="  |  first to "+std::to_string(p->cases)+" points";
+         if(const auto* p=mod::jobs::pointsOf(d))rules+="  |  first to "+std::to_string(p->cases)+" points"+(p->sides?"  |  "+std::to_string(p->sides)+" teams":std::string());
          s->rules=rules;}
         s->title=editor->draft().name;if(flyWriting){s->asks=flyAsks.what+"   (Enter keeps it, Esc leaves it)";s->typed=flyTyped;}
         if(flyReturn!=FlyReturn::No)s->action=flyReturn==FlyReturn::Play?"Going to the start of the job...":"Back to Sam...";

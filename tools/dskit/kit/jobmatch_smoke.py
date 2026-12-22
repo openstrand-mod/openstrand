@@ -83,7 +83,7 @@ def match():
     a, b = points(0, m[0]), points(1, m[1]); report['alone'] = [a, b]
     check('alone_scores', a[0] >= 5 and b[0] == 0); live.pictures('alone')
     goto(1, 42, 2); time.sleep(4)
-    first = live.ds(0, 'cmd', 'puppet.job', 'status'); before = points(0, m[0]); time.sleep(12); after, rival = points(0, m[0]), points(1, m[1])
+    before = points(0, m[0]); time.sleep(12); after, rival = points(0, m[0]), points(1, m[1])
     report['contested'] = [before, after, rival]
     check('contested_stops_both', after[0] - before[0] <= 5 and rival[0] == 0); live.pictures('contested')
     goto(1, 0, 0)
@@ -101,10 +101,11 @@ def fetch(name, m):
     where = crate(name, m)
     if not where: return False
     had = len(re.findall(r'^JOBCARGO \d of 2 there, [12] carried', log(0)[m[0]:], re.M))
-    for dx, dy, h in ((-.9, 0, 0), (.9, 0, 180), (0, -.9, 90), (0, .9, 270)):
+    # The teleport stands him up: E held at once; on the next sides after C twice, for a Sam who sat down again.
+    for k, (dx, dy, h) in enumerate(((-.9, 0, 0), (.9, 0, 180), (0, -.9, 90), (0, .9, 270)) * 2):
         ds(0, 'cmd', 'puppet.ride', 'place', f'{where[0] + dx:g}', f'{where[1] + dy:g}', f'{where[2] + .1:g}', str(h)); time.sleep(3)
-        ds(0, 'pad', 'tap C', 'wait 1500', 'tap C', 'wait 2500', 'tap E 200', 'wait 3000')
-        if until(lambda: len(re.findall(r'^JOBCARGO \d of 2 there, [12] carried', log(0)[m[0]:], re.M)) > had, 8, 1): return True
+        live.pad_done(0, ['key E 1500', 'wait 3500'] if k % 2 == 0 else ['tap C', 'wait 1500', 'tap C', 'wait 3500', 'key E 1000', 'wait 3500'])
+        if until(lambda: len(re.findall(r'^JOBCARGO \d of 2 there, [12] carried', log(0)[m[0]:], re.M)) > had, 4, 1): return True
     return False
 
 

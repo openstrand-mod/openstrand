@@ -807,14 +807,19 @@ std::optional<Result> Editor::sceneEdit(const std::vector<std::string>& w){
         if(k=="convoy"){remember();draft_.modes={M::Coop};return set("played together, as a convoy");}
         if(k=="race"){remember();draft_.modes={M::Race,M::Coop};return set("a race: everyone for himself");}
         if(k=="hostile"){remember();draft_.modes={M::Hostile,M::Race};draft_.pvp=jobs::HostileRules{true,true};return set("a hostile race: runners may shove and drain each other");}
+        if(k=="teams"){
+            if(!managed_)return refuse("this job has its own stages");
+            remember();auto& l=draft_.stages[0].objectives;if(!jobs::pointsOf(draft_)){jobs::Objective o;o.kind=jobs::ObjectiveKind::Points;o.cases=100;o.seconds=600;l={o};}
+            auto& n=l[0].sides;n=!n?2:n<jobs::SidesMax?n+1:0;if(n&&draft_.modes.front()==M::Coop)draft_.modes={M::Race,M::Coop};
+            return set(n?std::to_string(n)+" teams: a zone is held against the others, and a team's points count together":"no teams: everyone for himself");}
         if(k=="points"){
             if(!managed_)return refuse("this job has its own stages");
             bool zones=false;for(auto& a:draft_.areas)zones|=a.capture;
-            const auto* p=jobs::pointsOf(draft_);unsigned to=!p?100:p->cases<250?250:p->cases<500?500:p->cases<1000?1000:0;
+            const auto* p=jobs::pointsOf(draft_);const unsigned sides=p?p->sides:0;unsigned to=!p?100:p->cases<250?250:p->cases<500?500:p->cases<1000?1000:0;
             if(!to&&zones)to=100;
             remember();auto& l=draft_.stages[0].objectives;l.clear();
             if(!to)return set("no points: the job ends when it is done");
-            jobs::Objective o;o.kind=jobs::ObjectiveKind::Points;o.cases=to;o.seconds=600;l.push_back(o);
+            jobs::Objective o;o.kind=jobs::ObjectiveKind::Points;o.cases=to;o.seconds=600;o.sides=sides;l.push_back(o);
             return set("a points match: first to "+std::to_string(to)+", or the most after 10 minutes");}}
     if(v=="put"&&w.size()==5&&w[1]=="patrol"){
         if(n.size()!=3)return refuse("put patrol X Y Z");

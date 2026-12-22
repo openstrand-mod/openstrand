@@ -79,13 +79,15 @@ struct Area { std::string id;bool circle=true;Point at;unsigned radius=10;std::v
 enum class ObjectiveKind : uint8_t { Reach, Follow, Deliver, Defeat, Survive, Hold, Story, Points };
 // Points: the first to `cases` points, or the most when `seconds` are over (0: no end). A capture zone held alone gives a point a
 // second, a checkpoint 10 once, a trap beaten 25, a boss 100. In a convoy the points are everybody's together.
-constexpr unsigned PointsMin=10,PointsLimit=10000,PointsCheckpoint=10,PointsTrap=25,PointsBoss=100;
+constexpr unsigned PointsMin=10,PointsLimit=10000,PointsCheckpoint=10,PointsTrap=25,PointsBoss=100,SidesMax=4;
+inline constexpr const char* SideNames[]={"Blue","Orange","Green","Purple"};   // the sides of a team match (Objective::sides: 0 everyone for himself, 2..4)
 struct Objective {
     ObjectiveKind kind=ObjectiveKind::Reach;
     std::vector<std::string> checkpoints;bool order=true,all=false;   // reach; all: "by": "all"
     unsigned cases=0;std::string to;                                  // deliver: "finish" or a checkpoint id
     std::string trigger;                                              // defeat: the trigger whose boss trap or arena it is
     unsigned seconds=0;std::string area;unsigned players=1;           // survive (area optional), hold
+    unsigned sides=0;   // Points
 };
 struct Stage { std::string id;bool any=false;std::vector<Objective> objectives; };
 struct Zone { Point at;unsigned radius=10; };
@@ -362,7 +364,12 @@ public:
     uint32_t team() const {return team_;}
     // A points match: this player's, the best of the others', everybody's together, and what is left of the time (ms; 0 no end).
     unsigned points() const {return points_;}
-    unsigned pointsRival() const {return field_.pointsBest();}
+    unsigned pointsRival() const;
+    unsigned pointsMine() const;          // his side's in a team match, else his own
+    unsigned sides() const;               // of the points match under way; 0 none
+    unsigned side(uint64_t player) const; // the runners in the order of their ids, dealt out one by one
+    unsigned side() const {return side(self_);}
+    std::pair<unsigned,unsigned> sidePlace() const;   // his side's place, of how many with someone on them
     unsigned pointsTeam() const {return convoy_.pointsAll();}
     uint64_t pointsLeft() const;
     const Team& convoy() const {return convoy_;}

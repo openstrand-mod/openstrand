@@ -113,9 +113,9 @@ Objective objective(const V& v,const std::string& w){
         if(!d.has("area")||!d.has("seconds"))bad(w+".hold needs area and seconds");
         o.area=ident(d.get("area"),w+".hold.area");o.players=whole(d,"players",w+".hold",1,TeamMax,1);o.seconds=whole(d.get("seconds"),w+".hold.seconds",1,SecondsMax);
     }else if(v.has("points")){
-        only(v,w,{"points"});o.kind=ObjectiveKind::Points;const V& d=v.get("points");only(d,w+".points",{"to","seconds"});
+        only(v,w,{"points"});o.kind=ObjectiveKind::Points;const V& d=v.get("points");only(d,w+".points",{"to","seconds","teams"});
         if(!d.has("to"))bad(w+".points needs to");
-        o.cases=whole(d.get("to"),w+".points.to",PointsMin,PointsLimit);o.seconds=whole(d,"seconds",w+".points",0,SecondsMax,0);
+        o.cases=whole(d.get("to"),w+".points.to",PointsMin,PointsLimit);o.sides=whole(d,"teams",w+".points",0,SidesMax,0);if(o.sides==1)bad(w+".points.teams must be 0 or 2 to 4");o.seconds=whole(d,"seconds",w+".points",0,SecondsMax,0);
     }else bad(w+": unknown objective \""+k+"\"");
     return o;
 }
@@ -474,7 +474,7 @@ std::string objectiveJson(const Objective& o){
     case ObjectiveKind::Defeat:return "{\"defeat\":"+quote(o.trigger)+"}";
     case ObjectiveKind::Survive:return "{\"survive\":{\"seconds\":"+u(o.seconds)+",\"in\":"+(o.area.empty()?std::string("null"):quote(o.area))+"}}";
     case ObjectiveKind::Hold:return "{\"hold\":{\"area\":"+quote(o.area)+",\"players\":"+u(o.players)+",\"seconds\":"+u(o.seconds)+"}}";
-    case ObjectiveKind::Points:return "{\"points\":{\"to\":"+u(o.cases)+",\"seconds\":"+u(o.seconds)+"}}";
+    case ObjectiveKind::Points:return "{\"points\":{\"to\":"+u(o.cases)+",\"seconds\":"+u(o.seconds)+",\"teams\":"+u(o.sides)+"}}";
     case ObjectiveKind::Story:return "{\"story\":true}";}
     return "{}";
 }
@@ -1183,7 +1183,7 @@ bool Runner::objectiveDone(unsigned si,unsigned oi) const {
             if(!ok)return false;}
         return true;
     case ObjectiveKind::Points:   // everyone in the match reads the same end from the same points; a track does not show it
-        return !trust_&&((racing(mode_)?std::max(points_,field_.pointsBest()):convoy_.pointsAll())>=o.cases||(o.seconds&&lastMs_>=stageMs_+uint64_t(o.seconds)*1000));
+        return !trust_&&((racing(mode_)&&field_.finished())||(racing(mode_)?std::max(pointsMine(),pointsRival()):convoy_.pointsAll())>=o.cases||(o.seconds&&lastMs_>=stageMs_+uint64_t(o.seconds)*1000));
     case ObjectiveKind::Deliver:return trust_||convoy_.delivered(si,oi)>=o.cases;
     case ObjectiveKind::Defeat:for(unsigned t=0;t<job_.triggers.size();++t)if(job_.triggers[t].id==o.trigger&&beaten_.count(t))return true;return trust_&&false;
     case ObjectiveKind::Hold:return false;   // said by the member whose clock reached it (ObjectiveDone)
@@ -1191,6 +1191,22 @@ bool Runner::objectiveDone(unsigned si,unsigned oi) const {
     default:return false;
     }
 }
+unsigned Runner::sides() const {const auto* p=racing(mode_)?pointsOf(job_,stage_<job_.stages.size()?stage_:0):nullptr;return p?p->sides:0;}
+unsigned Runner::side(uint64_t player) const {
+    const unsigned n=sides();if(!n)return 0;
+    auto all=field_.members();all.insert(self_);unsigned i=0;for(auto id:all){if(id==player)return i%n;++i;}return 0;}
+unsigned Runner::pointsMine() const {
+    if(!sides())return points_;
+    unsigned n=points_;for(auto id:field_.members())if(side(id)==side())n+=field_.points(id);return n;}
+unsigned Runner::pointsRival() const {
+    const unsigned n=sides();if(!n)return field_.pointsBest();
+    std::array<unsigned,SidesMax> sum{};for(auto id:field_.members())sum[side(id)]+=field_.points(id);
+    unsigned best=0;for(unsigned s=0;s<n;++s)if(s!=side())best=std::max(best,sum[s]);return best;}
+std::pair<unsigned,unsigned> Runner::sidePlace() const {
+    const unsigned n=sides();if(!n)return {0,0};
+    std::array<unsigned,SidesMax> sum{};std::set<unsigned> there{side()};for(auto id:field_.members()){sum[side(id)]+=field_.points(id);there.insert(side(id));}
+    unsigned place=1;for(auto s:there)if(s!=side()&&sum[s]>pointsMine())++place;return {place,unsigned(there.size())};}
+namespace { std::string minutes(uint64_t ms){const auto s=ms/1000;char b[24];std::snprintf(b,sizeof b,"%u:%02u",unsigned(s/60),unsigned(s%60));return b;} }
 uint64_t Runner::pointsLeft() const {
     const auto* p=pointsOf(job_,stage_);if(!p||!p->seconds)return 0;const uint64_t end=stageMs_+uint64_t(p->seconds)*1000;return lastMs_<end?end-lastMs_:0;}
 // What this player has scored since the last sample. In a convoy each thing is scored by one of them: a zone by the first of those
@@ -1201,7 +1217,8 @@ void Runner::scorePoints(const Sample& s,Out& out){
     const bool up=s.inWorld&&s.vitals!=Vitals::Dead&&s.vitals!=Vitals::Down&&s.vitals!=Vitals::Caught;
     contested_=holding_=false;const unsigned before=points_;
     for(unsigned a=0;a<job_.areas.size();++a){if(!job_.areas[a].capture||!up||!inArea(a,s.at))continue;
-        if(racing(mode_)){if(field_.inside(a)){contested_=true;continue;}}
+        if(racing(mode_)){bool foe=false,mate=false;for(auto id:field_.insideWho(a)){if(!sides()||side(id)!=side())foe=true;else mate|=id<self_;}   // a side scores once however many hold it
+            if(foe){contested_=true;continue;}if(mate){holding_=true;continue;}}
         else{const auto who=convoy_.insideWho(a);if(!who.empty()&&*who.begin()!=self_){holding_=true;continue;}}
         holding_=true;heldMs_+=dt;}
     while(heldMs_>=1000){heldMs_-=1000;++points_;}
@@ -1214,7 +1231,8 @@ void Runner::scorePoints(const Sample& s,Out& out){
         bool boss=false;for(auto& a:job_.triggers[t].actions)boss|=a.kind==ActionKind::BossTrap||a.kind==ActionKind::Arena||(a.kind==ActionKind::Spawn&&spawnBoss(a));
         const unsigned n=boss?PointsBoss:PointsTrap;points_+=n;out.notes.push_back({std::string(boss?"Boss":"Enemies")+" beaten: +"+std::to_string(n)+" points.",false});}
     points_=std::min(points_,65535u);
-    if(points_!=pointsSent_&&(points_>before+1||s.ms>=pointsSentAt_+1000)){pointsSent_=points_;pointsSentAt_=s.ms;send(EventKind::Points,uint16_t(points_),out);}
+    const auto* goal=pointsOf(job_,stage_);   // the last one always goes out: it ends the match for the others too (live jm1: it did not)
+    if(points_!=pointsSent_&&(points_>before+1||s.ms>=pointsSentAt_+1000||(racing(mode_)?pointsMine():convoy_.pointsAll())+points_-pointsSent_>=goal->cases||(goal->seconds&&!pointsLeft()))){pointsSent_=points_;pointsSentAt_=s.ms;send(EventKind::Points,uint16_t(points_),out);}
 }
 void Runner::objectives(const Sample& s,Out& out){
     if(stage_>=job_.stages.size())return;
@@ -1480,16 +1498,16 @@ std::string Runner::objectiveLine(const Point& here) const {
     if(job_.start.anywhere&&(state_==State::Loaded||state_==State::Ready))return "Start it when ready (the countdown)";
     if(job_.start.anywhere&&state_==State::Held)return "Starting together...";
     if(story_&&state_==State::Running&&!storyDone_&&stage_==0)return "Complete "+story_->name;
-    if(const auto* p=!t&&state_==State::Running?pointsOf(job_,stage_):nullptr)return std::to_string(racing(mode_)?points_:convoy_.pointsAll())+" of "+std::to_string(p->cases)+" points";
+    if(const auto* p=!t&&state_==State::Running?pointsOf(job_,stage_):nullptr)return std::to_string(racing(mode_)?pointsMine():convoy_.pointsAll())+" of "+std::to_string(p->cases)+" points";
     if(!t)return state_==State::Running?std::string("Stage "+std::to_string(stage_+1)):std::string();
     const double d=route::ground(here,t->second);
     if(state_==State::Loaded)return "Go to the start: "+metres(d);
     if(state_==State::Ready)return "At the start";
     if(state_==State::Held)return "Starting together...";
     if(const auto* p=pointsOf(job_,stage_)){const bool race=racing(mode_);
-        std::string l=std::to_string(race?points_:convoy_.pointsAll())+" of "+std::to_string(p->cases)+" points";
-        if(race&&field_.pointsBest())l+=" (best rival "+std::to_string(field_.pointsBest())+")";
-        if(p->seconds)l+=", "+route::clock(pointsLeft()/1000*1000)+" left";
+        std::string l=(sides()?std::string("You are ")+SideNames[side()]+": ":std::string())+std::to_string(race?pointsMine():convoy_.pointsAll())+" of "+std::to_string(p->cases)+" points";
+        if(race&&pointsRival())l+=std::string(sides()?" (their best ":" (best rival ")+std::to_string(pointsRival())+")";
+        if(p->seconds)l+=", "+minutes(pointsLeft())+" left";
         return l+(contested_?" - contested!":holding_?" - holding":" - "+t->first+": "+metres(d));}
     if(cargo_&&t->first=="Cargo"){const auto n=std::count_if(cargo_->begin(),cargo_->end(),[](auto& x){return x.carried;});
         return "Pick up the cargo"+(cargo_->size()>1?" ("+std::to_string(n)+" of "+std::to_string(cargo_->size())+" with you)":std::string())+": "+metres(d);}

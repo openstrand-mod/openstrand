@@ -1471,10 +1471,26 @@ void pointsMatch(){
         xb=100;step(20);CHECK(b.points()==(m==Mode::Race?10u:10u));                      // the checkpoint, once
         step(20);CHECK(b.points()==10);
         step(300);CHECK(a.state()==State::Finished&&b.state()==State::Finished);
-        if(m==Mode::Race)CHECK(a.points()>=30&&b.points()==10);else CHECK(b.pointsTeam()>=30&&b.pointsTeam()<=32);}
+        if(m==Mode::Race)CHECK(a.points()>=30&&b.points()==10&&b.pointsRival()>=30);else CHECK(b.pointsTeam()>=30&&b.pointsTeam()<=32);}
     {Runner r(*j,1,Mode::Race);Out o;uint64_t ms=1000;for(int i=0;i<1400;++i){Sample s;s.ms=ms+=100;s.at={i<20?0.0:30.0*0+20,10,0};s.vitals=Vitals::Ok;s.flagsKnown=true;r.feed(s,o);}CHECK(r.state()==State::Finished&&r.points()==0);}   // the time over
 }
+// Two sides of two: a side scores once however many hold the zone, the other side stops it, and its points count together.
+void teamMatch(){
+    std::string why;const auto j=parse(R"({"format":4,"name":"Sides","start":{"at":[0,10,0],"countdown":false},"modes":["race"],"areas":[{"id":"z1","circle":{"at":[20,10,0],"radius":5},"capture":true}],"stages":[{"id":"s1","objectives":[{"points":{"to":20,"teams":2}}]}]})",&why);
+    CHECK(j&&pointsOf(*j)->sides==2);if(!j){std::puts(why.c_str());return;}
+    std::vector<Runner> r;for(uint64_t id:{1,2,3,4})r.emplace_back(*j,id,Mode::Race);for(auto& x:r)x.hold(500,77);
+    uint64_t ms=1000;double at[4]={0,0,0,0},to[4]={0,0,0,0};
+    auto step=[&](int n){for(int i=0;i<n;++i){ms+=100;std::vector<Out> o(4);for(int k=0;k<4;++k){at[k]+=std::clamp(to[k]-at[k],-0.6,0.6);Sample s;s.ms=ms;s.vitals=Vitals::Ok;s.flagsKnown=true;s.at={at[k],10,0};r[size_t(k)].feed(s,o[size_t(k)]);}
+        for(int k=0;k<4;++k)for(auto& e:o[size_t(k)].send)for(int m=0;m<4;++m)if(m!=k)r[size_t(m)].remote(e,o[size_t(m)]);}};
+    step(20);CHECK(r[0].side()==0&&r[1].side()==1&&r[2].side()==0&&r[3].side()==1);
+    to[0]=to[2]=20;step(40);const unsigned was=r[0].pointsMine();step(50);
+    CHECK(r[0].pointsMine()>=was+4&&r[0].pointsMine()<=was+6&&r[2].pointsMine()+1>=r[0].pointsMine()&&r[1].pointsRival()+1>=r[0].pointsMine()&&r[1].pointsMine()==0);
+    to[1]=20;step(40);const unsigned stop=r[0].pointsMine();step(40);CHECK(r[0].pointsMine()<=stop+1&&r[3].pointsMine()==0&&r[1].objectiveLine({20,10,0}).find("You are Orange")==0);
+    to[1]=0;step(260);for(auto& x:r)CHECK(x.state()==State::Finished);
+    CHECK(r[2].sidePlace()==std::make_pair(1u,2u)&&r[3].sidePlace()==std::make_pair(2u,2u));
+}
 int main(){
+    teamMatch();
     pointsMatch();
     ownCargoRuns();
     format();paste();imported();solo();triggerShapes();arena();team();convoy();replay();actions();traps();objects();spawnTraps();trapOptions();clearedTraps();coopTraps();convoyTraps();arenaTraps();server();liveDigest();caption();liveReplay();freeReplay();storyFormat();storyBoss();storyOrder();board();lastRun();hostileMode();

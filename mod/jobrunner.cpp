@@ -474,7 +474,7 @@ std::string Glue::telop(const jobs::Point& here,uint64_t) const {
         for(auto& x:j.restrictions)if(x.rule==jobs::Rule::TimeLimit)a+=" (limit "+seconds(uint64_t(x.seconds)*1000)+")";
         if(r.penalty())a+=" +"+seconds(r.penalty());}
     std::string b;
-    if(st==jobs::State::Finished&&jobs::pointsOf(j)){const auto [p,n]=place();b=(n>1?(p==1?std::string("You win"):"Place "+std::to_string(p)+" of "+std::to_string(n)):std::string("Finished"))+": "+std::to_string(jobs::racing(r.mode())?r.points():r.pointsTeam())+" points"+(verdict_.empty()?std::string():" ("+verdict_+")");}
+    if(st==jobs::State::Finished&&jobs::pointsOf(j)){const auto [p,n]=place();b=(n>1?(p==1?std::string(r.sides()?"Your side wins":"You win"):"Place "+std::to_string(p)+" of "+std::to_string(n)):std::string("Finished"))+": "+std::to_string(jobs::racing(r.mode())?r.pointsMine():r.pointsTeam())+" points"+(verdict_.empty()?std::string():" ("+verdict_+")");}
     else if(st==jobs::State::Finished)b="Finished"+(verdict_.empty()?std::string():": "+verdict_);
     else if(st==jobs::State::Failed)b="Failed: "+r.reason()+(verdict_.empty()?std::string():" ("+verdict_+")");
     else b=r.objectiveLine(here);
@@ -544,6 +544,7 @@ void Glue::standing(uint64_t source,jobs::EventKind k,uint16_t seq,uint16_t arg,
     else if(k==jobs::EventKind::Failed&&!r.finished)r.out=true;}
 std::pair<unsigned,unsigned> Glue::place() const {
     if(!runner_||!jobs::racing(runner_->mode())||!runner_->team()||standings_.empty())return {0,0};
+    if(runner_->sides())return runner_->sidePlace();
     return {hostile::place(mine_,standings_),hostile::field(standings_)};}
 hostile::Facts Glue::hostileFacts() const {
     hostile::Facts f;f.optedIn=hostileOk_;f.damage=hostileLevel_;f.hitCap=hostileHitCap_;f.budget=hostileBudget_;f.roundBlood=hostileRoundBlood_;
@@ -557,7 +558,7 @@ hostile::Facts Glue::hostileFacts() const {
 std::set<uint64_t> Glue::rivalIds() const {
     std::set<uint64_t> r;
     if(!runner_||runner_->mode()!=jobs::Mode::Hostile)return r;
-    for(auto& [id,st]:standings_)if(!st.out&&!st.finished)r.insert(id);
+    for(auto& [id,st]:standings_)if(!st.out&&!st.finished&&!(runner_&&runner_->sides()&&runner_->side(id)==runner_->side()))r.insert(id);   // his own side is no rival
     return r;}
 std::string Glue::shove(const jobs::Point& here,const std::vector<hostile::Rival>& rivals,uint64_t now,bool battery){
     if(!runner_)return "no job loaded";
