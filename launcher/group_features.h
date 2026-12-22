@@ -109,6 +109,10 @@ std::string characterConfig(const Session&);
 std::string routeKeyConfig(const Session&);
 // job_board_key and hostile_key, written only when the config built so far (`soFar`) has what they need: the job board key
 // needs jobs, the hostile key needs hostile mode.
+// The rule open_play (Session::openPlay): jobs, the job finder on F11, and the Strandbox where everyone may publish; only the keys not written
+// yet. Hostile matches can be chosen there: shoves only, on U unless the player set a key of their own.
+constexpr unsigned PlayKey=0x7a,OpenShoveKey=0x55;
+std::string openPlayConfig(const Session&,const std::string& soFar);
 std::string keyChoicesConfig(const Session&,const std::string& soFar);
 // The chosen Strandbox key as a config key (",\"strandbox_key\":117"; 0 is F7 only); the caller writes it beside strandbox.
 std::string strandboxKeyConfig(const Session&);

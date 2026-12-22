@@ -109,6 +109,7 @@ openstrand-server policy --data world.json [--preset friends|solo|public] [--set
 | `job_saves` | `on`, `off` | `off` | `off` | `off` |
 | `job_fallback` | `on`, `off` | `off` | `off` | `off` |
 | `job_board` | `on`, `off` | `on` | `on` | `on` |
+| `open_play` | `off`, `on` | `off` | `off` | `off` |
 | `hostile` | `off`, `on` | `off` | `off` | `off` |
 | `friendly_fire` | `off`, `on` | `off` | `off` | `off` |
 | `hostile_damage` | `stamina`, `full` | `stamina` | `stamina` | `stamina` |

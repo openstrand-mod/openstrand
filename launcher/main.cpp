@@ -135,7 +135,7 @@ enum {GroupPullFree=400,GroupCarry,GroupLoad,GestureBox,GroupRoster,GroupScan,Gr
 const std::pair<int,const char*> ExtraControls[]={{GroupPullFree,"group_pull_free"},{GroupCarry,"group_carry"},{GroupLoad,"group_load"},{GestureBox,"gestures"},{GroupRoster,"group_roster"},{GroupScan,"group_scan"},{GroupMarkers,"group_markers"},
       {GroupSignals,"group_signals"},{GroupShout,"group_shout"},{GroupRescue,"group_rescue"},{LostCargoNotices,"lost_cargo_notices"},{GroupMaterials,"group_materials"},{GroupSigns,"group_signs"},{StoryPanel,"story_panel"},{CaseMarkers,"case_markers"},{StatusScreen,"status_screen"},{KeepOwnLook,"keep_own_look"},{RiderPose,"rider_pose"},{VehiclePush,"vehicle_push"},{ParkedVehicles,"parked_vehicles"},{GroupVoidouts,"group_voidouts"},{GroupFootpaths,"group_footpaths"},{GroupWear,"group_wear"},
       {GroupZiplines,"group_ziplines"},{GroupBoard,"group_board"},{GroupReplays,"group_replays"}};
-enum {Band=800,HelpLine,ScrollBar,HelpBack,HSaves=810,HTests,HMake,HRun,HRuns,HJobs,HJobImport,HGame,HGroup,HVoice,HLinks,HAbout,HUpdates,HHelp,HStory,HTogether,HOthers,HCutscenes,HMine,HInvite,StepBack=2000,StepTitle,NameFx,HostStyle,HostStyleChange,HostPort,HostShareLine,SubGame,SubGroup,SubChallenges,SubJobs,SubAbout};
+enum {Band=800,HelpLine,ScrollBar,HelpBack,HSaves=810,HTests,HMake,HRun,HRuns,HJobs,HJobImport,HGame,HGroup,HVoice,HLinks,HAbout,HUpdates,HHelp,HStory,HTogether,HOthers,HCutscenes,HMine,HInvite,StepBack=2000,StepTitle,NameFx,HostStyle,HostStyleChange,HostPort,HostShareLine,MainWhat,MainNowLine,PubOther,SubGame,SubGroup,SubChallenges,SubJobs,SubAbout};
 const std::pair<int,int> SubPages[]={{SubGame,PageSettings},{SubGroup,PageGroup},{SubAbout,PageAbout},{SubChallenges,PageChallenges},{SubJobs,PageJobs}};
 constexpr int SubRow=58;   // the height of the row of tiles above the pages of one tab
 int scrollY[Pages]={},contentBottom=0,viewportH=0,contentTop=0,logicalW=0,logicalH=0,maxScroll=0;
@@ -586,7 +586,7 @@ bool choicesScreen(const strand::Policy& rules,const std::string& mine,strand::C
 }
 // Before a joiner's game connects: the server's rules and his choices for it (remembered per server, sent to it).
 // false: he cancelled, nothing is started. An older server without rules to show is said so and joined.
-bool agreeToServer(Session& s,strand::Policy* rulesOut=nullptr){
+bool agreeToServer(Session& s,strand::Policy* rulesOut=nullptr,bool mainServer=false){
     auto t=targetOf(s);
     auto send=strand::transport(t);strand::Policy rules;auto fetched=strand::fetchPolicy(t,send,rules);
     if(fetched==strand::Fetch::Old){
@@ -601,7 +601,8 @@ bool agreeToServer(Session& s,strand::Policy* rulesOut=nullptr){
     std::string mine=strand::fetchMe(t,send,me,why)?me.text():why;
     if(me.known&&!me.offerBuilds.empty())chosen.offerBuilds=me.offerBuilds;   // what the server has for him, when he chose there before
     if(me.known&&!me.offerOld.empty())chosen.offerOld=me.offerOld;
-    if(!choicesScreen(rules,mine,chosen,L"Join with these choices"))return false;
+    // On the main server the rules and the two choices are shown the first time; they stay under My strand on this server.
+    if(!(mainServer&&me.known&&!me.offerBuilds.empty())&&!choicesScreen(rules,mine,chosen,L"Join with these choices"))return false;
     auto j=strand::join(t,send,readIniForChange(),chosen);atomicWrite(settingsFile,j.ini);
     if(!j.start)throw std::runtime_error(j.message);
     strand::usePolicy(s,j.policy);              // test mode, when the rules he has just seen say so
@@ -1456,9 +1457,9 @@ void startGroup(){
     playStatus=options.prepareOnly?std::string("Configuration prepared; no game started."):hostSet.story==pf::Story::Shared?"Group server started on this PC; "+std::string(startedWords())+". Friends join with the invite at any time and start from your save the first time.":"Group server started on this PC; "+std::string(startedWords())+" using separate co-op saves. Friends can join with the invite at any time.";
     if(!options.prepareOnly)playStatus+=styleNote;
 }
-void joinSession(Session s){
+void joinSession(Session s,bool mainServer=false){
     saveNote.clear();requireStart();
-    strand::Policy rules;if(!agreeToServer(s,&rules)){playStatus="Not joined: you cancelled before the game started.";return;}
+    strand::Policy rules;if(!agreeToServer(s,&rules,mainServer)){playStatus="Not joined: you cancelled before the game started.";return;}
     if(!rules.server.empty()){std::string said;if(!joinStory(s,rules,said)){playStatus=said.empty()?"Not joined: the game is not started.":said;render();return;}if(!said.empty())saveNote+=(saveNote.empty()?"":" ")+said;}
     requireStart();
     strandSession=s;haveStrand=true;
@@ -1551,13 +1552,28 @@ void publicTick(){
     showPublic();render();padRestoreFocus();
 }
 const pl::Server* publicSelected(){int i=int(SendMessageW(child(PubRows),LB_GETCURSEL,0,0));return i>=0&&size_t(i)<publicServers.size()?&publicServers[size_t(i)]:nullptr;}
+// The main server (publiclist.h mainServer): looked at in the background when the first screen or its step is shown, at most twice a minute.
+update::Job mainJob;pl::MainNow mainNow,mainGot;bool mainSeen=false,otherServers=false;DWORD mainAt=0;std::string openJobId;
+void lookAtMain(){
+    if(mainJob.busy()||options.prepareOnly||(mainAt&&GetTickCount()-mainAt<30000))return;
+    mainAt=GetTickCount();if(!mainAt)mainAt=1;
+    mainJob.start([]{mainGot=pl::lookAtMain([]{return int64_t(GetTickCount64());});});
+}
+void mainTick(){
+    if(selectedTab==PagePlay&&(atHome||choice==3)&&IsWindowVisible(window))lookAtMain();
+    if(!mainJob.finished())return;
+    mainJob.collect();mainNow=mainGot;mainSeen=true;if(selectedTab==PagePlay&&!popup)render();
+}
 void joinPublic(){
+    if(!otherServers){
+        if(!mainSeen||!mainNow.why.empty())throw std::runtime_error(mainSeen?mainNow.why:"Looking at the main server. Try again in a moment.");
+        auto mine=chosenSession();mine.openJob=openJobId;joinSession(pl::join(mainNow.server,mine),true);openJobId.clear();return;}
     auto server=publicSelected();
     if(!server)throw std::runtime_error("Choose a server from the list first. Refresh the list if it is empty.");
     joinSession(pl::join(*server,chosenSession()));
 }
 std::wstring primaryLabel(){
-    if(choice==3)return L"Join selected server";
+    if(choice==3)return otherServers?L"Join selected server":L"Play online";
     if(choice==0)return wtext(pf::primaryLabel(hostSet.story));
     if(choice==1)return L"Join";
     return L"Play solo";
@@ -1810,7 +1826,7 @@ void switchTab(int next){selectedTab=next;if(next==PagePlay)crashCheck();TabCtrl
 // position had to be corrected (the page got shorter).
 constexpr int X0=24;   // left edge of the content (the page margin)
 // Play asks one thing at a time: first what to do (cards), then only what that choice needs, with a way back.
-const wchar_t* ModeTitles[]={L"Host a game",L"Join a friend",L"Play solo",L"Public servers"};
+const wchar_t* ModeTitles[]={L"Host a game",L"Join a friend",L"Play solo",L"Play online"};
 void goHome(){atHome=true;scrollY[PagePlay]=0;}
 void goStep(int mode){choice=mode;atHome=false;scrollY[PagePlay]=0;}
 void layoutPlay(int W){
@@ -1828,13 +1844,16 @@ void layoutPlay(int W){
     set(StepTitle,atHome?L"What do you want to do?":ModeTitles[std::clamp(choice,0,3)]);at(StepTitle,X0,y,W,32);y+=32+12;
     int listTop=0;
     if(atHome){
-        const int gap=14,w=(W-2*gap)/3,h=186;
+        const int gap=14,w=(W-gap)/2,h=126;
         const struct {int id;wchar_t icon;const wchar_t* sub;} cards[]={
             {Host,0xE716,L"Play your story with friends. You get an invite to send them."},
             {Join,0xE8FA,L"Your friend sent you an invite? Paste it and play."},
+            {PubChoice,0xE774,L"Matches and deliveries with everyone on the main server. No invite needed."},
             {Solo,0xE77B,L"Your co-op story on your own. You can host it later."}};
-        for(int i=0;i<3;++i){ui::card(child(cards[i].id),cards[i].icon,cards[i].sub,played&&choice==i?L"Last time":L"");at(cards[i].id,X0+i*(w+gap),y,w,h);}
-        y+=h+gap;ui::card(child(PubChoice),0xE774,L"Find people to play with on a list of servers.",played&&choice==3?L"Last time":L"");at(PubChoice,X0,y,W,78);y+=78+26;
+        for(int i=0;i<4;++i){const int mode=cards[i].id==PubChoice?3:cards[i].id-Host;
+            std::wstring tag=played&&choice==mode?L"Last time":L"";if(mode==3&&mainSeen&&mainNow.why.empty()&&mainNow.online>0)tag=wtext(std::to_string(mainNow.online)+" playing now");
+            ui::card(child(cards[i].id),cards[i].icon,cards[i].sub,tag);at(cards[i].id,X0+(i%2)*(w+gap),y+(i/2)*(h+gap),w,h);}
+        y+=2*(h+gap)+12;
         at(252,X0,y+7,110,th::sizes.labelRow);at(Name,X0+116,y,std::min(360,W-116),th::sizes.field);y+=th::sizes.field+6;
         set(NameFx,L"The name your friends see over your character.");at(NameFx,X0+118,y,W-118,20);y+=20+14;
     }
@@ -1859,23 +1878,29 @@ void layoutPlay(int W){
         line(201,8);at(Paste,X0,y,W,th::sizes.field+6);y+=th::sizes.field+16;
         if(text(child(Paste)).empty())set(202,L"No invite yet? Your friend gets one when they choose Host a game.");
         line(202,10);}
-    if(pub){
+    if(pub){   // the main server first; other servers' lists only when asked for
+        set(MainWhat,wtext(openJobId.empty()?"Your own story and your own save, in a world you share with everyone here. In the game, press F11 to find something to play: matches, deliveries and fights that other players made."
+            :"You opened a link to a job. Your game starts on the main server, and the job is waiting for you there."));line(MainWhat,10);
+        set(MainNowLine,wtext(mainJob.busy()&&!mainSeen?std::string("Looking at the main server..."):mainSeen?pl::mainLine(mainNow):std::string()));
+        ui::tone(child(MainNowLine),mainSeen&&!mainNow.why.empty()?th::Tone::Warn:th::Tone::Good);line(MainNowLine,12);
+        SendMessageW(child(PubOther),BM_SETCHECK,otherServers?BST_CHECKED:BST_UNCHECKED,0);int oh=optionH(PubOther,W);at(PubOther,X0,y,W,oh);y+=oh+10;}
+    if(pub&&otherServers){
         line(PubLabel,4);at(PubAddr,X0,y,W-120,th::sizes.field);at(PubRefresh,X0+W-110,y,110,th::sizes.field);y+=th::sizes.field+8;
         line(PubNote,8);
         at(PubRegionLabel,X0,y+7,70,th::sizes.labelRow);at(PubRegion,X0+74,y,230,th::sizes.field);at(PubQuick,X0+316,y,W-316,th::sizes.field);y+=th::sizes.field+12;listTop=y;}
     // The foot: voice, this server's things, what is going on, and the one main button.
     std::string said=!linkLine.empty()?playStatus+"\n\n"+linkLine:playStatus;
-    if(pub){auto p=publicSelected();if(p&&!pl::cannotJoin(*p).empty())said=pl::cannotJoin(*p);}
+    if(pub&&otherServers){auto p=publicSelected();if(p&&!pl::cannotJoin(*p).empty())said=pl::cannotJoin(*p);}
     set(Status,wtext(said));ui::tone(child(Status),th::toneOfStatus(said));ui::tone(child(PubNote),th::toneOfStatus(utf8(text(child(PubNote)))));
     const int statusH=wrapH(Status,W),footH=(statusH?statusH+12:0)+(atHome?0:th::sizes.primaryButton+4)+(voiceShown?th::sizes.button+10:0)+(strandShown?th::sizes.button+10:0);
-    if(pub){const int lh=std::max(150,viewportH-footH-22-listTop);at(PubRows,X0,listTop,W,lh);y=listTop+lh+10;}else y+=8;
+    if(pub&&otherServers){const int lh=std::max(150,viewportH-footH-22-listTop);at(PubRows,X0,listTop,W,lh);y=listTop+lh+10;}else y+=8;
     if(voiceShown){set(204,wtext(voiceWorker.statusText()));set(VoiceMute,voiceMuted?L"Unmute":L"Mute");set(VoiceDeafen,voiceDeafened?L"Undeafen":L"Deafen");
         at(204,X0,y+7,W-290,th::sizes.labelRow);at(VoiceMute,X0+W-280,y,86,th::sizes.button);at(VoiceDeafen,X0+W-188,y,92,th::sizes.button);at(VoiceStop,X0+W-90,y,90,th::sizes.button);y+=th::sizes.button+10;}
     if(strandShown){const int half=(W-12)/2;at(Strand,X0,y,ownerShown?half:W,th::sizes.button);if(ownerShown)at(Owner,X0+half+12,y,half,th::sizes.button);y+=th::sizes.button+10;}
     if(statusH){at(Status,X0,y,W,statusH);y+=statusH+12;}
     if(!atHome){
         set(Primary,primaryLabel());ui::role(child(Primary),ui::Role::Primary);
-        EnableWindow(child(Primary),pub?[&]{auto p=publicSelected();return p&&pl::cannotJoin(*p).empty();}():join?!text(child(Paste)).empty():TRUE);
+        EnableWindow(child(Primary),pub?!otherServers?mainSeen&&mainNow.why.empty():[&]{auto p=publicSelected();return p&&pl::cannotJoin(*p).empty();}():join?!text(child(Paste)).empty():TRUE);
         at(Primary,X0,y,W,th::sizes.primaryButton+4);}
 }
 void layoutSaves(int W){
@@ -2194,6 +2219,7 @@ void primary(){
     else if(choice==2){requireStart();auto s=chosenSession();s.secret=random32();options.game=gameFolder;launchGame(options,s);playStatus=options.prepareOnly?"Configuration prepared; no game started.":std::string(storeName())+" launch requested using separate co-op saves.";}
     else {
         auto paste=utf8(text(child(Paste)));
+        if(auto job=pl::jobLink(paste);!job.empty()){openJobId=job;set(Paste,L"");goStep(3);render();return;}   // a job of the main server
         if(paste.empty())throw std::runtime_error("Paste the group invite your friend sent you first (it starts with DSG-), or their openstrand:// link.");
         cr_result r{};bool group=false;int kind=recognise(paste,r,group);
         if(kind==CR_ERROR){char b[256];throw std::runtime_error(ci_error_text(r.error,r.other,b,sizeof(b)));}
@@ -2401,7 +2427,7 @@ void linkTick(){
 void timer(){
     updateTick();
     linkTick();
-    publicTick();
+    publicTick();mainTick();
     portTick();
     watchGame();shareTick();
     if(voiceWorker.running()&&!gameFolder.empty()){
@@ -2421,7 +2447,7 @@ void preview(const std::string& name){
             switchTab(page);helpTexts[page]=wtext(launcher::optiontext::helpLine(kv.second));render();return;}
         return;}
     if(name=="join"||name=="public"){
-        goStep(name=="join"?1:3);
+        goStep(name=="join"?1:3);otherServers=name=="public";
         if(name=="join")set(Paste,L"DSG-");
         else{for(auto row:{L"Anna's game | 1/8 | 4 ms",L"Tailscale host | 2/4 | 23 ms | different version 0.1.0",L"Invite-only host | full | 4/4 | 6 ms"})SendMessageW(child(PubRows),LB_ADDSTRING,0,reinterpret_cast<LPARAM>(row));
             SendMessageW(child(PubRows),LB_SETCURSEL,0,0);set(PubAddr,L"directory.example.org");set(PubNote,L"Could not reach the directory.");}
@@ -2432,6 +2458,7 @@ void preview(const std::string& name){
         render();return;}
     if(name=="crash"){crashCard.show=true;crashCard.newestMs=1;crashCard.text=cc::decide(cc::Evidence{1796825040000LL,"the game's crash report (error.txt)"},0,1796825040000LL,false,0).text;render();return;}   // the card after a game crash
     if(name=="solo"){goStep(2);render();return;}
+    if(name=="online"||name=="joblink"){goStep(3);if(name=="joblink")openJobId="abcdef012345";render();return;}
     if(name=="challenges"||name=="jobs"||name=="about"||name=="saves"){switchTab(name=="jobs"?PageJobs:name=="about"?PageAbout:name=="saves"?PageSaves:PageChallenges);return;}
     if(name=="settings"){switchTab(PageSettings);return;}
     if(name=="group"){switchTab(PageGroup);return;}
@@ -2573,7 +2600,7 @@ LRESULT CALLBACK procedure(HWND h,UINT msg,WPARAM wp,LPARAM lp){
             if(id==PubRegion&&event==CBN_SELCHANGE){auto i=SendMessageW(child(PubRegion),CB_GETCURSEL,0,0);if(i>=0&&size_t(i)<publicRegions.size())quickRegion=publicRegions[size_t(i)];}
             if(id==Paste&&event==EN_CHANGE){auto s=utf8(text(child(Paste)));cr_result r{};bool group=false;int kind=recognise(s,r,group);char desc[256];
                 pasteGroup=group&&(kind==CR_INVITE||kind==CR_LINK);
-                set(202,pasteGroup?std::wstring(L"That is a group invite. Join starts your game on your friend's server."):kind==CR_ERROR&&r.error==CI_NOT_RECOGNISED?std::wstring(L"That is not a group invite yet. Copy the whole line your friend sent you; it starts with DSG-."):wtext(std::string(cr_describe(&r,desc,sizeof(desc)))+(kind==CR_INVITE||kind==CR_LINK?" This is an invite to the retired two-player connection: ask for a group invite (DSG-).":"")));
+                set(202,!pl::jobLink(s).empty()?std::wstring(L"That is a link to a job on the main server. Join takes you there."):pasteGroup?std::wstring(L"That is a group invite. Join starts your game on your friend's server."):kind==CR_ERROR&&r.error==CI_NOT_RECOGNISED?std::wstring(L"That is not a group invite yet. Copy the whole line your friend sent you; it starts with DSG-."):wtext(std::string(cr_describe(&r,desc,sizeof(desc)))+(kind==CR_INVITE||kind==CR_LINK?" This is an invite to the retired two-player connection: ask for a group invite (DSG-).":"")));
                 if(selectedTab==PagePlay&&!initializing)render();}
             if(event==BN_CLICKED){
                 if(id>=JRefresh&&id<=JClear)jobAction(id);
@@ -2587,7 +2614,8 @@ LRESULT CALLBACK procedure(HWND h,UINT msg,WPARAM wp,LPARAM lp){
                 if(id==CrashSend){EnableWindow(child(CrashSend),FALSE);try{auto file=saveDiagnosticsZip();acknowledgeCrash();
                     MessageBoxW(h,(L"Saved:\n"+file.wstring()+L"\n\nAttach this zip to a bug report. Nothing was uploaded.").c_str(),L"Diagnostics saved",MB_OK);
                     }catch(...){EnableWindow(child(CrashSend),TRUE);throw;}EnableWindow(child(CrashSend),TRUE);}
-                if(id==PubChoice){goStep(3);saveSettings();render();SetFocus(child(PubAddr));if(!publicLoaded&&!directorySetting.empty())startPublicList();else showPublic();}
+                if(id==PubOther){otherServers=SendMessageW(child(id),BM_GETCHECK,0,0)==BST_CHECKED;render();}
+                if(id==PubChoice){goStep(3);saveSettings();render();SetFocus(child(IsWindowEnabled(child(Primary))?int(Primary):int(StepBack)));if(!publicLoaded&&!directorySetting.empty())startPublicList();else showPublic();}
                 if(id==PubRefresh)startPublicList();
                 if(id==PubQuick)startQuickJoin();
                 if(id==Primary)primary();
@@ -2662,7 +2690,8 @@ void buildControls(){
     {auto help=CreateWindowExW(0,L"STATIC",L"",WS_CHILD|WS_VISIBLE|WS_CLIPSIBLINGS|SS_LEFT,0,0,0,0,window,reinterpret_cast<HMENU>(INT_PTR(HelpLine)),nullptr,nullptr);ui::kind(help,ui::Kind::Help);
      CreateWindowExW(0,L"OpenStrandRule",L"",WS_CHILD|WS_VISIBLE|WS_CLIPSIBLINGS,0,0,0,0,window,reinterpret_cast<HMENU>(INT_PTR(HelpBack)),nullptr,nullptr);}   // HelpBack fills the rest of the strip so a scrolled page is cut off there
     CreateWindowExW(0,L"OpenStrandScroll",L"",WS_CHILD|WS_CLIPSIBLINGS,0,0,0,0,window,reinterpret_cast<HMENU>(INT_PTR(ScrollBar)),nullptr,nullptr);
-    label(0,252,L"Your name");control(0,Name,L"EDIT",player.c_str(),ES_AUTOHSCROLL);SendMessageW(child(Name),EM_SETLIMITTEXT,32,0);    control(0,Host,L"BUTTON",L"Host a game",WS_GROUP);control(0,Join,L"BUTTON",L"Join a friend");control(0,Solo,L"BUTTON",L"Play solo");control(0,PubChoice,L"BUTTON",L"Public servers");
+    label(0,252,L"Your name");control(0,Name,L"EDIT",player.c_str(),ES_AUTOHSCROLL);SendMessageW(child(Name),EM_SETLIMITTEXT,32,0);    control(0,Host,L"BUTTON",L"Host a game",WS_GROUP);control(0,Join,L"BUTTON",L"Join a friend");control(0,PubChoice,L"BUTTON",L"Play online");control(0,Solo,L"BUTTON",L"Play solo");
+    label(0,MainWhat,L"");label(0,MainNowLine,L"");control(0,PubOther,L"BUTTON",L"Choose another server from a list",BS_AUTOCHECKBOX);
     control(0,StepBack,L"BUTTON",L"\u2039  Back");label(0,StepTitle,L"");label(0,NameFx,L"");label(0,HostStyle,L"");control(0,HostStyleChange,L"BUTTON",L"Change...");label(0,HostShareLine,L"");heading(0,HInvite,L"Invite your friends");
     control(0,HostPort,L"BUTTON",L"My friends are not at my home: open my router's port while I host",BS_AUTOCHECKBOX);
     label(0,253,L"");control(0,PlayChange,L"BUTTON",L"Change...");
@@ -2831,7 +2860,7 @@ void buildControls(){
     for(int id:{int(Host),int(Join),int(Solo),int(PubChoice),int(HostShared),int(HostOwn)})ui::role(child(id),ui::Role::Card);
     ui::role(child(StepBack),ui::Role::Quiet);ui::kind(child(StepTitle),ui::Kind::Title);ui::kind(child(NameFx),ui::Kind::Caption);dim(HostShareLine);
     for(auto& [id,page]:SubPages)ui::role(child(id),ui::Role::Tile);
-    ui::kind(child(Status),ui::Kind::Status);for(int id:{PubNote,UpdateNote,JNote,CrashNote})ui::kind(child(id),ui::Kind::Status);
+    ui::kind(child(Status),ui::Kind::Status);for(int id:{int(PubNote),int(UpdateNote),int(JNote),int(CrashNote),int(MainNowLine)})ui::kind(child(id),ui::Kind::Status);
     ui::role(child(Remove),ui::Role::Danger);
     helpTexts[PagePlay]=L"";
 }
@@ -2935,6 +2964,7 @@ int WINAPI wWinMain(HINSTANCE instance,HINSTANCE,PWSTR,int showCommand){
             else if(a==L"--owner-set"){ownerKind("policy");ownerAction.sets.push_back(utf8(value()));}
             else if(a==L"--owner-report")ownerReport=utf8(value());
             else if(a==L"--port"){auto raw=utf8(value());if(raw.size()<4||raw.size()>5||raw.find_first_not_of("0123456789")!=std::string::npos)throw std::runtime_error("Host port must be 1024..65435.");auto v=std::stoul(raw);if(v<launcher::MinHostPort||v>launcher::MaxHostPort)throw std::runtime_error("Host port must be 1024..65435.");port=unsigned(v);}
+            else if(!pl::jobLink(utf8(a)).empty()){openJobId=pl::jobLink(utf8(a));choice=3;}
             else if(a.rfind(L"openstrand://",0)==0||a.rfind(L"deathstranding-coop://",0)==0){pasted=utf8(a);choice=1;}   // and the earlier name's links
             else throw std::runtime_error("Unknown launcher option.");
         }LocalFree(argv);
@@ -3037,7 +3067,7 @@ int WINAPI wWinMain(HINSTANCE instance,HINSTANCE,PWSTR,int showCommand){
             int w=std::min<int>(want.right-want.left,work.right-work.left),hgt=std::min<int>(want.bottom-want.top,work.bottom-work.top);
             SetWindowPos(window,nullptr,work.left+(work.right-work.left-w)/2,work.top+(work.bottom-work.top-hgt)/2,w,hgt,SWP_NOZORDER|SWP_NOACTIVATE);
         }
-        buildControls();restyle();if(!pasted.empty()){set(Paste,wtext(pasted));goStep(1);}initializing=false;
+        buildControls();restyle();if(!pasted.empty()){set(Paste,wtext(pasted));goStep(1);}if(!openJobId.empty())goStep(3);initializing=false;
    // written now, so the line shows once
        crashCheck();render();ShowWindow(window,showCommand);if(!uiPreview.empty()&&options.direct)PostMessageW(window,WM_APP+3,0,0);SetTimer(window,1,100,nullptr);SetTimer(window,2,33,nullptr);        try{offerSetup(window);}catch(const std::exception& e){error(e);}
         if(!options.direct&&!options.prepareOnly&&update::due(updateSettings,int64_t(std::time(nullptr))))startUpdateCheck(false);   // lab copies and scripted runs never ask the network

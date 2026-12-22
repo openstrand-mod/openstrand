@@ -195,6 +195,8 @@ struct Config {
     std::string joinerOrigin,joinerGeneration;   // joiner_origin, joiner_generation: this start loads the host's save as taken, and which host save (the hello carries both; joiner cargo, docs/design/joiner-cargo.md); empty: the save is the player's own
     unsigned joinerRestoreKey=0;                 // joiner_restore_key: a press gives back what the server put aside at the join (F9 by default with case_ledger; 0: no key)
     std::string joinerCargo="ask";               // joiner_cargo: the player's standing answer when the server asks what to do with the host's cargo in their game: ask, host, order or merge
+    std::string jobOpen;          // job_open: the job a link named; the finder opens on it
+    bool jobFinder=false;unsigned playKey=0x7a;   // job_finder, play_key (F11): something to play, from the server's jobs (finder.h)
     bool overlay=true;           // overlay: what is drawn over the game's picture (overlay.h): the title screen's card, the match scoreboard, the editor's screens; false: the game's own captions only
     bool statusScreen=true;      // status_screen: the mod status screen (modstatus.h; on in every mode): what runs, what each feature changes, what is not working and why
     unsigned statusKey=0x74;     // status_key: opens it and turns its pages (F5 by default; 0: no key, the one-time notice still shows)

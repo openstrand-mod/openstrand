@@ -33,9 +33,22 @@ a.primary{background:var(--accent);color:var(--on)} button,a.ghost{background:tr
     DS:{name:'OpenStrand',game:'Death Stranding Director\'s Cut',scheme:'openstrand://join/',download:'https://github.com/openstrand-mod/openstrand/releases'}
   };
   var card=document.getElementById('card');
+  var job=(location.hash||'').match(/^#job=([0-9a-z]{12})$/);   // a job on the main server: the launcher plays online and the game opens it
   var code=decodeURIComponent((location.hash||'').slice(1)).trim().toUpperCase();
   var m=code.match(/^(DSG|DS)-[0-9A-Z]{5}(-[0-9A-Z]{1,5})+$/);   // DS: an old two-player invite (retired 2026-12-07); DSG: a group's server
   function el(t,c,x){var e=document.createElement(t);if(c)e.className=c;if(x!=null)e.textContent=x;return e;}
+  function button(row,label,text){var copy=el('button',null,label);copy.type='button';
+    copy.onclick=function(){if(navigator.clipboard&&navigator.clipboard.writeText){navigator.clipboard.writeText(text).then(function(){copy.textContent='Copied';},function(){});}};row.appendChild(copy);}
+  if(job){
+    var j=GAMES.DS;document.title='Play this job in '+j.name;card.innerHTML='';
+    card.appendChild(el('h1',null,'Play this job in '+j.name));
+    card.appendChild(el('p','dim','A player made this job on the main OpenStrand server. Open it, and it is waiting for you in the game.'));
+    var r=el('div','row'),go=el('a','btn primary','Open in the launcher');go.href='openstrand://job/'+job[1];r.appendChild(go);
+    button(r,'Copy the link',location.href);
+    var d=el('a','btn ghost','Get '+j.name);d.href=j.download;r.appendChild(d);card.appendChild(r);
+    var s=el('ol','dim');['If "Open in the launcher" does nothing, copy the link, choose Join a friend in the launcher and paste it.','You need '+j.game+' on PC.'].forEach(function(t){s.appendChild(el('li',null,t));});
+    card.appendChild(s);return;
+  }
   if(!m){
     card.innerHTML='';
     card.appendChild(el('h1',null,'Join a co-op game'));

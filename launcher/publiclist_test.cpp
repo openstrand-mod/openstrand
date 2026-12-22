@@ -352,7 +352,20 @@ static int placeRun(unsigned directoryPort,const std::string& region,const std::
     return failures?1:0;
 }
 
+// The main server, and links to its jobs.
+static void mainServerTest(){
+    namespace pl=launcher::publiclist;const auto s=pl::mainServer();
+    CHECK(pl::publicAddress(s.address)&&s.id.size()==16&&!s.prefix.empty()&&!s.reached);
+    const auto body=[&](const std::string& id,const std::string& identity,int online){return "{\"format\":1,\"server\":\""+id+"\",\"preset\":\"public\",\"time\":5,\"players\":{\"count\":9,\"limit\":10},"+(online<0?std::string():"\"online\":{\"count\":"+std::to_string(online)+",\"names\":[]},")
+        +"\"settings\":[{\"key\":\"identity\",\"value\":\""+identity+"\",\"preset\":\"keys\",\"text\":\"x\"},{\"key\":\"offer_builds\",\"value\":\"yes\",\"preset\":\"yes\",\"text\":\"x\"},{\"key\":\"offer_old\",\"value\":\"no\",\"preset\":\"no\",\"text\":\"x\"},{\"key\":\"open_play\",\"value\":\"on\",\"preset\":\"off\",\"text\":\"x\"}]}";};
+    auto m=pl::readMain(s,body(s.id,"keys",3),24);CHECK(m.why.empty()&&m.openPlay&&m.online==3&&pl::mainLine(m)=="3 playing now, 24 ms"&&pl::cannotJoin(m.server).empty());
+    CHECK(pl::mainLine(pl::readMain(s,body(s.id,"keys",0),24)).find("Be the first")!=std::string::npos&&pl::mainLine(pl::readMain(s,body(s.id,"keys",-1),24))=="Online, 24 ms");
+    CHECK(!pl::readMain(s,body("0123456789abcdef","keys",3),1).why.empty()&&!pl::readMain(s,body(s.id,"none",3),1).why.empty()&&!pl::readMain(s,"nonsense",1).why.empty());
+    CHECK(pl::jobLink("openstrand://job/abcdef012345")=="abcdef012345"&&pl::jobLink(" "+pl::jobLinkOf("abcdef012345")+"\r\n")=="abcdef012345"&&pl::jobLink("openstrand://job/abcdef012345/")=="abcdef012345");
+    for(auto bad:{"openstrand://job/ABCDEF012345","openstrand://job/abc","openstrand://join/DSG-1","abcdef012345","https://example.org/#job=abcdef012345",""})CHECK(pl::jobLink(bad).empty());
+}
 int main(int argc,char** argv) {
+    mainServerTest();
     if(argc==6&&std::string(argv[1])=="--place") {   // --place DIRECTORY-PORT REGION VERSION EXPECTED
         int r=placeRun(unsigned(std::stoul(argv[2])),argv[3],argv[4],argv[5]);
         if(!r)std::printf("public servers list sockets: quick join in %s -> %s passed\n",argv[3],argv[5]);

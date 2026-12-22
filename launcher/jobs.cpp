@@ -160,7 +160,7 @@ std::string configKeys(const Session& s){
     // The player opted in to one level of hostile damage: a server (or a later change of its rule) that says another asks again.
     if(mode==format::Mode::Hostile&&s.queuedJobDamage!=r.damage)bad("This server's hostile damage is now "+r.damage+", not "+(s.queuedJobDamage.empty()?std::string("what you queued the job under"):s.queuedJobDamage)+". Queue the job again to opt in to it.");
 #endif
-    V keys=V::object();keys.set("job",q.paste);keys.set("job_mode",q.mode);keys.set("job_actions",s.jobActions);keys.set("job_saves",s.jobSaves);keys.set("job_arena_fallback",s.jobFallback);keys.set("hostile",q.mode=="hostile");if(q.mode=="hostile")keys.set("hostile_damage",q.damage);
+    V keys=V::object();keys.set("job",q.paste);keys.set("job_mode",q.mode);keys.set("job_actions",s.jobActions);keys.set("job_saves",s.jobSaves);keys.set("job_arena_fallback",s.jobFallback);{const bool open=s.openPlay&&s.jobHostile&&q.mode!="hostile";keys.set("hostile",q.mode=="hostile"||open);if(q.mode=="hostile"||open)keys.set("hostile_damage",open?std::string("stamina"):q.damage);}
     if(!s.publishJobs){keys.set("jobs",true);if(!s.jobToken.empty())keys.set("job_token",s.jobToken);}
 #ifdef MUTANT_JOBS_QUEUE_DROPPED
     keys.set("job","");

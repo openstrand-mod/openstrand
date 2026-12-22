@@ -175,7 +175,7 @@ bool takePasses(const Target& t,const Transport& send,Passes& out,std::string& w
 }
 void usePasses(Session& s,const Passes& p){s.signInTicket=p.ticket;s.relayToken=p.relayToken;s.playerId=p.relayId;}
 void useNoticeToken(Session& s,const Passes& p){s.noticeToken=p.noticeToken;}
-void useJobToken(Session& s,const Passes& p){s.jobToken=(s.publishJobs||s.playJobs)?p.jobToken:std::string();}
+void useJobToken(Session& s,const Passes& p){s.jobToken=(s.publishJobs||s.playJobs||s.openPlay)?p.jobToken:std::string();}
 void usePolicy(Session& s,const Policy& p){
     // The host's play style (advice.h): a joiner's game uses it for this session; the joiner's saved choices stay. The host's own
     // game uses the host's choices, whatever an earlier start told the server.
@@ -190,6 +190,7 @@ void usePolicy(Session& s,const Policy& p){
     {characters::Rule r;std::string why;
      if(characters::parseRule(p.value("characters"),r,why)&&r.kind!=characters::Rule::Kind::All)s.serverCharacters=characters::formatRule(r);}
 #endif
+    s.openPlay=p.value("open_play")=="on";s.openPublish=s.openPlay&&p.value("jobs")=="everyone";
     s.jobRulesServer=p.server;s.jobActions=p.value("job_actions");s.jobSaves=p.value("job_saves")=="on";
     s.jobFallback=p.value("job_fallback")=="on";s.jobBoard=p.value("job_board")=="on";s.jobHostile=p.value("hostile")=="on";s.jobHostileDamage=p.value("hostile_damage").empty()?"stamina":p.value("hostile_damage");
 #ifndef MUTANT_STRAND_TEST_MODE
@@ -382,7 +383,10 @@ Join join(const Target& given0,const Transport& send,const std::string& ini,cons
         j.message="The server gave your game no notice token: "+why;return j;
 #endif
     }
-    if(game&&!takeJobToken(t,send,j.passes.jobToken,why)){j.message=why+" Your game was not started.";return j;}
+    // On a server with something to play for everyone (open_play) the token comes without a setting. A refusal then costs the job finder, not the start.
+    const bool asked=t.publishJobs||t.playJobs;
+    if(j.policy.value("open_play")=="on"){t.playJobs=true;t.publishJobs=t.publishJobs||j.policy.value("jobs")=="everyone";}
+    if(game&&!takeJobToken(t,send,j.passes.jobToken,why)){if(asked){j.message=why+" Your game was not started.";return j;}j.passes.jobToken.clear();}
     j.start=true;j.message="Your choices for this server: "+choicesText(j.choices)+".";
     return j;
 }

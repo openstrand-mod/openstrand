@@ -31,6 +31,9 @@ public:
     // `links`: the servers that may ask this one for objects, each known by its key. None: /link/ does not exist.
     Front(World& w,std::string prefix,std::vector<LinkConfig> links={}):world_(w),prefix_(std::move(prefix)),links_(std::move(links)){
         signatures_.known=[&w](const std::string& account){return w.knownAccount(account);};}
+    // A second way in, known to everyone (--public-prefix): the same server under another name, so a public server needs no invite and
+    // the invites given out go on working. Where the server takes keys, every call still needs the player's own signature.
+    void publicDoor(std::string prefix){public_=std::move(prefix);}
     Reply handle(const Request&,int64_t nowSeconds);
     // Route challenges (challenges.h): the /coop/ calls challengeCall() names go here, after the signature check, when
     // set (openstrand-server sets it; without it they are not found).
@@ -42,6 +45,6 @@ public:
 private:
     bool allowPlayer(const Request&,const std::string& account,int64_t now);
     PlayerLimits playerLimits_;std::mutex limitsLock_;
-    World& world_;std::string prefix_;std::vector<LinkConfig> links_;identity::Checker signatures_;
+    World& world_;std::string prefix_,public_;std::vector<LinkConfig> links_;identity::Checker signatures_;
 };
 }

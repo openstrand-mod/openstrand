@@ -288,6 +288,7 @@ std::string config(const Session& s) {
             +(s.testMode?TestModeConfig:"")
 #endif
 ;
+        json+=openPlayConfig(s,json);
         json+=keyChoicesConfig(s,json);   // job_board_key and hostile_key: only beside the jobs and hostile mode they belong to
         json+=std::string(",\"discovery_sha256\":\"")+mod::discovery::PinnedHash+"\"}\n";
         mod::parseConfig(json);

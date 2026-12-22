@@ -417,6 +417,16 @@ std::string routeKeyConfig(const Session& s) {
     if(route==dflt.routeKey)return {};
     return ",\"route_record_key\":"+std::to_string(route);
 }
+std::string openPlayConfig(const Session& s,const std::string& soFar) {
+    if(s.group==Group::None||!s.openPlay||s.jobToken.empty())return {};
+    std::string json;auto add=[&](const char* key,const std::string& value){if(soFar.find(std::string("\"")+key+"\":")==std::string::npos)json+=std::string(",\"")+key+"\":"+value;};
+    add("jobs","true");add("job_token","\""+s.jobToken+"\"");
+    if(!s.jobActions.empty())add("job_actions","\""+s.jobActions+"\"");
+    if(s.jobActions=="boss")add("job_arena_bosses","true");
+    if(s.openPublish){add("strandbox","true");add("strandbox_key",std::to_string(s.choices.strandboxKey?s.choices.strandboxKey:0x75u));}
+    if(s.jobHostile){add("hostile","true");add("hostile_damage","\"stamina\"");if(!s.choices.hostileKey)add("hostile_key",std::to_string(OpenShoveKey));}
+    add("job_finder","true");add("play_key",std::to_string(PlayKey));if(!s.openJob.empty())add("job_open","\""+s.openJob+"\"");
+    return json;}
 std::string keyChoicesConfig(const Session& s,const std::string& soFar) {
     if(s.group==Group::None)return {};
     std::string json;

@@ -101,6 +101,8 @@ std::vector<Rule> build() {
         {{"on","allowed (temporary fallback)"},{"off","off"}}));
     r.push_back(choice("job_board","Job boards and ranks",G::Story,"Whether job boards and ranks are shown.",
         {{"on","shown"},{"off","hidden; runs are kept for their players"}}));
+    r.push_back(choice("open_play","Something to play for everyone",G::Story,"Whether everyone who joins gets the job finder, jobs and, when they may publish, the Strandbox, without a setting of their own.",
+        {{"off","only who turned it on"},{"on","everyone who joins"}}));
     r.push_back(choice("hostile","Hostile mode",G::Story,"Whether runners of a hostile race may shove each other when both opted in. How hard they can hurt each other is the next rule.",
         {{"off","nobody can shove or hurt another player"},{"on","allowed in hostile races"}}));
     r.push_back(choice("hostile_damage","Damage in hostile races",G::Story,"How hard runners of a hostile race can hurt each other. Players see this before they join a hostile race and opt in to it again when it changes.",

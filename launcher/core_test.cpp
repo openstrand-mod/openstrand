@@ -1139,6 +1139,16 @@ int main(int argc,char** argv) {
             s.publishJobs=true;s.jobToken="Tok12345";parsed=mod::parseConfig(cfgOk(s));
             require_exit_msg(parsed.jobs&&parsed.jobBoardKey==0x77&&parsed.hostileKey==0,"with publishing on, the job board key reaches the mod and the shove key waits for hostile mode");
             s.choices.jobBoardKey=0;require_exit_msg(mod::parseConfig(cfgOk(s)).jobBoardKey==0,"off is not written");
+            {   // The rule open_play: jobs, the finder and (where everyone may publish) the Strandbox, with no setting of the player's.
+                auto o=s;o.publishJobs=false;o.jobToken="Tok12345";o.jobActions="boss";o.jobHostile=true;auto off=mod::parseConfig(cfgOk(o));
+                require_exit_msg(!off.jobFinder&&!off.jobs,"without the rule a token alone turns nothing on");
+                o.openPlay=true;auto on=mod::parseConfig(cfgOk(o));
+                require_exit_msg(on.jobFinder&&on.jobs&&on.playKey==0x7a&&!on.strandbox&&on.jobActions=="boss"&&on.jobArenaBosses&&on.hostile&&on.hostileDamage=="stamina"&&on.hostileKey!=0,"the rule turns jobs and the finder on");
+                o.openPublish=true;o.openJob="abcdef012345";on=mod::parseConfig(cfgOk(o));require_exit_msg(on.strandbox&&on.strandboxKey!=0&&on.jobOpen=="abcdef012345","where everyone may publish, the Strandbox too; a job link reaches the game");
+                o.publishJobs=true;on=mod::parseConfig(cfgOk(o));require_exit_msg(on.jobFinder&&on.strandbox,"beside the player's own publishing setting nothing is written twice");
+                o.jobToken.clear();require_exit_msg(!mod::parseConfig(cfgOk(o)).jobFinder,"no token, no finder");
+                launcher::strand::Policy p;p.settings={{"open_play","on","off",""},{"jobs","everyone","members",""}};launcher::Session u;launcher::strand::usePolicy(u,p);
+                require_exit_msg(u.openPlay&&u.openPublish,"the rule is read");p.settings[1].value="members";launcher::strand::usePolicy(u,p);require_exit_msg(u.openPlay&&!u.openPublish,"members only: no Strandbox by the rule");}
         }
     }
     {   // The hand-over key and Strandbox's key: two more pickers beside the route, job board and shove keys (group_features.h). Each is

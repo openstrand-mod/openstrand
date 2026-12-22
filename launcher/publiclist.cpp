@@ -310,6 +310,34 @@ std::string rowText(const Server& s) {
     return s.name+" | "+s.region+" | "+std::to_string(s.players)+"/"+std::to_string(s.capacity)+" | "+s.preset+" | "+s.version+" | "+
         (s.reached?std::to_string(s.pingMs)+" ms":std::string("no answer"));
 }
+Server mainServer(){
+    Server s;s.id="58ae3eea56e51133";s.name="OpenStrand";s.address="149.28.170.93";s.prefix="public";s.region="Oceania";s.preset="public";s.port=s.relayPort=49100;s.capacity=1;return s;}
+MainNow readMain(Server s,const std::string& body,int64_t ms){
+    MainNow m;m.server=std::move(s);
+    try{const auto p=strand::parsePolicy(body);
+        if(p.server!=m.server.id){m.why="The server at the main address is another one. Check for an update of OpenStrand.";return m;}
+        if(!p.keys()){m.why="The main server's rules cannot be used for playing online now.";return m;}
+        m.server.reached=true;m.server.pingMs=int(ms);m.openPlay=p.value("open_play")=="on";
+        const auto v=json::parse(body);if(v.get("online").get("count").kind()==json::Value::Int)m.online=int(std::clamp<int64_t>(v.get("online").get("count").integer(),0,100000));
+    }catch(const std::exception&){m.why="The main server gave an answer this version cannot read. Check for an update of OpenStrand.";}
+    return m;}
+MainNow lookAtMain(const Clock& clock,unsigned timeoutMs){
+    MainNow m;m.server=mainServer();
+    strand::Target t;t.address=m.server.address;t.port=m.server.port;t.prefix=m.server.prefix;
+    strand::Http h;const auto from=clock();
+    if(!strand::transport(t,timeoutMs)("GET","/"+m.server.prefix+"/coop/policy",{},"",h)||h.status!=200){m.why="The main server does not answer. Check your internet connection, or try again in a few minutes.";return m;}
+    return readMain(m.server,h.body,clock()-from);}
+std::string mainLine(const MainNow& m){
+    if(!m.why.empty())return m.why;
+    return (m.online<0?std::string("Online"):m.online==0?std::string("Nobody is playing right now. Be the first"):std::to_string(m.online)+" playing now")+", "+std::to_string(std::max(0,m.server.pingMs))+" ms";}
+std::string jobLink(const std::string& text){
+    std::string s=text;while(!s.empty()&&std::isspace(static_cast<unsigned char>(s.back())))s.pop_back();while(!s.empty()&&std::isspace(static_cast<unsigned char>(s.front())))s.erase(0,1);
+    for(const char* head:{"openstrand://job/","https://openstrand-mod.github.io/openstrand/join/#job=","https://openstrand-mod.github.io/openstrand/join#job="}){const std::string h=head;
+        if(s.compare(0,h.size(),h)!=0)continue;
+        s.erase(0,h.size());if(!s.empty()&&s.back()=='/')s.pop_back();
+        return s.size()==12&&s.find_first_not_of("0123456789abcdefghijklmnopqrstuvwxyz")==std::string::npos?s:std::string();}
+    return {};}
+std::string jobLinkOf(const std::string& id){return "https://openstrand-mod.github.io/openstrand/join/#job="+id;}
 std::string cannotJoin(const Server& s) {
 #ifndef MUTANT_PUBLIST_UNREACHED
     if(!s.reached)return "This server did not answer the launcher's ping, so it is not offered. Refresh the list or choose another.";

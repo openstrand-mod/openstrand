@@ -1780,6 +1780,7 @@ void setPolicy(Policy& p,const std::string& keyValue){
     else if(key=="job_saves")pick(p.jobSaves,{"on","off"});
     else if(key=="job_fallback")pick(p.jobFallback,{"on","off"});
     else if(key=="job_board")pick(p.jobBoard,{"on","off"});
+    else if(key=="open_play")pick(p.openPlay,{"off","on"});
     else if(key=="hostile")pick(p.hostile,{"off","on"});
     else if(key=="friendly_fire")pick(p.friendlyFire,{"off","on"});
     else if(key=="hostile_damage")pick(p.hostileDamage,{"stamina","full"});
@@ -1842,7 +1843,7 @@ void setPolicy(Policy& p,const std::string& keyValue){
     else if(key=="player_burst")number(p.playerBurst,1,100000);
     else if(key=="new_accounts")number(p.newAccounts,0,int64_t(MaxAccounts));
     else if(key=="account_window")number(p.accountWindow,1,604800);
-    else bad("policy: unknown setting '"+key+"' (join, build, accept_offers, limit, withdrawal, players, offer_builds, offer_old, order, per_builder, spread, identity, near_cap, challenges, jobs, job_actions, job_saves, job_fallback, job_board, hostile, friendly_fire, import, import_cost, chat, map, world, cargo, free_build, enemies, lockers, together, story_cases, story_finish, cutscene_skip, cutscene_watch, story_early_finish, play_style, test_mode, footpaths, footpath_days, stats, dashboard, voice, travel, travel_cases, travel_cooldown, board, contracts, rankings, player_rate, player_burst, new_accounts, account_window, hostile_damage, hostile_hit_cap, hostile_budget, hostile_round_blood, story_lead, characters)");
+    else bad("policy: unknown setting '"+key+"' (join, build, accept_offers, limit, withdrawal, players, offer_builds, offer_old, order, per_builder, spread, identity, near_cap, challenges, jobs, job_actions, job_saves, job_fallback, job_board, open_play, hostile, friendly_fire, import, import_cost, chat, map, world, cargo, free_build, enemies, lockers, together, story_cases, story_finish, cutscene_skip, cutscene_watch, story_early_finish, play_style, test_mode, footpaths, footpath_days, stats, dashboard, voice, travel, travel_cases, travel_cooldown, board, contracts, rankings, player_rate, player_burst, new_accounts, account_window, hostile_damage, hostile_hit_cap, hostile_budget, hostile_round_blood, story_lead, characters)");
 }
 std::vector<std::pair<std::string,std::string>> policyItems(const Policy& p){
     return {{"join",p.join},{"build",p.build},{"accept_offers",p.acceptOffers},{"limit",std::to_string(p.limit)},{"withdrawal",p.withdrawal},
@@ -1852,7 +1853,7 @@ std::vector<std::pair<std::string,std::string>> policyItems(const Policy& p){
             {"footpaths",p.footpaths},{"footpath_days",std::to_string(p.footpathDays)},{"stats",p.stats},{"dashboard",p.dashboard},{"voice",p.voice},{"travel",p.travel},{"travel_cases",std::to_string(p.travelCases)},{"travel_cooldown",std::to_string(p.travelCooldown)},{"board",p.board},{"contracts",p.contracts},{"rankings",p.rankings},
              {"jobs",p.jobs},{"job_actions",p.jobActions},{"job_saves",p.jobSaves},{"job_fallback",p.jobFallback},{"job_board",p.jobBoard},{"hostile",p.hostile},{"friendly_fire",p.friendlyFire},{"hostile_damage",p.hostileDamage},{"hostile_hit_cap",std::to_string(p.hostileHitCap)},{"hostile_budget",std::to_string(p.hostileBudget)},{"hostile_round_blood",std::to_string(p.hostileRoundBlood)},
              {"player_rate",std::to_string(p.playerRate)},{"player_burst",std::to_string(p.playerBurst)},{"new_accounts",std::to_string(p.newAccounts)},{"account_window",std::to_string(p.accountWindow)},
-             {"story_save",p.storySave},{"story_start",p.storyStart},{"world_cargo",p.worldCargo},{"story_cases",p.storyCases},{"story_finish",p.storyFinish},{"cutscene_skip",p.cutsceneSkip},{"story_early_finish",p.storyEarlyFinish},{"play_style",p.playStyle},{"case_absent_seconds",std::to_string(p.caseAbsentSeconds)},{"mule_restock_minutes",std::to_string(p.muleRestockMinutes)},{"cutscene_watch",p.cutsceneWatch},{"story_lead",p.storyLead},{"joiner_cargo",p.joinerCargo},{"joiner_cargo_fallback",p.joinerCargoFallback},{"joiner_cargo_gear",p.joinerCargoGear},{"joiner_cargo_timeout_seconds",std::to_string(p.joinerCargoTimeout)},{"characters",p.characters}};
+             {"story_save",p.storySave},{"story_start",p.storyStart},{"world_cargo",p.worldCargo},{"story_cases",p.storyCases},{"story_finish",p.storyFinish},{"cutscene_skip",p.cutsceneSkip},{"story_early_finish",p.storyEarlyFinish},{"play_style",p.playStyle},{"case_absent_seconds",std::to_string(p.caseAbsentSeconds)},{"mule_restock_minutes",std::to_string(p.muleRestockMinutes)},{"cutscene_watch",p.cutsceneWatch},{"story_lead",p.storyLead},{"joiner_cargo",p.joinerCargo},{"joiner_cargo_fallback",p.joinerCargoFallback},{"joiner_cargo_gear",p.joinerCargoGear},{"joiner_cargo_timeout_seconds",std::to_string(p.joinerCargoTimeout)},{"open_play",p.openPlay},{"characters",p.characters}};
 }
 void World::setPolicy(const Policy& p){std::lock_guard<std::mutex> g(lock_);policy_=p;dirty_=true;++changes_;}
 bool World::handsBack(const Object& o,const std::string& player) const {

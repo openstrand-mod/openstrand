@@ -476,7 +476,7 @@ int main(int argc,char** argv){
     if(diagnostic->Open(diag::DefaultLogsDir(),"world",maxLogMb))diag::crash::Install(*diagnostic);
     std::atexit([]{diagnostic->Close(true);});
     if(argc>1&&argv[1][0]!='-')return offline(argc,argv);
-    std::string bind="127.0.0.1",prefix,relayKey;int port=0,relayPort=0;long idleExit=0;unsigned saveDelayMs=2000;bool haveRelayKey=false,nearGiven=false;world::RelayConfig relayConfig;
+    std::string bind="127.0.0.1",prefix,publicPrefix,relayKey;int port=0,relayPort=0;long idleExit=0;unsigned saveDelayMs=2000;bool haveRelayKey=false,nearGiven=false;world::RelayConfig relayConfig;
     bool fastTimers=world::defaultFastTimers(),timeoutGiven=false,intervalGiven=false,flushGiven=false;
     std::vector<world::LinkConfig> links;std::vector<bool> linkEveryGiven;
     struct Presence {std::string on,relay,signals,fights;long budget=250000,players=64;};std::vector<Presence> presence;   // per link: --link-presence and its options
@@ -494,7 +494,7 @@ int main(int argc,char** argv){
         else if(a=="--directory-address")directoryAddress=next();else if(a=="--directory-region")directoryRegion=next();
         else if(a=="--directory-version")directoryVersion=next();
         else if(a=="--region-group")regionGroup=next();else if(a=="--region-links")regionLinks=std::atol(next().c_str());else if(a=="--region-every")regionEvery=std::atol(next().c_str());
-        else if(a=="--prefix")prefix=next();else if(a=="--log")logPath=next();else if(a=="--trace")tracePath=next();else if(a=="--idle-exit")idleExit=std::atol(next().c_str());
+        else if(a=="--prefix")prefix=next();else if(a=="--public-prefix")publicPrefix=next();else if(a=="--log")logPath=next();else if(a=="--trace")tracePath=next();else if(a=="--idle-exit")idleExit=std::atol(next().c_str());
         else if(a=="--save-delay-ms"){auto v=next();if(v.empty()||v.size()>5||v.find_first_not_of("0123456789")!=std::string::npos||std::stol(v)>60000){std::cerr<<"--save-delay-ms 0..60000\n";return 2;}saveDelayMs=unsigned(std::stol(v));}
         else if(a=="--test-fast-timers"){
 #ifdef COOP_RELEASE
@@ -544,7 +544,7 @@ int main(int argc,char** argv){
         else if(a=="--host-account"){hostAccount=next();if(!world::accountKeyText(hostAccount)||world::identity::accountIsKey(hostAccount)){std::cerr<<"--host-account: the account the host's game signs in as (a Steam id, or the NAME of /k/NAME), not a key\n";return 2;}}
         else if(a=="--default-name"){defaultName=next();if(!world::serverNameText(defaultName))defaultName.clear();}
         else if(a=="--name"){name=next();naming=true;if(!world::serverNameText(name)){std::cerr<<"--name: 1 to "<<world::MaxHomeChars<<" characters (at most "<<world::MaxHomeBytes<<" bytes of UTF-8), no control characters, no space at either end\n";return 2;}}
-        else{std::cerr<<"usage: openstrand-server --port N [--bind ADDRESS] [--data FILE] [--prefix SECRET] [--log FILE] [--trace FILE] [--idle-exit SECONDS] [--save-delay-ms MS] [--owner KEY] [--host-account ACCOUNT] [--name TEXT] [--default-name TEXT]\n"
+        else{std::cerr<<"usage: openstrand-server --port N [--bind ADDRESS] [--data FILE] [--prefix SECRET] [--public-prefix NAME] [--log FILE] [--trace FILE] [--idle-exit SECONDS] [--save-delay-ms MS] [--owner KEY] [--host-account ACCOUNT] [--name TEXT] [--default-name TEXT]\n"
                         "                  [--policy friends|solo|public] [--policy-set KEY=VALUE]...\n"
                         "                  [--directory-url http://IPv4:PORT --directory-key FILE --directory-address IPv4 --directory-region TEXT --directory-version VERSION\n"
                         "                   [--region-group SECRET [--region-links N] [--region-every SECONDS]]]\n"
@@ -634,7 +634,11 @@ int main(int argc,char** argv){
         directoryPublisher=std::make_unique<directory::Publisher>(key);
     }
     else if(!regionGroup.empty()||regionLinks!=8||regionEvery!=30){std::cerr<<"--region-group, --region-links and --region-every need the --directory-* options\n";return 2;}
-    world::Front front(w,prefix,links);
+    // A door for everyone only where players are told apart by their own keys: with names alone anyone could be anyone.
+    if(!publicPrefix.empty()){
+        for(char c:publicPrefix)if(!std::isalnum(static_cast<unsigned char>(c))&&c!='-'&&c!='_'){std::cerr<<"--public-prefix: letters, digits, - and _ only\n";return 2;}
+        if(prefix.empty()||publicPrefix==prefix||w.policy().identity!="keys"){std::cerr<<"--public-prefix needs another --prefix and the rule identity=keys\n";return 2;}}
+    world::Front front(w,prefix,links);front.publicDoor(publicPrefix);
     try{if(!dataPath.empty())front.storySaves.open(dataPath);}catch(const std::exception&){/* An unavailable checkpoint store does not stop other server features. */}
     front.dashboardHealth=[] {std::lock_guard<std::mutex> g(dashboardLock);auto h=json::Value::object();
         h.set("connections",connections?int64_t(connections->count()):int64_t(0));h.set("relay",dashboardRelay);return h;};

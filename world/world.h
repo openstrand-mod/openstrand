@@ -219,6 +219,7 @@ struct Policy {
 #else
     std::string hostile="on";
 #endif
+    std::string openPlay="off";     // open_play on|off: the launcher turns the job finder, jobs and (who may publish) the Strandbox on for everyone who joins, with no setting of their own
     std::string friendlyFire="off"; // friendly_fire on|off: in a hostile race, friends may shove each other too
 #ifndef MUTANT_POLICY_DAMAGE_DEFAULT
     std::string hostileDamage="stamina";   // hostile_damage stamina|full: stamina (what players were promised: no blood, no cargo) or full (gunfire and hits cost blood)

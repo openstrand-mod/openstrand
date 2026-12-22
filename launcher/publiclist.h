@@ -98,6 +98,17 @@ Place parsePlace(const std::string& body,const std::string& region,const std::st
 // full. Returns the server for `join`, which checks it again. Throws a sentence for the player.
 Server quickPlace(const Fetch&,const Probe&,const Clock&,const std::string& setting,const std::string& region,const std::string& version,const Options& = {});
 
+// The project's own public server: Play online joins it with no invite and no directory. Its name in the address is known to everyone
+// (openstrand-server --public-prefix); players are told apart by their keys. `reached`, `pingMs` and `players` are of the last look.
+Server mainServer();
+struct MainNow {Server server;int online=-1;bool openPlay=false;std::string why;};   // online: -1 not known; why: "" when it can be joined
+MainNow lookAtMain(const Clock&,unsigned timeoutMs=PingTimeoutMs);
+MainNow readMain(Server,const std::string& policyBody,int64_t ms);                    // the same from its answer
+std::string mainLine(const MainNow&);                                               // "3 playing now, 24 ms"
+// A link to a job there: openstrand://job/ID, or the web page's ...#job=ID. Its id (12 of 0-9a-z), "" when it is not one.
+std::string jobLink(const std::string& text);
+std::string jobLinkOf(const std::string& id);                                       // the web link to post
+
 // One line for the list box: name, region, players/capacity, preset, version, ping.
 std::string rowText(const Server&);
 // Why this server cannot be joined now; empty when it can. Not answered, or full.

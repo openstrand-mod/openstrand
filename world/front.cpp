@@ -55,8 +55,10 @@ Reply Front::handle(const Request& r,int64_t now){
     std::string base;
 #ifndef MUTANT_FRONT_PREFIX
     if(!prefix_.empty()){
+        const auto under=[&](const std::string& p){return path.compare(0,p.size(),p)==0&&(path.size()==p.size()||path[p.size()]=='/');};
         std::string want="/"+prefix_;
-        if(path.compare(0,want.size(),want)!=0||(path.size()>want.size()&&path[want.size()]!='/'))return notFound();
+        if(!public_.empty()&&!under(want))want="/"+public_;
+        if(!under(want))return notFound();
         path.erase(0,want.size());base=want;}
 #else
     if(!prefix_.empty()&&path.compare(0,prefix_.size()+1,"/"+prefix_)==0){path.erase(0,prefix_.size()+1);base="/"+prefix_;}
