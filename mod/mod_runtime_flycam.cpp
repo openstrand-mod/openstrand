@@ -433,8 +433,9 @@ bool flycamAllowed(Runtime& r){return r.inWorldNow()&&!(r.cache.local.flags&(ds:
         // Between a place (an area, a checkpoint) and an enemy, whichever is chosen: what the link button would do.
         if(seen.chosen&&!flyAim.thing.empty()){using K=mod::scene::Kind;auto place=[](K x){return x==K::Area||x==K::Checkpoint;};
             const auto* a1=s.find(editor->selected().front());const auto* a2=s.find(flyAim.thing);
-            if(a1&&a2&&((place(a1->kind)&&a2->kind==K::Enemy)||(place(a2->kind)&&a1->kind==K::Enemy))){
-                const auto& from=place(a1->kind)?a1->id:a2->id;const auto& to=place(a1->kind)?a2->id:a1->id;flyAim.link=mod::flyedit::Link::On;
+            const bool both=a1&&a2&&a1->kind==K::Enemy&&a2->kind==K::Enemy&&a1->id!=a2->id;   // the one pointed at comes once the chosen one is beaten
+            if(a1&&a2&&(both||(place(a1->kind)&&a2->kind==K::Enemy)||(place(a2->kind)&&a1->kind==K::Enemy))){
+                const auto& from=both||place(a1->kind)?a1->id:a2->id;const auto& to=both||place(a1->kind)?a2->id:a1->id;flyAim.beaten=both;flyAim.link=mod::flyedit::Link::On;
                 for(auto& l:mod::scenejob::links(editor->draft()))if(l.first==from&&l.second==to)flyAim.link=mod::flyedit::Link::Off;}}
         if(flyWriting){flyType(now);return;}
         uint8_t mouse=0;const auto pad=flyPad(&mouse);auto k=[](unsigned vk){return rawKeyDown(vk);};auto p=[&](uint16_t bit){return (pad.buttons&bit)!=0;};

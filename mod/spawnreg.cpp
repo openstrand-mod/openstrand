@@ -168,12 +168,13 @@ uint32_t Registry::place(const Placement& in,std::string& why){
         why="more than one higgs at once is lab-only until verified live";return 0;}
 #endif
     const uint64_t every=uint64_t(in.options.number("wave.every",30))*1000;
+    const uint64_t wait=uint64_t(std::max(0,in.options.number("wait",0)))*1000;   // the whole group, and so each of its waves, that much later
     const uint32_t respawns=in.options.has("respawn.times")||in.options.has("respawn.seconds")?uint32_t(in.options.number("respawn.times",1)):0;
     uint32_t first=0;
     for(uint32_t w=0;w<waves;++w){
         uint32_t key=next_++;if(!next_)next_=1;
         while(groups_.count(key)){key=next_++;if(!next_)next_=1;}
-        Group g;g.key=key;g.p=p;g.offset=w*every;g.respawns=respawns;groups_[key]=g;
+        Group g;g.key=key;g.p=p;g.offset=wait+w*every;g.respawns=respawns;groups_[key]=g;
         if(!first)first=key;}
     return first;
 }

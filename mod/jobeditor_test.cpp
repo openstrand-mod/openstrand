@@ -522,8 +522,17 @@ int main(){
       assert(d.draft().triggers.size()==1&&d.draft().triggers[0].when.kind==jobs::WhenKind::Enter&&d.draft().triggers[0].when.ref==area&&d.draft().triggers[0].actions.size()==2&&d.selected().front()==area);
       std::string why;jobeditor::Editor y;assert(y.load(d.document(),&why)&&scenejob::links(y.draft()).size()==2);
       assert(go("link "+m)&&d.draft().triggers.size()==2&&d.draft().triggers.back().when.kind==jobs::WhenKind::Near&&go("undo")&&go("undo")&&go("undo")&&d.document()==was);
-      assert(go("sel "+m)&&go("link "+cp)&&d.draft().triggers.size()==2&&d.valid()&&!go("link "+n)&&go("sel "+area)&&!go("link "+cp));
-      assert(go("sel "+cp)&&go("del")&&d.draft().triggers.size()>=1);}   // the place gone
+      assert(go("sel "+m)&&go("link "+cp)&&d.draft().triggers.size()==2&&d.valid()&&!go("link "+area+"x")&&go("sel "+area)&&!go("link "+cp));
+      assert(go("sel "+cp)&&go("del")&&d.draft().triggers.size()==2);for(auto& t:d.draft().triggers)assert(t.when.kind==jobs::WhenKind::Near);}   // the place gone: it comes by itself again
+     // One group after another: the second comes once the first is beaten, never round in a circle; the first gone, the second comes by itself.
+     {jobeditor::Editor d;d.apply("new",at(0,0),1);auto go=[&](const std::string& l){return d.apply(l,at(0,0)).ok;};assert(go("put checkpoint 50 10 0")&&go("put area 100 10 0"));const auto area=d.draft().areas[0].id;
+      std::string id[3];for(int i=0;i<3;++i){assert(go("put mule "+std::to_string(120+20*i)+" 10 0"));id[i]=d.draft().objects.back().id;}
+      auto of=[&](const std::string& o){const jobs::Trigger* r=nullptr;unsigned n=0;for(auto& t:d.draft().triggers)for(auto& a:t.actions)if(a.object==o){r=&t;++n;}assert(n==1);return *r;};
+      assert(go("sel "+area)&&go("link "+id[0])&&go("link "+id[1])&&of(id[0]).id==of(id[1]).id);              // both come with the area: the first gets a trigger of its own
+      assert(go("sel "+id[0])&&go("link "+id[2])&&d.valid()&&of(id[2]).when.kind==jobs::WhenKind::Cleared&&of(id[2]).when.ref==of(id[0]).id&&of(id[0]).id!=of(id[1]).id&&of(id[0]).when.ref==area&&of(id[0]).actions.size()==1);
+      assert(scenejob::links(d.draft()).size()==3&&go("sel "+id[2])&&!go("link "+id[0])&&!go("link "+id[2]));
+      std::string why;jobeditor::Editor y;assert(y.load(d.document(),&why)&&y.document()==d.document());
+      assert(go("sel "+id[0])&&go("link "+id[2])&&of(id[2]).when.kind==jobs::WhenKind::Near&&go("link "+id[2])&&go("del")&&d.valid()&&of(id[2]).when.kind==jobs::WhenKind::Near&&d.draft().objects.size()==2);}
      // A route drawn point by point from an enemy: its points are things, he keeps its first; a copy has its own; it goes with him.
      {jobeditor::Editor d;d.apply("new",at(0,0),1);auto go=[&](const std::string& l){return d.apply(l,at(0,0)).ok;};
       assert(!go("put patrol 10 10 0")&&go("put checkpoint 300 10 0")&&!go("put patrol 10 10 0")&&go("put mule 50 10 0"));const auto m=d.draft().objects[0].id;const auto clean=d.document();

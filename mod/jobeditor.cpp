@@ -912,16 +912,17 @@ std::optional<Result> Editor::sceneEdit(const std::vector<std::string>& w,uint64
         std::string why;jobs::Job j=draft_;const auto id=scenejob::patrol(j,chosen.empty()?std::string():chosen.front(),at(0),&why);
         if(id.empty())return refuse(why);
         remember();draft_=j;changed();selected_={id};return done("walks here ("+id+")");}
-    if(v=="link"){   // between what is chosen and ID, whichever of them is the place
+    if(v=="link"){   // between what is chosen and ID, whichever of them is the place; between two groups of enemies: ID comes once the chosen are beaten
         if(w.size()!=2||!s.find(w[1]))return refuse("link ID");
         auto place=[&](const std::string& id){const auto k=s.find(id)->kind;return k==scene::Kind::Area||k==scene::Kind::Checkpoint;};
         jobs::Job j=draft_;unsigned on=0,off=0;
-        for(auto& id:chosen){const bool from=place(id);if(from==place(w[1]))continue;
-            if(const auto r=from?scenejob::link(j,id,w[1]):scenejob::link(j,w[1],id))++(*r?on:off);}
-        if(!on&&!off)return refuse("choose an area or a checkpoint, then point at an enemy");
+        auto enemy=[&](const std::string& id){return s.find(id)->kind==scene::Kind::Enemy;};bool beaten=false;
+        for(auto& id:chosen){const bool both=enemy(id)&&enemy(w[1]),from=place(id)||both;if(!both&&from==place(w[1]))continue;
+            beaten|=both;if(const auto r=from?scenejob::link(j,id,w[1]):scenejob::link(j,w[1],id))++(*r?on:off);}
+        if(!on&&!off)return refuse(beaten?"these already come after it: that would go round in a circle":"choose an area, a checkpoint or enemies, then point at an enemy");
         if(j.triggers.size()>jobs::TriggersMax)return refuse("this job is full");
         remember();draft_=j;const auto keep=selected_;changed();selected_=keep;
-        return done(on?"it comes when someone gets here":"it comes when someone is near it again");}
+        return done(on&&beaten?"these come once the others are beaten":on?"it comes when someone gets here":"it comes when someone is near it again");}
     // ---- Changes ----
     std::string what;bool changedAny=false;std::vector<jobs::Path> routes;   // routes: of what was copied
     // Things that go somewhere together each stand on their own ground; the first is where it was put.

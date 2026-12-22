@@ -136,11 +136,39 @@ bool places(const jobs::Trigger& t,const std::string& id){for(auto& a:t.actions)
 std::vector<std::pair<std::string,std::string>> links(const jobs::Job& j){
     std::vector<std::pair<std::string,std::string>> v;
     for(auto& t:j.triggers)if(t.when.kind==jobs::WhenKind::Enter||t.when.kind==jobs::WhenKind::Checkpoint)for(auto& a:t.actions)if(a.kind==jobs::ActionKind::Spawn&&!a.object.empty())v.push_back({t.when.ref,a.object});
+    for(auto& t:j.triggers)if(t.when.kind==jobs::WhenKind::Cleared)for(auto& x:j.triggers)if(x.id==t.when.ref)
+        for(auto& f:x.actions)for(auto& a:t.actions)if(f.kind==jobs::ActionKind::Spawn&&a.kind==jobs::ActionKind::Spawn&&!f.object.empty()&&!a.object.empty())v.push_back({f.object,a.object});
     return v;}
+namespace {
+bool leadsTo(const jobs::Job& j,const std::string& from,const std::string& to){   // beaten one after another, from FROM to TO
+    std::set<std::string> seen;std::vector<std::string> at{from};const auto all=links(j);
+    while(!at.empty()){const auto x=at.back();at.pop_back();if(x==to)return true;if(!seen.insert(x).second)continue;for(auto& l:all)if(l.first==x)at.push_back(l.second);}
+    return false;}
+void drop(jobs::Job& j,size_t i,const std::string& enemy){   // ENEMY out of this trigger; an empty one stays for the caller
+    auto& l=j.triggers[i].actions;l.erase(std::remove_if(l.begin(),l.end(),[&](const jobs::Action& a){return a.kind==jobs::ActionKind::Spawn&&a.object==enemy;}),l.end());}
+std::string freshId(const jobs::Job& j){std::set<std::string> ids;for(auto& x:j.triggers)ids.insert(x.id);for(unsigned k=1;;++k)if(!ids.count("t"+std::to_string(k)))return "t"+std::to_string(k);}
+// ENEMY comes once SOURCE, another group, is beaten.
+std::optional<bool> chain(jobs::Job& j,const std::string& source,const std::string& enemy,const jobs::Action& spawn){
+    auto after=[&](const jobs::Trigger& t){if(t.when.kind!=jobs::WhenKind::Cleared||!places(t,enemy))return false;for(auto& x:j.triggers)if(x.id==t.when.ref)return places(x,source);return false;};
+    bool was=false;for(size_t i=0;i<j.triggers.size();)if(after(j.triggers[i])){was=true;drop(j,i,enemy);if(j.triggers[i].actions.empty()){j.triggers.erase(j.triggers.begin()+long(i));continue;}++i;}else ++i;
+    if(was){bool still=false;for(auto& t:j.triggers)still|=places(t,enemy);if(!still)nearTrigger(j,enemy);prune(j);jobs::expand(j);return false;}
+    if(source==enemy||leadsTo(j,enemy,source))return std::nullopt;   // round in a circle: neither would ever come
+    size_t from=j.triggers.size();for(size_t i=0;i<j.triggers.size()&&from==j.triggers.size();++i)if(places(j.triggers[i],source))from=i;
+    if(from==j.triggers.size())return std::nullopt;
+    // Beaten means every group of that trigger: SOURCE gets one of its own when it comes with others.
+    unsigned spawns=0;for(auto& a:j.triggers[from].actions)spawns+=a.kind==jobs::ActionKind::Spawn;
+    if(spawns>1){auto t=j.triggers[from];t.id=freshId(j);t.actions.erase(std::remove_if(t.actions.begin(),t.actions.end(),[&](const jobs::Action& a){return a.kind!=jobs::ActionKind::Spawn||a.object!=source;}),t.actions.end());
+        drop(j,from,source);j.triggers.push_back(t);from=j.triggers.size()-1;}
+    const std::string ref=j.triggers[from].id;
+    for(size_t i=0;i<j.triggers.size();){if(byItself(j.triggers[i])&&places(j.triggers[i],enemy)){drop(j,i,enemy);if(j.triggers[i].actions.empty()){j.triggers.erase(j.triggers.begin()+long(i));continue;}}++i;}
+    jobs::Trigger t;t.id=freshId(j);t.when.kind=jobs::WhenKind::Cleared;t.when.ref=ref;t.actions.push_back(spawn);j.triggers.push_back(t);
+    jobs::expand(j);return true;}
+}
 std::optional<bool> link(jobs::Job& j,const std::string& source,const std::string& enemy){
-    const bool area=has(j.areas,source),cp=has(j.checkpoints,source);if(!area&&!cp)return std::nullopt;
-    const jobs::Object* e=nullptr;for(auto& o:j.objects)if(o.id==enemy&&!o.fixed())e=&o;
-    if(!e)return std::nullopt;
+    const bool area=has(j.areas,source),cp=has(j.checkpoints,source);
+    const jobs::Object* e=nullptr;bool first=false;for(auto& o:j.objects)if(!o.fixed()){if(o.id==enemy)e=&o;first|=o.id==source;}
+    if(!e||(!area&&!cp&&!first))return std::nullopt;
+    if(first){auto a=e->spawn;a.object=enemy;a.where=jobs::Where::Self;return chain(j,source,enemy,a);}
     bool was=false;for(auto& t:j.triggers)was|=(t.when.kind==jobs::WhenKind::Enter||t.when.kind==jobs::WhenKind::Checkpoint)&&t.when.ref==source&&places(t,enemy);
     // Out of what brought it until now: this place, or its being near. Triggers written by hand for other reasons stay.
     for(size_t i=0;i<j.triggers.size();){auto& t=j.triggers[i];
@@ -200,6 +228,10 @@ jobs::Job compose(const jobs::Job& given,const std::vector<scene::Object>& l,std
         ++i;}
     // One trigger each, so that each comes when a runner is near it, not all at once.
     for(auto& id:fresh)nearTrigger(j,id);
-    prune(j,removed);jobs::expand(j);return j;
+    prune(j,removed);
+    // Whose area, checkpoint or beaten group is gone comes by itself again.
+    std::set<std::string> now;for(auto& t:j.triggers)for(auto& a:t.actions)if(a.kind==jobs::ActionKind::Spawn)now.insert(a.object);
+    for(auto& o:j.objects)if(!o.fixed()&&placed.count(o.id)&&!now.count(o.id))nearTrigger(j,o.id);
+    jobs::expand(j);return j;
 }
 }

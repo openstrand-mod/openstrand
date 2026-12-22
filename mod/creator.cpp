@@ -39,7 +39,7 @@ double ground2(const jobs::Point& a,const jobs::Point& b){return std::hypot(a.x-
 }
 namespace {
 struct Option { const char* name;const char* label;const char* unit;const char* off;int first,step;const char* help; };
-extern const Option Options[19];
+extern const Option Options[20];
 constexpr unsigned MembersDrawn=40;
 bool offered(const Option&,const std::string& kind,const trapopts::Options& has,spawnkinds::Behaviour);   // this build can do it with this one
 // What can be set on a thing, for the catalogue: "Size|Name|...".
@@ -162,12 +162,12 @@ struct Rows {
         Setting s;s.look.label=label;s.look.toggle=true;s.look.on=on;s.look.changed=changed;s.help=help;s.less=s.more="set "+key+" "+(on?no:yes);v.push_back(s);}
 };
 // The enemies' options a player gets, in his words (trapopts.h has them all). off: what it says with no value of its own.
-extern const Option Options[19]={
+extern const Option Options[20]={
     {"formation","They stand","","",0,0,"In a circle, side by side, in rows, or all over the place. Side by side and in rows they can be turned."},
     {"life","Health"," %","",0,25,"How much it takes to bring it down."},{"damage","Damage"," %","",0,25,"How hard it hits."},{"speed","Speed"," %","",0,25,"How fast it walks."},{"detect","Senses"," %","",0,25,"From how far it notices you."},
     {"aware","It begins","","",0,0,"Calm does not expect you. Alert is already looking."},{"mercy","Never kills","","",0,0,"A catch lets you go again."},{"steal","Steals cargo","","",0,0,"Off: it fights instead of stealing."},
     {"move.engage","Turns on you within"," m","Any distance",20,10,"Closer than this, it leaves its route or its post."},{"kind.rooted","Stands still","","",0,0,"The titan does not walk."},{"kind.fly","Flies","","",0,0,"The whale leaves the tar."},{"kind.reinforce","Calls for help","","",0,0,"More catchers come."},
-    {"tar.structures","Structures in its tar","","",0,0,"Whether your buildings sink during the fight."},{"weather","Brings its own rain","","",0,0,"Off: the sky stays as it is."},{"wave.count","Waves","","One",2,1,"The next wave comes when this one has had its time."},{"wave.every","Between waves"," s","30 s",10,10,"Seconds from one wave to the next."},
+    {"tar.structures","Structures in its tar","","",0,0,"Whether your buildings sink during the fight."},{"weather","Brings its own rain","","",0,0,"Off: the sky stays as it is."},{"wait","Comes after"," s","At once",10,5,"So long after it is called: when someone is near, gets to its place, or has beaten those before it."},{"wave.count","Waves","","One",2,1,"The next wave comes when this one has had its time."},{"wave.every","Between waves"," s","30 s",10,10,"Seconds from one wave to the next."},
     {"respawn.seconds","Comes back after"," s","Never",30,15,"Beaten, it returns after this long."},{"respawn.times","Comes back"," times","",1,1,"How often it returns."},{"games","Shared with everyone","","",0,0,"All players near meet the same one."}};
 bool offered(const Option& q,const std::string& kind,const trapopts::Options& has,spawnkinds::Behaviour b){
     const auto* d=trapopts::find(q.name);const std::string n=q.name;if(!d||!trapopts::takes(*d,kind))return false;

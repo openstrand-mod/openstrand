@@ -270,6 +270,9 @@ void options(){
      CHECK(place(t,"soldier",Behaviour::Hold,"move.radius=12",why)!=0);
      CHECK(place(t,"gazer",Behaviour::Roam,"ground=keep",why)!=0);
      CHECK(place(t,"titan",Behaviour::Roam,"formation=line",why)==0&&why=="not built yet: formation=line");
+     // wait: the group, and each of its waves, so much later than it was called.
+     {Run w;Placement q;q.kind="mule";q.count=1;mod::trapopts::put(q.options,"wait","20");mod::trapopts::put(q.options,"wave.count","2");mod::trapopts::put(q.options,"wave.every","30");std::string y;CHECK(w.r.place(q,y)!=0);
+      std::vector<uint64_t> off;for(auto& g:w.r.groups())off.push_back(g.second.offset);CHECK((off==std::vector<uint64_t>{20000,50000}));}
      // Where the members of a group stand (formation.h): five in a line of 4 are 4 m apart on one line, turned with the group; rows; all over the circle.
      {Placement q;q.kind="mule";q.count=5;q.spread=4;q.at={100,200,7};auto apart=[](const Vec3& a,const Vec3& b){return std::hypot(a[0]-b[0],a[1]-b[1]);};
       auto ring=points(q);for(auto& x:ring)CHECK(std::fabs(apart(x,q.at)-4)<1e-9&&x[2]==7);

@@ -62,6 +62,7 @@ inline const Def* table(size_t& n){
         {"kind.phase",Type::Int,"",0,1,nullptr,"higgs","Higgs's phase","enemy"},
         {"kind.ring",Type::Int,"",2,100,nullptr,"higgs","Higgs's battle ring radius (m)","enemy"},
         {"kind.radius",Type::Int,"",10,200,nullptr,"hands","the hands' radius (m)","enemy"},
+        {"wait",Type::Int,"",1,600,nullptr,"","comes so many seconds after it is called",""},
         {"until.after",Type::Enum,"stage|run",0,0,"stage","","given back when the stage ends, or the run",""},
         {"until.seconds",Type::Int,"",1,43200,nullptr,"","given back after this many seconds",""},
         {"until.far",Type::Int,"",10,5000,nullptr,"","given back once every porter is this far (m)",""},
@@ -236,7 +237,7 @@ inline std::string unbuilt(const Options& o,const std::string& kind,spawnkinds::
         else if(((name=="aware"&&value=="calm")||name=="move.engage")&&listed("titan,whale,octopus,quad,ghost",kind))built=true;
         else if(name=="kind.dive"||name=="kind.fly")built=kind=="whale"&&value=="false";
         else if(name=="aware"||name=="move.mode"||name=="move.route"||name=="move.engage")built=listed(Walking,kind);   // the walking kinds' AI (spawnreg.h patrols, mod.cpp)
-        else if(name.rfind("until.",0)==0||name.rfind("respawn.",0)==0||name.rfind("wave.",0)==0)built=true;
+        else if(name.rfind("until.",0)==0||name.rfind("respawn.",0)==0||name.rfind("wave.",0)==0||name=="wait")built=true;
         else if(name=="games")built=value!="nearest"&&value!="rival";   // the job glue's (jobrunner.h Glue: which games make it)
         else if(name=="player"||name=="range"||name=="owner")built=true;
         else if(name=="sync")built=value=="owner"||listed(Walking,kind);   // authority: the walking kinds; syncOf resolves the absent default

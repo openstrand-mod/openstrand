@@ -177,7 +177,7 @@ Hand::Hints Hand::hints(const Aim& aim,const Seen& seen,bool pad) const {
     else if(i){h.action="Place "+i->name;h.able=true;}
     if(seen.chosen){
         key("D-pad","Arrows","settings");key("LB RB","Z X","turn");
-        key("Y","C",aim.link==Link::On?"comes when someone gets there":aim.link==Link::Off?"no longer comes from there":"copy");
+        key("Y","C",aim.link==Link::On?aim.beaten?"comes once the chosen are beaten":"comes when someone gets there":aim.link==Link::Off?"no longer comes from there":"copy");
         key("X","Right click","delete");key("","N",seen.words);key("","K","keep as my own");if(seen.chosen>1)key("","J",seen.grouped?"take apart":"join");key("L3","Backspace","undo");key("B","Esc","done");return h;}
     if(job_){key("D-pad","Arrows","change the rules");key("B","Esc","done");return h;}
     key("Back","Tab","catalogue");key("LB RB","1-9","at hand");key("D-pad up","Up","rules");key("","N",seen.words);key("","V","choose around");key("R3","M","from above");key("","PgDn","next thing");key("L3","Backspace","undo");key("Start","Enter","play");key("","P","publish, save");key("","Ctrl Enter","play from here");key("B","Esc","back to Sam");
