@@ -1469,8 +1469,9 @@ BOOL CALLBACK bootstrap_mod(PINIT_ONCE,PVOID,PVOID*) {
             if(c.required) fatal("redirect: REQUIRED mod failed to load/start; provider or hook unavailable\n");
             note(L"MOD_FAILED",L"optional mod failed to load/start",dll);return TRUE;
         }
+        // Not with the virtual pad: players have none (v0.5.0, first look at the player build: nothing was drawn).
+        overlay_hook::frame=reinterpret_cast<overlay_hook::Frame>(reinterpret_cast<void*>(real_gpa(mod_handle,"mod_overlay_present")));
         if(pad_enabled) {
-            overlay_hook::frame=reinterpret_cast<overlay_hook::Frame>(reinterpret_cast<void*>(real_gpa(mod_handle,"mod_overlay_present")));
             auto pad=reinterpret_cast<PadFn>(real_gpa(mod_handle,"mod_pad"));
             if(!pad) fatal("redirect: virtual pad export missing\n");
             pad_source.store(pad,std::memory_order_release);

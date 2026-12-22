@@ -46,7 +46,10 @@ std::pair<const Finder::Want*,const jobclient::Listed*> Finder::newest(uint64_t 
     return best;}
 std::string Finder::modeOf(const jobclient::Listed& j) const {
     auto i=mode_.find(j.id);if(i!=mode_.end()&&has(j.modes,i->second.c_str()))return i->second;
-    return j.modes.empty()?"coop":j.modes.front();}
+    // The document lists its modes in a fixed order, not by what its maker wants first. A job is a convoy unless he says otherwise, so one that
+    // has a race, or a hostile race, is meant as that.
+    for(const char* m:{"hostile","race","coop"})if(has(j.modes,m))return m;
+    return "coop";}
 std::vector<Finder::Item> Finder::items(const Run& run,uint64_t now) const {
     std::vector<Item> v;const std::string q=lower(search_);
     if(q.empty()&&shelf_==Now){

@@ -24,6 +24,10 @@ int main(){
     auto h=f.hint(r,t);CHECK(h.on&&h.ask&&h.text=="Bea wants to play Hill");a=f.press(r,t);CHECK(a.line=="fetch aaaaaaaaaaa1 race"&&f.takeGoWhenLoaded()&&!f.takeGoWhenLoaded());
     CHECK(!f.hint(r,t+AskMs).on);f.movedFrom(true);f.open(t);c=f.catalogue(r,2,t);CHECK(c.cards.size()==2&&c.cards[0].tag=="Bea"&&c.cards[0].verb=="Join"&&c.cards[1].name=="Go back");
     f.key(Key::Right,r,t);CHECK(f.key(Key::Enter,r,t).back);
+    // A match starts as what it was made for, however its document lists the modes; a hostile one where the server has that.
+    {const std::string row=R"("id":"aaaaaaaaaaa1","version":1,"digest":"0000000a00000000","name":"Hill","text":"","author":"Bea","modes":["coop","race","hostile"],"team":{"min":1,"max":8},"tier":"message","ladder":[])";
+     for(const bool on:{true,false}){auto l=mod::jobclient::listOf(std::string(R"({"policy":{"hostile":")")+(on?"on":"off")+"\"},\"jobs\":[{"+row+"}]}");CHECK(l.size()==1);Finder e(7,"F11");e.jobs(l);Run o;e.press(o,t);while(e.shown()&&e.catalogue(o,2,t).shelf!=4)e.key(Key::PageDown,o,t);
+      CHECK(e.key(Key::Enter,o,t).line==std::string("fetch aaaaaaaaaaa1 ")+(on?"hostile":"race"));}}
     // Searching, shelves, and nothing found.
     f.open(t);for(char32_t x:std::u32string(U"titan"))f.type(x);c=f.catalogue(r,2,t);CHECK(c.cards.size()==1&&c.cards[0].facts.find("Boss")!=std::string::npos&&c.cards[0].facts.find("shove")!=std::string::npos);
     f.type(U'x');CHECK(f.catalogue(r,2,t).cards.empty()&&!f.catalogue(r,2,t).nothing.empty());f.key(Key::Back,r,t);CHECK(f.shown());f.key(Key::Back,r,t);CHECK(!f.shown());
