@@ -172,6 +172,18 @@ void toast(const Pen& p,const Scene& s){
     const float a=p.ease("toast",on?1.f:0.f,13,0);if(a<.01f||words.empty())return;
     std::string t=words;t[0]=char(t[0]>='a'&&t[0]<='z'?t[0]-32:t[0]);const float k=p.k,w=std::min(900*k,p.wide(p.f.text,18,t))+72*k,x=(p.w-w)/2,y=(24+22*a)*k;const ImU32 c=good?Good:Bad;t=p.fit(p.f.text,18,t,900*k);
     p.glass(x,y,w,46*k,23*k,a);p.d->AddCircleFilled({x+25*k,y+23*k},13*k,fade((c&0xffffff)|0x30000000,a));p.icon(good?icons::Tick:icons::Warn,x+25*k,y+23*k,14,fade(c,a));p.text(p.f.text,18,x+50*k,y+10.5f*k,fade(Text,a),t);}
+// A job's places from above.
+void plan(const Pen& p,const Plan& m,float x,float y,float w,float in){
+    const float k=p.k,h=w/PlanWide;auto& d=*p.d;auto at=[&](float a,float b){return ImVec2{x+a*w,y+b*h};};
+    p.box(x,y,w,h,fade(rgb(0x0C131A),in),12*k);d.PushClipRect({x,y},{x+w,y+h},true);
+    for(int i=1;i<6;++i)d.AddLine(at(float(i)/6,0),at(float(i)/6,1),fade(0x10ffffff,in),1);
+    for(int i=1;i<4;++i)d.AddLine(at(0,float(i)/4),at(1,float(i)/4),fade(0x10ffffff,in),1);
+    for(auto& q:m.dots)if(q.zone){d.AddCircleFilled(at(q.x,q.y),q.r*w,fade((q.color&0xffffff)|0x30000000,in),48);d.AddCircle(at(q.x,q.y),q.r*w,fade((q.color&0xffffff)|0xC0000000,in),48,1.6f*k);}
+    for(size_t i=0;i+1<m.way.size();++i)d.AddLine(at(m.way[i][0],m.way[i][1]),at(m.way[i+1][0],m.way[i+1][1]),fade(rgb(0x8BE0FF,.6f),in),2*k);
+    for(auto& q:m.dots)if(!q.zone){const auto c=at(q.x,q.y);if(q.mark){d.AddCircleFilled(c,7.5f*k,fade(rgb(0x0C131A),in),24);d.AddCircleFilled(c,5.5f*k,fade(q.color,in),24);}else d.AddCircleFilled(c,std::max(3.2f*k,q.r*w),fade(q.color,in),20);}
+    d.PopClipRect();p.edge(x,y,w,h,fade(Hair,in),12*k,1);
+    if(!m.across.empty())p.text(p.f.text,13,x+w-10*k,y+h-22*k,fade(Soft,in),m.across,1);
+    p.text(p.f.bold,12,x+w/2,y+5*k,fade(Faint,in),"N",.5f);}
 void catalogue(const Pen& p,const Scene& s){
     static Catalogue last;const auto& given=s.catalogue;const float in=p.ease("catalogue",given.open?1.f:0.f,18,0);if(given.open)last=given;if(in<.01f)return;
     const auto& c=last;const auto l=Layout::of(p.w,p.h);const float k=p.k;const float dy=(1-in)*18*k;auto& d=*p.d;
@@ -198,8 +210,9 @@ void catalogue(const Pen& p,const Scene& s){
     const size_t all=c.cards.empty()?0:(c.cards.size()-1)/l.columns+1;if(all>l.rows){const float th=float(l.rows)*(l.cardH+l.gap)-l.gap;p.box(l.grid.x+l.grid.w+9*k,l.grid.y+th*float(first)/float(all)+dy,4*k,th*float(l.rows)/float(all),fade(rgb(0x8FA3B0,.6f),in),2*k);}
     // The one looked at.
     {const auto& b=l.detail;p.box(b.x,b.y+dy,b.w,b.h,fade(rgb(0x070B10,.62f),in),16*k);p.edge(b.x,b.y+dy,b.w,b.h,fade(Hair,in),16*k,1);
-     if(c.card<c.cards.size()){const auto& x=c.cards[c.card];const float side=150*k,cx=b.x+b.w/2,top=b.y+34*k+dy;for(int i=4;i>=1;--i)d.AddCircleFilled({cx,top+side/2},side/2+float(i)*11*k,fade((x.tint&0xffffff)|0x10000000,in),64);d.AddCircleFilled({cx,top+side/2},side/2,fade((x.tint&0xffffff)|0x26000000,in),64);p.icon(x.icon,cx,top+side/2,86,fade(x.tint,in));
-        float y=top+side+34*k;p.text(p.f.bold,25,cx,y,fade(Text,in),x.name,.5f);y+=44*k;const auto m=p.measure(p.f.text,18,x.text,272);p.text(p.f.text,18,b.x+(b.w-m.x)/2,y,fade(rgb(0xC4D3DD),in),x.text,0,272);
+     if(c.card<c.cards.size()){const auto& x=c.cards[c.card];const float side=150*k,cx=b.x+b.w/2,top=b.y+34*k+dy;if(x.plan)plan(p,*x.plan,b.x+18*k,b.y+18*k+dy,b.w-36*k,in);
+        else for(int i=4;i>=1;--i)d.AddCircleFilled({cx,top+side/2},side/2+float(i)*11*k,fade((x.tint&0xffffff)|0x10000000,in),64);if(!x.plan){d.AddCircleFilled({cx,top+side/2},side/2,fade((x.tint&0xffffff)|0x26000000,in),64);p.icon(x.icon,cx,top+side/2,86,fade(x.tint,in));}
+        float y=top+side+(x.plan?46:34)*k;p.text(p.f.bold,25,cx,y,fade(Text,in),x.name,.5f);y+=44*k;const auto m=p.measure(p.f.text,18,x.text,272);p.text(p.f.text,18,b.x+(b.w-m.x)/2,y,fade(rgb(0xC4D3DD),in),x.text,0,272);
         if(!x.facts.empty()){y+=m.y+26*k;d.AddLine({b.x+30*k,y},{b.x+b.w-30*k,y},fade(Hair,in),1);p.text(p.f.bold,14,b.x+30*k,y+16*k,fade(x.tint,in),x.about);float fx=b.x+30*k,fy=y+44*k;size_t from=0;
             while(from<x.facts.size()){size_t to=x.facts.find('|',from);if(to==std::string::npos)to=x.facts.size();const auto w=x.facts.substr(from,to-from);from=to+1;const float fw=p.wide(p.f.text,15,w)+20*k;if(fx+fw>b.x+b.w-24*k){fx=b.x+30*k;fy+=33*k;}
                 if(fy>b.y+b.h-140*k)break;

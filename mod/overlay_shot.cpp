@@ -60,7 +60,8 @@ int main(int n,char** a){
         add("a5","Down the river","A race to Lake Knot, on foot.","Porter 7","0000000e",{"race"},false,"message",12,3,5200,"Bea, 14:02.9");
         add("a6","MULE country","Get your cargo through their camp.","Host Sam","0000000f",{"coop"},false,"enemies",9,4,1300,"");
         f.jobs(v);f.asking({{9,"Visiting Sam","hostile",0xa,3}},100000);card.play=true;
-        if(what=="find"){f.open(100000);f.key(finder::Key::PageUp,r,100000);card.catalogue=f.catalogue(r,2,100000);}else card.hint=f.hint(r,100000);}
+        if(what=="find"){f.open(100000);f.key(finder::Key::PageUp,r,100000);
+            Stage t;t.begin("start:teams",0,10);for(const char* id:{"a1","a2","a3","a4","a5","a6"})f.plan(id,t.e.document());card.catalogue=f.catalogue(r,2,100000);}else card.hint=f.hint(r,100000);}
     else carded=false;
     shot::Picture back;if(!back.readPpm(a[2])){std::puts("no background");return 1;}
     const int W=n>6?std::atoi(a[5]):1920,H=n>6?std::atoi(a[6]):1080;auto out=back.scaled(W,H);

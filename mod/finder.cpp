@@ -108,6 +108,45 @@ void Finder::type(char32_t c){
     if(!shown_||c<32||c==127||search_.size()>=32||(c==32&&search_.empty()))return;
     if(c<0x80)search_+=char(c);else if(c<0x800){search_+=char(0xc0|c>>6);search_+=char(0x80|(c&63));}else return;
     card_=0;}
+std::shared_ptr<const overlay::Plan> planOf(const jobs::Job& j){
+    struct At { double x,z,r;uint32_t color;bool zone,mark; };std::vector<At> v;std::vector<std::array<double,2>> way;
+    auto add=[&](const jobs::Point& p,double r,uint32_t c,bool zone=false,bool mark=false){v.push_back({p.x,p.z,r,c,zone,mark});};
+    for(auto& a:j.areas){jobs::Point c=a.at;double r=a.radius;
+        if(!a.circle){if(a.corners.empty())continue;c={0,0,0};for(auto& q:a.corners){c.x+=q[0];c.z+=q[1];}c.x/=double(a.corners.size());c.z/=double(a.corners.size());r=0;for(auto& q:a.corners)r=std::max(r,std::hypot(q[0]-c.x,q[1]-c.z));}
+        add(c,r,a.capture?Amber:Grey,true);}
+    for(auto& o:j.objects){const auto& s=o.spawn;
+        if(!o.weather.empty())continue;
+        if(!o.structure.empty()){add(s.at,0,0xff8ea0ac);continue;}
+        if(!o.vehicle.empty()){add(s.at,0,0xffc4e36f);continue;}
+        if(!o.cargo.empty()){add(s.at,0,0xff73dcff);continue;}
+        add(s.at,jobs::spawnBoss(s)?0.02:0,Coral);}
+    for(auto& t:j.triggers)for(auto& a:t.actions)if(a.kind==jobs::ActionKind::BossTrap||a.kind==jobs::ActionKind::MuleTrap)add(a.at,a.kind==jobs::ActionKind::BossTrap?0.02:0,Coral);
+    if(!j.start.anywhere){add(j.start.at,0,Green,false,true);way.push_back({j.start.at.x,j.start.at.z});}
+    if(j.line&&j.line->decoded.size()>1){const auto& l=j.line->decoded;const size_t step=std::max<size_t>(1,l.size()/96);for(size_t i=0;i<l.size();i+=step)way.push_back({l[i].x,l[i].z});way.push_back({l.back().x,l.back().z});}
+    else for(auto& c:j.checkpoints)way.push_back({c.at.x,c.at.z});
+    for(auto& c:j.checkpoints)add(c.at,0,Ice);
+    if(j.finish){add(j.finish->at,0,0xffffffff,false,true);way.push_back({j.finish->at.x,j.finish->at.z});}
+    else if(j.line&&!j.line->decoded.empty())add(j.line->decoded.back(),0,0xffffffff,false,true);
+    if(v.size()<2)return nullptr;
+    double x0=1e300,x1=-1e300,z0=1e300,z1=-1e300;auto in=[&](double x,double z,double r){x0=std::min(x0,x-r);x1=std::max(x1,x+r);z0=std::min(z0,z-r);z1=std::max(z1,z+r);};
+    for(auto& q:v)in(q.x,q.z,q.zone?q.r:0);
+    for(auto& q:way)in(q[0],q[1],0);
+    const double wide=std::max({(x1-x0)/.84,(z1-z0)*double(overlay::PlanWide)/.76,40.0}),cx=(x0+x1)/2,cz=(z0+z1)/2;   // metres across the box
+    auto out=std::make_shared<overlay::Plan>();auto px=[&](double x){return float(.5+(x-cx)/wide);};auto py=[&](double z){return float(.5-(z-cz)/wide*double(overlay::PlanWide));};
+    for(auto& q:v)out->dots.push_back({px(q.x),py(q.z),float(q.zone?q.r/wide:q.r),q.color,q.zone,q.mark});
+    if(way.size()>1)for(auto& q:way)out->way.push_back({px(q[0]),py(q[1])});
+    out->across=far(wide)+" across";return out;
+}
+std::string Finder::peek(const Run& run,uint64_t now){
+    if(!shown_)return {};
+    const auto v=items(run,now);if(card_>=v.size()||v[card_].is!=Item::Is::Job)return {};
+    const std::string& id=v[card_].job->id;if(plans_.count(id))return {};
+    if(peeked_!=id){peeked_=id;peekedAt_=now;return {};}
+    if(now<peekedAt_+300)return {};                                            // he looks at it, he does not pass over it
+    plans_[id]=nullptr;return id;}
+size_t Finder::plan(const std::string& id,const std::string& job){
+    if(plans_.size()>200)plans_.clear();
+    const auto j=jobs::parse(job);auto& m=plans_[id];m=j?planOf(*j):nullptr;return m?m->dots.size():0;}
 overlay::Catalogue Finder::catalogue(const Run& run,unsigned region,uint64_t now) const {
     overlay::Catalogue c;c.open=shown_;c.title="Find something to play";c.search=search_;c.shelf=shelf_;
     size_t matches=0,deliveries=0,fights=0,all=0;for(auto& j:jobs_){if(j.trial)continue;++all;matches+=j.match;fights+=fight(j);deliveries+=!j.match&&!fight(j);}
@@ -132,6 +171,7 @@ overlay::Catalogue Finder::catalogue(const Run& run,unsigned region,uint64_t now
         if(j.trial)f.push_back("Still being built");
         if(j.region&&region&&j.region!=region)f.push_back("On another part of the map");
         for(auto& x:f)k.facts+=(k.facts.empty()?"":"|")+x;
+        if(const auto m=plans_.find(j.id);m!=plans_.end())k.plan=m->second;
         k.verb=i.wants?"Join":"Play";c.cards.push_back(k);}
     c.card=v.empty()?0:std::min(card_,v.size()-1);
     if(c.cards.empty())c.nothing=!search_.empty()?"Nothing here is called that.":shelf_==Now?"Nobody is looking for players right now. Pick something and others are asked to join you.":jobs_.empty()?build_.empty()?std::string("There is nothing on this server yet."):"There is nothing on this server yet. Close this and press "+build_+" to build the first one.":"Nothing of this kind yet.";

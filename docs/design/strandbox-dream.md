@@ -810,8 +810,8 @@ after the setup before the reads), `asserts` and `cleanup`. Each assert names a 
 - [ ] **SB-SHARE-015** The author sees a job's versions and opens an older one.
   Not started (value 1, size S) | none | Depends on: SB-SHARE-006 | Accept: Opening version 1 of a job with two
   versions gives version 1's digest. | Matrix: no row yet
-- [ ] **SB-SHARE-016** Before starting, a job shows its route and places on the map and a short preview.
-  Not started (value 2, size M) | none | Depends on: SB-UI-006 | Accept: The board's detail lists route length, traps
+- [x] **SB-SHARE-016** Before starting, a job shows its route and places on the map and a short preview.
+  Live-proven (value 2, size M) | none | Depends on: SB-UI-006 | Accept: The board's detail lists route length, traps
   and tier. | Matrix: no row yet
 - [ ] **SB-SHARE-017** A story entry opened in Strandbox gets rules and triggers on top.
   Built not live (value 2, size M) | docs/players/strandbox.md#story-jobs (`story`); game-free tests; fake world |

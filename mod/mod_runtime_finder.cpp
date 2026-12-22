@@ -71,6 +71,7 @@ void Runtime::tickFinder(uint64_t now){
     if(finderEdge.pressed(modKey(config.playKey),now)&&world&&!other&&!inEvent)finderDo(finder->press(run,now),now);
     if(finder->takeGoWhenLoaded())finderGoUntil=now+20000;
     if(finderGoUntil){using Is=mod::finder::Run::Is;if(now>finderGoUntil||run.is==Is::Ready)finderGoUntil=0;else if(run.is==Is::Loaded&&world){finderGoUntil=0;if(run.metres>mod::finder::GoMetres)finderGo(now);}}
+    if(jobWorker)if(const auto id=finder->peek(run,now);!id.empty())jobWorker->post({"peek:"+id,"GET",std::string(api::Job)+"?id="+id,""});
     // Its keys, as the job board takes them: the game does not hear them while it is open.
     const bool shown=finder->shown();
     if(shown&&!finderKeysTaken)finderKeysTaken=boardKeys.take();

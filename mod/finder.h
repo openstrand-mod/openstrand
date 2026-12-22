@@ -12,6 +12,7 @@
 #include <string>
 #include <vector>
 namespace mod::finder {
+std::shared_ptr<const overlay::Plan> planOf(const jobs::Job&);   // its places from above; nullptr when it has none
 constexpr uint64_t AskMs=45000,HelloMs=15000,SayMs=6000,AfterMs=40000;   // how long an ask is offered, the first hint shown, a line said, what comes next asked after a run
 inline std::string linkOf(const std::string& id){return "https://openstrand-mod.github.io/openstrand/join/#job="+id;}   // as the launcher's jobLinkOf
 constexpr double GoMetres=60;                              // farther from the start than this the key takes him there
@@ -40,6 +41,9 @@ public:
     overlay::Catalogue catalogue(const Run&,unsigned region,uint64_t now) const;
     overlay::Hint hint(const Run&,uint64_t now) const;                             // on: false when there is nothing to tell
     size_t known() const {return jobs_.size();}
+    // The job whose card is looked at and whose plan is not known yet, "" none: asked for once. plan: what the server sent of it (the job as text).
+    std::string peek(const Run&,uint64_t now);
+    size_t plan(const std::string& id,const std::string& job);                  // how many places it shows
 private:
     struct Want { std::string name;uint32_t digest=0;std::string mode;uint64_t at=0;bool no=false,event=false; };
     struct Item { enum class Is : uint8_t { Job,Leave,GoBack,Again,Like } is=Is::Job;const jobclient::Listed* job=nullptr;const Want* want=nullptr;unsigned wants=0; };
@@ -49,7 +53,7 @@ private:
     std::string modeOf(const jobclient::Listed&) const;
     Act load(const jobclient::Listed&,const std::string& mode);
     uint64_t self_;std::string key_;std::vector<jobclient::Listed> jobs_;std::map<uint64_t,Want> wants_;std::map<std::string,std::string> mode_;
-    std::pair<std::string,std::string> last_;std::set<std::string> liked_;   // the job he loaded last here (id, mode); those he has liked
+    std::pair<std::string,std::string> last_;std::set<std::string> liked_;std::map<std::string,std::shared_ptr<const overlay::Plan>> plans_;std::string peeked_;uint64_t peekedAt_=0;   // the job he loaded last here (id, mode); those he has liked
     bool shown_=false,canGoBack_=false;size_t shelf_=0,card_=0;std::string search_,link_,say_,build_;uint64_t overAt_=0,sayUntil_=0,openedAt_=0,firstAt_=0,readAt_=0;bool goWhenLoaded_=false;
 public:
     bool takeGoWhenLoaded(){return std::exchange(goWhenLoaded_,false);}             // he joined someone: to the start as soon as the job is there

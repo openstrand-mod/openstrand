@@ -18,7 +18,11 @@ using Vec3=std::array<double,3>;
 struct Ring { Vec3 at{};float radius=1;uint32_t color=0xffffffff;float width=2;std::vector<Vec3> rim;float wall=0;bool strong=false; };   // rim: its edge on the ground; wall: a glow so many metres high
 struct Line { std::vector<Vec3> points;uint32_t color=0xffffffff;float width=2;bool closed=false,flows=false,arrow=false; };   // flows: dashes that run along it
 struct Label { Vec3 at{};std::string text,sub;uint32_t color=0xffffffff;uint16_t icon=0;int weight=1; };                      // weight: 0 quiet, 1, 2 chosen or pointed at
-struct Card { std::string name,text,tag,facts,about;uint16_t icon=0;uint32_t tint=0xffffffff;std::string verb="Take"; };
+// A place seen from above, north up, instead of the card's big picture: 0..1 across and down a box PlanWide times as wide as high; r in the
+// box's widths. way: walked in this order.
+constexpr float PlanWide=1.5f;
+struct Plan { struct Dot { float x=0,y=0,r=0;uint32_t color=0xffffffff;bool zone=false,mark=false; };std::vector<Dot> dots;std::vector<std::array<float,2>> way;std::string across; };   // zone: its real size, see-through; mark: start and end
+struct Card { std::string name,text,tag,facts,about;uint16_t icon=0;uint32_t tint=0xffffffff;std::string verb="Take";std::shared_ptr<const Plan> plan={}; };
 struct Shelf { std::string name;uint16_t icon=0;uint32_t tint=0xffffffff;size_t count=0; };
 struct Chip { std::string text;uint16_t icon=0;uint32_t tint=0xffffffff; };
 struct Row { std::string label,value;float part=-1;bool toggle=false,on=false,changed=false; };   // part: 0..1 along its range, below 0 none

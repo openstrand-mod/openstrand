@@ -299,7 +299,7 @@ def publish():
     ds(0, 'pad', 'key P 120', 'wait 800', 'press DOWN 120', 'wait 200', *right, 'press A 150', 'wait 1500'); check('opened_from_the_text', said(r'^STRANDBOX opened ridge from the clipboard', 10)); live.pictures('publish-pasted')
     ds(0, 'pad', 'key ENTER 150', 'wait 1000'); check('played_as_a_race', said(r'^JOB loaded .* as race$', 60)); report['played'] = re.findall(r'^(?:JOB|STRANDBOX) .*$', log(0)[m[0]:], re.M)[-14:]; time.sleep(4); live.pictures('publish-played')
     ds(0, 'pad', 'key F6 150', 'wait 4000')
-    ds(1, 'cmd', 'puppet.job', 'find', 'press'); check('the_other_finds_it', bool(until(lambda: 'ridge' in state(1).lower(), 60, 5))); report['found'] = state(1); check('its_finder_is_open', not report['found'].startswith('closed')); live.pictures('publish-found')
+    ds(1, 'cmd', 'puppet.job', 'find', 'press'); check('the_other_finds_it', bool(until(lambda: 'ridge' in state(1).lower(), 60, 5))); report['found'] = state(1); check('its_finder_is_open', not report['found'].startswith('closed')); live.pictures('publish-found'); time.sleep(3); live.pictures('publish-plan'); check('its_plan_is_asked', said(r'^FINDER plan of 000000000001: [2-9]', 10, 1))
     ds(0, 'pad', 'key F6 150', 'wait 3000')
 
 

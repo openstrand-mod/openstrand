@@ -148,10 +148,10 @@
   }
  ],
  "summary": {
-  "Live-proven": 112,
+  "Live-proven": 113,
   "Built not live": 63,
   "Designed": 16,
-  "Not started": 13,
+  "Not started": 12,
   "Needs research": 28
  },
  "items": [
@@ -5778,7 +5778,7 @@
    "id": "SB-SHARE-016",
    "area": "Save, share and publish",
    "behaviour": "Before starting, a job shows its route and places on the map and a short preview.",
-   "status": "Not started",
+   "status": "Live-proven",
    "evidence": "",
    "value": 2,
    "size": "M",

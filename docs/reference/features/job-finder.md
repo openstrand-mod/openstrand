@@ -23,6 +23,9 @@ searches, **Enter** plays, **Esc** closes. A controller works too. Afterwards **
 You are not taken anywhere while you ride, are down or watch a scene. Jobs on the other map (east or central) say so and cannot be reached.
 In a **hostile match** the players may shove each other (**U**, or your own shove key); you take part by choosing one. It never costs blood or cargo there.
 
+**A job from above.** The card looked at for a moment shows the job's places on a small map, north up: start, way, checkpoints, zones, cover, vehicles, cargo and enemies
+(`finder::planOf`, read once with `job`).
+
 **Links.** Publishing a job on the main server copies its link. The link opens a page with **Open in the launcher**; the launcher then plays online and
 the finder opens on that job. Pasting the link under **Join a friend** does the same.
 

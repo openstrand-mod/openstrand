@@ -42,6 +42,12 @@ int main(){
     Finder g(1,"F11");g.show("aaaaaaaaaaa2");CHECK(!g.shown());g.jobs({job("aaaaaaaaaaa1","Hill","0a",{"race"},true,"message",5),job("aaaaaaaaaaa2","Parcel","0b",{"coop"},false,"message",0)});CHECK(g.shown()&&g.catalogue(r,2,t).cards[g.catalogue(r,2,t).card].name=="Parcel");
     Finder n(1,"F11");n.show("zzzzzzzzzzz2");n.jobs({});CHECK(!n.shown()&&n.hint(r,t).text.find("not on this server")!=std::string::npos);
     if(!failures)std::puts("finder: looks, joins who asks, goes to the start, begins, leaves, goes back; search, shelves and links");
+    // The card looked at: its places are asked for once, after a moment, and drawn from above, north up, all inside the box.
+    {Finder g(7,"F11");Run o;g.jobs({job("aaaaaaaaaaa1","Hill","0000000500000000",{"race"},false,"message",0),job("aaaaaaaaaaa2","Dale","0000000600000000",{"race"},false,"message",0)});uint64_t n=100000;CHECK(g.peek(o,n).empty());g.press(o,n);CHECK(g.catalogue(o,2,n).cards.size()==2);
+     const auto first=g.catalogue(o,2,n).cards[0].name=="Hill"?std::string("aaaaaaaaaaa1"):std::string("aaaaaaaaaaa2");CHECK(g.peek(o,n).empty()&&g.peek(o,n+100).empty()&&g.peek(o,n+400)==first&&g.peek(o,n+900).empty()&&!g.catalogue(o,2,n).cards[0].plan);
+     g.plan(first,R"({"format":4,"name":"Hill","start":{"at":[0,0,0]},"checkpoints":[{"id":"c1","at":[100,0,0]},{"id":"c2","at":[100,0,200]}],"areas":[{"id":"a1","circle":{"at":[50,0,100],"radius":60},"capture":true}],"objects":[{"id":"o1","asset":"mule","count":2,"at":[40,0,40]}],"stages":[{"id":"s1","objectives":[{"reach":["c1","c2"]}]}]})");
+     const auto m=g.catalogue(o,2,n).cards[0].plan;CHECK(m&&m->dots.size()==5&&m->way.size()==3&&m->across=="395 m across");if(m){for(auto& q:m->dots)CHECK(q.x-(q.zone?q.r:0)>0&&q.x+(q.zone?q.r:0)<1&&q.y>0&&q.y<1);CHECK(m->way[2][1]<m->way[1][1]&&m->way[1][0]>m->way[0][0]);}
+     g.plan(first,"nonsense");CHECK(!g.catalogue(o,2,n).cards[0].plan);}
     // A draft tried with others: offered only while its maker asks, in no shelf of the jobs, and never liked.
     {Finder g(7,"F11");Run o;auto d=job("tryaaaaaaaa1","Ridge","0000000900000000",{"race","coop"},false,"enemies",0);d.trial=true;g.jobs({job("aaaaaaaaaaa1","Hill","0000000500000000",{"race"},false,"message",0),d});uint64_t n=100000;
      g.press(o,n);g.key(Key::PageUp,o,n);auto w=g.catalogue(o,2,n);CHECK(w.shelves.back().count==1);for(int k=0;k<5;++k){for(auto& x:g.catalogue(o,2,n).cards)CHECK(x.name!="Ridge");g.key(Key::PageDown,o,n);}g.close();
