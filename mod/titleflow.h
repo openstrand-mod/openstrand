@@ -25,6 +25,7 @@
 // Together (TrollTaylor/stranded-together@937adbe, native/mod/quickstart.cpp, title_wait.cpp, newgame_together.cpp,
 // room_together.cpp), checked against build 13300582 and re-made for N-player server authority (CREDITS.md).
 #include "codepatch.h"
+#include "codepins.h"
 #include "discovery.h"
 #include "gamelayout.h"
 #include "groupevents.h"
@@ -130,6 +131,12 @@ struct Bypass {Bypass(){++bypassHere();}~Bypass(){--bypassHere();}Bypass(const B
 GateVerdict checkLoad(uint32_t type,uint32_t index,double nowMs);
 struct LoadRefusal {Spec requested{};GateWhy why=GateWhy::WaitingForLeader;double at=0;};
 std::vector<LoadRefusal> takeLoadRefusals();
+// DSUITitleMenuFunction's Continue (0x32778f0) fades the whole title out, hides it (0x327b1a0) and only then asks for the load, so a
+// load refused there left a black screen for good (live tc4, 2026-12-22). A Continue that has to wait is therefore refused here,
+// before the fade: the menu stays. A refusal is kept as one of the load; a Continue that may start is not yet a load that passed.
+constexpr uint64_t ContinueRva=0x32778f0,ContinueTypeSite=0x327791f;
+const codepins::Table& continuePins();
+bool continueMayStart(double nowMs);
 // The title loads the gate let through (this game's own Continue/Load on the title, or the mod's own authorized load): the
 // coordinator learns from them that this title visit ended in a load, not a New Game. In-world loads are not kept.
 std::vector<Spec> takeLoadPasses();
@@ -263,6 +270,8 @@ private:
 };
 
 // ---- Pure detour builder for LoadRva (testable on fake memory without Windows) ----------------------------------------
+// The same for the title menu's own Continue (ContinueRva, its first six bytes push rbx; sub rsp,0x20), see continueMayStart.
+bool buildContinueDetour(codepatch::Group& group,codepatch::Memory& memory,codepatch::Arena& arena,mod::ImageBase base,uint64_t hook,uint64_t& entry,std::string& why);
 bool buildLoadDetour(codepatch::Group& group,codepatch::Memory& memory,codepatch::Arena& arena,mod::ImageBase base,uint64_t hook,uint64_t& entry,std::string& why);
 
 // ---- The game (Windows; elsewhere these return false or a reason). Game thread unless said. ---------------------------
@@ -274,6 +283,7 @@ bool titleLoad(const discovery::Sampler&,const Spec&);
 std::string installTitleGate(discovery::Sampler&);
 void uninstallTitleGate();
 bool titleGateInstalled();
+std::string titleContinueWhy();   // why the menu's own Continue is not held before its fade, "" when it is
 
 // Native New Game starter seam. Read-only pin probe: "" when the New Game start 0x3279dd0, its seven direct call/jump
 // targets (cue, fade, UI globals, input lock, profile getter/set, settings save), the flow end 0x327b1a0 and both calls of

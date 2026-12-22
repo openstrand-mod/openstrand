@@ -112,6 +112,7 @@ from feature_smoke import entry, parallel
 import os
 import re
 import sys
+import time
 import traceback
 from functools import partial
 
@@ -399,8 +400,14 @@ def press_guest_continue():
     return wait_log(1, REFUSED, 20, mark)
 
 
+def title_pictures(name):
+    """Each game's title screen, a file of its own per game; the menu has to be in it (seen by eye)."""
+    for slot in (0, 1): report[f'picture_{name}_s{slot}'] = ds(slot, 'shot', f'{name}-s{slot}')[-160:]
+
+
 def guest_refused_waiting():
     """The guest's Continue is refused while the host holds Continue/Load (the lab gate or the automatic one)."""
+    title_pictures('before')
     refused = press_guest_continue()
     live.require('guest_continue_refused', refused)
     if refused:
@@ -411,6 +418,11 @@ def guest_refused_waiting():
     report['after_refusal_s1'] = (after or '')[:200]
     check('guest_not_in_world_after_refusal', not in_world(after))
     check('guest_still_on_title_after_refusal', title_screen(after))
+    for wait in (0, 6): time.sleep(wait); title_pictures(f'refused{wait}')
+    # The menu is still there: a refusal after the game's own fade left a black screen (live tc4).
+    for slot in (0, 1): check(f'held_before_the_fade_s{slot}', 'TITLEFLOW Continue is held before the title fades' in log(slot))
+    lit = re.search(r'"mean":([0-9.]+)', report['picture_refused6_s1'])   # the title about 110, a black screen 0
+    check('guest_title_not_black', bool(lit) and float(lit.group(1)) > 40)
 
 
 class StagedNewGame:

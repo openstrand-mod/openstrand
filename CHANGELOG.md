@@ -3,6 +3,17 @@
 User-visible changes in each OpenStrand release, newest first. For players and server hosts. Feature-by-feature
 verification status is in [STATUS.md](STATUS.md).
 
+## v0.4.5 (2026-12-22, alpha)
+
+One fix for joining a friend's story. Checked with the tests of the changed parts and live on two game copies (Steam). A server from v0.4.4
+works with it.
+
+### Fixed
+
+- **A guest who chooses Continue before the host no longer gets a black screen.** The title faded out before the load was refused and stayed
+  black until the host continued; when the host started a new game or picked another save, the guest was stuck there. The menu now
+  stays, and the guest still loads in when the host continues. Not on the Xbox app yet.
+
 ## v0.4.4 (2026-12-22, alpha)
 
 Other players, your own character and anyone riding in a vehicle now move in every frame your game draws instead of about
