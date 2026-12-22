@@ -40,7 +40,7 @@ double ground2(const jobs::Point& a,const jobs::Point& b){return std::hypot(a.x-
 namespace {
 struct Option { const char* name;const char* label;const char* unit;const char* off;int first,step;const char* help; };
 extern const Option Options[20];
-constexpr unsigned MembersDrawn=40;
+constexpr unsigned MembersDrawn=40,ArmedAtOnce=120;
 bool offered(const Option&,const std::string& kind,const trapopts::Options& has,spawnkinds::Behaviour);   // this build can do it with this one
 // What can be set on a thing, for the catalogue: "Size|Name|...".
 std::string facts(const Kind& k){
@@ -111,7 +111,8 @@ std::vector<Deed> deeds(const jobeditor::Editor& e,const std::vector<std::string
     std::vector<Deed> v;const std::string lacks=missing(e),name=e.draft().name;const bool named=name!="New job";
     auto add=[&](const std::string& id,const std::string& n,const std::string& text,const char* tag,uint16_t icon,uint32_t tint,const char* verb){overlay::Card c;c.name=n;c.text=text;c.tag=tag;c.icon=icon;c.tint=tint;c.verb=verb;v.push_back({id,c});};
     const std::string no=!why.empty()?why:lacks;
-    add("do:publish","Publish",!no.empty()?no:std::string("Puts it on this server for everyone to play")+(named?"":". You name it first"),no.empty()?"":"Not yet",Message,no.empty()?Leaf:White,"Publish");
+    const bool again=!e.draft().id.empty()&&e.draft().id.rfind("local-",0)!=0;   // on the server already, by him
+    add("do:publish",again?"Publish again":"Publish",!no.empty()?no:again?std::string("The next version of it. Everyone who opens it gets this one"):std::string("Puts it on this server for everyone to play")+(named?"":". You name it first"),no.empty()?"":"Not yet",Message,no.empty()?Leaf:White,"Publish");
     const std::string hold=!why.empty()?why:!tryWhy.empty()?tryWhy:lacks;
     add("do:trial","Try it with others",!hold.empty()?hold:"Everyone here is asked to try it with you. It is not published",hold.empty()?"":"Not yet",Hands,hold.empty()?Mint:White,"Try it");
     add("do:save","Save",lacks.empty()?named?"Keeps \""+name+"\" on this PC":"Keeps it on this PC. You name it first":lacks,lacks.empty()?"":"Not yet",Save,Ice,"Save");
@@ -214,6 +215,10 @@ std::vector<Setting> settings(const jobeditor::Editor& e){
         r.toggle("Unhurt while you try it","unhurt",e.dryUnhurt(),"Only when you try it from here. For the others, and for you once it is published, everything hurts.");
         // What there is room for.
         const unsigned c=jobs::ownCargo(j),v=jobs::vehiclesOf(j),w=jobs::weatherOf(j);unsigned groups=0,bodies=0;for(auto& o:j.objects)if(!o.fixed()){++groups;bodies+=std::max(1u,o.spawn.count);}
+        // People and MULEs share the game's 288 places for weapons and 256 for actors: what does not fit waits until others are gone.
+        unsigned armed=0;for(auto& o:j.objects)if(!o.fixed())if(const auto* k=spawnkinds::find(o.spawn.spawn);k&&(k->family==spawnkinds::Family::Mule||k->family==spawnkinds::Family::Human))armed+=std::max(1u,o.spawn.count);
+        if(armed){Setting s;s.look.label="Armed enemies";s.look.value=std::to_string(armed)+" of about "+std::to_string(ArmedAtOnce);s.look.part=std::min(1.f,float(armed)/float(ArmedAtOnce));s.look.changed=armed>ArmedAtOnce;
+            s.help=armed>ArmedAtOnce?"More than the game can hold at once. Those too many wait until others are beaten.":"How many people and MULEs the game can hold at once, with some room for its own camps.";r.v.push_back(s);}
         Setting room;room.look.label="In it now";room.look.value=std::to_string(j.objects.size()+j.checkpoints.size()+j.areas.size())+" things";
         room.help=std::to_string(bodies)+" enemies in "+std::to_string(groups)+" groups, cargo "+std::to_string(c)+" of "+std::to_string(jobs::CasesMax)+", vehicles "+std::to_string(v)+" of "+std::to_string(vehiclekinds::Most)+", weather "+std::to_string(w)+" of "+std::to_string(skykinds::Most)+", zones "+std::to_string(j.areas.size())+" of "+std::to_string(jobs::AreasMax)+".";r.v.push_back(room);
         return r.v;}

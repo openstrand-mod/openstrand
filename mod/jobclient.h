@@ -34,7 +34,7 @@ struct Asking { uint64_t player=0;std::string name,mode;uint32_t digest=0;int64_
     uint32_t team=0;int64_t since=0;unsigned players=0; };   // team: not a wish but a run under way that takes others, its convoy; since: for so many seconds   // who wants to play what (the rule open_play); event: the server itself invites everyone (job_events)
 std::vector<Asking> askingOf(const std::string& body);
 std::vector<Listed> listOf(const std::string& body);
-struct Got { std::string job,digest,paste; };             // job: the canonical document as JSON text
+struct Got { std::string job,digest,paste;bool mine=false; };             // job: the canonical document as JSON text
 std::optional<Got> jobOf(const std::string& body,std::string* why=nullptr);
 inline bool trialId(const std::string& id){return id.rfind("try",0)==0;}   // a draft tried with others: nobody's published job, so no runs are told, no board, no like
 bool serverId(const std::string& id);                     // a published job's id (12 of the server's base32)

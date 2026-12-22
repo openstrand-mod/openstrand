@@ -274,6 +274,7 @@ void Jobs::ask(uint64_t relayId,const std::string& name,uint32_t digest,uint8_t 
     for(auto i=asks_.begin();i!=asks_.end();)i=now-i->second.at>AskSeconds?asks_.erase(i):std::next(i);
     if(asks_.size()<AsksMax||asks_.count(relayId))asks_[relayId]={name.empty()?std::string("A player"):name,digest,mode,now};
 }
+void Jobs::askNoMore(uint64_t relayId,uint32_t digest){std::lock_guard<std::mutex> g(lock_);const auto i=asks_.find(relayId);if(i!=asks_.end()&&i->second.digest==digest)asks_.erase(i);}
 void Jobs::running(uint64_t relayId,const std::string& name,uint32_t digest,uint8_t mode,uint32_t team,int64_t now){
     std::lock_guard<std::mutex> g(lock_);
     for(auto i=under_.begin();i!=under_.end();)i=now-i->second.at>RunningSeconds?under_.erase(i):std::next(i);
@@ -375,7 +376,7 @@ Reply Jobs::api(World& w,const std::string& method,const std::string& call,const
                 if(!own&&!owner)fail(404,"job is hidden");
             }
             if(call=="job-board"){const auto digest=q["digest"].empty()?e.versions.back().doc.digest:q["digest"];return ok(board(p,e.id,digest));}
-            const auto& v=version(e,q["version"].empty()?0:queryInt(q["version"]));auto out=Value::object();out.set("job",v.doc.value);out.set("digest",v.doc.digest);out.set("paste",jobdoc::paste(v.doc));out.set("tier",v.doc.tier);out.set("traps",v.doc.traps);out.set("liked",!account.empty()&&e.likes.count(account)!=0);out.set("likes",int64_t(e.likes.size()));return ok(out);
+            const auto& v=version(e,q["version"].empty()?0:queryInt(q["version"]));auto out=Value::object();out.set("job",v.doc.value);out.set("digest",v.doc.digest);out.set("paste",jobdoc::paste(v.doc));out.set("tier",v.doc.tier);out.set("traps",v.doc.traps);out.set("liked",!account.empty()&&e.likes.count(account)!=0);out.set("mine",!account.empty()&&e.account==account);out.set("likes",int64_t(e.likes.size()));return ok(out);
         }
         if(call=="job-publish"||call=="job-trial"){
             fields(in,{"player","job"});

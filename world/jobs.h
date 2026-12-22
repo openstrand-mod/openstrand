@@ -63,6 +63,7 @@ public:
     // In memory only. mode: 1 convoy, 2 race, 3 hostile, as the relay's.
     static constexpr int64_t AskSeconds=60;static constexpr size_t AsksMax=64;
     void ask(uint64_t relayId,const std::string& name,uint32_t digest,uint8_t mode,int64_t now);
+    void askNoMore(uint64_t relayId,uint32_t digest);
     // Runs under way that take others (their members say so every ten seconds), told in the list as `running` until RunningSeconds after the last.
     static constexpr int64_t RunningSeconds=25;
     void running(uint64_t relayId,const std::string& name,uint32_t digest,uint8_t mode,uint32_t team,int64_t now);

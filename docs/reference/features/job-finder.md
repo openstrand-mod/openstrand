@@ -27,6 +27,9 @@ In a **hostile match** the players may shove each other (**U**, or your own shov
 takes the player to its start and in, on the others' clock; they tell him what happened (`Glue::tellAgain`: Started, checkpoints, triggers, points; events may come twice or in any
 order). In a team match he takes the smallest side. His run has no place on the boards. A plain race cannot be joined late.
 
+**Change it.** Under **Right now**, for the job taken from the list last: it opens in the [Strandbox](strandbox.md#building-from-the-air), the player's own with its id (publishing makes
+the next version), someone else's as a fork. `GET job` says `mine`.
+
 **A job from above.** The card looked at for a moment shows the job's places on a small map, north up: start, way, checkpoints, zones, cover, vehicles, cargo and enemies
 (`finder::planOf`, read once with `job`).
 

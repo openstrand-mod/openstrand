@@ -245,7 +245,7 @@ inline bool signalKindKnown(uint8_t k){return (k>=1&&k<=SignalKindLast)||k==uint
 // A signal for one named player (a like, a transfusion and its answer, a carry's messages), not for everyone near (a ping,
 // a scan, quick chat: its target is the line, 1..QuickChatMax).
 inline bool jobKind(SignalKind k){return k==SignalKind::JobJoin||k==SignalKind::JobEvent||k==SignalKind::JobLeave;}
-constexpr uint8_t JobStateHeld=3,JobStateRunning=4;   // of JobJoin's argument (mod/jobs.h State): running, told every JoinRunningMs by who is in a run that takes others
+constexpr uint8_t JobStateNone=0,JobStateHeld=3,JobStateRunning=4;   // of JobJoin's argument (mod/jobs.h State): none, naming no convoy, he wants to play it no more; running, told every JoinRunningMs by who is in a run that takes others
 constexpr uint8_t JobEventKindLast=16,JobLeaveLast=4,JobStateLast=8,JobModeLast=3,JobModeHostile=3;
 constexpr uint64_t JobEveryMs=250;constexpr size_t JobsPerMinute=120;
 // The server's rate for them: JobBurst in any JobBurstMs (twice the player's) and JobsPerMinute. The player's spacing is

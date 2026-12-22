@@ -22,6 +22,10 @@ In no download yet. Checked with game-free tests; seen live only where an entry 
 - **Strandbox with a controller only.** Both sticks pressed open it. Names and messages can be chosen from ready ones that fit the job. Seen live.
 - **Join a match or a convoy that is already going on.** F11 lists it under **Right now** as **Under way**, with how many are in it. You get the running clock, the score and the
   enemies already set off, and the smaller side in a team match. Needs a server of this version. Seen live.
+- **Change a job from F11.** After you took a job from the list, **Change it** opens it in the Strandbox: your own for its next version, someone else's as a copy of your own.
+  Seen live.
+- **While you build, the rules say how many armed enemies the game can hold at once.**
+- **A wish to play is over when it is over.** Whoever closed a job or began it still asked others for up to 45 seconds; they came to an empty start. Seen live.
 - **Someone who drops a job is no longer counted as still in it.** The others could wait for them for ever.
 - **F11 shows a job from above before you play it:** the start, the way, zones, cover and enemies on a small map. Seen live.
 - **Try a job with others before you publish it.** Everyone on the server is asked, joins with one key, and you are back at building afterwards. Seen live.

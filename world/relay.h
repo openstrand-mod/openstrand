@@ -155,6 +155,7 @@ struct RelayConfig {
     std::function<void(size_t players)> everyFew;   // every five seconds: how many of this server's players are on
     // running: a member of a run that takes others says it goes on (JobJoin naming its convoy, state running); under the same rule.
     std::function<void(uint64_t player,const std::string& name,uint32_t digest,uint8_t mode,uint32_t team)> running;
+    std::function<void(uint64_t player,uint32_t digest)> askedNoMore;
     std::function<bool()> askEveryone;static constexpr uint64_t AskEveryMs=10000;
     size_t maxPlayers=RelayPlayersMax;       // 1..RelayPlayersMax
     uint32_t seed=1;                         // roster stream numbers start here: random in the server, fixed in tests

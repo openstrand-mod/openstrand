@@ -19,6 +19,7 @@ void Runtime::finderDo(const mod::finder::Act& a,uint64_t now){
     if(!a.say.empty())finder->say(a.say,now);
     if(a.refresh)finderListAt=0;
     if(!a.line.empty()){note(("FINDER "+a.line+"\n").c_str());commandInbox.post("puppet.job",mod::commands::line(a.line,mod::runStamp()),now);}
+    if(!a.build.empty()&&jobWorker){note(("FINDER opens "+a.build+" to change it\n").c_str());jobWorker->post({"build","GET",std::string(api::Job)+"?id="+a.build,""});finder->say("Opening it...",now);}
     if(a.go)finderGo(now);
     if(a.back&&finderFrom){finderMove={*finderFrom,now,now+12000,0,true};finderFrom.reset();finder->movedFrom(false);note("FINDER back to where he was\n");}}
 void Runtime::finderGo(uint64_t now){
@@ -45,7 +46,8 @@ void Runtime::tickFinderMove(uint64_t now){
     if(!movePorter(t,false))noteLimited("finder-move",5000,"FINDER he could not be moved\n");}
 void Runtime::finderSignals(const std::vector<ds::broadcast::SignalNews>& in,uint64_t now){
     if(!finder)return;
-    for(auto& n:in)if(n.kind==ds::broadcast::SignalKind::JobJoin&&!ds::broadcast::jobTeam(n.target)&&finder->heard(n.source,n.serial,now))finderListAt=0;}
+    for(auto& n:in)if(n.kind==ds::broadcast::SignalKind::JobJoin&&!ds::broadcast::jobTeam(n.target)&&ds::broadcast::jobArg(n.target)==ds::broadcast::JobStateNone)finder->over(n.source,n.serial);
+        else if(n.kind==ds::broadcast::SignalKind::JobJoin&&!ds::broadcast::jobTeam(n.target)&&finder->heard(n.source,n.serial,now))finderListAt=0;}
 std::string Runtime::finderCommand(const std::vector<std::string>& w,uint64_t now){
     if(!finder)return "the job finder is off here";
     using K=mod::finder::Key;static const std::map<std::string,K> keys={{"up",K::Up},{"down",K::Down},{"left",K::Left},{"right",K::Right},{"enter",K::Enter},{"back",K::Back},{"pgup",K::PageUp},{"pgdn",K::PageDown},{"erase",K::Erase}};

@@ -184,6 +184,7 @@ namespace mod_runtime {
             const std::string& tag=req.tag;
             if(tag.rfind("run-",0)==0){jobReports_.answer(req,ans,now);continue;}
             if(tag=="trial"){strandboxTrial(ans,now);continue;}
+            if(tag=="build"){strandboxBuild(ans,now);continue;}
             if(tag.rfind("peek:",0)==0){const auto got=ans.status==200?mod::jobclient::jobOf(ans.body):std::nullopt;if(got&&finder){const auto n=finder->plan(tag.substr(5),got->job);note(("FINDER plan of "+tag.substr(5)+": "+std::to_string(n)+" places\n").c_str());}continue;}   // without it the card has its icon
             if(tag.rfind("publish-sb:",0)==0||tag=="edit-fetch"){strandboxAnswer(tag,ans);continue;}
             if(ans.status!=200){note(("JOB server "+tag+": "+(ans.status?std::to_string(ans.status)+" "+mod::jobclient::errorOf(ans.body):std::string("no answer"))+"\n").c_str());

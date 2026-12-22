@@ -901,7 +901,10 @@ void Relay::signal(Player& s,const bc::Signal& k,uint64_t now){
             auto it=players_.find(id);if(it==players_.end())continue;
             Player& r=it->second;if(r.link||!r.shown.count(s.id))continue;
             sendPlayer(r,b.data(),b.size());++stats_.signalsSent;told.insert(id);}
-        if(k.kind==bc::SignalKind::JobJoin&&!team&&open&&(!s.askedAt||now>=s.askedAt+RelayConfig::AskEveryMs)){
+        if(k.kind==bc::SignalKind::JobJoin&&!team&&open&&bc::jobArg(k.target)==bc::JobStateNone){   // his wish is over: whoever heard of it hears that too
+            s.askedAt=0;if(config_.askedNoMore)config_.askedNoMore(s.id,k.serial);
+            for(auto& [id,r]:players_){if(id==s.id||told.count(id)||r.link)continue;sendPlayer(r,b.data(),b.size());++stats_.signalsSent;}}
+        else if(k.kind==bc::SignalKind::JobJoin&&!team&&open&&(!s.askedAt||now>=s.askedAt+RelayConfig::AskEveryMs)){
             s.askedAt=now;if(config_.asked)config_.asked(s.id,s.nickname,k.serial,bc::jobField(k.target));
             for(auto& [id,r]:players_){if(id==s.id||told.count(id)||r.link)continue;sendPlayer(r,b.data(),b.size());++stats_.signalsSent;}}
 #ifndef MUTANT_RELAY_JOB_TEAM

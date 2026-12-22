@@ -323,6 +323,20 @@ bool flycamAllowed(Runtime& r){return r.inWorldNow()&&!(r.cache.local.flags&(ds:
         if(!flyEditing)return;
         editor->dryFrom(std::nullopt);editorTrial=true;editorTrialId=id;flyBack(FlyReturn::Play);
     }
+    // A published job to change (the finder): his own for its next version, someone else's as a copy of his own; the view goes to its start.
+    void Runtime::strandboxBuild(const mod::jobclient::Answer& ans,uint64_t now){
+        if(!editor)return;
+        auto no=[&](const std::string& why){note(("STRANDBOX not opened to change: "+why+"\n").c_str());if(finder)finder->say("It could not be opened: "+why,now);};
+        if(ans.status!=200){no(ans.status?mod::jobclient::errorOf(ans.body):std::string("no answer"));return;}
+        std::string why;const auto got=mod::jobclient::jobOf(ans.body,&why);if(!got){no(why);return;}
+        flySave();
+        if(!editor->load(got->job,&why)){no(why);return;}
+        if(!got->mine)editor->apply("fork",editorHere(),now);
+        note(("STRANDBOX opened "+editor->draft().name+(got->mine?" for its next version\n":" as a copy of his own\n")).c_str());
+        if(jobGlue&&jobGlue->runner()){jobGlue->unload();}
+        flySay=got->mine?"Your job: P publishes its next version":"Your own copy now: change what you like";flyGood=true;flySaidAt=now;flySayUntil=now+8000;
+        const auto& s=editor->draft().start.at;mod::flycam::View v;v.at={s.x,s.z-28,s.y+24};v.yaw=0;v.pitch=0.7;flyResume=v;flyWanted=true;
+    }
     // The flight is over, whatever ended it.
     void Runtime::flyEnd(){
         if(!flyEditing)return;

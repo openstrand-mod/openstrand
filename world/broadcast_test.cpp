@@ -927,6 +927,11 @@ static void wishForEveryone(){
 // A run under way on a server open to everyone: who joins it from far away is of the same group, both hear each other, and the list is told of it.
 // Without the rule he is alone with the convoy's number, as before.
 static void runUnderWay(){
+    {   // A wish withdrawn: everyone hears it at once, however soon after it, and the list too.
+        RelayConfig c;std::vector<uint64_t> gone;c.askEveryone=[]{return true;};c.askedNoMore=[&](uint64_t id,uint32_t digest){gone.push_back(id*100+digest);};
+        Sim s(c);auto& a=s.add(1,"Ann",{0,0,0});auto& f=s.add(3,"Fay",{9000,0,0});s.run(1500);f.client->takeSignals();
+        CHECK(a.client->signal(bc::SignalKind::JobJoin,7,bc::jobTarget(0,2,1,0),{0,0,0},a.clock(s.now)));s.step(1000);CHECK(f.client->takeSignals().size()==1&&gone.empty());
+        CHECK(a.client->signal(bc::SignalKind::JobJoin,7,bc::jobTarget(0,2,bc::JobStateNone,0),{0,0,0},a.clock(s.now)));s.step(1000);const auto n=f.client->takeSignals();CHECK(n.size()==1&&bc::jobArg(n[0].target)==0&&gone==std::vector<uint64_t>{107});}
     for(const bool open:{true,false}){
         RelayConfig c;std::vector<std::string> told;c.askEveryone=[open]{return open;};c.running=[&](uint64_t id,const std::string& name,uint32_t digest,uint8_t mode,uint32_t team){told.push_back(std::to_string(id)+name+std::to_string(digest)+"/"+std::to_string(mode)+"/"+std::to_string(team));};
         Sim s(c);auto& a=s.add(1,"Ann",{0,0,0});auto& f=s.add(3,"Fay",{9000,0,0});auto& x=s.add(4,"Xi",{9000,0,20});s.run(1500);

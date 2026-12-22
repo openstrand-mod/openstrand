@@ -63,7 +63,7 @@ std::vector<Asking> askingOf(const std::string& body){
 std::optional<Got> jobOf(const std::string& body,std::string* why){
     auto v=parsed(body);
     if(!v||!v->isObject()||!v->get("job").isObject()){if(why)*why="the server's answer has no job";return std::nullopt;}
-    Got g;g.job=v->get("job").dump();g.digest=v->get("digest").string();g.paste=v->get("paste").string();return g;
+    Got g;g.job=v->get("job").dump();g.digest=v->get("digest").string();g.paste=v->get("paste").string();g.mine=v->get("mine").boolean();return g;
 }
 bool serverId(const std::string& id){return id.size()==12&&id.find_first_not_of("0123456789abcdefghjkmnpqrstvwxyz")==std::string::npos;}
 const char* eventName(jobs::EventKind k){

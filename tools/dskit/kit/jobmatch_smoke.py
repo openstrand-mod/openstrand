@@ -14,6 +14,7 @@ find      the job finder: s0 finds the match and is taken to its start, s1 is as
 events    the server invites both to its job by itself (rule job_events), and both come.
 trial     a draft tried with others: s0 builds a match and takes Try it with others; s1 is asked, joins with one key, both play; nothing is published; F6 brings s0 back to building.
 under     a run under way: s0 begins a match alone and scores; s1, far away, finds it under Right now, joins with Enter and is in it, with s0's points and clock.
+change    a published job changed from the finder: s1 opens s0's as a copy of his own and publishes it as a new job; s0 opens his own and publishes its next version.
 late      a convoy: s1 is 350 m away when s0 sets off a group, and gets its own copy later, once near: one.
 chain     a convoy: a second group waits until the first is beaten (by s0) and somebody was in the area (s1), and comes 10 s later, once in each game.
 publish   a match built from the air and published there, as a player without the debug menu does it.
@@ -69,13 +70,13 @@ JOBS['online'] = job('Smoke online match', modes=['hostile', 'race'], pvp=dict(a
 
 def configure(c, slot):
     c.update(jobs=True, job_actions='boss', virtual_pad=True, puppet_probe=True)
-    if {'online', 'find', 'publish', 'events', 'trial', 'under'} & set(PARTS):   # the server listens by now: a job token for this copy's account, as hostile_smoke
+    if {'online', 'find', 'publish', 'events', 'trial', 'under', 'change'} & set(PARTS):   # the server listens by now: a job token for this copy's account, as hostile_smoke
         c.update(hostile=True)
         token = live.http('POST', '/coop/job-token', {'player': ACCOUNTS[slot], 'publish': True}, header='X-Coop-Job-Token').get('token', '')
         check(f'job_token_s{slot}', bool(token))
         c.update(online_server=f'http://127.0.0.1:{live.port}/{live.key}/k/{ACCOUNTS[slot]}/auth/ds', job_token=token)
-    if {'publish', 'trial'} & set(PARTS): c.update(strandbox=True)
-    if {'find', 'publish', 'events', 'trial', 'under'} & set(PARTS): c.update(job_finder=True, hostile_key=0x55)
+    if {'publish', 'trial', 'change'} & set(PARTS): c.update(strandbox=True)
+    if {'find', 'publish', 'events', 'trial', 'under', 'change'} & set(PARTS): c.update(job_finder=True, hostile_key=0x55)
 
 
 def write_jobs():
@@ -279,6 +280,29 @@ def under():
     check('both_finished', bool(both(r'^JOB state running -> finished', 240, m))); report['under_ends'] = [re.findall(r'^JOB (?:result|Smoke match).*$', log(s)[m[s]:], re.M)[-3:] for s in (0, 1)]
 
 
+def change():
+    until(lambda: all('JOBS server policy' in log(s) for s in (0, 1)), 40, 2); mark = len(log(0)); ds(0, 'cmd', 'puppet.job', 'publish', 'match')
+    live.require('match_published', bool(until(lambda: re.search(r'^JOB published ', log(0)[mark:], re.M), 20))); began = time.time()
+    ident = re.findall(r'^JOB published (\S+)', log(0)[mark:], re.M)[-1]
+    for s in (0, 1): goto(s, 4 * s, 4 * s)
+    time.sleep(8)
+    def opened(s, says):
+        m = len(log(s)); ds(s, 'cmd', 'puppet.job', 'find', 'press'); time.sleep(4); ds(s, 'cmd', 'puppet.job', 'find', 'key', 'enter')
+        live.require(f'loaded_s{s}', bool(until(lambda: re.search(r'^JOB loaded ' + ident, log(s)[m:], re.M), 30))); time.sleep(3); ds(s, 'cmd', 'puppet.job', 'unload'); time.sleep(2); ds(s, 'cmd', 'puppet.job', 'find', 'press'); time.sleep(2)
+        for _ in range(5):
+            if 'shelf Right now' in state(s): break
+            ds(s, 'cmd', 'puppet.job', 'find', 'key', 'pgup'); time.sleep(1)
+        for _ in range(4):
+            if 'on Change it' in state(s): break
+            ds(s, 'cmd', 'puppet.job', 'find', 'key', 'right'); time.sleep(1)
+        live.pictures(f'change-card-s{s}'); ds(s, 'cmd', 'puppet.job', 'find', 'key', 'enter')
+        live.require(f'opened_s{s}', bool(until(lambda: re.search(r'^STRANDBOX opened Smoke match ' + says, log(s)[m:], re.M) and re.search(r'^STRANDBOX flying', log(s)[m:], re.M), 40))); time.sleep(3); live.pictures(f'change-open-s{s}')
+        ds(s, 'pad', 'key P 120', 'wait 1200'); time.sleep(2); live.pictures(f'change-publish-s{s}'); k = len(log(s)); ds(s, 'pad', 'press A 150', 'wait 1500')
+        return lambda: (re.findall(r'^JOB published (\S+) v(\d+)', log(s)[k:], re.M) or [None])[-1]
+    time.sleep(max(0, 62 - (time.time() - began))); got = opened(0, 'for its next version'); live.require('next_published', bool(until(got, 20))); report['next'] = got(); check('own_is_its_next_version', got() == (ident, '2')); ds(0, 'pad', 'key F6 150', 'wait 3000')
+    got = opened(1, 'as a copy of his own'); live.require('copy_published', bool(until(got, 20))); report['copy'] = got(); check('copy_is_a_new_job', got()[0] != ident and got()[1] == '1'); ds(1, 'pad', 'key F6 150', 'wait 3000')
+
+
 def late():
     m = begin('late', 'coop'); made = lambda s: len(re.findall(r'^SPAWNREG group \d+ mule ready in', log(s)[m[s]:], re.M))
     goto(1, 0, -150); time.sleep(8); goto(0, 0, 185)
@@ -389,10 +413,10 @@ def teams():
 
 try:
     on = lambda rule, *parts: ('--policy-set', rule) if set(parts) & set(PARTS) else ()
-    live.setup(configure, (*on('hostile=on', 'online', 'find', 'publish', 'events', 'trial', 'under'), *on('open_play=on', 'find', 'publish', 'events', 'trial', 'under'), *on('job_events=2', 'events')), before_launch=write_jobs)
+    live.setup(configure, (*on('hostile=on', 'online', 'find', 'publish', 'events', 'trial', 'under', 'change'), *on('open_play=on', 'find', 'publish', 'events', 'trial', 'under', 'change'), *on('job_events=2', 'events')), before_launch=write_jobs)
     for slot in ALL: ds(slot, 'cmd', 'puppet.ride', 'on')
     time.sleep(3)
-    for part in PARTS: dict(match=match, delivery=delivery, online=online, teams=teams, find=find, starters=starters, events=events, publish=publish, chain=chain, trial=trial, late=late, under=under)[part]()
+    for part in PARTS: dict(match=match, delivery=delivery, online=online, teams=teams, find=find, starters=starters, events=events, publish=publish, chain=chain, trial=trial, late=late, under=under, change=change)[part]()
     check('alive', live.alive())
 except (Exception, SystemExit, KeyboardInterrupt):
     live.ok = False

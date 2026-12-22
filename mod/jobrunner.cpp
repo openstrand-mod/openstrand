@@ -113,6 +113,7 @@ void Glue::leave(unsigned how){
 // Taken away while the run is on: the convoy is told, or it would count him as one who is still there (live uw3).
 void Glue::unload(){
     if(runner_&&(lastState_==jobs::State::Running||lastState_==jobs::State::Suspended))leave(1);
+    else if(runner_&&!dry_&&(lastState_==jobs::State::Loaded||lastState_==jobs::State::Ready))queue({bc::SignalKind::JobJoin,digest32_,bc::jobTarget(0,uint8_t(runner_->mode()),bc::JobStateNone,0)});   // nor does he want to play it any more
     cleanupTraps("unloaded");runner_.reset();
 #ifdef MUTANT_LASTRUN_UNLOAD
     last_run_.reset();   // the mutant: the last run forgotten with the job
@@ -195,7 +196,8 @@ void Glue::signal(const SignalIn& n,uint64_t now){
         const std::string who=n.source==self_?std::string("You"):(n.name.empty()?"player "+std::to_string(n.source):n.name);
         if(countdown_.armed()||!runner_->hold(now+CountdownMs,jobs::Runner::teamId(n.source,digest32_))){log_.push_back("JOB start together from "+clean(who)+" ignored\n");return;}
         countdown_.arm(now+CountdownMs,who);askedAt_=0;starter_=n.source;log_.push_back("JOB start together from "+clean(who)+": convoy "+std::to_string(runner_->team())+"\n");return;}
-    case bc::SignalKind::JobJoin:if(bc::jobArg(n.target)==stateCode(jobs::State::Loaded)){coming_[n.source]=now;return;}   // on his way: not at the start yet
+    case bc::SignalKind::JobJoin:if(!bc::jobTeam(n.target)&&bc::jobArg(n.target)==bc::JobStateNone){coming_.erase(n.source);joiners_.erase(n.source);return;}
+        if(bc::jobArg(n.target)==stateCode(jobs::State::Loaded)){coming_[n.source]=now;return;}   // on his way: not at the start yet
         coming_.erase(n.source);joiners_[n.source]=now;if(bc::jobTeam(n.target)){joined_[n.source]=bc::jobTeam(n.target);if(bc::jobTeam(n.target)==runner_->team()){if(bc::jobArg(n.target)==stateCode(jobs::State::Held)&&runner_->elapsed()>=LateAfterMs){const auto t=told_.find(n.source);if((t==told_.end()||now>=t->second.second+LateAfterMs)&&runner_->comesBack(n.source))told_.erase(n.source);}tellAgain(n.source,now);}}return;
     case bc::SignalKind::JobEvent:case bc::SignalKind::JobLeave:{
         if(bc::jobTeam(n.target)!=runner_->team()||!runner_->team()){if(runner_->isLate()&&dropped_<20){++dropped_;log_.push_back("JOB an event of convoy "+std::to_string(bc::jobTeam(n.target))+", not "+std::to_string(runner_->team())+"\n");}return;}

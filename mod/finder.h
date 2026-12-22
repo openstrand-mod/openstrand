@@ -18,7 +18,7 @@ inline std::string linkOf(const std::string& id){return "https://openstrand-mod.
 constexpr double GoMetres=60;                              // farther from the start than this the key takes him there
 // The job loaded in this game, as the key needs it.
 struct Run { enum class Is : uint8_t { None,Loaded,Ready,Starting,Running,Over } is=Is::None;std::string name,why;double metres=0;unsigned here=0,coming=0,min=1;bool reachable=true;uint32_t digest=0; };   // why: he cannot go there now
-struct Act { std::string line,say;bool go=false,back=false,refresh=false; };   // line: for puppet.job; go: to the loaded job's start; back: where he came from
+struct Act { std::string line,say;bool go=false,back=false,refresh=false;std::string build; };   // line: for puppet.job; go: to the loaded job's start; back: where he came from; build: open this job in the Strandbox
 enum class Key : uint8_t { Up,Down,Left,Right,Enter,Back,PageUp,PageDown,Erase };
 class Finder {
 public:
@@ -26,6 +26,7 @@ public:
     void jobs(std::vector<jobclient::Listed>);                                     // the server's list
     void asking(const std::vector<jobclient::Asking>&,uint64_t now);               // and who wants to play
     bool heard(uint64_t player,uint32_t digest,uint64_t now);                      // a wish just told; true: the list has to be read again (not known, or no name)
+    void over(uint64_t player,uint32_t digest){const auto i=wants_.find(player);if(i!=wants_.end()&&i->second.digest==digest)wants_.erase(i);}   // he wants to play it no more
     void open(uint64_t now){shown_=true;shelf_=card_=0;search_.clear();openedAt_=now;}
     void show(const std::string& id);                                              // a job link: opens on it once the list has it
     void close(){shown_=false;search_.clear();}
@@ -46,7 +47,7 @@ public:
     size_t plan(const std::string& id,const std::string& job);                  // how many places it shows
 private:
     struct Want { std::string name;uint32_t digest=0;std::string mode;uint64_t at=0;bool no=false,event=false;uint32_t team=0;uint64_t began=0;unsigned players=0; };   // team: a run under way, begun at `began`
-    struct Item { enum class Is : uint8_t { Job,Leave,GoBack,Again,Like } is=Is::Job;const jobclient::Listed* job=nullptr;const Want* want=nullptr;unsigned wants=0; };
+    struct Item { enum class Is : uint8_t { Job,Leave,GoBack,Again,Like,Build } is=Is::Job;const jobclient::Listed* job=nullptr;const Want* want=nullptr;unsigned wants=0; };
     std::vector<Item> items(const Run&,uint64_t now) const;
     const jobclient::Listed* byDigest(uint32_t) const;
     std::pair<const Want*,const jobclient::Listed*> newest(uint64_t now) const;

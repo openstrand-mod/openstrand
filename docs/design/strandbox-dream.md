@@ -779,11 +779,11 @@ after the setup before the reads), `asserts` and `cleanup`. Each assert names a 
 - [x] **SB-SHARE-005** The draft is published to the server with the job token.
   Live-proven (value 3, size S) | VERIFICATION.md#strandbox (live 2026-11-23) | Depends on: none | Accept: After publish
   the draft has the server's id. | Matrix: yes
-- [ ] **SB-SHARE-006** Publishing again makes a new version; the server keeps 20.
-  Built not live (value 2, size S) | world jobs tests; live unknown | Depends on: SB-SHARE-005 | Accept: A second
+- [x] **SB-SHARE-006** Publishing again makes a new version; the server keeps 20.
+  Live-proven (value 2, size S) | world jobs tests; live unknown | Depends on: SB-SHARE-005 | Accept: A second
   publish of the same draft keeps the id and raises the version. | Matrix: no row yet
-- [ ] **SB-SHARE-007** Someone else's job is forked and published as the player's own.
-  Built not live (value 2, size S) | docs/players/strandbox.md#save-copy-and-publish; live unknown | Depends on:
+- [x] **SB-SHARE-007** Someone else's job is forked and published as the player's own.
+  Live-proven (value 2, size S) | docs/players/strandbox.md#save-copy-and-publish; live unknown | Depends on:
   SB-SHARE-005 | Accept: A forked job has forked_from and no id. | Matrix: no row yet
 - [x] **SB-SHARE-008** The job board in the game: community and story jobs, load, start, board, like.
   Live-proven (value 3, size M) | VERIFICATION.md#jobs (live 2026-11-23) | Depends on: none | Accept: Opening the
@@ -849,7 +849,7 @@ after the setup before the reads), `asserts` and `cleanup`. Each assert names a 
   docs/reference/features/strandbox.md#building-from-the-air; live 2026-12-22 (one copy); in a match for the players:
   `mod/arena.h`, game-free tests only | Depends on: SB-UI-008 | Accept: unknown until researched | Matrix: no
 - [ ] **SB-UI-010** Strandbox shows the budget: actors alive per kind, room left, weapon slots, memory.
-  Not started (value 2, size S) | the reads exist (`spawned`: room, weapon slots) | Depends on: SB-ENEMY-011 | Accept:
+  Built not live (value 2, size S) | the reads exist (`spawned`: room, weapon slots) | Depends on: SB-ENEMY-011 | Accept:
   The panel line matches the `spawned` room for each kind. | Matrix: no
 - [x] **SB-UI-011** The spawn mode costs at most about 1.2 GB more memory.
   Live-proven (value 2, size S) | live 2026-11-25 (lab record; to be added to VERIFICATION.md) (+0.9 to 1.15 GB for

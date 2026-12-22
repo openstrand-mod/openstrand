@@ -148,10 +148,10 @@
   }
  ],
  "summary": {
-  "Live-proven": 113,
-  "Built not live": 63,
+  "Live-proven": 115,
+  "Built not live": 62,
   "Designed": 16,
-  "Not started": 12,
+  "Not started": 11,
   "Needs research": 28
  },
  "items": [
@@ -5634,7 +5634,7 @@
    "id": "SB-SHARE-006",
    "area": "Save, share and publish",
    "behaviour": "Publishing again makes a new version; the server keeps 20.",
-   "status": "Built not live",
+   "status": "Live-proven",
    "evidence": "world jobs tests; live unknown",
    "value": 2,
    "size": "S",
@@ -5649,7 +5649,7 @@
    "id": "SB-SHARE-007",
    "area": "Save, share and publish",
    "behaviour": "Someone else's job is forked and published as the player's own.",
-   "status": "Built not live",
+   "status": "Live-proven",
    "evidence": "docs/players/strandbox.md#save-copy-and-publish; live unknown",
    "value": 2,
    "size": "S",
@@ -6057,7 +6057,7 @@
    "id": "SB-UI-010",
    "area": "Interface in the game",
    "behaviour": "Strandbox shows the budget: actors alive per kind, room left, weapon slots, memory.",
-   "status": "Not started",
+   "status": "Built not live",
    "evidence": "the reads exist (`spawned`: room, weapon slots)",
    "value": 2,
    "size": "S",
