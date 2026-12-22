@@ -63,6 +63,8 @@ whether it can be played (top left), what is at hand (the bar at the bottom) and
 
 - An empty draft opens the catalogue on **Begin with**: a delivery, a race, a team battle, a capture match, an ambush, a last stand, a heist, a way through BTs or a boss fight, placed whole
   around the point you look at, each part on its own ground, as one step of undo.
+- **They stand** (a group of two or more): in a circle, side by side, in rows or scattered (`formation`, `mod/formation.h`); **Spread** is the circle's radius or the distance
+  between two. Side by side and in rows the group can be turned.
 - <a id="your-own-things"></a>**Your own things:** choose a camp, a gate or a whole arena, press **K** and give it a name. It is on the shelf **My things** from then on, in
   every job, and is put down whole, each part on its own ground. **Delete** on its card, pressed twice, removes it. The files are `jobs/kits/*.json`
   (`mod/kits.h`). The start, the finish and patrol routes are the job's and are not kept in one.

@@ -40,6 +40,7 @@ int main(int n,char** a){
     if(what=="mine"||what=="several"){
         for(auto l:{"put mule 20 100 0","set count 3","put mule 40 100 14","put watchtower 30 100 -12","sel none","selnear 30 100 0 30"})s.go(l);if(what=="several")s.go("group");
         if(what=="mine"){s.go("keep MULE camp");s.go("sel none");s.go("put shelter -20 100 5");s.go("put generator -30 100 5");s.go("selnear -25 100 5 9");s.go("keep Rest stop");s.go("sel none");s.hand.mine(creator::mine(s.e));s.hand.open(true);s.hand.point(1,1);}}
+    if(what=="stand"){int x=-24;for(const char* f:{"ring","line","grid","scatter"}){s.go("put mule "+std::to_string(x)+" 100 "+std::to_string(8+(x&15)));s.go("set count 7");s.go(*f=='r'||*f=='s'?"set size 6":"set size 3");if(*f!='r')s.go(std::string("set opt.formation ")+f);if(*f=='l')s.go("set yaw 30");x+=17;}s.press(&B::more);}
     if(what=="ghost")s.hand.hold("start:race");
     overlay::Scene card;bool carded=true;
     if(what=="host"||what=="guest"){cards::TitleFacts t;t.group=t.shared=true;t.focus="itm_continue";t.groupKey="F4";t.statusKey="F5";if(what=="host"){t.host=true;t.here={"Visiting Sam"};}else{t.hostSeen=t.hostWaits=true;t.hostName="Host Sam";t.here={"Host Sam"};}card.greeting=cards::title(t);}

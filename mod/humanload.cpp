@@ -947,7 +947,7 @@ Pool poolOf(const discovery::Sampler& s,Kind kind,uint64_t resource){
 }
 }
 Uuid shellUuid(Shell k){return k==Shell::Mortar?uuidOf("220e15ffe1604211a566fd78f6fd5249"):k==Shell::Gas?uuidOf("bf36b861dcfd4765b4473aed00e70592"):Uuid{};}
-uint32_t actorsAt(const discovery::Sampler& s,const State& state,uint32_t count,const sp::Vec3& at,float yaw,ActorState& as,const ActorApi& api,const Log& log,Shell shell){
+uint32_t actorsAt(const discovery::Sampler& s,const State& state,uint32_t count,const sp::Vec3& at,float yaw,ActorState& as,const ActorApi& api,const Log& log,Shell shell,const std::vector<spawners::Vec3>& spots){
     const std::string head=std::string("HUMANLOAD humanat ")+name(state.kind)+": ";
     auto refuse=[&](const std::string& why){log(head+"refused: "+why+"\n");return 0u;};
     if(!state.active||family(state.kind)<Family::Gun||!state.complete||state.stale)return refuse("no complete humanload of a gun, launcher or plane kind");
@@ -1005,7 +1005,8 @@ uint32_t actorsAt(const discovery::Sampler& s,const State& state,uint32_t count,
 #endif
         o.serial=serial;
         sp::Vec3 place=at;
-        if(count>1){const double a=6.283185307179586*double(n)/double(count);place[0]+=6*std::cos(a);place[1]+=6*std::sin(a);}
+        if(spots.size()==count)place=spots[n];
+        else if(count>1){const double a=6.283185307179586*double(n)/double(count);place[0]+=6*std::cos(a);place[1]+=6*std::sin(a);}
 #ifndef MUTANT_HUMANLOAD_ACTOR_GROUND
         if(api.ground)if(const auto z=api.ground(place[0],place[1],at[2]))place[2]=*z;
 #endif

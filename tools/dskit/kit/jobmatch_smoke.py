@@ -194,6 +194,7 @@ def find():
     """The finder: s0 looks for the match by name and is taken to its start 300 m away; s1, 500 m off, is asked and joins with the real key;
     s0 begins, both play, and s1 goes back to where he was."""
     until(lambda: all('JOBS server policy' in log(s) for s in (0, 1)), 40, 2)
+    if 'publish' in PARTS: time.sleep(60)   # one publish a minute per player
     mark = len(log(0)); ds(0, 'cmd', 'puppet.job', 'publish', 'online')
     live.require('find_published', bool(until(lambda: re.search(r'^JOB published ', log(0)[mark:], re.M), 20)))
     goto(0, 300, 0, 40); goto(1, -500, 0, 60); time.sleep(12); m = [len(log(s)) for s in (0, 1)]

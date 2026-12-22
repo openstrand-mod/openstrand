@@ -97,6 +97,7 @@ struct Backend {
 struct Look {bool loaded=false;uint64_t porter=0,manager=0;bool gameOver=false,loading=false;bool porterKnown=false;Vec3 porterAt{};};
 // The points of a group: the point itself for one, else a ring of `spread` metres around it (bossapi.h points).
 std::vector<Vec3> points(const Vec3& at,uint32_t count,double spread);
+std::vector<Vec3> points(const Placement&);   // as its `formation` and facing say (formation.h)
 // "" when the kind exists and runs in this build, else why not (unknown, or its refusal).
 std::string status(const std::string& kind);
 class Registry {

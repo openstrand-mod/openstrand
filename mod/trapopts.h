@@ -217,6 +217,8 @@ inline std::string unknownOf(const std::string& name){
     if(name=="target")return " (unknown: point needs the AI's ranged attacks held back from its home; another target: AlertForEntity on a stand-in body)";
     return {};
 }
+// The kinds whose members stand as `formation` says (formation.h): those placed one by one at a point of their own.
+inline bool forms(const std::string& kind){return listed(Walking,kind)||listed("gun_ww1,gun_demens,gun_rubber,launcher,launcher_b,launcher_ww2,launcher_vn,gazer,cliff,cliff_ww2,cliff_vn",kind);}
 inline std::string unbuilt(const Options& o,const std::string& kind,spawnkinds::Behaviour b){
 #ifdef MUTANT_TRAPOPT_UNBUILT_RUNS
     (void)o;(void)kind;(void)b;return {};   // the mutant: an option that is not built is ignored
@@ -246,7 +248,8 @@ inline std::string unbuilt(const Options& o,const std::string& kind,spawnkinds::
         else if(name=="target")built=value=="none"&&listed(Walking,kind);   // none: asleep as aware=calm, never woken by distance   // speed: DSGroundMovementComponent's velocity multiplier +0x28c (research 2a)   // warriorat / muleat weapon=: the id registered and complete, else refused there
         else if(name=="kind.ring"||name=="kind.phase")built=kind=="higgs";   // higgsat: the ring's radius, phase 0 or 1
         else if(name=="life")built=listed("titan,whale,octopus,quad,ghost",kind)||kind=="higgs"||kind=="gazer"||listed(Walking,kind);   // bosses: bossapi TrapOptions; Higgs's phase lives, a gazer's lives, a MULE-class unit config copy
-        else if(name=="yaw")built=listed("gun_ww1,gun_demens,gun_rubber,launcher,launcher_b,launcher_ww2,launcher_vn,tank,plane_ww1,plane_ww2,plane_vn",kind);
+        else if(name=="formation")built=value=="ring"||forms(kind);
+        else if(name=="yaw")built=(forms(kind)&&!o.get("formation").empty()&&o.get("formation")!="ring")||listed("gun_ww1,gun_demens,gun_rubber,launcher,launcher_b,launcher_ww2,launcher_vn,tank,plane_ww1,plane_ww2,plane_vn",kind);
         if(!built){const Def* d=find(name);
             const bool other=name=="move.radius"||name=="ground"||name=="weather"||name=="yaw";
             return "not built yet: "+name+"="+value+(other||(d&&*d->kinds)?" for "+kind:"")+unknownOf(name);}}

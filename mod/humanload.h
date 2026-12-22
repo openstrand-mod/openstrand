@@ -103,7 +103,7 @@ Uuid soldierResourceUuid();
 std::string unknownWhy(Kind);
 enum class Verb:uint8_t {Scene,Load,Loaded,Unload,CliffAt,CliffRelease,At,Release};
 enum class Shell:uint8_t {Any,Mortar,Gas};   // humanat launcher ... mortar|gas: the locator whose ShellResource (+0xb0) is that shell
-struct Command {Verb verb=Verb::Loaded;std::optional<Kind> kind;uint64_t address=0;uint32_t pool=0;std::vector<File> files;spawners::Vec3 at{};uint32_t count=1;float yaw=0;Shell shell=Shell::Any;bool deep=false;};
+struct Command {Verb verb=Verb::Loaded;std::optional<Kind> kind;uint64_t address=0;uint32_t pool=0;std::vector<File> files;spawners::Vec3 at{};uint32_t count=1;std::vector<spawners::Vec3> spots={};float yaw=0;Shell shell=Shell::Any;bool deep=false;};
 std::optional<Command> parse(const std::string&,const std::string& stamp);
 
 // ---- Reads and classes (build 13300582) ----
@@ -258,7 +258,7 @@ struct ActorApi {std::function<uint64_t(uint32_t)> find;std::function<bool(uint3
 // The shell resources the WW1 launcher locators name (live cl2): ds/entities/weapons/projectile_mortar_shell and
 // ds/entities/weapons/projectile_poison_gas_shell, by ObjectUUID.
 Uuid shellUuid(Shell);
-uint32_t actorsAt(const discovery::Sampler&,const State&,uint32_t count,const spawners::Vec3&,float yaw,ActorState&,const ActorApi&,const Log&,Shell shell=Shell::Any);
+uint32_t actorsAt(const discovery::Sampler&,const State&,uint32_t count,const spawners::Vec3&,float yaw,ActorState&,const ActorApi&,const Log&,Shell shell=Shell::Any,const std::vector<spawners::Vec3>& spots={});
 // Every actor made here (of one kind, or all): released and verified; false when one stays.
 bool actorsRelease(const discovery::Sampler&,std::optional<Kind>,ActorState&,const ActorApi&,const Log&);
 ActorApi nativeActors(discovery::Sampler&,Family);   // throws when a pin differs

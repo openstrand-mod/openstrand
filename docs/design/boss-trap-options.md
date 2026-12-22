@@ -112,7 +112,7 @@ kind options.
 | `count` | 1..the kind's ceiling (1) | Now: the registry, the job format and Strandbox take 1..the kind's own ceiling (`spawnkinds.h` `limit`, at most `CountMax`) | R2 limits; S |
 | `at` | the porter's place, a checkpoint, an area's centre, typed coordinates | Partly: here and checkpoint N (Strandbox `AT`); area centre missing | S |
 | `ground` | `snap` (snap), `keep` | Partly: every spawn is put on the ground under its point (`groundz.h`, highest surface at most 60 m above); `ground=keep` (the given height) is built for gazers, jellyfish, BT areas and Cliff, and refused for every other kind | S |
-| `formation` | `ring` (ring), `line`, `grid`, `scatter` in a radius | Partly: ring of `spread` m (`spawnreg::points`); `line`, `grid` and `scatter` are in the option table and refused as not built; a list of points is not an option | Pure geometry; S |
+| `formation` | `ring` (ring), `line`, `grid`, `scatter` in a radius | Built (`mod/formation.h`) for the walking kinds, guns, launchers, gazers and Cliff: line and grid `spread` m apart, turned with `yaw`; scatter within `spread` m. The big bosses, tanks, planes and BT areas take only the ring; a list of points is not an option | Pure geometry; S |
 | `spread` | 0..500 m (the kind's own) | Now: job `spawn.spread`, `spawn ... spread M` | S |
 | `yaw` | 0..359 degrees (facing the porter) | Partly: the option `yaw` (job, lab line, Strandbox) is built for guns, launchers, tanks and planes; every other kind refuses it | A catcher fight request and every actor setup take a rotation (C2, M1); S |
 
@@ -426,7 +426,7 @@ build that does not know an option refuses the document (an unknown key is refus
 
 | Key in `options` | Values | Default |
 |---|---|---|
-| `formation` | `ring`, `line`, `grid`, `scatter` (only `ring` is built) | `ring` |
+| `formation` | `ring`, `line`, `grid`, `scatter` | `ring` |
 | `yaw` | 0..359 (guns, launchers, tanks, planes) | none (the kind's own facing) |
 | `ground` | `snap`, `keep` | `snap` |
 | `move` | `{"mode": route\|follow, "radius", "route", "engage"}`; `behaviour` stays the base field (hold, roam, toward), `move.mode` adds `route` and `follow` | the `behaviour` |

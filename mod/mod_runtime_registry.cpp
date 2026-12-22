@@ -351,7 +351,7 @@ namespace mod_runtime {
                     const uint64_t ownPath=ensureGroupPatrolPath(g.key,g,true);
                     if(!ownPath)++regState->patrolBorrowed;   // warriorat borrows the nearest loaded path's first nodes for the call
                     // This kind's own unit resource, never "the only one" (several eras may be out).
-                    sp::Command c;c.verb=sp::Verb::WarriorAt;c.count=g.p.count;c.hasAt=true;c.at=g.p.at;c.weapon=-1;c.address=humanLoads[humanIndex(*k)].resource;
+                    sp::Command c;c.verb=sp::Verb::WarriorAt;c.count=g.p.count;c.hasAt=true;c.at=g.p.at;c.spots=memberSpots(g.p);c.weapon=-1;c.address=humanLoads[humanIndex(*k)].resource;
                     c.patrolPath=ownPath;
                     if(g.p.options.has("weapon")){c.weapon=g.p.options.number("weapon",-1);   // warriorat checks the id is registered and complete
                         note(("SPAWNREG group "+std::to_string(g.key)+" "+g.p.kind+": weapon "+std::to_string(c.weapon)+" asked for every member (warriorat checks it)\n").c_str());}
@@ -367,13 +367,13 @@ namespace mod_runtime {
                     if(g.p.options.has("kind.ring")||g.p.options.has("kind.phase")||g.p.options.has("life"))
                         note(("SPAWNREG group "+std::to_string(g.key)+" higgs: ring "+(g.p.options.has("kind.ring")?g.p.options.get("kind.ring")+" m":std::string("default"))
                             +", phase "+std::to_string(g.p.options.number("kind.phase",0))+", life "+std::to_string(g.p.options.number("life",100))+" %\n").c_str());
-                    for(const auto& at:sr::points(g.p.at,g.p.count,g.p.spread)){sp::Command c;c.verb=sp::Verb::HiggsAt;c.hasAt=true;c.at=at;c.mode=0;
+                    for(const auto& at:sr::points(g.p)){sp::Command c;c.verb=sp::Verb::HiggsAt;c.hasAt=true;c.at=at;c.mode=0;
                         if(g.p.behaviour==sr::Behaviour::Hold)c.path=sp::PathMode::Hold;   // his battle ring close to the point
                         c.ring=float(g.p.options.number("kind.ring",0));c.mode=uint32_t(g.p.options.number("kind.phase",0));c.life=float(g.p.options.number("life",100))/100.f;
                         runSpawner(c,anchorNow(),true,0,false);}
                     m=newIds(higgsMade.owned,before);}
                 else if(f>=hl::Family::Gun){const auto before=idsOf(actorMade.owned);
-                    hl::Command c;c.verb=hl::Verb::At;c.kind=*k;c.count=g.p.count;c.at=g.p.at;c.yaw=g.p.yaw;runHumanLoad(c,true);
+                    hl::Command c;c.verb=hl::Verb::At;c.kind=*k;c.count=g.p.count;c.at=g.p.at;c.spots=memberSpots(g.p);c.yaw=g.p.yaw;runHumanLoad(c,true);
                     m=newIds(actorMade.owned,before);}
                 else{   // Cliff (WW1, WW2, Vietnam): cliffat with the locator his load found in its area file, one per point
                     const auto& load=humanLoads[humanIndex(*k)];
@@ -383,7 +383,7 @@ namespace mod_runtime {
                     const auto before=idsOf(cliffMade.owned);
                     try{const auto api=hl::nativeCliff(*sampler);uint64_t manager=0;sampler->read(sampler->base+sp::ActorManagerSlot,&manager,8);
                         cliffMade.world(anchorNow().entity,manager,true);
-                        for(const auto& at:spotsFor(g.p,sr::onGround(sr::points(g.p.at,g.p.count,g.p.spread),groundFor(g.p))))hl::cliffAt(*sampler,load,at,cliffMade,api,[this](const std::string& row){note(row.c_str());});}
+                        for(const auto& at:spotsFor(g.p,sr::onGround(sr::points(g.p),groundFor(g.p))))hl::cliffAt(*sampler,load,at,cliffMade,api,[this](const std::string& row){note(row.c_str());});}
                     catch(const std::exception& e){why=std::string("unavailable: ")+e.what();return R::Refused;}
                     m=newIds(cliffMade.owned,before);}
                 if(m.empty())why="none made (the mod log says why)";
@@ -420,7 +420,7 @@ namespace mod_runtime {
                 try{if(!spawnerState->muleAtApi){spawnerState->muleAtApi=ma::native(*sampler);spawnerState->muleAtApi->ground=groundFn();}}catch(const std::exception& e){why=std::string("unavailable: ")+e.what();return R::Refused;}
                 auto it=regState->spawnMules.find(g.key);
                 if(it==regState->spawnMules.end()){
-                    ma::Request r;r.kind=g.p.kind=="demens"?ma::Kind::Demens:g.p.kind=="mule_friendly"?ma::Kind::Friendly:ma::Kind::Mule;r.count=g.p.count;r.at=g.p.at;
+                    ma::Request r;r.kind=g.p.kind=="demens"?ma::Kind::Demens:g.p.kind=="mule_friendly"?ma::Kind::Friendly:ma::Kind::Mule;r.count=g.p.count;r.at=g.p.at;r.spots=memberSpots(g.p);
                     if(g.p.options.get("steal")=="false"){r.steal=false;note(("SPAWNREG group "+std::to_string(g.key)+" mule: steal=false: no cargo theft (MuleType 2 on its own unit resource)\n").c_str());}
                     if(g.p.options.has("weapon")){r.weapon=g.p.options.number("weapon",-1);
                         note(("SPAWNREG group "+std::to_string(g.key)+" "+g.p.kind+": weapon "+std::to_string(r.weapon)+" asked for every member (muleat checks it)\n").c_str());}
@@ -468,7 +468,7 @@ namespace mod_runtime {
                     if(!h.place(*sampler,porter,now,g.p.at,float(g.p.spread),g.p.count,gate,btAreasAdapter(),log)){why="btarea refused (the mod log says why)";regState->spawnBts.erase(g.key);return R::Refused;}
                     m.push_back(0);}   // the area itself
                 else{const auto kind=g.p.kind=="jellyfish"?bt::Kind::Jellyfish:bt::Kind::Gazer;
-                    for(const auto& at:spotsFor(g.p,sr::onGround(sr::points(g.p.at,g.p.count,g.p.spread),groundFor(g.p))))h.spawn(*sampler,porter,now,kind,at,gate,btAreasAdapter(),log);
+                    for(const auto& at:spotsFor(g.p,sr::onGround(sr::points(g.p),groundFor(g.p))))h.spawn(*sampler,porter,now,kind,at,gate,btAreasAdapter(),log);
                     // life (%) for gazers: each new one's ten lives scaled (actor+0x180..+0x1a4).
                     if(const int pct=g.p.options.number("life",100);pct!=100&&kind==bt::Kind::Gazer){unsigned n=0;
                         for(const auto& o:h.owned()){std::array<float,sr::GazerLives> l{};
@@ -511,6 +511,10 @@ namespace mod_runtime {
     std::function<std::optional<double>(double,double,double)> Runtime::groundFor(const mod::spawnreg::Placement& p){
         if(p.options.get("ground")=="keep")return {};
         return groundFn();}
+    // Each member's own point; none when there is one member or no distance is given: the kind's own ring then.
+    std::vector<mod::spawnreg::Vec3> Runtime::memberSpots(const mod::spawnreg::Placement& p){
+        if(p.count<2||(p.spread<=0&&!p.options.has("formation")))return {};
+        return mod::spawnreg::points(p);}
     std::vector<mod::spawnreg::Vec3> Runtime::spotsFor(const mod::spawnreg::Placement& p,std::vector<mod::spawnreg::Vec3> points){
         if(p.options.get("ground")=="keep")return points;   // the given heights, as groundFor
         for(auto& at:points)at=spotNudged(at,"spawn "+p.kind+" member");

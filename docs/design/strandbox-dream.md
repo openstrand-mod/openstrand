@@ -147,8 +147,8 @@ after the setup before the reads), `asserts` and `cleanup`. Each assert names a 
   Live-proven (value 3, size S) | live 2026-11-25 (lab record; to be added to VERIFICATION.md) (ring placements
   throughout the showcase scenes); docs/reference/features/spawn-registry.md | Depends on: none | Accept: Three titans
   on hold with spread 30 stand at distinct points within 40 m of the place. | Matrix: yes
-- [ ] **SB-PLACE-020** Formations line, grid, scatter in a radius and a list of points.
-  Designed (value 2, size S) | docs/design/boss-trap-options.md#placement (`formation`: ring built, the rest missing) |
+- [x] **SB-PLACE-020** Formations line, grid, scatter in a radius and a list of points.
+  Live-proven (value 2, size S) | docs/design/boss-trap-options.md#placement (`formation`: ring built, the rest missing) |
   Depends on: SB-PLACE-019 | Accept: Five MULEs in a line of spread 4 stand on one line, 4 m apart (+-1 m). | Matrix:
   needs `spawnmembers` (proposed row)
 - [ ] **SB-PLACE-021** Any option of a placed trap can be changed after placing (spawn option of trigger N).

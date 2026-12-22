@@ -329,6 +329,7 @@ struct Runtime final {
     std::function<std::optional<double>(double,double,double)> groundFor(const mod::spawnreg::Placement& p);
     std::function<std::optional<double>(double,double,double)> groundFn();
     // Each member point of a group checked and nudged like the group's own (spotNudged), unless the trap keeps its heights.
+    static std::vector<mod::spawnreg::Vec3> memberSpots(const mod::spawnreg::Placement& p);
     std::vector<mod::spawnreg::Vec3> spotsFor(const mod::spawnreg::Placement& p,std::vector<mod::spawnreg::Vec3> points);
     // A convoy spawn trap's boss life (trapsync): this game's keyed fight of a boss key, its life in percent (nullopt:
     // not read), and the lowering writer (`traplife`): never raised, never to zero (bossstate::hit, storyboss's writer).

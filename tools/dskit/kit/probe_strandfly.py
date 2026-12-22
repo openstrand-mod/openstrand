@@ -336,6 +336,34 @@ def pad(p):
     p.pad('X again: it is gone from the shelf', 'press X 120', 'wait 900', expect=r'^STRANDBOX deleted draft-', capture=show); p.shot('pad-gone')
     p.pad('B twice: the catalogue, then down', 'press B 150', 'wait 600', 'press B 150', 'wait 3000', expect=r'^FLYCAM stopped \(back to Sam\)', capture=show); p.command('closed', 'puppet.job', ['edit', 'close'], r'^STRANDBOX close', capture=FLY, kind='native')
 
+def stand(p):
+    # Where the members of a group stand: five MULEs side by side 4 m apart, six on a circle of 12 m (their distance was ignored once), six soldiers in rows.
+    import json, math, re
+    show = r'^(STRANDBOX|JOB) '
+    job = lambda what, *line, **k: p.command(what, 'puppet.job', ['edit', *line], k.pop('expect', r'^STRANDBOX '), capture=show, kind='native', **k)
+    p.ride('goto', *OUTDOORS)
+    job('a new draft', 'new', expect=r'^STRANDBOX new'); job('a checkpoint far off', 'put', 'checkpoint', '1145', '149', '495', expect=r'placed checkpoint')
+    groups = (('mule', 5, 4, 'line', '1100', '340'), ('mule', 6, 12, None, '1145', '360'), ('soldier', 6, 5, 'grid', '1190', '340'))
+    for kind, count, size, how, x, y in groups:
+        job(f'{count} {kind}, {how or "circle"} {size}', 'put', kind, x, '149', y, expect=rf'placed {kind}')
+        for line in (('count', count), ('size', size), ('behaviour', 'hold'), ('opt.aware', 'calm'), *((('opt.formation', how),) if how else ())): job(' '.join(map(str, line)), 'set', *line)
+    job('nothing chosen', 'sel', 'none')
+    p.pad('F6: over them', 'key F6 250', 'wait 2500', 'key E 2500', 'look 0 -1 250', 'wait 1500', expect=r'^STRANDBOX flying', capture=show); p.shot('stand-air')
+    p.pad('F6: down', 'key F6 150', 'wait 3000', capture=show)
+    job('the dry run', 'dry', expect=r'^JOB state .* -> running', secs=25); p.sleep(12)
+    def judged(text):
+        rows = re.findall(r'^SPAWNMEMBERS (\{.*\})$', text, re.M); members = json.loads(rows[-1])['members'] if rows else []
+        by = {}; [by.setdefault(m['group'], []).append(m['position'][:2]) for m in members if m.get('position')]
+        gaps = lambda v: [round(math.dist(a, b), 1) for a, b in zip(v, v[1:])]; mid = lambda v: [sum(q[i] for q in v) / len(v) for i in (0, 1)]
+        found = [dict(n=len(v), gaps=gaps(v), out=[round(math.dist(q, mid(v)), 1) for q in v], y=round(max(q[1] for q in v) - min(q[1] for q in v), 1)) for v in by.values()]
+        p.report['stand'] = found; print('stand', json.dumps(found))
+        line = any(f['n'] == 5 and all(3 <= g <= 5 for g in f['gaps']) and f['y'] <= 2 for f in found)
+        circle = any(f['n'] == 6 and all(11 <= r <= 13 for r in f['out']) for f in found)
+        rows_ = any(f['n'] == 6 and sorted(f['gaps'])[1] >= 4 and sorted(f['gaps'])[3] <= 6 and max(f['out']) < 8 for f in found)
+        return 'ok' if line and circle and rows_ else f'unexpected: line {line}, circle {circle}, rows {rows_}'
+    p.command('where each one stands', 'puppet.cargo', ['spawnmembers'], r'^SPAWNMEMBERS ', secs=20, judge=judged); p.shot('stand')
+    job('the dry run stopped', 'back'); job('closed', 'close')
+
 def enemykill(p):
     # Two MULEs of a points match killed: 25 points for the group, and with them the match; the same path gives a boss its 100.
     import re
@@ -410,6 +438,7 @@ STEPS = [('start', 'native', 'F6: Strandbox opens and the camera leaves Sam', st
          ('view', 'native', 'from above, thing by thing, and a test in which nothing hurts', view),
          ('here', 'native', 'a test from the point looked at, ended with F6', here),
          ('pad', 'native', 'built, named and saved with a controller only', pad),
+         ('stand', 'native', 'where the members of a group stand: side by side, on a circle, in rows', stand),
          ('enemykill', 'native', 'placed enemies killed for their points', enemykill),
          *((f'whole-{n}', 'native', f'the whole job {n}, placed and played to its end', whole_job(i, n)) for i, n in ((0, 'delivery'), (1, 'race'), (3, 'capture'), (4, 'ambush'), (8, 'boss')))]
 def config(selected): return dict(puppet_probe=True, jobs=True, strandbox=True, virtual_pad=True, job_actions='boss', job_arena_bosses=True)

@@ -180,7 +180,7 @@ std::string memberLine(const Member& m,const Timings& t){
 std::string endLine(size_t groups,size_t members){
     Words o;o.put("row","end").put("groups",std::to_string(groups)).put("members",std::to_string(members));return o.line();}
 Vec3 homeOf(const spawnreg::Placement& p,size_t index){
-    const auto pts=spawnreg::points(p.at,p.count,p.spread<0?0:p.spread);
+    const auto pts=spawnreg::points(p);
     return index<pts.size()?pts[index]:p.at;
 }
 std::string json(const std::string& t){return ::json::quote(t);}

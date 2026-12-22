@@ -1,4 +1,5 @@
 #include "spawnreg.h"
+#include "formation.h"
 #include <algorithm>
 #include <cstring>
 #include <cmath>
@@ -66,10 +67,11 @@ uint32_t standing(const std::vector<Life>& lives,bool down){uint32_t n=0;for(aut
 }
 const char* name(State s){static const char* const n[]={"queued","placing","alive","releasing","gone","refused"};return n[size_t(s)];}
 std::vector<Vec3> points(const Vec3& at,uint32_t count,double spread){
-    std::vector<Vec3> out;
-    for(uint32_t i=0;i<count;++i){Vec3 v=at;
-        if(count>1){const double a=6.283185307179586*double(i)/double(count);v[0]+=spread*std::cos(a);v[1]+=spread*std::sin(a);}
-        out.push_back(v);}
+    std::vector<Vec3> out;for(auto& o:formation::offsets(count,spread))out.push_back({at[0]+o[0],at[1]+o[1],at[2]});
+    return out;
+}
+std::vector<Vec3> points(const Placement& p){
+    std::vector<Vec3> out;for(auto& o:formation::offsets(p.count,p.spread<0?0:p.spread,p.options.get("formation"),double(p.yaw)))out.push_back({p.at[0]+o[0],p.at[1]+o[1],p.at[2]});
     return out;
 }
 std::string status(const std::string& kind){

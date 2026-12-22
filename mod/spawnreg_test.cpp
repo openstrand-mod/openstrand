@@ -270,6 +270,14 @@ void options(){
      CHECK(place(t,"soldier",Behaviour::Hold,"move.radius=12",why)!=0);
      CHECK(place(t,"gazer",Behaviour::Roam,"ground=keep",why)!=0);
      CHECK(place(t,"titan",Behaviour::Roam,"formation=line",why)==0&&why=="not built yet: formation=line");
+     // Where the members of a group stand (formation.h): five in a line of 4 are 4 m apart on one line, turned with the group; rows; all over the circle.
+     {Placement q;q.kind="mule";q.count=5;q.spread=4;q.at={100,200,7};auto apart=[](const Vec3& a,const Vec3& b){return std::hypot(a[0]-b[0],a[1]-b[1]);};
+      auto ring=points(q);for(auto& x:ring)CHECK(std::fabs(apart(x,q.at)-4)<1e-9&&x[2]==7);
+      mod::trapopts::put(q.options,"formation","line");auto l=points(q);for(size_t i=0;i+1<l.size();++i)CHECK(std::fabs(apart(l[i],l[i+1])-4)<1e-9&&std::fabs(l[i][1]-200)<1e-9);CHECK(std::fabs(l[2][0]-100)<1e-9);
+      q.yaw=90;l=points(q);for(auto& x:l)CHECK(std::fabs(x[0]-100)<1e-9);CHECK(std::fabs(apart(l[0],l[4])-16)<1e-9);q.yaw=0;
+      mod::trapopts::put(q.options,"formation","grid");l=points(q);double mx=0;for(size_t i=0;i<l.size();++i)for(size_t j=0;j<i;++j){CHECK(apart(l[i],l[j])>3.9);mx=std::max(mx,apart(l[i],l[j]));}CHECK(mx<9);
+      mod::trapopts::put(q.options,"formation","scatter");q.count=30;q.spread=20;l=points(q);for(size_t i=0;i<l.size();++i){CHECK(apart(l[i],q.at)<=20);for(size_t j=0;j<i;++j)CHECK(apart(l[i],l[j])>2);}CHECK(points(q)==l);
+      CHECK(place(t,"mule",Behaviour::Roam,"formation=line",why)!=0);}
      CHECK(place(t,"titan",Behaviour::Hold,"move.radius=25",why)==0&&why=="not built yet: move.radius=25 for titan");
      CHECK(place(t,"gazer",Behaviour::Roam,"weather=off",why)==0&&why=="not built yet: weather=off for gazer");
      CHECK(place(t,"titan",Behaviour::Roam,"until.seconds=60 respawn.times=2 wave.count=2",why)!=0);

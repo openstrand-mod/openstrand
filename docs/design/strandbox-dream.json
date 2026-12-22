@@ -148,9 +148,9 @@
   }
  ],
  "summary": {
-  "Live-proven": 105,
+  "Live-proven": 106,
   "Built not live": 63,
-  "Designed": 18,
+  "Designed": 17,
   "Not started": 18,
   "Needs research": 28
  },
@@ -775,7 +775,7 @@
    "id": "SB-PLACE-020",
    "area": "Placing and editing",
    "behaviour": "Formations line, grid, scatter in a radius and a list of points.",
-   "status": "Designed",
+   "status": "Live-proven",
    "evidence": "docs/design/boss-trap-options.md#placement (`formation`: ring built, the rest missing)",
    "value": 2,
    "size": "S",

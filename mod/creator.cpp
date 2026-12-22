@@ -1,4 +1,5 @@
 #include "creator.h"
+#include "formation.h"
 #include "assets.h"
 #include "buildkinds.h"
 #include "cargokinds.h"
@@ -38,7 +39,8 @@ double ground2(const jobs::Point& a,const jobs::Point& b){return std::hypot(a.x-
 }
 namespace {
 struct Option { const char* name;const char* label;const char* unit;const char* off;int first,step;const char* help; };
-extern const Option Options[18];
+extern const Option Options[19];
+constexpr unsigned MembersDrawn=40;
 bool offered(const Option&,const std::string& kind,const trapopts::Options& has,spawnkinds::Behaviour);   // this build can do it with this one
 // What can be set on a thing, for the catalogue: "Size|Name|...".
 std::string facts(const Kind& k){
@@ -160,7 +162,8 @@ struct Rows {
         Setting s;s.look.label=label;s.look.toggle=true;s.look.on=on;s.look.changed=changed;s.help=help;s.less=s.more="set "+key+" "+(on?no:yes);v.push_back(s);}
 };
 // The enemies' options a player gets, in his words (trapopts.h has them all). off: what it says with no value of its own.
-extern const Option Options[18]={
+extern const Option Options[19]={
+    {"formation","They stand","","",0,0,"In a circle, side by side, in rows, or all over the place. Side by side and in rows they can be turned."},
     {"life","Health"," %","",0,25,"How much it takes to bring it down."},{"damage","Damage"," %","",0,25,"How hard it hits."},{"speed","Speed"," %","",0,25,"How fast it walks."},{"detect","Senses"," %","",0,25,"From how far it notices you."},
     {"aware","It begins","","",0,0,"Calm does not expect you. Alert is already looking."},{"mercy","Never kills","","",0,0,"A catch lets you go again."},{"steal","Steals cargo","","",0,0,"Off: it fights instead of stealing."},
     {"move.engage","Turns on you within"," m","Any distance",20,10,"Closer than this, it leaves its route or its post."},{"kind.rooted","Stands still","","",0,0,"The titan does not walk."},{"kind.fly","Flies","","",0,0,"The whale leaves the tar."},{"kind.reinforce","Calls for help","","",0,0,"More catchers come."},
@@ -215,6 +218,7 @@ std::vector<Setting> settings(const jobeditor::Editor& e){
         const auto* k=spawnkinds::find(o->asset);if(!k)break;
         if(k->limit>1)r.number("How many","count",int(o->count),1,int(std::min<uint32_t>(k->limit,64)),"","They stand around the point.",1);
         size("Spread",0,int(std::min(500.0,double(spawnkinds::SpreadMax))),"How far apart they stand.");
+        if(const auto f=o->options.find("formation");o->count>1&&f!=o->options.end()&&(f->second=="line"||f->second=="grid"))facing("Which way the group faces.");
         std::vector<std::pair<std::string,std::string>> does;for(auto& b:{std::make_pair(spawnkinds::Behaviour::Roam,"Wanders"),std::make_pair(spawnkinds::Behaviour::Hold,"Holds its post"),std::make_pair(spawnkinds::Behaviour::Toward,"Comes for you")})if(spawnkinds::allows(*k,b.first))does.push_back({spawnkinds::behaviourName(b.first),b.second});
         if(does.size()>1)r.choice("What it does","behaviour",o->behaviour,does,"Before it has seen you.");
         const jobs::Object* x=nullptr;for(auto& y:j.objects)if(y.id==o->id)x=&y;
@@ -222,10 +226,11 @@ std::vector<Setting> settings(const jobeditor::Editor& e){
         const auto& has=x->spawn.options;
         for(auto& q:Options){const auto* d=trapopts::find(q.name);
             if(!offered(q,o->asset,has,x->spawn.behaviour))continue;
+            if(std::string(q.name)=="formation"&&o->count<2)continue;
             const bool set=has.has(q.name);const std::string value=has.get(q.name),key=std::string("opt.")+q.name;
             if(std::string(q.name)=="games"){r.toggle(q.label,key,value=="all",q.help,set,"all","-");continue;}
             if(d->type==trapopts::Type::Bool){r.toggle(q.label,key,value=="true",q.help,set,"true",d->def&&std::string(d->def)=="true"?"false":"-");continue;}
-            if(d->type==trapopts::Type::Enum){std::vector<std::pair<std::string,std::string>> all;for(auto& n:trapopts::values(*d)){std::string t=n=="sink"?"Sink":n=="spare"?"Stay up":n=="on"?"Yes":n=="off"?"No":n;t[0]=char(t[0]>='a'&&t[0]<='z'?t[0]-32:t[0]);all.push_back({n,t});}
+            if(d->type==trapopts::Type::Enum){std::vector<std::pair<std::string,std::string>> all;for(auto& n:trapopts::values(*d)){std::string t=n=="ring"?"In a circle":n=="line"?"Side by side":n=="grid"?"In rows":n=="scatter"?"Scattered":n=="sink"?"Sink":n=="spare"?"Stay up":n=="on"?"Yes":n=="off"?"No":n;t[0]=char(t[0]>='a'&&t[0]<='z'?t[0]-32:t[0]);all.push_back({n,t});}
                 r.choice(q.label,key,value,all,q.help,set);continue;}
             const int lo=std::max(d->lo,q.step>1&&*q.off==0?q.step:d->lo),hi=std::min(d->hi,*q.unit==' '&&q.unit[1]=='%'?400:300);
             if(value.empty()){Setting s;s.look.label=q.label;s.look.value=*q.off?q.off:"As usual";s.help=q.help;s.look.part=0;s.more="set "+key+" "+std::to_string(q.first?q.first:100);r.v.push_back(s);continue;}
@@ -262,6 +267,9 @@ overlay::Scene Painter::paint(const View& v){
             ring(o.id,p,r,edge,w,zone?(o.asset=="capture"?6.f:o.kind==K::Weather?0.f:3.f):o.kind==K::Checkpoint||o.kind==K::Start||o.kind==K::Finish?2.5f:0.f,on||aimed);}
         else{overlay::Line l;l.color=edge;l.width=w;l.closed=true;for(auto& q:o.corners)l.points.push_back({o.at.x+q[0],o.at.z+q[1],o.at.y+0.1});s.lines.push_back(l);}
         if(o.kind==K::Structure||o.kind==K::Vehicle){const double a=o.yaw*3.14159265358979/180,m=std::max(3.f,o.radius);overlay::Line l;l.color=edge;l.width=w;l.arrow=true;l.points={{p[0]+m*.4*std::sin(a),p[1]+m*.4*std::cos(a),p[2]+.2},{p[0]+m*1.35*std::sin(a),p[1]+m*1.35*std::cos(a),p[2]+.2}};s.lines.push_back(l);}
+        // Each one's own place in the group (formation.h: where the game puts them).
+        if(o.kind==K::Enemy&&o.count>1&&o.count<=MembersDrawn&&o.radius>0){const auto f=o.options.find("formation");
+            size_t n=0;for(auto& q:formation::offsets(o.count,double(o.radius),f==o.options.end()?std::string():f->second,double(o.yaw)))ring(o.id+"/"+std::to_string(n++),{p[0]+q[0],p[1]+q[1],p[2]},.7,(edge&0xffffff)|0xC0000000,2.f,0.f,false);}
         const double tall=o.kind==K::Area||o.kind==K::Weather?1.5:o.kind==K::Patrol||o.kind==K::Cargo?1.4:o.kind==K::Enemy?3:o.kind==K::Structure||o.kind==K::Vehicle?3.5:4.5;
         if(o.kind==K::Checkpoint)++cp;
         overlay::Label l;l.at={p[0],p[1],p[2]+tall};l.color=edge;l.icon=icon;l.weight=on||aimed?2:o.kind==K::Patrol?0:1;
