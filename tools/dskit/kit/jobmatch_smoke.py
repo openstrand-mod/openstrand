@@ -220,7 +220,7 @@ def publish():
     ds(0, 'cmd', 'puppet.job', 'edit', 'new'); time.sleep(1)
     ds(0, 'pad', 'key F6 250', 'wait 3000', 'press RIGHT 120', 'wait 200', 'press RIGHT 120', 'wait 300', 'press A 150', 'wait 600', 'key E 2500', 'look 0 -1 330', 'wait 1000', 'press A 150', 'wait 3000')
     live.require('built', said(r'^STRANDBOX set minutes 10', 25))
-    ds(0, 'pad', 'press B 120', 'wait 400', 'key P 120', 'wait 800'); time.sleep(3); live.pictures('publish-shelf')
+    ds(0, 'pad', 'key P 120', 'wait 800'); time.sleep(3); live.pictures('publish-shelf')
     ds(0, 'pad', 'press A 150', 'wait 800'); live.require('its_name_is_asked', said(r'^STRANDBOX writing: Name of the job', 10)); live.pictures('publish-name')
     os.environ['DS_REAL_KEYS'] = '1'
     try: report['typed'] = str(ds(0, 'keys', 'focus', *(f'tap:{ord(c):x}:60' for c in 'RIDGE'), 'wait:400', 'tap:ENTER:60'))[-120:]
