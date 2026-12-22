@@ -295,6 +295,9 @@ Design: [jobs.md](reference/features/jobs.md#hostile-mode).
   both are taken to its start from 300 and 500 m away, play, and one goes back. The title screen's card for host and guest.
   Building from the air: flying, placing by aim, structures, vehicles, cargo with a delivery point, enemies that come when an area is entered; four of the five whole
   jobs were played to their end.
+- **Live 2026-12-23, the player build** (Setup, the launcher's **Play online**, the game through Steam, the main server; one player): the title card,
+  the job finder on its real key, a team match started from it, and a delivery placed from the air with the real mouse, at 149 frames a second.
+  It found that nothing was drawn outside test copies (the picture hook waited for the virtual controller); fixed before the release.
 - **Without the game, same day:** four simulated players in a team match through the real relay; 100 simulated players in one spot used 5 % of a core,
   27 MB and 16 Mbit/s on the server, 200 spread out 3 %.
 - **Not checked:** more than two real players, Epic and Xbox copies, HDR, a boss match won with a weapon.
