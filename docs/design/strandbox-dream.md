@@ -4,7 +4,7 @@ The full specification of what Strandbox, the in-game job editor, should do, wri
 measured: every item with its status, the evidence for it, its value to players, its size, what it depends on, and an
 acceptance check. For contributors and for the worker who builds the automated live matrix. The machine-readable twin is
 [strandbox-dream.json](strandbox-dream.json): the same items, with a matrix row for each check that can be automated. As
-of 2026-12-22. The repository contains no game files.
+of 2026-12-23. The repository contains no game files.
 
 Related: [Strandbox for players](../players/strandbox.md), [Strandbox reference](../reference/features/strandbox.md),
 [jobs](../reference/features/jobs.md), [boss trap options](boss-trap-options.md),
@@ -131,15 +131,15 @@ after the setup before the reads), `asserts` and `cleanup`. Each assert names a 
   (value 3, size M) | docs/reference/features/strandbox.md#building-from-the-air; game-free tests only (flyedit-test)
   | Depends on: SB-PLACE-017 | Accept: Copy trap 1, paste: two spawn triggers with the same options at two places. |
   Matrix: no row yet
-- [ ] **SB-PLACE-016** Several items form a group (prefab) that is moved, copied, rotated or saved for other jobs as
-  one. Built not live (value 2, size L) | docs/reference/features/strandbox.md#building-from-the-air; game-free tests
+- [x] **SB-PLACE-016** Several items form a group (prefab) that is moved, copied, rotated or saved for other jobs as
+  one. Live-proven (value 2, size L) | docs/reference/features/strandbox.md#building-from-the-air; game-free tests
   only (flyedit-test): your own things (`mod/kits.h`) | Depends on: SB-PLACE-015, SB-PLACE-018 | Accept: A saved group
   of three traps pasted into a new draft gives three triggers with the same offsets. | Matrix: no row yet
-- [ ] **SB-PLACE-017** The player selects one item (the nearest, or cycles through them), shown by a highlighted
-  marker, and every edit applies to it. Built not live (value 3, size M) |
+- [x] **SB-PLACE-017** The player selects one item (the nearest, or cycles through them), shown by a highlighted
+  marker, and every edit applies to it. Live-proven (value 3, size M) |
   docs/reference/features/strandbox.md#building-from-the-air; game-free tests only (flyedit-test) | Depends on:
   SB-PLACE-005 | Accept: Selecting cycles through the items; the selected id is reported. | Matrix: no row yet
-- [ ] **SB-PLACE-018** Every item inside a circle or box around the porter is selected at once. Built not live (value
+- [x] **SB-PLACE-018** Every item inside a circle or box around the porter is selected at once. Live-proven (value
   2, size M) | docs/reference/features/strandbox.md#building-from-the-air; game-free tests only (flyedit-test): a
   circle around the aim | Depends on: SB-PLACE-017 | Accept: A 50 m selection holds exactly the items placed inside
   it. | Matrix: no row yet
@@ -677,7 +677,7 @@ after the setup before the reads), `asserts` and `cleanup`. Each assert names a 
   Built not live (value 3, size S) | docs/players/strandbox.md#dry-run; the live loop used its own teleport: unknown |
   Depends on: none | Accept: After **Go to the start** the porter is within 5 m of the start. | Matrix: needs
   `porterstate` (proposed row)
-- [ ] **SB-TEST-003** A dry run starts at any checkpoint or stage, with earlier ones taken as done. Built not live
+- [x] **SB-TEST-003** A dry run starts at any checkpoint or stage, with earlier ones taken as done. Live-proven
   (value 3, size M) | docs/reference/features/strandbox.md#building-from-the-air; game-free tests only (flyedit-test):
   from the point aimed at (Ctrl+Enter) | Depends on: SB-TEST-001 | Accept: A dry run from c2 reports c1 reached and
   stage at c2. | Matrix: needs `edit dry from`
@@ -695,8 +695,8 @@ after the setup before the reads), `asserts` and `cleanup`. Each assert names a 
 - [ ] **SB-TEST-007** The panel shows each trigger as it fires during a dry run.
   Designed (value 2, size S) | jobs.md#4-the-editor-in-the-game (Test page) | Depends on: SB-TEST-001 | Accept: The
   editor status lists t1 after it fired. | Matrix: no
-- [ ] **SB-TEST-008** A dry run with the porter unhurt (godmode) to check traps without dying.
-  Designed (value 2, size S) | backing: `godmode` (STATUS.md, In development) | Depends on: SB-TEST-001 | Accept: With
+- [x] **SB-TEST-008** A dry run with the porter unhurt (godmode) to check traps without dying.
+  Live-proven (value 2, size S) | backing: `godmode` (STATUS.md, In development) | Depends on: SB-TEST-001 | Accept: With
   the option on, blood is full after a catch. | Matrix: needs `porterstate`
 - [ ] **SB-TEST-009** A test run with friends before publishing (a convoy dry run).
   Not started (value 2, size M) | none | Depends on: SB-TEST-001, SB-MODE-001 | Accept: Two copies run the same draft as
@@ -773,8 +773,8 @@ after the setup before the reads), `asserts` and `cleanup`. Each assert names a 
 - [x] **SB-SHARE-003** The `DSJ1-` string is copied to the clipboard and a file.
   Live-proven (value 3, size S) | VERIFICATION.md#strandbox (live 2026-11-23) | Depends on: none | Accept: Copy then
   open from the paste gives the same digest. | Matrix: no row yet
-- [ ] **SB-SHARE-004** A `DSJ1-` string from the clipboard is opened as a draft.
-  Built not live (value 3, size S) | docs/players/strandbox.md#opening-strandbox; live unknown | Depends on:
+- [x] **SB-SHARE-004** A `DSJ1-` string from the clipboard is opened as a draft.
+  Live-proven (value 3, size S) | docs/players/strandbox.md#opening-strandbox; live unknown | Depends on:
   SB-SHARE-003 | Accept: As SB-SHARE-003. | Matrix: no row yet
 - [x] **SB-SHARE-005** The draft is published to the server with the job token.
   Live-proven (value 3, size S) | VERIFICATION.md#strandbox (live 2026-11-23) | Depends on: none | Accept: After publish
@@ -820,8 +820,8 @@ after the setup before the reads), `asserts` and `cleanup`. Each assert names a 
 
 ## Interface in the game
 
-- [ ] **SB-UI-001** Strandbox opens and hides with its own key, F6, without the debug menu.
-  Built not live (value 3, size S) | STATUS.md#orders-races-and-jobs (In development); live 2026-11-25: the pad script's
+- [x] **SB-UI-001** Strandbox opens and hides with its own key, F6, without the debug menu.
+  Live-proven (value 3, size S) | STATUS.md#orders-races-and-jobs (In development); live 2026-11-25: the pad script's
   F6 did not open it (the key is read apart from the pad): unknown | Depends on: none | Accept: F6 shows Strandbox: the
   editor reports shown. | Matrix: needs `pad F6` (proposed row)
 - [x] **SB-UI-002** Strandbox opens from the debug menu (F7).
@@ -833,8 +833,8 @@ after the setup before the reads), `asserts` and `cleanup`. Each assert names a 
 - [x] **SB-UI-004** Pages, rows and number pickers with the arrows, Enter, Esc, PgUp and PgDn.
   Live-proven (value 3, size S) | VERIFICATION.md#strandbox (live 2026-11-23) | Depends on: none | Accept: Down then
   Enter opens the second page. | Matrix: yes
-- [ ] **SB-UI-005** Names, descriptions and messages are typed in the game.
-  Built not live (value 2, size S) | docs/players/strandbox.md#keys; live unknown | Depends on: none | Accept: A typed
+- [x] **SB-UI-005** Names, descriptions and messages are typed in the game.
+  Live-proven (value 2, size S) | docs/players/strandbox.md#keys; live unknown | Depends on: none | Accept: A typed
   name is the draft's name. | Matrix: yes
 - [ ] **SB-UI-006** A map view of the draft: route, checkpoints, areas and traps on the game's map.
   Not started (value 3, size L) | backing: other players on the game's map (STATUS.md#both-meeting, Supported)

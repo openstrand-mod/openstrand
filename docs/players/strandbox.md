@@ -26,7 +26,8 @@ Engineering details: [Strandbox (reference)](../reference/features/strandbox.md)
 On the main server (**Play online** in the launcher) this is on by itself. On another server see [Requirements](#requirements).
 
 1. In the world, press **F6**. Your view leaves Sam and you fly. Sam stays where he is; if he is hurt, you are back with him.
-2. An empty job opens the catalogue on **Begin with**: a whole delivery, race, capture match, ambush or boss fight. Take one, or close it and
+2. An empty job opens the catalogue on **Begin with**: a whole delivery, race, team battle, capture match, ambush, last stand,
+   heist, way through BTs or boss fight. Take one, or close it and
    start with nothing.
 3. Look at the ground and place what is in your hand. Point at something to pick it up, move it, turn it or change its settings.
 4. **Enter** plays it at once. You come back to the same view afterwards.
@@ -40,13 +41,23 @@ On the main server (**Play online** in the launcher) this is on by itself. On an
 | Choose along the bar | **1** to **9** | LB, RB |
 | Settings of what is chosen; nothing chosen: the job's rules | Arrows | D-pad |
 | Turn, copy, delete | **Z** **X**, **C**, right mouse | LB RB, Y, X |
-| Write a name or a message | **N** | |
+| Write a name or a message | **N**; **Up** and **Down** offer ready ones | D-pad offers ready ones, A keeps one |
+| Choose one more; everything around, and again: further | **Ctrl** and left mouse; **V** | |
+| Join what is chosen, or take it apart | **J** | |
+| Keep what is chosen as a thing of your own | **K** | |
+| The whole job from above, and back | **M** | Right stick pressed, without moving |
+| The next thing, the one before | **PgDn**, **PgUp** | |
 | Undo, redo | **Backspace**, **Ctrl+Y** | L3 |
 | Play it | **Enter** | Start |
+| Play it from where you look | **Ctrl** and **Enter** | |
+| End the try | **F6** | |
 | Publish, save, copy, open | **P** | Back, then the last shelf |
 | Back to Sam | **Esc**, or **F6** at once | B |
 
 The card at the top left says whether the job can be played and, if not, what is missing. Building from the air is off on the Xbox app version.
+
+- **Unhurt while you try it** is among the job's rules. It is only for your own test and is not saved with the job.
+- **My things:** choose a camp or a whole arena, press **K** and name it. From then on it is on a shelf of its own in every job you build.
 
 ## Publish, save and share
 
@@ -59,9 +70,9 @@ The card at the top left says whether the job can be played and, if not, what is
 | Copy as text | Puts the whole job on the clipboard as text, for somebody on another server |
 | Open copied text | Opens a job somebody sent you as text |
 | New job | Starts again with nothing, where you look. A job with a name is saved first |
-| A saved job | Opens it and takes your view to its start |
+| A saved job | Opens it and takes your view to its start. **Delete** (X), pressed twice, removes it; the file stays in the folder `jobs/deleted` |
 
-A card marked **Not yet** says what is missing. Writing a name needs the keyboard. A server takes one job a minute from each player.
+A card marked **Not yet** says what is missing. With a controller you choose a name from ready ones. A server takes one job a minute from each player.
 
 ## Requirements
 

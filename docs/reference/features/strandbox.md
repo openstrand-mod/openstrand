@@ -47,6 +47,7 @@ whether it can be played (top left), what is at hand (the bar at the bottom) and
 | Turn, copy, delete | LB RB, Y, X | Z X, C, right mouse |
 | An area or a checkpoint chosen, an enemy pointed at: it comes when someone gets there | Y | C |
 | Its name, an area's message, the job's name | | N |
+| While writing: a ready one that fits (`creator::ideas`), keep it, empty, leave it | D-pad, A, X, B | Up and Down, Enter, -, Esc |
 | Choose one more, or leave it out | | Ctrl and left mouse |
 | Choose everything within 20 m, again: 40, 80, 160 m | | V |
 | Join what is chosen, so it moves as one; or take it apart | | J |
@@ -56,19 +57,22 @@ whether it can be played (top left), what is at hand (the bar at the bottom) and
 | Play it, and come back to the same view | Start | Enter |
 | Play it from the point you look at; checkpoints before it count as done | | Ctrl and Enter |
 | While you try it: back to building at once | | F6 |
+| All of the job from above, and back to the view before | R3, not moving | M |
+| The next thing, the one before: chosen and looked at | | PgDn, PgUp |
 | One step back: the choice, the rules, then to Sam | B | Esc (F6: to Sam at once) |
 
 - An empty draft opens the catalogue on **Begin with**: a delivery, a race, a team battle, a capture match, an ambush, a last stand, a heist, a way through BTs or a boss fight, placed whole
   around the point you look at, each part on its own ground, as one step of undo.
 - <a id="your-own-things"></a>**Your own things:** choose a camp, a gate or a whole arena, press **K** and give it a name. It is on the shelf **My things** from then on, in
-  every job, and is put down whole, each part on its own ground. **Delete** on its card removes it. The files are `jobs/kits/*.json`
+  every job, and is put down whole, each part on its own ground. **Delete** on its card, pressed twice, removes it. The files are `jobs/kits/*.json`
   (`mod/kits.h`). The start, the finish and patrol routes are the job's and are not kept in one.
+- **Unhurt while you try it** (`set unhurt 1`) is the player's, not the job's: a dry run then keeps him from harm; the document does not change.
 - **Compete:** a capture zone gives a point a second to whoever holds it alone; checkpoints give 10, beaten enemies 25, a boss 100.
   The rules set the points to win, the time, two to four teams, and race or hostile race.
 - Only settings that work on the thing are listed (`flyedit-test` turns every one of them both ways).
 - A job with a name of its own is saved when you land or play it.
 - **Save and share** is the catalogue's last shelf. A card that cannot be used yet says why; publishing or saving a job without a name asks for it
-  first, and goes on by itself. What the server answered is shown at the top of the screen (`jobmatch_smoke.py`, part `publish`).
+  first, and goes on by itself. A saved job is deleted there with X or Delete pressed twice; its file goes to `jobs/deleted`. What the server answered is shown at the top of the screen (`jobmatch_smoke.py`, part `publish`).
 - The game's own HUD stays on screen; no switch for it is known (`mod/game_offsets.md`, the game-state flags).
 
 The interface is `mod/creator.*` (what there is and what is shown), `mod/flyedit.*` (what the buttons do) and `mod/overlay_ui.*` (how it

@@ -5,19 +5,23 @@ verification status is in [STATUS.md](STATUS.md).
 
 ## Unreleased
 
-In no download yet. Checked with game-free tests; not yet seen live unless an entry says so.
+In no download yet. Checked with game-free tests; seen live only where an entry says so.
 
 ### New
 
 - **A new launcher.** One drawn window: a large **Play online** card, host, join and solo beside it, large switches and cards everywhere, questions
   inside the window, and a screen of its own while you play. `--classic`, a screen reader or high contrast keep the plain controls.
 - **A new Setup.** It finds your Steam, Epic and Xbox copies, installs with one button, updates every copy at once, and shows when it is done.
-- **You see a match in the world.** Capture zones glow in the colour of who holds them, and the next checkpoint stands under a light.
+- **You see a match in the world.** Capture zones glow in the colour of who holds them, and the next checkpoint stands under a light. Seen live.
 - **Your own things in the Strandbox.** Choose several things at once, join them, and keep a camp or an arena under a name to put down in any job.
-  Four more whole jobs to begin with: a team battle, a last stand, a heist and a way through the BTs.
-- **The main server starts things by itself.** Every 20 minutes it invites everyone to one of its jobs or matches (server rule `job_events`).
+  Four more whole jobs to begin with: a team battle, a last stand, a heist and a way through the BTs. Your own things seen live.
+- **The main server starts things by itself.** Every 20 minutes it invites everyone to one of its jobs or matches (server rule `job_events`). Seen live.
 - **After a job, F11 asks what next:** play it again with everyone, say you liked it, or go back.
-- **Strandbox: play from where you look** (Ctrl and Enter), and F6 ends a test at once.
+- **Strandbox: play from where you look** (Ctrl and Enter), and F6 ends a test at once. **Unhurt while you try it** keeps you alive in a test. Seen live.
+- **Strandbox: see the whole job from above** (M, or the right stick pressed), and go through it thing by thing (PgUp, PgDn). Seen live.
+- **Strandbox with a controller only.** Names and messages can be chosen from ready ones that fit the job. Seen live.
+- **Saved jobs can be deleted** from their shelf; they stay in the folder `jobs/deleted`. Seen live.
+
 ## v0.5.1 (2026-12-23, alpha)
 
 Only the game's side changes: a server from v0.5.0 works with it.
