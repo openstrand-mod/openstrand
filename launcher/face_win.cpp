@@ -14,7 +14,9 @@ struct State {
 constexpr UINT Do=WM_APP+31;
 template<class T> void drop(T*& p){if(p){p->Release();p=nullptr;}}
 template<class F> F user(const char* name){return reinterpret_cast<F>(reinterpret_cast<void*>(GetProcAddress(GetModuleHandleW(L"user32.dll"),name)));}
-int dpiOf(HWND h){static const auto f=user<UINT(WINAPI*)(HWND)>("GetDpiForWindow");if(f&&h)if(const UINT d=f(h))return int(d);HDC dc=GetDC(nullptr);const int d=GetDeviceCaps(dc,LOGPIXELSX);ReleaseDC(nullptr,dc);return d>0?d:96;}
+// OPENSTRAND_UI_DPI: another size than the monitor's, to look at it (as the plain controls have it, main.cpp).
+int forcedDpi(){static const int d=[]{wchar_t v[16]={};if(!GetEnvironmentVariableW(L"OPENSTRAND_UI_DPI",v,16))return 0;const int n=_wtoi(v);return n>=48&&n<=960?n:0;}();return d;}
+int dpiOf(HWND h){if(const int d=forcedDpi())return d;static const auto f=user<UINT(WINAPI*)(HWND)>("GetDpiForWindow");if(f&&h)if(const UINT d=f(h))return int(d);HDC dc=GetDC(nullptr);const int d=GetDeviceCaps(dc,LOGPIXELSX);ReleaseDC(nullptr,dc);return d>0?d:96;}
 float scale(){return float(s.dpi)/96.f;}
 bool targetMade(){ID3D11Texture2D* back=nullptr;if(FAILED(s.chain->GetBuffer(0,__uuidof(ID3D11Texture2D),reinterpret_cast<void**>(&back)))||!back)return false;const bool ok=SUCCEEDED(s.device->CreateRenderTargetView(back,nullptr,&s.target));back->Release();return ok;}
 bool deviceMade(){

@@ -513,6 +513,8 @@ def surprise(p):
             for k in range(6): job('a checkpoint', 'put', 'checkpoint', f'{1165 + 9 * k}', '149', f'{262 + (k * 37) % 23}')
             job('chosen', 'selnear', '1187', '149', '273', '34')
             for how in ('ring', 'line', 'grid'): job(how, 'set', 'arrange', how, expect=r'in (a circle|a line|rows)'); p.sleep(2); p.shot(f'surprise-{how}')
+            job('nothing chosen', 'sel', 'none'); p.pad('the shelf of everything in it', 'key P 120', 'wait 700', 'press LB 120', 'wait 700', 'press RIGHT 120', 'wait 700'); p.shot('surprise-placed-shelf')
+            p.pad('go to it', 'press A 150', 'wait 1500', expect=r'^STRANDBOX taken: see ', capture=show); p.shot('surprise-placed-there')
         p.command('closed', 'puppet.job', ['edit', 'close'], r'^STRANDBOX close', capture=show, kind='native', stop=False); p.sleep(3)
     print('names', names)
 
