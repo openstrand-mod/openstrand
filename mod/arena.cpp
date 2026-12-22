@@ -1,0 +1,42 @@
+#include "arena.h"
+#include "cards.h"
+#include "icons.h"
+#include <cmath>
+#include <set>
+namespace mod::arena {
+std::vector<overlay::Vec3> Rims::of(const std::string& id,const overlay::Vec3& at,double r,unsigned& budget){
+    auto& c=rims_[id];const bool here=c.r==r&&c.x==at[0]&&c.y==at[1]&&c.z==at[2]&&!c.points.empty();
+    if(here||!ground_)return c.points;
+    // At most a few hundred looks at the ground a step: a large zone gets its edge a moment later, and is round and flat until then.
+    const unsigned n=r<8?24:r<60?48:72;if(budget<n)return {};
+    budget-=n;c={at[0],at[1],at[2],r,{}};double z=at[2];
+    for(unsigned i=0;i<n;++i){const double a=i*6.283185307179586/n;const double x=at[0]+r*std::sin(a),y=at[1]+r*std::cos(a);z=ground_(x,y,z);c.points.push_back({x,y,z+0.12});}
+    return c.points;}
+bool Painter::paint(const Facts& f,overlay::Scene& s){
+    constexpr uint32_t Free=0xffe8dfd6,Next=0xffffe08b,Fought=0xff4db8ff;   // 0xAABBGGRR
+    if(!f.job)return false;
+    unsigned budget=96;std::set<std::string> alive;const size_t before=s.rings.size()+s.lines.size();
+    auto at=[](const jobs::Point& p){return overlay::Vec3{p.x,p.z,p.y};};   // y up to the game's z up
+    auto away=[&](const overlay::Vec3& p){return std::hypot(p[0]-f.eye[0],p[1]-f.eye[1]);};
+    auto metres=[&](const overlay::Vec3& p,double r){const double d=away(p)-r;return d>15?std::to_string(int(d+.5))+" m":std::string();};
+    auto ring=[&](const std::string& id,const overlay::Vec3& p,double r,uint32_t c,float wall,bool strong){
+        overlay::Ring g;g.at=p;g.radius=float(r);g.color=c;g.width=strong?3.5f:2.5f;g.wall=wall;g.strong=strong;g.rim=rims_.of(id,p,r,budget);alive.insert(id);s.rings.push_back(std::move(g));};
+    auto label=[&](const overlay::Vec3& p,double up,std::string text,std::string sub,uint32_t c,uint16_t icon,int weight){overlay::Label l;l.at={p[0],p[1],p[2]+up};l.text=std::move(text);l.sub=std::move(sub);l.color=c;l.icon=icon;l.weight=weight;s.labels.push_back(std::move(l));};
+    unsigned zones=0;for(auto& a:f.job->areas)zones+=a.capture;
+    unsigned nth=0;using Who=jobs::ZoneNow::Who;
+    for(size_t i=0;i<f.job->areas.size();++i){const auto& a=f.job->areas[i];if(!a.capture)continue;
+        const auto p=at(a.at);const std::string name=zones>1?"Zone "+std::string(1,char('A'+nth%26)):std::string("Zone");++nth;
+        const double r=a.circle?a.radius:0;if(away(p)-r>FarMetres)continue;
+        const auto z=i<f.zones.size()?f.zones[i]:jobs::ZoneNow();const bool inside=a.circle&&away(p)<r;
+        const uint32_t c=f.ready||z.who==Who::Free?Free:z.who==Who::Fought?Fought:z.teams?cards::sideColor(z.side):z.who==Who::Mine?cards::mineColor():cards::rivalColor();
+        if(a.circle)ring("zone"+std::to_string(i),p,r,c,inside?1.2f:5.f,z.who==Who::Fought||z.who==Who::Mine);
+        else{overlay::Line l;l.color=c;l.width=3;l.closed=true;for(auto& q:a.corners)l.points.push_back({a.at.x+q[0],a.at.z+q[1],a.at.y+0.1});s.lines.push_back(std::move(l));}
+        if(!inside)label(p,3.5,name+(f.ready?"":z.who==Who::Fought?": contested":z.who==Who::Mine?": yours":z.who==Who::Rival?z.teams?std::string(": ")+jobs::SideNames[z.side%jobs::SidesMax]:": taken":": free"),metres(p,r),c,icons::Flag,1);}
+    if(f.next&&!f.ready){const auto p=at(f.next->second);const double r=std::max(2u,f.nextRadius);
+        bool isZone=false;for(auto& a:f.job->areas)isZone|=a.capture&&route::ground(a.at,f.next->second)<1;
+        if(!isZone&&away(p)-r<=FarMetres){ring("next",p,r,Next,away(p)<r?1.f:3.f,true);
+            // A light over it, to be seen from behind a hill.
+            overlay::Line up;up.color=(Next&0xffffff)|0x90000000;up.width=3;up.points={{p[0],p[1],p[2]+r*.2},{p[0],p[1],p[2]+std::clamp(away(p)*.12,8.,45.)}};s.lines.push_back(std::move(up));}}
+    if(f.ready){const auto p=at(f.job->start.at);const double r=std::max(2u,f.job->start.radius);if(away(p)-r<=FarMetres)ring("start",p,r,Next,away(p)<r?1.f:3.f,true);}
+    rims_.keep(alive);return s.rings.size()+s.lines.size()>before;}
+}

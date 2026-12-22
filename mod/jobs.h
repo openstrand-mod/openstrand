@@ -324,6 +324,8 @@ struct Out { std::vector<Note> notes;std::vector<Dispatch> actions;std::vector<T
 struct Breach { unsigned restriction=0;uint64_t ms=0;std::string why; };
 struct TrackPoint { uint64_t ms=0;Point at;bool vehicle=false,suspended=false,story=false; };
 constexpr uint64_t TrackEveryMs=2000;constexpr size_t TrackPointsMax=1024;
+// Who holds a capture zone now: nobody in it, his side (himself), another one, or more than one side.
+struct ZoneNow { enum class Who : uint8_t { Free,Mine,Rival,Fought } who=Who::Free;bool teams=false;unsigned side=0; };
 class Runner {
 public:
     // self: this player's relay id (0 alone). mode: what this run is (must be one of the job's).
@@ -371,6 +373,7 @@ public:
     unsigned pointsRival() const;
     // The score of a points match, the most first: a row for each side, or for each player where there are none (a convoy too).
     struct Score { uint64_t player=0;unsigned side=0,points=0;bool mine=false; };std::vector<Score> scores() const;
+    std::vector<ZoneNow> zones() const;   // for each area of the job; only its capture zones say anything
     unsigned pointsMine() const;          // his side's in a team match, else his own
     unsigned sides() const;               // of the points match under way; 0 none
     unsigned side(uint64_t player) const; // the runners in the order of their ids, dealt out one by one

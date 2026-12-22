@@ -36,7 +36,13 @@ struct Pen {
     std::string fit(ImFont* font,float size,std::string s,float most) const {if(wide(font,size,s)<=most)return s;while(s.size()>1&&wide(font,size,s+"...")>most)s.pop_back();while(!s.empty()&&s.back()==' ')s.pop_back();return s+"...";}
     void box(float x,float y,float W,float H,ImU32 c,float r) const {d->AddRectFilled({x,y},{x+W,y+H},c,r);}
     void edge(float x,float y,float W,float H,ImU32 c,float r,float t=1) const {d->AddRect({x,y},{x+W,y+H},c,r,0,t);}
-    void shadow(float x,float y,float W,float H,float r,float a=1) const {for(int i=1;i<=6;++i){const float g=float(i*i)*.55f*k;d->AddRectFilled({x-g,y-g+3*k},{x+W+g,y+H+g+5*k},rgb(0,.036f*a),r+g);}}
+    // Dark around a panel, one mesh of rings, so it fades without steps.
+    void shadow(float x,float y,float W,float H,float r,float a=1) const {
+        constexpr int Arc=8,N=4*(Arc+1),Rings=5;const float far=24*k,in=std::min({r,W/2,H/2});y+=4*k;const ImVec2 white=ImGui::GetFontTexUvWhitePixel();
+        d->PrimReserve(N*(Rings-1)*6,N*Rings);const auto first=ImDrawIdx(d->_VtxCurrentIdx);const ImVec2 mid[4]={{x+W-in,y+in},{x+W-in,y+H-in},{x+in,y+H-in},{x+in,y+in}};
+        for(int g=0;g<Rings;++g){const float s=float(g)/(Rings-1),o=far*s*(.6f+.4f*s),left=(1-s)*(1-s);
+            for(int q=0;q<4;++q)for(int i=0;i<=Arc;++i){const float an=(float(q)-1+float(i)/Arc)*1.5707963f;d->PrimWriteVtx({mid[q].x+std::cos(an)*(in+o-1),mid[q].y+std::sin(an)*(in+o-1)},white,rgb(0,.26f*a*left));}}
+        for(int g=0;g+1<Rings;++g)for(int i=0;i<N;++i){const int j=(i+1)%N,A=g*N;for(int v:{A+i,A+j,A+N+j,A+i,A+N+j,A+N+i})d->PrimWriteIdx(ImDrawIdx(first+v));}}
     void glass(float x,float y,float W,float H,float r,float a=1) const {
         shadow(x,y,W,H,r,a);box(x,y,W,H,fade(Glass,a),r);edge(x,y,W,H,fade(Hair,a),r,1);
         d->AddLine({x+r,y+.5f},{x+W-r,y+.5f},fade(rgb(0xDDF3FF,.22f),a),1);}
@@ -258,6 +264,7 @@ void draw(const Scene& s,const Camera& c,float w,float h,const Fonts& f,double s
     static double last=0;const float dt=float(std::clamp(seconds-last,0.,.1));last=seconds;
     Pen p{ImGui::GetBackgroundDrawList(),f,scale(h),w,h,seconds,dt};World world{p,c};
     if(s.greeting.on){greeting(p,s.greeting);return;}
+    if(s.play&&!s.catalogue.open){for(auto& l:s.lines)world.path(l);for(auto& r:s.rings)world.ring(r);world.labels(s.labels);}   // the places of the job he plays (arena.h)
     if(s.score.on)score(p,s.score);
     if(s.play){if(s.catalogue.open)catalogue(p,s);else hint(p,s.hint,s.score.on);return;}   // not the editor
     for(auto& l:s.lines)world.path(l);

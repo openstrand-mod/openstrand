@@ -133,6 +133,7 @@ constexpr int INVALID_SOCKET=-1;
 #include "flycam.h"
 #include "flyedit.h"
 #include "overlay.h"
+#include "arena.h"
 #include "stageset.h"
 #include "comeback.h"
 #include "cards.h"

@@ -1577,6 +1577,7 @@ struct Runtime final {
     std::optional<float> flyBlood;uint64_t flyBloodAt=0;bool flyHurt(uint64_t now);   // Sam lost blood since the last look
     void flyOpen();void flyEnd();void flyTick(uint64_t now);void flyBack(FlyReturn);std::string flyText() const;void flyDraw();void flyCamera(const mod::puppet::Transform&);bool flyOverlayNoted=false;
     mod::pad::Gamepad flyPad(uint8_t* mouse=nullptr) const;
+    std::unique_ptr<mod::arena::Painter> arenaPainter;uint64_t arenaCamera=0;std::array<double,3> arenaEye{};bool flycamReady();void placesLook();void placesFrame();bool placesPaint(mod::overlay::Scene&);
     void tickFlycam(uint64_t now);void flycamFrame();void flycamStop(const char* why);void flycamObserver(bool on);void flycamStatus(const char* what);
     mod::marker::KeyEdge chatEdge;std::vector<mod::colours::Text> chatLines;std::filesystem::path chatCommand;std::vector<mod::chat::Press> chatScripted;bool chatOpenCommand=false;
     // P: the server page (serverinfo.h, tickServerInfo).

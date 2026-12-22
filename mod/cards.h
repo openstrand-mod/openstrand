@@ -26,4 +26,5 @@ struct MatchFacts {
     bool over=false,won=false;std::string outcome;
 };
 overlay::Score match(const MatchFacts&);
+uint32_t sideColor(unsigned side);uint32_t mineColor();uint32_t rivalColor();   // of the score, for what lies in the world too
 }

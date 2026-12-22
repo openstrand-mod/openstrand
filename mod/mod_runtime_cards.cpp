@@ -5,8 +5,18 @@ namespace mod_runtime {
 #ifndef _WIN32
 #pragma GCC visibility push(hidden)
 #endif
+// The places of the job this player is in, drawn in the world: zones in the colour of who holds them, where to go next, or its start.
+bool Runtime::placesPaint(mod::overlay::Scene& scene){
+    using St=mod::jobs::State;const auto* run=jobGlue?jobGlue->runner():nullptr;
+    if(!run||(run->state()!=St::Running&&run->state()!=St::Ready)){arenaCamera=0;arenaPainter.reset();return false;}
+    placesLook();if(!arenaCamera)return false;
+    if(!arenaPainter)arenaPainter=std::make_unique<mod::arena::Painter>([this](double x,double y,double z){const auto g=groundUnder(x,y,z);return g.found&&std::fabs(g.z-z)<60?double(g.z):z;});
+    mod::arena::Facts f;f.job=&run->job();f.ready=run->state()==St::Ready;f.zones=run->zones();f.next=run->target();f.eye=arenaEye;
+    if(f.next){for(auto& c:f.job->checkpoints)if(mod::route::ground(c.at,f.next->second)<1)f.nextRadius=c.radius;if(f.job->finish&&mod::route::ground(f.job->finish->at,f.next->second)<1)f.nextRadius=f.job->finish->radius;}
+    return arenaPainter->paint(f,scene);
+}
 void Runtime::tickCards(uint64_t now){
-    if(flyEditing){cardsKey="editor";return;}                       // the editor has the picture (flyDraw)
+    if(flyEditing){cardsKey="editor";arenaCamera=0;return;}                       // the editor has the picture (flyDraw)
     if(now<cardsAt+100)return;
     cardsAt=now;
     auto scene=std::make_shared<mod::overlay::Scene>();std::string key;
@@ -40,6 +50,7 @@ void Runtime::tickCards(uint64_t now){
     if(config.overlay&&finder&&world&&!inEvent&&!pauseOnlyNow){   // the finder, or what its key does now
         const auto run=finderRun(now);scene->play=true;scene->catalogue=finder->catalogue(run,gameArea,now);if(!scene->catalogue.open)scene->hint=finder->hint(run,now);
         if(scene->catalogue.open||scene->hint.on)key+=(key.empty()?"find|":"+find|")+std::to_string(now/100);}
+    if(config.overlay&&world&&!inEvent&&!pauseOnlyNow){if(placesPaint(*scene)){scene->play=true;key+=(key.empty()?"arena|":"+arena|")+std::to_string(now/100);}}else arenaCamera=0;
     scene->play|=scene->score.on;
     if(key==cardsKey)return;
     const bool had=!cardsKey.empty();cardsKey=key;

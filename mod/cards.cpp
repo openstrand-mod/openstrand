@@ -5,6 +5,9 @@ namespace {
 constexpr uint32_t Mine=0xffcbc35c,Other=0xffc6baa9,Sides[]={0xffffb85a,0xff439fff,0xff8dd35f,0xffff8cb4},Coral=0xff6b78ff;   // 0xAABBGGRR; the sides as jobs::SideNames
 constexpr size_t RowsMost=4;
 }
+uint32_t sideColor(unsigned side){return Sides[side%4];}
+uint32_t mineColor(){return Mine;}
+uint32_t rivalColor(){return Sides[1];}
 overlay::Greeting title(const TitleFacts& f){
     overlay::Greeting g;g.on=true;g.here=f.here;
     const std::string host=f.hostName.empty()?"the host":f.hostName;

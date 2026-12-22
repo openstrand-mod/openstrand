@@ -1203,6 +1203,17 @@ std::vector<Runner::Score> Runner::scores() const {
         v.erase(std::remove_if(v.begin(),v.end(),[&](const Score& x){return !there.count(x.side);}),v.end());}
     else for(auto id:all)v.push_back({id,0,id==self_?points_:t.points(id),id==self_});
     std::stable_sort(v.begin(),v.end(),[](const Score& a,const Score& b){return a.points>b.points;});return v;}
+std::vector<ZoneNow> Runner::zones() const {
+    std::vector<ZoneNow> v(job_.areas.size());
+    for(unsigned a=0;a<v.size();++a){if(!job_.areas[a].capture)continue;
+        auto& z=v[a];z.teams=racing(mode_)&&sides();std::set<uint64_t> in;for(auto id:racing(mode_)?field_.insideWho(a):convoy_.insideWho(a))if(id!=self_)in.insert(id);
+        if((holding_||contested_)&&inArea(a,here_))in.insert(self_);
+        if(in.empty())continue;
+        if(!racing(mode_)){z.who=ZoneNow::Who::Mine;continue;}
+        std::set<uint64_t> held;for(auto id:in)held.insert(z.teams?side(id):id);
+        if(held.size()>1){z.who=ZoneNow::Who::Fought;continue;}
+        z.side=side(*in.begin());z.who=*held.begin()==(z.teams?uint64_t(side()):self_)?ZoneNow::Who::Mine:ZoneNow::Who::Rival;}
+    return v;}
 unsigned Runner::pointsMine() const {
     if(!sides())return points_;
     unsigned n=points_;for(auto id:field_.members())if(side(id)==side())n+=field_.points(id);return n;}

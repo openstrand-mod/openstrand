@@ -107,13 +107,8 @@ bool flycamAllowed(Runtime& r){return r.inWorldNow()&&!(r.cache.local.flags&(ds:
             if(flycamInput.take&&flycamInput.take())flycamInputHeld=true;
             flycamLastFrame=mod::nowMs();flycamStatus("started");return true;
     }
-    void Runtime::tickFlycam(uint64_t now){
-        flycamPin(now);
-        if(!config.puppetProbe||!sampler||flycamCommand.empty())return;
-        const bool flying=flycamCamera&&flycamCamera->held();
-        // The job played from the air begins once Sam stands at its start.
-        if(flyPlay&&!flying&&!flycamPinning){flyPlay=false;if(editor)strandboxEdit("dry",now);}
-        if(!flying&&!flyWanted&&!commandWaiting(flycamCommand))return;   // (the hold on Sam ran above)
+    // The game's camera, ground and streaming calls, found once on a thread of their own. False: not yet.
+    bool Runtime::flycamReady(){
 #if defined(_WIN32) && !defined(MOD_FAKE_NETWORK)
         if(!flycamTried){
             auto* sp=&*sampler;
@@ -122,7 +117,7 @@ bool flycamAllowed(Runtime& r){return r.inWorldNow()&&!(r.cache.local.flags&(ds:
                 try{a.stack=mod::spectate::nativeStackApi(*sp,[this]{return gameGate.thread()==currentThread();});}catch(const std::exception& e){a.why+=std::string("stack: ")+e.what()+"; ";}
                 try{a.observer=mod::flycam::nativeObserver(*sp);}catch(const std::exception& e){a.why+=std::string("observer: ")+e.what()+"; ";}
                 try{a.cast=mod::groundz::native(*sp);}catch(const std::exception& e){a.why+=std::string("ray: ")+e.what()+"; ";}
-                return a;}))return;
+                return a;}))return false;
             flycamTried=true;flycamApis=flycamJob.job.get();
             note(("FLYCAM ready: stack "+std::string(flycamApis.stack.available()?"yes":"no")+", observer "+(flycamApis.observer.available()?"yes":"no")+", ray "+(flycamApis.cast?"yes":"no")+(flycamApis.why.empty()?"":" ("+flycamApis.why+")")+"\n").c_str());
             flycamInput=mod::spectate::nativeInput();
@@ -130,6 +125,16 @@ bool flycamAllowed(Runtime& r){return r.inWorldNow()&&!(r.cache.local.flags&(ds:
 #else
         flycamTried=true;
 #endif
+        return true;
+    }
+    void Runtime::tickFlycam(uint64_t now){
+        flycamPin(now);
+        if(!config.puppetProbe||!sampler||flycamCommand.empty())return;
+        const bool flying=flycamCamera&&flycamCamera->held();
+        // The job played from the air begins once Sam stands at its start.
+        if(flyPlay&&!flying&&!flycamPinning){flyPlay=false;if(editor)strandboxEdit("dry",now);}
+        if(!flying&&!flyWanted&&!commandWaiting(flycamCommand))return;   // (the hold on Sam ran above)
+        if(!flycamReady())return;
         const bool allowed=flycamAllowed(*this);
         if(flying){
             if(!allowed){flycamStop("the game is not in play (menu, event, room, down, caught, riding or watching)");return;}
@@ -174,6 +179,19 @@ bool flycamAllowed(Runtime& r){return r.inWorldNow()&&!(r.cache.local.flags&(ds:
         if(const auto t=mod::flycam::transform(flycamView))flycamCamera->write(*t);
         if(flycamObserving)flycamApis.observer.set(flycamView.at);
         flycamStatus("moved");
+    }
+    // Sam's own camera, for what lies in the world while a job is played (arena.h): the one on top of the stack, read every frame.
+    void Runtime::placesLook(){
+        arenaCamera=0;if(!sampler||!flycamReady()||!flycamApis.stack.available())return;
+        if(const uint64_t porter=anchorNow().entity)if(const uint64_t player=flycamApis.stack.player(porter))
+            if(const auto st=flycamApis.stack.stack(player);st&&!st->empty())arenaCamera=st->back();
+    }
+    void Runtime::placesFrame(){
+        if(!arenaCamera||flyEditing||!sampler)return;
+        const auto p=flycamApis.stack.read(arenaCamera);if(!p.available){arenaCamera=0;return;}
+        mod::overlay::Camera c;c.at=p.position;for(size_t i=0;i<9;++i)c.rotation[i]=p.rotation[i];
+        float fov=0;if(sampler->read(arenaCamera+0x3c4,&fov,4)&&fov>10&&fov<150)c.fov=fov;   // CameraEntity::FOV
+        arenaEye=c.at;mod::overlay::camera(c);
     }
     void Runtime::flycamFrame(){
         if(!flycamCamera||!flycamCamera->held())return;
