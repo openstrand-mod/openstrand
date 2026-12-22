@@ -368,6 +368,8 @@ public:
     // A points match: this player's, the best of the others', everybody's together, and what is left of the time (ms; 0 no end).
     unsigned points() const {return points_;}
     unsigned pointsRival() const;
+    // The score of a points match, the most first: a row for each side, or for each player where there are none (a convoy too).
+    struct Score { uint64_t player=0;unsigned side=0,points=0;bool mine=false; };std::vector<Score> scores() const;
     unsigned pointsMine() const;          // his side's in a team match, else his own
     unsigned sides() const;               // of the points match under way; 0 none
     unsigned side(uint64_t player) const; // the runners in the order of their ids, dealt out one by one

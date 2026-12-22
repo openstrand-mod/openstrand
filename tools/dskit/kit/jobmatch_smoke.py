@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Two copies in the two kinds of job Strandbox makes from the air (docs/reference/features/strandbox.md; mod feature
-jobs). Usage: jobmatch_smoke.py TAG [--dry|--plan] (dskit smoke jobmatch TAG). JOBMATCH_PARTS=match,delivery,online picks.
+jobs). Usage: jobmatch_smoke.py TAG [--dry|--plan] (dskit smoke jobmatch TAG). JOBMATCH_PARTS=match,delivery,online picks; teams alone: three copies.
 
 match     a race with one capture zone 40 m east of the start, first to 40 points, in a storm, a shelter and a truck
           placed: s0 alone in the zone scores and s1 sees his points; s1 in it too: neither scores; s1 out again: s0 gets
@@ -10,16 +10,19 @@ delivery  a convoy with two crates and a delivery point: the host's game makes t
 online    the server's part: a hostile match published by s0 and fetched by both with their job tokens; s0 shoves s1 in the zone; s1
           is knocked out by a real fall in the middle of it, stands at the start again in seconds and scores; s0 wins; the server takes both
           results and its ladder says one win for s0 and none for s1.
+teams     three copies, two sides: a mate's points count for both, two mates in the zone score once, the other side stops them,
+          one mate is knocked out and comes back, and the two win. dskit trio deploy TAG first.
 PASS: every check of the parts run; both alive. Saves compared and slots verified by the standard ending."""
 from feature_smoke import entry
 entry('jobmatch', __doc__, __file__)
 import json, os, re, sys, time, traceback
 from pathlib import Path
 from group_live import Live, in_world, until
-live = Live('jobmatch', sys.argv[1], 47987)
+PARTS = [x for x in os.environ.get('JOBMATCH_PARTS', 'match,delivery,online').split(',') if x]
+ALL = (0, 1, 2) if 'teams' in PARTS else (0, 1)     # a team match takes a third copy (deployed with dskit trio deploy)
+live = Live('jobmatch', sys.argv[1], 47987, slots=ALL)
 runtime, mods, originals = live.runtime, live.mods, live.originals
 check, report, ds, log = live.check, live.report, live.ds, live.since
-PARTS = [x for x in os.environ.get('JOBMATCH_PARTS', 'match,delivery,online').split(',') if x]
 X, Y, Z = 1145.0, 295.0, 149.0                       # the regressions' open ground by Lake Knot, game axes
 
 
@@ -43,7 +46,8 @@ JOBS = {
 }
 
 
-ACCOUNTS = ('hostsam', 'visitsam')
+ACCOUNTS = ('hostsam', 'visitsam', 'thirdsam')
+JOBS['teams'] = job('Smoke team match', modes=['race'], areas=JOBS['match']['areas'], stages=[dict(id='s1', objectives=[dict(points=dict(to=60, seconds=600, teams=2, back=6))])])
 JOBS['online'] = job('Smoke online match', modes=['hostile', 'race'], pvp=dict(actions=['shove'], friendly_fire=False), areas=JOBS['match']['areas'],
                      stages=[dict(id='s1', objectives=[dict(points=dict(to=50, seconds=600))])])
 
@@ -68,8 +72,8 @@ def goto(slot, dx, dy, up=16):
     ds(slot, 'cmd', 'puppet.ride', 'goto', f'{X + dx:g}', f'{Y + dy:g}', f'{Z + up:g}')
 
 
-def both(pattern, seconds, marks=(0, 0)):
-    return until(lambda: all(re.search(pattern, log(s)[marks[s]:], re.M) for s in (0, 1)), seconds)
+def both(pattern, seconds, marks=(0, 0, 0)):
+    return until(lambda: all(re.search(pattern, log(s)[marks[s]:], re.M) for s in ALL), seconds)
 
 
 def points(slot, mark=0):
@@ -77,9 +81,10 @@ def points(slot, mark=0):
 
 
 def begin(name, mode):
-    goto(0, 0, 0); goto(1, 4, 4); time.sleep(8)
-    marks = [len(log(s)) for s in (0, 1)]
-    for s in (0, 1): ds(s, 'cmd', 'puppet.job', 'load', name, mode)
+    for s in ALL: goto(s, 4 * s, 4 * s)
+    time.sleep(8)
+    marks = [len(log(s)) for s in ALL]
+    for s in ALL: ds(s, 'cmd', 'puppet.job', 'load', name, mode)
     live.require(name + '_both_ready', both(r'^JOB state loaded -> ready', 30, marks))
     time.sleep(3)   # JobJoin every 2 s: s0 counts s1 at the start
     ds(0, 'cmd', 'puppet.job', 'go')
@@ -168,17 +173,44 @@ def online():
     ds(0, 'cmd', 'puppet.job', 'board', ident, digest); check('ladder_in_the_game', bool(until(lambda: re.search(r'^JOB ladder 1\. .* 1 win of 1', log(0)[m[0]:], re.M), 12)))
 
 
+def side(slot, mark):
+    found = re.findall(r'^JOB side (\d) of 2 has (\d+), best other (\d+)', log(slot)[mark:], re.M); return tuple(map(int, found[-1])) if found else None
+
+
+def teams():
+    """Three players, two sides: two of them are mates."""
+    m = begin('teams', 'race')
+    live.require('sides_known', until(lambda: all(side(s, m[s]) for s in ALL), 15))
+    of = {s: side(s, m[s])[0] for s in ALL}; report['sides'] = of
+    live.require('two_against_one', sorted(of.values()) in ([0, 0, 1], [0, 1, 1]))
+    foe = next(s for s in ALL if list(of.values()).count(of[s]) == 1); a, b = [s for s in ALL if s != foe]
+    score = lambda: [side(s, m[s])[1:] for s in ALL]
+    goto(a, 38, 0); time.sleep(16); one = score(); live.pictures('one')          # one mate in the zone: both have the points
+    check('a_mates_points_count_for_both', one[a][0] >= 5 and one[b][0] >= 5 and one[foe] [1] >= 5 and one[foe][0] == 0)
+    goto(b, 42, 2); time.sleep(4); was = score(); time.sleep(12); two = score()   # both: still one a second
+    check('a_side_scores_once', 5 <= two[a][0] - was[a][0] <= 20); live.pictures('two')
+    goto(foe, 40, -2); time.sleep(4); held = score(); time.sleep(12); stopped = score(); live.pictures('contested')
+    check('the_other_side_stops_them', stopped[a][0] - held[a][0] <= 5 and stopped[foe][0] == 0)
+    report['scores'] = dict(one=one, before=was, two=two, held=held, stopped=stopped)
+    # A mate is knocked out by a fall, and the foe leaves: the other mate holds on for the side.
+    ds(b, 'cmd', 'puppet.ride', 'place', f'{X - 30:g}', f'{Y:g}', f'{Z + 80:g}', '0'); goto(foe, 0, 0)
+    check('mate_back', bool(until(lambda: re.search(r'^JOBBACK plays on', log(b)[m[b]:], re.M), 40)))
+    check('all_finished', bool(both(r'^JOB state running -> finished', 90, m))); live.pictures('over')
+    report['captions'] = {s: re.findall(r'^JOB (?:caption|result|side).*$', log(s)[m[s]:], re.M)[-3:] for s in ALL}
+    check('the_mates_won', side(a, m[a])[1] >= 55 and side(foe, m[foe])[2] >= 55 and side(foe, m[foe])[1] == 0)
+
+
 try:
     live.setup(configure, ('--policy-set', 'hostile=on') if 'online' in PARTS else (), before_launch=write_jobs)
-    for slot in (0, 1): ds(slot, 'cmd', 'puppet.ride', 'on')
+    for slot in ALL: ds(slot, 'cmd', 'puppet.ride', 'on')
     time.sleep(3)
-    for part in PARTS: dict(match=match, delivery=delivery, online=online)[part]()
+    for part in PARTS: dict(match=match, delivery=delivery, online=online, teams=teams)[part]()
     check('alive', live.alive())
 except (Exception, SystemExit, KeyboardInterrupt):
     live.ok = False
     report['error'] = traceback.format_exc()[-1200:]
 finally:
-    try: report['job_lines'] = [[l for l in log(s).splitlines() if l.startswith(('JOB', 'STAGE', 'VEHICLEBODY')) and ' sample:' not in l][-60:] for s in (0, 1)]
+    try: report['job_lines'] = [[l for l in log(s).splitlines() if l.startswith(('JOB', 'STAGE', 'VEHICLEBODY')) and ' sample:' not in l][-60:] for s in ALL]
     except Exception: pass
     runtime.cleanup(mods, originals, check)
     live.finish()

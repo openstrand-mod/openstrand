@@ -194,6 +194,9 @@ public:
     bool hostileRun() const {return runner_&&runner_->mode()==jobs::Mode::Hostile&&(runner_->state()==jobs::State::Running||runner_->state()==jobs::State::Suspended||runner_->state()==jobs::State::Held);}
     // A race's place: 1 + the runners ahead, of the field (0, 0: not a race started together, or nobody else in it).
     std::pair<unsigned,unsigned> place() const;
+    // How a points match stands: who a row of Runner::scores is, and what is said at the end.
+    std::string nameOf(const jobs::Runner::Score&) const;
+    std::string outcome() const;
     const jobs::Runner* runner() const {return runner_.get();}
     // The catcher notify feed reset its outcomes (a load or world change): the run's traps forget theirs too.
     void resetCatchOutcomes(){if(runner_)runner_->resetCatchOutcomes();}
@@ -240,7 +243,7 @@ private:
     std::vector<std::pair<jobs::TeamEvent,uint64_t>> own_;std::string verdict_;
     std::optional<LastRun> last_run_;bool dry_=false,started_=false;
     void keepEnd(uint64_t now);   // the run's end recorded once (last_run_), after a tick or an abandon
-    jobs::State lastState_=jobs::State::Idle;std::vector<jobs::Out> pending_;   // a convoy's events' effects, handled at the next tick
+    std::array<unsigned,3> sideSaid_{};jobs::State lastState_=jobs::State::Idle;std::vector<jobs::Out> pending_;   // a convoy's events' effects, handled at the next tick
     OrderWatch order_;std::string orderTold_="-";
     // Hostile mode and a race's places.
     void hostileSignal(const SignalIn&,uint64_t now);

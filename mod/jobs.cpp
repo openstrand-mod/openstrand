@@ -891,7 +891,7 @@ void Runner::end(State s,const std::string& why,uint64_t ms,Out& out){
     state_=s;reason_=why;endMs_=ms;
     if(started){if(prev_)keep(*prev_,true);}
     if(s==State::Finished){result_=(endMs_>startMs_?endMs_-startMs_:0)+penaltyMs_;send(EventKind::Finished,0,out);
-        out.notes.push_back({job_.name+" finished in "+route::clock(result_)+(penaltyMs_?" ("+route::clock(penaltyMs_)+" of penalties)":"")+".",false});}
+        if(!pointsOf(job_))out.notes.push_back({job_.name+" finished in "+route::clock(result_)+(penaltyMs_?" ("+route::clock(penaltyMs_)+" of penalties)":"")+".",false});}
     else if(s==State::Failed){result_=endMs_>startMs_?endMs_-startMs_:0;
         if(started)send(EventKind::Failed,failedRule_,out);
         out.notes.push_back({job_.name+" failed: "+why+".",true});}
@@ -1195,6 +1195,14 @@ unsigned Runner::sides() const {const auto* p=racing(mode_)?pointsOf(job_,stage_
 unsigned Runner::side(uint64_t player) const {
     const unsigned n=sides();if(!n)return 0;
     auto all=field_.members();all.insert(self_);unsigned i=0;for(auto id:all){if(id==player)return i%n;++i;}return 0;}
+std::vector<Runner::Score> Runner::scores() const {
+    std::vector<Score> v;if(!pointsOf(job_,stage_<job_.stages.size()?stage_:0))return v;
+    const Team& t=racing(mode_)?field_:convoy_;auto all=t.members();all.insert(self_);
+    if(const unsigned n=sides()){for(unsigned s=0;s<n;++s)v.push_back({0,s,0,s==side()});std::set<unsigned> there;
+        for(auto id:all){const unsigned s=side(id);there.insert(s);v[s].points+=id==self_?points_:t.points(id);}
+        v.erase(std::remove_if(v.begin(),v.end(),[&](const Score& x){return !there.count(x.side);}),v.end());}
+    else for(auto id:all)v.push_back({id,0,id==self_?points_:t.points(id),id==self_});
+    std::stable_sort(v.begin(),v.end(),[](const Score& a,const Score& b){return a.points>b.points;});return v;}
 unsigned Runner::pointsMine() const {
     if(!sides())return points_;
     unsigned n=points_;for(auto id:field_.members())if(side(id)==side())n+=field_.points(id);return n;}

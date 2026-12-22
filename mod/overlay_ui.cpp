@@ -1,3 +1,4 @@
+#if defined(_WIN32) || defined(OVERLAY_SHOT)   // the drawing library is in the Windows build and the pictures (overlay_shot.cpp) only
 #include "overlay_ui.h"
 #include "icons.h"
 #include "../vendor/imgui/imgui.h"
@@ -227,3 +228,4 @@ void draw(const Scene& s,const Camera& c,float w,float h,const Fonts& f,double s
 }
 }
 }
+#endif

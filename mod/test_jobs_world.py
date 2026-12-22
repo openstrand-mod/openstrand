@@ -605,7 +605,44 @@ def twoBossTraps(library,world_):
             if before is None:os.environ.pop('XDG_STATE_HOME',None)
             else:os.environ['XDG_STATE_HOME']=before
 
-PROPERTIES=dict(convoy=convoy,all=allConvoy,arena=arena,traps=convoyTraps,server=serverRound,story=boardAndStory,hostile=hostileRace,bosstraps=bossTraps,twoboss=twoBossTraps)
+def teamMatch(library,world_):
+    """Four players, two against two, a zone 30 m away: a mate's points count for both, two mates score once, one of the others stops
+    them, the first side at 25 ends it for all four."""
+    global world;world=world_
+    doc=json.dumps({'format':4,'name':'Two sides','modes':['race'],'team':{'min':1,'max':8},'start':{'at':[0,5,0],'radius':10,'countdown':True},
+        'areas':[{'id':'z1','circle':{'at':[30,5,0],'radius':8},'capture':True}],'stages':[{'id':'s1','objectives':[{'points':{'to':25,'seconds':300,'teams':2}}]}]})
+    with tempfile.TemporaryDirectory() as folder:
+        root=Path(folder);port,relay=free_port(),free_port(socket.SOCK_DGRAM);srv=server(root,port,relay)
+        games=[];before=os.environ.get('XDG_STATE_HOME')
+        try:
+            for i,name in enumerate(('Ann','Bob','Cee','Dee')):
+                os.environ['XDG_STATE_HOME']=str(root/('state-'+name))
+                games.append(Game(folder,library,name,(i,0,5),i+1,0,relay,{'virtual_pad':True,'notices':True,'jobs':True,'job_actions':'enemies'}))
+            for g in games:put(g,'sides',doc);command(g,'load sides race')
+            J=lambda g:jobs(g.status())
+            oracle(run(games,10,lambda:all(J(g)['state']=='ready' for g in games)),('not ready',[J(g) for g in games]))
+            run(games,2.5);command(games[0],'go')
+            oracle(run(games,12,lambda:all(J(g)['state']=='running' and J(g).get('sides')==2 for g in games)),('not running',[J(g) for g in games]))
+            run(games,1);of=[J(g)['side'] for g in games];oracle(sorted(of)==[0,0,1,1],('two and two',of))
+            a,b=[g for g,s in zip(games,of) if s==of[0]];x,y=[g for g,s in zip(games,of) if s!=of[0]]
+            home={g:(i,0,5) for i,g in enumerate(games)};spot={a:(30,0,5),b:(31,2,5),x:(29,2,5)}
+            go=lambda who,out:walk(who,[[home[g],spot[g]] if out else [spot[g],home[g]] for g in who],5)
+            go([a],True);oracle(run(games,12,lambda:J(a)['points_side']>=5),('nothing scored',J(a)))
+            oracle(run(games,3,lambda:J(b)['points_side']>=5 and J(x)['points_rival']>=5 and J(y)['points_side']==0),('the side\'s points',[J(g) for g in games]))
+            go([b],True);run(games,1.5);was=J(a)['points_side'];run(games,5);both=J(a)['points_side']-was
+            oracle(3<=both<=7,('two mates score once',both))
+            go([x],True);run(games,1.5);was=J(a)['points_side'];run(games,4);oracle(J(a)['points_side']-was<=1 and J(x)['points_side']==0,('not stopped',J(a),J(x)))
+            go([x],False);oracle(run(games,40,lambda:all(J(g)['state']=='finished' for g in games)),('not finished',[J(g) for g in games]))
+            oracle(J(b)['points_side']>=25 and J(y)['points_rival']>=25 and J(y)['points_side']==0,('the end',J(b),J(y)))
+            told=[g.status()['notices_shown'] for g in games];print('team match:',of,both,[t[-1:] for t in told])
+            oracle(all(any('Your side wins, ' in n for n in t)==(g in (a,b)) and (g in (a,b) or any((' wins, 2' in n and ' to 0.' in n) for n in t)) for g,t in zip(games,told)),('who won',told))
+        finally:
+            for g in games:g.close()
+            stop(srv)
+            if before is None:os.environ.pop('XDG_STATE_HOME',None)
+            else:os.environ['XDG_STATE_HOME']=before
+
+PROPERTIES=dict(teams=teamMatch,convoy=convoy,all=allConvoy,arena=arena,traps=convoyTraps,server=serverRound,story=boardAndStory,hostile=hostileRace,bosstraps=bossTraps,twoboss=twoBossTraps)
 world=None
 # Each mutant build, the property it must fail and the text its failure must carry.
 MUTANTS={'fake-job-signals.so':('convoy','oracle'),'fake-arena-trap-offered.so':('bosstraps','joined Ann'),

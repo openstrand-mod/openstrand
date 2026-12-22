@@ -94,7 +94,7 @@ bool Glue::load(const std::string& text,const std::string& mode,const jobaction:
     ++serial_;
 #endif
     runner_=std::make_unique<jobs::Runner>(*j,self_,m);gate_=jobaction::Gate();marks_.clear();joiners_.clear();joined_.clear();countdown_=route::Countdown();
-    posted_.clear();refused_.clear();notMade_.clear();left_=false;askedAt_=0;lastState_=jobs::State::Loaded;own_.clear();verdict_.clear();
+    posted_.clear();refused_.clear();notMade_.clear();left_=false;askedAt_=0;sideSaid_={99,0,0};lastState_=jobs::State::Loaded;own_.clear();verdict_.clear();
     bossOwn_=bossTotal_=0;bossKnown_=bossPrimed_=false;
 #ifndef MUTANT_HOSTILE_SCORE_RESET
     shoves_=landedOut_=hitsIn_=hitsLanded_=hitsRefused_=0;shoveAt_=0;shoveSeq_=0;
@@ -444,8 +444,12 @@ void Glue::tick(const jobs::Sample& s,const jobaction::Facts& f,uint64_t now){
         log_.push_back(b);
         if(runner_->mode()==jobs::Mode::Hostile){log_.push_back("JOB hostile score "+scoreJson()+"\n");say("Hostile result: "+std::to_string(landedOut_)+" hits landed, "+std::to_string(hitsLanded_)+" taken.");}}
     if(st!=lastState_&&st==jobs::State::Finished&&!mine_.finished&&!jobs::pointsOf(runner_->job())){mine_.finished=true;mine_.finishedAt=now;}
+    if(st!=lastState_&&st==jobs::State::Finished&&jobs::pointsOf(runner_->job()))say(runner_->job().name+": "+outcome());
     if(st!=lastState_&&(st==jobs::State::Failed||st==jobs::State::Abandoned))mine_.out=true;
     if(st!=lastState_){log_.push_back(std::string("JOB state ")+jobs::stateName(lastState_)+" -> "+jobs::stateName(st)+"\n");lastState_=st;}
+    if(const unsigned n=runner_->sides();n&&st==jobs::State::Running){   // a team match: whose side, and its score with the best other's
+        const std::array<unsigned,3> seen{runner_->side(),runner_->pointsMine()/5,runner_->pointsRival()/5};
+        if(seen!=sideSaid_){sideSaid_=seen;log_.push_back("JOB side "+std::to_string(seen[0])+" of "+std::to_string(n)+" has "+std::to_string(runner_->pointsMine())+", best other "+std::to_string(runner_->pointsRival())+"\n");}}
     keepEnd(now);
     marks_.erase(std::remove_if(marks_.begin(),marks_.end(),[&](const Mark& m){return now>=m.until;}),marks_.end());
 }
@@ -474,7 +478,7 @@ std::string Glue::telop(const jobs::Point& here,uint64_t) const {
         for(auto& x:j.restrictions)if(x.rule==jobs::Rule::TimeLimit)a+=" (limit "+seconds(uint64_t(x.seconds)*1000)+")";
         if(r.penalty())a+=" +"+seconds(r.penalty());}
     std::string b;
-    if(st==jobs::State::Finished&&jobs::pointsOf(j)){const auto [p,n]=place();b=(n>1?(p==1?std::string(r.sides()?"Your side wins":"You win"):"Place "+std::to_string(p)+" of "+std::to_string(n)):std::string("Finished"))+": "+std::to_string(jobs::racing(r.mode())?r.pointsMine():r.pointsTeam())+" points"+(verdict_.empty()?std::string():" ("+verdict_+")");}
+    if(st==jobs::State::Finished&&jobs::pointsOf(j)){const auto [p,n]=place();b=outcome()+(n>2&&p>1?" Place "+std::to_string(p)+" of "+std::to_string(n)+".":std::string())+(verdict_.empty()?std::string():" ("+verdict_+")");}
     else if(st==jobs::State::Finished)b="Finished"+(verdict_.empty()?std::string():": "+verdict_);
     else if(st==jobs::State::Failed)b="Failed: "+r.reason()+(verdict_.empty()?std::string():" ("+verdict_+")");
     else b=r.objectiveLine(here);
@@ -495,6 +499,7 @@ std::string Glue::statusJson() const {
     o+=",\"elapsed_ms\":"+std::to_string(r.elapsed())+",\"result_ms\":"+std::to_string(r.result())+",\"penalty_ms\":"+std::to_string(r.penalty());
     o+=",\"reason\":\""+clean(r.reason())+"\",\"team\":"+std::to_string(r.team())+",\"together\":"+(r.together()?"true":"false");
     o+=",\"points\":"+std::to_string(r.points())+",\"points_rival\":"+std::to_string(r.pointsRival())+",\"points_team\":"+std::to_string(r.pointsTeam());
+    if(r.sides())o+=",\"side\":"+std::to_string(r.side())+",\"sides\":"+std::to_string(r.sides())+",\"points_side\":"+std::to_string(r.pointsMine());
     o+=",\"members\":"+std::to_string(r.convoy().members().size())+",\"active\":"+std::to_string(r.convoy().active().size());
     o+=",\"events_out\":"+std::to_string(eventsOut_)+",\"events_in\":"+std::to_string(eventsIn_)+",\"queued\":"+std::to_string(out_.size())+",\"dropped\":"+std::to_string(dropped_);
     o+=",\"arena_fight\":"+std::to_string(arenaFights_.empty()?0:arenaFights_.begin()->second.serial)+",\"arena_fights\":"+std::to_string(arenaFights_.size())+",\"arena_preload\":\""+clean(preloading_)+"\"";
@@ -542,6 +547,20 @@ void Glue::standing(uint64_t source,jobs::EventKind k,uint16_t seq,uint16_t arg,
     if(k==jobs::EventKind::Checkpoint||k==jobs::EventKind::StageDone)++r.score;
     else if(k==jobs::EventKind::Finished&&!r.finished&&!r.out){r.finished=true;r.finishedAt=now;}
     else if(k==jobs::EventKind::Failed&&!r.finished)r.out=true;}
+std::string Glue::nameOf(const jobs::Runner::Score& x) const {
+    if(runner_&&runner_->sides())return jobs::SideNames[x.side%jobs::SidesMax];
+    if(x.mine)return selfName_.empty()?"You":selfName_;
+    const auto it=names_.find(x.player);return it==names_.end()?"A player":it->second;}
+std::string Glue::outcome() const {
+    const auto v=runner_?runner_->scores():std::vector<jobs::Runner::Score>{};if(v.empty())return {};
+    const auto n=[](unsigned p){return std::to_string(p)+(p==1?" point":" points");};
+    if(!jobs::racing(runner_->mode())){unsigned all=0;for(auto& x:v)all+=x.points;return n(all)+" together.";}
+    if(v.size()<2)return n(v[0].points)+".";
+    if(v[0].points==v[1].points)return "A draw at "+n(v[0].points)+".";
+    const std::string to=n(v[0].points)+" to "+std::to_string(v[1].points)+".";
+    if(v[0].mine)return (runner_->sides()?"Your side wins, ":"You win, ")+to;
+    unsigned mine=0;for(auto& x:v)if(x.mine)mine=x.points;
+    return nameOf(v[0])+" wins, "+n(v[0].points)+" to "+std::to_string(mine)+".";}
 std::pair<unsigned,unsigned> Glue::place() const {
     if(!runner_||!jobs::racing(runner_->mode())||!runner_->team()||standings_.empty())return {0,0};
     if(runner_->sides())return runner_->sidePlace();

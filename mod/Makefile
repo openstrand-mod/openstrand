@@ -2151,7 +2151,7 @@ stageset-test: build/stageset-test
 .PHONY: stageset-test
 # The editor's screens as pictures, without the game: build/overlay-shot SCREEN BACKGROUND.ppm OUT.ppm FONTS/
 build/overlay-shot: overlay_shot.cpp overlay_shot.h overlay_ui.cpp overlay_ui.h overlay.cpp overlay.h creator.cpp creator.h icons.h flyedit.cpp jobeditor.cpp scenejob.cpp scene.cpp commands.cpp jobaction.cpp jobs.cpp route.cpp | build
-	$(CXX) $(FLAGS) -w overlay_shot.cpp overlay_ui.cpp overlay.cpp creator.cpp flyedit.cpp jobeditor.cpp scenejob.cpp scene.cpp commands.cpp jobaction.cpp jobs.cpp route.cpp ../vendor/monocypher/monocypher.c ../vendor/monocypher/monocypher-ed25519.c ../vendor/imgui/imgui.cpp ../vendor/imgui/imgui_draw.cpp ../vendor/imgui/imgui_tables.cpp ../vendor/imgui/imgui_widgets.cpp -o $@
+	$(CXX) $(FLAGS) -DOVERLAY_SHOT -w overlay_shot.cpp overlay_ui.cpp overlay.cpp creator.cpp flyedit.cpp jobeditor.cpp scenejob.cpp scene.cpp commands.cpp jobaction.cpp jobs.cpp route.cpp ../vendor/monocypher/monocypher.c ../vendor/monocypher/monocypher-ed25519.c ../vendor/imgui/imgui.cpp ../vendor/imgui/imgui_draw.cpp ../vendor/imgui/imgui_tables.cpp ../vendor/imgui/imgui_widgets.cpp -o $@
 test: stageset-test
 build/comeback-test: comeback_test.cpp comeback.h godmode.h | build
 	$(CXX) $(FLAGS) comeback_test.cpp -o $@
@@ -2218,7 +2218,7 @@ build/fake-arena-lost.so: $(SRC) $(HEADERS) | build
 	$(CXX) $(FLAGS) -DMOD_FAKE_NETWORK -DMOD_MUTANT_ARENA_LOST -fPIC -shared $(SRC) -o $@
 # One target per property and per mutant (jobs-world-PROPERTY, jobs-world-mutant-NAME), so a parallel run spreads the
 # ~7 minutes of the whole test; jobs-world-test is all of them.
-JOBS_WORLD_PROPERTIES = convoy all arena traps server story hostile bosstraps twoboss
+JOBS_WORLD_PROPERTIES = teams convoy all arena traps server story hostile bosstraps twoboss
 JOBS_WORLD_MUTANTS = job-signals arena-trap-offered arena-lost job-visit-ungated job-visit-end-refused hostile-battery-stamina
 JOBS_WORLD_PARTS = $(JOBS_WORLD_PROPERTIES:%=jobs-world-%) $(JOBS_WORLD_MUTANTS:%=jobs-world-mutant-%)
 $(JOBS_WORLD_PROPERTIES:%=jobs-world-%): jobs-world-%: build/fake.so ../world/build/openstrand-server
