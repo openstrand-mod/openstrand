@@ -1,12 +1,15 @@
 #!/usr/bin/env python3
 """Two copies in the two kinds of job Strandbox makes from the air (docs/reference/features/strandbox.md; mod feature
-jobs). Usage: jobmatch_smoke.py TAG [--dry|--plan] (dskit smoke jobmatch TAG). JOBMATCH_PARTS=match,delivery picks.
+jobs). Usage: jobmatch_smoke.py TAG [--dry|--plan] (dskit smoke jobmatch TAG). JOBMATCH_PARTS=match,delivery,online picks.
 
 match     a race with one capture zone 40 m east of the start, first to 40 points, in a storm, a shelter and a truck
           placed: s0 alone in the zone scores and s1 sees his points; s1 in it too: neither scores; s1 out again: s0 gets
           to 40, both games end and place s0 first, s1 second. Each game has the shelter, the truck and the storm.
 delivery  a convoy with two crates and a delivery point: the host's game makes them; s0 carries one there, then the other;
           both games finish and the crates are gone.
+online    the server's part: a hostile match published by s0 and fetched by both with their job tokens; s0 shoves s1 in the zone; s1
+          dies by a real fall in the middle of it, comes back and is still in the match; s0 wins; the server takes both
+          results and its ladder says one win for s0 and none for s1.
 PASS: every check of the parts run; both alive. Saves compared and slots verified by the standard ending."""
 from feature_smoke import entry
 entry('jobmatch', __doc__, __file__)
@@ -16,7 +19,7 @@ from group_live import Live, until
 live = Live('jobmatch', sys.argv[1], 47987)
 runtime, mods, originals = live.runtime, live.mods, live.originals
 check, report, ds, log = live.check, live.report, live.ds, live.since
-PARTS = [x for x in os.environ.get('JOBMATCH_PARTS', 'match,delivery').split(',') if x]
+PARTS = [x for x in os.environ.get('JOBMATCH_PARTS', 'match,delivery,online').split(',') if x]
 X, Y, Z = 1145.0, 295.0, 149.0                       # the regressions' open ground by Lake Knot, game axes
 
 
@@ -40,8 +43,18 @@ JOBS = {
 }
 
 
+ACCOUNTS = ('hostsam', 'visitsam')
+JOBS['online'] = job('Smoke online match', modes=['hostile', 'race'], pvp=dict(actions=['shove'], friendly_fire=False), areas=JOBS['match']['areas'],
+                     stages=[dict(id='s1', objectives=[dict(points=dict(to=50, seconds=600))])])
+
+
 def configure(c, slot):
     c.update(jobs=True, job_actions='boss', virtual_pad=True, puppet_probe=True)
+    if 'online' in PARTS:   # the server listens by now: a job token for this copy's account, as hostile_smoke
+        c.update(hostile=True)
+        token = live.http('POST', '/coop/job-token', {'player': ACCOUNTS[slot], 'publish': True}, header='X-Coop-Job-Token').get('token', '')
+        check(f'job_token_s{slot}', bool(token))
+        c.update(online_server=f'http://127.0.0.1:{live.port}/{live.key}/k/{ACCOUNTS[slot]}/auth/ds', job_token=token)
 
 
 def write_jobs():
@@ -122,11 +135,38 @@ def delivery():
     check('crates_gone', bool(until(lambda: len(re.findall(r'^JOBCARGO record \d+ taken away', log(0)[m[0]:], re.M)) >= 2, 15))); live.pictures('delivered')
 
 
+def online():
+    until(lambda: all('JOBS server policy' in log(s) for s in (0, 1)), 40, 2)
+    mark = len(log(0)); ds(0, 'cmd', 'puppet.job', 'publish', 'online')
+    pub = until(lambda: re.search(r'^JOB published ([0-9a-z]{12}) v(\d+) digest ([0-9a-f]{32})', log(0)[mark:], re.M), 20)
+    live.require('published', bool(pub)); ident, _, digest = pub.groups(); report['published'] = [ident, digest]
+    goto(0, 0, 0); goto(1, 4, 4); time.sleep(8); m = [len(log(s)) for s in (0, 1)]
+    for s in (0, 1): ds(s, 'cmd', 'puppet.job', 'fetch', ident, 'hostile')
+    live.require('online_both_ready', both(r'^JOB state loaded -> ready', 40, m)); time.sleep(3)
+    ds(0, 'cmd', 'puppet.job', 'go'); live.require('online_both_running', both(r'^JOB state held -> running', 30, m))
+    goto(0, 40, 0); goto(1, 41, 1); time.sleep(6)
+    ds(0, 'cmd', 'puppet.job', 'shove'); check('shove_landed', bool(until(lambda: re.search(r'^JOB hostile shove from .* landed', log(1)[m[1]:], re.M), 12))); live.pictures('shove')
+    # A real fall, 80 m, away from the zone: he dies, comes back by the game's own way, and is still in the match.
+    ds(1, 'cmd', 'puppet.ride', 'place', f'{X - 30:g}', f'{Y:g}', f'{Z + 80:g}', '0')
+    dead = until(lambda: (runtime.reader(1, 'groupstate.py', 'vitals') or {}).get('dead'), 40, .5); check('visitor_died', bool(dead)); live.pictures('dead')
+    ds(1, 'pad', 'key LMB 5000', 'wait 1000')
+    back = until(lambda: not (runtime.reader(1, 'groupstate.py', 'vitals') or {'dead': True}).get('dead'), 120, 2); check('visitor_back', bool(back))
+    check('still_in_the_match', not re.search(r'^JOB state running -> (failed|abandoned)', log(1)[m[1]:], re.M))
+    live.pictures('back')
+    check('online_both_finished', bool(both(r'^JOB state running -> finished', 90, m)))
+    check('online_both_recorded', bool(both(r'^JOB verdict (track-only|verified)', 30, m)))
+    report['verdicts'] = [re.findall(r'^JOB (?:verdict|run not|report|hostile).*$', log(s)[m[s]:], re.M)[-5:] for s in (0, 1)]
+    board = live.http('GET', f'/coop/job-board?id={ident}&digest={digest}'); report['ladder'] = board.get('ladder')
+    rows = board.get('ladder') or []
+    check('ladder_right', len(rows) == 2 and rows[0]['wins'] == 1 and rows[0]['best'] >= 50 and rows[1]['wins'] == 0 and all(r['played'] == 1 for r in rows))
+    ds(0, 'cmd', 'puppet.job', 'board', ident, digest); check('ladder_in_the_game', bool(until(lambda: re.search(r'^JOB ladder 1\. .* 1 win of 1', log(0)[m[0]:], re.M), 12)))
+
+
 try:
-    live.setup(configure, (), before_launch=write_jobs)
+    live.setup(configure, ('--policy-set', 'hostile=on') if 'online' in PARTS else (), before_launch=write_jobs)
     for slot in (0, 1): ds(slot, 'cmd', 'puppet.ride', 'on')
     time.sleep(3)
-    for part in PARTS: dict(match=match, delivery=delivery)[part]()
+    for part in PARTS: dict(match=match, delivery=delivery, online=online)[part]()
     check('alive', live.alive())
 except (Exception, SystemExit, KeyboardInterrupt):
     live.ok = False

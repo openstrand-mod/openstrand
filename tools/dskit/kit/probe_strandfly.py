@@ -269,22 +269,19 @@ def mouse(p):
     offset = p.mark(); real_keys(p, 'click:L:80', 'wait:1200'); p.observe('a click places it', 5, show, until=r'^STRANDBOX put ', offset=offset); p.shot('mouse-placed')
     p.command('closed', 'puppet.job', ['edit', 'close'], r'^STRANDBOX close', capture=show, kind='native')
 
-def bosskill(p):
-    # A catcher of a points match, brought down by a real hit: 100 points, and with them the match.
+def enemykill(p):
+    # Two MULEs of a points match killed: 25 points for the group, and with them the match; the same path gives a boss its 100.
     import re
-    show = r'^(STRANDBOX|JOB|SPAWNREG|TRAPSYNC|BOSSMIRROR|GODMODE|CATCH) '
+    show = r'^(STRANDBOX|JOB|SPAWNREG|GODMODE|KILL) '
     job = lambda what, *line, **k: p.command(what, 'puppet.job', ['edit', *line], k.pop('expect', r'^STRANDBOX '), capture=show, kind='native', **k)
-    p.ride('goto', *OUTDOORS); p.command('nobody dies on this one', 'puppet.cargo', ['godmode', 'on'], r'^GODMODE', capture=show, stop=False)
-    job('a new draft', 'new', expect=r'^STRANDBOX new'); job('an octopus catcher', 'put', 'octopus', '1165', '149', '260', expect=r'placed octopus'); job('for points', 'set', 'points', '100')
+    p.ride('goto', *OUTDOORS)
+    job('a new draft', 'new', expect=r'^STRANDBOX new'); job('two MULEs', 'put', 'mule', '1165', '149', '270', '2', expect=r'placed mule'); job('for points', 'set', 'points', '20')
     mark = p.mark(); job('played', 'dry', expect=r'^JOB state held -> running', secs=30)
-    p.observe('it comes', 90, show, until=r'^SPAWNREG group .* octopus ready in', offset=mark); p.sleep(15); p.shot('kill-fight')
+    p.observe('they come', 60, show, until=r'^SPAWNREG group .* mule ready in', offset=mark); p.sleep(4); p.shot('kill-before')
     tag = (re.findall(r'^JOB action spawn .* tag (\d+)', p.log()[mark:], re.M) or ['1'])[-1]
-    p.command('nearly down', 'puppet.cargo', ['traplife', tag, '0', '1'], r'traplife', capture=r'TRAPSYNC|traplife', stop=False); p.sleep(3)
-    for k in range(3):
-        p.command('a real hit', 'puppet.cargo', ['bossstrike', '500'], r'^BOSSMIRROR', capture=show, stop=False); p.sleep(4)
-        if re.search(r'^JOB state running ->', p.log()[mark:], re.M): break
-    p.observe('beaten: the points and the end', 60, show, until=r'^JOB state running -> finished', offset=mark); p.shot('kill-end')
-    job('back', 'back', stop=False); job('closed', 'close', stop=False)
+    p.command('killed', 'puppet.cargo', ['killgroup', 'tag', tag], r'killgroup|KILL|^SPAWNREG', capture=show, stop=False)
+    p.observe('beaten: the points and the end', 45, show, until=r'^JOB state running -> finished', offset=mark); p.shot('kill-end')
+    p.sleep(5); job('closed', 'close', stop=False)
 
 def whole_job(which, name):
     """One of the catalogue's whole jobs, taken and placed by the buttons, played from the air and finished as a player would."""
@@ -342,7 +339,7 @@ STEPS = [('start', 'native', 'F6: Strandbox opens and the camera leaves Sam', st
          ('boss', 'native', 'a titan placed from the air, met and gone with the job', boss),
          ('ui', 'native', 'the creator: catalogue, a whole job, rules, settings, undo, play', ui),
          ('mouse', 'native', 'the catalogue by keyboard and mouse', mouse),
-         ('bosskill', 'native', 'a placed catcher brought down for its points', bosskill),
+         ('enemykill', 'native', 'placed enemies killed for their points', enemykill),
          *((f'whole-{n}', 'native', f'the whole job {n}, placed and played to its end', whole_job(i, n)) for i, n in enumerate(('delivery', 'race', 'capture', 'ambush', 'boss')))]
 def config(selected): return dict(puppet_probe=True, jobs=True, strandbox=True, virtual_pad=True, job_actions='boss', job_arena_bosses=True)
 PROBE = Probe('strandfly', __doc__, STEPS, 'ep3-28h', config)
