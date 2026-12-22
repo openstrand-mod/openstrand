@@ -17,7 +17,7 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/openstrand-mod/openstrand/releases/tag/v0.4.5">Download</a> ·
+  <a href="https://github.com/openstrand-mod/openstrand/releases/tag/v0.5.0">Download</a> ·
   <a href="docs/players/testers.md">Help test</a> ·
   <a href="CONTRIBUTING.md">Contribute</a> ·
   <a href="https://discord.gg/cXVDf3dfSt">Discord</a>
@@ -29,7 +29,7 @@ who meet in the world see each other and play together, on a server the players 
 testers, server hosts and contributors.
 
 **Status: alpha.** The current release is
-[`v0.4.5`](https://github.com/openstrand-mod/openstrand/releases/tag/v0.4.5) (2026-12-22). Expect bugs,
+[`v0.5.0`](https://github.com/openstrand-mod/openstrand/releases/tag/v0.5.0) (2026-12-23). Expect bugs,
 crashes and unfinished features. [STATUS.md](STATUS.md) says what works, what is experimental and when each feature
 was last checked in the real game.
 
@@ -98,12 +98,14 @@ paths also ran on two PCs through a rented server (2026-11-18), and the cargo le
   handed over, story cargo, cargo lying in the world and MULE cargo, finishing an order early), the story panel (hold
   F4), the mod status screen (F5), story cases on the map, cutscenes together, fights and bosses with visitors, signals,
   carrying and rescuing a downed player, shared lockers and vehicles. The steps are in [docs/TASKS.md](docs/TASKS.md).
+- **New — please test: the main server.** **Play online** in the launcher joins it without an invite, with your own story and save.
+  **F11** finds [something to play](docs/reference/features/job-finder.md) there with whoever is on: points matches, deliveries and
+  fights. **F6** builds your own from the air ([Strandbox](docs/players/strandbox.md)), and a link shares it.
 - **Working.** Seeing other players as Sam with movement, poses, name, gear and carried cargo, vehicles, the map, text
   chat, structures built by others, roads and server rules are Supported. Several others (one run showed 16) can be on
   one server.
-- **In development, not ready for testing.** Post-story mode ([jobs](docs/players/jobs.md),
-  [Strandbox](docs/players/strandbox.md), route challenges, convoys, hostile mode, boss replays), voice, public
-  servers and the server directory, linked servers. Built or planned and kept; do not test or report them yet. The
+- **In development, not ready for testing.** Route challenges, boss replays, voice, the list of other public servers and the server
+  directory, linked servers. Built or planned and kept; do not test or report them yet. The
   [Strandbox entity grid](docs/status/entities.md) shows what each kind of enemy, boss and object can do.
 - **Retired.** The two-player direct lobby and its partner and `share_*` link keys were retired on 2026-12-07. Play with
   friends on a group server ([launcher guide](docs/players/launcher.md)).
@@ -271,7 +273,7 @@ needed.
 ```sh
 make test                          # every game-free test and mutant
 make all                           # Windows binaries (proxy, mod, probes)
-tools/release.sh v0.4.5           # release files into local/release/; publishes nothing
+tools/release.sh v0.5.0           # release files into local/release/; publishes nothing
 ```
 
 The supported build host is Linux. On Windows, MSYS2 (`mingw-w64-x86_64-gcc`, `make`, `python`) builds `make all`;
