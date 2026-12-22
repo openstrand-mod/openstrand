@@ -5,6 +5,7 @@
 #include "jobs.h"
 #include "scene.h"
 #include <optional>
+#include <set>
 #include <string>
 #include <utility>
 #include <vector>
@@ -24,6 +25,10 @@ std::vector<std::pair<std::string,std::string>> links(const jobs::Job&);
 // answer, how many of them, 0 all. enough: another number, for every group before it at most as many as it has.
 unsigned after(const jobs::Job&,const std::string& enemy,unsigned* of);
 bool enough(jobs::Job&,const std::string& enemy,unsigned n);
+// Enemies that have to be beaten for the job to be done (a `defeat` of what brings them), by their ids. goal: from now on, or no more; they get a
+// trigger of their own where they come with others that need not be. false: not possible (no such enemy, or the stage is full).
+std::set<std::string> goals(const jobs::Job&);
+bool goal(jobs::Job&,const std::string& enemy,bool on);
 unsigned sources(const jobs::Job&,const std::string& enemy,bool* all=nullptr);
 bool together(jobs::Job&,const std::string& enemy,bool all);
 // Patrol routes. A route short enough to edit by hand (PatrolMax points) shows its points as things "ROUTE.N"; its first is not

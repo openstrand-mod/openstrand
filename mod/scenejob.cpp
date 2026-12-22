@@ -167,7 +167,36 @@ bool leadsTo(const jobs::Job& j,const std::string& from,const std::string& to){ 
     while(!at.empty()){const auto x=at.back();at.pop_back();if(x==to)return true;if(!seen.insert(x).second)continue;for(auto& l:all)if(l.first==x)at.push_back(l.second);}
     return false;}
 }
-std::optional<bool> link(jobs::Job& j,const std::string& source,const std::string& enemy){
+std::set<std::string> goals(const jobs::Job& j){
+    std::set<std::string> v;if(!j.stages.empty())for(auto& o:j.stages[0].objectives)if(o.kind==jobs::ObjectiveKind::Defeat)if(const auto* t=named(j,o.trigger))for(auto& a:t->actions)if(a.kind==jobs::ActionKind::Spawn&&!a.object.empty())v.insert(a.object);
+    return v;}
+namespace {
+void setGoals(jobs::Job& j,const std::set<std::string>& want){
+    if(j.stages.empty())return;
+    auto& l=j.stages[0].objectives;
+    l.erase(std::remove_if(l.begin(),l.end(),[&](const jobs::Objective& o){if(o.kind!=jobs::ObjectiveKind::Defeat)return false;const auto* t=named(j,o.trigger);if(!t)return true;for(auto& a:t->actions)if(a.kind==jobs::ActionKind::Spawn)return true;return false;}),l.end());
+    std::set<std::string> done;
+    for(size_t i=0;i<j.triggers.size();++i){std::vector<std::string> yes;bool others=false;
+        for(auto& a:j.triggers[i].actions)if(a.kind==jobs::ActionKind::Spawn){if(want.count(a.object)&&!done.count(a.object))yes.push_back(a.object);else if(!want.count(a.object))others=true;}
+        if(yes.empty())continue;
+        std::vector<std::string> ids;
+        if(!others)ids={j.triggers[i].id};
+        else for(auto& id:yes){auto t=j.triggers[i];t.id=freshId(j);t.actions.erase(std::remove_if(t.actions.begin(),t.actions.end(),[&](const jobs::Action& a){return a.kind!=jobs::ActionKind::Spawn||a.object!=id;}),t.actions.end());without(j,i,id);ids.push_back(t.id);j.triggers.push_back(t);}
+        done.insert(yes.begin(),yes.end());
+        for(auto& id:ids)if(l.size()<jobs::ObjectivesMax){jobs::Objective o;o.kind=jobs::ObjectiveKind::Defeat;o.trigger=id;l.push_back(o);}}
+    sweep(j);}
+std::optional<bool> linked(jobs::Job&,const std::string&,const std::string&);
+bool joined(jobs::Job&,const std::string&,bool);
+}
+bool goal(jobs::Job& j,const std::string& enemy,bool on){
+    bool known=false;for(auto& o:j.objects)known|=!o.fixed()&&o.id==enemy;
+    if(!known||j.stages.empty())return false;
+    auto want=goals(j);if(on)want.insert(enemy);else want.erase(enemy);
+    setGoals(j,want);jobs::expand(j);return goals(j).count(enemy)==size_t(on);}
+std::optional<bool> link(jobs::Job& j,const std::string& source,const std::string& enemy){const auto want=goals(j);const auto r=linked(j,source,enemy);if(r)setGoals(j,want);return r;}
+bool together(jobs::Job& j,const std::string& enemy,bool all){const auto want=goals(j);const bool r=joined(j,enemy,all);if(r)setGoals(j,want);return r;}
+namespace {
+std::optional<bool> linked(jobs::Job& j,const std::string& source,const std::string& enemy){
     const bool area=has(j.areas,source),cp=has(j.checkpoints,source);
     const jobs::Object* e=nullptr;bool enemies=false;for(auto& o:j.objects)if(!o.fixed()){if(o.id==enemy)e=&o;enemies|=o.id==source;}
     if(!e||(!area&&!cp&&!enemies))return std::nullopt;
@@ -192,6 +221,7 @@ std::optional<bool> link(jobs::Job& j,const std::string& source,const std::strin
     if(!enemies)for(auto& t:j.triggers)if(t.also.empty()&&fromPlace(t,source)&&t.actions.size()<jobs::ActionsMax){t.actions.push_back(spawn);jobs::expand(j);return true;}
     jobs::Trigger t;t.id=freshId(j);t.when=w;t.actions.push_back(spawn);j.triggers.push_back(t);jobs::expand(j);return true;
 }
+}
 unsigned sources(const jobs::Job& j,const std::string& enemy,bool* all){
     unsigned n=0;if(all)*all=false;
     for(auto& t:j.triggers)if(places(t,enemy)&&plain(t)&&!byItself(t)){n+=unsigned(conditions(t).size());if(all&&!t.also.empty())*all=true;}
@@ -207,7 +237,8 @@ bool enough(jobs::Job& j,const std::string& enemy,unsigned n){
     bool any=false;for(auto& t:j.triggers)if(places(t,enemy)&&plain(t)){auto set=[&](jobs::When& w){if(w.kind!=jobs::WhenKind::Cleared)return;const auto* x=named(j,w.ref);if(!x)return;w.beaten=n&&n<bodies(*x)?n:0;any=true;};
         set(t.when);for(auto& w:t.also)set(w);}
     return any;}
-bool together(jobs::Job& j,const std::string& enemy,bool all){
+namespace {
+bool joined(jobs::Job& j,const std::string& enemy,bool all){
     const jobs::Object* e=nullptr;for(auto& o:j.objects)if(o.id==enemy&&!o.fixed())e=&o;
     if(!e)return false;
     std::vector<jobs::When> w;for(auto& t:j.triggers)if(places(t,enemy)&&plain(t))for(auto& c:conditions(t)){if(!jobs::canWait(c.kind))return false;w.push_back(c);}
@@ -220,6 +251,7 @@ bool together(jobs::Job& j,const std::string& enemy,bool all){
     for(size_t i=0;i<w.size();++i){if(all&&i){j.triggers.back().also.push_back(w[i]);continue;}
         jobs::Trigger t;t.id=!keep.empty()&&!i?keep:freshId(j);t.when=w[i];t.actions.push_back(spawn);j.triggers.push_back(t);}
     jobs::expand(j);return true;}
+}
 jobs::Job compose(const jobs::Job& given,const std::vector<scene::Object>& l,std::vector<std::string>* removed){
     jobs::Job j=given;const auto old=j.objects;j.checkpoints.clear();j.areas.clear();j.objects.clear();j.finish.reset();
     std::set<std::string> placed;for(auto& t:j.triggers)for(auto& a:t.actions)if(a.kind==jobs::ActionKind::Spawn)placed.insert(a.object);
@@ -266,10 +298,11 @@ jobs::Job compose(const jobs::Job& given,const std::vector<scene::Object>& l,std
         ++i;}
     // One trigger each, so that each comes when a runner is near it, not all at once.
     for(auto& id:fresh)nearTrigger(j,id);
-    prune(j,removed);
+    const auto want=goals(given);prune(j,removed);
     // Whose area, checkpoint or beaten group is gone comes by itself again.
     std::set<std::string> now;for(auto& t:j.triggers)for(auto& a:t.actions)if(a.kind==jobs::ActionKind::Spawn)now.insert(a.object);
     for(auto& o:j.objects)if(!o.fixed()&&placed.count(o.id)&&!now.count(o.id))nearTrigger(j,o.id);
+    setGoals(j,want);
     jobs::expand(j);return j;
 }
 }

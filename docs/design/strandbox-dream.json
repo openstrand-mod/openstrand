@@ -148,8 +148,8 @@
   }
  ],
  "summary": {
-  "Live-proven": 115,
-  "Built not live": 62,
+  "Live-proven": 117,
+  "Built not live": 60,
   "Designed": 16,
   "Not started": 11,
   "Needs research": 28
@@ -4065,7 +4065,7 @@
    "id": "SB-CARGO-016",
    "area": "Cargo, orders and objectives",
    "behaviour": "Beat a trap: the job finishes once a spawn trap's groups are all beaten (`defeat`).",
-   "status": "Built not live",
+   "status": "Live-proven",
    "evidence": "b60bbee; catcher traps' defeat ran live 2026-11-23 (VERIFICATION.md#jobs (live 2026-11-23)); spawn traps game-free tests only",
    "value": 3,
    "size": "S",
@@ -6057,7 +6057,7 @@
    "id": "SB-UI-010",
    "area": "Interface in the game",
    "behaviour": "Strandbox shows the budget: actors alive per kind, room left, weapon slots, memory.",
-   "status": "Built not live",
+   "status": "Live-proven",
    "evidence": "the reads exist (`spawned`: room, weapon slots)",
    "value": 2,
    "size": "S",

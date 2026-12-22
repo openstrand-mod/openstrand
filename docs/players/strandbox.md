@@ -57,6 +57,7 @@ On the main server (**Play online** in the launcher) this is on by itself. On an
 
 The card at the top left says whether the job can be played and, if not, what is missing. Building from the air is off on the Xbox app version.
 
+- **Goals:** checkpoints, a capture zone, cargo with a delivery point, enemies that **have to be beaten** (their settings), and **Stay alive for** some minutes (the job's rules).
 - **Unhurt while you try it** is among the job's rules. It is only for your own test and is not saved with the job.
 - **My things:** choose a camp or a whole arena, press **K** and name it. From then on it is on a shelf of its own in every job you build.
 

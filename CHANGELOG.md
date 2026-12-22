@@ -29,6 +29,7 @@ In no download yet. Checked with game-free tests; seen live only where an entry 
 - **Someone who drops a job is no longer counted as still in it.** The others could wait for them for ever.
 - **F11 shows a job from above before you play it:** the start, the way, zones, cover and enemies on a small map. Seen live.
 - **Try a job with others before you publish it.** Everyone on the server is asked, joins with one key, and you are back at building afterwards. Seen live.
+- **Strandbox: two more goals.** Enemies can be set to **have to be beaten**, and a job can ask to **stay alive for** some minutes. The screen says what is left. Seen live.
 - **Strandbox: one thing after another.** Choose enemies, point at others and press **C** (Y): those come once the first are beaten. What is linked with several
   places or groups can wait until all of them have happened, or come when half or one of those before it is beaten, and **Comes after** adds seconds. Seen live.
 - **While you try a job, it tells you what was set off and why,** for example "3 MULE, in 10 s: the others are beaten". Seen live.

@@ -537,6 +537,14 @@ int main(){
      {jobeditor::Editor d;d.apply("new",at(0,0),1);auto go=[&](const std::string& l){return d.apply(l,at(0,0)).ok;};assert(go("put checkpoint 50 10 0")&&go("put mule 120 10 0")&&go("set count 5")&&go("put mule 150 10 0"));const auto a=d.draft().objects[0].id,b=d.draft().objects[1].id;unsigned of=9;
       assert(scenejob::after(d.draft(),b,&of)==0&&of==0&&!go("set enough 3")&&go("sel "+a)&&go("link "+b)&&scenejob::after(d.draft(),b,&of)==0&&of==5&&go("sel "+b)&&go("set enough 3")&&d.valid()&&scenejob::after(d.draft(),b,&of)==3);
       assert(go("sel "+a)&&go("set count 2")&&scenejob::after(d.draft(),b,&of)==0&&of==2&&go("sel "+b)&&go("set enough 1")&&scenejob::after(d.draft(),b,&of)==1&&go("set enough 0")&&scenejob::after(d.draft(),b,&of)==0&&d.valid());}
+     // Goals: enemies that have to be beaten, and a time to stay alive for. They stay goals whatever brings them; others that come with them are not.
+     {jobeditor::Editor d;d.apply("new",at(0,0),1);auto go=[&](const std::string& l){return d.apply(l,at(0,0)).ok;};assert(go("put mule 120 10 0")&&go("put mule 150 10 0")&&!d.valid());const auto a=d.draft().objects[0].id,b=d.draft().objects[1].id;using O=jobs::ObjectiveKind;
+      auto count=[&](O k){unsigned n=0;for(auto& o:d.draft().stages[0].objectives)n+=o.kind==k;return n;};auto is=[&](std::set<std::string> v){return scenejob::goals(d.draft())==v&&d.valid();};
+      assert(go("sel "+a)&&go("set goal 1")&&is({a})&&count(O::Defeat)==1&&go("put area 100 10 0"));const auto area=d.draft().areas[0].id;
+      assert(go("sel "+area)&&go("link "+a)&&go("link "+b)&&is({a})&&go("sel "+b)&&go("set goal 1")&&is({a,b})&&go("sel "+a)&&go("set goal 0")&&is({b})&&go("link "+b)&&is({b}));
+      std::string why;jobeditor::Editor y;assert(y.load(d.document(),&why)&&y.managed()&&scenejob::goals(y.draft())==std::set<std::string>{b}&&y.document()==d.document());
+      assert(go("sel "+area)&&go("del")&&is({b})&&go("sel none")&&go("set survive 2")&&count(O::Survive)==1&&d.draft().stages[0].objectives.back().seconds==120&&go("put checkpoint 40 10 0")&&count(O::Survive)==1&&count(O::Defeat)==1&&count(O::Reach)==1);
+      assert(go("sel "+b)&&go("del")&&count(O::Defeat)==0&&go("sel none")&&go("set survive 0")&&count(O::Survive)==0&&go("undo")&&count(O::Survive)==1&&go("put capture 60 10 0")&&!go("set survive 3")&&go("sel "+a)&&!go("set goal 1"));}
      // Two places bring it: with each, or once both have happened; a third joins them; one gone, the other stays; back to each.
      {jobeditor::Editor d;d.apply("new",at(0,0),1);auto go=[&](const std::string& l){return d.apply(l,at(0,0)).ok;};assert(go("put checkpoint 50 10 0")&&go("put area 100 10 0")&&go("put mule 120 10 0")&&go("put mule 150 10 0"));
       const auto area=d.draft().areas[0].id,cp=d.draft().checkpoints[0].id,a=d.draft().objects[0].id,b=d.draft().objects[1].id;bool all=true;

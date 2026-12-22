@@ -428,6 +428,20 @@ def enough(p):
     p.observe('and why', 1, show, until=r'^STRANDBOX set off \S+: MULE: 1 of the others is beaten', offset=at); print('enough early:', p.report['enough_early'])
     job('the dry run stopped', 'back'); job('closed', 'close')
 
+def goals(p):
+    # The goal is to beat them and to stay alive for a minute: beaten alone does not end it, the minute does.
+    import re
+    show = r'^(STRANDBOX|JOB|SPAWNREG|KILL) '
+    job = lambda what, *line, **k: p.command(what, 'puppet.job', ['edit', *line], k.pop('expect', r'^STRANDBOX '), capture=show, kind='native', **k)
+    p.ride('goto', *OUTDOORS)
+    job('a new draft', 'new', expect=r'^STRANDBOX new'); job('two MULEs', 'put', 'mule', '1165', '149', '270', '2', expect=r'placed mule'); job('calm', 'set', 'opt.aware', 'calm')
+    job('to be beaten', 'set', 'goal', '1', expect=r'done only once they are beaten')
+    p.pad('F6: their settings', 'key F6 250', 'wait 2500', 'key E 1500', 'wait 1500', expect=r'^STRANDBOX flying', capture=show); p.shot('goals-enemy')
+    job('nothing chosen', 'sel', 'none'); job('a minute', 'set', 'survive', '1', expect=r'stay alive for 1 min'); p.pad('the rules', 'press UP 120', 'wait 700', capture=show); p.shot('goals-rules')
+    mark = p.mark(); p.pad('Enter: played', 'press B 120', 'wait 400', 'key ENTER 150', 'wait 14000', expect=r'^JOB state held -> running', capture=show, stop=True); p.observe('they come', 60, show, until=r'^SPAWNREG group .* mule ready in', offset=mark); p.sleep(4); p.shot('goals-beat')
+    at = p.mark(); p.command('beaten', 'puppet.cargo', ['killgroup', 'tag', '1'], r'killgroup|KILL|^SPAWNREG', capture=show, stop=False); p.observe('beaten, not done yet', 8, show, bad=r'JOB state running -> finished', offset=at, idle_ok=True); p.shot('goals-alive')
+    p.observe('the minute is over: done', 70, show, until=r'^JOB state running -> finished', offset=at); p.sleep(8); job('closed', 'close', stop=False)
+
 def whole_job(which, name):
     """One of the catalogue's whole jobs, taken and placed by the buttons, played from the air and finished as a player would."""
     def step(p):
@@ -491,6 +505,7 @@ STEPS = [('start', 'native', 'F6: Strandbox opens and the camera leaves Sam', st
          ('stand', 'native', 'where the members of a group stand: side by side, on a circle, in rows', stand),
          ('chain', 'native', 'a group that waits for an area and for another group to be beaten, and 10 s more', chain),
          ('enough', 'native', 'others that come once one of two waves is beaten', enough),
+         ('goals', 'native', 'enemies that have to be beaten and a minute to stay alive', goals),
          ('enemykill', 'native', 'placed enemies killed for their points', enemykill),
          *((f'whole-{n}', 'native', f'the whole job {n}, placed and played to its end', whole_job(i, n)) for i, n in ((0, 'delivery'), (1, 'race'), (3, 'capture'), (4, 'ambush'), (8, 'boss')))]
 def config(selected): return dict(puppet_probe=True, jobs=True, strandbox=True, virtual_pad=True, job_actions='boss', job_arena_bosses=True)

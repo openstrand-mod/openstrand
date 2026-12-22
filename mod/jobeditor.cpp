@@ -366,6 +366,8 @@ void Editor::changed(){
                 if(trap)
 #endif
                 s.objectives.push_back(o);break;}
+        // So long alive (the rules' "Stay alive for").
+        if(!draft_.stages.empty())for(auto& o:draft_.stages[0].objectives)if(o.kind==jobs::ObjectiveKind::Survive&&o.area.empty()&&s.objectives.size()<jobs::ObjectivesMax)s.objectives.push_back(o);
         if(draft_.line&&!draft_.line->decoded.empty())draft_.finish=jobs::Zone{draft_.line->decoded.back(),finishRadius_};
         else if(!undo_.empty()&&undo_.back().line)draft_.finish.reset();   // it was the line's end
         // Cargo and a delivery point: bring it all there.
@@ -803,6 +805,11 @@ std::optional<Result> Editor::settingEdit(const std::vector<std::string>& w,uint
         else if(points)points->cases=unsigned(*num);
         else{jobs::Objective o;o.kind=jobs::ObjectiveKind::Points;o.cases=unsigned(*num);o.seconds=600;j.stages[0].objectives={o};}
         line=*num?"first to "+value+" points":"no points: the job ends when it is done";}
+    else if(k=="survive"){if(!whole(0,120))return refuse("survive: 0 for no, to 120 minutes");
+        if(!managed_||jobs::pointsOf(draft_))return refuse("a match for points ends with the points");
+        auto& l=j.stages[0].objectives;l.erase(std::remove_if(l.begin(),l.end(),[](const jobs::Objective& o){return o.kind==jobs::ObjectiveKind::Survive;}),l.end());
+        if(*num){jobs::Objective o;o.kind=jobs::ObjectiveKind::Survive;o.seconds=unsigned(*num)*60;l.push_back(o);}
+        line=*num?"stay alive for "+value+" min":"no time to stay alive for";}
     else if(k=="minutes"){if(!whole(0,720))return refuse("minutes: 0 for no end, to 720");
         if(points)points->seconds=unsigned(*num)*60;else rule(jobs::Rule::TimeLimit,*num>0,unsigned(*num)*60);
         line=*num?value+(*num==1?" minute":" minutes"):"no time limit";}
@@ -819,6 +826,11 @@ std::optional<Result> Editor::settingEdit(const std::vector<std::string>& w,uint
     else{
         if(keep.empty())return refuse("choose something first");
         scene::Scene s;s.load(scenejob::objects(j));s.select(std::vector<std::string>(keep));bool any=false;std::string why;using K=scene::Kind;
+        if(k=="goal"){if(value!="0"&&value!="1")return refuse("set goal 0 or 1");
+            if(!managed_||jobs::pointsOf(draft_))return refuse("a match for points ends with the points");
+            jobs::Job j=draft_;bool any=false;for(auto& id:selected_)any|=scenejob::goal(j,id,value=="1");
+            if(!any)return refuse("choose enemies; a job has room for eight goals");
+            remember();draft_=j;const auto held=selected_;changed();selected_=held;return done(value=="1"?"the job is done only once they are beaten":"they need not be beaten");}
         if(k=="enough"){if(!num||*num<0)return refuse("set enough N, 0 all of them");
             jobs::Job j=draft_;bool any=false;for(auto& id:selected_)any|=scenejob::enough(j,id,unsigned(*num));
             if(!any)return refuse("it does not come after others");
@@ -1311,7 +1323,7 @@ bool Editor::load(const std::string& text,std::string* why){
     std::sort(draft_.modes.begin(),draft_.modes.end(),[](jobs::Mode a,jobs::Mode b){return a>b;});
     // Managed: one stage of the editor's own shape (reach every checkpoint in order, follow the line).
     managed_=draft_.stages.size()==1;
-    if(managed_)for(auto& o:draft_.stages[0].objectives)managed_&=(o.kind==jobs::ObjectiveKind::Reach&&o.order&&!o.all)||o.kind==jobs::ObjectiveKind::Follow||o.kind==jobs::ObjectiveKind::Defeat||o.kind==jobs::ObjectiveKind::Points
+    if(managed_)for(auto& o:draft_.stages[0].objectives)managed_&=(o.kind==jobs::ObjectiveKind::Reach&&o.order&&!o.all)||o.kind==jobs::ObjectiveKind::Follow||o.kind==jobs::ObjectiveKind::Defeat||o.kind==jobs::ObjectiveKind::Points||(o.kind==jobs::ObjectiveKind::Survive&&o.area.empty())
         ||(o.kind==jobs::ObjectiveKind::Deliver&&o.to=="finish"&&jobs::ownCargo(draft_)&&o.cases==std::min(jobs::ownCargo(draft_),jobs::CasesMax));
     if(managed_&&draft_.finish)finishRadius_=draft_.finish->radius;
     active_=true;shown_=true;level_=0;page_=0;row_=0;changed();edits_=0;

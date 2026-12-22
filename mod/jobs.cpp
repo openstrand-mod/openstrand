@@ -1540,6 +1540,8 @@ std::optional<std::pair<std::string,Point>> Runner::target() const {
             if(z)return std::make_pair(std::string("Zone"),mid(*z));
             for(unsigned c=0;c<job_.checkpoints.size();++c)if(!pointsCp_.count(c))return std::make_pair(job_.checkpoints[c].name.empty()?job_.checkpoints[c].id:job_.checkpoints[c].name,job_.checkpoints[c].at);
             break;}
+        case ObjectiveKind::Defeat:for(auto& g:job_.triggers)if(g.id==o.trigger)for(auto& a:g.actions)if(a.kind==ActionKind::Spawn||a.kind==ActionKind::BossTrap)return std::make_pair(std::string("Enemies"),a.at);
+            break;
         case ObjectiveKind::Hold:case ObjectiveKind::Survive:
             for(auto& a:job_.areas)if(a.id==o.area){Point c=a.at;if(!a.circle){c={0,0,0};for(auto& k:a.corners){c.x+=k[0];c.z+=k[1];}c.x/=double(a.corners.size());c.z/=double(a.corners.size());}return std::make_pair(a.id,c);}
             break;
@@ -1554,6 +1556,8 @@ std::string Runner::objectiveLine(const Point& here) const {
     if(job_.start.anywhere&&state_==State::Held)return "Starting together...";
     if(story_&&state_==State::Running&&!storyDone_&&stage_==0)return "Complete "+story_->name;
     if(const auto* p=!t&&state_==State::Running?pointsOf(job_,stage_):nullptr)return std::to_string(racing(mode_)?pointsMine():convoy_.pointsAll())+" of "+std::to_string(p->cases)+" points";
+    // Nothing to go to: how long he still has to stay alive.
+    if(!t&&state_==State::Running&&stage_<job_.stages.size())for(auto& o:job_.stages[stage_].objectives)if(o.kind==ObjectiveKind::Survive&&o.area.empty()){const uint64_t been=lastMs_-std::min(lastMs_,stageMs_),all=uint64_t(o.seconds)*1000;if(been<all)return "Stay alive: "+minutes(all-been)+" left";}
     if(!t)return state_==State::Running?std::string("Stage "+std::to_string(stage_+1)):std::string();
     const double d=route::ground(here,t->second);
     if(state_==State::Loaded)return "Go to the start: "+metres(d);
@@ -1567,6 +1571,7 @@ std::string Runner::objectiveLine(const Point& here) const {
     if(cargo_&&t->first=="Cargo"){const auto n=std::count_if(cargo_->begin(),cargo_->end(),[](auto& x){return x.carried;});
         return "Pick up the cargo"+(cargo_->size()>1?" ("+std::to_string(n)+" of "+std::to_string(cargo_->size())+" with you)":std::string())+": "+metres(d);}
     if(cargo_&&t->first=="Finish")for(auto& x:*cargo_)if(x.carried)return "Bring the cargo to the finish: "+metres(d);
+    if(t->first=="Enemies")return "Beat the enemies: "+metres(d);
     if(stage_<job_.stages.size())for(auto& o:job_.stages[stage_].objectives){
         if(o.kind==ObjectiveKind::Deliver)return "Deliver "+std::to_string(o.cases)+(o.cases==1?" case to ":" cases to ")+t->first+": "+metres(d);
         if(o.kind==ObjectiveKind::Hold)return "Hold "+t->first+": "+metres(d);

@@ -103,7 +103,7 @@ std::string missing(const jobeditor::Editor& e){
     if(e.valid())return {};
     if(e.things().size()<=1)return "Place something, or begin with a whole job";
     std::string s=e.errors().empty()?"Nothing to do in it yet":e.errors().front();
-    if(s.rfind("nothing to do yet",0)==0)s="Give it a goal: a checkpoint, a capture zone, or cargo with a delivery point";
+    if(s.rfind("nothing to do yet",0)==0)s="Give it a goal: a checkpoint, a capture zone, cargo with a delivery point, or enemies to beat";
     return s;}
 }
 std::vector<flyedit::Item> mine(const jobeditor::Editor& e){std::vector<flyedit::Item> v;for(auto& k:e.kits())v.push_back({"kit:"+k.id,k.name,flyedit::Hand::Mine,inIt(k,", ")});std::sort(v.begin(),v.end(),[](auto& a,auto& b){return a.name<b.name;});return v;}
@@ -212,6 +212,7 @@ std::vector<Setting> settings(const jobeditor::Editor& e){
         r.number("Time limit","minutes",minutes,0,120," min",p?"When it is over, the most points win.":"When it is over, the job is failed.",minutes>=30?10:minutes>=10?5:1);if(!minutes)r.v.back().look.value="None";
         r.number("Players","players",int(j.teamMax),1,32,"","How many can play it together.",1);
         r.toggle("Vehicles","vehicles",!rule(jobs::Rule::NoVehicles),"Off: on foot only.");r.toggle("Dying is allowed","deaths",!rule(jobs::Rule::NoDeath),"Off: who dies is out.");r.toggle("Fast travel","travel",!rule(jobs::Rule::NoFastTravel),"Off: no jumping there with Fragile.");
+        if(e.managed()&&!p){int m=0;for(auto& o:j.stages[0].objectives)if(o.kind==jobs::ObjectiveKind::Survive)m=int(o.seconds/60);r.number("Stay alive for","survive",m,0,60," min","The job is done only after this long.",m>=10?5:1);if(!m)r.v.back().look.value="Off";}
         r.toggle("Unhurt while you try it","unhurt",e.dryUnhurt(),"Only when you try it from here. For the others, and for you once it is published, everything hurts.");
         // What there is room for.
         const unsigned c=jobs::ownCargo(j),v=jobs::vehiclesOf(j),w=jobs::weatherOf(j);unsigned groups=0,bodies=0;for(auto& o:j.objects)if(!o.fixed()){++groups;bodies+=std::max(1u,o.spawn.count);}
@@ -248,6 +249,7 @@ std::vector<Setting> settings(const jobeditor::Editor& e){
         const jobs::Object* x=nullptr;for(auto& y:j.objects)if(y.id==o->id)x=&y;
         if(!x)break;
         const auto& has=x->spawn.options;
+        if(e.managed()&&!jobs::pointsOf(j)){const bool must=scenejob::goals(j).count(o->id)>0;r.toggle("Has to be beaten","goal",must,"The job is done only once they are beaten.",must);}
         {unsigned of=0;const unsigned n=scenejob::after(j,o->id,&of);
          if(of>1)r.choice("Comes once","enough",std::to_string(n),[&]{std::vector<std::pair<std::string,std::string>> v{{"0","All are beaten"}};if(of>2)v.push_back({std::to_string((of+1)/2),std::to_string((of+1)/2)+" are beaten"});v.push_back({"1","One is beaten"});if(n&&n!=1&&n!=(of+1)/2)v.push_back({std::to_string(n),std::to_string(n)+" are beaten"});return v;}(),"Of the "+std::to_string(of)+" that come before it.",n>0);}
         {bool all=false;const unsigned n=scenejob::sources(j,o->id,&all);
@@ -334,6 +336,8 @@ overlay::Scene Painter::paint(const View& v){
     if(p)s.chips.push_back({"First to "+std::to_string(p->cases),Trophy,Gold});
     if(p&&p->sides)s.chips.push_back({std::to_string(p->sides)+" teams",People,Mint});
     if(p&&p->seconds)s.chips.push_back({std::to_string(p->seconds/60)+" min",Clock,White});else for(auto& r:d.restrictions)if(r.rule==jobs::Rule::TimeLimit)s.chips.push_back({std::to_string(r.seconds/60)+" min",Clock,White});
+    if(const auto n=scenejob::goals(d).size())s.chips.push_back({n==1?std::string("Beat them"):"Beat "+std::to_string(n)+" groups",Mule,Coral});
+    if(!d.stages.empty())for(auto& o:d.stages[0].objectives)if(o.kind==jobs::ObjectiveKind::Survive)s.chips.push_back({"Survive "+std::to_string(o.seconds/60)+" min",Clock,White});
     s.chips.push_back({"Up to "+std::to_string(d.teamMax),Person,White});
     s.ready=e.valid();const bool empty=things.size()<=1;s.status=s.ready?"Ready to play":missing(e);
     // The hand.

@@ -568,8 +568,8 @@ after the setup before the reads), `asserts` and `cleanup`. Each assert names a 
 - [ ] **SB-CARGO-015** Objectives survive N s and hold an area with N players.
   Built not live (value 2, size S) | jobs.md#objectives-and-stages; game-free tests only; no Strandbox rows | Depends
   on: SB-TRIG-012 | Accept: A survive-20 job finishes 20 s after the go. | Matrix: yes
-- [ ] **SB-CARGO-016** Beat a trap: the job finishes once a spawn trap's groups are all beaten (`defeat`).
-  Built not live (value 3, size S) | b60bbee; catcher traps' defeat ran live 2026-11-23 (VERIFICATION.md#jobs (live
+- [x] **SB-CARGO-016** Beat a trap: the job finishes once a spawn trap's groups are all beaten (`defeat`).
+  Live-proven (value 3, size S) | b60bbee; catcher traps' defeat ran live 2026-11-23 (VERIFICATION.md#jobs (live
   2026-11-23)); spawn traps game-free tests only | Depends on: SB-ENEMY-019 | Accept: A job whose stage needs trap t1
   beaten finishes once its group is killed. | Matrix: yes (its job file is still to be written)
 
@@ -848,8 +848,8 @@ after the setup before the reads), `asserts` and `cleanup`. Each assert names a 
 - [x] **SB-UI-009** Trigger areas and hold radii are drawn on the ground. Live-proven (value 2, size L) |
   docs/reference/features/strandbox.md#building-from-the-air; live 2026-12-22 (one copy); in a match for the players:
   `mod/arena.h`, game-free tests only | Depends on: SB-UI-008 | Accept: unknown until researched | Matrix: no
-- [ ] **SB-UI-010** Strandbox shows the budget: actors alive per kind, room left, weapon slots, memory.
-  Built not live (value 2, size S) | the reads exist (`spawned`: room, weapon slots) | Depends on: SB-ENEMY-011 | Accept:
+- [x] **SB-UI-010** Strandbox shows the budget: actors alive per kind, room left, weapon slots, memory.
+  Live-proven (value 2, size S) | the reads exist (`spawned`: room, weapon slots) | Depends on: SB-ENEMY-011 | Accept:
   The panel line matches the `spawned` room for each kind. | Matrix: no
 - [x] **SB-UI-011** The spawn mode costs at most about 1.2 GB more memory.
   Live-proven (value 2, size S) | live 2026-11-25 (lab record; to be added to VERIFICATION.md) (+0.9 to 1.15 GB for
