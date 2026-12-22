@@ -104,6 +104,7 @@ struct World {
         for(auto& a:v){const auto& l=*a.l;const bool small=l.weight==0;const float size=l.weight==2?19.f:17.f,H=(small?26.f:34.f)*k;const std::string text=p.fit(p.f.bold,size,l.text,260*k);
             const float W=H+(small&&l.text.size()>3?p.wide(p.f.bold,15,text)+14*k:small?0:p.wide(p.f.bold,size,text)+14*k+(l.sub.empty()?0:p.wide(p.f.text,15,l.sub)+8*k));
             a.r={a.q.x-W/2,a.q.y-H-6*k,a.q.x+W/2,a.q.y-6*k};bool hit=false;for(auto& t:taken)hit|=a.r.x<t.z+4*k&&a.r.z>t.x-4*k&&a.r.y<t.w+2*k&&a.r.w>t.y-2*k;
+            if(l.weight==2&&a.r.x<p.w/2+40*k&&a.r.z>p.w/2-40*k&&a.r.w>p.h/2-26*k&&a.r.y<p.h/2+30*k){const float up=a.r.w-(p.h/2-26*k);a.r.y-=up;a.r.w-=up;}   // not over the hand
             if(hit&&l.weight<2){a.r={a.q.x-7*k,a.q.y-20*k,a.q.x+7*k,a.q.y-6*k};a.z=-a.z;}   // no room: only a dot
             else taken.push_back(a.r);
             shown.push_back(a);}

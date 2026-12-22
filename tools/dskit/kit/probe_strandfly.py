@@ -259,9 +259,14 @@ def mouse(p):
     p.command('a new draft', 'puppet.job', ['edit', 'new'], r'^STRANDBOX new', capture=show, kind='native')
     p.pad('F6', 'key F6 250', 'wait 3000', expect=r'^STRANDBOX flying', capture=show, stop=True)
     real_keys(p, 'tap:W:60', 'tap:A:60', 'wait:700'); p.shot('mouse-search')
-    real_keys(p, 'tap:BACK:60', 'tap:BACK:60', 'wait:300', 'look:-260:-150', 'wait:500'); p.shot('mouse-pointer')
+    real_keys(p, 'tap:BACK:60', 'tap:BACK:60', 'wait:300', 'look:-150:-230', 'wait:500'); p.shot('mouse-pointer')
     real_keys(p, 'click:L:80', 'wait:700'); p.shot('mouse-taken')
-    p.pad('the rest by the pad: down and placed', 'key E 2000', 'look 0 -1 330', 'wait 800', 'press A 150', 'wait 1500', expect=r'^STRANDBOX put ', capture=show); p.shot('mouse-placed')
+    offset = p.mark(); real_keys(p, 'look:0:260', 'wait:500', 'click:L:80', 'wait:1500'); p.observe('the race placed by a click', 5, show, until=r'^STRANDBOX set mode race', bad=r'placed checkpoint \(c7\)', offset=offset); p.shot('mouse-race')
+    offset = p.mark(); real_keys(p, 'tap:TAB:60', 'wait:500', 'tap:54:60', 'tap:49:60', 'tap:54:60', 'wait:300', 'tap:ENTER:300', 'wait:900'); p.observe('Enter takes the titan, and does not play', 3, show, bad=r'^STRANDBOX (dry|put)', offset=offset, idle_ok=True); p.shot('mouse-enter')
+    p.pad('up, looking down', 'key E 2000', 'look 0 -1 330', 'wait 800', capture=show); p.shot('mouse-before-digits')
+    real_keys(p, 'tap:34:80', 'wait:900', 'tap:33:80', 'wait:900', 'tap:31:80', 'wait:900'); p.shot('mouse-digits')
+    p.pad('the same digits by the pad script', 'key 4 80', 'wait 900', 'key 3 80', 'wait 900', 'key 1 80', 'wait 900', capture=show); p.shot('mouse-digits-script')
+    offset = p.mark(); real_keys(p, 'click:L:80', 'wait:1200'); p.observe('a click places it', 5, show, until=r'^STRANDBOX put ', offset=offset); p.shot('mouse-placed')
     p.command('closed', 'puppet.job', ['edit', 'close'], r'^STRANDBOX close', capture=show, kind='native')
 
 STEPS = [('start', 'native', 'F6: Strandbox opens and the camera leaves Sam', start), ('up', 'native', 'up, and look down', up),

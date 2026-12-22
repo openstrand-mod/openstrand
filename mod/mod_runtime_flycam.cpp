@@ -185,7 +185,7 @@ bool flycamAllowed(Runtime& r){return r.inWorldNow()&&!(r.cache.local.flags&(ds:
         in.forward=key('W')-key('S');in.right=key('D')-key('A');in.up=key('E')-key('Q');
         in.fast=rawKeyDown(0x10);in.slow=rawKeyDown(0x11);
         if(flyEditing){
-            if(flyHand&&flyHand->open()&&(in.mouseDx||in.mouseDy)){flyCx+=float(in.mouseDx);flyCy+=float(in.mouseDy);flyCursor=true;flyPadUsed=false;}
+            if(flyHand&&flyHand->open()&&(in.mouseDx||in.mouseDy)){const float quick=1.5f*std::max(1.f,float(mod::overlay::size().second)/1080);flyCx+=float(in.mouseDx)*quick;flyCy+=float(in.mouseDy)*quick;flyCursor=true;flyPadUsed=false;}
             if(flyReturn!=FlyReturn::No||flyWriting||(flyHand&&flyHand->open()))in=mod::flycam::Input();   // on the way back: the view waits at Sam's place
             else{const auto pad=flyPad();
                 auto stick=[](int16_t v){const double x=v/32767.0,d=0.18;return std::fabs(x)<d?0.0:(x>0?x-d:x+d)/(1-d);};
@@ -328,6 +328,7 @@ bool flycamAllowed(Runtime& r){return r.inWorldNow()&&!(r.cache.local.flags&(ds:
         // A thing behind the hill is not pointed at.
         if(a.found&&!flyAim.thing.empty()){const auto& t=s.find(flyAim.thing)->at;
             if(std::hypot(t.x-flyAim.from.x,t.y-flyAim.from.y,t.z-flyAim.from.z)>a.distance+15)flyAim.thing.clear();}
+        if(mod::creator::whole(flyHand->item()))flyAim.thing.clear();   // a whole job goes where the view points, whatever stands there
         const auto seen=flyView().seen;
         // Between a place (an area, a checkpoint) and an enemy, whichever is chosen: what the link button would do.
         if(seen.chosen&&!flyAim.thing.empty()){using K=mod::scene::Kind;auto place=[](K x){return x==K::Area||x==K::Checkpoint;};
@@ -353,11 +354,15 @@ bool flycamAllowed(Runtime& r){return r.inWorldNow()&&!(r.cache.local.flags&(ds:
             for(auto& x:presses)switch(x.kind){case P::Char:if(x.ch<0x7f)flyHand->type(char(x.ch));break;case P::Back:flyHand->key(K::Erase);break;case P::Escape:flyHand->key(K::Close);break;case P::Enter:flyHand->key(K::Take);break;
                 case P::Up:flyHand->key(K::Up);break;case P::Down:flyHand->key(K::Down);break;case P::Left:flyHand->key(K::Left);break;case P::Right:flyHand->key(K::Right);break;default:break;}
             const auto z=mod::overlay::size();
+            if(!flyCursor){flyCx=float(z.first)/2;flyCy=float(z.second)/2;}   // the pointer begins in the middle, once the picture's size is known
             if(z.first&&flyCursor){flyCx=std::clamp(flyCx,0.f,float(z.first));flyCy=std::clamp(flyCy,0.f,float(z.second));const auto l=mod::overlay::Layout::of(float(z.first),float(z.second));const size_t n=flyHand->cards().size(),first=l.firstRow(flyHand->card(),n);size_t over=n,shelf=flyHand->shelves().size();
                 for(size_t i=0;i<n;++i){const auto c=l.card(i,first);if(c.w>0&&c.has(flyCx,flyCy))over=i;}
                 for(size_t i=0;i<flyHand->shelves().size();++i)if(l.shelf(i).has(flyCx,flyCy))shelf=i;
-                if(click&&!flyClick){if(shelf<flyHand->shelves().size())flyHand->point(shelf,flyHand->npos);else if(over<n){flyHand->point(flyHand->npos,over);flyHand->key(K::Take);}else if(l.detail.has(flyCx,flyCy))flyHand->key(K::Take);else if(!l.window.has(flyCx,flyCy))flyHand->open(false);}}
-            if(!flyHand->open())flyHand->stop();   // what closed it is still down
+                const bool moved=flyCx!=flyWasX||flyCy!=flyWasY;flyWasX=flyCx;flyWasY=flyCy;if(moved&&over<n)flyHand->point(mod::flyedit::Hand::npos,over);   // looked at by pointing at it
+                if(click&&!flyClick){if(shelf<flyHand->shelves().size())flyHand->point(shelf,mod::flyedit::Hand::npos);else if(over<n){flyHand->point(mod::flyedit::Hand::npos,over);flyHand->key(K::Take);}else if(l.detail.has(flyCx,flyCy))flyHand->key(K::Take);else if(!l.window.has(flyCx,flyCy))flyHand->open(false);}}
+            // What closed it is still down: it counts for nothing until it is let go, not even in this tick (live ui6: the click that took a
+            // card placed it as well).
+            if(!flyHand->open()){flyHand->stop();flyClick=click;return;}
         }
         flyClick=click;
         auto out=flyHand->step(b,flyAim,seen,now);

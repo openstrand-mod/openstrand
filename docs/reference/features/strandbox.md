@@ -33,6 +33,35 @@ through the command path and a test driver writes the same ones.
 - **What it shows:** the page, the draft's summary (modes, team, counts, line length, action tier), its problems
   ("! trigger t1: area a1 does not exist") and the last edits.
 
+## Building from the air
+
+**F6** leaves Sam's body: fly with WASD, E and Q (or the sticks and triggers), look with the mouse. The screen shows the job and
+whether it can be played (top left), what is at hand (the bar at the bottom) and the settings of what is chosen (right).
+
+| | Controller | Keyboard and mouse |
+|---|---|---|
+| Place what is in the hand; pick up what is pointed at, hold to drag | A | left mouse |
+| The catalogue: every thing by shelf, or by its name | Back | Tab, then type |
+| Along the bar | LB, RB | 1 to 9 |
+| The settings of what is chosen; nothing chosen: the job's rules | D-pad | arrows |
+| Turn, copy, delete | LB RB, Y, X | Z X, C, right mouse |
+| An area or a checkpoint chosen, an enemy pointed at: it comes when someone gets there | Y | C |
+| Its name, an area's message, the job's name | | N |
+| Undo, redo | L3 | Backspace or Ctrl+Z, Ctrl+Y |
+| Play it, and come back to the same view | Start | Enter |
+| One step back: the choice, the rules, then to Sam | B | Esc (F6: to Sam at once) |
+
+- An empty draft opens the catalogue on **Begin with**: a delivery, a race, a capture match, an ambush or a boss fight, placed whole
+  around the point you look at, each part on its own ground, as one step of undo.
+- **Compete:** a capture zone gives a point a second to whoever holds it alone; checkpoints give 10, beaten enemies 25, a boss 100.
+  The rules set the points to win, the time, two to four teams, and race or hostile race.
+- Only settings that work on the thing are listed (`flyedit-test` turns every one of them both ways).
+- A job with a name of its own is saved when you land or play it.
+- The game's own HUD stays on screen; no switch for it is known (`mod/game_offsets.md`, the game-state flags).
+
+The interface is `mod/creator.*` (what there is and what is shown), `mod/flyedit.*` (what the buttons do) and `mod/overlay_ui.*` (how it
+looks). `make -C mod build/overlay-shot` draws its screens into files without the game.
+
 ## Saving, sharing and the dry run
 
 - **Kept by itself:** within 2 s of a change the draft is written to `jobs\autosave.dsjob.json` (on a thread of its own;
