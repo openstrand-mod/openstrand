@@ -42,6 +42,7 @@ namespace mod_runtime {
         if(config.titleFlow&&config.titleFlowApply&&!tfGateTried){
             tfGateTried=true;tfWhy=mod::titleflow::installTitleGate(*sampler);
             note(tfWhy.empty()?"TITLEFLOW Continue/Load gate detour installed\n":("TITLEFLOW Continue/Load gate unavailable: "+tfWhy+"\n").c_str());
+            if(tfWhy.empty())note(("TITLEFLOW Continue is held "+(mod::titleflow::titleContinueWhy().empty()?std::string("before the title fades"):"only at the load: "+mod::titleflow::titleContinueWhy())+"\n").c_str());
             if(!tfWhy.empty())health.unsupported("title_flow","the title Continue/Load gate could not be installed here ("+tfWhy+")",mod::nowMs());
         }
         // What the group said.

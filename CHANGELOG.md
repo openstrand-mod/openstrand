@@ -37,6 +37,16 @@ entry says so, on two game copies on one PC.
 - The titan's own tar wave and his tentacle grabs are each player's own.
 - A player's own Sam was once found without suit, boots and backpack. The cause is unknown; the log now records when it happens
   (`OWNWEAR`).
+## v0.4.5 (2026-12-22, alpha)
+
+One fix for joining a friend's story. Checked with the tests of the changed parts and live on two game copies (Steam). A server from v0.4.4
+works with it.
+
+### Fixed
+
+- **A guest who chooses Continue before the host no longer gets a black screen.** The title faded out before the load was refused and stayed
+  black until the host continued; when the host started a new game or picked another save, the guest was stuck there. The menu now
+  stays, and the guest still loads in when the host continues. Not on the Xbox app yet.
 
 ## v0.4.4 (2026-12-22, alpha)
 

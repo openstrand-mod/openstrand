@@ -208,6 +208,20 @@ static void titleDetour(){
     for(size_t i=0;i<6;++i)CHECK(bytes[at+i]==orig[i]);
 }
 
+// The menu's own Continue: held like the load, kept as a refusal, but not told as a load that passed.
+static void continueGate(){
+    using namespace mod::titleflow;GateView v;v.enabled=true;v.gating=true;v.allowed=false;publishGate(v);takeLoadRefusals();takeLoadPasses();
+    CHECK(!continueMayStart(5));const auto r=takeLoadRefusals();CHECK(r.size()==1&&r[0].requested.type==ContinueSpec.type&&r[0].why==GateWhy::WaitingForLeader);
+    v.gating=false;v.allowed=true;publishGate(v);CHECK(continueMayStart(6)&&takeLoadPasses().empty()&&takeLoadRefusals().empty());
+    CHECK(checkLoad(ContinueSpec.type,ContinueSpec.index,7).allow&&takeLoadPasses().size()==1);publishGate({});
+    std::map<uint64_t,uint8_t> bytes;mod::codepatch::MapMemory mem(bytes);mod::hotload::PatchTable table;mod::codepatch::Arena arena(mem,0);
+    uint8_t* anchor=arena.take(16);const uint64_t base=reinterpret_cast<uint64_t>(anchor)-ContinueRva+0x1000,at=base+ContinueRva;const uint8_t orig[6]={0x40,0x53,0x48,0x83,0xec,0x20};
+    for(size_t i=0;i<6;++i)bytes[at+i]=orig[i];
+    mod::codepatch::Group g("title continue gate",mem,table);uint64_t entry=0;std::string why;
+    CHECK(buildContinueDetour(g,mem,arena,base,reinterpret_cast<uint64_t>(anchor),entry,why)&&bytes[at]==0xe9&&!std::memcmp(reinterpret_cast<const uint8_t*>(entry),orig,6));
+    CHECK(g.restore(why)&&bytes[at]==0x40);
+}
+
 static Event titleMsg(int64_t key,of::TitlePhase phase,uint32_t nonce,int64_t party,bool leader,bool own,uint64_t stamp,int64_t age=0,
                       uint8_t diff=uint8_t(of::TitleDiffNone),uint16_t sType=uint16_t(of::TitleSaveTypeNone),uint16_t sIdx=uint16_t(of::TitleSaveIndexNone),const char* name="ann"){
     Event e=mod::titleflow::toEvent(key,phase,nonce,diff,sType,sIdx);

@@ -209,7 +209,8 @@ constexpr size_t RefusalRingMax=64;
 }
 
 void publishGate(GateView v){std::lock_guard<std::mutex> g(gateLock);gateView=v;}
-GateVerdict checkLoad(uint32_t type,uint32_t index,double nowMs){
+namespace {
+GateVerdict judge(uint32_t type,uint32_t index,double nowMs,bool keepPass){
     nGateChecked.fetch_add(1);
     GateView v;{std::lock_guard<std::mutex> g(gateLock);v=gateView;}
     LoadInput in;
@@ -223,13 +224,17 @@ GateVerdict checkLoad(uint32_t type,uint32_t index,double nowMs){
         if(refusalRing.size()<RefusalRingMax)refusalRing.push_back({in.requested,r.why,nowMs});
     }
 #ifndef MUTANT_TITLEFLOW_PASS_UNRECORDED
-    else if(r.why==GateWhy::Own||r.why==GateWhy::Allowed){   // a load from the title (in the world nothing is kept)
+    else if(keepPass&&(r.why==GateWhy::Own||r.why==GateWhy::Allowed)){   // a load from the title (in the world nothing is kept)
         std::lock_guard<std::mutex> g(refusalLock);
         if(passRing.size()<RefusalRingMax)passRing.push_back(in.requested);
     }
 #endif
+    (void)keepPass;
     return r;
 }
+}
+GateVerdict checkLoad(uint32_t type,uint32_t index,double nowMs){return judge(type,index,nowMs,true);}
+bool continueMayStart(double nowMs){return judge(ContinueSpec.type,ContinueSpec.index,nowMs,false).allow;}
 std::vector<LoadRefusal> takeLoadRefusals(){std::lock_guard<std::mutex> g(refusalLock);return std::exchange(refusalRing,{});}
 std::vector<Spec> takeLoadPasses(){std::lock_guard<std::mutex> g(refusalLock);return std::exchange(passRing,{});}
 GateCounts gateCounts(){return {nGateChecked.load(),nGateRefused.load()};}
@@ -1179,18 +1184,15 @@ std::string adapterStatusText(bool disposableOptIn,const NewGameDispatchVerdict&
     return s.str();
 }
 
-bool buildLoadDetour(codepatch::Group& group,codepatch::Memory& memory,codepatch::Arena& arena,mod::ImageBase base,uint64_t hook,uint64_t& entry,std::string& why){
-    // push rsi; push r12; push r15 (6 whole bytes, no rip-relative operand). The Xbox app build: push rsi; push r13;
-    // push r14 (also 6 whole bytes, Rel5 fits; its push r15 follows and runs from the original after the jump back).
-    static const std::vector<uint8_t> pinned={0x40,0x56,0x41,0x54,0x41,0x57},xbox={0x40,0x56,0x41,0x55,0x41,0x56};
-    const auto* map=base.map();
-    const std::vector<uint8_t>& first=map&&map->name&&std::strcmp(map->name,"xbox")==0?xbox:pinned;
-    const uint64_t at=base+LoadRva;
+namespace {
+// A jump over the whole first instructions `first` of `at` to `hook`; `entry` runs them and goes on behind them.
+bool buildDetour(const char* what,uint64_t at,const std::vector<uint8_t>& first,codepatch::Group& group,codepatch::Memory& memory,codepatch::Arena& arena,uint64_t hook,uint64_t& entry,std::string& why){
+    const std::string name=what;
     std::vector<uint8_t> current(first.size());
-    if(!memory.read(at,current.data(),current.size())){why="title load prologue could not be read";return false;}
-    if(current!=first){why="title load prologue bytes differ";return false;}
+    if(!memory.read(at,current.data(),current.size())){why=name+" prologue could not be read";return false;}
+    if(current!=first){why=name+" prologue bytes differ";return false;}
     uint8_t* back=arena.take(32);uint8_t* stub=arena.take(32);
-    if(!back||!stub){why="title load detour allocation failed";return false;}
+    if(!back||!stub){why=name+" detour allocation failed";return false;}
     std::memcpy(back,first.data(),first.size());
     const auto jb=codepatch::jump(codepatch::Jump::Ind14,reinterpret_cast<uint64_t>(back)+first.size(),at+first.size());
     std::memcpy(back+first.size(),jb.data(),jb.size());
@@ -1199,10 +1201,29 @@ bool buildLoadDetour(codepatch::Group& group,codepatch::Memory& memory,codepatch
     std::memcpy(stub,js.data(),js.size());
     memory.flush(stub,js.size());
     const auto j=codepatch::jump(codepatch::Jump::Rel5,at,reinterpret_cast<uint64_t>(stub),first.size());
-    if(j.empty()){why="title load detour target out of rel32 range";return false;}
-    if(!group.apply({codepatch::code("title load gate",at,j,first)},why))return false;
+    if(j.empty()){why=name+" detour target out of rel32 range";return false;}
+    if(!group.apply({codepatch::code((name+" gate").c_str(),at,j,first)},why))return false;
     entry=reinterpret_cast<uint64_t>(back);
     return true;
+}
+}
+bool buildLoadDetour(codepatch::Group& group,codepatch::Memory& memory,codepatch::Arena& arena,mod::ImageBase base,uint64_t hook,uint64_t& entry,std::string& why){
+    // push rsi; push r12; push r15 (6 whole bytes, no rip-relative operand). The Xbox app build: push rsi; push r13;
+    // push r14 (also 6 whole bytes, Rel5 fits; its push r15 follows and runs from the original after the jump back).
+    static const std::vector<uint8_t> pinned={0x40,0x56,0x41,0x54,0x41,0x57},xbox={0x40,0x56,0x41,0x55,0x41,0x56};
+    const auto* map=base.map();
+    return buildDetour("title load",base+LoadRva,map&&map->name&&std::strcmp(map->name,"xbox")==0?xbox:pinned,group,memory,arena,hook,entry,why);
+}
+bool buildContinueDetour(codepatch::Group& group,codepatch::Memory& memory,codepatch::Arena& arena,mod::ImageBase base,uint64_t hook,uint64_t& entry,std::string& why){
+    static const std::vector<uint8_t> first={0x40,0x53,0x48,0x83,0xec,0x20};
+    return buildDetour("title Continue",base+ContinueRva,first,group,memory,arena,hook,entry,why);
+}
+const codepins::Table& continuePins(){
+    // push rbx; sub rsp,0x20; mov rdx,[rcx+0x108]; mov rbx,rcx; call the cue; ... byte [rbx+0x130]=0 (start type Continue).
+    // Not in the Xbox app's map yet: there it is not hooked, and a refused Continue still goes black.
+    static const codepins::Table t={{"title Continue",ContinueRva,{0x40,0x53,0x48,0x83,0xec,0x20,0x48,0x8b,0x91,0x08,0x01,0x00,0x00,0x48,0x8b,0xd9,0xe8}},
+                                    {"title Continue, its start type",ContinueTypeSite,{0xc6,0x83,0x30,0x01,0x00,0x00,0x00}}};
+    return t;
 }
 
 std::string verifySplash(const discovery::Sampler& s){
@@ -1253,6 +1274,10 @@ std::atomic<bool> gateInstalled{false};
 uint64_t loadBackEntry=0;
 codepatch::Group gateGroup("title load gate");
 using LoadFn=uint8_t(*)(uint64_t,uint32_t,uint32_t);   // 0x2624a70 returns 1 when the game accepted the load, 0 otherwise
+uint64_t continueBackEntry=0;std::string continueWhy;codepatch::Group continueGroup("title continue gate");
+void runTitleContinue(uint64_t menu){
+    if(continueBackEntry&&continueMayStart(double(mod::nowMs())))reinterpret_cast<void(*)(uint64_t)>(continueBackEntry)(menu);
+}
 uint8_t runTitleLoad(uint64_t app,uint32_t type,uint32_t index){
     // Keep the native return: the application's continue path (0x262c0c0) clears its waiting state on 0, so a refused
     // Continue/Load must report 0 rather than leave it waiting, and an accepted one must pass the game's own 1 back.
@@ -1380,15 +1405,19 @@ std::string installTitleGate(discovery::Sampler& s){
     if(auto why=verifyLoad(s);!why.empty())return why;
     std::string why;
     if(!buildLoadDetour(gateGroup,codepatch::process(),codepatch::arena(),s.base,reinterpret_cast<uint64_t>(&runTitleLoad),loadBackEntry,why))return why;
-    gateInstalled=true;
+    // Without it the load itself is still held, as before; only the screen goes black meanwhile.
+    std::string how=codepins::check(s,continuePins());
+    if(how.empty())buildContinueDetour(continueGroup,codepatch::process(),codepatch::arena(),s.base,reinterpret_cast<uint64_t>(&runTitleContinue),continueBackEntry,how);
+    continueWhy=how;gateInstalled=true;
     return {};
 }
 void uninstallTitleGate(){
     if(!gateInstalled.load())return;
     gateInstalled=false;
-    gateGroup.restore();
+    continueGroup.restore();gateGroup.restore();
 }
 bool titleGateInstalled(){return gateInstalled.load();}
+std::string titleContinueWhy(){return continueWhy;}
 std::string installTitleObservation(discovery::Sampler& s){
     if(observeInstalled.load())return {};
     if(auto why=titleMenuPinsDiffer(s);!why.empty())return why;
@@ -1520,6 +1549,7 @@ bool invokeNewGameNativeGuarded(const discovery::Sampler&,uint64_t,uint8_t,std::
 std::string installTitleGate(discovery::Sampler&){return "the title load gate requires the game";}
 void uninstallTitleGate(){}
 bool titleGateInstalled(){return false;}
+std::string titleContinueWhy(){return {};}
 bool roomWake(const discovery::Sampler&,uint32_t){return false;}
 std::string installSkipLogos(discovery::Sampler&){return "the splash skip requires the game";}
 bool skipLogosInstalled(){return false;}

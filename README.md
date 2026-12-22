@@ -17,7 +17,7 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/openstrand-mod/openstrand/releases/tag/v0.4.4">Download</a> ·
+  <a href="https://github.com/openstrand-mod/openstrand/releases/tag/v0.4.5">Download</a> ·
   <a href="docs/players/testers.md">Help test</a> ·
   <a href="CONTRIBUTING.md">Contribute</a> ·
   <a href="https://discord.gg/cXVDf3dfSt">Discord</a>
@@ -29,7 +29,7 @@ who meet in the world see each other and play together, on a server the players 
 testers, server hosts and contributors.
 
 **Status: alpha.** The current release is
-[`v0.4.4`](https://github.com/openstrand-mod/openstrand/releases/tag/v0.4.4) (2026-12-22). Expect bugs,
+[`v0.4.5`](https://github.com/openstrand-mod/openstrand/releases/tag/v0.4.5) (2026-12-22). Expect bugs,
 crashes and unfinished features. [STATUS.md](STATUS.md) says what works, what is experimental and when each feature
 was last checked in the real game.
 
@@ -271,7 +271,7 @@ needed.
 ```sh
 make test                          # every game-free test and mutant
 make all                           # Windows binaries (proxy, mod, probes)
-tools/release.sh v0.4.4           # release files into local/release/; publishes nothing
+tools/release.sh v0.4.5           # release files into local/release/; publishes nothing
 ```
 
 The supported build host is Linux. On Windows, MSYS2 (`mingw-w64-x86_64-gcc`, `make`, `python`) builds `make all`;
