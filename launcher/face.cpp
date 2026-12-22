@@ -1,4 +1,5 @@
 #include "face.h"
+#include "../common/utf8.h"
 #include "../vendor/imgui/imgui.h"
 #include "../vendor/imgui/imgui_internal.h"
 #include <algorithm>
@@ -27,7 +28,7 @@ struct Pen {
         if(s.empty())return;if(align>0)x-=measure(font,px,s,wrap).x*align;d->AddText(font,px*(font==f.icons?1.f:Em)*k,{std::floor(x),std::floor(y-(font==f.icons?0.f:px*(Em-1)*.5f*k))},c,s.c_str(),s.c_str()+s.size(),wrap);}
     std::string fit(ImFont* font,float px,std::string s,float most) const {
         if(measure(font,px,s).x<=most)return s;
-        while(s.size()>1&&measure(font,px,s+"...").x>most){do s.pop_back();while(!s.empty()&&(static_cast<unsigned char>(s.back())&0xc0)==0x80);}
+        while(s.size()>1&&measure(font,px,s+"...").x>most){s=unicode::cut(s,s.size()-1);}
         return s+"...";}
     void box(float x,float y,float w,float h,ImU32 c,float r) const {d->AddRectFilled({x,y},{x+w,y+h},c,r*k);}
     void edge(float x,float y,float w,float h,ImU32 c,float r,float t_=1) const {d->AddRect({x,y},{x+w,y+h},c,r*k,0,t_);}
