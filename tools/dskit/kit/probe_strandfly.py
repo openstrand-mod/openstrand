@@ -269,6 +269,39 @@ def mouse(p):
     offset = p.mark(); real_keys(p, 'click:L:80', 'wait:1200'); p.observe('a click places it', 5, show, until=r'^STRANDBOX put ', offset=offset); p.shot('mouse-placed')
     p.command('closed', 'puppet.job', ['edit', 'close'], r'^STRANDBOX close', capture=show, kind='native')
 
+def own(p):
+    # Several things chosen at once and joined, kept as a thing of the player's own, taken from its shelf and put down elsewhere, forgotten.
+    show = r'^(STRANDBOX|STAGE) '
+    job = lambda what, *line, **k: p.command(what, 'puppet.job', ['edit', *line], k.pop('expect', r'^STRANDBOX '), capture=show, kind='native', **k)
+    p.ride('goto', *OUTDOORS)
+    job('a new draft', 'new', expect=r'^STRANDBOX new')
+    job('two MULEs', 'put', 'mule', '1150', '149', '305', '2', expect=r'placed mule'); job('a shelter', 'put', 'shelter', '1160', '149', '300', expect=r'placed shelter'); job('nothing chosen', 'sel', 'none')
+    p.pad('F6: up, looking down', 'key F6 250', 'wait 2500', 'key E 2500', 'look 0 -1 450', 'wait 1500', expect=r'^STRANDBOX flying', capture=show, stop=True); p.shot('own-air')
+    p.pad('V, further and further: all around is chosen', *['key V 120', 'wait 500'] * 3, expect=r'^STRANDBOX selnear .*2 things chosen', capture=show); p.shot('own-chosen')
+    p.pad('J: joined', 'key J 120', 'wait 600', expect=r'^STRANDBOX group: grouped 2 things', capture=show)
+    p.pad('K: a name is asked', 'key K 120', 'wait 800', capture=show); p.shot('own-name')
+    offset = p.mark(); real_keys(p, 'tap:C:60', 'tap:A:60', 'tap:M:60', 'tap:P:60', 'wait:300', 'tap:ENTER:60', 'wait:800'); p.observe('kept', 6, show, until=r'^STRANDBOX kept camp', offset=offset)
+    p.pad('done with it; elsewhere', 'press B 120', 'wait 300', 'key D 3000', 'wait 500', 'press BACK 120', 'wait 700', capture=show)
+    real_keys(p, 'tap:C:60', 'tap:A:60', 'tap:M:60', 'tap:P:60', 'wait:500'); p.shot('own-shelf')
+    p.pad('taken and put down', 'press A 150', 'wait 700', 'press A 150', 'wait 2500', expect=r'^STRANDBOX put kit:camp .*placed camp', bad=r': refused', capture=show); p.shot('own-placed')
+    p.pad('forgotten', 'press B 120', 'wait 300', 'press BACK 120', 'wait 700', 'press X 150', 'wait 700', expect=r'^STRANDBOX forgot camp', capture=show)
+    p.pad('F6: down', 'press B 120', 'wait 300', 'key F6 150', 'wait 3000', capture=show); job('closed', 'close')
+
+def here(p):
+    # Ctrl and Enter: the test begins at the point aimed at, with what lies before it done; F6 ends it at once and he is back in the same view.
+    show = r'^(STRANDBOX|JOB|FLYCAM) '
+    job = lambda what, *line, **k: p.command(what, 'puppet.job', ['edit', *line], k.pop('expect', r'^STRANDBOX '), capture=show, kind='native', **k)
+    p.ride('goto', *OUTDOORS)
+    job('a new draft', 'new', expect=r'^STRANDBOX new')
+    for i, y in enumerate(('345', '395', '205')): job(f'checkpoint {i + 1}', 'put', 'checkpoint', '1145', '149', y, expect=r'placed checkpoint')
+    job('nothing chosen', 'sel', 'none')
+    p.pad('F6: up, over the way', 'key F6 250', 'wait 2500', 'key E 2500', 'look 0 -1 450', 'key D 3000', 'wait 1500', expect=r'^STRANDBOX flying', capture=show, stop=True); p.shot('here-air')
+    p.pad('Ctrl and Enter: from here', 'key CTRL+ENTER 200', 'wait 15000', expect=r'^JOB state held -> running', capture=show); p.shot('here-playing')
+    p.command('where Sam is', 'puppet.flycam', ['status'], r'^FLYCAM status', capture=FLY)
+    offset = p.mark(); p.pad('F6: the test ends', 'key F6 200', 'wait 6000', expect=r'^STRANDBOX the player ended the dry run', capture=show)
+    p.observe('back in the air', 8, show, until=r'^STRANDBOX flying', offset=offset); p.shot('here-back')
+    p.pad('F6: down', 'key F6 150', 'wait 3000', capture=show); job('closed', 'close')
+
 def enemykill(p):
     # Two MULEs of a points match killed: 25 points for the group, and with them the match; the same path gives a boss its 100.
     import re
@@ -339,8 +372,10 @@ STEPS = [('start', 'native', 'F6: Strandbox opens and the camera leaves Sam', st
          ('boss', 'native', 'a titan placed from the air, met and gone with the job', boss),
          ('ui', 'native', 'the creator: catalogue, a whole job, rules, settings, undo, play', ui),
          ('mouse', 'native', 'the catalogue by keyboard and mouse', mouse),
+         ('own', 'native', 'several things joined, kept as one of his own, placed again and forgotten', own),
+         ('here', 'native', 'a test from the point looked at, ended with F6', here),
          ('enemykill', 'native', 'placed enemies killed for their points', enemykill),
-         *((f'whole-{n}', 'native', f'the whole job {n}, placed and played to its end', whole_job(i, n)) for i, n in enumerate(('delivery', 'race', 'capture', 'ambush', 'boss')))]
+         *((f'whole-{n}', 'native', f'the whole job {n}, placed and played to its end', whole_job(i, n)) for i, n in ((0, 'delivery'), (1, 'race'), (3, 'capture'), (4, 'ambush'), (8, 'boss')))]
 def config(selected): return dict(puppet_probe=True, jobs=True, strandbox=True, virtual_pad=True, job_actions='boss', job_arena_bosses=True)
 PROBE = Probe('strandfly', __doc__, STEPS, 'ep3-28h', config)
 if __name__ == '__main__': raise SystemExit(PROBE.main())
