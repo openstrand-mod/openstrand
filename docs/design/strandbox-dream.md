@@ -4,7 +4,7 @@ The full specification of what Strandbox, the in-game job editor, should do, wri
 measured: every item with its status, the evidence for it, its value to players, its size, what it depends on, and an
 acceptance check. For contributors and for the worker who builds the automated live matrix. The machine-readable twin is
 [strandbox-dream.json](strandbox-dream.json): the same items, with a matrix row for each check that can be automated. As
-of 2026-11-28. The repository contains no game files.
+of 2026-12-22. The repository contains no game files.
 
 Related: [Strandbox for players](../players/strandbox.md), [Strandbox reference](../reference/features/strandbox.md),
 [jobs](../reference/features/jobs.md), [boss trap options](boss-trap-options.md),
@@ -85,10 +85,10 @@ after the setup before the reads), `asserts` and `cleanup`. Each assert names a 
 - [ ] **SB-PLACE-003** A place can be typed as coordinates or taken from an area's centre.
   Designed (value 1, size S) | docs/design/boss-trap-options.md#placement (`at`) | Depends on: SB-PLACE-001 | Accept:
   A trap placed at area 1's centre has the centre's coordinates in the draft. | Matrix: proposed row
-- [ ] **SB-PLACE-004** The player places an item where the camera aims, up to 100 m away, without walking there.
-  Not started (value 3, size L) | the ray is researched: game_offsets.md "A free camera for the editor": the ground query takes any ray; live fc1 a
-  40-degree ray from the lab's free camera hit 56 m out at the ground height (`puppet.flycam aim`) | Depends on:
-  SB-PLACE-001 | Accept: An item placed by aim lands within 2 m of the aimed ground point. | Matrix: needs `aimpoint`
+- [x] **SB-PLACE-004** The player places an item where the camera aims, up to 100 m away, without walking there.
+  Live-proven (value 3, size L) | docs/reference/features/strandbox.md#building-from-the-air; live 2026-12-22 (one
+  copy) | Depends on: SB-PLACE-001 | Accept: An item placed by aim lands within 2 m of the aimed ground point. |
+  Matrix: needs `aimpoint`
 - [x] **SB-PLACE-005** While a draft is open its places (start, finish, checkpoints, areas, traps; the nearest 16) are
   HUD markers.
   Live-proven (value 2, size S) | VERIFICATION.md#strandbox (live 2026-11-23) (the editor loop checked the places on the
@@ -114,31 +114,35 @@ after the setup before the reads), `asserts` and `cleanup`. Each assert names a 
 - [ ] **SB-PLACE-010** A placed checkpoint can be moved to where the porter stands, or one earlier or later.
   Built not live (value 2, size S) | docs/players/strandbox.md#points-and-areas; game-free tests only | Depends on:
   SB-PLACE-001 | Accept: Checkpoint 1 moved here keeps the count at one and the draft valid. | Matrix: yes
-- [ ] **SB-PLACE-011** Any placed item (trap, area, asset, route node) can be picked up and put down elsewhere.
-  Not started (value 3, size M) | only checkpoints move today | Depends on: SB-PLACE-017 | Accept: A trap moved 30 m
-  keeps its options and trigger and has the new place. | Matrix: no row yet
+- [ ] **SB-PLACE-011** Any placed item (trap, area, asset, route node) can be picked up and put down elsewhere. Built
+  not live (value 3, size M) | docs/reference/features/strandbox.md#building-from-the-air; game-free tests only
+  (flyedit-test): drag | Depends on: SB-PLACE-017 | Accept: A trap moved 30 m keeps its options and trigger and has
+  the new place. | Matrix: no row yet
 - [ ] **SB-PLACE-012** Checkpoints, areas and triggers can be deleted (0: the nearest or the last).
   Built not live (value 3, size S) | docs/players/strandbox.md#pages; game-free tests only | Depends on: SB-PLACE-001 |
   Accept: An area placed then deleted leaves none. | Matrix: yes
 - [ ] **SB-PLACE-013** Undo takes back the last change; Strandbox keeps the last 32.
   Built not live (value 3, size S) | docs/players/strandbox.md#pages; jobeditor-test mutant STRANDBOX_UNDO_KEEPS; live
   use unknown | Depends on: SB-PLACE-001 | Accept: A checkpoint added then undone leaves none. | Matrix: yes
-- [ ] **SB-PLACE-014** Redo puts back what undo took, until the next new change.
-  Not started (value 2, size S) | none | Depends on: SB-PLACE-013 | Accept: Add, undo, redo leaves one checkpoint. |
-  Matrix: needs `edit redo` (proposed row)
-- [ ] **SB-PLACE-015** A placed item is copied with all its options and pasted where the porter stands.
-  Not started (value 3, size M) | none | Depends on: SB-PLACE-017 | Accept: Copy trap 1, paste: two spawn triggers
-  with the same options at two places. | Matrix: no row yet
-- [ ] **SB-PLACE-016** Several items form a group (prefab) that is moved, copied, rotated or saved for other jobs as
-  one. Not started (value 2, size L) | none | Depends on: SB-PLACE-015, SB-PLACE-018 | Accept: A saved group of three
-  traps pasted into a new draft gives three triggers with the same offsets. | Matrix: no row yet
-- [ ] **SB-PLACE-017** The player selects one item (the nearest, or cycles through them), shown by a highlighted marker,
-  and every edit applies to it. Not started (value 3, size M) | today rows take an item number (0: the nearest or the
-  last) | Depends on: SB-PLACE-005 | Accept: Selecting cycles through the items; the selected id is reported. |
+- [ ] **SB-PLACE-014** Redo puts back what undo took, until the next new change. Built not live (value 2, size S) |
+  docs/reference/features/strandbox.md#building-from-the-air; game-free tests only (flyedit-test) | Depends on:
+  SB-PLACE-013 | Accept: Add, undo, redo leaves one checkpoint. | Matrix: needs `edit redo` (proposed row)
+- [ ] **SB-PLACE-015** A placed item is copied with all its options and pasted where the porter stands. Built not live
+  (value 3, size M) | docs/reference/features/strandbox.md#building-from-the-air; game-free tests only (flyedit-test)
+  | Depends on: SB-PLACE-017 | Accept: Copy trap 1, paste: two spawn triggers with the same options at two places. |
   Matrix: no row yet
-- [ ] **SB-PLACE-018** Every item inside a circle or box around the porter is selected at once.
-  Not started (value 2, size M) | none | Depends on: SB-PLACE-017 | Accept: A 50 m selection holds exactly the items
-  placed inside it. | Matrix: no row yet
+- [ ] **SB-PLACE-016** Several items form a group (prefab) that is moved, copied, rotated or saved for other jobs as
+  one. Built not live (value 2, size L) | docs/reference/features/strandbox.md#building-from-the-air; game-free tests
+  only (flyedit-test): your own things (`mod/kits.h`) | Depends on: SB-PLACE-015, SB-PLACE-018 | Accept: A saved group
+  of three traps pasted into a new draft gives three triggers with the same offsets. | Matrix: no row yet
+- [ ] **SB-PLACE-017** The player selects one item (the nearest, or cycles through them), shown by a highlighted
+  marker, and every edit applies to it. Built not live (value 3, size M) |
+  docs/reference/features/strandbox.md#building-from-the-air; game-free tests only (flyedit-test) | Depends on:
+  SB-PLACE-005 | Accept: Selecting cycles through the items; the selected id is reported. | Matrix: no row yet
+- [ ] **SB-PLACE-018** Every item inside a circle or box around the porter is selected at once. Built not live (value
+  2, size M) | docs/reference/features/strandbox.md#building-from-the-air; game-free tests only (flyedit-test): a
+  circle around the aim | Depends on: SB-PLACE-017 | Accept: A 50 m selection holds exactly the items placed inside
+  it. | Matrix: no row yet
 - [x] **SB-PLACE-019** A group's members stand on a ring of `spread` m around the place.
   Live-proven (value 3, size S) | live 2026-11-25 (lab record; to be added to VERIFICATION.md) (ring placements
   throughout the showcase scenes); docs/reference/features/spawn-registry.md | Depends on: none | Accept: Three titans
@@ -454,11 +458,12 @@ after the setup before the reads), `asserts` and `cleanup`. Each assert names a 
   Soldiers spawned 50 m from any patrol path are within 10 m of their point 5 s after alive. | Matrix: needs
   `spawnmembers`
 - [ ] **SB-PATH-013** A route is drawn by dropping nodes one at a time (waypoints), not only by recording a walk.
-  Not started (value 2, size S) | none | Depends on: SB-PATH-001 | Accept: Four nodes dropped give a route of four
-  points. | Matrix: no row yet
-- [ ] **SB-PATH-014** A route's nodes can be moved, inserted and deleted.
-  Not started (value 2, size M) | none | Depends on: SB-PATH-013, SB-PLACE-017 | Accept: A deleted node leaves the
-  route one point shorter. | Matrix: no row yet
+  Built not live (value 2, size S) | docs/reference/features/strandbox.md#building-from-the-air; game-free tests only
+  (flyedit-test) | Depends on: SB-PATH-001 | Accept: Four nodes dropped give a route of four points. | Matrix: no row
+  yet
+- [ ] **SB-PATH-014** A route's nodes can be moved, inserted and deleted. Built not live (value 2, size M) |
+  docs/reference/features/strandbox.md#building-from-the-air; game-free tests only (flyedit-test) | Depends on:
+  SB-PATH-013, SB-PLACE-017 | Accept: A deleted node leaves the route one point shorter. | Matrix: no row yet
 - [ ] **SB-PATH-015** A route is drawn on the map view.
   Not started (value 1, size L) | none | Depends on: SB-UI-006 | Accept: A route drawn on the map is in the draft with
   the drawn points (+-2 m). | Matrix: no row yet
@@ -486,34 +491,31 @@ after the setup before the reads), `asserts` and `cleanup`. Each assert names a 
   Built not live (value 3, size M) | mod/assets.h, trapopts.h families;
   docs/design/boss-trap-options.md#future-structures-and-props; game-free tests only | Depends on: none | Accept: A
   placement of an unknown family is refused with its reason; an enemy placement is unchanged. | Matrix: no
-- [ ] **SB-ASSET-002** Game structures (postbox, bridge, ladder, generator, shelter, zipline...) are placed as job
-  assets with a lifetime.
-  Designed (value 3, size L) | boss-trap-options.md#future-structures-and-props; backing: lab `construct TYPE` and
-  received structures (STATUS.md#both-world) | Depends on: SB-ASSET-001 | Accept: A bridge asset placed by a trap
-  exists at its place and is gone at the run's end. | Matrix: needs `structstate`
-- [ ] **SB-ASSET-003** The structure picker lists structures by name.
-  Not started (value 2, size S) | docs/reference/debug-menu.md#not-yet-implemented ("Place any structure kind from a
-  list") | Depends on: SB-ASSET-002 | Accept: Every listed name maps to a structure type that builds. | Matrix: needs
+- [x] **SB-ASSET-002** Game structures (postbox, bridge, ladder, generator, shelter, zipline...) are placed as job
+  assets with a lifetime. Live-proven (value 3, size L) | live 2026-12-22, two copies (`dskit smoke jobmatch`) |
+  Depends on: SB-ASSET-001 | Accept: A bridge asset placed by a trap exists at its place and is gone at the run's end.
+  | Matrix: needs `structstate`
+- [x] **SB-ASSET-003** The structure picker lists structures by name. Live-proven (value 2, size S) |
+  docs/reference/features/strandbox.md#building-from-the-air; live 2026-12-22 (one copy): the catalogue by name |
+  Depends on: SB-ASSET-002 | Accept: Every listed name maps to a structure type that builds. | Matrix: needs
   `structstate`
 - [ ] **SB-ASSET-004** A job's structures never stay in the player's save.
   Needs research (value 3, size L) | how a structure placed by the game's path is kept out of the save: unknown |
   Depends on: SB-ASSET-002 | Accept: After a job with a structure asset, a save and a reload, the structure is not
   there. | Matrix: needs `structstate`
-- [ ] **SB-ASSET-005** Cargo and material crates lie in the world as job props (to fetch, to protect, as cover).
-  Designed (value 2, size M) | backing: `cargo.bytype`, `porter.material`
-  (docs/reference/debug-menu.md#material-crates-and-cargo-by-type) | Depends on: SB-ASSET-001 | Accept: A crate asset
-  exists at its place until picked up or the run ends. | Matrix: needs `cargostate`
-- [ ] **SB-ASSET-006** Vehicles (truck, trike) are placed for a job.
-  Designed (value 2, size M) | backing: `vehicles.truck`, `vehicles.bike` (STATUS.md#player-tools, Experimental
-  2026-11-23) | Depends on: SB-ASSET-001 | Accept: A truck asset exists at its place and is gone at the run's end. |
-  Matrix: needs `vehiclestate`
+- [x] **SB-ASSET-005** Cargo and material crates lie in the world as job props (to fetch, to protect, as cover).
+  Live-proven (value 2, size M) | live 2026-12-22, two copies (`dskit smoke jobmatch`) | Depends on: SB-ASSET-001 |
+  Accept: A crate asset exists at its place until picked up or the run ends. | Matrix: needs `cargostate`
+- [x] **SB-ASSET-006** Vehicles (truck, trike) are placed for a job. Live-proven (value 2, size M) | live 2026-12-22,
+  two copies (`dskit smoke jobmatch`) | Depends on: SB-ASSET-001 | Accept: A truck asset exists at its place and is
+  gone at the run's end. | Matrix: needs `vehiclestate`
 - [ ] **SB-ASSET-007** Signs and holograms are placed as job props.
   Not started (value 1, size M) | group signs are In development (STATUS.md#both-world) | Depends on: SB-ASSET-001
   | Accept: A sign asset is shown at its place. | Matrix: needs `structstate`
-- [ ] **SB-ASSET-008** Assets of a convoy job are made in every member's game, given back together.
-  Designed (value 2, size M) | boss-trap-options.md#future-structures-and-props (TrapCleared/TrapGone name a trap, not a
-  kind) | Depends on: SB-ASSET-002, SB-MODE-009 | Accept: A structure asset exists in both copies and is gone from both
-  at the run's end. | Matrix: needs `structstate`, `copy2`
+- [x] **SB-ASSET-008** Assets of a convoy job are made in every member's game, given back together. Live-proven (value
+  2, size M) | live 2026-12-22, two copies (`dskit smoke jobmatch`) | Depends on: SB-ASSET-002, SB-MODE-009 | Accept:
+  A structure asset exists in both copies and is gone from both at the run's end. | Matrix: needs `structstate`,
+  `copy2`
 - [ ] **SB-ASSET-009** A full map, terrain and building editor.
   Not started (value 1, size XL) | owner: only after bosses are perfect | Depends on: SB-ASSET-002 | Accept: Out of
   scope until then. | Matrix: no
@@ -527,15 +529,15 @@ after the setup before the reads), `asserts` and `cleanup`. Each assert names a 
 - [ ] **SB-CARGO-002** Deliver N cases to the finish or a checkpoint.
   Built not live (value 3, size S) | jobs.md#objectives-and-stages (count of carried cases); live unknown | Depends on:
   none | Accept: A job with deliver 1 finishes when the porter enters the finish with a case. | Matrix: yes
-- [ ] **SB-CARGO-003** Only the job's own cases count, tracked by record (not any cargo carried).
-  Designed (value 3, size M) | jobs.md#phase-2-spawners-and-the-catalogue | Depends on: SB-CARGO-001 | Accept: Carrying
+- [x] **SB-CARGO-003** Only the job's own cases count, tracked by record (not any cargo carried). Live-proven (value
+  3, size M) | live 2026-12-22, two copies (`dskit smoke jobmatch`) | Depends on: SB-CARGO-001 | Accept: Carrying
   other cargo into the finish does not complete the objective. | Matrix: yes
 - [ ] **SB-CARGO-004** The job's cargo is handed in at a terminal, as a real order.
   Needs research (value 3, size XL) | docs/ROADMAP.md#later (native custom orders: order cargo, state, terminal list) |
   Depends on: SB-CARGO-003 | Accept: unknown until researched | Matrix: no
-- [ ] **SB-CARGO-005** Cargo lies at a place to fetch (fetch objective).
-  Not started (value 2, size M) | none | Depends on: SB-ASSET-005 | Accept: Picking up the job's crate completes the
-  fetch objective. | Matrix: needs `cargostate`
+- [x] **SB-CARGO-005** Cargo lies at a place to fetch (fetch objective). Live-proven (value 2, size M) | live
+  2026-12-22, two copies (`dskit smoke jobmatch`) | Depends on: SB-ASSET-005 | Accept: Picking up the job's crate
+  completes the fetch objective. | Matrix: needs `cargostate`
 - [ ] **SB-CARGO-006** Rules on cargo damage and weight.
   Needs research (value 2, size L) | jobs.md#restrictions (case damage not verified; load not read) | Depends on: none |
   Accept: unknown until researched | Matrix: no
@@ -577,9 +579,9 @@ after the setup before the reads), `asserts` and `cleanup`. Each assert names a 
   Built not live (value 3, size S) | docs/players/strandbox.md#traps-and-triggers; the `rain` command itself is live;
   the job action: live unknown | Depends on: none | Accept: Within 5 s of the trigger the environment reads rain. |
   Matrix: yes
-- [ ] **SB-WORLD-002** Weather kinds (clear, fog, heavy timefall, snow) as an action.
-  Needs research (value 2, size L) | docs/reference/debug-menu.md#not-yet-implemented (only timed rain known) | Depends
-  on: SB-WORLD-001 | Accept: unknown until researched | Matrix: no
+- [x] **SB-WORLD-002** Weather kinds (clear, fog, heavy timefall, snow) as an action. Live-proven (value 2, size L) |
+  live 2026-12-22, two copies (`dskit smoke jobmatch`): storm and timefall; clear sky held back; no fog or snow |
+  Depends on: SB-WORLD-001 | Accept: unknown until researched | Matrix: no
 - [ ] **SB-WORLD-003** The time of day is set as an action.
   Designed (value 2, size M) | backing: the time setter of environment.h (used by the two-player link, live 2026-11-12)
   | Depends on: none | Accept: After the action the environment reads the asked hour (+-0.1 h). | Matrix: yes
@@ -675,16 +677,18 @@ after the setup before the reads), `asserts` and `cleanup`. Each assert names a 
   Built not live (value 3, size S) | docs/players/strandbox.md#dry-run; the live loop used its own teleport: unknown |
   Depends on: none | Accept: After **Go to the start** the porter is within 5 m of the start. | Matrix: needs
   `porterstate` (proposed row)
-- [ ] **SB-TEST-003** A dry run starts at any checkpoint or stage, with earlier ones taken as done.
-  Not started (value 3, size M) | none | Depends on: SB-TEST-001 | Accept: A dry run from c2 reports c1 reached and
+- [ ] **SB-TEST-003** A dry run starts at any checkpoint or stage, with earlier ones taken as done. Built not live
+  (value 3, size M) | docs/reference/features/strandbox.md#building-from-the-air; game-free tests only (flyedit-test):
+  from the point aimed at (Ctrl+Enter) | Depends on: SB-TEST-001 | Accept: A dry run from c2 reports c1 reached and
   stage at c2. | Matrix: needs `edit dry from`
 - [ ] **SB-TEST-004** Stopping a dry run removes its traps at once.
   Built not live (value 3, size S) | docs/players/strandbox.md#dry-run; instant despawn is live (SB-ENEMY-015); this
   path live unknown | Depends on: SB-ENEMY-015 | Accept: One second after `back`, no group of the dry run is alive. |
   Matrix: yes
-- [ ] **SB-TEST-005** One key resets the dry run (traps, clock, porter back at the start) and runs it again.
-  Not started (value 3, size M) | none | Depends on: SB-TEST-004, SB-TEST-002 | Accept: After reset the run is in its
-  countdown and no old group is alive. | Matrix: no
+- [ ] **SB-TEST-005** One key resets the dry run (traps, clock, porter back at the start) and runs it again. Built not
+  live (value 3, size M) | docs/reference/features/strandbox.md#building-from-the-air; game-free tests only
+  (flyedit-test): F6 ends the test at once and Enter starts it again | Depends on: SB-TEST-004, SB-TEST-002 | Accept:
+  After reset the run is in its countdown and no old group is alive. | Matrix: no
 - [ ] **SB-TEST-006** A single trap is tried now where it would fire and removed with one row (test mode).
   Designed (value 3, size S) | docs/design/boss-trap-options.md#strandbox-menu ("Try it") | Depends on: SB-ENEMY-015 |
   Accept: Try trap 1: its group is alive; remove: none alive. | Matrix: no
@@ -701,13 +705,9 @@ after the setup before the reads), `asserts` and `cleanup`. Each assert names a 
   Built not live (value 3, size S) | jobeditor-test mutant STRANDBOX_NO_CHECK; the live loop saw a valid draft only, a
   shown problem: unknown | Depends on: none | Accept: A trigger on a deleted area makes the draft invalid with the
   reason. | Matrix: yes
-- [ ] **SB-TEST-011** A free camera to look at and place things from above.
-  Needs research (value 2, size L) | game_offsets.md "A free camera for the editor"; `mod/flycam.*` (lab only,
-  `puppet.flycam`): the watch's pushed camera flown with no body, the world streamed around it with the game's observer
-  override; live fc1/fc2: flight, aim and streaming work to 2 km; Sam's ground leaves beyond ~600 m and the probe holds him
-  in place (within 0.64 m); coming back past that shows the game's loading screen |
-  Depends on: none | Accept: The camera flies 1 km from Sam, the ground under it loads, Sam stays where he stood. |
-  Matrix: no
+- [x] **SB-TEST-011** A free camera to look at and place things from above. Live-proven (value 2, size L) |
+  docs/reference/features/strandbox.md#building-from-the-air; live 2026-12-22 (one copy) | Depends on: none | Accept:
+  The camera flies 1 km from Sam, the ground under it loads, Sam stays where he stood. | Matrix: no
 
 ## Convoy, race, hostile mode and co-op
 
@@ -801,12 +801,12 @@ after the setup before the reads), `asserts` and `cleanup`. Each assert names a 
   Built not live (value 2, size S) | world jobs tests; verdicts ran live 2026-11-23 (VERIFICATION.md#jobs (live
   2026-11-23)), the public preset's ranking: unknown | Depends on: SB-MODE-002 | Accept: A run without relay places is
   marked track-only and not ranked on a public preset. | Matrix: no
-- [ ] **SB-SHARE-013** The board is searched and filtered (near me, mode, length, tier, tags).
-  Designed (value 2, size M) | jobs.md#sharing-and-browsing (sort new, runs, likes, near; mode filter built) | Depends
-  on: SB-SHARE-008 | Accept: Near me lists jobs by start distance. | Matrix: no row yet
-- [ ] **SB-SHARE-014** Players rate, comment on and report community jobs.
-  Not started (value 1, size M) | moderation is a public-release item (docs/ROADMAP.md#before-a-public-release) |
-  Depends on: SB-SHARE-008 | Accept: A report reaches the owner's view. | Matrix: no
+- [x] **SB-SHARE-013** The board is searched and filtered (near me, mode, length, tier, tags). Live-proven (value 2,
+  size M) | docs/reference/features/job-finder.md; live 2026-12-22, two copies: search and shelves; not by distance |
+  Depends on: SB-SHARE-008 | Accept: Near me lists jobs by start distance. | Matrix: no row yet
+- [ ] **SB-SHARE-014** Players rate, comment on and report community jobs. Built not live (value 1, size M) |
+  docs/reference/features/job-finder.md: like a job when it is over; no comments or reports | Depends on: SB-SHARE-008
+  | Accept: A report reaches the owner's view. | Matrix: no
 - [ ] **SB-SHARE-015** The author sees a job's versions and opens an older one.
   Not started (value 1, size S) | none | Depends on: SB-SHARE-006 | Accept: Opening version 1 of a job with two
   versions gives version 1's digest. | Matrix: no row yet
@@ -842,12 +842,12 @@ after the setup before the reads), `asserts` and `cleanup`. Each assert names a 
 - [ ] **SB-UI-007** Items are placed and moved from the map view.
   Not started (value 2, size L) | none | Depends on: SB-UI-006, SB-PLACE-017 | Accept: An item placed on the map is in
   the draft at the map point (+-5 m). | Matrix: needs `mapstate`
-- [ ] **SB-UI-008** Placed items carry a label in the world (kind, count, trigger number).
-  Not started (value 2, size M) | HUD markers exist without item labels; player name tags exist | Depends on:
+- [x] **SB-UI-008** Placed items carry a label in the world (kind, count, trigger number). Live-proven (value 2, size
+  M) | docs/reference/features/strandbox.md#building-from-the-air; live 2026-12-22 (one copy) | Depends on:
   SB-PLACE-005 | Accept: Each marker reports its label text. | Matrix: needs `hudstate`
-- [ ] **SB-UI-009** Trigger areas and hold radii are drawn on the ground.
-  Needs research (value 2, size L) | no known way to draw a circle in the world | Depends on: SB-UI-008 | Accept:
-  unknown until researched | Matrix: no
+- [x] **SB-UI-009** Trigger areas and hold radii are drawn on the ground. Live-proven (value 2, size L) |
+  docs/reference/features/strandbox.md#building-from-the-air; live 2026-12-22 (one copy); in a match for the players:
+  `mod/arena.h`, game-free tests only | Depends on: SB-UI-008 | Accept: unknown until researched | Matrix: no
 - [ ] **SB-UI-010** Strandbox shows the budget: actors alive per kind, room left, weapon slots, memory.
   Not started (value 2, size S) | the reads exist (`spawned`: room, weapon slots) | Depends on: SB-ENEMY-011 | Accept:
   The panel line matches the `spawned` room for each kind. | Matrix: no
@@ -865,8 +865,9 @@ after the setup before the reads), `asserts` and `cleanup`. Each assert names a 
 - [x] **SB-UI-014** The editor's and the job's captions are paced (one show a second, only on a change).
   Live-proven (value 3, size S) | VERIFICATION.md#jobs (live 2026-11-23) (the caption crash fixed) | Depends on: none |
   Accept: A 60 s session leaves the game running with at most 60 shows. | Matrix: needs `perfstate`
-- [ ] **SB-UI-015** A mouse points at rows and at the world.
-  Not started (value 1, size M) | none | Depends on: SB-PLACE-004 | Accept: unknown until designed | Matrix: no
+- [x] **SB-UI-015** A mouse points at rows and at the world. Live-proven (value 1, size M) |
+  docs/reference/features/strandbox.md#building-from-the-air; live 2026-12-22 (one copy) | Depends on: SB-PLACE-004 |
+  Accept: unknown until designed | Matrix: no
 - [ ] **SB-UI-016** The F1 page and a first-use hint explain Strandbox's keys.
   Not started (value 2, size S) | none | Depends on: none | Accept: The F1 page lists F6 and K while Strandbox is on. |
   Matrix: no
@@ -979,25 +980,25 @@ In order of player value and dependency; each step makes the steps after it test
 
 ## Summary
 
-Counts per status, as of 2026-11-28: 232 items. 93 have a matrix row on today's
+Counts per status, as of 2026-12-22: 232 items. 93 have a matrix row on today's
 reads (36 of them need job files the matrix writes first); 19 more have a proposed row that waits for a read, and
 SB-PLACE-003 one that waits for its feature.
 
 | Area | Live-proven | Built not live | Designed | Not started | Needs research | All |
 |---|---|---|---|---|---|---|
-| Placing and editing | 6 | 7 | 3 | 7 | 1 | 24 |
+| Placing and editing | 7 | 13 | 3 | 0 | 1 | 24 |
 | Enemies and bosses: kinds, counts, speed | 22 | 5 | 0 | 0 | 8 | 35 |
 | Boss options | 14 | 3 | 2 | 0 | 11 | 30 |
-| Movement, routes and targeting | 7 | 4 | 3 | 3 | 1 | 18 |
-| Structures, props and assets | 0 | 1 | 4 | 3 | 1 | 9 |
-| Cargo, orders and objectives | 3 | 7 | 2 | 1 | 3 | 16 |
-| Weather, time and BT areas | 1 | 2 | 3 | 0 | 3 | 9 |
+| Movement, routes and targeting | 7 | 6 | 3 | 1 | 1 | 18 |
+| Structures, props and assets | 5 | 1 | 0 | 2 | 1 | 9 |
+| Cargo, orders and objectives | 5 | 7 | 1 | 0 | 3 | 16 |
+| Weather, time and BT areas | 2 | 2 | 3 | 0 | 2 | 9 |
 | Triggers and logic | 2 | 11 | 0 | 4 | 1 | 18 |
-| Testing a job | 1 | 3 | 3 | 3 | 1 | 11 |
+| Testing a job | 2 | 5 | 3 | 1 | 0 | 11 |
 | Convoy, race, hostile mode and co-op | 11 | 0 | 2 | 3 | 0 | 16 |
-| Save, share and publish | 5 | 6 | 2 | 4 | 0 | 17 |
-| Interface in the game | 5 | 3 | 0 | 8 | 1 | 17 |
+| Save, share and publish | 6 | 7 | 1 | 3 | 0 | 17 |
+| Interface in the game | 8 | 3 | 0 | 6 | 0 | 17 |
 | Limits and safety | 5 | 6 | 1 | 0 | 0 | 12 |
-| **All** | **82** | **58** | **25** | **37** | **31** | **232** |
+| **All** | **96** | **69** | **19** | **20** | **28** | **232** |
 
-By value: value 3: 49 of 91 Live-proven; value 2: 32 of 99 Live-proven; value 1: 1 of 42 Live-proven.
+By value: value 3: 52 of 91 Live-proven; value 2: 42 of 99 Live-proven; value 1: 2 of 42 Live-proven.

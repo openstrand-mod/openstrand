@@ -286,7 +286,7 @@ bool flycamAllowed(Runtime& r){return r.inWorldNow()&&!(r.cache.local.flags&(ds:
     void Runtime::flyBack(FlyReturn to){
         flyReturn=to;flyReturnFrom=mod::nowMs();
         if(to==FlyReturn::Play){flyResume=flycamView;
-            const auto& at=editor->draft().start.at;flycamSamT.position={at.x,at.z,at.y};flycamSamAt=flycamSamT.position;}
+            const auto& at=editor->dryStart();flycamSamT.position={at.x,at.z,at.y};flycamSamAt=flycamSamT.position;}
         const auto& p=flycamSamT.position;
         const bool farAway=std::hypot(p[0]-flycamView.at[0],p[1]-flycamView.at[1])>FlyNearMetres;
         flySettleMs=farAway?FlySettleMs:0;
@@ -336,7 +336,7 @@ bool flycamAllowed(Runtime& r){return r.inWorldNow()&&!(r.cache.local.flags&(ds:
         v.seen.words=editor->writing().most==mod::jobs::MessageMax?"message":v.seen.chosen?"name":"name the job";
         if(!flySay.empty()&&mod::nowMs()<flySayUntil){v.say=flySay;v.good=flyGood;v.saidAt=flySaidAt;}
         if(flyWriting){v.asks=flyAsks.what;v.typed=flyTyped;}
-        if(flyReturn!=FlyReturn::No)v.waiting=flyReturn==FlyReturn::Play?"Going to the start of the job":"Back to Sam";
+        if(flyReturn!=FlyReturn::No)v.waiting=flyReturn==FlyReturn::Play?"Going there to play it":"Back to Sam";
         v.cursor=flyCursor;v.cx=flyCx;v.cy=flyCy;return v;
     }
     bool Runtime::flyHurt(uint64_t now){
@@ -418,7 +418,8 @@ bool flycamAllowed(Runtime& r){return r.inWorldNow()&&!(r.cache.local.flags&(ds:
         if(out.write||std::any_of(out.lines.begin(),out.lines.end(),[](auto& l){return l.rfind("put message",0)==0;})){flyWrite(true);return;}
         if(!out.say.empty()){flyGood=false;flySay=out.say;flySaidAt=now;flySayUntil=now+4000;}
         if(out.leave==mod::flyedit::Leave::ToSam)flyBack(FlyReturn::ToSam);
-        if(out.leave==mod::flyedit::Leave::Play){
+        if(out.leave==mod::flyedit::Leave::Play||out.leave==mod::flyedit::Leave::PlayHere){
+            editor->dryFrom(out.leave==mod::flyedit::Leave::PlayHere?std::optional<mod::jobs::Point>(flyAim.at):std::nullopt);
             if(!editor->valid()){flyGood=false;flySay="Not ready to play: "+(editor->errors().empty()?std::string("nothing to do yet"):editor->errors().front());flySaidAt=now;flySayUntil=now+6000;}
             else flyBack(FlyReturn::Play);}
     }

@@ -53,6 +53,8 @@ whether it can be played (top left), what is at hand (the bar at the bottom) and
 | Keep what is chosen as a thing of your own | | K |
 | Undo, redo | L3 | Backspace or Ctrl+Z, Ctrl+Y |
 | Play it, and come back to the same view | Start | Enter |
+| Play it from the point you look at; checkpoints before it count as done | | Ctrl and Enter |
+| While you try it: back to building at once | | F6 |
 | One step back: the choice, the rules, then to Sam | B | Esc (F6: to Sam at once) |
 
 - An empty draft opens the catalogue on **Begin with**: a delivery, a race, a team battle, a capture match, an ambush, a last stand, a heist, a way through BTs or a boss fight, placed whole

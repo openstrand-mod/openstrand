@@ -87,7 +87,10 @@ int main(){
      t.press(&Buttons::act,t.aim(50,0));Buttons hold;hold.act=true;t.step(hold,t.aim(50,0));t.step(hold,t.aim(60,0));CHECK(t.e.draft().checkpoints[0].at.x==60);
      hold.home=true;t.step(hold,t.aim(70,0));CHECK(t.left==flyedit::Leave::ToSam&&t.refused==0);t.step({},t.aim(70,0));CHECK(t.left==flyedit::Leave::No);
      t.press(&Buttons::act,t.aim(200,0));t.press(&Buttons::undo,t.aim(300,0));CHECK(t.e.draft().checkpoints.size()==1&&t.e.draft().checkpoints[0].at.x==60);
-     Buttons play;play.play=true;t.step(play,t.aim(0,0));CHECK(t.left==flyedit::Leave::Play);
+     Buttons play;play.play=true;t.step(play,t.aim(0,0));CHECK(t.left==flyedit::Leave::Play);t.step({},t.aim(0,0));play.add=true;t.step(play,t.aim(0,0));CHECK(t.left==flyedit::Leave::PlayHere);t.step({},t.aim(0,0));t.step(play,sky);CHECK(t.left==flyedit::Leave::No&&!t.said.empty());
+     // From the point aimed at: he starts there, what lies behind him is done, and the draft itself stays as it is.
+     {Bench d;for(auto l:{"put checkpoint 100 10 0","put checkpoint 200 10 0","put checkpoint 300 10 0"})d.e.apply(l,{},1);const auto whole=d.e.document();d.e.dryFrom(jobs::Point{190,10,5});const auto j=jobs::parse(d.e.dryRunDocument());
+      CHECK(j&&j->start.at.x==190&&d.e.dryStart().x==190&&j->stages[0].objectives[0].checkpoints==std::vector<std::string>({"c2","c3"})&&d.e.document()==whole);d.e.dryFrom({});const auto k=jobs::parse(d.e.dryRunDocument());CHECK(k&&k->start.at.x==0&&k->stages[0].objectives[0].checkpoints.size()==3);}
      CHECK(t.hand.text(t.aim(0,200),t.seen(),true).find("A: Place")!=std::string::npos&&t.hand.text(t.aim(0,200),t.seen(),false).find("Click: Place")!=std::string::npos&&t.hand.text(sky,t.seen(),true).find("No ground here")!=std::string::npos);}
     // Y on a thing that can be linked links it instead of copying onto it.
     {flyedit::Hand h({{"area","Area","The job"}});Buttons none,y;y.copy=true;Aim a;a.found=true;a.thing="o1";flyedit::Seen s;s.chosen=1;h.step(none,a,s,0);

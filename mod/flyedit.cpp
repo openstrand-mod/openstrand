@@ -101,7 +101,9 @@ Out Hand::step(const Buttons& given,const Aim& aim,const Seen& seen,uint64_t now
         if(job_){job_=false;return out;}
         if(seen.chosen){out.lines.push_back("sel none");return out;}
         out.lines=stop();out.leave=Leave::ToSam;return out;}
-    if(b.play&&!w.play){out.lines=stop();out.leave=Leave::Play;return out;}
+    if(b.play&&!w.play){
+        if(b.add&&!aim.found){out.say="Point at the ground to play from there.";return out;}
+        out.lines=stop();out.leave=b.add?Leave::PlayHere:Leave::Play;return out;}
     // ---- The one button: place, or pick up and drag ----
     if(b.act&&!w.act){
         if(b.add){if(!aim.thing.empty())out.lines.push_back("seladd "+aim.thing);else out.say="Point at a thing to choose it as well.";}
@@ -168,7 +170,7 @@ Hand::Hints Hand::hints(const Aim& aim,const Seen& seen,bool pad) const {
         key("Y","C",aim.link==Link::On?"comes when someone gets there":aim.link==Link::Off?"no longer comes from there":"copy");
         key("X","Right click","delete");key("","N",seen.words);key("","K","keep as my own");if(seen.chosen>1)key("","J",seen.grouped?"take apart":"join");key("L3","Backspace","undo");key("B","Esc","done");return h;}
     if(job_){key("D-pad","Arrows","change the rules");key("B","Esc","done");return h;}
-    key("Back","Tab","catalogue");key("LB RB","1-9","at hand");key("D-pad up","Up","rules");key("","N",seen.words);key("","V","choose around");key("L3","Backspace","undo");key("Start","Enter","play");key("B","Esc","back to Sam");
+    key("Back","Tab","catalogue");key("LB RB","1-9","at hand");key("D-pad up","Up","rules");key("","N",seen.words);key("","V","choose around");key("L3","Backspace","undo");key("Start","Enter","play");key("","Ctrl Enter","play from here");key("B","Esc","back to Sam");
     return h;
 }
 std::string Hand::text(const Aim& aim,const Seen& seen,bool pad) const {

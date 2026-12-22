@@ -596,7 +596,8 @@ namespace mod_runtime {
             const std::string open=editor->draft().name.empty()&&!kept?"new":"open last";
 #ifndef MOD_FAKE_NETWORK
             // It leaves Sam's body, to build from the air (flyOpen); the pages of the menu are F7's.
-            if(!editorDry){if(!editor->active())strandboxEdit(open,now);flyWanted=editor->active();}
+            if(editorDry){editorDryEnd=now>3000?now-3000:1;note("STRANDBOX the player ended the dry run\n");}   // at once back to building
+            else{if(!editor->active())strandboxEdit(open,now);flyWanted=editor->active();}
 #else
             if(!strandboxToggle())strandboxEdit(open,now);   // the fake world has no camera: the menu
 #endif
@@ -609,7 +610,7 @@ namespace mod_runtime {
         if(editorDry&&now>=editorGoAt+1000)if(const auto* r=jobGlue->runner();r&&r->state()==mod::jobs::State::Ready){
             editorGoAt=now;auto no=jobGlue->go(now,false);note(no.empty()?"STRANDBOX dry run: the countdown\n":("STRANDBOX dry run not started: "+no+"\n").c_str());}
         if(editorDry){const auto* r=jobGlue->runner();const auto st=r?r->state():mod::jobs::State::Idle;
-            if(!r||st==mod::jobs::State::Finished||st==mod::jobs::State::Failed||st==mod::jobs::State::Abandoned){
+            if(!r||editorDryEnd||st==mod::jobs::State::Finished||st==mod::jobs::State::Failed||st==mod::jobs::State::Abandoned){
                 if(!editorDryEnd)editorDryEnd=now;
                 if(now>=editorDryEnd+3000){
                     const std::string line=!r?"stopped":st==mod::jobs::State::Finished?"finished in "+mod::route::clock(r->result()):st==mod::jobs::State::Failed?"failed: "+r->reason():"abandoned";

@@ -26,7 +26,7 @@ struct Buttons {      // held now                                          contr
     bool write=false;           // its name or message, on the keyboard    -            N
     bool undo=false;            // take back                               L3           Backspace, Ctrl+Z
     bool redo=false;            // and forth                               -            Ctrl+Y
-    bool play=false;            // play the job from here                  Start        Enter
+    bool play=false;            // play the job; with `add`: from the point aimed at   Start   Enter, Ctrl+Enter
     bool leave=false;           // one step back: the choice, then to Sam  B            Esc
     bool home=false;            // back to Sam at once                     -            the Strandbox key
     bool add=false;             // held with the first: choose one more, or leave it out   -   Ctrl
@@ -39,7 +39,7 @@ struct Aim { bool found=false;Point at,from;std::string thing;Link link=Link::No
 struct Setting { std::string less,more; };   // the edit lines one step down and up ("" at the end of the range)
 struct Seen { size_t chosen=0;std::string first;std::vector<Setting> settings;std::string words="name";bool grouped=false; };   // what is chosen now, its first thing and its settings; words: what N writes
 struct Item { std::string id,name,shelf,text; };                                   // what `put` takes, its name for the player, its shelf, a line about it
-enum class Leave : uint8_t { No, ToSam, Play };
+enum class Leave : uint8_t { No, ToSam, Play, PlayHere };   // PlayHere: from the point aimed at
 struct Out { std::vector<std::string> lines;Leave leave=Leave::No;std::string say;bool write=false,keep=false; };   // keep: ask for the name of a new thing of his own
 // A key while the catalogue is open.
 enum class Key : uint8_t { Up, Down, Left, Right, ShelfNext, ShelfBefore, Take, Close, Erase };

@@ -312,6 +312,13 @@ std::string Editor::document() const {
 }
 std::string Editor::dryRunDocument() const {
     jobs::Job j=draft_;j.id.clear();j.teamMin=1;j.teamMax=std::max(1u,j.teamMax);j.start.countdown=true;
+    if(dryFrom_&&!j.story){
+        j.start.at=*dryFrom_;j.start.anywhere=false;
+        size_t near=0;double best=1e300;for(size_t i=0;i<j.checkpoints.size();++i)if(const double d=route::ground(j.checkpoints[i].at,*dryFrom_);d<best){best=d;near=i;}
+        // Of an ordered list everything before the nearest one is done; the last always stays, so there is something to reach.
+        if(!j.checkpoints.empty())for(auto& s:j.stages)for(auto& o:s.objectives)if(o.kind==jobs::ObjectiveKind::Reach&&o.order){
+            const auto i=std::find(o.checkpoints.begin(),o.checkpoints.end(),j.checkpoints[near].id);if(i!=o.checkpoints.end())o.checkpoints.erase(o.checkpoints.begin(),i);}
+        if(j.line)for(auto& s:j.stages)s.objectives.erase(std::remove_if(s.objectives.begin(),s.objectives.end(),[&](auto& o){return o.kind==jobs::ObjectiveKind::Follow&&s.objectives.size()>1;}),s.objectives.end());}
     try{return jobs::canonical(identified(j));}catch(const std::exception&){return {};}
 }
 void Editor::fresh(const Here& h){
@@ -1265,7 +1272,7 @@ Result Editor::apply(const std::string& text,const Here& h,uint64_t now){
         if(!valid())return result(refuse("the draft has problems: "+errors_.front()));
         const std::string d=dryRunDocument();if(d.empty())return result(refuse("the draft could not be written"));
         dry_=true;hide();Result r=done("dry run: at the start it begins after a 5 s countdown",Effect::DryRun);r.text=d;return result(r);}
-    if(v=="back"){if(!dry_)return result(refuse("no dry run"));dry_=false;shown_=true;return result(done("dry run stopped",Effect::Back));}
+    if(v=="back"){if(!dry_)return result(refuse("no dry run"));dry_=false;dryFrom_.reset();shown_=true;return result(done("dry run stopped",Effect::Back));}
     if(v=="goto"){Result r=done("to the start",Effect::Goto);return result(r);}
     if(v=="save"||v=="publish"||v=="copy"){
 #ifndef MUTANT_STRANDBOX_SAVE_INVALID
@@ -1306,7 +1313,7 @@ void Editor::published(const std::string& id,unsigned version,uint64_t draft){
 #endif
     draft_.id=id;draft_.version=version;note("published as "+id+" v"+std::to_string(version));
 }
-void Editor::dryRunOver(const std::string& line){dry_=false;if(active_)shown_=true;level_=std::min(level_,1u);note("dry run: "+line);}
+void Editor::dryRunOver(const std::string& line){dryFrom_.reset();dry_=false;if(active_)shown_=true;level_=std::min(level_,1u);note("dry run: "+line);}
 // ---- The telop ----------------------------------------------------------------------------------------------------
 std::string Editor::rowLine(size_t page,size_t r) const {
     if(page>=rows_.size()||r>=rows_[page].size())return {};
