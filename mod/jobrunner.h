@@ -225,6 +225,9 @@ private:
     void fallTick(const jobs::Sample&,uint64_t now);
     void cleanup(const Trap&,const std::string& what);
     unsigned remoteStage() const;
+    // A spawn a convoy member set off while this porter was too far for his copy: made once he comes near, as long as it is not over.
+    struct Later { jobs::Dispatch d;double range=0;unsigned stage=0;uint64_t at=0; };std::vector<Later> later_;static constexpr size_t LaterMax=128;
+    void late(const jobaction::Facts&,uint64_t now,const jobs::Point& here);
     // The stage a trap of `trigger` belongs to: `fired` (the one it fired in), or a later stage whose `defeat` names the
     // trigger. A trap set off by the checkpoint that ends its stage, with "defeat it" the next stage's objective, is that
     // stage's whichever sample fired it: the trigger's (10 Hz, every sample in a hitch) or a later one.

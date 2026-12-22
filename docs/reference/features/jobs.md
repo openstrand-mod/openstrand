@@ -622,7 +622,8 @@ and trigger). `jobrunner.h` (`Glue::handle`) makes this game's part only when it
   without a trap command; it waits until the porter is in play and never ends a fight of the player's own.
 - **Needs:** `host_fights` on the game that sets the trap off, `join_fights` on the others, and a server with
   `--fight-visitors`; without them the catcher fight is only in the game of the member who set it off. The launcher
-  writes neither yet. A member farther than 300 m when the trap fires gets nothing of it, also later.
+  writes neither yet. A member farther than 300 m when the trap fires gets nothing of a boss trap or `mule_trap`, also later; a `spawn`
+  comes in their game once they are near, if it is not over by then (`Glue::late`).
 - **Tests:** `jobs_test.cpp` `convoyTraps` (two glues through a made-up relay: Bob's MULEs at the trap's place, no second
   catcher fight, nothing of a trap 500 m away, both cleanups at the stage's end; mutants `JOB_TRAP_SELF_ONLY`,
   `JOB_TRAP_COPY_ANYWHERE`, `JOB_BOSS_TRAP_TWICE`, `JOB_TRAP_COPY_KEPT`); `test_jobs_world.py` `traps` (three convoy

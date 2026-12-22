@@ -13,6 +13,7 @@ online    the server's part: a hostile match published by s0 and fetched by both
 find      the job finder: s0 finds the match and is taken to its start, s1 is asked by name and joins with one key, both play.
 events    the server invites both to its job by itself (rule job_events), and both come.
 trial     a draft tried with others: s0 builds a match and takes Try it with others; s1 is asked, joins with one key, both play; nothing is published; F6 brings s0 back to building.
+late      a convoy: s1 is 350 m away when s0 sets off a group, and gets its own copy later, once near: one.
 chain     a convoy: a second group waits until the first is beaten (by s0) and somebody was in the area (s1), and comes 10 s later, once in each game.
 publish   a match built from the air and published there, as a player without the debug menu does it.
 starters  the jobs of a new server (STARTERS: their folder): put on the real ground, started, nothing refused.
@@ -58,6 +59,9 @@ JOBS['chain'] = job('Smoke chain', checkpoints=[dict(id='c1', name='End', at=at(
                     objects=[dict(id='o1', asset='mule', count=2, at=at(20, -25), options=dict(aware='calm', formation='line')), dict(id='o2', asset='mule', count=3, at=at(-25, 25), spread=5, options=dict(aware='calm', formation='line', wait=10))],
                     triggers=[dict(id='t1', when=dict(near=200), do=[dict(place=['o1'])]), dict(id='t2', when=dict(enter='z1'), also=[dict(cleared='t1')], do=[dict(place=['o2'])])],
                     stages=[dict(id='s1', objectives=[dict(reach=['c1'], order=True, by='any')])])
+JOBS['late'] = job('Smoke late', checkpoints=[dict(id='c1', name='End', at=at(0, 900), radius=10)],
+                   objects=[dict(id='o1', asset='mule', count=3, at=at(0, 200), spread=5, options=dict(aware='calm', formation='line'))], triggers=[dict(id='t1', when=dict(near=60), do=[dict(place=['o1'])])],
+                   stages=[dict(id='s1', objectives=[dict(reach=['c1'], order=True, by='any')])])
 JOBS['online'] = job('Smoke online match', modes=['hostile', 'race'], pvp=dict(actions=['shove'], friendly_fire=False), areas=JOBS['match']['areas'],
                      stages=[dict(id='s1', objectives=[dict(points=dict(to=50, seconds=600))])])
 
@@ -252,6 +256,16 @@ def trial():
     ds(1, 'cmd', 'puppet.job', 'unload'); ds(0, 'pad', 'key F6 150', 'wait 3000')
 
 
+def late():
+    m = begin('late', 'coop'); made = lambda s: len(re.findall(r'^SPAWNREG group \d+ mule ready in', log(s)[m[s]:], re.M))
+    goto(1, 0, -150); time.sleep(8); goto(0, 0, 185)
+    live.require('there_for_s0', bool(until(lambda: made(0) == 1, 60))); live.require('told_but_far', bool(until(lambda: re.search(r'^JOB trap spawn .*not made here', log(1)[m[1]:], re.M), 20)))
+    time.sleep(20); check('none_while_far', made(1) == 0); goto(1, 4, 180)
+    check('there_once_near', bool(until(lambda: made(1) == 1, 60))); time.sleep(10); check('only_one', made(1) == 1 and made(0) == 1); live.pictures('late')
+    report['late_lines'] = re.findall(r'^JOB trap spawn.*$', log(1)[m[1]:], re.M)
+    for s in (0, 1): ds(s, 'cmd', 'puppet.job', 'abandon')
+
+
 def chain():
     m = begin('chain', 'coop'); calls = lambda s: re.findall(r'^JOB action spawn .*spawn mule (\d) .* tag (\d+)', log(s)[m[s]:], re.M); ready = lambda s: len(re.findall(r'^SPAWNREG group \d+ mule ready in', log(s)[m[s]:], re.M))
     live.require('first_in_both', bool(until(lambda: all(ready(s) == 1 for s in (0, 1)), 60))); time.sleep(4); live.pictures('first')
@@ -355,7 +369,7 @@ try:
     live.setup(configure, (*on('hostile=on', 'online', 'find', 'publish', 'events', 'trial'), *on('open_play=on', 'find', 'publish', 'events', 'trial'), *on('job_events=2', 'events')), before_launch=write_jobs)
     for slot in ALL: ds(slot, 'cmd', 'puppet.ride', 'on')
     time.sleep(3)
-    for part in PARTS: dict(match=match, delivery=delivery, online=online, teams=teams, find=find, starters=starters, events=events, publish=publish, chain=chain, trial=trial)[part]()
+    for part in PARTS: dict(match=match, delivery=delivery, online=online, teams=teams, find=find, starters=starters, events=events, publish=publish, chain=chain, trial=trial, late=late)[part]()
     check('alive', live.alive())
 except (Exception, SystemExit, KeyboardInterrupt):
     live.ok = False

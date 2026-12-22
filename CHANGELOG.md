@@ -24,6 +24,7 @@ In no download yet. Checked with game-free tests; seen live only where an entry 
 - **Strandbox: one thing after another.** Choose enemies, point at others and press **C** (Y): those come once the first are beaten. What is linked with several
   places or groups can wait until all of them have happened, and **Comes after** adds seconds. Seen live.
 - **While you try a job, it tells you what was set off and why,** for example "3 MULE, in 10 s: the others are beaten". Seen live.
+- **In a convoy, who arrives later meets the enemies too.** Who was more than 300 m away when a group was set off never got it. Seen live.
 - **Enemies whose area or checkpoint you delete come by themselves again.** They never came at all.
 - **Strandbox: groups stand as you say:** in a circle, side by side, in rows or scattered, and each one's place is drawn. **Spread** now counts for MULEs,
   Demens, soldiers and guns; it was ignored for them. Seen live.

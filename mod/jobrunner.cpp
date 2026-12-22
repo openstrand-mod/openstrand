@@ -192,12 +192,13 @@ void Glue::handle(jobs::Out& o,const jobaction::Facts& f,uint64_t now,const jobs
         const std::string what=std::string(jobs::actionName(d.action.kind))+(d.remote?" (from the convoy)":"");
         const bool chosen=d.action.kind==jobs::ActionKind::Spawn&&!d.action.options.get("games").empty();
         if(chosen){   // the trap says which games make it (its games option)
-            std::string why;if(!makesHere(d,route::ground(here,d.action.at),why)){log_.push_back("JOB trap "+what+": not made here ("+why+")\n");continue;}}
+            std::string why;const double away=route::ground(here,d.action.at),range=double(d.action.options.number("range",300));
+            if(!makesHere(d,away,why)){if(d.remote&&d.action.options.get("games")=="all"&&later_.size()<LaterMax)later_.push_back({d,range,trapStage(d.trigger,remoteStage()),now});log_.push_back("JOB trap "+what+": not made here ("+why+")\n");continue;}}
         else if(d.remote&&(d.action.kind==jobs::ActionKind::BossTrap||d.action.kind==jobs::ActionKind::MuleTrap||d.action.kind==jobs::ActionKind::Spawn)){
             // A convoy member's trap (ConvoyTrapMetres): this game's part of it, near the trap's place only.
             const double away=route::ground(here,d.action.at);char b[32];std::snprintf(b,sizeof b,"%.0f m",away);
 #ifndef MUTANT_JOB_TRAP_COPY_ANYWHERE
-            if(!(away<=ConvoyTrapMetres)){log_.push_back("JOB trap "+what+": "+b+" from its place, not made here\n");continue;}
+            if(!(away<=ConvoyTrapMetres)){if(d.action.kind==jobs::ActionKind::Spawn&&!jobs::spawnBoss(d.action)&&later_.size()<LaterMax)later_.push_back({d,ConvoyTrapMetres,trapStage(d.trigger,remoteStage()),now});log_.push_back("JOB trap "+what+": "+b+" from its place, not made here\n");continue;}
 #endif
 #ifndef MUTANT_JOB_ARENA_VISIT
             if(d.action.kind==jobs::ActionKind::Spawn&&jobs::spawnBoss(d.action)){   // a boss spawned is the member's own fight
@@ -255,6 +256,19 @@ void Glue::handle(jobs::Out& o,const jobaction::Facts& f,uint64_t now,const jobs
 }
 // The stage a convoy member's trap fired in: the convoy's, which this runner may not have taken yet (its stage moves on
 // the next sample; the member's StageDone came before the trigger).
+void Glue::late(const jobaction::Facts& f,uint64_t now,const jobs::Point& here){
+    if(later_.empty()||!runner_)return;
+    const auto st=runner_->state();if(st!=jobs::State::Running){if(st!=jobs::State::Suspended)later_.clear();return;}
+    for(size_t i=0;i<later_.size();){auto& l=later_[i];
+        if(runner_->trapOver(l.d.trigger)||(l.stage<remoteStage()&&l.d.action.options.get("until.after")!="run")){later_.erase(later_.begin()+long(i));continue;}
+        if(route::ground(here,l.d.action.at)>l.range){++i;continue;}
+        jobs::Out o;auto d=l.d;
+        // What it still has to wait, not all of it again.
+        if(const int wait=d.action.options.number("wait",0)){const int left=wait-int((now-std::min(now,l.at))/1000);auto& set=d.action.options.set;
+            set.erase(std::remove_if(set.begin(),set.end(),[](const auto& x){return x.first=="wait";}),set.end());if(left>0)trapopts::put(d.action.options,"wait",std::to_string(left));}
+        log_.push_back("JOB trap spawn: he is near now, set off "+std::to_string((now-std::min(now,l.at))/1000)+" s ago\n");
+        later_.erase(later_.begin()+long(i));o.actions.push_back(d);handle(o,f,now,here);}
+}
 unsigned Glue::remoteStage() const {return std::max<unsigned>(runner_->stage(),unsigned(runner_->convoy().stagesDone()));}
 unsigned Glue::trapStage(unsigned trigger,unsigned fired) const {
     unsigned stage=fired;
@@ -333,7 +347,7 @@ void Glue::cleanup(const Trap& k,const std::string& why){
 }
 void Glue::cleanupTraps(const std::string& why){
     for(auto& k:traps_)cleanup(k," ("+why+")");
-    traps_.clear();
+    traps_.clear();later_.clear();
 }
 void Glue::postRefused(const Post& p,const std::string& why){
 #ifndef MUTANT_JOB_POST_REFUSED_SILENT
@@ -410,6 +424,7 @@ void Glue::tick(const jobs::Sample& s,const jobaction::Facts& f,uint64_t now){
     last_=s;hostileOk_=f.hostile;hostileLevel_=f.hostileLevel;hostileHitCap_=f.hostileHitCap;hostileBudget_=f.hostileBudget;hostileRoundBlood_=f.hostileRoundBlood;down_=f.down;
     arenaOk_=f.arenaBosses&&f.spawner&&f.cargoCommands&&jobaction::tierOf(jobs::ActionKind::BossTrap)<=f.limit;
     for(auto& o:pending_){handle(o,f,now,s.at);}pending_.clear();
+    late(f,now,s.at);
     fallTick(s,now);
     if(auto line=countdown_.tick(now,runner_->job().name))say(*line);
     if(askedAt_&&now>askedAt_+3000){askedAt_=0;say("No answer: this server cannot start jobs together.",true);}

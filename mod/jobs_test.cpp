@@ -857,6 +857,28 @@ static void caption(){
 // a catcher boss trap and a MULE trap near the start, where Bob waits: her game posts both; his posts its own MULEs at the
 // same place (once) and no second catcher fight, only a cleanup for the copy he shows as a visitor. A MULE trap 500 m
 // from Bob is not made in his game. When the stage ends both clean up their part.
+// A spawn set off while Bob was far: his copy comes once he is near, one time, with what is left of its wait; not when it is over by then.
+static void lateTraps(){
+    using namespace mod::jobaction;using mod::jobrunner::Glue;namespace bc=ds::broadcast;
+    for(const bool over:{false,true}){
+    const std::string text=replaceOnce(replaceOnce(replaceOnce(replaceOnce(example(),"\"must_follow\":true","\"must_follow\":false"),"\"countdown\":false","\"countdown\":true"),"\"format\":1","\"format\":2"),"{\"message\":\"Something is coming.\"}","{\"spawn\":{\"kind\":\"mule\",\"count\":3,\"at\":[150,10,0],\"options\":{\"wait\":120}}}");
+    Facts f;f.limit=Tier::Boss;f.cargoCommands=true;f.inWorld=true;f.spawner=true;Glue a(1),b(2);std::string why;CHECK(a.load(text,"coop",f,&why)&&b.load(text,"coop",f,&why));
+    std::vector<std::string> pb;uint64_t ms=1000;bool cleared=false;
+    auto relay=[&](Glue& from,uint64_t id,Glue& to){for(auto& x:from.signals()){if(x.kind==bc::SignalKind::RaceStart){for(Glue* g:{&from,&to})g->signal({id,"",bc::SignalKind::RaceGo,x.serial,x.target},ms);}else to.signal({id,"",x.kind,x.serial,x.target},ms);}from.sent(from.signals().size());};
+    auto sample=[&](double x){Sample s;s.ms=ms;s.at={x,10,0};s.flagsKnown=true;s.vitals=Vitals::Ok;s.cases=3;return s;};
+    auto tick=[&](double ax,double bx){ms+=100;auto sa=sample(ax);if(cleared)sa.spawns[0].cleared=true;a.tick(sa,f,ms);b.tick(sample(bx),f,ms);a.takePosts();for(auto& p:b.takePosts())pb.push_back(p.text);relay(a,1,b);relay(b,2,a);};
+    auto spawns=[&]{size_t n=0;for(auto& p:pb)n+=p.rfind("spawn mule",0)==0;return n;};
+    for(int i=0;i<30;++i)tick(0,0);
+    CHECK(a.go(ms,true).empty());for(int i=0;i<60;++i)tick(0,0);
+    for(double x=0;x>=-400;x-=0.6)tick(0,x);                       // Bob walks the other way
+    for(double x=0;x<=140;x+=0.6)tick(x,-400);                     // Ann sets it off
+    CHECK(spawns()==0);
+    if(over){a.spawnResult("spawn","");cleared=true;}for(int i=0;i<300;++i)tick(140,-400);
+    for(double x=-400;x<=0;x+=0.6)tick(140,x);
+    CHECK(spawns()==(over?0u:1u));if(!over)for(auto& p:pb)if(p.rfind("spawn mule",0)==0)CHECK(p.find(" wait=")!=std::string::npos&&p.find("wait=120")==std::string::npos);
+    for(int i=0;i<50;++i)tick(140,0);
+    CHECK(spawns()==(over?0u:1u));}
+}
 static void convoyTraps(){
     using namespace mod::jobaction;using mod::jobrunner::Glue;namespace bc=ds::broadcast;
     std::string text=replaceOnce(replaceOnce(example(),"\"countdown\":false","\"countdown\":true"),"{\"message\":\"Something is coming.\"}",
@@ -1509,7 +1531,7 @@ int main(){
     teamMatch();
     pointsMatch();
     ownCargoRuns();
-    format();paste();imported();solo();triggerShapes();arena();team();convoy();replay();actions();traps();objects();spawnTraps();trapOptions();clearedTraps();coopTraps();convoyTraps();arenaTraps();server();liveDigest();caption();liveReplay();freeReplay();storyFormat();storyBoss();storyOrder();board();lastRun();hostileMode();
+    format();paste();imported();solo();triggerShapes();arena();team();convoy();replay();actions();traps();objects();spawnTraps();trapOptions();clearedTraps();coopTraps();convoyTraps();lateTraps();arenaTraps();server();liveDigest();caption();liveReplay();freeReplay();storyFormat();storyBoss();storyOrder();board();lastRun();hostileMode();
     if(failures){std::fprintf(stderr,"%u failures\n",failures);return 1;}
     std::puts("jobs tests passed");return 0;
 }

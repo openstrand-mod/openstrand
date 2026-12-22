@@ -754,8 +754,8 @@ after the setup before the reads), `asserts` and `cleanup`. Each assert names a 
 - [ ] **SB-MODE-014** Each option row says how it behaves in a convoy, a race and hostile mode.
   Not started (value 2, size S) | none | Depends on: SB-UI-004 | Accept: Every option row has a co-op line (checked
   against the option table). | Matrix: no
-- [ ] **SB-MODE-015** A member who joins late or comes near later gets the traps already fired.
-  Not started (value 2, size M) | jobs.md#traps-in-a-convoy ("a member farther than 300 m gets nothing of it, also
+- [x] **SB-MODE-015** A member who joins late or comes near later gets the traps already fired.
+  Live-proven (value 2, size M) | jobs.md#traps-in-a-convoy ("a member farther than 300 m gets nothing of it, also
   later") | Depends on: SB-MODE-010 | Accept: A copy arriving 60 s after the trap fired lists its group. | Matrix: needs
   `copy2`
 - [ ] **SB-MODE-016** A convoy of more than two real games.

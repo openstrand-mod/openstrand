@@ -148,10 +148,10 @@
   }
  ],
  "summary": {
-  "Live-proven": 111,
+  "Live-proven": 112,
   "Built not live": 62,
   "Designed": 16,
-  "Not started": 15,
+  "Not started": 14,
   "Needs research": 28
  },
  "items": [
@@ -5447,7 +5447,7 @@
    "id": "SB-MODE-015",
    "area": "Convoy, race, hostile mode and co-op",
    "behaviour": "A member who joins late or comes near later gets the traps already fired.",
-   "status": "Not started",
+   "status": "Live-proven",
    "evidence": "jobs.md#traps-in-a-convoy (\"a member farther than 300 m gets nothing of it, also later\")",
    "value": 2,
    "size": "M",

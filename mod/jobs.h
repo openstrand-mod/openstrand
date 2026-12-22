@@ -393,6 +393,8 @@ public:
     const std::vector<Breach>& breaches() const {return breaches_;}
     const std::vector<TrackPoint>& track() const {return track_;}
     std::vector<std::string> firedIds() const;
+    // This trigger's spawn trap is over: beaten, or given back or taken away in some game of the convoy.
+    bool trapOver(unsigned t) const {const auto i=trapSync_.find(t);return beaten_.count(t)||(i!=trapSync_.end()&&(i->second.gone||i->second.despawned||i->second.cleared));}
     // The next place to go: the start, the next checkpoint, a deliver's place or the finish; nullopt: none.
     std::optional<std::pair<std::string,Point>> target() const;
     std::string objectiveLine(const Point& here) const; // "Reach Ridge: 312 m ahead"
