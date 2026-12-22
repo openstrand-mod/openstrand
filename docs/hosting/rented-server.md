@@ -43,7 +43,8 @@ Send the group invite to players privately: anyone with it can join. Re-running 
 while preserving the world file, group key and owner key.
 
 Options passed through to `install.sh`: `--port 1024..65535`, `--name TEXT` (world display name, up to 12 letters,
-default `Alpha`), `--ssh-port N`, `--fail2ban yes`.
+default `Alpha`), `--ssh-port N`, `--fail2ban yes`, `--open yes` (a server for everyone: no invite needed, every player finds its jobs in the game,
+may publish, bosses in jobs and shoves in hostile matches; kept until `--open no`).
 
 ## What install.sh configures
 

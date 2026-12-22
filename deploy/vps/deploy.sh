@@ -2,7 +2,7 @@
 # deploy.sh: builds openstrand-server for Linux on this PC, copies it to a rented server over SSH, installs or updates it
 # there (install.sh) and prints the group invite for the testers (README.md in this folder).
 #
-#   deploy/vps/deploy.sh HOST [--ip A.B.C.D] [--port 49100] [--name TEXT] [--ssh-port N] [--fail2ban yes|no]
+#   deploy/vps/deploy.sh HOST [--ip A.B.C.D] [--port 49100] [--name TEXT] [--ssh-port N] [--fail2ban yes|no] [--open yes|no]
 #
 # HOST is what `ssh HOST` reaches (user@address, or a name from ~/.ssh/config); the user is root or may sudo.
 # --ip is the server's public IPv4 address for the invite (default: the address HOST resolves to). The other options
@@ -11,7 +11,7 @@ set -eu
 here=$(cd "$(dirname "$0")" && pwd)
 root=$(cd "$here/../.." && pwd)
 die() { printf '%s\n' "deploy: $*" >&2; exit 1; }
-[ "$#" -ge 1 ] || die "usage: deploy.sh HOST [--ip A.B.C.D] [--port N] [--name TEXT] [--ssh-port N] [--fail2ban yes|no]"
+[ "$#" -ge 1 ] || die "usage: deploy.sh HOST [--ip A.B.C.D] [--port N] [--name TEXT] [--ssh-port N] [--fail2ban yes|no] [--open yes|no]"
 host=$1; shift
 case $host in -*) die "HOST first";; esac
 ip='' install_args=''
@@ -19,7 +19,7 @@ while [ "$#" -gt 0 ]; do
     [ "$#" -ge 2 ] || die "$1 needs a value"
     case $1 in
         --ip) ip=$2;;
-        --port|--name|--ssh-port|--fail2ban)
+        --port|--name|--ssh-port|--fail2ban|--open)
             case $2 in ''|*[!A-Za-z0-9_-]*) die "$1: letters, digits, - and _ only";; esac
             install_args="$install_args $1 $2";;
         *) die "unknown option $1";;

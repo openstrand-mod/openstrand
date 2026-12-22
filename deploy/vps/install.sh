@@ -4,7 +4,7 @@
 # group's key and the owner's key, replaces the binary and the unit, and restarts the service. A server installed under
 # the project's earlier name (coop-world) is taken over: world, keys and settings move to the new places (migrate_earlier).
 #
-#   sh install.sh --binary FILE [--admin FILE] [--port 49100] [--name TEXT] [--ssh-port N] [--fail2ban yes|no]
+#   sh install.sh --binary FILE [--admin FILE] [--port 49100] [--name TEXT] [--ssh-port N] [--fail2ban yes|no] [--open yes|no]
 #   sh install.sh --print-unit [--conf FILE]         the systemd unit for a configuration (no root, nothing changed)
 #   OPENSTRAND_TEST_ROOT=DIR sh install.sh --migrate-only   tests only: the move from the earlier name below DIR
 #
@@ -14,6 +14,8 @@
 #   --port N        the server's TCP and UDP port, 1024..65535 (TCP and UDP; default 49100, the launcher's group port)
 #   --name TEXT     the world's display name (1..12 characters); default "Alpha"
 #   --ssh-port N    the SSH port the firewall keeps open; default: the port sshd says it listens on, else 22
+#   --open          yes: a public server for everyone: joined without an invite (--public-prefix public), its jobs for every player
+#                   (open_play), everyone may publish, bosses in jobs, shoves in hostile matches; kept until --open no
 #   --fail2ban      yes: install fail2ban and ban addresses that keep failing SSH logins; default no
 set -eu
 
@@ -95,6 +97,14 @@ WantedBy=multi-user.target
 EOF
 }
 
+# The unit for the configuration FILE: with COOP_OPEN=yes the server is open to everyone.
+unit_for() {
+    if [ "$(conf_get COOP_OPEN "$1")" = yes ]; then
+        print_unit | sed -e 's/--policy-set identity=keys/& --public-prefix public --policy-set open_play=on --policy-set jobs=everyone --policy-set job_actions=boss --policy-set hostile=on --policy-set hostile_damage=stamina --policy-set test_mode=off/' \
+            -e 's/--max-connections 64 --ip-connections 8/--max-connections 256 --ip-connections 16/'
+    else print_unit; fi
+}
+
 # KEY=VALUE from the configuration file (the last one wins), without running it.
 conf_get() {
     [ -f "$2" ] || return 0
@@ -111,6 +121,7 @@ check_conf() {
     [ "${#owner}" -eq 64 ] || die "COOP_OWNER: 64 lower-case hex digits"
     case $name in ''|*[!A-Za-z0-9_-]*) die "COOP_NAME: 1..12 letters, digits, - and _";; esac
     [ "${#name}" -le 12 ] || die "COOP_NAME: 1..12 letters, digits, - and _"
+    case $(conf_get COOP_OPEN "$1") in ''|yes|no) ;; *) die "COOP_OPEN: yes or no";; esac
 }
 
 # A server installed under the earlier name: stopped, its world (with the group's state) and its settings folder (the
@@ -131,7 +142,7 @@ migrate_earlier() {
     migrated=yes
 }
 
-binary='' admin='' port='' name='' ssh_port='' fail2ban=no mode=install conf=''
+binary='' admin='' port='' name='' ssh_port='' open='' fail2ban=no mode=install conf=''
 while [ $# -gt 0 ]; do
     case $1 in
         --binary) binary=$2; shift 2;;
@@ -140,6 +151,7 @@ while [ $# -gt 0 ]; do
         --name) name=$2; shift 2;;
         --ssh-port) ssh_port=$2; shift 2;;
         --fail2ban) fail2ban=$2; shift 2;;
+        --open) open=$2; shift 2;;
         --print-unit) mode=unit; shift;;
         --conf) conf=$2; shift 2;;
         --migrate-only) mode=migrate; shift;;
@@ -158,7 +170,7 @@ fi
 
 if [ "$mode" = unit ]; then
     [ -f "$conf" ] && check_conf "$conf"
-    print_unit; exit 0
+    unit_for "$conf"; exit 0
 fi
 
 [ "$(id -u)" -eq 0 ] || die "run as root (sudo sh install.sh ...)"
@@ -167,6 +179,7 @@ command -v systemctl >/dev/null 2>&1 || die "systemd is required"
 [ "$(uname -m)" = x86_64 ] || die "the binary is built for x86_64; this machine is $(uname -m)"
 [ -n "$binary" ] && [ -f "$binary" ] || die "--binary FILE: the openstrand-server built by make -C world linux"
 case $fail2ban in yes|no) ;; *) die "--fail2ban yes or no";; esac
+case $open in ''|yes|no) ;; *) die "--open yes or no";; esac
 if [ -z "$ssh_port" ]; then
     ssh_port=$(sshd -T 2>/dev/null | sed -n 's/^port //p' | head -n 1)
     [ -n "$ssh_port" ] || ssh_port=22
@@ -226,6 +239,8 @@ key=$old_key
 while [ -z "$key" ] || [ "$key" = 0 ]; do key=$(od -An -tu4 -N4 /dev/urandom | tr -d ' '); done
 [ -n "$port" ] || port=${old_port:-49100}
 [ -n "$name" ] || name=${old_name:-Alpha}
+[ -n "$open" ] || open=$(conf_get COOP_OPEN "$CONF")
+[ -n "$open" ] || open=no
 tmp=$(mktemp "$ETC/conf.XXXXXX")
 cat >"$tmp" <<EOF
 # openstrand-server on this server (deploy/vps/README.md). Written by install.sh; openstrand-admin changes COOP_KEY.
@@ -235,12 +250,13 @@ COOP_PORT=$port
 COOP_KEY=$key
 COOP_NAME=$name
 COOP_OWNER=$owner
+COOP_OPEN=$open
 EOF
 ( check_conf "$tmp" ) || { rm -f "$tmp"; exit 1; }
 chown root:openstrand "$tmp"; chmod 0640 "$tmp"; mv -f "$tmp" "$CONF"
 
 say "systemd unit"
-print_unit >"$UNIT.new"; mv -f "$UNIT.new" "$UNIT"; chmod 0644 "$UNIT"
+unit_for "$CONF" >"$UNIT.new"; mv -f "$UNIT.new" "$UNIT"; chmod 0644 "$UNIT"
 
 say "journald: at most 200 MB of logs, kept 14 days (the log names players' addresses)"
 install -d -m 0755 /etc/systemd/journald.conf.d

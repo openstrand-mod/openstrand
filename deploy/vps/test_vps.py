@@ -96,6 +96,11 @@ def main():
         unit = subprocess.run(['sh', str(HERE / 'install.sh'), '--print-unit', '--conf', str(conf)], capture_output=True, text=True, check=True).stdout
         check(missing(unit) == [], f'the unit has every hardening line ({missing(unit)})')
         check(missing(unit.replace('ProtectSystem=strict\n', '')) == ['ProtectSystem=strict'], 'a unit without ProtectSystem=strict is caught')
+        # Open to everyone: another door and the rules for it, only when the configuration says so.
+        open_conf = d / 'open.conf'; open_conf.write_text(conf.read_text() + 'COOP_OPEN=yes\n')
+        opened = subprocess.run(['sh', str(HERE / 'install.sh'), '--print-unit', '--conf', str(open_conf)], capture_output=True, text=True, check=True).stdout
+        check('--public-prefix public' in opened and '--policy-set open_play=on' in opened and '--max-connections 256' in opened and missing(opened) == [], 'an open server has its public door and rules')
+        check('public-prefix' not in unit and 'open_play' not in unit, 'without COOP_OPEN=yes it has neither')
         bad = d / 'bad.conf'; bad.write_text(conf.read_text().replace('COOP_NAME=Alpha', 'COOP_NAME=Al pha --trace /x'))
         refused = subprocess.run(['sh', str(HERE / 'install.sh'), '--print-unit', '--conf', str(bad)], capture_output=True, text=True)
         check(refused.returncode != 0 and refused.stdout == '', 'a configuration that would add options is refused')
