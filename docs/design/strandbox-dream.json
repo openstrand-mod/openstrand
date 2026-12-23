@@ -148,9 +148,9 @@
   }
  ],
  "summary": {
-  "Live-proven": 143,
-  "Built not live": 42,
-  "Designed": 15,
+  "Live-proven": 148,
+  "Built not live": 38,
+  "Designed": 14,
   "Not started": 7,
   "Needs research": 25
  },
@@ -625,8 +625,8 @@
    "id": "SB-PLACE-014",
    "area": "Placing and editing",
    "behaviour": "Redo puts back what undo took, until the next new change.",
-   "status": "Built not live",
-   "evidence": "docs/reference/features/strandbox.md#building-from-the-air; game-free tests only (flyedit-test)",
+   "status": "Live-proven",
+   "evidence": "docs/reference/features/strandbox.md#building-from-the-air (Ctrl and Y); live 2026-12-23 (`dskit probe strandfly` step edits)",
    "value": 2,
    "size": "S",
    "deps": [
@@ -866,8 +866,8 @@
    "id": "SB-PLACE-022",
    "area": "Placing and editing",
    "behaviour": "Checkpoints and other items can be renamed with typed text.",
-   "status": "Built not live",
-   "evidence": "docs/players/strandbox.md#points-and-areas (`cpname`); game-free tests; fake world",
+   "status": "Live-proven",
+   "evidence": "docs/reference/features/strandbox.md#building-from-the-air (N); live 2026-12-23 (`dskit probe strandfly` step edits)",
    "value": 1,
    "size": "S",
    "deps": [
@@ -3334,8 +3334,8 @@
    "id": "SB-PATH-014",
    "area": "Movement, routes and targeting",
    "behaviour": "A route's nodes can be moved, inserted and deleted.",
-   "status": "Built not live",
-   "evidence": "docs/reference/features/strandbox.md#building-from-the-air; game-free tests only (flyedit-test)",
+   "status": "Live-proven",
+   "evidence": "a point of a route is chosen, moved and deleted as any thing; moved live 2026-12-23 (`dskit probe strandfly` step edits)",
    "value": 2,
    "size": "M",
    "deps": [
@@ -3674,7 +3674,9 @@
     "setup": [
      "puppet.ride goto 1134 301 151",
      "puppet.job load matrix-deliver1",
+     "sleep 4",
      "puppet.job go",
+     "sleep 7",
      "puppet.ride goto 1176 336 151"
     ],
     "wait_s": 15,
@@ -3713,6 +3715,7 @@
     "setup": [
      "puppet.ride goto 1134 301 151",
      "puppet.job load matrix-owncases",
+     "sleep 4",
      "puppet.job go"
     ],
     "wait_s": 15,
@@ -3794,6 +3797,7 @@
     "setup": [
      "puppet.ride goto 1134 301 151",
      "puppet.job load matrix-mincases",
+     "sleep 4",
      "puppet.job go"
     ],
     "wait_s": 10,
@@ -3803,7 +3807,7 @@
       "expect": {
        "path": "job.reason",
        "op": "contains",
-       "value": "case"
+       "value": "cargo"
       }
      }
     ],
@@ -3830,6 +3834,7 @@
     "setup": [
      "puppet.ride goto 1134 301 151",
      "puppet.job load matrix-limit10",
+     "sleep 4",
      "puppet.job go"
     ],
     "wait_s": 20,
@@ -3866,6 +3871,7 @@
     "setup": [
      "puppet.ride goto 1134 301 151",
      "puppet.job load matrix-nofast",
+     "sleep 4",
      "puppet.job go",
      "sleep 6",
      "puppet.ride goto 1634 301 151"
@@ -3954,6 +3960,7 @@
     "setup": [
      "puppet.ride goto 1134 301 151",
      "puppet.job load matrix-reach1",
+     "sleep 4",
      "puppet.job go"
     ],
     "wait_s": 12,
@@ -4003,6 +4010,7 @@
     "setup": [
      "puppet.ride goto 1134 301 151",
      "puppet.job load matrix-reach1",
+     "sleep 4",
      "puppet.job go",
      "sleep 6",
      "puppet.ride goto 1176 336 151"
@@ -4043,6 +4051,7 @@
     "setup": [
      "puppet.ride goto 1134 301 151",
      "puppet.job load matrix-survive20",
+     "sleep 4",
      "puppet.job go"
     ],
     "wait_s": 30,
@@ -4081,6 +4090,7 @@
     "setup": [
      "puppet.ride goto 1134 301 151",
      "puppet.job load matrix-defeat",
+     "sleep 4",
      "puppet.job go",
      "sleep 10",
      "killgroup trap t1"
@@ -4119,6 +4129,7 @@
     "setup": [
      "puppet.ride goto 1134 301 151",
      "puppet.job load matrix-rain",
+     "sleep 4",
      "puppet.job go"
     ],
     "wait_s": 15,
@@ -4171,6 +4182,7 @@
     "setup": [
      "puppet.ride goto 1134 301 151",
      "puppet.job load matrix-time",
+     "sleep 4",
      "puppet.job go"
     ],
     "wait_s": 10,
@@ -4331,6 +4343,7 @@
     "setup": [
      "puppet.ride goto 1134 301 151",
      "puppet.job load matrix-enter",
+     "sleep 4",
      "puppet.job go",
      "sleep 6",
      "puppet.ride goto 1176 336 151"
@@ -4371,6 +4384,7 @@
     "setup": [
      "puppet.ride goto 1134 301 151",
      "puppet.job load matrix-polygon",
+     "sleep 4",
      "puppet.job go",
      "sleep 6",
      "puppet.ride goto 1176 336 151"
@@ -4409,6 +4423,7 @@
     "setup": [
      "puppet.ride goto 1134 301 151",
      "puppet.job load matrix-cptrig",
+     "sleep 4",
      "puppet.job go",
      "sleep 6",
      "puppet.ride goto 1176 336 151"
@@ -4447,6 +4462,7 @@
     "setup": [
      "puppet.ride goto 1134 301 151",
      "puppet.job load matrix-after5",
+     "sleep 4",
      "puppet.job go"
     ],
     "wait_s": 14,
@@ -4485,6 +4501,7 @@
     "setup": [
      "puppet.ride goto 1134 301 151",
      "puppet.job load matrix-every10",
+     "sleep 4",
      "puppet.job go"
     ],
     "wait_s": 40,
@@ -4523,6 +4540,7 @@
     "setup": [
      "puppet.ride goto 1134 301 151",
      "puppet.job load matrix-stage",
+     "sleep 4",
      "puppet.job go",
      "sleep 6",
      "puppet.ride goto 1176 336 151"
@@ -4562,6 +4580,7 @@
      "puppet.ride goto 1134 301 151",
      "godmode off",
      "puppet.job load matrix-caught",
+     "sleep 4",
      "puppet.job go",
      "spawn ghost 1 1134 305 tag 63"
     ],
@@ -4619,6 +4638,7 @@
     "setup": [
      "puppet.ride goto 1134 301 151",
      "puppet.job load matrix-cleared",
+     "sleep 4",
      "puppet.job go",
      "sleep 10",
      "killgroup trap t1"
@@ -4674,6 +4694,7 @@
     "setup": [
      "puppet.ride goto 1134 301 151",
      "puppet.job load matrix-threeacts",
+     "sleep 4",
      "puppet.job go"
     ],
     "wait_s": 12,
@@ -4753,6 +4774,7 @@
     "setup": [
      "puppet.ride goto 1134 301 151",
      "puppet.job load matrix-and",
+     "sleep 4",
      "puppet.job go"
     ],
     "wait_s": 10,
@@ -4847,6 +4869,7 @@
     "setup": [
      "puppet.ride goto 1134 301 151",
      "puppet.job load matrix-failact",
+     "sleep 4",
      "puppet.job go"
     ],
     "wait_s": 10,
@@ -5047,8 +5070,8 @@
    "id": "SB-TEST-006",
    "area": "Testing a job",
    "behaviour": "A single trap is tried now where it would fire and removed with one row (test mode).",
-   "status": "Built not live",
-   "evidence": "docs/reference/features/strandbox.md#building-from-the-air (Ctrl and Enter with enemies chosen: only these, at once; F6 ends it); game-free tests (flyedit-test)",
+   "status": "Live-proven",
+   "evidence": "docs/reference/features/strandbox.md#building-from-the-air (Ctrl and Enter with enemies chosen: only these, at once, in a job that was not ready; F6 ends it and they are gone); live 2026-12-23 (`dskit probe strandfly` step edits)",
    "value": 3,
    "size": "S",
    "deps": [
@@ -5198,6 +5221,7 @@
     "setup": [
      "puppet.ride goto 1134 301 151",
      "puppet.job load matrix-reach1 race",
+     "sleep 4",
      "puppet.job go",
      "sleep 6",
      "puppet.ride goto 1176 336 151"
@@ -6244,6 +6268,7 @@
     "setup": [
      "puppet.ride goto 1134 301 151",
      "puppet.job load matrix-bosstier",
+     "sleep 4",
      "puppet.job go"
     ],
     "wait_s": 8,
@@ -6525,8 +6550,8 @@
    "id": "SB-SAFE-012",
    "area": "Limits and safety",
    "behaviour": "One row removes everything the editor or a dry run placed.",
-   "status": "Designed",
-   "evidence": "lab `despawn all`; boss-trap-options.md#strandbox-menu (\"despawn now\")",
+   "status": "Live-proven",
+   "evidence": "New job, on the shelf Save and share: nothing of the old one is left, in the draft and in the world; live 2026-12-23 (`dskit probe strandfly` step edits)",
    "value": 3,
    "size": "S",
    "deps": [

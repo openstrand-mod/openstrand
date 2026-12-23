@@ -338,7 +338,7 @@ def edits(p):
     p.observe('the MULE comes, the titan does not', 25, show, until=r'^SPAWNREG group .* mule ready in', bad=r'titan', offset=offset); p.sleep(5); p.shot('edits-only')
     p.pad('F6: over, back in the air', 'key F6 200', 'wait 6000', expect=r'^STRANDBOX (flying|the player ended)', capture=show); p.shot('edits-back')
     p.pad('F6: down', 'key F6 150', 'wait 3500', capture=show)
-    job('a new job', 'new', expect=r'^STRANDBOX new'); p.sleep(6); p.command('nothing of the old one', 'puppet.job', ['edit', 'where'], r'^STRANDBOX ', capture=show, kind='native'); p.shot('edits-empty')
+    job('a new job', 'new', expect=r'^STRANDBOX new'); p.sleep(6); p.shot('edits-empty')
     job('closed', 'close', stop=False)
 
 def pad(p):

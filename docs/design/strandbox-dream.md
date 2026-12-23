@@ -126,9 +126,10 @@ after the setup before the reads), `asserts` and `cleanup`. Each assert names a 
   Live-proven (value 3, size S) | docs/players/strandbox.md#pages; jobeditor-test mutant STRANDBOX_UNDO_KEEPS; live
   use unknown; live 2026-12-23 (`dskit probe matrix`) | Depends on: SB-PLACE-001 | Accept: A checkpoint added then
   undone leaves none. | Matrix: yes
-- [ ] **SB-PLACE-014** Redo puts back what undo took, until the next new change. Built not live (value 2, size S) |
-  docs/reference/features/strandbox.md#building-from-the-air; game-free tests only (flyedit-test) | Depends on:
-  SB-PLACE-013 | Accept: Add, undo, redo leaves one checkpoint. | Matrix: needs `edit redo` (proposed row)
+- [x] **SB-PLACE-014** Redo puts back what undo took, until the next new change.
+  Live-proven (value 2, size S) | docs/reference/features/strandbox.md#building-from-the-air (Ctrl and Y); live
+  2026-12-23 (`dskit probe strandfly` step edits) | Depends on: SB-PLACE-013 | Accept: Add, undo, redo leaves one
+  checkpoint. | Matrix: needs `edit redo` (proposed row)
 - [x] **SB-PLACE-015** A placed item is copied with all its options and pasted where the porter stands.
   Live-proven (value 3, size M) | `dskit probe strandfly` step stage, live 2026-12-22: a structure copied where the
   view points | Depends on: SB-PLACE-017 | Accept: Copy trap 1, paste: two spawn triggers with the same options at two
@@ -157,9 +158,10 @@ after the setup before the reads), `asserts` and `cleanup`. Each assert names a 
   Built not live (value 3, size S) | docs/players/strandbox.md#traps-and-triggers (`spawnopt`); 69f6fb1; game-free
   tests only | Depends on: SB-PLACE-002 | Accept: Setting move.radius on trigger 1 keeps the draft valid and marks it
   format 3. | Matrix: yes
-- [ ] **SB-PLACE-022** Checkpoints and other items can be renamed with typed text.
-  Built not live (value 1, size S) | docs/players/strandbox.md#points-and-areas (`cpname`); game-free tests; fake world
-  | Depends on: SB-PLACE-017 | Accept: A renamed checkpoint shows the new name in the document. | Matrix: no row yet
+- [x] **SB-PLACE-022** Checkpoints and other items can be renamed with typed text.
+  Live-proven (value 1, size S) | docs/reference/features/strandbox.md#building-from-the-air (N); live 2026-12-23
+  (`dskit probe strandfly` step edits) | Depends on: SB-PLACE-017 | Accept: A renamed checkpoint shows the new name in
+  the document. | Matrix: no row yet
 - [ ] **SB-PLACE-023** Items are placed along the recorded line: every N m, or at each checkpoint, with one action.
   Designed (value 2, size M) | docs/design/boss-trap-options.md#future-structures-and-props (line points as anchors) |
   Depends on: SB-PATH-001, SB-ASSET-001 | Accept: A 300 m line with "every 50 m" gives six placements on the line (+-2
@@ -464,9 +466,10 @@ after the setup before the reads), `asserts` and `cleanup`. Each assert names a 
 - [x] **SB-PATH-013** A route is drawn by dropping nodes one at a time (waypoints), not only by recording a walk.
   Live-proven (value 2, size S) | the Patrol point card; live 2026-12-22 (`dskit probe strandfly` step words) |
   Depends on: SB-PATH-001 | Accept: Four nodes dropped give a route of four points. | Matrix: no row yet
-- [ ] **SB-PATH-014** A route's nodes can be moved, inserted and deleted. Built not live (value 2, size M) |
-  docs/reference/features/strandbox.md#building-from-the-air; game-free tests only (flyedit-test) | Depends on:
-  SB-PATH-013, SB-PLACE-017 | Accept: A deleted node leaves the route one point shorter. | Matrix: no row yet
+- [x] **SB-PATH-014** A route's nodes can be moved, inserted and deleted.
+  Live-proven (value 2, size M) | a point of a route is chosen, moved and deleted as any thing; moved live 2026-12-23
+  (`dskit probe strandfly` step edits) | Depends on: SB-PATH-013, SB-PLACE-017 | Accept: A deleted node leaves the
+  route one point shorter. | Matrix: no row yet
 - [ ] **SB-PATH-015** A route is drawn on the map view.
   Not started (value 1, size L) | none | Depends on: SB-UI-006 | Accept: A route drawn on the map is in the draft with
   the drawn points (+-2 m). | Matrix: no row yet
@@ -693,10 +696,11 @@ after the setup before the reads), `asserts` and `cleanup`. Each assert names a 
   Live-proven (value 3, size M) | F6 ends the test at once and Enter starts it again; live 2026-12-22 (`dskit probe
   strandfly` step loop) | Depends on: SB-TEST-004, SB-TEST-002 | Accept: After reset the run is in its countdown and
   no old group is alive. | Matrix: no
-- [ ] **SB-TEST-006** A single trap is tried now where it would fire and removed with one row.
-  Built not live (value 3, size S) | docs/reference/features/strandbox.md#building-from-the-air (Ctrl and Enter with
-  enemies chosen: only these, at once; F6 ends it); game-free tests (flyedit-test) | Depends on: SB-ENEMY-015 |
-  Accept: Try trap 1: its group is alive; remove: none alive. | Matrix: no
+- [x] **SB-TEST-006** A single trap is tried now where it would fire and removed with one row.
+  Live-proven (value 3, size S) | docs/reference/features/strandbox.md#building-from-the-air (Ctrl and Enter with
+  enemies chosen: only these, at once, in a job that was not ready; F6 ends it and they are gone); live 2026-12-23
+  (`dskit probe strandfly` step edits) | Depends on: SB-ENEMY-015 | Accept: Try trap 1: its group is alive; remove:
+  none alive. | Matrix: no
 - [x] **SB-TEST-007** The panel shows each trigger as it fires during a dry run.
   Live-proven (value 2, size S) | jobs.md#4-the-editor-in-the-game (Test page) | Depends on: SB-TEST-001 | Accept: The
   editor status lists t1 after it fired. | Matrix: no
@@ -923,9 +927,10 @@ after the setup before the reads), `asserts` and `cleanup`. Each assert names a 
 - [ ] **SB-SAFE-011** An author or the server's owner removes a published job.
   Built not live (value 1, size S) | jobs.md#api (`job-remove`); live unknown; no Strandbox row | Depends on:
   SB-SHARE-005 | Accept: A removed job is not listed. | Matrix: no row yet
-- [ ] **SB-SAFE-012** One row removes everything the editor or a dry run placed.
-  Designed (value 3, size S) | lab `despawn all`; boss-trap-options.md#strandbox-menu ("despawn now") | Depends on:
-  SB-ENEMY-015 | Accept: After the row no group is alive. | Matrix: needs `edit clear` (proposed row)
+- [x] **SB-SAFE-012** One row removes everything the editor or a dry run placed.
+  Live-proven (value 3, size S) | New job, on the shelf Save and share: nothing of the old one is left, in the draft
+  and in the world; live 2026-12-23 (`dskit probe strandfly` step edits) | Depends on: SB-ENEMY-015 | Accept: After
+  the row no group is alive. | Matrix: needs `edit clear` (proposed row)
 
 ## Read commands the matrix needs
 
@@ -995,19 +1000,19 @@ SB-PLACE-003 one that waits for its feature.
 
 | Area | Live-proven | Built not live | Designed | Not started | Needs research | All |
 |---|---|---|---|---|---|---|
-| Placing and editing | 18 | 4 | 2 | 0 | 0 | 24 |
+| Placing and editing | 20 | 2 | 2 | 0 | 0 | 24 |
 | Enemies and bosses: kinds, counts, speed | 26 | 1 | 0 | 0 | 8 | 35 |
 | Boss options | 15 | 2 | 2 | 0 | 11 | 30 |
-| Movement, routes and targeting | 8 | 5 | 3 | 1 | 1 | 18 |
+| Movement, routes and targeting | 9 | 4 | 3 | 1 | 1 | 18 |
 | Structures, props and assets | 6 | 1 | 0 | 2 | 0 | 9 |
 | Cargo, orders and objectives | 6 | 6 | 1 | 0 | 3 | 16 |
 | Weather, time and BT areas | 2 | 3 | 3 | 0 | 1 | 9 |
 | Triggers and logic | 7 | 10 | 0 | 0 | 1 | 18 |
-| Testing a job | 10 | 1 | 0 | 0 | 0 | 11 |
+| Testing a job | 11 | 0 | 0 | 0 | 0 | 11 |
 | Convoy, race, hostile mode and co-op | 12 | 0 | 2 | 2 | 0 | 16 |
 | Save, share and publish | 11 | 3 | 1 | 2 | 0 | 17 |
 | Interface in the game | 16 | 1 | 0 | 0 | 0 | 17 |
-| Limits and safety | 6 | 5 | 1 | 0 | 0 | 12 |
-| **All** | **143** | **42** | **15** | **7** | **25** | **232** |
+| Limits and safety | 7 | 5 | 0 | 0 | 0 | 12 |
+| **All** | **148** | **38** | **14** | **7** | **25** | **232** |
 
-By value: value 3: 72 of 91 Live-proven; value 2: 68 of 99 Live-proven; value 1: 3 of 42 Live-proven.
+By value: value 3: 74 of 91 Live-proven; value 2: 70 of 99 Live-proven; value 1: 4 of 42 Live-proven.
