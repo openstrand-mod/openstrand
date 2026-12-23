@@ -13,6 +13,7 @@ Stages:
  share     the default keys (`group_gazer_health` on, `group_gazer_authority` off). s0 hurts its nearest bodied gazer G that both games list;
            within SHARE_S (6) G's permille in s1 has dropped by what it dropped in s0 (within 5 % of full); for HOLD_S (15) more neither
            game's value for G rises; s0's `worldbts` counters say it said, s1's say it heard and wrote.
+ share (second half): both hurt it by 20 % in the same moment: what each took is gone in both games, once, and it stays there.
  control   s1 is restarted (both, the way setup started them: one after the other, until each shows the other) with `group_gazer_health` false in s1 (s0 keeps it on); then the same area setup as `setup` (porters, rain, wait for the BT area) and a fresh hurt: s1's value for the hurt
            gazer stays where it was within 2 % for CONTROL_S (10), s0's dropped, and s1's counters say the option is off.
  authority both are restarted with `group_enemy_authority` and `group_gazer_authority` true (and the health key on): the hurt gazer's
@@ -170,6 +171,24 @@ try:
         report[stage + '_measured'] = {k: v for k, v in out.items() if k != 'h'}
         return out
 
+    def both_at_once(first):
+        """Both players hurt that gazer in the same moment: what each took is gone in both games, once."""
+        key = first and first['named']
+        full = first['lives'][0] / first['before'][0] * 1000 if key and first['lives'] else None
+        start = rules.permille_of(read(0), key) if key else None
+        marks = [len(log(s)) for s in (0, 1)]
+        for s in (0, 1):
+            ds(s, 'cmd', 'puppet.cargo', 'gazerhp', 'hurt', '20')
+        said = [rules.hurt(until(lambda: (lambda t: t if rules.HURT.search(t) else '')(log(s)[marks[s]:]), 8, .3) or '') for s in (0, 1)]
+        report['both_hurt'] = said
+        if not full or not start or not all(said) or any(x[0] != key for x in said):
+            report['both_skipped'] = 'the two porters do not stand nearest to the same gazer'; return
+        want = start - sum((x[1] - x[2]) for x in said) / full * 1000
+        series = watch(key, 12)
+        report['both_measured'] = dict(start=start, want=round(want), series=series)
+        check('both_blows_count_in_both', all(series[s] and abs(series[s][-1] - want) <= 12 for s in (0, 1)))
+        check('both_stay_there', all(max(series[s][-4:]) - min(series[s][-4:]) <= 4 for s in (0, 1)))
+
     if 'share' in STAGES:
         with live.stage('share'):
             m = share('share')
@@ -187,6 +206,8 @@ try:
             check('share_said_by_s0', bool(c[0] and c[0]['said'] > 0))
             check('share_events_reached_s1', bool(c[1] and c[1].get('seen_gazer', 0) > 0))   # the transport: bosslife events with the gazer bit read from the server
             check('share_heard_and_written_by_s1', bool(c[1] and c[1]['heard'] > 0 and c[1]['written'] > 0))
+
+            both_at_once(m.get('h'))
 
     if 'control' in STAGES:
         with live.stage('control'):
