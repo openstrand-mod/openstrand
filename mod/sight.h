@@ -1,0 +1,29 @@
+#pragma once
+// Whether a hill, a rock or a house stands between the camera and a place the overlay draws. The overlay is drawn over the finished
+// picture (overlay.h), so a ring in the next valley shone through the mountain as if it lay on this side of it. The game's own ray
+// (groundz.h RayCast) says what is in the way. Such a place is drawn faint and not left out: he has to find it, and to build there.
+// Some rays a tick, the places looked at longest ago first; each place fades over in a few looks.
+#include "groundz.h"
+#include "overlay.h"
+#include <array>
+#include <cstdint>
+#include <map>
+namespace mod::sight {
+using Vec3=overlay::Vec3;
+constexpr float Through=.24f;                                    // how much of it shows through what is in front
+constexpr double FromM=3.5,ShortM=2.0,FarM=450,LiftM=.6;         // a hit nearer the camera is Sam or a leaf beside it, one so near the place its own ground; further than FarM no ground is loaded to hit
+constexpr unsigned Budget=40;constexpr uint64_t AgainMs=200,ForgetMs=3000;
+class Board {
+public:
+    float of(const Vec3& place,uint64_t now);                    // 1 in the open, down to Through behind something; not looked at yet: 1
+    // Whether anything is in the way, for the places asked for lately: the rays cast now.
+    unsigned look(const Vec3& eye,const groundz::RayCast&,uint64_t now,unsigned budget=Budget);
+    void paint(overlay::Scene&,uint64_t now);                    // every ring's edge and every line's points
+    size_t size() const {return seen_.size();}
+    size_t hidden() const;
+private:
+    struct Entry { Vec3 at{};float shown=1,goal=1;uint64_t asked=0,cast=0; };
+    std::map<std::array<int,3>,Entry> seen_;
+};
+bool blocked(const Vec3& eye,const Vec3& place,const groundz::RayCast&);
+}

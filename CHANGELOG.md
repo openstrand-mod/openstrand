@@ -25,7 +25,7 @@ verification status is in [STATUS.md](STATUS.md).
 - **Send trouble to the others.** In a race or a match, enemies and bosses can come to every runner but the one who set them off (**Who meets them**: **Only the others**). Get to a checkpoint first, and the MULEs wait for the rest. Seen live.
 - **Enemies that find you.** While you build from the air, **It comes** in an enemy's settings also takes a time after the start, the moment BTs catch someone, or someone going down; **Where it comes** puts it around whoever brings it, or
   30 to 200 m ahead on their way, wherever that is. An ambush after five minutes, or a catcher that rises where the BTs had you. Seen live.
-- **Rings go behind you.** The rings, walls of light, lines and best-run lights of a job were drawn over Sam. They now stop at his outline, his cargo's and other people's, while you build and while you play.
+- **Rings go behind you.** The rings, walls of light, lines and best-run lights of a job were drawn over Sam. They now stop at his outline, his cargo's and other people's, while you build and while you play. Behind a hill, a rock or a house they are faint.
 - **They come for you.** MULEs, Homo Demens and soldiers in your jobs can be set to come for whoever plays, on foot, from wherever they are (**What it does**: **Comes for you**). Seen live.
 - **Welcome.** A small card says what there is to do and ticks it off, on your first visits only: on a server that is open to everyone who is here, say something, play a job, build one (seen live); in a group that plays the
   story the co-op keys, who carries what, say something, point somewhere out (not seen live).

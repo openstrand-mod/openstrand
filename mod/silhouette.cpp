@@ -36,9 +36,10 @@ Part box(const puppet::Transform& at,const Vec3& half,float round){
     Part p;p.round=round;for(int i=0;i<8;++i)p.at.push_back(world(at,{i&1?half[0]:-half[0],i&2?half[1]:-half[1],i&4?half[2]:-half[2]}));
     return p;
 }
+Vec3 caseHalf(uint8_t v){return {.191,v==3?.198:v<2?.066:.132,v==0?.137:.274};}
 std::vector<Part> load(const puppet::Transform& pack,const std::vector<carryplace::Placed>& cases){
     std::vector<Part> out{box(pack,{.2,.1,.3},.05f)};
-    for(auto& c:cases)out.push_back(box(carryplace::compose(pack,c.rel),{.17,.12,.08},.04f));
+    for(auto& c:cases)out.push_back(box(carryplace::compose(pack,c.rel),caseHalf(c.volume),.01f));
     return out;
 }
 }

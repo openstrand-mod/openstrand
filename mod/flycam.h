@@ -71,7 +71,7 @@ Aim aim(const Cast&,const View&,double range);
 //   status                 log one status line now
 // Every line ends with the run's stamp.
 struct Command {
-    enum class Kind:uint8_t {None,On,Off,Goto,Move,Look,Observer,Aim,Status};
+    enum class Kind:uint8_t {None,On,Off,Goto,Move,Look,Observer,Aim,Status,Outline};
     Kind kind=Kind::None;
     Vec3 v{};double yaw=0,pitch=0;bool hasLook=false,flag=false;double range=300;
 };

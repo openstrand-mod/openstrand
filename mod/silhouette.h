@@ -24,6 +24,9 @@ std::vector<Part> person(const Joints&,const std::vector<Vec3>& at);     // at: 
 std::vector<Part> standing(const Vec3& feet);                             // somebody whose joints are not known
 Part box(const puppet::Transform& at,const Vec3& half,float round);
 // The backpack and what is on it: `pack` the backpack entity's pose, `cases` where they sit against it (carry_place.h).
+// A case is 0.38 m across, 0.55 m (S: half that) along the back and 0.13 to 0.40 m thick by its volume (game_offsets.md, "ordinary case
+// dimension constants"), about its middle; one whose volume is not known is taken for a large one.
+Vec3 caseHalf(uint8_t volume);
 std::vector<Part> load(const puppet::Transform& pack,const std::vector<carryplace::Placed>& cases);
 constexpr double SeeM=60;constexpr size_t Most=10;                        // people further from the camera are too small to matter; the nearest so many
 }

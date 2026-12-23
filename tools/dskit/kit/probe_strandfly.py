@@ -517,16 +517,17 @@ def cover(p):
     show = r'^(STRANDBOX|JOB|FLYCAM) '; x, _, y = (float(v) for v in (OUTDOORS[0], 0, OUTDOORS[1]))
     job = lambda what, *line, **k: p.command(what, 'puppet.job', ['edit', *line], k.pop('expect', r'^STRANDBOX '), capture=show, kind='native', **k)
     fly = lambda what, *line, **k: p.command(what, 'puppet.flycam', list(line), r'^FLYCAM ', capture=show, kind='native', stop=False, **k)
-    shapes = lambda text: 'ok' if re.search(r' solid [1-9]\d* bodies, [1-9]\d+ parts, 0 without joints', text or '') else 'unexpected: no shape of him'
+    shapes = lambda text: 'ok' if re.search(r' solid (?:\(.*\) )?[1-9]\d* bodies, [1-9]\d+ parts, 0 without joints', text or '') else 'unexpected: no shape of him'
     p.ride('goto', *OUTDOORS); job('a new draft', 'new', expect=r'^STRANDBOX new')
     job('a checkpoint far off', 'put', 'checkpoint', str(x), '149', str(y - 300), expect=r'placed checkpoint'); job('a zone round him', 'put', 'capture', str(x), '149', str(y), expect=r'placed capture'); job('6 m', 'set', 'radius', '6'); job('nothing chosen', 'sel', 'none')
     p.pad('F6: up', 'key F6 250', 'wait 2500', expect=r'^STRANDBOX flying', capture=show, stop=True)
     text = fly('where he is', 'status')[1]; sam = re.search(r' sam (\S+) (\S+) (\S+)', text or ''); sx, sy, sz = (float(v) for v in sam.groups()) if sam else (x, y, 149.)
-    for name, at in (('behind', (0, -4.5, 1.9, 0, -8)), ('side', (-5, 0, 1.6, -90, -6)), ('near', (0.6, -2.4, 1.6, 0, -4)), ('above', (0, -4, 7, 0, -58))):
+    for name, at in (('behind', (0, -4.5, 2.6, 0, 14)), ('side', (-4.5, 0, 2.2, 90, 10)), ('front', (0, 4, 1.8, 180, 6)), ('above', (0, -4, 6, 0, 52))):
         fly(f'the view: {name}', 'goto', f'{sx + at[0]:.2f}', f'{sy + at[1]:.2f}', f'{sz + at[2]:.2f}', str(at[3]), str(at[4])); p.sleep(1.5); p.shot(f'cover-{name}')
+        fly('the shapes, drawn', 'outline', 'on'); p.sleep(.7); p.shot(f'cover-{name}-outline'); fly('and gone', 'outline', 'off')
     fly('his shape is known', 'status', judge=shapes)
     p.pad('F6: back to him', 'key F6 250', 'wait 4000', expect=r'^STRANDBOX ', capture=show)
-    job('played', 'dry', expect=r'^JOB state held -> running', secs=30); p.sleep(3); p.shot('cover-play'); fly('his shape while he plays', 'status', judge=shapes)
+    job('played', 'dry', expect=r'^JOB state held -> running', secs=30); p.sleep(3); p.shot('cover-play'); fly('the shapes, drawn', 'outline', 'on'); p.sleep(.7); p.shot('cover-play-outline'); fly('and gone', 'outline', 'off'); fly('his shape while he plays', 'status', judge=shapes)
     job('stopped', 'back'); job('closed', 'close')
 
 def walkup(p):

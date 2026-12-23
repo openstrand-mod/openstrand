@@ -68,6 +68,11 @@ bool Cover::touches(double x0,double y0,double x1,double y1) const {
     if(flat_.empty()||x1<x0_||x0>x1_||y1<y0_||y0>y1_)return false;
     return std::any_of(flat_.begin(),flat_.end(),[&](const Flat& p){return !(x1<p.x0||x0>p.x1||y1<p.y0||y0>p.y1);});
 }
+std::vector<std::vector<Cover::At>> Cover::outlines() const {
+    std::vector<std::vector<At>> out;
+    for(auto& p:flat_){std::vector<At> o;for(int i=0;i<32;++i){const double a=i*.19634954,x=std::cos(a),y=std::sin(a);const At* most=&p.hull[0];for(auto& v:p.hull)if(v[0]*x+v[1]*y>(*most)[0]*x+(*most)[1]*y)most=&v;o.push_back({(*most)[0]+x*p.round,(*most)[1]+y*p.round});}out.push_back(std::move(o));}
+    return out;
+}
 std::pair<double,double> Cover::along(const At& a,const At& b) const {
     double from=1,to=0;
     for(auto& p:flat_){double lo=0,hi=1;const double low[2]={p.x0,p.y0},high[2]={p.x1,p.y1};

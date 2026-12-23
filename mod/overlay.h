@@ -17,8 +17,9 @@
 #include <vector>
 namespace mod::overlay {
 using Vec3=std::array<double,3>;
-struct Ring { Vec3 at{};float radius=1;uint32_t color=0xffffffff;float width=2;std::vector<Vec3> rim;float wall=0;bool strong=false; };   // rim: its edge on the ground; wall: a glow so many metres high
-struct Line { std::vector<Vec3> points;uint32_t color=0xffffffff;float width=2;bool closed=false,flows=false,arrow=false; };   // flows: dashes that run along it
+// open: how much of each place of its rim (of a ring without one: of the whole) or of its points shows past the hills (sight.h); none: all of it.
+struct Ring { Vec3 at{};float radius=1;uint32_t color=0xffffffff;float width=2;std::vector<Vec3> rim;float wall=0;bool strong=false;std::vector<float> open={}; };   // rim: its edge on the ground; wall: a glow so many metres high
+struct Line { std::vector<Vec3> points;uint32_t color=0xffffffff;float width=2;bool closed=false,flows=false,arrow=false;std::vector<float> open={}; };   // flows: dashes that run along it
 struct Label { Vec3 at{};std::string text,sub;uint32_t color=0xffffffff;uint16_t icon=0;int weight=1; };                      // weight: 0 quiet, 1, 2 chosen or pointed at
 // A place seen from above, north up, instead of the card's big picture: 0..1 across and down a box PlanWide times as wide as high; r in the
 // box's widths. way: walked in this order.
@@ -70,7 +71,7 @@ struct Scene {
 // Something solid between the camera and what is drawn: the hull of its points, `round` metres thicker all round (two points: a
 // limb, eight: a box). What lies behind it is not drawn over it (Cover). silhouette.h makes a person of them.
 struct Part { std::vector<Vec3> at;float round=0; };
-struct Camera { Vec3 at{};std::array<float,9> rotation{1,0,0,0,1,0,0,0,1};float fov=70;std::vector<Part> solid={}; };   // rows right, forward, up; the field of view across, degrees; solid: read in the same moment
+struct Camera { Vec3 at{};std::array<float,9> rotation{1,0,0,0,1,0,0,0,1};float fov=70;std::vector<Part> solid={};bool outline=false; };   // rows right, forward, up; the field of view across, degrees; solid: read in the same moment; outline: they are drawn too (the lab)
 void publish(std::shared_ptr<const Scene>);     // nullptr: nothing is drawn. Said in the player's language (common/tongue.h)
 void speak(Scene&);                             // every line of it in that language; names, songs and what players wrote stay
 unsigned scriptsOf(const Scene&);               // the scripts its words need beyond Latin (tongue.h)
@@ -91,6 +92,7 @@ public:
     Cover(const Camera&,double w,double h);
     float clear(double x,double y,double metres) const;                  // how much shows of a place there, so many metres deep: 0 hidden, 1 clear, between them at an edge
     bool touches(double x0,double y0,double x1,double y1) const;            // whether any part is near this box
+    std::vector<std::vector<At>> outlines() const;                       // for the lab
     std::pair<double,double> along(const At& a,const At& b) const;       // the stretch of a line (0..1) that comes near one; empty: first >= second
 private:
     struct Flat { std::vector<At> hull;double round=0,metres=0,soft=1,x0=0,y0=0,x1=0,y1=0; };

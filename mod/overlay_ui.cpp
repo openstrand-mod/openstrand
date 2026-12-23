@@ -107,15 +107,16 @@ struct World {
             return;}
         d->PrimReserve(6,4);const auto n=ImDrawIdx(d->_VtxCurrentIdx);for(int i:{0,1,2,0,2,3})d->PrimWriteIdx(ImDrawIdx(n+i));for(int i=0;i<4;++i)d->PrimWriteVtx(q[i],uv,i<2?col:(col&0xffffff));}
     void ring(const Ring& r) const {
-        std::vector<Vec3> flat;const auto* l=&r.rim;
+        std::vector<Vec3> flat;const auto* l=&r.rim;const size_t known=r.rim.size();size_t fine=1;
         if(!l->empty()){   // round between the places looked at, and the ground's height eased from one to the next
-            const size_t n=l->size(),m=std::max<size_t>(1,std::min<size_t>(4,192/n));if(m>1){for(size_t i=0;i<n;++i)for(size_t j=0;j<m;++j){const double u=double(j)/double(m),e=u*u*(3-2*u),a=(double(i)+u)*6.283185307179586/double(n);flat.push_back({r.at[0]+r.radius*std::sin(a),r.at[1]+r.radius*std::cos(a),(*l)[i][2]+((*l)[(i+1)%n][2]-(*l)[i][2])*e});}l=&flat;}}
+            const size_t n=l->size(),m=std::max<size_t>(1,std::min<size_t>(4,192/n));fine=m;if(m>1){for(size_t i=0;i<n;++i)for(size_t j=0;j<m;++j){const double u=double(j)/double(m),e=u*u*(3-2*u),a=(double(i)+u)*6.283185307179586/double(n);flat.push_back({r.at[0]+r.radius*std::sin(a),r.at[1]+r.radius*std::cos(a),(*l)[i][2]+((*l)[(i+1)%n][2]-(*l)[i][2])*e});}l=&flat;}}
         if(l->empty()){const int n=r.radius<8?32:r.radius<60?64:96;for(int i=0;i<n;++i){const double a=i*6.283185307179586/n;flat.push_back({r.at[0]+r.radius*std::sin(a),r.at[1]+r.radius*std::cos(a),r.at[2]+.1});}l=&flat;}
         const float near=far(std::sqrt(std::pow(r.at[0]-c.at[0],2)+std::pow(r.at[1]-c.at[1],2)+std::pow(r.at[2]-c.at[2],2)));const float pulse=r.strong?.82f+.18f*float(std::sin(p.t*4)):1;
         const size_t n=l->size();
-        for(size_t i=0;i<n;++i){const auto &a=(*l)[i],&b=(*l)[(i+1)%n];if(r.wall>0)wall(a,b,r.wall*(r.strong?1.25f:1),fade((r.color&0xffffff)|0x70000000,near*pulse*float(r.color>>24)/255));}
-        for(size_t i=0;i<n;++i){const auto &a=(*l)[i],&b=(*l)[(i+1)%n];line(a,b,fade(r.color,.20f*near),r.width*3.4f);}
-        for(size_t i=0;i<n;++i){const auto &a=(*l)[i],&b=(*l)[(i+1)%n];line(a,b,fade(r.color,near*pulse),r.width);}}
+        auto open=[&](size_t i){if(r.open.empty())return 1.f;if(r.open.size()!=known||!known)return r.open[0];const float u=float(i%fine)+.5f;const size_t k=i/fine%known;return r.open[k]+(r.open[(k+1)%known]-r.open[k])*u/float(fine);};
+        for(size_t i=0;i<n;++i){const auto &a=(*l)[i],&b=(*l)[(i+1)%n];if(r.wall>0)wall(a,b,r.wall*(r.strong?1.25f:1),fade((r.color&0xffffff)|0x70000000,near*pulse*open(i)*float(r.color>>24)/255));}
+        for(size_t i=0;i<n;++i){const auto &a=(*l)[i],&b=(*l)[(i+1)%n];line(a,b,fade(r.color,.20f*near*open(i)),r.width*3.4f);}
+        for(size_t i=0;i<n;++i){const auto &a=(*l)[i],&b=(*l)[(i+1)%n];line(a,b,fade(r.color,near*pulse*open(i)),r.width);}}
     // Where he is now, a column of light; his way fades out behind him.
     void racer(const Racer& r,std::vector<Label>& names) const {
         if(r.path.size()<2||p.t<r.path.front().first||p.t>r.path.back().first+.5)return;
@@ -134,14 +135,15 @@ struct World {
     void path(const Line& l) const {
         std::vector<Vec3> q=l.points;if(l.closed&&q.size()>2)q.push_back(q.front());
         if(q.size()<2)return;
+        auto tint=[&](size_t i){return l.open.size()==l.points.size()?fade(l.color,(l.open[i-1]+l.open[i%l.open.size()])/2):ImU32(l.color);};   // of the piece that ends at this point
         auto length=[](const Vec3& a,const Vec3& b){return std::sqrt(std::pow(a[0]-b[0],2)+std::pow(a[1]-b[1],2)+std::pow(a[2]-b[2],2));};
-        if(!l.flows)for(size_t i=1;i<q.size();++i){line(q[i-1],q[i],fade(l.color,.2f),l.width*3);line(q[i-1],q[i],l.color,l.width);}
+        if(!l.flows)for(size_t i=1;i<q.size();++i){line(q[i-1],q[i],fade(tint(i),.2f),l.width*3);line(q[i-1],q[i],tint(i),l.width);}
         else{double all=0;for(size_t i=1;i<q.size();++i)all+=length(q[i-1],q[i]);
             const double dash=std::max(1.6,all/90),step=dash*1.8;double at=std::fmod(p.t*dash*1.6,step)-step;   // it runs the way the line goes
-            for(size_t i=1;i<q.size();++i){line(q[i-1],q[i],fade(l.color,.22f),l.width);
+            for(size_t i=1;i<q.size();++i){line(q[i-1],q[i],fade(tint(i),.22f),l.width);
                 const double len=length(q[i-1],q[i]);if(len<.01)continue;
                 auto part=[&](double u){Vec3 v;for(size_t n=0;n<3;++n)v[n]=q[i-1][n]+(q[i][n]-q[i-1][n])*std::clamp(u/len,0.,1.);return v;};
-                double u=at;for(;u<len;u+=step)if(u+dash>0)line(part(u),part(u+dash),l.color,l.width);
+                double u=at;for(;u<len;u+=step)if(u+dash>0)line(part(u),part(u+dash),tint(i),l.width);
                 at=u-len;if(at>0)at-=step;}}
         if(l.arrow){const auto &b=q.back(),&a=q[q.size()-2];const double x=b[0]-a[0],y=b[1]-a[1],n=std::hypot(x,y);if(n<.1)return;const double ux=x/n,uy=y/n,s=std::clamp(n*.25,.8,3.);
             line(b,{b[0]-ux*s-uy*s*.55,b[1]-uy*s+ux*s*.55,b[2]},l.color,l.width);line(b,{b[0]-ux*s+uy*s*.55,b[1]-uy*s-ux*s*.55,b[2]},l.color,l.width);}}
@@ -420,6 +422,7 @@ Fonts fonts(const std::string& folder){
 void draw(const Scene& s,const Camera& c,float w,float h,const Fonts& f,double seconds){
     static double last=0;const float dt=float(std::clamp(seconds-last,0.,.1));last=seconds;
     Pen p{ImGui::GetBackgroundDrawList(),f,scale(h),w,h,seconds,dt};World world{p,c};
+    if(c.outline)for(auto& o:world.cover.outlines())for(size_t i=0;i<o.size();++i){const auto &a=o[i],&b=o[(i+1)%o.size()];p.d->AddLine({float(a[0]),float(a[1])},{float(b[0]),float(b[1])},0xffff40ff,1);}
     if(s.greeting.on){greeting(p,s.greeting);return;}
     if(!s.catalogue.open)song(p,s.song);
     if(s.play&&!s.catalogue.open){for(auto& l:s.lines)world.path(l);for(auto& r:s.rings)world.ring(r);auto names=s.labels;for(auto& r:s.racers)world.racer(r,names);world.labels(names);}   // the places of the job he plays (arena.h)

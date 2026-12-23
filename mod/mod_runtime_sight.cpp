@@ -9,6 +9,8 @@
 #include "silhouette.h"
 #include <algorithm>
 #include <cmath>
+#include <iomanip>
+#include <sstream>
 namespace mod_runtime {
 #ifndef _WIN32
 #pragma GCC visibility push(hidden)
@@ -67,9 +69,18 @@ std::vector<mod::overlay::Part> Runtime::solids(){
     s.parts=unsigned(out.size());s.us=mod::nowUs()-began;
     return out;
 }
+void Runtime::sightLook(mod::overlay::Scene& scene,const std::array<double,3>& eye,uint64_t now){
+    const auto ray=rays();if(!ray)return;
+    if(!sightBoard)sightBoard=std::make_shared<mod::sight::Board>();
+    sightBoard->paint(scene,now);const auto began=mod::nowUs();if(const unsigned n=sightBoard->look(eye,ray,now))sightUs=(mod::nowUs()-began)*1000/n;   // ns a ray
+}
+void Runtime::solidsTell(){   // the lab: where his cases sit against the backpack
+    if(!solidsState)return;
+    for(auto& c:solidsState->own){std::ostringstream o;o<<std::fixed<<std::setprecision(3)<<"FLYCAM case "<<c.item<<" volume "<<int(c.volume)<<" slot "<<int(c.slot)<<" at";for(double x:c.rel.position)o<<" "<<x;o<<" rows";for(float x:c.rel.rotation)o<<" "<<x;note((o.str()+"\n").c_str());}
+}
 std::string Runtime::solidsText() const {
     if(!solidsState)return "nobody";
-    return std::to_string(solidsState->bodies.size())+" bodies, "+std::to_string(solidsState->parts)+" parts, "+std::to_string(solidsState->unread)+" without joints, "+std::to_string(solidsState->us)+" us";
+    return (sightBoard?"("+std::to_string(sightBoard->hidden())+" of "+std::to_string(sightBoard->size())+" places behind something, "+std::to_string(sightUs)+" ns a look) ":std::string())+std::to_string(solidsState->bodies.size())+" bodies, "+std::to_string(solidsState->parts)+" parts, "+std::to_string(solidsState->unread)+" without joints, "+std::to_string(solidsState->us)+" us";
 }
 #ifndef _WIN32
 #pragma GCC visibility pop
