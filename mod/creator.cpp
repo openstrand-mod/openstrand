@@ -71,7 +71,7 @@ const Look Looks[]={
     {"lava",Lava,"Black, sharp and hard to walk on."},{"rock",Rock,"From a stone to a boulder like a house."},
     {"ground",Earth,"Mounds, craters and beaches."},{"tree",Tree,"Alive, dead and burnt."},
     {"plants",Grass,"Grass, moss, ivy and ferns."},{"tar",Drop,"Black puddles and shapes in the tar."},
-    {"strands",Strands,"What hangs from the sky on the other side."},{"bones",Bone,"Of whales, and of others."},
+    {"strands",Strands,"What hangs from the sky on the other side."},{"bones",Bone,"Of whales and people, and soldiers who fell in the war."},
     {"water",Waves,"Streams, falls and icebergs. No depth to it."}};
 const char* const SceneryShelves[]={"Ruins","Buildings","Camps","Things","Nature"};
 bool sceneryShelf(const std::string& s){for(auto* n:SceneryShelves)if(s==n)return true;return false;}
