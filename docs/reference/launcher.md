@@ -192,7 +192,8 @@ Shown on **Play** only for the host who holds the server's `--owner` key for the
 Every call to `/coop/owner/...` is signed with that key on the server's clock, even on a Friends server. Displays
 server name (`--name`), ID, preset, player count, **Players** (short key or `no key` without revealing Steam IDs,
 linked builders as `Name · Home`, counts and likes, **Make member** / **Not a member** / **Accept all** / **Reject
-all** / **Remove all** with `stay` vs `go` explanation and non-ban notice), **Waiting / held** queue (**Accept
+all** / **Remove all** with `stay` vs `go` explanation and non-ban notice, **Ban, or lift it**), **Reports** (`owner/reports`; **Ban**, **Hide this job** (`job-remove`), **Dealt
+with**; empty with a note on a server from before v0.7.0), **Waiting / held** queue (**Accept
 selected** / **Reject selected**, skipping items awaiting builder confirmation), and **Rules** (live per-key edits and
 preset reset; applies to subsequent uploads).
 
@@ -217,7 +218,7 @@ Headless test flags (all imply `--dev-direct` or go with it; exit `0` on success
 
 - Draws at most 15 nearby other players per game; server holds at most 1,024 players (`world/README.md`).
 - Launcher does not show a live group roster, has no Leave button (close the game), does not check the host's firewall
-  for `openstrand-server.exe`, does not auto-refresh **Server owner**, and exposes kick/ban only via the server API or SSH
+  for `openstrand-server.exe`, does not auto-refresh **Server owner**, and kicks a player (without a ban) only via the server API or SSH
   ([rented-server.md](../hosting/rented-server.md)).
 
 ## Option text and Group settings

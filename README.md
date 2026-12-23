@@ -189,6 +189,7 @@ Hold **F1** in the game for the keys enabled in your session.
 |---|---|
 | P | Server page: the server, who is online and near, its rules |
 | Y | Text chat, where the server allows it |
+| X (hold) | Quick chat: eight ready lines, which everyone reads in the language of their own game |
 | B / L | Ping where you stand (hold B: where you look) / like the nearest player |
 | J | Ride along on another player's vehicle or carrier |
 | H | Hand the cargo you hold to the player next to you; take an offer |

@@ -111,6 +111,21 @@ under **Live tests wanted** the steps and the expected result.
 
 Only the live tests are for testers. The Test result form asks for the task id: copy it from the list. A feature that is not in the list can still be tested; give its name from [STATUS.md](../../STATUS.md).
 
+### Wanted now: meet somebody on the main server
+
+New in v0.7.0 and seen with two copies of the game on one PC only. Two of you, or more, each in your own home:
+
+1. All choose **Play online**. Say when: the server is often empty.
+2. When the second one arrives, does the first game say so? Press **F11**, **Who is here**: is everyone there, with the right distance?
+3. Choose somebody and press **Enter**. Do you stand on the ground beside them? Then **F11** and **Go back**.
+4. Hold **X** and say something. Does everyone read it, in the language of their own game?
+5. Play one of the matches together. With three or more, does everybody see the same score?
+
+### Wanted now: read what it says in your language
+
+Do you speak German, French, Spanish, Portuguese, Russian, Japanese, Korean or Chinese? Nobody who does has read these lines yet. Write down what sounds wrong or does not fit on its button, with a picture if you can, or
+[correct it yourself](../contributing/translating.md#correct-a-line).
+
 ### Wanted now: two friends on the game's own online service
 
 New in v0.6.1 and tried with one account only. It needs two players on Steam who each have an ordinary story far enough to build things (Episode 2 or later). What it is: [Staying on the game's own online
@@ -147,8 +162,11 @@ player.
 | Key | Action |
 |---|---|
 | Hold F1 | The co-op keys that work in your session |
+| F11 | On a server open to everyone: what there is to play and who is here; **Del** there silences or reports somebody |
+| F6 | On such a server and in **Play solo**: build a job from the air |
 | P | The server, who is online, who is near, the server's rules |
 | Y | Text chat, where the rules allow it: type, Enter sends to everyone on the server, Esc cancels |
+| Hold X | Eight ready lines to say, also where there is no text chat; move the mouse or press 1 to 8, let go to send |
 | F2 | Mark a problem in the logs |
 | Hold F4 | The group panel of a shared story order: every case and who has it, the players, the rules and open questions |
 | F5 | The mod status screen: what OpenStrand does in your game and what is not working. F5 turns the page, Esc closes it. A screenshot of it helps a report |

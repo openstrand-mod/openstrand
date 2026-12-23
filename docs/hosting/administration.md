@@ -39,6 +39,7 @@ these actions on a running server under every policy:
 - Grant or revoke `member` status (`POST .../coop/owner/member`).
 - Change the preset or individual policy settings live (`POST .../coop/owner/policy`).
 - Kick or ban/unban a player (`POST .../coop/owner/kick`, `POST .../coop/owner/ban`).
+- Read what players reported and close it (`GET`/`POST .../coop/owner/reports`), and take a job off the list for good (`POST .../coop/job-remove`).
 - Remove all objects and data of a player (`POST .../coop/owner/remove-player`).
 - Mint a browser token for the live web dashboard (`POST .../coop/dashboard-token`) or read dashboard JSON directly
   (`GET .../coop/dashboard`).

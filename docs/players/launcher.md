@@ -177,7 +177,9 @@ server's owner key):
 
 - **Players:** view players, short keys and counts; choose **Make member**, **Not a member**, **Accept all of player**,
   **Reject all of player** or **Remove all of player...** (removes that player's structures and remnants without
-  banning their account).
+  banning their account). **Ban, or lift it...** keeps a player out until you choose it again.
+- **Reports:** what players told you with **Del** in **F11**: about whom or which job, how many say so, and the last lines of a player whose words were reported. **Ban this player...**, **Hide this job...** (off your
+  server's list for good) or **Dealt with**.
 - **Waiting for you, or held by the rules:** select rows and choose **Accept selected** or **Reject selected** (rows
   still waiting for their builder's answer are skipped).
 - **Rules:** select a rule, enter a new value and choose **Set selected rule**, or pick a preset and choose **Use this
