@@ -151,6 +151,26 @@ void job(const Pen& p,const Scene& s){
 void keys(const Pen& p,const Scene& s,float y,float mid){
     const float k=p.k;float all=0;for(auto& b:s.keys)all+=std::max(26*k,p.wide(p.f.bold,15,b.first)+14*k)+p.wide(p.f.text,16,b.second)+30*k;
     float x=mid-(all-22*k)/2;for(auto& b:s.keys){x+=p.cap(b.first,x,y)+8*k;p.text(p.f.text,16,x,y+2*k,rgb(0xDCE8EF),b.second,0,0,true);x+=p.wide(p.f.text,16,b.second)+22*k;}}
+// Every key, on one card in the middle.
+void sheets(const Pen& p,const Scene& s){
+    static std::vector<Sheet> last;const float in=p.ease("sheets",s.sheets.empty()?0.f:1.f,18,0);if(!s.sheets.empty())last=s.sheets;if(in<.01f||last.empty())return;
+    const float k=p.k,row=33*k,head=46*k,gap=20*k,cap=132*k;float col=0;for(auto& g:last)for(auto& r:g.rows)col=std::max(col,cap+p.wide(p.f.text,17,r.second)+14*k);
+    // Two columns as even as the groups allow, in their order.
+    auto tall=[&](size_t a,size_t b){float h=0;for(size_t i=a;i<b;++i)h+=head+float(last[i].rows.size())*row+(i+1<b?gap:0);return h;};
+    size_t cut=1;for(size_t i=1;i<last.size();++i)if(std::max(tall(0,i),tall(i,last.size()))<std::max(tall(0,cut),tall(cut,last.size())))cut=i;
+    const float H=std::max(tall(0,cut),tall(cut,last.size()))+100*k,W=2*col+110*k,x=(p.w-W)/2,y=std::max(20*k,(p.h-H)/2)+(1-in)*14*k;
+    p.d->AddRectFilled({0,0},{p.w,p.h},rgb(0x04070A,.55f*in));p.glass(x,y,W,H,20*k,in);
+    for(int c=0;c<2;++c){float cx=x+32*k+float(c)*(col+46*k),cy=y+26*k;
+        for(size_t i=c?cut:0;i<(c?last.size():cut);++i){p.text(p.f.bold,20,cx,cy,fade(Accent,in),last[i].title);cy+=head;
+            for(auto& r:last[i].rows){p.cap(r.first,cx,cy-4*k,in);p.text(p.f.text,17,cx+cap,cy-2*k,fade(rgb(0xDCE8EF),in),r.second);cy+=row;}cy+=gap;}}
+    p.d->AddLine({x+W/2,y+30*k},{x+W/2,y+H-62*k},fade(Hair,in),1);
+    const std::string end="closes this";const float w=p.wide(p.f.bold,15,"H")+14*k+8*k+p.wide(p.f.text,16,end),ex=p.w/2-w/2,ey=y+H-42*k;const float c=p.cap("H",ex,ey,in);p.text(p.f.text,16,ex+c+8*k,ey+2.5f*k,fade(Soft,in),end);}
+// What the others say and do while he builds, under the job: the newest below, each gone after a while.
+void news(const Pen& p,const Scene& s){
+    const float k=p.k;float y=190*k;
+    for(auto& n:s.news){const float age=float(p.t-n.at),left=float(NewsSeconds)-age;if(age<0||left<=0)continue;const float in=std::min(1.f,age*6),out=std::min(1.f,left*2),a=in*out;
+        const auto m=p.measure(p.f.text,17,n.text,380);const float W=m.x+38*k,H=m.y+16*k,x=40*k-(1-in)*16*k;
+        p.box(x,y,W,H,fade(rgb(0x0D131A,.78f),a),10*k);p.box(x,y+7*k,3.5f*k,H-14*k,fade(n.color|0xff000000,a),1.7f*k);p.text(p.f.text,17,x+18*k,y+7.5f*k,fade(Text,a),n.text,0,380);y+=(H+7*k)*out;}}
 void bar(const Pen& p,const Scene& s){
     if(s.bar.empty())return;
     const float k=p.k,side=66*k,gap=8*k,pad=12*k;const float W=side*float(s.bar.size())+gap*float(s.bar.size()-1)+pad*2,H=side+pad*2,x=(p.w-W)/2,y=p.h-68*k-H;
@@ -351,7 +371,8 @@ void draw(const Scene& s,const Camera& c,float w,float h,const Fonts& f,double s
     if(s.barOn&&s.asks.empty()){reticle(p,s);bar(p,s);}
     panel(p,s.catalogue.open?Panel{}:s.panel);catalogue(p,s);
     if(s.asks.empty())keys(p,s,h-44*p.k,w/2);
-    writing(p,s);toast(p,s);
+    if(!s.catalogue.open)news(p,s);
+    sheets(p,s);writing(p,s);toast(p,s);
 }
 }
 }

@@ -139,6 +139,10 @@ uint64_t textOf(const discovery::Sampler& s,uint64_t root){
     (void)n;(void)data;
 #endif
     return root;}
+uint64_t gameRoot(const discovery::Sampler& s,uint64_t H){
+    const auto own=ptrAt(s,H+CanvasRoot);if(own&&rootListed(s,H,0,*own))return *own;
+    const auto n=rd<int32_t>(s,H+CanvasRoots);const auto data=ptrAt(s,H+CanvasRoots+8);
+    return n&&*n>0&&data?ptrAt(s,*data).value_or(0):0;}
 bool rootListed(const discovery::Sampler& s,uint64_t H,int layer,uint64_t el){
     if(layer<0||layer>=Layers||!el)return false;
     const uint64_t a=H+CanvasRoots+LayerStride*uint64_t(layer);const auto n=rd<int32_t>(s,a);const auto data=ptrAt(s,a+8);

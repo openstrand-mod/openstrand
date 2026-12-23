@@ -818,7 +818,10 @@ namespace mod_runtime {
 #else
         if(!config.testMode.on)return;   // the mutant: strand lines only in test mode
 #endif
-        if(!notices){notices=std::make_unique<mod::notice::Notifier>(*noticeApi,[this](const std::string& row){note(row.c_str());});}
+        if(!notices){mod::notice::Api told=*noticeApi;   // where the player looks now: the game's info log, or the overlay while it covers the HUD
+            told.show=[this,show=noticeApi->show](const std::u16string& t,uint8_t icon){return hudCoverWanted.load()?hudTold(t,0):show(t,icon);};
+            if(noticeApi->showColoured)told.showColoured=[this,show=noticeApi->showColoured](const mod::colours::Text& t,uint8_t icon){return hudCoverWanted.load()?hudTold(t.text,t.rgb):show(t,icon);};
+            notices=std::make_unique<mod::notice::Notifier>(told,[this](const std::string& row){note(row.c_str());});}
         {for(auto& line:routeLines)notices->route(line,now);routeLines.clear();}   // the route challenge's lines (tickRoute)
         {for(auto& line:jobLines)notices->route(line,now);jobLines.clear();}   // the job's lines (tickJobs)
         {for(auto& line:replayLines)notices->route(line,now);replayLines.clear();}   // boss replays together (replayStep), finished lines

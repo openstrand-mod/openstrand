@@ -71,6 +71,10 @@ void Runtime::storyTap(uint64_t logic){
 #ifndef MOD_FAKE_NETWORK
     uint64_t H=0;if(!sampler||!sampler->read(logic+mod::uinative::LogicCanvas,&H,8)||!H)return;
     storyLogic.store(logic);storyCanvas.store(H);++storyTaps;
+    {const bool want=hudCoverWanted.load();if(want||hudCover.covered()){const uint64_t root=mod::uinative::gameRoot(*sampler,H);uint8_t shown=0;
+        if(root&&!sampler->read(root+mod::uinative::ElVisible,&shown,1))shown=0;
+        auto n=storyNative;hudCover.step(H,root,shown!=0,want,[n](uint64_t el,bool on){n->showElement(el,on,0.f);});}
+     hudCovered.store(hudCover.covered());}
     if(storyStrip)storyStrip->apply(H);
     if(storyBoard)storyBoard->apply(H);
     if(storyHand)storyHand->apply(H);
@@ -80,7 +84,20 @@ void Runtime::storyTap(uint64_t logic){
     (void)logic;
 #endif
 }
+// The game's own HUD is out of the way while he builds and while he is flown along a job, as long as the overlay draws and nothing that is
+// shown in the HUD is asked for (text chat, the status screen, the keys on F1).
+void Runtime::tickHudCover(uint64_t now){
+    const bool want=config.overlay&&storyPanelUp&&(flyEditing||tourAt)&&mod::overlay::drawing()&&!chatTyping.load()&&!statusOpen&&!modKey(mod::help::Key)&&!helpHeld;
+    if(want!=hudCoverWanted.exchange(want))note((std::string("HUD ")+(want?"out of the way":"back")+"\n").c_str());
+    if(!want)hudNews.clear();
+    const double t=mod::overlay::clock();hudNews.erase(std::remove_if(hudNews.begin(),hudNews.end(),[t](auto& n){return t>n.at+mod::overlay::NewsSeconds;}),hudNews.end());(void)now;}
+// A notice while the HUD is out of the way: drawn by the overlay while he builds; on a flight along a job it waits (the notifier asks again).
+bool Runtime::hudTold(const std::u16string& text,uint32_t rgb){
+    if(!flyEditing)return false;
+    if(hudNews.size()>=mod::overlay::NewsMost)hudNews.erase(hudNews.begin());
+    hudNews.push_back({mod::hudcover::plain(text),rgb?0xff000000u|(rgb&0xff)<<16|(rgb&0xff00)|((rgb>>16)&0xff):0xffffe08bu,mod::overlay::clock()});return true;}
 void Runtime::tickStoryPanel(uint64_t now){
+    tickHudCover(now);
     if(!config.storyPanel&&!config.statusScreen)return;
     if(!storyPanelTried){
         storyPanelTried=true;

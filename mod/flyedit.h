@@ -36,6 +36,7 @@ struct Buttons {      // held now                                          contr
     bool after=false,before=false;   // the next thing, the one before: chosen and looked at   -   PgDn PgUp
     bool keep=false;            // what is chosen, kept as a thing of the player's own     -   K
     bool share=false;           // the shelf that saves, publishes and opens jobs   (Back, LB LB)   P
+    bool help=false;            // every key on one card, and away again    -   H
 };
 enum class Link : uint8_t { No, On, Off };   // what the copy button does on the thing pointed at: nothing of this, the enemy comes when someone gets to the place, no more
 struct Aim { bool found=false;Point at,from;std::string thing;Link link=Link::No;bool beaten=false; };   // thing: the id of what is pointed at, "" none
@@ -95,15 +96,18 @@ public:
     // ---- The settings beside what is chosen, or (nothing chosen) the job's ------------------------------------------------
     size_t row() const {return row_;}
     bool jobOpen() const {return job_;}
-    // What the main button does now, and the buttons that do something.
+    // What the main button does now, and the few buttons that matter now; all of them are on the card (sheets) the last one opens.
     struct Hints { std::string action;bool able=false;std::vector<std::pair<std::string,std::string>> keys; };
     Hints hints(const Aim&,const Seen&,bool pad) const;
+    struct Sheet { std::string title;std::vector<std::pair<std::string,std::string>> rows; };
+    static std::vector<Sheet> sheets();        // every key of the keyboard and mouse
+    bool help() const {return help_;}
     // The same as two or three lines, for the game's own caption where the overlay cannot draw.
     std::string text(const Aim&,const Seen&,bool pad) const;
 private:
     std::vector<Item> items_;std::vector<std::string> bar_,shelves_;size_t slot_=0;std::string before_;std::map<std::string,size_t> look_;
     bool open_=false;size_t shelf_=0,card_=0;std::string search_,taken_,doomed_;   // doomed_: the card whose delete button was pressed once
-    size_t row_=0;bool job_=false;std::string rowOf_;
+    size_t row_=0;bool job_=false,help_=false;std::string rowOf_;
     Buttons was_;
     Buttons held_=all();        // held since before: nothing until let go (the key that starts the flight also ends it)
     static Buttons all();

@@ -151,6 +151,11 @@ int main(){
       Bench n;n.e.apply("put mule 100 10 0",{},1);n.e.dryChosen({0,10,0});CHECK(n.e.apply("dry",{},1).ok);}   // a draft that is not ready to play
      {Bench d;for(auto l:{"put mule 100 10 0","sel none"})d.e.apply(l,{},1);d.e.apply("sel "+d.e.draft().objects[0].id,{},1);Buttons go;go.play=go.add=true;auto s=d.seen();s.enemies=1;const auto o=d.hand.step(go,d.aim(0,0),s,1);CHECK(o.leave==flyedit::Leave::PlayChosen);
       CHECK(d.hand.text(d.aim(0,0),s,false).find("try only this")!=std::string::npos);}
+     // Every key is on the card H opens; Esc closes that first, and the few that are always seen name it.
+     {Bench d;Buttons h;h.help=true;d.step(h,d.aim(0,0));CHECK(d.hand.help());d.step({},d.aim(0,0));Buttons e;e.leave=true;d.step(e,d.aim(0,0));CHECK(!d.hand.help()&&d.left==flyedit::Leave::No);d.step({},d.aim(0,0));d.step(e,d.aim(0,0));CHECK(d.left==flyedit::Leave::ToSam);
+      const auto few=d.hand.hints(d.aim(0,0),d.seen(),false).keys;bool all=false;for(auto& k:few)all|=k.first=="H";CHECK(all&&few.size()<=8);
+      size_t rows=0;for(auto& s:flyedit::Hand::sheets())rows+=s.rows.size();CHECK(flyedit::Hand::sheets().size()==4&&rows>=20);
+      creator::Painter p{[](double,double,double z){return z;}};creator::View v;v.editor=&d.e;v.hand=&d.hand;CHECK(p.paint(v).sheets.empty());d.step({},d.aim(0,0));d.step(h,d.aim(0,0));CHECK(p.paint(v).sheets.size()==4);v.pad=true;CHECK(p.paint(v).sheets.empty());}
      CHECK(t.hand.text(t.aim(0,200),t.seen(),true).find("A: Place")!=std::string::npos&&t.hand.text(t.aim(0,200),t.seen(),false).find("Click: Place")!=std::string::npos&&t.hand.text(sky,t.seen(),true).find("No ground here")!=std::string::npos);}
     // M looks from above; PgDn and PgUp go through all that is placed, one after another and round, and look at it.
     {Bench t;for(auto l:{"put checkpoint 50 10 0","put mule 90 10 0","sel none"})t.e.apply(l,{},1);using L=flyedit::Out::Look;Buttons b;b.map=true;t.step(b,t.aim(0,300));CHECK(t.look==L::Map&&t.e.selected().empty());t.step(b,t.aim(0,300));CHECK(t.look==L::No);t.step({},t.aim(0,300));

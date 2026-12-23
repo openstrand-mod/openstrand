@@ -64,6 +64,16 @@ static void signIns(){
     // The game asking again soon after is the same sign-in; later the ticket is spent.
     s.now=Now+TicketGraceSeconds;CHECK(s.signIn(t).status==200);
     s.now=Now+TicketGraceSeconds+1;CHECK(s.signIn(t).status==403);
+    // As long as his game is in touch it is good: the game signs in again when it was back at its title screen (main server, 2026-12-23).
+    {Server n;auto x=id::makeKeys(),y=id::makeKeys();auto tx=n.ticket(x),rx=n.token(x),ry=n.token(y);const auto idOf=[](const id::Keys& k){return id::relayId(k.pub);};
+     CHECK(n.signIn(tx).status==200&&n.w.relayAdmit(idOf(x),rx,"",Now)&&n.w.relayAdmit(idOf(y),ry,"",Now));
+     for(int64_t at=Now+200;at<=Now+3600;at+=200)CHECK(n.w.relayAdmit(idOf(x),rx,"",at));
+     n.now=Now+3600+TicketTouchSeconds;CHECK(n.signIn(tx).status==200&&n.w.requestAccount(tx,"ticket",n.now)==id::account(x.pub));
+     n.ticket(y);CHECK(n.signIn(tx).status==200);                                       // another player's start does not end it
+     for(int64_t at=Now+200;at<=Now+3600+400;at+=200)CHECK(n.w.relayAdmit(idOf(y),ry,"",at));
+     n.now=Now+3600+TicketTouchSeconds+1;CHECK(n.signIn(tx).status==403);                  // he is gone; another one's game does not keep it
+     CHECK(n.w.requestAccount(tx,"ticket",n.now).empty());
+     auto again=n.ticket(x);CHECK(n.signIn(again).status==200&&n.signIn(tx).status==403);}  // and a new start ends it at once
     // A ticket that is never used ends after TicketUnusedSeconds; a new one ends the older one.
     s.now=Now+1000;auto unused=s.ticket(a);s.now=Now+1000+TicketUnusedSeconds+1;CHECK(s.signIn(unused).status==403);
     auto one=s.ticket(a),two=s.ticket(a);CHECK(one!=two&&s.signIn(one).status==403&&s.signIn(two).status==200);

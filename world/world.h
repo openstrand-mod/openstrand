@@ -57,10 +57,12 @@ constexpr size_t MaxGatewayBodyBytes=512*1024,MaxObjectPostBytes=MaxSharedPostBy
 // not load (MaxWorldFileBytes).
 constexpr size_t FullWorldFileBytes=MaxWorldFileBytes/4*3;
 // Identity keys (README, "Identity"): how long a sign-in ticket and a relay token are good. A ticket: until its first
-// sign-in, at most TicketUnusedSeconds after it was made; then TicketGraceSeconds more (a sign-in that is asked again).
+// sign-in, at most TicketUnusedSeconds after it was made; then TicketGraceSeconds more (a sign-in that is asked again), and
+// for as long as its player's game is in touch: his relay or notice token was used in the last TicketTouchSeconds. A game
+// signs in again when it was back at its title screen or lost the connection.
 // A relay token: until its first HELLO, at most RelayTokenUnusedSeconds; then while HELLOs keep coming, until
 // RelayTokenIdleSeconds after the last one. A new one of either kind ends the player's older one.
-constexpr int64_t TicketUnusedSeconds=1800,TicketGraceSeconds=120,RelayTokenUnusedSeconds=1800,RelayTokenIdleSeconds=300;
+constexpr int64_t TicketUnusedSeconds=1800,TicketGraceSeconds=120,TicketTouchSeconds=300,RelayTokenUnusedSeconds=1800,RelayTokenIdleSeconds=300;
 // A notice token (README, "What the game is told"): the mod's read of its player's own objects' states, under every
 // identity. Good until its first read, at most NoticeTokenUnusedSeconds; then while reads keep coming, until
 // NoticeTokenIdleSeconds after the last. The time of the last read is saved at most every NoticeTokenSaveSeconds, so a
@@ -552,6 +554,7 @@ private:
     struct Pass { std::string account;uint64_t relayId=0;int64_t issued=0,used=0;bool publish=false; };   // used: first sign-in; a token's last HELLO
     std::string owner_;std::map<std::string,Pass> tickets_,relayTokens_,noticeTokens_,dashboardTokens_,jobTokens_;
     std::string host_;   // setHostAccount: not saved
+    bool ticketGood(const Pass&,int64_t now) const;   // lock held
     // Whether the game of this account is the host's (lock held): the owner key's, or the host account's under identity none.
     bool isHostLocked(const std::string& key) const;
     bool hasHostLocked() const;   // a host is named at all (the owner key, or the host account under identity none)

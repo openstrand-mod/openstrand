@@ -204,10 +204,9 @@ std::string World::requestAccount(const std::string& token,const std::string& ki
     const auto& passes=kind=="ticket"?tickets_:kind=="job"?jobTokens_:kind=="dashboard"?dashboardTokens_:noticeTokens_;
     auto t=passes.find(token);if(t==passes.end())return {};
     const auto& p=t->second;
-    const auto until=kind=="ticket"?(p.used?p.used+TicketGraceSeconds:p.issued+TicketUnusedSeconds):
-        (p.used?p.used+NoticeTokenIdleSeconds:p.issued+NoticeTokenUnusedSeconds);
+    const auto until=p.used?p.used+NoticeTokenIdleSeconds:p.issued+NoticeTokenUnusedSeconds;
 #ifndef MUTANT_PLAYER_EXPIRED
-    if(now<p.issued||now>until)return {};
+    if(now<p.issued||(kind=="ticket"?!ticketGood(p,now):now>until))return {};
 #else
     (void)now;(void)until;
 #endif
@@ -229,6 +228,26 @@ Reply World::signIn(const std::string& key,const std::string& displayName,const 
 #endif
     return signInLocked(key,displayName,gateway,source);
 }
+bool World::ticketGood(const Pass& t,int64_t now) const {
+#ifndef MUTANT_TICKET_EXPIRY
+    if(!t.used)return now<=t.issued+TicketUnusedSeconds;
+#else
+    if(!t.used)return true;
+#endif
+#ifndef MUTANT_TICKET_REUSE
+    if(now<=t.used+TicketGraceSeconds)return true;
+#ifndef MUTANT_TICKET_AGAIN
+    for(const auto* passes:{&relayTokens_,&noticeTokens_})for(const auto& p:*passes)
+#ifndef MUTANT_TICKET_ANYONE
+        if(p.second.account==t.account)
+#endif
+            if(p.second.used&&now<=p.second.used+TicketTouchSeconds)return true;
+#endif
+    return false;
+#else
+    return true;
+#endif
+}
 Reply World::signInTicket(const std::string& ticket,const std::string& displayName,const std::string& gateway,int64_t now){
     std::lock_guard<std::mutex> g(lock_);
     auto t=passText(ticket)?tickets_.find(ticket):tickets_.end();
@@ -236,12 +255,7 @@ Reply World::signInTicket(const std::string& ticket,const std::string& displayNa
     if(t==tickets_.end()&&passText(ticket))if(auto n=noticeTokens_.find(ticket);n!=noticeTokens_.end())t=tickets_.emplace(ticket,n->second).first;
 #endif
     bool good=t!=tickets_.end();
-#ifndef MUTANT_TICKET_EXPIRY
-    if(good&&!t->second.used&&now>t->second.issued+TicketUnusedSeconds)good=false;
-#endif
-#ifndef MUTANT_TICKET_REUSE
-    if(good&&t->second.used&&now>t->second.used+TicketGraceSeconds)good=false;
-#endif
+    good=good&&ticketGood(t->second,now);
     if(!good){note("sign-in refused: unknown or expired ticket");return refuse(403,"ticket","the sign-in ticket is unknown or expired: start the game from the launcher again");}
     if(!t->second.used){t->second.used=now;dirty_=true;}
     // Under player keys the name comes from the player's launcher (apiTicket), never from the game: the game names
@@ -269,7 +283,7 @@ std::string World::pass(std::map<std::string,Pass>& passes,const std::string& ac
     const bool ticket=&passes==&tickets_,notice=&passes==&noticeTokens_||&passes==&jobTokens_;
     for(auto it=passes.begin();it!=passes.end();){
         const Pass& p=it->second;
-        bool over=ticket?(p.used?now>p.used+TicketGraceSeconds:now>p.issued+TicketUnusedSeconds):
+        bool over=ticket?!ticketGood(p,now):
                   notice?(p.used?now>p.used+NoticeTokenIdleSeconds:now>p.issued+NoticeTokenUnusedSeconds):(p.used?now>p.used+RelayTokenIdleSeconds:now>p.issued+RelayTokenUnusedSeconds);
 #ifndef MUTANT_TICKET_REPLACE
         over=over||p.account==account;

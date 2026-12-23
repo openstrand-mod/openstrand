@@ -333,7 +333,14 @@ std::string Jobs::event(const Policy& p,size_t players,int64_t now){
     if(p.openPlay!="on"||p.jobs=="off"||!p.jobEvents){asks_.erase(EventId);eventNext_=0;return {};}
     if(auto i=asks_.find(EventId);i!=asks_.end()){if(now<eventUntil_){i->second.at=now;return {};}asks_.erase(i);}
     if(!eventNext_)eventNext_=now+60;                                  // a server just started: people come in first
-    if(players<2||now<eventNext_)return {};
+    // Two who have been here together for a while: the first minutes go by at the title and on the way in (main server, 2026-12-23: the
+    // first two were asked three seconds after the second came).
+    if(players<2){eventTwo_=0;return {};}
+    if(!eventTwo_)eventTwo_=now;
+#ifndef MUTANT_JOBS_EVENT_AT_ONCE
+    if(now<eventTwo_+EventSettleSeconds)return {};
+#endif
+    if(now<eventNext_)return {};
     for(const auto& a:asks_)if(now-a.second.at<=AskSeconds){eventNext_=now+60;return {};}   // they found something themselves
     const Entry* best=nullptr;std::string mode;std::tuple<int64_t,int64_t> of{};
     for(const auto& e:entries_){if(e.second.removed)continue;const auto& d=e.second.versions.back().doc.value;

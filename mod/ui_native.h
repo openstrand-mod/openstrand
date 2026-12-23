@@ -39,7 +39,7 @@ constexpr uint64_t PlayerLink=0x70,LinkController=0x330,ControllerBack=0x20,Lock
 constexpr uint64_t LockAllRva=0x26ba720,LockMaskRva=0x26ba330,UnlockRva=0x26b6010;constexpr uint32_t LockId=0x55495052;   // 'UIPR'
 
 // ---- The HUD canvas H and its elements ----
-constexpr uint64_t CanvasRoots=0x1e58,LayerStride=0x10,CanvasTexts=0x1f20;constexpr int Layers=2;
+constexpr uint64_t CanvasRoot=0x198,CanvasRoots=0x1e58,LayerStride=0x10,CanvasTexts=0x1f20;constexpr int Layers=2;
 constexpr uint64_t ElSize=0x20,ElResource=0x28,ElCanvas=0x30,ElChildCount=0x40,ElChildren=0x48,ElVisible=0x70,ElAncestorsVisible=0x71,ElAlpha=0x8c,ElFade=0xa8,ElPosition=0xf0;
 constexpr uint64_t HudTextVtable=0x3f1bc10,SetTextRva=0x3646c40,SizeSlot=0x30;
 constexpr uint32_t RefCount=0x10000;   // RTTIRefObject +0x18 (the game masks 0x3fffff): never reaches zero
@@ -96,6 +96,8 @@ void emptyText(const discovery::Sampler&,void* text);
 std::optional<uint64_t> controller(const discovery::Sampler&,mod::ImageBase base,std::string& why);
 // Is el in H's draw-root list of layer?
 bool rootListed(const discovery::Sampler&,uint64_t H,int layer,uint64_t el);
+// The element all of the game's own HUD hangs from (hudcover.h): the canvas's root, else the first of the normal layer; 0 when neither is one.
+uint64_t gameRoot(const discovery::Sampler&,uint64_t H);
 // A top-level element's layout (0x37036d0) writes an identity transform and ignores position and anchor when it has no
 // parent, so makeText wraps its text in a layer of our own (a HUDLayerResource with the text as its one child): the layer
 // is the draw root, the text is placed inside it. textOf gives the text of a root made that way (the root itself when it has no child).

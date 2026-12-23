@@ -651,8 +651,8 @@ and two that are refused; identity none as before with a key's account refused b
 only by its player's key (unsigned, another key), a friend added by the short form of their key, the relay ids the
 world gives the relay for a key's choice and friends (and nothing under identity none), four broadcast players on a
 relay as the server runs it (only the friend shown, then everyone within a `near_cap` of 1), the list in a restored
-world. Fourteen mutants must fail it (`IDENTITY_NAME_SIGN_IN`, `IDENTITY_KEY_NAME`, `IDENTITY_OLD_SESSION`,
-`TICKET_EXPIRY`, `TICKET_REUSE`, `TICKET_REPLACE`, `RELAY_TOKEN_ID`, `RELAY_TOKEN_GROUP_KEY`, `RELAY_TOKEN_EXPIRY`,
+world. Sixteen mutants must fail it (`IDENTITY_NAME_SIGN_IN`, `IDENTITY_KEY_NAME`, `IDENTITY_OLD_SESSION`,
+`TICKET_EXPIRY`, `TICKET_REUSE`, `TICKET_AGAIN`, `TICKET_ANYONE`, `TICKET_REPLACE`, `RELAY_TOKEN_ID`, `RELAY_TOKEN_GROUP_KEY`, `RELAY_TOKEN_EXPIRY`,
 `RELAY_ADMIT`, `API_UNSIGNED`, `API_SIGNER_PLAYER`, `API_OWNER`, `API_FRIENDS_ANY`), and `FRIENDS_SAVE_LOST` too. The loopback test with the built server and the launcher's side is
 `launcher/test_identity.py`. The other tests run their public servers with `identity=none`.
 
@@ -894,8 +894,8 @@ the game. Test files are in `world/` unless a folder is named.
   `API_SIGNER_PLAYER`).
 - **Identity keys & signing** (`identity_test.cpp` (RFC 8032 vectors), `keys_test.cpp`, `launcher/test_identity.py`):
   `identity_test.cpp`: 7 mutants (`SIGN_NO_VERIFY`, `SIGN_REPLAY`, `SIGN_WINDOW`, `SIGN_BODY`, `SIGN_TARGET`,
-  `SIGN_SERVER`, `SIGN_NONCE_CAP`). `keys_test.cpp`: 14 mutants (`IDENTITY_NAME_SIGN_IN`, `IDENTITY_KEY_NAME`,
-  `IDENTITY_OLD_SESSION`, `TICKET_EXPIRY`, `TICKET_REUSE`, `TICKET_REPLACE`, `RELAY_TOKEN_ID`, `RELAY_TOKEN_GROUP_KEY`,
+  `SIGN_SERVER`, `SIGN_NONCE_CAP`). `keys_test.cpp`: 16 mutants (`IDENTITY_NAME_SIGN_IN`, `IDENTITY_KEY_NAME`,
+  `IDENTITY_OLD_SESSION`, `TICKET_EXPIRY`, `TICKET_REUSE`, `TICKET_AGAIN`, `TICKET_ANYONE`, `TICKET_REPLACE`, `RELAY_TOKEN_ID`, `RELAY_TOKEN_GROUP_KEY`,
   `RELAY_TOKEN_EXPIRY`, `RELAY_ADMIT`, `API_UNSIGNED`, `API_SIGNER_PLAYER`, `API_OWNER`, `API_FRIENDS_ANY`, plus
   `TICKET_NAME`, `TICKET_STEAM_NAME`, `FRIENDS_SAVE_LOST`).
 - **Kick and ban** (`ban_test.cpp`, `keys_test.cpp`): 8 mutants: `BAN_PASS`, `BAN_SIGN_IN`, `BAN_SAVE_LOST`,

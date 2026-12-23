@@ -7,6 +7,7 @@
 // Places are the game's axes (z up), metres; colours 0xAABBGGRR; icons are icons.h.
 #include <algorithm>
 #include <array>
+#include <atomic>
 #include <cmath>
 #include <cstdint>
 #include <memory>
@@ -42,6 +43,9 @@ struct Run {
     unsigned done=0,all=0;
     struct Row { std::string place,name,text;bool mine=false,quiet=false; };std::vector<Row> field;   // at the end of a race: everyone, the best first; quiet: gave up
 };
+struct News { std::string text;uint32_t color=0xffffffff;double at=0; };   // what the others say and do while he builds and the game's own notices are out of the way; at: clock()
+constexpr double NewsSeconds=9;constexpr size_t NewsMost=5;
+struct Sheet { std::string title;std::vector<std::pair<std::string,std::string>> rows; };   // keys of one kind
 struct Song { bool on=false;std::string title,artist; };   // what begins to play: its name for a while, low on the left
 struct Scene {
     Song song;
@@ -56,6 +60,8 @@ struct Scene {
     Panel panel;Catalogue catalogue;
     std::string asks,typed;                                 // while something is written: what is asked, and the text so far
     std::vector<std::pair<std::string,std::string>> keys;   // a button and what it does
+    std::vector<Sheet> sheets;                              // every key there is, on one card; empty: not asked for
+    std::vector<News> news;
     bool cursor=false;float cx=0,cy=0;                      // the mouse's own pointer, in the catalogue
     std::string waiting;                                    // instead of everything else: on the way somewhere
 };
@@ -73,7 +79,8 @@ float clear(const Camera&,const std::vector<Vec3>& bodies,const Vec3& place,doub
 // Where the catalogue's parts are on a picture of w by h, for the drawing and for the pointer.
 struct Box { float x=0,y=0,w=0,h=0;bool has(float px,float py) const {return px>=x&&px<x+w&&py>=y&&py<y+h;} };
 // How large everything is drawn: as designed for a picture 1080 high, and on a smaller one not smaller than can be read.
-inline float scale(float h){return std::max(h/1080.f,std::min(.8f,h/900.f));}
+inline std::atomic<float>& larger(){static std::atomic<float> v{1.f};return v;}   // the player's choice (config overlay_large)
+inline float scale(float h){return std::max(h/1080.f,std::min(.8f,h/900.f))*larger().load(std::memory_order_relaxed);}
 struct Layout {
     float k=1;Box window,shelves,grid,detail,search;unsigned columns=4,rows=3;float cardW=0,cardH=0,gap=0,shelfH=0;
     static Layout of(float w,float h,size_t shelves=14);               // shelves: how many there are to show

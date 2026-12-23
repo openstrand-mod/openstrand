@@ -30,8 +30,9 @@ int main(int n,char** a){
     if(what=="songs"||what=="song"||what=="catalogue")creator::songs({{41,"Ghost","Alan Walker & Au/Ra",176},{106,"Path","Apocalyptica",186},{101,"Alone","Biting Elbows",180},{44,"Ludens","Bring Me The Horizon",276},{42,"Trigger","Khalid & Major Lazer",170},{22,"Bones","LOW ROAR",169},{21,"Don't Be So Serious","LOW ROAR",373},{15,"Anything You Need","LOW ROAR",195},{60,"Car Go Fast","Ludvig Forssell",325},{100,"Fragile","Midge Ure",379},{31,"Asylums For The Feeling feat. Leila Adu","SILENT POETS",428},{43,"Meanwhile... In Genova","The S.L.P.",205},{104,"Pale Yellow","Woodkid",250}});
     Stage s;s.v.pad=what=="enemy"||what=="bosses"||what=="name";using B=flyedit::Buttons;
     s.v.aim.found=true;s.v.aim.at={6,100,-8};
-    if(what=="build"||what=="enemy"||what=="write"||what=="name"||what=="wait"||what=="rules"){
+    if(what=="build"||what=="enemy"||what=="write"||what=="name"||what=="wait"||what=="rules"||what=="keys"||what=="talk"){
         s.begin("start:capture",0,10);s.go("put mule 25 100 5");s.go("set count 3");s.go("put patrol 45 100 25");s.go("put patrol 15 100 45");s.go("put message -30 100 -20");s.go("write Hold the hill. They are coming.");s.go("put truck -20 100 -5");s.go("set yaw 45");s.go("sel none");
+        if(what=="keys"){s.go("sel none");s.press(&B::help);}
         if(what=="build"){s.v.say="placed Truck";s.v.good=true;s.v.saidAt=1;s.hand.hold("shelter");}
         if(what=="enemy"){for(auto& o:s.e.things())if(o.asset=="mule")s.go("sel "+o.id);s.go("set opt.life 250");s.press(&B::fewer,3);}
         if(what=="rules"){s.press(&B::fewer);s.press(&B::fewer,1);}
@@ -84,7 +85,8 @@ int main(int n,char** a){
     shot::Picture back;if(!back.readPpm(a[2])){std::puts("no background");return 1;}
     const int W=n>6?std::atoi(a[5]):1920,H=n>6?std::atoi(a[6]):1080;auto out=back.scaled(W,H);
     ImGui::CreateContext();auto& io=ImGui::GetIO();io.IniFilename=nullptr;io.LogFilename=nullptr;io.BackendFlags|=ImGuiBackendFlags_RendererHasTextures;io.DisplaySize={float(W),float(H)};io.DeltaTime=.05f;
+    if(const char* l=std::getenv("LARGER"))overlay::larger()=float(std::atof(l));
     const auto f=overlay::ui::fonts(a[4]);
-    for(int i=0;i<40;++i){ImGui::NewFrame();auto picture=carded?card:s.scene();if(what=="song")picture.song={true,"Don't Be So Serious","LOW ROAR"};overlay::ui::draw(picture,s.cam,float(W),float(H),f,10+i*.05);ImGui::Render();shot::textures(ImGui::GetDrawData());}   // until everything that moves is at rest
+    for(int i=0;i<40;++i){ImGui::NewFrame();auto picture=carded?card:s.scene();if(what=="song")picture.song={true,"Don't Be So Serious","LOW ROAR"};if(what=="talk")picture.news={{"Visiting Sam: put the camp on the other side of the river, then the truck can get there",0xffffd75fu,9},{"Bea is here.",0xffffe08bu,9.5},{"Bea: nice",0xff8ce99au,10}};overlay::ui::draw(picture,s.cam,float(W),float(H),f,10+i*.05);ImGui::Render();shot::textures(ImGui::GetDrawData());}   // until everything that moves is at rest
     shot::draw(ImGui::GetDrawData(),out);return out.writePpm(a[3])?0:1;
 }

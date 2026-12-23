@@ -40,6 +40,9 @@ void listed(){
     w.roots(H,0,{A});w.roots(H,1,{});
     CHECK(rootListed(s,H,0,A)&&!rootListed(s,H,1,A)&&!rootListed(s,H,0,B));
     CHECK(!rootListed(s,H,2,A)&&!rootListed(s,H,0,0));
+    // The game's own root: the canvas's, when it is drawn; else the first of the normal layer (ours are added after it).
+    w.roots(H,0,{A,B});CHECK(gameRoot(s,H)==A);w.put<uint64_t>(H+CanvasRoot,B);CHECK(gameRoot(s,H)==B);
+    w.put<uint64_t>(H+CanvasRoot,0x36102000ULL);CHECK(gameRoot(s,H)==A);w.roots(H,0,{});CHECK(gameRoot(s,H)==0);
 }
 void boxed(){
     World w;auto s=w.sampler();const uint64_t Root=0x36200000ULL,Text=0x36201000ULL,Bare=0x36202000ULL;

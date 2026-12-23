@@ -72,7 +72,8 @@ public:
     // The rule job_events: now and then the server asks by itself, for EventSeconds, for the job that waited longest for it (then the most
     // liked). Only with two players or more, and never while a player asks or for a match in which players may be shoved. The name of what
     // it asked for now, "" none. Called every few seconds.
-    static constexpr int64_t EventSeconds=120;static constexpr uint64_t EventId=UINT64_MAX;
+    static constexpr int64_t EventSeconds=120,EventSettleSeconds=180;   // two are here together this long before the first one
+   static constexpr uint64_t EventId=UINT64_MAX;
     std::string event(const Policy&,size_t players,int64_t now);
     // A draft tried with others before it is published (job-trial): each account's last one, read by its id and listed by itself (`trials`, not
     // among the jobs), gone TrialSeconds after it was sent. In memory only; no runs, boards or likes.
@@ -102,7 +103,7 @@ private:
     struct Trial {std::string id,name;jobdoc::Document doc;int64_t at=0;};std::map<std::string,Trial> trials_;uint64_t nextTrial_=1;   // at: ms
     BuildRooms rooms_;
     struct Under {std::string name;uint8_t mode=0;int64_t since=0,at=0;std::map<uint64_t,int64_t> who;};std::map<std::pair<uint32_t,uint32_t>,Under> under_;   // by convoy and digest
-    struct Ask {std::string name;uint32_t digest=0;uint8_t mode=0;int64_t at=0;};std::map<uint64_t,Ask> asks_;std::map<std::string,int64_t> eventAt_;int64_t eventUntil_=0,eventNext_=0;
+    struct Ask {std::string name;uint32_t digest=0;uint8_t mode=0;int64_t at=0;};std::map<uint64_t,Ask> asks_;std::map<std::string,int64_t> eventAt_;int64_t eventUntil_=0,eventNext_=0,eventTwo_=0;
     // The job of the day (UTC), the same for everyone and after a restart: which one is worked out from the day, its board from the runs since it began.
     json::Value today(const Policy&,int64_t seconds) const;
     // The porters of the week (from Monday, UTC), worked out each time from the runs, matches and boards kept anyway. account: whose own row goes with it.
