@@ -1,9 +1,8 @@
 // What a person covers of the picture (silhouette.h) and how the drawing leaves it out (overlay.h Cover).
 #include "silhouette.h"
 #include <cstdio>
+#include "../common/test_support.h"
 using namespace mod;
-static int failures=0;
-#define CHECK(x) do{if(!(x)){std::printf("FAILED %s:%d %s\n",__FILE__,__LINE__,#x);++failures;}}while(0)
 int main(){
     const std::vector<std::string> names{"JNT_C_B_000_Root","JNT_C_B_001_Hips","JNT_C_B_002_Spine","JNT_C_B_005_Spine","JNT_R_B_000_Shoulder","JNT_R_B_001_Arm","JNT_R_B_002_Arm","JNT_R_B_003_Hand","JNT_R_H_050_Thumb","MTP_R_Hand_a",
         "JNT_C_B_006_Neck","JNT_C_B_007_Neck","JNT_C_B_008_Head","MTP_Head_a","JNT_L_B_001_Arm","JNT_L_B_002_Arm","JNT_L_B_003_Hand","JNT_R_B_100_Leg","JNT_R_B_101_Leg","JNT_R_B_102_Foot","JNT_R_B_103_Toe","JNT_L_B_100_Leg","JNT_L_B_101_Leg","JNT_L_B_102_Foot","JNT_L_B_103_Toe"};
@@ -37,6 +36,6 @@ int main(){
     {const overlay::Cover c(cam,W,H);const auto a=c.along({0,540},{1920,540});CHECK(a.first>.4&&a.first<.5&&a.second>.5&&a.second<.6);const auto b=c.along({0,20},{1920,20});CHECK(b.first>=b.second);CHECK(c.touches(900,500,1000,600)&&!c.touches(0,0,300,300));}
     {const overlay::Cover none(overlay::Camera{},W,H);CHECK(none.clear(900,500,20)==1&&!none.touches(0,0,1920,1080)&&none.along({0,0},{9,9}).first>=none.along({0,0},{9,9}).second);}
     CHECK(silhouette::standing({0,0,0}).size()==3);
-    if(failures)return 1;
-    std::puts("silhouette tests passed");return 0;
+    if(!failures)std::puts("silhouette tests passed");
+    return failures?1:0;
 }
