@@ -650,6 +650,28 @@ def sights(p):
         job('closed', 'close'); p.sleep(3)
 
 
+def paths(p):
+    """Whether enemies find their way: three MULEs come for Sam over open ground, then with a wall of six containers between them and him."""
+    import re, json, time
+    show = r'^(STRANDBOX|JOB|SPAWNREG|GODMODE|SCENERY) '; job = lambda what, *line, **k: p.command(what, 'puppet.job', ['edit', *line], k.pop('expect', r'^STRANDBOX '), capture=show, kind='native', **k)
+    p.command('nobody dies on this one', 'puppet.cargo', ['godmode', 'on'], r'^GODMODE', capture=show, stop=False); took = {}
+    for wall in (False, True):
+        p.ride('place', '1180', '240', ground(p, 1180, 240), '0'); job('a new draft', 'new', expect=r'^STRANDBOX new')
+        if wall: job('a container', 'put', 'scenery:assh_cntn_b101_c001', '1165', ground(p, 1165, 258), '258', '0', expect=r'placed '); job('six in a row', 'set', 'row', '6', expect=r'6 in a row')
+        job('MULEs beyond', 'put', 'mule', '1180', ground(p, 1180, 290), '290', '3', expect=r'placed mule'); job('they come for him', 'set', 'behaviour', 'toward'); job('and know he is there', 'set', 'opt.aware', 'alert', stop=False)
+        p.awake(); mark = p.mark(); job('played', 'dry', expect=r'^JOB state held -> running', secs=30); p.observe('they come', 60, show, until=r'^SPAWNREG group .* mule ready in', offset=mark)
+        tag = (re.findall(r'^JOB action spawn .* tag (\d+)', p.log()[mark:], re.M) or ['1'])[-1]; start = time.time(); near = None; way = []
+        for k in range(14):
+            new = p.command('where they are', 'puppet.cargo', ['spawnmembers', 'tag', tag], r'^SPAWNMEMBERS ', capture=r'^SPAWNMEMBERS none', settle=.3)[1]; m = re.search(r'^SPAWNMEMBERS (\{.*\})', new, re.M)
+            d = [round(float(x['porter_dist']), 1) for x in (json.loads(m[1])['members'] if m else []) if str(x.get('porter_dist') or 'none') not in ('none', 'None')]; way.append((round(time.time() - start), d))
+            if k in (3, 8): p.shot(f'paths-{"wall" if wall else "open"}-{k}')
+            if d and min(d) < 6: near = near or round(time.time() - start); break
+            p.sleep(3)
+        took[wall] = near; p.record(f'{"round the wall" if wall else "in the open"}: the first of them there after {near} s', None, [str(way)], 'ok' if near else 'unexpected'); p.shot(f'paths-{"wall" if wall else "open"}-end')
+        job('closed', 'close', stop=False); p.sleep(6)
+    print('paths', took)
+
+
 def gallery(p):
     """Every piece of every card once, in rows in the air, from the smallest to the largest: a picture a page. GALLERY=card,card: only those."""
     import os, re
@@ -765,6 +787,7 @@ STEPS = [('start', 'native', 'F6: Strandbox opens and the camera leaves Sam', st
          ('town', 'native', 'how many pieces a game holds, and how fast it still is', town),
          ('scenes', 'native', 'the ready-made scenes: a camp, a street, a yard, a roadblock, a trench, a square', scenes),
          ('sights', 'native', 'Sam on foot in a camp, a street, a yard and a trench, and against their walls', sights),
+         ('paths', 'native', 'enemies and a wall of containers between them and Sam', paths),
          ('gallery', 'native', 'a picture of every piece of scenery there is', gallery),
          ('surprise', 'native', 'three surprises, each seen, placed and played, and things set out in a circle, a line and rows', surprise),
          ('shown', 'native', 'a group to look at while he builds, and one of three that comes', shown),
