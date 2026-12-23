@@ -224,9 +224,10 @@ def keys_world(**flaws):
         raise RuntimeError('HTTP /k/hostsam/auth/ds: 403')
     def ticket_signin(w, body, token):
         ticket = re.search(r'/t/([^/]+)/auth/ds', w.http_path)[1]
-        if ticket == 'T-bea':
+        if ticket == 'T-bea' and (not stand.get('bea') or flaws.get('spent_ok')):   # once; nobody of hers is in touch later
+            stand['bea'] = True
             return {'session': {'token': 'bea-token'}}
-        if flaws.get('spent_ok'):
+        if ticket == 'T-host' and not flaws.get('locked_out'):   # his game is in touch
             return {'session': {'token': 'again'}}
         raise RuntimeError('HTTP ' + w.http_path + ': 403')
     def create(w, body, token):
@@ -253,7 +254,7 @@ def keys_world(**flaws):
 class Keys(unittest.TestCase):
     CHECKS = ['server_listening', 'both_signed_in_with_tickets', 'no_sign_in_by_name', 'name_sign_in_refused', 'relay_taken_with_tokens',
               'server_lists_both_players', 'first_structure_made', 'first_structure_stands_s0', 'first_structure_stands_s1',
-              'grace_elapsed', 'spent_ticket_refused', 'server_still_lists_both_players', 'second_structure_made',
+              'grace_elapsed', 'spent_ticket_refused', 'ticket_good_while_its_game_is_in_touch', 'server_still_lists_both_players', 'second_structure_made',
               'second_structure_stands_after_ticket_expired_s0', 'second_structure_stands_after_ticket_expired_s1', 'alive',
               'crash_records_clean', 'saves_unchanged']
 
@@ -301,6 +302,7 @@ class Keys(unittest.TestCase):
                 (dict(first_lost_s0=True), 'first_structure_stands_s0'),        # the structure never reaches a game
                 (dict(second_lost_s1=True), 'second_structure_stands_after_ticket_expired_s1'),   # lost after the ticket is spent
                 (dict(spent_ok=True), 'spent_ticket_refused'),                  # the spent ticket still works
+                (dict(locked_out=True), 'ticket_good_while_its_game_is_in_touch'),   # a game that signs in again is refused
                 (dict(frozen=True), 'grace_elapsed'),                           # the server's clock never passes the grace
                 (dict(dead=True), 'alive')]:
             with self.subTest(flaws=flaws):

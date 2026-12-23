@@ -9,13 +9,13 @@ copies' configs with `online_server` .../t/TICKET/auth/ds, `relay_key` the relay
   1. Both games sign in with their tickets (the server's trace has two `/t/<ticket>/auth/ds`, none under `/k/`), meet through
      the relay with their tokens (both_shown), and a name sign-in is refused. The server lists both by name.
   2. A stand-in (a third key, its own ticket and session) builds a rain shelter near them: both games stand it up.
-  3. The ticket is spent: the smoke waits on the server's own clock until 125 s have passed since the games were seen signed in
-     (the server's grace after first use is 120 s, world.h TicketGraceSeconds), and then the used ticket is refused by the
-     server. The server page still lists both.
-  4. The stand-in builds a second structure, now that no ticket of either game can sign in: both games stand it up, and
+  3. The tickets are used: the smoke waits on the server's own clock until 125 s have passed since the last sign-in (the server's
+     grace after first use is 120 s, world.h TicketGraceSeconds). Then the stand-in's is refused: no game of hers is in touch. A
+     player's own still lets their game in again while it is (TicketTouchSeconds). The server page still lists both.
+  4. The stand-in builds a second structure, long after the sign-ins: both games stand it up, and
      every game's session is the one it had (the trace shows no further sign-in; recorded, not judged: whether a game
      asks again is the open question of the feature).
-The "short ticket lifetime" is the server's real one (30 min unused, 120 s after use): the server has no option to shorten it.
+The "short ticket lifetime" is the server's real one (30 min unused, 120 s after use, or as long as the player's game is in touch): the server has no option to shorten it.
 Shared ending (crash records, saves unchanged, slots verify) from runtime.cleanup.
 
 Authored game-free; first live run pending. Usage: playerkeys_smoke.py TAG [--dry|--plan]. Config: online_server, relay_key,
@@ -88,6 +88,7 @@ try:
     check('server_lists_both_players', all(name in page for name in NAMES))
     # 2. A stand-in builds while the tickets are fresh.
     bea = live.http('GET', f'/t/{live.passes[2]["ticket"]}/auth/ds?provider=steam&display_name=Bea&code=00')['session']['token']
+    signed_at = max(signed_at, server_time())
     first = live.http('POST', '/gate/e/createObject', shelter(1168.0, 560.0, 198.16), bea).get('id', '')
     report['first_structure'] = first
     live.require('first_structure_made', bool(first))
@@ -97,12 +98,11 @@ try:
     def grace_over():
         return server_time() >= signed_at + GRACE + 5
     live.require('grace_elapsed', until(grace_over, GRACE + 60, 5))
-    try:
-        live.http('GET', f'/t/{live.passes[0]["ticket"]}/auth/ds?provider=steam&display_name=Host%20Sam&code=00')
-        spent = False
-    except RuntimeError:
-        spent = True
-    check('spent_ticket_refused', spent)
+    def lets_in(slot, name):
+        try: live.http('GET', f'/t/{live.passes[slot]["ticket"]}/auth/ds?provider=steam&display_name={name}&code=00'); return True
+        except RuntimeError: return False
+    check('spent_ticket_refused', not lets_in(2, 'Bea'))                       # no game of hers is in touch
+    check('ticket_good_while_its_game_is_in_touch', lets_in(0, 'Host%20Sam'))   # a game that signs in again (world.h TicketTouchSeconds)
     page = json.dumps(live.http('GET', '/coop/policy'))
     check('server_still_lists_both_players', all(name in page for name in NAMES))
     before = trace_signins()[0]
