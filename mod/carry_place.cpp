@@ -77,7 +77,7 @@ bool collect(const discovery::Sampler& s,uint64_t carrier,const std::vector<uint
                 const uint8_t* raw=block;
                 if(!((holder==slot&&slotCarrier==carrier)||holder==carrier)||!mesh)continue;   // not this carrier's, or not drawn
                 p.item=itemName(s,r,p.item);
-                {uint64_t def=0;uint8_t v=255;if(load(s,r+game::DSBaggage2::Item,def)&&def&&s.read(def+game::DSGameBaggageListItem::TypeOfVolume,&v,1)&&v<=3)p.volume=v;if(def)s.read(def+game::DSGameBaggageListItem::TypeOfCase,&p.type,1);}
+                {uint64_t def=0;uint8_t v=255;if(load(s,r+game::DSBaggage2::Item,def)&&def&&s.read(def+game::DSGameBaggageListItem::TypeOfVolume,&v,1)&&v<=3)p.volume=v;p.mesh=mesh;if(def)s.read(def+game::DSGameBaggageListItem::TypeOfCase,&p.type,1);}
                 Transform w;std::memcpy(w.position.data(),raw,24);std::memcpy(w.rotation.data(),raw+24,36);
                 bool sane=true;for(auto c:w.position)sane=sane&&std::isfinite(c);for(auto c:w.rotation)sane=sane&&std::isfinite(c)&&std::fabs(c)<=1.01f;
                 if(!sane)continue;

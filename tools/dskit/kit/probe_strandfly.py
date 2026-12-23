@@ -528,6 +528,8 @@ def cover(p):
     for name, at in (('front', (0, -4, 1.5, 0, 4)), ('side', (-4, 0, 1.5, 90, 4)), ('back', (0, 4, 1.7, 180, 4)), ('above', (0, -4, 6, 0, 52)), ('crates', (0, -.6, 2.6, 0, 38))):
         fly(f'the view: {name}', 'goto', f'{sx + at[0]:.2f}', f'{sy + at[1]:.2f}', f'{sz + at[2]:.2f}', str(at[3]), str(at[4])); p.sleep(1.5); p.shot(f'cover-{name}')
         fly('the shapes, drawn', 'outline', 'on'); p.sleep(.7); p.shot(f'cover-{name}-outline'); fly('and gone', 'outline', 'off')
+    held = sorted(set(re.findall(r'^FLYCAM (?:crate|case).*? volume (\d) type (\d+) mesh ([0-9a-f]+)', p.log(), re.M)))
+    p.report['boxes'] = p.reader('meshbox.py', *(f'{mesh}:{volume}' for volume, _, mesh in held if mesh != '0')) if held else 'none'; p.report['held'] = held
     fly('his shape is known', 'status', judge=shapes)
     p.pad('F6: back to him', 'key F6 250', 'wait 4000', capture=show)
     job('played', 'dry', expect=r'^JOB state held -> running', secs=30); p.sleep(3); p.shot('cover-play'); fly('the shapes, drawn', 'outline', 'on'); p.sleep(.7); p.shot('cover-play-outline'); fly('and gone', 'outline', 'off'); fly('his shape while he plays', 'status', judge=shapes)

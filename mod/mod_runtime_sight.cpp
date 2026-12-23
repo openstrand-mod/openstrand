@@ -91,8 +91,9 @@ void Runtime::solidsTell(){   // the lab: where his cases sit against the backpa
             const uint64_t record=mod::vehicleload::recordAddress(manager,r.index);uint64_t def=0;mod::carryplace::Placed c;
             if(!sampler->read(record+mod::carryplace::RecordWorld,&c.rel,60)||!sampler->read(record+mod::game::DSBaggage2::Item,&def,8)||!def)continue;
             sampler->read(def+mod::game::DSGameBaggageListItem::TypeOfVolume,&c.volume,1);sampler->read(def+mod::game::DSGameBaggageListItem::TypeOfCase,&c.type,1);s.loose.push_back(c);
-            note(("FLYCAM crate volume "+std::to_string(c.volume)+" type "+std::to_string(c.type)+"\n").c_str());}
-    for(auto& c:solidsState->own){std::ostringstream o;o<<std::fixed<<std::setprecision(3)<<"FLYCAM case "<<c.item<<" volume "<<int(c.volume)<<" type "<<int(c.type)<<" slot "<<int(c.slot)<<" at";for(double x:c.rel.position)o<<" "<<x;o<<" rows";for(float x:c.rel.rotation)o<<" "<<x;note((o.str()+"\n").c_str());}
+            uint64_t mesh=0;sampler->read(record+0x148,&mesh,8);
+            std::ostringstream o;o<<std::fixed<<std::setprecision(3)<<"FLYCAM crate volume "<<int(c.volume)<<" type "<<int(c.type)<<" mesh "<<std::hex<<mesh<<std::dec<<" rows";for(float x:c.rel.rotation)o<<" "<<x;note((o.str()+"\n").c_str());}
+    for(auto& c:solidsState->own){std::ostringstream o;o<<std::fixed<<std::setprecision(3)<<"FLYCAM case "<<c.item<<" volume "<<int(c.volume)<<" type "<<int(c.type)<<" mesh "<<std::hex<<c.mesh<<std::dec<<" slot "<<int(c.slot)<<" at";for(double x:c.rel.position)o<<" "<<x;o<<" rows";for(float x:c.rel.rotation)o<<" "<<x;note((o.str()+"\n").c_str());}
 }
 std::string Runtime::solidsText() const {
     if(!solidsState)return "nobody";
