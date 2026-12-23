@@ -89,7 +89,7 @@ inline std::string KeyOf(const std::string& name) {
     for(size_t i=0;i<15;++i)if(i!=8&&(key[i]<'0'||key[i]>'9'))return {};
     auto p=key.find("_p",16);if(p==std::string::npos)return {};
     auto kind=key.substr(16,p-16);
-    if(kind!="game"&&kind!="proxy"&&kind!="launcher"&&kind!="world")return {};
+    if(kind!="game"&&kind!="proxy"&&kind!="launcher"&&kind!="world"&&kind!="comfort")return {};
     if(p+2==key.size()||key.find_first_not_of("0123456789",p+2)!=std::string::npos)return {};
     auto ext=name.substr(dot);
     if(ext!=".log"&&ext!=".crash"&&ext!=".dmp") {

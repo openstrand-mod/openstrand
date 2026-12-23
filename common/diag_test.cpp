@@ -44,6 +44,7 @@ int main()try{
     for(auto ext:{".log",".crash",".dmp",".flight-1.txt"})require_msg(diag::fs::exists(dir/(crash+ext)),"crashed run kept");
     require_msg(diag::fs::exists(dir/(current+".log"))&&diag::fs::exists(dir/"foreign.txt"),"current and foreign kept");
     require_msg(diag::KeyOf("20260101-000000_other_p1.log").empty()&&diag::KeyOf(old+".unrelated").empty(),"scope");
+    for(auto kind:{"game","proxy","launcher","world","comfort"})require_msg(!diag::KeyOf(std::string("20260101-000000_")+kind+"_p1.log").empty(),"every program that keeps a log is known");
     auto logs=root/"logs";diag::Session session;
     require_msg(session.Open(logs,"game",5,700),"open");
     const std::string raw="user=Porter email=porter@example.invalid secret=example-token IPv4=192.0.2.9 UTF8=\xc3\xa9";
