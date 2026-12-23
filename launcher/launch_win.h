@@ -237,6 +237,8 @@ inline void launchGame(const LaunchOptions& o,Session s,const std::function<void
     // never spell the data folder (a user name outside the ANSI code page).
     if(!o.prepareOnly||o.hostServer)startWorldServer(o,s);
     if(ready)ready(s);
+    if(auto why=serviceRefusal(s);!why.empty())throw std::runtime_error(why);
+    values=launchValues(o,s);   // again: a host's own token came just now, and with it whether the game's own online service is on (serviceOn)
     auto bytes=ticket(values,pathText(exe),uint64_t(std::time(nullptr)));   // the proxy's start ticket: good for 120 s from here
     writeConfig(o.data,s);
     for(auto name:{"local","locallow","roaming","documents","savedgames","profile"})fs::create_directories(o.data/"redirect-data"/name);

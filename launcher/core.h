@@ -149,6 +149,9 @@ std::vector<std::string> worldArguments(const Session&,const std::string& dataFi
 // The game's mod.json for the session: solo (no server, nothing networked) or a group's, checked by mod::parseConfig.
 // The game's own online service is on for this start: written into the mod's config and the start ticket together, or into neither.
 bool serviceOn(const Session&);
+// Why a start that should have it on cannot ("" when it is on, or was not asked for, or has no place in this kind of start): the game must not start without it then, because the
+// save that is played is kept for that service alone (playflow.h serviceSave).
+std::string serviceRefusal(const Session&);
 std::string config(const Session&);
 // launcher.ini with the [launcher] settings set to `values`, every other section (the choices kept per server,
 // strand.h) as it was.

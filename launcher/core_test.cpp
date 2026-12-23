@@ -666,7 +666,12 @@ int main(int argc,char** argv) {
         require_exit_msg(launcher::serviceOn(s)&&c.gameService&&!c.caseLedger&&!c.freeBuild&&c.serverWorld.empty()&&c.chat&&c.others&&c.buildReceived,"on: in the config, and what does not belong there is off");
         auto no=[&](auto change,const char* what){auto t=s;change(t);require_exit_msg(!launcher::serviceOn(t)&&launcher::config(t).find("game_service")==std::string::npos,what);};
         no([](auto& t){t.mainServer=true;},"not on the project's own server");no([](auto& t){t.openPlay=true;},"not where the server's jobs are for everyone");no([](auto& t){t.noSteam=true;},"on Steam only");
-        no([](auto& t){t.serverTestMode=true;},"not with the server's test mode");no([](auto& t){t.noticeToken.clear();},"not without the server's token");no([](auto& t){t.group=launcher::Group::None;},"not alone");
+        no([](auto& t){t.serverTestMode=true;},"not with the server's test mode");
+        {auto t=s;t.serverTestMode=true;require_exit_msg(launcher::serviceRefusal(t).find("test mode")!=std::string::npos,"and then no start at all: the save is kept for that service");
+         t=s;t.noticeToken.clear();require_exit_msg(launcher::serviceRefusal(t).find("token")!=std::string::npos,"nor without a token");
+         t=s;t.mainServer=true;require_exit_msg(launcher::serviceRefusal(s).empty()&&launcher::serviceRefusal(t).empty(),"nothing to say where it is on or has no place");
+         t=s;t.gameService=false;t.noticeToken.clear();require_exit_msg(launcher::serviceRefusal(t).empty(),"nor where it was not asked for");}
+        no([](auto& t){t.noticeToken.clear();},"not without the server's token");no([](auto& t){t.group=launcher::Group::None;},"not alone");
     }
     {   // The game's own online service in co-op: one more field, "1" or no ticket at all; the network stays enforced.
         const std::wstring game=L"C:\\Game\\ds.exe";auto with=values;with["COOP_GAME_SERVICE"]="1";

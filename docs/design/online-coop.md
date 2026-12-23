@@ -59,8 +59,12 @@ Structures of strangers that the service handed to one player only are not passe
 
 ## Whose save
 
-Everyone plays a save of their own. A save taken from the host holds what the host built, under the ids the service gave the host, and the joiner's game would call it its own there. So with this on the launcher does not take the
-host's save, and a save that began as another player's is refused with a word about what to do (`launcher/playflow.h` `serviceBlocker`). The group's stories then run side by side.
+A co-op save that was on a group's server holds structures and lost cargo under ids that server gave, and one taken from the host holds what the host built. On the game's own service the game would ask about things that service has
+never heard of, or call the host's its own. So this has a save of its own (`launcher/playflow.h` `serviceSave`, `serviceLeave`):
+
+- The first start asks, and makes a playthrough as a copy of the player's ordinary saves, which are only read. It is marked as the service's.
+- Every start with the service on plays that one, and the host's save is never taken; the group's stories run side by side. Every group start without it goes back to the story that was played before.
+- When a server's rules do not allow it (test mode, no token) the start is refused with a word about why, instead of playing that save without the service (`serviceRefusal`).
 
 ## Two halves that have to agree
 

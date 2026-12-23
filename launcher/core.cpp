@@ -161,6 +161,14 @@ bool serviceOn(const Session& s){
     return s.gameService;
 #endif
 }
+std::string serviceRefusal(const Session& s){
+#ifndef MUTANT_GROUP_SERVICE_SILENT
+    if(!s.gameService||s.group==Group::None||s.mainServer||s.openPlay||s.noSteam||serviceOn(s))return {};
+    return std::string(s.serverTestMode?"This server's rules turn test mode on":"This server gave your game no token")+", so your game cannot stay on its own online service here. Turn off \"Stay on the game's own online service\" to play on this server.";
+#else
+    (void)s;return {};
+#endif
+}
 std::string config(const Session& s) {
     if(!s.secret)throw std::runtime_error("A session needs a nonzero number.");
     if(s.name.empty()||s.name.size()>32)throw std::runtime_error("Your name must have 1..32 characters.");

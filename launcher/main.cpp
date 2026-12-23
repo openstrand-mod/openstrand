@@ -1149,12 +1149,35 @@ bool downloadStory(const strand::Target& t,const storysave::Meta& m,std::string&
     bytes=std::move(result.bytes);std::error_code ec;fs::remove(temp,ec);return true;
 }
 // Joining a group server: the host's story save, when the server keeps one and the player's choices say so. false: do not start the game.
+// The right save for a group start: with the game's own online service the playthrough kept for it (made now, as a copy of the ordinary saves, when there is none), without it never that
+// one (playflow.h serviceSave, serviceLeave). false: the player said no. `said`: what was changed, in a sentence.
+bool settleSave(bool service,std::string& said){
+    auto name=[&](const std::string& id){auto p=store->get(id);return p?p->name:std::string();};
+    if(!service){
+        const auto l=pf::serviceLeave(*store);if(!l.leaves)return true;
+        const auto was=store->active();
+        if(l.id.empty()){store->setField(was,pf::ServiceField,"0");return true;}
+        store->activate(l.id);afterSavesChanged();said="You play \""+name(l.id)+"\" again; \""+name(was)+"\" is kept for the game's own online service.";return true;}
+    const auto p=pf::serviceSave(*store);const auto was=store->active();
+    if(p.what==pf::ServiceSave::Ready)return true;
+    if(p.what==pf::ServiceSave::Switch){
+        store->activate(p.id);store->setField(p.id,pf::ServiceBefore,was);afterSavesChanged();
+        said="You play \""+name(p.id)+"\", the save kept for the game's own online service.";return true;}
+    const auto id=gameAccount();if(!id.known())throw std::runtime_error(noAccount());
+    const auto from=ordinaryGame(id)/id.folder();const auto newest=saves::newest(from);
+    if(say(window,(std::wstring(L"On the game's own online service you play a copy of your ordinary save. It is kept apart from your other co-op stories, because those hold structures and cargo that service has never heard of.\n\n")
+        +(newest?L"Copy your ordinary saves now? They are only read, never changed.":L"You have no ordinary save on this PC, so the game starts a new story. Go on?")).c_str(),L"A save for the game's own online service",MB_YESNO|MB_ICONQUESTION)!=IDYES){
+        said="Not started: no save for the game's own online service was made.";return false;}
+    const auto made=store->create("With friends, on the game's own service",pt::Kind::Own);
+    store->setField(made,pf::ServiceField,"1");store->setField(made,pf::ServiceBefore,was);store->activate(made);
+    if(newest)saves::importOrdinary(from,coopGame(id)/id.folder(),options.data/"backups"/("before-import-"+std::to_string(std::time(nullptr))));
+    afterSavesChanged();said="You play a copy of your ordinary save, kept for the game's own online service.";return true;
+}
 bool joinStory(const Session& s,const strand::Policy& rules,std::string& said){
     requireStart();
     if(s.gameService&&!s.mainServer&&!s.noSteam&&rules.value("open_play")!="on"){   // on the game's own online service everyone plays their own save: the host's is not taken
-        if(auto why=pf::serviceBlocker(store->get(store->active()));!why.empty()){said=why;return false;}
-        if(pf::rulesOf(rules).storySave=="on")said="You stay on the game's own online service, so you play your own save.";
-        return true;}
+        return settleSave(true,said);}
+    if(!settleSave(false,said))return false;
     auto rule=pf::rulesOf(rules);
     if(rule.storySave!="on")return true;                      // the server keeps no story save: the active playthrough carries on
     auto t=targetOf(s);{std::string why;if(!strand::identify(t,rules,int64_t(std::time(nullptr)),why)){said="The host's save was not looked at ("+why+"). You start from your own save.";return true;}}
@@ -1190,7 +1213,7 @@ bool joinStory(const Session& s,const strand::Policy& rules,std::string& said){
         for(auto& field:ff::recordFields(ff::recordAfter(plan,answer,finishedOffer),look.meta))try{store->setField(joined.playthrough,field.first,field.second);}catch(const std::exception& e){launcher::logSwallow("finished story: recording a field on the playthrough",e);}
     }
     refreshPlayLine();
-    said=(plan.note.empty()?std::string():plan.note+" ")+joined.status;
+    said=(said.empty()?std::string():said+" ")+(plan.note.empty()?std::string():plan.note+" ")+joined.status;
     return joined.start;
 }
 // ---- What the host shares: his newest save, kept on his server for the group (storysave.h Publisher, playflow.h publishRound) ----
@@ -1480,7 +1503,7 @@ void playthroughsView(){
 const char* startedWords(){return xboxCopy()?"Xbox app launch requested":options.direct?"the test copy was started directly":epicCopy()?"Epic Games launch requested":"Steam launch requested";}   // a lab copy (--dev-direct) never goes through Steam
 void startGroup(){
     requireStart();
-    if(saved.gameService&&saveStore()==saves::Store::Steam)if(auto why=pf::serviceBlocker(store->get(store->active()));!why.empty())throw std::runtime_error(why);
+    std::string settled;if(!settleSave(saved.gameService&&saveStore()==saves::Store::Steam,settled)){playStatus=settled;return;}
     Session s=chosenSession();s.group=Group::Host;s.secret=groupKey();s.ownerKey=world::identity::hex(keys.pub);options.game=gameFolder;
     launchGame(options,s,[&](Session& prepared){hostIdentity(prepared);if(!options.prepareOnly)shareBeforeStart(prepared);s=prepared;});
     jobLaunched(s);
@@ -1488,6 +1511,7 @@ void startGroup(){
     if(!options.prepareOnly)beginSharing();
     playStatus=options.prepareOnly?std::string("Configuration prepared; no game started."):hostSet.story==pf::Story::Shared?"Group server started on this PC; "+std::string(startedWords())+". Friends join with the invite at any time and start from your save the first time.":"Group server started on this PC; "+std::string(startedWords())+" using separate co-op saves. Friends can join with the invite at any time.";
     if(!options.prepareOnly)playStatus+=styleNote;
+    if(!settled.empty())playStatus+=" "+settled;
 }
 void joinSession(Session s,bool mainServer=false){
     saveNote.clear();requireStart();

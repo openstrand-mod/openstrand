@@ -377,11 +377,18 @@ static void downloading() {
     for(size_t i=1;i<seen.size();++i)CHECK(seen[i]>seen[i-1]);
 }
 
-// ---- the game's own online service: only with a save that is the player's from the start ----
+// ---- the save for the game's own online service: a playthrough of its own, never the group's and never without that service ----
 static void service(){
-    pt::Playthrough own;own.name="My story";CHECK(pf::serviceBlocker(std::nullopt).empty()&&pf::serviceBlocker(own).empty());
-    own.kind=pt::Kind::Shared;CHECK(pf::serviceBlocker(own).empty());   // the group's new story, begun together from nothing
-    own.name="Anna's server";own.hostFingerprint="ab12";const auto why=pf::serviceBlocker(own);CHECK(why.find("Anna's server")!=std::string::npos&&why.find("under Saves")!=std::string::npos);
+    Tree t("service");pt::Store s(t.cfg());s.open();CHECK(s.ok());const auto story=s.active();
+    CHECK(pf::serviceSave(s).what==pf::ServiceSave::Make&&!pf::serviceLeave(s).leaves);
+    const auto own=s.create("With friends, online",pt::Kind::Own);s.setField(own,pf::ServiceField,"1");s.setField(own,pf::ServiceBefore,story);
+    {auto p=pf::serviceSave(s);CHECK(p.what==pf::ServiceSave::Switch&&p.id==own);}
+    s.activate(own);CHECK(pf::serviceSave(s).what==pf::ServiceSave::Ready);
+    {auto l=pf::serviceLeave(s);CHECK(l.leaves&&l.id==story);}
+    // The one before is gone: another co-op story; none at all: this one is said to stop being the service's.
+    const auto other=s.create("Anna's server",pt::Kind::Shared,"abc");s.setField(own,pf::ServiceBefore,"p-000000000000");CHECK(pf::serviceLeave(s).id==other||pf::serviceLeave(s).id==story);
+    s.remove(other);s.remove(story);{auto l=pf::serviceLeave(s);CHECK(l.leaves&&l.id.empty());}
+    s.setField(own,pf::ServiceField,"0");CHECK(!pf::serviceLeave(s).leaves&&pf::serviceSave(s).what==pf::ServiceSave::Make);
 }
 int main(){
     service();settings();words();blocker();rules_and_plans();enacting();new_game_together();sharing();downloading();

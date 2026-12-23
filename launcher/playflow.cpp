@@ -117,14 +117,26 @@ std::string detailText(const pt::Playthrough& p,const pt::Summary& s,bool active
     out+="History: "+std::to_string(history)+(history==1?" earlier save set is":" earlier save sets are")+" kept.";
     return out;
 }
-std::string serviceBlocker(const std::optional<pt::Playthrough>& active) {
-#ifndef MUTANT_PLAYFLOW_SERVICE_SAVE
-    if(active&&!active->hostFingerprint.empty())
-        return "\""+active->name+"\" began as another player's save. On the game's own online service you play a save of your own: choose or copy one under Saves, or turn off \"Stay on the game's own online service\".";
-#else
-    (void)active;
+ServiceSave serviceSave(const pt::Store& s) {
+    if(s.field(s.active(),ServiceField)=="1")return {};
+#ifndef MUTANT_PLAYFLOW_SERVICE_AGAIN
+    for(auto& p:s.list())if(s.field(p.id,ServiceField)=="1")return {ServiceSave::Switch,p.id};
 #endif
-    return {};
+    return {ServiceSave::Make,""};
+}
+ServiceLeave serviceLeave(const pt::Store& s) {
+    ServiceLeave out;
+#ifndef MUTANT_PLAYFLOW_SERVICE_STAYS
+    if(s.field(s.active(),ServiceField)!="1")return out;
+#else
+    return out;
+#endif
+    out.leaves=true;
+    const auto before=s.field(s.active(),ServiceBefore);
+    if(s.get(before)&&s.field(before,ServiceField)!="1"){out.id=before;return out;}
+    int64_t newest=-1;
+    for(auto& p:s.list())if(p.id!=s.active()&&s.field(p.id,ServiceField)!="1"&&p.lastPlayed>newest){newest=p.lastPlayed;out.id=p.id;}
+    return out;
 }
 std::string startBlocker(const pt::Store& s) {
 #ifdef MUTANT_PLAYFLOW_BLOCKER

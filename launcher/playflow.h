@@ -47,9 +47,15 @@ std::string detailText(const playthroughs::Playthrough&,const playthroughs::Summ
 std::string saveLines(const playthroughs::Summary&,int64_t offset=0);
 // Why the game must not start: the store cannot be used, or a switch failed. "" when nothing stands in the way.
 std::string startBlocker(const playthroughs::Store&);
-// Why the game's own online service cannot be on with the save that would be played (docs/design/online-coop.md "Whose save"): one that began as another player's
-// holds what that player built, under the ids that service gave them, and this player's game would call it their own there. "" when nothing stands in the way.
-std::string serviceBlocker(const std::optional<playthroughs::Playthrough>& active);
+// The save for the game's own online service (docs/design/online-coop.md "Whose save"): a playthrough of its own, made as a copy of the player's ordinary saves and never
+// played on a group's server without that service. Any other co-op save holds structures and lost cargo under ids that a group's server, or the host's account, gave them.
+constexpr const char* ServiceField="own_service";      // "1" on that playthrough
+constexpr const char* ServiceBefore="service_before";  // on it: the playthrough that was active when it was made or chosen
+struct ServiceSave {enum What {Ready,Switch,Make} what=Ready;std::string id;};   // Ready: it is the active one. Switch: it is there, `id`. Make: there is none
+ServiceSave serviceSave(const playthroughs::Store&);
+// A group start without the service while that playthrough is active: `id` is the one to go back to; "" with `leaves` set: there is no other, so this one stops being the service's.
+struct ServiceLeave {bool leaves=false;std::string id;};
+ServiceLeave serviceLeave(const playthroughs::Store&);
 
 // ---- Joining a group server ---------------------------------------------------------------------------------------------
 // The server's two rules (its policy): whether it keeps the host's story save, and who chooses the starting save.
