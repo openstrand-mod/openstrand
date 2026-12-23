@@ -32,6 +32,7 @@ keys are kept. Everyone in a group needs this version, and a server of your own 
 - **Trouble for the others.** In a race or a match, enemies can come to everyone but the one who set them off.
 - **A row in two clicks.** Place one thing, hold **Ctrl** and click where its row ends: a fence, a wall, checkpoints, enemies. On a controller hold **Y**.
 - **Building is calmer.** The game's own display makes room, only the keys that matter are shown, **H** shows all of them, **+** and **-** change the size of the words, and **Ctrl** and **Enter** tries only the enemies you chose.
+- **The job of the day** stands on the **Play online** card of the launcher, with today's best. One click, and it waits for you in the game.
 - **Welcome** and **First steps:** two small cards for the first visits to an open server and the first flights with **F6**.
 - **The three best porters of the week** wear their place on their name tag.
 

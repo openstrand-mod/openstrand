@@ -1910,6 +1910,10 @@ The main server gave an answer this version cannot read. Check for an update of 
 The main server does not answer. Check your internet connection, or try again in a few minutes.	主服务器没有回应。请检查你的网络连接，或几分钟后再试。
 Online	在线
 Nobody is playing right now. Be the first	现在没有人在玩。来当第一个吧
+{1}, {#2} points	{1}，{#2} 分
+Job of the day	今日任务
+Job of the day. Best: {1}	今日任务。最佳：{1}
+The job of the day: {1}. Your game starts on the main server, and the job is waiting for you there.	今日任务：{1}。你的游戏会在主服务器上开始，任务就在那里等你。
 {#1} playing now	{#1}人正在玩
 This server did not answer the launcher's ping, so it is not offered. Refresh the list or choose another.	这台服务器没有回应启动器的ping，所以不提供。请刷新列表或选另一台。
 This server is full.	这台服务器已满。

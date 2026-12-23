@@ -361,6 +361,12 @@ static void mainServerTest(){
         +"\"settings\":[{\"key\":\"identity\",\"value\":\""+identity+"\",\"preset\":\"keys\",\"text\":\"x\"},{\"key\":\"offer_builds\",\"value\":\"yes\",\"preset\":\"yes\",\"text\":\"x\"},{\"key\":\"offer_old\",\"value\":\"no\",\"preset\":\"no\",\"text\":\"x\"},{\"key\":\"open_play\",\"value\":\"on\",\"preset\":\"off\",\"text\":\"x\"}]}";};
     auto m=pl::readMain(s,body(s.id,"keys",3),24);CHECK(m.why.empty()&&m.openPlay&&m.online==3&&pl::mainLine(m)=="3 playing now, 24 ms"&&pl::cannotJoin(m.server).empty());
     CHECK(pl::mainLine(pl::readMain(s,body(s.id,"keys",0),24)).find("Be the first")!=std::string::npos&&pl::mainLine(pl::readMain(s,body(s.id,"keys",-1),24))=="Online, 24 ms");
+    // The job of the day and who does it best today; none, a job that is not listed and nonsense give nothing.
+    {auto of=[](const std::string& today){return pl::readDay("{\"jobs\":[{\"id\":\"000000000007\",\"name\":\"Three zones\"},{\"id\":\"000000000008\",\"name\":\"\u0425\u043e\u043b\u043c\"}]"+today+"}");};
+     auto d=of(",\"today\":{\"id\":\"000000000007\",\"left\":9,\"players\":0,\"board\":[]}");CHECK(d.id=="000000000007"&&d.name=="Three zones"&&d.best.empty());
+     d=of(",\"today\":{\"id\":\"000000000008\",\"board\":[{\"name\":\"Bea\",\"points\":31},{\"name\":\"Cy\",\"points\":3}]}");CHECK(d.name=="\u0425\u043e\u043b\u043c"&&d.best=="Bea, 31 points");
+     CHECK(of(",\"today\":{\"id\":\"000000000007\",\"board\":[{\"name\":\"Bea\",\"ms\":201300}]}").best=="Bea, 3:21.3");
+     CHECK(of("").id.empty()&&of(",\"today\":{\"id\":\"000000000009\"}").id.empty()&&of(",\"today\":{\"id\":\"../../policy\"}").id.empty()&&pl::readDay("nonsense").id.empty());}
     CHECK(!pl::readMain(s,body("0123456789abcdef","keys",3),1).why.empty()&&!pl::readMain(s,body(s.id,"none",3),1).why.empty()&&!pl::readMain(s,"nonsense",1).why.empty());
     CHECK(pl::jobLink("openstrand://job/abcdef012345")=="abcdef012345"&&pl::jobLink(" "+pl::jobLinkOf("abcdef012345")+"\r\n")=="abcdef012345"&&pl::jobLink("openstrand://job/abcdef012345/")=="abcdef012345");
     for(auto bad:{"openstrand://job/ABCDEF012345","openstrand://job/abc","openstrand://join/DSG-1","abcdef012345","https://example.org/#job=abcdef012345",""})CHECK(pl::jobLink(bad).empty());

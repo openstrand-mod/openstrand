@@ -26,6 +26,7 @@ verification status is in [STATUS.md](STATUS.md).
 - **First steps.** Whoever has not built before sees five things to try on the first flights with **F6**, ticked off as they are done, and then never again. Seen live.
 - **Try only these.** While you build from the air, choose one group of enemies or several and press **Ctrl** and **Enter**: only they come, at once, and the rest of the job may be unfinished. Seen live.
 - **Larger words over the game.** **+** and **-** while you build, for everything the mod draws over the picture; kept for next time. Seen live.
+- **The job of the day in the launcher.** The **Play online** card shows it and who does it best today; one click starts the game with that job waiting for you.
 - **What is new,** told once after an update in the launcher, and any time under **More**.
 - **Each other's porter profiles.** The game's own pages about another porter (grades, likes, distance, medals) are filled for the players of your server; they were empty. Needs a server of this version. Not seen live.
 - **A message, rain or a wave every so many seconds.** A job's trigger that comes after a time can come again and again.

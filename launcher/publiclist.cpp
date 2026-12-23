@@ -4,6 +4,7 @@
 #include "strand.h"
 #include "../common/json.h"
 #include "../common/utf8.h"
+#include "../mod/route.h"
 #include <algorithm>
 #include <cctype>
 #include <cstdio>
@@ -327,12 +328,24 @@ MainNow readMain(Server s,const std::string& body,int64_t ms){
         const auto v=json::parse(body);if(v.get("online").get("count").kind()==json::Value::Int)m.online=int(std::clamp<int64_t>(v.get("online").get("count").integer(),0,100000));
     }catch(const std::exception&){m.why="The main server gave an answer this version cannot read. Check for an update of OpenStrand.";}
     return m;}
+Day readDay(const std::string& body){
+    try{const auto v=json::parseFile(body,4u<<20);const auto& t=v.get("today");const std::string id=t.get("id").string();
+        if(id.size()!=12||id.find_first_not_of("0123456789abcdefghijklmnopqrstuvwxyz")!=std::string::npos)return {};
+        for(auto& j:v.get("jobs").items())if(j.get("id").string()==id){
+            Day d{id,unicode::playerTextOf(j.get("name").string(),64),{}};if(d.name.empty())return {};
+            if(const auto& b=t.get("board").items();!b.empty()){const std::string who=unicode::playerTextOf(b[0].get("name").string(),32);
+                if(!who.empty())d.best=who+", "+(b[0].has("points")?std::to_string(b[0].get("points").integer())+" points":mod::route::clock(uint64_t(std::max<int64_t>(0,b[0].get("ms").integer()))));}
+            return d;}
+    }catch(const std::exception&){}
+    return {};}
 MainNow lookAtMain(const Clock& clock,unsigned timeoutMs){
     MainNow m;m.server=mainServer();
     strand::Target t;t.address=m.server.address;t.port=m.server.port;t.prefix=m.server.prefix;
     strand::Http h;const auto from=clock();
     if(!strand::transport(t,timeoutMs)("GET","/"+m.server.prefix+api::Policy,{},"",h)||h.status!=200){m.why="The main server does not answer. Check your internet connection, or try again in a few minutes.";return m;}
-    return readMain(m.server,h.body,clock()-from);}
+    auto now=readMain(m.server,h.body,clock()-from);
+    if(now.why.empty()&&now.openPlay){strand::Http jobs;if(strand::transport(t,timeoutMs)("GET","/"+m.server.prefix+api::Jobs+"?sort=new",{},"",jobs)&&jobs.status==200)now.day=readDay(jobs.body);}
+    return now;}
 std::string mainLine(const MainNow& m){
     if(!m.why.empty())return m.why;
     return (m.online<0?std::string("Online"):m.online==0?std::string("Nobody is playing right now. Be the first"):std::to_string(m.online)+" playing now")+", "+std::to_string(std::max(0,m.server.pingMs))+" ms";}

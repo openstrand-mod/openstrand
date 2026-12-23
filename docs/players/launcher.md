@@ -108,7 +108,7 @@ the host's replaces is kept in that playthrough's history: **Change...**, **Undo
 
 **Play online** joins the main OpenStrand server: no invite, your own story and your own save, and the matches and deliveries everyone made. In
 the game press **F11** ([Something to play](../reference/features/job-finder.md)). The first time, the launcher shows the server's rules and your two choices.
-You need a save in the open world; without one the launcher says so.
+You need a save in the open world; without one the launcher says so. The card also shows the **job of the day** and who does it best today: click it, and the game starts with that job waiting for you.
 
 Other people's servers: tick **Choose another server from a list**.
 

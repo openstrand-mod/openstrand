@@ -1907,6 +1907,10 @@ The main server gave an answer this version cannot read. Check for an update of 
 The main server does not answer. Check your internet connection, or try again in a few minutes.	Le serveur principal ne répond pas. Vérifiez votre connexion internet, ou réessayez dans quelques minutes.
 Online	En ligne
 Nobody is playing right now. Be the first	Personne ne joue en ce moment. Ouvrez le bal
+{1}, {#2} points	{1}, {#2} points
+Job of the day	Mission du jour
+Job of the day. Best: {1}	Mission du jour. Meilleur : {1}
+The job of the day: {1}. Your game starts on the main server, and the job is waiting for you there.	La mission du jour : {1}. Votre jeu démarre sur le serveur principal, et la mission vous y attend.
 {#1} playing now	{#1} en train de jouer
 This server did not answer the launcher's ping, so it is not offered. Refresh the list or choose another.	Ce serveur n’a pas répondu au ping du lanceur, il n’est donc pas proposé. Actualisez la liste ou choisissez-en un autre.
 This server is full.	Ce serveur est plein.

@@ -9,10 +9,10 @@ int main(int n,char** a){
     if(n<4){std::puts("face-shot home|host|settings|over|box OUT.ppm FONTS/ [WIDTH HEIGHT SCALE]");return 2;}
     if(const char* l=std::getenv("LANGUAGE_CODE"))if(!common::tongue::use(l)){std::puts("no such language");return 2;}
     const std::string what=a[1];const int W=n>5?std::atoi(a[4]):1240,H=n>5?std::atoi(a[5]):800;const float k=n>6?float(std::atof(a[6])):1.f;
-    Scene s;s.tabs={{"Play",0xE768},{"Saves",0xE74E},{"Settings",0xE713},{"More",0xE712}};s.version="Free and open source";
+    Scene s;s.tabs={{"Play",0xE768},{"Saves",0xE74E},{"Settings",0xE713},{"More",0xE712}};s.version="Free and open source";for(auto& l:common::tongue::languages())if(l.code==common::tongue::code())s.tongue=l.own;
     auto add=[&](View& v,Is is,int id,float x,float y,float w,float h,std::string t,std::string sub="",bool on=false)->Node&{Node m;m.id=id;m.is=is;m.at={x,y,w,h};m.text=t;m.sub=sub;m.checked=on;v.nodes.push_back(m);return v.nodes.back();};
     if(what=="home"||what=="box"){
-        s.page.title="What do you want to do?";s.home.on=true;s.home.answers=true;s.home.players=5;s.home.online="5 playing now, 24 ms";s.home.name="Porter";s.home.nameId=1;s.home.story="My co-op story: Order 12, Lake Knot City, 12:05:09";
+        s.page.title="What do you want to do?";s.home.on=true;s.home.answers=true;s.home.players=5;s.home.online="5 playing now, 24 ms";s.home.name="Porter";s.home.day="Hold the hill: teams";s.home.dayBest=common::tongue::say("Job of the day. Best: Bea, 31 points");s.home.dayId=2104;s.home.nameId=1;s.home.story="My co-op story: Order 12, Lake Knot City, 12:05:09";
         s.home.modes={{10,"Play online","Matches, deliveries and fights with everyone on the main server. No invite needed.","",0xE774},{11,"Host a game","Play your story with friends. You get an invite to send.","Last time",0xE716},{12,"Join a friend","Paste the invite your friend sent you.","",0xE8FA},{13,"Play solo","Your co-op story on your own. Press F6 in the game to build jobs.","",0xE77B},{14,"The normal game","Your own saves, online as usual, plus the comfort switches you like.","",0xE7FC}};
         if(what=="box"){s.box.on=true;s.box.title="Copy your saves into co-op?";s.box.text="Your current co-op saves move to a backups folder. Your ordinary saves are only read, never changed.\n\nThis takes a few seconds.";s.box.yes="Yes";s.box.no="No";}}
     else{

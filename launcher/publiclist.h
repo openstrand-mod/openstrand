@@ -102,9 +102,11 @@ Server quickPlace(const Fetch&,const Probe&,const Clock&,const std::string& sett
 // (openstrand-server --public-prefix); players are told apart by their keys. `reached`, `pingMs` and `players` are of the last look.
 Server mainServer();
 bool useMain(const std::string& addressPortPrefixId);   // a test copy (--dev-direct): "ADDRESS:PORT:PREFIX:SERVERID" stands for it; false: not that form
-struct MainNow {Server server;int online=-1;bool openPlay=false;std::string why;};   // online: -1 not known; why: "" when it can be joined
+struct Day {std::string id,name,best;};   // the job of the day there, and who does it best today ("Bea, 31 points"; "" nobody yet)
+struct MainNow {Server server;int online=-1;bool openPlay=false;std::string why;Day day;};   // day.id: "" none; online: -1 not known; why: "" when it can be joined
 MainNow lookAtMain(const Clock&,unsigned timeoutMs=PingTimeoutMs);
 MainNow readMain(Server,const std::string& policyBody,int64_t ms);                    // the same from its answer
+Day readDay(const std::string& jobsBody);                                           // from its list of jobs; nothing in it when there is none, or it cannot be read
 std::string mainLine(const MainNow&);                                               // "3 playing now, 24 ms"
 // A link to a job there: openstrand://job/ID, or the web page's ...#job=ID. Its id (12 of 0-9a-z), "" when it is not one.
 std::string jobLink(const std::string& text);

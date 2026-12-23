@@ -1907,6 +1907,10 @@ The main server gave an answer this version cannot read. Check for an update of 
 The main server does not answer. Check your internet connection, or try again in a few minutes.	O servidor principal não responde. Verifique sua conexão com a internet ou tente de novo em alguns minutos.
 Online	Online
 Nobody is playing right now. Be the first	Ninguém está jogando agora. Seja o primeiro
+{1}, {#2} points	{1}, {#2} pontos
+Job of the day	Trabalho do dia
+Job of the day. Best: {1}	Trabalho do dia. Melhor: {1}
+The job of the day: {1}. Your game starts on the main server, and the job is waiting for you there.	O trabalho do dia: {1}. Seu jogo começa no servidor principal, e o trabalho espera por você lá.
 {#1} playing now	{#1} jogando agora
 This server did not answer the launcher's ping, so it is not offered. Refresh the list or choose another.	Este servidor não respondeu ao ping do launcher, então não é oferecido. Atualize a lista ou escolha outro.
 This server is full.	Este servidor está lotado.

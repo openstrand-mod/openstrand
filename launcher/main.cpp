@@ -1669,7 +1669,7 @@ void publicTick(){
 }
 const pl::Server* publicSelected(){int i=int(SendMessageW(child(PubRows),LB_GETCURSEL,0,0));return i>=0&&size_t(i)<publicServers.size()?&publicServers[size_t(i)]:nullptr;}
 // The main server (publiclist.h mainServer): looked at in the background when the first screen or its step is shown, at most twice a minute.
-update::Job mainJob;pl::MainNow mainNow,mainGot;bool mainSeen=false,otherServers=false;DWORD mainAt=0;std::string openJobId;
+update::Job mainJob;pl::MainNow mainNow,mainGot;bool mainSeen=false,otherServers=false;DWORD mainAt=0;std::string openJobId,openJobName;   // openJobName: known when it was chosen here, not from a link
 void lookAtMain(){
     if(mainJob.busy()||options.prepareOnly||(mainAt&&GetTickCount()-mainAt<30000))return;
     mainAt=GetTickCount();if(!mainAt)mainAt=1;
@@ -1683,7 +1683,7 @@ void mainTick(){
 void joinPublic(){
     if(!otherServers){
         if(!mainSeen||!mainNow.why.empty())throw std::runtime_error(mainSeen?mainNow.why:"Looking at the main server. Try again in a moment.");
-        auto mine=chosenSession();mine.openJob=openJobId;mine.mainServer=true;joinSession(pl::join(mainNow.server,mine,{options.direct}),true);openJobId.clear();return;}
+        auto mine=chosenSession();mine.openJob=openJobId;mine.mainServer=true;joinSession(pl::join(mainNow.server,mine,{options.direct}),true);openJobId.clear();openJobName.clear();return;}
     auto server=publicSelected();
     if(!server)throw std::runtime_error("Choose a server from the list first. Refresh the list if it is empty.");
     joinSession(pl::join(*server,chosenSession()));
@@ -1945,7 +1945,8 @@ constexpr int X0=24;   // left edge of the content (the page margin)
 // Play asks one thing at a time: first what to do (cards), then only what that choice needs, with a way back.
 const wchar_t* ModeTitles[]={L"Host a game",L"Join a friend",L"Play solo",L"Play online",L"The normal game"};
 const std::array<int,5> ModeCards{Host,Join,Solo,PubChoice,Normal};   // by choice
-void goHome(){atHome=true;scrollY[PagePlay]=0;if(!gameWasUp)playStatus.clear();}
+void goHome(){atHome=true;if(!openJobName.empty()){openJobId.clear();openJobName.clear();}   // the job of the day was chosen here, and left again
+    scrollY[PagePlay]=0;if(!gameWasUp)playStatus.clear();}
 void goStep(int mode){if(!gameWasUp&&(atHome||mode!=choice))playStatus.clear();choice=mode;atHome=false;scrollY[PagePlay]=0;}   // what was said about the last start is not said about this one
 void layoutPlay(int W){
     bool strandShown=haveStrand,ownerShown=strandShown&&owner::available(strandSession,keys),voiceShown=voiceWorker.running();
@@ -2007,7 +2008,7 @@ void layoutPlay(int W){
         y+=6;line(NormalNote,8);}
     if(pub){   // the main server first; other servers' lists only when asked for
         set(MainWhat,wtext(openJobId.empty()?"Your own story and your own save, in a world you share with everyone here. In the game, press F11 to find something to play: matches, deliveries and fights that other players made."
-            :"You opened a link to a job. Your game starts on the main server, and the job is waiting for you there."));line(MainWhat,10);
+            :openJobName.empty()?"You opened a link to a job. Your game starts on the main server, and the job is waiting for you there.":"The job of the day: "+openJobName+". Your game starts on the main server, and the job is waiting for you there."));line(MainWhat,10);
         set(MainNowLine,wtext(mainJob.busy()&&!mainSeen?std::string("Looking at the main server..."):mainSeen?pl::mainLine(mainNow):std::string()));
         ui::tone(child(MainNowLine),mainSeen&&!mainNow.why.empty()?th::Tone::Warn:th::Tone::Good);line(MainNowLine,12);
         if(!ownSave()){set(253,L"You have no co-op save yet, so the game would start a new story, and jobs are out in the open world. Copy a save you have first: Saves, Copy my saves into co-op.");ui::tone(child(253),th::Tone::Warn);line(253,12);}
@@ -2361,7 +2362,7 @@ void primary(){
     else if(choice==2){requireStart();auto s=chosenSession();s.secret=random32();options.game=gameFolder;launchGame(options,s);playStatus=options.prepareOnly?"Configuration prepared; no game started.":std::string(storeName())+" launch requested using separate co-op saves.";}
     else {
         auto paste=utf8(text(child(Paste)));
-        if(auto job=pl::jobLink(paste);!job.empty()){openJobId=job;set(Paste,L"");goStep(3);render();return;}   // a job of the main server
+        if(auto job=pl::jobLink(paste);!job.empty()){openJobId=job;openJobName.clear();set(Paste,L"");goStep(3);render();return;}   // a job of the main server
         if(paste.empty())throw std::runtime_error("Paste the group invite your friend sent you first (it starts with DSG-), or their openstrand:// link.");
         cr_result r{};bool group=false;int kind=recognise(paste,r,group);
         if(kind==CR_ERROR){char b[256];throw std::runtime_error(ci_error_text(r.error,r.other,b,sizeof(b)));}
@@ -3083,7 +3084,7 @@ void faceNodes(HWND parent,const std::vector<HWND>& all,float left,float top,fac
         if(k==L"ListBox"||k==L"ComboBox"||k==L"Edit")n.at={n.at.x-2,n.at.y-2,n.at.w+4,n.at.h+4};   // the border the controls draw around themselves
         out.nodes.push_back(std::move(n));}
 }
-constexpr int FaceGame=2100,FaceDetails=2101,FaceNews=2102,FaceNewsSeen=2103;bool faceDetails=false;
+constexpr int FaceGame=2100,FaceDetails=2101,FaceNews=2102,FaceNewsSeen=2103,FaceDay=2104;bool faceDetails=false;
 void showGame(){   // brings the game's window to the front
     EnumWindows([](HWND h,LPARAM)->BOOL{
         if(!IsWindowVisible(h)||GetWindow(h,GW_OWNER))return TRUE;DWORD pid=0;GetWindowThreadProcessId(h,&pid);const HANDLE p=OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION,FALSE,pid);if(!p)return TRUE;
@@ -3111,7 +3112,8 @@ face::Scene faceScene(){
         mode(PubChoice,3,"Play online","Matches, deliveries and fights with everyone on the main server. No invite needed.",0xE774);mode(Host,0,"Host a game","Play your story with friends. You get an invite to send.",0xE716);
         mode(Join,1,"Join a friend","Paste the invite your friend sent you.",0xE8FA);mode(Solo,2,"Play solo","Your co-op story on your own. Press F6 in the game to build jobs.",0xE77B);
         mode(Normal,4,"The normal game","Your own saves, online as usual, plus the comfort switches you like.",0xE7FC);
-        if(mainSeen){h.online=pl::mainLine(mainNow);h.answers=mainNow.why.empty();h.players=mainNow.online;if(!h.answers)h.online="The main server does not answer now";}
+        if(mainSeen){h.online=pl::mainLine(mainNow);h.answers=mainNow.why.empty();h.players=mainNow.online;if(!h.answers)h.online="The main server does not answer now";
+            if(!mainNow.day.id.empty()){h.day=mainNow.day.name;h.dayId=FaceDay;h.dayBest=mainNow.day.best.empty()?"Job of the day":"Job of the day. Best: "+mainNow.day.best;}}
     }else{std::vector<HWND> shown;for(auto c:controls[selectedTab]){const int id=GetDlgCtrlID(c);bool part=false;for(auto& x:SubPages)part|=x.first==id;if(!part)shown.push_back(c);}
         faceNodes(window,shown,float(X0),float(contentTop-scrollY[selectedTab]),s.page);}
     for(HWND h:facePopups){face::View v;v.title=narrowText(h);RECT r;GetClientRect(h,&r);std::vector<HWND> all;for(HWND c=GetWindow(h,GW_CHILD);c;c=GetWindow(c,GW_HWNDNEXT))all.push_back(c);
@@ -3129,7 +3131,8 @@ void faceDid(const face::Act& a){
             if(a.what==W::Part){for(auto& [id,page]:SubPages)if(id==a.id)switchTab(page);return;}
             if(a.what==W::Tongue){chooseLanguage();return;}
             if(a.what==W::Update){startUpdateDownload(false);return;}
-            if(a.id==FaceGame){showGame();return;}if(a.id==FaceDetails){faceDetails=true;return;}if(a.id==FaceNews){whatIsNew();return;}if(a.id==FaceNewsSeen){newsRead();return;}}
+            if(a.id==FaceGame){showGame();return;}if(a.id==FaceDetails){faceDetails=true;return;}if(a.id==FaceNews){whatIsNew();return;}if(a.id==FaceNewsSeen){newsRead();return;}
+            if(a.id==FaceDay&&!mainNow.day.id.empty()){openJobId=mainNow.day.id;openJobName=mainNow.day.name;goStep(3);render();return;}}
         const HWND c=faceControl(a.id);if(!c||!IsWindowEnabled(c))return;
         const auto k=ui::className(c);auto tell=[&](UINT code){SendMessageW(parent,WM_COMMAND,MAKEWPARAM(a.id,code),reinterpret_cast<LPARAM>(c));};
         if(a.what==W::Click&&k==L"Edit"){if(a.pad)typeWithPad(c);return;}
@@ -3263,7 +3266,7 @@ int WINAPI wWinMain(HINSTANCE instance,HINSTANCE,PWSTR,int showCommand){
             else if(a==L"--owner-set"){ownerKind("policy");ownerAction.sets.push_back(utf8(value()));}
             else if(a==L"--owner-report")ownerReport=utf8(value());
             else if(a==L"--port"){auto raw=utf8(value());if(raw.size()<4||raw.size()>5||raw.find_first_not_of("0123456789")!=std::string::npos)throw std::runtime_error("Host port must be 1024..65435.");auto v=std::stoul(raw);if(v<launcher::MinHostPort||v>launcher::MaxHostPort)throw std::runtime_error("Host port must be 1024..65435.");port=unsigned(v);}
-            else if(!pl::jobLink(utf8(a)).empty()){openJobId=pl::jobLink(utf8(a));choice=3;}
+            else if(!pl::jobLink(utf8(a)).empty()){openJobId=pl::jobLink(utf8(a));openJobName.clear();choice=3;}
             else if(a.rfind(L"openstrand://",0)==0||a.rfind(L"deathstranding-coop://",0)==0){pasted=utf8(a);choice=1;}   // and the earlier name's links
             else throw std::runtime_error("Unknown launcher option.");
         }LocalFree(argv);

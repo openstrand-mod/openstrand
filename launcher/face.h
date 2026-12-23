@@ -24,7 +24,7 @@ struct Tab { std::string name;uint16_t icon=0; };
 struct Part { int id=0;std::string name;bool on=false; };   // the pages under one tab
 struct Box { bool on=false;std::string title,text,yes,no;Tone tone=Tone::Plain;bool careful=false; };   // a question or a message; no "": only one answer; careful: Enter means no
 struct Mode { int id=0;std::string name,text,tag;uint16_t icon=0; };
-struct Home { bool on=false;std::vector<Mode> modes;std::string online,name,story,news;bool good=false;std::vector<Part> answersTo;bool answers=false;int players=-1;int nameId=0,last=-1; };   // the first screen; modes[0] is the large one
+struct Home { bool on=false;std::vector<Mode> modes;std::string online,name,story,news;bool good=false;std::vector<Part> answersTo;bool answers=false;int players=-1;int nameId=0,last=-1;std::string day,dayBest;int dayId=0; };   // the first screen; modes[0] is the large one; day: the job of the day on the main server, a button of its own
 struct Playing { bool on=false;std::string title,text,link;std::vector<Part> does;int players=0; };   // the game runs: what this window is for meanwhile; does[0] is the large button
 struct Scene {
     View page;Playing playing;int focus=0;std::vector<View> over;Box box;Home home;                 // over: windows on top, the last one is the one in use

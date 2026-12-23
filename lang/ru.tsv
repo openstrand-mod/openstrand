@@ -1907,6 +1907,10 @@ The main server gave an answer this version cannot read. Check for an update of 
 The main server does not answer. Check your internet connection, or try again in a few minutes.	Главный сервер не отвечает. Проверьте подключение к интернету или попробуйте через несколько минут.
 Online	Онлайн
 Nobody is playing right now. Be the first	Сейчас никто не играет. Будьте первым
+{1}, {#2} points	{1}, {#2} очк.
+Job of the day	Задание дня
+Job of the day. Best: {1}	Задание дня. Лучший: {1}
+The job of the day: {1}. Your game starts on the main server, and the job is waiting for you there.	Задание дня: {1}. Игра запустится на главном сервере, и задание будет ждать вас там.
 {#1} playing now	Сейчас играют: {#1}
 This server did not answer the launcher's ping, so it is not offered. Refresh the list or choose another.	Этот сервер не ответил на проверку лаунчера, поэтому не предлагается. Обновите список или выберите другой.
 This server is full.	Этот сервер заполнен.

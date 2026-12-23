@@ -1907,6 +1907,10 @@ The main server gave an answer this version cannot read. Check for an update of 
 The main server does not answer. Check your internet connection, or try again in a few minutes.	메인 서버가 응답하지 않아요. 인터넷 연결을 확인하거나 몇 분 뒤에 다시 시도해요.
 Online	온라인
 Nobody is playing right now. Be the first	지금 플레이하는 사람이 없어요. 첫 번째가 되어 봐요
+{1}, {#2} points	{1}, {#2}점
+Job of the day	오늘의 임무
+Job of the day. Best: {1}	오늘의 임무. 최고: {1}
+The job of the day: {1}. Your game starts on the main server, and the job is waiting for you there.	오늘의 임무: {1}. 게임이 메인 서버에서 시작되고, 임무가 거기서 기다려요.
 {#1} playing now	지금 {#1}명 플레이 중
 This server did not answer the launcher's ping, so it is not offered. Refresh the list or choose another.	이 서버가 런처의 핑에 응답하지 않아서 제안하지 않아요. 목록을 새로 고치거나 다른 서버를 골라요.
 This server is full.	이 서버는 가득 찼어요.

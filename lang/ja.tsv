@@ -1910,6 +1910,10 @@ The main server gave an answer this version cannot read. Check for an update of 
 The main server does not answer. Check your internet connection, or try again in a few minutes.	メインサーバーが応答しません。インターネット接続を確認するか、数分後にもう一度試してください。
 Online	オンライン
 Nobody is playing right now. Be the first	いま遊んでいる人はいません。最初の1人になろう
+{1}, {#2} points	{1}、{#2}ポイント
+Job of the day	今日のジョブ
+Job of the day. Best: {1}	今日のジョブ　最高：{1}
+The job of the day: {1}. Your game starts on the main server, and the job is waiting for you there.	今日のジョブ：{1}。ゲームはメインサーバーで始まり、ジョブがそこで待っています。
 {#1} playing now	いま{#1}人がプレイ中
 This server did not answer the launcher's ping, so it is not offered. Refresh the list or choose another.	このサーバーはランチャーのpingに応答しなかったため、表示されません。一覧を更新するか、別のものを選んでください。
 This server is full.	このサーバーは満員です。

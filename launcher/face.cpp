@@ -205,7 +205,8 @@ void home(const Pen& p,const Scene& s,float x,float y,float w,float h){
     const float gap=18*p.k,big=w*.585f,side=w-big-gap,foot=78*p.k,high=std::max(330*p.k,h-foot-gap);
     auto click=[&](int id){Act a;a.what=Act::Click;a.id=id;act(a);};
     {   // Play online: everyone in one world
-        const auto& o=m.modes[0];const auto i=hit(p,"h",o.id,x,y,big,high);const float g=std::min(1.f,i.glow),yy=y-g*2*p.k;help(i,o.text);
+        const auto& o=m.modes[0];const float dayX=x+256*p.k,dayW=big-286*p.k;Hit d;if(!m.day.empty())d=hit(p,"h",m.dayId,dayX,y+high-80*p.k,dayW,50*p.k);   // before the card: who comes first has the place
+        const auto i=hit(p,"h",o.id,x,y,big,high);const float g=std::min(1.f,i.glow),yy=y-g*2*p.k;help(i,o.text);
         p.glow(x,yy,big,high,20,Sea,.35f+g*1.2f);p.box(x,yy,big,high,rgb(0x0C1A23),20);p.d->PushClipRect({x+2,yy+2},{x+big-2,yy+high-2},true);
         for(int r=9;r>0;--r)p.d->AddCircleFilled({x+big*.72f,yy+high*.30f},float(r)*high*.085f,rgb(0x1E6C84,.055f));
         contours(p,x,yy,big,high,rgb(0x8BE0FF,.065f+.03f*g),float(p.t)*1.6f,26);network(p,x+big*.18f,yy,big*.80f,high*.62f,std::max(0,std::min(m.players,15)),.85f+.15f*g);
@@ -213,6 +214,9 @@ void home(const Pen& p,const Scene& s,float x,float y,float w,float h){
         const float pad=30*p.k,by=yy+high-pad-50*p.k;const ImU32 c=m.answers?Good:Gold;const std::string live=m.online.empty()?say("Looking at the server..."):m.online;
         {const std::string l=p.fit(p.f.bold,14,live,big-120*p.k);const float lw=p.measure(p.f.bold,14,l).x+38*p.k;p.box(x+pad,yy+pad,lw,30*p.k,rgb(0x06101A,.78f),15);const float beat=.55f+.45f*float(std::sin(p.t*2.6));p.d->AddCircleFilled({x+pad+17*p.k,yy+pad+15*p.k},7*p.k,fade(c,.25f*beat));p.d->AddCircleFilled({x+pad+17*p.k,yy+pad+15*p.k},4*p.k,c);p.text(p.f.bold,14,x+pad+29*p.k,yy+pad+6*p.k,mix(c,Text,.55f),l);}
         const auto sm=p.measure(p.f.text,17,o.text,big-2*pad);p.text(p.f.bold,40,x+pad,by-sm.y-70*p.k,Text,o.name);p.text(p.f.text,17,x+pad,by-sm.y-16*p.k,rgb(0xCFE0EA),o.text,0,big-2*pad);
+        if(!m.day.empty()){   // the job of the day: one click, and it waits for him there
+            const float dx=dayX,dw=dayW,e=std::min(1.f,d.glow);p.box(dx,by,dw,50*p.k,mix(rgb(0x8BE0FF,.09f),rgb(0x8BE0FF,.20f),e),12);p.edge(dx,by,dw,50*p.k,mix(rgb(0x8BE0FF,.20f),rgb(0x8BE0FF,.7f),e),12,p.k);
+            p.icon(0xE734,dx+25*p.k,by+25*p.k,17,Gold);const float tx=dx+48*p.k,room=dw-60*p.k;p.text(p.f.text,13,tx,by+6*p.k,Soft,p.fit(p.f.text,13,m.dayBest,room));p.text(p.f.bold,16.5f,tx,by+22.5f*p.k,Text,p.fit(p.f.bold,16.5f,m.day,room));ring(p,d,dx,by,dw,50*p.k,12);if(d.clicked)click(m.dayId);}
         if(button(p,o.id+100000,x+pad,by,210*p.k,50*p.k,o.name,Is::Primary,true,o.text,0xE768)||i.clicked)click(o.id);ring(p,i,x,yy,big,high,20);}
     const size_t cards=std::min<size_t>(m.modes.size(),6);const float ch=(high-float(cards-2)*gap)/float(cards-1);for(size_t n=1;n<cards;++n){
         const auto& o=m.modes[n];const float cy=y+float(n-1)*(ch+gap),cx=x+big+gap;const auto i=hit(p,"h",o.id,cx,cy,side,ch);const float g=std::min(1.f,i.glow),yy=cy-g*2*p.k;help(i,o.text);

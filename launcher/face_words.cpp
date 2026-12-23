@@ -28,7 +28,7 @@ template<class S,class F> void box(S& b,F f){f(b.title);f(b.text);f(b.yes);f(b.n
 template<class S,class F> void each(S& s,F f){
     view(s.page,f);for(auto& v:s.over)view(v,f);box(s.box,f);
     f(s.playing.title);f(s.playing.text);for(auto& p:s.playing.does)f(p.name);
-    for(auto& m:s.home.modes){f(m.name);f(m.text);f(m.tag);}f(s.home.online);f(s.home.story);f(s.home.news);for(auto& p:s.home.answersTo)f(p.name);
+    for(auto& m:s.home.modes){f(m.name);f(m.text);f(m.tag);}f(s.home.online);f(s.home.dayBest);f(s.home.day,1);f(s.home.story);f(s.home.news);for(auto& p:s.home.answersTo)f(p.name);
     for(auto& x:s.tabs)f(x.name);for(auto& p:s.parts)f(p.name);f(s.help,2);f(s.update);f(s.version);}
 template<class S,class F> void eachSetup(S& s,F f){
     f(s.title);f(s.text);f(s.primary);f(s.version);for(auto& g:s.games){f(g.store);f(g.state);}box(s.box,f);}
