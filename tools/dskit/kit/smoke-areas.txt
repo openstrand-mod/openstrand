@@ -95,6 +95,7 @@ data/story/*                none
 .github/*                   none
 vendor/*                    none
 launcher/vendor/*           none
+lang/*                      none
 LICENSE                     none
 .gitignore                  none
 dist/*                      none
@@ -408,6 +409,7 @@ mod/config.h ~\bcase_ledger\b                       ledger
 # ---- the smokes
 smoke input          covers: boot mod-core proxy kit-live                    seconds: 700
 smoke online         covers: signin server-core server-auth proxy    seconds: 800
+smoke gameservice    covers: signin proxy structures                 seconds: 900
 smoke shared         covers: structures server-world
 smoke exchange       covers: structures server-world
 smoke serverworld    covers: server-world
