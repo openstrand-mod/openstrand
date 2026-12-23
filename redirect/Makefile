@@ -13,7 +13,7 @@ endif
 # -static: MSYS2's toolchain otherwise links libwinpthread-1.dll dynamically and the binaries fail to start (0xC000007B).
 LIBS = -lshell32 -lole32 -luuid -lws2_32 -lwinhttp -lbcrypt -lwinmm
 PROXY_SRC = path_map.cpp module_policy.cpp audit_throttle.cpp objects.cpp network_policy.cpp crash_record.cpp test_run.cpp redirect.cpp proxy.cpp ../mod/config.cpp ../mod/comfort.cpp ../mod/flow.cpp ../mod/cargolabels.cpp
-PROXY_DEPS = ../common/crash_rules.h ../common/fileio.h feature_module.h ../mod/hotload_name.h ../common/diag_log.h ../common/crash_handler.h $(PROXY_SRC) ../mod/config.h redirect.h startup_policy.h release_startup_win.h package_win.h hook_list.h module_policy.h audit_throttle.h objects.h network_policy.h thread_trace.h virtual_pad.h virtual_kbm.h frame_cap.h api_lease.h iat_patch.h module_hold.h crash_record.h test_run.h ../mod/game_thread.h ../mod/build_stamps.h ../mod/mod.h
+PROXY_DEPS = ../common/crash_rules.h ../common/fileio.h feature_module.h ../mod/hotload_name.h ../common/diag_log.h ../common/crash_handler.h $(PROXY_SRC) ../mod/config.h redirect.h startup_policy.h release_startup_win.h comfort_win.h ../mod/comfort.h package_win.h hook_list.h module_policy.h audit_throttle.h objects.h network_policy.h thread_trace.h virtual_pad.h virtual_kbm.h frame_cap.h api_lease.h iat_patch.h module_hold.h crash_record.h test_run.h ../mod/game_thread.h ../mod/build_stamps.h ../mod/mod.h
 all: build/thread_trace_probe_module.dll build/thread_trace_probe.exe build/d3dcompiler_47.dll build/avrt.dll build/mutant-avrt-forward-broken.dll build/mutant-missing-config-closes.dll build/proxy_fixture.exe build/redirect_probe.exe build/redirect_probe_module.dll build/hooks-disabled.dll build/mutant-queries-unmapped.dll build/mutant-find-unmapped.dll build/mutant-attributes-unmapped.dll build/mutant-net-unhooked.dll build/net_probe.exe build/pad_probe.exe build/research-crash-fault.dll
 build:
 	mkdir -p build
@@ -114,11 +114,15 @@ build/mutant-testrun-no-trace.dll: $(AVRT_DEPS) | build
 	$(CXX) $(FLAGS) -DCOOP_PROXY_AVRT -DMUTANT_TESTRUN_NO_TRACE -shared $(PROXY_SRC) avrt.def -o $@ $(LIBS)
 build/mutant-testrun-no-patch.dll: $(AVRT_DEPS) | build
 	$(CXX) $(FLAGS) -DCOOP_PROXY_AVRT -DMUTANT_TESTRUN_NO_PATCH -shared $(PROXY_SRC) avrt.def -o $@ $(LIBS)
-avrt-proxy-test: build/avrt.dll build/mutant-avrt-forward-broken.dll build/proxy_fixture.exe $(TESTRUN_MUTANTS)
+# The starts of the normal game (comfort_win.h) run with the library they load, ../mod/build/comfort.dll.
+../mod/build/comfort.dll: FORCE
+	$(MAKE) -C ../mod build/comfort.dll
+FORCE:
+avrt-proxy-test: build/avrt.dll build/mutant-avrt-forward-broken.dll build/proxy_fixture.exe $(TESTRUN_MUTANTS) ../mod/build/comfort.dll
 	python3 -B -m unittest -q test_gen_proxy_stubs test_exit_safe
 	@./build/proxy_fixture.exe >/dev/null 2>&1; code=$$?; if test $$code -eq 126 -o $$code -eq 127; then echo "avrt-proxy-test: no Windows interop, skipped"; exit 0; fi; \
 	 w=$$(wslpath "$$(cmd.exe /c 'echo %TEMP%' 2>/dev/null | tr -d '\r')") && \
-	 python3 -B test_proxy_windows.py --work-dir "$$w" --fixture build/proxy_fixture.exe --proxy build/avrt.dll --mutant build/mutant-avrt-forward-broken.dll --test-run-mutants $(TESTRUN_MUTANTS) >build/avrt-proxy-test.log || { cat build/avrt-proxy-test.log; exit 1; }
+	 python3 -B test_proxy_windows.py --work-dir "$$w" --fixture build/proxy_fixture.exe --proxy build/avrt.dll --mutant build/mutant-avrt-forward-broken.dll --comfort ../mod/build/comfort.dll --test-run-mutants $(TESTRUN_MUTANTS) >build/avrt-proxy-test.log || { cat build/avrt-proxy-test.log; exit 1; }
 .PHONY: avrt-proxy-test
 # Crash and hang recorder (crash_record.h). Host: the pure rules and 3 mutants. Native Windows (WSL interop, no game):
 # the fixture exe drives off / handled / handled-dump / unhandled / exit-fault / hang / research (the default build must ignore

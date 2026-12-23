@@ -16,6 +16,7 @@ import os
 from pathlib import Path
 import shutil
 import subprocess
+import time
 import uuid
 
 
@@ -112,6 +113,48 @@ def test_run_cases(a, proxy=None):
     return problems, device
 
 
+def comfort_case(a, dll, settings, fields=None):
+    """The normal game with only the comfort switches (comfort_win.h): a start by its ticket, no environment of the proxy. The fixture is not the
+    game, so comfort.dll itself turns away; what is looked at is what the proxy does before and what it leaves alone."""
+    root = a.work_dir/('comfort-'+uuid.uuid4().hex)
+    data = root/'local'/'OpenStrand'
+    (data/'comfort').mkdir(parents=True); (data/'redirect-data'/'mod').mkdir(parents=True); game = root/'game'; game.mkdir()
+    (data/'redirect-data'/'mod'/'mod.json').write_text('{"not":"a config: reading it would end the start"}')
+    shutil.copyfile(a.fixture, game/'fixture.exe'); shutil.copyfile(a.proxy, game/'avrt.dll')
+    if dll: shutil.copyfile(dll, data/'comfort'/'comfort.dll')
+    (data/'comfort'/'comfort.json').write_text(settings)
+    ticket = dict(target=winpath(game/'fixture.exe'), expires=str(int(time.time())+100), COOP_MODULE_INSTANCE=winpath(data), COOP_NETWORK_POLICY='game')
+    ticket.update(fields or {}); (data/'launcher-session.ini').write_text(''.join(f'{k}={v}\n' for k, v in ticket.items()), encoding='utf-8')
+    env = {k: v for k, v in os.environ.items() if not k.startswith('COOP_')}; env['LOCALAPPDATA'] = winpath(root/'local')
+    if os.name != 'nt': env['WSLENV'] = 'LOCALAPPDATA'
+    r = subprocess.run([str(game/'fixture.exe')], cwd=game, env=env, capture_output=True, text=True, timeout=60)
+    status = data/'comfort'/'comfort-status.txt'
+    out = dict(folder=str(root), exit=r.returncode, status=status.read_text() if status.exists() else None, ticket_left=(data/'launcher-session.ini').exists(),
+               report=json.loads(r.stdout.strip().splitlines()[-1]) if r.returncode == 0 else {}, made=sorted(str(f.relative_to(data)) for f in data.rglob('*') if f.is_file()))
+    return out
+
+
+def test_comfort(a):
+    """Each start runs the program as it is; the status says what became of the switches."""
+    problems, on = [], '{"skip_results":true,"cargo_labels":"none"}'
+    every = {k: 'x' for k in ('COOP_REDIRECT_INSTANCE', 'COOP_REDIRECT_STEAM', 'COOP_REAL_LOCAL', 'COOP_REAL_ROAMING', 'COOP_REAL_DOCUMENTS', 'COOP_REAL_SAVEDGAMES', 'COOP_MODULE_POLICY', 'COOP_NETWORK_PEERS')}
+    for name, dll, settings, fields, status, left in (
+            ('the real library in a program that is not the game', a.comfort, on, None, 'off: ', False),
+            ('a key that is no comfort switch', a.comfort, '{"skip_results":true,"jobs":true}', None, 'off: comfort.json: jobs is no comfort switch', False),
+            ('nothing turned on', a.comfort, '{}', None, 'off: no comfort switch is on', False),
+            ('a library that could open a connection', a.proxy, on, None, 'off: comfort.dll is not the one it should be (', False),
+            ('no library', None, on, None, 'off: comfort.json or comfort.dll is missing', False),
+            ('a co-op ticket with the open network', a.comfort, on, every, None, True),
+            ('a ticket with another network policy', a.comfort, on, dict(COOP_NETWORK_POLICY='log-only'), None, True)):
+        c = comfort_case(a, dll, settings, fields); r = c['report']
+        good = c['exit'] == 0 and r.get('proxy_first') and r.get('forwarded') and not r.get('env_redirected') and c['ticket_left'] == left
+        good = good and (c['status'] is None if status is None else (c['status'] or '').startswith(status)) and not any('redirect-' in f and f.endswith('.log') for f in c['made'])
+        if not good: problems.append(f'comfort, {name}: {c}')
+        else: shutil.rmtree(c['folder'], ignore_errors=True)
+        if a.verbose: print(name, '->', c['status'])
+    return problems
+
+
 def main():
     p = argparse.ArgumentParser(description=__doc__)
     p.add_argument('--work-dir', type=Path, required=True)
@@ -119,14 +162,20 @@ def main():
     p.add_argument('--proxy', type=Path, required=True)
     p.add_argument('--mutant', type=Path, required=True, help='proxy with broken forwarding; must fail')
     p.add_argument('--test-run-mutants', type=Path, nargs='*', default=[], help='proxies whose exit trace or audio mute is broken; each must fail the test-run cases')
+    p.add_argument('--comfort', type=Path, help='comfort.dll (../mod/build/comfort.dll): the starts of the normal game too')
+    p.add_argument('--only-comfort', action='store_true')
+    p.add_argument('--verbose', action='store_true')
     a = p.parse_args()
     if not a.work_dir.is_dir():
         raise SystemExit('existing disposable --work-dir required')
+    if a.only_comfort:
+        problems = test_comfort(a); print('\n'.join(problems) or 'comfort: the proxy starts the normal game by its own ticket, and only comfort.dll'); return 1 if problems else 0
     good = run_case(a.work_dir, a.fixture, a.proxy)
     unicode = run_case(a.work_dir, a.fixture, a.proxy, UNICODE_NAME)
     no_proxy = run_case(a.work_dir, a.fixture, None)
     broken = run_case(a.work_dir, a.fixture, a.mutant)
     problems, device = test_run_cases(a)
+    if a.comfort: problems += test_comfort(a)
     survived = [str(m) for m in a.test_run_mutants if not test_run_cases(a, m)[0]]
     if survived:
         problems.append('test-run mutants survived: ' + ', '.join(survived))

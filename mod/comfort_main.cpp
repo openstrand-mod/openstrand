@@ -89,7 +89,8 @@ extern "C" __declspec(dllexport) int comfort_start(const wchar_t* config,int own
         c->set=comfort::parse(text.str());if(!c->set.any())throw std::runtime_error("no comfort switch is on");
         c->log.Open(diag::DefaultLogsDir(),"comfort");c->note("COMFORT the normal game with: "+comfort::words(c->set));
         try{
-            c->sampler=discovery::openHostSampler(discovery::PinnedHash);const auto* build=c->sampler->base.map();c->note(std::string("GAME build ")+(build?build->name:"steam"));
+            try{c->sampler=discovery::openHostSampler(discovery::PinnedHash);}catch(const std::exception& e){c->note(e.what());throw std::runtime_error("this version of the game is not one it knows");}
+            const auto* build=c->sampler->base.map();c->note(std::string("GAME build ")+(build?build->name:"steam"));
             dispatch::validateSites(*c->sampler,dispatch::PinnedSites);
             for(auto& s:c->sampler->sections)c->imageSize=std::max(c->imageSize,c->sampler->base.offset(s.address)+s.size);
             c->peekReturn=c->sampler->base+dispatch::PeekReturn;
