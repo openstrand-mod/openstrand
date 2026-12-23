@@ -25,13 +25,20 @@ std::vector<flyedit::Item> mine(const jobeditor::Editor&);   // the player's own
 std::vector<std::string> bar();                         // the nine at hand in the beginning
 // A whole job to begin with ("start:race"): its parts around the point aimed at, `ahead` metres the way the camera looks and `aside`
 // to its right. what "": only the lines of `then`; they follow the part, which is the chosen one then.
-struct Part { std::string what;double ahead=0,aside=0;std::vector<std::string> then; };
+// turn: the way it stands, degrees clockwise from the way the camera looks, -1 as anything placed.
+struct Part { std::string what;double ahead=0,aside=0;std::vector<std::string> then={};int turn=-1,lift=0; };   // lift: scenery on top of other scenery, decimetres
 std::vector<Part> parts(const std::string& id);
 // "start:surprise": another whole job for every number, for someone who has no idea yet: what it is about, where things are, who is in the way, the
 // weather and a song. Only what this build and this game have.
 std::vector<Part> surprise(uint32_t number);
 void deal(uint32_t number);   // which one `parts` gives from now on: what is seen in the hand is what is placed
 inline bool whole(const std::string& id){return id.rfind("start:",0)==0;}
+// Several things that stand together, in one go and joined ("scene:camp"): a camp, a street, a trench. As often as he likes.
+inline bool together(const std::string& id){return id.rfind("scene:",0)==0;}
+// Where a part goes for someone who points at `at` and looks `heading` degrees, and the line that puts it there on this ground.
+jobs::Point spot(const Part&,const jobs::Point& at,double heading);
+int facing(const Part&,double heading);
+std::vector<std::string> lines(const Part&,const jobs::Point& on,double heading);
 // The settings of what is chosen, else the job's own.
 struct Setting { overlay::Row look;std::string help,less,more; };
 std::vector<Setting> settings(const jobeditor::Editor&);

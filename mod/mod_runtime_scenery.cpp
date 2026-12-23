@@ -1,6 +1,7 @@
 // The game's own scenery in a job, and the lab's line for it (scenery.h).
 #include "runtime.h"
 #include "runtime_headers.h"
+#include "creator.h"
 #include "scenery.h"
 #include <algorithm>
 #include <sstream>
@@ -28,6 +29,11 @@ namespace mod_runtime {
             if(shows&&flyHand->item().rfind("kit:",0)==0){size_t n=0;   // a thing of his own: every piece of it
                 for(auto& x:editor->kits())if("kit:"+x.id==flyHand->item())for(auto& o:x.things)if(const auto* k=mod::scenerykinds::find(o.asset))
                     wants.push_back(mod::scenery::want("in the hand/"+std::to_string(n++),*k,{flyAim.at.x+o.at.x,flyAim.at.z+o.at.z,flyAim.at.y+o.at.y},o.yaw,o.lift,o.tilt,true));}
+            if(shows&&(mod::creator::together(flyHand->item())||mod::creator::whole(flyHand->item()))){   // a whole scene or job: the scenery in it
+                const auto look=mod::flycam::forward(flycamView);const double h=std::atan2(double(look[0]),double(look[1]))*180/3.14159265358979;size_t n=0;
+                for(auto& part:mod::creator::parts(flyHand->item()))if(const auto* k=mod::scenerykinds::find(part.what)){auto on=mod::creator::spot(part,flyAim.at,h);
+                    auto& low=sceneryLows[n];if(now>=low.first+200||!low.first){const auto g=groundUnder(on.x,on.z,on.y);low={now,g.found?double(g.z)-flyAim.at.y:0};}
+                    wants.push_back(mod::scenery::want("in the hand/"+std::to_string(n++),*k,{on.x,on.z,flyAim.at.y+low.second},float(mod::creator::facing(part,h)),part.lift,0,true));}}
             if(shows)if(const auto* k=mod::scenerykinds::find(flyHand->held())){
                 const auto& p=flyAim.at;const float yaw=float(mod::flyedit::Hand::facing(flyAim));
                 if(now>=sceneryLowAt+100||flyHand->held()!=sceneryLowOf){sceneryLowAt=now;sceneryLowOf=flyHand->held();sceneryLow=editor->sunk(sceneryLowOf,p,yaw);}

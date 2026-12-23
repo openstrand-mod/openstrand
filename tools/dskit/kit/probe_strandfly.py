@@ -610,6 +610,21 @@ def town(p):
     p.command('the draft closed', 'puppet.job', ['edit', 'close'], r'^STRANDBOX close', capture=show, kind='native', stop=False); p.observe('all of it gone', 30, show, until=r'^SCENERY file \S*ruin\S* let go', offset=mark); p.shot('town-gone')
 
 
+def scenes(p):
+    """The ready-made scenes, each from its card: seen whole in the hand, placed in one press, looked at from the air and by Sam, and taken away in one."""
+    show = r'^(SCENERY|STRANDBOX|GODMODE) '; p.ride('goto', *OUTDOORS)
+    job = lambda what, *line, **k: p.command(what, 'puppet.job', ['edit', *line], k.pop('expect', r'^STRANDBOX '), capture=show, kind='native', **k)
+    fly = lambda what, *line: p.command(what, 'puppet.flycam', list(line), r'^FLYCAM ', capture=r'^FLYCAM aim', kind='native', stop=False)
+    p.command('nobody dies on this one', 'puppet.cargo', ['godmode', 'on'], r'^GODMODE', capture=show, stop=False); job('a new draft', 'new', expect=r'^STRANDBOX new')
+    p.pad('F6: up', 'key F6 250', 'wait 4000', 'press B 120', 'wait 400', expect=r'^STRANDBOX flying', capture=show, stop=True)
+    for name in ('MULE camp', 'Dead street', 'Container yard', 'Roadblock', 'Trench', 'Bombed square'):
+        tag = name.lower().replace(' ', '-'); fly('over the field', 'goto', 1180, 238, 172, 0, 38); p.sleep(1)
+        p.pad(name + ': its card', 'press BACK 120', 'wait 500', *[f'key {"SPACE" if c == " " else c.upper()} 70' for c in name], 'wait 400', 'press A 150', 'wait 2500', capture=show); p.shot(f'scene-{tag}-hand')
+        p.pad(name + ': placed', 'press A 150', 'wait 3500', expect=r'^STRANDBOX group', bad=r': refused', capture=show); job('nothing chosen', 'sel', 'none'); fly('looked at', 'goto', 1180 - 34, 250 - 30, 178, 45, 30); p.sleep(2); p.shot(f'scene-{tag}-air')
+        fly('from the ground', 'goto', 1180, 243, float(ground(p, 1180, 243)) + 1.8, 0, 2); p.sleep(2); p.shot(f'scene-{tag}-ground'); job('all of it', 'undo'); p.sleep(3)
+    job('closed', 'close')
+
+
 def gallery(p):
     """Every piece of every card once, in rows in the air, from the smallest to the largest: a picture a page. GALLERY=card,card: only those."""
     import os, re
@@ -624,8 +639,8 @@ def gallery(p):
             rec, new = p.command(f'{card} from {at}', 'puppet.environment', ['scenery', 'show', card, at, '1150', '262', '230'], r'^SCENERY show ', capture=show, kind='native')
             m = re.search(r'^SCENERY show \S+ (\d+) to (\d+) of \d+, (\S+) by (\S+) m', new, re.M)
             if not m: break
-            w, d = float(m[3]), float(m[4]); far = max(w * .62, d * .95, 4) * 1.05
-            fly('looked at', 'goto', 1150 + w / 2, 262 + d / 2 - far * .72, 230 + far * .72, 0, 45); p.sleep(3.5); p.shot(f'gallery-{card}-{page}'); at = int(m[2]) + 1; page += 1
+            w, d = float(m[3]), float(m[4]); far = max(w * .5, d * .75, 2.5)
+            fly('looked at', 'goto', 1150 + w / 2, 262 + d / 2 - far * .9, 230 + far * .75, 0, 36); p.sleep(3.5); p.shot(f'gallery-{card}-{page}'); at = int(m[2]) + 1; page += 1
     p.command('all of it away', 'puppet.environment', ['scenery', 'clear'], r'^SCENERY 0 asked', capture=show, kind='native'); fly('back', 'off')
 
 
@@ -723,6 +738,7 @@ STEPS = [('start', 'native', 'F6: Strandbox opens and the camera leaves Sam', st
          ('scenery', 'native', 'the game\'s own ruins, tents and wrecks at will', scenery),
          ('pieces', 'native', 'the scenery by its cards: seen in the hand, placed, moved, a camp and a street', pieces),
          ('town', 'native', 'how many pieces a game holds, and how fast it still is', town),
+         ('scenes', 'native', 'the ready-made scenes: a camp, a street, a yard, a roadblock, a trench, a square', scenes),
          ('gallery', 'native', 'a picture of every piece of scenery there is', gallery),
          ('surprise', 'native', 'three surprises, each seen, placed and played, and things set out in a circle, a line and rows', surprise),
          ('shown', 'native', 'a group to look at while he builds, and one of three that comes', shown),

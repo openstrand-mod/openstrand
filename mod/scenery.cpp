@@ -156,7 +156,7 @@ Api nativeApi(discovery::Sampler& s,std::function<uint64_t()> porter,std::functi
     *walk=[sp,q,walk=std::weak_ptr<Walk>(walk)](uint64_t p,const puppet::Transform& at,unsigned depth,std::vector<Part>& meshes,std::vector<Part>& bodies){
         uint64_t c=0;std::vector<uint64_t> all;if(depth>8||!q(p+PrefabCollection,c)||!c||!al::collectionObjects(*sp,c,all))return false;
         for(uint64_t o:all){uint64_t vt=0;puppet::Transform own;if(!q(o,vt))return false;
-            const bool mesh=vt==sp->base+MeshVtable,body=vt==sp->base+BodyVtable,nested=vt==sp->base+NestedVtable;if(!mesh&&!body&&!nested)continue;
+            const bool mesh=vt==sp->base+MeshVtable||vt==sp->base+DsMeshVtable||vt==sp->base+AnimatedMeshVtable,body=vt==sp->base+BodyVtable||vt==sp->base+TriggerVtable,nested=vt==sp->base+NestedVtable;if(!mesh&&!body&&!nested)continue;
             const uint64_t from=o+(body?BodyPlace:NodePlace);if(!sp->read(from,own.position.data(),24)||!sp->read(from+24,own.rotation.data(),36))return false;
             const auto there=compose(at,own);
             if(nested){uint64_t in=0;const auto again=walk.lock();if(!q(o+NestedPrefab,in)||!again||(in&&!(*again)(in,there,depth+1,meshes,bodies)))return false;}

@@ -27,7 +27,7 @@ constexpr uint64_t EntityVtable=0x3cf9868,PrefabVtable=0x3ba7970,DsPrefabVtable=
     PhysicsWorld=0x578c140,PhysicsWorldVtable=0x3bdb328;
 constexpr uint64_t PrefabCollection=0x20,HeldPrefab=0x330,Meshes=0x338,MeshArray=0x340,Bodies=0x348,BodyArray=0x350,BodyIndex=0x70,Layers=0x358,LayerArray=0x360,BodyVtable=0x3bdde88,SetLayerSlot=0x68,SetLayer=0x1c46690;
 // Of the prefab's own objects, and what puts a mesh or a body somewhere else.
-constexpr uint64_t MeshVtable=0x3bbcf28,NestedVtable=0x3ba7840,NodePlace=0x20,MeshResource=0xd0,NestedPrefab=0xb0,BodyResource=0x30,BodyPlace=0x98,SetNodePlace=0x1e0b020,MeshMovedSlot=0x68,MeshMoved=0x1b19cd0,
+constexpr uint64_t MeshVtable=0x3bbcf28,DsMeshVtable=0x3e20448,AnimatedMeshVtable=0x3bab6e8,TriggerVtable=0x3bd7510,NestedVtable=0x3ba7840,NodePlace=0x20,MeshResource=0xd0,NestedPrefab=0xb0,BodyResource=0x30,BodyPlace=0x98,SetNodePlace=0x1e0b020,MeshMovedSlot=0x68,MeshMoved=0x1b19cd0,
     SetBodyPlaceSlot=0xb0,SetBodyPlace=0x1c46ee0;
 constexpr uint32_t NoTouch=0x7f;                                               // the layer the game itself gives an invisible one's bodies
 constexpr const char* EmptyPath="ds/entities/gimmick/pe_dynamic_prefab";

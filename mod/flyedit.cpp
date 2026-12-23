@@ -127,7 +127,7 @@ Out Hand::step(const Buttons& given,const Aim& aim,const Seen& seen,uint64_t now
         else if(!aim.found)out.say="Point at the ground to place it.";
         else if(!item().empty()){const auto* i=itemOf(item());out.lines.push_back("put "+held()+" "+place(aim.at)+(i&&!i->looks.empty()?" "+std::to_string(facing(aim)):std::string()));
             if(item().rfind("start:",0)==0){if(!before_.empty())bar_[slot_]=before_;}   // a whole job: placed once, and not dragged
-            else{holding_=true;grabbed_=last_=aim.at;}}   // held on: it follows the aim
+            else if(item().rfind("scene:",0)!=0){holding_=true;grabbed_=last_=aim.at;}}   // held on: it follows the aim
     }else if(b.act&&holding_&&aim.found){
         const double from=route::ground(aim.at,dragging_?last_:grabbed_);
         // A press is not a drag: the hand has to move first, or a click would shift the thing under it.

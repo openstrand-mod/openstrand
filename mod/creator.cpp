@@ -89,7 +89,7 @@ bool offered(const Option&,const std::string& kind,const trapopts::Options& has,
 std::string facts(const Kind& k){
     std::vector<std::string> v;
     if(k.id=="start:surprise")return "What it is about|Who is in the way|What to ride|The weather|A song";
-    if(whole(k.id)){std::map<std::string,int> n;for(auto& p:parts(k.id))if(!p.what.empty()&&p.what!="start"){const auto* x=find(p.what);const std::string name=x?x->name:p.what;if(!n[name]++)v.push_back(name);}
+    if(whole(k.id)||together(k.id)){std::map<std::string,int> n;for(auto& p:parts(k.id))if(!p.what.empty()&&p.what!="start"){const auto* x=find(p.what);const std::string name=x?x->name:p.what;if(!n[name]++)v.push_back(name);}
         std::string s;for(auto& i:v)s+=(s.empty()?"":"|")+i+(n[i]>1?" x"+std::to_string(n[i]):"");return s;}
 const auto* x=spawnkinds::find(k.id);
     if(x){if(x->limit>1)v={"How many","Spread"};int ways=0;for(auto b:{spawnkinds::Behaviour::Roam,spawnkinds::Behaviour::Hold,spawnkinds::Behaviour::Toward})ways+=spawnkinds::allows(*x,b);if(ways>1)v.push_back("What it does");
@@ -105,7 +105,7 @@ std::string songName(unsigned id){for(auto& s:known())if(s.id==id)return s.title
 const std::vector<overlay::Shelf>& shelves(){
     static size_t with=size_t(-1);static std::vector<overlay::Shelf> v;
     if(with==known().size()&&!stale)return v;
-    with=known().size();stale=false;v=[]{std::vector<overlay::Shelf> s{{"Begin with",Wand,Ice,0},{"The job",Flag,Ice,0},{"Compete",Capture,Amber,0},{"Cargo",Crate,Gold,0},{"Vehicles",Truck,Mint,0},{"Structures",Shelter,Clay,0},{"Ruins",Ruin,SceneryTints[0],0},{"Buildings",House,SceneryTints[1],0},{"Camps",Tent,SceneryTints[2],0},{"Things",Car,SceneryTints[3],0},{"Nature",Cliff,SceneryTints[4],0},{"Weather",Rain,Sky,0},{"Songs",Note,Leaf,0},
+    with=known().size();stale=false;v=[]{std::vector<overlay::Shelf> s{{"Begin with",Wand,Ice,0},{"The job",Flag,Ice,0},{"Compete",Capture,Amber,0},{"Scenes",Layers,Mint,0},{"Cargo",Crate,Gold,0},{"Vehicles",Truck,Mint,0},{"Structures",Shelter,Clay,0},{"Ruins",Ruin,SceneryTints[0],0},{"Buildings",House,SceneryTints[1],0},{"Camps",Tent,SceneryTints[2],0},{"Things",Car,SceneryTints[3],0},{"Nature",Cliff,SceneryTints[4],0},{"Weather",Rain,Sky,0},{"Songs",Note,Leaf,0},
         {"Enemies",Mule,Coral,0},{"BTs",Bt,Violet,0},{"War machines",Tank,Rose,0},{"Bosses",Titan,Blood,0}};
         for(auto& k:kinds())for(auto& x:s)x.count+=x.name==k.shelf;
         s.erase(std::remove_if(s.begin(),s.end(),[](auto& x){return !x.count;}),s.end());
@@ -137,7 +137,13 @@ std::vector<Kind>& table(){
             {"start:surprise","Surprise me","No idea yet? A new job every time, to play as it is or to change.","New",Star,Ice,"Begin with"},
             {"checkpoint","Checkpoint","A place to reach, in the order you place them.","",Pin,Ice,"The job"},{"finish","Delivery point","Where the cargo goes.","",Delivery,Ice,"The job"},
             {"area","Area","Link enemies with it: they come when someone walks in.","",Layers,Ice,"The job"},{"message","Message","Words shown to whoever walks in here.","",Message,Ice,"The job"},{"start","Start","Where the job begins.","",Flag,Ice,"The job"},
-            {"capture","Capture zone","A point a second for whoever holds it alone.","",Capture,Amber,"Compete"}};
+            {"capture","Capture zone","A point a second for whoever holds it alone.","",Capture,Amber,"Compete"},
+            {"scene:camp","MULE camp","Tents, crates and sandbags, and six MULEs who live there.","",Tent,Mint,"Scenes"},
+            {"scene:street","Dead street","Ruins on both sides, wrecks and rubble between them.","",Ruin,Mint,"Scenes"},
+            {"scene:yard","Container yard","Lanes and corners: good cover for a match.","",Container,Mint,"Scenes"},
+            {"scene:roadblock","Roadblock","Cars across the way and four MULEs behind them.","",Barrier,Mint,"Scenes"},
+            {"scene:trench","Trench","A line of trench with dead soldiers and a gun.","",Trench,Mint,"Scenes"},
+            {"scene:square","Bombed square","Broken house fronts, rubble, and soldiers in it.","",Ruin,Mint,"Scenes"}};
         constexpr uint32_t Crates[]={rgb(0xF2C14E),rgb(0xF2A33C),rgb(0xB9C7D6),rgb(0xE6DCC8),rgb(0x9BD770),rgb(0xD49BE8),rgb(0xF6E27A)};size_t n=0;
         auto add=[&](const std::string& id,const std::string& name,const char* shelf,uint32_t tint){const auto* t=textOf(id);k.push_back({id,name,t?t->text:"",t?t->tag:"",t?t->icon:uint16_t(Blank),tint,shelf});};
         for(auto& c:cargokinds::Kinds)add(c.name,c.title,"Cargo",Crates[n++%7]);
@@ -284,8 +290,18 @@ std::vector<Part> surprise(uint32_t number){
 std::vector<std::string> bar(){return {"checkpoint","finish","resins_small","capture","message","shelter","truck","mule","titan"};}
 namespace { uint32_t dealt=1; }
 void deal(uint32_t number){dealt=number;}
+jobs::Point spot(const Part& p,const jobs::Point& at,double heading){
+    const double h=heading*3.14159265358979/180;return {at.x+p.ahead*std::sin(h)+p.aside*std::cos(h),at.y,at.z+p.ahead*std::cos(h)-p.aside*std::sin(h)};}
+int facing(const Part& p,double heading){const int d=int(std::lround(heading))+std::max(0,p.turn);return (d%360+360)%360;}
+std::vector<std::string> lines(const Part& p,const jobs::Point& on,double heading){
+    char b[200];std::snprintf(b,sizeof b,"put %s %.2f %.2f %.2f",p.what.c_str(),on.x,on.y,on.z);std::vector<std::string> v{b};
+    if(p.turn>=0){if(scenerykinds::is(p.what)||p.what.rfind("look:",0)==0)v[0]+=" "+std::to_string(facing(p,heading));else v.push_back("face "+std::to_string(facing(p,heading)));}
+    if(p.lift)v.push_back("set lift "+std::to_string(p.lift));
+    return v;}
+namespace { std::vector<Part> scene(const std::string& id); }
 std::vector<Part> parts(const std::string& id){
     if(id=="start:surprise")return surprise(dealt);
+    if(together(id))return scene(id.substr(6));
     if(id=="start:delivery")return {{"start",0,0,{}},{"resins_small",6,-3,{}},{"resins",6,0,{}},{"metals",6,3,{}},{"truck",2,12,{}},{"mule",60,-12,{"set count 2"}},{"mule",70,14,{}},{"finish",120,0,{"set size 15"}},{"",0,0,{"sel none"}}};
     if(id=="start:race")return {{"start",0,0,{}},{"trike",5,-4,{}},{"trike",5,4,{}},{"checkpoint",60,20,{}},{"checkpoint",120,-20,{}},{"checkpoint",180,25,{}},{"checkpoint",240,0,{"set size 15"}},{"",0,0,{"sel none","set mode race"}}};
     if(id=="start:capture")return {{"start",-60,0,{}},{"capture",0,0,{"set size 25"}},{"shelter",0,-45,{}},{"watchtower",0,45,{}},{"storm",0,0,{"set size 150"}},{"",0,0,{"sel none","set mode race","set points 100","set minutes 10"}}};
@@ -296,6 +312,37 @@ std::vector<Part> parts(const std::string& id){
     if(id=="start:ambush")return {{"start",0,0,{}},{"checkpoint",120,0,{"set size 15"}},{"mule",70,-18,{"set count 2"}},{"mule",70,18,{"set count 2"}},{"area",60,0,{"set size 20","link @2","link @3","sel none"}}};
     if(id=="start:boss")return {{"start",-70,0,{}},{"titan",0,0,{}},{"shelter",-60,-15,{}},{"generator",-60,15,{}},{"",0,0,{"sel none","set points 100","set minutes 15"}}};
     return {};
+}
+// ---- Whole scenes ----
+namespace {
+// Pieces that go together, looked at in the running game (dskit probe strandfly --steps scenes). Ahead is away from the camera.
+std::vector<Part> scene(const std::string& id){
+    std::vector<Part> v;auto put=[&](const char* piece,double ahead,double aside,int turn,int lift=0){v.push_back({std::string(scenerykinds::Prefix)+piece,ahead,aside,{},turn,lift});};
+    auto who=[&](const char* kind,double ahead,double aside,std::vector<std::string> then){v.push_back({kind,ahead,aside,std::move(then)});};
+    if(id=="camp"){   // three tents around a yard, what they stole and what they sit on, sandbags towards whoever comes
+        put("mnmd_tent_p017",19,0,0);put("mnmd_tent_p028",3,17,270);put("mnmd_tent_p025",4,-16,90);
+        put("assh_antn_b101_c002",10,9,0);put("assh_gnrt_b102_c001",11,-9,30);put("assh_boxx_b112_c003",7,5,10);put("assh_boxx_b108_c001",6,6.4,60);put("assh_wdpl_b102_c001",9,-4,80);put("assh_cmsp_b101_c007",1,0,0);
+        put("assh_sdbg_b002_c016",-9,-7,0);put("assh_sdbg_b002_c016",-10,-2.4,8);put("assh_sdbg_b002_c016",-9,7,350);put("mnmd_brcd_b001_c005",-8,12,20);
+        who("mule",2,1,{"set count 4","set size 7"});who("mule",13,6,{"set count 2","set size 4","set behaviour hold"});}
+    else if(id=="street"){   // two rows of ruins with a road of wrecks between them
+        put("ruin_buld_p005",22,-28,90);put("ruin_buld_p009",24,32,270);put("a02_ruin_buld_p011",56,-24,90);put("ruin_wall_p002",62,24,270);
+        put("assh_vhcl_p022",10,-5,20);put("assh_vhcl_p018",22,4,160);put("assh_vhcl_p019",38,-3,75);put("assh_vhcl_p023",52,5,10);
+        put("mnmd_rbbl_b104_c001",44,-10,0);put("mnmd_rbbl_b104_c001",12,12,130);put("mnmd_rbbl_b104_c001",66,2,60);}
+    else if(id=="yard"){   // lanes between containers, two of them stacked: cover from every side
+        const char* const c[]={"assh_cntn_b101_c001","assh_cntn_b101_c003","assh_cntn_b101_c004","assh_cntn_b101_c002","assh_cntn_b101_c006","assh_cntn_b101_c005"};
+        put(c[0],6,-12,0);put(c[1],6,0,90);put(c[2],6,12,0);put(c[3],16,-6,90);put(c[4],16,7,90);put(c[5],26,-13,15);put(c[0],26,0,90);put(c[1],26,12,0);
+        put(c[2],6,0,90,25);put(c[3],26,0,90,25);put("assh_boxx_b112_c003",11,-1,20);put("assh_boxx_b108_c001",20,3,50);put("assh_pllt_b102_c001",12,9,10);}
+    else if(id=="roadblock"){   // cars across the way, barriers, and those who put them there
+        put("assh_vhcl_p019",4,-4,80);put("assh_vhcl_p021",5,4,100);put("mnmd_brcd_b001_c005",0,-8,0);put("mnmd_brcd_b001_c005",0,-5.5,5);put("mnmd_brcd_b001_c005",0,6,355);put("mnmd_brcd_b001_c005",0,8.5,0);
+        put("assh_sdbg_b002_c016",9,-7,0);put("assh_sdbg_b002_c016",9,7,0);put("assh_lght_b109_c001",7,0,0);who("mule",12,0,{"set count 4","set size 6","set behaviour hold"});}
+    else if(id=="trench"){   // a line of trench wall, sandbags on it, and the dead soldiers in it
+        for(int i=-2;i<=2;++i)put("mnmd_trch_p013",0,i*5.2,0);
+        for(int i=-2;i<=2;++i)put(i%2?"assh_sdbg_b002_c016":"mnmd_sdbg_b001_c009",-3,i*5.,0);
+        who("soldier",5,0,{"set count 4","set size 9","set opt.formation line"});who("gun_ww1",2,14,{});}
+    else if(id=="square"){   // what the bombs left of a square
+        put("war2_buld_p002",38,-22,90);put("war2_wall_p009",34,24,270);put("war2_wall_p012",62,2,180);put("mnmd_rbbl_b104_c001",20,-8,0);put("mnmd_rbbl_b104_c001",30,6,90);put("mnmd_rbbl_b104_c001",44,-4,200);
+        put("assh_vhcl_p023",14,8,40);who("soldier_ww2",34,0,{"set count 4","set size 10"});}
+    return v;}
 }
 // ---- The settings ----
 namespace {
@@ -503,8 +550,8 @@ overlay::Scene Painter::paint(const View& v){
     const auto* held=find(hand.item());
     if(held&&v.aim.found&&v.aim.thing.empty()&&!e.dragging()&&!hand.open()&&v.waiting.empty()&&v.asks.empty()){
         const auto p=at(v.aim.at);
-        if(whole(held->id)){const double h=v.heading*3.14159265358979/180;for(auto& part:parts(held->id)){const auto* k=find(part.what);if(!k)continue;
-            overlay::Label l;l.at={p[0]+part.ahead*std::sin(h)+part.aside*std::cos(h),p[1]+part.ahead*std::cos(h)-part.aside*std::sin(h),p[2]+1};l.icon=k->icon;l.color=k->tint;l.text=k->name;l.weight=0;s.labels.push_back(l);overlay::Ring g;g.at=l.at;g.at[2]-=1;g.radius=2.5;g.color=(k->tint&0xffffff)|0x90000000;s.rings.push_back(g);}}
+        if(whole(held->id)||together(held->id)){for(auto& part:parts(held->id)){const auto* k=find(part.what);if(!k||scenerykinds::is(part.what))continue;   // scenery is seen itself
+            const auto on=spot(part,v.aim.at,v.heading);overlay::Label l;l.at={on.x,on.z,p[2]+1};l.icon=k->icon;l.color=k->tint;l.text=k->name;l.weight=0;s.labels.push_back(l);overlay::Ring g;g.at=l.at;g.at[2]-=1;g.radius=2.5;g.color=(k->tint&0xffffff)|0x90000000;s.rings.push_back(g);}}
         else{double r=2;if(auto* b=buildkinds::find(held->id))r=b->radius;else if(auto* q=scenerykinds::find(hand.held()))r=q->radius();else if(auto* c=vehiclekinds::find(held->id))r=c->radius;else if(held->id=="capture")r=20;else if(held->id=="area")r=30;else if(held->shelf=="Songs")r=25;else if(held->id=="message"||held->id=="checkpoint"||held->id=="finish"||held->id=="start")r=10;else if(skykinds::find(held->id))r=skykinds::RadiusDefault;else if(auto* x=spawnkinds::find(held->id))r=std::max(3.0,x->spread);
             overlay::Ring g;g.at=p;g.radius=float(r);g.color=(held->tint&0xffffff)|0xa0000000;g.width=2;s.rings.push_back(g);}}
     for(auto i=rims_.begin();i!=rims_.end();)i=alive.count(i->first)?std::next(i):rims_.erase(i);

@@ -467,17 +467,18 @@ bool flycamAllowed(Runtime& r){return r.inWorldNow()&&!(r.cache.local.flags&(ds:
     }
     // A whole job around the point aimed at, turned the way the view looks, every part of it on its own ground; one step of undo.
     void Runtime::flyBegin(const std::string& id,const mod::flyedit::Point& at,uint64_t now){
-        const auto look=mod::flycam::forward(flycamView);const double h=std::atan2(double(look[0]),double(look[1]));std::vector<std::string> made;unsigned refused=0;
+        const auto look=mod::flycam::forward(flycamView);const double h=std::atan2(double(look[0]),double(look[1]))*180/3.14159265358979;std::vector<std::string> made;unsigned refused=0;
         auto run=[&](const std::string& l){const auto r=editor->apply(l,{},now);note(("STRANDBOX "+routeJson(l)+": "+routeJson(r.line)+"\n").c_str());refused+=!r.ok;};
         const bool any=id=="start:surprise",had=editor->things().size()>1;
         editor->apply("batch begin",{},now);
         for(auto& p:mod::creator::parts(id)){
-            if(!p.what.empty()){const double x=at.x+p.ahead*std::sin(h)+p.aside*std::cos(h),y=at.z+p.ahead*std::cos(h)-p.aside*std::sin(h);const auto g=groundUnder(x,y,at.y);
-                char b[160];std::snprintf(b,sizeof b,"put %s %.2f %.2f %.2f",p.what.c_str(),x,g.found?double(g.z):at.y,y);run(b);made.push_back(editor->selected().empty()?std::string():editor->selected().front());}
+            if(!p.what.empty()){auto on=mod::creator::spot(p,at,h);const auto g=groundUnder(on.x,on.z,at.y);if(g.found)on.y=g.z;
+                for(auto& l:mod::creator::lines(p,on,h))run(l);made.push_back(editor->selected().empty()?std::string():editor->selected().front());}
             for(auto l:p.then){if(const auto n=l.find('@');n!=std::string::npos){const size_t k=size_t(std::atoi(l.c_str()+n+1));l=l.substr(0,n)+(k<made.size()?made[k]:std::string());}run(l);}}
+        if(mod::creator::together(id)){run("sel none");for(auto& m:made)run("seladd "+m);run("group");}   // one thing from here on, to be turned and moved as such
         if(any&&editor->draft().name=="New job")run("write "+mod::creator::ideas(*editor,mod::creator::Words::Job).front());   // a name that fits it
         editor->apply("batch end",{},now);if(any){mod::creator::deal(uint32_t(now));if(!had&&!refused){flyBelow.reset();flyLook(true);}}   // another one the next time; and all of it to look at, M goes back down
-        const auto* k=mod::creator::find(id);flySay=refused?"Some of it could not be placed here":(any?"\""+editor->draft().name+"\"":k?k->name:id)+" placed: change anything, or press play";flyGood=!refused;flySaidAt=now;flySayUntil=now+5000;
+        const auto* k=mod::creator::find(id);flySay=refused?"Some of it could not be placed here":(any?"\""+editor->draft().name+"\"":k?k->name:id)+(mod::creator::together(id)?" placed: turn it, move it, or place another":" placed: change anything, or press play");flyGood=!refused;flySaidAt=now;flySayUntil=now+5000;
     }
     mod::creator::View Runtime::flyView(){
         mod::creator::View v;v.deeds=flyDeeds;v.editor=editor.get();v.hand=flyHand.get();v.aim=flyAim;v.pad=flyPadUsed;v.eye=flycamView.at;const auto look=mod::flycam::forward(flycamView);v.heading=std::atan2(double(look[0]),double(look[1]))*180/3.14159265358979;
@@ -539,7 +540,7 @@ bool flycamAllowed(Runtime& r){return r.inWorldNow()&&!(r.cache.local.flags&(ds:
         // A thing behind the hill is not pointed at.
         if(a.found&&!flyAim.thing.empty()){const auto& o=*s.find(flyAim.thing);const auto& t=o.at;
             if(std::hypot(t.x-flyAim.from.x,t.y-flyAim.from.y,t.z-flyAim.from.z)>a.distance+15+(mod::scenerykinds::is(o.asset)?o.radius:0))flyAim.thing.clear();}
-        if(mod::creator::whole(flyHand->item()))flyAim.thing.clear();   // a whole job goes where the view points, whatever stands there
+        if(mod::creator::whole(flyHand->item())||mod::creator::together(flyHand->item()))flyAim.thing.clear();   // a whole job or scene goes where the view points, whatever stands there
         const auto seen=flyView().seen;
         // Between a place (an area, a checkpoint) and an enemy, whichever is chosen: what the link button would do.
         if(seen.chosen&&!flyAim.thing.empty()){using K=mod::scene::Kind;auto place=[](K x){return x==K::Area||x==K::Checkpoint;};
@@ -582,7 +583,7 @@ bool flycamAllowed(Runtime& r){return r.inWorldNow()&&!(r.cache.local.flags&(ds:
         for(auto& l:out.lines){
             if(l.rfind("forget kit:",0)==0){flyForget(l.substr(11));continue;}
             if(l.rfind("forget do:open ",0)==0){flyDiscard(l.substr(15),now);continue;}
-            if(l.rfind("put start:",0)==0){flyBegin(l.substr(4,l.find(' ',4)-4),flyAim.at,now);continue;}
+            if(l.rfind("put start:",0)==0||l.rfind("put scene:",0)==0){flyBegin(l.substr(4,l.find(' ',4)-4),flyAim.at,now);continue;}
             const auto r=editor->apply(l,{},now);
             if(l.rfind("moveto",0)!=0)note(("STRANDBOX "+routeJson(l)+": "+routeJson(r.line)+"\n").c_str());
             if(r.ok&&(l.rfind("set song ",0)==0||l.rfind("put song:",0)==0)){songTried=now;const auto id=unsigned(std::atoi(l.c_str()+9));if(!musicDeck||musicDeck->song()!=id)playSong(id,"given a place",now);}

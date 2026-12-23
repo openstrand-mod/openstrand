@@ -65,7 +65,7 @@ int main(){
      for(size_t s=0;s<t.hand.shelves().size();++s){t.hand.point(s,flyedit::Hand::npos);const size_t n=t.hand.cards().size();CHECK(n>0&&n==creator::shelves()[s].count);for(int i=0;i<40;++i)t.hand.key(K::Down);CHECK(t.hand.card()/flyedit::CatalogueColumns==(n-1)/flyedit::CatalogueColumns);for(int i=0;i<40;++i)t.hand.key(K::Right);CHECK(t.hand.card()==n-1);for(int i=0;i<99;++i)t.hand.key(K::Left);CHECK(t.hand.card()==0);}
      t.hand.key(K::Close);CHECK(!t.hand.open());}
     // Every thing of the catalogue can be placed, and every setting it offers can be turned both ways.
-    {size_t turned=0;for(auto& k:creator::kinds()){if(creator::whole(k.id))continue;
+    {size_t turned=0;for(auto& k:creator::kinds()){if(creator::whole(k.id)||creator::together(k.id))continue;
         CHECK(!k.name.empty()&&!k.text.empty()&&k.icon!=0&&k.icon!=icons::Blank);
         Bench t;if(k.id=="patrol")t.e.apply("put mule 20 10 0",{},1);
         const auto r=t.e.apply("put "+k.id+" 60 10 0",{},2);if(!r.ok)std::printf("%s: %s\n",k.id.c_str(),r.line.c_str());CHECK(r.ok&&t.e.selected().size()==1);uint64_t now=10000;
@@ -90,6 +90,14 @@ int main(){
         t.e.apply("batch end",{},8);if(!t.e.valid())std::printf("%s: %s\n",k.id.c_str(),t.e.errors().empty()?"":t.e.errors()[0].c_str());CHECK(t.e.valid()&&t.e.things().size()>=4);t.e.apply("undo",{},9);CHECK(t.e.things().size()==1&&t.e.draft().checkpoints.size()==was);
         // Placed once: what was at hand before is back.
         Buttons a;a.act=true;const auto o=t.hand.step(a,t.aim(0,90),t.seen(),99999);CHECK(o.lines.size()==1&&o.lines[0].rfind("put start:",0)==0&&t.hand.item()=="checkpoint");}
+    // A scene is several things at once, joined, turned with the view, and there as often as he likes; every piece of it is one this build has.
+    {size_t scenes=0;for(auto& k:creator::kinds())if(creator::together(k.id)){++scenes;Bench t;t.hand.hold(k.id);CHECK(k.shelf==std::string("Scenes"));t.e.apply("put checkpoint 300 10 0",{},4);
+        for(double heading:{0.,90.}){std::vector<std::string> made;t.e.apply("batch begin",{},5);
+            for(auto& p:creator::parts(k.id)){if(scenerykinds::is(p.what))CHECK(scenerykinds::find(p.what));const auto on=creator::spot(p,{heading*3,10,0},heading);
+                for(auto& l:creator::lines(p,on,heading)){const auto r=t.e.apply(l,{},6);if(!r.ok)std::printf("%s: %s: %s\n",k.id.c_str(),l.c_str(),r.line.c_str());CHECK(r.ok);}made.push_back(t.e.selected()[0]);for(auto& l:p.then)CHECK(t.e.apply(l,{},7).ok);}
+            t.e.apply("sel none",{},8);for(auto& m:made)CHECK(t.e.apply("seladd "+m,{},8).ok);CHECK(t.e.apply("group",{},8).ok);t.e.apply("batch end",{},9);CHECK(t.e.valid()&&made.size()>=8&&t.e.selected().size()==made.size());}
+        Buttons a;a.act=true;const auto o=t.hand.step(a,t.aim(0,90),t.seen(),99999);CHECK(o.lines.size()==1&&o.lines[0].rfind("put scene:",0)==0&&t.hand.item()==k.id);}
+     CHECK(scenes>=6);const creator::Part p{"scenery:ruin_buld_p005",10,0,{},90};CHECK(std::fabs(creator::spot(p,{0,5,0},90).x-10)<1e-6&&creator::facing(p,300)==30);}
     // Several things set out in a circle, a line or rows around their middle, closer and wider, and by hand again.
     {Bench t;for(int i=0;i<5;++i)t.e.apply("put checkpoint "+std::to_string(40+17*i)+" 10 "+std::to_string(i%2?30:-5),{},100+i);
      auto rows=[&]{return creator::settings(t.e);};auto row=[&](const char* n){for(auto& r:rows())if(r.look.label==n)return r;return creator::Setting{};};auto far=[&](size_t a,size_t b){const auto& c=t.e.draft().checkpoints;return std::hypot(c[a].at.x-c[b].at.x,c[a].at.z-c[b].at.z);};
