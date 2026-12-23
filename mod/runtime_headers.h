@@ -137,6 +137,7 @@ constexpr int INVALID_SOCKET=-1;
 #include "arena.h"
 #include "stageset.h"
 #include "scenery.h"
+#include "cargolabels.h"
 #include "comeback.h"
 #include "cards.h"
 #include "finder.h"

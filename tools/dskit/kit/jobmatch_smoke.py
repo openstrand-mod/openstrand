@@ -332,8 +332,15 @@ def best():
         for s in (0, 1):
             if at_[s] < len(way) and (s == 0 or step % 3): goto(s, *way[at_[s]], 6); at_[s] += 1
         time.sleep(.35)
-        if step == 14: live.pictures('both-way')
+        if step in (2, 14): live.pictures('both-level' if step == 2 else 'both-way')
     check('both_finished', bool(both(r'^JOB state running -> finished', 25, m))); time.sleep(2.5); live.pictures('both-end')
+    # What the finder says after it: the job of the day, and who did most this week.
+    for s in (0, 1): ds(s, 'cmd', 'puppet.job', 'unload')
+    time.sleep(25); ds(0, 'cmd', 'puppet.job', 'find', 'press'); time.sleep(2); report['finder_now'] = state(0); live.pictures('best-finder')
+    for _ in range(7):
+        if 'Porters of the week' in state(0): break
+        ds(0, 'cmd', 'puppet.job', 'find', 'key', 'pgup'); time.sleep(1.5)
+    report['finder_week'] = state(0); live.pictures('best-week'); check('week_shelf', 'Porters of the week' in report['finder_week']); ds(0, 'cmd', 'puppet.job', 'find', 'key', 'esc')
 
 
 def under():
@@ -491,7 +498,7 @@ def teams():
 
 try:
     on = lambda rule, *parts: ('--policy-set', rule) if set(parts) & set(PARTS) else ()
-    live.setup(configure, (*on('hostile=on', 'online', 'find', 'publish', 'events', 'trial', 'under', 'change'), *on('open_play=on', 'find', 'publish', 'events', 'trial', 'under', 'change'), *on('job_events=2', 'events')), before_launch=write_jobs)
+    live.setup(configure, (*on('hostile=on', 'online', 'find', 'publish', 'events', 'trial', 'under', 'change'), *on('open_play=on', 'find', 'publish', 'events', 'trial', 'under', 'change', 'best'), *on('job_events=2', 'events')), before_launch=write_jobs)
     for slot in ALL: ds(slot, 'cmd', 'puppet.ride', 'on')
     time.sleep(3)
     for part in PARTS: dict(match=match, delivery=delivery, online=online, teams=teams, find=find, starters=starters, events=events, publish=publish, chain=chain, trial=trial, late=late, under=under, change=change, together=together, best=best)[part]()

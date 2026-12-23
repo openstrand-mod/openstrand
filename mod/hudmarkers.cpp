@@ -300,7 +300,11 @@ void addAll(void* list,const Board* b,uint8_t k){
     const int32_t after=*reinterpret_cast<const int32_t*>(static_cast<uint8_t*>(list)+8);
     added.fetch_add(p.count,std::memory_order_relaxed);if(after>before)kept.fetch_add(uint64_t(after-before),std::memory_order_relaxed);
 }
+std::atomic<const cargolabels::Board*> labels{nullptr};std::atomic<uint32_t> labelRecords{0},labelCargo{0},labelHidden{0};
 void hook(void* list){
+    if(auto* l=labels.load(std::memory_order_acquire)){
+        const auto* p=static_cast<const uint8_t*>(list);const auto c=cargolabels::apply(at<uint8_t*>(p,0x10),at<int32_t>(p,8),l->now());
+        labelRecords.store(c.records,std::memory_order_relaxed);labelCargo.store(c.cargo,std::memory_order_relaxed);labelHidden.store(c.hidden,std::memory_order_relaxed);}
     if(auto* b=board.load(std::memory_order_acquire)){
         const uint8_t k=kind.load(std::memory_order_relaxed);
         addAll(list,b,k);
@@ -335,6 +339,8 @@ void install(discovery::Sampler& s,const Board& b){
 }
 void attach(const Board& b){pings.store(&b,std::memory_order_release);}
 void attachHelp(const Board& b){help.store(&b,std::memory_order_release);}
+void attachLabels(const cargolabels::Board& b){labels.store(&b,std::memory_order_release);}
+cargolabels::Counts labelCounts(){return {labelRecords.load(std::memory_order_relaxed),labelCargo.load(std::memory_order_relaxed),labelHidden.load(std::memory_order_relaxed)};}
 void attachCases(const Board& b){cases.store(&b,std::memory_order_release);}
 void wantCamera(bool on){if(on&&!cameraWanted.load(std::memory_order_relaxed))cameraRead.store(false,std::memory_order_release);cameraWanted.store(on,std::memory_order_relaxed);}
 bool camera(Camera& out){if(!cameraRead.load(std::memory_order_acquire))return false;out=cameras[cameraCurrent.load(std::memory_order_acquire)];return true;}
@@ -351,6 +357,8 @@ void install(discovery::Sampler&,const Board&){throw std::runtime_error("the HUD
 void attach(const Board&){}
 void attachHelp(const Board&){}
 void attachCases(const Board&){}
+void attachLabels(const cargolabels::Board&){}
+cargolabels::Counts labelCounts(){return {};}
 void wantCamera(bool){}
 bool camera(Camera&){return false;}
 void setKind(uint8_t){}

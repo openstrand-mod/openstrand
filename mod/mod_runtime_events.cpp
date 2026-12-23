@@ -351,11 +351,11 @@ namespace mod_runtime {
         // The shot aim at other players' bodies needs the HUD's camera whatever marker features are on (shotaim.h): it asks for it here too,
         // for the case that none of the other callers of wantCamera runs.
         if(sampler&&!hudFailed)mod::hudmarkers::wantCamera(puppetWantCamera||groupPingPress.holding()||shotAimWantCamera||selfViewWantCamera);
-        if(!mod::hudmarkers::hookNeeded(distant,pings,watch,help,jobsMarked,shotAimWantCamera||selfViewWantCamera)||!sampler||hudFailed)return;
+        if(!mod::hudmarkers::hookNeeded(distant,pings,watch,help,jobsMarked,shotAimWantCamera||selfViewWantCamera,config.cargoLabels!="all"||labelsLab)||!sampler||hudFailed)return;
         static mod::hudmarkers::Board board;   // the HUD's job reads it for as long as the game runs
         if(!hudHooked&&inWorldNow()){hudHooked=true;
 #ifndef MOD_FAKE_NETWORK
-            try{mod::hudmarkers::attach(pingBoard());if(help)mod::hudmarkers::attachHelp(helpBoard());mod::hudmarkers::install(*sampler,board);note("HUD markers on\n");}
+            try{mod::hudmarkers::attach(pingBoard());mod::hudmarkers::attachLabels(labelBoard());if(help)mod::hudmarkers::attachHelp(helpBoard());mod::hudmarkers::install(*sampler,board);note("HUD markers on\n");}
             catch(const std::exception& e){note((std::string("HUD markers unavailable: ")+e.what()+"\n").c_str());health.refuse("player_hud","far players are not marked on your HUD here (the game's HUD differs); the map still shows them",mod::nowMs());hudFailed=true;return;}
 #else
             note("HUD markers on\n");

@@ -15,6 +15,7 @@
 #include "image.h"
 #include "../common/hash.h"
 #include "mapicons.h"
+#include "cargolabels.h"
 #include <array>
 #include <atomic>
 #include <cstdint>
@@ -130,11 +131,11 @@ struct Camera {std::array<double,3> at{};std::array<float,9> rot{};uint64_t fram
 void wantCamera(bool);
 // Whether the HUD's hook (and so the camera) must be put in: any marker feature, or the shot aim at other players' bodies (shotaim.h),
 // which needs the camera and nothing else of the HUD. Without `aim` a hostile run with no marker feature on never got a camera.
-inline bool hookNeeded(bool distant,bool pings,bool watch,bool help,bool jobsMarked,bool aim){
+inline bool hookNeeded(bool distant,bool pings,bool watch,bool help,bool jobsMarked,bool aim,bool labels=false){
 #ifdef MUTANT_HUDMARKERS_AIM_HOOK
     aim=false;
 #endif
-    return distant||pings||watch||help||jobsMarked||aim;}
+    return distant||pings||watch||help||jobsMarked||aim||labels;}
 bool camera(Camera&);   // the latest the hook read since it was last wanted; false: none
 struct Stats {uint64_t frames=0,added=0,kept=0,restyled=0;};   // kept: records the HUD's list took (the adder drops one beyond its kind's distance)
 // The game's code the hook rests on, checked by bytes (this build's own where it compiled differently: the Xbox app's, docs/design/xbox.md),
@@ -160,6 +161,9 @@ void attachHelp(const Board& help);
 // A fourth set (casemarkers.h: the ground cases of this game's shared story orders), added after the help marks with the
 // same kind. May be given before or after install.
 void attachCases(const Board& cases);
+// Which packages' labels are left out (cargolabels.h), before the mod's own marks are added. May be given before or after install.
+void attachLabels(const cargolabels::Board&);
+cargolabels::Counts labelCounts();   // of the latest frame
 void setKind(uint8_t);   // only a safe kind is taken
 bool setIconSource(uint8_t);   // NoIcon or a safe source; anything else is refused (false)
 uint8_t iconSource();
