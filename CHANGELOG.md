@@ -20,6 +20,8 @@ In no download yet. Checked with game-free tests; seen live only where an entry 
 - **A run has its own card.** Clock, best time, what to do next and how far, your place and the checkpoints at the top of the screen, instead of a caption over the game's gauges.
 - **I have played this before.** Switches for players who know the game, each off until you want it, in every mode and alone: no camera swing when BTs are near, the pages after a
   delivery go by themselves, loading screens close by themselves, scenes are skipped, the repeated ones or all, and the packages on a loaded truck have fewer labels or none. Seen live.
+- **The normal game.** A fifth way to start in the launcher: the game as it is, with your own saves and its own online service, and only the switches of **I have played this before** that you turn on. Nothing of
+  co-op is in it: a small library of its own with these switches and no way to open a connection takes the place of the mod.
 - **Strandbox: Surprise me.** One more thing to begin with: another whole job every time, a delivery, a race, a match, a boss or waves, with its places, enemies, weather and song. Play it
   as it is or change it.
 - **Strandbox: everything in this job on one shelf,** with what brings it and how far it is; take a card and you are there.
