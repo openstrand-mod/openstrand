@@ -128,8 +128,8 @@ Act Finder::key(Key k,const Run& run,uint64_t now){
         if(!n)break;const auto& i=v[card_];
         if(i.is==Item::Is::Choice){
             const About it=*about_;const std::string c=i.choice;about_.reset();card_=it.card;
-            if(c=="quiet"){a.quiet=it.player;a.name=it.name;say(quiet_.count(it.player)?"You hear "+it.name+" again.":it.name+" is silent for you now.",now);}
-            else if(c!="back"){a.report=it.player?"{\"player\":\""+std::to_string(it.player)+"\",\"why\":\""+c+"\"}":"{\"job\":\""+it.job+"\",\"why\":\""+c+"\"}";say("Telling the owner of this server...",now);}   // a server's job id: letters and digits
+            if(c=="quiet"){a.quiet=it.player;a.name=it.name;say(quiet_.count(it.player)?"You hear "+it.name+" again.":it.name+" is silent for you now.",now,true);}
+            else if(c!="back"){a.report=it.player?"{\"player\":\""+std::to_string(it.player)+"\",\"why\":\""+c+"\"}":"{\"job\":\""+it.job+"\",\"why\":\""+c+"\"}";say("Telling the owner of this server...",now,true);}   // a server's job id: letters and digits
             break;}
         if(i.is==Item::Is::Porter){shelf_=All;card_=0;break;}
         if(i.is==Item::Is::Person){
@@ -141,13 +141,13 @@ Act Finder::key(Key k,const Run& run,uint64_t now){
         if(i.is==Item::Is::Build){a.build=i.job->id;shown_=false;break;}
         if(i.is==Item::Is::Along){a.along=i.room->id;shown_=false;break;}
         if(i.is==Item::Is::Again){goWhenLoaded_=true;join_.reset();a=load(*i.job,last_.second);break;}
-        if(i.is==Item::Is::Like){liked_.insert(i.job->id);a.line="like "+i.job->id;say("Thank you: "+i.job->author+" sees it.",now);card_=0;break;}
+        if(i.is==Item::Is::Like){liked_.insert(i.job->id);a.line="like "+i.job->id;say("Thank you: "+i.job->author+" sees it.",now,true);card_=0;break;}
         if(run.is==Run::Is::Running||run.is==Run::Is::Starting){say("You are still in "+run.name+". Leave it first, under Right now.",now);break;}
         goWhenLoaded_=i.want!=nullptr;join_.reset();if(i.want&&i.want->team)join_={i.want->team,i.want->began};a=load(*i.job,i.want&&has(i.job->modes,i.want->mode.c_str())?i.want->mode:modeOf(*i.job));break;}}
     return a;}
 void Finder::reported(int status,bool again,uint64_t now){
     say(status==200?again?"The owner knows that from you already. Thank you.":"The owner of this server has it now. Thank you.":status==429?"That is enough for this hour. The owner reads what you told already.":
-        status==404?"They are not here any more, or this server takes no reports.":"The server did not take it. Try again in a moment.",now);}
+        status==404?"They are not here any more, or this server takes no reports.":"The server did not take it. Try again in a moment.",now,status==200);}
 void Finder::type(char32_t c){
     if(about_)return;
     if(!shown_||!unicode::shows(c)||unicode::characters(search_)>=32||(c==32&&search_.empty()))return;
@@ -250,7 +250,7 @@ overlay::Catalogue Finder::catalogue(const Run& run,unsigned region,uint64_t now
         k.verb=i.want?"Join":"Play";c.cards.push_back(k);}
     c.card=v.empty()?0:std::min(card_,v.size()-1);
     if(c.cards.empty())c.nothing=!search_.empty()?"Nothing here is called that.":shelf_==Porters?std::string(week_?"Nobody has points yet this week. Finish a job, win a match or set a best run.":"This server keeps no ranking."):shelf_==People?std::string("Nobody else is here right now. Whoever comes to this server later finds what you build and can beat your runs."):shelf_==Now?"Nobody is looking for players right now. Pick something and others are asked to join you.":jobs_.empty()?build_.empty()?std::string("There is nothing on this server yet."):"There is nothing on this server yet. Close this and press "+build_+" to build the first one.":"Nothing of this kind yet.";
-    if(now<sayUntil_)c.nothing=c.say=say_;
+    if(now<sayUntil_){c.nothing=c.say=say_;c.good=good_;}
     return c;}
 overlay::Hint Finder::hint(const Run& run,uint64_t now) const {
     using Is=Run::Is;overlay::Hint h;if(shown_)return h;h.key=key_;

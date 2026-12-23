@@ -322,7 +322,9 @@ Design: [jobs.md](reference/features/jobs.md#hostile-mode).
 - <a id="strangers"></a>**Live 2026-12-24, two who do not know each other** (`dskit smoke mainserver`, `MAINSERVER_PARTS=strangers`: two copies started by the launcher's **Play online**, one named in Cyrillic and Chinese, the
   other's mod set to German, on a server with the main server's rules and no text chat). A ready line of the quick chat, said with the real **X**, came in German in the one game and in English in the other; the name stood right in
   the feed and on the name tag. One silenced the other with **Del**, heard no quick chat from them, reported what they write, and heard them again; the server's owner read the report with the last lines on the
-  command line and closed it. Not checked: pings, calls and invitations of a silenced player, reporting a job, the launcher's **Reports** page on a running server, a controller.
+  command line and closed it. Not checked: pings, calls and invitations of a silenced player, the launcher's **Reports** page on a running server, a controller.
+- **Live 2026-12-24, the first visit** (`dskit smoke mainserver`, one copy as the launcher's **Play online** starts it, real key presses only): the **Welcome** card came 12 s after the world was there and ticked off what was done;
+  a job built, named and published from the air; **Del** on it in **F11** reported that it cannot be finished, and the server took it.
 - **The first two strangers on the main server, 2026-12-23** (its journal): they came within 35 s of each other and stayed 17 minutes. One game signed in again after its ticket's two minutes and was refused four times until a
   new start; the first invitation came three seconds after the second player. Both changed since, not yet on the server.
 - **Without the game, same day:** four simulated players in a team match through the real relay; 100 simulated players in one spot used 5 % of a core,

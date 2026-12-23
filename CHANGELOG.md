@@ -22,7 +22,7 @@ verification status is in [STATUS.md](STATUS.md).
 - **A row in two clicks.** Place one thing, hold **Ctrl** and click where its row ends (on a controller: hold **Y**): a fence, a wall or a street of ruins stands there end to end, checkpoints, enemies or cargo evenly between the two ends. **In a row** in the settings changes how
   many. Seen live.
 - **Send trouble to the others.** In a race or a match, enemies and bosses can come to every runner but the one who set them off (**Who meets them**: **Only the others**). Get to a checkpoint first, and the MULEs wait for the rest. Seen live.
-- **Welcome.** On the first visits to a server that is open to everyone, a small card says what there is to do there (who is here, say something, play a job, build one) and ticks it off. Not seen live.
+- **Welcome.** On the first visits to a server that is open to everyone, a small card says what there is to do there (who is here, say something, play a job, build one) and ticks it off. Seen live.
 - **First steps.** Whoever has not built before sees five things to try on the first flights with **F6**, ticked off as they are done, and then never again. Seen live.
 - **Try only these.** While you build from the air, choose one group of enemies or several and press **Ctrl** and **Enter**: only they come, at once, and the rest of the job may be unfinished. Seen live.
 - **Larger words over the game.** **+** and **-** while you build, for everything the mod draws over the picture; kept for next time. Seen live.

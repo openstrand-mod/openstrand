@@ -29,7 +29,7 @@ struct Shelf { std::string name;uint16_t icon=0;uint32_t tint=0xffffffff;size_t 
 struct Chip { std::string text;uint16_t icon=0;uint32_t tint=0xffffffff; };
 struct Row { std::string label,value;float part=-1;bool toggle=false,on=false,changed=false; };   // part: 0..1 along its range, below 0 none
 struct Panel { bool open=false;std::string title,sub,help;uint16_t icon=0;uint32_t tint=0xffffffff;std::vector<Row> rows;size_t row=0; };
-struct Catalogue { bool open=false;std::string title="Catalogue";std::vector<Shelf> shelves;size_t shelf=0;std::vector<Card> cards;size_t card=0;std::string search,nothing,say; };   // nothing: said where no card is; say: an answer to a press, for a while
+struct Catalogue { bool open=false;std::string title="Catalogue";std::vector<Shelf> shelves;size_t shelf=0;std::vector<Card> cards;size_t card=0;std::string search,nothing,say;bool good=false; };   // good: `say` tells that something went well; nothing: said where no card is; say: an answer to a press, for a while
 struct Hint { bool on=false,ask=false;std::string key,text,sub;uint32_t color=0xffffffff; };   // one line at the top: what a key does now (finder.h)
 struct Greeting { struct Row { std::string name,text;bool now=false; };bool on=false,waits=false;std::string title,tip;std::vector<Row> rows;std::vector<std::string> here; };   // the title screen's card (cards.h); now: the menu row chosen; waits: for someone
 struct Score { struct Side { std::string name;unsigned points=0;uint32_t color=0xffffffff;bool mine=false; };

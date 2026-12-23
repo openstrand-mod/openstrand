@@ -43,7 +43,7 @@ int main(){
       q.quiet({13});q.hands(true);c=q.catalogue(o,2,t);CHECK(c.cards[1].tag=="Silenced"&&c.cards[0].tag=="Near you"&&c.cards[1].also==P("X","hear or report"));
       q.key(Key::More,o,t);c=q.catalogue(o,2,t);CHECK(c.cards[0].name=="Hear them again");a=q.key(Key::Enter,o,t);c=q.catalogue(o,2,t);CHECK(a.quiet==13&&c.say=="You hear Di again.");
       q.key(Key::More,o,t);q.key(Key::Right,o,t);a=q.key(Key::Enter,o,t);CHECK(a.report=="{\"player\":\"13\",\"why\":\"words\"}"&&!a.quiet&&!a.visit);
-      q.reported(200,false,t);CHECK(q.catalogue(o,2,t).say.find("has it now")!=std::string::npos);
+      q.reported(429,false,t);CHECK(!q.catalogue(o,2,t).good);q.reported(200,false,t);CHECK(q.catalogue(o,2,t).good&&q.catalogue(o,2,t).say.find("has it now")!=std::string::npos);
       q.key(Key::More,o,t);for(int i=0;i<9;++i)q.key(Key::Right,o,t);c=q.catalogue(o,2,t);CHECK(c.card==3&&c.cards[3].name=="Never mind");a=q.key(Key::Enter,o,t);CHECK(!a.quiet&&a.report.empty()&&q.catalogue(o,2,t).cards[1].name=="Di");
       q.key(Key::PageUp,o,t);c=q.catalogue(o,2,t);CHECK(!c.cards.empty()&&c.cards[0].also==P("X","report"));q.key(Key::More,o,t);c=q.catalogue(o,2,t);CHECK(c.title=="Hill"&&c.cards.size()==3);
       q.key(Key::Right,o,t);a=q.key(Key::Enter,o,t);CHECK(a.report=="{\"job\":\"aaaaaaaaaaa1\",\"why\":\"broken\"}"&&a.line.empty());}

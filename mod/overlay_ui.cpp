@@ -271,9 +271,9 @@ void catalogue(const Pen& p,const Scene& s){
         if(!x.also.second.empty()){const float cw=std::max(26*k,p.wide(p.f.bold,15,x.also.first)+14*k),all=cw+9*k+p.wide(p.f.text,15,x.also.second),ax=cx-all/2,ay=b.y+b.h-107*k+dy;p.cap(x.also.first,ax,ay,in);p.text(p.f.text,15,ax+cw+9*k,ay+2.5f*k,fade(rgb(0xC4D3DD),in),x.also.second);}
         const float by=b.y+b.h-72*k+dy;p.box(b.x+24*k,by,b.w-48*k,48*k,fade(x.tint|0xff000000,in),12*k);p.text(p.f.bold,19,cx,by+10*k,fade(Ink,in),x.verb,.5f);}
      else if(!c.nothing.empty()){const auto m=p.measure(p.f.text,18,c.nothing,272);p.text(p.f.text,18,b.x+(b.w-m.x)/2,b.y+60*k+dy,fade(Soft,in),c.nothing,0,272);}}
-    {static std::string said;const float on=p.ease("cataloguesay",given.open&&!given.say.empty()&&!c.cards.empty()?1.f:0.f,13,0);if(!given.say.empty())said=given.say;
+    {static std::string said;static bool good=false;const float on=p.ease("cataloguesay",given.open&&!given.say.empty()&&!c.cards.empty()?1.f:0.f,13,0);if(!given.say.empty()){said=given.say;good=given.good;}
      if(on>.01f){const float wrap=std::min(760.f,(l.window.w/k)-120);const auto m=p.measure(p.f.text,18,said,wrap);const float W=m.x+76*k,H=m.y+24*k,x=(p.w-W)/2,y=l.window.y+l.window.h-H-18*k+(1-on)*12*k;
-        p.glass(x,y,W,H,18*k,on);p.icon(icons::Warn,x+30*k,y+H/2,17,fade(rgb(0xF2CE84),on));p.text(p.f.text,18,x+52*k,y+11*k,fade(Text,on),said,0,wrap);}}
+        p.glass(x,y,W,H,18*k,on);p.icon(good?0xE73E:icons::Warn,x+30*k,y+H/2,17,fade(good?Good:rgb(0xF2CE84),on));p.text(p.f.text,18,x+52*k,y+11*k,fade(Text,on),said,0,wrap);}}
     if(s.cursor){const float x=s.cx,y=s.cy;const ImVec2 q[]={{x,y},{x,y+24*k},{x+6*k,y+18.5f*k},{x+10.5f*k,y+27*k},{x+14*k,y+25*k},{x+9.8f*k,y+17*k},{x+17*k,y+16.5f*k}};d.AddConcavePolyFilled(q,7,fade(Text,in));d.AddPolyline(q,7,fade(Ink,in),ImDrawFlags_Closed,1.6f*k);}}
 void writing(const Pen& p,const Scene& s){
     static std::string asks,typed;static std::vector<std::pair<std::string,std::string>> keys;if(!s.asks.empty()){asks=s.asks;typed=s.typed;keys=s.keys;}
