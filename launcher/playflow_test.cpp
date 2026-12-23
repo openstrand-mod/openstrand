@@ -377,8 +377,14 @@ static void downloading() {
     for(size_t i=1;i<seen.size();++i)CHECK(seen[i]>seen[i-1]);
 }
 
+// ---- the game's own online service: only with a save that is the player's from the start ----
+static void service(){
+    pt::Playthrough own;own.name="My story";CHECK(pf::serviceBlocker(std::nullopt).empty()&&pf::serviceBlocker(own).empty());
+    own.kind=pt::Kind::Shared;CHECK(pf::serviceBlocker(own).empty());   // the group's new story, begun together from nothing
+    own.name="Anna's server";own.hostFingerprint="ab12";const auto why=pf::serviceBlocker(own);CHECK(why.find("Anna's server")!=std::string::npos&&why.find("under Saves")!=std::string::npos);
+}
 int main(){
-    settings();words();blocker();rules_and_plans();enacting();new_game_together();sharing();downloading();
+    service();settings();words();blocker();rules_and_plans();enacting();new_game_together();sharing();downloading();
     if(failures){std::fprintf(stderr,"playflow oracle: %u check(s) failed\n",failures);return 1;}
     std::puts("playflow oracle: ok");return 0;
 }

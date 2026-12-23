@@ -57,6 +57,11 @@ Normally the game uploads what its player builds to the group's server. Here it 
 
 Structures of strangers that the service handed to one player only are not passed on.
 
+## Whose save
+
+Everyone plays a save of their own. A save taken from the host holds what the host built, under the ids the service gave the host, and the joiner's game would call it its own there. So with this on the launcher does not take the
+host's save, and a save that began as another player's is refused with a word about what to do (`launcher/playflow.h` `serviceBlocker`). The group's stories then run side by side.
+
 ## Two halves that have to agree
 
 The start ticket has one more field, `COOP_GAME_SERVICE=1`, and `mod.json` has `game_service`. With the field and without the key the start is refused: that mod would share cargo and run jobs in front of
@@ -67,11 +72,13 @@ the service. With the key and without the field the service is closed and the ga
 - Game-free: hosts, calls and paths with builds that break them (`redirect`: `portable-test`), the ticket (`launcher-core-test`), what the key switches off (`mod`: `unit`), what is said and how it comes back
   (`strandsay-test`, `world`: `built-test`).
 - On Windows without the game: `make -C redirect service-proxy-test`, the real proxy and Windows' own HTTP client against a stand-in on the same PC.
-- Two games with the network closed: `dskit smoke gameservice`. A second `openstrand-server` plays the service and logs every call.
+- Two games with the network closed: `dskit smoke gameservice`. A second `openstrand-server` plays the service and logs every call. Passed 2026-12-23: a generator uploaded once, in the friend's game 1.5 s after the
+  service had it, nothing uploaded for the copy, taken down in both, no call of a game on the group's server. The first run showed a call made several times a second; the cause was our server's own answer (a season's dates in
+  the wrong unit), not the game or the mod, and the test now fails on any call that repeats like that.
 - Two games online, with the go of both accounts' owner: not done yet.
 
 ## Open
 
 - Which hosts the upload and download of walked paths use.
-- Whether `getQpidObjects` asks for copies too, and what the service answers to a like for a structure it never handed to that player.
+- What the service answers to a like for a structure it never handed to that player. (`getQpidObjects` asks for a copy only after a load, under the structure's real id, as for any received structure.)
 - The Epic Games Store and Xbox app copies.

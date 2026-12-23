@@ -117,6 +117,15 @@ std::string detailText(const pt::Playthrough& p,const pt::Summary& s,bool active
     out+="History: "+std::to_string(history)+(history==1?" earlier save set is":" earlier save sets are")+" kept.";
     return out;
 }
+std::string serviceBlocker(const std::optional<pt::Playthrough>& active) {
+#ifndef MUTANT_PLAYFLOW_SERVICE_SAVE
+    if(active&&!active->hostFingerprint.empty())
+        return "\""+active->name+"\" began as another player's save. On the game's own online service you play a save of your own: choose or copy one under Saves, or turn off \"Stay on the game's own online service\".";
+#else
+    (void)active;
+#endif
+    return {};
+}
 std::string startBlocker(const pt::Store& s) {
 #ifdef MUTANT_PLAYFLOW_BLOCKER
     (void)s;return {};

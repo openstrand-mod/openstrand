@@ -47,6 +47,9 @@ std::string detailText(const playthroughs::Playthrough&,const playthroughs::Summ
 std::string saveLines(const playthroughs::Summary&,int64_t offset=0);
 // Why the game must not start: the store cannot be used, or a switch failed. "" when nothing stands in the way.
 std::string startBlocker(const playthroughs::Store&);
+// Why the game's own online service cannot be on with the save that would be played (docs/design/online-coop.md "Whose save"): one that began as another player's
+// holds what that player built, under the ids that service gave them, and this player's game would call it their own there. "" when nothing stands in the way.
+std::string serviceBlocker(const std::optional<playthroughs::Playthrough>& active);
 
 // ---- Joining a group server ---------------------------------------------------------------------------------------------
 // The server's two rules (its policy): whether it keeps the host's story save, and who chooses the starting save.

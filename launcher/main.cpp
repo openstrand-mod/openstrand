@@ -1151,6 +1151,10 @@ bool downloadStory(const strand::Target& t,const storysave::Meta& m,std::string&
 // Joining a group server: the host's story save, when the server keeps one and the player's choices say so. false: do not start the game.
 bool joinStory(const Session& s,const strand::Policy& rules,std::string& said){
     requireStart();
+    if(s.gameService&&!s.mainServer&&!s.noSteam&&rules.value("open_play")!="on"){   // on the game's own online service everyone plays their own save: the host's is not taken
+        if(auto why=pf::serviceBlocker(store->get(store->active()));!why.empty()){said=why;return false;}
+        if(pf::rulesOf(rules).storySave=="on")said="You stay on the game's own online service, so you play your own save.";
+        return true;}
     auto rule=pf::rulesOf(rules);
     if(rule.storySave!="on")return true;                      // the server keeps no story save: the active playthrough carries on
     auto t=targetOf(s);{std::string why;if(!strand::identify(t,rules,int64_t(std::time(nullptr)),why)){said="The host's save was not looked at ("+why+"). You start from your own save.";return true;}}
@@ -1476,6 +1480,7 @@ void playthroughsView(){
 const char* startedWords(){return xboxCopy()?"Xbox app launch requested":options.direct?"the test copy was started directly":epicCopy()?"Epic Games launch requested":"Steam launch requested";}   // a lab copy (--dev-direct) never goes through Steam
 void startGroup(){
     requireStart();
+    if(saved.gameService&&saveStore()==saves::Store::Steam)if(auto why=pf::serviceBlocker(store->get(store->active()));!why.empty())throw std::runtime_error(why);
     Session s=chosenSession();s.group=Group::Host;s.secret=groupKey();s.ownerKey=world::identity::hex(keys.pub);options.game=gameFolder;
     launchGame(options,s,[&](Session& prepared){hostIdentity(prepared);if(!options.prepareOnly)shareBeforeStart(prepared);s=prepared;});
     jobLaunched(s);
