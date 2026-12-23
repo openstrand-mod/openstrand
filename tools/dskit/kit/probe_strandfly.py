@@ -634,21 +634,18 @@ def sights(p):
     fly = lambda what, *line: p.command(what, 'puppet.flycam', list(line), r'^FLYCAM ', capture=r'^FLYCAM aim', kind='native', stop=False)
     def sam():
         m = re.search(r' sam (-?[\d.]+) (-?[\d.]+) (-?[\d.]+)', p.command('where Sam is', 'puppet.flycam', ['status'], r'^FLYCAM status', capture=r'^FLYCAM ')[1]); return tuple(map(float, m.groups())) if m else (0, 0, 0)
-    def turn(want):   # the camera to a heading, by the right stick
-        import camyaw
-        for _ in range(6):
-            off = (want - camyaw.cam(p.pid())[2][1] + 540) % 360 - 180
-            if abs(off) < 10: return
-            p.pad('looks round', f'look {1 if off > 0 else -1} 0 {int(min(1200, max(120, abs(off) * 7)))}', 'wait 300')
     p.command('nobody dies on this one', 'puppet.cargo', ['godmode', 'on'], r'^GODMODE', capture=show, stop=False)
-    for k, (name, spots) in enumerate((('MULE camp', ((1180, 241, 0), (1172, 262, 60))), ('Dead street', ((1180, 243, 0), (1184, 300, 180))), ('Container yard', ((1180, 262, 0), (1192, 262, 0))), ('Trench', ((1180, 252, 0),)))):
+    # The scenes stand the way his camera looks after a fresh start (157 degrees); a spot is so far behind its middle, and to its right.
+    look = math.radians(157); mid = (1192, 262)
+    for k, (name, spots) in enumerate((('MULE camp', ((-26, 0), (-5, 6))), ('Dead street', ((-22, 0), (14, -14))), ('Container yard', ((-12, 0), (-4, 12))), ('Trench', ((-13, 0),)))):
         job('a new draft', 'new', expect=r'^STRANDBOX new'); p.awake()
-        p.pad('F6: up', 'key F6 250', 'wait 4000', 'press B 120', 'wait 400', expect=r'^STRANDBOX flying', capture=show, stop=True); fly('over the field', 'goto', 1180, 238, 172, 0, 38); p.sleep(1)
+        p.pad('F6: up', 'key F6 250', 'wait 4000', 'press B 120', 'wait 400', expect=r'^STRANDBOX flying', capture=show, stop=True); fly('over the field', 'goto', mid[0] - 31 * math.sin(look), mid[1] - 31 * math.cos(look), 172, 157, 38); p.sleep(1)
         go = (['press RB 120', 'wait 250'] * 2, ['press RIGHT 120', 'wait 250'], ['press RIGHT 120', 'wait 250'], ['press RIGHT 120', 'wait 250'] * 2)[k]   # from the checkpoint two shelves on, then from the last card
         p.pad(name + ': its card', 'press BACK 120', 'wait 500', *go, 'press A 150', 'wait 2500', capture=show)
         p.pad(name + ': placed', 'press A 150', 'wait 3500', expect=r'^STRANDBOX group', bad=r': refused', capture=show); p.shot(f'sight-{k}-air'); p.pad('back to Sam', 'key F6 150', 'wait 5000', capture=show); p.awake()
-        for i, (x, y, h) in enumerate(spots):
-            p.ride('place', x, y, ground(p, x, y), h, wait=4); p.awake(); turn(h); p.shot(f'sight-{k}-sam-{i}'); a = sam(); p.pad('he runs straight ahead', 'key W 4000', 'wait 400', capture=show); b = sam()
+        for i, (ahead, aside) in enumerate(spots):
+            x, y = round(mid[0] + ahead * math.sin(look) + aside * math.cos(look), 1), round(mid[1] + ahead * math.cos(look) - aside * math.sin(look), 1)
+            p.ride('place', x, y, ground(p, x, y), 157, wait=4); p.awake(); p.shot(f'sight-{k}-sam-{i}'); a = sam(); p.pad('he runs straight ahead', 'key W 4000', 'wait 400', capture=show); b = sam()
             p.record(f'{name} {i}: he came {math.dist(a, b):.1f} m', None, [f'{a} -> {b}'], 'ok'); p.shot(f'sight-{k}-ran-{i}')
         job('closed', 'close'); p.sleep(3)
 
