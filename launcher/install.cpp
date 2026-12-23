@@ -76,6 +76,41 @@ void writeText(const fs::path& to,const std::string& bytes) {
     if(!common::replaceFile(to,bytes,why))throw Error("Cannot write "+to.u8string()+" ("+why+"). Close the OpenStrand launcher and the game, then try again.");
 }
 bool removeFile(const fs::path& p){std::error_code ec;return fs::remove(p,ec)&&!ec;}
+bool linked(const fs::path& p) {
+#ifdef _WIN32
+    const auto a=GetFileAttributesW(p.c_str());return a==INVALID_FILE_ATTRIBUTES||(a&FILE_ATTRIBUTE_REPARSE_POINT);
+#else
+    std::error_code ec;return fs::is_symlink(fs::symlink_status(p,ec))||ec;
+#endif
+}
+}
+
+size_t pruneUnpacked(const Layout& l) {
+    static const std::set<std::string> Files={"license.txt","readme.txt","third-party-notices.txt","avrt.dll","comfort/comfort.dll","coop-mod.json","install-state.ps1","installer-gui.ps1","openstrand-server.exe",
+        "openstrand-setup.ps1","openstrand-setup.exe","openstrand.exe","redirect-data/mod/mod.dll"},Folders={"comfort","redirect-data","redirect-data/mod"};
+    const auto setups=l.data/"setup";std::error_code ec;
+    if(l.package.parent_path()!=setups||linked(setups))return 0;
+    std::vector<std::pair<fs::file_time_type,fs::path>> old;
+    for(fs::directory_iterator it(setups,ec),end;!ec&&it!=end;it.increment(ec)){
+        std::error_code e;if(it->path()==l.package||linked(it->path())||!fs::is_directory(it->path(),e))continue;
+        const auto when=fs::last_write_time(it->path(),e);if(!e)old.push_back({when,it->path()});}
+    if(ec)return 0;
+    std::sort(old.begin(),old.end(),[](auto& a,auto& b){return a.first>b.first;});
+    size_t gone=0;
+    for(size_t i=1;i<old.size();++i){
+        const auto& at=old[i].second;std::vector<fs::path> files,folders{at};bool ours=true;std::error_code e;
+        for(fs::recursive_directory_iterator it(at,e),end;!e&&it!=end;it.increment(e)){
+            const auto rel=lower(it->path().lexically_relative(at).generic_u8string());std::error_code x;
+#ifndef MUTANT_INSTALL_PRUNE_ANYTHING
+            if(linked(it->path())){ours=false;break;}
+            if(fs::is_directory(it->path(),x)?!Folders.count(rel):!Files.count(rel)){ours=false;break;}
+#endif
+            (fs::is_directory(it->path(),x)?folders:files).push_back(it->path());}
+        if(e||!ours)continue;
+        for(auto& f:files)removeFile(f);
+        for(auto d=folders.rbegin();d!=folders.rend();++d){std::error_code x;fs::remove(*d,x);}   // only when it is empty
+        if(!present(at))++gone;}
+    return gone;
 }
 
 std::string sha256File(const fs::path& p) {

@@ -82,6 +82,10 @@ std::string reportJson(const Report&);
 // a conflict (a foreign or changed file is never replaced), a running game and a damaged package. Changes nothing
 // when the state is up to date or a mod manager's.
 Report install(const Layout&,const std::function<bool()>& running);
+// The single-file Setup unpacks itself into a new folder of data/setup at every start (../dist/installer.c). After an install: this one's
+// stays and the newest other one; an older one goes when all in it is what Setup unpacks. A folder with any other file, a link or a file
+// in use is left as it is. Returns how many went. Does nothing for a package that is not in data/setup.
+size_t pruneUnpacked(const Layout&);
 // Remove what is ours: files whose receipt still matches them, and ours without a receipt (Ours, Adoptable). Changed
 // files are kept (`kept`, exit 1); another program's files are left alone (`foreign`). The co-op data (saves,
 // settings, logs) stays; only the launcher's folder (data/app) goes when it is empty.

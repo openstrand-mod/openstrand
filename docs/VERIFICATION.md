@@ -335,7 +335,7 @@ on again by itself, the title card names F11, F6, F4 and F5, and F11 shows the m
 same files after the co-op games. This look found three faults no test copy showed (the normal game's switches did not reach the settings, a line about the last start stayed, Play solo had no Strandbox); all are fixed.
 
 <a id="game-service"></a>
-### Co-op with the game's own online service (in no download yet)
+### Co-op with the game's own online service (since v0.6.1)
 
 Design: [online-coop.md](design/online-coop.md).
 

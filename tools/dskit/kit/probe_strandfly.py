@@ -321,6 +321,26 @@ def here(p):
     p.observe('back in the air', 8, show, until=r'^STRANDBOX flying', offset=offset); p.shot('here-back')
     p.pad('F6: down', 'key F6 150', 'wait 3000', capture=show); job('closed', 'close')
 
+def edits(p):
+    # Undo and redo, a thing's own name, a point of a route moved, only the chosen enemies tried in a job that is not ready, and a new job with nothing left of the old one.
+    show = r'^(STRANDBOX|JOB|SPAWNREG|SCENERY|STAGE) '
+    job = lambda what, *line, **k: p.command(what, 'puppet.job', ['edit', *line], k.pop('expect', r'^STRANDBOX '), capture=show, kind='native', **k)
+    p.ride('goto', *OUTDOORS)
+    job('a new draft', 'new', expect=r'^STRANDBOX new')
+    job('a MULE', 'put', 'mule', '1145', '149', '235', expect=r'placed ')
+    for i, (x, y) in enumerate((('1165', '235'), ('1165', '255'))): job(f'point {i + 1} of its route', 'put', 'patrol', x, '149', y, expect=r'put patrol|placed ')
+    job('a point of the route chosen', 'sel', 'r1.2'); job('and moved', 'moveto', '1130', '149', '262')
+    job('a titan far off', 'put', 'titan', '1245', '149', '330', expect=r'placed '); job('the MULE chosen', 'sel', 'o1'); job('its own name', 'write', 'Night watch')
+    p.pad('F6: up', 'key F6 250', 'wait 2500', 'key E 1500', 'look 0 -1 250', 'wait 800', expect=r'^STRANDBOX flying', capture=show, stop=True); p.shot('edits-route')
+    p.pad('undo', 'key BACK 120', 'wait 500', expect=r'^STRANDBOX undo', capture=show); p.pad('redo', 'key CTRL+Y 150', 'wait 500', expect=r'^STRANDBOX redo', capture=show)
+    job('the MULE chosen again', 'sel', 'o1')
+    offset = p.mark(); p.pad('Ctrl and Enter: only this one', 'key CTRL+ENTER 200', 'wait 9000', expect=r'^JOB state held -> running', capture=show)
+    p.observe('the MULE comes, the titan does not', 25, show, until=r'^SPAWNREG group .* mule ready in', bad=r'titan', offset=offset); p.sleep(5); p.shot('edits-only')
+    p.pad('F6: over, back in the air', 'key F6 200', 'wait 6000', expect=r'^STRANDBOX (flying|the player ended)', capture=show); p.shot('edits-back')
+    p.pad('F6: down', 'key F6 150', 'wait 3500', capture=show)
+    job('a new job', 'new', expect=r'^STRANDBOX new'); p.sleep(6); p.command('nothing of the old one', 'puppet.job', ['edit', 'where'], r'^STRANDBOX ', capture=show, kind='native'); p.shot('edits-empty')
+    job('closed', 'close', stop=False)
+
 def pad(p):
     # A controller only: a whole job placed, the shelf Save and share, a name chosen among the ready ones, saved under it.
     show = r'^(STRANDBOX|FLYCAM) '
@@ -817,6 +837,7 @@ STEPS = [('clear', 'native', 'the game\'s HUD gone while he builds, its notices 
          ('own', 'native', 'several things joined, kept as one of his own, placed again and forgotten', own),
          ('view', 'native', 'from above, thing by thing, and a test in which nothing hurts', view),
          ('here', 'native', 'a test from the point looked at, ended with F6', here),
+         ('edits', 'native', 'redo, a name, a point of a route moved, only the chosen enemies, and everything gone with a new job', edits),
          ('pad', 'native', 'built, named and saved with a controller only', pad),
          ('stand', 'native', 'where the members of a group stand: side by side, on a circle, in rows', stand),
          ('chain', 'native', 'a group that waits for an area and for another group to be beaten, and 10 s more', chain),

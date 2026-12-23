@@ -75,6 +75,19 @@ int main(int argc,char** argv) {
         require_exit_msg(status(l).state==State::NotInstalled&&std::string(button(status(l).state))=="Install","a fresh game shows Install");
         require_exit_msg(code([&]{install(l,[]{return true;});})==GameRunning&&!fs::exists(game/"avrt.dll")&&!fs::exists(data),"the game running: exit 4, nothing written");
     }
+    {   // Setup's own unpacked folders: this one's and the newest other stay, older ones go when nothing else is in them
+        const auto d2=root/"data2",setups=d2/"setup";auto make=[&](const char* name,int age,bool more=false){const auto at=setups/name;for(auto f:{"avrt.dll","coop-mod.json","openstrand.exe","comfort/comfort.dll","redirect-data/mod/mod.dll"})testsup::write_file(at/f,name);
+            if(more)testsup::write_file(at/"redirect-data"/"notes.txt","mine");
+            fs::last_write_time(at,fs::file_time_type::clock::now()-std::chrono::hours(age));};
+        make("v0.1",50);make("v0.2",40,true);make("v0.3",30);make("v0.4",20);make("v0.5",10);testsup::write_file(setups/"readme.txt","a file");
+        const Layout here{setups/"v0.4",game,d2,true};
+        require_exit_msg(pruneUnpacked(Layout{pkg,game,d2,true})==0&&fs::exists(setups/"v0.1"),"a package from elsewhere: nothing is touched");
+        require_exit_msg(pruneUnpacked(here)==2&&!fs::exists(setups/"v0.1")&&!fs::exists(setups/"v0.3")&&fs::exists(setups/"v0.4"/"avrt.dll")&&fs::exists(setups/"v0.5"/"avrt.dll"),"two older ones gone, this one and the newest other stay");
+        require_exit_msg(get(setups/"v0.2"/"redirect-data"/"notes.txt")=="mine"&&get(setups/"v0.2"/"avrt.dll")=="v0.2"&&get(setups/"readme.txt")=="a file","a folder with something of the player's is left whole");
+        require_exit_msg(pruneUnpacked(here)==0,"again: nothing");
+        const auto was=tree(setups);std::error_code e;fs::create_directory_symlink(setups/"v0.2",setups/"v0.0",e);if(!e){require_exit_msg(pruneUnpacked(here)==0&&fs::exists(setups/"v0.2"/"avrt.dll"),"a link is not followed");fs::remove(setups/"v0.0");}
+        require_exit_msg(tree(setups)==was,"nothing else changed");
+    }
     auto before=tree(game);
     {   // install: every file in its place with its receipt; nothing of the game changes
         auto r=install(l,none);

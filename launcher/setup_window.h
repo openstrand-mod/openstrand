@@ -93,6 +93,7 @@ void did(const face::Act& a){
          stage(View::Working,word=="Update"?"Updating...":word=="Repair"?"Repairing...":"Installing...","Adding OpenStrand to the game");l.unlock();
          run([now,chosen,also]{
             install::install({w->package,now.game,w->data,true},[&]{return gameRunning(now.game);});std::string note;
+            try{install::pruneUnpacked({w->package,now.game,w->data,true});}catch(...){}   // folders of earlier starts
             for(auto& g:also)try{install::install({w->package,g,w->data,true},[&]{return gameRunning(g);});}catch(const std::exception& e){note+=(note.empty()?"":"\n\n")+utf8(g.wstring())+": "+e.what();}
             {Hold g(w->guard);w->view.text=chosen.firewall?"Windows may ask for permission now":"Setting up your shortcut and invite links";}
             if(!w->test)try{const auto o=script(optionWords(now.game,chosen));if(o.first)note+=(note.empty()?"":"\n\n")+trimmed(o.second);}catch(const std::exception& e){note=e.what();}

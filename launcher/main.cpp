@@ -425,7 +425,7 @@ int setupVerb(int argc,wchar_t** argv,const install::Migration& migration){
             // The data folder still under its earlier name (the old launcher or the game kept it): nothing to install into.
             if(migration.result==install::Migration::Result::Busy||migration.result==install::Migration::Result::Refused){out(se,migration.message+"\n");return migration.result==install::Migration::Result::Busy?install::GameRunning:install::Failed;}
             l.game=rest[1];auto running=[&]{return gameRunning(l.game);};
-            if(rest[0]==L"install"){auto r=install::install(l,running);out(so,json?install::reportJson(r)+"\n":plain(r));return install::Ok;}
+            if(rest[0]==L"install"){auto r=install::install(l,running);try{install::pruneUnpacked(l);}catch(...){}out(so,json?install::reportJson(r)+"\n":plain(r));return install::Ok;}
             auto u=install::uninstall(l,running);
             auto array=[](const std::vector<std::string>& v){json::Value a=json::Value::array();for(auto& s:v)a.push(s);return a;};
             json::Value r=json::Value::object();r.set("removed",array(u.removed));r.set("kept",array(u.kept));r.set("foreign",array(u.foreign));

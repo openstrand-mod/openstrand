@@ -20,6 +20,7 @@ verification status is in [STATUS.md](STATUS.md).
 
 ### Fixed
 
+- **Setup no longer keeps the unpacked files of every version it ever installed** (about 57 MB each, in `%LOCALAPPDATA%\OpenStrand\setup`): the last two stay.
 - **A game that signs in to its server again is let in.** Back at the title screen, or after a lost connection, a player was refused until a new start from the launcher, once more than two minutes had passed since the first sign-in.
   Found on the main server. Needs a server of this version.
 
