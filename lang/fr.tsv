@@ -2920,7 +2920,7 @@ Voice: connected ({1})	Voix : connectée ({1})
 Voice: waiting for your game on the relay ({1})	Voix : en attente de votre jeu sur le relais ({1})
 Wire version: {1}	Version du protocole : {1}
 {1} (not offered yet)	{1} (pas encore proposé)
-Type the new value and choose Set; the server checks it.	Saisissez la nouvelle valeur et choisissez Définir ; le serveur la vérifie.
+Type the new value and choose Set rule; the server checks it.	Saisissez la nouvelle valeur et choisissez Définir la règle ; le serveur la vérifie.
 This server has a rule this launcher has no words for yet.	Ce serveur a une règle pour laquelle ce lanceur n’a pas encore de mots.
 A number from {#1} to {#2}	Un nombre de {#1} à {#2}
 A number from {#1} to {#2} {3}	Un nombre de {#1} à {#2} {3}

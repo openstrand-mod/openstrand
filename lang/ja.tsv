@@ -18,17 +18,17 @@ A zone to hold in a storm, with cover around it.	時雨の中で守り抜くゾ�
 Ambush	待ち伏せ
 A quiet road, until someone walks into the wrong place.	静かな道。うっかり踏み込むまでは。
 Last stand	籠城戦
-A watchtower, a shelter, and MULEs who keep coming.	監視塔とシェルター、そして次々に来るミュール。
+A watchtower, a shelter, and MULEs who keep coming.	簡易観測塔と時雨シェルター、そして次々に来るミュール。
 Heist	強奪
 The cargo is in their camp. Get in, get it, get out.	荷物は敵の拠点の中。忍び込み、奪って、脱出しよう。
 Through the BTs	BTの中を抜けて
 One small crate, and the dead between you and its place.	小さな荷物をひとつ。行く手には死者たちが待ち受ける。
 Boss fight	ボス戦
-A titan, a shelter to hide in, and points for beating it.	巨大なタイタンと身を隠すシェルター。倒せばポイントを獲得。
+A titan, a shelter to hide in, and points for beating it.	巨大なタイタンと身を隠す時雨シェルター。倒せばポイントを獲得。
 Surprise me	おまかせ
 What it is about	テーマ
 Who is in the way	立ちはだかる敵
-What to ride	乗りもの
+What to ride	車両
 The weather	天候
 No idea yet? A new job every time, to play as it is or to change.	まだ決まらない？毎回新しい仕事をそのまま遊んでも、手直ししてもOK。
 The job	ジョブ
@@ -46,7 +46,7 @@ Compete	競う
 Capture zone	制圧ゾーン
 A point a second for whoever holds it alone.	ひとりで占拠している間、毎秒1ポイント。
 Scenes	シーン
-MULE camp	ミュールの拠点
+MULE camp	ミュール拠点
 Tents, crates and sandbags, and six MULEs who live there.	テント、箱、土のうと、住みついた6人のミュール。
 Dead street	廃墟の通り
 Ruins on both sides, wrecks and rubble between them.	両側に廃墟、その間に残骸とがれき。
@@ -59,9 +59,9 @@ A line of trench with dead soldiers and a gun.	死んだ兵士と銃がある塹
 Bombed square	爆撃された広場
 Broken house fronts, rubble, and soldiers in it.	崩れた家々の壁面とがれき、そして兵士たち。
 Cargo	荷物
-Small resins crate	樹脂の小箱
+Small resins crate	樹脂材料の小箱
 The lightest crate.	いちばん軽い箱。
-Resins crate	樹脂の箱
+Resins crate	樹脂材料の箱
 Light to carry.	運びやすい。
 Metals crate	金属の箱
 Heavy to carry.	運ぶのが重い。
@@ -72,19 +72,19 @@ Special alloys crate	特殊合金の箱
 The heaviest crate.	いちばん重い箱。
 Chiral crystals	カイラル結晶
 Light, and worth picking up.	軽くて、拾う価値あり。
-Vehicles	乗りもの
-Reverse trike	リバーストライク
+Vehicles	車両
+Reverse trike	リバース・トライク
 Fast, light, and it jumps.	速くて軽く、ジャンプもできる。
 Truck	トラック
 Slow and strong: carries a lot of cargo.	遅いが頑丈。荷物をたくさん運べる。
-Structures	構造物
+Structures	建設物
 Timefall shelter	時雨シェルター
 Keeps the timefall off. Rest and repair cargo under it.	時雨をしのげる。下で休み、荷物も修理できる。
 Generator	発電機
-Charges vehicles and gear next to it.	そばの乗りものや装備を充電する。
+Charges vehicles and gear next to it.	そばの車両や装備を充電する。
 Postbox	ポスト
 Stores cargo for everyone.	みんなの荷物を預かる。
-Watchtower	監視塔
+Watchtower	簡易観測塔
 Climb it to look far and mark what you see.	登れば遠くまで見渡せ、見たものにマークをつけられる。
 Zip-line	ジップライン
 Two within reach of each other carry you across.	届く距離に2本あれば、向こう側へ渡れる。
@@ -96,7 +96,7 @@ Chiral bridge	カイラル橋
 A light bridge over a chasm.	裂け目にかかる軽い橋。
 Jump ramp	ジャンプ台
 Sends a trike flying.	トライクを飛ばす。
-Ruins	廃墟
+Ruins	跡地
 Ruined building	廃ビル
 What is left of a city: offices, a bank, flats.	街の残骸。オフィス、銀行、集合住宅など。
 Ruined city block	廃墟の街区
@@ -132,7 +132,7 @@ Gate	扉
 Big doors, open or shut. They do not move.	開いたものも閉じたものもある大きな扉。動かない。
 Distribution center	配送センター
 Halls, terminals and walls of the distribution centers.	配送センターのホール、端末、壁。
-Prepper's place	プレッパーの家
+Prepper's place	プレッパーズの家
 Hatches, water tanks and antennas.	ハッチ、貯水タンク、アンテナ。
 Hospital	病院
 Rooms and corridors.	部屋と廊下。
@@ -148,7 +148,7 @@ Research station	研究施設
 Observatory and weather station.	観測所と気象観測所。
 Farm	農場
 The farm, whole.	農場まるごと。
-Private room	プライベートルーム
+Private room	プライベート・ルーム
 What is in Sam's room, without Sam.	サムの部屋の中身。サムはいない。
 Road	道路
 Lanes to drive on. Tilt one and it is a ramp.	走れる車線。傾ければ坂になる。
@@ -159,7 +159,7 @@ Slabs to stand on. Raise one and it is a roof.	立てる板。持ち上げれば
 Pillar and arch	柱とアーチ
 Columns, posts and arches.	円柱、支柱、アーチ。
 Stairs and catwalk	階段と通路
-Steps, ladders and walkways.	階段、はしご、歩道橋。
+Steps, ladders and walkways.	階段、梯子、歩道橋。
 Door and window	ドアと窓
 Frames, shutters and panes.	枠、よろい戸、窓ガラス。
 Crane	クレーン
@@ -274,8 +274,8 @@ Reach out of the tar and pull you in. Needs a BT area.	タールから伸びて�
 War machines	兵器
 Fixed gun, WW1	固定銃（第一次大戦）
 Holds a trench on its own.	塹壕をひとりで守る。
-Fixed gun, Demens	固定銃（デメンス）
-A gun nest of the Demens.	デメンスの銃座。
+Fixed gun, Demens	固定銃（ホモ・デメンス）
+A gun nest of the Demens.	ホモ・デメンスの銃座。
 Fixed gun, rubber	固定銃（ゴム弾）
 Rubber bullets: hurts, does not kill.	ゴム弾。痛いが死にはしない。
 Shell launcher, WW1	砲撃（第一次大戦）
@@ -325,6 +325,7 @@ Today	今日
 Catalogue	カタログ
 What will you make?	何を作る？
 Type to search	入力して検索
+Here too:	ここにも：
 Nothing here right now	今は何もない
 Nothing is called that	その名前のものはない
 Take	取る
@@ -385,7 +386,7 @@ Flies	飛ぶ
 The whale leaves the tar.	クジラがタールから出る。
 Calls for help	助けを呼ぶ
 More catchers come.	キャッチャーが増える。
-Structures in its tar	タール内の構造物
+Structures in its tar	タール内の建設物
 Whether your buildings sink during the fight.	戦闘中に建てたものが沈むかどうか。
 Sink	沈む
 Stay up	沈まない
@@ -479,7 +480,7 @@ Four	4
 Sides are dealt out when it starts, and a side's points count together.	開始時にチームが振り分けられ、ポイントは合算される。
 Knocked out for	戦闘不能の時間
 Who is beaten stands at the start again after this long. 0: the game's own way back, about two minutes.	倒されると、この時間のあとスタートに戻る。0：ゲーム標準の復帰（約2分）。
-The Seam	シーム
+The Seam	結び目
 Time limit	制限時間
 {#1} min	{#1}分
 {#1} s	{#1}秒
@@ -502,7 +503,7 @@ One of the game's own songs, for everyone as the job begins.	ゲーム内の曲�
 Unhurt while you try it	試す間は無傷
 Only when you try it from here. For the others, and for you once it is published, everything hurts.	ここから試すときだけ。ほかの人には、公開後のあなたも、すべてがダメージになる。
 Show it as it will be	本番どおりに表示
-Enemies stand there asleep while you build, cargo and vehicles too. Bosses, BTs and guns come only when it is played.	作っている間、敵は眠って立っていて、荷物や乗りものも表示される。ボス、BT、銃はプレイ時にだけ現れる。
+Enemies stand there asleep while you build, cargo and vehicles too. Bosses, BTs and guns come only when it is played.	作っている間、敵は眠って立っていて、荷物や車両も表示される。ボス、BT、銃はプレイ時にだけ現れる。
 Shown now	表示中
 {#1} group	{#1}グループ
 {#1} groups	{#1}グループ
@@ -620,6 +621,17 @@ Back	Back
 # ==== In the game: messages while building
 Point at the ground to play from there.	地面を指すと、そこからプレイする。
 Point at a thing to choose it as well.	ものを指すと、それも選ぶ。
+that is there once	それは1つだけです
+choose one thing first: its row goes from there to here	先に1つ選んでください：ここからあちらまで列になります
+point further away: the row goes from what is chosen to there	もっと遠くを指してください：選んだものからあちらまで列になります
+there is no room for more of these in this job	このジョブには、これ以上置く余地がありません
+{#1} in a row: the job has no room for more	{#1}個の列：このジョブにはこれ以上置けません
+{#1} in a row: no more in one	{#1}個の列：1つのジョブにこれ以上は置けません
+{#1} in a row	{#1}個の列
+choose one more; on the ground: a row to there	もう1つ選んでください。地面を指すと、そこまで列になります
+Choose a thing first: Ctrl and click makes a row from it to there.	先に1つ選んでください：Ctrl+クリックで、そこまで列になります。
+As many as this from one end to the other, evenly apart.	端から端まで、この数を等間隔で並べます。
+a row to here	ここまでの列
 Point at the ground to place it.	地面を指して置く。
 Point at something to delete it.	削除したいものを指す。
 Choose something to copy first.	先にコピーするものを選ぼう。
@@ -629,7 +641,7 @@ Choose two things or more first: hold Ctrl and click.	先に2つ以上選ぼう�
 Choose what to keep first.	先に残すものを選ぼう。
 Choose an enemy first.	先に敵を選ぼう。
 Not ready to play: {1}	プレイの準備ができていない：{1}
-get off the vehicle first	先に乗りものから降りよう
+get off the vehicle first	先に車両から降りよう
 It could not be written to disk; you have it until you close the game	ディスクに書き込めなかった。ゲームを閉じるまでは残る
 It could not be deleted	削除できなかった
 Deleted. It is still in the folder jobs/deleted	削除した。jobs/deleted フォルダにまだ残っている
@@ -686,7 +698,7 @@ nothing is placed yet	まだ何も置かれていない
 this job is full	このジョブはいっぱい
 at most 1000 things	最大1000個
 at most 40 pieces of cargo	荷物は最大40個
-at most 8 vehicles	乗りものは最大8台
+at most 8 vehicles	車両は最大8台
 at most 6 pieces of weather	天候は最大6個
 at most 200 checkpoints	チェックポイントは最大200個
 the start is there once	スタートはひとつだけ
@@ -744,7 +756,7 @@ Matches	対戦
 Deliveries and races	配達とレース
 Fights	戦闘
 Everything	すべて
-Porters of the week	今週の配達人
+Porters of the week	今週のポーター
 {#1} point	{#1}ポイント
 {#1} points	{#1}ポイント
 {#1} job done	{#1}件のジョブ達成
@@ -787,7 +799,7 @@ Wants to play {1}.	{1}を遊びたがっている。
 Is building "{1}".	「{1}」を制作中。
 Is out in the world.	ワールドに出ている。
 You are set down beside them; Go back, under Right now, brings you here again.	すぐそばに降ろされる。「いま」の「戻る」でここに戻れる。
-As a porter	配達人として
+As a porter	ポーターとして
 {#1} likes	{#1}いいね
 {#1} like	{#1}いいね
 {#1} km travelled	移動距離{#1}km
@@ -797,8 +809,8 @@ Not right now	今はだめ
 Going to other players is off on this server.	このサーバーでは、ほかのプレイヤーのもとへは行けない。
 On this server you can only go to friends. Add each other under Friends in the launcher.	このサーバーでは友だちのもとへしか行けない。ランチャーの「フレンド」でお互いを追加しよう。
 {1} is on another part of the map. Travel there first.	{1}はマップの別の場所にいる。先にそこへ移動しよう。
-Not now: get off your vehicle, put your cargo down, and wait until a scene is over.	今はだめ：乗りものを降り、荷物を置き、シーンが終わるまで待とう。
-{1} is busy right now: in a scene, in a private room or on the way. Try again in a moment.	{1}はいま取り込み中：シーン中、プライベートルーム、または移動中。少し待ってもう一度試そう。
+Not now: get off your vehicle, put your cargo down, and wait until a scene is over.	今はだめ：車両を降り、荷物を置き、シーンが終わるまで待とう。
+{1} is busy right now: in a scene, in a private room or on the way. Try again in a moment.	{1}はいま取り込み中：シーン中、プライベート・ルーム、または移動中。少し待ってもう一度試そう。
 On the way to {1}...	{1}のもとへ向かっている...
 Not while you are in {1}.	{1}にいる間はできない。
 Not so soon after the last time. Try again in a moment.	前回からあまり時間がたっていない。少し待ってもう一度試そう。
@@ -848,7 +860,7 @@ Thank you: {1} sees it.	ありがとう：{1}に伝わった。
 The job of that link is not on this server any more.	そのリンクのジョブは、もうこのサーバーにない。
 The start is right here: {#1} m away. Walk to the marker.	スタートはすぐそこ：{#1}m先。目印まで歩こう。
 That job is on another part of the map. Travel there first.	そのジョブはマップの別の場所にある。先にそこへ移動しよう。
-Get off your vehicle first.	先に乗りものから降りよう。
+Get off your vehicle first.	先に車両から降りよう。
 Not while you are down.	倒れている間はできない。
 Not right now.	いまはできない。
 Opening it...	開いています...
@@ -967,7 +979,7 @@ Deliver {#1} cases to {2}	{#1}個の荷物を{2}に届ける
 Beat the enemies	敵を倒す
 Beat the boss.	ボスを倒す。
 Trap: beat the boss.	罠：ボスを倒す。
-To the private room...	プライベートルームへ...
+To the private room...	プライベート・ルームへ...
 Stay alive	生き延びる
 Hold {1}	{1}を守り抜く
 Follow the line	ラインをたどる
@@ -1198,7 +1210,7 @@ Share what I build here:	ここで自分が作るものを共有する：
 Yes: the other players can be handed it, as the rules above say	はい：上のルールのとおり、ほかのプレイヤーに渡してよい
 No: keep it for me alone (a personal archive on this server)	いいえ：自分だけのものにする（このサーバー上の個人アーカイブ）
 Ask me: it waits until I offer it (Play, My strand on this server)	聞く：自分が提供するまで待つ（「プレイ」の「このサーバーのマイストランド」）
-Let this server take my older strand (the structures already in my save):	このサーバーに自分の古いストランドを取り込ませる（すでにセーブにある構造物）：
+Let this server take my older strand (the structures already in my save):	このサーバーに自分の古いストランドを取り込ませる（すでにセーブにある建設物）：
 Yes: my game uploads them to this server one by one while I play	はい：プレイ中に自分のゲームが1つずつサーバーにアップロードする
 No: only what I build while connected goes to this server	いいえ：接続中に作ったものだけサーバーに送る
 This server does not support job publishing. Turn off Publish jobs from Strandbox to join.	このサーバーはジョブの公開に対応していません。参加するには「Strandboxからジョブを公開」をオフにしてください。
@@ -1259,7 +1271,7 @@ The download did not complete.	ダウンロードが完了しませんでした�
 You play "{1}" again; "{2}" is kept for the game's own online service.	「{1}」をまた遊びます。「{2}」はゲーム本来のオンラインサービス用に残してあります。
 You play "{1}", the save kept for the game's own online service.	「{1}」を遊びます。ゲーム本来のオンラインサービス用のセーブです。
 On the game's own online service you play a copy of your ordinary save.	ゲーム本来のオンラインサービスでは、通常のセーブのコピーを遊びます。
-It is kept apart from your other co-op stories, because those hold structures and cargo that service has never heard of.	ほかのコープのストーリーとは分けて保管されます。そちらにはサービスが知らない構造物や荷物が入っているためです。
+It is kept apart from your other co-op stories, because those hold structures and cargo that service has never heard of.	ほかのコープのストーリーとは分けて保管されます。そちらにはサービスが知らない建設物や荷物が入っているためです。
 Copy your ordinary saves now? They are only read, never changed.	いま通常のセーブをコピーしますか？読み取るだけで、変更はされません。
 You have no ordinary save on this PC, so the game starts a new story. Go on?	このPCに通常のセーブがないため、ゲームは新しいストーリーで始まります。続けますか？
 A save for the game's own online service	ゲーム本来のオンラインサービス用のセーブ
@@ -1323,7 +1335,7 @@ Remove (to the trash)	削除（ごみ箱へ）
 Loaded: {1}.	読み込みました：{1}。
 Import a collection	コレクションを取り込む
 Paste a collection (a text that begins with DSK1-), or load a .dsk file.	コレクション（DSK1-で始まるテキスト）を貼り付けるか、.dskファイルを読み込みます。
-The server makes its structures as yours, under its rules; your game is handed them when it loads that area.	サーバーはルールに従って、その構造物をあなたのものとして作ります。そのエリアを読み込んだとき、ゲームに渡されます。
+The server makes its structures as yours, under its rules; your game is handed them when it loads that area.	サーバーはルールに従って、その建設物をあなたのものとして作ります。そのエリアを読み込んだとき、ゲームに渡されます。
 Load .dsk file...	.dskファイルを読み込む...
 Here: where my game is, turned the way I face	ここ：自分のゲームの位置に、向いている向きで
 Original place: where its builder built it	元の場所：作った人が作った場所
@@ -1529,7 +1541,7 @@ Skipped. You will be told about a newer version.	スキップしました。新�
 Type with the controller	コントローラーで入力
 
 # ==== Launcher: the game's own online service (question before turning it on)
-Your game stays signed in to its own online service with your account, as without the mod: strangers' structures, likes and your lost cargo are there.	ゲームは、MODなしのときと同じく、あなたのアカウントでゲーム本来のオンラインサービスにサインインしたままです：他人の構造物、いいね、落とし物がそこにあります。
+Your game stays signed in to its own online service with your account, as without the mod: strangers' structures, likes and your lost cargo are there.	ゲームは、MODなしのときと同じく、あなたのアカウントでゲーム本来のオンラインサービスにサインインしたままです：他人の建設物、いいね、落とし物がそこにあります。
 What you build goes to the service once, from your game, and friends who have this on too get a copy of it in theirs, as you get theirs.	あなたが作ったものは、あなたのゲームから一度だけサービスに送られ、これをオンにしている友だちのゲームにもコピーが入ります。あなたも友だちのものを受け取ります。
 Each of you chooses this for themselves.	これは、各自で選びます。
 While it is on, you play a save of your own, never the host's, and these are off for you: the Strandbox and matches, cargo and materials shared with friends, and entries in the game's leaderboards.	オンの間は、ホストのものではなく自分のセーブを遊び、次の機能はオフになります：Strandboxと対戦、友だちと共有する荷物と資材、ゲームのリーダーボードへの登録。
@@ -1635,7 +1647,7 @@ Finish zone m	ゴールゾーン m
 Grace s	猶予 秒
 Minutes (0 none)	分（0はなし）
 Cases (0 none)	荷物（0はなし）
-No vehicles	乗りもの禁止
+No vehicles	車両禁止
 Copy string	文字列をコピー
 Run it next game	次のゲームで実行
 Publish on the group server	グループサーバーに公開
@@ -1667,7 +1679,7 @@ Import and queue	取り込んでキューに入れる
 Game folder: your Steam, Epic Games or Xbox app copy. It is used from the next start.	ゲームフォルダ：Steam、Epic Games、またはXboxアプリのコピー。次の起動から使われます。
 How many other players you see (15 is a good number; more costs frame rate)	見える他プレイヤーの数（15がおすすめ。多いとフレームレートが下がります）
 Network / host UDP port (1024..65435, default 49000)	ネットワーク/ホストのUDPポート（1024..65435、初期値49000）
-Build other players' structures when they arrive	他プレイヤーが到着したら、その構造物を建てる
+Build other players' structures when they arrive	他プレイヤーが到着したら、その建設物を建てる
 Co-op rules	コープのルール
 Publish jobs from Strandbox on group servers (opt-in)	Strandboxのジョブをグループサーバーに公開（任意）
 Open my router's port while I host	ホスト中はルーターのポートを開放
@@ -1749,7 +1761,7 @@ Fights and bosses	戦闘とボス
 Keys	キー
 Help a caught player struggle free (everyone)	捕まったプレイヤーが抜け出すのを助ける（全員）
 Carry a player who is down: H (everyone)	倒れたプレイヤーを運ぶ：H（全員）
-Load cargo onto a friend's vehicle: hand-over key (everyone)	友だちの乗りものに荷物を積む：受け渡しキー（全員）
+Load cargo onto a friend's vehicle: hand-over key (everyone)	友だちの車両に荷物を積む：受け渡しキー（全員）
 Gestures: number pad 1 to 5	ジェスチャー：テンキーの1〜5
 Player list: hold O	プレイヤー一覧：Oを長押し
 Share Odradek scans (everyone)	オドラデクのスキャンを共有（全員）
@@ -1766,9 +1778,9 @@ Mod status screen (F5)	MODステータス画面（F5）
 Drawing over the game	ゲーム上への描画
 Keep my own look in the host's save	ホストのセーブでも自分の見た目を保つ
 Seated riders	同乗者を座らせる
-Solid vehicles	乗りものを実体化
-Vehicles left for the others (everyone)	ほかの人のために残した乗りもの（全員）
-Share voidout craters (everyone)	ヴォイド・アウトのクレーターを共有（全員）
+Solid vehicles	車両を実体化
+Vehicles left for the others (everyone)	ほかの人のために残した車両（全員）
+Share voidout craters (everyone)	対消滅のクレーターを共有（全員）
 Footpaths walked together (everyone)	一緒に歩いた道（全員）
 Timefall wear in step (everyone)	時雨による劣化を同期（全員）
 Ziplines across players (everyone)	プレイヤー間のジップライン（全員）
@@ -1837,6 +1849,7 @@ This server's rules turn test mode on, so your game cannot stay on its own onlin
 This server gave your game no token, so your game cannot stay on its own online service here.	このサーバーがゲームにトークンを渡さなかったため、ここではゲーム本来のオンラインサービスに接続したままにできません。
 Turn off "Stay on the game's own online service" to play on this server.	このサーバーで遊ぶには、「ゲーム本来のオンラインサービスに接続したままにする」をオフにしてください。
 Your name must have 1..32 characters.	名前は1〜32文字にしてください。
+Use a name without quotation marks, backslashes or invisible characters.	引用符、バックスラッシュ、見えない文字を使わない名前にしてください。
 The host port must be 1024..65435.	ホストのポートは1024..65435にしてください。
 The group server's address must be a numeric IPv4 address.	グループサーバーのアドレスは、数字のIPv4アドレスにしてください。
 This launcher has no player number yet. Start it again.	このランチャーにはまだプレイヤー番号がありません。もう一度起動してください。
@@ -2112,12 +2125,12 @@ The same switch as in Group settings.	グループ設定と同じスイッチで
 The score, the likes and the grade after a delivery run through without a key.	配達後のスコア、いいね、評価が、キー操作なしで進みます。
 You still get all of it.	内容はすべて受け取れます。
 A loading screen that is done goes away without a key.	ロードが終わった画面は、キー操作なしで閉じます。
-Scenes the game shows again and again, as handing in an order, the private room and the lift, are skipped by themselves; new ones play.	依頼の納品、プライベートルーム、リフトなど、何度も表示されるシーンは自動でスキップされます。初めてのものは再生されます。
+Scenes the game shows again and again, as handing in an order, the private room and the lift, are skipped by themselves; new ones play.	依頼の納品、プライベート・ルーム、リフトなど、何度も表示されるシーンは自動でスキップされます。初めてのものは再生されます。
 Every cutscene that can be skipped is skipped by itself, the story too.	スキップできるカットシーンは、ストーリーも含めてすべて自動でスキップされます。
-On your vehicles and carriers one package of each kind keeps its name and light, the rest have none.	自分の乗りものとキャリアでは、各種類の荷物1つだけが名前と光を保ち、それ以外はなくなります。
+On your vehicles and carriers one package of each kind keeps its name and light, the rest have none.	自分の車両とフローターでは、各種類の荷物1つだけが名前と光を保ち、それ以外はなくなります。
 Cargo on the ground is marked as before.	地面の荷物はこれまでどおり印がつきます。
-Packages on your vehicles and carriers have no name and no light.	自分の乗りものとキャリアの荷物から、名前と光がなくなります。
-Cargo on the ground is marked as before, and so is the vehicle.	地面の荷物と乗りものは、これまでどおり印がつきます。
+Packages on your vehicles and carriers have no name and no light.	自分の車両とフローターの荷物から、名前と光がなくなります。
+Cargo on the ground is marked as before, and so is the vehicle.	地面の荷物と車両は、これまでどおり印がつきます。
 Play on the main OpenStrand server with everyone: your own story and save, and matches and deliveries other players made.	OpenStrandのメインサーバーで、みんなと遊びます：自分のストーリーとセーブで、ほかのプレイヤーが作った対戦と配達を楽しめます。
 No invite is needed.	招待は不要です。
 Shows servers other people run, from a list whose address you enter, with how quickly each one answers.	アドレスを入力した一覧から、ほかの人が運営するサーバーを、応答速度つきで表示します。
@@ -2223,7 +2236,7 @@ How many seconds you may stay outside the corridor before the run fails.	記録�
 The minutes a run may take. 0 means no limit.	記録にかけてよい分数。0は無制限。
 Cases to carry	運ぶ荷物
 The fewest cases you must carry during the run. 0 means no rule.	記録中に運ばなければならない最少の荷物の数。0はルールなし。
-Forbids bikes, trucks and riding along on another player's vehicle during the run.	記録中の、バイク、トラック、ほかのプレイヤーの乗りものへの同乗を禁止します。
+Forbids bikes, trucks and riding along on another player's vehicle during the run.	記録中の、バイク、トラック、ほかのプレイヤーの車両への同乗を禁止します。
 Copies the challenge as a line of text that you can send to anyone, who can then paste it to run it.	チャレンジを1行のテキストとしてコピーします。誰にでも送れて、貼り付ければ実行できます。
 Makes this challenge the one your next game runs.	このチャレンジを、次のゲームで実行するものにします。
 Puts the challenge on your group server for its players to run, if the server's rules allow it.	サーバーのルールが許す場合、チャレンジをグループサーバーに置いて、そのプレイヤーが実行できるようにします。
@@ -2305,8 +2318,8 @@ Your play style, your character and what you share with the players near you.	�
 Record a route in the game and race others on it.	ゲーム内でルートを記録して、ほかの人とそのルートで競います。
 Jobs other players made on your group server.	グループサーバーで、ほかのプレイヤーが作ったジョブ。
 The version, updates, the guide and bug reports.	バージョン、更新、ガイド、バグ報告。
-Build other players' structures	他プレイヤーの構造物を建てる
-Builds the structures the server hands your game at once, even where the game's own spacing and area checks would stop them.	ゲームの間隔やエリアのチェックで止まる場所でも、サーバーがゲームに渡した構造物をすぐに建てます。
+Build other players' structures	他プレイヤーの建設物を建てる
+Builds the structures the server hands your game at once, even where the game's own spacing and area checks would stop them.	ゲームの間隔やエリアのチェックで止まる場所でも、サーバーがゲームに渡した建設物をすぐに建てます。
 One may overlap something in your world.	自分のワールドにあるものと重なることがあります。
 The same switch as on Group settings.	グループ設定と同じスイッチです。
 Here it shows the settings few players need: the game port, publishing jobs, the rules of a new world and invite links.	ここには、必要とする人が少ない設定を表示します：ゲームのポート、ジョブの公開、新しいワールドのルール、招待リンク。
@@ -2375,7 +2388,7 @@ Holding F10 for 3 seconds always skips it for you alone.	F10を3秒長押しす�
 Watching a friend's cutscene	友だちのカットシーンの視聴
 A friend's cutscene starts for you and moves you there: never, near (120 m) or anywhere.	友だちのカットシーンが自分にも始まり、そこへ移動します：なし、近く（120m）、どこでも。
 Automatic is near in a shared story, never in your own.	「自動」は、共有ストーリーでは近く、自分のストーリーではなしになります。
-Private rooms and short cutscenes never move you.	プライベートルームと短いカットシーンでは移動しません。
+Private rooms and short cutscenes never move you.	プライベート・ルームと短いカットシーンでは移動しません。
 Distance of near	「近く」の距離
 How many metres from a friend's cutscene you still count as near, from 0 (no limit) to 100000.	友だちのカットシーンから何m以内なら近いとみなすか。0（無制限）〜100000。
 The default is 120.	初期値は120です。
@@ -2410,8 +2423,8 @@ Needs other players shown.	他プレイヤーの表示が必要です。
 Carry a player who is down	倒れたプレイヤーを運ぶ
 Press H next to a player who is down or caught to carry them, and again to set them down.	倒れた、または捕まったプレイヤーのそばでHを押すと運び、もう一度押すと降ろします。
 H is also the hand-over key: it carries while a player near you is down or caught, and hands over otherwise.	Hは受け渡しキーでもあります：近くのプレイヤーが倒れている、または捕まっているときは運び、それ以外では受け渡します。
-Load cargo onto a friend's vehicle	友だちの乗りものに荷物を積む
-Press the hand-over key next to another player's truck, bike or carrier to load the cargo you hold onto it.	ほかのプレイヤーのトラック、バイク、キャリアのそばで受け渡しキーを押すと、持っている荷物を積みます。
+Load cargo onto a friend's vehicle	友だちの車両に荷物を積む
+Press the hand-over key next to another player's truck, bike or carrier to load the cargo you hold onto it.	ほかのプレイヤーのトラック、バイク、フローターのそばで受け渡しキーを押すと、持っている荷物を積みます。
 Needs other players shown and a server that keeps the cases.	他プレイヤーの表示と、荷物を保持するサーバーが必要です。
 Signals of players near	近くのプレイヤーの合図
 Players near you who are down, caught or calling are told to you by name, with their blood and stamina.	近くで倒れている、捕まっている、呼んでいるプレイヤーが、名前と血液、スタミナつきで知らされます。
@@ -2424,8 +2437,8 @@ Lost cargo notices	落とし物の通知
 You are told when another player delivers cargo you lost.	ほかのプレイヤーが、あなたが落とした荷物を届けたときに知らせます。
 Needs the server's notice key, which a current server gives.	サーバーの通知キーが必要です。最新のサーバーにはあります。
 Materials and repairs together	資材と修理を一緒に
-The materials and repairs of a shared structure follow the structure, whoever pays.	共有された構造物の資材と修理は、誰が払っても、その構造物に反映されます。
-Needs a group server that shares structures.	構造物を共有するグループサーバーが必要です。
+The materials and repairs of a shared structure follow the structure, whoever pays.	共有された建設物の資材と修理は、誰が払っても、その建設物に反映されます。
+Needs a group server that shares structures.	建設物を共有するグループサーバーが必要です。
 Signs at once	サインをすぐ反映
 Signs other players put up stand in your game within seconds.	ほかのプレイヤーが立てたサインが、数秒以内にあなたのゲームに立ちます。
 Story orders on screen	画面上のストーリー依頼
@@ -2458,7 +2471,7 @@ See the other players as the characters they chose.	ほかのプレイヤーを�
 A player may pick a naked body on purpose (Sam, Fragile or Cliff, as in their cutscenes): that is not a fault.	プレイヤーは、意図的に裸の体を選ぶことがあります（カットシーンと同じ、サム、フラジャイル、クリフ）。故障ではありません。
 Off draws everyone as Sam, which is easier on a weak PC.	オフにすると全員がサムとして描画され、性能の低いPCでも軽くなります。
 See yourself as the character you picked, not only the others.	ほかの人だけでなく、自分も選んだキャラクターで見ます。
-You are Sam again in the private room, while your clothes change, in loads and cutscenes.	プライベートルーム、着替え中、ロード中、カットシーンでは、またサムに戻ります。
+You are Sam again in the private room, while your clothes change, in loads and cutscenes.	プライベート・ルーム、着替え中、ロード中、カットシーンでは、またサムに戻ります。
 Off keeps your own Sam.	オフにすると、自分はサムのままです。
 Gestures	ジェスチャー
 Keys 1 to 5 on the number pad make your character gesture, and the players near you see it.	テンキーの1〜5でキャラクターがジェスチャーをし、近くのプレイヤーにも見えます。
@@ -2471,27 +2484,27 @@ Share map pins	マップのピンを共有
 The pins you put on your map show on the other players' maps with your name, and theirs on yours.	自分のマップに立てたピンが、あなたの名前つきでほかのプレイヤーのマップに表示され、相手のピンも自分のマップに表示されます。
 The server's map rule must allow it.	サーバーのマップのルールが許可している必要があります。
 A player who rides along on a truck or bike (J) sits in the seat and is set down beside it, instead of standing on it.	トラックやバイクに同乗するプレイヤー（J）は、上に立つのではなく座席に座り、降りるときはそのそばに降ろされます。
-Other players' vehicles are solid: you cannot walk through them, and your own vehicle is moved out of theirs.	ほかのプレイヤーの乗りものは実体があり、通り抜けられません。自分の乗りものは、相手のものから押し出されます。
-Vehicles left for the others	ほかの人のために残した乗りもの
+Other players' vehicles are solid: you cannot walk through them, and your own vehicle is moved out of theirs.	ほかのプレイヤーの車両は実体があり、通り抜けられません。自分の車両は、相手のものから押し出されます。
+Vehicles left for the others	ほかの人のために残した車両
 A truck or bike you leave for 3 seconds is offered to the other players.	3秒離れたトラックやバイクが、ほかのプレイヤーに提示されます。
 The first to get in takes it.	最初に乗った人が使えます。
 The server's cargo rule must allow it.	サーバーの荷物のルールが許可している必要があります。
-Share voidout craters	ヴォイド・アウトのクレーターを共有
-A crater left by a voidout appears in the other players' games at the same place.	ヴォイド・アウトが残したクレーターが、ほかのプレイヤーのゲームの同じ場所に現れます。
+Share voidout craters	対消滅のクレーターを共有
+A crater left by a voidout appears in the other players' games at the same place.	対消滅が残したクレーターが、ほかのプレイヤーのゲームの同じ場所に現れます。
 Needs a group server that shares enemies.	敵を共有するグループサーバーが必要です。
 Footpaths walked together	一緒に歩いた道
 Paths other players walked are asked for and handed to your game, the most walked first.	ほかのプレイヤーが歩いた道を取得してゲームに渡します。よく歩かれた順です。
 The server's footpath rule must allow it.	サーバーの道のルールが許可している必要があります。
 Timefall wear in step	時雨による劣化を同期
-A shared structure wears the same in every game: yours follows the builder's.	共有された構造物は、どのゲームでも同じように劣化します：自分のものは作った人のものに合わせます。
+A shared structure wears the same in every game: yours follows the builder's.	共有された建設物は、どのゲームでも同じように劣化します：自分のものは作った人のものに合わせます。
 Ziplines across players	プレイヤー間のジップライン
 The ziplines other players built join your network: broken links are repaired and levels are shared.	ほかのプレイヤーが作ったジップラインがあなたのネットワークにつながります：切れた接続は修復され、レベルも共有されます。
-Needs Build other players' structures in Settings.	「設定」の「他プレイヤーの構造物を建てる」が必要です。
+Needs Build other players' structures in Settings.	「設定」の「他プレイヤーの建設物を建てる」が必要です。
 Shared delivery board	共有の配達ボード
 Press P, then Next page, to see the other players' active orders with destination and cargo.	Pを押してから「次のページ」で、ほかのプレイヤーの進行中の依頼を、目的地と荷物つきで見られます。
 The server's board rule must allow it.	サーバーのボードのルールが許可している必要があります。
 Boss Battle replays together	ボス戦のリプレイを一緒に
-A Boss Battle replay you start also starts in the private rooms of players who chose this, and you fight one boss.	自分が始めたボス戦のリプレイが、これを選んだプレイヤーのプライベートルームでも始まり、1体のボスと一緒に戦います。
+A Boss Battle replay you start also starts in the private rooms of players who chose this, and you fight one boss.	自分が始めたボス戦のリプレイが、これを選んだプレイヤーのプライベート・ルームでも始まり、1体のボスと一緒に戦います。
 Needs a group server that shares enemies, and Story bosses together for one shared boss.	敵を共有するグループサーバーと、1体の共有ボスのための「ストーリーボスを一緒に」が必要です。
 Key to record a route	ルートを記録するキー
 The key that records a route in the game and starts a challenge at its start.	ゲーム内でルートを記録し、チャレンジをそのスタートで開始するキー。
@@ -2502,7 +2515,7 @@ A key that opens the job board in the game, besides the menu on F7.	F7のメニ�
 Off keeps F7 only.	オフにするとF7だけです。
 Needs jobs: queue one or turn on Publish jobs from Strandbox.	ジョブが必要です：1つキューに入れるか、「Strandboxのジョブを公開」をオンにしてください。
 Key to hand cargo over	荷物を受け渡すキー
-The key that hands your cargo to the player next to you, takes what they offer and loads cargo onto a friend's vehicle.	隣のプレイヤーに荷物を渡し、相手が差し出すものを受け取り、友だちの乗りものに荷物を積むキー。
+The key that hands your cargo to the player next to you, takes what they offer and loads cargo onto a friend's vehicle.	隣のプレイヤーに荷物を渡し、相手が差し出すものを受け取り、友だちの車両に荷物を積むキー。
 H is the default; it also carries a player who is down or caught, otherwise it hands over.	初期値はHです。倒れた、または捕まったプレイヤーを運ぶこともし、それ以外では受け渡します。
 J, F9 and the route key cannot be used.	J、F9、ルートキーは使えません。
 Key to shove in a hostile race	妨害レースで突き飛ばすキー
@@ -2545,19 +2558,19 @@ Unfinished: the game's own scan reveal is not shown for another player's scan.	�
 
 # ==== Launcher: advice (play styles, their settings and values)
 For 2 to 4 friends at about the same place in the story, with every new co-op feature on.	ストーリーの同じあたりにいる2〜4人の友だち向け。新しいコープ機能がすべてオンです。
-Friends with the same story order share its cases through the server: each case is in one porter's hands at a time.	同じストーリー依頼を持つ友だちは、サーバーを通じて荷物を共有します：各荷物は、同時に1人の配達人の手元にあります。
+Friends with the same story order share its cases through the server: each case is in one porter's hands at a time.	同じストーリー依頼を持つ友だちは、サーバーを通じて荷物を共有します：各荷物は、同時に1人のポーターの手元にあります。
 Whoever takes it has it, and the others' copies go.	取った人のものになり、ほかの人の手元のコピーは消えます。
 Each of you still hands in and finishes your own order, so everyone's story moves on.	各自が自分の依頼を納品して完了するので、全員のストーリーが進みます。
-You can hand cargo to a friend next to you (H) and load it onto their vehicle.	隣の友だちに荷物を渡し（H）、その人の乗りものに積めます。
+You can hand cargo to a friend next to you (H) and load it onto their vehicle.	隣の友だちに荷物を渡し（H）、その人の車両に積めます。
 Finishing an order with cases missing needs a friend to agree (hold F10).	荷物が足りないまま依頼を完了するには、友だちの同意が必要です（F10を長押し）。
 A cutscene is skipped when more than half of you vote for it.	半数を超える人が投票すると、カットシーンがスキップされます。
 Players near each other meet the same MULEs in the same places and fight story bosses and catchers together.	近くのプレイヤー同士は、同じ場所で同じミュールと出会い、ストーリーボスやキャッチャーと一緒に戦います。
-Signals, shouts, blood and rescue, lost-cargo notices, craters, vehicles, ziplines, map pins, gestures, quick chat and the player list are on.	合図、叫び声、血液と救助、落とし物の通知、クレーター、乗りもの、ジップライン、マップのピン、ジェスチャー、クイックチャット、プレイヤー一覧がオンです。
+Signals, shouts, blood and rescue, lost-cargo notices, craters, vehicles, ziplines, map pins, gestures, quick chat and the player list are on.	合図、叫び声、血液と救助、落とし物の通知、クレーター、車両、ジップライン、マップのピン、ジェスチャー、クイックチャット、プレイヤー一覧がオンです。
 Options that are in development or unfinished stay off.	開発中または未完成のオプションはオフのままです。
 More keys to know.	覚えるキーが増えます。
 A case a friend carries stays theirs: finish early only with their agreement, or wait.	友だちが運んでいる荷物はその人のものです：早期完了は相手の同意があるときだけ、または待ちましょう。
 If they leave, their cases go back to the ground where they were after about ten minutes (the server owner can change this).	友だちが抜けると、その荷物は約10分後に、元の場所の地面に戻ります（サーバーオーナーが変更できます）。
-Share orders, cargo, fights and vehicles.	依頼、荷物、戦闘、乗りものを共有します。
+Share orders, cargo, fights and vehicles.	依頼、荷物、戦闘、車両を共有します。
 Best for 2 to 4 friends.	2〜4人の友だちに最適。
 For a group that always plays at the same time and wants to do everything side by side.	いつも同じ時間に遊び、すべてを並んで行いたいグループ向け。
 Missing cases appear once everyone with the order is at the destination.	足りない荷物は、その依頼を持つ全員が目的地に着くと現れます。
@@ -2568,8 +2581,8 @@ One player who is away or idle holds up the others.	離れている人や動か�
 Choose another style when someone has to leave for a while.	誰かが少し抜けるときは、別のスタイルを選んでください。
 The same, but always all at once: nobody goes ahead alone.	同じですが、常に全員いっしょ：誰も先には進みません。
 For friends who each play their own story side by side and want company, without the newer co-op features.	それぞれ自分のストーリーを並んで遊び、仲間がほしい友だち向け。新しいコープ機能は使いません。
-You see each other and each other's structures, and deliver alone.	お互いと、お互いの構造物が見え、配達はひとりで行います。
-The new features (signals, rescue, story bosses, catcher fights, vehicles and the rest) are off; you can switch any of them on.	新しい機能（合図、救助、ストーリーボス、キャッチャー戦、乗りものなど）はオフです。どれでもオンにできます。
+You see each other and each other's structures, and deliver alone.	お互いと、お互いの建設物が見え、配達はひとりで行います。
+The new features (signals, rescue, story bosses, catcher fights, vehicles and the rest) are off; you can switch any of them on.	新しい機能（合図、救助、ストーリーボス、キャッチャー戦、車両など）はオフです。どれでもオンにできます。
 Nobody waits for anybody, and everyone skips cutscenes on their own.	誰も待たず、カットシーンは各自でスキップします。
 Your stories drift apart quickly, and then you no longer have the same orders.	ストーリーがすぐにずれて、同じ依頼を持たなくなります。
 A shared order still shares its cases.	共有された依頼は、引き続き荷物を共有します。
@@ -2624,14 +2637,14 @@ A friend's cutscene starts for you when you are within a distance of it, and you
 Others keep playing and are told where it is.	ほかの人はプレイを続け、場所を知らされます。
 Always	いつも
 Every friend's cutscene starts for you and moves you to it from any distance in the same area.	友だちのカットシーンは、同じエリア内ならどんな距離からでも自分にも始まり、そこへ移動します。
-Short ones and private rooms are still skipped.	短いものとプライベートルームは、引き続きスキップされます。
+Short ones and private rooms are still skipped.	短いものとプライベート・ルームは、引き続きスキップされます。
 A camp's MULEs and Homo Demens share themselves out over the players near them, and your hits count for everyone.	拠点のミュールとホモ・デメンスが近くのプレイヤーに分かれて向かい、攻撃は全員に反映されます。
 Each of you fights your own camp: your MULEs never go for a friend.	各自が自分の拠点と戦います：自分のミュールが友だちに向かうことはありません。
 Hold X for eight ready lines.	Xを長押しすると、8つの定型文が出ます。
 While it is open, keys 1 to 8 belong to it.	開いている間、1〜8のキーはそれ専用になります。
 You talk by text chat or voice only.	話せるのはテキストチャットかボイスだけです。
 You can watch a friend's view.	友だちの視点を見られます。
-Your own porter stands still meanwhile, so stop somewhere safe.	その間、自分の配達人は立ち止まるので、安全な場所で止まりましょう。
+Your own porter stands still meanwhile, so stop somewhere safe.	その間、自分のポーターは立ち止まるので、安全な場所で止まりましょう。
 You see friends when they are near you or on the map.	友だちは、近くにいるか、マップ上でだけ見えます。
 Players near each other fight one boss with one health bar.	近くのプレイヤー同士が、1つの体力ゲージの1体のボスと戦います。
 Those who do not want it should keep away.	望まない人は、近づかないでください。
@@ -2648,7 +2661,7 @@ Press N next to a friend who is down or caught to give them blood.	倒れた、�
 You cannot give a friend blood.	友だちに血液を分けられません。
 You are told when a friend delivers cargo you lost.	あなたが落とした荷物を友だちが届けたとき、知らされます。
 You are not told.	知らされません。
-Materials and repairs of a structure follow the structure, whoever pays.	構造物の資材と修理は、誰が払っても、その構造物に反映されます。
+Materials and repairs of a structure follow the structure, whoever pays.	建設物の資材と修理は、誰が払っても、その建設物に反映されます。
 Materials and repairs stay in each game.	資材と修理は、各ゲームの中にとどまります。
 Signs your friends put up stand in your world within seconds.	友だちが立てたサインが、数秒以内にあなたのワールドに立ちます。
 Signs reach you only the slow way.	サインは、ゆっくりとしか届きません。
@@ -2666,12 +2679,12 @@ When BTs come near, the camera swings round to the scanner on your shoulder.	BT�
 The score, the likes and the grade run through without a key.	スコア、いいね、評価が、キー操作なしで進みます。
 You confirm the pages after each delivery.	配達後のページを、自分で確認します。
 A loading screen that is done waits until you press Resume Game.	ロードが終わった画面は、「ゲームを再開」を押すまで待ちます。
-Scenes the game shows again and again (handing in an order, the private room, the lift) are skipped by themselves.	依頼の納品、プライベートルーム、リフトなど、何度も表示されるシーンは自動でスキップされます。
+Scenes the game shows again and again (handing in an order, the private room, the lift) are skipped by themselves.	依頼の納品、プライベート・ルーム、リフトなど、何度も表示されるシーンは自動でスキップされます。
 New ones play.	初めてのものは再生されます。
 You skip the scenes you know yourself.	知っているシーンは、自分でスキップします。
 In a group with a vote, it votes for you.	投票があるグループでは、自動で投票します。
 Cutscenes play.	カットシーンは再生されます。
-Every package on a vehicle has its name and a strand of light.	乗りもののすべての荷物に、名前と一筋の光がつきます。
+Every package on a vehicle has its name and a strand of light.	車両のすべての荷物に、名前と一筋の光がつきます。
 A friend's question to finish a story order early opens as a dialog of the game's own, where you agree or decline.	友だちがストーリー依頼の早期完了を求めると、ゲーム本来のダイアログが開き、同意か拒否を選べます。
 Questions to finish early come as short messages; you answer with the group panel's keys.	早期完了の質問は短いメッセージで届き、グループパネルのキーで答えます。
 Cases of a shared story order show where they lie on the ground, and the map marks each one.	共有されたストーリー依頼の荷物が、地面にある場所に表示され、マップにもそれぞれ印がつきます。
@@ -2681,9 +2694,9 @@ A caught player has to struggle free alone.	捕まったプレイヤーは、ひ
 Press H next to a friend who is down or caught.	倒れた、または捕まった友だちのそばでHを押します。
 H also hands over cargo: while a friend near you is down or caught, or you carry one, H carries; otherwise it hands over.	Hは荷物の受け渡しもします：近くの友だちが倒れている、捕まっている、またはすでに運んでいる間は運び、それ以外では受け渡します。
 A player who is down waits for the game to bring them back.	倒れたプレイヤーは、ゲームが復帰させるのを待ちます。
-Your hand-over key puts the cargo you hold onto a friend's vehicle.	受け渡しキーで、持っている荷物を友だちの乗りものに積みます。
+Your hand-over key puts the cargo you hold onto a friend's vehicle.	受け渡しキーで、持っている荷物を友だちの車両に積みます。
 A case that does not fit is left beside it.	入りきらない荷物は、そのそばに置かれます。
-Only the owner loads a vehicle.	乗りものに積めるのは、持ち主だけです。
+Only the owner loads a vehicle.	車両に積めるのは、持ち主だけです。
 Keys 1 to 5 on the number pad.	テンキーの1〜5。
 Friends near you see it.	近くの友だちにも見えます。
 No gestures.	ジェスチャーはありません。
@@ -2695,23 +2708,23 @@ Your pins show on your friends' maps with your name, and theirs on yours.	自分
 The map gets busier.	マップがにぎやかになります。
 Your pins are yours alone.	ピンは、自分だけのものです。
 A friend who rides along sits in the seat.	同乗した友だちは、座席に座ります。
-A friend who rides along stands on the vehicle.	同乗した友だちは、乗りものの上に立ちます。
-You cannot walk or drive through a friend's vehicle, and it can block your way.	友だちの乗りものは通り抜けも走り抜けもできず、道をふさぐことがあります。
-Friends' vehicles do not block you.	友だちの乗りものは、じゃまになりません。
-A vehicle you leave for 3 seconds may be taken by a friend, and the first to get in has it.	3秒離れた乗りものは友だちに取られることがあり、最初に乗った人のものになります。
-Nobody else can take your vehicle.	ほかの誰も、自分の乗りものを取れません。
-A friend's voidout leaves its crater in your world too, with what it does to the ground there.	友だちのヴォイド・アウトは、地面への影響も含めて、あなたのワールドにもクレーターを残します。
-A voidout changes only the world of the player who caused it.	ヴォイド・アウトは、起こしたプレイヤーのワールドだけを変えます。
+A friend who rides along stands on the vehicle.	同乗した友だちは、車両の上に立ちます。
+You cannot walk or drive through a friend's vehicle, and it can block your way.	友だちの車両は通り抜けも走り抜けもできず、道をふさぐことがあります。
+Friends' vehicles do not block you.	友だちの車両は、じゃまになりません。
+A vehicle you leave for 3 seconds may be taken by a friend, and the first to get in has it.	3秒離れた車両は友だちに取られることがあり、最初に乗った人のものになります。
+Nobody else can take your vehicle.	ほかの誰も、自分の車両を取れません。
+A friend's voidout leaves its crater in your world too, with what it does to the ground there.	友だちの対消滅は、地面への影響も含めて、あなたのワールドにもクレーターを残します。
+A voidout changes only the world of the player who caused it.	対消滅は、起こしたプレイヤーのワールドだけを変えます。
 Paths your friends walk often appear in your world.	友だちがよく歩く道が、あなたのワールドにも現れます。
 Only your own walking makes paths.	道ができるのは、自分で歩いたときだけです。
-A shared structure wears down the same for everyone, following its builder.	共有された構造物は、作った人に合わせて、全員で同じように劣化します。
-A shared structure may be worn in one game and whole in another.	共有された構造物が、あるゲームでは劣化して、別のゲームでは無傷のことがあります。
+A shared structure wears down the same for everyone, following its builder.	共有された建設物は、作った人に合わせて、全員で同じように劣化します。
+A shared structure may be worn in one game and whole in another.	共有された建設物が、あるゲームでは劣化して、別のゲームでは無傷のことがあります。
 You can ride on through friends' ziplines.	友だちのジップラインを、そのまま乗り継げます。
 Missing links are repaired and levels raised in your world.	足りない接続が修復され、あなたのワールドでレベルが上がります。
 Friends' ziplines may not connect to yours.	友だちのジップラインが、あなたのものにつながらないことがあります。
 P, then Next page, lists what the others are delivering and where.	Pを押してから「次のページ」で、ほかの人が何をどこへ配達中かわかります。
 You have to ask what the others are delivering.	ほかの人が何を配達しているかは、尋ねなければなりません。
-A replay you start also starts for friends in their private rooms who chose this, whatever they are doing there, and you fight one boss together; with story bosses together on, a whale or titan replay is that one shared boss.	自分が始めたリプレイが、これを選んだ友だちのプライベートルームでも、何をしていても始まり、一緒に1体のボスと戦います。「ストーリーボスを一緒に」がオンなら、クジラやタイタンのリプレイは、その1体の共有ボスになります。
+A replay you start also starts for friends in their private rooms who chose this, whatever they are doing there, and you fight one boss together; with story bosses together on, a whale or titan replay is that one shared boss.	自分が始めたリプレイが、これを選んだ友だちのプライベート・ルームでも、何をしていても始まり、一緒に1体のボスと戦います。「ストーリーボスを一緒に」がオンなら、クジラやタイタンのリプレイは、その1体の共有ボスになります。
 Each of you replays alone.	それぞれが、ひとりでリプレイします。
 Off: {1}	オフ：{1}
 On: {1}	オン：{1}
@@ -2730,3 +2743,923 @@ You can switch any of them off again on the Group settings page; it will stay as
 [In development — not ready for testing] {1}	[開発中 — テスト準備ができていません] {1}
 [Unfinished] {1}	[未完成] {1}
 Language	言語
+Automatic	自動
+The language of the launcher and of what is drawn over the game: building, the job finder, matches.	ランチャーと、ゲーム上に描かれる部分（制作、ジョブ検索、対戦）の言語です。
+Automatic: the launcher takes the one of Windows, the drawing over the game the one your game is set to.	自動：ランチャーはWindowsの言語、ゲーム上の表示はゲームに設定されている言語になります。
+
+# ==== In the game's own message feed (short; {1} is a player's name unless it is clear that it is not)
+{1} (x{#2})	{1}（x{#2}）
+Your partner	パートナー
+A porter	ポーター
+{1} sent you a like.	{1}があなたにいいねを送りました。
+{1} is down.	{1}が倒れました。
+{1} is back on their feet.	{1}が立ち上がりました。
+{1} has been caught by BTs.	{1}がBTに捕まりました。
+{1} got free.	{1}が抜け出しました。
+{1} is calling out.	{1}が呼んでいます。
+{1} is travelling to you.	{1}があなたのもとへ移動中です。
+{1} pinged a place.	{1}が場所に目印をつけました。
+{1} pinged a place here.	{1}がこのあたりに目印をつけました。
+{1} voided out nearby.	{1}が近くで対消滅に巻き込まれました。
+You helped {1} with the struggle.	{1}が抜け出すのを手伝いました。
+{1} helped your struggle.	{1}があなたの脱出を手伝いました。
+You handed your cargo to {1}.	{1}に荷物を渡しました。
+{1} offers you cargo: press H to take it.	{1}が荷物を差し出しています：Hキーで受け取れます。
+{1} takes your cargo.	{1}があなたの荷物を受け取りました。
+{1} took it first.	{1}が先に受け取りました。
+{1} did not take it: you keep your cargo.	{1}は受け取りませんでした：荷物はそのままです。
+{1} did not take it in time: the cargo is back at your feet.	{1}は間に合いませんでした：荷物があなたの足元に戻りました。
+{1}'s cargo is at your feet: pick it up.	{1}の荷物が足元にあります：拾いましょう。
+{1}'s offer has ended.	{1}の申し出は終了しました。
+Your offer is on its way.	荷物を差し出しました。
+Your offer was refused.	差し出しは断られました。
+Nobody took your cargo: you keep it.	誰も受け取りませんでした：荷物はそのままです。
+You keep your cargo.	荷物はそのままです。
+Nobody is near enough to hand cargo to.	荷物を渡せる距離に誰もいません。
+You carry no cargo to hand over.	渡せる荷物を持っていません。
+You are too far from {1}.	{1}から離れすぎています。
+This cargo cannot be handed over.	この荷物は受け渡しできません。
+The cargo is no longer on you: nothing was handed over.	荷物はもう手元にありません：何も渡していません。
+This item stays with you: weapons, PCCs, ladders and climbing anchors can be handed over.	この品は渡せません：受け渡しできるのは、武器、建設装置、梯子、ロープ用パイルです。
+This server does not hand cargo over.	このサーバーでは荷物の受け渡しができません。
+Too many hand-overs under way.	進行中の受け渡しが多すぎます。
+Text chat is off on this server.	このサーバーではテキストチャットがオフです。
+Chat: that line cannot be sent.	チャット：その行は送れません。
+Chat: the line did not reach the server.	チャット：メッセージがサーバーに届きませんでした。
+Chat: too many lines, wait a moment.	チャット：メッセージが多すぎます。少し待ってください。
+Spectating {1} (Esc to return)	{1}を観戦中（Escで戻る）
+Spectate ended.	観戦を終了しました。
+Returned camera to Sam.	カメラをサムに戻しました。
+Cannot watch right now.	いまは観戦できません。
+Cannot watch: player is not nearby.	観戦できません：プレイヤーが近くにいません。
+Travel complete.	移動が完了しました。
+Travel is off on this server.	このサーバーでは移動がオフです。
+Travel is cooling down.	移動はクールダウン中です。
+Saved; sending to your group.	セーブしました。グループに送っています。
+Your group can continue from your save.	グループはあなたのセーブから続けられます。
+A porter here took this order: it is under way for you too. Give it up to go alone.	ここにいるポーターがこの依頼を受けました：あなたにも進行中です。ひとりで進めるには放棄してください。
+A porter on your order handed in part of it.	あなたの依頼を受けたポーターが、その一部を納品しました。
+A porter on your order completed it.	あなたの依頼を受けたポーターが、完了しました。
+The porter who took your order gave it up.	あなたの依頼を受けたポーターが、放棄しました。
+Cutscene already decided by the group: skipping.	カットシーンはグループで決まりました：スキップします。
+Cutscene vote ran out: skip again to skip alone.	カットシーンの投票が時間切れです：もう一度スキップすると、ひとりでスキップします。
+Cutscene: skipping alone.	カットシーン：ひとりでスキップします。
+The game did not skip the cutscene: skip it yourself.	ゲームがカットシーンをスキップしませんでした：自分でスキップしてください。
+Moved to a cutscene a teammate started.	仲間が始めたカットシーンに移動しました。
+Go to its start.	スタート地点へ向かいましょう。
+{1} loaded (convoy, {#2} stage).	{1}を読み込みました（コンボイ、{#2}ステージ）。
+{1} loaded (convoy, {#2} stages).	{1}を読み込みました（コンボイ、{#2}ステージ）。
+{1} loaded (race, {#2} stage).	{1}を読み込みました（レース、{#2}ステージ）。
+{1} loaded (race, {#2} stages).	{1}を読み込みました（レース、{#2}ステージ）。
+At the start of {1}.	{1}のスタート地点にいます。
+Start it when everyone is here.	全員がそろったら始めてください。
+Go when ready.	準備ができたら出発してください。
+You start {1} together in {#2} s.	{#2}秒後に{1}を一緒に始めます。
+Starting {1} together...	{1}を一緒に始めています...
+{1} started together.	{1}を一緒に始めました。
+Go!	スタート！
+{1} abandoned: unloaded.	{1}を中止しました：読み込みを解除しました。
+{1}: go to the start ({#2} m).	{1}：スタート地点へ向かってください（{#2}m）。
+{1} finished in {#2}.	{1}を{#2}で完走しました。
+Not at the start of {1} when it started: go back and start it again.	{1}の開始時にスタート地点にいませんでした：戻って、もう一度始めてください。
+{1} of {#2}	{1}/{#2}
+1st	1位
+2nd	2位
+3rd	3位
+{#1}th	{#1}位
+Zone {1}: {2}	ゾーン{1}：{2}
+Version	バージョン
+My co-op story	マイ・コープストーリー
+{1} - no save yet	{1} - セーブなし
+
+# ==== In the launcher: what it answers, and the pages few see
+The group's server did not answer. Ask the host to start it, check the invite and the host's Windows Firewall, then try again. Your game was not started.	グループのサーバーが応答しませんでした。ホストにサーバーを起動してもらい、招待とホストのWindowsファイアウォールを確認してから、もう一度試してください。ゲームは起動していません。
+The group's server did not answer.	グループのサーバーが応答しませんでした。
+The group's server answered in a form this launcher cannot read (another version?). Your game was not started.	グループのサーバーの応答を、このランチャーでは読み取れません（別のバージョンでしょうか）。ゲームは起動していません。
+Your game was not started.	ゲームは起動していません。
+The server does not know this group's key. Ask the host for a new invite. Your game was not started.	サーバーがこのグループのキーを知りません。ホストに新しい招待をもらってください。ゲームは起動していません。
+Your account has no objects on this server yet.	あなたのアカウントには、このサーバーにまだオブジェクトがありません。
+You have not played on this server yet.	このサーバーでは、まだ遊んでいません。
+You are a member.	あなたはメンバーです。
+Your account on the server is not known.	このサーバーのあなたのアカウントは未登録です。
+Your choices here:	ここでのあなたの選択：
+Your choices for this server:	このサーバーでのあなたの選択：
+Your internet address is {1}	あなたのインターネットアドレスは{1}です
+Your key's short form, for your friends:	友だちに伝える、あなたのキーの短縮形：
+Your own save is further ahead than the host's. Taking the host's save would replace it (it would stay in the history).	あなた自身のセーブのほうがホストのものより進んでいます。ホストのセーブを使うと置き換わります（履歴には残ります）。
+The host's save and yours cannot be compared. Which one do you start from?	ホストのセーブとあなたのセーブは比べられません。どちらから始めますか？
+The host is further ahead than you (play time {1}).	ホストのほうがあなたより進んでいます（プレイ時間{1}）。
+The first time in this playthrough starts from the host's save. Your own save is kept in the history.	このプレイスルーの最初の1回は、ホストのセーブから始まります。自分のセーブは履歴に残ります。
+This playthrough always starts from the host's save. Your own save is kept in the history.	このプレイスルーは、いつもホストのセーブから始まります。自分のセーブは履歴に残ります。
+This playthrough always starts from your own save.	このプレイスルーは、いつも自分のセーブから始まります。
+You have no save in this playthrough yet: it starts from the host's save.	このプレイスルーにはまだセーブがありません：ホストのセーブから始まります。
+You took a host save into this playthrough before: it continues from your own save.	以前にこのプレイスルーにホストのセーブを取り込んだので、自分のセーブから続けます。
+The host offers no save.	ホストはセーブを提供していません。
+The host's save could not be checked after writing. Your present saves were kept.	ホストのセーブを書き込んだあとで確認できませんでした。いまのセーブは残してあります。
+Shared story: your newest save is on the server ({1}).	共有ストーリー：最新のセーブがサーバーにあります（{1}）。
+Your Steam account is not known yet. Start Steam, or play solo once, then join again.	Steamアカウントがまだわかりません。Steamを起動するか、一度ひとりで遊んでから、もう一度参加してください。
+Your play style could not be set for everyone	プレイスタイルを全員に設定できませんでした
+Anyone who has this group's invite can act for any player here: there are no player accounts yet. Join friends' servers only.	このグループの招待を持っている人は、ここで誰のふりでもできます：プレイヤーアカウントはまだありません。友だちのサーバーにだけ参加してください。
+This server knows players by their keys: your launcher's key is you here, and nobody else can sign in, build or withdraw in your name. The traffic is not encrypted: use a LAN or VPN.	このサーバーはプレイヤーをキーで見分けます：ここではランチャーのキーがあなたです。ほかの誰も、あなたの名前でサインイン、建設、取り下げはできません。通信は暗号化されていません：LANかVPNを使ってください。
+This server's rules ({1} preset; {#2} of {#3} players):	このサーバーのルール（プリセット{1}、{#2}/{#3}人）：
+This server does not show its rules (an OpenStrand server from before the launcher could ask). It shares what every player builds with every player, and has no choices for you.	このサーバーはルールを表示しません（ランチャーが尋ねられるようになる前のOpenStrandサーバー）。全員が作ったものを全員と共有し、あなたが選べることはありません。
+This server has no friend lists (an OpenStrand server from before them).	このサーバーにはフレンドリストがありません（それ以前のOpenStrandサーバー）。
+This server has no list of your objects (an OpenStrand server from before the launcher could ask).	このサーバーにはあなたのオブジェクトの一覧がありません（ランチャーが尋ねられるようになる前のOpenStrandサーバー）。
+This server makes no collections (an OpenStrand server from before them).	このサーバーはコレクションを作りません（それ以前のOpenStrandサーバー）。
+This server takes no collections (an OpenStrand server from before them).	このサーバーはコレクションを受け付けません（それ以前のOpenStrandサーバー）。
+This server does not support job publishing.	このサーバーはジョブの公開に対応していません。
+This server does not allow that.	このサーバーでは許可されていません。
+Could not reach the directory.	ディレクトリに接続できませんでした。
+Enter the address of a server directory above (https://HOST), then choose Refresh.	上にサーバーディレクトリのアドレス（https://HOST）を入力して、「更新」を選んでください。
+different version {1}	別のバージョン{1}
+Connect to the group server before liking a job.	ジョブにいいねをする前に、グループサーバーに接続してください。
+Read this server's job rules first.	先に、このサーバーのジョブのルールを読んでください。
+This job does not offer that mode.	このジョブはそのモードに対応していません。
+Choose convoy, race or hostile mode.	コンボイ、レース、妨害のいずれかのモードを選んでください。
+Choose Here or Original place.	「ここ」か「元の場所」を選んでください。
+The queued job belongs to another server. Clear it in Jobs or join that server.	待機中のジョブは別のサーバーのものです。「ジョブ」で消すか、そのサーバーに参加してください。
+The server did not confirm the like.	サーバーがいいねを確認しませんでした。
+The server says: {1}	サーバーからのメッセージ：{1}
+The server did not take your choices: {1}	サーバーがあなたの選択を受け付けませんでした：{1}
+Saved. When you join its server:	保存しました。そのサーバーに参加すると：
+Nothing of this player waits for you.	このプレイヤーから届くものはありません。
+Made a member: what they share is shared as the rules say for members.	メンバーにしました：共有されたものは、メンバーのルールに従って共有されます。
+No longer a member.	メンバーではなくなりました。
+Rejected: kept for its builder only, not removed.	却下しました：作った人だけのものとして保管され、削除はされません。
+This is not a ban: their account stays, and they can sign in and build again. Nobody's save is touched; whether a game that already shows their structures takes them away is not known.	これはBANではありません：アカウントは残り、サインインして、また建設できます。誰のセーブにも手は加えません。すでにその人の建設物を表示しているゲームがそれを消すかどうかは、わかりません。
+The rules are changed on the running server: they apply to uploads from now on.	ルールは動作中のサーバーで変更されました：これからのアップロードに適用されます。
+Close the game before changing playthrough.	プレイスルーを変える前に、ゲームを閉じてください。
+Close the game before taking the host's save.	ホストのセーブを使う前に、ゲームを閉じてください。
+Close the game before undoing.	元に戻す前に、ゲームを閉じてください。
+Give the playthrough a name.	プレイスルーに名前をつけてください。
+The active playthrough cannot be deleted. Switch to another one first.	使用中のプレイスルーは削除できません。先に別のものに切り替えてください。
+A playthrough of your own has no server.	自分だけのプレイスルーにはサーバーがありません。
+A switch of playthroughs was interrupted. Close the game and start the launcher again to finish it.	プレイスルーの切り替えが中断されました。ゲームを閉じて、ランチャーをもう一度起動すると完了します。
+An interrupted change of playthroughs was finished.	中断されていたプレイスルーの切り替えを完了しました。
+The switch of playthroughs stopped halfway and could not be undone yet. Nothing was lost. Close the game and start the launcher again.	プレイスルーの切り替えが途中で止まり、まだ元に戻せていません。失われたものはありません。ゲームを閉じて、ランチャーをもう一度起動してください。
+The playthroughs file is damaged and was left as it is. Your saves are untouched.	プレイスルーのファイルが壊れていたため、そのままにしてあります。セーブには手を加えていません。
+Playthroughs are not available.	プレイスルーは利用できません。
+Playthroughs need to know whether the game runs.	プレイスルーには、ゲームが動いているかどうかの確認が必要です。
+Nothing was lost.	失われたものはありません。
+Earlier co-op saves:	以前のコープセーブ：
+Copied to the clipboard	クリップボードにコピーしました
+Cannot copy. Try again.	コピーできません。もう一度試してください。
+Clipboard is busy. Try again.	クリップボードが使用中です。もう一度試してください。
+The test save was not used: {1}	テスト用セーブは使われませんでした：{1}
+Turn on at least one switch first. Without one, start the game from {1}	先にスイッチを1つ以上オンにしてください。オンにしない場合は、{1}からゲームを起動してください
+The normal game, with your own saves. On: {1}	自分のセーブでの通常のゲーム。オン：{1}
+The normal game runs, but without the switches: {1}	通常のゲームが起動しますが、スイッチは使われません：{1}
+They change nothing other players see. Even so, playing online with any modification may be against the terms of the game or its service. To play with nothing of OpenStrand, start the game from {1}	ほかのプレイヤーに見える変化はありません。それでも、MODを入れてオンラインで遊ぶことは、ゲームやそのサービスの規約に反する場合があります。OpenStrandをまったく使わずに遊ぶには、{1}からゲームを起動してください
+The router did not answer.	ルーターが応答しませんでした。
+No router answered a port-mapping request (PCP, NAT-PMP or UPnP).	ポートマッピングの要求（PCP、NAT-PMP、UPnP）に応答したルーターはありませんでした。
+Forward it to this PC on your router yourself, or use Tailscale; the invite lists only the addresses that work.	ルーターでこのPCへのポート転送を自分で設定するか、Tailscaleを使ってください。招待には、使えるアドレスだけが載ります。
+The router did not say its internet address, so the invite lists only your home addresses.	ルーターがインターネットのアドレスを教えてくれなかったため、招待には家庭内のアドレスだけが載ります。
+Another device on your network already uses port {1}.	ネットワーク上の別の機器が、すでにポート{1}を使っています。
+Something else is answering on this group's server port and does not know this group's key (an OpenStrand server from another folder, or another program). Close it, or pick another port in Settings, then start again.	このグループのサーバーポートで別のものが応答していて、そのグループのキーを知りません（別のフォルダーのOpenStrandサーバーか、別のプログラム）。それを閉じるか、「設定」で別のポートを選んでから、もう一度始めてください。
+Group server started on this PC; {1}	このPCでグループサーバーを起動しました；{1}
+Joining the group's server at {1}	{1}のグループサーバーに参加しています
+How you play together: {1}	一緒に遊ぶ方法：{1}
+Everyone who joins plays: {1}	参加する全員のプレイ：{1}
+Now: {1}	現在：{1}
+Values:	値：
+Warning: {1}	警告：{1}
+Loaded: {1}	読み込み済み：{1}
+Left out: {1}	除外：{1}
+Offered: {1}	提供済み：{1}
+Refused: {1}	却下：{1}
+Withdrawn: {1}	取り下げ：{1}
+Published on the group server as {1}	グループサーバーに{1}として公開しました
+This version turned on: {1}	このバージョンでオンになったもの：{1}
+Voice: connected ({1})	ボイス：接続済み（{1}）
+Voice: waiting for your game on the relay ({1})	ボイス：リレーでゲームを待っています（{1}）
+Wire version: {1}	通信バージョン：{1}
+{1} (not offered yet)	{1}（未提供）
+Type the new value and choose Set rule; the server checks it.	新しい値を入力して「ルールを設定」を選んでください。サーバーが確認します。
+This server has a rule this launcher has no words for yet.	このサーバーには、このランチャーがまだ表示できないルールがあります。
+A number from {#1} to {#2}	{#1}から{#2}までの数
+A number from {#1} to {#2} {3}	{#1}から{#2}までの数 {3}
+The {1} preset has it as {2}	プリセット{1}では{2}です
+The {1} preset has it as {2} (as now).	プリセット{1}では{2}です（現在の設定）。
+players: each player's own	プレイヤー：それぞれ自分のもの
+story, together, own or everything: that style for everyone who joins	ストーリー、一緒に、自分のもの、すべて：参加する全員にそのスタイルを適用
+That file is too big to be a collection.	そのファイルはコレクションにしては大きすぎます。
+There is no collection in that text: a collection begins with DSK1-.	そのテキストにコレクションはありません。コレクションはDSK1-で始まります。
+Select rows, or give a distance in metres.	行を選ぶか、距離をメートルで指定してください。
+Unknown author	作者不明
+Clear	クリア
+Paste	貼り付け
+Space	スペース
+Caps Lock	Caps Lock
+Right Alt	右Alt
+Mouse 4 (Side)	マウスボタン4（サイド）
+Mouse 5 (Side)	マウスボタン5（サイド）
+Accepted	承認済み
+Rejected	却下済み
+Removed	削除済み
+Imported	インポート済み
+Test	テスト
+Title	タイトル
+Other	その他
+System default	システムの既定
+Details:	詳細：
+Downloading {1}	{1}をダウンロード中
+A folder name is not valid Unicode. Choose another folder.	フォルダー名が有効なUnicodeではありません。別のフォルダーを選んでください。
+Cannot check whether the game is running. Close the game and try again.	ゲームが動いているか確認できません。ゲームを閉じて、もう一度試してください。
+The group server (openstrand-server.exe) is missing beside the launcher. Repair the package.	ランチャーのそばにグループサーバー（openstrand-server.exe）がありません。パッケージを修復してください。
+Windows could not start the shared-world server.	Windowsが共有ワールドのサーバーを起動できませんでした。
+No ds.exe (Steam) or DeathStranding.exe (Epic Games Store) in the game folder chosen in Settings. Choose the game's folder.	「設定」で選んだゲームのフォルダーに、ds.exe（Steam）もDeathStranding.exe（Epic Games Store）もありません。ゲームのフォルダーを選んでください。
+This game copy is already running. Close it before starting a new session.	このゲームのコピーはすでに起動しています。新しいセッションを始める前に閉じてください。
+Death Stranding is already running (another copy).	DEATH STRANDINGはすでに起動しています（別のコピー）。
+Close it first: {1} will not start a second one.	先にそれを閉じてください：{1}は2つ目を起動しません。
+the Epic Games Launcher	Epic Gamesランチャー
+the Xbox app	Xboxアプリ
+This game version ({1}) is unsupported.	このゲームのバージョン（{1}）には対応していません。
+OpenStrand supports the Xbox app's {1}.	OpenStrandが対応しているのは、Xboxアプリの{1}です。
+This game build is unsupported.	このゲームのビルドには対応していません。
+Use the Epic Games Store Director's Cut {1}.	Epic Games Store版ディレクターズカット{1}を使ってください。
+Use Steam Director's Cut build {1}.	Steam版ディレクターズカット ビルド{1}を使ってください。
+Steam starts Death Stranding from {1}, not from the game folder chosen in Settings ({2}).	Steamは、「設定」で選んだゲームのフォルダー（{2}）ではなく、{1}からDEATH STRANDINGを起動します。
+Choose Steam's folder in Settings and install OpenStrand there.	「設定」でSteamのフォルダーを選び、そこにOpenStrandをインストールしてください。
+The Epic Games Launcher starts Death Stranding from {1}, not from the game folder chosen in Settings ({2}).	Epic Gamesランチャーは、「設定」で選んだゲームのフォルダー（{2}）ではなく、{1}からDEATH STRANDINGを起動します。
+Choose that folder in Settings and install OpenStrand there.	「設定」でそのフォルダーを選び、そこにOpenStrandをインストールしてください。
+The Xbox app could not start the game. Open the Xbox app, sign in and try again.	Xboxアプリがゲームを起動できませんでした。Xboxアプリを開いてサインインし、もう一度試してください。
+The Epic Games Launcher could not open. Start it, sign in and try again.	Epic Gamesランチャーを開けませんでした。起動してサインインし、もう一度試してください。
+Steam could not open. Start Steam and try again.	Steamを開けませんでした。Steamを起動して、もう一度試してください。
+OpenStrand is missing. Install or repair the package first.	OpenStrandがありません。先にパッケージをインストールするか、修復してください。
+Turn on at least one of the switches first. Without one, start the game from Steam as always.	先にスイッチを1つ以上オンにしてください。オンにしない場合は、いつもどおりSteamからゲームを起動してください。
+Version {1} replaces {2}. Your co-op saves and settings stay.	バージョン{1}が{2}に置き換わります。コープのセーブと設定は残ります。
+Version {1} replaces the one you have. Your co-op saves and settings stay.	バージョン{1}が現在のものに置き換わります。コープのセーブと設定は残ります。
+{1}: changed since Setup installed it, so Setup leaves it alone.	{1}：セットアップがインストールしたあとで変更されているため、セットアップは手を加えません。
+This game build is not the one OpenStrand supports ({1}), so co-op would stay off.	このゲームのビルドはOpenStrandが対応しているもの（{1}）ではないため、コープはオフのままになります。
+Your character "{1}" is not offered: it draws nothing outside its cutscene, or is not tested yet. You appear as Sam.	キャラクター「{1}」は選べません：カットシーン以外では何も描画されないか、まだテストされていません。サムとして表示されます。
+{1}: {2} is also the hand-over key; the game keeps {3}.	{1}：{2}は受け渡しキーでもあります。ゲームは{3}を使います。
+{1}: {2} is also the route key; the game keeps {3}.	{1}：{2}はルートキーでもあります。ゲームは{3}を使います。
+{1}: {2} cannot be used; the game keeps {3}.	{1}：{2}は使えません。ゲームは{3}を使います。
+The name the other players see.	ほかのプレイヤーに見える名前です。
+The network port (udp_port) a game you host uses.	ホストするゲームが使うネットワークポート（udp_port）です。
+Lets you watch a player near you make a delivery. Not yet tried in a real game.	近くのプレイヤーの配達を見られるようにします。実際のゲームではまだ試されていません。
+Signs other players put up stand in your game within seconds. Needs a group server that shares structures. Not yet tried.	ほかのプレイヤーが立てたサインが、数秒以内にあなたのゲームに立ちます。建設物を共有するグループサーバーが必要です。まだ試されていません。
+Finish alone, meet at your destinations first, or let the story host hand in.	ひとりで完了する、先に配達先で合流する、またはストーリーのホストが納品する。
+The key that hands your cargo to the player next to you. Needs New group-play features.	隣のプレイヤーに荷物を渡すキーです。「新しいグループプレイ機能」が必要です。
+Press H next to another player's truck, bike or carrier to load the cargo you hold onto it.	ほかのプレイヤーのトラック、バイク、フローターのそばでHを押すと、持っている荷物を積みます。
+Handing in a story order with cases missing.	荷物が足りない状態でのストーリー依頼の納品。
+Only the story host hands in.	ストーリーのホストだけが納品します。
+
+# ==== The server's rules, on the owner's page and before joining: their names, what they are, their choices
+players	人
+Most players	最大プレイヤー数
+How many player accounts this server takes. 1 makes it a personal archive.	このサーバーが受け付けるプレイヤーアカウントの数です。1にすると個人用のアーカイブになります。
+Player keys	プレイヤーキー
+Whether players are told apart by the key their launcher made. With keys nobody can act in another player's name.	ランチャーが作ったキーでプレイヤーを見分けるかどうかです。キーがあれば、誰も他人の名前で行動できません。
+no keys: whoever has the group's key can act as any player (friends only)	キーなし：グループのキーを持つ人は誰にでもなれます（友だち限定）
+keys: a player is the key their launcher made	キーあり：プレイヤーはランチャーが作ったキーで決まる
+New accounts per address	アドレスごとの新規アカウント
+How many accounts one network address may create in the account window. Protects a public server from floods.	アカウント集計期間内に、ひとつのネットワークアドレスから作れるアカウントの数です。公開サーバーを大量登録から守ります。
+accounts	アカウント
+no cap	上限なし
+Account window	アカウント集計期間
+How long the new-account count runs before it starts again.	新規アカウントの数え直しが始まるまでの長さです。
+seconds	秒
+Requests per second	1秒あたりのリクエスト数
+How many requests a player account may make each second, across all addresses.	プレイヤーアカウントが、すべてのアドレスを合わせて1秒間に行えるリクエストの数です。
+requests	リクエスト
+Request burst	リクエストのバースト
+How many requests a player account may save up for a burst.	プレイヤーアカウントがバースト用にためておけるリクエストの数です。
+Whose builds are shared	共有されるビルド
+Which players' builds are handed to the others. What is not shared is held for its builder alone.	どのプレイヤーのビルドをほかの人に渡すかです。共有されないものは、作った本人だけのものとして保管されます。
+everyone	全員
+everyone's builds are shared	全員のビルドを共有
+members	メンバー
+only members' builds are shared	メンバーのビルドだけを共有
+nobody	なし
+nobody's builds are shared	誰のビルドも共有しない
+When shared builds reach others	共有ビルドが届くタイミング
+Whether what a player shares goes straight to the others or waits for you.	プレイヤーが共有したものを、すぐにほかの人へ渡すか、あなたの確認を待つかです。
+at once	すぐ
+after your review (the waiting list)	あなたの確認後（承認待ちリスト）
+never	渡さない
+never: offers are kept for their builder	渡さない：提供されたものは作った人のために保管
+Objects per player	プレイヤーごとのオブジェクト数
+How many of a player's objects are shared or waiting. Past that they are held for the player.	プレイヤーのオブジェクトのうち、共有または承認待ちにできる数です。それを超えた分は本人のために保管されます。
+objects	オブジェクト
+no limit	上限なし
+When a player takes back what they built	作ったものを取り戻すとき
+What the others see when a player withdraws what they shared.	プレイヤーが共有したものを取り下げたとき、ほかの人にどう見えるかです。
+it stays for the others as a remnant under their name	その人の名前の残骸として、ほかの人には残る
+it is removed for everyone	全員から削除される
+Players' default: share what they build	プレイヤーの既定：作ったものを共有
+What a player who made no choice has chosen about sharing their builds here.	ここでの共有について選んでいないプレイヤーが、既定でどうなるかです。
+yes	はい
+shared	共有
+no	いいえ
+kept for the player alone	本人だけのために保管
+waits for the player's answer	本人の返事を待つ
+Players' default: offer the older strand	プレイヤーの既定：古いストランドを提供
+Whether a player who made no choice offers the structures their save already holds.	選んでいないプレイヤーが、セーブにすでにある建設物を提供するかどうかです。
+offered: their game uploads them one by one	提供する：ゲームが1つずつアップロードする
+not offered	提供しない
+Which objects come first	先に渡すオブジェクト
+When an area holds more objects than a game asks for, which are handed first.	エリアにあるオブジェクトが、ゲームが求める数より多いとき、どれを先に渡すかです。
+the newest first	新しいものを先に
+a friend's, then the most liked	友だちのもの、次にいいねの多いもの
+Objects per builder	作った人ごとのオブジェクト数
+At most this many objects of one builder of each kind in what a game is handed at once.	ゲームに一度に渡すもののうち、1人が作った同じ種類のオブジェクトの最大数です。
+Spacing	間隔
+An object closer than this to one of its kind already handed is left out, so the game does not fail a placement.	すでに渡した同じ種類のオブジェクトにこれより近いものは外されるので、ゲームが配置に失敗しません。
+metres	メートル
+off	オフ
+What stands in the world	ワールドにあるもの
+Whether a game keeps its save's structures or shows only this server's.	ゲームがセーブの建設物を残すか、このサーバーのものだけを表示するかです。
+the save's structures stay, the server's are added	セーブの建設物は残り、サーバーのものが加わる
+only the server's stand; the save's are hidden while playing here	サーバーのものだけが立つ。ここで遊ぶ間、セーブのものは隠れる
+Free build	フリービルド
+Switches off the game's rules on where a structure may stand.	建設物を置ける場所についてのゲームのルールをオフにします。
+the game's usual rules	ゲーム通常のルール
+on	オン
+structures can stand anywhere, on each other and inside walls	建設物をどこにでも、重ねても、壁の中にも置ける
+Shared cargo and vehicles	共有の荷物と車両
+Whether cargo and vehicles one player leaves lie there for the others.	プレイヤーが置いていった荷物と車両を、ほかの人も使えるかどうかです。
+each player's stay in their own world	それぞれ自分のワールドに残る
+Shared world cargo	共有のワールド荷物
+Whether cargo lying in the world (lost and generated cargo, and what MULEs carry) is one set for all players. Needs shared cargo on.	ワールドにある荷物（落とし物、生成された荷物、ミュールが持つもの）を全プレイヤーで1つにするかどうかです。共有の荷物がオンである必要があります。
+shared: the first who takes it has it	共有：最初に取った人のもの
+each player's game keeps its own	各プレイヤーのゲームがそれぞれ持つ
+MULE loot restock	ミュールの戦利品の補充
+Server minutes before a MULE camp's loot is rolled again for the players.	ミュール拠点の戦利品が、プレイヤー向けにもう一度抽選されるまでの、サーバー上の分数です。
+minutes	分
+restocks at once	すぐに補充
+Shared lockers	共有ボックス
+Whether what one player leaves in a facility's locker is there for the others.	施設のボックスにプレイヤーが残したものを、ほかの人も使えるかどうかです。
+shared: the first who takes it has it, its owner gets a like	共有：最初に取った人のもの、持ち主にはいいねが付く
+stays in the player's own world	プレイヤー自身のワールドに残る
+Who may import collections	コレクションをインポートできる人
+Who may bring in a collection, a shared group of structures.	コレクション（共有された建設物のまとまり）を取り込める人です。
+any player	どのプレイヤーでも
+only you	あなただけ
+Cost of importing	インポートの費用
+What importing a collection costs. Unfinished: the materials are recorded, but nothing is taken from the player.	コレクションのインポートにかかる費用です。未完成：資材は記録されますが、プレイヤーからは何も引かれません。
+nothing	なし
+the materials an imported structure carried are recorded	インポートした建設物が運んでいた資材を記録
+Strand contracts	ストランド契約
+Whether a player's strand contracts come first in what their game is handed.	プレイヤーのストランド契約を、ゲームに渡すものの中で優先するかどうかです。
+their structures, signs, locker cases and lost cargo come first	その人の建設物、サイン、ボックスの荷物、落とし物が先になる
+kept and listed, but they change no answer	記録と一覧はあるが、結果は変わらない
+Walked paths	歩いた道
+Whose walked paths the other players' games are shown.	ほかのプレイヤーのゲームに、誰の歩いた道を表示するかです。
+every player's	全プレイヤーの
+members'	メンバーの
+nobody's: they stay in each player's own world	なし：各プレイヤー自身のワールドに残る
+Paths fade after	道が消えるまで
+How long a walked path stays before it fades unless it is walked again.	歩いた道が、もう一度歩かれないまま消えるまでの長さです。
+days	日
+never fades	消えない
+Story save on the server	サーバー上のストーリーセーブ
+Whether the host's story save is kept on the server, so the group can start from it. Each player's launcher checks the save before using it.	グループがそこから始められるよう、ホストのストーリーセーブをサーバーに保管するかどうかです。各プレイヤーのランチャーが、使う前にセーブを確認します。
+no story save is sent or fetched; one already stored is kept	ストーリーセーブは送受信されない。すでにあるものは残る
+the host sends it, the group can start from it	ホストが送り、グループがそこから始められる
+Starting a shared story	共有ストーリーの始め方
+Which save a player starts this group's story from.	プレイヤーが、このグループのストーリーをどのセーブから始めるかです。
+each player's own launcher setting	各プレイヤー自身のランチャー設定
+the host's save the first time, then their own	最初はホストのセーブ、そのあとは自分のもの
+the host's newest save at each start	始めるたびにホストの最新のセーブ
+the player's own save	プレイヤー自身のセーブ
+ask the player each time	そのつど本人に尋ねる
+Shared story cases	共有ストーリーの荷物
+Story cargo: whether players with group orders enabled share cases of story orders already under way.	ストーリーの荷物：グループ依頼がオンのプレイヤーが、進行中のストーリー依頼の荷物を共有するかどうかです。
+each player's own sharing setting applies	各プレイヤー自身の共有設定に従う
+nobody shares story cases	誰もストーリーの荷物を共有しない
+everyone with group orders enabled shares, without a local sharing setting	グループ依頼がオンの全員が、ローカルの共有設定に関係なく共有する
+Story cargo: finish independently or wait at each player's own destination.	ストーリーの荷物：それぞれ独立して完了するか、各自の配達先で待つかです。
+each player's own finish setting applies	各プレイヤー自身の完了設定に従う
+each player finishes independently	各プレイヤーがそれぞれ独立して完了する
+wait for everyone with the order at their destinations, then hand in	その依頼を持つ全員を配達先で待ってから、納品する
+Host's cargo for a joining player	参加するプレイヤーのためのホストの荷物
+A player who joins from the host's save gets a copy of the host's cargo in their game. This decides what is done with it. Anything put aside is kept safe on the server and the player can take it back.	ホストのセーブから参加したプレイヤーのゲームには、ホストの荷物のコピーが入ります。それをどうするかを決めます。脇に置かれたものはサーバーに安全に保管され、プレイヤーが取り戻せます。
+ask the player in the game	ゲーム内で本人に尋ねる
+they keep the copy	コピーを持ち続ける
+keep story cargo and gear, put the rest aside	ストーリーの荷物と装備は残し、ほかは脇に置く
+put aside what the host already carries	ホストがすでに運んでいるものを脇に置く
+When nobody can be asked	尋ねられないとき
+What happens to the copy when the player cannot be asked or does not answer in time.	プレイヤーに尋ねられない、または時間内に答えが来ないとき、コピーをどうするかです。
+Gear of a joining player	参加するプレイヤーの装備
+Whether worn weapons and equipment can be put aside from a joining player's copy.	身につけている武器や装備を、参加するプレイヤーのコピーから脇に置けるかどうかです。
+never put aside	脇に置かない
+may be put aside	脇に置いてよい
+Time to answer the cargo question	荷物の質問に答える時間
+How long a joining player has to answer before the fallback is used.	参加するプレイヤーが答えられる時間です。過ぎると代わりの動作になります。
+Whether one player leads each main or sub story order. With each nobody is refused: every player plays their own orders and the group is told who is on which.	メインやサブのストーリー依頼を1人が主導するかどうかです。「各自」では誰も断られません：全員が自分の依頼を進め、誰がどの依頼かはグループに知らされます。
+each player's own setting applies	各プレイヤー自身の設定に従う
+nobody is refused: every player starts and finishes their own orders	誰も断られない：全員が自分の依頼を始めて、完了する
+one player leads each order; the others' games leave its start and finish to that player and take the outcome from the group	1人が各依頼を主導する：ほかの人のゲームは、開始と完了をその人に任せ、結果をグループから受け取る
+How the players who are in the same cutscene skip it.	同じカットシーンにいるプレイヤーが、それをどうスキップするかです。
+each player's own cutscene setting applies	各プレイヤー自身のカットシーン設定に従う
+everyone skips for themselves: nobody votes	各自でスキップ：投票なし
+more than half of the players in it must vote to skip; then all skip	その中の半数を超える人がスキップに投票すると、全員スキップ
+every player in it must vote to skip; then all skip	その中の全員がスキップに投票すると、全員スキップ
+the host decides; more than half decide when the host is not in it	ホストが決める。ホストがその中にいないときは半数を超える人が決める
+Whether a story cutscene a friend starts is started in the others' games and brings them to it.	友だちが始めたストーリーのカットシーンを、ほかの人のゲームでも始めて、そこへ連れていくかどうかです。
+each player's own setting applies (by default near in a shared story, never in a story of their own)	各プレイヤー自身の設定に従う（既定では、共有ストーリーなら近く、自分のストーリーならなし）
+no cutscene starts in anyone else's game and nobody is moved	ほかの人のゲームではカットシーンが始まらず、誰も移動しない
+players within their distance (120 m by default) are brought; the others keep playing and are told	距離内（既定は120m）のプレイヤーが連れていかれる。ほかの人は遊び続け、知らせを受ける
+everyone in the same area is brought, from any distance	同じエリアにいる全員が、どんな距離からでも連れていかれる
+Play style for everyone	全員のプレイスタイル
+Whose group settings count: each player's own, or the host's for everyone who joins with the launcher. Your launcher sets it when you host, unless you turn that off in Group settings.	どのグループ設定を使うかです：各プレイヤー自身のもの、またはランチャーで参加する全員にホストのものです。ホストするとき、グループ設定でオフにしない限り、あなたのランチャーが設定します。
+Finish story orders early	ストーリー依頼の早期完了
+Story cargo: handing in a shared story order with cases missing. Partial deliveries are always possible.	ストーリーの荷物：荷物が足りない状態で、共有されたストーリー依頼を納品します。一部の納品は常にできます。
+each player's own early-finish setting applies	各プレイヤー自身の早期完了設定に従う
+as the game allows	ゲームの仕様どおり
+only when everyone who has the order agrees (they hold F10)	その依頼を持つ全員が同意したときだけ（F10を長押し）
+only with every case	すべての荷物がそろったときだけ
+Deliveries made together	一緒に行う配達
+Whether players near each other when they deliver an order credit each other.	近くにいるプレイヤー同士が依頼を納品したとき、お互いに評価を与えるかどうかです。
+each gets likes from the others near	近くのほかの人から、それぞれいいねをもらう
+deliveries are each player's own	配達は各プレイヤー自身のもの
+Delivery board	配達ボード
+Whether each player's active orders are shown to the others so they can team up.	各プレイヤーが進行中の依頼を、ほかの人に表示して協力しやすくするかどうかです。
+shown	表示
+hidden	非表示
+Who may publish jobs	ジョブを公開できる人
+Who publishes jobs (convoys and races) here. Everyone may run them.	ここでジョブ（コンボイとレース）を公開できる人です。遊ぶのは誰でもできます。
+nobody: no jobs are published	なし：ジョブは公開されない
+What jobs may do	ジョブにできること
+The strongest action a job may use.	ジョブが使える最も強い動作です。
+messages and markers only	メッセージとマーカーのみ
+messages, markers and timefall	メッセージ、マーカー、時雨
+timefall and MULE traps	時雨とミュールの罠
+every action, boss traps included	すべての動作（ボスの罠を含む）
+Jobs that change a save	セーブを変えるジョブ
+Whether job actions that change a player's save (a catcher's crater) are allowed.	プレイヤーのセーブを変えるジョブの動作（キャッチャーのクレーターなど）を許可するかどうかです。
+allowed	許可
+refused	拒否
+Boss Battle fallback	ボス戦の代替
+Whether a job may stand in a Boss Battle replay in the private room for a boss trap.	ボスの罠の代わりに、プライベート・ルームでのボス戦リプレイをジョブが使ってよいかどうかです。
+allowed (temporary fallback)	許可（一時的な代替）
+Job boards and ranks	ジョブボードとランク
+Whether job boards and ranks are shown.	ジョブボードとランクを表示するかどうかです。
+hidden; runs are kept for their players	非表示。記録は各プレイヤーのために保管される
+Events the server starts	サーバーが始めるイベント
+Every so many minutes the server invites everyone to one of its jobs or matches, when at least two players are here and nobody else asks. It needs something to play for everyone.	ここに2人以上いて、ほかに誰も呼びかけていないとき、サーバーが一定の分数ごとに、ジョブか対戦への参加を全員に呼びかけます。全員が遊べるものが必要です。
+Something to play for everyone	全員が遊べるもの
+Whether everyone who joins gets the job finder, jobs and, when they may publish, the Strandbox, without a setting of their own.	参加した全員が、自分の設定なしで、ジョブ検索とジョブ、公開が許されていればStrandboxを使えるかどうかです。
+only who turned it on	オンにした人だけ
+everyone who joins	参加する全員
+Hostile mode	妨害モード
+Whether runners of a hostile race may shove each other when both opted in. How hard they can hurt each other is the next rule.	妨害レースの走者が、双方が同意しているとき、お互いを押せるかどうかです。どこまで傷つけられるかは、次のルールで決まります。
+nobody can shove or hurt another player	誰も、ほかのプレイヤーを押したり傷つけたりできない
+allowed in hostile races	妨害レースで許可
+Damage in hostile races	妨害レースのダメージ
+How hard runners of a hostile race can hurt each other. Players see this before they join a hostile race and opt in to it again when it changes.	妨害レースの走者が、お互いにどこまで傷つけられるかです。プレイヤーは妨害レースに参加する前にこれを確認し、変更されたときは、あらためて同意します。
+stamina only: a hit costs stamina at most, never blood or cargo; gunfire at another player does no damage	スタミナのみ：当たってもスタミナが減るだけで、血液も荷物も減らない。ほかのプレイヤーへの銃撃はダメージなし
+full: gunfire, punches and kicks cost blood (the shove still costs stamina); cargo is never damaged	フル：銃撃、パンチ、キックで血液が減る（押すとスタミナも減る）。荷物は傷つかない
+Most blood one hit takes	1発で減る血液の最大量
+Under full damage, the most blood one hit takes from a player.	フルダメージのとき、1発でプレイヤーから減る血液の最大量です。
+blood	血液
+Blood a landed round takes	命中弾が減らす血液
+Under full damage, the blood each round that lands on a player takes from the player on top of the game's own effect (0: only the game's own effect). Within the hit cap and the per-second budget; never below a fifth of the player's blood.	フルダメージのとき、プレイヤーに当たった1発ごとに、ゲーム本来の効果に加えてプレイヤーから減る血液の量です（0：ゲーム本来の効果のみ）。1発の上限と毎秒の予算の範囲内で、プレイヤーの血液の5分の1を下回ることはありません。
+Most blood a second	1秒あたりの最大血液減少
+Under full damage, the most blood all hits together take from one player in a second.	フルダメージのとき、1人のプレイヤーに当たったすべての攻撃が、1秒間に減らす血液の最大量です。
+Friends in hostile races	妨害レースの友だち
+Whether friends may shove each other in a hostile race.	妨害レースで、友だち同士が押し合えるかどうかです。
+Who may publish route challenges	ルートチャレンジを公開できる人
+Who publishes route challenges. Everyone may run them.	ここでルートチャレンジを公開できる人です。遊ぶのは誰でもできます。
+The game's leaderboards	ゲームのリーダーボード
+Whether the game's own leaderboards (races, the firing range, ranking orders) rank a player among this server's players.	ゲーム本来のリーダーボード（レース、射撃場、ランキング依頼）で、このサーバーのプレイヤーの中の順位をつけるかどうかです。
+on: each player is ranked among the players here	オン：ここにいるプレイヤーの中で順位がつく
+off: the game is told no season is open	オフ：シーズンは開催されていないとゲームに伝える
+The game can crash with this on.	オンにするとゲームがクラッシュすることがあります。
+Shared enemies	共有の敵
+Whether enemies one player puts down, camps they alarm and timefall where they stand count for the others.	1人が倒した敵、鳴らした拠点の警報、その場の時雨を、ほかの人にも反映するかどうかです。
+each player's enemies are their own	各プレイヤーの敵はそれぞれ自分のもの
+Travel to another player	ほかのプレイヤーへの移動
+Who may travel to another player (player keys are required).	ほかのプレイヤーのもとへ移動できる人です（プレイヤーキーが必要）。
+friends	友だち
+Cases carried in travel	移動で持てる荷物
+The most cases a player may carry when they travel.	移動するとき、プレイヤーが持てる荷物の最大数です。
+cases	個
+Carried cases of an absent player	不在のプレイヤーが持つ荷物
+How long the cases a player carries stay theirs after they leave. After that they lie where they were, for the others to pick up.	プレイヤーが持っていた荷物が、退出後も本人のものでいる時間です。そのあとは元の場所に置かれ、ほかの人が拾えます。
+they stay theirs	本人のものとして残る
+Time between travels	移動の間隔
+How long a player waits between travel requests.	移動のリクエストのあいだに、プレイヤーが待つ時間です。
+Test mode	テストモード
+Starts every player's game in test mode: unlimited materials, stamina and blood. For testing: the game does not play as it should.	全プレイヤーのゲームをテストモード（資材、スタミナ、血液が無制限）で始めます。テスト用：ゲームは本来どおりには動きません。
+the game plays as usual	ゲームは通常どおり
+test mode for everyone here	ここの全員がテストモード
+The game does not play as it should in test mode.	テストモードでは、ゲームは本来どおりには動きません。
+Text chat	テキストチャット
+Whether players can talk here with text chat.	ここでプレイヤーがテキストチャットで話せるかどうかです。
+Whether proximity voice chat is on for players within 30 m. Players opt in under launcher Settings. It is not encrypted.	30m以内のプレイヤー間で近接ボイスチャットを使えるかどうかです。プレイヤーはランチャーの「設定」で参加を選びます。暗号化されません。
+Players on the map	マップ上のプレイヤー
+Whether every player is shown on the others' map, with the pins they put down.	全プレイヤーを、立てたピンと一緒にほかの人のマップに表示するかどうかです。
+not shown	表示しない
+Players shown near you	近くに表示するプレイヤー
+The most players near a player shown to that player at once: friends first, then the nearest.	近くにいるプレイヤーのうち、そのプレイヤーに同時に表示する最大人数です。友だちが先で、次に近い人です。
+all of them	全員
+Characters players may use	使えるキャラクター
+Which characters a player may appear as to the others. Sam is always allowed. A player's own pick is made in their launcher, and only characters proven in game are offered there.	プレイヤーがほかの人にどのキャラクターで見えるかです。サムは常に許可されます。各自の選択はランチャーで行い、ゲームで動作が確認されたキャラクターだけが選べます。
+Server statistics	サーバー統計
+Who sees the players' server statistics.	プレイヤーのサーバー統計を見られる人です。
+every player sees everyone's	各プレイヤーが全員のものを見られる
+each player sees only their own	各プレイヤーは自分のものだけ見られる
+Web dashboard	ウェブダッシュボード
+Who may read the server's web dashboard.	サーバーのウェブダッシュボードを読める人です。
+the players	プレイヤー
+nobody: it is off	なし：オフ
+Experimental: how the players who are in the same cutscene skip it.	実験的：同じカットシーンにいるプレイヤーがそれをどうスキップするかです。
+Story cargo	ストーリーの荷物
+the story host hands in	ストーリーのホストが納品する
+Joining and players	参加とプレイヤー
+Building and cargo	建設と荷物
+Story, orders and jobs	ストーリー、依頼、ジョブ
+Chat, voice and who is seen	チャット、ボイス、見える人
+Cleanup	片づけ
+all: every character that is offered	すべて：選べるすべてのキャラクター
+recommended: only the recommended characters	おすすめ：おすすめのキャラクターのみ
+sam: nobody changes, everybody appears as Sam	サム：誰も変わらず、全員がサムとして表示される
+each player's own	各プレイヤー自身のもの
+Try everything	すべてを試す
+Friends: every rule at its usual value: everything is shared at once, joining by the group's key, no limits. For people who know each other.	友だち：すべてのルールが通常の値：すべて即座に共有、グループのキーで参加、制限なし。知り合い同士向けです。
+Solo archive: one player only; the delivery board, chat, the map, shared cargo, enemies, lockers, walked paths and deliveries made together are off. Your own copy of your strand.	ソロアーカイブ：プレイヤー1人のみ。配達ボード、チャット、マップ、共有の荷物、敵、ボックス、歩いた道、一緒に行う配達はオフです。あなた自身のストランドのコピーです。
+Public: player keys, open joining, only members' builds, reviewed by you, 200 objects each, the newest-first order replaced by most liked, only the server's structures shown, chat and the map off. For strangers.	公開：プレイヤーキー、自由参加、メンバーのビルドのみ、あなたが確認、各200オブジェクト、新しい順をいいね順に置き換え、サーバーの建設物だけを表示、チャットとマップはオフ。見知らぬ人向けです。
+only these: {1}	これだけ：{1}
+the host's: {1}	ホストのもの：{1}
+{1}, with changes	{1}（変更あり）
+
+# ==== Characters a player may appear as (names as the game writes them)
+Sam (porter suit)	サム（ポータースーツ）
+Porter	ポーター
+Fragile	フラジャイル
+Die-Hardman	ダイハードマン
+Cliff Unger	クリフ・アンガー
+Bridges porter (no suit)	ブリッジズのポーター（スーツなし）
+Deadman	デッドマン
+Heartman	ハートマン
+Mama	ママー
+Lockne	ロックネ
+Amelie	アメリ
+Bridges guard	ブリッジズの警備員
+Bridges medic	ブリッジズの衛生兵
+Sam (MULE suit)	サム（ミュールのスーツ）
+Fragile (porter suit)	フラジャイル（ポータースーツ）
+Sam (casual clothes)	サム（普段着）
+Sam (private room clothes)	サム（プライベート・ルームの服）
+Sam (private room clothes, variant)	サム（プライベート・ルームの服、バリエーション）
+Sam (private room clothes, wet)	サム（プライベート・ルームの服、濡れた姿）
+Sam (private room clothes, tar)	サム（プライベート・ルームの服、タール）
+Sam (naked)	サム（裸）
+Sam (MULE suit, flutter)	サム（ミュールのスーツ、はためき）
+Sam (child)	サム（子ども）
+Fragile (aged)	フラジャイル（年老いた姿）
+Fragile (naked)	フラジャイル（裸）
+Fragile (black suit, variant)	フラジャイル（黒いスーツ、バリエーション）
+Die-Hardman (flashback)	ダイハードマン（回想）
+Cliff (flashback)	クリフ（回想）
+Cliff (Vietnam war, tar)	クリフ（ベトナム戦争、タール）
+Cliff (tar)	クリフ（タール）
+Cliff (naked)	クリフ（裸）
+Deadman (lab coat)	デッドマン（白衣）
+Deadman (wet)	デッドマン（濡れた姿）
+Deadman (variant 1)	デッドマン（バリエーション1）
+Deadman (variant 2)	デッドマン（バリエーション2）
+Mama (variant)	ママー（バリエーション）
+Mama (particles)	ママー（パーティクル）
+Lockne (variant)	ロックネ（バリエーション）
+Amelie (red dress)	アメリ（赤いドレス）
+Amelie (red dress, wet)	アメリ（赤いドレス、濡れた姿）
+Amelie (variant 2)	アメリ（バリエーション2）
+Amelie (gold)	アメリ（金色）
+Amelie (Bridget's body)	アメリ（ブリジットの体）
+Higgs (gold mask)	ヒッグス（金色の仮面）
+Higgs (porter disguise)	ヒッグス（ポーターの変装）
+Higgs (tar)	ヒッグス（タール）
+Higgs (Amelie's beach)	ヒッグス（アメリの浜辺）
+Bridget	ブリジット
+Bridget (young, flashback)	ブリジット（若い頃、回想）
+Lisa	リサ
+Porter (variant 1)	ポーター（バリエーション1）
+Porter (variant 2)	ポーター（バリエーション2）
+Bridges captain	ブリッジズの隊長
+Bridges captain (variant)	ブリッジズの隊長（バリエーション）
+Bridges member	ブリッジズの隊員
+Bridges member (variant)	ブリッジズの隊員（バリエーション）
+Bridges driver	ブリッジズのドライバー
+Bridges driver (variant)	ブリッジズのドライバー（バリエーション）
+Bridges driver (variant 2)	ブリッジズのドライバー（バリエーション2）
+Bridges guard (flashback)	ブリッジズの警備員（回想）
+Bridges medic (variant)	ブリッジズの衛生兵（バリエーション）
+Bridges doctor	ブリッジズの医師
+Bridges doctor (woman)	ブリッジズの医師（女性）
+Security police	治安部隊
+Security police (variant 1)	治安部隊（バリエーション1）
+Security police (variant 2)	治安部隊（バリエーション2）
+Security police (variant 2b)	治安部隊（バリエーション2b）
+Security police (variant 3)	治安部隊（バリエーション3）
+Security police (variant 4)	治安部隊（バリエーション4）
+Demens (MULE terrorist)	ホモ・デメンス（ミュールのテロリスト）
+Demens (MULE terrorist, variant)	ホモ・デメンス（ミュールのテロリスト、バリエーション）
+Prepper	プレッパーズ
+Prepper (woman)	プレッパーズ（女性）
+Prepper (woman, variant)	プレッパーズ（女性、バリエーション）
+Soldier (World War I, tar)	兵士（第一次大戦、タール）
+Soldier (World War I, tar, variant 2)	兵士（第一次大戦、タール、バリエーション2）
+Soldier (World War I, tar, variant 3)	兵士（第一次大戦、タール、バリエーション3）
+Soldier (World War I, tar, variant 4)	兵士（第一次大戦、タール、バリエーション4）
+Soldier (World War II)	兵士（第二次大戦）
+Soldier (World War II, variant 1)	兵士（第二次大戦、バリエーション1）
+Soldier (World War II, variant 2)	兵士（第二次大戦、バリエーション2）
+Soldier (World War II, variant 3)	兵士（第二次大戦、バリエーション3）
+Soldier (World War II, variant 4)	兵士（第二次大戦、バリエーション4）
+Soldier (Vietnam War)	兵士（ベトナム戦争）
+Soldier (Afghanistan)	兵士（アフガニスタン）
+Characters: players may appear as {1}	キャラクター：プレイヤーは{1}として表示されることがあります
+
+# ==== The server's rules as sentences: before joining, and in the game under P
+The host's story save is kept here for the group to start from (marked members only, where only members build). The server does not read it.	グループが始められるよう、ホストのストーリーセーブがここに保管されます（メンバーだけが建設できる場合はメンバーのみ）。サーバーはその中身を読みません。
+No story save is sent or fetched; one already stored is kept.	ストーリーセーブは送受信されません。すでにあるものは残ります。
+Each player's launcher chooses how to start a shared story.	共有ストーリーの始め方は、各プレイヤーのランチャーが選びます。
+Players start from the host's save the first time here, then continue their own.	ここでは、最初はホストのセーブから始まり、そのあとは自分のセーブで続けます。
+Players start from the host's newest save at each start.	始めるたびに、ホストの最新のセーブから始まります。
+Players continue their own save.	自分のセーブで続けます。
+Each player is asked which save to start from.	どのセーブから始めるかを、各プレイヤーに尋ねます。
+A player who joins from the host's save keeps the copy of the host's cargo that comes with it.	ホストのセーブから参加したプレイヤーは、それに付いてくるホストの荷物のコピーをそのまま持ちます。
+A player who joins from the host's save keeps the story's cargo and their gear; the rest of the host's cargo copy is put aside for them, kept safe on the server.	ホストのセーブから参加したプレイヤーは、ストーリーの荷物と自分の装備を持ち続けます。ホストの荷物のコピーの残りは脇に置かれ、サーバーに安全に保管されます。
+A player who joins from the host's save has the copies of what the host already carries put aside, kept safe on the server; the rest stays.	ホストのセーブから参加したプレイヤーは、ホストがすでに運んでいるもののコピーが脇に置かれ、サーバーに安全に保管されます。残りはそのままです。
+A player who joins from the host's save is asked in the game what to do with the copy of the host's cargo; nothing is put aside without their answer.	ホストのセーブから参加したプレイヤーは、ホストの荷物のコピーをどうするか、ゲーム内で尋ねられます。答えがなければ何も脇に置かれません。
+When nobody can be asked or the question times out, the story's cargo and gear are kept and the rest is put aside.	尋ねられない、または質問が時間切れのときは、ストーリーの荷物と装備は残し、ほかは脇に置かれます。
+When nobody can be asked or the question times out, the player keeps the copy.	尋ねられない、または質問が時間切れのときは、プレイヤーがコピーを持ち続けます。
+Worn weapons and equipment can be put aside too.	身につけている武器や装備も脇に置けます。
+Worn weapons and equipment are never put aside.	身につけている武器や装備は、脇に置かれません。
+The question about the host's cargo stays open for {#1} seconds.	ホストの荷物についての質問は、{#1}秒間開いたままです。
+No HTTP request rate cap per player account.	プレイヤーアカウントごとのHTTPリクエストに、回数の上限はありません。
+Each player account may make {#1} HTTP requests per second across all addresses.	各プレイヤーアカウントは、すべてのアドレスを合わせて、1秒に{#1}回までHTTPリクエストできます。
+Each player account may save up to {#1} HTTP requests for a burst.	各プレイヤーアカウントは、バースト用に最大{#1}回分のHTTPリクエストをためておけます。
+No new-account cap per address.	アドレスごとの新規アカウントに上限はありません。
+Each address may create at most {#1} accounts per account window.	各アドレスは、アカウント集計期間ごとに最大{#1}個までアカウントを作れます。
+New-account windows last {#1} seconds; loopback is exempt by default.	新規アカウントの集計期間は{#1}秒です。ループバックは既定で対象外です。
+Open to anyone (recorded only: the group's key is still the way in).	誰でも参加できます（記録のみ：入口は引き続きグループのキーです）。
+By invitation: the group's key is the way in.	招待制：入口はグループのキーです。
+Only members' builds are shared; what anyone else builds is held for its builder alone.	メンバーのビルドだけが共有されます。それ以外の人が作ったものは、作った本人だけのものとして保管されます。
+Nobody's builds are shared: what you build is held for you alone.	誰のビルドも共有されません：あなたが作ったものは、あなただけのものとして保管されます。
+What any player builds here may be shared with the others.	ここで誰かが作ったものは、ほかの人と共有されることがあります。
+What you share waits for the owner's review before anyone else is handed it.	共有したものは、ほかの人に渡る前に、持ち主の確認を待ちます。
+Nothing reaches the others: what you offer is kept for you.	ほかの人には何も届きません：提供したものはあなたのために保管されます。
+What you share reaches every player at once.	共有したものは、すぐ全員に届きます。
+No limit on how many of your objects are shared.	共有するオブジェクトの数に上限はありません。
+At most {#1} of your objects are shared or waiting; past that they are held for you.	あなたのオブジェクトは、共有または承認待ちにできるのが最大{#1}個です。それを超えた分はあなたのために保管されます。
+If you take back what you shared, it stays for the others as a remnant under your name that nobody owns.	共有したものを取り戻すと、誰のものでもない残骸として、あなたの名前でほかの人に残ります。
+If you take back what you built, it is removed for everyone.	作ったものを取り戻すと、全員から削除されます。
+One player only: a personal archive.	プレイヤーは1人だけ：個人用のアーカイブです。
+Any number of players.	何人でも参加できます。
+At most {#1} players.	最大{#1}人です。
+Unless you choose otherwise, what you build here is kept for you alone.	ほかに選ばない限り、ここで作ったものはあなただけのために保管されます。
+Unless you choose otherwise, what you build here waits for your answer.	ほかに選ばない限り、ここで作ったものは、あなたの答えを待ちます。
+Unless you choose otherwise, what you build here is shared.	ほかに選ばない限り、ここで作ったものは共有されます。
+Unless you choose otherwise, your older strand may be offered here: a game whose mod has offer_strand on uploads the structures its save already holds.	ほかに選ばない限り、あなたの古いストランドをここで提供できます：MODでoffer_strandがオンのゲームは、セーブにすでにある建設物をアップロードします。
+Unless you choose otherwise, your older strand is not offered here.	ほかに選ばない限り、あなたの古いストランドはここで提供されません。
+When an area has more objects than a game asks for, a friend's come first, then the most liked.	エリアにゲームが求める数より多いオブジェクトがあるとき、友だちのものが先で、次にいいねの多いものです。
+When an area has more objects than a game asks for, the newest come first.	エリアにゲームが求める数より多いオブジェクトがあるとき、新しいものが先です。
+No cap on how many of one builder's objects a game is handed at once.	ゲームに一度に渡す、1人が作ったオブジェクトの数に上限はありません。
+At most {#1} objects of one builder of each kind in what a game is handed at once.	ゲームに一度に渡すもののうち、1人が作った同じ種類のオブジェクトは最大{#1}個です。
+Objects are handed however close together they stand.	オブジェクトは、どれだけ近くにあってもそのまま渡されます。
+An object closer than {#1} m to one of its kind already handed is left out of that answer.	すでに渡した同じ種類のオブジェクトより{#1}m以内に近いものは、その応答から外されます。
+Every player near you is shown to you, however many there are.	近くにいるプレイヤーは、何人いても全員が表示されます。
+At most {#1} of the players near you are shown to you at once: your friends first, then the nearest.	近くにいるプレイヤーのうち、同時に表示されるのは最大{#1}人です：友だちが先で、次に近い人です。
+Any player may publish jobs (convoys and races) here.	ここでは、どのプレイヤーもジョブ（コンボイとレース）を公開できます。
+Only members publish jobs here; everyone may run them.	ここでジョブを公開できるのはメンバーだけです。遊ぶのは誰でもできます。
+Only the server's owner publishes jobs here; everyone may run them.	ここでジョブを公開できるのはサーバーの持ち主だけです。遊ぶのは誰でもできます。
+No jobs are published here.	ここではジョブは公開されません。
+Jobs here may show messages and markers only: no weather, no traps.	ここのジョブが表示できるのは、メッセージとマーカーだけです：天候も罠もありません。
+Jobs here may show messages and bring timefall; no traps.	ここのジョブはメッセージを表示し、時雨を呼べます。罠はありません。
+Jobs here may bring timefall and MULE traps (camps alarmed, MULEs sent); no boss traps.	ここのジョブは、時雨とミュールの罠（拠点の警報、ミュールの出現）を使えます。ボスの罠はありません。
+Jobs here may use every action, boss traps included (a catcher or another boss brought into the open world).	ここのジョブは、ボスの罠を含むすべての動作を使えます（キャッチャーやほかのボスをオープンワールドに呼び出せます）。
+Job actions that change the save (a catcher's crater) are allowed.	セーブを変えるジョブの動作（キャッチャーのクレーターなど）は許可されています。
+Job actions that would change a player's save are refused.	プレイヤーのセーブを変えるジョブの動作は拒否されます。
+A job may stand in a Boss Battle replay in the private room for a boss trap (the temporary fallback).	ボスの罠の代わりに、プライベート・ルームでのボス戦リプレイをジョブが使えます（一時的な代替）。
+The private-room Boss Battle fallback for boss traps is off.	ボスの罠のための、プライベート・ルームでのボス戦の代替はオフです。
+Hostile mode: runners of a hostile race may shove each other, when both opted in. How hard players can hurt each other is the rule hostile_damage.	妨害モード：妨害レースの走者は、双方が同意しているとき、お互いを押せます。どこまで傷つけられるかは、hostile_damageのルールで決まります。
+Hostile mode is off: nobody can shove or hurt another player.	妨害モードはオフです：誰も、ほかのプレイヤーを押したり傷つけたりできません。
+Hostile mode, full damage: gunfire, punches and kicks between opted-in runners of a hostile race cost blood; the shove still costs stamina. Cargo is never damaged by players.	妨害モード、フルダメージ：同意した妨害レースの走者同士の銃撃、パンチ、キックで血液が減ります。押すとスタミナも減ります。荷物がプレイヤーに傷つけられることはありません。
+Hostile mode, stamina only: a hit between runners of a hostile race costs stamina at most, never blood or cargo. Gunfire at another player does no damage.	妨害モード、スタミナのみ：妨害レースの走者同士の攻撃は、スタミナが減るだけで、血液も荷物も減りません。ほかのプレイヤーへの銃撃はダメージになりません。
+Under full hostile damage, one hit takes at most {#1} of a player's blood.	フルの妨害ダメージでは、1発でプレイヤーの血液が最大{#1}減ります。
+A round that lands under full hostile damage does only what the game itself does.	フルの妨害ダメージで命中した弾は、ゲーム本来の効果だけを与えます。
+Under full hostile damage, each round that lands on a player takes {#1} blood from the player on top of what the game does (within the hit cap and the per-second budget, never below a fifth of the player's blood).	フルの妨害ダメージでは、プレイヤーに当たった1発ごとに、ゲーム本来の効果に加えて血液が{#1}減ります（1発の上限と毎秒の予算の範囲内で、プレイヤーの血液の5分の1を下回ることはありません）。
+Under full hostile damage, all hits on one player together take at most {#1} of the player's blood in a second.	フルの妨害ダメージでは、1人のプレイヤーに当たったすべての攻撃で、1秒間に最大{#1}の血液が減ります。
+In a hostile race, friends may shove each other too.	妨害レースでは、友だち同士でも押し合えます。
+In a hostile race, friends cannot shove each other.	妨害レースでは、友だち同士は押し合えません。
+The server never starts something by itself.	サーバーが自分から何かを始めることはありません。
+Every {#1} minutes the server invites everyone to one of its jobs or matches, when at least two are here and nobody else asks (with open_play).	ここに2人以上いて、ほかに誰も呼びかけていないとき、サーバーが{#1}分ごとに、ジョブか対戦への参加を全員に呼びかけます（open_playの場合）。
+Everyone who joins can look for something to play in the game: this server's jobs and matches, and the Strandbox to make their own when they may publish. No setting is needed.	参加した全員が、ゲーム内で遊ぶものを探せます：このサーバーのジョブと対戦、公開が許されていれば自分で作れるStrandbox。設定は不要です。
+Jobs and the Strandbox are on only for players who turned them on in their launcher.	ジョブとStrandboxは、ランチャーでオンにしたプレイヤーだけが使えます。
+Job boards and ranks are shown.	ジョブボードとランクが表示されます。
+Job boards and ranks are hidden; runs are kept for their players.	ジョブボードとランクは非表示です。記録は各プレイヤーのために保管されます。
+Only members publish route challenges; everyone may run them.	ルートチャレンジを公開できるのはメンバーだけです。遊ぶのは誰でもできます。
+Only the server's owner publishes route challenges; everyone may run them.	ルートチャレンジを公開できるのはサーバーの持ち主だけです。遊ぶのは誰でもできます。
+No route challenges are published here.	ここではルートチャレンジは公開されません。
+Any player may publish a route challenge for the others to run.	どのプレイヤーも、ほかの人が遊べるルートチャレンジを公開できます。
+Enemies one player puts down here, and camps they alarm, are down and alarmed for the others too; timefall where one player stands falls there for the others.	ここで1人が倒した敵と、鳴らした拠点の警報は、ほかの人にも反映されます。1人のいる場所の時雨は、ほかの人のところでも降ります。
+Each player's enemies are their own.	各プレイヤーの敵は、それぞれ自分のものです。
+Cargo one player sets down here, and the vehicles they leave, lie there for the others until someone takes them.	ここで1人が置いた荷物と、乗り捨てた車両は、誰かが取るまで、ほかの人にもそこにあります。
+Cargo and vehicles stay in the world of whoever left them.	荷物と車両は、置いた人のワールドに残ります。
+MULE loot restocks after {#1} minutes.	ミュールの戦利品は{#1}分後に補充されます。
+Ledger cases stay carried while their porter is absent.	台帳の荷物は、持ち主のポーターが不在のあいだも持たれたままです。
+Ledger cases return to ground after their porter is absent for {#1} seconds.	台帳の荷物は、持ち主のポーターが{#1}秒不在になると、地面に戻ります。
+What one player leaves in a facility's shared locker is there for the others; the first who takes it has it, and its owner gets a like.	施設の共有ボックスにプレイヤーが残したものは、ほかの人も使えます。最初に取った人のものになり、持ち主にはいいねが付きます。
+What you leave in a shared locker stays in your own world.	共有ボックスに残したものは、自分のワールドに残ります。
+Players you have a strand contract with (made in the game): their structures, signs, locker cases and lost cargo come first in what your game is handed.	ストランド契約を結んだ相手（ゲーム内で結んだもの）の建設物、サイン、ボックスの荷物、落とし物が、ゲームに渡すものの中で先になります。
+Strand contracts are kept, but what your game is handed does not depend on them.	ストランド契約は記録されますが、ゲームに渡すものはそれに左右されません。
+The game's leaderboards (races, the firing range, ranking orders) rank you among the players here. Warning: the game can crash with this on.	ゲームのリーダーボード（レース、射撃場、ランキング依頼）で、ここにいるプレイヤーの中の順位がつきます。警告：オンにするとゲームがクラッシュすることがあります。
+The game's leaderboards are off here: no ranking season is open.	ゲームのリーダーボードはここではオフです：ランキングのシーズンは開催されていません。
+Players can see each other's server statistics.	プレイヤーは、お互いのサーバー統計を見られます。
+Each player sees only their own server statistics.	各プレイヤーは、自分のサーバー統計だけを見られます。
+Players can talk here with text chat (Y in the game).	ここではテキストチャットで話せます（ゲーム内ではY）。
+Players may read the web dashboard.	プレイヤーはウェブダッシュボードを読めます。
+The web dashboard is off.	ウェブダッシュボードはオフです。
+Only the owner may read the web dashboard.	ウェブダッシュボードを読めるのは持ち主だけです。
+Travel to another player is off.	ほかのプレイヤーへの移動はオフです。
+Travel to another player: {1} (player keys required).	ほかのプレイヤーへの移動：{1}（プレイヤーキーが必要）。
+Travel allows at most {#1} carried cases per player.	移動では、プレイヤー1人あたり最大{#1}個の荷物を持てます。
+Wait {#1} seconds between travel requests.	移動のリクエストの間隔は{#1}秒です。
+Every player here is shown on the others' map, wherever they are, with the pins they put on their map.	ここでは、全プレイヤーが、どこにいても、自分のマップに立てたピンと一緒に、ほかの人のマップに表示されます。
+Other players and their map pins are not shown on the map here.	ここのマップには、ほかのプレイヤーとそのピンは表示されません。
+Only what is on this server stands in the world here. What your save holds is hidden while you play here, and stays in your save.	ここのワールドには、このサーバーにあるものだけが立ちます。ここで遊ぶ間、セーブにあるものは隠れ、セーブには残ります。
+Your save's structures stay in the world here, with this server's added.	セーブの建設物はここのワールドに残り、このサーバーのものが加わります。
+Story cargo: each player's own sharing setting applies.	ストーリーの荷物：各プレイヤー自身の共有設定に従います。
+Story cargo: nobody shares story cases.	ストーリーの荷物：誰もストーリーの荷物を共有しません。
+Story cargo: every player with group orders enabled shares story cases, without a local sharing setting.	ストーリーの荷物：グループ依頼がオンの全プレイヤーが、ローカルの共有設定に関係なくストーリーの荷物を共有します。
+Story cargo: each player's own finish style applies.	ストーリーの荷物：各プレイヤー自身の完了スタイルに従います。
+Story cargo: the story host hands in; friends can choose the host's finished save at their next start. Everyone can still finish independently.	ストーリーの荷物：ストーリーのホストが納品します。友だちは、次の開始時にホストの完了したセーブを選べます。全員がそれぞれ独立して完了することもできます。
+Story cargo: wait for players with the order at their destinations, then hand in together.	ストーリーの荷物：その依頼を持つプレイヤーを配達先で待ってから、一緒に納品します。
+Story cargo: each player finishes independently.	ストーリーの荷物：各プレイヤーがそれぞれ独立して完了します。
+Story orders: each player's own setting decides whether one player leads each order.	ストーリー依頼：1人が各依頼を主導するかどうかは、各プレイヤー自身の設定で決まります。
+Story orders: one player leads each main or sub order; the others' games leave its start and completion to that player and take the outcome from the group.	ストーリー依頼：1人がメインやサブの各依頼を主導します。ほかの人のゲームは、開始と完了をその人に任せ、結果をグループから受け取ります。
+Story orders: nobody is refused; every player starts and finishes their own orders, and the group is told who is on which.	ストーリー依頼：誰も断られません。全員が自分の依頼を始めて完了し、誰がどの依頼かはグループに知らされます。
+Play style: each player's own group settings apply.	プレイスタイル：各プレイヤー自身のグループ設定に従います。
+Play style: the host's group settings apply to everyone who joins ({1}).	プレイスタイル：ホストのグループ設定が、参加する全員に適用されます（{1}）。
+Play style: the host's group settings apply to everyone who joins ({1}, with the host's own changes).	プレイスタイル：ホストのグループ設定が、参加する全員に適用されます（{1}、ホスト自身の変更あり）。
+Story cargo: each player's own early-finish setting applies.	ストーリーの荷物：各プレイヤー自身の早期完了設定に従います。
+Story cargo: a story order is finished only with every case; partial deliveries stay possible.	ストーリーの荷物：ストーリー依頼は、すべての荷物がそろったときだけ完了します。一部の納品はできます。
+Story cargo: finishing a story order with cases missing needs the agreement of everyone who has the order.	ストーリーの荷物：荷物が足りないままストーリー依頼を完了するには、その依頼を持つ全員の同意が必要です。
+Story cargo: everyone may finish a story order with cases missing, as the game allows.	ストーリーの荷物：ゲームの仕様どおり、誰でも荷物が足りないままストーリー依頼を完了できます。
+Cutscene follow: each player's own setting applies.	カットシーンの追従：各プレイヤー自身の設定に従います。
+Cutscene follow: a friend's cutscene does not start in anyone's game and moves nobody.	カットシーンの追従：友だちのカットシーンは、誰のゲームでも始まらず、誰も移動しません。
+Cutscene follow: a friend's cutscene starts and brings only the players near it; the others keep playing.	カットシーンの追従：友だちのカットシーンが始まり、近くにいるプレイヤーだけが連れていかれます。ほかの人は遊び続けます。
+Cutscene follow: a friend's cutscene starts in every game and brings everyone in the same area.	カットシーンの追従：友だちのカットシーンは全員のゲームで始まり、同じエリアにいる全員が連れていかれます。
+Cutscenes: each player's own skip setting applies.	カットシーン：各プレイヤー自身のスキップ設定に従います。
+Cutscenes: every player skips their own; nobody votes.	カットシーン：各自でスキップします。投票はありません。
+Cutscenes: more than half of the players in a cutscene must vote to skip it; then all of them skip.	カットシーン：カットシーン中のプレイヤーの半数を超える人がスキップに投票すると、全員がスキップします。
+Cutscenes: every player in a cutscene must vote to skip it; then all of them skip.	カットシーン：カットシーン中の全員がスキップに投票すると、全員がスキップします。
+Cutscenes: the host decides whether the players in a cutscene skip it (more than half decide if the host is not in it).	カットシーン：カットシーン中のプレイヤーがスキップするかどうかは、ホストが決めます（ホストがいないときは半数を超える人が決めます）。
+Deliveries made together: when you deliver an order with other players near you, each of them gets likes from you, and you from them.	一緒に行う配達：近くにほかのプレイヤーがいるときに依頼を納品すると、その人たちからあなたへ、あなたからその人たちへ、いいねが付きます。
+Deliveries are each player's own: nobody is credited for being near.	配達は各プレイヤー自身のものです：近くにいても誰にも評価は付きません。
+Each player's active orders (destination, cargo count, size class, premium) are shown to the others on the delivery board, so they can team up.	各プレイヤーの進行中の依頼（配達先、荷物の数、サイズ、プレミアム）が、配達ボードでほかの人に表示され、協力しやすくなります。
+The delivery board is off: nobody sees the others' orders.	配達ボードはオフです：ほかの人の依頼は見えません。
+Free build: structures can stand anywhere, on each other and inside walls.	フリービルド：建設物をどこにでも、重ねても、壁の中にも置けます。
+The game's usual rules decide where structures can stand.	建設物を置ける場所は、ゲーム通常のルールで決まります。
+Test mode: unlimited materials (U), stamina and blood for everyone here. For testing: the game does not play as it should.	テストモード：ここの全員に、無制限の資材（U）、スタミナ、血液。テスト用：ゲームは本来どおりには動きません。
+No test mode: the game plays as usual.	テストモードなし：ゲームは通常どおりです。
+Proximity voice chat is on for players within 30 m (opt in under launcher Settings; unencrypted UDP).	30m以内のプレイヤー間で、近接ボイスチャットがオンです（ランチャーの「設定」で参加を選びます。暗号化されないUDP）。
+Proximity voice chat is off on this server.	このサーバーでは近接ボイスチャットがオフです。
+Players are known by the key their launcher made: nobody signs in, builds or withdraws in another player's name (the traffic is not encrypted).	プレイヤーはランチャーが作ったキーで見分けられます：誰も他人の名前でサインイン、建設、取り下げはできません（通信は暗号化されていません）。
+No player keys: whoever has the group's key can sign in or act as any player. For friends only.	プレイヤーキーなし：グループのキーを持つ人は、誰としてでもサインインして行動できます。友だち限定です。
+Nobody imports collections here.	ここではコレクションをインポートできる人はいません。
+Members import collections (shared groups of structures) here; others do not.	ここでは、メンバーがコレクション（共有された建設物のまとまり）をインポートできます。ほかの人はできません。
+Only the server's owner imports collections here.	ここでコレクションをインポートできるのは、サーバーの持ち主だけです。
+Any player may import a collection (a shared group of structures) here.	ここでは、どのプレイヤーもコレクション（共有された建設物のまとまり）をインポートできます。
+What an imported structure carried in materials is recorded with it (nothing is taken yet).	インポートした建設物が運んでいた資材が一緒に記録されます（まだ何も引かれません）。
+Importing a collection costs nothing.	コレクションのインポートは無料です。
+World cargo is shared when cargo sharing is on.	荷物の共有がオンのとき、ワールドの荷物は共有されます。
+World cargo stays in each player's own game.	ワールドの荷物は、各プレイヤーのゲームにそれぞれ残ります。
+The paths you walk stay in your own world.	自分が歩いた道は、自分のワールドにだけ残ります。
+The paths members walk show in the other players' worlds; the most walked first.	メンバーが歩いた道が、ほかのプレイヤーのワールドに表示されます。よく歩かれた道が先です。
+The paths players walk show in the other players' worlds; the most walked first.	プレイヤーが歩いた道が、ほかのプレイヤーのワールドに表示されます。よく歩かれた道が先です。
+A walked path never fades.	歩いた道は消えません。
+A walked path fades after {#1} days unless it is walked again.	歩いた道は、もう一度歩かれないと{#1}日後に消えます。
+It has {#1} now.	いまは{#1}です。
+
+# ==== Pages and messages the game itself draws: the keys (F1), the server (P), the players (O), hand-over, travel, what became of a build
+This page	このページ
+Mark a bug for the report	バグをレポート用にマークする
+Build your own job, from the air	自分だけのジョブを、空から作る
+Ping (hold: where you look)	目印（長押し：見ている先）
+Ping	目印
+Like the nearest player	いちばん近いプレイヤーにいいね
+Hand the cargo you hold to the player next to you	持っている荷物を、隣のプレイヤーに渡す
+Carry a nearby player who is down or caught by BTs (again: set them down)	倒れた、またはBTに捕まった近くのプレイヤーを運ぶ（もう一度：降ろす）
+Next to another player's vehicle: load the cargo you hold onto it	ほかのプレイヤーの車両のそばで：持っている荷物を積む
+Help a nearby player caught by BTs struggle free, or give blood to one who is down or caught	BTに捕まった近くのプレイヤーが抜け出すのを助ける、または倒れた・捕まったプレイヤーに血液を渡す
+Give blood to a nearby player who is down or caught by BTs	倒れた、またはBTに捕まった近くのプレイヤーに血液を渡す
+Record a route; at a loaded challenge's start: start it with the players near	ルートを記録する。読み込んだチャレンジのスタートでは：近くのプレイヤーと一緒に始める
+Record a route	ルートを記録する
+Drop test materials	テスト用の資材を落とす
+Catch up with the story	ストーリーに追いつく
+Server and players	サーバーとプレイヤー
+Quick chat	クイックチャット
+Test mode switches	テストモードのスイッチ
+Players near you; [ and ] watch one, Esc stops	近くのプレイヤー；[ と ] で観戦、Escで停止
+{1} (hold)	{1}（長押し）
+Say (Enter sends, Esc cancels)	発言（Enterで送信、Escでキャンセル）
+paste	貼り付け
+Players: {#1} · ping {#2} ms	プレイヤー：{#1} · ping {#2}ms
+Players: {#1}	プレイヤー：{#1}
+page {#1}	{#1}ページ
+watch another	ほかの人を観戦
+stop watching	観戦をやめる
+watch a player	プレイヤーを観戦
+Nobody else on this server now.	いまはこのサーバーにほかの人はいません。
+in private room	プライベート・ルーム内
+in another region	別の地域
+another region	別の地域
+place not known	場所不明
+caught by BTs	BTに捕まり中
+loading	読み込み中
+riding	乗車中
+Watching {1}: {2}	{1}を観戦中：{2}
+{1} north	北へ{1}
+{1} north-east	北東へ{1}
+{1} east	東へ{1}
+{1} south-east	南東へ{1}
+{1} south	南へ{1}
+{1} south-west	南西へ{1}
+{1} west	西へ{1}
+{1} north-west	北西へ{1}
+This server	このサーバー
+{1} ({2} rules)	{1}（ルール{2}件）
+Online now: {#1}	現在オンライン：{#1}
+Players known here: {#1} of {#2}	ここで知られているプレイヤー：{#1}/{#2}
+No server.	サーバーなし。
+Near you: nobody	近く：誰もいません
+Near you: {1}	近く：{1}
+Rules {#1} of {#2}	ルール{#1}/{#2}
+Next page	次のページ
+Go to player	プレイヤーのもとへ
+Travel to {1}?	{1}のもとへ移動しますか？
+Next player	次のプレイヤー
+No player is available for travel. Both must be in play, on foot, within the cargo rule and in the same region.	移動できるプレイヤーがいません。双方がプレイ中で、徒歩で、荷物のルールを満たし、同じ地域にいる必要があります。
+Asking the server for travel...	サーバーに移動を依頼しています...
+Travel: waiting for the server. Try P again.	移動：サーバーを待っています。もう一度Pを押してください。
+Travel refused or the server did not answer.	移動が拒否されたか、サーバーが応答しませんでした。
+Travel could not move this porter.	移動でこのポーターを動かせませんでした。
+Travel is unavailable on this game build.	このゲームのビルドでは移動を使えません。
+Travel landing check failed. See the co-op log.	移動後の着地チェックに失敗しました。コープのログを確認してください。
+Travel refused: {1}.	移動が拒否されました：{1}。
+Nobody is near enough to like.	いいねを送れる近さに、誰もいません。
+You offer {1} your cargo. H again takes it back.	{1}に荷物を差し出しています。もう一度Hで取り戻せます。
+You took {1}'s cargo.	{1}の荷物を受け取りました。
+You are too far from {1} to take it.	{1}から離れすぎていて、受け取れません。
+Someone else took {1}'s cargo first.	{1}の荷物は、先にほかの人が受け取りました。
+{1} could not hand the cargo over.	{1}は荷物を渡せませんでした。
+Could not take {1}'s cargo now: it waits for you on the server.	いまは{1}の荷物を受け取れません：サーバーであなたを待っています。
+Test mode: materials dropped.	テストモード：資材を落としました。
+Unlimited stamina	スタミナ無制限
+Unlimited blood	血液無制限
+Unlimited battery (not vehicles yet)	バッテリー無制限（車両はまだ対象外）
+{1} delivered your lost cargo: {2}.	{1}があなたの落とし物を届けました：{2}。
+{1} delivered {#2} of your lost cargo: {3}.	{1}があなたの落とし物を{#2}個届けました：{3}。
+{#1} case	荷物{#1}個
+{#1} cases	荷物{#1}個
+Delivered together with {1}: they are credited.	{1}と一緒に配達しました：評価が付きます。
+Delivered together with {1}: {2}.	{1}と一緒に配達しました：{2}。
+a porter	ポーター
+order no. {#1}	依頼No.{#1}
+premium	プレミアム
+Your {1} is now shared on {2}.	あなたの{1}が{2}で共有されました。
+{#1} of your builds are now shared on {2}.	あなたのビルド{#1}件が{2}で共有されました。
+Your {1} is not shared on {2}: {3}	あなたの{1}は{2}で共有されていません：{3}
+{#1} of your builds are not shared on {2}: {3}	あなたのビルド{#1}件は{2}で共有されていません：{3}
+only members' builds are shared here.	ここではメンバーのビルドだけが共有されます。
+no builds are shared here.	ここではビルドは共有されません。
+you have reached the limit of shared builds here.	ここで共有できるビルドの上限に達しました。
+builds are not shared here.	ここではビルドは共有されません。
+the owner did not accept it.	持ち主が承認しませんでした。
+the owner did not accept them.	持ち主が承認しませんでした。
+Your {1} is kept for you on {2} (your choice).	あなたの{1}は{2}であなたのために保管されています（あなたの選択）。
+{#1} of your builds are kept for you on {2} (your choice).	あなたのビルド{#1}件は{2}であなたのために保管されています（あなたの選択）。
+Your {1} is kept for you on {2}: {3}	あなたの{1}は{2}であなたのために保管されています：{3}
+{#1} of your builds are kept for you on {2}: {3}	あなたのビルド{#1}件は{2}であなたのために保管されています：{3}
+Your {1} is waiting for the owner's review on {2}.	あなたの{1}は{2}で、持ち主の確認を待っています。
+{#1} of your builds are waiting for the owner's review on {2}.	あなたのビルド{#1}件は{2}で、持ち主の確認を待っています。
+Your {1} is waiting for your answer on {2}: offer it in the launcher.	あなたの{1}は{2}で、あなたの答えを待っています：ランチャーで提供してください。
+{#1} of your builds are waiting for your answer on {2}: offer them in the launcher.	あなたのビルド{#1}件は{2}で、あなたの答えを待っています：ランチャーで提供してください。
+this server	このサーバー
+The group's server did not answer. Start it first: Play, Host a game.	グループのサーバーが応答しませんでした。先に起動してください：「プレイ」の「ゲームをホスト」。
+
+# ==== What is new: the window after an update (whatsnew.cpp)
+What is new	新着情報
+What is new in OpenStrand {1}	OpenStrand {1}の新着情報
+OpenStrand {1} is here.	OpenStrand {1}が登場しました。
+Shows what this version brought.	このバージョンで追加されたものを表示します。
+In your own language	あなたの言語で
+German, French, Spanish, Portuguese, Russian, Japanese, Korean and Chinese, in the launcher and in the game. Settings, Language chooses another.	ドイツ語、フランス語、スペイン語、ポルトガル語、ロシア語、日本語、韓国語、中国語に、ランチャーとゲームの両方で対応。「設定」の「言語」で切り替えられます。
+Names in your own letters	自分の文字で名前を
+Your name, the names of jobs and what you search for take letters of any language.	名前、ジョブの名前、検索する言葉に、どの言語の文字でも使えます。
+F11 shows everyone on the server and what they do. One press sets you down beside them, and Go back brings you back.	F11でサーバーにいる全員と、その行動が見られます。1回押すとそばに降り、「戻る」で元の場所に戻れます。
+A clear view while you build	建設中もすっきりした視界
+The game's own display makes room while you build with F6. H shows every key, + and - change the size of the words.	F6で建設している間は、ゲーム本来の表示が場所を空けます。Hで全キーを表示、+と-で文字の大きさを変えられます。
+A row in two clicks	2クリックで列を作る
+Place one thing, hold Ctrl and click where its row ends: a fence, a wall, checkpoints or enemies.	1つ置いて、Ctrlを押しながら列の終わりをクリック：柵、壁、チェックポイント、敵に使えます。
+Try only these	これだけ試す
+Choose enemies and press Ctrl and Enter: only they come, at once.	敵を選んでCtrl+Enterを押すと、それだけが一度に出現します。
+
+# ==== First steps: a small list on the first flights, a key and what it does (firststeps.h)
+
+# ==== Quick chat (hold X): what a player says to the others, short; each reads it in his own language

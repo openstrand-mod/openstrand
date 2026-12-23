@@ -2923,7 +2923,7 @@ Voice: connected ({1})	语音：已连接（{1}）
 Voice: waiting for your game on the relay ({1})	语音：正在中继上等待你的游戏（{1}）
 Wire version: {1}	通信版本：{1}
 {1} (not offered yet)	{1}（尚未提供）
-Type the new value and choose Set; the server checks it.	输入新值并选择“设置”；服务器会进行检查。
+Type the new value and choose Set rule; the server checks it.	输入新值并选择“设置规则”；服务器会进行检查。
 This server has a rule this launcher has no words for yet.	这台服务器有一条规则，此启动器还没有对应的文字。
 A number from {#1} to {#2}	{#1}到{#2}之间的数字
 A number from {#1} to {#2} {3}	{#1}到{#2}之间的数字{3}

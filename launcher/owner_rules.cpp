@@ -237,7 +237,7 @@ std::string details(const std::string& key,const std::string& value,const std::s
     if(!r) {
         s=key+" = "+value+"\r\n\r\nThis server has a rule this launcher has no words for yet. ";
         if(!sentence.empty())s+="The server says: "+sentence+"\r\n\r\n";
-        s+="Type the new value and choose Set; the server checks it.";
+        s+="Type the new value and choose Set rule; the server checks it.";
         if(!presetValue.empty())s+="\r\n\r\nThe "+preset+" preset has it as "+presetValue+".";
         return s;
     }

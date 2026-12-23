@@ -2931,7 +2931,7 @@ Voice: connected ({1})	Голос: подключён ({1})
 Voice: waiting for your game on the relay ({1})	Голос: ждём вашу игру на ретрансляторе ({1})
 Wire version: {1}	Версия протокола: {1}
 {1} (not offered yet)	{1} (пока не предлагается)
-Type the new value and choose Set; the server checks it.	Введите новое значение и нажмите «Задать»; сервер его проверит.
+Type the new value and choose Set rule; the server checks it.	Введите новое значение и нажмите «Задать правило»; сервер его проверит.
 This server has a rule this launcher has no words for yet.	У этого сервера есть правило, для которого в лаунчере пока нет слов.
 A number from {#1} to {#2}	Число от {#1} до {#2}
 A number from {#1} to {#2} {3}	Число от {#1} до {#2} {3}

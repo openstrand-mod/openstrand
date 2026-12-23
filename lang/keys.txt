@@ -2891,7 +2891,7 @@ Voice: connected ({1})
 Voice: waiting for your game on the relay ({1})
 Wire version: {1}
 {1} (not offered yet)
-Type the new value and choose Set; the server checks it.
+Type the new value and choose Set rule; the server checks it.
 This server has a rule this launcher has no words for yet.
 A number from {#1} to {#2}
 A number from {#1} to {#2} {3}
