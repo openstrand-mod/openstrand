@@ -760,6 +760,9 @@ Deliveries and races	Entregas y carreras
 Fights	Combates
 Everything	Todo
 Porters of the week	Portadores de la semana
+{#1} across	{#1} de ancho
+{1}, {#2} wins	{1}, {#2} victorias
+{1}, {#2} win	{1}, {#2} victoria
 Welcome	Te damos la bienvenida
 You know your way around	Ya sabes moverte por aquí
 See who is here and what there is to play	Mira quién está aquí y a qué se puede jugar
@@ -1453,6 +1456,7 @@ Lift their ban	Levantar la expulsión
 Hide this job...	Ocultar este trabajo...
 Dealt with	Resuelto
 This server is from before v0.7.0 and takes no reports.	Este servidor es anterior a la v0.7.0 y no acepta denuncias.
+The reports did not come. Choose Refresh to ask again.	Las denuncias no llegaron. Elige Actualizar para pedirlas otra vez.
 Nobody reported anything. Players do that with F11: a player or a job, then Del.	Nadie ha denunciado nada. Se hace en el juego con F11: un jugador o un trabajo, y luego Supr.
 Select one to read who said so and what was written.	Elige una para leer quién lo dijo y qué se escribió.
 Select a report first.	Elige primero una denuncia.

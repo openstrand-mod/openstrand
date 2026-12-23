@@ -60,6 +60,12 @@ int main(){
     CHECK(t.tell("me","Me",e(10),100)==T::TooMany&&t.tell("me","Me",e(3),100)==T::Again&&t.tell("you","You",e(10),100)==T::New&&t.tell("me","Me",e(10),100+reports::WindowSeconds)==T::New&&t.size()==11);
     for(int i=0;i<400;++i)t.tell("w"+std::to_string(i),"W",e(100+i),200);
     CHECK(t.size()==reports::Most);
-    t.prune(200+reports::KeptSeconds);CHECK(t.size()==0);
+    // Full: what one player said goes, not what several did; the first words of somebody stay when others come later.
+    {reports::Store f;reports::Entry bad;bad.about="bad";bad.why="words";bad.said={"the insult"};for(auto who:{"a","b","c"}){auto x=bad;if(who[0]=='c')x.said={"hello","the insult"};f.tell(who,who,x,300);}
+     for(int i=0;i<900;++i)f.tell("z"+std::to_string(i/9),"Z",e(1000+i),301);
+     CHECK(f.size()==reports::Most);const auto l=f.list(false);CHECK(l.items()[0].get("player").string()=="bad"&&l.items()[0].get("said").items().size()==2&&l.items()[0].get("said").items()[0].string()=="the insult");
+     for(int i=0;i<60;++i){auto x=bad;x.said={"line "+std::to_string(i)};f.tell("y"+std::to_string(i),"Y",x,302);}
+     const auto said=f.list(true);for(auto& r:said.items())if(r.get("player").string()=="bad")CHECK(r.get("said").items().size()==2*reports::SaidMost&&r.get("said").items()[0].string()=="the insult");}
+    t.prune(100+reports::WindowSeconds+reports::KeptSeconds);CHECK(t.size()==0);
     if(failures)return 1;
     std::puts("reports: who may say what about whom, one entry for a thing, the host's list, kept over a restart");return 0;}

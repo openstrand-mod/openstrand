@@ -233,8 +233,17 @@ void plan(const Pen& p,const Plan& m,float x,float y,float w,float in){
     for(size_t i=0;i+1<m.way.size();++i)d.AddLine(at(m.way[i][0],m.way[i][1]),at(m.way[i+1][0],m.way[i+1][1]),fade(rgb(0x8BE0FF,.6f),in),2*k);
     for(auto& q:m.dots)if(!q.zone){const auto c=at(q.x,q.y);if(q.mark){d.AddCircleFilled(c,7.5f*k,fade(rgb(0x0C131A),in),24);d.AddCircleFilled(c,5.5f*k,fade(q.color,in),24);}else d.AddCircleFilled(c,std::max(3.2f*k,q.r*w),fade(q.color,in),20);}
     d.PopClipRect();p.edge(x,y,w,h,fade(Hair,in),12*k,1);
-    if(!m.across.empty())p.text(p.f.text,13,x+w-10*k,y+h-22*k,fade(Soft,in),m.across,1);
+    if(!m.across.empty())p.text(p.f.text,13,x+w-10*k,y+h-22*k,fade(Soft,in),common::tongue::say(m.across),1);
     p.text(p.f.bold,12,x+w/2,y+5*k,fade(Faint,in),"N",.5f);}
+// A card's words as far as two lines hold them, "..." where they were cut: at a word where there are words. Measured once for a text: it is asked for in every frame.
+const std::string& twoLines(const Pen& p,const std::string& text,float wrap){
+    static std::map<std::string,std::string> kept;static float of=0;if(of!=p.k||kept.size()>400){kept.clear();of=p.k;}
+    const auto key=std::to_string(int(wrap*8))+"|"+text;if(const auto i=kept.find(key);i!=kept.end())return i->second;
+    auto fits=[&](const std::string& t){return p.measure(p.f.text,15,t+"...",wrap).y<=42*p.k;};
+    std::string t=text;
+    if(!fits(t)){size_t least=0,most=unicode::characters(text);while(least+1<most){const size_t m=(least+most)/2;(fits(unicode::first(text,m))?least:most)=m;}   // the longest beginning that fits
+        t=unicode::first(text,least);if(const auto space=t.find_last_of(' ');space!=std::string::npos&&space+24>t.size())t.resize(space);t+="...";}
+    return kept.emplace(key,t).first->second;}
 void catalogue(const Pen& p,const Scene& s){
     static Catalogue last;const auto& given=s.catalogue;const float in=p.ease("catalogue",given.open?1.f:0.f,18,0);if(given.open)last=given;if(in<.01f)return;
     const auto& c=last;const auto l=Layout::of(p.w,p.h,c.shelves.size());const float k=p.k;const float dy=(1-in)*18*k;auto& d=*p.d;
@@ -256,8 +265,7 @@ void catalogue(const Pen& p,const Scene& s){
         const float side=64*k;p.tile(x.icon,b.x+16*k,b.y+16*k,side,x.tint,in,14);
         if(!x.tag.empty()){const float w=p.wide(p.f.bold,13,x.tag)+16*k;p.box(b.x+b.w-w-12*k,b.y+14*k,w,21*k,fade((x.tint&0xffffff)|0x34000000,in),10*k);p.text(p.f.bold,13,b.x+b.w-w/2-12*k,b.y+15.5f*k,fade(x.tint,in),x.tag,.5f);}
         p.text(p.f.bold,18,b.x+16*k,b.y+91*k,fade(Text,in),p.fit(p.f.bold,18,x.name,b.w-30*k));
-        std::string t=x.text;const float wrap=(b.w-30*k)/k;while(!t.empty()&&p.measure(p.f.text,15,t+"...",wrap).y>42*k){const auto space=t.find_last_of(' ');if(space!=std::string::npos&&space+24>t.size()){t.resize(space);continue;}t=unicode::cut(t,t.size()-1);}
-        p.text(p.f.text,15,b.x+16*k,b.y+117*k,fade(Soft,in),t.size()<x.text.size()?t+"...":t,0,wrap);}
+        p.text(p.f.text,15,b.x+16*k,b.y+117*k,fade(Soft,in),twoLines(p,x.text,(b.w-30*k)/k),0,(b.w-30*k)/k);}
     const size_t all=c.cards.empty()?0:(c.cards.size()-1)/l.columns+1;if(all>l.rows){const float th=float(l.rows)*(l.cardH+l.gap)-l.gap;p.box(l.grid.x+l.grid.w+9*k,l.grid.y+th*float(first)/float(all)+dy,4*k,th*float(l.rows)/float(all),fade(rgb(0x8FA3B0,.6f),in),2*k);}
     // The one looked at.
     {const auto& b=l.detail;p.box(b.x,b.y+dy,b.w,b.h,fade(rgb(0x070B10,.62f),in),16*k);p.edge(b.x,b.y+dy,b.w,b.h,fade(Hair,in),16*k,1);

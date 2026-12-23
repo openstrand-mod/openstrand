@@ -760,6 +760,9 @@ Deliveries and races	Livraisons et courses
 Fights	Combats
 Everything	Tout
 Porters of the week	Porteurs de la semaine
+{#1} across	{#1} de large
+{1}, {#2} wins	{1}, {#2} victoires
+{1}, {#2} win	{1}, {#2} victoire
 Welcome	Bienvenue
 You know your way around	Vous connaissez les lieux
 See who is here and what there is to play	Voir qui est là et à quoi jouer
@@ -1453,6 +1456,7 @@ Lift their ban	Lever le bannissement
 Hide this job...	Masquer cette mission…
 Dealt with	Traité
 This server is from before v0.7.0 and takes no reports.	Ce serveur est antérieur à la v0.7.0 et n’accepte pas de signalement.
+The reports did not come. Choose Refresh to ask again.	Les signalements ne sont pas arrivés. Choisissez Actualiser pour les redemander.
 Nobody reported anything. Players do that with F11: a player or a job, then Del.	Personne n’a rien signalé. Cela se fait en jeu avec F11 : un joueur ou une mission, puis Suppr.
 Select one to read who said so and what was written.	Choisissez-en un pour lire qui l’a dit et ce qui a été écrit.
 Select a report first.	Choisissez d’abord un signalement.

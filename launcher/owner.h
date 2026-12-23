@@ -27,7 +27,7 @@ std::vector<Waiting> parseWaiting(const std::string& body);
 // Reads the policy and makes the target sign every call with its key, on the server's clock, whatever the server's
 // identity setting. false, with `why`, when there is no server, no key, or an older server without the owner's calls.
 bool connect(strand::Target&,const strand::Transport&,strand::Policy&,std::string& why);
-struct View { strand::Policy policy;std::string name;std::vector<Player> players;std::vector<Waiting> waiting;std::vector<Report> reports;bool takesReports=false;json::Value policyDoc,playersDoc,waitingDoc; };
+struct View { strand::Policy policy;std::string name;std::vector<Player> players;std::vector<Waiting> waiting;std::vector<Report> reports;std::string reportsWhy;json::Value policyDoc,playersDoc,waitingDoc; };
 bool fetch(const strand::Target&,const strand::Transport&,View&,std::string& why);   // after connect
 // One of the owner's actions. kind: member (target a player id, value yes|no), remove (player), accept or reject (an
 // object that waits for the owner), accept-player or reject-player (everything of that player that waits for the

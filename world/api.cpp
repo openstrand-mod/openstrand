@@ -1268,11 +1268,9 @@ World::Viewer World::relayViewer(uint64_t relayId) const {
 World::Viewer World::viewerOf(uint64_t relayId) const {
     Viewer v;v.cap=policy_.nearCap;
     if(policy_.identity!="keys")return v;   // a relay id is whatever the game says: nobody's choice or friends
-    for(auto& p:players_){
-        if(relayIdOf(p.first)!=relayId)continue;
-        v.show=p.second.showOthers;
-        for(auto& f:p.second.friends)if(uint64_t id=relayIdOf(f))v.friends.insert(id);
-        break;}
+    const auto* account=accountOf(relayId);const auto p=account?players_.find(*account):players_.end();if(p==players_.end())return v;
+    v.show=p->second.showOthers;
+    for(auto& f:p->second.friends)if(uint64_t id=relayIdOf(f))v.friends.insert(id);
     return v;
 }
 Spot relaySpot(const std::array<double,3>& p,bool haveYaw,double yaw,int64_t now){
@@ -1680,15 +1678,16 @@ World::Player* World::relayPlayer(uint64_t relayId){
         if(p!=players_.end()&&idOf(p->second)==relayId&&!p->second.banned)return &p->second;
         build();}   // that player's relay id or ban changed since: once more from the players as they are
     return nullptr;}
+const std::string* World::accountOf(uint64_t relayId) const {
+    if(travelIndexSize_!=players_.size()){
+        travelAccounts_.clear();for(auto& p:players_)if(identity::accountIsKey(p.first))travelAccounts_[relayIdOf(p.first)]=p.first;
+        travelIndexSize_=players_.size();}
+    const auto account=travelAccounts_.find(relayId);return account==travelAccounts_.end()?nullptr:&account->second;}
 World::Player* World::statsPlayer(uint64_t relayId){
     // Only player keys bind a relay id to an account. Never infer identity from a display name.
     if(policy_.identity!="keys")return nullptr;
-    if(travelIndexSize_!=players_.size()){
-        travelAccounts_.clear();for(auto& p:players_)if(identity::accountIsKey(p.first))travelAccounts_[relayIdOf(p.first)]=p.first;
-        travelIndexSize_=players_.size();
-    }
-    auto account=travelAccounts_.find(relayId);if(account==travelAccounts_.end())return nullptr;
-    auto player=players_.find(account->second);if(player==players_.end()||player->second.banned)return nullptr;
+    const auto* account=accountOf(relayId);if(!account)return nullptr;
+    auto player=players_.find(*account);if(player==players_.end()||player->second.banned)return nullptr;
     return &player->second;
 }
 cases::Place World::casePlace(const std::string& holder,const std::string& where,const std::string& carrier,int64_t now) const {

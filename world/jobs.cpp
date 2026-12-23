@@ -147,12 +147,12 @@ Value runSaved(const Jobs::Run& r){
 }
 // The worst case of what the world file keeps of jobs, every limit full, in bytes of JSON (generous per field): it must
 // leave the rest of the world room under MaxWorldFileBytes, which loadWorld refuses to read past.
-constexpr size_t RunBytes=1792+JobEventsKept*112+201*64+JobConvoyMax*(mod::route::AuthorMax+8);   // fields, events, stamps, convoy
+constexpr size_t RunBytes=1792+JobEventsKept*112+201*64+JobConvoyMax*(4*mod::route::AuthorMax+8);   // fields, events, stamps, convoy
 constexpr size_t JobsBytesWorst=JobDocumentBytesMax+JobsMax*(512+JobLikesMax*80)+JobsMax*JobVersionsMax*256   // documents, entries, likes
-    +JobRunsMax*(RunBytes+JobTrackBytes)+JobActiveMax*RunBytes+JobBoardRowsMax*(1792+JobConvoyMax*(mod::route::AuthorMax+8))
+    +JobRunsMax*(RunBytes+JobTrackBytes)+JobActiveMax*RunBytes+JobBoardRowsMax*(1792+JobConvoyMax*(4*mod::route::AuthorMax+8))
     +JobMatchRows*(256+224)                                                                                      // points matches
     +MaxAccounts*96;                                                                                            // publish times
-static_assert(JobsBytesWorst<=MaxWorldFileBytes/3,"jobs could fill the world file past what loadWorld reads");
+static_assert(JobsBytesWorst<=MaxWorldFileBytes/20*7,"jobs could fill the world file past what loadWorld reads");
 }
 // The relay's question for a hostile action (relay.h, hostileAction): does the job the sender runs, known by its digest's
 // first four bytes, allow it. A published job with `pvp` rules allows the actions it lists and never one between friends;

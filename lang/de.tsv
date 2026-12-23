@@ -760,6 +760,9 @@ Deliveries and races	Lieferungen und Rennen
 Fights	Kämpfe
 Everything	Alles
 Porters of the week	Boten der Woche
+{#1} across	{#1} breit
+{1}, {#2} wins	{1}, {#2} Siege
+{1}, {#2} win	{1}, {#2} Sieg
 Welcome	Willkommen
 You know your way around	Du kennst dich aus
 See who is here and what there is to play	Schau, wer hier ist und was es zu spielen gibt
@@ -1453,6 +1456,7 @@ Lift their ban	Sperre aufheben
 Hide this job...	Job ausblenden...
 Dealt with	Erledigt
 This server is from before v0.7.0 and takes no reports.	Dieser Server ist älter als v0.7.0 und nimmt keine Meldungen an.
+The reports did not come. Choose Refresh to ask again.	Die Meldungen sind nicht angekommen. Mit Aktualisieren noch einmal fragen.
 Nobody reported anything. Players do that with F11: a player or a job, then Del.	Niemand hat etwas gemeldet. Das geht im Spiel mit F11: eine Person oder einen Job wählen, dann Entf.
 Select one to read who said so and what was written.	Wähle eine aus, um zu lesen, wer es gemeldet hat und was geschrieben wurde.
 Select a report first.	Wähle zuerst eine Meldung aus.

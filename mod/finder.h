@@ -6,6 +6,7 @@
 #include "jobclient.h"
 #include "overlay.h"
 #include "here.h"
+#include "../common/utf8.h"
 #include <algorithm>
 #include <cstdint>
 #include <map>
@@ -16,7 +17,7 @@
 namespace mod::finder {
 std::shared_ptr<const overlay::Plan> planOf(const jobs::Job&);   // its places from above; nullptr when it has none
 constexpr uint64_t AskMs=45000,HelloMs=15000,SayMs=6000,AfterMs=40000;   // how long an ask is offered, the first hint shown, a line said, what comes next asked after a run
-inline std::string linkOf(const std::string& id){return "https://openstrand-mod.github.io/openstrand/join/#job="+id;}   // as the launcher's jobLinkOf
+inline std::string linkOf(const std::string& id,const std::string& name={}){const auto n=unicode::slug(name);return "https://openstrand-mod.github.io/openstrand/join/#job="+id+(n.empty()?"":"/"+n);}   // as the launcher's jobLinkOf; the name is for who reads the link
 constexpr double GoMetres=60;                              // farther from the start than this the key takes him there
 // The job loaded in this game, as the key needs it.
 struct Run { enum class Is : uint8_t { None,Loaded,Ready,Starting,Running,Over } is=Is::None;std::string name,why;double metres=0;unsigned here=0,coming=0,min=1;bool reachable=true;uint32_t digest=0; };   // why: he cannot go there now

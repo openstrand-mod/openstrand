@@ -30,8 +30,15 @@ When decoding:
 What a player writes for others to read: a player's name, the names and texts of jobs, routes and authors. One rule everywhere
 (`common/utf8.h` `playerText`, the same in the dashboard's editor): UTF-8, letters of any language, no space at either end, counted in
 characters. Refused are control characters, characters without a width or that turn the direction of a line (U+00AD, U+200B..U+200F,
-U+2028..U+202E, U+2060..U+206F, U+FEFF) and private ones (U+E000..U+F8FF, U+E0000 and up). A relay carries a name in 32 bytes, so a player's
+U+2028..U+202E, U+2060..U+206F, U+FE00..U+FE0F, U+FEFF), letters and spaces that show as nothing (such as U+3164, U+2800, U+00A0) and private
+ones (U+E000..U+F8FF, U+E0000 and up). U+3000, the wide space, may stand inside, not at an end. A relay carries a name in 32 bytes, so a player's
 name has at most 32 bytes: about 10 characters of Chinese, 16 of Russian. Up to v0.6.1 only printable ASCII was taken.
+
+### A link to a job
+
+`https://openstrand-mod.github.io/openstrand/join/#job=ID/NAME`, or `openstrand://job/ID`: `ID` is the 12 characters the server gave the job, `NAME` its name for
+who reads the link: letters and digits (others than English ones as `%XX`), a dash between words, at most 120 bytes (`common/utf8.h` `slug`). Only the `ID` counts; the page
+shows no more of `NAME` than letters, digits and spaces. The launcher takes either form (**Join a friend**), with or without the name.
 
 ## The challenge string (DSR1)
 

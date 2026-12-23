@@ -760,6 +760,9 @@ Deliveries and races	Доставки и гонки
 Fights	Бои
 Everything	Всё
 Porters of the week	Курьеры недели
+{#1} across	{#1} в ширину
+{1}, {#2} wins	{1}, побед: {#2}
+{1}, {#2} win	{1}, побед: {#2}
 Welcome	Добро пожаловать
 You know your way around	Вы здесь уже освоились
 See who is here and what there is to play	Посмотрите, кто здесь и во что можно сыграть
@@ -1453,6 +1456,7 @@ Lift their ban	Снять блокировку
 Hide this job...	Скрыть задание...
 Dealt with	Разобрано
 This server is from before v0.7.0 and takes no reports.	Этот сервер старше v0.7.0 и не принимает жалобы.
+The reports did not come. Choose Refresh to ask again.	Жалобы не пришли. Нажмите «Обновить», чтобы запросить снова.
 Nobody reported anything. Players do that with F11: a player or a job, then Del.	Никто ни на что не жаловался. Это делают в игре через F11: выбрать игрока или задание, затем Del.
 Select one to read who said so and what was written.	Выберите жалобу, чтобы прочитать, кто сообщил и что было написано.
 Select a report first.	Сначала выберите жалобу.

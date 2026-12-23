@@ -529,6 +529,7 @@ private:
     // friends: account keys; showOthers: everyone|friends|nobody, "" when he chose nothing here.
     struct Player { unsigned colour=0;uint64_t relayId=0;std::string id,name,key,offerBuilds,offerOld,showOthers;bool member=false,banned=false;std::set<std::string> friends;stats::Totals stats;stats::Place travel;json::Value profile; };   // profile: profiles.h, null before his game said one
     Player* statsPlayer(uint64_t relayId); // lock held, player keys only
+    const std::string* accountOf(uint64_t relayId) const;   // the same, his account; banned ones too
     // An imported object keeps where it was first built (originServer, originId), which server handed it over (via),
     // its builder's name there and the like count it arrived with; `likes` is that count plus what was given here.
     // `name` is the builder's name when it was built (kept for a remnant); `share` is "" for an object every player
@@ -700,7 +701,7 @@ private:
     std::set<std::string> friendsOf(const std::string& player) const;   // the player ids of a player's friends (curate)
     std::string friendEntry(const std::string& key,const std::string& entry) const;   // an account key for a list entry, or it throws
     mutable std::map<std::string,uint64_t> relayIds_;    // account of a key -> its relay id (relayViewer)
-    std::map<uint64_t,std::string> travelAccounts_;size_t travelIndexSize_=0; // rebuilt when the account set grows
+    mutable std::map<uint64_t,std::string> travelAccounts_;mutable size_t travelIndexSize_=0; // rebuilt when the account set grows
     // Players by id (playerById, every gateway call) and by relay id (the relay's samples, noteTravel): keys of players_,
     // rebuilt when the account set grows (accounts are never removed), restore() replaces it, or (relay ids) a relay id,
     // a ban or the identity rule changes.

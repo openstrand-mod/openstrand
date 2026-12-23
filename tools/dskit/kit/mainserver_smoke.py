@@ -97,7 +97,7 @@ def alone():
     keys(*(f'tap:{ord(x):x}:60' for x in 'RIDGE'), 'wait:400', 'tap:ENTER:60')
     got = until(lambda: re.search(r'^JOB published ([0-9a-z]{12}) v1 .*\(Strandbox\)', modlog(0)[mark:], re.M), 20); require('published', bool(got)); time.sleep(1); ds(0, 'shot', 'published')
     clip = subprocess.run(['powershell.exe', '-NoProfile', '-Command', 'Get-Clipboard'], capture_output=True, text=True, timeout=60).stdout.strip()
-    report['clipboard'] = clip[:200]; check('link_on_clipboard', got.group(1) in clip and clip.startswith('http'))
+    report['clipboard'] = clip[:200]; check('link_on_clipboard', clip.startswith('http') and clip.endswith(got.group(1) + '/ridge'))
     opened = re.findall(r'^(?:SERVERINFO opened|CHAT typing.*|ROUTE recording.*)$', modlog(0)[mark:], re.M); report['opened_behind'] = opened; check('keys_did_only_that', not opened)   # P is also the server's page (live ms2)
     keys('tap:75', 'wait:5000'); check('back_to_sam', said(r'^FLYCAM stopped \(back to Sam\)', 20, mark)); time.sleep(4)
     keys('tap:7A', 'wait:3000'); ds(0, 'shot', 'finder')

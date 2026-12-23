@@ -760,6 +760,9 @@ Deliveries and races
 Fights
 Everything
 Porters of the week
+{#1} across
+{1}, {#2} wins
+{1}, {#2} win
 Welcome
 You know your way around
 See who is here and what there is to play
@@ -1437,6 +1440,7 @@ Lift their ban
 Hide this job...
 Dealt with
 This server is from before v0.7.0 and takes no reports.
+The reports did not come. Choose Refresh to ask again.
 Nobody reported anything. Players do that with F11: a player or a job, then Del.
 Select one to read who said so and what was written.
 Select a report first.

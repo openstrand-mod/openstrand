@@ -50,8 +50,8 @@ function flag(o,k,where,d){if(!has(o,k))return d;if(typeof o[k]!=='boolean')bad(
 function coordinate(v,what){if(typeof v!=='number')bad(what+' must be a number');if(!Number.isFinite(v)||Math.abs(v)>L.WorldMax)bad(what+' is outside the world (200 km)');const q=rnd(v/L.Quantum)*L.Quantum;return q===0?0:q;}
 function point(v,what){if(!Array.isArray(v)||v.length!==3)bad(what+' must be [x, y, z]');return [coordinate(v[0],what),coordinate(v[1],what),coordinate(v[2],what)];}
 // common/utf8.h shows() and playerText(): letters of any language, counted as characters; nothing invisible.
-const shows=c=>!(c<0x20||(c>=0x7f&&c<0xa0)||c===0xad||(c>=0x200b&&c<=0x200f)||(c>=0x2028&&c<=0x202e)||(c>=0x2060&&c<=0x206f)||(c>=0xd800&&c<=0xdfff)||(c>=0xe000&&c<=0xf8ff)||c===0xfeff||(c>=0xfff0&&c<=0xffff)||c>=0xe0000);
-function nameText(s,most,empty){if(s.length===0)return empty;if(s[0]===' '||s[s.length-1]===' ')return false;let n=0;for(const x of s){if(++n>most||!shows(x.codePointAt(0)))return false;}return true;}
+const shows=c=>!((c>=0x2000&&c<=0x200a)||[0xa0,0x1680,0x202f,0x205f,0x2800,0x3164,0xffa0,0x115f,0x1160,0x34f,0x61c].includes(c)||(c>=0x180b&&c<=0x180f)||(c>=0xfe00&&c<=0xfe0f)||c<0x20||(c>=0x7f&&c<0xa0)||c===0xad||(c>=0x200b&&c<=0x200f)||(c>=0x2028&&c<=0x202e)||(c>=0x2060&&c<=0x206f)||(c>=0xd800&&c<=0xdfff)||(c>=0xe000&&c<=0xf8ff)||c===0xfeff||(c>=0xfff0&&c<=0xffff)||c>=0xe0000);
+function nameText(s,most,empty){if(s.length===0)return empty;if(' \u3000'.includes(s[0])||' \u3000'.includes(s[s.length-1]))return false;let n=0;for(const x of s){if(++n>most||!shows(x.codePointAt(0)))return false;}return true;}
 function text(v,what,most,empty){if(typeof v!=='string')bad(what+' must be text');if(!nameText(v,most,empty))bad(what+' must be '+(empty?'0':'1')+' to '+most+' characters that show, no space at either end');return v;}
 function textKey(o,k,where,most,empty,d){return has(o,k)?text(o[k],where+'.'+k,most,empty):d;}
 const idText=s=>/^[a-z0-9_-]{1,16}$/.test(s);

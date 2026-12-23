@@ -760,6 +760,9 @@ Deliveries and races	배달과 경주
 Fights	전투
 Everything	전체
 Porters of the week	이번 주의 포터
+{#1} across	너비 {#1}
+{1}, {#2} wins	{1}, {#2}승
+{1}, {#2} win	{1}, {#2}승
 Welcome	환영해요
 You know your way around	이제 다 알아요
 See who is here and what there is to play	누가 있는지, 무엇을 할 수 있는지 보기
@@ -1453,6 +1456,7 @@ Lift their ban	차단 해제
 Hide this job...	이 임무 숨기기...
 Dealt with	처리함
 This server is from before v0.7.0 and takes no reports.	이 서버는 v0.7.0 이전 버전이라 신고를 받지 않아요.
+The reports did not come. Choose Refresh to ask again.	신고를 받지 못했어요. 새로 고침을 눌러 다시 확인하세요.
 Nobody reported anything. Players do that with F11: a player or a job, then Del.	신고가 없어요. 플레이어는 게임에서 F11로 플레이어나 임무을 고른 뒤 Del로 신고해요.
 Select one to read who said so and what was written.	하나를 고르면 누가 신고했는지, 무엇을 썼는지 볼 수 있어요.
 Select a report first.	먼저 신고를 고르세요.

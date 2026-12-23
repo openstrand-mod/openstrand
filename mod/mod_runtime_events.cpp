@@ -30,7 +30,7 @@ namespace mod_runtime {
         if(travelMover){auto line=travelMover->tick(now);if(!line.empty()){note(("TRAVEL "+line).c_str());chatLines.emplace_back(travelMover->stage()==mod::join::Mover::Stage::Done?u"Travel complete.":u"Travel landing check failed. See the co-op log.");}}
         if(travelMenu)if(auto id=travelMenu->tick(inWorldNow(),now)){
             const bool busy=travelMover&&travelMover->stage()==mod::join::Mover::Stage::Settling;
-            if(!busy){travelWanted=*id;travelNextPoll=0;chatLines.emplace_back(u"Asking the server for travel...");}}
+            if(!busy){travelWanted=*id;travelVisit=false;travelNextPoll=0;chatLines.emplace_back(u"Asking the server for travel...");}}
         if(travelOpen&&!inWorldNow())travelOpen=false;
         if(travelOpen&&dialogReady()&&dialogApi->free()){
             travelOpen=false;
@@ -82,7 +82,7 @@ namespace mod_runtime {
         }
         if(now<travelNextPoll)return;
         auto at=serverAt();if(!at)return;
-        if(travelMover&&travelMover->stage()==mod::join::Mover::Stage::Settling)travelWanted.clear();
+        if(travelMover&&travelMover->stage()==mod::join::Mover::Stage::Settling){travelWanted.clear();travelVisit=false;}
         travelPending=std::move(travelWanted);travelWanted.clear();
         if(!travelPending.empty()){travelDecision.request(travelPending,now);travelEntity=anchorNow().entity;}
         const auto data=mod::travel::body(travelState(now),travelPending);const auto a=*at;const auto token=config.strandToken;

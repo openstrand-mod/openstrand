@@ -45,10 +45,11 @@ Reply World::travelCall(const std::string& token,const std::string& method,const
 #endif
         auto& p=pos->second;return p.area&&std::isfinite(p.x)&&std::isfinite(p.y)&&std::isfinite(p.z);
     };
+    std::map<uint64_t,Viewer> viewers;auto viewer=[&](uint64_t id)->const Viewer&{auto i=viewers.find(id);if(i==viewers.end())i=viewers.emplace(id,viewerOf(id)).first;return i->second;};
     // Whether the two see each other at all (their own choice), and whether the rule lets one go to the other.
     auto visible=[&](uint64_t id){
 #ifndef MUTANT_TRAVEL_FRIENDS
-        auto a=viewerOf(me),b=viewerOf(id);
+        const auto& a=viewer(me);const auto& b=viewer(id);
         if(a.show=="nobody"||b.show=="nobody"||(a.show=="friends"&&!a.friends.count(id))||(b.show=="friends"&&!b.friends.count(me)))return false;
 #else
         (void)id;
@@ -57,7 +58,7 @@ Reply World::travelCall(const std::string& token,const std::string& method,const
     };
     auto friendly=[&](uint64_t id){
 #ifndef MUTANT_TRAVEL_FRIENDS
-        if(policy_.travel=="friends"&&!(viewerOf(me).friends.count(id)&&viewerOf(id).friends.count(me)))return false;
+        if(policy_.travel=="friends"&&!(viewer(me).friends.count(id)&&viewer(id).friends.count(me)))return false;
 #else
         (void)id;
 #endif
@@ -103,10 +104,11 @@ Reply World::travelCall(const std::string& token,const std::string& method,const
         const auto& at=e.second;if(e.first==me||at.at>now||now-at.at>HereSeconds||!visible(e.first))continue;
         const bool same=mine!=spots_.end()&&mine->second.area&&mine->second.area==at.area;
         json::Value v=json::Value::object();v.set("id",std::to_string(e.first));v.set("name",at.name.empty()?"Porter":at.name);
-        if(const double far=same?std::hypot(at.x-mine->second.x,at.y-mine->second.y):-1;far>=0&&std::isfinite(far))v.set("metres",int64_t(std::lround(far/10)*10));
+        // How far: only where the rules let players find each other anyway, on the map or by going there.
+        if(const double far=same&&(enabled()||policy_.map=="on")?std::hypot(at.x-mine->second.x,at.y-mine->second.y):-1;far>=0&&std::isfinite(far))v.set("metres",int64_t(std::lround(far/10)*10));
         v.set("why",!enabled()?"rule":!friendly(e.first)?"friends":!same?"region":!ready(me,true)?"you":!ready(e.first,false)?"busy":"");
         if(const auto* p=statsPlayer(e.first);p&&!p->profile.isNull()){   // what his own game says of him (profiles.h)
-            v.set("likes",p->profile.get("rlo").integer()+p->profile.get("rln").integer());v.set("walked",p->profile.get("md").integer());v.set("pieces",p->profile.get("db").integer());}
+            constexpr int64_t Lots=1000000000000;v.set("likes",std::min(Lots,p->profile.get("rlo").integer())+std::min(Lots,p->profile.get("rln").integer()));v.set("walked",p->profile.get("md").integer());v.set("pieces",p->profile.get("db").integer());}
         here.push(v);if(here.items().size()==128)break;}
     out.set("here",here);
     for(auto& text:travelNews_[me])news.push(text);

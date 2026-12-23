@@ -53,7 +53,7 @@ bool Hand::pressed(bool now,bool was,Repeat& r,uint64_t t) const {
 }
 std::vector<std::string> Hand::stop(){
     std::vector<std::string> l;if(dragging_)l.push_back("drag end");
-    holding_=dragging_=false;copyAt_=0;was_=Buttons();held_=all();return l;}
+    holding_=dragging_=help_=false;copyAt_=0;was_=Buttons();held_=all();return l;}
 Buttons Hand::all(){Buttons b;for(auto k:Every)b.*k=true;return b;}
 // ---- The catalogue ----
 std::vector<const Item*> Hand::cards() const {
@@ -117,6 +117,7 @@ Out Hand::step(const Buttons& given,const Aim& aim,const Seen& seen,uint64_t now
     if(b.home&&!w.home){out.lines=stop();out.leave=Leave::ToSam;return out;}
     if(b.help&&!w.help)help_=!help_;
     if(b.larger&&!w.larger)out.size=1;else if(b.smaller&&!w.smaller)out.size=-1;
+    if((b.leave&&!w.leave)||(b.play&&!w.play))copyAt_=0;   // a copy button still down: nothing comes of it any more
     if(b.leave&&!w.leave){   // one step back
         if(help_){help_=false;return out;}
         if(dragging_||holding_){out.lines=stop();return out;}

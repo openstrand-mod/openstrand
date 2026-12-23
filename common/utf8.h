@@ -91,6 +91,7 @@ inline std::string cut(std::string s,size_t most){
 // One character that shows: no control characters, nothing without a width or that turns the direction of the line (a name must
 // not hide, nor put the text around it in another order), no private signs (the game's own button pictures).
 inline bool shows(char32_t c){
+    if((c>=0x2000&&c<=0x200a)||c==0xa0||c==0x1680||c==0x202f||c==0x205f||c==0x2800||c==0x3164||c==0xffa0||c==0x115f||c==0x1160||c==0x34f||c==0x61c||(c>=0x180b&&c<=0x180f)||(c>=0xfe00&&c<=0xfe0f))return false;   // odd spaces, letters that are empty, marks without a shape
     return !(c<0x20||(c>=0x7f&&c<0xa0)||c==0xad||(c>=0x200b&&c<=0x200f)||(c>=0x2028&&c<=0x202e)||(c>=0x2060&&c<=0x206f)||(c>=0xd800&&c<=0xdfff)||(c>=0xe000&&c<=0xf8ff)||c==0xfeff||(c>=0xfff0&&c<=0xffff)||c>=0xe0000);}
 // The character at i of well-formed UTF-8, and i behind it.
 inline char32_t next(const std::string& s,size_t& i){
@@ -105,10 +106,11 @@ inline void append(std::string& out,char32_t c){
     else{out+=char(0xf0|c>>18);out+=char(0x80|((c>>12)&63));out+=char(0x80|((c>>6)&63));out+=char(0x80|(c&63));}}
 inline size_t characters(const std::string& s){size_t n=0;for(unsigned char c:s)n+=(c&0xc0)!=0x80;return n;}
 inline std::string first(const std::string& s,size_t most){size_t i=0;for(size_t n=0;i<s.size()&&n<most;++n)next(s,i);return s.substr(0,i);}   // the first `most` characters
+inline constexpr const char* WideSpace="\xe3\x80\x80";   // the space of Japanese and Chinese texts, U+3000: inside a name, not at its ends
 // Letters of any language, at most `most` characters, no space at either end.
 inline bool playerText(const std::string& s,size_t most){
 #ifndef MUTANT_UTF8_PLAYER
-    if(s.empty()||s.front()==' '||s.back()==' '||!valid(s)||characters(s)>most)return false;
+    if(s.empty()||s.front()==' '||s.back()==' '||s.rfind(WideSpace,0)==0||(s.size()>=3&&s.compare(s.size()-3,3,WideSpace)==0)||!valid(s)||characters(s)>most)return false;
     for(size_t i=0;i<s.size();)if(!shows(next(s,i)))return false;
 #else
     (void)most;
@@ -121,10 +123,21 @@ inline std::string playerTextOf(const std::string& raw,size_t most,size_t bytes=
         const auto lead=static_cast<unsigned char>(raw[i]);const size_t len=lead<0x80?1:lead>=0xf0?4:lead>=0xe0?3:2;
         if(raw.size()-i<len||!valid(raw.substr(i,len))){++i;continue;}
         size_t at=i;const char32_t c=next(raw,at);
-        if(!shows(c)||(c==' '&&s.empty())){i=at;continue;}
+        if(!shows(c)||((c==' '||c==0x3000)&&s.empty())){i=at;continue;}
         if(s.size()+len>bytes)break;
         s.append(raw,i,len);i=at;++n;}
-    while(!s.empty()&&s.back()==' ')s.pop_back();
+    for(;;)if(!s.empty()&&s.back()==' ')s.pop_back();else if(s.size()>=3&&s.compare(s.size()-3,3,WideSpace)==0)s.resize(s.size()-3);else break;
+    return s;}
+// A name as the end of a web address: letters and digits (others than English ones as %XX), a dash for what stands between words; at most `bytes`.
+inline std::string slug(const std::string& name,size_t bytes=120){
+    std::string s;bool gap=false;
+    for(size_t i=0;i<name.size();){const size_t at=i;const char32_t c=next(name,i);
+        const bool plain=(c>='a'&&c<='z')||(c>='A'&&c<='Z')||(c>='0'&&c<='9'),word=plain||(c>=0xc0&&c!=0xd7&&c!=0xf7&&!(c>=0x2000&&c<0x2e80)&&!(c>=0x3000&&c<=0x303f)&&!(c>=0xff00&&c<=0xff0f));
+        if(!word){gap=!s.empty();continue;}
+        std::string one;if(gap)one="-";
+        if(plain)one+=char(c);else for(size_t k=at;k<i;++k){static const char* const x="0123456789ABCDEF";const auto b=static_cast<unsigned char>(name[k]);one+='%';one+=x[b>>4];one+=x[b&15];}
+        if(s.size()+one.size()>bytes)break;
+        s+=one;gap=false;}
     return s;}
 // As the game's own texts have it: UTF-16; what is not text is left out.
 inline std::u16string units(const std::string& raw){

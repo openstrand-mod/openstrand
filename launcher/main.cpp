@@ -533,6 +533,7 @@ std::string hostGenerationOf(const saves::Account& account){try{return store&&st
 bool loadsHostSave(const saves::Account& account){try{return store&&store->ok()&&account.known()&&store->stillHostCopy(store->active(),account);}catch(const std::exception& e){launcher::logSwallow("reading whether the save is the host's",e);return false;}}
 // The launcher's language: the player's choice, else the one of Windows; a translator's own table beside the data counts more (../common/tongue.h).
 void useLanguage(){
+    if(saved.language.size()>16||saved.language.find_first_not_of("abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ-")!=std::string::npos)saved.language.clear();   // launcher.ini edited by hand: the game's settings take a code only
     std::string code=saved.language;
     if(code.empty()){wchar_t name[LOCALE_NAME_MAX_LENGTH]={};if(GetUserDefaultLocaleName(name,LOCALE_NAME_MAX_LENGTH)>0)code=common::tongue::closest(utf8(name));}
     std::string own;try{std::ifstream f(std::filesystem::path(settingsFile).parent_path()/"lang.tsv",std::ios::binary);if(f)own.assign(std::istreambuf_iterator<char>(f),{});if(own.size()>2*1024*1024)own.clear();}catch(const std::exception& e){launcher::logSwallow("lang.tsv",e);}
@@ -840,7 +841,7 @@ void ownerView(){
     auto fill=[&](int id,const std::vector<std::string>& rows){SendMessageW(item(id),LB_RESETCONTENT,0,0);for(auto& r:rows){auto w=wtext(r);SendMessageW(item(id),LB_ADDSTRING,0,reinterpret_cast<LPARAM>(w.c_str()));}};
     auto told=[&]()->const owner::Report*{const int i=int(SendMessageW(item(Reports),LB_GETCURSEL,0,0));return i<0||size_t(i)>=view.reports.size()?nullptr:&view.reports[size_t(i)];};
     auto showReport=[&]{   // the report chosen: who said so, the words; the buttons that fit it
-        const auto* r=told();SetWindowTextW(item(ReportText),wtext(r?r->detail():shown&&!view.takesReports?std::string("This server is from before v0.7.0 and takes no reports."):view.reports.empty()?std::string("Nobody reported anything. Players do that with F11: a player or a job, then Del."):std::string("Select one to read who said so and what was written.")).c_str());
+        const auto* r=told();SetWindowTextW(item(ReportText),wtext(r?r->detail():shown&&!view.reportsWhy.empty()?view.reportsWhy:view.reports.empty()?std::string("Nobody reported anything. Players do that with F11: a player or a job, then Del."):std::string("Select one to read who said so and what was written.")).c_str());
         for(int id:{BanPlayer,LiftBan})EnableWindow(item(id),r&&!r->player.empty());EnableWindow(item(HideJob),r&&!r->job.empty());EnableWindow(item(Dealt),r!=nullptr);};
     auto section=[&](bool rules,bool reports=false){
         for(int id:playerIds)ShowWindow(item(id),rules||reports?SW_HIDE:SW_SHOW);
@@ -883,7 +884,7 @@ void ownerView(){
         section(true);};
     auto refresh=[&]{
         std::string why;shown=sample||owner::fetch(t,send,view,why);
-        if(sample){view.name="North";view.policy.server="a1b2c3d4e5f6a7b8";view.policy.preset="public";view.policy.players=7;view.policy.limit=100;view.takesReports=true;
+        if(sample){view.name="North";view.policy.server="a1b2c3d4e5f6a7b8";view.policy.preset="public";view.policy.players=7;view.policy.limit=100;
             owner::Player p;p.id="zygo_bea";p.name="Bea";p.key="a1b2 c3d4 e5f6 a7b8";p.shared=12;p.likes=40;view.players={p};
             owner::Report r;r.id="r2";r.player="zygo_bea";r.name="Bea";r.why="words";r.by={"Ann","Cy","Di"};r.said={"hello all","this is the last line"};owner::Report j;j.id="r1";j.job="abcdefghjkm2";j.name="Night delivery";j.author="Ed";j.why="broken";j.by={"Ann"};view.reports={r,j};}
         std::string info=shown?"Server "+(view.name.empty()?std::string("without a name"):"\""+view.name+"\"")+" ("+view.policy.server+"), "+view.policy.preset+" preset, "
@@ -897,10 +898,10 @@ void ownerView(){
         fill(Queue,rows);
         if(shown)showRules();else{SendMessageW(item(Rules),LB_RESETCONTENT,0,0);rowSetting.clear();}
         for(int id:{MemberYes,MemberNo,AcceptPlayer,RejectPlayer,RemovePlayer,BanThem,AcceptSelected,RejectSelected,SetRule,UsePreset,Value,ValueChoice})EnableWindow(item(id),shown);
-        const bool there=int(SendMessageW(item(SecReports),BM_GETCHECK,0,0))==BST_CHECKED;showRule();   // that shows the rules' part
+        const bool atReports=SendMessageW(item(SecReports),BM_GETCHECK,0,0)==BST_CHECKED,atPlayers=SendMessageW(item(SecPlayers),BM_GETCHECK,0,0)==BST_CHECKED;showRule();   // that shows the rules' part
         rows.clear();if(shown)for(auto& r:view.reports)rows.push_back(r.text());
         fill(Reports,rows);if(!rows.empty())SendMessageW(item(Reports),LB_SETCURSEL,0,0);
-        SetWindowTextW(item(SecReports),wtext("Reports"+(view.reports.empty()?std::string():" ("+std::to_string(view.reports.size())+")")).c_str());showReport();if(there)section(false,true);};
+        SetWindowTextW(item(SecReports),wtext("Reports"+(view.reports.empty()?std::string():" ("+std::to_string(view.reports.size())+")")).c_str());showReport();if(atReports||atPlayers)section(false,atReports);};
     auto player=[&]()->const owner::Player&{
         int i=int(SendMessageW(item(Players),LB_GETCURSEL,0,0));
         if(i<0||size_t(i)>=view.players.size())throw std::runtime_error("Select a player first.");
@@ -2465,7 +2466,7 @@ void typeWithPad(HWND field){
             for(int k=0;k<n;++k){buttons.push_back(popupControl(h,700+int(index),L"BUTTON",wtext(r[size_t(k)].label).c_str(),BS_PUSHBUTTON,20+k*(w+gap),y,w,44));++index;}
             y+=52;}
         refresh();focusOn(buttons[buttons.size()>10&&!numeric?10:0]);});
-    if(osk.done()&&!osk.cancelled())SetWindowTextW(field,wtext(osk.text()).c_str());   // the field's own EN_CHANGE does the rest
+    if(osk.done()&&!osk.cancelled())SetWindowTextW(field,wtext(GetDlgCtrlID(field)==Name?unicode::cut(osk.text(),32):osk.text()).c_str());   // a name has 32 bytes; the field's own EN_CHANGE does the rest
 }
 void padFocus(HWND scope,HWND c){
     focusOn(c);padnav::showFocusRectangles(scope);setRing(c);

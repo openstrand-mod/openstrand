@@ -853,7 +853,7 @@ All require `X-Coop-Token`:
   - Without `identity=keys`, answers `on: false` (`wait_ms: 10000`) and refuses travel. Linked players cannot travel.
   - `GET` lists up to 128 eligible players (`id`, `name`) and drains up to 4 private notices (`"Name is travelling to
     you"`). `here`: up to 128 of everyone else the relay heard in the last 10 s and who sees the caller (`show_others`), with
-    `id`, `name`, `metres` (to ten; absent on another map) and `why`: `""` they can be gone to, else `rule` (travel is
+    `id`, `name`, `metres` (to ten; absent on another map, and where both `map` and `travel` are off) and `why`: `""` they can be gone to, else `rule` (travel is
     off), `friends`, `region`, `you` (the caller's own state) or `busy`; `likes`, `walked` (metres) and `pieces` from their
     [porter profile](#porter-profiles) once their game has told one.
   - `POST {"play":true,"vehicle":false,"cases":0}` reports state (1 Hz; `cases: -1` unreadable refuses travel; `"open"`: others can come to

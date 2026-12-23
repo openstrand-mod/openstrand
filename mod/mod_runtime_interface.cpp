@@ -594,7 +594,7 @@ namespace mod_runtime {
         uint64_t draft=0;try{draft=std::stoull(tag.substr(tag.find(':')+1));}catch(const std::exception&){}
         editor->published(id,version,draft);
         note(("JOB published "+id+" v"+std::to_string(version)+" digest "+v.get("digest").string()+" (Strandbox)\n").c_str());
-        if(config.jobLinks&&clipboardSet(mod::finder::linkOf(id))){strandboxSay("published. Its link is copied: paste it anywhere, and it opens this job");jobSay("Published. The link is copied: paste it to your friends.");}
+        if(config.jobLinks&&clipboardSet(mod::finder::linkOf(id,editor->draft().name))){strandboxSay("published. Its link is copied: paste it anywhere, and it opens this job");jobSay("Published. The link is copied: paste it to your friends.");}
         else{strandboxSay("published: everyone on this server can find it and play it");jobSay("Published: "+id+".");}
         finderListAt=0;
     }

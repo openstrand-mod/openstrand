@@ -506,7 +506,8 @@ Reply World::reportSay(const std::string& token,const std::string& body,int64_t 
     reports::Entry e;e.why=why;e.job=!job.empty();
     if(e.job){if(named.first.empty())return refuse(404,"report-whom","there is no such job here");e.about=job;e.name=named.first;e.author=named.second;}
     else{
-        const Player* him=nullptr;for(auto& o:players_)if(o.second.relayId&&std::to_string(o.second.relayId)==player)him=&o.second;
+        const uint64_t id=player.size()<=20&&player.find_first_not_of("0123456789")==std::string::npos?std::strtoull(player.c_str(),nullptr,10):0;
+        const Player* him=nullptr;if(id)for(auto& o:players_)if(o.second.relayId==id){him=&o.second;break;}
         if(!him||him->id==p->id)return refuse(404,"report-whom","there is no such player here");
         e.about=him->id;e.name=him->name;
         if(why=="words")for(auto& l:chat_)if(l.from==him->relayId){if(e.said.size()>=reports::SaidMost)e.said.erase(e.said.begin());e.said.push_back(l.text);}}

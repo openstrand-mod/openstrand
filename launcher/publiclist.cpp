@@ -353,7 +353,7 @@ std::string jobLink(const std::string& text){
     std::string s=text;while(!s.empty()&&std::isspace(static_cast<unsigned char>(s.back())))s.pop_back();while(!s.empty()&&std::isspace(static_cast<unsigned char>(s.front())))s.erase(0,1);
     for(const char* head:{"openstrand://job/","https://openstrand-mod.github.io/openstrand/join/#job=","https://openstrand-mod.github.io/openstrand/join#job="}){const std::string h=head;
         if(s.compare(0,h.size(),h)!=0)continue;
-        s.erase(0,h.size());if(!s.empty()&&s.back()=='/')s.pop_back();
+        s.erase(0,h.size());if(s.size()>12&&s[12]=='/')s.resize(12);   // what comes after the id is its name, for who reads the link
         return s.size()==12&&s.find_first_not_of("0123456789abcdefghijklmnopqrstuvwxyz")==std::string::npos?s:std::string();}
     return {};}
 std::string jobLinkOf(const std::string& id){return "https://openstrand-mod.github.io/openstrand/join/#job="+id;}

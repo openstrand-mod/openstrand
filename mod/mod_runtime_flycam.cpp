@@ -294,7 +294,7 @@ bool flycamAllowed(Runtime& r){return r.inWorldNow()&&!(r.cache.local.flags&(ds:
         if(!flyGuide){std::string kept;{std::ifstream f(file);std::getline(f,kept);}bool built=!editor->kits().empty();std::error_code e;
             for(std::filesystem::directory_iterator i(modFolder/"jobs",e),end;!built&&!e&&i!=end;i.increment(e))built=i->is_regular_file(e)&&i->path().filename().string().rfind("autosave",0)!=0;
             flyGuide=std::make_unique<mod::firststeps::Guide>(kept,built);if(!flyGuide->over())note("STRANDBOX first steps\n");}
-        if(!now)flyGuide->begin(flySeen());else flyGuide->saw(flySeen(),now);
+        if(!now)flyGuide->begin(flySeen());else if(!flyGuide->over())flyGuide->saw(flySeen(),now);   // what it sees costs a look at everything placed
         if(flyGuide->changed()){std::string why;if(!common::replaceFile(file,flyGuide->kept(),why))note(("STRANDBOX first steps not kept: "+why+"\n").c_str());}}
     // The things of his own (kits.h): one file each in jobs/kits, read once, written and deleted as he keeps and deletes them.
     void Runtime::flyKits(){

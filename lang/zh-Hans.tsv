@@ -763,6 +763,9 @@ Deliveries and races	配送和竞速
 Fights	战斗
 Everything	全部
 Porters of the week	本周派送员
+{#1} across	宽{#1}
+{1}, {#2} wins	{1}，{#2}胜
+{1}, {#2} win	{1}，{#2}胜
 Welcome	欢迎
 You know your way around	你已经熟悉这里了
 See who is here and what there is to play	看看谁在这里、有什么可玩
@@ -1456,6 +1459,7 @@ Lift their ban	解除封禁
 Hide this job...	隐藏这个任务...
 Dealt with	已处理
 This server is from before v0.7.0 and takes no reports.	这个服务器早于 v0.7.0，不接受举报。
+The reports did not come. Choose Refresh to ask again.	没有收到举报列表。请点“刷新”再试一次。
 Nobody reported anything. Players do that with F11: a player or a job, then Del.	没有人举报。玩家在游戏里按 F11，选择玩家或任务，再按 Del 即可举报。
 Select one to read who said so and what was written.	选择一条，查看是谁举报的、写了什么。
 Select a report first.	请先选择一条举报。

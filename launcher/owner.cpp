@@ -120,7 +120,10 @@ bool fetch(const strand::Target& t,const strand::Transport& send,View& v,std::st
     try{out.players=parsePlayers(out.playersDoc.dump());out.waiting=parseWaiting(out.waitingDoc.dump());}
     catch(const std::exception&){why=strand::fetchText(strand::Fetch::Bad);return false;}
     // A server from before v0.7.0 takes no reports: everything else is there all the same.
-    Value told;std::string no;if(answer(t,send,"GET","reports","",told,no))try{out.reports=parseReports(told.dump());out.takesReports=true;}catch(const std::exception&){}
+    strand::Http h;out.reportsWhy="The reports did not come. Choose Refresh to ask again.";   // reportsWhy: why there is no list
+    if(strand::call(t,send,"GET",strand::base(t)+api::OwnerReports,"",h)){
+        if(h.status==200)try{out.reports=parseReports(h.body);out.reportsWhy.clear();}catch(const std::exception&){}
+        else if(h.status==404)out.reportsWhy="This server is from before v0.7.0 and takes no reports.";}
     v=std::move(out);return true;
 }
 bool validAction(const Action& a){

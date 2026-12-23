@@ -583,9 +583,9 @@ int main(int argc,char** argv) {
          require_exit_msg(ow::connect(ot,owned(o),pol,why)&&ot.sign&&ot.server=="a1b2c3d4e5f6a7b8","the owner's target signs, also where players' calls are not signed");
          ow::View view;require_exit_msg(ow::fetch(ot,owned(o),view,why)&&view.name=="North"&&view.players.size()==2&&view.waiting.size()==4,"the players and the review queue read");
          require_exit_msg(o.signers.size()==3&&o.signers[0]==acct&&o.signers[1]==acct&&o.signers[2]==acct,"every owner call signed by the key on the server's clock");
-         require_exit_msg(view.takesReports&&view.reports.size()==2&&view.reports[0].text()=="Player  Ann:  what they write, told by 2  (zygo_ann)"&&view.reports[1].text()=="Job  Hill by Ann:  cannot be finished, told by 1  (abcdefghjkm2)","what players told the owner");
+         require_exit_msg(view.reportsWhy.empty()&&view.reports.size()==2&&view.reports[0].text()=="Player  Ann:  what they write, told by 2  (zygo_ann)"&&view.reports[1].text()=="Job  Hill by Ann:  cannot be finished, told by 1  (abcdefghjkm2)","what players told the owner");
          require_exit_msg(view.reports[0].detail().find("Told by Bea, Cy.")==0&&view.reports[0].detail().find("  two")!=std::string::npos&&view.reports[1].detail()=="Told by Bea.","who said so, and the words");
-         {o.old=true;ow::View v;require_exit_msg(ow::fetch(ot,owned(o),v,why)&&!v.takesReports&&v.reports.empty()&&v.players.size()==2,"a server that takes no reports: the rest is there");o.old=false;}
+         {o.old=true;ow::View v;require_exit_msg(ow::fetch(ot,owned(o),v,why)&&v.reportsWhy.find("before v0.7.0")!=std::string::npos&&v.reports.empty()&&v.players.size()==2,"a server that takes no reports: the rest is there");o.old=false;}
          {auto d=ow::act(ot,owned(o),{"ban","zygo_ann","yes","",{}});require_exit_msg(d.ok&&o.sent.back()=="POST /w305419896/coop/owner/ban {\"player\":\"zygo_ann\",\"ban\":\"yes\"}","ban a player");
           d=ow::act(ot,owned(o),{"dealt","r2","","",{}});require_exit_msg(d.ok&&o.sent.back()=="POST /w305419896/coop/owner/reports {\"done\":\"r2\"}","a report dealt with");
           d=ow::act(ot,owned(o),{"hide-job","abcdefghjkm2","","",{}});require_exit_msg(d.ok&&o.sent.back()=="POST /w305419896/coop/job-remove {\"id\":\"abcdefghjkm2\"}"&&o.signers.back()==acct,"a job off the list, signed too");}

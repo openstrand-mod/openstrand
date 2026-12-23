@@ -763,6 +763,9 @@ Deliveries and races	配達とレース
 Fights	戦闘
 Everything	すべて
 Porters of the week	今週のポーター
+{#1} across	幅{#1}
+{1}, {#2} wins	{1}、{#2}勝
+{1}, {#2} win	{1}、{#2}勝
 Welcome	ようこそ
 You know your way around	もう大丈夫です
 See who is here and what there is to play	ここにいる人と、遊べるものを見る
@@ -1456,6 +1459,7 @@ Lift their ban	BANを解除
 Hide this job...	このジョブを非表示...
 Dealt with	対応済み
 This server is from before v0.7.0 and takes no reports.	このサーバーはv0.7.0より前のもので、通報を受け付けていません。
+The reports did not come. Choose Refresh to ask again.	通報を受け取れませんでした。「更新」を選んでもう一度確認してください。
 Nobody reported anything. Players do that with F11: a player or a job, then Del.	通報はありません。プレイヤーはゲーム内のF11でプレイヤーかジョブを選び、Delで通報できます。
 Select one to read who said so and what was written.	選ぶと、誰からの通報か、何が書かれたかを読めます。
 Select a report first.	先に通報を選んでください。

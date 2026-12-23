@@ -26,9 +26,11 @@ public:
         if(t.size()>=PerWindow)return Told::TooMany;
         t.push_back(now);
         if(i==all_.end()){e.id="r"+std::to_string(next_++);e.first=now;e.by.clear();all_.push_back(std::move(e));i=all_.end()-1;}
-        else{i->name=e.name;if(!e.said.empty())i->said=std::move(e.said);}
+        else{   // the first words stay: they are what the first reporter saw; what came later is added
+            i->name=e.name;for(auto& s:e.said)if(std::find(i->said.begin(),i->said.end(),s)==i->said.end()){if(i->said.size()>=2*SaidMost)i->said.erase(i->said.begin()+long(SaidMost));i->said.push_back(std::move(s));}}
         i->last=now;if(i->by.size()<ByMost)i->by[who]=whoName;
-        if(all_.size()>Most)all_.erase(all_.begin());
+        // Full: what the fewest said goes, the oldest of those first, never what was told just now. Many small reports cannot push out one that ten players made.
+        if(all_.size()>Most){auto least=all_.end();for(auto x=all_.begin();x!=all_.end();++x)if(x!=i&&(least==all_.end()||x->by.size()<least->by.size()))least=x;if(least!=all_.end())all_.erase(least);}
         ++changes_;return Told::New;}
     bool done(const std::string& id){
         auto i=std::find_if(all_.begin(),all_.end(),[&](const Entry& x){return x.id==id;});if(i==all_.end())return false;
@@ -53,7 +55,7 @@ public:
             Entry e;e.id=o.get("id").string();e.job=o.has("job");e.about=o.get(e.job?"job":"player").string();e.name=o.get("name").string();e.author=o.get("author").string();e.why=o.get("why").string();
             e.first=o.get("first").integer();e.last=o.get("last").integer();
             for(auto& p:o.get("by").items())if(e.by.size()<ByMost)e.by[p.get("id").string()]=p.get("name").string();
-            for(auto& s:o.get("said").items())if(e.said.size()<SaidMost)e.said.push_back(s.string());
+            for(auto& s:o.get("said").items())if(e.said.size()<2*SaidMost)e.said.push_back(s.string());
             if(e.id.size()<2||e.id[0]!='r'||e.about.empty()||!whyOk(e.why,e.job)||all_.size()>=Most)continue;
             uint64_t n=0;for(size_t i=1;i<e.id.size()&&e.id[i]>='0'&&e.id[i]<='9'&&i<18;++i)n=n*10+uint64_t(e.id[i]-'0');
             next_=std::max(next_,n+1);all_.push_back(std::move(e));}}

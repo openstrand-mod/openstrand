@@ -368,7 +368,7 @@ static void mainServerTest(){
      CHECK(of(",\"today\":{\"id\":\"000000000007\",\"board\":[{\"name\":\"Bea\",\"ms\":201300}]}").best=="Bea, 3:21.3");
      CHECK(of("").id.empty()&&of(",\"today\":{\"id\":\"000000000009\"}").id.empty()&&of(",\"today\":{\"id\":\"../../policy\"}").id.empty()&&pl::readDay("nonsense").id.empty());}
     CHECK(!pl::readMain(s,body("0123456789abcdef","keys",3),1).why.empty()&&!pl::readMain(s,body(s.id,"none",3),1).why.empty()&&!pl::readMain(s,"nonsense",1).why.empty());
-    CHECK(pl::jobLink("openstrand://job/abcdef012345")=="abcdef012345"&&pl::jobLink(" "+pl::jobLinkOf("abcdef012345")+"\r\n")=="abcdef012345"&&pl::jobLink("openstrand://job/abcdef012345/")=="abcdef012345");
+    CHECK(pl::jobLink("openstrand://job/abcdef012345")=="abcdef012345"&&pl::jobLink(" "+pl::jobLinkOf("abcdef012345")+"\r\n")=="abcdef012345"&&pl::jobLink("openstrand://job/abcdef012345/")=="abcdef012345"&&pl::jobLink("https://openstrand-mod.github.io/openstrand/join/#job=abcdef012345/Hold-the-hill")=="abcdef012345"&&pl::jobLink("https://openstrand-mod.github.io/openstrand/join/#job=abcdef012345x/Hold").empty());
     for(auto bad:{"openstrand://job/ABCDEF012345","openstrand://job/abc","openstrand://join/DSG-1","abcdef012345","https://example.org/#job=abcdef012345",""})CHECK(pl::jobLink(bad).empty());
 }
 int main(int argc,char** argv) {
