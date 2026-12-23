@@ -812,7 +812,7 @@ namespace mod_runtime {
             a.showColoured=[this](const mod::colours::Text& t,uint8_t){fakeNotices.push_back(t.text);fakeNoticeColours.push_back(t.rgb);return true;};noticeApi=a;}
 #endif
         if(!noticeApi)return;
-        if(noticeTest){noticeTest=false;note(noticeApi->show(u"OpenStrand: test notice.",mod::notice::PlainIcon)?"NOTICE test shown\n":"NOTICE test refused: no info log now\n");}
+        if(noticeTest){noticeTest=false;note((hudCoverWanted.load()?hudTold(u"OpenStrand: test notice.",0):noticeApi->show(u"OpenStrand: test notice.",mod::notice::PlainIcon))?"NOTICE test shown\n":"NOTICE test refused: no info log now\n");}
 #ifndef MOD_MUTANT_STRAND_GATE
         if(!config.strandNotices&&!routeTold&&!jobTold&&!config.testMode.on&&!config.chat&&!config.groupPings&&!config.groupOrders&&!config.groupReplays&&!config.groupSignals&&!config.groupHandover&&!config.lostCargoNotices&&!config.groupMaterials&&!config.groupRescue&&!config.travel&&!config.groupVoidouts&&!config.groupScan&&!config.groupTogether&&!config.groupCarry&&!config.groupBosses&&!config.groupPullFree&&!config.spectate&&storyLines.empty()&&(!notices||!notices->pending()))return;
 #else

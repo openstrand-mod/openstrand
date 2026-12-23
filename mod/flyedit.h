@@ -37,6 +37,7 @@ struct Buttons {      // held now                                          contr
     bool keep=false;            // what is chosen, kept as a thing of the player's own     -   K
     bool share=false;           // the shelf that saves, publishes and opens jobs   (Back, LB LB)   P
     bool help=false;            // every key on one card, and away again    -   H
+    bool larger=false,smaller=false;   // the words and pictures over the game     -   + -
 };
 enum class Link : uint8_t { No, On, Off };   // what the copy button does on the thing pointed at: nothing of this, the enemy comes when someone gets to the place, no more
 struct Aim { bool found=false;Point at,from;std::string thing;Link link=Link::No;bool beaten=false; };   // thing: the id of what is pointed at, "" none
@@ -46,7 +47,7 @@ struct Seen { size_t chosen=0;std::string first;std::vector<Setting> settings;st
 // (what `put` takes then), and `shown` is the one in the hand first.
 struct Item { std::string id,name,shelf,text;std::vector<std::string> looks={};size_t shown=0; };
 enum class Leave : uint8_t { No, ToSam, Play, PlayHere, PlayChosen };   // PlayHere: from the point aimed at; PlayChosen: only the chosen enemies
-struct Out { std::vector<std::string> lines;Leave leave=Leave::No;std::string say;bool write=false,keep=false;enum class Look : uint8_t { No, Map, Chosen } look=Look::No; };   // keep: ask for the name of a new thing of his own
+struct Out { std::vector<std::string> lines;Leave leave=Leave::No;std::string say;bool write=false,keep=false;int size=0;enum class Look : uint8_t { No, Map, Chosen } look=Look::No; };   // keep: ask for the name of a new thing of his own
 // A key while the catalogue is open.
 enum class Key : uint8_t { Up, Down, Left, Right, ShelfNext, ShelfBefore, Take, Close, Erase };
 constexpr double DragMetres=0.5,TurnDegrees=15;

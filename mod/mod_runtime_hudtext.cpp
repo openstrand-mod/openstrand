@@ -84,9 +84,19 @@ void Runtime::storyTap(uint64_t logic){
     (void)logic;
 #endif
 }
+// How large the overlay's words are: one step up or down, kept in mod/overlay.txt; 0 reads it once.
+void Runtime::overlaySize(int step){
+    const auto file=modFolder/"overlay.txt";const auto set=[](int percent){mod::overlay::larger().store(float(percent)/100);};
+    if(!step){int n=0;std::ifstream f(file);if(f>>n)set(mod::overlay::sizeAfter(n,0));return;}
+    const int now=int(std::lround(mod::overlay::larger().load()*100)),next=mod::overlay::sizeAfter(now,step);
+    flyGood=true;flySay=next==now?step>0?"as large as it gets":"as small as it gets":next==100?"the usual size":next==125?"larger":"the largest";flySaidAt=mod::nowMs();flySayUntil=flySaidAt+2000;
+    if(next==now){flyGood=false;return;}
+    set(next);std::string why;if(!common::replaceFile(file,std::to_string(next)+"\n",why))note(("OVERLAY size not kept: "+why+"\n").c_str());
+    note(("OVERLAY size "+std::to_string(next)+"\n").c_str());}
 // The game's own HUD is out of the way while he builds and while he is flown along a job, as long as the overlay draws and nothing that is
 // shown in the HUD is asked for (text chat, the status screen, the keys on F1).
 void Runtime::tickHudCover(uint64_t now){
+    if(!overlaySizeRead&&!modFolder.empty()){overlaySizeRead=true;overlaySize(0);}
     const bool want=config.overlay&&storyPanelUp&&(flyEditing||tourAt)&&mod::overlay::drawing()&&!chatTyping.load()&&!statusOpen&&!modKey(mod::help::Key)&&!helpHeld;
     if(want!=hudCoverWanted.exchange(want))note((std::string("HUD ")+(want?"out of the way":"back")+"\n").c_str());
     if(!want)hudNews.clear();

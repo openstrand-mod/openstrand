@@ -10,6 +10,7 @@
 #include <atomic>
 #include <cmath>
 #include <cstdint>
+#include <iterator>
 #include <memory>
 #include <string>
 #include <utility>
@@ -79,7 +80,9 @@ float clear(const Camera&,const std::vector<Vec3>& bodies,const Vec3& place,doub
 // Where the catalogue's parts are on a picture of w by h, for the drawing and for the pointer.
 struct Box { float x=0,y=0,w=0,h=0;bool has(float px,float py) const {return px>=x&&px<x+w&&py>=y&&py<y+h;} };
 // How large everything is drawn: as designed for a picture 1080 high, and on a smaller one not smaller than can be read.
-inline std::atomic<float>& larger(){static std::atomic<float> v{1.f};return v;}   // the player's choice (config overlay_large)
+inline std::atomic<float>& larger(){static std::atomic<float> v{1.f};return v;}   // the player's choice (Sizes)
+constexpr int Sizes[]={100,125,150};              // what the player can choose, in percent
+inline int sizeAfter(int now,int step){size_t i=0;while(i+1<std::size(Sizes)&&Sizes[i]<now)++i;if(step>0&&i+1<std::size(Sizes))++i;if(step<0&&i)--i;return Sizes[i];}
 inline float scale(float h){return std::max(h/1080.f,std::min(.8f,h/900.f))*larger().load(std::memory_order_relaxed);}
 struct Layout {
     float k=1;Box window,shelves,grid,detail,search;unsigned columns=4,rows=3;float cardW=0,cardH=0,gap=0,shelfH=0;

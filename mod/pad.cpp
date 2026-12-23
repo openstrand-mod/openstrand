@@ -33,7 +33,7 @@ int16_t axis(const std::string& word,size_t n){
     return int16_t(std::lround(v*32767));
 }
 const std::map<std::string,uint8_t> KeyNames={{"SPACE",0x20},{"ENTER",0x0d},{"ESC",0x1b},{"TAB",0x09},{"BACK",0x08},{"SHIFT",0x10},
-    {"CTRL",0x11},{"ALT",0x12},{"UP",0x26},{"DOWN",0x28},{"LEFT",0x25},{"RIGHT",0x27},{"PGUP",0x21},{"PGDN",0x22},{"DELETE",0x2e}};
+    {"CTRL",0x11},{"ALT",0x12},{"UP",0x26},{"DOWN",0x28},{"LEFT",0x25},{"RIGHT",0x27},{"PGUP",0x21},{"PGDN",0x22},{"DELETE",0x2e},{"PLUS",0xbb},{"MINUS",0xbd}};
 void keys(const std::string& word,Keys& k,size_t n){
     std::stringstream s(word);std::string b;
     while(std::getline(s,b,'+')){

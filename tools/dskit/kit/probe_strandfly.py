@@ -784,7 +784,23 @@ def whole_job(which, name):
         p.sleep(6); p.command('closed', 'puppet.job', ['edit', 'close'], r'^STRANDBOX close', capture=show, kind='native', stop=False); p.sleep(3)
     return step
 
-STEPS = [('start', 'native', 'F6: Strandbox opens and the camera leaves Sam', start), ('up', 'native', 'up, and look down', up),
+def clear(p):
+    # Nothing of the game's own HUD while he builds: the overlay has the picture, the notices and every key on H; all of it is back with Sam.
+    hud = r'^(HUD |NOTICE test|STRANDBOX (flying|new)|FLYCAM)'
+    p.ride('goto', *OUTDOORS); p.sleep(3); p.shot('clear-before')
+    p.command('a new draft', 'puppet.job', ['edit', 'new'], r'^STRANDBOX new', capture=hud, kind='native', stop=True)
+    p.pad('F6: the HUD goes', 'key F6 250', 'wait 3000', expect=r'^HUD out of the way', capture=hud, stop=True); p.shot('clear-flying')
+    p.pad('a few things', 'key E 1800', 'look 0 -1 350', 'wait 600', 'press A 150', 'wait 500', 'key 8 120', 'wait 200', 'key W 1200', 'press A 150', 'wait 700', 'press B 120', 'wait 400', capture=hud)
+    p.command('a notice', 'puppet.ride', ['notice'], r'^NOTICE test shown', capture=hud, kind='native'); p.sleep(1); p.shot('clear-notice')
+    p.pad('H: every key', 'key H 120', 'wait 700', capture=hud); p.shot('clear-keys')
+    p.pad('larger words', 'key PLUS 120', 'wait 900', expect=r'^OVERLAY size 125', capture=hud+r'|^OVERLAY'); p.shot('clear-larger')
+    p.pad('and as they were', 'key MINUS 120', 'wait 500', expect=r'^OVERLAY size 100', capture=hud+r'|^OVERLAY')
+    p.pad('H: away again', 'key H 120', 'wait 700', capture=hud); p.shot('clear-again')
+    p.pad('F6: back to Sam, the HUD is back', 'key F6 150', 'wait 4000', expect=r'^HUD back', capture=hud); p.sleep(2); p.shot('clear-after')
+    p.command('a notice in the game\'s own log', 'puppet.ride', ['notice'], r'^NOTICE test shown', capture=hud, kind='native'); p.sleep(1); p.shot('clear-log')
+    p.command('closed', 'puppet.job', ['edit', 'close'], r'^STRANDBOX close', capture=hud, kind='native', stop=False)
+
+STEPS = [('clear', 'native', 'the game\'s HUD gone while he builds, its notices and all keys in the overlay', clear), ('start', 'native', 'F6: Strandbox opens and the camera leaves Sam', start), ('up', 'native', 'up, and look down', up),
          ('build', 'native', 'place, drag, undo, an area', build), ('back', 'native', 'back to Sam, who walks', back), ('far', 'native', 'over a kilometre away and back', far),
          ('play', 'native', 'play the job from the air', play),
          ('near', 'native', 'an enemy placed with no trigger comes when Sam is near', near),

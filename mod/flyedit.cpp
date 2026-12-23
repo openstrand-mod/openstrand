@@ -9,7 +9,7 @@ std::string place(const Point& p){return num(p.x)+" "+num(p.y)+" "+num(p.z);}
 std::string low(std::string s){for(auto& c:s)c=char(c>='A'&&c<='Z'?c+32:c);return s;}
 bool ownFile(const std::string& id){return id.rfind("kit:",0)==0||id.rfind("do:open draft-",0)==0;}   // a card of the player's own, which he can delete
 bool Buttons::* const Every[]={&Buttons::act,&Buttons::remove,&Buttons::copy,&Buttons::left,&Buttons::right,&Buttons::next,&Buttons::prev,&Buttons::more,&Buttons::fewer,&Buttons::open,&Buttons::write,
-    &Buttons::undo,&Buttons::redo,&Buttons::play,&Buttons::leave,&Buttons::home,&Buttons::add,&Buttons::around,&Buttons::join,&Buttons::keep,&Buttons::map,&Buttons::after,&Buttons::before,&Buttons::share,&Buttons::help};
+    &Buttons::undo,&Buttons::redo,&Buttons::play,&Buttons::leave,&Buttons::home,&Buttons::add,&Buttons::around,&Buttons::join,&Buttons::keep,&Buttons::map,&Buttons::after,&Buttons::before,&Buttons::share,&Buttons::help,&Buttons::larger,&Buttons::smaller};
 }
 Hand::Hand(std::vector<Item> items,std::vector<std::string> bar):items_(std::move(items)){
     for(auto& i:items_)if(std::find(shelves_.begin(),shelves_.end(),i.shelf)==shelves_.end())shelves_.push_back(i.shelf);
@@ -113,6 +113,7 @@ Out Hand::step(const Buttons& given,const Aim& aim,const Seen& seen,uint64_t now
     if(row_>=seen.settings.size())row_=seen.settings.empty()?0:seen.settings.size()-1;
     if(b.home&&!w.home){out.lines=stop();out.leave=Leave::ToSam;return out;}
     if(b.help&&!w.help)help_=!help_;
+    if(b.larger&&!w.larger)out.size=1;else if(b.smaller&&!w.smaller)out.size=-1;
     if(b.leave&&!w.leave){   // one step back
         if(help_){help_=false;return out;}
         if(dragging_||holding_){out.lines=stop();return out;}
@@ -199,7 +200,7 @@ Hand::Hints Hand::hints(const Aim& aim,const Seen& seen,bool pad) const {
 }
 std::vector<Hand::Sheet> Hand::sheets(){
     return {
-        {"Fly",{{"W A S D","fly; with Shift faster, with Ctrl slower"},{"E  Q","up, down"},{"M","the whole job from above, and back"},{"PgDn PgUp","to the next thing, the one before"}}},
+        {"Fly",{{"W A S D","fly; with Shift faster, with Ctrl slower"},{"E  Q","up, down"},{"M","the whole job from above, and back"},{"PgDn PgUp","to the next thing, the one before"},{"+  -","larger or smaller words on the screen"}}},
         {"Build",{{"Left click","place; pick up, held: drag"},{"Tab","the catalogue, type to search"},{"1 - 9","take from the bar"},{"Arrows","the rules, or another look of the piece"},{"Backspace","undo"},{"Ctrl Y","redo"}}},
         {"What you have chosen",{{"Arrows","its settings"},{"Z  X","turn"},{"C","copy; on an enemy: when it comes"},{"Right click","delete"},{"N","its name or its message"},{"Ctrl click","choose one more"},{"V","choose all around, again: further"},{"J","join, take apart"},{"K","keep as a thing of your own"}}},
         {"The job",{{"Enter","play it"},{"Ctrl Enter","play from here, or only the chosen enemies"},{"P","publish, save, open, build together"},{"Esc","one step back, at last to Sam"}}}};
