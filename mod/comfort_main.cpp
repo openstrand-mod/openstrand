@@ -11,6 +11,7 @@
 #include "game_thread.h"
 #include "gamelayout.h"
 #include "hudmarkers.h"
+#include "image.h"
 #include "localplayer.h"
 #include "ui.h"
 #include "../common/diag_log.h"
@@ -67,16 +68,13 @@ __attribute__((noinline)) BOOL WINAPI peekHook(LPMSG msg,HWND window,UINT low,UI
     if(!got)frame(caller);
     SetLastError(error);return got;
 }
-// The game's own import of PeekMessageA.
+// The game's import of PeekMessageA: the slot its main loop calls through, checked by validateSites. What is there now is called on: the system's
+// function, or the hook of an overlay that came first.
 bool hookPeek() {
-    auto* base=reinterpret_cast<BYTE*>(GetModuleHandleW(nullptr));auto* nt=reinterpret_cast<IMAGE_NT_HEADERS64*>(base+reinterpret_cast<IMAGE_DOS_HEADER*>(base)->e_lfanew);
-    const auto user=GetModuleHandleW(L"user32.dll");const auto peek=user?reinterpret_cast<ULONG_PTR>(GetProcAddress(user,"PeekMessageA")):0;
-    const auto imports=nt->OptionalHeader.DataDirectory[IMAGE_DIRECTORY_ENTRY_IMPORT];if(!peek||!imports.VirtualAddress)return false;
-    realPeek=reinterpret_cast<Peek>(reinterpret_cast<void*>(peek));
-    for(auto* d=reinterpret_cast<IMAGE_IMPORT_DESCRIPTOR*>(base+imports.VirtualAddress);d->Name;++d)
-        for(auto* slot=reinterpret_cast<IMAGE_THUNK_DATA64*>(base+d->FirstThunk);slot->u1.Function;++slot)
-            if(slot->u1.Function==peek)return redirect::write_import(reinterpret_cast<ULONG_PTR*>(&slot->u1.Function),reinterpret_cast<ULONG_PTR>(&peekHook))==redirect::IatWrite::ok;
-    return false;
+    auto* slot=reinterpret_cast<ULONG_PTR*>(on->sampler->base.at(dispatch::PinnedSites.peekIat));
+    if(image::unmapped(reinterpret_cast<uint64_t>(slot))||!on->sampler->region(reinterpret_cast<uint64_t>(slot),8,true)||!*slot)return false;
+    realPeek=reinterpret_cast<Peek>(*slot);
+    return redirect::write_import(slot,reinterpret_cast<ULONG_PTR>(&peekHook))==redirect::IatWrite::ok;
 }
 }
 // Once, outside the loader. config: comfort.json, already read and accepted by the proxy; read and parsed again here, the same way.
