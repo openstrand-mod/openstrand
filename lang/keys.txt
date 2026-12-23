@@ -733,6 +733,7 @@ A job somebody sent you as text: copy it, then open it here
 Open
 A job you saved on this PC
 Go to it
+{1} and {2}
 
 # ==== In the game: finding something to play (F11)
 Find something to play
