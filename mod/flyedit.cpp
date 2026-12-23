@@ -129,7 +129,7 @@ Out Hand::step(const Buttons& given,const Aim& aim,const Seen& seen,uint64_t now
         out.lines=stop();out.leave=b.add?Leave::PlayHere:Leave::Play;return out;}
     // ---- The one button: place, or pick up and drag ----
     if(b.act&&!w.act){
-        if(b.add){if(!aim.thing.empty())out.lines.push_back("seladd "+aim.thing);else out.say="Point at a thing to choose it as well.";}
+        if(b.add){if(!aim.thing.empty())out.lines.push_back("seladd "+aim.thing);else if(seen.row&&aim.found)out.lines.push_back("row "+place(aim.at));else out.say=seen.chosen>1?"Point at a thing to choose it as well.":"Choose a thing first: Ctrl and click makes a row from it to there.";}
         else if(!aim.thing.empty()){out.lines.push_back("sel "+aim.thing);holding_=true;grabbed_=last_=aim.at;}
         else if(!aim.found)out.say="Point at the ground to place it.";
         else if(!item().empty()){const auto* i=itemOf(item());out.lines.push_back("put "+held()+" "+place(aim.at)+(i&&!i->looks.empty()?" "+std::to_string(facing(aim)):std::string()));
@@ -195,7 +195,7 @@ Hand::Hints Hand::hints(const Aim& aim,const Seen& seen,bool pad) const {
     if(seen.chosen){
         key("D-pad","Arrows","settings");key("LB RB","Z X","turn");
         key("Y","C",aim.link==Link::On?aim.beaten?"comes once the chosen are beaten":"comes when someone gets there":aim.link==Link::Off?"no longer comes from there":"copy");
-        key("X","Right click","delete");if(seen.words!="name")key("","N",seen.words);if(seen.enemies)key("","Ctrl Enter",seen.enemies>1?"try only these":"try only this");if(seen.chosen>1)key("","J",seen.grouped?"take apart":"join");key("L3","","undo");key("","H","all keys");key("B","Esc","done");return h;}
+        key("X","Right click","delete");if(seen.words!="name")key("","N",seen.words);if(seen.enemies)key("","Ctrl Enter",seen.enemies>1?"try only these":"try only this");if(seen.chosen>1)key("","J",seen.grouped?"take apart":"join");if(seen.row&&aim.thing.empty())key("","Ctrl click","a row to here");key("L3","","undo");key("","H","all keys");key("B","Esc","done");return h;}
     if(job_){key("D-pad","Arrows","change the rules");key("B","Esc","done");return h;}
     if(i&&i->looks.size()>1)key("D-pad","Arrows","another one");
     key("Back","Tab","catalogue");key("LB RB","1-9","at hand");key("D-pad up","","rules");key("R3","","from above");key("L3","Backspace","undo");key("Start","Enter","play");key("","P","publish, save");key("","H","all keys");key("B","Esc","back to Sam");
@@ -205,7 +205,7 @@ std::vector<Hand::Sheet> Hand::sheets(){
     return {
         {"Fly",{{"W A S D","fly; with Shift faster, with Ctrl slower"},{"E  Q","up, down"},{"M","the whole job from above, and back"},{"PgDn PgUp","to the next thing, the one before"},{"+  -","larger or smaller words on the screen"}}},
         {"Build",{{"Left click","place; pick up, held: drag"},{"Tab","the catalogue, type to search"},{"1 - 9","take from the bar"},{"Arrows","the rules, or another look of the piece"},{"Backspace","undo"},{"Ctrl Y","redo"}}},
-        {"What you have chosen",{{"Arrows","its settings"},{"Z  X","turn"},{"C","copy; on an enemy: when it comes"},{"Right click","delete"},{"N","its name or its message"},{"Ctrl click","choose one more"},{"V","choose all around, again: further"},{"J","join, take apart"},{"K","keep as a thing of your own"}}},
+        {"What you have chosen",{{"Arrows","its settings"},{"Z  X","turn"},{"C","copy; on an enemy: when it comes"},{"Right click","delete"},{"N","its name or its message"},{"Ctrl click","choose one more; on the ground: a row to there"},{"V","choose all around, again: further"},{"J","join, take apart"},{"K","keep as a thing of your own"}}},
         {"The job",{{"Enter","play it"},{"Ctrl Enter","play from here, or only the chosen enemies"},{"P","publish, save, open, build together"},{"Esc","one step back, at last to Sam"}}}};
 }
 std::string Hand::text(const Aim& aim,const Seen& seen,bool pad) const {

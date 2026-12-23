@@ -15,7 +15,7 @@ struct Bench {
     Bench(){jobeditor::Here h;h.known=true;h.at={0,10,0};e.apply("new",h,1);step({},aim(0,900));}
     Aim aim(double x,double z){Aim a;a.found=true;a.at={x,10,z};a.from={x,60,z-30};scene::Scene s;s.load(e.things());a.thing=s.pick(a.from,a.at,2);return a;}
     flyedit::Seen seen(){flyedit::Seen s;s.chosen=e.selected().size();if(s.chosen)s.first=e.selected()[0];for(auto& r:creator::settings(e))s.settings.push_back({r.less,r.more});
-        s.grouped=s.chosen>1;for(auto& o:e.things())for(auto& id:e.selected())if(o.id==id&&o.group.empty())s.grouped=false;return s;}
+        s.row=e.canRow();s.grouped=s.chosen>1;for(auto& o:e.things())for(auto& id:e.selected())if(o.id==id&&o.group.empty())s.grouped=false;return s;}
     void step(const Buttons& b,const Aim& a,uint64_t ms=50){now+=ms;auto o=hand.step(b,a,seen(),now);said=o.say;left=o.leave;keep=o.keep;look=o.look;for(auto& l:o.lines)if(!e.apply(l,{},now).ok)++refused;}
     void press(bool Buttons::*b,const Aim& a){Buttons x;x.*b=true;step(x,a);step({},a);}
 };
@@ -32,6 +32,22 @@ int main(){
      CHECK(t.e.draft().checkpoints[1].at.x>=129&&t.refused==0);t.press(&Buttons::undo,t.aim(300,0));CHECK(t.e.draft().checkpoints[1].at.x==100);
      // After the drag a new edit is a step of its own.
      t.press(&Buttons::act,t.aim(400,0));t.press(&Buttons::act,t.aim(450,0));t.press(&Buttons::undo,t.aim(500,0));CHECK(t.e.draft().checkpoints.size()==4);}
+    // Ctrl and click on the ground: a row from what is chosen to there. Checkpoints evenly apart and numbered on, one step of undo; the number of them is a setting.
+    {Bench t;Buttons ctrl;ctrl.act=ctrl.add=true;auto to=[&](double x,double z){t.step(ctrl,t.aim(x,z));t.step({},t.aim(x,z));};
+     to(50,0);CHECK(t.said.empty()&&t.refused==0&&t.e.draft().checkpoints.empty());   // nothing chosen: said, nothing done
+     t.press(&Buttons::act,t.aim(50,0));to(250,0);const auto& c=t.e.draft().checkpoints;
+     CHECK(c.size()==6&&c[0].at.x==50&&c[1].at.x==90&&c[5].at.x==250&&c[5].name=="CP 6"&&t.e.selected().size()==6&&t.e.inRow()==6&&t.refused==0);
+     CHECK(t.e.apply("set row 3",{},t.now+5000).ok&&c.size()==3&&c[1].at.x==150&&c[2].at.x==250&&c[2].name=="CP 3");
+     to(50,120);CHECK(c.size()==4&&c[3].at.x==50&&c[3].at.z==120);                       // the same row to another end
+     t.press(&Buttons::undo,t.aim(300,0));t.press(&Buttons::undo,t.aim(300,0));CHECK(c.size()==6);t.press(&Buttons::undo,t.aim(300,0));CHECK(c.size()==1&&c[0].at.x==50);
+     CHECK(!t.e.apply("row 50 10 0.5",{},t.now).ok&&t.e.apply("sel start",{},t.now).ok&&!t.e.canRow()&&!t.e.apply("row 90 10 0",{},t.now).ok);}
+    // Scenery is turned the way of the row and stands end to end; enemies come in groups with a way between them, as many as there is room for.
+    {Bench t;t.hand.hold("look:camp_tent");t.press(&Buttons::act,t.aim(50,0));const auto was=t.e.draft().objects[0].yaw;Buttons ctrl;ctrl.act=ctrl.add=true;t.step(ctrl,t.aim(50,60));t.step({},t.aim(50,60));
+     const auto& o=t.e.draft().objects;const double wide=scenerykinds::find(o[0].structure)->w*.099;CHECK(o.size()==size_t(std::lround(60/wide)+1)&&t.refused==0&&o[0].yaw==270);
+     for(size_t i=0;i<o.size();++i)CHECK(std::abs(o[i].spawn.at.x-50)<.5&&std::abs(o[i].spawn.at.z-double(i)*wide)<.6);
+     t.press(&Buttons::undo,t.aim(300,0));CHECK(o.size()==1&&o[0].yaw==was);}
+    {Bench t;t.hand.hold("mule");t.press(&Buttons::act,t.aim(50,0));CHECK(t.e.apply("row 450 10 0 60",{},t.now).ok&&t.e.draft().objects.size()==60);
+     t.press(&Buttons::undo,t.aim(300,0));CHECK(t.e.draft().objects.size()==1);t.hand.hold("truck");t.press(&Buttons::act,t.aim(0,50));CHECK(t.e.apply("row 200 10 50",{},t.now).ok&&jobs::vehiclesOf(t.e.draft())==vehiclekinds::Most);}
     // A card with several looks: right and left change the one in the hand, it is placed with its front to him, and then its own first setting is which one it is.
     {Bench t;t.hand.hold("look:camp_tent");const auto* i=t.hand.itemOf("look:camp_tent");CHECK(i&&i->looks.size()==22&&t.hand.look()==i->shown);const auto first=t.hand.held();
      t.press(&Buttons::next,t.aim(50,0));CHECK(t.hand.held()==i->looks[(i->shown+1)%22]&&t.hand.item()=="look:camp_tent");t.press(&Buttons::prev,t.aim(50,0));CHECK(t.hand.held()==first);

@@ -44,6 +44,7 @@ On the main server (**Play online** in the launcher) and in **Play solo** this i
 | Link: with an area, a checkpoint or enemies chosen, point at an enemy. It comes when someone gets there, or once those are beaten | **C** | Y |
 | Write a name or a message | **N**; **Up** and **Down** offer ready ones | D-pad offers ready ones, A keeps one |
 | Choose one more; everything around, and again: further | **Ctrl** and left mouse; **V** | |
+| A row from what is chosen to there | **Ctrl** and left mouse on the ground | |
 | Join what is chosen, or take it apart | **J** | |
 | Keep what is chosen as a thing of your own | **K** | |
 | The whole job from above, and back | **M** | Right stick pressed, without moving |
@@ -68,8 +69,10 @@ The card at the top left says whether the job can be played and, if not, what is
 - **Scenes:** a MULE camp, a dead street, a container yard, a roadblock, a trench and a bombed square, each placed in one press with everyone who lives there. Turn it and move it as one, or take it apart with **J**.
 - **Ruins, buildings, camps, things and nature:** the game's own scenery, more than 3,000 pieces on 69 cards: ruined buildings, MULE camp tents, fences, wrecks, trenches, cliffs, trees. The piece in
   your hand is seen where it would stand; **Left** and **Right** (D-pad) go through the others on the same card. Placed, it can be turned, raised, sunk into the ground and tilted, so a road
-  becomes a ramp. **In a row** makes a fence, a wall or a trench of one piece. Enemies walk around
+  becomes a ramp. **In a row** makes a fence, a wall or a trench of one piece, as many as you set. Enemies walk around
   what you placed when there is a way. Pieces are solid unless their setting says otherwise. Point at the middle of a large one to pick it up; anywhere else on it you place things on top.
+- **A row of anything:** place one thing, then hold **Ctrl** and click where its row ends. Scenery turns that way and stands end to end: a fence to that rock in two clicks. Checkpoints, enemies, zones, cargo and the rest
+  stand evenly between the two ends; **In a row** in their settings says how many, and **Ctrl** and another click takes the row somewhere else.
 - **Songs:** the shelf **Songs** has the game's own. Stay on one to hear it. Placed, it is a zone: whoever walks in hears it. A checkpoint and the start of the job (the rules) can have one too.
 - **Only one of these comes:** choose two to eight groups of enemies and turn it on in their settings. Another one comes each time the job is played.
 - **In this job:** the shelf before the last one has everything you placed, with what brings it and how far it is. Take a card and you are there.

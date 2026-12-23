@@ -484,7 +484,7 @@ bool flycamAllowed(Runtime& r){return r.inWorldNow()&&!(r.cache.local.flags&(ds:
     }
     mod::creator::View Runtime::flyView(){
         mod::creator::View v;v.deeds=flyDeeds;v.editor=editor.get();v.hand=flyHand.get();v.aim=flyAim;v.pad=flyPadUsed;v.eye=flycamView.at;const auto look=mod::flycam::forward(flycamView);v.heading=std::atan2(double(look[0]),double(look[1]))*180/3.14159265358979;
-        v.seen.chosen=editor->selected().size();v.seen.enemies=editor->chosenEnemies();if(v.seen.chosen)v.seen.first=editor->selected().front();
+        v.seen.chosen=editor->selected().size();v.seen.enemies=editor->chosenEnemies();v.seen.row=editor->canRow();if(v.seen.chosen)v.seen.first=editor->selected().front();
         if(v.seen.chosen>1){std::string g;v.seen.grouped=true;for(auto& o:editor->things())if(std::find(editor->selected().begin(),editor->selected().end(),o.id)!=editor->selected().end()){if(o.group.empty()||(!g.empty()&&g!=o.group))v.seen.grouped=false;g=o.group;}}
         for(auto& r:mod::creator::settings(*editor))v.seen.settings.push_back({r.less,r.more});
         v.seen.words=editor->writing().most==mod::jobs::MessageMax?"message":v.seen.chosen?"name":"name the job";

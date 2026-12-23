@@ -165,7 +165,8 @@ public:
     // ground, y up), `pick X Y Z X Y Z` (from the camera through a point: chooses what it hits, or nothing),
     // `pickadd ...` (adds it or takes it out), `sel ID|next|prev|none`, `moveto X Y Z` (what is chosen, its first thing there),
     // `seladd ID` (adds it or takes it out), `selnear X Y Z METRES`, `keep NAME` (what is chosen, as a thing of the player's own: kits.h; Effect::Keep
-    // with its file) and `put kit:ID X Y Z`, `turn DEGREES`, `dup X Y Z`, `del`, `size METRES`, `count N`, `group`, `ungroup`, and `drag begin|end` around the moves
+    // with its file) and `put kit:ID X Y Z`, `turn DEGREES`, `dup X Y Z`, `row X Y Z [N]` (what is chosen again and again from where it stands to there: scenery end to end and turned that way,
+    // anything else evenly apart), `del`, `size METRES`, `count N`, `group`, `ungroup`, and `drag begin|end` around the moves
     // of one drag (one step of undo).
     // `set KEY VALUE` changes one setting: of what is chosen (size, count, yaw, behaviour, capture, route, opt.NAME; `-` as VALUE: the
     // default again) or of the job (mode, points, minutes, teams, players, vehicles, deaths, travel). The same setting again within a
@@ -177,8 +178,9 @@ public:
     // How far a piece of scenery is sunk into uneven ground so that no side of it hangs over it: its lift there, 0 or less. Placed
     // pieces get it, and keep getting it where they go until their height is set by hand.
     int sunk(const std::string& asset,const jobs::Point& at,float yaw) const;
-    // How many of the chosen piece of scenery stand end to end (`set row N`: copies beside it, each on its own ground): 1 one alone, 0 it is not one piece or a row.
+    // How many stand in the chosen row (`set row N` makes it another number): scenery end to end, 1 one piece alone; anything else between the two ends of its row; 0 neither.
     unsigned inRow() const;
+    bool canRow() const;   // `row` has something to go on from: one thing there can be more of, or a row
     const std::vector<std::string>& selected() const {return selected_;}
     std::vector<scene::Object> things() const;
     Writing writing() const;
@@ -271,7 +273,7 @@ private:
     std::string agreed_;
     std::string arranged_;int apart_=0;std::vector<std::string> arrangedOf_;   // how the chosen things were set out last, and how far apart
     bool unhurt_=false,showAll_=true;std::set<std::string> shownNow_;std::optional<jobs::Point> dryFrom_;std::vector<std::string> dryOnly_;
-    std::vector<std::string> fence_;   // the last row made: its first piece, then the copies
+    std::vector<std::string> fence_;jobs::Point fenceTo_{};   // the last row made: its first piece, then the copies; where one of anything but scenery ends
     std::map<std::string,int> sunk_;   // the lift each piece was given by sunk(): still that one, still by itself
     std::vector<kits::Kit> kits_;std::function<std::optional<double>(double,double,double)> ground_;
     std::vector<std::string> selected_;bool dragging_=false,dragged_=false;   // dragged_: this drag has its undo step

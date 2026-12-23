@@ -29,7 +29,7 @@ struct Buttons {      // held now                                          contr
     bool play=false;            // play the job; with `add`: from the point aimed at   Start   Enter, Ctrl+Enter
     bool leave=false;           // one step back: the choice, then to Sam  B            Esc
     bool home=false;            // back to Sam at once                     -            the Strandbox key
-    bool add=false;             // held with the first: choose one more, or leave it out   -   Ctrl
+    bool add=false;             // held with the first: choose one more, or leave it out; on the ground: a row of what is chosen to there   -   Ctrl
     bool around=false;          // choose everything around the aim, again: further out    -   V
     bool join=false;            // what is chosen stays together from now on, or no more   -   J
     bool map=false;             // all of the job from above, and back       R3, not moving   M
@@ -42,7 +42,7 @@ struct Buttons {      // held now                                          contr
 enum class Link : uint8_t { No, On, Off };   // what the copy button does on the thing pointed at: nothing of this, the enemy comes when someone gets to the place, no more
 struct Aim { bool found=false;Point at,from;std::string thing;Link link=Link::No;bool beaten=false; };   // thing: the id of what is pointed at, "" none
 struct Setting { std::string less,more; };   // the edit lines one step down and up ("" at the end of the range)
-struct Seen { size_t chosen=0;std::string first;std::vector<Setting> settings;std::string words="name";bool grouped=false;size_t enemies=0; };   // what is chosen now, its first thing and its settings; words: what N writes
+struct Seen { size_t chosen=0;std::string first;std::vector<Setting> settings;std::string words="name";bool grouped=false;size_t enemies=0;bool row=false; };   // what is chosen now, its first thing and its settings; words: what N writes; row: one thing, or a row, that can go on to a point
 // What `put` takes, its name for the player, its shelf, a line about it. looks: a card with several of its kind has them here
 // (what `put` takes then), and `shown` is the one in the hand first.
 struct Item { std::string id,name,shelf,text;std::vector<std::string> looks={};size_t shown=0; };

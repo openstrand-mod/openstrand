@@ -349,8 +349,12 @@ void Editor::fresh(const Here& h){
 }
 unsigned Editor::inRow() const {
     if(selected_.empty()||(selected_.size()>1&&selected_!=fence_))return 0;
-    for(auto& o:draft_.objects)if(o.id==selected_.front())return scenerykinds::is(o.structure)?unsigned(selected_.size()):0;
-    return 0;}
+    for(auto& o:draft_.objects)if(o.id==selected_.front())return scenerykinds::is(o.structure)||selected_.size()>1?unsigned(selected_.size()):0;
+    return selected_.size()>1?unsigned(selected_.size()):0;}
+bool Editor::canRow() const {
+    if(selected_.empty()||(selected_.size()>1&&selected_!=fence_))return false;
+    for(auto& o:things())if(o.id==selected_.front())return o.kind!=scene::Kind::Start&&o.kind!=scene::Kind::Finish&&o.kind!=scene::Kind::Patrol;
+    return false;}
 int Editor::sunk(const std::string& asset,const jobs::Point& at,float yaw) const {
     const auto* k=scenerykinds::find(asset);if(!k||!ground_)return 0;
     // Under its corners, a little in from them. A corner far below is not uneven ground: the piece stands on something, or at an edge.
@@ -882,6 +886,8 @@ std::optional<Result> Editor::settingEdit(const std::vector<std::string>& w,uint
         if(k=="row"){   // copies of a piece of scenery end to end beside it, to its right: a fence, a wall, a trench
             if(!num||*num<1||*num>int64_t(RowMax))return refuse("set row 1 to "+std::to_string(RowMax));
             if(!inRow())return refuse("choose one piece of scenery first");
+            {const auto* o=s.find(keep.front());if(o&&!scenerykinds::is(o->asset)){if(*num<2)return refuse("a row has two or more");
+                auto edge=[](double d){char b[32];std::snprintf(b,sizeof b,"%.2f",d);return std::string(b);};return *sceneEdit({"row",edge(fenceTo_.x),edge(fenceTo_.y),edge(fenceTo_.z),value},now);}}
             const std::string first=keep.front();std::vector<std::string> others(keep.begin()+1,keep.end()),ids{first};
             if(draft_.objects.size()-others.size()+size_t(*num)-1>jobs::ObjectsMax)return refuse("at most 1000 things");
             if(!others.empty())s.remove(others);
@@ -941,7 +947,7 @@ std::set<std::string> Editor::shownNow() const {
     std::set<std::string> v;for(auto& o:draft_.objects)if(!o.fixed()&&!jobs::spawnBoss(o.spawn))v.insert(o.id);
     return v;}
 std::optional<Result> Editor::sceneEdit(const std::vector<std::string>& w,uint64_t now){
-    static const std::set<std::string> verbs{"put","pick","pickadd","sel","seladd","selnear","keep","moveto","turn","dup","del","size","count","group","ungroup","drag","link","write","face","set","batch"};
+    static const std::set<std::string> verbs{"put","pick","pickadd","sel","seladd","selnear","keep","moveto","turn","dup","row","del","size","count","group","ungroup","drag","link","write","face","set","batch"};
     const std::string& v=w[0];if(!verbs.count(v))return std::nullopt;
     // Seen while he builds (`set shown 0|1`): the chosen groups of enemies, or with nothing chosen none any more. Not the job's.
     if(v=="set"&&w.size()==3&&w[1]=="shown"){if(w[2]!="0"&&w[2]!="1")return refuse("shown: 0 or 1");
@@ -1041,6 +1047,20 @@ std::optional<Result> Editor::sceneEdit(const std::vector<std::string>& w,uint64
         remember();draft_=j;const auto keep=selected_;changed();selected_=keep;
         return done(on&&beaten?"these come once the others are beaten":on?"it comes when someone gets here":"it comes when someone is near it again");}
     // ---- Changes ----
+    if(v=="row"){   // scenery: turned the way of the row, its pieces end to end (`set row`)
+        if(n.size()!=3&&!(n.size()==4&&n[3]>=2&&n[3]<=RowMax&&n[3]==std::floor(n[3])))return refuse("row X Y Z [2 to "+std::to_string(RowMax)+"]");
+        const auto* one=chosen.size()==1||chosen==fence_?s.find(chosen.front()):nullptr;if(!one)return refuse("choose one thing first: its row goes from there to here");
+        if(one->kind==scene::Kind::Start||one->kind==scene::Kind::Finish||one->kind==scene::Kind::Patrol)return refuse("that is there once");
+        const double x=n[0]-one->at.x,z=n[2]-one->at.z,far=std::hypot(x,z);if(far<1)return refuse("point further away: the row goes from what is chosen to there");
+        if(const auto* piece=scenerykinds::find(one->asset)){
+            const double wide=std::max(.5,piece->w*.099);const long k=std::clamp(std::lround(far/wide)+1,2l,long(RowMax));
+            double yaw=std::atan2(-z,x)*180/3.14159265358979;if(yaw<0)yaw+=360;
+            const auto was=draft_;const auto had=selected_;const bool held=batch_;if(!held){batch_=true;batched_=false;}
+            selected_={one->id};if(chosen.size()>1){selected_=chosen;settingEdit({"set","row","1"},now);}
+            char deg[24];std::snprintf(deg,sizeof deg,"%.1f",yaw);sceneEdit({"face",deg},now);const auto made=*settingEdit({"set","row",std::to_string(k)},now);
+            if(!held)batch_=false;
+            if(!made.ok){draft_=was;changed();selected_=had;if(!held&&!undo_.empty())undo_.pop_back();return made;}
+            setKey_.clear();return done(std::to_string(k)+" in a row"+(k==long(RowMax)?": no more in one":""));}}
     std::string what;bool changedAny=false;std::vector<jobs::Path> routes;   // routes: of what was copied
     // Scenery sits in the ground where it is now, unless its height was set by hand. A copy's is by itself when it is sunk.
     auto sit=[&](const std::vector<std::string>& ids,bool fresh=false){
@@ -1117,6 +1137,21 @@ std::optional<Result> Editor::sceneEdit(const std::vector<std::string>& w,uint64
                     c.id.clear();for(unsigned k=1;c.id.empty();++k)if(!ids.count("r"+std::to_string(k)+scene::tail()))c.id="r"+std::to_string(k)+scene::tail();
                     if(scenejob::setRoute(c,l)){routes.push_back(c);r->second=c.id;return;}}
                 o.options.erase("move.route");o.options.erase("move.mode");});}
+        else if(v=="row"){using K=scene::Kind;const std::string first=chosen.front();if(chosen.size()>1)s.remove(std::vector<std::string>(chosen.begin()+1,chosen.end()));
+            const scene::Object one=*s.find(first);const auto to=at(0);const jobs::Point by{to.x-one.at.x,to.y-one.at.y,to.z-one.at.z};
+            const size_t gone=chosen.size()-1;size_t room=jobs::ObjectsMax-std::min(jobs::ObjectsMax,draft_.objects.size()-(one.kind==K::Area||one.kind==K::Checkpoint?0:gone));
+            auto most=[&](size_t limit,size_t now_){room=std::min(room,limit-std::min(limit,now_-gone));};
+            if(one.kind==K::Cargo)most(jobs::CasesMax,jobs::ownCargo(draft_));else if(one.kind==K::Vehicle)most(vehiclekinds::Most,jobs::vehiclesOf(draft_));else if(one.kind==K::Weather)most(skykinds::Most,jobs::weatherOf(draft_));
+            else if(one.kind==K::Area)most(jobs::AreasMax,draft_.areas.size());else if(one.kind==K::Checkpoint)most(jobs::CheckpointsMax,draft_.checkpoints.size());else if(one.kind==K::Enemy)most(jobs::TriggersMax,draft_.triggers.size());
+            // How far apart by itself: as things stand beside each other; checkpoints and enemies so that there is a way between them.
+            const double r=double(one.radius),gap=one.kind==K::Checkpoint?std::max(40.,4*r):one.kind==K::Enemy?std::max(8.,2.5*r):one.kind==K::Cargo?2.:one.kind==K::Vehicle?2*r+3:std::max(3.,2*r+1);
+            size_t k=n.size()==4?size_t(n[3]):size_t(std::clamp(std::lround(std::hypot(by.x,by.z)/gap)+1,2l,long(RowMax)));
+            const bool full=k>room+1;k=std::min(k,room+1);if(k<2)return refuse("there is no room for more of these in this job");
+            std::vector<std::string> ids{first};s.change({first},"",[](scene::Object& o){o.group.clear();});
+            for(size_t i=1;i<k;++i){const double t=double(i)/double(k-1);const auto made=s.copy({first},{by.x*t,by.y*t,by.z*t});if(made.empty())break;ids.push_back(made.front());}
+            s.change(std::vector<std::string>(ids.begin()+1,ids.end()),"",[&](scene::Object& o){o.options.erase("move.route");o.options.erase("move.mode");});
+            size_t cp=0;if(one.kind==K::Checkpoint&&(one.name.empty()||one.name.rfind("CP ",0)==0))for(auto& id:ids){if(!cp){for(auto& c:draft_.checkpoints)if(++cp&&c.id==first)break;}else s.change({id},"",[&](scene::Object& o){o.name="CP "+std::to_string(++cp);});}
+            settle(ids);s.select("");for(auto& id:ids)s.select(id,true);changedAny=true;what=std::to_string(ids.size())+" in a row"+(full?": the job has no room for more":"");}
         else if(v=="del"){std::vector<std::string> l;for(auto& id:chosen)if(id!="start")l.push_back(id);
             if(l.empty())return refuse("a job needs its start: move it instead");changedAny=s.remove(l);what="deleted "+said(l.size());}
         else if(v=="size"){if(n.size()!=1||n[0]<0||n[0]>500)return refuse("size: 0 to 500 m");changedAny=s.change(chosen,"",[&](scene::Object& o){if(o.corners.empty()&&o.kind!=scene::Kind::Structure&&o.kind!=scene::Kind::Cargo&&o.kind!=scene::Kind::Vehicle)o.radius=float(n[0]);});what="size "+w[1]+" m";}
@@ -1127,7 +1162,7 @@ std::optional<Result> Editor::sceneEdit(const std::vector<std::string>& w,uint64
     if(!changedAny)return done("nothing to change");
     // One drag is one step of undo, however many places it goes through.
 #ifndef MUTANT_STRANDBOX_DRAG_STEPS
-    const std::string mark=v=="size"||v=="count"||v=="face"||v=="turn"?[&]{std::string m=v;for(auto& id:chosen)m+=" "+id;return m;}():std::string();
+    const std::string mark=v=="size"||v=="count"||v=="face"||v=="turn"?[&]{std::string m=v;for(auto& id:chosen)m+=" "+id;return m;}():v=="row"&&n.size()==4?"row "+chosen.front():std::string();
     if((!dragging_||!dragged_)&&!(!mark.empty()&&mark==setKey_&&now&&now<setAt_+1500&&!undo_.empty()))remember();
     if(!mark.empty()){setKey_=mark;setAt_=now;}
 #else
@@ -1138,7 +1173,7 @@ std::optional<Result> Editor::sceneEdit(const std::vector<std::string>& w,uint64
     draft_=scenejob::compose(draft_,s.objects(),&removed);draft_.paths.insert(draft_.paths.end(),routes.begin(),routes.end());if(managed_&&draft_.line)draft_.finish=finish;
     if(v=="put"&&w[1].rfind("song:",0)==0&&!s.selected().empty())scenejob::setSong(draft_,s.selected().front(),unsigned(std::atoi(w[1].c_str()+5)));
     if(v=="put"&&w[1]=="capture"&&draft_.modes==std::vector<jobs::Mode>{jobs::Mode::Coop}){draft_.modes={jobs::Mode::Race,jobs::Mode::Coop};what+="; whoever holds it alone scores";}
-    changed();selected_=s.selected();
+    changed();selected_=s.selected();if(v=="row"){fence_=selected_;fenceTo_=at(0);}
     if(!removed.empty()){what+="; with it: ";for(size_t i=0;i<removed.size();++i)what+=(i?", ":"")+removed[i];}
     return done(what);
 }

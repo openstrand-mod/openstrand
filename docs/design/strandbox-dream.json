@@ -149,8 +149,8 @@
  ],
  "summary": {
   "Live-proven": 162,
-  "Built not live": 24,
-  "Designed": 14,
+  "Built not live": 25,
+  "Designed": 13,
   "Not started": 7,
   "Needs research": 25
  },
@@ -881,8 +881,8 @@
    "id": "SB-PLACE-023",
    "area": "Placing and editing",
    "behaviour": "Items are placed along the recorded line: every N m, or at each checkpoint, with one action.",
-   "status": "Designed",
-   "evidence": "docs/design/boss-trap-options.md#future-structures-and-props (line points as anchors)",
+   "status": "Built not live",
+   "evidence": "a row from what is chosen to the place pointed at (`row`, Ctrl and click): scenery end to end, anything else evenly apart; along a recorded line not yet; game-free tests only",
    "value": 2,
    "size": "M",
    "deps": [

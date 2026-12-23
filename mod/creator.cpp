@@ -452,6 +452,7 @@ std::vector<Setting> settings(const jobeditor::Editor& e){
     if(e.selected().size()>2){const auto now=e.arranged();r.choice("Set them out","arrange",now.first,{{"","As placed"},{"ring","In a circle"},{"line","In a line"},{"grid","In rows"}},"Around their middle, each on its own ground.",!now.first.empty());
         if(now.first.empty())r.v.back().less.clear();else if(now.first=="ring")r.v.back().less.clear();
         if(!now.first.empty())r.number("How far apart","apart",now.second,1,200," m","From one to the next.",now.second>=30?10:now.second>=10?2:1);}
+    if(const unsigned row=e.inRow();row>1&&!scenerykinds::is(o->asset))r.number("In a row","row",int(row),2,60,"","As many as this from one end to the other, evenly apart.",1,true);
     switch(o->kind){
     case K::Start:size("Size",2,50,"How near everyone has to stand to begin.");break;
     case K::Finish:size("Size",2,50,"How near the cargo has to come.");break;

@@ -19,6 +19,8 @@ verification status is in [STATUS.md](STATUS.md).
   them: [corrections](docs/contributing/translating.md) are welcome and need no tools.
 - **Names and jobs in your own letters.** Your name, the names and texts of jobs, collections and searches take letters of any language; until now only plain English ones. **Ctrl** and **V** pastes in every text field in the game,
   for letters its keyboard does not write. The search while building and in F11 finds a thing by its name in your language and in English. Everyone in the group needs this version for it.
+- **A row in two clicks.** Place one thing, hold **Ctrl** and click where its row ends: a fence, a wall or a street of ruins stands there end to end, checkpoints, enemies or cargo evenly between the two ends. **In a row** in the settings changes how
+  many. Not seen live.
 - **A message, rain or a wave every so many seconds.** A job's trigger that comes after a time can come again and again.
 
 ### Changed
