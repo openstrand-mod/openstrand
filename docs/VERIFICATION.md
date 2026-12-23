@@ -1075,7 +1075,9 @@ lines per 10 minutes. It is there for the open case of a Sam found without suit,
 
 ### A gazer another player hurt (`group_gazer_health`)
 
-Design: [enemies.md](reference/features/enemies.md#a-gazer-another-player-hurt-group_gazer_health). No run in the game yet: the checks below are what the key waits for. `dskit smoke gazerhp TAG` (its `worldbts` line ends `seen N seen_gazer N`: the `bosslife` events read from the server, and those with the gazer bit) runs the first, a control with the key off in the second game, and the repeat with `group_gazer_authority` (a cold run; `GAZERHP_STAGES=share`, `control` or `authority` runs one variant on its own; the hurt there is a poke on s0, whether s0 runs the gazer or follows it; the authority stage judges that s1 follows, not counted twice and never raised).
+Design: [enemies.md](reference/features/enemies.md#a-gazer-another-player-hurt-group_gazer_health). **Live 2026-12-23, two copies:** a blow of 30 % in one game took 30 % in both and nothing more in the 18 s after; with the key off in the second game that one kept its full life; with
+`group_gazer_authority` the same, counted once; and two blows in the same moment, 14 % each, were both gone in both games (700 to 420 permille). The first run of the day found that a life written for the others was
+said back as a blow of one's own, so that a single hit ran the BT down to almost nothing; that is fixed and has a mutant. `dskit smoke gazerhp TAG` (its `worldbts` line ends `seen N seen_gazer N`: the `bosslife` events read from the server, and those with the gazer bit) runs the first, a control with the key off in the second game, and the repeat with `group_gazer_authority` (a cold run; `GAZERHP_STAGES=share`, `control` or `authority` runs one variant on its own; the hurt there is a poke on s0, whether s0 runs the gazer or follows it; the authority stage judges that s1 follows, not counted twice and never raised).
 
 | Check | Setup | Expect |
 |---|---|---|
