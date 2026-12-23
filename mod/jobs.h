@@ -10,6 +10,7 @@
 #include "spawnkinds.h"
 #include "trapopts.h"
 #include "buildkinds.h"
+#include "forcekinds.h"
 #include "scenerykinds.h"
 #include "cargokinds.h"
 #include "vehiclekinds.h"
@@ -26,7 +27,7 @@ namespace mod::jobs {
 // count, place, behaviour, spread, options, and the player's name and group for it); a trigger's `place` action names
 // them. A document of formats 1 to 3 is read once more: a `spawn` action becomes an object with a `place` (objects
 // "o1", "o2", ... in the order met), and it is written as format 4 from then on.
-constexpr unsigned Format=4,FormatFirst=1;
+constexpr unsigned Format=5,FormatFirst=1,FormatPlain=4;   // 5 only for a job with forces, machines or powers: without them it is written as 4, so its rules keep their digest
 constexpr size_t BytesMax=65536;                       // a document, UTF-8
 constexpr size_t CheckpointsMax=200,AreasMax=64,StagesMax=32,ObjectivesMax=8,RestrictionsMax=16,TriggersMax=500,ActionsMax=8;
 constexpr size_t ObjectsMax=1000,PathsMax=16,GiveMax=4,CornersMin=3,CornersMax=32,NameMax=48,TextMax=280,MessageMax=120,IdMax=16,AuthorKeyMax=128;
@@ -148,17 +149,20 @@ inline bool canWait(WhenKind k){return k==WhenKind::Enter||k==WhenKind::Checkpoi
 // Cargo (cargokinds.h, `cargo`) likewise: it lies at its place once the run is under way, and only it counts for a delivery.
 // A vehicle (vehiclekinds.h, `vehicle`) stands there from then on too, facing `yaw`.
 // Weather (skykinds.h, `weather`) hangs over its place from then on, `spawn.spread` metres around.
-struct Object { std::string id,name,group;Action spawn;std::string structure,cargo,vehicle,weather;unsigned yaw=0;int lift=0,tilt=0;bool fixed() const {return !structure.empty()||!cargo.empty()||!vehicle.empty()||!weather.empty();} };
+// A force (forcekinds.h, `force`): a place that pulls, `spawn.spread` metres around, as strong as `strength` says; a wind and a pad point along `yaw`, a pad up by `tilt`.
+struct Machine { unsigned jets=0,wheels=forcekinds::WheelsOwn;bool wings=false,hover=false;bool plain() const {return !jets&&!wings&&!hover&&wheels==forcekinds::WheelsOwn;} };   // what a vehicle has besides its engine
+struct Object { std::string id,name,group;Action spawn;std::string structure,cargo,vehicle,weather,force;unsigned yaw=0,strength=0;int lift=0,tilt=0;Machine machine;bool fixed() const {return !structure.empty()||!cargo.empty()||!vehicle.empty()||!weather.empty()||!force.empty();} };
 // What stands by itself: a building or a piece of scenery this build knows, and about its size on the ground.
 inline bool standing(const std::string& asset){return buildkinds::find(asset)||scenerykinds::find(asset);}
 inline float standingRadius(const std::string& asset){if(const auto* b=buildkinds::find(asset))return b->radius;if(const auto* s=scenerykinds::find(asset))return s->radius();return 1;}
 struct Content { std::string catalogue,entry; };   // a story job's entry in the story catalogue
+struct Powers { unsigned leap=0,again=0;bool glide=false;bool none() const {return !leap&&!glide;} };   // what everyone can do in this job: how far a whole leap goes (0 none), how many more in the air, gliding
 struct HostileRules { bool shove=true,battery=false; };   // explicit pvp rules always keep friendly fire off
 struct Job {
-    unsigned format=Format;std::string id;unsigned version=1;std::optional<Author> author;std::optional<Fork> forkedFrom;
+    unsigned format=FormatPlain;std::string id;unsigned version=1;std::optional<Author> author;std::optional<Fork> forkedFrom;
     std::string name,text;bool story=false;Content contentRef;   // story: "kind": "story" with "content"
     std::vector<Mode> modes{Mode::Coop,Mode::Race};
-    std::optional<HostileRules> pvp;
+    std::optional<HostileRules> pvp;Powers powers;
     unsigned teamMin=1,teamMax=8;Start start;std::optional<Line> line;std::vector<Path> paths;std::vector<Checkpoint> checkpoints;std::vector<Area> areas;
     std::vector<Stage> stages;std::optional<Zone> finish;std::vector<Restriction> restrictions;std::vector<Trigger> triggers;
     std::vector<Object> objects;   // what the job places; a `place` action is held as one Spawn action per object, with its id and a copy of it
@@ -178,6 +182,8 @@ std::string canonical(const Job&);
 unsigned ownCargo(const Job&);   // how many pieces of cargo the job brings
 unsigned vehiclesOf(const Job&);
 unsigned weatherOf(const Job&);
+unsigned forcesOf(const Job&);
+bool wild(const Job&);           // it has forces, machines or powers
 const Objective* pointsOf(const Job&,unsigned stage=0);   // the stage's points objective, nullptr none
 void adopt(Job&);
 void expand(Job&);

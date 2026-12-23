@@ -2,22 +2,6 @@
 #include <algorithm>
 #include <cmath>
 namespace mod::field {
-namespace { constexpr double Rad=3.14159265358979323846/180; }
-const std::vector<Info>& kinds(){
-    static const std::vector<Info> v={
-        {Kind::Light,"light","Low gravity","Everyone in it weighs next to nothing. Jumps go high and falls are slow.",40,17,0,90,false},
-        {Kind::Heavy,"heavy","High gravity","Everyone in it weighs much more. Leaps are short here.",40,250,110,600,false},
-        {Kind::Well,"well","Gravity well","It drags everyone in it to its middle.",35,14,2,60,false},
-        {Kind::Burst,"burst","Repulsor","It pushes everyone away from its middle.",25,18,2,60,false},
-        {Kind::Lift,"lift","Updraft","Rising air: it carries everyone up.",12,12,2,40,false},
-        {Kind::Wind,"wind","Slipstream","A wind the way it points. Ride it for speed.",15,25,2,120,true},
-        {Kind::Pad,"pad","Launch pad","Step or drive on it, and it throws you the way it points.",4,120,10,1000,true}};
-    return v;}
-const Info* find(const std::string& n){for(auto& k:kinds())if(n==k.name)return &k;return nullptr;}
-const Info& info(Kind k){return kinds()[size_t(k)];}
-Vec3 heading(double yaw,double tilt){const double a=yaw*Rad,t=tilt*Rad;return {std::sin(a)*std::cos(t),std::cos(a)*std::cos(t),std::sin(t)};}
-double throwSpeed(double metres,double tilt,double weight){
-    const double s=std::max(.17,std::sin(2*std::clamp(tilt,5.,85.)*Rad));return std::sqrt(std::max(0.,metres)*G*std::max(.05,weight)/s);}
 bool inside(const Field& f,const Vec3& p){
     const double x=p[0]-f.at[0],y=p[1]-f.at[1],z=p[2]-f.at[2],d=std::hypot(x,y);
     if(f.kind==Kind::Well||f.kind==Kind::Burst)return std::hypot(d,z)<=f.radius;       // a ball

@@ -239,6 +239,8 @@ void expand(Job& j){
 }
 unsigned ownCargo(const Job& j){unsigned n=0;for(auto& o:j.objects)n+=!o.cargo.empty();return n;}
 unsigned weatherOf(const Job& j){unsigned n=0;for(auto& o:j.objects)n+=!o.weather.empty();return n;}
+unsigned forcesOf(const Job& j){unsigned n=0;for(auto& o:j.objects)n+=!o.force.empty();return n;}
+bool wild(const Job& j){if(!j.powers.none())return true;for(auto& o:j.objects)if(!o.force.empty()||!o.machine.plain())return true;return false;}
 const Objective* pointsOf(const Job& j,unsigned stage){if(stage<j.stages.size())for(auto& o:j.stages[stage].objectives)if(o.kind==ObjectiveKind::Points)return &o;return nullptr;}
 unsigned vehiclesOf(const Job& j){unsigned n=0;for(auto& o:j.objects)n+=!o.vehicle.empty();return n;}
 void adopt(Job& j){
@@ -265,11 +267,11 @@ std::optional<Job> parse(const std::string& s,std::string* why,bool draft){
         V v;
         try{v=json::Parser::parse(s,BytesMax);}catch(const Bad&){throw;}catch(const std::exception& e){bad(std::string("not JSON (")+e.what()+")");}
         only(v,"the job",{"format","id","version","author","forked_from","name","text","kind","content","modes","team","start","route","paths",
-                          "checkpoints","areas","objects","stages","finish","restrictions","triggers","pvp"});
+                          "checkpoints","areas","objects","stages","finish","restrictions","triggers","pvp","powers"});
         for(auto k:{"format","name","stages"})if(!v.has(k))bad(std::string("the job needs ")+k);
         Job j;
         j.format=whole(v.get("format"),"format",0,1000);
-        if(j.format<FormatFirst||j.format>Format)bad("format must be 1 to 4");
+        if(j.format<FormatFirst||j.format>Format)bad("format must be 1 to 5");
         j.format=Format;
         if(v.has("id")){const V& i=v.get("id");if(!i.isString()||(!jobId(i.string())&&!(draft&&i.string().empty())))bad("id must be 12 of a-z and 0-9, or local- and 8 hex digits");j.id=i.string();}
         j.version=whole(v,"version","the job",1,VersionMax,1);
@@ -302,6 +304,9 @@ std::optional<Job> parse(const std::string& s,std::string* why,bool draft){
                 if(!a.isString()||!seen.insert(a.string()).second)bad("pvp.actions: each action once");
                 if(a.string()=="shove")r.shove=true;else if(a.string()=="battery")r.battery=true;else bad("pvp.actions: unknown action");}
             j.pvp=r;}
+        if(v.has("powers")&&!v.get("powers").isNull()){const V& m=v.get("powers");only(m,"powers",{"leap","again","glide"});
+            j.powers.leap=whole(m,"leap","powers",0,forcekinds::LeapMax,0);if(j.powers.leap&&j.powers.leap<forcekinds::LeapMin)bad("powers.leap is 0 or 10 to 1000");
+            j.powers.again=whole(m,"again","powers",0,forcekinds::AgainMax,0);j.powers.glide=flag(m,"glide","powers",false);if(!j.powers.leap)j.powers.again=0;}
         if(v.has("modes")){
             const V& m=v.get("modes");if(!m.isArray()||m.items().empty()||m.items().size()>3)bad("modes must list coop, race or hostile");
             bool seen[4]={};for(auto& x:m.items()){int i=pick(x,"modes",ModeNames,1);if(seen[i])bad("modes: each once");seen[i]=true;}
@@ -359,8 +364,15 @@ std::optional<Job> parse(const std::string& s,std::string* why,bool draft){
                     o.structure=x.get("asset").string();if(!scenerykinds::find(o.structure))bad(w+": this build has no "+o.structure);
                     o.spawn.at=point(x.get("at"),w+".at");o.yaw=whole(x,"yaw",w,0,359,0);o.lift=signedWhole(x,"lift",w,scenerykinds::LiftMin,scenerykinds::LiftMax);o.tilt=signedWhole(x,"tilt",w,-scenerykinds::TiltMax,scenerykinds::TiltMax);}
                 else if(x.get("asset").isString()&&vehiclekinds::find(x.get("asset").string())){
-                    only(x,w,{"id","asset","at","yaw","name","group"});if(!x.has("at"))bad(w+" needs at");
-                    o.vehicle=x.get("asset").string();o.spawn.at=point(x.get("at"),w+".at");o.yaw=whole(x,"yaw",w,0,359,0);}
+                    only(x,w,{"id","asset","at","yaw","machine","name","group"});if(!x.has("at"))bad(w+" needs at");
+                    o.vehicle=x.get("asset").string();o.spawn.at=point(x.get("at"),w+".at");o.yaw=whole(x,"yaw",w,0,359,0);
+                    if(x.has("machine")){const V& m=x.get("machine");const std::string q=w+".machine";only(m,q,{"jets","wings","hover","wheels"});
+                        o.machine.jets=whole(m,"jets",q,0,forcekinds::JetsMax,0);o.machine.wings=flag(m,"wings",q,false);o.machine.hover=flag(m,"hover",q,false);o.machine.wheels=whole(m,"wheels",q,forcekinds::WheelsMin,forcekinds::WheelsMax,forcekinds::WheelsOwn);}}
+                else if(const auto* f=x.get("asset").isString()?forcekinds::find(x.get("asset").string()):nullptr){
+                    if(f->aimed)only(x,w,{"id","asset","at","radius","strength","yaw","tilt","name","group"});else only(x,w,{"id","asset","at","radius","strength","name","group"});
+                    if(!x.has("at"))bad(w+" needs at");
+                    o.force=f->name;o.spawn.at=point(x.get("at"),w+".at");o.spawn.spread=whole(x,"radius",w,forcekinds::RadiusMin,forcekinds::RadiusMax,f->radius);o.strength=whole(x,"strength",w,f->low,f->high,f->strength);
+                    if(f->aimed){o.yaw=whole(x,"yaw",w,0,359,0);if(f->id==forcekinds::Id::Pad)o.tilt=int(whole(x,"tilt",w,0,forcekinds::TiltMax,forcekinds::TiltDefault));else if(x.has("tilt"))bad(w+": only a launch pad has a tilt");}}
                 else if(x.get("asset").isString()&&skykinds::find(x.get("asset").string())){
                     only(x,w,{"id","asset","at","radius","name","group"});if(!x.has("at"))bad(w+" needs at");
                     o.weather=x.get("asset").string();o.spawn.at=point(x.get("at"),w+".at");o.spawn.spread=whole(x,"radius",w,skykinds::RadiusMin,skykinds::RadiusMax,skykinds::RadiusDefault);}
@@ -424,6 +436,7 @@ std::optional<Job> parse(const std::string& s,std::string* why,bool draft){
                         if(!o->cargo.empty())bad(w+": "+id+" is cargo: it lies there without a trigger");
                         if(!o->vehicle.empty())bad(w+": "+id+" is a vehicle: it stands there without a trigger");
                         if(!o->weather.empty())bad(w+": "+id+" is weather: it is there without a trigger");
+                        if(!o->force.empty())bad(w+": "+id+" is a force: it is there without a trigger");
                         Action a=o->spawn;a.where=where;a.object=id;t.actions.push_back(a);}}
                 if(t.pick){unsigned n=0;for(auto& a:t.actions)n+=a.kind==ActionKind::Spawn;if(n<2)bad(w+": pick needs two things it places");if(!t.once)bad(w+": pick is for once: true");}
                 j.triggers.push_back(t);}}
@@ -464,9 +477,11 @@ std::optional<Job> parse(const std::string& s,std::string* why,bool draft){
         adopt(j);if(j.objects.size()>ObjectsMax)bad("objects: at most 1000");
         if(!draft&&vehiclesOf(j)>vehiclekinds::Most)bad("objects: at most 8 vehicles");
         if(!draft&&weatherOf(j)>skykinds::Most)bad("objects: at most 6 of weather");
+        if(!draft&&forcesOf(j)>forcekinds::Most)bad("objects: at most 64 forces");
         if(j.story){unsigned n=0,first=0;
             for(size_t i=0;i<j.stages.size();++i)for(auto& o:j.stages[i].objectives)if(o.kind==ObjectiveKind::Story){++n;if(i==0)++first;}
             if(n!=1||first!=1)bad("a story job has one story objective, in its first stage");}
+        j.format=wild(j)?Format:FormatPlain;
         if(j.id.empty()&&!draft)j.id=localId(j);
         return j;
     }catch(const Bad& e){if(why)*why=e.what();return std::nullopt;}
@@ -533,7 +548,7 @@ std::string actionJson(const Action& a){
 // The whole form; `rules`: without name, text, author, forked_from, version; `id`: with the id.
 std::string write(const Job& given,bool rules,bool id){
     Job j=given;adopt(j);
-    std::string o="{\"format\":"+u(j.format);
+    std::string o="{\"format\":"+u(wild(j)?Format:std::min(j.format,FormatPlain));
     if(id)o+=",\"id\":"+quote(j.id);
     if(!rules){o+=",\"version\":"+u(j.version)+",\"author\":"+(j.author?authorJson(*j.author):"null");
         o+=",\"forked_from\":"+(j.forkedFrom?"{\"id\":"+quote(j.forkedFrom->id)+",\"version\":"+u(j.forkedFrom->version)+",\"author\":"+authorJson(j.forkedFrom->author)+"}":std::string("null"));
@@ -560,6 +575,13 @@ std::string write(const Job& given,bool rules,bool id){
     o+="],\"objects\":[";
     for(size_t i=0;i<j.objects.size();++i){auto& x=j.objects[i];auto& a=x.spawn;
         if(!x.structure.empty()||!x.vehicle.empty()){o+=std::string(i?",":"")+"{\"id\":"+quote(x.id)+",\"asset\":"+quote(x.structure.empty()?x.vehicle:x.structure)+",\"at\":"+pt(a.at)+",\"yaw\":"+u(x.yaw)+(x.lift?",\"lift\":"+std::to_string(x.lift):std::string())+(x.tilt?",\"tilt\":"+std::to_string(x.tilt):std::string());
+            if(!x.machine.plain()){const auto& m=x.machine;std::string q;auto put=[&](const std::string& t){q+=(q.empty()?"":",")+t;};
+                if(m.jets){put("\"jets\":"+u(m.jets));}if(m.wings){put("\"wings\":true");}if(m.hover){put("\"hover\":true");}if(m.wheels!=forcekinds::WheelsOwn)put("\"wheels\":"+u(m.wheels));
+                o+=",\"machine\":{"+q+"}";}
+            if(!rules)o+=(x.name.empty()?std::string():",\"name\":"+quote(x.name))+(x.group.empty()?std::string():",\"group\":"+quote(x.group));
+            o+="}";continue;}
+        if(!x.force.empty()){const auto* f=forcekinds::find(x.force);o+=std::string(i?",":"")+"{\"id\":"+quote(x.id)+",\"asset\":"+quote(x.force)+",\"at\":"+pt(a.at)+",\"radius\":"+u(a.spread)+",\"strength\":"+u(x.strength);
+            if(f&&f->aimed)o+=",\"yaw\":"+u(x.yaw)+(f->id==forcekinds::Id::Pad?",\"tilt\":"+std::to_string(x.tilt):std::string());
             if(!rules)o+=(x.name.empty()?std::string():",\"name\":"+quote(x.name))+(x.group.empty()?std::string():",\"group\":"+quote(x.group));
             o+="}";continue;}
         if(!x.weather.empty()){o+=std::string(i?",":"")+"{\"id\":"+quote(x.id)+",\"asset\":"+quote(x.weather)+",\"at\":"+pt(a.at)+",\"radius\":"+u(a.spread);
@@ -599,6 +621,7 @@ std::string write(const Job& given,bool rules,bool id){
     o+="],\"pvp\":";
     if(!j.pvp)o+="null";
     else{o+="{\"actions\":[";if(j.pvp->shove)o+="\"shove\"";if(j.pvp->battery)o+=std::string(j.pvp->shove?",":"")+"\"battery\"";o+="],\"friendly_fire\":false}";}
+    if(!j.powers.none())o+=std::string(",\"powers\":{\"leap\":")+u(j.powers.leap)+",\"again\":"+u(j.powers.again)+",\"glide\":"+b(j.powers.glide)+"}";
     o+="}";
     return o;
 }

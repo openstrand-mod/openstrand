@@ -1,5 +1,6 @@
 #include "arena.h"
 #include "cards.h"
+#include "forceart.h"
 #include "icons.h"
 #include <cmath>
 #include <set>
@@ -32,6 +33,13 @@ bool Painter::paint(const Facts& f,overlay::Scene& s){
         if(a.circle)ring("zone"+std::to_string(i),p,r,c,inside?1.2f:5.f,z.who==Who::Fought||z.who==Who::Mine);
         else{overlay::Line l;l.color=c;l.width=3;l.closed=true;for(auto& q:a.corners)l.points.push_back({a.at.x+q[0],a.at.z+q[1],a.at.y+0.1});s.lines.push_back(std::move(l));}
         if(!inside)label(p,3.5,name+(f.ready?"":z.who==Who::Fought?": contested":z.who==Who::Mine?": yours":z.who==Who::Rival?z.teams?std::string(": ")+jobs::SideNames[z.side%jobs::SidesMax]:": taken":": free"),metres(p,r),c,icons::Flag,1);}
+    // The places that pull: each with what it does, its name while he is outside of it.
+    for(auto& o:f.job->objects){if(o.force.empty())continue;
+        const auto l=forceart::look(o);if(away(l.at)-l.radius>FarMetres)continue;
+        const auto* k=forcekinds::find(o.force);constexpr uint32_t Force=0xffffa4cb;const bool in=away(l.at)<l.radius;
+        ring(o.id,l.at,l.radius,Force,in?.6f:1.6f,l.kind==forcekinds::Id::Pad);
+        if(away(l.at)<260)forceart::draw(s,l,(Force&0xffffff)|0xC0000000,2.5f,rims_.ground());
+        if(!in)label(l.at,2,o.name.empty()?std::string(k->title):o.name,metres(l.at,l.radius),Force,l.kind==forcekinds::Id::Pad?icons::Launch:icons::Vortex,0);}
     if(f.next&&!f.ready){const auto p=at(f.next->second);const double r=std::max(2u,f.nextRadius);
         bool isZone=false;for(auto& a:f.job->areas)isZone|=a.capture&&route::ground(a.at,f.next->second)<1;
         if(!isZone&&away(p)-r<=FarMetres){ring("next",p,r,Next,away(p)<r?1.f:3.f,true);

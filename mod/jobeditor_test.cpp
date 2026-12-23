@@ -678,6 +678,14 @@ int main(){
      // A match made from the air: zones to hold, weather, the hour, the rules. Points come back out of the document as they went in.
      {jobeditor::Editor d;d.apply("new",at(0,0),1);auto go=[&](const std::string& l){return d.apply(l,at(0,0)).ok;};
       assert(go("put capture 50 10 0")&&d.valid()&&d.draft().areas[0].capture&&jobs::pointsOf(d.draft())->cases==100&&d.draft().modes.front()==jobs::Mode::Race);
+      // Forces, a machine, and what everyone can do.
+      {jobeditor::Editor w;auto say=[&](const std::string& s){return w.apply(s,at(0,0)).ok;};
+       assert(say("new")&&say("put launch_pad 10 5 0")&&w.draft().objects.size()==1&&w.draft().objects[0].force=="launch_pad"&&w.draft().objects[0].strength==120&&w.draft().objects[0].tilt==45&&w.draft().objects[0].spawn.spread==4);
+       assert(say("set strength 5000")&&w.draft().objects[0].strength==1000&&say("set tilt 99")&&w.draft().objects[0].tilt==85&&say("set yaw 90")&&w.draft().objects[0].yaw==90&&say("set size 9")&&w.draft().objects[0].spawn.spread==9);
+       assert(say("undo")&&w.draft().objects[0].spawn.spread==4&&say("dup 40 5 0")&&w.draft().objects.size()==2&&w.draft().objects[1].strength==1000&&w.draft().objects[1].yaw==90);
+       assert(say("put truck 0 5 30")&&say("set jets 40")&&say("set wings 1")&&say("set wheels 35")&&w.draft().objects[2].machine.jets==40&&w.draft().objects[2].machine.wings&&w.draft().objects[2].machine.wheels==35&&!w.draft().objects[2].machine.hover);
+       assert(say("set wheels 10")&&say("set wings 0")&&say("set jets 0")&&w.draft().objects[2].machine.plain());
+       assert(say("set leap 200")&&say("set again 2")&&say("set glide 1")&&w.draft().powers.leap==200&&w.draft().powers.again==2&&w.draft().powers.glide&&say("set leap 0")&&!w.draft().powers.again&&!say("set leap 5")&&!say("set again 1"));}
       assert(go("put points")&&jobs::pointsOf(d.draft())->cases==250&&go("put timefall 50 10 0")&&go("size 200")&&d.draft().objects[0].spawn.spread==200&&go("put hostile")&&d.draft().modes.front()==jobs::Mode::Hostile&&d.valid());
       std::string why;jobeditor::Editor y;assert(y.load(d.document(),&why)&&y.things()==d.things()&&jobs::pointsOf(y.draft())->cases==250);
       for(const char* m:{"race","hostile","convoy"}){jobeditor::Editor r,s;assert(r.load(d.document(),&why)&&r.apply(std::string("set mode ")+m,at(0,0)).ok&&s.load(r.document(),&why)&&s.draft().modes==r.draft().modes);}   // opened again as what it was made

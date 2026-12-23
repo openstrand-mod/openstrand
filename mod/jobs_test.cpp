@@ -44,6 +44,22 @@ static Job must(const std::string& s){std::string why;auto j=parse(s,&why);if(!j
 static std::string refusal(const std::string& s){std::string why;auto j=parse(s,&why);return j?std::string():why;}
 static std::string replaceOnce(std::string s,const std::string& a,const std::string& b){auto i=s.find(a);if(i==std::string::npos){std::fprintf(stderr,"no %s\n",a.c_str());++failures;return s;}return s.replace(i,a.size(),b);}
 
+// Forces, machines and powers (format 5): written shortest, read back the same, refused where they make no sense; without them a job keeps its format and its digest.
+static void wildThings(){
+    const std::string plain=R"({"format":4,"name":"W","start":{"at":[0,0,0]},"checkpoints":[{"id":"c1","at":[50,0,0]}],"objects":[OBJ],"stages":[{"id":"s1","objectives":[{"reach":["c1"]}]}]POW})";
+    auto with=[&](const std::string& o,const std::string& p){return replaceOnce(replaceOnce(plain,"OBJ",o),"POW",p);};
+    const Job none=must(with("",""));CHECK(!wild(none)&&canonical(none).find("{\"format\":4,")==0&&canonical(none).find("powers")==std::string::npos);
+    CHECK(canonical(must(replaceOnce(with("",""),"\"format\":4","\"format\":5")))==canonical(none));   // nothing wild in it: the same job, the same digest
+    const Job j=must(with(R"({"id":"o1","asset":"launch_pad","at":[1,2,3],"yaw":90,"tilt":60,"strength":300},{"id":"o2","asset":"well","at":[9,0,9],"radius":50},{"id":"o3","asset":"truck","at":[5,0,5],"machine":{"jets":40,"wings":true,"wheels":35}},{"id":"o4","asset":"truck","at":[8,0,8],"machine":{}})",R"(,"powers":{"leap":120,"again":2,"glide":true})"));
+    CHECK(wild(j)&&forcesOf(j)==2&&vehiclesOf(j)==2&&j.objects[0].force=="launch_pad"&&j.objects[0].tilt==60&&j.objects[0].yaw==90&&j.objects[0].spawn.spread==4&&j.objects[1].strength==14&&j.objects[1].spawn.spread==50&&j.objects[2].machine.jets==40&&j.objects[2].machine.wings&&!j.objects[2].machine.hover&&j.objects[2].machine.wheels==35&&j.objects[3].machine.plain());
+    CHECK(j.powers.leap==120&&j.powers.again==2&&j.powers.glide&&tier(j)==Tier::Message);
+    const std::string c=canonical(j);CHECK(canonical(must(c))==c&&c.find("{\"format\":5,")==0&&c.find(R"("asset":"launch_pad","at":[1,2,3],"radius":4,"strength":300,"yaw":90,"tilt":60})")!=std::string::npos&&c.find(R"("asset":"well","at":[9,0,9],"radius":50,"strength":14})")!=std::string::npos
+        &&c.find(R"("machine":{"jets":40,"wings":true,"wheels":35})")!=std::string::npos&&c.find(R"("powers":{"leap":120,"again":2,"glide":true})")!=std::string::npos&&c.find("\"machine\":{}")==std::string::npos);
+    CHECK(digestHex(j)!=digestHex(must(replaceOnce(c,"\"jets\":40","\"jets\":41"))));std::string why;CHECK(decodePaste(encodePaste(j),&why)&&canonical(*decodePaste(encodePaste(j)))==c);
+    for(auto& bad:{std::make_pair(R"({"id":"o1","asset":"well","at":[0,0,0],"yaw":3})",""),std::make_pair(R"({"id":"o1","asset":"slipstream","at":[0,0,0],"tilt":3})",""),std::make_pair(R"({"id":"o1","asset":"launch_pad","at":[0,0,0],"tilt":90})",""),std::make_pair(R"({"id":"o1","asset":"well","at":[0,0,0],"strength":99})",""),
+        std::make_pair(R"({"id":"o1","asset":"truck","at":[0,0,0],"machine":{"wheels":200}})",""),std::make_pair(R"({"id":"o1","asset":"truck","at":[0,0,0],"machine":{"rocket":1}})",""),std::make_pair("",R"(,"powers":{"leap":5})"),std::make_pair("",R"(,"powers":{"fly":true})")})CHECK(!refusal(with(bad.first,bad.second)).empty());
+    CHECK(must(with("",R"(,"powers":{"leap":0,"again":3})")).powers.none());
+}
 static void format(){
     Job j=must(example());
     CHECK(j.name=="Mountain express"&&j.version==4&&j.checkpoints.size()==2&&j.areas.size()==2&&j.stages.size()==2&&j.triggers.size()==2&&j.line&&j.line->decoded.size()==4);
@@ -81,7 +97,7 @@ static void format(){
     CHECK(refusal(replaceOnce(example(),"{\"message\":\"Something is coming.\"}","{\"boss_trap\":{\"boss\":\"titan\",\"at\":[150,10,0]}}")).empty());   // a boss trap is a format 1 kind
     {Job k=must(replaceOnce(replaceOnce(example(),"{\"message\":\"Something is coming.\"}","{\"boss_trap\":{\"boss\":\"titan\",\"at\":[150,10,0]}}"),"{\"follow\":true}","{\"defeat\":\"t1\"}"));CHECK(tier(k)==Tier::Boss);}
     CHECK(!refusal(replaceOnce(example(),"{\"follow\":true}","{\"defeat\":\"t2\"}")).empty());   // t2 has no boss trap
-    CHECK(!refusal(replaceOnce(example(),"\"format\":1","\"format\":5")).empty()&&!refusal(replaceOnce(example(),"\"format\":1","\"format\":0")).empty());
+    CHECK(!refusal(replaceOnce(example(),"\"format\":1","\"format\":6")).empty()&&!refusal(replaceOnce(example(),"\"format\":1","\"format\":0")).empty());
     for(const char* f:{"1","2","3","4"}){Job k=must(replaceOnce(example(),"\"format\":1",std::string("\"format\":")+f));CHECK(k.format==4&&canonical(k)==canonical(j)&&canonical(k).rfind("{\"format\":4,",0)==0);}   // read in any format, kept in one
     CHECK(!refusal("").empty()&&!refusal("[]").empty()&&!refusal("{\"format\":1}").empty());
     CHECK(!refusal(std::string(BytesMax+1,' ')).empty());
@@ -1630,6 +1646,7 @@ void teamMatch(){
     CHECK(r[2].sidePlace()==std::make_pair(1u,2u)&&r[3].sidePlace()==std::make_pair(2u,2u));
 }
 int main(){
+    wildThings();
     teamMatch();
     pointsMatch();
     ownCargoRuns();

@@ -11,7 +11,7 @@
 namespace world {
 inline const char* jobEditorCore(){return R"JS('use strict';
 const JobEditorCore=(()=>{
-const L=Object.freeze({Format:4,ObjectsMax:1000,BytesMax:65536,CheckpointsMax:200,AreasMax:64,StagesMax:32,ObjectivesMax:8,RestrictionsMax:16,TriggersMax:500,SongMax:999,NearMin:20,NearMax:400,ActionsMax:8,
+const L=Object.freeze({Format:5,FormatPlain:4,ObjectsMax:1000,BytesMax:65536,CheckpointsMax:200,AreasMax:64,StagesMax:32,ObjectivesMax:8,RestrictionsMax:16,TriggersMax:500,SongMax:999,NearMin:20,NearMax:400,ActionsMax:8,
  PathsMax:16,GiveMax:4,CornersMin:3,CornersMax:32,NameMax:48,TextMax:280,MessageMax:120,IdMax:16,AuthorKeyMax:128,AuthorNameMax:24,VersionMax:1000000,
  TeamMax:32,ZoneMin:2,ZoneMax:50,CircleMax:500,CasesMax:40,SecondsMax:43200,PenaltyMax:3600,EveryMin:10,RainMin:10,RainMax:600,MarkerMin:5,MarkerMax:600,
  MulesEastMax:50,MuleTrapMax:8,ReplayFirst:287,ReplayLast:298,SpreadMax:500,CountMax:8192,Quantum:0.25,WorldMax:200000,
@@ -23,6 +23,8 @@ const BUILDS=['shelter','generator','postbox','watchtower','zipline','ladder','b
 const CARGO=['resins_small','resins','metals','ceramics','chemicals','special_alloys','chiral_crystals'];   // mod/cargokinds.h
 const VEHICLES=['trike','truck'];   // mod/vehiclekinds.h
 const WEATHER=['timefall','storm','clear_sky'];   // mod/skykinds.h
+// mod/forcekinds.h: radius, strength, its least and most, whether it has a direction and a tilt.
+const FORCES={low_gravity:[40,17,0,90,0,0],high_gravity:[40,250,110,600,0,0],well:[35,14,2,60,0,0],repulsor:[25,18,2,60,0,0],updraft:[12,12,2,40,0,0],slipstream:[15,25,2,120,1,0],launch_pad:[4,120,10,1000,1,1]};
 const PHASE2_RULES=['vehicle','cargo_damage','max_weight','min_weight','no_structures','equipment','night','timefall'];
 const PHASE2_ACTIONS=['spawn_mules','bt_area','spawn_boss','spawn_vehicle','weather','time'];
 // spawnkinds.h: [name, ceiling alive at once, behaviours (1 hold, 2 roam, 4 toward), default spread, boss]
@@ -138,11 +140,11 @@ function action(v,w){
  else bad(w+': unknown action "'+kind+'"');
  return a;}
 function parseValue(v){
- only(v,'the job',['format','id','version','author','forked_from','name','text','kind','content','modes','team','start','route','paths','checkpoints','areas','objects','stages','finish','restrictions','triggers','pvp']);
+ only(v,'the job',['format','id','version','author','forked_from','name','text','kind','content','modes','team','start','route','paths','checkpoints','areas','objects','stages','finish','restrictions','triggers','pvp','powers']);
  for(const k of ['format','name','stages'])if(!has(v,k))bad('the job needs '+k);
- const j={format:whole(v.format,'format',0,1000),id:'',version:1,author:null,forkedFrom:null,name:'',text:'',modes:['coop','race'],pvp:null,teamMin:1,teamMax:8,
+ const j={format:whole(v.format,'format',0,1000),id:'',version:1,author:null,forkedFrom:null,name:'',text:'',modes:['coop','race'],pvp:null,powers:{leap:0,again:0,glide:false},teamMin:1,teamMax:8,
   start:{at:[0,0,0],radius:10,cases:0,give:[],countdown:true},route:null,paths:[],checkpoints:[],areas:[],objects:[],stages:[],finish:null,restrictions:[],triggers:[]};
- if(j.format<1||j.format>L.Format)bad('format must be 1 to 4');
+ if(j.format<1||j.format>L.Format)bad('format must be 1 to 5');
  j.format=L.Format;
  if(has(v,'id')){if(typeof v.id!=='string'||!jobId(v.id))bad('id must be 12 of a-z and 0-9, or local- and 8 hex digits');j.id=v.id;}
  j.version=wholeKey(v,'version','the job',1,L.VersionMax,1);
@@ -162,6 +164,8 @@ function parseValue(v){
   for(const a of p.actions){if(typeof a!=='string'||seen.has(a))bad('pvp.actions: each action once');seen.add(a);
    if(a==='shove')r.shove=true;else if(a==='battery')r.battery=true;else bad('pvp.actions: unknown action');}
   j.pvp=r;}
+ if(has(v,'powers')&&v.powers!==null){const m=v.powers;only(m,'powers',['leap','again','glide']);const w={leap:wholeKey(m,'leap','powers',0,1000,0),again:0,glide:false};
+  if(w.leap&&w.leap<10)bad('powers.leap is 0 or 10 to 1000');w.again=wholeKey(m,'again','powers',0,5,0);w.glide=flag(m,'glide','powers',false);if(!w.leap)w.again=0;j.powers=w;}
  if(has(v,'modes')){const m=v.modes;if(!Array.isArray(m)||m.length===0||m.length>3)bad('modes must list coop, race or hostile');
   const seen=[false,false,false,false];for(const x of m){const i=pick(x,'modes',['',...MODES],1);if(seen[i])bad('modes: each once');seen[i]=true;}
   j.modes=MODES.filter((n,i)=>seen[i+1]);}
@@ -209,7 +213,11 @@ function parseValue(v){
     only(x,w,['id','asset','at','yaw','lift','tilt','name','group']);if(!has(x,'at'))bad(w+' needs at');if(!/^scenery:[a-z0-9_]{3,40}$/.test(x.asset))bad(w+': this build has no '+x.asset);
     o={id,name:'',group:'',structure:x.asset,at:point(x.at,w+'.at'),yaw:wholeKey(x,'yaw',w,0,359,0),lift:signedKey(x,'lift',w,-500,2000),tilt:signedKey(x,'tilt',w,-90,90)};}
    else   if(build){only(x,w,['id','asset','at','yaw','name','group']);if(!has(x,'at'))bad(w+' needs at');o={id,name:'',group:'',structure:x.asset,at:point(x.at,w+'.at'),yaw:wholeKey(x,'yaw',w,0,359,0)};}
-   else if(VEHICLES.includes(x.asset)){only(x,w,['id','asset','at','yaw','name','group']);if(!has(x,'at'))bad(w+' needs at');o={id,name:'',group:'',vehicle:x.asset,at:point(x.at,w+'.at'),yaw:wholeKey(x,'yaw',w,0,359,0)};}
+   else if(VEHICLES.includes(x.asset)){only(x,w,['id','asset','at','yaw','machine','name','group']);if(!has(x,'at'))bad(w+' needs at');o={id,name:'',group:'',vehicle:x.asset,at:point(x.at,w+'.at'),yaw:wholeKey(x,'yaw',w,0,359,0)};
+    if(has(x,'machine')){const m=x.machine,q=w+'.machine';only(m,q,['jets','wings','hover','wheels']);const k={jets:wholeKey(m,'jets',q,0,100,0),wings:flag(m,'wings',q,false),hover:flag(m,'hover',q,false),wheels:wholeKey(m,'wheels',q,5,80,10)};if(!plainMachine(k))o.machine=k;}}
+   else if(typeof x.asset==='string'&&Object.prototype.hasOwnProperty.call(FORCES,x.asset)){const f=FORCES[x.asset];only(x,w,f[4]?['id','asset','at','radius','strength','yaw','tilt','name','group']:['id','asset','at','radius','strength','name','group']);
+    if(!has(x,'at'))bad(w+' needs at');o={id,name:'',group:'',force:x.asset,at:point(x.at,w+'.at'),radius:wholeKey(x,'radius',w,2,500,f[0]),strength:wholeKey(x,'strength',w,f[2],f[3],f[1])};
+    if(f[4]){o.yaw=wholeKey(x,'yaw',w,0,359,0);if(f[5])o.tilt=wholeKey(x,'tilt',w,0,85,45);else if(has(x,'tilt'))bad(w+': only a launch pad has a tilt');}}
    else if(WEATHER.includes(x.asset)){only(x,w,['id','asset','at','radius','name','group']);if(!has(x,'at'))bad(w+' needs at');o={id,name:'',group:'',weather:x.asset,at:point(x.at,w+'.at'),radius:wholeKey(x,'radius',w,20,500,100)};}
    else if(CARGO.includes(x.asset)){only(x,w,['id','asset','at','name','group']);if(!has(x,'at'))bad(w+' needs at');o={id,name:'',group:'',cargo:x.asset,at:point(x.at,w+'.at')};}
    else{only(x,w,['id','asset','count','at','behaviour','spread','options','name','group']);o=Object.assign({id,name:'',group:''},spawnOf(x,w,'asset'));}
@@ -257,6 +265,7 @@ function parseValue(v){
      if(o.structure)bad(w+': '+id+' is a structure: it stands without a trigger');
      if(o.vehicle)bad(w+': '+id+' is a vehicle: it stands there without a trigger');
      if(o.weather)bad(w+': '+id+' is weather: it is there without a trigger');
+     if(o.force)bad(w+': '+id+' is a force: it is there without a trigger');
      if(o.cargo)bad(w+': '+id+' is cargo: it lies there without a trigger');
      t.actions.push(Object.assign({kind:'spawn',where,object:id},placement(o)));}}
    if(flag(x,'pick',w,false)){t.pick=true;if(t.actions.filter(a=>a.kind==='spawn').length<2)bad(w+': pick needs two things it places');if(!t.once)bad(w+': pick is for once: true');}
@@ -288,6 +297,8 @@ function parseValue(v){
  adopt(j);if(j.objects.length>L.ObjectsMax)bad('objects: at most 1000');
  if(j.objects.filter(o=>o.vehicle).length>8)bad('objects: at most 8 vehicles');
  if(j.objects.filter(o=>o.weather).length>6)bad('objects: at most 6 of weather');
+ if(j.objects.filter(o=>o.force).length>64)bad('objects: at most 64 forces');
+ j.format=isWild(j)?L.Format:L.FormatPlain;
  if(!j.id)j.id=localId(j);
  return j;}
 // The parser's verdict on a document: {job} or {why}.
@@ -342,7 +353,11 @@ function actionJson(a){
  case 'stage':p=q(a.stage);break;}
  return '{'+k+p+',"where":"'+a.where+'"}';}
 const authorJson=a=>'{"key":'+q(a.key)+',"name":'+q(a.name)+'}';
-const objectJson=(o,rules)=>o.weather?'{"id":'+q(o.id)+',"asset":'+q(o.weather)+',"at":'+pt(o.at)+',"radius":'+o.radius+(rules?'':(o.name?',"name":'+q(o.name):'')+(o.group?',"group":'+q(o.group):''))+'}':o.cargo?'{"id":'+q(o.id)+',"asset":'+q(o.cargo)+',"at":'+pt(o.at)+(rules?'':(o.name?',"name":'+q(o.name):'')+(o.group?',"group":'+q(o.group):''))+'}':o.structure||o.vehicle?'{"id":'+q(o.id)+',"asset":'+q(o.structure||o.vehicle)+',"at":'+pt(o.at)+',"yaw":'+o.yaw+(o.lift?',"lift":'+o.lift:'')+(o.tilt?',"tilt":'+o.tilt:'')+(rules?'':(o.name?',"name":'+q(o.name):'')+(o.group?',"group":'+q(o.group):''))+'}':'{"id":'+q(o.id)+',"asset":'+q(o.spawn)+',"count":'+o.count+',"at":'+pt(o.at)+',"behaviour":"'+o.behaviour+'","spread":'+o.spread
+const plainMachine=m=>!m||(!m.jets&&!m.wings&&!m.hover&&m.wheels===10);
+const isWild=j=>!!(j.powers&&(j.powers.leap||j.powers.glide))||j.objects.some(o=>o.force||!plainMachine(o.machine));   // mod/jobs.cpp wild: only such a job is of format 5
+const machineJson=m=>plainMachine(m)?'':',"machine":{'+[m.jets?'"jets":'+m.jets:'',m.wings?'"wings":true':'',m.hover?'"hover":true':'',m.wheels!==10?'"wheels":'+m.wheels:''].filter(Boolean).join(',')+'}';
+const namesJson=(o,rules)=>rules?'':(o.name?',"name":'+q(o.name):'')+(o.group?',"group":'+q(o.group):'');
+const objectJson=(o,rules)=>o.force?'{"id":'+q(o.id)+',"asset":'+q(o.force)+',"at":'+pt(o.at)+',"radius":'+o.radius+',"strength":'+o.strength+(FORCES[o.force][4]?',"yaw":'+o.yaw:'')+(FORCES[o.force][5]?',"tilt":'+o.tilt:'')+namesJson(o,rules)+'}':o.weather?'{"id":'+q(o.id)+',"asset":'+q(o.weather)+',"at":'+pt(o.at)+',"radius":'+o.radius+(rules?'':(o.name?',"name":'+q(o.name):'')+(o.group?',"group":'+q(o.group):''))+'}':o.cargo?'{"id":'+q(o.id)+',"asset":'+q(o.cargo)+',"at":'+pt(o.at)+(rules?'':(o.name?',"name":'+q(o.name):'')+(o.group?',"group":'+q(o.group):''))+'}':o.structure||o.vehicle?'{"id":'+q(o.id)+',"asset":'+q(o.structure||o.vehicle)+',"at":'+pt(o.at)+',"yaw":'+o.yaw+(o.lift?',"lift":'+o.lift:'')+(o.tilt?',"tilt":'+o.tilt:'')+machineJson(o.machine)+(rules?'':(o.name?',"name":'+q(o.name):'')+(o.group?',"group":'+q(o.group):''))+'}':'{"id":'+q(o.id)+',"asset":'+q(o.spawn)+',"count":'+o.count+',"at":'+pt(o.at)+',"behaviour":"'+o.behaviour+'","spread":'+o.spread
   +(o.options&&Object.keys(o.options).length?',"options":'+JSON.stringify(o.options):'')
   +(rules?'':(o.name?',"name":'+q(o.name):'')+(o.group?',"group":'+q(o.group):''))+'}';
 // Objects placed one after another, by the same games, are one action; an object placed again begins another.
@@ -352,7 +367,7 @@ function actionsJson(l){const out=[];
   out.push('{"place":['+ids.map(q).join(',')+'],"where":"'+a.where+'"}');}
  return out.join(',');}
 function write(given,rules,id){const j=clone(given);j.objects=j.objects||[];adopt(j);
- let o='{"format":'+j.format;
+ let o='{"format":'+(isWild(j)?L.Format:Math.min(j.format,L.FormatPlain));
  if(id)o+=',"id":'+q(j.id);
  if(!rules){o+=',"version":'+j.version+',"author":'+(j.author?authorJson(j.author):'null');
   o+=',"forked_from":'+(j.forkedFrom?'{"id":'+q(j.forkedFrom.id)+',"version":'+j.forkedFrom.version+',"author":'+authorJson(j.forkedFrom.author)+'}':'null');
@@ -374,6 +389,7 @@ function write(given,rules,id){const j=clone(given);j.objects=j.objects||[];adop
   +actionsJson(t.actions)+']}').join(',');
  o+='],"pvp":';
  if(!j.pvp)o+='null';else{o+='{"actions":[';if(j.pvp.shove)o+='"shove"';if(j.pvp.battery)o+=(j.pvp.shove?',':'')+'"battery"';o+='],"friendly_fire":false}';}
+ if(j.powers&&(j.powers.leap||j.powers.glide))o+=',"powers":{"leap":'+j.powers.leap+',"again":'+j.powers.again+',"glide":'+j.powers.glide+'}';
  return o+'}';}
 const canonical=j=>write(j,false,true);
 const rulesText=j=>write(j,true,true);
@@ -505,7 +521,7 @@ function policyProblem(j,p){
  if(writesSave(j)&&p.job_saves!=='on')return 'job writes saves; job_saves is off';
  if(usesFallback(j)&&p.job_fallback!=='on')return 'temporary private-room replay fallback is off (job_fallback)';
  return '';}
-function blank(){return {format:L.Format,id:'',version:1,author:null,forkedFrom:null,name:'New job',text:'',modes:['coop','race'],pvp:null,teamMin:1,teamMax:8,
+function blank(){return {format:L.FormatPlain,id:'',version:1,author:null,forkedFrom:null,name:'New job',text:'',modes:['coop','race'],pvp:null,teamMin:1,teamMax:8,
  start:{at:[0,0,0],radius:10,cases:0,give:[],countdown:true},route:null,paths:[],checkpoints:[],areas:[],objects:[],stages:[],finish:null,restrictions:[],triggers:[]};}
 const allIds=j=>[...j.paths,...j.checkpoints,...j.areas,...j.objects,...j.stages,...j.triggers].map(x=>x.id);
 function freshId(j,prefix){const used=new Set(allIds(j));for(let n=1;;++n)if(!used.has(prefix+n))return prefix+n;}

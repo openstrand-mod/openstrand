@@ -54,7 +54,7 @@ std::optional<jobs::Job> together(const std::string& base,const std::string& min
     try{auto j=jobs::parse(merge(base,mine,theirs),why,true);if(!j)return std::nullopt;
         // Together they placed more than a job may have: the last ones go.
         for(size_t i=j->objects.size();i-->0;){const auto& o=j->objects[i];
-            if((!o.vehicle.empty()&&jobs::vehiclesOf(*j)>vehiclekinds::Most)||(!o.weather.empty()&&jobs::weatherOf(*j)>skykinds::Most)||(!o.cargo.empty()&&jobs::ownCargo(*j)>jobs::CasesMax))j->objects.erase(j->objects.begin()+long(i));}
+            if((!o.vehicle.empty()&&jobs::vehiclesOf(*j)>vehiclekinds::Most)||(!o.weather.empty()&&jobs::weatherOf(*j)>skykinds::Most)||(!o.force.empty()&&jobs::forcesOf(*j)>forcekinds::Most)||(!o.cargo.empty()&&jobs::ownCargo(*j)>jobs::CasesMax))j->objects.erase(j->objects.begin()+long(i));}
         scenejob::bringAll(*j);return scenejob::compose(*j,scenejob::objects(*j));}
     catch(const std::exception& e){if(why)*why=e.what();return std::nullopt;}}
 }

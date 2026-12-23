@@ -7,6 +7,7 @@
 namespace mod::icons {
 enum : uint16_t { None=0,Crate,Truck,Trike,Titan,Whale,Octopus,Lion,Bt,Jellyfish,Mule,Soldier,Skull,Bridge,Ladder,Zipline,Tower,Generator,Postbox,Ramp,Rain,Storm,Capture,Tank,Plane,Gun,Mortar,Route,Delivery,Shelter,Hands,Crystal,Blank,
     Ruin,Column,Rubble,Bricks,Frame,Road,House,Depot,Bunker,Gate,Centre,Cross,Flask,Flame,Windmill,Anchor,Antenna,Bed,Floor,Arch,Stairs,Door,Crane,Silo,Pipe,Tent,Barrier,Sandbags,Trench,Fence,Container,Mast,Fire,Lamp,Sign,Car,Ship,Cart,Chair,Statue,Book,Boards,Cliff,Lava,Rock,Earth,Tree,Grass,Drop,Strands,Bone,Waves,
+    Lighter,Heavier,Vortex,Push,Lift,Wind,Launch,
     DrawnLast,
     Flag=0xE7C1,Pin=0xE819,People=0xE716,Person=0xE77B,Sun=0xE706,Bolt=0xE945,Pad=0xE7FC,Message=0xE8BD,Pencil=0xE70F,Undo=0xE7A7,Bin=0xE74D,Copy=0xE8C8,Turn=0xE7AD,Search=0xE721,Play=0xE768,Tick=0xE8FB,Warn=0xE7BA,Link=0xE71B,Save=0xE74E,
     Gear=0xE713,Clock=0xE916,Walk=0xE805,Target=0xF272,Star=0xE734,Grid=0xF0E2,Wand=0xF133,Layers=0xE81E,Shield=0xEA18,Heart=0xE95E,Speed=0xEC4A,Eye=0xE890,Note=0xE8D6,Trophy=0xE735,Exit=0xF3B1,Hammer=0xE90F,Sorts=0xE8CB };
@@ -95,7 +96,14 @@ inline const char* drawing(uint16_t i){
         "m16 4 q8 14 8 20 q8 28 16 28 q24 28 24 20 q24 14 16 4 z m12 20 q12 24 16 24",
         "m9 3 q4 12 10 18 q14 24 11 29 m16 3 q21 12 16 18 q13 23 17 29 m23 3 q27 12 22 17 q19 22 23 29",
         "m11 11 l21 21 m10 6 q6 4 5 8 q3 11 7 12 q10 13 11 11 q13 9 10 6 m22 26 q26 28 27 24 q29 21 25 20 q22 19 21 21 q19 23 22 26",
-        "m3 10 q6 6 10 10 q13 14 17 10 q21 6 25 10 q27 12 29 10 m3 17 q6 13 10 17 q13 21 17 17 q21 13 25 17 q27 19 29 17 m3 24 q6 20 10 24 q13 28 17 24 q21 20 25 24 q27 26 29 24"};
+        "m3 10 q6 6 10 10 q13 14 17 10 q21 6 25 10 q27 12 29 10 m3 17 q6 13 10 17 q13 21 17 17 q21 13 25 17 q27 19 29 17 m3 24 q6 20 10 24 q13 28 17 24 q21 20 25 24 q27 26 29 24",
+        "m9 14 l16 7 l23 14 m9 21 l16 14 l23 21 m9 28 l16 21 l23 28",
+        "m16 3 l16 22 m9 15 l16 22 l23 15 m9 9 l16 16 l23 9 m5 28 l27 28",
+        "o16 16 3 m16 2 l16 10 m13 7 l16 10 l19 7 m16 30 l16 22 m13 25 l16 22 l19 25 m2 16 l10 16 m7 13 l10 16 l7 19 m30 16 l22 16 m25 13 l22 16 l25 19",
+        "o16 16 3 m16 10 l16 2 m13 5 l16 2 l19 5 m16 22 l16 30 m13 27 l16 30 l19 27 m10 16 l2 16 m5 13 l2 16 l5 19 m22 16 l30 16 m27 13 l30 16 l27 19",
+        "m8 28 q5 22 8 18 q11 13 8 7 m16 28 q13 22 16 17 q19 12 16 4 m12 8 l16 4 l20 8 m24 28 q21 22 24 18 q27 13 24 7",
+        "m3 11 l20 11 q26 11 26 7 q25 3 21 5 m3 16 l28 16 m24 12 l28 16 l24 20 m3 21 l17 21 q22 21 22 25 q21 29 17 27",
+        "m3 28 l17 28 m5 28 l7 24 l13 24 l15 28 m10 22 q12 10 26 7 m19 4 l27 7 l22 13"};
     static_assert(sizeof k/sizeof k[0]==DrawnLast);return i<DrawnLast?k[i]:"";
 }
 }

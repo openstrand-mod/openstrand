@@ -819,7 +819,7 @@ bool flycamAllowed(Runtime& r){return r.inWorldNow()&&!(r.cache.local.flags&(ds:
         }
         if(jobVehiclePorter!=anchor.entity){jobVehiclePorter=anchor.entity;jobVehicles.clear();}   // another world
         const auto copies=debugVehicles->copies();mod::vehicle::Reader reader(*sampler);const auto riding=reader.read(mod::nowUs());
-        for(auto it=jobVehicles.begin();it!=jobVehicles.end();){auto& v=it->second;const auto c=copies.find(v.id);
+        for(auto it=jobVehicles.begin();it!=jobVehicles.end();){auto& v=it->second;const auto c=copies.find(v.id);v.entity=c==copies.end()?0:c->second.entity;
             if(c!=copies.end()&&c->second.entity&&!v.there){v.there=true;note(("JOBVEHICLE "+it->first+" stands there as "+v.id+"\n").c_str());}
             bool stays=false;if(job)for(auto& o:job->objects)stays|=o.id==it->first&&!o.vehicle.empty()&&v.run==stamp(o)&&std::find(held.begin(),held.end(),o.id)==held.end();
             if(stays){++it;continue;}

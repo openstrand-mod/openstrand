@@ -1,4 +1,5 @@
 #include "creator.h"
+#include "forceart.h"
 #include "formation.h"
 #include "assets.h"
 #include "buildkinds.h"
@@ -26,6 +27,9 @@ const Text Texts[]={
     {"watchtower","Climb it to look far and mark what you see.",Tower,""},{"zipline","Two within reach of each other carry you across.",Zipline,""},{"ladder","Up a cliff, or across a gap.",Ladder,""},
     {"bridge_30","Crosses up to 30 metres.",Bridge,""},{"bridge_45","Crosses up to 45 metres.",Bridge,""},{"chiral_bridge","A light bridge over a chasm.",Bridge,""},{"jump_ramp","Sends a trike flying.",Ramp,""},
     {"trike","Fast, light, and it jumps.",Trike,""},{"truck","Slow and strong: carries a lot of cargo.",Truck,""},
+    {"low_gravity","Everyone weighs next to nothing here. Jumps go high, falls are slow.",Lighter,""},{"high_gravity","Everyone weighs far more here. Leaps are short.",Heavier,""},
+    {"well","Drags everyone in to its middle and holds them there.",Vortex,""},{"repulsor","Pushes everyone away from its middle.",Push,""},{"updraft","Rising air that carries everyone up.",Lift,""},
+    {"slipstream","A wind the way it points. Ride it for speed.",Wind,""},{"launch_pad","Throws whoever steps or drives on it. The arc shows how far.",Launch,""},
     {"timefall","Rain that ages what it touches.",Rain,""},{"storm","The heaviest timefall there is.",Storm,""},{"clear_sky","Holds the rain back here.",Sun,""},
     {"resins_small","The lightest crate.",Crate,""},{"resins","Light to carry.",Crate,""},{"metals","Heavy to carry.",Crate,""},{"ceramics","Heavy to carry.",Crate,""},{"chemicals","Middling to carry.",Crate,""},{"special_alloys","The heaviest crate.",Crate,""},{"chiral_crystals","Light, and worth picking up.",Crystal,""},
     {"mule","Wants your cargo, and throws spears to get it.",Mule,""},{"demens","Like a MULE, but shoots to kill.",Mule,"Deadly"},{"mule_friendly","A MULE on your side.",Mule,""},{"soldier","A skeleton soldier from the trenches.",Soldier,""},
@@ -94,7 +98,7 @@ std::string facts(const Kind& k){
 const auto* x=spawnkinds::find(k.id);
     if(x){if(x->limit>1)v={"How many","Spread"};int ways=0;for(auto b:{spawnkinds::Behaviour::Roam,spawnkinds::Behaviour::Hold,spawnkinds::Behaviour::Toward})ways+=spawnkinds::allows(*x,b);ways+=scenejob::follows(k.id);if(ways>1)v.push_back("What it does");
         for(auto& q:Options)if(offered(q,k.id,{},spawnkinds::allows(*x,spawnkinds::Behaviour::Roam)?spawnkinds::Behaviour::Roam:spawnkinds::Behaviour::Hold))v.push_back(q.label);}
-    else if(k.shelf=="Structures"||k.shelf=="Vehicles")v={"Facing"};else if(sceneryShelf(k.shelf)){const auto* f=scenerykinds::family(k.id.substr(5));v={f?"Which of "+std::to_string(f->count):"Which one","Facing","Height","Tilt","In a row"};}else if(k.shelf=="Weather")v={"Size"};else if(k.id=="patrol")v={"At the end of it"};else if(k.id=="message")v={"The words","Size"};else if(k.shelf=="Songs")v={"Which song","Size"};else if(k.shelf=="The job"||k.shelf=="Compete")v={"Size"};
+    else if(k.shelf=="Vehicles")v={"Facing","Jets","Wings","Hovers","Wheels"};else if(k.shelf=="Structures")v={"Facing"};else if(const auto* fk=forcekinds::find(k.id)){v={"Size","Strength"};if(fk->aimed)v.push_back("Facing");if(fk->id==forcekinds::Id::Pad)v.push_back("Steepness");}else if(sceneryShelf(k.shelf)){const auto* f=scenerykinds::family(k.id.substr(5));v={f?"Which of "+std::to_string(f->count):"Which one","Facing","Height","Tilt","In a row"};}else if(k.shelf=="Weather")v={"Size"};else if(k.id=="patrol")v={"At the end of it"};else if(k.id=="message")v={"The words","Size"};else if(k.shelf=="Songs")v={"Which song","Size"};else if(k.shelf=="The job"||k.shelf=="Compete")v={"Size"};
     if(k.id!="patrol"&&k.id!="message"&&k.id!="start"&&k.id!="finish"&&k.id!="capture")v.push_back("Name");
     std::string s;for(auto& i:v)s+=(s.empty()?"":"|")+i;return s;}
 }
@@ -105,7 +109,7 @@ std::string songName(unsigned id){for(auto& s:known())if(s.id==id)return s.title
 const std::vector<overlay::Shelf>& shelves(){
     static size_t with=size_t(-1);static std::vector<overlay::Shelf> v;
     if(with==known().size()&&!stale)return v;
-    with=known().size();stale=false;v=[]{std::vector<overlay::Shelf> s{{"Begin with",Wand,Ice,0},{"The job",Flag,Ice,0},{"Compete",Capture,Amber,0},{"Scenes",Layers,Mint,0},{"Cargo",Crate,Gold,0},{"Vehicles",Truck,Mint,0},{"Structures",Shelter,Clay,0},{"Ruins",Ruin,SceneryTints[0],0},{"Buildings",House,SceneryTints[1],0},{"Camps",Tent,SceneryTints[2],0},{"Things",Car,SceneryTints[3],0},{"Nature",Cliff,SceneryTints[4],0},{"Weather",Rain,Sky,0},{"Songs",Note,Leaf,0},
+    with=known().size();stale=false;v=[]{std::vector<overlay::Shelf> s{{"Begin with",Wand,Ice,0},{"The job",Flag,Ice,0},{"Compete",Capture,Amber,0},{"Scenes",Layers,Mint,0},{"Cargo",Crate,Gold,0},{"Vehicles",Truck,Mint,0},{"Forces",Vortex,Violet,0},{"Structures",Shelter,Clay,0},{"Ruins",Ruin,SceneryTints[0],0},{"Buildings",House,SceneryTints[1],0},{"Camps",Tent,SceneryTints[2],0},{"Things",Car,SceneryTints[3],0},{"Nature",Cliff,SceneryTints[4],0},{"Weather",Rain,Sky,0},{"Songs",Note,Leaf,0},
         {"Enemies",Mule,Coral,0},{"BTs",Bt,Violet,0},{"War machines",Tank,Rose,0},{"Bosses",Titan,Blood,0}};
         for(auto& k:kinds())for(auto& x:s)x.count+=x.name==k.shelf;
         s.erase(std::remove_if(s.begin(),s.end(),[](auto& x){return !x.count;}),s.end());
@@ -148,6 +152,7 @@ std::vector<Kind>& table(){
         auto add=[&](const std::string& id,const std::string& name,const char* shelf,uint32_t tint){const auto* t=textOf(id);k.push_back({id,name,t?t->text:"",t?t->tag:"",t?t->icon:uint16_t(Blank),tint,shelf});};
         for(auto& c:cargokinds::Kinds)add(c.name,c.title,"Cargo",Crates[n++%7]);
         for(auto& c:vehiclekinds::Kinds)add(c.name,c.title,"Vehicles",Mint);
+        for(auto& c:forcekinds::Kinds)add(c.name,c.title,"Forces",Violet);
         for(auto& c:buildkinds::Kinds)if(std::string(c.name)!="ladder")add(c.name,c.title,"Structures",Clay);   // a ladder set down like this is not to be seen (live bld1)
         for(auto& f:scenerykinds::Families)for(size_t i=0;i<std::size(SceneryShelves);++i)if(std::string(f.shelf)==SceneryShelves[i])
             for(auto& l:Looks)if(std::string(l.family)==f.id)k.push_back({std::string("look:")+f.id,f.title,l.text,f.count>1?std::to_string(f.count):std::string(),l.icon,SceneryTints[i],f.shelf});
@@ -429,6 +434,10 @@ std::vector<Setting> settings(const jobeditor::Editor& e){
         r.number("Players","players",int(j.teamMax),1,32,"","How many can play it together.",1);
         r.toggle("Vehicles","vehicles",!rule(jobs::Rule::NoVehicles),"Off: on foot only.");r.toggle("Dying is allowed","deaths",!rule(jobs::Rule::NoDeath),"Off: who dies is out.");r.toggle("Fast travel","travel",!rule(jobs::Rule::NoFastTravel),"Off: no jumping there with Fragile.");
         if(e.managed()&&!p){int m=0;for(auto& o:j.stages[0].objectives)if(o.kind==jobs::ObjectiveKind::Survive)m=int(o.seconds/60);r.number("Stay alive for","survive",m,0,60," min","The job is done only after this long.",m>=10?5:1);if(!m)r.v.back().look.value="Off";}
+        // What everyone can do in it.
+        {const auto& w=j.powers;const int m=int(w.leap);r.number("Leaps","leap",m,0,int(forcekinds::LeapMax)," m","Hold the jump button, and you leap as far as this. Nobody is hurt by a fall.",m>=300?100:m>=100?20:m?10:80,m>0);if(!m)r.v.back().look.value="Off";else if(m==80)r.v.back().less="set leap 0";
+         if(m)r.number("Leaps in the air","again",int(w.again),0,int(forcekinds::AgainMax),"","How many more before you have to land.",1,w.again>0);
+         r.toggle("Gliding","glide",w.glide,"Hold the jump button on the way down.",w.glide);}
         if(!known().empty()||scenejob::songAt(j,"")){const unsigned now=scenejob::songAt(j,"");std::vector<std::pair<std::string,std::string>> v{{"0","None"}};for(auto& x:known())v.push_back({std::to_string(x.id),x.title});
             r.choice("Song at the start","song",std::to_string(now),v,now?songName(now)+". Everyone hears it as the job begins.":"One of the game's own songs, for everyone as the job begins.",now>0);}
         r.toggle("Unhurt while you try it","unhurt",e.dryUnhurt(),"Only when you try it from here. For the others, and for you once it is published, everything hurts.");
@@ -481,7 +490,23 @@ std::vector<Setting> settings(const jobeditor::Editor& e){
             if(e.inRow()==1)inRow();
             break;}
         facing("Which way it stands. The line on the ground shows its front.");break;
-    case K::Vehicle:facing("Which way it is parked.");break;
+    case K::Vehicle:{facing("Which way it is parked.");
+        auto has=[&](const char* n,int d){const auto i=o->options.find(n);return i==o->options.end()?d:std::atoi(i->second.c_str());};
+        const int jets=has("jets",0),wheels=has("wheels",int(forcekinds::WheelsOwn));
+        r.number("Jets","jets",jets,0,int(forcekinds::JetsMax),"","How hard they push while the booster is held. There is no top speed.",jets>=40?10:jets>=5?5:jets?1:int(forcekinds::JetsDefault),jets>0);r.v.back().look.value=jets?std::to_string(jets):"None";if(jets==int(forcekinds::JetsDefault))r.v.back().less="set jets 0";
+        r.toggle("Wings","wings",has("wings",0)>0,"They fold out at a press. Fast enough, it flies.",has("wings",0)>0);
+        r.toggle("Hovers","hover",has("hover",0)>0,"On a cushion of air: over rocks, rivers and snow.",has("hover",0)>0);
+        r.number("Wheels","wheels",wheels,int(forcekinds::WheelsMin),int(forcekinds::WheelsMax),"","How large they are. From twice their size on it climbs what stops every truck.",wheels>=30?10:wheels>=10?5:1,wheels!=int(forcekinds::WheelsOwn));{char b[24];std::snprintf(b,sizeof b,"x %.1f",wheels*.1);r.v.back().look.value=wheels==int(forcekinds::WheelsOwn)?"Its own":std::string(b);}
+        break;}
+    case K::Force:{const auto* f=forcekinds::find(o->asset);if(!f)break;
+        size("Size",int(forcekinds::RadiusMin),int(forcekinds::RadiusMax),"How far it reaches from its middle.");
+        const auto i=o->options.find("strength");const int now=i==o->options.end()?int(f->strength):std::atoi(i->second.c_str());using I=forcekinds::Id;
+        if(f->id==I::Light||f->id==I::Heavy)r.number("Weight","strength",now,int(f->low),int(f->high),"%","What everyone weighs here. 100% is as usual, 17% as on the moon.",now>=200?50:now>=30?10:1);
+        else if(f->id==I::Pad)r.number("Throws","strength",now,int(f->low),int(f->high)," m","How far, over flat ground. The arc shows it.",now>=200?50:now>=50?10:5);
+        else r.number("Strength","strength",now,int(f->low),int(f->high)," m/s","How fast it takes everyone along.",now>=20?5:1);
+        if(f->aimed)facing(f->id==I::Pad?"Which way it throws.":"Which way the wind blows.");
+        if(f->id==I::Pad)r.number("Steepness","tilt",o->tilt,0,int(forcekinds::TiltMax),"\xc2\xb0","Flat and far, or straight up. 45\xc2\xb0 goes the furthest.",5);
+        break;}
     case K::Cargo:break;
     case K::Patrol:{std::string mode="loop";for(auto& p:j.paths)if(o->id.rfind(p.id+".",0)==0)mode=jobs::pathModeName(p.mode);
         r.choice("At the end of it","route",mode,{{"loop","Round again"},{"pingpong","Back the same way"},{"once","Stays there"}},"What it does when it has walked the whole route.");break;}
@@ -561,14 +586,15 @@ overlay::Scene Painter::paint(const View& v){
         const bool one=on&&crowd&&!aimed&&o.id!=chosen.front();   // of many chosen: one ring around all of them says it
         const bool quiet=one||(!on&&!aimed&&by<0&&scenerykinds::is(o.asset));
         if(quiet);else if(o.corners.empty()){
-            const bool zone=o.kind==K::Area||o.kind==K::Weather;const double r=o.kind==K::Patrol?1.2:o.kind==K::Cargo?1.2:std::max(o.kind==K::Enemy?3.0:1.5,double(o.radius));
-            ring(o.id,p,r,edge,w,zone?(o.asset=="capture"?6.f:o.kind==K::Weather?0.f:3.f):o.kind==K::Checkpoint||o.kind==K::Start||o.kind==K::Finish?2.5f:0.f,on||aimed);}
+            const bool zone=o.kind==K::Area||o.kind==K::Weather||o.kind==K::Force;const double r=o.kind==K::Patrol?1.2:o.kind==K::Cargo?1.2:std::max(o.kind==K::Enemy?3.0:1.5,double(o.radius));
+            ring(o.id,p,r,edge,w,zone?(o.asset=="capture"?6.f:o.kind==K::Weather?0.f:o.kind==K::Force?1.6f:3.f):o.kind==K::Checkpoint||o.kind==K::Start||o.kind==K::Finish?2.5f:0.f,on||aimed);}
         else{overlay::Line l;l.color=edge;l.width=w;l.closed=true;for(auto& q:o.corners)l.points.push_back({o.at.x+q[0],o.at.z+q[1],o.at.y+0.1});s.lines.push_back(l);}
         if(!quiet&&(o.kind==K::Structure||o.kind==K::Vehicle)){const double a=o.yaw*3.14159265358979/180,m=std::max(3.f,o.radius);overlay::Line l;l.color=edge;l.width=w;l.arrow=true;l.points={{p[0]+m*.4*std::sin(a),p[1]+m*.4*std::cos(a),p[2]+.2},{p[0]+m*1.35*std::sin(a),p[1]+m*1.35*std::cos(a),p[2]+.2}};s.lines.push_back(l);}
+        if(o.kind==K::Force)if(const auto* f=forcekinds::find(o.asset)){const auto i=o.options.find("strength");forceart::draw(s,{f->id,p,double(o.radius),i==o.options.end()?double(f->strength):std::atof(i->second.c_str()),double(o.yaw),double(o.tilt)},edge,w,ground_);}
         // Each one's own place in the group (formation.h: where the game puts them).
         if(o.kind==K::Enemy&&o.count>1&&o.count<=MembersDrawn&&o.radius>0){const auto f=o.options.find("formation");
             size_t n=0;for(auto& q:formation::offsets(o.count,double(o.radius),f==o.options.end()?std::string():f->second,double(o.yaw)))ring(o.id+"/"+std::to_string(n++),{p[0]+q[0],p[1]+q[1],p[2]},.7,(edge&0xffffff)|0xC0000000,2.f,0.f,false);}
-        const double tall=o.kind==K::Area||o.kind==K::Weather?1.5:o.kind==K::Patrol||o.kind==K::Cargo?1.4:o.kind==K::Enemy?3:o.kind==K::Structure||o.kind==K::Vehicle?3.5:4.5;
+        const double tall=o.kind==K::Area||o.kind==K::Weather||o.kind==K::Force?1.5:o.kind==K::Patrol||o.kind==K::Cargo?1.4:o.kind==K::Enemy?3:o.kind==K::Structure||o.kind==K::Vehicle?3.5:4.5;
         const auto* piece=scenerykinds::find(o.asset);const double sign=piece?std::max(1.,o.lift*.1+piece->h*.05):tall;   // in the middle of it: where it is picked up
         if(o.kind==K::Checkpoint)++cp;
         overlay::Label l;l.at={p[0],p[1],p[2]+sign};l.color=edge;l.icon=icon;l.weight=quiet||(o.kind==K::Patrol&&!on&&!aimed)?0:on||aimed?2:1;

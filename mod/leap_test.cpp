@@ -46,7 +46,7 @@ int main(){
     {std::vector<field::Field> f{{field::Kind::Lift,{},12,12}};leap::Leaper l;(void)l.step(1./60,{},{},t,w,field::at(f,{},{}));CHECK(l.flying());const auto s=fly(l,{},{},t,w,f,4);CHECK(s.top>25);}
     {std::vector<field::Field> f{{field::Kind::Burst,{},25,18}};const auto p=field::at(f,{5,0,0},{});CHECK(p.grip>0&&p.flow[0]>10&&p.flow[2]>1);}
     {std::vector<field::Field> f{{field::Kind::Light,{},50,10},{field::Kind::Heavy,{},50,300}};CHECK(field::at(f,{},{}).weight==.1);f.erase(f.begin());CHECK(field::at(f,{},{}).weight==3);}
-    CHECK(field::kinds().size()==7&&field::find("pad")&&field::find("pad")->aimed&&!field::find("nothing"));for(auto& k:field::kinds())CHECK(&field::info(k.kind)==&k&&k.low<=k.strength&&k.strength<=k.high);
+    CHECK(forcekinds::find("launch_pad")&&forcekinds::find("launch_pad")->aimed&&!forcekinds::find("nothing"));for(auto& k:forcekinds::Kinds)CHECK(&forcekinds::of(k.id)==&k&&k.low<=k.strength&&k.strength<=k.high);
     // Slow frames give the same leap as quick ones, and nothing breaks on a frame that took no time.
     {double far[2];int i=0;for(double dt:{1./30,1./144}){leap::Leaper l;l.toss({0,0,.1},{0,20,20});far[i++]=fly(l,{},{},t,w,{},60,dt).metres;}
      CHECK(std::fabs(far[0]-far[1])<2);leap::Leaper l;(void)l.step(0,{},{},t,w);}

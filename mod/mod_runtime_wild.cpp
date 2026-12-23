@@ -6,6 +6,7 @@
 #include "runtime.h"
 #include "runtime_headers.h"
 #include "field.h"
+#include "forceart.h"
 #include "gamelayout.h"
 #include "leap.h"
 #include "machine.h"
@@ -32,6 +33,7 @@ struct Runtime::Wild {
     std::optional<float> world,worldWas;bool checked=false,good=false;
     // The lab: what is pressed for him, and for how long.
     mod::leap::In press;uint64_t pressUntil=0;mod::machine::Hands hands;uint64_t handsUntil=0;uint64_t traceUntil=0,tracedAt=0;double top=0;
+    std::string job;uint64_t drives=0;            // whose forces and powers these are (a run's digest and number, "" none); the job's vehicle whose machine is on
     uint64_t frameAt=0;std::string said;std::optional<std::array<double,2>> look;   // where the camera looks: degrees clockwise from +y, and up
 };
 bool Runtime::wildReady(){
@@ -137,8 +139,28 @@ void Runtime::wildDrive(double dt,uint64_t now){
     if(now<w.traceUntil&&now>=w.tracedAt+200){w.tracedAt=now;std::ostringstream t;t<<std::fixed<<std::setprecision(2)<<"WILD truck "<<b.at[0]<<" "<<b.at[1]<<" "<<b.at[2]<<" kmh "<<o.speed*3.6<<" v "<<b.v[0]<<" "<<b.v[1]<<" "<<b.v[2]<<" gap "<<(g.found?g.gap:-1)<<" wings "<<o.wings<<" flame "<<o.flame<<" carried "<<o.carried
             <<" nose "<<nose[0]<<" "<<nose[1]<<" "<<nose[2]<<" up "<<b.rows[8]<<" in "<<f[0]<<" "<<f[1]<<" "<<f[2]<<" "<<f[3]<<"\n";note(t.str().c_str());}
 }
+// What the job he plays gives him: its forces and powers while it runs, and the machine of the job's vehicle he sits in. All of it ends with the run.
+void Runtime::wildJob(){
+    using St=mod::jobs::State;const auto* run=jobGlue?jobGlue->runner():nullptr;const bool on=run&&run->state()==St::Running&&!flyEditing&&mod::jobs::wild(run->job());
+    const std::string key=on?run->digest()+"/"+std::to_string(jobGlue->serial()):std::string();
+    if(key.empty()&&(!wild||wild->job.empty()))return;
+    wildReady();auto& w=*wild;
+    if(w.job!=key){
+        if(!w.job.empty())wildStop("the job is over");
+        w.job=key;w.fields.clear();w.can=false;w.tune=mod::leap::Tune();w.parts=mod::machine::Tune();w.want=mod::truckworks::Want();w.drives=0;
+        if(on){const auto& j=run->job();w.fields=mod::forceart::fields(j);w.can=!j.powers.none();w.tune.metres=j.powers.leap;w.tune.again=j.powers.again;w.tune.glide=j.powers.glide;
+            note(("WILD the job has "+std::to_string(w.fields.size())+" forces, leaps of "+std::to_string(j.powers.leap)+" m, "+std::to_string(j.powers.again)+" in the air"+(j.powers.glide?", gliding":"")+"\n").c_str());}}
+    if(!on)return;
+    const uint64_t e=localVehicle.riding?localVehicle.entity:0;if(e==w.drives)return;
+    w.drives=e;w.parts=mod::machine::Tune();w.want=mod::truckworks::Want();
+    for(auto& v:jobVehicles)if(e&&v.second.entity==e)for(auto& o:run->job().objects)if(o.id==v.first&&!o.machine.plain()){const auto& m=o.machine;
+        w.parts.parts=(m.jets?mod::machine::Jets:0u)|(m.wings?mod::machine::Wings:0u)|(m.hover?mod::machine::Hover:0u);if(m.jets)w.parts.thrust=m.jets;
+        const double k=m.wheels*.1;w.want.wheels=k;w.want.torque=k>1?std::min(3.,1+(k-1)*.5):1;w.want.grip=k>1?std::min(2.5,1+(k-1)*.4):1;
+        note(("WILD he drives a machine: jets "+std::to_string(m.jets)+", wings "+std::to_string(m.wings)+", hover "+std::to_string(m.hover)+", wheels "+std::to_string(m.wheels)+"\n").c_str());}
+}
 // The lab: `puppet.wild`.
 void Runtime::tickWild(uint64_t now){
+    if(sampler)wildJob();
     if(wild&&wild->can&&!arenaCamera&&!flyEditing)placesLook();   // the way he looks is the way he leaps
     if(wildCommand.empty()||!sampler||!config.puppetProbe||!commandWaiting(wildCommand))return;
     std::istringstream in(takeCommand(wildCommand));std::vector<std::string> v;for(std::string s;in>>s;)v.push_back(s);
@@ -151,7 +173,7 @@ void Runtime::tickWild(uint64_t now){
     else if(verb=="leap"){w.can=what!="off";if(w.can)w.tune.metres=num(1,80);w.tune.again=unsigned(num(2,0));w.tune.glide=num(3,0)>0;o<<"leap "<<what;}
     else if(verb=="press"){w.press=mod::leap::In();w.press.jump=true;w.press.yaw=num(2,0);w.press.pitch=num(3,0);w.pressUntil=now+uint64_t(num(1,1000));o<<"press "<<what;}
     else if(verb=="toss"){const auto p=mod::puppet::readEntityPose(*sampler,anchorNow().entity);if(p.available){w.porter=anchorNow().entity;w.leaper.toss(p.position,{num(1,0),num(2,0),num(3,10)});mod::puppet::Transform t;t.position=p.position;t.rotation=facing(w.leaper.yaw());w.held=passengerApi.hold&&passengerApi.hold(w.porter,t);w.top=p.position[2];w.can=true;}o<<"toss held "<<w.held;}
-    else if(verb=="field"){if(what=="off")w.fields.clear();else if(const auto* k=mod::field::find(what)){mod::field::Field f;f.kind=k->kind;f.at={num(2,0),num(3,0),num(4,0)};f.radius=num(5,k->radius);f.strength=num(6,k->strength);f.yaw=num(7,0);f.tilt=num(8,45);w.fields.push_back(f);}o<<"fields "<<w.fields.size();}
+    else if(verb=="field"){if(what=="off")w.fields.clear();else if(const auto* k=mod::forcekinds::find(what)){mod::field::Field f;f.kind=k->id;f.at={num(2,0),num(3,0),num(4,0)};f.radius=num(5,k->radius);f.strength=num(6,k->strength);f.yaw=num(7,0);f.tilt=num(8,45);w.fields.push_back(f);}o<<"fields "<<w.fields.size();}
     else if(verb=="truck"){
         if(what=="wheels"){w.want.wheels=num(2,2);w.want.spring=num(3,1);w.want.torque=num(4,1);w.want.grip=num(5,1);}
         else if(what=="jets"||what=="wings"||what=="hover"){const unsigned bit=what=="jets"?mod::machine::Jets:what=="wings"?mod::machine::Wings:mod::machine::Hover;if(v.size()>2&&v[2]=="off")w.parts.parts&=~bit;else w.parts.parts|=bit;if(what=="jets"&&num(3,0)>0)w.parts.thrust=num(3,26);}

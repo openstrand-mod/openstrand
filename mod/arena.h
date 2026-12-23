@@ -15,6 +15,7 @@ class Rims {
 public:
     explicit Rims(Ground g={}):ground_(std::move(g)){}
     std::vector<overlay::Vec3> of(const std::string& id,const overlay::Vec3&,double r,unsigned& budget);
+    const Ground& ground() const {return ground_;}
     template<class Alive> void keep(const Alive& alive){for(auto i=rims_.begin();i!=rims_.end();)i=alive.count(i->first)?std::next(i):rims_.erase(i);}
 private:
     Ground ground_;struct Rim { double x=0,y=0,z=0,r=0;std::vector<overlay::Vec3> points; };std::map<std::string,Rim> rims_;

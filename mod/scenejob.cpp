@@ -81,7 +81,13 @@ std::vector<scene::Object> objects(const jobs::Job& j){
         if(a.capture)o.asset="capture";
         if(a.band){o.band=true;o.low=a.low-o.at.y;o.high=a.high-o.at.y;}}
     for(auto& e:j.objects){if(!e.structure.empty()){auto& b=add(Kind::Structure,e.id,e.spawn.at,0,e.name);b.asset=e.structure;b.group=e.group;b.yaw=float(e.yaw);b.lift=e.lift;b.tilt=e.tilt;b.radius=jobs::standingRadius(e.structure);continue;}
-        if(!e.vehicle.empty()){auto& b=add(Kind::Vehicle,e.id,e.spawn.at,0,e.name);b.asset=e.vehicle;b.group=e.group;b.yaw=float(e.yaw);b.radius=vehiclekinds::find(e.vehicle)->radius;continue;}
+        if(!e.vehicle.empty()){auto& b=add(Kind::Vehicle,e.id,e.spawn.at,0,e.name);b.asset=e.vehicle;b.group=e.group;b.yaw=float(e.yaw);b.radius=vehiclekinds::find(e.vehicle)->radius;
+            if(e.machine.jets){b.options["jets"]=std::to_string(e.machine.jets);}
+            if(e.machine.wings){b.options["wings"]="1";}
+            if(e.machine.hover){b.options["hover"]="1";}
+            if(e.machine.wheels!=forcekinds::WheelsOwn){b.options["wheels"]=std::to_string(e.machine.wheels);}
+            continue;}
+        if(!e.force.empty()){auto& b=add(Kind::Force,e.id,e.spawn.at,e.spawn.spread,e.name);b.asset=e.force;b.group=e.group;b.yaw=float(e.yaw);b.tilt=e.tilt;b.options["strength"]=std::to_string(e.strength);continue;}
         if(!e.weather.empty()){auto& b=add(Kind::Weather,e.id,e.spawn.at,e.spawn.spread,e.name);b.asset=e.weather;b.group=e.group;continue;}
         if(!e.cargo.empty()){auto& b=add(Kind::Cargo,e.id,e.spawn.at,1,e.name);b.asset=e.cargo;b.group=e.group;continue;}
         auto& o=add(Kind::Enemy,e.id,e.spawn.at,e.spawn.spread,e.name);
@@ -354,7 +360,14 @@ jobs::Job compose(const jobs::Job& given,const std::vector<scene::Object>& l,std
         case Kind::Structure:{if(!jobs::standing(o.asset))break;
             jobs::Object e;e.id=o.id;e.name=o.name;e.group=o.group;e.structure=o.asset;e.spawn.at=o.at;e.yaw=unsigned(std::lround(o.yaw))%360;if(scenerykinds::is(o.asset)){e.lift=o.lift;e.tilt=o.tilt;}j.objects.push_back(e);break;}
         case Kind::Vehicle:{if(!vehiclekinds::find(o.asset))break;
-            jobs::Object e;e.id=o.id;e.name=o.name;e.group=o.group;e.vehicle=o.asset;e.spawn.at=o.at;e.yaw=unsigned(std::lround(o.yaw))%360;j.objects.push_back(e);break;}
+            jobs::Object e;e.id=o.id;e.name=o.name;e.group=o.group;e.vehicle=o.asset;e.spawn.at=o.at;e.yaw=unsigned(std::lround(o.yaw))%360;
+            auto number=[&](const char* n,unsigned lo,unsigned hi,unsigned d){const auto i=o.options.find(n);return i==o.options.end()?d:unsigned(std::clamp(std::atoi(i->second.c_str()),int(lo),int(hi)));};
+            e.machine.jets=number("jets",0,forcekinds::JetsMax,0);e.machine.wings=number("wings",0,1,0);e.machine.hover=number("hover",0,1,0);e.machine.wheels=number("wheels",forcekinds::WheelsMin,forcekinds::WheelsMax,forcekinds::WheelsOwn);j.objects.push_back(e);break;}
+        case Kind::Force:{const auto* f=forcekinds::find(o.asset);if(!f)break;
+            jobs::Object e;e.id=o.id;e.name=o.name;e.group=o.group;e.force=o.asset;e.spawn.at=o.at;e.spawn.spread=whole(o.radius,forcekinds::RadiusMin,forcekinds::RadiusMax);
+            const auto s=o.options.find("strength");e.strength=s==o.options.end()?f->strength:unsigned(std::clamp(std::atoi(s->second.c_str()),int(f->low),int(f->high)));
+            if(f->aimed){e.yaw=unsigned(std::lround(o.yaw))%360;}
+            if(f->id==forcekinds::Id::Pad)e.tilt=std::clamp(o.tilt,0,int(forcekinds::TiltMax));j.objects.push_back(e);break;}
         case Kind::Weather:{if(!skykinds::find(o.asset))break;
             jobs::Object e;e.id=o.id;e.name=o.name;e.group=o.group;e.weather=o.asset;e.spawn.at=o.at;e.spawn.spread=whole(o.radius,skykinds::RadiusMin,skykinds::RadiusMax);j.objects.push_back(e);break;}
         case Kind::Cargo:{if(!cargokinds::find(o.asset))break;
