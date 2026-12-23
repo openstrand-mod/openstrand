@@ -39,6 +39,10 @@ struct Want {
     bool operator==(const Want& o) const {return wheels==o.wheels&&spring==o.spring&&grip==o.grip&&torque==o.torque&&unbound==o.unbound;}
     bool nothing() const {return *this==Want();}
 };
+// The wheels as they are drawn: a joint each (its number on the entity), whose record in both poses has a scale the game's own writer leaves
+// alone (0x2f9e750 stores the turn and the place). Written every frame while it is not 1; 1 once more gives them back.
+constexpr uint64_t Model=0xb8,PoseJoints=0x1a0,PoseBytes=0x70,JointBytes=0x30,JointScale=0x20,PoseSkeleton=0x190,SkeletonJoints=0x20;
+unsigned drawWheels(const Mem&,uint64_t entity,unsigned wheels,double scale);   // how many records it wrote
 class Works {
 public:
     // Every frame while he drives it. true: the vehicle has these numbers now. A body made anew gets them again.

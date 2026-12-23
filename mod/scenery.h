@@ -82,6 +82,7 @@ public:
     size_t standing() const;
     size_t waiting() const {return pieces_.size()-standing();}
     std::vector<uint64_t> entities() const;
+    uint64_t entity(const std::string& id) const {const auto i=pieces_.find(id);return i==pieces_.end()?0:i->second.entity;}   // 0: it does not stand yet
     std::string why(const std::string& id) const {auto i=failed_.find(id);return i==failed_.end()?std::string():i->second.why;}
 private:
     struct Piece { Want want;uint64_t file=0,token=0,entity=0,at=0; };

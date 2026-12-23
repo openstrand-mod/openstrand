@@ -38,6 +38,11 @@ int main(){
     f.b.erase(F+Physics);const auto was=f.writes;w.release(m,Fake::Base);CHECK(f.writes==was);
     // The trike has three wheels.
     f.truck(E,A+0x30000,3,.4f);CHECK(w.hold(m,E,Fake::Base,big)&&w.found()->wheels==3);
+    // The wheels as they are drawn: the scale of four joints in both poses, nothing beside it; joints the skeleton does not have are left alone.
+    {Fake g;g.truck(E,A);const uint64_t M=0x780000,J=0x790000,S=0x7a0000;auto q=g.mem();g.set(E+Model,M);for(int k=0;k<2;++k){g.set(M+PoseJoints+PoseBytes*uint64_t(k),J+0x1000*uint64_t(k));g.set(M+PoseSkeleton+PoseBytes*uint64_t(k),S);for(unsigned i=0;i<8*12;++i)g.set(J+0x1000*uint64_t(k)+i*4,1.f);}
+     g.set(S+SkeletonJoints,int32_t(8));for(unsigned i=0;i<4;++i)g.set(E+TruckWheelJoints+4*i,int32_t(i*2));
+     CHECK(drawWheels(q,E,4,3)==8&&g.get<float>(J+JointBytes*2+JointScale)==3&&g.get<float>(J+0x1000+JointBytes*6+JointScale+8)==3&&g.get<float>(J+JointBytes*2+JointScale+12)==1&&g.get<float>(J+JointBytes*3+JointScale)==1&&g.get<float>(J+JointBytes*2+0x10)==1);
+     const auto n=g.writes;CHECK(drawWheels(q,E,4,3)==8&&g.writes==n);CHECK(drawWheels(q,E,4,1)==8&&g.get<float>(J+JointBytes*2+JointScale)==1);g.set(E+TruckWheelJoints,int32_t(99));CHECK(drawWheels(q,E,4,2)==6);CHECK(drawWheels(q,F+0x100000,4,2)==0);}
     if(failures)return 1;
     std::puts("truckworks tests passed");return 0;
 }

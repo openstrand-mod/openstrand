@@ -73,6 +73,9 @@ std::vector<mod::overlay::Part> Runtime::solids(){
         else if(b.player&&joints.chest>=0&&size_t(joints.chest)<at.size()){pack=body;pack->position=at[size_t(joints.chest)];for(size_t i=0;i<3;++i)pack->position[i]-=.2*double(body.rotation[3+i]);}   // about where it hangs
         if(pack)for(auto& p:mod::silhouette::load(*pack,b.cases))parts.push_back(std::move(p));
         for(auto& p:parts)out.push_back(std::move(p));}
+    if(localVehicle.riding&&localVehicle.entity&&localVehicle.at+1500>mod::nowMs()){const auto p=mod::puppet::readEntityPose(*sampler,localVehicle.entity);   // what he drives: its bed and its cab, or the trike
+        if(p.available&&p.coherent){const auto v=mod::puppet::transform(p);auto put=[&](double ahead,double up,mod::silhouette::Vec3 half){auto t=v;t.position=mod::silhouette::world(v,{0,ahead,up});out.push_back(mod::silhouette::box(t,half,.05f));};
+            if(localVehicle.kind==2){put(-1.1,1.35,{1.35,2.55,1.1});put(2.35,1.45,{1.25,1.2,1.2});}else put(0,.65,{.45,1.15,.5});}}
     s.parts=unsigned(out.size());s.us=mod::nowUs()-began;
     return out;
 }

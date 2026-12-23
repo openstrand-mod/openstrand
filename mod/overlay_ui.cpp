@@ -106,6 +106,22 @@ struct World {
             for(int j=0;j<rows;++j)for(int i=0;i<n;++i){const int k=j*(n+1)+i;for(int o:{k,k+1,k+n+2,k,k+n+2,k+n+1})d->PrimWriteIdx(ImDrawIdx(first+o));}
             return;}
         d->PrimReserve(6,4);const auto n=ImDrawIdx(d->_VtxCurrentIdx);for(int i:{0,1,2,0,2,3})d->PrimWriteIdx(ImDrawIdx(n+i));for(int i=0;i<4;++i)d->PrimWriteVtx(q[i],uv,i<2?col:(col&0xffffff));}
+    // A soft tongue of light: bright along its middle, nothing at its edges and its tip, and never still.
+    void flame(const Flame& f) const {
+        const double flicker=.86+.09*std::sin(p.t*61+f.at[0]*7)+.05*std::sin(p.t*97+f.at[1]*5),length=double(f.length)*flicker;if(length<.05)return;
+        Vec3 tip=f.at,mouth=f.at;for(size_t i=0;i<3;++i)tip[i]+=f.back[i]*length;
+        const double za=depth(mouth),zb=depth(tip);if(za<Near||zb<Near)return;
+        const ImVec2 a=on(mouth),b=on(tip);const float dx=b.x-a.x,dy=b.y-a.y,l=std::hypot(dx,dy);const double focal=p.w/2/std::tan(double(c.fov)*3.14159265358979/360);const float wa=float(double(f.wide)*focal/za);if(wa<.4f)return;
+        // Seen from behind it is a round light, from the side a tongue.
+        const float nx=l>1e-3f?-dy/l:0,ny=l>1e-3f?dx/l:1;const auto uv=ImGui::GetFontTexUvWhitePixel();constexpr int N=12;
+        auto tongue=[&](float wide,float reach,ImU32 col,float much){
+            p.d->PrimReserve(N*12,(N+1)*3);const auto first=ImDrawIdx(p.d->_VtxCurrentIdx);
+            for(int i=0;i<=N;++i){const float t=float(i)/N,s=t*reach,z=float(za+(zb-za)*double(s)),w=wa*wide*float(za)/z*(1+.55f*t)*std::pow(1-t,.55f)+.5f,x=a.x+dx*s,y=a.y+dy*s,v=much*(1-t)*(1-t*.4f)*cover.clear(x,y,double(z));
+                p.d->PrimWriteVtx({x+nx*w,y+ny*w},uv,col&0xffffff);p.d->PrimWriteVtx({x,y},uv,fade(col,v));p.d->PrimWriteVtx({x-nx*w,y-ny*w},uv,col&0xffffff);}
+            for(int i=0;i<N;++i)for(int side:{0,1})for(int k:{0,1,4,0,4,3})p.d->PrimWriteIdx(ImDrawIdx(first+i*3+side+k));};
+        const float seen=cover.clear(a.x,a.y,za);
+        if(seen>.02f){p.d->AddCircleFilled(a,wa*2.6f,fade(f.color,.10f*seen),20);p.d->AddCircleFilled(a,wa*1.5f,fade(f.color,.22f*seen),20);}
+        tongue(2.1f,1,f.color,.45f);tongue(1.15f,.8f,0xffffd9a8,.8f);tongue(.6f,.5f,0xffffffff,.95f);}
     void ring(const Ring& r) const {
         std::vector<Vec3> flat;const auto* l=&r.rim;const size_t known=r.rim.size();size_t fine=1;
         if(!l->empty()){   // round between the places looked at, and the ground's height eased from one to the next
@@ -425,6 +441,7 @@ void draw(const Scene& s,const Camera& c,float w,float h,const Fonts& f,double s
     if(c.outline)for(auto& o:world.cover.outlines())for(size_t i=0;i<o.size();++i){const auto &a=o[i],&b=o[(i+1)%o.size()];p.d->AddLine({float(a[0]),float(a[1])},{float(b[0]),float(b[1])},0xffff40ff,1);}
     if(s.greeting.on){greeting(p,s.greeting);return;}
     if(!s.catalogue.open)song(p,s.song);
+    if(s.play)for(auto& f:c.flames)world.flame(f);
     if(s.play&&!s.catalogue.open){for(auto& l:s.lines)world.path(l);for(auto& r:s.rings)world.ring(r);auto names=s.labels;for(auto& r:s.racers)world.racer(r,names);world.labels(names);}   // the places of the job he plays (arena.h)
     if(s.score.on)score(p,s.score);
     if(s.play){run(p,s.run,s.hint.on);countdown(p,s.go);}

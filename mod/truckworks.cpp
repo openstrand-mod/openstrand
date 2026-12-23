@@ -33,6 +33,16 @@ void Works::put(const Mem& m,const Want& w){
         if(next!=state)m.write(f.physics+JumpState,&next,4);
         if(want!=flags)m.write(f.physics+Flags,&want,4);}
 }
+unsigned drawWheels(const Mem& m,uint64_t e,unsigned wheels,double scale){
+    uint64_t model=0;if(wheels<3||wheels>WheelsMax||!ptr(m,e+Model,model))return 0;
+    int32_t joint[WheelsMax]{};if(!m.read(e+(wheels==4?TruckWheelJoints:BikeWheelJoints),joint,4*wheels))return 0;
+    unsigned n=0;for(uint64_t k=0;k<2;++k){uint64_t list=0,skeleton=0;int32_t joints=0;if(!ptr(m,model+PoseJoints+PoseBytes*k,list)||!ptr(m,model+PoseSkeleton+PoseBytes*k,skeleton)||!m.read(skeleton+SkeletonJoints,&joints,4)||joints<1||joints>1024)continue;
+        for(unsigned i=0;i<wheels;++i){if(joint[i]<0||joint[i]>=joints)continue;
+            const uint64_t at=list+JointBytes*uint64_t(joint[i])+JointScale;float now[3],want[3]={float(scale),float(scale),float(scale)};if(!m.read(at,now,12))continue;
+            if(now[0]==want[0]&&now[1]==want[1]&&now[2]==want[2]){++n;continue;}
+            bool sane=true;for(float v:now)sane=sane&&std::isfinite(v)&&v>.02f&&v<50;
+            if(sane&&m.write(at,want,12))++n;}}
+    return n;}
 bool Works::hold(const Mem& m,uint64_t e,uint64_t base,const Want& w,std::string* why){
     if(entity_&&entity_!=e)release(m,base);
     const auto f=find(m,e,base,why);if(!f){entity_=e;found_.reset();held_.reset();lift_=0;return false;}

@@ -1,0 +1,34 @@
+// Where a machine's wings, fins and jets are (rig.h): folded against it, out to both sides, the same on both, and each piece's middle where it should be.
+#include "rig.h"
+#include "scenerykinds.h"
+#include <cmath>
+#include <cstdio>
+using namespace mod;using rig::Vec3;
+static int failures=0;
+#define CHECK(x) do{if(!(x)){std::printf("FAILED %s:%d %s\n",__FILE__,__LINE__,#x);++failures;}}while(0)
+static const rig::Piece* find(const rig::Rig& r,const std::string& id){for(auto& p:r.pieces)if(p.id==id)return &p;return nullptr;}
+static double dot(const std::array<float,9>& r,int a,int b){double s=0;for(int i=0;i<3;++i)s+=double(r[size_t(a*3+i)])*double(r[size_t(b*3+i)]);return s;}
+int main(){
+    constexpr unsigned All=machine::Wings|machine::Jets;
+    for(uint8_t v:{uint8_t(1),uint8_t(2)}){
+        CHECK(rig::of(v,0,1).pieces.empty()&&rig::of(v,machine::Hover|machine::Wheels,1).pieces.empty());
+        const auto in=rig::of(v,All,0),out=rig::of(v,All,1);CHECK(in.pieces.size()==out.pieces.size()&&out.flames.size()==(v==2?6u:2u));
+        for(auto& p:out.pieces)CHECK(scenerykinds::find(std::string("scenery:")+p.kind)!=nullptr);                                     // pieces this build has
+        const auto *r=find(out,"wing-r"),*l=find(out,"wing-l"),*fr=find(in,"wing-r");CHECK(r&&l&&fr);if(!r||!l||!fr)return 1;
+        CHECK(r->at.position[0]>2&&std::fabs(r->at.position[0]+l->at.position[0])<1e-6&&std::fabs(r->at.position[2]-l->at.position[2])<1e-6&&r->at.rotation[8]>.98f&&l->at.rotation[8]>.98f&&r->at.rotation[3]>.98f&&l->at.rotation[3]<-.98f);   // flat, one to each side
+        CHECK(std::fabs(fr->at.position[0])<1.7&&fr->at.position[1]<-1.5&&fr->at.rotation[4]<-.98f&&std::fabs(fr->at.rotation[8])<.05f);                                                                                                       // along its side, on edge
+        if(v==2)CHECK(find(out,"tip-r")->at.position[0]>find(in,"tip-r")->at.position[0]+4&&find(out,"tip-r")->at.position[0]>7);
+        // On the way every piece stays a turned thing, not a bent one, and moves without a jump.
+        rig::Rig last=in;for(double u=0;u<=1;u+=.02){const auto now=rig::of(v,All,u);for(size_t i=0;i<now.pieces.size();++i){const auto& m=now.pieces[i].at.rotation;
+                CHECK(now.pieces[i].id==in.pieces[i].id&&std::fabs(dot(m,0,0)-1)<1e-4&&std::fabs(dot(m,1,1)-1)<1e-4&&std::fabs(dot(m,2,2)-1)<1e-4&&std::fabs(dot(m,0,1))<1e-4&&std::fabs(dot(m,0,2))<1e-4&&std::fabs(dot(m,1,2))<1e-4);
+                const Vec3 c=machine::cross({m[0],m[1],m[2]},{m[3],m[4],m[5]});CHECK(c[0]*double(m[6])+c[1]*double(m[7])+c[2]*double(m[8])>.99);
+                double d=0;for(size_t k=0;k<3;++k)d+=std::pow(now.pieces[i].at.position[k]-last.pieces[i].at.position[k],2);CHECK(std::sqrt(d)<.5);}last=now;}
+    }
+    // On a vehicle that is turned and tilted; and a piece's own origin from its middle.
+    rig::Transform car;car.position={100,200,50};car.rotation={0,-1,0,1,0,0,0,0,1};rig::Transform here;here.position={2,3,1};here.rotation={1,0,0,0,1,0,0,0,1};   // facing east
+    const auto w=rig::on(car,here);CHECK(std::fabs(w.position[0]-103)<1e-6&&std::fabs(w.position[1]-198)<1e-6&&std::fabs(w.position[2]-51)<1e-6&&w.rotation==car.rotation);
+    const auto o=rig::origin(here,5,0,2,10);CHECK(std::fabs(o.position[0]-1.5)<1e-6&&std::fabs(o.position[1]-3)<1e-6&&std::fabs(o.position[2]-(1-.7))<1e-6);
+    CHECK(rig::origin(here,5,0,2,10,2).rotation[0]==2&&std::fabs(rig::origin(here,5,0,2,10,2).position[0]-1)<1e-6);
+    if(failures)return 1;
+    std::puts("rig tests passed");return 0;
+}
