@@ -1005,7 +1005,7 @@ your own mix	sua própria combinação
 Send this to your friends. They choose Join a friend and paste it.	Envie isto aos seus amigos. Eles escolhem Entrar com um amigo e colam.
 
 # ==== Launcher: join a friend page
-No invite yet? Your friend gets one when they choose Host a game.	Ainda sem convite? Seu amigo recebe um ao escolher Hospedar um jogo.
+No invite yet? Your friend gets one when they choose Host a game.	Ainda sem convite? Seu amigo recebe um ao escolher Criar uma partida.
 
 # ==== Launcher: play online page
 Your own story and your own save, in a world you share with everyone here. In the game, press F11 to find something to play: matches, deliveries and fights that other players made.	Sua própria história e seu próprio save, num mundo que você divide com todos aqui. No jogo, aperte F11 para encontrar algo para jogar: partidas, entregas e lutas que outros jogadores criaram.
@@ -1501,14 +1501,14 @@ DSJ1- string copied.	Texto DSJ1- copiado.
 Choose an allowed mode first.	Escolha primeiro um modo permitido.
 Queued. Close the game, then join or host this group again. The job loads once; it does not start a run.	Na fila. Feche o jogo e depois entre de novo ou hospede este grupo de novo. O trabalho carrega uma vez; ele não inicia uma corrida.
 Saved: {#1} likes.	Salvo: {#1} curtidas.
-Host a game	Hospedar um jogo
+Host a game	Criar uma partida
 Join a friend	Entrar com um amigo
 The normal game	O jogo normal
 
 # ==== Launcher: starting and joining (messages)
 {1} launch requested using separate co-op saves.	Início de {1} solicitado com saves de co-op separados.
 Paste the group invite your friend sent you first (it starts with DSG-), or their openstrand:// link.	Cole primeiro o convite de grupo que seu amigo enviou (começa com DSG-) ou o link openstrand://.
-This is an invite to the two-player connection, which is retired. Ask your friend to choose Host a game and send you the group invite (it starts with DSG-).	Este é um convite para a conexão de dois jogadores, que foi aposentada. Peça ao seu amigo para escolher Hospedar um jogo e enviar o convite de grupo (começa com DSG-).
+This is an invite to the two-player connection, which is retired. Ask your friend to choose Host a game and send you the group invite (it starts with DSG-).	Este é um convite para a conexão de dois jogadores, que foi aposentada. Peça ao seu amigo para escolher Criar uma partida e enviar o convite de grupo (começa com DSG-).
 Paste a group invite (it starts with DSG-) or an openstrand:// link.	Cole um convite de grupo (começa com DSG-) ou um link openstrand://.
 Addresses and the earlier two-player invites no longer join a game.	Endereços e os antigos convites de dois jogadores não entram mais num jogo.
 That is a link to a job on the main server. Join takes you there.	Isto é um link para um trabalho no servidor principal. Entrar leva você até lá.
@@ -1608,7 +1608,7 @@ Invite your friends	Convide seus amigos
 My friends are not at my home: open my router's port while I host	Meus amigos não estão na minha casa: abrir a porta do meu roteador enquanto hospedo
 Stay on the game's own online service while we play	Continuar no serviço online do jogo enquanto jogamos
 Paste the invite your friend sent you. It starts with DSG- or openstrand://	Cole o convite que seu amigo enviou. Começa com DSG- ou openstrand://
-Your friend chooses Host a game and sends you the invite. Join starts your game on their server.	Seu amigo escolhe Hospedar um jogo e envia o convite. Entrar inicia seu jogo no servidor dele.
+Your friend chooses Host a game and sends you the invite. Join starts your game on their server.	Seu amigo escolhe Criar uma partida e envia o convite. Entrar inicia seu jogo no servidor dele.
 Host and play	Hospedar e jogar
 Server directory address (the list is read from it; no address is built in)	Endereço do diretório de servidores (a lista é lida dele; nenhum endereço vem embutido)
 Region	Região
@@ -3639,7 +3639,7 @@ Your {1} is waiting for the owner's review on {2}.	Aguardando a revisão do dono
 Your {1} is waiting for your answer on {2}: offer it in the launcher.	Aguardando sua resposta em {2} ({1}): ofereça no launcher.
 {#1} of your builds are waiting for your answer on {2}: offer them in the launcher.	{#1} das suas construções aguardam sua resposta em {2}: ofereça no launcher.
 this server	este servidor
-The group's server did not answer. Start it first: Play, Host a game.	O servidor do grupo não respondeu. Inicie-o primeiro: Jogar, Hospedar um jogo.
+The group's server did not answer. Start it first: Play, Host a game.	O servidor do grupo não respondeu. Inicie-o primeiro: Jogar, Criar uma partida.
 
 # ==== What is new: the window after an update (whatsnew.cpp)
 What is new	Novidades

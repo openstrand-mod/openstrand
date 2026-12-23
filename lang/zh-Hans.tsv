@@ -1005,7 +1005,7 @@ The game starts a new story.	游戏开始新的剧情。
 To use a save you have: Saves, Copy my saves.	要使用你已有的存档：存档，复制我的存档。
 How you play together: {1}.	你们一起玩的方式：{1}。
 your own mix	你自己的组合
-Send this to your friends. They choose Join a friend and paste it.	把这个发给你的好友。他们选择“加入好友”并粘贴。
+Send this to your friends. They choose Join a friend and paste it.	把这个发给你的好友。他们选择“加入好友的游戏”并粘贴。
 
 # ==== Launcher: join a friend page
 No invite yet? Your friend gets one when they choose Host a game.	还没有邀请？你的好友选择“主持游戏”时就会得到一份。
@@ -1505,7 +1505,7 @@ Choose an allowed mode first.	请先选一个允许的模式。
 Queued. Close the game, then join or host this group again. The job loads once; it does not start a run.	已排队。请关闭游戏，然后再次加入或主持这个组。任务只会载入一次；它不会开始一局。
 Saved: {#1} likes.	已保存：{#1}个赞。
 Host a game	主持游戏
-Join a friend	加入好友
+Join a friend	加入好友的游戏
 The normal game	普通游戏
 
 # ==== Launcher: starting and joining (messages)
@@ -1565,7 +1565,7 @@ Co-op saves backed up to:	合作存档已备份到：
 Back up keeps the newest {#1} backups it made; {#2} older one was removed.	备份会保留它做的最新{#1}份备份；已移除{#2}份更早的。
 Back up keeps the newest {#1} backups it made; {#2} older ones were removed.	备份会保留它做的最新{#1}份备份；已移除{#2}份更早的。
 Backup complete	备份完成
-Host: choose Shared story (everyone starts from your save) or Each our own story; this PC runs the group server and your game, and friends paste the invite under Join a friend.	主机：选择“共享剧情”（所有人从你的存档开始）或“各玩各的剧情”；这台电脑运行组服务器和你的游戏，好友在“加入好友”下粘贴邀请。
+Host: choose Shared story (everyone starts from your save) or Each our own story; this PC runs the group server and your game, and friends paste the invite under Join a friend.	主机：选择“共享剧情”（所有人从你的存档开始）或“各玩各的剧情”；这台电脑运行组服务器和你的游戏，好友在“加入好友的游戏”下粘贴邀请。
 Playing: shows which playthrough your saves are in; Change... lists them, switches and undoes.	正在玩：显示你的存档在哪个游戏进度中；“更改...”会列出它们、切换和撤销。
 Tab moves focus; Enter confirms; Esc returns to Play.	Tab移动焦点；Enter确认；Esc回到“游玩”。
 Co-op saves are separate. Back up with the game closed.	合作存档是独立的。请在游戏关闭时备份。
@@ -2162,7 +2162,7 @@ Choose a voice mode in Settings to use it again.	要再用的话，请在“设�
 Opens your choices on this group server: what of your builds you share, which of your friends you see and who sees you.	打开你在这台组服务器上的选择：分享你建造的哪些东西、看到哪些好友，以及谁能看到你。
 Opens the controls of the server you host: its players, what waits for your review and its rules.	打开你所主持服务器的控制项：它的玩家、等着你审核的内容和它的规则。
 Invite code	邀请码
-The code friends paste under Join a friend to join you.	好友在“加入好友”下粘贴来加入你的代码。
+The code friends paste under Join a friend to join you.	好友在“加入好友的游戏”下粘贴来加入你的代码。
 Anyone who has it can join, so share it only with people you want.	任何拿到它的人都能加入，所以只分享给你想让加入的人。
 Copies your invite code so you can send it to your friends.	复制你的邀请码，以便发给好友。
 This PC runs the group server and everyone plays the same story.	这台电脑运行组服务器，所有人玩同一个剧情。
