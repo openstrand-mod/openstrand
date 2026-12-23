@@ -39,7 +39,7 @@ with tempfile.TemporaryDirectory() as d:
     try:
         c=Client(port);ann,bob,cee=c.sign_in('ann'),c.sign_in('bob'),c.sign_in('cee')
         status,sch=c.gate(ann,'getRankingSchedules',{'rn':4,'ct':1800000000})
-        oracle(status==200 and len(sch['rs'])==4 and sch['rs'][1]['bi']==1 and sch['rs'][1]['s']<1800000000<sch['rs'][1]['e'],('the seasons',sch))
+        oracle(status==200 and len(sch['rs'])==4 and sch['rs'][1]['bi']==1 and sch['rs'][1]['s']<1800000000000<sch['rs'][1]['e'],('the seasons',sch))
         status,a=c.gate(ann,'putRankingRecords',{'recs':[record(1001,500)]})
         oracle(status==200 and [(r['mid'],r['s'],r['r'],r['dr']) for r in a['rs']]==[(1001,500,0,1)] and a['rw']=={'ms':[0]*10},('Ann alone',a))
         status,b=c.gate(bob,'putRankingRecords',{'recs':[record(1001,800),record(2002,40)]})

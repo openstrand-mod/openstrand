@@ -38,7 +38,7 @@ bool mend(Lists& l){
 }
 Counts counts(){return {mends.load(std::memory_order_acquire),left.load(std::memory_order_relaxed),cut.load(std::memory_order_relaxed),odd.load(std::memory_order_relaxed)};}
 // push rbx, rbp, rsi, r12, r14; sub rsp,0x40; mov r9,[rcx+8]. The Xbox app's compile has the function elsewhere and unread: no guard there.
-const detour::Spec Site{"order routes numbered again",0x3409f20,codepatch::Jump::Ind14,{0x40,0x53,0x55,0x56,0x41,0x54,0x41,0x56,0x48,0x83,0xec,0x40,0x4c,0x8b,0x49,0x08}};
+const detour::Spec Site{"order routes numbered again",RenumberRva,codepatch::Jump::Ind14,{0x40,0x53,0x55,0x56,0x41,0x54,0x41,0x56,0x48,0x83,0xec,0x40,0x4c,0x8b,0x49,0x08}};
 #ifdef _WIN32
 namespace {
 uint64_t entry=0;codepatch::Group group("routeguard");

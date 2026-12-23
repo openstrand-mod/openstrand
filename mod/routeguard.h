@@ -18,6 +18,7 @@ struct Range { uint64_t order=0;int32_t begin=0,end=0;uint8_t closed=0,pad[7]={}
 static_assert(sizeof(Range)==0x18);
 struct Lists { int32_t ranges=0,rangeRoom=0;Range* range=nullptr;int32_t points=0,pointRoom=0;void* point=nullptr; };
 static_assert(sizeof(Lists)==0x20);
+constexpr uint64_t RenumberRva=0x3409f20;               // the function that numbers a route's points again (Steam and Epic)
 constexpr int32_t MaxRanges=4096,MaxPoints=1000000;   // more than this, or less than nothing: not the lists this knows, left to the game
 struct Mended { int32_t kept=0;unsigned left=0,cut=0;bool changed=false; };   // left: empty closed ones left out; cut: ranges that lay outside the list
 Mended mend(Range*,int32_t ranges,int32_t points);
