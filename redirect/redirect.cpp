@@ -312,10 +312,10 @@ bool feature_module(const std::wstring& path) {
 std::atomic_flag game_dispatching=ATOMIC_FLAG_INIT;
 const mod::dispatch::Host* host_build=&mod::dispatch::SteamHost;   // set from the executable's PE header at start
 DWORD game_thread_owner=0;
-// A test copy only (COOP_COMFORT=1): comfort.dll beside mod.dll, under the enforced network and with the copy's own saves, so that it is tried
+// A test copy only (COOP_COMFORT=1; 2: comfort.dll finds the main loop by itself, as in a player's game, and mod.dll then gets no turn): comfort.dll beside mod.dll, under the enforced network and with the copy's own saves, so that it is tried
 // before it runs anywhere else (docs/design/comfort-mode.md). A player's proxy never sets it: there comfort_win.h loads it, alone.
 void (*comfort_frame)(uint64_t)=nullptr;
-bool comfort_wanted() {wchar_t value[8]{};return ::GetEnvironmentVariableW(L"COOP_COMFORT",value,8)==1&&value[0]==L'1';}
+int comfort_wanted() {wchar_t value[8]{};return ::GetEnvironmentVariableW(L"COOP_COMFORT",value,8)==1&&(value[0]==L'1'||value[0]==L'2')?value[0]-L'0':0;}
 void start_test_comfort(const std::wstring& folder);
 uint64_t last_game_dispatch=0;
 void dispatch_game_thread(const redirect::trace::Call& call,BOOL result) {
@@ -1511,8 +1511,9 @@ void start_test_comfort(const std::wstring& folder) {
     const auto error=module?reinterpret_cast<const char*(*)()>(reinterpret_cast<void*>(real_gpa(module,"comfort_error"))):nullptr;
     const auto frame=module?reinterpret_cast<void(*)(uint64_t)>(reinterpret_cast<void*>(real_gpa(module,"comfort_frame"))):nullptr;
     if(!start||!error||!frame)fatal("redirect: comfort.dll cannot be loaded\n");
-    if(!start(file.c_str(),0)){const std::string why=error();note(L"COMFORT",L"off",std::wstring(why.begin(),why.end()));return;}
-    comfort_frame=frame;note(L"COMFORT",L"on",dll);
+    const bool alone=comfort_wanted()==2;if(!start(file.c_str(),alone)){const std::string why=error();note(L"COMFORT",L"off",std::wstring(why.begin(),why.end()));return;}
+    if(!alone)comfort_frame=frame;
+    note(L"COMFORT",alone?L"on, by itself":L"on",dll);
 #else
     (void)folder;
 #endif
