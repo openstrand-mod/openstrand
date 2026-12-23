@@ -86,6 +86,13 @@ std::vector<GazerHp::Say> GazerHp::observe(const std::vector<Gazer>& gazers,uint
 #endif
         alive.insert(k);Track& t=track_[k];
         if(!t.have){t.have=true;t.full=t.base=g.life;continue;}   // the first look learns
+#ifndef MUTANT_BT_HP_STALE
+        if(t.wrote>0){
+            const float near=std::max(t.full*0.0005f,0.0005f);
+            if(g.life<=t.wrote+near){t.base=t.wrote;t.wrote=0;}      // it is there: what is missing below it is his
+            else if(g.life<=t.was+near&&now<t.wroteAt+HpSettleMs)continue;   // the list from before it was written
+            else t.wrote=0;}
+#endif
         if(g.life>t.full)t.full=g.life;
         if(g.life>t.base){t.base=g.life;continue;}                 // its own recovery
 #ifndef MUTANT_BT_HP_MUTE
@@ -154,7 +161,7 @@ std::vector<GazerHp::Write> GazerHp::apply(const std::vector<Gazer>& gazers,uint
             if(g->life<tr.base&&!(mute&&mute(k))){auto& own=own_[k];own.dealt=std::min(1000.f,own.dealt+(tr.base-g->life)/tr.full*1000);}   // his own, not said yet: it still counts
 #endif
 #ifndef MUTANT_BT_HP_ECHO
-            tr.base=want;                                           // written for the others: not news
+            tr.base=want;tr.wrote=want;tr.was=g->life;tr.wroteAt=now;   // written for the others: not news
 #endif
             ++c_.written;}
         it=heard_.erase(it);
