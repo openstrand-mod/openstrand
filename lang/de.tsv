@@ -1836,6 +1836,7 @@ This server's rules turn test mode on, so your game cannot stay on its own onlin
 This server gave your game no token, so your game cannot stay on its own online service here.	Dieser Server hat deinem Spiel kein Token gegeben, deshalb kann es hier nicht im Online-Dienst des Spiels bleiben.
 Turn off "Stay on the game's own online service" to play on this server.	Schalte „Beim Spielen im Online-Dienst des Spiels bleiben“ aus, um auf diesem Server zu spielen.
 Your name must have 1..32 characters.	Dein Name muss 1..32 Zeichen haben.
+Use a name without quotation marks, backslashes or invisible characters.	Nutze einen Namen ohne Anführungszeichen, Backslashes oder unsichtbare Zeichen.
 The host port must be 1024..65435.	Der Host-Port muss 1024..65435 sein.
 The group server's address must be a numeric IPv4 address.	Die Adresse des Gruppenservers muss eine numerische IPv4-Adresse sein.
 This launcher has no player number yet. Start it again.	Dieser Launcher hat noch keine Spielernummer. Starte ihn neu.
@@ -3358,3 +3359,272 @@ Soldier (World War II, variant 4)	Soldat (2. Weltkrieg, Variante 4)
 Soldier (Vietnam War)	Soldat (Vietnamkrieg)
 Soldier (Afghanistan)	Soldat (Afghanistan)
 Characters: players may appear as {1}	Figuren: Spielende dürfen als {1} erscheinen
+
+# ==== The server's rules as sentences: before joining, and in the game under P
+The host's story save is kept here for the group to start from (marked members only, where only members build). The server does not read it.	Der Story-Spielstand des Hosts liegt hier, damit die Gruppe von ihm starten kann (nur für markierte Mitglieder, wo nur Mitglieder bauen). Der Server liest ihn nicht.
+No story save is sent or fetched; one already stored is kept.	Es wird kein Story-Spielstand gesendet oder geholt; ein schon gespeicherter bleibt.
+Each player's launcher chooses how to start a shared story.	Der Launcher jeder Person wählt, wie eine gemeinsame Story startet.
+Players start from the host's save the first time here, then continue their own.	Spielende starten hier beim ersten Mal vom Spielstand des Hosts und spielen danach mit ihrem eigenen weiter.
+Players start from the host's newest save at each start.	Spielende starten bei jedem Start vom neuesten Spielstand des Hosts.
+Players continue their own save.	Spielende spielen mit ihrem eigenen Spielstand weiter.
+Each player is asked which save to start from.	Alle werden gefragt, von welchem Spielstand sie starten.
+A player who joins from the host's save keeps the copy of the host's cargo that comes with it.	Wer vom Spielstand des Hosts beitritt, behält die Kopie der Fracht des Hosts, die dabei ist.
+A player who joins from the host's save keeps the story's cargo and their gear; the rest of the host's cargo copy is put aside for them, kept safe on the server.	Wer vom Spielstand des Hosts beitritt, behält die Story-Fracht und die eigene Ausrüstung; der Rest der Frachtkopie des Hosts wird beiseitegelegt und liegt sicher auf dem Server.
+A player who joins from the host's save has the copies of what the host already carries put aside, kept safe on the server; the rest stays.	Wer vom Spielstand des Hosts beitritt, bekommt die Kopien dessen, was der Host schon trägt, beiseitegelegt; sie liegen sicher auf dem Server, der Rest bleibt.
+A player who joins from the host's save is asked in the game what to do with the copy of the host's cargo; nothing is put aside without their answer.	Wer vom Spielstand des Hosts beitritt, wird im Spiel gefragt, was mit der Kopie der Fracht des Hosts geschehen soll; ohne Antwort wird nichts beiseitegelegt.
+When nobody can be asked or the question times out, the story's cargo and gear are kept and the rest is put aside.	Wenn niemand gefragt werden kann oder die Frage abläuft, werden Story-Fracht und Ausrüstung behalten und der Rest beiseitegelegt.
+When nobody can be asked or the question times out, the player keeps the copy.	Wenn niemand gefragt werden kann oder die Frage abläuft, behält die Person die Kopie.
+Worn weapons and equipment can be put aside too.	Getragene Waffen und Ausrüstung können auch beiseitegelegt werden.
+Worn weapons and equipment are never put aside.	Getragene Waffen und Ausrüstung werden nie beiseitegelegt.
+The question about the host's cargo stays open for {#1} seconds.	Die Frage zur Fracht des Hosts bleibt {#1} Sekunden offen.
+No HTTP request rate cap per player account.	Keine Grenze für HTTP-Anfragen pro Spielerkonto.
+Each player account may make {#1} HTTP requests per second across all addresses.	Jedes Spielerkonto darf {#1} HTTP-Anfragen pro Sekunde über alle Adressen hinweg stellen.
+Each player account may save up to {#1} HTTP requests for a burst.	Jedes Spielerkonto darf bis zu {#1} HTTP-Anfragen für einen Stoß ansparen.
+No new-account cap per address.	Keine Grenze für neue Konten pro Adresse.
+Each address may create at most {#1} accounts per account window.	Jede Adresse darf pro Kontofenster höchstens {#1} Konten anlegen.
+New-account windows last {#1} seconds; loopback is exempt by default.	Fenster für neue Konten dauern {#1} Sekunden; Loopback ist standardmäßig ausgenommen.
+Open to anyone (recorded only: the group's key is still the way in).	Offen für alle (nur vermerkt: Der Schlüssel der Gruppe ist weiterhin der Weg hinein).
+By invitation: the group's key is the way in.	Nur mit Einladung: Der Schlüssel der Gruppe ist der Weg hinein.
+Only members' builds are shared; what anyone else builds is held for its builder alone.	Nur die Bauten von Mitgliedern werden geteilt; was andere bauen, bleibt allein bei der bauenden Person.
+Nobody's builds are shared: what you build is held for you alone.	Die Bauten von niemandem werden geteilt: Was du baust, bleibt allein bei dir.
+What any player builds here may be shared with the others.	Was jemand hier baut, kann mit den anderen geteilt werden.
+What you share waits for the owner's review before anyone else is handed it.	Was du teilst, wartet auf die Prüfung der Serververwaltung, bevor es jemand anderes bekommt.
+Nothing reaches the others: what you offer is kept for you.	Nichts erreicht die anderen: Was du anbietest, bleibt bei dir.
+What you share reaches every player at once.	Was du teilst, erreicht alle sofort.
+No limit on how many of your objects are shared.	Keine Grenze, wie viele deiner Objekte geteilt werden.
+At most {#1} of your objects are shared or waiting; past that they are held for you.	Höchstens {#1} deiner Objekte sind geteilt oder warten; darüber hinaus bleiben sie bei dir.
+If you take back what you shared, it stays for the others as a remnant under your name that nobody owns.	Wenn du zurücknimmst, was du geteilt hast, bleibt es für die anderen als Überrest unter deinem Namen, der niemandem gehört.
+If you take back what you built, it is removed for everyone.	Wenn du zurücknimmst, was du gebaut hast, wird es für alle entfernt.
+One player only: a personal archive.	Nur eine Person: ein persönliches Archiv.
+Any number of players.	Beliebig viele Spielende.
+At most {#1} players.	Höchstens {#1} Spielende.
+Unless you choose otherwise, what you build here is kept for you alone.	Wenn du nichts anderes wählst, bleibt das, was du hier baust, allein bei dir.
+Unless you choose otherwise, what you build here waits for your answer.	Wenn du nichts anderes wählst, wartet das, was du hier baust, auf deine Antwort.
+Unless you choose otherwise, what you build here is shared.	Wenn du nichts anderes wählst, wird das, was du hier baust, geteilt.
+Unless you choose otherwise, your older strand may be offered here: a game whose mod has offer_strand on uploads the structures its save already holds.	Wenn du nichts anderes wählst, darf dein älterer Strand hier angeboten werden: Ein Spiel, dessen Mod offer_strand an hat, lädt die Konstruktionen hoch, die sein Spielstand schon enthält.
+Unless you choose otherwise, your older strand is not offered here.	Wenn du nichts anderes wählst, wird dein älterer Strand hier nicht angeboten.
+When an area has more objects than a game asks for, a friend's come first, then the most liked.	Wenn ein Gebiet mehr Objekte hat, als ein Spiel anfordert, kommen die eines Freundes zuerst, dann die beliebtesten.
+When an area has more objects than a game asks for, the newest come first.	Wenn ein Gebiet mehr Objekte hat, als ein Spiel anfordert, kommen die neuesten zuerst.
+No cap on how many of one builder's objects a game is handed at once.	Keine Grenze, wie viele Objekte einer bauenden Person ein Spiel auf einmal bekommt.
+At most {#1} objects of one builder of each kind in what a game is handed at once.	Höchstens {#1} Objekte einer bauenden Person jeder Art in dem, was ein Spiel auf einmal bekommt.
+Objects are handed however close together they stand.	Objekte werden vergeben, egal wie dicht sie beieinander stehen.
+An object closer than {#1} m to one of its kind already handed is left out of that answer.	Ein Objekt, das näher als {#1} m an einem schon vergebenen seiner Art liegt, wird in dieser Antwort ausgelassen.
+Every player near you is shown to you, however many there are.	Alle Spielenden in deiner Nähe werden dir gezeigt, egal wie viele es sind.
+At most {#1} of the players near you are shown to you at once: your friends first, then the nearest.	Höchstens {#1} der Spielenden in deiner Nähe werden dir auf einmal gezeigt: erst deine Freunde, dann die nächsten.
+Any player may publish jobs (convoys and races) here.	Alle Spielenden dürfen hier Jobs (Konvois und Rennen) veröffentlichen.
+Only members publish jobs here; everyone may run them.	Nur Mitglieder veröffentlichen hier Jobs; alle dürfen sie spielen.
+Only the server's owner publishes jobs here; everyone may run them.	Nur die Serververwaltung veröffentlicht hier Jobs; alle dürfen sie spielen.
+No jobs are published here.	Hier werden keine Jobs veröffentlicht.
+Jobs here may show messages and markers only: no weather, no traps.	Jobs hier dürfen nur Meldungen und Markierungen zeigen: kein Wetter, keine Fallen.
+Jobs here may show messages and bring timefall; no traps.	Jobs hier dürfen Meldungen zeigen und Zeitregen bringen; keine Fallen.
+Jobs here may bring timefall and MULE traps (camps alarmed, MULEs sent); no boss traps.	Jobs hier dürfen Zeitregen und MULE-Fallen bringen (Lager alarmiert, MULEs losgeschickt); keine Bossfallen.
+Jobs here may use every action, boss traps included (a catcher or another boss brought into the open world).	Jobs hier dürfen jede Aktion nutzen, auch Bossfallen (ein Fänger oder ein anderer Boss, der in die offene Welt gebracht wird).
+Job actions that change the save (a catcher's crater) are allowed.	Job-Aktionen, die den Spielstand ändern (der Krater eines Fängers), sind erlaubt.
+Job actions that would change a player's save are refused.	Job-Aktionen, die den Spielstand einer Person ändern würden, werden abgelehnt.
+A job may stand in a Boss Battle replay in the private room for a boss trap (the temporary fallback).	Ein Job darf im Privaten Raum für eine Bossfalle als Bosskampf-Wiederholung einspringen (der vorübergehende Ersatz).
+The private-room Boss Battle fallback for boss traps is off.	Der Bosskampf-Ersatz im Privaten Raum für Bossfallen ist aus.
+Hostile mode: runners of a hostile race may shove each other, when both opted in. How hard players can hurt each other is the rule hostile_damage.	Kampfmodus: Teilnehmende eines Kampfrennens dürfen einander schubsen, wenn beide zugestimmt haben. Wie stark sie sich verletzen können, regelt die Regel hostile_damage.
+Hostile mode is off: nobody can shove or hurt another player.	Der Kampfmodus ist aus: Niemand kann andere schubsen oder verletzen.
+Hostile mode, full damage: gunfire, punches and kicks between opted-in runners of a hostile race cost blood; the shove still costs stamina. Cargo is never damaged by players.	Kampfmodus, voller Schaden: Schüsse, Schläge und Tritte zwischen Teilnehmenden eines Kampfrennens, die zugestimmt haben, kosten Blut; das Schubsen kostet weiterhin Ausdauer. Fracht wird von Spielenden nie beschädigt.
+Hostile mode, stamina only: a hit between runners of a hostile race costs stamina at most, never blood or cargo. Gunfire at another player does no damage.	Kampfmodus, nur Ausdauer: Ein Treffer zwischen Teilnehmenden eines Kampfrennens kostet höchstens Ausdauer, nie Blut oder Fracht. Schüsse auf andere richten keinen Schaden an.
+Under full hostile damage, one hit takes at most {#1} of a player's blood.	Bei vollem Kampfschaden nimmt ein Treffer höchstens {#1} des Bluts einer Person.
+A round that lands under full hostile damage does only what the game itself does.	Eine treffende Kugel bewirkt bei vollem Kampfschaden nur, was das Spiel selbst bewirkt.
+Under full hostile damage, each round that lands on a player takes {#1} blood from the player on top of what the game does (within the hit cap and the per-second budget, never below a fifth of the player's blood).	Bei vollem Kampfschaden nimmt jede Kugel, die eine Person trifft, {#1} Blut zusätzlich zu dem, was das Spiel bewirkt (innerhalb der Treffergrenze und des Budgets pro Sekunde, nie unter ein Fünftel des Bluts der Person).
+Under full hostile damage, all hits on one player together take at most {#1} of the player's blood in a second.	Bei vollem Kampfschaden nehmen alle Treffer auf eine Person zusammen höchstens {#1} ihres Bluts pro Sekunde.
+In a hostile race, friends may shove each other too.	In einem Kampfrennen dürfen sich auch Freunde schubsen.
+In a hostile race, friends cannot shove each other.	In einem Kampfrennen können sich Freunde nicht schubsen.
+The server never starts something by itself.	Der Server startet nie von selbst etwas.
+Every {#1} minutes the server invites everyone to one of its jobs or matches, when at least two are here and nobody else asks (with open_play).	Alle {#1} Minuten lädt der Server alle zu einem seiner Jobs oder Matches ein, wenn mindestens zwei hier sind und sonst niemand fragt (mit open_play).
+Everyone who joins can look for something to play in the game: this server's jobs and matches, and the Strandbox to make their own when they may publish. No setting is needed.	Alle, die beitreten, können im Spiel etwas zum Spielen suchen: die Jobs und Matches dieses Servers und die Strandbox, um eigene zu bauen, wenn sie veröffentlichen dürfen. Eine Einstellung ist nicht nötig.
+Jobs and the Strandbox are on only for players who turned them on in their launcher.	Jobs und die Strandbox sind nur für Spielende an, die sie in ihrem Launcher eingeschaltet haben.
+Job boards and ranks are shown.	Jobtafeln und Ränge werden gezeigt.
+Job boards and ranks are hidden; runs are kept for their players.	Jobtafeln und Ränge sind versteckt; Läufe bleiben für ihre Spielenden erhalten.
+Only members publish route challenges; everyone may run them.	Nur Mitglieder veröffentlichen Routen-Herausforderungen; alle dürfen sie laufen.
+Only the server's owner publishes route challenges; everyone may run them.	Nur die Serververwaltung veröffentlicht Routen-Herausforderungen; alle dürfen sie laufen.
+No route challenges are published here.	Hier werden keine Routen-Herausforderungen veröffentlicht.
+Any player may publish a route challenge for the others to run.	Alle Spielenden dürfen eine Routen-Herausforderung für die anderen veröffentlichen.
+Enemies one player puts down here, and camps they alarm, are down and alarmed for the others too; timefall where one player stands falls there for the others.	Gegner, die jemand hier ausschaltet, und Lager, die jemand alarmiert, sind auch für die anderen ausgeschaltet und alarmiert; Zeitregen, wo jemand steht, fällt dort auch für die anderen.
+Each player's enemies are their own.	Die Gegner jeder Person gehören ihr allein.
+Cargo one player sets down here, and the vehicles they leave, lie there for the others until someone takes them.	Fracht, die jemand hier absetzt, und Fahrzeuge, die jemand zurücklässt, liegen für die anderen dort, bis jemand sie nimmt.
+Cargo and vehicles stay in the world of whoever left them.	Fracht und Fahrzeuge bleiben in der Welt derer, die sie zurückgelassen haben.
+MULE loot restocks after {#1} minutes.	Die MULE-Beute füllt sich nach {#1} Minuten wieder auf.
+Ledger cases stay carried while their porter is absent.	Kisten des Frachtbuchs bleiben getragen, solange ihr Bote abwesend ist.
+Ledger cases return to ground after their porter is absent for {#1} seconds.	Kisten des Frachtbuchs kommen auf den Boden zurück, wenn ihr Bote {#1} Sekunden abwesend ist.
+What one player leaves in a facility's shared locker is there for the others; the first who takes it has it, and its owner gets a like.	Was jemand im geteilten Spind einer Anlage lässt, ist für die anderen da; wer es zuerst nimmt, hat es, und die Person dahinter bekommt ein Like.
+What you leave in a shared locker stays in your own world.	Was du in einem geteilten Spind lässt, bleibt in deiner eigenen Welt.
+Players you have a strand contract with (made in the game): their structures, signs, locker cases and lost cargo come first in what your game is handed.	Spielende, mit denen du einen Strang-Vertrag hast (im Spiel geschlossen): Ihre Konstruktionen, Schilder, Spindkisten und verlorene Fracht kommen zuerst in dem, was dein Spiel bekommt.
+Strand contracts are kept, but what your game is handed does not depend on them.	Strang-Verträge bleiben erhalten, aber was dein Spiel bekommt, hängt nicht von ihnen ab.
+The game's leaderboards (races, the firing range, ranking orders) rank you among the players here. Warning: the game can crash with this on.	Die Bestenlisten des Spiels (Rennen, Schießstand, Ranglisten-Aufträge) ordnen dich unter den Spielenden hier ein. Warnung: Das Spiel kann abstürzen, wenn das an ist.
+The game's leaderboards are off here: no ranking season is open.	Die Bestenlisten des Spiels sind hier aus: Es läuft keine Ranglistensaison.
+Players can see each other's server statistics.	Spielende können gegenseitig ihre Serverstatistiken sehen.
+Each player sees only their own server statistics.	Alle sehen nur ihre eigene Serverstatistik.
+Players can talk here with text chat (Y in the game).	Spielende können hier per Textchat reden (Y im Spiel).
+Players may read the web dashboard.	Spielende dürfen das Web-Dashboard lesen.
+The web dashboard is off.	Das Web-Dashboard ist aus.
+Only the owner may read the web dashboard.	Nur die Serververwaltung darf das Web-Dashboard lesen.
+Travel to another player is off.	Die Reise zu anderen Spielenden ist aus.
+Travel to another player: {1} (player keys required).	Reise zu anderen Spielenden: {1} (Spielerschlüssel nötig).
+Travel allows at most {#1} carried cases per player.	Die Reise erlaubt höchstens {#1} getragene Kisten pro Person.
+Wait {#1} seconds between travel requests.	Warte {#1} Sekunden zwischen Reiseanfragen.
+Every player here is shown on the others' map, wherever they are, with the pins they put on their map.	Alle hier werden auf der Karte der anderen gezeigt, wo auch immer sie sind, mit den Markierungen, die sie auf ihrer Karte gesetzt haben.
+Other players and their map pins are not shown on the map here.	Andere Spielende und ihre Kartenmarkierungen werden hier nicht auf der Karte gezeigt.
+Only what is on this server stands in the world here. What your save holds is hidden while you play here, and stays in your save.	Nur das, was auf diesem Server liegt, steht hier in der Welt. Was dein Spielstand enthält, ist beim Spielen hier versteckt und bleibt in deinem Spielstand.
+Your save's structures stay in the world here, with this server's added.	Die Konstruktionen deines Spielstands bleiben hier in der Welt, die dieses Servers kommen dazu.
+Story cargo: each player's own sharing setting applies.	Story-Fracht: Die eigene Teilen-Einstellung jeder Person gilt.
+Story cargo: nobody shares story cases.	Story-Fracht: Niemand teilt Story-Kisten.
+Story cargo: every player with group orders enabled shares story cases, without a local sharing setting.	Story-Fracht: Alle mit aktivierten Gruppenaufträgen teilen Story-Kisten, ohne eigene Teilen-Einstellung.
+Story cargo: each player's own finish style applies.	Story-Fracht: Der eigene Abschlussstil jeder Person gilt.
+Story cargo: the story host hands in; friends can choose the host's finished save at their next start. Everyone can still finish independently.	Story-Fracht: Der Story-Host gibt ab; Freunde können beim nächsten Start den fertigen Spielstand des Hosts wählen. Alle können weiterhin unabhängig abschließen.
+Story cargo: wait for players with the order at their destinations, then hand in together.	Story-Fracht: Alle mit dem Auftrag warten an ihren Zielen und geben dann zusammen ab.
+Story cargo: each player finishes independently.	Story-Fracht: Alle schließen unabhängig ab.
+Story orders: each player's own setting decides whether one player leads each order.	Story-Aufträge: Die eigene Einstellung jeder Person entscheidet, ob eine Person jeden Auftrag anführt.
+Story orders: one player leads each main or sub order; the others' games leave its start and completion to that player and take the outcome from the group.	Story-Aufträge: Eine Person führt jeden Haupt- oder Nebenauftrag an; die Spiele der anderen überlassen Start und Abschluss dieser Person und übernehmen das Ergebnis von der Gruppe.
+Story orders: nobody is refused; every player starts and finishes their own orders, and the group is told who is on which.	Story-Aufträge: Niemand wird abgewiesen; alle starten und beenden ihre eigenen Aufträge, und die Gruppe erfährt, wer an welchem ist.
+Play style: each player's own group settings apply.	Spielstil: Die eigenen Gruppeneinstellungen jeder Person gelten.
+Play style: the host's group settings apply to everyone who joins ({1}).	Spielstil: Die Gruppeneinstellungen des Hosts gelten für alle, die beitreten ({1}).
+Play style: the host's group settings apply to everyone who joins ({1}, with the host's own changes).	Spielstil: Die Gruppeneinstellungen des Hosts gelten für alle, die beitreten ({1}, mit den eigenen Änderungen des Hosts).
+Story cargo: each player's own early-finish setting applies.	Story-Fracht: Die eigene Einstellung zum vorzeitigen Abschluss jeder Person gilt.
+Story cargo: a story order is finished only with every case; partial deliveries stay possible.	Story-Fracht: Ein Story-Auftrag wird nur mit jeder Kiste abgeschlossen; Teillieferungen bleiben möglich.
+Story cargo: finishing a story order with cases missing needs the agreement of everyone who has the order.	Story-Fracht: Einen Story-Auftrag mit fehlenden Kisten abzuschließen braucht die Zustimmung aller mit dem Auftrag.
+Story cargo: everyone may finish a story order with cases missing, as the game allows.	Story-Fracht: Alle dürfen einen Story-Auftrag mit fehlenden Kisten abschließen, wie das Spiel es erlaubt.
+Cutscene follow: each player's own setting applies.	Filmsequenz folgen: Die eigene Einstellung jeder Person gilt.
+Cutscene follow: a friend's cutscene does not start in anyone's game and moves nobody.	Filmsequenz folgen: Die Filmsequenz eines Freundes startet in keinem Spiel und bewegt niemanden.
+Cutscene follow: a friend's cutscene starts and brings only the players near it; the others keep playing.	Filmsequenz folgen: Die Filmsequenz eines Freundes startet und bringt nur die Spielenden in ihrer Nähe hin; die anderen spielen weiter.
+Cutscene follow: a friend's cutscene starts in every game and brings everyone in the same area.	Filmsequenz folgen: Die Filmsequenz eines Freundes startet in jedem Spiel und bringt alle im selben Gebiet hin.
+Cutscenes: each player's own skip setting applies.	Filmsequenzen: Die eigene Überspringen-Einstellung jeder Person gilt.
+Cutscenes: every player skips their own; nobody votes.	Filmsequenzen: Alle überspringen für sich; niemand stimmt ab.
+Cutscenes: more than half of the players in a cutscene must vote to skip it; then all of them skip.	Filmsequenzen: Mehr als die Hälfte der Spielenden in einer Filmsequenz muss fürs Überspringen stimmen; dann überspringen alle.
+Cutscenes: every player in a cutscene must vote to skip it; then all of them skip.	Filmsequenzen: Alle in einer Filmsequenz müssen fürs Überspringen stimmen; dann überspringen alle.
+Cutscenes: the host decides whether the players in a cutscene skip it (more than half decide if the host is not in it).	Filmsequenzen: Der Host entscheidet, ob die Spielenden in einer Filmsequenz sie überspringen (mehr als die Hälfte entscheidet, wenn der Host nicht darin ist).
+Deliveries made together: when you deliver an order with other players near you, each of them gets likes from you, and you from them.	Gemeinsame Lieferungen: Wenn du einen Auftrag mit anderen Spielenden in deiner Nähe lieferst, bekommt jede Person Likes von dir, und du von ihnen.
+Deliveries are each player's own: nobody is credited for being near.	Lieferungen gehören jeder Person allein: Niemandem wird angerechnet, in der Nähe zu sein.
+Each player's active orders (destination, cargo count, size class, premium) are shown to the others on the delivery board, so they can team up.	Die aktiven Aufträge jeder Person (Ziel, Frachtanzahl, Größenklasse, Premium) werden den anderen in der Lieferübersicht gezeigt, damit sie sich zusammentun können.
+The delivery board is off: nobody sees the others' orders.	Die Lieferübersicht ist aus: Niemand sieht die Aufträge der anderen.
+Free build: structures can stand anywhere, on each other and inside walls.	Freies Bauen: Konstruktionen können überall stehen, aufeinander und in Wänden.
+The game's usual rules decide where structures can stand.	Die üblichen Regeln des Spiels bestimmen, wo Konstruktionen stehen dürfen.
+Test mode: unlimited materials (U), stamina and blood for everyone here. For testing: the game does not play as it should.	Testmodus: unbegrenzte Materialien (U), Ausdauer und Blut für alle hier. Zum Testen: Das Spiel spielt sich nicht, wie es soll.
+No test mode: the game plays as usual.	Kein Testmodus: Das Spiel spielt sich wie gewohnt.
+Proximity voice chat is on for players within 30 m (opt in under launcher Settings; unencrypted UDP).	Der Sprachchat in der Nähe ist für Spielende innerhalb von 30 m an (Zustimmung unter Einstellungen im Launcher; unverschlüsseltes UDP).
+Proximity voice chat is off on this server.	Der Sprachchat in der Nähe ist auf diesem Server aus.
+Players are known by the key their launcher made: nobody signs in, builds or withdraws in another player's name (the traffic is not encrypted).	Spielende werden am Schlüssel erkannt, den ihr Launcher erzeugt hat: Niemand meldet sich im Namen anderer an, baut oder zieht etwas zurück (der Datenverkehr ist nicht verschlüsselt).
+No player keys: whoever has the group's key can sign in or act as any player. For friends only.	Keine Spielerschlüssel: Wer den Schlüssel der Gruppe hat, kann sich als jede Person anmelden oder handeln. Nur für Freunde.
+Nobody imports collections here.	Hier importiert niemand Sammlungen.
+Members import collections (shared groups of structures) here; others do not.	Mitglieder importieren hier Sammlungen (geteilte Gruppen von Konstruktionen); andere nicht.
+Only the server's owner imports collections here.	Nur die Serververwaltung importiert hier Sammlungen.
+Any player may import a collection (a shared group of structures) here.	Alle Spielenden dürfen hier eine Sammlung (eine geteilte Gruppe von Konstruktionen) importieren.
+What an imported structure carried in materials is recorded with it (nothing is taken yet).	Was eine importierte Konstruktion an Materialien trug, wird mit ihr erfasst (noch wird nichts abgenommen).
+Importing a collection costs nothing.	Das Importieren einer Sammlung kostet nichts.
+World cargo is shared when cargo sharing is on.	Weltfracht wird geteilt, wenn geteilte Fracht an ist.
+World cargo stays in each player's own game.	Weltfracht bleibt im Spiel jeder Person.
+The paths you walk stay in your own world.	Die Wege, die du läufst, bleiben in deiner eigenen Welt.
+The paths members walk show in the other players' worlds; the most walked first.	Die Wege, die Mitglieder laufen, erscheinen in den Welten der anderen; die meistgelaufenen zuerst.
+The paths players walk show in the other players' worlds; the most walked first.	Die Wege, die Spielende laufen, erscheinen in den Welten der anderen; die meistgelaufenen zuerst.
+A walked path never fades.	Ein gelaufener Weg verblasst nie.
+A walked path fades after {#1} days unless it is walked again.	Ein gelaufener Weg verblasst nach {#1} Tagen, wenn ihn niemand wieder läuft.
+It has {#1} now.	Jetzt sind es {#1}.
+
+# ==== Pages and messages the game itself draws: the keys (F1), the server (P), the players (O), hand-over, travel, what became of a build
+This page	Diese Seite
+Mark a bug for the report	Einen Fehler für den Bericht markieren
+Build your own job, from the air	Baue deinen eigenen Job aus der Luft
+Ping (hold: where you look)	Ort markieren (halten: wohin du siehst)
+Ping	Ort markieren
+Like the nearest player	Die nächste Person liken
+Hand the cargo you hold to the player next to you	Die Fracht, die du hältst, an die Person neben dir übergeben
+Carry a nearby player who is down or caught by BTs (again: set them down)	Eine Person in der Nähe tragen, die bewusstlos oder von GDs gefangen ist (nochmal: absetzen)
+Next to another player's vehicle: load the cargo you hold onto it	Neben dem Fahrzeug einer anderen Person: die Fracht, die du hältst, daraufladen
+Help a nearby player caught by BTs struggle free, or give blood to one who is down or caught	Einer Person in der Nähe helfen, sich aus den GDs zu befreien, oder Blut geben, wenn sie bewusstlos oder gefangen ist
+Give blood to a nearby player who is down or caught by BTs	Einer Person in der Nähe Blut geben, die bewusstlos oder von GDs gefangen ist
+Record a route; at a loaded challenge's start: start it with the players near	Eine Route aufnehmen; am Start einer geladenen Herausforderung: sie mit den Spielenden in der Nähe starten
+Record a route	Eine Route aufnehmen
+Drop test materials	Testmaterialien ablegen
+Catch up with the story	Die Story aufholen
+Server and players	Server und Spielende
+Quick chat	Schnellchat
+Test mode switches	Schalter des Testmodus
+Players near you; [ and ] watch one, Esc stops	Spielende in deiner Nähe; [ und ] schauen jemandem zu, Esc beendet
+{1} (hold)	{1} (halten)
+Say (Enter sends, Esc cancels)	Sagen (Enter sendet, Esc bricht ab)
+paste	einfügen
+Players: {#1} · ping {#2} ms	Spielende: {#1} · Ping {#2} ms
+Players: {#1}	Spielende: {#1}
+page {#1}	Seite {#1}
+watch another	andere ansehen
+stop watching	Zuschauen beenden
+watch a player	Spielenden zusehen
+Nobody else on this server now.	Sonst ist gerade niemand auf diesem Server.
+in private room	im Privaten Raum
+in another region	in einer anderen Region
+another region	andere Region
+place not known	Ort unbekannt
+caught by BTs	von GDs gefangen
+loading	lädt
+riding	fährt mit
+Watching {1}: {2}	Du siehst {1} zu: {2}
+{1} north	{1} nach Norden
+{1} north-east	{1} nach Nordosten
+{1} east	{1} nach Osten
+{1} south-east	{1} nach Südosten
+{1} south	{1} nach Süden
+{1} south-west	{1} nach Südwesten
+{1} west	{1} nach Westen
+{1} north-west	{1} nach Nordwesten
+This server	Dieser Server
+{1} ({2} rules)	{1} (Regeln: {2})
+Online now: {#1}	Jetzt online: {#1}
+Players known here: {#1} of {#2}	Hier bekannte Spielende: {#1} von {#2}
+No server.	Kein Server.
+Near you: nobody	In deiner Nähe: niemand
+Near you: {1}	In deiner Nähe: {1}
+Rules {#1} of {#2}	Regeln {#1} von {#2}
+Next page	Nächste Seite
+Go to player	Zu Spielenden gehen
+Travel to {1}?	Zu {1} reisen?
+Next player	Nächste Person
+No player is available for travel. Both must be in play, on foot, within the cargo rule and in the same region.	Es ist niemand für die Reise verfügbar. Beide müssen im Spiel sein, zu Fuß, im Rahmen der Frachtregel und in derselben Region.
+Asking the server for travel...	Der Server wird nach der Reise gefragt...
+Travel: waiting for the server. Try P again.	Reise: Warten auf den Server. Drück P noch mal.
+Travel refused or the server did not answer.	Die Reise wurde abgelehnt, oder der Server hat nicht geantwortet.
+Travel could not move this porter.	Die Reise konnte diesen Boten nicht bewegen.
+Travel is unavailable on this game build.	Die Reise ist in diesem Spiel-Build nicht verfügbar.
+Travel landing check failed. See the co-op log.	Die Landeprüfung der Reise ist fehlgeschlagen. Siehe das Koop-Log.
+Travel refused: {1}.	Reise abgelehnt: {1}.
+Nobody is near enough to like.	Niemand ist nah genug zum Liken.
+You offer {1} your cargo. H again takes it back.	Du bietest {1} deine Fracht an. H noch mal nimmt sie zurück.
+You took {1}'s cargo.	Du hast die Fracht von {1} genommen.
+You are too far from {1} to take it.	Du bist zu weit von {1} entfernt, um sie zu nehmen.
+Someone else took {1}'s cargo first.	Jemand anderes hat die Fracht von {1} zuerst genommen.
+{1} could not hand the cargo over.	{1} konnte die Fracht nicht übergeben.
+Could not take {1}'s cargo now: it waits for you on the server.	Die Fracht von {1} ließ sich jetzt nicht nehmen: Sie wartet auf dem Server auf dich.
+Test mode: materials dropped.	Testmodus: Materialien abgelegt.
+Unlimited stamina	Unbegrenzte Ausdauer
+Unlimited blood	Unbegrenztes Blut
+Unlimited battery (not vehicles yet)	Unbegrenzte Batterie (noch nicht für Fahrzeuge)
+{1} delivered your lost cargo: {2}.	{1} hat deine verlorene Fracht geliefert: {2}.
+{1} delivered {#2} of your lost cargo: {3}.	{1} hat {#2} Stück deiner verlorenen Fracht geliefert: {3}.
+{#1} case	{#1} Kiste
+{#1} cases	{#1} Kisten
+Delivered together with {1}: they are credited.	Zusammen mit {1} geliefert: Es wird euch angerechnet.
+Delivered together with {1}: {2}.	Zusammen mit {1} geliefert: {2}.
+a porter	ein Bote
+order no. {#1}	Auftrag Nr. {#1}
+premium	Premium
+Your {1} is now shared on {2}.	Dein {1} ist jetzt auf {2} geteilt.
+{#1} of your builds are now shared on {2}.	{#1} deiner Bauten sind jetzt auf {2} geteilt.
+Your {1} is not shared on {2}: {3}	Dein {1} ist auf {2} nicht geteilt: {3}
+{#1} of your builds are not shared on {2}: {3}	{#1} deiner Bauten sind auf {2} nicht geteilt: {3}
+only members' builds are shared here.	hier werden nur die Bauten von Mitgliedern geteilt.
+no builds are shared here.	hier werden keine Bauten geteilt.
+you have reached the limit of shared builds here.	du hast die Grenze für geteilte Bauten hier erreicht.
+builds are not shared here.	Bauten werden hier nicht geteilt.
+the owner did not accept it.	die Serververwaltung hat es nicht angenommen.
+the owner did not accept them.	die Serververwaltung hat sie nicht angenommen.
+Your {1} is kept for you on {2} (your choice).	Dein {1} wird auf {2} für dich behalten (deine Wahl).
+{#1} of your builds are kept for you on {2} (your choice).	{#1} deiner Bauten werden auf {2} für dich behalten (deine Wahl).
+Your {1} is kept for you on {2}: {3}	Dein {1} wird auf {2} für dich behalten: {3}
+{#1} of your builds are kept for you on {2}: {3}	{#1} deiner Bauten werden auf {2} für dich behalten: {3}
+Your {1} is waiting for the owner's review on {2}.	Dein {1} wartet auf {2} auf die Prüfung der Serververwaltung.
+{#1} of your builds are waiting for the owner's review on {2}.	{#1} deiner Bauten warten auf {2} auf die Prüfung der Serververwaltung.
+Your {1} is waiting for your answer on {2}: offer it in the launcher.	Dein {1} wartet auf {2} auf deine Antwort: Biete es im Launcher an.
+{#1} of your builds are waiting for your answer on {2}: offer them in the launcher.	{#1} deiner Bauten warten auf {2} auf deine Antwort: Biete sie im Launcher an.
+this server	dieser Server

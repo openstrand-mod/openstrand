@@ -30,6 +30,7 @@ int main(int n,char** a){
     if(what=="setup-work"){u.stage=Setup::Working;u.title="Installing...";u.text="Adding OpenStrand to the game";}if(what=="setup-done"){u.stage=Setup::Done;u.title="OpenStrand is ready";u.text="You find it on your desktop. Start the game from there, not from Steam.";u.primary="Open OpenStrand";}
     ImGui::CreateContext();auto& io=ImGui::GetIO();io.IniFilename=nullptr;io.LogFilename=nullptr;io.BackendFlags|=ImGuiBackendFlags_RendererHasTextures;io.DisplaySize={float(W),float(H)};io.DeltaTime=.05f;
     const auto f=fonts(a[3]);style(k);shot::Picture out;out.w=W;out.h=H;out.rgb.assign(size_t(W*H*3),8);
+    speak(s);speak(u);
     for(int i=0;i<40;++i){ImGui::NewFrame();if(what.rfind("setup",0)==0)drawSetup(u,f,float(W),float(H),k,20+i*.05);else draw(s,f,float(W),float(H),k,20+i*.05);ImGui::Render();shot::textures(ImGui::GetDrawData());}
     shot::draw(ImGui::GetDrawData(),out);return out.writePpm(a[2])?0:1;
 }

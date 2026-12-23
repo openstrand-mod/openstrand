@@ -14,7 +14,11 @@ verification status is in [STATUS.md](STATUS.md).
 
 - **Each other's porter profiles.** The game's own pages about another porter (grades, likes, distance, medals) are filled for the players of your server; they were empty. Needs a server of this version. Not seen live.
 
-- **In your own language.** The launcher speaks the language of Windows, and what the mod draws over the game (building, F11, matches, the title card) the one the game is set to; **Settings**, **Language** chooses another. Corrections are welcome: [translating](docs/contributing/translating.md).
+- **In your own language:** German, French, Spanish, Brazilian Portuguese, Russian, Japanese, Korean and Simplified Chinese beside English. The launcher and Setup speak the language of Windows; building, F11, matches, messages and the
+  mod's pages in the game the one the game is set to. **Settings**, **Language** chooses another. The things of the game have the names its own version in your language gives them. These are first translations, not yet read by players who speak
+  them: [corrections](docs/contributing/translating.md) are welcome and need no tools.
+- **Names and jobs in your own letters.** Your name, the names and texts of jobs, collections and searches take letters of any language; until now only plain English ones. **Ctrl** and **V** pastes in every text field in the game,
+  for letters its keyboard does not write. The search while building and in F11 finds a thing by its name in your language and in English. Everyone in the group needs this version for it.
 - **A message, rain or a wave every so many seconds.** A job's trigger that comes after a time can come again and again.
 
 ### Changed
@@ -25,6 +29,8 @@ verification status is in [STATUS.md](STATUS.md).
 
 ### Fixed
 
+- **The questions before you join a server are there again.** Since v0.5.0 the launcher showed the answers for "Share what I build here" and "Let this server take my older strand" without the questions above them; the note while the
+  host's save is fetched and a heading in **Who I see** were missing too.
 - **Setup no longer keeps the unpacked files of every version it ever installed** (about 57 MB each, in `%LOCALAPPDATA%\OpenStrand\setup`): the last two stay.
 - **A game that signs in to its server again is let in.** Back at the title screen, or after a lost connection, a player was refused until a new start from the launcher, once more than two minutes had passed since the first sign-in.
   Found on the main server. Needs a server of this version.

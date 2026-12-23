@@ -2,12 +2,17 @@
 // launcher reads back and logs. What the player types is his own and stays.
 #include "face.h"
 #include "../common/tongue.h"
+#include <algorithm>
 #include <atomic>
 namespace launcher::face {
 namespace {
 namespace t=common::tongue;
 std::atomic<unsigned> needed{0};
 void one(std::string& s,bool name=false){
+    if(s.find('\r')!=std::string::npos)s.erase(std::remove(s.begin(),s.end(),'\r'),s.end());   // a control's own line ends
+    if(name&&s.find(" | ")!=std::string::npos){   // a row of a list: cell by cell
+        std::string out;for(size_t at=0;at<=s.size();){const size_t e=std::min(s.find(" | ",at),s.size());out+=(at?" | ":"")+t::say(s.substr(at,e-at),t::Said::Name);at=e+3;}
+        s=out;return;}
     if(name){s=t::say(s,t::Said::Name);return;}
     if(s.find('\n')==std::string::npos){s=t::say(s);return;}
     std::string out;for(size_t at=0;at<=s.size();){size_t e=s.find('\n',at);if(e==std::string::npos)e=s.size();out+=(at?"\n":"")+t::say(s.substr(at,e-at));at=e+1;}   // line by line
@@ -36,5 +41,5 @@ void speak(Scene& s){
     unsigned v=0;for(auto& n:s.page.nodes)if(n.is==Is::Field)v|=t::scripts(n.text);for(auto& w:s.over)for(auto& n:w.nodes)if(n.is==Is::Field)v|=t::scripts(n.text);needed.fetch_or(v|t::scripts(s.home.name));}
 void speak(Setup& s){prepare(s,[](auto& x,auto f){eachSetup(x,f);});}
 unsigned scripts(){return needed.load();}
-std::string say(const std::string& english){return t::say(english);}
+std::string say(const std::string& english){std::string s=english;if(t::foreign())one(s);return s;}
 }

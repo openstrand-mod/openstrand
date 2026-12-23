@@ -3589,3 +3589,4 @@ Your {1} is waiting for the owner's review on {2}.
 Your {1} is waiting for your answer on {2}: offer it in the launcher.
 {#1} of your builds are waiting for your answer on {2}: offer them in the launcher.
 this server
+The group's server did not answer: start it first (Play, Host a game, Start group server and play).

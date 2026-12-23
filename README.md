@@ -38,6 +38,8 @@ copy of the same version; or, experimental, the Xbox app's PC Game Pass copy, 1.
   weather, songs. Try it at once, publish it, and others race your best time. That is the [Strandbox](docs/players/strandbox.md).
 - **Or keep the normal game**, online as usual, with only the comfort switches you like, such as skipping scenes you
   know and the key press after a loading screen.
+- **In your language:** English, Deutsch, Français, Español, Português (Brasil), Русский, 日本語, 한국어, 简体中文. First translations;
+  [corrections](docs/contributing/translating.md) are welcome.
 
 New here? [Is it safe?](docs/players/safety.md) says what it changes on your PC, what it sends, why Windows warns and how to check that
 yourself. Then: [Quick start](#quick-start).
@@ -56,6 +58,7 @@ OpenStrand is a fan project and is not affiliated with or endorsed by the game's
 |---|---|
 | Play it | [Quick start](#quick-start) |
 | Know whether it is safe | [Is OpenStrand safe?](docs/players/safety.md) |
+| Read it in my language, or correct a line | [Translating](docs/contributing/translating.md) |
 | Help test | [Help test](#help-test) |
 | Contribute code | [Contribute](#contribute) |
 | Host a server | [Hosting a server](#hosting-a-server) |

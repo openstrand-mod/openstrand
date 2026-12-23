@@ -1839,6 +1839,7 @@ This server's rules turn test mode on, so your game cannot stay on its own onlin
 This server gave your game no token, so your game cannot stay on its own online service here.	这台服务器没有给你的游戏令牌，所以你的游戏在这里无法保持使用它自己的在线服务。
 Turn off "Stay on the game's own online service" to play on this server.	关闭“游玩期间保持使用游戏自带的在线服务”后才能在这台服务器上游玩。
 Your name must have 1..32 characters.	你的名字必须是1到32个字符。
+Use a name without quotation marks, backslashes or invisible characters.	请使用不含引号、反斜杠或不可见字符的名称。
 The host port must be 1024..65435.	主机端口必须是1024..65435。
 The group server's address must be a numeric IPv4 address.	组服务器的地址必须是数字IPv4地址。
 This launcher has no player number yet. Start it again.	这个启动器还没有玩家编号。请重新启动它。
@@ -3361,3 +3362,272 @@ Soldier (World War II, variant 4)	士兵（二战，变体4）
 Soldier (Vietnam War)	士兵（越战）
 Soldier (Afghanistan)	士兵（阿富汗）
 Characters: players may appear as {1}	角色：玩家可以显示为{1}
+
+# ==== The server's rules as sentences: before joining, and in the game under P
+The host's story save is kept here for the group to start from (marked members only, where only members build). The server does not read it.	主机的剧情存档保存在这里，供组从它开始（仅限成员标记的存档，在只有成员能建造的服务器上）。服务器不会读取它。
+No story save is sent or fetched; one already stored is kept.	不发送也不获取剧情存档；已存的会保留。
+Each player's launcher chooses how to start a shared story.	由各玩家的启动器选择如何开始共享剧情。
+Players start from the host's save the first time here, then continue their own.	玩家在这里第一次从主机的存档开始，之后继续用自己的存档。
+Players start from the host's newest save at each start.	玩家每次开始都用主机最新的存档。
+Players continue their own save.	玩家继续使用自己的存档。
+Each player is asked which save to start from.	每位玩家都会被询问从哪份存档开始。
+A player who joins from the host's save keeps the copy of the host's cargo that comes with it.	从主机存档加入的玩家会保留随之而来的主机货物副本。
+A player who joins from the host's save keeps the story's cargo and their gear; the rest of the host's cargo copy is put aside for them, kept safe on the server.	从主机存档加入的玩家保留剧情货物和自己的装备；主机货物副本的其余部分会为其搁置，安全地保存在服务器上。
+A player who joins from the host's save has the copies of what the host already carries put aside, kept safe on the server; the rest stays.	从主机存档加入的玩家，主机已经带着的东西的副本会被搁置，安全地保存在服务器上；其余的保留。
+A player who joins from the host's save is asked in the game what to do with the copy of the host's cargo; nothing is put aside without their answer.	从主机存档加入的玩家会在游戏中被询问如何处理主机货物的副本；没有他们的回答，什么都不会被搁置。
+When nobody can be asked or the question times out, the story's cargo and gear are kept and the rest is put aside.	无法询问或询问超时时，保留剧情货物和装备，其余搁置。
+When nobody can be asked or the question times out, the player keeps the copy.	无法询问或询问超时时，玩家保留副本。
+Worn weapons and equipment can be put aside too.	穿戴的武器和装备也可以被搁置。
+Worn weapons and equipment are never put aside.	穿戴的武器和装备绝不会被搁置。
+The question about the host's cargo stays open for {#1} seconds.	关于主机货物的询问会保持{#1}秒。
+No HTTP request rate cap per player account.	每个玩家账号的HTTP请求频率没有上限。
+Each player account may make {#1} HTTP requests per second across all addresses.	每个玩家账号每秒最多可发出{#1}个HTTP请求（所有地址合计）。
+Each player account may save up to {#1} HTTP requests for a burst.	每个玩家账号最多可为突发积攒{#1}个HTTP请求。
+No new-account cap per address.	每个地址的新账号数没有上限。
+Each address may create at most {#1} accounts per account window.	每个地址在每个账号时间窗内最多可创建{#1}个账号。
+New-account windows last {#1} seconds; loopback is exempt by default.	新账号时间窗为{#1}秒；默认不限制回环地址。
+Open to anyone (recorded only: the group's key is still the way in).	对所有人开放（仅作记录：进入仍需组密钥）。
+By invitation: the group's key is the way in.	凭邀请加入：进入需要组密钥。
+Only members' builds are shared; what anyone else builds is held for its builder alone.	只共享成员的建造；其他人建造的东西只为其建造者保留。
+Nobody's builds are shared: what you build is held for you alone.	任何人的建造都不共享：你建造的东西只为你保留。
+What any player builds here may be shared with the others.	任何玩家在这里建造的东西都可能共享给其他人。
+What you share waits for the owner's review before anyone else is handed it.	你共享的内容要等服务器所有者审核后，才会交给其他人。
+Nothing reaches the others: what you offer is kept for you.	没有任何东西会到达其他人那里：你提供的内容为你保留。
+What you share reaches every player at once.	你共享的内容会立即送达每位玩家。
+No limit on how many of your objects are shared.	你共享的物件数量没有限制。
+At most {#1} of your objects are shared or waiting; past that they are held for you.	你最多有{#1}个物件处于共享或待审状态；超出的部分为你保留。
+If you take back what you shared, it stays for the others as a remnant under your name that nobody owns.	如果你收回共享的内容，它会以署着你名字的残留物留给其他人，无人拥有。
+If you take back what you built, it is removed for everyone.	如果你收回自己建造的东西，它会对所有人移除。
+One player only: a personal archive.	仅限一名玩家：个人存档。
+Any number of players.	玩家数量不限。
+At most {#1} players.	最多{#1}名玩家。
+Unless you choose otherwise, what you build here is kept for you alone.	除非你另行选择，你在这里建造的东西只为你保留。
+Unless you choose otherwise, what you build here waits for your answer.	除非你另行选择，你在这里建造的东西会等待你的回答。
+Unless you choose otherwise, what you build here is shared.	除非你另行选择，你在这里建造的东西会被共享。
+Unless you choose otherwise, your older strand may be offered here: a game whose mod has offer_strand on uploads the structures its save already holds.	除非你另行选择，你的旧绞合线可能会在这里提供：模组开启了offer_strand的游戏会上传其存档里已有的建筑。
+Unless you choose otherwise, your older strand is not offered here.	除非你另行选择，你的旧绞合线不会在这里提供。
+When an area has more objects than a game asks for, a friend's come first, then the most liked.	当一个区域的物件多于游戏的请求量时，先交出好友的，然后是最多赞的。
+When an area has more objects than a game asks for, the newest come first.	当一个区域的物件多于游戏的请求量时，先交出最新的。
+No cap on how many of one builder's objects a game is handed at once.	一次交给游戏的同一位建造者的物件数量没有上限。
+At most {#1} objects of one builder of each kind in what a game is handed at once.	一次交给游戏的内容中，同一位建造者每种物件最多{#1}个。
+Objects are handed however close together they stand.	无论物件靠得多近，都会交出。
+An object closer than {#1} m to one of its kind already handed is left out of that answer.	与已交出的同类物件相距不到{#1}米的物件，会从这次回应中略去。
+Every player near you is shown to you, however many there are.	你附近的每位玩家都会显示给你，不论有多少。
+At most {#1} of the players near you are shown to you at once: your friends first, then the nearest.	同时最多向你显示附近的{#1}名玩家：好友优先，然后是最近的。
+Any player may publish jobs (convoys and races) here.	任何玩家都可以在这里发布任务（车队和竞速）。
+Only members publish jobs here; everyone may run them.	只有成员可以在这里发布任务；所有人都可以玩。
+Only the server's owner publishes jobs here; everyone may run them.	只有服务器所有者可以在这里发布任务；所有人都可以玩。
+No jobs are published here.	这里不发布任务。
+Jobs here may show messages and markers only: no weather, no traps.	这里的任务只能显示消息和标记：没有天气，没有陷阱。
+Jobs here may show messages and bring timefall; no traps.	这里的任务可以显示消息并带来时间雨；没有陷阱。
+Jobs here may bring timefall and MULE traps (camps alarmed, MULEs sent); no boss traps.	这里的任务可以带来时间雨和米尔人陷阱（惊动营地、派出米尔人）；没有首领陷阱。
+Jobs here may use every action, boss traps included (a catcher or another boss brought into the open world).	这里的任务可以使用所有动作，包括首领陷阱（把捕捉者或其他首领带到开放世界中）。
+Job actions that change the save (a catcher's crater) are allowed.	允许会改变存档的任务动作（比如捕捉者留下的坑洞）。
+Job actions that would change a player's save are refused.	会改变玩家存档的任务动作会被拒绝。
+A job may stand in a Boss Battle replay in the private room for a boss trap (the temporary fallback).	任务可以用私人套间里的首领战回放来代替首领陷阱（临时备用方案）。
+The private-room Boss Battle fallback for boss traps is off.	首领陷阱用私人套间首领战回放的备用方案已关闭。
+Hostile mode: runners of a hostile race may shove each other, when both opted in. How hard players can hurt each other is the rule hostile_damage.	敌对模式：敌对竞速的参赛者在双方都选择加入时可以互相推搡。能伤到对方多重，由规则hostile_damage决定。
+Hostile mode is off: nobody can shove or hurt another player.	敌对模式已关闭：任何人都不能推搡或伤害其他玩家。
+Hostile mode, full damage: gunfire, punches and kicks between opted-in runners of a hostile race cost blood; the shove still costs stamina. Cargo is never damaged by players.	敌对模式，完整伤害：敌对竞速中已选择加入的参赛者之间的枪击、拳打和脚踢会损失血量；推搡仍只消耗耐力。货物绝不会被玩家损坏。
+Hostile mode, stamina only: a hit between runners of a hostile race costs stamina at most, never blood or cargo. Gunfire at another player does no damage.	敌对模式，仅耐力：敌对竞速的参赛者之间的一次命中最多消耗耐力，绝不损失血量或货物。向其他玩家开枪不造成伤害。
+Under full hostile damage, one hit takes at most {#1} of a player's blood.	在完整敌对伤害下，一次命中最多扣除玩家{#1}的血量。
+A round that lands under full hostile damage does only what the game itself does.	在完整敌对伤害下，命中的子弹只造成游戏本身的效果。
+Under full hostile damage, each round that lands on a player takes {#1} blood from the player on top of what the game does (within the hit cap and the per-second budget, never below a fifth of the player's blood).	在完整敌对伤害下，每发命中玩家的子弹在游戏自身效果之外额外扣除{#1}血量（受单次上限和每秒额度限制，不会让玩家的血量低于五分之一）。
+Under full hostile damage, all hits on one player together take at most {#1} of the player's blood in a second.	在完整敌对伤害下，对同一名玩家的所有命中合计每秒最多扣除其{#1}的血量。
+In a hostile race, friends may shove each other too.	在敌对竞速中，好友之间也可以互相推搡。
+In a hostile race, friends cannot shove each other.	在敌对竞速中，好友之间不能互相推搡。
+The server never starts something by itself.	服务器从不自行发起活动。
+Every {#1} minutes the server invites everyone to one of its jobs or matches, when at least two are here and nobody else asks (with open_play).	每隔{#1}分钟，在至少有两人在线且没人发起其他活动时，服务器会邀请所有人参加它的一个任务或比赛（需要open_play）。
+Everyone who joins can look for something to play in the game: this server's jobs and matches, and the Strandbox to make their own when they may publish. No setting is needed.	所有加入的人都能在游戏中找东西玩：这台服务器的任务和比赛，以及在可发布时用来自制的Strandbox。无需任何设置。
+Jobs and the Strandbox are on only for players who turned them on in their launcher.	任务和Strandbox只对在启动器中自己开启了它们的玩家开放。
+Job boards and ranks are shown.	显示任务榜和排名。
+Job boards and ranks are hidden; runs are kept for their players.	隐藏任务榜和排名；成绩仍为玩家保留。
+Only members publish route challenges; everyone may run them.	只有成员可以发布路线挑战；所有人都可以玩。
+Only the server's owner publishes route challenges; everyone may run them.	只有服务器所有者可以发布路线挑战；所有人都可以玩。
+No route challenges are published here.	这里不发布路线挑战。
+Any player may publish a route challenge for the others to run.	任何玩家都可以发布路线挑战供其他人来玩。
+Enemies one player puts down here, and camps they alarm, are down and alarmed for the others too; timefall where one player stands falls there for the others.	一名玩家在这里击倒的敌人和惊动的营地，对其他人也同样是被击倒和被惊动的；一名玩家所在处下的时间雨，其他人那里也会下。
+Each player's enemies are their own.	每位玩家的敌人各自独立。
+Cargo one player sets down here, and the vehicles they leave, lie there for the others until someone takes them.	一名玩家在这里放下的货物和留下的载具，会留在原地供其他人使用，直到有人拿走。
+Cargo and vehicles stay in the world of whoever left them.	货物和载具留在留下它们的玩家的世界里。
+MULE loot restocks after {#1} minutes.	米尔人战利品在{#1}分钟后补充。
+Ledger cases stay carried while their porter is absent.	账本货箱在其派送员离开期间仍被携带。
+Ledger cases return to ground after their porter is absent for {#1} seconds.	账本货箱在其派送员离开{#1}秒后落回地面。
+What one player leaves in a facility's shared locker is there for the others; the first who takes it has it, and its owner gets a like.	一名玩家留在设施共享储物柜里的东西，其他人也能拿到；谁先拿到就归谁，物主会得到一个赞。
+What you leave in a shared locker stays in your own world.	你留在共享储物柜里的东西留在你自己的世界里。
+Players you have a strand contract with (made in the game): their structures, signs, locker cases and lost cargo come first in what your game is handed.	与你订立了羁绊契约的玩家（在游戏中订立）：他们的建筑、指示牌、储物柜货箱和遗失货物在交给你游戏的内容中排在前面。
+Strand contracts are kept, but what your game is handed does not depend on them.	羁绊契约会保留，但交给你游戏的内容不受其影响。
+The game's leaderboards (races, the firing range, ranking orders) rank you among the players here. Warning: the game can crash with this on.	游戏的排行榜（竞速、射击场、排名订单）会把你与这里的玩家一起排名。警告：开启后游戏可能崩溃。
+The game's leaderboards are off here: no ranking season is open.	这里关闭了游戏的排行榜：没有开放的排名赛季。
+Players can see each other's server statistics.	玩家可以看到彼此的服务器统计。
+Each player sees only their own server statistics.	每位玩家只能看到自己的服务器统计。
+Players can talk here with text chat (Y in the game).	玩家可以在这里用文字聊天交流（游戏中按Y）。
+Players may read the web dashboard.	玩家可以查看网页仪表盘。
+The web dashboard is off.	网页仪表盘已关闭。
+Only the owner may read the web dashboard.	只有所有者可以查看网页仪表盘。
+Travel to another player is off.	传送到其他玩家身边已关闭。
+Travel to another player: {1} (player keys required).	传送到其他玩家身边：{1}（需要玩家密钥）。
+Travel allows at most {#1} carried cases per player.	传送时每位玩家最多可携带{#1}个货箱。
+Wait {#1} seconds between travel requests.	两次传送请求之间要等{#1}秒。
+Every player here is shown on the others' map, wherever they are, with the pins they put on their map.	这里的每位玩家，不论在哪里，都会连同其在地图上放置的标记显示在其他人的地图上。
+Other players and their map pins are not shown on the map here.	这里的地图上不显示其他玩家及其标记。
+Only what is on this server stands in the world here. What your save holds is hidden while you play here, and stays in your save.	这里的世界中只有这台服务器上的东西。你存档里的内容在你于此游玩时会被隐藏，但仍保留在存档中。
+Your save's structures stay in the world here, with this server's added.	你存档里的建筑会留在这里的世界中，并加上这台服务器的建筑。
+Story cargo: each player's own sharing setting applies.	剧情货物：按各玩家自己的共享设置。
+Story cargo: nobody shares story cases.	剧情货物：无人共享剧情货箱。
+Story cargo: every player with group orders enabled shares story cases, without a local sharing setting.	剧情货物：所有开启了组订单的玩家都共享剧情货箱，不看本地共享设置。
+Story cargo: each player's own finish style applies.	剧情货物：按各玩家自己的完成方式。
+Story cargo: the story host hands in; friends can choose the host's finished save at their next start. Everyone can still finish independently.	剧情货物：由剧情主机交付；好友下次开始时可以选择主机已完成的存档。所有人仍可独立完成。
+Story cargo: wait for players with the order at their destinations, then hand in together.	剧情货物：等接了该订单的玩家到达各自的目的地，再一起交付。
+Story cargo: each player finishes independently.	剧情货物：各玩家独立完成。
+Story orders: each player's own setting decides whether one player leads each order.	剧情订单：由各玩家自己的设置决定是否由一名玩家主导每个订单。
+Story orders: one player leads each main or sub order; the others' games leave its start and completion to that player and take the outcome from the group.	剧情订单：每个主线或支线订单由一名玩家主导；其他人的游戏把开始和完成交给该玩家，并从组里获取结果。
+Story orders: nobody is refused; every player starts and finishes their own orders, and the group is told who is on which.	剧情订单：没有人被拒绝；每位玩家自己开始、自己完成订单，组里会知道谁在做哪个。
+Play style: each player's own group settings apply.	玩法风格：按各玩家自己的组设置。
+Play style: the host's group settings apply to everyone who joins ({1}).	玩法风格：所有加入的人都采用主机的组设置（{1}）。
+Play style: the host's group settings apply to everyone who joins ({1}, with the host's own changes).	玩法风格：所有加入的人都采用主机的组设置（{1}，含主机自己的改动）。
+Story cargo: each player's own early-finish setting applies.	剧情货物：按各玩家自己的提前完成设置。
+Story cargo: a story order is finished only with every case; partial deliveries stay possible.	剧情货物：剧情订单必须集齐所有货箱才能完成；部分交付仍然可行。
+Story cargo: finishing a story order with cases missing needs the agreement of everyone who has the order.	剧情货物：缺少货箱时完成剧情订单，需要所有接了该订单的人同意。
+Story cargo: everyone may finish a story order with cases missing, as the game allows.	剧情货物：所有人都可以按游戏本身的规则，在缺少货箱时完成剧情订单。
+Cutscene follow: each player's own setting applies.	过场动画跟随：按各玩家自己的设置。
+Cutscene follow: a friend's cutscene does not start in anyone's game and moves nobody.	过场动画跟随：好友的过场动画不会在任何人的游戏里开始，也不会移动任何人。
+Cutscene follow: a friend's cutscene starts and brings only the players near it; the others keep playing.	过场动画跟随：好友的过场动画开始时只会带上附近的玩家；其他人继续游玩。
+Cutscene follow: a friend's cutscene starts in every game and brings everyone in the same area.	过场动画跟随：好友的过场动画会在每个游戏里开始，并带上同一区域内的所有人。
+Cutscenes: each player's own skip setting applies.	过场动画：按各玩家自己的跳过设置。
+Cutscenes: every player skips their own; nobody votes.	过场动画：各自跳过；无需投票。
+Cutscenes: more than half of the players in a cutscene must vote to skip it; then all of them skip.	过场动画：过场动画中过半数的玩家投票跳过，然后所有人一起跳过。
+Cutscenes: every player in a cutscene must vote to skip it; then all of them skip.	过场动画：过场动画中每位玩家都投票跳过，然后所有人一起跳过。
+Cutscenes: the host decides whether the players in a cutscene skip it (more than half decide if the host is not in it).	过场动画：由主机决定是否跳过（主机不在其中时，由过半数的玩家决定）。
+Deliveries made together: when you deliver an order with other players near you, each of them gets likes from you, and you from them.	一起送货：你在附近有其他玩家时交付订单，他们每个人都会从你这里得到赞，你也会从他们那里得到赞。
+Deliveries are each player's own: nobody is credited for being near.	送货只算各自的：不会因在附近而给任何人计功。
+Each player's active orders (destination, cargo count, size class, premium) are shown to the others on the delivery board, so they can team up.	每位玩家进行中的订单（目的地、货物数量、尺寸等级、优先）会显示在配送看板上供其他人查看，方便组队。
+The delivery board is off: nobody sees the others' orders.	配送看板已关闭：没有人能看到别人的订单。
+Free build: structures can stand anywhere, on each other and inside walls.	自由建造：建筑可以放在任何地方，叠在一起，也可以嵌进墙里。
+The game's usual rules decide where structures can stand.	建筑能放在哪里，由游戏的常规规则决定。
+Test mode: unlimited materials (U), stamina and blood for everyone here. For testing: the game does not play as it should.	测试模式：这里所有人的材料（U）、耐力和血量无限。仅供测试：游戏不会按正常方式进行。
+No test mode: the game plays as usual.	没有测试模式：游戏照常进行。
+Proximity voice chat is on for players within 30 m (opt in under launcher Settings; unencrypted UDP).	30米内的玩家开启了就近语音聊天（需在启动器设置中选择加入；未加密的UDP）。
+Proximity voice chat is off on this server.	这台服务器已关闭就近语音聊天。
+Players are known by the key their launcher made: nobody signs in, builds or withdraws in another player's name (the traffic is not encrypted).	玩家靠其启动器生成的密钥来识别：没人能以别人的名义登录、建造或撤回（通信没有加密）。
+No player keys: whoever has the group's key can sign in or act as any player. For friends only.	无玩家密钥：有组密钥的人可以冒充任何玩家登录或行事。仅限好友。
+Nobody imports collections here.	这里无人可以导入合集。
+Members import collections (shared groups of structures) here; others do not.	这里成员可以导入合集（共享的一组建筑）；其他人不行。
+Only the server's owner imports collections here.	这里只有服务器所有者可以导入合集。
+Any player may import a collection (a shared group of structures) here.	任何玩家都可以在这里导入合集（共享的一组建筑）。
+What an imported structure carried in materials is recorded with it (nothing is taken yet).	导入建筑所带的材料会随之记录（目前不会扣除任何东西）。
+Importing a collection costs nothing.	导入合集不花任何东西。
+World cargo is shared when cargo sharing is on.	开启货物共享时，世界货物是共享的。
+World cargo stays in each player's own game.	世界货物留在各玩家自己的游戏里。
+The paths you walk stay in your own world.	你走过的路径留在你自己的世界里。
+The paths members walk show in the other players' worlds; the most walked first.	成员走过的路径会显示在其他玩家的世界里；走得最多的优先。
+The paths players walk show in the other players' worlds; the most walked first.	玩家走过的路径会显示在其他玩家的世界里；走得最多的优先。
+A walked path never fades.	走过的路径永不消失。
+A walked path fades after {#1} days unless it is walked again.	走过的路径在{#1}天后消失，除非再次被走过。
+It has {#1} now.	它现在有{#1}个。
+
+# ==== Pages and messages the game itself draws: the keys (F1), the server (P), the players (O), hand-over, travel, what became of a build
+This page	本页
+Mark a bug for the report	为报告标记一个错误
+Build your own job, from the air	在空中搭建你自己的任务
+Ping (hold: where you look)	标记地点（按住：你看的地方）
+Ping	标记地点
+Like the nearest player	给最近的玩家点赞
+Hand the cargo you hold to the player next to you	把你手上的货物交给身边的玩家
+Carry a nearby player who is down or caught by BTs (again: set them down)	背起附近被击晕或被BT抓住的玩家（再按一次：放下）
+Next to another player's vehicle: load the cargo you hold onto it	在另一名玩家的载具旁：把你手上的货物装上去
+Help a nearby player caught by BTs struggle free, or give blood to one who is down or caught	帮助附近被BT抓住的玩家挣脱，或给被击晕或被抓住的玩家输血
+Give blood to a nearby player who is down or caught by BTs	给附近被击晕或被BT抓住的玩家输血
+Record a route; at a loaded challenge's start: start it with the players near	录制路线；在已加载挑战的起点：与附近的玩家一起开始
+Record a route	录制路线
+Drop test materials	投放测试材料
+Catch up with the story	追上剧情进度
+Server and players	服务器与玩家
+Quick chat	快速聊天
+Test mode switches	测试模式开关
+Players near you; [ and ] watch one, Esc stops	你附近的玩家；按[和]观战某人，按Esc停止
+{1} (hold)	{1}（按住）
+Say (Enter sends, Esc cancels)	说话（Enter发送，Esc取消）
+paste	粘贴
+Players: {#1} · ping {#2} ms	玩家：{#1} · 延迟{#2}毫秒
+Players: {#1}	玩家：{#1}
+page {#1}	第{#1}页
+watch another	观战另一位
+stop watching	停止观战
+watch a player	观战玩家
+Nobody else on this server now.	这台服务器上现在没有别人。
+in private room	在私人套间
+in another region	在另一个地区
+another region	另一个地区
+place not known	地点未知
+caught by BTs	被BT抓住
+loading	载入中
+riding	骑乘中
+Watching {1}: {2}	正在观战{1}：{2}
+{1} north	北{1}
+{1} north-east	东北{1}
+{1} east	东{1}
+{1} south-east	东南{1}
+{1} south	南{1}
+{1} south-west	西南{1}
+{1} west	西{1}
+{1} north-west	西北{1}
+This server	这台服务器
+{1} ({2} rules)	{1}（{2}条规则）
+Online now: {#1}	当前在线：{#1}
+Players known here: {#1} of {#2}	这里已知的玩家：{#1}/{#2}
+No server.	没有服务器。
+Near you: nobody	你附近：无人
+Near you: {1}	你附近：{1}
+Rules {#1} of {#2}	规则{#1}/{#2}
+Next page	下一页
+Go to player	前往玩家
+Travel to {1}?	传送到{1}身边？
+Next player	下一位玩家
+No player is available for travel. Both must be in play, on foot, within the cargo rule and in the same region.	没有可传送的玩家。双方都必须在游戏中、步行、符合货物规则，并且在同一地区。
+Asking the server for travel...	正在向服务器请求传送...
+Travel: waiting for the server. Try P again.	传送：正在等待服务器。请再按一次P。
+Travel refused or the server did not answer.	传送被拒绝，或服务器没有响应。
+Travel could not move this porter.	传送无法移动这名派送员。
+Travel is unavailable on this game build.	这个游戏版本不支持传送。
+Travel landing check failed. See the co-op log.	传送落点检查失败。请查看合作日志。
+Travel refused: {1}.	传送被拒绝：{1}。
+Nobody is near enough to like.	附近没有可以点赞的人。
+You offer {1} your cargo. H again takes it back.	你把货物交给{1}。再按H可收回。
+You took {1}'s cargo.	你接收了{1}的货物。
+You are too far from {1} to take it.	你离{1}太远，无法接收。
+Someone else took {1}'s cargo first.	别人先接收了{1}的货物。
+{1} could not hand the cargo over.	{1}无法交出货物。
+Could not take {1}'s cargo now: it waits for you on the server.	现在无法接收{1}的货物：它在服务器上等你。
+Test mode: materials dropped.	测试模式：材料已投放。
+Unlimited stamina	无限耐力
+Unlimited blood	无限血量
+Unlimited battery (not vehicles yet)	无限电量（暂不含载具）
+{1} delivered your lost cargo: {2}.	{1}送出了你遗失的货物：{2}。
+{1} delivered {#2} of your lost cargo: {3}.	{1}送出了你{#2}件遗失的货物：{3}。
+{#1} case	{#1}个货箱
+{#1} cases	{#1}个货箱
+Delivered together with {1}: they are credited.	与{1}一起送货：已为对方计功。
+Delivered together with {1}: {2}.	与{1}一起送货：{2}。
+a porter	一名派送员
+order no. {#1}	订单编号{#1}
+premium	优先
+Your {1} is now shared on {2}.	你的{1}现已在{2}上共享。
+{#1} of your builds are now shared on {2}.	你的{#1}件建造现已在{2}上共享。
+Your {1} is not shared on {2}: {3}	你的{1}没有在{2}上共享：{3}
+{#1} of your builds are not shared on {2}: {3}	你的{#1}件建造没有在{2}上共享：{3}
+only members' builds are shared here.	这里只共享成员的建造。
+no builds are shared here.	这里不共享任何建造。
+you have reached the limit of shared builds here.	你已达到这里的共享建造上限。
+builds are not shared here.	这里不共享建造。
+the owner did not accept it.	所有者没有接受它。
+the owner did not accept them.	所有者没有接受它们。
+Your {1} is kept for you on {2} (your choice).	你的{1}在{2}上为你保留（你的选择）。
+{#1} of your builds are kept for you on {2} (your choice).	你的{#1}件建造在{2}上为你保留（你的选择）。
+Your {1} is kept for you on {2}: {3}	你的{1}在{2}上为你保留：{3}
+{#1} of your builds are kept for you on {2}: {3}	你的{#1}件建造在{2}上为你保留：{3}
+Your {1} is waiting for the owner's review on {2}.	你的{1}在{2}上等待所有者审核。
+{#1} of your builds are waiting for the owner's review on {2}.	你的{#1}件建造在{2}上等待所有者审核。
+Your {1} is waiting for your answer on {2}: offer it in the launcher.	你的{1}在{2}上等待你的回答：请在启动器中提供它。
+{#1} of your builds are waiting for your answer on {2}: offer them in the launcher.	你的{#1}件建造在{2}上等待你的回答：请在启动器中提供它们。
+this server	这台服务器

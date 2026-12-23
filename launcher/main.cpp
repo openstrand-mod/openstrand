@@ -218,7 +218,7 @@ HWND controlNamed(const char* name,int page,int id,const wchar_t* klass,const wc
 #define control(page,id,...) controlNamed(#id,page,id,__VA_ARGS__)
 void show(int id,bool yes){ShowWindow(child(id),yes?SW_SHOW:SW_HIDE);}
 // The height (logical) a label needs when wrapped to logical width w; an option (check box or radio) also keeps its row height.
-std::wstring said(const std::wstring& t){return common::tongue::foreign()?wtext(common::tongue::say(utf8(t))):t;}   // as it will be read: another language is longer
+std::wstring said(std::wstring t){if(!common::tongue::foreign())return t;t.erase(std::remove(t.begin(),t.end(),L'\r'),t.end());return wtext(launcher::face::say(utf8(t)));}   // as it will be read: another language is longer
 int wrapH(int id,int w){auto c=child(id);auto t=said(text(c));if(t.empty())return 0;return ui::lg(ui::textHeight(t,ui::px(w),ui::fontOf(ui::kindOf(c))))+4;}
 int optionH(int id,int w){auto t=said(text(child(id)));if(t.empty())return th::sizes.checkRow;return std::max<int>(th::sizes.checkRow,ui::lg(ui::textHeight(t,ui::px(w-32),ui::state().body))+10);}
 // The play style and the consequences (advice.h).
@@ -3106,6 +3106,7 @@ int WINAPI wWinMain(HINSTANCE instance,HINSTANCE,PWSTR,int showCommand){
         {int n=0;auto v=CommandLineToArgvW(GetCommandLineW(),&n);   // Setup's verbs: no window, no network
          if(v&&n>=3&&std::wstring(v[1])==L"--setup"&&std::wstring(v[2])==L"window"){   // Setup's window; where it cannot be drawn, the earlier one
              fs::path data=known(FOLDERID_LocalAppData)/install::DataFolder;bool test=false;std::wstring from;std::vector<fs::path> given;for(int i=3;i+1<n;++i)if(std::wstring(v[i])==L"--data-dir"){data=v[++i];test=true;}else if(std::wstring(v[i])==L"--from")from=v[++i];else if(std::wstring(v[i])==L"--game-dir")given.push_back(v[++i]);
+             settingsFile=data/"launcher.ini";try{saved.language=strand::iniGet(readIni(),"launcher","language");}catch(const std::exception&){}useLanguage();   // the one chosen in the launcher, else that of Windows
              LocalFree(v);const int c=setupwindow::open(instance,showCommand,data,test,given,migration);if(c>=0)return c;
              wchar_t self[32768],system[MAX_PATH];if(!GetModuleFileNameW(nullptr,self,32768)||!GetSystemDirectoryW(system,MAX_PATH))return install::Failed;
              const auto words=L"-NoProfile -ExecutionPolicy Bypass -STA -WindowStyle Hidden -File \""+(fs::path(self).parent_path()/L"installer-gui.ps1").wstring()+L"\" -SetupExe \""+from+L"\"";

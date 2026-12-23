@@ -18,7 +18,7 @@ std::string closest(const std::string& locale);                // of a Windows l
 enum class Said : uint8_t { Line,Name };
 class Table {
     struct Part { std::string text;int hole=0;bool number=false; };   // hole: 0 none, else which one follows the text
-    struct Pattern { std::vector<Part> from,to;size_t weight=0;bool loose=false; };   // loose: one word and then anything ("Hold {1}")
+    struct Pattern { std::vector<Part> from,to;size_t weight=0;bool loose=false,weak=false; };   // loose: one word and then anything ("Hold {1}"); weak: hardly a word between two places ("{1} and {2}")
 public:
     explicit Table(const std::string& tsv,std::string* why=nullptr);   // why: the first line that is not in the form, "" when all are
     std::string say(const std::string& english,Said as=Said::Line) const;   // the line itself when it is not known

@@ -54,6 +54,7 @@ Table::Table(const std::string& tsv,std::string* why):h_(std::make_shared<Hidden
         for(size_t i=0;i+1<p.from.size();++i)if(p.from[i].hole&&p.from[i+1].text.empty()&&p.from[i+1].hole)good=false;   // two holes side by side: nobody knows where one ends
         if(!good||!std::includes(a.begin(),a.end(),b.begin(),b.end())||!p.weight){bad("the places in braces do not fit");continue;}
         p.loose=p.from.size()==1&&p.from[0].hole&&!p.from[0].number&&p.from[0].text.find(' ')+1==p.from[0].text.size()&&p.from[0].text!="Leave "&&p.from[0].text!="By ";   // these two stand around a name on a card of our own
+        {size_t letters=0,words=0;for(auto& x:p.from){for(char c:x.text)letters+=(c>='a'&&c<='z')||(c>='A'&&c<='Z');words+=x.hole&&!x.number;}p.weak=words>1&&letters<4;}
         h_->patterns.push_back(std::move(p));++lines_;}
     std::stable_sort(h_->patterns.begin(),h_->patterns.end(),[](const Pattern& x,const Pattern& y){return x.weight>y.weight;});   // the one that says most
 }
@@ -82,6 +83,8 @@ bool Table::find(const std::string& s,std::string& out,int depth,Said as,bool wh
             if(held[x.hole].find(". ")!=std::string::npos&&!(i+1==p.from.size()&&x.text.size()>1&&(x.text.compare(x.text.size()-2,2,": ")==0||x.text.compare(x.text.size()-2,2,"] ")==0)))fits=false;
             if(x.number&&!numberLike(held[x.hole]))fits=false;
             if(i+1==p.from.size()&&at!=s.size())fits=false;}
+        // Where hardly a word holds two places together, both are to be known: any sentence has an "and".
+        if(fits&&p.weak)for(auto& x:p.from)if(x.hole&&!x.number&&fits){std::string v;fits=numberLike(held[x.hole])||find(held[x.hole],v,depth+1,Said::Name);}
         if(!fits)continue;
         out.clear();
         for(auto& x:p.to){out+=x.text;if(x.hole){std::string v;out+=numberLike(held[x.hole])||!find(held[x.hole],v,depth+1,Said::Name)?held[x.hole]:v;}}

@@ -1,9 +1,16 @@
 # Translating OpenStrand
 
-How what the launcher and the drawing over the game say gets into another language, and how to correct or add one. For
-players who speak it and for contributors. The launcher follows Windows, the drawing over the game follows the game's own text
-language, and **Settings**, **Language** in the launcher sets both. The text the game itself draws (its captions, its message feed) is not part
-of this yet.
+How what OpenStrand says gets into another language, and how to correct or add one. For players who speak it and for
+contributors.
+
+| What | Its language |
+|---|---|
+| The launcher and Setup | The one of Windows |
+| What is drawn over the game: building, F11, matches, the title card | The one the game's texts are set to |
+| Lines in the game's own message feed, its captions and dialogues | The one the game's texts are set to; English when **Language** says another one, because the game's letters are made for its own language |
+| Logs, the status page (F5), the server's console and dashboard | English |
+
+**Settings**, **Language** in the launcher sets the first two.
 
 - [Correct a line](#correct-a-line)
 - [Add a language](#add-a-language)
@@ -25,7 +32,8 @@ The English lines are in [`lang/keys.txt`](../../lang/keys.txt); they have to be
 
 Copy `lang/keys.txt`, translate what you want (a line that is missing stays English), put `@name`, a Tab and the
 language's own name on top, and try it as `lang.tsv` as above. Then add it as `lang/CODE.tsv` with a pull request; the
-code is the one Windows uses (`de`, `pt-BR`, `zh-Hans`).
+code is the one Windows uses (`de`, `pt-BR`, `zh-Hans`). German, French, Spanish, Brazilian Portuguese, Russian, Japanese, Korean and Simplified Chinese are
+there; none of them has been read through by a player who speaks it yet.
 
 ## The files
 

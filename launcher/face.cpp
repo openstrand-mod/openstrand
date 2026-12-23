@@ -272,7 +272,7 @@ void body(const Pen& p,const View& v,float x,float y,float w,float h,const char*
     ImGui::SetCursorScreenPos({x-room,y-above});
     if(ImGui::BeginChild(name,{w+2*room,h+above},ImGuiChildFlags_NavFlattened,ImGuiWindowFlags_NoBackground)){
         const auto o=ImGui::GetCursorScreenPos();const Pen q{ImGui::GetWindowDrawList(),p.f,p.k,p.t,p.dt,p.calm};
-        for(auto& n:v.nodes)if(n.id!=skip)node(q,n,o.x+room,o.y+above,o.x+room+w);
+        for(auto& n:v.nodes)if(!skip||n.id!=skip)node(q,n,o.x+room,o.y+above,o.x+room+w);
         ImGui::SetCursorScreenPos({o.x,o.y});ImGui::Dummy({1,low+above+24*p.k});}
     ImGui::EndChild();}
 // A question or a message, over everything.
@@ -380,7 +380,7 @@ std::vector<Act> drawSetup(const Setup& s,const Fonts& f,float w,float h,float k
         ImGui::EndChild();y+=std::max(row,std::min(room,float(s.games.size())*(row+10*k)+4*k))+(s.games.empty()?-row:0)+2*k;
         {const float bw=p.measure(f.text,Body,say("Choose another folder...")).x+34*k;if(button(p,Setup::Browse,x,y,bw,36*k,say("Choose another folder..."),Is::Button,!busy))click(Setup::Browse);if(button(p,Setup::Again,x+bw+10*k,y,std::max(120*k,p.measure(f.text,Body,say("Look again")).x+34*k),36*k,say("Look again"),Is::Button,!busy))click(Setup::Again);}
         float oy=foot-options+4*k;const std::pair<int,std::pair<const char*,bool>> all[]={{Setup::Shortcut,{"Put OpenStrand on my desktop",s.shortcut}},{Setup::Invites,{"Open invite links from friends with OpenStrand",s.invites}},{Setup::Firewall,{"Let friends join the games I host  (Windows asks you once)",s.firewall}}};
-        for(auto& o:all){Node n;n.id=o.first;n.is=Is::Check;n.text=say(o.second.first);if(const auto t=n.text.find("  (");t!=std::string::npos)n.text.erase(t);n.checked=o.second.second;n.enabled=!s.games.empty();const float before=acts.size();check(p,n,x,oy,cw,28*k);(void)before;
+        for(auto& o:all){Node n;n.id=o.first;n.is=Is::Check;n.text=o.second.first;if(const auto t=n.text.find("  (");t!=std::string::npos)n.text.erase(t);n.text=say(n.text);n.checked=o.second.second;n.enabled=!s.games.empty();const float before=acts.size();check(p,n,x,oy,cw,28*k);(void)before;
             if(o.first==Setup::Firewall)p.text(f.text,13.5f,x+55*k+p.measure(f.text,Body,n.text).x+12*k,oy+5*k,Faint,say("Windows asks you once"));oy+=36*k;}
         p.d->AddLine({x,foot+2*k},{x+cw,foot+2*k},Hair,k);const float by=foot+20*k,bw=std::max(210*k,p.measure(f.bold,17.5f,s.primary).x+70*k);
         if(button(p,Setup::Primary,x+cw-bw,by,bw,50*k,s.primary,Is::Primary,s.ready)||(s.ready&&!s.box.on&&!navSeen()&&ImGui::IsKeyPressed(ImGuiKey_Enter,false)))click(Setup::Primary);
