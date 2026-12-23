@@ -283,9 +283,19 @@ bool flycamAllowed(Runtime& r){return r.inWorldNow()&&!(r.cache.local.flags&(ds:
         if(editor->things().size()<=1&&!flyHand->open()){flyHand->open(true);flyHand->point(0,mod::flyedit::Hand::npos);}   // nothing made yet: a whole job to begin with
         if(!flyLock.take&&sampler)flyLock=mod::dialog::nativeLock(*sampler,0x4d464c59);   // 'MFLY'
         flyLocked=flyLock.take&&flyLock.take();
-        flycamPinning=true;flycamReleaseFrom=0;flycamObserver(true);editor->hide();mod::creator::deal(uint32_t(mod::nowMs()));
+        flySteps(0);flycamPinning=true;flycamReleaseFrom=0;flycamObserver(true);editor->hide();mod::creator::deal(uint32_t(mod::nowMs()));
         note(("STRANDBOX flying"+std::string(flyLocked?"":" (the controls could not be locked)")+"\n").c_str());
     }
+    // The first flights (firststeps.h): what he has tried is kept in mod/firststeps.txt; who has jobs of his own already is not told how.
+    mod::firststeps::Seen Runtime::flySeen() const {return {flyHand->open(),editor->things().size(),editor->revision(),flyHand->item(),{flycamView.at[0],flycamView.at[1],flycamView.at[2]}};}
+    void Runtime::flySteps(uint64_t now){
+        if(modFolder.empty()||!flyHand||!editor)return;
+        const auto file=modFolder/"firststeps.txt";
+        if(!flyGuide){std::string kept;{std::ifstream f(file);std::getline(f,kept);}bool built=!editor->kits().empty();std::error_code e;
+            for(std::filesystem::directory_iterator i(modFolder/"jobs",e),end;!built&&!e&&i!=end;i.increment(e))built=i->is_regular_file(e)&&i->path().filename().string().rfind("autosave",0)!=0;
+            flyGuide=std::make_unique<mod::firststeps::Guide>(kept,built);if(!flyGuide->over())note("STRANDBOX first steps\n");}
+        if(!now)flyGuide->begin(flySeen());else flyGuide->saw(flySeen(),now);
+        if(flyGuide->changed()){std::string why;if(!common::replaceFile(file,flyGuide->kept(),why))note(("STRANDBOX first steps not kept: "+why+"\n").c_str());}}
     // The things of his own (kits.h): one file each in jobs/kits, read once, written and deleted as he keeps and deletes them.
     void Runtime::flyKits(){
         if(flyKitsRead||!editor||modFolder.empty())return;
@@ -400,6 +410,7 @@ bool flycamAllowed(Runtime& r){return r.inWorldNow()&&!(r.cache.local.flags&(ds:
     void Runtime::flyEnd(){
         if(!flyEditing)return;
         flyWrite(false);flySave();flyShow(mod::nowMs(),true);if(flyHand)flyHand->open(false);if(flyKeys){flyKeys=false;if(editorKeys.give)editorKeys.give();}
+        if(flyGuide)flyGuide->end();
         flyEditing=false;flyingKey=0;flyReturn=FlyReturn::No;mod::overlay::publish(nullptr);
         if(flyHand&&editor)for(auto& l:flyHand->stop())editor->apply(l,{},mod::nowMs());
         if(flyLocked&&flyLock.give)flyLock.give();
@@ -427,7 +438,7 @@ bool flycamAllowed(Runtime& r){return r.inWorldNow()&&!(r.cache.local.flags&(ds:
     // Back to Sam, or to the job's start to play it: the world is loaded there first, so nobody falls and no loading screen comes.
     void Runtime::flyBack(FlyReturn to){
         flyReturn=to;flyReturnFrom=mod::nowMs();
-        if(to==FlyReturn::Play){flyResume=flycamView;
+        if(to==FlyReturn::Play){flyResume=flycamView;if(flyGuide){flyGuide->plays(flyReturnFrom);flySteps(flyReturnFrom);}
             const auto& at=editor->dryStart();flycamSamT.position={at.x,at.z,at.y};flycamSamAt=flycamSamT.position;}
         const auto& p=flycamSamT.position;
         const bool farAway=std::hypot(p[0]-flycamView.at[0],p[1]-flycamView.at[1])>FlyNearMetres;
@@ -492,6 +503,7 @@ bool flycamAllowed(Runtime& r){return r.inWorldNow()&&!(r.cache.local.flags&(ds:
         if(flyWriting){v.asks=flyAsks.what;v.typed=flyTyped;}
         for(auto& b:along.others())v.builders.push_back({b.name,b.at,b.heading,b.chosen});
         if(flyReturn!=FlyReturn::No)v.waiting=flyReturn==FlyReturn::Play?"Going there to play it":"Back to Sam";
+        if(flyGuide&&flyGuide->shown(mod::nowMs())&&flyReturn==FlyReturn::No&&!flyWriting){v.steps.title=flyGuide->title();for(auto& r:flyGuide->rows(flyPadUsed))v.steps.rows.push_back({r.key,r.text,r.done});}
         v.cursor=flyCursor;v.cx=flyCx;v.cy=flyCy;return v;
     }
     // The whole job from above and back to where he was, or the thing that is chosen now.
@@ -515,7 +527,7 @@ bool flycamAllowed(Runtime& r){return r.inWorldNow()&&!(r.cache.local.flags&(ds:
     void Runtime::flyTick(uint64_t now){
         if(!editor||!editor->active()){flycamStop("the draft was closed");return;}
         if(now>=flyShelfAt+500){flyShelfAt=now;flyShelf(false);}
-        flyDraw();
+        flySteps(now);flyDraw();
         if(flyReturn!=FlyReturn::No){
             const auto& p=flycamSamT.position;const auto g=groundUnder(p[0],p[1],p[2]);
             const bool there=g.found&&std::fabs(g.z-p[2])<5&&now>=flyReturnFrom+flySettleMs;

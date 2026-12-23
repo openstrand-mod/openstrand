@@ -21,6 +21,7 @@ verification status is in [STATUS.md](STATUS.md).
   for letters its keyboard does not write. The search while building and in F11 finds a thing by its name in your language and in English. Everyone in the group needs this version for it.
 - **A row in two clicks.** Place one thing, hold **Ctrl** and click where its row ends: a fence, a wall or a street of ruins stands there end to end, checkpoints, enemies or cargo evenly between the two ends. **In a row** in the settings changes how
   many. Not seen live.
+- **First steps.** Whoever has not built before sees five things to try on the first flights with **F6**, ticked off as they are done, and then never again. Not seen live.
 - **What is new,** told once after an update in the launcher, and any time under **More**.
 - **A message, rain or a wave every so many seconds.** A job's trigger that comes after a time can come again and again.
 

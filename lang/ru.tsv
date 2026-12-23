@@ -15,13 +15,13 @@ A zone to hold in a storm, with cover around it.	Зона, которую нуж
 Ambush	Засада
 A quiet road, until someone walks into the wrong place.	Тихая дорога — пока кто-нибудь не зайдёт куда не надо.
 Last stand	Последний рубеж
-A watchtower, a shelter, and MULEs who keep coming.	Вышка, укрытие и МУЛы, которые всё идут и идут.
+A watchtower, a shelter, and MULEs who keep coming.	Сторожевая вышка, убежище от темпорального дождя и МУЛы, которые всё идут и идут.
 Heist	Ограбление
 The cargo is in their camp. Get in, get it, get out.	Груз в их лагере. Войти, взять, уйти.
 Through the BTs	Сквозь Тварей
 One small crate, and the dead between you and its place.	Один маленький ящик и мертвецы между вами и местом назначения.
 Boss fight	Бой с боссом
-A titan, a shelter to hide in, and points for beating it.	Титан, укрытие и очки за победу над ним.
+A titan, a shelter to hide in, and points for beating it.	Титан, убежище от темпорального дождя и очки за победу над ним.
 Surprise me	Удиви меня
 What it is about	О чём это
 Who is in the way	Кто на пути
@@ -65,7 +65,7 @@ Heavy to carry.	Тяжёлый в переноске.
 Ceramics crate	Ящик с керамикой
 Chemicals crate	Ящик с химикатами
 Middling to carry.	Средний по весу.
-Special alloys crate	Ящик с особыми сплавами
+Special alloys crate	Ящик со спецсплавами
 The heaviest crate.	Самый тяжёлый ящик.
 Chiral crystals	Хиральные кристаллы
 Light, and worth picking up.	Лёгкие, и их стоит подбирать.
@@ -75,23 +75,23 @@ Fast, light, and it jumps.	Быстрый, лёгкий и прыгает.
 Truck	Грузовик
 Slow and strong: carries a lot of cargo.	Медленный и прочный: везёт много груза.
 Structures	Постройки
-Timefall shelter	Укрытие от дождя
+Timefall shelter	Убежище от темпорального дождя
 Keeps the timefall off. Rest and repair cargo under it.	Защищает от темпорального дождя. Под ним можно отдохнуть и починить груз.
 Generator	Генератор
 Charges vehicles and gear next to it.	Заряжает технику и снаряжение рядом с собой.
 Postbox	Почтовый ящик
 Stores cargo for everyone.	Хранит груз для всех.
-Watchtower	Вышка
+Watchtower	Сторожевая вышка
 Climb it to look far and mark what you see.	Заберитесь, чтобы осмотреться и отметить увиденное.
-Zip-line	Канатная дорога
-Two within reach of each other carry you across.	Две опоры в пределах досягаемости перенесут вас на другую сторону.
+Zip-line	Трос
+Two within reach of each other carry you across.	Два троса в пределах досягаемости друг друга перенесут вас на другую сторону.
 Bridge, 30 m	Мост, 30 м
 Crosses up to 30 metres.	Перекрывает до 30 метров.
 Bridge, 45 m	Мост, 45 м
 Crosses up to 45 metres.	Перекрывает до 45 метров.
 Chiral bridge	Хиральный мост
 A light bridge over a chasm.	Лёгкий мост через пропасть.
-Jump ramp	Трамплин
+Jump ramp	Пандус для прыжков
 Sends a trike flying.	Отправляет трицикл в полёт.
 Ruins	Руины
 Ruined building	Разрушенное здание
@@ -127,8 +127,8 @@ Bunker wall	Стена бункера
 Thick walls around a bunker.	Толстые стены вокруг бункера.
 Gate	Ворота
 Big doors, open or shut. They do not move.	Большие двери, открытые или закрытые. Они не двигаются.
-Distribution center	Распределительный центр
-Halls, terminals and walls of the distribution centers.	Залы, терминалы и стены распределительных центров.
+Distribution center	Распределитель
+Halls, terminals and walls of the distribution centers.	Залы, терминалы и стены распределителей.
 Prepper's place	Убежище выживальщика
 Hatches, water tanks and antennas.	Люки, водяные баки и антенны.
 Hospital	Больница
@@ -137,16 +137,16 @@ Laboratory	Лаборатория
 Rooms full of pipes and cables.	Комнаты, полные труб и кабелей.
 Incinerator	Мусоросжигатель
 The incinerator, in parts.	Мусоросжигатель по частям.
-Wind farm	Ветряная электростанция
-The towers and halls of the wind farm.	Башни и залы ветряной электростанции.
+Wind farm	Ветроэлектростанция
+The towers and halls of the wind farm.	Башни и залы ветроэлектростанции.
 Port	Порт
 Quays, piers and dock halls.	Причалы, пирсы и портовые залы.
 Research station	Исследовательская станция
 Observatory and weather station.	Обсерватория и метеостанция.
 Farm	Ферма
 The farm, whole.	Ферма целиком.
-Private room	Личная комната
-What is in Sam's room, without Sam.	Всё, что в комнате Сэма, но без Сэма.
+Private room	Личное помещение
+What is in Sam's room, without Sam.	Всё, что в личном помещении Сэма, но без Сэма.
 Road	Дорога
 Lanes to drive on. Tilt one and it is a ramp.	Полосы для езды. Наклоните — получится пандус.
 Wall	Стена
@@ -156,7 +156,7 @@ Slabs to stand on. Raise one and it is a roof.	Плиты, на которых �
 Pillar and arch	Столб и арка
 Columns, posts and arches.	Колонны, столбы и арки.
 Stairs and catwalk	Лестницы и мостки
-Steps, ladders and walkways.	Ступени, трапы и переходы.
+Steps, ladders and walkways.	Ступени, лестницы и переходы.
 Door and window	Дверь и окно
 Frames, shutters and panes.	Рамы, ставни и стёкла.
 Crane	Кран
@@ -227,8 +227,8 @@ Tree	Дерево
 Alive, dead and burnt.	Живые, мёртвые и сожжённые.
 Grass and plants	Трава и растения
 Grass, moss, ivy and ferns.	Трава, мох, плющ и папоротники.
-Tar	Дёготь
-Black puddles and shapes in the tar.	Чёрные лужи и фигуры в дёгте.
+Tar	Смола
+Black puddles and shapes in the tar.	Чёрные лужи и фигуры в смоле.
 Strands and coral	Нити и кораллы
 What hangs from the sky on the other side.	То, что свисает с неба на той стороне.
 Bones and bodies	Кости и тела
@@ -267,12 +267,12 @@ Floats, and bursts when touched.	Парит и лопается, если тро
 BT area with timefall	Зона Тварей с темпоральным дождём
 Timefall and BTs all around this place.	Темпоральный дождь и Твари вокруг этого места.
 BT hands	Руки Тварей
-Reach out of the tar and pull you in. Needs a BT area.	Тянутся из дёгтя и затягивают вас. Нужна зона Тварей.
+Reach out of the tar and pull you in. Needs a BT area.	Тянутся из смолы и затягивают вас. Нужна зона Тварей.
 War machines	Боевые машины
 Fixed gun, WW1	Стационарное орудие, Первая мировая
 Holds a trench on its own.	Самостоятельно удерживает окоп.
-Fixed gun, Demens	Стационарное орудие, Деменсы
-A gun nest of the Demens.	Орудийное гнездо Деменсов.
+Fixed gun, Demens	Стационарное орудие, деменсы
+A gun nest of the Demens.	Орудийное гнездо деменсов.
 Fixed gun, rubber	Стационарное орудие, резиновое
 Rubber bullets: hurts, does not kill.	Резиновые пули: больно, но не смертельно.
 Shell launcher, WW1	Миномёт, Первая мировая
@@ -292,13 +292,13 @@ Mortar, Vietnam	Миномёт, Вьетнам
 Drops shells on you from above.	Обрушивает на вас снаряды сверху.
 Bosses	Боссы
 Titan	Титан
-As tall as a tower. The ground around it turns to tar.	Высотой с башню. Земля вокруг превращается в дёготь.
+As tall as a tower. The ground around it turns to tar.	Высотой с башню. Земля вокруг превращается в смолу.
 Whale	Кит
-Swims through tar and sky.	Плавает в дёгте и по небу.
+Swims through tar and sky.	Плавает в смоле и по небу.
 Octopus catcher	Ловец-осьминог
 A catcher with grabbing arms.	Ловец с хватающими щупальцами.
 Lion catcher	Ловец-лев
-A lion of tar: fast, and it leaps.	Лев из дёгтя: быстрый и прыгучий.
+A lion of tar: fast, and it leaps.	Лев из смолы: быстрый и прыгучий.
 Ghost catcher	Ловец-призрак
 Rises where you stand, and grabs.	Поднимается там, где вы стоите, и хватает.
 Higgs	Хиггс
@@ -322,6 +322,7 @@ Today	Сегодня
 Catalogue	Каталог
 What will you make?	Что вы создадите?
 Type to search	Введите для поиска
+Here too:	Здесь тоже:
 Nothing here right now	Сейчас здесь пусто
 Nothing is called that	Ничего с таким названием
 Take	Взять
@@ -379,10 +380,10 @@ Closer than this, it leaves its route or its post.	Ближе этого он п
 Stands still	Стоит на месте
 The titan does not walk.	Титан не ходит.
 Flies	Летает
-The whale leaves the tar.	Кит покидает дёготь.
+The whale leaves the tar.	Кит покидает смолу.
 Calls for help	Зовёт на помощь
 More catchers come.	Приходят другие ловцы.
-Structures in its tar	Постройки в его дёгте
+Structures in its tar	Постройки в его смоле
 Whether your buildings sink during the fight.	Тонут ли ваши постройки во время боя.
 Sink	Тонут
 Stay up	Держатся
@@ -406,8 +407,8 @@ Shared with everyone	Общий для всех
 All players near meet the same one.	Все игроки рядом встречают одного и того же.
 Yes	Да
 No	Нет
-On	Вкл
-Off	Выкл
+On	Вкл.
+Off	Выкл.
 As usual	Как обычно
 Wanders	Бродит
 Holds its post	Держит пост
@@ -477,7 +478,7 @@ Sides are dealt out when it starts, and a side's points count together.	Стор
 Knocked out for	Выбывает на
 Who is beaten stands at the start again after this long. 0: the game's own way back, about two minutes.	Побеждённый снова оказывается на старте через это время. 0: обычный путь назад в игре, около двух минут.
 The Seam	Шов
-Time limit	Лимит времени
+Time limit	Ограничение времени
 {#1} min	{#1} мин
 {#1} s	{#1} с
 {#1} m	{#1} м
@@ -534,7 +535,7 @@ nothing to do yet	пока нечего делать
 Give it a goal: a checkpoint, a capture zone, cargo with a delivery point, or enemies to beat	Дайте ему цель: контрольную точку, зону захвата, груз с пунктом доставки или врагов
 
 # ==== In the game: what the keys do while building (the line at the bottom, and the card on H)
-Pick up	Поднять
+Pick up	Взять
 No ground here	Здесь нет земли
 Place {1}	Поставить {1}
 Let go to leave it here	Отпустите, чтобы оставить здесь
@@ -617,6 +618,17 @@ Back	Назад
 # ==== In the game: messages while building
 Point at the ground to play from there.	Укажите на землю, чтобы играть отсюда.
 Point at a thing to choose it as well.	Укажите на вещь, чтобы выбрать и её.
+that is there once	такое бывает только одно
+choose one thing first: its row goes from there to here	сначала выберите вещь: ряд пойдёт от неё досюда
+point further away: the row goes from what is chosen to there	укажите дальше: ряд пойдёт от выбранного дотуда
+there is no room for more of these in this job	в задании больше нет места для таких вещей
+{#1} in a row: the job has no room for more	В ряд: {#1}. В задании больше нет места
+{#1} in a row: no more in one	В ряд: {#1}. Больше в одном нельзя
+{#1} in a row	В ряд: {#1}
+choose one more; on the ground: a row to there	выберите ещё одну вещь; на земле: ряд до этого места
+Choose a thing first: Ctrl and click makes a row from it to there.	Сначала выберите вещь: Ctrl + щелчок создаёт ряд от неё до этого места.
+As many as this from one end to the other, evenly apart.	Столько штук от одного конца до другого, на равном расстоянии.
+a row to here	ряд досюда
 Point at the ground to place it.	Укажите на землю, чтобы поставить.
 Point at something to delete it.	Укажите на что-нибудь, чтобы удалить.
 Choose something to copy first.	Сначала выберите, что копировать.
@@ -741,7 +753,7 @@ Matches	Матчи
 Deliveries and races	Доставки и гонки
 Fights	Бои
 Everything	Всё
-Porters of the week	Доставщики недели
+Porters of the week	Курьеры недели
 {#1} point	очков: {#1}
 {#1} points	очков: {#1}
 {#1} job done	заданий выполнено: {#1}
@@ -775,7 +787,7 @@ Build along	Строить вместе
 I liked it	Мне понравилось
 Tell {1}, and put {2} further up for everyone.	Сообщить {1} и поднять {2} выше для всех.
 its maker	автор
-Like	Нравится
+Like	Лайк
 Near you	Рядом с вами
 Is in {1} right now.	Сейчас в {1}.
 Join under Right now.	Присоединяйтесь в «Прямо сейчас».
@@ -784,7 +796,7 @@ Wants to play {1}.	Хочет сыграть в {1}.
 Is building "{1}".	Строит «{1}».
 Is out in the world.	Гуляет по миру.
 You are set down beside them; Go back, under Right now, brings you here again.	Вас поставят рядом; «Вернуться» в «Прямо сейчас» вернёт вас сюда.
-As a porter	Как доставщик
+As a porter	Как курьер
 {#1} likes	лайков: {#1}
 {#1} like	лайков: {#1}
 {#1} km travelled	км пути: {#1}
@@ -795,7 +807,7 @@ Going to other players is off on this server.	Переходы к другим �
 On this server you can only go to friends. Add each other under Friends in the launcher.	На этом сервере можно переходить только к друзьям. Добавьте друг друга в «Друзья» в лаунчере.
 {1} is on another part of the map. Travel there first.	{1} в другой части карты. Сначала доберитесь туда.
 Not now: get off your vehicle, put your cargo down, and wait until a scene is over.	Сейчас нельзя: слезьте с транспорта, положите груз и дождитесь конца сцены.
-{1} is busy right now: in a scene, in a private room or on the way. Try again in a moment.	{1} сейчас занят: в сцене, в личной комнате или в пути. Попробуйте через минуту.
+{1} is busy right now: in a scene, in a private room or on the way. Try again in a moment.	{1} сейчас занят: в сцене, в личном помещении или в пути. Попробуйте через минуту.
 On the way to {1}...	Идём к {1}...
 Not while you are in {1}.	Нельзя, пока вы в {1}.
 Not so soon after the last time. Try again in a moment.	Слишком скоро после прошлого раза. Попробуйте через минуту.
@@ -908,11 +920,11 @@ hold {1} for your group	удерживайте {1} для вашей групп�
 {1} for what works	{1} для того, что работает
 
 # ==== In the game: a match or a run (the cards at the top while playing)
-Knocked out	Выбыл
+Knocked out	Без сознания
 You play on from the start	Вы продолжаете со старта
 Contested	Спорная
 You hold it: 1 point a second	Вы удерживаете её: 1 очко в секунду
-gave up	сдался
+gave up	сход
 of {#1}	из {#1}
 your best	ваш лучший
 the best	лучший
@@ -964,7 +976,7 @@ Deliver {#1} cases to {2}	Доставьте в {2}: {#1} шт.
 Beat the enemies	Победите врагов
 Beat the boss.	Победите босса.
 Trap: beat the boss.	Ловушка: победите босса.
-To the private room...	В личную комнату...
+To the private room...	В личное помещение...
 Stay alive	Выживите
 Hold {1}	Удерживайте {1}
 Follow the line	Следуйте за линией
@@ -975,7 +987,7 @@ The end	Конец
 # ==== Launcher: home page (the five ways to play)
 What do you want to do?	Что вы хотите сделать?
 Play your story with friends. You get an invite to send.	Пройдите свою историю с друзьями. Вы получите приглашение, чтобы отправить.
-Your friend sent you an invite? Paste it and play.	Друг прислал приглашение? Вставьте его и играйте.
+Your friend sent you an invite? Paste it and play.	Вам прислали приглашение? Вставьте его и играйте.
 Matches and deliveries with everyone on the main server. No invite needed.	Матчи и доставки со всеми на главном сервере. Приглашение не нужно.
 Your co-op story on your own. Press F6 in the game to build jobs.	Ваша кооперативная история в одиночку. Нажмите F6 в игре, чтобы строить задания.
 Your own saves and the game's own online service, with only the comfort switches you like.	Ваши сохранения и собственный онлайн-сервис игры, только с теми удобствами, которые вам нравятся.
@@ -1083,7 +1095,7 @@ Your playthroughs could not be read, so the game is not started. Close the launc
 This server does not keep a story save.	Этот сервер не хранит сохранение истории.
 The host's story save could not be read ({1}), so you start from your own save.	Не удалось прочитать сохранение истории хозяина ({1}), поэтому вы начинаете со своего сохранения.
 The host has no save yet: you start the group's new story together.	У хозяина ещё нет сохранения: вы вместе начинаете новую историю группы.
-The host is further ahead than you (play time {#1}).	Хозяин ушёл дальше вас (время игры: {#1}).
+The host is further ahead than you (play time {#1}).	У хозяина прогресс дальше вашего (время игры: {#1}).
 You keep your own save; to take the host's, change When you join its server in Playthroughs.	Ваше сохранение остаётся; чтобы взять сохранение хозяина, измените «Когда вы присоединяетесь к его серверу» в «Прохождениях».
 The host's save replaces your own, which was further ahead.	Сохранение хозяина заменяет ваше, которое ушло дальше.
 Your own save is kept in the history.	Ваше сохранение остаётся в истории.
@@ -1457,7 +1469,7 @@ The corridor's width	Ширина коридора
 The start zone's radius	Радиус зоны старта
 The finish zone's radius	Радиус зоны финиша
 The grace	Допуск
-The time limit	Лимит времени
+The time limit	Ограничение времени
 The number of cases	Число ящиков
 This route cannot be shared so: {1}.	Этим маршрутом так делиться нельзя: {1}.
 Host or join a group server first: challenges are kept on the group's server.	Сначала создайте групповой сервер или присоединитесь к нему: испытания хранятся на сервере группы.
@@ -1495,13 +1507,13 @@ The normal game	Обычная игра
 
 # ==== Launcher: starting and joining (messages)
 {1} launch requested using separate co-op saves.	Запрошен запуск {1} с отдельными кооперативными сохранениями.
-Paste the group invite your friend sent you first (it starts with DSG-), or their openstrand:// link.	Сначала вставьте приглашение в группу, которое прислал друг (оно начинается с DSG-), или его ссылку openstrand://.
+Paste the group invite your friend sent you first (it starts with DSG-), or their openstrand:// link.	Сначала вставьте приглашение в группу, которое вам прислали (оно начинается с DSG-), или ссылку openstrand://.
 This is an invite to the two-player connection, which is retired. Ask your friend to choose Host a game and send you the group invite (it starts with DSG-).	Это приглашение в соединение на двоих, которое снято. Попросите друга выбрать «Создать игру» и прислать вам приглашение в группу (оно начинается с DSG-).
 Paste a group invite (it starts with DSG-) or an openstrand:// link.	Вставьте приглашение в группу (оно начинается с DSG-) или ссылку openstrand://.
 Addresses and the earlier two-player invites no longer join a game.	Адреса и прежние приглашения на двоих больше не подключают к игре.
 That is a link to a job on the main server. Join takes you there.	Это ссылка на задание на главном сервере. «Присоединиться» перенесёт вас туда.
 That is a group invite. Join starts your game on your friend's server.	Это приглашение в группу. «Присоединиться» запускает вашу игру на сервере друга.
-That is not a group invite yet. Copy the whole line your friend sent you; it starts with DSG-.	Это пока не приглашение в группу. Скопируйте всю строку, которую прислал друг; она начинается с DSG-.
+That is not a group invite yet. Copy the whole line your friend sent you; it starts with DSG-.	Это пока не приглашение в группу. Скопируйте всю строку, которую вам прислали; она начинается с DSG-.
 This is an invite to the retired two-player connection: ask for a group invite (DSG-).	Это приглашение в снятое соединение на двоих: попросите приглашение в группу (DSG-).
 
 # ==== Launcher: updates (page About, questions)
@@ -1526,7 +1538,7 @@ Skipped. You will be told about a newer version.	Пропущено. Вам со
 Type with the controller	Ввод с геймпада
 
 # ==== Launcher: the game's own online service (question before turning it on)
-Your game stays signed in to its own online service with your account, as without the mod: strangers' structures, likes and your lost cargo are there.	Ваша игра остаётся в собственном онлайн-сервисе под вашим аккаунтом, как без мода: постройки незнакомцев, лайки и ваш потерянный груз на месте.
+Your game stays signed in to its own online service with your account, as without the mod: strangers' structures, likes and your lost cargo are there.	Ваша игра остаётся в собственном онлайн-сервисе под вашим аккаунтом, как без мода: постройки незнакомцев, лайки и ваш утерянный груз на месте.
 What you build goes to the service once, from your game, and friends who have this on too get a copy of it in theirs, as you get theirs.	То, что вы строите, один раз уходит в сервис из вашей игры, а друзья, у которых это тоже включено, получают его копию у себя, как и вы получаете их.
 Each of you chooses this for themselves.	Каждый выбирает это для себя.
 While it is on, you play a save of your own, never the host's, and these are off for you: the Strandbox and matches, cargo and materials shared with friends, and entries in the game's leaderboards.	Пока это включено, вы играете своё сохранение, а не хозяина, и для вас отключены: Strandbox и матчи, груз и материалы, общие с друзьями, и записи в таблицах лидеров игры.
@@ -1571,7 +1583,7 @@ Copy invite	Скопировать приглашение
 Dismiss	Скрыть
 Send diagnostics	Отправить диагностику
 Matches, deliveries and fights with everyone on the main server. No invite needed.	Матчи, доставки и бои со всеми на главном сервере. Приглашение не нужно.
-Paste the invite your friend sent you.	Вставьте приглашение, которое прислал друг.
+Paste the invite your friend sent you.	Вставьте приглашение, которое вам прислали.
 Your own saves, online as usual, plus the comfort switches you like.	Ваши сохранения, онлайн как обычно, плюс удобства, которые вам нравятся.
 The main server does not answer now	Главный сервер сейчас не отвечает
 
@@ -1580,13 +1592,13 @@ Your name	Ваше имя
 The game as it is: your own saves and the game's own online service.	Игра как есть: ваши сохранения и собственный онлайн-сервис игры.
 Nothing of co-op is in it.	Ничего от кооператива в ней нет.
 OpenStrand adds only what you turn on here.	OpenStrand добавляет только то, что вы включаете здесь.
-These are the same switches as in Settings, Group settings, I have played this before.	Это те же переключатели, что в «Настройки», «Настройки группы», «Я уже играл».
+These are the same switches as in Settings, Group settings, I have played this before.	Это те же переключатели, что в «Настройки», «Настройки группы», «Игра мне знакома».
 A start from Steam, Epic or the Xbox app itself has none of them.	Запуск из Steam, Epic или самого приложения Xbox их не содержит.
 No camera swing at BTs	Без поворота камеры на Тварей
 Pages after a delivery go by themselves	Страницы после доставки закрываются сами
 Loading screens close by themselves	Экраны загрузки закрываются сами
 Skip scenes the game repeats	Пропускать повторяющиеся сцены
-Skip every cutscene	Пропускать все кат-сцены
+Skip every cutscene	Пропускать все ролики
 Fewer labels on loaded cargo	Меньше подписей на загруженном грузе
 No labels on loaded cargo	Без подписей на загруженном грузе
 Choose another server from a list	Выбрать другой сервер из списка
@@ -1595,7 +1607,7 @@ Change...	Изменить...
 Invite your friends	Пригласите друзей
 My friends are not at my home: open my router's port while I host	Мои друзья не у меня дома: открыть порт роутера, пока я хозяин
 Stay on the game's own online service while we play	Оставаться в собственном онлайн-сервисе игры, пока мы играем
-Paste the invite your friend sent you. It starts with DSG- or openstrand://	Вставьте приглашение, которое прислал друг. Оно начинается с DSG- или openstrand://
+Paste the invite your friend sent you. It starts with DSG- or openstrand://	Вставьте приглашение, которое вам прислали. Оно начинается с DSG- или openstrand://
 Your friend chooses Host a game and sends you the invite. Join starts your game on their server.	Друг выбирает «Создать игру» и присылает вам приглашение. «Присоединиться» запускает вашу игру на его сервере.
 Host and play	Создать и играть
 Server directory address (the list is read from it; no address is built in)	Адрес каталога серверов (список читается с него; встроенного адреса нет)
@@ -1731,8 +1743,8 @@ Watch other players' deliveries	Смотреть доставки других �
 Story bosses together (everyone)	Сюжетные боссы вместе (для всех)
 MULEs react to every Sam (everyone; recommended)	МУЛы реагируют на каждого Сэма (для всех; рекомендуется)
 Fights together: offer mine, join others' (everyone)	Бои вместе: предлагать свои, присоединяться к чужим (для всех)
-Skipping a cutscene:	Пропуск кат-сцены:
-Watching a friend's cutscene:	Просмотр кат-сцены друга:
+Skipping a cutscene:	Пропуск роликов:
+Watching a friend's cutscene:	Просмотр ролика друга:
 Waiting for votes (10 to 120 s)	Ожидание голосов (от 10 до 120 с)
 Players enter within (10 to 600 s)	Игроки входят в течение (от 10 до 600 с)
 Other players' characters far away (saves frame rate; 0 means never)	Персонажи других игроков вдали (экономит кадры; 0 — никогда)
@@ -1749,12 +1761,12 @@ Carry a player who is down: H (everyone)	Нести упавшего игрок�
 Load cargo onto a friend's vehicle: hand-over key (everyone)	Погрузить груз на транспорт друга: клавиша передачи (для всех)
 Gestures: number pad 1 to 5	Жесты: цифровая клавиатура 1–5
 Player list: hold O	Список игроков: удерживайте O
-Share Odradek scans (everyone)	Делиться сканированием Одрадека (для всех)
+Share Odradek scans (everyone)	Делиться сканированием одрадека (для всех)
 Share map pins (everyone)	Делиться метками на карте (для всех)
 Signals of players near (everyone)	Сигналы игроков рядом (для всех)
 Shouts (everyone)	Крики (для всех)
 Blood for a player who is down: N (everyone)	Кровь для упавшего игрока: N (для всех)
-Lost cargo notices (everyone)	Уведомления о потерянном грузе (для всех)
+Lost cargo notices (everyone)	Уведомления об утерянном грузе (для всех)
 Materials and repairs together (everyone)	Материалы и ремонт вместе (для всех)
 Signs at once (everyone)	Знаки сразу (для всех)
 Story orders on screen: strip and group panel	Сюжетные заказы на экране: полоса и групповая панель
@@ -1768,7 +1780,7 @@ Vehicles left for the others (everyone)	Транспорт, оставленны
 Share voidout craters (everyone)	Делиться кратерами выплеска пустоты (для всех)
 Footpaths walked together (everyone)	Тропы, протоптанные вместе (для всех)
 Timefall wear in step (everyone)	Износ от темпорального дождя в такт (для всех)
-Ziplines across players (everyone)	Канатные дороги между игроками (для всех)
+Ziplines across players (everyone)	Тросы между игроками (для всех)
 Shared delivery board: P (everyone)	Общая доска доставок: P (для всех)
 Boss Battle replays together (everyone)	Повторы схваток с боссами вместе (для всех)
 Key to record a route:	Клавиша записи маршрута:
@@ -1778,10 +1790,10 @@ Key for the job board:	Клавиша доски заданий:
 Key to shove in a hostile race:	Клавиша толчка во враждебной гонке:
 The line under a setting says what your present choice means. "Everyone" means it only works between players who both have it on.	Строка под настройкой объясняет, что значит ваш выбор. «Для всех» значит, что оно работает только между игроками, у которых это включено.
 My character	Мой персонаж
-I have played this before	Я уже играл
+I have played this before	Игра мне знакома
 Story	История
 Playing together	Игра вместе
-Cutscenes	Кат-сцены
+Cutscenes	Ролики
 Other characters	Другие персонажи
 In development — not ready for testing	В разработке — не готово к тестированию
 Unfinished	Не завершено
@@ -1834,6 +1846,7 @@ This server's rules turn test mode on, so your game cannot stay on its own onlin
 This server gave your game no token, so your game cannot stay on its own online service here.	Этот сервер не выдал вашей игре токен, поэтому она не может оставаться в собственном онлайн-сервисе здесь.
 Turn off "Stay on the game's own online service" to play on this server.	Выключите «Оставаться в собственном онлайн-сервисе игры», чтобы играть на этом сервере.
 Your name must have 1..32 characters.	Имя должно быть от 1 до 32 символов.
+Use a name without quotation marks, backslashes or invisible characters.	Название без кавычек, обратных косых черт и невидимых символов.
 The host port must be 1024..65435.	Порт хозяина должен быть от 1024 до 65435.
 The group server's address must be a numeric IPv4 address.	Адрес группового сервера должен быть числовым адресом IPv4.
 This launcher has no player number yet. Start it again.	У этого лаунчера ещё нет номера игрока. Запустите его снова.
@@ -1883,7 +1896,7 @@ Shove key	Клавиша толчка
 
 # ==== Launcher: choosing a character
 Your character "{1}" is not known to this launcher: you appear as Sam.	Ваш персонаж «{1}» не известен этому лаунчеру: вы выглядите как Сэм.
-{1} is not offered: it draws nothing outside its cutscene, or is not tested yet.	{1} не предлагается: он ничего не рисует вне своей кат-сцены или ещё не проверен.
+{1} is not offered: it draws nothing outside its cutscene, or is not tested yet.	{1} не предлагается: он ничего не рисует вне своего ролика или ещё не проверен.
 You appear as Sam.	Вы выглядите как Сэм.
 This server does not allow {1}.	Этот сервер не разрешает: {1}.
 not offered yet	пока не предлагается
@@ -2071,7 +2084,7 @@ The staged save is unavailable.	Подготовленное сохранени�
 The staged save is too large.	Подготовленное сохранение слишком велико.
 The staged save could not be read.	Не удалось прочитать подготовленное сохранение.
 The host now plays another story playthrough. Continue from its save?	Хозяин теперь играет другое прохождение истории. Продолжить с его сохранения?
-The host finished a story order. Continue from their save, keeping your present save set in history?	Хозяин завершил сюжетный заказ. Продолжить с его сохранения, оставив ваш нынешний набор сохранений в истории?
+The host finished a story order. Continue from their save, keeping your present save set in history?	У хозяина завершён сюжетный заказ. Продолжить с его сохранения, оставив ваш нынешний набор сохранений в истории?
 The host's finished save could not be verified.	Не удалось проверить готовое сохранение хозяина.
 The staged save could not be verified.	Не удалось проверить подготовленное сохранение.
 
@@ -2099,7 +2112,7 @@ The story upload made no progress.	Отправка сохранения ист�
 # ==== Launcher: options and their help (titles and help texts; the help is shown sentence by sentence)
 The name the other players see with your character.	Имя, которое другие игроки видят у вашего персонажа.
 Start a game for friends to join on a group server: a shared story or each our own story.	Запустите игру, к которой присоединятся друзья на групповом сервере: общая история или у каждого своя.
-Join a game a friend hosts with their invite code, link or address.	Присоединитесь к игре, которую создал друг, по его коду приглашения, ссылке или адресу.
+Join a game a friend hosts with their invite code, link or address.	Присоединяйтесь к игре друга по коду приглашения, ссылке или адресу.
 Start the game with OpenStrand but nobody else.	Запустить игру с OpenStrand, но без других игроков.
 The Strandbox works too: F6 builds and tries jobs; publishing one needs a server.	Strandbox тоже работает: F6 — строить и пробовать задания; для публикации нужен сервер.
 Start the game as it is, with your own saves and its own online service, and only the comfort switches you turn on.	Запустить игру как есть, с вашими сохранениями и её собственным онлайн-сервисом, и только с теми удобствами, которые вы включите.
@@ -2109,11 +2122,11 @@ The same switch as in Group settings.	Тот же переключатель, ч
 The score, the likes and the grade after a delivery run through without a key.	Счёт, лайки и оценка после доставки проходят без нажатия клавиши.
 You still get all of it.	Вы по-прежнему получаете всё.
 A loading screen that is done goes away without a key.	Завершённый экран загрузки исчезает без нажатия клавиши.
-Scenes the game shows again and again, as handing in an order, the private room and the lift, are skipped by themselves; new ones play.	Сцены, которые игра показывает снова и снова, вроде сдачи заказа, личной комнаты и лифта, пропускаются сами; новые идут как обычно.
-Every cutscene that can be skipped is skipped by itself, the story too.	Каждая кат-сцена, которую можно пропустить, пропускается сама, и сюжетные тоже.
-On your vehicles and carriers one package of each kind keeps its name and light, the rest have none.	На вашем транспорте и переносчиках у одной посылки каждого вида остаётся имя и свет, у остальных их нет.
+Scenes the game shows again and again, as handing in an order, the private room and the lift, are skipped by themselves; new ones play.	Сцены, которые игра показывает снова и снова, вроде сдачи заказа, личного помещения и лифта, пропускаются сами; новые идут как обычно.
+Every cutscene that can be skipped is skipped by itself, the story too.	Каждый ролик, который можно пропустить, пропускается сам, и сюжетные тоже.
+On your vehicles and carriers one package of each kind keeps its name and light, the rest have none.	На вашем транспорте и воздушных транспортерах у одной посылки каждого вида остаётся имя и свет, у остальных их нет.
 Cargo on the ground is marked as before.	Груз на земле отмечен как раньше.
-Packages on your vehicles and carriers have no name and no light.	У посылок на вашем транспорте и переносчиках нет имени и света.
+Packages on your vehicles and carriers have no name and no light.	У посылок на вашем транспорте и воздушных транспортерах нет имени и света.
 Cargo on the ground is marked as before, and so is the vehicle.	Груз на земле отмечен как раньше, как и транспорт.
 Play on the main OpenStrand server with everyone: your own story and save, and matches and deliveries other players made.	Играйте на главном сервере OpenStrand со всеми: ваша история и сохранение, а также матчи и доставки других игроков.
 No invite is needed.	Приглашение не нужно.
@@ -2122,7 +2135,7 @@ Last mode	Последний режим
 Remembers whether you last chose to host, join, play solo or use a public server, so the launcher opens on it.	Запоминает, что вы выбрали в последний раз: создать, присоединиться, играть одному или открытый сервер, и лаунчер открывается на нём.
 Group invite	Приглашение в группу
 Where to join.	Куда присоединиться.
-Paste the group invite your friend sent you, or their OpenStrand link.	Вставьте приглашение в группу, которое прислал друг, или его ссылку OpenStrand.
+Paste the group invite your friend sent you, or their OpenStrand link.	Вставьте приглашение в группу, которое вам прислали, или ссылку OpenStrand.
 Join starts your game on their server.	«Присоединиться» запускает вашу игру на его сервере.
 Main button	Главная кнопка
 Does what the chosen mode says: hosts a group server and plays, joins a friend's group, starts solo play or joins the selected public server.	Делает то, что говорит выбранный режим: создаёт групповой сервер и играет, присоединяется к группе друга, запускает одиночную игру или присоединяется к выбранному открытому серверу.
@@ -2293,7 +2306,7 @@ It says nothing about you.	Оно ничего о вас не говорит.
 Back to the first screen.	Назад к первому экрану.
 Nothing you set is lost.	Ничего из заданного не теряется.
 How you play together	Как вы играете вместе
-Opens the play styles: what is shared, how cutscenes and orders work, for everyone who joins you.	Открывает стили игры: что общее, как работают кат-сцены и заказы, для всех, кто к вам присоединяется.
+Opens the play styles: what is shared, how cutscenes and orders work, for everyone who joins you.	Открывает стили игры: что общее, как работают ролики и заказы, для всех, кто к вам присоединяется.
 Open my router's port	Открыть порт роутера
 Needed when a friend outside your home cannot join you and you do not use Tailscale.	Нужно, если друг вне вашего дома не может присоединиться, а вы не пользуетесь Tailscale.
 Your router is asked to let players reach this PC while you host, and to close it again when you stop.	Роутер просят пропускать игроков к этому ПК, пока вы хозяин, и закрыть порт, когда вы закончите.
@@ -2331,7 +2344,7 @@ Open invite links here	Открывать ссылки-приглашения з
 Makes links that start with openstrand:// open in this launcher, for your Windows user only.	Заставляет ссылки, начинающиеся с openstrand://, открываться в этом лаунчере, только для вашего пользователя Windows.
 Story with friends	История с друзьями
 Recommended.	Рекомендуется.
-Friends who play the story together, with every new co-op feature on: cases of a shared order are one set, cargo is handed over and loaded, finishing early needs agreement, cutscenes are voted on.	Друзья проходят историю вместе, со всеми новыми кооперативными функциями: ящики общего заказа — один набор, груз передаётся и грузится, досрочное завершение требует согласия, кат-сцены решаются голосованием.
+Friends who play the story together, with every new co-op feature on: cases of a shared order are one set, cargo is handed over and loaded, finishing early needs agreement, cutscenes are voted on.	Друзья проходят историю вместе, со всеми новыми кооперативными функциями: ящики общего заказа — один набор, груз передаётся и грузится, досрочное завершение требует согласия, ролики решаются голосованием.
 Stay together	Держаться вместе
 For a group that does everything side by side: every case is needed and everyone votes.	Для группы, которая делает всё бок о бок: нужен каждый ящик и голосует каждый.
 One player who is away holds up the others.	Один отошедший игрок задерживает остальных.
@@ -2366,24 +2379,24 @@ Handing in a story order with cases missing: as the game allows, only when every
 Questions as dialogs	Вопросы диалогами
 When a friend asks to finish a story order early, the question opens as a dialog of the game's own (Agree, Decline, Later); your own question shows who agreed, with a way to withdraw it.	Когда друг просит завершить сюжетный заказ досрочно, вопрос открывается собственным диалогом игры («Согласен», «Отказать», «Позже»); ваш собственный вопрос показывает, кто согласился, и позволяет его отозвать.
 Needs Finishing early to ask.	Нужна настройка «Досрочное завершение», чтобы спрашивать.
-Skipping cutscenes	Пропуск кат-сцен
-Players in the same cutscene vote to skip it, or each skips alone.	Игроки в одной кат-сцене голосуют за её пропуск, или каждый пропускает сам.
-Holding F10 for 3 seconds always skips it for you alone.	Удержание F10 в течение 3 секунд всегда пропускает её только для вас.
-Watching a friend's cutscene	Просмотр кат-сцены друга
-A friend's cutscene starts for you and moves you there: never, near (120 m) or anywhere.	Кат-сцена друга начинается у вас и переносит вас туда: никогда, рядом (120 м) или где угодно.
+Skipping cutscenes	Пропуск роликов
+Players in the same cutscene vote to skip it, or each skips alone.	Игроки в одном ролике голосуют за его пропуск, или каждый пропускает сам.
+Holding F10 for 3 seconds always skips it for you alone.	Удержание F10 в течение 3 секунд всегда пропускает его только для вас.
+Watching a friend's cutscene	Просмотр ролика друга
+A friend's cutscene starts for you and moves you there: never, near (120 m) or anywhere.	Ролик друга начинается у вас и переносит вас туда: никогда, рядом (120 м) или где угодно.
 Automatic is near in a shared story, never in your own.	«Автоматически» — рядом в общей истории и никогда в своей.
-Private rooms and short cutscenes never move you.	Личные комнаты и короткие кат-сцены никогда вас не переносят.
+Private rooms and short cutscenes never move you.	Личные помещения и короткие ролики никогда вас не переносят.
 Distance of near	Расстояние «рядом»
-How many metres from a friend's cutscene you still count as near, from 0 (no limit) to 100000.	На сколько метров от кат-сцены друга вы ещё считаетесь рядом: от 0 (без предела) до 100000.
+How many metres from a friend's cutscene you still count as near, from 0 (no limit) to 100000.	На сколько метров от ролика друга вы ещё считаетесь рядом: от 0 (без предела) до 100000.
 The default is 120.	По умолчанию 120.
-Shortest cutscene that moves you	Самая короткая кат-сцена, которая вас переносит
-Cutscenes shorter than this many seconds, from 0 (any length) to 600, never move you; they may still start where you are.	Кат-сцены короче этого числа секунд, от 0 (любой длины) до 600, никогда вас не переносят; они всё равно могут начаться там, где вы.
+Shortest cutscene that moves you	Самый короткий ролик, который вас переносит
+Cutscenes shorter than this many seconds, from 0 (any length) to 600, never move you; they may still start where you are.	Ролики короче этого числа секунд, от 0 (любой длины) до 600, никогда вас не переносят; они всё равно могут начаться там, где вы.
 The default is 15.	По умолчанию 15.
 Waiting for votes	Ожидание голосов
 How many seconds, from 10 to 120, you wait for the others to vote before you can skip alone.	Сколько секунд, от 10 до 120, вы ждёте голосов остальных, прежде чем сможете пропустить сами.
 Does nothing while everyone skips alone.	Ничего не делает, пока все пропускают сами.
-Players in a cutscene together	Игроки в кат-сцене вместе
-How many seconds apart, from 10 to 600, players can enter the same cutscene and still vote together.	С каким промежутком в секундах, от 10 до 600, игроки могут войти в одну кат-сцену и всё же голосовать вместе.
+Players in a cutscene together	Игроки в ролике вместе
+How many seconds apart, from 10 to 600, players can enter the same cutscene and still vote together.	С каким промежутком в секундах, от 10 до 600, игроки могут войти в один ролик и всё же голосовать вместе.
 Quick chat wheel	Колесо быстрых фраз
 Hold X in the game to pick one of eight fixed lines to say to the group.	Удерживайте X в игре, чтобы выбрать одну из восьми готовых фраз для группы.
 Needs text chat on the server.	Нужен текстовый чат на сервере.
@@ -2408,7 +2421,7 @@ Carry a player who is down	Нести упавшего игрока
 Press H next to a player who is down or caught to carry them, and again to set them down.	Нажмите H рядом с упавшим или пойманным игроком, чтобы нести его, и снова, чтобы положить.
 H is also the hand-over key: it carries while a player near you is down or caught, and hands over otherwise.	H — это ещё и клавиша передачи: она несёт, пока игрок рядом упал или пойман, а в остальных случаях передаёт.
 Load cargo onto a friend's vehicle	Погрузить груз на транспорт друга
-Press the hand-over key next to another player's truck, bike or carrier to load the cargo you hold onto it.	Нажмите клавишу передачи рядом с грузовиком, мотоциклом или переносчиком другого игрока, чтобы погрузить на него груз, который вы держите.
+Press the hand-over key next to another player's truck, bike or carrier to load the cargo you hold onto it.	Нажмите клавишу передачи рядом с грузовиком, мотоциклом или воздушным транспортером другого игрока, чтобы погрузить на него груз, который вы держите.
 Needs other players shown and a server that keeps the cases.	Нужны «Показано других игроков» и сервер, хранящий ящики.
 Signals of players near	Сигналы игроков рядом
 Players near you who are down, caught or calling are told to you by name, with their blood and stamina.	Вам называют по имени игроков рядом, которые упали, пойманы или зовут, с их кровью и выносливостью.
@@ -2417,8 +2430,8 @@ A call from a player within 80 m is voiced on their body.	Зов игрока в
 Needs Signals of players near.	Нужны «Сигналы игроков рядом».
 Blood for a player who is down	Кровь для упавшего игрока
 Press N next to a player who is down or caught to give them blood.	Нажмите N рядом с упавшим или пойманным игроком, чтобы отдать ему кровь.
-Lost cargo notices	Уведомления о потерянном грузе
-You are told when another player delivers cargo you lost.	Вам сообщают, когда другой игрок доставляет груз, который вы потеряли.
+Lost cargo notices	Уведомления об утерянном грузе
+You are told when another player delivers cargo you lost.	Вам сообщают, когда другой игрок доставляет ваш утерянный груз.
 Needs the server's notice key, which a current server gives.	Нужна клавиша уведомлений сервера, которую даёт текущий сервер.
 Materials and repairs together	Материалы и ремонт вместе
 The materials and repairs of a shared structure follow the structure, whoever pays.	Материалы и ремонт общей постройки идут вместе с постройкой, кто бы ни платил.
@@ -2445,24 +2458,24 @@ For players who do not read the tips.	Для игроков, которые не
 In a group with a vote it votes for you.	В группе с голосованием голосует за вас.
 For players who have seen it all.	Для игроков, которые видели всё.
 Others see you as this character, and with See myself as my character on, so do you.	Другие видят вас этим персонажем, а при включённом «Видеть себя своим персонажем» — и вы.
-A few characters that draw nothing outside their cutscene are not offered, and a server may allow only some.	Несколько персонажей, ничего не рисующих вне своей кат-сцены, не предлагаются, а сервер может разрешать лишь некоторых.
-Sam, Fragile and Cliff (naked) are naked on purpose.	Сэм, Фрэджайл и Клифф (голый) голые намеренно.
+A few characters that draw nothing outside their cutscene are not offered, and a server may allow only some.	Несколько персонажей, ничего не рисующих вне своего ролика, не предлагаются, а сервер может разрешать лишь некоторых.
+Sam, Fragile and Cliff (naked) are naked on purpose.	Сэм, Фрэджайл и Клифф (голый) нарочно изображены голыми.
 Host's cargo in my game	Груз хозяина в моей игре
 First join of a shared story: your game holds a copy of the host's loose cargo.	Первое присоединение к общей истории: ваша игра хранит копию неприкреплённого груза хозяина.
 Ask shows a question in the game; the other choices answer it for you.	«Спросить» показывает вопрос в игре; другие варианты отвечают за вас.
 Put aside items are kept safe (F9 gives them back).	Отложенные вещи хранятся в безопасности (F9 возвращает их).
 See the other players as the characters they chose.	Видеть других игроков теми персонажами, которых они выбрали.
-A player may pick a naked body on purpose (Sam, Fragile or Cliff, as in their cutscenes): that is not a fault.	Игрок может нарочно выбрать голое тело (Сэм, Фрэджайл или Клифф, как в их кат-сценах): это не ошибка.
+A player may pick a naked body on purpose (Sam, Fragile or Cliff, as in their cutscenes): that is not a fault.	Игрок может нарочно выбрать голое тело (Сэм, Фрэджайл или Клифф, как в их роликах): это не ошибка.
 Off draws everyone as Sam, which is easier on a weak PC.	«Выкл» рисует всех как Сэма, что легче для слабого ПК.
 See yourself as the character you picked, not only the others.	Видеть себя тем персонажем, которого вы выбрали, а не только остальных.
-You are Sam again in the private room, while your clothes change, in loads and cutscenes.	Вы снова Сэм в личной комнате, пока меняется одежда, при загрузках и в кат-сценах.
+You are Sam again in the private room, while your clothes change, in loads and cutscenes.	Вы снова Сэм в личном помещении, пока меняется одежда, при загрузках и в роликах.
 Off keeps your own Sam.	«Выкл» оставляет вашего Сэма.
 Gestures	Жесты
 Keys 1 to 5 on the number pad make your character gesture, and the players near you see it.	Клавиши 1–5 на цифровой клавиатуре заставляют вашего персонажа жестикулировать, и игроки рядом это видят.
 Player list	Список игроков
 Hold O to list the players on the server with distance and state.	Удерживайте O, чтобы увидеть список игроков сервера с расстоянием и состоянием.
 [ and ] mark one and show where they are; the camera does not follow them.	[ и ] отмечают одного и показывают, где он; камера за ним не следует.
-Share Odradek scans	Делиться сканированием Одрадека
+Share Odradek scans	Делиться сканированием одрадека
 When you scan, the players near you are told what it found, as a message and marks.	Когда вы сканируете, игроки рядом узнают, что найдено, сообщением и метками.
 Share map pins	Делиться метками на карте
 The pins you put on your map show on the other players' maps with your name, and theirs on yours.	Метки, поставленные вами на карте, показываются на картах других игроков с вашим именем, а их — на вашей.
@@ -2481,14 +2494,14 @@ Paths other players walked are asked for and handed to your game, the most walke
 The server's footpath rule must allow it.	Должно разрешать правило троп сервера.
 Timefall wear in step	Износ от темпорального дождя в такт
 A shared structure wears the same in every game: yours follows the builder's.	Общая постройка изнашивается одинаково в каждой игре: ваша следует за строителем.
-Ziplines across players	Канатные дороги между игроками
-The ziplines other players built join your network: broken links are repaired and levels are shared.	Канатные дороги, построенные другими игроками, присоединяются к вашей сети: разорванные звенья чинятся, а уровни общие.
+Ziplines across players	Тросы между игроками
+The ziplines other players built join your network: broken links are repaired and levels are shared.	Тросы, построенные другими игроками, присоединяются к вашей сети: разорванные звенья чинятся, а уровни общие.
 Needs Build other players' structures in Settings.	Нужна настройка «Строить постройки других игроков» в «Настройках».
 Shared delivery board	Общая доска доставок
 Press P, then Next page, to see the other players' active orders with destination and cargo.	Нажмите P, затем «Следующая страница», чтобы увидеть активные заказы других игроков с местом назначения и грузом.
 The server's board rule must allow it.	Должно разрешать правило доски сервера.
 Boss Battle replays together	Повторы схваток с боссами вместе
-A Boss Battle replay you start also starts in the private rooms of players who chose this, and you fight one boss.	Повтор схватки с боссом, который вы запустили, также запускается в личных комнатах игроков, выбравших это, и вы сражаетесь с одним боссом.
+A Boss Battle replay you start also starts in the private rooms of players who chose this, and you fight one boss.	Повтор схватки с боссом, который вы запустили, также запускается в личных помещениях игроков, выбравших это, и вы сражаетесь с одним боссом.
 Needs a group server that shares enemies, and Story bosses together for one shared boss.	Нужны групповой сервер, делящийся врагами, и «Сюжетные боссы вместе» для одного общего босса.
 Key to record a route	Клавиша записи маршрута
 The key that records a route in the game and starts a challenge at its start.	Клавиша, которая записывает маршрут в игре и начинает испытание на его старте.
@@ -2542,14 +2555,14 @@ Unfinished: the game's own scan reveal is not shown for another player's scan.	�
 
 # ==== Launcher: advice (play styles, their settings and values)
 For 2 to 4 friends at about the same place in the story, with every new co-op feature on.	Для 2–4 друзей примерно на одном месте сюжета, со всеми новыми кооперативными функциями.
-Friends with the same story order share its cases through the server: each case is in one porter's hands at a time.	Друзья с одним сюжетным заказом делят его ящики через сервер: каждый ящик в руках одного доставщика.
+Friends with the same story order share its cases through the server: each case is in one porter's hands at a time.	Друзья с одним сюжетным заказом делят его ящики через сервер: каждый ящик в руках одного курьера.
 Whoever takes it has it, and the others' copies go.	Кто взял, у того и есть, а у остальных копии исчезают.
 Each of you still hands in and finishes your own order, so everyone's story moves on.	Каждый по-прежнему сдаёт и завершает свой заказ сам, поэтому история каждого идёт дальше.
 You can hand cargo to a friend next to you (H) and load it onto their vehicle.	Можно передать груз другу рядом (H) и погрузить на его транспорт.
 Finishing an order with cases missing needs a friend to agree (hold F10).	Завершение заказа с недостающими ящиками требует согласия друга (удерживайте F10).
-A cutscene is skipped when more than half of you vote for it.	Кат-сцена пропускается, когда за это голосует больше половины.
+A cutscene is skipped when more than half of you vote for it.	Ролик пропускается, когда за это голосует больше половины.
 Players near each other meet the same MULEs in the same places and fight story bosses and catchers together.	Игроки рядом встречают одних и тех же МУЛов в одних и тех же местах и вместе сражаются с сюжетными боссами и ловцами.
-Signals, shouts, blood and rescue, lost-cargo notices, craters, vehicles, ziplines, map pins, gestures, quick chat and the player list are on.	Включены сигналы, крики, кровь и спасение, уведомления о потерянном грузе, кратеры, транспорт, канатные дороги, метки на карте, жесты, быстрые фразы и список игроков.
+Signals, shouts, blood and rescue, lost-cargo notices, craters, vehicles, ziplines, map pins, gestures, quick chat and the player list are on.	Включены сигналы, крики, кровь и спасение, уведомления об утерянном грузе, кратеры, транспорт, тросы, метки на карте, жесты, быстрые фразы и список игроков.
 Options that are in development or unfinished stay off.	Параметры в разработке или не завершённые остаются выключенными.
 More keys to know.	Нужно знать больше клавиш.
 A case a friend carries stays theirs: finish early only with their agreement, or wait.	Ящик, который несёт друг, остаётся его: завершайте досрочно только с его согласия или ждите.
@@ -2560,14 +2573,14 @@ For a group that always plays at the same time and wants to do everything side b
 Missing cases appear once everyone with the order is at the destination.	Недостающие ящики появляются, когда все с этим заказом у места назначения.
 Everything else is on as in Story with friends.	Всё остальное включено, как в «История с друзьями».
 An order is finished only with every case.	Заказ завершается только со всеми ящиками.
-A cutscene is skipped only when everyone votes for it.	Кат-сцена пропускается, только когда за это голосуют все.
+A cutscene is skipped only when everyone votes for it.	Ролик пропускается, только когда за это голосуют все.
 One player who is away or idle holds up the others.	Один отошедший или бездействующий игрок задерживает остальных.
 Choose another style when someone has to leave for a while.	Выберите другой стиль, если кому-то нужно отлучиться.
 The same, but always all at once: nobody goes ahead alone.	То же, но всегда все сразу: никто не уходит вперёд один.
 For friends who each play their own story side by side and want company, without the newer co-op features.	Для друзей, каждый из которых играет свою историю бок о бок и хочет компанию, без новых кооперативных функций.
 You see each other and each other's structures, and deliver alone.	Вы видите друг друга и постройки друг друга, а доставляете в одиночку.
 The new features (signals, rescue, story bosses, catcher fights, vehicles and the rest) are off; you can switch any of them on.	Новые функции (сигналы, спасение, сюжетные боссы, бои с ловцами, транспорт и остальное) выключены; любую можно включить.
-Nobody waits for anybody, and everyone skips cutscenes on their own.	Никто никого не ждёт, и каждый пропускает кат-сцены сам.
+Nobody waits for anybody, and everyone skips cutscenes on their own.	Никто никого не ждёт, и каждый пропускает ролики сам.
 Your stories drift apart quickly, and then you no longer have the same orders.	Ваши истории быстро расходятся, и тогда у вас больше нет одинаковых заказов.
 A shared order still shares its cases.	Общий заказ по-прежнему делит свои ящики.
 See each other and share the world.	Видеть друг друга и делить мир.
@@ -2604,31 +2617,31 @@ Each skips on their own	Каждый пропускает сам
 Skip whenever you like.	Пропускайте, когда хотите.
 A friend may still be watching while you are already outside.	Друг может ещё смотреть, когда вы уже вышли.
 More than half vote to skip	Больше половины голосуют за пропуск
-One player cannot skip it for everyone, and one player cannot hold everyone up.	Один игрок не может пропустить её для всех и не может задержать всех.
-Holding F10 for 3 seconds always skips it for you.	Удержание F10 в течение 3 секунд всегда пропускает её для вас.
+One player cannot skip it for everyone, and one player cannot hold everyone up.	Один игрок не может пропустить его для всех и не может задержать всех.
+Holding F10 for 3 seconds always skips it for you.	Удержание F10 в течение 3 секунд всегда пропускает его для вас.
 Everyone votes to skip	Все голосуют за пропуск
 Anyone who wants to watch decides for the group.	Любой, кто хочет посмотреть, решает за группу.
-Holding F10 for 3 seconds still skips it for you.	Удержание F10 в течение 3 секунд по-прежнему пропускает её для вас.
+Holding F10 for 3 seconds still skips it for you.	Удержание F10 в течение 3 секунд по-прежнему пропускает его для вас.
 The host decides	Решает хозяин
 Only the host's vote counts.	Считается только голос хозяина.
 Near friends, and only in a shared story	Друзья рядом, и только в общей истории
-A friend's cutscene starts for you when you are within a distance of it (120 m), and you are moved there.	Кат-сцена друга начинается у вас, когда вы в пределах расстояния от неё (120 м), и вас переносят туда.
+A friend's cutscene starts for you when you are within a distance of it (120 m), and you are moved there.	Ролик друга начинается у вас, когда вы в пределах расстояния от него (120 м), и вас переносят туда.
 In a story of your own, nothing starts and nobody moves you.	В своей истории ничего не начинается, и никто вас не переносит.
-A friend's cutscene never starts in your game and never moves you.	Кат-сцена друга никогда не начинается в вашей игре и никогда не переносит вас.
-You are told in one line that a friend started one.	Вам одной строкой сообщают, что друг начал её.
+A friend's cutscene never starts in your game and never moves you.	Ролик друга никогда не начинается в вашей игре и никогда не переносит вас.
+You are told in one line that a friend started one.	Вам одной строкой сообщают, что друг запустил ролик.
 Near friends	Друзья рядом
-A friend's cutscene starts for you when you are within a distance of it, and you are moved there.	Кат-сцена друга начинается у вас, когда вы в пределах расстояния от неё, и вас переносят туда.
+A friend's cutscene starts for you when you are within a distance of it, and you are moved there.	Ролик друга начинается у вас, когда вы в пределах расстояния от него, и вас переносят туда.
 Others keep playing and are told where it is.	Остальные продолжают играть, и им сообщают, где она.
 Always	Всегда
-Every friend's cutscene starts for you and moves you to it from any distance in the same area.	Кат-сцена любого друга начинается у вас и переносит вас к ней с любого расстояния в той же области.
-Short ones and private rooms are still skipped.	Короткие и личные комнаты по-прежнему пропускаются.
+Every friend's cutscene starts for you and moves you to it from any distance in the same area.	Ролик любого друга начинается у вас и переносит вас к нему с любого расстояния в той же области.
+Short ones and private rooms are still skipped.	Короткие ролики и личные помещения по-прежнему пропускаются.
 A camp's MULEs and Homo Demens share themselves out over the players near them, and your hits count for everyone.	МУЛы и Хомо Деменс лагеря распределяются между игроками рядом, и ваши удары считаются для всех.
 Each of you fights your own camp: your MULEs never go for a friend.	Каждый сражается со своим лагерем: ваши МУЛы никогда не идут за другом.
 Hold X for eight ready lines.	Удерживайте X для восьми готовых фраз.
 While it is open, keys 1 to 8 belong to it.	Пока оно открыто, клавиши 1–8 принадлежат ему.
 You talk by text chat or voice only.	Вы говорите только текстовым чатом или голосом.
 You can watch a friend's view.	Можно смотреть глазами друга.
-Your own porter stands still meanwhile, so stop somewhere safe.	Ваш доставщик при этом стоит на месте, поэтому остановитесь в безопасном месте.
+Your own porter stands still meanwhile, so stop somewhere safe.	Ваш курьер при этом стоит на месте, поэтому остановитесь в безопасном месте.
 You see friends when they are near you or on the map.	Вы видите друзей, когда они рядом или на карте.
 Players near each other fight one boss with one health bar.	Игроки рядом сражаются с одним боссом с одной полосой здоровья.
 Those who do not want it should keep away.	Тем, кто этого не хочет, стоит держаться подальше.
@@ -2643,7 +2656,7 @@ Needs signals.	Нужны сигналы.
 Calls are silent.	Зовы беззвучны.
 Press N next to a friend who is down or caught to give them blood.	Нажмите N рядом с упавшим или пойманным другом, чтобы отдать ему кровь.
 You cannot give a friend blood.	Вы не можете отдать другу кровь.
-You are told when a friend delivers cargo you lost.	Вам сообщают, когда друг доставляет груз, который вы потеряли.
+You are told when a friend delivers cargo you lost.	Вам сообщают, когда друг доставляет ваш утерянный груз.
 You are not told.	Вам не сообщают.
 Materials and repairs of a structure follow the structure, whoever pays.	Материалы и ремонт постройки идут вместе с постройкой, кто бы ни платил.
 Materials and repairs stay in each game.	Материалы и ремонт остаются в каждой игре.
@@ -2663,11 +2676,11 @@ When BTs come near, the camera swings round to the scanner on your shoulder.	К�
 The score, the likes and the grade run through without a key.	Счёт, лайки и оценка проходят без нажатия клавиши.
 You confirm the pages after each delivery.	Вы подтверждаете страницы после каждой доставки.
 A loading screen that is done waits until you press Resume Game.	Завершённый экран загрузки ждёт, пока вы нажмёте «Продолжить игру».
-Scenes the game shows again and again (handing in an order, the private room, the lift) are skipped by themselves.	Сцены, которые игра показывает снова и снова (сдача заказа, личная комната, лифт), пропускаются сами.
+Scenes the game shows again and again (handing in an order, the private room, the lift) are skipped by themselves.	Сцены, которые игра показывает снова и снова (сдача заказа, личное помещение, лифт), пропускаются сами.
 New ones play.	Новые идут.
 You skip the scenes you know yourself.	Знакомые сцены вы пропускаете сами.
 In a group with a vote, it votes for you.	В группе с голосованием голосует за вас.
-Cutscenes play.	Кат-сцены идут.
+Cutscenes play.	Ролики идут.
 Every package on a vehicle has its name and a strand of light.	У каждой посылки на транспорте есть имя и нить света.
 A friend's question to finish a story order early opens as a dialog of the game's own, where you agree or decline.	Вопрос друга о досрочном завершении сюжетного заказа открывается собственным диалогом игры, где вы соглашаетесь или отказываете.
 Questions to finish early come as short messages; you answer with the group panel's keys.	Вопросы о досрочном завершении приходят короткими сообщениями; вы отвечаете клавишами групповой панели.
@@ -2703,12 +2716,12 @@ Paths your friends walk often appear in your world.	Тропы, по котор�
 Only your own walking makes paths.	Тропы создают только ваши собственные шаги.
 A shared structure wears down the same for everyone, following its builder.	Общая постройка изнашивается одинаково у всех, следуя за строителем.
 A shared structure may be worn in one game and whole in another.	Общая постройка может быть изношена в одной игре и целой в другой.
-You can ride on through friends' ziplines.	Вы можете ехать дальше по канатным дорогам друзей.
+You can ride on through friends' ziplines.	Вы можете ехать дальше по тросам друзей.
 Missing links are repaired and levels raised in your world.	Недостающие звенья чинятся, а уровни поднимаются в вашем мире.
-Friends' ziplines may not connect to yours.	Канатные дороги друзей могут не соединяться с вашими.
+Friends' ziplines may not connect to yours.	Тросы друзей могут не соединяться с вашими.
 P, then Next page, lists what the others are delivering and where.	P, затем «Следующая страница», перечисляет, что доставляют остальные и куда.
 You have to ask what the others are delivering.	Приходится спрашивать, что доставляют остальные.
-A replay you start also starts for friends in their private rooms who chose this, whatever they are doing there, and you fight one boss together; with story bosses together on, a whale or titan replay is that one shared boss.	Повтор, который вы запустили, запускается и у друзей в их личных комнатах, выбравших это, чем бы они там ни занимались, и вы вместе сражаетесь с одним боссом; при включённых сюжетных боссах вместе повтор с китом или титаном — это один общий босс.
+A replay you start also starts for friends in their private rooms who chose this, whatever they are doing there, and you fight one boss together; with story bosses together on, a whale or titan replay is that one shared boss.	Повтор, который вы запустили, запускается и у друзей в их личных помещениях, выбравших это, чем бы они там ни занимались, и вы вместе сражаетесь с одним боссом; при включённых сюжетных боссах вместе повтор с китом или титаном — это один общий босс.
 Each of you replays alone.	Каждый смотрит повтор в одиночку.
 Off: {1}	Выкл: {1}
 On: {1}	Вкл: {1}
@@ -2727,3 +2740,904 @@ You can switch any of them off again on the Group settings page; it will stay as
 [In development — not ready for testing] {1}	[В разработке — не готово к тестированию] {1}
 [Unfinished] {1}	[Не завершено] {1}
 Language	Язык
+Automatic	Автоматически
+The language of the launcher and of what is drawn over the game: building, the job finder, matches.	Язык лаунчера и того, что рисуется поверх игры: строительства, поиска заданий, матчей.
+Automatic: the launcher takes the one of Windows, the drawing over the game the one your game is set to.	Автоматически: лаунчер берёт язык Windows, а рисуемое поверх игры — тот, на который настроена игра.
+
+# ==== In the game's own message feed (short; {1} is a player's name unless it is clear that it is not)
+{1} (x{#2})	{1} (x{#2})
+Your partner	Ваш напарник
+A porter	Курьер
+{1} sent you a like.	Лайк от {1}.
+{1} is down.	{1} теряет сознание.
+{1} is back on their feet.	{1} снова на ногах.
+{1} has been caught by BTs.	{1} в хватке Тварей.
+{1} got free.	{1} вырывается.
+{1} is calling out.	{1} зовёт.
+{1} is travelling to you.	{1} перемещается к вам.
+{1} pinged a place.	{1} отмечает место.
+{1} pinged a place here.	{1} отмечает место рядом.
+{1} voided out nearby.	Рядом у {1} выплеск пустоты.
+You helped {1} with the struggle.	Вы помогли {1} вырваться.
+{1} helped your struggle.	{1} помогает вам вырваться.
+You handed your cargo to {1}.	Вы передали груз: {1}.
+{1} offers you cargo: press H to take it.	{1} предлагает вам груз: нажмите H, чтобы взять.
+{1} takes your cargo.	{1} берёт ваш груз.
+{1} took it first.	{1} успевает первым.
+{1} did not take it: you keep your cargo.	{1} не берёт груз: он остаётся у вас.
+{1} did not take it in time: the cargo is back at your feet.	{1} не успевает взять: груз снова у ваших ног.
+{1}'s cargo is at your feet: pick it up.	Груз ({1}) у ваших ног: подберите его.
+{1}'s offer has ended.	Предложение ({1}) закончилось.
+Your offer is on its way.	Ваше предложение отправляется.
+Your offer was refused.	Ваше предложение отклонено.
+Nobody took your cargo: you keep it.	Никто не взял груз: он остаётся у вас.
+You keep your cargo.	Груз остаётся у вас.
+Nobody is near enough to hand cargo to.	Рядом нет никого, кому можно передать груз.
+You carry no cargo to hand over.	У вас нет груза для передачи.
+You are too far from {1}.	Вы слишком далеко от {1}.
+This cargo cannot be handed over.	Этот груз нельзя передать.
+The cargo is no longer on you: nothing was handed over.	Груза больше нет при вас: ничего не передано.
+This item stays with you: weapons, PCCs, ladders and climbing anchors can be handed over.	Эта вещь остаётся у вас: передать можно оружие, ПХК, лестницы и якорные крюки.
+This server does not hand cargo over.	На этом сервере нельзя передавать груз.
+Too many hand-overs under way.	Слишком много передач одновременно.
+Text chat is off on this server.	Текстовый чат на этом сервере отключён.
+Chat: that line cannot be sent.	Чат: эту строку нельзя отправить.
+Chat: the line did not reach the server.	Чат: строка не дошла до сервера.
+Chat: too many lines, wait a moment.	Чат: слишком много строк, подождите немного.
+Spectating {1} (Esc to return)	Наблюдение за {1} (Esc — вернуться)
+Spectate ended.	Наблюдение закончено.
+Returned camera to Sam.	Камера возвращена к Сэму.
+Cannot watch right now.	Сейчас наблюдать нельзя.
+Cannot watch: player is not nearby.	Наблюдать нельзя: игрока нет рядом.
+Travel complete.	Перемещение завершено.
+Travel is off on this server.	Перемещение на этом сервере отключено.
+Travel is cooling down.	Перемещение пока недоступно: подождите.
+Saved; sending to your group.	Сохранено; отправляем вашей группе.
+Your group can continue from your save.	Группа может продолжить с вашего сохранения.
+A porter here took this order: it is under way for you too. Give it up to go alone.	Курьер здесь взял этот заказ: он выполняется и для вас. Откажитесь, чтобы действовать самостоятельно.
+A porter on your order handed in part of it.	Курьер с вашим заказом сдал часть груза.
+A porter on your order completed it.	Курьер с вашим заказом завершил его.
+The porter who took your order gave it up.	Курьер, взявший ваш заказ, отказался от него.
+Cutscene already decided by the group: skipping.	Группа уже решила: ролик пропускается.
+Cutscene vote ran out: skip again to skip alone.	Время голосования за ролик вышло: пропустите снова, чтобы пропустить в одиночку.
+Cutscene: skipping alone.	Ролик: пропуск в одиночку.
+The game did not skip the cutscene: skip it yourself.	Игра не пропустила ролик: пропустите его сами.
+Moved to a cutscene a teammate started.	Вас перенесло к ролику, который начал игрок вашей группы.
+Go to its start.	Идите к старту.
+{1} loaded (convoy, {#2} stage).	Загружено: {1} (караван, этапов: {#2}).
+{1} loaded (convoy, {#2} stages).	Загружено: {1} (караван, этапов: {#2}).
+{1} loaded (race, {#2} stage).	Загружено: {1} (гонка, этапов: {#2}).
+{1} loaded (race, {#2} stages).	Загружено: {1} (гонка, этапов: {#2}).
+At the start of {1}.	На старте: {1}.
+Start it when everyone is here.	Начните, когда все будут здесь.
+Go when ready.	Стартуйте, когда будете готовы.
+You start {1} together in {#2} s.	Вы начнёте {1} вместе через {#2} с.
+Starting {1} together...	Стартуем {1} вместе...
+{1} started together.	{1}: старт вместе.
+Go!	Вперёд!
+{1} abandoned: unloaded.	{1} прервано: выгружено.
+{1}: go to the start ({#2} m).	{1}: идите к старту ({#2} м).
+{1} finished in {#2}.	{1}: завершено за {#2}.
+Not at the start of {1} when it started: go back and start it again.	Вас не было на старте ({1}), когда он начался: вернитесь и начните снова.
+{1} of {#2}	{1} из {#2}
+1st	1-е
+2nd	2-е
+3rd	3-е
+{#1}th	{#1}-е
+Zone {1}: {2}	Зона {1}: {2}
+Version	Версия
+My co-op story	Моя кооперативная история
+{1} - no save yet	{1} — сохранения ещё нет
+
+# ==== In the launcher: what it answers, and the pages few see
+The group's server did not answer. Ask the host to start it, check the invite and the host's Windows Firewall, then try again. Your game was not started.	Сервер группы не ответил. Попросите хозяина запустить его, проверьте приглашение и брандмауэр Windows хозяина, затем попробуйте ещё раз. Игра не запущена.
+The group's server did not answer.	Сервер группы не ответил.
+The group's server answered in a form this launcher cannot read (another version?). Your game was not started.	Сервер группы ответил в форме, которую этот лаунчер не может прочитать (другая версия?). Игра не запущена.
+Your game was not started.	Игра не запущена.
+The server does not know this group's key. Ask the host for a new invite. Your game was not started.	Сервер не знает ключа этой группы. Попросите у хозяина новое приглашение. Игра не запущена.
+Your account has no objects on this server yet.	У вашего аккаунта на этом сервере пока нет объектов.
+You have not played on this server yet.	Вы ещё не играли на этом сервере.
+You are a member.	Вы участник.
+Your account on the server is not known.	Ваш аккаунт на сервере неизвестен.
+Your choices here:	Ваш выбор здесь:
+Your choices for this server:	Ваш выбор для этого сервера:
+Your internet address is {1}	Ваш адрес в интернете: {1}
+Your key's short form, for your friends:	Короткая форма вашего ключа для друзей:
+Your own save is further ahead than the host's. Taking the host's save would replace it (it would stay in the history).	Ваше сохранение ушло дальше, чем у хозяина. Если взять сохранение хозяина, оно заменит ваше (ваше останется в истории).
+The host's save and yours cannot be compared. Which one do you start from?	Сохранение хозяина и ваше нельзя сравнить. С какого начать?
+The host is further ahead than you (play time {1}).	У хозяина прогресс дальше вашего (время игры: {1}).
+The first time in this playthrough starts from the host's save. Your own save is kept in the history.	В этом прохождении в первый раз игра начинается с сохранения хозяина. Ваше сохранение остаётся в истории.
+This playthrough always starts from the host's save. Your own save is kept in the history.	Это прохождение всегда начинается с сохранения хозяина. Ваше сохранение остаётся в истории.
+This playthrough always starts from your own save.	Это прохождение всегда начинается с вашего сохранения.
+You have no save in this playthrough yet: it starts from the host's save.	В этом прохождении у вас ещё нет сохранения: оно начнётся с сохранения хозяина.
+You took a host save into this playthrough before: it continues from your own save.	Вы уже брали сохранение хозяина в это прохождение: оно продолжается с вашего.
+The host offers no save.	Хозяин не предлагает сохранения.
+The host's save could not be checked after writing. Your present saves were kept.	Сохранение хозяина не удалось проверить после записи. Ваши нынешние сохранения оставлены.
+Shared story: your newest save is on the server ({1}).	Общая история: ваше новейшее сохранение на сервере ({1}).
+Your Steam account is not known yet. Start Steam, or play solo once, then join again.	Ваш аккаунт Steam пока не известен. Запустите Steam или один раз сыграйте в одиночку, затем присоединитесь снова.
+Your play style could not be set for everyone	Не удалось задать ваш стиль игры для всех
+Anyone who has this group's invite can act for any player here: there are no player accounts yet. Join friends' servers only.	Любой, у кого есть приглашение этой группы, может действовать за любого игрока: аккаунтов игроков пока нет. Присоединяйтесь только к серверам друзей.
+This server knows players by their keys: your launcher's key is you here, and nobody else can sign in, build or withdraw in your name. The traffic is not encrypted: use a LAN or VPN.	Этот сервер узнаёт игроков по ключам: здесь вы — ключ вашего лаунчера, и никто другой не может входить, строить или забирать от вашего имени. Трафик не шифруется: используйте LAN или VPN.
+This server's rules ({1} preset; {#2} of {#3} players):	Правила этого сервера (набор «{1}»; игроков: {#2} из {#3}):
+This server does not show its rules (an OpenStrand server from before the launcher could ask). It shares what every player builds with every player, and has no choices for you.	Этот сервер не показывает свои правила (сервер OpenStrand из времён, когда лаунчер не мог их запросить). Он делится построенным каждого игрока со всеми игроками, и выбора у вас нет.
+This server has no friend lists (an OpenStrand server from before them).	На этом сервере нет списков друзей (сервер OpenStrand из времён до них).
+This server has no list of your objects (an OpenStrand server from before the launcher could ask).	У этого сервера нет списка ваших объектов (сервер OpenStrand из времён, когда лаунчер не мог его запросить).
+This server makes no collections (an OpenStrand server from before them).	Этот сервер не создаёт коллекции (сервер OpenStrand из времён до них).
+This server takes no collections (an OpenStrand server from before them).	Этот сервер не принимает коллекции (сервер OpenStrand из времён до них).
+This server does not support job publishing.	Этот сервер не поддерживает публикацию заданий.
+This server does not allow that.	Этот сервер этого не разрешает.
+Could not reach the directory.	Не удалось связаться с каталогом.
+Enter the address of a server directory above (https://HOST), then choose Refresh.	Введите адрес каталога серверов выше (https://HOST), затем нажмите «Обновить».
+different version {1}	другая версия {1}
+Connect to the group server before liking a job.	Подключитесь к групповому серверу, прежде чем ставить лайк заданию.
+Read this server's job rules first.	Сначала прочитайте правила заданий этого сервера.
+This job does not offer that mode.	Это задание не предлагает такой режим.
+Choose convoy, race or hostile mode.	Выберите караван, гонку или враждебный режим.
+Choose Here or Original place.	Выберите «Здесь» или «Исходное место».
+The queued job belongs to another server. Clear it in Jobs or join that server.	Задание в очереди относится к другому серверу. Очистите очередь в «Заданиях» или присоединитесь к тому серверу.
+The server did not confirm the like.	Сервер не подтвердил лайк.
+The server says: {1}	Сервер сообщает: {1}
+The server did not take your choices: {1}	Сервер не принял ваш выбор: {1}
+Saved. When you join its server:	Сохранено. Когда вы присоединяетесь к его серверу:
+Nothing of this player waits for you.	От этого игрока для вас ничего нет.
+Made a member: what they share is shared as the rules say for members.	Теперь участник: то, чем делится игрок, передаётся по правилам для участников.
+No longer a member.	Больше не участник.
+Rejected: kept for its builder only, not removed.	Отклонено: остаётся только за строителем, не удалено.
+This is not a ban: their account stays, and they can sign in and build again. Nobody's save is touched; whether a game that already shows their structures takes them away is not known.	Это не блокировка: аккаунт остаётся, игрок может снова входить и строить. Ничьи сохранения не затрагиваются; убирает ли игра, уже показывающая его постройки, их — неизвестно.
+The rules are changed on the running server: they apply to uploads from now on.	Правила изменены на работающем сервере: они применяются к загрузкам с этого момента.
+Close the game before changing playthrough.	Закройте игру перед сменой прохождения.
+Close the game before taking the host's save.	Закройте игру перед взятием сохранения хозяина.
+Close the game before undoing.	Закройте игру перед отменой.
+Give the playthrough a name.	Дайте прохождению название.
+The active playthrough cannot be deleted. Switch to another one first.	Активное прохождение удалить нельзя. Сначала переключитесь на другое.
+A playthrough of your own has no server.	У собственного прохождения нет сервера.
+A switch of playthroughs was interrupted. Close the game and start the launcher again to finish it.	Смена прохождений была прервана. Закройте игру и снова запустите лаунчер, чтобы завершить её.
+An interrupted change of playthroughs was finished.	Прерванная смена прохождений завершена.
+The switch of playthroughs stopped halfway and could not be undone yet. Nothing was lost. Close the game and start the launcher again.	Смена прохождений остановилась на полпути, и её пока нельзя отменить. Ничего не потеряно. Закройте игру и снова запустите лаунчер.
+The playthroughs file is damaged and was left as it is. Your saves are untouched.	Файл прохождений повреждён и оставлен как есть. Ваши сохранения не тронуты.
+Playthroughs are not available.	Прохождения недоступны.
+Playthroughs need to know whether the game runs.	Для прохождений нужно знать, запущена ли игра.
+Nothing was lost.	Ничего не потеряно.
+Earlier co-op saves:	Прежние кооперативные сохранения:
+Copied to the clipboard	Скопировано в буфер обмена
+Cannot copy. Try again.	Не удалось скопировать. Попробуйте ещё раз.
+Clipboard is busy. Try again.	Буфер обмена занят. Попробуйте ещё раз.
+The test save was not used: {1}	Тестовое сохранение не использовано: {1}
+Turn on at least one switch first. Without one, start the game from {1}	Сначала включите хотя бы один переключатель. Без него запускайте игру из {1}
+The normal game, with your own saves. On: {1}	Обычная игра с вашими сохранениями. Включено: {1}
+The normal game runs, but without the switches: {1}	Запускается обычная игра, но без переключателей: {1}
+They change nothing other players see. Even so, playing online with any modification may be against the terms of the game or its service. To play with nothing of OpenStrand, start the game from {1}	Они не меняют ничего из того, что видят другие игроки. Всё же игра онлайн с любыми модификациями может нарушать условия игры или её сервиса. Чтобы играть совсем без OpenStrand, запускайте игру из {1}
+The router did not answer.	Роутер не ответил.
+No router answered a port-mapping request (PCP, NAT-PMP or UPnP).	Ни один роутер не ответил на запрос проброса порта (PCP, NAT-PMP или UPnP).
+Forward it to this PC on your router yourself, or use Tailscale; the invite lists only the addresses that work.	Пробросьте его на этот ПК на роутере сами или используйте Tailscale; в приглашении перечислены только работающие адреса.
+The router did not say its internet address, so the invite lists only your home addresses.	Роутер не сообщил свой адрес в интернете, поэтому в приглашении только ваши домашние адреса.
+Another device on your network already uses port {1}.	Другое устройство в вашей сети уже использует порт {1}.
+Something else is answering on this group's server port and does not know this group's key (an OpenStrand server from another folder, or another program). Close it, or pick another port in Settings, then start again.	На порту сервера этой группы отвечает что-то другое и не знает ключа группы (сервер OpenStrand из другой папки или другая программа). Закройте его или выберите другой порт в «Настройках», затем запустите снова.
+Group server started on this PC; {1}	Групповой сервер запущен на этом ПК; {1}
+Joining the group's server at {1}	Присоединяемся к серверу группы {1}
+How you play together: {1}	Как вы играете вместе: {1}
+Everyone who joins plays: {1}	Все, кто присоединится, играют так: {1}
+Now: {1}	Сейчас: {1}
+Values:	Значения:
+Warning: {1}	Внимание: {1}
+Loaded: {1}	Загружено: {1}
+Left out: {1}	Не вошло: {1}
+Offered: {1}	Предложено: {1}
+Refused: {1}	Отказано: {1}
+Withdrawn: {1}	Забрано: {1}
+Published on the group server as {1}	Опубликовано на групповом сервере как {1}
+This version turned on: {1}	Эта версия включила: {1}
+Voice: connected ({1})	Голос: подключён ({1})
+Voice: waiting for your game on the relay ({1})	Голос: ждём вашу игру на ретрансляторе ({1})
+Wire version: {1}	Версия протокола: {1}
+{1} (not offered yet)	{1} (пока не предлагается)
+Type the new value and choose Set; the server checks it.	Введите новое значение и нажмите «Задать»; сервер его проверит.
+This server has a rule this launcher has no words for yet.	У этого сервера есть правило, для которого в лаунчере пока нет слов.
+A number from {#1} to {#2}	Число от {#1} до {#2}
+A number from {#1} to {#2} {3}	Число от {#1} до {#2} {3}
+The {1} preset has it as {2}	В наборе «{1}» это {2}
+The {1} preset has it as {2} (as now).	В наборе «{1}» это {2} (как сейчас).
+players: each player's own	игроки: у каждого свои
+story, together, own or everything: that style for everyone who joins	история, вместе, своё или всё: этот стиль для всех, кто присоединяется
+That file is too big to be a collection.	Этот файл слишком велик для коллекции.
+There is no collection in that text: a collection begins with DSK1-.	В этом тексте нет коллекции: коллекция начинается с DSK1-.
+Select rows, or give a distance in metres.	Выберите строки или укажите расстояние в метрах.
+Unknown author	Неизвестный автор
+Clear	Очистить
+Paste	Вставить
+Space	Пробел
+Caps Lock	Caps Lock
+Right Alt	Right Alt
+Mouse 4 (Side)	Кнопка мыши 4 (боковая)
+Mouse 5 (Side)	Кнопка мыши 5 (боковая)
+Accepted	Принято
+Rejected	Отклонено
+Removed	Удалено
+Imported	Импортировано
+Test	Тест
+Title	Заголовок
+Other	Другое
+System default	Системный по умолчанию
+Details:	Подробности:
+Downloading {1}	Скачиваем {1}
+A folder name is not valid Unicode. Choose another folder.	Название папки не является допустимым Unicode. Выберите другую папку.
+Cannot check whether the game is running. Close the game and try again.	Не удаётся проверить, запущена ли игра. Закройте игру и попробуйте ещё раз.
+The group server (openstrand-server.exe) is missing beside the launcher. Repair the package.	Группового сервера (openstrand-server.exe) нет рядом с лаунчером. Почините пакет.
+Windows could not start the shared-world server.	Windows не смогла запустить сервер общего мира.
+No ds.exe (Steam) or DeathStranding.exe (Epic Games Store) in the game folder chosen in Settings. Choose the game's folder.	В папке игры, выбранной в «Настройках», нет ds.exe (Steam) или DeathStranding.exe (Epic Games Store). Выберите папку игры.
+This game copy is already running. Close it before starting a new session.	Эта копия игры уже запущена. Закройте её, прежде чем начинать новую сессию.
+Death Stranding is already running (another copy).	Death Stranding уже запущена (другая копия).
+Close it first: {1} will not start a second one.	Сначала закройте её: {1} не запустит вторую.
+the Epic Games Launcher	Epic Games Launcher
+the Xbox app	приложение Xbox
+This game version ({1}) is unsupported.	Эта версия игры ({1}) не поддерживается.
+OpenStrand supports the Xbox app's {1}.	OpenStrand поддерживает версию {1} из приложения Xbox.
+This game build is unsupported.	Эта сборка игры не поддерживается.
+Use the Epic Games Store Director's Cut {1}.	Используйте Director's Cut из Epic Games Store, {1}.
+Use Steam Director's Cut build {1}.	Используйте Director's Cut из Steam, сборка {1}.
+Steam starts Death Stranding from {1}, not from the game folder chosen in Settings ({2}).	Steam запускает Death Stranding из {1}, а не из папки игры, выбранной в «Настройках» ({2}).
+Choose Steam's folder in Settings and install OpenStrand there.	Выберите папку Steam в «Настройках» и установите OpenStrand туда.
+The Epic Games Launcher starts Death Stranding from {1}, not from the game folder chosen in Settings ({2}).	Epic Games Launcher запускает Death Stranding из {1}, а не из папки игры, выбранной в «Настройках» ({2}).
+Choose that folder in Settings and install OpenStrand there.	Выберите эту папку в «Настройках» и установите OpenStrand туда.
+The Xbox app could not start the game. Open the Xbox app, sign in and try again.	Приложению Xbox не удалось запустить игру. Откройте приложение Xbox, войдите в аккаунт и попробуйте ещё раз.
+The Epic Games Launcher could not open. Start it, sign in and try again.	Epic Games Launcher не удалось открыть. Запустите его, войдите в аккаунт и попробуйте ещё раз.
+Steam could not open. Start Steam and try again.	Steam не удалось открыть. Запустите Steam и попробуйте ещё раз.
+OpenStrand is missing. Install or repair the package first.	OpenStrand не найден. Сначала установите или почините пакет.
+Turn on at least one of the switches first. Without one, start the game from Steam as always.	Сначала включите хотя бы один из переключателей. Без него запускайте игру из Steam как обычно.
+Version {1} replaces {2}. Your co-op saves and settings stay.	Версия {1} заменяет {2}. Ваши кооперативные сохранения и настройки остаются.
+Version {1} replaces the one you have. Your co-op saves and settings stay.	Версия {1} заменяет вашу. Ваши кооперативные сохранения и настройки остаются.
+{1}: changed since Setup installed it, so Setup leaves it alone.	{1}: изменено после установки, поэтому установщик его не трогает.
+This game build is not the one OpenStrand supports ({1}), so co-op would stay off.	Эта сборка игры не та, которую поддерживает OpenStrand ({1}), поэтому кооператив остался бы выключенным.
+Your character "{1}" is not offered: it draws nothing outside its cutscene, or is not tested yet. You appear as Sam.	Ваш персонаж «{1}» не предлагается: он ничего не рисует вне своего ролика или ещё не проверен. Вы выглядите как Сэм.
+{1}: {2} is also the hand-over key; the game keeps {3}.	{1}: {2} — также клавиша передачи; игра оставляет {3}.
+{1}: {2} is also the route key; the game keeps {3}.	{1}: {2} — также клавиша маршрута; игра оставляет {3}.
+{1}: {2} cannot be used; the game keeps {3}.	{1}: {2} нельзя использовать; игра оставляет {3}.
+The name the other players see.	Имя, которое видят другие игроки.
+The network port (udp_port) a game you host uses.	Сетевой порт (udp_port), который использует созданная вами игра.
+Lets you watch a player near you make a delivery. Not yet tried in a real game.	Позволяет смотреть, как игрок рядом доставляет заказ. В настоящей игре пока не проверено.
+Signs other players put up stand in your game within seconds. Needs a group server that shares structures. Not yet tried.	Знаки, которые ставят другие игроки, появляются в вашей игре за секунды. Нужен групповой сервер, делящийся постройками. Пока не проверено.
+Finish alone, meet at your destinations first, or let the story host hand in.	Завершать в одиночку, сначала встречаться в местах назначения или пусть сдаёт хозяин истории.
+The key that hands your cargo to the player next to you. Needs New group-play features.	Клавиша, которая передаёт ваш груз игроку рядом. Нужны новые функции групповой игры.
+Press H next to another player's truck, bike or carrier to load the cargo you hold onto it.	Нажмите H рядом с грузовиком, мотоциклом или воздушным транспортером другого игрока, чтобы погрузить на него груз, который вы держите.
+Handing in a story order with cases missing.	Сдача сюжетного заказа с недостающими ящиками.
+Only the story host hands in.	Сдаёт только хозяин истории.
+
+# ==== The server's rules, on the owner's page and before joining: their names, what they are, their choices
+players	игроки
+Most players	Макс. игроков
+How many player accounts this server takes. 1 makes it a personal archive.	Сколько аккаунтов игроков принимает этот сервер. 1 делает его личным архивом.
+Player keys	Ключи игроков
+Whether players are told apart by the key their launcher made. With keys nobody can act in another player's name.	Различаются ли игроки по ключу, созданному их лаунчером. С ключами никто не может действовать от имени другого игрока.
+no keys: whoever has the group's key can act as any player (friends only)	без ключей: любой, у кого есть ключ группы, может действовать как любой игрок (только для друзей)
+keys: a player is the key their launcher made	ключи: игрок — это ключ, созданный его лаунчером
+New accounts per address	Новых аккаунтов на адрес
+How many accounts one network address may create in the account window. Protects a public server from floods.	Сколько аккаунтов может создать один сетевой адрес за окно аккаунтов. Защищает открытый сервер от наплыва.
+accounts	аккаунтов
+no cap	без ограничения
+Account window	Окно аккаунтов
+How long the new-account count runs before it starts again.	Как долго идёт подсчёт новых аккаунтов, прежде чем начаться заново.
+seconds	секунд
+Requests per second	Запросов в секунду
+How many requests a player account may make each second, across all addresses.	Сколько запросов аккаунт игрока может делать в секунду со всех адресов.
+requests	запросов
+Request burst	Всплеск запросов
+How many requests a player account may save up for a burst.	Сколько запросов аккаунт игрока может накопить для всплеска.
+Whose builds are shared	Чьи постройки общие
+Which players' builds are handed to the others. What is not shared is held for its builder alone.	Постройки каких игроков передаются остальным. Что не общее, то остаётся только за строителем.
+everyone	все
+everyone's builds are shared	постройки всех общие
+members	участники
+only members' builds are shared	общие только постройки участников
+nobody	никто
+nobody's builds are shared	ничьи постройки не общие
+When shared builds reach others	Когда общие постройки доходят до остальных
+Whether what a player shares goes straight to the others or waits for you.	Уходит ли то, чем делится игрок, сразу остальным или ждёт вас.
+at once	сразу
+after your review (the waiting list)	после вашей проверки (список ожидания)
+never	никогда
+never: offers are kept for their builder	никогда: предложения остаются за строителем
+Objects per player	Объектов на игрока
+How many of a player's objects are shared or waiting. Past that they are held for the player.	Сколько объектов игрока общие или ждут. Сверх этого они остаются за игроком.
+objects	объектов
+no limit	без ограничения
+When a player takes back what they built	Когда игрок забирает построенное
+What the others see when a player withdraws what they shared.	Что видят остальные, когда игрок забирает то, чем поделился.
+it stays for the others as a remnant under their name	остаётся у остальных как остаток под его именем
+it is removed for everyone	удаляется у всех
+Players' default: share what they build	По умолчанию у игроков: делиться построенным
+What a player who made no choice has chosen about sharing their builds here.	Что выбрано здесь для игрока, не сделавшего выбор, о том, делиться ли его постройками.
+yes	да
+shared	общие
+no	нет
+kept for the player alone	остаются только за игроком
+waits for the player's answer	ждёт ответа игрока
+Players' default: offer the older strand	По умолчанию у игроков: предлагать прежнюю нить
+Whether a player who made no choice offers the structures their save already holds.	Предлагает ли игрок, не сделавший выбор, постройки, которые уже есть в его сохранении.
+offered: their game uploads them one by one	предлагается: их игра загружает постройки по одной
+not offered	не предлагается
+Which objects come first	Какие объекты идут первыми
+When an area holds more objects than a game asks for, which are handed first.	Когда в области больше объектов, чем запрашивает игра, какие передаются первыми.
+the newest first	сначала новейшие
+a friend's, then the most liked	сначала друзей, затем самые любимые
+Objects per builder	Объектов на строителя
+At most this many objects of one builder of each kind in what a game is handed at once.	Не больше стольких объектов одного строителя каждого вида в том, что игре передают сразу.
+Spacing	Расстояние между объектами
+An object closer than this to one of its kind already handed is left out, so the game does not fail a placement.	Объект ближе этого к уже переданному объекту своего вида пропускается, чтобы игра не провалила постановку.
+metres	метров
+off	выкл
+What stands in the world	Что стоит в мире
+Whether a game keeps its save's structures or shows only this server's.	Остаются ли у игры постройки её сохранения или показываются только постройки этого сервера.
+the save's structures stay, the server's are added	постройки сохранения остаются, постройки сервера добавляются
+only the server's stand; the save's are hidden while playing here	стоят только постройки сервера; постройки сохранения скрыты, пока вы играете здесь
+Free build	Свободная стройка
+Switches off the game's rules on where a structure may stand.	Отключает правила игры о том, где может стоять постройка.
+the game's usual rules	обычные правила игры
+on	вкл
+structures can stand anywhere, on each other and inside walls	постройки могут стоять где угодно: друг на друге и внутри стен
+Shared cargo and vehicles	Общие груз и транспорт
+Whether cargo and vehicles one player leaves lie there for the others.	Лежат ли груз и транспорт, оставленные одним игроком, там для остальных.
+each player's stay in their own world	у каждого игрока остаются в его мире
+Shared world cargo	Общий груз мира
+Whether cargo lying in the world (lost and generated cargo, and what MULEs carry) is one set for all players. Needs shared cargo on.	Один ли набор для всех игроков у груза, лежащего в мире (утерянный и созданный груз и то, что носят МУЛы). Нужен включённый общий груз.
+shared: the first who takes it has it	общий: кто первый взял, у того и есть
+each player's game keeps its own	игра каждого игрока хранит свой
+MULE loot restock	Пополнение добычи МУЛов
+Server minutes before a MULE camp's loot is rolled again for the players.	Серверные минуты до того, как добыча лагеря МУЛов снова разыграется для игроков.
+minutes	минут
+restocks at once	пополняется сразу
+Shared lockers	Общие хранилища
+Whether what one player leaves in a facility's locker is there for the others.	Остаётся ли то, что один игрок оставил в хранилище объекта, доступным остальным.
+shared: the first who takes it has it, its owner gets a like	общие: кто первый взял, у того и есть, а владелец получает лайк
+stays in the player's own world	остаётся в мире игрока
+Who may import collections	Кто может импортировать коллекции
+Who may bring in a collection, a shared group of structures.	Кто может принести коллекцию: общую группу построек.
+any player	любой игрок
+only you	только вы
+Cost of importing	Цена импорта
+What importing a collection costs. Unfinished: the materials are recorded, but nothing is taken from the player.	Во что обходится импорт коллекции. Не завершено: материалы записываются, но у игрока ничего не забирается.
+nothing	ничего
+the materials an imported structure carried are recorded	материалы, которые несла импортированная постройка, записываются
+Strand contracts	Нитевые договора
+Whether a player's strand contracts come first in what their game is handed.	Идут ли нитевые договора игрока первыми в том, что передаётся его игре.
+their structures, signs, locker cases and lost cargo come first	первыми идут их постройки, знаки, ящики из хранилищ и утерянный груз
+kept and listed, but they change no answer	сохраняются и перечисляются, но ничего не меняют в ответе
+Walked paths	Протоптанные тропы
+Whose walked paths the other players' games are shown.	Чьи протоптанные тропы показываются в играх остальных игроков.
+every player's	всех игроков
+members'	участников
+nobody's: they stay in each player's own world	ничьи: они остаются в мире каждого игрока
+Paths fade after	Тропы исчезают через
+How long a walked path stays before it fades unless it is walked again.	Сколько держится протоптанная тропа, прежде чем исчезнуть, если по ней не пройдут снова.
+days	дней
+never fades	не исчезает
+Story save on the server	Сохранение истории на сервере
+Whether the host's story save is kept on the server, so the group can start from it. Each player's launcher checks the save before using it.	Хранится ли сохранение истории хозяина на сервере, чтобы группа могла начать с него. Лаунчер каждого игрока проверяет сохранение перед использованием.
+no story save is sent or fetched; one already stored is kept	сохранение истории не отправляется и не берётся; уже хранящееся остаётся
+the host sends it, the group can start from it	хозяин отправляет его, группа может начать с него
+Starting a shared story	Начало общей истории
+Which save a player starts this group's story from.	С какого сохранения игрок начинает историю этой группы.
+each player's own launcher setting	собственная настройка лаунчера каждого игрока
+the host's save the first time, then their own	сохранение хозяина в первый раз, затем своё
+the host's newest save at each start	новейшее сохранение хозяина при каждом старте
+the player's own save	собственное сохранение игрока
+ask the player each time	спрашивать игрока каждый раз
+Shared story cases	Общие сюжетные ящики
+Story cargo: whether players with group orders enabled share cases of story orders already under way.	Сюжетный груз: делятся ли игроки с включёнными групповыми заказами ящиками сюжетных заказов, которые уже выполняются.
+each player's own sharing setting applies	действует собственная настройка каждого игрока
+nobody shares story cases	никто не делится сюжетными ящиками
+everyone with group orders enabled shares, without a local sharing setting	делятся все с включёнными групповыми заказами, без локальной настройки
+Story cargo: finish independently or wait at each player's own destination.	Сюжетный груз: завершать независимо или ждать в месте назначения каждого игрока.
+each player's own finish setting applies	действует собственная настройка завершения каждого игрока
+each player finishes independently	каждый игрок завершает независимо
+wait for everyone with the order at their destinations, then hand in	ждать всех с этим заказом в местах назначения, затем сдавать
+Host's cargo for a joining player	Груз хозяина для присоединяющегося игрока
+A player who joins from the host's save gets a copy of the host's cargo in their game. This decides what is done with it. Anything put aside is kept safe on the server and the player can take it back.	Игрок, присоединившийся с сохранения хозяина, получает в своей игре копию груза хозяина. Здесь решается, что с ней делать. Всё отложенное надёжно хранится на сервере, и игрок может это вернуть.
+ask the player in the game	спросить игрока в игре
+they keep the copy	копия остаётся у игрока
+keep story cargo and gear, put the rest aside	оставить сюжетный груз и снаряжение, остальное отложить
+put aside what the host already carries	отложить то, что хозяин уже несёт
+When nobody can be asked	Если спросить некого
+What happens to the copy when the player cannot be asked or does not answer in time.	Что происходит с копией, если игрока нельзя спросить или от него нет ответа вовремя.
+Gear of a joining player	Снаряжение присоединяющегося игрока
+Whether worn weapons and equipment can be put aside from a joining player's copy.	Можно ли откладывать надетое оружие и снаряжение из копии присоединяющегося игрока.
+never put aside	никогда не откладывать
+may be put aside	можно откладывать
+Time to answer the cargo question	Время на ответ о грузе
+How long a joining player has to answer before the fallback is used.	Сколько времени у присоединяющегося игрока на ответ, прежде чем сработает запасной вариант.
+Whether one player leads each main or sub story order. With each nobody is refused: every player plays their own orders and the group is told who is on which.	Ведёт ли один игрок каждый основной или побочный сюжетный заказ. Если никому не отказывают, каждый игрок играет свои заказы, а группе сообщают, кто на каком.
+each player's own setting applies	действует собственная настройка каждого игрока
+nobody is refused: every player starts and finishes their own orders	никому не отказывают: каждый игрок начинает и завершает свои заказы
+one player leads each order; the others' games leave its start and finish to that player and take the outcome from the group	каждый заказ ведёт один игрок; игры остальных предоставляют его начало и конец этому игроку и берут итог у группы
+How the players who are in the same cutscene skip it.	Как игроки, находящиеся в одном ролике, его пропускают.
+each player's own cutscene setting applies	действует собственная настройка роликов каждого игрока
+everyone skips for themselves: nobody votes	каждый пропускает сам: голосования нет
+more than half of the players in it must vote to skip; then all skip	за пропуск должна проголосовать больше половины игроков в нём; тогда пропускают все
+every player in it must vote to skip; then all skip	за пропуск должен проголосовать каждый игрок в нём; тогда пропускают все
+the host decides; more than half decide when the host is not in it	решает хозяин; если его нет в ролике, решает больше половины
+Whether a story cutscene a friend starts is started in the others' games and brings them to it.	Запускается ли сюжетный ролик, начатый другом, в играх остальных и переносит ли он их к себе.
+each player's own setting applies (by default near in a shared story, never in a story of their own)	действует собственная настройка каждого игрока (по умолчанию «рядом» в общей истории и никогда в своей)
+no cutscene starts in anyone else's game and nobody is moved	ролики не запускаются в играх других, и никого не переносят
+players within their distance (120 m by default) are brought; the others keep playing and are told	переносятся игроки в пределах своего расстояния (по умолчанию 120 м); остальные продолжают играть, и им сообщают
+everyone in the same area is brought, from any distance	переносятся все в той же области, с любого расстояния
+Play style for everyone	Стиль игры для всех
+Whose group settings count: each player's own, or the host's for everyone who joins with the launcher. Your launcher sets it when you host, unless you turn that off in Group settings.	Чьи настройки группы действуют: собственные у каждого игрока или хозяина — для всех, кто присоединяется через лаунчер. Ваш лаунчер задаёт это, когда вы хозяин, если вы не отключили это в «Настройках группы».
+Finish story orders early	Досрочное завершение сюжетных заказов
+Story cargo: handing in a shared story order with cases missing. Partial deliveries are always possible.	Сюжетный груз: сдача общего сюжетного заказа с недостающими ящиками. Частичная доставка возможна всегда.
+each player's own early-finish setting applies	действует собственная настройка досрочного завершения каждого игрока
+as the game allows	как позволяет игра
+only when everyone who has the order agrees (they hold F10)	только когда согласны все с этим заказом (они удерживают F10)
+only with every case	только со всеми ящиками
+Deliveries made together	Доставки вместе
+Whether players near each other when they deliver an order credit each other.	Засчитывают ли друг другу доставку игроки рядом при сдаче заказа.
+each gets likes from the others near	каждый получает лайки от остальных рядом
+deliveries are each player's own	доставки у каждого игрока свои
+Delivery board	Доска доставок
+Whether each player's active orders are shown to the others so they can team up.	Показываются ли активные заказы каждого игрока остальным, чтобы они могли объединиться.
+shown	показано
+hidden	скрыто
+Who may publish jobs	Кто может публиковать задания
+Who publishes jobs (convoys and races) here. Everyone may run them.	Кто публикует здесь задания (караваны и гонки). Проходить их может каждый.
+nobody: no jobs are published	никто: задания не публикуются
+What jobs may do	Что могут делать задания
+The strongest action a job may use.	Самое сильное действие, которое может использовать задание.
+messages and markers only	только сообщения и маркеры
+messages, markers and timefall	сообщения, маркеры и темпоральный дождь
+timefall and MULE traps	темпоральный дождь и ловушки МУЛов
+every action, boss traps included	все действия, включая ловушки с боссами
+Jobs that change a save	Задания, меняющие сохранение
+Whether job actions that change a player's save (a catcher's crater) are allowed.	Разрешены ли действия заданий, меняющие сохранение игрока (кратер от ловца).
+allowed	разрешено
+refused	запрещено
+Boss Battle fallback	Запасной вариант схватки с боссом
+Whether a job may stand in a Boss Battle replay in the private room for a boss trap.	Может ли задание подменить повтор схватки с боссом в личном помещении ради ловушки с боссом.
+allowed (temporary fallback)	разрешено (временный запасной вариант)
+Job boards and ranks	Доски заданий и места
+Whether job boards and ranks are shown.	Показываются ли доски заданий и места.
+hidden; runs are kept for their players	скрыто; заезды хранятся за игроками
+Events the server starts	События от сервера
+Every so many minutes the server invites everyone to one of its jobs or matches, when at least two players are here and nobody else asks. It needs something to play for everyone.	Каждые несколько минут сервер приглашает всех на одно из своих заданий или матчей, если здесь хотя бы два игрока и больше никто не зовёт. Нужно, чтобы для всех было во что играть.
+Something to play for everyone	Во что играть для всех
+Whether everyone who joins gets the job finder, jobs and, when they may publish, the Strandbox, without a setting of their own.	Получает ли каждый присоединившийся поиск заданий, задания и, если может публиковать, Strandbox без собственной настройки.
+only who turned it on	только включившие
+everyone who joins	все, кто присоединяется
+Hostile mode	Враждебный режим
+Whether runners of a hostile race may shove each other when both opted in. How hard they can hurt each other is the next rule.	Могут ли бегуны враждебной гонки толкать друг друга, если оба согласились. Насколько сильно они могут ранить друг друга, определяет следующее правило.
+nobody can shove or hurt another player	никто не может толкать или ранить другого игрока
+allowed in hostile races	разрешено во враждебных гонках
+Damage in hostile races	Урон во враждебных гонках
+How hard runners of a hostile race can hurt each other. Players see this before they join a hostile race and opt in to it again when it changes.	Насколько сильно бегуны враждебной гонки могут ранить друг друга. Игроки видят это перед присоединением к враждебной гонке и соглашаются снова, когда оно меняется.
+stamina only: a hit costs stamina at most, never blood or cargo; gunfire at another player does no damage	только выносливость: удар самое большее отнимает выносливость, но не кровь и не груз; стрельба по другому игроку урона не наносит
+full: gunfire, punches and kicks cost blood (the shove still costs stamina); cargo is never damaged	полный: стрельба, удары кулаком и ногой отнимают кровь (толчок по-прежнему отнимает выносливость); груз никогда не портится
+Most blood one hit takes	Максимум крови за удар
+Under full damage, the most blood one hit takes from a player.	При полном уроне наибольшее количество крови, которое один удар отнимает у игрока.
+blood	крови
+Blood a landed round takes	Кровь за попавшую пулю
+Under full damage, the blood each round that lands on a player takes from the player on top of the game's own effect (0: only the game's own effect). Within the hit cap and the per-second budget; never below a fifth of the player's blood.	При полном уроне: сколько крови отнимает у игрока каждая попавшая в него пуля сверх собственного действия игры (0: только собственное действие игры). В пределах ограничения на удар и запаса в секунду; никогда не ниже пятой части крови игрока.
+Most blood a second	Максимум крови в секунду
+Under full damage, the most blood all hits together take from one player in a second.	При полном уроне наибольшее количество крови, которое все попадания вместе отнимают у одного игрока за секунду.
+Friends in hostile races	Друзья во враждебных гонках
+Whether friends may shove each other in a hostile race.	Могут ли друзья толкать друг друга во враждебной гонке.
+Who may publish route challenges	Кто может публиковать испытания маршрутов
+Who publishes route challenges. Everyone may run them.	Кто публикует испытания маршрутов. Проходить их может каждый.
+The game's leaderboards	Таблицы лидеров игры
+Whether the game's own leaderboards (races, the firing range, ranking orders) rank a player among this server's players.	Ставят ли собственные таблицы лидеров игры (гонки, стрельбище, рейтинговые заказы) игрока в рейтинг среди игроков этого сервера.
+on: each player is ranked among the players here	вкл: каждый игрок ставится в рейтинг среди игроков здесь
+off: the game is told no season is open	выкл: игре сообщается, что сезон не открыт
+The game can crash with this on.	С этим включённым игра может вылетать.
+Shared enemies	Общие враги
+Whether enemies one player puts down, camps they alarm and timefall where they stand count for the others.	Считаются ли для остальных враги, которых победил один игрок, лагеря, которые он поднял по тревоге, и темпоральный дождь там, где он стоит.
+each player's enemies are their own	враги каждого игрока свои
+Travel to another player	Перемещение к другому игроку
+Who may travel to another player (player keys are required).	Кто может перемещаться к другому игроку (нужны ключи игроков).
+friends	друзья
+Cases carried in travel	Ящики при перемещении
+The most cases a player may carry when they travel.	Наибольшее число ящиков, которое игрок может нести при перемещении.
+cases	ящиков
+Carried cases of an absent player	Ящики отсутствующего игрока
+How long the cases a player carries stay theirs after they leave. After that they lie where they were, for the others to pick up.	Как долго ящики, которые нёс игрок, остаются за ним после его ухода. Затем они лежат там, где были, и остальные могут их подобрать.
+they stay theirs	остаются за ним
+Time between travels	Пауза между перемещениями
+How long a player waits between travel requests.	Сколько игрок ждёт между запросами перемещения.
+Test mode	Тестовый режим
+Starts every player's game in test mode: unlimited materials, stamina and blood. For testing: the game does not play as it should.	Запускает игру каждого игрока в тестовом режиме: неограниченные материалы, выносливость и кровь. Для проверки: игра идёт не так, как должна.
+the game plays as usual	игра идёт как обычно
+test mode for everyone here	тестовый режим для всех здесь
+The game does not play as it should in test mode.	В тестовом режиме игра идёт не так, как должна.
+Text chat	Текстовый чат
+Whether players can talk here with text chat.	Могут ли игроки общаться здесь текстовым чатом.
+Whether proximity voice chat is on for players within 30 m. Players opt in under launcher Settings. It is not encrypted.	Включён ли голосовой чат по близости для игроков в пределах 30 м. Игроки включают его в «Настройках» лаунчера. Он не шифруется.
+Players on the map	Игроки на карте
+Whether every player is shown on the others' map, with the pins they put down.	Показывается ли каждый игрок на картах остальных вместе с метками, которые он поставил.
+not shown	не показаны
+Players shown near you	Показано игроков рядом
+The most players near a player shown to that player at once: friends first, then the nearest.	Наибольшее число игроков рядом, которое показывается игроку одновременно: сначала друзья, затем ближайшие.
+all of them	все
+Characters players may use	Персонажи, доступные игрокам
+Which characters a player may appear as to the others. Sam is always allowed. A player's own pick is made in their launcher, and only characters proven in game are offered there.	Каким персонажем игрок может выглядеть для остальных. Сэм разрешён всегда. Собственный выбор игрок делает в своём лаунчере, и там предлагаются только проверенные в игре персонажи.
+Server statistics	Статистика сервера
+Who sees the players' server statistics.	Кто видит серверную статистику игроков.
+every player sees everyone's	каждый игрок видит статистику всех
+each player sees only their own	каждый игрок видит только свою
+Web dashboard	Веб-панель
+Who may read the server's web dashboard.	Кто может открывать веб-панель сервера.
+the players	игроки
+nobody: it is off	никто: она выключена
+Experimental: how the players who are in the same cutscene skip it.	Экспериментально: как игроки, находящиеся в одном ролике, его пропускают.
+Story cargo	Сюжетный груз
+the story host hands in	сдаёт хозяин истории
+Joining and players	Присоединение и игроки
+Building and cargo	Строительство и груз
+Story, orders and jobs	История, заказы и задания
+Chat, voice and who is seen	Чат, голос и кого видно
+Cleanup	Уборка
+all: every character that is offered	все: каждый предлагаемый персонаж
+recommended: only the recommended characters	рекомендуемые: только рекомендуемые персонажи
+sam: nobody changes, everybody appears as Sam	Сэм: никто не меняется, все выглядят как Сэм
+each player's own	у каждого игрока свои
+Try everything	Попробовать всё
+Friends: every rule at its usual value: everything is shared at once, joining by the group's key, no limits. For people who know each other.	Друзья: каждое правило на обычном значении: всё общее сразу, вход по ключу группы, без ограничений. Для знакомых друг с другом.
+Solo archive: one player only; the delivery board, chat, the map, shared cargo, enemies, lockers, walked paths and deliveries made together are off. Your own copy of your strand.	Личный архив: только один игрок; доска доставок, чат, карта, общий груз, враги, хранилища, протоптанные тропы и доставки вместе выключены. Ваша собственная копия вашей нити.
+Public: player keys, open joining, only members' builds, reviewed by you, 200 objects each, the newest-first order replaced by most liked, only the server's structures shown, chat and the map off. For strangers.	Открытый: ключи игроков, свободный вход, только постройки участников, ваша проверка, по 200 объектов на каждого, порядок «сначала новейшие» заменён на «самые любимые», показываются только постройки сервера, чат и карта выключены. Для незнакомых людей.
+only these: {1}	только эти: {1}
+the host's: {1}	хозяина: {1}
+{1}, with changes	{1}, с изменениями
+
+# ==== Characters a player may appear as (names as the game writes them)
+Sam (porter suit)	Сэм (костюм курьера)
+Porter	Курьер
+Fragile	Фрэджайл
+Die-Hardman	Дайхардмэн
+Cliff Unger	Клифф Унгер
+Bridges porter (no suit)	Курьер «Бриджес» (без костюма)
+Deadman	Дедмэн
+Heartman	Хартмэн
+Mama	Мама
+Lockne	Локни
+Amelie	Амелия
+Bridges guard	Охранник «Бриджес»
+Bridges medic	Медик «Бриджес»
+Sam (MULE suit)	Сэм (костюм МУЛа)
+Fragile (porter suit)	Фрэджайл (костюм курьера)
+Sam (casual clothes)	Сэм (повседневная одежда)
+Sam (private room clothes)	Сэм (одежда из личного помещения)
+Sam (private room clothes, variant)	Сэм (одежда из личного помещения, вариант)
+Sam (private room clothes, wet)	Сэм (одежда из личного помещения, мокрая)
+Sam (private room clothes, tar)	Сэм (одежда из личного помещения, в смоле)
+Sam (naked)	Сэм (голый)
+Sam (MULE suit, flutter)	Сэм (костюм МУЛа, развевающийся)
+Sam (child)	Сэм (ребёнок)
+Fragile (aged)	Фрэджайл (в возрасте)
+Fragile (naked)	Фрэджайл (голая)
+Fragile (black suit, variant)	Фрэджайл (чёрный костюм, вариант)
+Die-Hardman (flashback)	Дайхардмэн (воспоминание)
+Cliff (flashback)	Клифф (воспоминание)
+Cliff (Vietnam war, tar)	Клифф (война во Вьетнаме, смола)
+Cliff (tar)	Клифф (смола)
+Cliff (naked)	Клифф (голый)
+Deadman (lab coat)	Дедмэн (лабораторный халат)
+Deadman (wet)	Дедмэн (мокрый)
+Deadman (variant 1)	Дедмэн (вариант 1)
+Deadman (variant 2)	Дедмэн (вариант 2)
+Mama (variant)	Мама (вариант)
+Mama (particles)	Мама (частицы)
+Lockne (variant)	Локни (вариант)
+Amelie (red dress)	Амелия (красное платье)
+Amelie (red dress, wet)	Амелия (красное платье, мокрое)
+Amelie (variant 2)	Амелия (вариант 2)
+Amelie (gold)	Амелия (золотая)
+Amelie (Bridget's body)	Амелия (тело Бриджет)
+Higgs (gold mask)	Хиггс (золотая маска)
+Higgs (porter disguise)	Хиггс (маскировка под курьера)
+Higgs (tar)	Хиггс (смола)
+Higgs (Amelie's beach)	Хиггс (пляж Амелии)
+Bridget	Бриджет
+Bridget (young, flashback)	Бриджет (молодая, воспоминание)
+Lisa	Лиза
+Porter (variant 1)	Курьер (вариант 1)
+Porter (variant 2)	Курьер (вариант 2)
+Bridges captain	Капитан «Бриджес»
+Bridges captain (variant)	Капитан «Бриджес» (вариант)
+Bridges member	Сотрудник «Бриджес»
+Bridges member (variant)	Сотрудник «Бриджес» (вариант)
+Bridges driver	Водитель «Бриджес»
+Bridges driver (variant)	Водитель «Бриджес» (вариант)
+Bridges driver (variant 2)	Водитель «Бриджес» (вариант 2)
+Bridges guard (flashback)	Охранник «Бриджес» (воспоминание)
+Bridges medic (variant)	Медик «Бриджес» (вариант)
+Bridges doctor	Врач «Бриджес»
+Bridges doctor (woman)	Врач «Бриджес» (женщина)
+Security police	Полиция безопасности
+Security police (variant 1)	Полиция безопасности (вариант 1)
+Security police (variant 2)	Полиция безопасности (вариант 2)
+Security police (variant 2b)	Полиция безопасности (вариант 2b)
+Security police (variant 3)	Полиция безопасности (вариант 3)
+Security police (variant 4)	Полиция безопасности (вариант 4)
+Demens (MULE terrorist)	Деменс (террорист-МУЛ)
+Demens (MULE terrorist, variant)	Деменс (террорист-МУЛ, вариант)
+Prepper	Выживальщик
+Prepper (woman)	Выживальщик (женщина)
+Prepper (woman, variant)	Выживальщик (женщина, вариант)
+Soldier (World War I, tar)	Солдат (Первая мировая, смола)
+Soldier (World War I, tar, variant 2)	Солдат (Первая мировая, смола, вариант 2)
+Soldier (World War I, tar, variant 3)	Солдат (Первая мировая, смола, вариант 3)
+Soldier (World War I, tar, variant 4)	Солдат (Первая мировая, смола, вариант 4)
+Soldier (World War II)	Солдат (Вторая мировая)
+Soldier (World War II, variant 1)	Солдат (Вторая мировая, вариант 1)
+Soldier (World War II, variant 2)	Солдат (Вторая мировая, вариант 2)
+Soldier (World War II, variant 3)	Солдат (Вторая мировая, вариант 3)
+Soldier (World War II, variant 4)	Солдат (Вторая мировая, вариант 4)
+Soldier (Vietnam War)	Солдат (война во Вьетнаме)
+Soldier (Afghanistan)	Солдат (Афганистан)
+Characters: players may appear as {1}	Персонажи: игроки могут выглядеть как {1}
+
+# ==== The server's rules as sentences: before joining, and in the game under P
+The host's story save is kept here for the group to start from (marked members only, where only members build). The server does not read it.	Сохранение истории хозяина хранится здесь, чтобы группа могла начать с него (только отмеченным участникам там, где строят только участники). Сервер его не читает.
+No story save is sent or fetched; one already stored is kept.	Сохранение истории не отправляется и не берётся; уже хранящееся остаётся.
+Each player's launcher chooses how to start a shared story.	Лаунчер каждого игрока сам выбирает, как начинать общую историю.
+Players start from the host's save the first time here, then continue their own.	Игроки в первый раз начинают здесь с сохранения хозяина, затем продолжают своё.
+Players start from the host's newest save at each start.	Игроки при каждом старте начинают с новейшего сохранения хозяина.
+Players continue their own save.	Игроки продолжают своё сохранение.
+Each player is asked which save to start from.	Каждого игрока спрашивают, с какого сохранения начать.
+A player who joins from the host's save keeps the copy of the host's cargo that comes with it.	Игрок, присоединившийся с сохранения хозяина, оставляет себе копию груза хозяина, которая к нему прилагается.
+A player who joins from the host's save keeps the story's cargo and their gear; the rest of the host's cargo copy is put aside for them, kept safe on the server.	Игрок, присоединившийся с сохранения хозяина, оставляет сюжетный груз и своё снаряжение; остальная копия груза хозяина откладывается для него и надёжно хранится на сервере.
+A player who joins from the host's save has the copies of what the host already carries put aside, kept safe on the server; the rest stays.	У игрока, присоединившегося с сохранения хозяина, копии того, что хозяин уже несёт, откладываются и надёжно хранятся на сервере; остальное остаётся.
+A player who joins from the host's save is asked in the game what to do with the copy of the host's cargo; nothing is put aside without their answer.	Игрока, присоединившегося с сохранения хозяина, спрашивают в игре, что делать с копией груза хозяина; без его ответа ничего не откладывается.
+When nobody can be asked or the question times out, the story's cargo and gear are kept and the rest is put aside.	Если спросить некого или время вопроса вышло, сюжетный груз и снаряжение остаются, а остальное откладывается.
+When nobody can be asked or the question times out, the player keeps the copy.	Если спросить некого или время вопроса вышло, копия остаётся у игрока.
+Worn weapons and equipment can be put aside too.	Надетое оружие и снаряжение тоже можно откладывать.
+Worn weapons and equipment are never put aside.	Надетое оружие и снаряжение никогда не откладываются.
+The question about the host's cargo stays open for {#1} seconds.	Вопрос о грузе хозяина остаётся открытым {#1} с.
+No HTTP request rate cap per player account.	Ограничения частоты HTTP-запросов на аккаунт игрока нет.
+Each player account may make {#1} HTTP requests per second across all addresses.	Каждый аккаунт игрока может делать {#1} HTTP-запросов в секунду со всех адресов.
+Each player account may save up to {#1} HTTP requests for a burst.	Каждый аккаунт игрока может накопить до {#1} HTTP-запросов для всплеска.
+No new-account cap per address.	Ограничения числа новых аккаунтов на адрес нет.
+Each address may create at most {#1} accounts per account window.	Каждый адрес может создать не больше {#1} аккаунтов за окно аккаунтов.
+New-account windows last {#1} seconds; loopback is exempt by default.	Окна новых аккаунтов длятся {#1} с; адрес loopback по умолчанию исключён.
+Open to anyone (recorded only: the group's key is still the way in).	Открыто для всех (только запись: входом по-прежнему служит ключ группы).
+By invitation: the group's key is the way in.	По приглашению: входом служит ключ группы.
+Only members' builds are shared; what anyone else builds is held for its builder alone.	Общие только постройки участников; то, что строят остальные, остаётся только за строителем.
+Nobody's builds are shared: what you build is held for you alone.	Ничьи постройки не общие: то, что вы строите, остаётся только за вами.
+What any player builds here may be shared with the others.	Всё, что любой игрок строит здесь, может быть передано остальным.
+What you share waits for the owner's review before anyone else is handed it.	То, чем вы делитесь, ждёт проверки владельца, прежде чем его передадут остальным.
+Nothing reaches the others: what you offer is kept for you.	Остальным ничего не доходит: то, что вы предлагаете, остаётся за вами.
+What you share reaches every player at once.	То, чем вы делитесь, сразу доходит до каждого игрока.
+No limit on how many of your objects are shared.	Число ваших общих объектов не ограничено.
+At most {#1} of your objects are shared or waiting; past that they are held for you.	Общими или ожидающими могут быть не больше {#1} ваших объектов; остальные остаются за вами.
+If you take back what you shared, it stays for the others as a remnant under your name that nobody owns.	Если вы заберёте то, чем поделились, оно останется у остальных как остаток под вашим именем, которым никто не владеет.
+If you take back what you built, it is removed for everyone.	Если вы заберёте построенное, оно будет удалено у всех.
+One player only: a personal archive.	Только один игрок: личный архив.
+Any number of players.	Любое число игроков.
+At most {#1} players.	Не больше игроков: {#1}.
+Unless you choose otherwise, what you build here is kept for you alone.	Если вы не выберете иначе, то, что вы строите здесь, остаётся только за вами.
+Unless you choose otherwise, what you build here waits for your answer.	Если вы не выберете иначе, то, что вы строите здесь, ждёт вашего ответа.
+Unless you choose otherwise, what you build here is shared.	Если вы не выберете иначе, то, что вы строите здесь, становится общим.
+Unless you choose otherwise, your older strand may be offered here: a game whose mod has offer_strand on uploads the structures its save already holds.	Если вы не выберете иначе, здесь может быть предложена ваша прежняя нить: игра, в чьём моде включён offer_strand, загружает постройки, которые уже есть в её сохранении.
+Unless you choose otherwise, your older strand is not offered here.	Если вы не выберете иначе, ваша прежняя нить здесь не предлагается.
+When an area has more objects than a game asks for, a friend's come first, then the most liked.	Когда в области больше объектов, чем запрашивает игра, сначала идут объекты друзей, затем самые любимые.
+When an area has more objects than a game asks for, the newest come first.	Когда в области больше объектов, чем запрашивает игра, сначала идут новейшие.
+No cap on how many of one builder's objects a game is handed at once.	Число объектов одного строителя, передаваемых игре сразу, не ограничено.
+At most {#1} objects of one builder of each kind in what a game is handed at once.	В том, что игре передают сразу, не больше {#1} объектов одного строителя каждого вида.
+Objects are handed however close together they stand.	Объекты передаются, как бы близко они ни стояли.
+An object closer than {#1} m to one of its kind already handed is left out of that answer.	Объект ближе {#1} м к уже переданному объекту своего вида в этот ответ не попадает.
+Every player near you is shown to you, however many there are.	Вам показывается каждый игрок рядом, сколько бы их ни было.
+At most {#1} of the players near you are shown to you at once: your friends first, then the nearest.	Вам одновременно показывается не больше {#1} игроков рядом: сначала ваши друзья, затем ближайшие.
+Any player may publish jobs (convoys and races) here.	Любой игрок может публиковать здесь задания (караваны и гонки).
+Only members publish jobs here; everyone may run them.	Задания здесь публикуют только участники; проходить их может каждый.
+Only the server's owner publishes jobs here; everyone may run them.	Задания здесь публикует только владелец сервера; проходить их может каждый.
+No jobs are published here.	Здесь задания не публикуются.
+Jobs here may show messages and markers only: no weather, no traps.	Задания здесь могут показывать только сообщения и маркеры: без погоды и ловушек.
+Jobs here may show messages and bring timefall; no traps.	Задания здесь могут показывать сообщения и вызывать темпоральный дождь; без ловушек.
+Jobs here may bring timefall and MULE traps (camps alarmed, MULEs sent); no boss traps.	Задания здесь могут вызывать темпоральный дождь и ловушки МУЛов (лагеря поднимаются по тревоге, МУЛов присылают); без ловушек с боссами.
+Jobs here may use every action, boss traps included (a catcher or another boss brought into the open world).	Задания здесь могут использовать любые действия, включая ловушки с боссами (ловец или другой босс появляется в открытом мире).
+Job actions that change the save (a catcher's crater) are allowed.	Действия заданий, меняющие сохранение (кратер от ловца), разрешены.
+Job actions that would change a player's save are refused.	Действия заданий, которые изменили бы сохранение игрока, запрещены.
+A job may stand in a Boss Battle replay in the private room for a boss trap (the temporary fallback).	Задание может подменить повтор схватки с боссом в личном помещении ради ловушки с боссом (временный запасной вариант).
+The private-room Boss Battle fallback for boss traps is off.	Запасной вариант со схваткой с боссом в личном помещении для ловушек с боссами выключен.
+Hostile mode: runners of a hostile race may shove each other, when both opted in. How hard players can hurt each other is the rule hostile_damage.	Враждебный режим: бегуны враждебной гонки могут толкать друг друга, если оба согласились. Насколько сильно игроки могут ранить друг друга, определяет правило hostile_damage.
+Hostile mode is off: nobody can shove or hurt another player.	Враждебный режим выключен: никто не может толкать или ранить другого игрока.
+Hostile mode, full damage: gunfire, punches and kicks between opted-in runners of a hostile race cost blood; the shove still costs stamina. Cargo is never damaged by players.	Враждебный режим, полный урон: стрельба, удары кулаком и ногой между согласившимися бегунами враждебной гонки отнимают кровь; толчок по-прежнему отнимает выносливость. Игроки никогда не портят груз.
+Hostile mode, stamina only: a hit between runners of a hostile race costs stamina at most, never blood or cargo. Gunfire at another player does no damage.	Враждебный режим, только выносливость: удар между бегунами враждебной гонки самое большее отнимает выносливость, но не кровь и не груз. Стрельба по другому игроку урона не наносит.
+Under full hostile damage, one hit takes at most {#1} of a player's blood.	При полном враждебном уроне один удар отнимает не больше {#1} крови игрока.
+A round that lands under full hostile damage does only what the game itself does.	Пуля, попавшая при полном враждебном уроне, делает только то, что делает сама игра.
+Under full hostile damage, each round that lands on a player takes {#1} blood from the player on top of what the game does (within the hit cap and the per-second budget, never below a fifth of the player's blood).	При полном враждебном уроне каждая пуля, попавшая в игрока, отнимает у него {#1} крови сверх обычного действия игры (в пределах ограничения на удар и запаса в секунду, но не ниже пятой части крови игрока).
+Under full hostile damage, all hits on one player together take at most {#1} of the player's blood in a second.	При полном враждебном уроне все попадания по одному игроку вместе отнимают не больше {#1} крови игрока в секунду.
+In a hostile race, friends may shove each other too.	Во враждебной гонке друзья тоже могут толкать друг друга.
+In a hostile race, friends cannot shove each other.	Во враждебной гонке друзья не могут толкать друг друга.
+The server never starts something by itself.	Сервер ничего не запускает сам.
+Every {#1} minutes the server invites everyone to one of its jobs or matches, when at least two are here and nobody else asks (with open_play).	Каждые {#1} мин сервер приглашает всех на одно из своих заданий или матчей, если здесь хотя бы двое и больше никто не зовёт (при open_play).
+Everyone who joins can look for something to play in the game: this server's jobs and matches, and the Strandbox to make their own when they may publish. No setting is needed.	Каждый присоединившийся может искать в игре, во что сыграть: задания и матчи этого сервера, а также Strandbox, чтобы создавать свои, если он может публиковать. Настройка не нужна.
+Jobs and the Strandbox are on only for players who turned them on in their launcher.	Задания и Strandbox включены только у игроков, которые включили их в своём лаунчере.
+Job boards and ranks are shown.	Доски заданий и места показываются.
+Job boards and ranks are hidden; runs are kept for their players.	Доски заданий и места скрыты; заезды хранятся за игроками.
+Only members publish route challenges; everyone may run them.	Испытания маршрутов публикуют только участники; проходить их может каждый.
+Only the server's owner publishes route challenges; everyone may run them.	Испытания маршрутов публикует только владелец сервера; проходить их может каждый.
+No route challenges are published here.	Здесь испытания маршрутов не публикуются.
+Any player may publish a route challenge for the others to run.	Любой игрок может опубликовать испытание маршрута, чтобы остальные его проходили.
+Enemies one player puts down here, and camps they alarm, are down and alarmed for the others too; timefall where one player stands falls there for the others.	Враги, которых здесь победил один игрок, и лагеря, которые он поднял по тревоге, побеждены и подняты по тревоге и для остальных; темпоральный дождь там, где стоит один игрок, идёт там и для остальных.
+Each player's enemies are their own.	Враги каждого игрока свои.
+Cargo one player sets down here, and the vehicles they leave, lie there for the others until someone takes them.	Груз, который здесь оставил один игрок, и его транспорт лежат там для остальных, пока кто-нибудь их не заберёт.
+Cargo and vehicles stay in the world of whoever left them.	Груз и транспорт остаются в мире того, кто их оставил.
+MULE loot restocks after {#1} minutes.	Добыча МУЛов пополняется через {#1} мин.
+Ledger cases stay carried while their porter is absent.	Ящики из реестра заказов остаются за курьером, пока его нет.
+Ledger cases return to ground after their porter is absent for {#1} seconds.	Ящики из реестра заказов возвращаются на землю, если курьера нет {#1} с.
+What one player leaves in a facility's shared locker is there for the others; the first who takes it has it, and its owner gets a like.	То, что один игрок оставил в общем хранилище объекта, остаётся для остальных; кто первым взял, у того и есть, а владелец получает лайк.
+What you leave in a shared locker stays in your own world.	То, что вы оставляете в общем хранилище, остаётся в вашем мире.
+Players you have a strand contract with (made in the game): their structures, signs, locker cases and lost cargo come first in what your game is handed.	Игроки, с которыми у вас нитевой договор (заключённый в игре): их постройки, знаки, ящики из хранилищ и утерянный груз идут первыми в том, что передаётся вашей игре.
+Strand contracts are kept, but what your game is handed does not depend on them.	Нитевые договора сохраняются, но то, что передаётся вашей игре, от них не зависит.
+The game's leaderboards (races, the firing range, ranking orders) rank you among the players here. Warning: the game can crash with this on.	Таблицы лидеров игры (гонки, стрельбище, рейтинговые заказы) ставят вас в рейтинг среди игроков здесь. Внимание: с этим включённым игра может вылетать.
+The game's leaderboards are off here: no ranking season is open.	Таблицы лидеров игры здесь выключены: рейтинговый сезон не открыт.
+Players can see each other's server statistics.	Игроки могут видеть серверную статистику друг друга.
+Each player sees only their own server statistics.	Каждый игрок видит только свою серверную статистику.
+Players can talk here with text chat (Y in the game).	Игроки могут общаться здесь текстовым чатом (Y в игре).
+Players may read the web dashboard.	Игроки могут открывать веб-панель.
+The web dashboard is off.	Веб-панель выключена.
+Only the owner may read the web dashboard.	Веб-панель может открывать только владелец.
+Travel to another player is off.	Перемещение к другому игроку выключено.
+Travel to another player: {1} (player keys required).	Перемещение к другому игроку: {1} (нужны ключи игроков).
+Travel allows at most {#1} carried cases per player.	При перемещении можно нести не больше {#1} ящиков на игрока.
+Wait {#1} seconds between travel requests.	Между запросами перемещения нужно ждать {#1} с.
+Every player here is shown on the others' map, wherever they are, with the pins they put on their map.	Каждый игрок здесь показывается на картах остальных, где бы он ни был, вместе с метками, которые он поставил на своей карте.
+Other players and their map pins are not shown on the map here.	Другие игроки и их метки на карте здесь не показываются.
+Only what is on this server stands in the world here. What your save holds is hidden while you play here, and stays in your save.	В мире здесь стоит только то, что есть на этом сервере. То, что хранится в вашем сохранении, скрыто, пока вы играете здесь, и остаётся в сохранении.
+Your save's structures stay in the world here, with this server's added.	Постройки вашего сохранения остаются в мире здесь, к ним добавляются постройки этого сервера.
+Story cargo: each player's own sharing setting applies.	Сюжетный груз: действует собственная настройка каждого игрока.
+Story cargo: nobody shares story cases.	Сюжетный груз: никто не делится сюжетными ящиками.
+Story cargo: every player with group orders enabled shares story cases, without a local sharing setting.	Сюжетный груз: сюжетными ящиками делятся все игроки с включёнными групповыми заказами, без локальной настройки.
+Story cargo: each player's own finish style applies.	Сюжетный груз: действует собственный способ завершения каждого игрока.
+Story cargo: the story host hands in; friends can choose the host's finished save at their next start. Everyone can still finish independently.	Сюжетный груз: сдаёт хозяин истории; друзья могут выбрать готовое сохранение хозяина при следующем старте. Каждый по-прежнему может завершать независимо.
+Story cargo: wait for players with the order at their destinations, then hand in together.	Сюжетный груз: ждать игроков с этим заказом в местах назначения, затем сдавать вместе.
+Story cargo: each player finishes independently.	Сюжетный груз: каждый игрок завершает независимо.
+Story orders: each player's own setting decides whether one player leads each order.	Сюжетные заказы: ведёт ли один игрок каждый заказ, решает собственная настройка каждого игрока.
+Story orders: one player leads each main or sub order; the others' games leave its start and completion to that player and take the outcome from the group.	Сюжетные заказы: каждый основной или побочный заказ ведёт один игрок; игры остальных предоставляют его начало и завершение этому игроку и берут итог у группы.
+Story orders: nobody is refused; every player starts and finishes their own orders, and the group is told who is on which.	Сюжетные заказы: никому не отказывают; каждый игрок начинает и завершает свои заказы, а группе сообщают, кто на каком.
+Play style: each player's own group settings apply.	Стиль игры: действуют собственные настройки группы каждого игрока.
+Play style: the host's group settings apply to everyone who joins ({1}).	Стиль игры: настройки группы хозяина действуют для всех, кто присоединяется ({1}).
+Play style: the host's group settings apply to everyone who joins ({1}, with the host's own changes).	Стиль игры: настройки группы хозяина действуют для всех, кто присоединяется ({1}, с собственными изменениями хозяина).
+Story cargo: each player's own early-finish setting applies.	Сюжетный груз: действует собственная настройка досрочного завершения каждого игрока.
+Story cargo: a story order is finished only with every case; partial deliveries stay possible.	Сюжетный груз: сюжетный заказ завершается только со всеми ящиками; частичная доставка остаётся возможной.
+Story cargo: finishing a story order with cases missing needs the agreement of everyone who has the order.	Сюжетный груз: для завершения сюжетного заказа с недостающими ящиками нужно согласие всех, у кого есть этот заказ.
+Story cargo: everyone may finish a story order with cases missing, as the game allows.	Сюжетный груз: каждый может завершить сюжетный заказ с недостающими ящиками, как позволяет игра.
+Cutscene follow: each player's own setting applies.	Следование за роликом: действует собственная настройка каждого игрока.
+Cutscene follow: a friend's cutscene does not start in anyone's game and moves nobody.	Следование за роликом: ролик друга не запускается ни в чьей игре и никого не переносит.
+Cutscene follow: a friend's cutscene starts and brings only the players near it; the others keep playing.	Следование за роликом: ролик друга запускается и переносит только игроков рядом с ним; остальные продолжают играть.
+Cutscene follow: a friend's cutscene starts in every game and brings everyone in the same area.	Следование за роликом: ролик друга запускается в каждой игре и переносит всех в той же области.
+Cutscenes: each player's own skip setting applies.	Ролики: действует собственная настройка пропуска каждого игрока.
+Cutscenes: every player skips their own; nobody votes.	Ролики: каждый игрок пропускает сам; голосования нет.
+Cutscenes: more than half of the players in a cutscene must vote to skip it; then all of them skip.	Ролики: за пропуск ролика должна проголосовать больше половины игроков в нём; тогда пропускают все.
+Cutscenes: every player in a cutscene must vote to skip it; then all of them skip.	Ролики: за пропуск ролика должен проголосовать каждый игрок в нём; тогда пропускают все.
+Cutscenes: the host decides whether the players in a cutscene skip it (more than half decide if the host is not in it).	Ролики: пропускают ли игроки ролик, решает хозяин (если его нет в ролике, решает больше половины).
+Deliveries made together: when you deliver an order with other players near you, each of them gets likes from you, and you from them.	Доставки вместе: когда вы сдаёте заказ, а рядом другие игроки, каждый из них получает лайки от вас, а вы от них.
+Deliveries are each player's own: nobody is credited for being near.	Доставки у каждого игрока свои: близость никому не засчитывается.
+Each player's active orders (destination, cargo count, size class, premium) are shown to the others on the delivery board, so they can team up.	Активные заказы каждого игрока (место назначения, число грузов, класс размера, премия) показываются остальным на доске доставок, чтобы они могли объединиться.
+The delivery board is off: nobody sees the others' orders.	Доска доставок выключена: заказов других никто не видит.
+Free build: structures can stand anywhere, on each other and inside walls.	Свободная стройка: постройки могут стоять где угодно: друг на друге и внутри стен.
+The game's usual rules decide where structures can stand.	Где могут стоять постройки, решают обычные правила игры.
+Test mode: unlimited materials (U), stamina and blood for everyone here. For testing: the game does not play as it should.	Тестовый режим: неограниченные материалы (U), выносливость и кровь для всех здесь. Для проверки: игра идёт не так, как должна.
+No test mode: the game plays as usual.	Тестового режима нет: игра идёт как обычно.
+Proximity voice chat is on for players within 30 m (opt in under launcher Settings; unencrypted UDP).	Голосовой чат по близости включён для игроков в пределах 30 м (включается в «Настройках» лаунчера; UDP без шифрования).
+Proximity voice chat is off on this server.	Голосовой чат по близости на этом сервере выключен.
+Players are known by the key their launcher made: nobody signs in, builds or withdraws in another player's name (the traffic is not encrypted).	Игроков узнают по ключу, созданному их лаунчером: никто не входит, не строит и не забирает от имени другого игрока (трафик не шифруется).
+No player keys: whoever has the group's key can sign in or act as any player. For friends only.	Ключей игроков нет: любой, у кого есть ключ группы, может входить и действовать как любой игрок. Только для друзей.
+Nobody imports collections here.	Здесь никто не импортирует коллекции.
+Members import collections (shared groups of structures) here; others do not.	Коллекции (общие группы построек) здесь импортируют участники; остальные — нет.
+Only the server's owner imports collections here.	Коллекции здесь импортирует только владелец сервера.
+Any player may import a collection (a shared group of structures) here.	Любой игрок может импортировать здесь коллекцию (общую группу построек).
+What an imported structure carried in materials is recorded with it (nothing is taken yet).	Материалы, которые несла импортированная постройка, записываются вместе с ней (пока ничего не забирается).
+Importing a collection costs nothing.	Импорт коллекции ничего не стоит.
+World cargo is shared when cargo sharing is on.	Груз мира общий, когда включён общий груз.
+World cargo stays in each player's own game.	Груз мира остаётся в игре каждого игрока.
+The paths you walk stay in your own world.	Тропы, по которым вы ходите, остаются в вашем мире.
+The paths members walk show in the other players' worlds; the most walked first.	Тропы, по которым ходят участники, показываются в мирах других игроков; сначала самые топтаные.
+The paths players walk show in the other players' worlds; the most walked first.	Тропы, по которым ходят игроки, показываются в мирах других игроков; сначала самые топтаные.
+A walked path never fades.	Протоптанная тропа не исчезает.
+A walked path fades after {#1} days unless it is walked again.	Протоптанная тропа исчезает через {#1} дн., если по ней не пройдут снова.
+It has {#1} now.	Сейчас: {#1}.
+
+# ==== Pages and messages the game itself draws: the keys (F1), the server (P), the players (O), hand-over, travel, what became of a build
+This page	Эта страница
+Mark a bug for the report	Отметить ошибку для отчёта
+Build your own job, from the air	Создайте своё задание с воздуха
+Ping (hold: where you look)	Метка (удерживать: куда смотрите)
+Ping	Метка
+Like the nearest player	Лайк ближайшему игроку
+Hand the cargo you hold to the player next to you	Передать груз, который вы держите, игроку рядом
+Carry a nearby player who is down or caught by BTs (again: set them down)	Нести упавшего или пойманного Тварями игрока рядом (ещё раз: положить)
+Next to another player's vehicle: load the cargo you hold onto it	Рядом с транспортом другого игрока: погрузить на него груз, который вы держите
+Help a nearby player caught by BTs struggle free, or give blood to one who is down or caught	Помочь пойманному Тварями игроку рядом вырваться или отдать кровь упавшему или пойманному
+Give blood to a nearby player who is down or caught by BTs	Отдать кровь упавшему или пойманному Тварями игроку рядом
+Record a route; at a loaded challenge's start: start it with the players near	Записать маршрут; на старте загруженного испытания: начать его с игроками рядом
+Record a route	Записать маршрут
+Drop test materials	Выложить тестовые материалы
+Catch up with the story	Догнать историю
+Server and players	Сервер и игроки
+Quick chat	Быстрые фразы
+Test mode switches	Переключатели тестового режима
+Players near you; [ and ] watch one, Esc stops	Игроки рядом; [ и ] — смотреть одного, Esc — остановить
+{1} (hold)	{1} (удерживать)
+Say (Enter sends, Esc cancels)	Сказать (Enter — отправить, Esc — отмена)
+paste	вставить
+Players: {#1} · ping {#2} ms	Игроки: {#1} · задержка {#2} мс
+Players: {#1}	Игроки: {#1}
+page {#1}	страница {#1}
+watch another	смотреть другого
+stop watching	перестать смотреть
+watch a player	смотреть игрока
+Nobody else on this server now.	Больше на этом сервере никого нет.
+in private room	в личном помещении
+in another region	в другом регионе
+another region	другой регион
+place not known	место неизвестно
+caught by BTs	в хватке Тварей
+loading	загрузка
+riding	едет
+Watching {1}: {2}	Наблюдение за {1}: {2}
+{1} north	{1} к северу
+{1} north-east	{1} к северо-востоку
+{1} east	{1} к востоку
+{1} south-east	{1} к юго-востоку
+{1} south	{1} к югу
+{1} south-west	{1} к юго-западу
+{1} west	{1} к западу
+{1} north-west	{1} к северо-западу
+This server	Этот сервер
+{1} ({2} rules)	{1} (правила: {2})
+Online now: {#1}	Сейчас в сети: {#1}
+Players known here: {#1} of {#2}	Известных игроков здесь: {#1} из {#2}
+No server.	Сервера нет.
+Near you: nobody	Рядом с вами: никого
+Near you: {1}	Рядом с вами: {1}
+Rules {#1} of {#2}	Правила {#1} из {#2}
+Next page	Следующая страница
+Go to player	К игроку
+Travel to {1}?	Переместиться к {1}?
+Next player	Следующий игрок
+No player is available for travel. Both must be in play, on foot, within the cargo rule and in the same region.	Нет игрока, к которому можно переместиться. Оба должны быть в игре, пешком, в пределах правила груза и в одном регионе.
+Asking the server for travel...	Запрашиваем у сервера перемещение...
+Travel: waiting for the server. Try P again.	Перемещение: ждём сервер. Нажмите P ещё раз.
+Travel refused or the server did not answer.	Перемещение отклонено или сервер не ответил.
+Travel could not move this porter.	Перемещение не смогло переместить этого курьера.
+Travel is unavailable on this game build.	Перемещение недоступно в этой сборке игры.
+Travel landing check failed. See the co-op log.	Проверка места приземления при перемещении не пройдена. Смотрите журнал кооператива.
+Travel refused: {1}.	Перемещение отклонено: {1}.
+Nobody is near enough to like.	Рядом нет никого, кому можно поставить лайк.
+You offer {1} your cargo. H again takes it back.	Вы предлагаете груз: {1}. Повторное нажатие H заберёт его обратно.
+You took {1}'s cargo.	Вы взяли груз ({1}).
+You are too far from {1} to take it.	Вы слишком далеко от {1}, чтобы взять.
+Someone else took {1}'s cargo first.	Груз ({1}) уже взял кто-то другой.
+{1} could not hand the cargo over.	Передать груз не удалось: {1}.
+Could not take {1}'s cargo now: it waits for you on the server.	Сейчас не удалось взять груз ({1}): он ждёт вас на сервере.
+Test mode: materials dropped.	Тестовый режим: материалы выложены.
+Unlimited stamina	Неограниченная выносливость
+Unlimited blood	Неограниченная кровь
+Unlimited battery (not vehicles yet)	Неограниченный аккумулятор (пока не для транспорта)
+{1} delivered your lost cargo: {2}.	{1} доставляет ваш утерянный груз: {2}.
+{1} delivered {#2} of your lost cargo: {3}.	{1} доставляет ваш утерянный груз ({#2} шт.): {3}.
+{#1} case	ящиков: {#1}
+{#1} cases	ящиков: {#1}
+Delivered together with {1}: they are credited.	Доставлено вместе с {1}: засчитано.
+Delivered together with {1}: {2}.	Доставлено вместе с {1}: {2}.
+a porter	курьер
+order no. {#1}	заказ № {#1}
+premium	премия
+Your {1} is now shared on {2}.	Теперь на {2} общее: {1}.
+{#1} of your builds are now shared on {2}.	Теперь на {2} общие постройки: {#1}.
+Your {1} is not shared on {2}: {3}	Не общее на {2}: {1}. Причина: {3}
+{#1} of your builds are not shared on {2}: {3}	Не общие на {2} постройки: {#1}. Причина: {3}
+only members' builds are shared here.	здесь общие только постройки участников.
+no builds are shared here.	здесь ничьи постройки не общие.
+you have reached the limit of shared builds here.	вы достигли здесь предела общих построек.
+builds are not shared here.	здесь постройки не передаются.
+the owner did not accept it.	владелец это не принял.
+the owner did not accept them.	владелец их не принял.
+Your {1} is kept for you on {2} (your choice).	На {2} за вами остаётся: {1} (ваш выбор).
+{#1} of your builds are kept for you on {2} (your choice).	На {2} за вами остаются постройки: {#1} (ваш выбор).
+Your {1} is kept for you on {2}: {3}	На {2} за вами остаётся: {1}. Причина: {3}
+{#1} of your builds are kept for you on {2}: {3}	На {2} за вами остаются постройки: {#1}. Причина: {3}
+Your {1} is waiting for the owner's review on {2}.	На {2} ждёт проверки владельца: {1}.
+{#1} of your builds are waiting for the owner's review on {2}.	На {2} ждут проверки владельца постройки: {#1}.
+Your {1} is waiting for your answer on {2}: offer it in the launcher.	На {2} ждёт вашего ответа: {1}. Предложите это в лаунчере.
+{#1} of your builds are waiting for your answer on {2}: offer them in the launcher.	На {2} ждут вашего ответа постройки: {#1}. Предложите их в лаунчере.
+this server	этот сервер
+The group's server did not answer. Start it first: Play, Host a game.	Сервер группы не ответил. Сначала запустите его: «Играть», «Создать игру».
+
+# ==== What is new: the window after an update (whatsnew.cpp)

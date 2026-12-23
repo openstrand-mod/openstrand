@@ -614,7 +614,7 @@ overlay::Scene Painter::paint(const View& v){
             q.title=!o.name.empty()&&o.name.rfind("CP ",0)!=0?o.name:k?k->name:o.asset;q.sub=chosen.size()>1?std::to_string(chosen.size())+" things":k?k->shelf:"";q.icon=k?k->icon:uint16_t(Blank);q.tint=k?k->tint:White;
             if(o.kind==K::Patrol)q.sub="Point "+o.id.substr(o.id.find('.')+1)+" of its route";
             if(q.rows.empty())q.help=k?k->text:"";}}
-    s.barOn=!s.catalogue.open;
+    s.barOn=!s.catalogue.open;s.steps=v.steps;
     return s;
 }
 }

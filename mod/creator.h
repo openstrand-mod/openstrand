@@ -65,7 +65,7 @@ struct View {
     overlay::Vec3 eye{};double heading=0;               // the camera, game axes; heading: the way it looks, degrees, 0 north
     struct Builder { std::string name;overlay::Vec3 at{};double heading=0;std::vector<std::string> chosen; };
     std::vector<Builder> builders;                      // who builds along: where they look from and what they have chosen
-    std::string say;bool good=false;uint64_t saidAt=0;std::string asks,typed,waiting;bool cursor=false;float cx=0,cy=0;
+    std::string say;bool good=false;uint64_t saidAt=0;std::string asks,typed,waiting;bool cursor=false;float cx=0,cy=0;overlay::Steps steps;
 };
 class Painter {
 public:

@@ -20,6 +20,7 @@ template<class S,class F> void each(S& s,F f){      // f(text,0), for what is pa
     f(s.asks,0);keys(s.keys);for(auto& g:s.sheets){f(g.title,0);keys(g.rows);}
     f(s.waiting,0);
     for(auto& n:s.news)f(n.text,'n');
+    f(s.steps.title,0);for(auto& r:s.steps.rows){f(r.key,0);f(r.text,0);}
 }
 }
 void speak(Scene& s){

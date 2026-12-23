@@ -31,9 +31,10 @@ int main(int n,char** a){
     if(what=="songs"||what=="song"||what=="catalogue")creator::songs({{41,"Ghost","Alan Walker & Au/Ra",176},{106,"Path","Apocalyptica",186},{101,"Alone","Biting Elbows",180},{44,"Ludens","Bring Me The Horizon",276},{42,"Trigger","Khalid & Major Lazer",170},{22,"Bones","LOW ROAR",169},{21,"Don't Be So Serious","LOW ROAR",373},{15,"Anything You Need","LOW ROAR",195},{60,"Car Go Fast","Ludvig Forssell",325},{100,"Fragile","Midge Ure",379},{31,"Asylums For The Feeling feat. Leila Adu","SILENT POETS",428},{43,"Meanwhile... In Genova","The S.L.P.",205},{104,"Pale Yellow","Woodkid",250}});
     Stage s;s.v.pad=what=="enemy"||what=="bosses"||what=="name";using B=flyedit::Buttons;
     s.v.aim.found=true;s.v.aim.at={6,100,-8};
-    if(what=="build"||what=="enemy"||what=="write"||what=="name"||what=="wait"||what=="rules"||what=="keys"||what=="talk"){
+    if(what=="steps"||what=="build"||what=="enemy"||what=="write"||what=="name"||what=="wait"||what=="rules"||what=="keys"||what=="talk"){
         s.begin("start:capture",0,10);s.go("put mule 25 100 5");s.go("set count 3");s.go("put patrol 45 100 25");s.go("put patrol 15 100 45");s.go("put message -30 100 -20");s.go("write Hold the hill. They are coming.");s.go("put truck -20 100 -5");s.go("set yaw 45");s.go("sel none");
         if(what=="keys"){s.go("sel none");s.press(&B::help);}
+        if(what=="steps"){s.v.steps={"First steps",{{"Tab","Take something from the catalogue",true},{"Click","Put it on the ground",true},{"W A S D","Fly around, up and down with E Q",false},{"Arrows","Choose it and change a setting",false},{"Enter","Play it",false}}};}
         if(what=="build"){s.v.say="placed Truck";s.v.good=true;s.v.saidAt=1;s.hand.hold("shelter");}
         if(what=="enemy"){for(auto& o:s.e.things())if(o.asset=="mule")s.go("sel "+o.id);s.go("set opt.life 250");s.press(&B::fewer,3);}
         if(what=="rules"){s.press(&B::fewer);s.press(&B::fewer,1);}

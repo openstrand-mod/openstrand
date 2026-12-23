@@ -3617,3 +3617,17 @@ A row in two clicks
 Place one thing, hold Ctrl and click where its row ends: a fence, a wall, checkpoints or enemies.
 Try only these
 Choose enemies and press Ctrl and Enter: only they come, at once.
+
+# ==== First steps: a small list on the first flights, a key and what it does (firststeps.h)
+First steps
+That is all you need
+Take something from the catalogue
+Put it on the ground
+Fly around, up and down with E Q
+Fly around, up and down with LT RT
+Choose it and change a setting
+Play it
+shows every key
+the catalogue has everything there is
+L stick
+Click
