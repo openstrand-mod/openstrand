@@ -240,7 +240,8 @@ void expand(Job& j){
 unsigned ownCargo(const Job& j){unsigned n=0;for(auto& o:j.objects)n+=!o.cargo.empty();return n;}
 unsigned weatherOf(const Job& j){unsigned n=0;for(auto& o:j.objects)n+=!o.weather.empty();return n;}
 unsigned forcesOf(const Job& j){unsigned n=0;for(auto& o:j.objects)n+=!o.force.empty();return n;}
-bool wild(const Job& j){if(!j.powers.none())return true;for(auto& o:j.objects)if(!o.force.empty()||!o.machine.plain())return true;return false;}
+const Checkpoint* checkpointAt(const Job& j,const Point& p){for(auto& c:j.checkpoints)if(gate::apart(middle(c),p)<1)return &c;return nullptr;}
+bool wild(const Job& j){if(!j.powers.none())return true;for(auto& c:j.checkpoints)if(c.gate.on)return true;for(auto& o:j.objects)if(!o.force.empty()||!o.machine.plain())return true;return false;}
 const Objective* pointsOf(const Job& j,unsigned stage){if(stage<j.stages.size())for(auto& o:j.stages[stage].objectives)if(o.kind==ObjectiveKind::Points)return &o;return nullptr;}
 unsigned vehiclesOf(const Job& j){unsigned n=0;for(auto& o:j.objects)n+=!o.vehicle.empty();return n;}
 void adopt(Job& j){
@@ -339,9 +340,12 @@ std::optional<Job> parse(const std::string& s,std::string* why,bool draft){
                     if(!ok)bad(w+".mode must be loop, pingpong or once");}
                 j.paths.push_back(pa);}}
         if(v.has("checkpoints")){const V& l=v.get("checkpoints");if(!l.isArray()||l.items().size()>CheckpointsMax)bad("checkpoints: at most 200");
-            for(auto& x:l.items()){only(x,"checkpoints",{"id","at","radius","name"});if(!x.has("id")||!x.has("at"))bad("a checkpoint needs id and at");
+            for(auto& x:l.items()){only(x,"checkpoints",{"id","at","radius","name","gate"});if(!x.has("id")||!x.has("at"))bad("a checkpoint needs id and at");
                 Checkpoint c;c.id=ident(x.get("id"),"checkpoints.id");fresh(c.id,"checkpoints");c.at=point(x.get("at"),"checkpoint "+c.id+".at");
-                c.radius=whole(x,"radius","checkpoint "+c.id,ZoneMin,ZoneMax,10);c.name=text(x,"name","checkpoint "+c.id,NameMax,true,"");j.checkpoints.push_back(c);}}
+                c.radius=whole(x,"radius","checkpoint "+c.id,ZoneMin,ZoneMax,10);c.name=text(x,"name","checkpoint "+c.id,NameMax,true,"");
+                if(x.has("gate")){const V& g=x.get("gate");const std::string q="checkpoint "+c.id+".gate";only(g,q,{"yaw","tilt","up"});c.gate.on=true;
+                    c.gate.yaw=whole(g,"yaw",q,0,359,0);c.gate.tilt=whole(g,"tilt",q,0,gate::TiltMax,0);c.gate.up=whole(g,"up",q,0,gate::UpMax,gate::UpDefault);}
+                j.checkpoints.push_back(c);}}
         if(v.has("areas")){const V& l=v.get("areas");if(!l.isArray()||l.items().size()>AreasMax)bad("areas: at most 64");
             for(auto& x:l.items()){only(x,"areas",{"id","circle","polygon","y","capture"});if(!x.has("id"))bad("an area needs id");
                 Area a;a.id=ident(x.get("id"),"areas.id");fresh(a.id,"areas");const std::string w="area "+a.id;
@@ -566,7 +570,8 @@ std::string write(const Job& given,bool rules,bool id){
     for(size_t i=0;i<j.paths.size();++i){auto& x=j.paths[i];o+=std::string(i?",":"")+"{\"id\":"+quote(x.id)+",\"points\":"+quote(x.points)+",\"mode\":\""+pathModeName(x.mode)+"\"}";}
     o+="]";
     o+=",\"checkpoints\":[";
-    for(size_t i=0;i<j.checkpoints.size();++i){auto& c=j.checkpoints[i];o+=std::string(i?",":"")+"{\"id\":"+quote(c.id)+",\"at\":"+pt(c.at)+",\"radius\":"+u(c.radius)+",\"name\":"+quote(c.name)+"}";}
+    for(size_t i=0;i<j.checkpoints.size();++i){auto& c=j.checkpoints[i];o+=std::string(i?",":"")+"{\"id\":"+quote(c.id)+",\"at\":"+pt(c.at)+",\"radius\":"+u(c.radius)+",\"name\":"+quote(c.name)
+        +(c.gate.on?",\"gate\":{\"yaw\":"+u(c.gate.yaw)+",\"tilt\":"+u(c.gate.tilt)+",\"up\":"+u(c.gate.up)+"}":std::string())+"}";}
     o+="],\"areas\":[";
     for(size_t i=0;i<j.areas.size();++i){auto& a=j.areas[i];o+=std::string(i?",":"")+"{\"id\":"+quote(a.id);
         if(a.circle)o+=",\"circle\":{\"at\":"+pt(a.at)+",\"radius\":"+u(a.radius)+"}"+(a.capture?",\"capture\":true}":"}");
@@ -912,6 +917,20 @@ double Runner::slack() const {
 #endif
 }
 bool Runner::inZone(const Point& at,unsigned radius,const Point& p) const {return route::ground(at,p)<=radius+slack();}
+// A gate counts for as long as the triggers are looked at every so often: what he went through a moment ago is not missed by them.
+bool Runner::reaches(unsigned c,const Sample& s) const {
+    const Checkpoint& x=job_.checkpoints[c];if(!s.inWorld)return false;
+    return x.gate.on?through_[c]&&s.ms<through_[c]+TriggerEveryMs:inZone(x.at,x.radius,s.at);}
+void Runner::gates(const Sample& s){
+    if(!prev_||!s.inWorld||!prev_->inWorld)return;
+    for(unsigned c=0;c<job_.checkpoints.size();++c){const Checkpoint& x=job_.checkpoints[c];
+        if(!x.gate.on||!gate::through(x.at,x.radius,x.gate,prev_->at,s.at,s.ms-prev_->ms,trust_?GateSlackMetres:0))continue;
+        through_[c]=std::max<uint64_t>(1,s.ms);
+#ifndef MUTANT_JOB_GATE_TRACK
+        // Both sides of it go into the track: the server's replay sees him go through as he did.
+        if(!convoy_.reached(c,self_)){keep(*prev_,true);if(!track_.empty())track_.back().kept=true;keep(s,true);track_.back().kept=true;}
+#endif
+    }}
 bool Runner::inArea(unsigned a,const Point& p) const {
     const Area& r=job_.areas[a];
     if(r.circle)return route::ground(r.at,p)<=r.radius+slack();
@@ -958,6 +977,7 @@ void Runner::start(const Sample& s,uint64_t at,Out& out){
             lateArg_=1+unsigned(std::min_element(on.begin(),on.end())-on.begin());}}
     if(!team_)team_=teamId(self_,digest32(digest_));
     if(ready_)keep(*ready_,true);
+    through_.assign(job_.checkpoints.size(),0);wild_=wild(job_);
     keep(s,true);prev_=s;speedFrom_=s;footFrom_=s;
     send(EventKind::Started,uint16_t(lateArg_),out);
     out.notes.push_back({job_.name+(together_?" started together.":" started."),false,true});
@@ -1194,7 +1214,8 @@ void Runner::running(const Sample& s,Out& out){
             continue;}
         case Rule::NoVehicles:{
             bool fast=false;
-            if(footFrom_&&s.ms-footFrom_->ms>=route::FootWindowMs){fast=route::ground(footFrom_->at,s.at)*1000.0/double(s.ms-footFrom_->ms)>route::FootSpeed;footFrom_=s;
+            if(!wild_&&footFrom_&&s.ms-footFrom_->ms>=route::FootWindowMs){   // where people leap and are thrown, speed says nothing
+                fast=route::ground(footFrom_->at,s.at)*1000.0/double(s.ms-footFrom_->ms)>route::FootSpeed;footFrom_=s;
                 if(fast)why="too fast on foot";}
             now=s.vehicle||fast;if(s.vehicle)why="rode a vehicle";break;}
         case Rule::TimeLimit:now=s.ms-startMs_>uint64_t(x.seconds)*1000;why="out of time";if(now&&!broken_[r]){broken_[r]=true;breach(r,why,s.ms,out);}continue;
@@ -1207,14 +1228,15 @@ void Runner::running(const Sample& s,Out& out){
         case Rule::NoDown:now=s.out||s.vitals==Vitals::Down||s.vitals==Vitals::Dead;why="went down";break;   // the game's "dead" is dead or collapsed
         case Rule::NoCaught:now=s.vitals==Vitals::Caught;why="was caught by BTs";break;
         case Rule::NoFastTravel:{
-            if(prev_&&s.ms>prev_->ms&&s.ms-prev_->ms<route::JumpMs&&route::ground(prev_->at,s.at)>route::JumpMetres)now=true;
-            if(speedFrom_&&s.ms-speedFrom_->ms>=route::SpeedWindowMs){if(route::ground(speedFrom_->at,s.at)*1000.0/double(s.ms-speedFrom_->ms)>route::TeleportSpeed)now=true;speedFrom_=s;}
+            // A job with jets and launch pads: only what no machine of it can do is a teleport.
+            if(prev_&&s.ms>prev_->ms&&s.ms-prev_->ms<route::JumpMs&&route::ground(prev_->at,s.at)>(wild_?gate::JumpFree+gate::SpeedMost*double(s.ms-prev_->ms)/1000:route::JumpMetres))now=true;
+            if(speedFrom_&&s.ms-speedFrom_->ms>=route::SpeedWindowMs){if(route::ground(speedFrom_->at,s.at)*1000.0/double(s.ms-speedFrom_->ms)>(wild_?gate::SpeedMost:route::TeleportSpeed))now=true;speedFrom_=s;}
             why="teleported";break;}
         }
         if(now){if(!broken_[r]){broken_[r]=true;breach(r,why,s.ms,out);}}
         else if(x.rule!=Rule::NoVehicles||!s.vehicle)broken_[r]=false;
     }
-    prev_=s;
+    gates(s);prev_=s;
     if(state_!=State::Running)return;
     // Progress along the line.
     if(job_.line){auto a=route::nearest(job_.line->decoded,s.at,progress_,progress_+route::Lookahead);
@@ -1301,7 +1323,7 @@ void Runner::scorePoints(const Sample& s,Out& out){
         else{const auto who=convoy_.insideWho(a);if(!who.empty()&&*who.begin()!=self_){holding_=true;continue;}}
         holding_=true;heldMs_+=dt;}
     while(heldMs_>=1000){heldMs_-=1000;++points_;}
-    for(unsigned c=0;c<job_.checkpoints.size();++c){if(!up||pointsCp_.count(c)||!inZone(job_.checkpoints[c].at,job_.checkpoints[c].radius,s.at))continue;
+    for(unsigned c=0;c<job_.checkpoints.size();++c){if(!up||pointsCp_.count(c)||!reaches(c,s))continue;
         pointsCp_.insert(c);if(mode_==Mode::Coop&&convoy_.reachedAny(c))continue;
         if(!convoy_.reached(c,self_))send(EventKind::Checkpoint,uint16_t(c),out);
         points_+=PointsCheckpoint;out.notes.push_back({(job_.checkpoints[c].name.empty()?job_.checkpoints[c].id:job_.checkpoints[c].name)+": +"+std::to_string(PointsCheckpoint)+" points.",false});}
@@ -1331,7 +1353,7 @@ void Runner::objectives(const Sample& s,Out& out){
             for(size_t k=0;k<o.checkpoints.size();++k){
                 unsigned i=0;for(unsigned c=0;c<job_.checkpoints.size();++c)if(job_.checkpoints[c].id==o.checkpoints[k])i=c;
                 const bool mine=convoy_.reached(i,self_);
-                if(!mine&&s.inWorld&&inZone(job_.checkpoints[i].at,job_.checkpoints[i].radius,s.at)){
+                if(!mine&&reaches(i,s)){
                     send(EventKind::Checkpoint,uint16_t(i),out);keep(s,true);
                     const std::string name=job_.checkpoints[i].name.empty()?job_.checkpoints[i].id:job_.checkpoints[i].name;
                     out.notes.push_back({name+" reached.",false,true});}
@@ -1408,7 +1430,7 @@ void Runner::triggers(const Sample& s,Out& out){
             else now=was[a]&&!in[a];
             break;}
         case WhenKind::Checkpoint:{unsigned c=cpOf(w.ref);
-            now=convoy&&g.who==Who::All?convoy_.reachedAll(c):convoy&&g.who==Who::Team?convoy_.reachedAny(c):(s.inWorld&&inZone(job_.checkpoints[c].at,job_.checkpoints[c].radius,s.at));break;}
+            now=convoy&&g.who==Who::All?convoy_.reachedAll(c):convoy&&g.who==Who::Team?convoy_.reachedAny(c):reaches(c,s);break;}
         case WhenKind::StageStart:now=stage_==stageOf(w.ref);break;
         case WhenKind::StageEnd:now=stage_>stageOf(w.ref);break;
         case WhenKind::After:now=s.ms>=(w.sinceStage?stageMs_:startMs_)+uint64_t(w.seconds)*1000;break;
@@ -1426,7 +1448,7 @@ void Runner::triggers(const Sample& s,Out& out){
         if(!g.also.empty()){   // each counts from when it came true, whoever of the convoy did it
             auto done=[&](const When& c){switch(c.kind){
                 case WhenKind::Enter:{const unsigned a=areaOf(c.ref);return bool(in[a])||(convoy&&convoy_.inside(a)>0);}
-                case WhenKind::Checkpoint:{const unsigned p=cpOf(c.ref);return convoy?convoy_.reachedAny(p)||(s.inWorld&&inZone(job_.checkpoints[p].at,job_.checkpoints[p].radius,s.at)):s.inWorld&&inZone(job_.checkpoints[p].at,job_.checkpoints[p].radius,s.at);}
+                case WhenKind::Checkpoint:{const unsigned p=cpOf(c.ref);return convoy?convoy_.reachedAny(p)||reaches(p,s):reaches(p,s);}
                 case WhenKind::StageStart:return stage_>=stageOf(c.ref);
                 case WhenKind::StageEnd:return stage_>stageOf(c.ref);
                 case WhenKind::After:return s.ms>=(c.sinceStage?stageMs_:startMs_)+uint64_t(c.seconds)*1000;
@@ -1580,7 +1602,7 @@ std::optional<std::pair<Point,unsigned>> Runner::afterNext() const {
     bool next=false;
     for(size_t k=stage_;k<job_.stages.size();++k)for(unsigned oi=0;oi<job_.stages[k].objectives.size();++oi){const Objective& o=job_.stages[k].objectives[oi];
         if(k==stage_&&objectiveDone(stage_,oi))continue;
-        if(o.kind==ObjectiveKind::Reach){for(auto& id:o.checkpoints)for(unsigned c=0;c<job_.checkpoints.size();++c)if(job_.checkpoints[c].id==id&&!has(c)){if(next)return std::make_pair(job_.checkpoints[c].at,job_.checkpoints[c].radius);next=true;}}
+        if(o.kind==ObjectiveKind::Reach){for(auto& id:o.checkpoints)for(unsigned c=0;c<job_.checkpoints.size();++c)if(job_.checkpoints[c].id==id&&!has(c)){if(next)return std::make_pair(middle(job_.checkpoints[c]),job_.checkpoints[c].radius);next=true;}}
         else if(next&&o.kind==ObjectiveKind::Deliver&&o.to=="finish"&&job_.finish)return std::make_pair(job_.finish->at,job_.finish->radius);
         else return std::nullopt;}
     return std::nullopt;}
@@ -1593,7 +1615,7 @@ std::optional<std::pair<std::string,Point>> Runner::target() const {
         switch(o.kind){
         case ObjectiveKind::Reach:for(auto& id:o.checkpoints)for(unsigned c=0;c<job_.checkpoints.size();++c)if(job_.checkpoints[c].id==id){
                 const bool ok=racing(mode_)?convoy_.reached(c,self_):(o.all?convoy_.reached(c,self_):convoy_.reachedAny(c));
-                if(!ok)return std::make_pair(job_.checkpoints[c].name.empty()?id:job_.checkpoints[c].name,job_.checkpoints[c].at);}
+                if(!ok)return std::make_pair(job_.checkpoints[c].name.empty()?id:job_.checkpoints[c].name,middle(job_.checkpoints[c]));}
             break;
         case ObjectiveKind::Follow:return std::make_pair(std::string("Finish"),job_.finish?job_.finish->at:job_.line->decoded.back());
         case ObjectiveKind::Deliver:{Point at;unsigned r=0;if(!deliverPlace(o.to,at,r))break;
@@ -1605,7 +1627,7 @@ std::optional<std::pair<std::string,Point>> Runner::target() const {
         case ObjectiveKind::Points:{const Area* z=nullptr;auto mid=[](const Area& a){Point c=a.at;if(!a.circle){c={0,0,0};for(auto& k:a.corners){c.x+=k[0];c.z+=k[1];}c.x/=double(a.corners.size());c.z/=double(a.corners.size());}return c;};
             for(auto& a:job_.areas)if(a.capture&&(!z||route::ground(mid(a),here_)<route::ground(mid(*z),here_)))z=&a;
             if(z)return std::make_pair(std::string("Zone"),mid(*z));
-            for(unsigned c=0;c<job_.checkpoints.size();++c)if(!pointsCp_.count(c))return std::make_pair(job_.checkpoints[c].name.empty()?job_.checkpoints[c].id:job_.checkpoints[c].name,job_.checkpoints[c].at);
+            for(unsigned c=0;c<job_.checkpoints.size();++c)if(!pointsCp_.count(c))return std::make_pair(job_.checkpoints[c].name.empty()?job_.checkpoints[c].id:job_.checkpoints[c].name,middle(job_.checkpoints[c]));
             break;}
         case ObjectiveKind::Defeat:for(auto& g:job_.triggers)if(g.id==o.trigger)for(auto& a:g.actions)if((a.kind==ActionKind::Spawn&&!a.options.has("near"))||a.kind==ActionKind::BossTrap)return std::make_pair(std::string("Enemies"),a.at);   // near: they come to him, there is no way to show
             break;
@@ -1651,8 +1673,10 @@ std::string Runner::objectiveLine(const Point& here) const {
 std::string encodeTrack(const Track& t,const Point& o){
     std::vector<TrackPoint> p=t.points;
     // Thinning keeps the first two points, the last, and both ends of an arena trip (the replay bounds a trip by them).
-    auto edge=[&](size_t i){return (i&&p[i].suspended!=p[i-1].suspended)||(i+1<p.size()&&p[i].suspended!=p[i+1].suspended);};
-    while(p.size()>TrackPointsMax){std::vector<TrackPoint> q;for(size_t i=0;i<p.size();++i)if(i<2||i+1==p.size()||i%2==0||edge(i))q.push_back(p[i]);if(q.size()==p.size())break;p=q;}
+    auto edge=[&](size_t i){return p[i].kept||(i&&p[i].suspended!=p[i-1].suspended)||(i+1<p.size()&&p[i].suspended!=p[i+1].suspended);};
+    while(p.size()>TrackPointsMax){std::vector<TrackPoint> q;for(size_t i=0;i<p.size();++i)if(i<2||i+1==p.size()||i%2==0||edge(i))q.push_back(p[i]);
+        if(q.size()==p.size()){bool any=false;for(auto& x:p){any|=x.kept;x.kept=false;}if(!any)break;continue;}   // nothing but gates left: those too, then
+        p=q;}
     std::vector<uint8_t> b;auto put=[&](uint64_t v,int n){for(int i=0;i<n;++i)b.push_back(uint8_t(v>>(8*i)));};
     put(t.digest32,4);put(std::min<uint64_t>(t.claimedMs,0xffffffffu),4);put(p.size(),2);
     const uint64_t base=p.empty()?0:p.front().ms;

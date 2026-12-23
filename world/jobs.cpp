@@ -67,6 +67,16 @@ bool inside(const Value& zone,const std::array<double,3>& at){
     const auto centre=point(zone.get("at"));
     return std::hypot(centre[0]-at[0],centre[2]-at[2])<=zone.get("radius").real();
 }
+// The runner was at this checkpoint, or on his way between two of the relay's places (about a second apart) through its gate. Generous: it is
+// a time to look at, the run is judged by its track.
+bool passed(const Value& zone,const std::array<double,3>* from,const std::array<double,3>& at,int64_t ms){
+    const auto& g=zone.get("gate");if(!g.isObject())return inside(zone,at);
+    if(!from||zone.get("at").items().size()!=3)return false;
+    const auto c=point(zone.get("at"));mod::gate::Gate gate;gate.on=true;gate.yaw=unsigned(g.get("yaw").integer());gate.tilt=unsigned(g.get("tilt").integer());gate.up=unsigned(g.get("up").integer());
+    const auto p=[](const std::array<double,3>& a){return mod::route::Point{a[0],a[1],a[2]};};
+    return mod::gate::through(p(c),zone.get("radius").real(),gate,p(*from),p(at),uint64_t(std::max<int64_t>(ms,0)),4+distance(*from,at)*.15);}
+// The quickest a job may be done, metres a second along it: with jets and launch pads there is hardly one.
+double quickest(const jobdoc::Document& d){return d.wild?mod::gate::SpeedMost:60.0;}
 std::string key(const std::string& id,const std::string& digest){return id+":"+digest;}
 // What a runner and the launcher are told of this server's rules for jobs (the mod's config job_actions and job_saves,
 // and whether its arena fallback may run here).
@@ -619,10 +629,10 @@ Reply Jobs::api(World& w,const std::string& method,const std::string& call,const
                     // 2. The server's clock: not sooner than the line at 60 m/s, nor a track longer than the time since the start;
                     // and no claimed time shorter than the line at 60 m/s (a convoy's time is the members' together).
 #ifndef MUTANT_JOB_CLOCK
-                    if(now<r.start||double(now-r.start)<d.length*1000.0/60.0||replay.samples.empty()||replay.samples.back().ms>now-r.start+3000)fail(403,"the finish arrived sooner than the server's clock allows");
+                    if(now<r.start||double(now-r.start)<d.length*1000.0/quickest(d)||replay.samples.empty()||replay.samples.back().ms>now-r.start+3000)fail(403,"the finish arrived sooner than the server's clock allows");
 #endif
 #ifndef MUTANT_JOB_CLAIM_FLOOR
-                    if(double(r.ms)<d.length*1000.0/60.0)fail(403,"the claimed time is shorter than the line at 60 m/s");
+                    if(double(r.ms)<d.length*1000.0/quickest(d))fail(403,"the claimed time is shorter than the line at 60 m/s");
 #endif
                     // 3. The relay's places of the runner (identity keys only: a relay id is an account there), over the whole
                     // track: to the finish for a race, to the last point for a convoy member (his replay does not finish).
@@ -640,9 +650,10 @@ Reply Jobs::api(World& w,const std::string& method,const std::string& call,const
                             if(std::abs(t-replay.finishMs)<=1000&&inside(d.value.get("finish"),s.at)&&!finishStamp)finishStamp=s.ms;
                             auto at=std::lower_bound(replay.samples.begin(),replay.samples.end(),t,[](const jobdoc::Sample& a,int64_t b){return a.ms<b;});
                             if(at==replay.samples.end()){if(t<=replay.samples.back().ms+1000)at=std::prev(replay.samples.end());else continue;}
-                            auto pos=at->at;
-                            if(at!=replay.samples.begin()){const auto& a=*std::prev(at);if(at->ms>a.ms&&t>=a.ms){double f=double(t-a.ms)/double(at->ms-a.ms);for(size_t i=0;i<3;++i)pos[i]=a.at[i]+f*(at->at[i]-a.at[i]);}}
-                            if(distance(pos,s.at)<=JobRelayMetres)++matched;
+                            auto pos=at->at;double room=JobRelayMetres;
+                            if(at!=replay.samples.begin()){const auto& a=*std::prev(at);if(at->ms>a.ms&&t>=a.ms){double f=double(t-a.ms)/double(at->ms-a.ms);for(size_t i=0;i<3;++i)pos[i]=a.at[i]+f*(at->at[i]-a.at[i]);
+                                if(d.wild)room+=distance(a.at,at->at)*750/double(at->ms-a.ms);}}   // at 300 m/s a moment is 200 m
+                            if(distance(pos,s.at)<=room)++matched;
                         }
 #ifndef MUTANT_JOB_RELAY
                         if(r.relayLost||!observed||matched*10<observed*9)fail(403,"the track disagrees with the relay's places of the runner");
@@ -750,11 +761,12 @@ void Jobs::spot(uint64_t relayId,const std::array<double,3>& at,int64_t now){
     for(auto& item:runs_){auto& r=item.second;if(r.done||now<r.start||!r.relayId||r.relayId!=relayId)continue;
         if(!r.relay.empty()&&now-r.relay.back().ms<1000)continue;
         if(r.relay.size()>=43201){r.relayLost=true;continue;}
+        const auto last=r.relay.empty()?std::optional<RelaySample>():r.relay.back();
         r.relay.push_back({now,at});const auto& d=version(entry(r.job),r.version).doc.value;
         // The server's own stamps: a checkpoint the first time his relay place is inside it (any order), the finish
         // once every checkpoint is stamped.
         const auto& cps=d.get("checkpoints").items();
-        for(const auto& c:cps)if(!r.stamped.count(c.get("id").string())&&inside(c,at)){
+        for(const auto& c:cps)if(!r.stamped.count(c.get("id").string())&&passed(c,last?&last->at:nullptr,at,last?now-last->ms:0)){
             r.stamped.insert(c.get("id").string());auto stamp=Value::object();stamp.set("id",c.get("id"));stamp.set("server_ms",now);r.stamps.push(stamp);}
         if(!r.finish&&r.stamped.size()==cps.size()&&inside(d.get("finish"),at)){r.finish=now;auto stamp=Value::object();stamp.set("id","finish");stamp.set("server_ms",now);r.stamps.push(stamp);}
     }

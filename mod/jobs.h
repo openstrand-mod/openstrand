@@ -11,6 +11,7 @@
 #include "trapopts.h"
 #include "buildkinds.h"
 #include "forcekinds.h"
+#include "gate.h"
 #include "scenerykinds.h"
 #include "cargokinds.h"
 #include "vehiclekinds.h"
@@ -49,7 +50,7 @@ constexpr uint64_t ClaimSlackMs=3000;                  // verify: the claimed ti
 // verify: a track's places are quantised (half metres on the ground), so a point the game saw just inside a zone may lie
 // up to 0.36 m outside it in the track (live i8jb: End reached 9.9 m from its centre, 10.03 m in the track, the replay
 // never finished and the run was refused). The replay's zones and corridor are this much wider; the game's are exact.
-constexpr double ReplaySlackMetres=0.5;
+constexpr double ReplaySlackMetres=0.5,GateSlackMetres=1.5;   // the second: a gate is also gone through upwards, and a height in a track is a whole metre
 
 using Point=route::Point;
 
@@ -69,7 +70,9 @@ struct Give { std::string item;unsigned count=1; };
 // anywhere: a story job's start ("start": null): no place, started by the countdown wherever the porter is.
 struct Start { Point at;unsigned region=0,radius=10,cases=0;std::vector<Give> give;bool countdown=true,anywhere=false; };
 struct Line { std::string points;std::vector<Point> decoded;unsigned width=10;bool mustFollow=true;unsigned grace=5; };   // "route"
-struct Checkpoint { std::string id;Point at;unsigned radius=10;std::string name; };
+// gate: it stands in the air and is gone through (gate.h, format 5); `at` stays the place on the ground under it.
+struct Checkpoint { std::string id;Point at;unsigned radius=10;std::string name;gate::Gate gate; };
+inline Point middle(const Checkpoint& c){return gate::middle(c.at,c.gate);}   // where it is shown and gone to
 // A patrol route drawn in Strandbox (format 3): a spawn's `move.route` names it.
 enum class PathMode : uint8_t { Loop, Pingpong, Once };
 const char* pathModeName(PathMode);
@@ -183,7 +186,9 @@ unsigned ownCargo(const Job&);   // how many pieces of cargo the job brings
 unsigned vehiclesOf(const Job&);
 unsigned weatherOf(const Job&);
 unsigned forcesOf(const Job&);
-bool wild(const Job&);           // it has forces, machines or powers
+bool wild(const Job&);           // it has forces, machines, powers or gates
+// The checkpoint whose middle this is (Runner::target and afterNext name places): two gates may stand over one spot.
+const Checkpoint* checkpointAt(const Job&,const Point&);
 const Objective* pointsOf(const Job&,unsigned stage=0);   // the stage's points objective, nullptr none
 void adopt(Job&);
 void expand(Job&);
@@ -348,7 +353,7 @@ constexpr unsigned StoryTrigger=0xffff;                 // a story start's Dispa
 struct TrapSync { unsigned trigger=0;int member=-1;float percent=100;bool despawn=false;EventKind cause=EventKind::TrapGone; };
 struct Out { std::vector<Note> notes;std::vector<Dispatch> actions;std::vector<TeamEvent> send;std::vector<TrapSync> traps;std::vector<unsigned> songs; };   // songs: what begins to play now in this game, 0 silence
 struct Breach { unsigned restriction=0;uint64_t ms=0;std::string why; };
-struct TrackPoint { uint64_t ms=0;Point at;bool vehicle=false,suspended=false,story=false; };
+struct TrackPoint { uint64_t ms=0;Point at;bool vehicle=false,suspended=false,story=false,kept=false; };   // kept: never thinned out (either side of a gate)
 constexpr uint64_t TrackEveryMs=2000;constexpr size_t TrackPointsMax=1024;
 // Who holds a capture zone now: nobody in it, his side (himself), another one, or more than one side.
 struct ZoneNow { enum class Who : uint8_t { Free,Mine,Rival,Fought } who=Who::Free;bool teams=false;unsigned side=0; };
@@ -452,6 +457,8 @@ private:
     void keep(const Sample&,bool force=false);
     bool inArea(unsigned a,const Point&) const;
     bool inZone(const Point& at,unsigned radius,const Point& p) const;
+    void gates(const Sample&);                      // the gates the way since the last sample led through
+    bool reaches(unsigned checkpoint,const Sample&) const;   // he is at it, or has just gone through it
     double slack() const;   // the replay's zone slack (ReplaySlackMetres), 0 in the game
     std::optional<size_t> deliverPlace(const std::string& to,Point& at,unsigned& radius) const;
     Job doc_,job_;std::string digest_;uint64_t self_=0;Mode mode_;State state_=State::Loaded;Team convoy_;uint32_t team_=0;uint16_t seq_=0;
@@ -461,6 +468,7 @@ private:
     std::optional<Sample> prev_,speedFrom_,footFrom_,ready_;uint16_t failedRule_=0xffff;std::set<unsigned> beaten_;std::optional<std::vector<Sample::Piece>> cargo_;Point here_;unsigned points_=0,pointsSent_=0;uint64_t pointsAt_=0,pointsSentAt_=0,heldMs_=0;std::set<unsigned> pointsCp_,pointsTrap_;bool contested_=false,holding_=false;void scorePoints(const Sample&,Out&);Team field_;std::vector<bool> everIn_;double progress_=0,total_=0;
     std::vector<uint64_t> episode_;                     // per restriction: when the breach began (0 none)
     std::vector<bool> broken_;                          // per restriction: this episode already acted on
+    std::vector<uint64_t> through_;bool wild_=false;    // per checkpoint: when he last went through it (a gate; 0 never); forces, machines or powers
     std::vector<uint64_t> lastFired_;std::vector<bool> condition_,areaIn_;std::vector<uint8_t> met_;std::map<unsigned,unsigned> fallen_;std::vector<uint64_t> holdSince_,surviveSince_;
     std::map<std::pair<unsigned,unsigned>,unsigned> deliveredSaid_;
     std::map<std::pair<int,int>,std::vector<unsigned>> grid_;std::vector<unsigned> wide_;   // areas by grid cell, and those too big for it

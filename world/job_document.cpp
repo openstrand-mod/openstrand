@@ -22,7 +22,7 @@ Document parse(const json::Value& in){
         out.rules+=(out.rules.empty()?"":", ")+text;
     }
     if(out.rules.empty())out.rules="No extra restrictions";
-    out.tier=j::tierName(j::tier(*job));out.saves=j::writesSave(*job);out.fallback=j::usesFallback(*job);
+    out.tier=j::tierName(j::tier(*job));out.saves=j::writesSave(*job);out.fallback=j::usesFallback(*job);out.wild=j::wild(*job);
     std::set<std::string> traps;
     for(const auto& t:job->triggers)for(const auto& a:t.actions){
         if(a.kind==j::ActionKind::BossTrap)traps.insert("boss_trap");

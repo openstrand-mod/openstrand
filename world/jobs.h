@@ -11,7 +11,7 @@
 namespace world {
 namespace jobdoc {
 struct Document {
-    json::Value value;std::string canonical,digest,tier,rules;bool saves=false,fallback=false;
+    json::Value value;std::string canonical,digest,tier,rules;bool saves=false,fallback=false,wild=false;   // wild: jets, launch pads, leaps or gates: people are far quicker in it
     double length=0; // metres on the ground
     json::Value traps; // the trap kinds it uses: boss_trap (open-world), mule_trap (alarm, mules_to), arena (the fallback), catcher, spawn
 };

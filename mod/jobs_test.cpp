@@ -60,6 +60,46 @@ static void wildThings(){
         std::make_pair(R"({"id":"o1","asset":"truck","at":[0,0,0],"machine":{"wheels":200}})",""),std::make_pair(R"({"id":"o1","asset":"truck","at":[0,0,0],"machine":{"rocket":1}})",""),std::make_pair("",R"(,"powers":{"leap":5})"),std::make_pair("",R"(,"powers":{"fly":true})")})CHECK(!refusal(with(bad.first,bad.second)).empty());
     CHECK(must(with("",R"(,"powers":{"leap":0,"again":3})")).powers.none());
 }
+// Gates (gate.h): checkpoints in the air, gone through at any speed; the server's replay sees the same from his track.
+static void skyGates(){
+    using mod::gate::Gate;using mod::gate::through;const Point at{100,10,0};const Gate east{true,90,0,40},flat{true,0,90,40};   // their middle 40 m over the ground, y 50
+    CHECK(through(at,12,east,{90,49,0},{112,49,0},50)&&through(at,12,east,{112,49,0},{90,49,0},50));                              // either way
+    CHECK(through(at,12,east,{0,49,3},{400,49,3},1000)&&through(at,12,east,{99,38,0},{101,38,0},50)&&!through(at,12,east,{99,36,0},{101,36,0},50));   // at 400 m/s; by its lower rim
+    CHECK(!through(at,12,east,{90,49,13},{112,49,13},50)&&!through(at,12,east,{80,49,0},{98,49,0},50)&&!through(at,12,east,{90,10,0},{112,10,0},50));    // beside it, not yet there, under it
+    CHECK(through(at,12,flat,{100,60,5},{103,40,5},300)&&!through(at,12,flat,{90,49,20},{112,49,20},300)&&!through(at,12,flat,{100,30,0},{100,45,0},300));   // one that lies flat is jumped through
+    CHECK(!through(at,12,east,{-4000,49,0},{4000,49,0},50)&&!through(at,12,Gate{},{90,49,0},{112,49,0},50));                        // a teleport; no gate at all
+    CHECK(!through(at,12,east,{80,49,0},{98.8,49,0},50)&&through(at,12,east,{80,49,0},{98.8,49,0},50,1.5));                          // the replay's rounded places
+    {const auto q=mod::gate::ring(at,12,east);double low=1e9,high=-1e9;for(auto& p:q){CHECK(std::fabs(mod::gate::apart(p,{100,50,0})-12)<1e-6&&std::fabs(p.x-100)<1e-6);low=std::min(low,p.y);high=std::max(high,p.y);}CHECK(q.size()==48&&low<38.1&&high>61.9);
+     for(auto& p:mod::gate::ring(at,12,flat))CHECK(std::fabs(p.y-50)<1e-6);}
+
+    const std::string text=R"({"format":5,"name":"Up","start":{"at":[0,10,0],"countdown":false},"modes":["race"],"checkpoints":[{"id":"c1","at":[300,10,0],"radius":12,"gate":{"yaw":90}},{"id":"c2","at":[900,10,0],"radius":12,"gate":{"yaw":90,"tilt":20,"up":120}},{"id":"c3","at":[1500,10,0],"radius":12,"name":"Down","gate":{"tilt":90,"up":60}}],"stages":[{"id":"s1","objectives":[{"reach":["c1","c2","c3"]}]}],"finish":{"at":[1700,10,0],"radius":10},"restrictions":[{"rule":"no_fast_travel","on":"fail"}]})";
+    const Job j=must(text);const std::string c=canonical(j);CHECK(wild(j)&&c.find("{\"format\":5,")==0&&canonical(must(c))==c&&c.find(R"("gate":{"yaw":90,"tilt":0,"up":30}})")!=std::string::npos&&c.find(R"("name":"Down","gate":{"yaw":0,"tilt":90,"up":60}})")!=std::string::npos);
+    CHECK(mod::gate::apart(middle(j.checkpoints[1]),{900,130,0})<1e-9&&checkpointAt(j,{900,130,0})==&j.checkpoints[1]&&!checkpointAt(j,{900,10,0}));
+    for(auto b:{R"("gate":{"yaw":360})",R"("gate":{"tilt":91})",R"("gate":{"up":2001})",R"("gate":{"roll":1})",R"("gate":true)"})CHECK(!refusal(replaceOnce(text,R"("gate":{"yaw":90})",b)).empty());
+    // Flown at 300 m/s with twenty looks a second: every gate counts, and so it does for the server.
+    struct Leg { Point to;double speed; };
+    auto run=[&](const std::vector<Leg>& legs,Runner& r){Out o;uint64_t ms=1000;Point p{0,10,0};auto feed=[&]{Sample s;s.ms=ms+=50;s.at=p;s.vehicle=true;s.vitals=Vitals::Ok;s.flagsKnown=true;r.feed(s,o);};
+        for(int i=0;i<40;++i)feed();
+        for(auto& l:legs){const Point from=p;const double far=mod::gate::apart(from,l.to);for(double m=0;m<far;){m=std::min(far,m+l.speed*.05);p={from.x+(l.to.x-from.x)*m/far,from.y+(l.to.y-from.y)*m/far,from.z+(l.to.z-from.z)*m/far};feed();}}
+        for(int i=0;i<4;++i)feed();
+        return ms;};
+    const std::vector<Leg> way{{{120,38,0},60},{{310,40,2},300},{{890,125,0},300},{{950,140,0},300},{{1500,90,0},300},{{1501,40,0},80},{{1700,10,0},200}};
+    {Runner r(j,1,Mode::Race);run(way,r);CHECK(r.state()==State::Finished&&r.has(0)&&r.has(1)&&r.has(2));
+     const Track t{digest32(j),r.result(),r.track()};const auto back=mod::jobs::decodeTrack(mod::jobs::encodeTrack(t,j.start.at),j.start.at,nullptr);
+     CHECK(back&&verify(j,*back,Mode::Race).empty());
+     // A track of hours: what lies on either side of a gate is never thinned out of it.
+     auto longer=t;const auto last=longer.points.back();for(int i=1;i<4000;++i){auto p=last;p.kept=false;p.ms+=uint64_t(i)*2000;longer.points.push_back(p);}
+     const auto thin=mod::jobs::decodeTrack(mod::jobs::encodeTrack(longer,j.start.at),j.start.at,nullptr);CHECK(thin&&thin->points.size()<=TrackPointsMax);
+     if(thin){Runner q(j,0,Mode::Race);q.quiet(true);q.trustUnseen(true);Out o;for(auto& p:thin->points){Sample s;s.ms=1000+p.ms;s.at=p.at;s.vehicle=p.vehicle;q.feed(s,o);}CHECK(q.has(0)&&q.has(1)&&q.has(2));}}
+    // Past the second one: it is still the next, and nobody finishes.
+    {auto off=way;off[2].to.y=off[3].to.y=200;Runner r(j,1,Mode::Race);run(off,r);CHECK(r.state()==State::Running&&r.has(0)&&!r.has(1)&&!r.has(2)&&r.target()&&mod::gate::apart(r.target()->second,{900,130,0})<1e-9);
+     const Track t{digest32(j),20000,r.track()};CHECK(verify(j,t,Mode::Race).find("does not finish")!=std::string::npos);}
+    // Quick is not a teleport here; five kilometres in a moment still is.
+    {Runner r(j,1,Mode::Race);run({{{120,38,0},60},{{6000,38,0},200000}},r);CHECK(r.state()==State::Failed&&r.reason()=="teleported");}
+    // A trigger at a gate, and its points.
+    {const Job k=must(R"({"format":5,"name":"Up","start":{"at":[0,10,0],"countdown":false},"modes":["race"],"checkpoints":[{"id":"c1","at":[300,10,0],"radius":12,"gate":{"yaw":90}}],"stages":[{"id":"s1","objectives":[{"points":{"to":50}}]}],"triggers":[{"id":"t1","when":{"checkpoint":"c1"},"who":"each","do":[{"message":"Through"}]}]})");
+     Runner r(k,1,Mode::Race);run({{{120,38,0},60},{{700,40,0},400}},r);CHECK(r.points()==PointsCheckpoint&&r.firedIds()==std::vector<std::string>{"t1"});}
+}
 static void format(){
     Job j=must(example());
     CHECK(j.name=="Mountain express"&&j.version==4&&j.checkpoints.size()==2&&j.areas.size()==2&&j.stages.size()==2&&j.triggers.size()==2&&j.line&&j.line->decoded.size()==4);
@@ -1647,6 +1687,7 @@ void teamMatch(){
 }
 int main(){
     wildThings();
+    skyGates();
     teamMatch();
     pointsMatch();
     ownCargoRuns();

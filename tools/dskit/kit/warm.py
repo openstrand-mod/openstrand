@@ -114,7 +114,11 @@ def holder_alive(session):
         return False
     try:
         start = Path(f'/proc/{pid}/stat').read_text().rsplit(')', 1)[1].split()[19]
-        cmd = Path(f'/proc/{pid}/cmdline').read_bytes().split(b'\0')
+        for _ in range(25):   # a process that has only just begun has no command line yet: on a busy machine that is long enough to be seen
+            cmd = Path(f'/proc/{pid}/cmdline').read_bytes().split(b'\0')
+            if any(cmd):
+                break
+            time.sleep(0.02)
     except (OSError, IndexError):
         return False
     return str(start) == str(session.get('holder_start')) and b'hold' in cmd and any(c.endswith(b'warm.py') for c in cmd)
