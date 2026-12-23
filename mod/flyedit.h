@@ -19,6 +19,7 @@ struct Buttons {      // held now                                          contr
     bool act=false;             // place, or pick up and drag              A            left mouse
     bool remove=false;          // delete what is pointed at or chosen     X            right mouse, Delete
     bool copy=false;            // a copy of what is chosen, here; on something it can be linked with: linked   Y   C
+    bool slow=false;            // the copy button is a controller's: held, it makes a row from what is chosen to here (Ctrl and click on the keyboard)
     bool left=false,right=false;// turn it; nothing chosen: along the bar  LB RB        Z X
     bool next=false,prev=false; // more or less of the setting; nothing chosen: another look of what is in the hand, else along the bar   D-pad right, left   arrows, R F
     bool more=false,fewer=false;// the setting above, below                D-pad up, down   arrows, T G
@@ -51,7 +52,7 @@ struct Out { std::vector<std::string> lines;Leave leave=Leave::No;std::string sa
 // A key while the catalogue is open.
 enum class Key : uint8_t { Up, Down, Left, Right, ShelfNext, ShelfBefore, Take, Close, Erase };
 constexpr double DragMetres=0.5,TurnDegrees=15;
-constexpr uint64_t DragEveryMs=66,RepeatFirstMs=350,RepeatMs=90;
+constexpr uint64_t RowHeldMs=450,DragEveryMs=66,RepeatFirstMs=350,RepeatMs=90;
 constexpr size_t BarSlots=9,CatalogueColumns=4;
 class Hand {
 public:
@@ -110,7 +111,7 @@ private:
     std::vector<Item> items_;std::vector<std::string> bar_,shelves_;size_t slot_=0;std::string before_;std::map<std::string,size_t> look_;
     bool open_=false;size_t shelf_=0,card_=0;std::string search_,taken_,doomed_;std::function<std::string(const std::string&)> words_;   // doomed_: the card whose delete button was pressed once
     size_t row_=0;bool job_=false,help_=false;std::string rowOf_;
-    Buttons was_;
+    Buttons was_;uint64_t copyAt_=0;   // copyAt_: a controller's copy button went down, and nothing came of it yet
     Buttons held_=all();        // held since before: nothing until let go (the key that starts the flight also ends it)
     static Buttons all();
     bool holding_=false,dragging_=false;Point grabbed_,last_;uint64_t dragAt_=0;

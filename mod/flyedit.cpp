@@ -53,7 +53,7 @@ bool Hand::pressed(bool now,bool was,Repeat& r,uint64_t t) const {
 }
 std::vector<std::string> Hand::stop(){
     std::vector<std::string> l;if(dragging_)l.push_back("drag end");
-    holding_=dragging_=false;was_=Buttons();held_=all();return l;}
+    holding_=dragging_=false;copyAt_=0;was_=Buttons();held_=all();return l;}
 Buttons Hand::all(){Buttons b;for(auto k:Every)b.*k=true;return b;}
 // ---- The catalogue ----
 std::vector<const Item*> Hand::cards() const {
@@ -156,7 +156,12 @@ Out Hand::step(const Buttons& given,const Aim& aim,const Seen& seen,uint64_t now
     if(b.remove&&!w.remove){
         if(!aim.thing.empty())out.lines.push_back("sel "+aim.thing);
         if(!aim.thing.empty()||seen.chosen)out.lines.push_back("del");else out.say="Point at something to delete it.";}
-    if(b.copy&&!w.copy){
+    // On a controller the copy button held makes a row; let go before that, it is a copy.
+    const bool canRow=b.slow&&seen.row&&aim.link==Link::No;bool copy=b.copy&&!w.copy;
+    if(copy&&canRow){copyAt_=now;copy=false;}
+    if(copyAt_&&b.copy&&now>=copyAt_+RowHeldMs){copyAt_=0;if(aim.found&&aim.thing.empty())out.lines.push_back("row "+place(aim.at));else out.say="Point at the ground where the row should end.";}
+    else if(copyAt_&&!b.copy){copyAt_=0;copy=true;}
+    if(copy){
         if(aim.link!=Link::No&&!aim.thing.empty())out.lines.push_back("link "+aim.thing);
         else if(!seen.chosen)out.say="Choose something to copy first.";
         else if(!aim.found)out.say="Point at the ground to place the copy.";
@@ -195,7 +200,7 @@ Hand::Hints Hand::hints(const Aim& aim,const Seen& seen,bool pad) const {
     if(seen.chosen){
         key("D-pad","Arrows","settings");key("LB RB","Z X","turn");
         key("Y","C",aim.link==Link::On?aim.beaten?"comes once the chosen are beaten":"comes when someone gets there":aim.link==Link::Off?"no longer comes from there":"copy");
-        key("X","Right click","delete");if(seen.words!="name")key("","N",seen.words);if(seen.enemies)key("","Ctrl Enter",seen.enemies>1?"try only these":"try only this");if(seen.chosen>1)key("","J",seen.grouped?"take apart":"join");if(seen.row&&aim.thing.empty())key("","Ctrl click","a row to here");key("L3","","undo");key("","H","all keys");key("B","Esc","done");return h;}
+        key("X","Right click","delete");if(seen.words!="name")key("","N",seen.words);if(seen.enemies)key("","Ctrl Enter",seen.enemies>1?"try only these":"try only this");if(seen.chosen>1)key("","J",seen.grouped?"take apart":"join");if(seen.row&&aim.thing.empty())key("Y held","Ctrl click","a row to here");key("L3","","undo");key("","H","all keys");key("B","Esc","done");return h;}
     if(job_){key("D-pad","Arrows","change the rules");key("B","Esc","done");return h;}
     if(i&&i->looks.size()>1)key("D-pad","Arrows","another one");
     key("Back","Tab","catalogue");key("LB RB","1-9","at hand");key("D-pad up","","rules");key("R3","","from above");key("L3","Backspace","undo");key("Start","Enter","play");key("","P","publish, save");key("","H","all keys");key("B","Esc","back to Sam");

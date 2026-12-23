@@ -629,6 +629,7 @@ choose one more; on the ground: a row to there
 Choose a thing first: Ctrl and click makes a row from it to there.
 As many as this from one end to the other, evenly apart.
 a row to here
+Y held
 Point at the ground to place it.
 Point at something to delete it.
 Choose something to copy first.

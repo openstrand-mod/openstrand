@@ -45,6 +45,11 @@ int main(){
      t.e.apply("sel "+c[0].id,{},t.now);to(250,0);CHECK(t.e.inRow()==6&&t.seen().settings.front().more=="set row 7");t.e.apply("set arrange ring",{},t.now);CHECK(!t.e.inRow()&&t.e.selected().size()==6);
      t.press(&Buttons::undo,t.aim(300,0));t.press(&Buttons::undo,t.aim(300,0));t.e.apply("sel "+c[0].id,{},t.now);
      CHECK(!t.e.apply("row 50 10 0.5",{},t.now).ok&&t.e.apply("sel start",{},t.now).ok&&!t.e.canRow()&&!t.e.apply("row 90 10 0",{},t.now).ok);}
+    // A controller has no Ctrl: its copy button held makes the row, once; let go early it is a copy, as ever, and so it is where no row can be.
+    {Bench t;Buttons y;y.copy=y.slow=true;const auto& c=t.e.draft().checkpoints;t.press(&Buttons::act,t.aim(50,0));
+     auto hold=[&](double x,double z,uint64_t ms){const uint64_t until=t.now+ms;while(t.now<until)t.step(y,t.aim(x,z));t.step({},t.aim(x,z));};
+     hold(120,0,200);CHECK(c.size()==2&&c[1].at.x==120&&!t.e.inRow()&&t.refused==0);
+     hold(280,0,2000);CHECK(c.size()==6&&t.e.inRow()==5&&c[5].at.x==280&&t.refused==0);}
     // Scenery is turned the way of the row and stands end to end; enemies come in groups with a way between them, as many as there is room for.
     {Bench t;t.hand.hold("look:camp_tent");t.press(&Buttons::act,t.aim(50,0));const auto was=t.e.draft().objects[0].yaw;Buttons ctrl;ctrl.act=ctrl.add=true;t.step(ctrl,t.aim(50,60));t.step({},t.aim(50,60));
      const auto& o=t.e.draft().objects;const double wide=scenerykinds::find(o[0].structure)->w*.099;CHECK(o.size()==size_t(std::lround(60/wide)+1)&&t.refused==0&&o[0].yaw==270);
