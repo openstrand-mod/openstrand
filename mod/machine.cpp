@@ -60,9 +60,18 @@ Out Machine::step(double dt,const Body& b,const Hands& h,const Tune& t,const Und
     // ---- the place he drives through (field.h).
     if(pull.thrown){v=*pull.thrown;o.set=true;}
     if(pull.weight!=1)v[2]+=field::G*(1-pull.weight)*dt;
-    if(pull.grip>0){const double k=1-std::exp(-dt*pull.grip);v=mix(v,1-k,pull.flow,k);if(pull.flow[2]>1||pull.grip>1.5)v[2]+=field::G*k*0;}
+    if(pull.grip>0){const double k=1-std::exp(-dt*pull.grip);v=mix(v,1-k,pull.flow,k);}
     if(const double l=length(v);l>SpeedMax*1.2)v=mix(v,SpeedMax*1.2/l,v,0);
     o.set|=flame_>0||wings_>0||(hover&&g.found&&g.gap<t.height+6)||pull.any()||(s>35&&jets);
     if(o.set){o.v=v;o.w=w;}
     o.speed=length(o.v);return o;}
+void Seen::step(double dt,const Vec3& at,const Vec3& nose,const Tune& t){
+    if(dt<=0)return;
+    const Vec3 d{at[0]-was_[0],at[1]-was_[1],at[2]-was_[2]};const double far=length(d);was_=at;
+    if(!known_||far>1000*dt+30){known_=true;speed_=push_=0;return;}   // the first look, or it was put somewhere else
+    const double s=far/dt*(dot(d,nose)<0?-1:1),k=1-std::exp(-dt*5),before=speed_;speed_+=(s-speed_)*k;push_+=((speed_-before)/dt-push_)*k;
+    if(speed_>WingsOut)out_=true;else if(speed_<WingsIn)out_=false;
+    wings_=toward(wings_,(t.parts&Wings)&&out_?1:0,dt/FoldS);
+    const bool burns=(t.parts&Jets)&&(push_>7||(speed_>t.cruise+8&&push_>-2));   // no engine of the game's pushes like that, or keeps such a speed
+    flame_=toward(flame_,burns?1:0,dt/.35);}
 }

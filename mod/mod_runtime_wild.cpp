@@ -36,8 +36,8 @@ struct Runtime::Wild {
     mod::machine::Machine machine;mod::machine::Tune parts;std::map<uint64_t,mod::truckworks::Works> works;std::map<uint64_t,double> drawn;mod::truckworks::Want want;uint64_t vehicle=0;mod::machine::Out last;
     std::optional<float> world,worldWas;bool checked=false,good=false;
     // What machines carry to be seen (rig.h): of each vehicle its kind, parts and how far the wings are out; the pieces themselves are scenery that nothing touches.
-    struct Carrier { uint8_t kind=2;unsigned parts=0,wheels=mod::forcekinds::WheelsOwn;double wings=0,flame=0;std::optional<mod::puppet::Transform> at; };
-    std::map<uint64_t,Carrier> carriers;std::optional<mod::scenery::Api> rigApi;std::optional<mod::scenery::Set> rigs;bool rigTried=false;std::map<std::string,mod::puppet::Transform> rigFirst;std::vector<mod::overlay::Flame> flames;
+    struct Carrier { uint8_t kind=2;unsigned parts=0,wheels=mod::forcekinds::WheelsOwn;double wings=0,flame=0;std::optional<mod::puppet::Transform> at;mod::machine::Seen seen;uint64_t seenAt=0;std::vector<mod::overlay::Flame> flames; };
+    std::map<uint64_t,Carrier> carriers;std::optional<mod::scenery::Api> rigApi;std::optional<mod::scenery::Set> rigs;bool rigTried=false;std::map<std::string,mod::puppet::Transform> rigFirst;
     // The lab: what is pressed for him, and for how long.
     mod::leap::In press,asked;uint64_t pressUntil=0;mod::machine::Hands hands;uint64_t handsUntil=0;uint64_t traceUntil=0,tracedAt=0;double top=0;
     std::string cannon;std::array<double,3> cannonAt{};uint64_t loadedAt=0,firedAt=0;std::array<std::array<double,3>,2> muzzle{};   // the cannon he lies in; the last shot: its mouth and which way
@@ -92,7 +92,7 @@ void Runtime::wildFrame(){
     if(w.porter&&w.porter!=anchor.entity){w.held=false;w.weighed=0;w.leaper.stop();}   // another world: nothing to give back
     w.porter=anchor.entity;
     if(localVehicle.riding&&localVehicle.entity&&localVehicle.at+1500>now){if(w.held)wildStop("he drives");wildDrive(dt,now);return;}
-    if(w.vehicle){if(w.job.empty()){wildNumbers(0,mod::truckworks::Want());}else if(auto i=w.works.find(w.vehicle);i!=w.works.end()){auto rest=w.want;rest.unbound=false;wildNumbers(w.vehicle,rest);}w.machine.reset();w.flames.clear();w.vehicle=0;}   // parked it keeps its wheels, and nothing else
+    if(w.vehicle){if(w.job.empty()){wildNumbers(0,mod::truckworks::Want());}else if(auto i=w.works.find(w.vehicle);i!=w.works.end()){auto rest=w.want;rest.unbound=false;wildNumbers(w.vehicle,rest);}w.machine.reset();w.vehicle=0;}   // parked it keeps its wheels, and nothing else
     if(!passengerApi.hold||!passengerApi.move)return;
     // ---- Sam on his own feet, or in the air.
     const auto pose=mod::puppet::readEntityPose(*sampler,anchor.entity);if(!pose.available||!pose.coherent)return;
@@ -180,11 +180,11 @@ mod::truckworks::Want wheelsOf(unsigned tenths){mod::truckworks::Want w;const do
 // The pieces of one machine to where they belong now, and its flames.
 void Runtime::wildCarry(uint64_t vehicle){
     auto& w=*wild;const auto i=w.carriers.find(vehicle);if(i==w.carriers.end()||!i->second.at)return;
-    const auto& c=i->second;const auto r=mod::rig::of(c.kind,c.parts,c.wings);
+    auto& c=i->second;const auto r=mod::rig::of(c.kind,c.parts,c.wings);
     if(w.rigs&&w.rigApi)for(auto& q:r.pieces)if(const uint64_t e=w.rigs->entity(std::to_string(vehicle)+"/"+q.id))if(const auto* k=mod::scenerykinds::find(std::string(mod::scenerykinds::Prefix)+q.kind))
         w.rigApi->move(e,mod::rig::origin(mod::rig::on(*c.at,q.at),k->x,k->y,-double(k->up),k->h,q.scale));
-    if(vehicle==w.vehicle){w.flames.clear();if(c.flame>.02)for(auto& f:r.flames){mod::puppet::Transform l;l.position=f.at;l.rotation={1,0,0,0,1,0,0,0,1};mod::overlay::Flame o;o.at=mod::rig::on(*c.at,l).position;
-            for(size_t n=0;n<3;++n)o.back[n]=-double(c.at->rotation[3+n]);o.wide=float(f.wide);o.length=float(f.longest*c.flame);w.flames.push_back(o);}}
+    c.flames.clear();{if(c.flame>.02)for(auto& f:r.flames){mod::puppet::Transform l;l.position=f.at;l.rotation={1,0,0,0,1,0,0,0,1};mod::overlay::Flame o;o.at=mod::rig::on(*c.at,l).position;
+            for(size_t n=0;n<3;++n)o.back[n]=-double(c.at->rotation[3+n]);o.wide=float(f.wide);o.length=float(f.longest*c.flame);c.flames.push_back(o);}}
 }
 // Every tick: which machines there are near him (the one he drives, and the job's that stand about), and their pieces made or taken away.
 void Runtime::wildRigs(uint64_t now){
@@ -193,7 +193,9 @@ void Runtime::wildRigs(uint64_t now){
     if(anchor.entity&&!w.job.empty()&&run)for(auto& v:jobVehicles)if(v.second.entity)for(auto& o:run->job().objects)if(o.id==v.first&&!o.machine.plain()){
         const auto* k=mod::vehiclekinds::find(o.vehicle);Wild::Carrier c;if(const auto had=w.carriers.find(v.second.entity);had!=w.carriers.end())c=had->second;
         c.kind=k?k->kind:uint8_t(2);c.parts=(o.machine.jets?mod::machine::Jets:0u)|(o.machine.wings?mod::machine::Wings:0u)|(o.machine.hover?mod::machine::Hover:0u);c.wheels=o.machine.wheels;
-        if(v.second.entity!=w.vehicle){c.flame=0;if(c.wheels!=mod::forcekinds::WheelsOwn)wildNumbers(v.second.entity,wheelsOf(c.wheels));const auto p=mod::puppet::readEntityPose(*sampler,v.second.entity);if(p.available&&p.coherent)c.at=mod::puppet::transform(p);}
+        if(v.second.entity!=w.vehicle){if(c.wheels!=mod::forcekinds::WheelsOwn)wildNumbers(v.second.entity,wheelsOf(c.wheels));const auto p=mod::puppet::readEntityPose(*sampler,v.second.entity);if(p.available&&p.coherent){c.at=mod::puppet::transform(p);   // somebody else drives it: what it does is seen
+                const double dt=c.seenAt&&now>c.seenAt?std::min(.5,double(now-c.seenAt)/1000):.05;c.seenAt=now;mod::machine::Tune t;t.parts=c.parts;const auto& r=c.at->rotation;
+                c.seen.step(dt,c.at->position,{double(r[3]),double(r[4]),double(r[5])},t);c.wings=c.seen.wings();c.flame=c.seen.flame();}}
         keep[v.second.entity]=c;}
     if(w.vehicle&&w.parts.parts&&localVehicle.riding)keep[w.vehicle]=w.carriers[w.vehicle];   // the lab gives any vehicle parts
     for(auto k=w.works.begin();k!=w.works.end();){const uint64_t e=(k++)->first;if(e!=w.vehicle&&!keep.count(e))wildNumbers(e,mod::truckworks::Want());}
@@ -245,7 +247,7 @@ bool Runtime::wildPaint(mod::overlay::Scene& scene,uint64_t now){
 }
 std::vector<mod::overlay::Flame> Runtime::wildFlames() const {
     std::vector<mod::overlay::Flame> v;if(!wild)return v;
-    if(localVehicle.riding)v=wild->flames;
+    for(auto& c:wild->carriers)v.insert(v.end(),c.second.flames.begin(),c.second.flames.end());   // his own, and those of the others' machines
     if(const uint64_t t=mod::nowMs()-wild->firedAt;wild->firedAt&&t<420){const float k=1-float(t)/420.f;mod::overlay::Flame f;f.at=wild->muzzle[0];f.back=wild->muzzle[1];f.wide=.75f*(1.25f-k*.5f);f.length=6.5f*k;v.push_back(f);}   // the shot
     return v;}
 std::optional<std::array<double,2>> Runtime::wildAim(const std::string& cannon) const {if(wild&&wild->leaper.barrel()&&wild->cannon==cannon)return std::array<double,2>{wild->leaper.yaw(),wild->leaper.aim()};return std::nullopt;}

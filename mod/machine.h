@@ -40,6 +40,18 @@ public:
 private:
     double wings_=0,flame_=0,air_=0;bool want_=false;
 };
+// A machine somebody else drives, seen from outside: its wings and flames are told from how it moves, by the rules the driver's own game has
+// for them. Nothing has to be sent.
+constexpr double WingsOut=18.1,WingsIn=10.6;             // metres a second: they swing out by themselves over the first, in again under the second (on the ground)
+class Seen {
+public:
+    void step(double dt,const Vec3& at,const Vec3& nose,const Tune&);
+    double wings() const {return wings_;}
+    double flame() const {return flame_;}
+    double speed() const {return speed_;}
+private:
+    Vec3 was_{};bool known_=false,out_=false;double speed_=0,push_=0,wings_=0,flame_=0;
+};
 Vec3 row(const Rows&,int);
 double dot(const Vec3&,const Vec3&);
 Vec3 cross(const Vec3&,const Vec3&);

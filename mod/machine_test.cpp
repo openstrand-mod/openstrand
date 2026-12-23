@@ -46,6 +46,11 @@ int main(){
     {World a,b;a.b.at=b.b.at={0,0,50};b.f={{field::Kind::Light,{},400,17}};a.run(2,none);b.run(2,none);CHECK(b.b.at[2]>a.b.at[2]+10);}
     // The same at any frame rate, nearly.
     {double far[2];int i=0;for(double dt:{1./30,1./120}){World w;w.t.parts=machine::Jets;w.run(5,[](double){machine::Hands h;h.boost=true;return h;},dt);far[i++]=w.last.speed;}CHECK(std::fabs(far[0]-far[1])<4);}
+    // Somebody else's: wings and flames from how it moves. It drives off with its engine: neither; its jets push: both; it coasts, slows down and stands: they go.
+    {machine::Seen e;machine::Tune t;t.parts=machine::Jets|machine::Wings;double y=0,v=0;auto go=[&](double seconds,double push,double most){for(double s=0;s<seconds;s+=.05){v=std::clamp(v+push*.05,0.,most);y+=v*.05;e.step(.05,{0,y,0},{0,1,0},t);}};
+     go(4,3,12);CHECK(e.wings()==0&&e.flame()==0&&e.speed()>10);go(2.5,20,1e9);CHECK(e.flame()==1&&e.wings()==1);go(4,0,1e9);CHECK(e.flame()==0&&e.wings()==1);go(4,25,1e9);go(2,0,1e9);CHECK(e.speed()>t.cruise+8&&e.flame()==1);   // that fast only jets go
+     go(12,-15,1e9);CHECK(e.flame()==0&&e.wings()==0);go(2,30,1e9);y+=5000;e.step(.05,{0,y,0},{0,1,0},t);CHECK(e.speed()==0);
+     machine::Seen plain;machine::Tune none;double z=0;for(int i=0;i<100;++i){z+=5;plain.step(.05,{0,z,0},{0,1,0},none);}CHECK(plain.wings()==0&&plain.flame()==0);}
     if(!failures)std::puts("machine tests passed");
     return failures?1:0;
 }
