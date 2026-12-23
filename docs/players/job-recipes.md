@@ -22,7 +22,8 @@ it and **P** publishes it. To try only the enemies of a recipe, choose them and 
 1. **Begin with**: **Delivery**. Move the delivery point well away, 600 m or more: pick it up and set it down again.
 2. Place a **MULE** anywhere. In its settings: **How many** 3, **It comes** **After a time**, **After the start** 3:00.
 3. **Where it comes**: **60 m ahead of them**. That is 60 m further on the way to the delivery point, wherever the porter is by then.
-4. Copy it (**C**) and give the copy 6:00 and **30 m ahead of them**.
+4. **What it does**: **Comes for you**. They know where the porter is and walk there; nobody can wait until they have gone.
+5. Copy it (**C**) and give the copy 6:00 and **30 m ahead of them**.
 
 Whoever is fast meets them close to the end, whoever is slow in the middle of nowhere.
 
