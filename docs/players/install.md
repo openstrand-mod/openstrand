@@ -5,7 +5,8 @@ DIRECTOR'S CUT on PC (Steam, build 13300582) and is not affiliated with the game
 repository contains no game files.
 
 The installer is `OpenStrand-Setup.exe` and the launcher `openstrand.exe`. Engineering details of the install logic
-are in [Installer and diagnostics exporter](../reference/installer.md).
+are in [Installer and diagnostics exporter](../reference/installer.md). What it does on your PC, why Windows warns and how
+to check it yourself: [Is OpenStrand safe?](safety.md)
 
 - [Requirements](#requirements)
 - [Install with Setup](#install-with-setup)
@@ -70,13 +71,13 @@ To update by hand, download the new `OpenStrand-Setup.exe` and run it. One butto
 - **Update:** installs the newer version over an earlier OpenStrand install. Everyone in a group needs the same
   version.
 - **Repair:** restores missing files or writes missing `.coop-receipt.json` receipts.
-- **Up to date:** all files match; choose **Play** to start the launcher.
+- **Up to date:** all files match; choose **Open OpenStrand** to start the launcher.
 - **Needs attention:** unsupported build, missing `ds.exe`, or a conflicting or modified file.
 
 ## Uninstall
 
 1. Close the game and run `OpenStrand-Setup.exe`.
-2. Choose **Uninstall**.
+2. Choose **Remove OpenStrand**.
 
 Setup removes `avrt.dll`, installed package files, the desktop shortcut, invite links and firewall rules. Files
 modified after install and files from other programs are left untouched and listed. Co-op saves, settings and logs

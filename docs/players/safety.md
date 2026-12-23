@@ -1,0 +1,83 @@
+# Is OpenStrand safe?
+
+What OpenStrand puts on your PC, what it sends, why Windows warns about it, how to check all of that yourself, and how
+to remove it. For anyone who wonders before installing.
+
+The short answer: it is free, its whole source is public, it adds one file to the game folder and replaces none, it has
+no telemetry, and Setup removes it again. It is also an alpha made by fans, its programs are not signed, and you are
+trusting us as you trust any mod. Here is what you can check.
+
+- [What it changes on your PC](#what-it-changes-on-your-pc)
+- [What it sends, and to whom](#what-it-sends-and-to-whom)
+- [Why Windows or your antivirus warns](#why-windows-or-your-antivirus-warns)
+- [Check it yourself](#check-it-yourself)
+- [Your saves and your account](#your-saves-and-your-account)
+- [Playing with strangers](#playing-with-strangers)
+- [Remove it](#remove-it)
+
+## What it changes on your PC
+
+- **The game folder gets one file**, `avrt.dll`, and a small text file beside it that says who put it there. No file of
+  the game is replaced. Start the game from your game library instead of the launcher and it plays as before.
+- **Everything else is in one folder**, `%LOCALAPPDATA%\OpenStrand`: the launcher, the mod, your co-op saves, settings
+  and logs.
+- **Windows asks for administrator rights only** if you tick **Let friends join the games I host**, which adds a
+  firewall rule.
+- If you leave them ticked: a shortcut on the desktop, and invite links that open the launcher.
+
+## What it sends, and to whom
+
+- **To the server you play on:** your nickname, where your character is and what it does, what you build and carry, and,
+  as with any online game, your IP address. That server is the project's main server (**Play online**), a friend's PC,
+  or your own. Servers do not show your IP address, Steam name or Steam id to other players.
+- **To GitHub:** once a day the launcher looks whether there is a new version. You can turn that off under **About**.
+- **To us:** nothing. There is no telemetry. Diagnostics are a file on your desktop until you send it yourself.
+- **To the game's publisher:** nothing while you play co-op, unless you turn on **Stay on the game's own online
+  service**. **The normal game** is the game as you bought it.
+
+The connection to a server is not encrypted yet. On public Wi-Fi somebody could read what the game sends.
+
+## Why Windows or your antivirus warns
+
+- **"Windows protected your PC"** appears because the programs are not code-signed. A certificate costs money every
+  year, and new, rarely downloaded programs get this message even with one. Choose **More info**, then **Run anyway**,
+  if you decided to trust it.
+- **Antivirus programs** may be suspicious of any mod of this kind: it is a library that a game loads and that changes
+  what the game does while it runs. Malware does that too, and a scanner cannot see the difference in intention.
+
+A warning is not proof of anything, and neither is its absence. So:
+
+## Check it yourself
+
+1. **Download only from the [Releases page](https://github.com/openstrand-mod/openstrand/releases)** of this
+   repository, never from a copy somebody sends you.
+2. **Compare the checksum.** Each download has a `.sha256` file beside it. In PowerShell, in your Downloads folder:
+   `Get-FileHash OpenStrand-Setup.exe`. The two have to be the same.
+3. **Ask other scanners.** Upload the file to [VirusTotal](https://www.virustotal.com). Expect a few of the many
+   scanners to say something general such as "suspicious" or "generic" for the reasons above; a well-known one naming a
+   specific threat would be a reason to stop and [tell us](../../SECURITY.md).
+4. **Look inside without installing.** `openstrand-<version>.zip` holds the same files in plain sight, and
+   `OpenStrand-Setup.exe /extract C:\some\new\folder` unpacks Setup without running anything.
+5. **Read the source**, or let an AI assistant read this repository for you and ask it what the programs do. Good places
+   to start: what may be opened on the network ([`redirect/network_policy.h`](../../redirect/network_policy.h)), what Setup does
+   ([installer](../reference/installer.md)).
+6. **Build it yourself**: [Building from source](../../README.md#building-from-source).
+
+## Your saves and your account
+
+- **Your ordinary saves are never written.** Co-op has saves of its own; you can start them from a copy of yours.
+- **The game's online service and your Steam account:** co-op does not use the publisher's service, so nothing about it
+  reaches them. With the switch that keeps you on that service, your game signs in with your own account while a mod
+  is running; that may be against its terms, and it is your account. It is off until you turn it on, and the launcher
+  says so first.
+
+## Playing with strangers
+
+On the main server you meet people you do not know. They see your nickname and character. Use a name that is not your
+own, and read [Stay safe](testers.md#stay-safe). **Who I see** in the launcher limits who appears in your game to friends, or nobody.
+
+## Remove it
+
+Run Setup and choose **Remove OpenStrand**, or use the launcher's **About** page. The file in the game folder, the shortcut
+and the links go. Your co-op saves stay in `%LOCALAPPDATA%\OpenStrand` in case you come back; delete that folder and
+nothing is left.

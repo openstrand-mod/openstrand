@@ -18,15 +18,29 @@
 
 <p align="center">
   <a href="https://github.com/openstrand-mod/openstrand/releases/tag/v0.6.1">Download</a> ·
+  <a href="docs/players/safety.md">Is it safe?</a> ·
   <a href="docs/players/testers.md">Help test</a> ·
   <a href="CONTRIBUTING.md">Contribute</a> ·
   <a href="https://discord.gg/cXVDf3dfSt">Discord</a>
 </p>
 
-OpenStrand is a co-op and shared-world mod for DEATH STRANDING DIRECTOR'S CUT on PC (Steam, build 13300582; the
-Epic Games Store copy of the same version; or, experimental, the Xbox app's PC Game Pass copy, 1.4.1961.0). Players
-who meet in the world see each other and play together, on a server the players run themselves. It is for players,
-testers, server hosts and contributors.
+Play DEATH STRANDING with others: see them in your world, carry each other's cargo, fight bosses side by side, go
+through the story together, and build and race your own jobs. Free, for PC (Steam, build 13300582; the Epic Games Store
+copy of the same version; or, experimental, the Xbox app's PC Game Pass copy, 1.4.1961.0).
+
+<p align="center"><img alt="The launcher: Play online, Host a game, Join a friend, Play solo, The normal game" src="docs/assets/launcher.png" width="720"></p>
+
+- **Play online.** One button joins the main server, no invite needed. **F11** finds matches, deliveries and fights with
+  whoever is there.
+- **Play the story with friends.** One of you hosts from the launcher and sends an invite. Everyone plays the same story:
+  its orders, cargo, bosses and cutscenes are shared.
+- **Build your own jobs.** Press **F6**, fly over the world and place anything: ruins, camps, enemies, bosses, vehicles,
+  weather, songs. Try it at once, publish it, and others race your best time. That is the [Strandbox](docs/players/strandbox.md).
+- **Or keep the normal game**, online as usual, with only the comfort switches you like, such as skipping scenes you
+  know and the key press after a loading screen.
+
+New here? [Is it safe?](docs/players/safety.md) says what it changes on your PC, what it sends, why Windows warns and how to check that
+yourself. Then: [Quick start](#quick-start).
 
 **Status: alpha.** The current release is
 [`v0.6.1`](https://github.com/openstrand-mod/openstrand/releases/tag/v0.6.1) (2026-12-23). Expect bugs,
@@ -41,6 +55,7 @@ OpenStrand is a fan project and is not affiliated with or endorsed by the game's
 | I want to... | Go to |
 |---|---|
 | Play it | [Quick start](#quick-start) |
+| Know whether it is safe | [Is OpenStrand safe?](docs/players/safety.md) |
 | Help test | [Help test](#help-test) |
 | Contribute code | [Contribute](#contribute) |
 | Host a server | [Hosting a server](#hosting-a-server) |
@@ -130,7 +145,7 @@ Requirements: DEATH STRANDING DIRECTOR'S CUT on Steam, build 13300582 (betas: No
 4. To host one: **Play**, **Host a game**, choose **Shared story** or **Each our own story**, then **Start the shared story** or **Start the game**. Send the `DSG-...` invite shown there to your players.
 
 Setup, the launcher and the mod are not code-signed yet, so SmartScreen warns on first run
-([why and what to do](docs/players/install.md)).
+([why, and how to check the download](docs/players/safety.md)).
 
 ## Help test
 
@@ -219,7 +234,8 @@ Details: [docs/players/test-saves.md](docs/players/test-saves.md).
 
 - Updating from Death Stranding Co-op (`v0.1.0-alpha.1`) to OpenStrand moves the install to the new names; this has
   not yet been tried on a real PC ([release notes](docs/releases/v0.2.0.md#updating-from-death-stranding-co-op)).
-- Players in different homes have not played together yet. Two PCs in one home have, through a rented server.
+- Players in different homes have been on the main server together (since 2026-12-23), but no longer session of theirs has been
+  looked at yet. Two PCs in one home have played through a rented server.
 - Received structures skip the game's spacing and area checks, so they can overlap something in your world. The
   server keeps the objects it hands out 20 m apart.
 - A structure removed from the server stays in a running game until its area loads again.
@@ -311,6 +327,7 @@ sources in [docs/status/](docs/status/README.md).
 | [docs/TASKS.md](docs/TASKS.md) | Open work: live tests, builds, research |
 | [Strandbox entity grid](docs/status/entities.md), [story grid](docs/status/story.md) | What works for each enemy, boss and story piece |
 | [CHANGELOG.md](CHANGELOG.md) | Changes per release; full notes in [docs/releases/](docs/releases/) |
+| [docs/players/safety.md](docs/players/safety.md) | Before installing: what it changes and sends, why Windows warns, how to check it |
 | [docs/players/testers.md](docs/players/testers.md) | Testers: install, join, report, stay safe |
 | [docs/players/](docs/players/) | Players: install, launcher, test saves, voice, route challenges, collections, jobs, Strandbox, troubleshooting |
 | [docs/hosting/](docs/hosting/) | Server hosts: group server, rented server, rules, OpenStrand link, administration |
