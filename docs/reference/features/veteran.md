@@ -32,7 +32,8 @@ The code is `mod/flow.{h,cpp}` (pure, `flow_test.cpp`) and `Runtime::tickFlow` (
 - **Labels on loaded cargo** (`mod/cargolabels.{h,cpp}`, `cargolabels_test.cpp`, `mod/mod_runtime_labels.cpp`). The game marks every package its porter has carried once, from 200 m, so a
   full truck stands under a cloud of the same words. Five times a second the mod lists the packages that lie on a vehicle or a floating carrier, and leaves their records out of the
   HUD's list of markers before the game sorts it, the way the game leaves one out itself. `few` keeps one for the same thing of the same order on the same vehicle. The package Sam is reaching for,
-  cargo on the ground, other players' and MULEs' cargo, bodies, goals and the marks of vehicles are never touched. The game's own option **Show Markers** hides every marker instead.
+  cargo on the ground, other players' and MULEs' cargo, bodies, goals and the marks of vehicles are never touched. The game's own option **Show Markers** hides every marker instead. It is for
+  less clutter: 42 labels took 0.2 ms a picture on the PC they were measured on.
 
 ## On the other stores' versions
 

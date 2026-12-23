@@ -313,14 +313,18 @@ Design: [jobs.md](reference/features/jobs.md#hostile-mode).
 - **Not checked:** more than two real players, Epic and Xbox copies, HDR, a boss match won with a weapon.
 
 <a id="veteran"></a>
-### I have played this before (`skip_bt_camera`, `skip_results`, `skip_loading_wait`, `skip_scenes`)
+### I have played this before (`skip_bt_camera`, `skip_results`, `skip_loading_wait`, `skip_scenes`, `cargo_labels`)
 
 - **Live 2026-12-23, one copy** (`dskit probe veteran`; design: [veteran.md](reference/features/veteran.md)). The camera: the same BT area walked up to in the rain four times with the
   game's own option at "every time", off, on, off, on: the scanner's scene of 12 s came both times without the setting and never with it. The delivery: order 1 of the story handed in from
   the same save twice, once pressed through as a player does and once with no key after the confirmation. Both ended with the same likes, the same next order under way and nothing
   carried; the second took a third of the time. Its pages went by in 5 s, and the scenes after them and the loading screen before the private room without a key.
 - It found that a scene that goes on after a film in it was asked only once, and that one asked too early was not skipped; both are asked again now.
-- **Not checked:** a group with other players near, a facility that levels up at the hand-in, races and timed orders, the Epic and Xbox copies.
+- **Labels on loaded cargo, live 2026-12-23, one copy** (`dskit probe labels`). A truck with 42 packages Sam had carried: with `none` all names, boxes and strands went and the marks of the vehicle and the
+  goal stayed; with `few` two were left, one for each kind; with `all` they were back.
+- **What the labels cost.** All and none in turn, 3 s each, 20 pairs, at 1280x720 without vertical sync so that the processor sets the rate (Sam kept on his feet: he sits down when left alone, and the view with him):
+  0.16 ± 0.03 ms of 6.5 ms a picture with a still view, 0.18 ± 0.03 ms with a swinging one. So it is for less clutter; a rate that halves at a full truck, as one player reported, has another cause, or one this PC does not have.
+- **Not checked:** the labels on a floating carrier and a motorbike, with several orders on one truck. A group with other players near, a facility that levels up at the hand-in, races and timed orders, the Epic and Xbox copies.
 
 <a id="scenery"></a>
 ### The game's own scenery in a job (`strandbox`)
