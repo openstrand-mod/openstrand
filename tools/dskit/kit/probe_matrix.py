@@ -184,6 +184,7 @@ class MatrixProbe(Probe):
 
 
 STEPS = [('matrix', 'native', 'go to MATRIX_AT, godmode on, then every row: mreset, setup, wait, reads, cleanup', run)]
-def config(selected): return dict(puppet_probe=True)
+# The rows edit, run and publish jobs too; without these the job lines are never taken.
+def config(selected): return dict(puppet_probe=True, jobs=True, strandbox=True, virtual_pad=True, job_actions='boss', job_arena_bosses=True)
 PROBE = MatrixProbe('matrix', __doc__, STEPS, settings()['baseline'], config, reset=['despawn all'], warm=True)
 if __name__ == '__main__': raise SystemExit(PROBE.main())
