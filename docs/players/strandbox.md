@@ -23,7 +23,7 @@ Engineering details: [Strandbox (reference)](../reference/features/strandbox.md)
 
 ## Building from the air
 
-On the main server (**Play online** in the launcher) this is on by itself. On another server see [Requirements](#requirements).
+On the main server (**Play online** in the launcher) and in **Play solo** this is on by itself. On another server see [Requirements](#requirements). Alone you build, try and save; publishing needs a server.
 
 1. In the world, press **F6**, or both sticks of a controller. Your view leaves Sam and you fly. Sam stays where he is; if he is hurt, you are back with him.
 2. An empty job opens the catalogue on **Begin with**: a whole delivery, race, team battle, capture match, ambush, last stand,
