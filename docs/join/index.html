@@ -3,75 +3,109 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Join a co-op game</title>
+<meta name="description" content="OpenStrand: a free co-op mod for Death Stranding Director's Cut. Open this link to play together.">
+<meta name="theme-color" content="#0a1016">
+<title>OpenStrand</title>
 <style>
-:root{--bg:#f3f4f2;--card:#fff;--ink:#1b2024;--dim:#59646b;--rule:#d9ddda;--accent:#0d6b73;--on:#fff;--bad:#a3372f}
-@media (prefers-color-scheme: dark){:root{--bg:#111517;--card:#181d20;--ink:#e7ecea;--dim:#a4b0b3;--rule:#2b3337;--accent:#5cc3c9;--on:#0b1416;--bad:#ec8a80}}
-body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 system-ui,-apple-system,"Segoe UI",sans-serif}
-main{max-width:560px;margin:0 auto;padding:48px 16px}
-.card{background:var(--card);border:1px solid var(--rule);border-radius:10px;padding:24px;display:grid;gap:14px}
-h1{font-size:26px;margin:0} p{margin:0} .dim{color:var(--dim);font-size:14px}
-.code{font:15px ui-monospace,Consolas,monospace;background:var(--bg);border:1px dashed var(--rule);border-radius:6px;padding:10px;word-break:break-all}
-.row{display:flex;flex-wrap:wrap;gap:10px}
-a.btn,button{font:600 15px system-ui,sans-serif;border-radius:6px;padding:10px 16px;border:1px solid var(--accent);cursor:pointer;text-decoration:none}
-a.primary{background:var(--accent);color:var(--on)} button,a.ghost{background:transparent;color:var(--accent)}
-.bad{color:var(--bad)} ol{margin:0;padding-left:20px}
+:root{--ink:#f1f7fa;--soft:#b4c5cf;--faint:#7f929d;--ice:#8be0ff;--line:rgba(139,224,255,.2);--good:#7fe3a1}
+*{box-sizing:border-box}
+html{background:#070c11;color-scheme:dark}
+body{margin:0;min-height:100vh;display:grid;place-items:center;padding:28px 16px;color:var(--ink);font:17px/1.55 "Segoe UI",system-ui,-apple-system,"Noto Sans",sans-serif;
+ background:radial-gradient(900px 620px at 72% 12%,rgba(30,108,132,.42),transparent 70%),linear-gradient(#0b151d,#070c11)}
+#strands{position:fixed;inset:0;width:100%;height:100%;opacity:.8}
+main{position:relative;width:min(620px,100%)}
+.mark{display:flex;align-items:center;gap:14px;margin:0 0 22px 6px;color:var(--ink);font-weight:600;letter-spacing:.34em;font-size:15px}
+.mark svg{width:52px;height:46px;flex:none}
+.card{background:rgba(12,22,30,.86);border:1px solid var(--line);border-radius:20px;padding:34px 34px 30px;box-shadow:0 18px 60px rgba(0,0,0,.45),0 0 44px rgba(63,191,212,.10)}
+.kind{color:var(--ice);font-size:14px;font-weight:600;margin:0 0 6px}
+h1{font-size:clamp(26px,5.4vw,36px);line-height:1.2;margin:0 0 12px;font-weight:650;overflow-wrap:anywhere;text-wrap:balance}
+p{margin:0 0 20px;color:var(--soft)}
+.code{font:16px ui-monospace,Consolas,monospace;color:var(--ink);background:rgba(6,12,18,.7);border:1px solid var(--line);border-radius:10px;padding:12px 14px;margin:0 0 20px;word-break:break-all}
+.row{display:flex;flex-wrap:wrap;gap:12px;margin:0 0 24px}
+a.btn,button.btn{font-family:inherit;font-size:16.5px;font-weight:600;line-height:1.15;border-radius:12px;padding:15px 22px;text-decoration:none;cursor:pointer;border:1px solid var(--line);background:rgba(139,224,255,.09);color:var(--ink)}
+a.btn:hover,button.btn:hover{background:rgba(139,224,255,.2);border-color:rgba(139,224,255,.65)}
+a.first{background:linear-gradient(#7fddf0,#3ab4cb);color:#0a1218;border-color:transparent;box-shadow:0 0 26px rgba(63,191,212,.35)}
+a.first:hover{background:linear-gradient(#a8edfb,#5ccfe2);border-color:transparent}
+:focus-visible{outline:2px solid var(--ice);outline-offset:3px}
+ul{list-style:none;margin:0;padding:18px 0 0;border-top:1px solid rgba(207,232,245,.12);display:grid;gap:10px;color:var(--soft);font-size:15px}
+.foot{margin:20px 6px 0;color:var(--faint);font-size:13.5px}.foot a{color:var(--soft)}
+.bad h1{color:#ffd9a0}
+@media (max-width:520px){.card{padding:26px 20px 22px}.row>*{flex:1 1 100%;text-align:center}}
+@media print{#strands{display:none}}
 </style>
 </head>
 <body>
+<svg id="strands" aria-hidden="true" preserveAspectRatio="xMidYMid slice" viewBox="0 0 1200 800"></svg>
 <main>
-  <div class="card" id="card">
-    <h1 id="title">Join a co-op game</h1>
-    <p id="lead" class="dim">Reading the invite...</p>
-  </div>
-  <p class="dim" style="margin-top:16px">This page runs only in your browser. The invite code after the # in the address is never sent to any server.
-  Part of <a href="https://github.com/TommoDotCommo/coop-mod-kit">coop-mod-kit</a>.</p>
+  <div class="mark"><svg viewBox="0 0 104 92" fill="none" stroke="#eaf6fc" stroke-width="3" aria-hidden="true"><path d="M23 48a29 29 0 0 1 58 0"/><path d="M12 58l17-12 9 5 14-19 13 19 9-6 18 13" stroke-linejoin="round"/><g stroke="#8be0ff" stroke-width="2.2"><path d="M52 6v62M39 58v18M65 58v18M26 58v12M78 58v12"/></g><g fill="#8be0ff" stroke="none"><circle cx="52" cy="70" r="3"/><circle cx="39" cy="78" r="3"/><circle cx="65" cy="78" r="3"/><circle cx="26" cy="72" r="3"/><circle cx="78" cy="72" r="3"/></g></svg>OPENSTRAND</div>
+  <section class="card" id="card"><h1>OpenStrand</h1></section>
+  <p class="foot"><span id="foot"></span> <a href="https://github.com/openstrand-mod/openstrand">github.com/openstrand-mod/openstrand</a></p>
 </main>
 <script>
 (function(){
-  var GAMES={
-    DS:{name:'OpenStrand',game:'Death Stranding Director\'s Cut',scheme:'openstrand://join/',download:'https://github.com/openstrand-mod/openstrand/releases'}
+  'use strict';
+  // One line for each language, in the order of L; {n}: the job's name.
+  var L=['en','de','fr','es','pt','ru','ja','ko','zh'];
+  var T={
+    job:['A job on the main server','Ein Job auf dem Hauptserver','Une mission du serveur principal','Un trabajo del servidor principal','Um trabalho do servidor principal','Задание на главном сервере','メインサーバーのジョブ','메인 서버의 임무','主服务器上的任务'],
+    unnamed:['Play this job','Diesen Job spielen','Jouer cette mission','Jugar este trabajo','Jogar este trabalho','Сыграть это задание','このジョブを遊ぶ','이 임무 하기','玩这个任务'],
+    jobLead:['A player made it. Open it, and it is waiting for you in the game.','Jemand hat ihn gebaut. Öffne ihn, und er wartet im Spiel auf dich.','Une personne du serveur l’a créée. Ouvrez-la, et elle vous attend dans le jeu.','Lo hizo otro jugador. Ábrelo y te esperará en el juego.','Foi feito por outro jogador. Abra, e ele espera por você no jogo.','Его сделал другой игрок. Откройте, и оно будет ждать вас в игре.','ほかのプレイヤーが作りました。開くと、ゲームの中で待っています。','다른 플레이어가 만들었어요. 열면 게임 안에서 기다리고 있어요.','由其他玩家制作。打开它，它就在游戏里等你。'],
+    invite:['An invite','Eine Einladung','Une invitation','Una invitación','Um convite','Приглашение','招待','초대','邀请'],
+    join:['Join a friend','Freunden beitreten','Rejoindre un ami','Unirse a un amigo','Entrar com um amigo','Присоединиться к другу','友だちに参加','친구 게임 참가','加入好友的游戏'],
+    joinLead:['If you have OpenStrand, open the invite right here. If not, get it first and come back to this link.','Wenn du OpenStrand hast, öffne die Einladung gleich hier. Wenn nicht, hol es dir zuerst und komm dann zu diesem Link zurück.','Si vous avez OpenStrand, ouvrez l’invitation ici. Sinon, installez-le d’abord, puis revenez à ce lien.','Si tienes OpenStrand, abre la invitación aquí mismo. Si no, consíguelo primero y vuelve a este enlace.','Se você tem o OpenStrand, abra o convite aqui mesmo. Se não, baixe primeiro e volte a este link.','Если OpenStrand уже установлен, откройте приглашение прямо здесь. Если нет, сначала установите его и вернитесь по этой ссылке.','OpenStrandがあれば、ここから招待を開けます。なければ先に入手して、このリンクに戻ってください。','OpenStrand가 있으면 여기서 바로 초대를 여세요. 없으면 먼저 받은 뒤 이 링크로 돌아오세요.','如果已有 OpenStrand，直接在这里打开邀请。如果没有，请先获取，再回到这个链接。'],
+    open:['Open in the launcher','Im Launcher öffnen','Ouvrir dans le lanceur','Abrir en el lanzador','Abrir no launcher','Открыть в лаунчере','ランチャーで開く','런처에서 열기','在启动器中打开'],
+    copyLink:['Copy the link','Link kopieren','Copier le lien','Copiar el enlace','Copiar o link','Копировать ссылку','リンクをコピー','링크 복사','复制链接'],
+    copyCode:['Copy the code','Code kopieren','Copier le code','Copiar el código','Copiar o código','Копировать код','コードをコピー','코드 복사','复制代码'],
+    copied:['Copied','Kopiert','Copié','Copiado','Copiado','Скопировано','コピーしました','복사했어요','已复制'],
+    get:['Get OpenStrand','OpenStrand holen','Obtenir OpenStrand','Conseguir OpenStrand','Baixar o OpenStrand','Скачать OpenStrand','OpenStrandを入手','OpenStrand 받기','获取 OpenStrand'],
+    jobHelp:['Nothing happens? Copy the link, choose Join a friend in the launcher and paste it.','Es passiert nichts? Kopiere den Link, wähle im Launcher Freunden beitreten und füge ihn ein.','Rien ne se passe ? Copiez le lien, choisissez Rejoindre un ami dans le lanceur et collez-le.','¿No pasa nada? Copia el enlace, elige Unirse a un amigo en el lanzador y pégalo.','Nada acontece? Copie o link, escolha Entrar com um amigo no launcher e cole.','Ничего не происходит? Скопируйте ссылку, выберите в лаунчере «Присоединиться к другу» и вставьте её.','何も起きない場合は、リンクをコピーし、ランチャーで「友だちに参加」を選んで貼り付けてください。','아무 일도 없나요? 링크를 복사하고 런처에서 친구 게임 참가를 골라 붙여넣으세요.','没有反应？复制链接，在启动器里选择“加入好友的游戏”并粘贴。'],
+    joinHelp:['Nothing happens? Copy the code and start the launcher: it finds the code by itself. Or choose Join a friend and paste it.','Es passiert nichts? Kopiere den Code und starte den Launcher: Er findet ihn von selbst. Oder wähle Freunden beitreten und füge ihn ein.','Rien ne se passe ? Copiez le code et lancez le lanceur : il le trouve tout seul. Ou choisissez Rejoindre un ami et collez-le.','¿No pasa nada? Copia el código e inicia el lanzador: lo encuentra solo. O elige Unirse a un amigo y pégalo.','Nada acontece? Copie o código e abra o launcher: ele o encontra sozinho. Ou escolha Entrar com um amigo e cole.','Ничего не происходит? Скопируйте код и запустите лаунчер: он сам его найдёт. Или выберите «Присоединиться к другу» и вставьте код.','何も起きない場合は、コードをコピーしてランチャーを起動してください。自動で見つけます。「友だちに参加」を選んで貼り付けることもできます。','아무 일도 없나요? 코드를 복사하고 런처를 켜면 스스로 찾아요. 친구 게임 참가를 골라 붙여넣어도 돼요.','没有反应？复制代码并打开启动器，它会自动找到。也可以选择“加入好友的游戏”并粘贴。'],
+    what:['OpenStrand is a free co-op mod for Death Stranding Director’s Cut on PC. You need the game.','OpenStrand ist ein kostenloser Koop-Mod für Death Stranding Director’s Cut am PC. Du brauchst das Spiel.','OpenStrand est un mod coopératif gratuit pour Death Stranding Director’s Cut sur PC. Il vous faut le jeu.','OpenStrand es un mod cooperativo gratuito para Death Stranding Director’s Cut en PC. Necesitas el juego.','OpenStrand é um mod cooperativo gratuito para Death Stranding Director’s Cut no PC. Você precisa do jogo.','OpenStrand — бесплатный кооперативный мод для Death Stranding Director’s Cut на ПК. Нужна сама игра.','OpenStrandは、PC版Death Stranding Director’s Cutの無料の協力プレイMODです。ゲーム本体が必要です。','OpenStrand는 PC용 Death Stranding Director’s Cut의 무료 협동 모드예요. 게임이 필요해요.','OpenStrand 是 PC 版《死亡搁浅：导演剪辑版》的免费合作模组。需要拥有游戏本体。'],
+    cut:['This invite is not complete','Diese Einladung ist nicht vollständig','Cette invitation est incomplète','Esta invitación está incompleta','Este convite está incompleto','Это приглашение неполное','この招待は途中で切れています','초대가 온전하지 않아요','这个邀请不完整'],
+    cutLead:['Ask your friend to copy the whole invite again.','Bitte darum, die ganze Einladung noch einmal zu kopieren.','Demandez à votre ami de recopier toute l’invitation.','Pide a tu amigo que copie otra vez la invitación entera.','Peça ao seu amigo para copiar o convite inteiro de novo.','Попросите друга ещё раз скопировать приглашение целиком.','友だちに、招待全体をもう一度コピーしてもらってください。','친구에게 초대 전체를 다시 복사해 달라고 하세요.','请让好友重新复制完整的邀请。'],
+    none:['There is no invite in this link','In diesem Link ist keine Einladung','Il n’y a pas d’invitation dans ce lien','Este enlace no tiene invitación','Não há convite neste link','В этой ссылке нет приглашения','このリンクに招待はありません','이 링크에는 초대가 없어요','这个链接里没有邀请'],
+    noneLead:['Ask your friend for theirs, or play online with everyone: get OpenStrand and choose Play online.','Bitte jemanden um eine Einladung, oder spiel online mit allen: Hol dir OpenStrand und wähle Online spielen.','Demandez-en une à un ami, ou jouez en ligne avec tout le monde : obtenez OpenStrand et choisissez Jouer en ligne.','Pide una a un amigo, o juega en línea con todos: consigue OpenStrand y elige Jugar en línea.','Peça um a um amigo, ou jogue online com todos: baixe o OpenStrand e escolha Jogar online.','Попросите приглашение у друга или играйте онлайн со всеми: скачайте OpenStrand и выберите игру онлайн.','友だちに招待をもらうか、OpenStrandを入手して、みんなとオンラインで遊びましょう。','친구에게 초대를 받거나, OpenStrand를 받아 모두와 온라인으로 플레이하세요.','向好友要一个邀请，或者获取 OpenStrand，和大家在线玩。'],
+    foot:['This page runs only in your browser. What stands after the # in the address is not sent to any server.','Diese Seite läuft nur in deinem Browser. Was in der Adresse nach dem # steht, wird an keinen Server gesendet.','Cette page ne tourne que dans votre navigateur. Ce qui suit le # dans l’adresse n’est envoyé à aucun serveur.','Esta página solo funciona en tu navegador. Lo que va después del # en la dirección no se envía a ningún servidor.','Esta página roda só no seu navegador. O que vem depois do # no endereço não é enviado a nenhum servidor.','Эта страница работает только в вашем браузере. То, что стоит в адресе после #, никуда не отправляется.','このページはブラウザーの中だけで動きます。アドレスの#より後ろは、どのサーバーにも送られません。','이 페이지는 브라우저 안에서만 돌아가요. 주소의 # 뒤 내용은 어떤 서버에도 보내지 않아요.','这个页面只在你的浏览器里运行。地址中 # 后面的内容不会发送到任何服务器。']
   };
-  var card=document.getElementById('card');
-  var job=(location.hash||'').match(/^#job=([0-9a-z]{12})$/);   // a job on the main server: the launcher plays online and the game opens it
-  var code=decodeURIComponent((location.hash||'').slice(1)).trim().toUpperCase();
-  var m=code.match(/^(DSG|DS)-[0-9A-Z]{5}(-[0-9A-Z]{1,5})+$/);   // DS: an old two-player invite (retired 2026-12-07); DSG: a group's server
-  function el(t,c,x){var e=document.createElement(t);if(c)e.className=c;if(x!=null)e.textContent=x;return e;}
-  function button(row,label,text){var copy=el('button',null,label);copy.type='button';
-    copy.onclick=function(){if(navigator.clipboard&&navigator.clipboard.writeText){navigator.clipboard.writeText(text).then(function(){copy.textContent='Copied';},function(){});}};row.appendChild(copy);}
+  var at=0,want=navigator.languages&&navigator.languages.length?navigator.languages:[navigator.language||'en'];
+  for(var i=0;i<want.length;i++){var k=L.indexOf(String(want[i]).slice(0,2).toLowerCase());if(k>=0){at=k;break;}}
+  var forced=(location.search.match(/[?&]lang=([a-z]{2})/)||[])[1];if(forced&&L.indexOf(forced)>=0)at=L.indexOf(forced);
+  document.documentElement.lang=L[at]==='pt'?'pt-BR':L[at]==='zh'?'zh-Hans':L[at];
+  function say(key){return T[key][at];}
+  var card=document.getElementById('card'),DOWNLOAD='https://github.com/openstrand-mod/openstrand/releases';
+  function el(tag,cls,text){var e=document.createElement(tag);if(cls)e.className=cls;if(text!=null)e.textContent=text;return e;}
+  function link(row,cls,text,href){var a=el('a','btn '+cls,text);a.href=href;row.appendChild(a);return a;}
+  function copier(row,label,text){var b=el('button','btn',label);b.type='button';b.onclick=function(){
+      var done=function(){b.textContent=say('copied');setTimeout(function(){b.textContent=label;},2500);};
+      if(navigator.clipboard&&navigator.clipboard.writeText)navigator.clipboard.writeText(text).then(done,function(){});};row.appendChild(b);}
+  function show(kind,title,lead,code,fill,help){
+    card.textContent='';document.title=title+' · OpenStrand';
+    if(kind)card.appendChild(el('p','kind',kind));card.appendChild(el('h1',null,title));card.appendChild(el('p',null,lead));
+    if(code)card.appendChild(el('div','code',code));
+    var row=el('div','row');fill(row);card.appendChild(row);
+    var ul=el('ul');help.forEach(function(t){ul.appendChild(el('li',null,t));});card.appendChild(ul);}
+  document.getElementById('foot').textContent=say('foot');
+  var hash=(location.hash||'').slice(1);
+  // #job=ID or #job=ID/its-name: the name is only shown, and only its letters, digits and spaces; the launcher takes the id alone.
+  var job=hash.match(/^job=([0-9a-z]{12})(?:\/(.*))?$/);
   if(job){
-    var j=GAMES.DS;document.title='Play this job in '+j.name;card.innerHTML='';
-    card.appendChild(el('h1',null,'Play this job in '+j.name));
-    card.appendChild(el('p','dim','A player made this job on the main OpenStrand server. Open it, and it is waiting for you in the game.'));
-    var r=el('div','row'),go=el('a','btn primary','Open in the launcher');go.href='openstrand://job/'+job[1];r.appendChild(go);
-    button(r,'Copy the link',location.href);
-    var d=el('a','btn ghost','Get '+j.name);d.href=j.download;r.appendChild(d);card.appendChild(r);
-    var s=el('ol','dim');['If "Open in the launcher" does nothing, copy the link, choose Join a friend in the launcher and paste it.','You need '+j.game+' on PC.'].forEach(function(t){s.appendChild(el('li',null,t));});
-    card.appendChild(s);return;
-  }
-  if(!m){
-    card.innerHTML='';
-    card.appendChild(el('h1',null,'Join a co-op game'));
-    card.appendChild(el('p','bad',code?'This invite looks incomplete. Ask your friend to copy the whole invite again.':'This link has no invite in it. Ask your friend for their invite.'));
-    return;
-  }
-  var g=GAMES.DS;
-  document.title='Join '+g.name;
-  card.innerHTML='';
-  card.appendChild(el('h1',null,'Join a friend in '+g.name));
-  card.appendChild(el('p','dim','If you have the mod installed, open it straight from here. If not, install it first, then come back to this link.'));
-  card.appendChild(el('div','code',code));
-  var row=el('div','row');
-  var open=el('a','btn primary','Open in the launcher'); open.href=g.scheme+code; row.appendChild(open);
-  var copy=el('button',null,'Copy the code'); copy.type='button';
-  copy.onclick=function(){var done=function(){copy.textContent='Copied';};
-    if(navigator.clipboard&&navigator.clipboard.writeText){navigator.clipboard.writeText(code).then(done,function(){});}};
-  row.appendChild(copy);
-  var dl=el('a','btn ghost','Get '+g.name); dl.href=g.download; row.appendChild(dl);
-  card.appendChild(row);
-  var steps=el('ol','dim');
-  ['If "Open in the launcher" does nothing, start '+g.game+' with the mod.','The launcher finds the copied code by itself and offers to join; or choose Join a friend and paste it.'].forEach(function(t){steps.appendChild(el('li',null,t));});
-  card.appendChild(steps);
+    var name='';try{name=decodeURIComponent(job[2]||'').replace(/-/g,' ').replace(/[^\p{L}\p{M}\p{N} ]/gu,'').replace(/ +/g,' ').trim();}catch(e){}
+    name=Array.from(name).slice(0,48).join('');name=name.slice(0,1).toUpperCase()+name.slice(1);
+    show(say('job'),name||say('unnamed'),say('jobLead'),'',function(row){link(row,'first',say('open'),'openstrand://job/'+job[1]);link(row,'',say('get'),DOWNLOAD);copier(row,say('copyLink'),location.href);},[say('jobHelp'),say('what')]);return;}
+  var code='';try{code=decodeURIComponent(hash).trim().toUpperCase();}catch(e){code='?';}
+  if(/^(DSG|DS)-[0-9A-Z]{5}(-[0-9A-Z]{1,5})+$/.test(code)){   // DS: an old two-player invite; DSG: a group's server
+    show(say('invite'),say('join'),say('joinLead'),code,function(row){link(row,'first',say('open'),'openstrand://join/'+code);link(row,'',say('get'),DOWNLOAD);copier(row,say('copyCode'),code);},[say('joinHelp'),say('what')]);return;}
+  card.classList.add('bad');
+  show('',say(code?'cut':'none'),say(code?'cutLead':'noneLead'),'',function(row){link(row,'first',say('get'),DOWNLOAD);},[say('what')]);
+})();
+(function(){   // the network of the launcher's first page, standing still
+  var svg=document.getElementById('strands'),N=17,q=[],NS='http://www.w3.org/2000/svg';
+  function h(n){var s=Math.sin(n*127.1)*43758.5453;return s-Math.floor(s);}
+  function add(t,a){var e=document.createElementNS(NS,t);for(var k in a)e.setAttribute(k,a[k]);svg.appendChild(e);}
+  for(var i=0;i<N;i++)q.push([40+1120*h(i*3+1),40+700*h(i*7+2)]);
+  for(i=0;i<N;i++)for(var j=i+1;j<N;j++){var dx=q[i][0]-q[j][0],dy=q[i][1]-q[j][1],l=Math.sqrt(dx*dx+dy*dy);if(l>330)continue;
+    add('path',{d:'M'+q[i]+' Q'+(q[i][0]+q[j][0])/2+' '+((q[i][1]+q[j][1])/2-l*.22)+' '+q[j],fill:'none',stroke:'#8be0ff','stroke-opacity':(.05+.22*(1-l/330)).toFixed(3),'stroke-width':1.4});}
+  q.forEach(function(p,i){var on=i%5===2;add('circle',{cx:p[0],cy:p[1],r:12,fill:on?'#ffcf5c':'#8be0ff','fill-opacity':on?.14:.07});add('circle',{cx:p[0],cy:p[1],r:on?4.5:3,fill:on?'#ffcf5c':'#6fb6cf'});});
 })();
 </script>
 </body>
