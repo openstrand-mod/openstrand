@@ -101,6 +101,7 @@ void Runtime::tickCards(uint64_t now){
         if(scene->go>0){scene->play=true;key+=(key.empty()?"go|":"+go|")+std::to_string(now/100);}}
     if(config.overlay&&finder&&world&&!inEvent&&!pauseOnlyNow){   // the finder, or what its key does now
         const auto run=finderRun(now);scene->play=true;scene->catalogue=finder->catalogue(run,gameArea,now);if(!scene->catalogue.open)scene->hint=finder->hint(run,now);
+        if(welcomeGuide&&welcomeGuide->shown(now)&&!scene->hint.ask&&!scene->hint.key.empty())scene->hint=mod::overlay::Hint();   // the card says these keys already; somebody who asks, or an answer, still shows
         if(scene->catalogue.open||scene->hint.on)key+=(key.empty()?"find|":"+find|")+std::to_string(now/100);}
     if(config.overlay&&welcomeGuide&&welcomeGuide->shown(now)&&world&&!inEvent&&!pauseOnlyNow&&!scene->catalogue.open&&!(jobGlue&&jobGlue->runner())){   // the first visits: what there is to do here
         scene->play=true;scene->steps.title=welcomeGuide->title();key+="+welcome|"+welcomeGuide->title();
