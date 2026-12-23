@@ -7,6 +7,7 @@
 #include <array>
 #include <cmath>
 #include <cstdint>
+#include <optional>
 #include <vector>
 namespace mod::gate {
 constexpr unsigned TiltMax=90,UpMax=2000,RadiusMin=3,RadiusDefault=12,UpDefault=30;
@@ -38,4 +39,13 @@ inline std::vector<Point> ring(const Point& at,double radius,const Gate& g,unsig
     const Way top{side[1]*w[2]-side[2]*w[1],side[2]*w[0]-side[0]*w[2],side[0]*w[1]-side[1]*w[0]};std::vector<Point> q;const double r=radius+wider;
     for(unsigned i=0;i<n;++i){const double k=i*6.283185307179586/n,s=std::sin(k)*r,c=std::cos(k)*r;q.push_back({m.x+side[0]*s+top[0]*c,m.y+side[1]*s+top[1]*c,m.z+side[2]*s+top[2]*c});}
     return q;}
+// Where a ring floats that is in the hand: this far before the eye the way it looks, nearer where the ground is, and standing on that. It is
+// flown through the way he looks. look: a unit vector, y up; hit: how far the ground is that way; ground: its height under a place.
+constexpr double Ahead=45;
+struct Place { Point at;unsigned yaw=0,tilt=0,up=0; };
+template<class Ground> Place ahead(const Point& eye,const Way& look,double far,std::optional<double> hit,double radius,const Ground& ground){
+    const double d=hit?std::min(far,*hit):far;const Point m{eye.x+look[0]*d,eye.y+look[1]*d,eye.z+look[2]*d};const double low=ground(m.x,m.y,m.z);
+    Place p;p.at={m.x,low,m.z};p.up=unsigned(std::clamp(std::lround(std::max(m.y-low,std::ceil(radius))),0L,long(UpMax)));
+    const double steep=std::asin(std::clamp(look[1],-1.,1.))*57.29577951308232;p.tilt=std::fabs(steep)<12?0:unsigned(std::min<long>(TiltMax,std::lround(std::fabs(steep)/5)*5));
+    const double turn=std::atan2(look[0],look[2])*57.29577951308232+(steep<0&&p.tilt?180:0);p.yaw=unsigned((std::lround(turn/5)*5%360+360)%360);return p;}
 }

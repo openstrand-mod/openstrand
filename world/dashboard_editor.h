@@ -191,9 +191,10 @@ function parseValue(v){
    if(has(x,'mode')){if(typeof x.mode!=='string'||!PATH_MODES.includes(x.mode))bad(w+'.mode must be loop, pingpong or once');pa.mode=x.mode;}
    j.paths.push(pa);}}
  if(has(v,'checkpoints')){const l=v.checkpoints;if(!Array.isArray(l)||l.length>L.CheckpointsMax)bad('checkpoints: at most 200');
-  for(const x of l){only(x,'checkpoints',['id','at','radius','name']);if(!has(x,'id')||!has(x,'at'))bad('a checkpoint needs id and at');
+  for(const x of l){only(x,'checkpoints',['id','at','radius','name','gate']);if(!has(x,'id')||!has(x,'at'))bad('a checkpoint needs id and at');
    const id=ident(x.id,'checkpoints.id');fresh(id,'checkpoints');const at=point(x.at,'checkpoint '+id+'.at');
-   j.checkpoints.push({id,at,radius:wholeKey(x,'radius','checkpoint '+id,L.ZoneMin,L.ZoneMax,10),name:textKey(x,'name','checkpoint '+id,L.NameMax,true,'')});}}
+   j.checkpoints.push({id,at,radius:wholeKey(x,'radius','checkpoint '+id,L.ZoneMin,L.ZoneMax,10),name:textKey(x,'name','checkpoint '+id,L.NameMax,true,'')});
+   if(has(x,'gate')){const g=x.gate,w='checkpoint '+id+'.gate';only(g,w,['yaw','tilt','up']);j.checkpoints[j.checkpoints.length-1].gate={yaw:wholeKey(g,'yaw',w,0,359,0),tilt:wholeKey(g,'tilt',w,0,90,0),up:wholeKey(g,'up',w,0,2000,30)};}}}
  if(has(v,'areas')){const l=v.areas;if(!Array.isArray(l)||l.length>L.AreasMax)bad('areas: at most 64');
   for(const x of l){only(x,'areas',['id','circle','polygon','y','capture']);if(!has(x,'id'))bad('an area needs id');
    const a={id:ident(x.id,'areas.id'),circle:true,at:[0,0,0],radius:10,corners:[],band:false,low:0,high:0};fresh(a.id,'areas');const w='area '+a.id;
@@ -354,7 +355,7 @@ function actionJson(a){
  return '{'+k+p+',"where":"'+a.where+'"}';}
 const authorJson=a=>'{"key":'+q(a.key)+',"name":'+q(a.name)+'}';
 const plainMachine=m=>!m||(!m.jets&&!m.wings&&!m.hover&&m.wheels===10);
-const isWild=j=>!!(j.powers&&(j.powers.leap||j.powers.glide))||j.objects.some(o=>o.force||!plainMachine(o.machine));   // mod/jobs.cpp wild: only such a job is of format 5
+const isWild=j=>!!(j.powers&&(j.powers.leap||j.powers.glide))||j.checkpoints.some(c=>c.gate)||j.objects.some(o=>o.force||!plainMachine(o.machine));   // mod/jobs.cpp wild: only such a job is of format 5
 const machineJson=m=>plainMachine(m)?'':',"machine":{'+[m.jets?'"jets":'+m.jets:'',m.wings?'"wings":true':'',m.hover?'"hover":true':'',m.wheels!==10?'"wheels":'+m.wheels:''].filter(Boolean).join(',')+'}';
 const namesJson=(o,rules)=>rules?'':(o.name?',"name":'+q(o.name):'')+(o.group?',"group":'+q(o.group):'');
 const objectJson=(o,rules)=>o.force?'{"id":'+q(o.id)+',"asset":'+q(o.force)+',"at":'+pt(o.at)+',"radius":'+o.radius+',"strength":'+o.strength+(FORCES[o.force][4]?',"yaw":'+o.yaw:'')+(FORCES[o.force][5]?',"tilt":'+o.tilt:'')+namesJson(o,rules)+'}':o.weather?'{"id":'+q(o.id)+',"asset":'+q(o.weather)+',"at":'+pt(o.at)+',"radius":'+o.radius+(rules?'':(o.name?',"name":'+q(o.name):'')+(o.group?',"group":'+q(o.group):''))+'}':o.cargo?'{"id":'+q(o.id)+',"asset":'+q(o.cargo)+',"at":'+pt(o.at)+(rules?'':(o.name?',"name":'+q(o.name):'')+(o.group?',"group":'+q(o.group):''))+'}':o.structure||o.vehicle?'{"id":'+q(o.id)+',"asset":'+q(o.structure||o.vehicle)+',"at":'+pt(o.at)+',"yaw":'+o.yaw+(o.lift?',"lift":'+o.lift:'')+(o.tilt?',"tilt":'+o.tilt:'')+machineJson(o.machine)+(rules?'':(o.name?',"name":'+q(o.name):'')+(o.group?',"group":'+q(o.group):''))+'}':'{"id":'+q(o.id)+',"asset":'+q(o.spawn)+',"count":'+o.count+',"at":'+pt(o.at)+',"behaviour":"'+o.behaviour+'","spread":'+o.spread
@@ -377,7 +378,7 @@ function write(given,rules,id){const j=clone(given);j.objects=j.objects||[];adop
   +j.start.give.map(g=>'{"item":'+q(g.item)+',"count":'+g.count+'}').join(',')+'],"countdown":'+j.start.countdown+'}';
  o+=',"route":'+(j.route?'{"points":'+q(j.route.points)+',"width":'+j.route.width+',"must_follow":'+j.route.mustFollow+',"grace":'+j.route.grace+'}':'null');
  o+=',"paths":['+j.paths.map(x=>'{"id":'+q(x.id)+',"points":'+q(x.points)+',"mode":"'+x.mode+'"}').join(',')+']';
- o+=',"checkpoints":['+j.checkpoints.map(c=>'{"id":'+q(c.id)+',"at":'+pt(c.at)+',"radius":'+c.radius+',"name":'+q(c.name)+'}').join(',');
+ o+=',"checkpoints":['+j.checkpoints.map(c=>'{"id":'+q(c.id)+',"at":'+pt(c.at)+',"radius":'+c.radius+',"name":'+q(c.name)+(c.gate?',"gate":{"yaw":'+c.gate.yaw+',"tilt":'+c.gate.tilt+',"up":'+c.gate.up+'}':'')+'}').join(',');
  o+='],"areas":['+j.areas.map(a=>a.circle?'{"id":'+q(a.id)+',"circle":{"at":'+pt(a.at)+',"radius":'+a.radius+'}'+(a.capture?',"capture":true}':'}')
   :'{"id":'+q(a.id)+',"polygon":['+a.corners.map(k=>'['+num(k[0])+','+num(k[1])+']').join(',')+'],"y":'+(a.band?'['+num(a.low)+','+num(a.high)+']':'null')+(a.capture?',"capture":true}':'}')).join(',');
  o+='],"objects":['+j.objects.map(x=>objectJson(x,rules)).join(',');
@@ -926,6 +927,8 @@ function placesPanel(j){
  else p.push(btn('Finish at the start',()=>edit(x=>{x.finish={at:x.start.at.slice(),radius:10};})),h('span',{class:'hint'},' or use the Finish tool'));
  p.push(h('h4',{},'Checkpoints ('+j.checkpoints.length+' of '+L.CheckpointsMax+')'));
  j.checkpoints.forEach((c,i)=>p.push(h('div',{class:'jeitem'},h('strong',{},c.id+' '),txt(c.name,v=>edit(x=>{x.checkpoints[i].name=v;}),L.NameMax),h('span',{},' radius '),num(c.radius,L.ZoneMin,L.ZoneMax,v=>edit(x=>{x.checkpoints[i].radius=v;})),
+  chk(!!c.gate,on=>edit(x=>{if(on)x.checkpoints[i].gate={yaw:0,tilt:0,up:30};else delete x.checkpoints[i].gate;}),'in the air '),
+  ...(c.gate?[num(c.gate.up,0,2000,v=>edit(x=>{x.checkpoints[i].gate.up=v;})),h('span',{},' m up, through it at '),num(c.gate.yaw,0,359,v=>edit(x=>{x.checkpoints[i].gate.yaw=v;})),h('span',{},'°, tilted '),num(c.gate.tilt,0,90,v=>edit(x=>{x.checkpoints[i].gate.tilt=v;})),h('span',{},'° ')]:[]),
   place(c.at,v=>edit(x=>{x.checkpoints[i].at=v;})),btn('Earlier',()=>edit(x=>{if(i>0)x.checkpoints.splice(i-1,0,x.checkpoints.splice(i,1)[0]);})),btn('Later',()=>edit(x=>{if(i<x.checkpoints.length-1)x.checkpoints.splice(i+1,0,x.checkpoints.splice(i,1)[0]);})),
   btn('Delete',()=>done(draft.remove('checkpoint',c.id))))));
  p.push(h('h4',{},'Route'));

@@ -71,7 +71,7 @@ std::vector<scene::Object> objects(const jobs::Job& j){
         scene::Object o;o.kind=k;o.id=id;o.at=at;o.radius=float(radius);o.name=name;v.push_back(o);return v.back();};
     if(!j.start.anywhere)add(Kind::Start,"start",j.start.at,j.start.radius,"");
     if(j.finish)add(Kind::Finish,"finish",j.finish->at,j.finish->radius,"");
-    for(auto& c:j.checkpoints)add(Kind::Checkpoint,c.id,c.at,c.radius,c.name);
+    for(auto& c:j.checkpoints){auto& o=add(Kind::Checkpoint,c.id,c.at,c.radius,c.name);if(c.gate.on){o.asset=scene::Gate;o.yaw=float(c.gate.yaw);o.tilt=int(c.gate.tilt);o.lift=int(c.gate.up)*10;}}
     for(auto& a:j.areas){
         if(a.circle){auto& o=add(Kind::Area,a.id,a.at,a.radius,"");if(a.capture)o.asset="capture";continue;}
         double x=0,z=0;for(auto& k:a.corners){x+=k[0];z+=k[1];}
@@ -352,7 +352,9 @@ jobs::Job compose(const jobs::Job& given,const std::vector<scene::Object>& l,std
         case Kind::Patrol:break;   // below
         case Kind::Start:j.start.at=o.at;if(o.radius>0)j.start.radius=whole(o.radius,jobs::ZoneMin,jobs::ZoneMax);j.start.anywhere=false;break;
         case Kind::Finish:j.finish=jobs::Zone{o.at,whole(o.radius,jobs::ZoneMin,jobs::ZoneMax)};break;
-        case Kind::Checkpoint:j.checkpoints.push_back({o.id,o.at,whole(o.radius,jobs::ZoneMin,jobs::ZoneMax),o.name});break;
+        case Kind::Checkpoint:{jobs::Checkpoint c;c.id=o.id;c.at=o.at;c.radius=whole(o.radius,jobs::ZoneMin,jobs::ZoneMax);c.name=o.name;
+            if(o.asset==scene::Gate){c.gate.on=true;c.gate.yaw=unsigned((std::lround(o.yaw)%360+360)%360);c.gate.tilt=unsigned(std::clamp(o.tilt,0,int(gate::TiltMax)));c.gate.up=unsigned(std::clamp(o.lift/10,0,int(gate::UpMax)));}
+            j.checkpoints.push_back(c);break;}
         case Kind::Area:{jobs::Area a;a.id=o.id;a.at=o.at;a.circle=o.corners.empty();if(a.circle)a.radius=whole(o.radius,2,jobs::CircleMax);
             for(auto& k:o.corners)a.corners.push_back({o.at.x+k[0],o.at.z+k[1]});
             if(o.band){a.band=true;a.low=o.at.y+o.low;a.high=o.at.y+o.high;}

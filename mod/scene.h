@@ -26,6 +26,7 @@ namespace mod::scene {
 using Point=route::Point;
 enum class Kind : uint8_t { Start, Finish, Checkpoint, Area, Enemy, Structure, Cargo, Vehicle, Patrol, Weather, Force };   // Patrol: one point of a patrol route ("r1.2"), made and ordered by the job
 const char* kindName(Kind);
+inline constexpr const char* Gate="gate";      // the asset of a checkpoint in the air (gate.h); `at` is the ground under it
 struct Object {
     std::string id;                               // "c1", "a2", "o3", ... ("start", "finish"): a number is never used again in this scene
     Kind kind=Kind::Checkpoint;
@@ -33,7 +34,7 @@ struct Object {
     std::string name;                             // the player's own name for it, "" none
     Point at;
     float yaw=0;                                  // degrees, 0..360
-    int lift=0,tilt=0;                            // scenery only: raised by decimetres, tilted by degrees (its front up)
+    int lift=0,tilt=0;                            // scenery, and a checkpoint that is a gate (asset "gate"): raised by decimetres, tilted by degrees (its front up)
     float radius=0;                               // a zone's or area's size; an enemy group's spread
     unsigned count=1;
     std::string group;                            // objects moved together ("g1"), "" none

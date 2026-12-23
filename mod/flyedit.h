@@ -41,7 +41,9 @@ struct Buttons {      // held now                                          contr
     bool larger=false,smaller=false;   // the words and pictures over the game     -   + -
 };
 enum class Link : uint8_t { No, On, Off };   // what the copy button does on the thing pointed at: nothing of this, the enemy comes when someone gets to the place, no more
-struct Aim { bool found=false;Point at,from;std::string thing;Link link=Link::No;bool beaten=false; };   // thing: the id of what is pointed at, "" none
+// Where a ring floats that is in the hand, or the one being carried: it needs no ground to be pointed at (gate.h ahead).
+struct Air { bool on=false;Point at;unsigned yaw=0,tilt=0,up=0; };
+struct Aim { bool found=false;Point at,from;std::string thing;Link link=Link::No;bool beaten=false;Air air={}; };   // thing: the id of what is pointed at, "" none
 struct Setting { std::string less,more; };   // the edit lines one step down and up ("" at the end of the range)
 struct Seen { size_t chosen=0;std::string first;std::vector<Setting> settings;std::string words="name";bool grouped=false;size_t enemies=0;bool row=false; };   // what is chosen now, its first thing and its settings; words: what N writes; row: one thing, or a row, that can go on to a point
 // What `put` takes, its name for the player, its shelf, a line about it. looks: a card with several of its kind has them here
@@ -114,7 +116,7 @@ private:
     Buttons was_;uint64_t copyAt_=0;   // copyAt_: a controller's copy button went down, and nothing came of it yet
     Buttons held_=all();        // held since before: nothing until let go (the key that starts the flight also ends it)
     static Buttons all();
-    bool holding_=false,dragging_=false;Point grabbed_,last_;uint64_t dragAt_=0;
+    bool holding_=false,dragging_=false,floats_=false;Point grabbed_,last_;uint64_t dragAt_=0;   // floats_: what is held hangs in the air and is carried through it
     uint64_t aroundAt_=0;double around_=0;
     struct Repeat { uint64_t since=0,at=0; } turn_,value_,rows_,moveX_,moveY_;
     bool pressed(bool now,bool was,Repeat&,uint64_t t) const;

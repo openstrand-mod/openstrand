@@ -12,7 +12,7 @@ bool Runtime::placesPaint(mod::overlay::Scene& scene){
     placesLook();if(!arenaCamera)return false;
     if(!arenaPainter)arenaPainter=std::make_unique<mod::arena::Painter>([this](double x,double y,double z){const auto g=groundUnder(x,y,z);return g.found&&std::fabs(g.z-z)<60?double(g.z):z;});
     mod::arena::Facts f;f.job=&run->job();f.ready=run->state()==St::Ready;f.zones=run->zones();f.next=run->target();f.then=run->afterNext();f.tour=tourAt!=0;f.eye=arenaEye;
-    if(f.next){for(auto& c:f.job->checkpoints)if(mod::route::ground(c.at,f.next->second)<1)f.nextRadius=c.radius;if(f.job->finish&&mod::route::ground(f.job->finish->at,f.next->second)<1)f.nextRadius=f.job->finish->radius;}
+    if(f.next){if(const auto* c=mod::jobs::checkpointAt(*f.job,f.next->second))f.nextRadius=c->radius;else if(f.job->finish&&mod::route::ground(f.job->finish->at,f.next->second)<1)f.nextRadius=f.job->finish->radius;}
     return arenaPainter->paint(f,scene);
 }
 // ---- The best run, to run against (rival.h) ----

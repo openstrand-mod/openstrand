@@ -33,6 +33,13 @@ int main(){
     const auto r=job(R"({"format":4,"name":"Run","start":{"at":[0,10,0],"countdown":false},"modes":["race"],"checkpoints":[{"id":"c1","at":[100,10,0],"radius":12}],"finish":{"at":[200,10,0]},"stages":[{"id":"s1","objectives":[{"reach":["c1"]}]}]})");
     arena::Facts g;g.job=&r;g.next=std::make_pair(std::string("c1"),Point{100,10,0});g.nextRadius=12;arena::Painter q;overlay::Scene t;
     CHECK(q.paint(g,t)&&t.rings.size()==1&&t.rings[0].radius==12&&t.lines.size()==1&&t.lines[0].points[1][2]>18);
+    // Gates: the next one stands in the air with an arrow through it, away from him, and one on to the one after; no ring on the ground.
+    {const auto w=job(R"({"format":5,"name":"Up","start":{"at":[0,10,0],"countdown":false},"modes":["race"],"checkpoints":[{"id":"c1","at":[60,10,0],"radius":8,"name":"One","gate":{"yaw":90,"up":40}},{"id":"c2","at":[60,10,0],"radius":9,"gate":{"yaw":90,"up":200}}],"stages":[{"id":"s1","objectives":[{"reach":["c1","c2"]}]}]})");
+     Runner n(w,1,Mode::Race);n.hold(100,9);for(uint64_t m=200;m<900;m+=100){Out o;Sample v;v.ms=m;v.vitals=Vitals::Ok;v.flagsKnown=true;v.at={0,10,0};n.feed(v,o);}
+     arena::Facts h;h.job=&w;h.next=n.target();h.then=n.afterNext();h.nextRadius=8;h.eye={0,0,20};CHECK(h.next&&h.next->second.y==50&&h.then&&h.then->first.y==210);
+     arena::Painter e;overlay::Scene u;CHECK(e.paint(h,u)&&u.rings.empty()&&u.labels.size()==1&&u.labels[0].text=="One"&&u.labels[0].at[2]==50);unsigned arrows=0;double high=0;for(auto& l:u.lines){for(auto& q:l.points)high=std::max(high,q[2]);if(l.arrow){++arrows;CHECK(l.points[1][0]>l.points[0][0]||l.points[1][2]>l.points[0][2]);}}
+     CHECK(arrows==2&&high>=219&&high<221);h.eye={120,0,20};overlay::Scene back;e.paint(h,back);bool turned=false;for(auto& l:back.lines)turned|=l.arrow&&l.points[1][0]<l.points[0][0];CHECK(turned);
+     h.tour=true;h.next.reset();h.then.reset();overlay::Scene all;CHECK(e.paint(h,all)&&all.labels.size()==2&&all.rings.empty());}
     // The way out of it: where the race goes on, faint, and an arrow towards it from the one to reach.
     {const auto w=job(R"({"format":4,"name":"Bend","start":{"at":[0,10,0],"countdown":false},"modes":["race"],"checkpoints":[{"id":"c1","at":[60,10,0],"radius":8},{"id":"c2","at":[60,10,80],"radius":9}],"stages":[{"id":"s1","objectives":[{"reach":["c1","c2"],"order":true,"by":"any"}]}]})");
      Runner n(w,1,Mode::Race);CHECK(!n.afterNext());n.hold(100,9);for(uint64_t m=200;m<900;m+=100){Out o;Sample v;v.ms=m;v.vitals=Vitals::Ok;v.flagsKnown=true;v.at={0,10,0};n.feed(v,o);}

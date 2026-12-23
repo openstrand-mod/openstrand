@@ -917,12 +917,18 @@ std::optional<Result> Editor::settingEdit(const std::vector<std::string>& w,uint
         if(k=="look"||k=="lift"||k=="tilt"){   // scenery: another piece in its place, higher or lower, tilted
             if(k=="look"?!scenerykinds::find(value):!num)return refuse(k=="look"?"this build has no such piece of scenery":k+" is a number");
             if(!s.change(keep,"",[&](scene::Object& o){if(k=="tilt"&&o.kind==K::Force){if(const auto* f=forcekinds::find(o.asset);f&&f->id==forcekinds::Id::Pad)o.tilt=int(std::clamp<int64_t>(*num,0,forcekinds::TiltMax));return;}
+                if(o.asset==scene::Gate){if(k=="lift")o.lift=int(std::clamp<int64_t>(*num,0,int64_t(gate::UpMax)*10));else if(k=="tilt")o.tilt=int(std::clamp<int64_t>(*num,0,gate::TiltMax));return;}
                 if(o.kind!=K::Structure||!scenerykinds::is(o.asset))return;
                 if(k=="look"){o.asset=value;o.radius=jobs::standingRadius(value);}else if(k=="lift")o.lift=int(std::clamp<int64_t>(*num,scenerykinds::LiftMin,scenerykinds::LiftMax));else o.tilt=int(std::clamp<int64_t>(*num,-scenerykinds::TiltMax,scenerykinds::TiltMax));}))return done("nothing to change");
             if(k=="look")for(auto& id:keep)if(const auto* o=s.find(id);o&&scenerykinds::is(o->asset)&&sunk_.count(id)&&sunk_[id]==o->lift){const int to=sunk(o->asset,o->at,o->yaw);s.change({id},"",[&](scene::Object& x){x.lift=to;});sunk_[id]=to;}
             // Stepped through quickly it is one step of undo.
             std::string mark=k;for(auto& id:keep)mark+=" "+id;if(!(mark==setKey_&&now&&now<setAt_+1500&&!undo_.empty()))remember();setKey_=mark;setAt_=now;
             draft_=scenejob::compose(draft_,s.objects());const auto held=selected_;changed();selected_=held;return done(k=="look"?"another one":k=="lift"?"raised by "+value+" dm":"tilted by "+value);}
+        if(k=="air"){   // a checkpoint becomes a gate over the same place, or comes down again
+            if(value!="0"&&value!="1")return refuse("set air 0 or 1");
+            if(!s.change(keep,"",[&](scene::Object& o){if(o.kind!=K::Checkpoint||(value=="1")==(o.asset==scene::Gate))return;
+                o.asset=value=="1"?scene::Gate:"";o.lift=value=="1"?int(gate::UpDefault)*10:0;o.tilt=0;}))return done("nothing to change");
+            remember();draft_=scenejob::compose(draft_,s.objects());const auto held=selected_;changed();selected_=held;return done(value=="1"?"it stands in the air":"it is on the ground");}
         // Forces and machines: how strong it is, and what a vehicle has besides its engine.
         if(k=="strength"||k=="jets"||k=="wheels"||k=="wings"||k=="hover"){
             if(!num)return refuse(k+" is a number");
@@ -981,7 +987,7 @@ std::set<std::string> Editor::shownNow() const {
     std::set<std::string> v;for(auto& o:draft_.objects)if(!o.fixed()&&!jobs::spawnBoss(o.spawn))v.insert(o.id);
     return v;}
 std::optional<Result> Editor::sceneEdit(const std::vector<std::string>& w,uint64_t now){
-    static const std::set<std::string> verbs{"put","pick","pickadd","sel","seladd","selnear","keep","moveto","turn","dup","row","del","size","count","group","ungroup","drag","link","write","face","set","batch"};
+    static const std::set<std::string> verbs{"put","pick","pickadd","sel","seladd","selnear","keep","moveto","airto","turn","dup","row","del","size","count","group","ungroup","drag","link","write","face","set","batch"};
     const std::string& v=w[0];if(!verbs.count(v))return std::nullopt;
     // Seen while he builds (`set shown 0|1`): the chosen groups of enemies, or with nothing chosen none any more. Not the job's.
     if(v=="set"&&w.size()==3&&w[1]=="shown"){if(w[2]!="0"&&w[2]!="1")return refuse("shown: 0 or 1");
@@ -1124,10 +1130,13 @@ std::optional<Result> Editor::sceneEdit(const std::vector<std::string>& w,uint64
         if(areas>jobs::AreasMax)return refuse("at most 64 areas");if(cps>jobs::CheckpointsMax)return refuse("at most 200 checkpoints");if(draft_.triggers.size()+enemies>jobs::TriggersMax||draft_.objects.size()+ids.size()>jobs::ObjectsMax)return refuse("this job is full");
         settle(ids);sit(ids,true);if(ids.size()>1)s.group(ids);s.select(ids);what="placed "+k->name;changedAny=true;}
     else if(v=="put"){
-        if(w.size()<5||(n.size()!=3&&n.size()!=4))return refuse("put WHAT X Y Z [COUNT]");
+        if(w.size()<5||(n.size()!=3&&n.size()!=4&&!(n.size()==6&&w[1]==scene::Gate)))return refuse("put WHAT X Y Z [COUNT]");
         scene::Object o;o.at=at(0);const std::string& k=w[1];
         if(k=="start"){o.kind=scene::Kind::Start;}
-        else if(k=="checkpoint"){o.kind=scene::Kind::Checkpoint;o.radius=10;o.name="CP "+std::to_string(draft_.checkpoints.size()+1);if(draft_.checkpoints.size()>=jobs::CheckpointsMax)return refuse("at most 200 checkpoints");}
+        else if(k=="checkpoint"||k==scene::Gate){o.kind=scene::Kind::Checkpoint;o.radius=10;
+            if(k==scene::Gate){o.asset=k;o.radius=float(gate::RadiusDefault);o.lift=int(gate::UpDefault)*10;   // put gate X Y Z [YAW [TILT UP]]
+                if(n.size()>=4)o.yaw=float(n[3]);if(n.size()==6){o.tilt=int(std::clamp(n[4],0.,double(gate::TiltMax)));o.lift=int(std::lround(std::clamp(n[5],0.,double(gate::UpMax))*10));}}
+            o.name="CP "+std::to_string(draft_.checkpoints.size()+1);if(draft_.checkpoints.size()>=jobs::CheckpointsMax)return refuse("at most 200 checkpoints");}
         else if(k=="capture"){o.kind=scene::Kind::Area;o.asset="capture";o.radius=20;if(draft_.areas.size()>=jobs::AreasMax)return refuse("at most 64 areas");}
         else if(skykinds::find(k)){if(jobs::weatherOf(draft_)>=skykinds::Most)return refuse("at most 6 pieces of weather");
             if(draft_.objects.size()>=jobs::ObjectsMax)return refuse("at most 1000 things");
@@ -1151,13 +1160,19 @@ std::optional<Result> Editor::sceneEdit(const std::vector<std::string>& w,uint64
             if(!spawnkinds::ready(*kind))return refuse(k+": not available: "+spawnkinds::refusal(*kind));
             if(draft_.objects.size()>=jobs::ObjectsMax||draft_.triggers.size()>=jobs::TriggersMax)return refuse("this job is full: at most 500 groups of enemies");
             o.kind=scene::Kind::Enemy;o.asset=k;o.radius=float(kind->spread);o.count=1;}
-        if(n.size()==4&&(scenerykinds::is(o.asset)||o.kind==scene::Kind::Force))o.yaw=float(n[3]);   // which way it stands, from the hand
+        if(o.asset==scene::Gate);
+        else if(n.size()==4&&(scenerykinds::is(o.asset)||o.kind==scene::Kind::Force))o.yaw=float(n[3]);   // which way it stands, from the hand
         else if(n.size()==4){if(n[3]<1||n[3]!=std::floor(n[3])||n[3]>8192)return refuse("how many: 1 or more");o.count=unsigned(n[3]);}
         const auto id=s.place(o);sit({id},true);selected_=s.selected();what="placed "+k+" ("+id+")";changedAny=true;}
     else{
         if(chosen.empty())return refuse("choose something first");
         if(v=="moveto"){if(n.size()!=3)return refuse("moveto X Y Z");const auto from=s.find(chosen.front())->at,to=at(0);
             changedAny=s.move(chosen,{to.x-from.x,to.y-from.y,to.z-from.z});settle(chosen);sit(chosen);what="moved "+said(chosen.size());}
+        else if(v=="airto"){if(n.size()!=4)return refuse("airto X Y Z UP");   // a gate carried through the air: what is chosen with it goes along, up and down too
+            const auto was=*s.find(chosen.front());const auto to=at(0);const int up=int(std::lround(std::clamp(n[3],0.,double(gate::UpMax))*10))-was.lift;
+            changedAny=s.move(chosen,{to.x-was.at.x,to.y-was.at.y,to.z-was.at.z});settle(chosen);sit(chosen);
+            if(up)changedAny|=s.change(chosen,"",[&](scene::Object& o){if(o.asset==scene::Gate)o.lift=std::clamp(o.lift+up,0,int(gate::UpMax)*10);});
+            what="moved "+said(chosen.size());}
         else if(v=="face"){if(n.size()!=1)return refuse("face DEGREES");changedAny=s.change(chosen,"",[&](scene::Object& o){o.yaw=float(n[0]);});what="faces "+w[1];}
         else if(v=="turn"){if(n.size()!=1)return refuse("turn DEGREES");changedAny=s.turn(chosen,float(n[0]));settle(chosen);sit(chosen);what="turned "+said(chosen.size());}
         else if(v=="dup"){if(n.size()!=3)return refuse("dup X Y Z");const auto from=s.find(chosen.front())->at,to=at(0);

@@ -541,6 +541,17 @@ bool flycamAllowed(Runtime& r){return r.inWorldNow()&&!(r.cache.local.flags&(ds:
         const bool hurt=blood&&flyBlood&&*blood<*flyBlood-0.01f;
         flyBlood=blood;return hurt;
     }
+    // A gate needs no ground to be pointed at: the one in the hand floats before him, one that is carried stays as far away as it was taken.
+    void Runtime::flyAir(const mod::scene::Scene& s,const mod::flycam::Aim& a,bool held){
+        const auto isGate=[](const mod::scene::Object* o){return o&&o->asset==mod::scene::Gate;};const auto hangs=[](const mod::scene::Object& o){return mod::jobs::Point{o.at.x,o.at.y+o.lift*.1,o.at.z};};
+        const auto* carried=held&&editor->dragging()&&!editor->selected().empty()?s.find(editor->selected().front()):s.find(flyAim.thing);
+        const bool own=!carried&&flyAim.thing.empty()&&!flyHand->open()&&flyHand->item()==mod::scene::Gate;if(!own&&!isGate(carried))return;
+        if(isGate(carried)&&!(held&&flyAirFar>0))flyAirFar=mod::gate::apart(hangs(*carried),flyAim.from);
+        if(own)flyAirFar=0;
+        const auto look=mod::flycam::forward(flycamView);const auto p=mod::gate::ahead(flyAim.from,{look[0],look[2],look[1]},own?mod::gate::Ahead:flyAirFar,own&&a.found?std::optional<double>(a.distance):std::nullopt,own?mod::gate::RadiusDefault:carried->radius,
+            [this](double x,double y,double z){const auto g=groundUnder(x,z,y);return g.found?double(g.z):y;});
+        flyAim.air={true,p.at,p.yaw,p.tilt,p.up};
+    }
     void Runtime::flyTick(uint64_t now){
         if(!editor||!editor->active()){flycamStop("the draft was closed");return;}
         if(now>=flyShelfAt+500){flyShelfAt=now;flyShelf(false);}
@@ -568,8 +579,12 @@ bool flycamAllowed(Runtime& r){return r.inWorldNow()&&!(r.cache.local.flags&(ds:
         if(flyAim.thing.empty()){double best=0;for(auto& o:s.objects())if(const auto* k=mod::scenerykinds::find(o.asset)){
             const double x=o.at.x-flyAim.from.x,y=o.at.y+o.lift*.1+k->h*.05-flyAim.from.y,z=o.at.z-flyAim.from.z,along=x*look[0]+z*look[1]+y*look[2],off=std::sqrt(std::max(0.,x*x+y*y+z*z-along*along));
             if(along>0&&off<=std::clamp(o.radius*.3,1.5,4.)&&(flyAim.thing.empty()||along<best)){best=along;flyAim.thing=o.id;}}}
+        // A gate is pointed at through its ring.
+        if(flyAim.thing.empty()){double best=0;for(auto& o:s.objects())if(o.asset==mod::scene::Gate){
+            const double x=o.at.x-flyAim.from.x,y=o.at.y+o.lift*.1-flyAim.from.y,z=o.at.z-flyAim.from.z,along=x*look[0]+z*look[1]+y*look[2],off=std::sqrt(std::max(0.,x*x+y*y+z*z-along*along));
+            if(along>0&&along<1500&&off<=std::max(double(o.radius)*.6,along*.02)&&(flyAim.thing.empty()||along<best)){best=along;flyAim.thing=o.id;}}}
         // A thing behind the hill is not pointed at.
-        if(a.found&&!flyAim.thing.empty()){const auto& o=*s.find(flyAim.thing);const auto& t=o.at;
+        if(a.found&&!flyAim.thing.empty()){const auto& o=*s.find(flyAim.thing);auto t=o.at;if(o.asset==mod::scene::Gate)t.y+=o.lift*.1;
             if(std::hypot(t.x-flyAim.from.x,t.y-flyAim.from.y,t.z-flyAim.from.z)>a.distance+15+(mod::scenerykinds::is(o.asset)?o.radius:0))flyAim.thing.clear();}
         if(mod::creator::whole(flyHand->item())||mod::creator::together(flyHand->item()))flyAim.thing.clear();   // a whole job or scene goes where the view points, whatever stands there
         const auto seen=flyView().seen;
@@ -609,6 +624,7 @@ bool flycamAllowed(Runtime& r){return r.inWorldNow()&&!(r.cache.local.flags&(ds:
             if(!flyHand->open()){flyHand->stop();flyClick=click;if(const auto t=flyHand->taken();!t.empty())flyDeed(t,now);return;}
         }
         flyClick=click;
+        flyAir(s,a,b.act);
         auto out=flyHand->step(b,flyAim,seen,now);
         if(const auto t=flyHand->taken();!t.empty()){flyDeed(t,now);return;}
         for(auto& l:out.lines){

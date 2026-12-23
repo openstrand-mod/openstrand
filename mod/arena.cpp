@@ -42,14 +42,23 @@ bool Painter::paint(const Facts& f,overlay::Scene& s){
         if(!in)label(l.at,2,o.name.empty()?std::string(k->title):o.name,metres(l.at,l.radius),Force,l.kind==forcekinds::Id::Pad?icons::Launch:icons::Vortex,0);}
     if(f.next&&!f.ready){const auto p=at(f.next->second);const double r=std::max(2u,f.nextRadius);
         bool isZone=false;for(auto& a:f.job->areas)isZone|=a.capture&&route::ground(a.at,f.next->second)<1;
-        if(!isZone&&away(p)-r<=FarMetres){ring("next",p,r,Next,away(p)<r?1.f:3.f,true);
+        const auto* ahead=jobs::checkpointAt(*f.job,f.next->second);const auto* then=f.then?jobs::checkpointAt(*f.job,f.then->first):nullptr;const bool air=ahead&&ahead->gate.on,airThen=then&&then->gate.on;
+        if(air){forceart::gate(s,ahead->at,r,ahead->gate,Next,4.f,&f.eye);label(p,0,f.next->first,metres(p,0),Next,icons::Hoop,2);
+            if(airThen)forceart::gate(s,then->at,std::max(2u,f.then->second),then->gate,(Next&0xffffff)|0x58000000,2.5f);
+            if(f.then){const auto q=at(f.then->first);const double n=std::sqrt((q[0]-p[0])*(q[0]-p[0])+(q[1]-p[1])*(q[1]-p[1])+(q[2]-p[2])*(q[2]-p[2]));   // the way on from it, through the air
+                if(n>2*r&&away(p)<=1500){const double from=r*1.3/n,to=std::min(.9,(r*1.3+std::clamp(n*.15,6.,40.))/n);auto part=[&](double k){return overlay::Vec3{p[0]+(q[0]-p[0])*k,p[1]+(q[1]-p[1])*k,p[2]+(q[2]-p[2])*k};};
+                    overlay::Line w;w.color=(Next&0xffffff)|0xc0000000;w.width=3.5f;w.arrow=true;w.points={part(from),part(to)};s.lines.push_back(std::move(w));}}}
+        else if(airThen)forceart::gate(s,then->at,std::max(2u,f.then->second),then->gate,(Next&0xffffff)|0x58000000,2.5f);
+        if(!isZone&&!air&&away(p)-r<=FarMetres){ring("next",p,r,Next,away(p)<r?1.f:3.f,true);
             // A light over it, to be seen from behind a hill.
             overlay::Line up;up.color=(Next&0xffffff)|0x90000000;up.width=3;up.points={{p[0],p[1],p[2]+r*.2},{p[0],p[1],p[2]+std::clamp(away(p)*.12,8.,45.)}};s.lines.push_back(std::move(up));}
-        if(!isZone&&f.then){const auto q=at(f.then->first);const double x=q[0]-p[0],y=q[1]-p[1],n=std::hypot(x,y),r2=std::max(2u,f.then->second);
+        if(!isZone&&!air&&!airThen&&f.then){const auto q=at(f.then->first);const double x=q[0]-p[0],y=q[1]-p[1],n=std::hypot(x,y),r2=std::max(2u,f.then->second);
             if(away(q)-r2<=FarMetres){ring("then",q,r2,(Next&0xffffff)|0x58000000,0,false);}
             if(n>r+r2+4&&away(p)-r<=200){const double l=std::clamp(n*.12,4.,14.),a=r+1.2,z=(q[2]-p[2])/n;overlay::Line w;w.color=(Next&0xffffff)|0xc0000000;w.width=3.5f;w.arrow=true;
                 w.points={{p[0]+x/n*a,p[1]+y/n*a,p[2]+.4+std::clamp(z*a,-2.,2.)},{p[0]+x/n*(a+l),p[1]+y/n*(a+l),p[2]+.4+std::clamp(z*(a+l),-5.,5.)}};s.lines.push_back(std::move(w));}}}
-    if(f.tour){size_t n=0;for(auto& c:f.job->checkpoints){const auto p=at(c.at);++n;if(away(p)>FarMetres)continue;ring("cp"+std::to_string(n),p,std::max(2u,c.radius),Next,3.f,false);label(p,4,c.name.empty()?"Checkpoint "+std::to_string(n):c.name,"",Next,icons::Pin,1);}
+    if(f.tour){size_t n=0;for(auto& c:f.job->checkpoints){const auto p=at(c.at);++n;if(away(p)>FarMetres*(c.gate.on?3:1))continue;
+            if(c.gate.on){forceart::gate(s,c.at,std::max(2u,c.radius),c.gate,Next,3.f);label(p,c.gate.up,c.name.empty()?"Gate "+std::to_string(n):c.name,"",Next,icons::Hoop,1);continue;}
+            ring("cp"+std::to_string(n),p,std::max(2u,c.radius),Next,3.f,false);label(p,4,c.name.empty()?"Checkpoint "+std::to_string(n):c.name,"",Next,icons::Pin,1);}
         if(f.job->finish){const auto p=at(f.job->finish->at);if(away(p)<=FarMetres){ring("finish",p,std::max(2u,f.job->finish->radius),0xff7ee08a,3.f,true);label(p,4,"Finish","",0xff7ee08a,icons::Flag,1);}}
         for(auto& o:f.job->objects){if(o.cargo.empty())continue;const auto p=at(o.spawn.at);if(away(p)<=FarMetres)label(p,1.5,"Cargo","",0xff66c9ff,icons::Crate,0);}}
     if(f.ready){const auto p=at(f.job->start.at);const double r=std::max(2u,f.job->start.radius);if(away(p)-r<=FarMetres)ring("start",p,r,Next,away(p)<r?1.f:3.f,true);}

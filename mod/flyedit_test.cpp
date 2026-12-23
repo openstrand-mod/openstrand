@@ -57,6 +57,26 @@ int main(){
      t.press(&Buttons::undo,t.aim(300,0));CHECK(o.size()==1&&o[0].yaw==was);}
     {Bench t;t.hand.hold("mule");t.press(&Buttons::act,t.aim(50,0));CHECK(t.e.apply("row 450 10 0 60",{},t.now).ok&&t.e.draft().objects.size()==60);
      t.press(&Buttons::undo,t.aim(300,0));CHECK(t.e.draft().objects.size()==1);t.hand.hold("truck");t.press(&Buttons::act,t.aim(0,50));CHECK(t.e.apply("row 200 10 50",{},t.now).ok&&jobs::vehiclesOf(t.e.draft())==vehiclekinds::Most);}
+    // A gate floats before him and needs no ground: press, fly on, press. Taken by its ring it is carried through the air, up and down too, as one step of undo.
+    {Bench t;const auto& c=t.e.draft().checkpoints;t.hand.hold("gate");CHECK(t.hand.item()==scene::Gate);auto air=[&](double x,double z,unsigned yaw,unsigned tilt,unsigned up,const std::string& thing=""){Aim a;a.at={x,10,z};a.thing=thing;a.air={true,{x,10,z},yaw,tilt,up};return a;};
+     CHECK(t.hand.hints(air(0,0,0,0,40),t.seen(),false).able);for(int i=1;i<=3;++i)t.press(&Buttons::act,air(0,100*i,0,i==2?20:0,unsigned(40*i)));
+     CHECK(c.size()==3&&t.refused==0&&t.e.valid()&&c[1].gate.on&&c[1].gate.tilt==20&&c[1].gate.up==80&&c[2].gate.up==120&&c[2].at.z==300&&c[2].radius==gate::RadiusDefault&&jobs::wild(t.e.draft()));
+     Buttons hold;hold.act=true;t.step(hold,air(0,200,0,20,80,"c2"));t.step(hold,air(.2,200,0,20,80,"c2"));CHECK(t.e.selected()==std::vector<std::string>{"c2"}&&c[1].at.x==0);
+     for(int i=1;i<=20;++i)t.step(hold,air(2*i,200,90,0,unsigned(80+2*i)),100);t.step({},air(40,200,90,0,120));
+     CHECK(c[1].at.x>=38&&c[1].gate.up>=116&&c[1].gate.up<=120&&c[1].gate.yaw==0&&t.refused==0);t.press(&Buttons::undo,air(0,900,0,0,40));CHECK(c[1].at.x==0&&c[1].gate.up==80);
+     // Its settings: on the ground and back, higher, steeper; an ordinary checkpoint has one of them.
+     t.e.apply("sel c2",{},t.now);auto has=[&](const std::string& l){for(auto& r:creator::settings(t.e))if(r.less==l||r.more==l)return true;return false;};
+     CHECK(has("set air 0")&&has("set lift 900")&&has("set tilt 25")&&has("set yaw 15"));CHECK(t.e.apply("set air 0",{},t.now+9000).ok&&!c[1].gate.on&&t.e.apply("sel c2",{},t.now).ok&&has("set air 1")&&!has("set tilt 5"));
+     // What is drawn: the ring of each stands at its height, the one in the hand before him.
+     creator::Painter p;creator::View v;v.editor=&t.e;v.hand=&t.hand;v.aim=air(0,500,0,0,60);const auto s=p.paint(v);double high=0;for(auto& l:s.lines)for(auto& q:l.points)high=std::max(high,q[2]);CHECK(high>=10+120+gate::RadiusDefault&&high<10+120+gate::RadiusDefault*1.3);
+     bool named=false;for(auto& l:s.labels)named|=l.text=="Checkpoint 3"&&l.at[2]==130;CHECK(named);}
+    // Where it floats: 45 m before him, nearer and standing on the ground where that is in the way; gone through the way he looks, up or down.
+    {auto level=[](double,double,double){return 10.;};const double k=std::sqrt(.5);auto p=gate::ahead({0,60,0},{0,0,1},gate::Ahead,std::nullopt,12,level);CHECK(p.at.z==45&&p.at.y==10&&p.up==50&&p.yaw==0&&p.tilt==0);
+     p=gate::ahead({0,60,0},{k,k,0},gate::Ahead,std::nullopt,12,level);CHECK(p.yaw==90&&p.tilt==45&&p.up==82&&std::fabs(p.at.x-31.8)<.1);p=gate::ahead({0,60,0},{0,-k,k},gate::Ahead,std::nullopt,12,level);CHECK(p.yaw==180&&p.tilt==45);
+     p=gate::ahead({0,15,0},{0,-.1,.995},gate::Ahead,20.,12,level);CHECK(p.up==12&&std::fabs(p.at.z-19.9)<.1&&p.tilt==0);}
+    // A sky race, whole: eight of them, a truck that flies, and it can be played.
+    {Bench t;for(auto& p:creator::parts("start:sky")){if(!p.what.empty())for(auto& l:creator::lines(p,creator::spot(p,{0,10,0},90),90))CHECK(t.e.apply(l,{},6).ok);for(auto& l:p.then)CHECK(t.e.apply(l,{},6).ok);}
+     const auto& d=t.e.draft();CHECK(t.e.valid()&&d.checkpoints.size()==8&&d.checkpoints[0].gate.yaw==90&&d.checkpoints[2].gate.yaw==180&&d.checkpoints[2].gate.up==70&&d.checkpoints[0].at.x>250&&d.modes.front()==jobs::Mode::Race&&jobs::vehiclesOf(d)==1&&d.objects[0].machine.jets==30&&d.objects[0].machine.wings&&d.objects[0].yaw==90);}
     // A card with several looks: right and left change the one in the hand, it is placed with its front to him, and then its own first setting is which one it is.
     {Bench t;t.hand.hold("look:camp_tent");const auto* i=t.hand.itemOf("look:camp_tent");CHECK(i&&i->looks.size()==22&&t.hand.look()==i->shown);const auto first=t.hand.held();
      t.press(&Buttons::next,t.aim(50,0));CHECK(t.hand.held()==i->looks[(i->shown+1)%22]&&t.hand.item()=="look:camp_tent");t.press(&Buttons::prev,t.aim(50,0));CHECK(t.hand.held()==first);

@@ -678,6 +678,14 @@ int main(){
      // A match made from the air: zones to hold, weather, the hour, the rules. Points come back out of the document as they went in.
      {jobeditor::Editor d;d.apply("new",at(0,0),1);auto go=[&](const std::string& l){return d.apply(l,at(0,0)).ok;};
       assert(go("put capture 50 10 0")&&d.valid()&&d.draft().areas[0].capture&&jobs::pointsOf(d.draft())->cases==100&&d.draft().modes.front()==jobs::Mode::Race);
+      // Gates: put with a way through them, raised and tilted within bounds, brought down and up again; kept as a thing of one's own they come back as they were.
+      {jobeditor::Editor w;auto say=[&](const std::string& s){return w.apply(s,at(0,0)).ok;};
+       assert(say("new")&&say("put gate 10 5 0")&&w.draft().checkpoints.size()==1&&w.draft().checkpoints[0].gate.on&&w.draft().checkpoints[0].gate.up==gate::UpDefault&&w.draft().checkpoints[0].radius==gate::RadiusDefault);
+       assert(say("put gate 90 5 0 45")&&w.draft().checkpoints[1].gate.yaw==45&&say("put gate 190 5 0 90 30 500")&&w.draft().checkpoints[2].gate.tilt==30&&w.draft().checkpoints[2].gate.up==500&&!say("put checkpoint 1 2 3 4 5 6"));
+       assert(say("set lift 999999")&&w.draft().checkpoints[2].gate.up==gate::UpMax&&say("set tilt -20")&&w.draft().checkpoints[2].gate.tilt==0&&say("set lift 5000")&&say("airto 200 5 10 520")&&w.draft().checkpoints[2].at.x==200&&w.draft().checkpoints[2].gate.up==520&&!say("airto 1 2 3"));
+       std::string why;jobeditor::Editor y;assert(y.load(w.document(),&why)&&y.things()==w.things());
+       assert(say("dup 300 5 10")&&w.draft().checkpoints.size()==4&&w.draft().checkpoints[3].gate.up==520&&say("set air 0")&&!w.draft().checkpoints[3].gate.on&&say("undo")&&w.draft().checkpoints[3].gate.on);
+       std::vector<scene::Object> one;for(auto& o:w.things())if(o.id=="c3")one.push_back(o);const auto k=kits::of("Gates",one,&why);if(k){const auto b=kits::decode(kits::encode(*k),&why);assert(b&&b->things.size()==1&&b->things[0].asset==scene::Gate&&b->things[0].lift==5200);}else assert(false);}
       // Forces, a machine, and what everyone can do.
       {jobeditor::Editor w;auto say=[&](const std::string& s){return w.apply(s,at(0,0)).ok;};
        assert(say("new")&&say("put launch_pad 10 5 0")&&w.draft().objects.size()==1&&w.draft().objects[0].force=="launch_pad"&&w.draft().objects[0].strength==120&&w.draft().objects[0].tilt==45&&w.draft().objects[0].spawn.spread==4);

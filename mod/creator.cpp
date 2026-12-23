@@ -131,6 +131,7 @@ std::vector<Kind>& table(){
         std::vector<Kind> k{
             {"start:delivery","Delivery","Crates here, a delivery point there, and MULEs on the way.","",Delivery,Ice,"Begin with"},
             {"start:race","Race","Four checkpoints and two trikes to reach them with.","Compete",Speed,Ice,"Begin with"},
+            {"start:sky","Sky race","A truck with jets and wings, and eight gates in the air.","Wild",Hoop,Ice,"Begin with"},
             {"start:teams","Team battle","Two teams, three zones. Hold more of them than the others.","Compete",People,Ice,"Begin with"},
             {"start:capture","Capture match","A zone to hold in a storm, with cover around it.","Compete",Capture,Ice,"Begin with"},
             {"start:ambush","Ambush","A quiet road, until someone walks into the wrong place.","",Warn,Ice,"Begin with"},
@@ -140,6 +141,7 @@ std::vector<Kind>& table(){
             {"start:boss","Boss fight","A titan, a shelter to hide in, and points for beating it.","Boss",Titan,Ice,"Begin with"},
             {"start:surprise","Surprise me","No idea yet? A new job every time, to play as it is or to change.","New",Star,Ice,"Begin with"},
             {"checkpoint","Checkpoint","A place to reach, in the order you place them.","",Pin,Ice,"The job"},{"finish","Delivery point","Where the cargo goes.","",Delivery,Ice,"The job"},
+            {"gate","Sky gate","A ring in the air that everyone has to go through. It floats before you: fly the way and leave them behind you.","Wild",Hoop,Ice,"The job"},
             {"area","Area","Link enemies with it: they come when someone walks in.","",Layers,Ice,"The job"},{"message","Message","Words shown to whoever walks in here.","",Message,Ice,"The job"},{"start","Start","Where the job begins.","",Flag,Ice,"The job"},
             {"capture","Capture zone","A point a second for whoever holds it alone.","",Capture,Amber,"Compete"},
             {"scene:camp","MULE camp","Tents, crates and sandbags, and six MULEs who live there.","",Tent,Mint,"Scenes"},
@@ -361,13 +363,18 @@ jobs::Point spot(const Part& p,const jobs::Point& at,double heading){
 int facing(const Part& p,double heading){const int d=int(std::lround(heading))+std::max(0,p.turn);return (d%360+360)%360;}
 std::vector<std::string> lines(const Part& p,const jobs::Point& on,double heading){
     char b[200];std::snprintf(b,sizeof b,"put %s %.2f %.2f %.2f",p.what.c_str(),on.x,on.y,on.z);std::vector<std::string> v{b};
-    if(p.turn>=0){if(scenerykinds::is(p.what)||p.what.rfind("look:",0)==0)v[0]+=" "+std::to_string(facing(p,heading));else v.push_back("face "+std::to_string(facing(p,heading)));}
+    if(p.what==scene::Gate)v[0]+=" "+std::to_string(facing(p,heading));
+    else if(p.turn>=0){if(scenerykinds::is(p.what)||p.what.rfind("look:",0)==0)v[0]+=" "+std::to_string(facing(p,heading));else v.push_back("face "+std::to_string(facing(p,heading)));}
     if(p.lift)v.push_back("set lift "+std::to_string(p.lift));
     return v;}
 namespace {
 std::vector<Part> bare(const std::string& id){
     if(id=="start:delivery")return {{"start",0,0,{}},{"resins_small",6,-3,{}},{"resins",6,0,{}},{"metals",6,3,{}},{"truck",2,12,{}},{"mule",60,-12,{"set count 2"}},{"mule",70,14,{}},{"finish",120,0,{"set size 15"}},{"",0,0,{"sel none"}}};
     if(id=="start:race")return {{"start",0,0,{}},{"trike",5,-4,{}},{"trike",5,4,{}},{"checkpoint",60,20,{}},{"checkpoint",120,-20,{}},{"checkpoint",180,25,{}},{"checkpoint",240,0,{"set size 15"}},{"",0,0,{"sel none","set mode race"}}};
+    if(id=="start:sky"){   // up, once round to the right, and home
+        std::vector<Part> l{{"start",0,0,{}},{"truck",14,0,{"set jets 30","set wings 1"},0}};auto gate=[&](double ahead,double aside,int turn,int up){l.push_back({scene::Gate,ahead,aside,{"set size 16"},turn,up*10});};
+        gate(260,0,0,24);gate(497,102,45,45);gate(600,350,90,70);gate(497,597,135,95);gate(125,700,180,95);gate(-247,597,225,70);gate(-350,350,270,45);gate(-247,102,315,30);
+        l.push_back({"finish",-40,-30,{"set size 25"}});l.push_back({"",0,0,{"sel none","set mode race"}});return l;}
     if(id=="start:capture")return {{"start",-60,0,{}},{"capture",0,0,{"set size 25"}},{"shelter",0,-45,{}},{"watchtower",0,45,{}},{"storm",0,0,{"set size 150"}},{"",0,0,{"sel none","set mode race","set points 100","set minutes 10"}}};
     if(id=="start:teams")return {{"start",-90,0,{}},{"capture",0,0,{"set size 20"}},{"capture",30,-85,{"set size 15"}},{"capture",30,85,{"set size 15"}},{"shelter",-10,-30,{}},{"shelter",-10,30,{}},{"truck",-80,-14,{}},{"truck",-80,14,{}},{"",0,0,{"sel none","set mode race","set teams 2","set points 250","set minutes 10"}}};
     if(id=="start:waves")return {{"start",0,0,{}},{"watchtower",8,-14,{}},{"shelter",4,14,{}},{"generator",-12,0,{}},{"mule",90,0,{"set count 2","set opt.wave.count 4","set opt.wave.every 45"}},{"patrol",45,4,{}},{"patrol",9,3,{"set route once"}},{"mule",-20,-90,{"set count 2","set opt.wave.count 3","set opt.wave.every 60"}},{"patrol",-12,-45,{}},{"patrol",-3,-9,{"set route once"}},{"",0,0,{"sel none","set points 100","set minutes 10"}}};
@@ -475,7 +482,11 @@ std::vector<Setting> settings(const jobeditor::Editor& e){
     switch(o->kind){
     case K::Start:size("Size",2,50,"How near everyone has to stand to begin.");break;
     case K::Finish:size("Size",2,50,"How near the cargo has to come.");break;
-    case K::Checkpoint:size("Size",2,50,"How near counts as reached.");song(o->id,"It begins for each player who reaches this checkpoint.");break;
+    case K::Checkpoint:{const bool air=o->asset==scene::Gate;size("Size",2,50,air?"From its middle to its rim.":"How near counts as reached.");
+        r.toggle("In the air","air",air,"A ring to fly or leap through, instead of a place on the ground.",air);
+        if(air){auto metres=[](int dm){return std::to_string(dm/10)+" m";};const int up=o->lift;r.number("Height","lift",up,0,int(gate::UpMax)*10,"","How high its middle is over the ground.",up>=2000?200:up>=500?100:up>=100?50:10);r.v.back().look.value=metres(up);
+            facing("Which way it is gone through. Either side counts.");r.number("Tilt","tilt",o->tilt,0,int(gate::TiltMax),"\xc2\xb0","How steeply the way through leads up. 90\xc2\xb0 lies flat: jump through it.",5,o->tilt!=0);}
+        song(o->id,"It begins for each player who reaches this checkpoint.");break;}
     case K::Area:{const bool tune=scenejob::songAt(j,o->id)>0;const char* begins="It begins for each player who walks in.";if(tune)song(o->id,begins);   // what it is there for comes first
         size("Size",2,500,"From its middle to its edge.");r.toggle("Capture zone","capture",o->asset=="capture","Whoever holds it alone scores a point a second.");if(!tune)song(o->id,begins);break;}
     case K::Weather:size("Size",int(skykinds::RadiusMin),int(skykinds::RadiusMax),"How far it reaches.");break;
@@ -584,8 +595,9 @@ overlay::Scene Painter::paint(const View& v){
         const uint32_t edge=on?Chosen:by>=0?Hues[size_t(by)%std::size(Hues)]:c;const float w=on||aimed?4.f:2.5f;
         // A piece of scenery shows itself: of it there is only its sign, until it is chosen, pointed at or in someone's hand.
         const bool one=on&&crowd&&!aimed&&o.id!=chosen.front();   // of many chosen: one ring around all of them says it
-        const bool quiet=one||(!on&&!aimed&&by<0&&scenerykinds::is(o.asset));
-        if(quiet);else if(o.corners.empty()){
+        const bool quiet=one||(!on&&!aimed&&by<0&&scenerykinds::is(o.asset)),air=o.asset==scene::Gate;
+        if(air&&!one)forceart::gate(s,o.at,std::max(2.,double(o.radius)),{true,unsigned((std::lround(o.yaw)%360+360)%360),unsigned(std::max(0,o.tilt)),unsigned(std::max(0,o.lift/10))},edge,w,on?&v.eye:nullptr);
+        if(quiet||air);else if(o.corners.empty()){
             const bool zone=o.kind==K::Area||o.kind==K::Weather||o.kind==K::Force;const double r=o.kind==K::Patrol?1.2:o.kind==K::Cargo?1.2:std::max(o.kind==K::Enemy?3.0:1.5,double(o.radius));
             ring(o.id,p,r,edge,w,zone?(o.asset=="capture"?6.f:o.kind==K::Weather?0.f:o.kind==K::Force?1.6f:3.f):o.kind==K::Checkpoint||o.kind==K::Start||o.kind==K::Finish?2.5f:0.f,on||aimed);}
         else{overlay::Line l;l.color=edge;l.width=w;l.closed=true;for(auto& q:o.corners)l.points.push_back({o.at.x+q[0],o.at.z+q[1],o.at.y+0.1});s.lines.push_back(l);}
@@ -595,7 +607,7 @@ overlay::Scene Painter::paint(const View& v){
         if(o.kind==K::Enemy&&o.count>1&&o.count<=MembersDrawn&&o.radius>0){const auto f=o.options.find("formation");
             size_t n=0;for(auto& q:formation::offsets(o.count,double(o.radius),f==o.options.end()?std::string():f->second,double(o.yaw)))ring(o.id+"/"+std::to_string(n++),{p[0]+q[0],p[1]+q[1],p[2]},.7,(edge&0xffffff)|0xC0000000,2.f,0.f,false);}
         const double tall=o.kind==K::Area||o.kind==K::Weather||o.kind==K::Force?1.5:o.kind==K::Patrol||o.kind==K::Cargo?1.4:o.kind==K::Enemy?3:o.kind==K::Structure||o.kind==K::Vehicle?3.5:4.5;
-        const auto* piece=scenerykinds::find(o.asset);const double sign=piece?std::max(1.,o.lift*.1+piece->h*.05):tall;   // in the middle of it: where it is picked up
+        const auto* piece=scenerykinds::find(o.asset);const double sign=piece?std::max(1.,o.lift*.1+piece->h*.05):air?o.lift*.1:tall;   // in the middle of it: where it is picked up
         if(o.kind==K::Checkpoint)++cp;
         overlay::Label l;l.at={p[0],p[1],p[2]+sign};l.color=edge;l.icon=icon;l.weight=quiet||(o.kind==K::Patrol&&!on&&!aimed)?0:on||aimed?2:1;
         l.text=!message.empty()?"\""+message+"\"":o.kind==K::Patrol?o.id.substr(o.id.find('.')+1):!o.name.empty()?o.name:k?k->name:o.asset;
@@ -603,6 +615,7 @@ overlay::Scene Painter::paint(const View& v){
         if(song&&o.kind==K::Area&&o.asset.empty()&&message.empty()&&o.name.empty())l.text=songName(song);
         if(o.count>1)l.text+=" x"+std::to_string(o.count);
         const double away=std::hypot(p[0]-v.eye[0],p[1]-v.eye[1],p[2]-v.eye[2]);if(l.weight==2||away>150)l.sub=trim(away)+" m";
+        if(air&&l.weight==2)l.sub+=(l.sub.empty()?"":"  ")+std::string("\xe2\x86\x91 ")+std::to_string(o.lift/10)+" m";
         if(song&&l.text!=songName(song))l.sub+=(l.sub.empty()?"":"  ")+std::string("\xe2\x99\xaa ")+songName(song);
         if(quiet){l.text=one?std::string():o.name;l.sub.clear();}
         if(by>=0){l.sub+=(l.sub.empty()?"":"  ")+v.builders[size_t(by)].name;l.weight=2;}
@@ -610,7 +623,7 @@ overlay::Scene Painter::paint(const View& v){
         if(o.kind==K::Start||o.kind==K::Checkpoint)way.points.push_back({p[0],p[1],p[2]+0.6});
         if(o.kind==K::Finish)way.points.push_back({p[0],p[1],p[2]+0.6});}
     // From the start through the checkpoints to the end.
-    if(way.points.size()>1){std::vector<overlay::Vec3> ordered;auto put=[&](K kind){for(auto& o:things)if(o.kind==kind){auto p=at(o.at);p[2]+=0.6;ordered.push_back(p);}};put(K::Start);put(K::Checkpoint);put(K::Finish);way.points=ordered;s.lines.push_back(way);}
+    if(way.points.size()>1){std::vector<overlay::Vec3> ordered;auto put=[&](K kind){for(auto& o:things)if(o.kind==kind){auto p=at(o.at);p[2]+=o.asset==scene::Gate?o.lift*.1:0.6;ordered.push_back(p);}};put(K::Start);put(K::Checkpoint);put(K::Finish);way.points=ordered;s.lines.push_back(way);}
     for(auto& l:d.paths){overlay::Line r;r.color=Coral;r.width=2.5;r.flows=true;r.closed=l.mode==jobs::PathMode::Loop;for(auto& p:l.decoded){auto q=at(p);q[2]+=0.3;r.points.push_back(q);}s.lines.push_back(r);}
     // What sets off what.
     for(auto& l:scenejob::links(d)){const scene::Object *a=nullptr,*b=nullptr;for(auto& o:things){if(o.id==l.first)a=&o;if(o.id==l.second)b=&o;}
@@ -628,8 +641,9 @@ overlay::Scene Painter::paint(const View& v){
         for(auto& x:e.kits())if("kit:"+x.id==hand.item())for(auto& o:x.things){const auto* k=find(!o.asset.empty()?o.asset:o.kind==K::Checkpoint?"checkpoint":"area");const auto p=at(v.aim.at);
             overlay::Ring g;g.at={p[0]+o.at.x,p[1]+o.at.z,p[2]+o.at.y};g.radius=std::max(1.5f,o.radius);g.color=((k?k->tint:White)&0xffffff)|0x90000000;g.width=2;s.rings.push_back(g);
             overlay::Label l;l.at=g.at;l.at[2]+=1;l.icon=k?k->icon:uint16_t(Blank);l.color=k?k->tint:White;l.text=k?k->name:o.asset;l.weight=0;s.labels.push_back(l);}
-    const auto* held=find(hand.item());
-    if(held&&v.aim.found&&v.aim.thing.empty()&&!e.dragging()&&!hand.open()&&v.waiting.empty()&&v.asks.empty()){
+    const auto* held=find(hand.item());const bool ready=v.aim.thing.empty()&&!e.dragging()&&!hand.open()&&v.waiting.empty()&&v.asks.empty();
+    if(held&&ready&&v.aim.air.on)forceart::gate(s,v.aim.air.at,gate::RadiusDefault,{true,v.aim.air.yaw,v.aim.air.tilt,v.aim.air.up},(held->tint&0xffffff)|0xa0000000,2.5f,&v.eye);
+    else if(held&&v.aim.found&&v.aim.thing.empty()&&!e.dragging()&&!hand.open()&&v.waiting.empty()&&v.asks.empty()){
         const auto p=at(v.aim.at);
         if(whole(held->id)||together(held->id)){for(auto& part:parts(held->id)){const auto* k=find(part.what);if(!k||scenerykinds::is(part.what))continue;   // scenery is seen itself
             const auto on=spot(part,v.aim.at,v.heading);overlay::Label l;l.at={on.x,on.z,p[2]+1};l.icon=k->icon;l.color=k->tint;l.text=k->name;l.weight=0;s.labels.push_back(l);overlay::Ring g;g.at=l.at;g.at[2]-=1;g.radius=2.5;g.color=(k->tint&0xffffff)|0x90000000;s.rings.push_back(g);}}

@@ -92,6 +92,10 @@ void Hand::point(size_t shelf,size_t card){
     if(!open_)return;
     if(shelf<shelves_.size()&&(shelf!=shelf_||!search_.empty())){search_.clear();shelf_=shelf;card_=0;}
     if(card<cards().size())card_=card;}
+namespace {
+Point hangs(const Air& a){return {a.at.x,a.at.y+a.up,a.at.z};}
+double apart(const Point& a,const Point& b){return std::sqrt((a.x-b.x)*(a.x-b.x)+(a.y-b.y)*(a.y-b.y)+(a.z-b.z)*(a.z-b.z));}
+}
 // ---- The buttons ----
 Out Hand::step(const Buttons& given,const Aim& aim,const Seen& seen,uint64_t now){
     Buttons b=given;
@@ -131,20 +135,21 @@ Out Hand::step(const Buttons& given,const Aim& aim,const Seen& seen,uint64_t now
     // ---- The one button: place, or pick up and drag ----
     if(b.act&&!w.act){
         if(b.add){if(!aim.thing.empty())out.lines.push_back("seladd "+aim.thing);else if(seen.row&&aim.found)out.lines.push_back("row "+place(aim.at));else out.say=seen.chosen>1?"Point at a thing to choose it as well.":"Choose a thing first: Ctrl and click makes a row from it to there.";}
-        else if(!aim.thing.empty()){out.lines.push_back("sel "+aim.thing);holding_=true;grabbed_=last_=aim.at;}
+        else if(!aim.thing.empty()){out.lines.push_back("sel "+aim.thing);holding_=true;floats_=aim.air.on;grabbed_=last_=floats_?hangs(aim.air):aim.at;}
+        else if(aim.air.on&&!item().empty())out.lines.push_back("put "+held()+" "+place(aim.air.at)+" "+std::to_string(aim.air.yaw)+" "+std::to_string(aim.air.tilt)+" "+std::to_string(aim.air.up));   // before him, in the air
         else if(!aim.found)out.say="Point at the ground to place it.";
         else if(!item().empty()){const auto* i=itemOf(item());out.lines.push_back("put "+held()+" "+place(aim.at)+(i&&!i->looks.empty()?" "+std::to_string(facing(aim)):std::string()));
             if(item().rfind("start:",0)==0){if(!before_.empty())bar_[slot_]=before_;}   // a whole job: placed once, and not dragged
-            else if(item().rfind("scene:",0)!=0){holding_=true;grabbed_=last_=aim.at;}}   // held on: it follows the aim
-    }else if(b.act&&holding_&&aim.found){
-        const double from=route::ground(aim.at,dragging_?last_:grabbed_);
+            else if(item().rfind("scene:",0)!=0){holding_=true;floats_=false;grabbed_=last_=aim.at;}}   // held on: it follows the aim
+    }else if(b.act&&holding_&&(floats_?aim.air.on:aim.found)){
+        const Point to=floats_?hangs(aim.air):aim.at;const double from=floats_?apart(to,dragging_?last_:grabbed_):route::ground(to,dragging_?last_:grabbed_);
         // A press is not a drag: the hand has to move first, or a click would shift the thing under it.
 #ifndef MUTANT_FLYEDIT_CLICK_DRAGS
         if(!dragging_&&from>=DragMetres){dragging_=true;out.lines.push_back("drag begin");dragAt_=0;}
 #else
         if(!dragging_){dragging_=true;out.lines.push_back("drag begin");dragAt_=0;}
 #endif
-        if(dragging_&&now>=dragAt_+DragEveryMs&&(!dragAt_||from>0.05)){out.lines.push_back("moveto "+place(aim.at));last_=aim.at;dragAt_=now;}
+        if(dragging_&&now>=dragAt_+DragEveryMs&&(!dragAt_||from>0.05)){out.lines.push_back(floats_?"airto "+place(aim.air.at)+" "+std::to_string(aim.air.up):"moveto "+place(aim.at));last_=to;dragAt_=now;}
     }else if(!b.act&&holding_){
 #ifndef MUTANT_FLYEDIT_DRAG_OPEN
         if(dragging_)out.lines.push_back("drag end");
@@ -196,7 +201,7 @@ Hand::Hints Hand::hints(const Aim& aim,const Seen& seen,bool pad) const {
     const auto* i=itemOf(item());
     if(dragging_){h.action="Let go to leave it here";h.able=true;return h;}
     if(!aim.thing.empty()){h.action="Pick up";h.able=true;}
-    else if(!aim.found)h.action="No ground here";
+    else if(!aim.found&&!aim.air.on)h.action="No ground here";
     else if(i){h.action="Place "+i->name+(i->looks.size()>1?", "+std::to_string(look()+1)+" of "+std::to_string(i->looks.size()):std::string());h.able=true;}
     if(seen.chosen){
         key("D-pad","Arrows","settings");key("LB RB","Z X","turn");

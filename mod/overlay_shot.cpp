@@ -57,6 +57,9 @@ int main(int n,char** a){
     if(what=="forces"||what=="pad"||what=="machine"||what=="powers"){s.begin("start:race",0,-30);s.go("sel none");
         for(auto l:{"put launch_pad -10 100 -26","set yaw 40","set strength 60","put well 22 100 14","put slipstream -34 100 6","set yaw 60","put updraft 2 100 22","put truck 6 100 -30","set yaw 20","set jets 26","set wings 1","set wheels 30","sel none"})s.go(l);
         if(what=="pad")s.go("sel o1");if(what=="machine")s.go("sel o5");if(what=="powers"){s.go("set leap 80");s.go("set glide 1");}}
+    if(what=="gates"||what=="gatechosen"){s.go("put start 0 100 -30");   // a sky race under way: some stand, one is in the hand before him, or one is chosen
+        for(auto l:{"put gate 4 100 10 10 0 14","set size 9","put gate 26 100 60 35 0 26","set size 12","put gate 70 100 120 50 15 44","set size 14","put gate -40 100 90 330 0 60","set size 12","sel none"})s.go(l);
+        if(what=="gatechosen")s.go("sel c1");else{s.hand.hold("gate");s.v.aim.found=false;s.v.aim.air={true,{-16,100,2},350,0,20};}}
     if(what=="piece"){s.begin("start:delivery",0,-30);s.go("sel none");s.go("put look:camp_tent 10 100 20");s.go("set lift 15");}
     if(what=="inhand"){s.begin("start:delivery",0,-30);s.go("sel none");s.hand.hold("look:ruined_building");}
     if(what=="begin"){s.hand.hold("start:delivery");s.hand.open(true);}
@@ -80,6 +83,10 @@ int main(int n,char** a){
         card.run=cards::run(r);card.play=true;if(what=="runthree")card.go=11.95+2.72;if(what=="rungo")card.go=11.95-.25;
         overlay::Racer g;g.color=cards::bestColor();g.name="Host Sam";g.sub="3:21.3";const double t=(what=="rundone"||what=="runfailed"||what=="runbefore")?1e9:11.95;for(int i=-30;i<=12;++i){const double u=i*.1,x=8+u*5.2,y=-12+u*2.4;g.path.push_back({t+u,{x,y,100+1.2*std::sin(x/11)+.9*std::cos(y/9)}});}card.racers.push_back(g);
         overlay::Ring n;n.at={14,-22,100};n.radius=8;n.color=0xffffe08b;n.wall=3;n.strong=true;card.rings.push_back(n);}
+    else if(what=="gaterace"){card.play=true;   // and played: the next gate, and the way on to the one after
+        static jobs::Job j;j.start.at={0,100,-40};auto gate=[&](double x,double z,unsigned yaw,unsigned up,unsigned r,const char* n){jobs::Checkpoint c;c.id="c"+std::to_string(j.checkpoints.size()+1);c.at={x,100,z};c.radius=r;c.name=n;c.gate={true,yaw,0,up};j.checkpoints.push_back(c);};
+        gate(6,14,12,15,9,"Gate 3");gate(44,70,45,34,12,"Gate 4");arena::Facts f;f.job=&j;f.next=std::make_pair(std::string("Gate 3"),jobs::middle(j.checkpoints[0]));f.nextRadius=9;f.then=std::make_pair(jobs::middle(j.checkpoints[1]),12u);f.eye=s.cam.at;arena::Painter p;p.paint(f,card);
+        card.gauge.on=true;card.gauge.kmh=286;card.gauge.metres=18;card.gauge.heat=.6f;card.gauge.wings=true;}
     else if(what=="gauge"||what=="leap"){card.play=true;   // a machine in the air, its jets burning; a leap he gathers himself for
         if(what=="gauge"){card.gauge.on=true;card.gauge.kmh=412;card.gauge.metres=86;card.gauge.heat=.9f;card.gauge.wings=true;card.keys={{"Booster","Jets"},{"Stick back","Take off, once the wings are out"}};
             for(double x:{-1.3,1.3})for(int i=0;i<3;++i){overlay::Flame f;f.at={s.cam.at[0]+double(s.cam.rotation[3])*9+double(s.cam.rotation[0])*x,s.cam.at[1]+double(s.cam.rotation[4])*9+double(s.cam.rotation[1])*x,s.cam.at[2]-1.2+i*.36};f.back={-double(s.cam.rotation[3])*.8+double(s.cam.rotation[0])*.6,-double(s.cam.rotation[4])*.8+double(s.cam.rotation[1])*.6,0};f.wide=.19f;f.length=4.5f;s.cam.flames.push_back(f);}}
