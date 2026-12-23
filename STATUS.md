@@ -43,11 +43,11 @@ Live checks used two or three copies of the game on one PC; the main paths also 
 
 | Group | Supported | Experimental | In development | Planned | All |
 |---|---:|---:|---:|---:|---:|
-| [New — please test](#new--please-test) | 0 | 46 | 46 | 0 | 92 |
+| [New — please test](#new--please-test) | 0 | 46 | 47 | 0 | 93 |
 | [Working](#working) | 42 | 8 | 0 | 0 | 50 |
 | [In development — not ready for testing](#in-development--not-ready-for-testing) | 0 | 35 | 30 | 18 | 83 |
 | [Legacy (kept, not developed)](#legacy-kept-not-developed) | 1 | 0 | 0 | 0 | 1 |
-| All | 43 | 89 | 76 | 18 | 226 |
+| All | 43 | 89 | 77 | 18 | 227 |
 
 Open work for contributors and testers: [docs/TASKS.md](docs/TASKS.md).
 Grids: [Strandbox entities](docs/status/entities.md), [story](docs/status/story.md).
@@ -69,6 +69,7 @@ Story co-op features built and not yet verified, or verified once and wanting mo
 | <a id="job-finder"></a>Something to play: one key lists the server's jobs and matches, asks everyone, and takes you to the start (`job_finder`, `play_key`; rule `open_play`) | <a id="post-story-mode"></a><a id="post-story-jobs"></a><a id="orders-races-and-jobs"></a>Post-story | Experimental | 2026-12-22 | [record](docs/VERIFICATION.md#main-server) |
 | <a id="status-screen"></a>Mod status screen, F5: what runs and what does not work (`status_screen`) | <a id="both-parts"></a><a id="both-together"></a>Both | Experimental | 2026-12-05 | [reference](docs/reference/features/status-screen.md) |
 | <a id="group-cargo"></a>Cargo through the case ledger: set down, picked up, handed over, story cargo (`case_ledger`; rule `cargo`) | <a id="both-world"></a>Both | Experimental | 2026-12-03 | [record](docs/VERIFICATION.md#cargo-set-down-for-the-others) |
+| <a id="normal-game"></a>The normal game with only the comfort switches: own saves, the game's own online service, nothing of co-op | <a id="foundation"></a><a id="foundation-session"></a>Foundation | In development | — | [record](docs/VERIFICATION.md#comfort) |
 | <a id="shared-story-cases"></a>Story cargo through the case ledger (`share_story_cases`, `story_finish`) | <a id="story-orders"></a>Story (shared) | Experimental | Partly, 2026-12-01 | [record](docs/VERIFICATION.md#shared-story-cases) |
 | <a id="best-run"></a>Racing the best run: it runs beside you as a light, with the difference at each checkpoint, on a card with clock, place and next checkpoint; a flight along the job before the first time (`jobs`, `overlay`, `job_tour`) | Post-story | Experimental | 2026-12-23 | [record](docs/VERIFICATION.md#main-server) |
 | <a id="points-matches"></a>Points matches: capture zones, checkpoints and enemies, alone or in two to four teams, with a scoreboard and a ladder (`jobs`) | Post-story | Experimental | 2026-12-22 | [record](docs/VERIFICATION.md#main-server) |
@@ -97,7 +98,7 @@ Story co-op features built and not yet verified, or verified once and wanting mo
 | <a id="group-rescue"></a>Giving blood to a downed player, N (`group_rescue`) | Both | In development | — | [record](docs/VERIFICATION.md#blood-for-a-downed-or-caught-player) |
 | <a id="lockers"></a>Shared lockers (rule `lockers`) | Both | In development | Partly, 2026-11-22 | [record](docs/VERIFICATION.md#shared-lockers-through-the-server) |
 | <a id="parked-vehicles"></a>Vehicles left for the others (`parked_vehicles`) | Both | In development | — | [record](docs/VERIFICATION.md#vehicles-left-for-the-others) |
-| <a id="other-homes"></a>Players joining from other homes, behind ordinary routers | <a id="foundation"></a><a id="foundation-hosting"></a>Foundation | Experimental | Partly, 2026-11-18 | [record](docs/VERIFICATION.md#alpha-for-outside-testers) |
+| <a id="other-homes"></a>Players joining from other homes, behind ordinary routers | <a id="foundation-hosting"></a>Foundation | Experimental | Partly, 2026-11-18 | [record](docs/VERIFICATION.md#alpha-for-outside-testers) |
 | <a id="story-host-continuation"></a>Continue from the story host's finished save (`story_finish`) | Story (shared) | In development | Partly, 2026-12-01 | [reference](docs/reference/features/group-orders.md#finishing-through-the-story-host) |
 | <a id="achievements"></a>Steam achievements and stats stay yours, held back only after test tools (`achievement_guard`) | Both | In development | — | [reference](docs/reference/features/achievements.md) |
 | <a id="cutscene-state"></a>Who is in which cutscene, named from the story tables (`cutscene_state`) | Story (shared, side-by-side) | In development | — | [reference](docs/reference/features/cutscene-state.md#live-checks) |

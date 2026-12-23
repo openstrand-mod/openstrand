@@ -26,11 +26,11 @@ Grids of the same work by piece: [Strandbox entities](status/entities.md), [stor
 
 | Group | Live tests wanted | Build | Research | Design | Polish | All |
 |---|---:|---:|---:|---:|---:|---:|
-| [New — please test](#new--please-test) | 92 | 0 | 0 | 0 | 0 | 92 |
+| [New — please test](#new--please-test) | 93 | 0 | 0 | 0 | 0 | 93 |
 | [Working](#working) | 11 | 0 | 0 | 0 | 1 | 12 |
 | [In development — not ready for testing](#in-development--not-ready-for-testing) | 55 | 3 | 12 | 6 | 1 | 77 |
 | [Legacy (kept, not developed)](#legacy-kept-not-developed) | 0 | 0 | 0 | 0 | 0 | 0 |
-| All | 158 | 3 | 12 | 6 | 2 | 181 |
+| All | 159 | 3 | 12 | 6 | 2 | 182 |
 
 ## New — please test
 
@@ -49,6 +49,9 @@ Grids of the same work by piece: [Strandbox entities](status/entities.md), [stor
 - **Cargo through the case ledger: set down, picked up, handed over, story cargo (`case_ledger`; rule `cargo`)** (id `group-cargo`): Experimental; needs two PCs. [status](../STATUS.md#group-cargo) · [record](VERIFICATION.md#cargo-set-down-for-the-others)
   - Task: Repeat with three or more players, and with a porter who leaves while cases are in their hands (rule `case_absent_seconds`).
   - Test: Setup: two players on one group server, the launcher's group play with its defaults (the ledger is on; nothing to set). Do: player A sets a crate down and walks away; player B walks to it and picks it up; then both go for the same crate at the same moment. Expect: B has the crate once and A's copy is gone; in the race one porter gets it, the other's copy is removed with a notice, and standing beside a crate keeps it from nobody. With `"case_ledger":false` in the game's config no cargo is shared.
+- **The normal game with only the comfort switches: own saves, the game's own online service, nothing of co-op** (id `normal-game`): In development; needs the game. [status](../STATUS.md#normal-game) · [record](VERIFICATION.md#comfort)
+  - Task: Try comfort.dll in a test copy with the network closed (dskit probe comfort), then one start of the normal game online.
+  - Test: Setup: launcher, **The normal game**, turn on **Pages after a delivery go by themselves**. Do: start it and hand in an order. Expect: your own save, signed in to the game's online service, the pages go by without a key; F5, F6 and F11 do nothing.
 - **Story cargo through the case ledger (`share_story_cases`, `story_finish`)** (id `shared-story-cases`) (shared): Experimental; needs two PCs. [status](../STATUS.md#shared-story-cases) · [record](VERIFICATION.md#shared-story-cases)
   - Task: Play split orders after No. 5 and orders with several destinations over a real network, with a late joiner, a holder who disconnects and an older save loaded. Orders 1 and 5 passed with two and three games (2026-12-01), before the ledger carried the story cases; the ledger path has not run a story order live.
   - Test: Setup: players on one group server, the launcher's group play (story cargo is always split), each with the same main or sub order under way. Do: carry different cases, put one down, hand in a partial load, disconnect a holder, then finish at each terminal. Expect: each case is in one porter's hands at a time and whoever takes it has it; a delivered unit stays delivered for everyone; each player finishes with the game's story.
