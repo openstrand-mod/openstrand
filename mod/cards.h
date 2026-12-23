@@ -14,7 +14,7 @@ struct TitleFacts {
     bool newGame=false;                                  // the host has started a new game: everyone chooses New Game
     std::string hostName;std::vector<std::string> here;  // the others on the title now
     std::string focus;                                   // the menu row chosen, as the game names it ("itm_continue")
-    std::string groupKey,statusKey;                      // the keys that show the group and what works, "" none
+    std::string groupKey,statusKey,playKey,buildKey;     // the keys that show the group and what works, find something to play and build jobs, "" none
 };
 overlay::Greeting title(const TitleFacts&);
 struct MatchFacts {

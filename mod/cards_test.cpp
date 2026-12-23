@@ -3,6 +3,7 @@
 using namespace mod::cards;
 int main(){
     TitleFacts t;CHECK(title(t).title.find("your own")!=std::string::npos&&title(t).tip.empty());
+    t.buildKey="F6";t.statusKey="F5";CHECK(title(t).tip=="In the game: F6 to build your own jobs, F5 for what works.");t.playKey="F11";t.groupKey="F4";CHECK(title(t).tip=="In the game: F11 to find something to play, F6 to build your own jobs, hold F4 for your group, F5 for what works.");t=TitleFacts{};
     t.group=true;CHECK(title(t).rows[0].text.find("own story")!=std::string::npos);
     t.shared=t.host=true;t.focus="itm_new_game";t.groupKey="F4";t.statusKey="F5";auto g=title(t);
     CHECK(g.rows.size()==2&&!g.rows[0].now&&g.rows[1].now&&!g.waits&&g.tip=="In the game: hold F4 for your group, F5 for what works.");

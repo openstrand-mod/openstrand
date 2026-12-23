@@ -155,6 +155,8 @@ int main(int argc,char** argv) {
         std::ifstream f(root/"redirect-data/mod/mod.json");std::string bytes((std::istreambuf_iterator<char>(f)),{});auto c=mod::parseConfig(bytes);
         require_exit_msg(c.slot==0&&c.session==s.secret&&c.nickname=="Porter"&&c.required&&!c.selfTick&&c.gameThread&&c.puppetProbe&&c.helpPage&&!c.autoContinue&&!c.virtualPad,"session and solo defaults");
         require_exit_msg(c.server.empty()&&c.relay.empty()&&c.onlineServer.empty()&&c.playerId==0&&c.others==0&&!c.partnerTag&&!c.serverInfo&&!c.testMode.on,"a solo game has no server and meets nobody");
+        require_exit_msg(c.jobs&&c.strandbox&&c.strandboxKey==0x75&&c.jobActions=="boss"&&c.jobToken.empty(),"he can build alone and try all of it");
+        {auto none=s;none.choices.strandboxKey=0;const auto quiet=mod::parseConfig(launcher::config(none));require_exit_msg(quiet.strandbox&&quiet.strandboxKey==0,"with the key he chose, or none");}
         require_exit_msg(bytes.find("\"server\"")==std::string::npos&&bytes.find("\"relay\"")==std::string::npos&&bytes.find("\"online_server\"")==std::string::npos&&bytes.find("\"discovery_sha256\"")!=std::string::npos,"the solo config text");
         noRetired(bytes,"a solo config");
         require_exit_msg(launcher::worldArguments(s,"D").empty()&&launcher::networkPeers(s)=="127.0.0.1","a solo game runs no server and the proxy lists loopback only");

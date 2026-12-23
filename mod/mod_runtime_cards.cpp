@@ -66,6 +66,8 @@ void Runtime::tickCards(uint64_t now){
             else f.shared=false;
             if(config.storyPanel&&config.storyPanelKey)f.groupKey=keyName(config.storyPanelKey);
             if(config.statusScreen&&config.statusKey)f.statusKey=keyName(config.statusKey);
+            if(config.jobFinder&&config.playKey)f.playKey=keyName(config.playKey);
+            if(config.strandbox&&config.strandboxKey)f.buildKey=keyName(config.strandboxKey);
             cardsTitle=mod::cards::title(f);}}
     if(world)cardsTitle.reset();
     if(cardsTitle){scene->greeting=*cardsTitle;const auto& g=*cardsTitle;key="title|"+g.title+"|"+g.tip;for(auto& r:g.rows)key+="|"+r.name+r.text+(r.now?"*":"");for(auto& h:g.here)key+="|"+h;}

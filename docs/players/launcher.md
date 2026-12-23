@@ -184,7 +184,8 @@ server's owner key):
 ## Solo play
 
 **Play solo** starts the game with isolated co-op saves and nobody else. Ordinary Steam launches outside the
-launcher keep OpenStrand off and use your ordinary saves.
+launcher keep OpenStrand off and use your ordinary saves. The [Strandbox](strandbox.md) works alone too: **F6** builds jobs, tries
+them and saves them on your PC. To publish one, open it again on a server.
 
 The two-player lobby (a direct connection between two PCs, with `DS-` invites and discovery on your network or
 Tailscale) was retired on 2026-12-07. To play with a friend, use a group server: **Host a game** or **Join a friend**

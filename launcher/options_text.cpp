@@ -12,7 +12,7 @@ const std::vector<Option> base{
     {"Name","name","Your name","The name the other players see with your character.",W::NextGame,H::Me,S::Plain},
     {"Host","","Host a game","Start a game for friends to join on a group server: a shared story or each our own story.",W::Now,H::Me,S::Plain},
     {"Join","","Join a friend","Join a game a friend hosts with their invite code, link or address.",W::Now,H::Me,S::Plain},
-    {"Solo","","Play solo","Start the game with OpenStrand but nobody else. Nothing waits for another player.",W::Now,H::Me,S::Plain},
+    {"Solo","","Play solo","Start the game with OpenStrand but nobody else. The Strandbox works too: F6 builds and tries jobs; publishing one needs a server.",W::Now,H::Me,S::Plain},
     {"Normal","","The normal game","Start the game as it is, with your own saves and its own online service, and only the comfort switches you turn on. Nothing of co-op is in it.",W::Now,H::Me,S::Plain},
     {"NormalBtCamera","","No camera swing at BTs","When BTs are near, the picture stays where you look; the scanner still points at them. It turns on the game's own option for it. The same switch as in Group settings.",W::NextGame,H::Me,S::New},
     {"NormalResults","","Pages after a delivery go by themselves","The score, the likes and the grade after a delivery run through without a key. You still get all of it. The same switch as in Group settings.",W::NextGame,H::Me,S::New},

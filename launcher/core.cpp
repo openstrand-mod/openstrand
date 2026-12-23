@@ -302,7 +302,11 @@ std::string config(const Session& s) {
 #else
     const std::string play="\"self_tick\":true";
 #endif
-    std::string json="{\"slot\":0,\"nickname\":\""+s.name+"\",\"provider\":\"game\",\"session\":"+std::to_string(s.secret)+",\"required\":true,\"logging\":true,"+play+routeKey(s)+(s.testMode?TestModeConfig:"")+",\"discovery_sha256\":\""+mod::discovery::PinnedHash+"\"}\n";
+    std::string json="{\"slot\":0,\"nickname\":\""+s.name+"\",\"provider\":\"game\",\"session\":"+std::to_string(s.secret)+",\"required\":true,\"logging\":true,"+play+routeKey(s)+(s.testMode?TestModeConfig:"")
+#ifndef MUTANT_SOLO_NO_STRANDBOX
+        +",\"jobs\":true,\"strandbox\":true"+strandboxKey(s)   // building and trying jobs needs no server; only publishing does
+#endif
+        +",\"discovery_sha256\":\""+mod::discovery::PinnedHash+"\"}\n";
     {const std::string off=statusScreenConfig(s)+ownLookConfig(s)+veteranConfig(s);if(!off.empty())json.insert(json.rfind('}'),off);}   // the mod status screen turned off, the player's own look and what he goes through by itself, here
     mod::parseConfig(json); // Use the production schema before writing anything.
     return json;

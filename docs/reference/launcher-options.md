@@ -50,7 +50,7 @@ Every row is a control of the launcher window or a key of `launcher.ini`, or bot
 | Your name | `name` | The name the other players see with your character. | next game start | me | none |
 | Host a game |  | Start a game for friends to join on a group server: a shared story or each our own story. | now | me | none |
 | Join a friend |  | Join a game a friend hosts with their group invite (`DSG-...`) code or link. | now | me | none |
-| Play solo |  | Start the game with OpenStrand but nobody else. Nothing waits for another player. | now | me | none |
+| Play solo |  | Start the game with OpenStrand but nobody else. The Strandbox works too: F6 builds and tries jobs; publishing one needs a server. | now | me | none |
 | The normal game |  | Start the game as it is, with your own saves and its own online service, and only the comfort switches you turn on. Nothing of co-op is in it. | now | me | none |
 | No camera swing at BTs |  | When BTs are near, the picture stays where you look; the scanner still points at them. It turns on the game's own option for it. The same switch as in Group settings. | next game start | me | New — please test |
 | Pages after a delivery go by themselves |  | The score, the likes and the grade after a delivery run through without a key. You still get all of it. The same switch as in Group settings. | next game start | me | New — please test |

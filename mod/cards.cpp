@@ -32,8 +32,9 @@ overlay::Greeting title(const TitleFacts& f){
     else{
         g.title="You joined "+(f.hostName.empty()?std::string("a friend"):f.hostName);
         row("Continue",f.hostSeen?"Go in now. "+(f.hostName.empty()?std::string("The host"):f.hostName)+" is not on this screen any more.":std::string("Go in now. You meet the others in the world."),"itm_continue");}
-    if(!f.groupKey.empty()||!f.statusKey.empty())
-        g.tip="In the game: "+(f.groupKey.empty()?std::string():"hold "+f.groupKey+" for your group")+(f.groupKey.empty()||f.statusKey.empty()?"":", ")+(f.statusKey.empty()?std::string():f.statusKey+" for what works")+".";
+    std::string keys;const auto say=[&](const std::string& key,const char* before,const char* what){if(!key.empty())keys+=(keys.empty()?"":", ")+(before+key)+what;};
+    say(f.playKey,""," to find something to play");say(f.buildKey,""," to build your own jobs");say(f.groupKey,"hold "," for your group");say(f.statusKey,""," for what works");
+    if(!keys.empty())g.tip="In the game: "+keys+".";
     return g;}
 overlay::Score match(const MatchFacts& f){
     overlay::Score s;s.on=true;s.job=f.job;s.to=f.to;

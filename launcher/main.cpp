@@ -1856,8 +1856,8 @@ constexpr int X0=24;   // left edge of the content (the page margin)
 // Play asks one thing at a time: first what to do (cards), then only what that choice needs, with a way back.
 const wchar_t* ModeTitles[]={L"Host a game",L"Join a friend",L"Play solo",L"Play online",L"The normal game"};
 const std::array<int,5> ModeCards{Host,Join,Solo,PubChoice,Normal};   // by choice
-void goHome(){atHome=true;scrollY[PagePlay]=0;}
-void goStep(int mode){choice=mode;atHome=false;scrollY[PagePlay]=0;}
+void goHome(){atHome=true;scrollY[PagePlay]=0;if(!gameWasUp)playStatus.clear();}
+void goStep(int mode){if(!gameWasUp&&(atHome||mode!=choice))playStatus.clear();choice=mode;atHome=false;scrollY[PagePlay]=0;}   // what was said about the last start is not said about this one
 void layoutPlay(int W){
     bool strandShown=haveStrand,ownerShown=strandShown&&owner::available(strandSession,keys),voiceShown=voiceWorker.running();
     const bool host=!atHome&&choice==0,join=!atHome&&choice==1,solo=!atHome&&choice==2,pub=!atHome&&choice==3,normal=!atHome&&choice==4;
@@ -1878,7 +1878,7 @@ void layoutPlay(int W){
             {Host,0xE716,L"Play your story with friends. You get an invite to send."},
             {Join,0xE8FA,L"Your friend sent you an invite? Paste it and play."},
             {PubChoice,0xE774,L"Matches and deliveries with everyone on the main server. No invite needed."},
-            {Solo,0xE77B,L"Your co-op story on your own. You can host it later."},
+            {Solo,0xE77B,L"Your co-op story on your own. Press F6 in the game to build jobs."},
             {Normal,0xE7FC,L"Your own saves and the game's own online service, with only the comfort switches you like."}};
         for(int i=0;i<5;++i){const int mode=int(std::find(ModeCards.begin(),ModeCards.end(),cards[i].id)-ModeCards.begin());
             std::wstring tag=played&&choice==mode?L"Last time":L"";if(mode==3&&mainSeen&&mainNow.why.empty()&&mainNow.online>0)tag=wtext(std::to_string(mainNow.online)+" playing now");
@@ -2656,7 +2656,8 @@ LRESULT CALLBACK procedure(HWND h,UINT msg,WPARAM wp,LPARAM lp){
                 if(id>=JRefresh&&id<=JClear)jobAction(id);
                 if(id>=Host&&id<=Solo){goStep(id-Host);saveSettings();render();focusOn(child(id==Join?int(Paste):int(Primary)));}
                 if(id==Normal){goStep(4);saveSettings();render();focusOn(child(Primary));}
-                for(auto& [mine,same]:NormalControls)if(id==mine)SendMessageW(child(same),BM_CLICK,0,0);
+                for(auto& [mine,same]:NormalControls)if(id==mine){   // its twin under Group settings, which holds the choice (a click on a hidden control is not heard: told as a word)
+                    SendMessageW(child(same),BM_SETCHECK,SendMessageW(child(mine),BM_GETCHECK,0,0),0);SendMessageW(h,WM_COMMAND,MAKEWPARAM(same,BN_CLICKED),reinterpret_cast<LPARAM>(child(same)));}
                 if(id==StepBack){goHome();render();focusOn(child(ModeCards[size_t(std::clamp(choice,0,4))]));}
                 if(id==HostStyleChange)switchTab(PageGroup);
                 for(auto& [sub,page]:SubPages)if(id==sub&&page!=selectedTab){switchTab(page);focusOn(child(id));}
@@ -2993,7 +2994,7 @@ face::Scene faceScene(){
         if(crashCard.show){h.news=crashCard.text;h.answersTo={{CrashSend,"Send diagnostics"},{CrashDismiss,"Dismiss"}};}
         const bool played=ownSave().has_value();auto mode=[&](int id,int c,const char* name,const char* words,uint16_t icon){h.modes.push_back({id,name,words,(played||c==4)&&choice==c?"Last time":"",icon});};
         mode(PubChoice,3,"Play online","Matches, deliveries and fights with everyone on the main server. No invite needed.",0xE774);mode(Host,0,"Host a game","Play your story with friends. You get an invite to send.",0xE716);
-        mode(Join,1,"Join a friend","Paste the invite your friend sent you.",0xE8FA);mode(Solo,2,"Play solo","Your co-op story on your own. You can host it later.",0xE77B);
+        mode(Join,1,"Join a friend","Paste the invite your friend sent you.",0xE8FA);mode(Solo,2,"Play solo","Your co-op story on your own. Press F6 in the game to build jobs.",0xE77B);
         mode(Normal,4,"The normal game","Your own saves, online as usual, plus the comfort switches you like.",0xE7FC);
         if(mainSeen){h.online=pl::mainLine(mainNow);h.answers=mainNow.why.empty();h.players=mainNow.online;if(!h.answers)h.online="The main server does not answer now";}
     }else{std::vector<HWND> shown;for(auto c:controls[selectedTab]){const int id=GetDlgCtrlID(c);bool part=false;for(auto& x:SubPages)part|=x.first==id;if(!part)shown.push_back(c);}
