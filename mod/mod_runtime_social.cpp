@@ -737,6 +737,7 @@ namespace mod_runtime {
             note("LIVEBUILD on: what other players build here is built at once\n");
         }
         for(auto& a:liveReader->take()){
+            if(config.gameService)if(const unsigned out=mod::livebuild::onlySaid(a);out&&!liveUnsaid){liveUnsaid=true;note(("LIVEBUILD "+std::to_string(out)+" structures of friends who play without the game's own online service are left out: that service does not know them\n").c_str());}
             livePlan.take(a);
             if(!a.pieces.empty()||!a.removed.empty()||a.skipped){std::ostringstream o;o<<"LIVEBUILD read "<<(a.full?"all":"changes")<<": "<<a.pieces.size()<<" structures, "<<a.removed.size()<<" removed"<<(a.skipped?", "+std::to_string(a.skipped)+" not understood":"")<<(a.more?" (more on the server)":"")<<"\n";note(o.str().c_str());}
         }

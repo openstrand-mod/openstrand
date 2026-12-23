@@ -379,6 +379,7 @@ Reply World::built(const std::string& token,const std::string& since,int64_t now
         else if(auto* p=playerById(ob.creator))builder=ob.collection.empty()?p->name:builderLabel(p->name,CollectionHome);
         row.set("builder_name",builder.empty()?"Porter":builder);
 #endif
+        if(ob.post.get("said").integer()==1)row.set("said",1);   // its id is the game's own online service's, not this server's (builtSay)
         list.push(row);};
     if(full)for(auto& o:objects_)each(o.second);
     else changedSince(after,each);

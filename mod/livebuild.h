@@ -46,7 +46,8 @@ Rope ropeOf(int64_t pitch,int64_t heading,int64_t length,int64_t exp);
 float angleOf(uint8_t netType,int64_t a,int64_t exp);
 // data: the per-kind request data (structures.h KindData) of a rope (its line) or a bridge, chiral bridge or jump stand
 // (its angle); nothing for other kinds.
-struct Piece { std::string id; uint8_t type=0; structures::Transform at; structure_social::Metadata social; Rope rope; std::optional<structures::KindData> data; };
+struct Piece { std::string id; uint8_t type=0; structures::Transform at; structure_social::Metadata social; Rope rope; std::optional<structures::KindData> data;
+               bool said=false; };   // said: its id is the game's own online service's (world.h builtSay), not a group server's
 struct Answer { bool read=false,full=false,more=false; std::string version; uint64_t waitMs=3000;
                 std::vector<Piece> pieces; std::vector<std::string> removed; unsigned skipped=0; };
 // The Net construction type for a server letter (`st` "30" picks the 30 m bridge); 0 for a kind the mod does not build.
@@ -55,6 +56,9 @@ uint8_t netType(char letter,const std::string& st);
 // 0x19c1270 (mod/game_offsets.md, what the upload body holds).
 std::array<float,9> rotationOf(double rxDegrees,double ryDegrees,double rzDegrees);
 Answer parse(const std::string& body);
+// For a game that is on its own online service (config `game_service`): only pieces whose ids that service gave. One a friend's game uploaded to the group's server has an id the
+// service has never heard of, and after a load the game would ask it about that. Returns how many were left out.
+unsigned onlySaid(Answer&);
 uint64_t delayAfter(const Answer&,unsigned& failures);
 // A construction record the game holds, as the plan needs it. state: the object's +0x36 (record +0x1e): 0 not built,
 // 1 out of range, 2 in range, 3 being taken down, 4 being made.

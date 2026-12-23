@@ -2696,7 +2696,7 @@ LRESULT CALLBACK procedure(HWND h,UINT msg,WPARAM wp,LPARAM lp){
                 if(id==GameServiceBox){   // explained once, before it is on for the first time
                     const bool on=SendMessageW(child(id),BM_GETCHECK,0,0)==BST_CHECKED;
                     if(on&&!saved.serviceTold&&say(h,L"Your game stays signed in to its own online service with your account, as without the mod: strangers' structures, likes and your lost cargo are there. What you build goes to the service once, "
-                        L"from your game, and your friends get a copy of it in theirs. Each of you chooses this for themselves.\n\nWhile it is on, you play a save of your own, never the host's, and these are off for you: the Strandbox and matches, cargo and materials shared with friends, and entries in the game's "
+                        L"from your game, and friends who have this on too get a copy of it in theirs, as you get theirs. Each of you chooses this for themselves.\n\nWhile it is on, you play a save of your own, never the host's, and these are off for you: the Strandbox and matches, cargo and materials shared with friends, and entries in the game's "
                         L"leaderboards.\n\nPlaying online with any modification may be against the terms of the game or its service, and it is your account. Turn it on?",L"The game's own online service",MB_YESNO|MB_ICONINFORMATION)!=IDYES){
                         SendMessageW(child(id),BM_SETCHECK,BST_UNCHECKED,0);}
                     else{saved.gameService=on;if(on)saved.serviceTold=true;saveSettings();}render();}

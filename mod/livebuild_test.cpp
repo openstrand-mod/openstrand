@@ -37,6 +37,8 @@ static void answers(){
         CHECK(std::fabs(l.at.rotation[1]-1)<1e-5);   // rz 90 degrees
         auto& b=a.pieces[1];CHECK(b.type==32&&std::fabs(b.at.position[0]-1030)<1e-9&&std::fabs(b.at.rotation[0]-1)<1e-6);}
     CHECK(a.removed==std::vector<std::string>{"lZZZZZZZZZZZZ"});
+    {auto b=a;CHECK(!b.pieces[0].said&&onlySaid(b)==2&&b.pieces.empty()&&b.removed==a.removed);   // for a game on its own online service: only ids that service gave
+     auto c=parse(R"({"format":1,"version":"x","objects":[{"id":"lAAAAAAAAAAAA","t":"l","l":[1,2,3],"exp":2,"said":1},{"id":"lBBBBBBBBBBBB","t":"l","l":[1,2,3],"exp":2}]})");CHECK(onlySaid(c)==1&&c.pieces.size()==1&&c.pieces[0].id=="lAAAAAAAAAAAA");}
     CHECK(!parse("{").read&&!parse(R"({"format":2,"version":"x"})").read&&!parse(R"({"format":1})").read);
     CHECK(parse(R"({"format":1,"version":"v","wait_ms":5})").waitMs==WaitMinMs&&parse(R"({"format":1,"version":"v","wait_ms":999999999})").waitMs==WaitMaxMs);
     unsigned f=0;CHECK(delayAfter(a,f)==3000&&f==0);

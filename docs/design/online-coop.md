@@ -57,6 +57,9 @@ Normally the game uploads what its player builds to the group's server. Here it 
 
 Structures of strangers that the service handed to one player only are not passed on.
 
+**Mixed groups.** What a friend without the switch builds is uploaded to the group's server and has an id from there. A game on its own service leaves such structures out (`livebuild.h` `onlySaid`): after a load it would ask the
+service about ids it has never given. The other way round works: that friend sees what the others say.
+
 ## Whose save
 
 A co-op save that was on a group's server holds structures and lost cargo under ids that server gave, and one taken from the host holds what the host built. On the game's own service the game would ask about things that service has

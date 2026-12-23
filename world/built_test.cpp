@@ -94,6 +94,7 @@ static void said(){
     const std::string version=d.get("version").string();
     CHECK(say(tb,"{\"format\":1,\"gone\":[\"lAbCdEf123456\"]}").status==200&&ids(s.doc(tb)).size()==1);
     const auto own=s.make(bob,"l",9);
+    CHECK(s.doc(ta).get("objects").items()[0].get("said").integer(0)==0&&d.get("objects").items()[0].get("said").integer(0)==1);   // whose ids they are
     auto bobs=json::parse(say(tb,"{\"format\":1,\"list\":true,\"gone\":[\""+own+"\"]}").body);
     CHECK(bobs.get("mine").items().empty()&&ids(s.doc(ta))==std::vector<std::string>{own});
     CHECK(say(ta,"{\"format\":1,\"gone\":[\"lAbCdEf123456\",5,\"lZZZZZZZZZZZZ\"]}").status==200);

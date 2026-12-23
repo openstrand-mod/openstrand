@@ -1196,7 +1196,7 @@ struct Runtime final {
     // --- What other players build, at once (livebuild.h): with build_received, while signed in to the server, its
     // `…/coop/built` is read on a thread of its own and, once a second on the game thread, what is missing near the
     // porter is asked of the game's construction queue with the server's online id; what was removed is taken down.
-    std::unique_ptr<mod::livebuild::Reader> liveReader;mod::livebuild::Plan livePlan;
+    std::unique_ptr<mod::livebuild::Reader> liveReader;mod::livebuild::Plan livePlan;bool liveUnsaid=false;
     std::function<uint32_t(uint8_t,const mod::puppet::Transform&,const std::string&,const std::array<float,4>*)> constructServed;bool liveTried=false;
     uint64_t liveStepAt=0,liveBuilt=0,liveRemoved=0;unsigned liveTwice=0;
     std::function<bool(uint64_t,const void*,size_t)> liveWrite;   // the mod's second copies taken down (livebuild::takeDown)

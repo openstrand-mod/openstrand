@@ -72,7 +72,7 @@ Answer parse(const std::string& body){
         const auto& t=mod::activeTimers();
         a.waitMs=uint64_t(std::clamp<int64_t>(d.get("wait_ms").integer(),int64_t(t.liveBuildWaitMinMs),int64_t(t.liveBuildWaitMaxMs)));
         for(auto& o:d.get("objects").items()){
-            Piece p;p.id=o.get("id").string();
+            Piece p;p.id=o.get("id").string();p.said=o.get("said").integer()==1;
 #ifndef MUTANT_SOCIAL_PARSE
             p.social.creator=o.get("c").string();p.social.name=o.get("builder_name").string();p.social.likes=o.get("lp").integer(-1);
 #endif
@@ -105,6 +105,13 @@ Answer parse(const std::string& body){
         a.read=true;
     }catch(const std::exception&){a=Answer{};}
     return a;
+}
+unsigned onlySaid(Answer& a){
+    const auto all=a.pieces.size();
+#ifndef MUTANT_LIVEBUILD_SAID
+    a.pieces.erase(std::remove_if(a.pieces.begin(),a.pieces.end(),[](const Piece& p){return !p.said;}),a.pieces.end());
+#endif
+    return unsigned(all-a.pieces.size());
 }
 uint64_t delayAfter(const Answer& a,unsigned& failures){
     if(a.read){failures=0;return a.waitMs;}
