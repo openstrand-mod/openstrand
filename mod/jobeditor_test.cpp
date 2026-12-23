@@ -686,6 +686,11 @@ int main(){
        std::string why;jobeditor::Editor y;assert(y.load(w.document(),&why)&&y.things()==w.things());
        assert(say("dup 300 5 10")&&w.draft().checkpoints.size()==4&&w.draft().checkpoints[3].gate.up==520&&say("set air 0")&&!w.draft().checkpoints[3].gate.on&&say("undo")&&w.draft().checkpoints[3].gate.on);
        std::vector<scene::Object> one;for(auto& o:w.things())if(o.id=="c3")one.push_back(o);const auto k=kits::of("Gates",one,&why);if(k){const auto b=kits::decode(kits::encode(*k),&why);assert(b&&b->things.size()==1&&b->things[0].asset==scene::Gate&&b->things[0].lift==5200);}else assert(false);}
+      // The floor is tar, and the last one standing: a race with nothing to reach that can be played, and opened again as what it was made.
+      {jobeditor::Editor w;auto say=[&](const std::string& s){return w.apply(s,at(0,0)).ok;};
+       assert(say("new")&&!say("set tarrise 5")&&say("set tar 1")&&w.draft().tar.on&&say("set tarrise 25")&&say("set tarwait 0")&&say("set tarfrom -40")&&w.draft().tar.rise==25&&!w.draft().tar.wait&&w.draft().tar.from==-40&&!say("set tarrise 601"));
+       assert(say("set outlast 1")&&w.valid()&&w.draft().modes.front()==jobs::Mode::Race&&jobs::outlastOf(w.draft()));std::string why;jobeditor::Editor y;assert(y.load(w.document(),&why)&&y.managed()&&jobs::outlastOf(y.draft())&&y.draft().tar.rise==25);
+       assert(say("put checkpoint 80 10 0")&&w.draft().stages[0].objectives.size()==2&&jobs::outlastOf(w.draft())&&say("set outlast 0")&&!jobs::outlastOf(w.draft())&&say("set tar 0")&&!jobs::wild(w.draft()));}
       // Forces, a machine, and what everyone can do.
       {jobeditor::Editor w;auto say=[&](const std::string& s){return w.apply(s,at(0,0)).ok;};
        assert(say("new")&&say("put launch_pad 10 5 0")&&w.draft().objects.size()==1&&w.draft().objects[0].force=="launch_pad"&&w.draft().objects[0].strength==120&&w.draft().objects[0].tilt==45&&w.draft().objects[0].spawn.spread==4);

@@ -132,6 +132,7 @@ std::vector<Kind>& table(){
             {"start:delivery","Delivery","Crates here, a delivery point there, and MULEs on the way.","",Delivery,Ice,"Begin with"},
             {"start:race","Race","Four checkpoints and two trikes to reach them with.","Compete",Speed,Ice,"Begin with"},
             {"start:sky","Sky race","A truck with jets and wings, and eight gates in the air.","Wild",Hoop,Ice,"Begin with"},
+            {"start:tar","The floor is tar","Slabs of road in the sky, leaps from one to the next, and tar that rises. The last one standing wins.","Wild",Drop,Ice,"Begin with"},
             {"start:teams","Team battle","Two teams, three zones. Hold more of them than the others.","Compete",People,Ice,"Begin with"},
             {"start:capture","Capture match","A zone to hold in a storm, with cover around it.","Compete",Capture,Ice,"Begin with"},
             {"start:ambush","Ambush","A quiet road, until someone walks into the wrong place.","",Warn,Ice,"Begin with"},
@@ -375,6 +376,9 @@ std::vector<Part> bare(const std::string& id){
         std::vector<Part> l{{"start",0,0,{}},{"truck",14,0,{"set jets 30","set wings 1"},0}};auto gate=[&](double ahead,double aside,int turn,int up){l.push_back({scene::Gate,ahead,aside,{"set size 16"},turn,up*10});};
         gate(260,0,0,24);gate(497,102,45,45);gate(600,350,90,70);gate(497,597,135,95);gate(125,700,180,95);gate(-247,597,225,70);gate(-350,350,270,45);gate(-247,102,315,30);
         l.push_back({"finish",-40,-30,{"set size 25"}});l.push_back({"",0,0,{"sel none","set mode race"}});return l;}
+    if(id=="start:tar"){   // a stair of slabs round and up, a leap apart
+        std::vector<Part> l{{"start",0,0,{}}};for(int i=0;i<12;++i){const double a=i*50*3.14159265358979/180,r=55;l.push_back({std::string(scenerykinds::Prefix)+"mnmd_road_b006_c002",70+r*std::sin(a),r*std::cos(a)-r,{},i*50,80+i*120});}
+        l.push_back({"",0,0,{"sel none","set mode race","set tar 1","set tarrise 12","set tarwait 30","set outlast 1","set leap 80","set again 1","set glide 1"}});return l;}
     if(id=="start:capture")return {{"start",-60,0,{}},{"capture",0,0,{"set size 25"}},{"shelter",0,-45,{}},{"watchtower",0,45,{}},{"storm",0,0,{"set size 150"}},{"",0,0,{"sel none","set mode race","set points 100","set minutes 10"}}};
     if(id=="start:teams")return {{"start",-90,0,{}},{"capture",0,0,{"set size 20"}},{"capture",30,-85,{"set size 15"}},{"capture",30,85,{"set size 15"}},{"shelter",-10,-30,{}},{"shelter",-10,30,{}},{"truck",-80,-14,{}},{"truck",-80,14,{}},{"",0,0,{"sel none","set mode race","set teams 2","set points 250","set minutes 10"}}};
     if(id=="start:waves")return {{"start",0,0,{}},{"watchtower",8,-14,{}},{"shelter",4,14,{}},{"generator",-12,0,{}},{"mule",90,0,{"set count 2","set opt.wave.count 4","set opt.wave.every 45"}},{"patrol",45,4,{}},{"patrol",9,3,{"set route once"}},{"mule",-20,-90,{"set count 2","set opt.wave.count 3","set opt.wave.every 60"}},{"patrol",-12,-45,{}},{"patrol",-3,-9,{"set route once"}},{"",0,0,{"sel none","set points 100","set minutes 10"}}};
@@ -441,6 +445,12 @@ std::vector<Setting> settings(const jobeditor::Editor& e){
         r.number("Players","players",int(j.teamMax),1,32,"","How many can play it together.",1);
         r.toggle("Vehicles","vehicles",!rule(jobs::Rule::NoVehicles),"Off: on foot only.");r.toggle("Dying is allowed","deaths",!rule(jobs::Rule::NoDeath),"Off: who dies is out.");r.toggle("Fast travel","travel",!rule(jobs::Rule::NoFastTravel),"Off: no jumping there with Fragile.");
         if(e.managed()&&!p){int m=0;for(auto& o:j.stages[0].objectives)if(o.kind==jobs::ObjectiveKind::Survive)m=int(o.seconds/60);r.number("Stay alive for","survive",m,0,60," min","The job is done only after this long.",m>=10?5:1);if(!m)r.v.back().look.value="Off";}
+        // Rising tar, and who is left at the end.
+        r.toggle("The floor is tar","tar",j.tar.on,"It rises over the whole job. Who is in it over his head is out.",j.tar.on);
+        if(j.tar.on){const auto& t=j.tar;r.number("It rises","tarrise",int(t.rise),1,int(jobs::TarRiseMax)," m/min","Ten metres a minute is a walk uphill.",t.rise>=60?20:t.rise>=20?5:t.rise>=10?2:1);
+            r.number("It waits","tarwait",int(t.wait),0,600," s","So long after the start it begins to rise.",t.wait>=60?30:10);if(!t.wait)r.v.back().look.value="At once";
+            r.number("It begins","tarfrom",t.from,-200,500," m",t.from<0?"So far under the start.":"So far over the start.",std::abs(t.from)>=50?25:std::abs(t.from)>=10?5:1);}
+        if(e.managed()&&!p){bool on=false;for(auto& o:j.stages[0].objectives)on|=o.kind==jobs::ObjectiveKind::Outlast;r.toggle("Last one standing","outlast",on,"The race is over when only one is left, and that one has won.",on);}
         // What everyone can do in it.
         {const auto& w=j.powers;const int m=int(w.leap);r.number("Leaps","leap",m,0,int(forcekinds::LeapMax)," m","Hold the jump button, and you leap as far as this. Nobody is hurt by a fall.",m>=300?100:m>=100?20:m?10:80,m>0);if(!m)r.v.back().look.value="Off";else if(m==80)r.v.back().less="set leap 0";
          if(m)r.number("Leaps in the air","again",int(w.again),0,int(forcekinds::AgainMax),"","How many more before you have to land.",1,w.again>0);
@@ -657,6 +667,8 @@ overlay::Scene Painter::paint(const View& v){
     if(p&&p->sides)s.chips.push_back({std::to_string(p->sides)+" teams",People,Mint});
     if(p&&p->seconds)s.chips.push_back({std::to_string(p->seconds/60)+" min",Clock,White});else for(auto& r:d.restrictions)if(r.rule==jobs::Rule::TimeLimit)s.chips.push_back({std::to_string(r.seconds/60)+" min",Clock,White});
     if(const auto n=scenejob::goals(d).size())s.chips.push_back({n==1?std::string("Beat them"):"Beat "+std::to_string(n)+" groups",Mule,Coral});
+    if(!d.stages.empty())for(auto& o:d.stages[0].objectives)if(o.kind==jobs::ObjectiveKind::Outlast)s.chips.push_back({"Last one standing",Trophy,Gold});
+    if(d.tar.on)s.chips.push_back({"The floor is tar",Drop,Violet});
     if(!d.stages.empty())for(auto& o:d.stages[0].objectives)if(o.kind==jobs::ObjectiveKind::Survive)s.chips.push_back({"Survive "+std::to_string(o.seconds/60)+" min",Clock,White});
     s.chips.push_back({"Up to "+std::to_string(d.teamMax),Person,White});
     if(!v.builders.empty())s.chips.push_back({"With "+(v.builders.size()==1?v.builders[0].name:std::to_string(v.builders.size())+" others"),People,Hues[0]});

@@ -100,6 +100,30 @@ static void skyGates(){
     {const Job k=must(R"({"format":5,"name":"Up","start":{"at":[0,10,0],"countdown":false},"modes":["race"],"checkpoints":[{"id":"c1","at":[300,10,0],"radius":12,"gate":{"yaw":90}}],"stages":[{"id":"s1","objectives":[{"points":{"to":50}}]}],"triggers":[{"id":"t1","when":{"checkpoint":"c1"},"who":"each","do":[{"message":"Through"}]}]})");
      Runner r(k,1,Mode::Race);run({{{120,38,0},60},{{700,40,0},400}},r);CHECK(r.points()==PointsCheckpoint&&r.firedIds()==std::vector<std::string>{"t1"});}
 }
+// The floor is tar: a level that rises over the whole job; who has it over his head is out, the last one who is not has won.
+static void floorIsTar(){
+    const std::string text=R"({"format":5,"name":"Up","start":{"at":[0,10,0],"countdown":false},"modes":["race"],"stages":[{"id":"s1","objectives":[{"outlast":true}]}],"tar":{"from":-2,"rise":60,"wait":10,"to":40}})";
+    const Job j=must(text);const std::string c=canonical(j);CHECK(wild(j)&&outlastOf(j)&&c.find("{\"format\":5,")==0&&canonical(must(c))==c&&c.find(R"("tar":{"from":-2,"to":40,"rise":60,"wait":10})")!=std::string::npos&&c.find(R"({"outlast":true})")!=std::string::npos);
+    CHECK(tarLevel(j,0)==8&&tarLevel(j,10000)==8&&std::fabs(tarLevel(j,20000)-18)<1e-9&&tarLevel(j,600000)==50&&must(replaceOnce(text,R"({"from":-2,"rise":60,"wait":10,"to":40})","{}")).tar.rise==Tar().rise);
+    for(auto b:{R"({"from":5,"to":5})",R"({"rise":0})",R"({"from":-1001})",R"({"wait":3601})",R"({"depth":1})","true"})CHECK(!refusal(replaceOnce(text,R"({"from":-2,"rise":60,"wait":10,"to":40})",b)).empty());
+    CHECK(!refusal(replaceOnce(text,R"("outlast":true)",R"("outlast":false)")).empty());
+    // Three of them: one stays where he is, one climbs half way, one goes on up. Each is out when it is over his head, and not before; the last has won.
+    std::vector<Runner> r;for(uint64_t id:{1,2,3})r.emplace_back(j,id,Mode::Race);for(auto& x:r)x.hold(500,77);
+    double at[3]={10,10,10};const double most[3]={10,30,500};uint64_t ms=1000,over[3]={0,0,0};bool warned=false;
+    for(int i=0;i<900;++i){ms+=100;std::vector<Out> o(3);for(size_t k=0;k<3;++k){at[k]=std::min(most[k],at[k]+.12);Sample s;s.ms=ms;s.at={5,at[k],0};s.vitals=Vitals::Ok;s.flagsKnown=true;r[k].feed(s,o[k]);if(!over[k]&&r[k].state()>State::Suspended)over[k]=ms;}
+        for(auto& n:o[0].notes)warned|=n.text.find("The tar has you")==0;
+        if(i==50)CHECK(r[2].standing()==3&&r[0].objectiveLine({5,10,0})=="Be the last one standing: 3 of 3 left, the tar 2 m below you");
+        for(size_t k=0;k<3;++k)for(auto& e:o[k].send)for(size_t m=0;m<3;++m)if(m!=k)r[m].remote(e,o[m]);}
+    CHECK(warned&&r[0].state()==State::Failed&&r[0].reason()=="taken by the tar"&&r[1].state()==State::Failed&&r[2].state()==State::Finished&&r[2].standing()==1);
+    CHECK(over[0]>1000+13000&&over[0]<1000+16500&&over[1]>1000+33000&&over[1]<1000+37000&&over[2]>=over[1]&&over[2]<over[1]+500);
+    {const Track t{digest32(j),r[2].result(),r[2].track()};CHECK(verify(j,t,Mode::Race,true).empty());auto low=t;for(auto& p:low.points)p.at.y=10;CHECK(verify(j,low,Mode::Race,true).find("taken by the tar")!=std::string::npos);}
+    // Up to the neck and out again is not the end; a deep fall into it is, at once.
+    {Runner q(j,1,Mode::Race);q.hold(500,9);Out o;uint64_t t=1000;auto feed=[&](double y,int n){for(int i=0;i<n;++i){Sample s;s.ms=t+=100;s.at={5,y,0};s.vitals=Vitals::Ok;s.flagsKnown=true;q.feed(s,o);}};
+     feed(10,110);CHECK(!q.inTar()&&q.tar());feed(8,12);feed(30,5);feed(10.9,20);CHECK(q.state()==State::Running);feed(30,100);feed(12,12);CHECK(q.state()==State::Failed);}
+    // With a time to stay alive for: whoever still stands when it is over has won with it, alone too.
+    {const Job k=must(replaceOnce(text,R"({"outlast":true})",R"({"outlast":true},{"survive":{"seconds":20}})"));Runner q(k,1,Mode::Race);q.hold(500,9);Out o;uint64_t t=1000;for(int i=0;i<230;++i){Sample s;s.ms=t+=100;s.at={5,100,0};s.vitals=Vitals::Ok;s.flagsKnown=true;q.feed(s,o);}
+     CHECK(q.state()==State::Finished);const Track u{digest32(k),q.result(),q.track()};CHECK(verify(k,u,Mode::Race,true).empty());}
+}
 static void format(){
     Job j=must(example());
     CHECK(j.name=="Mountain express"&&j.version==4&&j.checkpoints.size()==2&&j.areas.size()==2&&j.stages.size()==2&&j.triggers.size()==2&&j.line&&j.line->decoded.size()==4);
@@ -1688,6 +1712,7 @@ void teamMatch(){
 int main(){
     wildThings();
     skyGates();
+    floorIsTar();
     teamMatch();
     pointsMatch();
     ownCargoRuns();

@@ -120,6 +120,8 @@ Objective objective(const V& v,const std::string& w){
         only(v,w,{"points"});o.kind=ObjectiveKind::Points;const V& d=v.get("points");only(d,w+".points",{"to","seconds","teams","back"});
         if(!d.has("to"))bad(w+".points needs to");
         o.cases=whole(d.get("to"),w+".points.to",PointsMin,PointsLimit);o.sides=whole(d,"teams",w+".points",0,SidesMax,0);if(o.sides==1)bad(w+".points.teams must be 0 or 2 to 4");o.seconds=whole(d,"seconds",w+".points",0,SecondsMax,0);o.back=whole(d,"back",w+".points",0,BackMax,BackDefault);
+    }else if(v.has("outlast")){
+        only(v,w,{"outlast"});o.kind=ObjectiveKind::Outlast;if(!(v.get("outlast").kind()==V::Bool&&v.get("outlast").boolean()))bad(w+".outlast must be true");
     }else bad(w+": unknown objective \""+k+"\"");
     return o;
 }
@@ -241,7 +243,10 @@ unsigned ownCargo(const Job& j){unsigned n=0;for(auto& o:j.objects)n+=!o.cargo.e
 unsigned weatherOf(const Job& j){unsigned n=0;for(auto& o:j.objects)n+=!o.weather.empty();return n;}
 unsigned forcesOf(const Job& j){unsigned n=0;for(auto& o:j.objects)n+=!o.force.empty();return n;}
 const Checkpoint* checkpointAt(const Job& j,const Point& p){for(auto& c:j.checkpoints)if(gate::apart(middle(c),p)<1)return &c;return nullptr;}
-bool wild(const Job& j){if(!j.powers.none())return true;for(auto& c:j.checkpoints)if(c.gate.on)return true;for(auto& o:j.objects)if(!o.force.empty()||!o.machine.plain())return true;return false;}
+bool outlastOf(const Job& j){for(auto& s:j.stages)for(auto& o:s.objectives)if(o.kind==ObjectiveKind::Outlast)return true;return false;}
+double tarLevel(const Job& j,uint64_t ms){
+    const uint64_t wait=uint64_t(j.tar.wait)*1000;const double up=ms>wait?double(ms-wait)/60000*j.tar.rise:0;return j.start.at.y+std::min(double(j.tar.to),j.tar.from+up);}
+bool wild(const Job& j){if(!j.powers.none()||j.tar.on||outlastOf(j))return true;for(auto& c:j.checkpoints)if(c.gate.on)return true;for(auto& o:j.objects)if(!o.force.empty()||!o.machine.plain())return true;return false;}
 const Objective* pointsOf(const Job& j,unsigned stage){if(stage<j.stages.size())for(auto& o:j.stages[stage].objectives)if(o.kind==ObjectiveKind::Points)return &o;return nullptr;}
 unsigned vehiclesOf(const Job& j){unsigned n=0;for(auto& o:j.objects)n+=!o.vehicle.empty();return n;}
 void adopt(Job& j){
@@ -268,7 +273,7 @@ std::optional<Job> parse(const std::string& s,std::string* why,bool draft){
         V v;
         try{v=json::Parser::parse(s,BytesMax);}catch(const Bad&){throw;}catch(const std::exception& e){bad(std::string("not JSON (")+e.what()+")");}
         only(v,"the job",{"format","id","version","author","forked_from","name","text","kind","content","modes","team","start","route","paths",
-                          "checkpoints","areas","objects","stages","finish","restrictions","triggers","pvp","powers"});
+                          "checkpoints","areas","objects","stages","finish","restrictions","triggers","pvp","powers","tar"});
         for(auto k:{"format","name","stages"})if(!v.has(k))bad(std::string("the job needs ")+k);
         Job j;
         j.format=whole(v.get("format"),"format",0,1000);
@@ -305,6 +310,9 @@ std::optional<Job> parse(const std::string& s,std::string* why,bool draft){
                 if(!a.isString()||!seen.insert(a.string()).second)bad("pvp.actions: each action once");
                 if(a.string()=="shove")r.shove=true;else if(a.string()=="battery")r.battery=true;else bad("pvp.actions: unknown action");}
             j.pvp=r;}
+        if(v.has("tar")&&!v.get("tar").isNull()){const V& t=v.get("tar");only(t,"tar",{"from","to","rise","wait"});const Tar d;j.tar.on=true;
+            j.tar.from=t.has("from")?signedWhole(t,"from","tar",TarLow,TarHigh):d.from;j.tar.to=t.has("to")?signedWhole(t,"to","tar",TarLow,TarHigh):d.to;if(j.tar.to<=j.tar.from)bad("tar.to must be over tar.from");
+            j.tar.rise=whole(t,"rise","tar",1,TarRiseMax,d.rise);j.tar.wait=whole(t,"wait","tar",0,TarWaitMax,d.wait);}
         if(v.has("powers")&&!v.get("powers").isNull()){const V& m=v.get("powers");only(m,"powers",{"leap","again","glide"});
             j.powers.leap=whole(m,"leap","powers",0,forcekinds::LeapMax,0);if(j.powers.leap&&j.powers.leap<forcekinds::LeapMin)bad("powers.leap is 0 or 10 to 1000");
             j.powers.again=whole(m,"again","powers",0,forcekinds::AgainMax,0);j.powers.glide=flag(m,"glide","powers",false);if(!j.powers.leap)j.powers.again=0;}
@@ -511,6 +519,7 @@ std::string objectiveJson(const Objective& o){
     case ObjectiveKind::Follow:return "{\"follow\":true}";
     case ObjectiveKind::Deliver:return "{\"deliver\":{\"cases\":"+u(o.cases)+",\"to\":"+quote(o.to)+"}}";
     case ObjectiveKind::Defeat:return "{\"defeat\":"+quote(o.trigger)+"}";
+    case ObjectiveKind::Outlast:return "{\"outlast\":true}";
     case ObjectiveKind::Survive:return "{\"survive\":{\"seconds\":"+u(o.seconds)+",\"in\":"+(o.area.empty()?std::string("null"):quote(o.area))+"}}";
     case ObjectiveKind::Hold:return "{\"hold\":{\"area\":"+quote(o.area)+",\"players\":"+u(o.players)+",\"seconds\":"+u(o.seconds)+"}}";
     case ObjectiveKind::Points:return "{\"points\":{\"to\":"+u(o.cases)+",\"seconds\":"+u(o.seconds)+",\"teams\":"+u(o.sides)+",\"back\":"+u(o.back)+"}}";
@@ -626,6 +635,7 @@ std::string write(const Job& given,bool rules,bool id){
     o+="],\"pvp\":";
     if(!j.pvp)o+="null";
     else{o+="{\"actions\":[";if(j.pvp->shove)o+="\"shove\"";if(j.pvp->battery)o+=std::string(j.pvp->shove?",":"")+"\"battery\"";o+="],\"friendly_fire\":false}";}
+    if(j.tar.on)o+=",\"tar\":{\"from\":"+std::to_string(j.tar.from)+",\"to\":"+std::to_string(j.tar.to)+",\"rise\":"+u(j.tar.rise)+",\"wait\":"+u(j.tar.wait)+"}";
     if(!j.powers.none())o+=std::string(",\"powers\":{\"leap\":")+u(j.powers.leap)+",\"again\":"+u(j.powers.again)+",\"glide\":"+b(j.powers.glide)+"}";
     o+="}";
     return o;
@@ -1236,6 +1246,11 @@ void Runner::running(const Sample& s,Out& out){
         if(now){if(!broken_[r]){broken_[r]=true;breach(r,why,s.ms,out);}}
         else if(x.rule!=Rule::NoVehicles||!s.vehicle)broken_[r]=false;
     }
+    if(job_.tar.on&&s.inWorld&&state_==State::Running&&s.ms>startMs_){   // a track has a place every two seconds, in whole metres: the replay looks for one who stayed in it
+        const double under=tarLevel(job_,s.ms-startMs_)-s.at.y;
+        if(under<=(trust_?TarDrowned:TarDeep))tarIn_=0;
+        else if(!tarIn_){tarIn_=s.ms;out.notes.push_back({"The tar has you: get out of it!",true});}
+        else if(s.ms-tarIn_>=(trust_?6000:TarMs)||(!trust_&&under>TarDrowned)){end(State::Failed,"taken by the tar",s.ms,out);return;}}
     gates(s);prev_=s;
     if(state_!=State::Running)return;
     // Progress along the line.
@@ -1285,6 +1300,9 @@ std::vector<Runner::Score> Runner::scores() const {
         v.erase(std::remove_if(v.begin(),v.end(),[&](const Score& x){return !there.count(x.side);}),v.end());}
     else for(auto id:all)v.push_back({id,0,id==self_?points_:t.points(id),id==self_});
     std::stable_sort(v.begin(),v.end(),[](const Score& a,const Score& b){return a.points>b.points;});return v;}
+std::optional<double> Runner::tar() const {
+    if(!job_.tar.on||(state_!=State::Ready&&state_!=State::Held&&state_!=State::Running))return std::nullopt;
+    return tarLevel(job_,state_==State::Running&&lastMs_>startMs_?lastMs_-startMs_:0);}
 std::vector<ZoneNow> Runner::zones() const {
     std::vector<ZoneNow> v(job_.areas.size());
     for(unsigned a=0;a<v.size();++a){if(!job_.areas[a].capture)continue;
@@ -1386,6 +1404,10 @@ void Runner::objectives(const Sample& s,Out& out){
             if(!inside){surviveSince_[oi]=0;break;}
             if(!surviveSince_[oi])surviveSince_[oi]=o.area.empty()?stageMs_+1:s.ms+1;
             done=s.ms+1-surviveSince_[oi]>=uint64_t(o.seconds)*1000;break;}
+        case ObjectiveKind::Outlast:{
+            if(trust_)break;   // what the others did is not in his track
+            bool over=false;for(unsigned k=0;k<st.objectives.size();++k)over|=st.objectives[k].kind==ObjectiveKind::Survive&&objectiveDone(stage_,k);
+            const auto& all=(racing(mode_)?field_:convoy_).members();done=over||(all.size()>all.count(self_)&&!others());break;}
         case ObjectiveKind::Hold:{
             unsigned a=0;for(unsigned k=0;k<job_.areas.size();++k)if(job_.areas[k].id==o.area)a=k;
             const unsigned n=mode_==Mode::Coop?convoy_.inside(a):(s.inWorld&&inArea(a,s.at)?1u:0u);
@@ -1645,7 +1667,12 @@ std::string Runner::objectiveLine(const Point& here) const {
     if(job_.start.anywhere&&state_==State::Held)return "Starting together...";
     if(story_&&state_==State::Running&&!storyDone_&&stage_==0)return "Complete "+story_->name;
     if(const auto* p=!t&&state_==State::Running?pointsOf(job_,stage_):nullptr)return std::to_string(racing(mode_)?pointsMine():convoy_.pointsAll())+" of "+std::to_string(p->cases)+" points";
-    // Nothing to go to: how long he still has to stay alive.
+    // Nothing to go to: how many are left, and how far the tar has come.
+    if(!t&&state_==State::Running&&stage_<job_.stages.size())for(auto& o:job_.stages[stage_].objectives)if(o.kind==ObjectiveKind::Outlast){
+        const size_t all=(racing(mode_)?field_:convoy_).members().size()+((racing(mode_)?field_:convoy_).members().count(self_)?0:1);std::string l=all>1?"Be the last one standing: "+std::to_string(standing())+" of "+std::to_string(all)+" left":std::string("Stay in it as long as you can");
+        if(const auto z=tar()){const double d=here.y-*z;l+=d>0?", the tar "+metres(d)+" below you":", you are in the tar";}
+        return l;}
+    // How long he still has to stay alive.
     if(!t&&state_==State::Running&&stage_<job_.stages.size())for(auto& o:job_.stages[stage_].objectives)if(o.kind==ObjectiveKind::Survive&&o.area.empty()){const uint64_t been=lastMs_-std::min(lastMs_,stageMs_),all=uint64_t(o.seconds)*1000;if(been<all)return "Stay alive: "+minutes(all-been)+" left";}
     if(!t)return state_==State::Running?std::string("Stage "+std::to_string(stage_+1)):std::string();
     const double d=route::ground(here,t->second);
@@ -1711,8 +1738,8 @@ std::string verify(const Job& j,const Track& t,Mode m,bool together){
         if(r.state()==State::Finished)break;}
     // A convoy member's track: the convoy's objectives are not all in it (the others reached what he did not), so the
     // replay checks the rules over the whole track and the claimed time against its span from the start.
-    if(m==Mode::Coop||pointsOf(j)){   // nor does a points match: the others' points are not in it either
-        if(r.state()!=State::Running&&r.state()!=State::Suspended)return "the replay does not start";
+    if(m==Mode::Coop||pointsOf(j)||outlastOf(j)){   // nor does a points match, or a last one standing: the others are not in it either
+        if(r.state()!=State::Running&&r.state()!=State::Suspended&&!(outlastOf(j)&&r.state()==State::Finished))return "the replay does not start";
         const uint64_t span=t.points.back().ms-(together?t.points.front().ms:std::min<uint64_t>(t.points.back().ms,t.points[1].ms));
         if(t.claimedMs>span+r.penalty()+ClaimSlackMs)return "the claimed time "+route::clock(t.claimedMs)+" is longer than the track's "+route::clock(span);
 #ifndef MUTANT_JOB_COOP_SPAN

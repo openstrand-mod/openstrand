@@ -405,6 +405,7 @@ void Editor::changed(){
                 s.objectives.push_back(o);break;}
         // So long alive (the rules' "Stay alive for").
         if(!draft_.stages.empty())for(auto& o:draft_.stages[0].objectives)if(o.kind==jobs::ObjectiveKind::Survive&&o.area.empty()&&s.objectives.size()<jobs::ObjectivesMax)s.objectives.push_back(o);
+        if(!draft_.stages.empty())for(auto& o:draft_.stages[0].objectives)if(o.kind==jobs::ObjectiveKind::Outlast&&s.objectives.size()<jobs::ObjectivesMax)s.objectives.push_back(o);
         if(draft_.line&&!draft_.line->decoded.empty())draft_.finish=jobs::Zone{draft_.line->decoded.back(),finishRadius_};
         else if(!undo_.empty()&&undo_.back().line)draft_.finish.reset();   // it was the line's end
         // Cargo and a delivery point: bring it all there.
@@ -847,6 +848,16 @@ std::optional<Result> Editor::settingEdit(const std::vector<std::string>& w,uint
         auto& l=j.stages[0].objectives;l.erase(std::remove_if(l.begin(),l.end(),[](const jobs::Objective& o){return o.kind==jobs::ObjectiveKind::Survive;}),l.end());
         if(*num){jobs::Objective o;o.kind=jobs::ObjectiveKind::Survive;o.seconds=unsigned(*num)*60;l.push_back(o);}
         line=*num?"stay alive for "+value+" min":"no time to stay alive for";}
+    // The floor is tar, and the last one who is not in it.
+    else if(k=="tar"){if(!whole(0,1))return refuse("tar: 0 or 1");if(j.tar.on!=(*num!=0)){j.tar=jobs::Tar();j.tar.on=*num!=0;}line=*num?"the floor is tar":"no tar";}
+    else if(k=="tarrise"||k=="tarwait"||k=="tarfrom"){if(!j.tar.on)return refuse("set tar 1 first");
+        if(k=="tarrise"){if(!whole(1,jobs::TarRiseMax))return refuse("tarrise: 1 to 600 metres a minute");j.tar.rise=unsigned(*num);line="the tar rises "+value+" m a minute";}
+        else if(k=="tarwait"){if(!whole(0,jobs::TarWaitMax))return refuse("tarwait: 0 to 3600 seconds");j.tar.wait=unsigned(*num);line="the tar begins to rise after "+value+" s";}
+        else{if(!whole(jobs::TarLow,jobs::TarHigh-1))return refuse("tarfrom: -1000 to 2999 metres over the start");j.tar.from=int(*num);j.tar.to=std::max(j.tar.to,j.tar.from+1);line="the tar begins "+value+" m over the start";}}
+    else if(k=="outlast"){if(!whole(0,1))return refuse("outlast: 0 or 1");if(!managed_||jobs::pointsOf(draft_))return refuse("a match for points ends with the points");
+        auto& l=j.stages[0].objectives;l.erase(std::remove_if(l.begin(),l.end(),[](const jobs::Objective& o){return o.kind==jobs::ObjectiveKind::Outlast;}),l.end());
+        if(*num){jobs::Objective o;o.kind=jobs::ObjectiveKind::Outlast;l.push_back(o);if(j.modes.front()==M::Coop)j.modes={M::Race,M::Coop};}
+        line=*num?"the last one standing wins":"no last one standing";}
     else if(k=="minutes"){if(!whole(0,720))return refuse("minutes: 0 for no end, to 720");
         if(points)points->seconds=unsigned(*num)*60;else rule(jobs::Rule::TimeLimit,*num>0,unsigned(*num)*60);
         line=*num?value+(*num==1?" minute":" minutes"):"no time limit";}
@@ -1521,7 +1532,7 @@ bool Editor::load(const std::string& text,std::string* why,bool draft){
     std::sort(draft_.modes.begin(),draft_.modes.end(),[](jobs::Mode a,jobs::Mode b){return a>b;});
     // Managed: one stage of the editor's own shape (reach every checkpoint in order, follow the line).
     managed_=draft_.stages.size()==1;
-    if(managed_)for(auto& o:draft_.stages[0].objectives)managed_&=(o.kind==jobs::ObjectiveKind::Reach&&o.order&&!o.all)||o.kind==jobs::ObjectiveKind::Follow||o.kind==jobs::ObjectiveKind::Defeat||o.kind==jobs::ObjectiveKind::Points||(o.kind==jobs::ObjectiveKind::Survive&&o.area.empty())
+    if(managed_)for(auto& o:draft_.stages[0].objectives)managed_&=(o.kind==jobs::ObjectiveKind::Reach&&o.order&&!o.all)||o.kind==jobs::ObjectiveKind::Follow||o.kind==jobs::ObjectiveKind::Defeat||o.kind==jobs::ObjectiveKind::Points||o.kind==jobs::ObjectiveKind::Outlast||(o.kind==jobs::ObjectiveKind::Survive&&o.area.empty())
         ||(o.kind==jobs::ObjectiveKind::Deliver&&o.to=="finish"&&jobs::ownCargo(draft_)&&o.cases==std::min(jobs::ownCargo(draft_),jobs::CasesMax));
     if(managed_&&draft_.finish)finishRadius_=draft_.finish->radius;
     active_=true;shown_=true;level_=0;page_=0;row_=0;changed();edits_=0;

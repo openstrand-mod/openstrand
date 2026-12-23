@@ -80,8 +80,9 @@ struct Path { std::string id,points;std::vector<Point> decoded;PathMode mode=Pat
 struct Area { std::string id;bool circle=true;Point at;unsigned radius=10;std::vector<std::array<double,2>> corners;   // corners: x, z
               bool band=false;double low=0,high=0;
               bool capture=false; };   // a capture zone: whoever holds it alone scores (ObjectiveKind::Points)
+// Outlast: the last one who is still in it (where the stage has a Survive: whoever is when that is over). Alone it has no end.
 // Story: the story entry's own end (a story job only, in its first stage): an order completed, a replay's boss beaten.
-enum class ObjectiveKind : uint8_t { Reach, Follow, Deliver, Defeat, Survive, Hold, Story, Points };
+enum class ObjectiveKind : uint8_t { Reach, Follow, Deliver, Defeat, Survive, Hold, Story, Points, Outlast };
 // Points: the first to `cases` points, or the most when `seconds` are over (0: no end). A capture zone held alone gives a point a
 // second, a checkpoint 10 once, a trap beaten 25, a boss 100. In a convoy the points are everybody's together.
 constexpr unsigned PointsMin=10,PointsLimit=10000,PointsCheckpoint=10,PointsTrap=25,PointsBoss=100,SidesMax=4,BackDefault=8,BackMax=60;
@@ -160,12 +161,17 @@ inline bool standing(const std::string& asset){return buildkinds::find(asset)||s
 inline float standingRadius(const std::string& asset){if(const auto* b=buildkinds::find(asset))return b->radius;if(const auto* s=scenerykinds::find(asset))return s->radius();return 1;}
 struct Content { std::string catalogue,entry; };   // a story job's entry in the story catalogue
 struct Powers { unsigned leap=0,again=0;bool glide=false;bool none() const {return !leap&&!glide;} };   // what everyone can do in this job: how far a whole leap goes (0 none), how many more in the air, gliding
+// The floor is tar: a level over the whole job. It stands `from` metres over the start (less than 0: under it), begins to rise `wait` seconds after the run
+// did, `rise` metres a minute, as far as `to`. Who has it over his head for a moment is out.
+struct Tar { bool on=false;int from=-3,to=500;unsigned rise=10,wait=20; };
+constexpr int TarLow=-1000,TarHigh=3000;constexpr unsigned TarRiseMax=600,TarWaitMax=3600;
+constexpr double TarDeep=1.3,TarDrowned=4;constexpr uint64_t TarMs=1500;
 struct HostileRules { bool shove=true,battery=false; };   // explicit pvp rules always keep friendly fire off
 struct Job {
     unsigned format=FormatPlain;std::string id;unsigned version=1;std::optional<Author> author;std::optional<Fork> forkedFrom;
     std::string name,text;bool story=false;Content contentRef;   // story: "kind": "story" with "content"
     std::vector<Mode> modes{Mode::Coop,Mode::Race};
-    std::optional<HostileRules> pvp;Powers powers;
+    std::optional<HostileRules> pvp;Powers powers;Tar tar;
     unsigned teamMin=1,teamMax=8;Start start;std::optional<Line> line;std::vector<Path> paths;std::vector<Checkpoint> checkpoints;std::vector<Area> areas;
     std::vector<Stage> stages;std::optional<Zone> finish;std::vector<Restriction> restrictions;std::vector<Trigger> triggers;
     std::vector<Object> objects;   // what the job places; a `place` action is held as one Spawn action per object, with its id and a copy of it
@@ -186,7 +192,9 @@ unsigned ownCargo(const Job&);   // how many pieces of cargo the job brings
 unsigned vehiclesOf(const Job&);
 unsigned weatherOf(const Job&);
 unsigned forcesOf(const Job&);
-bool wild(const Job&);           // it has forces, machines, powers or gates
+bool wild(const Job&);           // it has forces, machines, powers, gates or rising tar
+bool outlastOf(const Job&);
+double tarLevel(const Job&,uint64_t ms);   // how high the tar stands so long after the run began (y up)
 // The checkpoint whose middle this is (Runner::target and afterNext name places): two gates may stand over one spot.
 const Checkpoint* checkpointAt(const Job&,const Point&);
 const Objective* pointsOf(const Job&,unsigned stage=0);   // the stage's points objective, nullptr none
@@ -411,6 +419,8 @@ public:
     unsigned pointsRival() const;
     // The score of a points match, the most first: a row for each side, or for each player where there are none (a convoy too).
     struct Score { uint64_t player=0;unsigned side=0,points=0;bool mine=false; };std::vector<Score> scores() const;
+    std::optional<double> tar() const;bool inTar() const {return tarIn_!=0;}   // the rising tar: how high it stands now (nullopt: none), and whether it has him
+    size_t standing() const {return others()+1;}                              // how many are still in it, he with them
     std::vector<ZoneNow> zones() const;   // for each area of the job; only its capture zones say anything
     unsigned pointsMine() const;          // his side's in a team match, else his own
     unsigned sides() const;               // of the points match under way; 0 none
@@ -469,6 +479,7 @@ private:
     std::vector<uint64_t> episode_;                     // per restriction: when the breach began (0 none)
     std::vector<bool> broken_;                          // per restriction: this episode already acted on
     std::vector<uint64_t> through_;bool wild_=false;    // per checkpoint: when he last went through it (a gate; 0 never); forces, machines or powers
+    uint64_t tarIn_=0;                                  // since when the tar is over his head, 0 not
     std::vector<uint64_t> lastFired_;std::vector<bool> condition_,areaIn_;std::vector<uint8_t> met_;std::map<unsigned,unsigned> fallen_;std::vector<uint64_t> holdSince_,surviveSince_;
     std::map<std::pair<unsigned,unsigned>,unsigned> deliveredSaid_;
     std::map<std::pair<int,int>,std::vector<unsigned>> grid_;std::vector<unsigned> wide_;   // areas by grid cell, and those too big for it

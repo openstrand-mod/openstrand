@@ -77,6 +77,10 @@ int main(){
     // A sky race, whole: eight of them, a truck that flies, and it can be played.
     {Bench t;for(auto& p:creator::parts("start:sky")){if(!p.what.empty())for(auto& l:creator::lines(p,creator::spot(p,{0,10,0},90),90))CHECK(t.e.apply(l,{},6).ok);for(auto& l:p.then)CHECK(t.e.apply(l,{},6).ok);}
      const auto& d=t.e.draft();CHECK(t.e.valid()&&d.checkpoints.size()==8&&d.checkpoints[0].gate.yaw==90&&d.checkpoints[2].gate.yaw==180&&d.checkpoints[2].gate.up==70&&d.checkpoints[0].at.x>250&&d.modes.front()==jobs::Mode::Race&&jobs::vehiclesOf(d)==1&&d.objects[0].machine.jets==30&&d.objects[0].machine.wings&&d.objects[0].yaw==90);}
+    // The floor is tar, whole: slabs in the sky a leap apart, each higher than the one before.
+    {Bench t;for(auto& p:creator::parts("start:tar")){if(!p.what.empty())for(auto& l:creator::lines(p,creator::spot(p,{0,10,0},0),0))CHECK(t.e.apply(l,{},6).ok);for(auto& l:p.then)CHECK(t.e.apply(l,{},6).ok);}
+     const auto& d=t.e.draft();CHECK(t.e.valid()&&d.tar.on&&jobs::outlastOf(d)&&d.powers.leap==80&&d.objects.size()==12);for(size_t i=1;i<d.objects.size();++i){const auto &a=d.objects[i-1],&b=d.objects[i];const double far=route::ground(a.spawn.at,b.spawn.at);CHECK(far>30&&far<60&&b.lift-a.lift==120);}
+     bool tar=false,last=false;for(auto& r:creator::settings((t.e.apply("sel none",{},7),t.e))){tar|=r.look.label=="It rises"&&r.look.value=="12 m/min";last|=r.look.label=="Last one standing"&&r.look.on;}CHECK(tar&&last);}
     // A card with several looks: right and left change the one in the hand, it is placed with its front to him, and then its own first setting is which one it is.
     {Bench t;t.hand.hold("look:camp_tent");const auto* i=t.hand.itemOf("look:camp_tent");CHECK(i&&i->looks.size()==22&&t.hand.look()==i->shown);const auto first=t.hand.held();
      t.press(&Buttons::next,t.aim(50,0));CHECK(t.hand.held()==i->looks[(i->shown+1)%22]&&t.hand.item()=="look:camp_tent");t.press(&Buttons::prev,t.aim(50,0));CHECK(t.hand.held()==first);
