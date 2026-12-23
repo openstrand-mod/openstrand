@@ -441,6 +441,18 @@ It comes	出现条件
 With each of them	每一个出现时
 Once all have happened	全部发生后
 It is linked with {#1} things. Each of them brings it, or it waits until every one has happened.	它与{#1}个物件相连。每个都会触发它，或者等到全部发生后才出现。
+Where it comes	出现地点
+At its place, or wherever the player is who brings it: around them, or ahead on their way. Set to only the others, it comes to each of them.	在原处，或在触发它的人那里：围绕其身边，或在其前进的路上。设为“只有其他人”时，会出现在每个人那里。
+At its place	在原处
+Around whoever it is	围绕那个人
+{1} m ahead of them	在那个人前方{1}米
+When someone is near	有人靠近时
+After a time	过一段时间后
+When BTs catch someone	有人被BT抓住时
+When someone goes down	有人倒下时
+This brings it while nothing is linked with it. Whoever is caught or down meets it once they are up again.	没有任何东西与它相连时，由此触发。被抓住或倒下的人重新站起来后才会遇到它。
+After the start	开始之后
+How long the run has been going when it comes.	开始多久之后出现。
 Round again	再来一遍
 Back the same way	原路返回
 Stays there	留在原地
@@ -714,9 +726,119 @@ these already come after it: that would go round in a circle	这些已经在它�
 these come once the others are beaten	这些在其他的被打倒后出现
 it comes when someone gets here	有人到达这里时出现
 it comes when someone is near it again	有人再次靠近它时出现
+Comes when somebody is near	有人靠近时出现
+Comes {1} after the start	开始{1}后出现
+Comes when BTs catch someone	有人被BT抓住时出现
+Comes when someone goes down	有人倒下时出现
+Comes with {1}	与{1}一起出现
+Comes with {1} and {2}	与{1}和{2}一起出现
+Brings {1}	引出{1}
+Brings {1} and {2}	引出{1}和{2}
+It waits {1} s first	先等{1}秒
+This time {1}	这次是{1}
+{1}, in {2} s	{1}，{2}秒后
+A message	一条消息
+The music ends	音乐结束
+The job is lost	任务失败
+Another stage	另一个阶段
+A trap	一个陷阱
+{1}: you are near	{1}：你靠近了
+{1}: someone is in the area	{1}：有人在区域内
+{1}: someone left the area	{1}：有人离开了区域
+{1}: checkpoint {2} is reached	{1}：到达检查点{2}
+{1}: a checkpoint is reached	{1}：到达一个检查点
+{1}: one of the others is beaten	{1}：其他敌人中有一个被打倒
+{1}: {2} of the others are beaten	{1}：其他敌人中有{2}个被打倒
+{1}: the others are beaten	{1}：其他敌人已被打倒
+{1}: {2} s are over	{1}：已过{2}秒
+{1}: the job begins	{1}：任务开始
+{1}: a stage began	{1}：一个阶段开始了
+{1}: a stage is done	{1}：一个阶段完成了
+{1}: someone is down	{1}：有人倒下了
+{1}: someone is caught	{1}：有人被抓住了
+{1}: cargo was lost	{1}：有货物丢失
+{1}: all of it has happened	{1}：全部都已发生
+1 thing	1个东西
+{#1} chosen, within {2} m	已选择{#1}个，在{2}米内
+nothing is within {1} m	{1}米内什么也没有
+What hung on it is gone too	与它相连的也消失了
+nothing to change	没有可更改的
+a story job has its own places	剧情任务有自己的地点
+at most 64 areas	最多64个区域
+choose something first	先选择一样东西
+choose two or more things to group	选择两个或更多东西来编组
+the end of the line is where this job ends	这个任务在线路的终点结束
+there is no such thing	没有这样的东西
+this build has no such piece of scenery	这个版本没有这件布景
+this job is full: at most 500 groups of enemies	这个任务已满：最多500组敌人
+you have 200 things of your own: delete one first	你已有200个自己的东西：先删除一个
+a name is 1 to 48 characters that show	名称为1到48个可见字符
+a name is 1 to 32 letters	名称为1到32个字
+at most {1} characters that show	最多{1}个可见字符
+choose something to keep first: enemies, structures, zones, cargo	先选择要保留的东西：敌人、建筑、区域、货物
+at most 200 things in one	一个里最多200个东西
+choose enemies; a job has room for eight goals	选择敌人；一个任务最多八个目标
+choose an enemy first, then point at where it should walk	先选择一个敌人，再指向它要走去的地方
+at most 16 patrol routes	最多16条巡逻路线
+this one cannot walk a route: MULEs, Demens and soldiers can	它不能走路线：米尔人、极端狂人和士兵可以
+too near: point further away	太近了：指向更远处
+at most 24 points in a route drawn by hand	手绘路线最多24个点
+this point cannot be part of the route	这个点不能加入路线
+Point at the ground where the row should end.	指向这一排要结束的地面。
+Not shown: {1}	未显示：{1}
+Nothing of this kind yet.	这一类还没有。
+Up a cliff, or across a gap.	用来爬上悬崖或越过缺口。
+not here: this server cannot do that yet	这里不行：这个服务器还做不到
+the server said no: {1}	服务器拒绝了：{1}
+the server's answer cannot be read	无法读取服务器的回答
+cannot leave Sam now: {1}	现在不能离开山姆：{1}
+not in play	不在游戏中
+It is {1}'s job, and only {2} can publish it	这是{1}的任务，只有{2}可以发布
 Name of the job	任务名称
 Name of your own thing	你自己物件的名称
 Message for whoever enters here	给走进这里的人的消息
+Enemies ahead	前方有敌人
+This way	这边走
+Watch your step	小心脚下
+Hold this place	守住这里
+It gets worse from here	从这里开始更难
+Take cover	找掩护
+Almost there	快到了
+Do not stop here	别在这里停下
+Look up	抬头看
+Well done	干得好
+Turn back	回头
+Listen	仔细听
+My camp	我的营地
+My arena	我的竞技场
+My outpost	我的前哨
+My ambush	我的伏击点
+My course	我的赛道
+My base	我的基地
+My fort	我的堡垒
+My stage	我的舞台
+First stop	第一站
+Halfway	半路
+The climb	上坡
+The crossing	渡口
+The camp	营地
+The gate	大门
+The drop	悬崖
+The ruins	废墟
+Last stretch	最后一段路
+The top	山顶
+Storm front	风暴前线
+The silent ridge	寂静的山脊
+Through the tar	穿过焦油
+Before dawn	黎明之前
+The iron gate	铁门
+The broken road	破碎的路
+Cold wind	寒风
+High ground	高地
+Lost cargo	丢失的货物
+The long night	漫漫长夜
+Last light	最后的光
+No way back	没有退路
 
 # ==== In the game: the shelf that saves and shares, and what a thing in the job does
 Publish	发布

@@ -470,7 +470,7 @@ bool flycamAllowed(Runtime& r){return r.inWorldNow()&&!(r.cache.local.flags&(ds:
         using P=mod::chat::Press;
         // Ready words, up and down through them: on a controller they are the only ones, so the first is there already.
         {const uint16_t was=flyWritePad;flyWritePad=flyPad().buttons;const uint16_t now_=uint16_t(flyWritePad&~was);if(now_)flyPadUsed=true;else if(!presses.empty())flyPadUsed=false;
-         if(!flyAsked){flyAsked=true;using W=mod::creator::Words;flyIdeas=mod::creator::ideas(*editor,flyKeeps?W::Own:flyAsks.most==mod::jobs::MessageMax?W::Message:flyAsks.what=="Name of the job"?W::Job:W::Thing);flyIdea=flyIdeas.size()-1;
+         if(!flyAsked){flyAsked=true;using W=mod::creator::Words;flyIdeas=mod::creator::ideas(*editor,flyKeeps?W::Own:flyAsks.most==mod::jobs::MessageMax?W::Message:flyAsks.what=="Name of the job"?W::Job:W::Thing,common::tongue::foreign());for(auto& x:flyIdeas)x=common::tongue::say(x);flyIdea=flyIdeas.size()-1;
              flyReady=false;if(flyPadUsed&&flyTyped.empty()){flyIdea=0;flyTyped=flyIdeas[0];flyReady=true;}}
          for(auto b:{std::pair<uint16_t,P::Kind>{0x1,P::Up},{0x2,P::Down},{0x8,P::Down},{0x4,P::Up},{0x1000,P::Enter},{0x2000,P::Escape}})if(now_&b.first){P x{};x.kind=b.second;presses.push_back(x);}
          if(now_&0x4000)flyTyped.clear();}
@@ -501,7 +501,7 @@ bool flycamAllowed(Runtime& r){return r.inWorldNow()&&!(r.cache.local.flags&(ds:
                 for(auto& l:mod::creator::lines(p,on,h))run(l);made.push_back(editor->selected().empty()?std::string():editor->selected().front());}
             for(auto l:p.then){if(const auto n=l.find('@');n!=std::string::npos){const size_t k=size_t(std::atoi(l.c_str()+n+1));l=l.substr(0,n)+(k<made.size()?made[k]:std::string());}run(l);}}
         if(mod::creator::together(id)){run("sel none");for(auto& m:made)run("seladd "+m);run("group");}   // one thing from here on, to be turned and moved as such
-        if(any&&editor->draft().name=="New job")run("write "+mod::creator::ideas(*editor,mod::creator::Words::Job).front());   // a name that fits it
+        if(any&&editor->draft().name=="New job")run("write "+common::tongue::say(mod::creator::ideas(*editor,mod::creator::Words::Job,common::tongue::foreign()).front()));   // a name that fits it
         editor->apply("batch end",{},now);if(any){mod::creator::deal(uint32_t(now));if(!had&&!refused){flyBelow.reset();flyLook(true);}}   // another one the next time; and all of it to look at, M goes back down
         const auto* k=mod::creator::find(id);flySay=refused?"Some of it could not be placed here":(any?"\""+editor->draft().name+"\"":k?k->name:id)+(mod::creator::together(id)?" placed: turn it, move it, or place another":" placed: change anything, or press play");flyGood=!refused;flySaidAt=now;flySayUntil=now+5000;
     }

@@ -111,6 +111,7 @@ kind options.
 | `kind` | a row of `spawnkinds.h` | Now: `spawn KIND`, job `spawn.kind` | S |
 | `count` | 1..the kind's ceiling (1) | Now: the registry, the job format and Strandbox take 1..the kind's own ceiling (`spawnkinds.h` `limit`, at most `CountMax`) | R2 limits; S |
 | `at` | the porter's place, a checkpoint, an area's centre, typed coordinates | Partly: here and checkpoint N (Strandbox `AT`); area centre missing | S |
+| `near` | 0..300 m (none: at `at`) | Built 2026-12-24, not seen live: as the trigger fires, the place is this far ahead of whoever set it off, towards where they go next (else the way they walk), on the ground there; 0 puts the group around them. With `games` `rival` it comes to each of the others. A member's game that does not see who set it off makes no copy. Waves and respawns stay at the place of the first (`jobrunner.cpp` `toRunner`) | S |
 | `ground` | `snap` (snap), `keep` | Partly: every spawn is put on the ground under its point (`groundz.h`, highest surface at most 60 m above); `ground=keep` (the given height) is built for gazers, jellyfish, BT areas and Cliff, and refused for every other kind | S |
 | `formation` | `ring` (ring), `line`, `grid`, `scatter` in a radius | Built (`mod/formation.h`) for the walking kinds, guns, launchers, gazers and Cliff: line and grid `spread` m apart, turned with `yaw`; scatter within `spread` m. The big bosses, tanks, planes and BT areas take only the ring; a list of points is not an option | Pure geometry; S |
 | `spread` | 0..500 m (the kind's own) | Now: job `spawn.spread`, `spawn ... spread M` | S |
@@ -127,7 +128,7 @@ trigger kinds of its own except `cleared`, which makes waves.
 | Porter enters a radius | `enter` / `leave` an area (circle 2..500 m, polygon) | Now (Strandbox: circle, enter, leave) | S |
 | Timer | `after` N s since start or stage; `every` N s | Partly: `every` in the format, not in Strandbox | S |
 | Job stage | `stage` start or end | Partly: format only | S |
-| Porter state | `down`, `caught`, `cases_below` | Now (Strandbox: down, caught) | S |
+| Porter state | `down`, `caught`, `cases_below` | Now (Strandbox: down, caught; an enemy's **It comes**). What such a trigger places waits until the porter is up again; before 2026-12-24 it was refused, because he was down | S |
 | `cleared` | every member of trap T gone (beaten or despawned) | Now: `{"cleared": trigger id}` in format 3 and Strandbox's **Trap cleared** condition | S |
 | `who` | first, each, team | Partly: format only; Strandbox writes `first` | S |
 
@@ -160,7 +161,7 @@ A trap therefore says which games make it (`games`; a trap cleared or given back
 | | `all`: every convoy member within `range` m (300) of the place, each its own copy, bosses too | Now (live 2026-11-26/27) | Each game its own keyed fight |
 | | `host`: the game of the convoy's starter; `player` with `player`: the named player's game | Now (live 2026-11-26/27) | S |
 | | `nearest`: the member nearest the place | Missing: refused as not built | S |
-| | `rival`: in a race or a match, every other runner's game and not his who set it off; in a team match only the other sides'. Once for each trigger while it stands. Alone he gets it himself, to try it | Built 2026-12-24, not seen live | M |
+| | `rival`: in a race or a match, every other runner's game and not his who set it off; in a team match only the other sides'. Once for each trigger while it stands. Alone he gets it himself, to try it | Now (live 2026-12-24, `jobmatch_smoke.py` part `rival`) | M |
 | `owner`, `sync` | members stand at the same places in every game: `owner` (`trigger` or `host`) says where they are and the other copies follow; with `sync=authority` the game of the Sam a member engages owns it (walking kinds; the default with `games` `all` and a walking kind, `sync=owner` keeps the owner's place) | Now (live 2026-11-27; [jobs.md](../reference/features/jobs.md#trap-members-in-the-same-place)); passes the server only under its rule `enemies` | L |
 | shared life | one boss life for the convoy | Now: `TrapLife`, every copy falls to the lowest life seen (live 2026-11-26/27); the story-boss sharing is separate and reads only replays (C7, `storyboss::readLocal`) | L |
 | Markers | the trap's places as HUD markers in Strandbox | Now (the nearest 16 places) | S |
@@ -273,7 +274,7 @@ Gazers (pool 256), catcher jellyfish (pool 400), BT areas and hands (`btareas.h`
 | BT area `radius` | btarea | Now: 10..500 m (`spawn btarea ... spread R`) | S |
 | `density` | btarea | Now: `count` gazers on a ring inside the radius (`btarea X Y Z R N`) | S |
 | `timefall` | btarea | Partly: the game's timed rain influence, renewed every 15 s; strength and length not options | Rain influence (B3, [Shared rain](../../mod/game_offsets.md#shared-rain)); S |
-| `catch_brings` | btarea | Missing: a gazer's catch asks a fight of any type at the porter (C2); a kept territory of a chosen kind listed there makes the catch bring that boss | L |
+| `catch_brings` | btarea | Not an option of the area: a trigger `caught` brings any boss or enemy, with `near` where the runner is (built 2026-12-24, not seen live). In place of the game's own catcher: a gazer's catch asks a fight of any type at the porter (C2); a kept territory of a chosen kind listed there makes the catch bring that boss | L |
 | `hands` place | hands | Partly: inside a BT area the nearest hunting gazer is brought to the point (live once through `huntnear`); the direct crowd request (`0x29b8b50`, `handsAt`) not run | G1, B3; L |
 | `hands` radius | hands | Missing: the crowd request's radius argument (45 m by the game) | M after the request runs |
 | Count | all | Now: pools as ceilings; gazers raise the unit's entity slots (`R+0x24`) | S |
@@ -437,7 +438,8 @@ build that does not know an option refuses the document (an unknown key is refus
 | `until` | `{"after": stage\|run, "seconds": 1..43200, "far": 10..5000}` | `{"after": "stage"}` |
 | `wave` | `{"count": 2..100, "every": 1..3600}` | none (`every` 30) |
 | `respawn` | `{"seconds": 1..3600, "times": 1..1000}` | none |
-| `games`, `player`, `range` | `trigger`, `all`, `host`, `player`, `nearest`, `rival` (the last two are not built); the name with `player`; 10..5000 m | `trigger`, none, 300 |
+| `games`, `player`, `range` | `trigger`, `all`, `host`, `player`, `rival`, `nearest` (the last is not built); the name with `player`; 10..5000 m | `trigger`, none, 300 |
+| `near` | 0..300 m ahead of whoever set it off | none (at its place) |
 | `owner`, `sync` | with `games` `all`: `trigger` or `host`; `owner` or `authority` | `trigger`, none (with `games` `all` and a walking kind: `authority`, else `owner`) |
 | `style`, `preload` | `instant`, `native`; `job`, `trigger`, `off` (neither is built) | the kind's, `job` |
 

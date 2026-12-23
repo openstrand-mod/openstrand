@@ -77,6 +77,8 @@ The card at the top left says whether the job can be played and, if not, what is
   stand evenly between the two ends; **In a row** in their settings says how many, and **Ctrl** and another click takes the row somewhere else.
 - **Songs:** the shelf **Songs** has the game's own. Stay on one to hear it. Placed, it is a zone: whoever walks in hears it. A checkpoint and the start of the job (the rules) can have one too.
 - **Only one of these comes:** choose two to eight groups of enemies and turn it on in their settings. Another one comes each time the job is played.
+- **When it comes, and where:** enemies and bosses come when someone is near their place. **It comes** in their settings makes that a time after the start, the moment BTs catch someone, or someone going down (whoever is caught or down meets them once they are up again).
+  **Where it comes** puts them around whoever brings them, or 30 to 200 m ahead on their way, wherever that is: an ambush that finds you, or a catcher that rises where the BTs had you.
 - **Trouble for the others:** in a race or a match, enemies and bosses can be set to **Only the others** (**Who meets them** in their settings). Let a checkpoint bring them: whoever gets there first sends them to
   every other runner, or in a team match to the other teams. Alone you get them yourself, to try it.
 - **In this job:** the shelf before the last one has everything you placed, with what brings it and how far it is. Take a card and you are there.
@@ -266,7 +268,7 @@ A new trap or trigger fires once, for the first runner who sets it off (change t
   and `respawn.seconds` (back so long after it is beaten) and `wave.count` and `wave.every` (the trap again every so many
   seconds); in a convoy `games` (all: every player near gets the trap, bosses too, one shared boss life; trigger: only
   who set it off; host: only who started the convoy; player: only the player named with `player`, typed as
-  `spawnopt N player "Porter D"`; double quotes and backslashes inside the name use `\"` and `\\`), `range` and
+  `spawnopt N player "Porter D"`; double quotes and backslashes inside the name use `\"` and `\\`), `range`, `near` (so many metres ahead of whoever set it off; 0: around them) and
   `owner` (with all: whose game the others' copies follow, who set it off or
   the host). Every other option is saved with the job and Strandbox says
   "not built yet": such a trap is refused when it fires, with that reason.

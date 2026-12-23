@@ -1103,6 +1103,20 @@ static void coopTraps(){
      {Two w;race(w,"coop");start(w);CHECK(has(w.pa,"spawn titan")==1&&has(w.pb,"spawn titan")==1);}                                                  // no race: everyone near
      {Glue g{1};std::string why;CHECK(g.load(job("{\"games\":\"rival\"}"),"race",f,&why));uint64_t ms=1000;std::vector<std::string> p;auto step=[&](double x){ms+=100;Sample s;s.ms=ms;s.at={x,10,0};s.flagsKnown=true;s.vitals=Vitals::Ok;s.cases=3;g.tick(s,f,ms);for(auto& l:g.takePosts())p.push_back(l.text);};
       for(int i=0;i<30;++i)step(0);g.go(ms,false);for(int i=0;i<60;++i)step(0);for(double x=0;x<=140;x+=0.6)step(x);CHECK(has(p,"spawn titan")==1);}}
+    // near: it comes that far ahead of who set it off, on his way; the others' copies at the same place, when they know where he is; what one sends the
+    // others comes to each of them.
+    {auto where=[](const std::vector<std::string>& v){Point p{-1,0,0};for(auto& l:v)if(l.rfind("spawn titan",0)==0)std::sscanf(l.c_str(),"spawn titan 1 %lf %lf %lf",&p.x,&p.z,&p.y);return p;};
+     Two at,on,rival,lost;run(at,"{\"games\":\"all\",\"near\":0}");at.b.others({{1,{100,12,40}}});start(at);const auto here=where(at.pa),there=where(at.pb);
+     CHECK(here.x>0&&here.x<140&&here.z==0&&here.y==10&&there.x==100&&there.z==40&&there.y==12&&has(at.pa,"near")==0);
+     run(on,"{\"games\":\"all\",\"near\":60}");on.a.floor([](const Point& p){return std::optional<double>(p.x>100?33:20);});on.b.others({{1,here}});start(on);const auto a=where(on.pa),b=where(on.pb);
+     CHECK(std::fabs(mod::route::ground(a,here)-60)<1&&a.x>here.x+30&&a.y==33&&std::fabs(mod::route::ground(b,a))<1&&b.y==10);
+     run(lost,"{\"games\":\"all\",\"near\":60}");start(lost);CHECK(has(lost.pa,"spawn titan")==1&&has(lost.pb,"spawn titan")==0&&has(lost.gb,"not in sight")==1);
+     std::string why;for(auto* g:{&rival.a,&rival.b})CHECK(g->load(job("{\"games\":\"rival\",\"near\":0,\"range\":50}"),"race",f,&why));start(rival);const auto his=where(rival.pb);CHECK(has(rival.pa,"spawn titan")==0&&his.x==0&&his.z==0);}
+    // What comes as he lies there or BTs hold him waits until he is up, and comes once.
+    {Two w;run(w,"{\"games\":\"trigger\",\"near\":0}");for(int i=0;i<30;++i)tick(w,0,0);CHECK(w.a.go(w.ms,true).empty());for(int i=0;i<60;++i)tick(w,0,0);
+     f.down=true;for(double x=0;x<=140;x+=0.6)tick(w,x,0);CHECK(has(w.pa,"spawn titan")==0&&has(w.pa,"rain")==0&&has(w.ga,"waits until he is up")==2&&has(w.la,"did not run")==0);
+     f.down=false;for(int i=0;i<20;++i)tick(w,130,0);CHECK(has(w.pa,"spawn titan")==1&&has(w.pa,"rain")==1&&has(w.pa,"spawn titan 1 130 0")==1);}
+    CHECK(refusal(job("{\"near\":301}")).find("0 to 300")!=std::string::npos&&canonical(must(job("{\"near\":0}"))).find("\"near\":0")!=std::string::npos);
     CHECK(refusal(job("{\"games\":\"player\"}")).find("go together")!=std::string::npos);
     CHECK(trapLifeTrigger(trapLifeArg(63,7,100))==63&&trapLifeMember(trapLifeArg(63,7,100))==7&&trapLifePercent(trapLifeArg(5,2,42))==42);
 }

@@ -880,6 +880,17 @@ std::optional<Result> Editor::settingEdit(const std::vector<std::string>& w,uint
             jobs::Job j=draft_;bool any=false;for(auto& id:selected_)any|=scenejob::enough(j,id,unsigned(*num));
             if(!any)return refuse("it does not come after others");
             remember();draft_=j;const auto held=selected_;changed();selected_=held;return done(*num?"it comes once "+value+" of them are beaten":"it comes once all of them are beaten");}
+        if(k=="comes"||k=="after"){   // what brings enemies nothing is linked with
+            using C=scenejob::Comes;static const std::pair<const char*,C> names[]={{"near",C::Near},{"after",C::After},{"caught",C::Caught},{"down",C::Down}};
+            scenejob::Coming c;c.seconds=scenejob::AfterDefault;bool ok=false;
+            if(k=="after"){if(!num||*num<1||*num>int64_t(jobs::SecondsMax))return refuse("set after SECONDS, 1 to "+std::to_string(jobs::SecondsMax));c={C::After,unsigned(*num)};ok=true;}
+            else for(auto& n:names)if(value==n.first){c.how=n.second;ok=true;}
+            if(!ok)return refuse("set comes near, after, caught or down");
+            jobs::Job j=draft_;bool any=false;for(auto& id:selected_)any|=scenejob::setComing(j,id,c);
+            if(!any)return refuse("only enemies come");
+            const std::string mark="after "+selected_.front();if(!(k=="after"&&mark==setKey_&&now&&now<setAt_+1500&&!undo_.empty()))remember();setKey_=k=="after"?mark:"";setAt_=now;
+            draft_=j;const auto held=selected_;changed();selected_=held;
+            return done(c.how==C::After?"they come "+std::to_string(c.seconds)+" s after the start":c.how==C::Caught?"they come when BTs catch someone":c.how==C::Down?"they come when someone goes down":"they come when someone is near");}
         if(k=="together"){if(value!="0"&&value!="1")return refuse("set together 0 or 1");
             jobs::Job j=draft_;bool any=false;for(auto& id:selected_)any|=scenejob::together(j,id,value=="1");
             if(!any)return refuse("it does not wait for two things");
@@ -983,7 +994,7 @@ std::optional<Result> Editor::sceneEdit(const std::vector<std::string>& w,uint64
     if(v=="pick"||v=="pickadd"){
         if(n.size()!=6)return refuse(v+" X Y Z X Y Z");
         const auto id=s.pick(at(0),at(3));s.select(id,v=="pickadd");selected_=s.selected();
-        return done(selected_.empty()?"nothing chosen":id.empty()?said(selected_.size())+" chosen":"chosen: "+id);}
+        return done(selected_.empty()?"nothing chosen":id.empty()?std::to_string(selected_.size())+" chosen":"chosen: "+id);}
     if(v=="sel"){
         if(w.size()!=2)return refuse("sel ID, next, prev or none");
         const std::string id=w[1]=="next"||w[1]=="prev"?s.next(chosen.empty()?std::string():chosen.front(),w[1]=="next"?1:-1):w[1]=="none"?std::string():w[1];
@@ -991,11 +1002,11 @@ std::optional<Result> Editor::sceneEdit(const std::vector<std::string>& w,uint64
         s.select(id);selected_=s.selected();return done(selected_.empty()?"nothing chosen":"chosen: "+id);}
     if(v=="seladd"){
         if(w.size()!=2||!s.find(w[1]))return refuse("there is no such thing");
-        s.select(w[1],true);selected_=s.selected();return done(selected_.empty()?"nothing chosen":said(selected_.size())+" chosen");}
+        s.select(w[1],true);selected_=s.selected();return done(selected_.empty()?"nothing chosen":std::to_string(selected_.size())+" chosen");}
     if(v=="selnear"){
         if(n.size()!=4||n[3]<=0||n[3]>500)return refuse("selnear X Y Z METRES");
         s.selectWithin(at(0),n[3]);auto l=s.selected();l.erase(std::remove(l.begin(),l.end(),std::string("start")),l.end());selected_=l;
-        return l.empty()?refuse("nothing is within "+std::to_string(int(n[3]))+" m"):done(said(l.size())+" chosen, within "+std::to_string(int(n[3]))+" m");}
+        return l.empty()?refuse("nothing is within "+std::to_string(int(n[3]))+" m"):done(std::to_string(l.size())+" chosen, within "+std::to_string(int(n[3]))+" m");}
     if(v=="keep"){
         std::vector<scene::Object> l;for(auto& id:chosen)l.push_back(*s.find(id));std::string why;
         const auto k=kits::of(rest(w,1),l,&why);if(!k)return refuse(why);
@@ -1176,7 +1187,7 @@ std::optional<Result> Editor::sceneEdit(const std::vector<std::string>& w,uint64
     if(v=="put"&&w[1].rfind("song:",0)==0&&!s.selected().empty())scenejob::setSong(draft_,s.selected().front(),unsigned(std::atoi(w[1].c_str()+5)));
     if(v=="put"&&w[1]=="capture"&&draft_.modes==std::vector<jobs::Mode>{jobs::Mode::Coop}){draft_.modes={jobs::Mode::Race,jobs::Mode::Coop};what+="; whoever holds it alone scores";}
     changed();selected_=s.selected();if(v=="row"){fence_=selected_;fenceTo_=at(0);}
-    if(!removed.empty()){what+="; with it: ";for(size_t i=0;i<removed.size();++i)what+=(i?", ":"")+removed[i];}
+    if(!removed.empty())what+=". What hung on it is gone too";
     return done(what);
 }
 Result Editor::apply(const std::string& text,const Here& h,uint64_t now){

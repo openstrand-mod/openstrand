@@ -42,6 +42,12 @@ bool setSong(jobs::Job&,const std::string& source,unsigned song);
 unsigned picks(const jobs::Job&,const std::string& enemy);
 bool pick(jobs::Job&,const std::vector<std::string>& enemies,bool on);
 unsigned sources(const jobs::Job&,const std::string& enemy,bool* all=nullptr);
+// What brings an enemy that nothing is linked with: someone near its place (as they are placed), so many seconds after the start, BTs that
+// catch a runner, or one who goes down. nullopt: something else brings it (a link, a trigger made by hand). setComing: from now on that; a link goes.
+enum class Comes : uint8_t { Near, After, Caught, Down };
+struct Coming { Comes how=Comes::Near;unsigned seconds=0; };constexpr unsigned AfterDefault=120;
+std::optional<Coming> coming(const jobs::Job&,const std::string& enemy);
+bool setComing(jobs::Job&,const std::string& enemy,const Coming&);
 bool together(jobs::Job&,const std::string& enemy,bool all);
 // Patrol routes. A route short enough to edit by hand (PatrolMax points) shows its points as things "ROUTE.N"; its first is not
 // one while an enemy that walks it stands there: it goes with him. patrol: another point after `after` (an enemy: at the end of

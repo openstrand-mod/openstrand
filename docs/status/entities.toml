@@ -513,7 +513,7 @@ count = { state = "built", ref = "docs/reference/features/spawn-registry.md#kind
 ai = { state = "partly", ref = "docs/VERIFICATION.md#spawn-registry", note = "the game's chain caught the porter in a real area" }
 multi_sam = { state = "built", ref = "docs/reference/features/jobs.md#spawn-traps-in-a-convoy-trapsync", note = "a copy per game" }
 pathing = { state = "n/a" }
-options = { state = "partly", ref = "docs/design/boss-trap-options.md#bts", note = "radius and gazer count; timefall strength and catch_brings designed" }
+options = { state = "partly", ref = "docs/design/boss-trap-options.md#bts", note = "radius and gazer count; timefall strength designed" }
 route = { state = "built", ref = "docs/design/strandbox-dream.md#weather-time-and-bt-areas", note = "SB-WORLD-001 timefall action not live" }
 synced = { state = "partly", ref = "docs/VERIFICATION.md#bt-areas-follow-the-shared-rain", note = "shared rain activates the world's areas" }
 

@@ -438,6 +438,18 @@ It comes	Приходит
 With each of them	С каждым из них
 Once all have happened	Когда произойдёт всё
 It is linked with {#1} things. Each of them brings it, or it waits until every one has happened.	Связей: {#1}. Каждая его приводит, или он ждёт, пока сработают все.
+Where it comes	Где появляется
+At its place, or wherever the player is who brings it: around them, or ahead on their way. Set to only the others, it comes to each of them.	На своём месте или там, где находится тот, кто его вызвал: вокруг него или впереди на его пути. Если выбрано «Только остальные», появляется возле каждого из них.
+At its place	На своём месте
+Around whoever it is	Вокруг этого игрока
+{1} m ahead of them	{1} м впереди него
+When someone is near	Когда кто-то рядом
+After a time	Через некоторое время
+When BTs catch someone	Когда Твари хватают кого-то
+When someone goes down	Когда кто-то падает без сил
+This brings it while nothing is linked with it. Whoever is caught or down meets it once they are up again.	Это вызывает его, пока с ним ничего не связано. Схваченный или упавший игрок встретит его, когда снова встанет на ноги.
+After the start	После старта
+How long the run has been going when it comes.	Сколько времени идёт забег к моменту появления.
 Round again	Снова по кругу
 Back the same way	Назад той же дорогой
 Stays there	Остаётся там
@@ -711,9 +723,119 @@ these already come after it: that would go round in a circle	они уже пр�
 these come once the others are beaten	они приходят, когда остальные побеждены
 it comes when someone gets here	приходит, когда кто-то добирается сюда
 it comes when someone is near it again	приходит, когда кто-то снова рядом
+Comes when somebody is near	Появляется, когда кто-то рядом
+Comes {1} after the start	Появляется через {1} после старта
+Comes when BTs catch someone	Появляется, когда Твари хватают кого-то
+Comes when someone goes down	Появляется, когда кто-то падает без сил
+Comes with {1}	Появляется вместе с: {1}
+Comes with {1} and {2}	Появляется вместе с: {1} и {2}
+Brings {1}	Вызывает: {1}
+Brings {1} and {2}	Вызывает: {1} и {2}
+It waits {1} s first	Сначала ждёт {1} с
+This time {1}	На этот раз {1}
+{1}, in {2} s	{1}, через {2} с
+A message	Сообщение
+The music ends	Музыка заканчивается
+The job is lost	Задание провалено
+Another stage	Другой этап
+A trap	Ловушка
+{1}: you are near	{1}: вы рядом
+{1}: someone is in the area	{1}: кто-то в зоне
+{1}: someone left the area	{1}: кто-то вышел из зоны
+{1}: checkpoint {2} is reached	{1}: достигнута контрольная точка {2}
+{1}: a checkpoint is reached	{1}: достигнута контрольная точка
+{1}: one of the others is beaten	{1}: один из остальных побеждён
+{1}: {2} of the others are beaten	{1}: побеждено остальных: {2}
+{1}: the others are beaten	{1}: остальные побеждены
+{1}: {2} s are over	{1}: прошло {2} с
+{1}: the job begins	{1}: задание начинается
+{1}: a stage began	{1}: начался этап
+{1}: a stage is done	{1}: этап завершён
+{1}: someone is down	{1}: кто-то упал без сил
+{1}: someone is caught	{1}: кто-то схвачен
+{1}: cargo was lost	{1}: груз потерян
+{1}: all of it has happened	{1}: всё это произошло
+1 thing	1 предмет
+{#1} chosen, within {2} m	выбрано: {#1}, в пределах {2} м
+nothing is within {1} m	в пределах {1} м ничего нет
+What hung on it is gone too	То, что от этого зависело, тоже исчезло
+nothing to change	менять нечего
+a story job has its own places	у сюжетного задания свои места
+at most 64 areas	не более 64 зон
+choose something first	сначала выберите что-нибудь
+choose two or more things to group	выберите два предмета или больше, чтобы объединить
+the end of the line is where this job ends	это задание заканчивается в конце линии
+there is no such thing	такого нет
+this build has no such piece of scenery	в этой версии нет такой декорации
+this job is full: at most 500 groups of enemies	задание заполнено: не более 500 групп врагов
+you have 200 things of your own: delete one first	у вас 200 своих предметов: сначала удалите один
+a name is 1 to 48 characters that show	в названии от 1 до 48 видимых символов
+a name is 1 to 32 letters	в названии от 1 до 32 букв
+at most {1} characters that show	не более {1} видимых символов
+choose something to keep first: enemies, structures, zones, cargo	сначала выберите, что сохранить: врагов, постройки, зоны, груз
+at most 200 things in one	не более 200 предметов в одном
+choose enemies; a job has room for eight goals	выберите врагов; в задании место для восьми целей
+choose an enemy first, then point at where it should walk	сначала выберите врага, затем укажите, куда ему идти
+at most 16 patrol routes	не более 16 маршрутов патруля
+this one cannot walk a route: MULEs, Demens and soldiers can	этот не может ходить по маршруту: могут МУЛы, Хомо Деменс и солдаты
+too near: point further away	слишком близко: укажите дальше
+at most 24 points in a route drawn by hand	не более 24 точек в маршруте, нарисованном вручную
+this point cannot be part of the route	эта точка не может быть частью маршрута
+Point at the ground where the row should end.	Укажите на землю, где должен закончиться ряд.
+Not shown: {1}	Не показано: {1}
+Nothing of this kind yet.	Такого пока нет.
+Up a cliff, or across a gap.	Чтобы подняться на скалу или перейти провал.
+not here: this server cannot do that yet	не здесь: этот сервер пока так не умеет
+the server said no: {1}	сервер отказал: {1}
+the server's answer cannot be read	ответ сервера не читается
+cannot leave Sam now: {1}	сейчас нельзя оставить Сэма: {1}
+not in play	не в игре
+It is {1}'s job, and only {2} can publish it	Автор задания: {1}. Опубликовать его может только {2}
 Name of the job	Название задания
 Name of your own thing	Название вашей вещи
 Message for whoever enters here	Сообщение для всех, кто сюда зайдёт
+Enemies ahead	Впереди враги
+This way	Сюда
+Watch your step	Смотрите под ноги
+Hold this place	Удерживайте это место
+It gets worse from here	Дальше будет хуже
+Take cover	В укрытие
+Almost there	Почти на месте
+Do not stop here	Не останавливайтесь здесь
+Look up	Посмотрите вверх
+Well done	Отлично
+Turn back	Поверните назад
+Listen	Слушайте
+My camp	Мой лагерь
+My arena	Моя арена
+My outpost	Мой аванпост
+My ambush	Моя засада
+My course	Моя трасса
+My base	Моя база
+My fort	Мой форт
+My stage	Моя сцена
+First stop	Первая остановка
+Halfway	Полпути
+The climb	Подъём
+The crossing	Переправа
+The camp	Лагерь
+The gate	Ворота
+The drop	Обрыв
+The ruins	Руины
+Last stretch	Последний рывок
+The top	Вершина
+Storm front	Грозовой фронт
+The silent ridge	Безмолвный хребет
+Through the tar	Сквозь смолу
+Before dawn	Перед рассветом
+The iron gate	Железные ворота
+The broken road	Разбитая дорога
+Cold wind	Холодный ветер
+High ground	Высота
+Lost cargo	Потерянный груз
+The long night	Долгая ночь
+Last light	Последний свет
+No way back	Пути назад нет
 
 # ==== In the game: the shelf that saves and shares, and what a thing in the job does
 Publish	Опубликовать

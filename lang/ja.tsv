@@ -441,6 +441,18 @@ It comes	出現条件
 With each of them	それぞれと同時
 Once all have happened	すべて起きたあと
 It is linked with {#1} things. Each of them brings it, or it waits until every one has happened.	{#1}個のものとつながっている。どれか1つで現れるか、すべて起きるまで待つ。
+Where it comes	出現場所
+At its place, or wherever the player is who brings it: around them, or ahead on their way. Set to only the others, it comes to each of them.	置いた場所か、きっかけになった人のところ：その人の周り、または進む先。「ほかの人だけ」にすると、それぞれの人のところに出現します。
+At its place	置いた場所
+Around whoever it is	その人の周り
+{1} m ahead of them	その人の{1} m先
+When someone is near	誰かが近くに来たとき
+After a time	時間がたったら
+When BTs catch someone	誰かがBTに捕まったとき
+When someone goes down	誰かが倒れたとき
+This brings it while nothing is linked with it. Whoever is caught or down meets it once they are up again.	何ともつながっていない間は、これで出現します。捕まった人や倒れた人の前には、起き上がってから出現します。
+After the start	開始から
+How long the run has been going when it comes.	出現するまでの、開始からの時間。
 Round again	繰り返す
 Back the same way	来た道を戻る
 Stays there	その場にとどまる
@@ -714,9 +726,119 @@ these already come after it: that would go round in a circle	それらはすで�
 these come once the others are beaten	ほかが倒されると出現する
 it comes when someone gets here	誰かが着くと出現する
 it comes when someone is near it again	誰かが再び近づくと出現する
+Comes when somebody is near	誰かが近くに来ると出現
+Comes {1} after the start	開始から{1}後に出現
+Comes when BTs catch someone	誰かがBTに捕まると出現
+Comes when someone goes down	誰かが倒れると出現
+Comes with {1}	{1}と一緒に出現
+Comes with {1} and {2}	{1}、{2}と一緒に出現
+Brings {1}	{1}を呼ぶ
+Brings {1} and {2}	{1}と{2}を呼ぶ
+It waits {1} s first	その前に{1}秒待つ
+This time {1}	今回は{1}
+{1}, in {2} s	{1}、{2}秒後
+A message	メッセージ
+The music ends	音楽が終わる
+The job is lost	ジョブ失敗
+Another stage	別のステージ
+A trap	罠
+{1}: you are near	{1}：あなたが近くにいます
+{1}: someone is in the area	{1}：誰かがエリアに入りました
+{1}: someone left the area	{1}：誰かがエリアから出ました
+{1}: checkpoint {2} is reached	{1}：チェックポイント{2}に到達しました
+{1}: a checkpoint is reached	{1}：チェックポイントに到達しました
+{1}: one of the others is beaten	{1}：ほかの1体が倒されました
+{1}: {2} of the others are beaten	{1}：ほかの{2}体が倒されました
+{1}: the others are beaten	{1}：ほかが倒されました
+{1}: {2} s are over	{1}：{2}秒たちました
+{1}: the job begins	{1}：ジョブが始まります
+{1}: a stage began	{1}：ステージが始まりました
+{1}: a stage is done	{1}：ステージが終わりました
+{1}: someone is down	{1}：誰かが倒れました
+{1}: someone is caught	{1}：誰かが捕まりました
+{1}: cargo was lost	{1}：荷物が失われました
+{1}: all of it has happened	{1}：すべての条件がそろいました
+1 thing	1個
+{#1} chosen, within {2} m	{#1}個を選択、{2} m以内
+nothing is within {1} m	{1} m以内には何もありません
+What hung on it is gone too	つながっていたものも消えました
+nothing to change	変えるものがありません
+a story job has its own places	ストーリーのジョブは場所が決まっています
+at most 64 areas	エリアは最大64個
+choose something first	先に何かを選んでください
+choose two or more things to group	まとめるには2つ以上選んでください
+the end of the line is where this job ends	このジョブは線の終わりで終わります
+there is no such thing	それはありません
+this build has no such piece of scenery	このバージョンにはその背景がありません
+this job is full: at most 500 groups of enemies	このジョブはいっぱいです：敵のグループは最大500個
+you have 200 things of your own: delete one first	自分のものが200個あります：先に1つ削除してください
+a name is 1 to 48 characters that show	名前は表示できる文字で1～48文字です
+a name is 1 to 32 letters	名前は1～32文字です
+at most {1} characters that show	表示できる文字で最大{1}文字です
+choose something to keep first: enemies, structures, zones, cargo	先に残すものを選んでください：敵、建設物、エリア、荷物
+at most 200 things in one	1つに最大200個
+choose enemies; a job has room for eight goals	敵を選んでください。目標は1つのジョブに8個までです
+choose an enemy first, then point at where it should walk	先に敵を選び、歩かせる先を指してください
+at most 16 patrol routes	巡回ルートは最大16本
+this one cannot walk a route: MULEs, Demens and soldiers can	これはルートを歩けません：ミュール、ホモ・デメンス、兵士なら歩けます
+too near: point further away	近すぎます：もっと遠くを指してください
+at most 24 points in a route drawn by hand	手で描くルートは最大24点
+this point cannot be part of the route	この点はルートに入れられません
+Point at the ground where the row should end.	列を終える地面を指してください。
+Not shown: {1}	表示できません：{1}
+Nothing of this kind yet.	この種類はまだありません。
+Up a cliff, or across a gap.	崖を登ったり、隙間を渡ったりできます。
+not here: this server cannot do that yet	ここではできません：このサーバーはまだ対応していません
+the server said no: {1}	サーバーに断られました：{1}
+the server's answer cannot be read	サーバーの返事を読めません
+cannot leave Sam now: {1}	今はサムから離れられません：{1}
+not in play	プレイ中ではありません
+It is {1}'s job, and only {2} can publish it	これは{1}のジョブで、公開できるのは{2}だけです
 Name of the job	ジョブの名前
 Name of your own thing	自作ものの名前
 Message for whoever enters here	ここに入った人へのメッセージ
+Enemies ahead	この先に敵
+This way	こっちだ
+Watch your step	足元に注意
+Hold this place	ここを守れ
+It gets worse from here	ここから先はもっと厳しい
+Take cover	身を隠せ
+Almost there	もうすぐだ
+Do not stop here	ここで止まるな
+Look up	上を見ろ
+Well done	よくやった
+Turn back	引き返せ
+Listen	耳を澄ませ
+My camp	自分のキャンプ
+My arena	自分のアリーナ
+My outpost	自分の前哨地
+My ambush	自分の待ち伏せ
+My course	自分のコース
+My base	自分の拠点
+My fort	自分の砦
+My stage	自分のステージ
+First stop	最初の停留所
+Halfway	中間地点
+The climb	登り道
+The crossing	渡り場
+The camp	キャンプ
+The gate	門
+The drop	断崖
+The ruins	廃墟
+Last stretch	最後の道のり
+The top	頂上
+Storm front	嵐の前線
+The silent ridge	静かな尾根
+Through the tar	タールを越えて
+Before dawn	夜明け前
+The iron gate	鉄の門
+The broken road	壊れた道
+Cold wind	冷たい風
+High ground	高台
+Lost cargo	失われた荷物
+The long night	長い夜
+Last light	最後の光
+No way back	後戻りはできない
 
 # ==== In the game: the shelf that saves and shares, and what a thing in the job does
 Publish	公開

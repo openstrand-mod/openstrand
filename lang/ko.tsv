@@ -438,6 +438,18 @@ It comes	등장 조건
 With each of them	하나라도 되면
 Once all have happened	모두 일어나면
 It is linked with {#1} things. Each of them brings it, or it waits until every one has happened.	{#1}개와 연결돼 있어요. 하나라도 되면 나타나거나, 모두 일어날 때까지 기다려요.
+Where it comes	나타나는 곳
+At its place, or wherever the player is who brings it: around them, or ahead on their way. Set to only the others, it comes to each of them.	놓은 자리, 또는 불러낸 사람이 있는 곳: 그 사람 주변이나 가는 길 앞쪽이에요. “다른 사람만”으로 하면 각자에게 나타나요.
+At its place	놓은 자리
+Around whoever it is	그 사람 주변
+{1} m ahead of them	그 사람의 {1} m 앞
+When someone is near	누군가 가까이 있을 때
+After a time	시간이 지난 뒤
+When BTs catch someone	누군가 BT에게 붙잡혔을 때
+When someone goes down	누군가 쓰러졌을 때
+This brings it while nothing is linked with it. Whoever is caught or down meets it once they are up again.	아무것도 연결되지 않은 동안에는 이것이 불러내요. 붙잡히거나 쓰러진 사람은 다시 일어난 뒤에 만나요.
+After the start	시작한 뒤
+How long the run has been going when it comes.	시작하고 얼마나 지나서 나타나는지예요.
 Round again	다시 처음부터
 Back the same way	온 길로 되돌아감
 Stays there	그 자리에 머묾
@@ -711,9 +723,119 @@ these already come after it: that would go round in a circle	이들은 이미 �
 these come once the others are beaten	다른 것들을 쓰러뜨리면 이들이 등장해요
 it comes when someone gets here	누가 여기 오면 등장해요
 it comes when someone is near it again	누가 다시 가까이 오면 등장해요
+Comes when somebody is near	누군가 가까이 오면 나타남
+Comes {1} after the start	시작하고 {1} 뒤에 나타남
+Comes when BTs catch someone	누군가 BT에게 붙잡히면 나타남
+Comes when someone goes down	누군가 쓰러지면 나타남
+Comes with {1}	{1}: 함께 나타남
+Comes with {1} and {2}	{1}, {2}: 함께 나타남
+Brings {1}	{1} 불러옴
+Brings {1} and {2}	{1}, {2} 불러옴
+It waits {1} s first	먼저 {1}초 기다림
+This time {1}	이번에는 {1}
+{1}, in {2} s	{1}, {2}초 뒤
+A message	메시지
+The music ends	음악이 끝남
+The job is lost	임무 실패
+Another stage	다른 단계
+A trap	함정
+{1}: you are near	{1}: 가까이 왔어요
+{1}: someone is in the area	{1}: 누군가 지역에 있어요
+{1}: someone left the area	{1}: 누군가 지역을 떠났어요
+{1}: checkpoint {2} is reached	{1}: 체크포인트 {2}에 도착했어요
+{1}: a checkpoint is reached	{1}: 체크포인트에 도착했어요
+{1}: one of the others is beaten	{1}: 다른 적 하나가 쓰러졌어요
+{1}: {2} of the others are beaten	{1}: 다른 적 {2}명이 쓰러졌어요
+{1}: the others are beaten	{1}: 다른 적이 모두 쓰러졌어요
+{1}: {2} s are over	{1}: {2}초가 지났어요
+{1}: the job begins	{1}: 임무가 시작돼요
+{1}: a stage began	{1}: 단계가 시작됐어요
+{1}: a stage is done	{1}: 단계가 끝났어요
+{1}: someone is down	{1}: 누군가 쓰러졌어요
+{1}: someone is caught	{1}: 누군가 붙잡혔어요
+{1}: cargo was lost	{1}: 화물을 잃었어요
+{1}: all of it has happened	{1}: 모두 이루어졌어요
+1 thing	1개
+{#1} chosen, within {2} m	{#1}개 선택됨, {2} m 이내
+nothing is within {1} m	{1} m 이내에 아무것도 없어요
+What hung on it is gone too	거기에 딸린 것도 사라졌어요
+nothing to change	바꿀 것이 없어요
+a story job has its own places	이야기 임무는 장소가 정해져 있어요
+at most 64 areas	지역은 최대 64개
+choose something first	먼저 무언가를 고르세요
+choose two or more things to group	묶으려면 두 개 이상 고르세요
+the end of the line is where this job ends	이 임무는 선이 끝나는 곳에서 끝나요
+there is no such thing	그런 것은 없어요
+this build has no such piece of scenery	이 버전에는 그 배경 조각이 없어요
+this job is full: at most 500 groups of enemies	이 임무는 가득 찼어요: 적 무리는 최대 500개
+you have 200 things of your own: delete one first	내 물건이 200개예요: 먼저 하나를 지우세요
+a name is 1 to 48 characters that show	이름은 보이는 글자 1~48자예요
+a name is 1 to 32 letters	이름은 1~32자예요
+at most {1} characters that show	보이는 글자로 최대 {1}자
+choose something to keep first: enemies, structures, zones, cargo	먼저 보관할 것을 고르세요: 적, 구조물, 지역, 화물
+at most 200 things in one	하나에 최대 200개
+choose enemies; a job has room for eight goals	적을 고르세요. 한 임무에는 목표가 여덟 개까지예요
+choose an enemy first, then point at where it should walk	먼저 적을 고른 다음 걸어갈 곳을 가리키세요
+at most 16 patrol routes	순찰 경로는 최대 16개
+this one cannot walk a route: MULEs, Demens and soldiers can	이 적은 경로를 걸을 수 없어요: 뮬, 호모 데멘스, 병사는 걸을 수 있어요
+too near: point further away	너무 가까워요: 더 먼 곳을 가리키세요
+at most 24 points in a route drawn by hand	손으로 그린 경로에는 점이 최대 24개
+this point cannot be part of the route	이 점은 경로에 넣을 수 없어요
+Point at the ground where the row should end.	줄이 끝날 땅을 가리키세요.
+Not shown: {1}	보이지 않음: {1}
+Nothing of this kind yet.	이런 종류는 아직 없어요.
+Up a cliff, or across a gap.	절벽을 오르거나 틈을 건널 때 써요.
+not here: this server cannot do that yet	여기서는 안 돼요: 이 서버는 아직 할 수 없어요
+the server said no: {1}	서버가 거절했어요: {1}
+the server's answer cannot be read	서버의 답을 읽을 수 없어요
+cannot leave Sam now: {1}	지금은 샘을 떠날 수 없어요: {1}
+not in play	플레이 중이 아니에요
+It is {1}'s job, and only {2} can publish it	{1} 님의 임무라서 {2} 님만 올릴 수 있어요
 Name of the job	임무 이름
 Name of your own thing	내 물건의 이름
 Message for whoever enters here	여기 들어오는 사람에게 보낼 메시지
+Enemies ahead	앞에 적이 있다
+This way	이쪽이다
+Watch your step	발밑을 조심해
+Hold this place	이곳을 지켜
+It gets worse from here	여기부터 더 힘들다
+Take cover	몸을 숨겨
+Almost there	거의 다 왔다
+Do not stop here	여기서 멈추지 마
+Look up	위를 봐
+Well done	잘했어
+Turn back	돌아가
+Listen	귀를 기울여
+My camp	내 캠프
+My arena	내 경기장
+My outpost	내 전초 기지
+My ambush	내 매복지
+My course	내 코스
+My base	내 기지
+My fort	내 요새
+My stage	내 무대
+First stop	첫 정류장
+Halfway	중간 지점
+The climb	오르막
+The crossing	건널목
+The camp	캠프
+The gate	문
+The drop	낭떠러지
+The ruins	폐허
+Last stretch	마지막 구간
+The top	꼭대기
+Storm front	폭풍 전선
+The silent ridge	고요한 능선
+Through the tar	타르를 지나
+Before dawn	동트기 전
+The iron gate	철문
+The broken road	부서진 길
+Cold wind	차가운 바람
+High ground	고지대
+Lost cargo	잃어버린 화물
+The long night	긴 밤
+Last light	마지막 빛
+No way back	돌아갈 길은 없다
 
 # ==== In the game: the shelf that saves and shares, and what a thing in the job does
 Publish	공개

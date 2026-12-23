@@ -438,6 +438,18 @@ It comes	Es kommt
 With each of them	Mit jedem davon
 Once all have happened	Wenn alle eingetreten sind
 It is linked with {#1} things. Each of them brings it, or it waits until every one has happened.	Es ist mit {#1} Dingen verknüpft. Jedes davon bringt es, oder es wartet, bis jedes eingetreten ist.
+Where it comes	Wo es kommt
+At its place, or wherever the player is who brings it: around them, or ahead on their way. Set to only the others, it comes to each of them.	An seinem Platz oder dort, wo die Person ist, die es auslöst: um sie herum oder voraus auf ihrem Weg. Bei „Nur die anderen“ kommt es zu jedem von ihnen.
+At its place	An seinem Platz
+Around whoever it is	Rund um die Person
+{1} m ahead of them	{1} m vor der Person
+When someone is near	Wenn jemand in der Nähe ist
+After a time	Nach einiger Zeit
+When BTs catch someone	Wenn GDs jemanden fangen
+When someone goes down	Wenn jemand zu Boden geht
+This brings it while nothing is linked with it. Whoever is caught or down meets it once they are up again.	Das löst es aus, solange nichts damit verbunden ist. Wer gefangen oder am Boden ist, begegnet ihm erst, wenn er wieder steht.
+After the start	Nach dem Start
+How long the run has been going when it comes.	Wie lange der Lauf schon dauert, wenn es kommt.
 Round again	Noch mal von vorn
 Back the same way	Denselben Weg zurück
 Stays there	Bleibt dort
@@ -711,9 +723,119 @@ these already come after it: that would go round in a circle	diese kommen schon 
 these come once the others are beaten	diese kommen, wenn die anderen besiegt sind
 it comes when someone gets here	es kommt, wenn jemand hier ankommt
 it comes when someone is near it again	es kommt, wenn jemand wieder in seine Nähe kommt
+Comes when somebody is near	Kommt, wenn jemand in der Nähe ist
+Comes {1} after the start	Kommt {1} nach dem Start
+Comes when BTs catch someone	Kommt, wenn GDs jemanden fangen
+Comes when someone goes down	Kommt, wenn jemand zu Boden geht
+Comes with {1}	Kommt mit {1}
+Comes with {1} and {2}	Kommt mit {1} und {2}
+Brings {1}	Bringt {1}
+Brings {1} and {2}	Bringt {1} und {2}
+It waits {1} s first	Es wartet vorher {1} s
+This time {1}	Diesmal {1}
+{1}, in {2} s	{1}, in {2} s
+A message	Eine Nachricht
+The music ends	Die Musik endet
+The job is lost	Der Job ist gescheitert
+Another stage	Eine andere Etappe
+A trap	Eine Falle
+{1}: you are near	{1}: du bist in der Nähe
+{1}: someone is in the area	{1}: jemand ist im Bereich
+{1}: someone left the area	{1}: jemand hat den Bereich verlassen
+{1}: checkpoint {2} is reached	{1}: Kontrollpunkt {2} ist erreicht
+{1}: a checkpoint is reached	{1}: ein Kontrollpunkt ist erreicht
+{1}: one of the others is beaten	{1}: einer der anderen ist besiegt
+{1}: {2} of the others are beaten	{1}: {2} der anderen sind besiegt
+{1}: the others are beaten	{1}: die anderen sind besiegt
+{1}: {2} s are over	{1}: {2} s sind um
+{1}: the job begins	{1}: der Job beginnt
+{1}: a stage began	{1}: eine Etappe hat begonnen
+{1}: a stage is done	{1}: eine Etappe ist geschafft
+{1}: someone is down	{1}: jemand ist bewusstlos
+{1}: someone is caught	{1}: jemand ist gefangen
+{1}: cargo was lost	{1}: Fracht ging verloren
+{1}: all of it has happened	{1}: alles davon ist passiert
+1 thing	1 Ding
+{#1} chosen, within {2} m	{#1} gewählt, im Umkreis von {2} m
+nothing is within {1} m	nichts im Umkreis von {1} m
+What hung on it is gone too	Was daran hing, ist auch weg
+nothing to change	nichts zu ändern
+a story job has its own places	ein Story-Job hat seine eigenen Orte
+at most 64 areas	höchstens 64 Bereiche
+choose something first	wähle zuerst etwas
+choose two or more things to group	wähle zwei oder mehr Dinge zum Gruppieren
+the end of the line is where this job ends	dieser Job endet am Ende der Linie
+there is no such thing	das gibt es nicht
+this build has no such piece of scenery	diese Version hat dieses Kulissenteil nicht
+this job is full: at most 500 groups of enemies	dieser Job ist voll: höchstens 500 Gegnergruppen
+you have 200 things of your own: delete one first	du hast 200 eigene Dinge: lösche erst eines
+a name is 1 to 48 characters that show	ein Name hat 1 bis 48 sichtbare Zeichen
+a name is 1 to 32 letters	ein Name hat 1 bis 32 Zeichen
+at most {1} characters that show	höchstens {1} sichtbare Zeichen
+choose something to keep first: enemies, structures, zones, cargo	wähle zuerst etwas zum Behalten: Gegner, Konstruktionen, Bereiche, Fracht
+at most 200 things in one	höchstens 200 Dinge in einem
+choose enemies; a job has room for eight goals	wähle Gegner; ein Job hat Platz für acht Ziele
+choose an enemy first, then point at where it should walk	wähle zuerst einen Gegner und zeig dann, wohin er gehen soll
+at most 16 patrol routes	höchstens 16 Patrouillenwege
+this one cannot walk a route: MULEs, Demens and soldiers can	dieser kann keinen Weg gehen: MULEs, Homo Demens und Soldaten können es
+too near: point further away	zu nah: zeig weiter weg
+at most 24 points in a route drawn by hand	höchstens 24 Punkte in einem von Hand gezeichneten Weg
+this point cannot be part of the route	dieser Punkt kann nicht zum Weg gehören
+Point at the ground where the row should end.	Zeig auf den Boden, wo die Reihe enden soll.
+Not shown: {1}	Nicht gezeigt: {1}
+Nothing of this kind yet.	Davon gibt es noch nichts.
+Up a cliff, or across a gap.	Eine Klippe hinauf oder über eine Lücke.
+not here: this server cannot do that yet	nicht hier: dieser Server kann das noch nicht
+the server said no: {1}	der Server hat abgelehnt: {1}
+the server's answer cannot be read	die Antwort des Servers ist nicht lesbar
+cannot leave Sam now: {1}	Sam lässt sich gerade nicht verlassen: {1}
+not in play	nicht im Spiel
+It is {1}'s job, and only {2} can publish it	Der Job gehört {1}, und nur {2} kann ihn veröffentlichen
 Name of the job	Name des Jobs
 Name of your own thing	Name deines eigenen Dings
 Message for whoever enters here	Nachricht für alle, die hier hineingehen
+Enemies ahead	Gegner voraus
+This way	Hier entlang
+Watch your step	Pass auf, wo du hintrittst
+Hold this place	Halte diesen Ort
+It gets worse from here	Ab hier wird es schlimmer
+Take cover	Geh in Deckung
+Almost there	Fast da
+Do not stop here	Hier nicht anhalten
+Look up	Schau nach oben
+Well done	Gut gemacht
+Turn back	Kehr um
+Listen	Hör hin
+My camp	Mein Lager
+My arena	Meine Arena
+My outpost	Mein Außenposten
+My ambush	Mein Hinterhalt
+My course	Mein Parcours
+My base	Meine Basis
+My fort	Meine Festung
+My stage	Meine Bühne
+First stop	Erster Halt
+Halfway	Halbzeit
+The climb	Der Aufstieg
+The crossing	Die Überquerung
+The camp	Das Lager
+The gate	Das Tor
+The drop	Der Abgrund
+The ruins	Die Ruinen
+Last stretch	Letzte Strecke
+The top	Der Gipfel
+Storm front	Sturmfront
+The silent ridge	Der stille Grat
+Through the tar	Durch den Teer
+Before dawn	Vor dem Morgengrauen
+The iron gate	Das eiserne Tor
+The broken road	Die zerstörte Straße
+Cold wind	Kalter Wind
+High ground	Anhöhe
+Lost cargo	Verlorene Fracht
+The long night	Die lange Nacht
+Last light	Letztes Licht
+No way back	Kein Zurück
 
 # ==== In the game: the shelf that saves and shares, and what a thing in the job does
 Publish	Veröffentlichen

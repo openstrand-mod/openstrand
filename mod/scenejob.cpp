@@ -8,8 +8,9 @@ namespace {
 unsigned whole(float v,unsigned lo,unsigned hi){const float r=std::round(v);return r<float(lo)?lo:r>float(hi)?hi:unsigned(r);}
 bool same(const jobs::Point& a,const jobs::Point& b){return a.x==b.x&&a.y==b.y&&a.z==b.z;}
 template<class L> bool has(const L& l,const std::string& id){for(auto& x:l)if(x.id==id)return true;return false;}
-bool byItself(const jobs::Trigger& t){   // made here for things placed with no trigger: they come when a runner is near
-    if(t.when.kind!=jobs::WhenKind::Near||!t.once||t.who!=jobs::Who::First)return false;
+bool byItself(const jobs::Trigger& t){   // made here for things nothing is linked with: they come when a runner is near, after a time, when BTs catch one or he goes down
+    using W=jobs::WhenKind;const auto k=t.when.kind;
+    if((k!=W::Near&&k!=W::Caught&&k!=W::Down&&(k!=W::After||t.when.sinceStage))||(k!=W::Near&&!t.also.empty())||!t.once||t.who!=jobs::Who::First)return false;
     for(auto& a:t.actions)if(a.kind!=jobs::ActionKind::Spawn)return false;
     return true;}
 }
@@ -286,6 +287,23 @@ bool pick(jobs::Job& j,const std::vector<std::string>& given,bool on){
         for(auto& id:ids)if(want.count(id)){want.insert(ids.begin(),ids.end());break;}   // one of them had to be beaten: the one that comes has to
         sweep(j);j.triggers.push_back(t);setGoals(j,want);prune(j);jobs::expand(j);return picks(j,ids[0])==ids.size();}
     return false;}
+std::optional<Coming> coming(const jobs::Job& j,const std::string& enemy){
+    const jobs::Trigger* by=nullptr;for(auto& t:j.triggers)if(places(t,enemy)){if(by||!byItself(t)||!t.also.empty())return std::nullopt;by=&t;}
+    if(!by)return std::nullopt;
+    using W=jobs::WhenKind;const auto k=by->when.kind;return Coming{k==W::After?Comes::After:k==W::Caught?Comes::Caught:k==W::Down?Comes::Down:Comes::Near,k==W::After?by->when.seconds:0};}
+bool setComing(jobs::Job& j,const std::string& enemy,const Coming& c){
+    bool known=false;for(auto& o:j.objects)known|=!o.fixed()&&o.id==enemy;
+    if(!known)return false;
+    const auto want=goals(j);const auto ids=companions(j,enemy);
+    // Others wait for this group to be beaten: the trigger they name stays the one that brings it.
+    std::string keep;for(auto& t:j.triggers)if(places(t,enemy)&&(t.pick||t.actions.size()==1))for(auto& x:j.triggers)for(auto& w:conditions(x))if(w.kind==jobs::WhenKind::Cleared&&w.ref==t.id)keep=t.id;
+    for(size_t i=0;i<j.triggers.size();++i)for(auto& id:ids)without(j,i,id);
+    sweep(j);
+    if(j.triggers.size()>=jobs::TriggersMax)return false;
+    jobs::Trigger t;t.id=keep.empty()?freshId(j):keep;using W=jobs::WhenKind;
+    t.when.kind=c.how==Comes::After?W::After:c.how==Comes::Caught?W::Caught:c.how==Comes::Down?W::Down:W::Near;
+    if(c.how==Comes::After)t.when.seconds=c.seconds;else if(c.how==Comes::Near)t.when.metres=jobs::NearDefault;
+    bring(j,t,ids);j.triggers.push_back(t);setGoals(j,want);prune(j);jobs::expand(j);return true;}
 unsigned sources(const jobs::Job& j,const std::string& enemy,bool* all){
     unsigned n=0;if(all)*all=false;
     for(auto& t:j.triggers)if(places(t,enemy)&&plain(t)&&!byItself(t)){n+=unsigned(conditions(t).size());if(all&&!t.also.empty())*all=true;}

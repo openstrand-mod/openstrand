@@ -489,6 +489,11 @@ after the setup before the reads), `asserts` and `cleanup`. Each assert names a 
   SB-PATH-016 | Accept: After `despawn all` the mod holds no path (`mod_paths=0`), the one it made was torn down
   natively (`paths_torn=1`) and the world's registered patrol path count is what it was before (`paths_delta=0`). |
   Matrix: yes
+- [ ] **SB-PATH-019** What a trigger brings comes to whoever set it off: around them, or so many metres ahead on their
+  way (`near`).
+  Built not live (value 3, size M) | docs/players/strandbox.md: **Where it comes** (2026-12-24) | Depends on:
+  SB-TRIG-001 | Accept: With `near` 60 the group's members stand 45 to 75 m from the porter as they appear, on the
+  ground. | Matrix: no
 
 ## Structures, props and assets
 
@@ -602,9 +607,11 @@ after the setup before the reads), `asserts` and `cleanup`. Each assert names a 
   Live-proven (value 3, size M) | live 2026-11-25 (lab record; to be added to VERIFICATION.md) (rain and gazers only; a
   new area's registration with the gazer manager is unknown) | Depends on: SB-ENEMY-003 | Accept: The BT area state
   lists the area and its gazers. | Matrix: yes
-- [ ] **SB-WORLD-006** A BT area's catch brings a chosen boss (`catch_brings`).
-  Designed (value 2, size L) | docs/design/boss-trap-options.md#bts (a kept territory listed there) | Depends on:
-  SB-WORLD-005 | Accept: Caught in the area, the porter faces the chosen kind. | Matrix: needs `porterstate`
+- [ ] **SB-WORLD-006** When BTs catch a runner, a chosen boss or group comes where the runner is.
+  Built not live (value 2, size L) | a trigger `caught` with the option `near`
+  (docs/design/boss-trap-options.md#placement), 2026-12-24; before, what it placed was refused, since the porter was
+  down; not seen live | Depends on: SB-WORLD-005 | Accept: Caught by a BT and free again, the porter has the chosen
+  kind within 60 m. | Matrix: needs `porterstate`
 - [ ] **SB-WORLD-007** A BT area's timefall strength and length are options.
   Designed (value 1, size S) | docs/design/boss-trap-options.md#bts (`timefall`) | Depends on: SB-WORLD-005 | Accept: An
   area with timefall 120 s reads rain for 120 s, then none. | Matrix: no
@@ -679,6 +686,10 @@ after the setup before the reads), `asserts` and `cleanup`. Each assert names a 
   Live-proven (value 2, size S) | message: VERIFICATION.md#strandbox (live 2026-11-23) (the editor loop); marker,
   succeed, fail and stage: `actadd` (game-free tests); live 2026-12-23 (`dskit probe matrix`) | Depends on: none |
   Accept: A fail action ends the run as failed with its reason. | Matrix: yes
+- [ ] **SB-TRIG-019** From the air, an enemy can come a time after the start, when BTs catch a runner, or when one goes
+  down.
+  Built not live (value 2, size S) | docs/players/strandbox.md: **It comes** (2026-12-24) | Depends on: SB-TRIG-001 |
+  Accept: Set to a minute, the group is there 60 to 65 s after the start. | Matrix: no
 
 ## Testing a job
 
@@ -1009,16 +1020,16 @@ SB-PLACE-003 one that waits for its feature.
 | Placing and editing | 22 | 1 | 1 | 0 | 0 | 24 |
 | Enemies and bosses: kinds, counts, speed | 26 | 1 | 0 | 0 | 8 | 35 |
 | Boss options | 15 | 2 | 2 | 0 | 11 | 30 |
-| Movement, routes and targeting | 10 | 4 | 2 | 1 | 1 | 18 |
+| Movement, routes and targeting | 10 | 5 | 2 | 1 | 1 | 19 |
 | Structures, props and assets | 6 | 1 | 0 | 2 | 0 | 9 |
 | Cargo, orders and objectives | 11 | 1 | 1 | 0 | 3 | 16 |
-| Weather, time and BT areas | 3 | 2 | 3 | 0 | 1 | 9 |
-| Triggers and logic | 14 | 3 | 0 | 0 | 1 | 18 |
+| Weather, time and BT areas | 3 | 3 | 2 | 0 | 1 | 9 |
+| Triggers and logic | 14 | 4 | 0 | 0 | 1 | 19 |
 | Testing a job | 11 | 0 | 0 | 0 | 0 | 11 |
 | Convoy, race, hostile mode and co-op | 12 | 0 | 2 | 2 | 0 | 16 |
 | Save, share and publish | 11 | 4 | 1 | 1 | 0 | 17 |
 | Interface in the game | 16 | 1 | 0 | 0 | 0 | 17 |
 | Limits and safety | 7 | 5 | 0 | 0 | 0 | 12 |
-| **All** | **164** | **25** | **12** | **6** | **25** | **232** |
+| **All** | **164** | **28** | **11** | **6** | **25** | **234** |
 
-By value: value 3: 81 of 91 Live-proven; value 2: 78 of 99 Live-proven; value 1: 5 of 42 Live-proven.
+By value: value 3: 81 of 92 Live-proven; value 2: 78 of 100 Live-proven; value 1: 5 of 42 Live-proven.

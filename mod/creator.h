@@ -58,7 +58,7 @@ std::string because(const jobs::Job&,const std::string& trigger,unsigned picked=
 // Words to choose from instead of typing them (a controller has no letters): names for this job, for a thing of it or of the player's own, messages.
 // They fit the job as it is, and another job begins with another one.
 enum class Words : uint8_t { Job, Thing, Own, Message };
-std::vector<std::string> ideas(const jobeditor::Editor&,Words);
+std::vector<std::string> ideas(const jobeditor::Editor&,Words,bool whole=false);   // whole: for a job, names that a table of words can have (another language)
 struct View {
     std::vector<Deed> deeds;
     const jobeditor::Editor* editor=nullptr;const flyedit::Hand* hand=nullptr;flyedit::Aim aim;flyedit::Seen seen;bool pad=false;

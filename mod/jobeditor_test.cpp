@@ -500,7 +500,7 @@ int main(){
      // Deleting an area takes the trigger it set off with it, and says so; undo brings both back.
      assert(ok("put area 90 10 0")&&ok("size 40")&&x.draft().areas[0].radius==40);const auto area=x.draft().areas[0].id;
      assert(ok("message 0 0 0 Careful")&&x.draft().triggers.size()==3&&x.valid());assert(ok("sel "+area));
-     {const auto r=x.apply("del",at(0,0));assert(r.ok&&r.line.find("trigger t3")!=std::string::npos&&x.valid()&&x.draft().triggers.size()==2&&x.draft().areas.empty());}
+     {const auto r=x.apply("del",at(0,0));assert(r.ok&&r.line.find("What hung on it is gone too")!=std::string::npos&&x.valid()&&x.draft().triggers.size()==2&&x.draft().areas.empty());}
      assert(ok("undo")&&x.draft().triggers.size()==3&&x.draft().areas.size()==1&&x.valid());
      // A structure stands by itself: no trigger, its facing kept, and it goes through the document unchanged.
      {const auto triggers=x.draft().triggers.size();assert(ok("put shelter 70 10 30")&&ok("turn 90")&&x.valid()&&x.draft().triggers.size()==triggers&&x.draft().objects.back().structure=="shelter"&&x.draft().objects.back().yaw==90);
@@ -555,6 +555,16 @@ int main(){
       assert(scenejob::links(d.draft()).size()==3&&go("sel "+id[2])&&!go("link "+id[0])&&!go("link "+id[2]));
       std::string why;jobeditor::Editor y;assert(y.load(d.document(),&why)&&y.document()==d.document());
       assert(go("sel "+id[0])&&go("link "+id[2])&&of(id[2]).when.kind==jobs::WhenKind::Near&&go("link "+id[2])&&go("del")&&d.valid()&&of(id[2]).when.kind==jobs::WhenKind::Near&&d.draft().objects.size()==2);}
+     // What brings a group nothing is linked with: someone near, a time, BTs that catch someone, one who goes down. A link replaces it, and what waits for the group still does.
+     {jobeditor::Editor d;d.apply("new",at(0,0),1);auto go=[&](const std::string& l){return d.apply(l,at(0,0)).ok;};using C=scenejob::Comes;using W=jobs::WhenKind;assert(go("put checkpoint 50 10 0")&&go("put area 100 10 0")&&go("put mule 120 10 0")&&go("put mule 150 10 0"));
+      const auto area=d.draft().areas[0].id,a=d.draft().objects[0].id,b=d.draft().objects[1].id;auto of=[&](const std::string& o){const jobs::Trigger* r=nullptr;unsigned n=0;for(auto& t:d.draft().triggers)for(auto& x:t.actions)if(x.object==o){r=&t;++n;}assert(n==1);return *r;};
+      auto how=[&](const std::string& o){const auto c=scenejob::coming(d.draft(),o);return c?int(c->how):-1;};
+      assert(how(a)==int(C::Near)&&go("sel "+a)&&go("set comes caught")&&d.valid()&&how(a)==int(C::Caught)&&of(a).when.kind==W::Caught&&of(a).once&&how(b)==int(C::Near)&&d.selected().front()==a);
+      assert(go("set after 300")&&how(a)==int(C::After)&&scenejob::coming(d.draft(),a)->seconds==300&&!of(a).when.sinceStage&&!go("set after 0")&&!go("set comes never")&&go("set comes down")&&of(a).when.kind==W::Down&&d.valid());
+      assert(go("set goal 1")&&go("sel "+b)&&go("set comes after")&&scenejob::coming(d.draft(),b)->seconds==scenejob::AfterDefault&&scenejob::goals(d.draft()).count(a)&&d.valid());
+      assert(go("sel "+a)&&go("link "+b)&&how(b)==-1&&go("set comes caught")&&of(b).when.ref==of(a).id&&scenejob::goals(d.draft()).count(a)&&d.valid());   // the second still comes once the first is beaten
+      assert(go("sel "+area)&&go("link "+a)&&how(a)==-1&&of(a).when.kind==W::Enter&&go("link "+a)&&how(a)==int(C::Near));
+      std::string why;jobeditor::Editor y;assert(y.load(d.document(),&why)&&y.document()==d.document());}
      // How many of those before it are enough: half, one, all; their own number changes, and it never asks for more than there are.
      {jobeditor::Editor d;d.apply("new",at(0,0),1);auto go=[&](const std::string& l){return d.apply(l,at(0,0)).ok;};assert(go("put checkpoint 50 10 0")&&go("put mule 120 10 0")&&go("set count 5")&&go("put mule 150 10 0"));const auto a=d.draft().objects[0].id,b=d.draft().objects[1].id;unsigned of=9;
       assert(scenejob::after(d.draft(),b,&of)==0&&of==0&&!go("set enough 3")&&go("sel "+a)&&go("link "+b)&&scenejob::after(d.draft(),b,&of)==0&&of==5&&go("sel "+b)&&go("set enough 3")&&d.valid()&&scenejob::after(d.draft(),b,&of)==3);

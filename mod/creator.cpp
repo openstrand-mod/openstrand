@@ -82,7 +82,7 @@ double ground2(const jobs::Point& a,const jobs::Point& b){return std::hypot(a.x-
 }
 namespace {
 struct Option { const char* name;const char* label;const char* unit;const char* off;int first,step;const char* help; };
-extern const Option Options[20];
+extern const Option Options[21];
 constexpr unsigned MembersDrawn=40,ArmedAtOnce=120;
 bool offered(const Option&,const std::string& kind,const trapopts::Options& has,spawnkinds::Behaviour);   // this build can do it with this one
 // What can be set on a thing, for the catalogue: "Size|Name|...".
@@ -215,7 +215,9 @@ std::vector<Deed> placed(const jobeditor::Editor& e,const flyedit::Point& from){
         if(o.count>1)c.name+=" x"+std::to_string(o.count);
         // What brings it: the places and groups linked with it, or by itself.
         if(o.kind==K::Enemy){std::string by;unsigned n=0;for(auto& l:scenejob::links(j))if(l.second==o.id&&n<2){by+=(n?" and ":"")+called(l.first);++n;}
-            c.text=n?"Comes with "+by:"Comes when somebody is near";for(auto& x:j.objects)if(x.id==o.id&&x.spawn.options.has("wait"))c.text+=", "+x.spawn.options.get("wait")+" s later";}
+            c.text=n?"Comes with "+by:"Comes when somebody is near";
+            if(const auto w=scenejob::coming(j,o.id)){using C=scenejob::Comes;if(w->how==C::After)c.text="Comes "+clock(w->seconds)+" after the start";else if(w->how==C::Caught)c.text="Comes when BTs catch someone";else if(w->how==C::Down)c.text="Comes when someone goes down";}
+            for(auto& x:j.objects)if(x.id==o.id&&x.spawn.options.has("wait"))c.text+=". It waits "+x.spawn.options.get("wait")+" s first";}
         else if(o.kind==K::Area){std::string of;unsigned n=0;for(auto& l:scenejob::links(j))if(l.first==o.id&&n<2){of+=(n?" and ":"")+called(l.second);++n;}c.text=n?"Brings "+of:k?k->text:"";}
         else c.text=c.name==kind||o.kind==K::Checkpoint?k?k->text:"":kind;
         const double d=std::hypot(o.at.x-from.x,o.at.z-from.z);c.tag=d>=1000?std::to_string(int(d/100+.5)/10)+"."+std::to_string(int(d/100+.5)%10)+" km":std::to_string(int(d+.5))+" m";
@@ -228,8 +230,8 @@ std::string because(const jobs::Job& j,const std::string& trigger,unsigned picke
     std::string what;int wait=0;using A=jobs::ActionKind;using W=jobs::WhenKind;
     for(auto& a:t->actions){std::string one;if(picked&&a.kind==A::Spawn&&picked!=unsigned(&a-t->actions.data())+1)continue;
         if(a.kind==A::Spawn){const auto* k=find(a.spawn);std::string name=k?k->name:a.spawn;for(auto& o:j.objects)if(o.id==a.object&&!o.name.empty())name=o.name;
-            one=(a.count>1?std::to_string(a.count)+" ":"")+name;wait=std::max(wait,a.options.number("wait",0));}
-        else if(a.kind==A::Message)one="A message";else if(a.kind==A::Rain)one="Timefall";else if(a.kind==A::Song)one=a.song?songName(a.song):"Silence";else if(a.kind==A::Succeed)one="The job is done";else if(a.kind==A::Fail)one="The job is lost";else if(a.kind==A::Stage)one="Another stage";else one="A trap";
+            one=name+(a.count>1?" x"+std::to_string(a.count):"");wait=std::max(wait,a.options.number("wait",0));}
+        else if(a.kind==A::Message)one="A message";else if(a.kind==A::Rain)one="Timefall";else if(a.kind==A::Song)one=a.song?songName(a.song):"The music ends";else if(a.kind==A::Succeed)one="The job is done";else if(a.kind==A::Fail)one="The job is lost";else if(a.kind==A::Stage)one="Another stage";else one="A trap";
         what+=(what.empty()?"":", ")+one;}
     if(what.empty())return {};
     if(picked)what="This time "+what;
@@ -237,13 +239,16 @@ std::string because(const jobs::Job& j,const std::string& trigger,unsigned picke
     auto why=[&](const jobs::When& w)->std::string{switch(w.kind){
         case W::Near:return "you are near";case W::Enter:return "someone is in the area";case W::Leave:return "someone left the area";
         case W::Checkpoint:for(size_t i=0;i<j.checkpoints.size();++i)if(j.checkpoints[i].id==w.ref)return "checkpoint "+std::to_string(i+1)+" is reached";return "a checkpoint is reached";
-        case W::Cleared:return w.beaten?std::to_string(w.beaten)+(w.beaten==1?" of the others is beaten":" of the others are beaten"):"the others are beaten";case W::After:return std::to_string(w.seconds)+" s are over";case W::StageStart:return !j.stages.empty()&&w.ref==j.stages[0].id?"the job begins":"a stage began";case W::StageEnd:return "a stage is done";
+        case W::Cleared:return w.beaten==1?"one of the others is beaten":w.beaten?std::to_string(w.beaten)+" of the others are beaten":"the others are beaten";case W::After:return std::to_string(w.seconds)+" s are over";case W::StageStart:return !j.stages.empty()&&w.ref==j.stages[0].id?"the job begins":"a stage began";case W::StageEnd:return "a stage is done";
         case W::Down:return "someone is down";case W::Caught:return "someone is caught";case W::CasesBelow:return "cargo was lost";}return {};};
     return what+": "+(t->also.empty()?why(t->when):"all of it has happened");}
-std::vector<std::string> ideas(const jobeditor::Editor& e,Words of){
+std::vector<std::string> ideas(const jobeditor::Editor& e,Words of,bool whole){
     if(of==Words::Message)return {"Enemies ahead","This way","Watch your step","Hold this place","It gets worse from here","Take cover","Almost there","Do not stop here","Look up","Well done","Turn back","Listen"};
     if(of==Words::Own)return {"My camp","My arena","My outpost","My ambush","My course","My base","My fort","My stage"};
     if(of==Words::Thing)return {"First stop","Halfway","The climb","The crossing","The camp","The gate","The drop","The ruins","Last stretch","The top"};
+    if(whole){   // names that can be said in any language: not two words put together
+        std::vector<std::string> v{"Storm front","The silent ridge","Through the tar","Before dawn","The iron gate","The broken road","Cold wind","High ground","Lost cargo","The long night","Last light","No way back"};
+        const auto& at=e.draft().start.at;std::rotate(v.begin(),v.begin()+long((size_t(std::llabs(std::llround(at.x)))+size_t(std::llabs(std::llround(at.z)))+e.things().size())%v.size()),v.end());return v;}
     const auto& j=e.draft();const auto things=e.things();const auto* p=jobs::pointsOf(j);bool cargo=false,enemy=false,boss=false;
     for(auto& o:things){const auto* k=find(o.asset);if(!k)continue;cargo|=k->shelf==std::string("Cargo");boss|=k->shelf==std::string("Bosses");enemy|=o.kind==scene::Kind::Enemy;}
     bool waves=false;for(auto& o:j.objects)waves|=o.spawn.options.has("wave.count");
@@ -392,7 +397,8 @@ struct Rows {
         Setting s;s.look.label=label;s.look.toggle=true;s.look.on=on;s.look.changed=changed;s.help=help;s.less=s.more="set "+key+" "+(on?no:yes);v.push_back(s);}
 };
 // The enemies' options a player gets, in his words (trapopts.h has them all). off: what it says with no value of its own.
-extern const Option Options[20]={
+extern const Option Options[21]={
+    {"near","Where it comes","","",0,0,"At its place, or wherever the player is who brings it: around them, or ahead on their way. Set to only the others, it comes to each of them."},
     {"formation","They stand","","",0,0,"In a circle, side by side, in rows, or all over the place. Side by side and in rows they can be turned."},
     {"life","Health"," %","",0,25,"How much it takes to bring it down."},{"damage","Damage"," %","",0,25,"How hard it hits."},{"speed","Speed"," %","",0,25,"How fast it walks."},{"detect","Senses"," %","",0,25,"From how far it notices you."},
     {"aware","It begins","","",0,0,"Calm does not expect you. Alert is already looking."},{"mercy","Never kills","","",0,0,"A catch lets you go again."},{"steal","Steals cargo","","",0,0,"Off: it fights instead of stealing."},
@@ -494,6 +500,9 @@ std::vector<Setting> settings(const jobeditor::Editor& e){
          if(n)r.toggle("Only one of "+std::to_string(n)+" comes","pick",true,"Another each time it is played. Off: they all come.",true);
          else if(chosen>1&&chosen<=jobs::ActionsMax)r.toggle("Only one of these comes","pick",false,"Of the "+std::to_string(chosen)+" chosen, another each time it is played.");}
         if(e.managed()&&!jobs::pointsOf(j)&&has.get("games")!="rival"){const bool must=scenejob::goals(j).count(o->id)>0;r.toggle("Has to be beaten","goal",must,"The job is done only once they are beaten.",must);}
+        if(const auto c=scenejob::coming(j,o->id)){using C=scenejob::Comes;
+            r.choice("It comes","comes",c->how==C::After?"after":c->how==C::Caught?"caught":c->how==C::Down?"down":"near",{{"near","When someone is near"},{"after","After a time"},{"caught","When BTs catch someone"},{"down","When someone goes down"}},"This brings it while nothing is linked with it. Whoever is caught or down meets it once they are up again.",c->how!=C::Near);
+            if(c->how==C::After){const int s=int(c->seconds);r.number("After the start","after",s,10,3600,"","How long the run has been going when it comes.",s>=600?60:s>=120?30:10,true);r.v.back().look.value=clock(c->seconds);}}
         {unsigned of=0;const unsigned n=scenejob::after(j,o->id,&of);
          if(of>1)r.choice("Comes once","enough",std::to_string(n),[&]{std::vector<std::pair<std::string,std::string>> v{{"0","All are beaten"}};if(of>2)v.push_back({std::to_string((of+1)/2),std::to_string((of+1)/2)+" are beaten"});v.push_back({"1","One is beaten"});if(n&&n!=1&&n!=(of+1)/2)v.push_back({std::to_string(n),std::to_string(n)+" are beaten"});return v;}(),"Of the "+std::to_string(of)+" that come before it.",n>0);}
         {bool all=false;const unsigned n=scenejob::sources(j,o->id,&all);
@@ -502,6 +511,10 @@ std::vector<Setting> settings(const jobeditor::Editor& e){
             if(!offered(q,o->asset,has,x->spawn.behaviour))continue;
             if(std::string(q.name)=="formation"&&o->count<2)continue;
             const bool set=has.has(q.name);const std::string value=has.get(q.name),key=std::string("opt.")+q.name;
+            if(std::string(q.name)=="near"){std::vector<std::pair<std::string,std::string>> where{{"-","At its place"},{"0","Around whoever it is"}};bool known=value.empty()||value=="0";
+                for(int m:{30,60,100,200}){where.push_back({std::to_string(m),std::to_string(m)+" m ahead of them"});known|=value==std::to_string(m);}
+                if(!known)where.push_back({value,value+" m ahead of them"});
+                r.choice(q.label,key,value.empty()?"-":value,where,q.help,set);continue;}
             if(std::string(q.name)=="games"){std::vector<std::pair<std::string,std::string>> who{{"-","Each their own"},{"all","The same ones"}};if(j.has(jobs::Mode::Race)||j.has(jobs::Mode::Hostile)||value=="rival")who.push_back({"rival","Only the others"});r.choice(q.label,key,value.empty()?"-":value,who,q.help,set);continue;}
             if(d->type==trapopts::Type::Bool){r.toggle(q.label,key,value=="true",q.help,set,"true",d->def&&std::string(d->def)=="true"?"false":"-");continue;}
             if(d->type==trapopts::Type::Enum){std::vector<std::pair<std::string,std::string>> all;for(auto& n:trapopts::values(*d)){std::string t=n=="ring"?"In a circle":n=="line"?"Side by side":n=="grid"?"In rows":n=="scatter"?"Scattered":n=="sink"?"Sink":n=="spare"?"Stay up":n=="on"?"Yes":n=="off"?"No":n;t[0]=char(t[0]>='a'&&t[0]<='z'?t[0]-32:t[0]);all.push_back({n,t});}

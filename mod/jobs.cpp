@@ -1543,7 +1543,7 @@ void Runner::remote(const TeamEvent& e,Out& out){
                 if((a.where!=Where::Team&&!trap)||!does(t,size_t(&a-g.actions.data())))continue;
                 if(a.kind==ActionKind::Message)out.notes.push_back({a.text,false});
                 else if(a.kind==ActionKind::Song)out.songs.push_back(a.song);
-                else if(a.kind!=ActionKind::Succeed&&a.kind!=ActionKind::Fail&&a.kind!=ActionKind::Stage&&a.kind!=ActionKind::Arena)out.actions.push_back({t,a,true,0,stage_});}}}
+                else if(a.kind!=ActionKind::Succeed&&a.kind!=ActionKind::Fail&&a.kind!=ActionKind::Stage&&a.kind!=ActionKind::Arena)out.actions.push_back({t,a,true,0,stage_,false,e.player});}}}
     if(convoy_.teamFailed()&&(state_==State::Running||state_==State::Suspended)){failedRule_=0xffff;end(State::Failed,"the convoy broke a rule",lastMs_,out);}
 }
 bool Runner::does(unsigned t,size_t action) const {
@@ -1584,7 +1584,7 @@ std::optional<std::pair<std::string,Point>> Runner::target() const {
             if(z)return std::make_pair(std::string("Zone"),mid(*z));
             for(unsigned c=0;c<job_.checkpoints.size();++c)if(!pointsCp_.count(c))return std::make_pair(job_.checkpoints[c].name.empty()?job_.checkpoints[c].id:job_.checkpoints[c].name,job_.checkpoints[c].at);
             break;}
-        case ObjectiveKind::Defeat:for(auto& g:job_.triggers)if(g.id==o.trigger)for(auto& a:g.actions)if(a.kind==ActionKind::Spawn||a.kind==ActionKind::BossTrap)return std::make_pair(std::string("Enemies"),a.at);
+        case ObjectiveKind::Defeat:for(auto& g:job_.triggers)if(g.id==o.trigger)for(auto& a:g.actions)if((a.kind==ActionKind::Spawn&&!a.options.has("near"))||a.kind==ActionKind::BossTrap)return std::make_pair(std::string("Enemies"),a.at);   // near: they come to him, there is no way to show
             break;
         case ObjectiveKind::Hold:case ObjectiveKind::Survive:
             for(auto& a:job_.areas)if(a.id==o.area){Point c=a.at;if(!a.circle){c={0,0,0};for(auto& k:a.corners){c.x+=k[0];c.z+=k[1];}c.x/=double(a.corners.size());c.z/=double(a.corners.size());}return std::make_pair(a.id,c);}

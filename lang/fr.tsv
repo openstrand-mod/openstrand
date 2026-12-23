@@ -438,6 +438,18 @@ It comes	Il arrive
 With each of them	Avec chacun d’eux
 Once all have happened	Quand tout est arrivé
 It is linked with {#1} things. Each of them brings it, or it waits until every one has happened.	Il est lié à {#1} éléments. Chacun l’amène, ou il attend que tous soient arrivés.
+Where it comes	Où il arrive
+At its place, or wherever the player is who brings it: around them, or ahead on their way. Set to only the others, it comes to each of them.	À sa place, ou là où se trouve la personne qui le déclenche : autour d’elle, ou plus loin sur son chemin. Avec « Seulement les autres », il arrive près de chacun d’eux.
+At its place	À sa place
+Around whoever it is	Autour de la personne
+{1} m ahead of them	{1} m devant la personne
+When someone is near	Quand quelqu’un est proche
+After a time	Après un moment
+When BTs catch someone	Quand des Échoués capturent quelqu’un
+When someone goes down	Quand quelqu’un est à terre
+This brings it while nothing is linked with it. Whoever is caught or down meets it once they are up again.	C’est ce qui le fait venir tant que rien n’y est relié. Une personne capturée ou à terre le rencontre une fois relevée.
+After the start	Après le départ
+How long the run has been going when it comes.	Depuis combien de temps la partie dure quand il arrive.
 Round again	Repart
 Back the same way	Retour par le même chemin
 Stays there	Reste là
@@ -711,9 +723,119 @@ these already come after it: that would go round in a circle	ceux-ci arrivent d�
 these come once the others are beaten	ceux-ci arrivent quand les autres sont vaincus
 it comes when someone gets here	il arrive quand quelqu’un arrive ici
 it comes when someone is near it again	il arrive quand quelqu’un s’en approche à nouveau
+Comes when somebody is near	Arrive quand quelqu’un est proche
+Comes {1} after the start	Arrive {1} après le départ
+Comes when BTs catch someone	Arrive quand des Échoués capturent quelqu’un
+Comes when someone goes down	Arrive quand quelqu’un est à terre
+Comes with {1}	Arrive avec {1}
+Comes with {1} and {2}	Arrive avec {1} et {2}
+Brings {1}	Amène {1}
+Brings {1} and {2}	Amène {1} et {2}
+It waits {1} s first	Il attend d’abord {1} s
+This time {1}	Cette fois {1}
+{1}, in {2} s	{1}, dans {2} s
+A message	Un message
+The music ends	La musique s’arrête
+The job is lost	La mission est perdue
+Another stage	Une autre étape
+A trap	Un piège
+{1}: you are near	{1} : vous êtes proche
+{1}: someone is in the area	{1} : quelqu’un est dans le secteur
+{1}: someone left the area	{1} : quelqu’un a quitté le secteur
+{1}: checkpoint {2} is reached	{1} : le point de passage {2} est atteint
+{1}: a checkpoint is reached	{1} : un point de passage est atteint
+{1}: one of the others is beaten	{1} : l’un des autres est vaincu
+{1}: {2} of the others are beaten	{1} : {2} des autres sont vaincus
+{1}: the others are beaten	{1} : les autres sont vaincus
+{1}: {2} s are over	{1} : {2} s sont écoulées
+{1}: the job begins	{1} : la mission commence
+{1}: a stage began	{1} : une étape a commencé
+{1}: a stage is done	{1} : une étape est finie
+{1}: someone is down	{1} : quelqu’un est à terre
+{1}: someone is caught	{1} : quelqu’un est capturé
+{1}: cargo was lost	{1} : de la cargaison a été perdue
+{1}: all of it has happened	{1} : tout est arrivé
+1 thing	1 élément
+{#1} chosen, within {2} m	{#1} choisis, à moins de {2} m
+nothing is within {1} m	rien à moins de {1} m
+What hung on it is gone too	Ce qui en dépendait a disparu aussi
+nothing to change	rien à changer
+a story job has its own places	une mission d’histoire a ses propres lieux
+at most 64 areas	64 secteurs au maximum
+choose something first	choisissez d’abord quelque chose
+choose two or more things to group	choisissez au moins deux éléments à grouper
+the end of the line is where this job ends	cette mission finit au bout de la ligne
+there is no such thing	cela n’existe pas
+this build has no such piece of scenery	cette version n’a pas cet élément de décor
+this job is full: at most 500 groups of enemies	cette mission est pleine : 500 groupes d’ennemis au maximum
+you have 200 things of your own: delete one first	vous avez 200 éléments à vous : supprimez-en un d’abord
+a name is 1 to 48 characters that show	un nom a de 1 à 48 caractères visibles
+a name is 1 to 32 letters	un nom a de 1 à 32 lettres
+at most {1} characters that show	{1} caractères visibles au maximum
+choose something to keep first: enemies, structures, zones, cargo	choisissez d’abord quoi garder : ennemis, structures, secteurs, cargaison
+at most 200 things in one	200 éléments au maximum en un seul
+choose enemies; a job has room for eight goals	choisissez des ennemis ; une mission a de la place pour huit objectifs
+choose an enemy first, then point at where it should walk	choisissez d’abord un ennemi, puis pointez où il doit marcher
+at most 16 patrol routes	16 itinéraires de patrouille au maximum
+this one cannot walk a route: MULEs, Demens and soldiers can	celui-ci ne peut pas suivre un itinéraire : les MULEs, les Homo Demens et les soldats le peuvent
+too near: point further away	trop près : pointez plus loin
+at most 24 points in a route drawn by hand	24 points au maximum dans un itinéraire tracé à la main
+this point cannot be part of the route	ce point ne peut pas faire partie de l’itinéraire
+Point at the ground where the row should end.	Pointez le sol à l’endroit où la rangée doit finir.
+Not shown: {1}	Non affiché : {1}
+Nothing of this kind yet.	Rien de ce genre pour l’instant.
+Up a cliff, or across a gap.	Pour monter une falaise ou franchir un vide.
+not here: this server cannot do that yet	pas ici : ce serveur ne sait pas encore le faire
+the server said no: {1}	le serveur a refusé : {1}
+the server's answer cannot be read	la réponse du serveur est illisible
+cannot leave Sam now: {1}	impossible de quitter Sam maintenant : {1}
+not in play	pas en jeu
+It is {1}'s job, and only {2} can publish it	La mission est à {1}, et seul {2} peut la publier
 Name of the job	Nom de la mission
 Name of your own thing	Nom de votre objet
 Message for whoever enters here	Message pour qui entre ici
+Enemies ahead	Ennemis droit devant
+This way	Par ici
+Watch your step	Regardez où vous marchez
+Hold this place	Tenez cette position
+It gets worse from here	Ça empire à partir d’ici
+Take cover	À couvert
+Almost there	On y est presque
+Do not stop here	Ne vous arrêtez pas ici
+Look up	Levez les yeux
+Well done	Bien joué
+Turn back	Faites demi-tour
+Listen	Écoutez
+My camp	Mon camp
+My arena	Mon arène
+My outpost	Mon avant-poste
+My ambush	Mon embuscade
+My course	Mon parcours
+My base	Ma base
+My fort	Mon fort
+My stage	Ma scène
+First stop	Premier arrêt
+Halfway	À mi-chemin
+The climb	La montée
+The crossing	La traversée
+The camp	Le camp
+The gate	La porte
+The drop	Le précipice
+The ruins	Les ruines
+Last stretch	Dernière ligne droite
+The top	Le sommet
+Storm front	Front d’orage
+The silent ridge	La crête silencieuse
+Through the tar	À travers le goudron
+Before dawn	Avant l’aube
+The iron gate	La porte de fer
+The broken road	La route brisée
+Cold wind	Vent froid
+High ground	Les hauteurs
+Lost cargo	Cargaison perdue
+The long night	La longue nuit
+Last light	Dernières lueurs
+No way back	Sans retour
 
 # ==== In the game: the shelf that saves and shares, and what a thing in the job does
 Publish	Publier

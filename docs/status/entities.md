@@ -60,7 +60,7 @@ A mark links to the record of the check behind it when there is one.
 - **BT area (timefall and gazers at a point)**, Many at once: several areas at once not recorded
 - **BT area (timefall and gazers at a point)**, AI awake and fighting: the game's chain caught the porter in a real area
 - **BT area (timefall and gazers at a point)**, Targets any player: a copy per game
-- **BT area (timefall and gazers at a point)**, Options in Strandbox: radius and gazer count; timefall strength and catch_brings designed
+- **BT area (timefall and gazers at a point)**, Options in Strandbox: radius and gazer count; timefall strength designed
 - **BT area (timefall and gazers at a point)**, Placeable on a job route: SB-WORLD-001 timefall action not live
 - **BT area (timefall and gazers at a point)**, Shown to other players: shared rain activates the world's areas
 - **Hands (hunters that drag)**: The game's own hands: a hunting gazer is brought to the point inside a BT area and the game sends them. Refused outside a BT area; nothing to give back, they are the game's.

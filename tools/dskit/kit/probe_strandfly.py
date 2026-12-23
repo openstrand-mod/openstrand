@@ -278,7 +278,7 @@ def own(p):
     job('a new draft', 'new', expect=r'^STRANDBOX new')
     job('two MULEs', 'put', 'mule', '1150', '149', '305', '2', expect=r'placed mule'); job('a shelter', 'put', 'shelter', '1160', '149', '300', expect=r'placed shelter'); job('nothing chosen', 'sel', 'none')
     p.pad('F6: up, looking down', 'key F6 250', 'wait 2500', 'key E 2500', 'look 0 -1 450', 'wait 1500', expect=r'^STRANDBOX flying', capture=show, stop=True); p.shot('own-air')
-    p.pad('V, further and further: all around is chosen', *['key V 120', 'wait 500'] * 3, expect=r'^STRANDBOX selnear .*2 things chosen', capture=show); p.shot('own-chosen')
+    p.pad('V, further and further: all around is chosen', *['key V 120', 'wait 500'] * 3, expect=r'^STRANDBOX selnear .*2 chosen', capture=show); p.shot('own-chosen')
     p.pad('J: joined', 'key J 120', 'wait 600', expect=r'^STRANDBOX group: grouped 2 things', capture=show)
     p.pad('K: a name is asked', 'key K 120', 'wait 800', capture=show); p.shot('own-name')
     offset = p.mark(); real_keys(p, *(f'tap:{ord(c):x}:60' for c in 'CAMP'), 'wait:300', 'tap:ENTER:60', 'wait:800'); p.observe('kept', 6, show, until=r'^STRANDBOX kept camp', offset=offset)
@@ -428,6 +428,34 @@ def chain(p):
     called = when(r'^JOB action spawn', 25); p.sleep(1); p.shot('chain-told'); came = when(r'^SPAWNREG group .* mule ready in', 30); waited = round(came - called, 1) if called and came else None
     p.report['chain_waited_s'] = waited; print('chain waited', waited, 's')
     p.command('it came 10 s after it was called', 'puppet.cargo', ['spawnmembers'], r'^SPAWNMEMBERS ', secs=20, judge=lambda text: 'ok' if waited and 9 <= waited <= 12.5 else f'unexpected: waited {waited} s'); p.shot('chain-came')
+    job('the dry run stopped', 'back'); job('closed', 'close')
+
+def ambush(p):
+    # A MULE a while after the start and 60 m ahead of Sam on his way to the checkpoint, wherever its place in the job is; then two groups around him.
+    import re
+    show = r'^(STRANDBOX|JOB|SPAWNREG) '
+    job = lambda what, *line, **k: p.command(what, 'puppet.job', ['edit', *line], k.pop('expect', r'^STRANDBOX '), capture=show, kind='native', **k)
+    here = [float(v) for v in OUTDOORS[:2]]
+    def came(mark, kind):   # where the job put it, metres from Sam and from the way to the checkpoint
+        m = re.findall(r'^JOB action spawn.* spawn ' + kind + r' \d+ (-?[\d.]+) (-?[\d.]+) (-?[\d.]+)', p.log()[mark:], re.M)
+        if not m: return None
+        x, y = float(m[-1][0]) - here[0], float(m[-1][1]) - here[1]
+        return round(math.hypot(x, y), 1), round(math.degrees(math.atan2(x, y)))
+    p.ride('goto', *OUTDOORS)
+    job('a new draft', 'new', expect=r'^STRANDBOX new'); job('a checkpoint 200 m north', 'put', 'checkpoint', str(here[0]), '149', str(here[1] + 200), expect=r'placed checkpoint')
+    job('a MULE, placed far behind', 'put', 'mule', str(here[0]), '149', str(here[1] - 250), expect=r'placed mule'); job('calm', 'set', 'opt.aware', 'calm')
+    job('12 s after the start', 'set', 'after', '12', expect=r'12 s after the start'); job('60 m ahead', 'set', 'opt.near', '60')
+    mark = p.mark(); job('played', 'dry', expect=r'^JOB state held -> running', secs=30)
+    p.observe('it comes', 60, show, until=r'^SPAWNREG group .* mule ready in', offset=mark); p.sleep(2)
+    got = came(mark, 'mule'); p.report['ambush_ahead'] = got; print('ambush: metres and degrees from north', got)
+    p.command('60 m ahead, to the north', 'puppet.cargo', ['spawnmembers'], r'^SPAWNMEMBERS ', secs=20, judge=lambda text: 'ok' if got and 55 <= got[0] <= 65 and abs(got[1]) <= 15 else f'unexpected: {got}'); p.shot('ambush-ahead')
+    p.observe('and it was told why it came', 1, show, until=r'^STRANDBOX set off \S+: MULE: 12 s are over', offset=mark)
+    job('stopped', 'back'); job('chosen', 'sel', 'next'); job('a new draft', 'new', expect=r'^STRANDBOX new')
+    job('a checkpoint', 'put', 'checkpoint', str(here[0]), '149', str(here[1] + 200), expect=r'placed checkpoint'); job('six MULEs', 'put', 'mule', str(here[0]), '149', str(here[1] - 250), '6', expect=r'placed mule')
+    job('calm', 'set', 'opt.aware', 'calm'); job('25 m wide', 'set', 'size', '25'); job('5 s after the start', 'set', 'after', '5'); job('around him', 'set', 'opt.near', '0')
+    mark = p.mark(); job('played', 'dry', expect=r'^JOB state held -> running', secs=30); p.observe('they come', 60, show, until=r'^SPAWNREG group .* mule ready in', offset=mark); p.sleep(3)
+    got = came(mark, 'mule'); p.report['ambush_around'] = got
+    p.command('around him', 'puppet.cargo', ['spawnmembers'], r'^SPAWNMEMBERS ', secs=20, judge=lambda text: 'ok' if got and got[0] <= 3 else f'unexpected: {got}'); p.shot('ambush-around')
     job('the dry run stopped', 'back'); job('closed', 'close')
 
 def enough(p):
@@ -877,6 +905,7 @@ STEPS = [('clear', 'native', 'the game\'s HUD gone while he builds, its notices 
          ('pad', 'native', 'built, named and saved with a controller only', pad),
          ('stand', 'native', 'where the members of a group stand: side by side, on a circle, in rows', stand),
          ('chain', 'native', 'a group that waits for an area and for another group to be beaten, and 10 s more', chain),
+         ('ambush', 'native', 'enemies that come to the porter: 60 m ahead of him, and around him', ambush),
          ('enough', 'native', 'others that come once one of two waves is beaten', enough),
          ('goals', 'native', 'enemies that have to be beaten and a minute to stay alive', goals),
          ('everything', 'native', 'enemies, cargo and a vehicle stand there while he builds', everything),

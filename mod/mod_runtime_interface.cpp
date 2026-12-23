@@ -1,3 +1,4 @@
+#include "../common/tongue.h"
 #include "runtime.h"
 #include "../common/utf8.h"
 #include "../common/fileio.h"
@@ -135,6 +136,8 @@ namespace mod_runtime {
     void Runtime::jobStart(){
         if(!config.jobs)return;
         jobGlue=std::make_unique<mod::jobrunner::Glue>(config.playerId);jobGlue->selfName(config.nickname);
+        // Ahead of a runner the way may climb: when nothing is found from a little above his height, from further up.
+        jobGlue->floor([this](const mod::jobs::Point& p)->std::optional<double>{for(double up:{0.,100.,250.}){const auto g=groundUnder(p.x,p.z,p.y+up);if(g.found)return double(g.z);}return std::nullopt;});
         if(!modFolder.empty())jobCommand=modFolder/"puppet.job";
         note(("JOBS on: actions up to "+config.jobActions+(config.jobSaves?", save-writing actions allowed":"")+(config.jobArenaFallback?", the private-room fallback on":"")+"\n").c_str());
         if(!config.job.empty()&&!jobLoad(config.job,config.jobMode))throw std::runtime_error("job: the job in the config was not loaded (the log says why)");
@@ -328,6 +331,7 @@ namespace mod_runtime {
         if(sampler){auto u=mod::ui::read(*sampler,sampler->base,cache.available);s.flagsKnown=u.flagsKnown;s.flags=u.flags;}
 #endif
         s.out=jobBack.left(now)>0;
+        {std::map<uint64_t,mod::jobs::Point> at;for(auto& o:othersShown){const auto& p=o.render.state.position;at[o.id]={p[0],p[1],p[2]};}g.others(std::move(at));}   // enemies that come to who set them off (option near)
         for(auto& n:spawnNews)g.spawnResult(n.verb,n.refused,n.key);spawnNews.clear();
         // The titan and whale trap driver's news for the fights it was asked for.
         for(auto& n:arena->arenaNews){using K=mod::bosstrap::News::Kind;   // a load refused for a wanted fight carries its serial (tickArenaTrap)
@@ -520,7 +524,7 @@ namespace mod_runtime {
     void Runtime::strandboxSay(const std::string& line){
         if(editor)editor->note(line);
         note(("STRANDBOX "+line+"\n").c_str());
-        if(flyEditing&&!line.empty()){flySay=line;flySay[0]=char(std::toupper(static_cast<unsigned char>(line[0])));flyGood=line.rfind("not ",0)!=0&&line.rfind("refused",0)!=0&&line.rfind("the server said no",0)!=0;flySaidAt=mod::nowMs();flySayUntil=flySaidAt+8000;}   // from the air there is no other place for it
+        if(flyEditing&&!line.empty()){flySay=common::tongue::say(line);if(static_cast<unsigned char>(flySay[0])<0x80)flySay[0]=char(std::toupper(static_cast<unsigned char>(flySay[0])));flyGood=line.rfind("not ",0)!=0&&line.rfind("refused",0)!=0&&line.rfind("the server said no",0)!=0;flySaidAt=mod::nowMs();flySayUntil=flySaidAt+8000;}   // from the air there is no other place for it
     }
     void Runtime::strandboxShow(){
         if(!editor)return;

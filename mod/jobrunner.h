@@ -107,6 +107,10 @@ public:
     explicit Glue(uint64_t self):self_(self){}
     // This player's name (a spawn trap's games=player names who makes it).
     void selfName(const std::string& n){selfName_=n;}
+    // Where the other players are as this game sees them, and the height of the ground at a point (nullopt: not found): for enemies that
+    // come to a runner.
+    void others(std::map<uint64_t,jobs::Point> at){others_=std::move(at);}
+    void floor(std::function<std::optional<double>(const jobs::Point&)> f){floor_=std::move(f);}
     // The convoy's host for games=host: who started it together (RaceGo's sender; alone: this player).
     uint64_t host() const {return starter_?starter_:self_;}
     bool mayHost() const {return host()==self_;}
@@ -229,7 +233,8 @@ private:
     void cleanup(const Trap&,const std::string& what);
     unsigned remoteStage() const;
     // A spawn a convoy member set off while this porter was too far for his copy: made once he comes near, as long as it is not over.
-    struct Later { jobs::Dispatch d;double range=0;unsigned stage=0;uint64_t at=0; };std::vector<Later> later_;static constexpr size_t LaterMax=128;
+    // held: not too far away, but he cannot get it now (a BT holds him, he lies there, a cutscene runs).
+    struct Later { jobs::Dispatch d;double range=0;unsigned stage=0;uint64_t at=0;bool held=false; };std::vector<Later> later_;static constexpr size_t LaterMax=128;
     void late(const jobaction::Facts&,uint64_t now,const jobs::Point& here);
     // The stage a trap of `trigger` belongs to: `fired` (the one it fired in), or a later stage whose `defeat` names the
     // trigger. A trap set off by the checkpoint that ends its stage, with "defeat it" the next stage's objective, is that
@@ -246,6 +251,10 @@ private:
     // within ConvoyTrapMetres); false with why when this game makes none of it.
     bool sentAlready(const jobs::Dispatch&) const;   // games=rival: one of this trigger stands here, or waits
     bool makesHere(const jobs::Dispatch&,double away,std::string& why) const;
+    // An enemy with the option `near`: its place is that far ahead of who set it off, towards where he goes next (else the way he walks);
+    // what one sends the others (games=rival) comes to each of them. false: where he is is not known here.
+    bool toRunner(jobs::Dispatch&,const jobs::Point& here) const;
+    std::map<uint64_t,jobs::Point> others_;std::function<std::optional<double>(const jobs::Point&)> floor_;jobs::Point walked_;double headX_=0,headZ_=1;
     void trapSync(const jobs::TrapSync&);   // a convoy trap's shared life or give-back here (trapsync)
     std::vector<Post> posts_;std::deque<SignalOut> out_;std::vector<std::string> lines_,log_,posted_,refused_;std::optional<unsigned> song_;
     jobaction::Gate gate_;std::vector<Mark> marks_;std::map<uint64_t,uint64_t> joiners_,coming_;std::map<uint64_t,std::string> names_;

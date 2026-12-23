@@ -438,6 +438,18 @@ It comes	Vem
 With each of them	Com cada um deles
 Once all have happened	Quando todos tiverem acontecido
 It is linked with {#1} things. Each of them brings it, or it waits until every one has happened.	Está ligado a {#1} coisas. Cada uma o traz, ou ele espera até que todas tenham acontecido.
+Where it comes	Onde aparece
+At its place, or wherever the player is who brings it: around them, or ahead on their way. Set to only the others, it comes to each of them.	No lugar dele, ou onde estiver quem o provoca: em volta da pessoa ou mais à frente no caminho dela. Com “Só os outros”, aparece para cada um deles.
+At its place	No lugar dele
+Around whoever it is	Em volta da pessoa
+{1} m ahead of them	{1} m à frente dela
+When someone is near	Quando alguém está perto
+After a time	Depois de um tempo
+When BTs catch someone	Quando EPs pegam alguém
+When someone goes down	Quando alguém cai
+This brings it while nothing is linked with it. Whoever is caught or down meets it once they are up again.	É isto que o traz enquanto nada estiver ligado a ele. Quem foi pego ou caiu só o encontra depois de se levantar.
+After the start	Depois do início
+How long the run has been going when it comes.	Há quanto tempo a partida está em andamento quando ele aparece.
 Round again	De novo
 Back the same way	Volta pelo mesmo caminho
 Stays there	Fica lá
@@ -711,9 +723,119 @@ these already come after it: that would go round in a circle	esses já vêm depo
 these come once the others are beaten	esses vêm quando os outros forem derrotados
 it comes when someone gets here	vem quando alguém chega aqui
 it comes when someone is near it again	vem quando alguém estiver perto de novo
+Comes when somebody is near	Aparece quando alguém está perto
+Comes {1} after the start	Aparece {1} depois do início
+Comes when BTs catch someone	Aparece quando EPs pegam alguém
+Comes when someone goes down	Aparece quando alguém cai
+Comes with {1}	Aparece com {1}
+Comes with {1} and {2}	Aparece com {1} e {2}
+Brings {1}	Traz {1}
+Brings {1} and {2}	Traz {1} e {2}
+It waits {1} s first	Antes espera {1} s
+This time {1}	Desta vez {1}
+{1}, in {2} s	{1}, em {2} s
+A message	Uma mensagem
+The music ends	A música acaba
+The job is lost	O trabalho foi perdido
+Another stage	Outra etapa
+A trap	Uma armadilha
+{1}: you are near	{1}: você está perto
+{1}: someone is in the area	{1}: alguém está na área
+{1}: someone left the area	{1}: alguém saiu da área
+{1}: checkpoint {2} is reached	{1}: o ponto de controle {2} foi alcançado
+{1}: a checkpoint is reached	{1}: um ponto de controle foi alcançado
+{1}: one of the others is beaten	{1}: um dos outros foi derrotado
+{1}: {2} of the others are beaten	{1}: {2} dos outros foram derrotados
+{1}: the others are beaten	{1}: os outros foram derrotados
+{1}: {2} s are over	{1}: passaram {2} s
+{1}: the job begins	{1}: o trabalho começa
+{1}: a stage began	{1}: uma etapa começou
+{1}: a stage is done	{1}: uma etapa terminou
+{1}: someone is down	{1}: alguém caiu
+{1}: someone is caught	{1}: alguém foi pego
+{1}: cargo was lost	{1}: carga foi perdida
+{1}: all of it has happened	{1}: tudo já aconteceu
+1 thing	1 coisa
+{#1} chosen, within {2} m	{#1} escolhidas, a até {2} m
+nothing is within {1} m	não há nada a até {1} m
+What hung on it is gone too	O que dependia disso também sumiu
+nothing to change	nada a mudar
+a story job has its own places	um trabalho de história tem seus próprios lugares
+at most 64 areas	no máximo 64 áreas
+choose something first	escolha algo primeiro
+choose two or more things to group	escolha duas ou mais coisas para agrupar
+the end of the line is where this job ends	este trabalho termina no fim da linha
+there is no such thing	isso não existe
+this build has no such piece of scenery	esta versão não tem essa peça de cenário
+this job is full: at most 500 groups of enemies	este trabalho está cheio: no máximo 500 grupos de inimigos
+you have 200 things of your own: delete one first	você tem 200 coisas próprias: apague uma primeiro
+a name is 1 to 48 characters that show	um nome tem de 1 a 48 caracteres visíveis
+a name is 1 to 32 letters	um nome tem de 1 a 32 letras
+at most {1} characters that show	no máximo {1} caracteres visíveis
+choose something to keep first: enemies, structures, zones, cargo	escolha primeiro o que guardar: inimigos, estruturas, áreas, carga
+at most 200 things in one	no máximo 200 coisas em uma
+choose enemies; a job has room for eight goals	escolha inimigos; um trabalho tem lugar para oito objetivos
+choose an enemy first, then point at where it should walk	escolha primeiro um inimigo e depois aponte para onde ele deve andar
+at most 16 patrol routes	no máximo 16 rotas de patrulha
+this one cannot walk a route: MULEs, Demens and soldiers can	este não pode seguir uma rota: MULAs, Homo Demens e soldados podem
+too near: point further away	perto demais: aponte mais longe
+at most 24 points in a route drawn by hand	no máximo 24 pontos em uma rota desenhada à mão
+this point cannot be part of the route	este ponto não pode fazer parte da rota
+Point at the ground where the row should end.	Aponte para o chão onde a fila deve terminar.
+Not shown: {1}	Não mostrado: {1}
+Nothing of this kind yet.	Ainda não há nada deste tipo.
+Up a cliff, or across a gap.	Para subir um penhasco ou cruzar um vão.
+not here: this server cannot do that yet	aqui não: este servidor ainda não consegue fazer isso
+the server said no: {1}	o servidor recusou: {1}
+the server's answer cannot be read	a resposta do servidor não pode ser lida
+cannot leave Sam now: {1}	não dá para deixar Sam agora: {1}
+not in play	fora de jogo
+It is {1}'s job, and only {2} can publish it	O trabalho é de {1}, e só {2} pode publicá-lo
 Name of the job	Nome do trabalho
 Name of your own thing	Nome da sua coisa
 Message for whoever enters here	Mensagem para quem entrar aqui
+Enemies ahead	Inimigos à frente
+This way	Por aqui
+Watch your step	Olhe onde pisa
+Hold this place	Defenda este lugar
+It gets worse from here	Daqui em diante piora
+Take cover	Proteja-se
+Almost there	Quase lá
+Do not stop here	Não pare aqui
+Look up	Olhe para cima
+Well done	Muito bem
+Turn back	Volte
+Listen	Escute
+My camp	Meu acampamento
+My arena	Minha arena
+My outpost	Meu posto avançado
+My ambush	Minha emboscada
+My course	Meu percurso
+My base	Minha base
+My fort	Meu forte
+My stage	Meu palco
+First stop	Primeira parada
+Halfway	Meio do caminho
+The climb	A subida
+The crossing	A travessia
+The camp	O acampamento
+The gate	O portão
+The drop	O precipício
+The ruins	As ruínas
+Last stretch	Reta final
+The top	O topo
+Storm front	Frente de tempestade
+The silent ridge	A crista silenciosa
+Through the tar	Através do piche
+Before dawn	Antes do amanhecer
+The iron gate	O portão de ferro
+The broken road	A estrada quebrada
+Cold wind	Vento frio
+High ground	Terreno alto
+Lost cargo	Carga perdida
+The long night	A longa noite
+Last light	Última luz
+No way back	Sem volta
 
 # ==== In the game: the shelf that saves and shares, and what a thing in the job does
 Publish	Publicar

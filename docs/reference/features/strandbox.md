@@ -66,7 +66,10 @@ whether it can be played (top left), what is at hand (the bar at the bottom) and
   around the point you look at, each part on its own ground, as one step of undo.
 - **It comes** (an enemy linked with two or more): with each of them, or once all have happened (a trigger's `also`). **Comes once:** all, half or one of those before it is beaten.
   **Comes after:** so many seconds after it is
-  called (the option `wait`). Without a link it comes when someone is near.
+  called (the option `wait`). Without a link **It comes** says what brings it (`scenejob::coming`, `set comes near|after|caught|down`, `set after SECONDS`): someone near, a time after the start, BTs that
+  catch a runner, a runner who goes down. A link replaces it.
+- **Where it comes** (the option `near`): at its place, around whoever brings it, or so far ahead of them, towards the job's next place (`jobrunner.cpp` `toRunner`). What a trigger places while the porter is
+  held by BTs, down or in a cutscene waits until he is up (`JOB trap spawn: waits until he is up and about`, then `he is up now`).
 - While a draft is tried from the air, the line at the top says for 8 s what was set off and why (`creator::because`; `STRANDBOX set off` in the log).
 - **Try it with others** (**Save and share**; a server with `open_play`): the draft goes to the server for three hours (`job-trial`), the others are asked through the
   [job finder](job-finder.md), and it is played as any job (`jobmatch_smoke.py`, part `trial`).

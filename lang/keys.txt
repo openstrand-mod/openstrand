@@ -437,6 +437,18 @@ It comes
 With each of them
 Once all have happened
 It is linked with {#1} things. Each of them brings it, or it waits until every one has happened.
+Where it comes
+At its place, or wherever the player is who brings it: around them, or ahead on their way. Set to only the others, it comes to each of them.
+At its place
+Around whoever it is
+{1} m ahead of them
+When someone is near
+After a time
+When BTs catch someone
+When someone goes down
+This brings it while nothing is linked with it. Whoever is caught or down meets it once they are up again.
+After the start
+How long the run has been going when it comes.
 Round again
 Back the same way
 Stays there
@@ -711,9 +723,119 @@ these already come after it: that would go round in a circle
 these come once the others are beaten
 it comes when someone gets here
 it comes when someone is near it again
+Comes when somebody is near
+Comes {1} after the start
+Comes when BTs catch someone
+Comes when someone goes down
+Comes with {1}
+Comes with {1} and {2}
+Brings {1}
+Brings {1} and {2}
+It waits {1} s first
+This time {1}
+{1}, in {2} s
+A message
+The music ends
+The job is lost
+Another stage
+A trap
+{1}: you are near
+{1}: someone is in the area
+{1}: someone left the area
+{1}: checkpoint {2} is reached
+{1}: a checkpoint is reached
+{1}: one of the others is beaten
+{1}: {2} of the others are beaten
+{1}: the others are beaten
+{1}: {2} s are over
+{1}: the job begins
+{1}: a stage began
+{1}: a stage is done
+{1}: someone is down
+{1}: someone is caught
+{1}: cargo was lost
+{1}: all of it has happened
+1 thing
+{#1} chosen, within {2} m
+nothing is within {1} m
+What hung on it is gone too
+nothing to change
+a story job has its own places
+at most 64 areas
+choose something first
+choose two or more things to group
+the end of the line is where this job ends
+there is no such thing
+this build has no such piece of scenery
+this job is full: at most 500 groups of enemies
+you have 200 things of your own: delete one first
+a name is 1 to 48 characters that show
+a name is 1 to 32 letters
+at most {1} characters that show
+choose something to keep first: enemies, structures, zones, cargo
+at most 200 things in one
+choose enemies; a job has room for eight goals
+choose an enemy first, then point at where it should walk
+at most 16 patrol routes
+this one cannot walk a route: MULEs, Demens and soldiers can
+too near: point further away
+at most 24 points in a route drawn by hand
+this point cannot be part of the route
+Point at the ground where the row should end.
+Not shown: {1}
+Nothing of this kind yet.
+Up a cliff, or across a gap.
+not here: this server cannot do that yet
+the server said no: {1}
+the server's answer cannot be read
+cannot leave Sam now: {1}
+not in play
+It is {1}'s job, and only {2} can publish it
 Name of the job
 Name of your own thing
 Message for whoever enters here
+Enemies ahead
+This way
+Watch your step
+Hold this place
+It gets worse from here
+Take cover
+Almost there
+Do not stop here
+Look up
+Well done
+Turn back
+Listen
+My camp
+My arena
+My outpost
+My ambush
+My course
+My base
+My fort
+My stage
+First stop
+Halfway
+The climb
+The crossing
+The camp
+The gate
+The drop
+The ruins
+Last stretch
+The top
+Storm front
+The silent ridge
+Through the tar
+Before dawn
+The iron gate
+The broken road
+Cold wind
+High ground
+Lost cargo
+The long night
+Last light
+No way back
 
 # ==== In the game: the shelf that saves and shares, and what a thing in the job does
 Publish

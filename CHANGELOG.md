@@ -23,6 +23,8 @@ verification status is in [STATUS.md](STATUS.md).
 - **A row in two clicks.** Place one thing, hold **Ctrl** and click where its row ends (on a controller: hold **Y**): a fence, a wall or a street of ruins stands there end to end, checkpoints, enemies or cargo evenly between the two ends. **In a row** in the settings changes how
   many. Seen live.
 - **Send trouble to the others.** In a race or a match, enemies and bosses can come to every runner but the one who set them off (**Who meets them**: **Only the others**). Get to a checkpoint first, and the MULEs wait for the rest. Seen live.
+- **Enemies that find you.** While you build from the air, **It comes** in an enemy's settings also takes a time after the start, the moment BTs catch someone, or someone going down; **Where it comes** puts it around whoever brings it, or
+  30 to 200 m ahead on their way, wherever that is. An ambush after five minutes, or a catcher that rises where the BTs had you. Not seen live.
 - **Welcome.** A small card says what there is to do and ticks it off, on your first visits only: on a server that is open to everyone who is here, say something, play a job, build one (seen live); in a group that plays the
   story the co-op keys, who carries what, say something, point somewhere out (not seen live).
 - **An earlier version again.** A job you published more than once can go back to the version before: **P**, **Version 2 again**. What is open is saved first. Not seen live.
@@ -45,6 +47,8 @@ verification status is in [STATUS.md](STATUS.md).
 
 ### Fixed
 
+- **What a job brings when BTs catch you, or when you go down, comes at all.** It was refused at that very moment, because you were down; now enemies and timefall wait until you are up again.
+- **Building from the air is in your language to the end:** the shelf of everything in a job, what was just set off, the short answers at the top, and the names and messages offered with the arrow keys were still English.
 - **Typing in F11 no longer does anything else.** Letters of the search also pinged, opened the quick chat or handed over cargo.
 - **The questions before you join a server are there again.** Since v0.6.0 the launcher showed the answers for "Share what I build here" and "Let this server take my older strand" without the questions above them; the note while the
   host's save is fetched and a heading in **Who I see** were missing too.

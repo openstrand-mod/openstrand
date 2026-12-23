@@ -149,8 +149,8 @@
  ],
  "summary": {
   "Live-proven": 164,
-  "Built not live": 25,
-  "Designed": 12,
+  "Built not live": 28,
+  "Designed": 11,
   "Not started": 6,
   "Needs research": 25
  },
@@ -3494,6 +3494,21 @@
    }
   },
   {
+   "id": "SB-PATH-019",
+   "area": "Movement, routes and targeting",
+   "behaviour": "What a trigger brings comes to whoever set it off: around them, or so many metres ahead on their way (`near`).",
+   "status": "Built not live",
+   "evidence": "docs/players/strandbox.md: **Where it comes** (2026-12-24)",
+   "value": 3,
+   "size": "M",
+   "deps": [
+    "SB-TRIG-001"
+   ],
+   "acceptance": "With `near` 60 the group's members stand 45 to 75 m from the porter as they appear, on the ground.",
+   "matrix": false,
+   "needs_read": []
+  },
+  {
    "id": "SB-ASSET-001",
    "area": "Structures, props and assets",
    "behaviour": "One placement model for every asset family: bosses and enemies today, structures and props as further families.",
@@ -4269,15 +4284,15 @@
   {
    "id": "SB-WORLD-006",
    "area": "Weather, time and BT areas",
-   "behaviour": "A BT area's catch brings a chosen boss (`catch_brings`).",
-   "status": "Designed",
-   "evidence": "docs/design/boss-trap-options.md#bts (a kept territory listed there)",
+   "behaviour": "When BTs catch a runner, a chosen boss or group comes where the runner is.",
+   "status": "Built not live",
+   "evidence": "a trigger `caught` with the option `near` (docs/design/boss-trap-options.md#placement), 2026-12-24; before, what it placed was refused, since the porter was down; not seen live",
    "value": 2,
    "size": "L",
    "deps": [
     "SB-WORLD-005"
    ],
-   "acceptance": "Caught in the area, the porter faces the chosen kind.",
+   "acceptance": "Caught by a BT and free again, the porter has the chosen kind within 60 m.",
    "matrix": false,
    "needs_read": [
     "porterstate"
@@ -4888,6 +4903,21 @@
     ],
     "proposed": true
    }
+  },
+  {
+   "id": "SB-TRIG-019",
+   "area": "Triggers and logic",
+   "behaviour": "From the air, an enemy can come a time after the start, when BTs catch a runner, or when one goes down.",
+   "status": "Built not live",
+   "evidence": "docs/players/strandbox.md: **It comes** (2026-12-24)",
+   "value": 2,
+   "size": "S",
+   "deps": [
+    "SB-TRIG-001"
+   ],
+   "acceptance": "Set to a minute, the group is there 60 to 65 s after the start.",
+   "matrix": false,
+   "needs_read": []
   },
   {
    "id": "SB-TEST-001",
