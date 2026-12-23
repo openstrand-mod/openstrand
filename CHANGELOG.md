@@ -48,7 +48,7 @@ verification status is in [STATUS.md](STATUS.md).
 
 ### Fixed
 
-- **What a job brings when BTs catch you, or when you go down, comes at all.** It was refused at that very moment, because you were down; now enemies and timefall wait until you are up again.
+- **What a job brings when BTs catch you, or when you go down, waits until you are up again,** enemies and timefall alike. It came while they still had you, or was refused because you were down.
 - **Building from the air is in your language to the end:** the shelf of everything in a job, what was just set off, the short answers at the top, and the names and messages offered with the arrow keys were still English.
 - **Typing in F11 no longer does anything else.** Letters of the search also pinged, opened the quick chat or handed over cargo.
 - **The questions before you join a server are there again.** Since v0.6.0 the launcher showed the answers for "Share what I build here" and "Let this server take my older strand" without the questions above them; the note while the

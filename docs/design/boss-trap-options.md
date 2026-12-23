@@ -128,7 +128,7 @@ trigger kinds of its own except `cleared`, which makes waves.
 | Porter enters a radius | `enter` / `leave` an area (circle 2..500 m, polygon) | Now (Strandbox: circle, enter, leave) | S |
 | Timer | `after` N s since start or stage; `every` N s | Partly: `every` in the format, not in Strandbox | S |
 | Job stage | `stage` start or end | Partly: format only | S |
-| Porter state | `down`, `caught`, `cases_below` | Now (Strandbox: down, caught; an enemy's **It comes**). What such a trigger places waits until the porter is up again; before 2026-12-24 it was refused, because he was down | S |
+| Porter state | `down`, `caught`, `cases_below` | Now (Strandbox: down, caught; an enemy's **It comes**). What such a trigger places waits until the porter is up again (`Glue::lies_`: the same look at him that sets the trigger off; the facts of the gate say it a tick later) | S |
 | `cleared` | every member of trap T gone (beaten or despawned) | Now: `{"cleared": trigger id}` in format 3 and Strandbox's **Trap cleared** condition | S |
 | `who` | first, each, team | Partly: format only; Strandbox writes `first` | S |
 
@@ -274,7 +274,7 @@ Gazers (pool 256), catcher jellyfish (pool 400), BT areas and hands (`btareas.h`
 | BT area `radius` | btarea | Now: 10..500 m (`spawn btarea ... spread R`) | S |
 | `density` | btarea | Now: `count` gazers on a ring inside the radius (`btarea X Y Z R N`) | S |
 | `timefall` | btarea | Partly: the game's timed rain influence, renewed every 15 s; strength and length not options | Rain influence (B3, [Shared rain](../../mod/game_offsets.md#shared-rain)); S |
-| `catch_brings` | btarea | Not an option of the area: a trigger `caught` brings any boss or enemy, with `near` where the runner is (built 2026-12-24, not seen live). In place of the game's own catcher: a gazer's catch asks a fight of any type at the porter (C2); a kept territory of a chosen kind listed there makes the catch bring that boss | L |
+| `catch_brings` | btarea | Not an option of the area: a trigger `caught` brings any boss or enemy, with `near` where the runner is (live 2026-12-24: called 0.1 s after the catch). The game sends its own catcher as always. In place of that one: a gazer's catch asks a fight of any type at the porter (C2); a kept territory of a chosen kind listed there makes the catch bring that boss | L |
 | `hands` place | hands | Partly: inside a BT area the nearest hunting gazer is brought to the point (live once through `huntnear`); the direct crowd request (`0x29b8b50`, `handsAt`) not run | G1, B3; L |
 | `hands` radius | hands | Missing: the crowd request's radius argument (45 m by the game) | M after the request runs |
 | Count | all | Now: pools as ceilings; gazers raise the unit's entity slots (`R+0x24`) | S |

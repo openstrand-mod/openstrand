@@ -461,14 +461,14 @@ def ambush(p):
     job('the dry run stopped', 'back'); job('closed', 'close')
 
 def caught(p):
-    # BTs catch Sam (he walks into them, as probe_huntertar does), and once he is free a lion rises 30 m ahead on his way.
+    # BTs catch Sam (he walks into them, as probe_huntertar does), and once he is free four soldiers stand around him.
     import probe_huntertar as ht, re, time
     show = r'^(STRANDBOX|JOB|SPAWNREG|VITALS|WEATHER|GODMODE) '
     job = lambda what, *line, **k: p.command(what, 'puppet.job', ['edit', *line], k.pop('expect', r'^STRANDBOX '), capture=show, kind='native', **k)
     ht.step_area(p); x, y = ht.O['bt_at'][:2]
-    p.command('nothing kills him', 'puppet.cargo', ['godmode', 'on'], r'^GODMODE ', capture=show, stop=False)
+    # No god mode here: it ends a catch in the frame it begins (live ca1), and nobody was ever caught.
     job('a new draft', 'new', expect=r'^STRANDBOX new'); job('a checkpoint 300 m north', 'put', 'checkpoint', str(x), '175', str(y + 300), expect=r'placed checkpoint')
-    job('a lion, placed far off', 'put', 'quad', str(x + 200), '175', str(y), expect=r'placed quad'); job('when BTs catch someone', 'set', 'comes', 'caught', expect=r'when BTs catch someone'); job('30 m ahead', 'set', 'opt.near', '30')
+    job('four soldiers, placed far off', 'put', 'soldier', str(x + 200), '175', str(y), '4', expect=r'placed soldier'); job('25 m wide', 'set', 'size', '25'); job('when BTs catch someone', 'set', 'comes', 'caught', expect=r'when BTs catch someone'); job('around him', 'set', 'opt.near', '0')
     mark = p.mark(); job('played', 'dry', expect=r'^JOB state held -> running', secs=30)
     if not p.dry:
         been, end = set(), time.time() + 240
@@ -479,9 +479,9 @@ def caught(p):
             while time.time() < leg and walker.poll() is None and not re.search(r'^VITALS known=1 dead=0 caught=1', p.log()[mark:], re.M): p.sleep(.3)
             ht._stop_walker(walker)
     p.observe('BTs catch him', 5, show, until=r'^VITALS known=1 dead=0 caught=1', offset=mark); p.shot('caught-held')
-    p.observe('the lion waits until he is up', 5, show, until=r'^JOB trap spawn: waits until he is up', offset=mark)
-    p.pad('he struggles', *['press X 90', 'wait 60'] * 60, capture=show); p.observe('he is up, and it comes', 90, show, until=r'^JOB action spawn.* spawn quad', offset=mark)
-    p.observe('it is there', 60, show, until=r'^SPAWNREG group .* quad ready in', offset=mark); p.sleep(4); p.shot('caught-lion')
+    p.observe('they wait until he is up', 5, show, until=r'^JOB trap spawn: waits until he is up', offset=mark)
+    p.pad('he struggles', *['press X 90', 'wait 60'] * 60, capture=show); p.observe('he is up, and they come', 90, show, until=r'^JOB trap spawn: he is up now', offset=mark)
+    p.observe('they are there', 60, show, until=r'^SPAWNREG group .* soldier ready in', offset=mark); p.sleep(2); p.shot('caught-soldiers')
     p.command('how far from him', 'puppet.cargo', ['spawnmembers'], r'^SPAWNMEMBERS ', secs=20)
     job('stopped', 'back'); job('closed', 'close')
 
@@ -933,7 +933,7 @@ STEPS = [('clear', 'native', 'the game\'s HUD gone while he builds, its notices 
          ('stand', 'native', 'where the members of a group stand: side by side, on a circle, in rows', stand),
          ('chain', 'native', 'a group that waits for an area and for another group to be beaten, and 10 s more', chain),
          ('ambush', 'native', 'enemies that come to the porter: 60 m ahead of him, and around him', ambush),
-         ('caught', 'native', 'BTs catch the porter, and a lion rises on his way once he is free', caught),
+         ('caught', 'native', 'BTs catch the porter, and soldiers stand around him once he is free', caught),
          ('enough', 'native', 'others that come once one of two waves is beaten', enough),
          ('goals', 'native', 'enemies that have to be beaten and a minute to stay alive', goals),
          ('everything', 'native', 'enemies, cargo and a vehicle stand there while he builds', everything),

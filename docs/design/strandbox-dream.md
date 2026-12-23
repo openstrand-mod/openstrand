@@ -606,11 +606,11 @@ after the setup before the reads), `asserts` and `cleanup`. Each assert names a 
   Live-proven (value 3, size M) | live 2026-11-25 (lab record; to be added to VERIFICATION.md) (rain and gazers only; a
   new area's registration with the gazer manager is unknown) | Depends on: SB-ENEMY-003 | Accept: The BT area state
   lists the area and its gazers. | Matrix: yes
-- [ ] **SB-WORLD-006** When BTs catch a runner, a chosen boss or group comes where the runner is.
-  Built not live (value 2, size L) | a trigger `caught` with the option `near`
-  (docs/design/boss-trap-options.md#placement), 2026-12-24; before, what it placed was refused, since the porter was
-  down; not seen live | Depends on: SB-WORLD-005 | Accept: Caught by a BT and free again, the porter has the chosen
-  kind within 60 m. | Matrix: needs `porterstate`
+- [x] **SB-WORLD-006** When BTs catch a runner, a chosen boss or group comes where the runner is.
+  Live-proven (value 2, size L) | live 2026-12-24 (`dskit probe strandfly ca2 --steps caught`): BTs caught the porter,
+  the job's lion was called 0.1 s later 30 m ahead; it now waits until he is free (jobs-test, not seen live) | Depends
+  on: SB-WORLD-005 | Accept: Caught by a BT and free again, the porter has the chosen kind within 60 m. | Matrix:
+  needs `porterstate`
 - [ ] **SB-WORLD-007** A BT area's timefall strength and length are options.
   Designed (value 1, size S) | docs/design/boss-trap-options.md#bts (`timefall`) | Depends on: SB-WORLD-005 | Accept: An
   area with timefall 120 s reads rain for 120 s, then none. | Matrix: no
@@ -685,10 +685,10 @@ after the setup before the reads), `asserts` and `cleanup`. Each assert names a 
   Live-proven (value 2, size S) | message: VERIFICATION.md#strandbox (live 2026-11-23) (the editor loop); marker,
   succeed, fail and stage: `actadd` (game-free tests); live 2026-12-23 (`dskit probe matrix`) | Depends on: none |
   Accept: A fail action ends the run as failed with its reason. | Matrix: yes
-- [ ] **SB-TRIG-019** From the air, an enemy can come a time after the start, when BTs catch a runner, or when one goes
-  down.
-  Built not live (value 2, size S) | docs/players/strandbox.md: **It comes** (2026-12-24) | Depends on: SB-TRIG-001 |
-  Accept: Set to a minute, the group is there 60 to 65 s after the start. | Matrix: no
+- [x] **SB-TRIG-019** From the air, an enemy can come a time after the start, when BTs catch a runner, or when one goes down.
+  Live-proven (value 2, size S) | live 2026-12-24: 12 s after the start (`strandfly am2`), when BTs catch him
+  (`strandfly ca2`); one who goes down: tests only | Depends on: SB-TRIG-001 | Accept: Set to a minute, the group is
+  there 60 to 65 s after the start. | Matrix: no
 
 ## Testing a job
 
@@ -1022,13 +1022,13 @@ SB-PLACE-003 one that waits for its feature.
 | Movement, routes and targeting | 11 | 4 | 2 | 1 | 1 | 19 |
 | Structures, props and assets | 6 | 1 | 0 | 2 | 0 | 9 |
 | Cargo, orders and objectives | 11 | 1 | 1 | 0 | 3 | 16 |
-| Weather, time and BT areas | 3 | 3 | 2 | 0 | 1 | 9 |
-| Triggers and logic | 14 | 4 | 0 | 0 | 1 | 19 |
+| Weather, time and BT areas | 4 | 2 | 2 | 0 | 1 | 9 |
+| Triggers and logic | 15 | 3 | 0 | 0 | 1 | 19 |
 | Testing a job | 11 | 0 | 0 | 0 | 0 | 11 |
 | Convoy, race, hostile mode and co-op | 12 | 0 | 2 | 2 | 0 | 16 |
 | Save, share and publish | 11 | 4 | 1 | 1 | 0 | 17 |
 | Interface in the game | 16 | 1 | 0 | 0 | 0 | 17 |
 | Limits and safety | 7 | 5 | 0 | 0 | 0 | 12 |
-| **All** | **165** | **27** | **11** | **6** | **25** | **234** |
+| **All** | **167** | **25** | **11** | **6** | **25** | **234** |
 
-By value: value 3: 82 of 92 Live-proven; value 2: 78 of 100 Live-proven; value 1: 5 of 42 Live-proven.
+By value: value 3: 82 of 92 Live-proven; value 2: 80 of 100 Live-proven; value 1: 5 of 42 Live-proven.

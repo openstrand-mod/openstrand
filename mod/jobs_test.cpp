@@ -1116,6 +1116,12 @@ static void coopTraps(){
     {Two w;run(w,"{\"games\":\"trigger\",\"near\":0}");for(int i=0;i<30;++i)tick(w,0,0);CHECK(w.a.go(w.ms,true).empty());for(int i=0;i<60;++i)tick(w,0,0);
      f.down=true;for(double x=0;x<=140;x+=0.6)tick(w,x,0);CHECK(has(w.pa,"spawn titan")==0&&has(w.pa,"rain")==0&&has(w.ga,"waits until he is up")==2&&has(w.la,"did not come")==0);
      f.down=false;for(int i=0;i<20;++i)tick(w,130,0);CHECK(has(w.pa,"spawn titan")==1&&has(w.pa,"rain")==1&&has(w.pa,"spawn titan 1 130 0")==1);}
+    // BTs catch him: the trigger sees it a tick before the facts do; what it brings still waits.
+    {Glue g{1};std::string why;auto t=replaceOnce(example(),"{\"message\":\"Something is coming.\"}","{\"spawn\":{\"kind\":\"titan\",\"count\":1,\"at\":[150,10,0],\"options\":{\"near\":0}}}");t=replaceOnce(t,"\"format\":1","\"format\":3");
+     Job k=must(t);for(auto& x:k.triggers)for(auto& a:x.actions)if(a.kind==ActionKind::Spawn){x.when=When();x.when.kind=WhenKind::Caught;}
+     CHECK(g.load(canonical(k),"coop",f,&why));uint64_t ms=1000;std::vector<std::string> p;auto step=[&](double x,Vitals v){ms+=100;Sample s;s.ms=ms;s.at={x,10,0};s.flagsKnown=true;s.vitals=v;s.cases=3;g.tick(s,f,ms);for(auto& l:g.takePosts())p.push_back(l.text);};
+     for(int i=0;i<30;++i)step(0,Vitals::Ok);g.go(ms,false);for(int i=0;i<60;++i)step(0,Vitals::Ok);for(double x=0;x<=20;x+=0.6)step(x,Vitals::Ok);
+     for(int i=0;i<20;++i)step(20,Vitals::Caught);CHECK(has(p,"spawn titan")==0);for(int i=0;i<5;++i)step(20,Vitals::Ok);CHECK(has(p,"spawn titan 1 20 0")==1);}
     CHECK(refusal(job("{\"near\":301}")).find("0 to 300")!=std::string::npos&&canonical(must(job("{\"near\":0}"))).find("\"near\":0")!=std::string::npos);
     CHECK(refusal(job("{\"games\":\"player\"}")).find("go together")!=std::string::npos);
     CHECK(trapLifeTrigger(trapLifeArg(63,7,100))==63&&trapLifeMember(trapLifeArg(63,7,100))==7&&trapLifePercent(trapLifeArg(5,2,42))==42);

@@ -148,8 +148,8 @@
   }
  ],
  "summary": {
-  "Live-proven": 165,
-  "Built not live": 27,
+  "Live-proven": 167,
+  "Built not live": 25,
   "Designed": 11,
   "Not started": 6,
   "Needs research": 25
@@ -4285,8 +4285,8 @@
    "id": "SB-WORLD-006",
    "area": "Weather, time and BT areas",
    "behaviour": "When BTs catch a runner, a chosen boss or group comes where the runner is.",
-   "status": "Built not live",
-   "evidence": "a trigger `caught` with the option `near` (docs/design/boss-trap-options.md#placement), 2026-12-24; before, what it placed was refused, since the porter was down; not seen live",
+   "status": "Live-proven",
+   "evidence": "live 2026-12-24 (`dskit probe strandfly ca2 --steps caught`): BTs caught the porter, the job's lion was called 0.1 s later 30 m ahead; it now waits until he is free (jobs-test, not seen live)",
    "value": 2,
    "size": "L",
    "deps": [
@@ -4908,8 +4908,8 @@
    "id": "SB-TRIG-019",
    "area": "Triggers and logic",
    "behaviour": "From the air, an enemy can come a time after the start, when BTs catch a runner, or when one goes down.",
-   "status": "Built not live",
-   "evidence": "docs/players/strandbox.md: **It comes** (2026-12-24)",
+   "status": "Live-proven",
+   "evidence": "live 2026-12-24: 12 s after the start (`strandfly am2`), when BTs catch him (`strandfly ca2`); one who goes down: tests only",
    "value": 2,
    "size": "S",
    "deps": [

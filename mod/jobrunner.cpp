@@ -236,7 +236,7 @@ void Glue::handle(jobs::Out& o,const jobaction::Facts& f,uint64_t now,const jobs
         const std::string what=std::string(jobs::actionName(d.action.kind))+(d.remote?" (from the convoy)":"");
 #ifndef MUTANT_JOB_HELD_LOST
         // What BTs or a fall set off comes at the very moment he cannot get it: it waits until he stands again.
-        if((d.action.kind==jobs::ActionKind::Spawn||d.action.kind==jobs::ActionKind::Rain)&&cannotNow(f)&&later_.size()<LaterMax){
+        if((d.action.kind==jobs::ActionKind::Spawn||d.action.kind==jobs::ActionKind::Rain)&&(lies_||cannotNow(f))&&later_.size()<LaterMax){
             later_.push_back({d,0,trapStage(d.trigger,d.remote?remoteStage():d.stage),now,true});log_.push_back("JOB trap "+what+": waits until he is up and about\n");continue;}
 #endif
         if(!toRunner(d,here)){log_.push_back("JOB trap "+what+": not made here (who set it off is not in sight)\n");continue;}
@@ -312,7 +312,7 @@ void Glue::late(const jobaction::Facts& f,uint64_t now,const jobs::Point& here){
     const auto st=runner_->state();if(st!=jobs::State::Running){if(st!=jobs::State::Suspended)later_.clear();return;}
     for(size_t i=0;i<later_.size();){auto& l=later_[i];
         if(runner_->trapOver(l.d.trigger)||(l.stage<remoteStage()&&l.d.action.options.get("until.after")!="run")){later_.erase(later_.begin()+long(i));continue;}
-        if(l.held?cannotNow(f):route::ground(here,l.d.action.at)>l.range){++i;continue;}
+        if(l.held?lies_||cannotNow(f):route::ground(here,l.d.action.at)>l.range){++i;continue;}
         jobs::Out o;auto d=l.d;
         // What it still has to wait, not all of it again.
         if(const int wait=d.action.options.number("wait",0)){const int left=wait-int((now-std::min(now,l.at))/1000);auto& set=d.action.options.set;
@@ -499,6 +499,7 @@ void Glue::tick(const jobs::Sample& s,const jobaction::Facts& f,uint64_t now){
     if(!runner_)return;
     last_=s;hostileOk_=f.hostile;hostileLevel_=f.hostileLevel;hostileHitCap_=f.hostileHitCap;hostileBudget_=f.hostileBudget;hostileRoundBlood_=f.hostileRoundBlood;down_=f.down;
     arenaOk_=f.arenaBosses&&f.spawner&&f.cargoCommands&&jobaction::tierOf(jobs::ActionKind::BossTrap)<=f.limit;
+    lies_=s.vitals==jobs::Vitals::Caught||s.vitals==jobs::Vitals::Down||s.vitals==jobs::Vitals::Dead;
     if(s.inWorld){const double x=s.at.x-walked_.x,z=s.at.z-walked_.z,l=std::hypot(x,z);if(l>=2){if(l<100){headX_=x/l;headZ_=z/l;}walked_=s.at;}}   // the way he walks
     for(auto& o:pending_){handle(o,f,now,s.at);}pending_.clear();
     late(f,now,s.at);

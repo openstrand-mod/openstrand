@@ -28,13 +28,13 @@ Whoever is fast meets them close to the end, whoever is slow in the middle of no
 
 ## Do not get caught
 
-*A walk through BTs, with something large under them.*
+*A walk through BTs, and they are not alone.*
 
 1. **Begin with**: **Through the BTs**.
-2. Place a **Lion catcher** (**Bosses**) anywhere. **It comes**: **When BTs catch someone**. **Where it comes**: **30 m ahead of them**.
+2. Place **Soldier, WW1** (**Enemies**) anywhere: **How many** 4, **Spread** 25 m. **It comes**: **When BTs catch someone**. **Where it comes**: **Around whoever it is**.
 3. Leave **Has to be beaten** off: getting away is allowed.
 
-Hold your breath and nothing happens. Whoever is caught has to run, or fight, once they are free. Two of them, one a **Whale**: choose both and turn on **Only one of these comes**.
+Hold your breath and nothing happens. Whoever is caught and struggles free finds the dead of the first war standing around them. If the BTs pull somebody all the way down, the game sends a catcher of its own as always.
 
 ## First one there makes it worse
 

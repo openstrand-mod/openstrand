@@ -255,6 +255,7 @@ private:
     // what one sends the others (games=rival) comes to each of them. false: where he is is not known here.
     bool toRunner(jobs::Dispatch&,const jobs::Point& here) const;
     std::map<uint64_t,jobs::Point> others_;std::function<std::optional<double>(const jobs::Point&)> floor_;jobs::Point walked_;double headX_=0,headZ_=1;
+    bool lies_=false;   // by the same look at him that sets off `caught` and `down`: the facts say it a tick later (live ca2: the lion came while BTs still held him)
     void trapSync(const jobs::TrapSync&);   // a convoy trap's shared life or give-back here (trapsync)
     std::vector<Post> posts_;std::deque<SignalOut> out_;std::vector<std::string> lines_,log_,posted_,refused_;std::optional<unsigned> song_;
     jobaction::Gate gate_;std::vector<Mark> marks_;std::map<uint64_t,uint64_t> joiners_,coming_;std::map<uint64_t,std::string> names_;

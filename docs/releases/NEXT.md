@@ -40,7 +40,7 @@ keys are kept. Everyone in a group needs this version, and a server of your own 
 
 ## Fixed
 
-- What a job brings when BTs catch you, or when you go down, comes at all. It was always refused, because you were down at that moment.
+- What a job brings when BTs catch you, or when you go down, waits until you are up again. It came while they still had you, or not at all.
 - The questions before you join a server are back: since v0.6.0 the answers stood there without them.
 - A game that signs in to its server again, after a lost connection or from the title screen, is let in.
 

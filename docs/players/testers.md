@@ -125,11 +125,11 @@ New in v0.7.0 and seen with two copies of the game on one PC only. Two of you, o
 
 New in v0.7.0: a job can bring something the moment BTs catch you. Alone is fine, in **Play solo**.
 
-1. Press **F6**, begin with **Through the BTs**, and place a **Lion catcher** anywhere.
-2. In its settings: **It comes** **When BTs catch someone**, **Where it comes** **30 m ahead of them**.
+1. Press **F6**, begin with **Through the BTs**, and place **Soldier, WW1** anywhere.
+2. In its settings: **How many** 4, **Spread** 25 m, **It comes** **When BTs catch someone**, **Where it comes** **Around whoever it is**.
 3. Press **Enter** and walk into the BTs without holding your breath. Struggle free.
-4. Does the lion come, about 30 m ahead of you, on the ground and not in a rock? Or not at all, or twice?
-5. If they drag you all the way down instead, what happens then: the game's own catcher, yours, both?
+4. Do four soldiers stand around you once you are free, on the ground and not in a rock? Or none, or too early, or twice?
+5. Let them pull you down once: the game's own catcher comes as always. Do the soldiers still come afterwards?
 
 ### Wanted now: read what it says in your language
 
