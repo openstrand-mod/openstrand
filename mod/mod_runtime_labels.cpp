@@ -53,7 +53,7 @@ namespace mod_runtime {
             for(unsigned i=0;i<n;++i){mod::puppet::Transform t;const double a=i*0.6,d=2.5+i*0.08;t.position={here.pose.position[0]+d*std::cos(a),here.pose.position[1]+d*std::sin(a),here.pose.position[2]+0.8};t.rotation={1,0,0,0,1,0,0,0,1};
                 cargoCreate(mod::cargokinds::Kinds[i%3?0:1].hash,t);}
             note(("LABELS crates asked for: "+std::to_string(n)+"\n").c_str());return;}
-#ifndef MOD_FAKE_NETWORK
+#if defined(_WIN32) && !defined(MOD_FAKE_NETWORK)
         if(verb=="load"&&liveWriteReady())try{
             const auto native=mod::vehicleload::nativeLoad(*sampler);const mod::vehicleload::Carrier* truck=nullptr;double best=1e9;const auto all=mod::vehicleload::readCarriers(*sampler,sampler->base);
             for(auto& c:all)if(c.type==mod::vehicleload::TruckCarrier&&c.placed&&c.slot!=mod::vehicleload::NoSlot){const double d=std::hypot(c.at[0]-here.pose.position[0],c.at[1]-here.pose.position[1]);if(d<best){best=d;truck=&c;}}

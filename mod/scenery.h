@@ -9,6 +9,7 @@
 // A piece goes the way the game's own do: its entity is removed, which takes its meshes and bodies out, and only a while
 // after the last piece of a file is gone is the file let go.
 // Set is pure (what is wanted against what stands); the game's side is Api.
+#include "gamelayout.h"
 #include "arenaplan.h"
 #include "discovery.h"
 #include "entityspawn.h"
@@ -32,7 +33,7 @@ constexpr uint64_t MeshVtable=0x3bbcf28,DsMeshVtable=0x3e20448,AnimatedMeshVtabl
 // The game builds the ground its enemies walk on while it runs, in tiles, from every solid body there is; a tile built before a
 // piece came does not have it (live pth3: MULEs walked into a wall and stayed there). This marks the tiles under a box to be built again,
 // as the game's own structures do.
-constexpr uint64_t MarkGroundFn=0x1d71960,AiManager=0x7be0d38,AiManagerVtable=0x3f24178,NavBuilder=0x30,NavBuilderVtable=0x3c0f360,NavTypes=0x130;
+constexpr uint64_t MarkGroundFn=0x1d71960,AiManager=game::AIManagerGame::Slot,AiManagerVtable=0x3f24178,NavBuilder=0x30,NavBuilderVtable=0x3c0f360,NavTypes=0x130;
 constexpr double MarkMetres=200,MarkMost=1000;                                 // one call's box at most; a larger piece than this is no piece
 constexpr uint32_t NoTouch=0x7f;                                               // the layer the game itself gives an invisible one's bodies
 constexpr const char* EmptyPath="ds/entities/gimmick/pe_dynamic_prefab";
