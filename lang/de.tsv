@@ -403,8 +403,13 @@ Beaten, it returns after this long.	Besiegt, kehrt es nach dieser Zeit zurück.
 Comes back	Kommt zurück
 {#1} times	{#1}-mal
 How often it returns.	Wie oft es zurückkehrt.
-Shared with everyone	Für alle gleich
-All players near meet the same one.	Alle in der Nähe treffen dasselbe.
+Who meets them	Wer ihnen begegnet
+The same ones: all players near fight them together. Only the others: in a race or a match they come to the other runners, and not to who set them off.	Dieselben: Alle in der Nähe kämpfen gemeinsam gegen sie. Nur die anderen: In einem Rennen oder Match kommen sie zu den anderen Läufern und nicht zu dem, der sie ausgelöst hat.
+Each their own	Jeder eigene
+The same ones	Dieselben
+Only the others	Nur die anderen
+{1} sent you trouble.	{1} hat dir Ärger geschickt.
+Another runner sent you trouble.	Jemand hat dir Ärger geschickt.
 Yes	Ja
 No	Nein
 On	An

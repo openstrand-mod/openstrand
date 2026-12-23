@@ -403,8 +403,13 @@ Beaten, it returns after this long.	После победы возвращает
 Comes back	Возвращается
 {#1} times	{#1} раз
 How often it returns.	Как часто возвращается.
-Shared with everyone	Общий для всех
-All players near meet the same one.	Все игроки рядом встречают одного и того же.
+Who meets them	Кто их встретит
+The same ones: all players near fight them together. Only the others: in a race or a match they come to the other runners, and not to who set them off.	Одни и те же: все игроки рядом сражаются с ними вместе. Только остальные: в гонке или матче они приходят к другим бегунам, а не к тому, кто их вызвал.
+Each their own	У каждого свои
+The same ones	Одни и те же
+Only the others	Только остальные
+{1} sent you trouble.	{1} подкидывает вам неприятности.
+Another runner sent you trouble.	Другой бегун подкидывает вам неприятности.
 Yes	Да
 No	Нет
 On	Вкл.

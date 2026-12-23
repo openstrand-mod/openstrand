@@ -1496,7 +1496,12 @@ void Runner::arenaRefused(unsigned t,Out& out){
 }
 void Runner::remote(const TeamEvent& e,Out& out){
     if(e.player==self_||state_==State::Idle)return;
-    if(racing(mode_)){field_.apply(e);return;}   // a race: others' progress is only shown
+    if(racing(mode_)){   // a race: others' progress is only shown, but for the traps they send the others (games=rival)
+        if(!field_.apply(e)||e.kind!=EventKind::Trigger||state_!=State::Running||(sides()&&side(e.player)==side()))return;
+        const unsigned t=triggerOf(e.arg);if(t>=job_.triggers.size())return;
+        const Trigger& g=job_.triggers[t];
+        for(auto& a:g.actions)if(a.kind==ActionKind::Spawn&&a.options.get("games")=="rival"&&does(t,size_t(&a-g.actions.data())))out.actions.push_back({t,a,true,0,stage_,false,e.player});
+        return;}
     if(!convoy_.apply(e))return;
     if(state_!=State::Running&&state_!=State::Suspended)return;
     if(e.kind==EventKind::Started)out.notes.push_back({"A player joined the convoy.",false});

@@ -924,6 +924,7 @@ std::optional<Result> Editor::settingEdit(const std::vector<std::string>& w,uint
                 if(auto no=trapopts::unbuilt(with,o.spawn.spawn,o.spawn.behaviour);!no.empty()){why=no;continue;}
                 any|=!(with==o.spawn.options);o.spawn.options=with;}
             if(!any&&!why.empty())return refuse(why);
+            if(name=="games"&&value=="rival"&&managed_)for(auto& id:keep)if(scenejob::goals(j).count(id))scenejob::goal(j,id,false);   // what comes to the others cannot be beaten here
             jobs::expand(j);line=std::string(d->name)+" "+(value=="-"?"as usual":value);}
         else return refuse("there is no setting "+k);
         if(!any)return done("nothing to change");

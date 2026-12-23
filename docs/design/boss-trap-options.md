@@ -160,7 +160,7 @@ A trap therefore says which games make it (`games`; a trap cleared or given back
 | | `all`: every convoy member within `range` m (300) of the place, each its own copy, bosses too | Now (live 2026-11-26/27) | Each game its own keyed fight |
 | | `host`: the game of the convoy's starter; `player` with `player`: the named player's game | Now (live 2026-11-26/27) | S |
 | | `nearest`: the member nearest the place | Missing: refused as not built | S |
-| | `rival`: every other runner's game (race, hostile mode) | Missing: refused as not built | M (the same remote dispatch, gated by the job's hostile actions) |
+| | `rival`: in a race or a match, every other runner's game and not his who set it off; in a team match only the other sides'. Once for each trigger while it stands. Alone he gets it himself, to try it | Built 2026-12-24, not seen live | M |
 | `owner`, `sync` | members stand at the same places in every game: `owner` (`trigger` or `host`) says where they are and the other copies follow; with `sync=authority` the game of the Sam a member engages owns it (walking kinds; the default with `games` `all` and a walking kind, `sync=owner` keeps the owner's place) | Now (live 2026-11-27; [jobs.md](../reference/features/jobs.md#trap-members-in-the-same-place)); passes the server only under its rule `enemies` | L |
 | shared life | one boss life for the convoy | Now: `TrapLife`, every copy falls to the lowest life seen (live 2026-11-26/27); the story-boss sharing is separate and reads only replays (C7, `storyboss::readLocal`) | L |
 | Markers | the trap's places as HUD markers in Strandbox | Now (the nearest 16 places) | S |

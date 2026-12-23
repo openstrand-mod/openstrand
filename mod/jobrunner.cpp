@@ -236,7 +236,7 @@ void Glue::handle(jobs::Out& o,const jobaction::Facts& f,uint64_t now,const jobs
         const bool chosen=d.action.kind==jobs::ActionKind::Spawn&&!d.action.options.get("games").empty();
         if(chosen){   // the trap says which games make it (its games option)
             std::string why;const double away=route::ground(here,d.action.at),range=double(d.action.options.number("range",300));
-            if(!makesHere(d,away,why)){if(d.remote&&d.action.options.get("games")=="all"&&later_.size()<LaterMax)later_.push_back({d,range,trapStage(d.trigger,remoteStage()),now});log_.push_back("JOB trap "+what+": not made here ("+why+")\n");continue;}}
+            if(!makesHere(d,away,why)){if(d.remote&&(d.action.options.get("games")=="all"||d.action.options.get("games")=="rival")&&!sentAlready(d)&&later_.size()<LaterMax)later_.push_back({d,range,trapStage(d.trigger,remoteStage()),now});log_.push_back("JOB trap "+what+": not made here ("+why+")\n");continue;}}
         else if(d.remote&&(d.action.kind==jobs::ActionKind::BossTrap||d.action.kind==jobs::ActionKind::MuleTrap||d.action.kind==jobs::ActionKind::Spawn)){
             // A convoy member's trap (ConvoyTrapMetres): this game's part of it, near the trap's place only.
             const double away=route::ground(here,d.action.at);char b[32];std::snprintf(b,sizeof b,"%.0f m",away);
@@ -281,6 +281,7 @@ void Glue::handle(jobs::Out& o,const jobaction::Facts& f,uint64_t now,const jobs
             posted_.push_back("arena "+d.action.boss+" "+place);if(posted_.size()>PostsKept)posted_.erase(posted_.begin());
             log_.push_back("JOB action "+what+" -> the arena driver: "+d.action.boss+" at "+place+" (the arena load, then catcherfar), fight "+std::to_string(k.serial)+"\n");
             continue;}
+        if(d.remote&&d.from&&d.action.options.get("games")=="rival"){const auto n=names_.find(d.from);say((n==names_.end()||n->second.empty()?std::string("Another runner"):n->second)+" sent you trouble.",true);}
         const uint32_t key=d.action.kind==jobs::ActionKind::MuleTrap||d.action.kind==jobs::ActionKind::Spawn?nextTrapKey():0;
         auto l=jobaction::line(d.action,d.step,key,runner_?&runner_->job().paths:nullptr);if(!l)continue;
         post(*l,what,false,key);
@@ -340,6 +341,11 @@ std::vector<Glue::SteerTrap> Glue::steerTraps() const {
     }
     return v;
 }
+// What the others send stands once for each trigger: ten runners past one checkpoint are not ten camps.
+bool Glue::sentAlready(const jobs::Dispatch& d) const {
+    for(auto& k:traps_)if(k.trigger==d.trigger&&k.remote)return true;
+    for(auto& l:later_)if(l.d.trigger==d.trigger)return true;
+    return false;}
 bool Glue::makesHere(const jobs::Dispatch& d,double away,std::string& why) const {
     const std::string games=d.action.options.get("games");
     if(games=="trigger"){if(d.remote){why="games trigger: the game of who set it off";return false;}return true;}
@@ -354,9 +360,16 @@ bool Glue::makesHere(const jobs::Dispatch& d,double away,std::string& why) const
         if(selfName_.empty()||lower(selfName_)!=lower(name)){why="games player: "+name+"'s game makes it";return false;}
 #endif
         return true;}
-    if(games=="all"){   // every member near, bosses too: each game its own copy at the same place
+    const bool race=runner_&&jobs::racing(runner_->mode());
+    if(games=="all"||(games=="rival"&&!race)){   // every member near (rival outside a race: there are no others to send it to), bosses too: each game its own copy at the same place
         const double range=double(d.action.options.number("range",300));
         if(d.remote&&!(away<=range)){char b[64];std::snprintf(b,sizeof b,"%.0f m from its place, range %.0f m",away,range);why=b;return false;}
+        return true;}
+    if(games=="rival"){   // from a runner to the others: never in his own game, but when nobody else is there to get it (he tries it out)
+        if(!d.remote){if(!runner_->others())return true;why="games rival: the other runners get it";return false;}
+        if(sentAlready(d)){why="games rival: one of it stands here";return false;}
+        const double range=double(d.action.options.number("range",300));
+        if(!(away<=range)){char b[64];std::snprintf(b,sizeof b,"%.0f m from its place, range %.0f m",away,range);why=b;return false;}
         return true;}
     why="games "+games+" is not built";return false;
 }

@@ -402,8 +402,13 @@ Beaten, it returns after this long.
 Comes back
 {#1} times
 How often it returns.
-Shared with everyone
-All players near meet the same one.
+Who meets them
+The same ones: all players near fight them together. Only the others: in a race or a match they come to the other runners, and not to who set them off.
+Each their own
+The same ones
+Only the others
+{1} sent you trouble.
+Another runner sent you trouble.
 Yes
 No
 On

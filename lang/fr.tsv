@@ -403,8 +403,13 @@ Beaten, it returns after this long.	Vaincu, il revient après ce délai.
 Comes back	Revient
 {#1} times	{#1} fois
 How often it returns.	Combien de fois il revient.
-Shared with everyone	Partagé avec tous
-All players near meet the same one.	Tous les joueurs proches rencontrent le même.
+Who meets them	Qui les rencontre
+The same ones: all players near fight them together. Only the others: in a race or a match they come to the other runners, and not to who set them off.	Les mêmes : tous les joueurs proches les combattent ensemble. Seulement les autres : dans une course ou un match, ils viennent aux autres coureurs, pas à qui les a déclenchés.
+Each their own	Chacun les siens
+The same ones	Les mêmes
+Only the others	Seulement les autres
+{1} sent you trouble.	{1} vous envoie des ennuis.
+Another runner sent you trouble.	Un autre coureur vous envoie des ennuis.
 Yes	Oui
 No	Non
 On	Activé

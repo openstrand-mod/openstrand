@@ -406,8 +406,13 @@ Beaten, it returns after this long.	倒されてから、この時間がたつ�
 Comes back	復活
 {#1} times	{#1}回
 How often it returns.	戻ってくる回数。
-Shared with everyone	全員で共有
-All players near meet the same one.	近くのプレイヤー全員が同じ相手と戦う。
+Who meets them	出会う相手
+The same ones: all players near fight them together. Only the others: in a race or a match they come to the other runners, and not to who set them off.	同じ敵：近くの全員で一緒に戦います。ほかの人だけ：レースやマッチで、作動させた人ではなく、ほかの走者のところに現れます。
+Each their own	それぞれ別に
+The same ones	同じ敵
+Only the others	ほかの人だけ
+{1} sent you trouble.	{1}が厄介ごとを送ってきました。
+Another runner sent you trouble.	ほかの走者が厄介ごとを送ってきました。
 Yes	はい
 No	いいえ
 On	オン

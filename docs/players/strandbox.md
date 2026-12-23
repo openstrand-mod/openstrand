@@ -77,6 +77,8 @@ The card at the top left says whether the job can be played and, if not, what is
   stand evenly between the two ends; **In a row** in their settings says how many, and **Ctrl** and another click takes the row somewhere else.
 - **Songs:** the shelf **Songs** has the game's own. Stay on one to hear it. Placed, it is a zone: whoever walks in hears it. A checkpoint and the start of the job (the rules) can have one too.
 - **Only one of these comes:** choose two to eight groups of enemies and turn it on in their settings. Another one comes each time the job is played.
+- **Trouble for the others:** in a race or a match, enemies and bosses can be set to **Only the others** (**Who meets them** in their settings). Let a checkpoint bring them: whoever gets there first sends them to
+  every other runner, or in a team match to the other teams. Alone you get them yourself, to try it.
 - **In this job:** the shelf before the last one has everything you placed, with what brings it and how far it is. Take a card and you are there.
 - **Set them out:** with three things or more chosen, put them in a circle, a line or rows in their settings, as far apart as you like.
 - **My things:** choose a camp or a whole arena, press **K** and name it. From then on it is on a shelf of its own in every job you build.

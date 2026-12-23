@@ -397,7 +397,7 @@ extern const Option Options[20]={
     {"aware","It begins","","",0,0,"Calm does not expect you. Alert is already looking."},{"mercy","Never kills","","",0,0,"A catch lets you go again."},{"steal","Steals cargo","","",0,0,"Off: it fights instead of stealing."},
     {"move.engage","Turns on you within"," m","Any distance",20,10,"Closer than this, it leaves its route or its post."},{"kind.rooted","Stands still","","",0,0,"The titan does not walk."},{"kind.fly","Flies","","",0,0,"The whale leaves the tar."},{"kind.reinforce","Calls for help","","",0,0,"More catchers come."},
     {"tar.structures","Structures in its tar","","",0,0,"Whether your buildings sink during the fight."},{"weather","Brings its own rain","","",0,0,"Off: the sky stays as it is."},{"wait","Comes after"," s","At once",10,5,"So long after it is called: when someone is near, gets to its place, or has beaten those before it."},{"wave.count","Waves","","One",2,1,"The next wave comes when this one has had its time."},{"wave.every","Between waves"," s","30 s",10,10,"Seconds from one wave to the next."},
-    {"respawn.seconds","Comes back after"," s","Never",30,15,"Beaten, it returns after this long."},{"respawn.times","Comes back"," times","",1,1,"How often it returns."},{"games","Shared with everyone","","",0,0,"All players near meet the same one."}};
+    {"respawn.seconds","Comes back after"," s","Never",30,15,"Beaten, it returns after this long."},{"respawn.times","Comes back"," times","",1,1,"How often it returns."},{"games","Who meets them","","",0,0,"The same ones: all players near fight them together. Only the others: in a race or a match they come to the other runners, and not to who set them off."}};
 bool offered(const Option& q,const std::string& kind,const trapopts::Options& has,spawnkinds::Behaviour b){
     const auto* d=trapopts::find(q.name);const std::string n=q.name;if(!d||!trapopts::takes(*d,kind))return false;
     if((n=="respawn.times"&&!has.has("respawn.seconds"))||(n=="wave.every"&&!has.has("wave.count")))return false;
@@ -492,7 +492,7 @@ std::vector<Setting> settings(const jobeditor::Editor& e){
         {const unsigned n=scenejob::picks(j,o->id);unsigned chosen=0;for(auto& id:e.selected())for(auto& y:j.objects)chosen+=y.id==id&&!y.fixed();
          if(n)r.toggle("Only one of "+std::to_string(n)+" comes","pick",true,"Another each time it is played. Off: they all come.",true);
          else if(chosen>1&&chosen<=jobs::ActionsMax)r.toggle("Only one of these comes","pick",false,"Of the "+std::to_string(chosen)+" chosen, another each time it is played.");}
-        if(e.managed()&&!jobs::pointsOf(j)){const bool must=scenejob::goals(j).count(o->id)>0;r.toggle("Has to be beaten","goal",must,"The job is done only once they are beaten.",must);}
+        if(e.managed()&&!jobs::pointsOf(j)&&has.get("games")!="rival"){const bool must=scenejob::goals(j).count(o->id)>0;r.toggle("Has to be beaten","goal",must,"The job is done only once they are beaten.",must);}
         {unsigned of=0;const unsigned n=scenejob::after(j,o->id,&of);
          if(of>1)r.choice("Comes once","enough",std::to_string(n),[&]{std::vector<std::pair<std::string,std::string>> v{{"0","All are beaten"}};if(of>2)v.push_back({std::to_string((of+1)/2),std::to_string((of+1)/2)+" are beaten"});v.push_back({"1","One is beaten"});if(n&&n!=1&&n!=(of+1)/2)v.push_back({std::to_string(n),std::to_string(n)+" are beaten"});return v;}(),"Of the "+std::to_string(of)+" that come before it.",n>0);}
         {bool all=false;const unsigned n=scenejob::sources(j,o->id,&all);
@@ -501,7 +501,7 @@ std::vector<Setting> settings(const jobeditor::Editor& e){
             if(!offered(q,o->asset,has,x->spawn.behaviour))continue;
             if(std::string(q.name)=="formation"&&o->count<2)continue;
             const bool set=has.has(q.name);const std::string value=has.get(q.name),key=std::string("opt.")+q.name;
-            if(std::string(q.name)=="games"){r.toggle(q.label,key,value=="all",q.help,set,"all","-");continue;}
+            if(std::string(q.name)=="games"){std::vector<std::pair<std::string,std::string>> who{{"-","Each their own"},{"all","The same ones"}};if(j.has(jobs::Mode::Race)||j.has(jobs::Mode::Hostile)||value=="rival")who.push_back({"rival","Only the others"});r.choice(q.label,key,value.empty()?"-":value,who,q.help,set);continue;}
             if(d->type==trapopts::Type::Bool){r.toggle(q.label,key,value=="true",q.help,set,"true",d->def&&std::string(d->def)=="true"?"false":"-");continue;}
             if(d->type==trapopts::Type::Enum){std::vector<std::pair<std::string,std::string>> all;for(auto& n:trapopts::values(*d)){std::string t=n=="ring"?"In a circle":n=="line"?"Side by side":n=="grid"?"In rows":n=="scatter"?"Scattered":n=="sink"?"Sink":n=="spare"?"Stay up":n=="on"?"Yes":n=="off"?"No":n;t[0]=char(t[0]>='a'&&t[0]<='z'?t[0]-32:t[0]);all.push_back({n,t});}
                 r.choice(q.label,key,value,all,q.help,set);continue;}

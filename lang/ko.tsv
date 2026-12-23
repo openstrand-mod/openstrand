@@ -403,8 +403,13 @@ Beaten, it returns after this long.	쓰러져도 이 시간이 지나면 돌아�
 Comes back	재등장
 {#1} times	{#1}번
 How often it returns.	돌아오는 횟수.
-Shared with everyone	모두와 공유
-All players near meet the same one.	근처의 모든 플레이어가 같은 상대를 만나요.
+Who meets them	누가 만나는가
+The same ones: all players near fight them together. Only the others: in a race or a match they come to the other runners, and not to who set them off.	같은 적: 가까이 있는 모두가 함께 싸워요. 다른 사람만: 레이스나 매치에서 작동시킨 사람이 아니라 다른 주자에게 나타나요.
+Each their own	각자 따로
+The same ones	같은 적
+Only the others	다른 사람만
+{1} sent you trouble.	{1} 님이 골칫거리를 보냈어요.
+Another runner sent you trouble.	다른 주자가 골칫거리를 보냈어요.
 Yes	예
 No	아니요
 On	켬

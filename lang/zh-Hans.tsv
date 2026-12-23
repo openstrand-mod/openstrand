@@ -406,8 +406,13 @@ Beaten, it returns after this long.	被打倒后，隔这么久会重新出现�
 Comes back	重新出现
 {#1} times	{#1}次
 How often it returns.	重新出现的次数。
-Shared with everyone	所有人共享
-All players near meet the same one.	附近所有玩家遇到的是同一个。
+Who meets them	谁会遇到
+The same ones: all players near fight them together. Only the others: in a race or a match they come to the other runners, and not to who set them off.	同一批：附近所有玩家一起对付它们。只有其他人：在竞速或对战中，它们出现在其他参赛者那里，而不是触发的人那里。
+Each their own	各自一批
+The same ones	同一批
+Only the others	只有其他人
+{1} sent you trouble.	{1}给你送来了麻烦。
+Another runner sent you trouble.	另一位参赛者给你送来了麻烦。
 Yes	是
 No	否
 On	开

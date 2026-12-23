@@ -70,7 +70,7 @@ inline const Def* table(size_t& n){
         {"respawn.times",Type::Int,"",1,1000,nullptr,"","at most so many times (1 when only respawn.seconds is given)",""},
         {"wave.count",Type::Int,"",2,100,nullptr,"","so many waves of the group, one after the other",""},
         {"wave.every",Type::Int,"",1,3600,nullptr,"","seconds between waves (30 when only wave.count is given)",""},
-        {"games",Type::Enum,"all|trigger|player|host|nearest|rival",0,0,nullptr,"","which players' games make it (all: every member near; trigger: the one who set it off; player: the one named; host: the convoy's starter)",""},
+        {"games",Type::Enum,"all|trigger|player|host|nearest|rival",0,0,nullptr,"","which players' games make it (all: every member near; trigger: the one who set it off; player: the one named; host: the convoy's starter; rival: in a race or a match, every other runner's and not his who set it off)",""},
         {"player",Type::Name,"",0,0,nullptr,"","games=player: the player's name",""},
         {"owner",Type::Enum,"trigger|host",0,0,"trigger","","games=all: whose game says where the members are (the others' copies follow: trapsteer.h)",""},
         {"sync",Type::Enum,"owner|authority",0,0,nullptr,"","games=all: owner: the owner's game says every member's place; authority: the game of the Sam a member engages owns it, the other copies are puppets (authority.h); absent: authority for the walking kinds, else owner",""},
@@ -238,7 +238,7 @@ inline std::string unbuilt(const Options& o,const std::string& kind,spawnkinds::
         else if(name=="kind.dive"||name=="kind.fly")built=kind=="whale"&&value=="false";
         else if(name=="aware"||name=="move.mode"||name=="move.route"||name=="move.engage")built=listed(Walking,kind);   // the walking kinds' AI (spawnreg.h patrols, mod.cpp)
         else if(name.rfind("until.",0)==0||name.rfind("respawn.",0)==0||name.rfind("wave.",0)==0||name=="wait")built=true;
-        else if(name=="games")built=value!="nearest"&&value!="rival";   // the job glue's (jobrunner.h Glue: which games make it)
+        else if(name=="games")built=value!="nearest";   // the job glue's (jobrunner.h Glue: which games make it)
         else if(name=="player"||name=="range"||name=="owner")built=true;
         else if(name=="sync")built=value=="owner"||listed(Walking,kind);   // authority: the walking kinds; syncOf resolves the absent default
         else if(name=="weapon"||name=="speed")built=listed(Walking,kind);

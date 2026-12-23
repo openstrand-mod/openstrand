@@ -1093,6 +1093,16 @@ static void coopTraps(){
     CHECK(refusal(job("{\"games\":\"trigger\",\"owner\":\"host\"}")).find("owner is for games all")!=std::string::npos);
     {Two w;run(w,"{\"games\":\"host\"}");start(w);CHECK(has(w.pa,"spawn titan")==1&&has(w.pb,"spawn titan")==0);}
     {Two w;run(w,"{\"games\":\"player\",\"player\":\"bob\"}");start(w);CHECK(has(w.pa,"spawn titan")==0&&has(w.pb,"spawn titan")==1);}
+    // games=rival: in a race it comes in the other runner's game and not in his who set it off, once however many pass; alone he gets it himself, to try it.
+    {auto race=[&](Two& w,const char* mode){std::string why;w.a.selfName("Ann");w.b.selfName("Bob");CHECK(w.a.load(job("{\"games\":\"rival\"}"),mode,f,&why)&&w.b.load(job("{\"games\":\"rival\"}"),mode,f,&why));};
+     auto said=[](const std::vector<std::string>& v,const char* x){for(auto& l:v)if(l.find(x)!=std::string::npos)return true;return false;};
+     {Two w;race(w,"race");start(w);CHECK(has(w.pa,"spawn titan")==0&&has(w.pb,"spawn titan 1 150 0 10")==1&&said(w.lb,"sent you trouble")&&!said(w.la,"sent you trouble"));
+      for(double x=0;x<=140;x+=0.6)tick(w,140,x);for(int i=0;i<5;++i)tick(w,140,140);CHECK(has(w.pa,"spawn titan")==1&&has(w.pb,"spawn titan")==1);}   // Bob passes it too: Ann gets hers
+     {Two far;std::string why;const auto close=job("{\"games\":\"rival\",\"range\":100}");CHECK(far.a.load(close,"race",f,&why)&&far.b.load(close,"race",f,&why));start(far);
+      CHECK(has(far.pb,"spawn titan")==0);for(double x=0;x<=45;x+=0.6)tick(far,140,x);CHECK(has(far.pb,"spawn titan")==0);for(double x=45;x<=70;x+=0.6)tick(far,140,x);CHECK(has(far.pb,"spawn titan")==1&&has(far.pa,"spawn titan")==0);}   // too far away: once he comes near
+     {Two w;race(w,"coop");start(w);CHECK(has(w.pa,"spawn titan")==1&&has(w.pb,"spawn titan")==1);}                                                  // no race: everyone near
+     {Glue g{1};std::string why;CHECK(g.load(job("{\"games\":\"rival\"}"),"race",f,&why));uint64_t ms=1000;std::vector<std::string> p;auto step=[&](double x){ms+=100;Sample s;s.ms=ms;s.at={x,10,0};s.flagsKnown=true;s.vitals=Vitals::Ok;s.cases=3;g.tick(s,f,ms);for(auto& l:g.takePosts())p.push_back(l.text);};
+      for(int i=0;i<30;++i)step(0);g.go(ms,false);for(int i=0;i<60;++i)step(0);for(double x=0;x<=140;x+=0.6)step(x);CHECK(has(p,"spawn titan")==1);}}
     CHECK(refusal(job("{\"games\":\"player\"}")).find("go together")!=std::string::npos);
     CHECK(trapLifeTrigger(trapLifeArg(63,7,100))==63&&trapLifeMember(trapLifeArg(63,7,100))==7&&trapLifePercent(trapLifeArg(5,2,42))==42);
 }

@@ -244,6 +244,7 @@ private:
     std::string selfName_;uint64_t starter_=0;
     // Which games make a spawn trap (its games option): "" today's rule (the trap's game; a convoy member's non-boss copy
     // within ConvoyTrapMetres); false with why when this game makes none of it.
+    bool sentAlready(const jobs::Dispatch&) const;   // games=rival: one of this trigger stands here, or waits
     bool makesHere(const jobs::Dispatch&,double away,std::string& why) const;
     void trapSync(const jobs::TrapSync&);   // a convoy trap's shared life or give-back here (trapsync)
     std::vector<Post> posts_;std::deque<SignalOut> out_;std::vector<std::string> lines_,log_,posted_,refused_;std::optional<unsigned> song_;
