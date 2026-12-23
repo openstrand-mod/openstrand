@@ -75,6 +75,8 @@ struct Session {
     // Group play: other players' structures the server hands this game are built at once (`build_received`), skipping
     // the game's spacing and area checks for them. The player's setting, on unless he turns it off.
     bool buildReceived=true;
+    // Group play with the game's own online service (`game_service`, docs/design/online-coop.md): this player's own choice, off unless they turn it on.
+    bool gameService=false;
     // Group play with text chat: hold X for the quick-chat wheel (`quick_chat`, ../mod/README.md "Quick chat in group play").
     // The player's setting (`quick_chat` in launcher.ini), off unless he turns it on; not run in a game yet.
     bool quickChat=false;
@@ -145,6 +147,8 @@ std::string keylessAccount(const Session&);
 std::string worldName(const std::string& playerName);   // the player's name as the display name of a server without one: at most 12 characters and 16 bytes of UTF-8, "" when it cannot be one
 std::vector<std::string> worldArguments(const Session&,const std::string& dataFile);
 // The game's mod.json for the session: solo (no server, nothing networked) or a group's, checked by mod::parseConfig.
+// The game's own online service is on for this start: written into the mod's config and the start ticket together, or into neither.
+bool serviceOn(const Session&);
 std::string config(const Session&);
 // launcher.ini with the [launcher] settings set to `values`, every other section (the choices kept per server,
 // strand.h) as it was.

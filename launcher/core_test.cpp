@@ -659,6 +659,15 @@ int main(int argc,char** argv) {
     }
     auto broken=t;broken["COOP_NETWORK_POLICY"]="log-only";require_exit_msg(!release_startup::valid(broken,L"C:\\Game\\ds.exe",1000),"network enforcement");
     broken=t;broken.erase("COOP_REAL_LOCAL");require_exit_msg(!release_startup::valid(broken,L"C:\\Game\\ds.exe",1000),"partial ticket rejected");
+    {   // The game's own online service in co-op, a player's own choice: in the config of a group's game on Steam, with everything a launcher writes beside it; nowhere else.
+        launcher::Session s;s.group=launcher::Group::Join;s.server="100.70.1.2";s.playerId=77;s.secret=5;s.name="Porter";s.noticeToken="Ab12cd34";s.sharedStory=true;s.serverWorld="a1b2c3d4";s.serverFreeBuild=true;
+        require_exit_msg(!launcher::serviceOn(s)&&!mod::parseConfig(launcher::config(s)).gameService&&mod::parseConfig(launcher::config(s)).caseLedger,"off unless chosen");
+        s.gameService=true;const auto c=mod::parseConfig(launcher::config(s));
+        require_exit_msg(launcher::serviceOn(s)&&c.gameService&&!c.caseLedger&&!c.freeBuild&&c.serverWorld.empty()&&c.chat&&c.others&&c.buildReceived,"on: in the config, and what does not belong there is off");
+        auto no=[&](auto change,const char* what){auto t=s;change(t);require_exit_msg(!launcher::serviceOn(t)&&launcher::config(t).find("game_service")==std::string::npos,what);};
+        no([](auto& t){t.mainServer=true;},"not on the project's own server");no([](auto& t){t.openPlay=true;},"not where the server's jobs are for everyone");no([](auto& t){t.noSteam=true;},"on Steam only");
+        no([](auto& t){t.serverTestMode=true;},"not with the server's test mode");no([](auto& t){t.noticeToken.clear();},"not without the server's token");no([](auto& t){t.group=launcher::Group::None;},"not alone");
+    }
     {   // The game's own online service in co-op: one more field, "1" or no ticket at all; the network stays enforced.
         const std::wstring game=L"C:\\Game\\ds.exe";auto with=values;with["COOP_GAME_SERVICE"]="1";
         const auto on=release_startup::parse(launcher::ticket(with,"C:\\Game\\ds.exe",1000));

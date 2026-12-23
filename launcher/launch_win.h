@@ -137,6 +137,7 @@ inline release_startup::Values launchValues(const LaunchOptions& o,const Session
     put("COOP_REDIRECT_STEAM",protectedRoot(o.game));
     put("COOP_REAL_LOCAL",known(FOLDERID_LocalAppData));put("COOP_REAL_ROAMING",known(FOLDERID_RoamingAppData));put("COOP_REAL_DOCUMENTS",known(FOLDERID_Documents));put("COOP_REAL_SAVEDGAMES",known(FOLDERID_SavedGames));
     v["COOP_MODULE_POLICY"]="allowlist";v["COOP_NETWORK_POLICY"]="enforce";v["COOP_NETWORK_PEERS"]=networkPeers(s);   // the group's server (127.0.0.1 when playing solo)
+    if(serviceOn(s))v[release_startup::GameService]="1";   // and the game's own online service, under the proxy's list (docs/design/online-coop.md)
     return v;
 }
 // The group's server for a host session: nothing for a joiner or a solo game. A second one cannot take the port and leaves.

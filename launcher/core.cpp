@@ -153,6 +153,14 @@ static std::string routeKey(const Session& s){
     return {};
 #endif
 }
+bool serviceOn(const Session& s){
+    // A group's game on Steam with the server's notice token, which the mod needs to say what this player built; never the project's own server, which is for the Strandbox.
+#ifndef MUTANT_GROUP_SERVICE_ANYWHERE
+    return s.gameService&&s.group!=Group::None&&!s.mainServer&&!s.openPlay&&!s.noSteam&&!s.serverTestMode&&!s.noticeToken.empty();
+#else
+    return s.gameService;
+#endif
+}
 std::string config(const Session& s) {
     if(!s.secret)throw std::runtime_error("A session needs a nonzero number.");
     if(s.name.empty()||s.name.size()>32)throw std::runtime_error("Your name must have 1..32 characters.");
@@ -288,6 +296,9 @@ std::string config(const Session& s) {
             +(s.testMode?TestModeConfig:"")
 #endif
 ;
+#ifndef MUTANT_GROUP_SERVICE_DROPPED
+        if(serviceOn(s))json+=",\"game_service\":true";   // the mod itself leaves out what does not belong there
+#endif
         json+=openPlayConfig(s,json);
         json+=keyChoicesConfig(s,json);   // job_board_key and hostile_key: only beside the jobs and hostile mode they belong to
         json+=std::string(",\"discovery_sha256\":\"")+mod::discovery::PinnedHash+"\"}\n";

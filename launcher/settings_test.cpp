@@ -26,7 +26,7 @@ int main(){
     // ---- the pairs: every key once, every value as it is read back
     {   auto p=st::pairs(v,"Sam","D:\\Games\\DS");std::set<std::string> keys;
         for(auto& kv:p)keys.insert(kv.first);
-        CHECK(keys.size()==p.size()&&p.size()==17);
+        CHECK(keys.size()==p.size()&&p.size()==19);
         CHECK(p.front().first=="name"&&p.back().first=="crash_seen_ms");
     }
     // ---- a save keeps the other sections and writes the values

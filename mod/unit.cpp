@@ -367,7 +367,7 @@ int main() {
       assert(c.serviceOff.size()==22&&std::count(c.serviceOff.begin(),c.serviceOff.end(),"case_ledger")==1&&std::count(c.serviceOff.begin(),c.serviceOff.end(),"server_world")==1);
       assert(refused(withKeys(game,"\"game_service\":true")));   // alone there is comfort.dll for that, not this
       for(auto tool:{"\"debug_menu\":true","\"test_mode\":{}","\"lab_godmode\":true"})assert(refused(withKeys(withKeys(all,"\"game_service\":true"),tool)));
-      assert(refused(withKeys(withKeys(all,"\"game_service\":true,\"hostile\":true"),"")));
+      {auto h=mod::parseConfig(withKeys(all,"\"game_service\":true,\"hostile\":true,\"hostile_key\":71"));assert(!h.hostile&&!h.hostileKey&&h.serviceOff.size()==23);}
       // The lab's stand-in for that service: this PC only, and only in this mode.
       assert(mod::parseConfig(withKeys(all,"\"game_service\":true,\"game_service_stand_in\":\"http://127.0.0.1:49300/s/auth/ds\"")).serviceStandIn=="http://127.0.0.1:49300/s/auth/ds");
       assert(refused(withKeys(all,"\"game_service_stand_in\":\"http://127.0.0.1:49300/s/auth/ds\""))&&refused(withKeys(all,"\"game_service\":true,\"game_service_stand_in\":\"http://10.1.2.3:49300/s/auth/ds\"")));}

@@ -156,7 +156,7 @@ const std::pair<int,const char*> ExtraControls[]={{GroupPullFree,"group_pull_fre
       {SkipBtCamera,"skip_bt_camera"},{SkipResults,"skip_results"},{SkipLoadingWait,"skip_loading_wait"},{SkipKnownScenes,"skip_known_scenes"},{SkipAllScenes,"skip_all_scenes"},{FewCargoLabels,"few_cargo_labels"},{NoCargoLabels,"no_cargo_labels"}};
 // The comfort switches on the normal game's step: the same choices as under Group settings, I have played this before.
 const std::pair<int,int> NormalControls[]={{NormalBtCamera,SkipBtCamera},{NormalResults,SkipResults},{NormalLoading,SkipLoadingWait},{NormalKnown,SkipKnownScenes},{NormalAll,SkipAllScenes},{NormalFew,FewCargoLabels},{NormalNone,NoCargoLabels}};
-enum {Band=800,HelpLine,ScrollBar,HelpBack,HSaves=810,HTests,HMake,HRun,HRuns,HJobs,HJobImport,HGame,HGroup,HVoice,HLinks,HAbout,HUpdates,HHelp,HStory,HTogether,HOthers,HCutscenes,HMine,HInvite,StepBack=2000,StepTitle,NameFx,HostStyle,HostStyleChange,HostPort,HostShareLine,MainWhat,MainNowLine,PubOther,SubGame,SubGroup,SubChallenges,SubJobs,SubAbout};
+enum {Band=800,HelpLine,ScrollBar,HelpBack,HSaves=810,HTests,HMake,HRun,HRuns,HJobs,HJobImport,HGame,HGroup,HVoice,HLinks,HAbout,HUpdates,HHelp,HStory,HTogether,HOthers,HCutscenes,HMine,HInvite,StepBack=2000,StepTitle,NameFx,HostStyle,HostStyleChange,HostPort,HostShareLine,MainWhat,MainNowLine,PubOther,GameServiceBox,SubGame,SubGroup,SubChallenges,SubJobs,SubAbout};
 const std::pair<int,int> SubPages[]={{SubGame,PageSettings},{SubGroup,PageGroup},{SubAbout,PageAbout},{SubChallenges,PageChallenges},{SubJobs,PageJobs}};
 constexpr int SubRow=58;   // the height of the row of tiles above the pages of one tab
 int scrollY[Pages]={},contentBottom=0,viewportH=0,contentTop=0,logicalW=0,logicalH=0,maxScroll=0;
@@ -528,7 +528,7 @@ uint32_t groupKey(){if(!groupSecret){groupSecret=random32();writeSettings();}ret
 // Whether the save this start loads is another player's: the active playthrough still holds the host's save as taken (playthroughs.h stillHostCopy).
 std::string hostGenerationOf(const saves::Account& account){try{return store&&store->ok()&&account.known()?store->hostGeneration(store->active(),account):std::string();}catch(const std::exception& e){launcher::logSwallow("reading the host save's id",e);return {};}}
 bool loadsHostSave(const saves::Account& account){try{return store&&store->ok()&&account.known()&&store->stillHostCopy(store->active(),account);}catch(const std::exception& e){launcher::logSwallow("reading whether the save is the host's",e);return false;}}
-Session chosenSession(){Session s;auto me=gameAccount();s.account=steamAccount();s.noSteam=saveStore()!=saves::Store::Steam;s.lookFromOther=loadsHostSave(me);s.hostGeneration=hostGenerationOf(me);s.name=utf8(player);s.port=port;s.playerId=playerNumber;s.policy=groupPolicy;s.buildReceived=buildReceived;s.quickChat=quickChat;s.othersDrawn=othersDrawn;s.route=challenge;s.publishJobs=publishJobs;s.choices=groupChoices;jobs::use(s,jobs::remembered(readIni()));return s;}
+Session chosenSession(){Session s;s.gameService=saved.gameService;auto me=gameAccount();s.account=steamAccount();s.noSteam=saveStore()!=saves::Store::Steam;s.lookFromOther=loadsHostSave(me);s.hostGeneration=hostGenerationOf(me);s.name=utf8(player);s.port=port;s.playerId=playerNumber;s.policy=groupPolicy;s.buildReceived=buildReceived;s.quickChat=quickChat;s.othersDrawn=othersDrawn;s.route=challenge;s.publishJobs=publishJobs;s.choices=groupChoices;jobs::use(s,jobs::remembered(readIni()));return s;}
 void render();
 // ---- A group server's rules (strand.h): the join screen and "My strand on this server", each a window of its own
 // over the launcher, which is disabled while one is open. Built without being seen on a screen (README).
@@ -1887,6 +1887,9 @@ void layoutPlay(int W){
         at(252,X0,y+7,110,th::sizes.labelRow);at(Name,X0+116,y,std::min(360,W-116),th::sizes.field);y+=th::sizes.field+6;
         set(NameFx,L"The name your friends see over your character.");at(NameFx,X0+118,y,W-118,20);y+=20+14;
     }
+    // The game's own online service beside the group (docs/design/online-coop.md): this player's own choice, on Steam.
+    auto serviceBox=[&]{if(saveStore()!=saves::Store::Steam)return;
+        SendMessageW(child(GameServiceBox),BM_SETCHECK,saved.gameService?BST_CHECKED:BST_UNCHECKED,0);const int oh=optionH(GameServiceBox,W);at(GameServiceBox,X0,y,W,oh);y+=oh+10;};
     if(host){
         SendMessageW(child(HostShared),BM_SETCHECK,hostSet.story==pf::Story::Shared?BST_CHECKED:BST_UNCHECKED,0);
         SendMessageW(child(HostOwn),BM_SETCHECK,hostSet.story==pf::Story::Own?BST_CHECKED:BST_UNCHECKED,0);
@@ -1903,11 +1906,12 @@ void layoutPlay(int W){
         std::string code;try{code=groupCode();}catch(const std::exception& e){code=e.what();}set(Invite,wtext(code));
         at(Invite,X0,y,W-150,46);at(Copy,X0+W-130,y,130,46);y+=46+10;
         SendMessageW(child(HostPort),BM_SETCHECK,portMapping?BST_CHECKED:BST_UNCHECKED,0);int oh=optionH(HostPort,W);at(HostPort,X0,y,W,oh);y+=oh+10;
+        serviceBox();
         if(hostSet.story==pf::Story::Shared&&!share.line.empty()){set(HostShareLine,wtext(share.line));line(HostShareLine,8);}}
     if(join){
         line(201,8);at(Paste,X0,y,W,th::sizes.field+6);y+=th::sizes.field+16;
         if(text(child(Paste)).empty())set(202,L"No invite yet? Your friend gets one when they choose Host a game.");
-        line(202,10);}
+        line(202,10);serviceBox();}
     if(normal){   // the game as it is, and the comfort switches (docs/design/comfort-mode.md)
         line(NormalWhat,14);
         for(auto& [id,same]:NormalControls){SendMessageW(child(id),BM_SETCHECK,SendMessageW(child(same),BM_GETCHECK,0,0),0);const int oh=optionH(id,W);at(id,X0,y,W,oh);y+=oh+6;}
@@ -2660,6 +2664,13 @@ LRESULT CALLBACK procedure(HWND h,UINT msg,WPARAM wp,LPARAM lp){
                     SendMessageW(child(same),BM_SETCHECK,SendMessageW(child(mine),BM_GETCHECK,0,0),0);SendMessageW(h,WM_COMMAND,MAKEWPARAM(same,BN_CLICKED),reinterpret_cast<LPARAM>(child(same)));}
                 if(id==StepBack){goHome();render();focusOn(child(ModeCards[size_t(std::clamp(choice,0,4))]));}
                 if(id==HostStyleChange)switchTab(PageGroup);
+                if(id==GameServiceBox){   // explained once, before it is on for the first time
+                    const bool on=SendMessageW(child(id),BM_GETCHECK,0,0)==BST_CHECKED;
+                    if(on&&!saved.serviceTold&&say(h,L"Your game stays signed in to its own online service with your account, as without the mod: strangers' structures, likes and your lost cargo are there. What you build goes to the service once, "
+                        L"from your game, and your friends get a copy of it in theirs. Each of you chooses this for themselves.\n\nWhile it is on, these are off for you: the Strandbox and matches, cargo and materials shared with friends, and entries in the game's "
+                        L"leaderboards.\n\nPlaying online with any modification may be against the terms of the game or its service, and it is your account. Turn it on?",L"The game's own online service",MB_YESNO|MB_ICONINFORMATION)!=IDYES){
+                        SendMessageW(child(id),BM_SETCHECK,BST_UNCHECKED,0);}
+                    else{saved.gameService=on;if(on)saved.serviceTold=true;saveSettings();}render();}
                 for(auto& [sub,page]:SubPages)if(id==sub&&page!=selectedTab){switchTab(page);focusOn(child(id));}
                 if(id==HostShared||id==HostOwn){hostSet.story=id==HostShared?pf::Story::Shared:pf::Story::Own;saveSettings();render();}
                 if(id==PlayChange)playthroughsView();
@@ -2750,6 +2761,7 @@ void buildControls(){
     label(0,MainWhat,L"");label(0,MainNowLine,L"");control(0,PubOther,L"BUTTON",L"Choose another server from a list",BS_AUTOCHECKBOX);
     control(0,StepBack,L"BUTTON",L"\u2039  Back");label(0,StepTitle,L"");label(0,NameFx,L"");label(0,HostStyle,L"");control(0,HostStyleChange,L"BUTTON",L"Change...");label(0,HostShareLine,L"");heading(0,HInvite,L"Invite your friends");
     control(0,HostPort,L"BUTTON",L"My friends are not at my home: open my router's port while I host",BS_AUTOCHECKBOX);
+    control(0,GameServiceBox,L"BUTTON",L"Stay on the game's own online service while we play",BS_AUTOCHECKBOX);
     label(0,253,L"");control(0,PlayChange,L"BUTTON",L"Change...");
     label(0,CrashNote,L"");control(0,CrashSend,L"BUTTON",L"Send diagnostics");control(0,CrashDismiss,L"BUTTON",L"Dismiss");
     control(0,HostShared,L"BUTTON",wtext(pf::hostLabel(pf::Story::Shared)).c_str(),BS_AUTORADIOBUTTON|WS_GROUP);control(0,HostOwn,L"BUTTON",wtext(pf::hostLabel(pf::Story::Own)).c_str(),BS_AUTORADIOBUTTON);
@@ -3075,6 +3087,7 @@ int WINAPI wWinMain(HINSTANCE instance,HINSTANCE,PWSTR,int showCommand){
         player=read(L"name",L"Porter");gameFolder=read(L"game",defaultGame().c_str());
         choice=int(GetPrivateProfileIntW(L"launcher",L"choice",0,settingsFile.c_str()));if(choice<0||choice>4)choice=0;
         saved.normalTold=GetPrivateProfileIntW(L"launcher",L"normal_told",0,settingsFile.c_str())!=0;
+        saved.gameService=GetPrivateProfileIntW(L"launcher",L"game_service",0,settingsFile.c_str())!=0;saved.serviceTold=GetPrivateProfileIntW(L"launcher",L"service_told",0,settingsFile.c_str())!=0;
         port=GetPrivateProfileIntW(L"launcher",L"port",49000,settingsFile.c_str());if(port<launcher::MinHostPort||port>launcher::MaxHostPort)port=49000;
         hostSet=pf::hostSettings(readIni());
         try{auto kept=strand::iniGet(readIni(),"launcher","crash_seen_ms");if(!kept.empty())crashSeenMs=std::max(0LL,std::stoll(kept));}catch(const std::exception& e){launcher::logSwallow("launcher.ini: crash_seen_ms was dropped",e);crashSeenMs=0;}

@@ -1175,7 +1175,7 @@ Config parseConfig(const std::string& s) {
     if(c.gameService){
         if(c.provider!="game"||!c.gameThread||c.onlineServer.empty()||!serverApiBase(c.onlineServer)||!tokenText||c.relay.empty())
             throw std::runtime_error("game_service requires group play (relay, online_server, strand_token, game_thread)");
-        if(c.testMode.on||c.debugMenu||c.hostile||c.labGodmode)throw std::runtime_error("game_service cannot run with test_mode, debug_menu, hostile or lab_godmode");
+        if(c.testMode.on||c.debugMenu||c.labGodmode)throw std::runtime_error("game_service cannot run with test_mode, debug_menu or lab_godmode");
         serviceOnly(c);
     }
     if(values.count("game_service_stand_in")){
@@ -1191,8 +1191,8 @@ void serviceOnly(Config& c){
     auto off=[&](const char* key,bool& on){if(on)c.serviceOff.push_back(key);on=false;};
 #ifndef MUTANT_CONFIG_SERVICE_KEEPS
     // The world as a workshop: nothing built for a job, no rule of the game lifted.
-    off("strandbox",c.strandbox);off("job_finder",c.jobFinder);off("jobs",c.jobs);off("free_build",c.freeBuild);
-    c.strandboxKey=c.jobBoardKey=0;c.job.clear();c.jobOpen.clear();c.jobToken.clear();c.jobLinks=c.jobSaves=c.jobArenaBosses=false;
+    off("strandbox",c.strandbox);off("hostile",c.hostile);off("job_finder",c.jobFinder);off("jobs",c.jobs);off("free_build",c.freeBuild);
+    c.strandboxKey=c.jobBoardKey=c.hostileKey=0;c.job.clear();c.jobOpen.clear();c.jobToken.clear();c.jobLinks=c.jobSaves=c.jobArenaBosses=false;
     // One cargo, one set of materials, one durability for a group: whatever a player hands on or puts in counts once, in his own game.
     off("case_ledger",c.caseLedger);off("share_world_cargo",c.shareWorldCargo);off("share_story_cases",c.shareStoryCases);c.caseMarkers=c.storyDialogs=false;c.joinerRestoreKey=0;
     off("group_handover",c.groupHandover);off("group_load",c.groupLoad);c.handoverPrompt=false;

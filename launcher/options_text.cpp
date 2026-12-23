@@ -132,6 +132,8 @@ const std::vector<Option> base{
     {"StyleReset","","Use the recommended settings","Puts every group setting back to the recommended style. Your keys and distances stay as they are.",W::Click,H::Me,S::Plain},
     {"StyleForAll","style_for_all","Everyone uses my choices","When you host a group server, everyone who joins uses your group settings for that session. Quick chat, gestures, the player list and keys stay theirs. Their saved settings are not changed.",W::AsHost,H::Host,S::Plain},
     {"","crash_seen_ms","Crash notice seen","Remembers the time of the newest game crash the launcher told you about, so the notice shows once for each crash.",W::Click,H::Me,S::Plain},
+    {"GameServiceBox","game_service","Stay on the game's own online service","For you alone, on Steam: your game signs in to its own online service with your account while you play with friends. The Strandbox, shared cargo and materials and leaderboard entries are off for you then.",W::NextGame,H::Me,S::New},
+    {"","service_told","The game's own online service explained","Remembers that the launcher told you once what staying on the game's own online service means.",W::Click,H::Me,S::Plain},
     {"","normal_told","The normal game explained","Remembers that the launcher told you once what a start of the normal game is, so it does not ask again.",W::Click,H::Me,S::Plain},
     {"","style_was_set","Style set on the server","Remembers that this launcher set the play style of your server, so that turning it off can take it back.",W::AsHost,H::Host,S::Plain},
     {"ShowAllBox","show_all_settings","Show every setting","Shows each group setting with what your present choice means, and on Settings the ones few players need. Off shows only the style.",W::Now,H::Me,S::Plain},
