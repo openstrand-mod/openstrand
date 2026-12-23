@@ -26,11 +26,11 @@ Grids of the same work by piece: [Strandbox entities](status/entities.md), [stor
 
 | Group | Live tests wanted | Build | Research | Design | Polish | All |
 |---|---:|---:|---:|---:|---:|---:|
-| [New — please test](#new--please-test) | 95 | 0 | 0 | 0 | 0 | 95 |
+| [New — please test](#new--please-test) | 96 | 0 | 0 | 0 | 0 | 96 |
 | [Working](#working) | 11 | 0 | 0 | 0 | 1 | 12 |
 | [In development — not ready for testing](#in-development--not-ready-for-testing) | 56 | 3 | 12 | 6 | 1 | 78 |
 | [Legacy (kept, not developed)](#legacy-kept-not-developed) | 0 | 0 | 0 | 0 | 0 | 0 |
-| All | 162 | 3 | 12 | 6 | 2 | 185 |
+| All | 163 | 3 | 12 | 6 | 2 | 186 |
 
 ## New — please test
 
@@ -91,6 +91,9 @@ Grids of the same work by piece: [Strandbox entities](status/entities.md), [stor
 - **Building jobs from the air: fly, look, place, change and play (`strandbox`, `overlay`)** (id `strandbox-air`): Experimental; needs two PCs. [status](../STATUS.md#strandbox-air) · [record](VERIFICATION.md#main-server)
   - Task: Build a job from nothing, publish it and have a friend play it from its link.
   - Test: Setup: **Play online**. Do: press **F6**, choose a whole job under **Begin with**, move and change its parts, press **Enter** to play it, then publish it (**P**, **Publish**) and send the copied link. Expect: it plays as you built it, and the link opens it in your friend's game.
+- **Silencing a player: no chat, quick chat, calls, pings or invitations from them, in your game only (`job_finder`; rules `travel`, `chat`; **Del** under **Who is here** in the job finder)** (id `silence`): Experimental; needs two PCs. [status](../STATUS.md#silence)
+  - Task: Silence a player and see that nothing of theirs comes any more, and that a rescue still does.
+  - Test: Setup: **Play online** with a friend, both in the world. Do: press **F11**, choose **Who is here**, your friend, **Del**; your friend sends a quick chat (hold **X**), a ping and an invitation to a job. Expect: the card says **Silenced** and none of the three shows in your game; after **Del** again they do.
 - **Story cases on the map (`case_markers`)** (id `story-case-markers`) (shared): Experimental; needs two PCs. [status](../STATUS.md#story-case-markers) · [reference](reference/features/story-case-markers.md)
   - Task: Check that a case's map pin and HUD marker go when a friend picks it up (a dropped case's marker and pin were checked in two games).
   - Test: Setup: two players on one group server with the same story order under way and a case per unit in the ledger. Do: one puts a case on the ground within 300 m of the other; look at the other's HUD and map; take the case. Expect: `Case K . dropped by NAME` at the case and `Order N case K (ground)` on the map; a friend holding a case has it on their own marker; the pin goes when the case is taken.

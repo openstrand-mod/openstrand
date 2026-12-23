@@ -42,11 +42,11 @@ Live checks used two or three copies of the game on one PC; the main paths also 
 
 | Group | Supported | Experimental | In development | Planned | All |
 |---|---:|---:|---:|---:|---:|
-| [New — please test](#new--please-test) | 0 | 50 | 45 | 0 | 95 |
+| [New — please test](#new--please-test) | 0 | 51 | 45 | 0 | 96 |
 | [Working](#working) | 42 | 8 | 0 | 0 | 50 |
 | [In development — not ready for testing](#in-development--not-ready-for-testing) | 0 | 38 | 29 | 17 | 84 |
 | [Legacy (kept, not developed)](#legacy-kept-not-developed) | 1 | 0 | 0 | 0 | 1 |
-| All | 43 | 96 | 74 | 17 | 230 |
+| All | 43 | 97 | 74 | 17 | 231 |
 
 Open work for contributors and testers: [docs/TASKS.md](docs/TASKS.md).
 Grids: [Strandbox entities](docs/status/entities.md), [story](docs/status/story.md).
@@ -82,6 +82,7 @@ Story co-op features built and not yet verified, or verified once and wanting mo
 | <a id="story-decision-dialogs"></a>Early-finish questions as dialogs of the game's own (`story_dialogs`) | Story (shared) | Experimental | Yes (undated) | [reference](docs/reference/features/group-orders.md#dialogs-story_dialogs) |
 | <a id="job-of-the-day"></a>The job of the day: one of the server's jobs for everyone, with today's best (`job_finder`; rule `open_play`) | Post-story | In development | — | [reference](docs/reference/features/job-finder.md) |
 | <a id="strandbox-air"></a>Building jobs from the air: fly, look, place, change and play (`strandbox`, `overlay`) | Post-story | Experimental | 2026-12-22 | [record](docs/VERIFICATION.md#main-server) |
+| <a id="silence"></a>Silencing a player: no chat, quick chat, calls, pings or invitations from them, in your game only (`job_finder`; rules `travel`, `chat`; **Del** under **Who is here** in the job finder) | Both | Experimental | Yes (undated) | — |
 | <a id="story-case-markers"></a>Story cases on the map (`case_markers`) | Story (shared) | Experimental | Partly, 2026-12-05 | [reference](docs/reference/features/story-case-markers.md) |
 | <a id="group-handover"></a>Handing cargo to another player, H (`group_handover`; rule `cargo`) | Both | Experimental | 2026-11-21 | [record](docs/VERIFICATION.md#cargo-handed-to-another-player) |
 | <a id="group-handover-prompt"></a>The next H hand-over action in the game's HUD (`handover_prompt`; rule `cargo`) | Both | In development | — | [record](docs/VERIFICATION.md#hand-over-action-hud) |
