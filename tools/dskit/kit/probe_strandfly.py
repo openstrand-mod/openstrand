@@ -658,14 +658,14 @@ def paths(p):
     for wall in (False, True):
         p.ride('place', '1180', '240', ground(p, 1180, 240), '0'); job('a new draft', 'new', expect=r'^STRANDBOX new'); job('somewhere to go', 'put', 'checkpoint', '1180', '149', '480', expect=r'placed checkpoint')
         if wall: job('a container', 'put', 'scenery:assh_cntn_b101_c001', '1165', ground(p, 1165, 258), '258', '0', expect=r'placed '); job('six in a row', 'set', 'row', '6', expect=r'6 in a row')
-        job('MULEs beyond', 'put', 'mule', '1180', ground(p, 1180, 290), '290', '3', expect=r'placed mule'); job('they come for him', 'set', 'behaviour', 'toward'); job('and know he is there', 'set', 'opt.aware', 'alert', stop=False)
+        job('MULEs beyond', 'put', 'mule', '1180', ground(p, 1180, 290), '290', '3', expect=r'placed mule'); job('their way leads to him', 'put', 'patrol', '1180', ground(p, 1180, 246), '246', expect=r'walks here'); job('and stay there', 'set', 'route', 'once')
         p.awake(); mark = p.mark(); job('played', 'dry', expect=r'^JOB state held -> running', secs=30); p.observe('they come', 60, show, until=r'^SPAWNREG group .* mule ready in', offset=mark)
         tag = (re.findall(r'^JOB action spawn .* tag (\d+)', p.log()[mark:], re.M) or ['1'])[-1]; start = time.time(); near = None; way = []
-        for k in range(14):
+        for k in range(22):
             new = p.command('where they are', 'puppet.cargo', ['spawnmembers', 'tag', tag], r'^SPAWNMEMBERS ', capture=r'^SPAWNMEMBERS none', settle=.3)[1]; m = re.search(r'^SPAWNMEMBERS (\{.*\})', new, re.M)
-            d = [round(float(x['porter_dist']), 1) for x in (json.loads(m[1])['members'] if m else []) if str(x.get('porter_dist') or 'none') not in ('none', 'None')]; way.append((round(time.time() - start), d))
+            d = [round(float(x['porter_m']), 1) for x in (json.loads(m[1])['members'] if m else []) if x.get('porter_m') is not None]; way.append((round(time.time() - start), d))
             if k in (3, 8): p.shot(f'paths-{"wall" if wall else "open"}-{k}')
-            if d and min(d) < 6: near = near or round(time.time() - start); break
+            if d and min(d) < 9: near = near or round(time.time() - start); break
             p.sleep(3)
         took[wall] = near; p.record(f'{"round the wall" if wall else "in the open"}: the first of them there after {near} s', None, [str(way)], 'ok' if near else 'unexpected'); p.shot(f'paths-{"wall" if wall else "open"}-end')
         job('closed', 'close', stop=False); p.sleep(6)

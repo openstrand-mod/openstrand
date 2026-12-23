@@ -83,6 +83,11 @@ int main(){
         if(!t.e.valid())std::printf("surprise %u: %s\n",n,t.e.errors().empty()?"":t.e.errors()[0].c_str());CHECK(t.e.valid()&&t.e.things().size()>=4);all.insert(made);const auto& name=t.e.draft().name;about.insert(name.substr(name.find(' ')));with+=scenejob::songAt(t.e.draft(),"")>0;
         t.e.apply("undo",{},9);CHECK(t.e.things().size()==1);}
      if(all.size()<390)std::printf("%zu different, %zu subjects, %zu with a song\n",all.size(),about.size(),with);CHECK(all.size()>=390&&about.size()>=5&&with>200&&with<400);creator::songs({});}
+    // Who comes in waves gets there: by itself where its kind can, else on a route that ends at the players.
+    {Bench t;std::vector<std::string> made;for(auto& p:creator::parts("start:waves")){if(!p.what.empty())for(auto& l:creator::lines(p,creator::spot(p,{0,10,0},0),0))CHECK(t.e.apply(l,{},6).ok);for(auto& l:p.then){const auto r=t.e.apply(l,{},7);CHECK(r.ok);}}
+     const auto& j=t.e.draft();size_t waves=0;for(auto& o:j.objects)if(o.spawn.options.has("wave.count")){++waves;const auto* k=spawnkinds::find(o.spawn.spawn);bool there=o.spawn.behaviour==spawnkinds::Behaviour::Toward&&spawnkinds::allows(*k,o.spawn.behaviour);
+        for(auto& r:j.paths)if(r.id==o.spawn.options.get("move.route"))there|=r.mode==jobs::PathMode::Once&&std::hypot(r.decoded.back().x-j.start.at.x,r.decoded.back().z-j.start.at.z)<15;CHECK(there);}
+     CHECK(waves==2);}
     // Every whole job can be played as it comes, and is one step of undo.
     for(auto& k:creator::kinds())if(creator::whole(k.id)){Bench t;t.hand.hold(k.id);const auto was=t.e.draft().checkpoints.size();std::vector<std::string> made;t.e.apply("batch begin",{},5);
         for(auto& p:creator::parts(k.id)){if(!p.what.empty()){char b[120];std::snprintf(b,sizeof b,"put %s %.1f 10 %.1f",p.what.c_str(),p.aside,p.ahead);CHECK(t.e.apply(b,{},6).ok);made.push_back(t.e.selected()[0]);}

@@ -120,6 +120,13 @@ def editor(library,world_):
             oracle(any('mulereinforce 2 100 0 5' in p for p in a.status()['job']['posted']),('the MULE trap not posted',a.status()['job']['posted']))
             oracle(run(games,5,lambda:sb(a)['shown'] and not sb(a)['dry_run']),('not back in the editor',sb(a)))
             oracle(any('dry run: finished in' in l for l in sb(a)['log']) and not a.status()['job']['on'],('the dry run\'s result',sb(a),a.status()['job']))
+            # The draft put away while it is tried: the try is over with it, and the next one begins.
+            a.place((0,0,5));run(games,0.1)
+            edit(games,a,'dry',lambda:a.status()['job']['on'])
+            oracle(run(games,9,lambda:a.status()['job']['state']=='running'),('the dry run to be closed did not start',a.status()['job']))
+            edit(games,a,'close',lambda:not a.status()['job']['on'])
+            oracle(run(games,3,lambda:not a.status()['job']['on']) and 'STRANDBOX dry run stopped' in a.log(),('closed, and the try went on',a.status()['job']))
+            edit(games,a,'open last');oracle(run(games,3,lambda:sb(a)['active']),('the draft did not open again',sb(a)))
             # A dry run stopped half way: the job unloaded, the MULE trap it set off cleaned up, the editor back.
             a.place((0,0,5));run(games,0.1)
             edit(games,a,'dry',lambda:a.status()['job']['on'])

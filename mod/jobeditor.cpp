@@ -1160,7 +1160,7 @@ Result Editor::apply(const std::string& text,const Here& h,uint64_t now){
     if(!active_)return result(refuse("no draft open: start a new job (edit new)"));
     if(v=="show"){shown_=true;return result(done("shown",Effect::Show));}
     if(v=="hide"){hide();return result(done("hidden (F7 shows it again)",Effect::Hide));}
-    if(v=="close"){if(recording_)stopRecording();active_=false;shown_=false;level_=0;return result(done("Strandbox closed; your draft is kept",Effect::Close));}
+    if(v=="close"){if(recording_)stopRecording();active_=false;shown_=false;level_=0;dry_=false;dryFrom_.reset();return result(done("Strandbox closed; your draft is kept",Effect::Close));}
     if(v=="undo"){
         if(undo_.empty())return result(refuse("nothing to undo"));
         redo_.push_back(draft_);setKey_.clear();draft_=undo_.back();undo_.pop_back();

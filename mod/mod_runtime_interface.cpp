@@ -529,6 +529,8 @@ namespace mod_runtime {
         note(("STRANDBOX "+routeJson(line.substr(0,60))+": "+routeJson(r.line)+"\n").c_str());
         if(!r.ok){if(flyEditing)strandboxSay("not done: "+r.line);return;}
         using E=mod::jobeditor::Effect;
+        // Closed, begun anew or another one opened while this one was being tried: the try is over with it (live pth2: it went on, and no later one began).
+        if(editorDry&&!editor->dryRun()&&r.effect!=E::Back&&r.effect!=E::DryRun){jobGlue->abandon("the draft was put away",now);jobGlue->unload();editorDry=editorTrial=false;editorDryEnd=0;note("STRANDBOX dry run stopped\n");}
         switch(r.effect){
         case E::Show:strandboxShow();break;
         case E::Save:{const auto file=strandboxFile(r.file,r.draft);if(jobsWrite(file+".dsjob.json",r.text+"\n"))editor->note("written: jobs/"+file+".dsjob.json");else strandboxSay("not written: the jobs folder is unavailable");editor->drafts(strandboxDrafts());break;}
@@ -549,7 +551,7 @@ namespace mod_runtime {
             else{editorDry=true;editorDryEnd=0;if(!editorTrial)jobGlue->markDry();   // tried with others: a job like any other, which they join and he starts
                 if(!editorTrial&&editor->dryUnhurt()&&!godmode.isOn()&&godReady()){const auto why=godmode.on(*sampler,anchorNow().entity,godGate(true),*godApi);dryGod=godmode.isOn();note(("STRANDBOX unhurt: "+(dryGod?std::string("yes"):why)+"\n").c_str());}
                for(auto& l:jobGlue->takeLog())note(l.c_str());for(auto& l:jobGlue->takeLines())jobSay(l);break;}
-            editorTrial=false;editor->dryRunOver("not started: "+why);break;}
+            editorTrial=false;editor->dryRunOver("not started: "+why);note(("STRANDBOX not started: "+why+"\n").c_str());break;}
         case E::Back:
             if(editorDry){jobGlue->abandon("dry run stopped",now);jobGlue->unload();editorDry=editorTrial=false;editorDryEnd=0;note("STRANDBOX dry run stopped\n");}
             strandboxShow();break;
