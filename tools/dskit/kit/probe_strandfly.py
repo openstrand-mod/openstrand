@@ -456,7 +456,34 @@ def ambush(p):
     mark = p.mark(); job('played', 'dry', expect=r'^JOB state held -> running', secs=30); p.observe('they come', 60, show, until=r'^SPAWNREG group .* mule ready in', offset=mark); p.sleep(3)
     got = came(mark, 'mule'); p.report['ambush_around'] = got
     p.command('around him', 'puppet.cargo', ['spawnmembers'], r'^SPAWNMEMBERS ', secs=20, judge=lambda text: 'ok' if got and got[0] <= 3 else f'unexpected: {got}'); p.shot('ambush-around')
+    for n in 'abc': p.pad('a quarter further round', 'look 1 0 700', 'wait 1200', capture=show); p.shot('ambush-around-' + n)
+    p.command('and still there', 'puppet.cargo', ['spawnmembers'], r'^SPAWNMEMBERS ', secs=20)
     job('the dry run stopped', 'back'); job('closed', 'close')
+
+def caught(p):
+    # BTs catch Sam (he walks into them, as probe_huntertar does), and once he is free a lion rises 30 m ahead on his way.
+    import probe_huntertar as ht, re, time
+    show = r'^(STRANDBOX|JOB|SPAWNREG|VITALS|WEATHER|GODMODE) '
+    job = lambda what, *line, **k: p.command(what, 'puppet.job', ['edit', *line], k.pop('expect', r'^STRANDBOX '), capture=show, kind='native', **k)
+    ht.step_area(p); x, y = ht.O['bt_at'][:2]
+    p.command('nothing kills him', 'puppet.cargo', ['godmode', 'on'], r'^GODMODE ', capture=show, stop=False)
+    job('a new draft', 'new', expect=r'^STRANDBOX new'); job('a checkpoint 300 m north', 'put', 'checkpoint', str(x), '175', str(y + 300), expect=r'placed checkpoint')
+    job('a lion, placed far off', 'put', 'quad', str(x + 200), '175', str(y), expect=r'placed quad'); job('when BTs catch someone', 'set', 'comes', 'caught', expect=r'when BTs catch someone'); job('30 m ahead', 'set', 'opt.near', '30')
+    mark = p.mark(); job('played', 'dry', expect=r'^JOB state held -> running', secs=30)
+    if not p.dry:
+        been, end = set(), time.time() + 240
+        while time.time() < end and not re.search(r'^VITALS known=1 dead=0 caught=1', p.log()[mark:], re.M):
+            seen = [g['pos'] for g in ht.parse_bt(p.reader('bt.py'))['lod2_gazers']]; fresh = [g for g in seen if (round(g[0]), round(g[1])) not in been] or seen
+            if not fresh: p.sleep(3); continue
+            been.add((round(fresh[0][0]), round(fresh[0][1]))); ht._stand_up(p); walker, leg = ht._start_walker(p, *fresh[0][:2]), time.time() + 40
+            while time.time() < leg and walker.poll() is None and not re.search(r'^VITALS known=1 dead=0 caught=1', p.log()[mark:], re.M): p.sleep(.3)
+            ht._stop_walker(walker)
+    p.observe('BTs catch him', 5, show, until=r'^VITALS known=1 dead=0 caught=1', offset=mark); p.shot('caught-held')
+    p.observe('the lion waits until he is up', 5, show, until=r'^JOB trap spawn: waits until he is up', offset=mark)
+    p.pad('he struggles', *['press X 90', 'wait 60'] * 60, capture=show); p.observe('he is up, and it comes', 90, show, until=r'^JOB action spawn.* spawn quad', offset=mark)
+    p.observe('it is there', 60, show, until=r'^SPAWNREG group .* quad ready in', offset=mark); p.sleep(4); p.shot('caught-lion')
+    p.command('how far from him', 'puppet.cargo', ['spawnmembers'], r'^SPAWNMEMBERS ', secs=20)
+    job('stopped', 'back'); job('closed', 'close')
 
 def enough(p):
     # "One is beaten" is enough: the first of two waves falls, and the others come while the second wave is still to come.
@@ -906,6 +933,7 @@ STEPS = [('clear', 'native', 'the game\'s HUD gone while he builds, its notices 
          ('stand', 'native', 'where the members of a group stand: side by side, on a circle, in rows', stand),
          ('chain', 'native', 'a group that waits for an area and for another group to be beaten, and 10 s more', chain),
          ('ambush', 'native', 'enemies that come to the porter: 60 m ahead of him, and around him', ambush),
+         ('caught', 'native', 'BTs catch the porter, and a lion rises on his way once he is free', caught),
          ('enough', 'native', 'others that come once one of two waves is beaten', enough),
          ('goals', 'native', 'enemies that have to be beaten and a minute to stay alive', goals),
          ('everything', 'native', 'enemies, cargo and a vehicle stand there while he builds', everything),

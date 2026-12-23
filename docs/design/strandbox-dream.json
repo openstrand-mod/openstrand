@@ -148,8 +148,8 @@
   }
  ],
  "summary": {
-  "Live-proven": 164,
-  "Built not live": 28,
+  "Live-proven": 165,
+  "Built not live": 27,
   "Designed": 11,
   "Not started": 6,
   "Needs research": 25
@@ -3497,8 +3497,8 @@
    "id": "SB-PATH-019",
    "area": "Movement, routes and targeting",
    "behaviour": "What a trigger brings comes to whoever set it off: around them, or so many metres ahead on their way (`near`).",
-   "status": "Built not live",
-   "evidence": "docs/players/strandbox.md: **Where it comes** (2026-12-24)",
+   "status": "Live-proven",
+   "evidence": "live 2026-12-24 (`dskit probe strandfly am2 --steps ambush`): 60.0 m ahead on the way to the checkpoint, on the ground there, and six in a circle around him",
    "value": 3,
    "size": "M",
    "deps": [

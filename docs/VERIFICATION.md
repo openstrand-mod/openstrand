@@ -319,6 +319,9 @@ Design: [jobs.md](reference/features/jobs.md#hostile-mode).
   settings, the row taken elsewhere, one step back. The list of first steps ticked itself off. Not checked: a row of enemies or cargo in a played job.
 - <a id="trouble-for-the-others"></a>**Live 2026-12-24, trouble for the others** (`dskit smoke jobmatch`, part `rival`, two copies in one points match): three MULEs set to **Only the others** and brought by a zone. Who came into the
   zone first had none, the other had them within seconds and was told who sent them; when the other came into it too, the first had them, once. Not checked: a team match, a boss.
+- <a id="enemies-that-find-you"></a>**Live 2026-12-24, enemies that find you** (`dskit probe strandfly`, step `ambush`, one copy): a MULE whose place in the job is 250 m behind the porter, set to come 12 s after the start and
+  60 m ahead: he stood 60.0 m from the porter 12 s after the start, exactly towards the checkpoint, on ground 9 m lower. Six more set to **Around whoever it is** stood 25 m around the porter, on the ground, one of them in the picture. Not checked: another player's
+  copy of them, a steep slope, a place inside a rock or a building.
 - <a id="strangers"></a>**Live 2026-12-24, two who do not know each other** (`dskit smoke mainserver`, `MAINSERVER_PARTS=strangers`: two copies started by the launcher's **Play online**, one named in Cyrillic and Chinese, the
   other's mod set to German, on a server with the main server's rules and no text chat). A ready line of the quick chat, said with the real **X**, came in German in the one game and in English in the other; the name stood right in
   the feed and on the name tag. One silenced the other with **Del**, heard no quick chat from them, reported what they write, and heard them again; the server's owner read the report with the last lines on the

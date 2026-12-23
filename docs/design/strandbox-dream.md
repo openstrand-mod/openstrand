@@ -489,11 +489,10 @@ after the setup before the reads), `asserts` and `cleanup`. Each assert names a 
   SB-PATH-016 | Accept: After `despawn all` the mod holds no path (`mod_paths=0`), the one it made was torn down
   natively (`paths_torn=1`) and the world's registered patrol path count is what it was before (`paths_delta=0`). |
   Matrix: yes
-- [ ] **SB-PATH-019** What a trigger brings comes to whoever set it off: around them, or so many metres ahead on their
-  way (`near`).
-  Built not live (value 3, size M) | docs/players/strandbox.md: **Where it comes** (2026-12-24) | Depends on:
-  SB-TRIG-001 | Accept: With `near` 60 the group's members stand 45 to 75 m from the porter as they appear, on the
-  ground. | Matrix: no
+- [x] **SB-PATH-019** What a trigger brings comes to whoever set it off: around them, or so many metres ahead on their way (`near`).
+  Live-proven (value 3, size M) | live 2026-12-24 (`dskit probe strandfly am2 --steps ambush`): 60.0 m ahead on the
+  way to the checkpoint, on the ground there, and six in a circle around him | Depends on: SB-TRIG-001 | Accept: With
+  `near` 60 the group's members stand 45 to 75 m from the porter as they appear, on the ground. | Matrix: no
 
 ## Structures, props and assets
 
@@ -1020,7 +1019,7 @@ SB-PLACE-003 one that waits for its feature.
 | Placing and editing | 22 | 1 | 1 | 0 | 0 | 24 |
 | Enemies and bosses: kinds, counts, speed | 26 | 1 | 0 | 0 | 8 | 35 |
 | Boss options | 15 | 2 | 2 | 0 | 11 | 30 |
-| Movement, routes and targeting | 10 | 5 | 2 | 1 | 1 | 19 |
+| Movement, routes and targeting | 11 | 4 | 2 | 1 | 1 | 19 |
 | Structures, props and assets | 6 | 1 | 0 | 2 | 0 | 9 |
 | Cargo, orders and objectives | 11 | 1 | 1 | 0 | 3 | 16 |
 | Weather, time and BT areas | 3 | 3 | 2 | 0 | 1 | 9 |
@@ -1030,6 +1029,6 @@ SB-PLACE-003 one that waits for its feature.
 | Save, share and publish | 11 | 4 | 1 | 1 | 0 | 17 |
 | Interface in the game | 16 | 1 | 0 | 0 | 0 | 17 |
 | Limits and safety | 7 | 5 | 0 | 0 | 0 | 12 |
-| **All** | **164** | **28** | **11** | **6** | **25** | **234** |
+| **All** | **165** | **27** | **11** | **6** | **25** | **234** |
 
-By value: value 3: 81 of 92 Live-proven; value 2: 78 of 100 Live-proven; value 1: 5 of 42 Live-proven.
+By value: value 3: 82 of 92 Live-proven; value 2: 78 of 100 Live-proven; value 1: 5 of 42 Live-proven.
