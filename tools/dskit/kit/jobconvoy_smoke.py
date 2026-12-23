@@ -102,7 +102,11 @@ try:
     live.require('owner_offers', until(lambda: 'FIGHT a catcher fight runs here' in log(0), 40))
     live.require('visitor_joins', until(lambda: 'FIGHT joining the fight of player' in log(1), 30))
     check('no_second_fight', 'puppet.cargo catcherat ' not in log(1) and 'FIGHT a catcher fight runs here' not in log(1))
-    report['fights_mid'] = [live.reader(s, 'fights') for s in (0, 1)]
+    def fights(s):   # a fight just begun has its record before its catcher (bl70): that is a moment, not an answer
+        try: return live.reader(s, 'fights')
+        except RuntimeError as e:
+            if 'has no entity' not in str(e): raise
+    report['fights_mid'] = [until(lambda: fights(s), 20) for s in (0, 1)]
     # Stage 1 ends (survive FIGHT_S): each game ends its part of the fight.
     live.require('owner_fight_cleanup', until(lambda: 'JOB posted puppet.cargo catcherat_end 101' in log(0), FIGHT_S + 30))
     live.require('visitor_copy_cleanup', until(lambda: 'JOB posted puppet.cargo catcherat_end 101' in log(1), 20))
