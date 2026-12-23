@@ -1412,7 +1412,9 @@ void Runner::triggers(const Sample& s,Out& out){
             if(done(w))met_[t]|=1;
             for(size_t i=0;i<g.also.size();++i)if(done(g.also[i]))met_[t]|=uint8_t(2u<<i);
             now=met_[t]==uint8_t((2u<<g.also.size())-1);}
-        const bool edge=now&&!condition_[t];condition_[t]=now;
+        bool edge=now&&!condition_[t];condition_[t]=now;
+        // A clock that repeats: with `every`, "after N s" comes again each time that long has gone by (matrix dm3: it came once).
+        if(!edge&&now&&!g.once&&g.also.empty()&&w.kind==WhenKind::After&&lastFired_[t]&&s.ms>=lastFired_[t]+uint64_t(g.every)*1000)edge=true;
         if(!edge)continue;
         if(g.once){
 #ifndef MUTANT_JOB_ONCE_TWICE

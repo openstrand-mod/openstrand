@@ -1,0 +1,27 @@
+// The player's language (tongue.h): what a table says of whole lines, lines with places in them, several sentences, and what it does not know.
+#include "tongue.h"
+#include <cstdio>
+using namespace common::tongue;
+static unsigned failures=0;
+#define CHECK(...) do{if(!(__VA_ARGS__)){std::fprintf(stderr,"tongue oracle: %s (line %d)\n",#__VA_ARGS__,__LINE__);++failures;}}while(0)
+int main(){
+    std::string why;
+    const Table t("# a comment\n@name\tDeutsch\nPlay\tSpielen\nGenerator\tGenerator\nWatchtower\tWachturm\nPlace {1}\t{1} hinstellen\nGo to the start of {1}\tZum Start von {1}\n{#1} m away\t{#1} m entfernt\n{#1} players here\t{#1} Spieler hier\n"
+        "{1} wants to play {2}\t{2}: {1} will spielen\nIt rains.\tEs regnet.\nTake cover\tDeckung\nOnly you are here\tNur du bist hier\n{#1} on the way\t{#1} unterwegs\n{1} m\t{1} Meter\nNot yet\t\n",&why);
+    CHECK(why.empty()&&t.own()=="Deutsch"&&t.lines()==13);
+    CHECK(t.say("Play")=="Spielen"&&t.say("Unknown words")=="Unknown words"&&t.say("Not yet")=="Not yet"&&t.say("")==""&&t.say("12:30")=="12:30");
+    CHECK(t.say("Place Watchtower")=="Wachturm hinstellen"&&t.say("Place Thing")=="Thing hinstellen"&&t.say("Place ")=="Place ");   // what is there, said too
+    CHECK(t.say("Go to the start of Place Watchtower")=="Zum Start von Wachturm hinstellen");
+    CHECK(t.say("Bea wants to play Hold the hill")=="Hold the hill: Bea will spielen"&&t.say("Bea wants to play Play")=="Spielen: Bea will spielen");
+    CHECK(t.say("310 m away")=="310 m entfernt"&&t.say("2,410 m away")=="2,410 m entfernt"&&t.say("far m away")=="far m away");             // a number only
+    CHECK(t.say("It rains. Take cover.")=="Es regnet. Deckung."&&t.say("It rains. Take cover")=="Es regnet. Deckung"&&t.say("It rains. Run away.")=="It rains. Run away.");   // all or nothing
+    CHECK(t.say("Only you are here, 2 on the way")=="Nur du bist hier, 2 unterwegs");
+    CHECK(t.say("Take cover")==t.say("Take cover"));
+    {const Table zh("@name\t\xe4\xb8\xad\xe6\x96\x87\n@join\t\n@comma\t\xef\xbc\x8c\n@stop\t\xe3\x80\x82\nIt rains.\tA\xe3\x80\x82\nTake cover\tB\n",&why);CHECK(why.empty()&&zh.say("It rains. Take cover.")=="A\xe3\x80\x82""B\xe3\x80\x82"&&zh.say("Take cover, It rains")=="Take cover, It rains");}
+    for(auto bad:{"no tab here","{1}{2}\t{1}{2}","Place {1}\tPlatz {2}","{1}\t{1}","{x}\tx","@what\tx"}){Table b(bad,&why);CHECK(!why.empty()&&!b.lines());}
+    // The one in use: English says nothing else; a translator's own table is asked first.
+    CHECK(!foreign()&&say("Play")=="Play"&&!use("xx")&&use("xx","Play\tJouer\n")&&foreign()&&say("Play")=="Jouer"&&say("Stop it")=="Stop it"&&code()=="xx"&&use("en")&&!foreign()&&say("Play")=="Play");
+    CHECK(languages().front().code=="en"&&closest("en-AU")=="en"&&closest("tlh")=="en");
+    CHECK(scripts("\xe4\xbd\xa0")==Han&&scripts("a \xed\x95\x9c")==Hangul&&scripts("\xe3\x81\x82\xe4\xbd\xa0")==(Kana|Han)&&!scripts("caf\xc3\xa9 \xd0\x96 \xe2\x86\x92")&&!scripts("abc")&&scriptsOf("zh-Hans")==Han&&!scriptsOf("de"));
+    if(failures)return 1;
+    std::puts("tongue: ok");return 0;}

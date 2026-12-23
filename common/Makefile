@@ -22,6 +22,13 @@ crash-rules-test: build/crash-rules-test
 	./build/crash-rules-test
 	python3 -B ../mod/mutants.py --sources "crash_rules_test.cpp" --prefix build/mutant-crash-rules- CRASH_PARTIAL_PLAIN CRASH_EXIT_RECORDS
 .PHONY: crash-rules-test
+# The player's language (tongue.h), and every table in ../lang against the list of lines.
+build/tongue-test: tongue_test.cpp tongue.cpp tongue.h | build
+	$(CXX) $(FLAGS) -DTONGUE_NO_TABLES tongue_test.cpp tongue.cpp -o $@
+tongue-test: build/tongue-test
+	./build/tongue-test
+	python3 -B ../tools/lang.py check
+.PHONY: tongue-test
 # The character table and the server rule's grammar (characters.h), with 6 mutants.
 CHARACTERS_MUTANTS = CHAR_ID_REUSED CHAR_KEY_CASE CHAR_GUID_ORDER CHAR_LIST_UNKNOWN_OK CHAR_LIST_DUP CHAR_SAM_REFUSED CHAR_ARM_SPREAD_IGNORED
 build/characters-test: characters_test.cpp characters.cpp characters.h test_support.h | build
@@ -30,7 +37,7 @@ characters-test: build/characters-test
 	./build/characters-test
 	python3 -B ../mod/mutants.py --sources "characters_test.cpp characters.cpp" --prefix build/mutant-characters- $(CHARACTERS_MUTANTS) && echo KILLED $(words $(CHARACTERS_MUTANTS)) character table mutants
 .PHONY: characters-test
-test: build/diag-test windows-test shared-test crash-rules-test characters-test
+test: tongue-test build/diag-test windows-test shared-test crash-rules-test characters-test
 	./build/diag-test
 	python3 -B ../mod/mutants.py --sources "diag_test.cpp ../mod/config.cpp ../core/core.cpp" --prefix build/mutant- DIAG_CHAIN DIAG_REDACT DIAG_PRUNE_CRASH DIAG_PRUNE_ORDER DIAG_PRUNE_SCOPE DIAG_PRUNE_ACTIVE DIAG_CAP DIAG_FLIGHT DIAG_FLIGHT_CAP DIAG_EXCLUSIVE DIAG_PATH DIAG_CLEAN DIAG_REPEAT DIAG_CONFIG DIAG_HOST DIAG_KEY
 windows-test: | build

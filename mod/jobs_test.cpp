@@ -195,6 +195,11 @@ static void triggerShapes(){
     {Job k=must(replaceOnce(example(),"\"who\":\"first\",\"once\":true","\"who\":\"first\",\"once\":false,\"every\":10"));
      Walk w(k);w.at(0,0);w.to(20,0);w.to(150,0);w.to(120,0);w.to(150,0);CHECK(w.posted(ActionKind::Rain)==1);
      w.to(120,0);for(int i=0;i<100;++i)w.at(120,0);w.to(150,0);CHECK(w.posted(ActionKind::Rain)==2);}
+    // A clock that repeats: 1 s after the start and every 10 s from then on; `once` it comes a single time.
+    for(const bool again:{true,false}){
+        Job k=must(std::string(R"({"format":1,"name":"Clock","modes":["race"],"start":{"at":[0,10,0],"radius":10,"countdown":false},"checkpoints":[{"id":"c1","at":[0,10,500],"radius":5}],"stages":[{"id":"s1","objectives":[{"reach":["c1"]}]}],"triggers":[{"id":"t1","when":{"after":1},)")+(again?"\"once\":false,\"every\":10,":"")+R"("do":[{"message":"Again."}]}]})");
+        Walk w(k,Mode::Race);w.at(0,0);w.to(20,0);for(int i=0;i<355;++i)w.at(20,0);
+        const auto n=std::count_if(w.out.notes.begin(),w.out.notes.end(),[](auto& x){return x.text=="Again.";});CHECK(w.r.state()==State::Running&&n==(again?4:1));}
     // A polygon: its closing edge (last corner back to the first) and a corner; its height band.
     auto fired=[&](const std::string& poly,const std::string& band,double x,double z,double y){
         std::string s=replaceOnce(example(),"\"polygon\":[[240,-10],[260,-10],[250,10]],\"y\":[0,50]","\"polygon\":"+poly+",\"y\":"+band);

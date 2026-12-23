@@ -1,0 +1,155 @@
+#include "tongue.h"
+#include <algorithm>
+#include <atomic>
+#include <cstring>
+#include <mutex>
+#include <unordered_map>
+namespace common::tongue {
+namespace {
+struct Built { const char* code;const char* tsv; };
+#if !defined(TONGUE_NO_TABLES)&&__has_include("build/tongue_tables.inc")
+#include "build/tongue_tables.inc"       // tools/lang.py embed, a prerequisite of the programs that speak
+#else
+constexpr Built Tables[]={{"",""}};      // the tests bring their own
+#endif
+constexpr int Deepest=4;
+constexpr size_t CacheMost=20000;
+bool numberLike(const std::string& s){   // 3, 15,165, 2.4, 0:15.2, 250 %
+    if(s.empty()||s.size()>16)return false;
+    bool digit=false;for(char c:s){if(c>='0'&&c<='9')digit=true;else if(!std::strchr(".,:%+- /",c))return false;}
+    return digit&&s.front()!=' '&&s.back()!=' ';}
+std::string low(std::string s){for(auto& c:s)if(c>='A'&&c<='Z')c=char(c+32);return s;}
+}
+struct Table::Hidden {
+    std::unordered_map<std::string,std::string> exact;std::vector<Pattern> patterns;
+    std::mutex lock;std::unordered_map<std::string,std::string> said;std::set<std::string> missed;
+};
+std::vector<Table::Part> Table::parts(const std::string& s,bool& good){
+    std::vector<Part> v;std::string text;
+    for(size_t i=0;i<s.size();){
+        if(s[i]=='{'){
+            size_t j=i+1;const bool number=j<s.size()&&s[j]=='#';j+=number;
+            if(j+1<s.size()&&s[j]>='1'&&s[j]<='9'&&s[j+1]=='}'){v.push_back({text,s[j]-'0',number});text.clear();i=j+2;continue;}
+            good=false;}
+        text+=s[i++];}
+    if(!text.empty()||v.empty())v.push_back({text,0,false});
+    return v;}
+Table::Table(const std::string& tsv,std::string* why):h_(std::make_shared<Hidden>()){
+    size_t line=0;if(why)why->clear();
+    for(size_t at=0;at<tsv.size();){
+        size_t end=tsv.find('\n',at);if(end==std::string::npos)end=tsv.size();
+        std::string l=tsv.substr(at,end-at);at=end+1;++line;
+        if(!l.empty()&&l.back()=='\r')l.pop_back();
+        if(l.empty()||l[0]=='#')continue;
+        const auto tab=l.find('\t');auto bad=[&](const char* what){if(why&&why->empty())*why="line "+std::to_string(line)+": "+what;};
+        if(tab==std::string::npos||!tab){bad("no tab");continue;}
+        const std::string from=l.substr(0,tab),to=l.substr(tab+1);
+        if(from[0]=='@'){if(from=="@name")own_=to;else if(from=="@join")join_=to;else if(from=="@comma")comma_=to;else if(from=="@stop")stop_=to;else bad("unknown setting");continue;}
+        if(to.empty())continue;                                      // not translated yet
+        if(from.find('{')==std::string::npos){h_->exact[from]=to;++lines_;continue;}
+        Pattern p;bool good=true;p.from=parts(from,good);p.to=parts(to,good);
+        std::set<int> a,b;for(auto& x:p.from){if(x.hole&&!a.insert(x.hole).second)good=false;p.weight+=x.text.size();}for(auto& x:p.to)if(x.hole)b.insert(x.hole);
+        for(size_t i=0;i+1<p.from.size();++i)if(p.from[i].hole&&p.from[i+1].text.empty()&&p.from[i+1].hole)good=false;   // two holes side by side: nobody knows where one ends
+        if(!good||!std::includes(a.begin(),a.end(),b.begin(),b.end())||!p.weight){bad("the places in braces do not fit");continue;}
+        h_->patterns.push_back(std::move(p));++lines_;}
+    std::stable_sort(h_->patterns.begin(),h_->patterns.end(),[](const Pattern& x,const Pattern& y){return x.weight>y.weight;});   // the one that says most
+}
+bool Table::find(const std::string& s,std::string& out,int depth) const {
+    if(auto i=h_->exact.find(s);i!=h_->exact.end()){out=i->second;return true;}
+    if(depth>=Deepest)return false;
+    for(auto& p:h_->patterns){
+        std::string held[10];size_t at=0;bool fits=true;
+        for(size_t i=0;i<p.from.size()&&fits;++i){
+            const auto& x=p.from[i];
+            if(s.compare(at,x.text.size(),x.text)!=0){fits=false;break;}
+            at+=x.text.size();
+            if(!x.hole){fits=at==s.size();break;}
+            // Up to where the next text begins; the last hole has the rest.
+            const std::string next=i+1<p.from.size()?p.from[i+1].text:std::string();size_t end=std::string::npos;
+            if(next.empty())end=s.size();
+            else for(size_t e=s.find(next,at+1);e!=std::string::npos;e=s.find(next,e+1)){
+                const bool last=i+2==p.from.size()&&!p.from[i+1].hole;       // nothing after it: it has to be the end of the line
+                if(last&&e+next.size()!=s.size())continue;
+                if(x.number&&!numberLike(s.substr(at,e-at)))continue;
+                end=e;break;}
+            if(end==std::string::npos||end<=at){fits=false;break;}
+            held[x.hole]=s.substr(at,end-at);at=end;
+            if(x.number&&!numberLike(held[x.hole]))fits=false;
+            if(i+1==p.from.size()&&at!=s.size())fits=false;}
+        if(!fits)continue;
+        out.clear();
+        for(auto& x:p.to){out+=x.text;if(x.hole){std::string v;out+=numberLike(held[x.hole])||!(find(held[x.hole],v,depth+1)||split(held[x.hole],v,depth+1))?held[x.hole]:v;}}
+        return true;}
+    return false;}
+// "Two sentences. Or parts, with commas": each on its own, when all of them are known.
+bool Table::split(const std::string& s,std::string& out,int depth) const {
+    if(depth>=Deepest)return false;
+    for(const char* cut:{". ",", "}){
+        std::vector<std::string> v;size_t at=0;for(size_t i;(i=s.find(cut,at))!=std::string::npos;at=i+2)v.push_back(s.substr(at,i-at));
+        if(v.empty())continue;
+        v.push_back(s.substr(at));const bool sentences=cut[0]=='.';std::string all;bool every=true;
+        for(size_t i=0;i<v.size()&&every;++i){
+            std::string part=v[i],t;const bool end=i+1==v.size();
+            if(sentences){                                             // the table may have it with its full stop or without
+                if(!end)part+='.';
+                if(find(part,t,depth+1)){}
+                else if(part.size()>1&&part.back()=='.'&&(find(part.substr(0,part.size()-1),t,depth+1)||split(part.substr(0,part.size()-1),t,depth+1)))t+=stop_;
+                else if(part.back()!='.'&&find(part+'.',t,depth+1)){if(t.size()>=stop_.size()&&t.compare(t.size()-stop_.size(),stop_.size(),stop_)==0)t.resize(t.size()-stop_.size());}
+                else every=split(part,t,depth+1);
+                all+=(i?join_:"")+t;
+            }else{every=numberLike(part)?(t=part,true):find(part,t,depth+1);all+=(i?comma_:"")+t;}}
+        if(every){out=all;return true;}}
+    return false;}
+std::string Table::say(const std::string& s) const {
+    if(s.size()<2||s.size()>2000)return s;
+    std::lock_guard<std::mutex> g(h_->lock);
+    if(auto i=h_->said.find(s);i!=h_->said.end())return i->second;
+    if(h_->said.size()>CacheMost)h_->said.clear();
+    std::string out;
+    const bool letters=std::any_of(s.begin(),s.end(),[](char c){return (c>='a'&&c<='z')||(c>='A'&&c<='Z');});
+    if(!letters||!(find(s,out,0)||split(s,out,0))){if(letters&&h_->missed.size()<CacheMost)h_->missed.insert(s);out=s;}
+    h_->said[s]=out;return out;}
+// ---- The one in use
+namespace {
+struct Use { std::string code="en";std::shared_ptr<const Table> table,own; };
+std::mutex swap_;Use now_;std::atomic<bool> foreign_{false};
+Use look(){std::lock_guard<std::mutex> g(swap_);return now_;}
+}
+const std::vector<Language>& languages(){
+    static const std::vector<Language> all=[]{std::vector<Language> v{{"en","English"}};for(auto& t:Tables)if(*t.code)v.push_back({t.code,Table(t.tsv).own()});return v;}();
+    return all;}
+std::string closest(const std::string& locale){
+    const std::string l=low(locale);auto has=[](const char* c){for(auto& x:languages())if(x.code==c)return true;return false;};
+    if(l.rfind("zh",0)==0){const bool old=l.find("hant")!=std::string::npos||l.find("tw")!=std::string::npos||l.find("hk")!=std::string::npos||l.find("mo")!=std::string::npos;
+        if(old&&has("zh-Hant"))return "zh-Hant";
+        return has("zh-Hans")?"zh-Hans":"en";}
+    const std::string* best=nullptr;for(auto& x:languages()){const auto c=low(x.code);if(c==l)return x.code;if(l.substr(0,l.find('-'))==c.substr(0,c.find('-'))&&!best)best=&x.code;}
+    return best?*best:"en";}
+bool use(const std::string& code,const std::string& more){
+    Use u;
+    if(!code.empty()&&code!="en"){const Built* found=nullptr;for(auto& t:Tables)if(*t.code&&code==t.code)found=&t;if(!found&&more.empty())return false;u.code=code;if(found)u.table=std::make_shared<Table>(found->tsv);}
+    if(!more.empty())u.own=std::make_shared<Table>(more);
+    std::lock_guard<std::mutex> g(swap_);now_=u;foreign_=u.table||u.own;return true;}
+std::string code(){return look().code;}
+bool foreign(){return foreign_.load(std::memory_order_relaxed);}
+std::string say(const std::string& s){
+    if(!foreign())return s;
+    const auto u=look();
+    if(u.own){auto t=u.own->say(s);if(t!=s)return t;}
+    if(u.table){auto t=u.table->say(s);if(t!=s)return t;}
+    return s;}
+std::set<std::string> misses(){
+    const auto u=look();std::set<std::string> v;if(u.table){std::lock_guard<std::mutex> g(u.table->hidden().lock);v=u.table->hidden().missed;}return v;}
+unsigned scripts(const std::string& s){
+    unsigned v=0;
+    for(size_t i=0;i+2<s.size();++i){
+        const auto c=static_cast<unsigned char>(s[i]);
+        if(c==0xf0&&static_cast<unsigned char>(s[i+1])>=0xa0){v|=Han;i+=3;continue;}                    // rare Chinese, beyond the usual planes
+        if(c<0xe0||c>0xef)continue;
+        const unsigned u=(c&15u)<<12|(static_cast<unsigned char>(s[i+1])&63u)<<6|(static_cast<unsigned char>(s[i+2])&63u);i+=2;
+        if(u>=0x3040&&u<0x3100)v|=Kana;
+        else if((u>=0x1100&&u<0x1200)||(u>=0x3130&&u<0x3190)||(u>=0xac00&&u<0xd7b0))v|=Hangul;
+        else if((u>=0x2e80&&u<0xa4d0)||(u>=0xf900&&u<0xfb00)||(u>=0xff00&&u<0xfff0))v|=Han;}
+    return v;}
+unsigned scriptsOf(const std::string& code){return code.rfind("zh",0)==0?Han:code=="ja"?Han|Kana:code=="ko"?Hangul:0;}
+}

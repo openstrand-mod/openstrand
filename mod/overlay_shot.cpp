@@ -6,6 +6,7 @@
 #include "finder.h"
 #include "overlay_shot.h"
 #include "overlay_ui.h"
+#include "../common/tongue.h"
 #include <cstring>
 using namespace mod;
 namespace {
@@ -87,7 +88,9 @@ int main(int n,char** a){
     const int W=n>6?std::atoi(a[5]):1920,H=n>6?std::atoi(a[6]):1080;auto out=back.scaled(W,H);
     ImGui::CreateContext();auto& io=ImGui::GetIO();io.IniFilename=nullptr;io.LogFilename=nullptr;io.BackendFlags|=ImGuiBackendFlags_RendererHasTextures;io.DisplaySize={float(W),float(H)};io.DeltaTime=.05f;
     if(const char* l=std::getenv("LARGER"))overlay::larger()=float(std::atof(l));
-    const auto f=overlay::ui::fonts(a[4]);
-    for(int i=0;i<40;++i){ImGui::NewFrame();auto picture=carded?card:s.scene();if(what=="song")picture.song={true,"Don't Be So Serious","LOW ROAR"};if(what=="talk")picture.news={{"Visiting Sam: put the camp on the other side of the river, then the truck can get there",0xffffd75fu,9},{"Bea is here.",0xffffe08bu,9.5},{"Bea: nice",0xff8ce99au,10}};overlay::ui::draw(picture,s.cam,float(W),float(H),f,10+i*.05);ImGui::Render();shot::textures(ImGui::GetDrawData());}   // until everything that moves is at rest
+    const char* tongue=std::getenv("LANGUAGE_CODE");if(tongue&&!common::tongue::use(tongue)){std::puts("no such language");return 1;}
+    const auto f=overlay::ui::fonts(a[4]);unsigned wide=0;
+    for(int i=0;i<40;++i){ImGui::NewFrame();auto picture=carded?card:s.scene();if(what=="song")picture.song={true,"Don't Be So Serious","LOW ROAR"};if(what=="talk")picture.news={{"Visiting Sam: put the camp on the other side of the river, then the truck can get there",0xffffd75fu,9},{"Bea is here.",0xffffe08bu,9.5},{"Bea: nice",0xff8ce99au,10}};if(tongue){overlay::speak(picture);overlay::ui::widen(f,a[4],overlay::scriptsOf(picture)|common::tongue::scriptsOf(tongue),wide,tongue);}overlay::ui::draw(picture,s.cam,float(W),float(H),f,10+i*.05);ImGui::Render();shot::textures(ImGui::GetDrawData());}   // until everything that moves is at rest
+    if(tongue&&std::getenv("MISSES"))for(auto& m:common::tongue::misses())std::printf("MISS\t%s\n",m.c_str());
     shot::draw(ImGui::GetDrawData(),out);return out.writePpm(a[3])?0:1;
 }

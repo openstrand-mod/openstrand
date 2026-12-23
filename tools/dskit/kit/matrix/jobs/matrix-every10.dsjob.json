@@ -54,7 +54,9 @@
    "every": 10,
    "do": [
     {
-     "message": "Again."
+     "rain": {
+      "seconds": 10
+     }
     }
    ]
   }

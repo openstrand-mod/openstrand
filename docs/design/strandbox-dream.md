@@ -546,15 +546,17 @@ after the setup before the reads), `asserts` and `cleanup`. Each assert names a 
 - [ ] **SB-CARGO-006** Rules on cargo damage and weight.
   Needs research (value 2, size L) | jobs.md#restrictions (case damage not verified; load not read) | Depends on: none |
   Accept: unknown until researched | Matrix: no
-- [ ] **SB-CARGO-007** Carry at least N cases (`min_cases`).
-  Built not live (value 2, size S) | docs/players/strandbox.md#rules; game-free tests only | Depends on: none | Accept:
-  Starting with fewer cases than the rule is refused or fails with the reason. | Matrix: yes
-- [ ] **SB-CARGO-008** A time limit (warn, fail or penalty).
-  Built not live (value 3, size S) | docs/players/strandbox.md#rules; live unknown | Depends on: none | Accept: A job
-  with a 10 s limit fails 10 s after the go. | Matrix: yes
-- [ ] **SB-CARGO-009** Rules no vehicles, no death, never down, not caught, no fast travel (warn, fail or penalty).
-  Built not live (value 3, size S) | docs/players/strandbox.md#rules (a race's no fast travel ran live 2026-11-23);
-  others live unknown | Depends on: none | Accept: A no-fast-travel job fails after a teleport of 500 m. | Matrix: yes
+- [x] **SB-CARGO-007** Carry at least N cases (`min_cases`).
+  Live-proven (value 2, size S) | the rule min_cases failed a run with fewer than 40 cases, live 2026-12-23 (`dskit
+  probe matrix`): 'put the cargo down' | Depends on: none | Accept: Starting with fewer cases than the rule is refused
+  or fails with the reason. | Matrix: yes
+- [x] **SB-CARGO-008** A time limit (warn, fail or penalty).
+  Live-proven (value 3, size S) | docs/players/strandbox.md#rules; live unknown; live 2026-12-23 (`dskit probe
+  matrix`) | Depends on: none | Accept: A job with a 10 s limit fails 10 s after the go. | Matrix: yes
+- [x] **SB-CARGO-009** Rules no vehicles, no death, never down, not caught, no fast travel (warn, fail or penalty).
+  Live-proven (value 3, size S) | docs/players/strandbox.md#rules (a race's no fast travel ran live 2026-11-23);
+  others live unknown; live 2026-12-23 (`dskit probe matrix`) | Depends on: none | Accept: A no-fast-travel job fails
+  after a teleport of 500 m. | Matrix: yes
 - [x] **SB-CARGO-010** Standard orders of the save run as story jobs.
   Live-proven (value 2, size M) | VERIFICATION.md#jobs (live 2026-11-23) | Depends on: none | Accept: A standard order
   story job loads and reads its order state. | Matrix: yes
@@ -570,9 +572,9 @@ after the setup before the reads), `asserts` and `cleanup`. Each assert names a 
 - [x] **SB-CARGO-014** Objectives reach checkpoints and follow the line.
   Live-proven (value 3, size S) | VERIFICATION.md#jobs (live 2026-11-23) | Depends on: none | Accept: A one-checkpoint
   job finishes when the porter reaches it. | Matrix: yes
-- [ ] **SB-CARGO-015** Objectives survive N s and hold an area with N players.
-  Built not live (value 2, size S) | jobs.md#objectives-and-stages; game-free tests only; no Strandbox rows | Depends
-  on: SB-TRIG-012 | Accept: A survive-20 job finishes 20 s after the go. | Matrix: yes
+- [x] **SB-CARGO-015** Objectives survive N s and hold an area with N players.
+  Live-proven (value 2, size S) | jobs.md#objectives-and-stages; live 2026-12-23 (`dskit probe matrix`) | Depends on:
+  SB-TRIG-012 | Accept: A survive-20 job finishes 20 s after the go. | Matrix: yes
 - [x] **SB-CARGO-016** Beat a trap: the job finishes once a spawn trap's groups are all beaten (`defeat`).
   Live-proven (value 3, size S) | b60bbee; catcher traps' defeat ran live 2026-11-23 (VERIFICATION.md#jobs (live
   2026-11-23)); spawn traps game-free tests only | Depends on: SB-ENEMY-019 | Accept: A job whose stage needs trap t1
@@ -580,10 +582,10 @@ after the setup before the reads), `asserts` and `cleanup`. Each assert names a 
 
 ## Weather, time and BT areas
 
-- [ ] **SB-WORLD-001** Timefall for N s as a trigger's action, for every convoy member.
-  Built not live (value 3, size S) | docs/players/strandbox.md#traps-and-triggers; the `rain` command itself is live;
-  the job action: live unknown | Depends on: none | Accept: Within 5 s of the trigger the environment reads rain. |
-  Matrix: yes
+- [x] **SB-WORLD-001** Timefall for N s as a trigger's action, for every convoy member.
+  Live-proven (value 3, size S) | the rain is placed around the player as the trigger fires, live 2026-12-23 (`dskit
+  probe matrix`, the mod's log); the storm of a match was seen 2026-12-22 | Depends on: none | Accept: Within 5 s of
+  the trigger the environment reads rain. | Matrix: yes
 - [x] **SB-WORLD-002** Weather kinds (clear, fog, heavy timefall, snow) as an action. Live-proven (value 2, size L) |
   live 2026-12-22, two copies (`dskit smoke jobmatch`): storm and timefall; clear sky held back; no fog or snow |
   Depends on: SB-WORLD-001 | Accept: unknown until researched | Matrix: no
@@ -617,26 +619,27 @@ after the setup before the reads), `asserts` and `cleanup`. Each assert names a 
 - [x] **SB-TRIG-001** A trap or trigger fires on entering or leaving a circle area.
   Live-proven (value 3, size S) | VERIFICATION.md#strandbox (live 2026-11-23); VERIFICATION.md#jobs (live 2026-11-23) |
   Depends on: none | Accept: Entering the area of a message trigger fires it once. | Matrix: yes
-- [ ] **SB-TRIG-002** Polygon areas with a height band.
-  Built not live (value 1, size M) | docs/players/strandbox.md#points-and-areas (`poly`, `band`); game-free tests; fake
-  world | Depends on: SB-TRIG-001 | Accept: Entering a polygon's corner region fires; above its band it does not. |
-  Matrix: yes
+- [x] **SB-TRIG-002** Polygon areas with a height band.
+  Live-proven (value 1, size M) | docs/players/strandbox.md#points-and-areas (`poly`, `band`); game-free tests; fake
+  world; live 2026-12-23 (`dskit probe matrix`) | Depends on: SB-TRIG-001 | Accept: Entering a polygon's corner region
+  fires; above its band it does not. | Matrix: yes
 - [x] **SB-TRIG-003** A trigger fires when a checkpoint is reached.
   Live-proven (value 3, size S) | VERIFICATION.md#strandbox (live 2026-11-23) (a MULE trap fired on reaching checkpoint
   2 in the dry run) | Depends on: none | Accept: Reaching c1 fires t1. | Matrix: yes
-- [ ] **SB-TRIG-004** A trigger fires N s after the start or the stage.
-  Built not live (value 3, size S) | docs/players/strandbox.md#traps-and-triggers; live unknown | Depends on: none |
-  Accept: t1 after 5 s has fired 8 s after the go. | Matrix: yes
+- [x] **SB-TRIG-004** A trigger fires N s after the start or the stage.
+  Live-proven (value 3, size S) | docs/players/strandbox.md#traps-and-triggers; live unknown; live 2026-12-23 (`dskit
+  probe matrix`) | Depends on: none | Accept: t1 after 5 s has fired 8 s after the go. | Matrix: yes
 - [ ] **SB-TRIG-005** A trigger repeats every N s (`every`).
   Built not live (value 2, size S) | docs/players/strandbox.md#traps-and-triggers (`trigevery`); game-free tests; fake
   world | Depends on: SB-TRIG-004 | Accept: A message every 10 s has posted at least three times after 35 s. | Matrix:
   yes
-- [ ] **SB-TRIG-006** A trigger fires at a stage's start or end.
-  Built not live (value 2, size S) | docs/players/strandbox.md#traps-and-triggers (stage conditions); game-free tests |
-  Depends on: SB-TRIG-012 | Accept: The stage-2 start trigger fires when stage 1 is done. | Matrix: yes
-- [ ] **SB-TRIG-007** A trigger fires when a runner is down or caught by BTs.
-  Built not live (value 2, size M) | docs/players/strandbox.md#traps-and-triggers; live unknown | Depends on: none |
-  Accept: Caught by a ghost, the caught trigger fires. | Matrix: yes
+- [x] **SB-TRIG-006** A trigger fires at a stage's start or end.
+  Live-proven (value 2, size S) | docs/players/strandbox.md#traps-and-triggers (stage conditions); game-free tests;
+  live 2026-12-23 (`dskit probe matrix`) | Depends on: SB-TRIG-012 | Accept: The stage-2 start trigger fires when
+  stage 1 is done. | Matrix: yes
+- [x] **SB-TRIG-007** A trigger fires when a runner is down or caught by BTs.
+  Live-proven (value 2, size M) | docs/players/strandbox.md#traps-and-triggers; live unknown; live 2026-12-23 (`dskit
+  probe matrix`) | Depends on: none | Accept: Caught by a ghost, the caught trigger fires. | Matrix: yes
 - [ ] **SB-TRIG-008** A trigger fires when carried cases fall below N.
   Built not live (value 1, size S) | docs/players/strandbox.md#traps-and-triggers (cases below); game-free tests |
   Depends on: SB-CARGO-001 | Accept: Dropping a case below the count fires t1. | Matrix: needs `porterstate`
@@ -647,9 +650,9 @@ after the setup before the reads), `asserts` and `cleanup`. Each assert names a 
   Built not live (value 2, size M) | docs/players/strandbox.md#traps-and-triggers (`trigwho`); game-free tests; fake
   world | Depends on: SB-MODE-001 | Accept: With who=each a message fires once per member in a two-copy convoy. |
   Matrix: needs `copy2`
-- [ ] **SB-TRIG-011** A trigger runs several actions in order (spawn two kinds, then a message).
-  Built not live (value 3, size S) | docs/players/strandbox.md#traps-and-triggers (`actadd`, `actdel`); game-free tests;
-  fake world | Depends on: none | Accept: A trigger with three actions posts all three. | Matrix: yes
+- [x] **SB-TRIG-011** A trigger runs several actions in order (spawn two kinds, then a message).
+  Live-proven (value 3, size S) | live 2026-12-23 (`dskit probe matrix`): a MULE, a soldier and then the message, one
+  trigger | Depends on: none | Accept: A trigger with three actions posts all three. | Matrix: yes
 - [ ] **SB-TRIG-012** Several stages, each with its own objectives, made in Strandbox.
   Built not live (value 3, size M) | docs/players/strandbox.md#stages (`stageadd`, `obj`); game-free tests; fake world |
   Depends on: none | Accept: A draft with two stages is valid and the runner reports stages 2. | Matrix: needs `edit
@@ -671,10 +674,10 @@ after the setup before the reads), `asserts` and `cleanup`. Each assert names a 
 - [ ] **SB-TRIG-017** Triggers on a runner entering a vehicle, picking up cargo or using a structure.
   Needs research (value 1, size L) | riding is read (STATUS.md#engineering-foundations); pickup and structure use:
   unknown | Depends on: none | Accept: unknown until researched | Matrix: no
-- [ ] **SB-TRIG-018** Actions: message to the convoy, HUD marker for N s, succeed, fail, jump to a stage.
-  Built not live (value 2, size S) | message: VERIFICATION.md#strandbox (live 2026-11-23) (the editor loop); marker,
-  succeed, fail and stage: `actadd` (game-free tests) | Depends on: none | Accept: A fail action ends the run as failed
-  with its reason. | Matrix: yes
+- [x] **SB-TRIG-018** Actions: message to the convoy, HUD marker for N s, succeed, fail, jump to a stage.
+  Live-proven (value 2, size S) | message: VERIFICATION.md#strandbox (live 2026-11-23) (the editor loop); marker,
+  succeed, fail and stage: `actadd` (game-free tests); live 2026-12-23 (`dskit probe matrix`) | Depends on: none |
+  Accept: A fail action ends the run as failed with its reason. | Matrix: yes
 
 ## Testing a job
 
@@ -1005,14 +1008,14 @@ SB-PLACE-003 one that waits for its feature.
 | Boss options | 15 | 2 | 2 | 0 | 11 | 30 |
 | Movement, routes and targeting | 9 | 4 | 3 | 1 | 1 | 18 |
 | Structures, props and assets | 6 | 1 | 0 | 2 | 0 | 9 |
-| Cargo, orders and objectives | 6 | 6 | 1 | 0 | 3 | 16 |
-| Weather, time and BT areas | 2 | 3 | 3 | 0 | 1 | 9 |
-| Triggers and logic | 7 | 10 | 0 | 0 | 1 | 18 |
+| Cargo, orders and objectives | 10 | 2 | 1 | 0 | 3 | 16 |
+| Weather, time and BT areas | 3 | 2 | 3 | 0 | 1 | 9 |
+| Triggers and logic | 13 | 4 | 0 | 0 | 1 | 18 |
 | Testing a job | 11 | 0 | 0 | 0 | 0 | 11 |
 | Convoy, race, hostile mode and co-op | 12 | 0 | 2 | 2 | 0 | 16 |
 | Save, share and publish | 11 | 3 | 1 | 2 | 0 | 17 |
 | Interface in the game | 16 | 1 | 0 | 0 | 0 | 17 |
 | Limits and safety | 7 | 5 | 0 | 0 | 0 | 12 |
-| **All** | **148** | **38** | **14** | **7** | **25** | **232** |
+| **All** | **159** | **27** | **14** | **7** | **25** | **232** |
 
-By value: value 3: 74 of 91 Live-proven; value 2: 70 of 99 Live-proven; value 1: 4 of 42 Live-proven.
+By value: value 3: 79 of 91 Live-proven; value 2: 75 of 99 Live-proven; value 1: 5 of 42 Live-proven.

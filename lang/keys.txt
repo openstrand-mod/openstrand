@@ -1,0 +1,976 @@
+# Every line the launcher and the drawing over the game can say, in English (docs/contributing/translating.md).
+# {1}, {2}: a name or another line. {#1}: a number, a time or a distance. A line that starts with # explains the ones under it.
+
+# ==== In the game: the catalogue of the Strandbox (shelves, things, one line about each)
+Begin with
+Delivery
+Crates here, a delivery point there, and MULEs on the way.
+Race
+Four checkpoints and two trikes to reach them with.
+Team battle
+Two teams, three zones. Hold more of them than the others.
+Capture match
+A zone to hold in a storm, with cover around it.
+Ambush
+A quiet road, until someone walks into the wrong place.
+Last stand
+A watchtower, a shelter, and MULEs who keep coming.
+Heist
+The cargo is in their camp. Get in, get it, get out.
+Through the BTs
+One small crate, and the dead between you and its place.
+Boss fight
+A titan, a shelter to hide in, and points for beating it.
+Surprise me
+What it is about
+Who is in the way
+What to ride
+The weather
+No idea yet? A new job every time, to play as it is or to change.
+The job
+Checkpoint
+A place to reach, in the order you place them.
+Delivery point
+Where the cargo goes.
+Area
+Link enemies with it: they come when someone walks in.
+Message
+Words shown to whoever walks in here.
+Start
+Where the job begins.
+Compete
+Capture zone
+A point a second for whoever holds it alone.
+Scenes
+MULE camp
+Tents, crates and sandbags, and six MULEs who live there.
+Dead street
+Ruins on both sides, wrecks and rubble between them.
+Container yard
+Lanes and corners: good cover for a match.
+Roadblock
+Cars across the way and four MULEs behind them.
+Trench
+A line of trench with dead soldiers and a gun.
+Bombed square
+Broken house fronts, rubble, and soldiers in it.
+Cargo
+Small resins crate
+The lightest crate.
+Resins crate
+Light to carry.
+Metals crate
+Heavy to carry.
+Ceramics crate
+Chemicals crate
+Middling to carry.
+Special alloys crate
+The heaviest crate.
+Chiral crystals
+Light, and worth picking up.
+Vehicles
+Reverse trike
+Fast, light, and it jumps.
+Truck
+Slow and strong: carries a lot of cargo.
+Structures
+Timefall shelter
+Keeps the timefall off. Rest and repair cargo under it.
+Generator
+Charges vehicles and gear next to it.
+Postbox
+Stores cargo for everyone.
+Watchtower
+Climb it to look far and mark what you see.
+Zip-line
+Two within reach of each other carry you across.
+Bridge, 30 m
+Crosses up to 30 metres.
+Bridge, 45 m
+Crosses up to 45 metres.
+Chiral bridge
+A light bridge over a chasm.
+Jump ramp
+Sends a trike flying.
+Ruins
+Ruined building
+What is left of a city: offices, a bank, flats.
+Ruined city block
+A whole piece of a dead city. Heavy: one or two.
+Ruined mall
+Halls and arches of a shopping centre.
+Bombed house
+Fronts and balconies from the battlefield city.
+Ruined wall
+Walls with holes in them, up to a whole street long.
+Broken pillar
+Concrete and bent steel.
+Rubble
+Chunks and slabs to hide behind.
+Heap of rubble
+A hill of it, to climb over.
+Broken road
+Cracked asphalt and fallen flyovers.
+Steel frame
+Bare frames and trusses.
+Beam
+Girders, one by one. Tilt them into a ramp.
+Buildings
+House and shop
+Homes, towers and shop fronts.
+Depot
+Halls for lorries and freight.
+Bunker
+Concrete halls and passages.
+Bunker wall
+Thick walls around a bunker.
+Gate
+Big doors, open or shut. They do not move.
+Distribution center
+Halls, terminals and walls of the distribution centers.
+Prepper's place
+Hatches, water tanks and antennas.
+Hospital
+Rooms and corridors.
+Laboratory
+Rooms full of pipes and cables.
+Incinerator
+The incinerator, in parts.
+Wind farm
+The towers and halls of the wind farm.
+Port
+Quays, piers and dock halls.
+Research station
+Observatory and weather station.
+Farm
+The farm, whole.
+Private room
+What is in Sam's room, without Sam.
+Road
+Lanes to drive on. Tilt one and it is a ramp.
+Wall
+Plain walls and panels, from one metre to a hundred.
+Floor and roof
+Slabs to stand on. Raise one and it is a roof.
+Pillar and arch
+Columns, posts and arches.
+Stairs and catwalk
+Steps, ladders and walkways.
+Door and window
+Frames, shutters and panes.
+Crane
+Harbour and building cranes.
+Tank and chimney
+Silos, chimneys and water tanks.
+Pipe and tunnel
+Pipes, ducts, sewers to crawl through.
+Camps
+MULE camp tent
+The tents MULEs live in. Solid, with doors.
+Old tent
+Collapsed, worn, left behind.
+Barricade
+Low cover to shoot from.
+Sandbags
+Stacks of them, straight and round.
+Trench walls with planks.
+Training ground
+Walls and ramps of a shooting range.
+Fence
+Wire, rails and boards.
+Container
+Shipping containers and skips.
+Boxes
+Crates and pallets that lie about.
+Tower and mast
+Lookouts, masts and poles.
+Camp life
+Fires, beds, pots and firewood.
+Lamp
+Street lamps and floodlights. They do not shine yet.
+Sign and flag
+Road signs, boards and flags.
+Machine
+Generators, pumps and consoles.
+Things
+Wrecked car
+Rusted cars, vans and lorries.
+Train, ship, tank
+What did not get away in time, and a tank from the trenches.
+Cart
+Trolleys and barrows.
+Furniture
+Shelves, desks, chairs and rugs.
+Garbage
+Bags, buckets and tins.
+Statue
+Stone people and what is left of them.
+Books and papers
+Piles of paper from before.
+Tools
+Left where they were dropped.
+Boards and sheets
+Planks and metal sheets, for bridges and walls.
+Hologram and game thing
+Odd things the game keeps for its own use.
+Nature
+Cliff
+Rock faces, up to a mountainside.
+Lava rock
+Black, sharp and hard to walk on.
+Rock
+From a stone to a boulder like a house.
+Earth and beach
+Mounds, craters and beaches.
+Tree
+Alive, dead and burnt.
+Grass and plants
+Grass, moss, ivy and ferns.
+Tar
+Black puddles and shapes in the tar.
+Strands and coral
+What hangs from the sky on the other side.
+Bones and bodies
+Of whales and people, and soldiers who fell in the war.
+Water and ice
+Streams, falls and icebergs. No depth to it.
+Weather
+Timefall
+Rain that ages what it touches.
+Storm
+The heaviest timefall there is.
+Clear sky
+Holds the rain back here.
+Enemies
+Patrol point
+Choose an enemy, then place where it should walk.
+MULE
+Wants your cargo, and throws spears to get it.
+Homo Demens
+Like a MULE, but shoots to kill.
+Friendly MULE
+A MULE on your side.
+Soldier, WW1
+A skeleton soldier from the trenches.
+Soldier, WW2
+A skeleton soldier from the ruined city.
+Soldier, Vietnam
+A skeleton soldier from the jungle.
+Soldier, Afghanistan
+A skeleton soldier from the desert.
+BTs
+BT
+Drifts about and listens. Hold your breath.
+BT jellyfish
+Floats, and bursts when touched.
+BT area with timefall
+Timefall and BTs all around this place.
+BT hands
+Reach out of the tar and pull you in. Needs a BT area.
+War machines
+Fixed gun, WW1
+Holds a trench on its own.
+Fixed gun, Demens
+A gun nest of the Demens.
+Fixed gun, rubber
+Rubber bullets: hurts, does not kill.
+Shell launcher, WW1
+Shells from afar.
+Shell launcher, barrage
+Shell after shell after shell.
+Planes, WW1
+Biplanes and bombers overhead.
+Tank
+Rolls in with its gun turning.
+Fighters, WW2
+Fighters that strafe the ground.
+Helicopters, Vietnam
+Helicopters, and napalm.
+Shell launcher, WW2
+Mortar, Vietnam
+Drops shells on you from above.
+Bosses
+Titan
+As tall as a tower. The ground around it turns to tar.
+Whale
+Swims through tar and sky.
+Octopus catcher
+A catcher with grabbing arms.
+Lion catcher
+A lion of tar: fast, and it leaps.
+Ghost catcher
+Rises where you stand, and grabs.
+Higgs
+The man in the golden mask.
+Cliff, WW1
+Leads his soldiers through the trenches.
+Cliff, WW2
+Leads his soldiers through the ruined city.
+Cliff, Vietnam
+Leads his soldiers through the jungle.
+Songs
+My things
+In this job
+Save and share
+Deadly
+Boss
+New
+Mine
+Now
+Today
+Catalogue
+What will you make?
+Type to search
+Nothing here right now
+Nothing is called that
+Take
+IN IT
+YOU CAN SET
+{1}, {#2} of {#3}
+{1} x{#2}
+{#1} {2}
+{#1} of {#2}
+
+# ==== In the game: the settings of a thing, and of the whole job (the panel on the right)
+How many
+Spread
+What it does
+Facing
+Which of {1}
+Which one
+Height
+Tilt
+In a row
+Size
+At the end of it
+The words
+Which song
+Name
+How far apart they stand.
+They stand
+In a circle, side by side, in rows, or all over the place. Side by side and in rows they can be turned.
+In a circle
+Side by side
+In rows
+Scattered
+In a line
+As placed
+Health
+How much it takes to bring it down.
+Damage
+How hard it hits.
+Speed
+How fast it walks.
+Senses
+From how far it notices you.
+It begins
+Calm does not expect you. Alert is already looking.
+Normal
+Calm
+Alert
+Never kills
+A catch lets you go again.
+Steals cargo
+Off: it fights instead of stealing.
+Turns on you within
+Any distance
+Closer than this, it leaves its route or its post.
+Stands still
+The titan does not walk.
+Flies
+The whale leaves the tar.
+Calls for help
+More catchers come.
+Structures in its tar
+Whether your buildings sink during the fight.
+Sink
+Stay up
+Brings its own rain
+Off: the sky stays as it is.
+Comes after
+At once
+So long after it is called: when someone is near, gets to its place, or has beaten those before it.
+Waves
+One
+The next wave comes when this one has had its time.
+Between waves
+Seconds from one wave to the next.
+Comes back after
+Never
+Beaten, it returns after this long.
+Comes back
+{#1} times
+How often it returns.
+Shared with everyone
+All players near meet the same one.
+Yes
+No
+On
+Off
+As usual
+Wanders
+Holds its post
+Comes for you
+Before it has seen you.
+Which way the group faces.
+They stand around the point.
+Show it now
+They stand there while you build, asleep. Nobody else sees them.
+Only one of {1}
+Only one of these comes
+Another each time it is played. Off: they all come.
+Of the {#1} chosen, another each time it is played.
+Has to be beaten
+The job is done only once they are beaten.
+Comes once
+All are beaten
+One is beaten
+{#1} are beaten
+Of the {#1} that come before it.
+It comes
+With each of them
+Once all have happened
+It is linked with {#1} things. Each of them brings it, or it waits until every one has happened.
+Round again
+Back the same way
+Stays there
+What it does when it has walked the whole route.
+Which way it is parked.
+Which way it stands. The line on the ground shows its front.
+On the ground
+Up in the air, or sunk into the ground.
+Its front up or down: a road becomes a ramp, a wall a roof.
+Copies of it end to end, each on its own ground: a fence, a wall, a trench.
+From the smallest to the largest.
+{1}. It is only to look at: you walk through it.
+{1} m high
+How near everyone has to stand to begin.
+How near the cargo has to come.
+How near counts as reached.
+From its middle to its edge.
+How far it reaches.
+Whoever holds it alone scores a point a second.
+It begins for each player who reaches this checkpoint.
+It begins for each player who walks in.
+Set them out
+Around their middle, each on its own ground.
+How far apart
+From one to the next.
+{#1} things
+The rules
+How this job is played
+Point {#1} of its route
+Played as
+A convoy
+A race
+A hostile race
+A convoy works together. In a race everyone is for himself; hostile lets them shove each other.
+Points to win
+Zones, checkpoints, enemies and bosses give points. 0: no points.
+Teams
+None
+Two
+Three
+Four
+Sides are dealt out when it starts, and a side's points count together.
+Knocked out for
+Who is beaten stands at the start again after this long. 0: the game's own way back, about two minutes.
+The Seam
+Time limit
+{#1} min
+{#1} s
+{#1} m
+{#1} km
+When it is over, the most points win.
+When it is over, the job is failed.
+Players
+How many can play it together.
+Off: on foot only.
+Dying is allowed
+Off: who dies is out.
+Fast travel
+Off: no jumping there with Fragile.
+Stay alive for
+The job is done only after this long.
+Song at the start
+{1}. Everyone hears it as the job begins.
+One of the game's own songs, for everyone as the job begins.
+Unhurt while you try it
+Only when you try it from here. For the others, and for you once it is published, everything hurts.
+Show it as it will be
+Enemies stand there asleep while you build, cargo and vehicles too. Bosses, BTs and guns come only when it is played.
+Shown now
+{#1} group
+{#1} groups
+Off takes away what you had shown.
+Armed enemies
+{#1} of about {#2}
+More than the game can hold at once. Those too many wait until others are beaten.
+How many people and MULEs the game can hold at once, with some room for its own camps.
+In it now
+Song {#1}
+Song
+A song
+{1}. It begins for each player who walks in.
+{1}. It begins for each player who reaches this checkpoint.
+
+# ==== In the game: the job's card at the top left
+New job
+Hostile race
+Convoy
+First to {#1}
+{#1} teams
+Beat them
+Beat {#1} groups
+Survive {#1} min
+Up to {#1}
+With {1}
+With {#1} others
+Ready to play
+Place something, or begin with a whole job
+Nothing to do in it yet
+nothing to do yet
+Give it a goal: a checkpoint, a capture zone, cargo with a delivery point, or enemies to beat
+
+# ==== In the game: what the keys do while building (the line at the bottom, and the card on H)
+Pick up
+No ground here
+Place {1}
+Let go to leave it here
+take it
+delete it
+once more: it is deleted
+shelf
+search
+close
+settings
+turn
+copy
+comes once the chosen are beaten
+comes when someone gets there
+no longer comes from there
+delete
+message
+name the job
+try only these
+try only this
+take apart
+join
+undo
+all keys
+done
+change the rules
+another one
+catalogue
+at hand
+rules
+from above
+play
+publish, save
+back to Sam
+keep it
+another
+empty
+leave it as it was
+ideas
+closes this
+Fly
+fly; with Shift faster, with Ctrl slower
+up, down
+the whole job from above, and back
+to the next thing, the one before
+larger or smaller words on the screen
+Build
+place; pick up, held: drag
+the catalogue, type to search
+take from the bar
+the rules, or another look of the piece
+redo
+What you have chosen
+its settings
+copy; on an enemy: when it comes
+its name or its message
+choose one more
+choose all around, again: further
+join, take apart
+keep as a thing of your own
+play it
+play from here, or only the chosen enemies
+publish, save, open, build together
+one step back, at last to Sam
+# keys as they are written on a keyboard
+Enter
+Tab
+Esc
+Arrows
+Backspace
+Right click
+Left click
+Ctrl click
+Ctrl Enter
+Ctrl Y
+Delete
+Up Down
+D-pad
+D-pad up
+Back
+
+# ==== In the game: messages while building
+Point at the ground to play from there.
+Point at a thing to choose it as well.
+Point at the ground to place it.
+Point at something to delete it.
+Choose something to copy first.
+Point at the ground to place the copy.
+Point at the ground: everything around it is chosen.
+Choose two things or more first: hold Ctrl and click.
+Choose what to keep first.
+Choose an enemy first.
+Not ready to play: {1}
+get off the vehicle first
+It could not be written to disk; you have it until you close the game
+It could not be deleted
+Deleted. It is still in the folder jobs/deleted
+Only on a server that takes jobs: the main server does
+This server takes no jobs
+Only where players can find each other: on the main server
+Publishing...
+The job could not be read back
+Asking the server...
+You build alone again
+Saved: {1}
+Copied. Paste it to a friend
+Look at the ground where it should start
+A new job: it starts here
+Opened: {1}
+It could not be opened
+It could not be opened: {1}
+It cannot be opened: {1}
+no answer
+Your job: P publishes its next version
+Your own copy now: change what you like
+Going along with {1}
+It is no longer built
+Open: others here can build along now, from Save and share
+You build along with {1}
+{1} builds along
+This server cannot do that yet
+The job is no longer built together. You keep it as it is
+The server does not answer
+The server said no
+Some of it could not be placed here
+{1} placed: turn it, move it, or place another
+{1} placed: change anything, or press play
+Going there to play it
+Going to the start of the job
+Back to Sam
+Sam is being hurt: back to him
+as large as it gets
+as small as it gets
+the usual size
+larger
+the largest
+placed {1}
+undone
+done again
+nothing to undo
+nothing to do again
+nothing chosen
+{#1} chosen
+grouped {#1} things
+deleted {1}
+kept as your own: {1}
+nothing is placed yet
+this job is full
+at most 1000 things
+at most 40 pieces of cargo
+at most 8 vehicles
+at most 6 pieces of weather
+at most 200 checkpoints
+the start is there once
+a job needs its start: move it instead
+choose an area, a checkpoint or enemies, then point at an enemy
+these already come after it: that would go round in a circle
+these come once the others are beaten
+it comes when someone gets here
+it comes when someone is near it again
+Name of the job
+Name of your own thing
+Message for whoever enters here
+
+# ==== In the game: the shelf that saves and shares, and what a thing in the job does
+Publish
+Publish again
+The next version of it. Everyone who opens it gets this one
+Puts it on this server for everyone to play
+{1}. You name it first
+Not yet
+Try it with others
+Everyone here is asked to try it with you. It is not published
+Try it
+Build alone again
+Nobody builds along yet: they find it under Save and share
+{1} builds this job with you. You keep it as it is now
+{1} build this job with you. You keep it as it is now
+With others
+Stop
+Build it together
+Others here can open this job and build it with you, all at the same time
+Open it
+Build with {1}
+"{1}", built by one player now
+"{1}", built by {#2} players now
+Save
+Keeps "{1}" on this PC
+Keeps it on this PC. You name it first
+Copy as text
+A text on the clipboard that others can paste into their Strandbox
+Copy
+Starts with nothing, where you look. This one stays saved if it has a name
+Open copied text
+A job somebody sent you as text: copy it, then open it here
+Open
+A job you saved on this PC
+Go to it
+{1} and {2}
+
+# ==== In the game: finding something to play (F11)
+Find something to play
+Right now
+Who is here
+Matches
+Deliveries and races
+Fights
+Everything
+Porters of the week
+{#1} point
+{#1} points
+{#1} job done
+{#1} jobs done
+{#1} match won
+{#1} matches won
+{#1} best run held
+{#1} best runs held
+Others played their jobs
+You
+A player
+Find a job
+This week, {1} left. A job done: 10 points, a match won: 15, a best run that beats somebody: 25, others playing a job you made: 2 each.
+{#1} days
+{#1} hour
+{#1} hours
+Leave {1}
+Give it up. You can start it again later.
+Leave
+Go back
+Back to where you were before you went to the start.
+Play again
+{1}: everyone who is still here is asked too.
+Again
+Change it
+Open {1} in the Strandbox. Someone else's becomes a copy of your own.
+"{1}" is being made right now. Fly over it and build along.
+{#1} player builds it
+{#1} players build it
+Build along
+I liked it
+Tell {1}, and put {2} further up for everyone.
+its maker
+Like
+Near you
+Is in {1} right now.
+Join under Right now.
+Build along under Right now.
+Wants to play {1}.
+Is building "{1}".
+Is out in the world.
+You are set down beside them; Go back, under Right now, brings you here again.
+As a porter
+{#1} likes
+{#1} like
+{#1} km travelled
+{#1} pieces of cargo
+Go to them
+Not right now
+Going to other players is off on this server.
+On this server you can only go to friends. Add each other under Friends in the launcher.
+{1} is on another part of the map. Travel there first.
+Not now: get off your vehicle, put your cargo down, and wait until a scene is over.
+{1} is busy right now: in a scene, in a private room or on the way. Try again in a moment.
+On the way to {1}...
+Not while you are in {1}.
+Not so soon after the last time. Try again in a moment.
+They cannot be visited right now.
+That did not work: {1}.
+Under way
+Event
+{#1} players
+{#1} player
+Match
+By {1}
+a player
+{#1} player is in it, for {1}
+{#1} players are in it, for {1}
+{#1} minute
+{#1} minutes
+Everyone on the server is invited
+{1} wants to play this now
+{#1} players want to play this now
+The job of the day. Nobody has done it yet
+The job of the day. Best so far: {1}
+Hostile match
+Against each other
+Together
+{#1} to {#2} players
+Players may shove you
+Played {#1} time
+Played {#1} times
+Best: {1}
+{#1} h left today
+Its last hour
+{#1} player today
+{#1} players today
+Still being built
+On another part of the map
+Join
+Play
+Nothing here is called that.
+Nobody has points yet this week. Finish a job, win a match or set a best run.
+This server keeps no ranking.
+Nobody else is here right now. Whoever comes to this server later finds what you build and can beat your runs.
+Nobody is looking for players right now. Pick something and others are asked to join you.
+There is nothing on this server yet.
+There is nothing on this server yet. Close this and press {1} to build the first one.
+You are still in {1}. Leave it first, under Right now.
+Thank you: {1} sees it.
+The job of that link is not on this server any more.
+The start is right here: {#1} m away. Walk to the marker.
+That job is on another part of the map. Travel there first.
+Get off your vehicle first.
+Not while you are down.
+Not right now.
+Opening it...
+# the line at the top of the screen
+Walk to the start: {1}
+{1} is on another part of the map
+Go to the start of {1}
+{#1} m away
+{#1} km away
+{#1} more on the way
+{#1} on the way
+{1} is under way
+Join: {#1} player is in it
+Join: {#1} players are in it
+Start {1}
+{#1} players here
+Only you are here
+Waiting for players
+{#1} of {#2} here
+{1} starts now
+{1} is building {2} and wants to try it
+{1} wants to play {2}
+Join: you are taken to the start
+What next?
+Again, like it, or something else
+Again, or something else
+Today: {1}
+{1} is here too
+{#1} others are here
+{#1} job on this server
+{#1} jobs on this server
+Build your own job
+Fly over the world and place anything
+Back to building
+
+# ==== In the game: the card on the title screen
+You play on your own
+Continue
+New Game
+Your newest co-op save.
+You are on a group server
+Your own story and your own save. You meet the others in the world.
+You host this story
+Your newest save. Friends can join you at any time.
+Your newest save. Your friends load in with you.
+Starts the story again. Your friends start it with you.
+{1} starts a new game
+The host starts a new game
+Choose it now to start together.
+You joined {1}
+You joined a friend
+Wait here
+When {1} chooses Continue, your game loads too. Continue does nothing until then.
+Go in now. {1} is not on this screen any more.
+Go in now. You meet the others in the world.
+In the game: {1}
+{1} to find something to play
+{1} to build your own jobs
+hold {1} for your group
+{1} for your group
+{1} for what works
+
+# ==== In the game: a match or a run (the cards at the top while playing)
+Knocked out
+You play on from the start
+Contested
+You hold it: 1 point a second
+gave up
+of {#1}
+your best
+the best
+The best run so far, {1} faster than {2}
+{1} behind {2}
+{1} ahead of {2}
+Level with {1}
+Done
+Failed
+to beat: {#1}
+best {#1}
+{#1} penalty
+Zone {1}
+Zone: {1}
+Zone {1}: contested
+Zone {1}: yours
+Zone {1}: taken
+Zone {1}: free
+Zone: contested
+Zone: yours
+Zone: taken
+Zone: free
+Checkpoint {#1}
+Finish
+Your best
+Best run
+Blue
+Orange
+Green
+Purple
+Your side wins, {#1} points to {#2}.
+For a convoy
+{#1} checkpoint
+{#1} checkpoints
+{#1} zone
+{#1} zones
+to beat: {1}
+together
+left
+over
+The time is over
+# what to do now, beside the clock; the distance stands under it
+Go to the start
+Go to the start: {#1} m
+Reach {1}
+Pick up the cargo
+Pick up the cargo ({#1} of {#2} with you)
+Deliver {#1} case to {2}
+Deliver {#1} cases to {2}
+Beat the enemies
+Beat the boss.
+Trap: beat the boss.
+To the private room...
+Stay alive
+Hold {1}
+Follow the line
+Bring the cargo to the finish
+Starting together...
+The end

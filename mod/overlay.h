@@ -67,7 +67,10 @@ struct Scene {
     std::string waiting;                                    // instead of everything else: on the way somewhere
 };
 struct Camera { Vec3 at{};std::array<float,9> rotation{1,0,0,0,1,0,0,0,1};float fov=70; };   // rows right, forward, up; the field of view across, degrees
-void publish(std::shared_ptr<const Scene>);     // nullptr: nothing is drawn
+void publish(std::shared_ptr<const Scene>);     // nullptr: nothing is drawn. Said in the player's language (common/tongue.h)
+void speak(Scene&);                             // every line of it in that language; names, songs and what players wrote stay
+unsigned scriptsOf(const Scene&);               // the scripts its words need beyond Latin (tongue.h)
+unsigned scripts();                             // and all that were needed so far: the fonts for them are read once
 void camera(const Camera&);                     // every frame
 double clock();                                 // the seconds the drawing goes by (Racer)
 bool drawing();                                 // the overlay has drawn a frame lately: the game's own caption is not needed

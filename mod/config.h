@@ -203,6 +203,7 @@ struct Config {
     std::string joinerCargo="ask";               // joiner_cargo: the player's standing answer when the server asks what to do with the host's cargo in their game: ask, host, order or merge
     bool jobTour=true;            // job_tour: before a server's job is played for the first time the camera flies along it (tour.h)
     bool jobLinks=false;          // job_links: on the main server; a published job's web link is put on the clipboard
+    std::string language;         // language: of what the overlay says (common/tongue.h), "" the one of Windows, "en" English
     std::string jobOpen;          // job_open: the job a link named; the finder opens on it
     bool jobFinder=false;unsigned playKey=0x7a;   // job_finder, play_key (F11): something to play, from the server's jobs (finder.h)
     bool overlay=true;           // overlay: what is drawn over the game's picture (overlay.h): the title screen's card, the match scoreboard, the editor's screens; false: the game's own captions only

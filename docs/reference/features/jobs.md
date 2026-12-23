@@ -196,7 +196,7 @@ actions, run in order). Conditions:
 | `enter`, `leave` | an area: a circle (radius 2..500 m) or a polygon (3..32 corners, on the ground, optional height band `y`) |
 | `checkpoint` | a checkpoint reached |
 | `stage` | a stage starts or ends |
-| `after` | seconds since the start or since the stage began |
+| `after` | seconds since the start or since the stage began; with `once: false` again every `every` seconds |
 | `down`, `caught` | a runner is down or caught by BTs |
 | `cases_below` | carried cases fall below N (phase 1); `damage_above` N % (phase 2) |
 

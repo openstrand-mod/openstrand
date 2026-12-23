@@ -1,0 +1,36 @@
+// The overlay's scene in the player's language (common/tongue.h): every line the mod itself says. What players wrote and called things (a job's
+// name, a message, a player's name, a song) is not in the tables and stays.
+#include "overlay.h"
+#include "../common/tongue.h"
+namespace mod::overlay {
+namespace {
+template<class S,class F> void each(S& s,F f){      // f(text), and for what is parted by bars f(text,'|')
+    auto card=[&](auto& c){f(c.name,0);f(c.text,0);f(c.tag,0);f(c.facts,'|');f(c.about,0);f(c.verb,0);};
+    auto keys=[&](auto& v){for(auto& k:v){f(k.first,0);f(k.second,0);}};
+    f(s.hint.text,0);f(s.hint.sub,0);
+    f(s.greeting.title,0);f(s.greeting.tip,0);for(auto& r:s.greeting.rows){f(r.name,0);f(r.text,0);}
+    f(s.score.zone,0);f(s.score.big,0);f(s.score.small,0);for(auto& x:s.score.sides)f(x.name,0);
+    f(s.run.under,0);f(s.run.step,0);f(s.run.sub,0);f(s.run.of,0);f(s.run.gap,0);f(s.run.big,0);f(s.run.small,0);for(auto& r:s.run.field)f(r.text,0);
+    for(auto& r:s.racers){f(r.name,0);f(r.sub,0);}
+    for(auto& l:s.labels){f(l.text,0);f(l.sub,0);}
+    f(s.title,0);for(auto& c:s.chips)f(c.text,0);f(s.status,0);f(s.action,0);f(s.say,0);
+    for(auto& c:s.bar)card(c);
+    f(s.panel.title,0);f(s.panel.sub,0);f(s.panel.help,0);for(auto& r:s.panel.rows){f(r.label,0);f(r.value,0);}
+    f(s.catalogue.title,0);for(auto& x:s.catalogue.shelves)f(x.name,0);for(auto& c:s.catalogue.cards)card(c);f(s.catalogue.nothing,0);f(s.catalogue.say,0);
+    f(s.asks,0);keys(s.keys);for(auto& g:s.sheets){f(g.title,0);keys(g.rows);}
+    f(s.waiting,0);
+    for(auto& n:s.news)f(n.text,0);
+}
+}
+void speak(Scene& s){
+    each(s,[](std::string& t,char cut){
+        if(!cut){t=common::tongue::say(t);return;}
+        std::string out;for(size_t at=0;at<=t.size();){size_t e=t.find(cut,at);if(e==std::string::npos)e=t.size();out+=(at?std::string(1,cut):std::string())+common::tongue::say(t.substr(at,e-at));at=e+1;}
+        t=out;});}
+unsigned scriptsOf(const Scene& s){
+    unsigned v=0;each(s,[&](const std::string& t,char){v|=common::tongue::scripts(t);});
+    v|=common::tongue::scripts(s.typed)|common::tongue::scripts(s.catalogue.search)|common::tongue::scripts(s.song.title)|common::tongue::scripts(s.song.artist)|common::tongue::scripts(s.score.job);
+    for(auto& r:s.run.field)v|=common::tongue::scripts(r.name);
+    for(auto& h:s.greeting.here)v|=common::tongue::scripts(h);
+    return v;}
+}

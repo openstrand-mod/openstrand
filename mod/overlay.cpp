@@ -1,4 +1,5 @@
 #include "overlay.h"
+#include "../common/tongue.h"
 #include <atomic>
 #include <chrono>
 #include <cmath>
@@ -15,10 +16,13 @@
 namespace mod::overlay {
 namespace {
 std::mutex lock;std::shared_ptr<const Scene> scene;Camera view;std::string why;   // lock: held for a copy only
-std::atomic<uint64_t> drawnAt{0};std::atomic<bool> on{false};std::atomic<uint64_t> sized{0};
+std::atomic<unsigned> needed{0};std::atomic<uint64_t> drawnAt{0};std::atomic<bool> on{false};std::atomic<uint64_t> sized{0};
 uint64_t ms(){return uint64_t(std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::steady_clock::now().time_since_epoch()).count());}
 }
-void publish(std::shared_ptr<const Scene> s){std::lock_guard<std::mutex> g(lock);on=bool(s);scene=std::move(s);}
+void publish(std::shared_ptr<const Scene> s){
+    if(s){if(common::tongue::foreign()){auto t=std::make_shared<Scene>(*s);speak(*t);s=std::move(t);}needed.fetch_or(scriptsOf(*s)|common::tongue::scriptsOf(common::tongue::code()));}
+    std::lock_guard<std::mutex> g(lock);on=bool(s);scene=std::move(s);}
+unsigned scripts(){return needed.load();}
 void camera(const Camera& c){std::lock_guard<std::mutex> g(lock);view=c;}
 double clock(){return double(ms()%86400000)/1000;}
 bool drawing(){const auto at=drawnAt.load();return at&&ms()<at+1500;}
@@ -45,7 +49,7 @@ struct Buffer { ID3D12CommandAllocator* allocator=nullptr;ID3D12Resource* target
 struct Gpu {   // the present thread's own
     IDXGISwapChain3* chain=nullptr;ID3D12CommandQueue* queue=nullptr;ID3D12Device* device=nullptr;
     ID3D12DescriptorHeap *rtvs=nullptr,*srvs=nullptr;ID3D12GraphicsCommandList* list=nullptr;ID3D12Fence* fence=nullptr;UINT64 value=0;
-    std::vector<Buffer> buffers;DXGI_FORMAT format=DXGI_FORMAT_UNKNOWN;UINT w=0,h=0;std::vector<int> freeSrv;UINT srvStep=0;bool ready=false,failed=false;ui::Fonts fonts;
+    std::vector<Buffer> buffers;DXGI_FORMAT format=DXGI_FORMAT_UNKNOWN;UINT w=0,h=0;std::vector<int> freeSrv;UINT srvStep=0;bool ready=false,failed=false;ui::Fonts fonts;std::string folder;unsigned wide=0;
 } gpu;
 template<class T> void drop(T*& p){if(p){p->Release();p=nullptr;}}
 void fail(const char* what){gpu.failed=true;std::lock_guard<std::mutex> g(lock);why=what;}
@@ -71,7 +75,7 @@ bool start(IDXGISwapChain* chain,ID3D12CommandQueue* queue){
     if(FAILED(gpu.device->CreateCommandList(0,D3D12_COMMAND_LIST_TYPE_DIRECT,gpu.buffers[0].allocator,nullptr,IID_PPV_ARGS(&gpu.list)))||FAILED(gpu.list->Close())
        ||FAILED(gpu.device->CreateFence(0,D3D12_FENCE_FLAG_NONE,IID_PPV_ARGS(&gpu.fence)))){fail("no command list");return false;}
     ImGui::CreateContext();auto& io=ImGui::GetIO();io.IniFilename=nullptr;io.LogFilename=nullptr;io.ConfigFlags|=ImGuiConfigFlags_NoMouse;
-    char windows[MAX_PATH]="C:\\Windows";GetWindowsDirectoryA(windows,sizeof windows);gpu.fonts=ui::fonts(std::string(windows)+"\\Fonts\\");
+    char windows[MAX_PATH]="C:\\Windows";GetWindowsDirectoryA(windows,sizeof windows);gpu.folder=std::string(windows)+"\\Fonts\\";gpu.fonts=ui::fonts(gpu.folder);
     ImGui_ImplDX12_InitInfo n;n.Device=gpu.device;n.CommandQueue=queue;n.NumFramesInFlight=int(d.BufferCount);n.RTVFormat=gpu.format;n.SrvDescriptorHeap=gpu.srvs;
     n.SrvDescriptorAllocFn=[](ImGui_ImplDX12_InitInfo*,D3D12_CPU_DESCRIPTOR_HANDLE* c,D3D12_GPU_DESCRIPTOR_HANDLE* g){
         const int i=gpu.freeSrv.empty()?0:gpu.freeSrv.back();if(!gpu.freeSrv.empty())gpu.freeSrv.pop_back();
@@ -89,6 +93,7 @@ void present(IDXGISwapChain* chain,ID3D12CommandQueue* queue){
     if(!gpu.w&&!targets()){dropTargets();fail("no back buffers");return;}
     auto& b=gpu.buffers[gpu.chain->GetCurrentBackBufferIndex()%gpu.buffers.size()];
     if(b.fence&&gpu.fence->GetCompletedValue()<b.fence)return;   // never wait for the GPU
+    if(const unsigned want=overlay::scripts();want&~gpu.wide)ui::widen(gpu.fonts,gpu.folder,want,gpu.wide,common::tongue::code());
     ImGui_ImplDX12_NewFrame();auto& io=ImGui::GetIO();io.DisplaySize={float(gpu.w),float(gpu.h)};io.DeltaTime=1/60.f;ImGui::NewFrame();
     ui::draw(*s,c,float(gpu.w),float(gpu.h),gpu.fonts,clock());ImGui::Render();sized=uint64_t(gpu.w)<<32|gpu.h;
     if(FAILED(b.allocator->Reset())||FAILED(gpu.list->Reset(b.allocator,nullptr))){fail("the command list did not reset");return;}
