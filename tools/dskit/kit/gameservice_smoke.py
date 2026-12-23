@@ -65,7 +65,7 @@ def audit(slot):
 
 
 try:
-    live.setup(configure, before_launch=stand_in)
+    live.entered = time.time(); live.setup(configure, before_launch=stand_in)
     for s in (0, 1):
         live.require(f'signed_in_s{s}', until(lambda: '(signed in)' in log(s), 90, 2))
         off = re.search(r"ONLINE the game's own service: left to the game; off here: (.*)", log(s)); report[f'off_s{s}'] = off and off.group(1)
@@ -94,6 +94,9 @@ try:
     made = [(b, a) for n, b, a in trace if n == 'createObject']
     ids = [m.group(1) for _, a in made for m in [re.search(r'"id":"(\w+)"', a)] if m]
     report['service_calls'] = {n: sum(c[0] == n for c in trace) for n in sorted({c[0] for c in trace})}
+    minutes = (time.time() - live.entered) / 60
+    busiest = max(((n, k) for n, k in report['service_calls'].items() if '/' not in n), key=lambda x: x[1], default=('', 0)); report['busiest_call'] = [*busiest, round(minutes, 1)]
+    check('no_call_over_and_over', busiest[1] <= 2 * (4 + 4 * minutes))   # two games; the game's own pace is a few calls an area, then minutes apart
     report['uploads_since'] = [a[:160] for n, b, a in trace[began:] if n == 'createObject']
     check('uploaded_once', ids.count(oid) == 1 and len(ids) == len(set(ids)))
     places = [m.groups() for _, a in made for m in [re.search(r'"c":"([^"]+)","t":"(\w)".*?"l":\[(-?\d+),(-?\d+),(-?\d+)\]', a)] if m]

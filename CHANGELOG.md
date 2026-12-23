@@ -3,6 +3,20 @@
 User-visible changes in each OpenStrand release, newest first. For players and server hosts. Feature-by-feature
 verification status is in [STATUS.md](STATUS.md).
 
+## Unreleased
+
+In no download yet. Checked with game-free tests; seen live only where an entry says so.
+
+### New
+
+- **Stay on the game's own online service while you play with friends.** A switch under **Host a game** and **Join a friend** (Steam): your game signs in to its own online service with your account, what you build goes there
+  once, and your friends get a copy in their game. The Strandbox, shared cargo and materials and leaderboard entries are off for you while it is on. Seen with two game copies and a stand-in for that service, not yet on the service itself.
+
+### Fixed
+
+- **A server with leaderboards on (`rankings=on`) was asked for the season several times a second by every game.** Its dates were in the wrong unit, so the season always looked over. Off is the default. Needs a server of this version.
+- **A broken order route in a save no longer crashes the results screen** at every try. Found and solved by Stranded Together (v1.0.19); OpenStrand mends such a save too.
+
 ## v0.6.0 (2026-12-23, alpha)
 
 Everyone in a group needs this version, and a server has to be updated with it. Checked with game-free tests; seen live only where an entry says so.

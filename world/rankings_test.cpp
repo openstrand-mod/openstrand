@@ -32,7 +32,7 @@ int main(){
     {Server s;
         // The seasons: four, the current (the second) always open; the season before ends where it starts.
         auto sch=s.call("ann","getRankingSchedules","{\"rn\":4,\"ct\":1800000000}");auto& rs=sch.get("rs").items();
-        CHECK(rs.size()==4&&rs[1].get("bi").integer()==RankingSeason&&rs[1].get("s").integer()<=s.now&&rs[1].get("e").integer()>s.now);
+        CHECK(rs.size()==4&&rs[1].get("bi").integer()==RankingSeason&&rs[1].get("s").integer()<=s.now*1000&&rs[1].get("e").integer()>s.now*1000);   // as the game compares them
         CHECK(rs.size()==4&&rs[0].get("e").integer()<=rs[1].get("s").integer()&&rs[2].get("bi").integer()==RankingSeason+1&&sch.get("ut").integer()==s.now);
         // Ann alone: the best, top 1 %; her record comes back with the server's rank, her score and counts kept.
         auto a=s.put("ann",1001,500);auto& r=a.get("rs").items();

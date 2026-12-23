@@ -59,10 +59,17 @@ public:
         const int percent=int((place-1)*100/of)+1;   // the best is always 1, the last of ten 91
         int tier=0;while(tier<9&&percent>RankTiers[tier])++tier;
         return {tier,percent};}
-    // getRankingSchedules: four seasons, the current always open.
+    // getRankingSchedules: four seasons, the current always open. Their dates are milliseconds: the game holds them against its clock times 1000 (0x345e3a0). In
+    // seconds the season was long over for it, and it asked for the schedule and the player's records again, several times a second (seen live 2026-12-23).
     static Value schedules(int64_t now){
         Value rs=Value::array();
-        auto one=[&](int64_t bi,int64_t s,int64_t e){Value v=Value::object();v.set("bi",bi);v.set("s",s);v.set("e",e);rs.push(v);};
+        auto one=[&](int64_t bi,int64_t s,int64_t e){Value v=Value::object();v.set("bi",bi);
+#ifndef MUTANT_RANKING_SECONDS
+            v.set("s",s*1000);v.set("e",e*1000);
+#else
+            v.set("s",s);v.set("e",e);
+#endif
+            rs.push(v);};
 #ifndef MUTANT_RANKING_SEASON
         one(RankingSeason-1,RankingSeasonStart-RankingSeasonLength,RankingSeasonStart);
         one(RankingSeason,RankingSeasonStart,RankingSeasonEnd);

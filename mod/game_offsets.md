@@ -10166,9 +10166,11 @@ RVAs of build 13300582, read in the disassembly and the reflection data (`otgc.p
   `r` and `dr` are the server's rank. `RS+0xe4` starts at 12 (no rank); 12 is taken as "unranked".
 - **The upload queue** (`0x349d860`): a record is queued for putRankingRecords only when no queued record of the same
   order has a higher difficulty or a score at least as high: a higher score is better, for every category.
+- **The dates** `s` and `e` are milliseconds, `ct` seconds: `0x345e3a0` compares the second schedule's with the clock times 1000 (-1 not begun, 0 open, 1 over). The ranking system's
+  update (`0x344ed30`, state `RS+0x230`) asks for the schedules (state 1), then the player's records (3), and rests in 6 while the season is open. With dates in seconds it is over at once: 6 -> 7 -> 1,
+  round and round, about four times a second in each game (live 2026-12-23, our server with `rankings=on`).
 - **Not established:** what `r` and `dr` mean on screen (`DSRankingRankRewards` has rewards for the top 1, 10, 30, 50,
-  60, 70, 80, 90, 95 and 100 percent, which suggests a tier and a percentage); the unit of `s`/`e` and `ct` (seconds is
-  what the live request showed for `ct`, 2026-11-11); the meaning of category `c` (the ranking kinds are missions,
+  60, 70, 80, 90, 95 and 100 percent, which suggests a tier and a percentage); the meaning of category `c` (the ranking kinds are missions,
   bosses, races and firings: `DSRankingResources`); when the game sends updateRankingRecords and
   deletePlayerRankingRecords; the JSON key of getPlayerRankingRecords' season.
 
