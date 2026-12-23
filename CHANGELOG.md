@@ -12,7 +12,7 @@ verification status is in [STATUS.md](STATUS.md).
   them: [corrections](docs/contributing/translating.md) are welcome and need no tools. Seen live in German, Chinese and Russian.
 - **Names and jobs in your own letters.** Your name, the names and texts of jobs, collections and searches take letters of any language; until now only plain English ones. **Ctrl** and **V** pastes in every text field in the game,
   for letters its keyboard does not write. The search while building and in F11 finds a thing by its name in your language and in English. Everyone in the group needs this version for it.
-- **Quick chat in everyone's language, and with strangers too.** Hold **X** and say "Wait for me": each player reads it in the language of their own game. It works on servers without a text chat now, the main server among them (rule
+- **Quick chat in everyone's language, and with strangers too.** Hold **X** and say "Wait for me": each player reads it in the language of their own game. **Hello** and **Follow me** are new among the eight. It works on servers without a text chat now, the main server among them (rule
   `chat=quick`). Seen live.
 - **Who is here, and go to them (F11).** Everyone else on the server, how far away and what they do; one press sets you down beside them, and **Go back** brings you back. Needs a server of this version with the rule `travel`; the
   main server will have it. Seen live with two copies of the game.

@@ -28,8 +28,8 @@ space), `enter` and `esc`, each with the run stamp.
 Configuration: `quick_chat` (off by default).
 
 A quick-chat wheel of eight fixed lines for players without a keyboard in the moment (`quickchat.h`; requires `chat`):
-**Ready**, **Wait for me**, **Over here**, **Come look at this**, **Thanks**, **Need cargo help**, **BTs here**, and
-**Going to the next knot**.
+**Ready**, **Wait for me**, **Over here**, **Hello**, **Thanks**, **Need cargo help**, **BTs here**, and
+**Follow me**.
 
 - **Hold X** (Y is already taken by text chat; X is free in the game's recorded default bindings and in the mod, checked
   against `keyFree` and refused in `testKeyRefused`) opens the wheel/list on the game's common telop.

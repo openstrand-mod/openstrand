@@ -3725,11 +3725,11 @@ Quick chat (release X to send, Esc cancels)
 Ready
 Wait for me
 Over here
-Come look at this
+Hello
 Thanks
 Need cargo help
 BTs here
-Going to the next knot
+Follow me
 Watching {1}. Press Esc to return.
 Spectating (Esc to return)
 Watching {1}

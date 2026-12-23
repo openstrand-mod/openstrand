@@ -22,9 +22,9 @@ int main(){
     // 1. Exact fixed lines and tag formatting.
     CHECK(Count==8&&Key==0x58);
     CHECK(line(0)==nullptr&&line(9)==nullptr&&wideLine(0).empty()&&wideLine(9).empty());
-    CHECK(std::strcmp(line(1),"Ready")==0&&std::strcmp(line(2),"Wait for me")==0&&std::strcmp(line(3),"Over here")==0&&std::strcmp(line(4),"Come look at this")==0);
-    CHECK(std::strcmp(line(5),"Thanks")==0&&std::strcmp(line(6),"Need cargo help")==0&&std::strcmp(line(7),"BTs here")==0&&std::strcmp(line(8),"Going to the next knot")==0);
-    CHECK(tagText(u"Ann",1)==u"Ann: Ready"&&tagText(u"Ann",8)==u"Ann: Going to the next knot"&&tagText(u"Ann",0)==u"Ann"&&tagText(u"Ann",9)==u"Ann");
+    CHECK(std::strcmp(line(1),"Ready")==0&&std::strcmp(line(2),"Wait for me")==0&&std::strcmp(line(3),"Over here")==0&&std::strcmp(line(4),"Hello")==0);
+    CHECK(std::strcmp(line(5),"Thanks")==0&&std::strcmp(line(6),"Need cargo help")==0&&std::strcmp(line(7),"BTs here")==0&&std::strcmp(line(8),"Follow me")==0);
+    CHECK(tagText(u"Ann",1)==u"Ann: Ready"&&tagText(u"Ann",8)==u"Ann: Follow me"&&tagText(u"Ann",0)==u"Ann"&&tagText(u"Ann",9)==u"Ann");
 
     // 2. Octants and deadzone: clockwise from top (1..8), deadzone and non-finite return 0.
     CHECK(octant(0,0,10)==0&&octant(5,5,10)==0&&octant(std::numeric_limits<double>::quiet_NaN(),100,10)==0&&octant(100,std::numeric_limits<double>::infinity(),10)==0);
@@ -34,7 +34,7 @@ int main(){
 
     // 3. Body formatting highlights the chosen line only.
     {   auto b0=body(0),b3=body(3);
-        CHECK(b0.find(u"> ")==std::u16string::npos&&b0.find(u"1  Ready")!=std::u16string::npos&&b0.find(u"8  Going to the next knot")!=std::u16string::npos);
+        CHECK(b0.find(u"> ")==std::u16string::npos&&b0.find(u"1  Ready")!=std::u16string::npos&&b0.find(u"8  Follow me")!=std::u16string::npos);
         CHECK(b3.find(u"> 3  Over here")!=std::u16string::npos&&b3.find(u"> 1")==std::u16string::npos);}
 
     // 4. Wheel: hold -> digit pick -> instant redraw (hide then show) -> release sends; neutral release sends nothing.
