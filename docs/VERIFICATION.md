@@ -333,7 +333,9 @@ How it works: [game_offsets.md](../mod/game_offsets.md), "Scenery at will"; the 
   pieces, looked at one by one. `whole-ambush`, `whole-capture`: played to their end in their scenery.
 - **Live 2026-12-23, two copies** (`dskit smoke jobmatch`, part `together`): a tent placed by one player and a container placed by the other stood in both games, went with its owner's undo and came back.
 - **Game-free:** `make -C mod scenery-test flyedit-test jobeditor-test jobs-test finder-test tour-test`, `make -C world jobs-test job-editor-test`. Every Location in the table was checked against the game's own list of files.
-- **Not seen yet:** how enemies find their way around pieces, the other 56 cards one by one, more than two players, the Epic version. The Xbox version has no building from the air; the scenery of a job made
+- **Live 2026-12-23, enemies** (`dskit probe strandfly --steps paths`): three MULEs with a route to Sam reached him over open ground in 26 s; with a wall of six containers across it they walked into the wall and
+  stood there for the 60 s watched. They do not go around placed pieces.
+- **Not seen yet:** the other 56 cards one by one, more than two players, the Epic version. The Xbox version has no building from the air; the scenery of a job made
   elsewhere does not stand there (the addresses are not known).
 
 <a id="strandbox"></a>

@@ -16482,7 +16482,7 @@ fences stood in an open field near Lake Knot, solid, were moved and went away ag
 - **Moving and removing.** `0x235a010(entity, transform, 0, 0)` moves all of it, also 60 times a second. Removing the entity takes the meshes and bodies out (`0x22e82a0`).
 - **Seen but not solid.** The game's own way for an invisible one (`0x22e8840`): each body's slot `+0x68` with layer `0x7f`, and its own layer again later. Taking a body out of the physics world instead
   would crash when the entity goes: the removal does not look whether it is there.
-- Not known: whether enemies find their way around a placed piece, and how many bodies fit. Lights and sounds of a prefab are not made. The Xbox app's build was not looked at.
+- Enemies do not know of a placed piece: they are stopped by it, but their paths go through it (live). Not known: how many bodies fit. Lights and sounds of a prefab are not made. The Xbox app's build was not looked at.
 
 ## What a player sees again and again
 

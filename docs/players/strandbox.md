@@ -63,7 +63,8 @@ The card at the top left says whether the job can be played and, if not, what is
 - **Scenes:** a MULE camp, a dead street, a container yard, a roadblock, a trench and a bombed square, each placed in one press with everyone who lives there. Turn it and move it as one, or take it apart with **J**.
 - **Ruins, buildings, camps, things and nature:** the game's own scenery, more than 3,000 pieces on 69 cards: ruined buildings, MULE camp tents, fences, wrecks, trenches, cliffs, trees. The piece in
   your hand is seen where it would stand; **Left** and **Right** (D-pad) go through the others on the same card. Placed, it can be turned, raised, sunk into the ground and tilted, so a road
-  becomes a ramp. **In a row** makes a fence, a wall or a trench of one piece. Pieces are solid unless their setting says otherwise. Point at the middle of a large one to pick it up; anywhere else on it you place things on top.
+  becomes a ramp. **In a row** makes a fence, a wall or a trench of one piece. Enemies do not walk
+  around what you placed: leave them an open way, or give them a route (**Patrol point**). Pieces are solid unless their setting says otherwise. Point at the middle of a large one to pick it up; anywhere else on it you place things on top.
 - **Songs:** the shelf **Songs** has the game's own. Stay on one to hear it. Placed, it is a zone: whoever walks in hears it. A checkpoint and the start of the job (the rules) can have one too.
 - **Only one of these comes:** choose two to eight groups of enemies and turn it on in their settings. Another one comes each time the job is played.
 - **In this job:** the shelf before the last one has everything you placed, with what brings it and how far it is. Take a card and you are there.
