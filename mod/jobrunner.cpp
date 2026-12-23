@@ -237,9 +237,9 @@ void Glue::handle(jobs::Out& o,const jobaction::Facts& f,uint64_t now,const jobs
 #ifndef MUTANT_JOB_HELD_LOST
         // What BTs or a fall set off comes at the very moment he cannot get it: it waits until he stands again.
         if((d.action.kind==jobs::ActionKind::Spawn||d.action.kind==jobs::ActionKind::Rain)&&(lies_||cannotNow(f))&&later_.size()<LaterMax){
-            later_.push_back({d,0,trapStage(d.trigger,d.remote?remoteStage():d.stage),now,true});log_.push_back("JOB trap "+what+": waits until he is up and about\n");continue;}
+            later_.push_back({d,0,trapStage(d.trigger,d.remote?remoteStage():d.stage),now,Wait::Held});log_.push_back("JOB trap "+what+": waits until he is up and about\n");continue;}
 #endif
-        if(!toRunner(d,here)){log_.push_back("JOB trap "+what+": not made here (who set it off is not in sight)\n");continue;}
+        if(!toRunner(d,here)){if(later_.size()<LaterMax)later_.push_back({d,0,trapStage(d.trigger,remoteStage()),now,Wait::Unseen});log_.push_back("JOB trap "+what+": who set it off is not in sight, it waits until he is\n");continue;}
         const bool chosen=d.action.kind==jobs::ActionKind::Spawn&&!d.action.options.get("games").empty();
         if(chosen){   // the trap says which games make it (its games option)
             std::string why;const double away=route::ground(here,d.action.at),range=double(d.action.options.number("range",300));
@@ -312,12 +312,12 @@ void Glue::late(const jobaction::Facts& f,uint64_t now,const jobs::Point& here){
     const auto st=runner_->state();if(st!=jobs::State::Running){if(st!=jobs::State::Suspended)later_.clear();return;}
     for(size_t i=0;i<later_.size();){auto& l=later_[i];
         if(runner_->trapOver(l.d.trigger)||(l.stage<remoteStage()&&l.d.action.options.get("until.after")!="run")){later_.erase(later_.begin()+long(i));continue;}
-        if(l.held?lies_||cannotNow(f):route::ground(here,l.d.action.at)>l.range){++i;continue;}
+        if(l.wait==Wait::Held?lies_||cannotNow(f):l.wait==Wait::Unseen?!others_.count(l.d.from):route::ground(here,l.d.action.at)>l.range){++i;continue;}
         jobs::Out o;auto d=l.d;
         // What it still has to wait, not all of it again.
         if(const int wait=d.action.options.number("wait",0)){const int left=wait-int((now-std::min(now,l.at))/1000);auto& set=d.action.options.set;
             set.erase(std::remove_if(set.begin(),set.end(),[](const auto& x){return x.first=="wait";}),set.end());if(left>0)trapopts::put(d.action.options,"wait",std::to_string(left));}
-        log_.push_back(std::string("JOB trap ")+jobs::actionName(d.action.kind)+": he is "+(l.held?"up":"near")+" now, set off "+std::to_string((now-std::min(now,l.at))/1000)+" s ago\n");
+        log_.push_back(std::string("JOB trap ")+jobs::actionName(d.action.kind)+": he is "+(l.wait==Wait::Held?"up":l.wait==Wait::Unseen?"in sight":"near")+" now, set off "+std::to_string((now-std::min(now,l.at))/1000)+" s ago\n");
         later_.erase(later_.begin()+long(i));o.actions.push_back(d);handle(o,f,now,here);}
 }
 unsigned Glue::remoteStage() const {return std::max<unsigned>(runner_->stage(),unsigned(runner_->convoy().stagesDone()));}
@@ -353,14 +353,23 @@ bool Glue::sentAlready(const jobs::Dispatch& d) const {
     for(auto& k:traps_)if(k.trigger==d.trigger&&k.remote)return true;
     for(auto& l:later_)if(l.d.trigger==d.trigger)return true;
     return false;}
+void Glue::Way::at(const jobs::Point& p){
+    const double dx=p.x-from.x,dz=p.z-from.z,l=std::hypot(dx,dz);
+    if(begun&&l<2)return;
+    if(begun&&l<100){x=dx/l;z=dz/l;}
+    from=p;begun=true;}
+void Glue::others(std::map<uint64_t,jobs::Point> at){
+    for(auto i=ways_.begin();i!=ways_.end();)i=at.count(i->first)?std::next(i):ways_.erase(i);
+    for(auto& [id,p]:at)ways_[id].at(p);
+    others_=std::move(at);}
 bool Glue::toRunner(jobs::Dispatch& d,const jobs::Point& here) const {
     if(d.action.kind!=jobs::ActionKind::Spawn||!d.action.options.has("near"))return true;
-    jobs::Point from=here;
-    if(d.remote&&d.from&&d.from!=self_&&d.action.options.get("games")!="rival"){const auto i=others_.find(d.from);if(i==others_.end())return false;from=i->second;}
-    const double metres=d.action.options.number("near",0);double x=headX_,z=headZ_;
+    jobs::Point from=here;const Way* way=&way_;
+    if(d.remote&&d.from&&d.from!=self_&&d.action.options.get("games")!="rival"){const auto i=others_.find(d.from);if(i==others_.end())return false;from=i->second;if(const auto w=ways_.find(d.from);w!=ways_.end())way=&w->second;}
+    const double metres=d.action.options.number("near",0);double x=way->x,z=way->z;
     if(const auto to=runner_->target())if(const double l=route::ground(from,to->second);l>=5){x=(to->second.x-from.x)/l;z=(to->second.z-from.z)/l;}
     // Several of one trigger stand beside each other, not in each other: a little to the right, a little to the left.
-    unsigned before=0;if(const auto& j=runner_->job();d.trigger<j.triggers.size())for(auto& a:j.triggers[d.trigger].actions){if(a.object==d.action.object)break;before+=a.kind==jobs::ActionKind::Spawn&&a.options.has("near")&&!j.triggers[d.trigger].pick;}
+    unsigned before=0;if(const auto& j=runner_->job();d.trigger<j.triggers.size())for(auto& a:j.triggers[d.trigger].actions){if(a.object==d.action.object&&a.spawn==d.action.spawn&&route::ground(a.at,d.action.at)==0)break;before+=a.kind==jobs::ActionKind::Spawn&&a.options.has("near")&&!j.triggers[d.trigger].pick;}
     const double turn=double((before+1)/2)*(before%2?25:-25)*3.14159265358979/180;
     jobs::Point at=from;at.x+=metres*(x*std::cos(turn)+z*std::sin(turn));at.z+=metres*(z*std::cos(turn)-x*std::sin(turn));
     if(floor_)if(const auto y=floor_(at))at.y=*y;
@@ -500,7 +509,7 @@ void Glue::tick(const jobs::Sample& s,const jobaction::Facts& f,uint64_t now){
     last_=s;hostileOk_=f.hostile;hostileLevel_=f.hostileLevel;hostileHitCap_=f.hostileHitCap;hostileBudget_=f.hostileBudget;hostileRoundBlood_=f.hostileRoundBlood;down_=f.down;
     arenaOk_=f.arenaBosses&&f.spawner&&f.cargoCommands&&jobaction::tierOf(jobs::ActionKind::BossTrap)<=f.limit;
     lies_=s.vitals==jobs::Vitals::Caught||s.vitals==jobs::Vitals::Down||s.vitals==jobs::Vitals::Dead;
-    if(s.inWorld){const double x=s.at.x-walked_.x,z=s.at.z-walked_.z,l=std::hypot(x,z);if(l>=2){if(l<100){headX_=x/l;headZ_=z/l;}walked_=s.at;}}   // the way he walks
+    if(s.inWorld)way_.at(s.at);
     for(auto& o:pending_){handle(o,f,now,s.at);}pending_.clear();
     late(f,now,s.at);
     fallTick(s,now);
@@ -539,7 +548,7 @@ void Glue::tick(const jobs::Sample& s,const jobaction::Facts& f,uint64_t now){
         if(lastState_==jobs::State::Held&&runner_->mode()==jobs::Mode::Coop){const auto& j=runner_->job();
             for(unsigned t=0;t<j.triggers.size();++t)if(j.triggers[t].who!=jobs::Who::Each&&runner_->convoy().fired(t)&&!runner_->trapOver(t))
                 for(auto& a:j.triggers[t].actions)if(runner_->does(t,size_t(&a-j.triggers[t].actions.data()))&&a.kind==jobs::ActionKind::Spawn&&(a.options.get("games")=="all"||(a.options.get("games").empty()&&!jobs::spawnBoss(a)))&&later_.size()<LaterMax){
-                    jobs::Dispatch d;d.trigger=t;d.action=a;d.remote=true;later_.push_back({d,double(a.options.number("range",300)),trapStage(t,remoteStage()),0});}}
+                    jobs::Dispatch d;d.trigger=t;d.action=a;d.remote=true;d.from=runner_->convoy().fired(t)->second;later_.push_back({d,double(a.options.number("range",300)),trapStage(t,remoteStage()),0,a.options.has("near")?Wait::Unseen:Wait::Far});}}
         if(!runner_->others()&&runner_->elapsed()&&now>=lateAt_+AloneMs){abandon("the others are done",now);}}
     // The end: JobLeave for the convoy (abandoned 1, failed out 2, finished 3).
     if(!left_&&runner_->team()&&(st==jobs::State::Finished||st==jobs::State::Failed||st==jobs::State::Abandoned)&&

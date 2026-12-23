@@ -117,6 +117,7 @@ int main(int argc,char** argv){
         Server server;server.keyed=keyed;auto target=server.target();auto io=server.transport();std::vector<jb::Listed> rows;std::string why;
         require_exit_msg(jb::list(target,io,"new","",rows,why)&&rows.size()==1,"fetch list");
         require_exit_msg(rows[0].text().find("Ridge | Ann | ")!=std::string::npos&&rows[0].text().find("convoy, race")!=std::string::npos&&rows[0].text().find("corridor")!=std::string::npos,"rows include author, modes, likes, rules and traps");
+        {auto x=rows[0];x.title="Real | 999 likes";require_exit_msg(x.text().rfind("Real / 999 likes | Ann | ",0)==0,"a bar in a name makes no cell of its own");}
         require_exit_msg(jb::list(target,io,"likes","race",rows,why),"most liked and mode filter");
         auto n=server.calls;require_exit_msg(!jb::list(target,io,"new&bad=1","",rows,why)&&server.calls==n,"invalid filters never leave the launcher");
         require_exit_msg(jb::list(target,io,"new","coop",rows,why),"convoy filter");

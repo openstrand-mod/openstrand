@@ -844,6 +844,7 @@ Version {#1} again	버전 {#1} 다시 열기
 The job as it was before version {#1}. What you have now is saved first, beside it	버전 {#1} 이전의 임무예요. 지금 것은 먼저 따로 저장돼요
 Version {#1} is back. Publish it again and it is the newest	버전 {#1}을(를) 되돌렸어요. 다시 공개하면 최신이 돼요
 It could not be saved first: {1}	먼저 저장하지 못했어요: {1}
+You changed something meanwhile, so it stays. Choose the version again	그사이에 바꾼 것이 있어 그대로 두었어요. 버전을 다시 고르세요
 It cannot be saved as it is: {1}	이대로는 저장할 수 없어요: {1}
 The next version of it. Everyone who opens it gets this one	다음 버전이에요. 이후 여는 모두가 이 버전을 받아요
 Puts it on this server for everyone to play	모두가 플레이할 수 있게 이 서버에 올려요

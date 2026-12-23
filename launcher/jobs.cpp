@@ -67,7 +67,9 @@ std::string refused(const format::Job& j,const Rules& r,format::Mode m){
 #endif
     return {};
 }
-std::string Listed::text() const{return title+" | "+author+" | "+modes+" | "+std::to_string(likes)+(likes==1?" like":" likes")+" | "+summary;}
+// A name with a bar in it is one cell, not two: nobody writes likes of his own into the row.
+std::string cell(std::string s){for(auto& c:s)if(c=='|')c='/';return s;}
+std::string Listed::text() const{return cell(title)+" | "+cell(author)+" | "+modes+" | "+std::to_string(likes)+(likes==1?" like":" likes")+" | "+summary;}
 std::string Detail::text() const {
     std::string s=job.name+"\r\n"+(job.text.empty()?"":job.text+"\r\n")+"Made by "+(job.author?job.author->name:"an unknown player")+"\r\n"+modes(job)+". "+players(job.teamMin,job.teamMax)+"\r\n"+
         holds(format::tier(job),format::writesSave(job))+"\r\n"+rulesSummary(job)+"\r\n";

@@ -564,7 +564,16 @@ int main(){
       assert(go("set goal 1")&&go("sel "+b)&&go("set comes after")&&scenejob::coming(d.draft(),b)->seconds==scenejob::AfterDefault&&scenejob::goals(d.draft()).count(a)&&d.valid());
       assert(go("sel "+a)&&go("link "+b)&&how(b)==-1&&go("set comes caught")&&of(b).when.ref==of(a).id&&scenejob::goals(d.draft()).count(a)&&d.valid());   // the second still comes once the first is beaten
       assert(go("sel "+area)&&go("link "+a)&&how(a)==-1&&of(a).when.kind==W::Enter&&go("link "+a)&&how(a)==int(C::Near));
-      std::string why;jobeditor::Editor y;assert(y.load(d.document(),&why)&&y.document()==d.document());}
+      std::string why;jobeditor::Editor y;assert(y.load(d.document(),&why)&&y.document()==d.document());
+      // Brought by two triggers of which others wait: one is left, and they wait for that one.
+      auto j=d.draft();for(auto& t:j.triggers)if(t.actions.size()==1&&t.actions[0].object==a){auto t2=t;t2.id="x9";t2.when.kind=W::After;t2.when.seconds=9;j.triggers.push_back(t2);auto t3=t2;t3.id="x8";t3.actions[0]=j.objects[1].spawn;t3.actions[0].object=b;t3.when=jobs::When();t3.when.kind=W::Cleared;t3.when.ref="x9";j.triggers.push_back(t3);break;}
+      assert(scenejob::setComing(j,a,{C::Down}));std::string by;for(auto& t:j.triggers)for(auto& x:t.actions)if(x.object==a){assert(by.empty()&&t.when.kind==W::Down);by=t.id;}
+      bool waits=false;for(auto& t:j.triggers)waits|=t.when.kind==W::Cleared&&t.when.ref==by;assert(waits);
+      // A table that is full stays as it was.
+      auto full=d.draft();for(unsigned k=0;full.triggers.size()<jobs::TriggersMax;++k){jobs::Trigger t;t.id="f"+std::to_string(k);t.when.kind=W::After;t.when.seconds=5;jobs::Action m;m.text="x";t.actions={m};full.triggers.push_back(t);}
+      for(auto& t:full.triggers)if(t.id=="f0"){auto x=full.objects[0].spawn;x.object=a;t.actions.push_back(x);}
+      for(auto i=full.triggers.begin();i!=full.triggers.end();)if(i->id!="f0"&&i->actions.size()==1&&i->actions[0].object==a){i->actions[0].object.clear();i->actions[0].kind=jobs::ActionKind::Message;i->actions[0].text="y";++i;}else ++i;
+      const auto before=full.triggers.size();assert(!scenejob::setComing(full,a,{C::Caught})&&full.triggers.size()==before);bool still=false;for(auto& t:full.triggers)for(auto& x:t.actions)still|=x.object==a;assert(still);}
      // How many of those before it are enough: half, one, all; their own number changes, and it never asks for more than there are.
      {jobeditor::Editor d;d.apply("new",at(0,0),1);auto go=[&](const std::string& l){return d.apply(l,at(0,0)).ok;};assert(go("put checkpoint 50 10 0")&&go("put mule 120 10 0")&&go("set count 5")&&go("put mule 150 10 0"));const auto a=d.draft().objects[0].id,b=d.draft().objects[1].id;unsigned of=9;
       assert(scenejob::after(d.draft(),b,&of)==0&&of==0&&!go("set enough 3")&&go("sel "+a)&&go("link "+b)&&scenejob::after(d.draft(),b,&of)==0&&of==5&&go("sel "+b)&&go("set enough 3")&&d.valid()&&scenejob::after(d.draft(),b,&of)==3);

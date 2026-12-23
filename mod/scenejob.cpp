@@ -296,13 +296,15 @@ bool setComing(jobs::Job& j,const std::string& enemy,const Coming& c){
     if(!known)return false;
     const auto want=goals(j);const auto ids=companions(j,enemy);
     // Others wait for this group to be beaten: the trigger they name stays the one that brings it.
-    std::string keep;for(auto& t:j.triggers)if(places(t,enemy)&&(t.pick||t.actions.size()==1))for(auto& x:j.triggers)for(auto& w:conditions(x))if(w.kind==jobs::WhenKind::Cleared&&w.ref==t.id)keep=t.id;
+    std::set<std::string> asked;for(auto& t:j.triggers)if(places(t,enemy)&&(t.pick||t.actions.size()==1))for(auto& x:j.triggers)for(auto& w:conditions(x))if(w.kind==jobs::WhenKind::Cleared&&w.ref==t.id)asked.insert(t.id);
+    const jobs::Job was=j;
     for(size_t i=0;i<j.triggers.size();++i)for(auto& id:ids)without(j,i,id);
     sweep(j);
-    if(j.triggers.size()>=jobs::TriggersMax)return false;
-    jobs::Trigger t;t.id=keep.empty()?freshId(j):keep;using W=jobs::WhenKind;
+    if(j.triggers.size()>=jobs::TriggersMax){j=was;return false;}   // full: as it was, nobody is left without what brings him
+    jobs::Trigger t;t.id=asked.empty()?freshId(j):*asked.begin();using W=jobs::WhenKind;
     t.when.kind=c.how==Comes::After?W::After:c.how==Comes::Caught?W::Caught:c.how==Comes::Down?W::Down:W::Near;
     if(c.how==Comes::After)t.when.seconds=c.seconds;else if(c.how==Comes::Near)t.when.metres=jobs::NearDefault;
+    for(auto& x:j.triggers){if(x.when.kind==W::Cleared&&asked.count(x.when.ref))x.when.ref=t.id;for(auto& w:x.also)if(w.kind==W::Cleared&&asked.count(w.ref))w.ref=t.id;}   // it came by two of them: there is one now
     bring(j,t,ids);j.triggers.push_back(t);setGoals(j,want);prune(j);jobs::expand(j);return true;}
 unsigned sources(const jobs::Job& j,const std::string& enemy,bool* all){
     unsigned n=0;if(all)*all=false;

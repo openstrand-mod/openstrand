@@ -2765,7 +2765,7 @@ LRESULT CALLBACK procedure(HWND h,UINT msg,WPARAM wp,LPARAM lp){
                 set(202,!pl::jobLink(s).empty()?std::wstring(L"That is a link to a job on the main server. Join takes you there."):pasteGroup?std::wstring(L"That is a group invite. Join starts your game on your friend's server."):kind==CR_ERROR&&r.error==CI_NOT_RECOGNISED?std::wstring(L"That is not a group invite yet. Copy the whole line your friend sent you; it starts with DSG-."):wtext(std::string(cr_describe(&r,desc,sizeof(desc)))+(kind==CR_INVITE||kind==CR_LINK?" This is an invite to the retired two-player connection: ask for a group invite (DSG-).":"")));
                 if(selectedTab==PagePlay&&!initializing)render();}
             if(event==BN_CLICKED){
-                if(id>=JRefresh&&id<=JClear){jobAction(id);render();}
+                if(id>=JRefresh&&id<=JClear){try{jobAction(id);}catch(...){render();throw;}render();}
                 if(id==JIdeas)ShellExecuteW(h,L"open",L"https://github.com/openstrand-mod/openstrand/blob/main/docs/players/job-recipes.md",nullptr,nullptr,SW_SHOWNORMAL);
                 if(id>=Host&&id<=Solo){goStep(id-Host);saveSettings();render();focusOn(child(id==Join?int(Paste):int(Primary)));}
                 if(id==Normal){goStep(4);saveSettings();render();focusOn(child(Primary));}

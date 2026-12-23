@@ -607,10 +607,10 @@ after the setup before the reads), `asserts` and `cleanup`. Each assert names a 
   new area's registration with the gazer manager is unknown) | Depends on: SB-ENEMY-003 | Accept: The BT area state
   lists the area and its gazers. | Matrix: yes
 - [x] **SB-WORLD-006** When BTs catch a runner, a chosen boss or group comes where the runner is.
-  Live-proven (value 2, size L) | live 2026-12-24 (`dskit probe strandfly ca2 --steps caught`): BTs caught the porter,
-  the job's lion was called 0.1 s later 30 m ahead; it now waits until he is free (jobs-test, not seen live) | Depends
-  on: SB-WORLD-005 | Accept: Caught by a BT and free again, the porter has the chosen kind within 60 m. | Matrix:
-  needs `porterstate`
+  Live-proven (value 2, size L) | live 2026-12-24 (`dskit probe strandfly ca3 --steps caught`): four soldiers waited
+  while BTs held the porter (6.4 s) and were in the world 0.13 s after he was free, by the log; not in a picture |
+  Depends on: SB-WORLD-005 | Accept: Caught by a BT and free again, the porter has the chosen kind within 60 m. |
+  Matrix: needs `porterstate`
 - [ ] **SB-WORLD-007** A BT area's timefall strength and length are options.
   Designed (value 1, size S) | docs/design/boss-trap-options.md#bts (`timefall`) | Depends on: SB-WORLD-005 | Accept: An
   area with timefall 120 s reads rain for 120 s, then none. | Matrix: no

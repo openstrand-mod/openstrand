@@ -915,6 +915,18 @@ static void joinedLate(){
      n.g[2]->abandon("gone",n.ms);n.run(10);CHECK(!n.g[0]->runner()->convoy().active().count(3));std::string why;CHECK(n.g[2]->load(coop,"coop",f,&why));n.x[2]=0;n.team[2]=0;n.run(30);
      CHECK(n.g[2]->join(n.g[0]->runner()->team(),began,n.ms).empty());n.run(200);CHECK(n.g[0]->runner()->convoy().active().count(3)==1&&n.g[1]->runner()->convoy().active().count(3)==1&&n.g[2]->runner()->convoy().reached(0,1)&&n.g[2]->runner()->convoy().active().size()==3);
      n.walk(0,201);n.run(20);CHECK(n.g[2]->runner()->stage()==1);}                                                                                                                             // the stage ends for him too
+    // Enemies that came to Ann (near) are hers for him who joins late too: beside her, not around him, and only once he knows where she is.
+    {const auto near=replaceOnce(replaceOnce(coop,"\"count\":3,","\"count\":3,\"options\":{\"near\":0},"),"\"format\":2","\"format\":3");
+     Net n{{},1000,{},{},{},f,{}};n.add(near,"coop",0);n.add(near,"coop",0);n.run(30);CHECK(n.g[0]->go(n.ms,true).empty());n.run(60);const uint64_t began=n.ms-1000;n.walk(0,140);n.run(20);
+     n.add(near,"coop",0);n.run(30);CHECK(n.g[2]->join(n.g[0]->runner()->team(),began,n.ms).empty());n.run(200);auto mules=[&]{unsigned m=0;for(auto& p:n.posts[2])m+=p.rfind("spawn mule 3",0)==0;return m;};CHECK(mules()==0);
+     n.g[2]->others({{1,{140,10,0}}});n.run(5);bool there=false;for(auto& p:n.posts[2])there|=p.rfind("spawn mule 3 140 0",0)==0;CHECK(mules()==1&&there);}
+    // Nothing to go to: ahead is the way who set it off walks, in every game.
+    {Job k=must(replaceOnce(replaceOnce(coop,"\"count\":3,","\"count\":3,\"options\":{\"near\":50},"),"\"format\":2","\"format\":3"));k.stages={k.stages[0]};k.stages[0].objectives={Objective{}};k.stages[0].objectives[0].kind=ObjectiveKind::Survive;k.stages[0].objectives[0].seconds=900;k.finish.reset();k.line.reset();
+     for(auto& t:k.triggers)for(auto& a:t.actions)if(a.kind==ActionKind::Spawn){t.when=When();t.when.kind=WhenKind::After;t.when.seconds=20;}
+     Net n{{},1000,{},{},{},f,{}};const auto text=canonical(k);n.add(text,"coop",0);n.add(text,"coop",0);n.run(30);CHECK(n.g[0]->go(n.ms,true).empty());n.run(60);
+     while(n.ms<1000000&&n.posts[0].empty()){n.x[0]-=.5;n.x[1]+=.3;n.g[1]->others({{1,{n.x[0],10,0}}});n.g[0]->others({{2,{n.x[1],10,0}}});n.tick();}n.run(3);
+     double a=0,b=0,z=9;CHECK(!n.posts[0].empty()&&std::sscanf(n.posts[0][0].c_str(),"spawn mule 3 %lf %lf",&a,&z)==2&&std::fabs(a-(n.x[0]-50))<2&&std::fabs(z)<.1);
+     CHECK(!n.posts[1].empty()&&std::sscanf(n.posts[1][0].c_str(),"spawn mule 3 %lf",&b)==1&&(std::fabs(b-a)<2||std::fabs(b-(n.x[1]+50))<2));}
     {const std::string match=R"({"format":4,"name":"Hill","modes":["race"],"team":{"min":1,"max":8},"start":{"at":[0,10,0],"radius":10,"countdown":true},"areas":[{"id":"a1","circle":{"at":[100,10,0],"radius":12},"capture":true}],"stages":[{"id":"s1","objectives":[{"points":{"to":400,"seconds":600,"teams":2}}]}]})";
      Net n{{},1000,{},{},{},f,{}};for(int i=0;i<3;++i)n.add(match,"race",0);n.run(30);CHECK(n.g[0]->go(n.ms,true).empty());n.run(60);const uint64_t began=n.ms-1000;n.walk(0,100);n.run(100);
      std::array<unsigned,3> was{};for(unsigned i=0;i<3;++i)was[i]=n.g[0]->runner()->side(i+1);CHECK(was==(std::array<unsigned,3>{0,1,0}));
@@ -1111,6 +1123,7 @@ static void coopTraps(){
      run(on,"{\"games\":\"all\",\"near\":60}");on.a.floor([](const Point& p){return std::optional<double>(p.x>100?33:20);});on.b.others({{1,here}});start(on);const auto a=where(on.pa),b=where(on.pb);
      CHECK(std::fabs(mod::route::ground(a,here)-60)<1&&a.x>here.x+30&&a.y==33&&std::fabs(mod::route::ground(b,a))<1&&b.y==10);
      run(lost,"{\"games\":\"all\",\"near\":60}");start(lost);CHECK(has(lost.pa,"spawn titan")==1&&has(lost.pb,"spawn titan")==0&&has(lost.gb,"not in sight")==1);
+     lost.b.others({{1,{100,12,40}}});for(int i=0;i<5;++i)tick(lost,140,0);CHECK(has(lost.pb,"spawn titan")==1&&std::fabs(mod::route::ground(where(lost.pb),{100,12,40})-60)<1);   // seen at last: there
      std::string why;for(auto* g:{&rival.a,&rival.b})CHECK(g->load(job("{\"games\":\"rival\",\"near\":0,\"range\":50}"),"race",f,&why));start(rival);const auto his=where(rival.pb);CHECK(has(rival.pa,"spawn titan")==0&&his.x==0&&his.z==0);}
     // What comes as he lies there or BTs hold him waits until he is up, and comes once.
     {Two w;run(w,"{\"games\":\"trigger\",\"near\":0}");for(int i=0;i<30;++i)tick(w,0,0);CHECK(w.a.go(w.ms,true).empty());for(int i=0;i<60;++i)tick(w,0,0);

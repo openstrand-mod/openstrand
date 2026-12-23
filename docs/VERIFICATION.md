@@ -322,6 +322,8 @@ Design: [jobs.md](reference/features/jobs.md#hostile-mode).
 - <a id="enemies-that-find-you"></a>**Live 2026-12-24, enemies that find you** (`dskit probe strandfly`, step `ambush`, one copy): a MULE whose place in the job is 250 m behind the porter, set to come 12 s after the start and
   60 m ahead: he stood 60.0 m from the porter 12 s after the start, exactly towards the checkpoint, on ground 9 m lower. Six more set to **Around whoever it is** stood 25 m around the porter, on the ground, one of them in the picture. Not checked: another player's
   copy of them, a steep slope, a place inside a rock or a building.
+- **Live 2026-12-24, when BTs catch him** (the same probe, step `caught`, in a real BT area): four soldiers set to **When BTs catch someone** and **Around whoever it is** waited while the BTs held him, 6.4 s, and were in the
+  world 0.13 s after he was free (the mod's log). They are in no picture: he stood still and the game's own catcher pulled him under. Not checked: how they look around him, one who goes down, two players.
 - <a id="strangers"></a>**Live 2026-12-24, two who do not know each other** (`dskit smoke mainserver`, `MAINSERVER_PARTS=strangers`: two copies started by the launcher's **Play online**, one named in Cyrillic and Chinese, the
   other's mod set to German, on a server with the main server's rules and no text chat). A ready line of the quick chat, said with the real **X**, came in German in the one game and in English in the other; the name stood right in
   the feed and on the name tag. One silenced the other with **Del**, heard no quick chat from them, reported what they write, and heard them again; the server's owner read the report with the last lines on the

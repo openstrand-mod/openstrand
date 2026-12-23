@@ -844,6 +844,7 @@ Version {#1} again
 The job as it was before version {#1}. What you have now is saved first, beside it
 Version {#1} is back. Publish it again and it is the newest
 It could not be saved first: {1}
+You changed something meanwhile, so it stays. Choose the version again
 It cannot be saved as it is: {1}
 The next version of it. Everyone who opens it gets this one
 Puts it on this server for everyone to play

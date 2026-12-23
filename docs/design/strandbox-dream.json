@@ -4286,7 +4286,7 @@
    "area": "Weather, time and BT areas",
    "behaviour": "When BTs catch a runner, a chosen boss or group comes where the runner is.",
    "status": "Live-proven",
-   "evidence": "live 2026-12-24 (`dskit probe strandfly ca2 --steps caught`): BTs caught the porter, the job's lion was called 0.1 s later 30 m ahead; it now waits until he is free (jobs-test, not seen live)",
+   "evidence": "live 2026-12-24 (`dskit probe strandfly ca3 --steps caught`): four soldiers waited while BTs held the porter (6.4 s) and were in the world 0.13 s after he was free, by the log; not in a picture",
    "value": 2,
    "size": "L",
    "deps": [

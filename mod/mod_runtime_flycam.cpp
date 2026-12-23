@@ -347,7 +347,7 @@ bool flycamAllowed(Runtime& r){return r.inWorldNow()&&!(r.cache.local.flags&(ds:
         else if(what=="earlier"){   // the version before the one open: what is open now goes to a file of its own first
             const auto& d=editor->draft();const unsigned n=d.version;std::string why;const auto r=editor->apply("save",{},now);
             if(!r.ok||modFolder.empty()||!common::replaceFile(modFolder/"jobs"/(r.file.substr(0,40)+"-v"+std::to_string(n)+".dsjob.json"),r.text,why)){say(r.ok?"It could not be saved first: "+why:"It cannot be saved as it is: "+r.line,false);return;}
-            say("Asking the server...",true);jobWorker->post({"earlier","GET",std::string(api::Job)+"?id="+d.id+"&version="+std::to_string(n-1),""});}
+            say("Asking the server...",true);flyEarlierOf={editor->draftSerial(),editor->revision()};jobWorker->post({"earlier","GET",std::string(api::Job)+"?id="+d.id+"&version="+std::to_string(n-1),""});}
         else if(what=="save"){say("Saved: "+editor->draft().name,true);strandboxEdit("save",now);}
         else if(what=="copy"){say("Copied. Paste it to a friend",true);strandboxEdit("copy",now);}
         else{
@@ -388,6 +388,8 @@ bool flycamAllowed(Runtime& r){return r.inWorldNow()&&!(r.cache.local.flags&(ds:
     void Runtime::strandboxEarlier(const mod::jobclient::Answer& ans,uint64_t now){
         if(!editor||!flyEditing)return;
         auto say=[&](const std::string& t,bool good){note(("STRANDBOX the version before: "+t+"\n").c_str());flySay=t;flyGood=good;flySaidAt=now;flySayUntil=now+8000;};
+        // What he did while the server was asked is in no file: it stays, and he chooses again.
+        if(flyEarlierOf!=std::make_pair(editor->draftSerial(),editor->revision())){say("You changed something meanwhile, so it stays. Choose the version again",false);return;}
         std::string why;const auto got=ans.status==200?mod::jobclient::jobOf(ans.body,&why):std::nullopt;
         if(!got||!got->mine||!editor->load(got->job,&why)){say("It could not be opened: "+(ans.status!=200?ans.status?mod::jobclient::errorOf(ans.body):std::string("no answer"):why),false);return;}
         flySaved=editor->revision();const auto& s=editor->draft().start.at;flycamView.at={s.x,s.z-28,s.y+24};flycamView.yaw=0;flycamView.pitch=0.7;editor->hide();

@@ -844,6 +844,7 @@ Version {#1} again	Wieder Version {#1}
 The job as it was before version {#1}. What you have now is saved first, beside it	Der Job, wie er vor Version {#1} war. Was du jetzt hast, wird vorher daneben gespeichert
 Version {#1} is back. Publish it again and it is the newest	Version {#1} ist wieder da. Veröffentliche sie erneut, dann ist sie die neueste
 It could not be saved first: {1}	Vorher speichern ging nicht: {1}
+You changed something meanwhile, so it stays. Choose the version again	Du hast inzwischen etwas geändert, deshalb bleibt es. Wähle die Version noch mal
 It cannot be saved as it is: {1}	So lässt es sich nicht speichern: {1}
 The next version of it. Everyone who opens it gets this one	Die nächste Version davon. Alle, die ihn öffnen, bekommen diese
 Puts it on this server for everyone to play	Stellt ihn auf diesen Server, damit alle ihn spielen können
