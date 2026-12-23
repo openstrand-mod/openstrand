@@ -32,7 +32,7 @@ with tempfile.TemporaryDirectory(prefix='ds-launcher-mutants-') as directory:
         exe = work/name
         if not exe.exists():
             result = run(['g++', '-std=c++17', '-O1', '-Wall', '-Wextra', '-Werror', '-DMUTANT_'+name,
-                          'core_test.cpp', 'core.cpp', 'group_features.cpp', 'strand.cpp', 'owner.cpp', '../mod/config.cpp', '../redirect/path_map.cpp', *KEYS, '../world/signatures.cpp', '-o', str(exe)])
+                          'core_test.cpp', 'core.cpp', 'group_features.cpp', 'strand.cpp', 'owner.cpp', '../mod/config.cpp', '../mod/comfort.cpp', '../mod/flow.cpp', '../mod/cargolabels.cpp', '../redirect/path_map.cpp', *KEYS, '../world/signatures.cpp', '-o', str(exe)])
             if result.returncode:
                 raise SystemExit(result.stderr)
         return exe
