@@ -656,7 +656,7 @@ def paths(p):
     show = r'^(STRANDBOX|JOB|SPAWNREG|GODMODE|SCENERY) '; job = lambda what, *line, **k: p.command(what, 'puppet.job', ['edit', *line], k.pop('expect', r'^STRANDBOX '), capture=show, kind='native', **k)
     p.command('nobody dies on this one', 'puppet.cargo', ['godmode', 'on'], r'^GODMODE', capture=show, stop=False); took = {}
     for wall in (False, True):
-        p.ride('place', '1180', '240', ground(p, 1180, 240), '0'); job('a new draft', 'new', expect=r'^STRANDBOX new')
+        p.ride('place', '1180', '240', ground(p, 1180, 240), '0'); job('a new draft', 'new', expect=r'^STRANDBOX new'); job('somewhere to go', 'put', 'checkpoint', '1180', '149', '480', expect=r'placed checkpoint')
         if wall: job('a container', 'put', 'scenery:assh_cntn_b101_c001', '1165', ground(p, 1165, 258), '258', '0', expect=r'placed '); job('six in a row', 'set', 'row', '6', expect=r'6 in a row')
         job('MULEs beyond', 'put', 'mule', '1180', ground(p, 1180, 290), '290', '3', expect=r'placed mule'); job('they come for him', 'set', 'behaviour', 'toward'); job('and know he is there', 'set', 'opt.aware', 'alert', stop=False)
         p.awake(); mark = p.mark(); job('played', 'dry', expect=r'^JOB state held -> running', secs=30); p.observe('they come', 60, show, until=r'^SPAWNREG group .* mule ready in', offset=mark)
