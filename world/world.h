@@ -700,7 +700,7 @@ private:
     std::unordered_map<uint64_t,std::string> byRelay_;size_t byRelaySize_=0;bool byRelayKeys_=false,byRelayStale_=true;
     Player* relayPlayer(uint64_t relayId);   // the unbanned player with this relay id, or null
     int64_t maintainedAt_=-1;                // the second noteTravel last ran cases_.maintain
-    struct TravelState {int64_t at=0;bool play=false,vehicle=true;int64_t cases=-1;};
+    struct TravelState {int64_t at=0;bool play=false,vehicle=true;int64_t cases=-1;bool open=false;};   // open: he can be gone to
     std::map<uint64_t,TravelState> travelStates_;
     std::map<uint64_t,int64_t> travelNext_;
     std::map<uint64_t,std::deque<std::string>> travelNews_;

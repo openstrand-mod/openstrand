@@ -848,7 +848,8 @@ All require `X-Coop-Token`:
     `id`, `name`, `metres` (to ten; absent on another map) and `why`: `""` they can be gone to, else `rule` (travel is
     off), `friends`, `region`, `you` (the caller's own state) or `busy`; `likes`, `walked` (metres) and `pieces` from their
     [porter profile](#porter-profiles) once their game has told one.
-  - `POST {"play":true,"vehicle":false,"cases":0}` reports state (1 Hz; `cases: -1` unreadable refuses travel). Adding
+  - `POST {"play":true,"vehicle":false,"cases":0}` reports state (1 Hz; `cases: -1` unreadable refuses travel; `"open"`: others can come to
+    this player, also while they rest, ride or carry; left out: in play and on foot). Adding
     `"target":"RELAYID"` requests travel: checks both players' states and relay positions are `<= 3 s` old, same known
     region, `travel` rule (`everyone` or mutual `friends`), mutual `show_others`, carried-case limit, and consumes
     cooldown before returning destination and limit (`400`/`403`/`429` on refusal). State/cooldowns are memory-only

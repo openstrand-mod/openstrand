@@ -45,10 +45,10 @@ def require(name, value):
     if not value: raise SystemExit
 
 
-def keys(*steps):
+def keys(*steps, slot=0):
     """Real key presses (keys.py): it stops unless the game is in front."""
     os.environ['DS_REAL_KEYS'] = '1'
-    try: return str(ds(0, 'keys', 'focus', *steps))[-160:]
+    try: return str(ds(slot, 'keys', 'focus', *steps))[-160:]
     finally: os.environ.pop('DS_REAL_KEYS', None)
 
 
@@ -104,8 +104,16 @@ def finder(slot, *line):
 
 def meet():
     """Two strangers on the main server: the first sees the second in F11, goes to him 900 m away, stands beside him, and goes back."""
-    for s in SLOTS: ds(s, 'cmd', 'puppet.ride', 'on')
-    ds(0, 'cmd', 'puppet.ride', 'goto', '1145', '295', '165'); ds(1, 'cmd', 'puppet.ride', 'goto', '1145', '1195', '209'); time.sleep(14)
+    def put(s, *at):
+        """There, once whatever the game shows after the load is over or a key has closed it."""
+        for i in range(8):
+            mark = len(modlog(s)); ds(s, 'cmd', 'puppet.ride', 'goto', *at)
+            if until(lambda: re.search(r'^RIDE goto done', modlog(s)[mark:], re.M), 6): return True
+            if i in (2, 5): ds(s, 'shot', f'meet-held-s{s}-{i}'); keys('tap:ENTER', 'wait:1200', slot=s)
+        return False
+    time.sleep(12)
+    for s in SLOTS: ds(s, 'cmd', 'puppet.ride', 'on'); ds(s, 'shot', f'meet-start-s{s}')
+    require('both_can_move', put(0, '1145', '295', '165') and put(1, '1145', '1195', '209')); time.sleep(12)
     marks = [len(modlog(s)) for s in SLOTS]; finder(0, 'press'); shelf = until(lambda: (lambda t: t if 'Who is here, 1 cards' in t and 'Go to them' in t else None)(finder(0, 'state') if 'Who is here' in finder(0, 'state') else finder(0, 'key', 'pgup')), 60)
     report['shelf'] = shelf or finder(0, 'state'); require('sees_the_other', bool(shelf)); check('far_away', bool(re.search(r'Go to them, \d{3} m', report['shelf']))); ds(0, 'shot', 'meet-shelf')
     finder(0, 'key', 'enter'); require('stands_there', said(r'^FINDER he stands there', 25, marks[0])); time.sleep(3)

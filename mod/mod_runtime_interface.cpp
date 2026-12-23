@@ -1238,6 +1238,7 @@ namespace mod_runtime {
     bool Runtime::keyFree(unsigned k) const {return config.passengerKey!=k&&config.routeRecordKey!=k&&config.testMode.materialsKey!=k;}
     mod::travel::State Runtime::travelState(uint64_t now){
         mod::travel::State s;s.play=inWorldNow()&&!(cache.local.flags&(ds::PrivateRoom|ds::Down|ds::Caught|ds::Passenger))&&provider&&!provider->isInCutsceneOrLoading()&&!rider.riding()&&!(anchorNow().entity&&doubleBusy(anchorNow().entity))&&!(chatBox&&chatBox->typing());
+        s.open=inWorldNow()&&!(cache.local.flags&(ds::PrivateRoom|ds::Caught))&&provider&&!provider->isInCutsceneOrLoading();
         mod::vehicle::Reader reader(*sampler);auto v=reader.read(mod::nowUs());
         if(v.available&&v.coherent)s.vehicle=v.riding;
         s.cases=routeCases(now,true);return s;

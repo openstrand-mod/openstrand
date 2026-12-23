@@ -27,7 +27,10 @@ int main(){
      CHECK(s.go().status==200);}
     {Server s;CHECK(s.call("bad").status==403);CHECK(s.call(s.ta,"","PUT").status==404);CHECK(s.f.handle({"GET","/coop/travel","",{{"x-coop-token",s.ta}}},s.now).status==404);s.policy("travel=nobody");CHECK(s.go().status==403);CHECK(!json::parse(s.call(s.ta,"","GET").body).get("on").boolean());}
     {Server s;s.policy("travel=friends");CHECK(s.go().status==403);auto A=id::account(s.a.pub),B=id::account(s.b.pub);CHECK(s.signedCall(s.a,"friends","{\"player\":\""+A+"\",\"add\":[\""+B+"\"]}").status==200);CHECK(s.go().status==403);CHECK(s.signedCall(s.b,"friends","{\"player\":\""+B+"\",\"add\":[\""+A+"\"]}").status==200);CHECK(s.go().status==200);}
-    for(auto state:{"\"play\":false,\"vehicle\":false,\"cases\":0","\"play\":true,\"vehicle\":true,\"cases\":0","\"play\":true,\"vehicle\":false,\"cases\":-1","\"play\":true,\"vehicle\":false,\"cases\":1"}){Server s;CHECK(s.heartbeat(s.tb,state).status==200);CHECK(s.go().status==403);}
+    // Whom he goes to: out in the world is enough (also resting, riding or carrying more than the rule), said by his own game.
+    for(auto state:{"\"play\":false,\"vehicle\":false,\"cases\":0","\"play\":true,\"vehicle\":true,\"cases\":0","\"play\":true,\"vehicle\":false,\"cases\":0,\"open\":false"}){Server s;CHECK(s.heartbeat(s.tb,state).status==200);CHECK(s.go().status==403);}
+    for(auto state:{"\"play\":false,\"vehicle\":true,\"cases\":-1,\"open\":true","\"play\":true,\"vehicle\":false,\"cases\":1"}){Server s;CHECK(s.heartbeat(s.tb,state).status==200);CHECK(s.go().status==200);}
+    {Server s;CHECK(s.heartbeat(s.tb,"\"play\":true,\"vehicle\":false,\"cases\":0,\"open\":1").status==400);}
     {Server s;s.policy("travel_cases=2");s.heartbeat(s.tb,"\"play\":true,\"vehicle\":false,\"cases\":2");CHECK(s.go().status==200);}
     {Server s;s.now+=4;s.heartbeat(s.tb);CHECK(s.go().status==403);s.spot(s.a,"Ann");s.spot(s.b,"Bob");s.now+=4;CHECK(s.go().status==403);}
     {Server s;s.spot(s.b,"Bob",100);CHECK(s.go().status==403);}

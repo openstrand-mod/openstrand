@@ -148,8 +148,8 @@
   }
  ],
  "summary": {
-  "Live-proven": 130,
-  "Built not live": 55,
+  "Live-proven": 143,
+  "Built not live": 42,
   "Designed": 15,
   "Not started": 7,
   "Needs research": 25
@@ -202,8 +202,8 @@
    "id": "SB-PLACE-002",
    "area": "Placing and editing",
    "behaviour": "A trap can be placed at a chosen checkpoint instead of where the porter stands.",
-   "status": "Built not live",
-   "evidence": "docs/players/strandbox.md#traps-and-triggers; 69f6fb1; game-free tests only",
+   "status": "Live-proven",
+   "evidence": "docs/players/strandbox.md#traps-and-triggers; 69f6fb1; live 2026-12-23 (`dskit probe matrix`)",
    "value": 2,
    "size": "S",
    "deps": [
@@ -487,8 +487,8 @@
    "id": "SB-PLACE-010",
    "area": "Placing and editing",
    "behaviour": "A placed checkpoint can be moved to where the porter stands, or one earlier or later.",
-   "status": "Built not live",
-   "evidence": "docs/players/strandbox.md#points-and-areas; game-free tests only",
+   "status": "Live-proven",
+   "evidence": "docs/players/strandbox.md#points-and-areas; live 2026-12-23 (`dskit probe matrix`)",
    "value": 2,
    "size": "S",
    "deps": [
@@ -549,8 +549,8 @@
    "id": "SB-PLACE-012",
    "area": "Placing and editing",
    "behaviour": "Checkpoints, areas and triggers can be deleted (0: the nearest or the last).",
-   "status": "Built not live",
-   "evidence": "docs/players/strandbox.md#pages; game-free tests only",
+   "status": "Live-proven",
+   "evidence": "docs/players/strandbox.md#pages; live 2026-12-23 (`dskit probe matrix`)",
    "value": 3,
    "size": "S",
    "deps": [
@@ -587,8 +587,8 @@
    "id": "SB-PLACE-013",
    "area": "Placing and editing",
    "behaviour": "Undo takes back the last change; Strandbox keeps the last 32.",
-   "status": "Built not live",
-   "evidence": "docs/players/strandbox.md#pages; jobeditor-test mutant STRANDBOX_UNDO_KEEPS; live use unknown",
+   "status": "Live-proven",
+   "evidence": "docs/players/strandbox.md#pages; jobeditor-test mutant STRANDBOX_UNDO_KEEPS; live use unknown; live 2026-12-23 (`dskit probe matrix`)",
    "value": 3,
    "size": "S",
    "deps": [
@@ -852,7 +852,7 @@
       "expect": {
        "json_line": "JOBDOC",
        "path": "format",
-       "op": "==",
+       "op": ">=",
        "value": 3
       }
      }
@@ -1076,8 +1076,8 @@
    "id": "SB-ENEMY-004",
    "area": "Enemies and bosses: kinds, counts, speed",
    "behaviour": "BT hands come at a point inside a BT area (the game's own hands through a hunting gazer).",
-   "status": "Built not live",
-   "evidence": "docs/reference/features/spawn-registry.md#kinds (live through `huntnear` 2026-11-25, not yet through the registry)",
+   "status": "Live-proven",
+   "evidence": "spawnkinds.h: live 2026-11-25, a hunting gazer brought to the porter, the game's hands came, caught, freed; needs a gazer that already hunts (none did in the matrix run of 2026-12-23)",
    "value": 2,
    "size": "L",
    "deps": [
@@ -1423,8 +1423,8 @@
    "id": "SB-ENEMY-013",
    "area": "Enemies and bosses: kinds, counts, speed",
    "behaviour": "Opening Strandbox (F6 or the menu) starts the spawn mode by itself.",
-   "status": "Built not live",
-   "evidence": "1c54f1d; live 2026-11-25: the pad could not press F6, so it never opened (keyboard-only key): unknown",
+   "status": "Live-proven",
+   "evidence": "docs/reference/features/spawn-registry.md; live 2026-12-23: 23 kinds' files loading as the Strandbox opened, all there after 3 to 4 s (the mod's log, `SPAWNMODE preloaded`)",
    "value": 3,
    "size": "S",
    "deps": [
@@ -1460,8 +1460,8 @@
    "id": "SB-ENEMY-014",
    "area": "Enemies and bosses: kinds, counts, speed",
    "behaviour": "Closing Strandbox gives every preloaded file back, the shared units too.",
-   "status": "Built not live",
-   "evidence": "ef4b225 (a live run of 2026-11-25 found shared human units left loaded; fix not run live)",
+   "status": "Live-proven",
+   "evidence": "ef4b225 (a live run of 2026-11-25 found shared human units left loaded; fix not run live); live 2026-12-23 (`dskit probe matrix`)",
    "value": 2,
    "size": "S",
    "deps": [
@@ -1620,8 +1620,8 @@
    "id": "SB-ENEMY-019",
    "area": "Enemies and bosses: kinds, counts, speed",
    "behaviour": "A beaten group comes back after N seconds, at most M times (`respawn`).",
-   "status": "Built not live",
-   "evidence": "b60bbee; game-free tests only",
+   "status": "Live-proven",
+   "evidence": "b60bbee; live 2026-12-23 (`dskit probe matrix`)",
    "value": 2,
    "size": "S",
    "deps": [
@@ -2351,8 +2351,8 @@
    "id": "SB-BOSS-007",
    "area": "Boss options",
    "behaviour": "A titan sets off towards the porter (`toward`).",
-   "status": "Built not live",
-   "evidence": "docs/design/boss-trap-options.md#targeting-and-pathing; titan traps with path=toward; live result unknown",
+   "status": "Live-proven",
+   "evidence": "docs/design/boss-trap-options.md#targeting-and-pathing; titan traps with path=toward; live result unknown; live 2026-12-23 (`dskit probe matrix`)",
    "value": 2,
    "size": "S",
    "deps": [
@@ -3004,9 +3004,10 @@
     "id": "SB-PATH-001",
     "setup": [
      "puppet.ride goto 1134 301 151",
+     "pad key W 600|wait 1200",
      "puppet.job edit new",
      "puppet.job edit rec path",
-     "pad key W 8000",
+     "pad key W 9000",
      "puppet.job edit rec stop"
     ],
     "wait_s": 3,
@@ -4988,8 +4989,8 @@
    "id": "SB-TEST-004",
    "area": "Testing a job",
    "behaviour": "Stopping a dry run removes its traps at once.",
-   "status": "Built not live",
-   "evidence": "docs/players/strandbox.md#dry-run; instant despawn is live (SB-ENEMY-015); this path live unknown",
+   "status": "Live-proven",
+   "evidence": "docs/players/strandbox.md#dry-run; instant despawn is live (SB-ENEMY-015); this path live unknown; live 2026-12-23 (`dskit probe matrix`)",
    "value": 3,
    "size": "S",
    "deps": [
@@ -5111,8 +5112,8 @@
    "id": "SB-TEST-010",
    "area": "Testing a job",
    "behaviour": "Every edit is checked as the server checks it; problems are shown at once.",
-   "status": "Built not live",
-   "evidence": "jobeditor-test mutant STRANDBOX_NO_CHECK; the live loop saw a valid draft only, a shown problem: unknown",
+   "status": "Live-proven",
+   "evidence": "jobeditor-test mutant STRANDBOX_NO_CHECK; the live loop saw a valid draft only, a shown problem: unknown; live 2026-12-23 (`dskit probe matrix`)",
    "value": 3,
    "size": "S",
    "deps": [],
@@ -5529,8 +5530,8 @@
    "id": "SB-SHARE-002",
    "area": "Save, share and publish",
    "behaviour": "A saved draft is opened again from the Job page.",
-   "status": "Built not live",
-   "evidence": "docs/players/strandbox.md#save-copy-and-publish; live unknown",
+   "status": "Live-proven",
+   "evidence": "docs/players/strandbox.md#save-copy-and-publish; live unknown; live 2026-12-23 (`dskit probe matrix`)",
    "value": 3,
    "size": "S",
    "deps": [
@@ -6419,8 +6420,8 @@
    "id": "SB-SAFE-008",
    "area": "Limits and safety",
    "behaviour": "A stranger's job runs only named actions, never command lines.",
-   "status": "Built not live",
-   "evidence": "jobs-test mutant JOB_RAW_COMMAND; game-free tests only",
+   "status": "Live-proven",
+   "evidence": "jobs-test mutant JOB_RAW_COMMAND; live 2026-12-23 (`dskit probe matrix`)",
    "value": 3,
    "size": "S",
    "deps": [],

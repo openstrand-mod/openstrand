@@ -26,7 +26,7 @@ std::optional<Grant> grant(const std::string& body){
         auto n=d.get("cases").integer(-1),area=d.get("area").integer();if(n<0||n>1000||area<=0||area>65535)return {};g.cases=unsigned(n);g.area=uint32_t(area);return g;
     }catch(const std::exception&){return {};}
 }
-std::string body(const State& s,const std::string& target){json::Value d=json::Value::object();d.set("play",s.play);d.set("vehicle",s.vehicle.value_or(true));d.set("cases",s.cases?int64_t(*s.cases):int64_t(-1));if(!target.empty())d.set("target",target);return d.dump();}
+std::string body(const State& s,const std::string& target){json::Value d=json::Value::object();d.set("play",s.play);d.set("open",s.open);d.set("vehicle",s.vehicle.value_or(true));d.set("cases",s.cases?int64_t(*s.cases):int64_t(-1));if(!target.empty())d.set("target",target);return d.dump();}
 std::optional<std::vector<std::array<double,3>>> structures(const std::vector<uint8_t>& table,mod::ImageBase base,uint64_t size){
     if(table.size()!=size_t(mod::structures::MaxRecords)*mod::structures::Stride||!base||!size||size>UINT64_MAX-base)return {};
     std::vector<std::array<double,3>> out;

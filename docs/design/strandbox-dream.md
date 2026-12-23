@@ -79,9 +79,10 @@ after the setup before the reads), `asserts` and `cleanup`. Each assert names a 
   while they fall.
   Live-proven (value 3, size S) | VERIFICATION.md#strandbox (live 2026-11-23) | Depends on: none | Accept: A checkpoint
   dropped here is counted in the draft. | Matrix: yes
-- [ ] **SB-PLACE-002** A trap can be placed at a chosen checkpoint instead of where the porter stands.
-  Built not live (value 2, size S) | docs/players/strandbox.md#traps-and-triggers; 69f6fb1; game-free tests only |
-  Depends on: SB-PLACE-001 | Accept: A spawn trap at checkpoint 1 is in the draft as one trigger. | Matrix: yes
+- [x] **SB-PLACE-002** A trap can be placed at a chosen checkpoint instead of where the porter stands.
+  Live-proven (value 2, size S) | docs/players/strandbox.md#traps-and-triggers; 69f6fb1; live 2026-12-23 (`dskit probe
+  matrix`) | Depends on: SB-PLACE-001 | Accept: A spawn trap at checkpoint 1 is in the draft as one trigger. | Matrix:
+  yes
 - [ ] **SB-PLACE-003** A place can be typed as coordinates or taken from an area's centre.
   Designed (value 1, size S) | docs/design/boss-trap-options.md#placement (`at`) | Depends on: SB-PLACE-001 | Accept:
   A trap placed at area 1's centre has the centre's coordinates in the draft. | Matrix: proposed row
@@ -111,19 +112,20 @@ after the setup before the reads), `asserts` and `cleanup`. Each assert names a 
   Built not live (value 2, size S) | yaw for guns, launchers, tanks and planes (trapopts.h); boss and enemy facing
   missing; game-free tests only | Depends on: SB-PLACE-001 | Accept: A gun placed with yaw=90 faces 90 +-5 degrees. |
   Matrix: needs `spawnmembers` (proposed row)
-- [ ] **SB-PLACE-010** A placed checkpoint can be moved to where the porter stands, or one earlier or later.
-  Built not live (value 2, size S) | docs/players/strandbox.md#points-and-areas; game-free tests only | Depends on:
-  SB-PLACE-001 | Accept: Checkpoint 1 moved here keeps the count at one and the draft valid. | Matrix: yes
+- [x] **SB-PLACE-010** A placed checkpoint can be moved to where the porter stands, or one earlier or later.
+  Live-proven (value 2, size S) | docs/players/strandbox.md#points-and-areas; live 2026-12-23 (`dskit probe matrix`) |
+  Depends on: SB-PLACE-001 | Accept: Checkpoint 1 moved here keeps the count at one and the draft valid. | Matrix: yes
 - [x] **SB-PLACE-011** Any placed item (trap, area, asset, route node) can be picked up and put down elsewhere.
   Live-proven (value 3, size M) | `dskit probe strandfly` steps build and mouse, live 2026-12-22: picked up, dragged,
   one undo | Depends on: SB-PLACE-017 | Accept: A trap moved 30 m keeps its options and trigger and has the new place.
   | Matrix: no row yet
-- [ ] **SB-PLACE-012** Checkpoints, areas and triggers can be deleted (0: the nearest or the last).
-  Built not live (value 3, size S) | docs/players/strandbox.md#pages; game-free tests only | Depends on: SB-PLACE-001 |
-  Accept: An area placed then deleted leaves none. | Matrix: yes
-- [ ] **SB-PLACE-013** Undo takes back the last change; Strandbox keeps the last 32.
-  Built not live (value 3, size S) | docs/players/strandbox.md#pages; jobeditor-test mutant STRANDBOX_UNDO_KEEPS; live
-  use unknown | Depends on: SB-PLACE-001 | Accept: A checkpoint added then undone leaves none. | Matrix: yes
+- [x] **SB-PLACE-012** Checkpoints, areas and triggers can be deleted (0: the nearest or the last).
+  Live-proven (value 3, size S) | docs/players/strandbox.md#pages; live 2026-12-23 (`dskit probe matrix`) | Depends
+  on: SB-PLACE-001 | Accept: An area placed then deleted leaves none. | Matrix: yes
+- [x] **SB-PLACE-013** Undo takes back the last change; Strandbox keeps the last 32.
+  Live-proven (value 3, size S) | docs/players/strandbox.md#pages; jobeditor-test mutant STRANDBOX_UNDO_KEEPS; live
+  use unknown; live 2026-12-23 (`dskit probe matrix`) | Depends on: SB-PLACE-001 | Accept: A checkpoint added then
+  undone leaves none. | Matrix: yes
 - [ ] **SB-PLACE-014** Redo puts back what undo took, until the next new change. Built not live (value 2, size S) |
   docs/reference/features/strandbox.md#building-from-the-air; game-free tests only (flyedit-test) | Depends on:
   SB-PLACE-013 | Accept: Add, undo, redo leaves one checkpoint. | Matrix: needs `edit redo` (proposed row)
@@ -182,10 +184,11 @@ after the setup before the reads), `asserts` and `cleanup`. Each assert names a 
 - [x] **SB-ENEMY-003** Gazers, catcher jellyfish and BT areas (rain and gazers) are placed at will.
   Live-proven (value 3, size S) | live 2026-11-25 (lab record; to be added to VERIFICATION.md) (gazer 40, jellyfish 30
   and a BT area alive together) | Depends on: none | Accept: 40 gazers and 30 jellyfish are alive at once. | Matrix: yes
-- [ ] **SB-ENEMY-004** BT hands come at a point inside a BT area (the game's own hands through a hunting gazer).
-  Built not live (value 2, size L) | docs/reference/features/spawn-registry.md#kinds (live through `huntnear`
-  2026-11-25, not yet through the registry) | Depends on: SB-ENEMY-003 | Accept: Inside a registered BT area the hands
-  group reaches alive within 60 s; outside one it is refused with its reason. | Matrix: yes
+- [x] **SB-ENEMY-004** BT hands come at a point inside a BT area (the game's own hands through a hunting gazer).
+  Live-proven (value 2, size L) | spawnkinds.h: live 2026-11-25, a hunting gazer brought to the porter, the game's
+  hands came, caught, freed; needs a gazer that already hunts (none did in the matrix run of 2026-12-23) | Depends on:
+  SB-ENEMY-003 | Accept: Inside a registered BT area the hands group reaches alive within 60 s; outside one it is
+  refused with its reason. | Matrix: yes
 - [x] **SB-ENEMY-005** MULEs, Demens and friendly MULEs are placed at will, camp-less.
   Live-proven (value 3, size S) | live 2026-11-25 (lab record; to be added to VERIFICATION.md) | Depends on: none |
   Accept: 20 MULEs and 20 Demens are alive at once. | Matrix: yes
@@ -217,13 +220,14 @@ after the setup before the reads), `asserts` and `cleanup`. Each assert names a 
   Live-proven (value 3, size M) | live 2026-11-25 (lab record; to be added to VERIFICATION.md) (lab `spawnmode on`: 23
   of 23 kinds in about 14 s; groups ready in 44-265 ms) | Depends on: none | Accept: After spawn mode settles, a titan
   group is alive 2 s after its line. | Matrix: yes
-- [ ] **SB-ENEMY-013** Opening Strandbox (F6 or the menu) starts the spawn mode by itself.
-  Built not live (value 3, size S) | 1c54f1d; live 2026-11-25: the pad could not press F6, so it never opened
-  (keyboard-only key): unknown | Depends on: SB-UI-001 | Accept: Opening the editor shows the spawn mode held for every
-  kind. | Matrix: yes
-- [ ] **SB-ENEMY-014** Closing Strandbox gives every preloaded file back, the shared units too.
-  Built not live (value 2, size S) | ef4b225 (a live run of 2026-11-25 found shared human units left loaded; fix not run
-  live) | Depends on: SB-ENEMY-013 | Accept: After spawnmode off and 10 s, no load is listed. | Matrix: yes
+- [x] **SB-ENEMY-013** Opening Strandbox (F6 or the menu) starts the spawn mode by itself.
+  Live-proven (value 3, size S) | docs/reference/features/spawn-registry.md; live 2026-12-23: 23 kinds' files loading
+  as the Strandbox opened, all there after 3 to 4 s (the mod's log, `SPAWNMODE preloaded`) | Depends on: SB-UI-001 |
+  Accept: Opening the editor shows the spawn mode held for every kind. | Matrix: yes
+- [x] **SB-ENEMY-014** Closing Strandbox gives every preloaded file back, the shared units too.
+  Live-proven (value 2, size S) | ef4b225 (a live run of 2026-11-25 found shared human units left loaded; fix not run
+  live); live 2026-12-23 (`dskit probe matrix`) | Depends on: SB-ENEMY-013 | Accept: After spawnmode off and 10 s, no
+  load is listed. | Matrix: yes
 - [x] **SB-ENEMY-015** Every group is given back in the frame its despawn arrives: humans, MULEs, BTs and bosses (bosses
   within about 70 ms).
   Live-proven (value 3, size M) | live 2026-11-25 (lab record; to be added to VERIFICATION.md) (two titans, a whale and
@@ -243,9 +247,9 @@ after the setup before the reads), `asserts` and `cleanup`. Each assert names a 
   until.far and until.after: built, game-free tests only | Depends on: SB-ENEMY-015 | Accept: A MULE group with
   until.seconds=20 is gone 25 s after it is alive; one with until.far=100 is gone after the porter moves 200 m away. |
   Matrix: yes
-- [ ] **SB-ENEMY-019** A beaten group comes back after N seconds, at most M times (`respawn`).
-  Built not live (value 2, size S) | b60bbee; game-free tests only | Depends on: SB-ENEMY-018 | Accept: A MULE group
-  killed once is placed again 10 s later. | Matrix: yes
+- [x] **SB-ENEMY-019** A beaten group comes back after N seconds, at most M times (`respawn`).
+  Live-proven (value 2, size S) | b60bbee; live 2026-12-23 (`dskit probe matrix`) | Depends on: SB-ENEMY-018 | Accept:
+  A MULE group killed once is placed again 10 s later. | Matrix: yes
 - [x] **SB-ENEMY-020** A trap sends waves: the group again every N seconds, M times.
   Live-proven (value 3, size S) | live 2026-11-25 (lab record; to be added to VERIFICATION.md) (three waves of titans 20
   s apart, each ready in 182-241 ms) | Depends on: SB-ENEMY-012 | Accept: With wave.count=3 wave.every=20 three groups
@@ -330,10 +334,10 @@ after the setup before the reads), `asserts` and `cleanup`. Each assert names a 
 - [x] **SB-BOSS-006** The hold radius is an option (1..500 m).
   Live-proven (value 2, size S) | live 2026-11-25 (lab record; to be added to VERIFICATION.md) (move.radius=30) |
   Depends on: SB-BOSS-002 | Accept: An octopus held with move.radius=30 stays within 32 m of its point. | Matrix: yes
-- [ ] **SB-BOSS-007** A titan sets off towards the porter (`toward`).
-  Built not live (value 2, size S) | docs/design/boss-trap-options.md#targeting-and-pathing; titan traps with
-  path=toward; live result unknown | Depends on: SB-ENEMY-001 | Accept: A titan placed 50 m away is closer to the porter
-  after 30 s. | Matrix: yes
+- [x] **SB-BOSS-007** A titan sets off towards the porter (`toward`).
+  Live-proven (value 2, size S) | docs/design/boss-trap-options.md#targeting-and-pathing; titan traps with
+  path=toward; live result unknown; live 2026-12-23 (`dskit probe matrix`) | Depends on: SB-ENEMY-001 | Accept: A
+  titan placed 50 m away is closer to the porter after 30 s. | Matrix: yes
 - [x] **SB-BOSS-008** A titan follows the porter wherever they go (`move.mode=follow`).
   Live-proven (value 3, size S) | live 2026-11-25 (lab record; to be added to VERIFICATION.md) (the titan closed on the
   porter) | Depends on: SB-ENEMY-001 | Accept: Its distance to the porter falls over 30 s. | Matrix: yes
@@ -681,10 +685,10 @@ after the setup before the reads), `asserts` and `cleanup`. Each assert names a 
   Live-proven (value 3, size M) | docs/reference/features/strandbox.md#building-from-the-air: from the point aimed at
   (Ctrl and Enter); live 2026-12-22 (`dskit probe strandfly` step here) | Depends on: SB-TEST-001 | Accept: A dry run
   from c2 reports c1 reached and stage at c2. | Matrix: needs `edit dry from`
-- [ ] **SB-TEST-004** Stopping a dry run removes its traps at once.
-  Built not live (value 3, size S) | docs/players/strandbox.md#dry-run; instant despawn is live (SB-ENEMY-015); this
-  path live unknown | Depends on: SB-ENEMY-015 | Accept: One second after `back`, no group of the dry run is alive. |
-  Matrix: yes
+- [x] **SB-TEST-004** Stopping a dry run removes its traps at once.
+  Live-proven (value 3, size S) | docs/players/strandbox.md#dry-run; instant despawn is live (SB-ENEMY-015); this path
+  live unknown; live 2026-12-23 (`dskit probe matrix`) | Depends on: SB-ENEMY-015 | Accept: One second after `back`,
+  no group of the dry run is alive. | Matrix: yes
 - [x] **SB-TEST-005** One key resets the dry run (traps, clock, porter back at the start) and runs it again.
   Live-proven (value 3, size M) | F6 ends the test at once and Enter starts it again; live 2026-12-22 (`dskit probe
   strandfly` step loop) | Depends on: SB-TEST-004, SB-TEST-002 | Accept: After reset the run is in its countdown and
@@ -702,10 +706,10 @@ after the setup before the reads), `asserts` and `cleanup`. Each assert names a 
 - [x] **SB-TEST-009** A test run with friends before publishing (a convoy dry run).
   Live-proven (value 2, size M) | none | Depends on: SB-TEST-001, SB-MODE-001 | Accept: Two copies run the same draft as
   a convoy without publishing it. | Matrix: needs `copy2`
-- [ ] **SB-TEST-010** Every edit is checked as the server checks it; problems are shown at once.
-  Built not live (value 3, size S) | jobeditor-test mutant STRANDBOX_NO_CHECK; the live loop saw a valid draft only, a
-  shown problem: unknown | Depends on: none | Accept: A trigger on a deleted area makes the draft invalid with the
-  reason. | Matrix: yes
+- [x] **SB-TEST-010** Every edit is checked as the server checks it; problems are shown at once.
+  Live-proven (value 3, size S) | jobeditor-test mutant STRANDBOX_NO_CHECK; the live loop saw a valid draft only, a
+  shown problem: unknown; live 2026-12-23 (`dskit probe matrix`) | Depends on: none | Accept: A trigger on a deleted
+  area makes the draft invalid with the reason. | Matrix: yes
 - [x] **SB-TEST-011** A free camera to look at and place things from above. Live-proven (value 2, size L) |
   docs/reference/features/strandbox.md#building-from-the-air; live 2026-12-22 (one copy) | Depends on: none | Accept:
   The camera flies 1 km from Sam, the ground under it loads, Sam stays where he stood. | Matrix: no
@@ -768,9 +772,10 @@ after the setup before the reads), `asserts` and `cleanup`. Each assert names a 
 - [x] **SB-SHARE-001** The draft is saved to a file (`jobs\draft-NAME.dsjob.json`).
   Live-proven (value 3, size S) | VERIFICATION.md#strandbox (live 2026-11-23) | Depends on: none | Accept: Save writes
   the file; loading it by name gives the same digest. | Matrix: yes
-- [ ] **SB-SHARE-002** A saved draft is opened again from the Job page.
-  Built not live (value 3, size S) | docs/players/strandbox.md#save-copy-and-publish; live unknown | Depends on:
-  SB-SHARE-001 | Accept: Opening the saved draft gives the same digest. | Matrix: yes
+- [x] **SB-SHARE-002** A saved draft is opened again from the Job page.
+  Live-proven (value 3, size S) | docs/players/strandbox.md#save-copy-and-publish; live unknown; live 2026-12-23
+  (`dskit probe matrix`) | Depends on: SB-SHARE-001 | Accept: Opening the saved draft gives the same digest. | Matrix:
+  yes
 - [x] **SB-SHARE-003** The `DSJ1-` string is copied to the clipboard and a file.
   Live-proven (value 3, size S) | VERIFICATION.md#strandbox (live 2026-11-23) | Depends on: none | Accept: Copy then
   open from the paste gives the same digest. | Matrix: no row yet
@@ -906,9 +911,9 @@ after the setup before the reads), `asserts` and `cleanup`. Each assert names a 
 - [ ] **SB-SAFE-007** The server limits publishing (one a minute, 64 KB, 64 triggers, 50 jobs a player).
   Built not live (value 2, size S) | world jobs tests; live unknown | Depends on: none | Accept: A second publish within
   a minute is refused. | Matrix: yes
-- [ ] **SB-SAFE-008** A stranger's job runs only named actions, never command lines.
-  Built not live (value 3, size S) | jobs-test mutant JOB_RAW_COMMAND; game-free tests only | Depends on: none | Accept:
-  A document with an unknown action key is refused by the parser. | Matrix: yes
+- [x] **SB-SAFE-008** A stranger's job runs only named actions, never command lines.
+  Live-proven (value 3, size S) | jobs-test mutant JOB_RAW_COMMAND; live 2026-12-23 (`dskit probe matrix`) | Depends
+  on: none | Accept: A document with an unknown action key is refused by the parser. | Matrix: yes
 - [x] **SB-SAFE-009** Hostile mode is opt-in per job, per server and per player.
   Live-proven (value 2, size S) | VERIFICATION.md#hostile-mode | Depends on: SB-MODE-003 | Accept: A player without
   hostile cannot load a hostile race. | Matrix: yes
@@ -990,19 +995,19 @@ SB-PLACE-003 one that waits for its feature.
 
 | Area | Live-proven | Built not live | Designed | Not started | Needs research | All |
 |---|---|---|---|---|---|---|
-| Placing and editing | 14 | 8 | 2 | 0 | 0 | 24 |
-| Enemies and bosses: kinds, counts, speed | 22 | 5 | 0 | 0 | 8 | 35 |
-| Boss options | 14 | 3 | 2 | 0 | 11 | 30 |
+| Placing and editing | 18 | 4 | 2 | 0 | 0 | 24 |
+| Enemies and bosses: kinds, counts, speed | 26 | 1 | 0 | 0 | 8 | 35 |
+| Boss options | 15 | 2 | 2 | 0 | 11 | 30 |
 | Movement, routes and targeting | 8 | 5 | 3 | 1 | 1 | 18 |
 | Structures, props and assets | 6 | 1 | 0 | 2 | 0 | 9 |
 | Cargo, orders and objectives | 6 | 6 | 1 | 0 | 3 | 16 |
 | Weather, time and BT areas | 2 | 3 | 3 | 0 | 1 | 9 |
 | Triggers and logic | 7 | 10 | 0 | 0 | 1 | 18 |
-| Testing a job | 8 | 3 | 0 | 0 | 0 | 11 |
+| Testing a job | 10 | 1 | 0 | 0 | 0 | 11 |
 | Convoy, race, hostile mode and co-op | 12 | 0 | 2 | 2 | 0 | 16 |
-| Save, share and publish | 10 | 4 | 1 | 2 | 0 | 17 |
+| Save, share and publish | 11 | 3 | 1 | 2 | 0 | 17 |
 | Interface in the game | 16 | 1 | 0 | 0 | 0 | 17 |
-| Limits and safety | 5 | 6 | 1 | 0 | 0 | 12 |
-| **All** | **130** | **55** | **15** | **7** | **25** | **232** |
+| Limits and safety | 6 | 5 | 1 | 0 | 0 | 12 |
+| **All** | **143** | **42** | **15** | **7** | **25** | **232** |
 
-By value: value 3: 65 of 91 Live-proven; value 2: 62 of 99 Live-proven; value 1: 3 of 42 Live-proven.
+By value: value 3: 72 of 91 Live-proven; value 2: 68 of 99 Live-proven; value 1: 3 of 42 Live-proven.

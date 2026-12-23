@@ -20,7 +20,7 @@ std::string count(int64_t n,const char* one,const char* more){return std::to_str
 // Why he cannot go to someone now.
 std::string whyNot(const travel::Here& h){
     return h.why=="rule"?"Going to other players is off on this server.":h.why=="friends"?"On this server you can only go to friends. Add each other under Friends in the launcher.":h.why=="region"?h.name+" is on another part of the map. Travel there first.":
-        h.why=="you"?"Not now: get off your vehicle, put your cargo down, and wait until a scene is over.":h.why=="busy"?h.name+" is busy right now: on a vehicle, in a scene or in a menu. Try again in a moment.":"";}
+        h.why=="you"?"Not now: get off your vehicle, put your cargo down, and wait until a scene is over.":h.why=="busy"?h.name+" is busy right now: in a scene, in a private room or on the way. Try again in a moment.":"";}
 std::string grouped(int64_t n){std::string s=std::to_string(n);for(int i=int(s.size())-3;i>0;i-=3)s.insert(size_t(i),",");return s;}   // 15,165
 std::string modeWord(const std::string& m){return m=="hostile"?"Hostile match":m=="race"?"Against each other":"Together";}
 }

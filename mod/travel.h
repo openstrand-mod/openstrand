@@ -12,7 +12,7 @@
 namespace mod::travel {
 constexpr uint64_t FreshMs=3000;
 constexpr uint64_t OffPollMs=10000;
-struct State {bool play=false;std::optional<bool> vehicle;std::optional<unsigned> cases;};
+struct State {bool play=false;std::optional<bool> vehicle;std::optional<unsigned> cases;bool open=false;};   // open: he can be gone to (also while he rests, rides or writes): out in the world, no scene, no room of his own
 inline bool ready(const State& s,unsigned limit){
 #ifndef MUTANT_TRAVEL_LOCAL
     return s.play&&s.vehicle&&!*s.vehicle&&s.cases&&*s.cases<=limit;

@@ -33,14 +33,15 @@ Reply World::travelCall(const std::string& token,const std::string& method,const
         return true;
 #endif
     };
-    auto ready=[&](uint64_t id){
+    // Whether he may go now (going), or be gone to: a place he has just said he is at, out in the world.
+    auto ready=[&](uint64_t id,bool going){
         auto st=travelStates_.find(id);auto pos=spots_.find(id);
         if(st==travelStates_.end()||pos==spots_.end())return false;
 #ifndef MUTANT_TRAVEL_FRESH
         if(st->second.at>now||now-st->second.at>3||pos->second.at>now||now-pos->second.at>3)return false;
 #endif
 #ifndef MUTANT_TRAVEL_STATE
-        if(!st->second.play||st->second.vehicle||st->second.cases<0||st->second.cases>policy_.travelCases)return false;
+        if(going?!st->second.play||st->second.vehicle||st->second.cases<0||st->second.cases>policy_.travelCases:!st->second.open)return false;
 #endif
         auto& p=pos->second;return p.area&&std::isfinite(p.x)&&std::isfinite(p.y)&&std::isfinite(p.z);
     };
@@ -63,7 +64,7 @@ Reply World::travelCall(const std::string& token,const std::string& method,const
         return true;
     };
     auto permitted=[&](uint64_t id){
-        if(id==me||!enabled()||!ready(me)||!ready(id))return false;
+        if(id==me||!enabled()||!ready(me,true)||!ready(id,false))return false;
 #ifndef MUTANT_TRAVEL_AREA
         if(spots_.at(id).area!=spots_.at(me).area)return false;
 #endif
@@ -76,7 +77,8 @@ Reply World::travelCall(const std::string& token,const std::string& method,const
             auto& play=d.get("play");auto& vehicle=d.get("vehicle");auto& cases=d.get("cases");
             if(play.kind()!=json::Value::Bool||vehicle.kind()!=json::Value::Bool||!cases.isInt())return fail(400,"Travel state is required.");
             double n=cases.real();if(!std::isfinite(n)||n!=std::floor(n)||n< -1||n>1000)return fail(400,"Invalid carried count.");
-            travelStates_[me]={now,play.boolean(),vehicle.boolean(),int64_t(n)};
+            auto& open=d.get("open");if(!open.isNull()&&open.kind()!=json::Value::Bool)return fail(400,"Invalid travel state.");
+            travelStates_[me]={now,play.boolean(),vehicle.boolean(),int64_t(n),open.isNull()?play.boolean()&&!vehicle.boolean():open.boolean()};
             if(d.has("target")){
                 auto text=d.get("target").string();uint64_t target=0;
                 if(text.empty()||text.size()>20)return fail(400,"Invalid target.");
@@ -102,7 +104,7 @@ Reply World::travelCall(const std::string& token,const std::string& method,const
         const bool same=mine!=spots_.end()&&mine->second.area&&mine->second.area==at.area;
         json::Value v=json::Value::object();v.set("id",std::to_string(e.first));v.set("name",at.name.empty()?"Porter":at.name);
         if(const double far=same?std::hypot(at.x-mine->second.x,at.y-mine->second.y):-1;far>=0&&std::isfinite(far))v.set("metres",int64_t(std::lround(far/10)*10));
-        v.set("why",!enabled()?"rule":!friendly(e.first)?"friends":!same?"region":!ready(me)?"you":!ready(e.first)?"busy":"");
+        v.set("why",!enabled()?"rule":!friendly(e.first)?"friends":!same?"region":!ready(me,true)?"you":!ready(e.first,false)?"busy":"");
         if(const auto* p=statsPlayer(e.first);p&&!p->profile.isNull()){   // what his own game says of him (profiles.h)
             v.set("likes",p->profile.get("rlo").integer()+p->profile.get("rln").integer());v.set("walked",p->profile.get("md").integer());v.set("pieces",p->profile.get("db").integer());}
         here.push(v);if(here.items().size()==128)break;}
