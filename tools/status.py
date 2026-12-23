@@ -676,6 +676,15 @@ def count_table(rows, columns, first, total_label='All'):
     return lines
 
 
+def latest_release(root):
+    """The newest version of CHANGELOG.md, as a link: `## v0.6.1 (2026-12-23, alpha)`; what is unreleased has no version yet."""
+    path = Path(root)/'CHANGELOG.md'
+    m = re.search(r'(?m)^## (v\d+\.\d+\.\d+) \((\d{4}-\d\d-\d\d), (\w+)\)$', path.read_text(encoding='utf-8')) if path.exists() else None
+    if not m:
+        raise Invalid('CHANGELOG.md: no "## vX.Y.Z (DATE, alpha)" heading for the latest release')
+    return f'[`{m[1]}`](https://github.com/openstrand-mod/openstrand/releases/tag/{m[1]}) ({m[3]}, {m[2]})'
+
+
 def render_status(root, data):
     out = STATUS_MD
     groups = grouped(data)
@@ -683,7 +692,7 @@ def render_status(root, data):
     old = {}
     for a in data.get('anchor', []):
         old.setdefault(section_id(parts[a['part']], a.get('area')), []).append(a['id'])
-    lines = [GENERATED_MARK, '', template(root, 'STATUS.head.md.in').rstrip('\n'), '', '## Summary', '']
+    lines = [GENERATED_MARK, '', template(root, 'STATUS.head.md.in').rstrip('\n').replace('@RELEASE@', latest_release(root)), '', '## Summary', '']
     rows = []
     for key, title, _, fs in groups:
         counts = {}

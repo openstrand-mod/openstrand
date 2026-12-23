@@ -586,14 +586,15 @@ needs = "game"
 
 [[feature]]
 id = "job-cargo"
-name = "A job's own cargo, tracked and handed in at a terminal or a finish"
+name = "A job's own cargo: crates that stand there with the job, carried to its delivery point"
 pillar = "post-story"
 area = "jobs"
 focus = false
-status = "Planned"
-record = "docs/reference/features/jobs.md#phase-2-spawners-and-the-catalogue"
+status = "Experimental"
+verified = "2026-12-22"
+record = "docs/VERIFICATION.md#main-server"
 next = "research"
-task = "Research creating cargo for a job and handing it in at a terminal (the mod reads and completes standard orders but creates none), then add a `deliver` objective with the job's own cases."
+task = "Hand a job's cargo in at a terminal, as a real order (the mod reads and completes the game's orders but creates none)."
 needs = "game"
 
 [[feature]]
@@ -669,16 +670,17 @@ priority = 2
 
 [[feature]]
 id = "strandbox-key"
-name = "Strandbox's own key, **F6**, without the debug menu (the launcher's publishing setting)"
+name = "Building from the air: **F6** opens Strandbox in the world, with a catalogue, a clear view and every key on **H**"
 pillar = "post-story"
 area = "strandbox"
 focus = false
 keys = ["strandbox_key"]
-status = "In development"
-record = "docs/VERIFICATION.md#strandbox"
+status = "Experimental"
+verified = "2026-12-23"
+record = "docs/VERIFICATION.md#main-server"
 next = "live-test"
-task = "Open and hide Strandbox with **F6** in a real game without test mode or the debug menu (tested without the game only)."
-test = "Setup: **Settings**, turn on **Publish jobs from Strandbox on group servers (opt-in)**; join a group server that allows jobs. Do: in the world press **F6**, then **F6** again. Expect: Strandbox opens with the last or a new draft, then hides."
+task = "Build a job from the air on the main server and publish it, on a PC with another screen size than 1440 lines."
+test = "Setup: **Play online** in the launcher. Do: press **F6**, take a job from **Begin with**, move and change a few things, **Enter** to try it, **P** to publish it; press **H** for all keys and **+** for larger words. Expect: the game's own display is gone while you build and back afterwards; a friend finds the job with **F11**."
 needs = "game"
 
 [[feature]]
@@ -1445,7 +1447,8 @@ name = "Co-op while each player's game stays on its own online service"
 pillar = "both"
 area = "session"
 keys = ["game_service"]
-status = "In development"
+status = "Experimental"
+verified = "partly 2026-12-23"
 record = "docs/VERIFICATION.md#game-service"
 next = "live-test"
 task = "Two accounts online at once, each with a story of its own that can build: one structure said, copied, liked and taken down."
@@ -1510,17 +1513,31 @@ needs = "two-pcs"
 
 [[feature]]
 id = "travel"
-name = "Travelling to another player"
+name = "Going to another player: **Who is here** in the job finder shows everyone on the server, how far away and what they do, and sets you down beside them"
 pillar = "both"
 area = "together"
-keys = ["travel"]
+keys = ["travel", "job_finder"]
 rules = ["travel"]
 status = "In development"
-record = "docs/VERIFICATION.md#go-to-another-player-in-group-play"
+record = "docs/reference/features/job-finder.md"
 next = "live-test"
-task = "Travel to another player in the real game and check the arrival on the ground and the streaming of the area; the ground hit and clearance on arbitrary terrain are unverified."
-test = "Setup: the host sets `travel` to `everyone` in the server's rules (every preset has `nobody`); both join with the launcher. Do: A presses **P**, **Go to player**, picks B with **Next player**, **Go**; then tries again at once. Expect: A arrives standing on the ground near B, not inside a structure and without a fall; B gets a notice; the second try is refused until the cooldown (60 s) ends."
+task = "Go to a player far away from the job finder and come back; check the arrival on the ground."
+test = "Setup: **Play online** with a friend, far apart on the same map, both on foot. Do: press **F11**, choose **Who is here**, your friend, **Enter**; then **F11** and **Go back**. Expect: you stand on the ground beside your friend within a few seconds, not inside a structure and without a fall; your friend is told that you are coming; **Go back** returns you."
 needs = "two-pcs"
+priority = 2
+
+[[feature]]
+id = "porter-profiles"
+name = "Porter profiles: the game's own page about another porter is filled for the players of your server"
+pillar = "both"
+area = "together"
+status = "In development"
+record = "docs/reference/server-api.md#porter-profiles"
+next = "live-test"
+task = "Look at another player's page in the game and check that grades, likes and distance are theirs."
+test = "Setup: two players on one server, both in the world for ten minutes. Do: open the other player's page in the game, for example from a sign or structure of theirs. Expect: their likes, distance and medals, not an empty page."
+needs = "two-pcs"
+priority = 5
 
 # ---- Both parts: The shared world
 

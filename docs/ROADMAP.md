@@ -1,13 +1,14 @@
 # Roadmap
 
-Where OpenStrand is going and what is left before a public release. For players, server hosts and contributors.
-What exists today is in [STATUS.md](../STATUS.md); every open piece of work, with what a contributor or tester does
-next, is in [TASKS.md](TASKS.md). This file keeps the direction and the decisions, and groups planned features by goal
-with links to their rows. Terms are in [GLOSSARY.md](GLOSSARY.md). Items marked **(owner)** need a decision or an
-action from the project's owner.
+Where OpenStrand is going and what comes next. For players, server hosts and contributors. What exists today is in
+[STATUS.md](../STATUS.md); every open piece of work, with what a contributor or tester does next, is in
+[TASKS.md](TASKS.md). This file keeps the direction and the decisions, and groups planned features by goal with links
+to their rows. Terms are in [GLOSSARY.md](GLOSSARY.md). Items marked **(owner)** need a decision or an action from the
+project's owner.
 
 - [Direction](#direction)
-- [Closed alpha](#closed-alpha)
+- [Where it stands](#where-it-stands)
+- [Next](#next)
 - [Jobs and Strandbox](#jobs-and-strandbox)
 - [The OpenStrand link](#the-openstrand-link)
 - [Before a public release](#before-a-public-release)
@@ -15,7 +16,7 @@ action from the project's owner.
 
 ## Direction
 
-Set on 2026-11-16, extended on 2026-11-23 and 2026-11-28. OpenStrand has two parts, and features that serve both
+Set on 2026-11-16, extended on 2026-11-23, 2026-11-28 and 2026-12-23. OpenStrand has two parts, and features that serve both
 ([STATUS.md](../STATUS.md#story-mode) lists them by part):
 
 - **Story mode: playing through the story together.** Two variants, both kept open:
@@ -31,23 +32,34 @@ Set on 2026-11-16, extended on 2026-11-23 and 2026-11-28. OpenStrand has two par
 - **An OpenStrand server run by the players.** It replaces the publisher's online service for the people connected
   to it and shares everything the game's Social Strand System shares (structures, signs, lost cargo, likes, roads),
   all of it rather than a selection.
+- **The normal game too.** Who only wants the comfort switches, or friends beside them, stays on the publisher's online
+  service with their own account; nothing is sent to it twice.
 - **The OpenStrand link.** Servers can be linked: structures travel between them with filters for each direction,
   and players of linked servers see each other.
 
-## Closed alpha
+## Where it stands
 
-Done:
+As of 2026-12-23, v0.6.1, an alpha:
 
-- **(owner)** Rent the test server and deploy `openstrand-server` with `deploy/vps`. First run 2026-11-18: two PCs on one
-  home network joined over the internet and met through the relay (24 ms round trip); F2 marks reached the
-  server's log.
-- **(owner)** Publish `v0.1.0-alpha.1` as a GitHub pre-release (2026-11-18).
-- Other players' gear and carried cargo in group play; no Odradek arm left floating near a hidden player. Both ship
-  in the next release.
+- **A main server is open to everyone.** **Play online** in the launcher needs no invite. **F11** finds jobs and matches there and asks the others.
+- **The story together.** A group plays one story on its own server, from the launcher's **Host a game**. Bosses, cutscenes, orders and cargo are shared. It has been
+  played live by test copies up to order 16; the rest of the story is being played through.
+- **Strandbox.** Anyone builds jobs from the air with the game's own scenery, enemies, bosses, vehicles, weather and songs, alone or together, and publishes them.
+  The full list of what it should do, item by item, is [strandbox-dream.md](design/strandbox-dream.md).
+- **The normal game.** Two ways to stay on the publisher's own online service: with only the comfort switches chosen, and, for testers, in co-op with friends.
+- Steam and the Epic Games Store; the Xbox app copy is experimental and has no building from the air.
 
-Open: the live tests in [TASKS.md](TASKS.md), first [players from other homes](../STATUS.md#other-homes), a
-[real crash caught by the crash recorder](../STATUS.md#crash-recorder), [Setup downloaded from GitHub](../STATUS.md#setup)
-and [diagnostics aligned across more than two logs](../STATUS.md#bug-marks).
+## Next
+
+In this order, unless testers find something that matters more:
+
+1. **Meeting people on the main server.** [Who is here, and go to them](../STATUS.md#travel); each other's [porter profiles](../STATUS.md#porter-profiles); a game that signs in again is let in.
+   Built, for the next version.
+2. **Two friends on the game's own online service.** [Two accounts at once](../STATUS.md#game-service) have to be tried by players with stories of their own.
+3. **More than two players in one place, for real.** Up to 100 simulated ones hold; three game copies were the most in a match.
+4. **The story to its end**, order by order, with a host and at least one friend.
+5. **Strandbox:** an order handed in at a real terminal ([native orders](../STATUS.md#native-orders)), enemies that hunt any player and not only the one whose game runs them, jobs over a link.
+6. **The Xbox app copy** level with Steam.
 
 ## Jobs and Strandbox
 
@@ -62,7 +74,7 @@ player; no blood or cargo damage between players until a fair way to apply a hit
 
 The phases, each feature's state and its next step: [STATUS.md, post-story mode](../STATUS.md#post-story-mode).
 Planned: [more story jobs](../STATUS.md#story-jobs-more), [more job rules](../STATUS.md#job-restrictions-more),
-[a job's own cargo](../STATUS.md#job-cargo), [jobs over an OpenStrand link](../STATUS.md#jobs-link),
+[cargo handed in at a terminal](../STATUS.md#job-cargo), [jobs over an OpenStrand link](../STATUS.md#jobs-link),
 [native custom orders](../STATUS.md#native-orders), [a web editor](../STATUS.md#job-web-editor), hostile
 [contact](../STATUS.md#hostile-contact), [ambushes](../STATUS.md#hostile-ambushes) and
 [hits](../STATUS.md#hostile-hits).

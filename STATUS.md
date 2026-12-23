@@ -8,8 +8,7 @@ game, and a link to the record of that check. For players, server hosts and cont
 
 - Target: DEATH STRANDING DIRECTOR'S CUT on PC, Steam app 1850570, build 13300582. `ds.exe` SHA-256
   `9d5306d7eb2f5d3135c63accc3e74b8f9b029f9d76112a6aae4a38fdbb4edd2b`. Other builds are refused.
-- Latest release: [`v0.4.4`](https://github.com/openstrand-mod/openstrand/releases/tag/v0.4.4) (alpha,
-  2026-12-22).
+- Latest release: [`v0.6.1`](https://github.com/openstrand-mod/openstrand/releases/tag/v0.6.1) (alpha, 2026-12-23).
 - Evidence for every row: [docs/VERIFICATION.md](docs/VERIFICATION.md). Plans: [docs/ROADMAP.md](docs/ROADMAP.md).
   Terms: [docs/GLOSSARY.md](docs/GLOSSARY.md).
 
@@ -43,11 +42,11 @@ Live checks used two or three copies of the game on one PC; the main paths also 
 
 | Group | Supported | Experimental | In development | Planned | All |
 |---|---:|---:|---:|---:|---:|
-| [New — please test](#new--please-test) | 0 | 48 | 46 | 0 | 94 |
+| [New — please test](#new--please-test) | 0 | 49 | 46 | 0 | 95 |
 | [Working](#working) | 42 | 8 | 0 | 0 | 50 |
-| [In development — not ready for testing](#in-development--not-ready-for-testing) | 0 | 35 | 30 | 18 | 83 |
+| [In development — not ready for testing](#in-development--not-ready-for-testing) | 0 | 37 | 29 | 17 | 83 |
 | [Legacy (kept, not developed)](#legacy-kept-not-developed) | 1 | 0 | 0 | 0 | 1 |
-| All | 43 | 91 | 76 | 18 | 228 |
+| All | 43 | 94 | 75 | 17 | 229 |
 
 Open work for contributors and testers: [docs/TASKS.md](docs/TASKS.md).
 Grids: [Strandbox entities](docs/status/entities.md), [story](docs/status/story.md).
@@ -67,7 +66,7 @@ Story co-op features built and not yet verified, or verified once and wanting mo
 |---|---|---|---|---|
 | <a id="story-panel"></a>Story orders on screen: the order strip and the group panel, hold F4 (`story_panel`) | <a id="story-mode"></a><a id="story-together"></a>Story (shared) | Experimental | Partly, 2026-12-05 | [record](docs/VERIFICATION.md#the-group-story-display-story_panel) |
 | <a id="job-finder"></a>Something to play: one key lists the server's jobs and matches, asks everyone, and takes you to the start (`job_finder`, `play_key`; rule `open_play`) | <a id="post-story-mode"></a><a id="post-story-jobs"></a><a id="orders-races-and-jobs"></a>Post-story | Experimental | 2026-12-22 | [record](docs/VERIFICATION.md#main-server) |
-| <a id="game-service"></a>Co-op while each player's game stays on its own online service (`game_service`) | <a id="both-parts"></a><a id="both-session"></a>Both | In development | — | [record](docs/VERIFICATION.md#game-service) |
+| <a id="game-service"></a>Co-op while each player's game stays on its own online service (`game_service`) | <a id="both-parts"></a><a id="both-session"></a>Both | Experimental | Partly, 2026-12-23 | [record](docs/VERIFICATION.md#game-service) |
 | <a id="status-screen"></a>Mod status screen, F5: what runs and what does not work (`status_screen`) | <a id="both-together"></a>Both | Experimental | 2026-12-05 | [reference](docs/reference/features/status-screen.md) |
 | <a id="group-cargo"></a>Cargo through the case ledger: set down, picked up, handed over, story cargo (`case_ledger`; rule `cargo`) | <a id="both-world"></a>Both | Experimental | 2026-12-03 | [record](docs/VERIFICATION.md#cargo-set-down-for-the-others) |
 | <a id="normal-game"></a>The normal game with only the comfort switches: own saves, the game's own online service, nothing of co-op | <a id="foundation"></a><a id="foundation-session"></a>Foundation | Experimental | 2026-12-23 | [record](docs/VERIFICATION.md#comfort) |
@@ -78,6 +77,7 @@ Story co-op features built and not yet verified, or verified once and wanting mo
 | <a id="veteran"></a>I have played this before: no camera swing at BTs, the pages after a delivery, loading screens and cutscenes go by themselves, fewer labels on loaded cargo (`skip_bt_camera`, `skip_results`, `skip_loading_wait`, `skip_scenes`, `cargo_labels`) | Both | Experimental | 2026-12-23 | [record](docs/VERIFICATION.md#veteran) |
 | <a id="self-view"></a>See yourself as your character (`self_character`) | Both | Experimental | 2026-12-21 | [record](docs/VERIFICATION.md#seeing-yourself-as-your-character-self_character) |
 | <a id="own-look"></a>Your own look after a start from another player's save (`keep_own_look`) | Both | Experimental | 2026-12-13 | [reference](docs/reference/features/own-look.md) |
+| <a id="travel"></a>Going to another player: **Who is here** in the job finder shows everyone on the server, how far away and what they do, and sets you down beside them (`travel`, `job_finder`; rule `travel`) | Both | In development | — | [reference](docs/reference/features/job-finder.md) |
 | <a id="story-early-finish"></a>Finishing a story order early (`story_early_finish`) | Story (shared) | Experimental | Partly, 2026-12-01 | [record](docs/VERIFICATION.md#shared-story-cases) |
 | <a id="story-decision-dialogs"></a>Early-finish questions as dialogs of the game's own (`story_dialogs`) | Story (shared) | Experimental | Yes (undated) | [reference](docs/reference/features/group-orders.md#dialogs-story_dialogs) |
 | <a id="job-of-the-day"></a>The job of the day: one of the server's jobs for everyone, with today's best (`job_finder`; rule `open_play`) | Post-story | In development | — | [reference](docs/reference/features/job-finder.md) |
@@ -85,6 +85,7 @@ Story co-op features built and not yet verified, or verified once and wanting mo
 | <a id="story-case-markers"></a>Story cases on the map (`case_markers`) | Story (shared) | Experimental | Partly, 2026-12-05 | [reference](docs/reference/features/story-case-markers.md) |
 | <a id="group-handover"></a>Handing cargo to another player, H (`group_handover`; rule `cargo`) | Both | Experimental | 2026-11-21 | [record](docs/VERIFICATION.md#cargo-handed-to-another-player) |
 | <a id="group-handover-prompt"></a>The next H hand-over action in the game's HUD (`handover_prompt`; rule `cargo`) | Both | In development | — | [record](docs/VERIFICATION.md#hand-over-action-hud) |
+| <a id="porter-profiles"></a>Porter profiles: the game's own page about another porter is filled for the players of your server | Both | In development | — | [reference](docs/reference/server-api.md#porter-profiles) |
 | <a id="shared-story-saves"></a>Shared story: a joining player starts from the host's save, in a playthrough of their own for that server (rules `story_save`, `story_start`) | <a id="story-story"></a>Story (shared) | Experimental | 2026-12-01 | [record](docs/VERIFICATION.md#shared-story-cases) |
 | <a id="cutscenes-together"></a>Cutscenes together, with a vote to skip (`cutscene_skip`, `cutscene_vote_seconds`, `cutscene_together`; rule `cutscene_skip`) | Story (shared, side-by-side) | Experimental | 2026-12-01 | [record](docs/VERIFICATION.md#cutscenes-together) |
 | <a id="group-orders"></a>Orders taken together (`group_orders`) | <a id="both-orders"></a>Both | In development | — | [record](docs/VERIFICATION.md#orders-taken-together-in-group-play) |
@@ -127,7 +128,6 @@ Story co-op features built and not yet verified, or verified once and wanting mo
 | <a id="group-scan"></a>Odradek scans shared (`group_scan`) | Both | In development | — | [record](docs/VERIFICATION.md#odradek-scans-shared-with-the-players-near-in) |
 | <a id="group-roster"></a>Player list and watching from it, hold O (`group_roster`) | Both | In development | — | [record](docs/VERIFICATION.md#the-player-list-and-watching-a-player-in-group) |
 | <a id="group-pull-free"></a>Helping a caught player struggle free (`group_pull_free`) | Both | In development | — | [record](docs/VERIFICATION.md#bt-struggle-assistance) |
-| <a id="travel"></a>Travelling to another player (`travel`; rule `travel`) | Both | In development | — | [record](docs/VERIFICATION.md#go-to-another-player-in-group-play) |
 | <a id="group-world-cargo"></a>Lost cargo the game generates in the open world: one item for the whole group (`share_world_cargo`; rules `cargo`, `world_cargo`) | Both | In development | — | [reference](docs/reference/features/group-cargo.md#generated-lost-cargo-share_world_cargo) |
 | <a id="group-map-cargo"></a>Map-placed cargo: first take claims it for the group (`share_world_cargo`, `case_ledger`; rules `cargo`, `world_cargo`) | Both | In development | — | [reference](docs/reference/features/group-cargo.md#map-placed-cargo-share_world_cargo) |
 | <a id="group-mule-cargo"></a>MULE cargo: shared loot rounds and stolen cases (`share_world_cargo`, `case_ledger`; rules `cargo`, `mule_restock_minutes`) | Both | Experimental | 2026-12-22 | [record](docs/VERIFICATION.md#mule-cargo-share_world_cargo-case_ledger) |
@@ -237,11 +237,11 @@ Built or planned, outside this release's testing focus (story co-op). Kept; do n
 | <a id="convoy-traps"></a>Traps in a convoy: MULEs made in each member's game, the catcher fight shared through fights with visitors; co-op traps (`games`, shared life, cleared, position sync) | Post-story | Experimental | 2026-11-27 | [record](docs/VERIFICATION.md#jobs) |
 | <a id="sync-authority"></a>Enemies with several Sams (`sync=authority`, default for `games=all` walking kinds): each trap member is run by the game whose Sam it engages, the other games show an asleep copy that follows its poses; hand-over when another Sam is nearer | Post-story | Experimental | 2026-12-02 | [record](docs/VERIFICATION.md#jobs) |
 | <a id="job-restrictions-more"></a>More job rules: vehicle kind, cargo damage, weight, equipment, structure use, time of day | Post-story | Planned | — | [reference](docs/reference/features/jobs.md#phase-2-spawners-and-the-catalogue) |
-| <a id="job-cargo"></a>A job's own cargo, tracked and handed in at a terminal or a finish | Post-story | Planned | — | [reference](docs/reference/features/jobs.md#phase-2-spawners-and-the-catalogue) |
+| <a id="job-cargo"></a>A job's own cargo: crates that stand there with the job, carried to its delivery point | Post-story | Experimental | 2026-12-22 | [record](docs/VERIFICATION.md#main-server) |
 | <a id="jobs-link"></a>Jobs and job runs over an OpenStrand link | Post-story | Planned | — | [reference](docs/reference/features/jobs.md#sharing-and-browsing) |
 | <a id="native-orders"></a>Native custom orders: an order at a terminal with its cargo, handed in at another | Post-story | Planned | — | [reference](docs/reference/features/route-challenges.md#planned-extensions) |
 | <a id="strandbox-editor"></a>Strandbox: the in-game job editor, with dry runs (`strandbox`) | Post-story | Experimental | 2026-11-23 | [record](docs/VERIFICATION.md#strandbox) |
-| <a id="strandbox-key"></a>Strandbox's own key, **F6**, without the debug menu (`strandbox_key`; the launcher's publishing setting) | Post-story | In development | — | [record](docs/VERIFICATION.md#strandbox) |
+| <a id="strandbox-key"></a>Building from the air: **F6** opens Strandbox in the world, with a catalogue, a clear view and every key on **H** (`strandbox_key`) | Post-story | Experimental | 2026-12-23 | [record](docs/VERIFICATION.md#main-server) |
 | <a id="job-web-editor"></a>A web editor for jobs on the dashboard's map: polygons and checkpoints | Post-story | In development | — | [reference](docs/reference/features/jobs.md#the-web-job-editor) |
 | <a id="traps"></a>Traps: catcher boss traps and MULE traps spawned in the open world by a job | <a id="post-story-spawning"></a>Post-story | Experimental | 2026-11-23 | [record](docs/VERIFICATION.md#open-world-spawners) |
 | <a id="catcher-anywhere"></a>Catcher fights anywhere, away from a BT area (lab commands `catcherkeep`, `catcherfar`; octopus and quad) | Post-story | Experimental | 2026-11-23 | [record](docs/VERIFICATION.md#open-world-spawners) |
