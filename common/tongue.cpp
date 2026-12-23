@@ -88,6 +88,8 @@ bool Table::find(const std::string& s,std::string& out,int depth,Said as,bool wh
         // Where hardly a word holds two places together, both are to be known: any sentence has an "and".
         if(fits&&p.weak)for(auto& x:p.from)if(x.hole&&!x.number&&fits){std::string v;fits=numberLike(held[x.hole])||find(held[x.hole],v,depth+1,Said::Name);}
         if(!fits)continue;
+        // The full stop of the sentence is not part of what stands in its last place: "Playing: {1}" had a "no save yet." that nothing knows.
+        if(p.from.back().hole&&s.size()>2&&s.back()=='.'&&s[s.size()-2]!='.'){std::string v;if(find(s.substr(0,s.size()-1),v,depth+1,as,whole)){out=v+stop_;return true;}}
         out.clear();
         for(auto& x:p.to){out+=x.text;if(x.hole){std::string v;out+=numberLike(held[x.hole])||!find(held[x.hole],v,depth+1,Said::Name)?held[x.hole]:v;}}
         return true;}
