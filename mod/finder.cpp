@@ -124,13 +124,18 @@ void Finder::type(char32_t c){
     if(c<0x80)search_+=char(c);else if(c<0x800){search_+=char(0xc0|c>>6);search_+=char(0x80|(c&63));}else return;
     card_=0;}
 std::shared_ptr<const overlay::Plan> planOf(const jobs::Job& j){
-    struct At { double x,z,r;uint32_t color;bool zone,mark; };std::vector<At> v;std::vector<std::array<double,2>> way;
+    struct At { double x,z,r;uint32_t color;bool zone,mark; };std::vector<At> v;std::vector<std::array<double,2>> way;std::vector<std::array<std::array<double,2>,4>> feet;
     auto add=[&](const jobs::Point& p,double r,uint32_t c,bool zone=false,bool mark=false){v.push_back({p.x,p.z,r,c,zone,mark});};
     for(auto& a:j.areas){jobs::Point c=a.at;double r=a.radius;
         if(!a.circle){if(a.corners.empty())continue;c={0,0,0};for(auto& q:a.corners){c.x+=q[0];c.z+=q[1];}c.x/=double(a.corners.size());c.z/=double(a.corners.size());r=0;for(auto& q:a.corners)r=std::max(r,std::hypot(q[0]-c.x,q[1]-c.z));}
         add(c,r,a.capture?Amber:Grey,true);}
     for(auto& o:j.objects){const auto& s=o.spawn;
         if(!o.weather.empty())continue;
+        if(const auto* k=scenerykinds::find(o.structure)){   // its real foot, turned as it stands; the smallest things are only clutter on a map
+            if(std::max(k->w,k->d)<20)continue;
+            const double a=o.yaw*3.14159265358979/180,c=std::cos(a),n=std::sin(a),w=k->w*.05,d=k->d*.05;std::array<std::array<double,2>,4> f;size_t i=0;
+            for(auto [x,y]:{std::pair{-w,-d},{w,-d},{w,d},{-w,d}})f[i++]={s.at.x+x*c+y*n,s.at.z-x*n+y*c};
+            feet.push_back(f);continue;}
         if(!o.structure.empty()){add(s.at,0,0xff8ea0ac);continue;}
         if(!o.vehicle.empty()){add(s.at,0,0xffc4e36f);continue;}
         if(!o.cargo.empty()){add(s.at,0,0xff73dcff);continue;}
@@ -146,8 +151,10 @@ std::shared_ptr<const overlay::Plan> planOf(const jobs::Job& j){
     double x0=1e300,x1=-1e300,z0=1e300,z1=-1e300;auto in=[&](double x,double z,double r){x0=std::min(x0,x-r);x1=std::max(x1,x+r);z0=std::min(z0,z-r);z1=std::max(z1,z+r);};
     for(auto& q:v)in(q.x,q.z,q.zone?q.r:0);
     for(auto& q:way)in(q[0],q[1],0);
+    for(auto& f:feet)for(auto& q:f)in(q[0],q[1],0);
     const double wide=std::max({(x1-x0)/.84,(z1-z0)*double(overlay::PlanWide)/.76,40.0}),cx=(x0+x1)/2,cz=(z0+z1)/2;   // metres across the box
     auto out=std::make_shared<overlay::Plan>();auto px=[&](double x){return float(.5+(x-cx)/wide);};auto py=[&](double z){return float(.5-(z-cz)/wide*double(overlay::PlanWide));};
+    for(auto& f:feet){std::array<std::array<float,2>,4> b;for(size_t i=0;i<4;++i)b[i]={px(f[i][0]),py(f[i][1])};out->blocks.push_back(b);}
     for(auto& q:v)out->dots.push_back({px(q.x),py(q.z),float(q.zone?q.r/wide:q.r),q.color,q.zone,q.mark});
     if(way.size()>1)for(auto& q:way)out->way.push_back({px(q[0]),py(q[1])});
     out->across=far(wide)+" across";return out;

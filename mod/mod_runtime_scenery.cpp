@@ -25,7 +25,7 @@ namespace mod_runtime {
             for(auto& o:job->objects)if(const auto* k=mod::scenerykinds::find(o.structure)){const auto& p=o.spawn.at;
                 wants.push_back(mod::scenery::want(o.id,*k,{p.x,p.z,p.y},float(o.yaw),o.lift,o.tilt,std::find(held.begin(),held.end(),o.id)!=held.end()));}
             // The piece in the hand itself, where it would go: seen, but in nobody's way and not in the way of the look at the ground.
-            const bool shows=building&&!flyHand->open()&&!flyWriting&&!editor->dragging()&&flyAim.found&&flyAim.thing.empty();
+            const bool shows=building&&!flyHand->open()&&!flyWriting&&!editor->dragging()&&flyAim.found&&flyAim.thing.empty()&&!sceneryCovers();
             if(shows&&flyHand->item().rfind("kit:",0)==0){size_t n=0;   // a thing of his own: every piece of it
                 for(auto& x:editor->kits())if("kit:"+x.id==flyHand->item())for(auto& o:x.things)if(const auto* k=mod::scenerykinds::find(o.asset))
                     wants.push_back(mod::scenery::want("in the hand/"+std::to_string(n++),*k,{flyAim.at.x+o.at.x,flyAim.at.z+o.at.z,flyAim.at.y+o.at.y},o.yaw,o.lift,o.tilt,true));}
@@ -48,6 +48,14 @@ namespace mod_runtime {
             catch(const std::exception& e){sceneryNoted=true;note((std::string("SCENERY unavailable: ")+e.what()+"\n").c_str());return;}}
         scenerySet->step(wants,flyEditing?flycamView.at:anchor.pose.position,anchor.entity,now,[this](const std::string& t){note(t.c_str());});
     }
+    // Whether the view still rests on what was just placed or is chosen: the next one of it would stand in it.
+    bool Runtime::sceneryCovers() const {
+        const auto& chosen=editor->selected();if(chosen.empty())return false;
+        double x=0,z=0,r=0;size_t n=0;const auto things=editor->things();std::vector<const mod::scene::Object*> v;
+        for(auto& o:things)if(std::find(chosen.begin(),chosen.end(),o.id)!=chosen.end()){v.push_back(&o);x+=o.at.x;z+=o.at.z;++n;}
+        if(!n)return false;
+        x/=double(n);z/=double(n);for(auto* o:v)r=std::max(r,std::hypot(o->at.x-x,o->at.z-z)+(mod::scenerykinds::is(o->asset)?double(o->radius):2.));
+        const auto* k=mod::scenerykinds::find(flyHand->held());return std::hypot(flyAim.at.x-x,flyAim.at.z-z)<r+(k?double(k->radius()):flyHand->item().find(':')!=std::string::npos?r:2.)*.8;}
     // The lab's line (puppet.environment): `scenery put ID LOCATION UUID X Y Z [YAW]` (game axes, z up; Z g: the ground here), `scenery move ID X Y Z [YAW [TILT]]`,
     // `scenery drop ID`, `scenery clear`, `scenery list`, `scenery show CARD FROM X Y Z`.
     void Runtime::sceneryLine(const std::string& text){

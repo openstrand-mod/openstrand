@@ -193,6 +193,7 @@ void plan(const Pen& p,const Plan& m,float x,float y,float w,float in){
     p.box(x,y,w,h,fade(rgb(0x0C131A),in),12*k);d.PushClipRect({x,y},{x+w,y+h},true);
     for(int i=1;i<6;++i)d.AddLine(at(float(i)/6,0),at(float(i)/6,1),fade(0x10ffffff,in),1);
     for(int i=1;i<4;++i)d.AddLine(at(0,float(i)/4),at(1,float(i)/4),fade(0x10ffffff,in),1);
+    for(auto& b:m.blocks){const ImVec2 q[4]={at(b[0][0],b[0][1]),at(b[1][0],b[1][1]),at(b[2][0],b[2][1]),at(b[3][0],b[3][1])};d.AddConvexPolyFilled(q,4,fade(rgb(0x6F7F8B,.55f),in));d.AddPolyline(q,4,fade(rgb(0xA9B8C2,.8f),in),ImDrawFlags_Closed,1*k);}
     for(auto& q:m.dots)if(q.zone){d.AddCircleFilled(at(q.x,q.y),q.r*w,fade((q.color&0xffffff)|0x30000000,in),48);d.AddCircle(at(q.x,q.y),q.r*w,fade((q.color&0xffffff)|0xC0000000,in),48,1.6f*k);}
     for(size_t i=0;i+1<m.way.size();++i)d.AddLine(at(m.way[i][0],m.way[i][1]),at(m.way[i+1][0],m.way[i+1][1]),fade(rgb(0x8BE0FF,.6f),in),2*k);
     for(auto& q:m.dots)if(!q.zone){const auto c=at(q.x,q.y);if(q.mark){d.AddCircleFilled(c,7.5f*k,fade(rgb(0x0C131A),in),24);d.AddCircleFilled(c,5.5f*k,fade(q.color,in),24);}else d.AddCircleFilled(c,std::max(3.2f*k,q.r*w),fade(q.color,in),20);}

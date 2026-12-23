@@ -251,68 +251,6 @@ std::vector<std::string> ideas(const jobeditor::Editor& e,Words of){
     const size_t from=(size_t(std::llabs(std::llround(j.start.at.x)))+size_t(std::llabs(std::llround(j.start.at.z)))+things.size())%n;
     std::vector<std::string> v;for(size_t i=0;i<n;++i)v.push_back(std::string(first[(from+i)%n])+" "+what);
     return v;}
-std::vector<Part> surprise(uint32_t number){
-    uint32_t x=(number*2654435761u^0x9e3779b9u)|1u;auto rnd=[&](int lo,int hi){x^=x<<13;x^=x>>17;x^=x<<5;return lo+int(x%uint32_t(hi-lo+1));};auto chance=[&](int percent){return rnd(1,100)<=percent;};
-    auto pickOf=[&](std::vector<const char*> l){l.erase(std::remove_if(l.begin(),l.end(),[](const char* k){return !find(k);}),l.end());return l.empty()?std::string():std::string(l[size_t(rnd(0,int(l.size())-1))]);};
-    std::vector<Part> v;auto put=[&](const std::string& what,double ahead,double aside,std::vector<std::string> then={}){if(!what.empty())v.push_back({what,ahead,aside,std::move(then)});};
-    auto song=[&]{const auto& l=known();return l.empty()?0u:l[size_t(rnd(0,int(l.size())-1))].id;};
-    std::vector<std::string> rules{"sel none"};
-    // Who is in the way at this place: one kind, how many, how they stand, sometimes only once someone comes near a place before them.
-    auto danger=[&](double ahead,double aside,int hard){
-        const int kind=rnd(0,9);
-        if(kind<=5||hard<2){const auto who=pickOf(hard>1&&chance(50)?std::vector<const char*>{"demens","soldier","soldier_ww2","soldier_vn"}:std::vector<const char*>{"mule","mule","demens","soldier"});
-            std::vector<std::string> l{"set count "+std::to_string(rnd(2,3+hard)),"set size "+std::to_string(rnd(5,14))};if(chance(40))l.push_back("set behaviour hold");if(chance(35))l.push_back("set opt.formation "+std::string(chance(50)?"line":"scatter"));put(who,ahead,aside,l);}
-        else if(kind<=7){put("btarea",ahead,aside,{"set size "+std::to_string(rnd(40,70))});put(chance(70)?"timefall":"storm",ahead,aside,{"set size "+std::to_string(rnd(80,140))});}
-        else{put(pickOf({"gun_demens","gun_ww1","launcher"}),ahead+10,aside);put("mule",ahead,aside,{"set count 2"});}};
-    const int about=rnd(0,4);
-    if(about==0){   // a delivery: cargo here, a place there, two to four things between
-        const int far=rnd(170,320),side=rnd(-90,90),between=rnd(2,4);put("start",0,0);for(int i=0,n=rnd(1,4);i<n;++i)put(pickOf({"resins_small","resins","metals","ceramics","chemicals","special_alloys","chiral_crystals"}),6,-3+3*i);
-        if(chance(70))put(pickOf({"truck","trike"}),2,14);
-        for(int i=1;i<=between;++i){const double t=double(i)/(between+1);danger(far*t,side*t+rnd(-35,35),1+i/2);}
-        if(chance(60))put("shelter",far*.5,side*.5+rnd(25,45));if(chance(35))put("jump_ramp",far*.35,side*.35);
-        put("finish",far,side,{"set size 15"});if(chance(40))rules.push_back("set minutes "+std::to_string(5*rnd(2,4)));}
-    else if(about==1){   // a race: a winding way, something to ride, something on it
-        const int n=rnd(4,7);put("start",0,0);for(int i=0;i<4;++i)put(pickOf({"trike","trike","truck"}),4,-9+6*i);double at=0;
-        for(int i=0;i<n;++i){at+=rnd(50,85);put("checkpoint",at,rnd(-60,60),{"set size "+std::to_string(rnd(8,15))});if(i&&i+1<n&&chance(35))danger(at+20,rnd(-40,40),1);}
-        if(chance(60))put("jump_ramp",at*.4,rnd(-20,20));if(chance(50))put(pickOf({"timefall","storm"}),at*.6,0,{"set size "+std::to_string(rnd(60,150))});rules.push_back(chance(40)?"set mode hostile":"set mode race");}
-    else if(about==2){   // a match: one to three zones with cover
-        const int zones=rnd(1,3);const bool teams=chance(60);put("start",-70,0);for(int i=0;i<zones;++i)put("capture",zones==1?0:rnd(-20,50),zones==1?0:-70+70*i+(zones==2?35:0),{"set size "+std::to_string(rnd(14,28))});
-        for(int i=0,n=rnd(2,4);i<n;++i)put(pickOf({"shelter","watchtower","generator"}),rnd(-30,40),rnd(-80,80),{"set yaw "+std::to_string(15*rnd(0,23))});if(chance(50))put("truck",-60,16);if(chance(45))put(pickOf({"storm","timefall"}),0,0,{"set size 150"});if(chance(40))danger(45,rnd(-60,60),1);
-        rules.push_back(chance(50)?"set mode hostile":"set mode race");if(teams)rules.push_back("set teams 2");rules.push_back("set points "+std::to_string(50*rnd(2,5)));rules.push_back("set minutes 10");}
-    else if(about==3){   // something large to beat, with a place to hide
-        put("start",-80,0);put(pickOf({"titan","whale","quad","octopus"}),0,0);put("shelter",-65,-18);const bool power=chance(60);if(power)put("generator",-65,16);if(!power||chance(50))put("watchtower",-50,rnd(-40,40));if(chance(40))danger(-10,rnd(-60,60),1);rules.push_back("set points 100");rules.push_back("set minutes 15");}
-    else{   // they keep coming
-        put("start",0,0);put("watchtower",8,-14);put("shelter",4,14);
-        for(int i=0,n=rnd(2,3);i<n;++i){const double turn=6.2831853*i/n+rnd(-30,30)*.01,r=rnd(75,110);put(pickOf({"mule","demens","soldier","soldier_ww2"}),r*std::cos(turn),r*std::sin(turn),{"set count "+std::to_string(rnd(2,4)),"set behaviour toward","set opt.wave.count "+std::to_string(rnd(2,5)),"set opt.wave.every "+std::to_string(15*rnd(2,5))});}
-        if(chance(50)){rules.push_back("set survive "+std::to_string(rnd(3,6)));}else{rules.push_back("set points "+std::to_string(50*rnd(2,4)));rules.push_back("set minutes 10");}}
-    if(const unsigned s=song();s&&chance(75))rules.push_back("set song "+std::to_string(s));
-    v.push_back({"",0,0,rules});return v;}
-std::vector<std::string> bar(){return {"checkpoint","finish","resins_small","capture","message","shelter","truck","mule","titan"};}
-namespace { uint32_t dealt=1; }
-void deal(uint32_t number){dealt=number;}
-jobs::Point spot(const Part& p,const jobs::Point& at,double heading){
-    const double h=heading*3.14159265358979/180;return {at.x+p.ahead*std::sin(h)+p.aside*std::cos(h),at.y,at.z+p.ahead*std::cos(h)-p.aside*std::sin(h)};}
-int facing(const Part& p,double heading){const int d=int(std::lround(heading))+std::max(0,p.turn);return (d%360+360)%360;}
-std::vector<std::string> lines(const Part& p,const jobs::Point& on,double heading){
-    char b[200];std::snprintf(b,sizeof b,"put %s %.2f %.2f %.2f",p.what.c_str(),on.x,on.y,on.z);std::vector<std::string> v{b};
-    if(p.turn>=0){if(scenerykinds::is(p.what)||p.what.rfind("look:",0)==0)v[0]+=" "+std::to_string(facing(p,heading));else v.push_back("face "+std::to_string(facing(p,heading)));}
-    if(p.lift)v.push_back("set lift "+std::to_string(p.lift));
-    return v;}
-namespace { std::vector<Part> scene(const std::string& id); }
-std::vector<Part> parts(const std::string& id){
-    if(id=="start:surprise")return surprise(dealt);
-    if(together(id))return scene(id.substr(6));
-    if(id=="start:delivery")return {{"start",0,0,{}},{"resins_small",6,-3,{}},{"resins",6,0,{}},{"metals",6,3,{}},{"truck",2,12,{}},{"mule",60,-12,{"set count 2"}},{"mule",70,14,{}},{"finish",120,0,{"set size 15"}},{"",0,0,{"sel none"}}};
-    if(id=="start:race")return {{"start",0,0,{}},{"trike",5,-4,{}},{"trike",5,4,{}},{"checkpoint",60,20,{}},{"checkpoint",120,-20,{}},{"checkpoint",180,25,{}},{"checkpoint",240,0,{"set size 15"}},{"",0,0,{"sel none","set mode race"}}};
-    if(id=="start:capture")return {{"start",-60,0,{}},{"capture",0,0,{"set size 25"}},{"shelter",0,-45,{}},{"watchtower",0,45,{}},{"storm",0,0,{"set size 150"}},{"",0,0,{"sel none","set mode race","set points 100","set minutes 10"}}};
-    if(id=="start:teams")return {{"start",-90,0,{}},{"capture",0,0,{"set size 20"}},{"capture",30,-85,{"set size 15"}},{"capture",30,85,{"set size 15"}},{"shelter",-10,-30,{}},{"shelter",-10,30,{}},{"truck",-80,-14,{}},{"truck",-80,14,{}},{"",0,0,{"sel none","set mode race","set teams 2","set points 250","set minutes 10"}}};
-    if(id=="start:waves")return {{"start",0,0,{}},{"watchtower",8,-14,{}},{"shelter",4,14,{}},{"generator",-12,0,{}},{"mule",90,0,{"set count 2","set behaviour toward","set opt.wave.count 4","set opt.wave.every 45"}},{"mule",-20,-90,{"set count 2","set behaviour toward","set opt.wave.count 3","set opt.wave.every 60"}},{"",0,0,{"sel none","set points 100","set minutes 10"}}};
-    if(id=="start:heist")return {{"start",-20,0,{}},{"metals",120,0,{}},{"ceramics",123,4,{}},{"resins",117,-4,{}},{"watchtower",105,-18,{}},{"mule",112,10,{"set count 3","set size 14"}},{"mule",135,-12,{"set count 2"}},{"truck",85,40,{}},{"finish",-20,60,{"set size 15"}},{"",0,0,{"sel none"}}};
-    if(id=="start:dead")return {{"start",-20,0,{}},{"resins_small",-14,3,{}},{"btarea",90,0,{"set size 70"}},{"storm",90,0,{"set size 120"}},{"shelter",10,-14,{}},{"finish",190,0,{"set size 15"}},{"",0,0,{"sel none"}}};
-    if(id=="start:ambush")return {{"start",0,0,{}},{"checkpoint",120,0,{"set size 15"}},{"mule",70,-18,{"set count 2"}},{"mule",70,18,{"set count 2"}},{"area",60,0,{"set size 20","link @2","link @3","sel none"}}};
-    if(id=="start:boss")return {{"start",-70,0,{}},{"titan",0,0,{}},{"shelter",-60,-15,{}},{"generator",-60,15,{}},{"",0,0,{"sel none","set points 100","set minutes 15"}}};
-    return {};
-}
 // ---- Whole scenes ----
 namespace {
 // Pieces that go together, looked at in the running game (dskit probe strandfly --steps scenes). Ahead is away from the camera.
@@ -343,7 +281,95 @@ std::vector<Part> scene(const std::string& id){
         put("war2_buld_p002",38,-22,90);put("war2_wall_p009",34,24,270);put("war2_wall_p012",62,2,180);put("mnmd_rbbl_b104_c001",20,-8,0);put("mnmd_rbbl_b104_c001",30,6,90);put("mnmd_rbbl_b104_c001",44,-4,200);
         put("assh_vhcl_p023",14,8,40);who("soldier_ww2",34,0,{"set count 4","set size 10"});}
     return v;}
+// The scenery of a scene around a place of a job, without those who live there.
+void around(std::vector<Part>& v,const std::string& id,double ahead,double aside){for(auto p:scene(id))if(scenerykinds::is(p.what)){p.ahead+=ahead;p.aside+=aside;v.push_back(std::move(p));}}
+// Sandbags in a ring, their fronts out.
+void ring(std::vector<Part>& v,double ahead,double aside,double r,int n){for(int i=0;i<n;++i){const int turn=360*i/n;const double a=turn*3.14159265358979/180;v.push_back({"scenery:assh_sdbg_b002_c016",ahead+r*std::cos(a),aside+r*std::sin(a),{},turn});}}
+// What stands around the ready-made jobs.
+void dress(std::vector<Part>& v,const std::string& id){
+    auto put=[&](const char* piece,double ahead,double aside,int turn){v.push_back({std::string(scenerykinds::Prefix)+piece,ahead,aside,{},turn});};
+    if(id=="start:delivery"){put("assh_vhcl_p018",36,9,70);put("assh_vhcl_p022",48,-7,160);put("mnmd_tent_p025",68,-26,60);put("mnmd_tent_p028",82,26,250);put("mnmd_antn_b002_c001",76,12,0);}
+    else if(id=="start:race"){put("assh_vhcl_p018",92,-3,45);put("assh_vhcl_p021",152,6,120);put("assh_vhcl_p023",208,12,20);}
+    else if(id=="start:capture"){int turn=0;for(auto [a,b]:{std::pair{-10,-12},{10,12}}){put("assh_cntn_b101_c001",a,b,turn);put("assh_cntn_b101_c004",a,-b,turn);turn=90;}for(int a:{-22,22})for(int b:{-6,6})put("assh_sdbg_b002_c016",a,b,0);}
+    else if(id=="start:teams"){put("assh_cntn_b101_c001",-7,-9,90);put("assh_cntn_b101_c004",-7,9,90);put("assh_cntn_b101_c002",9,-10,0);put("assh_cntn_b101_c006",9,10,0);for(int s:{-85,85})for(int i=-1;i<=1;++i)put("assh_sdbg_b002_c016",20,s+i*7,i*12+(i<0?360:0));}
+    else if(id=="start:waves")ring(v,0,0,20,8);
+    else if(id=="start:heist")around(v,"camp",112,0);
+    else if(id=="start:dead")around(v,"street",55,0);
+    else if(id=="start:ambush")around(v,"roadblock",62,0);
+    else if(id=="start:boss"){for(auto [a,b]:{std::pair{-34,-24},{-30,20},{22,-34},{26,30}})put("mnmd_rbbl_b104_c001",a,b,b<0?40:200);put("ruin_wall_p002",-44,34,270);}}
 }
+std::vector<Part> surprise(uint32_t number){
+    uint32_t x=(number*2654435761u^0x9e3779b9u)|1u;auto rnd=[&](int lo,int hi){x^=x<<13;x^=x>>17;x^=x<<5;return lo+int(x%uint32_t(hi-lo+1));};auto chance=[&](int percent){return rnd(1,100)<=percent;};
+    auto pickOf=[&](std::vector<const char*> l){l.erase(std::remove_if(l.begin(),l.end(),[](const char* k){return !find(k);}),l.end());return l.empty()?std::string():std::string(l[size_t(rnd(0,int(l.size())-1))]);};
+    std::vector<Part> v;auto put=[&](const std::string& what,double ahead,double aside,std::vector<std::string> then={}){if(!what.empty())v.push_back({what,ahead,aside,std::move(then)});};
+    auto stand=[&](const std::string& piece,double ahead,double aside,int turn){v.push_back({std::string(scenerykinds::Prefix)+piece,ahead,aside,{},turn});};
+    const char* const wrecks[]={"assh_vhcl_p018","assh_vhcl_p021","assh_vhcl_p022","assh_vhcl_p023","assh_vhcl_p001"};auto wreck=[&](double ahead,double aside){stand(wrecks[rnd(0,4)],ahead,aside,15*rnd(0,23));};
+    auto song=[&]{const auto& l=known();return l.empty()?0u:l[size_t(rnd(0,int(l.size())-1))].id;};
+    std::vector<std::string> rules{"sel none"};
+    // Who is in the way at this place: one kind, how many, how they stand, sometimes only once someone comes near a place before them.
+    auto danger=[&](double ahead,double aside,int hard){
+        const int kind=rnd(0,9);
+        if(kind<=5||hard<2){const auto who=pickOf(hard>1&&chance(50)?std::vector<const char*>{"demens","soldier","soldier_ww2","soldier_vn"}:std::vector<const char*>{"mule","mule","demens","soldier"});
+            std::vector<std::string> l{"set count "+std::to_string(rnd(2,3+hard)),"set size "+std::to_string(rnd(5,14))};if(chance(40))l.push_back("set behaviour hold");if(chance(35))l.push_back("set opt.formation "+std::string(chance(50)?"line":"scatter"));put(who,ahead,aside,l);
+            // They live there, or they hide there.
+            if((who=="mule"||who=="demens")&&chance(55)){stand(chance(50)?"mnmd_tent_p025":"mnmd_tent_p027",ahead+rnd(9,14),aside-rnd(8,13),15*rnd(0,23));if(chance(60))stand("mnmd_tent_p028",ahead+rnd(4,10),aside+rnd(13,18),270);stand("assh_sdbg_b002_c016",ahead-rnd(9,12),aside+rnd(-6,6),0);}
+            else if(chance(40)){stand("mnmd_rbbl_b104_c001",ahead-rnd(6,9),aside+rnd(-8,8),15*rnd(0,23));if(chance(50))wreck(ahead+rnd(-4,8),aside+rnd(9,14));}}
+        else if(kind<=7){put("btarea",ahead,aside,{"set size "+std::to_string(rnd(40,70))});put(chance(70)?"timefall":"storm",ahead,aside,{"set size "+std::to_string(rnd(80,140))});}
+        else{put(pickOf({"gun_demens","gun_ww1","launcher"}),ahead+10,aside);put("mule",ahead,aside,{"set count 2"});}};
+    const int about=rnd(0,4);
+    if(about==0){   // a delivery: cargo here, a place there, two to four things between
+        const int far=rnd(170,320),side=rnd(-90,90),between=rnd(2,4);put("start",0,0);for(int i=0,n=rnd(1,4);i<n;++i)put(pickOf({"resins_small","resins","metals","ceramics","chemicals","special_alloys","chiral_crystals"}),6,-3+3*i);
+        if(chance(70))put(pickOf({"truck","trike"}),2,14);
+        for(int i=1;i<=between;++i){const double t=double(i)/(between+1);danger(far*t,side*t+rnd(-35,35),1+i/2);}
+        if(chance(60))put("shelter",far*.5,side*.5+rnd(25,45));if(chance(35))put("jump_ramp",far*.35,side*.35);
+        if(chance(35))around(v,"street",far*.4,side*.4);else for(int i=0,n=rnd(1,3);i<n;++i)wreck(far*(.2+.25*i),side*(.2+.25*i)+rnd(-12,12));
+        put("finish",far,side,{"set size 15"});if(chance(40))rules.push_back("set minutes "+std::to_string(5*rnd(2,4)));}
+    else if(about==1){   // a race: a winding way, something to ride, something on it
+        const int n=rnd(4,7);put("start",0,0);for(int i=0;i<4;++i)put(pickOf({"trike","trike","truck"}),4,-9+6*i);double at=0;
+        for(int i=0;i<n;++i){at+=rnd(50,85);put("checkpoint",at,rnd(-60,60),{"set size "+std::to_string(rnd(8,15))});if(i&&i+1<n&&chance(35))danger(at+20,rnd(-40,40),1);}
+        if(chance(60))put("jump_ramp",at*.4,rnd(-20,20));for(int i=0,m=rnd(2,5);i<m;++i)wreck(at*(i+1)/(m+1),rnd(-25,25));if(chance(50))put(pickOf({"timefall","storm"}),at*.6,0,{"set size "+std::to_string(rnd(60,150))});rules.push_back(chance(40)?"set mode hostile":"set mode race");}
+    else if(about==2){   // a match: one to three zones with cover
+        const int zones=rnd(1,3);const bool teams=chance(60);put("start",-70,0);for(int i=0;i<zones;++i)put("capture",zones==1?0:rnd(-20,50),zones==1?0:-70+70*i+(zones==2?35:0),{"set size "+std::to_string(rnd(14,28))});
+        for(int i=0,n=rnd(2,4);i<n;++i)put(pickOf({"shelter","watchtower","generator"}),rnd(-30,40),rnd(-80,80),{"set yaw "+std::to_string(15*rnd(0,23))});if(chance(60))around(v,"yard",-16,0);else ring(v,0,0,15,6);if(chance(50))put("truck",-60,16);if(chance(45))put(pickOf({"storm","timefall"}),0,0,{"set size 150"});if(chance(40))danger(45,rnd(-60,60),1);
+        rules.push_back(chance(50)?"set mode hostile":"set mode race");if(teams)rules.push_back("set teams 2");rules.push_back("set points "+std::to_string(50*rnd(2,5)));rules.push_back("set minutes 10");}
+    else if(about==3){   // something large to beat, with a place to hide
+        put("start",-80,0);put(pickOf({"titan","whale","quad","octopus"}),0,0);put("shelter",-65,-18);const bool power=chance(60);if(power)put("generator",-65,16);if(!power||chance(50))put("watchtower",-50,rnd(-40,40));for(int i=0,n=rnd(3,6);i<n;++i)stand(chance(70)?"mnmd_rbbl_b104_c001":"ruin_wall_p002",rnd(-50,40),(i&1?1:-1)*rnd(22,48),15*rnd(0,23));if(chance(40))danger(-10,rnd(-60,60),1);rules.push_back("set points 100");rules.push_back("set minutes 15");}
+    else{   // they keep coming
+        put("start",0,0);put("watchtower",8,-14);put("shelter",4,14);if(chance(70))ring(v,0,0,20,rnd(5,8));
+        for(int i=0,n=rnd(2,3);i<n;++i){const double turn=6.2831853*i/n+rnd(-30,30)*.01,r=rnd(75,110);put(pickOf({"mule","demens","soldier","soldier_ww2"}),r*std::cos(turn),r*std::sin(turn),{"set count "+std::to_string(rnd(2,4)),"set behaviour toward","set opt.wave.count "+std::to_string(rnd(2,5)),"set opt.wave.every "+std::to_string(15*rnd(2,5))});}
+        if(chance(50)){rules.push_back("set survive "+std::to_string(rnd(3,6)));}else{rules.push_back("set points "+std::to_string(50*rnd(2,4)));rules.push_back("set minutes 10");}}
+    if(const unsigned s=song();s&&chance(75))rules.push_back("set song "+std::to_string(s));
+    v.push_back({"",0,0,rules});return v;}
+std::vector<std::string> bar(){return {"checkpoint","finish","resins_small","capture","message","shelter","truck","mule","titan"};}
+namespace { uint32_t dealt=1; }
+void deal(uint32_t number){dealt=number;}
+jobs::Point spot(const Part& p,const jobs::Point& at,double heading){
+    const double h=heading*3.14159265358979/180;return {at.x+p.ahead*std::sin(h)+p.aside*std::cos(h),at.y,at.z+p.ahead*std::cos(h)-p.aside*std::sin(h)};}
+int facing(const Part& p,double heading){const int d=int(std::lround(heading))+std::max(0,p.turn);return (d%360+360)%360;}
+std::vector<std::string> lines(const Part& p,const jobs::Point& on,double heading){
+    char b[200];std::snprintf(b,sizeof b,"put %s %.2f %.2f %.2f",p.what.c_str(),on.x,on.y,on.z);std::vector<std::string> v{b};
+    if(p.turn>=0){if(scenerykinds::is(p.what)||p.what.rfind("look:",0)==0)v[0]+=" "+std::to_string(facing(p,heading));else v.push_back("face "+std::to_string(facing(p,heading)));}
+    if(p.lift)v.push_back("set lift "+std::to_string(p.lift));
+    return v;}
+namespace {
+std::vector<Part> bare(const std::string& id){
+    if(id=="start:delivery")return {{"start",0,0,{}},{"resins_small",6,-3,{}},{"resins",6,0,{}},{"metals",6,3,{}},{"truck",2,12,{}},{"mule",60,-12,{"set count 2"}},{"mule",70,14,{}},{"finish",120,0,{"set size 15"}},{"",0,0,{"sel none"}}};
+    if(id=="start:race")return {{"start",0,0,{}},{"trike",5,-4,{}},{"trike",5,4,{}},{"checkpoint",60,20,{}},{"checkpoint",120,-20,{}},{"checkpoint",180,25,{}},{"checkpoint",240,0,{"set size 15"}},{"",0,0,{"sel none","set mode race"}}};
+    if(id=="start:capture")return {{"start",-60,0,{}},{"capture",0,0,{"set size 25"}},{"shelter",0,-45,{}},{"watchtower",0,45,{}},{"storm",0,0,{"set size 150"}},{"",0,0,{"sel none","set mode race","set points 100","set minutes 10"}}};
+    if(id=="start:teams")return {{"start",-90,0,{}},{"capture",0,0,{"set size 20"}},{"capture",30,-85,{"set size 15"}},{"capture",30,85,{"set size 15"}},{"shelter",-10,-30,{}},{"shelter",-10,30,{}},{"truck",-80,-14,{}},{"truck",-80,14,{}},{"",0,0,{"sel none","set mode race","set teams 2","set points 250","set minutes 10"}}};
+    if(id=="start:waves")return {{"start",0,0,{}},{"watchtower",8,-14,{}},{"shelter",4,14,{}},{"generator",-12,0,{}},{"mule",90,0,{"set count 2","set behaviour toward","set opt.wave.count 4","set opt.wave.every 45"}},{"mule",-20,-90,{"set count 2","set behaviour toward","set opt.wave.count 3","set opt.wave.every 60"}},{"",0,0,{"sel none","set points 100","set minutes 10"}}};
+    if(id=="start:heist")return {{"start",-20,0,{}},{"metals",120,0,{}},{"ceramics",123,4,{}},{"resins",117,-4,{}},{"watchtower",105,-18,{}},{"mule",112,10,{"set count 3","set size 14"}},{"mule",135,-12,{"set count 2"}},{"truck",85,40,{}},{"finish",-20,60,{"set size 15"}},{"",0,0,{"sel none"}}};
+    if(id=="start:dead")return {{"start",-20,0,{}},{"resins_small",-14,3,{}},{"btarea",90,0,{"set size 70"}},{"storm",90,0,{"set size 120"}},{"shelter",10,-14,{}},{"finish",190,0,{"set size 15"}},{"",0,0,{"sel none"}}};
+    if(id=="start:ambush")return {{"start",0,0,{}},{"checkpoint",120,0,{"set size 15"}},{"mule",70,-18,{"set count 2"}},{"mule",70,18,{"set count 2"}},{"area",60,0,{"set size 20","link @2","link @3","sel none"}}};
+    if(id=="start:boss")return {{"start",-70,0,{}},{"titan",0,0,{}},{"shelter",-60,-15,{}},{"generator",-60,15,{}},{"",0,0,{"sel none","set points 100","set minutes 15"}}};
+    return {};
+}
+}
+std::vector<Part> parts(const std::string& id){
+    if(id=="start:surprise")return surprise(dealt);
+    if(together(id))return scene(id.substr(6));
+    auto v=bare(id);if(!v.empty()){dress(v,id);v.push_back({"",0,0,{"sel none"}});}
+    return v;}
 // ---- The settings ----
 namespace {
 int stepOf(int v){return v<20?1:v<100?5:v<300?10:v<1000?50:100;}

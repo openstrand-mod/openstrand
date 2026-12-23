@@ -21,7 +21,7 @@ struct Label { Vec3 at{};std::string text,sub;uint32_t color=0xffffffff;uint16_t
 // A place seen from above, north up, instead of the card's big picture: 0..1 across and down a box PlanWide times as wide as high; r in the
 // box's widths. way: walked in this order.
 constexpr float PlanWide=1.5f;
-struct Plan { struct Dot { float x=0,y=0,r=0;uint32_t color=0xffffffff;bool zone=false,mark=false; };std::vector<Dot> dots;std::vector<std::array<float,2>> way;std::string across; };   // zone: its real size, see-through; mark: start and end
+struct Plan { struct Dot { float x=0,y=0,r=0;uint32_t color=0xffffffff;bool zone=false,mark=false; };std::vector<Dot> dots;std::vector<std::array<float,2>> way;std::string across;std::vector<std::array<std::array<float,2>,4>> blocks={}; };   // zone: its real size, see-through; mark: start and end
 struct Card { std::string name,text,tag,facts,about;uint16_t icon=0;uint32_t tint=0xffffffff;std::string verb="Take";std::shared_ptr<const Plan> plan={}; };
 struct Shelf { std::string name;uint16_t icon=0;uint32_t tint=0xffffffff;size_t count=0; };
 struct Chip { std::string text;uint16_t icon=0;uint32_t tint=0xffffffff; };

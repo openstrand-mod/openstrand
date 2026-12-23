@@ -2,6 +2,7 @@
 """Strandbox from the air on one copy, by the player's own buttons: F6 leaves Sam's body, the view flies up and looks down,
 A places checkpoints where the view meets the ground, one is picked up and dragged, taken back, B returns to Sam.
 Usage: probe_strandfly.py TAG [--dry] | --list."""
+import math
 from probekit import Probe, OUTDOORS
 
 FLY = r'^(STRANDBOX|FLYCAM|PAD) '
@@ -619,10 +620,31 @@ def scenes(p):
     p.pad('F6: up', 'key F6 250', 'wait 4000', 'press B 120', 'wait 400', expect=r'^STRANDBOX flying', capture=show, stop=True)
     for name in ('MULE camp', 'Dead street', 'Container yard', 'Roadblock', 'Trench', 'Bombed square'):
         tag = name.lower().replace(' ', '-'); fly('over the field', 'goto', 1180, 238, 172, 0, 38); p.sleep(1)
-        p.pad(name + ': its card', 'press BACK 120', 'wait 500', *[f'key {"SPACE" if c == " " else c.upper()} 70' for c in name], 'wait 400', 'press A 150', 'wait 2500', capture=show); p.shot(f'scene-{tag}-hand')
+        p.pad(name + ': its card', 'press BACK 120', 'wait 500', *(['press RB 120', 'wait 250', 'press RB 120', 'wait 250'] if tag == 'mule-camp' else ['press RIGHT 120', 'wait 250']), 'wait 400', 'press A 150', 'wait 2500', capture=show); p.shot(f'scene-{tag}-hand')
         p.pad(name + ': placed', 'press A 150', 'wait 3500', expect=r'^STRANDBOX group', bad=r': refused', capture=show); job('nothing chosen', 'sel', 'none'); fly('looked at', 'goto', 1180 - 34, 250 - 30, 178, 45, 30); p.sleep(2); p.shot(f'scene-{tag}-air')
         fly('from the ground', 'goto', 1180, 243, float(ground(p, 1180, 243)) + 1.8, 0, 2); p.sleep(2); p.shot(f'scene-{tag}-ground'); job('all of it', 'undo'); p.sleep(3)
     job('closed', 'close')
+
+
+def sights(p):
+    """Sam on foot in the scenes: what they look like to a player, and that he cannot walk through a container or a wall of sandbags."""
+    import re
+    show = r'^(SCENERY|STRANDBOX|GODMODE|FLYCAM) '; p.ride('goto', *OUTDOORS)
+    job = lambda what, *line, **k: p.command(what, 'puppet.job', ['edit', *line], k.pop('expect', r'^STRANDBOX '), capture=show, kind='native', **k)
+    fly = lambda what, *line: p.command(what, 'puppet.flycam', list(line), r'^FLYCAM ', capture=r'^FLYCAM aim', kind='native', stop=False)
+    def sam():
+        m = re.search(r' sam (-?[\d.]+) (-?[\d.]+) (-?[\d.]+)', p.command('where Sam is', 'puppet.flycam', ['status'], r'^FLYCAM status', capture=r'^FLYCAM ')[1]); return tuple(map(float, m.groups())) if m else (0, 0, 0)
+    p.command('nobody dies on this one', 'puppet.cargo', ['godmode', 'on'], r'^GODMODE', capture=show, stop=False)
+    for k, (name, spots) in enumerate((('MULE camp', ((1180, 241, 0), (1172, 262, 60))), ('Dead street', ((1180, 243, 0), (1184, 300, 180))), ('Container yard', ((1180, 262, 0), (1192, 262, 0))), ('Trench', ((1180, 252, 0),)))):
+        job('a new draft', 'new', expect=r'^STRANDBOX new'); p.awake()
+        p.pad('F6: up', 'key F6 250', 'wait 4000', 'press B 120', 'wait 400', expect=r'^STRANDBOX flying', capture=show, stop=True); fly('over the field', 'goto', 1180, 238, 172, 0, 38); p.sleep(1)
+        right = {0: 2, 1: 3, 2: 4, 3: 6}[k]   # each new hand begins at the checkpoint: two shelves on, then the card
+        p.pad(name + ': its card', 'press BACK 120', 'wait 500', 'press RB 120', 'wait 250', 'press RB 120', 'wait 250', *['press RIGHT 120', 'wait 250'] * (right - 2), 'press A 150', 'wait 2500', capture=show)
+        p.pad(name + ': placed', 'press A 150', 'wait 3500', expect=r'^STRANDBOX group', bad=r': refused', capture=show); p.shot(f'sight-{k}-air'); p.pad('back to Sam', 'key F6 150', 'wait 5000', capture=show); p.awake()
+        for i, (x, y, h) in enumerate(spots):
+            p.ride('place', x, y, ground(p, x, y), h, wait=4); p.awake(); p.shot(f'sight-{k}-sam-{i}'); a = sam(); p.pad('he runs straight ahead', 'key W 4000', 'wait 400', capture=show); b = sam()
+            p.record(f'{name} {i}: he came {math.dist(a, b):.1f} m', None, [f'{a} -> {b}'], 'ok'); p.shot(f'sight-{k}-ran-{i}')
+        job('closed', 'close'); p.sleep(3)
 
 
 def gallery(p):
@@ -739,6 +761,7 @@ STEPS = [('start', 'native', 'F6: Strandbox opens and the camera leaves Sam', st
          ('pieces', 'native', 'the scenery by its cards: seen in the hand, placed, moved, a camp and a street', pieces),
          ('town', 'native', 'how many pieces a game holds, and how fast it still is', town),
          ('scenes', 'native', 'the ready-made scenes: a camp, a street, a yard, a roadblock, a trench, a square', scenes),
+         ('sights', 'native', 'Sam on foot in a camp, a street, a yard and a trench, and against their walls', sights),
          ('gallery', 'native', 'a picture of every piece of scenery there is', gallery),
          ('surprise', 'native', 'three surprises, each seen, placed and played, and things set out in a circle, a line and rows', surprise),
          ('shown', 'native', 'a group to look at while he builds, and one of three that comes', shown),
