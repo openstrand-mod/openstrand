@@ -1,11 +1,13 @@
-// The launcher's face as pictures, without Windows: build/face-shot SCREEN OUT.ppm FONTS/ [WIDTH HEIGHT SCALE] (make build/face-shot).
+// The launcher's face as pictures, without Windows: build/face-shot SCREEN OUT.ppm FONTS/ [WIDTH HEIGHT SCALE] (make build/face-shot). LANGUAGE_CODE=de: in that language.
 #include "face.h"
 #include "../mod/overlay_shot.h"
+#include "../common/tongue.h"
 #include <cstdio>
 #include <cstdlib>
 using namespace launcher::face;
 int main(int n,char** a){
     if(n<4){std::puts("face-shot home|host|settings|over|box OUT.ppm FONTS/ [WIDTH HEIGHT SCALE]");return 2;}
+    if(const char* l=std::getenv("LANGUAGE_CODE"))if(!common::tongue::use(l)){std::puts("no such language");return 2;}
     const std::string what=a[1];const int W=n>5?std::atoi(a[4]):1240,H=n>5?std::atoi(a[5]):800;const float k=n>6?float(std::atof(a[6])):1.f;
     Scene s;s.tabs={{"Play",0xE768},{"Saves",0xE74E},{"Settings",0xE713},{"More",0xE712}};s.version="Free and open source";
     auto add=[&](View& v,Is is,int id,float x,float y,float w,float h,std::string t,std::string sub="",bool on=false)->Node&{Node m;m.id=id;m.is=is;m.at={x,y,w,h};m.text=t;m.sub=sub;m.checked=on;v.nodes.push_back(m);return v.nodes.back();};

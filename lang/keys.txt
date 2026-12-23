@@ -2691,3 +2691,632 @@ Language
 Automatic
 The language of the launcher and of what is drawn over the game: building, the job finder, matches.
 Automatic: the launcher takes the one of Windows, the drawing over the game the one your game is set to.
+
+# ==== In the game's own message feed (short; {1} is a player's name unless it is clear that it is not)
+{1} (x{#2})
+Your partner
+A porter
+{1} sent you a like.
+{1} is down.
+{1} is back on their feet.
+{1} has been caught by BTs.
+{1} got free.
+{1} is calling out.
+{1} is travelling to you.
+{1} pinged a place.
+{1} pinged a place here.
+{1} voided out nearby.
+You helped {1} with the struggle.
+{1} helped your struggle.
+You handed your cargo to {1}.
+{1} offers you cargo: press H to take it.
+{1} takes your cargo.
+{1} took it first.
+{1} did not take it: you keep your cargo.
+{1} did not take it in time: the cargo is back at your feet.
+{1}'s cargo is at your feet: pick it up.
+{1}'s offer has ended.
+Your offer is on its way.
+Your offer was refused.
+Nobody took your cargo: you keep it.
+You keep your cargo.
+Nobody is near enough to hand cargo to.
+You carry no cargo to hand over.
+You are too far from {1}.
+This cargo cannot be handed over.
+The cargo is no longer on you: nothing was handed over.
+This item stays with you: weapons, PCCs, ladders and climbing anchors can be handed over.
+This server does not hand cargo over.
+Too many hand-overs under way.
+Text chat is off on this server.
+Chat: that line cannot be sent.
+Chat: the line did not reach the server.
+Chat: too many lines, wait a moment.
+Spectating {1} (Esc to return)
+Spectate ended.
+Returned camera to Sam.
+Cannot watch right now.
+Cannot watch: player is not nearby.
+Travel complete.
+Travel is off on this server.
+Travel is cooling down.
+Saved; sending to your group.
+Your group can continue from your save.
+A porter here took this order: it is under way for you too. Give it up to go alone.
+A porter on your order handed in part of it.
+A porter on your order completed it.
+The porter who took your order gave it up.
+Cutscene already decided by the group: skipping.
+Cutscene vote ran out: skip again to skip alone.
+Cutscene: skipping alone.
+The game did not skip the cutscene: skip it yourself.
+Moved to a cutscene a teammate started.
+# a job, as it goes: {1} is the job's name in the first ones
+Go to its start.
+{1} loaded (convoy, {#2} stage).
+{1} loaded (convoy, {#2} stages).
+{1} loaded (race, {#2} stage).
+{1} loaded (race, {#2} stages).
+At the start of {1}.
+Start it when everyone is here.
+Go when ready.
+You start {1} together in {#2} s.
+Starting {1} together...
+{1} started together.
+Go!
+{1} abandoned: unloaded.
+{1}: go to the start ({#2} m).
+{1} finished in {#2}.
+Not at the start of {1} when it started: go back and start it again.
+# places in a race ("1st of 3")
+{1} of {#2}
+1st
+2nd
+3rd
+{#1}th
+Zone {1}: {2}
+Version
+My co-op story
+{1} - no save yet
+
+# ==== In the launcher: what it answers, and the pages few see
+The group's server did not answer. Ask the host to start it, check the invite and the host's Windows Firewall, then try again. Your game was not started.
+The group's server did not answer.
+The group's server answered in a form this launcher cannot read (another version?). Your game was not started.
+Your game was not started.
+The server does not know this group's key. Ask the host for a new invite. Your game was not started.
+Your account has no objects on this server yet.
+You have not played on this server yet.
+You are a member.
+Your account on the server is not known.
+Your choices here:
+Your choices for this server:
+Your internet address is {1}
+Your key's short form, for your friends:
+Your own save is further ahead than the host's. Taking the host's save would replace it (it would stay in the history).
+The host's save and yours cannot be compared. Which one do you start from?
+The host is further ahead than you (play time {1}).
+The first time in this playthrough starts from the host's save. Your own save is kept in the history.
+This playthrough always starts from the host's save. Your own save is kept in the history.
+This playthrough always starts from your own save.
+You have no save in this playthrough yet: it starts from the host's save.
+You took a host save into this playthrough before: it continues from your own save.
+The host offers no save.
+The host's save could not be checked after writing. Your present saves were kept.
+Shared story: your newest save is on the server ({1}).
+Your Steam account is not known yet. Start Steam, or play solo once, then join again.
+Your play style could not be set for everyone
+Anyone who has this group's invite can act for any player here: there are no player accounts yet. Join friends' servers only.
+This server knows players by their keys: your launcher's key is you here, and nobody else can sign in, build or withdraw in your name. The traffic is not encrypted: use a LAN or VPN.
+This server's rules ({1} preset; {#2} of {#3} players):
+This server does not show its rules (an OpenStrand server from before the launcher could ask). It shares what every player builds with every player, and has no choices for you.
+This server has no friend lists (an OpenStrand server from before them).
+This server has no list of your objects (an OpenStrand server from before the launcher could ask).
+This server makes no collections (an OpenStrand server from before them).
+This server takes no collections (an OpenStrand server from before them).
+This server does not support job publishing.
+This server does not allow that.
+Could not reach the directory.
+Enter the address of a server directory above (https://HOST), then choose Refresh.
+different version {1}
+Connect to the group server before liking a job.
+Read this server's job rules first.
+This job does not offer that mode.
+Choose convoy, race or hostile mode.
+Choose Here or Original place.
+The queued job belongs to another server. Clear it in Jobs or join that server.
+The server did not confirm the like.
+The server says: {1}
+The server did not take your choices: {1}
+Saved. When you join its server:
+Nothing of this player waits for you.
+Made a member: what they share is shared as the rules say for members.
+No longer a member.
+Rejected: kept for its builder only, not removed.
+This is not a ban: their account stays, and they can sign in and build again. Nobody's save is touched; whether a game that already shows their structures takes them away is not known.
+The rules are changed on the running server: they apply to uploads from now on.
+Close the game before changing playthrough.
+Close the game before taking the host's save.
+Close the game before undoing.
+Give the playthrough a name.
+The active playthrough cannot be deleted. Switch to another one first.
+A playthrough of your own has no server.
+A switch of playthroughs was interrupted. Close the game and start the launcher again to finish it.
+An interrupted change of playthroughs was finished.
+The switch of playthroughs stopped halfway and could not be undone yet. Nothing was lost. Close the game and start the launcher again.
+The playthroughs file is damaged and was left as it is. Your saves are untouched.
+Playthroughs are not available.
+Playthroughs need to know whether the game runs.
+Nothing was lost.
+Earlier co-op saves:
+Copied to the clipboard
+Cannot copy. Try again.
+Clipboard is busy. Try again.
+The test save was not used: {1}
+Turn on at least one switch first. Without one, start the game from {1}
+The normal game, with your own saves. On: {1}
+The normal game runs, but without the switches: {1}
+They change nothing other players see. Even so, playing online with any modification may be against the terms of the game or its service. To play with nothing of OpenStrand, start the game from {1}
+The router did not answer.
+No router answered a port-mapping request (PCP, NAT-PMP or UPnP).
+Forward it to this PC on your router yourself, or use Tailscale; the invite lists only the addresses that work.
+The router did not say its internet address, so the invite lists only your home addresses.
+Another device on your network already uses port {1}.
+Something else is answering on this group's server port and does not know this group's key (an OpenStrand server from another folder, or another program). Close it, or pick another port in Settings, then start again.
+Group server started on this PC; {1}
+Joining the group's server at {1}
+How you play together: {1}
+Everyone who joins plays: {1}
+Now: {1}
+Values:
+Warning: {1}
+Loaded: {1}
+Left out: {1}
+Offered: {1}
+Refused: {1}
+Withdrawn: {1}
+Published on the group server as {1}
+This version turned on: {1}
+Voice: connected ({1})
+Voice: waiting for your game on the relay ({1})
+Wire version: {1}
+{1} (not offered yet)
+Type the new value and choose Set; the server checks it.
+This server has a rule this launcher has no words for yet.
+A number from {#1} to {#2}
+A number from {#1} to {#2} {3}
+The {1} preset has it as {2}
+The {1} preset has it as {2} (as now).
+players: each player's own
+story, together, own or everything: that style for everyone who joins
+That file is too big to be a collection.
+There is no collection in that text: a collection begins with DSK1-.
+Select rows, or give a distance in metres.
+Unknown author
+Clear
+Paste
+Space
+Caps Lock
+Right Alt
+Mouse 4 (Side)
+Mouse 5 (Side)
+Accepted
+Rejected
+Removed
+Imported
+Test
+Title
+Other
+System default
+Details:
+Downloading {1}
+# starting the game, and Setup
+A folder name is not valid Unicode. Choose another folder.
+Cannot check whether the game is running. Close the game and try again.
+The group server (openstrand-server.exe) is missing beside the launcher. Repair the package.
+Windows could not start the shared-world server.
+No ds.exe (Steam) or DeathStranding.exe (Epic Games Store) in the game folder chosen in Settings. Choose the game's folder.
+This game copy is already running. Close it before starting a new session.
+Death Stranding is already running (another copy).
+Close it first: {1} will not start a second one.
+the Epic Games Launcher
+the Xbox app
+This game version ({1}) is unsupported.
+OpenStrand supports the Xbox app's {1}.
+This game build is unsupported.
+Use the Epic Games Store Director's Cut {1}.
+Use Steam Director's Cut build {1}.
+Steam starts Death Stranding from {1}, not from the game folder chosen in Settings ({2}).
+Choose Steam's folder in Settings and install OpenStrand there.
+The Epic Games Launcher starts Death Stranding from {1}, not from the game folder chosen in Settings ({2}).
+Choose that folder in Settings and install OpenStrand there.
+The Xbox app could not start the game. Open the Xbox app, sign in and try again.
+The Epic Games Launcher could not open. Start it, sign in and try again.
+Steam could not open. Start Steam and try again.
+OpenStrand is missing. Install or repair the package first.
+Turn on at least one of the switches first. Without one, start the game from Steam as always.
+Version {1} replaces {2}. Your co-op saves and settings stay.
+Version {1} replaces the one you have. Your co-op saves and settings stay.
+{1}: changed since Setup installed it, so Setup leaves it alone.
+This game build is not the one OpenStrand supports ({1}), so co-op would stay off.
+Your character "{1}" is not offered: it draws nothing outside its cutscene, or is not tested yet. You appear as Sam.
+{1}: {2} is also the hand-over key; the game keeps {3}.
+{1}: {2} is also the route key; the game keeps {3}.
+{1}: {2} cannot be used; the game keeps {3}.
+The name the other players see.
+The network port (udp_port) a game you host uses.
+Lets you watch a player near you make a delivery. Not yet tried in a real game.
+Signs other players put up stand in your game within seconds. Needs a group server that shares structures. Not yet tried.
+Finish alone, meet at your destinations first, or let the story host hand in.
+The key that hands your cargo to the player next to you. Needs New group-play features.
+Press H next to another player's truck, bike or carrier to load the cargo you hold onto it.
+Handing in a story order with cases missing.
+Only the story host hands in.
+
+# ==== The server's rules, on the owner's page and before joining: their names, what they are, their choices
+players
+Most players
+How many player accounts this server takes. 1 makes it a personal archive.
+Player keys
+Whether players are told apart by the key their launcher made. With keys nobody can act in another player's name.
+no keys: whoever has the group's key can act as any player (friends only)
+keys: a player is the key their launcher made
+New accounts per address
+How many accounts one network address may create in the account window. Protects a public server from floods.
+accounts
+no cap
+Account window
+How long the new-account count runs before it starts again.
+seconds
+Requests per second
+How many requests a player account may make each second, across all addresses.
+requests
+Request burst
+How many requests a player account may save up for a burst.
+Whose builds are shared
+Which players' builds are handed to the others. What is not shared is held for its builder alone.
+everyone
+everyone's builds are shared
+members
+only members' builds are shared
+nobody
+nobody's builds are shared
+When shared builds reach others
+Whether what a player shares goes straight to the others or waits for you.
+at once
+after your review (the waiting list)
+never
+never: offers are kept for their builder
+Objects per player
+How many of a player's objects are shared or waiting. Past that they are held for the player.
+objects
+no limit
+When a player takes back what they built
+What the others see when a player withdraws what they shared.
+it stays for the others as a remnant under their name
+it is removed for everyone
+Players' default: share what they build
+What a player who made no choice has chosen about sharing their builds here.
+yes
+shared
+no
+kept for the player alone
+waits for the player's answer
+Players' default: offer the older strand
+Whether a player who made no choice offers the structures their save already holds.
+offered: their game uploads them one by one
+not offered
+Which objects come first
+When an area holds more objects than a game asks for, which are handed first.
+the newest first
+a friend's, then the most liked
+Objects per builder
+At most this many objects of one builder of each kind in what a game is handed at once.
+Spacing
+An object closer than this to one of its kind already handed is left out, so the game does not fail a placement.
+metres
+off
+What stands in the world
+Whether a game keeps its save's structures or shows only this server's.
+the save's structures stay, the server's are added
+only the server's stand; the save's are hidden while playing here
+Free build
+Switches off the game's rules on where a structure may stand.
+the game's usual rules
+on
+structures can stand anywhere, on each other and inside walls
+Shared cargo and vehicles
+Whether cargo and vehicles one player leaves lie there for the others.
+each player's stay in their own world
+Shared world cargo
+Whether cargo lying in the world (lost and generated cargo, and what MULEs carry) is one set for all players. Needs shared cargo on.
+shared: the first who takes it has it
+each player's game keeps its own
+MULE loot restock
+Server minutes before a MULE camp's loot is rolled again for the players.
+minutes
+restocks at once
+Shared lockers
+Whether what one player leaves in a facility's locker is there for the others.
+shared: the first who takes it has it, its owner gets a like
+stays in the player's own world
+Who may import collections
+Who may bring in a collection, a shared group of structures.
+any player
+only you
+Cost of importing
+What importing a collection costs. Unfinished: the materials are recorded, but nothing is taken from the player.
+nothing
+the materials an imported structure carried are recorded
+Strand contracts
+Whether a player's strand contracts come first in what their game is handed.
+their structures, signs, locker cases and lost cargo come first
+kept and listed, but they change no answer
+Walked paths
+Whose walked paths the other players' games are shown.
+every player's
+members'
+nobody's: they stay in each player's own world
+Paths fade after
+How long a walked path stays before it fades unless it is walked again.
+days
+never fades
+Story save on the server
+Whether the host's story save is kept on the server, so the group can start from it. Each player's launcher checks the save before using it.
+no story save is sent or fetched; one already stored is kept
+the host sends it, the group can start from it
+Starting a shared story
+Which save a player starts this group's story from.
+each player's own launcher setting
+the host's save the first time, then their own
+the host's newest save at each start
+the player's own save
+ask the player each time
+Shared story cases
+Story cargo: whether players with group orders enabled share cases of story orders already under way.
+each player's own sharing setting applies
+nobody shares story cases
+everyone with group orders enabled shares, without a local sharing setting
+Story cargo: finish independently or wait at each player's own destination.
+each player's own finish setting applies
+each player finishes independently
+wait for everyone with the order at their destinations, then hand in
+Host's cargo for a joining player
+A player who joins from the host's save gets a copy of the host's cargo in their game. This decides what is done with it. Anything put aside is kept safe on the server and the player can take it back.
+ask the player in the game
+they keep the copy
+keep story cargo and gear, put the rest aside
+put aside what the host already carries
+When nobody can be asked
+What happens to the copy when the player cannot be asked or does not answer in time.
+Gear of a joining player
+Whether worn weapons and equipment can be put aside from a joining player's copy.
+never put aside
+may be put aside
+Time to answer the cargo question
+How long a joining player has to answer before the fallback is used.
+Whether one player leads each main or sub story order. With each nobody is refused: every player plays their own orders and the group is told who is on which.
+each player's own setting applies
+nobody is refused: every player starts and finishes their own orders
+one player leads each order; the others' games leave its start and finish to that player and take the outcome from the group
+How the players who are in the same cutscene skip it.
+each player's own cutscene setting applies
+everyone skips for themselves: nobody votes
+more than half of the players in it must vote to skip; then all skip
+every player in it must vote to skip; then all skip
+the host decides; more than half decide when the host is not in it
+Whether a story cutscene a friend starts is started in the others' games and brings them to it.
+each player's own setting applies (by default near in a shared story, never in a story of their own)
+no cutscene starts in anyone else's game and nobody is moved
+players within their distance (120 m by default) are brought; the others keep playing and are told
+everyone in the same area is brought, from any distance
+Play style for everyone
+Whose group settings count: each player's own, or the host's for everyone who joins with the launcher. Your launcher sets it when you host, unless you turn that off in Group settings.
+Finish story orders early
+Story cargo: handing in a shared story order with cases missing. Partial deliveries are always possible.
+each player's own early-finish setting applies
+as the game allows
+only when everyone who has the order agrees (they hold F10)
+only with every case
+Deliveries made together
+Whether players near each other when they deliver an order credit each other.
+each gets likes from the others near
+deliveries are each player's own
+Delivery board
+Whether each player's active orders are shown to the others so they can team up.
+shown
+hidden
+Who may publish jobs
+Who publishes jobs (convoys and races) here. Everyone may run them.
+nobody: no jobs are published
+What jobs may do
+The strongest action a job may use.
+messages and markers only
+messages, markers and timefall
+timefall and MULE traps
+every action, boss traps included
+Jobs that change a save
+Whether job actions that change a player's save (a catcher's crater) are allowed.
+allowed
+refused
+Boss Battle fallback
+Whether a job may stand in a Boss Battle replay in the private room for a boss trap.
+allowed (temporary fallback)
+Job boards and ranks
+Whether job boards and ranks are shown.
+hidden; runs are kept for their players
+Events the server starts
+Every so many minutes the server invites everyone to one of its jobs or matches, when at least two players are here and nobody else asks. It needs something to play for everyone.
+Something to play for everyone
+Whether everyone who joins gets the job finder, jobs and, when they may publish, the Strandbox, without a setting of their own.
+only who turned it on
+everyone who joins
+Hostile mode
+Whether runners of a hostile race may shove each other when both opted in. How hard they can hurt each other is the next rule.
+nobody can shove or hurt another player
+allowed in hostile races
+Damage in hostile races
+How hard runners of a hostile race can hurt each other. Players see this before they join a hostile race and opt in to it again when it changes.
+stamina only: a hit costs stamina at most, never blood or cargo; gunfire at another player does no damage
+full: gunfire, punches and kicks cost blood (the shove still costs stamina); cargo is never damaged
+Most blood one hit takes
+Under full damage, the most blood one hit takes from a player.
+blood
+Blood a landed round takes
+Under full damage, the blood each round that lands on a player takes from the player on top of the game's own effect (0: only the game's own effect). Within the hit cap and the per-second budget; never below a fifth of the player's blood.
+Most blood a second
+Under full damage, the most blood all hits together take from one player in a second.
+Friends in hostile races
+Whether friends may shove each other in a hostile race.
+Who may publish route challenges
+Who publishes route challenges. Everyone may run them.
+The game's leaderboards
+Whether the game's own leaderboards (races, the firing range, ranking orders) rank a player among this server's players.
+on: each player is ranked among the players here
+off: the game is told no season is open
+The game can crash with this on.
+Shared enemies
+Whether enemies one player puts down, camps they alarm and timefall where they stand count for the others.
+each player's enemies are their own
+Travel to another player
+Who may travel to another player (player keys are required).
+friends
+Cases carried in travel
+The most cases a player may carry when they travel.
+cases
+Carried cases of an absent player
+How long the cases a player carries stay theirs after they leave. After that they lie where they were, for the others to pick up.
+they stay theirs
+Time between travels
+How long a player waits between travel requests.
+Test mode
+Starts every player's game in test mode: unlimited materials, stamina and blood. For testing: the game does not play as it should.
+the game plays as usual
+test mode for everyone here
+The game does not play as it should in test mode.
+Text chat
+Whether players can talk here with text chat.
+Whether proximity voice chat is on for players within 30 m. Players opt in under launcher Settings. It is not encrypted.
+Players on the map
+Whether every player is shown on the others' map, with the pins they put down.
+not shown
+Players shown near you
+The most players near a player shown to that player at once: friends first, then the nearest.
+all of them
+Characters players may use
+Which characters a player may appear as to the others. Sam is always allowed. A player's own pick is made in their launcher, and only characters proven in game are offered there.
+Server statistics
+Who sees the players' server statistics.
+every player sees everyone's
+each player sees only their own
+Web dashboard
+Who may read the server's web dashboard.
+the players
+nobody: it is off
+Experimental: how the players who are in the same cutscene skip it.
+Story cargo
+the story host hands in
+Joining and players
+Building and cargo
+Story, orders and jobs
+Chat, voice and who is seen
+Cleanup
+all: every character that is offered
+recommended: only the recommended characters
+sam: nobody changes, everybody appears as Sam
+each player's own
+Try everything
+Friends: every rule at its usual value: everything is shared at once, joining by the group's key, no limits. For people who know each other.
+Solo archive: one player only; the delivery board, chat, the map, shared cargo, enemies, lockers, walked paths and deliveries made together are off. Your own copy of your strand.
+Public: player keys, open joining, only members' builds, reviewed by you, 200 objects each, the newest-first order replaced by most liked, only the server's structures shown, chat and the map off. For strangers.
+only these: {1}
+the host's: {1}
+{1}, with changes
+
+# ==== Characters a player may appear as (names as the game writes them)
+Sam (porter suit)
+Porter
+Fragile
+Die-Hardman
+Cliff Unger
+Bridges porter (no suit)
+Deadman
+Heartman
+Mama
+Lockne
+Amelie
+Bridges guard
+Bridges medic
+Sam (MULE suit)
+Fragile (porter suit)
+Sam (casual clothes)
+Sam (private room clothes)
+Sam (private room clothes, variant)
+Sam (private room clothes, wet)
+Sam (private room clothes, tar)
+Sam (naked)
+Sam (MULE suit, flutter)
+Sam (child)
+Fragile (aged)
+Fragile (naked)
+Fragile (black suit, variant)
+Die-Hardman (flashback)
+Cliff (flashback)
+Cliff (Vietnam war, tar)
+Cliff (tar)
+Cliff (naked)
+Deadman (lab coat)
+Deadman (wet)
+Deadman (variant 1)
+Deadman (variant 2)
+Mama (variant)
+Mama (particles)
+Lockne (variant)
+Amelie (red dress)
+Amelie (red dress, wet)
+Amelie (variant 2)
+Amelie (gold)
+Amelie (Bridget's body)
+Higgs (gold mask)
+Higgs (porter disguise)
+Higgs (tar)
+Higgs (Amelie's beach)
+Bridget
+Bridget (young, flashback)
+Lisa
+Porter (variant 1)
+Porter (variant 2)
+Bridges captain
+Bridges captain (variant)
+Bridges member
+Bridges member (variant)
+Bridges driver
+Bridges driver (variant)
+Bridges driver (variant 2)
+Bridges guard (flashback)
+Bridges medic (variant)
+Bridges doctor
+Bridges doctor (woman)
+Security police
+Security police (variant 1)
+Security police (variant 2)
+Security police (variant 2b)
+Security police (variant 3)
+Security police (variant 4)
+Demens (MULE terrorist)
+Demens (MULE terrorist, variant)
+Prepper
+Prepper (woman)
+Prepper (woman, variant)
+Soldier (World War I, tar)
+Soldier (World War I, tar, variant 2)
+Soldier (World War I, tar, variant 3)
+Soldier (World War I, tar, variant 4)
+Soldier (World War II)
+Soldier (World War II, variant 1)
+Soldier (World War II, variant 2)
+Soldier (World War II, variant 3)
+Soldier (World War II, variant 4)
+Soldier (Vietnam War)
+Soldier (Afghanistan)
+Characters: players may appear as {1}

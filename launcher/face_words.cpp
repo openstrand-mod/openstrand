@@ -12,20 +12,24 @@ void one(std::string& s,bool name=false){
     if(s.find('\n')==std::string::npos){s=t::say(s);return;}
     std::string out;for(size_t at=0;at<=s.size();){size_t e=s.find('\n',at);if(e==std::string::npos)e=s.size();out+=(at?"\n":"")+t::say(s.substr(at,e-at));at=e+1;}   // line by line
     s=out;}
+// "What it is: [New - please test] what it does. Who it is for." (options_text.h helpLine)
+void guide(std::string& s){
+    const auto whole=t::say(s);const auto at=s.find(": ");if(whole!=s||at==std::string::npos){s=whole;return;}
+    s=t::say(s.substr(0,at))+": "+t::say(s.substr(at+2));}
 template<class S,class F> void view(S& v,F f){
-    f(v.title);for(auto& n:v.nodes){if(n.is!=Is::Field)f(n.text);f(n.sub);f(n.tag);f(n.hint);f(n.help);for(auto& i:n.items)f(i,n.is==Is::List);}}
-// f(text) or f(text, whether it may hold what somebody named)
+    f(v.title);for(auto& n:v.nodes){if(n.is!=Is::Field)f(n.text);f(n.sub);f(n.tag);f(n.hint);f(n.help,2);for(auto& i:n.items)f(i,n.is==Is::List);}}
+// f(text) or f(text, 1: it may hold what somebody named, 2: the help of an option)
 template<class S,class F> void box(S& b,F f){f(b.title);f(b.text);f(b.yes);f(b.no);}
 template<class S,class F> void each(S& s,F f){
     view(s.page,f);for(auto& v:s.over)view(v,f);box(s.box,f);
     f(s.playing.title);f(s.playing.text);for(auto& p:s.playing.does)f(p.name);
     for(auto& m:s.home.modes){f(m.name);f(m.text);f(m.tag);}f(s.home.online);f(s.home.story);f(s.home.news);for(auto& p:s.home.answersTo)f(p.name);
-    for(auto& x:s.tabs)f(x.name);for(auto& p:s.parts)f(p.name);f(s.help);f(s.update);f(s.version);}
+    for(auto& x:s.tabs)f(x.name);for(auto& p:s.parts)f(p.name);f(s.help,2);f(s.update);f(s.version);}
 template<class S,class F> void eachSetup(S& s,F f){
     f(s.title);f(s.text);f(s.primary);f(s.version);for(auto& g:s.games){f(g.store);f(g.state);}box(s.box,f);}
 template<class S,class E> void prepare(S& s,E e){
-    if(t::foreign())e(s,[](std::string& x,bool name=false){one(x,name);});
-    unsigned v=t::scriptsOf(t::code());e(s,[&](std::string& x,bool=false){v|=t::scripts(x);});needed.fetch_or(v);}
+    if(t::foreign())e(s,[](std::string& x,int kind=0){if(kind==2&&x.find('\n')==std::string::npos)guide(x);else one(x,kind==1);});
+    unsigned v=t::scriptsOf(t::code());e(s,[&](std::string& x,int=0){v|=t::scripts(x);});needed.fetch_or(v);}
 }
 void speak(Scene& s){
     prepare(s,[](auto& x,auto f){each(x,f);});

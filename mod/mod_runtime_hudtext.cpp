@@ -113,6 +113,11 @@ void Runtime::tickHudCover(uint64_t now){
     if(want!=hudCoverWanted.exchange(want))note((std::string("HUD ")+(want?"out of the way":"back")+"\n").c_str());
     if(!want)hudNews.clear();
     const double t=mod::overlay::clock();hudNews.erase(std::remove_if(hudNews.begin(),hudNews.end(),[t](auto& n){return t>n.at+mod::overlay::NewsSeconds;}),hudNews.end());(void)now;}
+// A line of the game's own message feed in the language the game is set to: only then its font has the letters.
+std::u16string Runtime::feedWords(const std::u16string& t) const {
+    if(gameTongue.empty()||gameTongue!=common::tongue::code()||!common::tongue::foreign()||t.find(u'<')!=std::u16string::npos)return t;
+    const std::string english=mod::hudcover::plain(t),said=common::tongue::say(english,common::tongue::Said::Name);
+    return said==english?t:wide(said);}
 // A notice while the HUD is out of the way: drawn by the overlay while he builds; on a flight along a job it waits (the notifier asks again).
 bool Runtime::hudTold(const std::u16string& text,uint32_t rgb){
     if(!flyEditing)return false;

@@ -100,8 +100,9 @@ bool button(const Pen& p,int id,float x,float y,float w,float h,const std::strin
         p.blend(x,y,w,h,a,b,12);
         const float sweep=p.calm?-1:float(std::fmod(p.t*.22,1.));if(sweep>=0&&sweep<.35f){const float sx=x+(w+120*p.k)*sweep/.35f-60*p.k;p.d->PushClipRect({x+10*p.k,y},{x+w-10*p.k,y+h},true);p.d->AddQuadFilled({sx,y},{sx+34*p.k,y},{sx+10*p.k,y+h},{sx-24*p.k,y+h},rgb(0xFFFFFF,.13f));p.d->PopClipRect();}
     }else{const ImU32 c=is==Is::Danger?Bad:Ice;p.box(x,y,w,h,enabled?mix(Raised,mix(Raised,c,.16f),g):rgb(0x10171E),10);p.edge(x,y,w,h,enabled?mix(Hair,fade(c,.75f),std::min(1.f,g)):fade(Hair,.6f),10,p.k);}
-    const ImU32 ink=!enabled?Faint:is==Is::Primary?Ink:is==Is::Danger?mix(Bad,Text,g*.3f):mix(rgb(0xDCE8EF),Text,g);ImFont* f=is==Is::Primary?p.f.bold:p.f.text;const float px=is==Is::Primary?17.5f:Body;
-    const float iw=ic?26*p.k:0;std::string s=p.fit(f,px,t,w-24*p.k-iw);const auto m=p.measure(f,px,s);const float tx=x+(w-m.x-iw)/2;if(ic)p.icon(ic,tx+9*p.k,y+h/2,17,ink);
+    const ImU32 ink=!enabled?Faint:is==Is::Primary?Ink:is==Is::Danger?mix(Bad,Text,g*.3f):mix(rgb(0xDCE8EF),Text,g);ImFont* f=is==Is::Primary?p.f.bold:p.f.text;float px=is==Is::Primary?17.5f:Body;
+    const float iw=ic?26*p.k:0;for(const float least=px*.8f;px>least&&p.measure(f,px,t).x>w-(px<16?14:24)*p.k-iw;)px-=.5f;   // a longer language: smaller letters before a cut word
+    std::string s=p.fit(f,px,t,w-14*p.k-iw);const auto m=p.measure(f,px,s);const float tx=x+(w-m.x-iw)/2;if(ic)p.icon(ic,tx+9*p.k,y+h/2,17,ink);
     p.text(f,px,tx+iw,y+(h-m.y)/2,ink,s);ring(p,i,x,y,w,h,12);return i.clicked;}
 void field(const Pen& p,const Node& n,float x,float y,float w,float h){
     auto& e=edits()[n.id];if(!e.active&&e.given!=n.text)e.now=e.given=n.text;else if(!e.active)e.now=n.text;
@@ -139,7 +140,7 @@ void combo(const Pen& p,const Node& n,float x,float y,float w,float h){
 void list(const Pen& p,const Node& n,float x,float y,float w,float h){
     p.box(x,y,w,h,rgb(0x0A1016,.92f),12);p.edge(x,y,w,h,rgb(0xCFE8F5,.13f),12,p.k);ImGui::PushID(n.id);ImGui::SetCursorScreenPos({x+5*p.k,y+5*p.k});
     if(ImGui::BeginChild("##l",{w-10*p.k,h-10*p.k},ImGuiChildFlags_NavFlattened,ImGuiWindowFlags_NoBackground)){const Pen q{ImGui::GetWindowDrawList(),p.f,p.k,p.t,p.dt,p.calm};const float row=34*p.k;const auto m=q.measure(q.f.text,Body,"X");
-        if(n.items.empty())q.text(q.f.text,Body,x+w/2,y+h/2-m.y/2,Faint,n.hint.empty()?"Nothing here yet":n.hint,.5f);
+        if(n.items.empty())q.text(q.f.text,Body,x+w/2,y+h/2-m.y/2,Faint,n.hint.empty()?say("Nothing here yet"):n.hint,.5f);
         for(size_t r=0;r<n.items.size();++r){const auto at=ImGui::GetCursorScreenPos();const float rw=ImGui::GetContentRegionAvail().x;
             if(!ImGui::IsRectVisible({at.x,at.y},{at.x+rw,at.y+row})&&int(r)!=n.selected){ImGui::Dummy({rw,row});ImGui::SetCursorScreenPos({at.x,at.y+row});continue;}
             const auto k=hit(q,"r",int(r),at.x,at.y,rw,row-2*p.k,n.enabled);const bool on=n.many?std::find(n.chosen.begin(),n.chosen.end(),int(r))!=n.chosen.end():int(r)==n.selected;
@@ -167,7 +168,7 @@ void check(const Pen& p,const Node& n,float x,float y,float w,float h){
     if(n.is==Is::Radio){p.d->AddCircle({x+11*p.k,sy+11*p.k},9.5f*p.k,mix(mix(Faint,Soft,g),Ice,on),0,2*p.k);p.d->AddCircleFilled({x+11*p.k,sy+11*p.k},5*p.k*on,Ice);}
     else{if(on>.01f)p.glow(x,sy,sw,sh,11,Sea,on*.4f);p.box(x,sy,sw,sh,mix(mix(rgb(0x26323D),rgb(0x31404D),g),Sea,on),11);p.d->AddCircleFilled({x+11*p.k+on*(sw-22*p.k),sy+11*p.k},8*p.k,mix(rgb(0xB9C7D1),rgb(0xFFFFFF),on));}
     const float tx=x+sw+13*p.k,wrap=x+w-tx;const ImU32 ink=!n.enabled?Faint:mix(rgb(0xDCE7EE),Text,std::max(on,g));const auto m=p.measure(p.f.text,Body,words,wrap);p.text(p.f.text,Body,tx,y+3*p.k,ink,words,0,wrap);
-    if(!tag.empty()){const bool fresh=tag.rfind("New",0)==0;const std::string t=fresh?"New":tag.rfind("In dev",0)==0?"In development":tag;const float tw=p.measure(p.f.bold,12,t).x+16*p.k;
+    if(!tag.empty()){const bool fresh=tag==say("New \xe2\x80\x94 please test"),made=tag==say("In development \xe2\x80\x94 not ready for testing");const std::string t=fresh?say("New"):made?say("In development"):tag;const float tw=p.measure(p.f.bold,12,t).x+16*p.k;
         if(m.y<24*p.k&&tx+m.x+tw+14*p.k<x+w){const float bx=tx+m.x+11*p.k;p.box(bx,y+4*p.k,tw,20*p.k,fresh?rgb(0x8CE99A,.15f):rgb(0xFFCF5C,.13f),10);p.text(p.f.bold,12,bx+tw/2,y+6*p.k,fresh?Good:Gold,t,.5f);}}
     ring(p,i,x-4*p.k,y,std::min(w,sw+m.x+24*p.k),h,8);if(i.clicked){Act a;a.what=Act::Click;a.id=n.id;act(a);}}
 void node(const Pen& p,const Node& n,float ox,float oy,float right){
@@ -177,7 +178,7 @@ void node(const Pen& p,const Node& n,float ox,float oy,float right){
     case Is::Heading:{p.text(p.f.bold,HeadingPx,x,y-1*p.k,Text,n.text);const float tw=p.measure(p.f.bold,HeadingPx,n.text).x;p.d->AddRectFilledMultiColor({x+tw+16*p.k,y+13*p.k},{right,y+14*p.k},rgb(0x8BE0FF,.35f),rgb(0x8BE0FF,0),rgb(0x8BE0FF,0),rgb(0x8BE0FF,.35f));break;}
     case Is::Label:p.text(p.f.text,Body,x,y,toneOf(n.tone,rgb(0xDCE7EE)),n.text,0,w);break;
     case Is::Caption:p.text(p.f.text,Small,x,y,toneOf(n.tone,Soft),n.text,0,w);break;
-    case Is::Back:{const auto i=hit(p,"b",n.id,x-6*p.k,y-4*p.k,96*p.k,32*p.k);p.icon(0xE72B,x+9*p.k-i.glow*3*p.k,y+12*p.k,15,mix(Ice,Text,i.glow*.6f));p.text(p.f.text,Body,x+26*p.k,y+1*p.k,mix(Ice,Text,i.glow*.6f),"Back");ring(p,i,x-6*p.k,y-4*p.k,96*p.k,32*p.k,8);if(i.clicked)click();break;}
+    case Is::Back:{const auto i=hit(p,"b",n.id,x-6*p.k,y-4*p.k,96*p.k,32*p.k);p.icon(0xE72B,x+9*p.k-i.glow*3*p.k,y+12*p.k,15,mix(Ice,Text,i.glow*.6f));p.text(p.f.text,Body,x+26*p.k,y+1*p.k,mix(Ice,Text,i.glow*.6f),say("Back"));ring(p,i,x-6*p.k,y-4*p.k,96*p.k,32*p.k,8);if(i.clicked)click();break;}
     case Is::Button:case Is::Primary:case Is::Danger:if(button(p,n.id,x,y,n.is==Is::Primary&&w>600*p.k?400*p.k:w,h,n.text,n.is,n.enabled,n.help))click();break;
     case Is::Tile:case Is::Card:card(p,n,x,y,w,h);break;
     case Is::Check:case Is::Radio:check(p,n,x,y,w,h);break;
@@ -202,7 +203,7 @@ void home(const Pen& p,const Scene& s,float x,float y,float w,float h){
         for(int r=9;r>0;--r)p.d->AddCircleFilled({x+big*.72f,yy+high*.30f},float(r)*high*.085f,rgb(0x1E6C84,.055f));
         contours(p,x,yy,big,high,rgb(0x8BE0FF,.065f+.03f*g),float(p.t)*1.6f,26);network(p,x+big*.18f,yy,big*.80f,high*.62f,std::max(0,std::min(m.players,15)),.85f+.15f*g);
         p.down(x,yy+high*.42f,big,high*.58f-22*p.k,rgb(0x081018,0),rgb(0x081018,.94f));p.d->PopClipRect();p.d->AddRectFilled({x+1,yy+high-22*p.k},{x+big-1,yy+high-1},rgb(0x081018,.94f),20*p.k,ImDrawFlags_RoundCornersBottom);p.edge(x,yy,big,high,mix(rgb(0x8BE0FF,.22f),rgb(0x8BE0FF,.8f),g),20,1.3f*p.k);
-        const float pad=30*p.k,by=yy+high-pad-50*p.k;const ImU32 c=m.answers?Good:Gold;const std::string live=m.online.empty()?"Looking at the server...":m.online;
+        const float pad=30*p.k,by=yy+high-pad-50*p.k;const ImU32 c=m.answers?Good:Gold;const std::string live=m.online.empty()?say("Looking at the server..."):m.online;
         {const std::string l=p.fit(p.f.bold,14,live,big-120*p.k);const float lw=p.measure(p.f.bold,14,l).x+38*p.k;p.box(x+pad,yy+pad,lw,30*p.k,rgb(0x06101A,.78f),15);const float beat=.55f+.45f*float(std::sin(p.t*2.6));p.d->AddCircleFilled({x+pad+17*p.k,yy+pad+15*p.k},7*p.k,fade(c,.25f*beat));p.d->AddCircleFilled({x+pad+17*p.k,yy+pad+15*p.k},4*p.k,c);p.text(p.f.bold,14,x+pad+29*p.k,yy+pad+6*p.k,mix(c,Text,.55f),l);}
         const auto sm=p.measure(p.f.text,17,o.text,big-2*pad);p.text(p.f.bold,40,x+pad,by-sm.y-70*p.k,Text,o.name);p.text(p.f.text,17,x+pad,by-sm.y-16*p.k,rgb(0xCFE0EA),o.text,0,big-2*pad);
         if(button(p,o.id+100000,x+pad,by,210*p.k,50*p.k,o.name,Is::Primary,true,o.text,0xE768)||i.clicked)click(o.id);ring(p,i,x,yy,big,high,20);}
@@ -218,9 +219,9 @@ void home(const Pen& p,const Scene& s,float x,float y,float w,float h){
         const float fy=y+high+gap;p.box(x,fy,w,foot,rgb(0x0E161D,.92f),16);p.edge(x,fy,w,foot,Hair,16,p.k);const float r=23*p.k,cx=x+22*p.k+r,cy=fy+foot/2;
         for(int g=3;g>0;--g)p.d->AddCircleFilled({cx,cy},r+float(g)*3*p.k,rgb(0x3FBFD4,.05f));p.d->AddCircleFilled({cx,cy},r,rgb(0x16414D));p.d->AddCircle({cx,cy},r,rgb(0x8BE0FF,.6f),0,1.4f*p.k);
         std::string first;if(!m.name.empty())first=std::string(1,char(std::toupper(static_cast<unsigned char>(m.name[0]))));p.text(p.f.bold,21,cx,cy-14.5f*p.k,Text,first,.5f);
-        p.text(p.f.text,13.5f,cx+r+18*p.k,fy+9*p.k,Soft,"The name your friends see");
-        Node n;n.id=m.nameId;n.is=Is::Field;n.text=m.name;n.hint="Your name";n.most=32;field(p,n,cx+r+16*p.k,fy+30*p.k,236*p.k,37*p.k);
-        const float sx=cx+r+282*p.k;p.d->AddLine({sx-16*p.k,fy+18*p.k},{sx-16*p.k,fy+foot-18*p.k},Hair,p.k);const float room=x+w-22*p.k-sx;p.text(p.f.text,13.5f,sx,fy+13*p.k,Soft,"Your story");p.text(p.f.text,Body,sx,fy+35*p.k,Text,p.fit(p.f.text,Body,m.story,room));}
+        p.text(p.f.text,13.5f,cx+r+18*p.k,fy+9*p.k,Soft,say("The name your friends see"));
+        Node n;n.id=m.nameId;n.is=Is::Field;n.text=m.name;n.hint=say("Your name");n.most=32;field(p,n,cx+r+16*p.k,fy+30*p.k,236*p.k,37*p.k);
+        const float sx=cx+r+282*p.k;p.d->AddLine({sx-16*p.k,fy+18*p.k},{sx-16*p.k,fy+foot-18*p.k},Hair,p.k);const float room=x+w-22*p.k-sx;p.text(p.f.text,13.5f,sx,fy+13*p.k,Soft,say("Your story"));p.text(p.f.text,Body,sx,fy+35*p.k,Text,p.fit(p.f.text,Body,m.story,room));}
 }
 // While the game runs.
 void playing(const Pen& p,const Playing& m,float x,float y,float w,float h){
@@ -247,7 +248,7 @@ void rail(const Pen& p,const Scene& s,float h){
         p.text(on>.5f?p.f.bold:p.f.text,16.5f,x+51*p.k,y+(rh-p.measure(p.f.text,16.5f,"X").y)/2,mix(mix(rgb(0xC4D2DB),Text,g),Text,on),t.name);ring(p,k,x,y,rw,rh,12);
         if(k.clicked){Act a;a.what=Act::Tab;a.index=int(i);act(a);}y+=rh+6*p.k;}
     if(!s.update.empty()){const float bh=66*p.k,by=h-48*p.k-bh;const auto k=hit(p,"u",1,14*p.k,by,w-28*p.k,bh);p.box(14*p.k,by,w-28*p.k,bh,mix(rgb(0x2A2413),rgb(0x3B3219),k.glow),12);p.edge(14*p.k,by,w-28*p.k,bh,rgb(0xFFCF5C,.45f),12,p.k);
-        p.icon(0xE896,33*p.k,by+bh/2,17,Gold);p.text(p.f.bold,14.5f,50*p.k,by+13*p.k,Gold,"Update ready");p.text(p.f.text,13.5f,50*p.k,by+34*p.k,Soft,p.fit(p.f.text,13.5f,s.update,w-74*p.k));if(k.clicked){Act a;a.what=Act::Update;act(a);}}
+        p.icon(0xE896,33*p.k,by+bh/2,17,Gold);p.text(p.f.bold,14.5f,50*p.k,by+13*p.k,Gold,say("Update ready"));p.text(p.f.text,13.5f,50*p.k,by+34*p.k,Soft,p.fit(p.f.text,13.5f,s.update,w-74*p.k));if(k.clicked){Act a;a.what=Act::Update;act(a);}}
     p.text(p.f.text,12.5f,w/2,h-30*p.k,Faint,s.version,.5f);}
 void backdrop(const Pen& p,float w,float h,float strength){
     p.d->AddRectFilledMultiColor({0,0},{w,h},rgb(0x0C151D),rgb(0x0A1118),Night,Night);
@@ -352,7 +353,7 @@ std::vector<Act> drawSetup(const Setup& s,const Fonts& f,float w,float h,float k
         const float pw=300*k;p.d->AddRectFilled({0,0},{pw,h},rgb(0x0C1A23));p.d->PushClipRect({0,0},{pw,h},true);for(int r=9;r>0;--r)p.d->AddCircleFilled({pw*.5f,h*.58f},float(r)*h*.07f,rgb(0x1E6C84,.055f));
         contours(p,0,0,pw,h,rgb(0x8BE0FF,.075f),float(p.t)*1.6f,24);const float lit=p.ease("lit",s.stage==Setup::Done?15.f:s.stage==Setup::Working?11.f:0.f,s.stage==Setup::Working?.8f:3.f,0);network(p,14*k,h*.30f,pw-28*k,h*.66f,int(lit+.5f),1);
         p.down(0,0,pw,h*.36f,rgb(0x081018,.85f),rgb(0x081018,0));p.d->PopClipRect();p.d->AddLine({pw,0},{pw,h},Hair,k);mark(p,pw/2,84*k,1.25f);
-        p.text(f.text,13,pw/2,h-32*k,Faint,s.version.empty()?"":"Version "+s.version.substr(s.version[0]=='v'?1:0),.5f);}
+        p.text(f.text,13,pw/2,h-32*k,Faint,s.version.empty()?"":say("Version")+" "+s.version.substr(s.version[0]=='v'?1:0),.5f);}
     const float x=340*k,cw=w-x-40*k;static int was=-1;static double since=0;if(was!=int(s.stage)){was=int(s.stage);since=seconds;}
     const float in=float(std::clamp((seconds-since)/.32,0.,1.)),rise=(1-in)*(1-in)*16*k;
     if(s.stage==Setup::Done||s.stage==Setup::Working||s.stage==Setup::Looking){
@@ -363,7 +364,7 @@ std::vector<Act> drawSetup(const Setup& s,const Fonts& f,float w,float h,float k
         p.text(f.bold,28,cx,cy+r+26*k,Text,s.title,.5f);
         const auto tm=p.measure(f.text,16,s.text,cw-40*k);p.text(f.text,16,cx-tm.x/2,cy+r+72*k,Soft,s.text,0,cw-40*k);
         if(s.stage==Setup::Done){const float bw=240*k;if(button(p,Setup::Primary,cx-bw/2,cy+r+96*k+tm.y,bw,52*k,s.primary,Is::Primary,true,{},0xE768)||(!s.box.on&&!navSeen()&&ImGui::IsKeyPressed(ImGuiKey_Enter,false)))click(Setup::Primary);
-            if(button(p,Setup::Close,cx-bw/2,cy+r+160*k+tm.y,bw,42*k,"Close",Is::Button,true))click(Setup::Close);}
+            if(button(p,Setup::Close,cx-bw/2,cy+r+160*k+tm.y,bw,42*k,say("Close"),Is::Button,true))click(Setup::Close);}
     }else{
         float y=38*k+rise;p.text(f.bold,28,x,y,Text,p.fit(f.bold,28,s.title,cw));y+=44*k;{const auto tm=p.measure(f.text,16,s.text,cw);p.text(f.text,16,x,y,toneOf(s.tone,Soft),s.text,0,cw);y+=tm.y+18*k;}
         const float foot=h-92*k,options=132*k,room=foot-options-y-44*k;const float row=68*k;
@@ -377,13 +378,13 @@ std::vector<Act> drawSetup(const Setup& s,const Fonts& f,float w,float h,float k
                 ImGui::SetCursorScreenPos({at.x,at.y+row+10*k});}
             ImGui::Dummy({1,1});}
         ImGui::EndChild();y+=std::max(row,std::min(room,float(s.games.size())*(row+10*k)+4*k))+(s.games.empty()?-row:0)+2*k;
-        {const float bw=p.measure(f.text,Body,"Choose another folder...").x+34*k;if(button(p,Setup::Browse,x,y,bw,36*k,"Choose another folder...",Is::Button,!busy))click(Setup::Browse);if(button(p,Setup::Again,x+bw+10*k,y,120*k,36*k,"Look again",Is::Button,!busy))click(Setup::Again);}
+        {const float bw=p.measure(f.text,Body,say("Choose another folder...")).x+34*k;if(button(p,Setup::Browse,x,y,bw,36*k,say("Choose another folder..."),Is::Button,!busy))click(Setup::Browse);if(button(p,Setup::Again,x+bw+10*k,y,std::max(120*k,p.measure(f.text,Body,say("Look again")).x+34*k),36*k,say("Look again"),Is::Button,!busy))click(Setup::Again);}
         float oy=foot-options+4*k;const std::pair<int,std::pair<const char*,bool>> all[]={{Setup::Shortcut,{"Put OpenStrand on my desktop",s.shortcut}},{Setup::Invites,{"Open invite links from friends with OpenStrand",s.invites}},{Setup::Firewall,{"Let friends join the games I host  (Windows asks you once)",s.firewall}}};
-        for(auto& o:all){Node n;n.id=o.first;n.is=Is::Check;n.text=o.second.first;if(const auto t=n.text.find("  (");t!=std::string::npos)n.text.erase(t);n.checked=o.second.second;n.enabled=!s.games.empty();const float before=acts.size();check(p,n,x,oy,cw,28*k);(void)before;
-            if(o.first==Setup::Firewall)p.text(f.text,13.5f,x+55*k+p.measure(f.text,Body,n.text).x+12*k,oy+5*k,Faint,"Windows asks you once");oy+=36*k;}
+        for(auto& o:all){Node n;n.id=o.first;n.is=Is::Check;n.text=say(o.second.first);if(const auto t=n.text.find("  (");t!=std::string::npos)n.text.erase(t);n.checked=o.second.second;n.enabled=!s.games.empty();const float before=acts.size();check(p,n,x,oy,cw,28*k);(void)before;
+            if(o.first==Setup::Firewall)p.text(f.text,13.5f,x+55*k+p.measure(f.text,Body,n.text).x+12*k,oy+5*k,Faint,say("Windows asks you once"));oy+=36*k;}
         p.d->AddLine({x,foot+2*k},{x+cw,foot+2*k},Hair,k);const float by=foot+20*k,bw=std::max(210*k,p.measure(f.bold,17.5f,s.primary).x+70*k);
         if(button(p,Setup::Primary,x+cw-bw,by,bw,50*k,s.primary,Is::Primary,s.ready)||(s.ready&&!s.box.on&&!navSeen()&&ImGui::IsKeyPressed(ImGuiKey_Enter,false)))click(Setup::Primary);
-        if(s.removable){if(button(p,Setup::Remove,x,by+5*k,190*k,40*k,"Remove OpenStrand",Is::Danger,true))click(Setup::Remove);}
-        else p.text(f.text,14,x,by+7*k,Faint,"Setup adds one file to the game folder. Your own saves are not touched.",0,cw-bw-24*k);}
+        if(s.removable){if(button(p,Setup::Remove,x,by+5*k,std::max(190*k,p.measure(f.text,Body,say("Remove OpenStrand")).x+34*k),40*k,say("Remove OpenStrand"),Is::Danger,true))click(Setup::Remove);}
+        else p.text(f.text,14,x,by+7*k,Faint,say("Setup adds one file to the game folder. Your own saves are not touched."),0,cw-bw-24*k);}
     ImGui::End();if(s.box.on)question(p,s.box,w,h);return acts;}
 }

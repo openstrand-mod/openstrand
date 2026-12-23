@@ -819,8 +819,11 @@ namespace mod_runtime {
         if(!config.testMode.on)return;   // the mutant: strand lines only in test mode
 #endif
         if(!notices){mod::notice::Api told=*noticeApi;   // where the player looks now: the game's info log, or the overlay while it covers the HUD
-            told.show=[this,show=noticeApi->show](const std::u16string& t,uint8_t icon){return hudCoverWanted.load()?hudTold(t,0):show(t,icon);};
-            if(noticeApi->showColoured)told.showColoured=[this,show=noticeApi->showColoured](const mod::colours::Text& t,uint8_t icon){return hudCoverWanted.load()?hudTold(t.text,t.rgb):show(t,icon);};
+            told.show=[this,show=noticeApi->show](const std::u16string& t,uint8_t icon){return hudCoverWanted.load()?hudTold(t,0):show(feedWords(t),icon);};
+            if(noticeApi->showColoured)told.showColoured=[this,show=noticeApi->showColoured](const mod::colours::Text& t,uint8_t icon){
+                if(hudCoverWanted.load())return hudTold(t.text,t.rgb);
+                auto w=t;w.text=feedWords(t.text);if(w.text!=t.text&&w.text.compare(0,w.nameUnits,t.text,0,t.nameUnits)!=0){w.nameUnits=0;w.rgb=0;}   // the name stands somewhere else now: no colour on other words
+                return show(w,icon);};
             notices=std::make_unique<mod::notice::Notifier>(told,[this](const std::string& row){note(row.c_str());});}
         {for(auto& line:routeLines)notices->route(line,now);routeLines.clear();}   // the route challenge's lines (tickRoute)
         {for(auto& line:jobLines)notices->route(line,now);jobLines.clear();}   // the job's lines (tickJobs)

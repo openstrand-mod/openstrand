@@ -218,8 +218,9 @@ HWND controlNamed(const char* name,int page,int id,const wchar_t* klass,const wc
 #define control(page,id,...) controlNamed(#id,page,id,__VA_ARGS__)
 void show(int id,bool yes){ShowWindow(child(id),yes?SW_SHOW:SW_HIDE);}
 // The height (logical) a label needs when wrapped to logical width w; an option (check box or radio) also keeps its row height.
-int wrapH(int id,int w){auto c=child(id);auto t=text(c);if(t.empty())return 0;return ui::lg(ui::textHeight(t,ui::px(w),ui::fontOf(ui::kindOf(c))))+4;}
-int optionH(int id,int w){auto t=text(child(id));if(t.empty())return th::sizes.checkRow;return std::max<int>(th::sizes.checkRow,ui::lg(ui::textHeight(t,ui::px(w-32),ui::state().body))+10);}
+std::wstring said(const std::wstring& t){return common::tongue::foreign()?wtext(common::tongue::say(utf8(t))):t;}   // as it will be read: another language is longer
+int wrapH(int id,int w){auto c=child(id);auto t=said(text(c));if(t.empty())return 0;return ui::lg(ui::textHeight(t,ui::px(w),ui::fontOf(ui::kindOf(c))))+4;}
+int optionH(int id,int w){auto t=said(text(child(id)));if(t.empty())return th::sizes.checkRow;return std::max<int>(th::sizes.checkRow,ui::lg(ui::textHeight(t,ui::px(w-32),ui::state().body))+10);}
 // The play style and the consequences (advice.h).
 namespace ad=launcher::advice;
 ad::Set adviceSet(){return ad::Set{groupChoices,quickChat};}
@@ -2635,6 +2636,8 @@ LRESULT CALLBACK procedure(HWND h,UINT msg,WPARAM wp,LPARAM lp){
         if(msg==ui::ScrollMoved){scrollTo(int(wp));return 0;}
         if(msg==WM_ACTIVATE&&LOWORD(wp)!=WA_INACTIVE&&!initializing){PostMessageW(h,WM_APP+2,0,0);}
         if(msg==WM_APP+2){offerClipboard();return 0;}
+        if(msg==WM_TIMER&&wp==1)if(static const char* const out=std::getenv("OPENSTRAND_MISSES");out&&common::tongue::foreign()){   // for the translators' tools: what the tables did not know
+            static DWORD last=0;if(GetTickCount()-last>1000){last=GetTickCount();std::ofstream f(out,std::ios::binary);for(auto& m:common::tongue::misses())f<<m<<"\n";}}
         if(msg==WM_TIMER){if(wp==2){if(!fw::on())padPoll();}else{timer();if(!fw::on())updateHelp();}return 0;}
         if(msg==WM_PAINT||msg==WM_PRINTCLIENT){ui::paintWindow(h,reinterpret_cast<HDC>(wp),[&](HDC dc){ui::paintFrames(h,dc);paintRules(dc);});if(ringControl&&GetParent(ringControl)==h)padnav::drawRing(h,ringControl);return 0;}
         if(msg==WM_NOTIFY&&tips&&reinterpret_cast<NMHDR*>(lp)->hwndFrom==tips&&reinterpret_cast<NMHDR*>(lp)->code==TTN_GETDISPINFOW){   // a tooltip asks for its text
