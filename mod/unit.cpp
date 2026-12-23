@@ -369,7 +369,11 @@ int main() {
       for(auto tool:{"\"debug_menu\":true","\"test_mode\":{}","\"lab_godmode\":true"})assert(refused(withKeys(withKeys(all,"\"game_service\":true"),tool)));
       {auto h=mod::parseConfig(withKeys(all,"\"game_service\":true,\"hostile\":true,\"hostile_key\":71"));assert(!h.hostile&&!h.hostileKey&&h.serviceOff.size()==23);}
       // The lab's stand-in for that service: this PC only, and only in this mode.
+#ifndef COOP_RELEASE
       assert(mod::parseConfig(withKeys(all,"\"game_service\":true,\"game_service_stand_in\":\"http://127.0.0.1:49300/s/auth/ds\"")).serviceStandIn=="http://127.0.0.1:49300/s/auth/ds");
+#else
+      assert(refused(withKeys(all,"\"game_service\":true,\"game_service_stand_in\":\"http://127.0.0.1:49300/s/auth/ds\"")));   // a lab key: never in a release build
+#endif
       assert(refused(withKeys(all,"\"game_service_stand_in\":\"http://127.0.0.1:49300/s/auth/ds\""))&&refused(withKeys(all,"\"game_service\":true,\"game_service_stand_in\":\"http://10.1.2.3:49300/s/auth/ds\"")));}
      // What the game is told (strand_notices.h): with online_server and the notice token the launcher took; nothing alone.
      {auto online=withKeys(game,"\"online_server\":\"http://10.1.2.3:49100/w77/t/T1/auth/ds\"");
