@@ -83,6 +83,8 @@ bool Table::find(const std::string& s,std::string& out,int depth,Said as,bool wh
             if(held[x.hole].find(". ")!=std::string::npos&&!(i+1==p.from.size()&&x.text.size()>1&&(x.text.compare(x.text.size()-2,2,": ")==0||x.text.compare(x.text.size()-2,2,"] ")==0)))fits=false;
             if(x.number&&!numberLike(held[x.hole]))fits=false;
             if(i+1==p.from.size()&&at!=s.size())fits=false;}
+        // One word and then a whole sentence is not that word's line ("Place one thing, hold Ctrl and click where ...").
+        if(fits&&p.loose){const auto& h=held[p.from[0].hole];std::string v;if(h.size()>40&&!find(h,v,depth+1,Said::Name))fits=false;}
         // Where hardly a word holds two places together, both are to be known: any sentence has an "and".
         if(fits&&p.weak)for(auto& x:p.from)if(x.hole&&!x.number&&fits){std::string v;fits=numberLike(held[x.hole])||find(held[x.hole],v,depth+1,Said::Name);}
         if(!fits)continue;

@@ -18,7 +18,7 @@ SRC += storysave.cpp advice.cpp ../common/characters.cpp
 HEADERS += ../common/characters.h storysave.h advice.h ../world/storysave_format.h
 SRC += playthroughs.cpp playflow.cpp
 HEADERS += playthroughs.h playflow.h
-SRC += finishflow.cpp settings.cpp diagnose.cpp crashcard.cpp backups.cpp ../mod/comfort.cpp ../mod/flow.cpp ../mod/cargolabels.cpp
+SRC += whatsnew.cpp finishflow.cpp settings.cpp diagnose.cpp crashcard.cpp backups.cpp ../mod/comfort.cpp ../mod/flow.cpp ../mod/cargolabels.cpp
 HEADERS += update_stage.h
 HEADERS += finishflow.h ../world/storyfinish_format.h settings.h diagnose.h swallow.h crashcard.h backups.h
 # The release version (tools/release.sh passes the tag): the About page and the VERSIONINFO resource.
@@ -298,6 +298,15 @@ playflow-test: build/playflow-test
 	python3 -B ../mod/mutants.py --sources "$(PLAYFLOW_TEST_SRC)" --prefix build/mutant-playflow- $(PLAYFLOW_MUTANTS) && echo KILLED $(words $(PLAYFLOW_MUTANTS)) launcher playflow mutants
 test: playflow-test
 .PHONY: playflow-test
+
+# What a new version brought (whatsnew.h).
+build/whatsnew-test: whatsnew_test.cpp whatsnew.cpp whatsnew.h ../common/test_support.h | build
+	$(HOSTCXX) -std=c++17 -O2 -Wall -Wextra -Werror whatsnew_test.cpp whatsnew.cpp -o $@
+whatsnew-test: build/whatsnew-test
+	./build/whatsnew-test
+	python3 -B ../mod/mutants.py --sources "whatsnew_test.cpp whatsnew.cpp" --prefix build/mutant-whatsnew- WHATSNEW_FRESH && echo KILLED 1 what-is-new mutant
+test: whatsnew-test
+.PHONY: whatsnew-test
 
 # The launcher.ini save, the diagnostics header and exporter command and the swallowed-failure log line (settings.h, diagnose.h,
 # swallow.h), moved out of main.cpp so they run without a window.

@@ -716,6 +716,34 @@ def row(p):
     fly('back', 'off'); job('closed', 'close', stop=False); p.sleep(4)
 
 
+def rowto(p):
+    """Ctrl and click where a row ends: checkpoints evenly between two places, a fence end to end to where the view goes; each one step of undo."""
+    show = r'^(STRANDBOX|SCENERY|JOB state) '; job = lambda what, *line, **k: p.command(what, 'puppet.job', ['edit', *line], k.pop('expect', r'^STRANDBOX '), capture=show, kind='native', **k)
+    p.ride('goto', *OUTDOORS); job('a new draft', 'new', expect=r'^STRANDBOX new')
+    p.pad('F6: up, looking down', 'key F6 250', 'wait 2500', 'press B 120', 'wait 400', 'key E 2500', 'look 0 -1 450', 'wait 1500', expect=r'^STRANDBOX flying', capture=show, stop=True)
+    p.pad('Ctrl and click with nothing chosen', 'key CTRL+x01 150', 'wait 900', capture=show); p.shot('rowto-nothing')
+    p.pad('the first checkpoint', 'key 1 120', 'wait 200', 'press A 150', 'wait 800', expect=r'^STRANDBOX put checkpoint', capture=show, stop=True)
+    p.pad('Ctrl and click where the row ends', 'key D 3500', 'key CTRL+x01 150', 'wait 900', expect=r'^STRANDBOX row .* in a row', capture=show, stop=True); p.shot('rowto-checkpoints')
+    p.pad('more of them: the setting', 'press RIGHT 120', 'wait 500', 'press RIGHT 120', 'wait 900', expect=r'^STRANDBOX set row', capture=show); p.shot('rowto-more')
+    p.pad('the row to somewhere else', 'key W 1500', 'key CTRL+x01 150', 'wait 900', expect=r'^STRANDBOX row .* in a row', capture=show); p.shot('rowto-elsewhere')
+    job('one piece of fence', 'put', 'scenery:mnmd_fenc_p013', '1150', ground(p, 1150, 262), 262, '0', expect=r'placed ')
+    p.pad('to where the view is', 'key CTRL+x01 150', 'wait 3500', expect=r'^STRANDBOX row .* in a row', capture=show); p.shot('rowto-fence')
+    p.pad('one step back', 'key BACK 120', 'wait 2500', expect=r'^STRANDBOX undo', capture=show); p.shot('rowto-undone')
+    p.pad('F6: down', 'key F6 150', 'wait 3000', expect=r'^FLYCAM stopped', capture=FLY); job('closed', 'close', stop=False); p.sleep(3)
+
+
+def letters(p):
+    """Which letters the game's own feed and caption can write, the list of keys, the catalogue and the finder in the game's language."""
+    for k, line in enumerate(('Привет,_мир_Ёж', '你好，世界_配达员', '日本語のテスト_かな', '한국어_시험', 'Grüße,_ça_va,_señor,_ação,_Łódź', 'You_keep_your_cargo.')):
+        p.command(f'in the feed and as a caption: {line}', 'puppet.environment', ['sky', 'say', line], r'^SAY ', capture=r'^(SAY|OVERLAY language) ', kind='native', stop=False); p.sleep(2.5); p.shot(f'letters-{k}')
+    p.sleep(8); p.command('the list of keys', 'puppet.help', ['show'], r'^HELP shown', capture=r'^HELP ', kind='native', stop=False); p.sleep(1); p.shot('letters-keys'); p.command('away', 'puppet.help', ['hide'], r'^HELP hidden', capture=r'^HELP ', kind='native', stop=False)
+    p.pad('F11: something to play', 'key F11 200', 'wait 2500', capture=r'^FINDER '); p.shot('letters-finder'); p.pad('away', 'key ESC 150', 'wait 1000', capture=r'^FINDER ')
+    p.command('a new draft', 'puppet.job', ['edit', 'new'], r'^STRANDBOX new', capture=FLY, kind='native', stop=False)
+    p.pad('F6: up', 'key F6 250', 'wait 3000', expect=r'^STRANDBOX flying', capture=FLY); p.shot('letters-catalogue')
+    p.pad('close it, look down', 'press B 120', 'wait 400', 'key E 1500', 'look 0 -1 450', 'wait 1500', capture=FLY); p.shot('letters-building')
+    p.pad('every key', 'key H 150', 'wait 900', capture=FLY); p.shot('letters-allkeys'); p.pad('F6: down', 'key F6 150', 'wait 3000', expect=r'^FLYCAM stopped', capture=FLY)
+
+
 def gallery(p):
     """Every piece of every card once, in rows in the air, from the smallest to the largest: a picture a page. GALLERY=card,card: only those."""
     import os, re
@@ -853,6 +881,8 @@ STEPS = [('clear', 'native', 'the game\'s HUD gone while he builds, its notices 
          ('sights', 'native', 'Sam on foot in a camp, a street, a yard and a trench, and against their walls', sights),
          ('paths', 'native', 'enemies and a wall of containers between them and Sam', paths),
          ('row', 'native', 'forty pieces of fence and twelve containers from one piece each', row),
+         ('rowto', 'native', 'Ctrl and click: a row from what is chosen to there', rowto),
+         ('letters', 'native', 'which letters the game writes, and its pages in its own language', letters),
          ('gallery', 'native', 'a picture of every piece of scenery there is', gallery),
          ('surprise', 'native', 'three surprises, each seen, placed and played, and things set out in a circle, a line and rows', surprise),
          ('shown', 'native', 'a group to look at while he builds, and one of three that comes', shown),

@@ -27,6 +27,7 @@
 #include "owner_rules.h"
 #include "playflow.h"
 #include "finishflow.h"
+#include "whatsnew.h"
 #include "settings.h"
 #include "crashcard.h"
 #include "diagnose.h"
@@ -135,7 +136,7 @@ bool voiceMuted=false,voiceDeafened=false,voiceSawGame=false,voiceDevicesLoaded=
 std::vector<ds::voice::AudioDevice> voiceInputs,voiceOutputs;
 enum {Name=101,Host,Join,Solo,Primary,Paste,Status,Invite,Copy,BackUp,OpenSaves,GamePath,Port,Protocol,Guide,Home,Diagnose,Import,Remove,GroupPolicy,Strand,Owner,BuildReceived,TestList,UseTest,GetTest,OthersDrawn,
       ChRecorded,ChName,ChWidth,ChStart,ChFinish,ChGrace,ChTime,ChCases,ChVehicles,ChCopy,ChPublish,ChUse,ChPaste,ChServer,ChRefresh,ChRun,ChClear,ChResults,ChSend,
-      VoiceMode,VoicePtt,VoiceVolume,VoiceInput,VoiceOutput,VoiceMute,VoiceDeafen,VoiceStop,CoopRules,PublishJobs,JList,JSort,JFilter,JRefresh,JDetails,JPaste,JImport,JCopy,JLike,JUnlike,JMode,JQueue,JClear,JNote,JQueued,JInfo,UpdateCheck,UpdateInstall,UpdateSkip,UpdateAuto,UpdatePre,UpdateNote,PortMapBox,PubChoice,PubRows,PubAddr,PubRefresh,PubLabel,PubNote,PubRegionLabel,PubRegion,PubQuick,QuickChatBox=300,Spectate,StoryBosses,FightsBox,EnemyAuth,BodyDetail,BodyHide,CutsceneSkip,CutsceneVote,PlayChange,HostShared,HostOwn,StoryFinish,StoryEarly,StoryLead,CrashNote,CrashSend,CrashDismiss,LanguageBox};
+      VoiceMode,VoicePtt,VoiceVolume,VoiceInput,VoiceOutput,VoiceMute,VoiceDeafen,VoiceStop,CoopRules,PublishJobs,JList,JSort,JFilter,JRefresh,JDetails,JPaste,JImport,JCopy,JLike,JUnlike,JMode,JQueue,JClear,JNote,JQueued,JInfo,UpdateCheck,UpdateInstall,UpdateSkip,UpdateAuto,UpdatePre,UpdateNote,PortMapBox,PubChoice,PubRows,PubAddr,PubRefresh,PubLabel,PubNote,PubRegionLabel,PubRegion,PubQuick,QuickChatBox=300,Spectate,StoryBosses,FightsBox,EnemyAuth,BodyDetail,BodyHide,CutsceneSkip,CutsceneVote,PlayChange,HostShared,HostOwn,StoryFinish,StoryEarly,StoryLead,CrashNote,CrashSend,CrashDismiss,LanguageBox,WhatsNew};
 const char* PolicyNames[]={"friends","solo","public"};
 const char* CutsceneRules[]={"each","majority","all","host"};   // the order of the choices of CutsceneSkip
 HWND child(int id){return GetDlgItem(window,id);}
@@ -1401,6 +1402,16 @@ void acknowledgeCrash(){
     diagnostic.Line("crash_notice=acknowledged seen="+std::to_string(crashSeenMs));
     saveSettings();render();
 }
+// What this version brought (whatsnew.h): offered on the first screen once after an update, and under More.
+bool newsDue=false;
+void newsRead(){if(newsDue||saved.newsSeen!=COOP_VERSION){newsDue=false;saved.newsSeen=COOP_VERSION;saveSettings();}}
+void whatIsNew(){
+    newsRead();enum {Done=401};Popup pop;pop.command=[&](int id){if(id==Done)pop.done=true;};
+    const int W=700,words=W-58;int height=20;std::vector<int> each;
+    for(auto& p:launcher::whatsnew::points()){const int h=std::max(42,28+ui::lg(ui::textHeight(said(wtext(p.text)),ui::px(words),ui::state().body)));each.push_back(h);height+=h+18;}
+    runPopup(pop,(L"What is new in OpenStrand "+wtext(launcher::whatsnew::of())).c_str(),W+40,height+100,[&](HWND h){
+        int y=16;for(size_t i=0;i<each.size();++i){const auto& p=launcher::whatsnew::points()[i];ui::card(popupControl(h,0,L"STATIC",wtext(p.title).c_str(),SS_LEFT,20,y,W,each[i]),wchar_t(p.icon),wtext(p.text));y+=each[i]+18;}
+        popupControl(h,Done,L"BUTTON",L"Close",BS_DEFPUSHBUTTON,W+20-160,y+4,160,36);});}
 bool normalRuns=false;std::string normalSaid,normalSeen;   // a start of the normal game from here, and what came of its switches
 // The game starts and stops: sharing follows it, and the Play line and the index follow the saves.
 void watchGame(){
@@ -2153,7 +2164,7 @@ void layoutAbout(int W){
     place(UpdateCheck,X0,y,third,th::sizes.button);place(UpdateInstall,X0+third+12,y,third,th::sizes.primaryButton);place(UpdateSkip,X0+2*(third+12),y,third,th::sizes.button);y+=th::sizes.primaryButton+10;
     int oh=optionH(UpdateAuto,W);place(UpdateAuto,X0,y,W,oh);y+=oh+4;oh=optionH(UpdatePre,W);place(UpdatePre,X0,y,W,oh);y+=oh+22;
     place(HHelp,X0,y,W,26);y+=34;
-    place(Guide,X0,y,half,th::sizes.button);place(Home,X0+half+12,y,half,th::sizes.button);y+=th::sizes.button+10;
+    place(WhatsNew,X0,y,third,th::sizes.button);place(Guide,X0+third+12,y,third,th::sizes.button);place(Home,X0+2*(third+12),y,third,th::sizes.button);y+=th::sizes.button+10;
     place(Diagnose,X0,y,half,th::sizes.button);place(Remove,X0+half+12,y,half,th::sizes.button);
     updateShow();ui::role(child(Remove),ui::Role::Danger);
     ui::tone(child(UpdateNote),th::toneOfStatus(utf8(text(child(UpdateNote)))));
@@ -2547,6 +2558,8 @@ void preview(const std::string& name){
         if(name=="host-shared"){share.line="Shared story: your newest save is on the server (Order In Progress: No. 12 \"Delivery\" - 12:05:09, 2026-12-01 10:30).";}
         render();return;}
     if(name=="playing"){gameWasUp=true;choice=0;atHome=false;return;}   // while the game runs
+    if(name=="news"){newsDue=true;render();return;}
+    if(name=="whatsnew"){whatIsNew();return;}
     if(name=="crash"){crashCard.show=true;crashCard.newestMs=1;crashCard.text=cc::decide(cc::Evidence{1796825040000LL,"the game's crash report (error.txt)"},0,1796825040000LL,false,0).text;render();return;}   // the card after a game crash
     if(name=="solo"||name=="normal"){goStep(name=="solo"?2:4);render();return;}
     if(name=="online"||name=="joblink"){goStep(3);if(name=="joblink")openJobId="abcdef012345";render();return;}
@@ -2771,6 +2784,7 @@ LRESULT CALLBACK procedure(HWND h,UINT msg,WPARAM wp,LPARAM lp){
                 if(id==Protocol){registerHandler(executable);say(h,L"Invite links now open this launcher for your Windows account.",L"Invite links",MB_OK);}
                 if(id==OpenSaves){fs::create_directories(options.data/"redirect-data");ShellExecuteW(h,L"open",(options.data/"redirect-data").c_str(),nullptr,nullptr,SW_SHOWNORMAL);}
                 if(id==BackUp){if(!backupAllowed(gameRunning(gameFolder)))throw std::runtime_error("Close the game before backing up.");auto made=launcher::backups::make(options.data,std::time(nullptr),[&](const fs::path& into){backup(options.data,into);});say(h,(L"Co-op saves backed up to:\n"+made.dir.wstring()+(made.removed.empty()?L"":L"\n\nBack up keeps the newest "+std::to_wstring(launcher::backups::Keep)+L" backups it made; "+std::to_wstring(made.removed.size())+L" older "+(made.removed.size()==1?L"one was":L"ones were")+L" removed.")).c_str(),L"Backup complete",MB_OK);}
+                if(id==WhatsNew)whatIsNew();
                 if(id==Guide)say(h,L"Host: choose Shared story (everyone starts from your save) or Each our own story; this PC runs the group server and your game, and friends paste the invite under Join a friend.\nPlaying: shows which playthrough your saves are in; Change... lists them, switches and undoes.\nTab moves focus; Enter confirms; Esc returns to Play.\nCo-op saves are separate. Back up with the game closed.\nThis development build exchanges read-only presence.\nProximity voice (group play): Settings, Proximity voice; the server owner must allow it.\nPublic servers: Play, Public servers.",L"Quick guide",MB_OK);
                 if(id==Home)ShellExecuteW(h,L"open",L"https://github.com/openstrand-mod/openstrand",nullptr,nullptr,SW_SHOWNORMAL);
                 if(id==Diagnose){EnableWindow(child(Diagnose),FALSE);try{auto file=saveDiagnosticsZip();
@@ -2959,7 +2973,7 @@ void buildControls(){
         for(auto& o:launcher::keyOptions()){SendMessageW(child(id),CB_ADDSTRING,0,reinterpret_cast<LPARAM>(wtext(o.label).c_str()));if(o.vk==keyVk)sel=at;++at;}
         SendMessageW(child(id),CB_SETCURSEL,sel,0);}
     label(PageGroup,267,L"The line under a setting says what your present choice means. \"Everyone\" means it only works between players who both have it on.");
-    control(PageAbout,Guide,L"BUTTON",L"Quick guide (F1)");control(PageAbout,Home,L"BUTTON",L"Project and issue tracker");control(PageAbout,Diagnose,L"BUTTON",L"Send diagnostics");control(PageAbout,Remove,L"BUTTON",L"Remove OpenStrand from the game");
+    control(PageAbout,WhatsNew,L"BUTTON",L"What is new");control(PageAbout,Guide,L"BUTTON",L"Quick guide (F1)");control(PageAbout,Home,L"BUTTON",L"Project and issue tracker");control(PageAbout,Diagnose,L"BUTTON",L"Send diagnostics");control(PageAbout,Remove,L"BUTTON",L"Remove OpenStrand from the game");
     label(PageAbout,UpdateNote,L"");control(PageAbout,UpdateCheck,L"BUTTON",L"Check for updates");control(PageAbout,UpdateInstall,L"BUTTON",L"Download and install");control(PageAbout,UpdateSkip,L"BUTTON",L"Skip this version");
     control(PageAbout,UpdateAuto,L"BUTTON",L"Check for updates once a day",BS_AUTOCHECKBOX);SendMessageW(child(UpdateAuto),BM_SETCHECK,updateSettings.check?BST_CHECKED:BST_UNCHECKED,0);
     control(PageAbout,UpdatePre,L"BUTTON",L"Also offer pre-releases (release candidates)",BS_AUTOCHECKBOX);SendMessageW(child(UpdatePre),BM_SETCHECK,updateSettings.prereleases?BST_CHECKED:BST_UNCHECKED,0);
@@ -3002,6 +3016,7 @@ void faceNodes(HWND parent,const std::vector<HWND>& all,float left,float top,fac
         else if(k!=L"Static"&&popup&&popup->h==parent&&popup->help)n.help=popup->help(c);
         if(k==L"Static"){
             if(n.text.empty())continue;
+            if(auto i=ui::state().cards.find(c);i!=ui::state().cards.end()){n.is=face::Is::Fact;n.sub=utf8(i->second.sub);n.icon=uint16_t(i->second.icon);out.nodes.push_back(std::move(n));continue;}
             const auto kind=ui::kindOf(c);n.is=kind==ui::Kind::Title?face::Is::Title:kind==ui::Kind::Heading?face::Is::Heading:kind==ui::Kind::Caption||kind==ui::Kind::Help?face::Is::Caption:face::Is::Label;
             if(kind==ui::Kind::Dim)n.tone=face::Tone::Dim;
             if(auto i=ui::state().tones.find(c);i!=ui::state().tones.end())n.tone=i->second==th::Tone::Good?face::Tone::Good:i->second==th::Tone::Warn?face::Tone::Warn:i->second==th::Tone::Bad?face::Tone::Bad:n.tone;
@@ -3026,7 +3041,7 @@ void faceNodes(HWND parent,const std::vector<HWND>& all,float left,float top,fac
         if(k==L"ListBox"||k==L"ComboBox"||k==L"Edit")n.at={n.at.x-2,n.at.y-2,n.at.w+4,n.at.h+4};   // the border the controls draw around themselves
         out.nodes.push_back(std::move(n));}
 }
-constexpr int FaceGame=2100,FaceDetails=2101;bool faceDetails=false;
+constexpr int FaceGame=2100,FaceDetails=2101,FaceNews=2102,FaceNewsSeen=2103;bool faceDetails=false;
 void showGame(){   // brings the game's window to the front
     EnumWindows([](HWND h,LPARAM)->BOOL{
         if(!IsWindowVisible(h)||GetWindow(h,GW_OWNER))return TRUE;DWORD pid=0;GetWindowThreadProcessId(h,&pid);const HANDLE p=OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION,FALSE,pid);if(!p)return TRUE;
@@ -3049,6 +3064,7 @@ face::Scene faceScene(){
     if(faceHome()){
         s.page.title="What do you want to do?";auto& h=s.home;h.on=true;h.nameId=Name;h.name=narrowText(child(Name));h.story=playLine.rfind("Playing: ",0)==0?playLine.substr(9):playLine;
         if(crashCard.show){h.news=crashCard.text;h.answersTo={{CrashSend,"Send diagnostics"},{CrashDismiss,"Dismiss"}};}
+        else if(newsDue){h.good=true;h.news="OpenStrand "+std::string(COOP_VERSION)+" is here.";h.answersTo={{FaceNews,"What is new"},{FaceNewsSeen,"Dismiss"}};}
         const bool played=ownSave().has_value();auto mode=[&](int id,int c,const char* name,const char* words,uint16_t icon){h.modes.push_back({id,name,words,(played||c==4)&&choice==c?"Last time":"",icon});};
         mode(PubChoice,3,"Play online","Matches, deliveries and fights with everyone on the main server. No invite needed.",0xE774);mode(Host,0,"Host a game","Play your story with friends. You get an invite to send.",0xE716);
         mode(Join,1,"Join a friend","Paste the invite your friend sent you.",0xE8FA);mode(Solo,2,"Play solo","Your co-op story on your own. Press F6 in the game to build jobs.",0xE77B);
@@ -3070,7 +3086,7 @@ void faceDid(const face::Act& a){
             if(a.what==W::Tab){if(a.index==0)goHome();switchTab(pageOfTab(a.index));return;}
             if(a.what==W::Part){for(auto& [id,page]:SubPages)if(id==a.id)switchTab(page);return;}
             if(a.what==W::Update){startUpdateDownload(false);return;}
-            if(a.id==FaceGame){showGame();return;}if(a.id==FaceDetails){faceDetails=true;return;}}
+            if(a.id==FaceGame){showGame();return;}if(a.id==FaceDetails){faceDetails=true;return;}if(a.id==FaceNews){whatIsNew();return;}if(a.id==FaceNewsSeen){newsRead();return;}}
         const HWND c=faceControl(a.id);if(!c||!IsWindowEnabled(c))return;
         const auto k=ui::className(c);auto tell=[&](UINT code){SendMessageW(parent,WM_COMMAND,MAKEWPARAM(a.id,code),reinterpret_cast<LPARAM>(c));};
         if(a.what==W::Click&&k==L"Edit"){if(a.pad)typeWithPad(c);return;}
@@ -3133,6 +3149,7 @@ int WINAPI wWinMain(HINSTANCE instance,HINSTANCE,PWSTR,int showCommand){
         player=read(L"name",L"Porter");gameFolder=read(L"game",defaultGame().c_str());
         choice=int(GetPrivateProfileIntW(L"launcher",L"choice",0,settingsFile.c_str()));if(choice<0||choice>4)choice=0;
         saved.language=utf8(read(L"language",L""));useLanguage();
+        saved.newsSeen=utf8(read(L"news_seen",L""));{const bool before=!strand::iniGet(readIni(),"launcher","name").empty();newsDue=launcher::whatsnew::due(saved.newsSeen,COOP_VERSION,before);if(!newsDue)saved.newsSeen=COOP_VERSION;}   // kept with the next save
         saved.normalTold=GetPrivateProfileIntW(L"launcher",L"normal_told",0,settingsFile.c_str())!=0;
         saved.gameService=GetPrivateProfileIntW(L"launcher",L"game_service",0,settingsFile.c_str())!=0;saved.serviceTold=GetPrivateProfileIntW(L"launcher",L"service_told",0,settingsFile.c_str())!=0;
         port=GetPrivateProfileIntW(L"launcher",L"port",49000,settingsFile.c_str());if(port<launcher::MinHostPort||port>launcher::MaxHostPort)port=49000;

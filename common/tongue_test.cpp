@@ -16,6 +16,7 @@ int main(){
     CHECK(t.say("Hold the hill")=="Halte the hill"&&t.say("Hold the hill",Said::Name)=="Hold the hill"&&t.say("Go to the start of Hold the hill")=="Zum Start von Hold the hill"&&t.say("Watchtower",Said::Name)=="Wachturm");
     CHECK(t.say("Leave Hold the hill",Said::Name)=="Hold the hill verlassen"&&t.say("Build with Bea",Said::Name)=="Mit Bea bauen"&&t.say("Watchtower x3",Said::Name)=="3 mal Wachturm");
     CHECK(t.say("Generator and Watchtower")=="Generator und Wachturm"&&t.say("Start it first (this and that)")=="Start it first (this and that)");   // both known, or it is some sentence
+    CHECK(t.say("Hold one thing, then click where the row of it is to end.")=="Hold one thing, then click where the row of it is to end.");
     // Sentences first: a place does not reach over the end of one.
     CHECK(t.say("It rains. Bea is busy.")=="Es regnet. Bea hat zu tun."&&t.say("[New] It rains. Take cover.")=="[Neu] Es regnet. Deckung."&&t.say("It rains. Bea is far away. Travel there first.")=="Es regnet. Zu Bea musst du erst reisen."&&t.say("Take cover. It rains. Bea is far away. Travel there first. It rains.")=="Deckung. Es regnet. Zu Bea musst du erst reisen. Es regnet."&&t.say("Not done: It rains. Take cover.")=="Nicht gemacht: Es regnet. Deckung.");
     CHECK(t.say("Bea wants to play Hold the hill")=="Hold the hill: Bea will spielen"&&t.say("Bea wants to play Play")=="Spielen: Bea will spielen");

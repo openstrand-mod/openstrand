@@ -181,6 +181,7 @@ void node(const Pen& p,const Node& n,float ox,float oy,float right){
     case Is::Back:{const auto i=hit(p,"b",n.id,x-6*p.k,y-4*p.k,96*p.k,32*p.k);p.icon(0xE72B,x+9*p.k-i.glow*3*p.k,y+12*p.k,15,mix(Ice,Text,i.glow*.6f));p.text(p.f.text,Body,x+26*p.k,y+1*p.k,mix(Ice,Text,i.glow*.6f),say("Back"));ring(p,i,x-6*p.k,y-4*p.k,96*p.k,32*p.k,8);if(i.clicked)click();break;}
     case Is::Button:case Is::Primary:case Is::Danger:if(button(p,n.id,x,y,n.is==Is::Primary&&w>600*p.k?400*p.k:w,h,n.text,n.is,n.enabled,n.help))click();break;
     case Is::Tile:case Is::Card:card(p,n,x,y,w,h);break;
+    case Is::Fact:p.box(x,y,42*p.k,42*p.k,rgb(0x8BE0FF,.13f),12);p.icon(n.icon,x+21*p.k,y+21*p.k,20,Ice);p.text(p.f.bold,17.5f,x+58*p.k,y-1*p.k,Text,n.text);p.text(p.f.text,15,x+58*p.k,y+24*p.k,Soft,n.sub,0,w-58*p.k);break;
     case Is::Check:case Is::Radio:check(p,n,x,y,w,h);break;
     case Is::Field:case Is::Text:field(p,n,x,y,w,h);break;
     case Is::Combo:combo(p,n,x,y,w,h);break;
@@ -189,10 +190,10 @@ void node(const Pen& p,const Node& n,float ox,float oy,float right){
 // ---- The first screen.
 void home(const Pen& p,const Scene& s,float x,float y,float w,float h){
     const auto& m=s.home;if(m.modes.size()<4)return;
-    if(!m.news.empty()){   // something to know first: a crash of the game
+    if(!m.news.empty()){   // something to know first: a crash of the game, or what a new version brought
         const float bw=std::accumulate(m.answersTo.begin(),m.answersTo.end(),0.f,[&](float a,const Part& b){return a+p.measure(p.f.text,Body,b.name).x+44*p.k;}),wrap=w-bw-78*p.k;
-        const auto nm=p.measure(p.f.text,15,m.news,wrap);const float nh=std::max(58*p.k,nm.y+26*p.k);p.box(x,y,w,nh,rgb(0x2A2413,.92f),14);p.edge(x,y,w,nh,rgb(0xFFCF5C,.45f),14,p.k);p.icon(0xE7BA,x+27*p.k,y+nh/2,19,Gold);
-        p.text(p.f.text,15,x+52*p.k,y+(nh-nm.y)/2,rgb(0xFBE9BE),m.news,0,wrap);float bx=x+w-12*p.k;
+        const auto nm=p.measure(p.f.text,15,m.news,wrap);const float nh=std::max(58*p.k,nm.y+26*p.k);p.box(x,y,w,nh,m.good?rgb(0x10262E,.92f):rgb(0x2A2413,.92f),14);p.edge(x,y,w,nh,m.good?rgb(0x8BE0FF,.45f):rgb(0xFFCF5C,.45f),14,p.k);p.icon(m.good?0xE734:0xE7BA,x+27*p.k,y+nh/2,19,m.good?Ice:Gold);
+        p.text(p.f.text,15,x+52*p.k,y+(nh-nm.y)/2,m.good?rgb(0xD5EFF8):rgb(0xFBE9BE),m.news,0,wrap);float bx=x+w-12*p.k;
         for(size_t i=m.answersTo.size();i-->0;){const float one=p.measure(p.f.text,Body,m.answersTo[i].name).x+34*p.k;bx-=one;if(button(p,m.answersTo[i].id,bx,y+(nh-36*p.k)/2,one,36*p.k,m.answersTo[i].name,Is::Button,true)){Act a;a.what=Act::Click;a.id=m.answersTo[i].id;act(a);}bx-=10*p.k;}
         y+=nh+16*p.k;h-=nh+16*p.k;}
     const float gap=18*p.k,big=w*.585f,side=w-big-gap,foot=78*p.k,high=std::max(330*p.k,h-foot-gap);
