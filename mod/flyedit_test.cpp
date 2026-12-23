@@ -139,6 +139,18 @@ int main(){
      // From the point aimed at: he starts there, what lies behind him is done, and the draft itself stays as it is.
      {Bench d;for(auto l:{"put checkpoint 100 10 0","put checkpoint 200 10 0","put checkpoint 300 10 0"})d.e.apply(l,{},1);const auto whole=d.e.document();d.e.dryFrom(jobs::Point{190,10,5});const auto j=jobs::parse(d.e.dryRunDocument());
       CHECK(j&&j->start.at.x==190&&d.e.dryStart().x==190&&j->stages[0].objectives[0].checkpoints==std::vector<std::string>({"c2","c3"})&&d.e.document()==whole);d.e.dryFrom({});const auto k=jobs::parse(d.e.dryRunDocument());CHECK(k&&k->start.at.x==0&&k->stages[0].objectives[0].checkpoints.size()==3);}
+     // Only what is chosen: these enemies come at once, no rule and nothing else with them, he stands on the side he looked from, and the draft stays as it is.
+     {Bench d;for(auto l:{"put checkpoint 400 10 0","put area 90 10 0","put mule 100 10 0 4","put truck 120 10 0","put titan 200 10 0","sel none"})CHECK(d.e.apply(l,{},1).ok);
+      std::string mule,titan;for(auto& o:d.e.draft().objects){if(o.spawn.spawn=="mule")mule=o.id;if(o.spawn.spawn=="titan")titan=o.id;}d.e.apply("link "+mule,{},1);
+      CHECK(!mule.empty()&&!titan.empty()&&!d.e.dryChosen({0,10,0}));d.e.apply("sel "+mule,{},1);const auto whole=d.e.document();
+      CHECK(d.e.chosenEnemies()==1&&d.e.dryChosen({0,10,0}));auto j=jobs::parse(d.e.dryRunDocument());
+      CHECK(j&&j->objects.size()==2&&j->triggers.size()==1&&j->triggers[0].when.kind==jobs::WhenKind::StageStart&&j->stages[0].objectives.size()==1&&j->stages[0].objectives[0].kind==jobs::ObjectiveKind::Defeat);
+      CHECK(j&&j->start.at.x<80&&j->start.at.x>50&&j->checkpoints.empty()&&d.e.document()==whole);
+      d.e.apply("seladd "+titan,{},1);CHECK(d.e.dryChosen({1000,10,0}));j=jobs::parse(d.e.dryRunDocument());CHECK(j&&j->objects.size()==3&&j->triggers.size()==1&&j->triggers[0].actions.size()==2&&!j->triggers[0].pick&&j->start.at.x>200);
+      CHECK(d.e.apply("dry",{},1).ok&&d.e.apply("back",{},1).ok);j=jobs::parse(d.e.dryRunDocument());CHECK(j&&j->objects.size()==3&&j->checkpoints.size()==1);   // for one run
+      Bench n;n.e.apply("put mule 100 10 0",{},1);n.e.dryChosen({0,10,0});CHECK(n.e.apply("dry",{},1).ok);}   // a draft that is not ready to play
+     {Bench d;for(auto l:{"put mule 100 10 0","sel none"})d.e.apply(l,{},1);d.e.apply("sel "+d.e.draft().objects[0].id,{},1);Buttons go;go.play=go.add=true;auto s=d.seen();s.enemies=1;const auto o=d.hand.step(go,d.aim(0,0),s,1);CHECK(o.leave==flyedit::Leave::PlayChosen);
+      CHECK(d.hand.text(d.aim(0,0),s,false).find("try only this")!=std::string::npos);}
      CHECK(t.hand.text(t.aim(0,200),t.seen(),true).find("A: Place")!=std::string::npos&&t.hand.text(t.aim(0,200),t.seen(),false).find("Click: Place")!=std::string::npos&&t.hand.text(sky,t.seen(),true).find("No ground here")!=std::string::npos);}
     // M looks from above; PgDn and PgUp go through all that is placed, one after another and round, and look at it.
     {Bench t;for(auto l:{"put checkpoint 50 10 0","put mule 90 10 0","sel none"})t.e.apply(l,{},1);using L=flyedit::Out::Look;Buttons b;b.map=true;t.step(b,t.aim(0,300));CHECK(t.look==L::Map&&t.e.selected().empty());t.step(b,t.aim(0,300));CHECK(t.look==L::No);t.step({},t.aim(0,300));

@@ -40,11 +40,11 @@ struct Buttons {      // held now                                          contr
 enum class Link : uint8_t { No, On, Off };   // what the copy button does on the thing pointed at: nothing of this, the enemy comes when someone gets to the place, no more
 struct Aim { bool found=false;Point at,from;std::string thing;Link link=Link::No;bool beaten=false; };   // thing: the id of what is pointed at, "" none
 struct Setting { std::string less,more; };   // the edit lines one step down and up ("" at the end of the range)
-struct Seen { size_t chosen=0;std::string first;std::vector<Setting> settings;std::string words="name";bool grouped=false; };   // what is chosen now, its first thing and its settings; words: what N writes
+struct Seen { size_t chosen=0;std::string first;std::vector<Setting> settings;std::string words="name";bool grouped=false;size_t enemies=0; };   // what is chosen now, its first thing and its settings; words: what N writes
 // What `put` takes, its name for the player, its shelf, a line about it. looks: a card with several of its kind has them here
 // (what `put` takes then), and `shown` is the one in the hand first.
 struct Item { std::string id,name,shelf,text;std::vector<std::string> looks={};size_t shown=0; };
-enum class Leave : uint8_t { No, ToSam, Play, PlayHere };   // PlayHere: from the point aimed at
+enum class Leave : uint8_t { No, ToSam, Play, PlayHere, PlayChosen };   // PlayHere: from the point aimed at; PlayChosen: only the chosen enemies
 struct Out { std::vector<std::string> lines;Leave leave=Leave::No;std::string say;bool write=false,keep=false;enum class Look : uint8_t { No, Map, Chosen } look=Look::No; };   // keep: ask for the name of a new thing of his own
 // A key while the catalogue is open.
 enum class Key : uint8_t { Up, Down, Left, Right, ShelfNext, ShelfBefore, Take, Close, Erase };

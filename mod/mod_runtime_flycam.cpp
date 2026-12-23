@@ -482,7 +482,7 @@ bool flycamAllowed(Runtime& r){return r.inWorldNow()&&!(r.cache.local.flags&(ds:
     }
     mod::creator::View Runtime::flyView(){
         mod::creator::View v;v.deeds=flyDeeds;v.editor=editor.get();v.hand=flyHand.get();v.aim=flyAim;v.pad=flyPadUsed;v.eye=flycamView.at;const auto look=mod::flycam::forward(flycamView);v.heading=std::atan2(double(look[0]),double(look[1]))*180/3.14159265358979;
-        v.seen.chosen=editor->selected().size();if(v.seen.chosen)v.seen.first=editor->selected().front();
+        v.seen.chosen=editor->selected().size();v.seen.enemies=editor->chosenEnemies();if(v.seen.chosen)v.seen.first=editor->selected().front();
         if(v.seen.chosen>1){std::string g;v.seen.grouped=true;for(auto& o:editor->things())if(std::find(editor->selected().begin(),editor->selected().end(),o.id)!=editor->selected().end()){if(o.group.empty()||(!g.empty()&&g!=o.group))v.seen.grouped=false;g=o.group;}}
         for(auto& r:mod::creator::settings(*editor))v.seen.settings.push_back({r.less,r.more});
         v.seen.words=editor->writing().most==mod::jobs::MessageMax?"message":v.seen.chosen?"name":"name the job";
@@ -593,6 +593,10 @@ bool flycamAllowed(Runtime& r){return r.inWorldNow()&&!(r.cache.local.flags&(ds:
         if(out.write||std::any_of(out.lines.begin(),out.lines.end(),[](auto& l){return l.rfind("put message",0)==0;})){flyWrite(true);return;}
         if(!out.say.empty()){flyGood=false;flySay=out.say;flySaidAt=now;flySayUntil=now+4000;}
         if(out.leave==mod::flyedit::Leave::ToSam)flyBack(FlyReturn::ToSam);
+        if(out.leave==mod::flyedit::Leave::PlayChosen){
+            mod::jobs::Point eye{flycamView.at[0],flycamView.at[2],flycamView.at[1]};
+            if(!editor->dryChosen(eye)){flyGood=false;flySay="Choose an enemy first.";flySaidAt=now;flySayUntil=now+4000;}
+            else{editorTrial=false;flyBack(FlyReturn::Play);}}
         if(out.leave==mod::flyedit::Leave::Play||out.leave==mod::flyedit::Leave::PlayHere){
             editor->dryFrom(out.leave==mod::flyedit::Leave::PlayHere?std::optional<mod::jobs::Point>(flyAim.at):std::nullopt);
             if(!editor->valid()){flyGood=false;flySay="Not ready to play: "+(editor->errors().empty()?std::string("nothing to do yet"):editor->errors().front());flySaidAt=now;flySayUntil=now+6000;}
@@ -615,7 +619,7 @@ bool flycamAllowed(Runtime& r){return r.inWorldNow()&&!(r.cache.local.flags&(ds:
         if(!flyEditing||!flyHand||!editor)return {};
         if(flyReturn!=FlyReturn::No)return "Strandbox\n"+std::string(flyReturn==FlyReturn::Play?"Going to the start of the job...":"Back to Sam...");
         if(flyWriting)return editor->draft().name+"\n"+flyAsks.what+": "+flyTyped+"_";
-        mod::flyedit::Seen seen;seen.chosen=editor->selected().size();std::string s=editor->draft().name+"\n";
+        mod::flyedit::Seen seen;seen.chosen=editor->selected().size();seen.enemies=editor->chosenEnemies();std::string s=editor->draft().name+"\n";
         if(seen.chosen||flyHand->jobOpen()){const auto rows=mod::creator::settings(*editor);const size_t r=std::min(flyHand->row(),rows.empty()?size_t(0):rows.size()-1);if(!rows.empty())s+=rows[r].look.label+": "+(rows[r].look.toggle?rows[r].look.on?"on":"off":rows[r].look.value)+"\n";}
         s+=flyHand->text(flyAim,seen,flyPadUsed);
         if(!flySay.empty()&&mod::nowMs()<flySayUntil)s+="\n"+flySay;

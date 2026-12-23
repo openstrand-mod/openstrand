@@ -133,7 +133,12 @@ public:
     std::string dryRunDocument() const;                 // the draft for a dry run: alone (team 1), started by a countdown at the start
     // The next dry run begins here instead: the start is moved to it, and the checkpoints that are to be reached in order before the one
     // nearest to it count as behind him. nullopt: from the job's own start. For one run.
-    void dryFrom(std::optional<jobs::Point> p){dryFrom_=p;}
+    void dryFrom(std::optional<jobs::Point> p){dryFrom_=p;dryOnly_.clear();}
+    // The next dry run is only of the chosen enemies (scenejob.h only): he stands a little way off them, on the side of `eye`, and they come at once. Ready or not, the rest
+    // of the draft does not matter. false: no enemy is chosen.
+    bool dryChosen(const jobs::Point& eye);
+    size_t chosenEnemies() const;
+    bool dryReady() const {return valid()||!dryOnly_.empty();}
     // What stands there for real while he builds (`set shown 0|1`): the chosen groups of enemies, or with nothing chosen all of the job, its cargo
     // and vehicles too. The player's, not the job's. (Structures and weather always do.)
     // How the chosen things stand to each other (`set arrange ring|line|grid`, `set apart METRES`), as long as the same ones are chosen: "" as they were placed.
@@ -265,7 +270,7 @@ private:
     std::deque<std::string> log_;std::vector<std::string> drafts_;unsigned edits_=0,refused_=0;uint64_t draftSerial_=1;
     std::string agreed_;
     std::string arranged_;int apart_=0;std::vector<std::string> arrangedOf_;   // how the chosen things were set out last, and how far apart
-    bool unhurt_=false,showAll_=true;std::set<std::string> shownNow_;std::optional<jobs::Point> dryFrom_;
+    bool unhurt_=false,showAll_=true;std::set<std::string> shownNow_;std::optional<jobs::Point> dryFrom_;std::vector<std::string> dryOnly_;
     std::vector<std::string> fence_;   // the last row made: its first piece, then the copies
     std::map<std::string,int> sunk_;   // the lift each piece was given by sunk(): still that one, still by itself
     std::vector<kits::Kit> kits_;std::function<std::optional<double>(double,double,double)> ground_;

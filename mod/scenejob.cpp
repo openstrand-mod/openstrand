@@ -237,6 +237,21 @@ bool at(const jobs::Job& j,const jobs::Trigger& t,const std::string& source){
     if(source.empty())return t.when.kind==jobs::WhenKind::StageStart&&!j.stages.empty()&&t.when.ref==j.stages[0].id;
     return byPlace(t.when)&&t.when.ref==source;}
 }
+std::optional<jobs::Job> only(const jobs::Job& whole,const std::vector<std::string>& enemies,const jobs::Point& from){
+    jobs::Job j=whole;std::vector<std::string> ids;
+    for(auto& o:whole.objects)if(!o.fixed()&&std::find(enemies.begin(),enemies.end(),o.id)!=enemies.end())ids.push_back(o.id);
+    if(ids.empty()||whole.story)return std::nullopt;
+    j.line.reset();j.restrictions.clear();j.triggers.clear();j.checkpoints.clear();j.areas.clear();j.finish.reset();
+    j.objects.erase(std::remove_if(j.objects.begin(),j.objects.end(),[&](const jobs::Object& o){return !o.fixed()&&std::find(ids.begin(),ids.end(),o.id)==ids.end();}),j.objects.end());
+    j.modes={jobs::Mode::Coop};j.stages={jobs::Stage{"s1",false,{}}};
+    for(size_t i=0;i<ids.size();i+=jobs::ActionsMax){
+        jobs::Trigger t;t.id=freshId(j);t.when.kind=jobs::WhenKind::StageStart;t.when.ref="s1";
+        bring(j,t,{ids.begin()+long(i),ids.begin()+long(std::min(ids.size(),i+jobs::ActionsMax))});
+#ifndef MUTANT_SCENEJOB_ONLY_ONE
+        t.pick=false;
+#endif
+        jobs::Objective o;o.kind=jobs::ObjectiveKind::Defeat;o.trigger=t.id;j.triggers.push_back(t);if(j.stages[0].objectives.size()<jobs::ObjectivesMax)j.stages[0].objectives.push_back(o);}
+    j.start.at=from;j.start.anywhere=false;jobs::expand(j);return j;}
 void bringAll(jobs::Job& j){std::vector<std::string> l;for(auto& o:j.objects)if(!o.fixed()){bool some=false;for(auto& t:j.triggers)some|=places(t,o.id);if(!some)l.push_back(o.id);}for(auto& id:l)if(j.triggers.size()<jobs::TriggersMax)nearTrigger(j,id);}
 unsigned songAt(const jobs::Job& j,const std::string& source){for(auto& t:j.triggers)if(at(j,t,source))for(auto& a:t.actions)if(a.kind==jobs::ActionKind::Song)return a.song;return 0;}
 bool setSong(jobs::Job& j,const std::string& source,unsigned song){

@@ -29,6 +29,9 @@ bool enough(jobs::Job&,const std::string& enemy,unsigned n);
 // trigger of their own where they come with others that need not be. false: not possible (no such enemy, or the stage is full).
 std::set<std::string> goals(const jobs::Job&);
 bool goal(jobs::Job&,const std::string& enemy,bool on);
+// To try some of its enemies and nothing else: they come at once, all of them, beaten when they are beaten; what stands there stands there, and no rule, song, message or
+// other enemy is in the way. He begins at `from`. nullopt: none of these is an enemy of the job.
+std::optional<jobs::Job> only(const jobs::Job&,const std::vector<std::string>& enemies,const jobs::Point& from);
 void bringAll(jobs::Job&);   // enemies nothing brings come when a runner is near them
 // A song of the game's own that begins at a place: an area (someone walks in), a checkpoint (it is reached), "" (the job begins). Each player hears it
 // when he gets there, at the start all of them. 0: none.

@@ -320,6 +320,9 @@ std::string Editor::document() const {
 }
 std::string Editor::dryRunDocument() const {
     jobs::Job j=draft_;j.id.clear();j.teamMin=1;j.teamMax=std::max(1u,j.teamMax);j.start.countdown=true;
+    if(!dryOnly_.empty()&&dryFrom_){
+        auto some=scenejob::only(j,dryOnly_,*dryFrom_);if(!some)return {};
+        try{return jobs::canonical(identified(*some));}catch(const std::exception&){return {};}}
     if(dryFrom_&&!j.story){
         j.start.at=*dryFrom_;j.start.anywhere=false;
         size_t near=0;double best=1e300;for(size_t i=0;i<j.checkpoints.size();++i)if(const double d=route::ground(j.checkpoints[i].at,*dryFrom_);d<best){best=d;near=i;}
@@ -329,6 +332,17 @@ std::string Editor::dryRunDocument() const {
         if(j.line)for(auto& s:j.stages)s.objectives.erase(std::remove_if(s.objectives.begin(),s.objectives.end(),[&](auto& o){return o.kind==jobs::ObjectiveKind::Follow&&s.objectives.size()>1;}),s.objectives.end());}
     try{return jobs::canonical(identified(j));}catch(const std::exception&){return {};}
 }
+size_t Editor::chosenEnemies() const {
+    size_t n=0;for(auto& o:draft_.objects)n+=!o.fixed()&&std::find(selected_.begin(),selected_.end(),o.id)!=selected_.end();return n;}
+bool Editor::dryChosen(const jobs::Point& eye){
+    double x=0,z=0,y=0,reach=0;size_t n=0;bool boss=false;
+    for(auto& o:draft_.objects)if(!o.fixed()&&std::find(selected_.begin(),selected_.end(),o.id)!=selected_.end()){x+=o.spawn.at.x;y+=o.spawn.at.y;z+=o.spawn.at.z;++n;boss=boss||jobs::spawnBoss(o.spawn);}
+    if(!n)return false;
+    x/=double(n);y/=double(n);z/=double(n);
+    for(auto& o:draft_.objects)if(!o.fixed()&&std::find(selected_.begin(),selected_.end(),o.id)!=selected_.end())reach=std::max(reach,std::hypot(o.spawn.at.x-x,o.spawn.at.z-z)+o.spawn.spread);
+    double dx=eye.x-x,dz=eye.z-z;const double d=std::hypot(dx,dz);if(d<1){dx=0;dz=-1;}else{dx/=d;dz/=d;}
+    const double off=std::min(reach+(boss?55.:25.),180.);jobs::Point p{x+dx*off,y,z+dz*off};
+    dryFrom_=p;dryOnly_=selected_;return true;}
 void Editor::fresh(const Here& h){
     draft_=jobs::Job();draft_.name="New job";draft_.modes={jobs::Mode::Coop};draft_.teamMin=1;draft_.teamMax=8;
     draft_.start.at=h.at;draft_.start.radius=10;draft_.stages={jobs::Stage{"s1",false,{}}};
@@ -1160,7 +1174,7 @@ Result Editor::apply(const std::string& text,const Here& h,uint64_t now){
     if(!active_)return result(refuse("no draft open: start a new job (edit new)"));
     if(v=="show"){shown_=true;return result(done("shown",Effect::Show));}
     if(v=="hide"){hide();return result(done("hidden (F7 shows it again)",Effect::Hide));}
-    if(v=="close"){if(recording_)stopRecording();active_=false;shown_=false;level_=0;dry_=false;dryFrom_.reset();return result(done("Strandbox closed; your draft is kept",Effect::Close));}
+    if(v=="close"){if(recording_)stopRecording();active_=false;shown_=false;level_=0;dry_=false;dryFrom_.reset();dryOnly_.clear();return result(done("Strandbox closed; your draft is kept",Effect::Close));}
     if(v=="undo"){
         if(undo_.empty())return result(refuse("nothing to undo"));
         redo_.push_back(draft_);setKey_.clear();draft_=undo_.back();undo_.pop_back();
@@ -1388,10 +1402,10 @@ Result Editor::apply(const std::string& text,const Here& h,uint64_t now){
     // ---- Dry run, share ----
     if(v=="dry"){
         if(recording_)return result(refuse("stop recording first"));
-        if(!valid())return result(refuse("the draft has problems: "+errors_.front()));
+        if(!dryReady())return result(refuse("the draft has problems: "+errors_.front()));
         const std::string d=dryRunDocument();if(d.empty())return result(refuse("the draft could not be written"));
         dry_=true;hide();Result r=done("dry run: at the start it begins after a 5 s countdown",Effect::DryRun);r.text=d;return result(r);}
-    if(v=="back"){if(!dry_)return result(refuse("no dry run"));dry_=false;dryFrom_.reset();shown_=true;return result(done("dry run stopped",Effect::Back));}
+    if(v=="back"){if(!dry_)return result(refuse("no dry run"));dry_=false;dryFrom_.reset();dryOnly_.clear();shown_=true;return result(done("dry run stopped",Effect::Back));}
     if(v=="goto"){Result r=done("to the start",Effect::Goto);return result(r);}
     if(v=="save"||v=="publish"||v=="copy"){
 #ifndef MUTANT_STRANDBOX_SAVE_INVALID
@@ -1435,7 +1449,7 @@ void Editor::published(const std::string& id,unsigned version,uint64_t draft){
 #endif
     draft_.id=id;draft_.version=version;note("published as "+id+" v"+std::to_string(version));
 }
-void Editor::dryRunOver(const std::string& line){dryFrom_.reset();dry_=false;if(active_)shown_=true;level_=std::min(level_,1u);note("dry run: "+line);}
+void Editor::dryRunOver(const std::string& line){dryFrom_.reset();dryOnly_.clear();dry_=false;if(active_)shown_=true;level_=std::min(level_,1u);note("dry run: "+line);}
 // ---- The telop ----------------------------------------------------------------------------------------------------
 std::string Editor::rowLine(size_t page,size_t r) const {
     if(page>=rows_.size()||r>=rows_[page].size())return {};

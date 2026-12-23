@@ -118,6 +118,7 @@ Out Hand::step(const Buttons& given,const Aim& aim,const Seen& seen,uint64_t now
         if(seen.chosen){out.lines.push_back("sel none");return out;}
         out.lines=stop();out.leave=Leave::ToSam;return out;}
     if(b.play&&!w.play){
+        if(b.add&&seen.enemies){out.lines=stop();out.leave=Leave::PlayChosen;return out;}
         if(b.add&&!aim.found){out.say="Point at the ground to play from there.";return out;}
         out.lines=stop();out.leave=b.add?Leave::PlayHere:Leave::Play;return out;}
     // ---- The one button: place, or pick up and drag ----
@@ -188,7 +189,7 @@ Hand::Hints Hand::hints(const Aim& aim,const Seen& seen,bool pad) const {
     if(seen.chosen){
         key("D-pad","Arrows","settings");key("LB RB","Z X","turn");
         key("Y","C",aim.link==Link::On?aim.beaten?"comes once the chosen are beaten":"comes when someone gets there":aim.link==Link::Off?"no longer comes from there":"copy");
-        key("X","Right click","delete");key("","N",seen.words);key("","K","keep as my own");if(seen.chosen>1)key("","J",seen.grouped?"take apart":"join");key("L3","Backspace","undo");key("B","Esc","done");return h;}
+        key("X","Right click","delete");key("","N",seen.words);key("","K","keep as my own");if(seen.enemies)key("","Ctrl Enter",seen.enemies>1?"try only these":"try only this");if(seen.chosen>1)key("","J",seen.grouped?"take apart":"join");key("L3","Backspace","undo");key("B","Esc","done");return h;}
     if(job_){key("D-pad","Arrows","change the rules");key("B","Esc","done");return h;}
     if(i&&i->looks.size()>1)key("D-pad","Arrows","another one");
     key("Back","Tab","catalogue");key("LB RB","1-9","at hand");key("D-pad up","Up","rules");key("","N",seen.words);key("","V","choose around");key("R3","M","from above");key("","PgDn","next thing");key("L3","Backspace","undo");key("Start","Enter","play");key("","P","publish, save");key("","Ctrl Enter","play from here");key("B","Esc","back to Sam");
