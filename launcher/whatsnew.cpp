@@ -8,7 +8,7 @@ const std::vector<Point>& points(){
         {0xE716,"Who is here","F11 shows everyone on the server and what they do. One press sets you down beside them. Del silences or reports somebody."},
         {0xE7B3,"A clear view while you build","The game's own display makes room while you build with F6. H shows every key, + and - change the size of the words."},
         {0xE8C0,"A row in two clicks","Place one thing, hold Ctrl and click where its row ends: a fence, a wall, checkpoints or enemies."},
-        {0xE768,"Trouble for the others","In a race or a match, enemies can come to everyone but the one who set them off."}};
+        {0xE768,"Enemies that find you","In your own jobs they can come after a while, or when BTs catch somebody, ahead on the way. In a match also to everyone but the one who set them off."}};
     return v;}
 std::string series(const std::string& version){
     size_t at=!version.empty()&&version[0]=='v'?1:0;const size_t begin=at;int dots=0;
