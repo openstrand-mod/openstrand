@@ -1,6 +1,6 @@
 # Co-op with the game's own online service
 
-Status: being built; not in any download. The owner's decision, 2026-12-23: friends can play the ordinary game together, each signed in to the game's own online service with their own
+Status: built, in no download yet; what was tried is in [the record](../VERIFICATION.md#game-service). The owner's decision, 2026-12-23: friends can play the ordinary game together, each signed in to the game's own online service with their own
 account, with the group's server beside it. Nothing goes out twice, and things in the game may be copied between the players of the group.
 
 Ordinary group play stays as it is: there the game is signed in to the group's server and the game's own service is closed ([network_policy.h](../../redirect/network_policy.h)).
@@ -82,7 +82,7 @@ the service. With the key and without the field the service is closed and the ga
 - Two games with the network closed: `dskit smoke gameservice`. A second `openstrand-server` plays the service and logs every call. Passed 2026-12-23: a generator uploaded once, in the friend's game 1.5 s after the
   service had it, nothing uploaded for the copy, taken down in both, no call of a game on the group's server. The first run showed a call made several times a second; the cause was our server's own answer (a season's dates in
   the wrong unit), not the game or the mod, and the test now fails on any call that repeats like that.
-- Two games online, with the go of both accounts' owner: not done yet.
+- On the real service, with the go of the account's owner: one account, a new story, 2026-12-23. Two accounts at once: not done yet.
 
 ## Open
 

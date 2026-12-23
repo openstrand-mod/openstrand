@@ -334,6 +334,20 @@ into the world without the game's offline notices (it showed three before: the l
 on again by itself, the title card names F11, F6, F4 and F5, and F11 shows the main server's nine jobs with their maps; the server was still v0.5.1. **The normal game:** [below](#comfort). The ordinary saves were the
 same files after the co-op games. This look found three faults no test copy showed (the normal game's switches did not reach the settings, a line about the last start stayed, Play solo had no Strandbox); all are fixed.
 
+<a id="game-service"></a>
+### Co-op with the game's own online service (in no download yet)
+
+Design: [online-coop.md](design/online-coop.md).
+
+- **Without the game, 2026-12-23.** Hosts, calls, both halves of the start, what the switch turns off, what is said and how it comes back, the save kept for it; on Windows the real proxy and Windows' own HTTP client against a stand-in
+  on the same PC, and one request to a public example host in the service's place.
+- **Two test copies, network closed, 2026-12-23** (`dskit smoke gameservice`, twice). A second `openstrand-server` played the service. A generator the host built was uploaded once, stood in the visitor's game 1.4 s after the service had it,
+  under the id it got, and nothing was uploaded for the copy; taken down, it went in both and was deleted once. The group's server heard no call of a game. In the first run the games asked for the ranking season about 2,600 times in five
+  minutes: our server's dates were in the wrong unit. After the fix: four times.
+- **The player's build on the real service, one account, 2026-12-23** (with the go of its owner): hosted from the launcher with the switch on, a new story in the save kept for it. Signed in 1.6 s after the game began to, through the
+  proxy's list. In three minutes six requests, each once and all of them only asking: the sign-in, the version, ordered missions, the ranking season, the player's ranking records, a name. The telemetry host stayed closed.
+- **Not checked:** two accounts at once, structures and likes on the real service (the account had no story far enough to build), a load of a save that holds a friend's copy, the Epic and Xbox copies.
+
 <a id="comfort"></a>
 ### The normal game with only the comfort switches (`comfort.dll`)
 

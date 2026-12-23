@@ -127,7 +127,7 @@ Tone toneOfStatus(const std::string& text) {
     return Tone::Normal;
 #endif
     if(has("cannot")||has("can't")||has("could not")||has("refused")||has("failed")||has("error")||has("unreachable")||has("not reach")||has("damaged")||has("invalid")||has("wrong")||has("is full")||has("not known"))return Tone::Bad;
-    if(has("warning")||has("blocked")||has("not allowed")||has("different version")||has("unknown")||has("old"))return Tone::Warn;
+    if(has("warning")||has("not started")||has("not joined")||has("blocked")||has("not allowed")||has("different version")||has("unknown")||has("old"))return Tone::Warn;
     if(has("ready")||has("connected")||has("started")||has("saved")||has("joined")||has("installed"))return Tone::Good;
     return Tone::Normal;
 }

@@ -90,6 +90,7 @@ static void tones() {
     CHECK(toneOfStatus("The host's save was not used: refused")==Tone::Bad);
     CHECK(toneOfStatus("Server is full")==Tone::Bad);
     CHECK(toneOfStatus("Peer joined: ready")==Tone::Good);
+    CHECK(toneOfStatus("Not started: no save was made.")==Tone::Warn&&toneOfStatus("Not joined: you cancelled before the game started.")==Tone::Warn);   // no success, whatever word it ends in
     CHECK(toneOfStatus("Waiting for your friend")==Tone::Normal);
     CHECK(toneOfStatus("")==Tone::Normal);
     CHECK(toneOfStatus("Different version 0.1")==Tone::Warn);
