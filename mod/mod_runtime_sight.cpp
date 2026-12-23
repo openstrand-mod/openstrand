@@ -18,16 +18,22 @@ namespace mod_runtime {
 struct Runtime::Solids {
     struct Body { uint64_t entity=0;bool player=false;uint64_t pack=0;std::vector<mod::carryplace::Placed> cases; };
     struct Known { uint64_t model=0;mod::silhouette::Joints joints; };
-    std::vector<Body> bodies;std::map<uint64_t,Known> known;std::vector<mod::carryplace::Placed> own;unsigned parts=0,unread=0;uint64_t us=0;
+    std::vector<Body> bodies;std::map<uint64_t,Known> known;std::vector<mod::carryplace::Placed> own;uint64_t porter=0,pack=0,packAt=0,casesAt=0;unsigned parts=0,unread=0;uint64_t us=0;
 };
-void Runtime::ownCases(const std::vector<mod::carryplace::Placed>& c){if(!solidsState)solidsState=std::make_shared<Solids>();solidsState->own=c;}
 void Runtime::solidsLook(const std::array<double,3>& eye){
     if(!solidsState)solidsState=std::make_shared<Solids>();
     auto& s=*solidsState;s.bodies.clear();if(!sampler)return;
     const auto anchor=anchorNow();if(!anchor.entity){s.known.clear();return;}
+    // His backpack and what is on it. The gear read finds them only for other players (ownBackpack), and he builds alone too.
+    const uint64_t now=mod::nowMs();if(s.porter!=anchor.entity){s.porter=anchor.entity;s.pack=s.packAt=s.casesAt=0;s.own.clear();}
+    if(!s.packAt||now>=s.packAt+2000){s.packAt=now;s.pack=0;for(auto& n:mod::gear::snapshot(*sampler,anchor.entity))if(n.parent<0&&n.vtable==sampler->base+mod::gear::BackpackVtable){s.pack=n.entity;break;}}
+    if(!s.pack)s.own.clear();
+    else if(!s.casesAt||now>=s.casesAt+500){s.casesAt=now;uint64_t manager=0;const auto p=mod::puppet::readEntityPose(*sampler,s.pack);
+        if(p.available&&p.coherent&&cargoManagerSlot&&sampler->read(cargoManagerSlot,&manager,8)&&manager)
+            if(auto placed=mod::carryplace::readPlaced(*sampler,anchor.entity,sampler->base+mod::carry::ComponentVtable,manager,mod::puppet::transform(p)))s.own=std::move(*placed);}
     auto far=[&](const std::array<double,3>& p){return std::hypot(std::hypot(p[0]-eye[0],p[1]-eye[1]),p[2]-eye[2]);};
     std::vector<std::pair<double,Solids::Body>> all;
-    if(anchor.pose.available&&far(anchor.pose.position)<mod::silhouette::SeeM)all.push_back({-1,{anchor.entity,true,ownBackpack,s.own}});   // he is never left out
+    if(anchor.pose.available&&far(anchor.pose.position)<mod::silhouette::SeeM)all.push_back({-1,{anchor.entity,true,s.pack,s.own}});   // he is never left out
     if(otherBodies)for(auto& o:othersShown)if(!o.render.stale){
         const auto& q=o.render.state.position;const double m=far({q[0],q[2],q[1]});if(m>=mod::silhouette::SeeM)continue;
         const uint64_t own=charTagBody(o.id),e=own?own:otherBodies->entity(o.id);if(e)all.push_back({m,{e,true,0,o.places?*o.places:std::vector<mod::carryplace::Placed>()}});}

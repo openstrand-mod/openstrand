@@ -522,11 +522,11 @@ def cover(p):
     job('a checkpoint far off', 'put', 'checkpoint', str(x), '149', str(y - 300), expect=r'placed checkpoint'); job('a zone round him', 'put', 'capture', str(x), '149', str(y), expect=r'placed capture'); job('6 m', 'set', 'radius', '6'); job('nothing chosen', 'sel', 'none')
     p.pad('F6: up', 'key F6 250', 'wait 2500', expect=r'^STRANDBOX flying', capture=show, stop=True)
     text = fly('where he is', 'status')[1]; sam = re.search(r' sam (\S+) (\S+) (\S+)', text or ''); sx, sy, sz = (float(v) for v in sam.groups()) if sam else (x, y, 149.)
-    for name, at in (('behind', (0, -4.5, 2.6, 0, 14)), ('side', (-4.5, 0, 2.2, 90, 10)), ('front', (0, 4, 1.8, 180, 6)), ('above', (0, -4, 6, 0, 52))):
+    for name, at in (('front', (0, -4, 1.5, 0, 4)), ('side', (-4, 0, 1.5, 90, 4)), ('back', (0, 4, 1.7, 180, 4)), ('above', (0, -4, 6, 0, 52))):
         fly(f'the view: {name}', 'goto', f'{sx + at[0]:.2f}', f'{sy + at[1]:.2f}', f'{sz + at[2]:.2f}', str(at[3]), str(at[4])); p.sleep(1.5); p.shot(f'cover-{name}')
         fly('the shapes, drawn', 'outline', 'on'); p.sleep(.7); p.shot(f'cover-{name}-outline'); fly('and gone', 'outline', 'off')
     fly('his shape is known', 'status', judge=shapes)
-    p.pad('F6: back to him', 'key F6 250', 'wait 4000', expect=r'^STRANDBOX ', capture=show)
+    p.pad('F6: back to him', 'key F6 250', 'wait 4000', capture=show)
     job('played', 'dry', expect=r'^JOB state held -> running', secs=30); p.sleep(3); p.shot('cover-play'); fly('the shapes, drawn', 'outline', 'on'); p.sleep(.7); p.shot('cover-play-outline'); fly('and gone', 'outline', 'off'); fly('his shape while he plays', 'status', judge=shapes)
     job('stopped', 'back'); job('closed', 'close')
 

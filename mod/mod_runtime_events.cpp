@@ -702,7 +702,7 @@ namespace mod_runtime {
             placeReadAt=now;auto pack=mod::puppet::readEntityPose(*sampler,ownBackpack);
             if(pack.available&&pack.coherent){
                 auto placed=mod::carryplace::readPlaced(*sampler,anchor.entity,sampler->base+mod::carry::ComponentVtable,manager,mod::puppet::transform(pack));
-                placedNow=placed;if(placed)ownCases(*placed);
+                placedNow=placed;
             }
         }
         charGearOwnCarry(*this,read,placedNow);
