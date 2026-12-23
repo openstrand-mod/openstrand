@@ -29,6 +29,9 @@ Rules:
    The one start with the game's own network is **The normal game** ([comfort mode](docs/design/comfort-mode.md)):
    there `mod.dll` is never loaded, only `comfort.dll`, which has the comfort switches and nothing else. Add nothing
    to it that another player could notice, and nothing that opens a connection (`mod/comfort_audit.py`).
+   A player may also turn that service on for co-op ([online co-op](docs/design/online-coop.md)): only calls on the proxy's list pass
+   (`redirect/game_service.cpp`), and what would send something twice, conjure it or ask faster than the game does is off (`mod/config.cpp`
+   `serviceOnly`). Add a new feature to that list of what is off unless you can show it sends nothing. Never use lab commands on the real service.
 4. Every protection has a mutant that must fail its test. `make test` must stay green.
 5. Changes to `mod/config.*` need a rebuilt proxy (it embeds the config parser) and fresh probes before a launch.
    Any change to a source of `mod.dll` changes the wire identity (generated into `mod/build/identity.h` by

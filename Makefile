@@ -10,6 +10,8 @@ test-base: base-status base-status-check base-featuretext base-diag base-objcach
 base-status:
 	python3 -B tools/test_status.py
 	python3 -B tools/release_notes_links.py
+	python3 -B tools/test_check_doc_links.py
+	python3 -B tools/check_doc_links.py
 base-status-check:
 	$(MAKE) status-check
 base-featuretext:

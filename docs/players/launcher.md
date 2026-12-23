@@ -10,7 +10,9 @@ For saves and test saves, see [test-saves.md](test-saves.md). For proximity voic
 - [Joining a public server](#joining-a-public-server)
 - [Managing your strand and who you see](#managing-your-strand-and-who-you-see)
 - [Hosting a group server](#hosting-a-group-server)
+- [Staying on the game's own online service](#staying-on-the-games-own-online-service)
 - [Solo play](#solo-play)
+- [The normal game](#the-normal-game)
 - [Playthroughs](#playthroughs)
 - [Challenges and collections](#challenges-and-collections)
 - [Jobs](#jobs)
@@ -180,6 +182,22 @@ server's owner key):
   still waiting for their builder's answer are skipped).
 - **Rules:** select a rule, enter a new value and choose **Set selected rule**, or pick a preset and choose **Use this
   preset**. Changes apply to new uploads. Choose **Refresh** to update the window.
+
+## Staying on the game's own online service
+
+New, for Steam. In co-op your game normally talks only to your group's server, so strangers' bridges, signs and likes are not there. With
+**Stay on the game's own online service while we play** (on **Host a game** and **Join a friend**) they are: your game signs in with your own account, as without
+the mod, and your friends are there as well.
+
+- **It is your own choice.** Each of you decides for themselves. You see what friends build only if they have it on too, and they see yours.
+- **You play a save of its own.** The first time the launcher copies your ordinary saves (it only reads them) into a playthrough kept for this. Your other co-op stories stay as they are, and a start without
+  the switch goes back to the one you played before. The host's save is never taken.
+- **What you build goes out once,** from your game. Friends get a copy in their game, which is never uploaded.
+- **Off while it is on:** the Strandbox and matches, cargo and materials shared with friends, parked vehicles, signs and voidouts shared through the group's server, and entries in the game's leaderboards.
+- **Not on the main server,** nor where a server's rules turn test mode on. The launcher says so instead of starting without it.
+
+Playing online with any modification may be against the terms of the game or its service, and it is your account. The launcher says this once, before you turn it on. How it works and exactly what is sent:
+[online co-op](../design/online-coop.md).
 
 ## Solo play
 

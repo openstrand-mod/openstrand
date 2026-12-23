@@ -73,8 +73,8 @@ game**. Starting the game from Steam then plays without the mod. Full steps, upd
 
 ## Find people to test with
 
-The project's own server is invite-only and not open to testers. Testers play with friends, on a server one of them
-hosts.
+The main server is open to everyone: **Play online** in the launcher, no invite. In the game **F11** shows what there is to play and who is on. For everything about the story, play with friends on a server
+one of you hosts.
 
 - Ask in the [OpenStrand Discord](https://discord.gg/cXVDf3dfSt), channel **#looking-for-group**: name the task, the
   part (story or post-story) and your time zone. **#how-to-test** explains the channels.
@@ -97,10 +97,10 @@ under **Live tests wanted** the steps and the expected result.
 
 - **By group.** Start with **New — please test**: the story co-op tasks of this release, most important first. Play
   the story together on a group server and check cargo (set down, picked up, handed over, story cargo, cargo lying in the
-  world and MULE cargo, finishing an order early), the story panel (F4), the status screen (F5), story cases on the map, cutscenes together, fights and bosses, signals, rescue, lockers and vehicles. **Working** lists
+  world and MULE cargo, finishing an order early), the story panel (F4), the status screen (F5), story cases on the map, cutscenes together, fights and bosses, signals, rescue, lockers and vehicles. **The main server and the Strandbox** are for testing too: matches, races and jobs with **F11**, building with **F6**, several people building one job, and above all more than two players
+  at once, which nobody has tried yet. **Working** lists
   features that already pass; a run on another PC or in another home is still useful. **In development — not ready for
-  testing** (Strandbox, jobs, challenges and routes, hostile mode, convoys, boss replays, voice, public servers and the
-  directory) is not for testers yet: do not report these as bugs. The two-player lobby was retired on 2026-12-07. Terms:
+  testing** (route challenges, boss replays, voice, lists of other public servers and the directory) is not for testers yet: do not report these as bugs. The two-player lobby was retired on 2026-12-07. Terms:
   [GLOSSARY.md](../GLOSSARY.md#the-two-parts). The features of **New — please test** are on by default; the first start of a
   new version turns on any your launcher had off and says which, so there is nothing to switch on before a test.
 - **By what you have.** **One copy of the game:** you alone. **Two PCs:** two players, each in their own game, on
@@ -110,6 +110,19 @@ under **Live tests wanted** the steps and the expected result.
   ([test-saves.md](test-saves.md)): launcher **Saves**, **Use this test save**.
 
 Only the live tests are for testers. The Test result form asks for the task id: copy it from the list. A feature that is not in the list can still be tested; give its name from [STATUS.md](../../STATUS.md).
+
+### Wanted now: two friends on the game's own online service
+
+New in v0.6.1 and tried with one account only. It needs two players on Steam who each have an ordinary story far enough to build things (Episode 2 or later). What it is: [Staying on the game's own online
+service](launcher.md#staying-on-the-games-own-online-service). It uses your own account on that service; read the launcher's question before you say yes.
+
+1. One of you chooses **Host a game**, turns on **Stay on the game's own online service while we play** and starts. The other joins with the invite and the same switch on. Both let the launcher copy their ordinary saves.
+2. Meet, for example at a distribution centre. Are strangers' structures and signs there as always?
+3. One builds a ladder or a post. It should stand in the friend's game within a minute, once, not twice.
+4. The friend gives it a like. Does it arrive?
+5. The builder takes it down. It should go in both games.
+6. Save, leave and load again, both. Is anything there twice, or missing?
+7. **Send diagnostics** from both PCs, also when all went well: the logs say which calls went to the service, by name only.
 
 ## Start a session
 
@@ -209,7 +222,7 @@ On a group server, kept by whoever runs it:
 - your IP address, in the server's log, so the host can block an address that attacks the server. Other players never
   see it. How long the log is kept depends on the host; the OpenStrand server keeps it 14 days.
 
-The game sends its Steam sign-in data to the server it is given. The OpenStrand server does not store your Steam id and
+With **Stay on the game's own online service** on, the game sends its sign-in data to that service, as without the mod, and not to the group's server. Otherwise the game sends its Steam sign-in data to the server it is given. The OpenStrand server does not store your Steam id and
 never shows it to other players. The README's [Privacy](../../README.md#privacy) section has the full list.
 
 ## Other programs inside the game

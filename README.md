@@ -17,7 +17,7 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/openstrand-mod/openstrand/releases/tag/v0.6.0">Download</a> ·
+  <a href="https://github.com/openstrand-mod/openstrand/releases/tag/v0.6.1">Download</a> ·
   <a href="docs/players/testers.md">Help test</a> ·
   <a href="CONTRIBUTING.md">Contribute</a> ·
   <a href="https://discord.gg/cXVDf3dfSt">Discord</a>
@@ -29,7 +29,7 @@ who meet in the world see each other and play together, on a server the players 
 testers, server hosts and contributors.
 
 **Status: alpha.** The current release is
-[`v0.6.0`](https://github.com/openstrand-mod/openstrand/releases/tag/v0.6.0) (2026-12-23). Expect bugs,
+[`v0.6.1`](https://github.com/openstrand-mod/openstrand/releases/tag/v0.6.1) (2026-12-24). Expect bugs,
 crashes and unfinished features. [STATUS.md](STATUS.md) says what works, what is experimental and when each feature
 was last checked in the real game.
 
@@ -84,8 +84,9 @@ OpenStrand has two main parts and a foundation under both. [STATUS.md](STATUS.md
 
 Playing together, in either part, means seeing other players as Sam, chat, pings, handing cargo over, vehicles and a
 shared world of structures, roads and cargo. An OpenStrand server shares this between the players connected to it.
-Co-op never uses the publisher's online service. **The normal game**, a start of its own, is the ordinary game with
-your own saves and its own online service, and only the comfort switches you choose. Terms: [GLOSSARY.md](docs/GLOSSARY.md).
+Co-op does not use the publisher's online service, unless you turn that on for yourself ([Stay on the game's own online
+service](docs/players/launcher.md#staying-on-the-games-own-online-service), new). **The normal game**, a start of its own, is the
+ordinary game with your own saves and its own online service, and only the comfort switches you choose. Terms: [GLOSSARY.md](docs/GLOSSARY.md).
 
 ## What works today
 
@@ -247,7 +248,8 @@ Security problems go to [SECURITY.md](SECURITY.md), not to a public issue.
 ## Privacy
 
 OpenStrand has no telemetry and sends nothing to its authors. In co-op the game talks only to the server you choose and
-to the players in your session; the publisher's online service is blocked. **The normal game** is the game as you
+to the players in your session; the publisher's online service is blocked, unless you turned on **Stay on the game's own online
+service**: then your game signs in to it with your account, and only the calls on [one list](docs/design/online-coop.md#what-goes-out) pass. **The normal game** is the game as you
 bought it: it uses its own online service and your own saves, and OpenStrand's part in it opens no connection. Setup
 makes no network connection. Diagnostics leave your PC only when you send them.
 
@@ -275,7 +277,7 @@ needed.
 ```sh
 make test                          # every game-free test and mutant
 make all                           # Windows binaries (proxy, mod, probes)
-tools/release.sh v0.6.0           # release files into local/release/; publishes nothing
+tools/release.sh v0.6.1           # release files into local/release/; publishes nothing
 ```
 
 The supported build host is Linux. On Windows, MSYS2 (`mingw-w64-x86_64-gcc`, `make`, `python`) builds `make all`;
@@ -322,9 +324,10 @@ sources in [docs/status/](docs/status/README.md).
 ## Project rules
 
 - Your own legitimately owned copy only. Nothing bypasses Steam ownership or any protection.
-- Co-op games never contact the publisher's online service (`redirect/network_policy.h`). A server run by the
-  players, on loopback or a listed address, is allowed. The normal game does, and there only the comfort switches
-  run ([comfort-mode.md](docs/design/comfort-mode.md)).
+- Co-op games do not contact the publisher's online service (`redirect/network_policy.h`). A server run by the
+  players, on loopback or a listed address, is allowed. Two exceptions: the normal game, where only the comfort switches
+  run ([comfort-mode.md](docs/design/comfort-mode.md)), and a player who turned the service on for themselves, under a list of calls and with
+  everything off that would send something twice or distort it ([online-coop.md](docs/design/online-coop.md)).
 - Development uses disposable test copies, never real saves. Players install with Setup; co-op saves stay apart from
   ordinary saves.
 - No game files in this repository. Research notes describe addresses and layouts, not game content.
