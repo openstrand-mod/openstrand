@@ -811,4 +811,8 @@ static void titleNewGameAdapter(){
      const auto v2=lab.dispatch(in,[&](uint64_t){++calls;return true;});
      CHECK(!v2.allow&&v2.abort==NewGameAbort::LabProofUsed&&calls==1);}
 }
-int main(){splash();title();titleObserve();titleNewGameObserve();titleNewGameAdapter();titleGate();titleDetour();titleCoordinator();titleAuto();titleEpoch();match();subs();std::puts(failures?"storysmall FAILED":"storysmall ok");return failures?1:0;}
+// Alone the game does not try to log in; on a group's server it does again, unless he turned it off himself.
+void login(){using mod::titleflow::loginStep;
+    auto s=loginStep(true,1,false);CHECK(s.write==uint8_t(0)&&s.held==true);s=loginStep(true,1,true);CHECK(s.write==uint8_t(0)&&!s.held);s=loginStep(true,0,false);CHECK(!s.write&&!s.held);s=loginStep(true,0,true);CHECK(!s.write&&!s.held);
+    s=loginStep(false,0,true);CHECK(s.write==uint8_t(1)&&s.held==false);s=loginStep(false,1,true);CHECK(!s.write&&s.held==false);s=loginStep(false,0,false);CHECK(!s.write&&!s.held);s=loginStep(false,1,false);CHECK(!s.write&&!s.held);}
+int main(){login();splash();title();titleObserve();titleNewGameObserve();titleNewGameAdapter();titleGate();titleDetour();titleCoordinator();titleAuto();titleEpoch();match();subs();std::puts(failures?"storysmall FAILED":"storysmall ok");return failures?1:0;}

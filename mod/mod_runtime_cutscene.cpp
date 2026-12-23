@@ -131,6 +131,20 @@ namespace mod_runtime {
         else if(what=="results")config.skipResults=on;else if(what=="scenes"&&mod::flow::scenesOf(value))config.skipScenes=value;else if(what=="watch")flowWatch=on;
         else{note("FLOW lab: camera|results|loading|watch on|off, scenes off|repeated|all\n");return;}
         note(("FLOW lab: camera "+std::string(config.skipBtCamera?"on":"off")+", results "+(config.skipResults?"on":"off")+", loading "+(config.skipLoadingWait?"on":"off")+", scenes "+config.skipScenes+", watch "+(flowWatch?"on":"off")+"\n").c_str());}
+    // Alone the game does not look for a server to log in to (titleflow.h loginStep): from the title on, as long as this game runs.
+    void Runtime::tickLogin(uint64_t now){
+        if(now<loginAt+200||!sampler||!config.gameThread||!dispatchVerified)return;
+        loginAt=now;
+#if defined(_WIN32) && !defined(MOD_FAKE_NETWORK)
+        const auto pointer=[&](uint64_t a){uint64_t p=0;return a&&sampler->read(a,&p,8)?p:0;};
+        const uint64_t profile=pointer(sampler->base+mod::settingsmatch::ProfileGlobalRva),options=profile?pointer(profile+mod::settingsmatch::ProfileBlock+mod::settingsmatch::ProfileBytes):0;
+        const uint64_t at=options+mod::titleflow::OptionAutoLogin;uint8_t value=0;if(!options||!sampler->read(at,&value,1)||value>1)return;
+        const auto file=storyFolder/"login-held.txt";std::error_code ec;const auto step=mod::titleflow::loginStep(config.onlineServer.empty(),value,std::filesystem::exists(file,ec));
+        if(step.write){if(!liveWriteReady()||!liveWrite(at,&*step.write,1))return;
+            if(!loginSaid){loginSaid=true;note(*step.write?"LOGIN at the start: on again, for the group's server\n":"LOGIN at the start: off while he plays alone\n");}}
+        if(step.held){if(*step.held)std::ofstream(file)<<"on\n";else std::filesystem::remove(file,ec);}
+#endif
+    }
     // The comfort switches' step in this game (comfortstep.h), made the first time one is on.
     mod::comfort::Step& Runtime::comfortStep(){
         if(!comfortStep_)comfortStep_=std::make_unique<mod::comfort::Step>(*sampler,[this](uint64_t a,const void* p,size_t n){return liveWriteReady()&&liveWrite(a,p,n);},[this](const std::string& line){note(line.c_str());});

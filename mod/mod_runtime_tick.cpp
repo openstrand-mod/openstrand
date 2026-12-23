@@ -140,6 +140,7 @@ namespace mod_runtime {
     constexpr TickRow TickFirst[]={
         TICK_ROW(tickCutvote,Game,tickCutvote(now)),
         TICK_ROW(tickFlow,Game,tickFlow(now)),   // after it: the scene it read, and the vote's rule
+        TICK_ROW(tickLogin,Game,tickLogin(now)),
         TICK_ROW(tickTimers,Game,tickTimers(now)),
         TICK_ROW(tickCutFollow,Game,tickCutFollow(now)),
         TICK_ROW(tickSteps,Game,tickSteps(now)),

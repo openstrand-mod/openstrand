@@ -1606,4 +1606,11 @@ NewGameDispatchVerdict dispatchNewGameLabOnce(NewGameLaunchAdapter& adapter,cons
     in.explicitLabCall=true;
     return adapter.dispatch(in,invoker);
 }
+LoginStep loginStep(bool alone,uint8_t now,bool held) {
+    if(alone){if(!now)return {};return {uint8_t(0),held?std::nullopt:std::optional<bool>(true)};}
+#ifndef MUTANT_LOGIN_LEFT_OFF
+    if(held)return {now?std::nullopt:std::optional<uint8_t>(uint8_t(1)),false};
+#endif
+    return {};
+}
 }

@@ -517,4 +517,11 @@ std::string verifySplash(const discovery::Sampler&);
 std::string installSkipLogos(discovery::Sampler&);   // "" installed; else why not. Idempotent.
 bool skipLogosInstalled();
 std::string skipLogosReceipt();                       // empty until the native splash update makes its decision
+// "Login Upon Launch" (EDSPlayerProfileValueType::AutoLogin, a byte of the profile's options, settingsmatch.h ProfileBytes). Alone there is no server to log in
+// to: the game tries all the same and says three times, before and after the load, that it could not. So it is held off while he plays alone. On a group's
+// server the login is how the game meets it: there it is put back, but only when it was this that turned it off (`held`: a file beside the config,
+// because the game may have kept the value with his settings); his own choice stays.
+constexpr uint64_t OptionAutoLogin=9;
+struct LoginStep { std::optional<uint8_t> write;std::optional<bool> held; };   // what to write into the option, and whether the file is to be there
+LoginStep loginStep(bool alone,uint8_t now,bool held);
 }
