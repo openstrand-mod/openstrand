@@ -1675,22 +1675,65 @@ Counted on the test-mode board (apart from the normal one): place {#1} on {2}.
 Counted: place {#1} on {2}.
 Run sent
 # ==== Launcher: jobs page
-No job queued.
-Queued for next group launch ({1}). Clear it to choose another server.
+Jobs on your server
+Players made these. F11 in the game finds and starts them; here you can choose one your next game begins with.
+Ideas for your own
+Look at it
+Begin my next game with it
+Begin without it
+A job somebody sent you: paste its link or its text
+Choose a job to see what it is about.
+Refresh first: the server says how a job may be played there.
+Hostile mode on this server: {1} With the hostile mode you agree to exactly that, and to nothing more: a server that changes it asks you again.
+This server does not show results.
+No server yet. Play online, or host or join a group: its jobs are listed here from then on.
+No jobs of this kind here yet.
+Choose a job first.
+Copied. Paste it to whoever should have the job.
+Choose how to play it first.
+Your next game on this server begins with it, once. Close the game if it runs, and start it again from here.
+Your next game on this server begins with a job ({1}).
+This server does not allow what this job brings.
+This job changes saves, and this server does not allow that.
+This job needs a boss battle from the private room, and this server does not allow that.
+This server has no hostile races.
+This server has a rule for hostile races that this launcher does not know.
+Made by {1}
+race
+hostile
+an unknown player
+Nobody in the way
+A boss
+changes your save
+{1} to {2} players
+1 player
+No rules of its own
+within {1} m of the line
+along the line
+on foot only
+{1} min at most
+{1} s at most
+carry {1} cases or more
+nobody may die
+nobody may go down
+nobody may be caught by BTs
+no fast travel
+{1} (only a warning)
+{1} (costs time)
+{#1} stages
+Opens a page with jobs to build in the game, step by step.
+Asks your server for its jobs again.
+The jobs on your server.
+Choose one to see what it is about.
+Where you paste a job's link or its text.
+A link opens the job on the main server.
+A text shows what the job is about; the server's rules still decide whether it may run.
+Your next game on this server begins with this job, if its rules allow it.
+Takes the chosen job away.
 # the way a queued job is played
 convoy
 hostile, full damage
 hostile, stamina only
-Choose a job to see its details, or import a DSJ1- string.
-Read the group server's rules before queuing a job.
-Hostile mode on this server: {1} Queuing the hostile mode opts you in to exactly that, and to nothing more: a server that changes it asks you again.
-Results and ranks are hidden by job_board.
-Host or join a group server first. Jobs uses that server for browsing and the next launch.
-No jobs match this filter.
-Choose or import a job first.
-DSJ1- string copied.
-Choose an allowed mode first.
-Queued. Close the game, then join or host this group again. The job loads once; it does not start a run.
 Saved: {#1} likes.
 # the four ways to play, as the big tiles on the first page
 Host a game
@@ -1839,18 +1882,10 @@ Make a challenge
 Run a challenge
 Your runs
 # ==== Launcher: Jobs page (controls)
-Community jobs on your group server. Newest or most liked; choose a job for rules and traps.
 Most liked
 All modes
 Hostile
-Refresh jobs
-Import DSJ1-
-Copy DSJ1-
 Unlike
-Queue for next launch
-Clear queue
-Community jobs
-Import and queue
 # ==== Launcher: Settings page (controls)
 Game folder: your Steam, Epic Games or Xbox app copy. It is used from the next start.
 How many other players you see (15 is a good number; more costs frame rate)

@@ -68,7 +68,7 @@ int main(int argc,char** argv){
 
     auto job=sample();auto text=j::encodePaste(job);auto d=jb::imported(" \r\n"+text+"\n");
     require_exit_msg(d.paste==text&&j::canonical(d.job)==j::canonical(job),"shared DSJ1 reader and canonical round trip");
-    require_exit_msg(d.text().find("convoy")!=std::string::npos&&d.text().find("corridor")!=std::string::npos&&d.text().find("no traps")!=std::string::npos,"details explain modes, restrictions and traps");
+    require_exit_msg(d.text().find("convoy")!=std::string::npos&&d.text().find("m of the line")!=std::string::npos&&d.text().find("Nobody in the way")!=std::string::npos,"details explain modes, restrictions and what is in the way");
     for(auto bad:{std::string("DSJ1-invalid"),std::string("{}"),text.substr(0,text.size()-8)})require_exit_msg(refuses([&]{jb::imported(bad);}),"damaged DSJ1 is refused");
     auto p=policy();auto rules=jb::rules(p);
     require_exit_msg(jb::refused(job,rules,j::Mode::Coop).empty(),"jobs=nobody forbids publishing only");
@@ -116,7 +116,7 @@ int main(int argc,char** argv){
     for(bool keyed:{false,true}){
         Server server;server.keyed=keyed;auto target=server.target();auto io=server.transport();std::vector<jb::Listed> rows;std::string why;
         require_exit_msg(jb::list(target,io,"new","",rows,why)&&rows.size()==1,"fetch list");
-        require_exit_msg(rows[0].text().find("Ridge by Ann")!=std::string::npos&&rows[0].text().find("convoy, race")!=std::string::npos&&rows[0].text().find("corridor")!=std::string::npos,"rows include author, modes, likes, rules and traps");
+        require_exit_msg(rows[0].text().find("Ridge | Ann | ")!=std::string::npos&&rows[0].text().find("convoy, race")!=std::string::npos&&rows[0].text().find("corridor")!=std::string::npos,"rows include author, modes, likes, rules and traps");
         require_exit_msg(jb::list(target,io,"likes","race",rows,why),"most liked and mode filter");
         auto n=server.calls;require_exit_msg(!jb::list(target,io,"new&bad=1","",rows,why)&&server.calls==n,"invalid filters never leave the launcher");
         require_exit_msg(jb::list(target,io,"new","coop",rows,why),"convoy filter");

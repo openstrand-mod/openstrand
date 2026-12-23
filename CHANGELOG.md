@@ -39,6 +39,7 @@ verification status is in [STATUS.md](STATUS.md).
 
 ### Changed
 
+- **The launcher's Jobs page** (**More**) is written for players: what a job is about and who is in the way, a link or a text somebody sent you in one field, **Begin my next game with it**, and a page of ideas for your own.
 - **The launcher's Saves page** says in three lines what a player needs to know: co-op saves are kept apart, and your ordinary ones are never changed.
 - **Flying and turning go by where the keys are.** On a French keyboard you fly with Z Q S D, on a German one Y and X turn a thing; the hints name the letters of yours. Not seen live.
 - **A clear view while you build from the air.** The game's own display is out of the way and back with Sam; chat and other messages appear under the job's card meanwhile. Only the keys that matter now are shown, and **H** shows

@@ -134,19 +134,20 @@ Opened by **Change...** on **Play**.
 
 | Option | Key | What it does | Applies | Who | Label |
 |---|---|---|---|---|---|
-| Sort jobs |  | Chooses the order of the job list. | now | me | In development — not ready for testing |
-| Filter jobs |  | Shows only the jobs of one kind. | now | me | In development — not ready for testing |
-| Refresh jobs |  | Asks your group server for its jobs again. | when clicked | me | In development — not ready for testing |
-| Jobs |  | The jobs on your group server. Select one to read its details and rules. | when clicked | me | In development — not ready for testing |
-| Job details |  | What the selected job does and which rules of your server it needs. | when clicked | me | In development — not ready for testing |
-| Paste a job |  | Where you paste a job someone sent you. | when clicked | me | In development — not ready for testing |
-| Import a job |  | Reads the pasted job and shows what it does. The server's rules still decide whether it may run. | when clicked | me | In development — not ready for testing |
-| Copy a job |  | Copies the selected job as a line of text that you can send to anyone. | when clicked | me | In development — not ready for testing |
-| Like |  | Gives the selected job a like. | when clicked | me | In development — not ready for testing |
-| Unlike |  | Takes your like back from the selected job. | when clicked | me | In development — not ready for testing |
-| How to play it |  | Chooses how the job is played: together, as a race or as a hostile race where runners may shove each other. | when clicked | me | In development — not ready for testing |
-| Queue for next launch |  | Makes the selected job start with your next game on this server, if its rules allow it. | next game start | me | In development — not ready for testing |
-| Clear queue |  | Takes the queued job away. Your next game starts without it. | next game start | me | In development — not ready for testing |
+| Sort jobs |  | Chooses the order of the job list. | now | me | none |
+| Filter jobs |  | Shows only the jobs of one kind. | now | me | none |
+| Refresh |  | Asks your server for its jobs again. | when clicked | me | none |
+| Jobs |  | The jobs on your server. Choose one to see what it is about. | when clicked | me | none |
+| Job details |  | What the selected job does and which rules of your server it needs. | when clicked | me | none |
+| Paste a job |  | Where you paste a job's link or its text. | when clicked | me | none |
+| Look at it |  | A link opens the job on the main server. A text shows what the job is about; the server's rules still decide whether it may run. | when clicked | me | none |
+| Copy a job |  | Copies the selected job as a line of text that you can send to anyone. | when clicked | me | none |
+| Like |  | Gives the selected job a like. | when clicked | me | none |
+| Unlike |  | Takes your like back from the selected job. | when clicked | me | none |
+| How to play it |  | Chooses how the job is played: together, as a race or as a hostile race where runners may shove each other. | when clicked | me | none |
+| Begin my next game with it |  | Your next game on this server begins with this job, if its rules allow it. | next game start | me | none |
+| Begin without it |  | Takes the chosen job away. Your next game starts without it. | next game start | me | none |
+| Ideas for your own |  | Opens a page with jobs to build in the game, step by step. | when clicked | me | none |
 
 ### Settings
 
@@ -316,8 +317,8 @@ Every key of [configuration.md](configuration.md) except the [retired keys](conf
 | `test_mode` | absent (off) | the server rule in group play; the launcher has no box (removed 2026-12-04) | Experimental 2026-11-19 | host |
 | `route` | absent | Challenges: Run it next game | Experimental 2026-11-18 | me |
 | `jobs` | false; true in test mode | Settings: Publish jobs from Strandbox | Experimental 2026-11-23 | me |
-| `job` | absent | Jobs: Queue for next launch | not tracked | me |
-| `job_mode` | the job's first mode | Jobs: Queue for next launch | not tracked | me |
+| `job` | absent | Jobs: Begin my next game with it | not tracked | me |
+| `job_mode` | the job's first mode | Jobs: Begin my next game with it | not tracked | me |
 | `strandbox` | false; true in test mode when `jobs` ... | Settings: Publish jobs from Strandbox | Experimental 2026-11-23 | me |
 | `strandbox_key` | 117 (F6) with 'strandbox', else 0 | Group settings: Key for Strandbox (with Publish jobs from Strandbox) | In development | me |
 | `lost_cargo_notices` | false | Group settings: its own box under New — please test | In development | everyone |

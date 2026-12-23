@@ -1696,21 +1696,64 @@ Counted: place {#1} on {2}.	집계됐어요: {2}에서 {#1}위.
 Run sent	기록 전송됨
 
 # ==== Launcher: jobs page
-No job queued.	대기 중인 임무가 없어요.
-Queued for next group launch ({1}). Clear it to choose another server.	다음 그룹 실행에 대기 중이에요({1}). 다른 서버를 고르려면 비워요.
+Jobs on your server	내 서버의 임무
+Players made these. F11 in the game finds and starts them; here you can choose one your next game begins with.	플레이어들이 만든 임무예요. 게임에서 F11로 찾아 시작해요. 여기서는 다음 게임을 시작할 임무를 고를 수 있어요.
+Ideas for your own	내 임무를 위한 아이디어
+Look at it	살펴보기
+Begin my next game with it	다음 게임을 이 임무로 시작
+Begin without it	이 임무 없이 시작
+A job somebody sent you: paste its link or its text	누군가 보내 준 임무: 링크나 글을 붙여넣기
+Choose a job to see what it is about.	임무를 고르면 어떤 임무인지 보여요.
+Refresh first: the server says how a job may be played there.	먼저 새로 고치세요: 그 서버에서 임무를 어떻게 할 수 있는지는 서버가 정해요.
+Hostile mode on this server: {1} With the hostile mode you agree to exactly that, and to nothing more: a server that changes it asks you again.	이 서버의 적대 모드: {1} 적대 모드를 고르면 바로 그 내용에만 동의하는 거예요. 서버가 바꾸면 다시 물어봐요.
+This server does not show results.	이 서버는 결과를 보여 주지 않아요.
+No server yet. Play online, or host or join a group: its jobs are listed here from then on.	아직 서버가 없어요. 온라인으로 하거나 그룹을 만들거나 들어가면, 그때부터 그 임무가 여기에 나와요.
+No jobs of this kind here yet.	이런 종류의 임무는 아직 없어요.
+Choose a job first.	먼저 임무를 고르세요.
+Copied. Paste it to whoever should have the job.	복사했어요. 임무를 받을 사람에게 붙여넣으세요.
+Choose how to play it first.	먼저 어떻게 할지 고르세요.
+Your next game on this server begins with it, once. Close the game if it runs, and start it again from here.	이 서버에서 하는 다음 게임은 한 번 이 임무로 시작해요. 게임이 켜져 있으면 닫고 여기서 다시 시작하세요.
+Your next game on this server begins with a job ({1}).	이 서버에서 하는 다음 게임은 임무로 시작해요 ({1}).
+This server does not allow what this job brings.	이 서버는 이 임무에 들어 있는 것을 허용하지 않아요.
+This job changes saves, and this server does not allow that.	이 임무는 저장 데이터를 바꾸는데, 이 서버는 허용하지 않아요.
+This job needs a boss battle from the private room, and this server does not allow that.	이 임무에는 개인실의 보스전이 필요한데, 이 서버는 허용하지 않아요.
+This server has no hostile races.	이 서버에는 적대 경주가 없어요.
+This server has a rule for hostile races that this launcher does not know.	이 서버에는 이 실행기가 모르는 적대 경주 규칙이 있어요.
+Made by {1}	만든 사람: {1}
+race	경주
+hostile	적대
+an unknown player	알 수 없는 플레이어
+Nobody in the way	방해하는 적 없음
+A boss	보스
+changes your save	저장 데이터를 바꿈
+{1} to {2} players	{1}~{2}명
+1 player	1명
+No rules of its own	따로 정한 규칙 없음
+within {1} m of the line	선에서 {1} m 이내
+along the line	선을 따라
+on foot only	걸어서만
+{1} min at most	최대 {1}분
+{1} s at most	최대 {1}초
+carry {1} cases or more	화물 {1}개 이상 들기
+nobody may die	아무도 죽으면 안 됨
+nobody may go down	아무도 쓰러지면 안 됨
+nobody may be caught by BTs	아무도 BT에게 붙잡히면 안 됨
+no fast travel	빠른 이동 없음
+{1} (only a warning)	{1} (경고만)
+{1} (costs time)	{1} (시간 추가)
+{#1} stages	{#1}단계
+Opens a page with jobs to build in the game, step by step.	게임에서 차근차근 만들어 볼 수 있는 임무 페이지를 열어요.
+Asks your server for its jobs again.	서버에 임무 목록을 다시 물어요.
+The jobs on your server.	내 서버의 임무예요.
+Choose one to see what it is about.	하나를 고르면 어떤 임무인지 보여요.
+Where you paste a job's link or its text.	임무의 링크나 글을 붙여넣는 곳이에요.
+A link opens the job on the main server.	링크는 메인 서버에서 임무를 열어요.
+A text shows what the job is about; the server's rules still decide whether it may run.	글로는 어떤 임무인지 볼 수 있어요. 할 수 있는지는 여전히 서버 규칙이 정해요.
+Your next game on this server begins with this job, if its rules allow it.	규칙이 허용하면, 이 서버에서 하는 다음 게임이 이 임무로 시작해요.
+Takes the chosen job away.	고른 임무를 치워요.
 convoy	호송대
 hostile, full damage	적대, 전체 피해
 hostile, stamina only	적대, 스태미나만
-Choose a job to see its details, or import a DSJ1- string.	임무를 골라 자세히 보거나 DSJ1- 문자열을 가져와요.
-Read the group server's rules before queuing a job.	임무를 대기시키기 전에 그룹 서버의 규칙을 읽어요.
-Hostile mode on this server: {1} Queuing the hostile mode opts you in to exactly that, and to nothing more: a server that changes it asks you again.	이 서버의 적대 모드: {1} 적대 모드를 대기시키면 정확히 그것에만 동의하는 거예요. 서버가 바꾸면 다시 물어요.
-Results and ranks are hidden by job_board.	결과와 순위는 job_board 설정으로 숨겨져 있어요.
-Host or join a group server first. Jobs uses that server for browsing and the next launch.	먼저 그룹 서버를 호스트하거나 참가해요. 임무는 그 서버로 둘러보고 다음 실행을 해요.
-No jobs match this filter.	이 필터에 맞는 임무가 없어요.
-Choose or import a job first.	먼저 임무를 고르거나 가져와요.
-DSJ1- string copied.	DSJ1- 문자열을 복사했어요.
-Choose an allowed mode first.	먼저 허용된 모드를 골라요.
-Queued. Close the game, then join or host this group again. The job loads once; it does not start a run.	대기시켰어요. 게임을 닫고 이 그룹에 다시 참가하거나 호스트해요. 임무는 한 번 불러오기만 하고, 달리기를 시작하지는 않아요.
 Saved: {#1} likes.	저장했어요: 좋아요 {#1}개.
 Host a game	게임 호스트
 Join a friend	친구 게임 참가
@@ -1868,18 +1911,10 @@ Run a challenge	챌린지 실행
 Your runs	내 기록
 
 # ==== Launcher: Jobs page (controls)
-Community jobs on your group server. Newest or most liked; choose a job for rules and traps.	그룹 서버의 커뮤니티 임무예요. 최신순 또는 좋아요순이에요. 임무를 고르면 규칙과 함정을 볼 수 있어요.
 Most liked	좋아요 많은 순
 All modes	모든 모드
 Hostile	적대
-Refresh jobs	임무 새로 고침
-Import DSJ1-	DSJ1- 가져오기
-Copy DSJ1-	DSJ1- 복사
 Unlike	좋아요 취소
-Queue for next launch	다음 실행에 대기
-Clear queue	대기 비우기
-Community jobs	커뮤니티 임무
-Import and queue	가져와서 대기
 
 # ==== Launcher: Settings page (controls)
 Game folder: your Steam, Epic Games or Xbox app copy. It is used from the next start.	게임 폴더: Steam, Epic Games, Xbox 앱의 게임 사본이에요. 다음 시작부터 써요.

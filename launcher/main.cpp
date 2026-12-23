@@ -136,7 +136,7 @@ bool voiceMuted=false,voiceDeafened=false,voiceSawGame=false,voiceDevicesLoaded=
 std::vector<ds::voice::AudioDevice> voiceInputs,voiceOutputs;
 enum {Name=101,Host,Join,Solo,Primary,Paste,Status,Invite,Copy,BackUp,OpenSaves,GamePath,Port,Protocol,Guide,Home,Diagnose,Import,Remove,GroupPolicy,Strand,Owner,BuildReceived,TestList,UseTest,GetTest,OthersDrawn,
       ChRecorded,ChName,ChWidth,ChStart,ChFinish,ChGrace,ChTime,ChCases,ChVehicles,ChCopy,ChPublish,ChUse,ChPaste,ChServer,ChRefresh,ChRun,ChClear,ChResults,ChSend,
-      VoiceMode,VoicePtt,VoiceVolume,VoiceInput,VoiceOutput,VoiceMute,VoiceDeafen,VoiceStop,CoopRules,PublishJobs,JList,JSort,JFilter,JRefresh,JDetails,JPaste,JImport,JCopy,JLike,JUnlike,JMode,JQueue,JClear,JNote,JQueued,JInfo,UpdateCheck,UpdateInstall,UpdateSkip,UpdateAuto,UpdatePre,UpdateNote,PortMapBox,PubChoice,PubRows,PubAddr,PubRefresh,PubLabel,PubNote,PubRegionLabel,PubRegion,PubQuick,QuickChatBox=300,Spectate,StoryBosses,FightsBox,EnemyAuth,BodyDetail,BodyHide,CutsceneSkip,CutsceneVote,PlayChange,HostShared,HostOwn,StoryFinish,StoryEarly,StoryLead,CrashNote,CrashSend,CrashDismiss,LanguageBox,WhatsNew};
+      VoiceMode,VoicePtt,VoiceVolume,VoiceInput,VoiceOutput,VoiceMute,VoiceDeafen,VoiceStop,CoopRules,PublishJobs,JList,JSort,JFilter,JRefresh,JDetails,JPaste,JImport,JCopy,JLike,JUnlike,JMode,JQueue,JClear,JIdeas,JNote,JQueued,JInfo,UpdateCheck,UpdateInstall,UpdateSkip,UpdateAuto,UpdatePre,UpdateNote,PortMapBox,PubChoice,PubRows,PubAddr,PubRefresh,PubLabel,PubNote,PubRegionLabel,PubRegion,PubQuick,QuickChatBox=300,Spectate,StoryBosses,FightsBox,EnemyAuth,BodyDetail,BodyHide,CutsceneSkip,CutsceneVote,PlayChange,HostShared,HostOwn,StoryFinish,StoryEarly,StoryLead,CrashNote,CrashSend,CrashDismiss,LanguageBox,WhatsNew};
 const char* PolicyNames[]={"friends","solo","public"};
 const char* CutsceneRules[]={"each","majority","all","host"};   // the order of the choices of CutsceneSkip
 HWND child(int id){return GetDlgItem(window,id);}
@@ -1846,7 +1846,8 @@ strand::Transport jobIO;
 std::string jobReadToken;
 bool jobConnected=false,jobFromServer=false;
 void showJobRows(){
-    std::vector<std::string> rows;for(auto& j:jobRows)rows.push_back(j.text());listInto(JList,rows);
+    std::vector<std::string> rows;for(auto& j:jobRows)rows.push_back(j.text());
+    listInto(JList,rows);
     auto dc=GetDC(child(JList));if(!dc)return;
     auto previous=SelectObject(dc,ui::state().body);LONG width=0;
     for(auto& row:rows){auto text=wtext(row);SIZE size{};if(GetTextExtentPoint32W(dc,text.c_str(),int(text.size()),&size))width=std::max(width,size.cx);}
@@ -1855,18 +1856,19 @@ void showJobRows(){
 }
 void showJobQueue(){
     auto q=jobs::remembered(readIni());
-    set(JQueued,wtext(q.paste.empty()?"No job queued.":"Queued for next group launch ("+(q.mode=="coop"?"convoy":q.mode=="hostile"?(q.damage=="full"?"hostile, full damage":"hostile, stamina only"):q.mode)+"). Clear it to choose another server."));
+    set(JQueued,wtext(q.paste.empty()?"":"Your next game on this server begins with a job ("+(q.mode=="coop"?"convoy":q.mode=="hostile"?(q.damage=="full"?"hostile, full damage":"hostile, stamina only"):q.mode)+")."));
 }
 void showJobActions(){
     for(int id:{JMode,JQueue})show(id,selectedTab==PageJobs&&jobConnected&&!jobModes.empty());
     show(JCopy,selectedTab==PageJobs&&bool(jobDetail));
+    show(JClear,selectedTab==PageJobs&&!text(child(JQueued)).empty());
     show(JLike,selectedTab==PageJobs&&jobDetail&&jobFromServer&&jobConnected&&!jobDetail->liked);
     show(JUnlike,selectedTab==PageJobs&&jobDetail&&jobFromServer&&jobConnected&&jobDetail->liked);
 }
 void showJobDetail(){
-    set(JDetails,wtext(jobDetail?jobDetail->text():"Choose a job to see its details, or import a DSJ1- string."));
+    set(JDetails,wtext(jobDetail?jobDetail->text():"Choose a job to see what it is about."));
     SendMessageW(child(JMode),CB_RESETCONTENT,0,0);jobModes.clear();
-    std::string why=jobConnected?"":"Read the group server's rules before queuing a job.";
+    std::string why=jobConnected?"":"Refresh first: the server says how a job may be played there.";
     if(jobDetail&&jobConnected)for(auto m:jobDetail->job.modes){
         auto reason=jobs::refused(jobDetail->job,jobRules,m);
         if(!reason.empty()){why=reason;continue;}
@@ -1876,13 +1878,13 @@ void showJobDetail(){
     SendMessageW(child(JMode),CB_SETCURSEL,0,0);
     showJobActions();
     bool hostileListed=false;for(auto m:jobModes)hostileListed=hostileListed||m==mod::jobs::Mode::Hostile;
-    if(hostileListed)why+=(why.empty()?"":" ")+std::string("Hostile mode on this server: ")+jobRules.damageText+" Queuing the hostile mode opts you in to exactly that, and to nothing more: a server that changes it asks you again.";
-    set(JNote,wtext(why+(!jobRules.board&&jobConnected?" Results and ranks are hidden by job_board.":"")));
+    if(hostileListed)why+=(why.empty()?"":" ")+std::string("Hostile mode on this server: ")+jobRules.damageText+" With the hostile mode you agree to exactly that, and to nothing more: a server that changes it asks you again.";
+    set(JNote,wtext(why+(!jobRules.board&&jobConnected?std::string(why.empty()?"":" ")+"This server does not show results.":std::string())));
     showJobQueue();
 }
 void connectJobs(){
     jobConnected=false;
-    if(!haveStrand)throw std::runtime_error("Host or join a group server first. Jobs uses that server for browsing and the next launch.");
+    if(!haveStrand)throw std::runtime_error("No server yet. Play online, or host or join a group: its jobs are listed here from then on.");
     auto t=targetOf(strandSession);auto send=strand::transport(t);strand::Policy p;std::string why;
     auto f=strand::fetchPolicy(t,send,p);if(f!=strand::Fetch::Ok)throw std::runtime_error(strand::fetchText(f));
     if(!strand::identify(t,p,int64_t(std::time(nullptr)),why))throw std::runtime_error(why);
@@ -1903,7 +1905,7 @@ void refreshJobs(){
         const char* filters[]={"","coop","race","hostile"};auto filter=SendMessageW(child(JFilter),CB_GETCURSEL,0,0);
         std::string why;if(!jobs::list(jobTarget,jobIO,sort,filters[filter>=0&&filter<4?filter:0],jobRows,why))throw std::runtime_error(why);
         showJobRows();
-        showJobDetail();if(jobRows.empty())set(JNote,L"No jobs match this filter.");
+        showJobDetail();if(jobRows.empty())set(JNote,L"No jobs of this kind here yet.");
     }catch(const std::exception& e){showJobDetail();set(JNote,wtext(e.what()));}
 }
 void selectJob(){
@@ -1914,18 +1916,20 @@ void selectJob(){
     if(!jobs::detail(jobTarget,send,jobRows[size_t(i)],d,why)){showJobDetail();set(JNote,wtext(why));return;}
     jobDetail=std::move(d);jobFromServer=true;showJobDetail();
 }
+void switchTab(int next);void goStep(int mode);
 void jobAction(int id){
     if(id==JRefresh){refreshJobs();return;}
     if(id==JClear){atomicWrite(settingsFile,jobs::remember(readIniForChange(),{}));showJobQueue();return;}
-    if(id==JImport){jobDetail=jobs::imported(utf8(text(child(JPaste))));jobFromServer=false;showJobDetail();return;}
-    if(!jobDetail)throw std::runtime_error("Choose or import a job first.");
-    if(id==JCopy){copyText(window,jobDetail->paste);set(JNote,L"DSJ1- string copied.");}
+    if(id==JImport){if(auto job=pl::jobLink(utf8(text(child(JPaste))));!job.empty()){set(JPaste,L"");openJobId=job;openJobName.clear();switchTab(PagePlay);goStep(3);render();return;}   // a link: the job waits on the main server
+        jobDetail=jobs::imported(utf8(text(child(JPaste))));jobFromServer=false;showJobDetail();return;}
+    if(!jobDetail)throw std::runtime_error("Choose a job first.");
+    if(id==JCopy){copyText(window,jobDetail->paste);set(JNote,L"Copied. Paste it to whoever should have the job.");}
     if(id==JQueue){
         // Refresh policy immediately; config generation checks it again at the next launch.
         connectJobs();auto index=SendMessageW(child(JMode),CB_GETCURSEL,0,0);
-        if(index<0||size_t(index)>=jobModes.size())throw std::runtime_error("Choose an allowed mode first.");
+        if(index<0||size_t(index)>=jobModes.size())throw std::runtime_error("Choose how to play it first.");
         auto q=jobs::queue(*jobDetail,jobRules,jobModes[size_t(index)]);
-        atomicWrite(settingsFile,jobs::remember(readIniForChange(),q));showJobQueue();set(JNote,L"Queued. Close the game, then join or host this group again. The job loads once; it does not start a run.");
+        atomicWrite(settingsFile,jobs::remember(readIniForChange(),q));showJobQueue();set(JNote,L"Your next game on this server begins with it, once. Close the game if it runs, and start it again from here.");
     }
     if(id==JLike||id==JUnlike){
         connectJobs();std::string why;
@@ -1939,7 +1943,7 @@ void jobAction(int id){
         showJobDetail();set(JNote,wtext("Saved: "+std::to_string(jobDetail->likes)+" likes."));
     }
 }
-void switchTab(int next){selectedTab=next;if(next==PagePlay)crashCheck();TabCtrl_SetCurSel(tab,tabOf(next));if(next==PageSaves)loadTestSaves();if(next==PageChallenges)loadChallenges();if(next==PageSettings)populateVoiceDevices();render();if(next==PageJobs)refreshJobs();}
+void switchTab(int next){selectedTab=next;if(next==PagePlay)crashCheck();TabCtrl_SetCurSel(tab,tabOf(next));if(next==PageSaves)loadTestSaves();if(next==PageChallenges)loadChallenges();if(next==PageSettings)populateVoiceDevices();render();if(next==PageJobs){refreshJobs();render();}}
 // ---- The pages. Every layout function runs with `contentBottom` reset; render() runs the page twice when the scroll
 // position had to be corrected (the page got shorter).
 constexpr int X0=24;   // left edge of the content (the page margin)
@@ -2073,14 +2077,16 @@ void layoutJobs(int W){
     int y=0;
     place(HJobs,X0,y,W,26);y+=34;
     int h=wrapH(JInfo,W);place(JInfo,X0,y,W,h);y+=h+10;
-    place(JSort,X0,y,180,th::sizes.field);place(JFilter,X0+192,y,180,th::sizes.field);place(JRefresh,X0+W-150,y,150,th::sizes.field);y+=th::sizes.field+8;
-    place(JList,X0,y,W,150);y+=150+10;place(JDetails,X0,y,W,120);y+=120+22;
+    place(JSort,X0,y,180,th::sizes.field);place(JFilter,X0+192,y,180,th::sizes.field);place(JIdeas,X0+W-150-12-190,y,190,th::sizes.field);place(JRefresh,X0+W-150,y,150,th::sizes.field);y+=th::sizes.field+8;
+    place(JList,X0,y,W,150);y+=150+10;place(JDetails,X0,y,W,120);y+=120+10;
+    if(jobDetail){   // what can be done with the chosen one, right below it
+        place(JCopy,X0,y,150,th::sizes.button);place(JLike,X0+162,y,110,th::sizes.button);place(JUnlike,X0+162,y,110,th::sizes.button);
+        place(JMode,X0+284,y+(th::sizes.button-th::sizes.field)/2,150,th::sizes.field);place(JQueue,X0+446,y,W-446,th::sizes.primaryButton);y+=th::sizes.primaryButton+10;}
+    if(!text(child(JNote)).empty()){h=std::max(th::sizes.labelRow,wrapH(JNote,W));place(JNote,X0,y,W,h);y+=h+8;}
+    if(!text(child(JQueued)).empty()){h=std::max(th::sizes.labelRow,wrapH(JQueued,W-170));place(JQueued,X0,y+(th::sizes.button-h)/2,W-170,h);place(JClear,X0+W-158,y,158,th::sizes.button);y+=std::max(h,th::sizes.button)+8;}
+    y+=14;
     place(HJobImport,X0,y,W,26);y+=34;
     place(JPaste,X0,y,W-150,th::sizes.field);place(JImport,X0+W-138,y,138,th::sizes.field);y+=th::sizes.field+10;
-    place(JCopy,X0,y,150,th::sizes.button);place(JLike,X0+162,y,110,th::sizes.button);place(JUnlike,X0+162,y,110,th::sizes.button);
-    place(JMode,X0+284,y,150,th::sizes.field);place(JQueue,X0+446,y,W-446,th::sizes.primaryButton);y+=th::sizes.primaryButton+10;
-    h=std::max(th::sizes.labelRow,wrapH(JQueued,W-170));place(JQueued,X0,y+4,W-170,h);place(JClear,X0+W-158,y,158,th::sizes.button);y+=std::max(h+8,th::sizes.button)+8;
-    h=std::max(th::sizes.labelRow,wrapH(JNote,W));place(JNote,X0,y,W,h);
     ui::role(child(JQueue),ui::Role::Primary);ui::tone(child(JNote),th::toneOfStatus(utf8(text(child(JNote)))));
     showJobActions();
 }
@@ -2607,6 +2613,10 @@ void preview(const std::string& name){
     if(name=="crash"){crashCard.show=true;crashCard.newestMs=1;crashCard.text=cc::decide(cc::Evidence{1796825040000LL,"the game's crash report (error.txt)"},0,1796825040000LL,false,0).text;render();return;}   // the card after a game crash
     if(name=="solo"||name=="normal"){goStep(name=="solo"?2:4);render();return;}
     if(name=="online"||name=="joblink"){goStep(3);if(name=="joblink")openJobId="abcdef012345";render();return;}
+    if(name=="jobs-full"){   // a list and a chosen job, as on a server that has some
+        switchTab(PageJobs);jobs::Listed a,b,c;a.title="Ridge run";a.author="Ann";a.modes="race";a.likes=12;a.summary="Nobody in the way | on foot only";b.title="Hold the hill";b.author="Bea";b.modes="convoy, race";b.likes=3;b.summary="Enemies";c.title="Titan at the crossing";c.author="Porter 7";c.modes="convoy";c.likes=1;c.summary="A boss";
+        jobRows={a,b,c};showJobRows();jobs::Detail d;d.job.name="Hold the hill";d.job.author=mod::jobs::Author{};d.job.author->name="Bea";d.job.text="Two sides, one hill, five minutes.";d.job.modes={mod::jobs::Mode::Race,mod::jobs::Mode::Coop};d.job.teamMin=1;d.job.teamMax=8;
+        jobDetail=d;jobRules.actions=mod::jobs::Tier::Boss;jobFromServer=jobConnected=true;showJobDetail();render();return;}
     if(name=="challenges"||name=="jobs"||name=="about"||name=="saves"){switchTab(name=="jobs"?PageJobs:name=="about"?PageAbout:name=="saves"?PageSaves:PageChallenges);return;}
     if(name=="settings"){switchTab(PageSettings);return;}
     if(name=="group"){switchTab(PageGroup);return;}
@@ -2701,8 +2711,8 @@ LRESULT CALLBACK procedure(HWND h,UINT msg,WPARAM wp,LPARAM lp){
             auto d=reinterpret_cast<NMTTDISPINFOW*>(lp);tipText=wtext(helpOf(reinterpret_cast<HWND>(d->hdr.idFrom)));d->lpszText=tipText.data();return 0;}
         if(msg==WM_NOTIFY&&reinterpret_cast<NMHDR*>(lp)->hwndFrom==tab&&reinterpret_cast<NMHDR*>(lp)->code==TCN_SELCHANGE){const int t=TabCtrl_GetCurSel(tab);if(t==0)goHome();switchTab(pageOfTab(t));return 0;}
         if(msg==WM_COMMAND){int id=LOWORD(wp),event=HIWORD(wp);
-            if(id==JList&&event==LBN_SELCHANGE)selectJob();
-            if((id==JSort||id==JFilter)&&event==CBN_SELCHANGE)refreshJobs();
+            if(id==JList&&event==LBN_SELCHANGE){selectJob();render();}
+            if((id==JSort||id==JFilter)&&event==CBN_SELCHANGE){refreshJobs();render();}
             if(id==TestList&&event==LBN_SELCHANGE)showTestSave();
             if(id==ChRecorded&&event==LBN_SELCHANGE)showRecorded();
             if(id==ChServer&&event==LBN_SELCHANGE){int i=selectedRow(ChServer);if(i>=0&&i<int(serverList.size()))set(243,wtext(serverList[size_t(i)].text()));}
@@ -2755,7 +2765,8 @@ LRESULT CALLBACK procedure(HWND h,UINT msg,WPARAM wp,LPARAM lp){
                 set(202,!pl::jobLink(s).empty()?std::wstring(L"That is a link to a job on the main server. Join takes you there."):pasteGroup?std::wstring(L"That is a group invite. Join starts your game on your friend's server."):kind==CR_ERROR&&r.error==CI_NOT_RECOGNISED?std::wstring(L"That is not a group invite yet. Copy the whole line your friend sent you; it starts with DSG-."):wtext(std::string(cr_describe(&r,desc,sizeof(desc)))+(kind==CR_INVITE||kind==CR_LINK?" This is an invite to the retired two-player connection: ask for a group invite (DSG-).":"")));
                 if(selectedTab==PagePlay&&!initializing)render();}
             if(event==BN_CLICKED){
-                if(id>=JRefresh&&id<=JClear)jobAction(id);
+                if(id>=JRefresh&&id<=JClear){jobAction(id);render();}
+                if(id==JIdeas)ShellExecuteW(h,L"open",L"https://github.com/openstrand-mod/openstrand/blob/main/docs/players/job-recipes.md",nullptr,nullptr,SW_SHOWNORMAL);
                 if(id>=Host&&id<=Solo){goStep(id-Host);saveSettings();render();focusOn(child(id==Join?int(Paste):int(Primary)));}
                 if(id==Normal){goStep(4);saveSettings();render();focusOn(child(Primary));}
                 for(auto& [mine,same]:NormalControls)if(id==mine){   // its twin under Group settings, which holds the choice (a click on a hidden control is not heard: told as a word)
@@ -2894,20 +2905,20 @@ void buildControls(){
     label(PageChallenges,244,L"");control(PageChallenges,ChClear,L"BUTTON",L"Run no challenge");
     label(PageChallenges,251,L"Your runs (a finished run of a server's challenge can go on its board)");control(PageChallenges,ChResults,L"LISTBOX",L"",LBS_NOTIFY|WS_VSCROLL|WS_BORDER);
     control(PageChallenges,ChSend,L"BUTTON",L"Send to server");
-    label(PageJobs,JInfo,L"In development \u2014 not ready for testing. Community jobs on your group server. Newest or most liked; choose a job for rules and traps.");
+    label(PageJobs,JInfo,L"Players made these. F11 in the game finds and starts them; here you can choose one your next game begins with.");
     control(PageJobs,JSort,L"COMBOBOX",L"",CBS_DROPDOWNLIST|WS_VSCROLL);
     for(auto name:{L"New",L"Most liked"})SendMessageW(child(JSort),CB_ADDSTRING,0,reinterpret_cast<LPARAM>(name));
     SendMessageW(child(JSort),CB_SETCURSEL,0,0);
     control(PageJobs,JFilter,L"COMBOBOX",L"",CBS_DROPDOWNLIST|WS_VSCROLL);
     for(auto name:{L"All modes",L"Convoy",L"Race",L"Hostile"})SendMessageW(child(JFilter),CB_ADDSTRING,0,reinterpret_cast<LPARAM>(name));
     SendMessageW(child(JFilter),CB_SETCURSEL,0,0);
-    control(PageJobs,JRefresh,L"BUTTON",L"Refresh jobs");control(PageJobs,JList,L"LISTBOX",L"",LBS_NOTIFY|WS_VSCROLL|WS_HSCROLL|WS_BORDER);
+    control(PageJobs,JRefresh,L"BUTTON",L"Refresh");control(PageJobs,JList,L"LISTBOX",L"",LBS_NOTIFY|WS_VSCROLL|WS_HSCROLL|WS_BORDER);
     control(PageJobs,JDetails,L"EDIT",L"",ES_READONLY|ES_MULTILINE|WS_VSCROLL);
     control(PageJobs,JPaste,L"EDIT",L"",ES_AUTOHSCROLL);SendMessageW(child(JPaste),EM_SETLIMITTEXT,220000,0);
-    control(PageJobs,JImport,L"BUTTON",L"Import DSJ1-");control(PageJobs,JCopy,L"BUTTON",L"Copy DSJ1-");
+    control(PageJobs,JImport,L"BUTTON",L"Look at it");control(PageJobs,JCopy,L"BUTTON",L"Copy as text");
     control(PageJobs,JLike,L"BUTTON",L"Like");control(PageJobs,JUnlike,L"BUTTON",L"Unlike");
-    control(PageJobs,JMode,L"COMBOBOX",L"",CBS_DROPDOWNLIST|WS_VSCROLL);control(PageJobs,JQueue,L"BUTTON",L"Queue for next launch");
-    control(PageJobs,JClear,L"BUTTON",L"Clear queue");label(PageJobs,JQueued,L"");label(PageJobs,JNote,L"");
+    control(PageJobs,JMode,L"COMBOBOX",L"",CBS_DROPDOWNLIST|WS_VSCROLL);control(PageJobs,JQueue,L"BUTTON",L"Begin my next game with it");
+    control(PageJobs,JClear,L"BUTTON",L"Begin without it");control(PageJobs,JIdeas,L"BUTTON",L"Ideas for your own");label(PageJobs,JQueued,L"");label(PageJobs,JNote,L"");
     label(PageSettings,220,L"Game folder: your Steam, Epic Games or Xbox app copy. It is used from the next start.");control(PageSettings,GamePath,L"EDIT",gameFolder.c_str(),ES_AUTOHSCROLL);
     label(PageSettings,232,L"Language");control(PageSettings,LanguageBox,L"COMBOBOX",L"",CBS_DROPDOWNLIST|WS_VSCROLL);
     SendMessageW(child(LanguageBox),CB_ADDSTRING,0,reinterpret_cast<LPARAM>(L"Automatic"));
@@ -3027,7 +3038,7 @@ void buildControls(){
     // Look: group headings, quiet descriptions, the segmented choice, what the status lines are.
     heading(PageSaves,HSaves,L"Co-op saves");heading(PageSaves,HTests,L"Test saves");
     heading(PageChallenges,HMake,L"Make a challenge");heading(PageChallenges,HRun,L"Run a challenge");heading(PageChallenges,HRuns,L"Your runs");
-    heading(PageJobs,HJobs,L"Community jobs");heading(PageJobs,HJobImport,L"Import and queue");
+    heading(PageJobs,HJobs,L"Jobs on your server");heading(PageJobs,HJobImport,L"A job somebody sent you: paste its link or its text");
     heading(PageSettings,HGame,L"Game");heading(PageSettings,HGroup,L"Hosting and joining");heading(PageSettings,HVoice,L"Voice");heading(PageSettings,HLinks,L"Invite links");
     heading(PageGroup,HMine,L"My character");heading(PageGroup,HVeteran,L"I have played this before");heading(PageGroup,HStory,L"Story");heading(PageGroup,HTogether,L"Playing together");heading(PageGroup,HCutscenes,L"Cutscenes");heading(PageGroup,HOthers,L"Other characters");
     for(int id:std::initializer_list<int>{260,263,264,267,276,StyleNote})dim(id);
@@ -3071,7 +3082,7 @@ void faceNodes(HWND parent,const std::vector<HWND>& all,float left,float top,fac
             else n.is=role==ui::Role::Primary?face::Is::Primary:role==ui::Role::Danger?face::Is::Danger:role==ui::Role::Quiet?face::Is::Back:face::Is::Button;
             if(n.is==face::Is::Button&&type==BS_DEFPUSHBUTTON&&n.text!="Close")n.is=face::Is::Primary;
         }else if(k==L"Edit"){
-            n.is=style&ES_READONLY?face::Is::Text:face::Is::Field;n.lines=(style&ES_MULTILINE)!=0;n.number=(style&ES_NUMBER)!=0;n.most=size_t(SendMessageW(c,EM_GETLIMITTEXT,0,0));if(n.most>32000)n.most=0;
+            n.is=style&ES_READONLY?face::Is::Text:face::Is::Field;n.theirs=n.id==JDetails;n.lines=(style&ES_MULTILINE)!=0;n.number=(style&ES_NUMBER)!=0;n.most=size_t(SendMessageW(c,EM_GETLIMITTEXT,0,0));if(n.most>32000)n.most=0;
             for(size_t at=0;(at=n.text.find('\r',at))!=std::string::npos;)n.text.erase(at,1);
         }else if(k==L"ComboBox"){
             n.is=face::Is::Combo;n.selected=int(SendMessageW(c,CB_GETCURSEL,0,0));const int count=int(SendMessageW(c,CB_GETCOUNT,0,0));

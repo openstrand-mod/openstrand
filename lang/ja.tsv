@@ -1699,21 +1699,64 @@ Counted: place {#1} on {2}.	カウントされました：{2}で{#1}位。
 Run sent	記録を送信しました
 
 # ==== Launcher: jobs page
-No job queued.	キューにジョブはありません。
-Queued for next group launch ({1}). Clear it to choose another server.	次のグループ起動用にキューに入れました（{1}）。別のサーバーを選ぶには、キューを解除してください。
+Jobs on your server	あなたのサーバーのジョブ
+Players made these. F11 in the game finds and starts them; here you can choose one your next game begins with.	プレイヤーが作ったジョブです。ゲーム内のF11で探して始められます。ここでは次のゲームで始めるジョブを選べます。
+Ideas for your own	自作のヒント
+Look at it	見てみる
+Begin my next game with it	次のゲームをこれで始める
+Begin without it	これなしで始める
+A job somebody sent you: paste its link or its text	誰かから届いたジョブ：リンクか文章を貼り付け
+Choose a job to see what it is about.	ジョブを選ぶと内容が表示されます。
+Refresh first: the server says how a job may be played there.	先に更新してください：そのサーバーでの遊び方はサーバーが決めます。
+Hostile mode on this server: {1} With the hostile mode you agree to exactly that, and to nothing more: a server that changes it asks you again.	このサーバーの敵対モード：{1} 敵対モードを選ぶと、ちょうどその内容にだけ同意したことになります。サーバーが変更した場合は、もう一度確認されます。
+This server does not show results.	このサーバーは結果を表示しません。
+No server yet. Play online, or host or join a group: its jobs are listed here from then on.	まだサーバーがありません。オンラインで遊ぶか、グループをホストまたは参加すると、そのジョブがここに並びます。
+No jobs of this kind here yet.	この種類のジョブはまだありません。
+Choose a job first.	先にジョブを選んでください。
+Copied. Paste it to whoever should have the job.	コピーしました。ジョブを渡したい相手に貼り付けてください。
+Choose how to play it first.	先に遊び方を選んでください。
+Your next game on this server begins with it, once. Close the game if it runs, and start it again from here.	このサーバーでの次のゲームは、一度だけこのジョブで始まります。ゲームが起動中なら閉じて、ここからもう一度起動してください。
+Your next game on this server begins with a job ({1}).	このサーバーでの次のゲームはジョブで始まります（{1}）。
+This server does not allow what this job brings.	このサーバーでは、このジョブの内容が許可されていません。
+This job changes saves, and this server does not allow that.	このジョブはセーブを変更しますが、このサーバーでは許可されていません。
+This job needs a boss battle from the private room, and this server does not allow that.	このジョブにはプライベート・ルームからのボス戦が必要ですが、このサーバーでは許可されていません。
+This server has no hostile races.	このサーバーに敵対レースはありません。
+This server has a rule for hostile races that this launcher does not know.	このサーバーには、このランチャーが知らない敵対レースのルールがあります。
+Made by {1}	作者：{1}
+race	レース
+hostile	敵対レース
+an unknown player	不明なプレイヤー
+Nobody in the way	邪魔する者なし
+A boss	ボスあり
+changes your save	セーブを変更する
+{1} to {2} players	{1}～{2}人
+1 player	1人
+No rules of its own	独自のルールなし
+within {1} m of the line	線から{1} m以内
+along the line	線に沿って
+on foot only	徒歩のみ
+{1} min at most	最大{1}分
+{1} s at most	最大{1}秒
+carry {1} cases or more	荷物を{1}個以上持つ
+nobody may die	誰も死んではいけない
+nobody may go down	誰も倒れてはいけない
+nobody may be caught by BTs	誰もBTに捕まってはいけない
+no fast travel	ファストトラベルなし
+{1} (only a warning)	{1}（警告のみ）
+{1} (costs time)	{1}（時間が加算）
+{#1} stages	{#1}ステージ
+Opens a page with jobs to build in the game, step by step.	ゲーム内で一歩ずつ作れるジョブのページを開きます。
+Asks your server for its jobs again.	サーバーにジョブをもう一度問い合わせます。
+The jobs on your server.	あなたのサーバーのジョブです。
+Choose one to see what it is about.	選ぶと内容が表示されます。
+Where you paste a job's link or its text.	ジョブのリンクか文章を貼り付ける場所です。
+A link opens the job on the main server.	リンクはメインサーバーでジョブを開きます。
+A text shows what the job is about; the server's rules still decide whether it may run.	文章からはジョブの内容が見られます。遊べるかどうかはサーバーのルールが決めます。
+Your next game on this server begins with this job, if its rules allow it.	ルールが許せば、このサーバーでの次のゲームはこのジョブで始まります。
+Takes the chosen job away.	選んだジョブを取り消します。
 convoy	コンボイ
 hostile, full damage	妨害あり、フルダメージ
 hostile, stamina only	妨害あり、スタミナのみ
-Choose a job to see its details, or import a DSJ1- string.	ジョブを選ぶと詳細が表示されます。DSJ1-の文字列も取り込めます。
-Read the group server's rules before queuing a job.	ジョブをキューに入れる前に、グループサーバーのルールを読んでください。
-Hostile mode on this server: {1} Queuing the hostile mode opts you in to exactly that, and to nothing more: a server that changes it asks you again.	このサーバーの妨害モード：{1} 妨害モードをキューに入れると、まさにその内容にだけ同意したことになります。サーバーが変更した場合は、あらためて確認されます。
-Results and ranks are hidden by job_board.	結果と順位は job_board で非表示になっています。
-Host or join a group server first. Jobs uses that server for browsing and the next launch.	先にグループサーバーをホストするか、参加してください。ジョブは、そのサーバーを閲覧と次回起動に使います。
-No jobs match this filter.	この条件に合うジョブはありません。
-Choose or import a job first.	先にジョブを選ぶか取り込んでください。
-DSJ1- string copied.	DSJ1-の文字列をコピーしました。
-Choose an allowed mode first.	先に許可されたモードを選んでください。
-Queued. Close the game, then join or host this group again. The job loads once; it does not start a run.	キューに入れました。ゲームを閉じて、このグループをもう一度ホストまたは参加してください。ジョブは一度だけ読み込まれ、実行は始まりません。
 Saved: {#1} likes.	保存しました：{#1}いいね。
 Host a game	ゲームをホスト
 Join a friend	友だちに参加
@@ -1871,18 +1914,10 @@ Run a challenge	チャレンジを実行
 Your runs	あなたの記録
 
 # ==== Launcher: Jobs page (controls)
-Community jobs on your group server. Newest or most liked; choose a job for rules and traps.	グループサーバーのコミュニティジョブ。新着順またはいいね順。ジョブを選ぶとルールと罠がわかります。
 Most liked	いいね順
 All modes	すべてのモード
 Hostile	妨害あり
-Refresh jobs	ジョブを更新
-Import DSJ1-	DSJ1-を取り込む
-Copy DSJ1-	DSJ1-をコピー
 Unlike	いいねを外す
-Queue for next launch	次の起動用にキューに入れる
-Clear queue	キューを解除
-Community jobs	コミュニティジョブ
-Import and queue	取り込んでキューに入れる
 
 # ==== Launcher: Settings page (controls)
 Game folder: your Steam, Epic Games or Xbox app copy. It is used from the next start.	ゲームフォルダ：Steam、Epic Games、またはXboxアプリのコピー。次の起動から使われます。

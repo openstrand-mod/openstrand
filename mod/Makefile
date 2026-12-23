@@ -2531,7 +2531,7 @@ build/arrivals-test: arrivals_test.cpp arrivals.h ../common/test_support.h | bui
 	$(CXX) $(FLAGS) arrivals_test.cpp -o $@
 arrivals-test: build/arrivals-test
 	./build/arrivals-test
-	python3 -B mutants.py --sources "arrivals_test.cpp" --prefix build/mutant-arrivals- ARRIVALS_SILENCED && echo KILLED 1 arrivals mutant
+	python3 -B mutants.py --sources "arrivals_test.cpp" --prefix build/mutant-arrivals- ARRIVALS_SILENCED ARRIVALS_CROWD && echo KILLED 2 arrivals mutants
 .PHONY: arrivals-test
 test: arrivals-test
 # The first visits to a server (welcome.h).

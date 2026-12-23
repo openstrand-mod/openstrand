@@ -1696,21 +1696,64 @@ Counted: place {#1} on {2}.	Contou: posição {#1} em {2}.
 Run sent	Corrida enviada
 
 # ==== Launcher: jobs page
-No job queued.	Nenhum trabalho na fila.
-Queued for next group launch ({1}). Clear it to choose another server.	Na fila para o próximo início em grupo ({1}). Limpe para escolher outro servidor.
+Jobs on your server	Trabalhos do seu servidor
+Players made these. F11 in the game finds and starts them; here you can choose one your next game begins with.	Jogadores fizeram estes. F11 no jogo os encontra e começa; aqui você escolhe um para abrir seu próximo jogo.
+Ideas for your own	Ideias para os seus
+Look at it	Ver
+Begin my next game with it	Começar meu próximo jogo com ele
+Begin without it	Começar sem ele
+A job somebody sent you: paste its link or its text	Um trabalho que alguém enviou: cole o link ou o texto
+Choose a job to see what it is about.	Escolha um trabalho para ver do que se trata.
+Refresh first: the server says how a job may be played there.	Atualize primeiro: o servidor diz como um trabalho pode ser jogado lá.
+Hostile mode on this server: {1} With the hostile mode you agree to exactly that, and to nothing more: a server that changes it asks you again.	Modo hostil neste servidor: {1} Com o modo hostil você concorda exatamente com isso, e nada mais: um servidor que mudar isso pergunta de novo.
+This server does not show results.	Este servidor não mostra resultados.
+No server yet. Play online, or host or join a group: its jobs are listed here from then on.	Ainda não há servidor. Jogue online, ou crie um grupo ou entre em um: a partir daí os trabalhos dele aparecem aqui.
+No jobs of this kind here yet.	Ainda não há trabalhos deste tipo aqui.
+Choose a job first.	Escolha um trabalho primeiro.
+Copied. Paste it to whoever should have the job.	Copiado. Cole para quem deve ter o trabalho.
+Choose how to play it first.	Escolha primeiro como jogar.
+Your next game on this server begins with it, once. Close the game if it runs, and start it again from here.	Seu próximo jogo neste servidor começa com ele, uma vez. Feche o jogo se estiver aberto e inicie de novo por aqui.
+Your next game on this server begins with a job ({1}).	Seu próximo jogo neste servidor começa com um trabalho ({1}).
+This server does not allow what this job brings.	Este servidor não permite o que este trabalho traz.
+This job changes saves, and this server does not allow that.	Este trabalho altera saves, e este servidor não permite isso.
+This job needs a boss battle from the private room, and this server does not allow that.	Este trabalho precisa de uma batalha de chefe do quarto privado, e este servidor não permite isso.
+This server has no hostile races.	Este servidor não tem corridas hostis.
+This server has a rule for hostile races that this launcher does not know.	Este servidor tem uma regra para corridas hostis que este launcher não conhece.
+Made by {1}	Feito por {1}
+race	corrida
+hostile	hostil
+an unknown player	alguém desconhecido
+Nobody in the way	Ninguém no caminho
+A boss	Um chefe
+changes your save	altera seu save
+{1} to {2} players	{1} a {2} jogadores
+1 player	1 jogador
+No rules of its own	Sem regras próprias
+within {1} m of the line	a até {1} m da linha
+along the line	ao longo da linha
+on foot only	só a pé
+{1} min at most	{1} min no máximo
+{1} s at most	{1} s no máximo
+carry {1} cases or more	carregar {1} cargas ou mais
+nobody may die	ninguém pode morrer
+nobody may go down	ninguém pode cair
+nobody may be caught by BTs	ninguém pode ser pego por EPs
+no fast travel	sem viagem rápida
+{1} (only a warning)	{1} (só um aviso)
+{1} (costs time)	{1} (custa tempo)
+{#1} stages	{#1} etapas
+Opens a page with jobs to build in the game, step by step.	Abre uma página com trabalhos para montar no jogo, passo a passo.
+Asks your server for its jobs again.	Pede de novo os trabalhos ao seu servidor.
+The jobs on your server.	Os trabalhos do seu servidor.
+Choose one to see what it is about.	Escolha um para ver do que se trata.
+Where you paste a job's link or its text.	Onde você cola o link ou o texto de um trabalho.
+A link opens the job on the main server.	Um link abre o trabalho no servidor principal.
+A text shows what the job is about; the server's rules still decide whether it may run.	Um texto mostra do que o trabalho trata; as regras do servidor ainda decidem se ele pode ser jogado.
+Your next game on this server begins with this job, if its rules allow it.	Seu próximo jogo neste servidor começa com este trabalho, se as regras permitirem.
+Takes the chosen job away.	Retira o trabalho escolhido.
 convoy	comboio
 hostile, full damage	hostil, dano total
 hostile, stamina only	hostil, só estamina
-Choose a job to see its details, or import a DSJ1- string.	Escolha um trabalho para ver os detalhes, ou importe um texto DSJ1-.
-Read the group server's rules before queuing a job.	Leia as regras do servidor de grupo antes de pôr um trabalho na fila.
-Hostile mode on this server: {1} Queuing the hostile mode opts you in to exactly that, and to nothing more: a server that changes it asks you again.	Modo hostil neste servidor: {1} Pôr o modo hostil na fila aceita exatamente isso, e nada além: um servidor que o mude pergunta de novo.
-Results and ranks are hidden by job_board.	Resultados e classificações ficam ocultos por job_board.
-Host or join a group server first. Jobs uses that server for browsing and the next launch.	Hospede ou entre num servidor de grupo primeiro. Trabalhos usa esse servidor para navegar e para o próximo início.
-No jobs match this filter.	Nenhum trabalho combina com este filtro.
-Choose or import a job first.	Escolha ou importe um trabalho primeiro.
-DSJ1- string copied.	Texto DSJ1- copiado.
-Choose an allowed mode first.	Escolha primeiro um modo permitido.
-Queued. Close the game, then join or host this group again. The job loads once; it does not start a run.	Na fila. Feche o jogo e depois entre de novo ou hospede este grupo de novo. O trabalho carrega uma vez; ele não inicia uma corrida.
 Saved: {#1} likes.	Salvo: {#1} curtidas.
 Host a game	Criar uma partida
 Join a friend	Entrar com um amigo
@@ -1868,18 +1911,10 @@ Run a challenge	Rodar um desafio
 Your runs	Suas corridas
 
 # ==== Launcher: Jobs page (controls)
-Community jobs on your group server. Newest or most liked; choose a job for rules and traps.	Trabalhos da comunidade no seu servidor de grupo. Mais novos ou mais curtidos; escolha um trabalho para ver regras e armadilhas.
 Most liked	Mais curtidos
 All modes	Todos os modos
 Hostile	Hostil
-Refresh jobs	Atualizar trabalhos
-Import DSJ1-	Importar DSJ1-
-Copy DSJ1-	Copiar DSJ1-
 Unlike	Descurtir
-Queue for next launch	Pôr na fila para o próximo início
-Clear queue	Limpar fila
-Community jobs	Trabalhos da comunidade
-Import and queue	Importar e pôr na fila
 
 # ==== Launcher: Settings page (controls)
 Game folder: your Steam, Epic Games or Xbox app copy. It is used from the next start.	Pasta do jogo: sua cópia da Steam, Epic Games ou app Xbox. Vale a partir do próximo início.

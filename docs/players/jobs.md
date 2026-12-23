@@ -48,38 +48,41 @@ What you see on the way:
 
 ## Turning jobs on
 
-The job runner is off by default. It is on when one of these applies:
+On the main server (**Play online**) and in **Play solo** jobs are on, and so is building them. Nothing has to be set.
 
-- **Queue for next launch:** the Jobs tab loads the selected job on the next group launch, with a run-only job token.
-- **Test mode:** the server's rules turn test mode on (group play). Test mode also turns on the debug menu (**F7**) and
-  Strandbox.
-- **Publish jobs from Strandbox on group servers (opt-in):** a launcher setting, off by default. When it is on, the
-  launcher asks the group server for a **job token** before the game starts and turns on jobs and Strandbox, with
-  Strandbox's own key (**F6**). If the server refuses or does not support jobs, the launcher stops the start with a
-  message. Turn the setting off to join such a server.
+On a group server they are off until one of these applies:
+
+- **A job chosen in the launcher:** **More**, **Jobs**, **Begin my next game with it**. Your next game on that server begins with it.
+- **Publish jobs from Strandbox on group servers (opt-in):** a launcher setting, off by default. It turns jobs and Strandbox on in
+  every group game and lets you publish there (**F6**). A server that does not take jobs stops the start with a message; turn the
+  setting off to join it.
+- **Test mode:** the server's rules turn it on for everyone. It also turns on the debug menu (**F7**).
 
 | To | You need |
 |---|---|
 | Run a job from a `DSJ1-` string or a file, alone, as a convoy or as a race | Any of the above |
 | Open Strandbox | **F6**, with publishing enabled; also **F7** in test mode |
-| Report a queued job's run to the server | The queue's run-only token |
+| Have your result counted on the server | A job chosen in the launcher or found with **F11**, or the publishing setting |
 | Publish from Strandbox | The publishing setting |
 
 ## Launcher Jobs tab
 
-1. Host or join a group server from this launcher, then open **Jobs**. The launcher uses that server for browsing.
-2. Choose **New** or **Most liked** and a mode filter: **All modes**, **Convoy**, **Race** or **Hostile**.
-3. Select a job for its description, team size, rules and traps. **Copy DSJ1-** copies its paste string.
-4. To load a shared paste string, paste it in the text box and choose **Import DSJ1-**. Import checks the whole job;
-   it does not publish it. Use **Like** or **Unlike** on a server job to change your like there.
-5. Choose an allowed mode and **Queue for next launch**. Close the game, then host or join the same server again.
-   The job loads at startup; go to its start to begin the countdown. **Clear queue** cancels the choice.
+In the game **F11** finds and starts jobs. The launcher's page is for looking at them before, and for a job that should be there as the
+game starts.
 
-The queue survives closing the launcher and clears after a successful group launch. A failed launch keeps it; solo
-and solo launches leave it queued. The launcher checks the server's current rules again before loading it.
-Forbidden modes and queue controls are hidden with a reason. A server with `job_board=off` hides results and ranks;
-its job list stays available. The `jobs` rule restricts publishing, so it does not prevent browsing or playing.
-Browsing and queuing do not turn on **Publish jobs from Strandbox on group servers (opt-in)**.
+1. Open **More**, then **Jobs**. The list is that of the server you joined or hosted last; **Refresh** asks for it again.
+2. Choose **New** or **Most liked**, and **Convoy**, **Race** or **Hostile** if you want only those.
+3. Select a job to see what it is about, how many can play it, who is in the way and its rules. **Like** it, or take the like back.
+4. Choose how to play it, then **Begin my next game with it**. Close the game if it runs, and start it again from the launcher. Go to
+   the job's start to begin. **Begin without it** takes the choice back.
+5. **A job somebody sent you:** paste its link or its text and choose **Look at it**. A link opens the job on the main server. A text
+   shows the job here; it is checked and not published.
+6. **Copy as text** gives you the job as one line of text to send to anyone. **Ideas for your own** opens [Job recipes](job-recipes.md).
+
+The choice is kept when the launcher closes, and is used up by one start on that server; a failed start and a game alone keep it. The
+launcher checks the server's rules again before it loads the job, and hides the ways of playing the server does not allow, with the
+reason. A server may keep results to itself (`job_board=off`); its list stays. The rule `jobs` is about publishing only.
+Looking at jobs and choosing one do not turn on **Publish jobs from Strandbox on group servers (opt-in)**.
 
 ## Loading a job
 

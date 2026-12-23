@@ -427,7 +427,7 @@ verified = "2026-11-23"
 record = "docs/VERIFICATION.md#jobs"
 next = "live-test"
 task = "Run a community job as a convoy of two players to its finish and check both get the team's time on the job board (the live records cover a race, traps and convoy traps; a convoy finish is not recorded)."
-test = "Setup: two players on one group server that allows jobs; queue the same job in convoy mode in the launcher's **Jobs** tab (**Queue for next launch**). Do: both go to its start, start it, reach every checkpoint. Expect: both finish with the team's time, and the run appears once on the job's board."
+test = "Setup: two players on one group server that allows jobs; queue the same job in convoy mode in the launcher's **Jobs** tab (**Begin my next game with it**). Do: both go to its start, start it, reach every checkpoint. Expect: both finish with the team's time, and the run appears once on the job's board."
 needs = "two-pcs"
 
 [[feature]]
@@ -520,7 +520,7 @@ next = "none"
 
 [[feature]]
 id = "launcher-jobs-tab"
-name = "Launcher Jobs tab: browse, copy/import, like/unlike and queue for next launch"
+name = "Launcher Jobs tab: browse, copy and paste, like, and begin the next game with one"
 pillar = "post-story"
 area = "jobs"
 focus = false
@@ -529,7 +529,7 @@ verified = "2026-11-23"
 record = "docs/VERIFICATION.md#launcher-jobs-tab"
 next = "live-test"
 task = "Check the Jobs tab's sorting and mode filter, Unlike after a refresh, and that a queued job survives closing and reopening the launcher (not established by the live record)."
-test = "Setup: host or join a group server, open **Jobs**. Do: switch **New** and **Most liked** and each mode filter; **Like** a job, refresh, **Unlike** it; **Queue for next launch**, close the launcher and open it again. Expect: the lists sort and filter, the like count goes back, the queue is still there."
+test = "Setup: host or join a group server, open **Jobs**. Do: switch **New** and **Most liked** and each mode filter; **Like** a job, refresh, **Unlike** it; **Begin my next game with it**, close the launcher and open it again. Expect: the lists sort and filter, the like count goes back, the queue is still there."
 needs = "game"
 
 [[feature]]

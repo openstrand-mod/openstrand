@@ -15,7 +15,7 @@ enum class Is : uint8_t { Label,Heading,Title,Caption,Button,Primary,Danger,Back
 enum class Tone : uint8_t { Plain,Good,Warn,Bad,Dim };
 struct Node {
     int id=0;Is is=Is::Label;Rect at;std::string text,sub,tag,hint,help;uint16_t icon=0;Tone tone=Tone::Plain;
-    bool enabled=true,checked=false,number=false,lines=false,many=false,bytes=false;size_t most=0;   // number: digits only; most: characters, or bytes of UTF-8; many: a list of which several rows can be chosen
+    bool enabled=true,checked=false,number=false,lines=false,many=false,bytes=false,theirs=false;size_t most=0;   // theirs: a player may have written part of it; number: digits only; most: characters, or bytes of UTF-8; many: a list of which several rows can be chosen
     std::vector<std::string> items;int selected=-1;std::vector<int> chosen;
 };
 // A page, or a window over it.

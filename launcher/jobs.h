@@ -19,7 +19,7 @@ Rules rules(const strand::Policy&);
 std::string refused(const format::Job&,const Rules&,format::Mode);
 struct Listed {
     std::string id,title,author,modes,summary;
-    unsigned version=0;int64_t likes=0;bool traps=false;
+    unsigned version=0;int64_t likes=0;
     std::string text() const;
 };
 struct Detail {format::Job job;std::string paste;bool liked=false;int64_t likes=0;std::string text() const;};

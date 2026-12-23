@@ -1696,21 +1696,64 @@ Counted: place {#1} on {2}.	Comptabilisé : place {#1} sur {2}.
 Run sent	Tentative envoyée
 
 # ==== Launcher: jobs page
-No job queued.	Aucune mission en file.
-Queued for next group launch ({1}). Clear it to choose another server.	En file pour le prochain lancement de groupe ({1}). Videz-la pour choisir un autre serveur.
+Jobs on your server	Missions de votre serveur
+Players made these. F11 in the game finds and starts them; here you can choose one your next game begins with.	Des joueurs les ont faites. F11 en jeu les trouve et les lance ; ici, choisissez celle par laquelle commencera votre prochaine partie.
+Ideas for your own	Des idées pour les vôtres
+Look at it	Voir
+Begin my next game with it	Commencer ma prochaine partie avec elle
+Begin without it	Commencer sans elle
+A job somebody sent you: paste its link or its text	Une mission qu’on vous a envoyée : collez son lien ou son texte
+Choose a job to see what it is about.	Choisissez une mission pour voir de quoi il s’agit.
+Refresh first: the server says how a job may be played there.	Actualisez d’abord : le serveur dit comment une mission peut y être jouée.
+Hostile mode on this server: {1} With the hostile mode you agree to exactly that, and to nothing more: a server that changes it asks you again.	Mode hostile sur ce serveur : {1} Avec le mode hostile, vous acceptez exactement cela, et rien de plus : un serveur qui le change vous redemande.
+This server does not show results.	Ce serveur n’affiche pas les résultats.
+No server yet. Play online, or host or join a group: its jobs are listed here from then on.	Pas encore de serveur. Jouez en ligne, ou hébergez ou rejoignez un groupe : ses missions apparaîtront ici.
+No jobs of this kind here yet.	Pas encore de mission de ce genre ici.
+Choose a job first.	Choisissez d’abord une mission.
+Copied. Paste it to whoever should have the job.	Copié. Collez-la à qui doit avoir la mission.
+Choose how to play it first.	Choisissez d’abord comment la jouer.
+Your next game on this server begins with it, once. Close the game if it runs, and start it again from here.	Votre prochaine partie sur ce serveur commence avec elle, une fois. Fermez le jeu s’il tourne, puis relancez-le d’ici.
+Your next game on this server begins with a job ({1}).	Votre prochaine partie sur ce serveur commence par une mission ({1}).
+This server does not allow what this job brings.	Ce serveur n’autorise pas ce que cette mission amène.
+This job changes saves, and this server does not allow that.	Cette mission modifie des sauvegardes, et ce serveur ne l’autorise pas.
+This job needs a boss battle from the private room, and this server does not allow that.	Cette mission a besoin d’un combat de boss depuis la chambre privée, et ce serveur ne l’autorise pas.
+This server has no hostile races.	Ce serveur n’a pas de courses hostiles.
+This server has a rule for hostile races that this launcher does not know.	Ce serveur a une règle pour les courses hostiles que ce lanceur ne connaît pas.
+Made by {1}	Créée par {1}
+race	course
+hostile	hostile
+an unknown player	un joueur inconnu
+Nobody in the way	Personne sur le chemin
+A boss	Un boss
+changes your save	modifie votre sauvegarde
+{1} to {2} players	{1} à {2} joueurs
+1 player	1 joueur
+No rules of its own	Pas de règles particulières
+within {1} m of the line	à moins de {1} m de la ligne
+along the line	le long de la ligne
+on foot only	à pied seulement
+{1} min at most	{1} min au maximum
+{1} s at most	{1} s au maximum
+carry {1} cases or more	porter {1} cargaisons ou plus
+nobody may die	personne ne doit mourir
+nobody may go down	personne ne doit tomber
+nobody may be caught by BTs	personne ne doit être capturé par des Échoués
+no fast travel	pas de voyage rapide
+{1} (only a warning)	{1} (simple avertissement)
+{1} (costs time)	{1} (coûte du temps)
+{#1} stages	{#1} étapes
+Opens a page with jobs to build in the game, step by step.	Ouvre une page de missions à construire en jeu, étape par étape.
+Asks your server for its jobs again.	Redemande ses missions à votre serveur.
+The jobs on your server.	Les missions de votre serveur.
+Choose one to see what it is about.	Choisissez-en une pour voir de quoi il s’agit.
+Where you paste a job's link or its text.	Collez ici le lien ou le texte d’une mission.
+A link opens the job on the main server.	Un lien ouvre la mission sur le serveur principal.
+A text shows what the job is about; the server's rules still decide whether it may run.	Un texte montre de quoi parle la mission ; les règles du serveur décident toujours si elle peut être jouée.
+Your next game on this server begins with this job, if its rules allow it.	Votre prochaine partie sur ce serveur commence par cette mission, si ses règles le permettent.
+Takes the chosen job away.	Retire la mission choisie.
 convoy	convoi
 hostile, full damage	hostile, dégâts complets
 hostile, stamina only	hostile, endurance seulement
-Choose a job to see its details, or import a DSJ1- string.	Choisissez une mission pour voir ses détails, ou importez une chaîne DSJ1-.
-Read the group server's rules before queuing a job.	Lisez les règles du serveur de groupe avant de mettre une mission en file.
-Hostile mode on this server: {1} Queuing the hostile mode opts you in to exactly that, and to nothing more: a server that changes it asks you again.	Mode hostile sur ce serveur : {1} Mettre le mode hostile en file vous y inscrit exactement, et rien de plus : un serveur qui le change vous redemande.
-Results and ranks are hidden by job_board.	Les résultats et classements sont masqués par job_board.
-Host or join a group server first. Jobs uses that server for browsing and the next launch.	Hébergez ou rejoignez d’abord un serveur de groupe. Missions utilise ce serveur pour parcourir et pour le prochain lancement.
-No jobs match this filter.	Aucune mission ne correspond à ce filtre.
-Choose or import a job first.	Choisissez ou importez d’abord une mission.
-DSJ1- string copied.	Chaîne DSJ1- copiée.
-Choose an allowed mode first.	Choisissez d’abord un mode autorisé.
-Queued. Close the game, then join or host this group again. The job loads once; it does not start a run.	En file. Fermez le jeu, puis rejoignez ou hébergez à nouveau ce groupe. La mission se charge une fois ; elle ne lance pas de partie.
 Saved: {#1} likes.	Sauvegardé : {#1} likes.
 Host a game	Héberger une partie
 Join a friend	Rejoindre un ami
@@ -1868,18 +1911,10 @@ Run a challenge	Lancer un défi
 Your runs	Vos tentatives
 
 # ==== Launcher: Jobs page (controls)
-Community jobs on your group server. Newest or most liked; choose a job for rules and traps.	Missions de la communauté sur votre serveur de groupe. Les plus récentes ou les plus aimées ; choisissez une mission pour ses règles et ses pièges.
 Most liked	Les plus likées
 All modes	Tous les modes
 Hostile	Hostile
-Refresh jobs	Actualiser les missions
-Import DSJ1-	Importer DSJ1-
-Copy DSJ1-	Copier DSJ1-
 Unlike	Retirer le like
-Queue for next launch	Mettre en file pour le prochain lancement
-Clear queue	Vider la file
-Community jobs	Missions de la communauté
-Import and queue	Importer et mettre en file
 
 # ==== Launcher: Settings page (controls)
 Game folder: your Steam, Epic Games or Xbox app copy. It is used from the next start.	Dossier du jeu : votre copie Steam, Epic Games ou de l’application Xbox. Il est utilisé dès le prochain lancement.

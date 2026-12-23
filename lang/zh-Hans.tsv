@@ -1699,21 +1699,64 @@ Counted: place {#1} on {2}.	已计入：{2}上第{#1}名。
 Run sent	成绩已发送
 
 # ==== Launcher: jobs page
-No job queued.	没有排队的任务。
-Queued for next group launch ({1}). Clear it to choose another server.	已排入下次组启动（{1}）。清除后可选择另一台服务器。
+Jobs on your server	你的服务器上的任务
+Players made these. F11 in the game finds and starts them; here you can choose one your next game begins with.	这些由玩家制作。在游戏里用F11查找并开始；在这里可以选一个让下次游戏以它开始。
+Ideas for your own	自制任务的点子
+Look at it	看看
+Begin my next game with it	下次游戏以它开始
+Begin without it	不带它开始
+A job somebody sent you: paste its link or its text	别人发给你的任务：粘贴链接或文字
+Choose a job to see what it is about.	选择一个任务，看看它的内容。
+Refresh first: the server says how a job may be played there.	先刷新：服务器会说明那里可以怎样玩任务。
+Hostile mode on this server: {1} With the hostile mode you agree to exactly that, and to nothing more: a server that changes it asks you again.	这个服务器上的敌对模式：{1} 选择敌对模式即表示你只同意这一点，别无其他：服务器若更改，会再次询问你。
+This server does not show results.	这个服务器不显示成绩。
+No server yet. Play online, or host or join a group: its jobs are listed here from then on.	还没有服务器。在线游玩，或者主持、加入一个小队：之后它的任务会列在这里。
+No jobs of this kind here yet.	这里还没有这类任务。
+Choose a job first.	先选择一个任务。
+Copied. Paste it to whoever should have the job.	已复制。粘贴给需要这个任务的人。
+Choose how to play it first.	先选择玩法。
+Your next game on this server begins with it, once. Close the game if it runs, and start it again from here.	你在这个服务器上的下次游戏会以它开始，仅一次。若游戏正在运行，请关闭后从这里重新启动。
+Your next game on this server begins with a job ({1}).	你在这个服务器上的下次游戏会以一个任务开始（{1}）。
+This server does not allow what this job brings.	这个服务器不允许这个任务带来的内容。
+This job changes saves, and this server does not allow that.	这个任务会更改存档，而这个服务器不允许。
+This job needs a boss battle from the private room, and this server does not allow that.	这个任务需要来自私人间的首领战，而这个服务器不允许。
+This server has no hostile races.	这个服务器没有敌对竞速。
+This server has a rule for hostile races that this launcher does not know.	这个服务器有一条敌对竞速规则，这个启动器不认识。
+Made by {1}	作者：{1}
+race	竞速
+hostile	敌对
+an unknown player	未知玩家
+Nobody in the way	路上没有敌人
+A boss	有首领
+changes your save	会更改你的存档
+{1} to {2} players	{1}到{2}名玩家
+1 player	1名玩家
+No rules of its own	没有自己的规则
+within {1} m of the line	距线路{1}米以内
+along the line	沿着线路
+on foot only	只能步行
+{1} min at most	最多{1}分钟
+{1} s at most	最多{1}秒
+carry {1} cases or more	携带{1}件或更多货物
+nobody may die	任何人都不能死亡
+nobody may go down	任何人都不能倒下
+nobody may be caught by BTs	任何人都不能被BT抓住
+no fast travel	不能快速移动
+{1} (only a warning)	{1}（仅警告）
+{1} (costs time)	{1}（加时）
+{#1} stages	{#1}个阶段
+Opens a page with jobs to build in the game, step by step.	打开一个页面，里面有可在游戏里一步步制作的任务。
+Asks your server for its jobs again.	再次向你的服务器询问任务。
+The jobs on your server.	你的服务器上的任务。
+Choose one to see what it is about.	选择一个，看看它的内容。
+Where you paste a job's link or its text.	在这里粘贴任务的链接或文字。
+A link opens the job on the main server.	链接会在主服务器上打开任务。
+A text shows what the job is about; the server's rules still decide whether it may run.	文字会显示任务的内容；能不能玩仍由服务器规则决定。
+Your next game on this server begins with this job, if its rules allow it.	如果规则允许，你在这个服务器上的下次游戏会以这个任务开始。
+Takes the chosen job away.	撤下选中的任务。
 convoy	车队
 hostile, full damage	敌对，全额伤害
 hostile, stamina only	敌对，只扣体力
-Choose a job to see its details, or import a DSJ1- string.	选一个任务查看详情，或导入DSJ1-字符串。
-Read the group server's rules before queuing a job.	排队任务之前请先阅读组服务器的规则。
-Hostile mode on this server: {1} Queuing the hostile mode opts you in to exactly that, and to nothing more: a server that changes it asks you again.	这台服务器上的敌对模式：{1}排队敌对模式就是同意这一点，且仅限于此：服务器改动它时会再次询问你。
-Results and ranks are hidden by job_board.	结果和排名被job_board隐藏。
-Host or join a group server first. Jobs uses that server for browsing and the next launch.	请先主持或加入一台组服务器。“任务”会用那台服务器来浏览和进行下次启动。
-No jobs match this filter.	没有符合此筛选的任务。
-Choose or import a job first.	请先选择或导入一个任务。
-DSJ1- string copied.	DSJ1-字符串已复制。
-Choose an allowed mode first.	请先选一个允许的模式。
-Queued. Close the game, then join or host this group again. The job loads once; it does not start a run.	已排队。请关闭游戏，然后再次加入或主持这个组。任务只会载入一次；它不会开始一局。
 Saved: {#1} likes.	已保存：{#1}个赞。
 Host a game	主持游戏
 Join a friend	加入好友的游戏
@@ -1871,18 +1914,10 @@ Run a challenge	运行挑战
 Your runs	你的成绩
 
 # ==== Launcher: Jobs page (controls)
-Community jobs on your group server. Newest or most liked; choose a job for rules and traps.	组服务器上的社区任务。最新或最多赞；选一个任务查看规则和陷阱。
 Most liked	最多赞
 All modes	所有模式
 Hostile	敌对
-Refresh jobs	刷新任务
-Import DSJ1-	导入DSJ1-
-Copy DSJ1-	复制DSJ1-
 Unlike	取消赞
-Queue for next launch	排入下次启动
-Clear queue	清除队列
-Community jobs	社区任务
-Import and queue	导入并排队
 
 # ==== Launcher: Settings page (controls)
 Game folder: your Steam, Epic Games or Xbox app copy. It is used from the next start.	游戏文件夹：你的Steam、Epic Games或Xbox应用中的副本。下次启动时使用。

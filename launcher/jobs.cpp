@@ -14,14 +14,18 @@ std::string modes(const format::Job& j){std::string s;for(auto m:j.modes)s+=(s.e
 std::string rulesSummary(const format::Job& j){
     std::string s;
     auto add=[&](const std::string& x){s+=(s.empty()?"":", ")+x;};
-    if(j.line)add("corridor "+std::to_string(j.line->width)+" m");
-    for(auto& r:j.restrictions){std::string n=format::ruleName(r.rule);std::replace(n.begin(),n.end(),'_',' ');
-        if(r.seconds)n+=" "+std::to_string(r.seconds)+" s";
-        if(r.cases)n+=" "+std::to_string(r.cases)+" cases";
-        add(n+(r.on==format::On::Warn?" (warning)":r.on==format::On::Penalty?" (penalty)":" (fail)"));}
-    return s.empty()?"No extra restrictions":s;
+    if(j.line)add("within "+std::to_string(j.line->width)+" m of the line");
+    for(auto& r:j.restrictions){std::string n;using R=format::Rule;
+        switch(r.rule){case R::Corridor:if(j.line)continue;n="along the line";break;case R::NoVehicles:n="on foot only";break;case R::TimeLimit:n=r.seconds%60?std::to_string(r.seconds)+" s at most":std::to_string(r.seconds/60)+" min at most";break;
+            case R::MinCases:n="carry "+std::to_string(r.cases)+" cases or more";break;case R::NoDeath:n="nobody may die";break;case R::NoDown:n="nobody may go down";break;case R::NoCaught:n="nobody may be caught by BTs";break;case R::NoFastTravel:n="no fast travel";break;}
+        add(n+(r.on==format::On::Warn?" (only a warning)":r.on==format::On::Penalty?" (costs time)":""));}
+    return s.empty()?"No rules of its own":s;
 }
-bool traps(const format::Job& j){for(auto& t:j.triggers)for(auto& a:t.actions)if(a.kind==format::ActionKind::BossTrap||a.kind==format::ActionKind::MuleTrap||a.kind==format::ActionKind::Alarm||a.kind==format::ActionKind::MulesTo||a.kind==format::ActionKind::Arena||a.kind==format::ActionKind::Catcher)return true;return false;}
+// What is in the way, by the strongest thing the job does.
+std::string holds(format::Tier t,bool saves){
+    const std::string s=t==format::Tier::Message?"Nobody in the way":t==format::Tier::Weather?"Timefall":t==format::Tier::Enemies?"Enemies":"A boss";
+    return s+(saves?", changes your save":"");}
+std::string players(unsigned from,unsigned to){return from==to?std::to_string(to)+(to==1?" player":" players"):std::to_string(from)+" to "+std::to_string(to)+" players";}
 bool answer(const strand::Target& t,const strand::Transport& io,const std::string& method,const std::string& path,const std::string& body,V& v,std::string& why){
     strand::Http h;if(!strand::call(t,io,method,strand::base(t)+path,body,h)){why="The server did not answer.";return false;}
     if(h.status!=200){why="The server refused the job request (HTTP "+std::to_string(h.status)+").";return false;}
@@ -46,27 +50,28 @@ std::string modeLabel(format::Mode m,const Rules& r){
     return r.damage=="full"?"Hostile: full damage (gunfire and hits cost blood)":"Hostile: stamina only";}
 std::string refused(const format::Job& j,const Rules& r,format::Mode m){
 #ifndef MUTANT_JOBS_POLICY_TIER
-    if(!r.actions||format::tier(j)>*r.actions)return "This server's job_actions rule forbids this job's actions.";
+    if(!r.actions||format::tier(j)>*r.actions)return "This server does not allow what this job brings.";
 #endif
 #ifndef MUTANT_JOBS_POLICY_SAVES
-    if(format::writesSave(j)&&!r.saves)return "This server's job_saves rule forbids save-writing actions.";
+    if(format::writesSave(j)&&!r.saves)return "This job changes saves, and this server does not allow that.";
 #endif
 #ifndef MUTANT_JOBS_POLICY_FALLBACK
-    if(format::usesFallback(j)&&!r.fallback)return "This server's job_fallback rule forbids the private-room fallback.";
+    if(format::usesFallback(j)&&!r.fallback)return "This job needs a boss battle from the private room, and this server does not allow that.";
 #endif
 #ifndef MUTANT_JOBS_POLICY_HOSTILE
-    if(m==format::Mode::Hostile&&!r.hostile)return "This server's hostile rule forbids hostile mode.";
+    if(m==format::Mode::Hostile&&!r.hostile)return "This server has no hostile races.";
 #endif
-    if(m==format::Mode::Hostile&&r.damage!="stamina"&&r.damage!="full")return "This server's hostile_damage rule is not one this launcher knows.";
+    if(m==format::Mode::Hostile&&r.damage!="stamina"&&r.damage!="full")return "This server has a rule for hostile races that this launcher does not know.";
 #ifndef MUTANT_JOBS_MODE
     if(!j.has(m))return "This job does not offer that mode.";
 #endif
     return {};
 }
-std::string Listed::text() const{return title+" by "+author+" | "+modes+" | "+std::to_string(likes)+" likes | "+summary+" | "+(traps?"Traps":"No traps");}
+std::string Listed::text() const{return title+" | "+author+" | "+modes+" | "+std::to_string(likes)+(likes==1?" like":" likes")+" | "+summary;}
 std::string Detail::text() const {
-    std::string s=job.name+" by "+(job.author?job.author->name:"Unknown author")+"\r\n"+job.text+"\r\nModes: "+modes(job)+"; team "+std::to_string(job.teamMin)+".."+std::to_string(job.teamMax)+"\r\n"+rulesSummary(job)+"\r\nActions: "+format::tierName(format::tier(job))+"; "+(traps(job)?"has traps":"no traps")+"; "+(format::writesSave(job)?"writes saves":"no save-writing actions")+"\r\n";
-    for(auto& stage:job.stages)s+="Stage: "+stage.id+" ("+std::to_string(stage.objectives.size())+" objectives)\r\n";
+    std::string s=job.name+"\r\n"+(job.text.empty()?"":job.text+"\r\n")+"Made by "+(job.author?job.author->name:"an unknown player")+"\r\n"+modes(job)+". "+players(job.teamMin,job.teamMax)+"\r\n"+
+        holds(format::tier(job),format::writesSave(job))+"\r\n"+rulesSummary(job)+"\r\n";
+    if(job.stages.size()>1)s+=std::to_string(job.stages.size())+" stages\r\n";
     return s;
 }
 Detail imported(const std::string& text){
@@ -94,11 +99,9 @@ bool list(const strand::Target& t,const strand::Transport& io,const std::string&
             if(!id(r.id)||!plain(r.title,format::NameMax)||!plain(r.author,128)||!r.version||r.version>format::VersionMax||!x.get("likes").isInt()||r.likes<0||!x.get("modes").isArray()||x.get("modes").items().empty()||!x.get("traps").isArray())bad("damaged job list");
 #endif
             for(auto& m:x.get("modes").items())r.modes+=(r.modes.empty()?"":", ")+modeText(readMode(m.string()));
-            r.traps=!x.get("traps").items().empty();
             if(!format::tierOf(x.get("tier").string()))bad("unknown action tier");
-            r.summary="Actions: "+x.get("tier").string();
-            if(x.get("rules_text").isString()&&plain(x.get("rules_text").string(),2048))r.summary=x.get("rules_text").string()+"; "+r.summary;
-            if(x.get("saves").boolean())r.summary+="; writes saves";
+            r.summary=holds(*format::tierOf(x.get("tier").string()),x.get("saves").boolean());
+            if(x.get("rules_text").isString()&&plain(x.get("rules_text").string(),2048)&&!x.get("rules_text").string().empty())r.summary+=" | "+x.get("rules_text").string();
             next.push_back(r);
         }
         out=std::move(next);

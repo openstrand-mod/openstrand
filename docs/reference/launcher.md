@@ -251,7 +251,7 @@ them to the **Jobs** tab. The launcher uses the shared `mod/jobs.*` reader to va
 server documents. Import does not publish. Player instructions: [Jobs](../players/jobs.md#launcher-jobs-tab).
 
 The tab lists community jobs from the current group server, fetches a selected version and checks its id, version
-and digest. It copies paste strings and sends like/unlike requests. Queuing checks the job's modes and the server's
+and digest. It copies paste strings and sends like/unlike requests. The paste field also takes a [job link](formats.md#a-link-to-a-job), which opens **Play online** with that job. Queuing checks the job's modes and the server's
 `job_actions`, `job_saves`, `job_fallback` and `hostile` rules. `job_board=off` hides results and ranks; the list
 remains available.
 

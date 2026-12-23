@@ -149,7 +149,11 @@ void list(const Pen& p,const Node& n,float x,float y,float w,float h){
             if(!ImGui::IsRectVisible({at.x,at.y},{at.x+rw,at.y+row})&&int(r)!=n.selected){ImGui::Dummy({rw,row});ImGui::SetCursorScreenPos({at.x,at.y+row});continue;}
             const auto k=hit(q,"r",int(r),at.x,at.y,rw,row-2*p.k,n.enabled);const bool on=n.many?std::find(n.chosen.begin(),n.chosen.end(),int(r))!=n.chosen.end():int(r)==n.selected;
             if(on||k.glow>.01f)q.box(at.x,at.y,rw,row-2*p.k,on?rgb(0x8BE0FF,.17f):rgb(0xFFFFFF,.045f*k.glow),8);if(on)q.box(at.x+3*p.k,at.y+8*p.k,3*p.k,row-18*p.k,Ice,2);
-            q.text(q.f.text,Body,at.x+13*p.k,at.y+(row-2*p.k-m.y)/2,on?Text:rgb(0xCBD8E0),q.fit(q.f.text,Body,n.items[r],rw-20*p.k));help(k,n.help);
+            {const auto& s=n.items[r];float left=at.x+13*p.k;const float end=at.x+rw-7*p.k,ty=at.y+(row-2*p.k-m.y)/2;   // its first cell, then the others behind it
+             for(size_t from=0;from<=s.size()&&left<end;){const size_t e=std::min(s.find(" | ",from),s.size());const auto t=q.fit(q.f.text,Body,s.substr(from,e-from),end-left);
+                if(from){q.d->AddCircleFilled({left+8*p.k,at.y+(row-2*p.k)/2},1.6f*p.k,Faint);left+=16*p.k;}
+                q.text(q.f.text,Body,left,ty,from?rgb(0x9FB0BB):on?Text:rgb(0xCBD8E0),q.fit(q.f.text,Body,t,end-left));left+=q.measure(q.f.text,Body,t).x+8*p.k;from=e+3;}}
+            help(k,n.help);
             if(k.clicked){Act a;a.what=Act::Choose;a.id=n.id;a.index=int(r);if(n.many){a.rows=n.chosen;auto it=std::find(a.rows.begin(),a.rows.end(),int(r));if(it==a.rows.end())a.rows.push_back(int(r));else a.rows.erase(it);}act(a);}
             ImGui::SetCursorScreenPos({at.x,at.y+row});}
         ImGui::Dummy({1,1});}

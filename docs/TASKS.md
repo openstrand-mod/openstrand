@@ -394,7 +394,7 @@ Not ready for testing: contributors only. The tests are listed in features.toml,
   - Task: Run a community job as a convoy of two players to its finish and check both get the team's time on the job board (the live records cover a race, traps and convoy traps; a convoy finish is not recorded).
 - **Story jobs: six Boss Battle replays and standard orders from the built-in catalogue (`jobs`)** (id `story-jobs`): Experimental; needs the game. [status](../STATUS.md#story-jobs) · [record](VERIFICATION.md#jobs)
   - Task: Run a Boss Battle story job to its end, and check whether starting it from the open world puts the porter where the replay's code is taken (both unknown).
-- **Launcher Jobs tab: browse, copy/import, like/unlike and queue for next launch** (id `launcher-jobs-tab`): Experimental; needs the game. [status](../STATUS.md#launcher-jobs-tab) · [record](VERIFICATION.md#launcher-jobs-tab)
+- **Launcher Jobs tab: browse, copy and paste, like, and begin the next game with one** (id `launcher-jobs-tab`): Experimental; needs the game. [status](../STATUS.md#launcher-jobs-tab) · [record](VERIFICATION.md#launcher-jobs-tab)
   - Task: Check the Jobs tab's sorting and mode filter, Unlike after a refresh, and that a queued job survives closing and reopening the launcher (not established by the live record).
 - **Traps in a convoy: MULEs made in each member's game, the catcher fight shared through fights with visitors; co-op traps (`games`, shared life, cleared, position sync)** (id `convoy-traps`): Experimental; needs two PCs. [status](../STATUS.md#convoy-traps) · [record](VERIFICATION.md#jobs)
   - Task: Beat a convoy's MULE trap in a real fight and check every member's game counts it beaten (the registry counted owned members, not their life; unknown).

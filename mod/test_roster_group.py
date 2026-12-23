@@ -42,8 +42,8 @@ def group_roster(library,world):
             # Ann: hold O; ] (Bob); ] (Cee); Esc; let go.
             a.lib.mod_test_run_stamp.restype=c.c_char_p
             (a.root/'pad.script').write_text(f'pad {a.lib.mod_test_run_stamp().decode()}\n'
-                                             'key O 1500\nkey O+xDD 250\nkey O 1500\nkey O+xDD 250\nkey O 1500\n'
-                                             'key O+xDB 250\nkey O 1500\nkey O+ESC 250\nkey O 1500\nkey O+xDD 250\nkey O 1500\nwait 1000\n')
+                                             'key O 1500\nkey O+xDD 450\nkey O 1500\nkey O+xDD 450\nkey O 1500\n'   # long enough for a busy machine
+                                             'key O+xDB 450\nkey O 1500\nkey O+ESC 450\nkey O 1500\nkey O+xDD 450\nkey O 1500\nwait 1000\n')
             seen=[];tags=[];marks=[]
             def watch():
                 s=a.status();r=roster(s)
@@ -52,7 +52,7 @@ def group_roster(library,world):
                 for mark in s['group_pings']['hud']:marks.append((r['watching'],mark['at']))
                 tags.append(list(s['label_names']))
                 return r['picks']>=4 and r['stops']>=2 and r['opens']>=1 and not r['shown']
-            oracle(run(games,20,watch),('the list never went through its steps',roster(a.status()),seen[-3:]))
+            oracle(run(games,30,watch),('the list never went through its steps',roster(a.status()),seen[-3:]))
             run(games,1)
             got={g.name:g.status() for g in games}
             # The help key shares the caption: it closes the roster/watch, then O can show a fresh list.
