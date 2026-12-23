@@ -101,6 +101,9 @@ Reply Front::handle(const Request& r,int64_t now){
         if(r.method=="GET")return world_.chatRead(t,query(q,"since"),now);
         if(r.method=="POST")return world_.chatSay(t,r.body,now);
         return notFound();}
+    if(path==api::Report){   // somebody or a job, told to the host (world.h reportSay): the same token
+        if(r.method!="POST")return notFound();
+        auto token=r.headers.find("x-coop-token");return world_.reportSay(token==r.headers.end()?std::string():token->second,r.body,now);}
     // The other players for the map (world.h mapRead): the same token.
     if(path==api::Stats){
         if(r.method!="GET")return notFound();

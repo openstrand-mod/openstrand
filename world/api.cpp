@@ -1306,14 +1306,14 @@ Value body(const std::string& text,const std::vector<std::string>& fields,std::s
     return in;
 }
 // The owner's calls (api.h): only with the owner's key.
-Reply ownerApi(World& w,const std::string& method,const std::string& call,const std::string& text,const std::string& signer){
-    const bool read=method=="GET"&&(call=="players"||call=="review"),change=method=="POST"&&(call=="review"||call=="remove-player"||call=="member"||call=="policy"||call=="ban"||call=="kick"||call=="reset-world-cargo");
+Reply ownerApi(World& w,const std::string& method,const std::string& call,const std::string& text,const std::string& signer,int64_t now){
+    const bool read=method=="GET"&&(call=="players"||call=="review"||call=="reports"),change=method=="POST"&&(call=="review"||call=="reports"||call=="remove-player"||call=="member"||call=="policy"||call=="ban"||call=="kick"||call=="reset-world-cargo");
     if(!read&&!change)return answer(404,"not found");
     if(signer.empty())return answer(401,"the owner's calls are signed with the owner's key");
 #ifndef MUTANT_API_OWNER
     if(w.owner().empty()||signer!=w.owner())return answer(403,"only the owner's key does this");
 #endif
-    if(read)return ok(call=="players"?w.apiPlayers():w.apiWaiting());
+    if(read)return ok(call=="players"?w.apiPlayers():call=="reports"?w.apiReports(now):w.apiWaiting());
     std::string why;
     try{
         Value out=Value::object();
@@ -1327,6 +1327,9 @@ Reply ownerApi(World& w,const std::string& method,const std::string& call,const 
             if(m.first=="accept_player")out.set("accepted",int64_t(w.reviewPlayer(m.second.string())));
             else out.set(m.first=="accept"?"accepted":"rejected",int64_t(w.review(m.second.string(),m.first=="accept")));
             out.set("waiting",w.apiWaiting().get("waiting"));return ok(out);}
+        if(call=="reports"){
+            Value in=body(text,{"done"},why);if(!why.empty())return answer(400,why);
+            out.set("done",w.reportDone(in.get("done").string()));return ok(out);}
         if(call=="remove-player"){
             Value in=body(text,{"player"},why);if(!why.empty())return answer(400,why);
             if(in.get("player").string().empty())return answer(400,"player: a player id");
@@ -1356,7 +1359,7 @@ Reply ownerApi(World& w,const std::string& method,const std::string& call,const 
 }
 }
 Reply launcherApi(World& w,const std::string& method,const std::string& call,const std::string& player,const std::string& text,const std::string& signer,int64_t now,const AccountSource& source){
-    if(call.compare(0,6,"owner/")==0)return ownerApi(w,method,call.substr(6),text,signer);
+    if(call.compare(0,6,"owner/")==0)return ownerApi(w,method,call.substr(6),text,signer,now);
     const bool friends=call=="friends";   // GET reads the list, POST changes it
     // notice-token is taken as a change is: for any player under identity none, signed by its player under keys.
     const bool read=call=="policy"||call=="me"||call=="mine"||call=="contracts"||(friends&&method=="GET"),change=call=="choices"||call=="offer"||call=="withdraw"||call=="notice-token"||call=="collection"||call=="import"||(friends&&method!="GET"),pass=call=="ticket"||call=="relay-token";

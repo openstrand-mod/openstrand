@@ -1513,7 +1513,7 @@ needs = "two-pcs"
 
 [[feature]]
 id = "silence"
-name = "Silencing a player: no chat, quick chat, calls, pings or invitations from them, in your game only (**Del** under **Who is here** in the job finder)"
+name = "Silencing or reporting somebody (**Del** in the job finder): no chat, quick chat, calls, pings or invitations from a player, in your game only; a player or a job told to the server's owner"
 pillar = "both"
 area = "together"
 keys = ["job_finder"]
@@ -1522,7 +1522,7 @@ status = "Experimental"
 verified = "undated"
 next = "live-test"
 task = "Silence a player and see that nothing of theirs comes any more, and that a rescue still does."
-test = "Setup: **Play online** with a friend, both in the world. Do: press **F11**, choose **Who is here**, your friend, **Del**; your friend sends a quick chat (hold **X**), a ping and an invitation to a job. Expect: the card says **Silenced** and none of the three shows in your game; after **Del** again they do."
+test = "Setup: **Play online** with a friend, both in the world. Do: press **F11**, choose **Who is here**, your friend, **Del**, **Silence them**; your friend sends a quick chat (hold **X**), a ping and an invitation to a job. Expect: the card says **Silenced** and none of the three shows in your game; after **Hear them again** they do. Then report your friend and a job: whoever owns the server sees both under **Server owner**, **Reports**."
 needs = "two-pcs"
 priority = 3
 
@@ -2402,7 +2402,7 @@ status = "Experimental"
 verified = "2026-11-17"
 record = "docs/VERIFICATION.md#server-policy"
 next = "live-test"
-task = "Play under the Public rules and check owner review, withdrawal and removing a player's builds as they show in the players' games; kick and ban are not in the launcher's Server owner window yet."
+task = "Play under the Public rules and check owner review, withdrawal and removing a player's builds as they show in the players' games."
 test = "Setup: host from the launcher with **Rules of a new group world** set to **Public**; a second player joins. Do: the second player builds a ladder; the host accepts it in **Server owner**, **Accept selected**; the builder then uses **Withdraw selected**; finally the host uses **Remove all of player...**. Expect: the ladder appears in the host's game only after acceptance, then becomes a remnant or goes as the rules say, and is gone after the removal."
 needs = "two-pcs"
 
@@ -2614,13 +2614,13 @@ needs = "two-pcs"
 
 [[feature]]
 id = "moderation"
-name = "Moderation: nickname filter, report button in the launcher and the game, bans shared across the project's servers, an owner's view of reports"
+name = "Moderation: a nickname filter, a report button in the launcher, bans shared across the project's servers"
 pillar = "foundation"
 area = "security"
 status = "Planned"
 record = "docs/ROADMAP.md#before-a-public-release"
 next = "design"
-task = "Design reports (launcher and in-game button, the owner's view) and how bans are shared across the project's servers, then build them with a nickname filter."
+task = "Design how bans are shared across the project's servers and what a nickname filter does in eight languages, then build both. Reports from the game and the owner's view are built (feature `silence`)."
 needs = "none"
 
 [[feature]]

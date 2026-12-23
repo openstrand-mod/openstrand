@@ -804,11 +804,35 @@ As a porter	En porteur
 Go to them	Aller les voir
 Not right now	Pas maintenant
 Going to other players is off on this server.	Aller chez les autres joueurs est désactivé sur ce serveur.
-{1} is silent for you now: no chat, pings or invitations from them.	{1} est maintenant en sourdine pour vous : ni messages, ni signaux, ni invitations de sa part.
+{1} is silent for you now.	{1} est maintenant en sourdine pour vous.
+silence or report	mettre en sourdine ou signaler
+hear or report	entendre à nouveau ou signaler
+report	signaler
+Hear them again	Entendre à nouveau
+Silence them	Mettre en sourdine
+Their chat, calls, pings and invitations come again.	Ses messages, appels, repères et invitations arrivent à nouveau.
+No chat, calls, pings or invitations from them, in your game only. They are not told.	Ni messages, ni appels, ni repères, ni invitations de sa part, dans votre partie seulement. Cette personne n’en est pas informée.
+Hear them	Entendre
+Silence	Mettre en sourdine
+Report what they write	Signaler ce qu’il ou elle écrit
+Report its words	Signaler le texte
+Their name or their chat. The owner of this server gets it with the last lines they wrote.	Son nom ou ses messages. Le propriétaire de ce serveur les reçoit avec ses dernières lignes.
+Its name or a text in it does not belong here. The owner of this server looks at it.	Son nom ou un de ses textes n’a pas sa place ici. Le propriétaire de ce serveur l’examinera.
+Report how they play	Signaler sa façon de jouer
+They spoil the game for others on purpose. The owner of this server looks at it.	Cette personne gâche exprès la partie des autres. Le propriétaire de ce serveur l’examinera.
+It cannot be finished	Impossible à terminer
+Something in it does not work. The owner of this server looks at it.	Quelque chose ne fonctionne pas. Le propriétaire de ce serveur l’examinera.
+Report	Signaler
+Never mind	Finalement non
+Back to the list.	Retour à la liste.
+Telling the owner of this server...	Envoi au propriétaire de ce serveur...
+The owner knows that from you already. Thank you.	Le propriétaire le sait déjà grâce à vous. Merci.
+The owner of this server has it now. Thank you.	Le propriétaire de ce serveur l’a reçu. Merci.
+That is enough for this hour. The owner reads what you told already.	Cela suffit pour cette heure. Le propriétaire lira ce que vous avez déjà signalé.
+They are not here any more, or this server takes no reports.	Cette personne ou cette mission n’est plus ici, ou ce serveur n’accepte pas de signalement.
+The server did not take it. Try again in a moment.	Le serveur ne l’a pas accepté. Réessayez dans un instant.
 You hear {1} again.	Vous entendez de nouveau {1}.
 Silenced	En sourdine
-silence them	mettre en sourdine
-hear them again	entendre à nouveau
 Del	Suppr
 There is no more room in your list of silenced players.	Votre liste de joueurs en sourdine est pleine.
 On this server you can only go to friends. Add each other under Friends in the launcher.	Sur ce serveur, vous ne pouvez aller que chez vos amis. Ajoutez-vous mutuellement sous Amis dans le lanceur.
@@ -1402,6 +1426,34 @@ It applies to uploads from now on.	Cela s’applique aux envois à partir de mai
 Server rules	Règles du serveur
 Server owner	Propriétaire du serveur
 Players and waiting	Joueurs et attente
+Reports	Signalements
+Reports ({#1})	Signalements ({#1})
+What players told you, the most told first:	Ce que les joueurs vous ont signalé, le plus signalé d’abord :
+Ban this player...	Bannir ce joueur…
+Ban, or lift it...	Bannir ou débannir…
+Lift their ban	Lever le bannissement
+Hide this job...	Masquer cette mission…
+Dealt with	Traité
+This server is from before v0.7.0 and takes no reports.	Ce serveur est antérieur à la v0.7.0 et n’accepte pas de signalement.
+Nobody reported anything. Players do that with F11: a player or a job, then Del.	Personne n’a rien signalé. Cela se fait en jeu avec F11 : un joueur ou une mission, puis Suppr.
+Select one to read who said so and what was written.	Choisissez-en un pour lire qui l’a dit et ce qui a été écrit.
+Select a report first.	Choisissez d’abord un signalement.
+Ban {1} from this server?	Bannir {1} de ce serveur ?
+Their game is off the server at once, and they do not get in again until you lift it. What they built stays; you can remove it under Players.	Son jeu quitte le serveur aussitôt et n’y revient pas tant que vous ne levez pas le bannissement. Ce qui a été construit reste ; vous pouvez le retirer sous Joueurs.
+Ban a player	Bannir un joueur
+Take the job "{1}" off this server's list?	Retirer la mission « {1} » de la liste de ce serveur ?
+It is gone for everyone, and a new version does not bring it back.	Elle disparaît pour tout le monde, et une nouvelle version ne la ramène pas.
+Hide a job	Masquer une mission
+Banned: their game is off the server, and neither it nor their launcher gets in again until you lift it. What they built stays; remove it under Players.	Banni : son jeu a quitté le serveur, et ni le jeu ni le lanceur n’y reviennent tant que vous ne levez pas le bannissement. Ce qui a été construit reste ; retirez-le sous Joueurs.
+The ban is lifted: they can come back.	Le bannissement est levé : cette personne peut revenir.
+Off the list. It comes back if somebody reports it again.	Retiré de la liste. Il revient si quelqu’un le signale à nouveau.
+The job is off this server's list for good: a new version does not bring it back.	La mission est retirée pour de bon de la liste de ce serveur : une nouvelle version ne la ramène pas.
+Player  {1}:  what they write, told by {#2}  ({3})	Joueur  {1} :  ses messages, signalé par {#2}  ({3})
+Player  {1}:  how they play, told by {#2}  ({3})	Joueur  {1} :  sa façon de jouer, signalé par {#2}  ({3})
+Job  {1} by {2}:  its words, told by {#3}  ({4})	Mission  {1} de {2} :  son texte, signalé par {#3}  ({4})
+Job  {1} by {2}:  cannot be finished, told by {#3}  ({4})	Mission  {1} de {2} :  impossible à terminer, signalé par {#3}  ({4})
+Told by {1}.	Signalé par {1}.
+What they wrote last in the chat:	Ses derniers messages dans le chat :
 Rules	Règles
 Players (select one):	Joueurs (en sélectionner un) :
 Make member	Faire membre

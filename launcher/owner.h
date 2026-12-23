@@ -13,22 +13,25 @@ bool available(const Session&,const world::identity::Keys&);
 // counts of his objects built here and the likes on what is still his. `known` false: a builder known here only from
 // linked servers (his name is "Name · Home").
 struct Player {
-    std::string id,name,key,offerBuilds,offerOld;bool known=true,member=false;
+    std::string id,name,key,offerBuilds,offerOld;bool known=true,member=false,banned=false;
     int64_t shared=0,waiting=0,held=0,kept=0,remnants=0,imported=0,likes=0;
     std::string text() const;
 };
 // One object that waits or is held: for the owner, or first for its builder's answer (`waitingFor` "builder").
 struct Waiting { std::string id,creator,name,kind,held,waitingFor;int64_t area=0,updated=0;std::string text() const; };
+// What players told the owner (../world/reports.h): about a player or a job, how many say so, and what the player wrote last in the chat.
+struct Report { std::string id,player,job,name,author,why;std::vector<std::string> by,said;int64_t last=0;std::string text() const,detail() const; };
+std::vector<Report> parseReports(const std::string& body);
 std::vector<Player> parsePlayers(const std::string& body);   // throw for anything but the server's list
 std::vector<Waiting> parseWaiting(const std::string& body);
 // Reads the policy and makes the target sign every call with its key, on the server's clock, whatever the server's
 // identity setting. false, with `why`, when there is no server, no key, or an older server without the owner's calls.
 bool connect(strand::Target&,const strand::Transport&,strand::Policy&,std::string& why);
-struct View { strand::Policy policy;std::string name;std::vector<Player> players;std::vector<Waiting> waiting;json::Value policyDoc,playersDoc,waitingDoc; };
+struct View { strand::Policy policy;std::string name;std::vector<Player> players;std::vector<Waiting> waiting;std::vector<Report> reports;bool takesReports=false;json::Value policyDoc,playersDoc,waitingDoc; };
 bool fetch(const strand::Target&,const strand::Transport&,View&,std::string& why);   // after connect
 // One of the owner's actions. kind: member (target a player id, value yes|no), remove (player), accept or reject (an
 // object that waits for the owner), accept-player or reject-player (everything of that player that waits for the
-// owner), policy (a preset, settings KEY=VALUE, or both).
+// owner), policy (a preset, settings KEY=VALUE, or both), ban (player, value yes|no), hide-job (a job's id: off the list for good), dealt (a report).
 struct Action { std::string kind,target,value,preset;std::vector<std::string> sets; };
 bool validAction(const Action&);
 struct Done { bool ok=false;std::string message; };

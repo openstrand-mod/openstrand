@@ -15,7 +15,8 @@ verification status is in [STATUS.md](STATUS.md).
 - **Quick chat in everyone's language.** Hold **X** and say "Wait for me": each player reads it in the language of their own game. Not seen live.
 - **Who is here, and go to them (F11).** Everyone else on the server, how far away and what they do; one press sets you down beside them, and **Go back** brings you back. Needs a server of this version with the rule `travel`; the
   main server will have it. Seen live with two copies of the game.
-- **Silence a player.** In F11 under **Who is here**, **Del** (**X** on a controller) leaves out one player's chat, quick chat, calls, pings and invitations, in your game only, until you press it again. Text chat needs a server of this version. Not seen live.
+- **Silence or report somebody.** In F11 under **Who is here**, **Del** (**X** on a controller) on a player: leave out their chat, quick chat, calls, pings and invitations, in your game only; or tell the owner of the server what they
+  write or how they play. **Del** on a job reports the job. Whoever hosts reads the reports in the launcher under **Server owner**, and can ban a player or take a job off the list there. Needs a server of this version. Not seen live.
 - **A row in two clicks.** Place one thing, hold **Ctrl** and click where its row ends: a fence, a wall or a street of ruins stands there end to end, checkpoints, enemies or cargo evenly between the two ends. **In a row** in the settings changes how
   many. Seen live.
 - **First steps.** Whoever has not built before sees five things to try on the first flights with **F6**, ticked off as they are done, and then never again. Seen live.

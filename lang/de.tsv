@@ -804,11 +804,35 @@ As a porter	Als Bote
 Go to them	Zu ihnen gehen
 Not right now	Gerade nicht
 Going to other players is off on this server.	Das Hingehen zu anderen ist auf diesem Server aus.
-{1} is silent for you now: no chat, pings or invitations from them.	{1} ist für dich jetzt stumm: kein Chat, keine Markierungen und keine Einladungen von dieser Person.
+{1} is silent for you now.	{1} ist für dich jetzt stumm.
+silence or report	stummschalten oder melden
+hear or report	wieder hören oder melden
+report	melden
+Hear them again	Wieder hören
+Silence them	Stummschalten
+Their chat, calls, pings and invitations come again.	Chat, Rufe, Markierungen und Einladungen dieser Person kommen wieder an.
+No chat, calls, pings or invitations from them, in your game only. They are not told.	Kein Chat, keine Rufe, Markierungen oder Einladungen von dieser Person, nur in deinem Spiel. Sie erfährt nichts davon.
+Hear them	Hören
+Silence	Stummschalten
+Report what they write	Melden, was die Person schreibt
+Report its words	Den Text melden
+Their name or their chat. The owner of this server gets it with the last lines they wrote.	Der Name oder der Chat. Der Besitzer dieses Servers bekommt es mit den letzten Zeilen der Person.
+Its name or a text in it does not belong here. The owner of this server looks at it.	Der Name oder ein Text darin gehört nicht hierher. Der Besitzer dieses Servers sieht es sich an.
+Report how they play	Melden, wie die Person spielt
+They spoil the game for others on purpose. The owner of this server looks at it.	Sie verdirbt anderen absichtlich das Spiel. Der Besitzer dieses Servers sieht es sich an.
+It cannot be finished	Nicht zu schaffen
+Something in it does not work. The owner of this server looks at it.	Etwas darin funktioniert nicht. Der Besitzer dieses Servers sieht es sich an.
+Report	Melden
+Never mind	Doch nicht
+Back to the list.	Zurück zur Liste.
+Telling the owner of this server...	Der Besitzer dieses Servers erfährt es gerade ...
+The owner knows that from you already. Thank you.	Das weiß der Besitzer schon von dir. Danke.
+The owner of this server has it now. Thank you.	Der Besitzer dieses Servers weiß jetzt Bescheid. Danke.
+That is enough for this hour. The owner reads what you told already.	Das reicht für diese Stunde. Der Besitzer liest, was du schon gemeldet hast.
+They are not here any more, or this server takes no reports.	Nicht mehr hier, oder dieser Server nimmt keine Meldungen an.
+The server did not take it. Try again in a moment.	Der Server hat es nicht angenommen. Versuch es gleich noch mal.
 You hear {1} again.	Du hörst {1} wieder.
 Silenced	Stumm
-silence them	stummschalten
-hear them again	wieder hören
 Del	Entf
 There is no more room in your list of silenced players.	In deiner Liste stummgeschalteter Spieler ist kein Platz mehr.
 On this server you can only go to friends. Add each other under Friends in the launcher.	Auf diesem Server kannst du nur zu Freunden gehen. Fügt euch unter Freunde im Launcher hinzu.
@@ -1402,6 +1426,34 @@ It applies to uploads from now on.	Es gilt für Uploads ab jetzt.
 Server rules	Serverregeln
 Server owner	Serververwaltung
 Players and waiting	Spielende und Wartende
+Reports	Meldungen
+Reports ({#1})	Meldungen ({#1})
+What players told you, the most told first:	Was Spieler dir gemeldet haben, das Häufigste zuerst:
+Ban this player...	Person sperren...
+Ban, or lift it...	Sperren oder entsperren...
+Lift their ban	Sperre aufheben
+Hide this job...	Job ausblenden...
+Dealt with	Erledigt
+This server is from before v0.7.0 and takes no reports.	Dieser Server ist älter als v0.7.0 und nimmt keine Meldungen an.
+Nobody reported anything. Players do that with F11: a player or a job, then Del.	Niemand hat etwas gemeldet. Das geht im Spiel mit F11: eine Person oder einen Job wählen, dann Entf.
+Select one to read who said so and what was written.	Wähle eine aus, um zu lesen, wer es gemeldet hat und was geschrieben wurde.
+Select a report first.	Wähle zuerst eine Meldung aus.
+Ban {1} from this server?	{1} von diesem Server sperren?
+Their game is off the server at once, and they do not get in again until you lift it. What they built stays; you can remove it under Players.	Das Spiel dieser Person ist sofort vom Server getrennt, und sie kommt erst wieder herein, wenn du die Sperre aufhebst. Was sie gebaut hat, bleibt; du kannst es unter „Spielende und Wartende“ entfernen.
+Ban a player	Person sperren
+Take the job "{1}" off this server's list?	Den Job „{1}“ von der Liste dieses Servers nehmen?
+It is gone for everyone, and a new version does not bring it back.	Er ist dann für alle weg, und eine neue Version bringt ihn nicht zurück.
+Hide a job	Job ausblenden
+Banned: their game is off the server, and neither it nor their launcher gets in again until you lift it. What they built stays; remove it under Players.	Gesperrt: Das Spiel dieser Person ist vom Server getrennt, und weder Spiel noch Launcher kommen herein, bis du die Sperre aufhebst. Was sie gebaut hat, bleibt; entferne es unter „Spielende und Wartende“.
+The ban is lifted: they can come back.	Die Sperre ist aufgehoben: Die Person kann zurückkommen.
+Off the list. It comes back if somebody reports it again.	Von der Liste genommen. Sie kommt wieder, wenn es jemand erneut meldet.
+The job is off this server's list for good: a new version does not bring it back.	Der Job ist endgültig von der Liste dieses Servers: Eine neue Version bringt ihn nicht zurück.
+Player  {1}:  what they write, told by {#2}  ({3})	Person  {1}:  was sie schreibt, gemeldet von {#2}  ({3})
+Player  {1}:  how they play, told by {#2}  ({3})	Person  {1}:  wie sie spielt, gemeldet von {#2}  ({3})
+Job  {1} by {2}:  its words, told by {#3}  ({4})	Job  {1} von {2}:  sein Text, gemeldet von {#3}  ({4})
+Job  {1} by {2}:  cannot be finished, told by {#3}  ({4})	Job  {1} von {2}:  nicht zu schaffen, gemeldet von {#3}  ({4})
+Told by {1}.	Gemeldet von {1}.
+What they wrote last in the chat:	Was die Person zuletzt im Chat geschrieben hat:
 Rules	Regeln
 Players (select one):	Spielende (eine wählen):
 Make member	Zum Mitglied machen

@@ -186,6 +186,8 @@ key never leaves the server. The launcher's **Server owner** window only manages
 | `players` | List every player: id (`zygo_...`), short key, counts, member flag, ban flag. |
 | `kick ID` | End the player's session and passes; see below. |
 | `ban ID`, `unban ID` | Kick and keep the player out; see below. Stored in `world.json`. |
+| `reports`, `done REPORT` | What players reported (F11, then **Del**): about whom or which job, how many say so, and the last chat lines of a player whose words were reported. `done` takes one off the list; after 90 days they go by themselves. |
+| `hide-job JOB` | Take a job off this server's list for good; a new version of it does not bring it back. |
 | `remove ID` | Delete everything the player built on this server (not a ban). |
 | `member ID yes\|no` | Public-preset membership. |
 | `review`, `accept OBJECT`, `reject OBJECT`, `accept-player ID` | Build review. |

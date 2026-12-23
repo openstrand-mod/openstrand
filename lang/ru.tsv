@@ -804,11 +804,35 @@ As a porter	Как курьер
 Go to them	Перейти к ним
 Not right now	Сейчас нельзя
 Going to other players is off on this server.	Переходы к другим игрокам на этом сервере отключены.
-{1} is silent for you now: no chat, pings or invitations from them.	{1} теперь не слышно: ни чата, ни меток, ни приглашений.
+{1} is silent for you now.	{1} теперь без звука.
+silence or report	заглушить или пожаловаться
+hear or report	снова слышать или пожаловаться
+report	пожаловаться
+Hear them again	Снова слышать
+Silence them	Заглушить
+Their chat, calls, pings and invitations come again.	Чат, оклики, метки и приглашения этого игрока снова приходят.
+No chat, calls, pings or invitations from them, in your game only. They are not told.	Ни чата, ни окликов, ни меток, ни приглашений от этого игрока, только в вашей игре. Он об этом не узнает.
+Hear them	Слышать
+Silence	Заглушить
+Report what they write	Пожаловаться на слова
+Report its words	Пожаловаться на текст
+Their name or their chat. The owner of this server gets it with the last lines they wrote.	Имя или чат. Владелец этого сервера получит жалобу вместе с последними строками игрока.
+Its name or a text in it does not belong here. The owner of this server looks at it.	Названию или тексту здесь не место. Владелец этого сервера посмотрит.
+Report how they play	Пожаловаться на поведение
+They spoil the game for others on purpose. The owner of this server looks at it.	Нарочно портит игру другим. Владелец этого сервера посмотрит.
+It cannot be finished	Невозможно закончить
+Something in it does not work. The owner of this server looks at it.	Что-то не работает. Владелец этого сервера посмотрит.
+Report	Пожаловаться
+Never mind	Не нужно
+Back to the list.	Назад к списку.
+Telling the owner of this server...	Сообщаем владельцу этого сервера...
+The owner knows that from you already. Thank you.	Владелец уже знает об этом от вас. Спасибо.
+The owner of this server has it now. Thank you.	Владелец этого сервера получил жалобу. Спасибо.
+That is enough for this hour. The owner reads what you told already.	На этот час достаточно. Владелец прочтёт то, что вы уже сообщили.
+They are not here any more, or this server takes no reports.	Этого здесь больше нет, или сервер не принимает жалобы.
+The server did not take it. Try again in a moment.	Сервер не принял жалобу. Попробуйте ещё раз чуть позже.
 You hear {1} again.	{1} снова слышно.
 Silenced	Без звука
-silence them	заглушить
-hear them again	снова слышать
 Del	Del
 There is no more room in your list of silenced players.	В вашем списке заглушённых игроков больше нет места.
 On this server you can only go to friends. Add each other under Friends in the launcher.	На этом сервере можно переходить только к друзьям. Добавьте друг друга в «Друзья» в лаунчере.
@@ -1402,6 +1426,34 @@ It applies to uploads from now on.	Применяется к загрузкам 
 Server rules	Правила сервера
 Server owner	Владелец сервера
 Players and waiting	Игроки и ожидающие
+Reports	Жалобы
+Reports ({#1})	Жалобы ({#1})
+What players told you, the most told first:	О чём вам сообщили игроки, самое частое сверху:
+Ban this player...	Заблокировать игрока...
+Ban, or lift it...	Блокировка...
+Lift their ban	Снять блокировку
+Hide this job...	Скрыть задание...
+Dealt with	Разобрано
+This server is from before v0.7.0 and takes no reports.	Этот сервер старше v0.7.0 и не принимает жалобы.
+Nobody reported anything. Players do that with F11: a player or a job, then Del.	Никто ни на что не жаловался. Это делают в игре через F11: выбрать игрока или задание, затем Del.
+Select one to read who said so and what was written.	Выберите жалобу, чтобы прочитать, кто сообщил и что было написано.
+Select a report first.	Сначала выберите жалобу.
+Ban {1} from this server?	Заблокировать {1} на этом сервере?
+Their game is off the server at once, and they do not get in again until you lift it. What they built stays; you can remove it under Players.	Игра этого игрока сразу отключится от сервера, и он не войдёт, пока вы не снимете блокировку. Постройки останутся; их можно удалить в разделе «Игроки».
+Ban a player	Заблокировать игрока
+Take the job "{1}" off this server's list?	Убрать задание «{1}» из списка этого сервера?
+It is gone for everyone, and a new version does not bring it back.	Оно исчезнет для всех, и новая версия его не вернёт.
+Hide a job	Скрыть задание
+Banned: their game is off the server, and neither it nor their launcher gets in again until you lift it. What they built stays; remove it under Players.	Заблокировано: игра этого игрока отключена от сервера, и ни игра, ни лаунчер не войдут, пока вы не снимете блокировку. Постройки остались; удалите их в разделе «Игроки».
+The ban is lifted: they can come back.	Блокировка снята: игрок может вернуться.
+Off the list. It comes back if somebody reports it again.	Убрано из списка. Появится снова, если кто-нибудь опять пожалуется.
+The job is off this server's list for good: a new version does not bring it back.	Задание навсегда убрано из списка этого сервера: новая версия его не вернёт.
+Player  {1}:  what they write, told by {#2}  ({3})	Игрок  {1}:  что пишет, сообщили: {#2}  ({3})
+Player  {1}:  how they play, told by {#2}  ({3})	Игрок  {1}:  как играет, сообщили: {#2}  ({3})
+Job  {1} by {2}:  its words, told by {#3}  ({4})	Задание  {1}, автор {2}:  его текст, сообщили: {#3}  ({4})
+Job  {1} by {2}:  cannot be finished, told by {#3}  ({4})	Задание  {1}, автор {2}:  невозможно закончить, сообщили: {#3}  ({4})
+Told by {1}.	Сообщили: {1}.
+What they wrote last in the chat:	Последнее, что игрок написал в чате:
 Rules	Правила
 Players (select one):	Игроки (выберите одного):
 Make member	Сделать участником

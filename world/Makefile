@@ -48,7 +48,7 @@ build/profiles-test: profiles_test.cpp profiles.h front.cpp front.h $(API) $(LIN
 	$(CXX) $(FLAGS) profiles_test.cpp front.cpp dashboard.cpp travel.cpp api.cpp link_events.cpp link.cpp world.cpp ../common/characters.cpp stats.cpp collections.cpp collection.cpp identity.cpp signatures.cpp $(MONO) -o $@
 # Everything built from world.h or world.cpp is built again when a store it includes changes (world.cpp includes the
 # footpaths' logic, footpaths.h, and its part of the World, footpaths_world.h; world.h the together store, together.h).
-build/world-test build/policy-test build/curate-test build/highway-test build/names-test build/link-test build/front-test build/api-test build/map-test build/serverworld-test build/chat-test build/built-test build/notices-test build/ban-test build/challenges-test build/collections-test build/keys-test build/openstrand-server build/openstrand-server-linux build/openstrand-server.exe build/lostcargo-test build/lockers-test build/signs-test build/handover-test build/timers-test build/story-events-test build/storyfacts-test build/footpaths-test build/structure-social-test build/pins-test build/dashboard-test build/stats-test build/together-test build/vehicles-test build/fast-timers-test build/rate-limits-test build/jobs-test: cutscenevote.h limits.h fast_timers.h lockers.h contracts.h lostcargo.h wasted.h handover.h footpaths.h footpaths_world.h rankings.h together.h storyfacts.h storyfacts_list.inc orderflags.h
+build/world-test build/policy-test build/curate-test build/highway-test build/names-test build/link-test build/front-test build/api-test build/map-test build/serverworld-test build/chat-test build/built-test build/notices-test build/ban-test build/reports-test build/challenges-test build/collections-test build/keys-test build/openstrand-server build/openstrand-server-linux build/openstrand-server.exe build/lostcargo-test build/lockers-test build/signs-test build/handover-test build/timers-test build/story-events-test build/storyfacts-test build/footpaths-test build/structure-social-test build/pins-test build/dashboard-test build/stats-test build/together-test build/vehicles-test build/fast-timers-test build/rate-limits-test build/jobs-test: cutscenevote.h limits.h fast_timers.h lockers.h contracts.h lostcargo.h wasted.h handover.h reports.h footpaths.h footpaths_world.h rankings.h together.h storyfacts.h storyfacts_list.inc orderflags.h
 # Builder names (README "Builder names"): display names, the label lookup gives, the home in exports.
 build/names-test: names_test.cpp world.cpp ../common/characters.cpp stats.cpp stats.h world.h ../common/json.h collections.cpp collection.cpp collection.h | build
 	$(CXX) $(FLAGS) names_test.cpp world.cpp ../common/characters.cpp stats.cpp collections.cpp collection.cpp -o $@
@@ -153,6 +153,8 @@ build/vehicles-test: vehicles_test.cpp front.cpp front.h $(API) $(LINK) world.cp
 # Kick and ban (README "Kick and ban"): the owner's calls end a player's sessions and passes; a ban refuses new ones.
 build/ban-test: ban_test.cpp front.cpp front.h $(API) $(LINK) world.cpp ../common/characters.cpp stats.cpp stats.h world.h ../common/json.h collections.cpp collection.cpp collection.h | build
 	$(CXX) $(FLAGS) ban_test.cpp front.cpp dashboard.cpp travel.cpp api.cpp link_events.cpp link.cpp world.cpp ../common/characters.cpp stats.cpp collections.cpp collection.cpp identity.cpp signatures.cpp $(MONO) -o $@
+build/reports-test: reports_test.cpp front.cpp front.h $(API) $(LINK) world.cpp ../common/characters.cpp stats.cpp stats.h world.h ../common/json.h collections.cpp collection.cpp collection.h | build
+	$(CXX) $(FLAGS) reports_test.cpp front.cpp dashboard.cpp travel.cpp api.cpp link_events.cpp link.cpp world.cpp ../common/characters.cpp stats.cpp collections.cpp collection.cpp identity.cpp signatures.cpp $(MONO) -o $@
 # Route challenges (challenges.h, ../docs/reference/features/route-challenges.md "Server API"): the store, the API
 # through the Front's hook, and
 # the mod's own route core (../mod/route.*) that replays a run before it counts; a mutant for every check.
@@ -292,6 +294,7 @@ $(eval $(call wtest,signs-test,build/signs-test,./build/signs-test))
 $(eval $(call wtest,structure-social-test,build/structure-social-test,./build/structure-social-test))
 $(eval $(call wtest,vehicles-test,build/vehicles-test,./build/vehicles-test))
 $(eval $(call wtest,ban-test,build/ban-test,./build/ban-test))
+$(eval $(call wtest,reports-test,build/reports-test,./build/reports-test))
 $(eval $(call wtest,footpaths-test,build/footpaths-test,./build/footpaths-test))
 $(eval $(call wtest,challenges-test,build/challenges-test,$(MAKE) challenges-test))
 $(eval $(call wtest,jobs-test,build/jobs-test,./build/jobs-test))
@@ -412,7 +415,7 @@ colours-test: build/colours-test
 .PHONY: colours-test
 test: colours-test
 
-build/world-test build/policy-test build/curate-test build/highway-test build/names-test build/link-test build/front-test build/api-test build/map-test build/serverworld-test build/chat-test build/built-test build/notices-test build/ban-test build/challenges-test build/collections-test build/keys-test build/openstrand-server build/openstrand-server-linux build/openstrand-server.exe: colours.h
+build/world-test build/policy-test build/curate-test build/highway-test build/names-test build/link-test build/front-test build/api-test build/map-test build/serverworld-test build/chat-test build/built-test build/notices-test build/ban-test build/reports-test build/challenges-test build/collections-test build/keys-test build/openstrand-server build/openstrand-server-linux build/openstrand-server.exe: colours.h
 
 FIGHT_LINK_SOURCES = fight_link_test.cpp relay.cpp ../core/broadcast_client.cpp ../core/core.cpp ../mod/fights.cpp ../mod/bts.cpp ../mod/discovery.cpp
 build/fight-link-test: $(FIGHT_LINK_SOURCES) presence_net.h $(RELAY) $(PLAYER) ../mod/fights.h | build

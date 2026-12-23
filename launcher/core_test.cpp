@@ -553,7 +553,7 @@ int main(int argc,char** argv) {
          launcher::Session js=launcher::groupJoin(v,0,me);js.ownerKey=hs.ownerKey;require_exit_msg(!ow::available(js,keys),"a joiner is never the owner");
          launcher::Session pair;pair.ownerKey=hs.ownerKey;require_exit_msg(!ow::available(pair,keys),"nor a two-player session");
          launcher::Session none=h;require_exit_msg(!ow::available(none,keys),"nor a host whose server has no owner key");}
-        struct Owned {wid::Checker checker;std::string policy;std::vector<std::string> sent,signers;std::vector<std::array<std::string,3>> queue;bool refuse=false;};
+        struct Owned {wid::Checker checker;std::string policy;std::vector<std::string> sent,signers;std::vector<std::array<std::string,3>> queue;bool refuse=false,old=false;};
         const std::string players=R"({"format":1,"players":[{"id":"zygo_ann","name":"Ann","known":true,"member":false,"key":"a1b2 c3d4 e5f6 a7b8","likes":4,"offer_builds":"","offer_old":"","shared":3,"waiting":2,"kept":1,"held":1,"remnants":2,"imported":0},)"
                                   R"({"id":"zygo_far","name":"Far · North","known":false,"member":false,"key":"","likes":0,"offer_builds":"","offer_old":"","shared":0,"waiting":0,"kept":0,"held":0,"remnants":0,"imported":5}]})";
         auto owned=[&](Owned& o){return st::Transport([&o,&acct,players](const std::string& method,const std::string& path,const st::Headers& headers,const std::string& body,st::Http& out){
@@ -570,6 +570,8 @@ int main(int argc,char** argv) {
             if(path.find("/coop/owner/review")!=std::string::npos){
                 auto in=json::parse(body);for(size_t i=0;i<o.queue.size();++i)if(o.queue[i][0]==in.get("reject").string()||o.queue[i][0]==in.get("accept").string()){o.queue.erase(o.queue.begin()+long(i));break;}
                 out={200,"{\"accepted\":1,\"rejected\":1}"};return true;}
+            if(path.find("/coop/owner/reports")!=std::string::npos&&method=="GET"){if(o.old)out={404,"{}"};else out={200,R"({"format":1,"reports":[{"id":"r2","player":"zygo_ann","name":"Ann","why":"words","first":1,"last":2,"by":["Bea","Cy"],"said":["one","two"]},{"id":"r1","job":"abcdefghjkm2","name":"Hill","author":"Ann","why":"broken","first":1,"last":1,"by":["Bea"]}]})"};return true;}
+            if(path.find("/coop/owner/reports")!=std::string::npos||path.find("/coop/owner/ban")!=std::string::npos||path.find("/coop/job-remove")!=std::string::npos){out={200,"{\"done\":true}"};return true;}
             if(path.find("/coop/owner/remove-player")!=std::string::npos){out={200,"{\"removed\":9}"};return true;}
             if(path.find("/coop/owner/member")!=std::string::npos){out={200,"{\"players\":[]}"};return true;}
             if(path.find("/coop/owner/policy")!=std::string::npos){out={200,o.policy};return true;}
@@ -580,7 +582,13 @@ int main(int argc,char** argv) {
          auto ot=t;ot.keys=&keys;st::Policy pol;std::string why;
          require_exit_msg(ow::connect(ot,owned(o),pol,why)&&ot.sign&&ot.server=="a1b2c3d4e5f6a7b8","the owner's target signs, also where players' calls are not signed");
          ow::View view;require_exit_msg(ow::fetch(ot,owned(o),view,why)&&view.name=="North"&&view.players.size()==2&&view.waiting.size()==4,"the players and the review queue read");
-         require_exit_msg(o.signers.size()==2&&o.signers[0]==acct&&o.signers[1]==acct,"every owner call signed by the key on the server's clock");
+         require_exit_msg(o.signers.size()==3&&o.signers[0]==acct&&o.signers[1]==acct&&o.signers[2]==acct,"every owner call signed by the key on the server's clock");
+         require_exit_msg(view.takesReports&&view.reports.size()==2&&view.reports[0].text()=="Player  Ann:  what they write, told by 2  (zygo_ann)"&&view.reports[1].text()=="Job  Hill by Ann:  cannot be finished, told by 1  (abcdefghjkm2)","what players told the owner");
+         require_exit_msg(view.reports[0].detail().find("Told by Bea, Cy.")==0&&view.reports[0].detail().find("  two")!=std::string::npos&&view.reports[1].detail()=="Told by Bea.","who said so, and the words");
+         {o.old=true;ow::View v;require_exit_msg(ow::fetch(ot,owned(o),v,why)&&!v.takesReports&&v.reports.empty()&&v.players.size()==2,"a server that takes no reports: the rest is there");o.old=false;}
+         {auto d=ow::act(ot,owned(o),{"ban","zygo_ann","yes","",{}});require_exit_msg(d.ok&&o.sent.back()=="POST /w305419896/coop/owner/ban {\"player\":\"zygo_ann\",\"ban\":\"yes\"}","ban a player");
+          d=ow::act(ot,owned(o),{"dealt","r2","","",{}});require_exit_msg(d.ok&&o.sent.back()=="POST /w305419896/coop/owner/reports {\"done\":\"r2\"}","a report dealt with");
+          d=ow::act(ot,owned(o),{"hide-job","abcdefghjkm2","","",{}});require_exit_msg(d.ok&&o.sent.back()=="POST /w305419896/coop/job-remove {\"id\":\"abcdefghjkm2\"}"&&o.signers.back()==acct,"a job off the list, signed too");}
          require_exit_msg(view.players[0].text()=="Ann  [a1b2 c3d4 e5f6 a7b8]  not a member  shared 3, waiting 2, held 1, kept 1, remnants 2; 4 likes  (zygo_ann)"
                &&view.players[1].text()=="Far \xC2\xB7 North  from linked servers: 5 objects  (zygo_far)","a player's row: key short, counts and likes; a builder from a linked server by their home");
          require_exit_msg(view.waiting[2].text()=="ladder  area 226  by Ann  waits for its builder's answer  (lA3)"&&view.waiting[0].text()=="ladder  area 226  by Ann  waits for you  (lA1)","a waiting object's row");
@@ -594,7 +602,7 @@ int main(int argc,char** argv) {
          done=ow::act(ot,owned(o),{"accept-player","zygo_bob","","",{}});require_exit_msg(done.ok&&o.sent.back().find("review {\"accept_player\":\"zygo_bob\"}")!=std::string::npos,"accept all of a player");
          done=ow::act(ot,owned(o),{"policy","","","friends",{"limit=5","withdrawal=stay"}});
          require_exit_msg(done.ok&&o.sent.back().find("policy {\"preset\":\"friends\",\"set\":[\"limit=5\",\"withdrawal=stay\"]}")!=std::string::npos,"the rules changed");
-         for(auto wrong:std::vector<ow::Action>{{"ban","zygo_ann","","",{}},{"member","zygo_ann","maybe","",{}},{"remove","","","",{}},{"policy","","","",{}},{"accept","x","yes","",{}}}){
+         for(auto wrong:std::vector<ow::Action>{{"ban","zygo_ann","","",{}},{"ban","","yes","",{}},{"dealt","","","",{}},{"member","zygo_ann","maybe","",{}},{"remove","","","",{}},{"policy","","","",{}},{"accept","x","yes","",{}}}){
              auto before=o.sent.size();require_exit_msg(!ow::act(ot,owned(o),wrong).ok&&o.sent.size()==before,"not an action of the owner's: nothing sent");}
          auto report=ow::run(withKey(),owned(o),{"list","","","",{}});
          require_exit_msg(report.get("ok").boolean()&&report.get("name").string()=="North"&&report.get("players").items().size()==2&&report.get("waiting").items().size()==1&&report.get("policy").get("server").string()=="a1b2c3d4e5f6a7b8","the report without a window");

@@ -804,13 +804,37 @@ As a porter	포터로서
 Go to them	그 사람에게 가기
 Not right now	지금은 안 돼요
 Going to other players is off on this server.	이 서버는 다른 플레이어에게 가는 기능이 꺼져 있어요.
-{1} is silent for you now: no chat, pings or invitations from them.	{1} 님을 음소거했습니다. 채팅, 핑, 초대가 오지 않습니다.
-You hear {1} again.	{1} 님의 음소거를 해제했습니다.
+{1} is silent for you now.	{1} 님을 음소거했어요.
+silence or report	음소거 또는 신고
+hear or report	음소거 해제 또는 신고
+report	신고
+Hear them again	음소거 해제
+Silence them	음소거
+Their chat, calls, pings and invitations come again.	채팅, 부르기, 핑, 초대가 다시 와요.
+No chat, calls, pings or invitations from them, in your game only. They are not told.	이 사람의 채팅, 부르기, 핑, 초대가 오지 않아요. 내 게임에서만 그렇고 상대에게는 알리지 않아요.
+Hear them	해제
+Silence	음소거
+Report what they write	쓴 글 신고
+Report its words	글 신고
+Their name or their chat. The owner of this server gets it with the last lines they wrote.	이름이나 채팅이에요. 이 서버 소유자에게 마지막으로 쓴 몇 줄과 함께 전달돼요.
+Its name or a text in it does not belong here. The owner of this server looks at it.	이름이나 글이 여기에 어울리지 않아요. 이 서버 소유자가 확인해요.
+Report how they play	플레이 방식 신고
+They spoil the game for others on purpose. The owner of this server looks at it.	일부러 다른 사람의 게임을 망쳐요. 이 서버 소유자가 확인해요.
+It cannot be finished	끝낼 수 없음
+Something in it does not work. The owner of this server looks at it.	무언가가 제대로 되지 않아요. 이 서버 소유자가 확인해요.
+Report	신고
+Never mind	그만두기
+Back to the list.	목록으로 돌아가요.
+Telling the owner of this server...	이 서버 소유자에게 알리는 중...
+The owner knows that from you already. Thank you.	소유자가 이미 알고 있어요. 고마워요.
+The owner of this server has it now. Thank you.	이 서버 소유자에게 전달했어요. 고마워요.
+That is enough for this hour. The owner reads what you told already.	이번 시간에는 충분해요. 소유자가 이미 보낸 내용을 읽어요.
+They are not here any more, or this server takes no reports.	더 이상 여기 없거나, 이 서버가 신고를 받지 않아요.
+The server did not take it. Try again in a moment.	서버가 받지 않았어요. 잠시 후 다시 해 보세요.
+You hear {1} again.	{1} 님의 음소거를 해제했어요.
 Silenced	음소거됨
-silence them	음소거
-hear them again	음소거 해제
 Del	Del
-There is no more room in your list of silenced players.	음소거한 플레이어 목록이 가득 찼습니다.
+There is no more room in your list of silenced players.	음소거한 플레이어 목록이 가득 찼어요.
 On this server you can only go to friends. Add each other under Friends in the launcher.	이 서버에서는 친구에게만 갈 수 있어요. 런처의 친구에서 서로 추가해요.
 {1} is on another part of the map. Travel there first.	{1} 님은 맵의 다른 곳에 있어요. 먼저 그곳으로 이동해요.
 Not now: get off your vehicle, put your cargo down, and wait until a scene is over.	지금은 안 돼요. 차량에서 내리고, 화물을 내려놓고, 장면이 끝날 때까지 기다려요.
@@ -1402,6 +1426,34 @@ It applies to uploads from now on.	지금부터의 업로드에 적용돼요.
 Server rules	서버 규칙
 Server owner	서버 소유자
 Players and waiting	플레이어와 대기
+Reports	신고
+Reports ({#1})	신고 ({#1})
+What players told you, the most told first:	플레이어들이 알린 내용, 많이 신고된 순서:
+Ban this player...	이 플레이어 차단...
+Ban, or lift it...	차단 또는 해제...
+Lift their ban	차단 해제
+Hide this job...	이 임무 숨기기...
+Dealt with	처리함
+This server is from before v0.7.0 and takes no reports.	이 서버는 v0.7.0 이전 버전이라 신고를 받지 않아요.
+Nobody reported anything. Players do that with F11: a player or a job, then Del.	신고가 없어요. 플레이어는 게임에서 F11로 플레이어나 임무을 고른 뒤 Del로 신고해요.
+Select one to read who said so and what was written.	하나를 고르면 누가 신고했는지, 무엇을 썼는지 볼 수 있어요.
+Select a report first.	먼저 신고를 고르세요.
+Ban {1} from this server?	{1} 님을 이 서버에서 차단할까요?
+Their game is off the server at once, and they do not get in again until you lift it. What they built stays; you can remove it under Players.	상대의 게임이 바로 서버에서 끊기고, 차단을 풀 때까지 다시 들어올 수 없어요. 지은 것은 남아요. 플레이어에서 없앨 수 있어요.
+Ban a player	플레이어 차단
+Take the job "{1}" off this server's list?	임무 "{1}"을(를) 이 서버 목록에서 뺄까요?
+It is gone for everyone, and a new version does not bring it back.	모두에게서 사라지고, 새 버전을 올려도 돌아오지 않아요.
+Hide a job	임무 숨기기
+Banned: their game is off the server, and neither it nor their launcher gets in again until you lift it. What they built stays; remove it under Players.	차단했어요. 상대의 게임이 서버에서 끊겼고, 차단을 풀 때까지 게임도 런처도 들어올 수 없어요. 지은 것은 남아요. 플레이어에서 없애세요.
+The ban is lifted: they can come back.	차단을 풀었어요. 다시 들어올 수 있어요.
+Off the list. It comes back if somebody reports it again.	목록에서 뺐어요. 누군가 다시 신고하면 돌아와요.
+The job is off this server's list for good: a new version does not bring it back.	임무을 이 서버 목록에서 완전히 뺐어요. 새 버전을 올려도 돌아오지 않아요.
+Player  {1}:  what they write, told by {#2}  ({3})	플레이어  {1}:  쓴 글, 신고 {#2}명  ({3})
+Player  {1}:  how they play, told by {#2}  ({3})	플레이어  {1}:  플레이 방식, 신고 {#2}명  ({3})
+Job  {1} by {2}:  its words, told by {#3}  ({4})	임무  {1} (만든 이: {2}):  글, 신고 {#3}명  ({4})
+Job  {1} by {2}:  cannot be finished, told by {#3}  ({4})	임무  {1} (만든 이: {2}):  끝낼 수 없음, 신고 {#3}명  ({4})
+Told by {1}.	신고한 사람: {1}
+What they wrote last in the chat:	채팅에 마지막으로 쓴 글:
 Rules	규칙
 Players (select one):	플레이어 (하나 선택):
 Make member	멤버로 만들기

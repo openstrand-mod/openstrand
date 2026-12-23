@@ -8,7 +8,7 @@ namespace api {
 constexpr const char* callOf(const char* path){return path+6;}
 constexpr const char* Coop="/coop/";
 // The game's own world (the mod and the dashboard read these with a notice or dashboard token)
-constexpr const char* Notices="/coop/notices",*Colours="/coop/colours",*Chat="/coop/chat",*Stats="/coop/stats",
+constexpr const char* Notices="/coop/notices",*Colours="/coop/colours",*Chat="/coop/chat",*Report="/coop/report",*Stats="/coop/stats",
     *Rankings="/coop/rankings",*Travel="/coop/travel",*Map="/coop/map",*Pins="/coop/pins",*WorldIds="/coop/world-ids",
     *Board="/coop/board",*Events="/coop/events",*Footpaths="/coop/footpaths",*Cases="/coop/cases",*Handover="/coop/handover",
     *Lost="/coop/lost",*Vehicles="/coop/vehicles",*Together="/coop/together",*Built="/coop/built",*Signs="/coop/signs";
@@ -20,11 +20,11 @@ constexpr const char* Policy="/coop/policy",*Me="/coop/me",*Mine="/coop/mine",*F
     *Directory="/coop/directory";
 // The owner's calls (signed with the owner key): Owner + the call
 constexpr const char* Owner="/coop/owner/",*OwnerPlayers="/coop/owner/players",*OwnerReview="/coop/owner/review",
-    *OwnerMember="/coop/owner/member",*OwnerRemovePlayer="/coop/owner/remove-player",*OwnerPolicy="/coop/owner/policy",
+    *OwnerMember="/coop/owner/member",*OwnerRemovePlayer="/coop/owner/remove-player",*OwnerPolicy="/coop/owner/policy",*OwnerReports="/coop/owner/reports",
     *OwnerStorySave="/coop/owner/story-save";
 // Jobs and route challenges (world/jobs.h, world/challenges.h)
 constexpr const char* Jobs="/coop/jobs",*Job="/coop/job",*JobBoard="/coop/job-board",*JobBest="/coop/job-best",*JobToken="/coop/job-token",
-    *JobPublish="/coop/job-publish",*JobTrial="/coop/job-trial",*JobBuild="/coop/job-build",*JobLike="/coop/job-like",*JobRunStart="/coop/job-run-start",
+    *JobPublish="/coop/job-publish",*JobTrial="/coop/job-trial",*JobBuild="/coop/job-build",*JobLike="/coop/job-like",*JobRemove="/coop/job-remove",*JobRunStart="/coop/job-run-start",
     *JobRunEvent="/coop/job-run-event",*JobRunResult="/coop/job-run-result",*Challenges="/coop/challenges",
     *ChallengePublish="/coop/challenge-publish",*ChallengeResult="/coop/challenge-result";
 // Between linked servers (world/link.h) and the game's gateway

@@ -212,6 +212,7 @@ def main():
             c = stand_in(players['bea'], 3); swarms.append(c)
             out_c = c.communicate(timeout=30)[0]
             check(c.returncode != 0, f'the kicked player\'s relay token no longer works ({last(out_c)})')
+            check(admin('reports').returncode == 0 and json.loads(admin('reports').stdout).get('reports') == [] and json.loads(admin('done', 'r1').stdout).get('done') is False, 'openstrand-admin reads what players reported')
             check(admin('policy').returncode == 0 and admin('review').returncode == 0, 'openstrand-admin reads the rules and the review list')
         finally:
             for s in swarms:

@@ -25,6 +25,7 @@ void Runtime::finderDo(const mod::finder::Act& a,uint64_t now){
     if(!a.along.empty()){note(("FINDER builds along: "+a.along+"\n").c_str());alongJoin(a.along,now);finder->say("Opening it...",now);}
     if(a.visit){travelWanted=std::to_string(a.visit);travelVisit=true;travelNextPoll=0;note(("FINDER asks for the way to player "+travelWanted+"\n").c_str());}
     if(a.quiet)silence(a.quiet,a.name);
+    if(!a.report.empty()){note(("FINDER reports "+a.report+"\n").c_str());if(jobWorker)jobWorker->post({"report","POST",api::Report,a.report});else finder->reported(0,false,now);}
     if(a.go)finderGo(now);
     if(a.back&&finderFrom){finderMove={*finderFrom,now,now+12000,0,true};finderFrom.reset();finder->movedFrom(false);note("FINDER back to where he was\n");}}
 // Whom he does not want to hear (quietlist.h), kept in mod/silenced.txt: read once, written as he turns somebody.
@@ -66,7 +67,7 @@ void Runtime::finderSignals(const std::vector<ds::broadcast::SignalNews>& in,uin
         else if(n.kind==ds::broadcast::SignalKind::JobJoin&&!ds::broadcast::jobTeam(n.target)&&finder->heard(n.source,n.serial,now))finderListAt=0;}
 std::string Runtime::finderCommand(const std::vector<std::string>& w,uint64_t now){
     if(!finder)return "the job finder is off here";
-    using K=mod::finder::Key;static const std::map<std::string,K> keys={{"up",K::Up},{"down",K::Down},{"left",K::Left},{"right",K::Right},{"enter",K::Enter},{"back",K::Back},{"pgup",K::PageUp},{"pgdn",K::PageDown},{"erase",K::Erase},{"quiet",K::Quiet}};
+    using K=mod::finder::Key;static const std::map<std::string,K> keys={{"up",K::Up},{"down",K::Down},{"left",K::Left},{"right",K::Right},{"enter",K::Enter},{"back",K::Back},{"pgup",K::PageUp},{"pgdn",K::PageDown},{"erase",K::Erase},{"more",K::More}};
     if(w[1]=="press"&&w.size()==3)finderDo(finder->press(finderRun(now),now),now);
     else if(w[1]=="key"&&w.size()==4&&keys.count(w[2]))finderDo(finder->key(keys.at(w[2]),finderRun(now),now),now);
     else if(w[1]=="type"&&w.size()==4)for(size_t i=0;i<w[2].size();)finder->type(unicode::next(w[2],i));
@@ -102,12 +103,12 @@ void Runtime::tickFinder(uint64_t now){
     if(finderKeysTaken)for(auto& p:boardKeys.presses()){
         using P=mod::chat::Press;std::optional<K> k;
         switch(p.kind){case P::Up:k=K::Up;break;case P::Down:k=K::Down;break;case P::Left:k=K::Left;break;case P::Right:k=K::Right;break;case P::PageUp:k=K::PageUp;break;case P::PageDown:k=K::PageDown;break;
-            case P::Enter:k=K::Enter;break;case P::Escape:k=K::Back;break;case P::Back:k=K::Erase;break;case P::Delete:k=K::Quiet;break;case P::Char:finder->type(char32_t(p.ch));break;}
+            case P::Enter:k=K::Enter;break;case P::Escape:k=K::Back;break;case P::Back:k=K::Erase;break;case P::Delete:k=K::More;break;case P::Char:finder->type(char32_t(p.ch));break;}
         finder->hands(false);if(k&&finder->shown())finderDo(finder->key(*k,run,now),now);}
     {uint16_t pad=mod::debugmenu::nativePad();
      if(padShared.enabled.load(std::memory_order_acquire)){std::lock_guard<std::mutex> l(padShared.lock);mod::pad::Gamepad g;if(padShared.player.sample(mod::nowMs(),g))pad|=g.buttons;}
      using N=mod::debugmenu::Nav;
-     if(shown&&(pad&uint16_t(~finderPad))){finder->hands(true);if(pad&uint16_t(~finderPad)&0x4000)finderDo(finder->key(K::Quiet,run,now),now);}   // 0x4000: X
+     if(shown&&(pad&uint16_t(~finderPad))){finder->hands(true);if(pad&uint16_t(~finderPad)&0x4000)finderDo(finder->key(K::More,run,now),now);}   // 0x4000: X
      if(shown&&!mod::debugmenu::padChord(finderPad,pad))for(auto n:mod::debugmenu::padKeys(finderPad,pad)){
          const K k=n==N::Up?K::Up:n==N::Down?K::Down:n==N::Left?K::Left:n==N::Right?K::Right:n==N::Enter?K::Enter:n==N::Back?K::Back:n==N::PageUp?K::PageUp:K::PageDown;
          if(finder->shown())finderDo(finder->key(k,run,now),now);}

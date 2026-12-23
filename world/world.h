@@ -7,6 +7,7 @@
 #include "fast_timers.h"
 #include "limits.h"
 #include "handover.h"
+#include "reports.h"
 #include "cases.h"
 #include "footpaths.h"
 #include "identity.h"
@@ -324,6 +325,11 @@ public:
     Reply boardCall(const std::string& token,const std::string& method,const std::string& body,int64_t now);
     Reply chatRead(const std::string& token,const std::string& since,int64_t now);
     Reply chatSay(const std::string& token,const std::string& body,int64_t now);
+    // Somebody or a job reported to the host (reports.h): {"player":RELAY ID,"why":"words|play"} or {"job":ID,"why":"words|broken"}, with the notice
+    // token. jobNamed: a job's name and its author's ("" "": none such); asked before this world's lock is taken (jobs.h takes them the other way round).
+    Reply reportSay(const std::string& token,const std::string& body,int64_t now);
+    std::function<std::pair<std::string,std::string>(const std::string&)> jobNamed;
+    json::Value apiReports(int64_t now);bool reportDone(const std::string& id);   // the host's
     // The other players for this player's map (README, "Players on the map"): with a notice token, `on` and, while the policy
     // says on, the players the relay placed in the last MapFreshSeconds: `id`, `name`, x, y, z (game axes), `yaw` and `area` when
     // known; the MapPlayersMax nearest to (x, y) when the game says where it is, only those of its `area` when it says that.
@@ -582,6 +588,7 @@ private:
     // An object removed (what built reads): its id with a stamp, the oldest forgotten past BuiltGoneMax.
     std::deque<std::pair<std::string,uint64_t>> gone_;uint64_t goneFloor_=0;
     board::Store board_;
+    reports::Store reports_;   // what players told the host (reportSay); saved with the world
     handover::Store handovers_;   // cargo handed over (handoverSay); saved with the world
     cases::Store cases_;
     std::map<std::string,cases::Place> casePlaces_;

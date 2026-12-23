@@ -807,11 +807,35 @@ As a porter	作为派送员
 Go to them	去找他们
 Not right now	现在不行
 Going to other players is off on this server.	这台服务器上已关闭前往其他玩家。
-{1} is silent for you now: no chat, pings or invitations from them.	已屏蔽{1}：不再收到其聊天、标记和邀请。
+{1} is silent for you now.	已屏蔽{1}。
+silence or report	屏蔽或举报
+hear or report	取消屏蔽或举报
+report	举报
+Hear them again	取消屏蔽
+Silence them	屏蔽
+Their chat, calls, pings and invitations come again.	其聊天、呼叫、标记和邀请会重新出现。
+No chat, calls, pings or invitations from them, in your game only. They are not told.	不再收到其聊天、呼叫、标记和邀请，只在你的游戏里生效，对方不会知道。
+Hear them	取消屏蔽
+Silence	屏蔽
+Report what they write	举报其言论
+Report its words	举报其文字
+Their name or their chat. The owner of this server gets it with the last lines they wrote.	名字或聊天内容。会连同其最后几行发给这个服务器的所有者。
+Its name or a text in it does not belong here. The owner of this server looks at it.	名称或其中的文字不该出现在这里。这个服务器的所有者会查看。
+Report how they play	举报其行为
+They spoil the game for others on purpose. The owner of this server looks at it.	故意破坏别人的游戏。这个服务器的所有者会查看。
+It cannot be finished	无法完成
+Something in it does not work. The owner of this server looks at it.	其中有些东西不起作用。这个服务器的所有者会查看。
+Report	举报
+Never mind	算了
+Back to the list.	返回列表。
+Telling the owner of this server...	正在告知这个服务器的所有者…
+The owner knows that from you already. Thank you.	所有者已经从你这里知道了。谢谢。
+The owner of this server has it now. Thank you.	这个服务器的所有者已收到。谢谢。
+That is enough for this hour. The owner reads what you told already.	这一小时已经够了。所有者会查看你已经提交的内容。
+They are not here any more, or this server takes no reports.	已经不在这里了，或者这个服务器不接受举报。
+The server did not take it. Try again in a moment.	服务器没有接受。请稍后再试。
 You hear {1} again.	已取消屏蔽{1}。
 Silenced	已屏蔽
-silence them	屏蔽
-hear them again	取消屏蔽
 Del	Del
 There is no more room in your list of silenced players.	屏蔽列表已满。
 On this server you can only go to friends. Add each other under Friends in the launcher.	在这台服务器上你只能去找好友。请在启动器的“好友”中互相添加。
@@ -1405,6 +1429,34 @@ It applies to uploads from now on.	从现在起对上传生效。
 Server rules	服务器规则
 Server owner	服务器所有者
 Players and waiting	玩家与待处理
+Reports	举报
+Reports ({#1})	举报（{#1}）
+What players told you, the most told first:	玩家告诉你的事，举报最多的在前：
+Ban this player...	封禁这个玩家...
+Ban, or lift it...	封禁或解除...
+Lift their ban	解除封禁
+Hide this job...	隐藏这个任务...
+Dealt with	已处理
+This server is from before v0.7.0 and takes no reports.	这个服务器早于 v0.7.0，不接受举报。
+Nobody reported anything. Players do that with F11: a player or a job, then Del.	没有人举报。玩家在游戏里按 F11，选择玩家或任务，再按 Del 即可举报。
+Select one to read who said so and what was written.	选择一条，查看是谁举报的、写了什么。
+Select a report first.	请先选择一条举报。
+Ban {1} from this server?	要在这个服务器封禁{1}吗？
+Their game is off the server at once, and they do not get in again until you lift it. What they built stays; you can remove it under Players.	对方的游戏会立即断开，在你解除之前无法再进入。其建造的东西会保留；你可以在“玩家”里移除。
+Ban a player	封禁玩家
+Take the job "{1}" off this server's list?	要把任务“{1}”从这个服务器的列表中去掉吗？
+It is gone for everyone, and a new version does not bring it back.	所有人都看不到它，发布新版本也不会恢复。
+Hide a job	隐藏任务
+Banned: their game is off the server, and neither it nor their launcher gets in again until you lift it. What they built stays; remove it under Players.	已封禁：对方的游戏已断开，在你解除之前，游戏和启动器都无法进入。其建造的东西会保留；请在“玩家”里移除。
+The ban is lifted: they can come back.	已解除封禁：对方可以回来了。
+Off the list. It comes back if somebody reports it again.	已从列表中去掉。如果有人再次举报，它会重新出现。
+The job is off this server's list for good: a new version does not bring it back.	任务已从这个服务器的列表中永久去掉：发布新版本也不会恢复。
+Player  {1}:  what they write, told by {#2}  ({3})	玩家  {1}：  其言论，{#2} 人举报  （{3}）
+Player  {1}:  how they play, told by {#2}  ({3})	玩家  {1}：  其行为，{#2} 人举报  （{3}）
+Job  {1} by {2}:  its words, told by {#3}  ({4})	任务  {1}（作者：{2}）：  其文字，{#3} 人举报  （{4}）
+Job  {1} by {2}:  cannot be finished, told by {#3}  ({4})	任务  {1}（作者：{2}）：  无法完成，{#3} 人举报  （{4}）
+Told by {1}.	举报者：{1}
+What they wrote last in the chat:	最后在聊天中写的内容：
 Rules	规则
 Players (select one):	玩家（选一个）：
 Make member	设为成员

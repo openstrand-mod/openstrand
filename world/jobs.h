@@ -84,6 +84,7 @@ public:
     // Lenient below the top level: a damaged entry, run, board row or publish time is skipped (and counted in the answer)
     // instead of refusing the whole world; names, convoys and events past the limits are trimmed.
     size_t restore(const json::Value&);
+    std::pair<std::string,std::string> named(const std::string& id) const;   // a job on the list: its name and its author's
     bool dirty() const {std::lock_guard<std::mutex> g(lock_);return bool(dirty_);}
     // The file holds the changes up to `generation` (the count snapshot() gave; by default all of them).
     void saved(uint64_t generation=UINT64_MAX){std::lock_guard<std::mutex> g(lock_);dirty_.savedUpTo(generation);}

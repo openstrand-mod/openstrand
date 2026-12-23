@@ -23,7 +23,8 @@ The **job of the day** stands first and under **Right now**, with the best of to
 their likes, distance and deliveries as a porter. **Go to them** sets you
 down beside them, and **Go back**, under **Right now**, brings you back. It needs you on foot, both of you out in the world and on the same map, and the server's rule `travel`. Who chose in
 the launcher to see nobody, or friends only ([**Who I see**](../../players/launcher.md)), is not listed for others. They are told that you are coming.
-**Del** (**X** on a controller) silences the player chosen, for you alone and until you press it again: no chat, quick chat, calls, pings or invitations from them. What playing
+**Del** (**X** on a controller) offers what else there is to do about the card. A player can be silenced, for you alone and until you turn it back: no chat, quick chat, calls, pings or invitations from them. A player or a job
+can be reported to the server's owner ([reports](../server-api.md)). What playing
 together needs (a rescue, a hand-over, a run you are both in) still comes. Kept in `mod/silenced.txt`, by the player's number on the server; text chat needs a server of this version.
 
 The last shelf, **Porters of the week**, has the ten players with the most points since Monday and your own place: a job done is 10 points (each job once a day), a match won 15, a best run

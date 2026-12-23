@@ -36,10 +36,17 @@ int main(){
      e.open(t);e.key(Key::PageDown,o,t);auto k=e.catalogue(o,2,t);CHECK(k.shelf==1&&k.shelves[1].count==4&&k.cards.size()==4&&k.cards[0].name=="Bea"&&k.cards[0].tag=="Near you"&&k.cards[0].text.find("Wants to play Hill")!=std::string::npos&&k.cards[1].text.find("Di is busy")!=std::string::npos&&k.cards[1].name=="Di"&&k.cards[2].tag=="2.4 km"&&k.cards[2].facts=="40,217 likes|119 km travelled|237 pieces of cargo"&&k.cards[0].facts.empty()&&k.cards[3].name=="Cy"&&k.cards[3].tag.empty());
      e.key(Key::Right,o,t);auto no=e.key(Key::Enter,o,t);k=e.catalogue(o,2,t);CHECK(!no.visit&&e.shown()&&k.say.find("Di is busy")!=std::string::npos);
      // Silenced: the card says so and offers the way back; nothing else about them changes; a job's card has no such key.
-     {Finder q=e;auto a=q.key(Key::Quiet,o,t);auto c=q.catalogue(o,2,t);CHECK(a.quiet==13&&a.name=="Di"&&!a.visit&&q.shown()&&c.say.find("Di is silent for you now")!=std::string::npos&&c.cards[1].also==std::make_pair(std::string("Del"),std::string("silence them")));
-      q.quiet({13});q.hands(true);c=q.catalogue(o,2,t);CHECK(c.cards[1].tag=="Silenced"&&c.cards[0].tag=="Near you"&&c.cards[1].also==std::make_pair(std::string("X"),std::string("hear them again")));
-      a=q.key(Key::Quiet,o,t);c=q.catalogue(o,2,t);CHECK(a.quiet==13&&c.say.find("You hear Di again")!=std::string::npos);
-      q.key(Key::PageUp,o,t);a=q.key(Key::Quiet,o,t);c=q.catalogue(o,2,t);CHECK(!a.quiet&&!c.cards.empty()&&c.cards[0].also.first.empty());}
+     {using P=std::pair<std::string,std::string>;Finder q=e;auto c=q.catalogue(o,2,t);CHECK(c.cards[1].also==P("Del","silence or report"));
+      auto a=q.key(Key::More,o,t);c=q.catalogue(o,2,t);CHECK(!a.quiet&&q.shown()&&c.title=="Di"&&c.cards.size()==4&&c.cards[0].name=="Silence them"&&c.shelves[1].count==4&&c.shelf==1);
+      a=q.key(Key::Back,o,t);c=q.catalogue(o,2,t);CHECK(q.shown()&&c.cards.size()==4&&c.card==1&&c.cards[1].name=="Di");                                   // back where he was
+      q.key(Key::More,o,t);q.key(Key::Left,o,t);q.key(Key::PageDown,o,t);q.type(U'x');a=q.key(Key::Enter,o,t);c=q.catalogue(o,2,t);CHECK(a.quiet==13&&a.name=="Di"&&a.report.empty()&&!a.visit&&q.shown()&&c.say=="Di is silent for you now."&&c.cards[1].name=="Di");
+      q.quiet({13});q.hands(true);c=q.catalogue(o,2,t);CHECK(c.cards[1].tag=="Silenced"&&c.cards[0].tag=="Near you"&&c.cards[1].also==P("X","hear or report"));
+      q.key(Key::More,o,t);c=q.catalogue(o,2,t);CHECK(c.cards[0].name=="Hear them again");a=q.key(Key::Enter,o,t);c=q.catalogue(o,2,t);CHECK(a.quiet==13&&c.say=="You hear Di again.");
+      q.key(Key::More,o,t);q.key(Key::Right,o,t);a=q.key(Key::Enter,o,t);CHECK(a.report=="{\"player\":\"13\",\"why\":\"words\"}"&&!a.quiet&&!a.visit);
+      q.reported(200,false,t);CHECK(q.catalogue(o,2,t).say.find("has it now")!=std::string::npos);
+      q.key(Key::More,o,t);for(int i=0;i<9;++i)q.key(Key::Right,o,t);c=q.catalogue(o,2,t);CHECK(c.card==3&&c.cards[3].name=="Never mind");a=q.key(Key::Enter,o,t);CHECK(!a.quiet&&a.report.empty()&&q.catalogue(o,2,t).cards[1].name=="Di");
+      q.key(Key::PageUp,o,t);c=q.catalogue(o,2,t);CHECK(!c.cards.empty()&&c.cards[0].also==P("X","report"));q.key(Key::More,o,t);c=q.catalogue(o,2,t);CHECK(c.title=="Hill"&&c.cards.size()==3);
+      q.key(Key::Right,o,t);a=q.key(Key::Enter,o,t);CHECK(a.report=="{\"job\":\"aaaaaaaaaaa1\",\"why\":\"broken\"}"&&a.line.empty());}
      auto go=e.key(Key::Right,o,t);go=e.key(Key::Enter,o,t);CHECK(go.visit==11&&!e.shown()&&e.hint(o,t).text.find("On the way to Far")!=std::string::npos);
      Run in;in.is=Run::Is::Running;in.name="Hill";e.open(t);e.key(Key::PageDown,in,t);CHECK(!e.key(Key::Enter,in,t).visit);
      e.here({});e.open(t+SayMs);e.key(Key::PageDown,o,t+SayMs);k=e.catalogue(o,2,t+SayMs);CHECK(k.cards.empty()&&k.nothing.find("Nobody else is here")!=std::string::npos);}

@@ -648,6 +648,7 @@ int main(int argc,char** argv){
         auto out=jobs.api(w,r.method,call,q,r.body,signer,token,header("x-coop-signature"),int64_t(diag::UtcMs()),r.source);
         if(jobs.dirty()||w.dirty())saveSoon(w);
         return out;};
+    w.jobNamed=[](const std::string& id){return jobs.named(id);};
     front.dashboardJobs=[&w]{return jobs.listing(w.policy(),"",true);};
     front.challenges=[&w](const std::string& m,const std::string& c,const std::string& b,const std::string& signer,int64_t now){
         auto r=world::challengesApi(w,challenges,m,c,b,signer,now);if(challenges.dirty())saveSoon(w);return r;};

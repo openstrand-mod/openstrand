@@ -11,10 +11,10 @@ bool oneOf(const std::string& s,std::initializer_list<const char*> allowed){for(
 std::string heldWords(const std::string& why){
     return why=="build"?"nobody builds on this server":why=="member"?"only members build on this server":why=="limit"?"the limit of objects per player":why;}
 std::string count(int64_t n,const char* one,const char* many){return std::to_string(n)+" "+(n==1?one:many);}
-// One answer of the owner's calls: the parsed body, or why there is none.
+// One answer of the owner's calls (or, with its whole path, of another): the parsed body, or why there is none.
 bool answer(const strand::Target& t,const strand::Transport& send,const std::string& method,const std::string& call,const std::string& body,Value& out,std::string& why){
     strand::Http h;
-    if(!strand::call(t,send,method,strand::base(t)+std::string(api::Owner)+call,body,h)){why="The group's server did not answer.";return false;}
+    if(!strand::call(t,send,method,strand::base(t)+(call[0]=='/'?call:std::string(api::Owner)+call),body,h)){why="The group's server did not answer.";return false;}
 #ifndef MUTANT_OWNER_REFUSAL
     if(h.status!=200){why="Refused: "+strand::message(h)+".";return false;}
 #endif
@@ -31,7 +31,7 @@ bool available(const Session& s,const world::identity::Keys& keys){
 }
 std::string Player::text() const {
     if(!known)return name+"  from linked servers: "+count(imported,"object","objects")+"  ("+id+")";
-    return name+"  ["+(key.empty()?std::string("no key"):key)+"]  "+(member?"member":"not a member")+"  shared "+std::to_string(shared)+", waiting "+std::to_string(waiting)
+    return name+"  ["+(key.empty()?std::string("no key"):key)+"]  "+(banned?"BANNED":member?"member":"not a member")+"  shared "+std::to_string(shared)+", waiting "+std::to_string(waiting)
            +", held "+std::to_string(held)+", kept "+std::to_string(kept)+", remnants "+std::to_string(remnants)+(imported?", from linked servers "+std::to_string(imported):std::string())
            +"; "+count(likes,"like","likes")+"  ("+id+")";
 }
@@ -41,6 +41,27 @@ std::string Waiting::text() const {
     else s+=waitingFor=="builder"?"waits for its builder's answer":"waits for you";
     return s+"  ("+id+")";
 }
+std::string Report::text() const {
+    const std::string what=why=="words"?job.empty()?"what they write":"its words":why=="play"?"how they play":"cannot be finished";
+    return (job.empty()?"Player  ":"Job  ")+name+(author.empty()?"":" by "+author)+":  "+what+", told by "+std::to_string(by.size())+"  ("+(job.empty()?player:job)+")";}
+std::string Report::detail() const {
+    std::string s="Told by ";for(size_t i=0;i<by.size();++i)s+=(i?", ":"")+by[i];s+=".";
+    if(!said.empty()){s+="\r\n\r\nWhat they wrote last in the chat:";for(auto& l:said)s+="\r\n  "+l;}
+    return s;}
+std::vector<Report> parseReports(const std::string& body){
+    Value v;try{v=json::parseFile(body,MaxAnswer);}catch(const std::exception&){bad("the reports are not JSON");}
+    if(!v.isObject()||!v.get("format").isInt()||v.get("format").integer()!=1||!v.get("reports").isArray())bad("not a list of reports");
+    std::vector<Report> out;
+    for(auto& o:v.get("reports").items()){
+        Report r;r.id=o.get("id").string();r.player=o.get("player").string();r.job=o.get("job").string();r.name=o.get("name").string();r.author=o.get("author").string();r.why=o.get("why").string();r.last=o.get("last").integer();
+        for(auto& b:o.get("by").items())r.by.push_back(b.string());
+        for(auto& l:o.get("said").items())r.said.push_back(l.string());
+        std::string all=r.id+r.player+r.job+r.name+r.author;
+        for(auto& b:r.by)all+=b;
+        for(auto& l:r.said)all+=l;
+        if(r.id.empty()||r.id.size()>64||r.player.empty()==r.job.empty()||!plain(all)||!oneOf(r.why,{"words","play","broken"}))bad("a report that is none");
+        out.push_back(r);}
+    return out;}
 std::vector<Player> parsePlayers(const std::string& body){
     Value v;try{v=json::parseFile(body,MaxAnswer);}catch(const std::exception&){bad("the player list is not JSON");}
 #ifndef MUTANT_OWNER_PARSE
@@ -49,7 +70,7 @@ std::vector<Player> parsePlayers(const std::string& body){
     std::vector<Player> out;
     for(auto& p:v.get("players").items()){
         Player x;x.id=p.get("id").string();x.name=p.get("name").string();x.key=p.get("key").string();x.offerBuilds=p.get("offer_builds").string();x.offerOld=p.get("offer_old").string();
-        x.known=p.get("known").boolean();x.member=p.get("member").boolean();
+        x.known=p.get("known").boolean();x.member=p.get("member").boolean();x.banned=p.get("banned").boolean();
         x.shared=p.get("shared").integer();x.waiting=p.get("waiting").integer();x.held=p.get("held").integer();x.kept=p.get("kept").integer();
         x.remnants=p.get("remnants").integer();x.imported=p.get("imported").integer();x.likes=p.get("likes").integer();
 #ifndef MUTANT_OWNER_PARSE
@@ -98,12 +119,14 @@ bool fetch(const strand::Target& t,const strand::Transport& send,View& v,std::st
     if(!answer(t,send,"GET","players","",out.playersDoc,why)||!answer(t,send,"GET","review","",out.waitingDoc,why))return false;
     try{out.players=parsePlayers(out.playersDoc.dump());out.waiting=parseWaiting(out.waitingDoc.dump());}
     catch(const std::exception&){why=strand::fetchText(strand::Fetch::Bad);return false;}
+    // A server from before v0.7.0 takes no reports: everything else is there all the same.
+    Value told;std::string no;if(answer(t,send,"GET","reports","",told,no))try{out.reports=parseReports(told.dump());out.takesReports=true;}catch(const std::exception&){}
     v=std::move(out);return true;
 }
 bool validAction(const Action& a){
     if(a.kind=="list")return a.target.empty()&&a.sets.empty()&&a.preset.empty();
-    if(a.kind=="member")return !a.target.empty()&&oneOf(a.value,{"yes","no"});
-    if(oneOf(a.kind,{"remove","accept","reject","accept-player","reject-player"}))return !a.target.empty()&&a.value.empty();
+    if(a.kind=="member"||a.kind=="ban")return !a.target.empty()&&oneOf(a.value,{"yes","no"});
+    if(oneOf(a.kind,{"remove","accept","reject","accept-player","reject-player","hide-job","dealt"}))return !a.target.empty()&&a.value.empty();
     if(a.kind=="policy")return (!a.preset.empty()||!a.sets.empty())&&a.target.empty();
     return false;
 }
@@ -114,6 +137,18 @@ Done act(const strand::Target& t,const strand::Transport& send,const Action& a){
         body.set("player",a.target);body.set("member",a.value);
         if(!answer(t,send,"POST","member",body.dump(),out,why))return {false,why};
         return {true,a.value=="yes"?"Made a member: what they share is shared as the rules say for members.":"No longer a member."};}
+    if(a.kind=="ban"){
+        body.set("player",a.target);body.set("ban",a.value);
+        if(!answer(t,send,"POST","ban",body.dump(),out,why))return {false,why};
+        return {true,a.value=="yes"?"Banned: their game is off the server, and neither it nor their launcher gets in again until you lift it. What they built stays; remove it under Players.":"The ban is lifted: they can come back."};}
+    if(a.kind=="dealt"){
+        body.set("done",a.target);
+        if(!answer(t,send,"POST","reports",body.dump(),out,why))return {false,why};
+        return {true,"Off the list. It comes back if somebody reports it again."};}
+    if(a.kind=="hide-job"){
+        body.set("id",a.target);
+        if(!answer(t,send,"POST",api::JobRemove,body.dump(),out,why))return {false,why};
+        return {true,"The job is off this server's list for good: a new version does not bring it back."};}
     if(a.kind=="remove"){
         body.set("player",a.target);
         if(!answer(t,send,"POST","remove-player",body.dump(),out,why))return {false,why};

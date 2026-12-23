@@ -807,11 +807,35 @@ As a porter	ポーターとして
 Go to them	会いに行く
 Not right now	今はだめ
 Going to other players is off on this server.	このサーバーでは、ほかのプレイヤーのもとへは行けない。
-{1} is silent for you now: no chat, pings or invitations from them.	{1}をミュートしました。チャット、目印、誘いは届きません。
+{1} is silent for you now.	{1}をミュートしました。
+silence or report	ミュート／通報
+hear or report	ミュート解除／通報
+report	通報
+Hear them again	ミュートを解除
+Silence them	ミュートする
+Their chat, calls, pings and invitations come again.	チャット、呼びかけ、目印、誘いがまた届きます。
+No chat, calls, pings or invitations from them, in your game only. They are not told.	チャット、呼びかけ、目印、誘いが届かなくなります。あなたのゲームだけで、相手には知らされません。
+Hear them	解除
+Silence	ミュート
+Report what they write	書いた内容を通報
+Report its words	文章を通報
+Their name or their chat. The owner of this server gets it with the last lines they wrote.	名前やチャットについて。このサーバーのオーナーに、最後に書いた数行と一緒に届きます。
+Its name or a text in it does not belong here. The owner of this server looks at it.	名前や文章がここにふさわしくない。このサーバーのオーナーが確認します。
+Report how they play	遊び方を通報
+They spoil the game for others on purpose. The owner of this server looks at it.	わざと他の人の邪魔をしている。このサーバーのオーナーが確認します。
+It cannot be finished	クリアできない
+Something in it does not work. The owner of this server looks at it.	どこかが正しく動かない。このサーバーのオーナーが確認します。
+Report	通報する
+Never mind	やめておく
+Back to the list.	一覧に戻ります。
+Telling the owner of this server...	このサーバーのオーナーに知らせています…
+The owner knows that from you already. Thank you.	それはもうオーナーに届いています。ありがとうございます。
+The owner of this server has it now. Thank you.	このサーバーのオーナーに届きました。ありがとうございます。
+That is enough for this hour. The owner reads what you told already.	この1時間はここまでです。オーナーはすでに届いた分を読みます。
+They are not here any more, or this server takes no reports.	もうここにないか、このサーバーは通報を受け付けていません。
+The server did not take it. Try again in a moment.	サーバーが受け付けませんでした。少し待ってからもう一度お試しください。
 You hear {1} again.	{1}のミュートを解除しました。
 Silenced	ミュート中
-silence them	ミュートする
-hear them again	ミュートを解除
 Del	Del
 There is no more room in your list of silenced players.	ミュートしたプレイヤーのリストがいっぱいです。
 On this server you can only go to friends. Add each other under Friends in the launcher.	このサーバーでは友だちのもとへしか行けない。ランチャーの「フレンド」でお互いを追加しよう。
@@ -1405,6 +1429,34 @@ It applies to uploads from now on.	これからのアップロードに適用さ
 Server rules	サーバールール
 Server owner	サーバーオーナー
 Players and waiting	プレイヤーと待機中
+Reports	通報
+Reports ({#1})	通報（{#1}）
+What players told you, the most told first:	プレイヤーから届いた通報（多い順）：
+Ban this player...	このプレイヤーをBAN...
+Ban, or lift it...	BAN／解除...
+Lift their ban	BANを解除
+Hide this job...	このジョブを非表示...
+Dealt with	対応済み
+This server is from before v0.7.0 and takes no reports.	このサーバーはv0.7.0より前のもので、通報を受け付けていません。
+Nobody reported anything. Players do that with F11: a player or a job, then Del.	通報はありません。プレイヤーはゲーム内のF11でプレイヤーかジョブを選び、Delで通報できます。
+Select one to read who said so and what was written.	選ぶと、誰からの通報か、何が書かれたかを読めます。
+Select a report first.	先に通報を選んでください。
+Ban {1} from this server?	{1}をこのサーバーからBANしますか？
+Their game is off the server at once, and they do not get in again until you lift it. What they built stays; you can remove it under Players.	相手のゲームはすぐにサーバーから切断され、解除するまで入れません。建てたものは残ります。「プレイヤー」で削除できます。
+Ban a player	プレイヤーをBAN
+Take the job "{1}" off this server's list?	ジョブ「{1}」をこのサーバーの一覧から外しますか？
+It is gone for everyone, and a new version does not bring it back.	全員の一覧から消え、新しいバージョンでも戻りません。
+Hide a job	ジョブを非表示
+Banned: their game is off the server, and neither it nor their launcher gets in again until you lift it. What they built stays; remove it under Players.	BANしました。相手のゲームはサーバーから切断され、解除するまでゲームもランチャーも入れません。建てたものは残ります。「プレイヤー」で削除してください。
+The ban is lifted: they can come back.	BANを解除しました。また参加できます。
+Off the list. It comes back if somebody reports it again.	一覧から外しました。また通報されると戻ります。
+The job is off this server's list for good: a new version does not bring it back.	ジョブをこのサーバーの一覧から完全に外しました。新しいバージョンでも戻りません。
+Player  {1}:  what they write, told by {#2}  ({3})	プレイヤー  {1}：  書いた内容、通報{#2}件  （{3}）
+Player  {1}:  how they play, told by {#2}  ({3})	プレイヤー  {1}：  遊び方、通報{#2}件  （{3}）
+Job  {1} by {2}:  its words, told by {#3}  ({4})	ジョブ  {1}（作者：{2}）：  文章、通報{#3}件  （{4}）
+Job  {1} by {2}:  cannot be finished, told by {#3}  ({4})	ジョブ  {1}（作者：{2}）：  クリアできない、通報{#3}件  （{4}）
+Told by {1}.	通報者：{1}
+What they wrote last in the chat:	チャットで最後に書いた内容：
 Rules	ルール
 Players (select one):	プレイヤー（1人選択）：
 Make member	メンバーにする

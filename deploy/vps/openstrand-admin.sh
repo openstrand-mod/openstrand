@@ -6,6 +6,7 @@
 #
 #   openstrand-admin status | logs [N] | follow | restart | info
 #   openstrand-admin players | kick ID | ban ID | unban ID | remove ID | member ID yes|no
+#   openstrand-admin reports | done REPORT | hide-job JOB
 #   openstrand-admin review | accept OBJECT | reject OBJECT | accept-player ID
 #   openstrand-admin policy | policy-set KEY=VALUE... | rotate-key | block-ip ADDRESS | unblock-ip ADDRESS | backup
 #
@@ -36,7 +37,8 @@ case $command in
     status)
         systemctl status openstrand-server --no-pager --lines=5 || true
         if command -v ufw >/dev/null 2>&1; then ufw status verbose || true; fi
-        printf 'players: '; call GET owner/players | grep -o '"id":' | wc -l;;
+        printf 'players: '; call GET owner/players | grep -o '"id":' | wc -l
+        printf 'reports: '; call GET owner/reports | grep -o '"why":' | wc -l;;
     logs) n=${1:-200}; case $n in *[!0-9]*) die "logs N";; esac; journalctl -u openstrand-server -n "$n" --no-pager;;
     follow) exec journalctl -u openstrand-server -f;;
     restart) systemctl restart openstrand-server; sleep 1; systemctl is-active openstrand-server;;
@@ -45,6 +47,9 @@ case $command in
     kick) need 1 "$@"; word "$1"; call POST owner/kick "{\"player\":\"$1\"}";;
     ban) need 1 "$@"; word "$1"; call POST owner/ban "{\"player\":\"$1\",\"ban\":\"yes\"}" >/dev/null && echo "banned $1 (and kicked)";;
     unban) need 1 "$@"; word "$1"; call POST owner/ban "{\"player\":\"$1\",\"ban\":\"no\"}" >/dev/null && echo "ban lifted for $1";;
+    reports) call GET owner/reports | pretty;;
+    done) need 1 "$@"; word "$1"; call POST owner/reports "{\"done\":\"$1\"}";;
+    hide-job) need 1 "$@"; word "$1"; call POST job-remove "{\"id\":\"$1\"}";;
     remove) need 1 "$@"; word "$1"; call POST owner/remove-player "{\"player\":\"$1\"}";;
     member) need 2 "$@"; word "$1"; case $2 in yes|no) ;; *) die "member ID yes|no";; esac
         call POST owner/member "{\"player\":\"$1\",\"member\":\"$2\"}" >/dev/null && echo "member $1: $2";;

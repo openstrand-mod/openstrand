@@ -494,6 +494,27 @@ Reply World::chatSay(const std::string& token,const std::string& body,int64_t no
     note("chat "+p->id+": "+text);
     Value out=Value::object();out.set("format",1);out.set("n",int64_t(l.n));Reply r;r.body=out.dump();return r;
 }
+Reply World::reportSay(const std::string& token,const std::string& body,int64_t now){
+    std::string player,job,why;
+    try{auto d=json::parseBody(body);player=d.get("player").string();job=d.get("job").string();why=d.get("why").string();}catch(const std::exception&){}
+    if(player.empty()==job.empty()||!reports::whyOk(why,!job.empty()))return refuse(400,"report-form","name a player or a job, and why");
+    const auto named=job.empty()||!jobNamed?std::pair<std::string,std::string>():jobNamed(job);
+    std::lock_guard<std::mutex> g(lock_);
+    auto* p=chatPlayer(token,now);
+    if(!p)return refuse(403,"notice-token","the notice token is unknown or expired: start the game from the launcher again");
+    reports::Entry e;e.why=why;e.job=!job.empty();
+    if(e.job){if(named.first.empty())return refuse(404,"report-whom","there is no such job here");e.about=job;e.name=named.first;e.author=named.second;}
+    else{
+        const Player* him=nullptr;for(auto& o:players_)if(o.second.relayId&&std::to_string(o.second.relayId)==player)him=&o.second;
+        if(!him||him->id==p->id)return refuse(404,"report-whom","there is no such player here");
+        e.about=him->id;e.name=him->name;
+        if(why=="words")for(auto& l:chat_)if(l.from==him->relayId){if(e.said.size()>=reports::SaidMost)e.said.erase(e.said.begin());e.said.push_back(l.text);}}
+    const std::string about=e.about;reports_.prune(now);const auto told=reports_.tell(p->id,p->name,std::move(e),now);
+    if(told==reports::Store::Told::TooMany)return refuse(429,"report-rate","too many reports: wait an hour");
+    if(told==reports::Store::Told::New){dirty_=true;note("report "+p->id+": "+about+" ("+why+")");}
+    Value out=Value::object();out.set("format",1);out.set("again",told==reports::Store::Told::Again);Reply r;r.body=out.dump();return r;}
+json::Value World::apiReports(int64_t now){std::lock_guard<std::mutex> g(lock_);reports_.prune(now);Value out=Value::object();out.set("format",1);out.set("reports",reports_.list(false));return out;}
+bool World::reportDone(const std::string& id){std::lock_guard<std::mutex> g(lock_);if(!reports_.done(id))return false;dirty_=true;return true;}
 Reply World::notices(const std::string& token,const std::string& since,int64_t now){
     std::lock_guard<std::mutex> g(lock_);
     auto t=passText(token)?noticeTokens_.find(token):noticeTokens_.end();
@@ -1113,6 +1134,7 @@ json::Value World::snapshot(uint64_t* generation) const {
 #ifndef MUTANT_HANDOVER_SAVE_LOST
     if(handovers_.size())out.set("handovers",handovers_.save());   // cargo handed over; a world without any is written as before
 #endif
+    if(reports_.size())out.set("reports",reports_.list(true));
     // Shared lockers; a world without any is written as before.
 #ifndef MUTANT_LOCKERS_SAVE_LOST
     if(!lockers_.empty())out.set("lockers",lockers_.save());
@@ -1281,7 +1303,7 @@ void World::restore(const json::Value& v){
         Event e;e.by=f.get("by").string();if(!playerById(e.by))e.by.clear();   // the player may have left; the fact stays
         e.value=value;e.at=f.get("at").integer();e.stamp=++stamps_;e.data={f.get("leader").boolean()?1.0:0.0};
         if(!events_.emplace(std::make_tuple(std::string("fact"),key,0),e).second)throw std::runtime_error("world file: bad story fact");}
-    handovers_.load(v.get("handovers"));
+    handovers_.load(v.get("handovers"));reports_.load(v.get("reports"));
     cases_.load(v.get("cases"));casePlaces_.clear();
     lockers_.load(v.get("lockers"),[&](const std::string& p){return playerById(p)!=nullptr;});
     contracts_.load(v.get("contracts"),[&](const std::string& p){return playerById(p)!=nullptr;});   // a world file from before has none

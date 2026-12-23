@@ -481,6 +481,8 @@ owner configured):
 - `GET .../coop/owner/players`: All local players (`id`, `name`, short `key`, counts, `likes`, `member`, `banned`,
   choices) and import-only builders (`Name · Home`).
 - `GET .../coop/owner/review`: Waiting and held objects with `waiting_for` (`builder` or `owner`).
+- `GET .../coop/owner/reports`: What players reported, most reporters first: `id`, `player` or `job` (with `author`), `name`, `why`, `by` (names), `first`,
+  `last`, optional `said`. `POST` `{"done":ID}` closes one.
 - `POST .../coop/owner/review`: `{"accept":ID}`, `{"reject":ID}`, or `{"accept_player":PLAYER}`.
 - `POST .../coop/owner/remove-player`: `{"player":PLAYER}`. Removes all objects and associated data of `PLAYER`.
 - `POST .../coop/owner/reset-world-cargo`: `{"area":N}` (0–65535), un-retires ended map-cargo ids in the area; live cases stay with their holders.
@@ -830,6 +832,10 @@ All require `X-Coop-Token`:
   - `POST {"text":...}` -> `format: 1`, `n`. `403 chat-off`, `400 chat-text` (1–160 valid UTF-8 chars, no control
     chars, trimmed), `429 chat-rate` (max 5 lines per 10 s). Last 200 lines kept in memory only; every line logged to
     `--log`.
+- **Reports (`POST .../coop/report`, `world/reports.h`):** `{"player":RELAY ID,"why":"words|play"}` or `{"job":ID,"why":"words|broken"}` with the
+  notice token -> `format: 1`, `again` (the caller said that before). `400 report-form`, `404 report-whom` (nobody or no job like that, or the caller
+  himself), `429 report-rate` (10 per player per hour). One entry for each player or job and reason; for `words` about a player it keeps their last 10
+  chat lines. Kept in `world.json` until the owner closes it, at most 300 and 90 days.
 - **Players on the map (`GET .../coop/map[?x=&y=&area=]`, rule `map`):**
   - Returns `format: 1`, `on`, `wait_ms` (`2000..30000`), `players` (up to 128 local relay players placed in last 5 s;
     `id`, `name`, `x`, `y`, `z` in game metres Z-up, optional `yaw` radians and `area`). Under `identity=keys`, omits

@@ -353,6 +353,9 @@ std::string Jobs::event(const Policy& p,size_t players,int64_t now){
     asks_[EventId]={"OpenStrand",mod::jobs::digest32(doc.digest),uint8_t(mode=="race"?2:1),now};
     return doc.value.get("name").string();
 }
+std::pair<std::string,std::string> Jobs::named(const std::string& id) const {std::lock_guard<std::mutex> g(lock_);const auto i=entries_.find(id);
+    if(i==entries_.end()||i->second.removed||i->second.versions.empty())return {};
+    return {i->second.versions.back().doc.value.get("name").string(),i->second.name};}
 Value Jobs::listing(const Policy& p,const std::string& q,bool geometry) const {std::lock_guard<std::mutex> g(lock_);return listingLocked(p,q,geometry);}
 void Jobs::prune(int64_t now){
     for(auto i=runs_.begin();i!=runs_.end();){if(!i->second.done&&now-i->second.start>JobRunMaxMs){i->second.done=true;i->second.outcome="abandoned";i->second.when=now;dirty_=true;}++i;}

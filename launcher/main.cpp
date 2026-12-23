@@ -821,25 +821,32 @@ void strandView(){
 // "Server owner": the owner's actions on the group server this launcher hosts and gave its key as the owner's
 // (owner.h): the players with their counts, members, removing all of a player's objects, the review queue and the
 // rules, each a call signed with this install's key. Built without being seen on a screen (README).
-bool ownerOpensOnRules=false;   // --ui-preview owner-rules
+bool ownerOpensOnRules=false,ownerOpensOnReports=false;   // --ui-preview owner-rules, owner-reports
 void ownerView(){
-    if(!haveStrand||!owner::available(strandSession,keys))throw std::runtime_error("Host a group server from this launcher first: only its owner key makes these calls.");
+    const bool sample=uiPreview.rfind("owner",0)==0;   // --ui-preview: made-up rows, no server
+    if(!sample&&(!haveStrand||!owner::available(strandSession,keys)))throw std::runtime_error("Host a group server from this launcher first: only its owner key makes these calls.");
     auto t=targetOf(strandSession);auto send=strand::transport(t);
-    {strand::Policy first;std::string why;if(!owner::connect(t,send,first,why))throw std::runtime_error(why);}
-    enum {Info=601,Players,MemberYes,MemberNo,AcceptPlayer,RejectPlayer,RemovePlayer,Queue,AcceptSelected,RejectSelected,Rules,Value,SetRule,Preset,UsePreset,Note,Refresh,Close,
-          SecPlayers,SecRules,PlayersLabel,WaitingLabel,RulesLabel,RuleDetail,ValueChoice,ValueLabel,RangeNote,PresetLabel,PresetNote};
+    if(!sample){strand::Policy first;std::string why;if(!owner::connect(t,send,first,why))throw std::runtime_error(why);}
+    enum {Info=601,Players,MemberYes,MemberNo,AcceptPlayer,RejectPlayer,RemovePlayer,BanThem,Queue,AcceptSelected,RejectSelected,Rules,Value,SetRule,Preset,UsePreset,Note,Refresh,Close,
+          SecPlayers,SecRules,SecReports,Reports,ReportsLabel,ReportText,BanPlayer,LiftBan,HideJob,Dealt,PlayersLabel,WaitingLabel,RulesLabel,RuleDetail,ValueChoice,ValueLabel,RangeNote,PresetLabel,PresetNote};
     namespace orl=launcher::ownerrules;
     Popup pop;owner::View view;bool shown=false;
     std::vector<int> rowSetting;   // each row of the rules list: the index in view.policy.settings, or -1 for a group heading
-    const std::vector<int> playerIds{PlayersLabel,Players,MemberYes,MemberNo,AcceptPlayer,RejectPlayer,RemovePlayer,WaitingLabel,Queue,AcceptSelected,RejectSelected};
+    const std::vector<int> playerIds{PlayersLabel,Players,MemberYes,MemberNo,AcceptPlayer,RejectPlayer,RemovePlayer,BanThem,WaitingLabel,Queue,AcceptSelected,RejectSelected};
+    const std::vector<int> reportIds{ReportsLabel,Reports,ReportText,BanPlayer,LiftBan,HideJob,Dealt};
     const std::vector<int> ruleIds{RulesLabel,Rules,RuleDetail,ValueLabel,Value,ValueChoice,RangeNote,SetRule,PresetLabel,Preset,UsePreset,PresetNote};
     auto item=[&](int id){return GetDlgItem(pop.h,id);};
     auto note=[&](const std::string& text){SetWindowTextW(item(Note),wtext(text).c_str());};
     auto fill=[&](int id,const std::vector<std::string>& rows){SendMessageW(item(id),LB_RESETCONTENT,0,0);for(auto& r:rows){auto w=wtext(r);SendMessageW(item(id),LB_ADDSTRING,0,reinterpret_cast<LPARAM>(w.c_str()));}};
-    auto section=[&](bool rules){
-        for(int id:playerIds)ShowWindow(item(id),rules?SW_HIDE:SW_SHOW);
+    auto told=[&]()->const owner::Report*{const int i=int(SendMessageW(item(Reports),LB_GETCURSEL,0,0));return i<0||size_t(i)>=view.reports.size()?nullptr:&view.reports[size_t(i)];};
+    auto showReport=[&]{   // the report chosen: who said so, the words; the buttons that fit it
+        const auto* r=told();SetWindowTextW(item(ReportText),wtext(r?r->detail():shown&&!view.takesReports?std::string("This server is from before v0.7.0 and takes no reports."):view.reports.empty()?std::string("Nobody reported anything. Players do that with F11: a player or a job, then Del."):std::string("Select one to read who said so and what was written.")).c_str());
+        for(int id:{BanPlayer,LiftBan})EnableWindow(item(id),r&&!r->player.empty());EnableWindow(item(HideJob),r&&!r->job.empty());EnableWindow(item(Dealt),r!=nullptr);};
+    auto section=[&](bool rules,bool reports=false){
+        for(int id:playerIds)ShowWindow(item(id),rules||reports?SW_HIDE:SW_SHOW);
+        for(int id:reportIds)ShowWindow(item(id),reports?SW_SHOW:SW_HIDE);SendMessageW(item(SecReports),BM_SETCHECK,reports?BST_CHECKED:BST_UNCHECKED,0);
         for(int id:ruleIds)ShowWindow(item(id),rules?SW_SHOW:SW_HIDE);
-        SendMessageW(item(SecPlayers),BM_SETCHECK,rules?BST_UNCHECKED:BST_CHECKED,0);SendMessageW(item(SecRules),BM_SETCHECK,rules?BST_CHECKED:BST_UNCHECKED,0);
+        SendMessageW(item(SecPlayers),BM_SETCHECK,rules||reports?BST_UNCHECKED:BST_CHECKED,0);SendMessageW(item(SecRules),BM_SETCHECK,rules?BST_CHECKED:BST_UNCHECKED,0);
         if(rules){   // the editor that fits the selected rule
             int i=int(SendMessageW(item(Rules),LB_GETCURSEL,0,0));bool pick=false;
             if(i>=0&&size_t(i)<rowSetting.size()&&rowSetting[size_t(i)]>=0){auto r=orl::find(view.policy.settings[size_t(rowSetting[size_t(i)])].key);pick=r&&r->kind==orl::Kind::Choice;}
@@ -875,7 +882,10 @@ void ownerView(){
         else{SetWindowTextW(item(Value),wtext(st.value).c_str());SetWindowTextW(item(RangeNote),wtext(r?"A number from "+orl::rangeText(*r)+".":std::string("Any value; the server checks it.")).c_str());}
         section(true);};
     auto refresh=[&]{
-        std::string why;shown=owner::fetch(t,send,view,why);
+        std::string why;shown=sample||owner::fetch(t,send,view,why);
+        if(sample){view.name="North";view.policy.server="a1b2c3d4e5f6a7b8";view.policy.preset="public";view.policy.players=7;view.policy.limit=100;view.takesReports=true;
+            owner::Player p;p.id="zygo_bea";p.name="Bea";p.key="a1b2 c3d4 e5f6 a7b8";p.shared=12;p.likes=40;view.players={p};
+            owner::Report r;r.id="r2";r.player="zygo_bea";r.name="Bea";r.why="words";r.by={"Ann","Cy","Di"};r.said={"hello all","this is the last line"};owner::Report j;j.id="r1";j.job="abcdefghjkm2";j.name="Night delivery";j.author="Ed";j.why="broken";j.by={"Ann"};view.reports={r,j};}
         std::string info=shown?"Server "+(view.name.empty()?std::string("without a name"):"\""+view.name+"\"")+" ("+view.policy.server+"), "+view.policy.preset+" preset, "
                                +std::to_string(view.policy.players)+" of "+std::to_string(view.policy.limit)+" players. You are its owner: every action here is a call signed with your key."
                          :why;
@@ -886,24 +896,40 @@ void ownerView(){
         if(shown)for(auto& w:view.waiting)rows.push_back(w.text());
         fill(Queue,rows);
         if(shown)showRules();else{SendMessageW(item(Rules),LB_RESETCONTENT,0,0);rowSetting.clear();}
-        for(int id:{MemberYes,MemberNo,AcceptPlayer,RejectPlayer,RemovePlayer,AcceptSelected,RejectSelected,SetRule,UsePreset,Value,ValueChoice})EnableWindow(item(id),shown);
-        showRule();};
+        for(int id:{MemberYes,MemberNo,AcceptPlayer,RejectPlayer,RemovePlayer,BanThem,AcceptSelected,RejectSelected,SetRule,UsePreset,Value,ValueChoice})EnableWindow(item(id),shown);
+        const bool there=int(SendMessageW(item(SecReports),BM_GETCHECK,0,0))==BST_CHECKED;showRule();   // that shows the rules' part
+        rows.clear();if(shown)for(auto& r:view.reports)rows.push_back(r.text());
+        fill(Reports,rows);if(!rows.empty())SendMessageW(item(Reports),LB_SETCURSEL,0,0);
+        SetWindowTextW(item(SecReports),wtext("Reports"+(view.reports.empty()?std::string():" ("+std::to_string(view.reports.size())+")")).c_str());showReport();if(there)section(false,true);};
     auto player=[&]()->const owner::Player&{
         int i=int(SendMessageW(item(Players),LB_GETCURSEL,0,0));
         if(i<0||size_t(i)>=view.players.size())throw std::runtime_error("Select a player first.");
         return view.players[size_t(i)];};
     auto run=[&](const owner::Action& a){auto done=owner::act(t,send,a);refresh();note(done.message);};
+    auto sureToBan=[&](const std::string& name){return say(pop.h,wtext("Ban "+name+" from this server?\n\nTheir game is off the server at once, and they do not get in again until you lift it. What they built stays; you can remove it under Players.").c_str(),L"Ban a player",MB_YESNO|MB_ICONWARNING|MB_DEFBUTTON2)==IDYES;};
     pop.notify=[&](int id,int code){
         if(code==LBN_SELCHANGE&&id==Rules)showRule();
+        if(code==LBN_SELCHANGE&&id==Reports)showReport();
         if(code==CBN_SELCHANGE&&id==Preset){int i=int(SendMessageW(item(Preset),CB_GETCURSEL,0,0));SetWindowTextW(item(PresetNote),i>=0&&i<3?wtext(orl::presetSentence(PolicyNames[i])).c_str():L"");}};
     pop.command=[&](int id){
         if(id==Close){pop.done=true;return;}
         if(id==SecPlayers){section(false);return;}
         if(id==SecRules){section(true);return;}
+        if(id==SecReports){section(false,true);return;}
+        if(id==BanPlayer||id==LiftBan||id==HideJob||id==Dealt){
+            const auto* r=told();if(!r)throw std::runtime_error("Select a report first.");
+            const auto it=*r;
+            if(id==BanPlayer&&!sureToBan(it.name))return;
+            if(id==HideJob&&say(pop.h,wtext("Take the job \""+it.name+"\" off this server's list?\n\nIt is gone for everyone, and a new version does not bring it back.").c_str(),L"Hide a job",MB_YESNO|MB_ICONWARNING|MB_DEFBUTTON2)!=IDYES)return;
+            run(id==Dealt?owner::Action{"dealt",it.id,"","",{}}:id==HideJob?owner::Action{"hide-job",it.job,"","",{}}:owner::Action{"ban",it.player,id==BanPlayer?"yes":"no","",{}});return;}
         if(id==Refresh){refresh();note("");return;}
         if(id==MemberYes||id==MemberNo||id==AcceptPlayer){
             auto& p=player();if(!p.known)throw std::runtime_error(p.name+" is a builder from a linked server, not a player of this server.");
             run({id==AcceptPlayer?"accept-player":"member",p.id,id==AcceptPlayer?"":id==MemberYes?"yes":"no","",{}});}
+        if(id==BanThem){
+            const auto p=player();if(!p.known)throw std::runtime_error(p.name+" is a builder from a linked server, not a player of this server.");
+            if(!p.banned&&!sureToBan(p.name))return;
+            run({"ban",p.id,p.banned?"no":"yes","",{}});}
         if(id==RejectPlayer){
             auto& p=player();
             if(say(pop.h,wtext("Reject everything of "+p.name+" that waits for you?\n\nIt is kept for that player alone, not removed, and nobody else is handed it.").c_str(),L"Reject all of a player",MB_YESNO|MB_ICONQUESTION)!=IDYES)return;
@@ -938,12 +964,17 @@ void ownerView(){
             run({"policy","","",PolicyNames[i],{}});}};
     runPopup(pop,L"Server owner",1000,650,[&](HWND h){
         popupControl(h,Info,L"EDIT",L"",ES_READONLY|ES_MULTILINE,20,10,960,64);
-        popupControl(h,SecPlayers,L"BUTTON",L"Players and waiting",BS_AUTORADIOBUTTON|WS_GROUP,20,82,230,40);ui::role(item(SecPlayers),ui::Role::Tile);
-        popupControl(h,SecRules,L"BUTTON",L"Rules",BS_AUTORADIOBUTTON,258,82,150,40);ui::role(item(SecRules),ui::Role::Tile);
+        popupControl(h,SecPlayers,L"BUTTON",L"Players and waiting",BS_AUTORADIOBUTTON|WS_GROUP,20,82,270,40);ui::role(item(SecPlayers),ui::Role::Tile);
+        popupControl(h,SecRules,L"BUTTON",L"Rules",BS_AUTORADIOBUTTON,298,82,150,40);ui::role(item(SecRules),ui::Role::Tile);
+        popupControl(h,SecReports,L"BUTTON",L"Reports",BS_AUTORADIOBUTTON,456,82,230,40);ui::role(item(SecReports),ui::Role::Tile);
+        popupControl(h,ReportsLabel,L"STATIC",L"What players told you, the most told first:",SS_LEFT,20,134,960,22);
+        popupControl(h,Reports,L"LISTBOX",L"",LBS_NOTIFY|LBS_NOINTEGRALHEIGHT|WS_VSCROLL|WS_HSCROLL,20,158,960,170);
+        popupControl(h,ReportText,L"EDIT",L"",ES_READONLY|ES_MULTILINE|WS_VSCROLL,20,340,960,140);
+        {int bx=20;for(auto b:std::initializer_list<std::pair<int,const wchar_t*>>{{BanPlayer,L"Ban this player..."},{LiftBan,L"Lift their ban"},{HideJob,L"Hide this job..."},{Dealt,L"Dealt with"}}){popupControl(h,b.first,L"BUTTON",b.second,0,bx,490,184,36);bx+=194;}}
         popupControl(h,PlayersLabel,L"STATIC",L"Players (select one):",SS_LEFT,20,134,960,22);
         popupControl(h,Players,L"LISTBOX",L"",LBS_NOTIFY|LBS_NOINTEGRALHEIGHT|WS_VSCROLL|WS_HSCROLL,20,158,960,132);
-        int x=20;for(auto b:std::initializer_list<std::pair<int,const wchar_t*>>{{MemberYes,L"Make member"},{MemberNo,L"Not a member"},{AcceptPlayer,L"Accept all of player"},{RejectPlayer,L"Reject all of player"},{RemovePlayer,L"Remove all of player..."}}){
-            popupControl(h,b.first,L"BUTTON",b.second,0,x,296,184,36);x+=194;}
+        int x=20;for(auto b:std::initializer_list<std::pair<int,const wchar_t*>>{{MemberYes,L"Make member"},{MemberNo,L"Not a member"},{AcceptPlayer,L"Accept all of player"},{RejectPlayer,L"Reject all of player"},{RemovePlayer,L"Remove all of player..."},{BanThem,L"Ban, or lift it..."}}){
+            popupControl(h,b.first,L"BUTTON",b.second,0,x,296,152,36);x+=161;}
         popupControl(h,WaitingLabel,L"STATIC",L"Waiting for you, or held by the rules (Shift and Ctrl select several):",SS_LEFT,20,344,960,22);
         popupControl(h,Queue,L"LISTBOX",L"",LBS_EXTENDEDSEL|LBS_NOTIFY|LBS_NOINTEGRALHEIGHT|WS_VSCROLL|WS_HSCROLL,20,368,960,112);
         popupControl(h,AcceptSelected,L"BUTTON",L"Accept selected",0,20,490,230,36);popupControl(h,RejectSelected,L"BUTTON",L"Reject selected (kept for its builder)",0,260,490,340,36);
@@ -964,8 +995,8 @@ void ownerView(){
         popupControl(h,Note,L"STATIC",L"",SS_LEFT,20,566,700,44);
         popupControl(h,Refresh,L"BUTTON",L"Refresh",0,760,566,100,36);popupControl(h,Close,L"BUTTON",L"Close",BS_DEFPUSHBUTTON,874,566,106,36);
         for(int id:{Info,RuleDetail,RangeNote,PresetNote,PresetLabel,RulesLabel,ValueLabel,PlayersLabel,WaitingLabel})if(id==RangeNote||id==PresetNote||id==PresetLabel||id==RulesLabel||id==PlayersLabel||id==WaitingLabel)ui::kind(item(id),ui::Kind::Dim);
-        SendMessageW(item(Players),LB_SETHORIZONTALEXTENT,1600,0);SendMessageW(item(Queue),LB_SETHORIZONTALEXTENT,1600,0);
-        refresh();section(ownerOpensOnRules);});
+        SendMessageW(item(Players),LB_SETHORIZONTALEXTENT,1600,0);SendMessageW(item(Queue),LB_SETHORIZONTALEXTENT,1600,0);SendMessageW(item(Reports),LB_SETHORIZONTALEXTENT,1600,0);
+        refresh();section(ownerOpensOnRules,ownerOpensOnReports);});
 }
 // Group play (README "A group on one server"). The host's invite: the group's key, the server's port and this PC's
 // addresses. It is the same every session while the key and the addresses stay the same.
@@ -2593,7 +2624,7 @@ void preview(const std::string& name){
     else if(name=="strand")strandView();
     else if(name=="who")friendsView(t,send);
     else if(name=="import")importView(t,send);
-    else if(name=="owner"||name=="owner-rules"){ownerOpensOnRules=name=="owner-rules";ownerView();}
+    else if(name=="owner"||name=="owner-rules"||name=="owner-reports"){ownerOpensOnRules=name=="owner-rules";ownerOpensOnReports=name=="owner-reports";ownerView();}
     else if(name=="keyboard")typeWithPad(child(Name));
 }
 // The window's DPI: per monitor (the manifest asks for it), OPENSTRAND_UI_DPI for a test copy (to look at 150 %), else the system's.

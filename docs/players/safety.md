@@ -76,9 +76,15 @@ A warning is not proof of anything, and neither is its absence. So:
 On the main server you meet people you do not know. They see your nickname and character. Use a name that is not your
 own, and read [Stay safe](testers.md#stay-safe). **Who I see** in the launcher limits who appears in your game to friends, or nobody.
 
-Somebody bothers you? Press **F11**, choose them under **Who is here** and press **Del** (**X** on a controller): their chat, quick chat, calls, pings and
-invitations are gone from your game, and only from yours. They are not told. The same key lets you hear them again. The list is kept in `mod/silenced.txt`.
-You can still help each other out of trouble and finish a job you are both in.
+Somebody bothers you? Press **F11**, choose them under **Who is here** and press **Del** (**X** on a controller):
+
+- **Silence them:** their chat, quick chat, calls, pings and invitations are gone from your game, and only from yours. They are not told. The same way lets
+  you hear them again. You can still help each other out of trouble and finish a job you are both in. The list is kept in `mod/silenced.txt`.
+- **Report what they write**, or **how they play:** the owner of the server gets your name, theirs and, for what they write, their last ten lines in the chat.
+  The owner can remove them from the server for good.
+
+**Del** on a job reports the job: words that do not belong there, or something that cannot be finished. The owner can take it off the list. The project
+reads the reports of the main server; on a friend's server your friend does, in the launcher under **Server owner**.
 
 ## Remove it
 

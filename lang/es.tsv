@@ -804,11 +804,35 @@ As a porter	Como portador
 Go to them	Ir con ellos
 Not right now	Ahora no
 Going to other players is off on this server.	Ir con otros jugadores está desactivado en este servidor.
-{1} is silent for you now: no chat, pings or invitations from them.	{1} está en silencio para ti: ni chat, ni marcas, ni invitaciones de su parte.
+{1} is silent for you now.	{1} está en silencio para ti.
+silence or report	silenciar o denunciar
+hear or report	volver a oír o denunciar
+report	denunciar
+Hear them again	Volver a oír
+Silence them	Silenciar
+Their chat, calls, pings and invitations come again.	Su chat, sus llamadas, marcas e invitaciones vuelven a llegar.
+No chat, calls, pings or invitations from them, in your game only. They are not told.	Ni chat, ni llamadas, ni marcas, ni invitaciones de su parte, solo en tu partida. No se le avisa.
+Hear them	Oír
+Silence	Silenciar
+Report what they write	Denunciar lo que escribe
+Report its words	Denunciar el texto
+Their name or their chat. The owner of this server gets it with the last lines they wrote.	Su nombre o su chat. El dueño de este servidor lo recibe con las últimas líneas que escribió.
+Its name or a text in it does not belong here. The owner of this server looks at it.	Su nombre o algún texto no debería estar aquí. El dueño de este servidor lo revisará.
+Report how they play	Denunciar cómo juega
+They spoil the game for others on purpose. The owner of this server looks at it.	Estropea la partida a los demás a propósito. El dueño de este servidor lo revisará.
+It cannot be finished	No se puede terminar
+Something in it does not work. The owner of this server looks at it.	Algo no funciona. El dueño de este servidor lo revisará.
+Report	Denunciar
+Never mind	Mejor no
+Back to the list.	Volver a la lista.
+Telling the owner of this server...	Avisando al dueño de este servidor...
+The owner knows that from you already. Thank you.	El dueño ya lo sabe por ti. Gracias.
+The owner of this server has it now. Thank you.	El dueño de este servidor ya lo tiene. Gracias.
+That is enough for this hour. The owner reads what you told already.	Es suficiente por esta hora. El dueño leerá lo que ya has contado.
+They are not here any more, or this server takes no reports.	Ya no está aquí, o este servidor no acepta denuncias.
+The server did not take it. Try again in a moment.	El servidor no lo aceptó. Inténtalo de nuevo en un momento.
 You hear {1} again.	Vuelves a oír a {1}.
 Silenced	En silencio
-silence them	silenciar
-hear them again	volver a oír
 Del	Supr
 There is no more room in your list of silenced players.	No queda espacio en tu lista de jugadores silenciados.
 On this server you can only go to friends. Add each other under Friends in the launcher.	En este servidor solo puedes ir con amigos. Hay que añadirse como amigos en Amigos, en el lanzador.
@@ -1402,6 +1426,34 @@ It applies to uploads from now on.	Se aplica a las subidas a partir de ahora.
 Server rules	Reglas del servidor
 Server owner	Dueño del servidor
 Players and waiting	Jugadores y pendientes
+Reports	Denuncias
+Reports ({#1})	Denuncias ({#1})
+What players told you, the most told first:	Lo que te han contado los jugadores, lo más repetido primero:
+Ban this player...	Expulsar para siempre...
+Ban, or lift it...	Expulsar o readmitir...
+Lift their ban	Levantar la expulsión
+Hide this job...	Ocultar este trabajo...
+Dealt with	Resuelto
+This server is from before v0.7.0 and takes no reports.	Este servidor es anterior a la v0.7.0 y no acepta denuncias.
+Nobody reported anything. Players do that with F11: a player or a job, then Del.	Nadie ha denunciado nada. Se hace en el juego con F11: un jugador o un trabajo, y luego Supr.
+Select one to read who said so and what was written.	Elige una para leer quién lo dijo y qué se escribió.
+Select a report first.	Elige primero una denuncia.
+Ban {1} from this server?	¿Expulsar a {1} de este servidor?
+Their game is off the server at once, and they do not get in again until you lift it. What they built stays; you can remove it under Players.	Su juego sale del servidor al momento y no podrá volver a entrar hasta que lo permitas. Lo que construyó se queda; puedes quitarlo en Jugadores.
+Ban a player	Expulsar a un jugador
+Take the job "{1}" off this server's list?	¿Quitar el trabajo «{1}» de la lista de este servidor?
+It is gone for everyone, and a new version does not bring it back.	Desaparece para todos, y una versión nueva no lo devuelve.
+Hide a job	Ocultar un trabajo
+Banned: their game is off the server, and neither it nor their launcher gets in again until you lift it. What they built stays; remove it under Players.	Expulsado: su juego está fuera del servidor, y ni el juego ni su lanzador entran hasta que lo permitas. Lo que construyó se queda; quítalo en Jugadores.
+The ban is lifted: they can come back.	Expulsión levantada: puede volver.
+Off the list. It comes back if somebody reports it again.	Fuera de la lista. Vuelve si alguien lo denuncia otra vez.
+The job is off this server's list for good: a new version does not bring it back.	El trabajo está fuera de la lista de este servidor para siempre: una versión nueva no lo devuelve.
+Player  {1}:  what they write, told by {#2}  ({3})	Jugador  {1}:  lo que escribe, dicho por {#2}  ({3})
+Player  {1}:  how they play, told by {#2}  ({3})	Jugador  {1}:  cómo juega, dicho por {#2}  ({3})
+Job  {1} by {2}:  its words, told by {#3}  ({4})	Trabajo  {1} de {2}:  su texto, dicho por {#3}  ({4})
+Job  {1} by {2}:  cannot be finished, told by {#3}  ({4})	Trabajo  {1} de {2}:  no se puede terminar, dicho por {#3}  ({4})
+Told by {1}.	Lo dijo: {1}.
+What they wrote last in the chat:	Lo último que escribió en el chat:
 Rules	Reglas
 Players (select one):	Jugadores (elige uno):
 Make member	Hacer miembro

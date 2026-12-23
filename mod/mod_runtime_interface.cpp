@@ -147,8 +147,9 @@ namespace mod_runtime {
 #endif
         note(("JOBS board: F7 -> Job board"+std::string(config.jobBoardKey?", or its key":"")+", "+std::to_string(mod::jobs::storyCatalogue().size())+" story catalogue entries\n").c_str());
         if(!config.jobToken.empty())if(auto at=serverAt()){
-            const uint32_t address=at->address;const uint16_t port=at->port;const std::string base=at->base,token=config.jobToken;
+            const uint32_t address=at->address;const uint16_t port=at->port;const std::string base=at->base,token=config.jobToken,notice=config.strandToken;
             jobWorker=std::make_unique<mod::jobclient::Worker>([=](const mod::jobclient::Request& r){
+                if(r.path==api::Report){auto f=mod::strand::post(address,port,base+r.path,notice,r.body,mod::jobclient::CallMs);return mod::jobclient::Answer{f.status,f.body};}   // the player's own token, not the one for jobs
                 auto f=mod::strand::job(r.method.c_str(),address,port,base+r.path,token,r.body,mod::jobclient::CallMs);return mod::jobclient::Answer{f.status,f.body};});
             jobWorker->post({"policy","GET",std::string(api::Jobs)+"?sort=new",""});note("JOBS server: reading its job policy\n");}
     }
@@ -188,6 +189,7 @@ namespace mod_runtime {
             if(tag=="build"){strandboxBuild(ans,now);continue;}
             if(tag=="along"){alongAnswer(ans,now);continue;}
             if(tag=="along-left")continue;
+            if(tag=="report"){note(("FINDER report: "+std::to_string(ans.status)+"\n").c_str());if(finder)finder->reported(int(ans.status),ans.body.find("\"again\":true")!=std::string::npos,now);continue;}
             if(tag.rfind("best ",0)==0){rivalAnswer(tag,ans);continue;}
             if(tag=="along-list"){if(ans.status==200){alongOpen=mod::jobclient::buildingOf(ans.body);if(finder)finder->building(alongOpen);}continue;}
             if(tag.rfind("peek:",0)==0){const auto got=ans.status==200?mod::jobclient::jobOf(ans.body):std::nullopt;if(got&&finder){const auto n=finder->plan(tag.substr(5),got->job);note(("FINDER plan of "+tag.substr(5)+": "+std::to_string(n)+" places\n").c_str());}continue;}   // without it the card has its icon

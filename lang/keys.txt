@@ -804,11 +804,35 @@ As a porter
 Go to them
 Not right now
 Going to other players is off on this server.
-{1} is silent for you now: no chat, pings or invitations from them.
+{1} is silent for you now.
+silence or report
+hear or report
+report
+Hear them again
+Silence them
+Their chat, calls, pings and invitations come again.
+No chat, calls, pings or invitations from them, in your game only. They are not told.
+Hear them
+Silence
+Report what they write
+Report its words
+Their name or their chat. The owner of this server gets it with the last lines they wrote.
+Its name or a text in it does not belong here. The owner of this server looks at it.
+Report how they play
+They spoil the game for others on purpose. The owner of this server looks at it.
+It cannot be finished
+Something in it does not work. The owner of this server looks at it.
+Report
+Never mind
+Back to the list.
+Telling the owner of this server...
+The owner knows that from you already. Thank you.
+The owner of this server has it now. Thank you.
+That is enough for this hour. The owner reads what you told already.
+They are not here any more, or this server takes no reports.
+The server did not take it. Try again in a moment.
 You hear {1} again.
 Silenced
-silence them
-hear them again
 Del
 There is no more room in your list of silenced players.
 On this server you can only go to friends. Add each other under Friends in the launcher.
@@ -1386,6 +1410,34 @@ It applies to uploads from now on.
 Server rules
 Server owner
 Players and waiting
+Reports
+Reports ({#1})
+What players told you, the most told first:
+Ban this player...
+Ban, or lift it...
+Lift their ban
+Hide this job...
+Dealt with
+This server is from before v0.7.0 and takes no reports.
+Nobody reported anything. Players do that with F11: a player or a job, then Del.
+Select one to read who said so and what was written.
+Select a report first.
+Ban {1} from this server?
+Their game is off the server at once, and they do not get in again until you lift it. What they built stays; you can remove it under Players.
+Ban a player
+Take the job "{1}" off this server's list?
+It is gone for everyone, and a new version does not bring it back.
+Hide a job
+Banned: their game is off the server, and neither it nor their launcher gets in again until you lift it. What they built stays; remove it under Players.
+The ban is lifted: they can come back.
+Off the list. It comes back if somebody reports it again.
+The job is off this server's list for good: a new version does not bring it back.
+Player  {1}:  what they write, told by {#2}  ({3})
+Player  {1}:  how they play, told by {#2}  ({3})
+Job  {1} by {2}:  its words, told by {#3}  ({4})
+Job  {1} by {2}:  cannot be finished, told by {#3}  ({4})
+Told by {1}.
+What they wrote last in the chat:
 Rules
 Players (select one):
 Make member
