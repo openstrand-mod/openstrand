@@ -3,12 +3,11 @@
 #include <cstring>
 #include <map>
 using namespace mod::flow;
-struct Mem {
-    std::map<uint64_t,uint8_t> b;
-    template<class T> void put(uint64_t at,T v){uint8_t x[sizeof v];std::memcpy(x,&v,sizeof v);for(size_t i=0;i<sizeof v;++i)b[at+i]=x[i];}
-    uint8_t at(uint64_t a){return b.count(a)?b[a]:0xee;}
-    Read read=[this](uint64_t a,void* o,size_t n){for(size_t i=0;i<n;++i){if(!b.count(a+i))return false;static_cast<uint8_t*>(o)[i]=b[a+i];}return true;};
-    Write write=[this](uint64_t a,const void* f,size_t n){for(size_t i=0;i<n;++i){if(!b.count(a+i))return false;}for(size_t i=0;i<n;++i)b[a+i]=static_cast<const uint8_t*>(f)[i];return true;};
+struct Mem : testsup::Memory {
+    uint8_t at(uint64_t a){return bytes.count(a)?bytes[a]:0xee;}
+    bool has(uint64_t a,size_t n){for(size_t i=0;i<n;++i)if(!bytes.count(a+i))return false;return true;}
+    Read read=[this](uint64_t a,void* o,size_t n){if(!has(a,n))return false;for(size_t i=0;i<n;++i)static_cast<uint8_t*>(o)[i]=bytes[a+i];return true;};
+    Write write=[this](uint64_t a,const void* f,size_t n){if(!has(a,n))return false;put_bytes(a,f,n);return true;};
 };
 int main(){
     CHECK(scenesOf("all")==Scenes::All&&scenesOf("off")==Scenes::Off&&scenesOf("repeated")==Scenes::Repeated&&!scenesOf("yes"));
