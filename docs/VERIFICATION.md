@@ -326,6 +326,14 @@ Design: [jobs.md](reference/features/jobs.md#hostile-mode).
   6.5 to 7 ms a picture, 0.31 ± 0.05 ms with the view swinging, and with the truck behind him nothing (-0.03 ± 0.04 ms). So it is for less clutter; a rate that halves at a full truck, as one player reported, was not seen here.
 - **Not checked:** the labels on a floating carrier and a motorbike, with several orders on one truck. A group with other players near, a facility that levels up at the hand-in, races and timed orders, the Epic and Xbox copies.
 
+<a id="player-060"></a>
+### The player's build of v0.6.0 (2026-12-23)
+
+Installed with Setup on the Steam copy and started through the installed launcher and Steam, as a player does (no test keys, no scripted input in the game). **Play solo:** the title card names F6 and F5, Continue goes
+into the world without the game's offline notices (it showed three before: the login at the start is held off while alone), F5 says no problems, F6 builds and tries a job without a server. **Play online:** the login is
+on again by itself, the title card names F11, F6, F4 and F5, and F11 shows the main server's nine jobs with their maps; the server was still v0.5.1. **The normal game:** [below](#comfort). The ordinary saves were the
+same files after the co-op games. This look found three faults no test copy showed (the normal game's switches did not reach the settings, a line about the last start stayed, Play solo had no Strandbox); all are fixed.
+
 <a id="comfort"></a>
 ### The normal game with only the comfort switches (`comfort.dll`)
 
