@@ -322,9 +322,9 @@ Design: [jobs.md](reference/features/jobs.md#hostile-mode).
 - It found that a scene that goes on after a film in it was asked only once, and that one asked too early was not skipped; both are asked again now.
 - **Labels on loaded cargo, live 2026-12-23, one copy** (`dskit probe labels`). A truck with 42 packages Sam had carried: with `none` all names, boxes and strands went and the marks of the vehicle and the
   goal stayed; with `few` two were left, one for each kind; with `all` they were back.
-- **What the labels cost.** All and none in turn, 3 s each, 20 pairs, at 1280x720 without vertical sync so that the processor sets the rate, with a still view:
-  0.16 ± 0.03 ms of 6.5 ms a picture, and 0.18 ± 0.03 ms the second time. So it is for less clutter; a rate that halves at a full truck, as one player reported, was not seen here.
-- **Not checked:** what the labels cost while the view moves (the probe's view did not turn). The labels on a floating carrier and a motorbike, with several orders on one truck. A group with other players near, a facility that levels up at the hand-in, races and timed orders, the Epic and Xbox copies.
+- **What the labels cost.** All and none in turn, 3 s each, 10 or 20 pairs, at 1280x720 without vertical sync so that the processor sets the rate. With the 42 packages in view 0.16, 0.18 and 0.33 (each ± 0.03) ms of
+  6.5 to 7 ms a picture, 0.31 ± 0.05 ms with the view swinging, and with the truck behind him nothing (-0.03 ± 0.04 ms). So it is for less clutter; a rate that halves at a full truck, as one player reported, was not seen here.
+- **Not checked:** the labels on a floating carrier and a motorbike, with several orders on one truck. A group with other players near, a facility that levels up at the hand-in, races and timed orders, the Epic and Xbox copies.
 
 <a id="scenery"></a>
 ### The game's own scenery in a job (`strandbox`)
