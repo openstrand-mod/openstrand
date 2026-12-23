@@ -8,6 +8,9 @@ Checks: the launcher turned the player's parts on and the tests' off; F6 takes o
 named, published, and its link is on the clipboard; F11 lists it; alive, no fault record, saves unchanged, the slot verifies.
 MAINSERVER_PARTS=meet instead: both copies come from the launcher as two players with keys of their own (with the lab's lines on, to put one of them 900 m
 away); s0 finds the other in F11 under Who is here, goes there, stands beside him, and goes back.
+MAINSERVER_PARTS=strangers: the same two, a few steps apart, the first named in Cyrillic and Chinese, the second's mod in German: a ready line of the quick chat
+goes from one to the other in his language though nobody can type here; the first silences the second and hears nothing more, reports him and a job, and hears him
+again; the server's owner reads both reports; the second's game, back at the title screen, is let in again.
 What the run changed in s0 (mod.json, launcher.ini, player.key, playthroughs, the drafts) is put back. Pictures: TAG-NAME.png."""
 import json, os, re, shutil, subprocess, sys, time
 from pathlib import Path
@@ -27,11 +30,12 @@ run = smokelib.run_reader(EV, lambda: tag)
 modlog = smokelib.Logs(run)
 ok = True
 RULES = ['identity=keys', 'open_play=on', 'jobs=everyone', 'job_actions=boss', 'hostile=on', 'hostile_damage=stamina', 'test_mode=off', 'travel=everyone', 'travel_cases=1000', 'travel_cooldown=15']   # deploy/vps/install.sh
-MEET = os.environ.get('MAINSERVER_PARTS', '') == 'meet'; SLOTS = (0, 1) if MEET else (0,)
+PART = os.environ.get('MAINSERVER_PARTS', ''); MEET = PART in ('meet', 'strangers'); SLOTS = (0, 1) if MEET else (0,)
+NAMES = ('Анна 蓝', 'Bob')
 class Copy:
     def __init__(self, slot):
         self.slot = slot; self.inst = LAB / f's{slot}'; self.jobs = self.inst / 'redirect-data/mod/jobs'; self.mod = self.inst / 'redirect-data/mod/mod.json'
-        self.changed = [self.inst / 'launcher.ini', self.inst / 'player.key', self.inst / 'playthroughs', self.jobs]; self.kept = RUN / f'kept{slot}'; self.original = self.mod.read_text(); self.started = False
+        self.changed = [self.inst / 'launcher.ini', self.inst / 'player.key', self.inst / 'playthroughs', self.jobs, self.inst / 'redirect-data/mod/silenced.txt']; self.kept = RUN / f'kept{slot}'; self.original = self.mod.read_text(); self.started = False
 COPIES = [Copy(s) for s in SLOTS]
 
 
@@ -79,6 +83,7 @@ def prepare(c, ident):
     check('tests_parts_off' + name, not any(d.get(k) for k in ('debug_menu', 'virtual_pad', 'auto_continue')))
     d['auto_continue'] = True                                                 # the only addition: the save loads by itself
     if MEET: d['puppet_probe'] = True                                         # and here the lab's lines, to put one of the two somewhere else
+    if PART == 'strangers' and c.slot: d['language'] = 'de'
     tmp = c.mod.with_suffix('.tmp'); tmp.write_text(json.dumps(d)); tmp.replace(c.mod)
 
 
@@ -102,15 +107,17 @@ def finder(slot, *line):
     got = until(lambda: re.search(r'^FINDER state (.*)$', modlog(slot)[mark:], re.M), 12); return got.group(1) if got else ''
 
 
+def put(s, *at):
+    """There, once whatever the game shows after the load is over or a key has closed it."""
+    for i in range(8):
+        mark = len(modlog(s)); ds(s, 'cmd', 'puppet.ride', 'goto', *at)
+        if until(lambda: re.search(r'^RIDE goto done', modlog(s)[mark:], re.M), 6): return True
+        if i in (2, 5): ds(s, 'shot', f'meet-held-s{s}-{i}'); keys('tap:ENTER', 'wait:1200', slot=s)
+    return False
+
+
 def meet():
     """Two strangers on the main server: the first sees the second in F11, goes to him 900 m away, stands beside him, and goes back."""
-    def put(s, *at):
-        """There, once whatever the game shows after the load is over or a key has closed it."""
-        for i in range(8):
-            mark = len(modlog(s)); ds(s, 'cmd', 'puppet.ride', 'goto', *at)
-            if until(lambda: re.search(r'^RIDE goto done', modlog(s)[mark:], re.M), 6): return True
-            if i in (2, 5): ds(s, 'shot', f'meet-held-s{s}-{i}'); keys('tap:ENTER', 'wait:1200', slot=s)
-        return False
     time.sleep(12)
     for s in SLOTS: ds(s, 'cmd', 'puppet.ride', 'on'); ds(s, 'shot', f'meet-start-s{s}')
     require('both_can_move', put(0, '1145', '295', '165') and put(1, '1145', '1195', '209')); time.sleep(12)
@@ -124,6 +131,37 @@ def meet():
     report['back'] = back or finder(0, 'state'); check('the_way_back_is_there', bool(back)); mark = len(modlog(0)); finder(0, 'key', 'enter'); check('went_back', said(r'^FINDER he stands there', 25, mark)); time.sleep(2); ds(0, 'shot', 'meet-back')
 
 
+def owner(method, call, body=None):
+    """One of the server owner's calls, as the command line on a rented server makes it."""
+    p = subprocess.run(['./openstrand-server.exe', 'call', '--key', 'owner.key', '--port', str(PORT), '--prefix', secret, method, call] + ([json.dumps(body)] if body else []), cwd=RUN, capture_output=True, text=True, encoding='utf-8')
+    return json.loads(p.stdout) if p.returncode == 0 else {'error': (p.stdout + p.stderr)[-200:]}
+
+
+def strangers():
+    """Two who do not know each other: what one says, what the other does not want to hear, and what the owner is told."""
+    time.sleep(12)
+    for s in SLOTS: ds(s, 'cmd', 'puppet.ride', 'on')
+    require('both_can_move', put(0, '1145', '295', '165') and put(1, '1145', '303', '165')); time.sleep(12)
+    since = lambda s, m: modlog(s)[m:]
+    def quick(s, digit, name):
+        m = [len(modlog(x)) for x in SLOTS]; report[f'keys_{name}'] = keys('down:58', 'wait:500', f'tap:{0x30 + digit:x}', 'wait:300', 'up:58', slot=s); time.sleep(6); ds(1 - s, 'shot', f'str-{name}'); return m
+    m = quick(0, 2, 'quick'); report['sent'] = re.findall(r'^QUICKCHAT.*$', since(0, m[0]), re.M)
+    check('ready_line_sent', 'QUICKCHAT sent: Wait for me' in report['sent']); check('ready_line_came', bool(re.search(r'^QUICKCHAT from \S.*: Wait for me', since(1, m[1]), re.M)))
+    m = quick(1, 5, 'back'); check('and_back', bool(re.search(r'^QUICKCHAT from .*: Thanks', since(0, m[0]), re.M)))
+    # The first silences the second.
+    finder(0, 'press'); shelf = until(lambda: (lambda t: t if 'Who is here, 1 cards' in t else None)(finder(0, 'state') if 'Who is here' in finder(0, 'state') else finder(0, 'key', 'pgup')), 60); report['shelf'] = shelf; require('sees_the_other', bool(shelf)); ds(0, 'shot', 'str-shelf')
+    finder(0, 'key', 'more'); ds(0, 'shot', 'str-choices'); m0 = len(modlog(0)); report['silenced'] = finder(0, 'key', 'enter'); check('silenced', said(r'^SILENCED \d+ Bob', 5, m0) and 'Silenced' in report['silenced']); ds(0, 'shot', 'str-silenced')
+    finder(0, 'key', 'back'); m = quick(1, 3, 'unheard'); check('hears_nothing', not re.search(r'^QUICKCHAT from', since(0, m[0]), re.M)); check('it_was_sent', 'QUICKCHAT sent: Over here' in since(1, m[1]))
+    check('kept', 'Bob' in (COPIES[0].inst / 'redirect-data/mod/silenced.txt').read_text())
+    # ... tells the owner, and hears him again.
+    finder(0, 'press'); until(lambda: (lambda t: t if 'Who is here' in t else None)(finder(0, 'state') if 'Who is here' in finder(0, 'state') else finder(0, 'key', 'pgup')), 30)
+    m0 = len(modlog(0)); finder(0, 'key', 'more'); finder(0, 'key', 'right'); finder(0, 'key', 'enter'); check('report_taken', said(r'^FINDER report: 200', 10, m0)); ds(0, 'shot', 'str-reported')
+    finder(0, 'key', 'more'); m0 = len(modlog(0)); finder(0, 'key', 'enter'); check('heard_again', said(r'^SILENCED no longer', 5, m0)); finder(0, 'key', 'back'); m = quick(1, 1, 'again'); check('hears_again', bool(re.search(r'^QUICKCHAT from .*: Ready', since(0, m[0]), re.M)))
+    told = owner('GET', 'owner/reports'); report['reports'] = told; r0 = (told.get('reports') or [{}])[0]
+    check('owner_reads_it', r0.get('name') == 'Bob' and r0.get('why') == 'words' and r0.get('by') == [NAMES[0]] and 'Over here' in (r0.get('said') or []))
+    check('owner_closes_it', owner('POST', 'owner/reports', {'done': r0.get('id', '')}).get('done') is True)
+
+
 server = None
 try:
     for c in COPIES:
@@ -132,11 +170,18 @@ try:
         for p in c.changed:
             if p.exists(): shutil.move(str(p), str(c.kept / p.name))
         if (c.kept / 'launcher.ini').exists(): shutil.copy(c.kept / 'launcher.ini', c.inst / 'launcher.ini')
+        if PART == 'strangers':
+            ini = c.inst / 'launcher.ini'; text = ini.read_text(encoding='utf-8') if ini.exists() else '[launcher]\n'
+            text = re.sub(r'(?m)^name=.*\n?', '', text).replace('[launcher]\n', f'[launcher]\nname={NAMES[c.slot]}\n', 1); ini.write_text(text, encoding='utf-8')
         c.jobs.mkdir(parents=True, exist_ok=True); (c.jobs / 'autosave.dsjob.json').write_text(json.dumps(draft()))
     shutil.copy(W / 'world/build/openstrand-server.exe', RUN / 'openstrand-server.exe')
     secret = f'w{100000 + int(time.time()) % 800000}'
+    own = []
+    if PART == 'strangers':
+        subprocess.run(['./openstrand-server.exe', 'keygen', '--out', 'owner.key'], cwd=RUN, check=True, capture_output=True)
+        own = ['--owner', subprocess.run(['./openstrand-server.exe', 'pubkey', '--key', 'owner.key'], cwd=RUN, check=True, capture_output=True, text=True).stdout.strip()]
     server = subprocess.Popen(['./openstrand-server.exe', '--port', str(PORT), '--bind', '127.0.0.1', '--prefix', secret, '--public-prefix', 'public', '--data', 'world.json',
-        '--relay-port', str(PORT), '--relay-key', secret, '--name', 'Main', '--log', 'events.log', '--policy', 'public', *[x for r in RULES for x in ('--policy-set', r)]],
+        '--relay-port', str(PORT), '--relay-key', secret, '--name', 'Main', *own, '--log', 'events.log', '--policy', 'public', *[x for r in RULES for x in ('--policy-set', r)]],
         cwd=RUN, stdin=subprocess.DEVNULL, stdout=open(RUN / 'server.out', 'w'), stderr=subprocess.STDOUT, start_new_session=True)
     require('server_listening', bool(until(lambda: 'listening' in (RUN / 'server.out').read_text(), 15)))
     policy = json.loads(subprocess.run(['curl.exe', '-s', f'http://127.0.0.1:{PORT}/public/coop/policy'], capture_output=True, text=True, cwd='/mnt/c').stdout)
@@ -145,14 +190,14 @@ try:
     os.environ['DS_NO_PAD'] = '1'
     for c in COPIES: report[f'launch{c.slot}'] = ds(c.slot, 'launch')[-100:]; c.started = True
     for c in COPIES: require(f'in_world{c.slot}', 'AUTO in game' in (ds(c.slot, 'wait', 'AUTO in game', '240') or ''))
-    (meet if MEET else alone)()
+    (strangers if PART == 'strangers' else meet if MEET else alone)()
     check('alive', all(ds(c.slot, 'alive') == 'True' for c in COPIES))
 except SystemExit: ok = False
 except Exception as e: ok = False; report['error'] = repr(e)[-600:]
 finally:
     for c in COPIES:
         if not c.started: continue
-        report[f'lines{c.slot}'] = [x[:200] for x in modlog(c.slot).splitlines() if x.startswith(('STRANDBOX', 'JOB ', 'JOBS ', 'FINDER', 'OVERLAY', 'FLYCAM', 'TRAVEL')) and 'DSJ1-' not in x][-40:]
+        report[f'lines{c.slot}'] = [x[:200] for x in modlog(c.slot).splitlines() if x.startswith(('STRANDBOX', 'JOB ', 'JOBS ', 'FINDER', 'OVERLAY', 'FLYCAM', 'TRAVEL', 'QUICKCHAT', 'SILENCED', 'CHAT')) and 'DSJ1-' not in x][-40:]
         report[f'stop{c.slot}'] = ds(c.slot, 'stop')[-100:]
     subprocess.run(['powershell.exe', '-NoProfile', '-Command', "Get-Process openstrand-server -ErrorAction SilentlyContinue | Where-Object { $_.Path -like '*\\mainserver-%s\\*' } | Stop-Process -Force" % tag], capture_output=True, timeout=60)
     for c in COPIES:

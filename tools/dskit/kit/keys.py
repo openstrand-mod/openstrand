@@ -1,6 +1,6 @@
 """Native Windows: synthetic keyboard/mouse input for ONE game process, only while its window is foreground.
 Every event is preceded by a foreground check; if anything else has focus the script stops without sending.
-Usage: keys.py PID STEP...   STEP = tap:KEY[:ms] | hold:KEY:ms | wait:ms | look:dx:dy | click:L|R[:ms]  (KEY = name below or vk hex)"""
+Usage: keys.py PID STEP...   STEP = tap:KEY[:ms] | hold:KEY:ms | down:KEY | up:KEY | wait:ms | look:dx:dy | click:L|R[:ms]  (KEY = name below or vk hex)"""
 import ctypes, ctypes.wintypes as w, sys, time
 user32 = ctypes.WinDLL('user32', use_last_error=True)
 VK = dict(ENTER=0x0D, ESC=0x1B, SPACE=0x20, W=0x57, A=0x41, S=0x53, D=0x44, E=0x45, F=0x46, Q=0x51, R=0x52, TAB=0x09,
@@ -61,6 +61,7 @@ for step in sys.argv[2:]:
     part = step.split(':')
     if part[0] == 'tap': key(vk(part[1]), False); time.sleep(int(part[2]) / 1000 if len(part) > 2 else .12); key(vk(part[1]), True); time.sleep(.25)
     elif part[0] == 'hold': key(vk(part[1]), False); time.sleep(int(part[2]) / 1000); key(vk(part[1]), True)
+    elif part[0] in ('down', 'up'): key(vk(part[1]), part[0] == 'up'); time.sleep(.05)   # held while the next steps are done
     elif part[0] == 'focus': focus(); time.sleep(.3)
     elif part[0] == 'wait': time.sleep(int(part[1]) / 1000)
     elif part[0] in ('click', 'mhold'):   # click:L|R[:ms]  mhold:L|R:ms (button down for ms, then up)
