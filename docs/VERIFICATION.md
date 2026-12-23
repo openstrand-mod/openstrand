@@ -207,6 +207,12 @@ Design and interfaces: [jobs.md](reference/features/jobs.md); calls: [server-api
 > other copies yet. Unknown: a MULE or gazer group beaten in a real fight (the registry counts owned members, not
 > their life, so such a group is never counted beaten); a second PC for the second copy.
 
+> **2026-12-24, live, two copies on one PC (`dskit smoke jobconvoy`).** A convoy job across two areas: a catcher trap in the first, a jump to the second
+> 20 s after the fight, a MULE trap there, and the job finished by both. Before the fix both games stayed in the set-up of the second area for as long as was
+> waited (four minutes; the same failure as on 2026-11-29): a still picture without Sam, the keys dead, and the only thing missing the readiness of Higgs's unit, which the
+> job had loaded. With `mod/higgsready.h` both were in the world again 3 to 4 s after the jump. Result: passed. Unknown: a Game Over during a job (the same
+> set-up), and the Xbox app's build, whose code reads the same but was not run.
+
 > **2026-11-27, live, two copies on one PC, a real `coop-world`.** A despawn reaches the convoy: `despawn tag K` in the
 > first copy ("Trap despawned: the convoy's copies go too.") left the second copy 0 alive 0.34 s later ("Trap despawned
 > (by the convoy).", its cleanup marked as the convoy's despawn, not cleared). `games=player` passed with the name now
