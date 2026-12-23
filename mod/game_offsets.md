@@ -16471,7 +16471,7 @@ Build 13300582, read in the pinned executable and the game's own files, tried li
 fences stood in an open field near Lake Knot, solid, were moved and went away again.
 
 - **The pieces.** The world is built from prefabs, one file each under `ds/models/building_blocks` and `ds/models/compound_blocks`: 3,312 `PrefabResource`s (vtable `0x3ba7970`) with their
-  meshes, collision and nested prefabs. Each is named by its Location and UUID; `mod/scenerykinds_data.h` lists 3,196 of them with their sizes.
+  meshes, collision and nested prefabs. Each is named by its Location and UUID; `mod/scenerykinds_data.h` lists 3,190 of them with their sizes.
 - **Its file.** A streaming reference of the mod's own (link `0x1de3f30`, ask `0x1ddf0f0` level 8) brings the file and all it needs in 60 to 130 ms; `entry+0x20` is then the prefab, and
   `*(prefab+0x20)` its `ObjectCollection`. The file is asked back (level 0, unlink `0x1de6930`) only some seconds after its last piece is gone.
 - **The entity.** The game has an empty one for this, `ds/entities/gimmick/pe_dynamic_prefab` (UUID `18763fa7-27ce-4e71-9a3c-fa58993b4a76`), a `DynamicPrefabEntity` (vtable `0x3cf9868`), spawned like any other.
