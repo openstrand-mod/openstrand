@@ -55,6 +55,7 @@ void Runtime::tickCards(uint64_t now){
     if(flyEditing){cardsKey="editor";arenaCamera=0;return;}                       // the editor has the picture (flyDraw)
     if(now<cardsAt+100)return;
     cardsAt=now;if(!cardsDrew&&config.overlay&&mod::overlay::drawing())cardsDrew=true;rivalTick(now);if(jobGlue)jobGlue->drawn(config.overlay&&mod::overlay::drawing());
+    if(!config.jobFinder&&crowd&&!config.onlineServer.empty())tickWelcome(now,inWorldNow()&&!pauseOnlyNow);   // on a server open to everyone the finder does it
     auto scene=std::make_shared<mod::overlay::Scene>();std::string key;
     const bool world=inWorldNow();
     if(config.overlay&&!world&&sampler&&now>=cardsTitleAt+200){     // the title menu itself: not its lists or questions
@@ -103,7 +104,8 @@ void Runtime::tickCards(uint64_t now){
         if(scene->catalogue.open||scene->hint.on)key+=(key.empty()?"find|":"+find|")+std::to_string(now/100);}
     if(config.overlay&&welcomeGuide&&welcomeGuide->shown(now)&&world&&!inEvent&&!pauseOnlyNow&&!scene->catalogue.open&&!(jobGlue&&jobGlue->runner())){   // the first visits: what there is to do here
         scene->play=true;scene->steps.title=welcomeGuide->title();key+="+welcome|"+welcomeGuide->title();
-        for(auto& r:welcomeGuide->rows(keyName(config.playKey),keyName(mod::quickchat::Key),config.strandboxKey?keyName(config.strandboxKey):std::string())){key+=r.done?"*":"-";scene->steps.rows.push_back({r.key,r.text,r.done});}}
+        const auto say=keyName(mod::quickchat::Key);auto named=[](unsigned k){return k?keyName(k):std::string();};
+        for(auto& r:config.jobFinder?welcomeGuide->rows({named(config.playKey),say,named(config.playKey),named(config.strandboxKey)}):welcomeGuide->rows({named(mod::help::Key),say,named(config.storyPanelKey),named(mod::grouppings::PingKey)},true)){key+=r.done?"*":"-";scene->steps.rows.push_back({r.key,r.text,r.done});}}
     if(config.overlay&&world&&!inEvent&&!pauseOnlyNow){const bool places=placesPaint(*scene),runner=rivalPaint(*scene);if(places||runner){scene->play=true;
         const auto& me=cache.local.position;scene->bodies.push_back({me[0],me[2],me[1]});for(auto& o:othersShown)if(!o.render.stale&&scene->bodies.size()<33){const auto& q=o.render.state.position;scene->bodies.push_back({q[0],q[2],q[1]});}
        key+=(key.empty()?"arena|":"+arena|")+std::to_string(now/100);}}else arenaCamera=0;

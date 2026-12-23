@@ -1,7 +1,8 @@
 #pragma once
-// The first visits to a server: what there is to do there, on a small card, each ticked off once he has done it: look who is here, say something, play a
-// job, build one. It stands for a minute or so after he arrives, longer while he tries things, and after a few visits never again. Pure: the caller says
-// what happened, draws the rows and keeps the text of `kept`.
+// The first visits: what there is to do, on a small card, each ticked off once he has done it. On a server that is open to everyone: look who is here, say
+// something, play a job, build one. In a group that plays the story: the co-op keys, who carries what, say something, point somewhere out. It stands for a
+// minute or so after he arrives, longer while he tries things, and after a few visits never again. Pure: the caller says what happened, draws the rows and
+// keeps the text of `kept`.
 #include <algorithm>
 #include <cstdint>
 #include <cstdlib>
@@ -9,7 +10,7 @@
 #include <utility>
 #include <vector>
 namespace mod::welcome {
-enum Step : unsigned { Find, Say, Play, Build, Steps };
+enum Step : unsigned { Find, Say, Play, Build, Steps,Keys=0,Group=2,Ping=3 };   // the second four: in a group (Say is the same)
 constexpr unsigned All=(1u<<Steps)-1,VisitsMost=3;constexpr uint64_t SettleMs=12000,ShowMs=75000,MoreMs=40000,DoneMs=8000;   // SettleMs: after he is in the world
 struct Row { std::string key,text;bool done=false; };
 class Guide {
@@ -31,10 +32,12 @@ public:
     bool changed(){return std::exchange(changed_,false);}
     bool shown(uint64_t now) const {return begun_&&!over_&&now<until_;}
     std::string title() const {return done()?"You know your way around":"Welcome";}
-    std::vector<Row> rows(const std::string& findKey,const std::string& sayKey,const std::string& buildKey) const {
-        std::vector<Row> v;auto add=[&](Step s,const std::string& k,const char* t){if(can_>>s&1)v.push_back({k,t,bool(did_>>s&1)});};
-        add(Find,findKey,"See who is here and what there is to play");add(Say,sayKey,"Hold it and say something: everyone reads it in their own language");
-        add(Play,findKey,"Play a job from the list");add(Build,buildKey,"Build a job of your own, from the air");return v;}
+    // keys: of the four steps, in their order.
+    std::vector<Row> rows(const std::vector<std::string>& keys,bool group=false) const {
+        static const char* const Open[Steps]={"See who is here and what there is to play","Hold it and say something: everyone reads it in their own language","Play a job from the list","Build a job of your own, from the air"};
+        static const char* const Story[Steps]={"Hold it to see every co-op key","Hold it and say something: everyone reads it in their own language","Hold it to see the order you share and who carries what","Show the others where you stand; hold it to point at a place"};
+        std::vector<Row> v;for(unsigned i=0;i<Steps&&i<keys.size();++i)if(can_>>i&1)v.push_back({keys[i],(group?Story:Open)[i],bool(did_>>i&1)});
+        return v;}
 private:
     bool done() const {return (did_&can_)==can_;}
     unsigned did_=0,visits_=0,can_=All;bool over_=false,begun_=false,changed_=false;uint64_t worldAt_=0,until_=0;

@@ -81,6 +81,7 @@ namespace mod_runtime {
             if(client.signal(ds::broadcast::SignalKind::Ping,serial,0,place,now)){
                 ++groupPingsSent;if(aimed)++groupPingsAimed;
                 groupPings.take(config.playerId,serial,game(place),now);   // on his own HUD too
+                if(welcomeGuide&&!config.jobFinder)welcomeGuide->saw(mod::welcome::Ping,now);
                 std::ostringstream o;o<<"PING sent at "<<place[0]<<","<<place[1]<<","<<place[2]<<how<<"\n";note(o.str().c_str());}
             else note(client.online()?"PING not sent: at most one every 500 ms and 20 a minute\n":"PING not sent: offline\n");
         }

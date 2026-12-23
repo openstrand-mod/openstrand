@@ -38,18 +38,22 @@ void Runtime::silence(uint64_t id,const std::string& name){
     const bool now=silenced.has(id);note(("SILENCED "+std::string(now?"":"no longer ")+std::to_string(id)+" "+name+"\n").c_str());
     finder->quiet(silenced.ids());if(chatLink)chatLink->quiet(silenced.ids());
     std::string why;if(!modFolder.empty()&&!common::replaceFile(modFolder/"silenced.txt",silenced.text(),why))note(("SILENCED not kept: "+why+"\n").c_str());}
-// The first visits to a server (welcome.h). The steps he takes are seen here and where they are taken (tickQuickChat).
+// The first visits (welcome.h): to a server open to everyone, or to a group that plays the story. The steps he takes are seen here and where they are
+// taken (tickQuickChat, tickGroupPings).
 void Runtime::tickWelcome(uint64_t now,bool world){
     if(!config.overlay||modFolder.empty())return;
-    const auto file=modFolder/"welcome.txt";using S=mod::welcome::Step;
+    const bool open=config.jobFinder;const auto file=modFolder/(open?"welcome.txt":"welcome_group.txt");using S=mod::welcome::Step;
     if(!welcomeGuide){
         std::string kept;{std::ifstream f(file);std::getline(f,kept);}
-        const unsigned can=1u<<S::Find|1u<<S::Play|(config.quickChat?1u<<S::Say:0)|(editor&&config.strandboxKey?1u<<S::Build:0);
-        welcomeGuide=std::make_unique<mod::welcome::Guide>(kept,can);if(!welcomeGuide->over())note("WELCOME the card of the first visits\n");}
+        const unsigned say=config.quickChat?1u<<S::Say:0;
+        const unsigned can=say|(open?1u<<S::Find|1u<<S::Play|(editor&&config.strandboxKey?1u<<S::Build:0):(config.helpPage?1u<<S::Keys:0)|(config.storyPanel&&config.storyPanelKey?1u<<S::Group:0)|(config.groupPings?1u<<S::Ping:0));
+        welcomeGuide=std::make_unique<mod::welcome::Guide>(kept,can);if(!welcomeGuide->over())note(open?"WELCOME the card of the first visits\n":"WELCOME the card of the first visits to a group\n");}
     auto& g=*welcomeGuide;if(world&&!inEvent)g.inWorld(now);
-    if(finder&&finder->shown())g.saw(S::Find,now);
-    if(flyEditing)g.saw(S::Build,now);
-    if(const auto* run=jobGlue?jobGlue->runner():nullptr)if(run->state()==mod::jobs::State::Running&&!editorDry)g.saw(S::Play,now);
+    if(open){
+        if(finder&&finder->shown())g.saw(S::Find,now);
+        if(flyEditing)g.saw(S::Build,now);
+        if(const auto* run=jobGlue?jobGlue->runner():nullptr)if(run->state()==mod::jobs::State::Running&&!editorDry)g.saw(S::Play,now);
+    }else{if(helpPage&&helpPage->shown())g.saw(S::Keys,now);if(storyFacts.held)g.saw(S::Group,now);}
     if(g.changed()){std::string why;if(!common::replaceFile(file,g.kept(),why))note(("WELCOME not kept: "+why+"\n").c_str());}}
 void Runtime::finderGo(uint64_t now){
     const auto* run=jobGlue?jobGlue->runner():nullptr;if(!run)return;
