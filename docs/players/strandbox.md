@@ -33,6 +33,8 @@ On the main server (**Play online** in the launcher) and in **Play solo** this i
 4. **Enter** plays it at once. You come back to the same view afterwards.
 5. **P** publishes it.
 
+On your first flights a small list, **First steps**, names five things to try and ticks them off. It goes for good when they are done, or after four flights; **H** shows every key at any time.
+
 | To | Keyboard and mouse | Controller |
 |---|---|---|
 | Fly | WASD, **E** up, **Q** down, mouse to look | Sticks and triggers |
