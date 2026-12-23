@@ -197,8 +197,8 @@ Hold **F1** in the game for the keys enabled in your session.
 | F10 (hold) | Agree to a question of your group (1 s), or skip a cutscene for yourself alone (3 s) |
 | F2 | Mark a problem in the logs for a bug report |
 
-Features still being tested add keys when their box on **Group settings** is ticked: hold X (quick
-chat), N (give blood to a downed player), hold O (player list), NumPad 1-5 (gestures). The game's own controls cover
+Features still being tested add keys when their box on **Group settings** is ticked: N (give blood to a downed player), hold O (player
+list), NumPad 1-5 (gestures). The game's own controls cover
 signs, lockers, materials and repairs.
 
 ## Handing cargo over in group play
