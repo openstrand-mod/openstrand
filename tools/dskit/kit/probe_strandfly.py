@@ -523,6 +523,33 @@ def buildings(p):
     down = len(set(re.findall(r'^STAGE record (\d+) taken down', p.log()[mark:], re.M))); up = len(set(re.findall(r'asked for as record ([1-9]\d*)', p.log()[mark:]))); p.record(f'{up} built, {down} taken down', None, [], 'ok' if up == down else 'unexpected')
 
 
+# Raw scenery of the game: (id, Location, UUID, x, y, yaw, how far back and how high the view stands).
+SCENERY = (('tent', 'ds/models/building_blocks/assh/tent/assh_tent_b101/components/assh_tent_b101_c001', '3abd776db9c433118212b48c92102311', 1160, 268, 20, 13, 7),
+           ('camp', 'ds/models/compound_blocks/manmade/tent/mnmd_tent_p017/base/mnmd_tent_p017', '74e66b9feceb3649ac46efa5e24a7778', 1186, 246, 0, 22, 11),
+           ('ruin', 'ds/models/compound_blocks/ruin/building/ruin_buld_p005/base/ruin_buld_p005', 'f508bbfa7fb3303c90ad5ff245a747cf', 1125, 240, 45, 40, 22),
+           ('wreck', 'ds/models/compound_blocks/assh/vehicle/assh_vhcl_p001/base/assh_vhcl_p001', 'f429b07d039d3cf3b5f210fcc7eac549', 1150, 278, 120, 9, 4))
+def scenery(p):
+    """The game's own scenery put where it never stood: loaded, seen, solid, moved, taken away."""
+    import re, math
+    show = r'^(SCENERY|FLYCAM|RIDE) '; p.ride('goto', *OUTDOORS); lab = lambda what, *line, **k: p.command(what, 'puppet.environment', ['scenery', *line], k.pop('expect', r'^SCENERY \d+ asked for'), capture=show, kind='native', **k)
+    fly = lambda what, *line: p.command(what, 'puppet.flycam', list(line), r'^FLYCAM ', capture=show, kind='native', stop=False)
+    top = lambda: next(iter(re.findall(r'hit (?:at )?' + r'(-?[\d.]+)[ ,]+' * 2 + r'(-?[\d.]+)', p.log()[-3000:])[-1:]), None)
+    at = {}
+    for name, where, uuid, x, y, yaw, back, high in SCENERY:
+        mark = p.mark(); rec, _ = lab(name, 'put', name, where, uuid, x, y, 'g', yaw, expect=r'^SCENERY ' + name + r' wanted at', bad=r'no such place|unknown line', stop=True)
+        got = re.findall(r'^SCENERY \S+ wanted at (\S+) (\S+) (\S+)', '\n'.join(rec['lines']), re.M); at[name] = tuple(map(float, got[0])) if got else (x, y, 149)
+        p.observe(name + ' stands', 45, show, until=r'^SCENERY ' + name + r' stands', bad=r'not tried again|SCENERY unavailable', offset=mark, stop=True)
+        if name == 'tent': p.sleep(2); p.shot('scenery-first')
+    fly('out of the body', 'on'); p.sleep(2)
+    for name, _w, _u, x, y, _yaw, back, high in SCENERY:
+        z = at[name][2]; fly(name + ' looked at', 'goto', x - back * .7071, y - back * .7071, z + high, 45, math.degrees(math.atan2(high - 2, back))); p.sleep(4); p.shot('scenery-' + name)
+        fly(name + ' from right above', 'goto', x, y, z + 40, 0, 89); p.sleep(1); fly(name + ': what is under the view', 'aim', '100')
+    lab('the tent moved', 'move', 'tent', 1166, 274, 'g', 110); p.sleep(3); z = at['tent'][2]
+    fly('where it was', 'goto', 1160 - 9, 268 - 9, z + 7, 45, 20); p.sleep(3); p.shot('scenery-moved'); fly('back to Sam', 'off'); p.sleep(3)
+    p.ride('goto', '1186', '228', '165'); p.shot('scenery-camp-before'); p.pad('he runs into the camp tent', 'key W 6000', 'wait 500'); p.command('where he is', 'puppet.ride', ['status'], r'^RIDE', capture=show, stop=False); p.shot('scenery-camp-after')
+    mark = p.mark(); lab('all of it away', 'clear'); p.observe('the last file let go', 30, show, until=r'^SCENERY file \S*ruin\S* let go', offset=mark); p.sleep(3); p.shot('scenery-gone')
+
+
 def surprise(p):
     """"Surprise me" three times: each another job, seen before it is placed, playable as it comes; the last one's things set out in a circle."""
     import re
@@ -614,6 +641,7 @@ STEPS = [('start', 'native', 'F6: Strandbox opens and the camera leaves Sam', st
          ('everything', 'native', 'enemies, cargo and a vehicle stand there while he builds', everything),
          ('songs', 'native', 'the songs, heard in the catalogue, placed, and played with the job', songs),
          ('buildings', 'native', 'every kind of building, each on its ground, looked at and taken down', buildings),
+         ('scenery', 'native', 'the game\'s own ruins, tents and wrecks at will', scenery),
          ('surprise', 'native', 'three surprises, each seen, placed and played, and things set out in a circle, a line and rows', surprise),
          ('shown', 'native', 'a group to look at while he builds, and one of three that comes', shown),
          ('enemykill', 'native', 'placed enemies killed for their points', enemykill),

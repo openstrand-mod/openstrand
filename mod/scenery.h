@@ -1,0 +1,74 @@
+#pragma once
+// The game's own scenery (ruins, MULE camp tents, fences, wrecks, rocks) standing where a job wants it, in this game only.
+// A piece is one of the game's prefab files, named by its Location and UUID (sceneykinds.h lists them; nothing of a file is
+// in this repository). Three steps, each checked before the next (game_offsets.md, "Scenery at will"):
+//   1. the file is asked for with a streaming reference of the mod's own, and kept loaded while a piece of it stands;
+//   2. the game's own empty entity for this (DynamicPrefabEntity, pe_dynamic_prefab) is spawned at the place;
+//   3. the game's own function fills it: every mesh into the picture, every collision body into the physics.
+// A piece goes the way the game's own do: its entity is removed, which takes its meshes and bodies out, and only a while
+// after the last piece of a file is gone is the file let go.
+// Set is pure (what is wanted against what stands); the game's side is Api.
+#include "arenaplan.h"
+#include "discovery.h"
+#include "entityspawn.h"
+#include "puppet.h"
+#include <array>
+#include <cstdint>
+#include <functional>
+#include <map>
+#include <string>
+#include <vector>
+namespace mod::scenery {
+using arenaplan::Uuid;
+constexpr uint64_t FillFn=0x22e78f0,TeleportFn=0x235a010;                       // fill the entity; put it elsewhere with all it has
+constexpr uint64_t EntityVtable=0x3cf9868,PrefabVtable=0x3ba7970,DsPrefabVtable=0x3e207b8,RenderWorld=0x578c130,RenderWorldVtable=0x3c0e780,
+    PhysicsWorld=0x578c140,PhysicsWorldVtable=0x3bdb328;
+constexpr uint64_t PrefabCollection=0x20,HeldPrefab=0x330,Meshes=0x338,MeshArray=0x340,Bodies=0x348,BodyArray=0x350,BodyIndex=0x70;
+constexpr const char* EmptyPath="ds/entities/gimmick/pe_dynamic_prefab";
+constexpr const char* EmptyUuid="18763fa727ce4e719a3cfa58993b4a76";
+constexpr size_t MaxLocation=200;
+bool parseUuid(const std::string&,Uuid&);                                       // 32 hex digits, in file order
+bool goodLocation(const std::string&);                                         // lower case, digits, _ / . -, with a folder
+puppet::Transform placed(const std::array<double,3>& at,float yaw);            // rows right, forward, up; 0 north, 90 east
+
+struct Want { std::string id,location;Uuid uuid{};std::array<double,3> at{};float yaw=0;
+    bool kind(const Want& o) const {return location==o.location&&uuid==o.uuid;}
+    bool place(const Want& o) const {return at==o.at&&yaw==o.yaw;} };
+enum class File:uint8_t {Loading,Ready,Failed};
+struct Filled { int meshes=0,bodies=0,inWorld=0; };                            // inWorld: bodies the physics world took
+struct Api {
+    std::function<uint64_t(const std::string&,const Uuid&,std::string& why)> open;   // a number for the file asked for; 0: why
+    std::function<File(uint64_t,std::string& why)> file;
+    std::function<void(uint64_t)> close;
+    std::function<uint64_t(const puppet::Transform&)> spawn;                   // the empty entity, on its way (0: not now)
+    std::function<entityspawn::Poll(uint64_t token,uint64_t& entity)> poll;
+    std::function<std::string(uint64_t entity,uint64_t file,Filled&)> fill;    // "" when it stands, else why not
+    std::function<bool(uint64_t entity)> alive;                                // still ours, in the world and filled
+    std::function<bool(uint64_t entity,const puppet::Transform&)> move;
+    std::function<void(uint64_t token,uint64_t entity)> end;
+};
+constexpr double NearMetres=700,FarMetres=900;                                 // built within the first, taken away beyond the second
+constexpr unsigned SpawnsPerStep=4,FilesAtOnce=8,Tries=3;
+constexpr uint64_t FileMs=30000,EntityMs=15000,KeepFileMs=8000,RetryMs=2000;
+class Set {
+public:
+    explicit Set(Api a):api_(std::move(a)){}
+    using Log=std::function<void(const std::string&)>;
+    // world: something that changes when the game loads another one (the porter); what did not survive it is built again.
+    void step(const std::vector<Want>&,const std::array<double,3>& focus,uint64_t world,uint64_t now,const Log&);
+    bool idle() const {return pieces_.empty()&&files_.empty();}
+    size_t standing() const;
+    size_t waiting() const {return pieces_.size()-standing();}
+    std::vector<uint64_t> entities() const;
+    std::string why(const std::string& id) const {auto i=failed_.find(id);return i==failed_.end()?std::string():i->second.why;}
+private:
+    struct Piece { Want want;uint64_t file=0,token=0,entity=0,at=0; };
+    struct Source { uint64_t token=0,asked=0,unused=0;bool ready=false; };
+    struct Failure { Want want;unsigned tries=0;uint64_t at=0;std::string why; };
+    void drop(Piece&,const char* why,const Log&);
+    void fail(const Want&,const std::string& why,uint64_t now,const Log&);
+    Api api_;std::map<std::string,Piece> pieces_;std::map<std::string,Source> files_;std::map<std::string,Failure> failed_;uint64_t world_=0;
+};
+// Windows only; refused (thrown) when the bytes differ from the pinned build's.
+Api nativeApi(discovery::Sampler&,std::function<uint64_t()> porter,std::function<void(const std::string&)> log);
+}

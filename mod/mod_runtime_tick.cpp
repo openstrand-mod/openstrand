@@ -197,7 +197,7 @@ namespace mod_runtime {
         TICK_ROW(tickReplayWatch,Game,tickReplayWatch(now)),
         TICK_ROW(tickPlayerColours,Always,tickPlayerColours()),TICK_ROW(tickServerFailures,Always,tickServerFailures(now)),
         Stage("chat"),TICK_ROW(tickChat,Game,tickChat(now)),TICK_ROW(tickQuickChat,Game,tickQuickChat(now)),
-        Stage("spectate"),TICK_ROW(tickSpectate,Game,tickSpectate(now)),TICK_ROW(tickFlycam,Game,tickFlycam(now)),TICK_ROW(tickStageSet,Game,tickStageSet(now)),TICK_ROW(tickSky,Game,tickSky(now)),TICK_ROW(tickJobCargo,Game,tickJobCargo(now)),TICK_ROW(tickJobVehicles,Game,tickJobVehicles(now)),TICK_ROW(tickJobSky,Game,tickJobSky(now)),TICK_ROW(tickJobBack,Game,tickJobBack(now)),TICK_ROW(tickFinder,Game,tickFinder(now)),TICK_ROW(tickCards,Game,tickCards(now)),
+        Stage("spectate"),TICK_ROW(tickSpectate,Game,tickSpectate(now)),TICK_ROW(tickFlycam,Game,tickFlycam(now)),TICK_ROW(tickStageSet,Game,tickStageSet(now)),TICK_ROW(tickScenery,Game,tickScenery(now)),TICK_ROW(tickSky,Game,tickSky(now)),TICK_ROW(tickJobCargo,Game,tickJobCargo(now)),TICK_ROW(tickJobVehicles,Game,tickJobVehicles(now)),TICK_ROW(tickJobSky,Game,tickJobSky(now)),TICK_ROW(tickJobBack,Game,tickJobBack(now)),TICK_ROW(tickFinder,Game,tickFinder(now)),TICK_ROW(tickCards,Game,tickCards(now)),
         Stage("notices"),TICK_ROW(tickNotices,Game,tickNotices(now)),
         Stage("help"),TICK_ROW(tickHelp,Game,tickHelp(now)),
         Stage("enemies"),
@@ -412,6 +412,7 @@ namespace mod_runtime {
             if(environmentReader&&commandWaiting(environmentCommand)) {
                 auto command=takeCommand(environmentCommand,"environment");
                 if(auto l=mod::commands::arguments(command,"flow",mod::runStamp())){flowLine(*l);return;}
+                if(auto l=mod::commands::arguments(command,"scenery",mod::runStamp())){sceneryLine(*l);return;}   // `scenery put|move|clear|list` (mod_runtime_scenery.cpp)
                 if(auto l=mod::commands::arguments(command,"sky",mod::runStamp())){environmentLine(*l);return;}   // `sky music list|play ID|stop`
                 if(!mod::environment::readCommand(command,mod::runStamp())){note("ENVIRONMENT ignored command for another process or malformed command\n");return;}
                 std::array<double,3> position{cache.local.position[0],cache.local.position[2],cache.local.position[1]};

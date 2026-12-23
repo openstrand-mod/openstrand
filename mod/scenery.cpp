@@ -1,0 +1,173 @@
+#include "scenery.h"
+#include "arenaload.h"
+#include "codepins.h"
+#include "gamelayout.h"
+#include <algorithm>
+#include <cmath>
+#include <cstring>
+#include <memory>
+#include <stdexcept>
+namespace mod::scenery {
+bool parseUuid(const std::string& s,Uuid& out){
+    if(s.size()!=32)return false;
+    auto digit=[](char c){return c>='0'&&c<='9'?c-'0':c>='a'&&c<='f'?c-'a'+10:-1;};
+    for(size_t i=0;i<16;++i){const int a=digit(s[2*i]),b=digit(s[2*i+1]);if(a<0||b<0)return false;out[i]=uint8_t(a*16+b);}
+    return true;}
+bool goodLocation(const std::string& s){
+    return !s.empty()&&s.size()<MaxLocation&&s.find('/')!=std::string::npos&&s.find_first_not_of("abcdefghijklmnopqrstuvwxyz0123456789_/.-")==std::string::npos;}
+puppet::Transform placed(const std::array<double,3>& at,float yaw){
+    const double a=yaw*3.14159265358979/180;const float c=float(std::cos(a)),s=float(std::sin(a));
+    puppet::Transform t;t.position=at;t.rotation={c,-s,0,s,c,0,0,0,1};return t;}
+size_t Set::standing() const {size_t n=0;for(auto& [id,p]:pieces_)n+=p.entity!=0;return n;}
+std::vector<uint64_t> Set::entities() const {std::vector<uint64_t> v;for(auto& [id,p]:pieces_)if(p.entity)v.push_back(p.entity);return v;}
+void Set::drop(Piece& p,const char* why,const Log& log){
+    if(p.token)api_.end(p.token,p.entity);
+    if(log)log("SCENERY "+p.want.id+(p.entity?" taken away (":" given up on its way (")+why+")\n");
+    p.token=p.entity=0;}
+void Set::fail(const Want& w,const std::string& why,uint64_t now,const Log& log){
+    auto& f=failed_[w.id];if(!f.want.kind(w)||!f.want.place(w))f=Failure{};
+    f.want=w;++f.tries;f.at=now;f.why=why;
+    if(log)log("SCENERY "+w.id+" "+w.location+": "+why+(f.tries>=Tries?"; not tried again":"")+"\n");}
+void Set::step(const std::vector<Want>& wants,const std::array<double,3>& focus,uint64_t world,uint64_t now,const Log& log){
+    if(world!=world_){
+        // Another world: what went with the old one is forgotten without a call; the files are the mod's own and stay.
+        if(world_)for(auto i=pieces_.begin();i!=pieces_.end();){
+            const bool stays=i->second.entity&&api_.alive(i->second.entity);
+            if(!stays&&log)log("SCENERY "+i->first+" went with its world\n");
+            if(stays)++i;else i=pieces_.erase(i);}
+        world_=world;failed_.clear();}
+    std::map<std::string,const Want*> by;for(auto& w:wants)by[w.id]=&w;
+    auto away=[&](const Want& w){return std::hypot(w.at[0]-focus[0],w.at[1]-focus[1]);};
+    for(auto i=pieces_.begin();i!=pieces_.end();){
+        auto& p=i->second;const auto w=by.find(i->first);
+        const char* why=w==by.end()?"not wanted":!w->second->kind(p.want)?"another piece in its place":away(*w->second)>FarMetres?"far away":nullptr;
+        if(!why&&p.entity&&!api_.alive(p.entity)){if(log)log("SCENERY "+i->first+" is gone: built again\n");i=pieces_.erase(i);continue;}
+        if(why){drop(p,why,log);i=pieces_.erase(i);continue;}
+        if(!w->second->place(p.want)){
+            if(p.entity){if(!api_.move(p.entity,placed(w->second->at,w->second->yaw))){drop(p,"it could not be moved",log);i=pieces_.erase(i);continue;}}
+            else if(p.token){drop(p,"moved on its way",log);p.at=now;}   // asked for again at the new place, below
+            p.want=*w->second;}
+        ++i;}
+    for(auto& [id,w]:by){
+        if(pieces_.count(id)||away(*w)>NearMetres)continue;
+        if(auto f=failed_.find(id);f!=failed_.end()&&f->second.want.kind(*w)&&f->second.want.place(*w)&&(f->second.tries>=Tries||now<f->second.at+RetryMs))continue;
+        Piece p;p.want=*w;p.at=now;pieces_.emplace(id,p);}
+    unsigned loading=0,spawned=0;for(auto& [k,f]:files_)loading+=!f.ready;
+    std::map<std::string,std::string> broken;   // a file that did not come: why, for every piece of it
+    for(auto& [k,f]:files_)if(!f.ready){std::string why;const auto s=api_.file(f.token,why);
+        if(s==File::Ready){f.ready=true;if(log)log("SCENERY file "+k+" is here after "+std::to_string(now-f.asked)+" ms\n");}
+        else if(s==File::Failed)broken[k]=why.empty()?"its file did not load":why;
+        else if(now>=f.asked+FileMs)broken[k]="its file did not come within "+std::to_string(FileMs/1000)+" s";}
+    for(auto i=pieces_.begin();i!=pieces_.end();){
+        auto& p=i->second;if(p.entity){++i;continue;}
+        const std::string key=p.want.location;auto file=files_.find(key);
+        auto lost=[&](const std::string& why){const Want w=p.want;if(p.token)api_.end(p.token,0);fail(w,why,now,log);i=pieces_.erase(i);};
+        if(auto b=broken.find(key);b!=broken.end()){lost(b->second);continue;}
+        if(file==files_.end()){
+            if(loading>=FilesAtOnce){++i;continue;}
+            std::string why;const uint64_t t=api_.open(key,p.want.uuid,why);
+            if(!t){lost(why.empty()?"its file cannot be asked for":why);continue;}
+            files_[key]={t,now,0,false};++loading;++i;continue;}
+        if(!file->second.ready){++i;continue;}
+        if(!p.token){
+            if(spawned>=SpawnsPerStep){++i;continue;}
+            p.token=api_.spawn(placed(p.want.at,p.want.yaw));p.at=now;++spawned;
+            if(!p.token){lost("the game took no entity for it");continue;}
+            ++i;continue;}
+        uint64_t e=0;const auto s=api_.poll(p.token,e);
+        if(s==entityspawn::Poll::Failed){lost("its entity did not come");continue;}
+        if(s==entityspawn::Poll::Loading){if(now>=p.at+EntityMs){lost("its entity did not come within "+std::to_string(EntityMs/1000)+" s");continue;}++i;continue;}
+        Filled f;const std::string why=api_.fill(e,file->second.token,f);
+        if(!why.empty()){const Want w=p.want;api_.end(p.token,e);fail(w,why,now,log);i=pieces_.erase(i);continue;}
+        p.entity=e;failed_.erase(i->first);
+        if(log)log("SCENERY "+i->first+" stands: "+key+", "+std::to_string(f.meshes)+" mesh(es), "+std::to_string(f.inWorld)+" of "+std::to_string(f.bodies)+" bodies solid\n");
+        ++i;}
+    // A file is let go only a while after its last piece: the pieces draw from it.
+    for(auto i=files_.begin();i!=files_.end();){
+        bool used=false;for(auto& [id,p]:pieces_)used|=p.want.location==i->first;
+        const bool gone=broken.count(i->first)>0;
+        if(used&&!gone){i->second.unused=0;++i;continue;}
+        if(!i->second.unused)i->second.unused=now;
+        if(gone||now>=i->second.unused+KeepFileMs){api_.close(i->second.token);if(log)log("SCENERY file "+i->first+" let go\n");i=files_.erase(i);}
+        else ++i;}
+}
+
+Api nativeApi(discovery::Sampler& s,std::function<uint64_t()> porter,std::function<void(const std::string&)> log){
+#ifndef _WIN32
+    (void)s;(void)porter;(void)log;throw std::runtime_error("scenery needs the game (Windows)");
+#else
+    namespace al=arenaload;
+    static const codepins::Table pins={
+        {"fill a prefab entity",FillFn,{0x40,0x53,0x55,0x57,0x48,0x81,0xec,0xd0,0x00,0x00,0x00,0x48,0x8b,0x05,-1,-1,-1,-1,0x48,0x33,0xc4,0x48,0x89,0x84,0x24,0xa8,0x00,0x00,0x00,0x4c,0x89,0x44,0x24,0x20,0x49,0x8b,0xe8,0x48,0x8b,0xda}},
+        {"teleport entity",TeleportFn,{0x48,0x8b,0xc4,0x48,0x89,0x58,0x18,0x48,0x89,0x70,0x20,0x55,0x57,0x41,0x56,0x48,0x8d,0xa8,0x48,0xff,0xff,0xff,0x48,0x81,0xec,0xa0,0x01,0x00,0x00}},
+    };
+    static codepins::Once checked;checked.require(s,pins,"scenery functions");
+    auto stream=al::native(s.base);
+    auto spawn=std::make_shared<entityspawn::Api>(entityspawn::nativeApi(s,std::move(porter),log,"SCENERY"));
+    auto* sp=&s;
+    auto q=[sp](uint64_t a,uint64_t& v){v=0;return a&&a<0x800000000000ULL&&sp->read(a,&v,8);};
+    // Mod-owned and never freed: a handle cell and the Location as an engine String per file; the engine keeps a counted
+    // reference on the text (humanload.cpp does the same), and a file asked for again takes the same block.
+    struct Block {uint64_t cell;uint64_t handle[2];struct {const char* text;uint32_t hash,pad;} key;struct {uint32_t count,hash,length,capacity;char text[MaxLocation];} string;Uuid uuid;uint64_t manager;bool used;};
+    auto blocks=std::make_shared<std::map<std::string,Block*>>();
+    struct Ref {bool readable=false;uint64_t entry=0,word=0,object=0;uint8_t flags=0;};
+    auto reference=[q](const Block* b){Ref r;uint64_t h=0;
+        if(!q(reinterpret_cast<uint64_t>(&b->cell),h)||!h||!q(h,r.entry)||!q(h+8,r.word))return r;
+        r.flags=uint8_t(r.word>>52);r.readable=!r.entry||q(r.entry+al::EntryObject,r.object);return r;};
+    // The prefab of a file that is here: its class, and a collection with something in it. 0 with the reason otherwise.
+    auto prefab=[sp,q,reference](const Block* b,std::string& why)->uint64_t{
+        const Ref r=reference(b);uint64_t vt=0,c=0,cvt=0;Uuid u{};
+        if(!r.readable||!r.entry||!sp->read(r.entry+al::EntryUuid,u.data(),16)||u!=b->uuid){why="its reference no longer names the file";return 0;}
+        if(!(r.flags&0x80)||!r.object)return 0;
+        if(!q(r.object,vt)||(vt!=sp->base+PrefabVtable&&vt!=sp->base+DsPrefabVtable)){why="the file's object is not a prefab";return 0;}
+        std::vector<uint64_t> all;
+        if(!q(r.object+PrefabCollection,c)||!c||!q(c,cvt)||cvt!=sp->base+al::CollectionClass||!al::collectionObjects(*sp,c,all)||all.empty()){why="the prefab has nothing in it";return 0;}
+        return r.object;};
+    auto count=[sp](uint64_t at){int32_t n=0;return sp->read(at,&n,4)&&n>=0&&n<65536?int(n):-1;};
+    auto stands=[sp,q,spawn](uint64_t e){uint64_t flags=0,p=0;
+        return spawn->alive(e)&&q(e+game::Entity::Flags,flags)&&(flags&bosstrap::leave::InWorld)&&q(e+HeldPrefab,p)&&p;};
+    Api a;
+    a.open=[sp,stream,blocks,reference](const std::string& location,const Uuid& uuid,std::string& why)->uint64_t{
+        const uint64_t M=al::streamingManager(*sp,why);if(!M)return 0;
+        if(!goodLocation(location)){why="not a file's Location";return 0;}
+        auto& b=(*blocks)[location];
+        if(!b){b=new Block{};b->string.count=0x10000000;b->string.hash=0xffffffff;b->string.length=uint32_t(location.size());b->string.capacity=uint32_t(MaxLocation);
+            std::memcpy(b->string.text,location.data(),location.size());b->key.text=b->string.text;b->key.hash=0xffffffff;b->cell=reinterpret_cast<uint64_t>(&b->handle[0]);}
+        if(b->used){why="its file is asked for already";return 0;}
+        const Ref clean=reference(b);if(!clean.readable||clean.entry){why="the mod's reference is not clean";return 0;}
+        b->uuid=uuid;b->manager=M;
+        stream.link(reinterpret_cast<uint64_t>(&b->cell),reinterpret_cast<uint64_t>(&b->key),uuid);
+        const Ref r=reference(b);Uuid u{};
+        if(!r.readable||!r.entry||!sp->read(r.entry+al::EntryUuid,u.data(),16)||u!=uuid||(r.word&0xfffffffffffffull)!=M){
+            if(r.readable&&r.entry)stream.unlink(reinterpret_cast<uint64_t>(&b->cell));
+            why="the game has no such file";return 0;}
+        b->used=true;stream.request(reinterpret_cast<uint64_t>(&b->cell),8);
+        return reinterpret_cast<uint64_t>(b);};
+    a.file=[prefab](uint64_t f,std::string& why){return prefab(reinterpret_cast<const Block*>(f),why)?File::Ready:why.empty()?File::Loading:File::Failed;};
+    a.close=[sp,stream,reference](uint64_t f){
+        auto* b=reinterpret_cast<Block*>(f);std::string why;const uint64_t M=al::streamingManager(*sp,why);const Ref r=reference(b);
+        if(!M||M!=b->manager||!r.readable||!r.entry)return;   // another manager, or shutting down: left alone
+        stream.request(reinterpret_cast<uint64_t>(&b->cell),0);stream.unlink(reinterpret_cast<uint64_t>(&b->cell));b->used=false;};
+    a.spawn=[spawn](const puppet::Transform& t){Uuid u{};parseUuid(EmptyUuid,u);return spawn->begin(EmptyPath,u.data(),t);};
+    a.poll=[spawn](uint64_t t,uint64_t& e){return spawn->poll(t,e);};
+    a.fill=[sp,q,prefab,spawn,count](uint64_t e,uint64_t f,Filled& out)->std::string{
+        uint64_t vt=0,held=0,world=0;std::string why;
+        if(!spawn->alive(e)||!q(e,vt)||vt!=sp->base+EntityVtable)return "the entity is not the game's empty one";
+        if(!q(e+HeldPrefab,held)||held)return "the entity has something in it already";
+        if(!q(sp->base+RenderWorld,world)||!q(world,vt)||vt!=sp->base+RenderWorldVtable)return "there is no picture to put it in";
+        if(!q(sp->base+PhysicsWorld,world)||!q(world,vt)||vt!=sp->base+PhysicsWorldVtable)return "there is no ground to put it on";
+        uint64_t p=prefab(reinterpret_cast<const Block*>(f),why);if(!p)return why.empty()?"its file is no longer here":why;
+        reinterpret_cast<void(*)(uint64_t,uint64_t*,uint64_t,uint8_t)>(sp->base+FillFn)(e,&p,e+game::Entity::Position,0);
+        if(!q(e+HeldPrefab,held)||held!=p)return "the game did not take it";
+        out.meshes=count(e+Meshes);out.bodies=count(e+Bodies);uint64_t list=0;
+        if(out.bodies>0&&q(e+BodyArray,list))for(int i=0;i<out.bodies;++i){uint64_t b=0;int32_t at=-1;if(q(list+8*uint64_t(i),b)&&sp->read(b+BodyIndex,&at,4)&&at!=-1)++out.inWorld;}
+        return out.meshes>0||out.bodies>0?std::string():"nothing of it came out";};
+    a.alive=stands;
+    a.move=[sp,stands](uint64_t e,const puppet::Transform& t){
+        if(!stands(e))return false;
+        alignas(16) puppet::Transform at=t;reinterpret_cast<void(*)(uint64_t,const void*,uint8_t,uint8_t)>(sp->base+TeleportFn)(e,&at,0,0);return true;};   // as given: not put on the ground
+    a.end=[spawn](uint64_t t,uint64_t e){spawn->end(t,e);};
+    return a;
+#endif
+}
+}
