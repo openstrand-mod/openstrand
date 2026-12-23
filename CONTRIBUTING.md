@@ -100,8 +100,9 @@ time there (`make -C world test`). Other compiler names can be set with `MINGW=.
 - **`make test` stays green**, and `make all` builds without warnings (the Makefiles use `-Werror`).
 - **Wire identity.** Every source of `mod.dll` (the `SRC` and `HEADERS` of `mod/Makefile`) defines the identity two
   games compare. The build generates it into `mod/build/identity.h` (`mod/build_id.py`); it is not committed.
-- **Network policy.** A modded game never contacts the publisher's online service. Do not weaken
-  `redirect/network_policy.h` or its defaults.
+- **Network policy.** A co-op game never contacts the publisher's online service. Do not weaken
+  `redirect/network_policy.h` or its defaults. The normal game with only the comfort switches is a start of its own
+  that never loads the co-op mod ([comfort-mode.md](docs/design/comfort-mode.md)).
 - **No input through the desktop.** Live tests drive the game through the mod's `pad.script` and test commands, never
   through `SendInput` or focus changes.
 - Report only checks that actually ran. Write "unknown" rather than guess.

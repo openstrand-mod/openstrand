@@ -326,6 +326,16 @@ Design: [jobs.md](reference/features/jobs.md#hostile-mode).
   6.5 to 7 ms a picture, 0.31 ± 0.05 ms with the view swinging, and with the truck behind him nothing (-0.03 ± 0.04 ms). So it is for less clutter; a rate that halves at a full truck, as one player reported, was not seen here.
 - **Not checked:** the labels on a floating carrier and a motorbike, with several orders on one truck. A group with other players near, a facility that levels up at the hand-in, races and timed orders, the Epic and Xbox copies.
 
+<a id="comfort"></a>
+### The normal game with only the comfort switches (`comfort.dll`)
+
+Design: [comfort-mode.md](design/comfort-mode.md).
+
+- **Without the game, 2026-12-23.** The file takes only the comfort switches; neither kind of start ticket is taken for the other; what the library imports, exports and holds is looked at when it
+  is built. On Windows, seven starts of a stand-in program through the player's proxy: with the right ticket it loads `comfort.dll` and nothing is redirected, and a foreign key, a library that could
+  open a connection, a missing file and two wrong tickets each leave the program as it is.
+- **Not checked:** everything in the game.
+
 <a id="scenery"></a>
 ### The game's own scenery in a job (`strandbox`)
 

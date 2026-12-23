@@ -190,6 +190,20 @@ The two-player lobby (a direct connection between two PCs, with `DS-` invites an
 Tailscale) was retired on 2026-12-07. To play with a friend, use a group server: **Host a game** or **Join a friend**
 with a `DSG-...` invite. Pasting an old `DS-` invite, an address or empty text gives "paste a group invite (DSG-)".
 
+## The normal game
+
+**The normal game** starts the game as Steam, Epic or the Xbox app does: with your own saves, not the co-op ones, and with the game's own
+online service, so other players' bridges, signs and likes are there as always. Nothing of co-op is in it: no other players, no server,
+no Strandbox, no keys of OpenStrand. What it adds is only the switches you turn on on that page, for players who know the game: no camera
+swing at BTs, the pages after a delivery, loading screens and cutscenes go by themselves, fewer or no labels on loaded cargo. They are the
+same switches as **I have played this before** in the Group settings, so a change here is a change there.
+
+They press keys you could press, set an option the game has or leave a picture out, and change nothing another player sees. Even so, playing
+online with any modification may be against the terms of the game or its service; the launcher says so once, before the first such start. To
+play with nothing of OpenStrand, start the game from its store as always.
+
+If the switches could not be turned on, for example after an update of the game, the game runs all the same, without them, and the launcher says why.
+
 ## Playthroughs
 
 A playthrough is one story with its own saves. Exactly one is active: the game starts with its saves.

@@ -26,6 +26,9 @@ Rules:
 3. Keep modded copies off the publisher's online service: the network policy defaults to `enforce` (loopback and
    listed partner addresses only); do not ship a change that weakens it, and never run a memory-writing feature
    under `log-only`. A private server run by the players on loopback or a listed partner address is allowed.
+   The one start with the game's own network is **The normal game** ([comfort mode](docs/design/comfort-mode.md)):
+   there `mod.dll` is never loaded, only `comfort.dll`, which has the comfort switches and nothing else. Add nothing
+   to it that another player could notice, and nothing that opens a connection (`mod/comfort_audit.py`).
 4. Every protection has a mutant that must fail its test. `make test` must stay green.
 5. Changes to `mod/config.*` need a rebuilt proxy (it embeds the config parser) and fresh probes before a launch.
    Any change to a source of `mod.dll` changes the wire identity (generated into `mod/build/identity.h` by

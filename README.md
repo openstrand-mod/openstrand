@@ -84,7 +84,8 @@ OpenStrand has two main parts and a foundation under both. [STATUS.md](STATUS.md
 
 Playing together, in either part, means seeing other players as Sam, chat, pings, handing cargo over, vehicles and a
 shared world of structures, roads and cargo. An OpenStrand server shares this between the players connected to it.
-The publisher's online service is never used. Terms: [GLOSSARY.md](docs/GLOSSARY.md).
+Co-op never uses the publisher's online service. **The normal game**, a start of its own, is the ordinary game with
+your own saves and its own online service, and only the comfort switches you choose. Terms: [GLOSSARY.md](docs/GLOSSARY.md).
 
 ## What works today
 
@@ -245,9 +246,10 @@ Security problems go to [SECURITY.md](SECURITY.md), not to a public issue.
 
 ## Privacy
 
-OpenStrand has no telemetry and sends nothing to its authors. While it runs, the game talks only to the server you
-choose and to the players in your session; the publisher's online service is blocked. Setup makes no network
-connection. Diagnostics leave your PC only when you send them.
+OpenStrand has no telemetry and sends nothing to its authors. In co-op the game talks only to the server you choose and
+to the players in your session; the publisher's online service is blocked. **The normal game** is the game as you
+bought it: it uses its own online service and your own saves, and OpenStrand's part in it opens no connection. Setup
+makes no network connection. Diagnostics leave your PC only when you send them.
 
 ## Hosting a server
 
@@ -320,8 +322,9 @@ sources in [docs/status/](docs/status/README.md).
 ## Project rules
 
 - Your own legitimately owned copy only. Nothing bypasses Steam ownership or any protection.
-- Modded games never contact the publisher's online service (`redirect/network_policy.h`). A server run by the
-  players, on loopback or a listed address, is allowed.
+- Co-op games never contact the publisher's online service (`redirect/network_policy.h`). A server run by the
+  players, on loopback or a listed address, is allowed. The normal game does, and there only the comfort switches
+  run ([comfort-mode.md](docs/design/comfort-mode.md)).
 - Development uses disposable test copies, never real saves. Players install with Setup; co-op saves stay apart from
   ordinary saves.
 - No game files in this repository. Research notes describe addresses and layouts, not game content.

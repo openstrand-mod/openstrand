@@ -77,7 +77,8 @@ Reporting a bug
 Privacy
   The mod and the launcher send nothing to the mod's author and have no telemetry. The game talks only to the co-op
   server you choose (your own, or your group's) and to the other players in your session; the publisher's online
-  service is blocked while co-op runs. Setup makes no network connection at all. Diagnostics are only what you send.
+  service is blocked while co-op runs. "The normal game" is the game as you bought it, with its own online service and
+  your own saves; OpenStrand's part in it (only the comfort switches you turn on) opens no connection. Setup makes no network connection at all. Diagnostics are only what you send.
 
 Licence: MIT (LICENSE.txt); third-party notices: THIRD-PARTY-NOTICES.txt. Not affiliated with Kojima Productions or the
 game's publishers. Source: https://github.com/openstrand-mod/openstrand
