@@ -42,6 +42,7 @@ inline constexpr std::array<uint8_t,12> XboxGateHead={0x48,0x8b,0xc4,0x48,0x89,0
 struct Places {uint32_t loadSite,load;std::array<uint8_t,12> gateHead;bool managerArgument;};
 Places places(const mod::ImageBase&);
 constexpr size_t SkipAt=0xad;constexpr uint8_t SkipBit=8;   // the manager's records; the writer's skip bit
+constexpr uint64_t TypeAt=0x34;                                    // ... and its construction type, a byte (buildkinds.h)
 constexpr size_t OwnerAt=0xb2,OnlineIdAt=0xb8,RecordIdAt=0x30;    // in a construction object
 constexpr uint32_t OwnIdsFrom=10000;                              // the player's own records are numbered from here
 constexpr uint8_t OwnerGame=0,OwnerPlayer=1,OwnerNet=2;

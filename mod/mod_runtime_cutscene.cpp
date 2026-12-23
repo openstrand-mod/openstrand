@@ -140,7 +140,7 @@ namespace mod_runtime {
         const auto pointer=[&](uint64_t a){uint64_t p=0;return a&&read(a,&p,8)?p:0;};
         const uint64_t hub=pointer(sampler->base+mod::game::UIHub::Slot);
         if(flowWatch){   // lab: the slow motion the scanner's scene asks for (its id decides the camera), and the page after a delivery
-            uint32_t demo=0;if(const auto player=cache.available?pointer(sampler->base+mod::game::DSPlayerSystem::Slot):0)read(player+0x20708,&demo,4);
+            uint32_t demo=0;if(const auto player=cache.available?pointer(sampler->base+mod::game::DSPlayerSystem::Slot):0)read(player+mod::flow::PlayerDemo,&demo,4);
             char c[160];const auto r=hub?pointer(hub+mod::flow::HubResults):0;uint8_t part=0,held=0;int32_t at=0,count=0;if(r&&pointer(r)==sampler->base+mod::flow::ResultsVtable){read(r+mod::flow::ResultsPart,&part,1);read(r+mod::flow::ResultsAuto,&held,1);read(r+mod::flow::ResultsNow,&at,4);read(r+mod::flow::ResultsCount,&count,4);}
             std::snprintf(c,sizeof c,"FLOW demo %08x results %s part %u auto %u at %d of %d\n",demo,r?"up":"none",part,held,at,count);if(flowSaw!=c){flowSaw=c;note(c);}}
         if(config.skipResults&&hub){using P=mod::flow::Page;const auto did=flowResults.tick(read,write,pointer(hub+mod::flow::HubResults),[this](uint64_t r){return sampler->base+r;});

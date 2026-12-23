@@ -17,8 +17,9 @@ using Write=std::function<bool(uint64_t at,const void* from,size_t n)>;
 enum class Scenes : uint8_t { Off, Repeated, All };
 std::optional<Scenes> scenesOf(const std::string&);
 const char* scenesName(Scenes);
-// Build 13300582.
+// Build 13300582 (game_offsets.md, "What a player sees again and again").
 constexpr uint64_t OptionCameraOnce=36,PlayerSeen=0x10382;                    // EDSPlayerProfileValueType::OdradekDemoSkip; two marks side by side
+constexpr uint64_t PlayerDemo=0x20708;                                    // DSPlayerSystem: the scripted camera or gesture he is in, 0 none
 constexpr uint64_t HubResults=0x288,ResultsVtable=0x3e90138,OrderPageVtable=0x3e90218,PorterPageVtable=0x3e90298,MenuVtable=0x3e8ed10;
 constexpr uint64_t ResultsAuto=0x22,ResultsPart=0x28,ResultsParts=0x38,ResultsCount=0x48,ResultsNow=0x58,ResultsOrder=0x60,ResultsPorter=0x68,PageMenu=0x30,PageDone=0x40,MenuUp=0xa8,MenuBusy=0xa9,MenuNext=0x141;
 constexpr uint64_t SceneList=0x7c0b010;constexpr size_t ScenesListed=400;     // the scenes the game counts how often they were seen: 16 bytes each

@@ -151,7 +151,7 @@ constexpr uint64_t Image=0x140000000ULL,Mgr=0x20000000ULL,Pool=0x30000000ULL,Res
 constexpr uint64_t E1=0x50000000ULL,A1=0x51000000ULL,E2=0x50001000ULL,A2=0x51001000ULL,SamAgent=0x52000000ULL;
 struct Game {
     testsup::Memory mem;stim::Calls calls;unsigned created=0,cap=100,removes=0,lockDepth=0,locks=0;bool removeUnderLock=true,lockedRemove=true;
-    std::map<uint64_t,uint64_t> agentOf;std::atomic<int> slow{0};std::thread::id slowThread;std::atomic<int> entered{0};
+    std::map<uint64_t,uint64_t> agentOf;std::atomic<int> slow{0};std::thread::id slowThread;std::atomic<int> entered{0};std::atomic<bool> letGo{false};   // the slow thread stays inside until it is let go
     uint64_t copyNode=0;
     Game(){
         mem.put<uint64_t>(Image+stim::ManagerGlobal,Mgr);mem.put<uint64_t>(Mgr+stim::LiveOff,0);mem.put<uint64_t>(Mgr+stim::ThreadSafeOff,0);
@@ -160,7 +160,7 @@ struct Game {
         calls.read=[this](uint64_t a,void* o,size_t n){return mem.read(a,o,n);};
         calls.write=[this](uint64_t a,const void* p,size_t n){mem.put_bytes(a,p,n);return true;};
         calls.store32=[this](uint64_t a,uint32_t v){
-            if(slow.load()&&std::this_thread::get_id()==slowThread){entered=1;slow=0;std::this_thread::sleep_for(std::chrono::milliseconds(150));}
+            if(slow.load()&&std::this_thread::get_id()==slowThread){entered=1;slow=0;for(int i=0;i<10000&&!letGo.load();++i)std::this_thread::sleep_for(std::chrono::milliseconds(1));}
             mem.put<uint32_t>(a,v);return true;};
         calls.cas64=[this](uint64_t a,uint64_t want,uint64_t to){if(mem.get<uint64_t>(a)!=want)return false;mem.put<uint64_t>(a,to);return true;};
         calls.create=[this](uint64_t mgr,uint64_t res,const double* place,const float* vel,uint64_t agent)->uint64_t{
@@ -267,7 +267,7 @@ void stimuli(){
      CHECK(g.entered.load()==1);
      s.release(7,10);   // unpublished while the guard is still inside
      s.tick(12);CHECK(g.live(n)&&g.removes==0);   // the guard is busy: no remove
-     t.join();
+     g.letGo=true;t.join();
      s.tick(13);CHECK(!g.live(n)&&g.removes==1);}
     // A node whose step 1 was undone (the agent back) is still ours: step 1 again, never a remove.
     {Game g;stim::Stimuli s(g.calls,Image);s.place(7,E1,Porter,{1,2,3},v0,1,0);const uint64_t n=g.node(0);
