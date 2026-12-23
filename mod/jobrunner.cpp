@@ -269,7 +269,7 @@ void Glue::handle(jobs::Out& o,const jobaction::Facts& f,uint64_t now,const jobs
         auto no=gate_.check(d,f,now);
         if(!no.empty()){
             refused_.push_back(what+": "+no);if(refused_.size()>PostsKept)refused_.erase(refused_.begin());
-            say("A trap did not run ("+what+"): "+no+".",true);
+            log_.push_back("JOB trap "+what+" refused: "+no+"\n");say("Something did not come: "+no+".",true);
             if(d.action.kind==jobs::ActionKind::Arena&&d.step==0){jobs::Out r;runner_->arenaRefused(d.trigger,r);for(auto& n:r.notes)say(n.text,n.warning);}
             if(d.action.kind==jobs::ActionKind::BossTrap){jobs::Out r;runner_->trapRefused(d.trigger,no,r);}
             if(d.action.kind==jobs::ActionKind::Spawn&&!d.remote)notMade(d.trigger,no);
@@ -281,7 +281,7 @@ void Glue::handle(jobs::Out& o,const jobaction::Facts& f,uint64_t now,const jobs
             std::string no;
             for(auto& [serial,w]:arenaFights_)if(w.boss==d.action.boss)no="another "+d.action.boss+" trap's fight runs";
             if(!no.empty()){refused_.push_back(what+": "+no);if(refused_.size()>PostsKept)refused_.erase(refused_.begin());
-                say("A trap did not run ("+what+"): "+no+".",true);jobs::Out r;runner_->trapRefused(d.trigger,no,r);continue;}
+                log_.push_back("JOB trap "+what+" refused: "+no+"\n");say("Something did not come: "+no+".",true);jobs::Out r;runner_->trapRefused(d.trigger,no,r);continue;}
             Trap k{d.action.kind,d.trigger,trapStage(d.trigger,d.stage),0,false,true,++arenaSerial_};traps_.push_back(k);
             arenaFights_[k.serial]=ArenaWant{true,true,d.action.boss,d.action.at,k.serial,d.trigger};
             const std::string place=jobaction::gamePlace(d.action.at);
@@ -441,7 +441,7 @@ void Glue::spawnResult(const std::string& verb,const std::string& refused,uint32
 #endif
         const Trap k=it->second;spawns_.erase(it);
         if(refused.empty()){log_.push_back("JOB trap "+verb+" ran\n");return;}
-        say("The trap did not start ("+std::string(jobs::actionName(k.kind))+"): "+refused+".",true);
+        log_.push_back(std::string("JOB trap ")+jobs::actionName(k.kind)+" refused by the game: "+refused+"\n");say("They did not come: "+refused+".",true);
         refused_.push_back(std::string(jobs::actionName(k.kind))+": "+refused);if(refused_.size()>PostsKept)refused_.erase(refused_.begin());
         for(auto t=traps_.begin();t!=traps_.end();++t)if(t->kind==k.kind&&t->trigger==k.trigger&&t->key==k.key){traps_.erase(t);break;}   // nothing to clean up
         if(k.kind==jobs::ActionKind::Spawn&&!k.remote)notMade(k.trigger,refused);
@@ -549,7 +549,7 @@ void Glue::tick(const jobs::Sample& s,const jobaction::Facts& f,uint64_t now){
         log_.push_back(b);
         if(runner_->mode()==jobs::Mode::Hostile){log_.push_back("JOB hostile score "+scoreJson()+"\n");say("Hostile result: "+std::to_string(landedOut_)+" hits landed, "+std::to_string(hitsLanded_)+" taken.");}}
     if(st!=lastState_&&st==jobs::State::Finished&&!mine_.finished&&!jobs::pointsOf(runner_->job())){mine_.finished=true;mine_.finishedAt=beganAt_?beganAt_+runner_->result():now;}
-    if(st!=lastState_&&st==jobs::State::Finished&&jobs::pointsOf(runner_->job()))say(runner_->job().name+": "+outcome());
+    if(st!=lastState_&&st==jobs::State::Finished&&jobs::pointsOf(runner_->job()))say(outcome());
     if(st!=lastState_&&(st==jobs::State::Failed||st==jobs::State::Abandoned))mine_.out=true;
     if(st==jobs::State::Running&&lastState_!=jobs::State::Running&&lastState_!=jobs::State::Suspended)beganAt_=now-std::min(now,runner_->elapsed());
     if(st!=lastState_){log_.push_back(std::string("JOB state ")+jobs::stateName(lastState_)+" -> "+jobs::stateName(st)+"\n");lastState_=st;}

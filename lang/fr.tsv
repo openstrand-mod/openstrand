@@ -3035,6 +3035,79 @@ Go!	Go !
 {1}: go to the start ({#2} m).	{1} : allez au départ ({#2} m).
 {1} finished in {#2}.	{1} terminée en {#2}.
 Not at the start of {1} when it started: go back and start it again.	Pas au départ de {1} quand elle a démarré : retournez-y et relancez-la.
+{1} finished in {2} ({3} of penalties).	{1} terminée en {2} (dont {3} de pénalité).
+{1} failed: {2}.	{1} a échoué : {2}.
+{1} abandoned: {2}.	{1} abandonnée : {2}.
+{1} abandoned.	{1} abandonnée.
+{1} started.	{1} a commencé.
+Stage {1}/{2}	Étape {1}/{2}
+Start it when ready.	Lancez-la quand vous êtes prêt.
+{1} starts with the countdown: go back to the start.	{1} commence au compte à rebours : retournez au départ.
+Carry at least {1} cases to start {2}.	Portez au moins {1} cargaisons pour commencer {2}.
+Against the rules: {1}.	Contre les règles : {1}.
+Penalty {1} s: {2}.	Pénalité de {1} s : {2}.
+Boss beaten.	Boss vaincu.
+Catcher beaten.	Attrapeur vaincu.
+Titan beaten.	Titan vaincu.
+Whale beaten.	Baleine vaincue.
+They are beaten.	Ils sont vaincus.
+They are beaten (by the convoy).	Ils sont vaincus (par le convoi).
+Back in the corridor.	De retour dans le couloir.
+Leaving the line's corridor: {1} s.	Vous quittez le couloir de la ligne : {1} s.
+Corridor: {1} m away.	Le couloir est à {1} m.
+{1}: +{#2} points.	{1} : +{#2} points.
+Boss beaten: +{#1} points.	Boss vaincu : +{#1} points.
+Enemies beaten: +{#1} points.	Ennemis vaincus : +{#1} points.
+{1} reached.	{1} : atteint.
+A player joined the convoy.	Quelqu’un a rejoint le convoi.
+Something did not come: {1}.	Quelque chose n’est pas arrivé : {1}.
+They did not come: {1}.	Ils ne sont pas arrivés : {1}.
+No answer: this server cannot start jobs together.	Pas de réponse : ce serveur ne peut pas lancer de missions ensemble.
+You join {1} in {2} s.	Vous rejoignez {1} dans {2} s.
+{1} joins.	{1} se joint à vous.
+Someone joins.	Quelqu’un se joint à vous.
+{1} starts {2} together in {3} s.	{1} lance {2} ensemble dans {3} s.
+Hostile result: {1} hits landed, {2} taken.	Résultat : {1} coups portés, {2} reçus.
+Your shove landed on {1}.	Votre bousculade a touché {1}.
+Your battery drain landed on {1}.	Votre décharge de batterie a touché {1}.
+{1} shoved you.	{1} vous a bousculé.
+{1} drained your battery.	{1} a vidé votre batterie.
+No shove: {1}.	Pas de bousculade : {1}.
+Job not loaded: {1}.	Mission non chargée : {1}.
+Job unloaded: not on this server: {1}.	Mission déchargée, pas sur ce serveur : {1}.
+Liked.	Vous aimez.
+Published: {1}.	Publiée : {1}.
+Not asked: {1}.	Pas demandé : {1}.
+You win, {#1} points to {#2}.	Vous gagnez, {#1} points à {#2}.
+{1} wins, {#2} points to {#3}.	{1} gagne, {#2} points à {#3}.
+A draw at {#1} points.	Égalité à {#1} points.
+{#1} points together.	{#1} points ensemble.
+out of time	temps écoulé
+left the corridor	sortie du couloir
+rode a vehicle	trajet en véhicule
+too fast on foot	trop rapide à pied
+put the cargo down	cargaison posée
+died	mort
+went down	à terre
+was caught by BTs	capture par des Échoués
+teleported	téléportation
+the boss won	le boss a gagné
+the titan won	le titan a gagné
+the whale won	la baleine a gagné
+the catcher won	l’attrapeur a gagné
+the convoy broke a rule	le convoi a enfreint une règle
+what has to be beaten did not come	ce qu’il fallait vaincre n’est pas arrivé
+what has to be beaten did not come ({1})	ce qu’il fallait vaincre n’est pas arrivé ({1})
+stopped by the player	arrêt volontaire
+unloaded	déchargée
+another job was loaded	une autre mission a été chargée
+the others are done	les autres ont fini
+the draft was put away	le brouillon a été rangé
+dry run stopped	essai arrêté
+not on this server	pas sur ce serveur
+the porter is down	Sam est à terre
+a game event runs	une scène du jeu est en cours
+the porter is not in the world	Sam n’est pas dans le monde
 {1} of {#2}	{1} sur {#2}
 1st	1er
 2nd	2e

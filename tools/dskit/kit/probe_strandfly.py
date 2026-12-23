@@ -473,7 +473,7 @@ def enough(p):
     mark = p.mark(); p.pad('Enter: played', 'key ENTER 150', 'wait 14000', expect=r'^JOB state held -> running', capture=show, stop=True); p.observe('the first wave', 60, show, until=r'^SPAWNREG group .* mule ready in', offset=mark); p.sleep(6)
     p.report['enough_early'] = len(re.findall(r'^JOB action spawn', p.log()[mark:], re.M)); at = p.mark()
     p.command('it is beaten', 'puppet.cargo', ['killgroup', 'tag', '1'], r'killgroup|KILL|^SPAWNREG', capture=show, stop=False)
-    p.observe('the others come, the trap is not cleared', 25, show, until=r'^SPAWNREG group .* mule ready in', bad=r'Trap cleared', offset=at); p.shot('enough-came')
+    p.observe('the others come, the trap is not cleared', 25, show, until=r'^SPAWNREG group .* mule ready in', bad=r'They are beaten', offset=at); p.shot('enough-came')
     p.observe('and why', 1, show, until=r'^STRANDBOX set off \S+: MULE: 1 of the others is beaten', offset=at); print('enough early:', p.report['enough_early'])
     job('the dry run stopped', 'back'); job('closed', 'close')
 

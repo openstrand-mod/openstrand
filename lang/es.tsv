@@ -3035,6 +3035,79 @@ Go!	¡Ya!
 {1}: go to the start ({#2} m).	{1}: ve al inicio ({#2} m).
 {1} finished in {#2}.	{1} terminado en {#2}.
 Not at the start of {1} when it started: go back and start it again.	No estabas en el inicio de {1} cuando empezó: vuelve y empieza otra vez.
+{1} finished in {2} ({3} of penalties).	{1} terminado en {2} ({3} de penalización).
+{1} failed: {2}.	{1} ha fracasado: {2}.
+{1} abandoned: {2}.	{1} abandonado: {2}.
+{1} abandoned.	{1} abandonado.
+{1} started.	{1} ha empezado.
+Stage {1}/{2}	Etapa {1}/{2}
+Start it when ready.	Empiézalo cuando quieras.
+{1} starts with the countdown: go back to the start.	{1} empieza con la cuenta atrás: vuelve al inicio.
+Carry at least {1} cases to start {2}.	Lleva al menos {1} bultos para empezar {2}.
+Against the rules: {1}.	Contra las reglas: {1}.
+Penalty {1} s: {2}.	Penalización de {1} s: {2}.
+Boss beaten.	Jefe derrotado.
+Catcher beaten.	Capturador derrotado.
+Titan beaten.	Titán derrotado.
+Whale beaten.	Ballena derrotada.
+They are beaten.	Han sido derrotados.
+They are beaten (by the convoy).	Han sido derrotados (por el convoy).
+Back in the corridor.	De vuelta en el corredor.
+Leaving the line's corridor: {1} s.	Sales del corredor de la línea: {1} s.
+Corridor: {1} m away.	El corredor está a {1} m.
+{1}: +{#2} points.	{1}: +{#2} puntos.
+Boss beaten: +{#1} points.	Jefe derrotado: +{#1} puntos.
+Enemies beaten: +{#1} points.	Enemigos derrotados: +{#1} puntos.
+{1} reached.	{1}: alcanzado.
+A player joined the convoy.	Alguien se ha unido al convoy.
+Something did not come: {1}.	Algo no ha llegado: {1}.
+They did not come: {1}.	No han llegado: {1}.
+No answer: this server cannot start jobs together.	Sin respuesta: este servidor no puede empezar trabajos en grupo.
+You join {1} in {2} s.	Te unes a {1} en {2} s.
+{1} joins.	{1} se une.
+Someone joins.	Alguien se une.
+{1} starts {2} together in {3} s.	{1} empieza {2} en grupo en {3} s.
+Hostile result: {1} hits landed, {2} taken.	Resultado: {1} golpes dados, {2} recibidos.
+Your shove landed on {1}.	Tu empujón ha alcanzado a {1}.
+Your battery drain landed on {1}.	Tu descarga de batería ha alcanzado a {1}.
+{1} shoved you.	{1} te ha empujado.
+{1} drained your battery.	{1} te ha descargado la batería.
+No shove: {1}.	Sin empujón: {1}.
+Job not loaded: {1}.	Trabajo no cargado: {1}.
+Job unloaded: not on this server: {1}.	Trabajo descargado, no está en este servidor: {1}.
+Liked.	Te gusta.
+Published: {1}.	Publicado: {1}.
+Not asked: {1}.	No se ha preguntado: {1}.
+You win, {#1} points to {#2}.	Ganas, {#1} puntos a {#2}.
+{1} wins, {#2} points to {#3}.	{1} gana, {#2} puntos a {#3}.
+A draw at {#1} points.	Empate a {#1} puntos.
+{#1} points together.	{#1} puntos en total.
+out of time	se acabó el tiempo
+left the corridor	fuera del corredor
+rode a vehicle	uso de vehículo
+too fast on foot	demasiado rápido a pie
+put the cargo down	carga abandonada
+died	muerte
+went down	caída
+was caught by BTs	captura por EV
+teleported	teletransporte
+the boss won	ha ganado el jefe
+the titan won	ha ganado el titán
+the whale won	ha ganado la ballena
+the catcher won	ha ganado el capturador
+the convoy broke a rule	el convoy ha roto una regla
+what has to be beaten did not come	lo que hay que derrotar no ha llegado
+what has to be beaten did not come ({1})	lo que hay que derrotar no ha llegado ({1})
+stopped by the player	detenido a mano
+unloaded	descargado
+another job was loaded	se ha cargado otro trabajo
+the others are done	los demás han terminado
+the draft was put away	se ha guardado el borrador
+dry run stopped	prueba detenida
+not on this server	no está en este servidor
+the porter is down	Sam ha caído
+a game event runs	hay una escena del juego en marcha
+the porter is not in the world	Sam no está en el mundo
 {1} of {#2}	{1} de {#2}
 1st	1.º
 2nd	2.º

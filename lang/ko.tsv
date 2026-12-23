@@ -3035,6 +3035,79 @@ Go!	출발!
 {1}: go to the start ({#2} m).	{1}: 출발점으로 가요 ({#2} m).
 {1} finished in {#2}.	{1}: {#2} 만에 완료했어요.
 Not at the start of {1} when it started: go back and start it again.	시작됐을 때 {1}의 출발점에 없었어요. 돌아가서 다시 시작해요.
+{1} finished in {2} ({3} of penalties).	{1} 완료, {2} (그중 벌칙 {3}).
+{1} failed: {2}.	{1} 실패: {2}.
+{1} abandoned: {2}.	{1} 중단: {2}.
+{1} abandoned.	{1} 중단.
+{1} started.	{1} 시작.
+Stage {1}/{2}	단계 {1}/{2}
+Start it when ready.	준비되면 시작하세요.
+{1} starts with the countdown: go back to the start.	{1}: 카운트다운으로 시작해요. 출발점으로 돌아가세요.
+Carry at least {1} cases to start {2}.	{2}: 시작하려면 화물을 {1}개 이상 들어야 해요.
+Against the rules: {1}.	규칙 위반: {1}.
+Penalty {1} s: {2}.	벌칙 {1}초: {2}.
+Boss beaten.	보스를 쓰러뜨렸어요.
+Catcher beaten.	캐처를 쓰러뜨렸어요.
+Titan beaten.	타이탄을 쓰러뜨렸어요.
+Whale beaten.	고래를 쓰러뜨렸어요.
+They are beaten.	모두 쓰러뜨렸어요.
+They are beaten (by the convoy).	모두 쓰러뜨렸어요 (호송대가).
+Back in the corridor.	다시 경로 안이에요.
+Leaving the line's corridor: {1} s.	선의 경로를 벗어나고 있어요: {1}초.
+Corridor: {1} m away.	경로까지 {1} m.
+{1}: +{#2} points.	{1}: +{#2}점.
+Boss beaten: +{#1} points.	보스 쓰러뜨림: +{#1}점.
+Enemies beaten: +{#1} points.	적 쓰러뜨림: +{#1}점.
+{1} reached.	{1} 도착.
+A player joined the convoy.	누군가 호송대에 들어왔어요.
+Something did not come: {1}.	나타나지 않은 것이 있어요: {1}.
+They did not come: {1}.	나타나지 않았어요: {1}.
+No answer: this server cannot start jobs together.	답이 없어요: 이 서버에서는 임무를 함께 시작할 수 없어요.
+You join {1} in {2} s.	{2}초 뒤 {1}에 들어가요.
+{1} joins.	{1} 님이 들어와요.
+Someone joins.	누군가 들어와요.
+{1} starts {2} together in {3} s.	{1} 님이 {3}초 뒤 {2} 임무를 함께 시작해요.
+Hostile result: {1} hits landed, {2} taken.	결과: 맞힌 횟수 {1}, 맞은 횟수 {2}.
+Your shove landed on {1}.	{1} 님을 밀쳤어요.
+Your battery drain landed on {1}.	{1} 님의 배터리를 빼앗았어요.
+{1} shoved you.	{1} 님이 당신을 밀쳤어요.
+{1} drained your battery.	{1} 님이 당신의 배터리를 빼앗았어요.
+No shove: {1}.	밀치기 안 됨: {1}.
+Job not loaded: {1}.	임무를 불러오지 못했어요: {1}.
+Job unloaded: not on this server: {1}.	임무를 내렸어요. 이 서버에서는 안 돼요: {1}.
+Liked.	좋아요를 눌렀어요.
+Published: {1}.	올렸어요: {1}.
+Not asked: {1}.	묻지 않았어요: {1}.
+You win, {#1} points to {#2}.	승리, {#1}점 대 {#2}점.
+{1} wins, {#2} points to {#3}.	{1} 승리, {#2}점 대 {#3}점.
+A draw at {#1} points.	{#1}점으로 무승부.
+{#1} points together.	함께 {#1}점.
+out of time	시간 초과
+left the corridor	경로를 벗어남
+rode a vehicle	차량을 탐
+too fast on foot	걸어서는 너무 빠름
+put the cargo down	화물을 내려놓음
+died	사망
+went down	쓰러짐
+was caught by BTs	BT에게 붙잡힘
+teleported	순간 이동함
+the boss won	보스가 이김
+the titan won	타이탄이 이김
+the whale won	고래가 이김
+the catcher won	캐처가 이김
+the convoy broke a rule	호송대가 규칙을 어김
+what has to be beaten did not come	쓰러뜨려야 할 적이 나타나지 않음
+what has to be beaten did not come ({1})	쓰러뜨려야 할 적이 나타나지 않음 ({1})
+stopped by the player	직접 멈춤
+unloaded	내림
+another job was loaded	다른 임무를 불러옴
+the others are done	다른 사람들이 끝냄
+the draft was put away	초안을 치움
+dry run stopped	시험을 멈춤
+not on this server	이 서버에 없음
+the porter is down	샘이 쓰러져 있음
+a game event runs	게임 장면이 진행 중
+the porter is not in the world	샘이 월드에 없음
 {1} of {#2}	{#2}명 중 {1}
 1st	1등
 2nd	2등

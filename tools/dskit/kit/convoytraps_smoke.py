@@ -770,7 +770,7 @@ def cleared():
         v['cleared'] = dict(s1_alive=b.get('alive'), seconds_after_s0=round(b['at'] - a['at'], 2) if got else None, rtt=[a.get('rtt'), b.get('rtt')])
         check('cleared_s1_none_alive', bool(got))
         check('cleared_in_time', bool(got) and synced(a['at'], b['at'], S['sync_s']))
-        v['cleared_lines'] = [re.findall(r'^JOB (?:Trap cleared[^\n]*|Trap despawned[^\n]*|action cleanup of spawn[^\n]*)', new(s, marks), re.M)[-3:] for s in (0, 1)]
+        v['cleared_lines'] = [re.findall(r'^JOB (?:They are beaten[^\n]*|Trap despawned[^\n]*|action cleanup of spawn[^\n]*)', new(s, marks), re.M)[-3:] for s in (0, 1)]
     else:
         why = 'killgroup is not in this build: a despawn gives the group back without beating it, so no TrapCleared is sent'
         live.skip('cleared_s1_none_alive', why); live.skip('cleared_in_time', why)

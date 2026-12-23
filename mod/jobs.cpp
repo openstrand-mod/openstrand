@@ -1000,7 +1000,7 @@ void Runner::breach(unsigned r,const std::string& why,uint64_t ms,Out& out){
     const Restriction& x=job_.restrictions[r];
     breaches_.push_back({r,ms,why});send(EventKind::Breach,uint16_t(r),out);
     switch(x.on){
-    case On::Warn:out.notes.push_back({"Rule broken ("+std::string(ruleName(x.rule))+"): "+why+".",true});break;
+    case On::Warn:out.notes.push_back({"Against the rules: "+why+".",true});break;
     case On::Penalty:penaltyMs_+=uint64_t(x.penalty)*1000;out.notes.push_back({"Penalty "+std::to_string(x.penalty)+" s: "+why+".",true});break;
     case On::Fail:failedRule_=uint16_t(r);end(State::Failed,why,ms,out);break;}
 }
@@ -1132,7 +1132,7 @@ void Runner::running(const Sample& s,Out& out){
 #ifndef MUTANT_JOB_CLEARED_UNFIRED
         if(!(convoy_.firedBy(t,self_)||convoy_.fired(t)))continue;   // only a trap this run set off
 #endif
-        beaten_.insert(t);out.notes.push_back({"Trap cleared.",false});
+        beaten_.insert(t);out.notes.push_back({"They are beaten.",false});
         // A convoy: cleared once for everyone (the others take it as cleared and give their copies back).
         auto& y=trapSync_[t];if(mode_==Mode::Coop&&!y.cleared){y.cleared=true;send(EventKind::TrapCleared,uint16_t(t),out);}}
     // A convoy's spawn traps: each boss member's life sent when it drops (one shared life), a trap given back here (its
@@ -1485,7 +1485,7 @@ void Runner::spawnRefused(unsigned t,const std::string& why,Out& out){
 #ifndef MUTANT_JOB_SPAWN_REFUSED_WAITS
     for(size_t s=stage_;s<job_.stages.size();++s){if(job_.stages[s].any)continue;
         for(auto& o:job_.stages[s].objectives)if(o.kind==ObjectiveKind::Defeat&&o.trigger==job_.triggers[t].id){
-            failedRule_=0xffff;end(State::Failed,"a trap it needs did not start"+(why.empty()?std::string():" ("+why+")"),lastMs_,out);return;}}
+            failedRule_=0xffff;end(State::Failed,"what has to be beaten did not come"+(why.empty()?std::string():" ("+why+")"),lastMs_,out);return;}}
 #else
     (void)why;(void)out;
 #endif
@@ -1515,7 +1515,7 @@ void Runner::remote(const TeamEvent& e,Out& out){
         if(e.kind==EventKind::TrapCleared){
 #ifndef MUTANT_JOB_TRAP_CLEARED_LOCAL
             y.cleared=true;
-            if(!beaten_.count(t)){beaten_.insert(t);out.notes.push_back({"Trap cleared (by the convoy).",false});}
+            if(!beaten_.count(t)){beaten_.insert(t);out.notes.push_back({"They are beaten (by the convoy).",false});}
 #endif
             out.traps.push_back({t,-1,0,true,e.kind});return;}
         // TrapGone, TrapDespawned: this game's copy given back once (not when it is gone or beaten here already); the

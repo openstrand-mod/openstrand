@@ -3035,6 +3035,79 @@ Go!	Вперёд!
 {1}: go to the start ({#2} m).	{1}: идите к старту ({#2} м).
 {1} finished in {#2}.	{1}: завершено за {#2}.
 Not at the start of {1} when it started: go back and start it again.	Вас не было на старте ({1}), когда он начался: вернитесь и начните снова.
+{1} finished in {2} ({3} of penalties).	{1}: финиш за {2} (из них штраф {3}).
+{1} failed: {2}.	{1}: провал, {2}.
+{1} abandoned: {2}.	{1} прервано: {2}.
+{1} abandoned.	{1} прервано.
+{1} started.	{1}: старт.
+Stage {1}/{2}	Этап {1}/{2}
+Start it when ready.	Начинайте, когда будете готовы.
+{1} starts with the countdown: go back to the start.	{1} начинается с обратного отсчёта: вернитесь к старту.
+Carry at least {1} cases to start {2}.	Чтобы начать {2}, несите грузов не меньше: {1}.
+Against the rules: {1}.	Против правил: {1}.
+Penalty {1} s: {2}.	Штраф {1} с: {2}.
+Boss beaten.	Босс побеждён.
+Catcher beaten.	Ловец побеждён.
+Titan beaten.	Титан побеждён.
+Whale beaten.	Кит побеждён.
+They are beaten.	Они побеждены.
+They are beaten (by the convoy).	Они побеждены (караваном).
+Back in the corridor.	Снова в коридоре.
+Leaving the line's corridor: {1} s.	Вы покидаете коридор линии: {1} с.
+Corridor: {1} m away.	До коридора {1} м.
+{1}: +{#2} points.	{1}: +{#2} очков.
+Boss beaten: +{#1} points.	Босс побеждён: +{#1} очков.
+Enemies beaten: +{#1} points.	Враги побеждены: +{#1} очков.
+{1} reached.	{1}: достигнуто.
+A player joined the convoy.	К каравану присоединяется игрок.
+Something did not come: {1}.	Кое-что не появилось: {1}.
+They did not come: {1}.	Они не появились: {1}.
+No answer: this server cannot start jobs together.	Нет ответа: этот сервер не умеет начинать задания вместе.
+You join {1} in {2} s.	Вы присоединитесь к {1} через {2} с.
+{1} joins.	{1} присоединяется.
+Someone joins.	Кто-то присоединяется.
+{1} starts {2} together in {3} s.	{1} начинает {2} вместе через {3} с.
+Hostile result: {1} hits landed, {2} taken.	Итог: нанесено ударов {1}, получено {2}.
+Your shove landed on {1}.	Ваш толчок попадает в цель: {1}.
+Your battery drain landed on {1}.	Вы разряжаете батарею: {1}.
+{1} shoved you.	{1} толкает вас.
+{1} drained your battery.	{1} разряжает вашу батарею.
+No shove: {1}.	Толчка нет: {1}.
+Job not loaded: {1}.	Задание не загружено: {1}.
+Job unloaded: not on this server: {1}.	Задание выгружено, на этом сервере его нет: {1}.
+Liked.	Вам нравится.
+Published: {1}.	Опубликовано: {1}.
+Not asked: {1}.	Не запрошено: {1}.
+You win, {#1} points to {#2}.	Вы побеждаете, {#1} очков против {#2}.
+{1} wins, {#2} points to {#3}.	{1} побеждает, {#2} очков против {#3}.
+A draw at {#1} points.	Ничья, {#1} очков.
+{#1} points together.	{#1} очков вместе.
+out of time	время вышло
+left the corridor	выход из коридора
+rode a vehicle	поездка на транспорте
+too fast on foot	слишком быстро пешком
+put the cargo down	груз оставлен
+died	гибель
+went down	падение без сил
+was caught by BTs	схвачен Тварями
+teleported	телепортация
+the boss won	победил босс
+the titan won	победил титан
+the whale won	победил кит
+the catcher won	победил ловец
+the convoy broke a rule	караван нарушил правило
+what has to be beaten did not come	тот, кого нужно победить, не появился
+what has to be beaten did not come ({1})	тот, кого нужно победить, не появился ({1})
+stopped by the player	остановлено вручную
+unloaded	выгружено
+another job was loaded	загружено другое задание
+the others are done	остальные закончили
+the draft was put away	черновик убран
+dry run stopped	проба остановлена
+not on this server	нет на этом сервере
+the porter is down	Сэм без сил
+a game event runs	идёт сцена игры
+the porter is not in the world	Сэм не в мире
 {1} of {#2}	{1} из {#2}
 1st	1-е
 2nd	2-е

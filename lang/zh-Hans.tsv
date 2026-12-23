@@ -3038,6 +3038,79 @@ Go!	出发！
 {1}: go to the start ({#2} m).	{1}：前往起点（{#2}米）。
 {1} finished in {#2}.	{1}已完成，用时{#2}。
 Not at the start of {1} when it started: go back and start it again.	{1}开始时你不在起点：请回去重新开始。
+{1} finished in {2} ({3} of penalties).	{1}完成，用时{2}（其中罚时{3}）。
+{1} failed: {2}.	{1}失败：{2}。
+{1} abandoned: {2}.	{1}已中止：{2}。
+{1} abandoned.	{1}已中止。
+{1} started.	{1}已开始。
+Stage {1}/{2}	阶段{1}/{2}
+Start it when ready.	准备好后就开始。
+{1} starts with the countdown: go back to the start.	{1}随倒计时开始：回到起点。
+Carry at least {1} cases to start {2}.	至少携带{1}件货物才能开始{2}。
+Against the rules: {1}.	违反规则：{1}。
+Penalty {1} s: {2}.	罚时{1}秒：{2}。
+Boss beaten.	首领已被打倒。
+Catcher beaten.	捕捉者已被打倒。
+Titan beaten.	巨像已被打倒。
+Whale beaten.	鲸鱼已被打倒。
+They are beaten.	它们已被打倒。
+They are beaten (by the convoy).	它们已被打倒（由车队）。
+Back in the corridor.	已回到路线范围内。
+Leaving the line's corridor: {1} s.	你正在离开路线范围：{1}秒。
+Corridor: {1} m away.	距路线范围{1}米。
+{1}: +{#2} points.	{1}：+{#2}分。
+Boss beaten: +{#1} points.	打倒首领：+{#1}分。
+Enemies beaten: +{#1} points.	打倒敌人：+{#1}分。
+{1} reached.	已到达{1}。
+A player joined the convoy.	有玩家加入了车队。
+Something did not come: {1}.	有东西没有出现：{1}。
+They did not come: {1}.	它们没有出现：{1}。
+No answer: this server cannot start jobs together.	没有回应：这个服务器不能一起开始任务。
+You join {1} in {2} s.	{2}秒后你将加入{1}。
+{1} joins.	{1}加入。
+Someone joins.	有人加入。
+{1} starts {2} together in {3} s.	{1}将在{3}秒后一起开始{2}。
+Hostile result: {1} hits landed, {2} taken.	结果：击中{1}次，被击中{2}次。
+Your shove landed on {1}.	你推中了{1}。
+Your battery drain landed on {1}.	你吸取了{1}的电池。
+{1} shoved you.	{1}推了你。
+{1} drained your battery.	{1}吸取了你的电池。
+No shove: {1}.	没有推：{1}。
+Job not loaded: {1}.	任务未加载：{1}。
+Job unloaded: not on this server: {1}.	任务已卸载，不在这个服务器上：{1}。
+Liked.	已点赞。
+Published: {1}.	已发布：{1}。
+Not asked: {1}.	没有询问：{1}。
+You win, {#1} points to {#2}.	你赢了，{#1}分比{#2}分。
+{1} wins, {#2} points to {#3}.	{1}赢了，{#2}分比{#3}分。
+A draw at {#1} points.	{#1}分平局。
+{#1} points together.	一共{#1}分。
+out of time	时间用完
+left the corridor	离开了路线范围
+rode a vehicle	乘坐了载具
+too fast on foot	步行速度过快
+put the cargo down	放下了货物
+died	死亡
+went down	倒下
+was caught by BTs	被BT抓住
+teleported	瞬间移动
+the boss won	首领赢了
+the titan won	巨像赢了
+the whale won	鲸鱼赢了
+the catcher won	捕捉者赢了
+the convoy broke a rule	车队违反了规则
+what has to be beaten did not come	必须打倒的敌人没有出现
+what has to be beaten did not come ({1})	必须打倒的敌人没有出现（{1}）
+stopped by the player	自行停止
+unloaded	已卸载
+another job was loaded	加载了另一个任务
+the others are done	其他人已完成
+the draft was put away	草稿已收起
+dry run stopped	试玩已停止
+not on this server	不在这个服务器上
+the porter is down	山姆倒下了
+a game event runs	游戏剧情正在进行
+the porter is not in the world	山姆不在世界中
 {1} of {#2}	第{1}/{#2}
 1st	第1名
 2nd	第2名

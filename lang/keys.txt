@@ -2994,6 +2994,79 @@ Go!
 {1}: go to the start ({#2} m).
 {1} finished in {#2}.
 Not at the start of {1} when it started: go back and start it again.
+{1} finished in {2} ({3} of penalties).
+{1} failed: {2}.
+{1} abandoned: {2}.
+{1} abandoned.
+{1} started.
+Stage {1}/{2}
+Start it when ready.
+{1} starts with the countdown: go back to the start.
+Carry at least {1} cases to start {2}.
+Against the rules: {1}.
+Penalty {1} s: {2}.
+Boss beaten.
+Catcher beaten.
+Titan beaten.
+Whale beaten.
+They are beaten.
+They are beaten (by the convoy).
+Back in the corridor.
+Leaving the line's corridor: {1} s.
+Corridor: {1} m away.
+{1}: +{#2} points.
+Boss beaten: +{#1} points.
+Enemies beaten: +{#1} points.
+{1} reached.
+A player joined the convoy.
+Something did not come: {1}.
+They did not come: {1}.
+No answer: this server cannot start jobs together.
+You join {1} in {2} s.
+{1} joins.
+Someone joins.
+{1} starts {2} together in {3} s.
+Hostile result: {1} hits landed, {2} taken.
+Your shove landed on {1}.
+Your battery drain landed on {1}.
+{1} shoved you.
+{1} drained your battery.
+No shove: {1}.
+Job not loaded: {1}.
+Job unloaded: not on this server: {1}.
+Liked.
+Published: {1}.
+Not asked: {1}.
+You win, {#1} points to {#2}.
+{1} wins, {#2} points to {#3}.
+A draw at {#1} points.
+{#1} points together.
+out of time
+left the corridor
+rode a vehicle
+too fast on foot
+put the cargo down
+died
+went down
+was caught by BTs
+teleported
+the boss won
+the titan won
+the whale won
+the catcher won
+the convoy broke a rule
+what has to be beaten did not come
+what has to be beaten did not come ({1})
+stopped by the player
+unloaded
+another job was loaded
+the others are done
+the draft was put away
+dry run stopped
+not on this server
+the porter is down
+a game event runs
+the porter is not in the world
 # places in a race ("1st of 3")
 {1} of {#2}
 1st

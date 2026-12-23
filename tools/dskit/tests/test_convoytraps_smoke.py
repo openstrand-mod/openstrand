@@ -550,9 +550,9 @@ class FakeWorld:
         elif w[0] == 'killgroup':
             if not self.killgroup: return
             g = self.by_tag(slot, int(w[2])); pair = next(p for p, x in self.groups[slot].items() if x is g)
-            g['alive'] = 0; g['state'] = 'beaten'; self.say(slot, f"KILLGROUP tag {w[2]}: {g['count']} killed", 'JOB Trap cleared.')
+            g['alive'] = 0; g['state'] = 'beaten'; self.say(slot, f"KILLGROUP tag {w[2]}: {g['count']} killed", 'JOB They are beaten.')
             if self.mutant != 'cleared_local':
-                self.later(self.SYNC, lambda: (self.say(1 - slot, 'JOB Trap cleared (by the convoy).'),
+                self.later(self.SYNC, lambda: (self.say(1 - slot, 'JOB They are beaten (by the convoy).'),
                                                self.give_back(1 - slot, pair, "(the convoy's: beaten or given back in a member's game)")))
         elif w[0] == 'despawn':
             g = self.by_tag(slot, int(w[2])); g['alive'] = 0; g['state'] = 'gone'; self.say(slot, f"SPAWNREG group {g['key']} despawned")

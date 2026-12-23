@@ -160,7 +160,7 @@ A job's author sets each rule to warn, fail or penalty:
 | No death, never down, not caught by BTs | Your porter's state |
 | No fast travel | Teleports and fast travel |
 
-- **Warn:** the info log says `Rule broken (no_vehicles): ...` and the result lists it.
+- **Warn:** the info log says `Against the rules: rode a vehicle.` and the result lists it.
 - **Penalty:** the given seconds are added to your time (`Penalty 30 s: ...`).
 - **Fail:** the run ends with the reason (`NAME failed: ...`).
 
@@ -180,7 +180,7 @@ place ([Traps in a convoy](#traps-in-a-convoy)).
 | MULE trap (1 to 8 MULEs) | New MULEs come through the game's reinforcement request | Near a MULE patrol path loaded in your game |
 | Titan or whale boss trap | The boss's arena is loaded around you before you reach the trap, then the titan or the whale comes at the trap's place | Anywhere in the open world, with `job_arena_bosses` (on in test mode) |
 
-- A trap that cannot start says why in the info log (`The trap did not start: ... NAME goes on.`) and the run goes on.
+- A trap that cannot start says why in the info log (`They did not come: ...`) and the run goes on.
   A catcher that is not fighting within 30 s is reported as `The trap's catcher never came.`
 - A catcher fight that ends without a game over counts as beaten (`Catcher beaten.`).
 - When the stage the trap fired in or the run ends, the mod ends a trap's catcher fight, takes out the cleared area it

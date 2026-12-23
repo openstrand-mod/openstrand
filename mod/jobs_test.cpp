@@ -171,7 +171,7 @@ static void solo(){
         CHECK(p.r.state()==State::Running&&p.r.penalty()==60000&&p.r.breaches().size()==2);
         p.to(100,0);p.to(200,0);p.to(300,0);CHECK(p.r.state()==State::Finished&&p.r.result()==p.r.elapsed()+60000);
         Job q=must(replaceOnce(example(),"{\"rule\":\"no_vehicles\",\"on\":\"fail\"}","{\"rule\":\"no_vehicles\",\"on\":\"warn\"}"));
-        Walk x(q);x.at(0,0);x.to(20,0);x.at(21,0,10,100,true);CHECK(x.r.state()==State::Running&&x.said("Rule broken"));}
+        Walk x(q);x.at(0,0);x.to(20,0);x.at(21,0,10,100,true);CHECK(x.r.state()==State::Running&&x.said("Against the rules"));}
     {   // The time limit; a teleport in a race (no_fast_travel is always on there).
         Job k=must(replaceOnce(example(),"\"seconds\":1200","\"seconds\":3"));Walk w(k);w.at(0,0);w.to(20,0);for(int i=0;i<40;++i)w.at(20,0);
         CHECK(w.r.state()==State::Failed&&w.r.reason()=="out of time");
@@ -181,7 +181,7 @@ static void solo(){
             "\"when\":{\"enter\":\"a2\"}","\"when\":{\"down\":true}"));
         Walk w(k);w.at(0,0);w.to(20,0);
         Sample s;s.ms=w.ms+=100;s.at={21,10,0};s.vitals=Vitals::Down;s.flagsKnown=true;w.r.feed(s,w.out);
-        CHECK(w.r.state()==State::Running&&w.said("Rule broken (no_down)")&&w.posted(ActionKind::Marker)==1);
+        CHECK(w.r.state()==State::Running&&w.said("Against the rules: went down")&&w.posted(ActionKind::Marker)==1);
         s.ms=w.ms+=100;s.vitals=Vitals::Dead;w.r.feed(s,w.out);CHECK(w.r.state()==State::Failed&&w.r.reason()=="died");}
     {   // Countdown: leaving the zone starts nothing; a hold starts it at the moment for a porter at the start.
         Job k=must(replaceOnce(example(),"\"countdown\":false","\"countdown\":true"));Walk w(k);w.at(0,0);w.to(20,0);CHECK(w.r.state()==State::Loaded);
@@ -406,7 +406,7 @@ static void traps(){
      g.tick(sample(ms,0),f,ms);go(0,150);
      CHECK(has(posts,"catcherat 728 252.5 159.75 0")&&has(posts,"mulereinforce 3 1330 216 200")&&g.trapsOpen()==2);
      g.spawnResult("mulereinforce","");g.spawnResult("catcherat","no loaded BT territory holds the point");
-     go(150.6,151);bool said=false;for(auto& l:lines)said|=l.find("The trap did not start")!=std::string::npos&&l.find("no loaded BT territory")!=std::string::npos;
+     go(150.6,151);bool said=false;for(auto& l:lines)said|=l.find("They did not come: ")!=std::string::npos&&l.find("no loaded BT territory")!=std::string::npos;
      CHECK(said&&g.runner()->state()==State::Running&&g.trapsOpen()==1&&!g.runner()->trapWatched());
      go(151,200);CHECK(g.runner()->stage()==1&&has(posts,"mulerelease 0")&&!has(posts,"catcherat_end")&&g.trapsOpen()==0);}
     {mod::jobrunner::Glue g(1);std::string why;CHECK(g.load(trapJob(),"race",f,&why));uint64_t ms=1000;std::vector<std::string> posts;
@@ -540,7 +540,7 @@ static void spawnTraps(){
          CHECK(spawns[0].key&&spawns[1].key&&spawns[0].key!=spawns[1].key&&g.trapsOpen()==2);
          if(refusedGroups){g.postRefused(spawns[1],"busy");const auto t=g.spawnTraps();CHECK(t.size()==1&&t[0].second==spawns[0].key);}
          g.spawnResult("spawn",refusedGroups==2?"no ground under the point":"",spawns[0].key);g.takeLines();
-         bool reason=false;for(double x=150.6;x<=152;x+=0.6){g.tick(sample(ms+=100,x),f,ms);for(auto& l:g.takeLines())reason|=l.find("a trap it needs did not start (no ground under the point)")!=std::string::npos;}
+         bool reason=false;for(double x=150.6;x<=152;x+=0.6){g.tick(sample(ms+=100,x),f,ms);for(auto& l:g.takeLines())reason|=l.find("what has to be beaten did not come (no ground under the point)")!=std::string::npos;}
          CHECK(g.runner()->state()==(refusedGroups==2?State::Failed:State::Running)&&reason==(refusedGroups==2));}}
     {mod::jobrunner::Glue g(1);std::string why;CHECK(g.load(spawnJob(),"race",f,&why));uint64_t ms=1000;std::vector<std::string> posts;
      for(double x=0;x<=150;x+=0.6){g.tick(sample(ms+=100,x),f,ms);for(auto& p:texts(g.takePosts()))posts.push_back(p);}
@@ -658,19 +658,19 @@ static void clearedTraps(){
     auto has=[](const std::vector<std::string>& v,const std::string& x){for(auto& l:v)if(l.find(x)!=std::string::npos)return true;return false;};
     {mod::jobrunner::Glue g(1);std::string why;CHECK(g.load(three(),"race",f,&why));uint64_t ms=1000;std::vector<std::string> lines;
      for(double x=0;x<=100;x+=0.6){g.tick(sample(ms+=100,x,true),f,ms);for(auto& l:g.takeLines())lines.push_back(l);}   // read cleared before it fired: nothing
-     CHECK(!has(lines,"Trap cleared")&&!has(lines,"Wave two"));
+     CHECK(!has(lines,"They are beaten")&&!has(lines,"Wave two"));
      for(double x=100;x<=150;x+=0.6){g.tick(sample(ms+=100,x,false),f,ms);g.takePosts();for(auto& l:g.takeLines())lines.push_back(l);}
      CHECK(g.spawnTraps().size()==1&&g.spawnTraps()[0].first==0&&!has(lines,"Wave two"));g.spawnResult("spawn","");
      g.tick(sample(ms+=100,150,true),f,ms);for(auto& l:g.takeLines())lines.push_back(l);
      g.tick(sample(ms+=100,150.6,true),f,ms);for(auto& l:g.takeLines())lines.push_back(l);
-     CHECK(has(lines,"Trap cleared")&&has(lines,"Wave two"));}
+     CHECK(has(lines,"They are beaten")&&has(lines,"Wave two"));}
     // also: it fires once every condition has come true, in whatever order, each remembered; not before the last one.
     {const std::string all=replaceOnce(three(),"\"when\":{\"cleared\":\"t1\"}","\"when\":{\"after\":60,\"since\":\"start\"},\"also\":[{\"enter\":\"a1\"},{\"cleared\":\"t1\"}]");
      const Job k=must(all);CHECK(k.triggers[2].also.size()==2&&canonical(k).find("\"also\":[{\"enter\":\"a1\"},{\"cleared\":\"t1\"}],\"who\"")!=std::string::npos&&canonical(must(canonical(k)))==canonical(k));
      CHECK(refusal(replaceOnce(all,"{\"enter\":\"a1\"}","{\"enter\":\"a9\"}")).find("a9 does not exist")!=std::string::npos&&refusal(replaceOnce(all,"[{\"enter\":\"a1\"},","[{\"down\":true},")).find("also")!=std::string::npos&&refusal(replaceOnce(all,"{\"cleared\":\"t1\"}","{\"cleared\":\"t3\"}")).find("its own trigger")!=std::string::npos);
      mod::jobrunner::Glue g(1);std::string why;CHECK(g.load(all,"race",f,&why));uint64_t ms=1000;std::vector<std::string> lines;auto go=[&](double x,bool c){g.tick(sample(ms+=100,x,c),f,ms);g.takePosts();for(auto& l:g.takeLines())lines.push_back(l);};
      for(double x=0;x<=150;x+=0.6)go(x,false);
-     g.spawnResult("spawn","");go(150,true);go(150.6,true);CHECK(has(lines,"Trap cleared")&&!has(lines,"Wave two"));   // entered and beaten, the minute is not over
+     g.spawnResult("spawn","");go(150,true);go(150.6,true);CHECK(has(lines,"They are beaten")&&!has(lines,"Wave two"));   // entered and beaten, the minute is not over
      for(int i=0;i<300;++i)go(150+(i%2)*.3,true);CHECK(!has(lines,"Wave two"));
      for(int i=0;i<150;++i)go(150+(i%2)*.3,true);unsigned n=0;for(auto& l:lines)n+=l.find("Wave two")!=std::string::npos;CHECK(n==1);}
     // beaten: so many of them are enough.
@@ -678,7 +678,7 @@ static void clearedTraps(){
      mod::jobrunner::Glue g(1);std::string why;CHECK(g.load(two,"race",f,&why));uint64_t ms=1000;std::vector<std::string> lines;auto go=[&](double x,unsigned n){auto s=sample(ms+=100,x,false);s.spawns[0].fallen=n;g.tick(s,f,ms);g.takePosts();for(auto& l:g.takeLines())lines.push_back(l);};
      for(double x=0;x<=100;x+=0.6)go(x,3);CHECK(!has(lines,"Wave two"));   // before it was set off: another run's
      for(double x=100;x<=150;x+=0.6)go(x,0);
-     g.spawnResult("spawn","");go(150,1);go(150.5,1);CHECK(!has(lines,"Wave two"));go(150,2);go(150.5,2);CHECK(has(lines,"Wave two")&&!has(lines,"Trap cleared"));}
+     g.spawnResult("spawn","");go(150,1);go(150.5,1);CHECK(!has(lines,"Wave two"));go(150,2);go(150.5,2);CHECK(has(lines,"Wave two")&&!has(lines,"They are beaten"));}
     // until.after=run: the trap is kept past its stage.
     for(const bool run:{false,true}){
         mod::jobrunner::Glue g(1);std::string why;
@@ -1016,8 +1016,8 @@ static void coopTraps(){
      CHECK(has(w.pb,"traplife "+kb+" 0 70")==1);                                              // Ann's damage lowers Bob's titan
      Sample::SpawnSeen beat;beat.cleared=true;
      tick(w,140,0,&beat,nullptr);tick(w,140,0);tick(w,140,0);
-     CHECK(has(w.la,"Trap cleared.")==1&&has(w.lb,"Trap cleared (by the convoy).")==1&&has(w.pb,"despawn tag "+kb)==1);
-     tick(w,140,0,&beat,&beat);tick(w,140,0,&beat,&beat);CHECK(has(w.la,"Trap cleared")==1&&has(w.lb,"Trap cleared")==1);   // once
+     CHECK(has(w.la,"They are beaten.")==1&&has(w.lb,"They are beaten (by the convoy).")==1&&has(w.pb,"despawn tag "+kb)==1);
+     tick(w,140,0,&beat,&beat);tick(w,140,0,&beat,&beat);CHECK(has(w.la,"They are beaten")==1&&has(w.lb,"They are beaten")==1);   // once
      bool reported=false;for(auto& [e,at]:w.a.takeOwn())reported|=trapSync(e.kind);CHECK(!reported);}
     // sync=authority: beaten in Ann's game, Bob's copies are left (their authorities' conditions put them down, they lie like
     // a trap beaten here); a give-back still takes them. The same by default for a walking kind with games=all (syncOf);
@@ -1029,7 +1029,7 @@ static void coopTraps(){
      mules(w,"{\"games\":\"all\",\"sync\":\"authority\"}");start(w);const std::string kb=keyOf(w.pb);CHECK(!kb.empty());
      Sample::SpawnSeen beat;beat.cleared=true;
      tick(w,140,0,&beat,nullptr);tick(w,140,0);tick(w,140,0);
-     CHECK(has(w.lb,"Trap cleared (by the convoy).")==1&&has(w.pb,"despawn tag "+kb)==0);
+     CHECK(has(w.lb,"They are beaten (by the convoy).")==1&&has(w.pb,"despawn tag "+kb)==0);
      for(int i=0;i<30;++i)tick(w,140,0);CHECK(has(w.pb,"despawn tag "+kb)==1);                  // nothing fell here in FallMs: given back
      {Two fell;mules(fell,"{\"games\":\"all\"}");start(fell);const std::string kf=keyOf(fell.pb);Sample::SpawnSeen b2;b2.cleared=true;
       tick(fell,140,0,&b2,nullptr);tick(fell,140,0);for(int i=0;i<60;++i)tick(fell,140,0,&b2,&b2);CHECK(has(fell.pb,"despawn tag "+kf)==0);}   // they fell: they lie
@@ -1043,7 +1043,7 @@ static void coopTraps(){
      mules(w,"{\"games\":\"all\"}");start(w);const std::string kb=keyOf(w.pb);CHECK(!kb.empty());   // no sync: a walking kind is authority
      Sample::SpawnSeen beat;beat.cleared=true;
      tick(w,140,0,&beat,nullptr);tick(w,140,0);tick(w,140,0);
-     CHECK(has(w.lb,"Trap cleared (by the convoy).")==1&&has(w.pb,"despawn tag "+kb)==0);}
+     CHECK(has(w.lb,"They are beaten (by the convoy).")==1&&has(w.pb,"despawn tag "+kb)==0);}
     {Two w;const auto mules=[&](Two& x,const std::string& opts){std::string why;x.a.selfName("Ann");x.b.selfName("Bob");
         const auto t=replaceOnce(job(opts),"\"kind\":\"titan\"","\"kind\":\"mule\"");
         CHECK(x.a.load(t,"coop",f,&why)&&x.b.load(t,"coop",f,&why));};
@@ -1051,10 +1051,10 @@ static void coopTraps(){
      mules(w,"{\"games\":\"all\",\"sync\":\"owner\"}");start(w);const std::string kb=keyOf(w.pb);CHECK(!kb.empty());   // explicit owner keeps the old behaviour
      Sample::SpawnSeen beat;beat.cleared=true;
      tick(w,140,0,&beat,nullptr);tick(w,140,0);tick(w,140,0);
-     CHECK(has(w.lb,"Trap cleared (by the convoy).")==1&&has(w.pb,"despawn tag "+kb)==1);}
+     CHECK(has(w.lb,"They are beaten (by the convoy).")==1&&has(w.pb,"despawn tag "+kb)==1);}
     {Two w;run(w,"{\"games\":\"all\"}");start(w);const std::string kb=key(w.pb);
      Sample::SpawnSeen gone;gone.gone=true;tick(w,140,0,&gone,nullptr);tick(w,140,0);tick(w,140,0);
-     CHECK(has(w.pb,"despawn tag "+kb)==1&&has(w.lb,"Trap cleared")==0);}                    // given back in Ann's game: Bob's too
+     CHECK(has(w.pb,"despawn tag "+kb)==1&&has(w.lb,"They are beaten")==0);}                    // given back in Ann's game: Bob's too
     // Despawned in one game (`despawn tag K`, the Strandbox's despawn now): the others' copies given back at once, with
     // their own reason (not cleared, not its lifetime); once: no echo when Bob's registry then reads his copy given back,
     // nothing more when it comes again or after Bob despawned his own, nothing when Bob's copy is gone already.
@@ -1067,7 +1067,7 @@ static void coopTraps(){
      CHECK(w.ea[kind(EventKind::TrapDespawned)]==1&&w.ea[kind(EventKind::TrapGone)]==0&&w.ea[kind(EventKind::TrapCleared)]==0);
      for(int i=0;i<5;++i)tick(w,140,0,&gone,&gone);                                           // both registries read it given back
      CHECK(w.eb[kind(EventKind::TrapDespawned)]==0&&w.ea[kind(EventKind::TrapDespawned)]==1);  // no echo, no repeat
-     CHECK(has(w.pa,"despawn tag "+ka)==0&&has(w.pb,"despawn tag "+kb)==1&&has(w.la,"Trap cleared")==0&&has(w.lb,"Trap cleared")==0);
+     CHECK(has(w.pa,"despawn tag "+ka)==0&&has(w.pb,"despawn tag "+kb)==1&&has(w.la,"They are beaten")==0&&has(w.lb,"They are beaten")==0);
      mod::jobrunner::SignalOut x;for(auto& y:w.sa)if(bc::jobField(y.target)==kind(EventKind::TrapDespawned))x=y;CHECK(x.serial!=0);
      w.b.signal({1,"",x.kind,x.serial,x.target},w.ms);                                          // the same one twice
      w.b.signal({1,"",x.kind,x.serial,bc::jobTarget(bc::jobTeam(x.target),bc::jobField(x.target),bc::jobArg(x.target),uint16_t(bc::jobSeq(x.target)+40))},w.ms);   // another
@@ -1114,7 +1114,7 @@ static void coopTraps(){
      std::string why;for(auto* g:{&rival.a,&rival.b})CHECK(g->load(job("{\"games\":\"rival\",\"near\":0,\"range\":50}"),"race",f,&why));start(rival);const auto his=where(rival.pb);CHECK(has(rival.pa,"spawn titan")==0&&his.x==0&&his.z==0);}
     // What comes as he lies there or BTs hold him waits until he is up, and comes once.
     {Two w;run(w,"{\"games\":\"trigger\",\"near\":0}");for(int i=0;i<30;++i)tick(w,0,0);CHECK(w.a.go(w.ms,true).empty());for(int i=0;i<60;++i)tick(w,0,0);
-     f.down=true;for(double x=0;x<=140;x+=0.6)tick(w,x,0);CHECK(has(w.pa,"spawn titan")==0&&has(w.pa,"rain")==0&&has(w.ga,"waits until he is up")==2&&has(w.la,"did not run")==0);
+     f.down=true;for(double x=0;x<=140;x+=0.6)tick(w,x,0);CHECK(has(w.pa,"spawn titan")==0&&has(w.pa,"rain")==0&&has(w.ga,"waits until he is up")==2&&has(w.la,"did not come")==0);
      f.down=false;for(int i=0;i<20;++i)tick(w,130,0);CHECK(has(w.pa,"spawn titan")==1&&has(w.pa,"rain")==1&&has(w.pa,"spawn titan 1 130 0")==1);}
     CHECK(refusal(job("{\"near\":301}")).find("0 to 300")!=std::string::npos&&canonical(must(job("{\"near\":0}"))).find("\"near\":0")!=std::string::npos);
     CHECK(refusal(job("{\"games\":\"player\"}")).find("go together")!=std::string::npos);

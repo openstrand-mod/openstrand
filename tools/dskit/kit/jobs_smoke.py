@@ -1211,13 +1211,13 @@ def live(tag):
                 text = command('puppet.job', 'load', 'traps', 'coop', wait=6, until_text='JOB state')
                 step('traps-load', lines=job_lines(text), ok_loaded=said(text, 'loaded'), ok_ready='ready' in states(text))
                 mark = len(log()); ds('cmd', 'puppet.job', 'go')
-                until(lambda: 'SPAWN catcher fight started' in log()[mark:] or 'The trap did not start' in log()[mark:], 20, 0.5)
+                until(lambda: 'SPAWN catcher fight started' in log()[mark:] or 'They did not come' in log()[mark:], 20, 0.5)
                 time.sleep(4)
                 text = log()[mark:]; read = spawners()
                 active = sum(1 for r in (read.get('catchers') or {}).get('records', []) if r.get('active')) if 'error' not in read else None
                 line = f"puppet.cargo catcherat {game_line(s['catcher'])} 8"
                 step('traps-boss', lines=job_lines(text)[-20:], spawn=spawn_lines(text), posted=posted(text), fight_active=active, porter=blood(),
-                     refused=[l for l in job_lines(text) if 'The trap did not start' in l],
+                     refused=[l for l in job_lines(text) if 'They did not come' in l],
                      ok_posted=line in posted(text), ok_fight_started='SPAWN catcher fight started' in text, ok_fight_record=bool(active))
                 until(lambda: 'catcherat_end 101' in log()[mark:], s['fight_s'] + 15, 1)
                 text = log()[mark:]

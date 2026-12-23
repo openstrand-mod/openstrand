@@ -3038,6 +3038,79 @@ Go!	スタート！
 {1}: go to the start ({#2} m).	{1}：スタート地点へ向かってください（{#2}m）。
 {1} finished in {#2}.	{1}を{#2}で完走しました。
 Not at the start of {1} when it started: go back and start it again.	{1}の開始時にスタート地点にいませんでした：戻って、もう一度始めてください。
+{1} finished in {2} ({3} of penalties).	{1}を{2}で完了（うちペナルティ{3}）。
+{1} failed: {2}.	{1}失敗：{2}。
+{1} abandoned: {2}.	{1}を中止しました：{2}。
+{1} abandoned.	{1}を中止しました。
+{1} started.	{1}を始めました。
+Stage {1}/{2}	ステージ{1}/{2}
+Start it when ready.	準備ができたら始めましょう。
+{1} starts with the countdown: go back to the start.	{1}はカウントダウンで始まります：スタート地点へ戻ってください。
+Carry at least {1} cases to start {2}.	{2}を始めるには荷物を{1}個以上持ってください。
+Against the rules: {1}.	ルール違反：{1}。
+Penalty {1} s: {2}.	ペナルティ{1}秒：{2}。
+Boss beaten.	ボスを倒しました。
+Catcher beaten.	キャッチャーを倒しました。
+Titan beaten.	タイタンを倒しました。
+Whale beaten.	クジラを倒しました。
+They are beaten.	倒しました。
+They are beaten (by the convoy).	倒しました（コンボイの誰かが）。
+Back in the corridor.	コースに戻りました。
+Leaving the line's corridor: {1} s.	線のコースから外れています：残り{1}秒。
+Corridor: {1} m away.	コースまで{1} m。
+{1}: +{#2} points.	{1}：+{#2}ポイント。
+Boss beaten: +{#1} points.	ボスを倒した：+{#1}ポイント。
+Enemies beaten: +{#1} points.	敵を倒した：+{#1}ポイント。
+{1} reached.	{1}に到達しました。
+A player joined the convoy.	プレイヤーがコンボイに加わりました。
+Something did not come: {1}.	出現しなかったものがあります：{1}。
+They did not come: {1}.	出現しませんでした：{1}。
+No answer: this server cannot start jobs together.	返事がありません：このサーバーではジョブを一緒に始められません。
+You join {1} in {2} s.	{2}秒後に{1}に参加します。
+{1} joins.	{1}が参加します。
+Someone joins.	誰かが参加します。
+{1} starts {2} together in {3} s.	{1}が{3}秒後に{2}を一緒に始めます。
+Hostile result: {1} hits landed, {2} taken.	結果：当てた回数{1}、受けた回数{2}。
+Your shove landed on {1}.	{1}を突き飛ばしました。
+Your battery drain landed on {1}.	{1}のバッテリーを奪いました。
+{1} shoved you.	{1}に突き飛ばされました。
+{1} drained your battery.	{1}にバッテリーを奪われました。
+No shove: {1}.	突き飛ばせません：{1}。
+Job not loaded: {1}.	ジョブを読み込めませんでした：{1}。
+Job unloaded: not on this server: {1}.	ジョブの読み込みを解除しました。このサーバーでは使えません：{1}。
+Liked.	「いいね」しました。
+Published: {1}.	公開しました：{1}。
+Not asked: {1}.	確認しませんでした：{1}。
+You win, {#1} points to {#2}.	あなたの勝ち、{#1}対{#2}ポイント。
+{1} wins, {#2} points to {#3}.	{1}の勝ち、{#2}対{#3}ポイント。
+A draw at {#1} points.	{#1}ポイントで引き分け。
+{#1} points together.	合わせて{#1}ポイント。
+out of time	時間切れ
+left the corridor	コースから外れた
+rode a vehicle	乗り物に乗った
+too fast on foot	徒歩にしては速すぎる
+put the cargo down	荷物を置いた
+died	死亡
+went down	倒れた
+was caught by BTs	BTに捕まった
+teleported	テレポートした
+the boss won	ボスの勝ち
+the titan won	タイタンの勝ち
+the whale won	クジラの勝ち
+the catcher won	キャッチャーの勝ち
+the convoy broke a rule	コンボイがルールを破った
+what has to be beaten did not come	倒すべき相手が出現しなかった
+what has to be beaten did not come ({1})	倒すべき相手が出現しなかった（{1}）
+stopped by the player	自分で止めた
+unloaded	読み込みを解除
+another job was loaded	別のジョブを読み込んだ
+the others are done	ほかの人は終わった
+the draft was put away	下書きを片づけた
+dry run stopped	テストを終えた
+not on this server	このサーバーにはない
+the porter is down	サムが倒れている
+a game event runs	ゲームの場面が進行中
+the porter is not in the world	サムがワールドにいない
 {1} of {#2}	{1}/{#2}
 1st	1位
 2nd	2位

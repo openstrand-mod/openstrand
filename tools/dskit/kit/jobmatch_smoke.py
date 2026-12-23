@@ -422,7 +422,7 @@ def chain():
     m = begin('chain', 'coop'); calls = lambda s: re.findall(r'^JOB action spawn .*spawn mule (\d) .* tag (\d+)', log(s)[m[s]:], re.M); ready = lambda s: len(re.findall(r'^SPAWNREG group \d+ mule ready in', log(s)[m[s]:], re.M))
     live.require('first_in_both', bool(until(lambda: all(ready(s) == 1 for s in (0, 1)), 60))); time.sleep(4); live.pictures('first')
     ds(0, 'cmd', 'puppet.cargo', 'killgroup', 'tag', calls(0)[0][1])
-    live.require('beaten_in_both', both(r'^JOB Trap cleared', 45, m)); time.sleep(8)
+    live.require('beaten_in_both', both(r'^JOB They are beaten', 45, m)); time.sleep(8)
     check('beaten_alone_calls_nobody', all(len(calls(s)) == 1 for s in (0, 1)))
     goto(1, 0, 65)   # the other one, who did not beat them
     t0 = until(lambda: all(len(calls(s)) == 2 for s in (0, 1)) and time.time(), 30); live.require('second_called_in_both', bool(t0)); early = [ready(s) for s in (0, 1)]
