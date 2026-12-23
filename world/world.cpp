@@ -1035,7 +1035,19 @@ Reply World::gateway(const Player& me,const std::string& name,const Value& in,in
         note("strand contracts of "+me.name+": "+std::to_string(c.added)+" made, "+std::to_string(c.removed)+" cancelled"+(c.refused?", "+std::to_string(c.refused)+" refused":"")+
              " ("+std::to_string(contracts_.of(me.id).size())+" now)");
         return ok(Value::object());}
-    if(name=="getPlayerProfile"){Value out=Value::object();out.set("profiles",Value::array());return ok(out);}
+    if(name=="setPlayerProfile"){
+        const Value kept=profiles::read(in.get("b"));if(kept.isNull())return ok(Value::object());   // the game reads nothing from the answer
+        if(auto p=players_.find(me.key);p!=players_.end()&&p->second.profile.dump()!=kept.dump()){p->second.profile=kept;dirty_=true;}
+        return ok(Value::object());}
+    if(name=="getPlayerProfile"){   // {"profiles":[{"id":PLAYER,"f":1}]}: who is no player of this world, or said none, is left out
+        Value list=Value::array();size_t asked=0;
+        for(auto& q:in.get("profiles").items()){if(++asked>profiles::MostAsked)break;const Player* p=playerById(q.get("id").string());
+            if(!p||p->profile.isNull())continue;
+#ifndef MUTANT_PROFILE_BANNED
+            if(p->banned)continue;
+#endif
+            list.push(profiles::row(p->id,p->profile,q.get("f").integer()));}
+        Value out=Value::object();out.set("profiles",list);return ok(out);}
     note("unhandled "+name);
     return ok(Value::object());
 }
@@ -1062,6 +1074,9 @@ json::Value World::snapshot(uint64_t* generation) const {
 #ifndef MUTANT_FRIENDS_SAVE_LOST
         if(!p.second.showOthers.empty())v.set("show_others",p.second.showOthers);
         if(!p.second.friends.empty()){Value f=Value::array();for(auto& x:p.second.friends)f.push(x);v.set("friends",f);}
+#endif
+#ifndef MUTANT_PROFILE_SAVE
+        if(!p.second.profile.isNull())v.set("profile",p.second.profile);
 #endif
 #ifndef MUTANT_STATS_SAVE
         v.set("stats",p.second.stats.snapshot());
@@ -1215,7 +1230,7 @@ void World::restore(const json::Value& v){
         for(auto& f:p.get("friends").items()){if(!f.isString()||!keyText(f.string())||f.string()==pl.key)throw std::runtime_error("world file: bad friend");pl.friends.insert(f.string());}
         if(pl.key.empty()||pl.id!=playerId(pl.key)||!oneOf(pl.offerBuilds,{"","yes","no","ask"})||!oneOf(pl.offerOld,{"","yes","no"})||!oneOf(pl.showOthers,{"","everyone","friends","nobody"})
            ||(p.has("friends")&&!p.get("friends").isArray())||pl.friends.size()>MaxFriends)throw std::runtime_error("world file: bad player");
-        pl.stats.restore(p.get("stats"));
+        pl.stats.restore(p.get("stats"));pl.profile=profiles::read(p.get("profile"));
         pl.colour=colours::assigned(players_.size());
         if(p.has("colour")){if(!p.get("colour").isInt()||!colours::valid(p.get("colour").integer()))throw std::runtime_error("world file: bad colour");pl.colour=unsigned(p.get("colour").integer());}
         if(p.has("relay_id")){

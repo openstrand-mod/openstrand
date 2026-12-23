@@ -172,7 +172,8 @@ Items from `world/README.md` that have not yet been verified in the real game:
 - **Relay & links:** `near_cap` and `show_others` live with real games; imported structures in a real game (including
   13-char remapped IDs for roads); whether the game's label renders the middle dot (`·`) and a full 32-byte builder
   name; world events, signals and fights across linked servers with real games.
-- **Identity & collections:** whether a running game ever re-signs in after the 2-minute sign-in ticket grace window;
+- **Identity & collections:** a running game does sign in again after the 2-minute grace of its ticket (main server, 2026-12-23: refused four times, 30 s
+  apart, until a new start); since then a ticket stays good while its player's game is in touch: to be seen with a real game;
   re-running live collection import to verify the importer's game builds structures served as `Name · collection`, places
   items using a neighbour's area/cell, and orients rotated ropes/bridges correctly.
 - **Player statistics:** whether presence flags for vehicles and private rooms match `stats.cpp` in every game state so

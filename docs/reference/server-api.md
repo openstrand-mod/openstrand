@@ -132,6 +132,7 @@ All routes sit under the optional `--prefix SECRET` path segment (requests witho
   history entry's timestamp `t` is strictly greater than the previous entry for that builder (persisted across restarts)
   so same-second likes are not missed by `since`. A player reads only their own history after `since`.
 - `setStrand`, `getRelationships`: Strand contracts ([Strand contracts](#strand-contracts)).
+- `setPlayerProfile`, `getPlayerProfile`: A porter's grades, likes and medals ([Porter profiles](#porter-profiles)).
 - `createRoad`, `getRoadData`, `deleteRoads`: Footpaths ([Footpaths walked together](#footpaths-walked-together)).
 - `devoteHighwayResources`, `getHighwayResources`, `sendHighwayLikes`: Auto-paver materials and highway likes ([Roads
   paved together](#roads-paved-together)).
@@ -228,6 +229,20 @@ Implemented in `world/contracts.h`, governed by policy `contracts=on|off` (on in
 When `contracts=on`, contracted builders rank first in `findQpidObjects` (alongside request field `u`) and in
 `findMissions` for shared lockers and lost cargo (ahead of `targetIds`). Contracts are one-sided, stored in
 `world.json` (`contracts`), removed on `remove-player`, and not exported across linked servers.
+
+### Porter profiles
+
+Implemented in `world/profiles.h`; no rule turns it off.
+
+- `setPlayerProfile`
+  - Request: `{"id":"","b":{...}}` (`OTGCPlayerProfile`): once a session the game says its player's title, delivery grade, five evaluations,
+    likes, distance, weight and pieces carried, medals and banner, as whole numbers under short names (`nm`, `dr`, `esp`, ...).
+  - Response and rules: `{}`. The 28 numbers the game knows are kept with the player in `world.json` (`profile`); anything else, and a
+    number below zero, is left out.
+- `getPlayerProfile`
+  - Request: `{"profiles":[{"id":PLAYER,"f":1}]}`, 20 at once; `f`: 1 the basic numbers, 2 the detail.
+  - Response and rules: `{"profiles":[{"id","b","d"}]}` for the players of this world whose game said one. Others, banned players and the
+    65th of a request are left out. The name of the detail (`d`) follows the game's type and has not been asked for by a real game.
 
 ### Roads paved together
 
@@ -1072,7 +1087,8 @@ Implemented in `world/identity.h` and `world/signatures.cpp` using vendored Mono
 - **Replay and clock window:** `|now - X-Coop-Time| <= 300 s`. Nonces are retained until outside the window, capped at
   1024 per key and 65536 total; when full, new signed calls are refused rather than evicting nonces early.
 - **Pass lifetimes:**
-  - **Sign-in ticket (`POST .../coop/ticket`):** 30 min unused, then 2 min after first use; a new ticket revokes the
+  - **Sign-in ticket (`POST .../coop/ticket`):** 30 min unused; after its first use 2 min, and for as long as its player's game is in touch (relay or notice
+    token used in the last 5 min: a game signs in again when it was back at its title screen); a new ticket revokes the
     previous one. Sessions created before enabling `identity=keys` return `401`.
   - **Relay token (`POST .../coop/relay-token`):** 30 min unused, then 5 min after the last `HELLO` (kept alive by
     `HELLO`); a new token revokes the previous one. Sent in the 32-byte `relay_key` field of `HELLO`/`BYE`. Under

@@ -3,6 +3,26 @@
 User-visible changes in each OpenStrand release, newest first. For players and server hosts. Feature-by-feature
 verification status is in [STATUS.md](STATUS.md).
 
+## Unreleased
+
+### New
+
+- **Try only these.** While you build from the air, choose one group of enemies or several and press **Ctrl** and **Enter**: only they come, at once, and the rest of the job may be unfinished. Not seen live.
+- **Larger words over the game.** **+** and **-** while you build, for everything the mod draws over the picture; kept for next time.
+
+- **Each other's porter profiles.** The game's own pages about another porter (grades, likes, distance, medals) are filled for the players of your server; they were empty. Needs a server of this version. Not seen live.
+
+### Changed
+
+- **A clear view while you build from the air.** The game's own display is out of the way and back with Sam; chat and other messages appear under the job's card meanwhile. Only the keys that matter now are shown, and **H** shows
+  all of them. Seen live.
+- **The main server's own invitations wait** until two players have been here together for three minutes. The first two players were asked while their games were still loading.
+
+### Fixed
+
+- **A game that signs in to its server again is let in.** Back at the title screen, or after a lost connection, a player was refused until a new start from the launcher, once more than two minutes had passed since the first sign-in.
+  Found on the main server. Needs a server of this version.
+
 ## v0.6.1 (2026-12-23, alpha)
 
 Plays together with v0.6.0. For the new switch everyone who uses it and the server need v0.6.1. Checked with game-free tests; seen live only where an entry says so.

@@ -18,6 +18,7 @@
 #include "wasted.h"
 #include "lockers.h"
 #include "contracts.h"
+#include "profiles.h"
 #include "rankings.h"
 #include "pins.h"
 #include "link_events.h"
@@ -519,7 +520,7 @@ public:
 private:
     // offerBuilds, offerOld: "" when the player chose nothing (the policy's value applies).
     // friends: account keys; showOthers: everyone|friends|nobody, "" when he chose nothing here.
-    struct Player { unsigned colour=0;uint64_t relayId=0;std::string id,name,key,offerBuilds,offerOld,showOthers;bool member=false,banned=false;std::set<std::string> friends;stats::Totals stats;stats::Place travel; };
+    struct Player { unsigned colour=0;uint64_t relayId=0;std::string id,name,key,offerBuilds,offerOld,showOthers;bool member=false,banned=false;std::set<std::string> friends;stats::Totals stats;stats::Place travel;json::Value profile; };   // profile: profiles.h, null before his game said one
     Player* statsPlayer(uint64_t relayId); // lock held, player keys only
     // An imported object keeps where it was first built (originServer, originId), which server handed it over (via),
     // its builder's name there and the like count it arrived with; `likes` is that count plus what was given here.

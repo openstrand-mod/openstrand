@@ -54,9 +54,11 @@ On the main server (**Play online** in the launcher) and in **Play solo** this i
 | Try only the enemies you have chosen | **Ctrl** and **Enter** while they are chosen | |
 | End the try | **F6** | Both sticks pressed |
 | Publish, save, copy, open | **P** | Back, then the last shelf |
+| Every key on one card, and away again | **H** | |
+| Larger or smaller words on the screen; kept for next time | **+**, **-** | |
 | Back to Sam | **Esc**, or **F6** at once | B |
 
-The card at the top left says whether the job can be played and, if not, what is missing. Building from the air is off on the Xbox app version.
+The card at the top left says whether the job can be played and, if not, what is missing. The game's own display is gone while you build and back with Sam; chat and other messages appear under the card meanwhile. Building from the air is off on the Xbox app version.
 
 - **Goals:** checkpoints, a capture zone, cargo with a delivery point, enemies that **have to be beaten** (their settings), and **Stay alive for** some minutes (the job's rules).
 - **Try only these.** Choose one group of enemies or several and press **Ctrl** and **Enter**: you stand a little way off and only they come, at once, whatever else the job has. What stands there stays. The rest of the
