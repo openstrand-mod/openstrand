@@ -7,6 +7,7 @@
 #include "chargear.h"
 #include "gamelayout.h"
 #include "silhouette.h"
+#include "vehicleload.h"
 #include <algorithm>
 #include <cmath>
 #include <iomanip>
@@ -18,7 +19,7 @@ namespace mod_runtime {
 struct Runtime::Solids {
     struct Body { uint64_t entity=0;bool player=false;uint64_t pack=0;std::vector<mod::carryplace::Placed> cases; };
     struct Known { uint64_t model=0;mod::silhouette::Joints joints; };
-    std::vector<Body> bodies;std::map<uint64_t,Known> known;std::vector<mod::carryplace::Placed> own;uint64_t porter=0,pack=0,packAt=0,casesAt=0;unsigned parts=0,unread=0;uint64_t us=0;
+    std::vector<Body> bodies;std::map<uint64_t,Known> known;std::vector<mod::carryplace::Placed> own,loose;uint64_t porter=0,pack=0,packAt=0,casesAt=0;unsigned parts=0,unread=0;uint64_t us=0;
 };
 void Runtime::solidsLook(const std::array<double,3>& eye){
     if(!solidsState)solidsState=std::make_shared<Solids>();
@@ -72,6 +73,7 @@ std::vector<mod::overlay::Part> Runtime::solids(){
         else if(b.player&&joints.chest>=0&&size_t(joints.chest)<at.size()){pack=body;pack->position=at[size_t(joints.chest)];for(size_t i=0;i<3;++i)pack->position[i]-=.2*double(body.rotation[3+i]);}   // about where it hangs
         if(pack)for(auto& p:mod::silhouette::load(*pack,b.cases))parts.push_back(std::move(p));
         for(auto& p:parts)out.push_back(std::move(p));}
+    if(solidsOutline)for(auto& c:s.loose)out.push_back(mod::silhouette::box(c.rel,mod::silhouette::caseHalf(c.volume),.01f));   // the lab: how the sizes fit, on the crates that lie about
     s.parts=unsigned(out.size());s.us=mod::nowUs()-began;
     return out;
 }
@@ -80,9 +82,17 @@ void Runtime::sightLook(mod::overlay::Scene& scene,const std::array<double,3>& e
     if(!sightBoard)sightBoard=std::make_shared<mod::sight::Board>();
     sightBoard->paint(scene,now);const auto began=mod::nowUs();if(const unsigned n=sightBoard->look(eye,ray,now))sightUs=(mod::nowUs()-began)*1000/n;   // ns a ray
 }
-void Runtime::solidsTell(){   // the lab: where his cases sit against the backpack
+void Runtime::solidsTell(){   // the lab: where his cases sit against the backpack, and the crates that lie about him
     if(!solidsState)return;
-    for(auto& c:solidsState->own){std::ostringstream o;o<<std::fixed<<std::setprecision(3)<<"FLYCAM case "<<c.item<<" volume "<<int(c.volume)<<" slot "<<int(c.slot)<<" at";for(double x:c.rel.position)o<<" "<<x;o<<" rows";for(float x:c.rel.rotation)o<<" "<<x;note((o.str()+"\n").c_str());}
+    auto& s=*solidsState;s.loose.clear();uint64_t manager=0;const auto here=anchorNow();
+    if(solidsOutline&&here.entity&&cargoManagerSlot&&sampler->read(cargoManagerSlot,&manager,8)&&manager)
+        for(auto& r:cargoSnap.take(*sampler,manager,cargoManagerVtable,mod::nowMs(),0)){
+            if(mod::cargo::location(r)!=mod::cargo::InWorld||std::hypot(r.position[0]-here.pose.position[0],r.position[1]-here.pose.position[1])>15)continue;
+            const uint64_t record=mod::vehicleload::recordAddress(manager,r.index);uint64_t def=0;mod::carryplace::Placed c;
+            if(!sampler->read(record+mod::carryplace::RecordWorld,&c.rel,60)||!sampler->read(record+mod::game::DSBaggage2::Item,&def,8)||!def)continue;
+            sampler->read(def+mod::game::DSGameBaggageListItem::TypeOfVolume,&c.volume,1);sampler->read(def+mod::game::DSGameBaggageListItem::TypeOfCase,&c.type,1);s.loose.push_back(c);
+            note(("FLYCAM crate volume "+std::to_string(c.volume)+" type "+std::to_string(c.type)+"\n").c_str());}
+    for(auto& c:solidsState->own){std::ostringstream o;o<<std::fixed<<std::setprecision(3)<<"FLYCAM case "<<c.item<<" volume "<<int(c.volume)<<" type "<<int(c.type)<<" slot "<<int(c.slot)<<" at";for(double x:c.rel.position)o<<" "<<x;o<<" rows";for(float x:c.rel.rotation)o<<" "<<x;note((o.str()+"\n").c_str());}
 }
 std::string Runtime::solidsText() const {
     if(!solidsState)return "nobody";

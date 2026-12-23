@@ -18,7 +18,7 @@ using puppet::Transform;
 constexpr uint8_t WireType=16,CartWireType=18;   // 18: the cases on the cart the porter tows, relative to it
 constexpr unsigned MaxPlaced=24;                     // cases sent (the game's back stack alone seldom passes a dozen)
 constexpr uint64_t RecordWorld=0x38;                 // the case's world transform in its record (3 f64, 9 f32)
-struct Placed { uint32_t item=0; bool variant=false; uint8_t slot=0; Transform rel; uint8_t volume=255; };   // volume: 0..3 (S, M, L, XL) where it was read here; not sent
+struct Placed { uint32_t item=0; bool variant=false; uint8_t slot=0; Transform rel; uint8_t volume=255,type=0; };   // volume: 0..3 (S, M, L, XL) and its kind of case where they were read here; not sent
 // Transforms: position, and rotation rows = the images of right, forward, up (as the game keeps them).
 Transform relative(const Transform& anchor,const Transform& world);   // world seen from anchor
 Transform compose(const Transform& anchor,const Transform& rel);      // and back

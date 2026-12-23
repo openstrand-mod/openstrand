@@ -24,7 +24,7 @@ The overlay is drawn over the finished picture, so what stands in front of a rin
 
 - **People.** A ring, a wall of light, a line or the best run's light stops at the outline of Sam, his cargo, the other players and the people of the camps near the camera (the nearest ten within 60 m). `mod/silhouette.h` makes
   the outline from the joints of the pose the game has now and from where each case sits; it is read in the same moment as the camera, every frame. `overlay.h` (`Cover`) cuts what is drawn.
-- **Hills, rocks and houses.** What lies behind them is drawn faint (24 %), not left out: you have to find it, and to build there. `mod/sight.h` asks the game's own ray, 40 places a tick, up to 450 m. The light over the next
+- **Hills, rocks and houses.** What lies behind them is drawn faint (24 %), not left out: you have to find it, and to build there. `mod/sight.h` asks the game's own ray, 12 places a tick (about 50 us each), up to 450 m. The light over the next
   checkpoint is not dimmed: it is there to be seen past a hill.
 
 Names, distances and signs stay on top, as the game's own do. Vehicles, structures and grass do not cut anything yet: a truck counts only where the ray meets it.

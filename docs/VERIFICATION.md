@@ -326,6 +326,8 @@ Design: [jobs.md](reference/features/jobs.md#hostile-mode).
   world 0.13 s after he was free (the mod's log). They are in no picture: he stood still and the game's own catcher pulled him under. Not checked: how they look around him, one who goes down, two players.
 - **Live 2026-12-24, comes for you** (the same probe, step `comes`): a MULE set to **Comes for you** 100 m away set off by himself, walked to 46 m from the porter in 85 s, put nowhere by the mod, then noticed him, was on him 8 s
   later and grabbed him from behind; cargo lay on the ground. Before that day's fix he was set down 4 m beside the porter 2 s after he appeared. Alerted alone (`aware` `alert`) MULEs and Demens stood where they were for a minute.
+  The same morning a Demens and a soldier, 70 m away: both on foot to 29 m in 48 s, put nowhere, then fighting on their own, 25 m and 18 m away 8 s later. A run before, the Demens had stopped at 37 m for good though the game took
+  every order to walk on; one who gets no 3 m further in 8 s is now sent round (tested without the game: in the live run nobody stopped).
 - <a id="strangers"></a>**Live 2026-12-24, two who do not know each other** (`dskit smoke mainserver`, `MAINSERVER_PARTS=strangers`: two copies started by the launcher's **Play online**, one named in Cyrillic and Chinese, the
   other's mod set to German, on a server with the main server's rules and no text chat). A ready line of the quick chat, said with the real **X**, came in German in the one game and in English in the other; the name stood right in
   the feed and on the name tag. One silenced the other with **Del**, heard no quick chat from them, reported what they write, and heard them again; the server's owner read the report with the last lines on the

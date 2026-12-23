@@ -519,10 +519,13 @@ def cover(p):
     fly = lambda what, *line, **k: p.command(what, 'puppet.flycam', list(line), r'^FLYCAM ', capture=show, kind='native', stop=False, **k)
     shapes = lambda text: 'ok' if re.search(r' solid (?:\(.*\) )?[1-9]\d* bodies, [1-9]\d+ parts, 0 without joints', text or '') else 'unexpected: no shape of him'
     p.ride('goto', *OUTDOORS); job('a new draft', 'new', expect=r'^STRANDBOX new')
-    job('a checkpoint far off', 'put', 'checkpoint', str(x), '149', str(y - 300), expect=r'placed checkpoint'); job('a zone round him', 'put', 'capture', str(x), '149', str(y), expect=r'placed capture'); job('6 m', 'set', 'radius', '6'); job('nothing chosen', 'sel', 'none')
+    job('a checkpoint far off', 'put', 'checkpoint', str(x), '149', str(y - 300), expect=r'placed checkpoint'); job('a zone round him', 'put', 'capture', str(x), '149', str(y), expect=r'placed capture'); job('6 m', 'set', 'radius', '6')
+    for i, kind in enumerate(('resins_small', 'resins', 'metals', 'special_alloys', 'ceramics')): job(kind, 'put', kind, str(x - 2.4 + 1.2 * i), '149', str(y + 2))
+    job('nothing chosen', 'sel', 'none')
     p.pad('F6: up', 'key F6 250', 'wait 2500', expect=r'^STRANDBOX flying', capture=show, stop=True)
     text = fly('where he is', 'status')[1]; sam = re.search(r' sam (\S+) (\S+) (\S+)', text or ''); sx, sy, sz = (float(v) for v in sam.groups()) if sam else (x, y, 149.)
-    for name, at in (('front', (0, -4, 1.5, 0, 4)), ('side', (-4, 0, 1.5, 90, 4)), ('back', (0, 4, 1.7, 180, 4)), ('above', (0, -4, 6, 0, 52))):
+    p.sleep(6)
+    for name, at in (('front', (0, -4, 1.5, 0, 4)), ('side', (-4, 0, 1.5, 90, 4)), ('back', (0, 4, 1.7, 180, 4)), ('above', (0, -4, 6, 0, 52)), ('crates', (0, -.6, 2.6, 0, 38))):
         fly(f'the view: {name}', 'goto', f'{sx + at[0]:.2f}', f'{sy + at[1]:.2f}', f'{sz + at[2]:.2f}', str(at[3]), str(at[4])); p.sleep(1.5); p.shot(f'cover-{name}')
         fly('the shapes, drawn', 'outline', 'on'); p.sleep(.7); p.shot(f'cover-{name}-outline'); fly('and gone', 'outline', 'off')
     fly('his shape is known', 'status', judge=shapes)
