@@ -37,6 +37,8 @@ The notes of the next release are written ahead in `docs/releases/NEXT.md` (none
 (`grep -rn "releases/NEXT.md" .`); `tools/package.py` and `tools/test_release.py` expect that name. Start a new
 `NEXT.md` after the release.
 
+**The web page behind invites and job links** is `docs/join/index.html`; GitHub Pages shows the copy on the branch `gh-pages` (`join/index.html`). When it changed, copy it there with the release.
+
 **What is new.** Before a new minor version (`x.y.0`) write its points in `launcher/whatsnew.cpp`: the version in `of()`, three to seven points a player
 notices, each a short title and one or two sentences, and the same lines in `lang/keys.txt` for the translators. The launcher shows them once
 after the update and any time under **More**; `tools/release.sh` stops while they are still those of the version before. A patch (`x.y.1`) keeps them.
