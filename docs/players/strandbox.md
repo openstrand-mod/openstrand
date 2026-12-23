@@ -37,7 +37,7 @@ On your first flights a small list, **First steps**, names five things to try an
 
 | To | Keyboard and mouse | Controller |
 |---|---|---|
-| Fly | WASD, **E** up, **Q** down, mouse to look | Sticks and triggers |
+| Fly | **W** **A** **S** **D**, **E** up, **Q** down, mouse to look; on another keyboard the keys at the same places (French: **Z** **Q** **S** **D**, **E**, **A**) | Sticks and triggers |
 | Place; pick up what you point at, hold to drag | Left mouse | A |
 | Open the catalogue; type to search | **Tab** | Back |
 | Choose along the bar | **1** to **9** | LB, RB |

@@ -28,6 +28,7 @@ verification status is in [STATUS.md](STATUS.md).
 
 ### Changed
 
+- **Flying and turning go by where the keys are.** On a French keyboard you fly with Z Q S D, on a German one Y and X turn a thing; the hints name the letters of yours. Not seen live.
 - **A clear view while you build from the air.** The game's own display is out of the way and back with Sam; chat and other messages appear under the job's card meanwhile. Only the keys that matter now are shown, and **H** shows
   all of them. Seen live.
 - **The main server's own invitations wait** until two players have been here together for three minutes. The first two players were asked while their games were still loading.
