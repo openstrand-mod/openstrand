@@ -49,6 +49,11 @@ struct Pen {
         for(int g=0;g<Rings;++g){const float s=float(g)/(Rings-1),o=g?far*s*(.6f+.4f*s):-4*k,left=(1-s)*(1-s);
             for(int q=0;q<4;++q)for(int i=0;i<=Arc;++i){const float an=(float(q)-1+float(i)/Arc)*1.5707963f;d->PrimWriteVtx({mid[q].x+std::cos(an)*(in+o-1),mid[q].y+std::sin(an)*(in+o-1)},white,rgb(0,.26f*a*left));}}
         for(int g=0;g+1<Rings;++g)for(int i=0;i<N;++i){const int j=(i+1)%N,A=g*N;for(int v:{A+i,A+j,A+N+j,A+i,A+N+j,A+N+i})d->PrimWriteIdx(ImDrawIdx(first+v));}}
+    // Dark in the middle and clear at the rim, the same way.
+    void dusk(float cx,float cy,float rx,float ry,float a) const {
+        constexpr int N=64,Rings=5;const ImVec2 white=ImGui::GetFontTexUvWhitePixel();d->PrimReserve(N*(Rings-1)*6,N*Rings);const auto first=ImDrawIdx(d->_VtxCurrentIdx);
+        for(int g=0;g<Rings;++g){const float s=float(g)/(Rings-1),left=(1-s)*(1-s)*(1+2*s);for(int i=0;i<N;++i){const float an=float(i)*6.2832f/N;d->PrimWriteVtx({cx+std::cos(an)*rx*s,cy+std::sin(an)*ry*s},white,rgb(0x04070A,a*left));}}
+        for(int g=0;g+1<Rings;++g)for(int i=0;i<N;++i){const int j=(i+1)%N,A=g*N;for(int v:{A+i,A+j,A+N+j,A+i,A+N+j,A+N+i})d->PrimWriteIdx(ImDrawIdx(first+v));}}
     void glass(float x,float y,float W,float H,float r,float a=1) const {
         shadow(x,y,W,H,r,a);box(x,y,W,H,fade(Glass,a),r);edge(x,y,W,H,fade(Hair,a),r,1);
         d->AddLine({x+r,y+.5f},{x+W-r,y+.5f},fade(rgb(0xDDF3FF,.22f),a),1);}
@@ -309,6 +314,22 @@ void hint(const Pen& p,const Hint& s,bool under){
     p.glass(x,y,W,H,14*k,in);p.edge(x,y,W,H,fade(h.color,in*(h.ask?beat:.45f)),14*k,(h.ask?2.f:1.2f)*k);
     if(kw>0)p.cap(h.key,x+24*k,y+(H-26*k)/2,in);
     p.text(p.f.bold,20,x+24*k+kw,y+(h.sub.empty()?8:7)*k,fade(Text,in),h.text);p.text(p.f.text,16,x+24*k+kw,y+34*k,fade(rgb(0xC4D3DD),in),h.sub);}
+// The quick chat: what he can say, around the middle; the one his hand points at is lit, and a strand runs to it.
+void wheel(const Pen& p,const Wheel& s){
+    static Wheel last;const float in=p.ease("wheel",s.on?1.f:0.f,20,0);if(s.on)last=s;if(in<.01f||last.words.empty())return;
+    const float k=p.k,cx=p.w/2,cy=p.h*.47f,open=.86f+.14f*in;const size_t n=last.words.size();
+    p.dusk(cx,cy,560*k,400*k,.62f*in);
+    for(int g=3;g>0;--g)p.d->AddCircleFilled({cx,cy},38*k+float(g)*7*k,fade(rgb(0x8BE0FF,.045f),in),48);
+    for(size_t i=0;i<n;++i){const float a=float(i)*6.2832f/float(n),lit=p.ease("wheel"+std::to_string(i),int(i)==last.chosen&&s.on?1.f:0.f,22,0);
+        const float x=cx+std::sin(a)*310*k*open,y=cy-std::cos(a)*176*k*open,tw=p.wide(p.f.bold,19,last.words[i]),W=tw+62*k,H=48*k;
+        if(lit>.01f)p.d->AddLine({cx+std::sin(a)*48*k,cy-std::cos(a)*48*k},{cx+(x-cx)*.93f,cy+(y-cy)*.93f},fade(Accent,in*lit*.8f),2.4f*k);
+        if(lit>.01f)for(int g=3;g>0;--g)p.box(x-W/2-float(g)*4*k,y-H/2-float(g)*4*k,W+float(g)*8*k,H+float(g)*8*k,fade(Accent,in*lit*.07f),(24+float(g)*4)*k);
+        p.glass(x-W/2,y-H/2,W,H,24*k,in);p.box(x-W/2,y-H/2,W,H,fade(Accent,in*lit*.92f),24*k);p.edge(x-W/2,y-H/2,W,H,fade(mix(Hair,Accent,lit),in),24*k,(1+lit)*k);
+        p.text(p.f.bold,14,x-W/2+20*k,y-9*k,fade(mix(Faint,Ink,lit),in),std::to_string(i+1),.5f);p.text(p.f.bold,19,x-tw/2+9*k,y-13*k,fade(mix(Text,Ink,lit),in),last.words[i]);}
+    p.d->AddCircleFilled({cx,cy},38*k,fade(rgb(0x0D131A,.94f),in),48);p.d->AddCircle({cx,cy},38*k,fade(mix(Hair,Accent,last.chosen>=0?1.f:0.f),in),48,1.6f*k);p.icon(icons::Message,cx,cy,26,fade(last.chosen>=0?Accent:Soft,in));
+    const std::string how=common::tongue::say(last.chosen>=0?"let go to say it":"point with the mouse or press 1 to 8"),no=common::tongue::say("say nothing");
+    const float a1=std::max(26*k,p.wide(p.f.bold,15,last.key)+14*k),a2=std::max(26*k,p.wide(p.f.bold,15,"Esc")+14*k),all=a1+8*k+p.wide(p.f.text,16,how)+26*k+a2+8*k+p.wide(p.f.text,16,no);float x=cx-all/2;const float y=cy+176*k+58*k;
+    x+=p.cap(last.key,x,y,in)+8*k;p.text(p.f.text,16,x,y+2*k,fade(rgb(0xDCE8EF),in),how,0,0,true);x+=p.wide(p.f.text,16,how)+26*k;x+=p.cap("Esc",x,y,in)+8*k;p.text(p.f.text,16,x,y+2*k,fade(rgb(0xDCE8EF),in),no,0,0,true);}
 // The name of a song as it begins, the way the game does it: low on the left, nothing around it.
 void song(const Pen& p,const Song& s){
     static Song last;const float in=p.ease("song",s.on?1.f:0.f,s.on?2.2f:3.f,0);if(s.on)last=s;if(in<.01f)return;
@@ -389,7 +410,7 @@ void draw(const Scene& s,const Camera& c,float w,float h,const Fonts& f,double s
     if(s.play&&!s.catalogue.open){for(auto& l:s.lines)world.path(l);for(auto& r:s.rings)world.ring(r);auto names=s.labels;for(auto& r:s.racers)world.racer(r,names);world.labels(names);}   // the places of the job he plays (arena.h)
     if(s.score.on)score(p,s.score);
     if(s.play){run(p,s.run,s.hint.on);countdown(p,s.go);}
-    if(s.play){if(s.catalogue.open)catalogue(p,s);else{hint(p,s.hint,s.score.on||s.run.on);steps(p,s);}return;}   // not the editor
+    if(s.play){if(s.catalogue.open)catalogue(p,s);else{hint(p,s.hint,s.score.on||s.run.on);steps(p,s);wheel(p,s.wheel);}return;}   // not the editor
     for(auto& l:s.lines)world.path(l);
     for(auto& r:s.rings)world.ring(r);
     world.labels(s.labels);

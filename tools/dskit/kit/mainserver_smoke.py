@@ -12,7 +12,7 @@ MAINSERVER_PARTS=strangers: the same two, a few steps apart, the first named in 
 goes from one to the other in his language though nobody can type here; the first silences the second and hears nothing more, reports him and a job, and hears him
 again; the server's owner reads both reports; the second's game, back at the title screen, is let in again.
 What the run changed in s0 (mod.json, launcher.ini, player.key, playthroughs, the drafts) is put back. Pictures: TAG-NAME.png."""
-import json, os, re, shutil, subprocess, sys, time
+import json, os, re, shutil, subprocess, sys, threading, time
 from pathlib import Path
 import kitenv
 N = kitenv.N; DS = kitenv.DS; TOOLS = Path(kitenv.TOOLS); W = Path(kitenv.W)
@@ -147,7 +147,8 @@ def strangers():
     require('both_can_move', put(0, '1145', '295', '165') and put(1, '1145', '303', '165')); time.sleep(12)
     since = lambda s, m: modlog(s)[m:]
     def quick(s, digit, name):
-        m = [len(modlog(x)) for x in SLOTS]; report[f'keys_{name}'] = keys('down:58', 'wait:500', f'tap:{0x30 + digit:x}', 'wait:300', 'up:58', slot=s); time.sleep(6); ds(1 - s, 'shot', f'str-{name}'); return m
+        m = [len(modlog(x)) for x in SLOTS]; held = threading.Timer(3.2, lambda: ds(s, 'shot', f'str-{name}-held')); held.start()   # the wheel, while the key is down
+        report[f'keys_{name}'] = keys('down:58', 'wait:500', f'tap:{0x30 + digit:x}', 'wait:4500', 'up:58', slot=s); held.join(); time.sleep(6); ds(1 - s, 'shot', f'str-{name}'); return m
     report['arrivals'] = [re.findall(r'^ARRIVALS (.*)$', modlog(s), re.M) for s in SLOTS]; check('arrival_told_once', sorted(len(x) for x in report['arrivals']) == [0, 1])   # the first there hears of the second
     m = quick(0, 2, 'quick'); report['sent'] = re.findall(r'^QUICKCHAT.*$', since(0, m[0]), re.M)
     check('ready_line_sent', 'QUICKCHAT sent: Wait for me' in report['sent']); check('ready_line_came', bool(re.search(r'^QUICKCHAT from \S.*: Wait for me', since(1, m[1]), re.M)))

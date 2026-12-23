@@ -49,8 +49,9 @@ constexpr double NewsSeconds=9;constexpr size_t NewsMost=5;
 struct Sheet { std::string title;std::vector<std::pair<std::string,std::string>> rows; };   // keys of one kind
 struct Steps { std::string title;struct Row { std::string key,text;bool done=false; };std::vector<Row> rows; };   // the first flights: what to try, ticked off (firststeps.h)
 struct Song { bool on=false;std::string title,artist; };   // what begins to play: its name for a while, low on the left
+struct Wheel { bool on=false;std::string key;std::vector<std::string> words;int chosen=-1; };   // the quick chat: eight lines around the middle, clockwise from the top; key: held for it
 struct Scene {
-    Song song;
+    Song song;Wheel wheel;
     double go=0;                                           // when the start is (clock()): it is counted down to, 0 none
     bool play=false;Hint hint;Greeting greeting;Score score;Run run;std::vector<Racer> racers;                          // instead of the editor's
     std::vector<Ring> rings;std::vector<Line> lines;std::vector<Label> labels;

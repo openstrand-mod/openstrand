@@ -20,6 +20,7 @@ template<class S,class F> void each(S& s,F f){      // f(text,0), for what is pa
     f(s.panel.title,'n');f(s.panel.sub,0);f(s.panel.help,0);for(auto& r:s.panel.rows){f(r.label,0);f(r.value,0);}
     f(s.catalogue.title,0);for(auto& x:s.catalogue.shelves)f(x.name,0);for(auto& c:s.catalogue.cards)card(c);f(s.catalogue.nothing,0);f(s.catalogue.say,0);
     f(s.asks,0);keys(s.keys);for(auto& g:s.sheets){f(g.title,0);keys(g.rows);}
+    for(auto& w:s.wheel.words)f(w,0);
     f(s.waiting,0);
     for(auto& n:s.news)f(n.text,'n');
     f(s.steps.title,0);for(auto& r:s.steps.rows){cap(r.key);f(r.text,0);}

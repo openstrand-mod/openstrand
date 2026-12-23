@@ -81,7 +81,7 @@ std::string readConfig(const std::filesystem::path& p);
 uint64_t nonce();
 uint32_t currentThread();
 extern PadShared padShared;
-extern std::atomic<bool> chatTyping, spectatingNow, menuOpenNow;extern std::atomic<unsigned> flyingKey;
+extern std::atomic<bool> chatTyping, spectatingNow, menuOpenNow;extern std::atomic<unsigned> flyingKey, listKey;
 extern std::atomic<unsigned> menuKey;
 extern std::atomic<uint64_t> menuKeyFrom, menuKeyUntil;
 bool rawKeyDown(unsigned vk);
@@ -1605,7 +1605,7 @@ struct Runtime final {
     bool finderKeysTaken=false;uint16_t finderPad=0;mod::marker::KeyEdge finderEdge;
     mod::finder::Run finderRun(uint64_t now) const;void finderDo(const mod::finder::Act&,uint64_t now);void finderGo(uint64_t now);void tickFinderMove(uint64_t now);void tickFinder(uint64_t now);
     mod::quietlist::List silenced;bool silencedRead=false;void hearing();void silence(uint64_t id,const std::string& name);
-    mod::arrivals::Watch arrivals;
+    mod::arrivals::Watch arrivals;bool cardsDrew=false,quickDrawn=false;   // the overlay has drawn here before; it draws the quick chat's wheel now
     std::unique_ptr<mod::welcome::Guide> welcomeGuide;void tickWelcome(uint64_t now,bool world);   // welcome.h, kept in mod/welcome.txt
     void finderSignals(const std::vector<ds::broadcast::SignalNews>&,uint64_t now);std::string finderCommand(const std::vector<std::string>&,uint64_t now);
     struct JobVehicle {std::string id;uint64_t at=0,run=0;bool there=false;};std::map<std::string,JobVehicle> jobVehicles;uint64_t jobVehicleAt=0,jobVehiclePorter=0,jobVehicleSerial=0;bool jobVehicleNoted=false;void tickJobVehicles(uint64_t now);

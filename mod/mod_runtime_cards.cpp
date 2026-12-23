@@ -54,7 +54,7 @@ bool Runtime::rivalPaint(mod::overlay::Scene& scene){
 void Runtime::tickCards(uint64_t now){
     if(flyEditing){cardsKey="editor";arenaCamera=0;return;}                       // the editor has the picture (flyDraw)
     if(now<cardsAt+100)return;
-    cardsAt=now;rivalTick(now);if(jobGlue)jobGlue->drawn(config.overlay&&mod::overlay::drawing());
+    cardsAt=now;if(!cardsDrew&&config.overlay&&mod::overlay::drawing())cardsDrew=true;rivalTick(now);if(jobGlue)jobGlue->drawn(config.overlay&&mod::overlay::drawing());
     auto scene=std::make_shared<mod::overlay::Scene>();std::string key;
     const bool world=inWorldNow();
     if(config.overlay&&!world&&sampler&&now>=cardsTitleAt+200){     // the title menu itself: not its lists or questions
@@ -116,6 +116,8 @@ void Runtime::tickCards(uint64_t now){
     if(config.overlay&&world&&editorDry&&!(editorTrial&&scene->hint.on)&&flyResume&&config.strandboxKey&&!inEvent&&!pauseOnlyNow){auto& h=scene->hint;h.on=true;h.ask=false;h.key=keyName(config.strandboxKey);h.text="Back to building";h.sub=!dryTold.empty()?dryTold:editor?editor->draft().name:std::string();h.color=0xffffe08b;scene->play=true;key+="|dry"+dryTold;}
     if(tourAt&&jobGlue&&jobGlue->runner()&&now<tourAt+uint64_t(tourFlight?tourFlight->length():0)){const auto* run=jobGlue->runner();   // its name while the camera flies along it
         scene->song={true,run->job().name,mod::tour::facts(run->job(),run->mode())};scene->play=true;key+=(key.empty()?"tour|":"+tour|")+run->job().name;}
+    if(quickDrawn&&quickWheel&&quickWheel->open()&&world){   // what he can say, while he holds the key
+        scene->play=true;scene->catalogue={};auto& q=scene->wheel;q.on=true;q.key=keyName(mod::quickchat::Key);q.chosen=int(quickWheel->selected())-1;for(auto l:quicklines::Lines)q.words.push_back(l);key+="+wheel|"+std::to_string(q.chosen);}
     if(!tourAt&&config.overlay&&world&&!inEvent&&!pauseOnlyNow&&songTold&&now<songTold+6500){scene->song=songNow;scene->play=true;key+=(key.empty()?"song|":"+song|")+songNow.title;}
     scene->play|=scene->score.on;
     if(key==cardsKey)return;

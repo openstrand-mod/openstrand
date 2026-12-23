@@ -139,7 +139,11 @@ namespace mod_runtime {
         if(!config.quickChat||!sampler||!chatHud||!chatLink)return;
         if(!quickWheel){
             mod::quickchat::Hud hud;auto api=*chatHud;mod::help::Place place;place.y=360;
-            hud.show=[api,place](const std::u16string& title,const std::u16string& text){return api.show(title,text,place);};hud.hide=api.hide;
+            // Drawn over the game where that works (overlay.h Wheel), else in the game's own caption.
+            hud.show=[this,api,place](const std::u16string& title,const std::u16string& text){
+                if(config.overlay&&cardsDrew&&mod::overlay::trouble().empty()){quickDrawn=true;cardsAt=0;return true;}
+                return api.show(title,text,place);};
+            hud.hide=[this,api]{if(std::exchange(quickDrawn,false))cardsAt=0;else api.hide();};
             quickNative=mod::quickchat::nativeInput();
             quickSerials=mod::grouppings::Serials(uint32_t(nonce()));
             quickWheel=std::make_unique<mod::quickchat::Wheel>(hud,[this](const std::string& row){note(row.c_str());});

@@ -127,6 +127,7 @@ void Runtime::tickFinder(uint64_t now){
          const K k=n==N::Up?K::Up:n==N::Down?K::Down:n==N::Left?K::Left:n==N::Right?K::Right:n==N::Enter?K::Enter:n==N::Back?K::Back:n==N::PageUp?K::PageUp:K::PageDown;
          if(finder->shown())finderDo(finder->key(k,run,now),now);}
      finderPad=pad;}
+    listKey.store(finder->shown()&&config.playKey?config.playKey:0u,std::memory_order_relaxed);
     if(!finder->shown()&&finderKeysTaken){finderKeysTaken=false;if(!(chatBox&&chatBox->typing()))boardKeys.give();}
 }
 }
