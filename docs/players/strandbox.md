@@ -60,6 +60,7 @@ The card at the top left says whether the job can be played and, if not, what is
 - **Goals:** checkpoints, a capture zone, cargo with a delivery point, enemies that **have to be beaten** (their settings), and **Stay alive for** some minutes (the job's rules).
 - **Unhurt while you try it** is among the job's rules. It is only for your own test and is not saved with the job.
 - **What you place is there at once:** enemies asleep, cargo, vehicles, structures and weather. Bosses, BTs and guns come only when the job is played. **Show it as it will be** in the rules turns it off.
+- **Scenes:** a MULE camp, a dead street, a container yard, a roadblock, a trench and a bombed square, each placed in one press with everyone who lives there. Turn it and move it as one, or take it apart with **J**.
 - **Ruins, buildings, camps, things and nature:** the game's own scenery, more than 3,000 pieces on 69 cards: ruined buildings, MULE camp tents, fences, wrecks, trenches, cliffs, trees. The piece in
   your hand is seen where it would stand; **Left** and **Right** (D-pad) go through the others on the same card. Placed, it can be turned, raised, sunk into the ground and tilted, so a road
   becomes a ramp. Pieces are solid unless their setting says otherwise. Point at the middle of a large one to pick it up; anywhere else on it you place things on top.

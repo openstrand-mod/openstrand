@@ -34,6 +34,13 @@ Flight::Flight(const jobs::Job& j,const View& from,const Ground& ground):from_(f
     all_=to_.back();if(all_<25){way_.clear();to_.clear();return;}
     // Where the way turns back on itself the view would swing round in a moment: every turn is spread over what lies before and after it.
     constexpr int N=240;for(int i=0;i<=N;++i){auto v=along(all_*i/N);if(i)v.yaw=views_.back().yaw+std::remainder(v.yaw-views_.back().yaw,2*3.14159265358979323846);views_.push_back(v);}
+    // Over what stands in the way (scenery): it climbs before it and comes down behind it.
+    {std::vector<double> up(size_t(N)+1,0);bool any=false;
+     for(auto& o:j.objects)if(const auto* k=scenerykinds::find(o.structure)){const Vec3 at=of(o.spawn.at);const double top=at[2]+(o.lift+k->h)*.1+4,r=std::hypot(k->w,k->d)*.05+8;
+        if(k->h>60)for(size_t i=0;i<up.size();++i)if(flat(views_[i].at,at)<r&&views_[i].at[2]<top){up[i]=std::max(up[i],std::min(80.,top-views_[i].at[2]));any=true;}}
+     if(any){auto wide=up;for(int i=0;i<=N;++i)for(int d=-24;d<=24;++d)if(i+d>=0&&i+d<=N)wide[size_t(i)]=std::max(wide[size_t(i)],up[size_t(i+d)]);
+        for(int pass=0;pass<80;++pass){auto was=wide;for(size_t i=1;i<size_t(N);++i)wide[i]=(was[i-1]+was[i]+was[i+1])/3;}
+        for(size_t i=0;i<up.size();++i){views_[i].at[2]+=wide[i];views_[i].pitch=std::min(1.1,views_[i].pitch+std::atan2(wide[i],Behind+Ahead));}}}
     for(int pass=0;pass<60;++pass){auto was=views_;for(int i=1;i<N;++i){auto& v=views_[size_t(i)];v.yaw=(was[size_t(i-1)].yaw+was[size_t(i)].yaw+was[size_t(i+1)].yaw)/3;v.pitch=(was[size_t(i-1)].pitch+was[size_t(i)].pitch+was[size_t(i+1)].pitch)/3;}}
     const double each=std::clamp(all_/PaceMetres*1000,ShortestMs,LongestMs)/N;when_.push_back(0);for(int i=1;i<=N;++i)when_.push_back(when_.back()+std::max(each,std::fabs(views_[size_t(i)].yaw-views_[size_t(i-1)].yaw)/TurnPerSecond*1000));
     fly_=when_.back();over_=LeaveMs+fly_+BackMs;}

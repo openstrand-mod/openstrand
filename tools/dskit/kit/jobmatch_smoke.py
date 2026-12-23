@@ -278,8 +278,9 @@ def together():
     report['together_card'] = state(1); live.pictures('together-card'); live.require('offered', 'on Build with' in state(1)); ds(1, 'cmd', 'puppet.job', 'find', 'key', 'enter')
     live.require('along', said(r'^STRANDBOX together: You build along with', 40, 1) and said(r'^STRANDBOX flying', 40, 1)); live.require('told', said(r'^STRANDBOX together: \S.* builds along', 20)); time.sleep(3); live.pictures('together-both')
     edit(1, 'put', 'mule', '1172', '149', '270', '3'); edit(0, 'put', 'truck', '1150', '149', '275'); edit(0, 'put', 'shelter', '1140', '149', '268')
-    same = lambda n: bool(until(lambda: draft(0) and draft(0) == draft(1) and draft(0)[1] == str(n), 30)); live.require('both_have_all', same(5)); time.sleep(8); live.pictures('together-placed')
-    edit(1, 'undo'); check('his_undo_is_his', same(4)); edit(1, 'redo'); check('and_back', same(5)); edit(0, 'sel', 'next'); time.sleep(3); live.pictures('together-chosen')
+    edit(0, 'put', 'scenery:mnmd_tent_p017', '1185', '148', '290', '180'); time.sleep(1); edit(1, 'put', 'scenery:assh_cntn_b101_c001', '1160', '149', '285', '30')
+    same = lambda n: bool(until(lambda: draft(0) and draft(0) == draft(1) and draft(0)[1] == str(n), 30)); live.require('both_have_all', same(7)); check('scenery_stands_for_both', all(said(r'^SCENERY \S+ stands: \S*/' + piece + ',', 20, s) for s in (0, 1) for piece in ('mnmd_tent_p017', 'assh_cntn_b101_c001'))); time.sleep(8); live.pictures('together-placed')
+    edit(1, 'undo'); check('his_undo_is_his', same(6)); edit(1, 'redo'); check('and_back', same(7)); edit(0, 'sel', 'next'); time.sleep(3); live.pictures('together-chosen')
     report['together_draft'] = [draft(s) for s in (0, 1)]
     ds(1, 'pad', 'key P 120', 'wait 900'); time.sleep(2); live.pictures('together-with'); ds(1, 'pad', 'press B 120', 'wait 300', 'key F6 150', 'wait 3000'); edit(1, 'close'); time.sleep(2); ds(0, 'pad', 'key F6 150', 'wait 3000'); edit(0, 'close')
 

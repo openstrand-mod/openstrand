@@ -18,6 +18,9 @@ int main(){
                 for(size_t i=0;i<cps.size();++i){const double x=cps[i][0]-v.at[0],y=cps[i][1]-v.at[1],h=100-v.at[2],n=std::sqrt(x*x+y*y+h*h);if((x*w[0]+y*w[1]+h*w[2])/n>.62)near[i]=std::min(near[i],n);}}}
         for(double n:near)CHECK(n<95);                                                                                                // each place is in the picture and near once
         if(moved>4||turned>.06)std::printf("%zu places: %.1f m and %.2f rad in a frame\n",cps.size(),moved,turned);CHECK(moved<=4&&turned<=.06);}
+    // A tower block in the way is flown over, not through, and without a jump.
+    {auto j=job({{120,0},{260,0},{400,0}});jobs::Object o;o.structure="scenery:ruin_buld_p009";o.spawn.at={190,0,4};j.objects.push_back(o);const auto flat=[](double,double,double){return 0.;};const tour::Flight f(j,from,flat);const auto* k=scenerykinds::find(o.structure);
+     double last=-1;for(double ms=tour::LeaveMs;ms<f.length()-tour::BackMs;ms+=16){const auto v=f.at(ms);const bool above=std::fabs(v.at[0]-190)<k->w*.05&&std::fabs(v.at[1]-4)<k->d*.05;if(above)CHECK(v.at[2]>k->h*.1+1);if(last>=0)CHECK(std::fabs(v.at[2]-last)<1.2);last=v.at[2];}}
     {auto j=job({{100,0},{200,0},{200,900}});CHECK(tour::facts(j,jobs::Mode::Race)=="Race, 3 checkpoints, 1.1 km");jobs::Job m;m.start.at={0,0,0};jobs::Area z;z.capture=z.circle=true;z.at={60,0,0};m.areas={z,z};CHECK(tour::facts(m,jobs::Mode::Race).find("2 zones")!=std::string::npos&&tour::places(m).size()==2);}
     if(failures)return 1;
     std::puts("tour: past every place, above the ground, smoothly, and back");

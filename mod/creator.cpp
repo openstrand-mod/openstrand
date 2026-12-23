@@ -522,6 +522,10 @@ overlay::Scene Painter::paint(const View& v){
     const auto things=e.things();const auto& chosen=e.selected();unsigned budget=160;std::set<std::string> alive;
     auto ring=[&](const std::string& id,const overlay::Vec3& p,double r,uint32_t c,float w,float wall,bool strong){overlay::Ring g;g.at=p;g.radius=float(r);g.color=c;g.width=w;g.wall=wall;g.strong=strong;g.rim=rim(id,p,r,budget);alive.insert(id);s.rings.push_back(std::move(g));};
     overlay::Line way;way.color=Ice;way.width=3;way.flows=true;size_t cp=0;using K=scene::Kind;
+    const bool crowd=chosen.size()>6;
+    if(crowd){double x=0,y=0,z=0,r=0;size_t n=0;auto isOne=[&](const scene::Object& o){return std::find(chosen.begin(),chosen.end(),o.id)!=chosen.end();};
+        for(auto& o:things)if(isOne(o)){const auto p=at(o.at);x+=p[0];y+=p[1];z+=p[2];++n;}
+        if(n){x/=double(n);y/=double(n);z/=double(n);for(auto& o:things)if(isOne(o))r=std::max(r,std::hypot(o.at.x-x,o.at.z-y)+double(o.radius));ring("chosen",{x,y,z},r+1.5,Chosen,4.f,0.f,true);}}
     for(auto& o:things){
         const bool on=std::find(chosen.begin(),chosen.end(),o.id)!=chosen.end(),aimed=v.aim.thing==o.id;const auto p=at(o.at);
         const auto* k=find(!o.asset.empty()?o.asset:o.kind==K::Start?"start":o.kind==K::Finish?"finish":o.kind==K::Checkpoint?"checkpoint":o.kind==K::Patrol?"patrol":"area");
@@ -530,7 +534,8 @@ overlay::Scene Painter::paint(const View& v){
         int by=-1;if(!on)for(size_t i=0;i<v.builders.size()&&by<0;++i)if(std::find(v.builders[i].chosen.begin(),v.builders[i].chosen.end(),o.id)!=v.builders[i].chosen.end())by=int(i);   // someone else has it in his hand
         const uint32_t edge=on?Chosen:by>=0?Hues[size_t(by)%std::size(Hues)]:c;const float w=on||aimed?4.f:2.5f;
         // A piece of scenery shows itself: of it there is only its sign, until it is chosen, pointed at or in someone's hand.
-        const bool quiet=!on&&!aimed&&by<0&&scenerykinds::is(o.asset);
+        const bool one=on&&crowd&&!aimed&&o.id!=chosen.front();   // of many chosen: one ring around all of them says it
+        const bool quiet=one||(!on&&!aimed&&by<0&&scenerykinds::is(o.asset));
         if(quiet);else if(o.corners.empty()){
             const bool zone=o.kind==K::Area||o.kind==K::Weather;const double r=o.kind==K::Patrol?1.2:o.kind==K::Cargo?1.2:std::max(o.kind==K::Enemy?3.0:1.5,double(o.radius));
             ring(o.id,p,r,edge,w,zone?(o.asset=="capture"?6.f:o.kind==K::Weather?0.f:3.f):o.kind==K::Checkpoint||o.kind==K::Start||o.kind==K::Finish?2.5f:0.f,on||aimed);}
@@ -542,14 +547,14 @@ overlay::Scene Painter::paint(const View& v){
         const double tall=o.kind==K::Area||o.kind==K::Weather?1.5:o.kind==K::Patrol||o.kind==K::Cargo?1.4:o.kind==K::Enemy?3:o.kind==K::Structure||o.kind==K::Vehicle?3.5:4.5;
         const auto* piece=scenerykinds::find(o.asset);const double sign=piece?std::max(1.,o.lift*.1+piece->h*.05):tall;   // in the middle of it: where it is picked up
         if(o.kind==K::Checkpoint)++cp;
-        overlay::Label l;l.at={p[0],p[1],p[2]+sign};l.color=edge;l.icon=icon;l.weight=on||aimed?2:quiet||o.kind==K::Patrol?0:1;
+        overlay::Label l;l.at={p[0],p[1],p[2]+sign};l.color=edge;l.icon=icon;l.weight=quiet||(o.kind==K::Patrol&&!on&&!aimed)?0:on||aimed?2:1;
         l.text=!message.empty()?"\""+message+"\"":o.kind==K::Patrol?o.id.substr(o.id.find('.')+1):!o.name.empty()?o.name:k?k->name:o.asset;
         if(o.kind==K::Checkpoint&&o.name.rfind("CP ",0)==0)l.text="Checkpoint "+std::to_string(cp);
         if(song&&o.kind==K::Area&&o.asset.empty()&&message.empty()&&o.name.empty())l.text=songName(song);
         if(o.count>1)l.text+=" x"+std::to_string(o.count);
         const double away=std::hypot(p[0]-v.eye[0],p[1]-v.eye[1],p[2]-v.eye[2]);if(l.weight==2||away>150)l.sub=trim(away)+" m";
         if(song&&l.text!=songName(song))l.sub+=(l.sub.empty()?"":"  ")+std::string("\xe2\x99\xaa ")+songName(song);
-        if(quiet){l.text=o.name;l.sub.clear();}
+        if(quiet){l.text=one?std::string():o.name;l.sub.clear();}
         if(by>=0){l.sub+=(l.sub.empty()?"":"  ")+v.builders[size_t(by)].name;l.weight=2;}
         s.labels.push_back(l);
         if(o.kind==K::Start||o.kind==K::Checkpoint)way.points.push_back({p[0],p[1],p[2]+0.6});
