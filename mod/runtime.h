@@ -1621,6 +1621,7 @@ struct Runtime final {
     mod::pad::Gamepad flyPad(uint8_t* mouse=nullptr) const;
     std::unique_ptr<mod::arena::Painter> arenaPainter;uint64_t arenaCamera=0;std::array<double,3> arenaEye{};
     // What covers a place the overlay draws (mod_runtime_sight.cpp).
+    uint64_t setupLookAt=0,setupSince=0,setupSaidAt=0;unsigned setupTold=0;void tickSetup(uint64_t now);   // the game does not come out of its set-up (setupwatch.h)
     struct Solids;std::shared_ptr<Solids> solidsState;void solidsLook(const std::array<double,3>& eye);std::vector<mod::overlay::Part> solids();std::string solidsText() const;std::shared_ptr<mod::sight::Board> sightBoard;uint64_t sightUs=0;bool solidsOutline=false;void solidsTell();void sightLook(mod::overlay::Scene&,const std::array<double,3>& eye,uint64_t now);
     bool flycamReady();void placesLook();void placesFrame();bool placesPaint(mod::overlay::Scene&);
     void tickFlycam(uint64_t now);void flycamFrame();void flycamStop(const char* why);void flycamObserver(bool on);void flycamStatus(const char* what);

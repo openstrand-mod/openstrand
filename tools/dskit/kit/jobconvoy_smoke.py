@@ -22,6 +22,7 @@ from feature_smoke import entry
 entry('jobconvoy', __doc__, __file__)
 import json
 import os
+import re
 import time
 import traceback
 from pathlib import Path
@@ -93,7 +94,13 @@ def there(seconds=240):
             if at > 5 and in_world(state) and 'Setup' not in state:
                 done[slot] = at
         time.sleep(1)
-    report.setdefault('jumps', []).append(dict(there_after=done, states=said))
+    jump = dict(there_after=done, states=said, waits=[re.findall(r'^SETUP [^\n]*', log(s), re.M)[-8:] for s in (0, 1)])
+    if None in done:   # what it looks like, and whether he can walk in it
+        jump['pictures'] = live.pictures('stuck')
+        place = lambda: (re.findall(r'^UI state: [^\n]*', live.ui(0)) or [''])[0][:80]
+        jump['before'] = place(); ds(0, 'pad', 'key W 3000', 'wait 500'); jump['after'] = place()
+        jump['walked'] = live.pictures('stuck-walked')
+    report.setdefault('jumps', []).append(jump)
     return None not in done
 
 
