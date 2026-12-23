@@ -1717,7 +1717,7 @@ Your next game on this server begins with it, once. Close the game if it runs, a
 Your next game on this server begins with a job ({1}).	Ваша следующая игра на этом сервере начнётся с задания ({1}).
 This server does not allow what this job brings.	Этот сервер не разрешает то, что есть в этом задании.
 This job changes saves, and this server does not allow that.	Это задание меняет сохранения, а этот сервер такого не разрешает.
-This job needs a boss battle from the private room, and this server does not allow that.	Этому заданию нужен бой с боссом из личной комнаты, а этот сервер такого не разрешает.
+This job needs a boss battle from the private room, and this server does not allow that.	Этому заданию нужен бой с боссом из личного помещения, а этот сервер такого не разрешает.
 This server has no hostile races.	На этом сервере нет враждебных гонок.
 This server has a rule for hostile races that this launcher does not know.	У этого сервера есть правило для враждебных гонок, которого этот лаунчер не знает.
 Made by {1}	Автор: {1}
@@ -3111,7 +3111,7 @@ Your battery drain landed on {1}.	Вы разряжаете батарею: {1}.
 No shove: {1}.	Толчка нет: {1}.
 Job not loaded: {1}.	Задание не загружено: {1}.
 Job unloaded: not on this server: {1}.	Задание выгружено, на этом сервере его нет: {1}.
-Liked.	Вам нравится.
+Liked.	Лайк поставлен.
 Published: {1}.	Опубликовано: {1}.
 Not asked: {1}.	Не запрошено: {1}.
 You win, {#1} points to {#2}.	Вы побеждаете, {#1} очков против {#2}.

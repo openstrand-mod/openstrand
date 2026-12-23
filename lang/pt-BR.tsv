@@ -826,7 +826,7 @@ Last stretch	Reta final
 The top	O topo
 Storm front	Frente de tempestade
 The silent ridge	A crista silenciosa
-Through the tar	Através do piche
+Through the tar	Através do alcatrão
 Before dawn	Antes do amanhecer
 The iron gate	O portão de ferro
 The broken road	A estrada quebrada
@@ -1711,7 +1711,7 @@ This server does not show results.	Este servidor não mostra resultados.
 No server yet. Play online, or host or join a group: its jobs are listed here from then on.	Ainda não há servidor. Jogue online, ou crie um grupo ou entre em um: a partir daí os trabalhos dele aparecem aqui.
 No jobs of this kind here yet.	Ainda não há trabalhos deste tipo aqui.
 Choose a job first.	Escolha um trabalho primeiro.
-Copied. Paste it to whoever should have the job.	Copiado. Cole para quem deve ter o trabalho.
+Copied. Paste it to whoever should have the job.	Copiado. Envie a quem deve ficar com o trabalho.
 Choose how to play it first.	Escolha primeiro como jogar.
 Your next game on this server begins with it, once. Close the game if it runs, and start it again from here.	Seu próximo jogo neste servidor começa com ele, uma vez. Feche o jogo se estiver aberto e inicie de novo por aqui.
 Your next game on this server begins with a job ({1}).	Seu próximo jogo neste servidor começa com um trabalho ({1}).
@@ -1735,7 +1735,7 @@ along the line	ao longo da linha
 on foot only	só a pé
 {1} min at most	{1} min no máximo
 {1} s at most	{1} s no máximo
-carry {1} cases or more	carregar {1} cargas ou mais
+carry {1} cases or more	carregar {1} caixas ou mais
 nobody may die	ninguém pode morrer
 nobody may go down	ninguém pode cair
 nobody may be caught by BTs	ninguém pode ser pego por EPs
@@ -3079,7 +3079,7 @@ Not at the start of {1} when it started: go back and start it again.	Você não 
 Stage {1}/{2}	Etapa {1}/{2}
 Start it when ready.	Comece quando quiser.
 {1} starts with the countdown: go back to the start.	{1} começa com a contagem: volte ao início.
-Carry at least {1} cases to start {2}.	Carregue pelo menos {1} cargas para começar {2}.
+Carry at least {1} cases to start {2}.	Carregue pelo menos {1} caixas para começar {2}.
 Against the rules: {1}.	Contra as regras: {1}.
 Penalty {1} s: {2}.	Penalidade de {1} s: {2}.
 Boss beaten.	Chefe derrotado.

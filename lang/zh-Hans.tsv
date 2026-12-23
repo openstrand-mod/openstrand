@@ -1711,7 +1711,7 @@ Choose a job to see what it is about.	选择一个任务，看看它的内容。
 Refresh first: the server says how a job may be played there.	先刷新：服务器会说明那里可以怎样玩任务。
 Hostile mode on this server: {1} With the hostile mode you agree to exactly that, and to nothing more: a server that changes it asks you again.	这个服务器上的敌对模式：{1} 选择敌对模式即表示你只同意这一点，别无其他：服务器若更改，会再次询问你。
 This server does not show results.	这个服务器不显示成绩。
-No server yet. Play online, or host or join a group: its jobs are listed here from then on.	还没有服务器。在线游玩，或者主持、加入一个小队：之后它的任务会列在这里。
+No server yet. Play online, or host or join a group: its jobs are listed here from then on.	还没有服务器。在线游玩，或者主持或加入一台组服务器：之后它的任务会列在这里。
 No jobs of this kind here yet.	这里还没有这类任务。
 Choose a job first.	先选择一个任务。
 Copied. Paste it to whoever should have the job.	已复制。粘贴给需要这个任务的人。
@@ -1720,7 +1720,7 @@ Your next game on this server begins with it, once. Close the game if it runs, a
 Your next game on this server begins with a job ({1}).	你在这个服务器上的下次游戏会以一个任务开始（{1}）。
 This server does not allow what this job brings.	这个服务器不允许这个任务带来的内容。
 This job changes saves, and this server does not allow that.	这个任务会更改存档，而这个服务器不允许。
-This job needs a boss battle from the private room, and this server does not allow that.	这个任务需要来自私人间的首领战，而这个服务器不允许。
+This job needs a boss battle from the private room, and this server does not allow that.	这个任务需要来自私人套间的首领战，而这个服务器不允许。
 This server has no hostile races.	这个服务器没有敌对竞速。
 This server has a rule for hostile races that this launcher does not know.	这个服务器有一条敌对竞速规则，这个启动器不认识。
 Made by {1}	作者：{1}
@@ -3090,7 +3090,7 @@ Catcher beaten.	捕捉者已被打倒。
 Titan beaten.	巨像已被打倒。
 Whale beaten.	鲸鱼已被打倒。
 They are beaten.	它们已被打倒。
-They are beaten (by the convoy).	它们已被打倒（由车队）。
+They are beaten (by the convoy).	它们已被打倒（由车队完成）。
 Back in the corridor.	已回到路线范围内。
 Leaving the line's corridor: {1} s.	你正在离开路线范围：{1}秒。
 Corridor: {1} m away.	距路线范围{1}米。

@@ -826,7 +826,7 @@ Last stretch	Último tramo
 The top	La cima
 Storm front	Frente de tormenta
 The silent ridge	La cresta silenciosa
-Through the tar	A través del alquitrán
+Through the tar	A través de la brea
 Before dawn	Antes del amanecer
 The iron gate	La puerta de hierro
 The broken road	La carretera rota
@@ -1735,7 +1735,7 @@ along the line	siguiendo la línea
 on foot only	solo a pie
 {1} min at most	{1} min como máximo
 {1} s at most	{1} s como máximo
-carry {1} cases or more	llevar {1} bultos o más
+carry {1} cases or more	llevar {1} cajas o más
 nobody may die	nadie puede morir
 nobody may go down	nadie puede caer
 nobody may be caught by BTs	los EV no pueden atrapar a nadie
@@ -3079,7 +3079,7 @@ Not at the start of {1} when it started: go back and start it again.	No estabas 
 Stage {1}/{2}	Etapa {1}/{2}
 Start it when ready.	Empiézalo cuando quieras.
 {1} starts with the countdown: go back to the start.	{1} empieza con la cuenta atrás: vuelve al inicio.
-Carry at least {1} cases to start {2}.	Lleva al menos {1} bultos para empezar {2}.
+Carry at least {1} cases to start {2}.	Lleva al menos {1} cajas para empezar {2}.
 Against the rules: {1}.	Contra las reglas: {1}.
 Penalty {1} s: {2}.	Penalización de {1} s: {2}.
 Boss beaten.	Jefe derrotado.
@@ -3134,7 +3134,7 @@ the catcher won	ha ganado el capturador
 the convoy broke a rule	el convoy ha roto una regla
 what has to be beaten did not come	lo que hay que derrotar no ha llegado
 what has to be beaten did not come ({1})	lo que hay que derrotar no ha llegado ({1})
-stopped by the player	detenido a mano
+stopped by the player	parada manual
 unloaded	descargado
 another job was loaded	se ha cargado otro trabajo
 the others are done	los demás han terminado

@@ -1711,7 +1711,7 @@ This server does not show results.	Dieser Server zeigt keine Ergebnisse.
 No server yet. Play online, or host or join a group: its jobs are listed here from then on.	Noch kein Server. Spiel online, oder hoste eine Gruppe oder tritt einer bei: Ab dann stehen ihre Jobs hier.
 No jobs of this kind here yet.	Noch keine Jobs dieser Art hier.
 Choose a job first.	Wähle zuerst einen Job.
-Copied. Paste it to whoever should have the job.	Kopiert. Füg es dort ein, wo der Job hin soll.
+Copied. Paste it to whoever should have the job.	Kopiert. Schick es an alle, die den Job haben sollen.
 Choose how to play it first.	Wähle zuerst, wie du ihn spielen willst.
 Your next game on this server begins with it, once. Close the game if it runs, and start it again from here.	Dein nächstes Spiel auf diesem Server beginnt damit, einmal. Schließ das Spiel, falls es läuft, und starte es von hier neu.
 Your next game on this server begins with a job ({1}).	Dein nächstes Spiel auf diesem Server beginnt mit einem Job ({1}).
@@ -1735,7 +1735,7 @@ along the line	an der Linie entlang
 on foot only	nur zu Fuß
 {1} min at most	höchstens {1} min
 {1} s at most	höchstens {1} s
-carry {1} cases or more	mindestens {1} Frachtstücke tragen
+carry {1} cases or more	mindestens {1} Kisten tragen
 nobody may die	niemand darf sterben
 nobody may go down	niemand darf zu Boden gehen
 nobody may be caught by BTs	niemand darf von GDs gefangen werden
@@ -3079,7 +3079,7 @@ Not at the start of {1} when it started: go back and start it again.	Nicht am St
 Stage {1}/{2}	Etappe {1}/{2}
 Start it when ready.	Starte, wenn du bereit bist.
 {1} starts with the countdown: go back to the start.	{1} startet mit dem Countdown: Geh zurück zum Start.
-Carry at least {1} cases to start {2}.	Trag mindestens {1} Frachtstücke, um {2} zu starten.
+Carry at least {1} cases to start {2}.	Trag mindestens {1} Kisten, um {2} zu starten.
 Against the rules: {1}.	Gegen die Regeln: {1}.
 Penalty {1} s: {2}.	{1} s Strafe: {2}.
 Boss beaten.	Boss besiegt.

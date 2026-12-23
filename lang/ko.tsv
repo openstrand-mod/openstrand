@@ -817,7 +817,7 @@ My stage	내 무대
 First stop	첫 정류장
 Halfway	중간 지점
 The climb	오르막
-The crossing	건널목
+The crossing	건너는 곳
 The camp	캠프
 The gate	문
 The drop	낭떠러지
@@ -1717,7 +1717,7 @@ Your next game on this server begins with it, once. Close the game if it runs, a
 Your next game on this server begins with a job ({1}).	이 서버에서 하는 다음 게임은 임무로 시작해요 ({1}).
 This server does not allow what this job brings.	이 서버는 이 임무에 들어 있는 것을 허용하지 않아요.
 This job changes saves, and this server does not allow that.	이 임무는 저장 데이터를 바꾸는데, 이 서버는 허용하지 않아요.
-This job needs a boss battle from the private room, and this server does not allow that.	이 임무에는 개인실의 보스전이 필요한데, 이 서버는 허용하지 않아요.
+This job needs a boss battle from the private room, and this server does not allow that.	이 임무에는 프라이빗룸의 보스전이 필요한데, 이 서버는 허용하지 않아요.
 This server has no hostile races.	이 서버에는 적대 경주가 없어요.
 This server has a rule for hostile races that this launcher does not know.	이 서버에는 이 실행기가 모르는 적대 경주 규칙이 있어요.
 Made by {1}	만든 사람: {1}
