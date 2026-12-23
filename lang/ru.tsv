@@ -718,6 +718,11 @@ Message for whoever enters here	Сообщение для всех, кто сю�
 # ==== In the game: the shelf that saves and shares, and what a thing in the job does
 Publish	Опубликовать
 Publish again	Опубликовать снова
+Version {#1} again	Снова версия {#1}
+The job as it was before version {#1}. What you have now is saved first, beside it	Задание, каким оно было до версии {#1}. То, что открыто сейчас, сначала сохранится рядом
+Version {#1} is back. Publish it again and it is the newest	Версия {#1} снова здесь. Опубликуйте её ещё раз, и она станет самой новой
+It could not be saved first: {1}	Не удалось сначала сохранить: {1}
+It cannot be saved as it is: {1}	В таком виде сохранить нельзя: {1}
 The next version of it. Everyone who opens it gets this one	Его следующая версия. Все, кто его откроет, получат эту
 Puts it on this server for everyone to play	Выкладывает его на этот сервер, чтобы играли все
 {1}. You name it first	{1}. Сначала дайте название

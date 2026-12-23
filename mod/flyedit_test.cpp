@@ -197,6 +197,9 @@ int main(){
     // Save and share: P opens its shelf, the last; what is taken there is asked of the caller and is not in the hand. Publishing says why not.
     {Bench t;auto d=creator::deeds(t.e,{"draft-old-road","notes"},"");CHECK(d.size()==8&&d[2].id=="do:together"&&d[1].id=="do:trial"&&d[0].id=="do:publish"&&d[0].card.tag=="Not yet"&&d[0].card.text.find("begin with a whole job")!=std::string::npos&&d[6].id=="do:open paste"&&d[7].id=="do:open draft-old-road"&&d[7].card.name=="Old road");
      t.e.apply("put checkpoint 50 10 0",{},1);t.e.apply("sel none",{},1);d=creator::deeds(t.e,{"draft-old-road"},"");CHECK(d[0].card.tag.empty()&&d[0].card.text.find("name it first")!=std::string::npos&&d[1].card.tag.empty()&&d[3].card.tag.empty()&&creator::deeds(t.e,{},"","Not here")[1].card.text=="Not here");
+     // Published before: the version before is a card too, from the second version on, and only where the server is.
+     {auto has=[&](const char* why){for(auto& x:creator::deeds(t.e,{},why))if(x.id=="do:earlier")return x.card.name;return std::string();};t.e.apply("name Ridge",{},1);
+      t.e.published("abcdefabcdef",1,t.e.draftSerial());CHECK(has("").empty());t.e.published("abcdefabcdef",3,t.e.draftSerial());CHECK(has("")=="Version 2 again"&&has("No server").empty());}
      CHECK(creator::deeds(t.e,{},"No server")[0].card.text=="No server"&&creator::deeds(t.e,{},"No server")[1].card.text=="No server"&&creator::deeds(t.e,{},"No server")[3].card.tag.empty());
      t.hand.share(creator::deedItems(d));const auto held=t.hand.item();t.press(&Buttons::share,t.aim(0,300));CHECK(t.hand.open()&&t.hand.shelves()[t.hand.shelf()]=="Save and share"&&t.hand.cards().size()==8);
      {creator::Painter p;creator::View v;v.editor=&t.e;v.hand=&t.hand;v.deeds=d;const auto s=p.paint(v);CHECK(s.catalogue.shelves.back().name=="Save and share"&&s.catalogue.cards.size()==8&&s.catalogue.cards[0].verb=="Publish"&&s.catalogue.shelves.size()==t.hand.shelves().size());}

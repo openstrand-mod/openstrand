@@ -718,6 +718,11 @@ Message for whoever enters here	Nachricht für alle, die hier hineingehen
 # ==== In the game: the shelf that saves and shares, and what a thing in the job does
 Publish	Veröffentlichen
 Publish again	Erneut veröffentlichen
+Version {#1} again	Wieder Version {#1}
+The job as it was before version {#1}. What you have now is saved first, beside it	Der Job, wie er vor Version {#1} war. Was du jetzt hast, wird vorher daneben gespeichert
+Version {#1} is back. Publish it again and it is the newest	Version {#1} ist wieder da. Veröffentliche sie erneut, dann ist sie die neueste
+It could not be saved first: {1}	Vorher speichern ging nicht: {1}
+It cannot be saved as it is: {1}	So lässt es sich nicht speichern: {1}
 The next version of it. Everyone who opens it gets this one	Die nächste Version davon. Alle, die ihn öffnen, bekommen diese
 Puts it on this server for everyone to play	Stellt ihn auf diesen Server, damit alle ihn spielen können
 {1}. You name it first	{1}. Du gibst ihm zuerst einen Namen

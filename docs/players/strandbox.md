@@ -90,6 +90,7 @@ The card at the top left says whether the job can be played and, if not, what is
 | Card | What it does |
 |---|---|
 | Publish | Asks for a name if the job has none, then puts it on this server. Everyone finds it with **F11**. On the main server its link is copied too: paste it to a friend and it opens your job. Publishing again makes a new version of the same job. To change a published job later: take it in **F11**, then **Change it** under **Right now** |
+| Version 2 again | Only for a job you published more than once: brings back the version before the one that is open. What you have open is saved first, as **Ridge v3** beside **Ridge**. Publish it, and it is the newest |
 | Try it with others | Everyone on the server is asked to try it with you, and joins with **F11**. Nothing is published. You start it with **F11** when they are there; **F6** brings you back to building |
 | Build it together | Others here can open your job and build it with you, all at the same time: they find it on this shelf or with **F11**. You see what they place and where they look from. Undo takes back only what you did. Only you can publish it; the others keep a copy |
 | Build with ... | A job somebody builds right now, to build along |

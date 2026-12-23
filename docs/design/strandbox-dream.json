@@ -149,9 +149,9 @@
  ],
  "summary": {
   "Live-proven": 164,
-  "Built not live": 24,
+  "Built not live": 25,
   "Designed": 12,
-  "Not started": 7,
+  "Not started": 6,
   "Needs research": 25
  },
  "items": [
@@ -5788,8 +5788,8 @@
    "id": "SB-SHARE-015",
    "area": "Save, share and publish",
    "behaviour": "The author sees a job's versions and opens an older one.",
-   "status": "Not started",
-   "evidence": "",
+   "status": "Built not live",
+   "evidence": "docs/players/strandbox.md: **Version 2 again** under **P** (2026-12-24)",
    "value": 1,
    "size": "S",
    "deps": [

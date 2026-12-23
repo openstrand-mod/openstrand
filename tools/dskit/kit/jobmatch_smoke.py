@@ -14,7 +14,8 @@ find      the job finder: s0 finds the match and is taken to its start, s1 is as
 events    the server invites both to its job by itself (rule job_events), and both come.
 trial     a draft tried with others: s0 builds a match and takes Try it with others; s1 is asked, joins with one key, both play; nothing is published; F6 brings s0 back to building.
 under     a run under way: s0 begins a match alone and scores; s1, far away, finds it under Right now, joins with Enter and is in it, with s0's points and clock.
-change    a published job changed from the finder: s1 opens s0's as a copy of his own and publishes it as a new job; s0 opens his own and publishes its next version.
+change    a published job changed from the finder: s1 opens s0's as a copy of his own and publishes it as a new job; s0 opens his own, publishes its next version and
+          brings the version before back.
 late      a convoy: s1 is 350 m away when s0 sets off a group, and gets its own copy later, once near: one.
 chain     a convoy: a second group waits until the first is beaten (by s0) and somebody was in the area (s1), and comes 10 s later, once in each game.
 rival     a match: s0 comes into the zone first, and the group it brings stands in s1's game and not in his own; s1 comes there too, and s0 gets one.
@@ -368,6 +369,14 @@ def under():
     check('both_finished', bool(both(r'^JOB state running -> finished', 240, m))); report['under_ends'] = [re.findall(r'^JOB (?:result|Smoke match).*$', log(s)[m[s]:], re.M)[-3:] for s in (0, 1)]
 
 
+def earlier():
+    """Still in the air over the version just published: the one before comes back, what was open is kept beside it."""
+    m = len(log(0)); ds(0, 'pad', 'key P 120', 'wait 1200'); time.sleep(2); live.pictures('change-earlier-card'); ds(0, 'pad', 'press RIGHT 150', 'wait 600', 'press A 150', 'wait 1500')
+    check('version_before_is_back', bool(until(lambda: re.search(r'^STRANDBOX the version before: Version 1 is back', log(0)[m:], re.M), 15))); live.pictures('change-earlier')
+    kept = list((live.mods[0].parent / 'jobs').glob('draft-*-v2.dsjob.json')); report['kept_beside'] = [p.name for p in kept]; check('what_was_open_is_kept', len(kept) == 1)
+    for p in kept: p.unlink()
+
+
 def change():
     until(lambda: all('JOBS server policy' in log(s) for s in (0, 1)), 40, 2); mark = len(log(0)); ds(0, 'cmd', 'puppet.job', 'publish', 'match')
     live.require('match_published', bool(until(lambda: re.search(r'^JOB published ', log(0)[mark:], re.M), 20))); began = time.time()
@@ -387,7 +396,7 @@ def change():
         live.require(f'opened_s{s}', bool(until(lambda: re.search(r'^STRANDBOX opened Smoke match ' + says, log(s)[m:], re.M) and re.search(r'^STRANDBOX flying', log(s)[m:], re.M), 40))); time.sleep(3); live.pictures(f'change-open-s{s}')
         ds(s, 'pad', 'key P 120', 'wait 1200'); time.sleep(2); live.pictures(f'change-publish-s{s}'); k = len(log(s)); ds(s, 'pad', 'press A 150', 'wait 1500')
         return lambda: (re.findall(r'^JOB published (\S+) v(\d+)', log(s)[k:], re.M) or [None])[-1]
-    time.sleep(max(0, 62 - (time.time() - began))); got = opened(0, 'for its next version'); live.require('next_published', bool(until(got, 20))); report['next'] = got(); check('own_is_its_next_version', got() == (ident, '2')); ds(0, 'pad', 'key F6 150', 'wait 3000')
+    time.sleep(max(0, 62 - (time.time() - began))); got = opened(0, 'for its next version'); live.require('next_published', bool(until(got, 20))); report['next'] = got(); check('own_is_its_next_version', got() == (ident, '2')); earlier(); ds(0, 'pad', 'key F6 150', 'wait 3000')
     got = opened(1, 'as a copy of his own'); live.require('copy_published', bool(until(got, 20))); report['copy'] = got(); check('copy_is_a_new_job', got()[0] != ident and got()[1] == '1'); ds(1, 'pad', 'key F6 150', 'wait 3000')
 
 

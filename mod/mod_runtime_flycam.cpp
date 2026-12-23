@@ -344,6 +344,10 @@ bool flycamAllowed(Runtime& r){return r.inWorldNow()&&!(r.cache.local.flags&(ds:
         else if(what=="together"){along.open();alongDraft=editor->draftSerial();say("Asking the server...",true);}
         else if(what=="alone"){if(auto q=along.leave())jobWorker->post(*q);say("You build alone again",true);}
         else if(what.rfind("along ",0)==0)alongJoin(what.substr(6),now);
+        else if(what=="earlier"){   // the version before the one open: what is open now goes to a file of its own first
+            const auto& d=editor->draft();const unsigned n=d.version;std::string why;const auto r=editor->apply("save",{},now);
+            if(!r.ok||modFolder.empty()||!common::replaceFile(modFolder/"jobs"/(r.file.substr(0,40)+"-v"+std::to_string(n)+".dsjob.json"),r.text,why)){say(r.ok?"It could not be saved first: "+why:"It cannot be saved as it is: "+r.line,false);return;}
+            say("Asking the server...",true);jobWorker->post({"earlier","GET",std::string(api::Job)+"?id="+d.id+"&version="+std::to_string(n-1),""});}
         else if(what=="save"){say("Saved: "+editor->draft().name,true);strandboxEdit("save",now);}
         else if(what=="copy"){say("Copied. Paste it to a friend",true);strandboxEdit("copy",now);}
         else{
@@ -380,6 +384,14 @@ bool flycamAllowed(Runtime& r){return r.inWorldNow()&&!(r.cache.local.flags&(ds:
         flySay=got->mine?"Your job: P publishes its next version":"Your own copy now: change what you like";flyGood=true;flySaidAt=now;flySayUntil=now+8000;
         const auto& s=editor->draft().start.at;mod::flycam::View v;v.at={s.x,s.z-28,s.y+24};v.yaw=0;v.pitch=0.7;flyResume=v;flyWanted=true;
     }
+    // The version before, from the server, in the place of the one open.
+    void Runtime::strandboxEarlier(const mod::jobclient::Answer& ans,uint64_t now){
+        if(!editor||!flyEditing)return;
+        auto say=[&](const std::string& t,bool good){note(("STRANDBOX the version before: "+t+"\n").c_str());flySay=t;flyGood=good;flySaidAt=now;flySayUntil=now+8000;};
+        std::string why;const auto got=ans.status==200?mod::jobclient::jobOf(ans.body,&why):std::nullopt;
+        if(!got||!got->mine||!editor->load(got->job,&why)){say("It could not be opened: "+(ans.status!=200?ans.status?mod::jobclient::errorOf(ans.body):std::string("no answer"):why),false);return;}
+        flySaved=editor->revision();const auto& s=editor->draft().start.at;flycamView.at={s.x,s.z-28,s.y+24};flycamView.yaw=0;flycamView.pitch=0.7;editor->hide();
+        say("Version "+std::to_string(editor->draft().version)+" is back. Publish it again and it is the newest",true);flyShelf(true);}
     // ---- Building one job with others (buildalong.h) ----
     void Runtime::alongJoin(const std::string& id,uint64_t now){
         if(!editor||!jobWorker)return;

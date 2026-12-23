@@ -721,6 +721,11 @@ Message for whoever enters here	给走进这里的人的消息
 # ==== In the game: the shelf that saves and shares, and what a thing in the job does
 Publish	发布
 Publish again	再次发布
+Version {#1} again	恢复版本{#1}
+The job as it was before version {#1}. What you have now is saved first, beside it	版本{#1}之前的任务。现在的内容会先另存在旁边
+Version {#1} is back. Publish it again and it is the newest	版本{#1}回来了。再次发布，它就是最新的
+It could not be saved first: {1}	无法先保存：{1}
+It cannot be saved as it is: {1}	现在这样无法保存：{1}
 The next version of it. Everyone who opens it gets this one	它的下一个版本。每个打开它的人得到的都是这一版
 Puts it on this server for everyone to play	放到这台服务器上供所有人游玩
 {1}. You name it first	{1}。请先给它命名

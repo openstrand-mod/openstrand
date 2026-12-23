@@ -189,6 +189,7 @@ std::vector<Deed> deeds(const jobeditor::Editor& e,const std::vector<std::string
     const std::string no=!why.empty()?why:along.on&&!along.mine?"It is "+along.by+"'s job, and only "+along.by+" can publish it":lacks;
     const bool again=!e.draft().id.empty()&&e.draft().id.rfind("local-",0)!=0;   // on the server already, by him
     add("do:publish",again?"Publish again":"Publish",!no.empty()?no:again?std::string("The next version of it. Everyone who opens it gets this one"):std::string("Puts it on this server for everyone to play")+(named?"":". You name it first"),no.empty()?"":"Not yet",Message,no.empty()?Leaf:White,"Publish");
+    if(again&&why.empty()&&!along.on&&e.draft().version>1){const auto now=e.draft().version;add("do:earlier","Version "+std::to_string(now-1)+" again","The job as it was before version "+std::to_string(now)+". What you have now is saved first, beside it","",Undo,Ice,"Open");}
     const std::string hold=!why.empty()?why:!tryWhy.empty()?tryWhy:lacks;
     add("do:trial","Try it with others",!hold.empty()?hold:"Everyone here is asked to try it with you. It is not published",hold.empty()?"":"Not yet",Hands,hold.empty()?Mint:White,"Try it");
     // Building it with others, live.

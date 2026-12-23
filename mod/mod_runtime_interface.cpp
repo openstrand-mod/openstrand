@@ -187,6 +187,7 @@ namespace mod_runtime {
             if(tag.rfind("run-",0)==0){jobReports_.answer(req,ans,now);continue;}
             if(tag=="trial"){strandboxTrial(ans,now);continue;}
             if(tag=="build"){strandboxBuild(ans,now);continue;}
+            if(tag=="earlier"){strandboxEarlier(ans,now);continue;}
             if(tag=="along"){alongAnswer(ans,now);continue;}
             if(tag=="along-left")continue;
             if(tag=="report"){note(("FINDER report: "+std::to_string(ans.status)+"\n").c_str());if(finder)finder->reported(int(ans.status),ans.body.find("\"again\":true")!=std::string::npos,now);continue;}

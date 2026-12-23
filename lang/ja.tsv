@@ -721,6 +721,11 @@ Message for whoever enters here	ここに入った人へのメッセージ
 # ==== In the game: the shelf that saves and shares, and what a thing in the job does
 Publish	公開
 Publish again	もう一度公開
+Version {#1} again	バージョン{#1}に戻す
+The job as it was before version {#1}. What you have now is saved first, beside it	バージョン{#1}より前のジョブです。今の状態は先に別に保存されます
+Version {#1} is back. Publish it again and it is the newest	バージョン{#1}に戻りました。もう一度公開すると最新になります
+It could not be saved first: {1}	先に保存できませんでした：{1}
+It cannot be saved as it is: {1}	このままでは保存できません：{1}
 The next version of it. Everyone who opens it gets this one	次のバージョン。開いた人全員がこれを受け取る
 Puts it on this server for everyone to play	このサーバーに置いて、みんなが遊べるようにする
 {1}. You name it first	{1}。先に名前をつける
