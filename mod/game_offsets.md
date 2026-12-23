@@ -16501,6 +16501,8 @@ Build 13300582, read in the pinned executable, tried live 2026-12-23 with 42 pac
   icon, name and strand go together, fading out. The marker stays, so the map and the compass still have it.
 - **The marker's `+0x39`:** 1 a body, 4 the package being reached for now.
 - **All markers off** is the game's own option Show Markers (profile value 16, read by `0x308e7b0`).
+- **The Xbox app's build** has the same list and record layout, read in its executable: the adder `0x35f0d10` writes kind, marker and handle at the same places, the sort (`0x35eff70`) puts kind 0 last, and the
+  drawing loop leaves it out (`0x35f905d`). Not tried live there.
 
 ## What a player sees again and again
 
