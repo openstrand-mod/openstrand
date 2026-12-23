@@ -729,8 +729,8 @@ Comes when BTs catch someone
 Comes when someone goes down
 Comes with {1}
 Comes with {1} and {2}
-Brings {1}
-Brings {1} and {2}
+It brings {1}
+It brings {1} and {2}
 It waits {1} s first
 This time {1}
 {1}, in {2} s

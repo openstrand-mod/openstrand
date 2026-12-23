@@ -729,8 +729,8 @@ Comes when BTs catch someone	Появляется, когда Твари хва�
 Comes when someone goes down	Появляется, когда кто-то падает без сил
 Comes with {1}	Появляется вместе с: {1}
 Comes with {1} and {2}	Появляется вместе с: {1} и {2}
-Brings {1}	Вызывает: {1}
-Brings {1} and {2}	Вызывает: {1} и {2}
+It brings {1}	Вызывает: {1}
+It brings {1} and {2}	Вызывает: {1} и {2}
 It waits {1} s first	Сначала ждёт {1} с
 This time {1}	На этот раз {1}
 {1}, in {2} s	{1}, через {2} с

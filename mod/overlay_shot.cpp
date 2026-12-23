@@ -45,6 +45,11 @@ int main(int n,char** a){
         if(what=="wait")s.v.waiting="Going to the start of the job";}
     if(what=="catalogue"||what=="bosses"||what=="search"){s.begin("start:delivery",0,-30);s.go("sel none");s.hand.hold(what=="bosses"?"octopus":"watchtower");s.hand.open(true);if(what=="search"){for(char c:std::string("tar"))s.hand.type(c);s.v.cursor=true;s.v.cx=900;s.v.cy=420;}}
     if(what=="songs"){s.begin("start:delivery",0,-30);s.go("sel none");s.hand.hold("song:21");s.hand.open(true);}
+    if(what=="share"||what=="injob"){   // P: save and share; everything in the job, with what brings it
+        s.begin("start:delivery",0,-30);s.go("put area 30 100 20");s.go("sel none");const auto area=s.e.draft().areas.back().id;
+        s.go("put quad 20 100 6");s.go("set comes caught");s.go("set opt.near 30");s.go("put mule 60 100 40");s.go("set count 3");s.go("set after 300");s.go("put soldier 50 100 60");s.go("set opt.wait 10");const auto last=s.e.selected().front();s.go("sel "+area);s.go("link "+last);s.go("sel none");
+        s.v.deeds=creator::deeds(s.e,{"draft-old-road"},"");{const auto all=creator::placed(s.e,{0,100,-30});s.v.deeds.insert(s.v.deeds.begin(),all.begin(),all.end());}
+        s.hand.share(creator::deedItems(s.v.deeds));s.press(&B::share);if(what=="injob"){s.press(&B::left);s.press(&B::fewer,2);}}
     if(what=="ambush"){s.begin("start:delivery",0,-30);s.go("sel none");s.go("put quad 20 100 6");s.go("set comes caught");s.go("set opt.near 30");}
     if(what=="song"){s.begin("start:delivery",0,-30);s.go("put song:21 10 100 20");s.go("sel none");s.go("set song 22");s.go("sel "+s.e.draft().areas.back().id);s.v.say="placed Don't Be So Serious";s.v.good=true;s.v.saidAt=1;}
     // The game's own scenery: a shelf of it, a card, one that stands there with its settings, and one in the hand.

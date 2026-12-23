@@ -218,7 +218,7 @@ std::vector<Deed> placed(const jobeditor::Editor& e,const flyedit::Point& from){
             c.text=n?"Comes with "+by:"Comes when somebody is near";
             if(const auto w=scenejob::coming(j,o.id)){using C=scenejob::Comes;if(w->how==C::After)c.text="Comes "+clock(w->seconds)+" after the start";else if(w->how==C::Caught)c.text="Comes when BTs catch someone";else if(w->how==C::Down)c.text="Comes when someone goes down";}
             for(auto& x:j.objects)if(x.id==o.id&&x.spawn.options.has("wait"))c.text+=". It waits "+x.spawn.options.get("wait")+" s first";}
-        else if(o.kind==K::Area){std::string of;unsigned n=0;for(auto& l:scenejob::links(j))if(l.first==o.id&&n<2){of+=(n?" and ":"")+called(l.second);++n;}c.text=n?"Brings "+of:k?k->text:"";}
+        else if(o.kind==K::Area){std::string of;unsigned n=0;for(auto& l:scenejob::links(j))if(l.first==o.id&&n<2){of+=(n?" and ":"")+called(l.second);++n;}c.text=n?"It brings "+of:k?k->text:"";}
         else c.text=c.name==kind||o.kind==K::Checkpoint?k?k->text:"":kind;
         const double d=std::hypot(o.at.x-from.x,o.at.z-from.z);c.tag=d>=1000?std::to_string(int(d/100+.5)/10)+"."+std::to_string(int(d/100+.5)%10)+" km":std::to_string(int(d+.5))+" m";
         v.push_back({"do:see "+o.id,c});}

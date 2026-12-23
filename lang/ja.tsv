@@ -732,8 +732,8 @@ Comes when BTs catch someone	誰かがBTに捕まると出現
 Comes when someone goes down	誰かが倒れると出現
 Comes with {1}	{1}と一緒に出現
 Comes with {1} and {2}	{1}、{2}と一緒に出現
-Brings {1}	{1}を呼ぶ
-Brings {1} and {2}	{1}と{2}を呼ぶ
+It brings {1}	{1}を呼ぶ
+It brings {1} and {2}	{1}と{2}を呼ぶ
 It waits {1} s first	その前に{1}秒待つ
 This time {1}	今回は{1}
 {1}, in {2} s	{1}、{2}秒後
