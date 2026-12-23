@@ -9,10 +9,13 @@ verification status is in [STATUS.md](STATUS.md).
 
 - **Try only these.** While you build from the air, choose one group of enemies or several and press **Ctrl** and **Enter**: only they come, at once, and the rest of the job may be unfinished. Seen live.
 - **Who is here, and go to them (F11).** Everyone else on the server, how far away and what they do; one press sets you down beside them, and **Go back** brings you back. Needs a server of this version with the rule `travel`; the
-  main server has it. Not seen live.
+  main server has it. Seen live with two copies of the game.
 - **Larger words over the game.** **+** and **-** while you build, for everything the mod draws over the picture; kept for next time. Seen live.
 
 - **Each other's porter profiles.** The game's own pages about another porter (grades, likes, distance, medals) are filled for the players of your server; they were empty. Needs a server of this version. Not seen live.
+
+- **In your own language.** What the mod draws over the game (building, F11, matches, the title card) follows the language of Windows. Corrections are welcome: [translating](docs/contributing/translating.md).
+- **A message, rain or a wave every so many seconds.** A job's trigger that comes after a time can come again and again.
 
 ### Changed
 

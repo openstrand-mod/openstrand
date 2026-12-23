@@ -34,7 +34,8 @@ OpenStrand has two modes of play and the foundation both stand on.
 
 Labels on issues and pull requests use the same three parts: `part:story`, `part:post-story`, `part:foundation`. The
 terms are defined in [docs/GLOSSARY.md](docs/GLOSSARY.md); how the code fits together is in
-[docs/contributing/architecture.md](docs/contributing/architecture.md).
+[docs/contributing/architecture.md](docs/contributing/architecture.md). Another language for the launcher and the building view:
+[docs/contributing/translating.md](docs/contributing/translating.md).
 
 ## Where the work is
 

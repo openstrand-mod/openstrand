@@ -308,6 +308,15 @@ Design: [jobs.md](reference/features/jobs.md#hostile-mode).
   a song heard in the catalogue, at the start of a job and silent after it; enemies, cargo and a truck standing there while the job is built; **Surprise me** placed and played three times.
 - **Live 2026-12-23, racing the best run** (`dskit smoke jobmatch`, part `best`, two copies): the first run is kept, the second player hears at each checkpoint how far behind it he is, the first
   player then runs against himself; the flight along the job before its first run, the countdown and the card in both.
+- **Live 2026-12-23, two players meet through F11** (`dskit smoke mainserver`, `MAINSERVER_PARTS=meet`: two copies, each started by the launcher's **Play online** with a key of its own, on a server with the main
+  server's rules). One stood 900 m away on a structure. The other saw them under **Who is here** with that distance, pressed **Enter**, stood beside them on the structure with all cargo within seconds, was listed as near,
+  and **Go back** returned them. The other was told. Not checked: another part of the map, somebody on a vehicle or resting, the Epic and Xbox copies.
+- **Live 2026-12-23, the building view** (`dskit probe strandfly --steps clear,edits`): the game's own display goes while building and comes back with Sam, a notice appears under the job's card meanwhile, **H** shows every key, **+** makes
+  the words larger; redo, a thing's own name, a point of a route moved, one MULE of an unfinished job tried alone, and nothing of the old job left after **New job**.
+- **Live 2026-12-23, what a job's rules and triggers do** (`dskit probe matrix` over the [checklist](design/strandbox-dream.md)): time limit, no fast travel, minimum cases, staying alive, polygon areas, triggers after a time, at a stage,
+  when caught, with several actions, an action that ends the run; a document with an unknown action refused.
+- **The first two strangers on the main server, 2026-12-23** (its journal): they came within 35 s of each other and stayed 17 minutes. One game signed in again after its ticket's two minutes and was refused four times until a
+  new start; the first invitation came three seconds after the second player. Both changed since, not yet on the server.
 - **Without the game, same day:** four simulated players in a team match through the real relay; 100 simulated players in one spot used 5 % of a core,
   27 MB and 16 Mbit/s on the server, 200 spread out 3 %.
 - **Not checked:** more than two real players, Epic and Xbox copies, HDR, a boss match won with a weapon.

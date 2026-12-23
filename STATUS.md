@@ -42,11 +42,11 @@ Live checks used two or three copies of the game on one PC; the main paths also 
 
 | Group | Supported | Experimental | In development | Planned | All |
 |---|---:|---:|---:|---:|---:|
-| [New — please test](#new--please-test) | 0 | 49 | 46 | 0 | 95 |
+| [New — please test](#new--please-test) | 0 | 50 | 45 | 0 | 95 |
 | [Working](#working) | 42 | 8 | 0 | 0 | 50 |
 | [In development — not ready for testing](#in-development--not-ready-for-testing) | 0 | 37 | 29 | 17 | 83 |
 | [Legacy (kept, not developed)](#legacy-kept-not-developed) | 1 | 0 | 0 | 0 | 1 |
-| All | 43 | 94 | 75 | 17 | 229 |
+| All | 43 | 95 | 74 | 17 | 229 |
 
 Open work for contributors and testers: [docs/TASKS.md](docs/TASKS.md).
 Grids: [Strandbox entities](docs/status/entities.md), [story](docs/status/story.md).
@@ -77,7 +77,7 @@ Story co-op features built and not yet verified, or verified once and wanting mo
 | <a id="veteran"></a>I have played this before: no camera swing at BTs, the pages after a delivery, loading screens and cutscenes go by themselves, fewer labels on loaded cargo (`skip_bt_camera`, `skip_results`, `skip_loading_wait`, `skip_scenes`, `cargo_labels`) | Both | Experimental | 2026-12-23 | [record](docs/VERIFICATION.md#veteran) |
 | <a id="self-view"></a>See yourself as your character (`self_character`) | Both | Experimental | 2026-12-21 | [record](docs/VERIFICATION.md#seeing-yourself-as-your-character-self_character) |
 | <a id="own-look"></a>Your own look after a start from another player's save (`keep_own_look`) | Both | Experimental | 2026-12-13 | [reference](docs/reference/features/own-look.md) |
-| <a id="travel"></a>Going to another player: **Who is here** in the job finder shows everyone on the server, how far away and what they do, and sets you down beside them (`travel`, `job_finder`; rule `travel`) | Both | In development | — | [reference](docs/reference/features/job-finder.md) |
+| <a id="travel"></a>Going to another player: **Who is here** in the job finder shows everyone on the server, how far away and what they do, and sets you down beside them (`travel`, `job_finder`; rule `travel`) | Both | Experimental | 2026-12-23 | [record](docs/VERIFICATION.md#main-server) |
 | <a id="story-early-finish"></a>Finishing a story order early (`story_early_finish`) | Story (shared) | Experimental | Partly, 2026-12-01 | [record](docs/VERIFICATION.md#shared-story-cases) |
 | <a id="story-decision-dialogs"></a>Early-finish questions as dialogs of the game's own (`story_dialogs`) | Story (shared) | Experimental | Yes (undated) | [reference](docs/reference/features/group-orders.md#dialogs-story_dialogs) |
 | <a id="job-of-the-day"></a>The job of the day: one of the server's jobs for everyone, with today's best (`job_finder`; rule `open_play`) | Post-story | In development | — | [reference](docs/reference/features/job-finder.md) |
