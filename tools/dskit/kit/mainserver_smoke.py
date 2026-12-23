@@ -4,8 +4,8 @@ The checkout's openstrand-server is started open to everyone (the rules of deplo
 the checkout's launcher runs with --dev-direct --dev-start --prepare-only --play-online --main-server: it writes mod.json
 exactly as its Play online card does. The test adds auto_continue and nothing else: no debug menu, no test mode, no scripted
 pad, so every key is a real key press and the game has to be in front (nobody may use the PC meanwhile).
-Checks: the launcher turned the player's parts on and the tests' off; F6 takes off with the kept draft, P opens the shelf, the job is
-named, published, and its link is on the clipboard; F11 lists it; alive, no fault record, saves unchanged, the slot verifies.
+Checks: the launcher turned the player's parts on and the tests' off; the card of the first visits; F6 takes off with the kept draft, P opens the shelf, the job is
+named, published, and its link is on the clipboard; F11 lists it, Del reports it; alive, no fault record, saves unchanged, the slot verifies.
 MAINSERVER_PARTS=meet instead: both copies come from the launcher as two players with keys of their own (with the lab's lines on, to put one of them 900 m
 away); s0 finds the other in F11 under Who is here, goes there, stands beside him, and goes back.
 MAINSERVER_PARTS=strangers: the same two, a few steps apart, the first named in Cyrillic and Chinese, the second's mod in German: a ready line of the quick chat
@@ -35,7 +35,7 @@ NAMES = ('Анна 蓝', 'Bob')
 class Copy:
     def __init__(self, slot):
         self.slot = slot; self.inst = LAB / f's{slot}'; self.jobs = self.inst / 'redirect-data/mod/jobs'; self.mod = self.inst / 'redirect-data/mod/mod.json'
-        self.changed = [self.inst / 'launcher.ini', self.inst / 'player.key', self.inst / 'playthroughs', self.jobs, self.inst / 'redirect-data/mod/silenced.txt']; self.kept = RUN / f'kept{slot}'; self.original = self.mod.read_text(); self.started = False
+        self.changed = [self.inst / 'launcher.ini', self.inst / 'player.key', self.inst / 'playthroughs', self.jobs, self.inst / 'redirect-data/mod/silenced.txt', self.inst / 'redirect-data/mod/welcome.txt']; self.kept = RUN / f'kept{slot}'; self.original = self.mod.read_text(); self.started = False
 COPIES = [Copy(s) for s in SLOTS]
 
 
@@ -90,7 +90,7 @@ def prepare(c, ident):
 def alone():
     """What one player does: builds, names, publishes and finds a job, with real keys only."""
     require('jobs_allowed', said(r'^JOBS server policy: publish everyone', 60)); time.sleep(8)
-    ds(0, 'shot', 'hello'); time.sleep(15); ds(0, 'shot', 'hello-build'); mark = len(modlog(0)); report['keys_f6'] = keys('tap:75', 'wait:4000')
+    ds(0, 'shot', 'hello'); time.sleep(15); check('welcome_card', said(r'^WELCOME the card of the first visits', 5) and bool(until(lambda: re.match(r'\d+ 1$', (COPIES[0].inst / 'redirect-data/mod/welcome.txt').read_text().strip()) if (COPIES[0].inst / 'redirect-data/mod/welcome.txt').exists() else None, 15))); ds(0, 'shot', 'hello-build'); mark = len(modlog(0)); report['keys_f6'] = keys('tap:75', 'wait:4000')
     require('took_off', said(r'^STRANDBOX flying', 15, mark)); ds(0, 'shot', 'air')
     report['keys_p'] = keys('tap:50', 'wait:1500'); ds(0, 'shot', 'shelf')
     keys('tap:ENTER', 'wait:1000'); require('publish_taken', said(r'^STRANDBOX taken: publish', 10, mark)); require('its_name_is_asked', said(r'^STRANDBOX writing: Name of the job', 10, mark)); ds(0, 'shot', 'name')
@@ -100,7 +100,10 @@ def alone():
     report['clipboard'] = clip[:200]; check('link_on_clipboard', got.group(1) in clip and clip.startswith('http'))
     opened = re.findall(r'^(?:SERVERINFO opened|CHAT typing.*|ROUTE recording.*)$', modlog(0)[mark:], re.M); report['opened_behind'] = opened; check('keys_did_only_that', not opened)   # P is also the server's page (live ms2)
     keys('tap:75', 'wait:5000'); check('back_to_sam', said(r'^FLYCAM stopped \(back to Sam\)', 20, mark)); time.sleep(4)
-    keys('tap:7A', 'wait:3000'); ds(0, 'shot', 'finder'); keys('tap:ESC', 'wait:500')
+    keys('tap:7A', 'wait:3000'); ds(0, 'shot', 'finder')
+    mark = len(modlog(0)); keys('tap:2E', 'wait:800'); ds(0, 'shot', 'report'); keys('tap:RIGHT', 'wait:300', 'tap:ENTER', 'wait:1500'); ds(0, 'shot', 'reported')   # Del, then: it cannot be finished
+    check('job_reported', said(r'^FINDER reports \{"job":"%s","why":"broken"\}' % got.group(1), 5, mark) and said(r'^FINDER report: 200', 10, mark)); keys('tap:ESC', 'wait:500')
+    done = (COPIES[0].inst / 'redirect-data/mod/welcome.txt').read_text().split()[0]; report['welcome'] = done; check('welcome_ticked', int(done) & 9 == 9)   # he looked who is here, and built
 
 def finder(slot, *line):
     mark = len(modlog(slot)); ds(slot, 'cmd', 'puppet.job', 'find', *line)
