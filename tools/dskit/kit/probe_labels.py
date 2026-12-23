@@ -42,15 +42,18 @@ def cost(p):
 
 
 def paired(p):
-    p.pad('he looks to the side', 'look 1 0 700', 'wait 1500'); p.shot('pace-turned'); p.pad('and back', 'look -1 0 700', 'wait 1500'); p.shot('pace-back')
-    for what in ('standing still', 'the view swinging'):
-        mark = p.mark(); lab(p, f'{what}: all and none in turn', 'pace', '20', expect=r'^LABELS pace begun')
-        turn = ['look 0.1 0 100', 'look -0.1 0 100', 'wait 2800'] * 8 if what == 'standing still' else ['look 0.5 0 500', 'look -0.5 0 500'] * 24   # without a key he sits down and the view goes with him
-        for _ in range(6): p.pad(what, *turn)
-        p.observe(what, 240, r'^LABELS pace: ', until=r'^LABELS pace: ', offset=mark, fail='no answer')
+    """The game's own camera turns with the mouse (0.07 degrees a count); the pad's stick does not turn it while the game is on keys."""
+    still, swing = ['mouse 60 0 100', 'mouse -60 0 100', 'wait 2800'] * 8, ['mouse 700 0 300', 'mouse -700 0 300'] * 40   # without a key he sits down and the view goes with him
+    def run(what, turn, pairs):
+        mark = p.mark(); lab(p, f'{what}: all and none in turn', 'pace', str(pairs), expect=r'^LABELS pace begun')
+        for _ in range(math.ceil(pairs * 8.4 / 24.5)): p.pad(what, *turn)
+        p.observe(what, 60, r'^LABELS pace: ', until=r'^LABELS pace: ', offset=mark)
+    p.pad('a swing to the side', 'mouse 700 0 300', 'wait 300'); p.shot('pace-swung'); p.pad('and back', 'mouse -700 0 300', 'wait 300'); p.shot('pace-still')
+    run('the view swinging over the truck', swing, 20); run('a still view', still, 10)
+    p.pad('he looks away', 'mouse 1500 0 1200', 'wait 800'); p.shot('pace-away'); run('the truck behind him', still, 10); p.shot('pace-away-end')
 
 
-STEPS = [('fill', 'native', 'a truck in front of Sam, filled with crates he has carried', fill), ('cost', 'native', 'all, one of a kind and none, and what a picture takes', cost), ('pace', 'native', 'all and none in turn, 3 s each, 20 times, standing still and with the view swinging', paired)]
+STEPS = [('fill', 'native', 'a truck in front of Sam, filled with crates he has carried', fill), ('cost', 'native', 'all, one of a kind and none, and what a picture takes', cost), ('pace', 'native', 'all and none in turn, 3 s each, with the view swinging, still, and away from the truck', paired)]
 def config(selected): return dict(puppet_probe=True, jobs=True, strandbox=True, virtual_pad=True, job_actions='boss')
 PROBE = Probe('labels', __doc__, STEPS, 'ep3-28h', config)
 if __name__ == '__main__': raise SystemExit(PROBE.main())
