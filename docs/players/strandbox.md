@@ -5,7 +5,7 @@ menu with every setting. For players and testers.
 Playing jobs: [Jobs](jobs.md). Ideas to build step by step: [Job recipes](job-recipes.md).
 Engineering details: [Strandbox (reference)](../reference/features/strandbox.md).
 
-- [Building from the air](#building-from-the-air)
+- [Building from the air](#building-from-the-air): [what there is to place](#what-there-is-to-place), [enemies](#enemies-when-where-and-for-whom), [goals, and trying it](#goals-and-trying-it)
 - [Publish, save and share](#publish-save-and-share)
 - [Requirements](#requirements)
 - [Opening Strandbox](#opening-strandbox)
@@ -63,27 +63,50 @@ On your first flights a small list, **First steps**, names five things to try an
 
 The card at the top left says whether the job can be played and, if not, what is missing. The game's own display is gone while you build and back with Sam; chat and other messages appear under the card meanwhile. Building from the air is off on the Xbox app version.
 
-- **Goals:** checkpoints, a capture zone, cargo with a delivery point, enemies that **have to be beaten** (their settings), and **Stay alive for** some minutes (the job's rules).
-- **Try only these.** Choose one group of enemies or several and press **Ctrl** and **Enter**: you stand a little way off and only they come, at once, whatever else the job has. What stands there stays. The rest of the
-  job may be unfinished. **F6** ends it.
+### What there is to place
+
+| Shelf | What is on it |
+|---|---|
+| Begin with | A whole job around the point you look at, or **Surprise me** |
+| The job, Compete | Start, checkpoints, delivery point, areas, messages, patrol routes, capture zones |
+| Scenes | A MULE camp, a dead street, a container yard, a roadblock, a trench and a bombed square, each in one press with everyone who lives there. Turn and move it as one, or take it apart with **J** |
+| Cargo, Vehicles, Structures | Crates to deliver, trucks and trikes, shelters, bridges, zip-lines and the rest |
+| Ruins, Buildings, Camps, Things, Nature | The game's own scenery, more than 3,000 pieces on 69 cards. The piece in your hand is seen where it would stand; **Left** and **Right** (D-pad) go through the others of the same card |
+| Weather, Songs | Timefall, a storm, a clear sky; the game's own songs. Stay on one to hear it. Placed, a song is a zone: whoever walks in hears it. A checkpoint and the start of the job can have one too |
+| Enemies, BTs, War machines, Bosses | Who is in the way |
+| My things | What you kept with **K** and named: a camp or a whole arena, in every job you build |
+| In this job | Everything you placed, with what brings it and how far it is. Take a card and you are there |
+
+What you place is there at once: enemies asleep, cargo, vehicles, structures and weather. Bosses, BTs and guns come only when the job is played. **Show it as it will be** in the rules turns it off.
+
+**Scenery** can be turned, raised, sunk into the ground and tilted, so a road becomes a ramp. Pieces are solid unless their setting says otherwise, and enemies walk around them when there is a way. Point at the middle of a large
+one to pick it up; anywhere else on it you place things on top.
+
+**A row of anything:** place one thing, then hold **Ctrl** and click where its row ends (on a controller: point there and hold **Y**). Scenery turns that way and stands end to end: a fence to that rock in two clicks. Everything
+else stands evenly between the two ends. **In a row** in the settings says how many, and **Ctrl** and another click takes the row somewhere else.
+
+**Set them out:** with three things or more chosen, put them in a circle, a line or rows in their settings, as far apart as you like.
+
+### Enemies: when, where and for whom
+
+All of this is in the settings of the enemies you have chosen.
+
+| Setting | What it does |
+|---|---|
+| It comes | They come when someone is near their place. Or a time after the start, the moment BTs catch someone, or when someone goes down; whoever is caught or down meets them once they are up again. A link (**C**) with an area, a checkpoint or other enemies takes the place of this |
+| Where it comes | At its place, around whoever brings it, or 30 to 200 m ahead on their way, wherever that is |
+| Only one of these comes | With two to eight groups chosen: another one each time the job is played |
+| Who meets them | Each player their own, or the same ones for everybody near. In a race or a match also **Only the others**: whoever gets there first sends them to every other runner, or to the other teams. Alone you get them yourself, to try it |
+| Waves, Comes back after, Comes after | More of them, one wave after the other; again some time after they are beaten; so many seconds after they are called |
+| Has to be beaten | The job is done only once they are beaten |
+
+[Job recipes](job-recipes.md) puts them together.
+
+### Goals, and trying it
+
+- **Goals:** checkpoints, a capture zone, cargo with a delivery point, enemies that have to be beaten, and **Stay alive for** some minutes in the job's rules (the settings while nothing is chosen).
+- **Try only these:** choose one group of enemies or several and press **Ctrl** and **Enter**. You stand a little way off and only they come, at once, whatever else the job has; the rest may be unfinished. **F6** ends it.
 - **Unhurt while you try it** is among the job's rules. It is only for your own test and is not saved with the job.
-- **What you place is there at once:** enemies asleep, cargo, vehicles, structures and weather. Bosses, BTs and guns come only when the job is played. **Show it as it will be** in the rules turns it off.
-- **Scenes:** a MULE camp, a dead street, a container yard, a roadblock, a trench and a bombed square, each placed in one press with everyone who lives there. Turn it and move it as one, or take it apart with **J**.
-- **Ruins, buildings, camps, things and nature:** the game's own scenery, more than 3,000 pieces on 69 cards: ruined buildings, MULE camp tents, fences, wrecks, trenches, cliffs, trees. The piece in
-  your hand is seen where it would stand; **Left** and **Right** (D-pad) go through the others on the same card. Placed, it can be turned, raised, sunk into the ground and tilted, so a road
-  becomes a ramp. **In a row** makes a fence, a wall or a trench of one piece, as many as you set. Enemies walk around
-  what you placed when there is a way. Pieces are solid unless their setting says otherwise. Point at the middle of a large one to pick it up; anywhere else on it you place things on top.
-- **A row of anything:** place one thing, then hold **Ctrl** and click where its row ends (on a controller: point there and hold **Y**). Scenery turns that way and stands end to end: a fence to that rock in two clicks. Checkpoints, enemies, zones, cargo and the rest
-  stand evenly between the two ends; **In a row** in their settings says how many, and **Ctrl** and another click takes the row somewhere else.
-- **Songs:** the shelf **Songs** has the game's own. Stay on one to hear it. Placed, it is a zone: whoever walks in hears it. A checkpoint and the start of the job (the rules) can have one too.
-- **Only one of these comes:** choose two to eight groups of enemies and turn it on in their settings. Another one comes each time the job is played.
-- **When it comes, and where:** enemies and bosses come when someone is near their place. **It comes** in their settings makes that a time after the start, the moment BTs catch someone, or someone going down (whoever is caught or down meets them once they are up again).
-  **Where it comes** puts them around whoever brings them, or 30 to 200 m ahead on their way, wherever that is: an ambush that finds you, or a catcher that rises where the BTs had you.
-- **Trouble for the others:** in a race or a match, enemies and bosses can be set to **Only the others** (**Who meets them** in their settings). Let a checkpoint bring them: whoever gets there first sends them to
-  every other runner, or in a team match to the other teams. Alone you get them yourself, to try it.
-- **In this job:** the shelf before the last one has everything you placed, with what brings it and how far it is. Take a card and you are there.
-- **Set them out:** with three things or more chosen, put them in a circle, a line or rows in their settings, as far apart as you like.
-- **My things:** choose a camp or a whole arena, press **K** and name it. From then on it is on a shelf of its own in every job you build.
 
 ## Publish, save and share
 
@@ -107,7 +130,6 @@ A card marked **Not yet** says what is missing. With a controller you choose a n
 ## Requirements
 
 The rest of this page is about the older menu, which has every setting. It opens with **F7** in test mode, and with **F6** where your view cannot leave Sam.
-
 
 - **Strandbox:** either of these:
   - the launcher setting **Publish jobs from Strandbox on group servers (opt-in)** (below), which turns on jobs and
