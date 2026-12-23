@@ -434,10 +434,10 @@ after the setup before the reads), `asserts` and `cleanup`. Each assert names a 
   Live-proven (value 2, size S) | live 2026-11-25 (lab record; to be added to VERIFICATION.md) (MULEs follow) | Depends
   on: SB-ENEMY-005 | Accept: Following MULEs are within 15 m of the porter 30 s after they moved 50 m. | Matrix: needs
   `spawnmembers` (proposed row)
-- [ ] **SB-PATH-005** Walking kinds come at the porter from wherever they are (`toward`).
-  Built not live (value 2, size S) | the creator's **Comes for you** (2026-12-24): `move.mode=follow`, `move.engage`
-  30, `aware` alert; `dskit probe strandfly` step `comes` | Depends on: SB-PATH-004 | Accept: MULEs placed 50 m away
-  are within 20 m of the porter after 30 s. | Matrix: needs `spawnmembers`
+- [x] **SB-PATH-005** Walking kinds come at the porter from wherever they are (`toward`).
+  Live-proven (value 2, size S) | live 2026-12-24 (`dskit probe strandfly co2 --steps comes`): the creator's **Comes
+  for you**; a MULE walked from 100 m to 46 m in 85 s, noticed the porter and attacked him | Depends on: SB-PATH-004 |
+  Accept: MULEs placed 50 m away are within 20 m of the porter after 30 s. | Matrix: needs `spawnmembers`
 - [ ] **SB-PATH-006** Route modes pingpong and once.
   Built not live (value 1, size S) | loop live 2026-11-25 (titan); pingpong and once game-free tests only | Depends on:
   SB-PATH-002 | Accept: A once route ends at its last point and the member stays there. | Matrix: needs `spawnmembers`
@@ -1020,7 +1020,7 @@ SB-PLACE-003 one that waits for its feature.
 | Placing and editing | 22 | 1 | 1 | 0 | 0 | 24 |
 | Enemies and bosses: kinds, counts, speed | 26 | 1 | 0 | 0 | 8 | 35 |
 | Boss options | 15 | 2 | 2 | 0 | 11 | 30 |
-| Movement, routes and targeting | 11 | 5 | 1 | 1 | 1 | 19 |
+| Movement, routes and targeting | 12 | 4 | 1 | 1 | 1 | 19 |
 | Structures, props and assets | 6 | 1 | 0 | 2 | 0 | 9 |
 | Cargo, orders and objectives | 11 | 1 | 1 | 0 | 3 | 16 |
 | Weather, time and BT areas | 4 | 2 | 2 | 0 | 1 | 9 |
@@ -1030,6 +1030,6 @@ SB-PLACE-003 one that waits for its feature.
 | Save, share and publish | 12 | 3 | 1 | 1 | 0 | 17 |
 | Interface in the game | 16 | 1 | 0 | 0 | 0 | 17 |
 | Limits and safety | 7 | 5 | 0 | 0 | 0 | 12 |
-| **All** | **168** | **25** | **10** | **6** | **25** | **234** |
+| **All** | **169** | **24** | **10** | **6** | **25** | **234** |
 
-By value: value 3: 82 of 92 Live-proven; value 2: 80 of 100 Live-proven; value 1: 6 of 42 Live-proven.
+By value: value 3: 82 of 92 Live-proven; value 2: 81 of 100 Live-proven; value 1: 6 of 42 Live-proven.

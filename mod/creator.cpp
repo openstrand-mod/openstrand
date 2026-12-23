@@ -491,9 +491,9 @@ std::vector<Setting> settings(const jobeditor::Editor& e){
         size("Spread",0,int(std::min(500.0,double(spawnkinds::SpreadMax))),"How far apart they stand.");
         if(const auto f=o->options.find("formation");o->count>1&&f!=o->options.end()&&(f->second=="line"||f->second=="grid"))facing("Which way the group faces.");
         std::vector<std::pair<std::string,std::string>> does;for(auto& b:{std::make_pair(spawnkinds::Behaviour::Roam,"Wanders"),std::make_pair(spawnkinds::Behaviour::Hold,"Holds its post"),std::make_pair(spawnkinds::Behaviour::Toward,"Comes for you")})if(spawnkinds::allows(*k,b.first))does.push_back({spawnkinds::behaviourName(b.first),b.second});
-        const auto mode=o->options.find("move.mode");const bool after=mode!=o->options.end()&&mode->second=="follow",friendly=o->asset=="mule_friendly";
-        if(scenejob::follows(o->asset))does.push_back({"follow",friendly?"Goes with you":"Comes for you"});
-        if(does.size()>1)r.choice("What it does","behaviour",after?std::string("follow"):o->behaviour,does,after?friendly?"It stays near you, wherever you go.":"It knows where you are, and comes from wherever it is.":"Before it has seen you.");
+        const auto mode=o->options.find("move.mode");const bool after=mode!=o->options.end()&&mode->second=="follow";
+        if(scenejob::follows(o->asset))does.push_back({"follow","Comes for you"});
+        if(does.size()>1)r.choice("What it does","behaviour",after?std::string("follow"):o->behaviour,does,after?"It knows where you are, and comes from wherever it is.":"Before it has seen you.");
         const jobs::Object* x=nullptr;for(auto& y:j.objects)if(y.id==o->id)x=&y;
         if(!x)break;
         const auto& has=x->spawn.options;

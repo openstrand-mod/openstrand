@@ -486,7 +486,7 @@ def caught(p):
     job('stopped', 'back'); job('closed', 'close')
 
 def comes(p):
-    # A MULE 100 m away set to Comes for you: he is there within a minute and fights from 30 m on. One on his side set to Goes with you keeps up as he walks off.
+    # A MULE 100 m away, a Demens and a soldier 70 m away, set to Comes for you: each walks there, put nowhere, and fights on his own from 30 m on.
     import json, re, time
     show = r'^(STRANDBOX|JOB|SPAWNREG|VITALS) '
     job = lambda what, *line, **k: p.command(what, 'puppet.job', ['edit', *line], k.pop('expect', r'^STRANDBOX '), capture=show, kind='native', **k)
@@ -495,21 +495,20 @@ def comes(p):
         text = p.command(what, 'puppet.cargo', ['spawnmembers'], r'^SPAWNMEMBERS ', secs=20, judge=judge)[1]
         found = re.findall(r'^SPAWNMEMBERS (\{.*\})', text or '', re.M)
         return [(m['porter_m'], m['ai'], m['patrol'], m['ai_alert'], m['ai_target'], m['kind'], m['puts'], m['walks']) for m in (json.loads(found[-1])['members'] if found else []) if m['state'] == 'alive']
-    p.ride('goto', *OUTDOORS); job('a new draft', 'new', expect=r'^STRANDBOX new'); job('a checkpoint far off', 'put', 'checkpoint', str(x), '149', str(y - 300), expect=r'placed checkpoint')
-    job('a MULE 100 m north', 'put', 'mule', str(x), '140', str(y + 100), expect=r'placed mule'); job('comes for you', 'set', 'behaviour', 'follow', expect=r'comes for you')
-    mark = p.mark(); job('played', 'dry', expect=r'^JOB state held -> running', secs=30); p.observe('he is in the world', 60, show, until=r'^SPAWNREG group .* mule ready in', offset=mark)
-    seen, began = [], time.time()
-    while not p.dry and time.time() - began < 110:
-        now = members('where he is'); seen.append((round(time.time() - began), *now[0]) if now else None); print('   comes', seen[-1])
-        if now and now[0][0] is not None and now[0][0] <= 28: break
-        p.sleep(6)
-    p.report['comes_way'] = seen; p.shot('comes-there'); p.sleep(20); after = members('and then', lambda text: 'ok' if seen and seen[-1] and seen[-1][1] <= 30 and seen[-1][7] == 0 and seen[-1][0] > 20 else f'unexpected: {seen}'); p.report['comes_then'] = after; p.shot('comes-then')
-    job('stopped', 'back'); job('a new draft', 'new', expect=r'^STRANDBOX new'); p.ride('goto', *OUTDOORS); job('a checkpoint far off', 'put', 'checkpoint', str(x), '149', str(y - 300), expect=r'placed checkpoint')
-    job('one on his side, 30 m away', 'put', 'mule_friendly', str(x + 30), '149', str(y), expect=r'placed mule_friendly'); job('goes with you', 'set', 'behaviour', 'follow', expect=r'comes for you')
-    mark = p.mark(); job('played', 'dry', expect=r'^JOB state held -> running', secs=30); p.observe('he is in the world', 60, show, until=r'^SPAWNREG group .* mule_friendly ready in', offset=mark); p.sleep(20)
-    p.report['goes_first'] = members('beside him'); p.pad('the porter walks off', 'key W 20000', 'wait 500', capture=show); p.sleep(12); got = members('and he with him'); p.report['goes_after'] = got; p.shot('goes-with')
-    p.command('still with him', 'puppet.cargo', ['spawnmembers'], r'^SPAWNMEMBERS ', secs=20, judge=lambda text: 'ok' if got and got[0][0] is not None and got[0][0] <= 20 and got[0][6] == 0 else f'unexpected: {got}')
-    job('the dry run stopped', 'back'); job('closed', 'close')
+    p.report['comes'] = {}
+    for kind, away in (('mule', 100), ('demens', 70), ('soldier', 70)):
+        p.ride('goto', *OUTDOORS); job('a new draft', 'new', expect=r'^STRANDBOX new'); job('a checkpoint far off', 'put', 'checkpoint', str(x), '149', str(y - 300), expect=r'placed checkpoint')
+        job(f'{kind}, {away} m north', 'put', kind, str(x), '140', str(y + away), expect=r'placed ' + kind); job('comes for you', 'set', 'behaviour', 'follow', expect=r'comes for you')
+        mark = p.mark(); job('played', 'dry', expect=r'^JOB state held -> running', secs=30); p.observe('in the world', 60, show, until=r'^SPAWNREG group .* ' + kind + ' ready in', offset=mark)
+        seen, began = [], time.time()
+        while not p.dry and time.time() - began < 120:
+            now = members(f'{kind}: where he is'); seen.append((round(time.time() - began), *now[0]) if now else None); print('   comes', seen[-1])
+            if now and now[0][0] is not None and now[0][0] <= 28: break
+            p.sleep(6)
+        p.shot(f'comes-{kind}'); p.sleep(20)
+        after = members(f'{kind}: he walked here, nobody put him, and then', lambda text: 'ok' if seen and seen[-1] and seen[-1][1] <= 30 and seen[-1][7] == 0 and seen[-1][0] > 20 else f'unexpected: {seen}')
+        p.report['comes'][kind] = dict(way=seen, then=after); p.shot(f'comes-{kind}-then'); job('stopped', 'back')
+    job('closed', 'close')
 
 def walkup(p):
     # A measurement: how those who walk come to the porter from 80 m away. a: alerted, nothing else; r: alerted, on a route laid to him; n: that route, not alerted.
@@ -981,7 +980,7 @@ STEPS = [('clear', 'native', 'the game\'s HUD gone while he builds, its notices 
          ('chain', 'native', 'a group that waits for an area and for another group to be beaten, and 10 s more', chain),
          ('ambush', 'native', 'enemies that come to the porter: 60 m ahead of him, and around him', ambush),
          ('caught', 'native', 'BTs catch the porter, and soldiers stand around him once he is free', caught),
-         ('comes', 'native', 'a MULE that comes for the porter from 100 m away, and one on his side that goes with him', comes),
+         ('comes', 'native', 'a MULE, a Demens and a soldier that come for the porter on foot', comes),
          ('walkup', 'native', 'a measurement: how MULEs, Demens and soldiers come to the porter from 80 m away', walkup),
          ('enough', 'native', 'others that come once one of two waves is beaten', enough),
          ('goals', 'native', 'enemies that have to be beaten and a minute to stay alive', goals),

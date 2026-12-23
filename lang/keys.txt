@@ -418,8 +418,6 @@ Wanders
 Holds its post
 Comes for you
 Before it has seen you.
-Goes with you
-It stays near you, wherever you go.
 It knows where you are, and comes from wherever it is.
 Which way the group faces.
 They stand around the point.

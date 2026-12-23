@@ -921,10 +921,10 @@ std::optional<Result> Editor::settingEdit(const std::vector<std::string>& w,uint
             draft_=scenejob::compose(draft_,s.objects());const auto held=selected_;changed();selected_=held;return done(k=="look"?"another one":k=="lift"?"raised by "+value+" dm":"tilted by "+value);}
         if(k=="size"||k=="count"||k=="yaw"){if(!num)return refuse(k+" is a number");auto edit=sceneEdit({k=="yaw"?"face":k,value},now);return edit;}
         if(k=="capture"){if(!whole(0,1))return refuse("capture: 0 or 1");any=s.change(keep,"",[&](scene::Object& o){if(o.kind==K::Area)o.asset=*num?"capture":"";});line=*num?"whoever holds it alone scores":"no longer a capture zone";}
-        else if(k=="behaviour"&&value=="follow"){   // who walks comes for him from wherever he is (move.mode follow) and fights on his own from FollowEngageM on; one on his side only goes with him. Not alerted: that only searches (live wu1)
+        else if(k=="behaviour"&&value=="follow"){   // who walks comes for him from wherever he is (move.mode follow) and fights on his own from FollowEngageM on. Not alerted: that only searches (live wu1)
             any=s.change(keep,"",[&](scene::Object& o){if(o.kind!=K::Enemy||!scenejob::follows(o.asset))return;
                 o.behaviour="roam";o.options["move.mode"]="follow";o.options.erase("move.route");
-                if(o.asset!="mule_friendly")o.options.emplace("move.engage",std::to_string(scenejob::FollowEngageM));});line="comes for you";}
+                o.options.emplace("move.engage",std::to_string(scenejob::FollowEngageM));});line="comes for you";}
         else if(k=="behaviour"){any=s.change(keep,"",[&](scene::Object& o){
             if(const auto f=o.options.find("move.mode");o.kind==K::Enemy&&f!=o.options.end()&&f->second=="follow"){o.options.erase(f);const auto is=[&](const char* n,const std::string& v){const auto i=o.options.find(n);if(i!=o.options.end()&&i->second==v)o.options.erase(i);};is("move.engage",std::to_string(scenejob::FollowEngageM));}
             spawnkinds::Behaviour b;const auto* kind=spawnkinds::find(o.asset);if(o.kind==K::Enemy&&kind&&spawnkinds::behaviourNamed(value,b)&&spawnkinds::allows(*kind,b))o.behaviour=value;});line=value;}

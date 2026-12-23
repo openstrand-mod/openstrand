@@ -6,7 +6,7 @@
     "jobmatch-change": {"smoke": "jobmatch", "env": {"JOBMATCH_PARTS": "publish,change,trial"}, "why": "built and published from the air, changed from the finder, the version before, tried with somebody"},
     "mainserver-meet": {"smoke": "mainserver", "env": {"MAINSERVER_PARTS": "meet"}, "why": "two players of the launcher's Play online: who is here, set down beside each other, back again"},
     "mainserver-strangers": {"smoke": "mainserver", "env": {"MAINSERVER_PARTS": "strangers"}, "why": "names in other letters, the quick chat across languages, silence, report, the owner's list"},
-    "air-ambush": {"probe": "strandfly", "args": ["--steps", "ambush,comes"], "why": "enemies ahead of the porter and around him; a MULE that comes for him, one that goes with him"},
+    "air-ambush": {"probe": "strandfly", "args": ["--steps", "ambush,comes"], "why": "enemies ahead of the porter and around him; those who walk come for him on foot"},
     "air-build": {"probe": "strandfly", "args": ["--steps", "build,play,link,edits,rowto"], "why": "placed, dragged, linked, taken back, a row, and played from the air"},
     "air-scenery": {"probe": "strandfly", "args": ["--steps", "pieces,scenes"], "why": "the game's own scenery by its cards, and the ready-made scenes"},
     "jobs-arena": {"smoke": "jobs", "env": {"JOBS_PARTS": "arena"}, "why": "the jobs smoke's arena part (a boss trap through the arena load): not in its default parts until it passed live"},

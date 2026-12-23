@@ -25,7 +25,7 @@ verification status is in [STATUS.md](STATUS.md).
 - **Send trouble to the others.** In a race or a match, enemies and bosses can come to every runner but the one who set them off (**Who meets them**: **Only the others**). Get to a checkpoint first, and the MULEs wait for the rest. Seen live.
 - **Enemies that find you.** While you build from the air, **It comes** in an enemy's settings also takes a time after the start, the moment BTs catch someone, or someone going down; **Where it comes** puts it around whoever brings it, or
   30 to 200 m ahead on their way, wherever that is. An ambush after five minutes, or a catcher that rises where the BTs had you. Seen live.
-- **They come for you, or go with you.** MULEs, Homo Demens and soldiers in your jobs can be set to come for whoever plays, from wherever they are (**What it does**: **Comes for you**). A friendly MULE goes with you instead. Not seen live.
+- **They come for you.** MULEs, Homo Demens and soldiers in your jobs can be set to come for whoever plays, on foot, from wherever they are (**What it does**: **Comes for you**). Seen live.
 - **Welcome.** A small card says what there is to do and ticks it off, on your first visits only: on a server that is open to everyone who is here, say something, play a job, build one (seen live); in a group that plays the
   story the co-op keys, who carries what, say something, point somewhere out (not seen live).
 - **An earlier version again.** A job you published more than once can go back to the version before: **P**, **Version 2 again**. What is open is saved first. Seen live.
@@ -51,6 +51,7 @@ verification status is in [STATUS.md](STATUS.md).
 
 - **What a job brings when BTs catch you, or when you go down, waits until you are up again,** enemies and timefall alike. It came while they still had you, or was refused because you were down.
 - **Building from the air is in your language to the end:** the shelf of everything in a job, what was just set off, the short answers at the top, and the names and messages offered with the arrow keys were still English.
+- **Enemies on a drawn route no longer turn back halfway.** Whoever had more than about 30 m to walk to the next point was sent back to the first one after half a minute.
 - **Typing in F11 no longer does anything else.** Letters of the search also pinged, opened the quick chat or handed over cargo.
 - **The questions before you join a server are there again.** Since v0.6.0 the launcher showed the answers for "Share what I build here" and "Let this server take my older strand" without the questions above them; the note while the
   host's save is fetched and a heading in **Who I see** were missing too.

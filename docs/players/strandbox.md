@@ -93,7 +93,7 @@ All of this is in the settings of the enemies you have chosen.
 
 | Setting | What it does |
 |---|---|
-| What it does | Before it has seen you: it wanders, or holds its post. MULEs, Homo Demens and soldiers can also **come for you**: they know where you are, walk to you from wherever they are and fight when they are there. A **Friendly MULE** can **go with you** instead |
+| What it does | Before it has seen you: it wanders, or holds its post. MULEs, Homo Demens and soldiers can also **come for you**: they know where you are, walk to you from wherever they are and fight when they are there. They walk, so 100 m take them a minute and a half |
 | It comes | They come when someone is near their place. Or a time after the start, the moment BTs catch someone, or when someone goes down; whoever is caught or down meets them once they are up again. A link (**C**) with an area, a checkpoint or other enemies takes the place of this |
 | Where it comes | At its place, around whoever brings it, or 30 to 200 m ahead on their way, wherever that is |
 | Only one of these comes | With two to eight groups chosen: another one each time the job is played |
