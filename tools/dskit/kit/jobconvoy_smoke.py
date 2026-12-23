@@ -110,7 +110,7 @@ try:
     # Stage 1 ends (survive FIGHT_S): each game ends its part of the fight.
     live.require('owner_fight_cleanup', until(lambda: 'JOB posted puppet.cargo catcherat_end 101' in log(0), FIGHT_S + 30))
     live.require('visitor_copy_cleanup', until(lambda: 'JOB posted puppet.cargo catcherat_end 101' in log(1), 20))
-    time.sleep(15)
+    time.sleep(60)   # the game's own end of a catcher fight: taken away in the middle of it, it stays in Setup (r4a, ctl2)
     report['fights_after'] = [live.reader(s, 'fights') for s in (0, 1)]
     # Both to the camp, s1 first: the MULE trap's copy in s1's game too.
     # Both wait 150 m out (inside the 300 m copy range, outside the camp's 40 m area) before either enters.
