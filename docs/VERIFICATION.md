@@ -334,7 +334,10 @@ Design: [comfort-mode.md](design/comfort-mode.md).
 - **Without the game, 2026-12-23.** The file takes only the comfort switches; neither kind of start ticket is taken for the other; what the library imports, exports and holds is looked at when it
   is built. On Windows, seven starts of a stand-in program through the player's proxy: with the right ticket it loads `comfort.dll` and nothing is redirected, and a foreign key, a library that could
   open a connection, a missing file and two wrong tickets each leave the program as it is.
-- **Not checked:** everything in the game.
+- **Live 2026-12-23 in a test copy with the network closed** (`dskit probe comfort`: `comfort.dll` beside a mod whose own switches were all off). `handin`: order 1 of the story handed in with no key after the
+  confirmation; camera option, scenes, results pages and the loading screen went by from `comfort.dll` alone. The same likes, the same next order under way and nothing carried as in the run pressed
+  through by hand, in 103 s instead of 316 s. `labels`: 42 packages on a truck and no name, box or strand over them.
+- **Not checked:** a start of a player's own game with its online service; the Epic and Xbox copies.
 
 <a id="scenery"></a>
 ### The game's own scenery in a job (`strandbox`)

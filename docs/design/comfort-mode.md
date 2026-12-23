@@ -1,6 +1,6 @@
 # The normal game with only the comfort switches
 
-Status: built, not yet tried in the game (see [the record](../VERIFICATION.md#comfort)). The owner's decision, 2026-12-23:
+Status: built and tried in test copies with the network closed; the start with the game's own online service is still to be tried (see [the record](../VERIFICATION.md#comfort)). The owner's decision, 2026-12-23:
 a player can start the ordinary game, with its ordinary saves and its own online service, and have nothing of the mod but the comfort switches they chose
 ([I have played this before](../reference/features/veteran.md)).
 
