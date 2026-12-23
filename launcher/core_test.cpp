@@ -659,6 +659,14 @@ int main(int argc,char** argv) {
     }
     auto broken=t;broken["COOP_NETWORK_POLICY"]="log-only";require_exit_msg(!release_startup::valid(broken,L"C:\\Game\\ds.exe",1000),"network enforcement");
     broken=t;broken.erase("COOP_REAL_LOCAL");require_exit_msg(!release_startup::valid(broken,L"C:\\Game\\ds.exe",1000),"partial ticket rejected");
+    {   // The game's own online service in co-op: one more field, "1" or no ticket at all; the network stays enforced.
+        const std::wstring game=L"C:\\Game\\ds.exe";auto with=values;with["COOP_GAME_SERVICE"]="1";
+        const auto on=release_startup::parse(launcher::ticket(with,"C:\\Game\\ds.exe",1000));
+        require_exit_msg(release_startup::valid(on,game,1000)&&on.size()==13&&!t.count("COOP_GAME_SERVICE"),"the service only where it was asked for");
+        for(auto word:{"0","loopback","yes","11"}){auto other=on;other["COOP_GAME_SERVICE"]=word;require_exit_msg(!release_startup::valid(other,game,1000),"no other word opens it");}
+        auto open=on;open["COOP_NETWORK_POLICY"]="log-only";require_exit_msg(!release_startup::valid(open,game,1000),"and never with the network open");
+        auto less=on;less.erase("COOP_NETWORK_PEERS");require_exit_msg(!release_startup::valid(less,game,1000),"the field replaces no other");
+    }
     rejects([&]{release_startup::parse("target=x\ntarget=y\n");});
     {   // The normal game with only the comfort switches: a ticket of its own. Neither kind is ever taken for the other.
         const auto normal=release_startup::parse(launcher::comfortTicket("C:\\Data","C:\\Game\\ds.exe",1000));const std::wstring game=L"C:\\Game\\ds.exe";

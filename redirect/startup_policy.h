@@ -17,6 +17,8 @@ inline const char* const Keys[] = {
     "COOP_REAL_LOCAL", "COOP_REAL_ROAMING", "COOP_REAL_DOCUMENTS", "COOP_REAL_SAVEDGAMES",
     "COOP_MODULE_POLICY", "COOP_NETWORK_POLICY", "COOP_NETWORK_PEERS"
 };
+// Not one of Keys: a co-op ticket holds it only when the player turned the game's own online service on (docs/design/online-coop.md), with the value "1".
+inline const char* const GameService = "COOP_GAME_SERVICE";
 // Ticket values are UTF-8 (../common/utf8.h): a data or game folder under C:\Users\José or D:\Spiele\Ä is spelled
 // exactly. Throws on bytes that are not UTF-8.
 inline std::wstring wide(const std::string& s) {
@@ -39,7 +41,7 @@ inline Values parse(const std::string& text) {
 #ifndef MUTANT_TICKET_ANY_BYTES
         std::wstring text;if(!unicode::decode(line,text))throw std::runtime_error("ticket requires UTF-8 text");
 #endif
-        auto key=line.substr(0,eq);bool known=key=="target"||key=="expires";
+        auto key=line.substr(0,eq);bool known=key=="target"||key=="expires"||key==GameService;
         for(auto k:Keys)known|=key==k;
         if(!known||!out.emplace(key,line.substr(eq+1)).second)throw std::runtime_error("duplicate/unknown ticket field");
     }
@@ -65,7 +67,11 @@ inline bool fresh(const Values& v,const std::wstring& exe,uint64_t now) {
 }
 inline bool valid(const Values& v,const std::wstring& exe,uint64_t now) {
     try {
-        if(v.size()!=12||!fresh(v,exe,now))return false;
+        const auto service=v.find(GameService);
+#ifndef MUTANT_TICKET_SERVICE_ANY
+        if(service!=v.end()&&service->second!="1")return false;
+#endif
+        if(v.size()!=(service==v.end()?12u:13u)||!fresh(v,exe,now))return false;
         for(auto k:Keys)if(v.at(k).empty())return false;
         auto root=redirect::canonical(wide(v.at("COOP_MODULE_INSTANCE")));
         if(root.empty()||redirect::canonical(wide(v.at("COOP_REDIRECT_INSTANCE")))!=root+L"\\redirect-data")return false;

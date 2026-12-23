@@ -82,6 +82,8 @@ inline bool release_redirect_enabled() {
             auto k=release_startup::wide(key),v=release_startup::wide(ticket.at(key));
             if(!SetEnvironmentVariableW(k.c_str(),v.c_str()))return release_passthrough();
         }
+        // The ticket alone says whether the game's own online service is on: a variable left in the player's environment never opens it.
+        if(!SetEnvironmentVariableW(release_startup::wide(release_startup::GameService).c_str(),ticket.count(release_startup::GameService)?L"1":L"0"))return release_passthrough();
     } catch(...) {return release_passthrough();}
     // The launcher's mod config always runs the mod on the game thread (game_thread), which needs the thread observer;
     // a valid ticket already guarantees enforced networking. Without this an ordinary player's game refused to start

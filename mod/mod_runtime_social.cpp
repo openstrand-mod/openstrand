@@ -616,11 +616,21 @@ namespace mod_runtime {
             catch(const std::exception& e){note((std::string("ONLINE unavailable: ")+e.what()+"\n").c_str());health.refuse("online_server","cannot connect the game to the group server (the game's online functions differ); shared structures, signs and the map need it",mod::nowMs());}}
 #endif
         if(!onlineApi)return;
+        // The game's own online service (game_service): its address, its bodies and its sign-in stay the game's. Nothing is pointed, patched or asked for here; the
+        // player signs in, and agrees to that service's terms, in the game's own menu. (The lab's stand-in on this PC takes the service's place below.)
+        const bool own=config.gameService&&config.serviceStandIn.empty();
+        if(own&&!onlinePointed){onlinePointed=true;
+            std::string off;for(auto& k:config.serviceOff)off+=(off.empty()?"":", ")+k;
+            note(("ONLINE the game's own service: left to the game; off here: "+(off.empty()?std::string("nothing"):off)+"\n").c_str());}
         if(!onlinePointed){
             onlinePointed=true;
+            if(config.gameService){
+                if(!onlineApi->plain()||!onlineApi->point(config.serviceStandIn)){note("ONLINE unavailable: the stand-in's address not set\n");onlineApi.reset();return;}
+                note(("ONLINE stand-in for the game's own service "+config.serviceStandIn+"\n").c_str());
+            }else{
             if(!onlineApi->plain()||!onlineApi->point(config.onlineServer)){note("ONLINE unavailable: address or body functions not set\n");health.refuse("online_server","cannot connect the game to the group server (the game's online functions differ); shared structures, signs and the map need it",mod::nowMs());onlineApi.reset();return;}
             note(("ONLINE server "+config.onlineServer+"\n").c_str());
-            freeBuildPatch();receivedPatch();serverWorldPatch();structureSocialPatch();}   // before the game can sign in or load a save: no answer has arrived yet
+            freeBuildPatch();receivedPatch();serverWorldPatch();structureSocialPatch();}}   // before the game can sign in or load a save: no answer has arrived yet
         auto st=onlineApi->state();
         if(onlineResume.tick(st)){
             bool done=onlineApi->resume&&onlineApi->resume();
@@ -630,7 +640,7 @@ namespace mod_runtime {
         if(!(st==onlineSeen)){
             onlineSeen=st;
             note(("ONLINE login task state "+std::to_string(st.taskState)+" step "+std::to_string(st.step)+" error "+std::to_string(st.error)+(st.signedIn()?" (signed in)":"")+"\n").c_str());}
-        if(onlineAsk.tick(now,st))note(onlineApi->request()?"ONLINE sign-in asked\n":"ONLINE sign-in not asked: no login task\n");
+        if(!own&&onlineAsk.tick(now,st))note(onlineApi->request()?"ONLINE sign-in asked\n":"ONLINE sign-in not asked: no login task\n");
     }
     void Runtime::freeBuildPatch() {
         if(!sampler||!config.freeBuild)return;
@@ -660,12 +670,12 @@ namespace mod_runtime {
         if(now>=serverWorldNotedAt+60000&&seen.refused!=serverWorldRefused){serverWorldNotedAt=now;serverWorldRefused=seen.refused;std::ostringstream o;o<<"SERVERWORLD kept out: asked "<<seen.asked<<" refused "<<seen.refused<<" loads "<<seen.loads<<" saves "<<seen.saves<<" left out of the last "<<seen.leftOut<<" listed "<<serverWorld->listed()<<"\n";note(o.str().c_str());}
     }
     void Runtime::receivedPatch() {
-        if(!sampler||!mod::received::early(config.buildReceived,!config.onlineServer.empty()))return;
+        if(!sampler||config.gameService||!mod::received::early(config.buildReceived,!config.onlineServer.empty()))return;   // what that service hands the game keeps the game's own checks
         receivedEarly=mod::received::patchAnswers(*sampler,sampler->base,mod::received::nativeCodeWrite());
         note(mod::received::line(receivedEarly).c_str());
     }
     void Runtime::tickReceived() {
-        bool on=sampler&&mod::received::active(config.buildReceived,!config.onlineServer.empty(),onlineSeen.signedIn());
+        bool on=sampler&&!config.gameService&&mod::received::active(config.buildReceived,!config.onlineServer.empty(),onlineSeen.signedIn());
         if(on!=receivedOn){receivedOn=on;if(config.buildReceived)note(on?"RECEIVED on: structures this server hands the game are built at once\n":"RECEIVED off: not signed in to the server\n");}
         if(!on)return;
         if(!receivedWrite)receivedWrite=mod::received::nativeWrite();
@@ -691,6 +701,27 @@ namespace mod_runtime {
         const bool on=mod::structure_social::patchHistory(sampler->base,[sp](uint64_t at,uint8_t* out,size_t n){return sp->read(at,out,n);},
             [byte](uint64_t at,const uint8_t* in,size_t n){for(size_t i=0;i<n;++i)if(!byte(at+i,in[i]))return false;return true;});
         note(on?"STRUCTURE SOCIAL native like history every 3 s (awards and notices stay native)\n":"STRUCTURE SOCIAL history pace unavailable: code differs or write refused\n");
+    }
+    // What this player built, said to the group's server by the mod: his game uploads to its own service only (strandsay.h).
+    void Runtime::tickStrandSay(uint64_t now) {
+        if(!config.gameService||!config.buildReceived||config.strandToken.empty()||!sampler)return;
+        if(strandSaying.valid()&&strandSaying.wait_for(std::chrono::seconds(0))==std::future_status::ready){
+            std::pair<int,std::string> got{0,""};try{got=strandSaying.get();}catch(const std::exception&){}
+            const auto had=strandSay.added,gone=strandSay.removed,no=strandSay.refused;
+            const bool good=strandSay.answered(got.first,got.second,now);
+            if(!good&&!strandSayFailed)note(("STRANDSAY no good answer ("+std::to_string(got.first)+"): asked again\n").c_str());
+            strandSayFailed=!good;
+            if(strandSay.added!=had||strandSay.removed!=gone||strandSay.refused!=no){std::ostringstream o;
+                o<<"STRANDSAY "<<strandSay.added-had<<" said, "<<strandSay.removed-gone<<" gone, "<<strandSay.refused-no<<" refused; "<<strandSay.said()<<" of this player's on the server\n";note(o.str().c_str());}}
+        if(strandSaying.valid()||now<strandSayAt+mod::strandsay::LookMs||!cache.available||cache.gated||inEvent)return;
+        strandSayAt=now;
+        auto at=serverAt();if(!at)return;
+        if(!imageSize)for(auto& sec:sampler->sections)imageSize=std::max(imageSize,sampler->base.offset(sec.address+sec.size));
+        const auto anchor=anchorNow();
+        auto body=strandSay.look(mod::own_strand::readStructures(*sampler,sampler->base,imageSize),anchor.pose.position,anchor.entity&&anchor.pose.available,now);
+        if(!body)return;
+        const std::string target=at->base+api::Built,token=config.strandToken;const uint32_t address=at->address;const uint16_t port=at->port;
+        strandSaying=std::async(std::launch::async,[=,text=std::move(*body)]{auto r=mod::strand::post(address,port,target,token,text,mod::strand::ConnectMs);return std::pair<int,std::string>{r.status,r.body};});
     }
     void Runtime::tickLiveBuild(uint64_t now) {
         // The notice token is all the reads need: the game's own sign-in may come and go (one more game on the same

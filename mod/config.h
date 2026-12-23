@@ -103,6 +103,11 @@ struct Config {
     unsigned muleActorPool=0;
     bool spawnPreload=true;unsigned spawnPool=32,spawnBossPool=16;   // spawn_preload, spawn_pool, spawn_boss_pool (config.cpp)
     std::string onlineServer;  // a private server's sign-in address for the game's online layer (online.h); empty = none
+    // game_service: co-op with the game's own online service (docs/design/online-coop.md). The game signs in to it with this player's own account and is
+    // left alone with it; online_server is then only the mod's own way to the group's server. What would reach other people's worlds through that service, or
+    // asks the game's online layer more often than the game does, is off whatever else the config says: serviceOff names what this start lost by it.
+    bool gameService=false;std::vector<std::string> serviceOff;
+    std::string serviceStandIn;   // game_service_stand_in (lab only, refused in a release build): a sign-in address on this PC in the service's place
     // What the game is told (strand_notices.h): with online_server, a line in the game's info log when something this
     // player built is not shared on that server (held, kept, waiting) and when it becomes shared. The mod reads his
     // own objects' states with `strand_token`, a notice token the launcher took for him (world/README.md).
@@ -277,6 +282,8 @@ struct Config {
 constexpr size_t ConfigMax=8192;   // 4096 until a route challenge (up to about 4000 characters) had to fit
 constexpr size_t RouteMax=4000;    // the longest `route` string (route.h BytesMax in base32 with its dashes)
 Config parseConfig(const std::string&);
+// What game_service switches off (serviceOff holds the keys that were on); parseConfig calls it last.
+void serviceOnly(Config&);
 // Presence to the relay while nobody is near (the broadcast client's soloPresence). The server learns where a player is
 // only from his presence, and a game with nobody near sends none without it: the leaderboards' distances (player_stats),
 // the players' map and its HUD markers (player_map) and the place travel goes to would keep him where he last had

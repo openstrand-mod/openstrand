@@ -28,6 +28,7 @@
 #include "hook_guard.h"
 #include "objects.h"
 #include "network_policy.h"
+#include "game_service.h"
 #include "thread_trace.h"
 #include "virtual_pad.h"
 #include "virtual_kbm.h"
@@ -41,6 +42,7 @@
 #include <set>
 #include <winternl.h>
 #include <atomic>
+#include <map>
 #include <intrin.h>
 
 namespace {
@@ -998,6 +1000,10 @@ redirect::Endpoint endpoint(const sockaddr* a,int len,std::wstring& text) {
     } else swprintf(b,128,L"family=%d len=%d",(int)a->sa_family,len);
     text=b;return e;
 }
+// The game's own online service, as the player asked for it (game_service.h); the hosts of the connections WinHTTP handed out while it is on.
+redirect::service::Access game_service=redirect::service::Access::closed;
+std::map<HINTERNET,std::wstring>& http_hosts=forever<std::map<HINTERNET,std::wstring>>();
+SRWLOCK http_lock=SRWLOCK_INIT;
 // True when the call may proceed.
 bool net_audit(const wchar_t* api,redirect::NetVerdict v,const std::wstring& destination,void* caller) {
     bool refuse=redirect::net_refuses(net,v);
@@ -1132,7 +1138,27 @@ HINTERNET WINAPI hook_WinHttpConnect(HINTERNET session,LPCWSTR server,INTERNET_P
     // An empty server is not a passive bind here: there is nothing valid to connect to.
     if(!server || !*server) {SetLastError(ERROR_INVALID_PARAMETER);return nullptr;}
     if(!net_host(L"WinHttpConnect",server,__builtin_return_address(0))) {SetLastError(ERROR_WINHTTP_CANNOT_CONNECT);return nullptr;}
-    return ::WinHttpConnect(session,server,port,reserved);
+    auto made=::WinHttpConnect(session,server,port,reserved);
+    if(made && game_service!=redirect::service::Access::closed) {
+        // Kept by handle: Windows gives a closed handle's number out again, and then the new host stands here.
+        AcquireSRWLockExclusive(&http_lock);if(http_hosts.size()>=4096)http_hosts.clear();http_hosts[made]=server;ReleaseSRWLockExclusive(&http_lock);
+    }
+    return made;
+}
+// With the game's service on, each request is read before it exists (game_service.h): one that is not on the list gets no handle, as on a PC without a connection.
+HINTERNET WINAPI hook_WinHttpOpenRequest(HINTERNET connection,LPCWSTR verb,LPCWSTR path,LPCWSTR version,LPCWSTR referrer,LPCWSTR* types,DWORD flags) {
+    if(game_service==redirect::service::Access::closed) return ::WinHttpOpenRequest(connection,verb,path,version,referrer,types,flags);
+    std::wstring host;
+    AcquireSRWLockShared(&http_lock);if(auto at=http_hosts.find(connection);at!=http_hosts.end())host=at->second;ReleaseSRWLockShared(&http_lock);
+    const std::wstring asked=path?path:L"";const auto call=redirect::service::call(asked);
+    const bool passes=redirect::service::passes(game_service,host,(flags&WINHTTP_FLAG_SECURE)!=0,asked);
+    note(passes?L"SERVICE_CALL":L"SERVICE_REFUSED",call.empty()?L"<not a call>":std::wstring(call.begin(),call.end()),
+        std::wstring(redirect::service::name(redirect::service::kind(call)))+L" host="+(host.empty()?L"<unknown>":host));
+    if(!passes) {SetLastError(ERROR_WINHTTP_CANNOT_CONNECT);return nullptr;}
+    auto made=::WinHttpOpenRequest(connection,verb,path,version,referrer,types,flags);
+    // An answer that sends the request on to another host would pass that host unread.
+    if(made) {DWORD never=WINHTTP_OPTION_REDIRECT_POLICY_NEVER;auto error=GetLastError();::WinHttpSetOption(made,WINHTTP_OPTION_REDIRECT_POLICY,&never,sizeof never);SetLastError(error);}
+    return made;
 }
 }
 static bool release_session=false;   // a player's release session (a ticket), as install_redirect was told; the nested instance is now allowed in every session
@@ -1279,6 +1305,10 @@ void install_redirect(void* self,bool releaseSession) {
         if(n>=4096 || (n && !redirect::parse_net_mode(value,net.mode))) fatal("redirect: invalid network policy\n");
         n=::GetEnvironmentVariableW(L"COOP_NETWORK_PEERS",value,4096);
         if(n>=4096 || (n && !redirect::parse_net_peers(value,net.peers))) fatal("redirect: invalid network peer list\n");
+        n=::GetEnvironmentVariableW(L"COOP_GAME_SERVICE",value,4096);
+        if(n>=4096 || !redirect::service::parse(n?value:L"",game_service)) fatal("redirect: invalid game service option\n");
+        net.service=game_service==redirect::service::Access::open;
+        if(game_service!=redirect::service::Access::closed && net.mode!=redirect::NetMode::enforce) fatal("redirect: the game service option requires enforced network policy\n");
         {   // The store sign-in exception (network_policy.h) belongs to the executable, read from its own PE header.
             auto exe=reinterpret_cast<BYTE*>(GetModuleHandleW(nullptr));
             auto nt=reinterpret_cast<IMAGE_NT_HEADERS64*>(exe+reinterpret_cast<IMAGE_DOS_HEADER*>(exe)->e_lfanew);
@@ -1289,7 +1319,7 @@ void install_redirect(void* self,bool releaseSession) {
 #define ADDNET(module,name) {auto m=GetModuleHandleW(L##module); auto o=m?real_gpa(m,#name):nullptr; if(!o) fatal("redirect: missing required network API " #name "\n");entries.push_back({#name,(FARPROC)hook_##name,o});}
         ADDNET("ws2_32.dll",connect);ADDNET("ws2_32.dll",WSAConnect);ADDNET("ws2_32.dll",sendto);ADDNET("ws2_32.dll",WSASendTo);
         ADDNET("ws2_32.dll",WSAIoctl);ADDNET("ws2_32.dll",getaddrinfo);ADDNET("ws2_32.dll",GetAddrInfoW);ADDNET("ws2_32.dll",gethostbyname);
-        ADDNET("winhttp.dll",WinHttpConnect);
+        ADDNET("winhttp.dll",WinHttpConnect);ADDNET("winhttp.dll",WinHttpOpenRequest);
 #undef ADDNET
         auto ws2=GetModuleHandleW(L"ws2_32.dll");
 #define ADDNETOPT(name,real) {auto o=real_gpa(ws2,#name); if(o) {real=reinterpret_cast<decltype(real)>(reinterpret_cast<void*>(o));entries.push_back({#name,(FARPROC)hook_##name,o});}}
@@ -1299,7 +1329,8 @@ void install_redirect(void* self,bool releaseSession) {
 #endif
         note(L"NETWORK",net.mode==redirect::NetMode::enforce?L"enforce":L"log-only",L"peers="+std::to_wstring(net.peers.size())+
             (net.store==redirect::Store::epic?L" store=epic sign-in hosts="+std::to_wstring(redirect::store_signin_hosts(net.store).size()):
-             net.store==redirect::Store::xbox?L" store=xbox sign-in hosts=*"+redirect::store_signin_suffix(net.store):L""));
+             net.store==redirect::Store::xbox?L" store=xbox sign-in hosts=*"+redirect::store_signin_suffix(net.store):L"")+
+            (game_service==redirect::service::Access::closed?L"":std::wstring(L" game service=")+redirect::service::name(game_service)));
     }
     {
         wchar_t value[16]{};auto n=::GetEnvironmentVariableW(L"COOP_THREAD_TRACE",value,16);
@@ -1443,6 +1474,10 @@ BOOL CALLBACK bootstrap_mod(PINIT_ONCE,PVOID,PVOID*) {
         if(c.testFastTimers&&release_session)fatal("redirect: test_fast_timers is refused in release sessions\n");
 #endif
         if(c.gameThread&&(!trace_enabled||net.mode!=redirect::NetMode::enforce))fatal("redirect: game_thread requires observer hooks and enforced networking\n");
+        // The door to the game's own online service is only open for a mod that knows it: one that does not would point the game's sign-in elsewhere,
+        // share cargo or run jobs in front of that service. The other way round is harmless (the game finds no connection).
+        if(game_service!=redirect::service::Access::closed&&!c.gameService)fatal("redirect: the game's online service is open but the mod config has no game_service\n");
+        if(!c.serviceStandIn.empty()&&game_service!=redirect::service::Access::loopback)fatal("redirect: game_service_stand_in requires COOP_GAME_SERVICE=loopback\n");
         if(c.virtualPad!=pad_enabled)fatal("redirect: COOP_VIRTUAL_PAD and mod virtual_pad must agree\n");
         // The players' own server named in the mod config must be an address this copy may reach (loopback or a listed
         // peer). The config never widens the list: a mismatch refuses the start instead of running without the server.

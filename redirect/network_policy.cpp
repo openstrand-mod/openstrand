@@ -1,4 +1,5 @@
 #include "network_policy.h"
+#include "game_service.h"
 #include "../mod/build_stamps.h"
 #include <cstring>
 
@@ -105,6 +106,11 @@ NetVerdict classify_host(const NetPolicy& p, const std::wstring& raw) {
 #else
     for(auto& name : store_signin_hosts(p.store))
         if(h.size() >= name.size() && h.compare(h.size() - name.size(), name.size(), name) == 0) return NetVerdict::store;
+#endif
+#ifndef MUTANT_NET_SERVICE_ALWAYS
+    if(p.service && service::host(h)) return NetVerdict::service;
+#else
+    if(service::host(h)) return NetVerdict::service;
 #endif
     return NetVerdict::deny;
 }
@@ -218,6 +224,7 @@ const wchar_t* verdict_name(NetVerdict v) {
     case NetVerdict::peer: return L"peer";
     case NetVerdict::passive: return L"passive";
     case NetVerdict::store: return L"store";
+    case NetVerdict::service: return L"service";
     default: return L"deny";
     }
 }

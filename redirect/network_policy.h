@@ -14,7 +14,8 @@
 // addresses the resolver returned for them. The list is compiled in: no environment variable or config extends it.
 // The Xbox app's executable likewise reaches Xbox Live by name (the owner's decision, 2026-12-17): any host name under
 // xboxlive.com (store_signin_suffix), on that executable only.
-// The game's own online service stays refused on every copy.
+// The game's own online service stays refused on every copy, unless the player asked for it for himself (`service`, the launcher's ticket;
+// docs/design/online-coop.md): then its hosts pass by name, and every request to them is read first (game_service.h).
 //
 // Pure code (no Windows headers): redirect.cpp converts sockaddr/host arguments and calls these.
 #include <cstdint>
@@ -37,6 +38,7 @@ struct NetPolicy {
     std::vector<uint32_t> peers; // IPv4 unicast addresses, host byte order (a.b.c.d == a<<24|b<<16|c<<8|d)
     Store store = Store::none;   // set from the executable's PE header (store_of), never from the environment
     std::vector<Endpoint> store_endpoints; // learned: what the resolver returned for a store sign-in host
+    bool service = false;        // the game's own online service is on for this player (game_service.h Access::open)
 };
 // The executable's store from its PE header (TimeDateStamp, SizeOfImage; mod/build_stamps.h).
 Store store_of(uint32_t stamp, uint32_t imageSize);
@@ -51,8 +53,8 @@ const std::wstring& store_signin_suffix(Store);
 void learn_store_addresses(NetPolicy&, const std::wstring& host, const std::vector<Endpoint>& answer);
 // local: loopback (127.0.0.0/8, ::1, ::ffff:127.x.y.z). peer: an owner-listed co-op peer.
 // passive: no destination at all (a resolver asked for the wildcard address to bind). store: the executable's own
-// store sign-in (above). deny: everything else.
-enum class NetVerdict { local, peer, passive, store, deny };
+// store sign-in (above). service: the game's own online service, when the player turned it on. deny: everything else.
+enum class NetVerdict { local, peer, passive, store, service, deny };
 NetVerdict classify_endpoint(const NetPolicy&, const Endpoint&);
 // A host name given to a resolver, a connect-by-name call or WinHTTP. Only "localhost", numeric loopback or peer
 // addresses and, on a store's executable, the names of its list pass. Anything not understood (other names, shorthand or hex IPv4, other IPv6) is denied: the safe side.

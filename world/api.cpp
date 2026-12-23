@@ -358,7 +358,7 @@ Reply World::built(const std::string& token,const std::string& since,int64_t now
     full=true;
 #endif
     // The kinds the game's construction manager makes (world.cpp TypeNames): not roads, signs, cairns, bikes or mushrooms.
-    static const std::string Kinds="pcswbnrlgjza";
+    const std::string& Kinds=BuiltKinds;
     Value list=Value::array(),removed=Value::array();bool more=false;
     // A full read walks every object; a read of what changed walks only the objects stamped since (byStamp_).
     auto each=[&](const Object& ob){
@@ -385,6 +385,46 @@ Reply World::built(const std::string& token,const std::string& since,int64_t now
     if(!full)for(auto& d:gone_)if(d.second>after)removed.push(d.first);
     Value out=Value::object();out.set("format",1);out.set("version",epoch_+"-"+std::to_string(stamps_));out.set("full",full);
     out.set("wait_ms",timers().builtWaitMs);out.set("objects",list);out.set("removed",removed);out.set("more",more);
+    return ok(out);
+}
+// What a game that uploads nothing here has built, said by its mod (world.h builtSay). `said` in the stored body tells it from an upload: only such an object is
+// listed or taken down by this call, so a player who comes back in ordinary group play finds what his game uploaded untouched.
+Reply World::builtSay(const std::string& token,const std::string& body,int64_t now){
+    std::lock_guard<std::mutex> g(lock_);
+    auto* found=chatPlayer(token,now);
+    if(!found)return noticeTokenRefused();
+    const Player me=*found;
+    Value d;try{d=json::parseBody(body);}catch(const std::exception&){return refuse(400,"built","not JSON");}
+    const auto& objects=d.get("objects").items();const auto& gone=d.get("gone").items();
+    if(d.get("format").integer()!=1||objects.size()>BuiltSayMax||gone.size()>BuiltSayMax)return refuse(400,"built","format 1, at most "+std::to_string(BuiltSayMax)+" objects and as many gone");
+    Value taken=Value::array(),refused=Value::array();
+    for(auto& o:objects){
+        const std::string id=o.isObject()?o.get("id").string():std::string(),type=o.isObject()?o.get("t").string():std::string();
+        if(!gameIdText(id,type)||BuiltKinds.find(type[0])==std::string::npos){refused.push(id);continue;}
+        Value post=Value::object();   // only what a copy is made from: no materials, no text, nobody else's account
+        for(const char* k:{"id","t","st","px","py","pz","rx","ry","rz","exp","q"})if(o.has(k))post.set(k,o.get(k));
+        for(const char* k:{"ri","bi"})if(o.get(k).isObject())post.set(k,o.get(k));
+        const bool known=objects_.count(id)!=0;
+        if(gateway(me,"createObject",post,now).status!=200){refused.push(id);continue;}
+        if(!known)objects_.at(id).post.set("said",1);
+        taken.push(id);}
+    for(auto& v:gone){
+        const std::string id=v.isString()?v.string():std::string();auto at=objects_.find(id);
+#ifndef MUTANT_BUILT_SAY_ANY
+        if(at==objects_.end()||at->second.creator!=me.id||at->second.post.get("said").integer()!=1)continue;
+#else
+        if(at==objects_.end())continue;
+#endif
+        Value in=Value::object();in.set("id",id);gateway(me,"deleteObject",in,now);}
+    Value mine=Value::array();
+    if(d.get("list").boolean(false))for(auto& [id,o]:objects_)
+#ifndef MUTANT_BUILT_SAY_UPLOADS
+        if(o.creator==me.id&&o.originServer.empty()&&!o.remnant&&o.post.get("said").integer()==1){
+#else
+        if(o.creator==me.id&&o.originServer.empty()&&!o.remnant){
+#endif
+            Value row=Value::object();row.set("id",id);Value at=Value::array();for(const char* k:{"px","py","pz"})at.push(o.post.get(k).integer());row.set("l",at);row.set("exp",o.post.get("exp").integer());mine.push(row);}
+    Value out=Value::object();out.set("format",1);out.set("taken",taken);out.set("refused",refused);out.set("mine",mine);
     return ok(out);
 }
 // Signs, at once (README "Signs, at once"): what built does, for the signs it leaves out. A sign is listed again when

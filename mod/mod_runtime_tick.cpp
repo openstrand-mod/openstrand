@@ -177,7 +177,7 @@ namespace mod_runtime {
         TICK_ROW(tickGestures,Game,tickGestures(now)),TICK_ROW(tickOwnLook,Game,tickOwnLook(now)),TICK_ROW(tickOwnWear,Game,tickOwnWear(now)),TICK_ROW(tickGroupScan,Game,tickGroupScan(now)),TICK_ROW(tickGroupCarry,Game,tickGroupCarry(now)),
         Stage("online"),TICK_ROW(tickOnline,Game,tickOnline(now)),
         Stage("received"),
-        TICK_ROW(tickReceived,Game,tickReceived()),TICK_ROW(tickLiveBuild,Game,tickLiveBuild(now)),TICK_ROW(tickGroupSigns,Game,tickGroupSigns(now)),
+        TICK_ROW(tickReceived,Game,tickReceived()),TICK_ROW(tickLiveBuild,Game,tickLiveBuild(now)),TICK_ROW(tickStrandSay,Game,tickStrandSay(now)),TICK_ROW(tickGroupSigns,Game,tickGroupSigns(now)),
         TICK_ROW(tickCaseLedger,Game,tickCaseLedger(now)),TICK_ROW(tickHealth,Game,tickHealth(now)),TICK_ROW(tickParked,Game,tickParked(now)),
     };
     constexpr TickRow TickPanels[]={

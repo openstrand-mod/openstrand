@@ -37,7 +37,7 @@ static void reads(){
     // The token is the only way in: none, a write, or outside the prefix is refused.
     CHECK(s.raw("GET","/s3cret/coop/built").status==403);
     CHECK(s.raw("GET","/s3cret/coop/built","",{{"x-coop-token","nope"}}).status==403);
-    CHECK(s.raw("POST","/s3cret/coop/built","",{{"x-coop-token",tb}}).status==404);
+    CHECK(s.raw("POST","/s3cret/coop/built","",{{"x-coop-token",tb}}).status==400&&s.raw("PUT","/s3cret/coop/built","",{{"x-coop-token",tb}}).status==404);
     CHECK(s.raw("GET","/coop/built","",{{"x-coop-token",tb}}).status==404);
     // A first read: everything (nothing yet), the pace and a version to go on from.
     auto first=s.doc(tb);
@@ -74,6 +74,35 @@ static void reads(){
     CHECK(s.doc(tb,"0123456789abcdef-1").get("full").boolean());
     CHECK(s.doc(tb,v2+"999999").get("full").boolean());
     (void)t1;
+}
+// A game that is signed in to the game's own online service uploads nothing here: its mod says what the player built (world.h builtSay).
+static void said(){
+    Server s;const auto bob=s.signIn("bob","Bob");auto ta=s.token("ann"),tb=s.token("bob");   // Ann's game never signed in here
+    auto say=[&](const std::string& token,const std::string& body){return s.raw("POST","/s3cret/coop/built",body,{{"x-coop-token",token}});};
+    const std::string ladder="{\"id\":\"lAbCdEf123456\",\"t\":\"l\",\"px\":100,\"py\":-200,\"pz\":300,\"rx\":0,\"ry\":0,\"rz\":4500000,\"exp\":2,\"mt\":[{\"c\":\"zygo_someone\",\"n\":5}],\"c\":{\"tx\":\"hello\"}}";
+    CHECK(say("nope","{\"format\":1}").status==403&&say(ta,"{").status==400&&say(ta,"{\"format\":2}").status==400);
+    auto first=say(ta,"{\"format\":1,\"list\":true,\"objects\":["+ladder+",{\"id\":\"tAbCdEf123456\",\"t\":\"t\"},{\"id\":\"l1\",\"t\":\"l\"},{\"id\":\"cAbCdEf123456\",\"t\":\"l\"},7]}");
+    CHECK(first.status==200);const auto a=json::parse(first.body);
+    CHECK(ids(a,"taken")==std::vector<std::string>{"lAbCdEf123456"}&&a.get("refused").items().size()==4);   // a sign, two ids of another shape, no object
+    CHECK(a.get("mine").items().size()==1&&a.get("mine").items()[0].get("l").items()[1].integer()==-200&&a.get("mine").items()[0].get("exp").integer()==2);
+    // Bob's game is handed it as any other structure, under the id the service gave it; not to Ann, and with nothing but its place.
+    auto d=s.doc(tb);CHECK(ids(d)==std::vector<std::string>{"lAbCdEf123456"}&&ids(s.doc(ta)).empty());
+    CHECK(d.get("objects").items()[0].get("mt").items().empty()&&d.get("objects").items()[0].get("cm").items().empty()&&d.get("objects").items()[0].get("builder_name").isString());
+    // Said again: the same one. Another player's id is refused, and nobody takes down what is not his or what a game uploaded.
+    CHECK(json::parse(say(ta,"{\"format\":1,\"objects\":["+ladder+"]}").body).get("taken").items().size()==1&&ids(s.doc(tb)).size()==1);
+    CHECK(json::parse(say(tb,"{\"format\":1,\"objects\":["+ladder+"]}").body).get("refused").items().size()==1);
+    const std::string version=d.get("version").string();
+    CHECK(say(tb,"{\"format\":1,\"gone\":[\"lAbCdEf123456\"]}").status==200&&ids(s.doc(tb)).size()==1);
+    const auto own=s.make(bob,"l",9);
+    auto bobs=json::parse(say(tb,"{\"format\":1,\"list\":true,\"gone\":[\""+own+"\"]}").body);
+    CHECK(bobs.get("mine").items().empty()&&ids(s.doc(ta))==std::vector<std::string>{own});
+    CHECK(say(ta,"{\"format\":1,\"gone\":[\"lAbCdEf123456\",5,\"lZZZZZZZZZZZZ\"]}").status==200);
+    CHECK(ids(s.doc(tb,version),"removed")==std::vector<std::string>{"lAbCdEf123456"}&&ids(s.doc(tb)).empty());
+    std::string many="{\"format\":1,\"objects\":[";for(size_t i=0;i<=BuiltSayMax;++i)many+=(i?",":"")+ladder;
+    CHECK(say(ta,many+"]}").status==400);
+    // What the server's rules hold back for its builder is held here too.
+    Server m("friends",{"build=nobody"});auto mt=m.token("ann"),mb=m.token("bob");m.signIn("bob","Bob");
+    CHECK(m.raw("POST","/s3cret/coop/built","{\"format\":1,\"objects\":["+ladder+"]}",{{"x-coop-token",mt}}).status==200&&ids(m.doc(mb)).empty());
 }
 static void held(){
     // Members only: Ann's builds are held for her, so Bob is never handed them; held after his version, it is listed
@@ -307,7 +336,7 @@ static void rope(){
         CHECK(o.get("ri").get("p").integer()==-6000000&&o.get("ri").get("h").integer()==9000000&&o.get("ri").get("l").integer()==2450000);}
 }
 int main(){
-    rope();reads();held();cargo();events();orders();supply();wear();
+    rope();reads();said();held();cargo();events();orders();supply();wear();
     if(failures){std::fprintf(stderr,"%u built oracle failures\n",failures);return 1;}
     std::puts("built oracles passed");return 0;
 }

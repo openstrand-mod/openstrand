@@ -2,6 +2,7 @@
 // The runtime (Runtime): one game's mod state and its tick, implemented in the mod_runtime_*.cpp parts and mod.cpp.
 // Every header those parts read is in runtime_headers.h (precompiled; keep it the first line of code here).
 #include "runtime_headers.h"
+#include "strandsay.h"
 #include "drivenative.h"
 #include "drivewire.h"
 #include "ownlook.h"
@@ -39,6 +40,7 @@ template<class T> struct Background {
         return job.valid()&&job.wait_for(std::chrono::seconds(0))==std::future_status::ready;}
 };
 #include <vector>
+#include <future>
 #include <utility>
 
 // Every CARGO event type has one meaning: two features on one type swallow each other's events (cart cases once took
@@ -1202,6 +1204,8 @@ struct Runtime final {
     void structureSocialApply(const mod::own_strand::Structure& s,const mod::structure_social::Metadata& social);
     void structureSocialPatch();
     void tickLiveBuild(uint64_t now);
+    mod::strandsay::Say strandSay;std::future<std::pair<int,std::string>> strandSaying;uint64_t strandSayAt=0;bool strandSayFailed=false;
+    void tickStrandSay(uint64_t now);
     // --- Signs other players put up, at once (groupsigns.h): with group_signs, `…/coop/signs` is read on a thread of
     // its own with the notice token and, once a second on the game thread, the signs missing near the porter are put up
     // through the game's own steps for a served sign, the removed ones taken down, new likes shown.

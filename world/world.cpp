@@ -70,10 +70,12 @@ bool wholeNumber(const std::string& s,int64_t& out){
     out=std::stoll(s);return true;}
 // An object id of the game's own shape for a type letter: the letter and 12 letters or digits (what the game reads the
 // kind from, and the ids this server makes).
+}
 bool gameIdText(const std::string& id,const std::string& type){
     if(id.size()!=13||type.size()!=1||id[0]!=type[0])return false;
     for(size_t i=1;i<id.size();++i)if(!id[i]||!std::strchr(Digits62,id[i]))return false;
     return true;}
+namespace {
 Value triple(const Value& post,const char* a,const char* b,const char* c){Value v=Value::array();v.push(post.get(a).integer());v.push(post.get(b).integer());v.push(post.get(c).integer());return v;}
 // UTF-8: how many bytes the character that starts with `c` has (a byte that starts none counts as one), and how many
 // characters a text has.

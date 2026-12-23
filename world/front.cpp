@@ -175,8 +175,9 @@ Reply Front::handle(const Request& r,int64_t now){
         return notFound();}
     // What other players built, read while the game plays (world.h built): the same token.
     if(path==api::Built){
-        if(r.method!="GET")return notFound();
         auto token=r.headers.find("x-coop-token");
+        if(r.method=="POST")return world_.builtSay(token==r.headers.end()?std::string():token->second,r.body,now);
+        if(r.method!="GET")return notFound();
         return world_.built(token==r.headers.end()?std::string():token->second,query(q,"since"),now);}
     // Signs other players put up, read while the game plays (world.h signs): the same token.
     if(path==api::Signs){

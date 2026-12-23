@@ -92,6 +92,13 @@ int main() {
     CHECK(!net_reaches(NetPolicy{}, 0x0a000002u));
     CHECK(net_reaches(observe, 0x08080808u));   // log-only refuses nothing (and the proxy refuses a game-thread mod under it)
 
+    {   // The game's own online service (docs/design/online-coop.md): closed unless the player turned it on, then by name through WinHTTP, never by address (no socket of the game's own reaches it).
+        NetPolicy off, on; on.service = true;
+        CHECK(classify_host(off, L"prod-pc-15.wws-gs2.com") == NetVerdict::deny);
+        CHECK(classify_host(on, L"prod-pc-15.wws-gs2.com") == NetVerdict::service && !net_refuses(on, NetVerdict::service));
+        CHECK(classify_host(on, L"clientconfig.api.wwsga.me") == NetVerdict::deny && classify_host(on, L"example.com") == NetVerdict::deny);
+        CHECK(classify_endpoint(on, v4(203, 0, 113, 10)) == NetVerdict::deny);
+    }
     {   // Store sign-in (docs/design/epic.md): the Epic executable's own Epic Online Services sign-in, nothing else.
         CHECK(store_of(0x65b64487u, 0x81b8000u) == Store::epic);    // the Epic Games Store DeathStranding.exe
         CHECK(store_of(0x65b642b2u, 0x81b6000u) == Store::none);    // the Steam ds.exe

@@ -89,7 +89,9 @@ constexpr int64_t ChatWaitMinMs=2000,ChatWaitMaxMs=10000;   // how often a game 
 constexpr int64_t MapFreshSeconds=5,MapWaitMinMs=2000,MapWaitMaxMs=30000;constexpr size_t MapPlayersMax=128,WorldIdsWaitMs=60000;
 // What other players built, read by each game while it plays (built): how often, how many ids of removed objects are
 // remembered (an older version reads everything again), and how many objects one full read lists.
-constexpr int64_t BuiltWaitMs=3000;constexpr size_t BuiltGoneMax=4096,BuiltFullMax=2000;
+constexpr int64_t BuiltWaitMs=3000;constexpr size_t BuiltGoneMax=4096,BuiltFullMax=2000;constexpr size_t BuiltSayMax=64;   // builtSay: at most so many objects, and so many gone, in one call
+bool gameIdText(const std::string& id,const std::string& type);   // an id as the game knows it: the type letter and 12 letters or digits
+inline const std::string BuiltKinds="pcswbnrlgjza";   // what built lists: the kinds the game's construction manager makes
 constexpr int64_t SignsWaitMs=3000;constexpr size_t SignsFullMax=1000;   // signs (signs): how often, how many one full read lists
 constexpr int64_t GazerLifeBit=int64_t(1)<<52;   // in the key of a `bosslife`: a gazer's life, not a boss part's (mod/bts.h HpKeyBit)
 constexpr int64_t EventWaitMs=2000,EventKeepSeconds=3600,LevelKeepSeconds=30*24*3600,RainKeepSeconds=60,ReplayKeepSeconds=300;constexpr size_t EventsMax=20000;   // world events (eventSay, eventRead)
@@ -335,6 +337,10 @@ public:
     // `since`, and the ids of those removed or no longer handed to him since. Read with the notice token, every
     // `wait_ms`, so a game builds what another player built at once instead of at its next load of that area.
     Reply built(const std::string& token,const std::string& since,int64_t now);
+    // The other half, for a game that is signed in to the game's own online service and so never uploads here (mod key game_service;
+    // docs/design/online-coop.md): its mod says what this player has built, by the ids that service gave, and what he took down. The same rules as for an
+    // upload. The answer lists what this player has said here before, with its place, so that a mod just started knows it.
+    Reply builtSay(const std::string& token,const std::string& body,int64_t now);
     // Signs other players put up here (README "Signs, at once"): as built, for signs only (`t`, which built leaves out),
     // each as findQpidObjects answers it with its kind (`st`) and its comment (`cm`, whose `lp` is the sign's likes).
     Reply signs(const std::string& token,const std::string& since,int64_t now);

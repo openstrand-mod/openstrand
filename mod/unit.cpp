@@ -356,6 +356,21 @@ int main() {
      assert(mod::parseConfig(withKeys(o,"\"relay\":\"127.0.0.1:49100\",\"relay_key\":\"k\",\"player_id\":7")).relayAddress==0x7f000001u);   // the server's own PC
      assert(refused(withKeys(game,"\"online_server\":\"http://10.9.9.9:49100/w77/auth/ds\"")));
      assert(mod::parseConfig(withKeys(game,"\"online_server\":\"http://127.0.0.1:49100/w77/auth/ds\"")).onlineServer=="http://127.0.0.1:49100/w77/auth/ds");
+     // Co-op with the game's own online service (game_service): group play only, no test tools, and what would reach that service or a stranger's world through it is
+     // off whatever the config says, by name; the rest stays as it was.
+     {auto all=withKeys(game,"\"others\":4,\"relay\":\"10.1.2.3:49100\",\"relay_key\":\"k\",\"player_id\":7,\"relay_mode\":\"broadcast\",\"online_server\":\"http://10.1.2.3:49100/w77/t/T1/auth/ds\",\"strand_token\":\"abcDEF123\",\"build_received\":true,\"build_social\":true,\"others_vehicles\":true,\"parked_vehicles\":true,\"vehicle_drive_apply\":true,\"group_enemies\":true,\"group_orders\":true,\"group_roads\":true,\"group_materials\":true,\"group_wear\":true,\"group_signs\":true,\"group_footpaths\":true,\"group_ziplines\":true,\"group_voidouts\":true,\"group_handover\":true,\"group_load\":true,\"offer_strand\":true,\"strand_notices\":true,\"lost_cargo_notices\":true,\"server_world\":\"a1b2c3d4\",\"free_build\":true,\"jobs\":true,\"strandbox\":true,\"job_token\":\"abc\",\"job_finder\":true,\"chat\":true,\"group_pings\":true");
+      auto before=mod::parseConfig(all);assert(!before.gameService&&before.serviceOff.empty()&&before.jobs&&before.caseLedger&&before.shareWorldCargo&&before.parkedVehicles&&before.vehicleDriveApply);
+      auto c=mod::parseConfig(withKeys(all,"\"game_service\":true"));
+      assert(c.gameService&&!c.jobs&&!c.strandbox&&!c.strandboxKey&&!c.jobFinder&&c.jobToken.empty()&&!c.freeBuild&&!c.caseLedger&&!c.caseMarkers&&!c.shareWorldCargo&&!c.shareStoryCases&&!c.joinerRestoreKey);
+      assert(!c.groupRoads&&!c.groupMaterials&&!c.groupWear&&!c.groupVoidouts&&!c.groupHandover&&!c.groupLoad&&!c.buildSocial&&!c.groupFootpaths&&!c.offerStrand&&!c.strandNotices&&!c.lostCargoNotices&&!c.groupSigns&&!c.groupZiplines&&!c.parkedVehicles&&!c.vehicleDriveApply&&c.serverWorld.empty());
+      assert(c.chat&&c.groupPings&&c.groupEnemies&&c.groupOrders&&c.othersVehicles&&c.buildReceived&&c.others==4&&!c.onlineServer.empty());
+      assert(c.serviceOff.size()==22&&std::count(c.serviceOff.begin(),c.serviceOff.end(),"case_ledger")==1&&std::count(c.serviceOff.begin(),c.serviceOff.end(),"server_world")==1);
+      assert(refused(withKeys(game,"\"game_service\":true")));   // alone there is comfort.dll for that, not this
+      for(auto tool:{"\"debug_menu\":true","\"test_mode\":{}","\"lab_godmode\":true"})assert(refused(withKeys(withKeys(all,"\"game_service\":true"),tool)));
+      assert(refused(withKeys(withKeys(all,"\"game_service\":true,\"hostile\":true"),"")));
+      // The lab's stand-in for that service: this PC only, and only in this mode.
+      assert(mod::parseConfig(withKeys(all,"\"game_service\":true,\"game_service_stand_in\":\"http://127.0.0.1:49300/s/auth/ds\"")).serviceStandIn=="http://127.0.0.1:49300/s/auth/ds");
+      assert(refused(withKeys(all,"\"game_service_stand_in\":\"http://127.0.0.1:49300/s/auth/ds\""))&&refused(withKeys(all,"\"game_service\":true,\"game_service_stand_in\":\"http://10.1.2.3:49300/s/auth/ds\"")));}
      // What the game is told (strand_notices.h): with online_server and the notice token the launcher took; nothing alone.
      {auto online=withKeys(game,"\"online_server\":\"http://10.1.2.3:49100/w77/t/T1/auth/ds\"");
       assert(mod::parseConfig(withKeys(game,"\"free_build\":true")).freeBuild);
