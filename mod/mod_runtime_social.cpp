@@ -3,6 +3,7 @@
 #include "labpins.h"
 #include "image.h"
 #include "runtime.h"
+#include "../common/utf8.h"
 #include "lostcargo.h"
 #include "othervehicles.h"
 #include "gamelayout.h"
@@ -428,7 +429,7 @@ namespace mod_runtime {
 #ifndef MOD_FAKE_NETWORK
             auto* sp=&*sampler;if(!rosterJob.ready([sp]{return mod::help::nativeApi(*sp);}))return;   // checked beside the game
             rosterTried=true;
-            try{auto telop=rosterJob.job.get();mod::roster::Api a;
+            try{auto telop=tongued(rosterJob.job.get());mod::roster::Api a;
                 a.show=[this,telop](const std::u16string& t,const std::u16string& b){return telop.show(t,b,rosterPlace);};a.hide=telop.hide;
                 roster=std::make_unique<mod::roster::List>(std::move(a),[this](const std::string& row){note(row.c_str());});}
             catch(const std::exception& e){note((std::string("ROSTER unavailable: ")+e.what()+"\n").c_str());health.refuse("group_roster","cannot draw the player list here (the game's HUD differs); friends are still marked on the map",mod::nowMs());}
@@ -1634,7 +1635,7 @@ namespace mod_runtime {
         note("LOST notices on: this player's lost cargo delivered by others is read every 10 s\n");
     }
     std::string Runtime::routeJson(const std::string& s){std::string o;for(unsigned char c:s)o+=char(c>=0x20&&c<0x7f&&c!='"'&&c!='\\'?c:'?');return o;}
-    std::u16string Runtime::routeWide(const std::string& s){std::u16string w;for(unsigned char c:s)w+=char16_t(c>=0x20&&c<0x7f?c:'?');return w;}
+    std::u16string Runtime::routeWide(const std::string& s){return unicode::units(s);}
     std::string Runtime::routeStamp(){
         std::time_t t=std::time(nullptr);std::tm utc{};
 #ifdef _WIN32

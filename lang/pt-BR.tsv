@@ -1835,7 +1835,6 @@ This server's rules turn test mode on, so your game cannot stay on its own onlin
 This server gave your game no token, so your game cannot stay on its own online service here.	Este servidor não deu token ao seu jogo, então ele não pode continuar no serviço online do jogo aqui.
 Turn off "Stay on the game's own online service" to play on this server.	Desligue “Continuar no serviço online do jogo” para jogar neste servidor.
 Your name must have 1..32 characters.	Seu nome deve ter de 1 a 32 caracteres.
-Use a name with plain letters, numbers and spaces.	Use um nome só com letras, números e espaços.
 The host port must be 1024..65435.	A porta do anfitrião deve ser de 1024 a 65435.
 The group server's address must be a numeric IPv4 address.	O endereço do servidor de grupo deve ser um endereço IPv4 numérico.
 This launcher has no player number yet. Start it again.	Este launcher ainda não tem número de jogador. Inicie-o de novo.

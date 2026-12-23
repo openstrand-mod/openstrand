@@ -1109,7 +1109,7 @@ struct Runtime final {
     std::unique_ptr<mod::hudtext::Panel> storyStrip,storyBoard,storyHand,storyVote;
     // The game's own HUD while he builds or is flown along a job (hudcover.h): wanted by the tick, done in the HUD update. Its notices are
     // drawn by the overlay meanwhile.
-    std::atomic<bool> hudCoverWanted{false},hudCovered{false};mod::hudcover::Cover hudCover;bool hudCoverNoted=false;std::vector<mod::overlay::News> hudNews;void tickHudCover(uint64_t now);bool overlaySizeRead=false;void overlaySize(int step);void overlayLanguage();std::string gameTongue,overlayTongue="-";uint64_t tongueAt=0;bool hudTold(const std::u16string&,uint32_t rgb);std::u16string feedWords(const std::u16string&) const;
+    std::atomic<bool> hudCoverWanted{false},hudCovered{false};mod::hudcover::Cover hudCover;bool hudCoverNoted=false;std::vector<mod::overlay::News> hudNews;void tickHudCover(uint64_t now);bool overlaySizeRead=false;void overlaySize(int step);void overlayLanguage();std::string gameTongue,overlayTongue="-";uint64_t tongueAt=0;bool hudTold(const std::u16string&,uint32_t rgb);std::u16string feedWords(const std::u16string&) const,pageWords(const std::u16string&) const;mod::help::Api tongued(mod::help::Api);mod::dialog::Api tongued(mod::dialog::Api);
     bool storyPanelTried=false,storyPanelUp=false;std::string storyPanelWhy;uint64_t storyPanelAt=0;
     mod::storypanel::Facts storyFacts;bool storyStripWanted=false,storyBoardWanted=false,storyHandWanted=false,storyVoteWanted=false;uint64_t voteDecidedAt=0;bool voteDecidedSeen=false;bool terminalNow=false;std::string storyCardsWhy;uint64_t storyPanelSets=0;int storyLookNotes=0;std::atomic<bool> storyLookFound{false};
     std::atomic<uint64_t> storyLogic{0},storyCanvas{0},storyTaps{0};

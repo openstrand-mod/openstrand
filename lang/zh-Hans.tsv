@@ -1839,7 +1839,6 @@ This server's rules turn test mode on, so your game cannot stay on its own onlin
 This server gave your game no token, so your game cannot stay on its own online service here.	这台服务器没有给你的游戏令牌，所以你的游戏在这里无法保持使用它自己的在线服务。
 Turn off "Stay on the game's own online service" to play on this server.	关闭“游玩期间保持使用游戏自带的在线服务”后才能在这台服务器上游玩。
 Your name must have 1..32 characters.	你的名字必须是1到32个字符。
-Use a name with plain letters, numbers and spaces.	请使用只含普通字母、数字和空格的名字。
 The host port must be 1024..65435.	主机端口必须是1024..65435。
 The group server's address must be a numeric IPv4 address.	组服务器的地址必须是数字IPv4地址。
 This launcher has no player number yet. Start it again.	这个启动器还没有玩家编号。请重新启动它。

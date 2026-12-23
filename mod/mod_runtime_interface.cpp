@@ -1,4 +1,5 @@
 #include "runtime.h"
+#include "../common/utf8.h"
 #include "../common/fileio.h"
 #include "runtime_arena.h"
 #include "environment.h"
@@ -418,7 +419,8 @@ namespace mod_runtime {
         jobMarksNow.clear();
         for(auto& m:g.marks(now)){mod::hudmarkers::Mark k;k.x=float(m.at.x);k.y=float(m.at.z);k.z=float(m.at.y);   // game axes: z up
             const uint64_t h=common::fnv1a64(m.what,common::Fnv64ShortBasis);k.id=(uint64_t(0x4a42)<<48)|(h&0xffffffffffffull);jobMarksNow.push_back(k);}
-        std::string text=cardsMatchShown()?std::string():g.telop(s.at,now);if(const unsigned left=jobBack.left(now);left&&!text.empty())text="Knocked out. Back in "+std::to_string(left)+".\n"+text;std::u16string wide;for(unsigned char c:text)wide+=char16_t(c=='\n'?u'\n':(c>=0x20&&c<0x7f?c:'?'));
+        std::string text=cardsMatchShown()?std::string():g.telop(s.at,now);if(const unsigned left=jobBack.left(now);left&&!text.empty())text="Knocked out. Back in "+std::to_string(left)+".\n"+text;std::u16string wide;
+        for(size_t at=0;at<text.size();){const size_t e=std::min(text.find('\n',at),text.size());if(at)wide+=u'\n';wide+=unicode::units(text.substr(at,e-at));at=e+1;}
         jobTelop(now,wide);
     }
     bool Runtime::jobHudReady(){
@@ -427,7 +429,7 @@ namespace mod_runtime {
         if(jobHudTried||!sampler)return false;
         auto* sp=&*sampler;if(!jobHudJob.ready([sp]{return mod::help::nativeApi(*sp);}))return false;
         jobHudTried=true;
-        try{jobHud=jobHudJob.job.get();}catch(const std::exception& e){note((std::string("JOB caption unavailable: ")+e.what()+"\n").c_str());return false;}
+        try{jobHud=tongued(jobHudJob.job.get());}catch(const std::exception& e){note((std::string("JOB caption unavailable: ")+e.what()+"\n").c_str());return false;}
 #else
         mod::help::Api a;a.show=[this](const std::u16string&,const std::u16string& b,const mod::help::Place&){fakeTelop=b;++fakeJobShows;return true;};a.hide=[this]{fakeTelop.clear();++fakeJobHides;};jobHud=a;
 #endif
@@ -435,8 +437,8 @@ namespace mod_runtime {
     void Runtime::jobTelop(uint64_t now,const std::u16string& text){
         const bool busy=(debugPanel&&debugPanel->isOpen())||(editor&&editor->shown())||(jobBoard&&jobBoard->shown())||(chatBox&&chatBox->typing())||(helpPage&&helpPage->shown())||(roster&&roster->shown());
         if(!jobHud&&!text.empty()&&!busy&&!jobHudReady())return;
-        std::string narrow;for(char16_t ch:text)narrow+=char(ch<0x80?ch:'?');
-        auto step=jobCaption.tick(narrow,busy,now);
+        const std::string same(reinterpret_cast<const char*>(text.data()),text.size()*sizeof(char16_t));   // only compared
+        auto step=jobCaption.tick(same,busy,now);
         if(!jobHud)return;
         // The game drops its queue of telops at once on a hide (help.h): before ours is shown again, and before it takes
         // the telop from Strandbox's caption (one owner, jobrunner.h Telop).
@@ -775,7 +777,7 @@ namespace mod_runtime {
         if(!helpPage&&!helpTried){
             auto* sp=&*sampler;if(!helpJob.ready([sp]{return mod::help::nativeApi(*sp);}))return;   // checked beside the game
             helpTried=true;
-            try{helpPage=std::make_unique<mod::help::Page>(helpJob.job.get(),[this](const std::string& row){note(row.c_str());});note("HELP on: hold F1\n");}
+            try{helpPage=std::make_unique<mod::help::Page>(tongued(helpJob.job.get()),[this](const std::string& row){note(row.c_str());});note("HELP on: hold F1\n");}
             catch(const std::exception& e){note((std::string("HELP unavailable: ")+e.what()+"\n").c_str());}}
 #endif
         if(!helpPage)return;
@@ -1090,7 +1092,7 @@ namespace mod_runtime {
         if(dialogState==0){
 #ifndef MOD_FAKE_NETWORK
             auto* sp=&*sampler;if(!dialogJob.ready([sp]{return mod::dialog::nativeApi(*sp);}))return false;   // checked beside the game
-            try{dialogApi=dialogJob.job.get();dialogState=1;}catch(const std::exception& e){dialogState=2;note((std::string("DIALOGUE unavailable: ")+e.what()+"\n").c_str());}
+            try{dialogApi=tongued(dialogJob.job.get());dialogState=1;}catch(const std::exception& e){dialogState=2;note((std::string("DIALOGUE unavailable: ")+e.what()+"\n").c_str());}
 #else
             mod::dialog::Api api;
             api.free=[this]{return !fakeDialogUp;};api.showing=[this]{return fakeDialogUp;};
@@ -1153,7 +1155,7 @@ namespace mod_runtime {
             if(panelHudTried)return;
             auto* sp=&*sampler;if(!panelHudJob.ready([sp]{return mod::help::nativeApi(*sp);}))return;   // checked beside the game
             panelHudTried=true;
-            try{panelHud=panelHudJob.job.get();}catch(const std::exception& e){note((std::string("DEBUGMENU panel unavailable: ")+e.what()+"\n").c_str());return;}
+            try{panelHud=tongued(panelHudJob.job.get());}catch(const std::exception& e){note((std::string("DEBUGMENU panel unavailable: ")+e.what()+"\n").c_str());return;}
 #else
             mod::help::Api a;a.show=[this](const std::u16string&,const std::u16string& text,const mod::help::Place&){fakeTelop=text;return true;};a.hide=[this]{fakeTelop.clear();};panelHud=a;
 #endif

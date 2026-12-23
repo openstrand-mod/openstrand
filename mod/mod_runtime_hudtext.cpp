@@ -118,6 +118,28 @@ std::u16string Runtime::feedWords(const std::u16string& t) const {
     if(gameTongue.empty()||gameTongue!=common::tongue::code()||!common::tongue::foreign()||t.find(u'<')!=std::u16string::npos)return t;
     const std::string english=mod::hudcover::plain(t),said=common::tongue::say(english,common::tongue::Said::Name);
     return said==english?t:wide(said);}
+// A page of the game's (a caption, a dialogue): line by line, and a line of cells ("P  Text chat") cell by cell.
+std::u16string Runtime::pageWords(const std::u16string& t) const {
+    std::u16string out;
+    for(size_t at=0;at<=t.size();){
+        const size_t e=std::min(t.find(u'\n',at),t.size());const auto line=t.substr(at,e-at);auto said=feedWords(line);
+        if(said==line&&line.find(u"  ")!=std::u16string::npos){said.clear();
+            for(size_t i=0;i<line.size();){size_t w=i;while(w<line.size()&&line[w]==u' ')++w;const size_t end=std::min(line.find(u"  ",w),line.size());said+=line.substr(i,w-i)+feedWords(line.substr(w,end-w));i=end;}}
+        out+=said;if(e<t.size())out+=u'\n';
+        at=e+1;}
+    return out;}
+mod::help::Api Runtime::tongued(mod::help::Api a){
+    a.show=[this,show=a.show](const std::u16string& title,const std::u16string& body,const mod::help::Place& p){return show(feedWords(title),pageWords(body),p);};
+    return a;}
+mod::dialog::Api Runtime::tongued(mod::dialog::Api a){
+    a.open=[this,open=a.open](const mod::dialog::Request& r){
+        auto w=r;w.body=pageWords(r.body);for(auto& x:w.rows)x=feedWords(x);
+        if(w.body!=r.body){   // the names keep their colours where they stand now
+            size_t from=0;std::vector<mod::colours::Span> tints;
+            for(auto s:r.tints){const auto name=r.body.substr(std::min(s.start,r.body.size()),s.length);const size_t at=w.body.find(name,from);if(name.empty()||at==std::u16string::npos){tints.clear();break;}s.start=at;from=at+name.size();tints.push_back(s);}
+            w.tints=std::move(tints);}
+        return open(w);};
+    return a;}
 // A notice while the HUD is out of the way: drawn by the overlay while he builds; on a flight along a job it waits (the notifier asks again).
 bool Runtime::hudTold(const std::u16string& text,uint32_t rgb){
     if(!flyEditing)return false;

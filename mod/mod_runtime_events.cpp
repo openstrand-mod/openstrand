@@ -1,3 +1,4 @@
+#include "../common/utf8.h"
 #include "charlooks.h"
 #include "codepins.h"
 #include "labpins.h"
@@ -95,7 +96,7 @@ namespace mod_runtime {
             if(chatHudTried)return;
             auto* sp=&*sampler;if(!chatHudJob.ready([sp]{return mod::help::nativeApi(*sp);}))return;
             chatHudTried=true;
-            try{chatHud=chatHudJob.job.get();}catch(const std::exception& e){note((std::string("CHAT unavailable: ")+e.what()+"\n").c_str());health.refuse("chat","text chat is not drawn here (the game's HUD differs); the quick chat wheel needs it too",mod::nowMs());return;}
+            try{chatHud=tongued(chatHudJob.job.get());}catch(const std::exception& e){note((std::string("CHAT unavailable: ")+e.what()+"\n").c_str());health.refuse("chat","text chat is not drawn here (the game's HUD differs); the quick chat wheel needs it too",mod::nowMs());return;}
 #else
             mod::help::Api a;a.show=[this](const std::u16string&,const std::u16string& text,const mod::help::Place&){fakeTelop=text;return true;};a.hide=[this]{fakeTelop.clear();};chatHud=a;
 #endif
@@ -119,7 +120,7 @@ namespace mod_runtime {
             else if(words[0]=="open")chatOpenCommand=true;
             else if(words[0]=="enter")scripted.push_back({mod::chat::Press::Enter,0});
             else if(words[0]=="esc")scripted.push_back({mod::chat::Press::Escape,0});
-            else if(words[0]=="type"&&words.size()==3)for(char c:words[1])scripted.push_back({mod::chat::Press::Char,c=='_'?u' ':char16_t(static_cast<unsigned char>(c))});
+            else if(words[0]=="type"&&words.size()==3)for(char16_t c:unicode::units(words[1]))scripted.push_back({mod::chat::Press::Char,c==u'_'?u' ':c});
         }
         bool pressed=chatEdge.pressed(keyFree(mod::chat::Key)&&modKey(mod::chat::Key),now)||chatOpenCommand;chatOpenCommand=false;
         const auto seen=chatLink->counters();
@@ -234,7 +235,7 @@ namespace mod_runtime {
 #ifndef MOD_FAKE_NETWORK
             auto* sp=&*sampler;if(!spectateHudJob.ready([sp]{return mod::help::nativeApi(*sp);}))return;
             spectateHudTried=true;
-            try{spectateHud=spectateHudJob.job.get();}catch(const std::exception&){}
+            try{spectateHud=tongued(spectateHudJob.job.get());}catch(const std::exception&){}
 #else
             mod::help::Api a;a.show=[this](const std::u16string&,const std::u16string& text,const mod::help::Place&){fakeTelop=text;return true;};a.hide=[this]{fakeTelop.clear();};spectateHud=a;spectateHudTried=true;
 #endif

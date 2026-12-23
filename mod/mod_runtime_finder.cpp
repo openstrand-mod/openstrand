@@ -1,5 +1,6 @@
 // Something to play in the game (finder.h): the server's jobs and who wants to play them, read in the background; the play key; the
 // way to a job's start and back. The picture is mod_runtime_cards.cpp's.
+#include "../common/utf8.h"
 #include "runtime.h"
 #include "../common/tongue.h"
 namespace mod_runtime {
@@ -56,7 +57,7 @@ std::string Runtime::finderCommand(const std::vector<std::string>& w,uint64_t no
     using K=mod::finder::Key;static const std::map<std::string,K> keys={{"up",K::Up},{"down",K::Down},{"left",K::Left},{"right",K::Right},{"enter",K::Enter},{"back",K::Back},{"pgup",K::PageUp},{"pgdn",K::PageDown},{"erase",K::Erase}};
     if(w[1]=="press"&&w.size()==3)finderDo(finder->press(finderRun(now),now),now);
     else if(w[1]=="key"&&w.size()==4&&keys.count(w[2]))finderDo(finder->key(keys.at(w[2]),finderRun(now),now),now);
-    else if(w[1]=="type"&&w.size()==4)for(char c:w[2])finder->type(char32_t(static_cast<unsigned char>(c)));
+    else if(w[1]=="type"&&w.size()==4)for(size_t i=0;i<w[2].size();)finder->type(unicode::next(w[2],i));
     else if(w[1]!="state")return "find press, key KEY, type WORD or state";
     const auto c=finder->catalogue(finderRun(now),gameArea,now);const auto h=finder->hint(finderRun(now),now);
     note(("FINDER state "+std::string(finder->shown()?"open":"closed")+", "+std::to_string(finder->known())+" jobs, shelf "+(c.shelf<c.shelves.size()?c.shelves[c.shelf].name:std::string())+", "+std::to_string(c.cards.size())+" cards"

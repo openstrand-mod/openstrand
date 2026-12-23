@@ -733,7 +733,6 @@ A job somebody sent you as text: copy it, then open it here
 Open
 A job you saved on this PC
 Go to it
-{1} and {2}
 
 # ==== In the game: finding something to play (F11)
 Find something to play
@@ -1804,7 +1803,7 @@ This server's rules turn test mode on, so your game cannot stay on its own onlin
 This server gave your game no token, so your game cannot stay on its own online service here.
 Turn off "Stay on the game's own online service" to play on this server.
 Your name must have 1..32 characters.
-Use a name with plain letters, numbers and spaces.
+Use a name without quotation marks, backslashes or invisible characters.
 The host port must be 1024..65435.
 The group server's address must be a numeric IPv4 address.
 This launcher has no player number yet. Start it again.
@@ -3320,3 +3319,272 @@ Soldier (World War II, variant 4)
 Soldier (Vietnam War)
 Soldier (Afghanistan)
 Characters: players may appear as {1}
+
+# ==== The server's rules as sentences: before joining, and in the game under P
+The host's story save is kept here for the group to start from (marked members only, where only members build). The server does not read it.
+No story save is sent or fetched; one already stored is kept.
+Each player's launcher chooses how to start a shared story.
+Players start from the host's save the first time here, then continue their own.
+Players start from the host's newest save at each start.
+Players continue their own save.
+Each player is asked which save to start from.
+A player who joins from the host's save keeps the copy of the host's cargo that comes with it.
+A player who joins from the host's save keeps the story's cargo and their gear; the rest of the host's cargo copy is put aside for them, kept safe on the server.
+A player who joins from the host's save has the copies of what the host already carries put aside, kept safe on the server; the rest stays.
+A player who joins from the host's save is asked in the game what to do with the copy of the host's cargo; nothing is put aside without their answer.
+When nobody can be asked or the question times out, the story's cargo and gear are kept and the rest is put aside.
+When nobody can be asked or the question times out, the player keeps the copy.
+Worn weapons and equipment can be put aside too.
+Worn weapons and equipment are never put aside.
+The question about the host's cargo stays open for {#1} seconds.
+No HTTP request rate cap per player account.
+Each player account may make {#1} HTTP requests per second across all addresses.
+Each player account may save up to {#1} HTTP requests for a burst.
+No new-account cap per address.
+Each address may create at most {#1} accounts per account window.
+New-account windows last {#1} seconds; loopback is exempt by default.
+Open to anyone (recorded only: the group's key is still the way in).
+By invitation: the group's key is the way in.
+Only members' builds are shared; what anyone else builds is held for its builder alone.
+Nobody's builds are shared: what you build is held for you alone.
+What any player builds here may be shared with the others.
+What you share waits for the owner's review before anyone else is handed it.
+Nothing reaches the others: what you offer is kept for you.
+What you share reaches every player at once.
+No limit on how many of your objects are shared.
+At most {#1} of your objects are shared or waiting; past that they are held for you.
+If you take back what you shared, it stays for the others as a remnant under your name that nobody owns.
+If you take back what you built, it is removed for everyone.
+One player only: a personal archive.
+Any number of players.
+At most {#1} players.
+Unless you choose otherwise, what you build here is kept for you alone.
+Unless you choose otherwise, what you build here waits for your answer.
+Unless you choose otherwise, what you build here is shared.
+Unless you choose otherwise, your older strand may be offered here: a game whose mod has offer_strand on uploads the structures its save already holds.
+Unless you choose otherwise, your older strand is not offered here.
+When an area has more objects than a game asks for, a friend's come first, then the most liked.
+When an area has more objects than a game asks for, the newest come first.
+No cap on how many of one builder's objects a game is handed at once.
+At most {#1} objects of one builder of each kind in what a game is handed at once.
+Objects are handed however close together they stand.
+An object closer than {#1} m to one of its kind already handed is left out of that answer.
+Every player near you is shown to you, however many there are.
+At most {#1} of the players near you are shown to you at once: your friends first, then the nearest.
+Any player may publish jobs (convoys and races) here.
+Only members publish jobs here; everyone may run them.
+Only the server's owner publishes jobs here; everyone may run them.
+No jobs are published here.
+Jobs here may show messages and markers only: no weather, no traps.
+Jobs here may show messages and bring timefall; no traps.
+Jobs here may bring timefall and MULE traps (camps alarmed, MULEs sent); no boss traps.
+Jobs here may use every action, boss traps included (a catcher or another boss brought into the open world).
+Job actions that change the save (a catcher's crater) are allowed.
+Job actions that would change a player's save are refused.
+A job may stand in a Boss Battle replay in the private room for a boss trap (the temporary fallback).
+The private-room Boss Battle fallback for boss traps is off.
+Hostile mode: runners of a hostile race may shove each other, when both opted in. How hard players can hurt each other is the rule hostile_damage.
+Hostile mode is off: nobody can shove or hurt another player.
+Hostile mode, full damage: gunfire, punches and kicks between opted-in runners of a hostile race cost blood; the shove still costs stamina. Cargo is never damaged by players.
+Hostile mode, stamina only: a hit between runners of a hostile race costs stamina at most, never blood or cargo. Gunfire at another player does no damage.
+Under full hostile damage, one hit takes at most {#1} of a player's blood.
+A round that lands under full hostile damage does only what the game itself does.
+Under full hostile damage, each round that lands on a player takes {#1} blood from the player on top of what the game does (within the hit cap and the per-second budget, never below a fifth of the player's blood).
+Under full hostile damage, all hits on one player together take at most {#1} of the player's blood in a second.
+In a hostile race, friends may shove each other too.
+In a hostile race, friends cannot shove each other.
+The server never starts something by itself.
+Every {#1} minutes the server invites everyone to one of its jobs or matches, when at least two are here and nobody else asks (with open_play).
+Everyone who joins can look for something to play in the game: this server's jobs and matches, and the Strandbox to make their own when they may publish. No setting is needed.
+Jobs and the Strandbox are on only for players who turned them on in their launcher.
+Job boards and ranks are shown.
+Job boards and ranks are hidden; runs are kept for their players.
+Only members publish route challenges; everyone may run them.
+Only the server's owner publishes route challenges; everyone may run them.
+No route challenges are published here.
+Any player may publish a route challenge for the others to run.
+Enemies one player puts down here, and camps they alarm, are down and alarmed for the others too; timefall where one player stands falls there for the others.
+Each player's enemies are their own.
+Cargo one player sets down here, and the vehicles they leave, lie there for the others until someone takes them.
+Cargo and vehicles stay in the world of whoever left them.
+MULE loot restocks after {#1} minutes.
+Ledger cases stay carried while their porter is absent.
+Ledger cases return to ground after their porter is absent for {#1} seconds.
+What one player leaves in a facility's shared locker is there for the others; the first who takes it has it, and its owner gets a like.
+What you leave in a shared locker stays in your own world.
+Players you have a strand contract with (made in the game): their structures, signs, locker cases and lost cargo come first in what your game is handed.
+Strand contracts are kept, but what your game is handed does not depend on them.
+The game's leaderboards (races, the firing range, ranking orders) rank you among the players here. Warning: the game can crash with this on.
+The game's leaderboards are off here: no ranking season is open.
+Players can see each other's server statistics.
+Each player sees only their own server statistics.
+Players can talk here with text chat (Y in the game).
+Players may read the web dashboard.
+The web dashboard is off.
+Only the owner may read the web dashboard.
+Travel to another player is off.
+Travel to another player: {1} (player keys required).
+Travel allows at most {#1} carried cases per player.
+Wait {#1} seconds between travel requests.
+Every player here is shown on the others' map, wherever they are, with the pins they put on their map.
+Other players and their map pins are not shown on the map here.
+Only what is on this server stands in the world here. What your save holds is hidden while you play here, and stays in your save.
+Your save's structures stay in the world here, with this server's added.
+Story cargo: each player's own sharing setting applies.
+Story cargo: nobody shares story cases.
+Story cargo: every player with group orders enabled shares story cases, without a local sharing setting.
+Story cargo: each player's own finish style applies.
+Story cargo: the story host hands in; friends can choose the host's finished save at their next start. Everyone can still finish independently.
+Story cargo: wait for players with the order at their destinations, then hand in together.
+Story cargo: each player finishes independently.
+Story orders: each player's own setting decides whether one player leads each order.
+Story orders: one player leads each main or sub order; the others' games leave its start and completion to that player and take the outcome from the group.
+Story orders: nobody is refused; every player starts and finishes their own orders, and the group is told who is on which.
+Play style: each player's own group settings apply.
+Play style: the host's group settings apply to everyone who joins ({1}).
+Play style: the host's group settings apply to everyone who joins ({1}, with the host's own changes).
+Story cargo: each player's own early-finish setting applies.
+Story cargo: a story order is finished only with every case; partial deliveries stay possible.
+Story cargo: finishing a story order with cases missing needs the agreement of everyone who has the order.
+Story cargo: everyone may finish a story order with cases missing, as the game allows.
+Cutscene follow: each player's own setting applies.
+Cutscene follow: a friend's cutscene does not start in anyone's game and moves nobody.
+Cutscene follow: a friend's cutscene starts and brings only the players near it; the others keep playing.
+Cutscene follow: a friend's cutscene starts in every game and brings everyone in the same area.
+Cutscenes: each player's own skip setting applies.
+Cutscenes: every player skips their own; nobody votes.
+Cutscenes: more than half of the players in a cutscene must vote to skip it; then all of them skip.
+Cutscenes: every player in a cutscene must vote to skip it; then all of them skip.
+Cutscenes: the host decides whether the players in a cutscene skip it (more than half decide if the host is not in it).
+Deliveries made together: when you deliver an order with other players near you, each of them gets likes from you, and you from them.
+Deliveries are each player's own: nobody is credited for being near.
+Each player's active orders (destination, cargo count, size class, premium) are shown to the others on the delivery board, so they can team up.
+The delivery board is off: nobody sees the others' orders.
+Free build: structures can stand anywhere, on each other and inside walls.
+The game's usual rules decide where structures can stand.
+Test mode: unlimited materials (U), stamina and blood for everyone here. For testing: the game does not play as it should.
+No test mode: the game plays as usual.
+Proximity voice chat is on for players within 30 m (opt in under launcher Settings; unencrypted UDP).
+Proximity voice chat is off on this server.
+Players are known by the key their launcher made: nobody signs in, builds or withdraws in another player's name (the traffic is not encrypted).
+No player keys: whoever has the group's key can sign in or act as any player. For friends only.
+Nobody imports collections here.
+Members import collections (shared groups of structures) here; others do not.
+Only the server's owner imports collections here.
+Any player may import a collection (a shared group of structures) here.
+What an imported structure carried in materials is recorded with it (nothing is taken yet).
+Importing a collection costs nothing.
+World cargo is shared when cargo sharing is on.
+World cargo stays in each player's own game.
+The paths you walk stay in your own world.
+The paths members walk show in the other players' worlds; the most walked first.
+The paths players walk show in the other players' worlds; the most walked first.
+A walked path never fades.
+A walked path fades after {#1} days unless it is walked again.
+It has {#1} now.
+
+# ==== Pages and messages the game itself draws: the keys (F1), the server (P), the players (O), hand-over, travel, what became of a build
+This page
+Mark a bug for the report
+Build your own job, from the air
+Ping (hold: where you look)
+Ping
+Like the nearest player
+Hand the cargo you hold to the player next to you
+Carry a nearby player who is down or caught by BTs (again: set them down)
+Next to another player's vehicle: load the cargo you hold onto it
+Help a nearby player caught by BTs struggle free, or give blood to one who is down or caught
+Give blood to a nearby player who is down or caught by BTs
+Record a route; at a loaded challenge's start: start it with the players near
+Record a route
+Drop test materials
+Catch up with the story
+Server and players
+Quick chat
+Test mode switches
+Players near you; [ and ] watch one, Esc stops
+{1} (hold)
+Say (Enter sends, Esc cancels)
+paste
+Players: {#1} · ping {#2} ms
+Players: {#1}
+page {#1}
+watch another
+stop watching
+watch a player
+Nobody else on this server now.
+in private room
+in another region
+another region
+place not known
+caught by BTs
+loading
+riding
+Watching {1}: {2}
+{1} north
+{1} north-east
+{1} east
+{1} south-east
+{1} south
+{1} south-west
+{1} west
+{1} north-west
+This server
+{1} ({2} rules)
+Online now: {#1}
+Players known here: {#1} of {#2}
+No server.
+Near you: nobody
+Near you: {1}
+Rules {#1} of {#2}
+Next page
+Go to player
+Travel to {1}?
+Next player
+No player is available for travel. Both must be in play, on foot, within the cargo rule and in the same region.
+Asking the server for travel...
+Travel: waiting for the server. Try P again.
+Travel refused or the server did not answer.
+Travel could not move this porter.
+Travel is unavailable on this game build.
+Travel landing check failed. See the co-op log.
+Travel refused: {1}.
+Nobody is near enough to like.
+You offer {1} your cargo. H again takes it back.
+You took {1}'s cargo.
+You are too far from {1} to take it.
+Someone else took {1}'s cargo first.
+{1} could not hand the cargo over.
+Could not take {1}'s cargo now: it waits for you on the server.
+Test mode: materials dropped.
+Unlimited stamina
+Unlimited blood
+Unlimited battery (not vehicles yet)
+{1} delivered your lost cargo: {2}.
+{1} delivered {#2} of your lost cargo: {3}.
+{#1} case
+{#1} cases
+Delivered together with {1}: they are credited.
+Delivered together with {1}: {2}.
+a porter
+order no. {#1}
+premium
+Your {1} is now shared on {2}.
+{#1} of your builds are now shared on {2}.
+Your {1} is not shared on {2}: {3}
+{#1} of your builds are not shared on {2}: {3}
+only members' builds are shared here.
+no builds are shared here.
+you have reached the limit of shared builds here.
+builds are not shared here.
+the owner did not accept it.
+the owner did not accept them.
+Your {1} is kept for you on {2} (your choice).
+{#1} of your builds are kept for you on {2} (your choice).
+Your {1} is kept for you on {2}: {3}
+{#1} of your builds are kept for you on {2}: {3}
+Your {1} is waiting for the owner's review on {2}.
+{#1} of your builds are waiting for the owner's review on {2}.
+Your {1} is waiting for your answer on {2}: offer it in the launcher.
+{#1} of your builds are waiting for your answer on {2}: offer them in the launcher.
+this server
