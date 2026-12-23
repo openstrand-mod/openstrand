@@ -55,7 +55,12 @@ class Refused(Exception):
 
 # -- the data ---------------------------------------------------------------------------------------------------------
 def load_map(path=MAP):
-    data = json.loads(Path(path).read_text())
+    def once(pairs):   # a name twice in one table: the second would win without a word
+        names = [k for k, _ in pairs]
+        for k in names:
+            if names.count(k) > 1: raise Refused(f'{path}: {k!r} is there twice')
+        return dict(pairs)
+    data = json.loads(Path(path).read_text(), object_pairs_hook=once)
     if not isinstance(data.get('features'), dict): raise Refused(f'{path}: no "features" table')
     return data
 
@@ -78,6 +83,9 @@ def unit_of(uid, bmap, table, probes):
     variants = bmap.get('units') or {}
     if uid in variants:
         v = variants[uid]
+        if v.get('probe'):   # some steps of a probe
+            if v['probe'] not in probes: raise Refused(f'unit {uid}: no dskit probe {v["probe"]!r}')
+            return dict(id=uid, kind='probe', name=v['probe'], env=dict(v.get('env') or {}), args=list(v.get('args') or []), why=v.get('why', ''))
         if v.get('smoke') not in table: raise Refused(f'unit {uid}: smoke {v.get("smoke")!r} is not in dskit SMOKE')
         return dict(id=uid, kind='smoke', name=v['smoke'], env=dict(v.get('env') or {}), args=list(v.get('args') or []), why=v.get('why', ''))
     if uid.startswith('probe:'):

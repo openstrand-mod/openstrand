@@ -98,6 +98,16 @@ class Fake:
 
 
 class TheMap(unittest.TestCase):
+    def test_a_name_twice_is_refused(self):
+        with tempfile.TemporaryDirectory() as d:
+            f = Path(d) / 'b.json'; f.write_text('{"features": {"a": {"smokes": []}, "a": {"smokes": ["x"]}}}')
+            with self.assertRaises(bl.Refused): bl.load_map(f)
+
+    def test_a_unit_may_be_some_steps_of_a_probe(self):
+        u = bl.unit_of('air', {'units': {'air': {'probe': 'strandfly', 'args': ['--steps', 'build'], 'why': 'w'}}}, {}, ['strandfly'])
+        self.assertEqual((u['kind'], u['name'], u['args']), ('probe', 'strandfly', ['--steps', 'build']))
+        with self.assertRaises(bl.Refused): bl.unit_of('air', {'units': {'air': {'probe': 'none'}}}, {}, ['strandfly'])
+
     def test_the_map_is_consistent_with_dskit(self):
         bmap = bl.load_map()
         bad = bl.check_map(bmap, bl.smoke_table(), bl.probe_names())

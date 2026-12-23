@@ -245,7 +245,7 @@ editor: [docs/bts-carts.md](docs/bts-carts.md).
 | `shared` (default) | A structure another player built is shown in the game's own list |
 | `exchange` (default) | A bridge built in one copy stands in the other |
 | `extramod` | The player's extra modules file |
-| `serverworld`, `livebuild`, `cargosrv`, `freebuild`, `levels`, `grouproads` | A world that is the server's; builds, cargo, free build, structure levels, roads paved together |
+| `serverworld`, `livebuild`, `freebuild`, `levels`, `grouproads` | A world that is the server's; builds, free build, structure levels, roads paved together |
 | `vehicles`, `garagenative`, `carts`, `tow`, `groupenemies`, `rain`, `groupbt`, `pings`, `signals`, `orders` | Vehicles, the game's own garage store/retrieve, carriers, MULEs, rain, BTs, pings and likes, signals, orders taken together |
 | `group`, `broadcast`, `linked`, `fight`, `strand`, `collection`, `launchergroup` | Group play on the server's relay; broadcast mode; two linked servers; fights with visitors; the strand server; collections; the configuration the launcher writes for group play |
 | `loadtest`, `bodyperf`, `bodies`, `reptrace`, `upgrade`, `replay` | Load with many stand-ins or structures; body cost; upgrade and boss replay probes |

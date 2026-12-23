@@ -414,7 +414,6 @@ smoke shared         covers: structures server-world
 smoke exchange       covers: structures server-world
 smoke serverworld    covers: server-world
 smoke livebuild      covers: livebuild structures
-smoke cargosrv       covers: cargo-server
 smoke freebuild      covers: freebuild
 smoke loadtest       covers: bodies structures                       select: probe
 smoke vehicles       covers: vehicles
@@ -510,7 +509,7 @@ smoke playerkeys     covers: server-auth
 smoke crowd          covers: crowd
 smoke catchfeed      covers: bosses bts
 smoke cutvote        covers: cutscenes story
-smoke caseledger     covers: ledger
+smoke caseledger     covers: ledger cargo-server
 smoke storyledger    covers: story ledger orders
 smoke storyfacts     covers: story
 smoke deliver        covers: story orders cargo-server
