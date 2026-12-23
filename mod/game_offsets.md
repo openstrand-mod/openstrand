@@ -16482,7 +16482,10 @@ fences stood in an open field near Lake Knot, solid, were moved and went away ag
 - **Moving and removing.** `0x235a010(entity, transform, 0, 0)` moves all of it, also 60 times a second. Removing the entity takes the meshes and bodies out (`0x22e82a0`).
 - **Seen but not solid.** The game's own way for an invisible one (`0x22e8840`): each body's slot `+0x68` with layer `0x7f`, and its own layer again later. Taking a body out of the physics world instead
   would crash when the entity goes: the removal does not look whether it is there.
-- Enemies do not know of a placed piece: they are stopped by it, but their paths go through it (live). Not known: how many bodies fit. Lights and sounds of a prefab are not made. The Xbox app's build was not looked at.
+- **Enemies and placed pieces.** The game builds the ground its enemies walk on while it runs, in tiles of 12.8 m near Sam and near enemies, from every solid body in the physics world. A tile built before a piece came
+  does not have it: MULEs walked into a wall and stayed there (live). `0x1d71960(builder, box, 0)` marks the tiles under a world box (six f64: min, max) to be built again, as the game's own structures do; the builder
+  is `*(*(image+0x7be0d38)+0x30)` (`AIManagerGame`, vtable `0x3f24178`; `NavMeshBuilder`, vtable `0x3c0f360`), looked up every time: a load takes both away. The mod does that when a piece came, moved or went.
+- Not known: how many bodies fit. Lights and sounds of a prefab are not made. The Xbox app's build was not looked at.
 
 ## What a player sees again and again
 

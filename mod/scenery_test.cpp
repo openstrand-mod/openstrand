@@ -6,7 +6,7 @@ using namespace mod::scenery;
 // arenaload.cpp and entityspawn.cpp are the game's side: not reached here (nativeApi throws off Windows).
 struct World {
     std::map<uint64_t,std::string> open;std::map<uint64_t,uint64_t> entity;std::set<uint64_t> live;std::vector<std::string> order;uint64_t next=1;
-    std::map<uint64_t,bool> softs;bool fileComes=true,entityComes=true,fills=true,exists=true;unsigned asked=0,moved=0;
+    std::map<uint64_t,bool> softs;std::vector<Box> marked;bool fileComes=true,entityComes=true,fills=true,exists=true;unsigned asked=0,moved=0;
     Api api(){Api a;
         a.open=[this](const std::string& l,const Uuid&,std::string& why)->uint64_t{++asked;if(!exists){why="the game has no such file";return 0;}for(auto& [t,o]:open)CHECK(o!=l);open[next]=l;return next++;};
         a.file=[this](uint64_t f,std::string&){CHECK(open.count(f));return fileComes?File::Ready:File::Loading;};
@@ -16,6 +16,7 @@ struct World {
         a.fill=[this](uint64_t e,uint64_t f,Filled& o)->std::string{CHECK(live.count(e)&&open.count(f));o={1,2,2,0};return fills?"":"the game did not take it";};
         a.alive=[this](uint64_t e){return live.count(e)>0;};
         a.move=[this](uint64_t e,const mod::puppet::Transform&){CHECK(live.count(e));++moved;return true;};
+        a.changed=[this](const Box& b){marked.push_back(b);};
         a.soft=[this](uint64_t e,bool on){CHECK(live.count(e));softs[e]=on;};
         a.end=[this](uint64_t t,uint64_t){live.erase(t+1000);entity.erase(t);order.push_back("end");};return a;}
 };
@@ -40,6 +41,11 @@ int main(){
     g.live.clear();for(int i=0;i<6;++i)run(8);CHECK(s.standing()==1&&g.live.size()==1);                  // it went by itself: built again
     w[0].location="ds/wall";for(int i=0;i<6;++i)run(8);CHECK(s.standing()==1&&g.live.size()==1&&g.open.size()==2);   // another piece in its place
     w.clear();for(int i=0;i<3;++i){run(8);now+=KeepFileMs;}CHECK(s.idle()&&g.open.empty()&&g.live.empty());
+    // The enemies' ground is marked once a piece has come to rest: where it came, where it was and where it is, where it went; never while it is only held.
+    {World m;Set x(m.api());const auto& k=*mod::scenerykinds::find("scenery:assh_cntn_b101_c001");auto put=[&](double at,bool soft){return std::vector<Want>{want("o1",k,{at,0,5},90,0,0,soft)};};uint64_t t=1000;auto go=[&](std::vector<Want> v,int n){for(int i=0;i<n;++i)x.step(v,{0,0,0},7,t+=100,{});};
+     go(put(0,true),20);CHECK(x.standing()==1&&m.marked.empty());go(put(0,false),10);CHECK(m.marked.size()==1&&m.marked[0][0]<-1&&m.marked[0][1]<-2.9&&m.marked[0][4]>2.9&&m.marked[0][2]<5&&m.marked[0][5]>7);
+     m.marked.clear();for(int i=1;i<=10;++i)go(put(i*3.,false),1);CHECK(m.marked.empty());go(put(30,false),10);CHECK(m.marked.size()==2&&m.marked[0][0]<0&&m.marked[1][0]>28);
+     m.marked.clear();go(put(30,true),10);CHECK(m.marked.size()==1);m.marked.clear();go({},10);CHECK(m.marked.empty());go(put(0,false),20);m.marked.clear();go({},10);CHECK(m.marked.size()==1);}
     // Of many, each is looked at in its turn: what went by itself is there again soon, and no step looks at all of them.
     {World m;auto api=m.api();unsigned looks=0;const auto real=api.alive;api.alive=[&](uint64_t e){++looks;return real(e);};Set x(api);std::vector<Want> v;for(int i=0;i<200;++i)v.push_back({"p"+std::to_string(i),"ds/tent",u,placed({i*2.,0,5},0)});
      uint64_t t=1000;for(int i=0;i<120;++i)x.step(v,{0,0,0},7,t+=100,{});CHECK(x.standing()==200);looks=0;x.step(v,{0,0,0},7,t+=100,{});CHECK(looks<=LooksPerStep);

@@ -34,10 +34,18 @@ Want want(const std::string& id,const scenerykinds::Kind& k,const std::array<dou
     // A job asks for the same few hundred files again and again: their names are put together once.
     static std::unordered_map<const scenerykinds::Kind*,std::pair<std::string,Uuid>> files;auto& f=files[&k];if(f.first.empty()){f.first=scenerykinds::location(k);parseUuid(k.uuid,f.second);}
     Want w;w.id=id;w.location=f.first;w.uuid=f.second;w.soft=soft;
-    w.at=placed({at[0],at[1],at[2]+lift*.1},yaw,float(tilt),{k.x*.1,k.y*.1,-k.up*.1});return w;}
+    w.at=placed({at[0],at[1],at[2]+lift*.1},yaw,float(tilt),{k.x*.1,k.y*.1,-k.up*.1});
+    // Its box in the world: the turned foot, and up and down as far as it is high (some reach into the ground), more when it is tilted.
+    const double a=yaw*3.14159265358979/180,b=std::fabs(tilt)*3.14159265358979/180,c=std::fabs(std::cos(a)),s=std::fabs(std::sin(a)),x=k.w*.05,h=k.h*.1,y=k.d*.05+h*std::sin(b),up=h+k.d*.05*std::sin(b),z=at[2]+lift*.1;
+    w.box={at[0]-x*c-y*s,at[1]-x*s-y*c,z-up,at[0]+x*c+y*s,at[1]+x*s+y*c,z+up};return w;}
 size_t Set::standing() const {size_t n=0;for(auto& [id,p]:pieces_)n+=p.entity!=0;return n;}
 std::vector<uint64_t> Set::entities() const {std::vector<uint64_t> v;for(auto& [id,p]:pieces_)if(p.entity)v.push_back(p.entity);return v;}
-void Set::drop(Piece& p,const char* why,const Log& log){
+void Set::touched(const Want& w,uint64_t now){
+    if(w.box[3]<=w.box[0]||!api_.changed)return;
+    auto& g=ground_[w.id];g.due=now+GroundMs;
+    if(g.boxes.empty()||g.boxes.back()!=w.box){if(g.boxes.size()>1)g.boxes.pop_back();g.boxes.push_back(w.box);}}   // where it was first, and where it is now
+void Set::drop(Piece& p,const char* why,uint64_t now,const Log& log){
+    if(p.entity&&!p.want.soft)touched(p.want,now);
     if(p.token)api_.end(p.token,p.entity);
     if(log)log("SCENERY "+p.want.id+(p.entity?" taken away (":" given up on its way (")+why+")\n");
     p.token=p.entity=0;}
@@ -52,14 +60,14 @@ void Set::step(const std::vector<Want>& wants,const std::array<double,3>& focus,
             const bool stays=i->second.entity&&api_.alive(i->second.entity);
             if(!stays&&log)log("SCENERY "+i->first+" went with its world\n");
             if(stays)++i;else i=pieces_.erase(i);}
-        world_=world;failed_.clear();}
+        world_=world;failed_.clear();ground_.clear();}
     std::map<std::string,const Want*> by;for(auto& w:wants)by[w.id]=&w;
     auto away=[&](const Want& w){return std::hypot(w.at.position[0]-focus[0],w.at.position[1]-focus[1]);};
     // One that stands and is wanted no more takes the place of a new one of its kind: what was in the hand is what is placed.
     for(auto& [id,w]:by)if(const auto have=pieces_.find(id);have==pieces_.end()||(!have->second.want.kind(*w)&&!have->second.entity))
         for(auto i=pieces_.begin();i!=pieces_.end();++i){
             const auto still=by.find(i->first);if(!i->second.entity||!i->second.want.kind(*w)||(still!=by.end()&&still->second->kind(i->second.want))||!api_.alive(i->second.entity))continue;
-            Piece p=i->second;p.want.id=id;pieces_.erase(i);if(have!=pieces_.end()&&pieces_.count(id)){drop(pieces_[id],"another piece in its place",{});pieces_.erase(id);}
+            Piece p=i->second;p.want.id=id;pieces_.erase(i);if(have!=pieces_.end()&&pieces_.count(id)){drop(pieces_[id],"another piece in its place",now,{});pieces_.erase(id);}
             pieces_.emplace(id,p);break;}
     // Whether they are all still there is looked at a few at a time: a look is several reads of the game's memory.
     size_t nth=0;const size_t from=looked_,many=pieces_.size();looked_=many?(looked_+LooksPerStep)%many:0;
@@ -67,12 +75,13 @@ void Set::step(const std::vector<Want>& wants,const std::array<double,3>& focus,
         auto& p=i->second;const auto w=by.find(i->first);const bool look=(nth+many-from%std::max<size_t>(1,many))%std::max<size_t>(1,many)<LooksPerStep;++nth;
         const char* why=w==by.end()?"not wanted":!w->second->kind(p.want)?"another piece in its place":away(*w->second)>FarMetres?"far away":nullptr;
         if(!why&&look&&p.entity&&!api_.alive(p.entity)){if(log)log("SCENERY "+i->first+" is gone: built again\n");i=pieces_.erase(i);continue;}
-        if(why){drop(p,why,log);i=pieces_.erase(i);continue;}
+        if(why){drop(p,why,now,log);i=pieces_.erase(i);continue;}
         if(!w->second->place(p.want)){
-            if(p.entity){if(!api_.move(p.entity,w->second->at)){drop(p,"it could not be moved",log);i=pieces_.erase(i);continue;}}
-            else if(p.token){drop(p,"moved on its way",log);p.at=now;}   // asked for again at the new place, below
-            p.want.at=w->second->at;}
-        if(w->second->soft!=p.want.soft){p.want.soft=w->second->soft;if(p.entity)api_.soft(p.entity,p.want.soft);}
+            if(p.entity){if(!api_.move(p.entity,w->second->at)){drop(p,"it could not be moved",now,log);i=pieces_.erase(i);continue;}}
+            else if(p.token){drop(p,"moved on its way",now,log);p.at=now;}   // asked for again at the new place, below
+            if(p.entity&&!p.want.soft)touched(p.want,now);
+            p.want.at=w->second->at;p.want.box=w->second->box;if(p.entity&&!p.want.soft)touched(p.want,now);}
+        if(w->second->soft!=p.want.soft){p.want.soft=w->second->soft;if(p.entity){api_.soft(p.entity,p.want.soft);touched(p.want,now);}}
         ++i;}
     for(auto& [id,w]:by){
         if(pieces_.count(id)||away(*w)>NearMetres)continue;
@@ -105,9 +114,11 @@ void Set::step(const std::vector<Want>& wants,const std::array<double,3>& focus,
         if(s==entityspawn::Poll::Loading){if(now>=p.at+EntityMs){lost("its entity did not come within "+std::to_string(EntityMs/1000)+" s");continue;}++i;continue;}
         Filled f;const std::string why=api_.fill(e,file->second.token,f);
         if(!why.empty()){const Want w=p.want;api_.end(p.token,e);fail(w,why,now,log);i=pieces_.erase(i);continue;}
-        p.entity=e;failed_.erase(i->first);if(p.want.soft)api_.soft(e,true);
+        p.entity=e;failed_.erase(i->first);if(p.want.soft)api_.soft(e,true);else touched(p.want,now);
         if(log)log("SCENERY "+i->first+" stands: "+key+", "+std::to_string(f.meshes)+" mesh(es), "+std::to_string(f.inWorld)+" of "+std::to_string(f.bodies)+" bodies solid"+(f.shifted?f.shifted<0?", a shifted part of it could not be put right":", "+std::to_string(f.shifted)+" part(s) put right":"")+"\n");
         ++i;}
+    size_t places=0;for(auto i=ground_.begin();i!=ground_.end();)if(now>=i->second.due){for(auto& b:i->second.boxes){api_.changed(b);++places;}i=ground_.erase(i);}else ++i;
+    if(places&&log)log("SCENERY enemies plan their way anew in "+std::to_string(places)+(places==1?" place\n":" places\n"));
     // A file is let go only a while after its last piece: the pieces draw from it.
     for(auto i=files_.begin();i!=files_.end();){
         bool used=false;for(auto& [id,p]:pieces_)used|=p.want.location==i->first;
@@ -125,6 +136,7 @@ Api nativeApi(discovery::Sampler& s,std::function<uint64_t()> porter,std::functi
     namespace al=arenaload;
     static const codepins::Table pins={
         {"fill a prefab entity",FillFn,{0x40,0x53,0x55,0x57,0x48,0x81,0xec,0xd0,0x00,0x00,0x00,0x48,0x8b,0x05,-1,-1,-1,-1,0x48,0x33,0xc4,0x48,0x89,0x84,0x24,0xa8,0x00,0x00,0x00,0x4c,0x89,0x44,0x24,0x20,0x49,0x8b,0xe8,0x48,0x8b,0xda}},
+        {"mark the ground",MarkGroundFn,{0x4c,0x8b,0xdc,0x55,0x56,0x41,0x57,0x48,0x81,0xec,0x10,0x01,0x00,0x00,0x48,0x8b,0x05,-1,-1,-1,-1,0x48,0x33,0xc4}},
         {"place a node",SetNodePlace,{0x40,0x53,0x48,0x83,0xec,0x70,0x48,0x8b,0x05,-1,-1,-1,-1,0x48,0x33,0xc4,0x48,0x89,0x44,0x24,0x60}},
         {"teleport entity",TeleportFn,{0x48,0x8b,0xc4,0x48,0x89,0x58,0x18,0x48,0x89,0x70,0x20,0x55,0x57,0x41,0x56,0x48,0x8d,0xa8,0x48,0xff,0xff,0xff,0x48,0x81,0xec,0xa0,0x01,0x00,0x00}},
     };
@@ -227,6 +239,13 @@ Api nativeApi(discovery::Sampler& s,std::function<uint64_t()> porter,std::functi
         for(int i=0;i<n;++i){uint64_t b=0,vt=0,set=0;uint32_t own=0;
             if(!q(list+8*uint64_t(i),b)||!q(b,vt)||vt!=sp->base+BodyVtable||!q(vt+SetLayerSlot,set)||set!=sp->base+SetLayer||!sp->read(layers+4*uint64_t(i),&own,4))continue;
             reinterpret_cast<void(*)(uint64_t,uint32_t)>(set)(b,on?NoTouch:own);}};
+    a.changed=[sp,q](const Box& b){
+        for(size_t i=0;i<3;++i)if(!std::isfinite(b[i])||!std::isfinite(b[3+i])||b[3+i]<b[i]||b[3+i]-b[i]>MarkMost||std::fabs(b[i])>200000)return;
+        uint64_t ai=0,vt=0,nav=0;int32_t types=0;   // looked up every time: a load takes both away
+        if(!q(sp->base+AiManager,ai)||!ai||!q(ai,vt)||vt!=sp->base+AiManagerVtable||!q(ai+NavBuilder,nav)||!nav||!q(nav,vt)||vt!=sp->base+NavBuilderVtable||!sp->read(nav+NavTypes,&types,4)||types<1||types>64)return;
+        for(double x=b[0];x<=b[3];x+=MarkMetres)for(double y=b[1];y<=b[4];y+=MarkMetres){
+            alignas(16) const double part[6]={x,y,b[2],std::min(b[3],x+MarkMetres),std::min(b[4],y+MarkMetres),b[5]};
+            reinterpret_cast<void(*)(uint64_t,const double*,int32_t)>(sp->base+MarkGroundFn)(nav,part,0);}};
     a.end=[spawn](uint64_t t,uint64_t e){spawn->end(t,e);};
     return a;
 #endif

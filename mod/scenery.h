@@ -29,6 +29,11 @@ constexpr uint64_t PrefabCollection=0x20,HeldPrefab=0x330,Meshes=0x338,MeshArray
 // Of the prefab's own objects, and what puts a mesh or a body somewhere else.
 constexpr uint64_t MeshVtable=0x3bbcf28,DsMeshVtable=0x3e20448,AnimatedMeshVtable=0x3bab6e8,TriggerVtable=0x3bd7510,NestedVtable=0x3ba7840,NodePlace=0x20,MeshResource=0xd0,NestedPrefab=0xb0,BodyResource=0x30,BodyPlace=0x98,SetNodePlace=0x1e0b020,MeshMovedSlot=0x68,MeshMoved=0x1b19cd0,
     SetBodyPlaceSlot=0xb0,SetBodyPlace=0x1c46ee0;
+// The game builds the ground its enemies walk on while it runs, in tiles, from every solid body there is; a tile built before a
+// piece came does not have it (live pth3: MULEs walked into a wall and stayed there). This marks the tiles under a box to be built again,
+// as the game's own structures do.
+constexpr uint64_t MarkGroundFn=0x1d71960,AiManager=0x7be0d38,AiManagerVtable=0x3f24178,NavBuilder=0x30,NavBuilderVtable=0x3c0f360,NavTypes=0x130;
+constexpr double MarkMetres=200,MarkMost=1000;                                 // one call's box at most; a larger piece than this is no piece
 constexpr uint32_t NoTouch=0x7f;                                               // the layer the game itself gives an invisible one's bodies
 constexpr const char* EmptyPath="ds/entities/gimmick/pe_dynamic_prefab";
 constexpr const char* EmptyUuid="18763fa727ce4e719a3cfa58993b4a76";
@@ -38,7 +43,8 @@ bool goodLocation(const std::string&);                                         /
 // Rows right, forward, up; yaw 0 north, 90 east; tilt: its front up. middle: this point of the piece comes to `at`.
 puppet::Transform placed(const std::array<double,3>& at,float yaw,float tilt=0,const std::array<double,3>& middle={});
 // soft: seen, but nothing touches it (what is in the hand, and what is dragged).
-struct Want { std::string id,location;Uuid uuid{};puppet::Transform at;bool soft=false;
+using Box=std::array<double,6>;                                                // min x, y, z, max x, y, z in the world
+struct Want { std::string id,location;Uuid uuid{};puppet::Transform at;bool soft=false;Box box{};
     bool kind(const Want& o) const {return location==o.location&&uuid==o.uuid;}
     bool place(const Want& o) const {return at.position==o.at.position&&at.rotation==o.at.rotation;} };
 // `inner`, given from `outer`, in the world.
@@ -58,10 +64,12 @@ struct Api {
     std::function<bool(uint64_t entity)> alive;                                // still ours, in the world and filled
     std::function<bool(uint64_t entity,const puppet::Transform&)> move;
     std::function<void(uint64_t entity,bool soft)> soft;
+    std::function<void(const Box&)> changed;                                   // what stands here is another than before: enemies plan their way anew
     std::function<void(uint64_t token,uint64_t entity)> end;
 };
 constexpr double NearMetres=700,FarMetres=900;                                 // built within the first, taken away beyond the second
 constexpr unsigned SpawnsPerStep=4,FilesAtOnce=8,Tries=3;constexpr size_t LooksPerStep=16;
+constexpr uint64_t GroundMs=400;                                               // after the last change of a piece its ground is marked
 constexpr uint64_t FileMs=30000,EntityMs=15000,KeepFileMs=8000,RetryMs=2000;
 class Set {
 public:
@@ -78,9 +86,11 @@ private:
     struct Piece { Want want;uint64_t file=0,token=0,entity=0,at=0; };
     struct Source { uint64_t token=0,asked=0,unused=0;bool ready=false; };
     struct Failure { Want want;unsigned tries=0;uint64_t at=0;std::string why; };
-    void drop(Piece&,const char* why,const Log&);
+    struct Ground { std::vector<Box> boxes;uint64_t due=0; };
+    void touched(const Want&,uint64_t now);
+    void drop(Piece&,const char* why,uint64_t now,const Log&);
     void fail(const Want&,const std::string& why,uint64_t now,const Log&);
-    Api api_;std::map<std::string,Piece> pieces_;std::map<std::string,Source> files_;std::map<std::string,Failure> failed_;uint64_t world_=0;size_t looked_=0;
+    Api api_;std::map<std::string,Piece> pieces_;std::map<std::string,Source> files_;std::map<std::string,Failure> failed_;std::map<std::string,Ground> ground_;uint64_t world_=0;size_t looked_=0;
 };
 // Windows only; refused (thrown) when the bytes differ from the pinned build's.
 Api nativeApi(discovery::Sampler&,std::function<uint64_t()> porter,std::function<void(const std::string&)> log);
