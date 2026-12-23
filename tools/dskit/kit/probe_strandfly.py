@@ -582,7 +582,7 @@ def pieces(p):
     p.command('what stands', 'puppet.environment', ['scenery', 'list'], r'^SCENERY \d+ asked for', capture=show); job('MULEs at the tents', 'put', 'mule', '1186', '149', '270'); job('five of them', 'set', 'count', '5')
     fly = lambda what, *line: p.command(what, 'puppet.flycam', list(line), r'^FLYCAM ', capture=show, kind='native', stop=False); job('nothing chosen', 'sel', 'none')
     fly('the camp', 'goto', 1160, 240, 163, 40, 22); p.sleep(4); p.shot('pieces-camp'); fly('the street', 'goto', 1150, 280, 166, 205, 16); p.sleep(4); p.shot('pieces-street')
-    p.pad('F6: back to Sam', 'key F6 150', 'wait 5000', capture=show); p.ride('goto', '1140', '272', '165'); p.shot('pieces-sam'); p.ride('place', '1176', '248', ground(p, 1176, 248), '0'); p.shot('pieces-tent-before'); p.pad('he runs at the camp tent', 'key W 5000', 'wait 500'); p.shot('pieces-tent-after')
+    p.pad('F6: back to Sam', 'key F6 150', 'wait 5000', capture=show); p.awake(); p.ride('goto', '1140', '272', '165'); p.shot('pieces-sam'); p.ride('place', '1176', '248', ground(p, 1176, 248), '0'); p.awake(); p.shot('pieces-tent-before'); p.pad('he runs at the camp tent', 'key W 5000', 'wait 500'); p.shot('pieces-tent-after')
     p.ride('place', '1192', '282', ground(p, 1192, 282), '0'); p.pad('and at the car', 'key W 3000', 'wait 500'); p.shot('pieces-car')
     p.command('the draft closed', 'puppet.job', ['edit', 'close'], r'^STRANDBOX close', capture=show, kind='native', stop=False); p.observe('all of it gone', 30, show, until=r'^SCENERY file \S*ruin\S* let go'); p.shot('pieces-gone')
 
@@ -594,7 +594,10 @@ def town(p):
     job = lambda what, *line, **k: p.command(what, 'puppet.job', ['edit', *line], k.pop('expect', r'^STRANDBOX '), capture=show, kind='native', **k)
     fly = lambda what, *line: p.command(what, 'puppet.flycam', list(line), r'^FLYCAM ', capture=r'^FLYCAM ', kind='native', stop=False)
     def pace(what):
-        at = p.mark(); p.sleep(6); rows = re.findall(r'^FLYCAM flying .* frames (\d+)', p.log()[at:], re.M); got = (int(rows[-1]) - int(rows[0])) / max(1, len(rows) - 1) if len(rows) > 1 else 0
+        rows = []
+        for _ in range(2):
+            new = fly('pictures so far', 'status')[1]; m = re.search(r'^FLYCAM status .*?frames (\d+)', new, re.M); rows += [(time.time(), int(m[1]))] if m else []; p.sleep(6)
+        got = (rows[1][1] - rows[0][1]) / (rows[1][0] - rows[0][0]) if len(rows) == 2 else 0
         stands = p.command('what stands', 'puppet.environment', ['scenery', 'list'], r'^SCENERY \d+ asked for', capture=show)[0]['lines'][-1:]; p.record(f'{what}: {got:.0f} pictures a second', None, stands, 'ok' if got else 'no line', pictures=round(got))
     p.command('nobody dies on this one', 'puppet.cargo', ['godmode', 'on'], r'^GODMODE', capture=show, stop=False); job('a new draft', 'new', expect=r'^STRANDBOX new')
     p.pad('F6: up', 'key F6 250', 'wait 4000', 'press B 120', 'wait 400', expect=r'^STRANDBOX flying', capture=show, stop=True); fly('over it', 'goto', 1150, 190, 215, 0, 35); pace('nothing yet')
@@ -605,6 +608,25 @@ def town(p):
     job('nothing chosen', 'sel', 'none'); fly('from far', 'goto', 1150, 60, 330, 0, 35); p.sleep(4); pace('from far'); p.shot('town-far')
     p.pad('F6: back to Sam', 'key F6 150', 'wait 5000', capture=show); p.shot('town-sam'); mark = p.mark()
     p.command('the draft closed', 'puppet.job', ['edit', 'close'], r'^STRANDBOX close', capture=show, kind='native', stop=False); p.observe('all of it gone', 30, show, until=r'^SCENERY file \S*ruin\S* let go', offset=mark); p.shot('town-gone')
+
+
+def gallery(p):
+    """Every piece of every card once, in rows in the air, from the smallest to the largest: a picture a page. GALLERY=card,card: only those."""
+    import os, re
+    from pathlib import Path
+    text = open(Path(__file__).resolve().parents[3] / 'mod/scenerykinds_data.h').read(); cards = [(a, int(n)) for a, n in re.findall(r'^\{"(\w+)","[^"]+","\w+",\d+,(\d+),\d+\},$', text, re.M)]
+    only = [c for c in os.environ.get('GALLERY', '').split(',') if c]; show = r'^(SCENERY show|GODMODE) '; p.ride('goto', *OUTDOORS)
+    fly = lambda what, *line: p.command(what, 'puppet.flycam', list(line), r'^FLYCAM ', capture=r'^FLYCAM aim', kind='native', stop=False); fly('out of the body', 'on')
+    for card, count in cards:
+        if only and card not in only: continue
+        at, page = 0, 0
+        while at < count:
+            rec, new = p.command(f'{card} from {at}', 'puppet.environment', ['scenery', 'show', card, at, '1150', '262', '230'], r'^SCENERY show ', capture=show, kind='native')
+            m = re.search(r'^SCENERY show \S+ (\d+) to (\d+) of \d+, (\S+) by (\S+) m', new, re.M)
+            if not m: break
+            w, d = float(m[3]), float(m[4]); far = max(w * .62, d * .95, 4) * 1.05
+            fly('looked at', 'goto', 1150 + w / 2, 262 + d / 2 - far * .72, 230 + far * .72, 0, 45); p.sleep(3.5); p.shot(f'gallery-{card}-{page}'); at = int(m[2]) + 1; page += 1
+    p.command('all of it away', 'puppet.environment', ['scenery', 'clear'], r'^SCENERY 0 asked', capture=show, kind='native'); fly('back', 'off')
 
 
 def surprise(p):
@@ -701,6 +723,7 @@ STEPS = [('start', 'native', 'F6: Strandbox opens and the camera leaves Sam', st
          ('scenery', 'native', 'the game\'s own ruins, tents and wrecks at will', scenery),
          ('pieces', 'native', 'the scenery by its cards: seen in the hand, placed, moved, a camp and a street', pieces),
          ('town', 'native', 'how many pieces a game holds, and how fast it still is', town),
+         ('gallery', 'native', 'a picture of every piece of scenery there is', gallery),
          ('surprise', 'native', 'three surprises, each seen, placed and played, and things set out in a circle, a line and rows', surprise),
          ('shown', 'native', 'a group to look at while he builds, and one of three that comes', shown),
          ('enemykill', 'native', 'placed enemies killed for their points', enemykill),
