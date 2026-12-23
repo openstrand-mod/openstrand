@@ -3661,5 +3661,28 @@ Try only these	これだけ試す
 Choose enemies and press Ctrl and Enter: only they come, at once.	敵を選んでCtrl+Enterを押すと、それだけが一度に出現します。
 
 # ==== First steps: a small list on the first flights, a key and what it does (firststeps.h)
+First steps	はじめの一歩
+That is all you need	必要なのはこれだけ
+Take something from the catalogue	カタログから選ぶ
+Put it on the ground	地面に置く
+Fly around, up and down with {1}	{1}で上下に飛び回る
+Choose it and change a setting	選んで設定を変える
+Play it	遊ぶ
+shows every key	全キーを表示
+the catalogue has everything there is	カタログには全部そろっている
+L stick	左スティック
+Click	クリック
 
 # ==== Quick chat (hold X): what a player says to the others, short; each reads it in his own language
+Quick chat (release X to send, Esc cancels)	クイックチャット（Xを離すと送信、Escでキャンセル）
+Ready	準備OK
+Wait for me	待って
+Over here	こっちだよ
+Come look at this	見て見て
+Thanks	ありがとう
+Need cargo help	荷物を手伝って
+BTs here	ここにBTがいる
+Going to the next knot	次のノットシティへ行くよ
+Watching {1}. Press Esc to return.	{1}を観戦中。Escで戻ります。
+Spectating (Esc to return)	観戦中（Escで戻る）
+Watching {1}	{1}を観戦中

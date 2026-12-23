@@ -716,18 +716,25 @@ def row(p):
     fly('back', 'off'); job('closed', 'close', stop=False); p.sleep(4)
 
 
+def first_steps_again(p):
+    # The list for who has not built before (mod/firststeps.h): the lab's copy has jobs of its own, so its file says that nothing was tried yet.
+    if p.dry: return
+    try: (p.M.parent / 'firststeps.txt').write_text('0 0\n')
+    except Exception as e: print('   first steps not reset:', e)
+
+
 def rowto(p):
     """Ctrl and click where a row ends: checkpoints evenly between two places, a fence end to end to where the view goes; each one step of undo."""
     show = r'^(STRANDBOX|SCENERY|JOB state) '; job = lambda what, *line, **k: p.command(what, 'puppet.job', ['edit', *line], k.pop('expect', r'^STRANDBOX '), capture=show, kind='native', **k)
-    p.ride('goto', *OUTDOORS); job('a new draft', 'new', expect=r'^STRANDBOX new')
+    first_steps_again(p); p.ride('goto', *OUTDOORS); job('a new draft', 'new', expect=r'^STRANDBOX new')
     p.pad('F6: up, looking down', 'key F6 250', 'wait 2500', 'press B 120', 'wait 400', 'key E 2500', 'look 0 -1 450', 'wait 1500', expect=r'^STRANDBOX flying', capture=show, stop=True)
-    p.pad('Ctrl and click with nothing chosen', 'key CTRL+x01 150', 'wait 900', capture=show); p.shot('rowto-nothing')
+    p.pad('Ctrl and click with nothing chosen', 'key CTRL+LMB 150', 'wait 900', capture=show); p.shot('rowto-nothing')
     p.pad('the first checkpoint', 'key 1 120', 'wait 200', 'press A 150', 'wait 800', expect=r'^STRANDBOX put checkpoint', capture=show, stop=True)
-    p.pad('Ctrl and click where the row ends', 'key D 3500', 'key CTRL+x01 150', 'wait 900', expect=r'^STRANDBOX row .* in a row', capture=show, stop=True); p.shot('rowto-checkpoints')
+    p.pad('Ctrl and click where the row ends', 'key D 3500', 'key CTRL+LMB 150', 'wait 900', expect=r'^STRANDBOX row .* in a row', capture=show, stop=True); p.shot('rowto-checkpoints')
     p.pad('more of them: the setting', 'press RIGHT 120', 'wait 500', 'press RIGHT 120', 'wait 900', expect=r'^STRANDBOX set row', capture=show); p.shot('rowto-more')
-    p.pad('the row to somewhere else', 'key W 1500', 'key CTRL+x01 150', 'wait 900', expect=r'^STRANDBOX row .* in a row', capture=show); p.shot('rowto-elsewhere')
+    p.pad('the row to somewhere else', 'key W 1500', 'key CTRL+LMB 150', 'wait 900', expect=r'^STRANDBOX row .* in a row', capture=show); p.shot('rowto-elsewhere')
     job('one piece of fence', 'put', 'scenery:mnmd_fenc_p013', '1150', ground(p, 1150, 262), 262, '0', expect=r'placed ')
-    p.pad('to where the view is', 'key CTRL+x01 150', 'wait 3500', expect=r'^STRANDBOX row .* in a row', capture=show); p.shot('rowto-fence')
+    p.pad('to where the view is', 'key CTRL+LMB 150', 'wait 3500', expect=r'^STRANDBOX row .* in a row', capture=show); p.shot('rowto-fence')
     p.pad('one step back', 'key BACK 120', 'wait 2500', expect=r'^STRANDBOX undo', capture=show); p.shot('rowto-undone')
     p.pad('F6: down', 'key F6 150', 'wait 3000', expect=r'^FLYCAM stopped', capture=FLY); job('closed', 'close', stop=False); p.sleep(3)
 
@@ -738,9 +745,11 @@ def letters(p):
         p.command(f'in the feed and as a caption: {line}', 'puppet.environment', ['sky', 'say', line], r'^SAY ', capture=r'^(SAY|OVERLAY language) ', kind='native', stop=False); p.sleep(2.5); p.shot(f'letters-{k}')
     p.sleep(8); p.command('the list of keys', 'puppet.help', ['show'], r'^HELP shown', capture=r'^HELP ', kind='native', stop=False); p.sleep(1); p.shot('letters-keys'); p.command('away', 'puppet.help', ['hide'], r'^HELP hidden', capture=r'^HELP ', kind='native', stop=False)
     p.pad('F11: something to play', 'key F11 200', 'wait 2500', capture=r'^FINDER '); p.shot('letters-finder'); p.pad('away', 'key ESC 150', 'wait 1000', capture=r'^FINDER ')
+    first_steps_again(p)
     p.command('a new draft', 'puppet.job', ['edit', 'new'], r'^STRANDBOX new', capture=FLY, kind='native', stop=False)
     p.pad('F6: up', 'key F6 250', 'wait 3000', expect=r'^STRANDBOX flying', capture=FLY); p.shot('letters-catalogue')
     p.pad('close it, look down', 'press B 120', 'wait 400', 'key E 1500', 'look 0 -1 450', 'wait 1500', capture=FLY); p.shot('letters-building')
+    p.pad('one thing, chosen and set', 'key W 900', 'key 1 120', 'wait 200', 'press A 150', 'wait 600', 'press RIGHT 120', 'wait 900', capture=FLY); p.shot('letters-steps')
     p.pad('every key', 'key H 150', 'wait 900', capture=FLY); p.shot('letters-allkeys'); p.pad('F6: down', 'key F6 150', 'wait 3000', expect=r'^FLYCAM stopped', capture=FLY)
 
 
