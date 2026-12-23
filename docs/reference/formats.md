@@ -2,10 +2,11 @@
 
 Engineering reference for OpenStrand's shareable text-string formats (`DSR1`, `DST1`, `DSK1`). For contributors and
 maintainers. Lobby and group invites (`DS-`, `DSG-`) are implemented in
-[`launcher/vendor/coop_invite.h`](../../launcher/vendor/coop_invite.h); job strings (`DSJ1`) are planned
-([Roadmap](../ROADMAP.md#jobs-and-strandbox)).
+[`launcher/vendor/coop_invite.h`](../../launcher/vendor/coop_invite.h); job strings (`DSJ1`) are in
+[Jobs](features/jobs.md).
 
 - [Common encoding rules](#common-encoding-rules)
+- [Player text](#player-text)
 - [The challenge string (DSR1)](#the-challenge-string-dsr1)
 - [The result track string (DST1)](#the-result-track-string-dst1)
 - [The DSK string (DSK1)](#the-dsk-string-dsk1)
@@ -24,6 +25,14 @@ When decoding:
 - Multi-byte integers in fixed fields are little-endian. Variable-length integers use unsigned LEB128, with signed
   values zigzag-encoded.
 
+## Player text
+
+What a player writes for others to read: a player's name, the names and texts of jobs, routes and authors. One rule everywhere
+(`common/utf8.h` `playerText`, the same in the dashboard's editor): UTF-8, letters of any language, no space at either end, counted in
+characters. Refused are control characters, characters without a width or that turn the direction of a line (U+00AD, U+200B..U+200F,
+U+2028..U+202E, U+2060..U+206F, U+FEFF) and private ones (U+E000..U+F8FF, U+E0000 and up). A relay carries a name in 32 bytes, so a player's
+name has at most 32 bytes: about 10 characters of Chinese, 16 of Russian. Up to v0.6.1 only printable ASCII was taken.
+
 ## The challenge string (DSR1)
 
 Defined in [`mod/route.h`](../../mod/route.h) and [`mod/route.cpp`](../../mod/route.cpp). Carries a route challenge
@@ -41,8 +50,8 @@ Defined in [`mod/route.h`](../../mod/route.h) and [`mod/route.cpp`](../../mod/ro
 | 1 | Grace period in seconds (`0..60`). |
 | 1 | Minimum carried cases (`0..40`; `0` = no carrying rule). |
 | 2 | Time limit in seconds (`0` = none; at most `43200`). |
-| 1 + n | Name: length `1..32`, printable ASCII, no leading or trailing space. |
-| 1 + n | Author: length `0..24`, printable ASCII, no leading or trailing space. |
+| 1 + n | Name: length in bytes, then 1 to 32 characters of [player text](#player-text). |
+| 1 + n | Author: length in bytes, then 0 to 24 characters of [player text](#player-text). |
 | 3 × 4 | Start point: `x`, `y` (up), `z` as signed decimetres (presence axes). |
 | 2 | Point count (`2..300`, including the start point). |
 | var | For each subsequent point: `dx`, `dz` (0.25 m units) and `dy` (0.5 m units) from the previous point, each a zigzag varint (at most 4 bytes). |

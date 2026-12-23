@@ -246,14 +246,15 @@ std::vector<std::vector<Key>> Osk::layout() const {
 }
 
 void Osk::add(const std::string& chars) {
-    for(char c:chars){
-        unsigned char u=static_cast<unsigned char>(c);
-        if(u<0x20||u==0x7f||u>=0x80)continue;   // the keys type printable ASCII only
-        if(numeric_&&(u<'0'||u>'9'))continue;
+    if(!unicode::valid(chars))return;
+    for(size_t i=0;i<chars.size();){
+        const char32_t c=unicode::next(chars,i);
+        if(!unicode::shows(c))continue;
+        if(numeric_&&(c<'0'||c>'9'))continue;
 #ifndef MUTANT_PADNAV_OSK_LIMIT
         if(characters(text_)>=max_)return;
 #endif
-        text_.push_back(c);
+        unicode::append(text_,c);
     }
 }
 

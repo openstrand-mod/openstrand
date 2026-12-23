@@ -923,9 +923,9 @@ runs and boards to the new digest.
 |---|---|
 | `id` | 12 characters `0-9 a-z`, or `local-` and 8 hex digits (`localId`: CRC-32 of the rules text without the id) |
 | `version` | 1..1000000, 1 |
-| `author` | null or `{"key": 1..128 printable, "name": 1..24 printable}` |
+| `author` | null or `{"key": 1..128 printable, "name": 1..24 characters}` |
 | `forked_from` | null or `{"id","version","author"}` |
-| `name`, `text` | 1..48 and 0..280 printable ASCII characters, no space at either end |
+| `name`, `text` | 1..48 and 0..280 characters of [player text](../formats.md#player-text) |
 | `kind`, `content` | `"player"` (default) with `content: null`, or `"story"` with `content: {"catalogue", "entry"}` ([Story jobs as built](#story-jobs-as-built)) |
 | `modes` | non-empty, from `"coop"`, `"race"`, `"hostile"`, each once; canonical order coop, race, hostile; default coop and race (never hostile) |
 | `team` | `{"min": 1..32, "max": min..32}`, 1 and 8 |

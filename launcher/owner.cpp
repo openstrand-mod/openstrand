@@ -78,7 +78,7 @@ bool connect(strand::Target& t,const strand::Transport& send,strand::Policy& p,s
     if(!t.keys){why="This launcher has no player key, so it cannot be the server's owner.";return false;}
     auto f=strand::fetchPolicy(t,send,p);
     if(f==strand::Fetch::Old){why="This server is an OpenStrand server from before the owner's calls: use its commands while it is stopped (openstrand-server players, review, policy).";return false;}
-    if(f==strand::Fetch::Unreachable){why="The group's server did not answer: start it first (Play, Host a game, Start group server and play).";return false;}
+    if(f==strand::Fetch::Unreachable){why="The group's server did not answer. Start it first: Play, Host a game.";return false;}
     if(f!=strand::Fetch::Ok){why=strand::fetchText(f);return false;}
     t.server=p.server;
 #ifndef MUTANT_OWNER_CLOCK

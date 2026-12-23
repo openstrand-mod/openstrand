@@ -3628,3 +3628,4 @@ Your {1} is waiting for the owner's review on {2}.	Votre construction ({1}) atte
 Your {1} is waiting for your answer on {2}: offer it in the launcher.	Votre construction ({1}) attend votre réponse sur {2} : offrez-la dans le lanceur.
 {#1} of your builds are waiting for your answer on {2}: offer them in the launcher.	{#1} de vos constructions attendent votre réponse sur {2} : offrez-les dans le lanceur.
 this server	ce serveur
+The group's server did not answer. Start it first: Play, Host a game.	Le serveur du groupe n’a pas répondu. Lancez-le d’abord : Jouer, Héberger une partie.

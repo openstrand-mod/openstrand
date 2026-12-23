@@ -40,7 +40,7 @@ The two-player lobby was retired on 2026-12-07. There is no lobby, no LAN or Tai
 no save transfer. Group play on an OpenStrand server is the way to play with others; a pasted old `DS-` invite, a bare
 address or empty text gives "paste a group invite (DSG-)".
 
-- **Player name:** 1–32 printable ASCII characters (required by `mod/config.cpp`).
+- **Player name:** 1–32 bytes of [player text](formats.md#player-text) without `"` and `\` (`mod/config.cpp` takes no escapes).
 - **Play solo (`launcher/core.cpp` `config`):** writes a `mod.json` with `slot` (`0`), `nickname`, `provider: "game"`,
   `session` (the session number), `required: true`, `logging: true`, `game_thread`, `puppet_probe`, `help_page` and
   `discovery_sha256` (the pinned executable's SHA-256). With a chosen challenge: `route`. It writes no `peer`, `server`

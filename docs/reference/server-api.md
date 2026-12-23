@@ -459,7 +459,7 @@ ID.
   Accepts full keys or short key prefixes (`a1b2 c3d4 e5f6 a7b8`, `403` if unmatched); max 256 friends, never self.
   Creates player if new.
 - `POST .../coop/ticket` (signed): `{"player":KEY,"name":...}` (`identity=keys` only). Returns `ticket` and `expires`;
-  saves launcher display name (printable, max 64 B).
+  saves launcher display name ([player text](formats.md#player-text), max 64 B).
 - `POST .../coop/relay-token` (signed): `{"player":KEY}` (`identity=keys` only). Returns `token`, `relay_id` and
   `expires`.
 - `POST .../coop/notice-token`:
@@ -953,7 +953,7 @@ Calls (under the secret prefix; bodies checked whole, an unknown field is 400):
   lifetimes; never accepted for anything else. The game sends it as the header `X-Coop-Job-Token`.
   The launcher requests publishing scope only with its [job publishing opt-in](launcher.md#job-publishing-opt-in).
 - **`job-publish`:** a JSON document, a `DSR1-` line or a `DSJ1-` string; the server sets `id`, `version` and `author`
-  (the player's name with only printable ASCII kept, no space at either end, at most 24 characters; `Porter` when
+  (the player's name as [player text](formats.md#player-text), at most 24 characters; `Porter` when
   nothing is left); a job with the id of one of the player's own is its next version; one a minute; refused above
   `job_actions`, with a save-changing action while `job_saves` is off, with `arena` while `job_fallback` is off.
 - **`job-remove`:** a job the owner removed stays removed: its author's next version is refused (403). A job its

@@ -26,7 +26,7 @@ For saves and test saves, see [test-saves.md](test-saves.md). For proximity voic
 
 1. Start **OpenStrand** from the desktop shortcut or `openstrand.exe`.
 2. **Play** asks what you want to do: **Host a game**, **Join a friend**, **Play online** or **Play solo**. Set your player name there
-   first (1–32 printable ASCII characters). Use a nickname; it appears over your character.
+   first (up to 32 letters of any language; about 10 in Chinese, Japanese or Korean, 16 in Russian; no quotation mark or backslash). Use a nickname; it appears over your character.
 3. In **Settings**, confirm the copy of DEATH STRANDING DIRECTOR'S CUT you play is selected (Steam, Epic Games Store or Xbox app). The game and co-op data
    folders may have any name, including letters outside English (a Windows user name like `José` or `Müller`, a
    library in `D:\Spiele\Ä`).

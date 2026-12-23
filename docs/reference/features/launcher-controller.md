@@ -84,8 +84,8 @@ moves over it like over any control (`Osk` in `launcher/padnav.h`).
 - Rows: digits, `qwertyuiop`, `asdfghjkl-`, `zxcvbnm./:`, then **abc/ABC** (Shift), **Space**, **Paste**, **Clear**
   and **Back**, then **Done** and **Cancel**. Shift gives capitals, `_ , ? ;` and `! @ # $ % & * + = ~`. The keys
   reach every character of an address, an invite link, a name and a Tailscale host name.
-- **Paste** appends the clipboard's printable ASCII text: an invite or a job string copied elsewhere (a phone, the
-  Steam Deck's desktop) does not need typing. Line breaks and other characters are dropped.
+- **Paste** appends the clipboard's text, in letters of any language: an invite or a job string copied elsewhere (a phone, the
+  Steam Deck's desktop) does not need typing. Line breaks and characters that do not show are dropped.
 - A number field (`ES_NUMBER`: ports, sizes, volume) gets digits only, with no Shift, Space or Paste.
 - The field's own length limit applies, counting characters. Existing text with other characters is kept and erased by
   whole characters.

@@ -29,7 +29,7 @@ verification status is in [STATUS.md](STATUS.md).
 
 ### Fixed
 
-- **The questions before you join a server are there again.** Since v0.5.0 the launcher showed the answers for "Share what I build here" and "Let this server take my older strand" without the questions above them; the note while the
+- **The questions before you join a server are there again.** Since v0.6.0 the launcher showed the answers for "Share what I build here" and "Let this server take my older strand" without the questions above them; the note while the
   host's save is fetched and a heading in **Who I see** were missing too.
 - **Setup no longer keeps the unpacked files of every version it ever installed** (about 57 MB each, in `%LOCALAPPDATA%\OpenStrand\setup`): the last two stay.
 - **A game that signs in to its server again is let in.** Back at the title screen, or after a lost connection, a player was refused until a new start from the launcher, once more than two minutes had passed since the first sign-in.

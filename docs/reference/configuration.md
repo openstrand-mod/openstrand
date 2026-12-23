@@ -15,8 +15,8 @@ reads the same file (`redirect/README.md`).
 
 ## Keys
 
-Integers are unsigned decimal JSON numbers of at most 15 digits, without a leading zero. Strings are printable ASCII
-without escapes. Key codes are Windows virtual-key codes. "Required" keys have no default. The Doc column links to the
+Integers are unsigned decimal JSON numbers of at most 15 digits, without a leading zero. Strings are UTF-8 without
+escapes and without control characters. Key codes are Windows virtual-key codes. "Required" keys have no default. The Doc column links to the
 feature's design document.
 
 ### Session and identity
@@ -328,7 +328,7 @@ Form of the file:
 
 - `config exceeds 8192 bytes`
 - `malformed config JSON`
-- `config strings require unescaped printable ASCII`
+- `config strings require unescaped printable text` / `config strings require UTF-8`
 - `only test_mode may be an object`
 - `duplicate test_mode key`
 - `duplicate config key`
@@ -563,7 +563,7 @@ Place an exclusively copied (never linked) mod in
 Every game of a group uses the same nonzero session. A cryptographic OS nonce is generated independently per process. The
 nickname is local configuration only; protocol 1 has no nickname field. The strict
 flat JSON schema rejects duplicate/unknown keys, invalid numbers/types, trailing
-content, escapes/non-ASCII strings and configs over 8192 bytes (4096 until route challenges). Config strings
+content, escapes, strings that are not UTF-8 and configs over 8192 bytes (4096 until route challenges). Config strings
 have no path authority. Logging exclusively creates `mod-<pid>.log` beside config;
 that directory must already exist, be private, and under redirect-data when
 loaded by the proxy. Config/log ancestors reject symlinks/reparse points and files

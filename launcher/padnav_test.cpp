@@ -255,9 +255,9 @@ static void keyboard() {
     CHECK(l.text()=="abcde");
     l.space();CHECK(l.text()=="abcde");
     Osk p("ab",6,false);p.press(find(p,Key::Kind::Paste),"cdefghij");CHECK(p.text()=="abcdef");
-    // A paste keeps printable text only (an invite copied with its line break).
+    // A paste keeps what shows (an invite copied with its line break), letters of any language too.
     Osk q("",64,false);q.press(find(q,Key::Kind::Paste),"DSJ1-ab\r\n cd\tef\x01\x7f""é");
-    CHECK(q.text()=="DSJ1-ab cdef");
+    CHECK(q.text()=="DSJ1-ab cdef\xC3\xA9");
     // UTF-8: a name with accents loses a whole character at once, and the limit counts it as one.
     Osk u("Zo\xC3\xA9",4,false);
     CHECK(characters(u.text())==3);
