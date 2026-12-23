@@ -495,6 +495,34 @@ def everything(p):
     ids = re.findall(r'^JOBCARGO (\S+) asked for', p.log()[at:], re.M); at = p.mark(); job('the cargo chosen', 'sel', ids[0]); job('and moved', 'moveto', '1158', '149', '258'); p.observe('it goes along', 30, show, until=r'^JOBCARGO \S+ lies at', offset=at); p.sleep(2); p.shot('all-moved')
     job('nothing chosen', 'sel', 'none'); at = p.mark(); job('all away', 'set', 'shown', '0', expect=r'nothing is shown'); p.observe('the truck goes', 20, show, until=r'^JOBVEHICLE \S+ taken away', offset=at); p.sleep(4); p.shot('all-gone'); job('closed', 'close')
 
+KINDS = (('shelter', 19), ('generator', 16), ('postbox', 7), ('watchtower', 10), ('zipline', 23), ('ladder', 26), ('jump_ramp', 45), ('bridge_30', 32), ('bridge_45', 35), ('chiral_bridge', 42))
+def buildings(p):
+    """Every kind of building there is, each on its own ground, looked at one by one from the air and from below, and gone with the draft."""
+    import re
+    show = r'^(STAGE|STRANDBOX|JOB|GODMODE) '; p.ride('goto', *OUTDOORS)
+    job = lambda what, *line, **k: p.command(what, 'puppet.job', ['edit', *line], k.pop('expect', r'^STRANDBOX '), capture=show, kind='native', **k)
+    p.command('nobody dies on this one', 'puppet.cargo', ['godmode', 'on'], r'^GODMODE', capture=show, stop=False); job('a new draft', 'new', expect=r'^STRANDBOX new')
+    p.pad('F6: up', 'key F6 250', 'wait 4000', 'press B 120', 'wait 400', 'key E 2500', 'wait 800', expect=r'^STRANDBOX flying', capture=show, stop=True)
+    mark = p.mark(); at = {}
+    for group, x0, y0, step, apart in ((KINDS[:7], 1160, 262, 6, '16'), (KINDS[7:], 1120, 235, 12, '48')):
+        ids = []
+        for i, (kind, _) in enumerate(group):
+            rec, _t = job(kind, 'put', kind, f'{x0 + step * i}', '149', f'{y0}', expect=r'placed '); got = re.findall(r'placed \S+ \((o\d+)\)', '\n'.join(rec['lines'])); ids += got
+            if got: at[kind] = got[0]
+        job('the first of them', 'sel', ids[0])
+        for i in ids[1:]: job('and one more', 'seladd', i)
+        job('in rows, each on its ground', 'set', 'arrange', 'grid' if len(ids) > 3 else 'line', expect=r'in (rows|a line)'); job('far enough apart', 'set', 'apart', apart)
+    p.sleep(14); log = p.log()[mark:]; asked = {int(t) for t in re.findall(r'^STAGE o\d+ type (\d+) asked for as record [1-9]', log, re.M)}
+    p.record('every kind was taken by the game', None, sorted(set(re.findall(r'^STAGE o\d+ type \d+ asked for as record \d+', log, re.M))), 'ok' if asked == {t for _, t in KINDS} else 'unexpected', missing=[k for k, t in KINDS if t not in asked])
+    job('nothing chosen', 'sel', 'none'); p.pad('M: from above', 'key M 120', 'wait 5000', expect=r'^STRANDBOX view from above', capture=show); p.shot('build-above'); p.pad('M: back', 'key M 120', 'wait 2000')
+    for kind, _ in KINDS:
+        if kind not in at: continue
+        job(kind + ': the one before it', 'sel', at[kind]); p.pad(kind + ': looked at', 'key PGDN 120', 'wait 700', 'key PGUP 120', 'wait 2200', expect=r'^STRANDBOX view to ', capture=show); p.shot('build-' + kind)
+    p.pad('F6: down', 'key F6 150', 'wait 4000', capture=show); p.shot('build-ground')
+    p.command('the draft closed', 'puppet.job', ['edit', 'close'], r'^STRANDBOX close', capture=show, kind='native', stop=False); rec, new = p.observe('all of it taken down', 20, show, until=r'^STAGE record \d+ taken down'); p.sleep(6); p.shot('build-gone')
+    down = len(set(re.findall(r'^STAGE record (\d+) taken down', p.log()[mark:], re.M))); up = len(set(re.findall(r'asked for as record ([1-9]\d*)', p.log()[mark:]))); p.record(f'{up} built, {down} taken down', None, [], 'ok' if up == down else 'unexpected')
+
+
 def surprise(p):
     """"Surprise me" three times: each another job, seen before it is placed, playable as it comes; the last one's things set out in a circle."""
     import re
@@ -585,6 +613,7 @@ STEPS = [('start', 'native', 'F6: Strandbox opens and the camera leaves Sam', st
          ('goals', 'native', 'enemies that have to be beaten and a minute to stay alive', goals),
          ('everything', 'native', 'enemies, cargo and a vehicle stand there while he builds', everything),
          ('songs', 'native', 'the songs, heard in the catalogue, placed, and played with the job', songs),
+         ('buildings', 'native', 'every kind of building, each on its ground, looked at and taken down', buildings),
          ('surprise', 'native', 'three surprises, each seen, placed and played, and things set out in a circle, a line and rows', surprise),
          ('shown', 'native', 'a group to look at while he builds, and one of three that comes', shown),
          ('enemykill', 'native', 'placed enemies killed for their points', enemykill),

@@ -582,7 +582,7 @@ bool flycamAllowed(Runtime& r){return r.inWorldNow()&&!(r.cache.local.flags&(ds:
             const auto r=editor->apply(l,{},now);
             if(l.rfind("moveto",0)!=0)note(("STRANDBOX "+routeJson(l)+": "+routeJson(r.line)+"\n").c_str());
             if(r.ok&&(l.rfind("set song ",0)==0||l.rfind("put song:",0)==0)){songTried=now;const auto id=unsigned(std::atoi(l.c_str()+9));if(!musicDeck||musicDeck->song()!=id)playSong(id,"given a place",now);}
-            if(!r.ok||l=="del"||l=="group"||l=="ungroup"||l.rfind("sel",0)==0&&l.rfind("sel ",0)!=0||l.rfind("put kit:",0)==0||l=="undo"||l=="redo"||l.rfind("link",0)==0){flySay=r.line;flyGood=r.ok;flySaidAt=now;flySayUntil=now+3500;}}
+            if(!r.ok||l=="del"||l=="group"||l=="ungroup"||(l.rfind("sel",0)==0&&l.rfind("sel ",0)!=0)||l.rfind("put kit:",0)==0||l=="undo"||l=="redo"||l.rfind("link",0)==0){flySay=r.line;flyGood=r.ok;flySaidAt=now;flySayUntil=now+3500;}}
         if(out.look!=mod::flyedit::Out::Look::No)flyLook(out.look==mod::flyedit::Out::Look::Map);
         if(out.keep){flyWrite(true);flyKeeps=true;flyAsks={"Name of your own thing","",mod::kits::NameMax};flyTyped.clear();return;}
         if(out.write||std::any_of(out.lines.begin(),out.lines.end(),[](auto& l){return l.rfind("put message",0)==0;})){flyWrite(true);return;}
@@ -760,7 +760,7 @@ bool flycamAllowed(Runtime& r){return r.inWorldNow()&&!(r.cache.local.flags&(ds:
         const bool draft=!job&&flyShowsAll()&&mod::jobs::vehiclesOf(editor->draft());if(draft)job=&editor->draft();   // looked at while it is built
         const auto held=draft&&editor->dragging()?editor->selected():std::vector<std::string>();
         auto stamp=[&](const mod::jobs::Object& o){if(!draft)return run;
-            std::ostringstream s;s<<o.vehicle<<' '<<o.spawn.at.x<<' '<<o.spawn.at.y<<' '<<o.spawn.at.z<<' '<<o.yaw;return uint64_t(std::hash<std::string>{}(s.str()))|1ull<<63;};   // moved or turned: another
+            std::ostringstream s;s<<o.vehicle<<' '<<o.spawn.at.x<<' '<<o.spawn.at.y<<' '<<o.spawn.at.z<<' '<<o.yaw;return uint64_t(std::hash<std::string>{}(s.str()))|uint64_t(1)<<63;};   // moved or turned: another
         if((!job&&jobVehicles.empty())||(!inWorldNow()&&!flyEditing))return;
         const auto anchor=anchorNow();if(!anchor.entity)return;
         if(!debugVehicles){if(jobVehicleNoted)return;
