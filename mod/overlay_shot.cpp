@@ -4,6 +4,7 @@
 #include "cards.h"
 #include "arena.h"
 #include "finder.h"
+#include "welcome.h"
 #include "overlay_shot.h"
 #include "overlay_ui.h"
 #include "../common/tongue.h"
@@ -69,6 +70,9 @@ int main(int n,char** a){
         card.run=cards::run(r);card.play=true;if(what=="runthree")card.go=11.95+2.72;if(what=="rungo")card.go=11.95-.25;
         overlay::Racer g;g.color=cards::bestColor();g.name="Host Sam";g.sub="3:21.3";const double t=(what=="rundone"||what=="runfailed"||what=="runbefore")?1e9:11.95;for(int i=-30;i<=12;++i){const double u=i*.1,x=8+u*5.2,y=-12+u*2.4;g.path.push_back({t+u,{x,y,100+1.2*std::sin(x/11)+.9*std::cos(y/9)}});}card.racers.push_back(g);
         overlay::Ring n;n.at={14,-22,100};n.radius=8;n.color=0xffffe08b;n.wall=3;n.strong=true;card.rings.push_back(n);}
+    else if(what=="welcome"||what=="welcomed"){   // the first visits to a server (welcome.h)
+        card.play=true;welcome::Guide g;g.inWorld(1);g.inWorld(1+welcome::SettleMs);g.saw(welcome::Find,2+welcome::SettleMs);if(what=="welcomed")for(auto x:{welcome::Say,welcome::Play,welcome::Build})g.saw(x,3+welcome::SettleMs);
+        card.steps.title=g.title();for(auto& r:g.rows("F11","X","F6"))card.steps.rows.push_back({r.key,r.text,r.done});}
     else if(what=="find"||what=="ask"||what=="porters"||what=="people"||what=="report"||what=="reportjob"||what=="busy"){
         finder::Finder f(1,"F11");finder::Run r;std::vector<jobclient::Listed> v;
         auto add=[&](const char* id,const char* name,const char* text,const char* by,const char* digest,std::vector<std::string> modes,bool match,const char* tier,int64_t runs,int64_t likes,double length,const char* best){
