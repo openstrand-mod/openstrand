@@ -16487,6 +16487,21 @@ fences stood in an open field near Lake Knot, solid, were moved and went away ag
   is `*(*(image+0x7be0d38)+0x30)` (`AIManagerGame`, vtable `0x3f24178`; `NavMeshBuilder`, vtable `0x3c0f360`), looked up every time: a load takes both away. The mod does that when a piece came, moved or went.
 - Not known: how many bodies fit. Lights and sounds of a prefab are not made. The Xbox app's build was not looked at.
 
+## Labels of cargo
+
+Build 13300582, read in the pinned executable, tried live 2026-12-23 with 42 packages on a truck (`mod/cargolabels.h`, `dskit probe labels`).
+
+- **Where they come from.** `0x2c8b7f0` (called from the cargo manager's update) fills 128 markers at `*(*(image+0x7bf4968)+0x46d270)`, `0x40` bytes each, vtable `0x3e1f810`, type byte `+0x2d` = 2, with the packages
+  the porter has carried once (`rec+0x204 & 0x300`, at any distance), the scanned ones, bodies, and others within 25 m. The HUD's producer `0x30941b0` makes one to three records of each in its list
+  ([HUD markers](#hud-markers-the-icon-a-slot-shows-and-names-over-far-players)): kind `+0x10`, marker `+0x20`, the package's handle `+0x28`.
+- **Kinds.** `0x33` delivery, `0x35` personal, `0x37` trash, `0x39` body; the next number up is the same never carried; `0x3b..0x40` held by MULEs, `0x41..0x46` other players'; over them `0x47` a body's timer, `0x49` empty,
+  `0x4b` broken. `0x09..0x0e` with another marker type are the goals of an order.
+- **What a record becomes.** `0x3096960` gives it an icon slot and, within 25 m, one of 16 name slots. The strand of light is a part of the icon slot (`marker_strand`), drawn from the package up to its icon.
+- **Leaving one out.** The game writes kind 0 into a record it does not want (`0x309648e`), and the loop passes over kind 0 (`0x3096e41`). The mod does the same to all records of a package before the sort `0x30934b0`:
+  icon, name and strand go together, fading out. The marker stays, so the map and the compass still have it.
+- **The marker's `+0x39`:** 1 a body, 4 the package being reached for now.
+- **All markers off** is the game's own option Show Markers (profile value 16, read by `0x308e7b0`).
+
 ## What a player sees again and again
 
 Build 13300582 (`mod/flow.h`; live 2026-12-23, `dskit probe veteran`).

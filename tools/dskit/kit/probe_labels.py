@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """The labels over loaded cargo (config cargo_labels) on one copy: a truck filled with crates in front of Sam, the game's labels as they
 are, one of a kind, none, and what each costs: milliseconds a picture from the mod's FRAMES lines, some seconds each and back again.
+Take the copy's vsync off first (settings.cfg: wait_vsync 0), or the screen's rate hides the cost.
 Usage: probe_labels.py TAG [--dry] | --list."""
 import math
 import re
@@ -35,11 +36,21 @@ def cost(p):
     for k, show in enumerate(('all', 'none', 'all', 'few', 'all', 'none')):
         lab(p, show, show); p.sleep(2); got.setdefault(show, []).append(pace(p, f'{show}, looking at the truck', 2))
         if k in (0, 1, 3): p.shot(f'labels-{show}')
-    lab(p, 'all', 'all'); p.pad('he looks away', 'look 1 0 1200', 'wait 800'); got['away'] = [pace(p, 'looking away', 2)]; p.shot('labels-away')
+    x, y = float(OUTDOORS[0]), float(OUTDOORS[1]); p.ride('goto', str(round(x + 30 * math.sin(LOOK), 1)), str(round(y + 30 * math.cos(LOOK), 1)), OUTDOORS[2]); p.sleep(4)
+    for show in ('all', 'none'): lab(p, show, show); got[f'{show}, truck behind him'] = [pace(p, f'{show}, the truck behind him', 2)]; p.shot(f'labels-behind-{show}')
     print('labels', got)
 
 
-STEPS = [('fill', 'native', 'a truck in front of Sam, filled with crates he has carried', fill), ('cost', 'native', 'all, one of a kind and none, and what a picture takes', cost)]
+def paired(p):
+    p.pad('he looks to the side', 'look 1 0 700', 'wait 1500'); p.shot('pace-turned'); p.pad('and back', 'look -1 0 700', 'wait 1500'); p.shot('pace-back')
+    for what in ('standing still', 'the view swinging'):
+        mark = p.mark(); lab(p, f'{what}: all and none in turn', 'pace', '20', expect=r'^LABELS pace begun')
+        turn = ['look 0.1 0 100', 'look -0.1 0 100', 'wait 2800'] * 8 if what == 'standing still' else ['look 0.5 0 500', 'look -0.5 0 500'] * 24   # without a key he sits down and the view goes with him
+        for _ in range(6): p.pad(what, *turn)
+        p.observe(what, 240, r'^LABELS pace: ', until=r'^LABELS pace: ', offset=mark, fail='no answer')
+
+
+STEPS = [('fill', 'native', 'a truck in front of Sam, filled with crates he has carried', fill), ('cost', 'native', 'all, one of a kind and none, and what a picture takes', cost), ('pace', 'native', 'all and none in turn, 3 s each, 20 times, standing still and with the view swinging', paired)]
 def config(selected): return dict(puppet_probe=True, jobs=True, strandbox=True, virtual_pad=True, job_actions='boss')
 PROBE = Probe('labels', __doc__, STEPS, 'ep3-28h', config)
 if __name__ == '__main__': raise SystemExit(PROBE.main())

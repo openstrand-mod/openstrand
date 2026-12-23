@@ -149,11 +149,11 @@ void error(const std::exception& e){diagnostic.Line(std::string("error: ")+e.wha
 // control(page,id,...) and shown by render().
 // The Group settings page's built features and key choices (group_features.h extras(), the three key pickers), beside the first set.
 enum {GroupPullFree=400,GroupCarry,GroupLoad,GestureBox,GroupRoster,GroupScan,GroupMarkers,GroupSignals,GroupShout,GroupRescue,LostCargoNotices,GroupMaterials,GroupSigns,StoryPanel,CaseMarkers,StatusScreen,KeepOwnLook,RiderPose,VehiclePush,ParkedVehicles,GroupVoidouts,GroupFootpaths,GroupWear,GroupZiplines,GroupBoard,GroupReplays,
-      RouteKey,BoardKey,HostileKey,CutsceneWindow,CutsceneWatch,HandoverKey,StrandboxKey,MyCharacter,ShowCharacters,SelfCharacter,JoinerCargo,OverlayBox,StyleStory,StyleTogether,StyleOwn,StyleReset,ShowAllBox,AdvancedBox,StyleWho,StyleMeans,StyleWatch,StyleNote,StyleForAll,StyleForAllFx,PortFx,SkipBtCamera,SkipResults,SkipLoadingWait,SkipKnownScenes,SkipAllScenes,HNewTest=869,HHelping=870,HSeeing,HWorld,HFights,HKeys,HStyle,HVeteran,EffectBase=900};   // EffectBase+n: the consequence line of advice::settings()[n]
+      RouteKey,BoardKey,HostileKey,CutsceneWindow,CutsceneWatch,HandoverKey,StrandboxKey,MyCharacter,ShowCharacters,SelfCharacter,JoinerCargo,OverlayBox,StyleStory,StyleTogether,StyleOwn,StyleReset,ShowAllBox,AdvancedBox,StyleWho,StyleMeans,StyleWatch,StyleNote,StyleForAll,StyleForAllFx,PortFx,SkipBtCamera,SkipResults,SkipLoadingWait,SkipKnownScenes,SkipAllScenes,FewCargoLabels,NoCargoLabels,HNewTest=869,HHelping=870,HSeeing,HWorld,HFights,HKeys,HStyle,HVeteran,EffectBase=900};   // EffectBase+n: the consequence line of advice::settings()[n]
 const std::pair<int,const char*> ExtraControls[]={{GroupPullFree,"group_pull_free"},{GroupCarry,"group_carry"},{GroupLoad,"group_load"},{GestureBox,"gestures"},{GroupRoster,"group_roster"},{GroupScan,"group_scan"},{GroupMarkers,"group_markers"},
       {GroupSignals,"group_signals"},{GroupShout,"group_shout"},{GroupRescue,"group_rescue"},{LostCargoNotices,"lost_cargo_notices"},{GroupMaterials,"group_materials"},{GroupSigns,"group_signs"},{StoryPanel,"story_panel"},{CaseMarkers,"case_markers"},{StatusScreen,"status_screen"},{OverlayBox,"overlay"},{KeepOwnLook,"keep_own_look"},{RiderPose,"rider_pose"},{VehiclePush,"vehicle_push"},{ParkedVehicles,"parked_vehicles"},{GroupVoidouts,"group_voidouts"},{GroupFootpaths,"group_footpaths"},{GroupWear,"group_wear"},
       {GroupZiplines,"group_ziplines"},{GroupBoard,"group_board"},{GroupReplays,"group_replays"},
-      {SkipBtCamera,"skip_bt_camera"},{SkipResults,"skip_results"},{SkipLoadingWait,"skip_loading_wait"},{SkipKnownScenes,"skip_known_scenes"},{SkipAllScenes,"skip_all_scenes"}};
+      {SkipBtCamera,"skip_bt_camera"},{SkipResults,"skip_results"},{SkipLoadingWait,"skip_loading_wait"},{SkipKnownScenes,"skip_known_scenes"},{SkipAllScenes,"skip_all_scenes"},{FewCargoLabels,"few_cargo_labels"},{NoCargoLabels,"no_cargo_labels"}};
 enum {Band=800,HelpLine,ScrollBar,HelpBack,HSaves=810,HTests,HMake,HRun,HRuns,HJobs,HJobImport,HGame,HGroup,HVoice,HLinks,HAbout,HUpdates,HHelp,HStory,HTogether,HOthers,HCutscenes,HMine,HInvite,StepBack=2000,StepTitle,NameFx,HostStyle,HostStyleChange,HostPort,HostShareLine,MainWhat,MainNowLine,PubOther,SubGame,SubGroup,SubChallenges,SubJobs,SubAbout};
 const std::pair<int,int> SubPages[]={{SubGame,PageSettings},{SubGroup,PageGroup},{SubAbout,PageAbout},{SubChallenges,PageChallenges},{SubJobs,PageJobs}};
 constexpr int SubRow=58;   // the height of the row of tiles above the pages of one tab
@@ -2060,7 +2060,7 @@ void layoutGroup(int W){
     row(299,JoinerCargo,W-col);y-=2;line(281,col,10);
     show(ShowCharacters,true);{int sh=optionH(ShowCharacters,W);place(ShowCharacters,X0,y,W,sh);y+=sh+8;}
     show(SelfCharacter,true);{int sh=optionH(SelfCharacter,W);place(SelfCharacter,X0,y,W,sh);y+=sh+8;}
-    head(HVeteran);box(SkipBtCamera,"skip_bt_camera");box(SkipResults,"skip_results");box(SkipLoadingWait,"skip_loading_wait");box(SkipKnownScenes,"skip_known_scenes");box(SkipAllScenes,"skip_all_scenes");
+    head(HVeteran);box(SkipBtCamera,"skip_bt_camera");box(SkipResults,"skip_results");box(SkipLoadingWait,"skip_loading_wait");box(SkipKnownScenes,"skip_known_scenes");box(SkipAllScenes,"skip_all_scenes");box(FewCargoLabels,"few_cargo_labels");box(NoCargoLabels,"no_cargo_labels");
     at(ShowAllBox,X0,y,W,th::sizes.checkRow);y+=th::sizes.checkRow+8;
     const bool edit=true;
     if(showAll){
@@ -2850,6 +2850,8 @@ void buildControls(){
     control(PageGroup,SkipLoadingWait,L"BUTTON",L"Loading screens close by themselves",BS_AUTOCHECKBOX);
     control(PageGroup,SkipKnownScenes,L"BUTTON",L"Skip scenes the game repeats",BS_AUTOCHECKBOX);
     control(PageGroup,SkipAllScenes,L"BUTTON",L"Skip every cutscene",BS_AUTOCHECKBOX);
+    control(PageGroup,FewCargoLabels,L"BUTTON",L"Fewer labels on loaded cargo",BS_AUTOCHECKBOX);
+    control(PageGroup,NoCargoLabels,L"BUTTON",L"No labels on loaded cargo",BS_AUTOCHECKBOX);
     control(PageGroup,RiderPose,L"BUTTON",L"Seated riders",BS_AUTOCHECKBOX);
     control(PageGroup,VehiclePush,L"BUTTON",L"Solid vehicles",BS_AUTOCHECKBOX);
     control(PageGroup,ParkedVehicles,L"BUTTON",L"Vehicles left for the others (everyone)",BS_AUTOCHECKBOX);

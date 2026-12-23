@@ -18,7 +18,7 @@ In no download yet. Checked with game-free tests; seen live only where an entry 
 - **Porters of the week.** F11 has a ranking that begins anew every Monday: points for jobs done, matches won, best runs held and for jobs of yours that others play. Needs a server of this version.
 - **A race starts with three, two, one,** and the checkpoint after the next one is shown too, with an arrow to it.
 - **A run has its own card.** Clock, best time, what to do next and how far, your place and the checkpoints at the top of the screen, instead of a caption over the game's gauges.
-- **I have played this before.** Five switches for players who know the game, each off until you want it, in every mode and alone: no camera swing when BTs are near, the pages after a
+- **I have played this before.** Switches for players who know the game, each off until you want it, in every mode and alone: no camera swing when BTs are near, the pages after a
   delivery go by themselves, loading screens close by themselves, and scenes are skipped, the repeated ones or all. Seen live.
 - **Strandbox: Surprise me.** One more thing to begin with: another whole job every time, a delivery, a race, a match, a boss or waves, with its places, enemies, weather and song. Play it
   as it is or change it.

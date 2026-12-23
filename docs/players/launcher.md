@@ -290,6 +290,8 @@ already uses is named under the key lists.
 | **Loading screens close by themselves** | A loading screen that is done does not wait for Resume Game |
 | **Skip scenes the game repeats** | Scenes you see again and again are skipped, new ones play |
 | **Skip every cutscene** | Every scene that can be skipped is skipped, the story too. In a group with a vote it votes for you |
+| **Fewer labels on loaded cargo** | On your vehicles and carriers one package of each kind keeps its name and light, the rest have none |
+| **No labels on loaded cargo** | Packages on your vehicles and carriers have no name and no light. Cargo on the ground is marked as before |
 
 | Choice | What it does | Who | Label |
 |---|---|---|---|

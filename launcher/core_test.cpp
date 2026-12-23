@@ -1020,7 +1020,7 @@ int main(int argc,char** argv) {
         // written only where the mod's own parser accepts it, so a session never fails to start because of a choice.
         using launcher::Group;using launcher::GroupChoices;
         auto cfgOk=[&](const launcher::Session& x){try{return launcher::config(x);}catch(const std::exception& e){require_exit_msg(false,std::string("a key choice never makes a config the mod refuses: ")+e.what());}return std::string();};
-        require_exit_msg(launcher::extras().size()==32,"thirty-two features have a box");
+        require_exit_msg(launcher::extras().size()==34,"thirty-four features have a box");
         {std::set<std::string> seen;for(auto& e:launcher::extras())require_exit_msg(seen.insert(e.key).second&&(GroupChoices{}.*e.field)==e.on,std::string("one entry each, at its default: ")+e.key);}
         // what each feature needs, written out here independently of the code under test
         auto expected=[&](const std::string& key,bool token,bool handover,bool buildReceived,const GroupChoices& c){
@@ -1056,8 +1056,9 @@ int main(int argc,char** argv) {
             require_exit_msg(launcher::groupChoicesConfig(zero).find("group_scan")==std::string::npos&&launcher::groupChoicesConfig(zero).find("group_carry")==std::string::npos,"features that need bodies are not written for zero bodies");}
         for(auto group:{Group::None,Group::Host,Group::Join}){   // "I have played this before": off is not written, on reaches the mod in every mode and alone, all of them wins over the repeated ones
             launcher::Session s;s.group=group;if(group!=Group::None){s.server="100.70.1.2";s.playerId=77;s.noticeToken="Ab12cd34";}
-            const auto off=launcher::config(s);require_exit_msg(off.find("skip_")==std::string::npos&&mod::parseConfig(off).skipScenes=="off","nothing goes by itself unless chosen");
-            s.choices.skipBtCamera=s.choices.skipKnownScenes=true;auto m=mod::parseConfig(launcher::config(s));require_exit_msg(m.skipBtCamera&&!m.skipResults&&m.skipScenes=="repeated","the camera and the repeated scenes");
+            const auto off=launcher::config(s);require_exit_msg(off.find("skip_")==std::string::npos&&off.find("cargo_labels")==std::string::npos&&mod::parseConfig(off).skipScenes=="off"&&mod::parseConfig(off).cargoLabels=="all","nothing goes by itself unless chosen");
+            s.choices.skipBtCamera=s.choices.skipKnownScenes=true;auto m=mod::parseConfig(launcher::config(s));require_exit_msg(m.skipBtCamera&&!m.skipResults&&m.skipScenes=="repeated"&&m.cargoLabels=="all","the camera and the repeated scenes");
+            s.choices.fewCargoLabels=true;require_exit_msg(mod::parseConfig(launcher::config(s)).cargoLabels=="few","one label of a kind");s.choices.noCargoLabels=true;require_exit_msg(mod::parseConfig(launcher::config(s)).cargoLabels=="none","none wins over fewer");
             s.choices.skipResults=s.choices.skipLoadingWait=s.choices.skipAllScenes=true;m=mod::parseConfig(launcher::config(s));require_exit_msg(m.skipBtCamera&&m.skipResults&&m.skipLoadingWait&&m.skipScenes=="all","everything goes by itself");}
         {   // all of them at once, with everything they build on, parse
             launcher::Session all;all.group=Group::Host;all.server="100.70.1.2";all.playerId=77;all.noticeToken="Ab12cd34";

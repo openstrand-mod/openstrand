@@ -1,9 +1,9 @@
 # I have played this before
 
-Four things the game shows a player again and again go by themselves. For players who know the game. Each is its own setting, off by default, and each player's own: nothing is sent,
+Things the game shows a player again and again go by themselves or stay away. For players who know the game. Each is its own setting, off by default, and each player's own: nothing is sent,
 nobody else is affected, and every step still runs, so what a delivery or a scene gives is given. Works in every mode and alone.
 
-Configuration: `skip_bt_camera`, `skip_results`, `skip_loading_wait`, `skip_scenes`. In the launcher: Group settings, **I have played this before**.
+Configuration: `skip_bt_camera`, `skip_results`, `skip_loading_wait`, `skip_scenes`, `cargo_labels`. In the launcher: Group settings, **I have played this before**.
 
 | Setting | Launcher | What it does |
 |---|---|---|
@@ -12,6 +12,8 @@ Configuration: `skip_bt_camera`, `skip_results`, `skip_loading_wait`, `skip_scen
 | `skip_loading_wait` | Loading screens close by themselves | A loading screen that is done does not wait for "Resume Game" |
 | `skip_scenes: "repeated"` | Skip scenes the game repeats | The scenes on the game's own list of repeated ones are skipped once they begin |
 | `skip_scenes: "all"` | Skip every cutscene | Every scene the game lets a player skip is skipped |
+| `cargo_labels: "few"` | Fewer labels on loaded cargo | Of the packages on a vehicle or a floating carrier one of each kind keeps its name, box and strand of light |
+| `cargo_labels: "none"` | No labels on loaded cargo | None of them has any |
 
 ## How it works
 
@@ -27,6 +29,10 @@ The code is `mod/flow.{h,cpp}` (pure, `flow_test.cpp`) and `Runtime::tickFlow` (
 - **Cutscenes.** The game counts how often 400 of its scenes were seen, the ones it shows again and again: `repeated` means those. A scene is skipped through the game's own skip, 0.4 s
   after it began, and 3 s after when other players are near and [cutscenes are followed](cutscene-follow.md), so that they hear of it. In a group with a [vote](cutscene-vote.md) it casts this player's
   vote instead. A scene that goes on after a film in it is asked again, every 4 s, eight times at most. A scene the game does not let a player skip plays.
+- **Labels on loaded cargo** (`mod/cargolabels.{h,cpp}`, `cargolabels_test.cpp`, `mod/mod_runtime_labels.cpp`). The game marks every package its porter has carried once, from 200 m, so a
+  full truck stands under a cloud of the same words. Five times a second the mod lists the packages that lie on a vehicle or a floating carrier, and leaves their records out of the
+  HUD's list of markers before the game sorts it, the way the game leaves one out itself. `few` keeps one for the same thing of the same order on the same vehicle. The package Sam is reaching for,
+  cargo on the ground, other players' and MULEs' cargo, bodies, goals and the marks of vehicles are never touched. The game's own option **Show Markers** hides every marker instead.
 
 ## On the other stores' versions
 

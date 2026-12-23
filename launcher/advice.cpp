@@ -133,6 +133,8 @@ const std::vector<Setting>& settings() {
             {"skip_loading_wait","Loading screens close by themselves","A loading screen that is done goes away without a key.","A loading screen that is done waits until you press Resume Game."},
             {"skip_known_scenes","Skip scenes the game repeats","Scenes the game shows again and again (handing in an order, the private room, the lift) are skipped by themselves. New ones play.","You skip the scenes you know yourself."},
             {"skip_all_scenes","Skip every cutscene","Every cutscene that can be skipped is skipped by itself, the story too. In a group with a vote, it votes for you.","Cutscenes play."},
+            {"few_cargo_labels","Fewer labels on loaded cargo","On your vehicles and carriers one package of each kind keeps its name and light, the rest have none. Cargo on the ground is marked as before.","Every package on a vehicle has its name and a strand of light."},
+            {"no_cargo_labels","No labels on loaded cargo","Packages on your vehicles and carriers have no name and no light. Cargo on the ground is marked as before, and so is the vehicle.","Every package on a vehicle has its name and a strand of light."},
             {"story_dialogs","Questions as dialogs","A friend's question to finish a story order early opens as a dialog of the game's own, where you agree or decline.","Questions to finish early come as short messages; you answer with the group panel's keys."},
             {"case_markers","Story cases on the map","Cases of a shared story order show where they lie on the ground, and the map marks each one. A friend carrying one is marked on their own marker.","You see shared story cases only in the game's own view and the story panel."},
             {"group_pull_free","Help a caught player struggle free","Press N next to a caught friend to help them.","A caught player has to struggle free alone."},
@@ -217,7 +219,7 @@ bool styleNamed(const std::string& name,Style& out) {
 }
 }
 bool shared(const std::string& key) {
-    for(auto own:{"quick_chat","spectate","gestures","group_roster","rider_pose","vehicle_push","story_dialogs","status_screen","overlay","keep_own_look","skip_bt_camera","skip_results","skip_loading_wait","skip_known_scenes","skip_all_scenes","my_character","show_characters","self_character","joiner_cargo"})if(key==own)return false;   // personal: never the host's style
+    for(auto own:{"quick_chat","spectate","gestures","group_roster","rider_pose","vehicle_push","story_dialogs","status_screen","overlay","keep_own_look","skip_bt_camera","skip_results","skip_loading_wait","skip_known_scenes","skip_all_scenes","few_cargo_labels","no_cargo_labels","my_character","show_characters","self_character","joiner_cargo"})if(key==own)return false;   // personal: never the host's style
     return setting(key)!=nullptr;
 }
 std::string rule(const Set& s) {

@@ -1412,16 +1412,16 @@ priority = 2
 
 [[feature]]
 id = "veteran"
-name = "I have played this before: no camera swing at BTs, the pages after a delivery, loading screens and cutscenes go by themselves"
+name = "I have played this before: no camera swing at BTs, the pages after a delivery, loading screens and cutscenes go by themselves, fewer labels on loaded cargo"
 pillar = "both"
 area = "session"
-keys = ["skip_bt_camera", "skip_results", "skip_loading_wait", "skip_scenes"]
+keys = ["skip_bt_camera", "skip_results", "skip_loading_wait", "skip_scenes", "cargo_labels"]
 status = "Experimental"
 verified = "2026-12-23"
 record = "docs/VERIFICATION.md#veteran"
 next = "live-test"
 task = "Play an hour with all of it on: every delivery gives its likes and grade, and no scene leaves the picture black or a menu open."
-test = "Setup: turn the five switches on under **Group settings**, **I have played this before**. Do: walk into a BT area, hand in two orders, rest in a private room and leave it. Expect: the camera stays where you look; after each hand-in you can walk on without a key; the likes and the grade are the same as without it."
+test = "Setup: turn the switches on under **Group settings**, **I have played this before**. Do: walk into a BT area, hand in two orders, rest in a private room and leave it. Expect: the camera stays where you look; after each hand-in you can walk on without a key; the likes and the grade are the same as without it; the packages on a loaded truck have no names over them."
 needs = "game"
 priority = 2
 

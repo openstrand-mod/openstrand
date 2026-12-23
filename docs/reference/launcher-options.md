@@ -28,10 +28,10 @@ The default of every option is the one in [configuration.md](configuration.md) a
 
 | Group | Count |
 |---|---|
-| Launcher controls with an explanation | 151 |
-| `launcher.ini` keys with an explanation | 86 |
-| Mod configuration keys listed | 131 |
-| Keys with a control of their own | 55 |
+| Launcher controls with an explanation | 153 |
+| `launcher.ini` keys with an explanation | 88 |
+| Mod configuration keys listed | 133 |
+| Keys with a control of their own | 57 |
 | Keys the launcher writes automatically | 44 |
 | Developer, lab and research keys (never exposed) | 26 |
 | Old key names kept in group play (not exposed) | 6 |
@@ -216,6 +216,8 @@ Opened by **Change...** on **Play**.
 | Loading screens close by themselves | `skip_loading_wait` | A loading screen that is done goes away without a key. For players who do not read the tips. Needs nothing else; works in every mode and alone. | next game start | me | New — please test |
 | Skip scenes the game repeats | `skip_known_scenes` | Scenes the game shows again and again, as handing in an order, the private room and the lift, are skipped by themselves; new ones play. In a group with a vote it votes for you. Needs nothing else; works in every mode and alone. | next game start | me | New — please test |
 | Skip every cutscene | `skip_all_scenes` | Every cutscene that can be skipped is skipped by itself, the story too. In a group with a vote it votes for you. For players who have seen it all. Needs nothing else; works in every mode and alone. | next game start | me | New — please test |
+| Fewer labels on loaded cargo | `few_cargo_labels` | On your vehicles and carriers one package of each kind keeps its name and light, the rest have none. Cargo on the ground is marked as before. For players who know the game. Needs nothing else; works in every mode and alone. | next game start | me | New — please test |
+| No labels on loaded cargo | `no_cargo_labels` | Packages on your vehicles and carriers have no name and no light. Cargo on the ground is marked as before, and so is the vehicle. For players who know the game. Needs nothing else; works in every mode and alone. | next game start | me | New — please test |
 | My character | `my_character` | Others see you as this character, and with See myself as my character on, so do you. A few characters that draw nothing outside their cutscene are not offered, and a server may allow only some. Sam, Fragile and Cliff (naked) are naked on purpose. | next game start | me | New — please test |
 | Host's cargo in my game | `joiner_cargo` | First join of a shared story: your game holds a copy of the host's loose cargo. Ask shows a question in the game; Keep, Story cargo and gear only, or Put aside what the host carries answer it for you. Put aside items are kept safe on the server; F9 in the game gives them back. | next game start | me | New — please test |
 | Show other players as their characters | `show_characters` | See the other players as the characters they chose. A player may pick a naked body on purpose (Sam, Fragile or Cliff, as in their cutscenes): that is not a fault. Off draws everyone as Sam, which is easier on a weak PC. | next game start | me | New — please test |
@@ -332,6 +334,8 @@ Every key of [configuration.md](configuration.md) except the [retired keys](conf
 | `skip_loading_wait` | false; written only when on | Group settings: its own box under I have played this before | Experimental 2026-12-23 | me |
 | `skip_known_scenes` | false; written only when on, as `skip_scenes: repeated` | Group settings: its own box under I have played this before | Experimental 2026-12-23 | me |
 | `skip_all_scenes` | false; written only when on, as `skip_scenes: all` | Group settings: its own box under I have played this before | Experimental 2026-12-23 | me |
+| `few_cargo_labels` | false; written only when on, as `cargo_labels: few` | Group settings: its own box under I have played this before | Experimental 2026-12-23 | me |
+| `no_cargo_labels` | false; written only when on, as `cargo_labels: none` | Group settings: its own box under I have played this before | Experimental 2026-12-23 | me |
 | `my_character` | sam (mod and launcher); written only for a character that is offered and allowed by the server's rule | Group settings: My character drop-down (Recommended, then All characters sorted by name; a character not offered or not allowed is grey with its reason) | not tracked | me |
 | `joiner_cargo` | ask; written to the mod only for host, order or merge, in group play | Group settings: Host's cargo in my game drop-down | not tracked | me |
 | `show_characters` | on (mod and launcher); written only when off | Group settings: its own box, under My character | not tracked | me |

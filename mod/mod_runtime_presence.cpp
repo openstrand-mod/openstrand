@@ -405,7 +405,7 @@ namespace mod_runtime {
         orderCaseTried=true;try{orderCaseCreate=mod::orderload::nativeCreate(*sampler);}catch(const std::exception& e){note((std::string("ORDERLOAD unavailable: ")+e.what()+"\n").c_str());
             health.unavailable("order_cargo","cannot make a friend's dropped case here (the game's cargo function differs); cases still reach you when you take them",mod::nowMs());}}
     bool Runtime::sampleControls(){
-        ++gameFrames;   // every game frame (the frame rate, logged each minute: FRAMES)
+        ++gameFrames;++paceFrames;   // every game frame (the frame rate, logged each minute: FRAMES; and the lab's `labels pace`)
         if(!controlsWanted.load(std::memory_order_acquire)||!sampler)return false;
         std::unique_lock<std::mutex> g(controlsLock,std::try_to_lock);if(!g||!controlEntity)return false;
         std::array<uint8_t,ds::AnimationBoolBytes> held{};std::array<float,ds::AnimationFloats> floats{};

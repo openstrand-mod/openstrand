@@ -33,7 +33,7 @@ struct GroupChoices {
         groupWear=true,
          groupZiplines=true,groupBoard=true,groupPullFree=true,groupScan=false,groupRoster=true,groupCarry=true,
          groupSignals=true,groupShout=true,groupRescue=true,lostCargoNotices=true,groupMaterials=true,groupSigns=true,storyPanel=true,
-         skipBtCamera=false,skipResults=false,skipLoadingWait=false,skipKnownScenes=false,skipAllScenes=false,   // "I have played this before" (the mod's skip_bt_camera, skip_results, skip_loading_wait, skip_scenes): the player's own, in every mode and alone, no style touches them
+         skipBtCamera=false,skipResults=false,skipLoadingWait=false,skipKnownScenes=false,skipAllScenes=false,fewCargoLabels=false,noCargoLabels=false,   // "I have played this before" (the mod's skip_bt_camera, skip_results, skip_loading_wait, skip_scenes, cargo_labels): the player's own, in every mode and alone, no style touches them
          keepOwnLook=true,    // keep_own_look: the player's own look is put back after a start from another player's save; on in every mode, written only when turned off
          statusScreen=true,   // status_screen: the mod status screen (F5), on in every mode; written only when turned off (the mod defaults to on)
          overlay=true,        // overlay: what the mod draws over the game (title card, scoreboard, finder, building from the air); written only when turned off

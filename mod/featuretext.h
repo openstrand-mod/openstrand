@@ -68,6 +68,8 @@ inline constexpr Text Table[]={
     {"skip_loading_wait","Loading screens close by themselves","A loading screen that is done goes away without a key.","Group settings"},
     {"skip_known_scenes","Skip scenes the game repeats","Scenes the game shows again and again, as handing in an order, the private room and the lift, are skipped by themselves; new ones play.","Group settings"},
     {"skip_all_scenes","Skip every cutscene","Every cutscene that can be skipped is skipped by itself, the story too.","Group settings"},
+    {"few_cargo_labels","Fewer labels on loaded cargo","On your vehicles and carriers one package of each kind keeps its name and light, the rest have none.","Group settings"},
+    {"no_cargo_labels","No labels on loaded cargo","Packages on your vehicles and carriers have no name and no light.","Group settings"},
     {"my_character","My character","Others see you as this character, and with See myself as my character on, so do you.","Group settings"},
     {"joiner_cargo","Host's cargo in my game","First join of a shared story: your game holds a copy of the host's loose cargo.","Group settings"},
     {"show_characters","Show other players as their characters","See the other players as the characters they chose.","Group settings"},

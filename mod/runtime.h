@@ -945,7 +945,7 @@ struct Runtime final {
     // seen. Reads only; the porter of the last tick (readPorter checks the manager still belongs to it).
     // Its own lock (the runtime's is held by the network thread every few milliseconds); the tick says whether it is wanted.
     std::mutex controlsLock;std::atomic<bool> controlsWanted{false};
-    std::atomic<uint64_t> gameFrames{0},gameFramesAt{0};
+    std::atomic<uint64_t> gameFrames{0},gameFramesAt{0},paceFrames{0};
     bool sampleControls();
     mod::carryplace::SlotCache handSlots;uint8_t handsNoted=0;
     // Floating carriers (carts.h): what this porter tows.
@@ -1571,6 +1571,8 @@ struct Runtime final {
     bool flyEditing=false,flyWanted=false,flyLocked=false,flyPadUsed=false,flyPlay=false;FlyReturn flyReturn=FlyReturn::No;uint64_t flyReturnFrom=0,flySettleMs=0,flySayUntil=0;
     std::optional<mod::flycam::View> flyResume;std::unique_ptr<mod::flyedit::Hand> flyHand;mod::flyedit::Aim flyAim;std::string flySay;bool flyGood=false,flyWriting=false;std::string flyTyped;mod::jobeditor::Writing flyAsks;std::vector<std::string> flyIdeas;size_t flyIdea=0;bool flyAsked=false,flyReady=false;uint16_t flyWritePad=0xffff;void flyWrite(bool on);bool flyType(uint64_t now);void flySave();void flyBegin(const std::string& id,const mod::flyedit::Point& at,uint64_t now);bool flyKeys=false,flyCursor=false,flyClick=false;float flyCx=0,flyCy=0,flyWasX=0,flyWasY=0;uint64_t flySaidAt=0;std::array<bool,9> flySlots{};std::unique_ptr<mod::creator::Painter> flyPainter;mod::creator::View flyView();uint64_t flySaved=0;mod::dialog::Lock flyLock;
     // A job's structures in this game (stageset.h): the draft's while it is edited, else the loaded job's.
+    struct LabelsPace {unsigned left=0,half=0,pairs=0;bool none=false,counting=false;uint64_t at=0;std::chrono::steady_clock::time_point from{};double taken[2]{},all=0,without=0,sum=0,squares=0;};
+    LabelsPace pace;void labelsPace(uint64_t now);   // the lab's `labels pace`
     bool labelsLab=false;uint64_t labelsAt=0,labelsNoted=0;static mod::cargolabels::Board& labelBoard();void tickLabels(uint64_t now);void labelsLine(const std::string& text);   // mod_runtime_labels.cpp
     std::optional<mod::scenery::Set> scenerySet;uint64_t sceneryAt=0,sceneryLowAt=0;std::string sceneryLowOf;std::map<size_t,std::pair<uint64_t,double>> sceneryLows;int sceneryLow=0;bool sceneryNoted=false;std::vector<mod::scenery::Want> sceneryLab;void tickScenery(uint64_t now);bool sceneryCovers() const;void sceneryLine(const std::string& text);   // mod_runtime_scenery.cpp
     mod::stageset::Set stageSet;uint64_t stageAt=0,stagePorter=0;std::vector<mod::stageset::Want> stageWants;std::set<uint32_t> stageGiven;bool stageNoted=false;void tickStageSet(uint64_t now);
