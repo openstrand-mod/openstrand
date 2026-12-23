@@ -165,6 +165,7 @@ constexpr int INVALID_SOCKET=-1;
 #include "repguard.h"
 #include "answerguard.h"
 #include "routeguard.h"
+#include "daylight.h"
 #include "serverworld.h"
 #include "livebuild.h"
 #include "groupsigns.h"
