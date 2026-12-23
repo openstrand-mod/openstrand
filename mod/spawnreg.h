@@ -274,7 +274,10 @@ bool putThere(double offM,uint64_t refusedSince,uint64_t nowMs);
 // target or beside the porter (nearPorter: the forced destination's MinPorterM refusal), so the patrol does not walk
 // it off again; it stands there until it refuses again. Unknown live: whether the walk a switch starts takes the
 // forced destination (the record has only walks of the game's own plan taking it).
-constexpr double LostM=60.0;constexpr uint64_t NudgeAfterMs=1000,NudgeEveryMs=3000,GiveUpMs=15000;
+// A walk begins about 5 s after the switch (live wu1): nudged again every 3 s, as it was until 2026-12-24, nobody ever set off, and every follower
+// was put there after 15 s (live co1). walkOnly: one who comes for the porter is never put beside him, however far he is.
+constexpr double LostM=60.0;constexpr uint64_t NudgeAfterMs=1000,NudgeEveryMs=12000,GiveUpMs=40000;
+constexpr double LegM=60.0,LegOffM=15.0;   // the way laid for a follower: at most this long towards the porter, and laid anew when it ends so far from him
 enum class Unstick:uint8_t {None,Nudge,PutThere,Release};
 struct UnstickIn {
     double offM=0;              // from its target, on the ground plane
@@ -282,6 +285,7 @@ struct UnstickIn {
     bool nearPorter=false;      // refused because it is beside the porter (mulegoal::NearPorter)
     bool canNudge=false;        // a walk can be started (the group's path exists or can be made, the API is there)
     bool nudged=false;          // it holds the group's path only because a nudge gave it (follow groups)
+    bool walkOnly=false;        // never put there (move.mode=follow with move.engage: Comes for you)
     bool ownPatrol=false;       // its group walks a patrol path of its own (route, hold): never nudged nor released,
                                 // the putThere rule alone (live: route MULEs nudged lost their route visits)
     uint64_t refusedSince=0,lastNudgeMs=0,nowMs=0;   // refusedSince: as putThere (0 none); lastNudgeMs 0: never

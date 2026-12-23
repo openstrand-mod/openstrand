@@ -112,8 +112,9 @@ namespace mod_runtime {
                                 regState->patrolPaths.assign(*sampler,key,aid,a,patrolGate(true),*regState->patrolApi,plog);
                             }
                             if(!w.nativeSince)w.nativeSince=now;
+                            if(!w.movedAt||std::hypot(at[0]-w.movedFrom[0],at[1]-w.movedFrom[1])>=pp::MovedM){w.movedFrom=at;w.movedAt=now;}
                             // The stall check reads the game's patrol's own nodes: steering must not hide a dead patrol.
-                            if(!own->onceFinished.count(aid)&&pp::nativeStalled(w.nativeSince,now,regState->patrolVisits.nativeVisited(a))){
+                            if(!own->onceFinished.count(aid)&&pp::nativeStalled(w.nativeSince,now,regState->patrolVisits.nativeVisited(a),w.movedAt)){
                                 // Research unknown: a camp-less member may not enter the game's patrol at all. It keeps the
                                 // path (torn down with the group) and walks by the forced destination from now on.
                                 w.nativeStalled=true;w.leashed=false;++regState->patrolStalls;w.patrol=steerOn();
@@ -150,14 +151,14 @@ namespace mod_runtime {
                 const double off=std::hypot(at[0]-(*target)[0],at[1]-(*target)[1]);
                 // Walk first (spawnreg::unstick): a member that stands is switched onto its group's own path so the game
                 // starts a walk the forced destination can redirect; put there only as the last resort.
-                sr::UnstickIn un;un.offM=off;un.refused=!why.empty()&&why!=mg::Pending;un.nearPorter=why==mg::NearPorter;un.nudged=w.nudged;un.ownPatrol=walksOwnPath(g);
+                sr::UnstickIn un;un.offM=off;un.refused=!why.empty()&&why!=mg::Pending;un.nearPorter=why==mg::NearPorter;un.nudged=w.nudged;un.ownPatrol=walksOwnPath(g);un.walkOnly=follow&&engage>0;
                 un.refusedSince=w.refusedSince;un.lastNudgeMs=w.lastNudge;un.nowMs=now;
                 un.canNudge=walkStart&&patrolGate(true).lab&&(regState->patrolPaths.forGroup(key)||regState->patrolPaths.fallbackReason(key).empty())&&(regState->patrolApi||ensurePatrolApi());
                 const auto u=sr::unstick(un);
                 if(u==sr::Unstick::Release){
                     if(regState->patrolApi&&regState->patrolPaths.release(*sampler,key,aid,patrolGate(true),*regState->patrolApi))w.nudged=false;}
                 else if(u==sr::Unstick::Nudge){w.lastNudge=now;
-                    const uint64_t own=ensureGroupPatrolPath(key,g,k->family!=sr::Family::Mule,*target);   // a group with no patrol of its own: a loop round this target
+                    const uint64_t own=ensureGroupPatrolPath(key,g,k->family!=sr::Family::Mule,*target,follow?std::optional<sr::Vec3>(at):std::nullopt);   // a follower: a way laid from him to the porter; else a loop round this target
                     auto plog=[this](const std::string& row){note(row.c_str());};
                     if(own&&regState->patrolPaths.assign(*sampler,key,aid,a,patrolGate(true),*regState->patrolApi,plog)){++w.nudges;w.nudged=!walksOwnPath(g);   // the path is not its patrol: released on arrival
                         if(++regState->walkNudges[key]%20==1)say("member "+std::to_string(i)+" "+std::to_string(int(off))+" m off its "+(follow?"porter":route?"route":"hold loop")
@@ -206,8 +207,14 @@ namespace mod_runtime {
     }
 #endif
 #ifndef MOD_FAKE_NETWORK
-    uint64_t Runtime::ensureGroupPatrolPath(uint32_t key,const mod::spawnreg::Group& g,bool forSoldier,std::optional<mod::spawnreg::Vec3> walkAt){
+    uint64_t Runtime::ensureGroupPatrolPath(uint32_t key,const mod::spawnreg::Group& g,bool forSoldier,std::optional<mod::spawnreg::Vec3> walkAt,std::optional<mod::spawnreg::Vec3> walkFrom){
         namespace pp=mod::patrolpath;namespace sr=mod::spawnreg;
+        // A follower's way: a leg towards the porter. The one there is stays while it ends near him; else it is taken up and laid anew.
+        if(walkFrom&&walkAt){const double dx=(*walkAt)[0]-(*walkFrom)[0],dy=(*walkAt)[1]-(*walkFrom)[1],far=std::hypot(dx,dy);
+            if(far>sr::LegM){const double part=sr::LegM/far;walkAt=sr::Vec3{(*walkFrom)[0]+dx*part,(*walkFrom)[1]+dy*part,(*walkFrom)[2]+((*walkAt)[2]-(*walkFrom)[2])*part};}
+            if(const auto* old=regState->patrolPaths.forGroup(key)){const auto& end=old->points.back();
+                if(old->once&&std::hypot(end[0]-(*walkAt)[0],end[1]-(*walkAt)[1])<=sr::LegOffM)return old->address;
+                if(!regState->patrolApi||!regState->patrolPaths.teardownGroup(*sampler,sampler->base,key,patrolGate(true),*regState->patrolApi,[this](const std::string& row){note(row.c_str());}))return old->address;}}
         if(const auto* existing=regState->patrolPaths.forGroup(key))return existing->address;
         const std::string mode=g.p.options.get("move.mode");
         const bool route=mode=="route",follow=mode=="follow",hold=g.p.behaviour==sr::Behaviour::Hold;
@@ -215,6 +222,7 @@ namespace mod_runtime {
         pp::Spec spec;spec.type=forSoldier?pp::PathType::Warrior:pp::PathType::Mule;
         if(route){spec.points=pp::preparePoints(g.p.route,groundFor(g.p));spec.backAndForth=g.p.routeMode=="pingpong";spec.once=g.p.routeMode=="once";}
         else if(hold&&!follow){spec.points=pp::preparePoints(pp::buildHoldPoints(g.p.at,radius),groundFor(g.p));}
+        else if(walkFrom&&walkAt){spec.points=pp::preparePoints({*walkFrom,*walkAt},groundFor(g.p));spec.once=true;}
         else if(forSoldier||walkAt){spec.points=pp::preparePoints(pp::buildHoldPoints(walkAt?*walkAt:g.p.at,sr::LeashRingM),groundFor(g.p));}
         else return 0;   // MULE roam/follow does not need a mod-owned patrol path
         auto log=[this](const std::string& row){note(row.c_str());};

@@ -498,13 +498,18 @@ spawnreg::Patrol steerPatrol(const std::vector<Vec3>& points, spawnreg::RouteMod
     return p;
 }
 
-bool nativeStalled(uint64_t sinceMs, uint64_t nowMs, std::optional<int64_t> visited) {
+bool nativeStalled(uint64_t sinceMs, uint64_t nowMs, std::optional<int64_t> visited, uint64_t movedMs) {
     if (!sinceMs || nowMs < sinceMs) return false;
 #ifdef MUTANT_PATROLPATH_STALL_EARLY
     return visited.value_or(0) == 0;
 #else
 #ifndef MUTANT_PATROLPATH_UNREAD_WAITS
     if (!visited) return nowMs - sinceMs >= UnreadStallMs;
+#endif
+#ifndef MUTANT_PATROLPATH_LONG_LEG
+    if (movedMs > sinceMs && movedMs <= nowMs) sinceMs = movedMs;
+#else
+    (void)movedMs;
 #endif
     return nowMs - sinceMs >= StallMs && visited.value_or(0) == 0;
 #endif

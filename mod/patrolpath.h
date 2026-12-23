@@ -110,8 +110,11 @@ constexpr uint64_t StallMs = 30000;
 // toward the porter meanwhile and reached no steered node before the matrix read `visited`).
 constexpr uint64_t UnreadStallMs = 5000;
 // True when the member's native patrol on our path counts as stalled: watched since `sinceMs` (0: not watched yet),
-// and either no node read at all (visited unread) for UnreadStallMs, or no node transition (visited 0) for StallMs.
-bool nativeStalled(uint64_t sinceMs, uint64_t nowMs, std::optional<int64_t> visited);
+// and either no node read at all (visited unread) for UnreadStallMs, or no node transition (visited 0) for StallMs. movedMs: when
+// it last got MovedM on. Who walks is not stalled, however long the way to the next node is: a leg of 80 m takes over a
+// minute, and until 2026-12-24 its walker was turned back to the first node after 30 s (live wu1).
+constexpr double MovedM = 3.0;
+bool nativeStalled(uint64_t sinceMs, uint64_t nowMs, std::optional<int64_t> visited, uint64_t movedMs = 0);
 
 // The hold leash (behaviour hold with a mod-owned path): the game's patrol walks the group's loop, but an alerted member
 // may leave it after the porter (live mx9: an alert soldier 23 m from its hold point). A held member farther than

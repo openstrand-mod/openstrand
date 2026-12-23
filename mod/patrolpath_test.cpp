@@ -515,6 +515,9 @@ void testStall() {
     CHECK(nativeStalled(1000, 1000 + StallMs, int64_t(0)));
     CHECK(!nativeStalled(1000, 1000 + StallMs, int64_t(1)));          // it walks
     CHECK(!nativeStalled(5000, 1000, std::nullopt));                  // clock before since
+    CHECK(!nativeStalled(1000, 1000 + 2 * StallMs, int64_t(0), 1000 + 2 * StallMs - 500));   // on his way to a node 80 m off
+    CHECK(nativeStalled(1000, 1000 + 2 * StallMs, int64_t(0), 1000 + StallMs));               // he walked, and stands since
+    CHECK(nativeStalled(1000, 1000 + UnreadStallMs, std::nullopt, 1000 + UnreadStallMs));      // no node read: wandering is not walking the path
 }
 
 void testVisitTracker() {

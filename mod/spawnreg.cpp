@@ -515,12 +515,17 @@ Unstick unstick(const UnstickIn& in){
     if(in.nudged&&(off<=ArriveM||in.nearPorter))return Unstick::Release;
 #endif
     if(!in.refused||in.nearPorter)return Unstick::None;
-    if(!in.canNudge)return putThere(off,in.refusedSince,in.nowMs)?Unstick::PutThere:Unstick::None;
-    if(off>LostM)return Unstick::PutThere;
+#ifndef MUTANT_SPAWNREG_WALKER_PUT
+    const bool may=!in.walkOnly;
+#else
+    const bool may=true;
+#endif
+    if(!in.canNudge)return may&&putThere(off,in.refusedSince,in.nowMs)?Unstick::PutThere:Unstick::None;
+    if(may&&off>LostM)return Unstick::PutThere;
     if(off<=StuckM||!in.refusedSince||in.nowMs<in.refusedSince)return Unstick::None;
     const uint64_t refusing=in.nowMs-in.refusedSince;
 #ifndef MUTANT_SPAWNREG_PUT_FIRST
-    if(refusing>=GiveUpMs)return Unstick::PutThere;
+    if(may&&refusing>=GiveUpMs)return Unstick::PutThere;
 #else
     if(refusing>=StuckMs)return Unstick::PutThere;   // the old rule: put there before a walk had its time
 #endif

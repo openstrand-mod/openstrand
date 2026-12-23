@@ -319,7 +319,7 @@ struct Runtime final {
         return mode=="route"||(g.p.behaviour==mod::spawnreg::Behaviour::Hold&&mode!="follow");}
     // walkAt: the path of a group with no patrol of its own (follow, or a convoy copy's roam), made on the first need
     // only to start a member's walk (spawnreg::unstick): a hold loop round that point (the member's target then).
-    uint64_t ensureGroupPatrolPath(uint32_t key,const mod::spawnreg::Group& g,bool forSoldier,std::optional<mod::spawnreg::Vec3> walkAt=std::nullopt);
+    uint64_t ensureGroupPatrolPath(uint32_t key,const mod::spawnreg::Group& g,bool forSoldier,std::optional<mod::spawnreg::Vec3> walkAt=std::nullopt,std::optional<mod::spawnreg::Vec3> walkFrom=std::nullopt);
 #endif
     // ---- Beaten in a fight: each member's life (spawnreg.h life::), the registry's Backend::standing and `lifestate` ----
     struct LifeMember {uint32_t id=0;uint64_t actor=0;mod::spawnreg::life::Body body=mod::spawnreg::life::Body::Other;};
@@ -542,7 +542,7 @@ struct Runtime final {
     // start; nudges, forced, puts (mstate): walks started, forced destinations written, times put there (teleported).
     // Each node its steering Patrol advances past is counted in patrolVisits with the native ones (one counter).
     struct Walker {uint64_t actor=0;mod::spawnreg::Patrol patrol;bool aware=false,asleep=false,life=false,speed=false,nativeStalled=false,leashed=false,engaged=false,steering=false,nudged=false;
-        uint64_t nativeSince=0,refusedSince=0,lastNudge=0;uint32_t nudges=0,forced=0,puts=0;
+        uint64_t nativeSince=0,refusedSince=0,lastNudge=0,movedAt=0;mod::spawnreg::Vec3 movedFrom{};uint32_t nudges=0,forced=0,puts=0;
         // sync=authority: puppet (another game's member here: placed by tickPuppets), slept (its AI asleep by that rule,
         // woken when this game takes it); puppetAt, yaw: the last step; steps, snaps, sleeps, wakes: counters.
         bool puppet=false,slept=false;uint64_t puppetAt=0;double puppetYaw=0;uint32_t puppetSteps=0,puppetSnaps=0,sleeps=0,wakes=0;};
