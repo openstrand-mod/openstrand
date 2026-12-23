@@ -5,8 +5,8 @@
 # ==== In the game: the catalogue of the Strandbox (shelves, things, one line about each)
 Begin with	이걸로 시작
 Delivery	배달
-Crates here, a delivery point there, and MULEs on the way.	여기엔 화물 상자, 저기엔 배달 지점, 길목엔 멀들이 있어요.
-Race	레이스
+Crates here, a delivery point there, and MULEs on the way.	여기엔 화물 상자, 저기엔 배달 지점, 길목엔 뮬들이 있어요.
+Race	경주
 Four checkpoints and two trikes to reach them with.	체크포인트 네 곳, 그곳에 갈 트라이크 두 대.
 Team battle	팀 대결
 Two teams, three zones. Hold more of them than the others.	두 팀, 세 구역. 더 많이 차지하면 이겨요.
@@ -15,17 +15,17 @@ A zone to hold in a storm, with cover around it.	폭풍 속에서 지켜야 할 
 Ambush	매복
 A quiet road, until someone walks into the wrong place.	조용한 길, 누군가 엉뚱한 곳에 들어서기 전까지요.
 Last stand	최후의 방어
-A watchtower, a shelter, and MULEs who keep coming.	감시탑과 쉼터, 끝없이 몰려오는 멀들.
+A watchtower, a shelter, and MULEs who keep coming.	감시탑과 셸터, 끝없이 몰려오는 뮬들.
 Heist	습격
 The cargo is in their camp. Get in, get it, get out.	화물은 적의 캠프에 있어요. 들어가서, 챙기고, 빠져나와요.
 Through the BTs	BT 사이로
 One small crate, and the dead between you and its place.	작은 상자 하나, 그리고 목적지까지 가로막는 죽은 자들.
 Boss fight	보스전
-A titan, a shelter to hide in, and points for beating it.	타이탄 한 마리, 숨을 쉼터, 쓰러뜨리면 점수.
+A titan, a shelter to hide in, and points for beating it.	타이탄 한 마리, 숨을 셸터, 쓰러뜨리면 점수.
 Surprise me	아무거나
 What it is about	주제
 Who is in the way	가로막는 상대
-What to ride	탈것
+What to ride	탈 차량
 The weather	날씨
 No idea yet? A new job every time, to play as it is or to change.	아이디어가 없나요? 매번 새 임무가 나와요. 그대로 하거나 바꿔도 돼요.
 The job	임무
@@ -43,14 +43,14 @@ Compete	경쟁
 Capture zone	점령 구역
 A point a second for whoever holds it alone.	혼자 차지한 사람에게 초당 1점.
 Scenes	장면
-MULE camp	멀 캠프
-Tents, crates and sandbags, and six MULEs who live there.	텐트, 상자, 모래주머니, 그리고 여기 사는 멀 여섯 명.
+MULE camp	뮬 캠프
+Tents, crates and sandbags, and six MULEs who live there.	텐트, 상자, 모래주머니, 그리고 여기 사는 뮬 여섯 명.
 Dead street	죽은 거리
 Ruins on both sides, wrecks and rubble between them.	양쪽엔 폐허, 그 사이엔 잔해와 부서진 차.
 Container yard	컨테이너 부지
 Lanes and corners: good cover for a match.	길목과 모퉁이, 대결하기 좋은 엄폐물이 많아요.
 Roadblock	도로 봉쇄
-Cars across the way and four MULEs behind them.	길을 막은 차들, 그 뒤에 멀 넷.
+Cars across the way and four MULEs behind them.	길을 막은 차들, 그 뒤에 뮬 넷.
 Trench	참호
 A line of trench with dead soldiers and a gun.	죽은 병사들과 총이 있는 참호 한 줄.
 Bombed square	폭격 맞은 광장
@@ -65,21 +65,21 @@ Heavy to carry.	들기 무거워요.
 Ceramics crate	세라믹 상자
 Chemicals crate	화학물질 상자
 Middling to carry.	들기에 적당해요.
-Special alloys crate	특수 합금 상자
+Special alloys crate	특수합금 상자
 The heaviest crate.	가장 무거운 상자.
-Chiral crystals	키랄 결정
+Chiral crystals	카이랄 결정
 Light, and worth picking up.	가볍고 챙길 만해요.
-Vehicles	탈것
+Vehicles	차량
 Reverse trike	리버스 트라이크
 Fast, light, and it jumps.	빠르고 가볍고 점프도 해요.
 Truck	트럭
 Slow and strong: carries a lot of cargo.	느리지만 튼튼해요. 화물을 많이 실어요.
 Structures	구조물
-Timefall shelter	타임폴 쉼터
+Timefall shelter	타임폴 셸터
 Keeps the timefall off. Rest and repair cargo under it.	타임폴을 막아줘요. 그 아래서 쉬고 화물을 수리해요.
 Generator	발전기
-Charges vehicles and gear next to it.	옆에 있는 탈것과 장비를 충전해요.
-Postbox	우편함
+Charges vehicles and gear next to it.	옆에 있는 차량과 장비를 충전해요.
+Postbox	포스트박스
 Stores cargo for everyone.	모두를 위해 화물을 보관해요.
 Watchtower	감시탑
 Climb it to look far and mark what you see.	올라가서 멀리 보고 눈에 띄는 것을 표시해요.
@@ -89,7 +89,7 @@ Bridge, 30 m	다리 30 m
 Crosses up to 30 metres.	최대 30미터까지 건너요.
 Bridge, 45 m	다리 45 m
 Crosses up to 45 metres.	최대 45미터까지 건너요.
-Chiral bridge	키랄 다리
+Chiral bridge	카이랄 다리
 A light bridge over a chasm.	협곡 위의 빛의 다리.
 Jump ramp	점프대
 Sends a trike flying.	트라이크를 날려 보내요.
@@ -145,7 +145,7 @@ Research station	연구 기지
 Observatory and weather station.	관측소와 기상 관측소.
 Farm	농장
 The farm, whole.	통째로 담은 농장.
-Private room	개인실
+Private room	프라이빗룸
 What is in Sam's room, without Sam.	샘이 없는 샘의 방.
 Road	도로
 Lanes to drive on. Tilt one and it is a ramp.	달릴 수 있는 차선. 기울이면 경사로가 돼요.
@@ -166,8 +166,8 @@ Silos, chimneys and water tanks.	사일로, 굴뚝, 물탱크.
 Pipe and tunnel	파이프와 터널
 Pipes, ducts, sewers to crawl through.	파이프, 덕트, 기어서 지나가는 하수관.
 Camps	캠프
-MULE camp tent	멀 캠프 텐트
-The tents MULEs live in. Solid, with doors.	멀이 사는 텐트. 튼튼하고 문이 있어요.
+MULE camp tent	뮬 캠프 텐트
+The tents MULEs live in. Solid, with doors.	뮬이 사는 텐트. 튼튼하고 문이 있어요.
 Old tent	낡은 텐트
 Collapsed, worn, left behind.	무너지고 해진 채 버려졌어요.
 Barricade	바리케이드
@@ -222,7 +222,7 @@ Black, sharp and hard to walk on.	검고 날카로워 걷기 힘들어요.
 Rock	바위
 From a stone to a boulder like a house.	돌멩이부터 집만 한 바위까지.
 Earth and beach	흙과 해변
-Mounds, craters and beaches.	둔덕, 분화구, 해변.
+Mounds, craters and beaches.	둔덕, 크레이터, 해변.
 Tree	나무
 Alive, dead and burnt.	산 나무, 죽은 나무, 불탄 나무.
 Grass and plants	풀과 식물
@@ -245,12 +245,12 @@ Holds the rain back here.	이곳에서 비를 막아줘요.
 Enemies	적
 Patrol point	순찰 지점
 Choose an enemy, then place where it should walk.	적을 고른 다음, 걸어갈 곳을 놓아요.
-MULE	멀
+MULE	뮬
 Wants your cargo, and throws spears to get it.	화물을 노리고 창을 던져요.
 Homo Demens	호모 데멘스
-Like a MULE, but shoots to kill.	멀과 비슷하지만 죽이려고 쏴요.
-Friendly MULE	아군 멀
-A MULE on your side.	내 편인 멀.
+Like a MULE, but shoots to kill.	뮬과 비슷하지만 죽이려고 쏴요.
+Friendly MULE	아군 뮬
+A MULE on your side.	내 편인 뮬.
 Soldier, WW1	병사, 1차 대전
 A skeleton soldier from the trenches.	참호에서 온 해골 병사.
 Soldier, WW2	병사, 2차 대전
@@ -301,7 +301,7 @@ Lion catcher	사자 캐처
 A lion of tar: fast, and it leaps.	타르로 된 사자. 빠르고 뛰어올라요.
 Ghost catcher	유령 캐처
 Rises where you stand, and grabs.	서 있는 곳에서 솟아올라 붙잡아요.
-Higgs	히그스
+Higgs	힉스
 The man in the golden mask.	황금 가면을 쓴 남자.
 Cliff, WW1	클리프, 1차 대전
 Leads his soldiers through the trenches.	병사들을 이끌고 참호를 지나요.
@@ -366,10 +366,10 @@ How fast it walks.	걷는 속도.
 Senses	감지
 From how far it notices you.	얼마나 먼 곳에서 알아채는지.
 It begins	시작 상태
-Calm does not expect you. Alert is already looking.	침착은 당신이 올 줄 몰라요. 경계는 이미 살피고 있어요.
+Calm does not expect you. Alert is already looking.	평온은 당신이 올 줄 몰라요. 주의는 이미 살피고 있어요.
 Normal	보통
-Calm	침착
-Alert	경계
+Calm	평온
+Alert	주의
 Never kills	죽이지 않음
 A catch lets you go again.	붙잡혀도 다시 풀려나요.
 Steals cargo	화물 강탈
@@ -464,9 +464,9 @@ How this job is played	이 임무를 플레이하는 방식
 Point {#1} of its route	경로의 {#1}번째 지점
 Played as	플레이 방식
 A convoy	호송대
-A race	레이스
-A hostile race	적대 레이스
-A convoy works together. In a race everyone is for himself; hostile lets them shove each other.	호송대는 함께 협력해요. 레이스에서는 각자 달려요. 적대 레이스에서는 서로 밀칠 수 있어요.
+A race	경주
+A hostile race	적대 경주
+A convoy works together. In a race everyone is for himself; hostile lets them shove each other.	호송대는 함께 협력해요. 경주에서는 각자 달려요. 적대 경주에서는 서로 밀칠 수 있어요.
 Points to win	승리 점수
 Zones, checkpoints, enemies and bosses give points. 0: no points.	구역, 체크포인트, 적, 보스가 점수를 줘요. 0: 점수 없음.
 Teams	팀
@@ -475,9 +475,9 @@ Two	2팀
 Three	3팀
 Four	4팀
 Sides are dealt out when it starts, and a side's points count together.	시작할 때 팀이 나뉘고, 같은 팀의 점수는 합산돼요.
-Knocked out for	탈락 시간
+Knocked out for	기절 시간
 Who is beaten stands at the start again after this long. 0: the game's own way back, about two minutes.	쓰러진 사람은 이 시간 뒤 출발점에서 다시 시작해요. 0: 게임 기본 방식, 약 2분.
-The Seam	심
+The Seam	경계
 Time limit	제한 시간
 {#1} min	{#1}분
 {#1} s	{#1}초
@@ -500,7 +500,7 @@ One of the game's own songs, for everyone as the job begins.	게임의 노래 �
 Unhurt while you try it	시험 중엔 안 다침
 Only when you try it from here. For the others, and for you once it is published, everything hurts.	여기서 시험해 볼 때만 그래요. 다른 사람이나, 공개한 뒤의 당신에게는 모든 것이 아파요.
 Show it as it will be	완성된 모습으로 보기
-Enemies stand there asleep while you build, cargo and vehicles too. Bosses, BTs and guns come only when it is played.	만드는 동안 적이 잠든 채 서 있고, 화물과 탈것도 보여요. 보스, BT, 포는 플레이할 때만 나와요.
+Enemies stand there asleep while you build, cargo and vehicles too. Bosses, BTs and guns come only when it is played.	만드는 동안 적이 잠든 채 서 있고, 화물과 차량도 보여요. 보스, BT, 포는 플레이할 때만 나와요.
 Shown now	지금 보이는 중
 {#1} group	{#1}무리
 {#1} groups	{#1}무리
@@ -508,7 +508,7 @@ Off takes away what you had shown.	끄면 보이던 것이 사라져요.
 Armed enemies	무장한 적
 {#1} of about {#2}	{#1} / 약 {#2}
 More than the game can hold at once. Those too many wait until others are beaten.	게임이 한꺼번에 감당할 수 있는 수를 넘었어요. 넘친 적은 다른 적이 쓰러질 때까지 기다려요.
-How many people and MULEs the game can hold at once, with some room for its own camps.	게임이 한꺼번에 감당할 수 있는 사람과 멀의 수예요. 게임 자체 캠프를 위한 여유도 남겨둬요.
+How many people and MULEs the game can hold at once, with some room for its own camps.	게임이 한꺼번에 감당할 수 있는 사람과 뮬의 수예요. 게임 자체 캠프를 위한 여유도 남겨둬요.
 In it now	지금 포함됨
 Song {#1}	노래 {#1}
 Song	노래
@@ -518,7 +518,7 @@ A song	노래 하나
 
 # ==== In the game: the job's card at the top left
 New job	새 임무
-Hostile race	적대 레이스
+Hostile race	적대 경주
 Convoy	호송대
 First to {#1}	{#1}점 먼저
 {#1} teams	{#1}팀
@@ -618,6 +618,17 @@ Back	뒤로
 # ==== In the game: messages while building
 Point at the ground to play from there.	바닥을 가리켜서 거기서 플레이해요.
 Point at a thing to choose it as well.	물건을 가리켜서 함께 선택해요.
+that is there once	그건 하나만 있어요
+choose one thing first: its row goes from there to here	먼저 하나를 골라요. 그것에서 여기까지 줄이 이어져요
+point further away: the row goes from what is chosen to there	더 먼 곳을 가리켜요. 고른 것에서 그곳까지 줄이 이어져요
+there is no room for more of these in this job	이 임무에는 이것을 더 놓을 자리가 없어요
+{#1} in a row: the job has no room for more	한 줄에 {#1}개: 임무에 더 놓을 자리가 없어요
+{#1} in a row: no more in one	한 줄에 {#1}개: 한 줄에 더는 안 돼요
+{#1} in a row	한 줄에 {#1}개
+choose one more; on the ground: a row to there	하나 더 골라요. 땅 위: 그곳까지 줄을 만들어요
+Choose a thing first: Ctrl and click makes a row from it to there.	먼저 물건을 골라요. Ctrl을 누른 채 클릭하면 거기서 그곳까지 줄이 생겨요.
+As many as this from one end to the other, evenly apart.	이만큼을 한쪽 끝에서 다른 쪽 끝까지 같은 간격으로 놓아요.
+a row to here	여기까지 줄
 Point at the ground to place it.	바닥을 가리켜서 놓아요.
 Point at something to delete it.	지울 것을 가리켜요.
 Choose something to copy first.	복사할 것을 먼저 선택해요.
@@ -627,7 +638,7 @@ Choose two things or more first: hold Ctrl and click.	먼저 두 개 이상 선�
 Choose what to keep first.	보관할 것을 먼저 선택해요.
 Choose an enemy first.	적을 먼저 선택해요.
 Not ready to play: {1}	아직 플레이할 수 없어요: {1}
-get off the vehicle first	먼저 탈것에서 내려요
+get off the vehicle first	먼저 차량에서 내려요
 It could not be written to disk; you have it until you close the game	디스크에 쓰지 못했어요. 게임을 닫을 때까지만 남아 있어요
 It could not be deleted	삭제하지 못했어요
 Deleted. It is still in the folder jobs/deleted	삭제했어요. jobs/deleted 폴더에 아직 있어요
@@ -684,7 +695,7 @@ nothing is placed yet	아직 놓은 게 없어요
 this job is full	이 임무는 가득 찼어요
 at most 1000 things	최대 1000개
 at most 40 pieces of cargo	화물은 최대 40개
-at most 8 vehicles	탈것은 최대 8대
+at most 8 vehicles	차량은 최대 8대
 at most 6 pieces of weather	날씨는 최대 6개
 at most 200 checkpoints	체크포인트는 최대 200개
 the start is there once	출발점은 하나만 있어요
@@ -739,7 +750,7 @@ Find something to play	플레이할 것 찾기
 Right now	실시간
 Who is here	접속자
 Matches	대결
-Deliveries and races	배달과 레이스
+Deliveries and races	배달과 경주
 Fights	전투
 Everything	전체
 Porters of the week	이번 주의 포터
@@ -795,8 +806,8 @@ Not right now	지금은 안 돼요
 Going to other players is off on this server.	이 서버는 다른 플레이어에게 가는 기능이 꺼져 있어요.
 On this server you can only go to friends. Add each other under Friends in the launcher.	이 서버에서는 친구에게만 갈 수 있어요. 런처의 친구에서 서로 추가해요.
 {1} is on another part of the map. Travel there first.	{1} 님은 맵의 다른 곳에 있어요. 먼저 그곳으로 이동해요.
-Not now: get off your vehicle, put your cargo down, and wait until a scene is over.	지금은 안 돼요. 탈것에서 내리고, 화물을 내려놓고, 장면이 끝날 때까지 기다려요.
-{1} is busy right now: in a scene, in a private room or on the way. Try again in a moment.	{1} 님은 지금 바빠요. 장면이나 개인실에 있거나 이동 중이에요. 잠시 뒤에 다시 시도해요.
+Not now: get off your vehicle, put your cargo down, and wait until a scene is over.	지금은 안 돼요. 차량에서 내리고, 화물을 내려놓고, 장면이 끝날 때까지 기다려요.
+{1} is busy right now: in a scene, in a private room or on the way. Try again in a moment.	{1} 님은 지금 바빠요. 장면이나 프라이빗룸에 있거나 이동 중이에요. 잠시 뒤에 다시 시도해요.
 On the way to {1}...	{1}에게 가는 중...
 Not while you are in {1}.	{1}에 있는 동안엔 안 돼요.
 Not so soon after the last time. Try again in a moment.	지난번 직후엔 안 돼요. 잠시 뒤에 다시 시도해요.
@@ -846,7 +857,7 @@ Thank you: {1} sees it.	고마워요: {1}에게 전해져요.
 The job of that link is not on this server any more.	그 링크의 임무는 이 서버에 더는 없어요.
 The start is right here: {#1} m away. Walk to the marker.	출발점이 바로 근처예요: {#1} m 거리. 표시까지 걸어가요.
 That job is on another part of the map. Travel there first.	그 임무는 맵의 다른 곳에 있어요. 먼저 그곳으로 이동해요.
-Get off your vehicle first.	먼저 탈것에서 내려요.
+Get off your vehicle first.	먼저 차량에서 내려요.
 Not while you are down.	쓰러진 동안엔 안 돼요.
 Not right now.	지금은 안 돼요.
 Opening it...	여는 중...
@@ -909,7 +920,7 @@ hold {1} for your group	{1} 길게 눌러 그룹 보기
 {1} for what works	{1}: 작동하는 기능 보기
 
 # ==== In the game: a match or a run (the cards at the top while playing)
-Knocked out	탈락
+Knocked out	기절함
 You play on from the start	출발점에서 다시 플레이해요
 Contested	경합 중
 You hold it: 1 point a second	점령 중: 초당 1점
@@ -965,7 +976,7 @@ Deliver {#1} cases to {2}	{2}에 화물 {#1}개 배달
 Beat the enemies	적 쓰러뜨리기
 Beat the boss.	보스를 쓰러뜨려요.
 Trap: beat the boss.	함정: 보스를 쓰러뜨려요.
-To the private room...	개인실로...
+To the private room...	프라이빗룸으로...
 Stay alive	살아남기
 Hold {1}	{1} 차지하기
 Follow the line	선을 따라가기
@@ -1017,7 +1028,7 @@ Keep in mind: this mix goes to everyone who joins you.	참고: 이 조합은 참
 Friends who chose differently may not share everything with you.	다르게 고른 친구와는 모든 걸 공유하지 못할 수 있어요.
 Keep in mind: More keys to know.	참고: 알아둘 키가 더 많아요.
 Keep in mind: One player who is away or idle holds up the others.	참고: 자리를 비우거나 가만히 있는 플레이어 한 명이 나머지를 기다리게 해요.
-Keep in mind: Your stories drift apart quickly, and then you no longer have the same orders.	참고: 스토리가 금방 갈라져서 같은 주문이 없어져요.
+Keep in mind: Your stories drift apart quickly, and then you no longer have the same orders.	참고: 스토리가 금방 갈라져서 같은 의뢰가 없어져요.
 On: friends need no settings of their own, and cannot choose differently in your game. Their saved settings stay.	켬: 친구는 자기 설정이 필요 없고, 내 게임에서는 다르게 고를 수 없어요. 친구가 저장한 설정은 그대로 남아요.
 Off: each friend's own settings apply, and options marked "everyone" work only between players who both turn them on.	끔: 각 친구의 설정이 적용돼요. “모두”로 표시된 옵션은 둘 다 켠 플레이어끼리만 작동해요.
 
@@ -1114,7 +1125,7 @@ Shared story: you have no co-op save yet, so there is nothing to share.	공유 �
 Play and save in the game: your newest save is shared then.	게임에서 플레이하고 저장해요. 그러면 가장 최근 저장 파일이 공유돼요.
 Shared story: the server has your newest save.	공유 스토리: 서버에 가장 최근 저장 파일이 있어요.
 Shared story: the server has your newest save ({1}).	공유 스토리: 서버에 가장 최근 저장 파일이 있어요({1}).
-The server did not keep the completed orders.	서버가 완료한 주문을 보관하지 않았어요.
+The server did not keep the completed orders.	서버가 완료한 의뢰를 보관하지 않았어요.
 Shared story: your newest save is on the server (saved {#1}).	공유 스토리: 가장 최근 저장 파일이 서버에 있어요(저장 {#1}).
 Shared story: your newest save is on the server ({1}, {#2}).	공유 스토리: 가장 최근 저장 파일이 서버에 있어요({1}, {#2}).
 
@@ -1527,7 +1538,7 @@ Skipped. You will be told about a newer version.	건너뛰었어요. 더 새로�
 Type with the controller	컨트롤러로 입력
 
 # ==== Launcher: the game's own online service (question before turning it on)
-Your game stays signed in to its own online service with your account, as without the mod: strangers' structures, likes and your lost cargo are there.	모드가 없을 때처럼 게임이 내 계정으로 자체 온라인 서비스에 로그인된 채로 있어요. 낯선 사람의 구조물, 좋아요, 내 분실 화물이 거기 있어요.
+Your game stays signed in to its own online service with your account, as without the mod: strangers' structures, likes and your lost cargo are there.	모드가 없을 때처럼 게임이 내 계정으로 자체 온라인 서비스에 로그인된 채로 있어요. 낯선 사람의 구조물, 좋아요, 내 분실된 화물이 거기 있어요.
 What you build goes to the service once, from your game, and friends who have this on too get a copy of it in theirs, as you get theirs.	내가 만든 것은 내 게임에서 서비스로 한 번 올라가고, 이 기능을 켠 친구는 자기 게임에서 그 사본을 받아요. 나도 친구의 것을 받아요.
 Each of you chooses this for themselves.	각자 직접 선택해요.
 While it is on, you play a save of your own, never the host's, and these are off for you: the Strandbox and matches, cargo and materials shared with friends, and entries in the game's leaderboards.	켜 있는 동안은 호스트의 것이 아닌 내 저장 파일로 플레이하고, 다음 기능이 꺼져요: Strandbox와 대결, 친구와 공유하는 화물과 자재, 게임 순위표 기록.
@@ -1633,7 +1644,7 @@ Finish zone m	도착 구역 m
 Grace s	유예 s
 Minutes (0 none)	분 (0은 없음)
 Cases (0 none)	화물 개수 (0은 없음)
-No vehicles	탈것 금지
+No vehicles	차량 금지
 Copy string	문자열 복사
 Run it next game	다음 게임에서 실행
 Publish on the group server	그룹 서버에 공개
@@ -1722,15 +1733,15 @@ If the server asks, a question appears in the game on the first join. A choice h
 My character:	내 캐릭터:
 Show other players as their characters	다른 플레이어를 그들의 캐릭터로 보기
 See myself as my character	나도 내 캐릭터로 보기
-The host's server may set these for everyone. Each of you always hands in your own order at the terminal.	호스트의 서버가 모두에게 이걸 정할 수 있어요. 각자 터미널에서 자기 주문을 직접 제출해요.
-Finish story orders:	스토리 주문 완료:
+The host's server may set these for everyone. Each of you always hands in your own order at the terminal.	호스트의 서버가 모두에게 이걸 정할 수 있어요. 각자 단말기에서 자기 의뢰를 직접 제출해요.
+Finish story orders:	스토리 의뢰 완료:
 Finishing early:	일찍 끝내기:
-Leading story orders:	스토리 주문 이끌기:
+Leading story orders:	스토리 의뢰 이끌기:
 These settings act in group play, from the next game start.	이 설정은 그룹 플레이에서 다음 게임 시작부터 작동해요.
 Quick chat wheel: hold X	빠른 채팅 휠: X 길게 누르기
 Watch other players' deliveries	다른 플레이어의 배달 보기
 Story bosses together (everyone)	스토리 보스 함께 (모두)
-MULEs react to every Sam (everyone; recommended)	멀이 모든 샘에게 반응 (모두, 추천)
+MULEs react to every Sam (everyone; recommended)	뮬이 모든 샘에게 반응 (모두, 추천)
 Fights together: offer mine, join others' (everyone)	함께 싸우기: 내 전투 제공, 남의 전투 참가 (모두)
 Skipping a cutscene:	컷신 건너뛰기:
 Watching a friend's cutscene:	친구의 컷신 보기:
@@ -1747,7 +1758,7 @@ Fights and bosses	전투와 보스
 Keys	키
 Help a caught player struggle free (everyone)	붙잡힌 플레이어가 빠져나오게 돕기 (모두)
 Carry a player who is down: H (everyone)	쓰러진 플레이어 업기: H (모두)
-Load cargo onto a friend's vehicle: hand-over key (everyone)	친구의 탈것에 화물 싣기: 전달 키 (모두)
+Load cargo onto a friend's vehicle: hand-over key (everyone)	친구의 차량에 화물 싣기: 전달 키 (모두)
 Gestures: number pad 1 to 5	제스처: 숫자 패드 1~5
 Player list: hold O	플레이어 목록: O 길게 누르기
 Share Odradek scans (everyone)	오드라덱 스캔 공유 (모두)
@@ -1755,18 +1766,18 @@ Share map pins (everyone)	지도 핀 공유 (모두)
 Signals of players near (everyone)	근처 플레이어의 신호 (모두)
 Shouts (everyone)	외침 (모두)
 Blood for a player who is down: N (everyone)	쓰러진 플레이어에게 피 주기: N (모두)
-Lost cargo notices (everyone)	분실 화물 알림 (모두)
+Lost cargo notices (everyone)	분실된 화물 알림 (모두)
 Materials and repairs together (everyone)	자재와 수리를 함께 (모두)
 Signs at once (everyone)	표지판 즉시 반영 (모두)
-Story orders on screen: strip and group panel	화면의 스토리 주문: 띠와 그룹 패널
+Story orders on screen: strip and group panel	화면의 스토리 의뢰: 띠와 그룹 패널
 Story cases on the map	지도의 스토리 화물
 Mod status screen (F5)	모드 상태 화면 (F5)
 Drawing over the game	게임 위에 그리기
 Keep my own look in the host's save	호스트의 저장 파일에서 내 외모 유지
 Seated riders	앉아서 타는 동승자
-Solid vehicles	단단한 탈것
-Vehicles left for the others (everyone)	남겨 둔 탈것 (모두)
-Share voidout craters (everyone)	보이드아웃 분화구 공유 (모두)
+Solid vehicles	단단한 차량
+Vehicles left for the others (everyone)	남겨 둔 차량 (모두)
+Share voidout craters (everyone)	보이드아웃 크레이터 공유 (모두)
 Footpaths walked together (everyone)	함께 걸은 길 (모두)
 Timefall wear in step (everyone)	타임폴 마모 동기화 (모두)
 Ziplines across players (everyone)	플레이어 간 집라인 (모두)
@@ -1776,7 +1787,7 @@ Key to record a route:	경로 기록 키:
 Key to hand cargo over:	화물 전달 키:
 Key for Strandbox:	Strandbox 키:
 Key for the job board:	임무 게시판 키:
-Key to shove in a hostile race:	적대 레이스에서 밀치는 키:
+Key to shove in a hostile race:	적대 경주에서 밀치는 키:
 The line under a setting says what your present choice means. "Everyone" means it only works between players who both have it on.	설정 아래의 줄은 현재 선택이 무슨 뜻인지 알려줘요. “모두”는 둘 다 켠 플레이어끼리만 작동한다는 뜻이에요.
 My character	내 캐릭터
 I have played this before	이미 해봤어요
@@ -1835,6 +1846,7 @@ This server's rules turn test mode on, so your game cannot stay on its own onlin
 This server gave your game no token, so your game cannot stay on its own online service here.	이 서버가 게임에 토큰을 주지 않아서 여기서는 게임이 자체 온라인 서비스에 머물 수 없어요.
 Turn off "Stay on the game's own online service" to play on this server.	이 서버에서 플레이하려면 “게임 자체 온라인 서비스 유지”를 꺼요.
 Your name must have 1..32 characters.	이름은 1~32자여야 해요.
+Use a name without quotation marks, backslashes or invisible characters.	따옴표, 백슬래시, 보이지 않는 문자가 없는 이름을 써요.
 The host port must be 1024..65435.	호스트 포트는 1024..65435여야 해요.
 The group server's address must be a numeric IPv4 address.	그룹 서버 주소는 숫자 IPv4 주소여야 해요.
 This launcher has no player number yet. Start it again.	이 런처에 아직 플레이어 번호가 없어요. 다시 시작해요.
@@ -2072,7 +2084,7 @@ The staged save is unavailable.	준비된 저장 파일을 사용할 수 없어�
 The staged save is too large.	준비된 저장 파일이 너무 커요.
 The staged save could not be read.	준비된 저장 파일을 읽지 못했어요.
 The host now plays another story playthrough. Continue from its save?	호스트가 이제 다른 스토리 플레이 데이터로 플레이해요. 그 저장 파일로 계속할까요?
-The host finished a story order. Continue from their save, keeping your present save set in history?	호스트가 스토리 주문을 끝냈어요. 현재 저장 세트를 이력에 남기고 호스트의 저장 파일로 계속할까요?
+The host finished a story order. Continue from their save, keeping your present save set in history?	호스트가 스토리 의뢰를 끝냈어요. 현재 저장 세트를 이력에 남기고 호스트의 저장 파일로 계속할까요?
 The host's finished save could not be verified.	호스트의 완료된 저장 파일을 검증하지 못했어요.
 The staged save could not be verified.	준비된 저장 파일을 검증하지 못했어요.
 
@@ -2110,12 +2122,12 @@ The same switch as in Group settings.	그룹 설정의 같은 항목이에요.
 The score, the likes and the grade after a delivery run through without a key.	배달 후 점수, 좋아요, 등급이 키 입력 없이 넘어가요.
 You still get all of it.	모두 그대로 받아요.
 A loading screen that is done goes away without a key.	로딩이 끝난 화면이 키 입력 없이 사라져요.
-Scenes the game shows again and again, as handing in an order, the private room and the lift, are skipped by themselves; new ones play.	주문 제출, 개인실, 승강기처럼 게임이 계속 반복해서 보여주는 장면은 자동으로 건너뛰고, 새 장면은 그대로 나와요.
+Scenes the game shows again and again, as handing in an order, the private room and the lift, are skipped by themselves; new ones play.	의뢰 제출, 프라이빗룸, 승강기처럼 게임이 계속 반복해서 보여주는 장면은 자동으로 건너뛰고, 새 장면은 그대로 나와요.
 Every cutscene that can be skipped is skipped by itself, the story too.	건너뛸 수 있는 모든 컷신을 자동으로 건너뛰어요. 스토리도 포함해요.
-On your vehicles and carriers one package of each kind keeps its name and light, the rest have none.	내 탈것과 운반 장비에서는 종류마다 화물 하나만 이름과 빛을 유지하고, 나머지는 없어요.
+On your vehicles and carriers one package of each kind keeps its name and light, the rest have none.	내 차량과 플로팅 캐리어에서는 종류마다 화물 하나만 이름과 빛을 유지하고, 나머지는 없어요.
 Cargo on the ground is marked as before.	바닥의 화물은 전처럼 표시돼요.
-Packages on your vehicles and carriers have no name and no light.	내 탈것과 운반 장비에 실은 화물에는 이름도 빛도 없어요.
-Cargo on the ground is marked as before, and so is the vehicle.	바닥의 화물과 탈것은 전처럼 표시돼요.
+Packages on your vehicles and carriers have no name and no light.	내 차량과 플로팅 캐리어에 실은 화물에는 이름도 빛도 없어요.
+Cargo on the ground is marked as before, and so is the vehicle.	바닥의 화물과 차량은 전처럼 표시돼요.
 Play on the main OpenStrand server with everyone: your own story and save, and matches and deliveries other players made.	메인 OpenStrand 서버에서 모두와 플레이해요. 내 스토리와 저장 파일로, 다른 플레이어가 만든 대결과 배달을 즐겨요.
 No invite is needed.	초대 코드는 필요 없어요.
 Shows servers other people run, from a list whose address you enter, with how quickly each one answers.	다른 사람이 운영하는 서버를 보여줘요. 내가 주소를 입력한 목록에서 가져오고, 서버별 응답 속도도 표시해요.
@@ -2221,7 +2233,7 @@ How many seconds you may stay outside the corridor before the run fails.	기록�
 The minutes a run may take. 0 means no limit.	기록에 걸릴 수 있는 분이에요. 0은 제한 없음이에요.
 Cases to carry	운반할 화물
 The fewest cases you must carry during the run. 0 means no rule.	달리는 동안 최소한 운반해야 하는 화물 수예요. 0은 규칙 없음이에요.
-Forbids bikes, trucks and riding along on another player's vehicle during the run.	달리는 동안 바이크, 트럭, 다른 플레이어 탈것 동승을 금지해요.
+Forbids bikes, trucks and riding along on another player's vehicle during the run.	달리는 동안 바이크, 트럭, 다른 플레이어 차량 동승을 금지해요.
 Copies the challenge as a line of text that you can send to anyone, who can then paste it to run it.	챌린지를 텍스트 한 줄로 복사해요. 누구에게나 보낼 수 있고, 받은 사람은 붙여넣어 실행해요.
 Makes this challenge the one your next game runs.	이 챌린지를 다음 게임에서 실행할 챌린지로 정해요.
 Puts the challenge on your group server for its players to run, if the server's rules allow it.	서버 규칙이 허용하면 챌린지를 그룹 서버에 올려서 플레이어가 실행할 수 있게 해요.
@@ -2258,7 +2270,7 @@ Copies the selected job as a line of text that you can send to anyone.	선택한
 Gives the selected job a like.	선택한 임무에 좋아요를 눌러요.
 Takes your like back from the selected job.	선택한 임무의 좋아요를 취소해요.
 How to play it	플레이 방식
-Chooses how the job is played: together, as a race or as a hostile race where runners may shove each other.	임무를 플레이하는 방식을 골라요. 함께, 레이스, 또는 달리는 사람끼리 서로 밀칠 수 있는 적대 레이스예요.
+Chooses how the job is played: together, as a race or as a hostile race where runners may shove each other.	임무를 플레이하는 방식을 골라요. 함께, 경주, 또는 달리는 사람끼리 서로 밀칠 수 있는 적대 경주예요.
 Makes the selected job start with your next game on this server, if its rules allow it.	규칙이 허용하면 선택한 임무가 이 서버에서의 다음 게임과 함께 시작되게 해요.
 Takes the queued job away.	대기 중인 임무를 빼요.
 Your next game starts without it.	다음 게임은 그 임무 없이 시작해요.
@@ -2269,9 +2281,9 @@ Server of the queued job	대기 중인 임무의 서버
 The server the queued job was chosen on.	대기 중인 임무를 고른 서버.
 The job starts only there.	임무는 거기서만 시작해요.
 Mode of the queued job	대기 중인 임무의 모드
-How the queued job is played: together, as a race or as a hostile race.	대기 중인 임무의 플레이 방식: 함께, 레이스, 적대 레이스.
+How the queued job is played: together, as a race or as a hostile race.	대기 중인 임무의 플레이 방식: 함께, 경주, 적대 경주.
 Damage you opted in to	동의한 피해
-For a queued hostile race: how hard runners can hurt each other, as the server's rule said when you queued it (stamina only, or full damage).	대기 중인 적대 레이스에서 달리는 사람끼리 얼마나 다치게 할 수 있는지예요. 대기시킬 때 서버 규칙이 말한 대로예요(스태미나만, 또는 전체 피해).
+For a queued hostile race: how hard runners can hurt each other, as the server's rule said when you queued it (stamina only, or full damage).	대기 중인 적대 경주에서 달리는 사람끼리 얼마나 다치게 할 수 있는지예요. 대기시킬 때 서버 규칙이 말한 대로예요(스태미나만, 또는 전체 피해).
 A server that says another asks you again.	서버가 다른 규칙을 내세우면 다시 물어요.
 The folder of the game that OpenStrand starts.	OpenStrand가 시작하는 게임의 폴더.
 With Steam it must be the folder Steam has registered; the Epic Games Store copy works from its own folder.	Steam에서는 Steam에 등록된 폴더여야 해요. Epic Games Store 버전은 자체 폴더에서 작동해요.
@@ -2294,7 +2306,7 @@ It says nothing about you.	나에 대한 정보는 없어요.
 Back to the first screen.	첫 화면으로 돌아가요.
 Nothing you set is lost.	설정한 것은 사라지지 않아요.
 How you play together	함께 플레이하는 방식
-Opens the play styles: what is shared, how cutscenes and orders work, for everyone who joins you.	플레이 스타일을 열어요. 참가하는 모두에게 적용되는 공유 범위, 컷신과 주문 방식이에요.
+Opens the play styles: what is shared, how cutscenes and orders work, for everyone who joins you.	플레이 스타일을 열어요. 참가하는 모두에게 적용되는 공유 범위, 컷신과 의뢰 방식이에요.
 Open my router's port	공유기 포트 열기
 Needed when a friend outside your home cannot join you and you do not use Tailscale.	집 밖의 친구가 참가하지 못하고 Tailscale을 쓰지 않을 때 필요해요.
 Your router is asked to let players reach this PC while you host, and to close it again when you stop.	호스트하는 동안 공유기에 플레이어가 이 PC에 접속하게 열어 달라고 요청하고, 멈추면 다시 닫아 달라고 해요.
@@ -2332,7 +2344,7 @@ Open invite links here	여기서 초대 링크 열기
 Makes links that start with openstrand:// open in this launcher, for your Windows user only.	openstrand://로 시작하는 링크를 이 런처에서 열어요. 내 Windows 사용자에게만 적용돼요.
 Story with friends	친구와 스토리
 Recommended.	추천해요.
-Friends who play the story together, with every new co-op feature on: cases of a shared order are one set, cargo is handed over and loaded, finishing early needs agreement, cutscenes are voted on.	스토리를 함께 플레이하는 친구를 위해 모든 새 협동 기능을 켜요. 공유 주문의 화물은 한 세트이고, 화물을 전달하고 실을 수 있고, 일찍 끝내려면 동의가 필요하고, 컷신은 투표로 정해요.
+Friends who play the story together, with every new co-op feature on: cases of a shared order are one set, cargo is handed over and loaded, finishing early needs agreement, cutscenes are voted on.	스토리를 함께 플레이하는 친구를 위해 모든 새 협동 기능을 켜요. 공유 의뢰의 화물은 한 세트이고, 화물을 전달하고 실을 수 있고, 일찍 끝내려면 동의가 필요하고, 컷신은 투표로 정해요.
 Stay together	함께 다니기
 For a group that does everything side by side: every case is needed and everyone votes.	모든 걸 나란히 하는 그룹을 위해: 화물이 전부 필요하고 모두가 투표해요.
 One player who is away holds up the others.	자리를 비운 플레이어 한 명이 나머지를 기다리게 해요.
@@ -2357,15 +2369,15 @@ Style set on the server	서버에 설정한 스타일
 Remembers that this launcher set the play style of your server, so that turning it off can take it back.	이 런처가 내 서버의 플레이 스타일을 정했다는 걸 기억해서, 끄면 되돌릴 수 있어요.
 Shows each group setting with what your present choice means, and on Settings the ones few players need.	각 그룹 설정을 현재 선택의 의미와 함께 보여주고, 설정에서는 소수만 필요한 항목도 보여줘요.
 Off shows only the style.	끄면 스타일만 보여줘요.
-Finish story orders	스토리 주문 완료
+Finish story orders	스토리 의뢰 완료
 Finish alone, or meet at your destinations first.	혼자 끝내거나, 먼저 목적지에서 만나요.
 The host may have set this.	호스트가 정했을 수도 있어요.
-Leading story orders	스토리 주문 이끌기
-Each player starts and finishes their own story orders, or one player leads each main or sub order and the others leave it to that player and take the result.	각자 자기 스토리 주문을 시작하고 끝내거나, 한 플레이어가 메인/서브 주문을 하나씩 이끌고 나머지는 그 플레이어에게 맡기고 결과만 받아요.
+Leading story orders	스토리 의뢰 이끌기
+Each player starts and finishes their own story orders, or one player leads each main or sub order and the others leave it to that player and take the result.	각자 자기 스토리 의뢰를 시작하고 끝내거나, 한 플레이어가 메인/서브 의뢰를 하나씩 이끌고 나머지는 그 플레이어에게 맡기고 결과만 받아요.
 Finishing early	일찍 끝내기
-Handing in a story order with cases missing: as the game allows, only when every friend with the order agrees (hold F10), or only with every case.	화물이 빠진 채 스토리 주문을 제출할 때: 게임이 허용하는 대로, 그 주문을 가진 모든 친구가 동의할 때만(F10 길게 누르기), 또는 화물이 전부 있을 때만 해요.
+Handing in a story order with cases missing: as the game allows, only when every friend with the order agrees (hold F10), or only with every case.	화물이 빠진 채 스토리 의뢰를 제출할 때: 게임이 허용하는 대로, 그 의뢰를 가진 모든 친구가 동의할 때만(F10 길게 누르기), 또는 화물이 전부 있을 때만 해요.
 Questions as dialogs	질문을 대화 상자로
-When a friend asks to finish a story order early, the question opens as a dialog of the game's own (Agree, Decline, Later); your own question shows who agreed, with a way to withdraw it.	친구가 스토리 주문을 일찍 끝내자고 하면 게임 자체의 대화 상자(동의, 거절, 나중에)로 질문이 열려요. 내 질문에는 누가 동의했는지 나오고, 철회할 수 있어요.
+When a friend asks to finish a story order early, the question opens as a dialog of the game's own (Agree, Decline, Later); your own question shows who agreed, with a way to withdraw it.	친구가 스토리 의뢰를 일찍 끝내자고 하면 게임 자체의 대화 상자(동의, 거절, 나중에)로 질문이 열려요. 내 질문에는 누가 동의했는지 나오고, 철회할 수 있어요.
 Needs Finishing early to ask.	묻으려면 일찍 끝내기가 필요해요.
 Skipping cutscenes	컷신 건너뛰기
 Players in the same cutscene vote to skip it, or each skips alone.	같은 컷신을 보는 플레이어가 투표로 건너뛰거나, 각자 따로 건너뛰어요.
@@ -2373,7 +2385,7 @@ Holding F10 for 3 seconds always skips it for you alone.	F10을 3초 동안 누�
 Watching a friend's cutscene	친구의 컷신 보기
 A friend's cutscene starts for you and moves you there: never, near (120 m) or anywhere.	친구의 컷신이 내게도 시작되고 그곳으로 이동시켜요. 안 함, 근처(120 m), 어디서나 중에서 골라요.
 Automatic is near in a shared story, never in your own.	자동은 공유 스토리에서는 근처, 내 스토리에서는 안 함이에요.
-Private rooms and short cutscenes never move you.	개인실과 짧은 컷신은 절대 나를 이동시키지 않아요.
+Private rooms and short cutscenes never move you.	프라이빗룸과 짧은 컷신은 절대 나를 이동시키지 않아요.
 Distance of near	근처의 거리
 How many metres from a friend's cutscene you still count as near, from 0 (no limit) to 100000.	친구의 컷신에서 몇 미터까지 근처로 칠지 정해요(0은 제한 없음, 최대 100000).
 The default is 120.	기본값은 120이에요.
@@ -2394,8 +2406,8 @@ Story bosses together	스토리 보스 함께
 Players near each other fight a story boss together, with one health bar for all of them.	가까이 있는 플레이어끼리 체력 막대 하나로 스토리 보스와 함께 싸워요.
 Fights together	함께 싸우기
 A fight with catchers in your game is offered to the players near you, who may join as visitors, and your game joins the fights they offer.	내 게임의 캐처 전투가 근처 플레이어에게 제공되고, 그들은 방문자로 참가할 수 있어요. 내 게임도 그들이 제공하는 전투에 참가해요.
-MULEs react to every Sam	멀이 모든 샘에게 반응
-The MULEs and Homo Demens of a camp go for the player they would fight, in whichever game, and hits count for everyone.	캠프의 멀과 호모 데멘스가 어느 게임에서든 싸울 상대 플레이어를 노리고, 타격은 모두에게 반영돼요.
+MULEs react to every Sam	뮬이 모든 샘에게 반응
+The MULEs and Homo Demens of a camp go for the player they would fight, in whichever game, and hits count for everyone.	캠프의 뮬과 호모 데멘스가 어느 게임에서든 싸울 상대 플레이어를 노리고, 타격은 모두에게 반영돼요.
 Needs the server to share enemies and other players shown.	서버가 적을 공유하고 다른 플레이어가 보여야 해요.
 Simple characters beyond	이 거리 밖 단순 캐릭터
 Beyond this distance, in metres, other players' characters cast no shadow and have no cloth. 0 never simplifies.	이 거리(미터) 밖의 다른 플레이어 캐릭터는 그림자와 천 효과가 없어요. 0은 단순화하지 않아요.
@@ -2408,8 +2420,8 @@ Needs other players shown.	다른 플레이어 표시가 필요해요.
 Carry a player who is down	쓰러진 플레이어 업기
 Press H next to a player who is down or caught to carry them, and again to set them down.	쓰러지거나 붙잡힌 플레이어 옆에서 H를 눌러 업고, 다시 눌러 내려놓아요.
 H is also the hand-over key: it carries while a player near you is down or caught, and hands over otherwise.	H는 전달 키이기도 해요. 근처 플레이어가 쓰러지거나 붙잡혀 있으면 업고, 아니면 화물을 전달해요.
-Load cargo onto a friend's vehicle	친구의 탈것에 화물 싣기
-Press the hand-over key next to another player's truck, bike or carrier to load the cargo you hold onto it.	다른 플레이어의 트럭, 바이크, 운반 장비 옆에서 전달 키를 눌러 들고 있는 화물을 실어요.
+Load cargo onto a friend's vehicle	친구의 차량에 화물 싣기
+Press the hand-over key next to another player's truck, bike or carrier to load the cargo you hold onto it.	다른 플레이어의 트럭, 바이크, 플로팅 캐리어 옆에서 전달 키를 눌러 들고 있는 화물을 실어요.
 Needs other players shown and a server that keeps the cases.	다른 플레이어 표시와 화물을 보관하는 서버가 필요해요.
 Signals of players near	근처 플레이어의 신호
 Players near you who are down, caught or calling are told to you by name, with their blood and stamina.	근처에서 쓰러졌거나 붙잡혔거나 부르는 플레이어를 이름과 피, 스태미나와 함께 알려줘요.
@@ -2418,7 +2430,7 @@ A call from a player within 80 m is voiced on their body.	80 m 안에 있는 플
 Needs Signals of players near.	근처 플레이어의 신호가 필요해요.
 Blood for a player who is down	쓰러진 플레이어에게 피 주기
 Press N next to a player who is down or caught to give them blood.	쓰러지거나 붙잡힌 플레이어 옆에서 N을 눌러 피를 줘요.
-Lost cargo notices	분실 화물 알림
+Lost cargo notices	분실된 화물 알림
 You are told when another player delivers cargo you lost.	다른 플레이어가 내가 잃은 화물을 배달하면 알려줘요.
 Needs the server's notice key, which a current server gives.	서버의 알림 키가 필요해요. 최신 서버는 제공해요.
 Materials and repairs together	자재와 수리를 함께
@@ -2426,11 +2438,11 @@ The materials and repairs of a shared structure follow the structure, whoever pa
 Needs a group server that shares structures.	구조물을 공유하는 그룹 서버가 필요해요.
 Signs at once	표지판 즉시 반영
 Signs other players put up stand in your game within seconds.	다른 플레이어가 세운 표지판이 몇 초 안에 내 게임에 나타나요.
-Story orders on screen	화면의 스토리 주문
-A strip under the order tracker says what a shared story order waits for.	주문 추적기 아래의 띠가 공유 스토리 주문이 무엇을 기다리는지 알려줘요.
+Story orders on screen	화면의 스토리 의뢰
+A strip under the order tracker says what a shared story order waits for.	의뢰 추적기 아래의 띠가 공유 스토리 의뢰가 무엇을 기다리는지 알려줘요.
 Hold F4 for the group panel: every case and who has it, the players, the rules, open questions.	F4를 길게 누르면 그룹 패널이 나와요. 모든 화물과 소지자, 플레이어, 규칙, 열린 질문이 있어요.
 Group play only.	그룹 플레이에서만 써요.
-The cases of your shared story orders show where they lie on the ground, and the map marks each one.	공유 스토리 주문의 화물이 바닥의 어디에 있는지 보이고, 지도에도 하나씩 표시돼요.
+The cases of your shared story orders show where they lie on the ground, and the map marks each one.	공유 스토리 의뢰의 화물이 바닥의 어디에 있는지 보이고, 지도에도 하나씩 표시돼요.
 A friend carrying one is marked on their own marker.	화물을 든 친구는 자신의 표시에 함께 표시돼요.
 Mod status screen	모드 상태 화면
 Press F5 in the game to see what OpenStrand is doing: the server, the features that run, and the ones that do not work and why.	게임에서 F5를 눌러 OpenStrand의 상태를 봐요. 서버, 작동하는 기능, 작동하지 않는 기능과 그 이유가 나와요.
@@ -2438,7 +2450,7 @@ A short message also says when a feature stops working.	기능이 멈추면 짧�
 Needs nothing else; works in every mode.	다른 것은 필요 없어요. 모든 모드에서 작동해요.
 The card on the title screen, the scoreboard of a match, the job finder and building from the air are drawn over the game's picture.	타이틀 화면의 카드, 대결 점수판, 임무 찾기, 공중 건설이 게임 화면 위에 그려져요.
 Turn it off if the picture flickers or the game stops at the start.	화면이 깜빡이거나 게임이 시작할 때 멈추면 꺼요.
-Your own glasses, cap, suit colour and worn hats are put back after the host's save loads, and a change at a locker is remembered.	호스트의 저장 파일을 불러온 뒤 내 안경, 모자, 슈트 색, 쓰고 있던 모자를 되돌려놓고, 보관함에서 바꾼 것도 기억해요.
+Your own glasses, cap, suit colour and worn hats are put back after the host's save loads, and a change at a locker is remembered.	호스트의 저장 파일을 불러온 뒤 내 안경, 모자, 슈트 색, 쓰고 있던 모자를 되돌려놓고, 개인 사물함에서 바꾼 것도 기억해요.
 Hats the save lacks are not put on.	저장 파일에 없는 모자는 쓰지 않아요.
 For players who know the game.	게임을 아는 플레이어를 위해서예요.
 Needs nothing else; works in every mode and alone.	다른 것은 필요 없어요. 모든 모드와 혼자서도 작동해요.
@@ -2456,7 +2468,7 @@ See the other players as the characters they chose.	다른 플레이어를 그�
 A player may pick a naked body on purpose (Sam, Fragile or Cliff, as in their cutscenes): that is not a fault.	플레이어가 일부러 알몸 모습을 고를 수 있어요(컷신에서처럼 샘, 프래자일, 클리프). 오류가 아니에요.
 Off draws everyone as Sam, which is easier on a weak PC.	끄면 모두를 샘으로 그려서 사양이 낮은 PC에 부담이 덜해요.
 See yourself as the character you picked, not only the others.	다른 사람뿐 아니라 나도 내가 고른 캐릭터로 봐요.
-You are Sam again in the private room, while your clothes change, in loads and cutscenes.	개인실, 옷을 갈아입는 동안, 로딩과 컷신에서는 다시 샘이 돼요.
+You are Sam again in the private room, while your clothes change, in loads and cutscenes.	프라이빗룸, 옷을 갈아입는 동안, 로딩과 컷신에서는 다시 샘이 돼요.
 Off keeps your own Sam.	끄면 내 샘 모습을 유지해요.
 Gestures	제스처
 Keys 1 to 5 on the number pad make your character gesture, and the players near you see it.	숫자 패드의 1~5 키로 캐릭터가 제스처를 하고, 근처 플레이어에게 보여요.
@@ -2469,13 +2481,13 @@ Share map pins	지도 핀 공유
 The pins you put on your map show on the other players' maps with your name, and theirs on yours.	내 지도에 꽂은 핀이 내 이름과 함께 다른 플레이어의 지도에 보이고, 그들의 핀도 내 지도에 보여요.
 The server's map rule must allow it.	서버의 지도 규칙이 허용해야 해요.
 A player who rides along on a truck or bike (J) sits in the seat and is set down beside it, instead of standing on it.	트럭이나 바이크에 동승하는(J) 플레이어는 위에 서는 대신 좌석에 앉고, 내릴 때는 옆에 내려요.
-Other players' vehicles are solid: you cannot walk through them, and your own vehicle is moved out of theirs.	다른 플레이어의 탈것은 단단해요. 통과해서 걸을 수 없고, 내 탈것은 그들의 탈것에서 밀려나요.
-Vehicles left for the others	남겨 둔 탈것
+Other players' vehicles are solid: you cannot walk through them, and your own vehicle is moved out of theirs.	다른 플레이어의 차량은 단단해요. 통과해서 걸을 수 없고, 내 차량은 그들의 차량에서 밀려나요.
+Vehicles left for the others	남겨 둔 차량
 A truck or bike you leave for 3 seconds is offered to the other players.	3초 동안 두고 간 트럭이나 바이크는 다른 플레이어에게 제공돼요.
 The first to get in takes it.	먼저 타는 사람이 가져요.
 The server's cargo rule must allow it.	서버의 화물 규칙이 허용해야 해요.
-Share voidout craters	보이드아웃 분화구 공유
-A crater left by a voidout appears in the other players' games at the same place.	보이드아웃이 남긴 분화구가 다른 플레이어의 게임에도 같은 곳에 나타나요.
+Share voidout craters	보이드아웃 크레이터 공유
+A crater left by a voidout appears in the other players' games at the same place.	보이드아웃이 남긴 크레이터가 다른 플레이어의 게임에도 같은 곳에 나타나요.
 Needs a group server that shares enemies.	적을 공유하는 그룹 서버가 필요해요.
 Footpaths walked together	함께 걸은 길
 Paths other players walked are asked for and handed to your game, the most walked first.	다른 플레이어가 걸은 길을 요청해서 내 게임에 넘겨요. 많이 걸은 길부터요.
@@ -2486,10 +2498,10 @@ Ziplines across players	플레이어 간 집라인
 The ziplines other players built join your network: broken links are repaired and levels are shared.	다른 플레이어가 지은 집라인이 내 네트워크에 합쳐져요. 끊긴 연결은 복구되고 레벨은 공유돼요.
 Needs Build other players' structures in Settings.	설정의 다른 플레이어의 구조물 짓기가 필요해요.
 Shared delivery board	공유 배달 게시판
-Press P, then Next page, to see the other players' active orders with destination and cargo.	P를 누르고 다음 페이지로 가면 다른 플레이어의 진행 중인 주문을 목적지와 화물과 함께 볼 수 있어요.
+Press P, then Next page, to see the other players' active orders with destination and cargo.	P를 누르고 다음 페이지로 가면 다른 플레이어의 진행 중인 의뢰를 목적지와 화물과 함께 볼 수 있어요.
 The server's board rule must allow it.	서버의 게시판 규칙이 허용해야 해요.
 Boss Battle replays together	보스전 다시 하기 함께
-A Boss Battle replay you start also starts in the private rooms of players who chose this, and you fight one boss.	내가 시작한 보스전 다시 하기가 이 기능을 고른 플레이어의 개인실에서도 시작되고, 하나의 보스와 함께 싸워요.
+A Boss Battle replay you start also starts in the private rooms of players who chose this, and you fight one boss.	내가 시작한 보스전 다시 하기가 이 기능을 고른 플레이어의 프라이빗룸에서도 시작되고, 하나의 보스와 함께 싸워요.
 Needs a group server that shares enemies, and Story bosses together for one shared boss.	적을 공유하는 그룹 서버가 필요하고, 하나의 보스를 공유하려면 스토리 보스 함께도 필요해요.
 Key to record a route	경로 기록 키
 The key that records a route in the game and starts a challenge at its start.	게임에서 경로를 기록하고 시작 지점에서 챌린지를 시작하는 키.
@@ -2500,11 +2512,11 @@ A key that opens the job board in the game, besides the menu on F7.	F7 메뉴 �
 Off keeps F7 only.	끄면 F7만 써요.
 Needs jobs: queue one or turn on Publish jobs from Strandbox.	임무가 필요해요. 하나를 대기시키거나 Strandbox 임무 공개를 켜요.
 Key to hand cargo over	화물 전달 키
-The key that hands your cargo to the player next to you, takes what they offer and loads cargo onto a friend's vehicle.	옆에 있는 플레이어에게 화물을 건네고, 상대가 내미는 것을 받고, 친구의 탈것에 화물을 싣는 키.
+The key that hands your cargo to the player next to you, takes what they offer and loads cargo onto a friend's vehicle.	옆에 있는 플레이어에게 화물을 건네고, 상대가 내미는 것을 받고, 친구의 차량에 화물을 싣는 키.
 H is the default; it also carries a player who is down or caught, otherwise it hands over.	기본값은 H예요. 쓰러지거나 붙잡힌 플레이어를 업기도 하고, 그 외에는 전달해요.
 J, F9 and the route key cannot be used.	J, F9, 경로 키는 쓸 수 없어요.
-Key to shove in a hostile race	적대 레이스에서 밀치는 키
-A key that shoves a nearby runner in a hostile race.	적대 레이스에서 가까운 상대를 밀치는 키.
+Key to shove in a hostile race	적대 경주에서 밀치는 키
+A key that shoves a nearby runner in a hostile race.	적대 경주에서 가까운 상대를 밀치는 키.
 Off leaves only the job's own shove.	끄면 임무 자체의 밀치기만 남아요.
 Needs a job queued as hostile.	적대로 대기시킨 임무가 필요해요.
 Key for Strandbox	Strandbox 키
@@ -2543,41 +2555,41 @@ Unfinished: the game's own scan reveal is not shown for another player's scan.	�
 
 # ==== Launcher: advice (play styles, their settings and values)
 For 2 to 4 friends at about the same place in the story, with every new co-op feature on.	스토리 진행이 비슷한 친구 2~4명을 위한 스타일로, 모든 새 협동 기능을 켜요.
-Friends with the same story order share its cases through the server: each case is in one porter's hands at a time.	같은 스토리 주문을 가진 친구는 서버를 통해 화물을 공유해요. 화물 하나는 한 번에 한 포터의 손에만 있어요.
+Friends with the same story order share its cases through the server: each case is in one porter's hands at a time.	같은 스토리 의뢰를 가진 친구는 서버를 통해 화물을 공유해요. 화물 하나는 한 번에 한 포터의 손에만 있어요.
 Whoever takes it has it, and the others' copies go.	먼저 가져간 사람이 갖고, 다른 사람의 사본은 사라져요.
-Each of you still hands in and finishes your own order, so everyone's story moves on.	주문은 각자 직접 제출하고 끝내서, 모두의 스토리가 진행돼요.
-You can hand cargo to a friend next to you (H) and load it onto their vehicle.	옆에 있는 친구에게 화물을 건네고(H) 친구의 탈것에 실을 수 있어요.
-Finishing an order with cases missing needs a friend to agree (hold F10).	화물이 빠진 채 주문을 끝내려면 친구의 동의가 필요해요(F10 길게 누르기).
+Each of you still hands in and finishes your own order, so everyone's story moves on.	의뢰는 각자 직접 제출하고 끝내서, 모두의 스토리가 진행돼요.
+You can hand cargo to a friend next to you (H) and load it onto their vehicle.	옆에 있는 친구에게 화물을 건네고(H) 친구의 차량에 실을 수 있어요.
+Finishing an order with cases missing needs a friend to agree (hold F10).	화물이 빠진 채 의뢰를 끝내려면 친구의 동의가 필요해요(F10 길게 누르기).
 A cutscene is skipped when more than half of you vote for it.	절반이 넘는 사람이 투표하면 컷신을 건너뛰어요.
-Players near each other meet the same MULEs in the same places and fight story bosses and catchers together.	가까이 있는 플레이어는 같은 곳에서 같은 멀을 만나고, 스토리 보스와 캐처도 함께 상대해요.
-Signals, shouts, blood and rescue, lost-cargo notices, craters, vehicles, ziplines, map pins, gestures, quick chat and the player list are on.	신호, 외침, 피와 구조, 분실 화물 알림, 분화구, 탈것, 집라인, 지도 핀, 제스처, 빠른 채팅, 플레이어 목록이 켜져요.
+Players near each other meet the same MULEs in the same places and fight story bosses and catchers together.	가까이 있는 플레이어는 같은 곳에서 같은 뮬을 만나고, 스토리 보스와 캐처도 함께 상대해요.
+Signals, shouts, blood and rescue, lost-cargo notices, craters, vehicles, ziplines, map pins, gestures, quick chat and the player list are on.	신호, 외침, 피와 구조, 분실된 화물 알림, 크레이터, 차량, 집라인, 지도 핀, 제스처, 빠른 채팅, 플레이어 목록이 켜져요.
 Options that are in development or unfinished stay off.	개발 중이거나 미완성인 옵션은 꺼져 있어요.
 More keys to know.	알아둘 키가 더 많아요.
 A case a friend carries stays theirs: finish early only with their agreement, or wait.	친구가 든 화물은 그 친구 것이에요. 일찍 끝내려면 친구의 동의가 필요하고, 아니면 기다려요.
 If they leave, their cases go back to the ground where they were after about ten minutes (the server owner can change this).	친구가 나가면 그 화물은 약 10분 뒤 있던 자리의 바닥으로 돌아가요(서버 소유자가 바꿀 수 있어요).
-Share orders, cargo, fights and vehicles.	주문, 화물, 전투, 탈것을 공유해요.
+Share orders, cargo, fights and vehicles.	의뢰, 화물, 전투, 차량을 공유해요.
 Best for 2 to 4 friends.	친구 2~4명에게 가장 좋아요.
 For a group that always plays at the same time and wants to do everything side by side.	항상 같은 시간에 플레이하고 모든 걸 나란히 하고 싶은 그룹을 위한 스타일이에요.
-Missing cases appear once everyone with the order is at the destination.	빠진 화물은 그 주문을 가진 모두가 목적지에 도착하면 나타나요.
+Missing cases appear once everyone with the order is at the destination.	빠진 화물은 그 의뢰를 가진 모두가 목적지에 도착하면 나타나요.
 Everything else is on as in Story with friends.	나머지는 모두 친구와 스토리처럼 켜져요.
-An order is finished only with every case.	화물이 전부 있어야만 주문이 끝나요.
+An order is finished only with every case.	화물이 전부 있어야만 의뢰가 끝나요.
 A cutscene is skipped only when everyone votes for it.	모두가 투표해야만 컷신을 건너뛰어요.
 One player who is away or idle holds up the others.	자리를 비우거나 가만히 있는 플레이어 한 명이 나머지를 기다리게 해요.
 Choose another style when someone has to leave for a while.	누군가 잠시 떠나야 하면 다른 스타일을 골라요.
 The same, but always all at once: nobody goes ahead alone.	같지만 항상 다 함께예요. 아무도 혼자 앞서가지 않아요.
 For friends who each play their own story side by side and want company, without the newer co-op features.	각자 자기 스토리를 나란히 플레이하며 함께하길 원하는 친구를 위한 스타일이에요. 새 협동 기능은 없어요.
 You see each other and each other's structures, and deliver alone.	서로와 서로의 구조물이 보이고, 배달은 혼자 해요.
-The new features (signals, rescue, story bosses, catcher fights, vehicles and the rest) are off; you can switch any of them on.	새 기능(신호, 구조, 스토리 보스, 캐처 전투, 탈것 등)은 꺼져 있고, 원하는 건 켤 수 있어요.
+The new features (signals, rescue, story bosses, catcher fights, vehicles and the rest) are off; you can switch any of them on.	새 기능(신호, 구조, 스토리 보스, 캐처 전투, 차량 등)은 꺼져 있고, 원하는 건 켤 수 있어요.
 Nobody waits for anybody, and everyone skips cutscenes on their own.	아무도 기다리지 않고, 컷신은 각자 건너뛰어요.
-Your stories drift apart quickly, and then you no longer have the same orders.	스토리가 금방 갈라져서 같은 주문이 없어져요.
-A shared order still shares its cases.	공유 주문은 여전히 화물을 공유해요.
+Your stories drift apart quickly, and then you no longer have the same orders.	스토리가 금방 갈라져서 같은 의뢰가 없어져요.
+A shared order still shares its cases.	공유 의뢰는 여전히 화물을 공유해요.
 See each other and share the world.	서로 보고 월드를 공유해요.
 Everyone does their own thing.	각자 알아서 해요.
 Each player on their own	각자 따로
 Nobody waits for the others to finish.	아무도 다른 사람이 끝나길 기다리지 않아요.
 Your stories drift apart if someone delivers much later.	누군가 훨씬 나중에 배달하면 스토리가 갈라져요.
 Everyone meets at their destinations	목적지에서 모두 만남
-Missing cases appear when everyone with the order is within 60 m of their destination.	빠진 화물은 그 주문을 가진 모두가 목적지에서 60 m 안에 있으면 나타나요.
+Missing cases appear when everyone with the order is within 60 m of their destination.	빠진 화물은 그 의뢰를 가진 모두가 목적지에서 60 m 안에 있으면 나타나요.
 One player who is away holds up the rest.	자리를 비운 플레이어 한 명이 나머지를 기다리게 해요.
 On your first join of a shared story, a question in the game asks what to do with your copy of the host's loose cargo.	공유 스토리에 처음 참가하면 게임에서 호스트의 흩어진 화물 사본을 어떻게 할지 물어봐요.
 Your game keeps its copy of the host's loose cargo.	내 게임이 호스트의 흩어진 화물 사본을 그대로 가져요.
@@ -2586,21 +2598,21 @@ Story cargo and gear stay.	스토리 화물과 장비는 남아요.
 The rest of the host's loose cargo is put aside, kept safe on the server, and F9 gives it back.	호스트의 나머지 흩어진 화물은 따로 보관돼 서버에 안전하게 있고, F9로 돌려받아요.
 What the host already carries is put aside, kept safe on the server, and F9 gives it back.	호스트가 이미 든 것은 따로 보관돼 서버에 안전하게 있고, F9로 돌려받아요.
 The rest stays in your game.	나머지는 내 게임에 남아요.
-Nobody is refused: you start and finish your own orders, whoever else has them.	아무도 거절당하지 않아요. 다른 누가 가졌든 내 주문은 내가 시작하고 끝내요.
-The group is still told who is on which.	누가 어떤 주문을 하는지는 그룹에 계속 알려져요.
-One player leads each order	한 플레이어가 주문을 하나씩 이끎
-The first player on a main or sub order leads it.	메인이나 서브 주문을 처음 맡은 플레이어가 이끌어요.
+Nobody is refused: you start and finish your own orders, whoever else has them.	아무도 거절당하지 않아요. 다른 누가 가졌든 내 의뢰는 내가 시작하고 끝내요.
+The group is still told who is on which.	누가 어떤 의뢰를 하는지는 그룹에 계속 알려져요.
+One player leads each order	한 플레이어가 의뢰를 하나씩 이끎
+The first player on a main or sub order leads it.	메인이나 서브 의뢰를 처음 맡은 플레이어가 이끌어요.
 The others' games leave its start and finish to that player and take the outcome from the group; if that player leaves, their finish is repeated.	다른 사람의 게임은 시작과 끝을 그 플레이어에게 맡기고 결과를 그룹에서 받아요. 그 플레이어가 나가면 그 플레이어의 완료가 되풀이돼요.
 As the game allows	게임이 허용하는 대로
 Anyone can finish with cases missing and move on alone.	누구나 화물이 빠진 채 끝내고 혼자 앞서갈 수 있어요.
-The others keep the order.	다른 사람은 주문을 그대로 가져요.
-Only when everyone with the order agrees	주문을 가진 모두가 동의할 때만
-Each friend with the order holds F10 to agree.	주문을 가진 친구가 각자 F10을 길게 눌러 동의해요.
+The others keep the order.	다른 사람은 의뢰를 그대로 가져요.
+Only when everyone with the order agrees	의뢰를 가진 모두가 동의할 때만
+Each friend with the order holds F10 to agree.	의뢰를 가진 친구가 각자 F10을 길게 눌러 동의해요.
 If someone does not answer, nothing is finished: ask again or bring the rest.	누군가 답하지 않으면 아무것도 끝나지 않아요. 다시 묻거나 나머지를 가져와요.
 Alone, you can always finish.	혼자일 때는 언제나 끝낼 수 있어요.
 Only with every case	화물이 전부 있을 때만
 Nobody leaves a case behind.	아무도 화물을 두고 가지 않아요.
-A long order takes as long as its slowest case.	긴 주문은 가장 느린 화물만큼 걸려요.
+A long order takes as long as its slowest case.	긴 의뢰는 가장 느린 화물만큼 걸려요.
 Each skips on their own	각자 따로 건너뜀
 Skip whenever you like.	원할 때 언제든 건너뛰어요.
 A friend may still be watching while you are already outside.	나는 이미 나왔는데 친구는 아직 보고 있을 수 있어요.
@@ -2622,9 +2634,9 @@ A friend's cutscene starts for you when you are within a distance of it, and you
 Others keep playing and are told where it is.	다른 사람은 계속 플레이하고, 컷신이 어디 있는지 알려줘요.
 Always	항상
 Every friend's cutscene starts for you and moves you to it from any distance in the same area.	같은 지역이면 거리와 상관없이 모든 친구의 컷신이 내게도 시작되고 그곳으로 이동해요.
-Short ones and private rooms are still skipped.	짧은 컷신과 개인실은 그래도 건너뛰어요.
-A camp's MULEs and Homo Demens share themselves out over the players near them, and your hits count for everyone.	캠프의 멀과 호모 데멘스는 근처 플레이어들에게 나뉘어 달려들고, 내 타격은 모두에게 반영돼요.
-Each of you fights your own camp: your MULEs never go for a friend.	각자 자기 캠프와 싸워요. 내 멀은 친구를 노리지 않아요.
+Short ones and private rooms are still skipped.	짧은 컷신과 프라이빗룸은 그래도 건너뛰어요.
+A camp's MULEs and Homo Demens share themselves out over the players near them, and your hits count for everyone.	캠프의 뮬과 호모 데멘스는 근처 플레이어들에게 나뉘어 달려들고, 내 타격은 모두에게 반영돼요.
+Each of you fights your own camp: your MULEs never go for a friend.	각자 자기 캠프와 싸워요. 내 뮬은 친구를 노리지 않아요.
 Hold X for eight ready lines.	X를 길게 누르면 준비된 여덟 줄이 나와요.
 While it is open, keys 1 to 8 belong to it.	열려 있는 동안 1~8 키는 이 휠이 써요.
 You talk by text chat or voice only.	텍스트 채팅이나 음성으로만 대화해요.
@@ -2650,13 +2662,13 @@ Materials and repairs of a structure follow the structure, whoever pays.	구조�
 Materials and repairs stay in each game.	자재와 수리는 각자의 게임에 남아요.
 Signs your friends put up stand in your world within seconds.	친구가 세운 표지판이 몇 초 안에 내 월드에 나타나요.
 Signs reach you only the slow way.	표지판은 느린 방식으로만 도착해요.
-A short strip under the order tracker says what a shared story order waits for, and holding F4 shows the whole group panel with the game's own text.	주문 추적기 아래의 짧은 띠가 공유 스토리 주문이 기다리는 것을 알려주고, F4를 길게 누르면 게임 자체 글씨로 그룹 패널 전체가 나와요.
-You see story orders only in the game's own tracker and in short messages.	스토리 주문은 게임 자체 추적기와 짧은 메시지로만 보여요.
+A short strip under the order tracker says what a shared story order waits for, and holding F4 shows the whole group panel with the game's own text.	의뢰 추적기 아래의 짧은 띠가 공유 스토리 의뢰가 기다리는 것을 알려주고, F4를 길게 누르면 게임 자체 글씨로 그룹 패널 전체가 나와요.
+You see story orders only in the game's own tracker and in short messages.	스토리 의뢰는 게임 자체 추적기와 짧은 메시지로만 보여요.
 F5 shows what OpenStrand is doing in this game: the server, which features run and which do not work and why.	F5는 이 게임에서 OpenStrand가 하는 일을 보여줘요. 서버, 작동하는 기능, 작동하지 않는 기능과 그 이유예요.
 You see nothing of this in the game; the log still has it.	게임에서는 이걸 볼 수 없지만, 로그에는 남아 있어요.
 The title screen says what to do, matches have a scoreboard, and the Strandbox builds from the air.	타이틀 화면이 할 일을 알려주고, 대결에는 점수판이 있고, Strandbox는 공중에서 만들어요.
 None of these are drawn; the game's own captions say the rest.	이 중 아무것도 그려지지 않고, 나머지는 게임 자체 자막이 알려줘요.
-Your own glasses, cap, suit colour and worn hats are put back once the host's save has loaded, and a change at a locker is remembered.	호스트의 저장 파일을 불러온 뒤 내 안경, 모자, 슈트 색, 쓰고 있던 모자를 되돌려놓고, 보관함에서 바꾼 것도 기억해요.
+Your own glasses, cap, suit colour and worn hats are put back once the host's save has loaded, and a change at a locker is remembered.	호스트의 저장 파일을 불러온 뒤 내 안경, 모자, 슈트 색, 쓰고 있던 모자를 되돌려놓고, 개인 사물함에서 바꾼 것도 기억해요.
 The host's save brings the host's look.	호스트의 저장 파일은 호스트의 외모를 가져와요.
 When BTs are near, the picture stays where you look.	BT가 가까이 오면 화면이 보던 곳에 그대로 있어요.
 The scanner still points at them.	스캐너는 계속 BT를 가리켜요.
@@ -2664,24 +2676,24 @@ When BTs come near, the camera swings round to the scanner on your shoulder.	BT�
 The score, the likes and the grade run through without a key.	점수, 좋아요, 등급이 키 입력 없이 넘어가요.
 You confirm the pages after each delivery.	배달마다 페이지를 직접 확인해요.
 A loading screen that is done waits until you press Resume Game.	로딩이 끝난 화면은 게임 재개를 누를 때까지 기다려요.
-Scenes the game shows again and again (handing in an order, the private room, the lift) are skipped by themselves.	게임이 계속 반복해서 보여주는 장면(주문 제출, 개인실, 승강기)은 자동으로 건너뛰어요.
+Scenes the game shows again and again (handing in an order, the private room, the lift) are skipped by themselves.	게임이 계속 반복해서 보여주는 장면(의뢰 제출, 프라이빗룸, 승강기)은 자동으로 건너뛰어요.
 New ones play.	새 장면은 그대로 나와요.
 You skip the scenes you know yourself.	아는 장면은 직접 건너뛰어요.
 In a group with a vote, it votes for you.	투표가 있는 그룹에서는 대신 투표해요.
 Cutscenes play.	컷신이 재생돼요.
-Every package on a vehicle has its name and a strand of light.	탈것에 실은 화물마다 이름과 빛줄기가 있어요.
-A friend's question to finish a story order early opens as a dialog of the game's own, where you agree or decline.	스토리 주문을 일찍 끝내자는 친구의 질문이 게임 자체의 대화 상자로 열리고, 거기서 동의하거나 거절해요.
+Every package on a vehicle has its name and a strand of light.	차량에 실은 화물마다 이름과 빛줄기가 있어요.
+A friend's question to finish a story order early opens as a dialog of the game's own, where you agree or decline.	스토리 의뢰를 일찍 끝내자는 친구의 질문이 게임 자체의 대화 상자로 열리고, 거기서 동의하거나 거절해요.
 Questions to finish early come as short messages; you answer with the group panel's keys.	일찍 끝내자는 질문은 짧은 메시지로 오고, 그룹 패널의 키로 답해요.
-Cases of a shared story order show where they lie on the ground, and the map marks each one.	공유 스토리 주문의 화물이 바닥의 어디에 있는지 보이고, 지도에도 하나씩 표시돼요.
+Cases of a shared story order show where they lie on the ground, and the map marks each one.	공유 스토리 의뢰의 화물이 바닥의 어디에 있는지 보이고, 지도에도 하나씩 표시돼요.
 You see shared story cases only in the game's own view and the story panel.	공유 스토리 화물은 게임 자체 화면과 스토리 패널에서만 보여요.
 Press N next to a caught friend to help them.	붙잡힌 친구 옆에서 N을 눌러 도와요.
 A caught player has to struggle free alone.	붙잡힌 플레이어는 혼자 빠져나와야 해요.
 Press H next to a friend who is down or caught.	쓰러지거나 붙잡힌 친구 옆에서 H를 눌러요.
 H also hands over cargo: while a friend near you is down or caught, or you carry one, H carries; otherwise it hands over.	H는 화물도 전달해요. 근처의 친구가 쓰러지거나 붙잡혀 있거나 이미 누군가를 업고 있으면 H는 업기이고, 아니면 전달이에요.
 A player who is down waits for the game to bring them back.	쓰러진 플레이어는 게임이 되살려 줄 때까지 기다려요.
-Your hand-over key puts the cargo you hold onto a friend's vehicle.	전달 키로 들고 있는 화물을 친구의 탈것에 실어요.
+Your hand-over key puts the cargo you hold onto a friend's vehicle.	전달 키로 들고 있는 화물을 친구의 차량에 실어요.
 A case that does not fit is left beside it.	들어가지 않는 화물은 옆에 놓여요.
-Only the owner loads a vehicle.	탈것에는 주인만 실을 수 있어요.
+Only the owner loads a vehicle.	차량에는 주인만 실을 수 있어요.
 Keys 1 to 5 on the number pad.	숫자 패드의 1~5 키.
 Friends near you see it.	근처의 친구에게 보여요.
 No gestures.	제스처 없음.
@@ -2693,12 +2705,12 @@ Your pins show on your friends' maps with your name, and theirs on yours.	내 �
 The map gets busier.	지도가 더 복잡해져요.
 Your pins are yours alone.	내 핀은 나만 봐요.
 A friend who rides along sits in the seat.	동승하는 친구는 좌석에 앉아요.
-A friend who rides along stands on the vehicle.	동승하는 친구는 탈것 위에 서요.
-You cannot walk or drive through a friend's vehicle, and it can block your way.	친구의 탈것은 걸어서도 몰아서도 통과할 수 없고, 길을 막을 수 있어요.
-Friends' vehicles do not block you.	친구의 탈것이 길을 막지 않아요.
-A vehicle you leave for 3 seconds may be taken by a friend, and the first to get in has it.	3초 동안 두고 간 탈것은 친구가 가져갈 수 있고, 먼저 타는 사람이 가져요.
-Nobody else can take your vehicle.	아무도 내 탈것을 가져갈 수 없어요.
-A friend's voidout leaves its crater in your world too, with what it does to the ground there.	친구의 보이드아웃이 남긴 분화구가 내 월드에도 생기고, 그곳 지면에 미치는 영향도 같이 적용돼요.
+A friend who rides along stands on the vehicle.	동승하는 친구는 차량 위에 서요.
+You cannot walk or drive through a friend's vehicle, and it can block your way.	친구의 차량은 걸어서도 몰아서도 통과할 수 없고, 길을 막을 수 있어요.
+Friends' vehicles do not block you.	친구의 차량이 길을 막지 않아요.
+A vehicle you leave for 3 seconds may be taken by a friend, and the first to get in has it.	3초 동안 두고 간 차량은 친구가 가져갈 수 있고, 먼저 타는 사람이 가져요.
+Nobody else can take your vehicle.	아무도 내 차량을 가져갈 수 없어요.
+A friend's voidout leaves its crater in your world too, with what it does to the ground there.	친구의 보이드아웃이 남긴 크레이터가 내 월드에도 생기고, 그곳 지면에 미치는 영향도 같이 적용돼요.
 A voidout changes only the world of the player who caused it.	보이드아웃은 일으킨 플레이어의 월드만 바꿔요.
 Paths your friends walk often appear in your world.	친구가 자주 걷는 길이 내 월드에도 나타나요.
 Only your own walking makes paths.	내가 걷는 길만 생겨요.
@@ -2709,7 +2721,7 @@ Missing links are repaired and levels raised in your world.	내 월드에서 빠
 Friends' ziplines may not connect to yours.	친구의 집라인이 내 것과 이어지지 않을 수 있어요.
 P, then Next page, lists what the others are delivering and where.	P를 누르고 다음 페이지로 가면 다른 사람이 무엇을 어디로 배달하는지 나와요.
 You have to ask what the others are delivering.	다른 사람이 무엇을 배달하는지는 직접 물어야 해요.
-A replay you start also starts for friends in their private rooms who chose this, whatever they are doing there, and you fight one boss together; with story bosses together on, a whale or titan replay is that one shared boss.	내가 시작한 다시 하기는 이 기능을 고른 친구의 개인실에서도, 거기서 뭘 하든 시작되고, 하나의 보스와 함께 싸워요. 스토리 보스 함께를 켜면 고래나 타이탄 다시 하기가 그 하나의 공유 보스예요.
+A replay you start also starts for friends in their private rooms who chose this, whatever they are doing there, and you fight one boss together; with story bosses together on, a whale or titan replay is that one shared boss.	내가 시작한 다시 하기는 이 기능을 고른 친구의 프라이빗룸에서도, 거기서 뭘 하든 시작되고, 하나의 보스와 함께 싸워요. 스토리 보스 함께를 켜면 고래나 타이탄 다시 하기가 그 하나의 공유 보스예요.
 Each of you replays alone.	각자 따로 다시 해요.
 Off: {1}	끔: {1}
 On: {1}	켬: {1}
@@ -2765,7 +2777,7 @@ You carry no cargo to hand over.	건넬 화물이 없어요.
 You are too far from {1}.	{1} 님과 너무 멀어요.
 This cargo cannot be handed over.	이 화물은 건넬 수 없어요.
 The cargo is no longer on you: nothing was handed over.	화물이 더는 내게 없어요. 아무것도 건네지 않았어요.
-This item stays with you: weapons, PCCs, ladders and climbing anchors can be handed over.	이 물건은 건넬 수 없어요. 건넬 수 있는 것은 무기, PCC, 사다리, 등반 앵커예요.
+This item stays with you: weapons, PCCs, ladders and climbing anchors can be handed over.	이 물건은 건넬 수 없어요. 건넬 수 있는 것은 무기, PCC, 사다리, 등반용 앵커예요.
 This server does not hand cargo over.	이 서버에서는 화물을 건넬 수 없어요.
 Too many hand-overs under way.	진행 중인 전달이 너무 많아요.
 Text chat is off on this server.	이 서버는 텍스트 채팅이 꺼져 있어요.
@@ -2782,10 +2794,10 @@ Travel is off on this server.	이 서버는 이동이 꺼져 있어요.
 Travel is cooling down.	이동 재사용 대기 중이에요.
 Saved; sending to your group.	저장했어요. 그룹에 보내는 중이에요.
 Your group can continue from your save.	그룹이 내 저장 파일로 이어갈 수 있어요.
-A porter here took this order: it is under way for you too. Give it up to go alone.	여기 있는 포터가 이 주문을 받았어요. 나도 함께 진행 중이에요. 혼자 하려면 포기해요.
-A porter on your order handed in part of it.	같은 주문의 포터가 일부를 제출했어요.
-A porter on your order completed it.	같은 주문의 포터가 주문을 완료했어요.
-The porter who took your order gave it up.	내 주문을 받은 포터가 포기했어요.
+A porter here took this order: it is under way for you too. Give it up to go alone.	여기 있는 포터가 이 의뢰를 받았어요. 나도 함께 진행 중이에요. 혼자 하려면 포기해요.
+A porter on your order handed in part of it.	같은 의뢰의 포터가 일부를 제출했어요.
+A porter on your order completed it.	같은 의뢰의 포터가 의뢰를 완료했어요.
+The porter who took your order gave it up.	내 의뢰를 받은 포터가 포기했어요.
 Cutscene already decided by the group: skipping.	그룹이 이미 정한 컷신이에요. 건너뛰는 중이에요.
 Cutscene vote ran out: skip again to skip alone.	컷신 투표 시간이 끝났어요. 혼자 건너뛰려면 다시 건너뛰어요.
 Cutscene: skipping alone.	컷신: 혼자 건너뛰는 중이에요.
@@ -2794,8 +2806,8 @@ Moved to a cutscene a teammate started.	팀원이 시작한 컷신으로 이동�
 Go to its start.	출발점으로 가요.
 {1} loaded (convoy, {#2} stage).	{1} 불러옴 (호송대, {#2}단계).
 {1} loaded (convoy, {#2} stages).	{1} 불러옴 (호송대, {#2}단계).
-{1} loaded (race, {#2} stage).	{1} 불러옴 (레이스, {#2}단계).
-{1} loaded (race, {#2} stages).	{1} 불러옴 (레이스, {#2}단계).
+{1} loaded (race, {#2} stage).	{1} 불러옴 (경주, {#2}단계).
+{1} loaded (race, {#2} stages).	{1} 불러옴 (경주, {#2}단계).
 At the start of {1}.	{1}의 출발점이에요.
 Start it when everyone is here.	모두 모이면 시작해요.
 Go when ready.	준비되면 출발해요.
@@ -2813,3 +2825,861 @@ Not at the start of {1} when it started: go back and start it again.	시작됐�
 3rd	3등
 {#1}th	{#1}등
 Zone {1}: {2}	구역 {1}: {2}
+Version	버전
+My co-op story	내 협동 스토리
+{1} - no save yet	{1} - 저장 파일 없음
+
+# ==== In the launcher: what it answers, and the pages few see
+The group's server did not answer. Ask the host to start it, check the invite and the host's Windows Firewall, then try again. Your game was not started.	그룹 서버가 응답하지 않았어요. 호스트에게 서버를 시작해 달라고 하고, 초대 코드와 호스트의 Windows 방화벽을 확인한 다음 다시 시도해요. 게임을 시작하지 않았어요.
+The group's server did not answer.	그룹 서버가 응답하지 않았어요.
+The group's server answered in a form this launcher cannot read (another version?). Your game was not started.	그룹 서버가 이 런처가 읽을 수 없는 형식으로 응답했어요(다른 버전일까요?). 게임을 시작하지 않았어요.
+Your game was not started.	게임을 시작하지 않았어요.
+The server does not know this group's key. Ask the host for a new invite. Your game was not started.	서버가 이 그룹의 키를 몰라요. 호스트에게 새 초대 코드를 받아요. 게임을 시작하지 않았어요.
+Your account has no objects on this server yet.	이 서버에 내 계정의 오브젝트가 아직 없어요.
+You have not played on this server yet.	이 서버에서 아직 플레이한 적이 없어요.
+You are a member.	멤버예요.
+Your account on the server is not known.	서버에서 내 계정을 알 수 없어요.
+Your choices here:	여기서의 내 선택:
+Your choices for this server:	이 서버에 대한 내 선택:
+Your internet address is {1}	내 인터넷 주소: {1}
+Your key's short form, for your friends:	친구에게 알려줄 내 키의 짧은 형식:
+Your own save is further ahead than the host's. Taking the host's save would replace it (it would stay in the history).	내 저장 파일이 호스트의 것보다 더 진행됐어요. 호스트의 저장 파일을 받으면 내 것이 대체돼요(이력에는 남아요).
+The host's save and yours cannot be compared. Which one do you start from?	호스트의 저장 파일과 내 저장 파일을 비교할 수 없어요. 어느 쪽으로 시작할까요?
+The host is further ahead than you (play time {1}).	호스트가 나보다 더 진행했어요(플레이 시간 {1}).
+The first time in this playthrough starts from the host's save. Your own save is kept in the history.	이 플레이 데이터의 첫 시작은 호스트의 저장 파일로 해요. 내 저장 파일은 이력에 보관돼요.
+This playthrough always starts from the host's save. Your own save is kept in the history.	이 플레이 데이터는 항상 호스트의 저장 파일로 시작해요. 내 저장 파일은 이력에 보관돼요.
+This playthrough always starts from your own save.	이 플레이 데이터는 항상 내 저장 파일로 시작해요.
+You have no save in this playthrough yet: it starts from the host's save.	이 플레이 데이터에는 아직 저장 파일이 없어요. 호스트의 저장 파일로 시작해요.
+You took a host save into this playthrough before: it continues from your own save.	이 플레이 데이터에 호스트의 저장 파일을 이미 받았어요. 이제 내 저장 파일로 이어가요.
+The host offers no save.	호스트가 제공하는 저장 파일이 없어요.
+The host's save could not be checked after writing. Your present saves were kept.	쓴 뒤에 호스트의 저장 파일을 확인하지 못했어요. 지금 저장 파일은 그대로 두었어요.
+Shared story: your newest save is on the server ({1}).	공유 스토리: 가장 최근 저장 파일이 서버에 있어요({1}).
+Your Steam account is not known yet. Start Steam, or play solo once, then join again.	아직 Steam 계정을 알 수 없어요. Steam을 시작하거나 혼자 한 번 플레이한 다음 다시 참가해요.
+Your play style could not be set for everyone	모두의 플레이 스타일을 설정하지 못했어요
+Anyone who has this group's invite can act for any player here: there are no player accounts yet. Join friends' servers only.	이 그룹의 초대 코드가 있는 사람은 누구나 여기서 어떤 플레이어로든 행동할 수 있어요. 아직 플레이어 계정이 없어요. 친구의 서버에만 참가해요.
+This server knows players by their keys: your launcher's key is you here, and nobody else can sign in, build or withdraw in your name. The traffic is not encrypted: use a LAN or VPN.	이 서버는 플레이어를 키로 구분해요. 내 런처의 키가 여기서의 나이고, 다른 누구도 내 이름으로 로그인하거나 건설하거나 철회할 수 없어요. 통신은 암호화되지 않아요. LAN이나 VPN을 써요.
+This server's rules ({1} preset; {#2} of {#3} players):	이 서버의 규칙 (프리셋 {1}, 플레이어 {#2}/{#3}명):
+This server does not show its rules (an OpenStrand server from before the launcher could ask). It shares what every player builds with every player, and has no choices for you.	이 서버는 규칙을 보여주지 않아요(런처가 물을 수 있기 전의 OpenStrand 서버예요). 모든 플레이어가 만든 것을 모든 플레이어에게 공유하고, 내가 고를 수 있는 건 없어요.
+This server has no friend lists (an OpenStrand server from before them).	이 서버에는 친구 목록이 없어요(그 기능이 생기기 전의 OpenStrand 서버예요).
+This server has no list of your objects (an OpenStrand server from before the launcher could ask).	이 서버에는 내 오브젝트 목록이 없어요(런처가 물을 수 있기 전의 OpenStrand 서버예요).
+This server makes no collections (an OpenStrand server from before them).	이 서버는 컬렉션을 만들지 않아요(그 기능이 생기기 전의 OpenStrand 서버예요).
+This server takes no collections (an OpenStrand server from before them).	이 서버는 컬렉션을 받지 않아요(그 기능이 생기기 전의 OpenStrand 서버예요).
+This server does not support job publishing.	이 서버는 임무 공개를 지원하지 않아요.
+This server does not allow that.	이 서버는 그걸 허용하지 않아요.
+Could not reach the directory.	디렉터리에 접속하지 못했어요.
+Enter the address of a server directory above (https://HOST), then choose Refresh.	위에 서버 디렉터리 주소(https://HOST)를 입력한 다음 새로 고침을 눌러요.
+different version {1}	다른 버전 {1}
+Connect to the group server before liking a job.	임무에 좋아요를 누르기 전에 그룹 서버에 연결해요.
+Read this server's job rules first.	먼저 이 서버의 임무 규칙을 읽어요.
+This job does not offer that mode.	이 임무는 그 모드를 제공하지 않아요.
+Choose convoy, race or hostile mode.	호송대, 경주, 적대 모드 중에서 골라요.
+Choose Here or Original place.	여기나 원래 위치를 골라요.
+The queued job belongs to another server. Clear it in Jobs or join that server.	대기 중인 임무가 다른 서버의 것이에요. 임무에서 비우거나 그 서버에 참가해요.
+The server did not confirm the like.	서버가 좋아요를 확인하지 않았어요.
+The server says: {1}	서버의 응답: {1}
+The server did not take your choices: {1}	서버가 내 선택을 받지 않았어요: {1}
+Saved. When you join its server:	저장했어요. 서버에 참가할 때:
+Nothing of this player waits for you.	이 플레이어의 것 중 내 결정을 기다리는 것이 없어요.
+Made a member: what they share is shared as the rules say for members.	멤버로 만들었어요. 그들이 공유하는 것은 멤버에 대한 규칙대로 공유돼요.
+No longer a member.	더는 멤버가 아니에요.
+Rejected: kept for its builder only, not removed.	거부했어요. 건축자만을 위해 보관하고, 제거하지는 않아요.
+This is not a ban: their account stays, and they can sign in and build again. Nobody's save is touched; whether a game that already shows their structures takes them away is not known.	이건 차단이 아니에요. 계정은 그대로이고, 다시 로그인해서 건설할 수 있어요. 누구의 저장 파일도 건드리지 않아요. 이미 그들의 구조물을 보여주는 게임이 그것을 치우는지는 알 수 없어요.
+The rules are changed on the running server: they apply to uploads from now on.	실행 중인 서버에서 규칙을 바꿨어요. 지금부터의 업로드에 적용돼요.
+Close the game before changing playthrough.	플레이 데이터를 바꾸기 전에 게임을 닫아요.
+Close the game before taking the host's save.	호스트의 저장 파일을 받기 전에 게임을 닫아요.
+Close the game before undoing.	되돌리기 전에 게임을 닫아요.
+Give the playthrough a name.	플레이 데이터에 이름을 붙여요.
+The active playthrough cannot be deleted. Switch to another one first.	사용 중인 플레이 데이터는 삭제할 수 없어요. 먼저 다른 것으로 바꿔요.
+A playthrough of your own has no server.	내 스토리의 플레이 데이터에는 서버가 없어요.
+A switch of playthroughs was interrupted. Close the game and start the launcher again to finish it.	플레이 데이터 전환이 중단됐어요. 게임을 닫고 런처를 다시 시작해서 마무리해요.
+An interrupted change of playthroughs was finished.	중단됐던 플레이 데이터 전환을 마무리했어요.
+The switch of playthroughs stopped halfway and could not be undone yet. Nothing was lost. Close the game and start the launcher again.	플레이 데이터 전환이 도중에 멈췄고 아직 되돌릴 수 없어요. 잃은 것은 없어요. 게임을 닫고 런처를 다시 시작해요.
+The playthroughs file is damaged and was left as it is. Your saves are untouched.	플레이 데이터 파일이 손상돼서 그대로 두었어요. 저장 파일은 건드리지 않았어요.
+Playthroughs are not available.	플레이 데이터를 사용할 수 없어요.
+Playthroughs need to know whether the game runs.	플레이 데이터를 쓰려면 게임이 실행 중인지 알아야 해요.
+Nothing was lost.	잃은 것은 없어요.
+Earlier co-op saves:	이전 협동 저장 파일:
+Copied to the clipboard	클립보드에 복사했어요
+Cannot copy. Try again.	복사할 수 없어요. 다시 시도해요.
+Clipboard is busy. Try again.	클립보드가 사용 중이에요. 다시 시도해요.
+The test save was not used: {1}	테스트 저장 파일을 쓰지 않았어요: {1}
+Turn on at least one switch first. Without one, start the game from {1}	먼저 기능을 하나 이상 켜요. 하나도 켜지 않았다면 {1}에서 게임을 시작해요
+The normal game, with your own saves. On: {1}	일반 게임, 내 저장 파일로. 켠 기능: {1}
+The normal game runs, but without the switches: {1}	일반 게임이 실행 중이지만 다음 기능은 빠져 있어요: {1}
+They change nothing other players see. Even so, playing online with any modification may be against the terms of the game or its service. To play with nothing of OpenStrand, start the game from {1}	다른 플레이어에게 보이는 것은 바뀌지 않아요. 그래도 모드를 쓰고 온라인으로 플레이하는 것은 게임이나 서비스의 약관에 어긋날 수 있어요. OpenStrand 없이 플레이하려면 {1}에서 게임을 시작해요
+The router did not answer.	공유기가 응답하지 않았어요.
+No router answered a port-mapping request (PCP, NAT-PMP or UPnP).	어떤 공유기도 포트 매핑 요청(PCP, NAT-PMP, UPnP)에 응답하지 않았어요.
+Forward it to this PC on your router yourself, or use Tailscale; the invite lists only the addresses that work.	공유기에서 이 PC로 직접 포워딩하거나 Tailscale을 써요. 초대 코드에는 작동하는 주소만 들어가요.
+The router did not say its internet address, so the invite lists only your home addresses.	공유기가 인터넷 주소를 알려주지 않아서 초대 코드에는 집 안 주소만 들어가요.
+Another device on your network already uses port {1}.	포트 {1}: 네트워크의 다른 기기가 이미 쓰고 있어요.
+Something else is answering on this group's server port and does not know this group's key (an OpenStrand server from another folder, or another program). Close it, or pick another port in Settings, then start again.	이 그룹의 서버 포트에서 다른 무언가가 응답하는데, 그 프로그램은 이 그룹의 키를 몰라요(다른 폴더의 OpenStrand 서버이거나 다른 프로그램이에요). 그걸 닫거나 설정에서 다른 포트를 고른 다음 다시 시작해요.
+Group server started on this PC; {1}	이 PC에서 그룹 서버를 시작했어요. {1}
+Joining the group's server at {1}	{1}의 그룹 서버에 참가하는 중이에요
+How you play together: {1}	함께 플레이하는 방식: {1}
+Everyone who joins plays: {1}	참가하는 모두의 플레이 스타일: {1}
+Now: {1}	현재: {1}
+Values:	값:
+Warning: {1}	경고: {1}
+Loaded: {1}	불러옴: {1}
+Left out: {1}	제외됨: {1}
+Offered: {1}	제공함: {1}
+Refused: {1}	거부됨: {1}
+Withdrawn: {1}	철회함: {1}
+Published on the group server as {1}	그룹 서버에 공개했어요: {1}
+This version turned on: {1}	이 버전에서 켠 기능: {1}
+Voice: connected ({1})	음성: 연결됨({1})
+Voice: waiting for your game on the relay ({1})	음성: 중계 서버에서 내 게임을 기다리는 중({1})
+Wire version: {1}	통신 버전: {1}
+{1} (not offered yet)	{1} (아직 제공 안 함)
+Type the new value and choose Set rule; the server checks it.	새 값을 입력하고 규칙 설정을 눌러요. 서버가 확인해요.
+This server has a rule this launcher has no words for yet.	이 서버에는 이 런처에 아직 설명이 없는 규칙이 있어요.
+A number from {#1} to {#2}	숫자: {#1}~{#2}
+A number from {#1} to {#2} {3}	숫자: {#1}~{#2} {3}
+The {1} preset has it as {2}	프리셋 {1}의 값: {2}
+The {1} preset has it as {2} (as now).	프리셋 {1}의 값: {2} (지금과 같아요).
+players: each player's own	플레이어: 각자 자신의 것
+story, together, own or everything: that style for everyone who joins	스토리, 함께, 각자 또는 전부: 참가하는 모두가 그 스타일로 플레이해요
+That file is too big to be a collection.	컬렉션으로 쓰기에는 파일이 너무 커요.
+There is no collection in that text: a collection begins with DSK1-.	그 텍스트에는 컬렉션이 없어요. 컬렉션은 DSK1-로 시작해요.
+Select rows, or give a distance in metres.	행을 선택하거나 거리를 미터로 입력해요.
+Unknown author	알 수 없는 제작자
+Clear	비우기
+Paste	붙여넣기
+Space	Space
+Caps Lock	Caps Lock
+Right Alt	오른쪽 Alt
+Mouse 4 (Side)	마우스 4 (옆 버튼)
+Mouse 5 (Side)	마우스 5 (옆 버튼)
+Accepted	수락됨
+Rejected	거부됨
+Removed	제거됨
+Imported	가져옴
+Test	테스트
+Title	제목
+Other	기타
+System default	시스템 기본값
+Details:	세부 사항:
+Downloading {1}	{1} 다운로드 중
+A folder name is not valid Unicode. Choose another folder.	폴더 이름이 올바른 유니코드가 아니에요. 다른 폴더를 골라요.
+Cannot check whether the game is running. Close the game and try again.	게임이 실행 중인지 확인할 수 없어요. 게임을 닫고 다시 시도해요.
+The group server (openstrand-server.exe) is missing beside the launcher. Repair the package.	런처 옆에 그룹 서버(openstrand-server.exe)가 없어요. 패키지를 복구해요.
+Windows could not start the shared-world server.	Windows가 공유 월드 서버를 시작하지 못했어요.
+No ds.exe (Steam) or DeathStranding.exe (Epic Games Store) in the game folder chosen in Settings. Choose the game's folder.	설정에서 고른 게임 폴더에 ds.exe(Steam)나 DeathStranding.exe(Epic Games Store)가 없어요. 게임 폴더를 골라요.
+This game copy is already running. Close it before starting a new session.	이 게임 사본이 이미 실행 중이에요. 새 세션을 시작하기 전에 닫아요.
+Death Stranding is already running (another copy).	DEATH STRANDING이 이미 실행 중이에요(다른 사본).
+Close it first: {1} will not start a second one.	먼저 닫아요. {1}에서는 두 번째 게임을 시작하지 않아요.
+the Epic Games Launcher	Epic Games Launcher
+the Xbox app	Xbox 앱
+This game version ({1}) is unsupported.	이 게임 버전({1})은 지원하지 않아요.
+OpenStrand supports the Xbox app's {1}.	OpenStrand가 지원하는 Xbox 앱 버전: {1}.
+This game build is unsupported.	이 게임 빌드는 지원하지 않아요.
+Use the Epic Games Store Director's Cut {1}.	Epic Games Store의 Director's Cut 버전: {1}.
+Use Steam Director's Cut build {1}.	Steam Director's Cut 빌드: {1}.
+Steam starts Death Stranding from {1}, not from the game folder chosen in Settings ({2}).	Steam은 설정에서 고른 게임 폴더({2})가 아니라 {1}에서 DEATH STRANDING을 시작해요.
+Choose Steam's folder in Settings and install OpenStrand there.	설정에서 Steam의 폴더를 고르고 거기에 OpenStrand를 설치해요.
+The Epic Games Launcher starts Death Stranding from {1}, not from the game folder chosen in Settings ({2}).	Epic Games Launcher는 설정에서 고른 게임 폴더({2})가 아니라 {1}에서 DEATH STRANDING을 시작해요.
+Choose that folder in Settings and install OpenStrand there.	설정에서 그 폴더를 고르고 거기에 OpenStrand를 설치해요.
+The Xbox app could not start the game. Open the Xbox app, sign in and try again.	Xbox 앱이 게임을 시작하지 못했어요. Xbox 앱을 열고 로그인한 다음 다시 시도해요.
+The Epic Games Launcher could not open. Start it, sign in and try again.	Epic Games Launcher를 열 수 없었어요. 시작하고 로그인한 다음 다시 시도해요.
+Steam could not open. Start Steam and try again.	Steam을 열 수 없었어요. Steam을 시작한 다음 다시 시도해요.
+OpenStrand is missing. Install or repair the package first.	OpenStrand가 없어요. 먼저 패키지를 설치하거나 복구해요.
+Turn on at least one of the switches first. Without one, start the game from Steam as always.	먼저 기능을 하나 이상 켜요. 하나도 켜지 않았다면 늘 하던 대로 Steam에서 게임을 시작해요.
+Version {1} replaces {2}. Your co-op saves and settings stay.	새 버전: {1} (현재 {2}). 협동 저장 파일과 설정은 그대로 남아요.
+Version {1} replaces the one you have. Your co-op saves and settings stay.	새 버전: {1}. 지금 설치된 버전을 대체해요. 협동 저장 파일과 설정은 그대로 남아요.
+{1}: changed since Setup installed it, so Setup leaves it alone.	{1}: 설치 후 바뀌어서 설치 프로그램이 그대로 두어요.
+This game build is not the one OpenStrand supports ({1}), so co-op would stay off.	이 게임 빌드는 OpenStrand가 지원하는 것({1})이 아니라서 협동이 꺼져 있게 돼요.
+Your character "{1}" is not offered: it draws nothing outside its cutscene, or is not tested yet. You appear as Sam.	내 캐릭터 “{1}”: 제공하지 않아요. 컷신 밖에서는 아무것도 그리지 않거나 아직 테스트하지 않았어요. 샘으로 보여요.
+{1}: {2} is also the hand-over key; the game keeps {3}.	{1}: {2} — 전달 키와 겹쳐서 게임이 {3} 키를 유지해요.
+{1}: {2} is also the route key; the game keeps {3}.	{1}: {2} — 경로 키와 겹쳐서 게임이 {3} 키를 유지해요.
+{1}: {2} cannot be used; the game keeps {3}.	{1}: {2} — 쓸 수 없어서 게임이 {3} 키를 유지해요.
+The name the other players see.	다른 플레이어에게 보이는 이름.
+The network port (udp_port) a game you host uses.	호스트하는 게임이 쓰는 네트워크 포트(udp_port).
+Lets you watch a player near you make a delivery. Not yet tried in a real game.	근처 플레이어의 배달을 볼 수 있어요. 실제 게임에서는 아직 시험하지 않았어요.
+Signs other players put up stand in your game within seconds. Needs a group server that shares structures. Not yet tried.	다른 플레이어가 세운 표지판이 몇 초 안에 내 게임에 나타나요. 구조물을 공유하는 그룹 서버가 필요해요. 아직 시험하지 않았어요.
+Finish alone, meet at your destinations first, or let the story host hand in.	혼자 끝내거나, 먼저 목적지에서 만나거나, 스토리 호스트가 제출하게 해요.
+The key that hands your cargo to the player next to you. Needs New group-play features.	옆에 있는 플레이어에게 화물을 건네는 키예요. 새 그룹 플레이 기능이 필요해요.
+Press H next to another player's truck, bike or carrier to load the cargo you hold onto it.	다른 플레이어의 트럭, 바이크, 플로팅 캐리어 옆에서 H를 눌러 들고 있는 화물을 실어요.
+Handing in a story order with cases missing.	화물이 빠진 채 스토리 의뢰를 제출할 때.
+Only the story host hands in.	스토리 호스트만 제출해요.
+
+# ==== The server's rules, on the owner's page and before joining: their names, what they are, their choices
+players	플레이어
+Most players	최대 플레이어 수
+How many player accounts this server takes. 1 makes it a personal archive.	이 서버가 받는 플레이어 계정 수예요. 1이면 개인 보관소가 돼요.
+Player keys	플레이어 키
+Whether players are told apart by the key their launcher made. With keys nobody can act in another player's name.	플레이어를 런처가 만든 키로 구분할지 정해요. 키가 있으면 누구도 다른 플레이어의 이름으로 행동할 수 없어요.
+no keys: whoever has the group's key can act as any player (friends only)	키 없음: 그룹의 키가 있는 사람은 누구나 어떤 플레이어로든 행동할 수 있어요(친구끼리만)
+keys: a player is the key their launcher made	키 사용: 플레이어는 자신의 런처가 만든 키예요
+New accounts per address	주소당 새 계정
+How many accounts one network address may create in the account window. Protects a public server from floods.	한 네트워크 주소가 계정 기간 안에 만들 수 있는 계정 수예요. 공용 서버를 폭주로부터 지켜요.
+accounts	계정
+no cap	제한 없음
+Account window	계정 기간
+How long the new-account count runs before it starts again.	새 계정 수를 세다가 다시 처음부터 세기까지의 시간이에요.
+seconds	초
+Requests per second	초당 요청 수
+How many requests a player account may make each second, across all addresses.	플레이어 계정 하나가 모든 주소를 합쳐 매초 보낼 수 있는 요청 수예요.
+requests	요청
+Request burst	요청 버스트
+How many requests a player account may save up for a burst.	플레이어 계정이 한꺼번에 몰아서 보내려고 모아둘 수 있는 요청 수예요.
+Whose builds are shared	공유되는 건축
+Which players' builds are handed to the others. What is not shared is held for its builder alone.	어떤 플레이어가 만든 것을 다른 사람에게 전달할지 정해요. 공유되지 않은 것은 건축자만을 위해 보관돼요.
+everyone	모두
+everyone's builds are shared	모든 사람이 만든 것을 공유해요
+members	멤버
+only members' builds are shared	멤버가 만든 것만 공유해요
+nobody	아무도
+nobody's builds are shared	아무도 만든 것을 공유하지 않아요
+When shared builds reach others	공유한 건축이 다른 사람에게 닿는 때
+Whether what a player shares goes straight to the others or waits for you.	플레이어가 공유한 것이 바로 다른 사람에게 가는지, 내 검토를 기다리는지 정해요.
+at once	바로
+after your review (the waiting list)	내 검토 후 (대기 목록)
+never	안 함
+never: offers are kept for their builder	안 함: 제공한 것은 건축자를 위해 보관돼요
+Objects per player	플레이어당 오브젝트
+How many of a player's objects are shared or waiting. Past that they are held for the player.	플레이어의 오브젝트 중 몇 개까지 공유하거나 대기시킬지 정해요. 넘으면 그 플레이어를 위해 보관돼요.
+objects	오브젝트
+no limit	제한 없음
+When a player takes back what they built	플레이어가 만든 것을 되가져갈 때
+What the others see when a player withdraws what they shared.	플레이어가 공유한 것을 철회하면 다른 사람에게 어떻게 보이는지 정해요.
+it stays for the others as a remnant under their name	그 이름이 붙은 잔재로 다른 사람에게 남아요
+it is removed for everyone	모두에게서 제거돼요
+Players' default: share what they build	플레이어 기본값: 만든 것 공유
+What a player who made no choice has chosen about sharing their builds here.	선택하지 않은 플레이어가 여기서 만든 것의 공유에 대해 고른 것으로 칠 값이에요.
+yes	예
+shared	공유함
+no	아니요
+kept for the player alone	그 플레이어만을 위해 보관
+waits for the player's answer	플레이어의 답을 기다림
+Players' default: offer the older strand	플레이어 기본값: 기존 스트랜드 제공
+Whether a player who made no choice offers the structures their save already holds.	선택하지 않은 플레이어가 저장 파일에 이미 있는 구조물을 제공할지 정해요.
+offered: their game uploads them one by one	제공함: 그들의 게임이 하나씩 올려요
+not offered	제공 안 함
+Which objects come first	먼저 오는 오브젝트
+When an area holds more objects than a game asks for, which are handed first.	한 지역에 게임이 요청한 것보다 오브젝트가 많을 때 어느 것을 먼저 전달할지 정해요.
+the newest first	최신순
+a friend's, then the most liked	친구의 것, 그다음 좋아요 많은 순
+Objects per builder	건축자당 오브젝트
+At most this many objects of one builder of each kind in what a game is handed at once.	게임에 한 번에 전달하는 것 중 한 건축자의 오브젝트는 종류마다 최대 이만큼이에요.
+Spacing	간격
+An object closer than this to one of its kind already handed is left out, so the game does not fail a placement.	이미 전달한 같은 종류의 오브젝트와 이보다 가까우면 빼서, 게임이 배치에 실패하지 않게 해요.
+metres	미터
+off	끔
+What stands in the world	월드에 서 있는 것
+Whether a game keeps its save's structures or shows only this server's.	게임이 저장 파일의 구조물을 유지할지, 이 서버의 것만 보여줄지 정해요.
+the save's structures stay, the server's are added	저장 파일의 구조물은 그대로 두고 서버의 것을 더해요
+only the server's stand; the save's are hidden while playing here	서버의 것만 서 있어요. 여기서 플레이하는 동안 저장 파일의 것은 숨겨요
+Free build	자유 건설
+Switches off the game's rules on where a structure may stand.	구조물을 어디에 세울 수 있는지에 대한 게임의 규칙을 꺼요.
+the game's usual rules	게임의 기본 규칙
+on	켬
+structures can stand anywhere, on each other and inside walls	구조물을 어디에나, 서로 겹쳐서, 벽 안에도 세울 수 있어요
+Shared cargo and vehicles	공유 화물과 차량
+Whether cargo and vehicles one player leaves lie there for the others.	한 플레이어가 두고 간 화물과 차량이 다른 사람을 위해 그 자리에 있을지 정해요.
+each player's stay in their own world	각자의 것은 자기 월드에 남아요
+Shared world cargo	공유 월드 화물
+Whether cargo lying in the world (lost and generated cargo, and what MULEs carry) is one set for all players. Needs shared cargo on.	월드에 놓인 화물(분실된 화물, 생성된 화물, 뮬이 든 화물)을 모든 플레이어가 한 세트로 쓸지 정해요. 공유 화물이 켜져 있어야 해요.
+shared: the first who takes it has it	공유: 먼저 가져가는 사람이 가져요
+each player's game keeps its own	각 플레이어의 게임이 자기 것을 유지해요
+MULE loot restock	뮬 전리품 재충전
+Server minutes before a MULE camp's loot is rolled again for the players.	뮬 캠프의 전리품이 플레이어를 위해 다시 정해지기까지 서버 시간(분)이에요.
+minutes	분
+restocks at once	바로 재충전
+Shared lockers	공유 사물함
+Whether what one player leaves in a facility's locker is there for the others.	한 플레이어가 시설의 사물함에 둔 것이 다른 사람에게도 있을지 정해요.
+shared: the first who takes it has it, its owner gets a like	공유: 먼저 가져가는 사람이 가지고, 주인은 좋아요를 받아요
+stays in the player's own world	플레이어 자신의 월드에 남아요
+Who may import collections	컬렉션을 가져올 수 있는 사람
+Who may bring in a collection, a shared group of structures.	구조물을 묶어 공유한 컬렉션을 가져올 수 있는 사람이에요.
+any player	모든 플레이어
+only you	나만
+Cost of importing	가져오기 비용
+What importing a collection costs. Unfinished: the materials are recorded, but nothing is taken from the player.	컬렉션을 가져올 때 드는 비용이에요. 미완성: 자재는 기록하지만 플레이어에게서 가져가지는 않아요.
+nothing	없음
+the materials an imported structure carried are recorded	가져온 구조물이 가진 자재를 기록해요
+Strand contracts	스트랜드 계약
+Whether a player's strand contracts come first in what their game is handed.	게임에 전달하는 것 중 플레이어의 스트랜드 계약 상대의 것을 먼저 줄지 정해요.
+their structures, signs, locker cases and lost cargo come first	그들의 구조물, 표지판, 사물함 화물, 분실된 화물이 먼저 와요
+kept and listed, but they change no answer	보관하고 목록에는 올리지만 결과는 바꾸지 않아요
+Walked paths	걸은 길
+Whose walked paths the other players' games are shown.	누가 걸은 길을 다른 플레이어의 게임에 보여줄지 정해요.
+every player's	모든 플레이어의 것
+members'	멤버의 것
+nobody's: they stay in each player's own world	아무의 것도 아님: 각자의 월드에 남아요
+Paths fade after	길이 사라지기까지
+How long a walked path stays before it fades unless it is walked again.	걸은 길이 다시 걷지 않으면 사라지기까지 남는 기간이에요.
+days	일
+never fades	사라지지 않음
+Story save on the server	서버의 스토리 저장 파일
+Whether the host's story save is kept on the server, so the group can start from it. Each player's launcher checks the save before using it.	그룹이 거기서 시작할 수 있도록 호스트의 스토리 저장 파일을 서버에 보관할지 정해요. 각 플레이어의 런처가 쓰기 전에 저장 파일을 확인해요.
+no story save is sent or fetched; one already stored is kept	스토리 저장 파일을 보내거나 가져오지 않아요. 이미 있는 것은 그대로 둬요
+the host sends it, the group can start from it	호스트가 보내고, 그룹이 거기서 시작할 수 있어요
+Starting a shared story	공유 스토리 시작
+Which save a player starts this group's story from.	플레이어가 이 그룹의 스토리를 어느 저장 파일로 시작할지 정해요.
+each player's own launcher setting	각 플레이어의 런처 설정
+the host's save the first time, then their own	처음엔 호스트의 저장 파일, 그다음엔 자기 것
+the host's newest save at each start	시작할 때마다 호스트의 가장 최근 저장 파일
+the player's own save	플레이어 자신의 저장 파일
+ask the player each time	매번 플레이어에게 묻기
+Shared story cases	공유 스토리 화물
+Story cargo: whether players with group orders enabled share cases of story orders already under way.	스토리 화물: 그룹 의뢰를 켠 플레이어가 이미 진행 중인 스토리 의뢰의 화물을 공유할지 정해요.
+each player's own sharing setting applies	각 플레이어의 공유 설정을 따라요
+nobody shares story cases	아무도 스토리 화물을 공유하지 않아요
+everyone with group orders enabled shares, without a local sharing setting	그룹 의뢰를 켠 모두가 따로 공유 설정 없이 공유해요
+Story cargo: finish independently or wait at each player's own destination.	스토리 화물: 각자 끝내거나, 각자의 목적지에서 기다려요.
+each player's own finish setting applies	각 플레이어의 완료 설정을 따라요
+each player finishes independently	각 플레이어가 따로 끝내요
+wait for everyone with the order at their destinations, then hand in	그 의뢰를 가진 모두가 목적지에 올 때까지 기다린 뒤 제출해요
+Host's cargo for a joining player	참가하는 플레이어를 위한 호스트의 화물
+A player who joins from the host's save gets a copy of the host's cargo in their game. This decides what is done with it. Anything put aside is kept safe on the server and the player can take it back.	호스트의 저장 파일로 참가한 플레이어는 자기 게임에 호스트 화물의 사본을 받아요. 그 사본을 어떻게 할지 정해요. 따로 보관한 것은 서버에 안전하게 있고, 플레이어가 돌려받을 수 있어요.
+ask the player in the game	게임에서 플레이어에게 묻기
+they keep the copy	사본을 그대로 가져요
+keep story cargo and gear, put the rest aside	스토리 화물과 장비는 유지하고 나머지는 따로 보관
+put aside what the host already carries	호스트가 이미 든 것은 따로 보관
+When nobody can be asked	물어볼 수 없을 때
+What happens to the copy when the player cannot be asked or does not answer in time.	플레이어에게 물어볼 수 없거나 제때 답하지 않을 때 사본을 어떻게 할지 정해요.
+Gear of a joining player	참가하는 플레이어의 장비
+Whether worn weapons and equipment can be put aside from a joining player's copy.	참가하는 플레이어의 사본에서 착용한 무기와 장비를 따로 보관할 수 있는지 정해요.
+never put aside	따로 보관하지 않음
+may be put aside	따로 보관할 수 있음
+Time to answer the cargo question	화물 질문에 답하는 시간
+How long a joining player has to answer before the fallback is used.	참가하는 플레이어가 답할 수 있는 시간이에요. 지나면 대체 동작을 써요.
+Whether one player leads each main or sub story order. With each nobody is refused: every player plays their own orders and the group is told who is on which.	한 플레이어가 메인/서브 스토리 의뢰를 하나씩 이끌지 정해요. 각자 방식에서는 아무도 거절당하지 않아요. 모든 플레이어가 자기 의뢰를 플레이하고, 누가 어떤 의뢰를 하는지 그룹에 알려져요.
+each player's own setting applies	각 플레이어의 설정을 따라요
+nobody is refused: every player starts and finishes their own orders	아무도 거절당하지 않아요: 모든 플레이어가 자기 의뢰를 시작하고 끝내요
+one player leads each order; the others' games leave its start and finish to that player and take the outcome from the group	한 플레이어가 의뢰를 하나씩 이끌어요. 다른 사람의 게임은 시작과 끝을 그 플레이어에게 맡기고 결과를 그룹에서 받아요
+How the players who are in the same cutscene skip it.	같은 컷신에 있는 플레이어가 그 컷신을 건너뛰는 방식이에요.
+each player's own cutscene setting applies	각 플레이어의 컷신 설정을 따라요
+everyone skips for themselves: nobody votes	각자 따로 건너뛰어요: 투표 없음
+more than half of the players in it must vote to skip; then all skip	그 안의 플레이어 절반 넘게 투표하면 모두 건너뛰어요
+every player in it must vote to skip; then all skip	그 안의 모든 플레이어가 투표해야 모두 건너뛰어요
+the host decides; more than half decide when the host is not in it	호스트가 정해요. 호스트가 없으면 절반 넘게가 정해요
+Whether a story cutscene a friend starts is started in the others' games and brings them to it.	친구가 시작한 스토리 컷신이 다른 사람의 게임에서도 시작되고 그들을 그곳으로 데려갈지 정해요.
+each player's own setting applies (by default near in a shared story, never in a story of their own)	각 플레이어의 설정을 따라요 (기본값: 공유 스토리에서는 근처, 내 스토리에서는 안 함)
+no cutscene starts in anyone else's game and nobody is moved	다른 사람의 게임에서는 컷신이 시작되지 않고 아무도 이동하지 않아요
+players within their distance (120 m by default) are brought; the others keep playing and are told	각자의 거리(기본 120 m) 안의 플레이어는 데려가고, 나머지는 계속 플레이하며 알림을 받아요
+everyone in the same area is brought, from any distance	같은 지역의 모두를 거리와 상관없이 데려가요
+Play style for everyone	모두를 위한 플레이 스타일
+Whose group settings count: each player's own, or the host's for everyone who joins with the launcher. Your launcher sets it when you host, unless you turn that off in Group settings.	누구의 그룹 설정이 적용되는지 정해요. 각자의 것이거나, 런처로 참가하는 모두에게 호스트의 것이에요. 호스트할 때 내 런처가 이걸 정해요. 그룹 설정에서 끄지 않는 한 그래요.
+Finish story orders early	스토리 의뢰 일찍 끝내기
+Story cargo: handing in a shared story order with cases missing. Partial deliveries are always possible.	스토리 화물: 화물이 빠진 채 공유 스토리 의뢰를 제출하는 방식이에요. 일부만 배달하는 것은 언제나 가능해요.
+each player's own early-finish setting applies	각 플레이어의 일찍 끝내기 설정을 따라요
+as the game allows	게임이 허용하는 대로
+only when everyone who has the order agrees (they hold F10)	그 의뢰를 가진 모두가 동의할 때만 (F10 길게 누르기)
+only with every case	화물이 전부 있을 때만
+Deliveries made together	함께 한 배달
+Whether players near each other when they deliver an order credit each other.	의뢰를 배달할 때 서로 가까이 있던 플레이어가 서로에게 공을 돌릴지 정해요.
+each gets likes from the others near	근처의 다른 사람에게서 좋아요를 각자 받아요
+deliveries are each player's own	배달은 각자의 것이에요
+Delivery board	배달 게시판
+Whether each player's active orders are shown to the others so they can team up.	서로 팀을 짤 수 있도록 각 플레이어의 진행 중인 의뢰를 다른 사람에게 보여줄지 정해요.
+shown	보임
+hidden	숨김
+Who may publish jobs	임무를 공개할 수 있는 사람
+Who publishes jobs (convoys and races) here. Everyone may run them.	여기서 임무(호송대와 경주)를 공개하는 사람이에요. 실행은 누구나 할 수 있어요.
+nobody: no jobs are published	아무도 아님: 공개되는 임무가 없어요
+What jobs may do	임무가 할 수 있는 일
+The strongest action a job may use.	임무가 쓸 수 있는 가장 강한 동작이에요.
+messages and markers only	메시지와 표시만
+messages, markers and timefall	메시지, 표시, 타임폴
+timefall and MULE traps	타임폴과 뮬 함정
+every action, boss traps included	보스 함정을 포함한 모든 동작
+Jobs that change a save	저장 파일을 바꾸는 임무
+Whether job actions that change a player's save (a catcher's crater) are allowed.	플레이어의 저장 파일을 바꾸는 임무 동작(캐처의 크레이터)을 허용할지 정해요.
+allowed	허용
+refused	거부
+Boss Battle fallback	보스전 대체 동작
+Whether a job may stand in a Boss Battle replay in the private room for a boss trap.	보스 함정 때 임무가 프라이빗룸의 보스전 다시 하기를 대신할 수 있는지 정해요.
+allowed (temporary fallback)	허용 (임시 대체)
+Job boards and ranks	임무 게시판과 순위
+Whether job boards and ranks are shown.	임무 게시판과 순위를 보여줄지 정해요.
+hidden; runs are kept for their players	숨김. 기록은 해당 플레이어를 위해 보관돼요
+Events the server starts	서버가 시작하는 이벤트
+Every so many minutes the server invites everyone to one of its jobs or matches, when at least two players are here and nobody else asks. It needs something to play for everyone.	일정 분마다, 플레이어가 둘 이상 있고 다른 누구도 요청하지 않으면 서버가 모두를 자기 임무나 대결 중 하나에 초대해요. 모두가 즐길 거리가 있어야 해요.
+Something to play for everyone	모두를 위한 즐길 거리
+Whether everyone who joins gets the job finder, jobs and, when they may publish, the Strandbox, without a setting of their own.	참가하는 모두가 따로 설정하지 않아도 임무 찾기, 임무, 공개할 수 있으면 Strandbox까지 받을지 정해요.
+only who turned it on	켠 사람만
+everyone who joins	참가하는 모두
+Hostile mode	적대 모드
+Whether runners of a hostile race may shove each other when both opted in. How hard they can hurt each other is the next rule.	적대 경주의 달리는 사람끼리 둘 다 동의했을 때 서로 밀칠 수 있는지 정해요. 서로 얼마나 다치게 할 수 있는지는 다음 규칙이에요.
+nobody can shove or hurt another player	아무도 다른 플레이어를 밀치거나 다치게 할 수 없어요
+allowed in hostile races	적대 경주에서 허용
+Damage in hostile races	적대 경주의 피해
+How hard runners of a hostile race can hurt each other. Players see this before they join a hostile race and opt in to it again when it changes.	적대 경주의 달리는 사람끼리 얼마나 다치게 할 수 있는지 정해요. 플레이어는 적대 경주에 참가하기 전에 이걸 보고, 바뀌면 다시 동의해요.
+stamina only: a hit costs stamina at most, never blood or cargo; gunfire at another player does no damage	스태미나만: 타격은 스태미나만 깎고 피나 화물은 절대 깎지 않아요. 다른 플레이어에게 쏜 총은 피해가 없어요
+full: gunfire, punches and kicks cost blood (the shove still costs stamina); cargo is never damaged	전체: 총격, 주먹, 발길질이 피를 깎아요(밀치기는 여전히 스태미나만 깎아요). 화물은 절대 손상되지 않아요
+Most blood one hit takes	한 번에 깎는 피 최대치
+Under full damage, the most blood one hit takes from a player.	전체 피해일 때 한 번의 타격이 플레이어에게서 깎는 피의 최대치예요.
+blood	피
+Blood a landed round takes	명중한 탄이 깎는 피
+Under full damage, the blood each round that lands on a player takes from the player on top of the game's own effect (0: only the game's own effect). Within the hit cap and the per-second budget; never below a fifth of the player's blood.	전체 피해일 때 플레이어에게 명중한 탄마다 게임 자체의 효과에 더해 깎는 피예요(0: 게임 자체의 효과만). 타격 최대치와 초당 한도 안에서만 깎고, 플레이어의 피가 5분의 1 밑으로는 내려가지 않아요.
+Most blood a second	초당 피 최대치
+Under full damage, the most blood all hits together take from one player in a second.	전체 피해일 때 한 플레이어에게서 모든 타격이 합쳐 1초에 깎는 피의 최대치예요.
+Friends in hostile races	적대 경주의 친구
+Whether friends may shove each other in a hostile race.	적대 경주에서 친구끼리 서로 밀칠 수 있는지 정해요.
+Who may publish route challenges	경로 챌린지를 공개할 수 있는 사람
+Who publishes route challenges. Everyone may run them.	경로 챌린지를 공개하는 사람이에요. 실행은 누구나 할 수 있어요.
+The game's leaderboards	게임 순위표
+Whether the game's own leaderboards (races, the firing range, ranking orders) rank a player among this server's players.	게임 자체 순위표(경주, 사격장, 순위 의뢰)가 이 서버의 플레이어 사이에서 순위를 매길지 정해요.
+on: each player is ranked among the players here	켬: 각 플레이어를 여기 있는 플레이어 사이에서 순위를 매겨요
+off: the game is told no season is open	끔: 게임에는 열린 시즌이 없다고 알려요
+The game can crash with this on.	이걸 켜면 게임이 비정상 종료될 수 있어요.
+Shared enemies	공유 적
+Whether enemies one player puts down, camps they alarm and timefall where they stand count for the others.	한 플레이어가 쓰러뜨린 적, 경계시킨 캠프, 서 있는 곳의 타임폴이 다른 사람에게도 적용될지 정해요.
+each player's enemies are their own	각 플레이어의 적은 자기 것이에요
+Travel to another player	다른 플레이어에게 이동
+Who may travel to another player (player keys are required).	다른 플레이어에게 이동할 수 있는 사람이에요(플레이어 키가 필요해요).
+friends	친구
+Cases carried in travel	이동 중 가져가는 화물
+The most cases a player may carry when they travel.	플레이어가 이동할 때 가져갈 수 있는 화물의 최대 수예요.
+cases	개
+Carried cases of an absent player	자리를 비운 플레이어의 화물
+How long the cases a player carries stay theirs after they leave. After that they lie where they were, for the others to pick up.	플레이어가 나간 뒤 그가 든 화물이 그의 것으로 남는 시간이에요. 지나면 있던 자리에 놓여서 다른 사람이 주울 수 있어요.
+they stay theirs	계속 그의 것으로 남아요
+Time between travels	이동 간격
+How long a player waits between travel requests.	이동 요청 사이에 플레이어가 기다리는 시간이에요.
+Test mode	테스트 모드
+Starts every player's game in test mode: unlimited materials, stamina and blood. For testing: the game does not play as it should.	모든 플레이어의 게임을 테스트 모드로 시작해요: 자재, 스태미나, 피가 무제한이에요. 테스트용이라 게임이 제대로 진행되지 않아요.
+the game plays as usual	게임이 평소처럼 진행돼요
+test mode for everyone here	여기 있는 모두가 테스트 모드
+The game does not play as it should in test mode.	테스트 모드에서는 게임이 제대로 진행되지 않아요.
+Text chat	텍스트 채팅
+Whether players can talk here with text chat.	여기서 플레이어가 텍스트 채팅으로 대화할 수 있는지 정해요.
+Whether proximity voice chat is on for players within 30 m. Players opt in under launcher Settings. It is not encrypted.	30 m 안의 플레이어끼리 근접 음성 채팅을 켤지 정해요. 플레이어는 런처 설정에서 직접 켜요. 암호화되지 않아요.
+Players on the map	지도의 플레이어
+Whether every player is shown on the others' map, with the pins they put down.	모든 플레이어를 그들이 꽂은 핀과 함께 다른 사람의 지도에 보여줄지 정해요.
+not shown	보이지 않음
+Players shown near you	근처에 보이는 플레이어
+The most players near a player shown to that player at once: friends first, then the nearest.	한 플레이어에게 동시에 보여주는 근처 플레이어의 최대 수예요. 친구 먼저, 그다음 가까운 순이에요.
+all of them	전부
+Characters players may use	플레이어가 쓸 수 있는 캐릭터
+Which characters a player may appear as to the others. Sam is always allowed. A player's own pick is made in their launcher, and only characters proven in game are offered there.	플레이어가 다른 사람에게 어떤 캐릭터로 보일 수 있는지 정해요. 샘은 항상 허용돼요. 각자의 선택은 런처에서 하고, 게임에서 확인된 캐릭터만 거기서 제공해요.
+Server statistics	서버 통계
+Who sees the players' server statistics.	누가 플레이어의 서버 통계를 볼 수 있는지 정해요.
+every player sees everyone's	모든 플레이어가 모두의 통계를 봐요
+each player sees only their own	각 플레이어는 자신의 통계만 봐요
+Web dashboard	웹 대시보드
+Who may read the server's web dashboard.	누가 서버의 웹 대시보드를 볼 수 있는지 정해요.
+the players	플레이어
+nobody: it is off	아무도 아님: 꺼져 있어요
+Experimental: how the players who are in the same cutscene skip it.	실험적: 같은 컷신에 있는 플레이어가 그 컷신을 건너뛰는 방식이에요.
+Story cargo	스토리 화물
+the story host hands in	스토리 호스트가 제출해요
+Joining and players	참가와 플레이어
+Building and cargo	건설과 화물
+Story, orders and jobs	스토리, 의뢰, 임무
+Chat, voice and who is seen	채팅, 음성, 보이는 사람
+Cleanup	정리
+all: every character that is offered	모두: 제공되는 모든 캐릭터
+recommended: only the recommended characters	추천: 추천 캐릭터만
+sam: nobody changes, everybody appears as Sam	샘: 아무도 바꾸지 않고, 모두가 샘으로 보여요
+each player's own	각자 자신의 것
+Try everything	전부 써 보기
+Friends: every rule at its usual value: everything is shared at once, joining by the group's key, no limits. For people who know each other.	친구: 모든 규칙이 기본값이에요. 모든 것을 바로 공유하고, 그룹의 키로 참가하고, 제한이 없어요. 서로 아는 사람들을 위해서예요.
+Solo archive: one player only; the delivery board, chat, the map, shared cargo, enemies, lockers, walked paths and deliveries made together are off. Your own copy of your strand.	솔로 보관소: 플레이어 한 명뿐이에요. 배달 게시판, 채팅, 지도, 공유 화물, 적, 사물함, 걸은 길, 함께 한 배달은 꺼져요. 내 스트랜드의 개인 사본이에요.
+Public: player keys, open joining, only members' builds, reviewed by you, 200 objects each, the newest-first order replaced by most liked, only the server's structures shown, chat and the map off. For strangers.	공용: 플레이어 키, 열린 참가, 멤버가 만든 것만, 내 검토, 각자 오브젝트 200개, 최신순 대신 좋아요순, 서버의 구조물만 표시, 채팅과 지도는 꺼요. 낯선 사람들을 위해서예요.
+only these: {1}	이것만: {1}
+the host's: {1}	호스트의 설정: {1}
+{1}, with changes	{1}, 바꾼 내용 포함
+
+# ==== Characters a player may appear as (names as the game writes them)
+Sam (porter suit)	샘 (포터 슈트)
+Porter	포터
+Fragile	프래자일
+Die-Hardman	다이하드맨
+Cliff Unger	클리프 엉거
+Bridges porter (no suit)	브리지스 포터 (슈트 없음)
+Deadman	데드맨
+Heartman	하트맨
+Mama	마마
+Lockne	로크너
+Amelie	아멜리
+Bridges guard	브리지스 경비원
+Bridges medic	브리지스 의무병
+Sam (MULE suit)	샘 (뮬 슈트)
+Fragile (porter suit)	프래자일 (포터 슈트)
+Sam (casual clothes)	샘 (평상복)
+Sam (private room clothes)	샘 (프라이빗룸 복장)
+Sam (private room clothes, variant)	샘 (프라이빗룸 복장, 변형)
+Sam (private room clothes, wet)	샘 (프라이빗룸 복장, 젖음)
+Sam (private room clothes, tar)	샘 (프라이빗룸 복장, 타르)
+Sam (naked)	샘 (알몸)
+Sam (MULE suit, flutter)	샘 (뮬 슈트, 펄럭임)
+Sam (child)	샘 (어린 시절)
+Fragile (aged)	프래자일 (노년)
+Fragile (naked)	프래자일 (알몸)
+Fragile (black suit, variant)	프래자일 (검은 슈트, 변형)
+Die-Hardman (flashback)	다이하드맨 (회상)
+Cliff (flashback)	클리프 (회상)
+Cliff (Vietnam war, tar)	클리프 (베트남전, 타르)
+Cliff (tar)	클리프 (타르)
+Cliff (naked)	클리프 (알몸)
+Deadman (lab coat)	데드맨 (가운)
+Deadman (wet)	데드맨 (젖음)
+Deadman (variant 1)	데드맨 (변형 1)
+Deadman (variant 2)	데드맨 (변형 2)
+Mama (variant)	마마 (변형)
+Mama (particles)	마마 (입자)
+Lockne (variant)	로크너 (변형)
+Amelie (red dress)	아멜리 (붉은 드레스)
+Amelie (red dress, wet)	아멜리 (붉은 드레스, 젖음)
+Amelie (variant 2)	아멜리 (변형 2)
+Amelie (gold)	아멜리 (황금)
+Amelie (Bridget's body)	아멜리 (브리짓의 몸)
+Higgs (gold mask)	힉스 (황금 가면)
+Higgs (porter disguise)	힉스 (포터 변장)
+Higgs (tar)	힉스 (타르)
+Higgs (Amelie's beach)	힉스 (아멜리의 해변)
+Bridget	브리짓
+Bridget (young, flashback)	브리짓 (어린 시절, 회상)
+Lisa	리사
+Porter (variant 1)	포터 (변형 1)
+Porter (variant 2)	포터 (변형 2)
+Bridges captain	브리지스 대장
+Bridges captain (variant)	브리지스 대장 (변형)
+Bridges member	브리지스 대원
+Bridges member (variant)	브리지스 대원 (변형)
+Bridges driver	브리지스 운전사
+Bridges driver (variant)	브리지스 운전사 (변형)
+Bridges driver (variant 2)	브리지스 운전사 (변형 2)
+Bridges guard (flashback)	브리지스 경비원 (회상)
+Bridges medic (variant)	브리지스 의무병 (변형)
+Bridges doctor	브리지스 의사
+Bridges doctor (woman)	브리지스 의사 (여성)
+Security police	보안 경찰
+Security police (variant 1)	보안 경찰 (변형 1)
+Security police (variant 2)	보안 경찰 (변형 2)
+Security police (variant 2b)	보안 경찰 (변형 2b)
+Security police (variant 3)	보안 경찰 (변형 3)
+Security police (variant 4)	보안 경찰 (변형 4)
+Demens (MULE terrorist)	데멘스 (뮬 테러리스트)
+Demens (MULE terrorist, variant)	데멘스 (뮬 테러리스트, 변형)
+Prepper	프레퍼
+Prepper (woman)	프레퍼 (여성)
+Prepper (woman, variant)	프레퍼 (여성, 변형)
+Soldier (World War I, tar)	병사 (1차 대전, 타르)
+Soldier (World War I, tar, variant 2)	병사 (1차 대전, 타르, 변형 2)
+Soldier (World War I, tar, variant 3)	병사 (1차 대전, 타르, 변형 3)
+Soldier (World War I, tar, variant 4)	병사 (1차 대전, 타르, 변형 4)
+Soldier (World War II)	병사 (2차 대전)
+Soldier (World War II, variant 1)	병사 (2차 대전, 변형 1)
+Soldier (World War II, variant 2)	병사 (2차 대전, 변형 2)
+Soldier (World War II, variant 3)	병사 (2차 대전, 변형 3)
+Soldier (World War II, variant 4)	병사 (2차 대전, 변형 4)
+Soldier (Vietnam War)	병사 (베트남전)
+Soldier (Afghanistan)	병사 (아프가니스탄전)
+Characters: players may appear as {1}	캐릭터: 플레이어가 고를 수 있는 모습: {1}
+
+# ==== The server's rules as sentences: before joining, and in the game under P
+The host's story save is kept here for the group to start from (marked members only, where only members build). The server does not read it.	그룹이 거기서 시작할 수 있도록 호스트의 스토리 저장 파일을 여기에 보관해요(멤버만 건설하는 곳에서는 표시된 멤버만). 서버는 이 파일을 읽지 않아요.
+No story save is sent or fetched; one already stored is kept.	스토리 저장 파일을 보내거나 가져오지 않아요. 이미 있는 것은 그대로 둬요.
+Each player's launcher chooses how to start a shared story.	공유 스토리를 어떻게 시작할지는 각 플레이어의 런처가 골라요.
+Players start from the host's save the first time here, then continue their own.	플레이어는 여기서 처음엔 호스트의 저장 파일로 시작하고, 이후엔 자기 것을 이어가요.
+Players start from the host's newest save at each start.	플레이어는 시작할 때마다 호스트의 가장 최근 저장 파일로 시작해요.
+Players continue their own save.	플레이어는 자기 저장 파일을 이어가요.
+Each player is asked which save to start from.	각 플레이어에게 어느 저장 파일로 시작할지 물어봐요.
+A player who joins from the host's save keeps the copy of the host's cargo that comes with it.	호스트의 저장 파일로 참가한 플레이어는 함께 온 호스트 화물의 사본을 그대로 가져요.
+A player who joins from the host's save keeps the story's cargo and their gear; the rest of the host's cargo copy is put aside for them, kept safe on the server.	호스트의 저장 파일로 참가한 플레이어는 스토리 화물과 자기 장비를 유지해요. 호스트 화물 사본의 나머지는 따로 보관돼 서버에 안전하게 있어요.
+A player who joins from the host's save has the copies of what the host already carries put aside, kept safe on the server; the rest stays.	호스트의 저장 파일로 참가한 플레이어는 호스트가 이미 든 것의 사본이 따로 보관돼 서버에 안전하게 있고, 나머지는 그대로예요.
+A player who joins from the host's save is asked in the game what to do with the copy of the host's cargo; nothing is put aside without their answer.	호스트의 저장 파일로 참가한 플레이어는 호스트 화물의 사본을 어떻게 할지 게임에서 질문을 받아요. 답이 없으면 아무것도 따로 보관하지 않아요.
+When nobody can be asked or the question times out, the story's cargo and gear are kept and the rest is put aside.	물어볼 수 없거나 질문 시간이 끝나면 스토리 화물과 장비는 유지하고 나머지는 따로 보관해요.
+When nobody can be asked or the question times out, the player keeps the copy.	물어볼 수 없거나 질문 시간이 끝나면 플레이어가 사본을 그대로 가져요.
+Worn weapons and equipment can be put aside too.	착용한 무기와 장비도 따로 보관할 수 있어요.
+Worn weapons and equipment are never put aside.	착용한 무기와 장비는 절대 따로 보관하지 않아요.
+The question about the host's cargo stays open for {#1} seconds.	호스트 화물에 대한 질문은 {#1}초 동안 열려 있어요.
+No HTTP request rate cap per player account.	플레이어 계정별 HTTP 요청 속도 제한이 없어요.
+Each player account may make {#1} HTTP requests per second across all addresses.	플레이어 계정 하나가 모든 주소를 합쳐 초당 HTTP 요청을 {#1}번까지 보낼 수 있어요.
+Each player account may save up to {#1} HTTP requests for a burst.	플레이어 계정 하나가 한꺼번에 몰아서 보내려고 HTTP 요청을 {#1}번까지 모아둘 수 있어요.
+No new-account cap per address.	주소당 새 계정 제한이 없어요.
+Each address may create at most {#1} accounts per account window.	각 주소는 계정 기간마다 계정을 최대 {#1}개 만들 수 있어요.
+New-account windows last {#1} seconds; loopback is exempt by default.	새 계정 기간은 {#1}초예요. 루프백은 기본적으로 제외돼요.
+Open to anyone (recorded only: the group's key is still the way in).	누구에게나 열려 있어요(기록만 해요. 들어오는 길은 여전히 그룹의 키예요).
+By invitation: the group's key is the way in.	초대로만: 그룹의 키가 들어오는 길이에요.
+Only members' builds are shared; what anyone else builds is held for its builder alone.	멤버가 만든 것만 공유해요. 다른 사람이 만든 것은 건축자만을 위해 보관돼요.
+Nobody's builds are shared: what you build is held for you alone.	아무도 만든 것을 공유하지 않아요. 내가 만든 것은 나만을 위해 보관돼요.
+What any player builds here may be shared with the others.	여기서 어떤 플레이어가 만든 것이든 다른 사람과 공유될 수 있어요.
+What you share waits for the owner's review before anyone else is handed it.	내가 공유한 것은 소유자의 검토를 거친 뒤에야 다른 사람에게 전달돼요.
+Nothing reaches the others: what you offer is kept for you.	다른 사람에게 가는 것은 없어요. 내가 제공한 것은 나를 위해 보관돼요.
+What you share reaches every player at once.	내가 공유한 것은 모든 플레이어에게 바로 가요.
+No limit on how many of your objects are shared.	공유되는 내 오브젝트 수에 제한이 없어요.
+At most {#1} of your objects are shared or waiting; past that they are held for you.	내 오브젝트는 최대 {#1}개까지 공유되거나 대기해요. 넘으면 나를 위해 보관돼요.
+If you take back what you shared, it stays for the others as a remnant under your name that nobody owns.	공유한 것을 되가져가면, 내 이름이 붙은 누구의 것도 아닌 잔재로 다른 사람에게 남아요.
+If you take back what you built, it is removed for everyone.	만든 것을 되가져가면 모두에게서 제거돼요.
+One player only: a personal archive.	플레이어 한 명뿐이에요: 개인 보관소.
+Any number of players.	플레이어 수에 제한이 없어요.
+At most {#1} players.	플레이어는 최대 {#1}명이에요.
+Unless you choose otherwise, what you build here is kept for you alone.	달리 고르지 않으면 여기서 만든 것은 나만을 위해 보관돼요.
+Unless you choose otherwise, what you build here waits for your answer.	달리 고르지 않으면 여기서 만든 것은 내 답을 기다려요.
+Unless you choose otherwise, what you build here is shared.	달리 고르지 않으면 여기서 만든 것은 공유돼요.
+Unless you choose otherwise, your older strand may be offered here: a game whose mod has offer_strand on uploads the structures its save already holds.	달리 고르지 않으면 내 기존 스트랜드를 여기에 제공할 수 있어요. 모드에 offer_strand가 켜진 게임은 저장 파일에 이미 있는 구조물을 올려요.
+Unless you choose otherwise, your older strand is not offered here.	달리 고르지 않으면 내 기존 스트랜드는 여기에 제공하지 않아요.
+When an area has more objects than a game asks for, a friend's come first, then the most liked.	한 지역에 게임이 요청한 것보다 오브젝트가 많으면 친구의 것이 먼저, 그다음 좋아요 많은 순이에요.
+When an area has more objects than a game asks for, the newest come first.	한 지역에 게임이 요청한 것보다 오브젝트가 많으면 최신순이에요.
+No cap on how many of one builder's objects a game is handed at once.	게임에 한 번에 전달하는 한 건축자의 오브젝트 수에 제한이 없어요.
+At most {#1} objects of one builder of each kind in what a game is handed at once.	게임에 한 번에 전달하는 것 중 한 건축자의 오브젝트는 종류마다 최대 {#1}개예요.
+Objects are handed however close together they stand.	오브젝트는 얼마나 붙어 있든 그대로 전달해요.
+An object closer than {#1} m to one of its kind already handed is left out of that answer.	이미 전달한 같은 종류의 오브젝트와 {#1} m보다 가까우면 그 응답에서 빠져요.
+Every player near you is shown to you, however many there are.	근처의 모든 플레이어가 몇 명이든 다 보여요.
+At most {#1} of the players near you are shown to you at once: your friends first, then the nearest.	근처 플레이어는 한 번에 최대 {#1}명까지 보여요. 친구 먼저, 그다음 가까운 순이에요.
+Any player may publish jobs (convoys and races) here.	어떤 플레이어든 여기서 임무(호송대와 경주)를 공개할 수 있어요.
+Only members publish jobs here; everyone may run them.	여기서는 멤버만 임무를 공개해요. 실행은 누구나 할 수 있어요.
+Only the server's owner publishes jobs here; everyone may run them.	여기서는 서버 소유자만 임무를 공개해요. 실행은 누구나 할 수 있어요.
+No jobs are published here.	여기서는 공개되는 임무가 없어요.
+Jobs here may show messages and markers only: no weather, no traps.	여기서 임무는 메시지와 표시만 보여줄 수 있어요. 날씨도 함정도 없어요.
+Jobs here may show messages and bring timefall; no traps.	여기서 임무는 메시지를 보여주고 타임폴을 내릴 수 있어요. 함정은 없어요.
+Jobs here may bring timefall and MULE traps (camps alarmed, MULEs sent); no boss traps.	여기서 임무는 타임폴과 뮬 함정(캠프 경계, 뮬 출동)을 쓸 수 있어요. 보스 함정은 없어요.
+Jobs here may use every action, boss traps included (a catcher or another boss brought into the open world).	여기서 임무는 보스 함정을 포함한 모든 동작을 쓸 수 있어요(캐처나 다른 보스를 오픈 월드로 불러내요).
+Job actions that change the save (a catcher's crater) are allowed.	저장 파일을 바꾸는 임무 동작(캐처의 크레이터)을 허용해요.
+Job actions that would change a player's save are refused.	플레이어의 저장 파일을 바꿀 임무 동작은 거부해요.
+A job may stand in a Boss Battle replay in the private room for a boss trap (the temporary fallback).	보스 함정 때 임무가 프라이빗룸의 보스전 다시 하기를 대신할 수 있어요(임시 대체).
+The private-room Boss Battle fallback for boss traps is off.	보스 함정의 프라이빗룸 보스전 대체 동작은 꺼져 있어요.
+Hostile mode: runners of a hostile race may shove each other, when both opted in. How hard players can hurt each other is the rule hostile_damage.	적대 모드: 적대 경주의 달리는 사람끼리 둘 다 동의하면 서로 밀칠 수 있어요. 서로 얼마나 다치게 할 수 있는지는 hostile_damage 규칙이에요.
+Hostile mode is off: nobody can shove or hurt another player.	적대 모드가 꺼져 있어요. 아무도 다른 플레이어를 밀치거나 다치게 할 수 없어요.
+Hostile mode, full damage: gunfire, punches and kicks between opted-in runners of a hostile race cost blood; the shove still costs stamina. Cargo is never damaged by players.	적대 모드, 전체 피해: 동의한 적대 경주 참가자 사이의 총격, 주먹, 발길질이 피를 깎아요. 밀치기는 여전히 스태미나만 깎아요. 화물은 플레이어에게 절대 손상되지 않아요.
+Hostile mode, stamina only: a hit between runners of a hostile race costs stamina at most, never blood or cargo. Gunfire at another player does no damage.	적대 모드, 스태미나만: 적대 경주 참가자 사이의 타격은 스태미나만 깎고 피나 화물은 절대 깎지 않아요. 다른 플레이어에게 쏜 총은 피해가 없어요.
+Under full hostile damage, one hit takes at most {#1} of a player's blood.	적대 전체 피해에서 한 번의 타격은 플레이어의 피를 최대 {#1}만큼 깎아요.
+A round that lands under full hostile damage does only what the game itself does.	적대 전체 피해에서 명중한 탄은 게임 자체의 효과만 줘요.
+Under full hostile damage, each round that lands on a player takes {#1} blood from the player on top of what the game does (within the hit cap and the per-second budget, never below a fifth of the player's blood).	적대 전체 피해에서 플레이어에게 명중한 탄마다 게임 자체의 효과에 더해 피를 {#1}만큼 깎아요(타격 최대치와 초당 한도 안에서, 플레이어의 피가 5분의 1 밑으로는 내려가지 않아요).
+Under full hostile damage, all hits on one player together take at most {#1} of the player's blood in a second.	적대 전체 피해에서 한 플레이어에게 가해지는 모든 타격은 합쳐서 1초에 최대 {#1}만큼 피를 깎아요.
+In a hostile race, friends may shove each other too.	적대 경주에서는 친구끼리도 서로 밀칠 수 있어요.
+In a hostile race, friends cannot shove each other.	적대 경주에서는 친구끼리 서로 밀칠 수 없어요.
+The server never starts something by itself.	서버가 스스로 무언가를 시작하는 일은 없어요.
+Every {#1} minutes the server invites everyone to one of its jobs or matches, when at least two are here and nobody else asks (with open_play).	{#1}분마다, 둘 이상 있고 다른 누구도 요청하지 않으면 서버가 모두를 자기 임무나 대결 중 하나에 초대해요(open_play가 켜져 있을 때).
+Everyone who joins can look for something to play in the game: this server's jobs and matches, and the Strandbox to make their own when they may publish. No setting is needed.	참가하는 모두가 게임에서 플레이할 것을 찾을 수 있어요. 이 서버의 임무와 대결, 그리고 공개할 수 있으면 직접 만드는 Strandbox도 있어요. 따로 설정할 필요는 없어요.
+Jobs and the Strandbox are on only for players who turned them on in their launcher.	임무와 Strandbox는 런처에서 직접 켠 플레이어에게만 켜져요.
+Job boards and ranks are shown.	임무 게시판과 순위가 보여요.
+Job boards and ranks are hidden; runs are kept for their players.	임무 게시판과 순위가 숨겨져요. 기록은 해당 플레이어를 위해 보관돼요.
+Only members publish route challenges; everyone may run them.	멤버만 경로 챌린지를 공개해요. 실행은 누구나 할 수 있어요.
+Only the server's owner publishes route challenges; everyone may run them.	서버 소유자만 경로 챌린지를 공개해요. 실행은 누구나 할 수 있어요.
+No route challenges are published here.	여기서는 공개되는 경로 챌린지가 없어요.
+Any player may publish a route challenge for the others to run.	어떤 플레이어든 다른 사람이 실행할 경로 챌린지를 공개할 수 있어요.
+Enemies one player puts down here, and camps they alarm, are down and alarmed for the others too; timefall where one player stands falls there for the others.	여기서 한 플레이어가 쓰러뜨린 적과 경계시킨 캠프는 다른 사람에게도 쓰러지고 경계 상태가 돼요. 한 플레이어가 서 있는 곳의 타임폴은 다른 사람에게도 내려요.
+Each player's enemies are their own.	각 플레이어의 적은 자기 것이에요.
+Cargo one player sets down here, and the vehicles they leave, lie there for the others until someone takes them.	여기서 한 플레이어가 내려놓은 화물과 두고 간 차량은 누군가 가져갈 때까지 다른 사람을 위해 그 자리에 있어요.
+Cargo and vehicles stay in the world of whoever left them.	화물과 차량은 둔 사람의 월드에 남아요.
+MULE loot restocks after {#1} minutes.	뮬 전리품은 {#1}분 뒤에 다시 채워져요.
+Ledger cases stay carried while their porter is absent.	장부의 화물은 포터가 자리를 비운 동안에도 계속 들려 있어요.
+Ledger cases return to ground after their porter is absent for {#1} seconds.	장부의 화물은 포터가 {#1}초 동안 자리를 비우면 바닥으로 돌아가요.
+What one player leaves in a facility's shared locker is there for the others; the first who takes it has it, and its owner gets a like.	한 플레이어가 시설의 공유 사물함에 둔 것은 다른 사람을 위해 있어요. 먼저 가져가는 사람이 가지고, 주인은 좋아요를 받아요.
+What you leave in a shared locker stays in your own world.	공유 사물함에 둔 것은 내 월드에 남아요.
+Players you have a strand contract with (made in the game): their structures, signs, locker cases and lost cargo come first in what your game is handed.	게임에서 스트랜드 계약을 맺은 플레이어의 구조물, 표지판, 사물함 화물, 분실된 화물이 내 게임에 전달하는 것 중 먼저 와요.
+Strand contracts are kept, but what your game is handed does not depend on them.	스트랜드 계약은 보관하지만, 내 게임에 전달하는 것은 계약과 상관없어요.
+The game's leaderboards (races, the firing range, ranking orders) rank you among the players here. Warning: the game can crash with this on.	게임 순위표(경주, 사격장, 순위 의뢰)가 여기 있는 플레이어 사이에서 내 순위를 매겨요. 경고: 이걸 켜면 게임이 비정상 종료될 수 있어요.
+The game's leaderboards are off here: no ranking season is open.	여기서는 게임 순위표가 꺼져 있어요. 열린 순위 시즌이 없어요.
+Players can see each other's server statistics.	플레이어가 서로의 서버 통계를 볼 수 있어요.
+Each player sees only their own server statistics.	각 플레이어는 자신의 서버 통계만 봐요.
+Players can talk here with text chat (Y in the game).	여기서 플레이어가 텍스트 채팅(게임에서 Y)으로 대화할 수 있어요.
+Players may read the web dashboard.	플레이어가 웹 대시보드를 볼 수 있어요.
+The web dashboard is off.	웹 대시보드가 꺼져 있어요.
+Only the owner may read the web dashboard.	소유자만 웹 대시보드를 볼 수 있어요.
+Travel to another player is off.	다른 플레이어에게 이동하는 기능이 꺼져 있어요.
+Travel to another player: {1} (player keys required).	다른 플레이어에게 이동: {1} (플레이어 키 필요).
+Travel allows at most {#1} carried cases per player.	이동할 때 플레이어당 최대 {#1}개의 화물을 가져갈 수 있어요.
+Wait {#1} seconds between travel requests.	이동 요청 사이에 {#1}초를 기다려요.
+Every player here is shown on the others' map, wherever they are, with the pins they put on their map.	여기 있는 모든 플레이어가 어디 있든 자신이 지도에 꽂은 핀과 함께 다른 사람의 지도에 보여요.
+Other players and their map pins are not shown on the map here.	여기서는 다른 플레이어와 그들의 지도 핀이 지도에 보이지 않아요.
+Only what is on this server stands in the world here. What your save holds is hidden while you play here, and stays in your save.	여기서는 이 서버에 있는 것만 월드에 서 있어요. 내 저장 파일에 있는 것은 여기서 플레이하는 동안 숨겨지고 저장 파일에는 그대로 남아요.
+Your save's structures stay in the world here, with this server's added.	내 저장 파일의 구조물이 월드에 그대로 있고, 여기에 이 서버의 것이 더해져요.
+Story cargo: each player's own sharing setting applies.	스토리 화물: 각 플레이어의 공유 설정을 따라요.
+Story cargo: nobody shares story cases.	스토리 화물: 아무도 스토리 화물을 공유하지 않아요.
+Story cargo: every player with group orders enabled shares story cases, without a local sharing setting.	스토리 화물: 그룹 의뢰를 켠 모든 플레이어가 따로 공유 설정 없이 스토리 화물을 공유해요.
+Story cargo: each player's own finish style applies.	스토리 화물: 각 플레이어의 완료 방식을 따라요.
+Story cargo: the story host hands in; friends can choose the host's finished save at their next start. Everyone can still finish independently.	스토리 화물: 스토리 호스트가 제출하고, 친구는 다음 시작 때 호스트의 완료된 저장 파일을 고를 수 있어요. 모두가 따로 끝내는 것도 여전히 가능해요.
+Story cargo: wait for players with the order at their destinations, then hand in together.	스토리 화물: 그 의뢰를 가진 플레이어가 목적지에 올 때까지 기다린 뒤 함께 제출해요.
+Story cargo: each player finishes independently.	스토리 화물: 각 플레이어가 따로 끝내요.
+Story orders: each player's own setting decides whether one player leads each order.	스토리 의뢰: 한 플레이어가 의뢰를 이끌지는 각 플레이어의 설정이 정해요.
+Story orders: one player leads each main or sub order; the others' games leave its start and completion to that player and take the outcome from the group.	스토리 의뢰: 한 플레이어가 메인/서브 의뢰를 하나씩 이끌어요. 다른 사람의 게임은 시작과 완료를 그 플레이어에게 맡기고 결과를 그룹에서 받아요.
+Story orders: nobody is refused; every player starts and finishes their own orders, and the group is told who is on which.	스토리 의뢰: 아무도 거절당하지 않아요. 모든 플레이어가 자기 의뢰를 시작하고 끝내며, 누가 어떤 의뢰를 하는지 그룹에 알려져요.
+Play style: each player's own group settings apply.	플레이 스타일: 각 플레이어의 그룹 설정을 따라요.
+Play style: the host's group settings apply to everyone who joins ({1}).	플레이 스타일: 참가하는 모두에게 호스트의 그룹 설정이 적용돼요({1}).
+Play style: the host's group settings apply to everyone who joins ({1}, with the host's own changes).	플레이 스타일: 참가하는 모두에게 호스트의 그룹 설정이 적용돼요({1}, 호스트가 직접 바꾼 것 포함).
+Story cargo: each player's own early-finish setting applies.	스토리 화물: 각 플레이어의 일찍 끝내기 설정을 따라요.
+Story cargo: a story order is finished only with every case; partial deliveries stay possible.	스토리 화물: 스토리 의뢰는 화물이 전부 있어야만 끝나요. 일부만 배달하는 것은 계속 가능해요.
+Story cargo: finishing a story order with cases missing needs the agreement of everyone who has the order.	스토리 화물: 화물이 빠진 채 스토리 의뢰를 끝내려면 그 의뢰를 가진 모두의 동의가 필요해요.
+Story cargo: everyone may finish a story order with cases missing, as the game allows.	스토리 화물: 게임이 허용하는 대로 누구나 화물이 빠진 채 스토리 의뢰를 끝낼 수 있어요.
+Cutscene follow: each player's own setting applies.	컷신 따라가기: 각 플레이어의 설정을 따라요.
+Cutscene follow: a friend's cutscene does not start in anyone's game and moves nobody.	컷신 따라가기: 친구의 컷신은 누구의 게임에서도 시작되지 않고 아무도 이동시키지 않아요.
+Cutscene follow: a friend's cutscene starts and brings only the players near it; the others keep playing.	컷신 따라가기: 친구의 컷신은 그 근처의 플레이어에게만 시작돼 그들을 데려가고, 나머지는 계속 플레이해요.
+Cutscene follow: a friend's cutscene starts in every game and brings everyone in the same area.	컷신 따라가기: 친구의 컷신이 모든 게임에서 시작되고 같은 지역의 모두를 데려가요.
+Cutscenes: each player's own skip setting applies.	컷신: 각 플레이어의 건너뛰기 설정을 따라요.
+Cutscenes: every player skips their own; nobody votes.	컷신: 각자 따로 건너뛰고, 투표는 없어요.
+Cutscenes: more than half of the players in a cutscene must vote to skip it; then all of them skip.	컷신: 컷신에 있는 플레이어 절반 넘게 건너뛰기에 투표하면 모두 건너뛰어요.
+Cutscenes: every player in a cutscene must vote to skip it; then all of them skip.	컷신: 컷신에 있는 모든 플레이어가 건너뛰기에 투표해야 모두 건너뛰어요.
+Cutscenes: the host decides whether the players in a cutscene skip it (more than half decide if the host is not in it).	컷신: 컷신에 있는 플레이어가 건너뛸지는 호스트가 정해요(호스트가 없으면 절반 넘게가 정해요).
+Deliveries made together: when you deliver an order with other players near you, each of them gets likes from you, and you from them.	함께 한 배달: 근처에 다른 플레이어가 있을 때 의뢰를 배달하면 서로에게서 좋아요를 받아요.
+Deliveries are each player's own: nobody is credited for being near.	배달은 각자의 것이에요. 근처에 있었다고 공을 인정받는 사람은 없어요.
+Each player's active orders (destination, cargo count, size class, premium) are shown to the others on the delivery board, so they can team up.	각 플레이어의 진행 중인 의뢰(목적지, 화물 수, 크기 등급, 프리미엄)를 배달 게시판에서 다른 사람에게 보여줘서 서로 팀을 짤 수 있어요.
+The delivery board is off: nobody sees the others' orders.	배달 게시판이 꺼져 있어요. 다른 사람의 의뢰는 아무도 볼 수 없어요.
+Free build: structures can stand anywhere, on each other and inside walls.	자유 건설: 구조물을 어디에나, 서로 겹쳐서, 벽 안에도 세울 수 있어요.
+The game's usual rules decide where structures can stand.	구조물을 어디에 세울 수 있는지는 게임의 기본 규칙이 정해요.
+Test mode: unlimited materials (U), stamina and blood for everyone here. For testing: the game does not play as it should.	테스트 모드: 여기 있는 모두에게 자재(U), 스태미나, 피가 무제한이에요. 테스트용이라 게임이 제대로 진행되지 않아요.
+No test mode: the game plays as usual.	테스트 모드 아님: 게임이 평소처럼 진행돼요.
+Proximity voice chat is on for players within 30 m (opt in under launcher Settings; unencrypted UDP).	30 m 안의 플레이어끼리 근접 음성 채팅이 켜져 있어요(런처 설정에서 직접 켜요. 암호화되지 않은 UDP예요).
+Proximity voice chat is off on this server.	이 서버에서는 근접 음성 채팅이 꺼져 있어요.
+Players are known by the key their launcher made: nobody signs in, builds or withdraws in another player's name (the traffic is not encrypted).	플레이어는 자기 런처가 만든 키로 구분돼요. 누구도 다른 플레이어의 이름으로 로그인하거나 건설하거나 철회할 수 없어요(통신은 암호화되지 않아요).
+No player keys: whoever has the group's key can sign in or act as any player. For friends only.	플레이어 키 없음: 그룹의 키가 있는 사람은 누구나 어떤 플레이어로든 로그인하고 행동할 수 있어요. 친구끼리만 쓰세요.
+Nobody imports collections here.	여기서는 아무도 컬렉션을 가져올 수 없어요.
+Members import collections (shared groups of structures) here; others do not.	여기서는 멤버만 컬렉션(공유하는 구조물 묶음)을 가져와요. 다른 사람은 못 해요.
+Only the server's owner imports collections here.	여기서는 서버 소유자만 컬렉션을 가져와요.
+Any player may import a collection (a shared group of structures) here.	어떤 플레이어든 여기서 컬렉션(공유하는 구조물 묶음)을 가져올 수 있어요.
+What an imported structure carried in materials is recorded with it (nothing is taken yet).	가져온 구조물이 가진 자재는 함께 기록돼요(아직 가져가지는 않아요).
+Importing a collection costs nothing.	컬렉션을 가져오는 데 비용이 들지 않아요.
+World cargo is shared when cargo sharing is on.	화물 공유가 켜져 있으면 월드 화물이 공유돼요.
+World cargo stays in each player's own game.	월드 화물은 각 플레이어의 게임에 남아요.
+The paths you walk stay in your own world.	내가 걷는 길은 내 월드에 남아요.
+The paths members walk show in the other players' worlds; the most walked first.	멤버가 걸은 길이 다른 플레이어의 월드에도 보여요. 많이 걸은 길부터요.
+The paths players walk show in the other players' worlds; the most walked first.	플레이어가 걸은 길이 다른 플레이어의 월드에도 보여요. 많이 걸은 길부터요.
+A walked path never fades.	걸은 길은 사라지지 않아요.
+A walked path fades after {#1} days unless it is walked again.	걸은 길은 다시 걷지 않으면 {#1}일 뒤에 사라져요.
+It has {#1} now.	지금은 {#1}이에요.
+
+# ==== Pages and messages the game itself draws: the keys (F1), the server (P), the players (O), hand-over, travel, what became of a build
+This page	이 페이지
+Mark a bug for the report	버그 보고용으로 표시
+Build your own job, from the air	공중에서 내 임무 만들기
+Ping (hold: where you look)	핑 (길게: 바라보는 곳)
+Ping	핑
+Like the nearest player	가장 가까운 플레이어에게 좋아요
+Hand the cargo you hold to the player next to you	들고 있는 화물을 옆 플레이어에게 건네기
+Carry a nearby player who is down or caught by BTs (again: set them down)	쓰러졌거나 BT에게 붙잡힌 근처 플레이어 업기 (다시: 내려놓기)
+Next to another player's vehicle: load the cargo you hold onto it	다른 플레이어의 차량 옆에서: 들고 있는 화물 싣기
+Help a nearby player caught by BTs struggle free, or give blood to one who is down or caught	BT에게 붙잡힌 근처 플레이어가 빠져나오게 돕기, 또는 쓰러졌거나 붙잡힌 플레이어에게 피 주기
+Give blood to a nearby player who is down or caught by BTs	쓰러졌거나 BT에게 붙잡힌 근처 플레이어에게 피 주기
+Record a route; at a loaded challenge's start: start it with the players near	경로 기록. 불러온 챌린지의 출발점에서: 근처 플레이어와 함께 시작
+Record a route	경로 기록
+Drop test materials	테스트 자재 떨어뜨리기
+Catch up with the story	스토리 따라잡기
+Server and players	서버와 플레이어
+Quick chat	빠른 채팅
+Test mode switches	테스트 모드 스위치
+Players near you; [ and ] watch one, Esc stops	근처 플레이어. [와 ]로 한 명을 보고, Esc로 멈춰요
+{1} (hold)	{1} (길게)
+Say (Enter sends, Esc cancels)	말하기 (Enter로 보내기, Esc로 취소)
+paste	붙여넣기
+Players: {#1} · ping {#2} ms	플레이어: {#1} · 지연 {#2} ms
+Players: {#1}	플레이어: {#1}
+page {#1}	{#1}페이지
+watch another	다른 사람 보기
+stop watching	보기 중지
+watch a player	플레이어 보기
+Nobody else on this server now.	지금 이 서버에는 다른 사람이 없어요.
+in private room	프라이빗룸에 있음
+in another region	다른 지역에 있음
+another region	다른 지역
+place not known	위치를 알 수 없음
+caught by BTs	BT에게 붙잡힘
+loading	불러오는 중
+riding	탑승 중
+Watching {1}: {2}	{1} 님 보는 중: {2}
+{1} north	북쪽 {1}
+{1} north-east	북동쪽 {1}
+{1} east	동쪽 {1}
+{1} south-east	남동쪽 {1}
+{1} south	남쪽 {1}
+{1} south-west	남서쪽 {1}
+{1} west	서쪽 {1}
+{1} north-west	북서쪽 {1}
+This server	이 서버
+{1} ({2} rules)	{1} (규칙 {2})
+Online now: {#1}	지금 접속 중: {#1}명
+Players known here: {#1} of {#2}	여기서 알려진 플레이어: {#2}명 중 {#1}명
+No server.	서버가 없어요.
+Near you: nobody	근처: 아무도 없음
+Near you: {1}	근처: {1}
+Rules {#1} of {#2}	규칙 {#1}/{#2}
+Next page	다음 페이지
+Go to player	플레이어에게 가기
+Travel to {1}?	{1} 님에게 이동할까요?
+Next player	다음 플레이어
+No player is available for travel. Both must be in play, on foot, within the cargo rule and in the same region.	이동할 수 있는 플레이어가 없어요. 둘 다 플레이 중이고, 걸어 다니고, 화물 규칙을 지키고, 같은 지역에 있어야 해요.
+Asking the server for travel...	서버에 이동을 요청하는 중...
+Travel: waiting for the server. Try P again.	이동: 서버를 기다리는 중이에요. P를 다시 눌러요.
+Travel refused or the server did not answer.	이동이 거부됐거나 서버가 응답하지 않았어요.
+Travel could not move this porter.	이 포터를 이동시키지 못했어요.
+Travel is unavailable on this game build.	이 게임 빌드에서는 이동을 쓸 수 없어요.
+Travel landing check failed. See the co-op log.	이동 착지 확인에 실패했어요. 협동 로그를 확인해요.
+Travel refused: {1}.	이동이 거부됐어요: {1}.
+Nobody is near enough to like.	좋아요를 누를 만큼 가까운 사람이 없어요.
+You offer {1} your cargo. H again takes it back.	{1} 님에게 화물을 내밀었어요. H를 다시 누르면 거둬들여요.
+You took {1}'s cargo.	{1} 님의 화물을 받았어요.
+You are too far from {1} to take it.	{1} 님과 너무 멀어서 받을 수 없어요.
+Someone else took {1}'s cargo first.	다른 사람이 {1} 님의 화물을 먼저 받았어요.
+{1} could not hand the cargo over.	{1} 님이 화물을 건네지 못했어요.
+Could not take {1}'s cargo now: it waits for you on the server.	지금은 {1} 님의 화물을 받을 수 없어요. 서버에서 기다리고 있어요.
+Test mode: materials dropped.	테스트 모드: 자재를 떨어뜨렸어요.
+Unlimited stamina	무제한 스태미나
+Unlimited blood	무제한 피
+Unlimited battery (not vehicles yet)	무제한 배터리 (차량은 아직)
+{1} delivered your lost cargo: {2}.	{1} 님이 내 분실된 화물을 배달했어요: {2}.
+{1} delivered {#2} of your lost cargo: {3}.	{1} 님이 내 분실된 화물 {#2}개를 배달했어요: {3}.
+{#1} case	화물 {#1}개
+{#1} cases	화물 {#1}개
+Delivered together with {1}: they are credited.	{1} 님과 함께 배달했어요. 서로 인정받아요.
+Delivered together with {1}: {2}.	{1} 님과 함께 배달했어요: {2}.
+a porter	어떤 포터
+order no. {#1}	의뢰 번호 {#1}
+premium	프리미엄
+Your {1} is now shared on {2}.	내 {1}: {2}에서 공유 중이에요.
+{#1} of your builds are now shared on {2}.	내 건축 {#1}개를 {2}에서 공유 중이에요.
+Your {1} is not shared on {2}: {3}	내 {1}: {2}에서 공유되지 않아요: {3}
+{#1} of your builds are not shared on {2}: {3}	내 건축 {#1}개가 {2}에서 공유되지 않아요: {3}
+only members' builds are shared here.	여기서는 멤버가 만든 것만 공유돼요.
+no builds are shared here.	여기서는 아무것도 공유되지 않아요.
+you have reached the limit of shared builds here.	여기서 공유할 수 있는 한도에 도달했어요.
+builds are not shared here.	여기서는 건축물을 공유하지 않아요.
+the owner did not accept it.	소유자가 받지 않았어요.
+the owner did not accept them.	소유자가 받지 않았어요.
+Your {1} is kept for you on {2} (your choice).	내 {1}: {2}에서 나를 위해 보관돼요(내 선택).
+{#1} of your builds are kept for you on {2} (your choice).	내 건축 {#1}개가 {2}에서 나를 위해 보관돼요(내 선택).
+Your {1} is kept for you on {2}: {3}	내 {1}: {2}에서 나를 위해 보관돼요: {3}
+{#1} of your builds are kept for you on {2}: {3}	내 건축 {#1}개가 {2}에서 나를 위해 보관돼요: {3}
+Your {1} is waiting for the owner's review on {2}.	내 {1}: {2}에서 소유자의 검토를 기다려요.
+{#1} of your builds are waiting for the owner's review on {2}.	내 건축 {#1}개가 {2}에서 소유자의 검토를 기다려요.
+Your {1} is waiting for your answer on {2}: offer it in the launcher.	내 {1}: {2}에서 내 답을 기다려요. 런처에서 제공해요.
+{#1} of your builds are waiting for your answer on {2}: offer them in the launcher.	내 건축 {#1}개가 {2}에서 내 답을 기다려요. 런처에서 제공해요.
+this server	이 서버
+The group's server did not answer. Start it first: Play, Host a game.	그룹 서버가 응답하지 않았어요. 먼저 시작해요: 플레이, 게임 호스트.
+
+# ==== What is new: the window after an update (whatsnew.cpp)
+What is new	새 소식
+What is new in OpenStrand {1}	OpenStrand {1}의 새 소식
+OpenStrand {1} is here.	새 버전이 나왔어요: OpenStrand {1}
+Shows what this version brought.	이 버전에서 달라진 점을 보여줘요.
+In your own language	내 언어로
+German, French, Spanish, Portuguese, Russian, Japanese, Korean and Chinese, in the launcher and in the game. Settings, Language chooses another.	런처와 게임에서 독일어, 프랑스어, 스페인어, 포르투갈어, 러시아어, 일본어, 한국어, 중국어를 쓸 수 있어요. 설정의 언어에서 다른 언어를 골라요.
+Names in your own letters	내 문자로 된 이름
+Your name, the names of jobs and what you search for take letters of any language.	이름, 임무 이름, 검색어에 어떤 언어의 문자든 쓸 수 있어요.
+F11 shows everyone on the server and what they do. One press sets you down beside them, and Go back brings you back.	F11을 누르면 서버의 모든 사람과 그들이 하는 일이 보여요. 한 번 누르면 그 옆에 내려놓고, 돌아가기를 누르면 다시 돌아와요.
+A clear view while you build	만드는 동안 깔끔한 화면
+The game's own display makes room while you build with F6. H shows every key, + and - change the size of the words.	F6으로 만드는 동안 게임 자체 화면이 자리를 비켜요. H로 모든 키를 보고, +와 -로 글자 크기를 바꿔요.
+A row in two clicks	두 번 클릭으로 한 줄
+Place one thing, hold Ctrl and click where its row ends: a fence, a wall, checkpoints or enemies.	물건 하나를 놓고 Ctrl을 누른 채 줄이 끝날 곳을 클릭해요. 울타리, 벽, 체크포인트, 적을 놓을 수 있어요.
+Try only these	이것들만 시험
+Choose enemies and press Ctrl and Enter: only they come, at once.	적을 고르고 Ctrl과 Enter를 누르면 그들만 바로 나와요.
+
+# ==== First steps: a small list on the first flights, a key and what it does (firststeps.h)
+First steps	첫걸음
+That is all you need	이것만 알면 돼요
+Take something from the catalogue	카탈로그에서 하나 고르기
+Put it on the ground	땅에 놓기
+Fly around, up and down with {1}	날아다니기, 위아래: {1}
+Choose it and change a setting	고르고 설정 바꾸기
+Play it	플레이하기
+shows every key	모든 키를 보여줘요
+the catalogue has everything there is	카탈로그에 모든 게 있어요
+L stick	왼쪽 스틱
+Click	클릭
+
+# ==== Quick chat (hold X): what a player says to the others, short; each reads it in his own language
+Quick chat (release X to send, Esc cancels)	빠른 채팅 (X를 떼면 보내기, Esc로 취소)
+Ready	준비됐어요
+Wait for me	기다려 줘요
+Over here	여기예요
+Come look at this	이것 좀 봐요
+Thanks	고마워요
+Need cargo help	화물 도움이 필요해요
+BTs here	여기 BT가 있어요
+Going to the next knot	다음 노트 시티로 가요
+Watching {1}. Press Esc to return.	{1} 님을 보는 중이에요. Esc로 돌아가요.
+Spectating (Esc to return)	관전 중 (Esc로 돌아가기)
+Watching {1}	{1} 님 보는 중

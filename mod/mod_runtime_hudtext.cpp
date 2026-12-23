@@ -109,6 +109,7 @@ void Runtime::overlayLanguage(){
 void Runtime::tickHudCover(uint64_t now){
     if(!overlaySizeRead&&!modFolder.empty()){overlaySizeRead=true;overlaySize(0);}
     if(now>=tongueAt){tongueAt=now+3000;overlayLanguage();}
+    if(sayUntil){const bool up=now<sayUntil;jobTelop(now,up?sayCaption:std::u16string());if(!up)sayUntil=0;}   // the lab's caption (`sky say`)
     const bool want=config.overlay&&storyPanelUp&&(flyEditing||tourAt)&&mod::overlay::drawing()&&!chatTyping.load()&&!statusOpen&&!modKey(mod::help::Key)&&!helpHeld;
     if(want!=hudCoverWanted.exchange(want))note((std::string("HUD ")+(want?"out of the way":"back")+"\n").c_str());
     if(!want)hudNews.clear();

@@ -40,6 +40,10 @@ int main(){
      CHECK(t.e.apply("set row 3",{},t.now+5000).ok&&c.size()==3&&c[1].at.x==150&&c[2].at.x==250&&c[2].name=="CP 3");
      to(50,120);CHECK(c.size()==4&&c[3].at.x==50&&c[3].at.z==120);                       // the same row to another end
      t.press(&Buttons::undo,t.aim(300,0));t.press(&Buttons::undo,t.aim(300,0));CHECK(c.size()==6);t.press(&Buttons::undo,t.aim(300,0));CHECK(c.size()==1&&c[0].at.x==50);
+     // An undo leaves nothing chosen that is not there; set out in a circle it is no row any more, and its number is the first setting while it is one.
+     t.press(&Buttons::redo,t.aim(300,0));t.press(&Buttons::redo,t.aim(300,0));CHECK(c.size()==3);t.e.apply("sel "+c[2].id,{},t.now);t.press(&Buttons::undo,t.aim(300,0));t.press(&Buttons::undo,t.aim(300,0));CHECK(c.size()==1&&t.e.selected().empty());
+     t.e.apply("sel "+c[0].id,{},t.now);to(250,0);CHECK(t.e.inRow()==6&&t.seen().settings.front().more=="set row 7");t.e.apply("set arrange ring",{},t.now);CHECK(!t.e.inRow()&&t.e.selected().size()==6);
+     t.press(&Buttons::undo,t.aim(300,0));t.press(&Buttons::undo,t.aim(300,0));t.e.apply("sel "+c[0].id,{},t.now);
      CHECK(!t.e.apply("row 50 10 0.5",{},t.now).ok&&t.e.apply("sel start",{},t.now).ok&&!t.e.canRow()&&!t.e.apply("row 90 10 0",{},t.now).ok);}
     // Scenery is turned the way of the row and stands end to end; enemies come in groups with a way between them, as many as there is room for.
     {Bench t;t.hand.hold("look:camp_tent");t.press(&Buttons::act,t.aim(50,0));const auto was=t.e.draft().objects[0].yaw;Buttons ctrl;ctrl.act=ctrl.add=true;t.step(ctrl,t.aim(50,60));t.step({},t.aim(50,60));

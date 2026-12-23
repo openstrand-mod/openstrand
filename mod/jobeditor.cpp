@@ -362,6 +362,7 @@ int Editor::sunk(const std::string& asset,const jobs::Point& at,float yaw) const
     for(int i=0;i<4;++i){const double x=(i&1?.45:-.45)*k->w*.1,y=(i&2?.45:-.45)*k->d*.1;
         if(const auto z=ground_(at.x+x*c+y*s,at.z-x*s+y*c,at.y);z&&at.y-*z<=most)low=std::max(low,at.y-*z);}
     return low<.15?0:-int(std::lround(low*10));}
+void Editor::stillThere(){const auto l=things();selected_.erase(std::remove_if(selected_.begin(),selected_.end(),[&](auto& id){return std::none_of(l.begin(),l.end(),[&](auto& o){return o.id==id;});}),selected_.end());}   // of what was chosen, what an undo left
 void Editor::remember(){redo_.clear();setKey_.clear();if(batch_&&batched_)return;batched_=true;undo_.push_back(draft_);while(undo_.size()>UndoMax)undo_.pop_front();}
 std::string saveName(const std::string& base,const std::string& own,const std::function<bool(const std::string&)>& exists){
     auto numbered=[&](const std::string& f){if(f==base)return true;
@@ -967,7 +968,7 @@ std::optional<Result> Editor::sceneEdit(const std::vector<std::string>& w,uint64
         jobs::Point mid{};for(auto& id:ids){const auto& p=c.find(id)->at;mid.x+=p.x/double(ids.size());mid.y+=p.y/double(ids.size());mid.z+=p.z/double(ids.size());}
         for(size_t i=0;i<ids.size();++i)c.change({ids[i]},"",[&](scene::Object& o){o.at.x=mid.x+spots[i][0];o.at.z=mid.z+spots[i][1];if(ground_)if(const auto y=ground_(o.at.x,o.at.z,mid.y))o.at.y=*y;});
         const std::string mark="arrange";const bool same=setKey_==mark&&arrangedOf_==ids&&now&&now<setAt_+1500&&!undo_.empty();if(!same)remember();
-        draft_=scenejob::compose(draft_,c.objects());changed();selected_=ids;arranged_=how;apart_=apart;arrangedOf_=ids;setKey_=mark;setAt_=now;
+        draft_=scenejob::compose(draft_,c.objects());changed();selected_=ids;arranged_=how;fence_.clear();apart_=apart;arrangedOf_=ids;setKey_=mark;setAt_=now;
         return done(how=="ring"?"in a circle":how=="line"?"in a line":"in rows");}
     if(v=="set")return settingEdit(w,now);
     if(v=="batch"){if(w.size()!=2||(w[1]!="begin"&&w[1]!="end"))return refuse("batch begin or end");batch_=w[1]=="begin";batched_=false;return done(batch_?"...":"done");}
@@ -1215,10 +1216,10 @@ Result Editor::apply(const std::string& text,const Here& h,uint64_t now){
 #ifndef MUTANT_STRANDBOX_UNDO_KEEPS
         changed();
 #endif
-        return result(done("undone"));}
+        stillThere();return result(done("undone"));}
     if(v=="redo"){
         if(redo_.empty())return result(refuse("nothing to do again"));
-        undo_.push_back(draft_);setKey_.clear();draft_=redo_.back();redo_.pop_back();changed();return result(done("done again"));}
+        undo_.push_back(draft_);setKey_.clear();draft_=redo_.back();redo_.pop_back();changed();stillThere();return result(done("done again"));}
     // During a dry run the draft stays as it is: what changes it waits; saving, copying and publishing it do not.
     if(dry_&&v!="back"&&v!="save"&&v!="copy"&&v!="publish"&&v!="goto")return result(refuse("a dry run is under way: stop it first (Dry run)"));
     if(auto r=sceneEdit(w,now))return result(*r);

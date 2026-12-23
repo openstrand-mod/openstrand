@@ -232,7 +232,7 @@ public:
 private:
     void fresh(const Here&);
     void changed();                                     // normalise the managed stage, check again
-    void remember();                                    // an undo point before an edit
+    void remember();void stillThere();                                    // an undo point before an edit
     std::string nextId(char prefix) const;
     std::optional<size_t> nearestCheckpoint(const Here&) const;
     std::optional<size_t> nearestArea(const Here&) const;

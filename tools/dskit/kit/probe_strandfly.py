@@ -731,8 +731,8 @@ def rowto(p):
     p.pad('Ctrl and click with nothing chosen', 'key CTRL+LMB 150', 'wait 900', capture=show); p.shot('rowto-nothing')
     p.pad('the first checkpoint', 'key 1 120', 'wait 200', 'press A 150', 'wait 800', expect=r'^STRANDBOX put checkpoint', capture=show, stop=True)
     p.pad('Ctrl and click where the row ends', 'key D 3500', 'key CTRL+LMB 150', 'wait 900', expect=r'^STRANDBOX row .* in a row', capture=show, stop=True); p.shot('rowto-checkpoints')
-    p.pad('more of them: the setting', 'press RIGHT 120', 'wait 500', 'press RIGHT 120', 'wait 900', expect=r'^STRANDBOX set row', capture=show); p.shot('rowto-more')
-    p.pad('the row to somewhere else', 'key W 1500', 'key CTRL+LMB 150', 'wait 900', expect=r'^STRANDBOX row .* in a row', capture=show); p.shot('rowto-elsewhere')
+    p.pad('more of them: the setting', 'key RIGHT 120', 'wait 500', 'key RIGHT 120', 'wait 900', expect=r'^STRANDBOX set row', capture=show); p.shot('rowto-more')
+    p.pad('the row to somewhere else', 'key W 1500', 'key CTRL+LMB 150', 'wait 900', expect=r'^STRANDBOX row .* in a row', capture=show); p.shot('rowto-elsewhere'); p.pad('away from it', 'key D 1500', 'wait 300', capture=show)
     job('one piece of fence', 'put', 'scenery:mnmd_fenc_p013', '1150', ground(p, 1150, 262), 262, '0', expect=r'placed ')
     p.pad('to where the view is', 'key CTRL+LMB 150', 'wait 3500', expect=r'^STRANDBOX row .* in a row', capture=show); p.shot('rowto-fence')
     p.pad('one step back', 'key BACK 120', 'wait 2500', expect=r'^STRANDBOX undo', capture=show); p.shot('rowto-undone')
@@ -742,7 +742,7 @@ def rowto(p):
 def letters(p):
     """Which letters the game's own feed and caption can write, the list of keys, the catalogue and the finder in the game's language."""
     for k, line in enumerate(('Привет,_мир_Ёж', '你好，世界_配达员', '日本語のテスト_かな', '한국어_시험', 'Grüße,_ça_va,_señor,_ação,_Łódź', 'You_keep_your_cargo.')):
-        p.command(f'in the feed and as a caption: {line}', 'puppet.environment', ['sky', 'say', line], r'^SAY ', capture=r'^(SAY|OVERLAY language) ', kind='native', stop=False); p.sleep(2.5); p.shot(f'letters-{k}')
+        p.command(f'in the feed and as a caption: {line}', 'puppet.environment', ['sky', 'say', line], r'^SAY ', capture=r'^(SAY|OVERLAY language) ', kind='native', stop=False); p.sleep(2.5); p.shot(f'letters-{k}'); p.sleep(3.5)
     p.sleep(8); p.command('the list of keys', 'puppet.help', ['show'], r'^HELP shown', capture=r'^HELP ', kind='native', stop=False); p.sleep(1); p.shot('letters-keys'); p.command('away', 'puppet.help', ['hide'], r'^HELP hidden', capture=r'^HELP ', kind='native', stop=False)
     p.pad('F11: something to play', 'key F11 200', 'wait 2500', capture=r'^FINDER '); p.shot('letters-finder'); p.pad('away', 'key ESC 150', 'wait 1000', capture=r'^FINDER ')
     first_steps_again(p)
@@ -897,6 +897,6 @@ STEPS = [('clear', 'native', 'the game\'s HUD gone while he builds, its notices 
          ('shown', 'native', 'a group to look at while he builds, and one of three that comes', shown),
          ('enemykill', 'native', 'placed enemies killed for their points', enemykill),
          *((f'whole-{n}', 'native', f'the whole job {n}, placed and played to its end', whole_job(i, n)) for i, n in ((0, 'delivery'), (1, 'race'), (3, 'capture'), (4, 'ambush'), (5, 'waves'), (8, 'boss')))]
-def config(selected): return dict(puppet_probe=True, jobs=True, strandbox=True, virtual_pad=True, job_actions='boss', job_arena_bosses=True)
+def config(selected): return dict(puppet_probe=True, help_page=True, jobs=True, strandbox=True, virtual_pad=True, job_actions='boss', job_arena_bosses=True)
 PROBE = Probe('strandfly', __doc__, STEPS, 'ep3-28h', config)
 if __name__ == '__main__': raise SystemExit(PROBE.main())

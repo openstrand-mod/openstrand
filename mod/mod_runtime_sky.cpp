@@ -66,7 +66,7 @@ namespace mod_runtime {
             else note("DAYLIGHT not readable\n");
             return;}
         if(w.size()>1&&w[0]=="say"){   // `sky say WORD`: a line in the game's message feed and its caption, `_` for a space: which letters its fonts have
-            std::string t=w[1];std::replace(t.begin(),t.end(),'_',' ');noticeTest=true;testLines.push_back(unicode::units(t));jobTelop(mod::nowMs(),unicode::units(t));
+            std::string t=w[1];std::replace(t.begin(),t.end(),'_',' ');jobSay(t);sayCaption=unicode::units(t);sayUntil=mod::nowMs()+5000;
             note(("SAY "+t+"\n").c_str());return;}
         if(w.size()<2||w[0]!="music"||!musicReady()){note("MUSIC unknown line, or no music here\n");return;}
         if(w[1]=="play"&&w.size()>2)playSong(unsigned(std::atoi(w[2].c_str())),"asked for",mod::nowMs());
