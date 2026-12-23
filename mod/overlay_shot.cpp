@@ -60,6 +60,7 @@ int main(int n,char** a){
     if(what=="gates"||what=="gatechosen"){s.go("put start 0 100 -30");   // a sky race under way: some stand, one is in the hand before him, or one is chosen
         for(auto l:{"put gate 4 100 10 10 0 14","set size 9","put gate 26 100 60 35 0 26","set size 12","put gate 70 100 120 50 15 44","set size 14","put gate -40 100 90 330 0 60","set size 12","sel none"})s.go(l);
         if(what=="gatechosen")s.go("sel c1");else{s.hand.hold("gate");s.v.aim.found=false;s.v.aim.air={true,{-16,100,2},350,0,20};}}
+    if(what=="cannon"){s.go("put start 0 100 -30");for(auto l:{"put cannon 8 100 4 30","set yaw 30","set strength 120"})s.go(l);}
     if(what=="piece"){s.begin("start:delivery",0,-30);s.go("sel none");s.go("put look:camp_tent 10 100 20");s.go("set lift 15");}
     if(what=="inhand"){s.begin("start:delivery",0,-30);s.go("sel none");s.hand.hold("look:ruined_building");}
     if(what=="begin"){s.hand.hold("start:delivery");s.hand.open(true);}

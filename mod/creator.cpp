@@ -29,7 +29,7 @@ const Text Texts[]={
     {"trike","Fast, light, and it jumps.",Trike,""},{"truck","Slow and strong: carries a lot of cargo.",Truck,""},
     {"low_gravity","Everyone weighs next to nothing here. Jumps go high, falls are slow.",Lighter,""},{"high_gravity","Everyone weighs far more here. Leaps are short.",Heavier,""},
     {"well","Drags everyone in to its middle and holds them there.",Vortex,""},{"repulsor","Pushes everyone away from its middle.",Push,""},{"updraft","Rising air that carries everyone up.",Lift,""},
-    {"slipstream","A wind the way it points. Ride it for speed.",Wind,""},{"launch_pad","Throws whoever steps or drives on it. The arc shows how far.",Launch,""},
+    {"slipstream","A wind the way it points. Ride it for speed.",Wind,""},{"launch_pad","Throws whoever steps or drives on it. The arc shows how far.",Launch,""},{"cannon","Climb in, look where you want to go, and fire yourself there.",Mortar,"New"},
     {"timefall","Rain that ages what it touches.",Rain,""},{"storm","The heaviest timefall there is.",Storm,""},{"clear_sky","Holds the rain back here.",Sun,""},
     {"resins_small","The lightest crate.",Crate,""},{"resins","Light to carry.",Crate,""},{"metals","Heavy to carry.",Crate,""},{"ceramics","Heavy to carry.",Crate,""},{"chemicals","Middling to carry.",Crate,""},{"special_alloys","The heaviest crate.",Crate,""},{"chiral_crystals","Light, and worth picking up.",Crystal,""},
     {"mule","Wants your cargo, and throws spears to get it.",Mule,""},{"demens","Like a MULE, but shoots to kill.",Mule,"Deadly"},{"mule_friendly","A MULE on your side.",Mule,""},{"soldier","A skeleton soldier from the trenches.",Soldier,""},
@@ -520,13 +520,13 @@ std::vector<Setting> settings(const jobeditor::Editor& e){
         r.number("Wheels","wheels",wheels,int(forcekinds::WheelsMin),int(forcekinds::WheelsMax),"","How large they are. From twice their size on it climbs what stops every truck.",wheels>=30?10:wheels>=10?5:1,wheels!=int(forcekinds::WheelsOwn));{char b[24];std::snprintf(b,sizeof b,"x %.1f",wheels*.1);r.v.back().look.value=wheels==int(forcekinds::WheelsOwn)?"Its own":std::string(b);}
         break;}
     case K::Force:{const auto* f=forcekinds::find(o->asset);if(!f)break;
-        size("Size",int(forcekinds::RadiusMin),int(forcekinds::RadiusMax),"How far it reaches from its middle.");
+        if(f->id!=forcekinds::Id::Cannon)size("Size",int(forcekinds::RadiusMin),int(forcekinds::RadiusMax),"How far it reaches from its middle.");
         const auto i=o->options.find("strength");const int now=i==o->options.end()?int(f->strength):std::atoi(i->second.c_str());using I=forcekinds::Id;
         if(f->id==I::Light||f->id==I::Heavy)r.number("Weight","strength",now,int(f->low),int(f->high),"%","What everyone weighs here. 100% is as usual, 17% as on the moon.",now>=200?50:now>=30?10:1);
-        else if(f->id==I::Pad)r.number("Throws","strength",now,int(f->low),int(f->high)," m","How far, over flat ground. The arc shows it.",now>=200?50:now>=50?10:5);
+        else if(forcekinds::steep(f->id))r.number("Throws","strength",now,int(f->low),int(f->high)," m","How far, over flat ground. The arc shows it.",now>=200?50:now>=50?10:5);
         else r.number("Strength","strength",now,int(f->low),int(f->high)," m/s","How fast it takes everyone along.",now>=20?5:1);
-        if(f->aimed)facing(f->id==I::Pad?"Which way it throws.":"Which way the wind blows.");
-        if(f->id==I::Pad)r.number("Steepness","tilt",o->tilt,0,int(forcekinds::TiltMax),"\xc2\xb0","Flat and far, or straight up. 45\xc2\xb0 goes the furthest.",5);
+        if(f->aimed)facing(f->id==I::Pad?"Which way it throws.":f->id==I::Cannon?"Which way it points. Whoever is in it aims where he likes.":"Which way the wind blows.");
+        if(forcekinds::steep(f->id))r.number("Steepness","tilt",o->tilt,0,int(forcekinds::TiltMax),"\xc2\xb0","Flat and far, or straight up. 45\xc2\xb0 goes the furthest.",5);
         break;}
     case K::Cargo:break;
     case K::Patrol:{std::string mode="loop";for(auto& p:j.paths)if(o->id.rfind(p.id+".",0)==0)mode=jobs::pathModeName(p.mode);

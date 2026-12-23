@@ -384,7 +384,7 @@ std::optional<Job> parse(const std::string& s,std::string* why,bool draft){
                     if(f->aimed)only(x,w,{"id","asset","at","radius","strength","yaw","tilt","name","group"});else only(x,w,{"id","asset","at","radius","strength","name","group"});
                     if(!x.has("at"))bad(w+" needs at");
                     o.force=f->name;o.spawn.at=point(x.get("at"),w+".at");o.spawn.spread=whole(x,"radius",w,forcekinds::RadiusMin,forcekinds::RadiusMax,f->radius);o.strength=whole(x,"strength",w,f->low,f->high,f->strength);
-                    if(f->aimed){o.yaw=whole(x,"yaw",w,0,359,0);if(f->id==forcekinds::Id::Pad)o.tilt=int(whole(x,"tilt",w,0,forcekinds::TiltMax,forcekinds::TiltDefault));else if(x.has("tilt"))bad(w+": only a launch pad has a tilt");}}
+                    if(f->aimed){o.yaw=whole(x,"yaw",w,0,359,0);if(forcekinds::steep(f->id))o.tilt=int(whole(x,"tilt",w,0,forcekinds::TiltMax,forcekinds::TiltDefault));else if(x.has("tilt"))bad(w+": only a launch pad or a cannon has a tilt");}}
                 else if(x.get("asset").isString()&&skykinds::find(x.get("asset").string())){
                     only(x,w,{"id","asset","at","radius","name","group"});if(!x.has("at"))bad(w+" needs at");
                     o.weather=x.get("asset").string();o.spawn.at=point(x.get("at"),w+".at");o.spawn.spread=whole(x,"radius",w,skykinds::RadiusMin,skykinds::RadiusMax,skykinds::RadiusDefault);}
@@ -595,7 +595,7 @@ std::string write(const Job& given,bool rules,bool id){
             if(!rules)o+=(x.name.empty()?std::string():",\"name\":"+quote(x.name))+(x.group.empty()?std::string():",\"group\":"+quote(x.group));
             o+="}";continue;}
         if(!x.force.empty()){const auto* f=forcekinds::find(x.force);o+=std::string(i?",":"")+"{\"id\":"+quote(x.id)+",\"asset\":"+quote(x.force)+",\"at\":"+pt(a.at)+",\"radius\":"+u(a.spread)+",\"strength\":"+u(x.strength);
-            if(f&&f->aimed)o+=",\"yaw\":"+u(x.yaw)+(f->id==forcekinds::Id::Pad?",\"tilt\":"+std::to_string(x.tilt):std::string());
+            if(f&&f->aimed)o+=",\"yaw\":"+u(x.yaw)+(forcekinds::steep(f->id)?",\"tilt\":"+std::to_string(x.tilt):std::string());
             if(!rules)o+=(x.name.empty()?std::string():",\"name\":"+quote(x.name))+(x.group.empty()?std::string():",\"group\":"+quote(x.group));
             o+="}";continue;}
         if(!x.weather.empty()){o+=std::string(i?",":"")+"{\"id\":"+quote(x.id)+",\"asset\":"+quote(x.weather)+",\"at\":"+pt(a.at)+",\"radius\":"+u(a.spread);

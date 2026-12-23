@@ -2,6 +2,7 @@
 #include "runtime.h"
 #include "runtime_headers.h"
 #include "creator.h"
+#include "rig.h"
 #include "scenery.h"
 #include <algorithm>
 #include <sstream>
@@ -24,6 +25,7 @@ namespace mod_runtime {
             const std::vector<std::string> held=editor&&editor->dragging()?editor->selected():std::vector<std::string>();
             for(auto& o:job->objects)if(const auto* k=mod::scenerykinds::find(o.structure)){const auto& p=o.spawn.at;
                 wants.push_back(mod::scenery::want(o.id,*k,{p.x,p.z,p.y},float(o.yaw),o.lift,o.tilt,std::find(held.begin(),held.end(),o.id)!=held.end()));}
+            for(auto& o:job->objects)if(o.force==mod::forcekinds::of(mod::forcekinds::Id::Cannon).name)for(auto& w:cannonWants(o))wants.push_back(std::move(w));
             // The piece in the hand itself, where it would go: seen, but in nobody's way and not in the way of the look at the ground.
             const bool shows=building&&!flyHand->open()&&!flyWriting&&!editor->dragging()&&flyAim.found&&flyAim.thing.empty()&&!sceneryCovers();
             if(shows&&flyHand->item().rfind("kit:",0)==0){size_t n=0;   // a thing of his own: every piece of it
@@ -48,6 +50,12 @@ namespace mod_runtime {
             catch(const std::exception& e){sceneryNoted=true;note((std::string("SCENERY unavailable: ")+e.what()+"\n").c_str());return;}}
         scenerySet->step(wants,flyEditing?flycamView.at:anchor.pose.position,anchor.entity,now,[this](const std::string& t){note(t.c_str());});
     }
+    // A cannon of the job: its pieces as it points now (whoever lies in it aims it, mod_runtime_wild.cpp).
+    std::vector<mod::scenery::Want> Runtime::cannonWants(const mod::jobs::Object& o){
+        std::vector<mod::scenery::Want> v;const auto aim=wildAim(o.id).value_or(std::array<double,2>{double(o.yaw),std::clamp(double(o.tilt),mod::field::BarrelLow,mod::field::BarrelHigh)});
+        for(auto& q:mod::rig::cannon({o.spawn.at.x,o.spawn.at.z,o.spawn.at.y},aim[0],aim[1]))if(const auto* k=mod::scenerykinds::find(std::string(mod::scenerykinds::Prefix)+q.kind)){
+            auto w=mod::scenery::want(o.id+"/"+q.id,*k,{0,0,0},0,0,0,true);w.at=mod::rig::origin(q.at,k->x,k->y,-double(k->up),k->h,q.scale);w.box={};v.push_back(std::move(w));}
+        return v;}
     // Whether the view still rests on what was just placed or is chosen: the next one of it would stand in it.
     bool Runtime::sceneryCovers() const {
         const auto& chosen=editor->selected();if(chosen.empty())return false;
@@ -56,8 +64,8 @@ namespace mod_runtime {
         if(!n)return false;
         x/=double(n);z/=double(n);for(auto* o:v)r=std::max(r,std::hypot(o->at.x-x,o->at.z-z)+(mod::scenerykinds::is(o->asset)?double(o->radius):2.));
         const auto* k=mod::scenerykinds::find(flyHand->held());return std::hypot(flyAim.at.x-x,flyAim.at.z-z)<r+(k?double(k->radius()):flyHand->item().find(':')!=std::string::npos?r:2.)*.8;}
-    // The lab's line (puppet.environment): `scenery put ID LOCATION UUID X Y Z [YAW]` (game axes, z up; Z g: the ground here), `scenery move ID X Y Z [YAW [TILT]]`,
-    // `scenery drop ID`, `scenery clear`, `scenery list`, `scenery show CARD FROM X Y Z`.
+    // The lab's line (puppet.environment): `scenery piece ID NAME X Y Z`, `scenery put ID LOCATION UUID X Y Z [YAW]` (game axes, z up; Z g: the ground here), `scenery move ID X Y Z [YAW [TILT]]`,
+    // `scenery drop ID`, `scenery grow ID K`, `scenery clear`, `scenery list`, `scenery show CARD FROM X Y Z`.
     void Runtime::sceneryLine(const std::string& text){
         std::istringstream in(text);std::string verb;in>>verb;mod::scenery::Want w;std::string uuid;
         auto place=[&](mod::scenery::Want& x){std::array<double,3> at{};float yaw=0,tilt=0;std::string z;if(!(in>>at[0]>>at[1]>>z))return false;
@@ -69,6 +77,11 @@ namespace mod_runtime {
             if(const int i=find(w.id);i>=0)sceneryLab[size_t(i)]=w;else sceneryLab.push_back(w);}
         else if(verb=="move"&&(in>>w.id)&&find(w.id)>=0){auto& x=sceneryLab[size_t(find(w.id))];auto t=x;if(!place(t)){note("SCENERY no such place\n");return;}x=t;}
         else if(verb=="drop"&&(in>>w.id)&&find(w.id)>=0)sceneryLab.erase(sceneryLab.begin()+find(w.id));
+        else if(verb=="piece"&&(in>>w.id)){std::string name;in>>name;const auto* k=mod::scenerykinds::find(std::string(mod::scenerykinds::Prefix)+name);   // by its name in the catalogue
+            if(!k||!place(w)){note("SCENERY no such piece or place\n");return;}
+            w=mod::scenery::want(w.id,*k,w.at.position,0);if(const int i=find(w.id);i>=0)sceneryLab[size_t(i)]=w;else sceneryLab.push_back(w);}
+        else if(double k=0;verb=="grow"&&(in>>w.id>>k)&&k>0&&k<=100&&find(w.id)>=0){auto& r=sceneryLab[size_t(find(w.id))].at.rotation;   // drawn K times as large: do its meshes and its bodies take that?
+            for(size_t n=0;n<3;++n){const double l=std::sqrt(r[3*n]*r[3*n]+r[3*n+1]*r[3*n+1]+r[3*n+2]*r[3*n+2]);for(size_t m=0;m<3&&l>0;++m)r[3*n+m]=float(r[3*n+m]/l*k);}}
         else if(verb=="show"){   // the pieces of a card from the FROMth, smallest first, in rows from X Y at the height Z: a page of a picture book
             std::string card;size_t from=0;double x0=0,y0=0,z=0;const auto* f=in>>card>>from>>x0>>y0>>z?mod::scenerykinds::family(card):nullptr;if(!f||from>=f->count){note("SCENERY no such card\n");return;}
             sceneryLab.clear();size_t last=from;double x=0,y=0,row=0,wide=0,large=0;

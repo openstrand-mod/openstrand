@@ -40,7 +40,7 @@ int main(){
     // Places. Little weight: slower and further; a pad throws him as far as it says, once; a well holds him at its middle; a rising wind lifts him.
     {std::vector<field::Field> f{{field::Kind::Light,{},500,17}};leap::Leaper l;l.toss({0,0,0.1},{0,10,10});const auto s=fly(l,{},{},t,w,f);leap::Leaper m;m.toss({0,0,.1},{0,10,10});const auto n=fly(m,{},{},t,w);CHECK(s.metres>n.metres*4&&s.fall<11);
      CHECK(field::at(f,{0,0,70},{}).weight==1&&field::at(f,{501,0,1},{}).weight==1&&field::at(f,{0,0,1},{}).weight==.17);}
-    {std::vector<field::Field> f{{field::Kind::Pad,{},4,120,90,45}};auto none=t;none.metres=0;leap::Leaper l;const auto r=l.step(1./60,{},{},none,w,field::at(f,{},{}));CHECK(r.left);auto one=none;one.weight=1;const auto s=fly(l,{},{},one,w,f);CHECK(s.landed&&std::fabs(s.at[0]-120)<5&&std::fabs(s.at[1])<1);}
+    {std::vector<field::Field> f{{field::Kind::Pad,{},4,120,90,45}};auto none=t;none.metres=0;leap::Leaper l;const auto r=l.step(1./60,{},{},none,w,field::at(f,{},{}));CHECK(r.left);const auto s=fly(l,{},{},none,w,f);CHECK(s.landed&&std::fabs(s.at[0]-120)<5&&std::fabs(s.at[1])<1);}
     {std::vector<field::Field> f{{field::Kind::Well,{0,0,20},30,14}};leap::Leaper l;(void)l.step(1./60,{10,0,0},{},t,w,field::at(f,{10,0,0},{}));CHECK(l.flying());const auto s=fly(l,{10,0,0},{},t,w,f,20);CHECK(!s.landed&&std::hypot(s.at[0],s.at[1])<1.5&&std::fabs(s.at[2]-20)<2);}
     {std::vector<field::Field> f{{field::Kind::Lift,{},12,12}};leap::Leaper l;(void)l.step(1./60,{},{},t,w,field::at(f,{},{}));CHECK(l.flying());const auto s=fly(l,{},{},t,w,f,4);CHECK(s.top>25);}
     {std::vector<field::Field> f{{field::Kind::Burst,{},25,18}};const auto p=field::at(f,{5,0,0},{});CHECK(p.grip>0&&p.flow[0]>10&&p.flow[2]>1);}
@@ -50,6 +50,20 @@ int main(){
     {double far[2];int i=0;for(double dt:{1./30,1./144}){leap::Leaper l;l.toss({0,0,.1},{0,20,20});far[i++]=fly(l,{},{},t,w,{},60,dt).metres;}
      CHECK(std::fabs(far[0]-far[1])<2);leap::Leaper l;(void)l.step(0,{},{},t,w);}
     {leap::Leaper l;l.toss({},{0,9,9});l.stop();CHECK(!l.flying());}
+    // A cannon: he climbs in, it follows his look, fires him as far as it says, head first at first and upright on the ground again; or he climbs out.
+    {std::vector<field::Field> f{{field::Kind::Cannon,{},3,250,90,45}};auto none=t;none.metres=0;leap::Leaper l;leap::In in;in.yaw=0;in.pitch=9.1;Vec3 at{1,-1,0};
+     CHECK(field::at(f,{5,0,0},{}).barrel==std::nullopt&&field::at(f,at,{}).barrel&&!field::at(f,at,{}).thrown);
+     auto r=l.step(1./60,at,in,none,w,field::at(f,at,{}));CHECK(r.loaded&&l.barrel()&&!l.flying()&&l.at()[2]>1.5&&std::fabs(l.yaw()-90)<1);
+     for(int i=0;i<120;++i)r=l.step(1./60,l.at(),in,none,w);
+     CHECK(l.barrel()&&std::fabs(l.yaw())<1&&std::fabs(l.aim()-45)<1);const auto b=l.rows();CHECK(std::fabs(b[8]-.707)<.02&&std::fabs(b[7]-.707)<.02&&b[5]<-.6);   // he lies along it, looking down
+     const auto arc=l.arc(l.at(),in,none,w);CHECK(arc.size()>10&&std::fabs(arc.back()[1]-254)<12&&std::fabs(arc.back()[0])<4);
+     in.jump=true;r=l.step(1./60,l.at(),in,none,w);CHECK(r.fired&&r.left&&l.flying()&&l.rows()[8]>.5&&l.rows()[8]<.8);in.jump=false;
+     double lean=1;Fly s;Vec3 p=l.at();for(int i=0;i<3000&&l.flying();++i){r=l.step(1./60,p,in,none,w,field::at(f,l.at(),l.speed()));p=l.at();lean=std::min(lean,l.rows()[8]);if(l.speed()[2]<-15)CHECK(l.rows()[8]>.9);}
+     CHECK(r.landed&&std::fabs(p[1]-254)<10&&std::fabs(p[0])<4&&lean<.1&&l.rows()[8]==1);
+     leap::Leaper q;r=q.step(1./60,at,in,none,w,field::at(f,at,{}));CHECK(r.loaded);in.out=true;r=q.step(1./60,at,in,none,w);CHECK(r.landed&&!q.barrel()&&std::hypot(q.at()[0],q.at()[1])>field::BarrelReach);in.out=false;
+     r=q.step(1./60,at,in,none,w,field::at(f,at,{}));CHECK(!r.loaded);for(int i=0;i<200;++i)r=q.step(1./60,at,in,none,w);r=q.step(1./60,at,in,none,w,field::at(f,at,{}));CHECK(r.loaded);}   // and in again a moment later
+    // What his own leap weighs is his; what throws him does not make him heavier.
+    {leap::Leaper a,b;a.toss({0,0,.1},{0,20,20});const auto x=fly(a,{},{},t,w);CHECK(std::fabs(x.metres-2*20*20/9.81)<2);leap::In in;in.jump=true;Vec3 at{};for(int i=0;i<60;++i)(void)b.step(1./60,at,in,t,w);in.jump=false;(void)b.step(1./60,at,in,t,w);const auto y=fly(b,at,in,t,w);CHECK(std::fabs(y.metres-80)<3);}
     if(!failures)std::puts("leap tests passed");
     return failures?1:0;
 }

@@ -11,7 +11,9 @@ struct Look { forcekinds::Id kind;Vec3 at{};double radius=1,strength=0,yaw=0,til
 // Where a well's middle hangs: over the ground, so that whoever it holds is not pressed into it.
 inline double middle(forcekinds::Id k,double radius){return k==forcekinds::Id::Well?std::clamp(radius*.25,3.,40.):0;}
 inline std::vector<Vec3> flight(const Look& f,const Ground& ground,unsigned most=80){
-    const auto a=field::heading(f.yaw,f.tilt);const double v=field::throwSpeed(f.strength,f.tilt,1);std::vector<Vec3> q;Vec3 at{f.at[0],f.at[1],f.at[2]+.3},u{a[0]*v,a[1]*v,a[2]*v};const double dt=std::max(.08,u[2]/field::G/12);
+    const bool gun=f.kind==forcekinds::Id::Cannon;const double tilt=gun?std::clamp(f.tilt,field::BarrelLow,field::BarrelHigh):f.tilt;const auto a=field::heading(f.yaw,tilt);const double v=field::throwSpeed(f.strength,tilt,1);std::vector<Vec3> q;Vec3 at{f.at[0],f.at[1],f.at[2]+.3};
+    if(gun){at[2]=f.at[2]+field::barrelLift(tilt);for(size_t n=0;n<3;++n)at[n]+=a[n]*field::BarrelHalf;}   // from its mouth
+    Vec3 u{a[0]*v,a[1]*v,a[2]*v};const double dt=std::max(.08,u[2]/field::G/12);
     for(unsigned k=0;k<most;++k){q.push_back(at);
         for(size_t n=0;n<3;++n)at[n]+=u[n]*dt;
         u[2]-=field::G*dt;if(u[2]>=0)continue;
@@ -21,7 +23,7 @@ inline void draw(overlay::Scene& s,const Look& f,uint32_t colour,float width,con
     const auto& p=f.at;const double r=std::max(1.,f.radius);using I=forcekinds::Id;
     auto line=[&](std::vector<Vec3> q,bool arrow){overlay::Line l;l.color=colour;l.width=width;l.flows=true;l.arrow=arrow;l.points=std::move(q);s.lines.push_back(std::move(l));};
     switch(f.kind){
-    case I::Pad:{auto q=flight(f,ground);overlay::Ring e;e.at=q.back();e.radius=float(std::max(2.,r));e.color=(colour&0xffffff)|0xB0000000;e.width=2.5f;s.rings.push_back(e);line(std::move(q),true);break;}
+    case I::Pad:case I::Cannon:{auto q=flight(f,ground);overlay::Ring e;e.at=q.back();e.radius=float(std::max(2.,r));e.color=(colour&0xffffff)|0xB0000000;e.width=2.5f;s.rings.push_back(e);line(std::move(q),true);break;}
     case I::Wind:{const auto h=field::heading(f.yaw,0);for(double k:{-.5,0.,.5}){const Vec3 m{p[0]+h[1]*r*k,p[1]-h[0]*r*k,p[2]+1.2};const double l=r*std::sqrt(1-k*k)*.85;line({{m[0]-h[0]*l,m[1]-h[1]*l,m[2]},{m[0]+h[0]*l,m[1]+h[1]*l,m[2]}},true);}break;}
     case I::Lift:for(int k=0;k<5;++k){const double a=k*1.2566,d=k?r*.6:0;const Vec3 m{p[0]+std::sin(a)*d,p[1]+std::cos(a)*d,p[2]+.3};line({m,{m[0],m[1],m[2]+std::clamp(f.strength*1.2,4.,24.)}},false);}break;
     case I::Well:case I::Burst:{const double up=middle(f.kind,r);for(int k=0;k<6;++k){const double a=k*1.0472;const Vec3 out{p[0]+std::sin(a)*r*.92,p[1]+std::cos(a)*r*.92,p[2]+1},in{p[0]+std::sin(a)*r*.2,p[1]+std::cos(a)*r*.2,p[2]+1+up*.8};if(f.kind==I::Well)line({out,in},true);else line({in,out},true);}break;}

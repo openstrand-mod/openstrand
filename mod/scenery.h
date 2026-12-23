@@ -82,6 +82,8 @@ public:
     size_t standing() const;
     size_t waiting() const {return pieces_.size()-standing();}
     std::vector<uint64_t> entities() const;
+    // Put there at once, between two steps (a barrel somebody aims with): false when it does not stand yet.
+    bool carry(const std::string& id,const puppet::Transform& to){const auto i=pieces_.find(id);if(i==pieces_.end()||!i->second.entity||!api_.move||!api_.move(i->second.entity,to))return false;i->second.want.at=to;return true;}
     uint64_t entity(const std::string& id) const {const auto i=pieces_.find(id);return i==pieces_.end()?0:i->second.entity;}   // 0: it does not stand yet
     std::string why(const std::string& id) const {auto i=failed_.find(id);return i==failed_.end()?std::string():i->second.why;}
 private:

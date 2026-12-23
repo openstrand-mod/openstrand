@@ -369,7 +369,7 @@ jobs::Job compose(const jobs::Job& given,const std::vector<scene::Object>& l,std
             jobs::Object e;e.id=o.id;e.name=o.name;e.group=o.group;e.force=o.asset;e.spawn.at=o.at;e.spawn.spread=whole(o.radius,forcekinds::RadiusMin,forcekinds::RadiusMax);
             const auto s=o.options.find("strength");e.strength=s==o.options.end()?f->strength:unsigned(std::clamp(std::atoi(s->second.c_str()),int(f->low),int(f->high)));
             if(f->aimed){e.yaw=unsigned(std::lround(o.yaw))%360;}
-            if(f->id==forcekinds::Id::Pad)e.tilt=std::clamp(o.tilt,0,int(forcekinds::TiltMax));j.objects.push_back(e);break;}
+            if(forcekinds::steep(f->id))e.tilt=std::clamp(o.tilt,0,int(forcekinds::TiltMax));j.objects.push_back(e);break;}
         case Kind::Weather:{if(!skykinds::find(o.asset))break;
             jobs::Object e;e.id=o.id;e.name=o.name;e.group=o.group;e.weather=o.asset;e.spawn.at=o.at;e.spawn.spread=whole(o.radius,skykinds::RadiusMin,skykinds::RadiusMax);j.objects.push_back(e);break;}
         case Kind::Cargo:{if(!cargokinds::find(o.asset))break;

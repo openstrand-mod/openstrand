@@ -28,6 +28,10 @@ int main(){
     const auto w=rig::on(car,here);CHECK(std::fabs(w.position[0]-103)<1e-6&&std::fabs(w.position[1]-198)<1e-6&&std::fabs(w.position[2]-51)<1e-6&&w.rotation==car.rotation);
     const auto o=rig::origin(here,5,0,2,10);CHECK(std::fabs(o.position[0]-1.5)<1e-6&&std::fabs(o.position[1]-3)<1e-6&&std::fabs(o.position[2]-(1-.7))<1e-6);
     CHECK(rig::origin(here,5,0,2,10,2).rotation[0]==2&&std::fabs(rig::origin(here,5,0,2,10,2).position[0]-1)<1e-6);
+    // A cannon's barrel points where it is told and its lower end stays over the ground; its base lies flat under it.
+    for(double tilt:{10.,45.,85.}){const auto c=rig::cannon({100,200,50},90,tilt);CHECK(c.size()==2&&c[0].id=="barrel"&&c[1].id=="base");const auto& m=c[0].at;const double t=tilt*3.14159265358979/180;
+        CHECK(std::fabs(m.rotation[3]-std::cos(t))<1e-5&&std::fabs(m.rotation[5]-std::sin(t))<1e-5&&std::fabs(m.rotation[4])<1e-5);const double low=m.position[2]-field::BarrelHalf*std::sin(t)-field::BarrelWide*std::cos(t);CHECK(low>50.2&&low<51.2);
+        double det=0;const auto& r=m.rotation;det=r[0]*(r[4]*r[8]-r[5]*r[7])-r[1]*(r[3]*r[8]-r[5]*r[6])+r[2]*(r[3]*r[7]-r[4]*r[6]);CHECK(std::fabs(det-1)<1e-4&&c[1].at.rotation[8]==1);}
     if(!failures)std::puts("rig tests passed");
     return failures?1:0;
 }

@@ -70,10 +70,22 @@ def wings(p):
     wild(p, 'level', 'truck', 'hands', 5000, 1, 0, 0, 0, 0, 0); p.sleep(4); p.shot('truck-wings-level'); wild(p, 'banked right', 'truck', 'hands', 3000, 1, 0, 0, .2, .5, 0); p.sleep(2.2); p.shot('truck-wings-bank'); p.sleep(1); wild(p, 'level again', 'truck', 'hands', 6000, 1, 0, 0, 0, 0, 0); p.sleep(5); p.shot('truck-wings-far')
     r = rows(p, mark, TRUCK); p.report['flight'] = dict(kmh=max(x[3] for x in r), top=round(max(x[2] for x in r) - r[0][2]), metres=round(math.dist(r[0][:2], r[-1][:2])), looks=len(r)) if r else None; print('   flight', p.report['flight']); wild(p, 'its numbers', 'status')
 
+def pieces(p):
+    # What the rising tar and larger tyres could be made of: a flat piece of tar drawn ten times as large, the one large piece there is, and one moved up in small steps.
+    x, y, z = (float(v) for v in OUTDOORS); p.ride('goto', *OUTDOORS); show = r'^SCENERY '
+    lab = lambda what, *line, **k: p.command(what, 'puppet.environment', ['scenery', *[str(v) for v in line]], k.pop('expect', r'^SCENERY \d+ asked for'), capture=show, kind='native', stop=False, **k)
+    lab('nothing of it', 'clear'); wild(p, 'he looks north', 'status'); p.pad('awake', 'tap C', 'wait 900', 'tap C', 'wait 900')
+    lab('a flat piece', 'piece', 'flat', 'natr_tarr_b004_c001', x, y + 14, z + .4); p.sleep(4); p.shot('tar-flat-1')
+    lab('ten times', 'grow', 'flat', 10); p.sleep(3); p.shot('tar-flat-10')
+    for k in range(1, 9): lab(f'up {k}', 'move', 'flat', x, y + 14, z + .4 + k * .25); lab('as large', 'grow', 'flat', 10); p.sleep(.4)
+    p.shot('tar-flat-up'); lab('away', 'drop', 'flat')
+    lab('the large one', 'piece', 'large', 'natr_tarr_p001', x, y + 70, z + 1); p.sleep(5); p.shot('tar-large'); lab('all of it away', 'clear')
+
 STEPS = [('sam', 'native', 'his jump with a quarter of his weight, with none, and with a quarter of the world\'s', sam),
          ('leap', 'native', '80 m from standing, flat and high', leap),
          ('numbers', 'native', 'a truck\'s own numbers, then wheels two and three and a half times as large', numbers),
          ('jets', 'native', 'jets for seven seconds', jets),
+         ('pieces', 'native', 'scenery drawn larger than it is, and moved a little at a time', pieces),
          ('wings', 'native', 'wings: off the ground, level, banked, level', wings)]
 def config(selected): return dict(puppet_probe=True, jobs=True, strandbox=True, virtual_pad=True, job_actions='boss')
 PROBE = Probe('wild', __doc__, STEPS, 'ep3-28h', config)

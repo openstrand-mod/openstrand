@@ -24,7 +24,7 @@ const CARGO=['resins_small','resins','metals','ceramics','chemicals','special_al
 const VEHICLES=['trike','truck'];   // mod/vehiclekinds.h
 const WEATHER=['timefall','storm','clear_sky'];   // mod/skykinds.h
 // mod/forcekinds.h: radius, strength, its least and most, whether it has a direction and a tilt.
-const FORCES={low_gravity:[40,17,0,90,0,0],high_gravity:[40,250,110,600,0,0],well:[35,14,2,60,0,0],repulsor:[25,18,2,60,0,0],updraft:[12,12,2,40,0,0],slipstream:[15,25,2,120,1,0],launch_pad:[4,120,10,1000,1,1]};
+const FORCES={low_gravity:[40,17,0,90,0,0],high_gravity:[40,250,110,600,0,0],well:[35,14,2,60,0,0],repulsor:[25,18,2,60,0,0],updraft:[12,12,2,40,0,0],slipstream:[15,25,2,120,1,0],launch_pad:[4,120,10,1000,1,1],cannon:[3,250,30,1000,1,1]};
 const PHASE2_RULES=['vehicle','cargo_damage','max_weight','min_weight','no_structures','equipment','night','timefall'];
 const PHASE2_ACTIONS=['spawn_mules','bt_area','spawn_boss','spawn_vehicle','weather','time'];
 // spawnkinds.h: [name, ceiling alive at once, behaviours (1 hold, 2 roam, 4 toward), default spread, boss]
@@ -221,7 +221,7 @@ function parseValue(v){
     if(has(x,'machine')){const m=x.machine,q=w+'.machine';only(m,q,['jets','wings','hover','wheels']);const k={jets:wholeKey(m,'jets',q,0,100,0),wings:flag(m,'wings',q,false),hover:flag(m,'hover',q,false),wheels:wholeKey(m,'wheels',q,5,80,10)};if(!plainMachine(k))o.machine=k;}}
    else if(typeof x.asset==='string'&&Object.prototype.hasOwnProperty.call(FORCES,x.asset)){const f=FORCES[x.asset];only(x,w,f[4]?['id','asset','at','radius','strength','yaw','tilt','name','group']:['id','asset','at','radius','strength','name','group']);
     if(!has(x,'at'))bad(w+' needs at');o={id,name:'',group:'',force:x.asset,at:point(x.at,w+'.at'),radius:wholeKey(x,'radius',w,2,500,f[0]),strength:wholeKey(x,'strength',w,f[2],f[3],f[1])};
-    if(f[4]){o.yaw=wholeKey(x,'yaw',w,0,359,0);if(f[5])o.tilt=wholeKey(x,'tilt',w,0,85,45);else if(has(x,'tilt'))bad(w+': only a launch pad has a tilt');}}
+    if(f[4]){o.yaw=wholeKey(x,'yaw',w,0,359,0);if(f[5])o.tilt=wholeKey(x,'tilt',w,0,85,45);else if(has(x,'tilt'))bad(w+': only a launch pad or a cannon has a tilt');}}
    else if(WEATHER.includes(x.asset)){only(x,w,['id','asset','at','radius','name','group']);if(!has(x,'at'))bad(w+' needs at');o={id,name:'',group:'',weather:x.asset,at:point(x.at,w+'.at'),radius:wholeKey(x,'radius',w,20,500,100)};}
    else if(CARGO.includes(x.asset)){only(x,w,['id','asset','at','name','group']);if(!has(x,'at'))bad(w+' needs at');o={id,name:'',group:'',cargo:x.asset,at:point(x.at,w+'.at')};}
    else{only(x,w,['id','asset','count','at','behaviour','spread','options','name','group']);o=Object.assign({id,name:'',group:''},spawnOf(x,w,'asset'));}

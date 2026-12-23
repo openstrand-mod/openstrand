@@ -34,6 +34,10 @@ Transform origin(const Transform& m,double x,double y,double up,double height,fl
     const Vec3 c{x*.1*double(scale),y*.1*double(scale),(up+height/2)*.1*double(scale)};Transform o=m;for(size_t i=0;i<3;++i)for(size_t k=0;k<3;++k)o.position[i]-=c[k]*double(m.rotation[3*k+i]);
     if(scale!=1)for(auto& v:o.rotation)v*=scale;
     return o;}
+std::vector<Piece> cannon(const Vec3& at,double yaw,double tilt){
+    const auto h=field::heading(yaw,tilt);const double a=yaw*3.14159265358979/180;const Vec3 right{std::cos(a),-std::sin(a),0},ahead{std::sin(a),std::cos(a),0};
+    std::vector<Piece> v(2);v[0].id="barrel";v[0].kind="assh_pipe_b108_c002";v[0].at.position={at[0],at[1],at[2]+field::barrelLift(tilt)};v[0].at.rotation=rows(right,h);
+    v[1].id="base";v[1].kind="mnmd_base_b002_c001";v[1].at.position={at[0],at[1],at[2]+.05};v[1].at.rotation=rows(right,ahead);return v;}
 Rig of(uint8_t vehicle,unsigned parts,double wings){
     Rig out;const Frame& f=vehicle==2?Truck:Trike;wings=std::clamp(wings,0.,1.);
     if(parts&machine::Wings){

@@ -37,9 +37,9 @@ bool Painter::paint(const Facts& f,overlay::Scene& s){
     for(auto& o:f.job->objects){if(o.force.empty())continue;
         const auto l=forceart::look(o);if(away(l.at)-l.radius>FarMetres)continue;
         const auto* k=forcekinds::find(o.force);constexpr uint32_t Force=0xffffa4cb;const bool in=away(l.at)<l.radius;
-        ring(o.id,l.at,l.radius,Force,in?.6f:1.6f,l.kind==forcekinds::Id::Pad);
+        ring(o.id,l.at,l.kind==forcekinds::Id::Cannon?field::BarrelReach:l.radius,Force,in?.6f:1.6f,forcekinds::steep(l.kind));
         if(away(l.at)<260)forceart::draw(s,l,(Force&0xffffff)|0xC0000000,2.5f,rims_.ground());
-        if(!in)label(l.at,2,o.name.empty()?std::string(k->title):o.name,metres(l.at,l.radius),Force,l.kind==forcekinds::Id::Pad?icons::Launch:icons::Vortex,0);}
+        if(!in)label(l.at,2,o.name.empty()?std::string(k->title):o.name,metres(l.at,l.radius),Force,l.kind==forcekinds::Id::Pad?icons::Launch:l.kind==forcekinds::Id::Cannon?icons::Mortar:icons::Vortex,0);}
     if(f.next&&!f.ready){const auto p=at(f.next->second);const double r=std::max(2u,f.nextRadius);
         bool isZone=false;for(auto& a:f.job->areas)isZone|=a.capture&&route::ground(a.at,f.next->second)<1;
         const auto* ahead=jobs::checkpointAt(*f.job,f.next->second);const auto* then=f.then?jobs::checkpointAt(*f.job,f.then->first):nullptr;const bool air=ahead&&ahead->gate.on,airThen=then&&then->gate.on;

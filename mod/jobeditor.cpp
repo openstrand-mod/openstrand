@@ -927,7 +927,7 @@ std::optional<Result> Editor::settingEdit(const std::vector<std::string>& w,uint
             draft_=scenejob::compose(draft_,s.objects());changed();selected_=ids;fence_=ids;return done(*num>1?value+" in a row":"one alone");}
         if(k=="look"||k=="lift"||k=="tilt"){   // scenery: another piece in its place, higher or lower, tilted
             if(k=="look"?!scenerykinds::find(value):!num)return refuse(k=="look"?"this build has no such piece of scenery":k+" is a number");
-            if(!s.change(keep,"",[&](scene::Object& o){if(k=="tilt"&&o.kind==K::Force){if(const auto* f=forcekinds::find(o.asset);f&&f->id==forcekinds::Id::Pad)o.tilt=int(std::clamp<int64_t>(*num,0,forcekinds::TiltMax));return;}
+            if(!s.change(keep,"",[&](scene::Object& o){if(k=="tilt"&&o.kind==K::Force){if(const auto* f=forcekinds::find(o.asset);f&&forcekinds::steep(f->id))o.tilt=int(std::clamp<int64_t>(*num,0,forcekinds::TiltMax));return;}
                 if(o.asset==scene::Gate){if(k=="lift")o.lift=int(std::clamp<int64_t>(*num,0,int64_t(gate::UpMax)*10));else if(k=="tilt")o.tilt=int(std::clamp<int64_t>(*num,0,gate::TiltMax));return;}
                 if(o.kind!=K::Structure||!scenerykinds::is(o.asset))return;
                 if(k=="look"){o.asset=value;o.radius=jobs::standingRadius(value);}else if(k=="lift")o.lift=int(std::clamp<int64_t>(*num,scenerykinds::LiftMin,scenerykinds::LiftMax));else o.tilt=int(std::clamp<int64_t>(*num,-scenerykinds::TiltMax,scenerykinds::TiltMax));}))return done("nothing to change");
@@ -1154,7 +1154,7 @@ std::optional<Result> Editor::sceneEdit(const std::vector<std::string>& w,uint64
             o.kind=scene::Kind::Weather;o.asset=k;o.radius=float(skykinds::RadiusDefault);}
         else if(const auto* f=forcekinds::find(k)){if(jobs::forcesOf(draft_)>=forcekinds::Most)return refuse("at most 64 forces");
             if(draft_.objects.size()>=jobs::ObjectsMax)return refuse("at most 1000 things");
-            o.kind=scene::Kind::Force;o.asset=k;o.radius=float(f->radius);o.options["strength"]=std::to_string(f->strength);if(f->id==forcekinds::Id::Pad)o.tilt=int(forcekinds::TiltDefault);}
+            o.kind=scene::Kind::Force;o.asset=k;o.radius=float(f->radius);o.options["strength"]=std::to_string(f->strength);if(forcekinds::steep(f->id))o.tilt=int(forcekinds::TiltDefault);}
         else if(k=="area"||k=="message"||k.rfind("song:",0)==0){o.kind=scene::Kind::Area;o.radius=k=="area"?30:k=="message"?10:25;if(draft_.areas.size()>=jobs::AreasMax)return refuse("at most 64 areas");}
         else if(k=="finish"){if(draft_.line)return refuse("the end of the line is where this job ends");
             o.kind=scene::Kind::Finish;o.radius=float(draft_.finish?draft_.finish->radius:finishRadius_);}
