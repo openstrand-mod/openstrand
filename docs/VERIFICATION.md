@@ -1077,7 +1077,7 @@ Design: [enemies.md](reference/features/enemies.md#a-gazer-another-player-hurt-g
 | Check | Setup | Expect |
 |---|---|---|
 | Same share in both games | two games near one gazer, no `group_gazer_authority`; `gazerhp hurt 40` in one, `gazerhp read` in both | the other game's `permille` within 2 of the first's within 3 s; `BTHP another player hurt a gazer` in the other log; the first game logs no `BTHP another player` for it |
-| Not raised, not to 0 | `gazerhp hurt 90` in one game, then `gazerhp hurt 50` in the other | the lower value stands in both; no `gazer` destroy event from this |
+| Not raised, not to 0 | `gazerhp hurt 90` in one game, then `gazerhp hurt 50` in the other | what each took is gone in both, at least 0.1 % is left; no `gazer` destroy event from this |
 | With the authority | the same with `group_gazer_authority` | no gazer written twice: the life lost matches one blow in both games |
 | Far games | a third game far from the gazer | no write there; it logs nothing of the gazer until it is near |
 
