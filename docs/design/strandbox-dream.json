@@ -148,11 +148,11 @@
   }
  ],
  "summary": {
-  "Live-proven": 117,
+  "Live-proven": 120,
   "Built not live": 60,
   "Designed": 16,
-  "Not started": 11,
-  "Needs research": 28
+  "Not started": 9,
+  "Needs research": 27
  },
  "items": [
   {
@@ -358,8 +358,8 @@
    "id": "SB-PLACE-006",
    "area": "Placing and editing",
    "behaviour": "A see-through preview (ghost) of the asset itself stands at its place before the player confirms it.",
-   "status": "Needs research",
-   "evidence": "no known way to draw a model without making the actor; a preview could be the real actor held calm (SB-BOSS-016)",
+   "status": "Live-proven",
+   "evidence": "scenery: the real piece is in the hand, seen but not solid (live 2026-12-23, docs/VERIFICATION.md#scenery); enemies stand asleep once placed",
    "value": 2,
    "size": "XL",
    "deps": [
@@ -3631,7 +3631,7 @@
    "area": "Structures, props and assets",
    "behaviour": "A full map, terrain and building editor.",
    "status": "Not started",
-   "evidence": "owner: only after bosses are perfect",
+   "evidence": "buildings and scenery: 3,196 pieces, live 2026-12-23 (docs/VERIFICATION.md#scenery); terrain itself is later",
    "value": 1,
    "size": "XL",
    "deps": [
@@ -4790,7 +4790,7 @@
    "id": "SB-TRIG-015",
    "area": "Triggers and logic",
    "behaviour": "A random choice among actions (one of N traps).",
-   "status": "Not started",
+   "status": "Live-proven",
    "evidence": "",
    "value": 1,
    "size": "S",
@@ -6213,7 +6213,7 @@
    "id": "SB-UI-017",
    "area": "Interface in the game",
    "behaviour": "A list page of every placed item, with a jump (teleport in test mode) to each.",
-   "status": "Not started",
+   "status": "Live-proven",
    "evidence": "",
    "value": 2,
    "size": "M",

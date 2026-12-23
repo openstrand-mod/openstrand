@@ -94,7 +94,7 @@ std::string facts(const Kind& k){
 const auto* x=spawnkinds::find(k.id);
     if(x){if(x->limit>1)v={"How many","Spread"};int ways=0;for(auto b:{spawnkinds::Behaviour::Roam,spawnkinds::Behaviour::Hold,spawnkinds::Behaviour::Toward})ways+=spawnkinds::allows(*x,b);if(ways>1)v.push_back("What it does");
         for(auto& q:Options)if(offered(q,k.id,{},spawnkinds::allows(*x,spawnkinds::Behaviour::Roam)?spawnkinds::Behaviour::Roam:spawnkinds::Behaviour::Hold))v.push_back(q.label);}
-    else if(k.shelf=="Structures"||k.shelf=="Vehicles")v={"Facing"};else if(sceneryShelf(k.shelf)){const auto* f=scenerykinds::family(k.id.substr(5));v={f?"Which of "+std::to_string(f->count):"Which one","Facing","Height","Tilt"};}else if(k.shelf=="Weather")v={"Size"};else if(k.id=="patrol")v={"At the end of it"};else if(k.id=="message")v={"The words","Size"};else if(k.shelf=="Songs")v={"Which song","Size"};else if(k.shelf=="The job"||k.shelf=="Compete")v={"Size"};
+    else if(k.shelf=="Structures"||k.shelf=="Vehicles")v={"Facing"};else if(sceneryShelf(k.shelf)){const auto* f=scenerykinds::family(k.id.substr(5));v={f?"Which of "+std::to_string(f->count):"Which one","Facing","Height","Tilt","In a row"};}else if(k.shelf=="Weather")v={"Size"};else if(k.id=="patrol")v={"At the end of it"};else if(k.id=="message")v={"The words","Size"};else if(k.shelf=="Songs")v={"Which song","Size"};else if(k.shelf=="The job"||k.shelf=="Compete")v={"Size"};
     if(k.id!="patrol"&&k.id!="message"&&k.id!="start"&&k.id!="finish"&&k.id!="capture")v.push_back("Name");
     std::string s;for(auto& i:v)s+=(s.empty()?"":"|")+i;return s;}
 }
@@ -464,7 +464,9 @@ std::vector<Setting> settings(const jobeditor::Editor& e){
             facing("Which way it stands. The line on the ground shows its front.");
             auto metres=[](int dm){char b[24];std::snprintf(b,sizeof b,"%+.1f m",dm*.1);return dm?std::string(b):std::string("On the ground");};
             const int step=std::abs(o->lift)>=100?20:std::abs(o->lift)>=20?5:2;r.number("Height","lift",o->lift,scenerykinds::LiftMin,scenerykinds::LiftMax,"","Up in the air, or sunk into the ground.",step,o->lift!=0);r.v.back().look.value=metres(o->lift);r.v.back().look.part=std::min(1.f,.5f+float(o->lift)/400.f);
-            r.number("Tilt","tilt",o->tilt,-scenerykinds::TiltMax,scenerykinds::TiltMax,"\xc2\xb0","Its front up or down: a road becomes a ramp, a wall a roof.",5,o->tilt!=0);break;}
+            r.number("Tilt","tilt",o->tilt,-scenerykinds::TiltMax,scenerykinds::TiltMax,"\xc2\xb0","Its front up or down: a road becomes a ramp, a wall a roof.",5,o->tilt!=0);
+            if(const unsigned row=e.inRow())r.number("In a row","row",int(row),1,60,"","Copies of it end to end, each on its own ground: a fence, a wall, a trench.",1,row>1);
+            break;}
         facing("Which way it stands. The line on the ground shows its front.");break;
     case K::Vehicle:facing("Which way it is parked.");break;
     case K::Cargo:break;

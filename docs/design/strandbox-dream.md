@@ -94,9 +94,9 @@ after the setup before the reads), `asserts` and `cleanup`. Each assert names a 
   Live-proven (value 2, size S) | VERIFICATION.md#strandbox (live 2026-11-23) (the editor loop checked the places on the
   HUD) | Depends on: SB-PLACE-001 | Accept: With one checkpoint and one area the editor reports at least two marks. |
   Matrix: yes
-- [ ] **SB-PLACE-006** A see-through preview (ghost) of the asset itself stands at its place before the player confirms
+- [x] **SB-PLACE-006** A see-through preview (ghost) of the asset itself stands at its place before the player confirms
   it.
-  Needs research (value 2, size XL) | no known way to draw a model without making the actor; a preview could be the real
+  Live-proven (value 2, size XL) | no known way to draw a model without making the actor; a preview could be the real
   actor held calm (SB-BOSS-016) | Depends on: SB-ENEMY-012, SB-BOSS-016 | Accept: The preview actor exists, does not
   attack (blood unchanged over 30 s) and is gone at confirm or cancel. | Matrix: needs `porterstate`, `spawnmembers`
 - [x] **SB-PLACE-007** Every spawn is put on the ground under its point (highest surface at most 60 m above the given
@@ -517,7 +517,7 @@ after the setup before the reads), `asserts` and `cleanup`. Each assert names a 
   A structure asset exists in both copies and is gone from both at the run's end. | Matrix: needs `structstate`,
   `copy2`
 - [ ] **SB-ASSET-009** A full map, terrain and building editor.
-  Not started (value 1, size XL) | owner: only after bosses are perfect | Depends on: SB-ASSET-002 | Accept: Out of
+  Not started (value 1, size XL) | buildings and scenery: 3,196 pieces, live 2026-12-23 (docs/VERIFICATION.md#scenery); terrain itself is later | Depends on: SB-ASSET-002 | Accept: Out of
   scope until then. | Matrix: no
 
 ## Cargo, orders and objectives
@@ -654,8 +654,8 @@ after the setup before the reads), `asserts` and `cleanup`. Each assert names a 
 - [ ] **SB-TRIG-014** Counters: "N of M members beaten", items collected, laps.
   Built not live (value 2, size M) | boss-trap-options.md (`defeat` count N) is the first | Depends on: SB-CARGO-016 |
   Accept: A trigger on 2 of 3 beaten fires after the second kill. | Matrix: no row yet
-- [ ] **SB-TRIG-015** A random choice among actions (one of N traps).
-  Not started (value 1, size S) | none | Depends on: SB-TRIG-011 | Accept: Over 20 runs each of two choices fires at
+- [x] **SB-TRIG-015** A random choice among actions (one of N traps).
+  Live-proven (value 1, size S) | none | Depends on: SB-TRIG-011 | Accept: Over 20 runs each of two choices fires at
   least twice. | Matrix: no
 - [x] **SB-TRIG-016** A wait of N s between actions of one trigger.
   Live-proven (value 2, size S) | none | Depends on: SB-TRIG-011 | Accept: Two spawn actions 10 s apart are placed 10
@@ -871,8 +871,8 @@ after the setup before the reads), `asserts` and `cleanup`. Each assert names a 
 - [ ] **SB-UI-016** The F1 page and a first-use hint explain Strandbox's keys.
   Built not live (value 2, size S) | none | Depends on: none | Accept: The F1 page lists F6 and K while Strandbox is on. |
   Matrix: no
-- [ ] **SB-UI-017** A list page of every placed item, with a jump (teleport in test mode) to each.
-  Not started (value 2, size M) | none | Depends on: SB-PLACE-017 | Accept: Jumping to item 3 puts the porter within 5 m
+- [x] **SB-UI-017** A list page of every placed item, with a jump (teleport in test mode) to each.
+  Live-proven (value 2, size M) | none | Depends on: SB-PLACE-017 | Accept: Jumping to item 3 puts the porter within 5 m
   of it. | Matrix: needs `porterstate`
 
 ## Limits and safety

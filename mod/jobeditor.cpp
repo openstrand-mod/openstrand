@@ -106,6 +106,7 @@ std::string bossUnavailable(unsigned k){
 }
 // The placeable assets (assets.h): bosses and enemies today; structures and props later join the same list and picker.
 size_t spawnKinds(){return assets::count();}
+constexpr unsigned RowMax=60;
 // Whether a thing was put on top of a piece of scenery: over its box, and off its ground.
 bool restsOn(const scene::Object& o,const scene::Object& base){
     const auto* k=scenerykinds::find(base.asset);if(!k)return false;
@@ -333,6 +334,10 @@ void Editor::fresh(const Here& h){
     draft_.start.at=h.at;draft_.start.radius=10;draft_.stages={jobs::Stage{"s1",false,{}}};
     managed_=true;finishRadius_=10;recording_=false;recordingPath_=false;raw_.clear();undo_.clear();redo_.clear();dry_=false;placing_=false;corners_.clear();selected_.clear();shownNow_.clear();dragging_=false;++draftSerial_;
 }
+unsigned Editor::inRow() const {
+    if(selected_.empty()||(selected_.size()>1&&selected_!=fence_))return 0;
+    for(auto& o:draft_.objects)if(o.id==selected_.front())return scenerykinds::is(o.structure)?unsigned(selected_.size()):0;
+    return 0;}
 int Editor::sunk(const std::string& asset,const jobs::Point& at,float yaw) const {
     const auto* k=scenerykinds::find(asset);if(!k||!ground_)return 0;
     // Under its corners, a little in from them. A corner far below is not uneven ground: the piece stands on something, or at an edge.
@@ -861,6 +866,20 @@ std::optional<Result> Editor::settingEdit(const std::vector<std::string>& w,uint
             jobs::Job j=draft_;bool any=false;for(auto& id:selected_)any|=scenejob::together(j,id,value=="1");
             if(!any)return refuse("it does not wait for two things");
             remember();draft_=j;const auto held=selected_;changed();selected_=held;return done(value=="1"?"it comes once all of them have happened":"it comes with each of them");}
+        if(k=="row"){   // copies of a piece of scenery end to end beside it, to its right: a fence, a wall, a trench
+            if(!num||*num<1||*num>int64_t(RowMax))return refuse("set row 1 to "+std::to_string(RowMax));
+            if(!inRow())return refuse("choose one piece of scenery first");
+            const std::string first=keep.front();std::vector<std::string> others(keep.begin()+1,keep.end()),ids{first};
+            if(draft_.objects.size()-others.size()+size_t(*num)-1>jobs::ObjectsMax)return refuse("at most 1000 things");
+            if(!others.empty())s.remove(others);
+            s.change({first},"",[](scene::Object& o){o.group.clear();});const scene::Object one=*s.find(first);const auto* piece=scenerykinds::find(one.asset);if(!piece)return refuse("this build has no such piece of scenery");
+            const bool sits=sunk_.count(first)&&sunk_[first]==one.lift;const double a=one.yaw*3.14159265358979/180,wide=piece->w*.099;
+            for(int64_t i=1;i<*num;++i){auto o=one;o.at.x+=double(i)*wide*std::cos(a);o.at.z-=double(i)*wide*std::sin(a);if(ground_)if(const auto y=ground_(o.at.x,o.at.z,o.at.y))o.at.y=*y;
+                if(sits)o.lift=sunk(o.asset,o.at,o.yaw);
+                const auto id=s.place(o);if(sits)sunk_[id]=o.lift;ids.push_back(id);}
+            if(ids.size()>1)s.group(ids);
+            const std::string mark="row "+first;if(!(mark==setKey_&&now&&now<setAt_+1500&&!undo_.empty()))remember();setKey_=mark;setAt_=now;
+            draft_=scenejob::compose(draft_,s.objects());changed();selected_=ids;fence_=ids;return done(*num>1?value+" in a row":"one alone");}
         if(k=="look"||k=="lift"||k=="tilt"){   // scenery: another piece in its place, higher or lower, tilted
             if(k=="look"?!scenerykinds::find(value):!num)return refuse(k=="look"?"this build has no such piece of scenery":k+" is a number");
             if(!s.change(keep,"",[&](scene::Object& o){if(o.kind!=K::Structure||!scenerykinds::is(o.asset))return;

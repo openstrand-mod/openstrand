@@ -515,6 +515,12 @@ int main(){
       d.ground([](double x,double,double)->std::optional<double>{return x>1000?-90:10-x*.1;});
       assert(go("new")&&go("put scenery:ruin_buld_p005 0 10 0")&&last().lift<=-9&&last().lift>=-13);{const int was=last().lift;assert(go("turn 90")&&last().lift<0&&go("moveto 40 6 0")&&last().lift<0&&last().lift>=-13&&go("moveto 2000 6 0")&&last().lift==0&&go("moveto 0 10 0")&&go("turn -90")&&last().lift==was);}
       assert(go("set lift 20")&&go("moveto 40 6 0")&&last().lift==20);
+      // A row of it: end to end to its right, each on its own ground, longer and shorter again, moved as one; back is one step.
+      d.ground([](double x,double,double)->std::optional<double>{return x*.05;});
+      assert(go("new")&&go("put scenery:mnmd_fenc_p013 0 0 0 90",90000)&&d.inRow()==1&&go("set row 5",100000)&&d.inRow()==5&&d.draft().objects.size()==5);
+      {const auto* k=scenerykinds::find("scenery:mnmd_fenc_p013");const auto& o=d.draft().objects;assert(std::fabs(o[4].spawn.at.x)<.3&&std::fabs(o[4].spawn.at.z+4*k->w*.099)<.3&&!o[0].group.empty()&&o[0].group==o[4].group);}
+      assert(go("set row 3",100500)&&d.draft().objects.size()==3&&go("turn 90",110000)&&go("moveto 50 2.5 0",120000)&&std::fabs(d.draft().objects[0].spawn.at.y-2.5)<.3&&d.inRow()==3&&go("set row 1",130000)&&d.draft().objects.size()==1);
+      assert(go("undo")&&d.draft().objects.size()==3&&go("undo")&&go("undo")&&go("undo")&&d.draft().objects.size()==1&&!go("set row 99"));
       // What was put on top of it goes along on top of it, though the ground where they go is another.
       d.ground([](double,double,double)->std::optional<double>{return 4;});
       assert(go("new")&&go("put look:camp_tent 9 10 0")&&go("del")&&go("put scenery:mnmd_tent_p002 0 10 0")&&go("put resins 3 14 2")&&go("put resins 60 10 0"));const auto o=d.draft().objects;assert(o.size()==3);
