@@ -495,7 +495,7 @@ def everything(p):
     ids = re.findall(r'^JOBCARGO (\S+) asked for', p.log()[at:], re.M); at = p.mark(); job('the cargo chosen', 'sel', ids[0]); job('and moved', 'moveto', '1158', '149', '258'); p.observe('it goes along', 30, show, until=r'^JOBCARGO \S+ lies at', offset=at); p.sleep(2); p.shot('all-moved')
     job('nothing chosen', 'sel', 'none'); at = p.mark(); job('all away', 'set', 'shown', '0', expect=r'nothing is shown'); p.observe('the truck goes', 20, show, until=r'^JOBVEHICLE \S+ taken away', offset=at); p.sleep(4); p.shot('all-gone'); job('closed', 'close')
 
-KINDS = (('shelter', 19), ('generator', 16), ('postbox', 7), ('watchtower', 10), ('zipline', 23), ('ladder', 26), ('jump_ramp', 45), ('bridge_30', 32), ('bridge_45', 35), ('chiral_bridge', 42))
+KINDS = (('shelter', 19), ('generator', 16), ('postbox', 7), ('watchtower', 10), ('zipline', 23), ('jump_ramp', 45), ('bridge_30', 32), ('bridge_45', 35), ('chiral_bridge', 42))
 def buildings(p):
     """Every kind of building there is, each on its own ground, looked at one by one from the air and from below, and gone with the draft."""
     import re
@@ -504,7 +504,7 @@ def buildings(p):
     p.command('nobody dies on this one', 'puppet.cargo', ['godmode', 'on'], r'^GODMODE', capture=show, stop=False); job('a new draft', 'new', expect=r'^STRANDBOX new')
     p.pad('F6: up', 'key F6 250', 'wait 4000', 'press B 120', 'wait 400', 'key E 2500', 'wait 800', expect=r'^STRANDBOX flying', capture=show, stop=True)
     mark = p.mark(); at = {}
-    for group, x0, y0, step, apart in ((KINDS[:7], 1160, 262, 6, '16'), (KINDS[7:], 1120, 235, 12, '48')):
+    for group, x0, y0, step, apart in ((KINDS[:6], 1160, 262, 6, '16'), (KINDS[6:], 1120, 235, 12, '48')):
         ids = []
         for i, (kind, _) in enumerate(group):
             rec, _t = job(kind, 'put', kind, f'{x0 + step * i}', '149', f'{y0}', expect=r'placed '); got = re.findall(r'placed \S+ \((o\d+)\)', '\n'.join(rec['lines'])); ids += got

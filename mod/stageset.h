@@ -13,7 +13,7 @@ struct Want { std::string id;uint8_t type=0;std::array<double,3> at{};float yaw=
     bool same(const Want& o) const {return type==o.type&&at==o.at&&yaw==o.yaw;} };
 struct Seen { uint32_t record=0;uint8_t state=0; };          // a construction record of the game (3: being taken down)
 constexpr double NearMetres=450;                             // built only this near the focus: the ground is loaded there
-constexpr unsigned BuildsPerStep=4,Tries=3;constexpr uint64_t AppearMs=5000;
+constexpr unsigned BuildsPerStep=4,Tries=3;constexpr uint64_t AppearMs=9000;
 struct Step { std::vector<Want> build;std::vector<uint32_t> remove; };
 class Set {
 public:

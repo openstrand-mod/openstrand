@@ -643,6 +643,11 @@ bool flycamAllowed(Runtime& r){return r.inWorldNow()&&!(r.cache.local.flags&(ds:
         // Never in a save: the writer skips a record with this bit (serverworld.h SkipBit).
         for(auto r:stageSet.records())if(auto it=objects.find(r);it!=objects.end()){uint8_t f=0;
             if(sampler->read(it->second.object+mod::serverworld::SkipAt,&f,1)&&!(f&mod::serverworld::SkipBit)){f|=mod::serverworld::SkipBit;liveWrite(it->second.object+mod::serverworld::SkipAt,&f,1);}}
+        // A long bridge stands folded up until it has its materials (live bld1): it gets them, once, as from other players; the game then builds it.
+        for(auto r:stageSet.records())if(auto it=objects.find(r);it!=objects.end()&&it->second.state==2&&!stageGiven.count(r)){uint8_t type=0;
+            if(!sampler->read(it->second.object+0x34,&type,1)||(type!=32&&type!=35))continue;
+            stageGiven.insert(r);if(!levelTried){levelTried=true;try{levelApi=mod::roads::nativeLevels(*sampler);}catch(const std::exception& e){note((std::string("LEVEL unavailable: ")+e.what()+"\n").c_str());}}
+            if(levelApi.raise)note(("STAGE record "+std::to_string(r)+" materials: "+levelApi.raise(it->second.object,2)+"\n").c_str());}
         const auto focus=flyEditing?flycamView.at:anchor.pose.position;
         const auto step=stageSet.step(stageWants,seen,focus,now);
         auto* sp=&*sampler;

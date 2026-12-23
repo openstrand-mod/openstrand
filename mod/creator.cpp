@@ -100,7 +100,7 @@ std::vector<Kind>& table(){
         auto add=[&](const std::string& id,const std::string& name,const char* shelf,uint32_t tint){const auto* t=textOf(id);k.push_back({id,name,t?t->text:"",t?t->tag:"",t?t->icon:uint16_t(Blank),tint,shelf});};
         for(auto& c:cargokinds::Kinds)add(c.name,c.title,"Cargo",Crates[n++%7]);
         for(auto& c:vehiclekinds::Kinds)add(c.name,c.title,"Vehicles",Mint);
-        for(auto& c:buildkinds::Kinds)add(c.name,c.title,"Structures",Clay);
+        for(auto& c:buildkinds::Kinds)if(std::string(c.name)!="ladder")add(c.name,c.title,"Structures",Clay);   // a ladder set down like this is not to be seen (live bld1)
         for(auto& c:skykinds::Kinds)add(c.name,c.title,"Weather",Sky);
         for(auto s:{"Enemies","BTs","War machines","Bosses"})for(size_t i=0;i<assets::count();++i){const auto a=assets::at(i);const auto t=assets::shown(a.name);
             if(a.refused.empty()&&std::string(t.shelf)==s)add(a.name,t.title?t.title:a.name,s,*s=='E'?Coral:s[1]=='T'?Violet:*s=='W'?Rose:Blood);}
