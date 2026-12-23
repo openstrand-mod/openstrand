@@ -3,6 +3,7 @@
 A places checkpoints where the view meets the ground, one is picked up and dragged, taken back, B returns to Sam.
 Usage: probe_strandfly.py TAG [--dry] | --list."""
 import math
+import os
 from probekit import Probe, OUTDOORS
 
 FLY = r'^(STRANDBOX|FLYCAM|PAD) '
@@ -496,9 +497,9 @@ def comes(p):
         found = re.findall(r'^SPAWNMEMBERS (\{.*\})', text or '', re.M)
         return [(m['porter_m'], m['ai'], m['patrol'], m['ai_alert'], m['ai_target'], m['kind'], m['puts'], m['walks']) for m in (json.loads(found[-1])['members'] if found else []) if m['state'] == 'alive']
     p.report['comes'] = {}
-    for kind, away in (('mule', 100), ('demens', 70), ('soldier', 70)):
+    for kind, away in ((k, m) for k, m in (('mule', 100), ('demens', 70), ('soldier', 70)) if k in os.environ.get('COMES', 'mule,demens,soldier')):
         p.ride('goto', *OUTDOORS); job('a new draft', 'new', expect=r'^STRANDBOX new'); job('a checkpoint far off', 'put', 'checkpoint', str(x), '149', str(y - 300), expect=r'placed checkpoint')
-        job(f'{kind}, {away} m north', 'put', kind, str(x), '140', str(y + away), expect=r'placed ' + kind); job('comes for you', 'set', 'behaviour', 'follow', expect=r'comes for you')
+        job(f'{kind}, {away} m east', 'put', kind, str(x + away), '149', str(y), expect=r'placed ' + kind); job('comes for you', 'set', 'behaviour', 'follow', expect=r'comes for you')
         mark = p.mark(); job('played', 'dry', expect=r'^JOB state held -> running', secs=30); p.observe('in the world', 60, show, until=r'^SPAWNREG group .* ' + kind + ' ready in', offset=mark)
         seen, began = [], time.time()
         while not p.dry and time.time() - began < 120:

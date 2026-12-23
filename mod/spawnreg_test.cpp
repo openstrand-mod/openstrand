@@ -229,6 +229,8 @@ void lines(){
       // Who comes for the porter walks, from however far and however long it takes; never put beside him.
       UnstickIn w;w.walkOnly=w.refused=w.canNudge=true;w.offM=LostM+100;w.refusedSince=1000;w.nowMs=1000+GiveUpMs;w.lastNudgeMs=w.nowMs-NudgeEveryMs;CHECK(unstick(w)==Unstick::Nudge);w.lastNudgeMs=w.nowMs-1;CHECK(unstick(w)==Unstick::None);
       w.canNudge=false;CHECK(unstick(w)==Unstick::None);w.walkOnly=false;CHECK(unstick(w)==Unstick::PutThere);
+      // A soldier walks his home loop, so nothing is refused: he is given the way to the porter all the same.
+      UnstickIn s;s.canNudge=s.homeLoop=true;s.offM=53;s.nowMs=5000;CHECK(unstick(s)==Unstick::Nudge);s.lastNudgeMs=4000;CHECK(unstick(s)==Unstick::None);s.lastNudgeMs=0;s.offM=StuckM;CHECK(unstick(s)==Unstick::None);s.offM=53;s.homeLoop=false;CHECK(unstick(s)==Unstick::None);
       CHECK(std::string(unstickName(Unstick::Nudge))=="nudge"&&std::string(unstickName(Unstick::PutThere))=="put_there");}
      Patrol a=routePatrol({{0,0,0},{10,0,0}},RouteMode::Loop,0,2),b=routePatrol({{0,0,0},{10,0,0}},RouteMode::Loop,1,2);CHECK(a.nodes[0][1]==-1&&b.nodes[0][1]==1);
      const auto f=followTarget({50,60,7},1,4);CHECK(std::abs(f[0]-50)<1e-9&&std::abs(f[1]-64)<1e-9&&f[2]==7);

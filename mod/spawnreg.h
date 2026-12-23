@@ -285,6 +285,8 @@ struct UnstickIn {
     bool nearPorter=false;      // refused because it is beside the porter (mulegoal::NearPorter)
     bool canNudge=false;        // a walk can be started (the group's path exists or can be made, the API is there)
     bool nudged=false;          // it holds the group's path only because a nudge gave it (follow groups)
+    bool homeLoop=false;        // a follower whose group still has the loop round its place (soldiers get one as they are made): it walks, and is pulled
+                                // back to it for ever (live co3: 53 m from the porter); it is given a way to him at once
     bool walkOnly=false;        // never put there (move.mode=follow with move.engage: Comes for you)
     bool ownPatrol=false;       // its group walks a patrol path of its own (route, hold): never nudged nor released,
                                 // the putThere rule alone (live: route MULEs nudged lost their route visits)

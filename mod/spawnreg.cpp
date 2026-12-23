@@ -514,6 +514,9 @@ Unstick unstick(const UnstickIn& in){
 #ifndef MUTANT_SPAWNREG_NUDGE_KEPT
     if(in.nudged&&(off<=ArriveM||in.nearPorter))return Unstick::Release;
 #endif
+#ifndef MUTANT_SPAWNREG_HOME_LOOP
+    if(in.homeLoop&&in.canNudge&&!in.nearPorter&&off>StuckM&&(!in.lastNudgeMs||(in.nowMs>=in.lastNudgeMs&&in.nowMs-in.lastNudgeMs>=NudgeEveryMs)))return Unstick::Nudge;
+#endif
     if(!in.refused||in.nearPorter)return Unstick::None;
 #ifndef MUTANT_SPAWNREG_WALKER_PUT
     const bool may=!in.walkOnly;
