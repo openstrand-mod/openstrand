@@ -148,8 +148,8 @@
   }
  ],
  "summary": {
-  "Live-proven": 167,
-  "Built not live": 25,
+  "Live-proven": 168,
+  "Built not live": 24,
   "Designed": 11,
   "Not started": 6,
   "Needs research": 25
@@ -5818,8 +5818,8 @@
    "id": "SB-SHARE-015",
    "area": "Save, share and publish",
    "behaviour": "The author sees a job's versions and opens an older one.",
-   "status": "Built not live",
-   "evidence": "docs/players/strandbox.md: **Version 2 again** under **P** (2026-12-24)",
+   "status": "Live-proven",
+   "evidence": "live 2026-12-24 (`dskit smoke jobmatch`, part `change`): **Version 1 again** under **P** brought version 1 back, and what was open was kept beside it",
    "value": 1,
    "size": "S",
    "deps": [
