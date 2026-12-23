@@ -448,7 +448,10 @@ std::vector<Setting> settings(const jobeditor::Editor& e){
         std::vector<std::pair<std::string,std::string>> v{{"0","None"}};for(auto& x:known())v.push_back({std::to_string(x.id),x.title});
         bool listed=!now;for(auto& x:known())listed|=x.id==now;if(!listed)v.push_back({std::to_string(now),songName(now)});
         r.choice("Song","song",std::to_string(now),v,now?songName(now)+". "+help:help,now>0);};
-    if(const unsigned row=e.inRow();row>1&&!scenerykinds::is(o->asset))r.number("In a row","row",int(row),2,60,"","As many as this from one end to the other, evenly apart.",1,true);
+    // A row: how many first, whatever stands in it.
+    auto inRow=[&]{const unsigned row=e.inRow();if(!row)return;if(scenerykinds::is(o->asset))r.number("In a row","row",int(row),1,60,"","Copies of it end to end, each on its own ground: a fence, a wall, a trench.",1,row>1);
+        else if(row>1)r.number("In a row","row",int(row),2,60,"","As many as this from one end to the other, evenly apart.",1,true);};
+    if(e.inRow()>1)inRow();
     // Several things: set out together.
     if(e.selected().size()>2){const auto now=e.arranged();r.choice("Set them out","arrange",now.first,{{"","As placed"},{"ring","In a circle"},{"line","In a line"},{"grid","In rows"}},"Around their middle, each on its own ground.",!now.first.empty());
         if(now.first.empty())r.v.back().less.clear();else if(now.first=="ring")r.v.back().less.clear();
@@ -468,7 +471,7 @@ std::vector<Setting> settings(const jobeditor::Editor& e){
             auto metres=[](int dm){char b[24];std::snprintf(b,sizeof b,"%+.1f m",dm*.1);return dm?std::string(b):std::string("On the ground");};
             const int step=std::abs(o->lift)>=100?20:std::abs(o->lift)>=20?5:2;r.number("Height","lift",o->lift,scenerykinds::LiftMin,scenerykinds::LiftMax,"","Up in the air, or sunk into the ground.",step,o->lift!=0);r.v.back().look.value=metres(o->lift);r.v.back().look.part=std::min(1.f,.5f+float(o->lift)/400.f);
             r.number("Tilt","tilt",o->tilt,-scenerykinds::TiltMax,scenerykinds::TiltMax,"\xc2\xb0","Its front up or down: a road becomes a ramp, a wall a roof.",5,o->tilt!=0);
-            if(const unsigned row=e.inRow())r.number("In a row","row",int(row),1,60,"","Copies of it end to end, each on its own ground: a fence, a wall, a trench.",1,row>1);
+            if(e.inRow()==1)inRow();
             break;}
         facing("Which way it stands. The line on the ground shows its front.");break;
     case K::Vehicle:facing("Which way it is parked.");break;

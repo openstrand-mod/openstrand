@@ -114,9 +114,9 @@ void Runtime::tickHudCover(uint64_t now){
     if(want!=hudCoverWanted.exchange(want))note((std::string("HUD ")+(want?"out of the way":"back")+"\n").c_str());
     if(!want)hudNews.clear();
     const double t=mod::overlay::clock();hudNews.erase(std::remove_if(hudNews.begin(),hudNews.end(),[t](auto& n){return t>n.at+mod::overlay::NewsSeconds;}),hudNews.end());(void)now;}
-// A line of the game's own message feed in the language the game is set to: only then its font has the letters.
+// A line of the game's own message feed in the player's language. The game's font has the letters of every one of them, whatever its own texts are set to (live row3).
 std::u16string Runtime::feedWords(const std::u16string& t) const {
-    if(gameTongue.empty()||gameTongue!=common::tongue::code()||!common::tongue::foreign()||t.find(u'<')!=std::u16string::npos)return t;
+    if(!common::tongue::foreign()||t.find(u'<')!=std::u16string::npos)return t;
     const std::string english=mod::hudcover::plain(t),said=common::tongue::say(english,common::tongue::Said::Name);
     return said==english?t:wide(said);}
 // A page of the game's (a caption, a dialogue): line by line, and a line of cells ("P  Text chat") cell by cell.

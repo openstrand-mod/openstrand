@@ -6,11 +6,10 @@ contributors.
 | What | Its language |
 |---|---|
 | The launcher and Setup | The one of Windows |
-| What is drawn over the game: building, F11, matches, the title card | The one the game's texts are set to |
-| Lines in the game's own message feed, its captions and dialogues | The one the game's texts are set to; English when **Language** says another one, because the game's letters are made for its own language |
+| What the mod says in the game: building, F11, matches, the title card, its lines in the message feed, its captions and dialogues | The one the game's texts are set to |
 | Logs, the status page (F5), the server's console and dashboard | English |
 
-**Settings**, **Language** in the launcher sets the first two.
+**Settings**, **Language** in the launcher sets both to another one.
 
 - [Correct a line](#correct-a-line)
 - [Add a language](#add-a-language)

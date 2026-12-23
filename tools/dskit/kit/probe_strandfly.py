@@ -744,7 +744,6 @@ def letters(p):
     for k, line in enumerate(('Привет,_мир_Ёж', '你好，世界_配达员', '日本語のテスト_かな', '한국어_시험', 'Grüße,_ça_va,_señor,_ação,_Łódź', 'You_keep_your_cargo.')):
         p.command(f'in the feed and as a caption: {line}', 'puppet.environment', ['sky', 'say', line], r'^SAY ', capture=r'^(SAY|OVERLAY language) ', kind='native', stop=False); p.sleep(2.5); p.shot(f'letters-{k}'); p.sleep(3.5)
     p.sleep(8); p.command('the list of keys', 'puppet.help', ['show'], r'^HELP shown', capture=r'^HELP ', kind='native', stop=False); p.sleep(1); p.shot('letters-keys'); p.command('away', 'puppet.help', ['hide'], r'^HELP hidden', capture=r'^HELP ', kind='native', stop=False)
-    p.pad('F11: something to play', 'key F11 200', 'wait 2500', capture=r'^FINDER '); p.shot('letters-finder'); p.pad('away', 'key ESC 150', 'wait 1000', capture=r'^FINDER ')
     first_steps_again(p)
     p.command('a new draft', 'puppet.job', ['edit', 'new'], r'^STRANDBOX new', capture=FLY, kind='native', stop=False)
     p.pad('F6: up', 'key F6 250', 'wait 3000', expect=r'^STRANDBOX flying', capture=FLY); p.shot('letters-catalogue')
