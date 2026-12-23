@@ -2171,5 +2171,32 @@ class GroupBatch(unittest.TestCase):
         self.assertFalse(live.ok)
         self.assertEqual(live.report['optional']['aimed_ping']['result'], 'failed')
 
+class Unbound(unittest.TestCase):
+    """A name a function assigns further down and reads above it ends the smoke before a game starts (jobs, bl70: a line of check() outside of it)."""
+    def test_no_smoke_reads_a_local_name_before_it_exists(self):
+        import ast
+        wrong = []
+        for path in sorted((Path(__file__).resolve().parents[1] / 'kit').glob('*.py')):
+            for f in (n for n in ast.walk(ast.parse(path.read_text(encoding='utf-8'))) if isinstance(n, ast.FunctionDef)):
+                stored, given = {}, {a.arg for a in (*f.args.args, *f.args.kwonlyargs, *f.args.posonlyargs)} | {a.arg for a in (f.args.vararg, f.args.kwarg) if a}
+                own = [n for s in f.body for n in walk_own(s)]
+                freed = {x for n in own if isinstance(n, (ast.Global, ast.Nonlocal)) for x in n.names}
+                for n in own:
+                    if isinstance(n, ast.Name) and isinstance(n.ctx, ast.Store): stored[n.id] = min(stored.get(n.id, n.lineno), n.lineno)
+                for s in f.body:   # only what surely runs: straight in the body, no loop, no nested function
+                    if isinstance(s, (ast.For, ast.While, ast.FunctionDef, ast.Try, ast.With)): continue
+                    test = s.test if isinstance(s, ast.If) else s
+                    for n in walk_own(test):
+                        if isinstance(n, ast.Name) and isinstance(n.ctx, ast.Load) and n.id in stored and n.id not in given | freed and n.lineno < stored[n.id]: wrong.append(f'{path.name}:{n.lineno} {n.id}')
+        self.assertEqual(wrong, [])
+
+
+def walk_own(node):
+    """The nodes of a statement without those of functions, lambdas and comprehensions in it: they have names of their own."""
+    import ast
+    yield node
+    if isinstance(node, (ast.FunctionDef, ast.Lambda, ast.ListComp, ast.SetComp, ast.DictComp, ast.GeneratorExp, ast.ClassDef)): return
+    for child in ast.iter_child_nodes(node): yield from walk_own(child)
+
 
 if __name__ == '__main__': unittest.main()

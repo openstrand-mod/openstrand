@@ -727,7 +727,7 @@ def live(tag):
     def check(name, value):
         nonlocal ok
         report[name] = value; ok = ok and (bool(value) or name == 'saves_unchanged')   # real saves: a warning, never a failure
-    if name == 'saves_unchanged' and not value: report.setdefault('warnings', []).append('the real saves changed or could not be compared (not a failure)')
+        if name == 'saves_unchanged' and not value: report.setdefault('warnings', []).append('the real saves changed or could not be compared (not a failure)')
     log = smokelib.own_log(EV, lambda: tag)
     pid = created = None
     def windows(script, *args, timeout=90):
