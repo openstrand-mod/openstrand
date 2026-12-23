@@ -532,9 +532,13 @@ bool flycamAllowed(Runtime& r){return r.inWorldNow()&&!(r.cache.local.flags&(ds:
         const auto beyond=worldPoint({flycamView.at[0]+look[0]*600,flycamView.at[1]+look[1]*600,flycamView.at[2]+look[2]*600});
         flyAim.at=a.found?worldPoint(a.at):beyond;
         mod::scene::Scene s;s.load(editor->things());flyAim.thing=s.pick(flyAim.from,beyond,2);
+        // A large piece of scenery is pointed at through its middle, not only at its foot; around that, things are placed on it.
+        if(flyAim.thing.empty()){double best=0;for(auto& o:s.objects())if(const auto* k=mod::scenerykinds::find(o.asset)){
+            const double x=o.at.x-flyAim.from.x,y=o.at.y+o.lift*.1+k->h*.05-flyAim.from.y,z=o.at.z-flyAim.from.z,along=x*look[0]+z*look[1]+y*look[2],off=std::sqrt(std::max(0.,x*x+y*y+z*z-along*along));
+            if(along>0&&off<=std::clamp(o.radius*.3,1.5,4.)&&(flyAim.thing.empty()||along<best)){best=along;flyAim.thing=o.id;}}}
         // A thing behind the hill is not pointed at.
-        if(a.found&&!flyAim.thing.empty()){const auto& t=s.find(flyAim.thing)->at;
-            if(std::hypot(t.x-flyAim.from.x,t.y-flyAim.from.y,t.z-flyAim.from.z)>a.distance+15)flyAim.thing.clear();}
+        if(a.found&&!flyAim.thing.empty()){const auto& o=*s.find(flyAim.thing);const auto& t=o.at;
+            if(std::hypot(t.x-flyAim.from.x,t.y-flyAim.from.y,t.z-flyAim.from.z)>a.distance+15+(mod::scenerykinds::is(o.asset)?o.radius:0))flyAim.thing.clear();}
         if(mod::creator::whole(flyHand->item()))flyAim.thing.clear();   // a whole job goes where the view points, whatever stands there
         const auto seen=flyView().seen;
         // Between a place (an area, a checkpoint) and an enemy, whichever is chosen: what the link button would do.
@@ -563,7 +567,7 @@ bool flycamAllowed(Runtime& r){return r.inWorldNow()&&!(r.cache.local.flags&(ds:
                 case P::Up:flyHand->key(K::Up);break;case P::Down:flyHand->key(K::Down);break;case P::Left:flyHand->key(K::Left);break;case P::Right:flyHand->key(K::Right);break;default:break;}
             const auto z=mod::overlay::size();
             if(!flyCursor){flyCx=float(z.first)/2;flyCy=float(z.second)/2;}   // the pointer begins in the middle, once the picture's size is known
-            if(z.first&&flyCursor){flyCx=std::clamp(flyCx,0.f,float(z.first));flyCy=std::clamp(flyCy,0.f,float(z.second));const auto l=mod::overlay::Layout::of(float(z.first),float(z.second));const size_t n=flyHand->cards().size(),first=l.firstRow(flyHand->card(),n);size_t over=n,shelf=flyHand->shelves().size();
+            if(z.first&&flyCursor){flyCx=std::clamp(flyCx,0.f,float(z.first));flyCy=std::clamp(flyCy,0.f,float(z.second));const auto l=mod::overlay::Layout::of(float(z.first),float(z.second),flyHand->shelves().size());const size_t n=flyHand->cards().size(),first=l.firstRow(flyHand->card(),n);size_t over=n,shelf=flyHand->shelves().size();
                 for(size_t i=0;i<n;++i){const auto c=l.card(i,first);if(c.w>0&&c.has(flyCx,flyCy))over=i;}
                 for(size_t i=0;i<flyHand->shelves().size();++i)if(l.shelf(i).has(flyCx,flyCy))shelf=i;
                 const bool moved=flyCx!=flyWasX||flyCy!=flyWasY;flyWasX=flyCx;flyWasY=flyCy;if(moved&&over<n)flyHand->point(mod::flyedit::Hand::npos,over);   // looked at by pointing at it

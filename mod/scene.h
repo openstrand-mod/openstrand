@@ -33,6 +33,7 @@ struct Object {
     std::string name;                             // the player's own name for it, "" none
     Point at;
     float yaw=0;                                  // degrees, 0..360
+    int lift=0,tilt=0;                            // scenery only: raised by decimetres, tilted by degrees (its front up)
     float radius=0;                               // a zone's or area's size; an enemy group's spread
     unsigned count=1;
     std::string group;                            // objects moved together ("g1"), "" none

@@ -45,6 +45,7 @@ const utf8len=s=>unescape(encodeURIComponent(s)).length;
 function only(o,where,keys){if(!isObj(o))bad(where+' must be an object');for(const k of Object.keys(o))if(!keys.includes(k))bad(where+': unknown field "'+k+'"');}
 function whole(v,what,lo,hi){if(typeof v!=='number'||!Number.isFinite(v)||v!==Math.floor(v))bad(what+' must be a whole number');if(v<lo||v>hi)bad(what+' must be '+lo+' to '+hi);return v;}
 function wholeKey(o,k,where,lo,hi,d){return has(o,k)?whole(o[k],where+'.'+k,lo,hi):d;}
+function signedKey(o,k,where,lo,hi){if(!has(o,k))return 0;const d=o[k];if(typeof d!=='number'||!Number.isInteger(d)||d<lo||d>hi)bad(where+'.'+k+' must be a whole number from '+lo+' to '+hi);return d===0?0:d;}
 function flag(o,k,where,d){if(!has(o,k))return d;if(typeof o[k]!=='boolean')bad(where+'.'+k+' must be true or false');return o[k];}
 function coordinate(v,what){if(typeof v!=='number')bad(what+' must be a number');if(!Number.isFinite(v)||Math.abs(v)>L.WorldMax)bad(what+' is outside the world (200 km)');const q=rnd(v/L.Quantum)*L.Quantum;return q===0?0:q;}
 function point(v,what){if(!Array.isArray(v)||v.length!==3)bad(what+' must be [x, y, z]');return [coordinate(v[0],what),coordinate(v[1],what),coordinate(v[2],what)];}
@@ -202,7 +203,10 @@ function parseValue(v){
  if(has(v,'objects')){const l=v.objects;if(!Array.isArray(l)||l.length>L.ObjectsMax)bad('objects: at most 1000');
   for(const x of l){if(!isObj(x)||!has(x,'id'))bad('an object needs id');
    const id=ident(x.id,'objects.id');fresh(id,'objects');const w='object '+id,build=BUILDS.includes(x.asset);let o;
-   if(build){only(x,w,['id','asset','at','yaw','name','group']);if(!has(x,'at'))bad(w+' needs at');o={id,name:'',group:'',structure:x.asset,at:point(x.at,w+'.at'),yaw:wholeKey(x,'yaw',w,0,359,0)};}
+   if(typeof x.asset==='string'&&x.asset.startsWith('scenery:')){   // the game's own scenery (mod/scenerykinds.h): the server knows which pieces there are
+    only(x,w,['id','asset','at','yaw','lift','tilt','name','group']);if(!has(x,'at'))bad(w+' needs at');if(!/^scenery:[a-z0-9_]{3,40}$/.test(x.asset))bad(w+': this build has no '+x.asset);
+    o={id,name:'',group:'',structure:x.asset,at:point(x.at,w+'.at'),yaw:wholeKey(x,'yaw',w,0,359,0),lift:signedKey(x,'lift',w,-500,2000),tilt:signedKey(x,'tilt',w,-90,90)};}
+   else   if(build){only(x,w,['id','asset','at','yaw','name','group']);if(!has(x,'at'))bad(w+' needs at');o={id,name:'',group:'',structure:x.asset,at:point(x.at,w+'.at'),yaw:wholeKey(x,'yaw',w,0,359,0)};}
    else if(VEHICLES.includes(x.asset)){only(x,w,['id','asset','at','yaw','name','group']);if(!has(x,'at'))bad(w+' needs at');o={id,name:'',group:'',vehicle:x.asset,at:point(x.at,w+'.at'),yaw:wholeKey(x,'yaw',w,0,359,0)};}
    else if(WEATHER.includes(x.asset)){only(x,w,['id','asset','at','radius','name','group']);if(!has(x,'at'))bad(w+' needs at');o={id,name:'',group:'',weather:x.asset,at:point(x.at,w+'.at'),radius:wholeKey(x,'radius',w,20,500,100)};}
    else if(CARGO.includes(x.asset)){only(x,w,['id','asset','at','name','group']);if(!has(x,'at'))bad(w+' needs at');o={id,name:'',group:'',cargo:x.asset,at:point(x.at,w+'.at')};}
@@ -336,7 +340,7 @@ function actionJson(a){
  case 'stage':p=q(a.stage);break;}
  return '{'+k+p+',"where":"'+a.where+'"}';}
 const authorJson=a=>'{"key":'+q(a.key)+',"name":'+q(a.name)+'}';
-const objectJson=(o,rules)=>o.weather?'{"id":'+q(o.id)+',"asset":'+q(o.weather)+',"at":'+pt(o.at)+',"radius":'+o.radius+(rules?'':(o.name?',"name":'+q(o.name):'')+(o.group?',"group":'+q(o.group):''))+'}':o.cargo?'{"id":'+q(o.id)+',"asset":'+q(o.cargo)+',"at":'+pt(o.at)+(rules?'':(o.name?',"name":'+q(o.name):'')+(o.group?',"group":'+q(o.group):''))+'}':o.structure||o.vehicle?'{"id":'+q(o.id)+',"asset":'+q(o.structure||o.vehicle)+',"at":'+pt(o.at)+',"yaw":'+o.yaw+(rules?'':(o.name?',"name":'+q(o.name):'')+(o.group?',"group":'+q(o.group):''))+'}':'{"id":'+q(o.id)+',"asset":'+q(o.spawn)+',"count":'+o.count+',"at":'+pt(o.at)+',"behaviour":"'+o.behaviour+'","spread":'+o.spread
+const objectJson=(o,rules)=>o.weather?'{"id":'+q(o.id)+',"asset":'+q(o.weather)+',"at":'+pt(o.at)+',"radius":'+o.radius+(rules?'':(o.name?',"name":'+q(o.name):'')+(o.group?',"group":'+q(o.group):''))+'}':o.cargo?'{"id":'+q(o.id)+',"asset":'+q(o.cargo)+',"at":'+pt(o.at)+(rules?'':(o.name?',"name":'+q(o.name):'')+(o.group?',"group":'+q(o.group):''))+'}':o.structure||o.vehicle?'{"id":'+q(o.id)+',"asset":'+q(o.structure||o.vehicle)+',"at":'+pt(o.at)+',"yaw":'+o.yaw+(o.lift?',"lift":'+o.lift:'')+(o.tilt?',"tilt":'+o.tilt:'')+(rules?'':(o.name?',"name":'+q(o.name):'')+(o.group?',"group":'+q(o.group):''))+'}':'{"id":'+q(o.id)+',"asset":'+q(o.spawn)+',"count":'+o.count+',"at":'+pt(o.at)+',"behaviour":"'+o.behaviour+'","spread":'+o.spread
   +(o.options&&Object.keys(o.options).length?',"options":'+JSON.stringify(o.options):'')
   +(rules?'':(o.name?',"name":'+q(o.name):'')+(o.group?',"group":'+q(o.group):''))+'}';
 // Objects placed one after another, by the same games, are one action; an object placed again begins another.

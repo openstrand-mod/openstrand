@@ -78,7 +78,7 @@ std::vector<scene::Object> objects(const jobs::Job& j){
         for(auto& k:a.corners)o.corners.push_back({k[0]-x,k[1]-z});
         if(a.capture)o.asset="capture";
         if(a.band){o.band=true;o.low=a.low-o.at.y;o.high=a.high-o.at.y;}}
-    for(auto& e:j.objects){if(!e.structure.empty()){auto& b=add(Kind::Structure,e.id,e.spawn.at,0,e.name);b.asset=e.structure;b.group=e.group;b.yaw=float(e.yaw);b.radius=buildkinds::find(e.structure)->radius;continue;}
+    for(auto& e:j.objects){if(!e.structure.empty()){auto& b=add(Kind::Structure,e.id,e.spawn.at,0,e.name);b.asset=e.structure;b.group=e.group;b.yaw=float(e.yaw);b.lift=e.lift;b.tilt=e.tilt;b.radius=jobs::standingRadius(e.structure);continue;}
         if(!e.vehicle.empty()){auto& b=add(Kind::Vehicle,e.id,e.spawn.at,0,e.name);b.asset=e.vehicle;b.group=e.group;b.yaw=float(e.yaw);b.radius=vehiclekinds::find(e.vehicle)->radius;continue;}
         if(!e.weather.empty()){auto& b=add(Kind::Weather,e.id,e.spawn.at,e.spawn.spread,e.name);b.asset=e.weather;b.group=e.group;continue;}
         if(!e.cargo.empty()){auto& b=add(Kind::Cargo,e.id,e.spawn.at,1,e.name);b.asset=e.cargo;b.group=e.group;continue;}
@@ -315,8 +315,8 @@ jobs::Job compose(const jobs::Job& given,const std::vector<scene::Object>& l,std
             for(auto& k:o.corners)a.corners.push_back({o.at.x+k[0],o.at.z+k[1]});
             if(o.band){a.band=true;a.low=o.at.y+o.low;a.high=o.at.y+o.high;}
             a.capture=o.asset=="capture";j.areas.push_back(a);break;}
-        case Kind::Structure:{if(!buildkinds::find(o.asset))break;
-            jobs::Object e;e.id=o.id;e.name=o.name;e.group=o.group;e.structure=o.asset;e.spawn.at=o.at;e.yaw=unsigned(std::lround(o.yaw))%360;j.objects.push_back(e);break;}
+        case Kind::Structure:{if(!jobs::standing(o.asset))break;
+            jobs::Object e;e.id=o.id;e.name=o.name;e.group=o.group;e.structure=o.asset;e.spawn.at=o.at;e.yaw=unsigned(std::lround(o.yaw))%360;if(scenerykinds::is(o.asset)){e.lift=o.lift;e.tilt=o.tilt;}j.objects.push_back(e);break;}
         case Kind::Vehicle:{if(!vehiclekinds::find(o.asset))break;
             jobs::Object e;e.id=o.id;e.name=o.name;e.group=o.group;e.vehicle=o.asset;e.spawn.at=o.at;e.yaw=unsigned(std::lround(o.yaw))%360;j.objects.push_back(e);break;}
         case Kind::Weather:{if(!skykinds::find(o.asset))break;

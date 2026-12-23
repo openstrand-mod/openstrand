@@ -39,6 +39,10 @@ unsigned whole(const V& v,const std::string& what,unsigned lo,unsigned hi){
 }
 unsigned whole(const V& o,const char* k,const std::string& where,unsigned lo,unsigned hi,unsigned d){
     if(!o.has(k)){return d;}return whole(o.get(k),where+"."+k,lo,hi);}
+int signedWhole(const V& o,const char* k,const std::string& where,int lo,int hi){   // 0 when it is not there
+    if(!o.has(k))return 0;
+    const V& v=o.get(k);const double d=number(v)?v.real():0.5;if(!std::isfinite(d)||d!=std::floor(d)||d<lo||d>hi)bad(where+"."+k+" must be a whole number from "+std::to_string(lo)+" to "+std::to_string(hi));
+    return int(d);}
 bool flag(const V& o,const char* k,const std::string& where,bool d){
     if(!o.has(k)){return d;}const V& v=o.get(k);if(v.kind()!=V::Bool)bad(where+"."+k+" must be true or false");return v.boolean();}
 double coordinate(const V& v,const std::string& what){
@@ -350,6 +354,10 @@ std::optional<Job> parse(const std::string& s,std::string* why,bool draft){
                 if(x.get("asset").isString()&&buildkinds::find(x.get("asset").string())){
                     only(x,w,{"id","asset","at","yaw","name","group"});if(!x.has("at"))bad(w+" needs at");
                     o.structure=x.get("asset").string();o.spawn.at=point(x.get("at"),w+".at");o.yaw=whole(x,"yaw",w,0,359,0);}
+                else if(x.get("asset").isString()&&scenerykinds::is(x.get("asset").string())){
+                    only(x,w,{"id","asset","at","yaw","lift","tilt","name","group"});if(!x.has("at"))bad(w+" needs at");
+                    o.structure=x.get("asset").string();if(!scenerykinds::find(o.structure))bad(w+": this build has no "+o.structure);
+                    o.spawn.at=point(x.get("at"),w+".at");o.yaw=whole(x,"yaw",w,0,359,0);o.lift=signedWhole(x,"lift",w,scenerykinds::LiftMin,scenerykinds::LiftMax);o.tilt=signedWhole(x,"tilt",w,-scenerykinds::TiltMax,scenerykinds::TiltMax);}
                 else if(x.get("asset").isString()&&vehiclekinds::find(x.get("asset").string())){
                     only(x,w,{"id","asset","at","yaw","name","group"});if(!x.has("at"))bad(w+" needs at");
                     o.vehicle=x.get("asset").string();o.spawn.at=point(x.get("at"),w+".at");o.yaw=whole(x,"yaw",w,0,359,0);}
@@ -551,7 +559,7 @@ std::string write(const Job& given,bool rules,bool id){
             o+="],\"y\":"+(a.band?"["+num(a.low)+","+num(a.high)+"]":std::string("null"))+(a.capture?",\"capture\":true}":"}");}}
     o+="],\"objects\":[";
     for(size_t i=0;i<j.objects.size();++i){auto& x=j.objects[i];auto& a=x.spawn;
-        if(!x.structure.empty()||!x.vehicle.empty()){o+=std::string(i?",":"")+"{\"id\":"+quote(x.id)+",\"asset\":"+quote(x.structure.empty()?x.vehicle:x.structure)+",\"at\":"+pt(a.at)+",\"yaw\":"+u(x.yaw);
+        if(!x.structure.empty()||!x.vehicle.empty()){o+=std::string(i?",":"")+"{\"id\":"+quote(x.id)+",\"asset\":"+quote(x.structure.empty()?x.vehicle:x.structure)+",\"at\":"+pt(a.at)+",\"yaw\":"+u(x.yaw)+(x.lift?",\"lift\":"+std::to_string(x.lift):std::string())+(x.tilt?",\"tilt\":"+std::to_string(x.tilt):std::string());
             if(!rules)o+=(x.name.empty()?std::string():",\"name\":"+quote(x.name))+(x.group.empty()?std::string():",\"group\":"+quote(x.group));
             o+="}";continue;}
         if(!x.weather.empty()){o+=std::string(i?",":"")+"{\"id\":"+quote(x.id)+",\"asset\":"+quote(x.weather)+",\"at\":"+pt(a.at)+",\"radius\":"+u(a.spread);

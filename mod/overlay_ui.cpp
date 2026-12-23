@@ -201,7 +201,7 @@ void plan(const Pen& p,const Plan& m,float x,float y,float w,float in){
     p.text(p.f.bold,12,x+w/2,y+5*k,fade(Faint,in),"N",.5f);}
 void catalogue(const Pen& p,const Scene& s){
     static Catalogue last;const auto& given=s.catalogue;const float in=p.ease("catalogue",given.open?1.f:0.f,18,0);if(given.open)last=given;if(in<.01f)return;
-    const auto& c=last;const auto l=Layout::of(p.w,p.h);const float k=p.k;const float dy=(1-in)*18*k;auto& d=*p.d;
+    const auto& c=last;const auto l=Layout::of(p.w,p.h,c.shelves.size());const float k=p.k;const float dy=(1-in)*18*k;auto& d=*p.d;
     d.AddRectFilled({0,0},{p.w,p.h},rgb(0x04070A,.62f*in));p.glass(l.window.x,l.window.y+dy,l.window.w,l.window.h,22*k,in);
     p.text(p.f.bold,30,l.shelves.x+2*k,l.window.y+26*k+dy,fade(Text,in),c.title);
     // The search.

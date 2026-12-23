@@ -20,7 +20,7 @@ struct Buttons {      // held now                                          contr
     bool remove=false;          // delete what is pointed at or chosen     X            right mouse, Delete
     bool copy=false;            // a copy of what is chosen, here; on something it can be linked with: linked   Y   C
     bool left=false,right=false;// turn it; nothing chosen: along the bar  LB RB        Z X
-    bool next=false,prev=false; // more or less of the setting; nothing chosen: along the bar   D-pad right, left   arrows, R F
+    bool next=false,prev=false; // more or less of the setting; nothing chosen: another look of what is in the hand, else along the bar   D-pad right, left   arrows, R F
     bool more=false,fewer=false;// the setting above, below                D-pad up, down   arrows, T G
     bool open=false;            // the catalogue                           Back         Tab
     bool write=false;           // its name or message, on the keyboard    -            N
@@ -41,7 +41,9 @@ enum class Link : uint8_t { No, On, Off };   // what the copy button does on the
 struct Aim { bool found=false;Point at,from;std::string thing;Link link=Link::No;bool beaten=false; };   // thing: the id of what is pointed at, "" none
 struct Setting { std::string less,more; };   // the edit lines one step down and up ("" at the end of the range)
 struct Seen { size_t chosen=0;std::string first;std::vector<Setting> settings;std::string words="name";bool grouped=false; };   // what is chosen now, its first thing and its settings; words: what N writes
-struct Item { std::string id,name,shelf,text; };                                   // what `put` takes, its name for the player, its shelf, a line about it
+// What `put` takes, its name for the player, its shelf, a line about it. looks: a card with several of its kind has them here
+// (what `put` takes then), and `shown` is the one in the hand first.
+struct Item { std::string id,name,shelf,text;std::vector<std::string> looks={};size_t shown=0; };
 enum class Leave : uint8_t { No, ToSam, Play, PlayHere };   // PlayHere: from the point aimed at
 struct Out { std::vector<std::string> lines;Leave leave=Leave::No;std::string say;bool write=false,keep=false;enum class Look : uint8_t { No, Map, Chosen } look=Look::No; };   // keep: ask for the name of a new thing of his own
 // A key while the catalogue is open.
@@ -58,6 +60,11 @@ public:
     // ---- The bar -------------------------------------------------------------------------------------------------------
     std::string item() const {return slot_<bar_.size()?bar_[slot_]:std::string();}
     const Item* itemOf(const std::string& id) const;
+    // Of a card with several looks: which of them is in the hand, and what `put` takes for it (else the card's own id).
+    size_t look() const;
+    std::string held() const;
+    // Which way a piece of scenery stands when it is placed: its front to him, in steps of 15 degrees.
+    static int facing(const Aim&);
     // The things of the player's own (kits.h, their ids "kit:..."), on the shelf after the first. Deleted there with the delete button, pressed twice: a line "forget ID"; the saved jobs on the last shelf too.
     static constexpr const char* Mine="My things";
     void mine(std::vector<Item> items);
@@ -94,7 +101,7 @@ public:
     // The same as two or three lines, for the game's own caption where the overlay cannot draw.
     std::string text(const Aim&,const Seen&,bool pad) const;
 private:
-    std::vector<Item> items_;std::vector<std::string> bar_,shelves_;size_t slot_=0;std::string before_;
+    std::vector<Item> items_;std::vector<std::string> bar_,shelves_;size_t slot_=0;std::string before_;std::map<std::string,size_t> look_;
     bool open_=false;size_t shelf_=0,card_=0;std::string search_,taken_,doomed_;   // doomed_: the card whose delete button was pressed once
     size_t row_=0;bool job_=false;std::string rowOf_;
     Buttons was_;

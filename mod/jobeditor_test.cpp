@@ -504,6 +504,17 @@ int main(){
      // A structure stands by itself: no trigger, its facing kept, and it goes through the document unchanged.
      {const auto triggers=x.draft().triggers.size();assert(ok("put shelter 70 10 30")&&ok("turn 90")&&x.valid()&&x.draft().triggers.size()==triggers&&x.draft().objects.back().structure=="shelter"&&x.draft().objects.back().yaw==90);
       jobeditor::Editor y;std::string why;assert(y.load(x.document(),&why)&&y.things()==x.things());assert(ok("dup 90 10 30")&&ok("del")&&ok("undo")&&ok("undo")&&ok("undo")&&ok("undo"));}
+     // The game's own scenery stands by itself too: another look in its place, raised, tilted, and the same after the document.
+     {jobeditor::Editor d;auto go=[&](const std::string& l,uint64_t t=0){return d.apply(l,at(0,0),t).ok;};auto last=[&]()->const jobs::Object&{return d.draft().objects.back();};
+      assert(go("new")&&go("put checkpoint 5 10 5")&&go("put scenery:mnmd_tent_p017 70 10 30 90")&&last().structure=="scenery:mnmd_tent_p017"&&last().yaw==90&&d.draft().triggers.empty()&&!go("put scenery:no_such_thing 1 1 1"));
+      assert(go("set look scenery:mnmd_tent_p002")&&go("set lift 15")&&go("set tilt -20")&&last().structure=="scenery:mnmd_tent_p002"&&last().lift==15&&last().tilt==-20&&last().yaw==90&&!go("set look shelter")&&d.things().back().radius>25);
+      assert(go("set tilt 400")&&last().tilt==90&&go("undo")&&last().tilt==-20);
+      jobeditor::Editor y;std::string why;assert(y.load(d.document(),&why)&&y.things()==d.things());
+      assert(go("put shelter 90 10 30")&&!go("set lift 5",9)==false&&last().lift==0);   // only scenery is raised
+      // What was put on top of it goes along on top of it, though the ground where they go is another.
+      d.ground([](double,double,double)->std::optional<double>{return 4;});
+      assert(go("new")&&go("put look:camp_tent 9 10 0")&&go("del")&&go("put scenery:mnmd_tent_p002 0 10 0")&&go("put resins 3 14 2")&&go("put resins 60 10 0"));const auto o=d.draft().objects;assert(o.size()==3);
+      assert(go("sel "+o[2].id)&&go("seladd "+o[0].id)&&go("seladd "+o[1].id)&&go("moveto 160 10 0"));const auto& m=d.draft().objects;assert(m[0].spawn.at.y==4&&m[1].spawn.at.y==8&&m[1].spawn.at.x==103);}
      // Cargo and a delivery point: the job is to bring all of it there, however much is added, moved or taken away.
      {jobeditor::Editor d;d.apply("new",at(0,0),1);auto go=[&](const char* l){return d.apply(l,at(0,0)).ok;};
       assert(go("put resins 20 10 0")&&!d.valid()&&go("put finish 80 10 0")&&d.valid()&&d.draft().stages[0].objectives.size()==1);

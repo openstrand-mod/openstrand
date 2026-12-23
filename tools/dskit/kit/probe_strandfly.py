@@ -550,6 +550,38 @@ def scenery(p):
     mark = p.mark(); lab('all of it away', 'clear'); p.observe('the last file let go', 30, show, until=r'^SCENERY file \S*ruin\S* let go', offset=mark); p.sleep(3); p.shot('scenery-gone')
 
 
+# A MULE camp and a dead street, piece by piece: what, x, y, facing, raised by (dm), tilted by.
+CAMP = (('mnmd_tent_p017', 1176, 262, 0, 0, 0), ('mnmd_tent_p028', 1196, 262, 90, 0, 0), ('assh_tent_b103_c001', 1186, 280, 180, 0, 0), ('mnmd_fenc_p011', 1168, 274, 90, 0, 0), ('assh_sdbg_b001_c001', 1172, 278, 45, 0, 0),
+        ('assh_sdbg_b001_c001', 1175, 280, 0, 0, 0), ('mnmd_brcd_b001_c001', 1202, 274, 30, 0, 0), ('assh_vhcl_p001', 1192, 288, 60, 0, 0), ('assh_vhcl_p004', 1164, 288, 120, 0, 0))
+STREET = (('ruin_buld_p005', 1120, 230, 0, 0, 0), ('ruin_buld_p009', 1160, 215, 270, 0, 0), ('a02_ruin_buld_p011', 1135, 262, 90, 0, 0), ('ruin_wall_p002', 1105, 262, 180, 0, 0), ('mnmd_rbbl_b104_c001', 1140, 245, 0, 0, 0), ('assh_vhcl_p001', 1130, 250, 200, 0, 0), ('mnmd_rbbl_b104_c001', 1125, 252, 80, 5, 20))
+def pieces(p):
+    """The scenery by its cards: seen in the hand, another look, placed, moved, a camp and a street of it, played in, and all of it gone."""
+    import re
+    show = r'^(SCENERY|STRANDBOX|JOB|GODMODE|FLYCAM AIM) '; p.ride('goto', *OUTDOORS)
+    job = lambda what, *line, **k: p.command(what, 'puppet.job', ['edit', *line], k.pop('expect', r'^STRANDBOX '), capture=show, kind='native', **k)
+    p.command('nobody dies on this one', 'puppet.cargo', ['godmode', 'on'], r'^GODMODE', capture=show, stop=False); job('a new draft', 'new', expect=r'^STRANDBOX new')
+    p.pad('F6: up', 'key F6 250', 'wait 4000', 'press B 120', 'wait 400', 'key E 1500', 'look 0 -1 300', 'wait 1200', expect=r'^STRANDBOX flying', capture=show, stop=True)
+    p.pad('the catalogue: Camps', 'press BACK 120', 'wait 500', *['press RB 120', 'wait 250'] * 7, 'wait 500'); p.shot('pieces-shelf'); mark = p.mark()
+    p.pad('the camp tent in the hand', 'press A 150', 'wait 2500', expect=r'^SCENERY in the hand stands', capture=show, stop=True); p.shot('pieces-hand')
+    for i in range(3): p.pad('another look', 'press RIGHT 120', 'wait 2500', expect=r'^SCENERY in the hand stands', capture=show); p.shot(f'pieces-look-{i}')
+    p.pad('it goes where the view goes', 'look 1 0 500', 'wait 1200'); p.shot('pieces-follows')
+    p.pad('placed', 'press A 150', 'wait 1500', expect=r'^STRANDBOX put scenery:', capture=show, stop=True); p.shot('pieces-placed')
+    p.pad('another one in its place', 'press RIGHT 120', 'wait 2500', expect=r'^STRANDBOX set look scenery:', capture=show); p.pad('higher', 'press DOWN 120', 'wait 200', 'press DOWN 120', 'wait 200', *['press RIGHT 120', 'wait 150'] * 8, 'wait 800', expect=r'^STRANDBOX set lift ', capture=show); p.shot('pieces-raised')
+    p.pad('held and moved', 'hold A 400', 'stick 1 0 1200 A', 'wait 300', expect=r'^STRANDBOX drag end', capture=show); p.shot('pieces-dragged'); p.pad('back a few steps', 'press B 120', 'wait 200', *['press LS 120', 'wait 200'] * 3, 'wait 800')
+    for what, group in (('camp', CAMP), ('street', STREET)):
+        ids = []
+        for piece, x, y, yaw, lift, tilt in group:
+            rec, _t = job(piece, 'put', 'scenery:' + piece, x, '149', y, yaw, expect=r'placed '); ids += re.findall(r'placed \S+ \((o\d+)\)', '\n'.join(rec['lines']))
+            if lift: job('raised', 'set', 'lift', lift)
+            if tilt: job('tilted', 'set', 'tilt', tilt)
+        p.sleep(3)
+    p.command('what stands', 'puppet.environment', ['scenery', 'list'], r'^SCENERY \d+ asked for', capture=show); job('MULEs at the tents', 'put', 'mule', '1186', '149', '270'); job('five of them', 'set', 'count', '5')
+    fly = lambda what, *line: p.command(what, 'puppet.flycam', list(line), r'^FLYCAM ', capture=show, kind='native', stop=False); job('nothing chosen', 'sel', 'none')
+    fly('the camp', 'goto', 1160, 240, 163, 40, 22); p.sleep(4); p.shot('pieces-camp'); fly('the street', 'goto', 1150, 280, 166, 205, 16); p.sleep(4); p.shot('pieces-street')
+    p.pad('F6: back to Sam', 'key F6 150', 'wait 5000', capture=show); p.ride('goto', '1140', '272', '165'); p.shot('pieces-sam'); p.ride('goto', '1176', '250', '165'); p.shot('pieces-tent-before'); p.pad('he runs at it', 'key W 5000', 'wait 500'); p.shot('pieces-tent-after')
+    p.command('the draft closed', 'puppet.job', ['edit', 'close'], r'^STRANDBOX close', capture=show, kind='native', stop=False); p.observe('all of it gone', 30, show, until=r'^SCENERY file \S*ruin\S* let go'); p.shot('pieces-gone')
+
+
 def surprise(p):
     """"Surprise me" three times: each another job, seen before it is placed, playable as it comes; the last one's things set out in a circle."""
     import re
@@ -642,6 +674,7 @@ STEPS = [('start', 'native', 'F6: Strandbox opens and the camera leaves Sam', st
          ('songs', 'native', 'the songs, heard in the catalogue, placed, and played with the job', songs),
          ('buildings', 'native', 'every kind of building, each on its ground, looked at and taken down', buildings),
          ('scenery', 'native', 'the game\'s own ruins, tents and wrecks at will', scenery),
+         ('pieces', 'native', 'the scenery by its cards: seen in the hand, placed, moved, a camp and a street', pieces),
          ('surprise', 'native', 'three surprises, each seen, placed and played, and things set out in a circle, a line and rows', surprise),
          ('shown', 'native', 'a group to look at while he builds, and one of three that comes', shown),
          ('enemykill', 'native', 'placed enemies killed for their points', enemykill),

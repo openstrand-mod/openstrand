@@ -4,7 +4,7 @@
 namespace mod::scene {
 const char* kindName(Kind k){static const char* const n[]={"start","finish","checkpoint","area","enemy","structure","cargo","vehicle","patrol","weather"};return n[size_t(k)];}
 bool Object::operator==(const Object& o) const {
-    return id==o.id&&kind==o.kind&&asset==o.asset&&name==o.name&&at.x==o.at.x&&at.y==o.at.y&&at.z==o.at.z&&yaw==o.yaw&&radius==o.radius
+    return id==o.id&&kind==o.kind&&asset==o.asset&&name==o.name&&at.x==o.at.x&&at.y==o.at.y&&at.z==o.at.z&&yaw==o.yaw&&lift==o.lift&&tilt==o.tilt&&radius==o.radius
         &&count==o.count&&group==o.group&&options==o.options&&behaviour==o.behaviour&&corners==o.corners&&band==o.band&&low==o.low&&high==o.high;}
 float turned(float yaw,float degrees){float v=std::fmod(yaw+degrees,360.f);if(v<0)v+=360.f;return v>=360.f?0.f:v;}
 namespace {

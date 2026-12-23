@@ -1,5 +1,6 @@
 #include "kits.h"
 #include "../common/json.h"
+#include "scenerykinds.h"
 #include <cmath>
 namespace mod::kits {
 using json::Value;using scene::Kind;using scene::Object;
@@ -24,7 +25,7 @@ std::optional<Kit> of(const std::string& name,const std::vector<Object>& chosen,
 std::string encode(const Kit& k){
     auto v=Value::object();v.set("format",1);v.set("name",k.name);auto l=Value::array();
     for(auto& o:k.things){auto x=Value::object();x.set("kind",scene::kindName(o.kind));if(!o.asset.empty())x.set("asset",o.asset);if(!o.name.empty())x.set("name",o.name);
-        auto at=Value::array();at.push(o.at.x);at.push(o.at.y);at.push(o.at.z);x.set("at",at);if(o.yaw)x.set("yaw",double(o.yaw));if(o.radius)x.set("radius",double(o.radius));if(o.count!=1)x.set("count",int64_t(o.count));if(!o.behaviour.empty())x.set("behaviour",o.behaviour);
+        auto at=Value::array();at.push(o.at.x);at.push(o.at.y);at.push(o.at.z);x.set("at",at);if(o.yaw)x.set("yaw",double(o.yaw));if(o.lift)x.set("lift",int64_t(o.lift));if(o.tilt)x.set("tilt",int64_t(o.tilt));if(o.radius)x.set("radius",double(o.radius));if(o.count!=1)x.set("count",int64_t(o.count));if(!o.behaviour.empty())x.set("behaviour",o.behaviour);
         if(!o.corners.empty()){auto c=Value::array();for(auto& q:o.corners){auto p=Value::array();p.push(q[0]);p.push(q[1]);c.push(p);}x.set("corners",c);}
         if(o.band){x.set("low",o.low);x.set("high",o.high);}
         if(!o.options.empty()){auto m=Value::object();for(auto& p:o.options)m.set(p.first,p.second);x.set("options",m);}
@@ -39,8 +40,8 @@ std::optional<Kit> decode(const std::string& text,std::string* why){
         Object o;bool known=false;const auto& kind=x.get("kind").string();for(auto q:Kept)if(kind==scene::kindName(q)){o.kind=q;known=true;}
         const auto& at=x.get("at").items();if(!known||at.size()!=3||k.things.size()>=ThingsMax)return no("a thing in it is not known");
         o.at={at[0].real(),at[1].real(),at[2].real()};o.asset=x.get("asset").string();o.name=x.get("name").string();o.behaviour=x.get("behaviour").string();
-        o.yaw=float(x.get("yaw").real());o.radius=float(x.get("radius").real());const auto n=x.has("count")?x.get("count").integer():1;
-        if(!near(o.at.x,5000)||!near(o.at.y,1000)||!near(o.at.z,5000)||!near(o.yaw,360)||!near(o.radius,500)||o.radius<0||n<1||n>8192||!plain(o.asset,40)||!plain(o.name,48)||!plain(o.behaviour,16))return no("a thing in it is out of range");
+        o.yaw=float(x.get("yaw").real());const double lift=x.get("lift").real(),tilt=x.get("tilt").real();if(!near(lift,scenerykinds::LiftMax)||!near(tilt,scenerykinds::TiltMax))return no("a thing in it is out of range");o.lift=std::max(scenerykinds::LiftMin,int(lift));o.tilt=int(tilt);o.radius=float(x.get("radius").real());const auto n=x.has("count")?x.get("count").integer():1;
+        if(!near(o.at.x,5000)||!near(o.at.y,1000)||!near(o.at.z,5000)||!near(o.yaw,360)||!near(o.radius,500)||o.radius<0||n<1||n>8192||!plain(o.asset,64)||!plain(o.name,48)||!plain(o.behaviour,16))return no("a thing in it is out of range");
         o.count=unsigned(n);
         for(auto& q:x.get("corners").items()){if(q.items().size()!=2||o.corners.size()>=32||!near(q.items()[0].real(),1000)||!near(q.items()[1].real(),1000))return no("a zone in it is out of range");o.corners.push_back({q.items()[0].real(),q.items()[1].real()});}
         if(x.has("low")&&x.has("high")){o.band=true;o.low=x.get("low").real();o.high=x.get("high").real();if(!near(o.low,1000)||!near(o.high,1000)||o.low>o.high)return no("a zone in it is out of range");}

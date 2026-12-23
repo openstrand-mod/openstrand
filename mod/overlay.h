@@ -76,15 +76,15 @@ struct Box { float x=0,y=0,w=0,h=0;bool has(float px,float py) const {return px>
 inline float scale(float h){return std::max(h/1080.f,std::min(.8f,h/900.f));}
 struct Layout {
     float k=1;Box window,shelves,grid,detail,search;unsigned columns=4,rows=3;float cardW=0,cardH=0,gap=0,shelfH=0;
-    static Layout of(float w,float h);
+    static Layout of(float w,float h,size_t shelves=14);               // shelves: how many there are to show
     size_t firstRow(size_t card,size_t cards) const;                    // the first row shown, so that `card` is
     Box card(size_t i,size_t first) const;                              // of the row it is in; outside the grid when not shown
     Box shelf(size_t i) const {return {shelves.x,shelves.y+float(i)*shelfH,shelves.w,shelfH};}
 };
-inline Layout Layout::of(float w,float h){
+inline Layout Layout::of(float w,float h,size_t shelves){
     Layout l;const float k=l.k=scale(h);const float W=std::min(w-120*k,1620*k),H=std::min(h-170*k,850*k);
     l.window={(w-W)/2,(h-H)/2-20*k,W,H};const float p=30*k,top=96*k;
-    l.shelfH=std::min(56*k,(H-top-p)/14);l.shelves={l.window.x+p,l.window.y+top,236*k,H-top-p};
+    l.shelfH=std::min(56*k,(H-top-p)/float(std::max<size_t>(14,shelves)));l.shelves={l.window.x+p,l.window.y+top,236*k,H-top-p};
     const float detail=330*k;l.detail={l.window.x+W-p-detail,l.window.y+top,detail,H-top-p};
     l.grid={l.shelves.x+l.shelves.w+26*k,l.window.y+top,l.detail.x-26*k-(l.shelves.x+l.shelves.w+26*k),H-top-p};
     l.search={l.detail.x,l.window.y+28*k,detail,44*k};

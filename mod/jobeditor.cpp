@@ -106,6 +106,11 @@ std::string bossUnavailable(unsigned k){
 }
 // The placeable assets (assets.h): bosses and enemies today; structures and props later join the same list and picker.
 size_t spawnKinds(){return assets::count();}
+// Whether a thing was put on top of a piece of scenery: over its box, and off its ground.
+bool restsOn(const scene::Object& o,const scene::Object& base){
+    const auto* k=scenerykinds::find(base.asset);if(!k)return false;
+    const double over=o.at.y-base.at.y,a=base.yaw*3.14159265358979/180,x=o.at.x-base.at.x,z=o.at.z-base.at.z,aside=x*std::cos(a)-z*std::sin(a),ahead=x*std::sin(a)+z*std::cos(a);
+    return over>.5&&over<k->h*.1+base.lift*.1+1&&std::fabs(aside)<=k->w*.05+.3&&std::fabs(ahead)<=k->d*.05+.3;}
 std::string spawnName(size_t i){const auto a=assets::at(i);return a.name.empty()?"?":a.name;}
 std::string spawnUnavailable(size_t i){
     const auto a=assets::at(i);if(a.name.empty())return "no such kind";
@@ -849,6 +854,13 @@ std::optional<Result> Editor::settingEdit(const std::vector<std::string>& w,uint
             jobs::Job j=draft_;bool any=false;for(auto& id:selected_)any|=scenejob::together(j,id,value=="1");
             if(!any)return refuse("it does not wait for two things");
             remember();draft_=j;const auto held=selected_;changed();selected_=held;return done(value=="1"?"it comes once all of them have happened":"it comes with each of them");}
+        if(k=="look"||k=="lift"||k=="tilt"){   // scenery: another piece in its place, higher or lower, tilted
+            if(k=="look"?!scenerykinds::find(value):!num)return refuse(k=="look"?"this build has no such piece of scenery":k+" is a number");
+            if(!s.change(keep,"",[&](scene::Object& o){if(o.kind!=K::Structure||!scenerykinds::is(o.asset))return;
+                if(k=="look"){o.asset=value;o.radius=jobs::standingRadius(value);}else if(k=="lift")o.lift=int(std::clamp<int64_t>(*num,scenerykinds::LiftMin,scenerykinds::LiftMax));else o.tilt=int(std::clamp<int64_t>(*num,-scenerykinds::TiltMax,scenerykinds::TiltMax));}))return done("nothing to change");
+            // Stepped through quickly it is one step of undo.
+            std::string mark=k;for(auto& id:keep)mark+=" "+id;if(!(mark==setKey_&&now&&now<setAt_+1500&&!undo_.empty()))remember();setKey_=mark;setAt_=now;
+            draft_=scenejob::compose(draft_,s.objects());const auto held=selected_;changed();selected_=held;return done(k=="look"?"another one":k=="lift"?"raised by "+value+" dm":"tilted by "+value);}
         if(k=="size"||k=="count"||k=="yaw"){if(!num)return refuse(k+" is a number");auto edit=sceneEdit({k=="yaw"?"face":k,value},now);return edit;}
         if(k=="capture"){if(!whole(0,1))return refuse("capture: 0 or 1");any=s.change(keep,"",[&](scene::Object& o){if(o.kind==K::Area)o.asset=*num?"capture":"";});line=*num?"whoever holds it alone scores":"no longer a capture zone";}
         else if(k=="behaviour"){any=s.change(keep,"",[&](scene::Object& o){spawnkinds::Behaviour b;const auto* kind=spawnkinds::find(o.asset);if(o.kind==K::Enemy&&kind&&spawnkinds::behaviourNamed(value,b)&&spawnkinds::allows(*kind,b))o.behaviour=value;});line=value;}
@@ -993,14 +1005,18 @@ std::optional<Result> Editor::sceneEdit(const std::vector<std::string>& w,uint64
     // Things that go somewhere together each stand on their own ground; the first is where it was put.
     auto settle=[&](const std::vector<std::string>& ids){
         if(!ground_||ids.size()<2||ids.size()>64)return;
-        for(size_t i=1;i<ids.size();++i){const auto p=s.find(ids[i])->at;if(const auto y=ground_(p.x,p.z,p.y))s.change({ids[i]},"",[&](scene::Object& o){o.at.y=*y;});}};
+        // What stands on a piece of scenery that goes along keeps its place on it: the same way up or down as that piece.
+        std::map<std::string,std::string> on;std::map<std::string,double> by;
+        for(auto& a:ids){const auto* o=s.find(a);double lowest=0;for(auto& b:ids)if(const auto* q=s.find(b);a!=b&&restsOn(*o,*q)&&(on[a].empty()||q->at.y<lowest)){on[a]=b;lowest=q->at.y;}}
+        for(size_t i=1;i<ids.size();++i)if(on[ids[i]].empty()){const auto p=s.find(ids[i])->at;if(const auto y=ground_(p.x,p.z,p.y)){by[ids[i]]=*y-p.y;s.change({ids[i]},"",[&](scene::Object& o){o.at.y=*y;});}}
+        for(auto& id:ids)if(const auto& b=on[id];!b.empty()&&by.count(b))s.change({id},"",[&](scene::Object& o){o.at.y+=by[b];});};
     if(v=="put"&&w.size()==5&&w[1].rfind("kit:",0)==0){
         const kits::Kit* k=nullptr;for(auto& x:kits_)if("kit:"+x.id==w[1])k=&x;
         if(!k)return refuse("you have no "+w[1].substr(4)+" of your own");
         if(n.size()!=3)return refuse("put kit:ID X Y Z");
         std::vector<std::string> ids;unsigned enemies=0,cargo=jobs::ownCargo(draft_),cars=jobs::vehiclesOf(draft_),sky=jobs::weatherOf(draft_);size_t areas=draft_.areas.size(),cps=draft_.checkpoints.size();
         for(auto o:k->things){using K=scene::Kind;
-            const bool known=o.kind==K::Area?o.asset.empty()||o.asset=="capture":o.kind==K::Checkpoint?true:o.kind==K::Weather?skykinds::find(o.asset)!=nullptr:o.kind==K::Vehicle?vehiclekinds::find(o.asset)!=nullptr:o.kind==K::Cargo?cargokinds::find(o.asset)!=nullptr:o.kind==K::Structure?buildkinds::find(o.asset)!=nullptr:[&]{const auto* e=spawnkinds::find(o.asset);return e&&spawnkinds::ready(*e);}();
+            const bool known=o.kind==K::Area?o.asset.empty()||o.asset=="capture":o.kind==K::Checkpoint?true:o.kind==K::Weather?skykinds::find(o.asset)!=nullptr:o.kind==K::Vehicle?vehiclekinds::find(o.asset)!=nullptr:o.kind==K::Cargo?cargokinds::find(o.asset)!=nullptr:o.kind==K::Structure?jobs::standing(o.asset):[&]{const auto* e=spawnkinds::find(o.asset);return e&&spawnkinds::ready(*e);}();
             if(!known)return refuse("this build cannot place the "+(o.asset.empty()?std::string("thing"):o.asset)+" in it");
             enemies+=o.kind==K::Enemy;cargo+=o.kind==K::Cargo;cars+=o.kind==K::Vehicle;sky+=o.kind==K::Weather;areas+=o.kind==K::Area;cps+=o.kind==K::Checkpoint;
             const auto p=at(0);o.at={o.at.x+p.x,o.at.y+p.y,o.at.z+p.z};if(o.kind==K::Checkpoint&&(o.name.empty()||o.name.rfind("CP ",0)==0))o.name="CP "+std::to_string(cps);ids.push_back(s.place(o));}
@@ -1025,13 +1041,15 @@ std::optional<Result> Editor::sceneEdit(const std::vector<std::string>& w,uint64
         else if(cargokinds::find(k)){if(jobs::ownCargo(draft_)>=jobs::CasesMax)return refuse("at most 40 pieces of cargo");
             if(draft_.objects.size()>=jobs::ObjectsMax)return refuse("at most 1000 things");
             o.kind=scene::Kind::Cargo;o.asset=k;o.radius=1;}
-        else if(const auto* b=buildkinds::find(k)){if(draft_.objects.size()>=jobs::ObjectsMax)return refuse("at most 1000 things");
-            o.kind=scene::Kind::Structure;o.asset=k;o.radius=b->radius;}
+        else if(const auto* f=k.rfind("look:",0)==0?scenerykinds::family(k.substr(5)):nullptr;f||jobs::standing(k)){if(draft_.objects.size()>=jobs::ObjectsMax)return refuse("at most 1000 things");
+            o.kind=scene::Kind::Structure;o.asset=f?scenerykinds::asset(scenerykinds::Kinds[f->first+f->shown]):k;o.radius=jobs::standingRadius(o.asset);}   // look:CARD: the one shown first on it
+        else if(scenerykinds::is(k))return refuse("this build has no such piece of scenery");
         else{const auto* kind=spawnkinds::find(k);if(!kind)return refuse("there is no "+k+" to place");
             if(!spawnkinds::ready(*kind))return refuse(k+": not available: "+spawnkinds::refusal(*kind));
             if(draft_.objects.size()>=jobs::ObjectsMax||draft_.triggers.size()>=jobs::TriggersMax)return refuse("this job is full: at most 500 groups of enemies");
             o.kind=scene::Kind::Enemy;o.asset=k;o.radius=float(kind->spread);o.count=1;}
-        if(n.size()==4){if(n[3]<1||n[3]!=std::floor(n[3])||n[3]>8192)return refuse("how many: 1 or more");o.count=unsigned(n[3]);}
+        if(n.size()==4&&scenerykinds::is(o.asset))o.yaw=float(n[3]);   // which way it stands, from the hand
+        else if(n.size()==4){if(n[3]<1||n[3]!=std::floor(n[3])||n[3]>8192)return refuse("how many: 1 or more");o.count=unsigned(n[3]);}
         const auto id=s.place(o);selected_=s.selected();what="placed "+k+" ("+id+")";changedAny=true;}
     else{
         if(chosen.empty())return refuse("choose something first");

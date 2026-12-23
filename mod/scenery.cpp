@@ -15,9 +15,23 @@ bool parseUuid(const std::string& s,Uuid& out){
     return true;}
 bool goodLocation(const std::string& s){
     return !s.empty()&&s.size()<MaxLocation&&s.find('/')!=std::string::npos&&s.find_first_not_of("abcdefghijklmnopqrstuvwxyz0123456789_/.-")==std::string::npos;}
-puppet::Transform placed(const std::array<double,3>& at,float yaw){
-    const double a=yaw*3.14159265358979/180;const float c=float(std::cos(a)),s=float(std::sin(a));
-    puppet::Transform t;t.position=at;t.rotation={c,-s,0,s,c,0,0,0,1};return t;}
+puppet::Transform placed(const std::array<double,3>& at,float yaw,float tilt,const std::array<double,3>& middle){
+    const double a=yaw*3.14159265358979/180,b=tilt*3.14159265358979/180,c=std::cos(a),s=std::sin(a),u=std::cos(b),v=std::sin(b);
+    const double r[9]={c,-s,0,s*u,c*u,v,-s*v,-c*v,u};
+    puppet::Transform t;for(size_t i=0;i<3;++i)t.position[i]=at[i]-middle[0]*r[i]-middle[1]*r[3+i]-middle[2]*r[6+i];
+    for(size_t i=0;i<9;++i)t.rotation[i]=float(r[i]);
+    return t;}
+puppet::Transform compose(const puppet::Transform& a,const puppet::Transform& b){
+    puppet::Transform t=a;for(size_t i=0;i<3;++i){t.position[i]=a.position[i];for(size_t k=0;k<3;++k)t.position[i]+=b.position[k]*double(a.rotation[3*k+i]);}
+    for(size_t r=0;r<3;++r)for(size_t i=0;i<3;++i){double v=0;for(size_t k=0;k<3;++k)v+=double(b.rotation[3*r+k])*double(a.rotation[3*k+i]);t.rotation[3*r+i]=float(v);}
+    return t;}
+bool identity(const puppet::Transform& t){
+    for(double v:t.position)if(!(std::fabs(v)<1e-3))return false;
+    for(size_t i=0;i<9;++i)if(!(std::fabs(t.rotation[i]-(i%4?0.f:1.f))<1e-4f))return false;
+    return true;}
+Want want(const std::string& id,const scenerykinds::Kind& k,const std::array<double,3>& at,float yaw,int lift,int tilt,bool soft){
+    Want w;w.id=id;w.location=scenerykinds::location(k);parseUuid(k.uuid,w.uuid);w.soft=soft;
+    w.at=placed({at[0],at[1],at[2]+lift*.1},yaw,float(tilt),{k.x*.1,k.y*.1,-k.up*.1});return w;}
 size_t Set::standing() const {size_t n=0;for(auto& [id,p]:pieces_)n+=p.entity!=0;return n;}
 std::vector<uint64_t> Set::entities() const {std::vector<uint64_t> v;for(auto& [id,p]:pieces_)if(p.entity)v.push_back(p.entity);return v;}
 void Set::drop(Piece& p,const char* why,const Log& log){
@@ -37,16 +51,23 @@ void Set::step(const std::vector<Want>& wants,const std::array<double,3>& focus,
             if(stays)++i;else i=pieces_.erase(i);}
         world_=world;failed_.clear();}
     std::map<std::string,const Want*> by;for(auto& w:wants)by[w.id]=&w;
-    auto away=[&](const Want& w){return std::hypot(w.at[0]-focus[0],w.at[1]-focus[1]);};
+    auto away=[&](const Want& w){return std::hypot(w.at.position[0]-focus[0],w.at.position[1]-focus[1]);};
+    // One that stands and is wanted no more takes the place of a new one of its kind: what was in the hand is what is placed.
+    for(auto& [id,w]:by)if(const auto have=pieces_.find(id);have==pieces_.end()||(!have->second.want.kind(*w)&&!have->second.entity))
+        for(auto i=pieces_.begin();i!=pieces_.end();++i){
+            const auto still=by.find(i->first);if(!i->second.entity||!i->second.want.kind(*w)||(still!=by.end()&&still->second->kind(i->second.want))||!api_.alive(i->second.entity))continue;
+            Piece p=i->second;p.want.id=id;pieces_.erase(i);if(have!=pieces_.end()&&pieces_.count(id)){drop(pieces_[id],"another piece in its place",{});pieces_.erase(id);}
+            pieces_.emplace(id,p);break;}
     for(auto i=pieces_.begin();i!=pieces_.end();){
         auto& p=i->second;const auto w=by.find(i->first);
         const char* why=w==by.end()?"not wanted":!w->second->kind(p.want)?"another piece in its place":away(*w->second)>FarMetres?"far away":nullptr;
         if(!why&&p.entity&&!api_.alive(p.entity)){if(log)log("SCENERY "+i->first+" is gone: built again\n");i=pieces_.erase(i);continue;}
         if(why){drop(p,why,log);i=pieces_.erase(i);continue;}
         if(!w->second->place(p.want)){
-            if(p.entity){if(!api_.move(p.entity,placed(w->second->at,w->second->yaw))){drop(p,"it could not be moved",log);i=pieces_.erase(i);continue;}}
+            if(p.entity){if(!api_.move(p.entity,w->second->at)){drop(p,"it could not be moved",log);i=pieces_.erase(i);continue;}}
             else if(p.token){drop(p,"moved on its way",log);p.at=now;}   // asked for again at the new place, below
-            p.want=*w->second;}
+            p.want.at=w->second->at;}
+        if(w->second->soft!=p.want.soft){p.want.soft=w->second->soft;if(p.entity)api_.soft(p.entity,p.want.soft);}
         ++i;}
     for(auto& [id,w]:by){
         if(pieces_.count(id)||away(*w)>NearMetres)continue;
@@ -71,7 +92,7 @@ void Set::step(const std::vector<Want>& wants,const std::array<double,3>& focus,
         if(!file->second.ready){++i;continue;}
         if(!p.token){
             if(spawned>=SpawnsPerStep){++i;continue;}
-            p.token=api_.spawn(placed(p.want.at,p.want.yaw));p.at=now;++spawned;
+            p.token=api_.spawn(p.want.at);p.at=now;++spawned;
             if(!p.token){lost("the game took no entity for it");continue;}
             ++i;continue;}
         uint64_t e=0;const auto s=api_.poll(p.token,e);
@@ -79,8 +100,8 @@ void Set::step(const std::vector<Want>& wants,const std::array<double,3>& focus,
         if(s==entityspawn::Poll::Loading){if(now>=p.at+EntityMs){lost("its entity did not come within "+std::to_string(EntityMs/1000)+" s");continue;}++i;continue;}
         Filled f;const std::string why=api_.fill(e,file->second.token,f);
         if(!why.empty()){const Want w=p.want;api_.end(p.token,e);fail(w,why,now,log);i=pieces_.erase(i);continue;}
-        p.entity=e;failed_.erase(i->first);
-        if(log)log("SCENERY "+i->first+" stands: "+key+", "+std::to_string(f.meshes)+" mesh(es), "+std::to_string(f.inWorld)+" of "+std::to_string(f.bodies)+" bodies solid\n");
+        p.entity=e;failed_.erase(i->first);if(p.want.soft)api_.soft(e,true);
+        if(log)log("SCENERY "+i->first+" stands: "+key+", "+std::to_string(f.meshes)+" mesh(es), "+std::to_string(f.inWorld)+" of "+std::to_string(f.bodies)+" bodies solid"+(f.shifted?f.shifted<0?", a shifted part of it could not be put right":", "+std::to_string(f.shifted)+" part(s) put right":"")+"\n");
         ++i;}
     // A file is let go only a while after its last piece: the pieces draw from it.
     for(auto i=files_.begin();i!=files_.end();){
@@ -99,6 +120,7 @@ Api nativeApi(discovery::Sampler& s,std::function<uint64_t()> porter,std::functi
     namespace al=arenaload;
     static const codepins::Table pins={
         {"fill a prefab entity",FillFn,{0x40,0x53,0x55,0x57,0x48,0x81,0xec,0xd0,0x00,0x00,0x00,0x48,0x8b,0x05,-1,-1,-1,-1,0x48,0x33,0xc4,0x48,0x89,0x84,0x24,0xa8,0x00,0x00,0x00,0x4c,0x89,0x44,0x24,0x20,0x49,0x8b,0xe8,0x48,0x8b,0xda}},
+        {"place a node",SetNodePlace,{0x40,0x53,0x48,0x83,0xec,0x70,0x48,0x8b,0x05,-1,-1,-1,-1,0x48,0x33,0xc4,0x48,0x89,0x44,0x24,0x60}},
         {"teleport entity",TeleportFn,{0x48,0x8b,0xc4,0x48,0x89,0x58,0x18,0x48,0x89,0x70,0x20,0x55,0x57,0x41,0x56,0x48,0x8d,0xa8,0x48,0xff,0xff,0xff,0x48,0x81,0xec,0xa0,0x01,0x00,0x00}},
     };
     static codepins::Once checked;checked.require(s,pins,"scenery functions");
@@ -126,6 +148,33 @@ Api nativeApi(discovery::Sampler& s,std::function<uint64_t()> porter,std::functi
     auto count=[sp](uint64_t at){int32_t n=0;return sp->read(at,&n,4)&&n>=0&&n<65536?int(n):-1;};
     auto stands=[sp,q,spawn](uint64_t e){uint64_t flags=0,p=0;
         return spawn->alive(e)&&q(e+game::Entity::Flags,flags)&&(flags&bosstrap::leave::InWorld)&&q(e+HeldPrefab,p)&&p;};
+    // Which mesh or body of the filled entity is which of the prefab's (the game goes through them in this order), and which
+    // of them the file has somewhere else than at the piece's own place. How many were put right; -1: the two do not match.
+    struct Part {uint64_t from=0;puppet::Transform at;bool shifted=false;};
+    using Walk=std::function<bool(uint64_t,const puppet::Transform&,unsigned,std::vector<Part>&,std::vector<Part>&)>;
+    auto walk=std::make_shared<Walk>();
+    *walk=[sp,q,walk=std::weak_ptr<Walk>(walk)](uint64_t p,const puppet::Transform& at,unsigned depth,std::vector<Part>& meshes,std::vector<Part>& bodies){
+        uint64_t c=0;std::vector<uint64_t> all;if(depth>8||!q(p+PrefabCollection,c)||!c||!al::collectionObjects(*sp,c,all))return false;
+        for(uint64_t o:all){uint64_t vt=0;puppet::Transform own;if(!q(o,vt))return false;
+            const bool mesh=vt==sp->base+MeshVtable,body=vt==sp->base+BodyVtable,nested=vt==sp->base+NestedVtable;if(!mesh&&!body&&!nested)continue;
+            const uint64_t from=o+(body?BodyPlace:NodePlace);if(!sp->read(from,own.position.data(),24)||!sp->read(from+24,own.rotation.data(),36))return false;
+            const auto there=compose(at,own);
+            if(nested){uint64_t in=0;const auto again=walk.lock();if(!q(o+NestedPrefab,in)||!again||(in&&!(*again)(in,there,depth+1,meshes,bodies)))return false;}
+            else (mesh?meshes:bodies).push_back({o,there,!identity(own)});}
+        return meshes.size()<20000&&bodies.size()<20000;};
+    auto putRight=[sp,q,count,walk](uint64_t e,uint64_t p){
+        puppet::Transform at;std::vector<Part> meshes,bodies;uint64_t ms=0,bs=0;
+        if(!sp->read(e+game::Entity::Position,at.position.data(),24)||!sp->read(e+game::Entity::Rotation,at.rotation.data(),36)||!(*walk)(p,at,0,meshes,bodies))return -1;
+        int n=0;for(auto& x:meshes)n+=x.shifted;for(auto& x:bodies)n+=x.shifted;if(!n)return 0;
+        if(int(meshes.size())!=count(e+Meshes)||int(bodies.size())!=count(e+Bodies)||(!meshes.empty()&&!q(e+MeshArray,ms))||(!bodies.empty()&&!q(e+BodyArray,bs)))return -1;
+        auto same=[&](uint64_t list,const std::vector<Part>& parts,uint64_t resource){for(size_t i=0;i<parts.size();++i){uint64_t x=0,a=0,b=0;if(!q(list+8*i,x)||!q(x+resource,a)||!q(parts[i].from+resource,b)||a!=b)return false;}return true;};
+        if(!same(ms,meshes,MeshResource)||!same(bs,bodies,BodyResource))return -1;
+        for(int kind=0;kind<2;++kind)for(size_t i=0;i<(kind?bodies:meshes).size();++i){const auto& x=(kind?bodies:meshes)[i];if(!x.shifted)continue;
+            uint64_t o=0,vt=0,fn=0;if(!q((kind?bs:ms)+8*i,o)||!q(o,vt)||vt!=sp->base+(kind?BodyVtable:MeshVtable)||!q(vt+(kind?SetBodyPlaceSlot:MeshMovedSlot),fn)||fn!=sp->base+(kind?SetBodyPlace:MeshMoved))return -1;
+            alignas(16) puppet::Transform to=x.at;
+            if(kind)reinterpret_cast<void(*)(uint64_t,const void*,uint8_t)>(fn)(o,&to,0);
+            else{reinterpret_cast<void(*)(uint64_t,const void*)>(sp->base+SetNodePlace)(o,&to);reinterpret_cast<void(*)(uint64_t)>(fn)(o);}}
+        return n;};
     Api a;
     a.open=[sp,stream,blocks,reference](const std::string& location,const Uuid& uuid,std::string& why)->uint64_t{
         const uint64_t M=al::streamingManager(*sp,why);if(!M)return 0;
@@ -150,7 +199,7 @@ Api nativeApi(discovery::Sampler& s,std::function<uint64_t()> porter,std::functi
         stream.request(reinterpret_cast<uint64_t>(&b->cell),0);stream.unlink(reinterpret_cast<uint64_t>(&b->cell));b->used=false;};
     a.spawn=[spawn](const puppet::Transform& t){Uuid u{};parseUuid(EmptyUuid,u);return spawn->begin(EmptyPath,u.data(),t);};
     a.poll=[spawn](uint64_t t,uint64_t& e){return spawn->poll(t,e);};
-    a.fill=[sp,q,prefab,spawn,count](uint64_t e,uint64_t f,Filled& out)->std::string{
+    a.fill=[sp,q,prefab,spawn,count,putRight](uint64_t e,uint64_t f,Filled& out)->std::string{
         uint64_t vt=0,held=0,world=0;std::string why;
         if(!spawn->alive(e)||!q(e,vt)||vt!=sp->base+EntityVtable)return "the entity is not the game's empty one";
         if(!q(e+HeldPrefab,held)||held)return "the entity has something in it already";
@@ -159,13 +208,20 @@ Api nativeApi(discovery::Sampler& s,std::function<uint64_t()> porter,std::functi
         uint64_t p=prefab(reinterpret_cast<const Block*>(f),why);if(!p)return why.empty()?"its file is no longer here":why;
         reinterpret_cast<void(*)(uint64_t,uint64_t*,uint64_t,uint8_t)>(sp->base+FillFn)(e,&p,e+game::Entity::Position,0);
         if(!q(e+HeldPrefab,held)||held!=p)return "the game did not take it";
-        out.meshes=count(e+Meshes);out.bodies=count(e+Bodies);uint64_t list=0;
+        out.shifted=putRight(e,p);out.meshes=count(e+Meshes);out.bodies=count(e+Bodies);uint64_t list=0;
         if(out.bodies>0&&q(e+BodyArray,list))for(int i=0;i<out.bodies;++i){uint64_t b=0;int32_t at=-1;if(q(list+8*uint64_t(i),b)&&sp->read(b+BodyIndex,&at,4)&&at!=-1)++out.inWorld;}
         return out.meshes>0||out.bodies>0?std::string():"nothing of it came out";};
     a.alive=stands;
     a.move=[sp,stands](uint64_t e,const puppet::Transform& t){
         if(!stands(e))return false;
         alignas(16) puppet::Transform at=t;reinterpret_cast<void(*)(uint64_t,const void*,uint8_t,uint8_t)>(sp->base+TeleportFn)(e,&at,0,0);return true;};   // as given: not put on the ground
+    // As the game does with an invisible one: its bodies stay where they are, on the layer nothing meets, and get their own back.
+    a.soft=[sp,q,stands,count](uint64_t e,bool on){
+        const int n=stands(e)?count(e+Bodies):0,m=n?count(e+Layers):0;uint64_t list=0,layers=0;
+        if(n<=0||m<n||!q(e+BodyArray,list)||!q(e+LayerArray,layers))return;
+        for(int i=0;i<n;++i){uint64_t b=0,vt=0,set=0;uint32_t own=0;
+            if(!q(list+8*uint64_t(i),b)||!q(b,vt)||vt!=sp->base+BodyVtable||!q(vt+SetLayerSlot,set)||set!=sp->base+SetLayer||!sp->read(layers+4*uint64_t(i),&own,4))continue;
+            reinterpret_cast<void(*)(uint64_t,uint32_t)>(set)(b,on?NoTouch:own);}};
     a.end=[spawn](uint64_t t,uint64_t e){spawn->end(t,e);};
     return a;
 #endif

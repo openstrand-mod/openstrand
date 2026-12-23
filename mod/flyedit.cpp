@@ -30,6 +30,13 @@ void Hand::share(std::vector<Item> v){
     shelf_=0;for(size_t i=0;i<shelves_.size();++i)if(shelves_[i]==on)shelf_=i;
     const size_t n=cards().size();if(card_>=n)card_=n?n-1:0;}
 const Item* Hand::itemOf(const std::string& id) const {for(auto& i:items_)if(i.id==id)return &i;return nullptr;}
+size_t Hand::look() const {
+    const auto* i=itemOf(item());if(!i||i->looks.empty())return 0;
+    const auto l=look_.find(i->id);return std::min(l==look_.end()?i->shown:l->second,i->looks.size()-1);}
+std::string Hand::held() const {const auto* i=itemOf(item());return i&&!i->looks.empty()?i->looks[look()]:item();}
+int Hand::facing(const Aim& a){
+    const double x=a.from.x-a.at.x,z=a.from.z-a.at.z;if(std::hypot(x,z)<0.5)return 0;   // from right above: north
+    const int d=int(std::lround(std::atan2(x,z)*180/3.14159265358979/TurnDegrees))*int(TurnDegrees);return (d+360)%360;}
 void Hand::hold(const std::string& id){
     if(!itemOf(id))return;
     for(size_t i=0;i<bar_.size();++i)if(bar_[i]==id){slot_=i;return;}
@@ -118,7 +125,7 @@ Out Hand::step(const Buttons& given,const Aim& aim,const Seen& seen,uint64_t now
         if(b.add){if(!aim.thing.empty())out.lines.push_back("seladd "+aim.thing);else out.say="Point at a thing to choose it as well.";}
         else if(!aim.thing.empty()){out.lines.push_back("sel "+aim.thing);holding_=true;grabbed_=last_=aim.at;}
         else if(!aim.found)out.say="Point at the ground to place it.";
-        else if(!item().empty()){out.lines.push_back("put "+item()+" "+place(aim.at));
+        else if(!item().empty()){const auto* i=itemOf(item());out.lines.push_back("put "+held()+" "+place(aim.at)+(i&&!i->looks.empty()?" "+std::to_string(facing(aim)):std::string()));
             if(item().rfind("start:",0)==0){if(!before_.empty())bar_[slot_]=before_;}   // a whole job: placed once, and not dragged
             else{holding_=true;grabbed_=last_=aim.at;}}   // held on: it follows the aim
     }else if(b.act&&holding_&&aim.found){
@@ -161,7 +168,8 @@ Out Hand::step(const Buttons& given,const Aim& aim,const Seen& seen,uint64_t now
     auto along=[&](bool on){if(bar)slot_=(slot_+(on?1:bar-1))%bar;};
     if(pressed(b.left!=b.right,w.left!=w.right,turn_,now)){if(seen.chosen)out.lines.push_back(std::string("turn ")+(b.left?"-":"")+num(TurnDegrees));else along(b.right);}
     if(pressed(b.next!=b.prev,w.next!=w.prev,value_,now)){
-        if(!settings)along(b.next);
+        if(const auto* i=itemOf(item());!settings&&i&&i->looks.size()>1)look_[i->id]=(look()+(b.next?1:i->looks.size()-1))%i->looks.size();
+        else if(!settings)along(b.next);
         else if(row_<seen.settings.size()){const auto& l=b.next?seen.settings[row_].more:seen.settings[row_].less;if(!l.empty())out.lines.push_back(l);}}
     if(pressed(b.more!=b.fewer,w.more!=w.fewer,rows_,now)){
         const size_t n=seen.settings.size();
@@ -176,12 +184,13 @@ Hand::Hints Hand::hints(const Aim& aim,const Seen& seen,bool pad) const {
     if(dragging_){h.action="Let go to leave it here";h.able=true;return h;}
     if(!aim.thing.empty()){h.action="Pick up";h.able=true;}
     else if(!aim.found)h.action="No ground here";
-    else if(i){h.action="Place "+i->name;h.able=true;}
+    else if(i){h.action="Place "+i->name+(i->looks.size()>1?", "+std::to_string(look()+1)+" of "+std::to_string(i->looks.size()):std::string());h.able=true;}
     if(seen.chosen){
         key("D-pad","Arrows","settings");key("LB RB","Z X","turn");
         key("Y","C",aim.link==Link::On?aim.beaten?"comes once the chosen are beaten":"comes when someone gets there":aim.link==Link::Off?"no longer comes from there":"copy");
         key("X","Right click","delete");key("","N",seen.words);key("","K","keep as my own");if(seen.chosen>1)key("","J",seen.grouped?"take apart":"join");key("L3","Backspace","undo");key("B","Esc","done");return h;}
     if(job_){key("D-pad","Arrows","change the rules");key("B","Esc","done");return h;}
+    if(i&&i->looks.size()>1)key("D-pad","Arrows","another one");
     key("Back","Tab","catalogue");key("LB RB","1-9","at hand");key("D-pad up","Up","rules");key("","N",seen.words);key("","V","choose around");key("R3","M","from above");key("","PgDn","next thing");key("L3","Backspace","undo");key("Start","Enter","play");key("","P","publish, save");key("","Ctrl Enter","play from here");key("B","Esc","back to Sam");
     return h;
 }

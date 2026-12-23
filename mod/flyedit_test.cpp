@@ -32,6 +32,13 @@ int main(){
      CHECK(t.e.draft().checkpoints[1].at.x>=129&&t.refused==0);t.press(&Buttons::undo,t.aim(300,0));CHECK(t.e.draft().checkpoints[1].at.x==100);
      // After the drag a new edit is a step of its own.
      t.press(&Buttons::act,t.aim(400,0));t.press(&Buttons::act,t.aim(450,0));t.press(&Buttons::undo,t.aim(500,0));CHECK(t.e.draft().checkpoints.size()==4);}
+    // A card with several looks: right and left change the one in the hand, it is placed with its front to him, and then its own first setting is which one it is.
+    {Bench t;t.hand.hold("look:camp_tent");const auto* i=t.hand.itemOf("look:camp_tent");CHECK(i&&i->looks.size()==22&&t.hand.look()==i->shown);const auto first=t.hand.held();
+     t.press(&Buttons::next,t.aim(50,0));CHECK(t.hand.held()==i->looks[(i->shown+1)%22]&&t.hand.item()=="look:camp_tent");t.press(&Buttons::prev,t.aim(50,0));CHECK(t.hand.held()==first);
+     t.press(&Buttons::act,t.aim(50,0));CHECK(t.e.draft().objects.size()==1&&t.e.draft().objects[0].structure==first&&t.refused==0&&t.seen().chosen==1&&t.hand.row()==0);
+     t.press(&Buttons::next,t.aim(50,20));CHECK(t.e.draft().objects[0].structure==i->looks[(i->shown+1)%22]);
+     {Aim a;a.at={0,0,0};a.from={0,20,30};CHECK(flyedit::Hand::facing(a)==0);a.from={30,20,0};CHECK(flyedit::Hand::facing(a)==90);a.from={0,20,-30};CHECK(flyedit::Hand::facing(a)==180);a.from={0,30,0};CHECK(flyedit::Hand::facing(a)==0);}
+     for(auto& k:creator::kinds())if(k.id.rfind("look:",0)==0){CHECK(!k.text.empty()&&k.icon&&t.hand.itemOf(k.id)&&!t.hand.itemOf(k.id)->looks.empty());for(auto& l:t.hand.itemOf(k.id)->looks)CHECK(creator::find(l)&&creator::find(l)->id==k.id);}}
     // What is chosen has its settings: up and down go through them, right and left change the one looked at; held: again and again.
     {Bench t;t.hand.hold("mule");t.press(&Buttons::act,t.aim(50,0));CHECK(t.e.draft().objects.size()==1&&t.seen().chosen==1&&t.hand.row()==0);
      t.press(&Buttons::next,t.aim(50,20));t.press(&Buttons::next,t.aim(50,20));t.press(&Buttons::prev,t.aim(50,20));CHECK(t.e.draft().objects[0].spawn.count==2);

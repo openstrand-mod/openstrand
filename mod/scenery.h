@@ -4,7 +4,8 @@
 // in this repository). Three steps, each checked before the next (game_offsets.md, "Scenery at will"):
 //   1. the file is asked for with a streaming reference of the mod's own, and kept loaded while a piece of it stands;
 //   2. the game's own empty entity for this (DynamicPrefabEntity, pe_dynamic_prefab) is spawned at the place;
-//   3. the game's own function fills it: every mesh into the picture, every collision body into the physics.
+//   3. the game's own function fills it: every mesh into the picture, every collision body into the physics. It puts every
+//      part at the piece's own place; the few files that shift a part from there get that part put right after it.
 // A piece goes the way the game's own do: its entity is removed, which takes its meshes and bodies out, and only a while
 // after the last piece of a file is gone is the file let go.
 // Set is pure (what is wanted against what stands); the game's side is Api.
@@ -12,6 +13,7 @@
 #include "discovery.h"
 #include "entityspawn.h"
 #include "puppet.h"
+#include "scenerykinds.h"
 #include <array>
 #include <cstdint>
 #include <functional>
@@ -23,19 +25,29 @@ using arenaplan::Uuid;
 constexpr uint64_t FillFn=0x22e78f0,TeleportFn=0x235a010;                       // fill the entity; put it elsewhere with all it has
 constexpr uint64_t EntityVtable=0x3cf9868,PrefabVtable=0x3ba7970,DsPrefabVtable=0x3e207b8,RenderWorld=0x578c130,RenderWorldVtable=0x3c0e780,
     PhysicsWorld=0x578c140,PhysicsWorldVtable=0x3bdb328;
-constexpr uint64_t PrefabCollection=0x20,HeldPrefab=0x330,Meshes=0x338,MeshArray=0x340,Bodies=0x348,BodyArray=0x350,BodyIndex=0x70;
+constexpr uint64_t PrefabCollection=0x20,HeldPrefab=0x330,Meshes=0x338,MeshArray=0x340,Bodies=0x348,BodyArray=0x350,BodyIndex=0x70,Layers=0x358,LayerArray=0x360,BodyVtable=0x3bdde88,SetLayerSlot=0x68,SetLayer=0x1c46690;
+// Of the prefab's own objects, and what puts a mesh or a body somewhere else.
+constexpr uint64_t MeshVtable=0x3bbcf28,NestedVtable=0x3ba7840,NodePlace=0x20,MeshResource=0xd0,NestedPrefab=0xb0,BodyResource=0x30,BodyPlace=0x98,SetNodePlace=0x1e0b020,MeshMovedSlot=0x68,MeshMoved=0x1b19cd0,
+    SetBodyPlaceSlot=0xb0,SetBodyPlace=0x1c46ee0;
+constexpr uint32_t NoTouch=0x7f;                                               // the layer the game itself gives an invisible one's bodies
 constexpr const char* EmptyPath="ds/entities/gimmick/pe_dynamic_prefab";
 constexpr const char* EmptyUuid="18763fa727ce4e719a3cfa58993b4a76";
 constexpr size_t MaxLocation=200;
 bool parseUuid(const std::string&,Uuid&);                                       // 32 hex digits, in file order
 bool goodLocation(const std::string&);                                         // lower case, digits, _ / . -, with a folder
-puppet::Transform placed(const std::array<double,3>& at,float yaw);            // rows right, forward, up; 0 north, 90 east
-
-struct Want { std::string id,location;Uuid uuid{};std::array<double,3> at{};float yaw=0;
+// Rows right, forward, up; yaw 0 north, 90 east; tilt: its front up. middle: this point of the piece comes to `at`.
+puppet::Transform placed(const std::array<double,3>& at,float yaw,float tilt=0,const std::array<double,3>& middle={});
+// soft: seen, but nothing touches it (what is in the hand, and what is dragged).
+struct Want { std::string id,location;Uuid uuid{};puppet::Transform at;bool soft=false;
     bool kind(const Want& o) const {return location==o.location&&uuid==o.uuid;}
-    bool place(const Want& o) const {return at==o.at&&yaw==o.yaw;} };
+    bool place(const Want& o) const {return at.position==o.at.position&&at.rotation==o.at.rotation;} };
+// `inner`, given from `outer`, in the world.
+puppet::Transform compose(const puppet::Transform& outer,const puppet::Transform& inner);
+bool identity(const puppet::Transform&);
+// A catalogue piece (scenerykinds.h) with the middle of its foot at a place (game axes), raised and tilted.
+Want want(const std::string& id,const scenerykinds::Kind&,const std::array<double,3>& at,float yaw,int liftDecimetres=0,int tilt=0,bool soft=false);
 enum class File:uint8_t {Loading,Ready,Failed};
-struct Filled { int meshes=0,bodies=0,inWorld=0; };                            // inWorld: bodies the physics world took
+struct Filled { int meshes=0,bodies=0,inWorld=0,shifted=0; };                  // inWorld: bodies the physics world took; shifted: parts put right, -1 it could not be done
 struct Api {
     std::function<uint64_t(const std::string&,const Uuid&,std::string& why)> open;   // a number for the file asked for; 0: why
     std::function<File(uint64_t,std::string& why)> file;
@@ -45,6 +57,7 @@ struct Api {
     std::function<std::string(uint64_t entity,uint64_t file,Filled&)> fill;    // "" when it stands, else why not
     std::function<bool(uint64_t entity)> alive;                                // still ours, in the world and filled
     std::function<bool(uint64_t entity,const puppet::Transform&)> move;
+    std::function<void(uint64_t entity,bool soft)> soft;
     std::function<void(uint64_t token,uint64_t entity)> end;
 };
 constexpr double NearMetres=700,FarMetres=900;                                 // built within the first, taken away beyond the second

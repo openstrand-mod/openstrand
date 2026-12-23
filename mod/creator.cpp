@@ -5,6 +5,7 @@
 #include "cargokinds.h"
 #include "icons.h"
 #include "scenejob.h"
+#include "scenerykinds.h"
 #include "skykinds.h"
 #include "vehiclekinds.h"
 #include <algorithm>
@@ -34,6 +35,47 @@ const Text Texts[]={
     {"launcher_ww2","Shells from afar.",Mortar,""},{"launcher_vn","Drops shells on you from above.",Mortar,""},{"tank","Rolls in with its gun turning.",Tank,""},{"plane_ww1","Biplanes and bombers overhead.",Plane,""},{"plane_ww2","Fighters that strafe the ground.",Plane,""},{"plane_vn","Helicopters, and napalm.",Plane,""},
     {"titan","As tall as a tower. The ground around it turns to tar.",Titan,"Boss"},{"whale","Swims through tar and sky.",Whale,"Boss"},{"octopus","A catcher with grabbing arms.",Octopus,"Boss"},{"quad","A lion of tar: fast, and it leaps.",Lion,"Boss"},{"ghost","Rises where you stand, and grabs.",Bt,"Boss"},
     {"higgs","The man in the golden mask.",Skull,"Boss"},{"cliff","Leads his soldiers through the trenches.",Skull,"Boss"},{"cliff_ww2","Leads his soldiers through the ruined city.",Skull,"Boss"},{"cliff_vn","Leads his soldiers through the jungle.",Skull,"Boss"}};
+// The cards of the game's own scenery (scenerykinds.h): what each looks like, and a line about it.
+struct Look { const char* family;uint16_t icon;const char* text; };
+const Look Looks[]={
+    {"ruined_building",Ruin,"What is left of a city: offices, a bank, flats."},{"ruined_block",Ruin,"A whole piece of a dead city. Heavy: one or two."},
+    {"ruined_mall",Ruin,"Halls and arches of a shopping centre."},{"war_house",Ruin,"Fronts and balconies from the battlefield city."},
+    {"ruined_wall",Bricks,"Walls with holes in them, up to a whole street long."},{"ruined_pillar",Column,"Concrete and bent steel."},
+    {"rubble",Rubble,"Chunks and slabs to hide behind."},{"rubble_heap",Rubble,"A hill of it, to climb over."},
+    {"broken_road",Road,"Cracked asphalt and fallen flyovers."},{"steel_frame",Frame,"Bare frames and trusses."},
+    {"beam",Frame,"Girders, one by one. Tilt them into a ramp."},{"house",House,"Homes, towers and shop fronts."},
+    {"warehouse",Depot,"Halls for lorries and freight."},{"shelter_part",Bunker,"Concrete halls and passages."},
+    {"shelter_wall",Bricks,"Thick walls around a bunker."},{"gate",Gate,"Big doors, open or shut. They do not move."},
+    {"centre",Centre,"Halls, terminals and walls of the distribution centers."},{"prepper",Bunker,"Hatches, water tanks and antennas."},
+    {"hospital",Cross,"Rooms and corridors."},{"laboratory",Flask,"Rooms full of pipes and cables."},
+    {"crematorium",Flame,"The incinerator, in parts."},{"windfarm",Windmill,"The towers and halls of the wind farm."},
+    {"port",Anchor,"Quays, piers and dock halls."},{"station",Antenna,"Observatory and weather station."},
+    {"farm",House,"The farm, whole."},{"private_room",Bed,"What is in Sam's room, without Sam."},
+    {"road",Road,"Lanes to drive on. Tilt one and it is a ramp."},{"wall",Bricks,"Plain walls and panels, from one metre to a hundred."},
+    {"floor",Floor,"Slabs to stand on. Raise one and it is a roof."},{"pillar",Arch,"Columns, posts and arches."},
+    {"stairs",Stairs,"Steps, ladders and walkways."},{"door",Door,"Frames, shutters and panes."},
+    {"crane",Crane,"Harbour and building cranes."},{"silo",Silo,"Silos, chimneys and water tanks."},
+    {"pipe",Pipe,"Pipes, ducts, sewers to crawl through."},{"camp_tent",Tent,"The tents MULEs live in. Solid, with doors."},
+    {"old_tent",Tent,"Collapsed, worn, left behind."},{"barricade",Barrier,"Low cover to shoot from."},
+    {"sandbags",Sandbags,"Stacks of them, straight and round."},{"trench",Trench,"Trench walls with planks."},
+    {"range",Target,"Walls and ramps of a shooting range."},{"fence",Fence,"Wire, rails and boards."},
+    {"container",Container,"Shipping containers and skips."},{"box",Crate,"Crates and pallets that lie about."},
+    {"watchtower_old",Mast,"Lookouts, masts and poles."},{"campfire",Fire,"Fires, beds, pots and firewood."},
+    {"lamp",Lamp,"Street lamps and floodlights. They do not shine yet."},{"sign",Sign,"Road signs, boards and flags."},
+    {"machine",Gear,"Generators, pumps and consoles."},{"wreck",Car,"Rusted cars, vans and lorries."},
+    {"big_vehicle",Ship,"What did not get away in time."},{"cart",Cart,"Trolleys and barrows."},
+    {"furniture",Chair,"Shelves, desks and chairs."},{"garbage",Bin,"Bags, buckets and tins."},
+    {"statue",Statue,"Stone people and what is left of them."},{"books",Book,"Piles of paper from before."},
+    {"tools",Hammer,"Left where they were dropped."},{"boards",Boards,"Planks and metal sheets, for bridges and walls."},
+    {"hologram",Eye,"Odd things the game keeps for its own use."},{"cliff",Cliff,"Rock faces, up to a mountainside."},
+    {"lava",Lava,"Black, sharp and hard to walk on."},{"rock",Rock,"From a stone to a boulder like a house."},
+    {"ground",Earth,"Mounds, craters and beaches."},{"tree",Tree,"Alive, dead and burnt."},
+    {"plants",Grass,"Grass, moss, ivy and ferns."},{"tar",Drop,"Black puddles and shapes in the tar."},
+    {"strands",Strands,"What hangs from the sky on the other side."},{"bones",Bone,"Of whales, and of others."},
+    {"water",Waves,"Streams, falls and icebergs. No depth to it."}};
+const char* const SceneryShelves[]={"Ruins","Buildings","Camps","Things","Nature"};
+bool sceneryShelf(const std::string& s){for(auto* n:SceneryShelves)if(s==n)return true;return false;}
+constexpr uint32_t SceneryTints[]={rgb(0xD9B690),rgb(0xA9BFD0),rgb(0xE2A65F),rgb(0xBFC6A8),rgb(0x8FD0A0)};
 const Text* textOf(const std::string& id){for(auto& t:Texts)if(id==t.id)return &t;return nullptr;}
 std::string trim(double v){char b[32];std::snprintf(b,sizeof b,"%.0f",v);return b;}
 double ground2(const jobs::Point& a,const jobs::Point& b){return std::hypot(a.x-b.x,a.z-b.z);}
@@ -52,7 +94,7 @@ std::string facts(const Kind& k){
 const auto* x=spawnkinds::find(k.id);
     if(x){if(x->limit>1)v={"How many","Spread"};int ways=0;for(auto b:{spawnkinds::Behaviour::Roam,spawnkinds::Behaviour::Hold,spawnkinds::Behaviour::Toward})ways+=spawnkinds::allows(*x,b);if(ways>1)v.push_back("What it does");
         for(auto& q:Options)if(offered(q,k.id,{},spawnkinds::allows(*x,spawnkinds::Behaviour::Roam)?spawnkinds::Behaviour::Roam:spawnkinds::Behaviour::Hold))v.push_back(q.label);}
-    else if(k.shelf=="Structures"||k.shelf=="Vehicles")v={"Facing"};else if(k.shelf=="Weather")v={"Size"};else if(k.id=="patrol")v={"At the end of it"};else if(k.id=="message")v={"The words","Size"};else if(k.shelf=="Songs")v={"Which song","Size"};else if(k.shelf=="The job"||k.shelf=="Compete")v={"Size"};
+    else if(k.shelf=="Structures"||k.shelf=="Vehicles")v={"Facing"};else if(sceneryShelf(k.shelf)){const auto* f=scenerykinds::family(k.id.substr(5));v={f?"Which of "+std::to_string(f->count):"Which one","Facing","Height","Tilt"};}else if(k.shelf=="Weather")v={"Size"};else if(k.id=="patrol")v={"At the end of it"};else if(k.id=="message")v={"The words","Size"};else if(k.shelf=="Songs")v={"Which song","Size"};else if(k.shelf=="The job"||k.shelf=="Compete")v={"Size"};
     if(k.id!="patrol"&&k.id!="message"&&k.id!="start"&&k.id!="finish"&&k.id!="capture")v.push_back("Name");
     std::string s;for(auto& i:v)s+=(s.empty()?"":"|")+i;return s;}
 }
@@ -63,7 +105,7 @@ std::string songName(unsigned id){for(auto& s:known())if(s.id==id)return s.title
 const std::vector<overlay::Shelf>& shelves(){
     static size_t with=size_t(-1);static std::vector<overlay::Shelf> v;
     if(with==known().size()&&!stale)return v;
-    with=known().size();stale=false;v=[]{std::vector<overlay::Shelf> s{{"Begin with",Wand,Ice,0},{"The job",Flag,Ice,0},{"Compete",Capture,Amber,0},{"Cargo",Crate,Gold,0},{"Vehicles",Truck,Mint,0},{"Structures",Shelter,Clay,0},{"Weather",Rain,Sky,0},{"Songs",Note,Leaf,0},
+    with=known().size();stale=false;v=[]{std::vector<overlay::Shelf> s{{"Begin with",Wand,Ice,0},{"The job",Flag,Ice,0},{"Compete",Capture,Amber,0},{"Cargo",Crate,Gold,0},{"Vehicles",Truck,Mint,0},{"Structures",Shelter,Clay,0},{"Ruins",Ruin,SceneryTints[0],0},{"Buildings",House,SceneryTints[1],0},{"Camps",Tent,SceneryTints[2],0},{"Things",Car,SceneryTints[3],0},{"Nature",Cliff,SceneryTints[4],0},{"Weather",Rain,Sky,0},{"Songs",Note,Leaf,0},
         {"Enemies",Mule,Coral,0},{"BTs",Bt,Violet,0},{"War machines",Tank,Rose,0},{"Bosses",Titan,Blood,0}};
         for(auto& k:kinds())for(auto& x:s)x.count+=x.name==k.shelf;
         s.erase(std::remove_if(s.begin(),s.end(),[](auto& x){return !x.count;}),s.end());
@@ -101,6 +143,8 @@ std::vector<Kind>& table(){
         for(auto& c:cargokinds::Kinds)add(c.name,c.title,"Cargo",Crates[n++%7]);
         for(auto& c:vehiclekinds::Kinds)add(c.name,c.title,"Vehicles",Mint);
         for(auto& c:buildkinds::Kinds)if(std::string(c.name)!="ladder")add(c.name,c.title,"Structures",Clay);   // a ladder set down like this is not to be seen (live bld1)
+        for(auto& f:scenerykinds::Families)for(size_t i=0;i<std::size(SceneryShelves);++i)if(std::string(f.shelf)==SceneryShelves[i])
+            for(auto& l:Looks)if(std::string(l.family)==f.id)k.push_back({std::string("look:")+f.id,f.title,l.text,f.count>1?std::to_string(f.count):std::string(),l.icon,SceneryTints[i],f.shelf});
         for(auto& c:skykinds::Kinds)add(c.name,c.title,"Weather",Sky);
         for(auto s:{"Enemies","BTs","War machines","Bosses"})for(size_t i=0;i<assets::count();++i){const auto a=assets::at(i);const auto t=assets::shown(a.name);
             if(a.refused.empty()&&std::string(t.shelf)==s)add(a.name,t.title?t.title:a.name,s,*s=='E'?Coral:s[1]=='T'?Violet:*s=='W'?Rose:Blood);}
@@ -108,8 +152,12 @@ std::vector<Kind>& table(){
         return k;}();
     return v;}
 }
-const Kind* find(const std::string& id){for(auto& k:kinds())if(k.id==id)return &k;return nullptr;}
-std::vector<flyedit::Item> items(){std::vector<flyedit::Item> v;for(auto& k:kinds())v.push_back({k.id,k.name,k.shelf,k.text});return v;}
+const Kind* find(const std::string& id){
+    if(const auto* s=scenerykinds::find(id))return find(std::string("look:")+scenerykinds::familyOf(*s).id);   // a piece of scenery: its card
+    for(auto& k:kinds())if(k.id==id)return &k;return nullptr;}
+std::vector<flyedit::Item> items(){std::vector<flyedit::Item> v;for(auto& k:kinds()){v.push_back({k.id,k.name,k.shelf,k.text});
+    if(k.id.rfind("look:",0)==0)if(const auto* f=scenerykinds::family(k.id.substr(5))){v.back().shown=f->shown;for(size_t i=0;i<f->count;++i)v.back().looks.push_back(scenerykinds::asset(scenerykinds::Kinds[f->first+i]));}}
+    return v;}
 namespace {
 // What is in it, the most first: "3 MULE, Timefall shelter".
 std::string inIt(const kits::Kit& k,const char* between){
@@ -336,7 +384,15 @@ std::vector<Setting> settings(const jobeditor::Editor& e){
     case K::Area:{const bool tune=scenejob::songAt(j,o->id)>0;const char* begins="It begins for each player who walks in.";if(tune)song(o->id,begins);   // what it is there for comes first
         size("Size",2,500,"From its middle to its edge.");r.toggle("Capture zone","capture",o->asset=="capture","Whoever holds it alone scores a point a second.");if(!tune)song(o->id,begins);break;}
     case K::Weather:size("Size",int(skykinds::RadiusMin),int(skykinds::RadiusMax),"How far it reaches.");break;
-    case K::Structure:facing("Which way it stands. The line on the ground shows its front.");break;
+    case K::Structure:if(const auto* k=scenerykinds::find(o->asset)){   // scenery: which one, then how it stands
+            const auto& f=scenerykinds::familyOf(*k);const size_t at=scenerykinds::lookOf(*k);auto other=[&](size_t i){return "set look "+scenerykinds::asset(scenerykinds::Kinds[f.first+i%f.count]);};
+            if(f.count>1){Setting s;s.look.label="Which one";s.look.value=std::to_string(at+1)+" of "+std::to_string(f.count);s.look.part=float(at)/float(f.count-1);s.less=other(at+f.count-1);s.more=other(at+1);
+                s.help=scenerykinds::size(*k)+(k->solid()?".":". It is only to look at: you walk through it.")+" From the smallest to the largest.";r.v.push_back(s);}
+            facing("Which way it stands. The line on the ground shows its front.");
+            auto metres=[](int dm){char b[24];std::snprintf(b,sizeof b,"%+.1f m",dm*.1);return dm?std::string(b):std::string("On the ground");};
+            const int step=std::abs(o->lift)>=100?20:std::abs(o->lift)>=20?5:2;r.number("Height","lift",o->lift,scenerykinds::LiftMin,scenerykinds::LiftMax,"","Up in the air, or sunk into the ground.",step,o->lift!=0);r.v.back().look.value=metres(o->lift);r.v.back().look.part=std::min(1.f,.5f+float(o->lift)/400.f);
+            r.number("Tilt","tilt",o->tilt,-scenerykinds::TiltMax,scenerykinds::TiltMax,"\xc2\xb0","Its front up or down: a road becomes a ramp, a wall a roof.",5,o->tilt!=0);break;}
+        facing("Which way it stands. The line on the ground shows its front.");break;
     case K::Vehicle:facing("Which way it is parked.");break;
     case K::Cargo:break;
     case K::Patrol:{std::string mode="loop";for(auto& p:j.paths)if(o->id.rfind(p.id+".",0)==0)mode=jobs::pathModeName(p.mode);
@@ -445,7 +501,7 @@ overlay::Scene Painter::paint(const View& v){
         const auto p=at(v.aim.at);
         if(whole(held->id)){const double h=v.heading*3.14159265358979/180;for(auto& part:parts(held->id)){const auto* k=find(part.what);if(!k)continue;
             overlay::Label l;l.at={p[0]+part.ahead*std::sin(h)+part.aside*std::cos(h),p[1]+part.ahead*std::cos(h)-part.aside*std::sin(h),p[2]+1};l.icon=k->icon;l.color=k->tint;l.text=k->name;l.weight=0;s.labels.push_back(l);overlay::Ring g;g.at=l.at;g.at[2]-=1;g.radius=2.5;g.color=(k->tint&0xffffff)|0x90000000;s.rings.push_back(g);}}
-        else{double r=2;if(auto* b=buildkinds::find(held->id))r=b->radius;else if(auto* c=vehiclekinds::find(held->id))r=c->radius;else if(held->id=="capture")r=20;else if(held->id=="area")r=30;else if(held->shelf=="Songs")r=25;else if(held->id=="message"||held->id=="checkpoint"||held->id=="finish"||held->id=="start")r=10;else if(skykinds::find(held->id))r=skykinds::RadiusDefault;else if(auto* x=spawnkinds::find(held->id))r=std::max(3.0,x->spread);
+        else{double r=2;if(auto* b=buildkinds::find(held->id))r=b->radius;else if(auto* q=scenerykinds::find(hand.held()))r=q->radius();else if(auto* c=vehiclekinds::find(held->id))r=c->radius;else if(held->id=="capture")r=20;else if(held->id=="area")r=30;else if(held->shelf=="Songs")r=25;else if(held->id=="message"||held->id=="checkpoint"||held->id=="finish"||held->id=="start")r=10;else if(skykinds::find(held->id))r=skykinds::RadiusDefault;else if(auto* x=spawnkinds::find(held->id))r=std::max(3.0,x->spread);
             overlay::Ring g;g.at=p;g.radius=float(r);g.color=(held->tint&0xffffff)|0xa0000000;g.width=2;s.rings.push_back(g);}}
     for(auto i=rims_.begin();i!=rims_.end();)i=alive.count(i->first)?std::next(i):rims_.erase(i);
     // The job, and whether it can be played.

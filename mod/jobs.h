@@ -10,6 +10,7 @@
 #include "spawnkinds.h"
 #include "trapopts.h"
 #include "buildkinds.h"
+#include "scenerykinds.h"
 #include "cargokinds.h"
 #include "vehiclekinds.h"
 #include "skykinds.h"
@@ -143,10 +144,14 @@ inline bool canWait(WhenKind k){return k==WhenKind::Enter||k==WhenKind::Checkpoi
 // Something the job places: `spawn` holds what (kind, count, place, behaviour, spread, options; its `where` and `object`
 // are not used). name and group are the player's own and not part of the rules.
 // A structure (buildkinds.h) has only its kind (`structure`), its place and its facing: it stands while the job is loaded and no trigger names it.
+// So does a piece of the game's own scenery (scenerykinds.h, `structure` "scenery:PIECE"), which can also be raised (lift, decimetres) and tilted (degrees, its front up).
 // Cargo (cargokinds.h, `cargo`) likewise: it lies at its place once the run is under way, and only it counts for a delivery.
 // A vehicle (vehiclekinds.h, `vehicle`) stands there from then on too, facing `yaw`.
 // Weather (skykinds.h, `weather`) hangs over its place from then on, `spawn.spread` metres around.
-struct Object { std::string id,name,group;Action spawn;std::string structure,cargo,vehicle,weather;unsigned yaw=0;bool fixed() const {return !structure.empty()||!cargo.empty()||!vehicle.empty()||!weather.empty();} };
+struct Object { std::string id,name,group;Action spawn;std::string structure,cargo,vehicle,weather;unsigned yaw=0;int lift=0,tilt=0;bool fixed() const {return !structure.empty()||!cargo.empty()||!vehicle.empty()||!weather.empty();} };
+// What stands by itself: a building or a piece of scenery this build knows, and about its size on the ground.
+inline bool standing(const std::string& asset){return buildkinds::find(asset)||scenerykinds::find(asset);}
+inline float standingRadius(const std::string& asset){if(const auto* b=buildkinds::find(asset))return b->radius;if(const auto* s=scenerykinds::find(asset))return s->radius();return 1;}
 struct Content { std::string catalogue,entry; };   // a story job's entry in the story catalogue
 struct HostileRules { bool shove=true,battery=false; };   // explicit pvp rules always keep friendly fire off
 struct Job {

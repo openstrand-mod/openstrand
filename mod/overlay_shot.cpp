@@ -41,6 +41,10 @@ int main(int n,char** a){
     if(what=="catalogue"||what=="bosses"||what=="search"){s.begin("start:delivery",0,-30);s.go("sel none");s.hand.hold(what=="bosses"?"octopus":"watchtower");s.hand.open(true);if(what=="search"){for(char c:std::string("tar"))s.hand.type(c);s.v.cursor=true;s.v.cx=900;s.v.cy=420;}}
     if(what=="songs"){s.begin("start:delivery",0,-30);s.go("sel none");s.hand.hold("song:21");s.hand.open(true);}
     if(what=="song"){s.begin("start:delivery",0,-30);s.go("put song:21 10 100 20");s.go("sel none");s.go("set song 22");s.go("sel "+s.e.draft().areas.back().id);s.v.say="placed Don't Be So Serious";s.v.good=true;s.v.saidAt=1;}
+    // The game's own scenery: a shelf of it, a card, one that stands there with its settings, and one in the hand.
+    if(what=="ruins"||what=="nature"||what=="camps"||what=="buildings"||what=="things"){s.begin("start:delivery",0,-30);s.go("sel none");s.hand.hold(what=="ruins"?"look:ruined_mall":what=="nature"?"look:rock":what=="camps"?"look:camp_tent":what=="buildings"?"look:hospital":"look:wreck");s.hand.open(true);}
+    if(what=="piece"){s.begin("start:delivery",0,-30);s.go("sel none");s.go("put look:camp_tent 10 100 20");s.go("set lift 15");}
+    if(what=="inhand"){s.begin("start:delivery",0,-30);s.go("sel none");s.hand.hold("look:ruined_building");}
     if(what=="begin"){s.hand.hold("start:delivery");s.hand.open(true);}
     if(what=="mine"||what=="several"){
         for(auto l:{"put mule 20 100 0","set count 3","put mule 40 100 14","put watchtower 30 100 -12","sel none","selnear 30 100 0 30"})s.go(l);if(what=="several")s.go("group");
