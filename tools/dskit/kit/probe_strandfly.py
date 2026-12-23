@@ -672,6 +672,30 @@ def paths(p):
     print('paths', took)
 
 
+def nearest(p, tag, reach=9, tries=22):
+    """How long until one of the group is within `reach` metres of Sam, and how near they were every few seconds."""
+    import json, re, time
+    start, way = time.time(), []
+    for _ in range(tries):
+        new = p.command('where they are', 'puppet.cargo', ['spawnmembers', 'tag', tag], r'^SPAWNMEMBERS ', capture=r'^SPAWNMEMBERS none', settle=.3)[1]; m = re.search(r'^SPAWNMEMBERS (\{.*\})', new, re.M)
+        d = [round(float(x['porter_m']), 1) for x in (json.loads(m[1])['members'] if m else []) if x.get('porter_m') is not None]; way.append((round(time.time() - start), d))
+        if d and min(d) < reach: return round(time.time() - start), way
+        p.sleep(3)
+    return None, way
+
+
+def row(p):
+    """A fence of forty from one piece, over uneven ground, seen from the air and from beside it."""
+    show = r'^(STRANDBOX|SCENERY|JOB state) '; job = lambda what, *line, **k: p.command(what, 'puppet.job', ['edit', *line], k.pop('expect', r'^STRANDBOX '), capture=show, kind='native', **k)
+    p.ride('goto', *OUTDOORS); job('a new draft', 'new', expect=r'^STRANDBOX new')
+    fly = lambda what, *line: p.command(what, 'puppet.flycam', list(line), r'^FLYCAM ', capture=r'^FLYCAM aim', kind='native', stop=False)
+    for k, (piece, n) in enumerate((('mnmd_fenc_p013', 40), ('assh_cntn_b101_c001', 12))):
+        y = 262 + 30 * k; job('one of it', 'put', f'scenery:{piece}', '1150', ground(p, 1150, y), y, '0', expect=r'placed '); job(f'{n} in a row', 'set', 'row', n, expect=rf'{n} in a row')
+    p.sleep(6); fly('out of the body', 'on')
+    for name, at in (('air', (1165, 215, 185, 0, 28)), ('along', (1146, 252, 156, 35, 6))): fly(name, 'goto', *at); p.sleep(3.5); p.shot(f'row-{name}')
+    fly('back', 'off'); job('closed', 'close', stop=False); p.sleep(4)
+
+
 def gallery(p):
     """Every piece of every card once, in rows in the air, from the smallest to the largest: a picture a page. GALLERY=card,card: only those."""
     import os, re
@@ -750,6 +774,9 @@ def whole_job(which, name):
         if name == 'capture': go(*where('capture')[0]); p.sleep(60)
         if name == 'ambush':
             go(*where('area')[0]); p.observe('the ambush', 25, show, until=r'^SPAWNREG group .* mule ready in', offset=mark); p.sleep(5); p.shot('whole-ambush-sprung'); go(*where('checkpoint')[0])
+        if name == 'waves':
+            p.observe('the first of them', 60, show, until=r'^SPAWNREG group .* mule ready in', offset=mark); tag = (said(r'^JOB action spawn .* tag (\d+)') or ['1'])[-1]
+            near, way = nearest(p, tag); p.record(f'they are at him after {near} s', None, [str(way)], 'ok' if near else 'unexpected'); p.shot('whole-waves-near'); p.command('closed', 'puppet.job', ['edit', 'close'], r'^STRANDBOX close', capture=show, kind='native', stop=False); p.sleep(6); return
         if name == 'boss':
             p.observe('the titan', 60, show, until=r'^SPAWNREG group .* titan ready in', offset=mark); p.sleep(12); p.shot('whole-boss-fight')
             for life in ('50', '1', '0'): p.command(f'the titan at {life} %', 'puppet.cargo', ['traplife', (said(r'tag (\d+)') or ['1'])[-1], '0', life], r'TRAPSYNC traplife|traplife', capture=r'TRAPSYNC|traplife', stop=False); p.sleep(6)
@@ -788,11 +815,12 @@ STEPS = [('start', 'native', 'F6: Strandbox opens and the camera leaves Sam', st
          ('scenes', 'native', 'the ready-made scenes: a camp, a street, a yard, a roadblock, a trench, a square', scenes),
          ('sights', 'native', 'Sam on foot in a camp, a street, a yard and a trench, and against their walls', sights),
          ('paths', 'native', 'enemies and a wall of containers between them and Sam', paths),
+         ('row', 'native', 'forty pieces of fence and twelve containers from one piece each', row),
          ('gallery', 'native', 'a picture of every piece of scenery there is', gallery),
          ('surprise', 'native', 'three surprises, each seen, placed and played, and things set out in a circle, a line and rows', surprise),
          ('shown', 'native', 'a group to look at while he builds, and one of three that comes', shown),
          ('enemykill', 'native', 'placed enemies killed for their points', enemykill),
-         *((f'whole-{n}', 'native', f'the whole job {n}, placed and played to its end', whole_job(i, n)) for i, n in ((0, 'delivery'), (1, 'race'), (3, 'capture'), (4, 'ambush'), (8, 'boss')))]
+         *((f'whole-{n}', 'native', f'the whole job {n}, placed and played to its end', whole_job(i, n)) for i, n in ((0, 'delivery'), (1, 'race'), (3, 'capture'), (4, 'ambush'), (5, 'waves'), (8, 'boss')))]
 def config(selected): return dict(puppet_probe=True, jobs=True, strandbox=True, virtual_pad=True, job_actions='boss', job_arena_bosses=True)
 PROBE = Probe('strandfly', __doc__, STEPS, 'ep3-28h', config)
 if __name__ == '__main__': raise SystemExit(PROBE.main())
