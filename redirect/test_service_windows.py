@@ -10,7 +10,7 @@ import argparse
 import json
 from pathlib import Path
 import sys
-from test_proxy_windows import run_case
+from proxy_case import run_case
 
 
 def look(a, proxy, how, outside=None):

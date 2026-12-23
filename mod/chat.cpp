@@ -153,12 +153,21 @@ void Box::tick(bool pressed,bool held,bool allowed,const std::vector<Press>& ext
 #ifdef _WIN32
 namespace {
 std::mutex keyLock;std::vector<Press> keyQueue;HHOOK hook=nullptr;std::atomic<bool> taking{false};
-void push(Press p){std::lock_guard<std::mutex> g(keyLock);if(keyQueue.size()<128)keyQueue.push_back(p);}
+void push(Press p){std::lock_guard<std::mutex> g(keyLock);if(keyQueue.size()<512)keyQueue.push_back(p);}
+// Ctrl+V: what was copied, as if typed; for letters the keyboard of the game does not write (Chinese, Japanese, Korean) the only way.
+void paste(){
+    if(!OpenClipboard(nullptr))return;
+    if(HANDLE h=GetClipboardData(CF_UNICODETEXT))if(const auto* t=static_cast<const wchar_t*>(GlobalLock(h))){
+        const size_t most=std::min<size_t>(300,GlobalSize(h)/sizeof(wchar_t));
+        for(size_t i=0;i<most&&t[i];++i)push({Press::Char,t[i]==L'\n'||t[i]==L'\t'?u' ':char16_t(t[i])});   // a control character is refused where it arrives
+        GlobalUnlock(h);}
+    CloseClipboard();}
 void translate(const RAWKEYBOARD& k){
     const unsigned vk=k.VKey;
     if(vk==VK_RETURN){push({Press::Enter,0});return;}
     if(vk==VK_ESCAPE){push({Press::Escape,0});return;}
     if(vk==VK_BACK){push({Press::Back,0});return;}
+    if(vk=='V'&&(GetAsyncKeyState(VK_CONTROL)&0x8000)&&!(GetAsyncKeyState(VK_MENU)&0x8000)){paste();return;}
     if(vk==VK_UP){push({Press::Up,0});return;}
     if(vk==VK_DOWN){push({Press::Down,0});return;}
     if(vk==VK_LEFT){push({Press::Left,0});return;}

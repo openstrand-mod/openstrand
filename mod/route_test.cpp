@@ -216,6 +216,10 @@ static void format(){
     {Raw x=header();x.u16(2);x.zig(40);x.zig(0);x.zig(0);CHECK(decode(x.done()).has_value());}
     {Raw x=header(0);x.u16(2);x.zig(40);x.zig(0);x.zig(0);CHECK(!decode(x.done()));}
     {Raw x=header(10,"bell\x01");x.u16(2);x.zig(40);x.zig(0);x.zig(0);CHECK(!decode(x.done()));}
+    // A name in any language comes back as it was; half a character, or one that hides, is refused.
+    {Route r;r.name="\u0413\u043e\u0440\u0430 \u5c71";r.author="\u914d\u8fbe\u5458";r.points={{0,0,0},{40,0,0}};auto d=decode(encode(r),&why);CHECK(d&&d->name==r.name&&d->author==r.author);
+     r.name="a\u200bb";CHECK(refusedEncode(r));}
+    {Raw x=header(10,"Ra\xc3");x.u16(2);x.zig(40);x.zig(0);x.zig(0);CHECK(!decode(x.done()));}
     {Raw x=header(10,"Raw",2);x.u16(2);x.zig(40);x.zig(0);x.zig(0);CHECK(!decode(x.done(),&why)&&why.find("rule")!=std::string::npos);}
     {Raw x=header(10,"Raw",0,2);x.u16(2);x.zig(40);x.zig(0);x.zig(0);CHECK(!decode(x.done(),&why)&&why.find("newer")!=std::string::npos);}
     {Raw x=header();x.u16(2);x.zig(40);x.zig(0);x.zig(0);x.u8(0);CHECK(!decode(x.done()));}                 // trailing

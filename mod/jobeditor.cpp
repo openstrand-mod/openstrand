@@ -1,4 +1,5 @@
 #include "jobeditor.h"
+#include "../common/utf8.h"
 #include "scenejob.h"
 #include "buildmerge.h"
 #include "formation.h"
@@ -26,9 +27,7 @@ std::optional<int64_t> number(const std::string& s){
 // The words from `from` on, joined by one space (the text of a name or a message).
 std::string rest(const std::vector<std::string>& w,size_t from){std::string o;for(size_t i=from;i<w.size();++i){if(!o.empty())o+=' ';o+=w[i];}return o;}
 bool printable(const std::string& s,size_t most,bool empty){
-    if(s.size()>most||(!empty&&s.empty()))return false;
-    for(unsigned char c:s)if(c<0x20||c>=0x7f)return false;
-    return s.empty()||(s.front()!=' '&&s.back()!=' ');
+    return route::nameText(s,most,empty);
 }
 std::string metres(double d){return std::to_string(long(std::lround(d)))+" m";}
 // Why a place "here" is not taken now ("" when it is).
@@ -770,7 +769,7 @@ Result Editor::actionEdit(const std::string& v,const std::vector<std::string>& w
     std::string why;jobs::Action a;
     auto fail=[&](const std::string& s){return refuse(s);};
     if(kind=="message"||kind=="succeed"||kind=="fail"){
-        const std::string text=rest(w,3);if(!printable(text,jobs::MessageMax,false))return fail("a message is 1 to 120 printable characters");
+        const std::string text=rest(w,3);if(!printable(text,jobs::MessageMax,false))return fail("a message is 1 to 120 characters that show");
         a.kind=kind=="message"?jobs::ActionKind::Message:kind=="succeed"?jobs::ActionKind::Succeed:jobs::ActionKind::Fail;a.text=text;
         a.where=kind=="message"?jobs::Where::Team:jobs::Where::Self;}
     else if(kind=="rain"){const auto s=n(3);if(!s||*s<int64_t(jobs::RainMin)||*s>int64_t(jobs::RainMax))return fail("timefall lasts 10 to 600 s");
@@ -1000,7 +999,7 @@ std::optional<Result> Editor::sceneEdit(const std::vector<std::string>& w,uint64
         dragging_=w[1]=="begin";dragged_=false;return done(dragging_?"moving":"moved");}
     if(v=="write"){
         const auto now=writing();const std::string t=rest(w,1);const bool job=now.what=="Name of the job",message=now.most==jobs::MessageMax;
-        if(!printable(t,now.most,!job))return refuse(job?"a name is 1 to 48 printable characters":"at most "+std::to_string(now.most)+" printable characters");
+        if(!printable(t,now.most,!job))return refuse(job?"a name is 1 to 48 characters that show":"at most "+std::to_string(now.most)+" characters that show");
         const auto keep=selected_;jobs::Job j=draft_;
         if(job)j.name=t;else if(message)scenejob::setMessage(j,keep.front(),t);
         else{for(auto& c:j.checkpoints)if(c.id==keep.front())c.name=t;for(auto& o:j.objects)if(o.id==keep.front())o.name=t;}
@@ -1191,7 +1190,7 @@ Result Editor::apply(const std::string& text,const Here& h,uint64_t now){
     // ---- Job ----
     if(v=="name"||v=="text"){
         const std::string t=rest(w,1);const bool name=v=="name";
-        if(!printable(t,name?jobs::NameMax:jobs::TextMax,!name))return result(refuse(name?"a name is 1 to 48 printable characters":"a description is at most 280 printable characters"));
+        if(!printable(t,name?jobs::NameMax:jobs::TextMax,!name))return result(refuse(name?"a name is 1 to 48 characters that show":"a description is at most 280 characters that show"));
         remember();(name?draft_.name:draft_.text)=t;changed();return result(done(std::string(name?"name: ":"description: ")+t));}
     if(v=="mode"){auto m=n(1);if(!m||*m<0||*m>4)return result(refuse("mode 0 convoy, 1 race, 2 both, 3 race and hostile, 4 all three"));
         using M=jobs::Mode;static const std::vector<M> sets[]={{M::Coop},{M::Race},{M::Coop,M::Race},{M::Race,M::Hostile},{M::Coop,M::Race,M::Hostile}};
@@ -1285,7 +1284,7 @@ Result Editor::apply(const std::string& text,const Here& h,uint64_t now){
         auto x=n(1);if(!x||*x<0||w.size()<2)return result(refuse("which checkpoint"));
         std::optional<size_t> i=*x?std::optional<size_t>(size_t(*x-1)):nearestCheckpoint(h);
         if(!i||*i>=draft_.checkpoints.size())return result(refuse("there is no such checkpoint"));
-        const std::string t=rest(w,2);if(!printable(t,jobs::NameMax,true))return result(refuse("a name is at most 48 printable characters"));
+        const std::string t=rest(w,2);if(!printable(t,jobs::NameMax,true))return result(refuse("a name is at most 48 characters that show"));
         remember();auto& c=draft_.checkpoints[*i];c.name=t.empty()?"CP "+std::to_string(*i+1):t;changed();
         return result(done("checkpoint "+std::to_string(*i+1)+" ("+c.id+") is named \""+c.name+"\""));}
     // ---- Areas ----
@@ -1325,7 +1324,7 @@ Result Editor::apply(const std::string& text,const Here& h,uint64_t now){
         return result(r);}
     if(v=="message"){
         if(w.size()<5)return result(refuse("message WHEN WHICH SECONDS TEXT"));
-        const std::string t=rest(w,4);if(!printable(t,jobs::MessageMax,false))return result(refuse("a message is 1 to 120 printable characters"));
+        const std::string t=rest(w,4);if(!printable(t,jobs::MessageMax,false))return result(refuse("a message is 1 to 120 characters that show"));
         jobs::Action a;a.kind=jobs::ActionKind::Message;a.text=t;a.where=jobs::Where::Team;
         jobs::Trigger g;g.actions.push_back(a);return result(trigger(g,w,1,h));}
     if(v=="rain"){auto s=n(1);if(!s||*s<int64_t(jobs::RainMin)||*s>int64_t(jobs::RainMax))return result(refuse("timefall lasts 10 to 600 s"));
@@ -1505,7 +1504,7 @@ void Editor::key(Key k,const Here& h,uint64_t now){
     if(level_==3){
         if(k==Key::Enter){post(page_,row_);typed_.clear();level_=1;}
         else if(k==Key::Back)level_=1;
-        else if(k==Key::Erase&&!typed_.empty())typed_.pop_back();
+        else if(k==Key::Erase&&!typed_.empty())typed_=unicode::cut(typed_,typed_.size()-1);
         return;}
     if(x.params.empty()){level_=1;return;}
     if(param_>=x.params.size())param_=0;
@@ -1518,10 +1517,9 @@ void Editor::key(Key k,const Here& h,uint64_t now){
     else if(k==Key::Back)level_=1;
     else if(k==Key::Enter){if(x.text){level_=3;typed_.clear();}else{post(page_,row_);level_=1;}}
 }
-void Editor::type(char c){
+void Editor::type(char32_t c){
     if(level_!=3||!shown_||page_>=rows_.size()||row_>=rows_[page_].size())return;
-    if(static_cast<unsigned char>(c)<0x20||static_cast<unsigned char>(c)>=0x7f)return;
-    if(typed_.size()<rows_[page_][row_].textMax)typed_+=c;
+    if(unicode::shows(c)&&unicode::characters(typed_)<rows_[page_][row_].textMax)unicode::append(typed_,c);
 }
 std::string Editor::title() const {
     std::string t="Strandbox";

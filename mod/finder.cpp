@@ -14,7 +14,7 @@ enum Shelf : size_t { Now=0,People,Matches,Deliveries,Fights,All,Porters,Shelves
 bool has(const std::vector<std::string>& v,const char* x){return std::find(v.begin(),v.end(),x)!=v.end();}
 bool fight(const jobclient::Listed& j){return j.tier=="boss"||j.tier=="enemies"||!j.traps.empty();}
 int64_t liked(const jobclient::Listed& j){return j.runs+3*j.likes;}
-std::string lower(std::string s){for(auto& c:s)if(c>='A'&&c<='Z')c=char(c+32);return s;}
+std::string lower(const std::string& s){return unicode::small(s);}
 std::string far(double m){char b[24];if(m<1000)std::snprintf(b,sizeof b,"%.0f m",m);else std::snprintf(b,sizeof b,"%.1f km",m/1000);return b;}
 std::string count(int64_t n,const char* one,const char* more){return std::to_string(n)+" "+(n==1?one:more);}
 // Why he cannot go to someone now.
@@ -76,7 +76,7 @@ std::vector<Finder::Item> Finder::items(const Run& run,uint64_t now) const {
     if(q.empty()&&shelf_==Porters){if(week_)for(auto& p:week_->rows){Item i;i.is=Item::Is::Porter;i.porter=&p;v.push_back(i);}return v;}
     for(auto& j:jobs_){
         if(j.trial)continue;   // a draft: only under Right now, while its maker asks
-        if(!q.empty()){if(lower(j.name+" "+j.text+" "+j.author).find(q)==std::string::npos)continue;}
+        if(!q.empty()){if(lower(j.name+" "+j.text+" "+j.author).find(q)==std::string::npos&&!(words_&&lower(words_(j.name)+" "+words_(j.text)).find(q)!=std::string::npos))continue;}
         else if((shelf_==Matches&&!j.match)||(shelf_==Deliveries&&(j.match||fight(j)))||(shelf_==Fights&&!fight(j)))continue;
         Item i;i.job=&j;for(auto& [id,w]:wants_)if(now<w.at+AskMs&&byDigest(w.digest)==&j){if(!i.want||i.want->team)i.want=&w;i.wants+=w.team?0:1;}
         v.push_back(i);if(v.size()>=CardsMost)break;}
@@ -130,9 +130,8 @@ Act Finder::key(Key k,const Run& run,uint64_t now){
         goWhenLoaded_=i.want!=nullptr;join_.reset();if(i.want&&i.want->team)join_={i.want->team,i.want->began};a=load(*i.job,i.want&&has(i.job->modes,i.want->mode.c_str())?i.want->mode:modeOf(*i.job));break;}}
     return a;}
 void Finder::type(char32_t c){
-    if(!shown_||c<32||c==127||search_.size()>=32||(c==32&&search_.empty()))return;
-    if(c<0x80)search_+=char(c);else if(c<0x800){search_+=char(0xc0|c>>6);search_+=char(0x80|(c&63));}else return;
-    card_=0;}
+    if(!shown_||!unicode::shows(c)||unicode::characters(search_)>=32||(c==32&&search_.empty()))return;
+    unicode::append(search_,c);card_=0;}
 std::shared_ptr<const overlay::Plan> planOf(const jobs::Job& j){
     struct At { double x,z,r;uint32_t color;bool zone,mark; };std::vector<At> v;std::vector<std::array<double,2>> way;std::vector<std::array<std::array<double,2>,4>> feet;
     auto add=[&](const jobs::Point& p,double r,uint32_t c,bool zone=false,bool mark=false){v.push_back({p.x,p.z,r,c,zone,mark});};

@@ -652,7 +652,7 @@ namespace mod_runtime {
         using K=mod::jobeditor::Key;
         if(editorKeysTaken)for(auto& p:editorKeys.presses()){
             using P=mod::chat::Press;
-            switch(p.kind){case P::Char:if(p.ch>=0x20&&p.ch<0x7f)editor->type(char(p.ch));break;
+            switch(p.kind){case P::Char:editor->type(p.ch);break;
                 case P::Up:strandboxKey(K::Up,now);break;case P::Down:strandboxKey(K::Down,now);break;case P::Left:strandboxKey(K::Left,now);break;case P::Right:strandboxKey(K::Right,now);break;
                 case P::PageUp:strandboxKey(K::PageUp,now);break;case P::PageDown:strandboxKey(K::PageDown,now);break;case P::Enter:strandboxKey(K::Enter,now);break;
                 case P::Escape:strandboxKey(K::Back,now);break;case P::Back:strandboxKey(editor->level()==3?K::Erase:K::Back,now);break;default:break;}}

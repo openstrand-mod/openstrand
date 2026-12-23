@@ -1934,7 +1934,7 @@ void layoutPlay(int W){
         ui::card(child(HostOwn),0,L"Everyone keeps their own story and saves. You meet in the same world.");
         const int half=(W-14)/2;at(HostShared,X0,y,half,96);at(HostOwn,X0+half+14,y,half,96);y+=96+22;}
     if(host||solo){   // which save it starts from, and the way to change it
-        set(253,wtext(playLine+(ownSave()?"":". The game starts a new story. To use a save you have: Saves, Copy my saves.")));ui::tone(child(253),th::toneOfStatus(playLine));
+        set(253,wtext(playLine+(ownSave()||!store||!store->ok()?"":". The game starts a new story. To use a save you have: Saves, Copy my saves.")));ui::tone(child(253),th::toneOfStatus(playLine));
         int h=std::max(th::sizes.labelRow,wrapH(253,W-150));at(253,X0,y+std::max(0,(th::sizes.button-h)/2),W-150,h);at(PlayChange,X0+W-130,y,130,th::sizes.button);y+=std::max<int>(h,th::sizes.button)+12;}
     if(host){
         auto st=ad::styleOf(adviceSet());set(HostStyle,wtext(std::string("How you play together: ")+(st==ad::Style::Custom?"your own mix":ad::text(st).label)+"."));

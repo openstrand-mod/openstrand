@@ -625,7 +625,8 @@ int main(int argc,char** argv) {
      g.port=49000;require_exit_msg(mod::parseConfig(launcher::config(g)).slot==0&&launcher::worldPort(g)==49100,"the default port");
      g.port=49014;require_exit_msg(mod::parseConfig(launcher::config(g)).slot==14&&launcher::worldPort(g)==49114,"the last slot port");
      for(auto port:{1024u,49015u,50000u,65435u}){g.port=port;require_exit_msg(mod::parseConfig(launcher::config(g)).slot==0&&launcher::worldPort(g)==port+100,"a host port outside the slot range");}}
-    for(auto name:{"", "x\"", "x\\", "x\n", "012345678901234567890123456789012"}){s.name=name;rejects([&]{launcher::config(s);});}s.name="Porter";
+    for(auto name:{"\u0414\u043e\u0441\u0442\u0430\u0432\u0449\u0438\u043a","\u914d\u8fbe\u5458","Zo\u00eb"}){s.name=name;require_exit_msg(mod::parseConfig(launcher::config(s)).nickname==name,"a name in any language reaches the game");}
+    for(auto name:{"", "x\"", "x\\", "x\n", "012345678901234567890123456789012", "a\u200bb", "\xff", "\u914d\u914d\u914d\u914d\u914d\u914d\u914d\u914d\u914d\u914d\u914d"}){s.name=name;rejects([&]{launcher::config(s);});}s.name="Porter";
     ci_invite v{};v.secret=s.secret;v.port=49000;v.n=2;v.route[0]={CI_LAN,{192,168,1,20}};v.route[1]={CI_VPN,{100,70,1,2}};
     char code[CI_CODE_MAX];require_exit_msg(ci_encode(&v,"DS",code,sizeof(code))>0,"DS code encoding");
     for(auto text:{std::string(code),std::string("openstrand://join/")+code,std::string("https://openstrand-mod.github.io/openstrand/join/#")+code,

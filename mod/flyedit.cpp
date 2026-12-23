@@ -1,4 +1,5 @@
 #include "flyedit.h"
+#include "../common/utf8.h"
 #include <algorithm>
 #include <cmath>
 #include <cstdio>
@@ -6,7 +7,7 @@ namespace mod::flyedit {
 namespace {
 std::string num(double v){char b[32];std::snprintf(b,sizeof b,"%.2f",v);return b;}
 std::string place(const Point& p){return num(p.x)+" "+num(p.y)+" "+num(p.z);}
-std::string low(std::string s){for(auto& c:s)c=char(c>='A'&&c<='Z'?c+32:c);return s;}
+std::string low(const std::string& s){return unicode::small(s);}
 bool ownFile(const std::string& id){return id.rfind("kit:",0)==0||id.rfind("do:open draft-",0)==0;}   // a card of the player's own, which he can delete
 bool Buttons::* const Every[]={&Buttons::act,&Buttons::remove,&Buttons::copy,&Buttons::left,&Buttons::right,&Buttons::next,&Buttons::prev,&Buttons::more,&Buttons::fewer,&Buttons::open,&Buttons::write,
     &Buttons::undo,&Buttons::redo,&Buttons::play,&Buttons::leave,&Buttons::home,&Buttons::add,&Buttons::around,&Buttons::join,&Buttons::keep,&Buttons::map,&Buttons::after,&Buttons::before,&Buttons::share,&Buttons::help,&Buttons::larger,&Buttons::smaller};
@@ -59,8 +60,10 @@ std::vector<const Item*> Hand::cards() const {
     std::vector<const Item*> v;const auto s=low(search_);
     if(s.empty()){for(auto& i:items_)if(shelf_<shelves_.size()&&i.shelf==shelves_[shelf_])v.push_back(&i);return v;}
     // Names first, then what only its shelf or its line speaks of.
-    for(auto& i:items_)if(low(i.name).find(s)!=std::string::npos)v.push_back(&i);
-    for(auto& i:items_)if(low(i.name).find(s)==std::string::npos&&(low(i.shelf).find(s)!=std::string::npos||low(i.text).find(s)!=std::string::npos))v.push_back(&i);
+    auto in=[&](const std::string& t){return low(t).find(s)!=std::string::npos||(words_&&low(words_(t)).find(s)!=std::string::npos);};   // as he reads it, or in English
+    std::vector<const Item*> rest;
+    for(auto& i:items_)if(in(i.name))v.push_back(&i);else if(in(i.shelf)||in(i.text))rest.push_back(&i);
+    v.insert(v.end(),rest.begin(),rest.end());
     return v;}
 void Hand::open(bool on){
     if(on==open_)return;
@@ -75,7 +78,7 @@ void Hand::key(Key k){
     auto shelf=[&](size_t to){search_.clear();shelf_=to%shelves_.size();card_=0;};
     switch(k){
     case Key::Close:if(!search_.empty()){search_.clear();card_=0;}else open(false);return;
-    case Key::Erase:if(!search_.empty()){search_.pop_back();card_=0;}return;
+    case Key::Erase:if(!search_.empty()){search_=unicode::cut(search_,search_.size()-1);card_=0;}return;   // a whole last character
     case Key::ShelfNext:if(!shelves_.empty())shelf(shelf_+1);return;
     case Key::ShelfBefore:if(!shelves_.empty())shelf(shelf_+shelves_.size()-1);return;
     case Key::Take:{const auto l=cards();if(card_<l.size()){if(l[card_]->id.rfind("do:",0)==0)taken_=l[card_]->id;else hold(l[card_]->id);open(false);}return;}
@@ -84,7 +87,7 @@ void Hand::key(Key k){
     case Key::Up:if(card_>=c)card_-=c;return;
     case Key::Down:if(card_+c<n)card_+=c;else if(n&&card_/c<(n-1)/c)card_=n-1;return;}   // into a short last row
 }
-void Hand::type(char ch){if(open_&&ch>=0x20&&ch<0x7f&&search_.size()<24&&!(search_.empty()&&ch==' ')){search_+=ch;card_=0;}}
+void Hand::type(char32_t c){if(open_&&unicode::shows(c)&&unicode::characters(search_)<24&&!(search_.empty()&&c==' ')){unicode::append(search_,c);card_=0;}}
 void Hand::point(size_t shelf,size_t card){
     if(!open_)return;
     if(shelf<shelves_.size()&&(shelf!=shelf_||!search_.empty())){search_.clear();shelf_=shelf;card_=0;}

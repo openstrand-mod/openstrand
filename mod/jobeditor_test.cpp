@@ -79,6 +79,7 @@ int main(){
     e.key(Key::Erase,at(0,0),1);e.type(0x0a);
     e.key(Key::Enter,at(0,0),1);assert(posted.size()==1&&posted[0]=="edit name Pass run");flush(e,at(0,0));assert(e.draft().name=="Pass run");
     assert(!e.apply("name  ",at(0,0)).ok);
+    assert(e.apply("name \u0413\u043e\u0440\u0430",at(0,0)).ok&&e.draft().name=="\u0413\u043e\u0440\u0430"&&!e.apply("name a\u200bb",at(0,0)).ok&&e.apply("name Pass run",at(0,0)).ok);   // letters of any language
     // ---- The line ------------------------------------------------------------------------------------------------
     assert(e.apply("rec start",at(0,0),2000).ok&&e.recording());
     for(int x=0;x<=300;x+=2)e.sample(at(x,0),2000+uint64_t(x)*500);

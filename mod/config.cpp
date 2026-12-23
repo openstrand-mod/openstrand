@@ -1,5 +1,6 @@
 #include <algorithm>
 #include "config.h"
+#include "../common/utf8.h"
 #include <map>
 #include <stdexcept>
 #include <cctype>
@@ -11,7 +12,7 @@ Config parseConfig(const std::string& s) {
     size_t at=0;
     auto ws=[&]{while(at<s.size() && std::isspace(static_cast<unsigned char>(s[at]))) ++at;};
     auto take=[&](char c){ws(); if(at==s.size() || s[at++]!=c) throw std::runtime_error("malformed config JSON");};
-    auto str=[&](){take('"');std::string v;while(at<s.size() && s[at]!='"') {char c=s[at++];if(c<' ' || c=='\\' || static_cast<unsigned char>(c)>126) throw std::runtime_error("config strings require unescaped printable ASCII");v+=c;}take('"');return v;};
+    auto str=[&](){take('"');std::string v;while(at<s.size() && s[at]!='"') {char c=s[at++];if((c>=0&&c<' ') || c=='\\' || c==127) throw std::runtime_error("config strings require unescaped printable text");v+=c;}take('"');if(!unicode::valid(v)) throw std::runtime_error("config strings require UTF-8");return v;};
     std::map<std::string,std::string> values; std::set<std::string> strings;
     // The one nested object, test_mode: a flat object of booleans and numbers, no strings, no deeper nesting.
     std::map<std::string,std::string> test;bool testGiven=false;

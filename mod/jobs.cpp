@@ -56,7 +56,7 @@ Point point(const V& v,const std::string& what){
 }
 std::string text(const V& v,const std::string& what,size_t most,bool empty){
     if(!v.isString())bad(what+" must be text");
-    if(!route::nameText(v.string(),most,empty))bad(what+" must be "+(empty?"0":"1")+" to "+std::to_string(most)+" printable characters, no space at either end");
+    if(!route::nameText(v.string(),most,empty))bad(what+" must be "+(empty?"0":"1")+" to "+std::to_string(most)+" characters that show, no space at either end");
     return v.string();
 }
 std::string text(const V& o,const char* k,const std::string& where,size_t most,bool empty,const std::string& d){

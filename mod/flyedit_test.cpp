@@ -64,6 +64,10 @@ int main(){
      t.hand.open(true);for(char c:std::string("qqqq"))t.hand.type(c);CHECK(t.hand.cards().empty());t.hand.key(K::Take);t.hand.key(K::Down);CHECK(t.hand.open());t.hand.key(K::Close);CHECK(t.hand.open()&&t.hand.search().empty());
      for(size_t s=0;s<t.hand.shelves().size();++s){t.hand.point(s,flyedit::Hand::npos);const size_t n=t.hand.cards().size();CHECK(n>0&&n==creator::shelves()[s].count);for(int i=0;i<40;++i)t.hand.key(K::Down);CHECK(t.hand.card()/flyedit::CatalogueColumns==(n-1)/flyedit::CatalogueColumns);for(int i=0;i<40;++i)t.hand.key(K::Right);CHECK(t.hand.card()==n-1);for(int i=0;i<99;++i)t.hand.key(K::Left);CHECK(t.hand.card()==0);}
      t.hand.key(K::Close);CHECK(!t.hand.open());}
+    // In the player's language he searches in that and in English; the last letter goes whole.
+    {flyedit::Hand h(creator::items(),creator::bar());h.speaks([](const std::string& s){return s=="Watchtower"?std::string("\u041d\u0430\u0431\u043b\u044e\u0434\u0430\u0442\u0435\u043b\u044c\u043d\u0430\u044f \u0431\u0430\u0448\u043d\u044f"):s;});
+     h.open(true);for(char32_t c:std::u32string(U"\u043d\u0410\u0411\u043b\n\u200b"))h.type(c);CHECK(h.cards().size()==1&&h.cards()[0]->id=="watchtower"&&h.search()=="\u043d\u0410\u0411\u043b");
+     h.key(flyedit::Key::Erase);CHECK(h.search()=="\u043d\u0410\u0411");h.key(flyedit::Key::Close);for(char c:std::string("watcht"))h.type(char32_t(c));CHECK(!h.cards().empty()&&h.cards()[0]->id=="watchtower");}
     // Every thing of the catalogue can be placed, and every setting it offers can be turned both ways.
     {size_t turned=0;for(auto& k:creator::kinds()){if(creator::whole(k.id)||creator::together(k.id))continue;
         CHECK(!k.name.empty()&&!k.text.empty()&&k.icon!=0&&k.icon!=icons::Blank);

@@ -1,6 +1,7 @@
 // Something to play in the game (finder.h): the server's jobs and who wants to play them, read in the background; the play key; the
 // way to a job's start and back. The picture is mod_runtime_cards.cpp's.
 #include "runtime.h"
+#include "../common/tongue.h"
 namespace mod_runtime {
 #ifndef _WIN32
 #pragma GCC visibility push(hidden)
@@ -63,7 +64,7 @@ std::string Runtime::finderCommand(const std::vector<std::string>& w,uint64_t no
     return {};}
 void Runtime::tickFinder(uint64_t now){
     if(!config.jobFinder||!jobGlue)return;
-    if(!finder){finder=std::make_unique<mod::finder::Finder>(config.playerId,keyName(config.playKey));if(editor&&config.strandboxKey&&config.overlay)finder->builder(keyName(config.strandboxKey));if(!config.jobOpen.empty())finder->show(config.jobOpen);
+    if(!finder){finder=std::make_unique<mod::finder::Finder>(config.playerId,keyName(config.playKey));finder->speaks([](const std::string& t){return common::tongue::say(t);});if(editor&&config.strandboxKey&&config.overlay)finder->builder(keyName(config.strandboxKey));if(!config.jobOpen.empty())finder->show(config.jobOpen);
         note(("FINDER on: "+keyName(config.playKey)+(config.jobOpen.empty()?std::string():", opens on "+config.jobOpen)+"\n").c_str());}
     tickFinderMove(now);
     const bool world=inWorldNow()&&!pauseOnlyNow;

@@ -2,6 +2,7 @@
 #include "overlay_ui.h"
 #include "widefonts.h"
 #include "../common/tongue.h"
+#include "../common/utf8.h"
 #include "icons.h"
 #include "../vendor/imgui/imgui.h"
 #include "../vendor/imgui/imgui_internal.h"
@@ -35,7 +36,7 @@ struct Pen {
         x=std::floor(x);y=std::floor(y);
         if(shadow)d->AddText(font,size*k,{x+1,y+1.5f*k},rgb(0x000000,.6f*float(c>>24)/255),s.c_str(),nullptr,wrap*k);
         d->AddText(font,size*k,{x,y},c,s.c_str(),nullptr,wrap*k);}
-    std::string fit(ImFont* font,float size,std::string s,float most) const {if(wide(font,size,s)<=most)return s;while(s.size()>1&&wide(font,size,s+"...")>most){while(s.size()>1&&(static_cast<unsigned char>(s.back())&0xc0)==0x80)s.pop_back();s.pop_back();}while(!s.empty()&&s.back()==' ')s.pop_back();return s+"...";}
+    std::string fit(ImFont* font,float size,std::string s,float most) const {if(wide(font,size,s)<=most)return s;while(s.size()>1&&wide(font,size,s+"...")>most){s=unicode::cut(s,s.size()-1);}while(!s.empty()&&s.back()==' ')s.pop_back();return s+"...";}
     void box(float x,float y,float W,float H,ImU32 c,float r) const {d->AddRectFilled({x,y},{x+W,y+H},c,r);}
     void edge(float x,float y,float W,float H,ImU32 c,float r,float t=1) const {d->AddRect({x,y},{x+W,y+H},c,r,0,t);}
     // Dark around a panel, one mesh of rings, so it fades without steps.
@@ -243,7 +244,7 @@ void catalogue(const Pen& p,const Scene& s){
         const float side=64*k;p.tile(x.icon,b.x+16*k,b.y+16*k,side,x.tint,in,14);
         if(!x.tag.empty()){const float w=p.wide(p.f.bold,13,x.tag)+16*k;p.box(b.x+b.w-w-12*k,b.y+14*k,w,21*k,fade((x.tint&0xffffff)|0x34000000,in),10*k);p.text(p.f.bold,13,b.x+b.w-w/2-12*k,b.y+15.5f*k,fade(x.tint,in),x.tag,.5f);}
         p.text(p.f.bold,18,b.x+16*k,b.y+91*k,fade(Text,in),p.fit(p.f.bold,18,x.name,b.w-30*k));
-        std::string t=x.text;const float wrap=(b.w-30*k)/k;while(!t.empty()&&p.measure(p.f.text,15,t+"...",wrap).y>42*k){const auto space=t.find_last_of(' ');if(space!=std::string::npos&&space+24>t.size()){t.resize(space);continue;}do t.pop_back();while(!t.empty()&&(static_cast<unsigned char>(t.back())&0xc0)==0x80);if(!t.empty()&&static_cast<unsigned char>(t.back())>=0xc0)t.pop_back();}
+        std::string t=x.text;const float wrap=(b.w-30*k)/k;while(!t.empty()&&p.measure(p.f.text,15,t+"...",wrap).y>42*k){const auto space=t.find_last_of(' ');if(space!=std::string::npos&&space+24>t.size()){t.resize(space);continue;}t=unicode::cut(t,t.size()-1);}
         p.text(p.f.text,15,b.x+16*k,b.y+117*k,fade(Soft,in),t.size()<x.text.size()?t+"...":t,0,wrap);}
     const size_t all=c.cards.empty()?0:(c.cards.size()-1)/l.columns+1;if(all>l.rows){const float th=float(l.rows)*(l.cardH+l.gap)-l.gap;p.box(l.grid.x+l.grid.w+9*k,l.grid.y+th*float(first)/float(all)+dy,4*k,th*float(l.rows)/float(all),fade(rgb(0x8FA3B0,.6f),in),2*k);}
     // The one looked at.

@@ -172,7 +172,7 @@ std::string serviceRefusal(const Session& s){
 std::string config(const Session& s) {
     if(!s.secret)throw std::runtime_error("A session needs a nonzero number.");
     if(s.name.empty()||s.name.size()>32)throw std::runtime_error("Your name must have 1..32 characters.");
-    for(unsigned char c:s.name)if(c<32||c>126||c=='"'||c=='\\')throw std::runtime_error("Use a name with plain letters, numbers and spaces.");
+    if(!unicode::playerText(s.name,32)||s.name.find_first_of("\"\\")!=std::string::npos)throw std::runtime_error("Use a name without quotation marks, backslashes or invisible characters.");
 #ifndef MUTANT_GROUP_PEER
     if(s.group!=Group::None){
         if(badHostPort(s.port))throw std::runtime_error("The host port must be 1024..65435.");

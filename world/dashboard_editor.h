@@ -49,8 +49,10 @@ function signedKey(o,k,where,lo,hi){if(!has(o,k))return 0;const d=o[k];if(typeof
 function flag(o,k,where,d){if(!has(o,k))return d;if(typeof o[k]!=='boolean')bad(where+'.'+k+' must be true or false');return o[k];}
 function coordinate(v,what){if(typeof v!=='number')bad(what+' must be a number');if(!Number.isFinite(v)||Math.abs(v)>L.WorldMax)bad(what+' is outside the world (200 km)');const q=rnd(v/L.Quantum)*L.Quantum;return q===0?0:q;}
 function point(v,what){if(!Array.isArray(v)||v.length!==3)bad(what+' must be [x, y, z]');return [coordinate(v[0],what),coordinate(v[1],what),coordinate(v[2],what)];}
-function nameText(s,most,empty){if(s.length===0)return empty;if(s.length>most||s[0]===' '||s[s.length-1]===' ')return false;for(let i=0;i<s.length;++i){const c=s.charCodeAt(i);if(c<0x20||c>0x7e)return false;}return true;}
-function text(v,what,most,empty){if(typeof v!=='string')bad(what+' must be text');if(!nameText(v,most,empty))bad(what+' must be '+(empty?'0':'1')+' to '+most+' printable characters, no space at either end');return v;}
+// common/utf8.h shows() and playerText(): letters of any language, counted as characters; nothing invisible.
+const shows=c=>!(c<0x20||(c>=0x7f&&c<0xa0)||c===0xad||(c>=0x200b&&c<=0x200f)||(c>=0x2028&&c<=0x202e)||(c>=0x2060&&c<=0x206f)||(c>=0xd800&&c<=0xdfff)||(c>=0xe000&&c<=0xf8ff)||c===0xfeff||(c>=0xfff0&&c<=0xffff)||c>=0xe0000);
+function nameText(s,most,empty){if(s.length===0)return empty;if(s[0]===' '||s[s.length-1]===' ')return false;let n=0;for(const x of s){if(++n>most||!shows(x.codePointAt(0)))return false;}return true;}
+function text(v,what,most,empty){if(typeof v!=='string')bad(what+' must be text');if(!nameText(v,most,empty))bad(what+' must be '+(empty?'0':'1')+' to '+most+' characters that show, no space at either end');return v;}
 function textKey(o,k,where,most,empty,d){return has(o,k)?text(o[k],where+'.'+k,most,empty):d;}
 const idText=s=>/^[a-z0-9_-]{1,16}$/.test(s);
 function ident(v,what){if(typeof v!=='string'||!idText(v))bad(what+' must be an id: 1 to 16 of a-z, 0-9, _ and -');return v;}
@@ -376,7 +378,12 @@ function write(given,rules,id){const j=clone(given);j.objects=j.objects||[];adop
 const canonical=j=>write(j,false,true);
 const rulesText=j=>write(j,true,true);
 function localId(j){return 'local-'+crc32(bytesOf(write(j,true,false))).toString(16).padStart(8,'0');}
-const bytesOf=s=>{const b=[];for(let i=0;i<s.length;++i)b.push(s.charCodeAt(i)&255);return b;};
+const bytesOf=s=>{const b=[];for(const x of s){const c=x.codePointAt(0);if(c<0x80)b.push(c);else if(c<0x800)b.push(0xc0|c>>6,0x80|c&63);else if(c<0x10000)b.push(0xe0|c>>12,0x80|c>>6&63,0x80|c&63);else b.push(0xf0|c>>18,0x80|c>>12&63,0x80|c>>6&63,0x80|c&63);}return b;};   // UTF-8
+function textOf(b){   // UTF-8 back to text; null when it is none
+ let s='';for(let i=0;i<b.length;){const c=b[i++],more=c<0x80?0:c>=0xc2&&c<0xe0?1:c>=0xe0&&c<0xf0?2:c>=0xf0&&c<0xf5?3:-1;if(more<0||i+more>b.length)return null;
+  let v=more?c&(63>>more):c;for(let k=0;k<more;++k){const d=b[i++];if((d&0xc0)!==0x80)return null;v=v<<6|d&63;}
+  if((more===2&&v<0x800)||(more===3&&(v<0x10000||v>0x10ffff))||(v>=0xd800&&v<=0xdfff))return null;s+=String.fromCodePoint(v);}
+ return s;}
 
 // ---- Strings: mod/route.cpp base32, crc32, DSR1; mod/jobs.cpp DSJ1 -------------------------------------------------------
 const ALPHA='0123456789ABCDEFGHJKMNPQRSTVWXYZ';
@@ -399,7 +406,7 @@ function dsr1Encode(points,name){
  for(const p of points){if(!p.every(Number.isFinite))throw new Bad('a point is not a number');
   if(Math.abs(p[0]-points[0][0])>L.RouteReachMax||Math.abs(p[1]-points[0][1])>L.RouteReachMax||Math.abs(p[2]-points[0][2])>L.RouteReachMax)throw new Bad('a point is more than 100 km from the start');
   if(p.some(c=>Math.abs(c)>2e8))throw new Bad('a point is out of the world');}
- const w=[1,0,10,10,10,5,0,0,0,name.length];for(let i=0;i<name.length;++i)w.push(name.charCodeAt(i));w.push(0);
+ const called=bytesOf(name),w=[1,0,10,10,10,5,0,0,0,called.length,...called,0];
  const sx=rnd(points[0][0]/0.1),sy=rnd(points[0][1]/0.1),sz=rnd(points[0][2]/0.1);
  u32(sx>>>0,w);u32(sy>>>0,w);u32(sz>>>0,w);
  const ox=sx/10,oy=sy/10,oz=sz/10,cells=[[0,0,0]];
@@ -423,7 +430,7 @@ function dsr1Decode(str){
  const u8=()=>{if(at>=n){badRead=true;return 0;}return b[at++];};
  const u16=()=>{const lo=u8();return lo|(u8()<<8);};
  const i32=()=>{let v=0;for(let i=0;i<4;++i)v|=u8()<<(8*i);return v;};
- const txt=()=>{const len=u8();if(at+len>n){badRead=true;return '';}let t='';for(let i=0;i<len;++i)t+=String.fromCharCode(b[at+i]);at+=len;return t;};
+ const txt=()=>{const len=u8();if(at+len>n){badRead=true;return '';}const t=textOf(b.slice(at,at+len));at+=len;if(t===null){badRead=true;return '';}return t;};
  const vari=()=>{let z=0;for(let i=0;i<4;++i){const c=u8();if(badRead)return 0;z+=(c&127)*Math.pow(2,7*i);if(!(c&128)){if(i&&!c)badRead=true;return z;}}badRead=true;return 0;};
  const zg=()=>{const z=vari();return z%2?-Math.floor(z/2)-1:Math.floor(z/2);};
  const version=u8(),flags=u8();if(badRead)return no(damaged);
@@ -437,8 +444,8 @@ function dsr1Decode(str){
   if(!dx&&!dz&&!dy)return no('Two points of that route are the same.');cx+=dx;cz+=dz;cy+=dy;points.push([ox+cx*0.25,oy+cy*0.5,oz+cz*0.25]);}
  if(at+4!==n)return no(damaged);
  let why='';
- if(!nameText(r.name,32,false))why='the name is 1 to 32 printable characters (letters, digits, punctuation), no space at either end';
- else if(!nameText(r.author,24,true))why="the author's name is at most 24 printable characters, no space at either end";
+ if(!nameText(r.name,32,false))why='the name is 1 to 32 characters that show, no space at either end';
+ else if(!nameText(r.author,24,true))why="the author's name is at most 24 characters that show, no space at either end";
  else if(r.width<L.WidthMin||r.width>L.WidthMax)why='the corridor is 2 to 100 m wide';
  else if(r.startRadius<2||r.startRadius>50||r.finishRadius<2||r.finishRadius>50)why='the start and finish zones have a radius of 2 to 50 m';
  else if(r.grace>L.GraceMax)why='the grace is at most 60 s';
@@ -474,7 +481,7 @@ function decodePaste(str){
  const c=(b[0]|b[1]<<8|b[2]<<16|b[3]<<24)>>>0,z=b.slice(4);
  if(crc32(z)!==c)return {why:damaged};
  const json=decompress(z,L.BytesMax);if(!json)return {why:damaged};
- let t2='';for(let i=0;i<json.length;++i)t2+=String.fromCharCode(json[i]);return parse(t2);}
+ const text2=textOf(json);return text2===null?{why:damaged}:parse(text2);}
 )JS"
 R"JS(
 // ---- The draft: the editing operations ----------------------------------------------------------------------------------

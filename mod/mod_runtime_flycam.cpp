@@ -4,6 +4,8 @@
 #include "assets.h"
 #include "buildkinds.h"
 #include "scenejob.h"
+#include "../common/tongue.h"
+#include "../common/utf8.h"
 #include "cargokinds.h"
 #include "vehiclekinds.h"
 #include "skykinds.h"
@@ -273,7 +275,7 @@ bool flycamAllowed(Runtime& r){return r.inWorldNow()&&!(r.cache.local.flags&(ds:
         else if(!flycamApis.observer.available())why="the world cannot follow the camera in this game build";
         if(!why.empty()||!flycamStart(flyResume,why)){strandboxSay("cannot leave Sam now: "+why);strandboxShow();return;}
         flyResume.reset();flyReturn=FlyReturn::No;flyEditing=true;flyingKey=config.strandboxKey?config.strandboxKey:0xffffu;flyBlood.reset();flyBloodAt=0;
-        if(flySongs()||!flyHand)flyHand=std::make_unique<mod::flyedit::Hand>(mod::creator::items(),mod::creator::bar());
+        if(flySongs()||!flyHand){flyHand=std::make_unique<mod::flyedit::Hand>(mod::creator::items(),mod::creator::bar());flyHand->speaks([](const std::string& t){return common::tongue::say(t);});}
         if(!flyPainter)flyPainter=std::make_unique<mod::creator::Painter>([this](double x,double y,double z){const auto g=groundUnder(x,y,z);return g.found&&std::fabs(g.z-z)<60?double(g.z):z;});
         flyKits();flyHand->mine(mod::creator::mine(*editor));
         editor->ground([this](double x,double z,double y)->std::optional<double>{const auto g=groundUnder(x,z,y);if(g.found&&std::fabs(g.z-y)<60)return double(g.z);return std::nullopt;});
@@ -453,8 +455,8 @@ bool flycamAllowed(Runtime& r){return r.inWorldNow()&&!(r.cache.local.flags&(ds:
             if(p.kind==P::Up||p.kind==P::Down){const size_t n=flyIdeas.size();flyIdea=p.kind==P::Down?(flyIdea+1)%n:(flyIdea+n-1)%n;flyTyped=flyIdeas[flyIdea];flyReady=true;continue;}
             if(flyReady&&p.kind==P::Char)flyTyped.clear();   // his own words instead of the ready ones
             flyReady=false;
-            if(p.kind==P::Char){if(p.ch>=0x20&&p.ch<0x7f&&flyTyped.size()<flyAsks.most)flyTyped+=char(p.ch);}
-            else if(p.kind==P::Back){if(!flyTyped.empty())flyTyped.pop_back();}
+            if(p.kind==P::Char){if(unicode::shows(p.ch)&&unicode::characters(flyTyped)<flyAsks.most)unicode::append(flyTyped,p.ch);}
+            else if(p.kind==P::Back){if(!flyTyped.empty())flyTyped=unicode::cut(flyTyped,flyTyped.size()-1);}
             else if(p.kind==P::Escape){flyThen.clear();flyWrite(false);return true;}
             else if(p.kind==P::Enter){const auto r=editor->apply((flyKeeps?"keep ":"write ")+flyTyped,{},now);if(r.ok&&r.effect==mod::jobeditor::Effect::Keep)flyKeep(r.file,r.text);note(("STRANDBOX write: "+routeJson(r.line)+"\n").c_str());
                 flySay=r.line;flyGood=r.ok;flySaidAt=now;flySayUntil=now+3500;if(r.ok){flyWrite(false);if(!flyThen.empty())flyDeed(std::exchange(flyThen,std::string()),now);}return true;}}
@@ -564,7 +566,7 @@ bool flycamAllowed(Runtime& r){return r.inWorldNow()&&!(r.cache.local.flags&(ds:
         if(catalogue!=flyKeys){flyKeys=catalogue;if(catalogue){if(editorKeys.take)editorKeys.take();flyCursor=false;const auto z=mod::overlay::size();flyCx=float(z.first)/2;flyCy=float(z.second)/2;flyClick=click;}else if(editorKeys.give)editorKeys.give();}
         if(catalogue){
             using P=mod::chat::Press;using K=mod::flyedit::Key;auto presses=editorKeys.presses?editorKeys.presses():std::vector<P>{};presses.insert(presses.end(),chatScripted.begin(),chatScripted.end());chatScripted.clear();
-            for(auto& x:presses)switch(x.kind){case P::Char:if(x.ch<0x7f)flyHand->type(char(x.ch));break;case P::Back:flyHand->key(K::Erase);break;case P::Escape:flyHand->key(K::Close);break;case P::Enter:flyHand->key(K::Take);break;
+            for(auto& x:presses)switch(x.kind){case P::Char:flyHand->type(x.ch);break;case P::Back:flyHand->key(K::Erase);break;case P::Escape:flyHand->key(K::Close);break;case P::Enter:flyHand->key(K::Take);break;
                 case P::Up:flyHand->key(K::Up);break;case P::Down:flyHand->key(K::Down);break;case P::Left:flyHand->key(K::Left);break;case P::Right:flyHand->key(K::Right);break;default:break;}
             const auto z=mod::overlay::size();
             if(!flyCursor){flyCx=float(z.first)/2;flyCy=float(z.second)/2;}   // the pointer begins in the middle, once the picture's size is known

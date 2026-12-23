@@ -136,6 +136,16 @@ int main(){
         CHECK(unicode::valid("a\nb")&&!unicode::validText("a\nb")&&!unicode::validText("a\x7f")&&unicode::validText(""));
         CHECK(unicode::cut("ab\xc3\xa9",3)=="ab"&&unicode::cut("ab\xc3\xa9",4)=="ab\xc3\xa9"&&unicode::cut("abc",2)=="ab");
         CHECK(unicode::cut("\xe2\x82\xac\xe2\x82\xac",5)=="\xe2\x82\xac");
+        // What a player writes for others: letters of any language, nothing that hides or turns the line, counted in characters.
+        for(const char* good:{"Porter","\u0414\u043e\u0441\u0442\u0430\u0432\u043a\u0430 7","\u914d\u8fbe\u5458","\uc0d8 \ud3ec\ud130","Zo\u00eb","\u00c5se & Bj\u00f8rn!"})CHECK(unicode::playerText(good,12));
+        for(const char* bad:{""," a","a ","a\tb","a\u200bb","\u202eabc","a\u00adb","\ue000","\ufeffa","a\x7f","\xff","\u2028"})CHECK(!unicode::playerText(bad,12));
+        CHECK(unicode::playerText("\u914d\u8fbe\u5458",3)&&!unicode::playerText("\u914d\u8fbe\u5458",2));
+        CHECK(unicode::playerTextOf("  Zo\u00eb\u200b\xff\n ",24)=="Zo\u00eb"&&unicode::playerTextOf(" \t ",24).empty());
+        CHECK(unicode::playerTextOf("\u914d\u8fbe\u5458",24,8)=="\u914d\u8fbe"&&unicode::playerTextOf("\u914d\u8fbe\u5458",1)=="\u914d"&&unicode::playerTextOf("ab cd",3)=="ab");
+        {auto v=json::Parser::parse("\"\\ud83d\\ude00 \\u914d \\ud83d\"");CHECK(v.string()=="\xf0\x9f\x98\x80 \u914d \xed\xa0\xbd");}   // two halves are one character
+        CHECK(unicode::first("a\u914db",2)=="a\u914d"&&unicode::characters("a\u914db")==3);
+        CHECK(unicode::small("\u0414\u041e\u041c \u0401 \u00c5 \u0141 \u03a9 \u017d ABC \u00d7")=="\u0434\u043e\u043c \u0451 \u00e5 \u0142 \u03c9 \u017e abc \u00d7");
+        CHECK(unicode::units("a\u914d\xff\xf0\x9f\x98\x80")==std::u16string(u"a\u914d\U0001f600"));
     }
     // JSON quoting: control characters escaped (the unit census's own quote left them raw: invalid JSON).
     {

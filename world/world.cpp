@@ -294,13 +294,14 @@ std::string World::pass(std::map<std::string,Pass>& passes,const std::string& ac
     if(!passText(text)||passes.count(text))bad("no fresh ticket could be made");
     passes[text]=Pass{account,relayId,now,0};dirty_=true;return text;
 }
+// The launcher's name for its player (short, letters of any language): what the others see, instead of a placeholder or Steam name.
+static bool playerNameText(const std::string& name){return name.size()<=MaxNameBytes&&unicode::playerText(name,MaxNameBytes);}
 json::Value World::apiTicket(const std::string& account,int64_t now,const std::string& name,const AccountSource& source){
     std::lock_guard<std::mutex> g(lock_);
     if(policy_.identity!="keys")bad("this server has no player keys (identity none): its game sign-in needs no ticket");
     if(!identity::accountIsKey(account))bad("a ticket is for a player's key");
     auto& player=playerFor(account,"ticket",source);
-    // The launcher's name for its player (printable, short): what the others see, instead of a placeholder or Steam name.
-    bool printable=!name.empty()&&name.size()<=MaxNameBytes;for(unsigned char c:name)printable=printable&&c>=32&&c<127;
+    const bool printable=playerNameText(name);
 #ifndef MUTANT_TICKET_NAME
     if(printable&&player.name!=name){player.name=name;++changes_;}
 #else
@@ -316,12 +317,6 @@ json::Value World::apiRelayToken(const std::string& account,uint64_t relayId,int
     playerFor(account,"relay token",source);
     Value out=Value::object();out.set("format",1);out.set("token",pass(relayTokens_,account,relayId,now));out.set("relay_id",int64_t(relayId));out.set("expires",now+RelayTokenUnusedSeconds);
     note("relay token for "+playerId(account));return out;
-}
-// The launcher's name for its player (printable, short): what the others see, instead of a placeholder or Steam name.
-static bool playerNameText(const std::string& name){
-    if(name.empty()||name.size()>MaxNameBytes)return false;
-    for(unsigned char c:name)if(c<32||c>=127)return false;
-    return true;
 }
 json::Value World::apiNoticeToken(const std::string& account,int64_t now,const std::string& colour,uint64_t relayId,const AccountSource& source,const std::string& name){
     std::lock_guard<std::mutex> g(lock_);

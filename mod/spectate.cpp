@@ -2,6 +2,7 @@
 #include "image.h"
 #include "localplayer.h"
 #include "codepins.h"
+#include "../common/utf8.h"
 #include <algorithm>
 #include <atomic>
 #include <cctype>
@@ -32,14 +33,8 @@ bool finiteTransform(const puppet::Transform& t){
     for(float x:t.rotation)if(!std::isfinite(x))return false;
     return true;
 }
-std::u16string asciiWide(const std::string& s){
-    std::u16string out;out.reserve(s.size());
-    for(unsigned char c:s)if(c>=0x20&&c<0x7f)out.push_back(char16_t(c));
-    return out;
-}
 std::string cleanName(const std::string& raw,uint64_t id){
-    std::string out;
-    for(unsigned char c:raw)if(c>=0x20&&c<0x7f&&out.size()<32)out.push_back(char(c));
+    const std::string out=unicode::playerTextOf(raw,32);
     return out.empty()?"Player "+std::to_string(id):out;
 }
 }
@@ -408,7 +403,7 @@ std::vector<std::u16string> Controller::takeNotices(){
 void Controller::showCaption(){
     if(!hud_.show)return;
     if(hudShown_&&hud_.hide)hud_.hide();
-    hudShown_=hud_.show(u"Spectating (Esc to return)",u"Watching "+asciiWide(targetName_));
+    hudShown_=hud_.show(u"Spectating (Esc to return)",u"Watching "+unicode::units(targetName_));
 }
 
 bool Controller::cameraAlive(){
@@ -543,7 +538,7 @@ bool Controller::enterTarget(const LocalContext& local,const Target& t,bool swit
         o<<"SPECTATE watching "<<targetId_<<" ("<<targetName_<<") body=0x"<<std::hex<<targetBody_<<" camera=0x"<<camera_<<std::dec<<"\n";
         log_(o.str());
     }
-    notices_.push_back(u"Watching "+asciiWide(targetName_)+u". Press Esc to return.");
+    notices_.push_back(u"Watching "+unicode::units(targetName_)+u". Press Esc to return.");
     return true;
 }
 

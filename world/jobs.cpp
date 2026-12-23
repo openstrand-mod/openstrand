@@ -2,6 +2,7 @@
 #include "api.h"
 #include "../mod/route.h"   // the document's name rule and the track's base32
 #include "../mod/jobs.h"    // digest32: the relay names a job by its digest's first four bytes
+#include "../common/utf8.h"
 #include <algorithm>
 #include <cmath>
 #include <limits>
@@ -88,12 +89,10 @@ bool eventKind(const std::string& k){
     for(const char* n:{"started","checkpoint","stage","trigger","delivered","objective","breach","area_in","area_out","finished","failed","points"})if(k==n)return true;
     return false;}
 std::string newId(uint64_t n){const char* digits="0123456789abcdefghjkmnpqrstvwxyz";std::string out(12,'0');for(size_t i=12;i>0;){out[--i]=digits[n&31];n>>=5;}return out;}
-// A player's name as a job document, a run and a convoy row take it (mod::route::nameText: 1..24 printable ASCII
-// characters, no space at either end): other characters dropped, spaces at the ends cut, "Porter" when nothing is left.
+// A player's name as a job document, a run and a convoy row take it (mod::route::nameText: 1..24 characters
+// that show, no space at either end): other characters dropped, spaces at the ends cut, "Porter" when nothing is left.
 std::string jobName(const std::string& raw){
-    std::string s;for(unsigned char c:raw)if(c>=0x20&&c<=0x7e)s+=char(c);
-    auto trim=[](std::string& t){size_t a=t.find_first_not_of(' ');t=a==std::string::npos?std::string():t.substr(a);while(!t.empty()&&t.back()==' ')t.pop_back();};
-    trim(s);if(s.size()>mod::route::AuthorMax)s.resize(mod::route::AuthorMax);trim(s);
+    const std::string s=unicode::playerTextOf(raw,mod::route::AuthorMax);
 #ifndef MUTANT_JOB_NAME
     if(!mod::route::nameText(s,mod::route::AuthorMax,false))return "Porter";
 #endif

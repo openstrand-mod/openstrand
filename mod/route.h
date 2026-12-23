@@ -39,7 +39,7 @@ struct Route {
 };
 // The checks of one route's fields (caps, ranges, text); "" when it may be encoded, else why not.
 std::string invalid(const Route&);
-bool nameText(const std::string&,size_t most,bool empty);   // printable ASCII, no leading or trailing space
+bool nameText(const std::string&,size_t most,bool empty);   // letters of any language, `most` characters, nothing invisible, no leading or trailing space (../common/utf8.h playerText)
 
 // ---- Geometry (flat) ---------------------------------------------------------------------------------------------
 double ground(const Point& a,const Point& b);           // distance on the ground

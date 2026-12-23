@@ -1,7 +1,6 @@
 #include "hudcover.h"
-#include <cstdio>
+#include "../common/test_support.h"
 #include <vector>
-#define CHECK(x) do{if(!(x)){std::printf("FAIL %d: %s\n",__LINE__,#x);return 1;}}while(0)
 using mod::hudcover::Cover;
 int main(){
     Cover c;bool vis=true;std::vector<std::pair<uint64_t,bool>> calls;auto show=[&](uint64_t e,bool on){calls.push_back({e,on});vis=on;};
@@ -25,4 +24,5 @@ int main(){
     using mod::hudcover::plain;
     CHECK(plain(u"Bea: hello")=="Bea: hello"&&plain(u"<color name=blue>Bea</color>: 3 < 4")=="Bea: 3 < 4"&&plain(u"caf\u00e9 \u2192 \U0001F44D")=="caf\xc3\xa9 \xe2\x86\x92 \xf0\x9f\x91\x8d");
     CHECK(plain(std::u16string{u'a',char16_t(0xd800),u'b',u'\n',u'c'})=="a?b c");
+    if(failures)return 1;
     std::puts("hudcover: ok");return 0;}

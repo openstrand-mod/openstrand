@@ -1,5 +1,6 @@
 #include "route.h"
 #include "image.h"
+#include "../common/utf8.h"
 #include <algorithm>
 #include <array>
 #include <cctype>
@@ -50,14 +51,12 @@ bool nameText(const std::string& s,size_t most,bool empty){
     return s.size()<=255;(void)most;(void)empty;
 #endif
     if(s.empty())return empty;
-    if(s.size()>most||s.front()==' '||s.back()==' ')return false;
-    for(unsigned char c:s)if(c<0x20||c>0x7e)return false;
-    return true;
+    return unicode::playerText(s,most);
 }
 std::string invalid(const Route& r){
     const Rules& u=r.rules;
-    if(!nameText(r.name,NameMax,false))return "the name is 1 to 32 printable characters (letters, digits, punctuation), no space at either end";
-    if(!nameText(r.author,AuthorMax,true))return "the author's name is at most 24 printable characters, no space at either end";
+    if(!nameText(r.name,NameMax,false))return "the name is 1 to 32 characters that show, no space at either end";
+    if(!nameText(r.author,AuthorMax,true))return "the author's name is at most 24 characters that show, no space at either end";
 #ifndef MUTANT_ROUTE_RANGE
     if(u.width<WidthMin||u.width>WidthMax)return "the corridor is 2 to 100 m wide";
     if(u.startRadius<RadiusMin||u.startRadius>RadiusMax||u.finishRadius<RadiusMin||u.finishRadius>RadiusMax)return "the start and finish zones have a radius of 2 to 50 m";

@@ -206,7 +206,7 @@ public:
     void show(){if(active_)shown_=true;}
     void hide(){shown_=false;level_=std::min(level_,1u);}
     void key(Key,const Here&,uint64_t now);
-    void type(char);                                    // a typed character on a text row (printable ASCII)
+    void type(char32_t);                                // a typed character on a text row
     unsigned level() const {return level_;}             // 0 pages, 1 rows, 2 a row's numbers, 3 typing
     Page page() const {return Page(page_);}
     size_t row() const {return row_;}

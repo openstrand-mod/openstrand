@@ -40,6 +40,7 @@ KINDS = {
     'utf8-validator': (re.compile(r'0x[cC]2&&|>=0x[cC]2'), ['common/utf8.h'], {
                       'mod/hudtext.cpp': 1,        # decoders of code points for drawing glyphs, not validators
                       'mod/trapopts.h': 1,
+                      'world/dashboard_editor.h': 1,   # the page's own decoder, in JavaScript
                   }),
     'utf8-cutter': (re.compile(r'&0x[cC]0\)==0x80'), ['common/utf8.h'], {
                       'mod/ui.cpp': 1,             # a backspace: drops a whole last character, not a cut to a size

@@ -119,7 +119,7 @@ void field(const Pen& p,const Node& n,float x,float y,float w,float h){
     if(focus&&n.is==Is::Field&&padUsed()){Act a;a.what=Act::Click;a.id=n.id;a.pad=true;act(a);}   // the launcher's own keyboard for a controller
     ImGui::EndDisabled();ImGui::PopStyleColor(3);ImGui::PopFont();
     if(was&&!n.lines&&n.is==Is::Field&&ImGui::IsKeyPressed(ImGuiKey_Enter,false))sent=true;
-    if(changed&&n.is==Is::Field){if(n.most&&e.now.size()>n.most)e.now.resize(n.most);e.given=e.now;Act a;a.what=Act::Type;a.id=n.id;a.text=e.now;act(a);}
+    if(changed&&n.is==Is::Field){if(n.most)e.now=n.bytes?unicode::cut(e.now,n.most):unicode::first(e.now,n.most);e.given=e.now;Act a;a.what=Act::Type;a.id=n.id;a.text=e.now;act(a);}
     ImGui::PopID();}
 void combo(const Pen& p,const Node& n,float x,float y,float w,float h){
     const auto i=hit(p,"c",n.id,x,y,w,h,n.enabled);help(i,n.help);ImGui::PushID(n.id);
@@ -220,7 +220,7 @@ void home(const Pen& p,const Scene& s,float x,float y,float w,float h){
         for(int g=3;g>0;--g)p.d->AddCircleFilled({cx,cy},r+float(g)*3*p.k,rgb(0x3FBFD4,.05f));p.d->AddCircleFilled({cx,cy},r,rgb(0x16414D));p.d->AddCircle({cx,cy},r,rgb(0x8BE0FF,.6f),0,1.4f*p.k);
         std::string first;if(!m.name.empty())first=std::string(1,char(std::toupper(static_cast<unsigned char>(m.name[0]))));p.text(p.f.bold,21,cx,cy-14.5f*p.k,Text,first,.5f);
         p.text(p.f.text,13.5f,cx+r+18*p.k,fy+9*p.k,Soft,say("The name your friends see"));
-        Node n;n.id=m.nameId;n.is=Is::Field;n.text=m.name;n.hint=say("Your name");n.most=32;field(p,n,cx+r+16*p.k,fy+30*p.k,236*p.k,37*p.k);
+        Node n;n.id=m.nameId;n.is=Is::Field;n.text=m.name;n.hint=say("Your name");n.most=32;n.bytes=true;field(p,n,cx+r+16*p.k,fy+30*p.k,236*p.k,37*p.k);
         const float sx=cx+r+282*p.k;p.d->AddLine({sx-16*p.k,fy+18*p.k},{sx-16*p.k,fy+foot-18*p.k},Hair,p.k);const float room=x+w-22*p.k-sx;p.text(p.f.text,13.5f,sx,fy+13*p.k,Soft,say("Your story"));p.text(p.f.text,Body,sx,fy+35*p.k,Text,p.fit(p.f.text,Body,m.story,room));}
 }
 // While the game runs.

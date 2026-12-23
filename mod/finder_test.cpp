@@ -58,6 +58,9 @@ int main(){
     // Searching, shelves, and nothing found.
     f.open(t);for(char32_t x:std::u32string(U"titan"))f.type(x);c=f.catalogue(r,2,t);CHECK(c.cards.size()==1&&c.cards[0].facts.find("Boss")!=std::string::npos&&c.cards[0].facts.find("shove")!=std::string::npos);
     f.type(U'x');CHECK(f.catalogue(r,2,t).cards.empty()&&!f.catalogue(r,2,t).nothing.empty());f.key(Key::Back,r,t);CHECK(f.shown());f.key(Key::Back,r,t);CHECK(!f.shown());
+    // In his own language too, in any letters.
+    {Finder e(7,"F11");e.speaks([](const std::string& s){return s=="Parcel"?std::string("\u5305\u88f9"):s;});e.jobs({job("aaaaaaaaaaa1","Hill","0a",{"race"},true,"message",5),job("aaaaaaaaaaa2","Parcel","0b",{"coop"},false,"message",0)});e.open(t);
+     e.type(U'\u5305');auto x=e.catalogue(r,2,t);CHECK(x.cards.size()==1&&x.cards[0].name=="Parcel"&&x.search=="\u5305");}
     // A link opens on its job once the list is there.
     Finder g(1,"F11");g.show("aaaaaaaaaaa2");CHECK(!g.shown());g.jobs({job("aaaaaaaaaaa1","Hill","0a",{"race"},true,"message",5),job("aaaaaaaaaaa2","Parcel","0b",{"coop"},false,"message",0)});CHECK(g.shown()&&g.catalogue(r,2,t).cards[g.catalogue(r,2,t).card].name=="Parcel");
     Finder n(1,"F11");n.show("zzzzzzzzzzz2");n.jobs({});CHECK(!n.shown()&&n.hint(r,t).text.find("not on this server")!=std::string::npos);

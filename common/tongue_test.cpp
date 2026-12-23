@@ -1,9 +1,9 @@
 // The player's language (tongue.h): what a table says of whole lines, lines with places in them, several sentences, and what it does not know.
+#define TEST_LABEL "tongue"
 #include "tongue.h"
+#include "test_support.h"
 #include <cstdio>
 using namespace common::tongue;
-static unsigned failures=0;
-#define CHECK(...) do{if(!(__VA_ARGS__)){std::fprintf(stderr,"tongue oracle: %s (line %d)\n",#__VA_ARGS__,__LINE__);++failures;}}while(0)
 int main(){
     std::string why;
     const Table t("# a comment\n@name\tDeutsch\nPlay\tSpielen\nGenerator\tGenerator\nWatchtower\tWachturm\nPlace {1}\t{1} hinstellen\nHold {1}\tHalte {1}\nLeave {1}\t{1} verlassen\nBuild with {1}\tMit {1} bauen\n{1} x{#2}\t{#2} mal {1}\n[New] {1}\t[Neu] {1}\n{1} is busy.\t{1} hat zu tun.\n{1} is far away. Travel there first.\tZu {1} musst du erst reisen.\nNot done: {1}\tNicht gemacht: {1}\nGo to the start of {1}\tZum Start von {1}\n{#1} m away\t{#1} m entfernt\n{#1} players here\t{#1} Spieler hier\n"

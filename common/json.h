@@ -90,6 +90,11 @@ private:
     void ws(){while(at_<t_.size()&&(t_[at_]==' '||t_[at_]=='\t'||t_[at_]=='\n'||t_[at_]=='\r'))++at_;}
     bool take(char c){if(at_<t_.size()&&t_[at_]==c){++at_;return true;}return false;}
     void word(const char* w){for(;*w;++w)if(!take(*w))bad("bad literal");}
+    unsigned hex4(){
+        if(at_+4>t_.size())bad("short \\u");
+        unsigned v=0;
+        for(int i=0;i<4;++i){char h=t_[at_++];v<<=4;if(h>='0'&&h<='9')v|=unsigned(h-'0');else if(h>='a'&&h<='f')v|=unsigned(h-'a'+10);else if(h>='A'&&h<='F')v|=unsigned(h-'A'+10);else bad("bad \\u");}
+        return v;}
     std::string str(){
         if(!take('"'))bad("string expected");
         std::string out;
@@ -105,11 +110,13 @@ private:
             case '"':case '\\':case '/':out+=e;break;
             case 'b':out+='\b';break;case 'f':out+='\f';break;case 'n':out+='\n';break;case 'r':out+='\r';break;case 't':out+='\t';break;
             case 'u':{
-                if(at_+4>t_.size())bad("short \\u");
-                unsigned v=0;
-                for(int i=0;i<4;++i){char h=t_[at_++];v<<=4;if(h>='0'&&h<='9')v|=unsigned(h-'0');else if(h>='a'&&h<='f')v|=unsigned(h-'a'+10);else if(h>='A'&&h<='F')v|=unsigned(h-'A'+10);else bad("bad \\u");}
+                unsigned v=hex4();
+                if(v>=0xd800&&v<0xdc00&&at_+1<t_.size()&&t_[at_]=='\\'&&t_[at_+1]=='u'){   // two halves: one character
+                    const size_t back=at_;at_+=2;const unsigned low=hex4();
+                    if(low>=0xdc00&&low<0xe000){v=0x10000+((v-0xd800)<<10)+(low-0xdc00);out+=char(0xf0|(v>>18));out+=char(0x80|((v>>12)&0x3f));out+=char(0x80|((v>>6)&0x3f));out+=char(0x80|(v&0x3f));break;}
+                    at_=back;}
                 if(v<0x80)out+=char(v);else if(v<0x800){out+=char(0xc0|(v>>6));out+=char(0x80|(v&0x3f));}
-                else{out+=char(0xe0|(v>>12));out+=char(0x80|((v>>6)&0x3f));out+=char(0x80|(v&0x3f));}   // surrogate halves pass through as they are
+                else{out+=char(0xe0|(v>>12));out+=char(0x80|((v>>6)&0x3f));out+=char(0x80|(v&0x3f));}   // half a character alone passes through as it is: no text rule takes it
                 break;}
             default:bad("bad escape");}
         }}

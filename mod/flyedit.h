@@ -86,7 +86,8 @@ public:
     bool open() const {return open_;}
     void open(bool on);
     void key(Key);                             // on the controller and on the keyboard
-    void type(char);                           // a letter of the search
+    void type(char32_t);                       // a letter of the search
+    void speaks(std::function<std::string(const std::string&)> f){words_=std::move(f);}   // what a line is in the player's language: he searches in that too
     void point(size_t shelf,size_t card);      // the pointer is over this one (npos: none)
     const std::string& search() const {return search_;}
     const std::vector<std::string>& shelves() const {return shelves_;}
@@ -107,7 +108,7 @@ public:
     std::string text(const Aim&,const Seen&,bool pad) const;
 private:
     std::vector<Item> items_;std::vector<std::string> bar_,shelves_;size_t slot_=0;std::string before_;std::map<std::string,size_t> look_;
-    bool open_=false;size_t shelf_=0,card_=0;std::string search_,taken_,doomed_;   // doomed_: the card whose delete button was pressed once
+    bool open_=false;size_t shelf_=0,card_=0;std::string search_,taken_,doomed_;std::function<std::string(const std::string&)> words_;   // doomed_: the card whose delete button was pressed once
     size_t row_=0;bool job_=false,help_=false;std::string rowOf_;
     Buttons was_;
     Buttons held_=all();        // held since before: nothing until let go (the key that starts the flight also ends it)

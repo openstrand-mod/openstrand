@@ -318,12 +318,12 @@ static void storageBounds(){
     for(size_t i=0;i<JobLikesMax;++i)CHECK(s.call("POST","job-like",object({{"id",pub.get("id")}}),s.token("fan"+std::to_string(i),false)).status==200);
     CHECK(s.call("POST","job-like",object({{"id",pub.get("id")}}),s.token("late",false)).status==403);
 }
-// Names the document takes (review: a name of spaces became "" and the world file was refused): ASCII printable, no
-// space at either end, "Porter" when nothing is left; a convoy row names each member once.
+// Names the document takes (review: a name of spaces became "" and the world file was refused): letters of
+// any language, no space at either end, "Porter" when nothing is left; a convoy row names each member once.
 static void namesAndConvoys(){
     Server s;s.w.signIn("ann","   ","g");s.w.signIn("bob","Zo\xC3\xAB ","g");auto a=s.token("ann"),b=s.token("bob");
     auto pub=s.publish(document(),a);CHECK(s.fetch(pub).get("author").get("name").string()=="Porter");
-    s.now+=60000;auto pubB=s.publish(document(310),b);CHECK(s.fetch(pubB).get("author").get("name").string()=="Zo");
+    s.now+=60000;auto pubB=s.publish(document(310),b);CHECK(s.fetch(pubB).get("author").get("name").string()=="Zo\xC3\xAB");
     auto doc=s.fetch(pub);auto trace=track(doc);
     // Ann starts convoy 5, Bob joins, Ann starts again within the countdown's window (her first run abandoned): the
     // convoy is the two of them, once each.
