@@ -3534,6 +3534,7 @@ A walked path fades after {#1} days unless it is walked again.	Un chemin emprunt
 It has {#1} now.	Il a maintenant {#1}.
 
 # ==== Pages and messages the game itself draws: the keys (F1), the server (P), the players (O), hand-over, travel, what became of a build
+Co-op keys	Touches de la coop
 This page	Cette page
 Mark a bug for the report	Marquer un bogue pour le rapport
 Build your own job, from the air	Créez votre mission, vue du ciel

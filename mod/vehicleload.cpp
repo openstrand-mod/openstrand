@@ -1,3 +1,4 @@
+#include "../common/utf8.h"
 #include "vehicleload.h"
 #ifdef _WIN32
 #define WIN32_LEAN_AND_MEAN
@@ -214,7 +215,7 @@ Step Desk::press(const handover::Choice& choice,const std::optional<Target>& tar
             handover::Say s;s.op=handover::Op::Withdraw;s.id=o.id;s.dest=destName(o.dest);send(s);o.phase=Phase::Withdrawing;o.sentAt=now;note("LOAD withdraw "+o.id);
             return take();}}
     if(!target)return take();
-    if(choice.refused){std::string t=choice.refused;line(std::u16string(t.begin(),t.end()));note(std::string("LOAD nothing offered: ")+choice.refused);return take();}
+    if(choice.refused){std::string t=choice.refused;line(unicode::units(t));note(std::string("LOAD nothing offered: ")+choice.refused);return take();}
     Out o;o.ref=refBase_+std::to_string(++serial_);o.hash=choice.hash;o.index=choice.index;o.to=target->owner;o.owner=target->name;o.kind=target->kind;o.dest=destFor(target->kind);o.sentAt=now;
     handover::Say s;s.op=handover::Op::Offer;s.ref=o.ref;s.to=o.to;s.me=me_;s.hash=o.hash;s.at=here;s.area=area;s.dest=destName(o.dest);send(s);
     out_[o.ref]=o;++counts_.offered;

@@ -1,3 +1,4 @@
+#include "../common/utf8.h"
 #include "rescue.h"
 #include "codepins.h"
 #include "gamelayout.h"
@@ -122,7 +123,7 @@ std::u16string named(const std::string& name){
     while(!n.empty()&&n.back()==u' ')n.pop_back();
     return n.empty()?u"A player":n;
 }
-std::u16string number(unsigned v){auto s=std::to_string(v);return std::u16string(s.begin(),s.end());}
+std::u16string number(unsigned v){auto s=std::to_string(v);return unicode::units(s);}
 }
 std::u16string givenLine(const std::string& name,unsigned percent){
     auto n=named(name);if(n==u"A player")n=u"a player";

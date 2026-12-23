@@ -3534,6 +3534,7 @@ A walked path fades after {#1} days unless it is walked again.	Un camino recorri
 It has {#1} now.	Ahora tiene {#1}.
 
 # ==== Pages and messages the game itself draws: the keys (F1), the server (P), the players (O), hand-over, travel, what became of a build
+Co-op keys	Teclas del cooperativo
 This page	Esta página
 Mark a bug for the report	Marcar un error para el informe
 Build your own job, from the air	Crea tu propio trabajo, desde el aire

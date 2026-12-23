@@ -1,3 +1,4 @@
+#include "../common/utf8.h"
 #include "grouppings.h"
 #include "../common/hash.h"
 #include "nametag.h"
@@ -82,7 +83,7 @@ std::u16string pingLine(const std::string& name,double metres){
     if(metres<5)return n+u" pinged a place here.";
     std::string d=metres<1000?std::to_string(long(std::lround(metres)))+" m":std::to_string(long(std::lround(metres/100)))+" km";
     if(metres>=1000)d.insert(d.size()-4,".");   // tenths of a kilometre
-    return n+u" pinged a place "+std::u16string(d.begin(),d.end())+u" away.";
+    return n+u" pinged a place "+unicode::units(d)+u" away.";
 }
 PingPress::Kind PingPress::fire(Kind k,uint64_t now){
     fired_=true;

@@ -3534,6 +3534,7 @@ A walked path fades after {#1} days unless it is walked again.	Ein gelaufener We
 It has {#1} now.	Jetzt sind es {#1}.
 
 # ==== Pages and messages the game itself draws: the keys (F1), the server (P), the players (O), hand-over, travel, what became of a build
+Co-op keys	Koop-Tasten
 This page	Diese Seite
 Mark a bug for the report	Einen Fehler für den Bericht markieren
 Build your own job, from the air	Baue deinen eigenen Job aus der Luft

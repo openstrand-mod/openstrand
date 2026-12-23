@@ -1,3 +1,4 @@
+#include "../common/utf8.h"
 #include "lostcargo.h"
 #include "../core/api.h"
 #include "fast_timers.h"
@@ -20,7 +21,7 @@ std::u16string wide(const std::string& s){
         if(cp>=0x10000){cp-=0x10000;out+=char16_t(0xd800+(cp>>10));out+=char16_t(0xdc00+(cp&0x3ff));}else out+=char16_t(cp);
         i+=n;}
     return out;}
-std::u16string number(int64_t n){std::string s=std::to_string(n);return std::u16string(s.begin(),s.end());}
+std::u16string number(int64_t n){std::string s=std::to_string(n);return unicode::units(s);}
 }
 std::optional<Answer> parse(const std::string& body){
     try{

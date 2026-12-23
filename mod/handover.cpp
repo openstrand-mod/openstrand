@@ -1,3 +1,4 @@
+#include "../common/utf8.h"
 #include "handover.h"
 #include "fast_timers.h"
 #include "nametag.h"
@@ -170,7 +171,7 @@ Step Desk::press(const Choice& choice,const std::optional<Near>& target,const st
         Out& o=out_.at(next.key);
         Say s;s.op=Op::Withdraw;s.id=o.id;send(s);o.phase=Phase::Withdrawing;o.sentAt=now;note("HANDOVER withdraw "+o.id);
         return take();}
-    if(choice.refused){std::string t=choice.refused;line(std::u16string(t.begin(),t.end()));note(std::string("HANDOVER nothing offered: ")+choice.refused);}
+    if(choice.refused){std::string t=choice.refused;line(unicode::units(t));note(std::string("HANDOVER nothing offered: ")+choice.refused);}
     else if(!target){line(u"Nobody is near enough to hand cargo to.");note("HANDOVER nothing offered: nobody within reach");}
     else{
         Out o;o.ref=refBase_+std::to_string(++serial_);o.hash=choice.hash;o.index=choice.index;o.gear=choice.gear;o.to=target->id;o.taker=target->name;o.since=o.sentAt=now;

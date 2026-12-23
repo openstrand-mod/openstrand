@@ -3495,6 +3495,7 @@ A walked path fades after {#1} days unless it is walked again.
 It has {#1} now.
 
 # ==== Pages and messages the game itself draws: the keys (F1), the server (P), the players (O), hand-over, travel, what became of a build
+Co-op keys
 This page
 Mark a bug for the report
 Build your own job, from the air

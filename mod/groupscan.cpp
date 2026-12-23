@@ -1,3 +1,4 @@
+#include "../common/utf8.h"
 #include "bt_layout.h"
 #include "image.h"
 #include "enemy_key.h"
@@ -183,7 +184,7 @@ std::u16string scanLine(const std::string& name,const Tally& t){
     auto n=nametag::fromUtf8(name);
     while(!n.empty()&&n.back()==u' ')n.pop_back();
     if(n.empty())n=u"A player";
-    auto num=[](size_t v){auto s=std::to_string(v);return std::u16string(s.begin(),s.end());};
+    auto num=[](size_t v){auto s=std::to_string(v);return unicode::units(s);};
     std::u16string what;
     if(t.bts)what+=num(t.bts)+(t.bts==1?u" BT":u" BTs");
     if(t.cargo){if(!what.empty())what+=u", ";what+=num(t.cargo)+u" cargo";}
@@ -191,7 +192,7 @@ std::u16string scanLine(const std::string& name,const Tally& t){
     if(!t.close&&t.metres>=0&&std::isfinite(t.metres)){
         std::string d=t.metres<1000?std::to_string(long(std::lround(t.metres)))+" m":std::to_string(long(std::lround(t.metres/100)))+" km";
         if(t.metres>=1000)d.insert(d.size()-4,".");
-        where=u" "+std::u16string(d.begin(),d.end())+u" away";}
+        where=u" "+unicode::units(d)+u" away";}
     if(what.empty())return n+u" scanned"+where+u": nothing found.";
     return n+u" scanned"+where+u": "+what+(t.close?u" near you.":u".");
 }

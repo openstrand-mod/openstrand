@@ -2672,6 +2672,21 @@ test = "Setup: a rented Linux server running the old `coop-world` service with s
 needs = "none"
 
 [[feature]]
+id = "languages"
+name = "The launcher, Setup and everything the mod says in the game in eight languages beside English, with the game's own words for its things; names, jobs and searches in letters of any language"
+pillar = "foundation"
+area = "tools"
+focus = false
+keys = ["language"]
+status = "Experimental"
+verified = "2026-12-24"
+record = "docs/VERIFICATION.md#languages"
+next = "live-test"
+task = "Read the launcher, F11 and the building view in your language and send the lines that are wrong or unnatural."
+test = "Setup: Windows or the game in German, French, Spanish, Brazilian Portuguese, Russian, Japanese, Korean or Simplified Chinese, or **Settings**, **Language**. Do: look through the launcher, start the game, press **F1**, **F11** and **F6**. Expect: all of it in your language, with the names the game uses, and nothing cut off."
+needs = "game"
+
+[[feature]]
 id = "launcher"
 name = "Launcher: Play, Saves, Challenges, Settings, About"
 pillar = "foundation"

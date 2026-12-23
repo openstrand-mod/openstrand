@@ -869,7 +869,7 @@ namespace mod_runtime {
         if((vk>='A'&&vk<='Z')||(vk>='0'&&vk<='9'))return std::string(1,char(vk));
         if(vk>=0x70&&vk<=0x87)return "F"+std::to_string(vk-0x6f);
         std::ostringstream o;o<<"key 0x"<<std::hex<<vk;return o.str();}
-    std::u16string Runtime::wide(const std::string& t){return std::u16string(t.begin(),t.end());}
+    std::u16string Runtime::wide(const std::string& t){return unicode::units(t);}   // UTF-8: a name in a line may have any letters
     void Runtime::tickVehicleBodies(uint64_t now,bool gameContext){
         if(vehicleBodyRequests.empty()||!sampler)return;
         auto anchor=anchorNow();

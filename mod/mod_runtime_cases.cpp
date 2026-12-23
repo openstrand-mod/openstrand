@@ -2,6 +2,7 @@
 // game's cargo records with the server's ledger; this file feeds it the records and the answers, sends its requests through
 // the courier, and does its actions with the game's cargo calls. Axes: the core and the server use the wire's (x, y up, z);
 // the records and the game's calls use the game's (z up): swapped on the way in and out.
+#include "../common/utf8.h"
 #include "runtime.h"
 #include "runtime_cases.h"
 #include "gamelayout.h"
@@ -317,7 +318,7 @@ namespace mod_runtime {
                     // A refusal says what was asked, where the porter stood and the server's whole answer (the case in it says why).
                     note((mod::caseledger::answerLine(line,(what.id.empty()&&r.hasCase?r.c.id:what.id)+(what.op==Op::Life?" ("+std::to_string(what.count)+" cases)":std::string()),a.status==200?std::string():what.asked,a.status,a.body)+"\n").c_str());}
             if(what.op==Op::Give){auto g=cases->caseGiveTo.find(a.tag);
-                if(g!=cases->caseGiveTo.end()){if(a.status==200){const std::string t="You handed your cargo to "+g->second+".";storyLines.push_back(std::u16string(t.begin(),t.end()));}cases->caseGiveTo.erase(g);}}
+                if(g!=cases->caseGiveTo.end()){if(a.status==200){const std::string t="You handed your cargo to "+g->second+".";storyLines.push_back(unicode::units(t));}cases->caseGiveTo.erase(g);}}
             caseCore->reply(a.tag,a.status,a.body,now);
             auto reply=parseReply(a.status,a.body);if(reply.hasCase&&!reply.c.id.empty()&&(reply.c.id[0]=='w'||reply.c.id[0]=='g')&&cases->worldCargoSet.insert(reply.c.id).second){mod::worldcargo::set(config.shareWorldCargo&&cases->worldCargoOn,cases->worldCargoSet);worldCargoSave();}}
         for(auto& f:caseCourier->feeds()){
@@ -513,7 +514,7 @@ namespace mod_runtime {
         for(auto& l:out.log)note(("CASES "+l+"\n").c_str());
         for(auto& n:out.notices){
             ++caseCount.notices;note(("CASES notice: "+n+"\n").c_str());
-            storyLines.push_back(std::u16string(n.begin(),n.end()));}
+            storyLines.push_back(unicode::units(n));}
     }
     // The order's state as the game's table has it now (not read: the fake game has no table).
     namespace {
@@ -551,7 +552,7 @@ namespace mod_runtime {
         if(!config.caseLedger||!caseCore||!caseCourier||choice.refused||choice.gear||!choice.hash)return false;
         uint64_t slot=0;for(auto& r:handSeen)if(r.index==choice.index&&r.hash==choice.hash){slot=r.slot;break;}
         if(!slot||caseCore->caseOf(slot).empty())return false;   // not a case of the ledger: the old hand-over
-        auto say=[&](const std::string& t){storyLines.push_back(std::u16string(t.begin(),t.end()));};
+        auto say=[&](const std::string& t){storyLines.push_back(unicode::units(t));};
         if(!target){say("Nobody is near enough to hand cargo to.");return true;}
 #ifndef MOD_MUTANT_CASES_WIRE_NO_GIVE
         auto q=caseCore->give(slot,"","porter",now);

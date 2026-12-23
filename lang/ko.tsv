@@ -3534,6 +3534,7 @@ A walked path fades after {#1} days unless it is walked again.	걸은 길은 다
 It has {#1} now.	지금은 {#1}이에요.
 
 # ==== Pages and messages the game itself draws: the keys (F1), the server (P), the players (O), hand-over, travel, what became of a build
+Co-op keys	협동 플레이 키
 This page	이 페이지
 Mark a bug for the report	버그 보고용으로 표시
 Build your own job, from the air	공중에서 내 임무 만들기

@@ -1,3 +1,4 @@
+#include "../common/utf8.h"
 #include "help.h"
 #include "image.h"
 #include "gamelayout.h"
@@ -8,7 +9,7 @@
 namespace mod::help {
 std::u16string keyName(unsigned vk){
     if((vk>='A'&&vk<='Z')||(vk>='0'&&vk<='9'))return std::u16string(1,char16_t(vk));
-    if(vk>=0x70&&vk<=0x87){auto n=std::to_string(vk-0x6f);return u"F"+std::u16string(n.begin(),n.end());}
+    if(vk>=0x70&&vk<=0x87){auto n=std::to_string(vk-0x6f);return u"F"+unicode::units(n);}
     return u"?";
 }
 std::u16string body(const Facts& f){

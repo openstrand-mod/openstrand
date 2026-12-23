@@ -3537,6 +3537,7 @@ A walked path fades after {#1} days unless it is walked again.	走过的路径�
 It has {#1} now.	它现在有{#1}个。
 
 # ==== Pages and messages the game itself draws: the keys (F1), the server (P), the players (O), hand-over, travel, what became of a build
+Co-op keys	合作按键
 This page	本页
 Mark a bug for the report	为报告标记一个错误
 Build your own job, from the air	在空中搭建你自己的任务

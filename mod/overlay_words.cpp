@@ -6,7 +6,9 @@ namespace mod::overlay {
 namespace {
 template<class S,class F> void each(S& s,F f){      // f(text,0), for what is parted by bars f(text,'|'), for what may be a name somebody gave f(text,'n')
     auto card=[&](auto& c){f(c.name,'n');f(c.text,'n');f(c.tag,'n');f(c.facts,'|');f(c.about,0);f(c.verb,0);};
-    auto keys=[&](auto& v){for(auto& k:v){f(k.first,0);f(k.second,0);}};
+    // A button of a controller is called what is written on it: "Start" is not where something begins.
+    auto cap=[&](auto& k){if(k!="Start"&&k!="Back")f(k,0);};
+    auto keys=[&](auto& v){for(auto& k:v){cap(k.first);f(k.second,0);}};
     f(s.hint.text,0);f(s.hint.sub,0);
     f(s.greeting.title,0);f(s.greeting.tip,0);for(auto& r:s.greeting.rows){f(r.name,0);f(r.text,0);}
     f(s.score.zone,0);f(s.score.big,0);f(s.score.small,0);for(auto& x:s.score.sides)f(x.name,0);
@@ -20,7 +22,7 @@ template<class S,class F> void each(S& s,F f){      // f(text,0), for what is pa
     f(s.asks,0);keys(s.keys);for(auto& g:s.sheets){f(g.title,0);keys(g.rows);}
     f(s.waiting,0);
     for(auto& n:s.news)f(n.text,'n');
-    f(s.steps.title,0);for(auto& r:s.steps.rows){f(r.key,0);f(r.text,0);}
+    f(s.steps.title,0);for(auto& r:s.steps.rows){cap(r.key);f(r.text,0);}
 }
 }
 void speak(Scene& s){

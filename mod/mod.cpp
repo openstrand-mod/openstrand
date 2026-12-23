@@ -725,7 +725,7 @@ unsigned mod_status(char* out,unsigned cap) {
                      o<<(first?"":",")<<"\""<<ascii(line)<<"\"";first=false;if(br==std::u16string::npos)break;at=br+4;}}
              o<<"]}";};
          panel("strip",r.storyStrip.get());panel("panel",r.storyBoard.get());panel("hand",r.storyHand.get());panel("vote",r.storyVote.get());
-         if(!r.storyPanelWhy.empty())o<<",\"why\":\""<<ascii(std::u16string(r.storyPanelWhy.begin(),r.storyPanelWhy.end()))<<"\"";
+         if(!r.storyPanelWhy.empty())o<<",\"why\":\""<<ascii(unicode::units(r.storyPanelWhy))<<"\"";
          o<<"}";}
         {o<<",\"group_roster\":{\"on\":"<<(r.config.groupRoster&&r.crowd&&r.roster?"true":"false");
          if(r.roster){auto& k=r.roster->counters();o<<",\"shown\":"<<(r.roster->shown()?"true":"false")<<",\"watching\":"<<r.roster->watching()<<",\"rows\":"<<r.rosterRows.size()<<",\"left\":"<<r.rosterLeft<<",\"page\":"<<r.roster->page()

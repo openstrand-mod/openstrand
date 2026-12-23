@@ -1,3 +1,4 @@
+#include "../common/utf8.h"
 #include "notice.h"
 #include "image.h"
 #include "codepins.h"
@@ -76,7 +77,7 @@ void Notifier::tick(uint64_t now,bool inWorld){
     if(shown_&&now-lastShown_<((e.kind==Kind::Chat||e.kind==Kind::Ping||e.kind==Kind::Route)?ChatGapMs:mod::activeTimers().noticeGapMs))return;
 #endif
     auto line=(e.kind==Kind::Strand||e.kind==Kind::Route||e.kind==Kind::Test||e.kind==Kind::Chat||e.kind==Kind::Ping||e.kind==Kind::Story)?e.line:text(e.kind,e.name);
-    if(e.repeats>1){const auto count=std::to_string(e.repeats);line+=u" (x"+std::u16string(count.begin(),count.end())+u")";}
+    if(e.repeats>1){const auto count=std::to_string(e.repeats);line+=u" (x"+unicode::units(count)+u")";}
     // The native HUD accepts at most 160 UTF-16 units. Keep long story text (including the repeat suffix) as
     // successive parts of the same entry, otherwise a long decision could block the queue forever.
     const size_t fullSize=line.size();

@@ -1,9 +1,10 @@
+#include "../common/utf8.h"
 #include "serverinfo.h"
 #include "playerstats.h"
 #include "../world/json.h"
 namespace mod::serverinfo {
 namespace {
-std::u16string number(long n){auto s=std::to_string(n);return std::u16string(s.begin(),s.end());}
+std::u16string number(long n){auto s=std::to_string(n);return unicode::units(s);}
 std::u16string nameList(const std::vector<std::string>& names){
     std::u16string out;size_t shown=0,total=0;
     for(auto& n:names){auto w=wide(n);if(w.empty())continue;++total;

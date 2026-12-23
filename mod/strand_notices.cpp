@@ -12,6 +12,7 @@
 #include <sys/time.h>
 #include <unistd.h>
 #endif
+#include "../common/utf8.h"
 #include "strand_notices.h"
 #include "../core/api.h"
 #include "fast_timers.h"
@@ -31,7 +32,7 @@ bool letters(const std::string& s,size_t least,size_t most,bool digits){
     for(char c:s)if(!((c>='a'&&c<='z')||(digits&&((c>='A'&&c<='Z')||(c>='0'&&c<='9')))))return false;
     return true;}
 bool oneOf(const std::string& s,std::initializer_list<const char*> allowed){for(auto a:allowed)if(s==a)return true;return false;}
-std::u16string ascii(const std::string& s){return std::u16string(s.begin(),s.end());}
+std::u16string ascii(const std::string& s){return unicode::units(s);}
 }
 std::optional<Answer> parse(const std::string& body){
     try{
