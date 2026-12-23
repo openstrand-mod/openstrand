@@ -459,7 +459,7 @@ Reply World::chatRead(const std::string& token,const std::string& since,int64_t 
 #endif
         size_t given=0;
         for(auto& l:chat_){if(l.n<from)continue;if(given==ChatBatch){next=l.n;break;}
-            Value v=Value::object();v.set("n",int64_t(l.n));v.set("name",l.name);v.set("text",l.text);v.set("colour",int64_t(l.colour));lines.push(v);++given;}}
+            Value v=Value::object();v.set("n",int64_t(l.n));v.set("name",l.name);v.set("text",l.text);v.set("colour",int64_t(l.colour));if(l.from)v.set("from",std::to_string(l.from));lines.push(v);++given;}}
     out.set("next",int64_t(next));out.set("lines",lines);
 #ifndef MUTANT_CHAT_WAIT
     out.set("wait_ms",std::min(timers().chatWaitMaxMs,std::max(timers().chatWaitMinMs,int64_t(online_.size())*10)));
@@ -487,7 +487,7 @@ Reply World::chatSay(const std::string& token,const std::string& body,int64_t no
     if(times.size()>=ChatPerWindow)return refuse(429,"chat-rate","too many lines: wait a moment");
 #endif
     times.push_back(now);
-    ChatLine l;l.colour=p->colour;l.n=chatNext_++;l.name=p->name.empty()?"Porter":p->name;l.text=text;chat_.push_back(l);
+    ChatLine l;l.colour=p->colour;l.n=chatNext_++;l.name=p->name.empty()?"Porter":p->name;l.text=text;l.from=p->relayId;chat_.push_back(l);
 #ifndef MUTANT_CHAT_KEEP
     while(chat_.size()>ChatKept)chat_.pop_front();
 #endif

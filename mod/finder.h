@@ -20,8 +20,8 @@ inline std::string linkOf(const std::string& id){return "https://openstrand-mod.
 constexpr double GoMetres=60;                              // farther from the start than this the key takes him there
 // The job loaded in this game, as the key needs it.
 struct Run { enum class Is : uint8_t { None,Loaded,Ready,Starting,Running,Over } is=Is::None;std::string name,why;double metres=0;unsigned here=0,coming=0,min=1;bool reachable=true;uint32_t digest=0; };   // why: he cannot go there now
-struct Act { std::string line,say;bool go=false,back=false,refresh=false;std::string build,along;uint64_t visit=0; };   // line: for puppet.job; go: to the loaded job's start; back: where he came from; build: open this job in the Strandbox; visit: to this player; along: build along with those who build this one
-enum class Key : uint8_t { Up,Down,Left,Right,Enter,Back,PageUp,PageDown,Erase };
+struct Act { std::string line,say;bool go=false,back=false,refresh=false;std::string build,along;uint64_t visit=0,quiet=0;std::string name; };   // line: for puppet.job; go: to the loaded job's start; back: where he came from; build: open this job in the Strandbox; visit: to this player; along: build along with those who build this one
+enum class Key : uint8_t { Up,Down,Left,Right,Enter,Back,PageUp,PageDown,Erase,Quiet };
 class Finder {
 public:
     explicit Finder(uint64_t self,std::string keyName):self_(self),key_(std::move(keyName)){}
@@ -39,6 +39,8 @@ public:
     Act press(const Run&,uint64_t now);                                            // the play key
     Act key(Key,const Run&,uint64_t now);
     void type(char32_t c);
+    void quiet(std::set<uint64_t> ids){quiet_=std::move(ids);}   // whom he does not want to hear: said on their cards, their wish to play not shown
+    void hands(bool pad){pad_=pad;}                                 // a controller's buttons are named on the cards
     void speaks(std::function<std::string(const std::string&)> f){words_=std::move(f);}   // flyedit.h Hand::speaks
     void builder(std::string keyName){build_=std::move(keyName);}                 // the key that builds a job here, "" none: told after the finder's own
     void hello(uint64_t now){if(!firstAt_)firstAt_=now;}                           // in the world for the first time: the key is shown for a while
@@ -62,7 +64,7 @@ private:
     Act load(const jobclient::Listed&,const std::string& mode);
     uint64_t self_;std::string key_;std::vector<jobclient::Listed> jobs_;std::vector<jobclient::Building> rooms_;std::vector<travel::Here> here_;std::optional<jobclient::Week> week_;std::map<uint64_t,Want> wants_;std::map<std::string,std::string> mode_;
     std::pair<std::string,std::string> last_;std::set<std::string> liked_;std::map<std::string,std::shared_ptr<const overlay::Plan>> plans_;std::optional<std::pair<uint32_t,uint64_t>> join_;std::string peeked_;uint64_t peekedAt_=0;   // the job he loaded last here (id, mode); those he has liked
-    bool shown_=false,canGoBack_=false;size_t shelf_=0,card_=0;std::string search_,link_,say_,build_;std::function<std::string(const std::string&)> words_;uint64_t overAt_=0,sayUntil_=0,openedAt_=0,firstAt_=0,readAt_=0;bool goWhenLoaded_=false;
+    bool shown_=false,canGoBack_=false;size_t shelf_=0,card_=0;std::string search_,link_,say_,build_;std::set<uint64_t> quiet_;bool pad_=false;std::function<std::string(const std::string&)> words_;uint64_t overAt_=0,sayUntil_=0,openedAt_=0,firstAt_=0,readAt_=0;bool goWhenLoaded_=false;
 public:
     // The run under way he chose to join: its convoy and when it began, once he stands at the start.
     std::optional<std::pair<uint32_t,uint64_t>> takeJoin(){auto j=join_;join_.reset();return j;}

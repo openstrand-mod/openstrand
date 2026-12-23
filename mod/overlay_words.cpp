@@ -5,9 +5,9 @@
 namespace mod::overlay {
 namespace {
 template<class S,class F> void each(S& s,F f){      // f(text,0), for what is parted by bars f(text,'|'), for what may be a name somebody gave f(text,'n')
-    auto card=[&](auto& c){f(c.name,'n');f(c.text,'n');f(c.tag,'n');f(c.facts,'|');f(c.about,0);f(c.verb,0);};
     // A button of a controller is called what is written on it: "Start" is not where something begins.
     auto cap=[&](auto& k){if(k!="Start"&&k!="Back")f(k,0);};
+    auto card=[&](auto& c){f(c.name,'n');f(c.text,'n');f(c.tag,'n');f(c.facts,'|');f(c.about,0);f(c.verb,0);cap(c.also.first);f(c.also.second,0);};
     auto keys=[&](auto& v){for(auto& k:v){cap(k.first);f(k.second,0);}};
     f(s.hint.text,0);f(s.hint.sub,0);
     f(s.greeting.title,0);f(s.greeting.tip,0);for(auto& r:s.greeting.rows){f(r.name,0);f(r.text,0);}

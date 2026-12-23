@@ -76,6 +76,10 @@ A warning is not proof of anything, and neither is its absence. So:
 On the main server you meet people you do not know. They see your nickname and character. Use a name that is not your
 own, and read [Stay safe](testers.md#stay-safe). **Who I see** in the launcher limits who appears in your game to friends, or nobody.
 
+Somebody bothers you? Press **F11**, choose them under **Who is here** and press **Del** (**X** on a controller): their chat, quick chat, calls, pings and
+invitations are gone from your game, and only from yours. They are not told. The same key lets you hear them again. The list is kept in `mod/silenced.txt`.
+You can still help each other out of trouble and finish a job you are both in.
+
 ## Remove it
 
 Run Setup and choose **Remove OpenStrand**, or use the launcher's **About** page. The file in the game folder, the shortcut

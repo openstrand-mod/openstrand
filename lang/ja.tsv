@@ -807,6 +807,13 @@ As a porter	ポーターとして
 Go to them	会いに行く
 Not right now	今はだめ
 Going to other players is off on this server.	このサーバーでは、ほかのプレイヤーのもとへは行けない。
+{1} is silent for you now: no chat, pings or invitations from them.	{1}をミュートしました。チャット、目印、誘いは届きません。
+You hear {1} again.	{1}のミュートを解除しました。
+Silenced	ミュート中
+silence them	ミュートする
+hear them again	ミュートを解除
+Del	Del
+There is no more room in your list of silenced players.	ミュートしたプレイヤーのリストがいっぱいです。
 On this server you can only go to friends. Add each other under Friends in the launcher.	このサーバーでは友だちのもとへしか行けない。ランチャーの「フレンド」でお互いを追加しよう。
 {1} is on another part of the map. Travel there first.	{1}はマップの別の場所にいる。先にそこへ移動しよう。
 Not now: get off your vehicle, put your cargo down, and wait until a scene is over.	今はだめ：車両を降り、荷物を置き、シーンが終わるまで待とう。

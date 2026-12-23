@@ -652,7 +652,7 @@ private:
     Player& playerFor(const std::string& account,const char* why,const AccountSource& source={});   // made when new, within `players`
     size_t kickLocked(Player&);
     std::vector<std::string> evictions_,online_;bool onlineKnown_=false;
-    struct ChatLine {uint64_t n=0;std::string name,text;unsigned colour=0;};
+    struct ChatLine {uint64_t n=0;std::string name,text;unsigned colour=0;uint64_t from=0;};   // from: the player's number on the relay, by which others can silence them
     std::deque<ChatLine> chat_;uint64_t chatNext_=1;std::map<std::string,std::deque<int64_t>> chatTimes_;
     const Player* chatPlayer(const std::string& token,int64_t now);
     static Reply noticeTokenRefused();

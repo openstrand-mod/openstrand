@@ -35,6 +35,11 @@ int main(){
      e.hello(t);{Finder one(7,"F11");one.here({{9,"Bea",40,""}});one.hello(t);CHECK(one.hint(o,t).sub=="Bea is here too");one.here({{9,"Bea",40,""},{11,"Far",2400,""}});CHECK(one.hint(o,t).sub=="2 others are here");}
      e.open(t);e.key(Key::PageDown,o,t);auto k=e.catalogue(o,2,t);CHECK(k.shelf==1&&k.shelves[1].count==4&&k.cards.size()==4&&k.cards[0].name=="Bea"&&k.cards[0].tag=="Near you"&&k.cards[0].text.find("Wants to play Hill")!=std::string::npos&&k.cards[1].text.find("Di is busy")!=std::string::npos&&k.cards[1].name=="Di"&&k.cards[2].tag=="2.4 km"&&k.cards[2].facts=="40,217 likes|119 km travelled|237 pieces of cargo"&&k.cards[0].facts.empty()&&k.cards[3].name=="Cy"&&k.cards[3].tag.empty());
      e.key(Key::Right,o,t);auto no=e.key(Key::Enter,o,t);k=e.catalogue(o,2,t);CHECK(!no.visit&&e.shown()&&k.say.find("Di is busy")!=std::string::npos);
+     // Silenced: the card says so and offers the way back; nothing else about them changes; a job's card has no such key.
+     {Finder q=e;auto a=q.key(Key::Quiet,o,t);auto c=q.catalogue(o,2,t);CHECK(a.quiet==13&&a.name=="Di"&&!a.visit&&q.shown()&&c.say.find("Di is silent for you now")!=std::string::npos&&c.cards[1].also==std::make_pair(std::string("Del"),std::string("silence them")));
+      q.quiet({13});q.hands(true);c=q.catalogue(o,2,t);CHECK(c.cards[1].tag=="Silenced"&&c.cards[0].tag=="Near you"&&c.cards[1].also==std::make_pair(std::string("X"),std::string("hear them again")));
+      a=q.key(Key::Quiet,o,t);c=q.catalogue(o,2,t);CHECK(a.quiet==13&&c.say.find("You hear Di again")!=std::string::npos);
+      q.key(Key::PageUp,o,t);a=q.key(Key::Quiet,o,t);c=q.catalogue(o,2,t);CHECK(!a.quiet&&!c.cards.empty()&&c.cards[0].also.first.empty());}
      auto go=e.key(Key::Right,o,t);go=e.key(Key::Enter,o,t);CHECK(go.visit==11&&!e.shown()&&e.hint(o,t).text.find("On the way to Far")!=std::string::npos);
      Run in;in.is=Run::Is::Running;in.name="Hill";e.open(t);e.key(Key::PageDown,in,t);CHECK(!e.key(Key::Enter,in,t).visit);
      e.here({});e.open(t+SayMs);e.key(Key::PageDown,o,t+SayMs);k=e.catalogue(o,2,t+SayMs);CHECK(k.cards.empty()&&k.nothing.find("Nobody else is here")!=std::string::npos);}

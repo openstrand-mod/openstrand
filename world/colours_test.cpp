@@ -38,6 +38,8 @@ int main(){
     // Chat carries the sender's colour rather than resolving a non-unique name later.
     CHECK(w.chatSay(token,"{\"text\":\"hello\"}",100).status==200);
     auto chat=json::parse(w.chatRead(token,"1",100).body);CHECK(chat.get("lines").items().size()==1&&chat.get("lines").items()[0].get("colour").integer()==0);
+    // ... and whose line it is, the number the travel answer and the relay give him too: by it others can silence him.
+    CHECK(!chat.get("lines").items()[0].get("from").string().empty()&&std::strtoull(chat.get("lines").items()[0].get("from").string().c_str(),nullptr,10)!=0);
     CHECK(json::parse(w.playerColours(token,106).body).get("players").items().empty());
     CHECK(w.playerColours(token,106+NoticeTokenIdleSeconds+1).status==403);
     // A player first seen through the launcher's choices or friends gets the next colour, as at a sign-in, and the launcher's name.

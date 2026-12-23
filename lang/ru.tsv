@@ -804,6 +804,13 @@ As a porter	Как курьер
 Go to them	Перейти к ним
 Not right now	Сейчас нельзя
 Going to other players is off on this server.	Переходы к другим игрокам на этом сервере отключены.
+{1} is silent for you now: no chat, pings or invitations from them.	{1} теперь не слышно: ни чата, ни меток, ни приглашений.
+You hear {1} again.	{1} снова слышно.
+Silenced	Без звука
+silence them	заглушить
+hear them again	снова слышать
+Del	Del
+There is no more room in your list of silenced players.	В вашем списке заглушённых игроков больше нет места.
 On this server you can only go to friends. Add each other under Friends in the launcher.	На этом сервере можно переходить только к друзьям. Добавьте друг друга в «Друзья» в лаунчере.
 {1} is on another part of the map. Travel there first.	{1} в другой части карты. Сначала доберитесь туда.
 Not now: get off your vehicle, put your cargo down, and wait until a scene is over.	Сейчас нельзя: слезьте с транспорта, положите груз и дождитесь конца сцены.

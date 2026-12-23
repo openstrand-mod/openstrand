@@ -804,6 +804,13 @@ As a porter
 Go to them
 Not right now
 Going to other players is off on this server.
+{1} is silent for you now: no chat, pings or invitations from them.
+You hear {1} again.
+Silenced
+silence them
+hear them again
+Del
+There is no more room in your list of silenced players.
 On this server you can only go to friends. Add each other under Friends in the launcher.
 {1} is on another part of the map. Travel there first.
 Not now: get off your vehicle, put your cargo down, and wait until a scene is over.

@@ -141,6 +141,7 @@ constexpr int INVALID_SOCKET=-1;
 #include "comeback.h"
 #include "cards.h"
 #include "finder.h"
+#include "quietlist.h"
 #include "cargoset.h"
 #include "creator.h"
 #include "chat.h"

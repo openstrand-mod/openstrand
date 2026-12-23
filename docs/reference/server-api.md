@@ -825,7 +825,8 @@ All require `X-Coop-Token`:
 
 - **Text chat (`.../coop/chat`, rule `chat`):**
   - `GET [?since=N]` -> `format: 1`, `on`, `wait_ms` (`2000..10000` scaled by crowd), `next`, `lines` (max 50: `n`,
-    `name`, `text`, `colour`). Omitting `since` returns no history.
+    `name`, `text`, `colour`, `from`: the player's number, the `id` of the travel answer's `here`, by which a game leaves out
+    whom its player silenced). Omitting `since` returns no history.
   - `POST {"text":...}` -> `format: 1`, `n`. `403 chat-off`, `400 chat-text` (1–160 valid UTF-8 chars, no control
     chars, trimmed), `429 chat-rate` (max 5 lines per 10 s). Last 200 lines kept in memory only; every line logged to
     `--log`.

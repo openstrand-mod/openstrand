@@ -42,7 +42,7 @@ Answer parse(const std::string& body){
     Answer a;
     try{auto d=json::parse(body);if(d.get("format").integer()!=1)return a;
         a.on=d.get("on").boolean();a.next=std::to_string(d.get("next").integer());a.waitMs=uint64_t(std::max<int64_t>(0,d.get("wait_ms").integer()));
-        for(auto& l:d.get("lines").items())a.lines.push_back({l.get("name").string(),l.get("text").string(),l.get("colour").isInt()&&world::colours::valid(l.get("colour").integer())?int(l.get("colour").integer()):-1});
+        for(auto& l:d.get("lines").items())a.lines.push_back({l.get("name").string(),l.get("text").string(),l.get("colour").isInt()&&world::colours::valid(l.get("colour").integer())?int(l.get("colour").integer()):-1,l.get("from").isString()?std::strtoull(l.get("from").string().c_str(),nullptr,10):0});
         a.read=true;
     }catch(const std::exception&){a=Answer{};}
     return a;
@@ -81,6 +81,7 @@ Link::~Link(){{std::lock_guard<std::mutex> g(lock_);stop_=true;}wake_.notify_all
 void Link::say(const std::string& utf8){{std::lock_guard<std::mutex> g(lock_);if(out_.size()<8)out_.push_back(utf8);}wake_.notify_all();}
 std::vector<std::u16string> Link::take(){std::lock_guard<std::mutex> g(lock_);std::vector<std::u16string> v;for(auto& l:in_)v.push_back(l.text);in_.clear();return v;}
 std::vector<colours::Text> Link::takeColoured(){std::lock_guard<std::mutex> g(lock_);std::vector<colours::Text> v(in_.begin(),in_.end());in_.clear();return v;}
+void Link::quiet(std::set<uint64_t> ids){std::lock_guard<std::mutex> g(lock_);quiet_=std::move(ids);}
 Link::Counters Link::counters() const {std::lock_guard<std::mutex> g(lock_);return counters_;}
 void Link::run(){
     unsigned failures=0;std::unique_lock<std::mutex> g(lock_);
@@ -97,7 +98,7 @@ void Link::run(){
 #ifndef MUTANT_CHAT_REPEAT
             next_=a.next;
 #endif
-            for(auto& l:a.lines){++counters_.received;
+            for(auto& l:a.lines){++counters_.received;if(l.from&&quiet_.count(l.from))continue;
 #ifndef MUTANT_COLOURS_CHAT
                 in_.emplace_back(shown(l),colours::rgb(l.colour),serverinfo::wide(l.name).size());
 #else
@@ -167,6 +168,7 @@ void translate(const RAWKEYBOARD& k){
     if(vk==VK_RETURN){push({Press::Enter,0});return;}
     if(vk==VK_ESCAPE){push({Press::Escape,0});return;}
     if(vk==VK_BACK){push({Press::Back,0});return;}
+    if(vk==VK_DELETE){push({Press::Delete,0});return;}
     if(vk=='V'&&(GetAsyncKeyState(VK_CONTROL)&0x8000)&&!(GetAsyncKeyState(VK_MENU)&0x8000)){paste();return;}
     if(vk==VK_UP){push({Press::Up,0});return;}
     if(vk==VK_DOWN){push({Press::Down,0});return;}

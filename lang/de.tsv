@@ -804,6 +804,13 @@ As a porter	Als Bote
 Go to them	Zu ihnen gehen
 Not right now	Gerade nicht
 Going to other players is off on this server.	Das Hingehen zu anderen ist auf diesem Server aus.
+{1} is silent for you now: no chat, pings or invitations from them.	{1} ist für dich jetzt stumm: kein Chat, keine Markierungen und keine Einladungen von dieser Person.
+You hear {1} again.	Du hörst {1} wieder.
+Silenced	Stumm
+silence them	stummschalten
+hear them again	wieder hören
+Del	Entf
+There is no more room in your list of silenced players.	In deiner Liste stummgeschalteter Spieler ist kein Platz mehr.
 On this server you can only go to friends. Add each other under Friends in the launcher.	Auf diesem Server kannst du nur zu Freunden gehen. Fügt euch unter Freunde im Launcher hinzu.
 {1} is on another part of the map. Travel there first.	{1} ist auf einem anderen Teil der Karte. Reise zuerst dorthin.
 Not now: get off your vehicle, put your cargo down, and wait until a scene is over.	Jetzt nicht: Steig vom Fahrzeug ab, leg deine Fracht ab und warte, bis eine Szene vorbei ist.

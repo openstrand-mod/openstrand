@@ -268,6 +268,7 @@ void catalogue(const Pen& p,const Scene& s){
             while(from<x.facts.size()){size_t to=x.facts.find('|',from);if(to==std::string::npos)to=x.facts.size();const auto w=x.facts.substr(from,to-from);from=to+1;const float fw=p.wide(p.f.text,15,w)+20*k;if(fx+fw>b.x+b.w-24*k){fx=b.x+30*k;fy+=33*k;}
                 if(fy>b.y+b.h-140*k)break;
                 p.box(fx,fy+dy,fw,27*k,fade(rgb(0x1C2732),in),13.5f*k);p.text(p.f.text,15,fx+10*k,fy+3*k+dy,fade(rgb(0xD5E2EA),in),w);fx+=fw+7*k;}}
+        if(!x.also.second.empty()){const float cw=std::max(26*k,p.wide(p.f.bold,15,x.also.first)+14*k),all=cw+9*k+p.wide(p.f.text,15,x.also.second),ax=cx-all/2,ay=b.y+b.h-107*k+dy;p.cap(x.also.first,ax,ay,in);p.text(p.f.text,15,ax+cw+9*k,ay+2.5f*k,fade(rgb(0xC4D3DD),in),x.also.second);}
         const float by=b.y+b.h-72*k+dy;p.box(b.x+24*k,by,b.w-48*k,48*k,fade(x.tint|0xff000000,in),12*k);p.text(p.f.bold,19,cx,by+10*k,fade(Ink,in),x.verb,.5f);}
      else if(!c.nothing.empty()){const auto m=p.measure(p.f.text,18,c.nothing,272);p.text(p.f.text,18,b.x+(b.w-m.x)/2,b.y+60*k+dy,fade(Soft,in),c.nothing,0,272);}}
     {static std::string said;const float on=p.ease("cataloguesay",given.open&&!given.say.empty()&&!c.cards.empty()?1.f:0.f,13,0);if(!given.say.empty())said=given.say;

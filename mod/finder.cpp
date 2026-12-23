@@ -107,6 +107,8 @@ Act Finder::key(Key k,const Run& run,uint64_t now){
     switch(k){
     case Key::Back:if(!search_.empty()){search_.clear();card_=0;}else shown_=false;break;
     case Key::Erase:if(!search_.empty()){search_=unicode::cut(search_,search_.size()-1);card_=0;}break;   // a whole last character
+    case Key::Quiet:if(n&&v[card_].is==Item::Is::Person){const auto& p=*v[card_].person;a.quiet=p.id;a.name=p.name;
+        say(quiet_.count(p.id)?"You hear "+p.name+" again.":p.name+" is silent for you now: no chat, pings or invitations from them.",now);}break;
     case Key::PageUp:search_.clear();shelf_=(shelf_+Shelves-1)%Shelves;card_=0;break;
     case Key::PageDown:search_.clear();shelf_=(shelf_+1)%Shelves;card_=0;break;
     case Key::Left:if(n&&card_%Columns)--card_;else{search_.clear();shelf_=(shelf_+Shelves-1)%Shelves;card_=0;}break;
@@ -195,6 +197,7 @@ overlay::Catalogue Finder::catalogue(const Run& run,unsigned region,uint64_t now
             const jobclient::Building* room=nullptr;for(auto& r:rooms_)if(r.by==h.name)room=&r;
             k.text=j?w->second.team?"Is in "+j->name+" right now.":"Wants to play "+j->name+". Join under Right now.":room?"Is building \""+room->name+"\". Build along under Right now.":"Is out in the world.";
             if(can)k.text+=" You are set down beside them; Go back, under Right now, brings you here again.";else k.text+=" "+whyNot(h);for(auto& [n,t]:{std::pair{h.likes,h.likes>0?grouped(h.likes)+" likes":std::string()},{h.walked,h.walked>=1000?grouped(h.walked/1000)+" km travelled":std::string()},{h.pieces,h.pieces>0?grouped(h.pieces)+" pieces of cargo":std::string()}})if(n>0&&!t.empty())k.facts+=(k.facts.empty()?"":"|")+t;
+            const bool still=quiet_.count(h.id);if(still)k.tag="Silenced";k.also={pad_?"X":"Del",still?"hear them again":"silence them"};
             if(!k.facts.empty())k.about="As a porter";k.verb=can?"Go to them":"Not right now";c.cards.push_back(k);continue;}
         if(i.is==Item::Is::Leave){k.name="Leave "+run.name;k.text="Give it up. You can start it again later.";k.icon=icons::Route;k.tint=Grey;k.verb="Leave";c.cards.push_back(k);continue;}
         if(i.is==Item::Is::GoBack){k.name="Go back";k.text="Back to where you were before you went to the start.";k.icon=icons::Route;k.tint=Ice;k.verb="Go back";c.cards.push_back(k);continue;}

@@ -807,6 +807,13 @@ As a porter	作为派送员
 Go to them	去找他们
 Not right now	现在不行
 Going to other players is off on this server.	这台服务器上已关闭前往其他玩家。
+{1} is silent for you now: no chat, pings or invitations from them.	已屏蔽{1}：不再收到其聊天、标记和邀请。
+You hear {1} again.	已取消屏蔽{1}。
+Silenced	已屏蔽
+silence them	屏蔽
+hear them again	取消屏蔽
+Del	Del
+There is no more room in your list of silenced players.	屏蔽列表已满。
 On this server you can only go to friends. Add each other under Friends in the launcher.	在这台服务器上你只能去找好友。请在启动器的“好友”中互相添加。
 {1} is on another part of the map. Travel there first.	{1}在地图的另一处。请先前往那里。
 Not now: get off your vehicle, put your cargo down, and wait until a scene is over.	现在不行：请先下车、放下货物，并等场景结束。

@@ -804,6 +804,13 @@ As a porter	포터로서
 Go to them	그 사람에게 가기
 Not right now	지금은 안 돼요
 Going to other players is off on this server.	이 서버는 다른 플레이어에게 가는 기능이 꺼져 있어요.
+{1} is silent for you now: no chat, pings or invitations from them.	{1} 님을 음소거했습니다. 채팅, 핑, 초대가 오지 않습니다.
+You hear {1} again.	{1} 님의 음소거를 해제했습니다.
+Silenced	음소거됨
+silence them	음소거
+hear them again	음소거 해제
+Del	Del
+There is no more room in your list of silenced players.	음소거한 플레이어 목록이 가득 찼습니다.
 On this server you can only go to friends. Add each other under Friends in the launcher.	이 서버에서는 친구에게만 갈 수 있어요. 런처의 친구에서 서로 추가해요.
 {1} is on another part of the map. Travel there first.	{1} 님은 맵의 다른 곳에 있어요. 먼저 그곳으로 이동해요.
 Not now: get off your vehicle, put your cargo down, and wait until a scene is over.	지금은 안 돼요. 차량에서 내리고, 화물을 내려놓고, 장면이 끝날 때까지 기다려요.

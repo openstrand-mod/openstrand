@@ -804,6 +804,13 @@ As a porter	En porteur
 Go to them	Aller les voir
 Not right now	Pas maintenant
 Going to other players is off on this server.	Aller chez les autres joueurs est désactivé sur ce serveur.
+{1} is silent for you now: no chat, pings or invitations from them.	{1} est maintenant en sourdine pour vous : ni messages, ni signaux, ni invitations de sa part.
+You hear {1} again.	Vous entendez de nouveau {1}.
+Silenced	En sourdine
+silence them	mettre en sourdine
+hear them again	entendre à nouveau
+Del	Suppr
+There is no more room in your list of silenced players.	Votre liste de joueurs en sourdine est pleine.
 On this server you can only go to friends. Add each other under Friends in the launcher.	Sur ce serveur, vous ne pouvez aller que chez vos amis. Ajoutez-vous mutuellement sous Amis dans le lanceur.
 {1} is on another part of the map. Travel there first.	{1} est dans une autre partie de la carte. Rendez-vous-y d’abord.
 Not now: get off your vehicle, put your cargo down, and wait until a scene is over.	Pas maintenant : descendez de votre véhicule, posez votre marchandise, et attendez la fin de la scène.

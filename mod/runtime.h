@@ -1604,6 +1604,7 @@ struct Runtime final {
     std::unique_ptr<mod::finder::Finder> finder;uint64_t finderListAt=0,finderGoUntil=0,finderJoinUntil=0;bool finderAlone=false;std::optional<std::pair<uint32_t,uint64_t>> finderJoin;FinderMove finderMove;std::optional<std::array<double,3>> finderFrom;
     bool finderKeysTaken=false;uint16_t finderPad=0;mod::marker::KeyEdge finderEdge;
     mod::finder::Run finderRun(uint64_t now) const;void finderDo(const mod::finder::Act&,uint64_t now);void finderGo(uint64_t now);void tickFinderMove(uint64_t now);void tickFinder(uint64_t now);
+    mod::quietlist::List silenced;bool silencedRead=false;void hearing();void silence(uint64_t id,const std::string& name);
     void finderSignals(const std::vector<ds::broadcast::SignalNews>&,uint64_t now);std::string finderCommand(const std::vector<std::string>&,uint64_t now);
     struct JobVehicle {std::string id;uint64_t at=0,run=0;bool there=false;};std::map<std::string,JobVehicle> jobVehicles;uint64_t jobVehicleAt=0,jobVehiclePorter=0,jobVehicleSerial=0;bool jobVehicleNoted=false;void tickJobVehicles(uint64_t now);
     std::optional<float> flyBlood;uint64_t flyBloodAt=0;bool flyHurt(uint64_t now);   // Sam lost blood since the last look

@@ -11,6 +11,7 @@
 #include <functional>
 #include <mutex>
 #include <optional>
+#include <set>
 #include <string>
 #include <thread>
 #include <vector>
@@ -20,7 +21,7 @@ constexpr size_t MaxChars=160;          // the server's limit on a line
 constexpr uint64_t PollMs=2000,BackoffMs=15000,MaxWaitMs=10000;
 inline const char16_t* const Title=u"Say (Enter sends, Esc cancels)";
 // Up..PageDown: the arrow and page keys, for the debug menu (debugmenu.h), which takes the keyboard the same way; chat skips them.
-struct Press {enum Kind:uint8_t {Char,Back,Enter,Escape,Up,Down,Left,Right,PageUp,PageDown} kind=Char;char16_t ch=0;};
+struct Press {enum Kind:uint8_t {Char,Back,Enter,Escape,Up,Down,Left,Right,PageUp,PageDown,Delete} kind=Char;char16_t ch=0;};
 // What is being typed. UTF-16 units; a surrogate pair is removed whole.
 class Composer {
 public:
@@ -32,7 +33,7 @@ public:
 private:
     std::u16string text_;
 };
-struct Line {std::string name,text;int colour=-1;};
+struct Line {std::string name,text;int colour=-1;uint64_t from=0;};   // from: the player's number, 0 not said
 struct Answer {bool read=false,on=false;std::string next;uint64_t waitMs=0;std::vector<Line> lines;};   // waitMs: how long the server asks a game to leave between reads
 Answer parse(const std::string& body);  // never throws
 uint64_t pollAfter(uint64_t own,uint64_t server);   // the longer of the two, the server's at most MaxWaitMs
@@ -51,13 +52,14 @@ public:
     ~Link();
     void say(const std::string& utf8);
     std::vector<colours::Text> takeColoured();
+    void quiet(std::set<uint64_t>);                 // lines of these players are left out (quietlist.h)
     std::vector<std::u16string> take();  // lines for the info log, in order
     struct Counters {unsigned reads=0,sent=0,refused=0,received=0;bool on=false;};
     Counters counters() const;
 private:
     void run();
     Get get_;Post post_;Schedule schedule_;mutable std::mutex lock_;std::condition_variable wake_;bool stop_=false;
-    std::deque<std::string> out_;std::deque<colours::Text> in_;Counters counters_;std::string next_;std::thread thread_;
+    std::deque<std::string> out_;std::deque<colours::Text> in_;std::set<uint64_t> quiet_;Counters counters_;std::string next_;std::thread thread_;
 };
 uint64_t delayAfter(bool good,unsigned& failures);
 struct Hud {

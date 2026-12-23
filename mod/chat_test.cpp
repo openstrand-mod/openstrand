@@ -50,6 +50,11 @@ int main(){
         CHECK(soon([&]{return l.counters().reads>=3;}));{std::lock_guard<std::mutex> g(m);CHECK(sinces[0].empty()&&sinces[1]=="5"&&sinces[2]=="7");}
         l.say("hello");CHECK(soon([&]{return l.counters().sent==1;}));{std::lock_guard<std::mutex> g(m);CHECK(bodies.back()=="{\"text\":\"hello\"}");}
         status=429;l.say("x");CHECK(soon([&]{return l.counters().refused==1;}));std::u16string told;CHECK(soon([&]{for(auto& x:l.take())told=x;return !told.empty();})&&told.find(u"too many")!=std::u16string::npos);CHECK(l.counters().on&&l.counters().received==2);}
+    {   // Silenced players' lines are left out, everyone else's are not, nor a line that does not say whose it is.
+        std::atomic<int> turn{0};Link::Get get=[&](const std::string&){const int t=turn++;
+            return Result{200,t==1?R"({"format":1,"on":true,"next":4,"lines":[{"name":"A","text":"1","from":"18446744073709551615"},{"name":"B","text":"2","from":"9"},{"name":"C","text":"3"}]})":R"({"format":1,"on":true,"next":4,"lines":[]})"};};
+        Link l(get,[](const std::string&){return Result{200,"{}"};},[](bool,unsigned&){return uint64_t(1);});l.quiet({18446744073709551615ull});
+        std::vector<std::u16string> got;CHECK(soon([&]{for(auto& x:l.take())got.push_back(x);return l.counters().reads>=3;}));CHECK(got==(std::vector<std::u16string>{u"B: 2",u"C: 3"}));}
     if(!failures)std::puts("chat checks passed");
     return failures?1:0;
 }

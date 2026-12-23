@@ -153,6 +153,7 @@ namespace mod_runtime {
         if(!config.groupShout)return;
         if(play)groupVoiceReady();   // look for the voice as soon as the porter is in play, not at the first call (that one was lost; the live signals smoke checks it)
         for(auto id:step.voices){
+            if(silenced.has(id))continue;
             uint64_t body=otherBodies?otherBodies->entity(id):0;
             if(!play||!body){note(("SHOUT of "+std::to_string(id)+" not voiced: "+(play?"no body":"not in play")+"\n").c_str());continue;}
             if(!groupVoiceReady()){note(("SHOUT of "+std::to_string(id)+(voiceTried?" not voiced: voice unavailable\n":" not voiced: voice not found yet\n")).c_str());continue;}
@@ -164,6 +165,7 @@ namespace mod_runtime {
     std::vector<ds::broadcast::SignalNews> Runtime::takeGroupSignals(SignalQueue which){
         if(crowd)for(auto& n:crowd->client().takeSignals()){
             using K=ds::broadcast::SignalKind;
+            if(silenced.has(n.source)&&(n.kind==K::QuickChat||n.kind==K::Ping||n.kind==K::Like))continue;   // quietlist.h; what is needed to play together still comes
             auto keep=[&](std::vector<ds::broadcast::SignalNews>& to){if(to.size()<ds::broadcast::SignalNewsMax)to.push_back(std::move(n));};
             if(n.kind==K::BloodGive||n.kind==K::BloodGiven||n.kind==K::PullFree||n.kind==K::PullHelped||n.kind==K::PullOrBlood){if(config.groupRescue||config.groupPullFree)keep(rescueSignalsIn);}
             else if(mod::carryplayer::isCarryKind(uint8_t(n.kind))){if(config.groupCarry)keep(carrySignalsIn);}
