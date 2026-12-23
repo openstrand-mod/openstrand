@@ -131,6 +131,21 @@ int main(){
       s=a.observe(at(120),t+=1000,true);CHECK(s.size()==1&&s[0].dealt==400);a.observe({},t+=1000,true);a.observe(at(300),t+=1000,true);s=a.observe(at(270),t+=1000,true);CHECK(s.size()==1&&s[0].dealt==500);
       a.observe(at(0),t+=1000,true);a.observe(at(300),t+=1000,true);s=a.observe(at(270),t+=1000,true);CHECK(s.size()==1&&s[0].dealt==100);
       GazerHp p;auto mute=[](uint64_t){return true;};p.observe(at(300),t,true,{},mute);p.heard(k,500,t);p.apply(at(200),t,{},mute);CHECK(p.observe(at(150),t+=1000,true).empty()); }   // the authority has his blow already
+    // The game's list is read before a life is written into it: the next looks still show the old one. That is no recovery, and what shows then no blow of his.
+    { auto at=[](float life){return std::vector<Gazer>{gazer(1,life)};};const uint64_t k=key(gazer(1,0).uuid);
+      GazerHp b;uint64_t t=1000;b.observe(at(300),t,true);b.heard(k,700,t);CHECK(b.apply(at(300),t).size()==1);
+      CHECK(b.observe(at(300),t+=100,true).empty()&&b.observe(at(300),t+=100,true).empty()&&b.observe(at(210),t+=600,true).empty()&&b.observe(at(210),t+=600,true).empty());
+      auto s=b.observe(at(180),t+=600,true);CHECK(s.size()==1&&s[0].permille==600&&s[0].dealt==100);          // his own after it: 30 of 300
+      GazerHp c;c.observe(at(300),t,true);c.heard(k,700,t);c.apply(at(300),t);c.observe(at(300),t+=100,true);s=c.observe(at(180),t+=600,true);CHECK(s.size()==1&&s[0].dealt==100);   // and one that landed with it
+      GazerHp d;d.observe(at(300),t,true);d.heard(k,700,t);d.apply(at(300),t);d.observe(at(300),t+=HpSettleMs+100,true);s=d.observe(at(270),t+=600,true);CHECK(s.size()==1&&s[0].dealt==100); }   // it never took: the old life counts again
+    // Two games, their lists one look old, and the server's sum between them: a blow of 300 and one of 200 leave 500, and nothing runs on by itself.
+    { const uint64_t k=key(gazer(1,0).uuid);GazerHp hp[2];float life[2]={300,300},list[2]={300,300};int64_t dealt[2]={0,0};uint64_t t=1000;int says=0;
+      for(int round=0;round<60;++round){t+=250;if(round==4)life[0]-=90;if(round==9)life[1]-=60;
+          for(int i=0;i<2;++i){const std::vector<Gazer> g{gazer(1,list[i])};
+              for(auto& w:hp[i].apply(g,t))life[i]=w.life;
+              for(auto& s:hp[i].observe(g,t,true)){++says;dealt[i]=s.dealt;const auto left=uint16_t(std::max<int64_t>(1,std::min<int64_t>(s.permille,1000-dealt[0]-dealt[1])));hp[1-i].heard(k,left,t);if(left<s.permille)hp[i].heard(k,left,t);}
+              list[i]=life[i];}}
+      CHECK(dealt[0]==300&&dealt[1]==200);CHECK(life[0]>149.5f&&life[0]<150.5f&&life[1]>149.5f&&life[1]<150.5f&&says<20); }
     // Said only while another player is near; the baseline still follows, so the player who arrives hears the gazer's life; and again while it stays hurt.
     { auto at=[](float life){return std::vector<Gazer>{gazer(1,life)};};
       GazerHp a;uint64_t t=0;a.observe(at(300),t,false);

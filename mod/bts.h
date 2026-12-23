@@ -55,7 +55,7 @@ private:
 // scheme follows (group_gazer_authority) is left to its hit path: `skip`, so a blow is not counted twice.
 constexpr uint64_t HpKeyBit=uint64_t(1)<<52;
 constexpr float HpStep=0.02f,HpApplyLeast=0.005f;
-constexpr uint64_t HpGapMs=500,HpRefreshMs=5000,HpHoldMs=30000;
+constexpr uint64_t HpGapMs=500,HpRefreshMs=5000,HpHoldMs=30000,HpSettleMs=3000;
 class GazerHp {
 public:
     struct Say { uint64_t key=0;uint16_t permille=1000,dealt=0; };
@@ -75,7 +75,9 @@ public:
     struct Counters { uint64_t said=0,heard=0,written=0,held=0; };
     const Counters& counters() const {return c_;}
 private:
-    struct Track { float full=0,base=0;uint64_t sentAt=0;bool have=false,sent=false; };
+    // wrote, was, wroteAt: a life written here for the others and not seen in the game's list yet. The list is read before it is written, so the next
+    // looks still show the old life: that is no recovery, and the written life, once it shows, is no blow of this player (live gzh1: it was, and ran on by itself).
+    struct Track { float full=0,base=0,wrote=0,was=0;uint64_t sentAt=0,wroteAt=0;bool have=false,sent=false; };
     struct Heard { uint16_t permille=1000;uint64_t at=0; };
     struct Own { float dealt=0,told=0; };                 // of the most life, in permille: taken by this game's player, and said
     std::map<uint64_t,Own> own_;                            // kept while the gazer is out of sight, until it dies

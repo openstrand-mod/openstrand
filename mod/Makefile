@@ -1408,7 +1408,7 @@ featurestate-test: build/featurestate-test
 test: featurestate-test
 
 # Shared BTs (bts.h): gazers, fights, catchers matched by key and kept at fixed places.
-BTS_MUTANTS = BT_UNSEEN BT_ECHO BT_DYNAMIC BT_MASS BT_ALL_ALIVE BT_HEAL BT_KILL BT_HURT_ECHO BT_ORDINAL BT_SLOTS BT_CAUSE_LOST BT_HP_DYNAMIC BT_HP_SKIP BT_HP_NOISE BT_HP_GAP BT_HP_NEAR BT_HP_HOLD BT_HP_ZERO BT_HP_MUTE BT_HP_RAISE BT_HP_ADDS BT_HP_ECHO BTS_PIN_STEAM_BYTES
+BTS_MUTANTS = BT_UNSEEN BT_ECHO BT_DYNAMIC BT_MASS BT_ALL_ALIVE BT_HEAL BT_KILL BT_HURT_ECHO BT_ORDINAL BT_SLOTS BT_CAUSE_LOST BT_HP_DYNAMIC BT_HP_SKIP BT_HP_NOISE BT_HP_GAP BT_HP_NEAR BT_HP_HOLD BT_HP_ZERO BT_HP_MUTE BT_HP_RAISE BT_HP_ADDS BT_HP_ECHO BT_HP_STALE BTS_PIN_STEAM_BYTES
 bts-test: build/bts-test
 	./build/bts-test
 	python3 -B mutants.py --sources "bts_test.cpp bts.cpp discovery.cpp" --prefix build/mutant-bts- $(BTS_MUTANTS) && echo KILLED $(words $(BTS_MUTANTS)) BT mutants
