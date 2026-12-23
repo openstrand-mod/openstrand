@@ -229,7 +229,7 @@ bool flycamAllowed(Runtime& r){return r.inWorldNow()&&!(r.cache.local.flags&(ds:
         mod::flycam::Input in;
         if(flycamInput.poll){const auto s=flycamInput.poll();in.mouseDx=s.mouseDx;in.mouseDy=s.mouseDy;}
         auto key=[](unsigned vk){return rawKeyDown(vk)?1.0:0.0;};
-        in.forward=key('W')-key('S');in.right=key('D')-key('A');in.up=key('E')-key('Q');
+        auto place=[&](char us){return key(flyBoard.at(us));};in.forward=place('W')-place('S');in.right=place('D')-place('A');in.up=place('E')-place('Q');
         in.fast=rawKeyDown(0x10);in.slow=rawKeyDown(0x11);
         if(flyEditing){
             if(flyHand&&flyHand->open()&&(in.mouseDx||in.mouseDy)){const float quick=1.5f*std::max(1.f,float(mod::overlay::size().second)/1080);flyCx+=float(in.mouseDx)*quick;flyCy+=float(in.mouseDy)*quick;flyCursor=true;flyPadUsed=false;}
@@ -283,7 +283,7 @@ bool flycamAllowed(Runtime& r){return r.inWorldNow()&&!(r.cache.local.flags&(ds:
         if(editor->things().size()<=1&&!flyHand->open()){flyHand->open(true);flyHand->point(0,mod::flyedit::Hand::npos);}   // nothing made yet: a whole job to begin with
         if(!flyLock.take&&sampler)flyLock=mod::dialog::nativeLock(*sampler,0x4d464c59);   // 'MFLY'
         flyLocked=flyLock.take&&flyLock.take();
-        flySteps(0);flycamPinning=true;flycamReleaseFrom=0;flycamObserver(true);editor->hide();mod::creator::deal(uint32_t(mod::nowMs()));
+        flyBoard=mod::keyplace::here();flySteps(0);flycamPinning=true;flycamReleaseFrom=0;flycamObserver(true);editor->hide();mod::creator::deal(uint32_t(mod::nowMs()));
         note(("STRANDBOX flying"+std::string(flyLocked?"":" (the controls could not be locked)")+"\n").c_str());
     }
     // The first flights (firststeps.h): what he has tried is kept in mod/firststeps.txt; who has jobs of his own already is not told how.
@@ -503,7 +503,7 @@ bool flycamAllowed(Runtime& r){return r.inWorldNow()&&!(r.cache.local.flags&(ds:
         if(flyWriting){v.asks=flyAsks.what;v.typed=flyTyped;}
         for(auto& b:along.others())v.builders.push_back({b.name,b.at,b.heading,b.chosen});
         if(flyReturn!=FlyReturn::No)v.waiting=flyReturn==FlyReturn::Play?"Going there to play it":"Back to Sam";
-        if(flyGuide&&flyGuide->shown(mod::nowMs())&&flyReturn==FlyReturn::No&&!flyWriting){v.steps.title=flyGuide->title();for(auto& r:flyGuide->rows(flyPadUsed))v.steps.rows.push_back({r.key,r.text,r.done});}
+        if(flyGuide&&flyGuide->shown(mod::nowMs())&&flyReturn==FlyReturn::No&&!flyWriting){v.steps.title=flyGuide->title();for(auto& r:flyGuide->rows(flyPadUsed,flyBoard.words("E Q")))v.steps.rows.push_back({flyPadUsed?r.key:flyBoard.words(r.key),r.text,r.done});}
         v.cursor=flyCursor;v.cx=flyCx;v.cy=flyCy;return v;
     }
     // The whole job from above and back to where he was, or the thing that is chosen now.
@@ -566,13 +566,13 @@ bool flycamAllowed(Runtime& r){return r.inWorldNow()&&!(r.cache.local.flags&(ds:
         if(flyWriting){flyType(now);return;}
         uint8_t mouse=0;const auto pad=flyPad(&mouse);auto k=[](unsigned vk){return rawKeyDown(vk);};auto p=[&](uint16_t bit){return (pad.buttons&bit)!=0;};
         const bool typing=chatTyping.load(),catalogue=flyHand->open(),click=k(0x01)||(mouse&1);
-        if(pad.buttons||std::abs(pad.lx)>8000||std::abs(pad.rx)>8000){flyPadUsed=true;flyCursor=false;}else if(click||(!catalogue&&(k('W')||k('A')||k('S')||k('D')||k('H'))))flyPadUsed=false;
+        if(pad.buttons||std::abs(pad.lx)>8000||std::abs(pad.rx)>8000){flyPadUsed=true;flyCursor=false;}else if(click||(!catalogue&&(k(flyBoard.at('W'))||k(flyBoard.at('A'))||k(flyBoard.at('S'))||k(flyBoard.at('D'))||k('H'))))flyPadUsed=false;
         mod::flyedit::Buttons b;
         if(!typing){
             b.act=p(0x1000);b.leave=p(0x2000);b.remove=p(0x4000);b.copy=p(0x8000);b.left=p(0x100);b.right=p(0x200);b.open=p(0x20);b.next=p(0x8);b.prev=p(0x4);b.more=p(0x1);b.fewer=p(0x2);b.undo=p(0x40);b.play=p(0x10);b.map=p(0x80)&&std::abs(pad.lx)<8000&&std::abs(pad.ly)<8000&&!pad.leftTrigger&&!pad.rightTrigger;b.home=config.strandboxKey&&k(config.strandboxKey);
             if(catalogue){b.right|=k(0x09);b.remove|=k(0x2e);if(pad.lx>16000)b.next=true;if(pad.lx<-16000)b.prev=true;if(pad.ly>16000)b.more=true;if(pad.ly<-16000)b.fewer=true;}
-            else{const bool ctrl=k(0x11);b.act|=click;b.leave|=k(0x1b);b.remove|=k(0x02)||k(0x2e)||(mouse&2);b.copy|=k('C');b.left|=k('Z')&&!ctrl;b.right|=k('X');b.open|=k(0x09);b.next|=k(0x27)||k('R');b.prev|=k(0x25)||k('F');b.more|=k(0x26)||k('T');b.fewer|=k(0x28)||k('G');
-                b.write=k('N');b.add=ctrl;b.around=k('V');b.join=k('J');b.keep=k('K');b.map=k('M');b.share=k('P');b.help=k('H');b.larger=k(0xbb)||k(0x6b);b.smaller=k(0xbd)||k(0x6d);b.after=k(0x22);b.before=k(0x21);b.undo|=k(0x08)||(ctrl&&k('Z'));b.redo=ctrl&&k('Y');b.play|=k(0x0d);
+            else{const bool ctrl=k(0x11);b.act|=click;b.leave|=k(0x1b);b.remove|=k(0x02)||k(0x2e)||(mouse&2);b.copy|=k('C');b.left|=k(flyBoard.at('Z'))&&!ctrl;b.right|=k(flyBoard.at('X'));b.open|=k(0x09);b.next|=k(0x27)||k(flyBoard.at('R'));b.prev|=k(0x25)||k(flyBoard.at('F'));b.more|=k(0x26)||k(flyBoard.at('T'));b.fewer|=k(0x28)||k(flyBoard.at('G'));
+                b.write=k('N');b.add=ctrl;b.around=k('V');b.join=k('J');b.keep=k('K');b.map=k('M');b.share=k('P');b.help=k('H');b.larger=k(0xbb)||k(0x6b);b.smaller=k(0xbd)||k(0x6d);b.after=k(0x22);b.before=k(0x21);b.undo|=k(0x08)||(ctrl&&k('Z')&&flyBoard.at('W')!='Z');b.redo=ctrl&&k('Y');b.play|=k(0x0d);
                 for(size_t i=0;i<flySlots.size();++i){const bool on=k(unsigned('1'+i));if(on&&!flySlots[i]){flyHand->slot(i);if(seen.chosen)editor->apply("sel none",{},now);}flySlots[i]=on;}}}
         // The catalogue: the keyboard writes the search, the mouse has a pointer.
         if(catalogue!=flyKeys){flyKeys=catalogue;if(catalogue){if(editorKeys.take)editorKeys.take();flyCursor=false;const auto z=mod::overlay::size();flyCx=float(z.first)/2;flyCy=float(z.second)/2;flyClick=click;}else if(editorKeys.give)editorKeys.give();}
@@ -625,7 +625,7 @@ bool flycamAllowed(Runtime& r){return r.inWorldNow()&&!(r.cache.local.flags&(ds:
     // What the overlay shows is creator.h's picture of the draft, the hand and what they point at.
     void Runtime::flyDraw(){
         if(!flyPainter||!flyHand)return;
-        if(config.overlay){auto s=flyPainter->paint(flyView());if(songTold&&mod::nowMs()<songTold+6500)s.song=songNow;s.news=hudNews;mod::overlay::publish(std::make_shared<mod::overlay::Scene>(std::move(s)));}
+        if(config.overlay){auto s=flyPainter->paint(flyView());if(songTold&&mod::nowMs()<songTold+6500)s.song=songNow;s.news=hudNews;for(auto& x:s.keys)x.first=flyBoard.words(x.first);for(auto& g:s.sheets)for(auto& r:g.rows)r.first=flyBoard.words(r.first);mod::overlay::publish(std::make_shared<mod::overlay::Scene>(std::move(s)));}
         if(!flyOverlayNoted&&(mod::overlay::drawing()||!mod::overlay::trouble().empty())){flyOverlayNoted=true;
             note(("OVERLAY "+(mod::overlay::trouble().empty()?std::string("drawing"):"not drawing: "+mod::overlay::trouble())+"\n").c_str());}
     }

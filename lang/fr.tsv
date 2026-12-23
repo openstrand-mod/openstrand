@@ -618,6 +618,17 @@ Back	Retour
 # ==== In the game: messages while building
 Point at the ground to play from there.	Visez le sol pour jouer à partir de là.
 Point at a thing to choose it as well.	Visez un objet pour le choisir aussi.
+that is there once	il n’y en a qu’un
+choose one thing first: its row goes from there to here	choisissez d’abord un élément : sa rangée va de là jusqu’ici
+point further away: the row goes from what is chosen to there	visez plus loin : la rangée va de l’élément choisi jusque-là
+there is no room for more of these in this job	plus de place pour ceux-ci dans cette mission
+{#1} in a row: the job has no room for more	{#1} en rangée : plus de place dans la mission
+{#1} in a row: no more in one	{#1} en rangée : pas plus dans une seule
+{#1} in a row	{#1} en rangée
+choose one more; on the ground: a row to there	choisissez-en un autre ; au sol : une rangée jusque-là
+Choose a thing first: Ctrl and click makes a row from it to there.	Choisissez d’abord un élément : Ctrl + clic crée une rangée de lui jusque-là.
+As many as this from one end to the other, evenly apart.	Autant que ça, d’un bout à l’autre, à égale distance.
+a row to here	une rangée jusqu’ici
 Point at the ground to place it.	Visez le sol pour le placer.
 Point at something to delete it.	Visez quelque chose pour le supprimer.
 Choose something to copy first.	Choisissez d’abord quelque chose à copier.
@@ -3628,3 +3639,47 @@ Your {1} is waiting for your answer on {2}: offer it in the launcher.	Votre cons
 {#1} of your builds are waiting for your answer on {2}: offer them in the launcher.	{#1} de vos constructions attendent votre réponse sur {2} : offrez-les dans le lanceur.
 this server	ce serveur
 The group's server did not answer. Start it first: Play, Host a game.	Le serveur du groupe n’a pas répondu. Lancez-le d’abord : Jouer, Héberger une partie.
+
+# ==== What is new: the window after an update (whatsnew.cpp)
+What is new	Quoi de neuf
+What is new in OpenStrand {1}	Quoi de neuf dans OpenStrand {1}
+OpenStrand {1} is here.	OpenStrand {1} est là.
+Shows what this version brought.	Montre ce qu’apporte cette version.
+In your own language	Dans votre langue
+German, French, Spanish, Portuguese, Russian, Japanese, Korean and Chinese, in the launcher and in the game. Settings, Language chooses another.	Allemand, français, espagnol, portugais, russe, japonais, coréen et chinois, dans le lanceur et dans le jeu. Paramètres, Langue permet d’en choisir une autre.
+Names in your own letters	Des noms dans vos lettres
+Your name, the names of jobs and what you search for take letters of any language.	Votre nom, les noms des missions et vos recherches acceptent les lettres de toutes les langues.
+F11 shows everyone on the server and what they do. One press sets you down beside them, and Go back brings you back.	F11 montre tous les joueurs du serveur et ce qu’ils font. Une pression vous dépose près d’eux, et Revenir vous ramène.
+A clear view while you build	Une vue dégagée pour construire
+The game's own display makes room while you build with F6. H shows every key, + and - change the size of the words.	L’affichage du jeu fait de la place quand vous construisez avec F6. H montre toutes les touches, + et - changent la taille du texte.
+A row in two clicks	Une rangée en deux clics
+Place one thing, hold Ctrl and click where its row ends: a fence, a wall, checkpoints or enemies.	Placez un élément, maintenez Ctrl et cliquez où la rangée doit finir : clôture, mur, points de passage ou ennemis.
+Try only these	Essayer seulement ceux-ci
+Choose enemies and press Ctrl and Enter: only they come, at once.	Choisissez des ennemis et appuyez sur Ctrl et Entrée : eux seuls arrivent, aussitôt.
+
+# ==== First steps: a small list on the first flights, a key and what it does (firststeps.h)
+First steps	Premiers pas
+That is all you need	C’est tout ce qu’il faut
+Take something from the catalogue	Prendre quelque chose dans le catalogue
+Put it on the ground	Le poser au sol
+Fly around, up and down with {1}	Voler, monter et descendre avec {1}
+Choose it and change a setting	Le choisir et changer un paramètre
+Play it	Jouer
+shows every key	montre toutes les touches
+the catalogue has everything there is	le catalogue contient tout
+L stick	stick gauche
+Click	Clic
+
+# ==== Quick chat (hold X): what a player says to the others, short; each reads it in his own language
+Quick chat (release X to send, Esc cancels)	Chat rapide (relâchez X pour envoyer, Échap annule)
+Ready	Prêt
+Wait for me	Attendez-moi
+Over here	Par ici
+Come look at this	Venez voir ça
+Thanks	Merci
+Need cargo help	Besoin d’aide avec la marchandise
+BTs here	Des Échoués ici
+Going to the next knot	En route vers la prochaine ville-relais
+Watching {1}. Press Esc to return.	Vous regardez {1}. Échap pour revenir.
+Spectating (Esc to return)	Vous regardez (Échap pour revenir)
+Watching {1}	Vous regardez {1}

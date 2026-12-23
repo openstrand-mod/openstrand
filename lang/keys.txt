@@ -3623,8 +3623,7 @@ First steps
 That is all you need
 Take something from the catalogue
 Put it on the ground
-Fly around, up and down with E Q
-Fly around, up and down with LT RT
+Fly around, up and down with {1}
 Choose it and change a setting
 Play it
 shows every key

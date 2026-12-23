@@ -3641,5 +3641,45 @@ this server	este servidor
 The group's server did not answer. Start it first: Play, Host a game.	El servidor del grupo no respondió. Inícialo primero: Jugar, Crear una partida.
 
 # ==== What is new: the window after an update (whatsnew.cpp)
+What is new	Novedades
+What is new in OpenStrand {1}	Novedades de OpenStrand {1}
+OpenStrand {1} is here.	OpenStrand {1} ya está aquí.
+Shows what this version brought.	Muestra lo que trajo esta versión.
+In your own language	En tu idioma
+German, French, Spanish, Portuguese, Russian, Japanese, Korean and Chinese, in the launcher and in the game. Settings, Language chooses another.	Alemán, francés, español, portugués, ruso, japonés, coreano y chino, en el lanzador y en el juego. En Ajustes, Idioma eliges otro.
+Names in your own letters	Nombres con tus letras
+Your name, the names of jobs and what you search for take letters of any language.	Tu nombre, los nombres de los trabajos y lo que buscas admiten letras de cualquier idioma.
+F11 shows everyone on the server and what they do. One press sets you down beside them, and Go back brings you back.	F11 muestra a todos en el servidor y lo que hacen. Una pulsación te deja a su lado, y Volver te trae de vuelta.
+A clear view while you build	Vista despejada al construir
+The game's own display makes room while you build with F6. H shows every key, + and - change the size of the words.	La pantalla del juego deja sitio mientras construyes con F6. H muestra todas las teclas, + y - cambian el tamaño del texto.
+A row in two clicks	Una fila en dos clics
+Place one thing, hold Ctrl and click where its row ends: a fence, a wall, checkpoints or enemies.	Coloca algo, mantén Ctrl y haz clic donde acaba su fila: una valla, un muro, puntos de control o enemigos.
+Try only these	Prueba solo estos
+Choose enemies and press Ctrl and Enter: only they come, at once.	Elige enemigos y pulsa Ctrl y Enter: vienen solo ellos, al instante.
 
 # ==== First steps: a small list on the first flights, a key and what it does (firststeps.h)
+First steps	Primeros pasos
+That is all you need	Es todo lo que necesitas
+Take something from the catalogue	Tomar algo del catálogo
+Put it on the ground	Colocarlo en el suelo
+Fly around, up and down with {1}	Volar, arriba y abajo con {1}
+Choose it and change a setting	Elegirlo y cambiar un ajuste
+Play it	Jugarlo
+shows every key	muestra todas las teclas
+the catalogue has everything there is	el catálogo lo tiene todo
+L stick	stick izquierdo
+Click	Clic
+
+# ==== Quick chat (hold X): what a player says to the others, short; each reads it in his own language
+Quick chat (release X to send, Esc cancels)	Chat rápido (suelta X para enviar, Esc cancela)
+Ready	Listo
+Wait for me	Espérame
+Over here	Por aquí
+Come look at this	Ven a ver esto
+Thanks	Gracias
+Need cargo help	Necesito ayuda con la carga
+BTs here	EV aquí
+Going to the next knot	Voy a la siguiente Knot City
+Watching {1}. Press Esc to return.	Observando a {1}. Pulsa Esc para volver.
+Spectating (Esc to return)	Observando (Esc para volver)
+Watching {1}	Observando a {1}

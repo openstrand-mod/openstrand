@@ -3641,3 +3641,45 @@ this server	этот сервер
 The group's server did not answer. Start it first: Play, Host a game.	Сервер группы не ответил. Сначала запустите его: «Играть», «Создать игру».
 
 # ==== What is new: the window after an update (whatsnew.cpp)
+What is new	Что нового
+What is new in OpenStrand {1}	Что нового в OpenStrand {1}
+OpenStrand {1} is here.	OpenStrand {1} уже здесь.
+Shows what this version brought.	Показывает, что принесла эта версия.
+In your own language	На вашем языке
+German, French, Spanish, Portuguese, Russian, Japanese, Korean and Chinese, in the launcher and in the game. Settings, Language chooses another.	Немецкий, французский, испанский, португальский, русский, японский, корейский и китайский: в лаунчере и в игре. Другой язык выбирается в разделе Настройки, Язык.
+Names in your own letters	Имена вашими буквами
+Your name, the names of jobs and what you search for take letters of any language.	Ваше имя, названия заданий и то, что вы ищете, могут содержать буквы любого языка.
+F11 shows everyone on the server and what they do. One press sets you down beside them, and Go back brings you back.	F11 показывает всех на сервере и что они делают. Одно нажатие ставит вас рядом с ними, а Вернуться возвращает обратно.
+A clear view while you build	Чистый обзор при строительстве
+The game's own display makes room while you build with F6. H shows every key, + and - change the size of the words.	Интерфейс игры уступает место, пока вы строите по F6. H показывает все клавиши, + и - меняют размер текста.
+A row in two clicks	Ряд за два клика
+Place one thing, hold Ctrl and click where its row ends: a fence, a wall, checkpoints or enemies.	Поставьте что-нибудь, удерживайте Ctrl и щёлкните там, где ряд должен кончиться: забор, стена, контрольные точки или враги.
+Try only these	Только эти
+Choose enemies and press Ctrl and Enter: only they come, at once.	Выберите врагов и нажмите Ctrl и Enter: придут только они, сразу.
+
+# ==== First steps: a small list on the first flights, a key and what it does (firststeps.h)
+First steps	Первые шаги
+That is all you need	Это всё, что нужно
+Take something from the catalogue	Возьмите что-нибудь из каталога
+Put it on the ground	Поставьте на землю
+Fly around, up and down with {1}	Летайте вверх и вниз: {1}
+Choose it and change a setting	Выберите и измените настройку
+Play it	Играйте
+shows every key	показывает все клавиши
+the catalogue has everything there is	в каталоге есть всё
+L stick	левый стик
+Click	ЛКМ
+
+# ==== Quick chat (hold X): what a player says to the others, short; each reads it in his own language
+Quick chat (release X to send, Esc cancels)	Быстрые фразы (отпустите X, чтобы отправить, Esc — отмена)
+Ready	Готово
+Wait for me	Ждите меня
+Over here	Сюда
+Come look at this	Идите сюда, смотрите
+Thanks	Спасибо
+Need cargo help	Помогите с грузом
+BTs here	Здесь Твари
+Going to the next knot	Иду к следующему узлу
+Watching {1}. Press Esc to return.	Наблюдение за {1}. Esc — вернуться.
+Spectating (Esc to return)	Наблюдение (Esc — вернуться)
+Watching {1}	Наблюдение за {1}

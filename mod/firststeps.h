@@ -45,9 +45,10 @@ public:
     // The card: nothing when it is over; for a moment after the last of them, that it is done.
     bool shown(uint64_t now) const {return flying_&&!over_&&(did_!=All||now<doneAt_+DoneMs);}
     std::string title() const {return did_==All?"That is all you need":"First steps";}
-    std::vector<Row> rows(bool pad) const {
+    // rise: the two keys that go up and down.
+    std::vector<Row> rows(bool pad,const std::string& rise="E Q") const {
         if(did_==All)return {{pad?"Back":"H",pad?"the catalogue has everything there is":"shows every key",false}};
-        return {{pad?"Back":"Tab","Take something from the catalogue",did(Take)},{pad?"A":"Click","Put it on the ground",did(Put)},{pad?"L stick":"W A S D",pad?"Fly around, up and down with LT RT":"Fly around, up and down with E Q",did(Fly)},
+        return {{pad?"Back":"Tab","Take something from the catalogue",did(Take)},{pad?"A":"Click","Put it on the ground",did(Put)},{pad?"L stick":"W A S D","Fly around, up and down with "+(pad?std::string("LT RT"):rise),did(Fly)},
                 {pad?"D-pad":"Arrows","Choose it and change a setting",did(Change)},{pad?"Start":"Enter","Play it",did(Play)}};}
 private:
     void tick(Step s,uint64_t now){if(did(s))return;did_|=1u<<s;changed_=true;if(did_==All)doneAt_=now;}

@@ -621,6 +621,17 @@ Back	返回
 # ==== In the game: messages while building
 Point at the ground to play from there.	指向地面，从那里试玩。
 Point at a thing to choose it as well.	指向一个物件，把它也选中。
+that is there once	这个只能有一个
+choose one thing first: its row goes from there to here	先选一个东西：它的一排从那里排到这里
+point further away: the row goes from what is chosen to there	指向更远处：这排从所选的东西排到那里
+there is no room for more of these in this job	这个任务里放不下更多了
+{#1} in a row: the job has no room for more	{#1}个一排：任务里放不下更多了
+{#1} in a row: no more in one	{#1}个一排：一个任务里不能再多了
+{#1} in a row	{#1}个一排
+choose one more; on the ground: a row to there	再选一个；点地面：排到那里
+Choose a thing first: Ctrl and click makes a row from it to there.	先选一个东西：按住Ctrl点击，从它排到那里。
+As many as this from one end to the other, evenly apart.	从一端到另一端，按这么多均匀排开。
+a row to here	排到这里
 Point at the ground to place it.	指向地面来放置。
 Point at something to delete it.	指向某物来删除。
 Choose something to copy first.	请先选中要复制的东西。
@@ -3631,3 +3642,47 @@ Your {1} is waiting for your answer on {2}: offer it in the launcher.	你的{1}�
 {#1} of your builds are waiting for your answer on {2}: offer them in the launcher.	你的{#1}件建造在{2}上等待你的回答：请在启动器中提供它们。
 this server	这台服务器
 The group's server did not answer. Start it first: Play, Host a game.	组服务器没有响应。请先启动它：游玩、主持游戏。
+
+# ==== What is new: the window after an update (whatsnew.cpp)
+What is new	新内容
+What is new in OpenStrand {1}	OpenStrand {1}的新内容
+OpenStrand {1} is here.	OpenStrand {1}来了。
+Shows what this version brought.	看看这个版本带来了什么。
+In your own language	你的语言
+German, French, Spanish, Portuguese, Russian, Japanese, Korean and Chinese, in the launcher and in the game. Settings, Language chooses another.	德语、法语、西班牙语、葡萄牙语、俄语、日语、韩语和中文，启动器和游戏里都有。在设置，语言里换一种。
+Names in your own letters	用你自己的文字写名字
+Your name, the names of jobs and what you search for take letters of any language.	你的名字、任务名和搜索内容都可以用任何语言的文字。
+F11 shows everyone on the server and what they do. One press sets you down beside them, and Go back brings you back.	F11显示服务器上的所有人和他们在做什么。按一下就把你放到他们身边，返回能带你回来。
+A clear view while you build	建造时视野清爽
+The game's own display makes room while you build with F6. H shows every key, + and - change the size of the words.	用F6建造时，游戏自带的界面会让出空间。H显示所有按键，+和-调整文字大小。
+A row in two clicks	两下点击排成一行
+Place one thing, hold Ctrl and click where its row ends: a fence, a wall, checkpoints or enemies.	放好一个东西，按住Ctrl并点击这一行的终点：围栏、墙、检查点或敌人。
+Try only these	只试这些
+Choose enemies and press Ctrl and Enter: only they come, at once.	选中敌人，按Ctrl和Enter：只有它们出现，立刻。
+
+# ==== First steps: a small list on the first flights, a key and what it does (firststeps.h)
+First steps	第一步
+That is all you need	你只需要这些
+Take something from the catalogue	从目录里拿取东西
+Put it on the ground	把它放在地上
+Fly around, up and down with {1}	飞来飞去，用{1}上下
+Choose it and change a setting	选中它并改一项设置
+Play it	试玩
+shows every key	显示所有按键
+the catalogue has everything there is	目录里什么都有
+L stick	左摇杆
+Click	点击
+
+# ==== Quick chat (hold X): what a player says to the others, short; each reads it in his own language
+Quick chat (release X to send, Esc cancels)	快速聊天（松开X发送，按Esc取消）
+Ready	准备好了
+Wait for me	等等我
+Over here	到这边来
+Come look at this	来看看这个
+Thanks	谢谢
+Need cargo help	需要帮忙运货
+BTs here	这里有BT
+Going to the next knot	去下一个结点城
+Watching {1}. Press Esc to return.	正在观战{1}。按Esc返回。
+Spectating (Esc to return)	正在观战（按Esc返回）
+Watching {1}	正在观战{1}
