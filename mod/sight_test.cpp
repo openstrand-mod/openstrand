@@ -1,9 +1,8 @@
 // What stands between the camera and a place on the ground (sight.h).
 #include "sight.h"
 #include <cstdio>
+#include "../common/test_support.h"
 using namespace mod;
-static int failures=0;
-#define CHECK(x) do{if(!(x)){std::printf("FAILED %s:%d %s\n",__FILE__,__LINE__,#x);++failures;}}while(0)
 int main(){
     using V=sight::Vec3;unsigned rays=0;double wall=50;
     // A long wall across the way at y=wall, 10 m high, and flat ground at 0.
@@ -22,6 +21,6 @@ int main(){
     b.paint(s,2200);CHECK(s.rings[1].open[3]>.999f&&b.hidden()==0);
     b.look(eye,ray,2200+sight::ForgetMs+1);CHECK(b.size()==0);                                                                                            // nobody asks any more
     {overlay::Scene t;overlay::Line up;up.points={{0,80,0},{0,80,30}};t.lines={up};b.paint(t,9000);CHECK(t.lines[0].open.empty()&&b.size()==0);}
-    if(failures)return 1;
-    std::puts("sight tests passed");return 0;
+    if(!failures)std::puts("sight tests passed");
+    return failures?1:0;
 }
