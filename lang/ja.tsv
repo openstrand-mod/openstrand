@@ -1713,11 +1713,9 @@ Challenges	チャレンジ
 Jobs	ジョブ
 
 # ==== Launcher: Saves page (controls)
-Only the separate co-op save trees are included in backups. Close the game first.	バックアップには、コープ用の別セーブフォルダだけが含まれます。先にゲームを閉じてください。
-Co-op data: {1}	コープのデータ：{1}
-Save trees: redirect-data\local (Epic copy: locallow), roaming, documents, savedgames, profile.	セーブのフォルダ：redirect-data\local（Epic版はlocallow）、roaming、documents、savedgames、profile。
-Backups: backups\<time>, the newest 5 kept	バックアップ：backups\<時刻>、最新5件を保持
-Your ordinary game saves are opened only when you choose Copy my saves, and then only read.	通常のゲームのセーブは、「セーブをコピー」を選んだときだけ開かれ、読み取るだけです。
+Your co-op saves are kept apart. Your ordinary saves are only read when you copy them, and never changed.	協力プレイのセーブは別に保管されます。普段のセーブは、コピーするときに読むだけで、変更されることはありません。
+They are in {1}	保存場所：{1}
+Close the game before you make a backup. The newest 5 are kept.	バックアップの前にゲームを終了してください。新しい5件が残ります。
 Open co-op save folder	コープのセーブフォルダを開く
 Back up co-op saves	コープのセーブをバックアップ
 Copy my saves into co-op	セーブをコープにコピー

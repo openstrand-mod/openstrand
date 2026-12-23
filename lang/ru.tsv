@@ -1710,11 +1710,9 @@ Challenges	Испытания
 Jobs	Задания
 
 # ==== Launcher: Saves page (controls)
-Only the separate co-op save trees are included in backups. Close the game first.	В резервные копии входят только отдельные кооперативные сохранения. Сначала закройте игру.
-Co-op data: {1}	Данные кооператива: {1}
-Save trees: redirect-data\local (Epic copy: locallow), roaming, documents, savedgames, profile.	Папки сохранений: redirect-data\local (копия Epic: locallow), roaming, documents, savedgames, profile.
-Backups: backups\<time>, the newest 5 kept	Копии: backups\<время>, хранятся 5 новейших
-Your ordinary game saves are opened only when you choose Copy my saves, and then only read.	Ваши обычные сохранения открываются только при выборе «Скопировать мои сохранения», и только для чтения.
+Your co-op saves are kept apart. Your ordinary saves are only read when you copy them, and never changed.	Ваши кооперативные сохранения лежат отдельно. Обычные только читаются при копировании и никогда не меняются.
+They are in {1}	Они здесь: {1}
+Close the game before you make a backup. The newest 5 are kept.	Закройте игру, прежде чем делать резервную копию. Хранятся 5 последних.
 Open co-op save folder	Открыть папку кооперативных сохранений
 Back up co-op saves	Резервная копия кооперативных сохранений
 Copy my saves into co-op	Скопировать мои сохранения в кооператив

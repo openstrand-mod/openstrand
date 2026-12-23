@@ -1710,11 +1710,9 @@ Challenges	Desafios
 Jobs	Trabalhos
 
 # ==== Launcher: Saves page (controls)
-Only the separate co-op save trees are included in backups. Close the game first.	Só as árvores de saves de co-op separadas entram nos backups. Feche o jogo primeiro.
-Co-op data: {1}	Dados de co-op: {1}
-Save trees: redirect-data\local (Epic copy: locallow), roaming, documents, savedgames, profile.	Árvores de saves: redirect-data\local (cópia Epic: locallow), roaming, documents, savedgames, profile.
-Backups: backups\<time>, the newest 5 kept	Backups: backups\<hora>, os 5 mais recentes são mantidos
-Your ordinary game saves are opened only when you choose Copy my saves, and then only read.	Seus saves comuns do jogo só são abertos quando você escolhe Copiar meus saves, e só para leitura.
+Your co-op saves are kept apart. Your ordinary saves are only read when you copy them, and never changed.	Seus saves co-op ficam separados. Os seus saves normais só são lidos quando você os copia, e nunca são alterados.
+They are in {1}	Eles estão em {1}
+Close the game before you make a backup. The newest 5 are kept.	Feche o jogo antes de fazer um backup. Os 5 mais novos são mantidos.
 Open co-op save folder	Abrir pasta dos saves de co-op
 Back up co-op saves	Fazer backup dos saves de co-op
 Copy my saves into co-op	Copiar meus saves para o co-op

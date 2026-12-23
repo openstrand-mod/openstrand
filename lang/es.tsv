@@ -1710,11 +1710,9 @@ Challenges	Retos
 Jobs	Trabajos
 
 # ==== Launcher: Saves page (controls)
-Only the separate co-op save trees are included in backups. Close the game first.	Solo los árboles de guardado cooperativos separados entran en las copias de seguridad. Cierra antes el juego.
-Co-op data: {1}	Datos cooperativos: {1}
-Save trees: redirect-data\local (Epic copy: locallow), roaming, documents, savedgames, profile.	Árboles de guardado: redirect-data\local (copia de Epic: locallow), roaming, documents, savedgames, profile.
-Backups: backups\<time>, the newest 5 kept	Copias: backups\<hora>, se conservan las 5 más recientes
-Your ordinary game saves are opened only when you choose Copy my saves, and then only read.	Tus guardados normales del juego solo se abren cuando eliges Copiar mis guardados, y solo se leen.
+Your co-op saves are kept apart. Your ordinary saves are only read when you copy them, and never changed.	Tus guardados cooperativos están aparte. Los normales solo se leen cuando los copias, y nunca se modifican.
+They are in {1}	Están en {1}
+Close the game before you make a backup. The newest 5 are kept.	Cierra el juego antes de hacer una copia de seguridad. Se conservan las 5 más recientes.
 Open co-op save folder	Abrir carpeta de guardados cooperativos
 Back up co-op saves	Copia de seguridad de guardados cooperativos
 Copy my saves into co-op	Copiar mis guardados al modo cooperativo

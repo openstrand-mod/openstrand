@@ -1710,11 +1710,9 @@ Challenges	챌린지
 Jobs	임무
 
 # ==== Launcher: Saves page (controls)
-Only the separate co-op save trees are included in backups. Close the game first.	백업에는 별도의 협동 저장 폴더만 포함돼요. 먼저 게임을 닫아요.
-Co-op data: {1}	협동 데이터: {1}
-Save trees: redirect-data\local (Epic copy: locallow), roaming, documents, savedgames, profile.	저장 폴더: redirect-data\local (Epic 사본: locallow), roaming, documents, savedgames, profile.
-Backups: backups\<time>, the newest 5 kept	백업: backups\<time>, 최근 5개 유지
-Your ordinary game saves are opened only when you choose Copy my saves, and then only read.	일반 게임 저장 파일은 내 저장 파일 복사를 고를 때만 열고, 그때도 읽기만 해요.
+Your co-op saves are kept apart. Your ordinary saves are only read when you copy them, and never changed.	협동 저장 파일은 따로 보관돼요. 평소 저장 파일은 복사할 때 읽기만 하고 절대 바꾸지 않아요.
+They are in {1}	위치: {1}
+Close the game before you make a backup. The newest 5 are kept.	백업하기 전에 게임을 닫으세요. 최근 5개가 남아요.
 Open co-op save folder	협동 저장 폴더 열기
 Back up co-op saves	협동 저장 파일 백업
 Copy my saves into co-op	내 저장 파일을 협동용으로 복사

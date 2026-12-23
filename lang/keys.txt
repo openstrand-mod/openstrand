@@ -1683,11 +1683,9 @@ About and help
 Challenges
 Jobs
 # ==== Launcher: Saves page (controls)
-Only the separate co-op save trees are included in backups. Close the game first.
-Co-op data: {1}
-Save trees: redirect-data\local (Epic copy: locallow), roaming, documents, savedgames, profile.
-Backups: backups\<time>, the newest 5 kept
-Your ordinary game saves are opened only when you choose Copy my saves, and then only read.
+Your co-op saves are kept apart. Your ordinary saves are only read when you copy them, and never changed.
+They are in {1}
+Close the game before you make a backup. The newest 5 are kept.
 Open co-op save folder
 Back up co-op saves
 Copy my saves into co-op

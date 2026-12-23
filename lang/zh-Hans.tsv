@@ -1713,11 +1713,9 @@ Challenges	挑战
 Jobs	任务
 
 # ==== Launcher: Saves page (controls)
-Only the separate co-op save trees are included in backups. Close the game first.	备份只包含独立的合作存档目录。请先关闭游戏。
-Co-op data: {1}	合作数据：{1}
-Save trees: redirect-data\local (Epic copy: locallow), roaming, documents, savedgames, profile.	存档目录：redirect-data\local（Epic副本：locallow）、roaming、documents、savedgames、profile。
-Backups: backups\<time>, the newest 5 kept	备份：backups\<time>，保留最新的5份
-Your ordinary game saves are opened only when you choose Copy my saves, and then only read.	只有在你选择“复制我的存档”时才会打开你的普通游戏存档，而且只读取。
+Your co-op saves are kept apart. Your ordinary saves are only read when you copy them, and never changed.	你的合作存档是分开存放的。平时的存档只在复制时读取，绝不会被更改。
+They are in {1}	它们在 {1}
+Close the game before you make a backup. The newest 5 are kept.	备份前请先关闭游戏。最近的 5 份会保留。
 Open co-op save folder	打开合作存档文件夹
 Back up co-op saves	备份合作存档
 Copy my saves into co-op	把我的存档复制到合作

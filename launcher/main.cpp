@@ -2874,8 +2874,8 @@ void buildControls(){
     control(PageSettings,SubGame,L"BUTTON",L"Game and launcher",BS_AUTORADIOBUTTON|WS_GROUP);control(PageSettings,SubGroup,L"BUTTON",L"Group settings",BS_AUTORADIOBUTTON);
     control(PageChallenges,SubAbout,L"BUTTON",L"About and help",BS_AUTORADIOBUTTON|WS_GROUP);control(PageChallenges,SubChallenges,L"BUTTON",L"Challenges",BS_AUTORADIOBUTTON);control(PageChallenges,SubJobs,L"BUTTON",L"Jobs",BS_AUTORADIOBUTTON);
     controls[PageGroup]=controls[PageSettings];controls[PageJobs]=controls[PageAbout]=controls[PageChallenges];
-    label(1,210,L"Only the separate co-op save trees are included in backups. Close the game first.");
-    label(1,211,(L"Co-op data: "+options.data.wstring()+L"\nSave trees: redirect-data\\local (Epic copy: locallow), roaming, documents, savedgames, profile. Backups: backups\\<time>, the newest 5 kept\nYour ordinary game saves are opened only when you choose Copy my saves, and then only read.").c_str());
+    label(1,210,L"Your co-op saves are kept apart. Your ordinary saves are only read when you copy them, and never changed.");
+    label(1,211,(L"They are in "+options.data.wstring()+L"\nClose the game before you make a backup. The newest 5 are kept.").c_str());
     control(1,OpenSaves,L"BUTTON",L"Open co-op save folder");control(1,BackUp,L"BUTTON",L"Back up co-op saves");control(1,Import,L"BUTTON",L"Copy my saves into co-op");
     label(1,212,L"Ready-made co-op saves to start from (a separate download beside each release)");
     control(1,TestList,L"LISTBOX",L"",LBS_NOTIFY|WS_VSCROLL|WS_BORDER);label(1,213,L"");
