@@ -2002,15 +2002,16 @@ needs = "two-pcs"
 
 [[feature]]
 id = "group-gazer-health"
-name = "A gazer another player hurt loses the same share of life in your game, with no authority option needed"
+name = "A gazer another player hurt loses the same share of life in your game, and what several players take adds up"
 pillar = "both"
 area = "enemies"
 keys = ["group_gazer_health"]
-status = "In development"
-status_note = "built and tested without a game"
+status = "Experimental"
+status_note = "two copies on one PC; blows of both players add up"
+verified = "2026-12-23"
 record = "docs/VERIFICATION.md#a-gazer-another-player-hurt-group_gazer_health"
 next = "live-test"
-task = "Two copies in one BT area: hurt a gazer in one game, read its life in the other (`gazerhp read`), with and without `group_gazer_authority`."
+task = "Two players on two PCs fight one BT with weapons: it dies about as fast as their hits together say."
 test = "Developer test: two players in group play near one gazer in a BT area. Do: one player hurts it without killing it. Expect: the gazer has lost the same share of life in the other game within about 2 s and the other game's player's own blows are not counted twice."
 needs = "two-pcs"
 
