@@ -27,12 +27,15 @@ struct Pen {
     float ease(const std::string& id,float goal,float speed=14,float from=-1e9f) const {
         auto& m=eased();auto i=m.find(id);if(i==m.end())i=m.emplace(id,from>-1e8f?from:goal).first;
         i->second+=(goal-i->second)*(1-std::exp(-speed*dt));if(std::fabs(goal-i->second)<.002f)i->second=goal;return i->second;}
-    ImVec2 measure(ImFont* font,float size,const std::string& s,float wrap=0) const {return font->CalcTextSizeA(size*k,4096,wrap*k,s.c_str());}
+    ImVec2 measure(ImFont* font,float size,const std::string& s,float wrap=0) const {
+        if(const auto* l=widefonts::lines(font,size*k,wrap*k,s))return font->CalcTextSizeA(size*k,4096,0,l->c_str());
+        return font->CalcTextSizeA(size*k,4096,wrap*k,s.c_str());}
     float wide(ImFont* font,float size,const std::string& s) const {return measure(font,size,s).x;}
     // Sizes in points of a 1080-line picture; places in pixels.
     void text(ImFont* font,float size,float x,float y,ImU32 c,const std::string& s,float align=0,float wrap=0,bool shadow=false) const {
         if(s.empty())return;
         if(align>0)x-=measure(font,size,s,wrap).x*align;
+        if(const auto* l=widefonts::lines(font,size*k,wrap*k,s)){text(font,size,x,y,c,*l,0,0,shadow);return;}
         x=std::floor(x);y=std::floor(y);
         if(shadow)d->AddText(font,size*k,{x+1,y+1.5f*k},rgb(0x000000,.6f*float(c>>24)/255),s.c_str(),nullptr,wrap*k);
         d->AddText(font,size*k,{x,y},c,s.c_str(),nullptr,wrap*k);}

@@ -3,6 +3,8 @@
 // in use. Read once, when the first line needs them: they are 13 to 20 MB each. Both weights share a file when there is no bold one.
 #include "../vendor/imgui/imgui.h"
 #include "../common/tongue.h"
+#include "widelines.h"
+#include <cfloat>
 #include <cstdio>
 #include <map>
 #include <string>
@@ -22,8 +24,18 @@ inline void add(ImFont* text,ImFont* bold,const std::string& folder,unsigned nee
             auto* data=to==bold?file(folder+heavy):nullptr;if(!data)data=file(folder+plain);
             if(!data)continue;
             ImFontConfig c;c.MergeMode=true;c.DstFont=to;c.FontDataOwnedByAtlas=false;ImGui::GetIO().Fonts->AddFontFromMemoryTTF(data->data(),int(data->size()),20,&c);}};
-    if(need&t::Kana||(code=="ja"&&need&t::Han)){merge("YuGothM.ttc","YuGothB.ttc");have|=t::Kana;if(code=="ja")have|=t::Han;}
-    if(need&t::Han&&!(have&t::Han)){merge("msyh.ttc","msyhbd.ttc");have|=t::Han;}
+    // Chinese characters have the shapes of the language in use; what its font does not have (simplified ones in the Japanese font) the other one has.
+    if(code=="ja"&&need&(t::Kana|t::Han))merge("YuGothM.ttc","YuGothB.ttc");
+    if(need&t::Han)merge("msyh.ttc","msyhbd.ttc");
+    if(code!="ja"&&need&t::Kana)merge("YuGothM.ttc","YuGothB.ttc");
     if(need&t::Hangul){merge("malgun.ttf","malgunbd.ttf");have|=t::Hangul;}
     have|=need;}
+// The text with its line ends set where Chinese, Japanese and Korean want them (widelines.h); null: the drawing library breaks it well by itself.
+inline const std::string* lines(ImFont* font,float px,float wrap,const std::string& s){
+    if(wrap<=0||s.size()<4||!widelines::needed(s))return nullptr;
+    static std::map<std::string,std::string> kept;const std::string key=std::to_string(size_t(font))+" "+std::to_string(int(px*8))+" "+std::to_string(int(wrap))+" "+s;
+    if(auto i=kept.find(key);i!=kept.end())return &i->second;
+    if(kept.size()>600)kept.clear();
+    std::map<char32_t,double> wide;
+    return &(kept[key]=widelines::broken(s,wrap,[&](char32_t c){auto i=wide.find(c);if(i==wide.end()){std::string one;unicode::append(one,c);i=wide.emplace(c,font->CalcTextSizeA(px,FLT_MAX,0,one.c_str(),one.c_str()+one.size()).x).first;}return i->second;}));}
 }

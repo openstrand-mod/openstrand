@@ -1402,6 +1402,16 @@ void acknowledgeCrash(){
     diagnostic.Line("crash_notice=acknowledged seen="+std::to_string(crashSeenMs));
     saveSettings();render();
 }
+// The language of the launcher and of the game's overlay: 0 the one of Windows and of the game, else one of the tables.
+void speakIn(size_t i){
+    const auto& l=common::tongue::languages();if(i>l.size())return;
+    saved.language=i?l[i-1].code:std::string();useLanguage();SendMessageW(child(LanguageBox),CB_SETCURSEL,WPARAM(i),0);saveSettings();render();}
+void chooseLanguage(){
+    const auto& l=common::tongue::languages();Popup pop;constexpr int First=401;size_t now=0;for(size_t i=0;i<l.size();++i)if(l[i].code==saved.language)now=i+1;
+    std::optional<size_t> chosen;pop.command=[&](int id){if(id>=First&&size_t(id-First)<=l.size()){chosen=size_t(id-First);pop.done=true;}};
+    runPopup(pop,L"Language",380,int(l.size()+1)*34+70,[&](HWND h){for(size_t i=0;i<=l.size();++i)popupControl(h,First+int(i),L"BUTTON",i?wtext(l[i-1].own).c_str():L"Automatic",BS_AUTORADIOBUTTON|(i?0:WS_GROUP),20,16+int(i)*34,320,26);
+        SendMessageW(GetDlgItem(h,First+int(now)),BM_SETCHECK,BST_CHECKED,0);});
+    if(chosen&&*chosen!=now)speakIn(*chosen);}
 // What this version brought (whatsnew.h): offered on the first screen once after an update, and under More.
 bool newsDue=false;
 void newsRead(){if(newsDue||saved.newsSeen!=COOP_VERSION){newsDue=false;saved.newsSeen=COOP_VERSION;saveSettings();}}
@@ -2560,6 +2570,7 @@ void preview(const std::string& name){
     if(name=="playing"){gameWasUp=true;choice=0;atHome=false;return;}   // while the game runs
     if(name=="news"){newsDue=true;render();return;}
     if(name=="whatsnew"){whatIsNew();return;}
+    if(name=="language"){chooseLanguage();return;}
     if(name=="crash"){crashCard.show=true;crashCard.newestMs=1;crashCard.text=cc::decide(cc::Evidence{1796825040000LL,"the game's crash report (error.txt)"},0,1796825040000LL,false,0).text;render();return;}   // the card after a game crash
     if(name=="solo"||name=="normal"){goStep(name=="solo"?2:4);render();return;}
     if(name=="online"||name=="joblink"){goStep(3);if(name=="joblink")openJobId="abcdef012345";render();return;}
@@ -2691,7 +2702,7 @@ LRESULT CALLBACK procedure(HWND h,UINT msg,WPARAM wp,LPARAM lp){
                 if(never){if(vk)(id==RouteKey?groupChoices.routeKey:groupChoices.handoverKey)=vk;}
                 else (id==BoardKey?groupChoices.jobBoardKey:id==StrandboxKey?groupChoices.strandboxKey:groupChoices.hostileKey)=vk;
                 saveSettings();render();}
-            if(id==LanguageBox&&event==CBN_SELCHANGE){const auto i=SendMessageW(child(id),CB_GETCURSEL,0,0);const auto& l=common::tongue::languages();if(i>=0&&size_t(i)<=l.size()){saved.language=i?l[size_t(i)-1].code:std::string();useLanguage();saveSettings();render();}}
+            if(id==LanguageBox&&event==CBN_SELCHANGE)speakIn(size_t(SendMessageW(child(id),CB_GETCURSEL,0,0)));
             if(id==GroupPolicy&&event==CBN_SELCHANGE){auto i=SendMessageW(child(GroupPolicy),CB_GETCURSEL,0,0);if(i>=0&&i<3){groupPolicy=PolicyNames[i];saveSettings();}}
             if(id==VoiceMode&&event==CBN_SELCHANGE){auto i=SendMessageW(child(VoiceMode),CB_GETCURSEL,0,0);
                 voiceSettings.mode=i==1?ds::voice::Mode::PushToTalk:i==2?ds::voice::Mode::Activity:ds::voice::Mode::Off;
@@ -3050,7 +3061,7 @@ void showGame(){   // brings the game's window to the front
         if(IsIconic(h))ShowWindow(h,SW_RESTORE);SetForegroundWindow(h);return FALSE;},0);}
 bool faceHome(){return selectedTab==PagePlay&&atHome;}
 face::Scene faceScene(){
-    face::Scene s;s.tabs={{"Play",0xE768},{"Saves",0xE74E},{"Settings",0xE713},{"More",0xE712}};s.tab=tabOf(selectedTab);s.version="Version "+std::string(COOP_VERSION);
+    face::Scene s;s.tabs={{"Play",0xE768},{"Saves",0xE74E},{"Settings",0xE713},{"More",0xE712}};s.tab=tabOf(selectedTab);s.version="Version "+std::string(COOP_VERSION);for(auto& l:common::tongue::languages())if(l.code==common::tongue::code())s.tongue=l.own;
     if(updateOffer)s.update=updateOffer->tag;
     s.box=faceBox;s.calm=gameWasUp;fw::still(gameWasUp);s.focus=std::exchange(faceFocus,0);
     static bool wasUp=false;if(gameWasUp!=wasUp){wasUp=gameWasUp;faceDetails=false;}
@@ -3085,6 +3096,7 @@ void faceDid(const face::Act& a){
         if(facePopups.empty()){
             if(a.what==W::Tab){if(a.index==0)goHome();switchTab(pageOfTab(a.index));return;}
             if(a.what==W::Part){for(auto& [id,page]:SubPages)if(id==a.id)switchTab(page);return;}
+            if(a.what==W::Tongue){chooseLanguage();return;}
             if(a.what==W::Update){startUpdateDownload(false);return;}
             if(a.id==FaceGame){showGame();return;}if(a.id==FaceDetails){faceDetails=true;return;}if(a.id==FaceNews){whatIsNew();return;}if(a.id==FaceNewsSeen){newsRead();return;}}
         const HWND c=faceControl(a.id);if(!c||!IsWindowEnabled(c))return;

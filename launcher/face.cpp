@@ -23,10 +23,14 @@ struct Pen {
     float ease(const std::string& id,float goal,float speed=14,float from=-1e9f) const {
         auto& m=eased();auto i=m.find(id);if(i==m.end())i=m.emplace(id,from>-1e8f?from:goal).first;
         i->second+=(goal-i->second)*(1-std::exp(-speed*dt));if(std::fabs(goal-i->second)<.002f)i->second=goal;return i->second;}
-    ImVec2 measure(ImFont* font,float px,const std::string& s,float wrap=0) const {return font->CalcTextSizeA(px*(font==f.icons?1.f:Em)*k,FLT_MAX,wrap,s.c_str(),s.c_str()+s.size());}
+    ImVec2 measure(ImFont* font,float px,const std::string& s,float wrap=0) const {
+        if(const auto* l=mod::widefonts::lines(font,px*Em*k,wrap,s))return font->CalcTextSizeA(px*Em*k,FLT_MAX,0,l->c_str(),l->c_str()+l->size());
+        return font->CalcTextSizeA(px*(font==f.icons?1.f:Em)*k,FLT_MAX,wrap,s.c_str(),s.c_str()+s.size());}
     // Places and widths in pixels, sizes in points.
     void text(ImFont* font,float px,float x,float y,ImU32 c,const std::string& s,float align=0,float wrap=0) const {
-        if(s.empty())return;if(align>0)x-=measure(font,px,s,wrap).x*align;d->AddText(font,px*(font==f.icons?1.f:Em)*k,{std::floor(x),std::floor(y-(font==f.icons?0.f:px*(Em-1)*.5f*k))},c,s.c_str(),s.c_str()+s.size(),wrap);}
+        if(s.empty())return;if(align>0)x-=measure(font,px,s,wrap).x*align;
+        if(const auto* l=mod::widefonts::lines(font,px*Em*k,wrap,s)){text(font,px,x,y,c,*l);return;}
+        d->AddText(font,px*(font==f.icons?1.f:Em)*k,{std::floor(x),std::floor(y-(font==f.icons?0.f:px*(Em-1)*.5f*k))},c,s.c_str(),s.c_str()+s.size(),wrap);}
     std::string fit(ImFont* font,float px,std::string s,float most) const {
         if(measure(font,px,s).x<=most)return s;
         while(s.size()>1&&measure(font,px,s+"...").x>most){s=unicode::cut(s,s.size()-1);}
@@ -164,6 +168,8 @@ void check(const Pen& p,const Node& n,float x,float y,float w,float h){
     const auto i=hit(p,"x",n.id,x,y,w,h,n.enabled);help(i,n.help);const float on=p.ease("on"+std::to_string(n.id),n.checked?1.f:0.f,18),g=std::min(1.f,i.glow);
     // A switch, or a ring for one of several. "(New - please test)" and the like go behind the words, small.
     std::string words=n.text,tag;if(const auto at=words.rfind("  (");at!=std::string::npos&&words.back()==')'){tag=words.substr(at+3,words.size()-at-4);words.resize(at);}
+    else if(const std::string open="\xef\xbc\x88",shut="\xef\xbc\x89";words.size()>6&&words.compare(words.size()-3,3,shut)==0)if(const auto w=words.rfind(open);w!=std::string::npos){   // with the brackets of Chinese and Japanese
+        const auto t=words.substr(w+3,words.size()-w-6);if(t==say("New \xe2\x80\x94 please test")||t==say("In development \xe2\x80\x94 not ready for testing")){tag=t;words.resize(w);while(!words.empty()&&(words.back()==' '||(words.size()>2&&words.compare(words.size()-3,3,"\xe3\x80\x80")==0)))words.resize(words.size()-(words.back()==' '?1:3));}}
     const float sw=(n.is==Is::Radio?22:42)*p.k,sh=22*p.k,sy=y+3*p.k;
     if(n.is==Is::Radio){p.d->AddCircle({x+11*p.k,sy+11*p.k},9.5f*p.k,mix(mix(Faint,Soft,g),Ice,on),0,2*p.k);p.d->AddCircleFilled({x+11*p.k,sy+11*p.k},5*p.k*on,Ice);}
     else{if(on>.01f)p.glow(x,sy,sw,sh,11,Sea,on*.4f);p.box(x,sy,sw,sh,mix(mix(rgb(0x26323D),rgb(0x31404D),g),Sea,on),11);p.d->AddCircleFilled({x+11*p.k+on*(sw-22*p.k),sy+11*p.k},8*p.k,mix(rgb(0xB9C7D1),rgb(0xFFFFFF),on));}
@@ -248,8 +254,12 @@ void rail(const Pen& p,const Scene& s,float h){
         p.box(x,y,rw,rh,mix(rgb(0xFFFFFF,.05f*g),rgb(0x8BE0FF,.15f),on),12);if(on>.01f)p.box(x,y+rh*.5f-11*p.k*on,3.5f*p.k,22*p.k*on,Ice,2);p.icon(t.icon,x+27*p.k,y+rh/2,19,mix(mix(Soft,Text,g),Ice,on));
         p.text(on>.5f?p.f.bold:p.f.text,16.5f,x+51*p.k,y+(rh-p.measure(p.f.text,16.5f,"X").y)/2,mix(mix(rgb(0xC4D2DB),Text,g),Text,on),t.name);ring(p,k,x,y,rw,rh,12);
         if(k.clicked){Act a;a.what=Act::Tab;a.index=int(i);act(a);}y+=rh+6*p.k;}
-    if(!s.update.empty()){const float bh=66*p.k,by=h-48*p.k-bh;const auto k=hit(p,"u",1,14*p.k,by,w-28*p.k,bh);p.box(14*p.k,by,w-28*p.k,bh,mix(rgb(0x2A2413),rgb(0x3B3219),k.glow),12);p.edge(14*p.k,by,w-28*p.k,bh,rgb(0xFFCF5C,.45f),12,p.k);
+    if(!s.update.empty()){const float bh=66*p.k,by=h-(s.tongue.empty()?48:88)*p.k-bh;const auto k=hit(p,"u",1,14*p.k,by,w-28*p.k,bh);p.box(14*p.k,by,w-28*p.k,bh,mix(rgb(0x2A2413),rgb(0x3B3219),k.glow),12);p.edge(14*p.k,by,w-28*p.k,bh,rgb(0xFFCF5C,.45f),12,p.k);
         p.icon(0xE896,33*p.k,by+bh/2,17,Gold);p.text(p.f.bold,14.5f,50*p.k,by+13*p.k,Gold,say("Update ready"));p.text(p.f.text,13.5f,50*p.k,by+34*p.k,Soft,p.fit(p.f.text,13.5f,s.update,w-74*p.k));if(k.clicked){Act a;a.what=Act::Update;act(a);}}
+    // The language, by a globe and its own name: found by who cannot read the one that is on.
+    if(!s.tongue.empty()){const float tw=p.measure(p.f.text,14,s.tongue).x,bw=std::min(w-28*p.k,tw+58*p.k),bh=32*p.k,bx=(w-bw)/2,by=h-74*p.k;const auto k=hit(p,"g",1,bx,by,bw,bh);const float g=std::min(1.f,k.glow);
+        p.box(bx,by,bw,bh,rgb(0xFFFFFF,.03f+.06f*g),16);p.icon(0xE774,bx+19*p.k,by+bh/2,14,mix(Faint,Ice,g));p.text(p.f.text,14,bx+36*p.k,by+(bh-p.measure(p.f.text,14,"X").y)/2,mix(Soft,Text,g),s.tongue);ring(p,k,bx,by,bw,bh,16);
+        if(k.clicked){Act a;a.what=Act::Tongue;act(a);}}
     p.text(p.f.text,12.5f,w/2,h-30*p.k,Faint,s.version,.5f);}
 void backdrop(const Pen& p,float w,float h,float strength){
     p.d->AddRectFilledMultiColor({0,0},{w,h},rgb(0x0C151D),rgb(0x0A1118),Night,Night);

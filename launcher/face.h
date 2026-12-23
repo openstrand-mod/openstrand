@@ -29,9 +29,9 @@ struct Playing { bool on=false;std::string title,text,link;std::vector<Part> doe
 struct Scene {
     View page;Playing playing;int focus=0;std::vector<View> over;Box box;Home home;                 // over: windows on top, the last one is the one in use
     std::vector<Tab> tabs;int tab=0;std::vector<Part> parts;
-    std::string version,help,update;bool busy=false,calm=false;          // calm: a game runs, or nobody looks: nothing moves
+    std::string version,help,update,tongue;bool busy=false,calm=false;          // tongue: the language it speaks, in its own words; calm: a game runs, or nobody looks: nothing moves
 };
-struct Act { enum What : uint8_t { None,Click,Type,Pick,Choose,Tab,Part,Close,Yes,No,Update } what=None;int id=0,index=0;std::string text;std::vector<int> rows;bool pad=false; };
+struct Act { enum What : uint8_t { None,Click,Type,Pick,Choose,Tab,Part,Close,Yes,No,Update,Tongue } what=None;int id=0,index=0;std::string text;std::vector<int> rows;bool pad=false; };
 // Setup's window (setup_window.h): the game folders it found, one large button, three choices.
 struct Found { std::string store,folder,state;bool usable=false; };
 struct Setup {

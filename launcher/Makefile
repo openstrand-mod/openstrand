@@ -44,7 +44,7 @@ build/face_words.o: face_words.cpp face.h ../common/tongue.h | build
 	python3 -B ../tools/lang.py embed $@
 build/tongue.o: ../common/tongue.cpp ../common/tongue.h ../common/build/tongue_tables.inc | build
 	$(CXX) $(FACE_FLAGS) -c ../common/tongue.cpp -o $@
-build/face.o: face.cpp face.h ../mod/widefonts.h ../common/tongue.h $(wildcard ../vendor/imgui/*.h) | build
+build/face.o: face.cpp face.h ../mod/widefonts.h ../mod/widelines.h ../common/tongue.h $(wildcard ../vendor/imgui/*.h) | build
 	$(CXX) $(FACE_FLAGS) -c face.cpp -o $@
 FACE_OBJ = build/face.o build/face_win.o build/face_imgui.o build/face_words.o build/tongue.o
 build/face-shot: face_shot.cpp face.cpp face_words.cpp face.h ../mod/overlay_shot.h ../common/tongue.cpp ../common/build/tongue_tables.inc | build
