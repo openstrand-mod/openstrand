@@ -41,6 +41,7 @@ keys are kept. Everyone in a group needs this version, and a server of your own 
 ## Fixed
 
 - What a job brings when BTs catch you, or when you go down, waits until you are up again. It came while they still had you, or not at all.
+- The rings and zones of a job go behind Sam, his cargo and other people. They were drawn over them.
 - Enemies on a drawn route no longer turn back halfway when the next point is far.
 - The questions before you join a server are back: since v0.6.0 the answers stood there without them.
 - A game that signs in to its server again, after a lost connection or from the title screen, is let in.
