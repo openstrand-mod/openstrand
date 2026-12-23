@@ -169,7 +169,7 @@ template<class F> auto bodyCall(Runtime& r,const char* stage,bool heavy,F&& f){
 #endif
                 if(apiOn)puppet=std::make_unique<mod::puppet::Probe>(std::move(api),[this](const std::string& row){note(row.c_str());});
                 twinCommand=path.parent_path()/"puppet.double";cargoCommand=path.parent_path()/"puppet.cargo";bodyCommand=path.parent_path()/"puppet.body";gearCommand=path.parent_path()/"puppet.gear";
-                markerCommand=path.parent_path()/"puppet.marker";rideCommand=path.parent_path()/"puppet.ride";helpCommand=path.parent_path()/"puppet.help";rosterCommand=path.parent_path()/"puppet.roster";spectateCommand=path.parent_path()/"puppet.spectate";flycamCommand=path.parent_path()/"puppet.flycam";characterCommand=path.parent_path()/"puppet.character";mapCommand=path.parent_path()/"puppet.map";pinsCommand=path.parent_path()/"puppet.pins";chatCommand=path.parent_path()/"puppet.chat";
+                markerCommand=path.parent_path()/"puppet.marker";rideCommand=path.parent_path()/"puppet.ride";helpCommand=path.parent_path()/"puppet.help";rosterCommand=path.parent_path()/"puppet.roster";spectateCommand=path.parent_path()/"puppet.spectate";flycamCommand=path.parent_path()/"puppet.flycam";wildCommand=path.parent_path()/"puppet.wild";characterCommand=path.parent_path()/"puppet.character";mapCommand=path.parent_path()/"puppet.map";pinsCommand=path.parent_path()/"puppet.pins";chatCommand=path.parent_path()/"puppet.chat";
 #ifdef MOD_FAKE_NETWORK
                 // Fake tree: player entity 0x6000 -> CameraEntity 0xa000 -> parked double 0xa800.
                 fake->mutate([&]{auto B=fake->base;fake->put<uint64_t>(0x6078,B+0xa000);

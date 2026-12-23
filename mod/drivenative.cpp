@@ -129,6 +129,7 @@ Api nativeApi(discovery::Sampler& s){
         if(!sp->read(rec+BodyId,&bid,4)||bid!=id||!sp->read(rec+BodyFlags,&fl,4)||!(fl&2u)||!sp->read(rec+BodyMotion,&mi,4)||mi>(1u<<20))return false;
         motion=motions+uint64_t(mi)*MotionStride;return true;};
     // lin / ang world of a motion record, read twice and equal, finite and plausible
+    constexpr float MostSpeed=600.f;   // metres a second: a machine with jets (machine.h) goes past what any vehicle of the game does
     auto readMotion=[sp](uint64_t motion,Body& out)->bool{
         float m1[20],m2[20];
         if(!motion||!sp->read(motion+MotionRead,m1,sizeof m1)||!sp->read(motion+MotionRead,m2,sizeof m2)||std::memcmp(m1,m2,sizeof m1))return false;
@@ -137,7 +138,7 @@ Api nativeApi(discovery::Sampler& s){
         const double qn=double(qt[0])*qt[0]+double(qt[1])*qt[1]+double(qt[2])*qt[2]+double(qt[3])*qt[3];
         if(qn<0.9||qn>1.1)return false;
         const float al[3]={m1[16],m1[17],m1[18]};float aw[3];
-        for(int i=0;i<3;++i){out.vel[size_t(i)]=m1[12+i];if(std::fabs(m1[12+i])>150.0f||std::fabs(al[i])>100.0f)return false;}
+        for(int i=0;i<3;++i){out.vel[size_t(i)]=m1[12+i];if(std::fabs(m1[12+i])>MostSpeed||std::fabs(al[i])>100.0f)return false;}
         rotByQuat(qt,al,aw);for(int i=0;i<3;++i)out.ang[size_t(i)]=aw[size_t(i)];
         return true;};
     api.attach=[=](uint64_t e,uint8_t kind,std::string& why)->int{
@@ -218,6 +219,12 @@ Api nativeApi(discovery::Sampler& s){
         for(float x:lin)if(!std::isfinite(x)||std::fabs(x)>150.0f)return false;
         reinterpret_cast<void(*)(uint32_t,const float*,const float*)>(b+SetVel)(id,lin,ang);
         return true;};
+    api.setOwn=[=](uint64_t e,uint8_t kind,const std::array<float,3>& v,const std::array<float,3>& w){
+        uint32_t id=0;uint64_t motion=0;if(!api.bodyPinned||!api.alive(e,kind)||!findBody(e,kind,id,motion))return false;
+        for(float x:v)if(!std::isfinite(x)||std::fabs(x)>MostSpeed)return false;
+        for(float x:w)if(!std::isfinite(x)||std::fabs(x)>30.0f)return false;
+        const float lin[3]={v[0],v[1],v[2]},ang[3]={w[0],w[1],w[2]};
+        reinterpret_cast<void(*)(uint32_t,const float*,const float*)>(b+SetVel)(id,lin,ang);return true;};
     api.detach=[=](int h,bool live){
         auto* sl=slotOf(h);if(!sl)return;
         InBuf* ib=bufOf(sl->block);ib->on=0;

@@ -134,6 +134,7 @@ constexpr int INVALID_SOCKET=-1;
 #include "flyedit.h"
 #include "overlay.h"
 #include "sight.h"
+#include "truckworks.h"
 #include "../common/fileio.h"
 #include "arena.h"
 #include "stageset.h"

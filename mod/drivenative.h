@@ -73,6 +73,8 @@ struct Api {
     std::function<bool(uint64_t entity,const Transform&)> teleport;         // deferred by the game; true: asked
     std::function<bool(uint64_t entity,uint8_t kind)> alive;                // still the vehicle class this kind made
     std::function<std::optional<Own>(uint64_t entity,uint8_t kind)> own;    // the local porter's own vehicle: inputs and body
+    // The local porter's own vehicle, whatever drives it: its body's velocities, world axes, set whole (machine.h). false: no such body.
+    std::function<bool(uint64_t entity,uint8_t kind,const std::array<float,3>& v,const std::array<float,3>& w)> setOwn;
     bool litePinned=false,bodyPinned=false,npcPinned=false;               // which optional groups of calls are pinned
 };
 // Check immediately at the native-call boundary: a cached observation can outlive its vehicle.

@@ -1373,7 +1373,7 @@ struct Runtime final {
         a.own=[](uint64_t,uint8_t)->std::optional<mod::drivenative::Own>{mod::drivenative::Own o;o.inputs=mod::drivefollow::idleInputs();return o;};a.pose=[](uint64_t)->std::optional<mod::drivenative::Transform>{return std::nullopt;};a.attach=[](uint64_t,uint8_t,std::string&){return 1;};a.feed=[](int,const mod::drivefollow::Inputs&){};
         a.body=[](int)->std::optional<mod::drivenative::Body>{return mod::drivenative::Body{};};
         a.setVelocity=[](int,const std::array<float,3>&,double){return true;};a.steer=[](int){return 0.0;};a.inputUpdates=[](int){return uint64_t(0);};
-        a.detach=[](int,bool){};a.teleport=[](uint64_t,const mod::drivenative::Transform&){return true;};
+        a.setOwn=[](uint64_t,uint8_t,const std::array<float,3>&,const std::array<float,3>&){return true;};a.detach=[](int,bool){};a.teleport=[](uint64_t,const mod::drivenative::Transform&){return true;};
         a.alive=[this](uint64_t e,uint8_t kind){
             for(auto& c:fakeCopies)if(c.entity&&c.entity==e)return c.kind==kind;
             return false;};
@@ -1569,6 +1569,9 @@ struct Runtime final {
     void applySpectateFrame();
     // The editor's free camera, research probe (flycam.h; lab only: puppet_probe, the command file puppet.flycam).
     struct FlycamApis {mod::spectate::StackApi stack;mod::flycam::ObserverApi observer;mod::flycam::Cast cast;std::string why;};
+    // The wild things (mod_runtime_wild.cpp): leaps, places that pull, and what a vehicle has besides its engine.
+    struct Wild;std::shared_ptr<Wild> wild;std::filesystem::path wildCommand;bool wildReady();void wildFrame();void wildDrive(double dt,uint64_t now);void tickWild(uint64_t now);void wildStop(const char* why);void wildSees(const std::array<double,9>& rows);
+    void wildWeight(uint64_t porter,std::optional<float> share);void wildWorld(std::optional<float> factor);mod::truckworks::Mem wildMemory();
     std::filesystem::path flycamCommand;Background<FlycamApis> flycamJob;bool flycamTried=false;FlycamApis flycamApis;
     std::unique_ptr<mod::spectate::PushedCamera> flycamCamera;mod::spectate::InputGate flycamInput;bool flycamInputHeld=false;
     mod::flycam::View flycamView;bool flycamObserving=false;std::optional<uint8_t> flycamNoSaveWas;

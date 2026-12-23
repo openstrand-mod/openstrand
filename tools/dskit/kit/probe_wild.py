@@ -1,0 +1,80 @@
+#!/usr/bin/env python3
+"""The wild things on one copy (mod/mod_runtime_wild.cpp, `puppet.wild`): Sam's weight, his leaps, and a truck with enormous wheels,
+jets and wings. Measurements first: what the game does with each number, then a picture of it.
+Usage: probe_wild.py TAG [--dry] [--steps NAME,..] | --list."""
+import json
+import math
+import re
+from probekit import Probe, OUTDOORS
+
+WILD = r'^WILD '
+SAM = re.compile(r'^WILD sam (\S+) (\S+) (\S+) phase (\d) at (\S+) (\S+) (\S+) held (\d) mover (-?\d+)', re.M)
+TRUCK = re.compile(r'^WILD truck (\S+) (\S+) (\S+) kmh (\S+) v (\S+) (\S+) (\S+) gap (\S+) wings (\S+) flame (\S+) carried (\S+) nose (\S+) (\S+) (\S+) up (\S+)', re.M)
+
+def wild(p, what, *line, **k): return p.command(what, 'puppet.wild', [str(x) for x in line], k.pop('expect', WILD), capture=WILD, kind='native', stop=False, **k)
+def rows(p, mark, pattern): return [tuple(float(v) for v in m) for m in pattern.findall('' if p.dry else p.log()[mark:])]
+
+def sam(p):
+    # His own jump, as it is, with a quarter of his weight, and with a quarter of everybody's.
+    p.ride('goto', *OUTDOORS); wild(p, 'as it is', 'status'); p.report['jumps'] = {}
+    for name, line in (('usual', None), ('own weight 0.25', ('weight', 0.25)), ('own weight 0', ('weight', 0)), ('world 0.25', ('world', 0.25))):
+        if line: wild(p, name, *line)
+        p.pad('awake', 'tap C', 'wait 900', 'tap C', 'wait 900'); mark = p.mark(); wild(p, 'watched', 'trace', 5000); p.pad(f'{name}: he runs and jumps', 'key W 900', 'wait 50', wait=False); p.sleep(.7)
+        p.pad(f'{name}: jump', 'key SPACE 150', 'wait 3500'); p.shot('sam-' + name.replace(' ', '-').replace('.', '')); p.sleep(1.5)
+        z = [r[2] for r in rows(p, mark, SAM)]; p.report['jumps'][name] = dict(rise=round(max(z) - z[0], 2), looks=len(z)) if z else None; print('  ', name, p.report['jumps'][name])
+        wild(p, 'as before', 'off'); p.sleep(2)
+        wild(p, 'its numbers', 'status')
+
+def leap(p):
+    # 80 m from standing, held and moved the whole way, unhurt; a picture on the way up, at the top and down again.
+    p.ride('goto', *OUTDOORS); wild(p, 'he may leap', 'leap', 80, 0, 1); p.pad('awake', 'tap C', 'wait 900', 'tap C', 'wait 900'); p.command('his blood', 'puppet.cargo', ['godmode', 'status'], r'^GODMODE ', capture=r'^GODMODE ', stop=False)
+    for name, yaw, pitch in (('flat', 180, 0), ('high', 180, 35)):
+        mark = p.mark(); wild(p, 'watched', 'trace', 14000); wild(p, f'{name}: a whole charge', 'press', 1100, yaw, pitch); p.sleep(1.5); p.shot(f'leap-{name}-up'); p.sleep(.9); p.shot(f'leap-{name}-top'); p.sleep(1.2); p.shot(f'leap-{name}-down'); p.sleep(8); p.shot(f'leap-{name}-landed')
+        r = rows(p, mark, SAM); air = [x for x in r if x[3] >= 2]
+        got = dict(metres=round(math.dist(r[0][:2], r[-1][:2]), 1), top=round(max(x[2] for x in r) - r[0][2], 1), seconds=round(len(air) / 10, 1), off=round(max((math.dist(x[:3], x[4:7]) for x in air), default=0), 2)) if r else None
+        p.report.setdefault('leaps', {})[name] = got; print('  ', name, got)
+    wild(p, 'enough', 'off')
+
+def into_truck(p):
+    x, y = (float(v) for v in OUTDOORS[:2]); show = r'^(JOBVEHICLE|STRANDBOX|JOB|RIDE) '
+    job = lambda what, *line, **k: p.command(what, 'puppet.job', ['edit', *line], k.pop('expect', r'^STRANDBOX '), capture=show, kind='native', **k)
+    p.ride('goto', *OUTDOORS); job('a new draft', 'new', expect=r'^STRANDBOX new'); job('a checkpoint far off', 'put', 'checkpoint', str(x), '149', str(y + 900), expect=r'placed checkpoint')
+    job('a truck', 'put', 'truck', str(x + 8), '149', str(y), expect=r'placed truck'); job('turned to the plain', 'set', 'yaw', '180'); mark = p.mark(); job('played', 'dry', expect=r'^JOB state held -> running', secs=30)
+    p.observe('it stands there', 40, show, until=r'^JOBVEHICLE o\d+ ', offset=mark); p.sleep(4); at = re.findall(r'JOBVEHICLE o\d+ .*? (-?\d[\d.]*) (-?\d[\d.]*) (-?\d[\d.]*)', '' if p.dry else p.log()[mark:])
+    tx, ty, tz = (float(v) for v in at[-1]) if at else (x + 8, y, 149.); p.report['truck_at'] = (tx, ty, tz)
+    for dx, h in ((2.4, 180), (-2.4, 0)):
+        p.ride('place', f'{x + 8 + dx:.2f}', f'{y - .8:.2f}', '149.6', str(h)); p.sleep(2)
+        got, _ = p.pad('F: in', 'key F 300', 'wait 9000', expect=r'^RIDE local kind=2', capture=show)
+        if got['verdict'] == 'ok': break
+
+def drive(p, what, *keys, trace=8000):
+    mark = p.mark(); wild(p, 'watched', 'trace', trace); p.pad(what, *keys); r = rows(p, mark, TRUCK)
+    got = dict(kmh=max(x[3] for x in r), start=r[0][:3], end=r[-1][:3], metres=round(math.dist(r[0][:2], r[-1][:2]), 1), rise=round(max(x[2] for x in r) - r[0][2], 1), gap=round(sorted(x[7] for x in r)[len(r) // 2], 2)) if r else None
+    p.report.setdefault('drives', {})[what] = got; print('  ', what, got); return got
+
+def numbers(p):
+    into_truck(p); p.shot('truck-in'); wild(p, 'its own numbers', 'status'); drive(p, 'as it is', 'key W 6000', 'key S 1500', 'wait 800')
+    for k in (2, 3.5):
+        wild(p, f'wheels {k} times', 'truck', 'wheels', k, 1, 1.5); p.sleep(3); p.shot(f'truck-wheels-{str(k).replace(".", "")}'); wild(p, 'its numbers now', 'status'); drive(p, f'wheels {k}', 'key W 6000', 'key S 1500', 'wait 800'); p.shot(f'truck-wheels-{str(k).replace(".", "")}-driven')
+    wild(p, 'its own again', 'truck', 'off'); p.sleep(2); wild(p, 'its numbers after', 'status')
+
+def jets(p):
+    if not p.report.get('truck_at'): into_truck(p)
+    wild(p, 'jets', 'truck', 'jets', 'on', 26); mark = p.mark(); wild(p, 'watched', 'trace', 12000); wild(p, 'burning', 'truck', 'hands', 7000, 1, 0, 0, 0, 0, 1); p.sleep(3); p.shot('truck-jets-3s'); p.sleep(3.5); p.shot('truck-jets-6s'); p.sleep(6)
+    r = rows(p, mark, TRUCK); p.report['jets'] = dict(kmh=max(x[3] for x in r), metres=round(math.dist(r[0][:2], r[-1][:2])), up=min(x[14] for x in r)) if r else None; print('   jets', p.report['jets']); wild(p, 'its numbers', 'status')
+
+def wings(p):
+    if not p.report.get('truck_at'): into_truck(p)
+    wild(p, 'jets', 'truck', 'jets', 'on', 26); wild(p, 'wings', 'truck', 'wings', 'on'); wild(p, 'unfolded', 'truck', 'unfold'); mark = p.mark(); wild(p, 'watched', 'trace', 40000)
+    wild(p, 'it rolls', 'truck', 'hands', 3500, 1, 0, 0, 0, 0, 1); p.sleep(3.2); wild(p, 'pulled up', 'truck', 'hands', 1600, 1, 0, 0, .6, 0, 1); p.sleep(1.6); p.shot('truck-wings-up')
+    wild(p, 'level', 'truck', 'hands', 5000, 1, 0, 0, 0, 0, 0); p.sleep(4); p.shot('truck-wings-level'); wild(p, 'banked right', 'truck', 'hands', 3000, 1, 0, 0, .2, .5, 0); p.sleep(2.2); p.shot('truck-wings-bank'); p.sleep(1); wild(p, 'level again', 'truck', 'hands', 6000, 1, 0, 0, 0, 0, 0); p.sleep(5); p.shot('truck-wings-far')
+    r = rows(p, mark, TRUCK); p.report['flight'] = dict(kmh=max(x[3] for x in r), top=round(max(x[2] for x in r) - r[0][2]), metres=round(math.dist(r[0][:2], r[-1][:2])), looks=len(r)) if r else None; print('   flight', p.report['flight']); wild(p, 'its numbers', 'status')
+
+STEPS = [('sam', 'native', 'his jump with a quarter of his weight, with none, and with a quarter of the world\'s', sam),
+         ('leap', 'native', '80 m from standing, flat and high', leap),
+         ('numbers', 'native', 'a truck\'s own numbers, then wheels two and three and a half times as large', numbers),
+         ('jets', 'native', 'jets for seven seconds', jets),
+         ('wings', 'native', 'wings: off the ground, level, banked, level', wings)]
+def config(selected): return dict(puppet_probe=True, jobs=True, strandbox=True, virtual_pad=True, job_actions='boss')
+PROBE = Probe('wild', __doc__, STEPS, 'ep3-28h', config)
+if __name__ == '__main__': raise SystemExit(PROBE.main())
