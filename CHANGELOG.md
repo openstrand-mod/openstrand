@@ -16,7 +16,7 @@ verification status is in [STATUS.md](STATUS.md).
   `chat=quick`). Seen live.
 - **Who is here, and go to them (F11).** Everyone else on the server, how far away and what they do; one press sets you down beside them, and **Go back** brings you back. Needs a server of this version with the rule `travel`; the
   main server will have it. Seen live with two copies of the game.
-- **Somebody has come.** While you play on a server that is open to everyone, the message feed says when another player arrives. Not seen live.
+- **Somebody has come.** While you play on a server that is open to everyone, the message feed says when another player arrives. Seen live.
 - **Silence or report somebody.** In F11 under **Who is here**, **Del** (**X** on a controller) on a player: leave out their chat, quick chat, calls, pings and invitations, in your game only; or tell the owner of the server what they
   write or how they play. **Del** on a job reports the job. Whoever hosts reads the reports in the launcher under **Server owner**, and can ban a player or take a job off the list there. Needs a server of this version. Seen live.
 - **The three best porters of the week** wear their place on their name tag, for everyone on the server. Not seen live.

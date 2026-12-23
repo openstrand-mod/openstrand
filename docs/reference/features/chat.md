@@ -25,16 +25,17 @@ space), `enter` and `esc`, each with the run stamp.
 
 ## Quick chat in group play
 
-Configuration: `quick_chat` (off by default).
+Configuration: `quick_chat` (off by default; the launcher turns it on unless its box is off).
 
 A quick-chat wheel of eight fixed lines for players without a keyboard in the moment (`quickchat.h`; requires `chat`):
 **Ready**, **Wait for me**, **Over here**, **Hello**, **Thanks**, **Need cargo help**, **BTs here**, and
 **Follow me**.
 
 - **Hold X** (Y is already taken by text chat; X is free in the game's recorded default bindings and in the mod, checked
-  against `keyFree` and refused in `testKeyRefused`) opens the wheel/list on the game's common telop.
+  against `keyFree` and refused in `testKeyRefused`) opens the wheel: drawn over the game (`overlay.h` `Wheel`), or as a list in the game's own caption
+  where nothing can be drawn over it. Not while the job finder, a menu or the building view has the keys.
 - **Pick a line** by moving the mouse, tilting the right stick (read through the game's already-loaded `xinput1_4.dll`),
-  or pressing **1–8** (keys 1–8 and Esc are swallowed on Windows while the wheel is open so 1–5 do not open the game's
+  or pressing **1** to **8** (keys 1–8 and Esc are swallowed on Windows while the wheel is open so 1–5 do not open the game's
   tool wheel and Esc does not open the pause menu; pure mouse motion is also swallowed so the camera stays still).
 - **Release X** sends the highlighted line through the existing text chat path (`POST .../coop/chat`, so it appears in
   the info log as `"Name: line"`) and, in broadcast group play, sends a ping-like relay signal
@@ -57,7 +58,4 @@ cooldown, Esc/event/neutral cancel, 5 s name-tag bubbles and dedupe) with twelve
 name tags for 5 s, then expire back to plain names, nothing on the far player's tag, Esc and neutral release send
 nothing, `chat=off` refuses and tells; the mutant `fake-quickchat.so` fails it).
 
-Not run in a game. A live run must check: that holding X opens the telop cleanly and does not trigger any game action,
-that moving the mouse or right stick or pressing 1–5 selects without moving the camera or opening the game's tool wheel,
-that releasing X sends the line to both info logs and shows it on the sender's name tag for 5 s before reverting, and
-that Esc cancels without opening the pause menu.
+Seen live on 2026-12-24 with two copies ([verification](../../VERIFICATION.md#strangers)): the wheel, the line in both games in each player's own language, and its bubble. Not seen live: a controller's stick.

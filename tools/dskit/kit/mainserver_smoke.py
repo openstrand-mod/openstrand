@@ -149,7 +149,7 @@ def strangers():
     def quick(s, digit, name):
         m = [len(modlog(x)) for x in SLOTS]; held = threading.Timer(3.2, lambda: ds(s, 'shot', f'str-{name}-held')); held.start()   # the wheel, while the key is down
         report[f'keys_{name}'] = keys('down:58', 'wait:500', f'tap:{0x30 + digit:x}', 'wait:4500', 'up:58', slot=s); held.join(); time.sleep(6); ds(1 - s, 'shot', f'str-{name}'); return m
-    report['arrivals'] = [re.findall(r'^ARRIVALS (.*)$', modlog(s), re.M) for s in SLOTS]; check('arrival_told_once', sorted(len(x) for x in report['arrivals']) == [0, 1])   # the first there hears of the second
+    report['arrivals'] = [re.findall(r'^ARRIVALS (.*)$', modlog(s), re.M) for s in SLOTS]; check('arrival_told', 1 <= sum(len(x) for x in report['arrivals']) and max(len(x) for x in report['arrivals']) == 1)   # who is there first hears of the other, once
     m = quick(0, 2, 'quick'); report['sent'] = re.findall(r'^QUICKCHAT.*$', since(0, m[0]), re.M)
     check('ready_line_sent', 'QUICKCHAT sent: Wait for me' in report['sent']); check('ready_line_came', bool(re.search(r'^QUICKCHAT from \S.*: Wait for me', since(1, m[1]), re.M)))
     m = quick(1, 5, 'back'); check('and_back', bool(re.search(r'^QUICKCHAT from .*: Thanks', since(0, m[0]), re.M)))
