@@ -80,7 +80,7 @@ int main(int n,char** a){
         f.jobs(v);f.asking({{9,"Visiting Sam","hostile",0xa,3}},100000);card.play=true;
         if(what!="ask"){f.open(100000);f.key(finder::Key::PageUp,r,100000);f.key(finder::Key::PageUp,r,100000);
             Stage t;t.begin(what=="find"?"start:heist":"start:teams",0,10);for(const char* id:{"a1","a2","a3","a4","a5","a6"})f.plan(id,t.e.document());if(what=="porters"){jobclient::Week w;w.left=3*86400;w.players=14;const char* n[]={"Visiting Sam","Host Sam","Porter 7","Bea","Mountain goat","Lou","Heartman's nap"};int64_t pts[]={186,151,97,64,60,35,20};for(int i=0;i<7;++i){jobclient::Porter p;p.place=unsigned(i+1);p.name=n[i];p.points=pts[i];p.jobs=9-i;p.wins=i<4?4-i:0;p.best=i<2?2-i:0;p.made=i==1?12:0;p.mine=i==2;w.rows.push_back(p);}f.week(w);while(f.catalogue(r,2,100000).shelf!=5)f.key(finder::Key::PageDown,r,100000);}
-            if(what=="people"||what=="busy"){f.here({{9,"Visiting Sam",40,""},{11,"Bea",2400,""},{12,"Porter 7",-1,"region"},{13,"Host Sam",310,"busy"}});f.open(100000);f.key(finder::Key::PageDown,r,100000);if(what=="busy"){f.key(finder::Key::Right,r,100000);f.key(finder::Key::Enter,r,100000);}}
+            if(what=="people"||what=="busy"){f.here({{9,"Visiting Sam",40,"",1204318,2410000,9120},{11,"Bea",2400,"",40217,119600,237},{12,"Porter 7",-1,"region"},{13,"Host Sam",310,"busy"}});f.open(100000);f.key(finder::Key::PageDown,r,100000);if(what=="busy"){f.key(finder::Key::Right,r,100000);f.key(finder::Key::Enter,r,100000);}}
             card.catalogue=f.catalogue(r,2,100000);}else card.hint=f.hint(r,100000);}
     else carded=false;
     shot::Picture back;if(!back.readPpm(a[2])){std::puts("no background");return 1;}

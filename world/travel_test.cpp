@@ -42,6 +42,9 @@ int main(){
      s.heartbeat(s.tb,"\"play\":true,\"vehicle\":true,\"cases\":0");CHECK(why()=="busy");s.heartbeat(s.tb);s.heartbeat(s.ta,"\"play\":true,\"vehicle\":true,\"cases\":0");CHECK(why()=="you");s.heartbeat(s.ta);
      s.spot(s.b,"Bob",100);CHECK(why()=="region"&&!list()[0].has("metres"));s.spot(s.b,"Bob");s.policy("travel=friends");CHECK(why()=="friends");s.policy("travel=nobody");CHECK(why()=="rule");s.policy("travel=everyone");CHECK(why().empty());
      CHECK(s.signedCall(s.b,"friends","{\"player\":\""+id::account(s.b.pub)+"\",\"show_others\":\"nobody\"}").status==200&&list().empty());
+     s.now+=20;s.heartbeat(s.ta);s.heartbeat(s.tb);s.spot(s.a,"Ann");s.spot(s.b,"Bob");CHECK(s.signedCall(s.b,"friends","{\"player\":\""+id::account(s.b.pub)+"\",\"show_others\":\"everyone\"}").status==200);
+     {const auto ticket=json::parse(s.signedCall(s.b,"ticket","{\"player\":\""+id::account(s.b.pub)+"\"}").body).get("ticket").string();const auto t=json::parse(s.w.signInTicket(ticket,"","g",s.now).body).get("session").get("token").string();
+      CHECK(!list()[0].has("likes")&&s.w.call(t,"setPlayerProfile","{\"b\":{\"rlo\":15165,\"rln\":25052,\"md\":119600,\"db\":237}}",s.now).status==200);const auto row=list()[0];CHECK(row.get("likes").integer()==40217&&row.get("walked").integer()==119600&&row.get("pieces").integer()==237);}
      Server t;t.now+=11;t.spot(t.a,"Ann");t.heartbeat(t.ta);CHECK(json::parse(t.call(t.ta,"","GET").body).get("here").items().empty());}
     {Server s;s.ta=s.token(s.a);CHECK(s.go().status==200);s.ta=s.token(s.a);CHECK(s.go().status==429);}
     {Server s;s.policy("identity=none");CHECK(s.go().status==403);

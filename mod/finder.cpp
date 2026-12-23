@@ -21,6 +21,7 @@ std::string count(int64_t n,const char* one,const char* more){return std::to_str
 std::string whyNot(const travel::Here& h){
     return h.why=="rule"?"Going to other players is off on this server.":h.why=="friends"?"On this server you can only go to friends. Add each other under Friends in the launcher.":h.why=="region"?h.name+" is on another part of the map. Travel there first.":
         h.why=="you"?"Not now: get off your vehicle, put your cargo down, and wait until a scene is over.":h.why=="busy"?h.name+" is busy right now: on a vehicle, in a scene or in a menu. Try again in a moment.":"";}
+std::string grouped(int64_t n){std::string s=std::to_string(n);for(int i=int(s.size())-3;i>0;i-=3)s.insert(size_t(i),",");return s;}   // 15,165
 std::string modeWord(const std::string& m){return m=="hostile"?"Hostile match":m=="race"?"Against each other":"Together";}
 }
 void Finder::jobs(std::vector<jobclient::Listed> v){
@@ -194,7 +195,8 @@ overlay::Catalogue Finder::catalogue(const Run& run,unsigned region,uint64_t now
             k.name=h.name;k.icon=icons::Person;k.tint=can?Mint:Grey;k.tag=h.metres<0?"":h.metres<100?"Near you":far(h.metres);
             const jobclient::Building* room=nullptr;for(auto& r:rooms_)if(r.by==h.name)room=&r;
             k.text=j?w->second.team?"Is in "+j->name+" right now.":"Wants to play "+j->name+". Join under Right now.":room?"Is building \""+room->name+"\". Build along under Right now.":"Is out in the world.";
-            if(can)k.text+=" You are set down beside them; Go back, under Right now, brings you here again.";else k.text+=" "+whyNot(h);k.verb=can?"Go to them":"Not right now";c.cards.push_back(k);continue;}
+            if(can)k.text+=" You are set down beside them; Go back, under Right now, brings you here again.";else k.text+=" "+whyNot(h);for(auto& [n,t]:{std::pair{h.likes,h.likes>0?grouped(h.likes)+" likes":std::string()},{h.walked,h.walked>=1000?grouped(h.walked/1000)+" km travelled":std::string()},{h.pieces,h.pieces>0?grouped(h.pieces)+" pieces of cargo":std::string()}})if(n>0&&!t.empty())k.facts+=(k.facts.empty()?"":"|")+t;
+            if(!k.facts.empty())k.about="As a porter";k.verb=can?"Go to them":"Not right now";c.cards.push_back(k);continue;}
         if(i.is==Item::Is::Leave){k.name="Leave "+run.name;k.text="Give it up. You can start it again later.";k.icon=icons::Route;k.tint=Grey;k.verb="Leave";c.cards.push_back(k);continue;}
         if(i.is==Item::Is::GoBack){k.name="Go back";k.text="Back to where you were before you went to the start.";k.icon=icons::Route;k.tint=Ice;k.verb="Go back";c.cards.push_back(k);continue;}
         if(i.is==Item::Is::Again){k.name="Play again";k.text=i.job->name+": everyone who is still here is asked too.";k.icon=icons::Turn;k.tint=Green;k.verb="Again";c.cards.push_back(k);continue;}

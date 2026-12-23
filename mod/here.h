@@ -4,5 +4,6 @@
 #include <string>
 namespace mod::travel {
 // metres: how far away on the ground, to ten; -1 not known (another part of the map). why: "" he can be gone to, else rule, friends, region, you, busy.
-struct Here {uint64_t id=0;std::string name;int metres=-1;std::string why;};
+// likes, walked (metres) and pieces of cargo delivered: from the porter profile his game told the server, -1 none.
+struct Here {uint64_t id=0;std::string name;int metres=-1;std::string why;int64_t likes=-1,walked=-1,pieces=-1;};
 }

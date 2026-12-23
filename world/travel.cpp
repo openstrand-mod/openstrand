@@ -103,6 +103,8 @@ Reply World::travelCall(const std::string& token,const std::string& method,const
         json::Value v=json::Value::object();v.set("id",std::to_string(e.first));v.set("name",at.name.empty()?"Porter":at.name);
         if(const double far=same?std::hypot(at.x-mine->second.x,at.y-mine->second.y):-1;far>=0&&std::isfinite(far))v.set("metres",int64_t(std::lround(far/10)*10));
         v.set("why",!enabled()?"rule":!friendly(e.first)?"friends":!same?"region":!ready(me)?"you":!ready(e.first)?"busy":"");
+        if(const auto* p=statsPlayer(e.first);p&&!p->profile.isNull()){   // what his own game says of him (profiles.h)
+            v.set("likes",p->profile.get("rlo").integer()+p->profile.get("rln").integer());v.set("walked",p->profile.get("md").integer());v.set("pieces",p->profile.get("db").integer());}
         here.push(v);if(here.items().size()==128)break;}
     out.set("here",here);
     for(auto& text:travelNews_[me])news.push(text);

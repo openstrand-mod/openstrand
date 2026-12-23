@@ -19,7 +19,8 @@ always does the next thing; a line at the top of the screen says what:
 
 The **job of the day** stands first and under **Right now**, with the best of today and how long it lasts. When nobody looks for players F11 opens on it.
 
-**Who is here** lists everyone else on the server, the nearest first: how far away they are and what they do (in a job, looking for players, building). **Go to them** sets you
+**Who is here** lists everyone else on the server, the nearest first: how far away they are, what they do (in a job, looking for players, building), and
+their likes, distance and deliveries as a porter. **Go to them** sets you
 down beside them, and **Go back**, under **Right now**, brings you back. It needs both of you on foot, in the world and on the same map, and the server's rule `travel`. Who chose to be seen by
 nobody, or by friends only, is not listed for others ([who you see](../../players/launcher.md)). They are told that you are coming.
 

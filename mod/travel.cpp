@@ -16,7 +16,7 @@ Answer parse(const std::string& body){
         a.on=d.get("on").boolean();for(auto& p:d.get("players").items()){auto id=p.get("id").string();if(!idText(id)||!p.get("name").isString()||p.get("name").string().size()>256||!ids.insert(id).second||a.players.size()>=128)return Answer{};a.players.push_back({id,p.get("name").string()});}
         for(auto& n:d.get("news").items()){if(!n.isString()||a.news.size()>=4)return Answer{};a.news.push_back(serverinfo::wide(n.string()));}
         for(auto& p:d.get("here").items()){Here h;const auto id=p.get("id").string();if(!idText(id)||!p.get("name").isString()||p.get("name").string().size()>256||a.here.size()>=128)continue;   // an older server says none
-            h.id=std::stoull(id);h.name=p.get("name").string();h.metres=p.get("metres").isInt()?int(std::clamp<int64_t>(p.get("metres").integer(),-1,1000000)):-1;h.why=p.get("why").string();a.here.push_back(std::move(h));}
+            h.id=std::stoull(id);h.name=p.get("name").string();h.metres=p.get("metres").isInt()?int(std::clamp<int64_t>(p.get("metres").integer(),-1,1000000)):-1;h.why=p.get("why").string();const auto number=[&](const char* k){return p.get(k).isInt()?std::max<int64_t>(-1,p.get(k).integer()):int64_t(-1);};h.likes=number("likes");h.walked=number("walked");h.pieces=number("pieces");a.here.push_back(std::move(h));}
         a.read=true;
     }catch(const std::exception&){return Answer{};}return a;
 }
