@@ -2,6 +2,8 @@
 #include "startup_policy.h"
 #include "package_win.h"
 inline bool release_ticket_selected=false;
+// The co-op data folder of a start with only the comfort switches (comfort_win.h); empty: no such start.
+inline wchar_t release_comfort_root[32768]={};
 
 inline bool release_passthrough() {
     const char* line="OpenStrand: off (no valid launcher session); system DLL pass-through.\n";
@@ -25,7 +27,7 @@ inline bool release_redirect_enabled() {
     if(explicitEnvironment)return true;
     release_startup::Values ticket;
     std::wstring file;
-    bool valid=false;
+    bool valid=false,comfort=false;
     try {
         wchar_t local[32768],exe[32768];
         auto n=GetEnvironmentVariableW(L"LOCALAPPDATA",local,32768);
@@ -41,11 +43,19 @@ inline bool release_redirect_enabled() {
                     uint64_t seconds=((uint64_t(ft.dwHighDateTime)<<32)|ft.dwLowDateTime)/10000000-11644473600ULL;
                     // A packaged game (the Xbox app's copy) runs from its package path, a junction to its install folder,
                     // which is what the launcher names (package_win.h).
-                    valid=release_startup::valid(ticket,redirect::unalias(package_layout::current().aliases,redirect::canonical(exe)),seconds);
+                    const auto self=redirect::unalias(package_layout::current().aliases,redirect::canonical(exe));
+                    valid=release_startup::valid(ticket,self,seconds);comfort=!valid&&release_startup::valid_comfort(ticket,self,seconds);
                 }
             }
         }
-    } catch(...) {valid=false;}
+    } catch(...) {valid=comfort=false;}
+    if(comfort) {   // no hook of the proxy, no redirect, no mod.dll: the game runs as it is, and comfort_win.h loads the one library for it
+        try {
+            const auto root=redirect::canonical(release_startup::wide(ticket.at("COOP_MODULE_INSTANCE")));
+            if(root.size()<32000&&DeleteFileW(file.c_str()))wcscpy(release_comfort_root,root.c_str());   // single use, as every ticket
+        } catch(...) {}
+        return release_passthrough();
+    }
     if(release_startup::decide(true,false,valid)==release_startup::Mode::passthrough) {
         return release_passthrough();
     }

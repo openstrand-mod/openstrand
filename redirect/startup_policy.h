@@ -45,9 +45,8 @@ inline Values parse(const std::string& text) {
     }
     return out;
 }
-inline bool valid(const Values& v,const std::wstring& exe,uint64_t now) {
-    try {
-        if(v.size()!=12)return false;
+// Not expired, and for this executable.
+inline bool fresh(const Values& v,const std::wstring& exe,uint64_t now) {
         auto time=v.at("expires");
         if(time.empty()||time.size()>12||time.find_first_not_of("0123456789")!=std::string::npos)return false;
         auto expires=std::stoull(time);
@@ -62,6 +61,11 @@ inline bool valid(const Values& v,const std::wstring& exe,uint64_t now) {
 #else
         (void)exe;
 #endif
+        return true;
+}
+inline bool valid(const Values& v,const std::wstring& exe,uint64_t now) {
+    try {
+        if(v.size()!=12||!fresh(v,exe,now))return false;
         for(auto k:Keys)if(v.at(k).empty())return false;
         auto root=redirect::canonical(wide(v.at("COOP_MODULE_INSTANCE")));
         if(root.empty()||redirect::canonical(wide(v.at("COOP_REDIRECT_INSTANCE")))!=root+L"\\redirect-data")return false;
@@ -75,6 +79,28 @@ inline bool valid(const Values& v,const std::wstring& exe,uint64_t now) {
         }
         return true;
     } catch(...) {return false;}
+}
+// The other kind of ticket: the normal game with only the comfort switches (docs/design/comfort-mode.md). Four fields, and its network policy is
+// "game", which valid() above refuses: no ticket is both, so a start with the game's own network never gets as far as the redirect, its
+// mod.json or mod.dll, and a co-op start never has the network open.
+inline bool valid_comfort(const Values& v,const std::wstring& exe,uint64_t now) {
+    try {
+#ifndef MUTANT_TICKET_COMFORT_FIELDS
+        if(v.size()!=4)return false;
+#endif
+#ifndef MUTANT_TICKET_COMFORT_POLICY
+        if(v.at("COOP_NETWORK_POLICY")!="game")return false;
+#endif
+        return fresh(v,exe,now)&&!redirect::canonical(wide(v.at("COOP_MODULE_INSTANCE"))).empty();
+    } catch(...) {return false;}
+}
+// What comfort.dll may import (lower case): nothing that opens a connection. Asked of the loaded file before it is started.
+inline bool comfort_import(std::string name) {
+    for(auto& c:name)if(c>='A'&&c<='Z')c=char(c-'A'+'a');
+#ifdef MUTANT_COMFORT_IMPORTS
+    return true;
+#endif
+    return name=="kernel32.dll"||name=="msvcrt.dll"||name=="bcrypt.dll";
 }
 // A packaged game (the Xbox app's copy, package_win.h) whose executable is not one of the builds the mod runs in (its PE
 // header, mod/build_stamps.h) is left alone even with a valid ticket: the mod would refuse that build and a required mod

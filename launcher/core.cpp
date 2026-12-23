@@ -380,6 +380,13 @@ std::string ticket(const release_startup::Values& values,const std::string& targ
     if(release_startup::parse(out)!=v)throw std::runtime_error("Invalid launch ticket text.");
     return out;
 }
+std::string comfortTicket(const std::string& data,const std::string& target,uint64_t now) {
+    release_startup::Values v{{"COOP_MODULE_INSTANCE",data},{"COOP_NETWORK_POLICY","game"},{"target",target},{"expires",std::to_string(now+120)}};
+    if(!release_startup::valid_comfort(v,release_startup::wide(target),now))throw std::runtime_error("Invalid start of the normal game.");
+    std::string out;for(auto& e:v)out+=e.first+"="+e.second+"\n";
+    if(release_startup::parse(out)!=v)throw std::runtime_error("Invalid launch ticket text.");
+    return out;
+}
 void backup(const std::filesystem::path& data,const std::filesystem::path& destination) {
     safeAncestors(data/"redirect-data");safeAncestors(destination);
     auto root=std::filesystem::weakly_canonical(data/"redirect-data");

@@ -149,11 +149,13 @@ void error(const std::exception& e){diagnostic.Line(std::string("error: ")+e.wha
 // control(page,id,...) and shown by render().
 // The Group settings page's built features and key choices (group_features.h extras(), the three key pickers), beside the first set.
 enum {GroupPullFree=400,GroupCarry,GroupLoad,GestureBox,GroupRoster,GroupScan,GroupMarkers,GroupSignals,GroupShout,GroupRescue,LostCargoNotices,GroupMaterials,GroupSigns,StoryPanel,CaseMarkers,StatusScreen,KeepOwnLook,RiderPose,VehiclePush,ParkedVehicles,GroupVoidouts,GroupFootpaths,GroupWear,GroupZiplines,GroupBoard,GroupReplays,
-      RouteKey,BoardKey,HostileKey,CutsceneWindow,CutsceneWatch,HandoverKey,StrandboxKey,MyCharacter,ShowCharacters,SelfCharacter,JoinerCargo,OverlayBox,StyleStory,StyleTogether,StyleOwn,StyleReset,ShowAllBox,AdvancedBox,StyleWho,StyleMeans,StyleWatch,StyleNote,StyleForAll,StyleForAllFx,PortFx,SkipBtCamera,SkipResults,SkipLoadingWait,SkipKnownScenes,SkipAllScenes,FewCargoLabels,NoCargoLabels,HNewTest=869,HHelping=870,HSeeing,HWorld,HFights,HKeys,HStyle,HVeteran,EffectBase=900};   // EffectBase+n: the consequence line of advice::settings()[n]
+      RouteKey,BoardKey,HostileKey,CutsceneWindow,CutsceneWatch,HandoverKey,StrandboxKey,MyCharacter,ShowCharacters,SelfCharacter,JoinerCargo,OverlayBox,StyleStory,StyleTogether,StyleOwn,StyleReset,ShowAllBox,AdvancedBox,StyleWho,StyleMeans,StyleWatch,StyleNote,StyleForAll,StyleForAllFx,PortFx,SkipBtCamera,SkipResults,SkipLoadingWait,SkipKnownScenes,SkipAllScenes,FewCargoLabels,NoCargoLabels,Normal,NormalWhat,NormalNote,NormalBtCamera,NormalResults,NormalLoading,NormalKnown,NormalAll,NormalFew,NormalNone,HNewTest=869,HHelping=870,HSeeing,HWorld,HFights,HKeys,HStyle,HVeteran,EffectBase=900};   // EffectBase+n: the consequence line of advice::settings()[n]
 const std::pair<int,const char*> ExtraControls[]={{GroupPullFree,"group_pull_free"},{GroupCarry,"group_carry"},{GroupLoad,"group_load"},{GestureBox,"gestures"},{GroupRoster,"group_roster"},{GroupScan,"group_scan"},{GroupMarkers,"group_markers"},
       {GroupSignals,"group_signals"},{GroupShout,"group_shout"},{GroupRescue,"group_rescue"},{LostCargoNotices,"lost_cargo_notices"},{GroupMaterials,"group_materials"},{GroupSigns,"group_signs"},{StoryPanel,"story_panel"},{CaseMarkers,"case_markers"},{StatusScreen,"status_screen"},{OverlayBox,"overlay"},{KeepOwnLook,"keep_own_look"},{RiderPose,"rider_pose"},{VehiclePush,"vehicle_push"},{ParkedVehicles,"parked_vehicles"},{GroupVoidouts,"group_voidouts"},{GroupFootpaths,"group_footpaths"},{GroupWear,"group_wear"},
       {GroupZiplines,"group_ziplines"},{GroupBoard,"group_board"},{GroupReplays,"group_replays"},
       {SkipBtCamera,"skip_bt_camera"},{SkipResults,"skip_results"},{SkipLoadingWait,"skip_loading_wait"},{SkipKnownScenes,"skip_known_scenes"},{SkipAllScenes,"skip_all_scenes"},{FewCargoLabels,"few_cargo_labels"},{NoCargoLabels,"no_cargo_labels"}};
+// The comfort switches on the normal game's step: the same choices as under Group settings, I have played this before.
+const std::pair<int,int> NormalControls[]={{NormalBtCamera,SkipBtCamera},{NormalResults,SkipResults},{NormalLoading,SkipLoadingWait},{NormalKnown,SkipKnownScenes},{NormalAll,SkipAllScenes},{NormalFew,FewCargoLabels},{NormalNone,NoCargoLabels}};
 enum {Band=800,HelpLine,ScrollBar,HelpBack,HSaves=810,HTests,HMake,HRun,HRuns,HJobs,HJobImport,HGame,HGroup,HVoice,HLinks,HAbout,HUpdates,HHelp,HStory,HTogether,HOthers,HCutscenes,HMine,HInvite,StepBack=2000,StepTitle,NameFx,HostStyle,HostStyleChange,HostPort,HostShareLine,MainWhat,MainNowLine,PubOther,SubGame,SubGroup,SubChallenges,SubJobs,SubAbout};
 const std::pair<int,int> SubPages[]={{SubGame,PageSettings},{SubGroup,PageGroup},{SubAbout,PageAbout},{SubChallenges,PageChallenges},{SubJobs,PageJobs}};
 constexpr int SubRow=58;   // the height of the row of tiles above the pages of one tab
@@ -197,7 +199,7 @@ std::wstring tipText;
 std::wstring withBadge(const char* name,const wchar_t* klass,const wchar_t* text,DWORD style){
     std::wstring shown=text?text:L"";
     auto kind=style&BS_TYPEMASK;
-    if(wcscmp(klass,L"BUTTON")||(kind!=BS_AUTOCHECKBOX&&kind!=BS_AUTORADIOBUTTON)||!strncmp(name,"Style",5)||!strncmp(name,"Sub",3)||!strcmp(name,"Host")||!strcmp(name,"Join")||!strcmp(name,"Solo")||!strcmp(name,"PubChoice"))return shown;   // the mode tiles too
+    if(wcscmp(klass,L"BUTTON")||(kind!=BS_AUTOCHECKBOX&&kind!=BS_AUTORADIOBUTTON)||!strncmp(name,"Style",5)||!strncmp(name,"Sub",3)||!strcmp(name,"Host")||!strcmp(name,"Join")||!strcmp(name,"Solo")||!strcmp(name,"Normal")||!strcmp(name,"PubChoice"))return shown;   // the mode tiles too
     auto o=launcher::optiontext::forControl(name);
     if(!o)return shown;
     auto badge=launcher::optiontext::badge(*o);
@@ -1364,13 +1366,17 @@ void acknowledgeCrash(){
     diagnostic.Line("crash_notice=acknowledged seen="+std::to_string(crashSeenMs));
     saveSettings();render();
 }
+bool normalRuns=false;std::string normalSaid,normalSeen;   // a start of the normal game from here, and what came of its switches
 // The game starts and stops: sharing follows it, and the Play line and the index follow the saves.
 void watchGame(){
     static DWORD last=0;auto now=GetTickCount();if(now-last<2000||gameFolder.empty()||uiPreview=="playing")return;last=now;
     bool up=false;try{up=gameRunning(gameFolder,!options.direct);}catch(const std::exception& e){launcher::logSwallow("looking for the game (finished story)",e);return;}
     if(up&&!gameWasUp){gameWasUp=true;share.seenGame=true;share.exiting=false;share.exitDone=false;share.next=0;crashCheck();}
-    else if(!up&&gameWasUp){
-        gameWasUp=false;afterSavesChanged();crashCheck();
+    if(normalRuns)if(const auto said=launcher::comfortStatus(options.data);!said.empty()&&said!=normalSeen){   // what the game said about the switches
+        normalSeen=said;diagnostic.Line("normal game: "+said);
+        normalSaid=said.rfind("on: ",0)==0?"The normal game, with your own saves. On: "+said.substr(4)+".":"The normal game runs, but without the switches: "+(said.rfind("off: ",0)==0?said.substr(5):said)+".";playStatus=normalSaid;render();}
+    if(!up&&gameWasUp){
+        normalRuns=false;gameWasUp=false;afterSavesChanged();crashCheck();
         if(share.active){share.exiting=true;share.exitDone=false;share.rounds=0;share.next=0;}
         lastState.clear();
     }
@@ -1597,6 +1603,7 @@ std::wstring primaryLabel(){
     if(choice==3)return otherServers?L"Join selected server":L"Play online";
     if(choice==0)return wtext(pf::primaryLabel(hostSet.story));
     if(choice==1)return L"Join";
+    if(choice==4)return L"Start the normal game";
     return L"Play solo";
 }
 // The report for a bug report (core.h `diagnostics`), saved in the co-op data folder. The header is what only the
@@ -1847,12 +1854,13 @@ void switchTab(int next){selectedTab=next;if(next==PagePlay)crashCheck();TabCtrl
 // position had to be corrected (the page got shorter).
 constexpr int X0=24;   // left edge of the content (the page margin)
 // Play asks one thing at a time: first what to do (cards), then only what that choice needs, with a way back.
-const wchar_t* ModeTitles[]={L"Host a game",L"Join a friend",L"Play solo",L"Play online"};
+const wchar_t* ModeTitles[]={L"Host a game",L"Join a friend",L"Play solo",L"Play online",L"The normal game"};
+const std::array<int,5> ModeCards{Host,Join,Solo,PubChoice,Normal};   // by choice
 void goHome(){atHome=true;scrollY[PagePlay]=0;}
 void goStep(int mode){choice=mode;atHome=false;scrollY[PagePlay]=0;}
 void layoutPlay(int W){
     bool strandShown=haveStrand,ownerShown=strandShown&&owner::available(strandSession,keys),voiceShown=voiceWorker.running();
-    const bool host=!atHome&&choice==0,join=!atHome&&choice==1,solo=!atHome&&choice==2,pub=!atHome&&choice==3;
+    const bool host=!atHome&&choice==0,join=!atHome&&choice==1,solo=!atHome&&choice==2,pub=!atHome&&choice==3,normal=!atHome&&choice==4;
     for(auto c:controls[PagePlay])ShowWindow(c,SW_HIDE);   // what is placed below is shown
     auto at=[&](int id,int x,int y,int w,int h){show(id,true);place(id,x,y,w,h);};
     const bool played=ownSave().has_value();
@@ -1862,19 +1870,20 @@ void layoutPlay(int W){
         int h=std::max(th::sizes.labelRow,wrapH(CrashNote,W));at(CrashNote,X0,y,W,h);y+=h+6;
         at(CrashSend,X0,y,190,th::sizes.button);at(CrashDismiss,X0+202,y,120,th::sizes.button);y+=th::sizes.button+16;}
     if(!atHome){at(StepBack,X0,y,120,26);y+=32;}
-    set(StepTitle,atHome?L"What do you want to do?":ModeTitles[std::clamp(choice,0,3)]);at(StepTitle,X0,y,W,32);y+=32+12;
+    set(StepTitle,atHome?L"What do you want to do?":ModeTitles[std::clamp(choice,0,4)]);at(StepTitle,X0,y,W,32);y+=32+12;
     int listTop=0;
     if(atHome){
         const int gap=14,w=(W-gap)/2,h=126;
         const struct {int id;wchar_t icon;const wchar_t* sub;} cards[]={
-            {Host,0xE716,L"Play your story with friends. You get an invite to send them."},
+            {Host,0xE716,L"Play your story with friends. You get an invite to send."},
             {Join,0xE8FA,L"Your friend sent you an invite? Paste it and play."},
             {PubChoice,0xE774,L"Matches and deliveries with everyone on the main server. No invite needed."},
-            {Solo,0xE77B,L"Your co-op story on your own. You can host it later."}};
-        for(int i=0;i<4;++i){const int mode=cards[i].id==PubChoice?3:cards[i].id-Host;
+            {Solo,0xE77B,L"Your co-op story on your own. You can host it later."},
+            {Normal,0xE7FC,L"Your own saves and the game's own online service, with only the comfort switches you like."}};
+        for(int i=0;i<5;++i){const int mode=int(std::find(ModeCards.begin(),ModeCards.end(),cards[i].id)-ModeCards.begin());
             std::wstring tag=played&&choice==mode?L"Last time":L"";if(mode==3&&mainSeen&&mainNow.why.empty()&&mainNow.online>0)tag=wtext(std::to_string(mainNow.online)+" playing now");
             ui::card(child(cards[i].id),cards[i].icon,cards[i].sub,tag);at(cards[i].id,X0+(i%2)*(w+gap),y+(i/2)*(h+gap),w,h);}
-        y+=2*(h+gap)+12;
+        y+=3*(h+gap)+12;
         at(252,X0,y+7,110,th::sizes.labelRow);at(Name,X0+116,y,std::min(360,W-116),th::sizes.field);y+=th::sizes.field+6;
         set(NameFx,L"The name your friends see over your character.");at(NameFx,X0+118,y,W-118,20);y+=20+14;
     }
@@ -1899,6 +1908,10 @@ void layoutPlay(int W){
         line(201,8);at(Paste,X0,y,W,th::sizes.field+6);y+=th::sizes.field+16;
         if(text(child(Paste)).empty())set(202,L"No invite yet? Your friend gets one when they choose Host a game.");
         line(202,10);}
+    if(normal){   // the game as it is, and the comfort switches (docs/design/comfort-mode.md)
+        line(NormalWhat,14);
+        for(auto& [id,same]:NormalControls){SendMessageW(child(id),BM_SETCHECK,SendMessageW(child(same),BM_GETCHECK,0,0),0);const int oh=optionH(id,W);at(id,X0,y,W,oh);y+=oh+6;}
+        y+=6;line(NormalNote,8);}
     if(pub){   // the main server first; other servers' lists only when asked for
         set(MainWhat,wtext(openJobId.empty()?"Your own story and your own save, in a world you share with everyone here. In the game, press F11 to find something to play: matches, deliveries and fights that other players made."
             :"You opened a link to a job. Your game starts on the main server, and the job is waiting for you there."));line(MainWhat,10);
@@ -2236,9 +2249,21 @@ void offerClipboard(){
     ci_clipboard_prompt(name,prompt,sizeof(prompt));
     if(say(window,wtext(prompt).c_str(),L"OpenStrand invite",MB_YESNO|MB_ICONQUESTION)==IDYES){char code[CI_CODE_MAX];ci_encode(&invite,prefix,code,sizeof(code));set(Paste,wtext(code));goStep(1);switchTab(PagePlay);}
 }
+// The normal game with only the comfort switches. Explained once, before the first start: what it is, and that it is a modification all the same.
+void startNormal(){
+    requireStart();const auto on=launcher::comfortOf(groupChoices);
+    if(!on.any())throw std::runtime_error("Turn on at least one switch first. Without one, start the game from "+std::string(storeName())+" as always.");
+    if(!saved.normalTold&&!options.prepareOnly){
+        if(say(window,(L"This starts the game as "+wtext(storeName())+L" does: your own saves and the game's own online service. OpenStrand adds only the switches you turned on, nothing of co-op.\n\n"
+            L"They change nothing other players see. Even so, playing online with any modification may be against the terms of the game or its service. To play with nothing of OpenStrand, start the game from "+wtext(storeName())+L".\n\nStart now?").c_str(),L"The normal game",MB_YESNO|MB_ICONINFORMATION)!=IDYES)return;
+        saved.normalTold=true;saveSettings();}
+    options.game=gameFolder;launchComfort(options,on);normalRuns=!options.prepareOnly;normalSaid.clear();normalSeen.clear();
+    playStatus=options.prepareOnly?"Configuration prepared; no game started.":std::string(storeName())+" starts the normal game. On: "+mod::comfort::words(on)+".";
+}
 void primary(){
     if(choice==0)startGroup();
     else if(choice==3)joinPublic();
+    else if(choice==4)startNormal();
     else if(choice==2){requireStart();auto s=chosenSession();s.secret=random32();options.game=gameFolder;launchGame(options,s);playStatus=options.prepareOnly?"Configuration prepared; no game started.":std::string(storeName())+" launch requested using separate co-op saves.";}
     else {
         auto paste=utf8(text(child(Paste)));
@@ -2359,7 +2384,7 @@ void padRestoreFocus(){
 void padFocusPage(){
     std::vector<HWND> controls;std::vector<padnav::Rect> rects;padnav::focusables(window,controls,rects);
     if(selectedTab==PagePlay&&IsWindowVisible(child(Primary))&&IsWindowEnabled(child(Primary))){padFocus(window,child(Primary));return;}
-    if(selectedTab==PagePlay&&atHome){padFocus(window,child(std::array<int,4>{Host,Join,Solo,PubChoice}[size_t(std::clamp(choice,0,3))]));return;}
+    if(selectedTab==PagePlay&&atHome){padFocus(window,child(ModeCards[size_t(std::clamp(choice,0,4))]));return;}
     int i=padnav::firstFocus(rects);if(i>=0)padFocus(window,controls[size_t(i)]);
 }
 void padNotify(HWND list,UINT code){SendMessageW(GetParent(list),WM_COMMAND,MAKEWPARAM(GetDlgCtrlID(list),code),reinterpret_cast<LPARAM>(list));}
@@ -2414,7 +2439,7 @@ void padAct(padnav::Scene scene,HWND scope,padnav::Intent intent){
     case K::Close:if(popup){popup->result=0;popup->done=true;}break;
     case K::ShowPlay:goHome();switchTab(PagePlay);padFocusPage();break;
     case K::Page:switchTab(pageStep(selectedTab,a.delta,Pages));padFocusPage();break;
-    case K::PressPlay:SendMessageW(child(atHome?std::array<int,4>{Host,Join,Solo,PubChoice}[size_t(std::clamp(choice,0,3))]:int(Primary)),BM_CLICK,0,0);if(ringControl&&!IsWindowVisible(ringControl))padFocusPage();break;
+    case K::PressPlay:SendMessageW(child(atHome?ModeCards[size_t(std::clamp(choice,0,4))]:int(Primary)),BM_CLICK,0,0);if(ringControl&&!IsWindowVisible(ringControl))padFocusPage();break;
     case K::KeyErase:if(oskOpen){oskOpen->backspace();oskUpdate();}break;
     case K::KeySpace:if(oskOpen){oskOpen->space();oskUpdate();}break;
     case K::KeyShift:if(oskOpen){oskOpen->toggleShift();oskUpdate();}break;
@@ -2481,7 +2506,7 @@ void preview(const std::string& name){
         render();return;}
     if(name=="playing"){gameWasUp=true;choice=0;atHome=false;return;}   // while the game runs
     if(name=="crash"){crashCard.show=true;crashCard.newestMs=1;crashCard.text=cc::decide(cc::Evidence{1796825040000LL,"the game's crash report (error.txt)"},0,1796825040000LL,false,0).text;render();return;}   // the card after a game crash
-    if(name=="solo"){goStep(2);render();return;}
+    if(name=="solo"||name=="normal"){goStep(name=="solo"?2:4);render();return;}
     if(name=="online"||name=="joblink"){goStep(3);if(name=="joblink")openJobId="abcdef012345";render();return;}
     if(name=="challenges"||name=="jobs"||name=="about"||name=="saves"){switchTab(name=="jobs"?PageJobs:name=="about"?PageAbout:name=="saves"?PageSaves:PageChallenges);return;}
     if(name=="settings"){switchTab(PageSettings);return;}
@@ -2630,7 +2655,9 @@ LRESULT CALLBACK procedure(HWND h,UINT msg,WPARAM wp,LPARAM lp){
             if(event==BN_CLICKED){
                 if(id>=JRefresh&&id<=JClear)jobAction(id);
                 if(id>=Host&&id<=Solo){goStep(id-Host);saveSettings();render();focusOn(child(id==Join?int(Paste):int(Primary)));}
-                if(id==StepBack){goHome();render();focusOn(child(std::array<int,4>{Host,Join,Solo,PubChoice}[size_t(std::clamp(choice,0,3))]));}
+                if(id==Normal){goStep(4);saveSettings();render();focusOn(child(Primary));}
+                for(auto& [mine,same]:NormalControls)if(id==mine)SendMessageW(child(same),BM_CLICK,0,0);
+                if(id==StepBack){goHome();render();focusOn(child(ModeCards[size_t(std::clamp(choice,0,4))]));}
                 if(id==HostStyleChange)switchTab(PageGroup);
                 for(auto& [sub,page]:SubPages)if(id==sub&&page!=selectedTab){switchTab(page);focusOn(child(id));}
                 if(id==HostShared||id==HostOwn){hostSet.story=id==HostShared?pf::Story::Shared:pf::Story::Own;saveSettings();render();}
@@ -2715,7 +2742,10 @@ void buildControls(){
     {auto help=CreateWindowExW(0,L"STATIC",L"",WS_CHILD|WS_VISIBLE|WS_CLIPSIBLINGS|SS_LEFT,0,0,0,0,window,reinterpret_cast<HMENU>(INT_PTR(HelpLine)),nullptr,nullptr);ui::kind(help,ui::Kind::Help);
      CreateWindowExW(0,L"OpenStrandRule",L"",WS_CHILD|WS_VISIBLE|WS_CLIPSIBLINGS,0,0,0,0,window,reinterpret_cast<HMENU>(INT_PTR(HelpBack)),nullptr,nullptr);}   // HelpBack fills the rest of the strip so a scrolled page is cut off there
     CreateWindowExW(0,L"OpenStrandScroll",L"",WS_CHILD|WS_CLIPSIBLINGS,0,0,0,0,window,reinterpret_cast<HMENU>(INT_PTR(ScrollBar)),nullptr,nullptr);
-    label(0,252,L"Your name");control(0,Name,L"EDIT",player.c_str(),ES_AUTOHSCROLL);SendMessageW(child(Name),EM_SETLIMITTEXT,32,0);    control(0,Host,L"BUTTON",L"Host a game",WS_GROUP);control(0,Join,L"BUTTON",L"Join a friend");control(0,PubChoice,L"BUTTON",L"Play online");control(0,Solo,L"BUTTON",L"Play solo");
+    label(0,252,L"Your name");control(0,Name,L"EDIT",player.c_str(),ES_AUTOHSCROLL);SendMessageW(child(Name),EM_SETLIMITTEXT,32,0);    control(0,Host,L"BUTTON",L"Host a game",WS_GROUP);control(0,Join,L"BUTTON",L"Join a friend");control(0,PubChoice,L"BUTTON",L"Play online");control(0,Solo,L"BUTTON",L"Play solo");control(0,Normal,L"BUTTON",L"The normal game");
+    label(0,NormalWhat,L"The game as it is: your own saves and the game's own online service. Nothing of co-op is in it. OpenStrand adds only what you turn on here. These are the same switches as in Settings, Group settings, I have played this before.");
+    label(0,NormalNote,L"A start from Steam, Epic or the Xbox app itself has none of them.");
+    control(0,NormalBtCamera,L"BUTTON",L"No camera swing at BTs",BS_AUTOCHECKBOX);control(0,NormalResults,L"BUTTON",L"Pages after a delivery go by themselves",BS_AUTOCHECKBOX);control(0,NormalLoading,L"BUTTON",L"Loading screens close by themselves",BS_AUTOCHECKBOX);control(0,NormalKnown,L"BUTTON",L"Skip scenes the game repeats",BS_AUTOCHECKBOX);control(0,NormalAll,L"BUTTON",L"Skip every cutscene",BS_AUTOCHECKBOX);control(0,NormalFew,L"BUTTON",L"Fewer labels on loaded cargo",BS_AUTOCHECKBOX);control(0,NormalNone,L"BUTTON",L"No labels on loaded cargo",BS_AUTOCHECKBOX);
     label(0,MainWhat,L"");label(0,MainNowLine,L"");control(0,PubOther,L"BUTTON",L"Choose another server from a list",BS_AUTOCHECKBOX);
     control(0,StepBack,L"BUTTON",L"\u2039  Back");label(0,StepTitle,L"");label(0,NameFx,L"");label(0,HostStyle,L"");control(0,HostStyleChange,L"BUTTON",L"Change...");label(0,HostShareLine,L"");heading(0,HInvite,L"Invite your friends");
     control(0,HostPort,L"BUTTON",L"My friends are not at my home: open my router's port while I host",BS_AUTOCHECKBOX);
@@ -2890,7 +2920,7 @@ void buildControls(){
     ui::kind(child(CoopRules),ui::Kind::Heading);headingIds.push_back(CoopRules);
     for(int id:std::initializer_list<int>{202,203,210,211,212,213,220,222,224,230,240,242,243,244,251,JInfo,JQueued,JNote,PubNote,UpdateNote})dim(id);
     for(int id:std::initializer_list<int>{StyleStory,StyleTogether,StyleOwn})ui::role(child(id),ui::Role::Card);
-    for(int id:{int(Host),int(Join),int(Solo),int(PubChoice),int(HostShared),int(HostOwn)})ui::role(child(id),ui::Role::Card);
+    for(int id:{int(Host),int(Join),int(Solo),int(PubChoice),int(Normal),int(HostShared),int(HostOwn)})ui::role(child(id),ui::Role::Card);
     ui::role(child(StepBack),ui::Role::Quiet);ui::kind(child(StepTitle),ui::Kind::Title);ui::kind(child(NameFx),ui::Kind::Caption);dim(HostShareLine);
     for(auto& [id,page]:SubPages)ui::role(child(id),ui::Role::Tile);
     ui::kind(child(Status),ui::Kind::Status);for(int id:{int(PubNote),int(UpdateNote),int(JNote),int(CrashNote),int(MainNowLine)})ui::kind(child(id),ui::Kind::Status);
@@ -2953,6 +2983,7 @@ face::Scene faceScene(){
     static bool wasUp=false;if(gameWasUp!=wasUp){wasUp=gameWasUp;faceDetails=false;}
     if(gameWasUp&&selectedTab==PagePlay&&!faceDetails){auto& p=s.playing;p.on=true;const bool hosts=share.active||choice==0;
         p.title="You are playing";p.text=hosts?"Leave this window open while you play. Your friends join with your invite.":"Leave this window open while you play.";
+        if(choice==4)p.text=normalSaid.empty()?"The normal game, with your own saves. You can close this window.":normalSaid;
         if(choice==3){p.text="Leave this window open while you play. In the game, F11 finds something to play.";p.players=std::max(0,mainNow.online);}
         p.link=linkLine;p.does={{FaceGame,"Back to the game"}};if(choice==0)p.does.push_back({Copy,"Copy invite"});p.does.push_back({FaceDetails,"Details"});}
     if(selectedTab>=PageSettings)for(auto& [id,page]:SubPages)if(tabOf(page)==tabOf(selectedTab))s.parts.push_back({id,narrowText(child(id)),page==selectedTab});
@@ -2960,9 +2991,10 @@ face::Scene faceScene(){
     if(faceHome()){
         s.page.title="What do you want to do?";auto& h=s.home;h.on=true;h.nameId=Name;h.name=narrowText(child(Name));h.story=playLine.rfind("Playing: ",0)==0?playLine.substr(9):playLine;
         if(crashCard.show){h.news=crashCard.text;h.answersTo={{CrashSend,"Send diagnostics"},{CrashDismiss,"Dismiss"}};}
-        const bool played=ownSave().has_value();auto mode=[&](int id,int c,const char* name,const char* words,uint16_t icon){h.modes.push_back({id,name,words,played&&choice==c?"Last time":"",icon});};
-        mode(PubChoice,3,"Play online","Matches, deliveries and fights with everyone on the main server. No invite needed.",0xE774);mode(Host,0,"Host a game","Play your story with friends. You get an invite to send them.",0xE716);
+        const bool played=ownSave().has_value();auto mode=[&](int id,int c,const char* name,const char* words,uint16_t icon){h.modes.push_back({id,name,words,(played||c==4)&&choice==c?"Last time":"",icon});};
+        mode(PubChoice,3,"Play online","Matches, deliveries and fights with everyone on the main server. No invite needed.",0xE774);mode(Host,0,"Host a game","Play your story with friends. You get an invite to send.",0xE716);
         mode(Join,1,"Join a friend","Paste the invite your friend sent you.",0xE8FA);mode(Solo,2,"Play solo","Your co-op story on your own. You can host it later.",0xE77B);
+        mode(Normal,4,"The normal game","Your own saves, online as usual, plus the comfort switches you like.",0xE7FC);
         if(mainSeen){h.online=pl::mainLine(mainNow);h.answers=mainNow.why.empty();h.players=mainNow.online;if(!h.answers)h.online="The main server does not answer now";}
     }else{std::vector<HWND> shown;for(auto c:controls[selectedTab]){const int id=GetDlgCtrlID(c);bool part=false;for(auto& x:SubPages)part|=x.first==id;if(!part)shown.push_back(c);}
         faceNodes(window,shown,float(X0),float(contentTop-scrollY[selectedTab]),s.page);}
@@ -3040,7 +3072,8 @@ int WINAPI wWinMain(HINSTANCE instance,HINSTANCE,PWSTR,int showCommand){
         // without a byte-order mark in the ANSI code page (a game folder in D:\Spiele\Ä came back as D:\Spiele\Ã„).
         auto read=[&](const wchar_t* key,const wchar_t* fallback){try{auto v=strand::iniGet(readIni(),"launcher",utf8(key));return v.empty()?std::wstring(fallback):wtext(v);}catch(const std::exception& e){launcher::logSwallow(std::string("launcher.ini: reading ")+utf8(key),e);return std::wstring(fallback);}};
         player=read(L"name",L"Porter");gameFolder=read(L"game",defaultGame().c_str());
-        choice=int(GetPrivateProfileIntW(L"launcher",L"choice",0,settingsFile.c_str()));if(choice<0||choice>3)choice=0;
+        choice=int(GetPrivateProfileIntW(L"launcher",L"choice",0,settingsFile.c_str()));if(choice<0||choice>4)choice=0;
+        saved.normalTold=GetPrivateProfileIntW(L"launcher",L"normal_told",0,settingsFile.c_str())!=0;
         port=GetPrivateProfileIntW(L"launcher",L"port",49000,settingsFile.c_str());if(port<launcher::MinHostPort||port>launcher::MaxHostPort)port=49000;
         hostSet=pf::hostSettings(readIni());
         try{auto kept=strand::iniGet(readIni(),"launcher","crash_seen_ms");if(!kept.empty())crashSeenMs=std::max(0LL,std::stoll(kept));}catch(const std::exception& e){launcher::logSwallow("launcher.ini: crash_seen_ms was dropped",e);crashSeenMs=0;}

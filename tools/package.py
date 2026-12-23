@@ -2,7 +2,7 @@
 """The release's file layout, zip and notes (tools/release.sh compiles, this assembles; tools/test_release.py runs the same
 code on stand-in binaries). Standard library only.
 
-  package.py stage <stage dir> <version> <launcher.exe> <openstrand-server.exe> <avrt.dll> <mod.dll>
+  package.py stage <stage dir> <version> <launcher.exe> <openstrand-server.exe> <avrt.dll> <mod.dll> <comfort.dll>
         the package folder: the binaries, the Setup scripts (CRLF), README.txt, LICENSE.txt, THIRD-PARTY-NOTICES.txt.
         The zip's payload-less OpenStrand-Setup.exe and coop-mod.json are added by release.sh afterwards.
   package.py payload-args <stage dir>     prints name=path for every file the single-file Setup embeds
@@ -21,24 +21,25 @@ ROOT = Path(__file__).resolve().parents[1]
 SETUP = 'OpenStrand-Setup.exe'
 SCRIPTS = ['installer-gui.ps1', 'install-state.ps1', 'openstrand-setup.ps1']
 DOCS = ['README.txt', 'LICENSE.txt', 'THIRD-PARTY-NOTICES.txt']
-BINARIES = ['openstrand.exe', 'openstrand-server.exe', 'avrt.dll', 'redirect-data/mod/mod.dll']
+BINARIES = ['openstrand.exe', 'openstrand-server.exe', 'avrt.dll', 'redirect-data/mod/mod.dll', 'comfort/comfort.dll']
 # Everything in the zip's top folder; the single-file Setup embeds all of it except its own payload-less twin.
 EXPECTED = sorted([SETUP] + SCRIPTS + DOCS + BINARIES + ['coop-mod.json'])
 PAYLOAD = sorted(set(EXPECTED) - {SETUP})
-SHIPPED_PE = [SETUP, 'openstrand.exe', 'openstrand-server.exe', 'avrt.dll', 'redirect-data/mod/mod.dll']
+SHIPPED_PE = [SETUP] + BINARIES
 
 
 def crlf(text):
     return text.replace('\r\n', '\n').replace('\n', '\r\n')
 
 
-def stage(folder, version, launcher, world, proxy, mod):
+def stage(folder, version, launcher, world, proxy, mod, comfort):
     folder = Path(folder)
     if folder.exists():
         shutil.rmtree(folder)
     (folder / 'redirect-data' / 'mod').mkdir(parents=True)
+    (folder / 'comfort').mkdir()
     for source, name in ((launcher, 'openstrand.exe'), (world, 'openstrand-server.exe'), (proxy, 'avrt.dll'),
-                         (mod, 'redirect-data/mod/mod.dll')):
+                         (mod, 'redirect-data/mod/mod.dll'), (comfort, 'comfort/comfort.dll')):
         shutil.copyfile(source, folder / name)
     for name in SCRIPTS:
         (folder / name).write_bytes(crlf((ROOT / 'dist' / name).read_text(encoding='utf-8')).encode('utf-8'))
@@ -99,7 +100,7 @@ def notes(out, version):
 
 
 def main(argv):
-    if len(argv) == 8 and argv[1] == 'stage':
+    if len(argv) == 9 and argv[1] == 'stage':
         stage(*argv[2:])
     elif len(argv) == 3 and argv[1] == 'payload-args':
         print('\n'.join(payload_args(argv[2])))

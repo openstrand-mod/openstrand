@@ -312,11 +312,17 @@ bool feature_module(const std::wstring& path) {
 std::atomic_flag game_dispatching=ATOMIC_FLAG_INIT;
 const mod::dispatch::Host* host_build=&mod::dispatch::SteamHost;   // set from the executable's PE header at start
 DWORD game_thread_owner=0;
+// A test copy only (COOP_COMFORT=1): comfort.dll beside mod.dll, under the enforced network and with the copy's own saves, so that it is tried
+// before it runs anywhere else (docs/design/comfort-mode.md). A player's proxy never sets it: there comfort_win.h loads it, alone.
+void (*comfort_frame)(uint64_t)=nullptr;
+bool comfort_wanted() {wchar_t value[8]{};return ::GetEnvironmentVariableW(L"COOP_COMFORT",value,8)==1&&value[0]==L'1';}
+void start_test_comfort(const std::wstring& folder);
 uint64_t last_game_dispatch=0;
 void dispatch_game_thread(const redirect::trace::Call& call,BOOL result) {
     if(result || call.depth!=1 || call.tid!=game_thread_owner)return;
     auto& host=thread_trace.buffer;
     if(call.caller<host.hostBase || call.caller-host.hostBase!=host_build->peekReturn)return;
+    if(comfort_frame)comfort_frame(call.caller);
     redirect::api::Lease lease(mod_calls);if(!lease)return;
     auto tick=game_tick.load(std::memory_order_acquire);if(!tick)return;
     auto now=GetTickCount64();
@@ -690,6 +696,9 @@ void drain_modules() {
         auto& e=pending[drained%256];std::wstring path=e.path;
         auto canonical_path=redirect::canonical(path);
         bool trusted=canonical_path==modules.instance+L"\\d3dcompiler_47_original.dll" || canonical_path==policy.instance+L"\\mod\\mod.dll" || feature_module(path);
+#ifndef COOP_PROXY_AVRT
+        trusted=trusted||(comfort_wanted()&&canonical_path==policy.instance+L"\\comfort\\comfort.dll");
+#endif
         const bool tolerated=redirect::refusal(modules.mode,redirect::ModulePhase::noticed)==redirect::Refusal::tolerate;
         auto audit=[&](bool allowed){note(allowed?L"MODULE_ALLOW":tolerated?L"MODULE_FOREIGN":L"MODULE_REFUSE",path,
             std::wstring(L"notification; initializer already ran; correlate request by tid; native/transitive/delay unknown; tid=")+std::to_wstring(e.thread));};
@@ -1477,6 +1486,7 @@ BOOL CALLBACK bootstrap_mod(PINIT_ONCE,PVOID,PVOID*) {
             pad_source.store(pad,std::memory_order_release);
         }
         if(c.gameThread){game_frame.store(reinterpret_cast<GameTick>(real_gpa(mod_handle,"mod_game_thread_frame")),std::memory_order_release);game_tick.store(callback,std::memory_order_release);note(L"GAME_THREAD_ARMED",L"empty Peek; main thread, reviewed stack, depth 1; 20 Hz",dll);}
+        start_test_comfort(policy.instance+L"\\comfort");
         mod_calls.open();mod_result=1;note(L"MOD_STARTED",c.gameThread?L"guarded game-thread dispatch":L"network only; no game-thread hook",dll);return TRUE;
     } catch(const std::exception& e) {
         // The parser's exact reason and the file it read must reach the log before the process ends (the fatal line below
@@ -1488,6 +1498,24 @@ BOOL CALLBACK bootstrap_mod(PINIT_ONCE,PVOID,PVOID*) {
         note(L"MOD_CONFIG_REFUSED",config,L"non-standard exception");
         fatal("redirect: invalid mod config or mod bootstrap exception\n");
     }
+}
+}
+namespace {
+void start_test_comfort(const std::wstring& folder) {
+#ifndef COOP_PROXY_AVRT
+    if(!comfort_wanted())return;
+    if(net.mode!=redirect::NetMode::enforce)fatal("redirect: COOP_COMFORT needs the enforced network\n");
+    const auto dll=folder+L"\\comfort.dll",file=folder+L"\\comfort.json";if(!safe_tree(dll,true)||!safe_tree(file,true))fatal("redirect: unsafe comfort path\n");
+    const HMODULE module=::LoadLibraryExW(dll.c_str(),nullptr,LOAD_LIBRARY_SEARCH_SYSTEM32);
+    const auto start=module?reinterpret_cast<int(*)(const wchar_t*,int)>(reinterpret_cast<void*>(real_gpa(module,"comfort_start"))):nullptr;
+    const auto error=module?reinterpret_cast<const char*(*)()>(reinterpret_cast<void*>(real_gpa(module,"comfort_error"))):nullptr;
+    const auto frame=module?reinterpret_cast<void(*)(uint64_t)>(reinterpret_cast<void*>(real_gpa(module,"comfort_frame"))):nullptr;
+    if(!start||!error||!frame)fatal("redirect: comfort.dll cannot be loaded\n");
+    if(!start(file.c_str(),0)){const std::string why=error();note(L"COMFORT",L"off",std::wstring(why.begin(),why.end()));return;}
+    comfort_frame=frame;note(L"COMFORT",L"on",dll);
+#else
+    (void)folder;
+#endif
 }
 }
 int start_instance_mod() {

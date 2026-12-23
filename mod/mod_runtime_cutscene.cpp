@@ -127,48 +127,35 @@ namespace mod_runtime {
     // The lab's line (puppet.environment): `flow camera|results on|off`, `flow scenes off|repeated|all`, `flow watch on|off`.
     void Runtime::flowLine(const std::string& line){
         std::istringstream in(line);std::string what,value;in>>what>>value;const bool on=value=="on";
-        if(what=="loading")config.skipLoadingWait=on;else if(what=="camera"){config.skipBtCamera=on;if(!on)flowCamera.restore([this](uint64_t a,const void* p,size_t n){return liveWriteReady()&&liveWrite(a,p,n);});}
+        if(what=="loading")config.skipLoadingWait=on;else if(what=="camera"){config.skipBtCamera=on;if(!on)comfortStep().cameraOff();}
         else if(what=="results")config.skipResults=on;else if(what=="scenes"&&mod::flow::scenesOf(value))config.skipScenes=value;else if(what=="watch")flowWatch=on;
         else{note("FLOW lab: camera|results|loading|watch on|off, scenes off|repeated|all\n");return;}
         note(("FLOW lab: camera "+std::string(config.skipBtCamera?"on":"off")+", results "+(config.skipResults?"on":"off")+", loading "+(config.skipLoadingWait?"on":"off")+", scenes "+config.skipScenes+", watch "+(flowWatch?"on":"off")+"\n").c_str());}
+    // The comfort switches' step in this game (comfortstep.h), made the first time one is on.
+    mod::comfort::Step& Runtime::comfortStep(){
+        if(!comfortStep_)comfortStep_=std::make_unique<mod::comfort::Step>(*sampler,[this](uint64_t a,const void* p,size_t n){return liveWriteReady()&&liveWrite(a,p,n);},[this](const std::string& line){note(line.c_str());});
+        return *comfortStep_;}
     // What he has seen before, gone through by itself (flow.h). His own game only.
     void Runtime::tickFlow(uint64_t now){
         if(!sampler||!config.gameThread||!dispatchVerified||(!config.skipBtCamera&&!config.skipResults&&config.skipScenes=="off"&&!config.skipLoadingWait&&!flowWatch))return;
 #if defined(_WIN32) && !defined(MOD_FAKE_NETWORK)
-        const auto read=[this](uint64_t a,void* p,size_t n){return sampler->read(a,p,n);};
-        const auto write=[this](uint64_t a,const void* p,size_t n){return liveWriteReady()&&liveWrite(a,p,n);};
-        const auto pointer=[&](uint64_t a){uint64_t p=0;return a&&read(a,&p,8)?p:0;};
-        const uint64_t hub=pointer(sampler->base+mod::game::UIHub::Slot);
         if(flowWatch){   // lab: the slow motion the scanner's scene asks for (its id decides the camera), and the page after a delivery
+            const auto read=[this](uint64_t a,void* p,size_t n){return sampler->read(a,p,n);};
+            const auto pointer=[&](uint64_t a){uint64_t p=0;return a&&read(a,&p,8)?p:0;};const uint64_t hub=pointer(sampler->base+mod::game::UIHub::Slot);
             uint32_t demo=0;if(const auto player=cache.available?pointer(sampler->base+mod::game::DSPlayerSystem::Slot):0)read(player+mod::flow::PlayerDemo,&demo,4);
             char c[160];const auto r=hub?pointer(hub+mod::flow::HubResults):0;uint8_t part=0,held=0;int32_t at=0,count=0;if(r&&pointer(r)==sampler->base+mod::flow::ResultsVtable){read(r+mod::flow::ResultsPart,&part,1);read(r+mod::flow::ResultsAuto,&held,1);read(r+mod::flow::ResultsNow,&at,4);read(r+mod::flow::ResultsCount,&count,4);}
-            std::snprintf(c,sizeof c,"FLOW demo %08x results %s part %u auto %u at %d of %d\n",demo,r?"up":"none",part,held,at,count);if(flowSaw!=c){flowSaw=c;note(c);}}
-        if(config.skipResults&&hub){using P=mod::flow::Page;const auto did=flowResults.tick(read,write,pointer(hub+mod::flow::HubResults),[this](uint64_t r){return sampler->base+r;});
-            if(did!=P::None)note(did==P::Held?"FLOW results: the game's own auto-skip on\n":"FLOW results: the last page confirmed\n");}
-        if(config.skipBtCamera&&now>=flowAt+1000){flowAt=now;
-            const uint64_t profile=pointer(sampler->base+mod::settingsmatch::ProfileGlobalRva),options=profile?pointer(profile+mod::settingsmatch::ProfileBlock+mod::settingsmatch::ProfileBytes):0;
-            if(flowCamera.tick(read,write,options,cache.available?pointer(sampler->base+mod::game::DSPlayerSystem::Slot):0))note("FLOW the camera at BTs: the game's own option on\n");}
-        // The world is loaded and the loading screen waits for "Resume game": pressed once that held for a moment (areachange.h, the group's travel does the same).
-        if(config.skipLoadingWait){
-            if(!flowLoadPins){auto s=*sampler;if(s.sections.empty())s.sections=mod::areachange::imageSections(s);flowLoadPins=mod::areachange::pins(s);}
-            if(!flowLoadPins->empty()){if(flowLoadAt!=~0ull){flowLoadAt=~0ull;note(("FLOW loading screens: not on this build: "+*flowLoadPins+"\n").c_str());}}
-            else if(!mod::areachange::acceptWaiting(mod::areachange::read(*sampler)))flowLoadAt=0;
-            else if(!flowLoadAt)flowLoadAt=now;
-            else if(now>=flowLoadAt+800){flowLoadAt=now+1200;const uint64_t f=sampler->base.at(mod::areachange::PressAccept);if(!mod::image::unmapped(f)){reinterpret_cast<void(*)(void*)>(f)(nullptr);note("FLOW loading screen: resumed by itself\n");}}}
+            std::snprintf(c,sizeof c,"FLOW demo %08x results %s part %u auto %u at %d of %d\n",demo,r?"up":"none",part,held,at,count);if(flowSaw!=c){flowSaw=c;note(c);}
+        }
+        auto& step=comfortStep();
+        if(config.skipResults)step.results();
+        if(config.skipBtCamera)step.camera(cache.available,now);
+        if(config.skipLoadingWait)step.loading(now);
         // Under a vote the group decides: there his vote is cast (tickCutvote). Alone or each for himself the game's own skip is asked.
         const auto want=mod::flow::scenesOf(config.skipScenes).value_or(mod::flow::Scenes::Off);
         if(want==mod::flow::Scenes::Off)return;
-        const bool vote=cutvoteRule!=mod::cutscene::Rule::Each&&cutvoteScene.active;
-        mod::cutscene::Scene scene=cutvoteScene;
-        if(!vote){const auto state=mod::cutscene::read(*sampler);const auto& o=cutTrack.now();flowIdentify.expectRoot(1500);flowIdentify.root(o.kind!=mod::cutstate::Kind::None&&o.rootKnown?&o.root:nullptr);
-            mod::cutscene::native::sync(*sampler,state,false,{},{});scene=flowIdentify.sample(state,now);}
-        const auto& o=cutTrack.now();const bool repeated=o.kind!=mod::cutstate::Kind::None&&o.rootKnown&&flowListed.has(read,sampler->base+mod::flow::SceneList,o.root);
         const bool others=config.cutsceneFollow&&crowd&&crowd->client().online()&&!crowd->client().nearby().empty();
-        if(flowSkipper.ask(scene.occurrence,scene.active,scene.skippable,want==mod::flow::Scenes::All||repeated,others,now)){
-            note(("FLOW scene "+std::to_string(scene.id)+(repeated?" (one the game repeats)":"")+": skipped by itself\n").c_str());
-            if(vote)cutvote.vote(scene.id,true,now);else flowTrigger.ask(scene);}
-        if(!vote){mod::cutscene::Trigger::Ops ops;ops.open=[&]{return mod::cutscene::native::open(*sampler,scene);};ops.skip=[&]{return mod::cutscene::native::skip(*sampler,scene);};flowTrigger.tick(scene,now,ops);}
-        if(!scene.active&&!flowTrigger.pending())flowTrigger.reset();
+        const mod::comfort::Step::Vote vote{cutvoteScene,[&](uint64_t id){cutvote.vote(id,true,now);}};
+        step.scenes(want,cutTrack.now(),others,cutvoteRule!=mod::cutscene::Rule::Each&&cutvoteScene.active?&vote:nullptr,now);
 #else
         (void)now;
 #endif

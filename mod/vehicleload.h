@@ -75,7 +75,7 @@ std::string describe(const std::vector<Carrier>&,const std::vector<uint64_t>& ri
 constexpr uint64_t CarrierType=0,CarrierSlotCount=0x10,CarrierSlots=0x18,CarrierEntity=0x20,CarrierId=0x38,SlotType=1;
 constexpr unsigned MaxCarriers=4096,MaxSlots=64,MaxRecords=0x1fff;   // an index mask (recordAddress), not the record count
 std::vector<Carrier> readCarriers(const discovery::Sampler&,mod::ImageBase base);
-uint64_t recordAddress(uint64_t manager,uint32_t index);
+inline uint64_t recordAddress(uint64_t manager,uint32_t index){return manager+game::DSBaggage2Manager::Records+uint64_t(index&MaxRecords)*game::DSBaggage2Manager::RecordStride;}
 uint64_t slotOf(const discovery::Sampler&,const Carrier&,uint8_t type);   // the carrier's slot of that type, 0: none
 // The id of the carrier the record at `index` is held by (+0x80 holder type set, +0x90 slot, slot +0x28 carrier, +0x38
 // id); none when it is on none (in the world) or the chain does not read.

@@ -22,9 +22,9 @@ ROOT = Path(__file__).resolve().parents[1]
 ID = 'openstrand'
 NAME = 'OpenStrand'
 # (root, installed path); the package file is the path without "app/"
-LAYOUT = [('game', 'avrt.dll'), ('data', 'redirect-data/mod/mod.dll'),
+LAYOUT = [('game', 'avrt.dll'), ('data', 'redirect-data/mod/mod.dll'), ('data', 'comfort/comfort.dll'),
           ('data', 'app/openstrand.exe'), ('data', 'app/openstrand-server.exe'), ('data', 'app/avrt.dll'),
-          ('data', 'app/redirect-data/mod/mod.dll'), ('data', 'app/README.txt'), ('data', 'app/LICENSE.txt'),
+          ('data', 'app/redirect-data/mod/mod.dll'), ('data', 'app/comfort/comfort.dll'), ('data', 'app/README.txt'), ('data', 'app/LICENSE.txt'),
           ('data', 'app/THIRD-PARTY-NOTICES.txt')]
 KEYS = ['schema', 'id', 'name', 'version', 'game', 'proxy', 'proton', 'files', 'user_data', 'homepage', 'updates']
 

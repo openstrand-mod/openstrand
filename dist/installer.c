@@ -245,7 +245,7 @@ static int exists(const wchar_t *dir, const wchar_t *name)
 static int run_beside(const wchar_t *self, int argc, wchar_t **argv)
 {
     static const wchar_t *need[] = { L"installer-gui.ps1", VERBS, L"install-state.ps1", L"openstrand.exe",
-                                     L"avrt.dll", L"redirect-data\\mod\\mod.dll", L"coop-mod.json" };
+                                     L"avrt.dll", L"redirect-data\\mod\\mod.dll", L"comfort\\comfort.dll", L"coop-mod.json" };
     wchar_t dir[MAX_PATH], temp[MAX_PATH], longself[MAX_PATH], longtemp[MAX_PATH], *end;
     size_t i;
     int missing = 0, code = EXIT_OK;

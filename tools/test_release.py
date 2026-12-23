@@ -59,7 +59,7 @@ def main():
         tmp = Path(tmp)
         bins = tmp / 'bin'
         bins.mkdir()
-        for name in ('openstrand.exe', 'openstrand-server.exe', 'avrt.dll', 'mod.dll'):
+        for name in ('openstrand.exe', 'openstrand-server.exe', 'avrt.dll', 'mod.dll', 'comfort.dll'):
             stand_in(bins, name)
         good = tmp / 'good'
         r = subprocess.run(['bash', str(HERE / 'release.sh'), VERSION], capture_output=True, text=True,

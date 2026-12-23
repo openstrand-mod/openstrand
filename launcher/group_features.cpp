@@ -258,6 +258,10 @@ std::string ownLookConfig(const Session& s) {
     return out;
 }
 bool veteran(const std::string& key) {return key=="skip_bt_camera"||key=="skip_results"||key=="skip_loading_wait"||key=="skip_known_scenes"||key=="skip_all_scenes"||key=="few_cargo_labels"||key=="no_cargo_labels";}
+mod::comfort::Settings comfortOf(const GroupChoices& c) {
+    mod::comfort::Settings s;s.btCamera=c.skipBtCamera;s.results=c.skipResults;s.loadingWait=c.skipLoadingWait;
+    s.scenes=c.skipAllScenes?mod::flow::Scenes::All:c.skipKnownScenes?mod::flow::Scenes::Repeated:mod::flow::Scenes::Off;
+    s.labels=c.noCargoLabels?mod::cargolabels::Show::None:c.fewCargoLabels?mod::cargolabels::Show::Few:mod::cargolabels::Show::All;return s;}
 std::string veteranConfig(const Session& s) {
     std::string out;const auto& c=s.choices;
     if(c.skipBtCamera)out+=",\"skip_bt_camera\":true";

@@ -125,7 +125,6 @@ std::string describe(const std::vector<Carrier>& all,const std::vector<uint64_t>
         if(!listed)o<<" (not listed)";}
     return o.str();
 }
-uint64_t recordAddress(uint64_t manager,uint32_t index){return manager+game::DSBaggage2Manager::Records+uint64_t(index&MaxRecords)*game::DSBaggage2Manager::RecordStride;}
 uint64_t slotOf(const discovery::Sampler& s,const Carrier& c,uint8_t type){
     int32_t n=0;uint64_t slots=0;
     if(!s.read(c.address+CarrierSlotCount,&n,4)||n<=0||unsigned(n)>MaxSlots||!s.read(c.address+CarrierSlots,&slots,8)||!slots)return 0;

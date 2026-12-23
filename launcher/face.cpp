@@ -205,7 +205,7 @@ void home(const Pen& p,const Scene& s,float x,float y,float w,float h){
         {const std::string l=p.fit(p.f.bold,14,live,big-120*p.k);const float lw=p.measure(p.f.bold,14,l).x+38*p.k;p.box(x+pad,yy+pad,lw,30*p.k,rgb(0x06101A,.78f),15);const float beat=.55f+.45f*float(std::sin(p.t*2.6));p.d->AddCircleFilled({x+pad+17*p.k,yy+pad+15*p.k},7*p.k,fade(c,.25f*beat));p.d->AddCircleFilled({x+pad+17*p.k,yy+pad+15*p.k},4*p.k,c);p.text(p.f.bold,14,x+pad+29*p.k,yy+pad+6*p.k,mix(c,Text,.55f),l);}
         const auto sm=p.measure(p.f.text,17,o.text,big-2*pad);p.text(p.f.bold,40,x+pad,by-sm.y-70*p.k,Text,o.name);p.text(p.f.text,17,x+pad,by-sm.y-16*p.k,rgb(0xCFE0EA),o.text,0,big-2*pad);
         if(button(p,o.id+100000,x+pad,by,210*p.k,50*p.k,o.name,Is::Primary,true,o.text,0xE768)||i.clicked)click(o.id);ring(p,i,x,yy,big,high,20);}
-    const float ch=(high-2*gap)/3;for(size_t n=1;n<4;++n){
+    const size_t cards=std::min<size_t>(m.modes.size(),6);const float ch=(high-float(cards-2)*gap)/float(cards-1);for(size_t n=1;n<cards;++n){
         const auto& o=m.modes[n];const float cy=y+float(n-1)*(ch+gap),cx=x+big+gap;const auto i=hit(p,"h",o.id,cx,cy,side,ch);const float g=std::min(1.f,i.glow),yy=cy-g*2*p.k;help(i,o.text);
         if(g>.01f)p.glow(cx,yy,side,ch,18,Sea,g*.8f);p.box(cx,yy,side,ch,mix(rgb(0x111A22,.96f),rgb(0x17262F),g),18);p.edge(cx,yy,side,ch,mix(Hair,fade(Ice,.75f),g),18,p.k);
         p.d->PushClipRect({cx+1,yy+1},{cx+side-1,yy+ch-1},true);p.icon(o.icon,cx+side-34*p.k+g*6*p.k,yy+ch-26*p.k,96,rgb(0x8BE0FF,.05f+.04f*g));p.d->PopClipRect();

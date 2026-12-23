@@ -4,13 +4,21 @@
 #include "redirect.h"
 #include <cstring>
 #include "release_startup_win.h"
+#ifdef COOP_PROXY_AVRT
+#include "comfort_win.h"
+#endif
 static volatile bool proxy_ready=false; // set once install_redirect has returned inside DllMain
 BOOL WINAPI DllMain(HINSTANCE self,DWORD reason,LPVOID) {
     if(reason==DLL_PROCESS_ATTACH) {
         DisableThreadLibraryCalls(self);
         // avrt release installs may be started normally by Steam: leave the game alone
         // unless a launcher ticket or an explicit test environment requests isolation.
-        if(!release_redirect_enabled()) return TRUE;
+        if(!release_redirect_enabled()) {
+#ifdef COOP_PROXY_AVRT
+            comfort_ready=release_comfort_root[0]!=0;
+#endif
+            return TRUE;
+        }
         // Synchronous redirection only. Mod startup happens after loader return.
         // An exception here ends the game: its reason goes to the proxy's log when that is open (an Xbox probe, 2026-12-17,
         // ended with an empty log and no word why).
@@ -39,6 +47,7 @@ extern "C" void* coop_resolve(unsigned index) {
 #endif
     // Not inside the loader (a system DLL calling during its own initialisation): do not start the mod from there.
     if(proxy_ready) start_instance_mod();
+    else if(comfort_ready) start_comfort();
     void* target=original_system_export(COOP_PROXY_DLL,coop_export_names[index]);
     coop_fwd_table[index]=target;
     return target;

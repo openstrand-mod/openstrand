@@ -49,12 +49,13 @@ res() {   # res <file name> <description> -> object path
 if [ -z "${RELEASE_PREBUILT:-}" ]; then
     avrt_res=$(res avrt.dll 'OpenStrand proxy')
     mod_res=$(res mod.dll 'OpenStrand mod')
+    comfort_res=$(res comfort.dll 'OpenStrand comfort switches')
     world_res=$(res openstrand-server.exe 'OpenStrand server')
-    rm -f "$here/redirect/build/avrt.dll" "$here/mod/build/mod.dll" "$here/world/build/openstrand-server.exe" "$here/launcher/build/openstrand.exe"
-    make -C "$here" all COOP_RELEASE=1 VERSION="$ver" AVRT_VERSION_RES="$avrt_res" MOD_VERSION_RES="$mod_res" WORLD_VERSION_RES="$world_res"
-    bin=("$here/launcher/build/openstrand.exe" "$here/world/build/openstrand-server.exe" "$here/redirect/build/avrt.dll" "$here/mod/build/mod.dll")
+    rm -f "$here/redirect/build/avrt.dll" "$here/mod/build/mod.dll" "$here/mod/build/comfort.dll" "$here/world/build/openstrand-server.exe" "$here/launcher/build/openstrand.exe"
+    make -C "$here" all COOP_RELEASE=1 VERSION="$ver" AVRT_VERSION_RES="$avrt_res" MOD_VERSION_RES="$mod_res" COMFORT_VERSION_RES="$comfort_res" WORLD_VERSION_RES="$world_res"
+    bin=("$here/launcher/build/openstrand.exe" "$here/world/build/openstrand-server.exe" "$here/redirect/build/avrt.dll" "$here/mod/build/mod.dll" "$here/mod/build/comfort.dll")
 else    # tools/test_release.py only: stand-in binaries from this folder instead of `make all`
-    bin=("$RELEASE_PREBUILT/openstrand.exe" "$RELEASE_PREBUILT/openstrand-server.exe" "$RELEASE_PREBUILT/avrt.dll" "$RELEASE_PREBUILT/mod.dll")
+    bin=("$RELEASE_PREBUILT/openstrand.exe" "$RELEASE_PREBUILT/openstrand-server.exe" "$RELEASE_PREBUILT/avrt.dll" "$RELEASE_PREBUILT/mod.dll" "$RELEASE_PREBUILT/comfort.dll")
 fi
 
 python3 -B "$here/tools/package.py" stage "$stage" "$ver" "${bin[@]}"
@@ -65,7 +66,7 @@ python3 -B "$here/tools/versioninfo.py" "$ver" OpenStrand-Setup.exe 'OpenStrand 
 (cd "$here/dist" && "$WINDRES" installer.rc -o "$work/installer-res.o")
 "$CC" -Os -Wall -Wextra -Werror -Wl,--no-insert-timestamp -mwindows -o "$stage/OpenStrand-Setup.exe" \
     "$here/dist/installer.c" "$work/installer-res.o" "$work/setup-version-res.o" -lshell32
-sign_files "$stage/openstrand.exe" "$stage/openstrand-server.exe" "$stage/avrt.dll" "$stage/redirect-data/mod/mod.dll" "$stage/OpenStrand-Setup.exe"
+sign_files "$stage/openstrand.exe" "$stage/openstrand-server.exe" "$stage/avrt.dll" "$stage/redirect-data/mod/mod.dll" "$stage/comfort/comfort.dll" "$stage/OpenStrand-Setup.exe"
 
 # coop-mod.json of the signed bytes; then the single-file Setup with every file of the zip but its own Setup embedded.
 python3 -B "$here/tools/mod_manifest.py" "$ver" "$stage" > "$stage/coop-mod.json"

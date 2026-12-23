@@ -1,4 +1,5 @@
 #pragma once
+#include "../mod/comfort.h"
 #include <string>
 #include <utility>
 #include <vector>
@@ -95,6 +96,7 @@ std::string statusScreenConfig(const Session&);
 std::string ownLookConfig(const Session&);
 // What a player who knows the game goes through by itself; in every mode and alone. Written only when chosen.
 bool veteran(const std::string& key);
+mod::comfort::Settings comfortOf(const GroupChoices&);   // the same switches for the normal game (docs/design/comfort-mode.md)
 std::string veteranConfig(const Session&);
 // "joiner_origin":"host-save" and "joiner_generation" when this start loads the host's save as taken (Session::hostGeneration); else nothing.
 std::string joinerConfig(const Session&);

@@ -2,6 +2,7 @@
 #include "core.h"
 #include "install.h"
 #include "../mod/builds.h"
+#include "../mod/comfort.h"
 #include <windows.h>
 #include <shlobj.h>
 #include <shellapi.h>
@@ -168,9 +169,8 @@ inline bool replaceWorldServer(const LaunchOptions& o,const Session& s) {
     if(!stopped)return false;
     Sleep(300);startWorldServer(o,s);return true;
 }
-// `ready`: called after the group's server is started (when this launcher starts one) and before the game's config is
-// written; the host's launcher takes his game's sign-in ticket and relay token there on a server that takes keys.
-inline void launchGame(const LaunchOptions& o,Session s,const std::function<void(Session&)>& ready={}) {
+// The game in the chosen folder: one this version supports, not running, and the one its store starts. Throws the reason.
+inline install::FoundExe theGame(const LaunchOptions& o) {
     const auto found=install::gameExe(o.game);
     const bool epic=found.store==install::Store::Epic,xbox=found.store==install::Store::Xbox;
     if(found.store==install::Store::None)throw std::runtime_error("No ds.exe (Steam) or DeathStranding.exe (Epic Games Store) in the game folder chosen in Settings. Choose the game's folder.");
@@ -194,6 +194,38 @@ inline void launchGame(const LaunchOptions& o,Session s,const std::function<void
         throw std::runtime_error("Steam starts Death Stranding from "+pathText(steam)+", not from the game folder chosen in Settings ("+pathText(o.game)+"). Choose Steam's folder in Settings and install OpenStrand there.");
     if(!o.direct&&epic)if(auto other=install::steamStartsElsewhere(o.game,install::findEpicGames(epicManifests(),{}),{});!other.empty())
         throw std::runtime_error("The Epic Games Launcher starts Death Stranding from "+pathText(other)+", not from the game folder chosen in Settings ("+pathText(o.game)+"). Choose that folder in Settings and install OpenStrand there.");
+    return found;
+}
+// Its store starts it (Steam, the Epic launcher, the Xbox app), or with `direct` its own file. A start that fails takes the ticket back.
+inline void openGame(const LaunchOptions& o,const install::FoundExe& found,const fs::path& ticketFile) {
+    const bool epic=found.store==install::Store::Epic,xbox=found.store==install::Store::Xbox;
+    if(xbox) {
+        // The Xbox app's package starts through the shell: it signs the player in and checks the licence.
+        if(reinterpret_cast<INT_PTR>(ShellExecuteW(nullptr,L"open",wtext(install::xboxLaunchUri()).c_str(),nullptr,nullptr,SW_SHOWNORMAL))<=32) {
+            std::error_code ec;fs::remove(ticketFile,ec);throw std::runtime_error("The Xbox app could not start the game. Open the Xbox app, sign in and try again.");
+        }
+    } else if(o.direct) {
+        std::wstring command=L"\""+found.exe.wstring()+L"\"";STARTUPINFOW startup{};startup.cb=sizeof(startup);PROCESS_INFORMATION process{};
+        if(!CreateProcessW(found.exe.c_str(),command.data(),nullptr,nullptr,FALSE,0,nullptr,o.game.c_str(),&startup,&process))throw std::runtime_error("Windows could not start the test copy. Check the folder and try again.");
+        CloseHandle(process.hThread);CloseHandle(process.hProcess);
+    } else if(epic) {
+        // The Epic launcher starts the game with the player's sign-in and ownership token (it never runs without them).
+        if(reinterpret_cast<INT_PTR>(ShellExecuteW(nullptr,L"open",wtext(install::epicLaunchUri()).c_str(),nullptr,nullptr,SW_SHOWNORMAL))<=32) {
+            std::error_code ec;fs::remove(ticketFile,ec);throw std::runtime_error("The Epic Games Launcher could not open. Start it, sign in and try again.");
+        }
+    } else if(reinterpret_cast<INT_PTR>(ShellExecuteW(nullptr,L"open",L"steam://run/1850570",nullptr,nullptr,SW_SHOWNORMAL))<=32) {
+        std::error_code ec;fs::remove(ticketFile,ec);throw std::runtime_error("Steam could not open. Start Steam and try again.");
+    }
+}
+// Where a game started by its store looks for its ticket. The Xbox app starts its copy itself, with its own environment: that proxy reads the
+// player's own data folder (../redirect/release_startup_win.h), also for a test copy with its own data.
+inline fs::path ticketPlace(const LaunchOptions& o,const install::FoundExe& found) {
+    return (found.store==install::Store::Xbox?known(FOLDERID_LocalAppData)/install::DataFolder:o.data)/"launcher-session.ini";
+}
+// `ready`: called after the group's server is started (when this launcher starts one) and before the game's config is
+// written; the host's launcher takes his game's sign-in ticket and relay token there on a server that takes keys.
+inline void launchGame(const LaunchOptions& o,Session s,const std::function<void(Session&)>& ready={}) {
+    const auto found=theGame(o);const bool xbox=found.store==install::Store::Xbox;const auto exe=found.exe;
     if(!fs::is_regular_file(o.data/"redirect-data/mod/mod.dll"))throw std::runtime_error("OpenStrand is missing. Install or repair the package first.");
     // Solo is isolated too: no server, no peer. Ordinary Steam starts remain pass-through.
     auto values=launchValues(o,s);
@@ -207,30 +239,28 @@ inline void launchGame(const LaunchOptions& o,Session s,const std::function<void
     auto bytes=ticket(values,pathText(exe),uint64_t(std::time(nullptr)));   // the proxy's start ticket: good for 120 s from here
     writeConfig(o.data,s);
     for(auto name:{"local","locallow","roaming","documents","savedgames","profile"})fs::create_directories(o.data/"redirect-data"/name);
-    // The Xbox app starts its copy itself, with its own environment: the proxy can only be told by the ticket, which it
-    // reads from the player's data folder (../redirect/release_startup_win.h), also for a test copy with its own data.
-    const auto ticketFile=xbox?known(FOLDERID_LocalAppData)/install::DataFolder/"launcher-session.ini":o.data/"launcher-session.ini";
+    const auto ticketFile=ticketPlace(o,found);
     if(o.direct&&!xbox) {
         for(auto& e:values)if(!SetEnvironmentVariableW(wtext(e.first).c_str(),wtext(e.second).c_str()))throw std::runtime_error("Cannot set the isolated child environment.");
     } else {fs::create_directories(ticketFile.parent_path());atomicWrite(ticketFile,bytes);}
     if(o.prepareOnly)return;
-    if(xbox) {
-        // The Xbox app's package starts through the shell: it signs the player in and checks the licence.
-        if(reinterpret_cast<INT_PTR>(ShellExecuteW(nullptr,L"open",wtext(install::xboxLaunchUri()).c_str(),nullptr,nullptr,SW_SHOWNORMAL))<=32) {
-            std::error_code ec;fs::remove(ticketFile,ec);throw std::runtime_error("The Xbox app could not start the game. Open the Xbox app, sign in and try again.");
-        }
-    } else if(o.direct) {
-        std::wstring command=L"\""+exe.wstring()+L"\"";STARTUPINFOW startup{};startup.cb=sizeof(startup);PROCESS_INFORMATION process{};
-        if(!CreateProcessW(exe.c_str(),command.data(),nullptr,nullptr,FALSE,0,nullptr,o.game.c_str(),&startup,&process))throw std::runtime_error("Windows could not start the test copy. Check the folder and try again.");
-        CloseHandle(process.hThread);CloseHandle(process.hProcess);
-    } else if(epic) {
-        // The Epic launcher starts the game with the player's sign-in and ownership token (it never runs without them).
-        if(reinterpret_cast<INT_PTR>(ShellExecuteW(nullptr,L"open",wtext(install::epicLaunchUri()).c_str(),nullptr,nullptr,SW_SHOWNORMAL))<=32) {
-            std::error_code ec;fs::remove(o.data/"launcher-session.ini",ec);throw std::runtime_error("The Epic Games Launcher could not open. Start it, sign in and try again.");
-        }
-    } else if(reinterpret_cast<INT_PTR>(ShellExecuteW(nullptr,L"open",L"steam://run/1850570",nullptr,nullptr,SW_SHOWNORMAL))<=32) {
-        std::error_code ec;fs::remove(o.data/"launcher-session.ini",ec);throw std::runtime_error("Steam could not open. Start Steam and try again.");
-    }
+    openGame(o,found,ticketFile);
+}
+// The normal game with only the comfort switches (docs/design/comfort-mode.md): its own saves and its own online service, comfort.dll and nothing
+// else of OpenStrand. No server, no mod.json, no redirect: the four-field ticket says so to the proxy.
+inline void launchComfort(const LaunchOptions& o,const mod::comfort::Settings& on) {
+    if(!on.any())throw std::runtime_error("Turn on at least one of the switches first. Without one, start the game from Steam as always.");
+    const auto found=theGame(o);const auto folder=o.data/"comfort";
+    if(!fs::is_regular_file(folder/"comfort.dll"))throw std::runtime_error("comfort.dll is missing. Install or repair the package first.");
+    if(o.direct)throw std::runtime_error("The normal game is started by its store.");
+    const auto bytes=comfortTicket(pathText(o.data),pathText(found.exe),uint64_t(std::time(nullptr)));
+    std::error_code ec;fs::remove(folder/"comfort-status.txt",ec);atomicWrite(folder/"comfort.json",mod::comfort::text(on));
+    const auto ticketFile=ticketPlace(o,found);fs::create_directories(ticketFile.parent_path());atomicWrite(ticketFile,bytes);
+    if(!o.prepareOnly)openGame(o,found,ticketFile);
+}
+// What the game said about the switches of this start (../redirect/comfort_win.h): "on: ...", "off: why", or nothing yet.
+inline std::string comfortStatus(const fs::path& data) {
+    std::ifstream f(data/"comfort"/"comfort-status.txt",std::ios::binary);std::string line;std::getline(f,line);return line;
 }
 // Invite links for this Windows user: openstrand://, and the earlier name's deathstranding-coop:// so links made before
 // the rename still open this launcher.

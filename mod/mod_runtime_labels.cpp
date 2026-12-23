@@ -22,11 +22,7 @@ namespace mod_runtime {
         const auto show=mod::cargolabels::showOf(config.cargoLabels).value_or(mod::cargolabels::Show::All);
         if(show==mod::cargolabels::Show::All&&!labelsLab){labelBoard().publish({});return;}
         uint64_t manager=0;if(!inWorldNow()||!cargoManagerSlot||!sampler->read(cargoManagerSlot,&manager,8)||!manager)return;
-        std::vector<mod::cargolabels::Case> cases;
-        for(auto& r:cargoSnap.take(*sampler,manager,cargoManagerVtable,now,mod::activeTimers().cargoFullScanMs)){
-            if(r.carrier!=mod::cargolabels::Cart&&r.carrier!=mod::cargolabels::Truck&&r.carrier!=mod::cargolabels::Bike)continue;
-            uint64_t handle=0;if(!sampler->read(mod::vehicleload::recordAddress(manager,r.index)+mod::game::DSBaggage2::Handle,&handle,8))continue;
-            cases.push_back({handle,r.carrier,r.carrierId,r.hash,r.mission});}
+        const auto cases=mod::comfort::loaded(*sampler,manager,cargoSnap.take(*sampler,manager,cargoManagerVtable,now,mod::activeTimers().cargoFullScanMs));
         labelBoard().publish(mod::cargolabels::hidden(cases,show));
         if(labelsLab&&now>=labelsNoted+5000){labelsNoted=now;const auto c=mod::hudmarkers::labelCounts();
             note(("LABELS "+config.cargoLabels+": "+std::to_string(cases.size())+" on vehicles, the HUD has "+std::to_string(c.records)+" records, "+std::to_string(c.cargo)+" of cargo, "+std::to_string(c.hidden)+" left out\n").c_str());}

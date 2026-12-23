@@ -28,8 +28,8 @@ The default of every option is the one in [configuration.md](configuration.md) a
 
 | Group | Count |
 |---|---|
-| Launcher controls with an explanation | 153 |
-| `launcher.ini` keys with an explanation | 88 |
+| Launcher controls with an explanation | 161 |
+| `launcher.ini` keys with an explanation | 89 |
 | Mod configuration keys listed | 133 |
 | Keys with a control of their own | 57 |
 | Keys the launcher writes automatically | 44 |
@@ -51,6 +51,14 @@ Every row is a control of the launcher window or a key of `launcher.ini`, or bot
 | Host a game |  | Start a game for friends to join on a group server: a shared story or each our own story. | now | me | none |
 | Join a friend |  | Join a game a friend hosts with their group invite (`DSG-...`) code or link. | now | me | none |
 | Play solo |  | Start the game with OpenStrand but nobody else. Nothing waits for another player. | now | me | none |
+| The normal game |  | Start the game as it is, with your own saves and its own online service, and only the comfort switches you turn on. Nothing of co-op is in it. | now | me | none |
+| No camera swing at BTs |  | When BTs are near, the picture stays where you look; the scanner still points at them. It turns on the game's own option for it. The same switch as in Group settings. | next game start | me | New — please test |
+| Pages after a delivery go by themselves |  | The score, the likes and the grade after a delivery run through without a key. You still get all of it. The same switch as in Group settings. | next game start | me | New — please test |
+| Loading screens close by themselves |  | A loading screen that is done goes away without a key. The same switch as in Group settings. | next game start | me | New — please test |
+| Skip scenes the game repeats |  | Scenes the game shows again and again, as handing in an order, the private room and the lift, are skipped by themselves; new ones play. The same switch as in Group settings. | next game start | me | New — please test |
+| Skip every cutscene |  | Every cutscene that can be skipped is skipped by itself, the story too. The same switch as in Group settings. | next game start | me | New — please test |
+| Fewer labels on loaded cargo |  | On your vehicles and carriers one package of each kind keeps its name and light, the rest have none. Cargo on the ground is marked as before. The same switch as in Group settings. | next game start | me | New — please test |
+| No labels on loaded cargo |  | Packages on your vehicles and carriers have no name and no light. Cargo on the ground is marked as before, and so is the vehicle. The same switch as in Group settings. | next game start | me | New — please test |
 | Public servers |  | The servers of the list, with their players and how quickly they answered. Select one and use the main button. | when clicked | me | In development — not ready for testing |
 | Invite or address |  | Where to join. Paste a friend's group invite (`DSG-...`) code or an OpenStrand link. An old `DS-` invite, an address or empty text gives "paste a group invite (DSG-)". | when clicked | me | none |
 | Main button |  | Does what the chosen mode says: hosts, joins, starts solo play or joins the selected public server. | when clicked | me | none |

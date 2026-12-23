@@ -30,8 +30,9 @@ def left(p):
 def flow(p, *words): p.command('lab: ' + ' '.join(words), 'puppet.environment', ['flow', *words], r'^FLOW lab', capture=SHOW, kind='native', stop=True)
 
 
-def hand_in(p, by_itself):
-    flow(p, 'watch', 'on'); flow(p, 'results', 'on' if by_itself else 'off'); flow(p, 'loading', 'on' if by_itself else 'off'); flow(p, 'scenes', 'all' if by_itself else 'off')
+def hand_in(p, by_itself, own=True):
+    """own: the mod's own switches; False: they are off, and something else goes through it (probe_comfort.py)."""
+    on = 'on' if by_itself and own else 'off'; flow(p, 'watch', 'on'); flow(p, 'results', on); flow(p, 'loading', on); flow(p, 'scenes', 'all' if on == 'on' else 'off')
     if p.dry: print('  (the terminal, Complete Order, then ' + ('no key at all' if by_itself else 'storydrive skip') + ' until he can walk)'); return {}, 0
     p.awake(); before = left(p); p.record('before', None, [json.dumps(before)], 'ok' if before['order']['progress'] and before['carried'] == [0, 1, 2, 3] else 'unexpected', stop=True)
     for _ in range(3):
@@ -78,8 +79,8 @@ def byhand(p):
     if not p.dry: KEPT(p).write_text(json.dumps(dict(after=after, took=took)))
 
 
-def byitself(p):
-    after, took = hand_in(p, True)
+def byitself(p, own=True):
+    after, took = hand_in(p, True, own)
     if p.dry: return
     if not KEPT(p).exists(): p.record('compared with the one by hand', None, [], 'skipped', why='no run of byhand yet'); return
     hand = json.loads(KEPT(p).read_text()); same = json.loads(json.dumps(after)) == hand['after']

@@ -658,6 +658,24 @@ int main(int argc,char** argv) {
     auto broken=t;broken["COOP_NETWORK_POLICY"]="log-only";require_exit_msg(!release_startup::valid(broken,L"C:\\Game\\ds.exe",1000),"network enforcement");
     broken=t;broken.erase("COOP_REAL_LOCAL");require_exit_msg(!release_startup::valid(broken,L"C:\\Game\\ds.exe",1000),"partial ticket rejected");
     rejects([&]{release_startup::parse("target=x\ntarget=y\n");});
+    {   // The normal game with only the comfort switches: a ticket of its own. Neither kind is ever taken for the other.
+        const auto normal=release_startup::parse(launcher::comfortTicket("C:\\Data","C:\\Game\\ds.exe",1000));const std::wstring game=L"C:\\Game\\ds.exe";
+        require_exit_msg(release_startup::valid_comfort(normal,game,1000)&&normal.size()==4,"the normal game's ticket");
+        require_exit_msg(!release_startup::valid(normal,game,1000)&&!release_startup::valid_comfort(t,game,1000),"no ticket is both kinds");
+        require_exit_msg(!release_startup::valid_comfort(normal,L"C:\\Other\\ds.exe",1000)&&!release_startup::valid_comfort(normal,game,1200),"bound to its copy and its time");
+        auto more=t;more["COOP_NETWORK_POLICY"]="game";require_exit_msg(!release_startup::valid(more,game,1000)&&!release_startup::valid_comfort(more,game,1000),"a co-op ticket with the game's network is no ticket");
+        for(auto policy:{"enforce","log-only","Game"}){auto other=normal;other["COOP_NETWORK_POLICY"]=policy;require_exit_msg(!release_startup::valid_comfort(other,game,1000),"only the policy game");}
+        for(auto name:{"KERNEL32.dll","msvcrt.dll","bcrypt.dll"})require_exit_msg(release_startup::comfort_import(name),"what comfort.dll imports");
+        for(auto name:{"WS2_32.dll","winhttp.dll","wininet.dll","urlmon.dll","mod.dll","user32.dll",""})require_exit_msg(!release_startup::comfort_import(name),"and nothing that opens a connection");
+        launcher::GroupChoices c;require_exit_msg(!launcher::comfortOf(c).any(),"nothing chosen, nothing on");
+        c.skipKnownScenes=c.skipBtCamera=c.fewCargoLabels=true;auto on=mod::comfort::parse(mod::comfort::text(launcher::comfortOf(c)));
+        require_exit_msg(on.btCamera&&!on.results&&!on.loadingWait&&on.scenes==mod::flow::Scenes::Repeated&&on.labels==mod::cargolabels::Show::Few,"the same switches as under Group settings");
+        c.skipAllScenes=c.noCargoLabels=c.skipResults=c.skipLoadingWait=true;on=mod::comfort::parse(mod::comfort::text(launcher::comfortOf(c)));
+        require_exit_msg(on.results&&on.loadingWait&&on.scenes==mod::flow::Scenes::All&&on.labels==mod::cargolabels::Show::None,"the wider of two wins");
+        // Whatever else is chosen, nothing of it reaches the file.
+        for(auto& e:launcher::extras())c.*e.field=true;
+        c.spectate=c.storyBosses=c.fights=true;require_exit_msg(mod::comfort::text(launcher::comfortOf(c))=="{\"skip_bt_camera\":true,\"skip_results\":true,\"skip_loading_wait\":true,\"skip_scenes\":\"all\",\"cargo_labels\":\"none\"}\n","no co-op choice is in it");
+    }
     {   // A player named José with the game in D:\Spiele\Ä: the ticket carries the folders as UTF-8 and reads back the same.
         const std::string jose="C:\\Users\\Jos\xc3\xa9 M\xc3\xbcller\\AppData",game="D:\\Spiele\\\xc3\x84\\\xe6\x9d\x8e \xce\xa9\\ds.exe";
         release_startup::Values u{{"COOP_MODULE_INSTANCE",jose+"\\Local\\OpenStrand"},{"COOP_REDIRECT_INSTANCE",jose+"\\Local\\OpenStrand\\redirect-data"},{"COOP_REDIRECT_STEAM","D:\\Spiele\\\xc3\x84"},

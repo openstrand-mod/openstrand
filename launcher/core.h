@@ -156,6 +156,8 @@ std::string readSettingsFile(const std::filesystem::path&);
 void atomicWrite(const std::filesystem::path&,const std::string&);
 void writeConfig(const std::filesystem::path& data,const Session&);
 std::string ticket(const release_startup::Values&,const std::string& target,uint64_t now);
+// The ticket of the normal game with only the comfort switches (docs/design/comfort-mode.md): the data folder and the network policy "game".
+std::string comfortTicket(const std::string& data,const std::string& target,uint64_t now);
 void backup(const std::filesystem::path& data,const std::filesystem::path& destination);
 // A plain-text report for a bug report: what the launcher knows (`header` lines from the caller), the mod config, the
 // files in the co-op data folder and the ends of the newest mod, proxy and crash logs. Nothing private leaves in it:

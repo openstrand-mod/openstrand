@@ -13,7 +13,7 @@ using Pairs=std::vector<std::pair<std::string,std::string>>;
 // The scalar settings of the [launcher] section. (Those with a type of their own, the host, voice, update, directory and
 // group choices, bring their own pairs to save().)
 struct Values {
-    int choice=0;                          // Host, Join, Play solo
+    int choice=0;                          // Host, Join, Play solo, Play online, the normal game
     unsigned port=49000;
     unsigned othersDrawn=GroupOthers;
     uint32_t groupSecret=0;                // the key of the group this player hosts
@@ -21,7 +21,7 @@ struct Values {
     std::string groupPolicy="friends";
     std::string challenge;
     long long crashSeenMs=0;               // the newest game crash the player was told about (UTC ms; crashcard.h)
-    bool buildReceived=true,quickChat=true,publishJobs=false,portMapping=false,showAll=false,styleForAll=true,styleWasSet=false;
+    bool buildReceived=true,quickChat=true,publishJobs=false,portMapping=false,showAll=false,styleForAll=true,styleWasSet=false,normalTold=false;   // normalTold: the normal game was explained once
 };
 // The pairs for the keys of Values, with the player's name and the game folder (UTF-8), in the order of the file.
 Pairs pairs(const Values&,const std::string& name,const std::string& game);

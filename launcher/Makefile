@@ -18,7 +18,7 @@ SRC += storysave.cpp advice.cpp ../common/characters.cpp
 HEADERS += ../common/characters.h storysave.h advice.h ../world/storysave_format.h
 SRC += playthroughs.cpp playflow.cpp
 HEADERS += playthroughs.h playflow.h
-SRC += finishflow.cpp settings.cpp diagnose.cpp crashcard.cpp backups.cpp
+SRC += finishflow.cpp settings.cpp diagnose.cpp crashcard.cpp backups.cpp ../mod/comfort.cpp ../mod/flow.cpp ../mod/cargolabels.cpp
 HEADERS += update_stage.h
 HEADERS += finishflow.h ../world/storyfinish_format.h settings.h diagnose.h swallow.h crashcard.h backups.h
 # The release version (tools/release.sh passes the tag): the About page and the VERSIONINFO resource.
