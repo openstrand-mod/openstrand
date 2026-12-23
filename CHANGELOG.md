@@ -7,23 +7,21 @@ verification status is in [STATUS.md](STATUS.md).
 
 ### New
 
-- **Try only these.** While you build from the air, choose one group of enemies or several and press **Ctrl** and **Enter**: only they come, at once, and the rest of the job may be unfinished. Seen live.
-- **Who is here, and go to them (F11).** Everyone else on the server, how far away and what they do; one press sets you down beside them, and **Go back** brings you back. Needs a server of this version with the rule `travel`; the
-  main server has it. Seen live with two copies of the game.
-- **Larger words over the game.** **+** and **-** while you build, for everything the mod draws over the picture; kept for next time. Seen live.
-
-- **Each other's porter profiles.** The game's own pages about another porter (grades, likes, distance, medals) are filled for the players of your server; they were empty. Needs a server of this version. Not seen live.
-
 - **In your own language:** German, French, Spanish, Brazilian Portuguese, Russian, Japanese, Korean and Simplified Chinese beside English. The launcher and Setup speak the language of Windows; building, F11, matches, messages and the
   mod's pages in the game the one the game is set to. **Settings**, **Language** chooses another. The things of the game have the names its own version in your language gives them. These are first translations, not yet read by players who speak
-  them: [corrections](docs/contributing/translating.md) are welcome and need no tools.
-- **Quick chat in everyone's language.** Hold **X** and say "Wait for me": each player reads it in the language of their own game. Not seen live.
+  them: [corrections](docs/contributing/translating.md) are welcome and need no tools. Seen live in German, Chinese and Russian.
 - **Names and jobs in your own letters.** Your name, the names and texts of jobs, collections and searches take letters of any language; until now only plain English ones. **Ctrl** and **V** pastes in every text field in the game,
   for letters its keyboard does not write. The search while building and in F11 finds a thing by its name in your language and in English. Everyone in the group needs this version for it.
+- **Quick chat in everyone's language.** Hold **X** and say "Wait for me": each player reads it in the language of their own game. Not seen live.
+- **Who is here, and go to them (F11).** Everyone else on the server, how far away and what they do; one press sets you down beside them, and **Go back** brings you back. Needs a server of this version with the rule `travel`; the
+  main server will have it. Seen live with two copies of the game.
 - **A row in two clicks.** Place one thing, hold **Ctrl** and click where its row ends: a fence, a wall or a street of ruins stands there end to end, checkpoints, enemies or cargo evenly between the two ends. **In a row** in the settings changes how
-  many. Not seen live.
-- **First steps.** Whoever has not built before sees five things to try on the first flights with **F6**, ticked off as they are done, and then never again. Not seen live.
+  many. Seen live.
+- **First steps.** Whoever has not built before sees five things to try on the first flights with **F6**, ticked off as they are done, and then never again. Seen live.
+- **Try only these.** While you build from the air, choose one group of enemies or several and press **Ctrl** and **Enter**: only they come, at once, and the rest of the job may be unfinished. Seen live.
+- **Larger words over the game.** **+** and **-** while you build, for everything the mod draws over the picture; kept for next time. Seen live.
 - **What is new,** told once after an update in the launcher, and any time under **More**.
+- **Each other's porter profiles.** The game's own pages about another porter (grades, likes, distance, medals) are filled for the players of your server; they were empty. Needs a server of this version. Not seen live.
 - **A message, rain or a wave every so many seconds.** A job's trigger that comes after a time can come again and again.
 
 ### Changed

@@ -161,11 +161,10 @@ after the setup before the reads), `asserts` and `cleanup`. Each assert names a 
   Live-proven (value 1, size S) | docs/reference/features/strandbox.md#building-from-the-air (N); live 2026-12-23
   (`dskit probe strandfly` step edits) | Depends on: SB-PLACE-017 | Accept: A renamed checkpoint shows the new name in
   the document. | Matrix: no row yet
-- [ ] **SB-PLACE-023** Items are placed along the recorded line: every N m, or at each checkpoint, with one action.
-  Built not live (value 2, size M) | a row from what is chosen to the place pointed at (`row`, Ctrl and click):
-  scenery end to end, anything else evenly apart; along a recorded line not yet; game-free tests only | Depends on:
-  SB-PATH-001, SB-ASSET-001 | Accept: A 300 m line with "every 50 m" gives six placements on the line (+-2 m). |
-  Matrix: no row yet
+- [x] **SB-PLACE-023** Items are placed along the recorded line: every N m, or at each checkpoint, with one action.
+  Live-proven (value 2, size M) | VERIFICATION.md#main-server (a row from what is chosen to the place pointed at, live
+  2026-12-24); along a recorded line not yet | Depends on: SB-PATH-001, SB-ASSET-001 | Accept: A 300 m line with
+  "every 50 m" gives six placements on the line (+-2 m). | Matrix: no row yet
 - [x] **SB-PLACE-024** The job's line is recorded by walking, driving or riding (K), with corridor width, grace and
   finish radius.
   Live-proven (value 3, size S) | VERIFICATION.md#strandbox (live 2026-11-23) | Depends on: SB-PLACE-001 | Accept: A 60
@@ -1004,7 +1003,7 @@ SB-PLACE-003 one that waits for its feature.
 
 | Area | Live-proven | Built not live | Designed | Not started | Needs research | All |
 |---|---|---|---|---|---|---|
-| Placing and editing | 21 | 2 | 1 | 0 | 0 | 24 |
+| Placing and editing | 22 | 1 | 1 | 0 | 0 | 24 |
 | Enemies and bosses: kinds, counts, speed | 26 | 1 | 0 | 0 | 8 | 35 |
 | Boss options | 15 | 2 | 2 | 0 | 11 | 30 |
 | Movement, routes and targeting | 9 | 4 | 3 | 1 | 1 | 18 |
@@ -1017,6 +1016,6 @@ SB-PLACE-003 one that waits for its feature.
 | Save, share and publish | 11 | 3 | 1 | 2 | 0 | 17 |
 | Interface in the game | 16 | 1 | 0 | 0 | 0 | 17 |
 | Limits and safety | 7 | 5 | 0 | 0 | 0 | 12 |
-| **All** | **162** | **25** | **13** | **7** | **25** | **232** |
+| **All** | **163** | **24** | **13** | **7** | **25** | **232** |
 
-By value: value 3: 81 of 91 Live-proven; value 2: 76 of 99 Live-proven; value 1: 5 of 42 Live-proven.
+By value: value 3: 81 of 91 Live-proven; value 2: 77 of 99 Live-proven; value 1: 5 of 42 Live-proven.

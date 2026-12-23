@@ -34,6 +34,8 @@ Set on 2026-11-16, extended on 2026-11-23, 2026-11-28 and 2026-12-23. OpenStrand
   all of it rather than a selection.
 - **The normal game too.** Who only wants the comfort switches, or friends beside them, stays on the publisher's online
   service with their own account; nothing is sent to it twice.
+- **In every player's language.** The launcher and the mod speak the language of Windows and of the game, names and jobs take any letters,
+  and players correct the translations without tools ([translating](contributing/translating.md)).
 - **The OpenStrand link.** Servers can be linked: structures travel between them with filters for each direction,
   and players of linked servers see each other.
 

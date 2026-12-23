@@ -28,9 +28,9 @@ Grids of the same work by piece: [Strandbox entities](status/entities.md), [stor
 |---|---:|---:|---:|---:|---:|---:|
 | [New — please test](#new--please-test) | 95 | 0 | 0 | 0 | 0 | 95 |
 | [Working](#working) | 11 | 0 | 0 | 0 | 1 | 12 |
-| [In development — not ready for testing](#in-development--not-ready-for-testing) | 55 | 3 | 12 | 6 | 1 | 77 |
+| [In development — not ready for testing](#in-development--not-ready-for-testing) | 56 | 3 | 12 | 6 | 1 | 78 |
 | [Legacy (kept, not developed)](#legacy-kept-not-developed) | 0 | 0 | 0 | 0 | 0 | 0 |
-| All | 161 | 3 | 12 | 6 | 2 | 184 |
+| All | 162 | 3 | 12 | 6 | 2 | 185 |
 
 ## New — please test
 
@@ -465,6 +465,8 @@ Not ready for testing: contributors only. The tests are listed in features.toml,
   - Task: Verify ordinary game and launcher traffic stays within the account limits, and a limited remote account recovers after refill.
 - **Moving an install made under the earlier name (Death Stranding Co-op) to OpenStrand** (id `rename-move`): In development; needs the game. [status](../STATUS.md#rename-move) · [reference](reference/installer.md)
   - Task: Update a v0.1.x install with the OpenStrand Setup on a real PC and check that the data folder, saves, shortcut, invite links and firewall rules move to the new names (tested only in fake folders on Linux).
+- **The launcher, Setup and everything the mod says in the game in eight languages beside English, with the game's own words for its things; names, jobs and searches in letters of any language (`language`)** (id `languages`): Experimental; needs the game. [status](../STATUS.md#languages) · [record](VERIFICATION.md#languages)
+  - Task: Read the launcher, F11 and the building view in your language and send the lines that are wrong or unnatural.
 - **Copying ordinary saves into co-op** (id `copy-saves`): In development; needs the game. [status](../STATUS.md#copy-saves) · [record](VERIFICATION.md#the-ordinary-saves-copied-into-co-op)
   - Task: Copy a player's ordinary Steam saves into co-op from the launcher and load the copied checkpoint in the game (game-free tests only so far).
 - **Debug menu, F7 (`debug_menu`)** (id `debug-menu`): Experimental; needs the game. [status](../STATUS.md#debug-menu) · [record](VERIFICATION.md#debug-menu)
