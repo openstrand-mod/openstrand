@@ -27,7 +27,7 @@ int main(){
     {const Table zh("@name\t\xe4\xb8\xad\xe6\x96\x87\n@join\t\n@comma\t\xef\xbc\x8c\n@stop\t\xe3\x80\x82\nIt rains.\tA\xe3\x80\x82\nTake cover\tB\n",&why);CHECK(why.empty()&&zh.say("It rains. Take cover.")=="A\xe3\x80\x82""B\xe3\x80\x82"&&zh.say("Take cover, It rains")=="Take cover, It rains");}
     for(auto bad:{"no tab here","{1}{2}\t{1}{2}","Place {1}\tPlatz {2}","{1}\t{1}","{x}\tx","@what\tx"}){Table b(bad,&why);CHECK(!why.empty()&&!b.lines());}
     // A full stop is not part of what stands in the last place of a line.
-    {Table t("Playing: {1}\tJoue : {1}\nMy story\tMon histoire\nPlaying: {1} - no save yet\tJoue : {1} - sans partie\nA new one.\tUne nouvelle.\n");
+    {Table t("Playing: {1}\tJoue : {1}\nMy story\tMon histoire\nPlaying: {1} - no save yet\tJoue : {1} - sans partie\n{1} - no save yet\t{1} - sans partie\nA new one.\tUne nouvelle.\n");
      CHECK(t.say("Playing: My story - no save yet")=="Joue : Mon histoire - sans partie"&&t.say("Playing: My story - no save yet.")=="Joue : Mon histoire - sans partie."&&t.say("Playing: My story - no save yet. A new one.")=="Joue : Mon histoire - sans partie. Une nouvelle."&&t.say("Playing: v1...")=="Joue : v1...");}
     // The one in use: English says nothing else; a translator's own table is asked first.
     CHECK(!foreign()&&say("Play")=="Play"&&!use("xx")&&use("xx","Play\tJouer\n")&&foreign()&&say("Play")=="Jouer"&&say("Stop it")=="Stop it"&&code()=="xx"&&use("en")&&!foreign()&&say("Play")=="Play");
