@@ -1,6 +1,6 @@
 # The normal game with only the comfort switches
 
-Status: built and tried in test copies with the network closed; the start with the game's own online service is still to be tried (see [the record](../VERIFICATION.md#comfort)). The owner's decision, 2026-12-23:
+Status: built; tried in test copies with the network closed, and once with the game's own online service (see [the record](../VERIFICATION.md#comfort)). The owner's decision, 2026-12-23:
 a player can start the ordinary game, with its ordinary saves and its own online service, and have nothing of the mod but the comfort switches they chose
 ([I have played this before](../reference/features/veteran.md)).
 
@@ -56,7 +56,7 @@ None of it is part of what the game sends to its service: no cargo, no structure
 - Game-free: the list, keys refused one by one, both tickets against each other, the imports, each with a build that breaks it
   (`comfort-test`, `launcher-core-test`); seven real starts of a stand-in program on Windows (`avrt-proxy-test`).
 - Live with the network closed: `dskit probe comfort`, `comfort.dll` beside a mod whose own switches are off.
-- Live online, once, with the owner's go: the game signs in and plays as usual.
+- Live online, once, with the go of the account's owner: the game starts and plays as usual.
 
 ## What a player has to know
 

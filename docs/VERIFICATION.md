@@ -337,7 +337,10 @@ Design: [comfort-mode.md](design/comfort-mode.md).
 - **Live 2026-12-23 in a test copy with the network closed** (`dskit probe comfort`: `comfort.dll` beside a mod whose own switches were all off). `handin`: order 1 of the story handed in with no key after the
   confirmation; camera option, scenes, results pages and the loading screen went by from `comfort.dll` alone. The same likes, the same next order under way and nothing carried as in the run pressed
   through by hand, in 103 s instead of 316 s. `labels`: 42 packages on a truck and no name, box or strand over them.
-- **Not checked:** a start of a player's own game with its online service; the Epic and Xbox copies.
+- **Live 2026-12-23, the player's build, one start with the game's own online service** (with the go of the account's owner; installed with Setup, started from the launcher's card). Of OpenStrand only the
+  proxy and `comfort.dll` were in the game, no log of the redirect and no `mod.dll`. The title was the plain one. A new game went through its opening films without a key, Sam walked, F5, F6 and F11 did
+  nothing, and the game held a connection to a server on the internet and showed none of the offline notices a co-op game shows. The start found that the switches on that page did not reach the settings; fixed before it.
+- **Not checked:** likes and structures of others coming in (the opening has none), a delivery online, the Epic and Xbox copies.
 
 <a id="scenery"></a>
 ### The game's own scenery in a job (`strandbox`)
