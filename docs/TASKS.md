@@ -26,11 +26,11 @@ Grids of the same work by piece: [Strandbox entities](status/entities.md), [stor
 
 | Group | Live tests wanted | Build | Research | Design | Polish | All |
 |---|---:|---:|---:|---:|---:|---:|
-| [New — please test](#new--please-test) | 91 | 0 | 0 | 0 | 0 | 91 |
+| [New — please test](#new--please-test) | 92 | 0 | 0 | 0 | 0 | 92 |
 | [Working](#working) | 11 | 0 | 0 | 0 | 1 | 12 |
 | [In development — not ready for testing](#in-development--not-ready-for-testing) | 55 | 3 | 12 | 6 | 1 | 77 |
 | [Legacy (kept, not developed)](#legacy-kept-not-developed) | 0 | 0 | 0 | 0 | 0 | 0 |
-| All | 157 | 3 | 12 | 6 | 2 | 180 |
+| All | 158 | 3 | 12 | 6 | 2 | 181 |
 
 ## New — please test
 
@@ -58,6 +58,9 @@ Grids of the same work by piece: [Strandbox entities](status/entities.md), [stor
 - **Points matches: capture zones, checkpoints and enemies, alone or in two to four teams, with a scoreboard and a ladder (`jobs`)** (id `points-matches`): Experimental; needs two PCs. [status](../STATUS.md#points-matches) · [record](VERIFICATION.md#main-server)
   - Task: Play a team match with four players: the live checks had two games, and four players were simulated.
   - Test: Setup: four players on the main server. Do: play **Hold the hill: teams**. Expect: each side's points count together, a side in the zone alone scores one point a second, two sides in it score nothing, and everyone sees the same winner.
+- **The game's own scenery in a job: more than 3,000 pieces on 69 cards and six whole scenes, seen in the hand, placed, raised, tilted, solid for everyone who plays it (`strandbox`, `overlay`)** (id `strandbox-scenery`): Experimental; needs two PCs. [status](../STATUS.md#strandbox-scenery) · [record](VERIFICATION.md#scenery)
+  - Task: Build a place of your own from the game's ruins, tents and rocks, and play a job in it with a friend.
+  - Test: Setup: **Play online**. Do: press **F6**, open the catalogue, take **MULE camp** under **Scenes** and place it, then a few pieces from **Ruins** and **Nature**; go through the looks of a card with **Left** and **Right**; publish it and play it with a friend. Expect: both of you see the same place, walls hold you, and it is gone when the job is over.
 - **I have played this before: no camera swing at BTs, the pages after a delivery, loading screens and cutscenes go by themselves (`skip_bt_camera`, `skip_results`, `skip_loading_wait`, `skip_scenes`)** (id `veteran`): Experimental; needs the game. [status](../STATUS.md#veteran) · [record](VERIFICATION.md#veteran)
   - Task: Play an hour with all of it on: every delivery gives its likes and grade, and no scene leaves the picture black or a menu open.
   - Test: Setup: turn the five switches on under **Group settings**, **I have played this before**. Do: walk into a BT area, hand in two orders, rest in a private room and leave it. Expect: the camera stays where you look; after each hand-in you can walk on without a key; the likes and the grade are the same as without it.

@@ -322,6 +322,20 @@ Design: [jobs.md](reference/features/jobs.md#hostile-mode).
 - It found that a scene that goes on after a film in it was asked only once, and that one asked too early was not skipped; both are asked again now.
 - **Not checked:** a group with other players near, a facility that levels up at the hand-in, races and timed orders, the Epic and Xbox copies.
 
+<a id="scenery"></a>
+### The game's own scenery in a job (`strandbox`)
+
+How it works: [game_offsets.md](../mod/game_offsets.md), "Scenery at will"; the code is `mod/scenery.h`, the catalogue `mod/scenerykinds.h`.
+
+- **Live 2026-12-23, one copy** (`dskit probe strandfly`). `scenery`, `pieces`: a camp tent, a bank, a tower block, wrecks and rubble loaded in 60 to 130 ms each, stood where nothing was, were gone through
+  with one press each, moved, raised, tilted and taken away. `scenes`: six whole scenes, each placed and taken away in one press. `sights`: Sam on foot in four of them; he ran 16 m in the open, 10 m until
+  the sandbags held him and 7 m until a container did. `town`: 129 pieces at once, about 95 pictures a second instead of 137; they stayed through a loading screen. `gallery`: the first 13 cards, 500
+  pieces, looked at one by one. `whole-ambush`, `whole-capture`: played to their end in their scenery.
+- **Live 2026-12-23, two copies** (`dskit smoke jobmatch`, part `together`): a tent placed by one player and a container placed by the other stood in both games, went with its owner's undo and came back.
+- **Game-free:** `make -C mod scenery-test flyedit-test jobeditor-test jobs-test finder-test tour-test`, `make -C world jobs-test job-editor-test`. Every Location in the table was checked against the game's own list of files.
+- **Not seen yet:** how enemies find their way around pieces, the other 56 cards one by one, more than two players, the Epic version. The Xbox version has no building from the air; the scenery of a job made
+  elsewhere does not stand there (the addresses are not known).
+
 <a id="strandbox"></a>
 ### Strandbox, the job editor (`strandbox`)
 

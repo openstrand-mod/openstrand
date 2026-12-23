@@ -336,7 +336,7 @@ void Editor::fresh(const Here& h){
 int Editor::sunk(const std::string& asset,const jobs::Point& at,float yaw) const {
     const auto* k=scenerykinds::find(asset);if(!k||!ground_)return 0;
     // Under its corners, a little in from them. A corner far below is not uneven ground: the piece stands on something, or at an edge.
-    const double a=yaw*3.14159265358979/180,c=std::cos(a),s=std::sin(a),most=std::min(6.,k->h*.04);double low=0;
+    const double a=yaw*3.14159265358979/180,c=std::cos(a),s=std::sin(a),most=std::min(6.,k->h*.025);double low=0;
     for(int i=0;i<4;++i){const double x=(i&1?.45:-.45)*k->w*.1,y=(i&2?.45:-.45)*k->d*.1;
         if(const auto z=ground_(at.x+x*c+y*s,at.z-x*s+y*c,at.y);z&&at.y-*z<=most)low=std::max(low,at.y-*z);}
     return low<.15?0:-int(std::lround(low*10));}

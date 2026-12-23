@@ -653,6 +653,21 @@ needs = "two-pcs"
 priority = 3
 
 [[feature]]
+id = "strandbox-scenery"
+name = "The game's own scenery in a job: more than 3,000 pieces on 69 cards and six whole scenes, seen in the hand, placed, raised, tilted, solid for everyone who plays it"
+pillar = "post-story"
+area = "strandbox"
+keys = ["strandbox", "overlay"]
+status = "Experimental"
+verified = "2026-12-23"
+record = "docs/VERIFICATION.md#scenery"
+next = "live-test"
+task = "Build a place of your own from the game's ruins, tents and rocks, and play a job in it with a friend."
+test = "Setup: **Play online**. Do: press **F6**, open the catalogue, take **MULE camp** under **Scenes** and place it, then a few pieces from **Ruins** and **Nature**; go through the looks of a card with **Left** and **Right**; publish it and play it with a friend. Expect: both of you see the same place, walls hold you, and it is gone when the job is over."
+needs = "two-pcs"
+priority = 2
+
+[[feature]]
 id = "strandbox-key"
 name = "Strandbox's own key, **F6**, without the debug menu (the launcher's publishing setting)"
 pillar = "post-story"
