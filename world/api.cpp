@@ -101,7 +101,7 @@ std::string settingText(const std::string& key,const std::string& value,size_t p
     if(key=="rankings")return value=="on"?"The game's leaderboards (races, the firing range, ranking orders) rank you among the players here. Warning: the game can crash with this on.":
                               "The game's leaderboards are off here: no ranking season is open.";
     if(key=="stats")return value=="everyone"?"Players can see each other's server statistics.":"Each player sees only their own server statistics.";
-    if(key=="chat")return value=="on"?"Players can talk here with text chat (Y in the game).":"Text chat is off on this server.";
+    if(key=="chat")return value=="on"?"Players can talk here with text chat (Y in the game).":value=="quick"?"Players can say the ready lines of the quick chat here (hold X in the game); there is no typed chat.":"Text chat is off on this server.";
     if(key=="dashboard")return value=="players"?"Players may read the web dashboard.":value=="off"?"The web dashboard is off.":"Only the owner may read the web dashboard.";
     if(key=="travel")return value=="nobody"?"Travel to another player is off.":"Travel to another player: "+value+" (player keys required).";
     if(key=="travel_cases")return "Travel allows at most "+value+" carried cases per player.";

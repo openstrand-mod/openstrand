@@ -825,7 +825,8 @@ load with amount 0 (the item's default).
 
 All require `X-Coop-Token`:
 
-- **Text chat (`.../coop/chat`, rule `chat`):**
+- **Text chat (`.../coop/chat`, rule `chat`):** `quick` in the answer to `GET` says that the ready lines of the quick chat are taken; with the rule
+  `chat=quick` they are all that is, and `on` is false.
   - `GET [?since=N]` -> `format: 1`, `on`, `wait_ms` (`2000..10000` scaled by crowd), `next`, `lines` (max 50: `n`,
     `name`, `text`, `colour`, `from`: the player's number, the `id` of the travel answer's `here`, by which a game leaves out
     whom its player silenced). Omitting `since` returns no history.

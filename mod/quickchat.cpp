@@ -7,17 +7,7 @@
 #include <atomic>
 #endif
 namespace mod::quickchat {
-const char* const Lines[Count]={
-    "Ready",
-    "Wait for me",
-    "Over here",
-    "Come look at this",
-    "Thanks",
-    "Need cargo help",
-    "BTs here",
-    "Going to the next knot",
-};
-const char* line(unsigned oneBased){return oneBased>=1&&oneBased<=Count?Lines[oneBased-1]:nullptr;}
+const char* line(unsigned oneBased){return oneBased>=1&&oneBased<=Count?quicklines::Lines[oneBased-1]:nullptr;}
 std::u16string wideLine(unsigned oneBased){
     const char* s=line(oneBased);if(!s)return {};
     std::u16string out;for(const unsigned char* p=reinterpret_cast<const unsigned char*>(s);*p;++p)out.push_back(char16_t(*p));

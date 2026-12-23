@@ -2846,6 +2846,8 @@ This item stays with you: weapons, PCCs, ladders and climbing anchors can be han
 This server does not hand cargo over.	На этом сервере нельзя передавать груз.
 Too many hand-overs under way.	Слишком много передач одновременно.
 Text chat is off on this server.	Текстовый чат на этом сервере отключён.
+only the ready lines of the quick chat	только готовые быстрые фразы
+Players can say the ready lines of the quick chat here (hold X in the game); there is no typed chat.	Здесь можно говорить готовыми быстрыми фразами (удерживайте X в игре); писать самому нельзя.
 Chat: that line cannot be sent.	Чат: эту строку нельзя отправить.
 Chat: the line did not reach the server.	Чат: строка не дошла до сервера.
 Chat: too many lines, wait a moment.	Чат: слишком много строк, подождите немного.
@@ -3342,7 +3344,7 @@ each player's own	у каждого игрока свои
 Try everything	Попробовать всё
 Friends: every rule at its usual value: everything is shared at once, joining by the group's key, no limits. For people who know each other.	Друзья: каждое правило на обычном значении: всё общее сразу, вход по ключу группы, без ограничений. Для знакомых друг с другом.
 Solo archive: one player only; the delivery board, chat, the map, shared cargo, enemies, lockers, walked paths and deliveries made together are off. Your own copy of your strand.	Личный архив: только один игрок; доска доставок, чат, карта, общий груз, враги, хранилища, протоптанные тропы и доставки вместе выключены. Ваша собственная копия вашей нити.
-Public: player keys, open joining, only members' builds, reviewed by you, 200 objects each, the newest-first order replaced by most liked, only the server's structures shown, chat and the map off. For strangers.	Открытый: ключи игроков, свободный вход, только постройки участников, ваша проверка, по 200 объектов на каждого, порядок «сначала новейшие» заменён на «самые любимые», показываются только постройки сервера, чат и карта выключены. Для незнакомых людей.
+Public: player keys, open joining, only members' builds, reviewed by you, 200 objects each, the newest-first order replaced by most liked, only the server's structures shown, the quick chat but no typed chat, the map off. For strangers.	Открытый: ключи игроков, свободный вход, только постройки участников, ваша проверка, по 200 объектов на каждого, порядок «сначала новейшие» заменён на «самые любимые», показываются только постройки сервера, быстрые фразы без набора текста, карта отключена. Для незнакомых людей.
 only these: {1}	только эти: {1}
 the host's: {1}	хозяина: {1}
 {1}, with changes	{1}, с изменениями

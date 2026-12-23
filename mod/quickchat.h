@@ -8,6 +8,7 @@
 // entering a game event/menu cancels without sending.
 //
 // Everything here except nativeInput() is game-free and tested by quickchat_test.cpp.
+#include "../common/quicklines.h"
 #include <cstdint>
 #include <deque>
 #include <functional>
@@ -18,7 +19,7 @@
 #include <utility>
 namespace mod::quickchat {
 constexpr unsigned Key=0x58;              // X: free in the supported build's recorded default bindings (Y is text chat)
-constexpr size_t Count=8;                 // fixed lines 1..8
+constexpr size_t Count=quicklines::Count; // fixed lines 1..8
 constexpr uint64_t BubbleMs=5000;         // shown over the sender's head on the name tag for 5 s
 constexpr uint64_t CooldownMs=1000;       // at most one quick-chat send per second locally
 constexpr size_t Remembered=256;          // (sender, serial) pairs remembered against repeats
@@ -26,7 +27,6 @@ constexpr double MouseDeadzone=24.0;      // accumulated mouse counts from open 
 constexpr double MouseCap=60.0;           // cap on accumulated mouse vector so reversing direction responds at once
 constexpr double StickDeadzone=0.35;      // normalized right-stick magnitude in [-1, 1] before picking an octant
 inline const char16_t* const Title=u"Quick chat (release X to send, Esc cancels)";
-extern const char* const Lines[Count];
 const char* line(unsigned oneBased);      // nullptr when out of 1..Count
 std::u16string wideLine(unsigned oneBased);
 // Maps a 2D vector (+x right, +y up) to clockwise octants 1..8 starting at top (12 o'clock), or 0 inside deadzone / non-finite.

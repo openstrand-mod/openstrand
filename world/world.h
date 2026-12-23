@@ -8,6 +8,7 @@
 #include "limits.h"
 #include "handover.h"
 #include "reports.h"
+#include "../common/quicklines.h"
 #include "cases.h"
 #include "footpaths.h"
 #include "identity.h"
@@ -167,7 +168,7 @@ struct ImportResult { size_t added=0,updated=0,unchanged=0,removed=0,filtered=0,
 //   challenges everyone|members|owner|nobody: who may publish a route challenge (challenges.h)
 //   import everyone|members|owner|nobody: who may import a collection (../docs/COLLECTIONS.md); import_cost free|materials
 //   (materials: what an imported structure carried is recorded on it; nothing is taken yet)
-//   chat on|off: players' text chat on this server (World::chatSay); off in the public preset until it has more moderation
+//   chat on|quick|off: players' text chat on this server (World::chatSay); quick (the public preset): only the ready lines of the quick chat (../common/quicklines.h)
 //   world save|server: server: a game shows only what is on this server and hides what its save holds, which stays in
 //     the save (public preset); save: a game keeps its save's structures and adds the server's.
 //   map on|off: every player here is shown on the others' map (World::mapRead); off in the public preset, where strangers

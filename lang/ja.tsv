@@ -2849,6 +2849,8 @@ This item stays with you: weapons, PCCs, ladders and climbing anchors can be han
 This server does not hand cargo over.	このサーバーでは荷物の受け渡しができません。
 Too many hand-overs under way.	進行中の受け渡しが多すぎます。
 Text chat is off on this server.	このサーバーではテキストチャットがオフです。
+only the ready lines of the quick chat	クイックチャットの定型文だけ
+Players can say the ready lines of the quick chat here (hold X in the game); there is no typed chat.	ここではクイックチャットの定型文が使えます（ゲーム中にXを長押し）。文字を入力するチャットはありません。
 Chat: that line cannot be sent.	チャット：その行は送れません。
 Chat: the line did not reach the server.	チャット：メッセージがサーバーに届きませんでした。
 Chat: too many lines, wait a moment.	チャット：メッセージが多すぎます。少し待ってください。
@@ -3345,7 +3347,7 @@ each player's own	各プレイヤー自身のもの
 Try everything	すべてを試す
 Friends: every rule at its usual value: everything is shared at once, joining by the group's key, no limits. For people who know each other.	友だち：すべてのルールが通常の値：すべて即座に共有、グループのキーで参加、制限なし。知り合い同士向けです。
 Solo archive: one player only; the delivery board, chat, the map, shared cargo, enemies, lockers, walked paths and deliveries made together are off. Your own copy of your strand.	ソロアーカイブ：プレイヤー1人のみ。配達ボード、チャット、マップ、共有の荷物、敵、ボックス、歩いた道、一緒に行う配達はオフです。あなた自身のストランドのコピーです。
-Public: player keys, open joining, only members' builds, reviewed by you, 200 objects each, the newest-first order replaced by most liked, only the server's structures shown, chat and the map off. For strangers.	公開：プレイヤーキー、自由参加、メンバーのビルドのみ、あなたが確認、各200オブジェクト、新しい順をいいね順に置き換え、サーバーの建設物だけを表示、チャットとマップはオフ。見知らぬ人向けです。
+Public: player keys, open joining, only members' builds, reviewed by you, 200 objects each, the newest-first order replaced by most liked, only the server's structures shown, the quick chat but no typed chat, the map off. For strangers.	公開：プレイヤーキー、自由参加、メンバーのビルドのみ、あなたが確認、各200オブジェクト、新しい順をいいね順に置き換え、サーバーの建設物だけを表示、クイックチャットのみで文字入力のチャットはなし、マップはオフ。見知らぬ人向けです。
 only these: {1}	これだけ：{1}
 the host's: {1}	ホストのもの：{1}
 {1}, with changes	{1}（変更あり）

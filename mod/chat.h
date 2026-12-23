@@ -34,7 +34,7 @@ private:
     std::u16string text_;
 };
 struct Line {std::string name,text;int colour=-1;uint64_t from=0;};   // from: the player's number, 0 not said
-struct Answer {bool read=false,on=false;std::string next;uint64_t waitMs=0;std::vector<Line> lines;};   // waitMs: how long the server asks a game to leave between reads
+struct Answer {bool read=false,on=false,quick=false;std::string next;uint64_t waitMs=0;std::vector<Line> lines;};   // waitMs: how long the server asks a game to leave between reads
 Answer parse(const std::string& body);  // never throws
 uint64_t pollAfter(uint64_t own,uint64_t server);   // the longer of the two, the server's at most MaxWaitMs
 std::string sayBody(const std::string& utf8);   // the JSON of one line
@@ -54,7 +54,7 @@ public:
     std::vector<colours::Text> takeColoured();
     void quiet(std::set<uint64_t>);                 // lines of these players are left out (quietlist.h)
     std::vector<std::u16string> take();  // lines for the info log, in order
-    struct Counters {unsigned reads=0,sent=0,refused=0,received=0;bool on=false;};
+    struct Counters {unsigned reads=0,sent=0,refused=0,received=0;bool on=false,quick=false;};
     Counters counters() const;
 private:
     void run();

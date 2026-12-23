@@ -103,11 +103,11 @@ Reply World::dashboardRead(const std::string& token,const std::string& signer,in
     for(auto it:recent){if(events.items().size()>=200)break;Value v=Value::object();const auto* by=playerById(it->second.by);
         v.set("kind",std::get<0>(it->first));v.set("key",std::get<1>(it->first));v.set("value",it->second.value);v.set("at",it->second.at);v.set("by",by?by->name:"Porter");events.push(v);}
 #ifndef MUTANT_DASH_CHAT
-    if(policy_.chat=="on")
+    if(policy_.chat!="off")
 #endif
     for(const auto& l:chat_){Value v=Value::object();v.set("name",l.name);v.set("text",l.text);chat.push(v);}
     out.set("players",players);out.set("positions",positions);out.set("map_on",policy_.map=="on");out.set("structures",structures);
-    out.set("structures_more",structures.items().size()>=BuiltFullMax);out.set("events",events);out.set("chat_on",policy_.chat=="on");out.set("chat",chat);
+    out.set("structures_more",structures.items().size()>=BuiltFullMax);out.set("events",events);out.set("chat_on",policy_.chat!="off");out.set("chat",chat);
     return {200,out.dump()};
 }
 Reply World::storyStateRead(const std::string& token,const std::string& signer,int64_t now,const std::string& since){

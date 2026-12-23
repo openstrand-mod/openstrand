@@ -50,6 +50,7 @@ int main(){
         CHECK(soon([&]{return l.counters().reads>=3;}));{std::lock_guard<std::mutex> g(m);CHECK(sinces[0].empty()&&sinces[1]=="5"&&sinces[2]=="7");}
         l.say("hello");CHECK(soon([&]{return l.counters().sent==1;}));{std::lock_guard<std::mutex> g(m);CHECK(bodies.back()=="{\"text\":\"hello\"}");}
         status=429;l.say("x");CHECK(soon([&]{return l.counters().refused==1;}));std::u16string told;CHECK(soon([&]{for(auto& x:l.take())told=x;return !told.empty();})&&told.find(u"too many")!=std::u16string::npos);CHECK(l.counters().on&&l.counters().received==2);}
+    {auto a=parse(R"({"format":1,"on":false,"quick":true,"next":1,"lines":[]})"),b=parse(R"({"format":1,"on":true,"next":1,"lines":[]})"),c=parse(R"({"format":1,"on":false,"next":1,"lines":[]})");CHECK(!a.on&&a.quick&&b.on&&b.quick&&!c.quick);}   // the ready lines alone
     {   // Silenced players' lines are left out, everyone else's are not, nor a line that does not say whose it is.
         std::atomic<int> turn{0};Link::Get get=[&](const std::string&){const int t=turn++;
             return Result{200,t==1?R"({"format":1,"on":true,"next":4,"lines":[{"name":"A","text":"1","from":"18446744073709551615"},{"name":"B","text":"2","from":"9"},{"name":"C","text":"3"}]})":R"({"format":1,"on":true,"next":4,"lines":[]})"};};

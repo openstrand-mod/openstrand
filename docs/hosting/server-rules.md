@@ -76,7 +76,7 @@ openstrand-server policy --data world.json [--preset friends|solo|public] [--set
 | `challenges` | `everyone`, `members`, `owner`, `nobody` | `everyone` | `everyone` | `members` |
 | `import` | `everyone`, `members`, `owner`, `nobody` | `everyone` | `everyone` | `members` |
 | `import_cost` | `free`, `materials` | `free` | `free` | `free` |
-| `chat` | `on`, `off` | `on` | `off` | `off` |
+| `chat` | `on`, `quick`, `off` | `on` | `off` | `quick` |
 | `map` | `on`, `off` | `on` | `off` | `off` |
 | `world` | `save`, `server` | `save` | `save` | `server` |
 | `cargo` | `on`, `off` | `on` | `off` | `on` |
@@ -148,7 +148,8 @@ openstrand-server policy --data world.json [--preset friends|solo|public] [--set
 - **`challenges`**: who may publish route challenges ([route challenges](../reference/features/route-challenges.md)).
 - **`import`**, **`import_cost`**: who may import a [collection](../reference/features/collections.md) (`owner` requires a call signed by
   the owner key), and whether imported structures record carried materials (`materials`; nothing is deducted yet).
-- **`chat`**: enables in-game text chat (`Y`). Off in `public` until moderation goes beyond kick and ban.
+- **`chat`**: `on`: in-game text chat (`Y`) and the quick chat (hold **X**). `quick` (the `public` preset): only the eight ready lines of the quick
+  chat, which everyone reads in their own language and nobody has to watch over. `off`: neither.
 - **`map`**: shows all players on the map and shares map markers (`pins`). Off in `public` so strangers cannot track
   each other across the world.
 - **`world`**: `server` (the `public` preset) hides structures from the player's own save while playing on this server

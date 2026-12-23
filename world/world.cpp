@@ -450,7 +450,7 @@ Reply World::boardCall(const std::string& token,const std::string& method,const 
 Reply World::chatRead(const std::string& token,const std::string& since,int64_t now){
     std::lock_guard<std::mutex> g(lock_);
     if(!chatPlayer(token,now))return refuse(403,"notice-token","the notice token is unknown or expired: start the game from the launcher again");
-    Value out=Value::object(),lines=Value::array();out.set("format",1);out.set("on",policy_.chat=="on");uint64_t next=chatNext_;
+    Value out=Value::object(),lines=Value::array();out.set("format",1);out.set("on",policy_.chat=="on");out.set("quick",policy_.chat!="off");uint64_t next=chatNext_;
     uint64_t from=0;bool have=!since.empty()&&since.size()<=19;for(char c:since){have=have&&c>='0'&&c<='9';if(have)from=from*10+uint64_t(c-'0');}
 #ifndef MUTANT_CHAT_HISTORY
     if(have&&from<=chatNext_){
@@ -473,12 +473,13 @@ Reply World::chatSay(const std::string& token,const std::string& body,int64_t no
     auto* p=chatPlayer(token,now);
     if(!p)return refuse(403,"notice-token","the notice token is unknown or expired: start the game from the launcher again");
 #ifndef MUTANT_CHAT_OFF
-    if(policy_.chat!="on")return refuse(403,"chat-off","text chat is off on this server");
+    if(policy_.chat=="off")return refuse(403,"chat-off","text chat is off on this server");
 #endif
     std::string text;
     try{auto d=json::parseBody(body);text=d.get("text").string();}catch(const std::exception&){return refuse(400,"chat-text","no text");}
     while(!text.empty()&&text.front()==' ')text.erase(0,1);
     while(!text.empty()&&text.back()==' ')text.pop_back();
+    if(policy_.chat=="quick"&&!quicklines::has(text))return refuse(403,"chat-off","only the ready lines of the quick chat here");
 #ifndef MUTANT_CHAT_TEXT
     if(text.empty()||text.size()>ChatMaxBytes||!utf8Text(text)||chars(text)>ChatMaxChars)return refuse(400,"chat-text","a line of 1 to 160 characters, without control characters");
 #endif
@@ -1764,7 +1765,7 @@ Policy presetPolicy(const std::string& name){
     p.storySave="off";
     if(name=="solo"){p.stats="own";p.players=1;p.board="off";p.chat="off";p.map="off";p.cargo="off";p.enemies="off";p.footpaths="nobody";p.lockers="off";p.together="off";return p;}
     // Everyone on a public server sees the same world: the server's. Friends and a solo server keep what each save holds.
-    if(name=="public"){p.stats="own";p.chat="off";p.map="off";p.world="server";p.join="open";p.build="members";p.acceptOffers="review";p.limit=200;p.withdrawal="stay";p.order="liked";p.perBuilder=3;p.identity="keys";p.nearCap=16;p.challenges="members";p.jobs="members";p.jobActions="enemies";p.importWho="members";
+    if(name=="public"){p.stats="own";p.chat="quick";p.map="off";p.world="server";p.join="open";p.build="members";p.acceptOffers="review";p.limit=200;p.withdrawal="stay";p.order="liked";p.perBuilder=3;p.identity="keys";p.nearCap=16;p.challenges="members";p.jobs="members";p.jobActions="enemies";p.importWho="members";
         p.footpaths="members";p.footpathDays=14;return p;}
     bad("policy: unknown preset '"+name+"' (friends, solo or public)");
 }
@@ -1840,7 +1841,7 @@ void setPolicy(Policy& p,const std::string& keyValue){
     else if(key=="import")pick(p.importWho,{"everyone","members","owner","nobody"});
     else if(key=="import_cost")pick(p.importCost,{"free","materials"});
     else if(key=="voice")pick(p.voice,{"on","off"});
-    else if(key=="chat")pick(p.chat,{"on","off"});
+    else if(key=="chat")pick(p.chat,{"on","quick","off"});
     else if(key=="cargo")pick(p.cargo,{"on","off"});
     else if(key=="world_cargo")pick(p.worldCargo,{"on","off"});
     else if(key=="mule_restock_minutes")number(p.muleRestockMinutes,0,43200);

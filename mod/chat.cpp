@@ -41,7 +41,7 @@ std::string Composer::utf8() const {
 Answer parse(const std::string& body){
     Answer a;
     try{auto d=json::parse(body);if(d.get("format").integer()!=1)return a;
-        a.on=d.get("on").boolean();a.next=std::to_string(d.get("next").integer());a.waitMs=uint64_t(std::max<int64_t>(0,d.get("wait_ms").integer()));
+        a.on=d.get("on").boolean();a.quick=d.has("quick")?d.get("quick").boolean():a.on;a.next=std::to_string(d.get("next").integer());a.waitMs=uint64_t(std::max<int64_t>(0,d.get("wait_ms").integer()));
         for(auto& l:d.get("lines").items())a.lines.push_back({l.get("name").string(),l.get("text").string(),l.get("colour").isInt()&&world::colours::valid(l.get("colour").integer())?int(l.get("colour").integer()):-1,l.get("from").isString()?std::strtoull(l.get("from").string().c_str(),nullptr,10):0});
         a.read=true;
     }catch(const std::exception&){a=Answer{};}
@@ -94,7 +94,7 @@ void Link::run(){
         if(stop_)break;
         const std::string since=next_;g.unlock();auto r=get_(since);g.lock();++counters_.reads;
         Answer a;if(r.status==200)a=parse(r.body);
-        if(a.read){counters_.on=a.on;
+        if(a.read){counters_.on=a.on;counters_.quick=a.quick;
 #ifndef MUTANT_CHAT_REPEAT
             next_=a.next;
 #endif

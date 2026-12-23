@@ -52,7 +52,10 @@ int main(){
         auto d=s.read(ann,std::to_string(start));CHECK(d.get("lines").items().size()==ChatBatch&&d.get("lines").items()[0].get("text").string()=="m20");
         auto rest=s.read(ann,std::to_string(d.get("next").integer()));CHECK(rest.get("lines").items()[0].get("text").string()=="m"+std::to_string(20+ChatBatch));}
     {   // The policy: off in the solo and public presets; off refuses lines and says so; a player kicked or banned is out.
-        CHECK(presetPolicy("friends").chat=="on"&&presetPolicy("solo").chat=="off"&&presetPolicy("public").chat=="off");
+        CHECK(presetPolicy("friends").chat=="on"&&presetPolicy("solo").chat=="off"&&presetPolicy("public").chat=="quick");
+        // quick: the ready lines and nothing else, though the chat itself reads as off.
+        {Server q("friends",{"chat=quick"});auto a=q.token("ann","Ann"),b=q.token("bob","Bob");auto no=q.say(a,"hello");CHECK(no.status==403&&no.body.find("chat-off")!=std::string::npos&&q.say(a," Wait for me ").status==200&&q.say(a,"Wait for me!").status==403);
+         auto d=q.read(b,"1");CHECK(!d.get("on").boolean()&&d.get("quick").boolean()&&d.get("lines").items().size()==1&&row(d.get("lines").items()[0])=="Ann: Wait for me");}
         Server off("friends",{"chat=off"});auto t=off.token("ann","Ann");auto r=off.say(t,"x");CHECK(r.status==403&&r.body.find("chat-off")!=std::string::npos&&!off.read(t).get("on").boolean());
         Server s;auto ann=s.token("ann","Ann");CHECK(s.say(ann,"x").status==200);s.w.setPlayer(playerId("ann"),"banned=yes");CHECK(s.say(ann,"y").status==403&&s.raw("GET","/s3cret/coop/chat","",{{"x-coop-token",ann}}).status==403);}
     {   // A crowd reads less often, within limits: nobody waits long for a line.

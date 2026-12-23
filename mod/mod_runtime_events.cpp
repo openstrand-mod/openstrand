@@ -182,8 +182,8 @@ namespace mod_runtime {
         }
         if(in.stickX==0&&in.stickY==0&&quickNative.pollStick)quickNative.pollStick(in.stickX,in.stickY);
         const auto seen=chatLink->counters();
-        if(quickOffEdge.pressed(in.held&&seen.reads&&!seen.on,now))chatLines.push_back(mod::colours::Text(u"Text chat is off on this server."));
-        const bool chatAllowed=!seen.reads||seen.on;
+        if(quickOffEdge.pressed(in.held&&seen.reads&&!seen.quick,now))chatLines.push_back(mod::colours::Text(u"Text chat is off on this server."));
+        const bool chatAllowed=!seen.reads||seen.quick;
         in.allowed=chatAllowed&&inWorldNow()&&(!chatBox||!chatBox->typing())&&(!dialogApi||(!config.testMode.on&&!config.serverInfo)||dialogApi->free());
         const bool wasOpen=quickWheel->open();
         const unsigned picked=quickWheel->tick(now,in);

@@ -2849,6 +2849,8 @@ This item stays with you: weapons, PCCs, ladders and climbing anchors can be han
 This server does not hand cargo over.	这台服务器不支持交接货物。
 Too many hand-overs under way.	进行中的交接太多了。
 Text chat is off on this server.	这台服务器已关闭文字聊天。
+only the ready lines of the quick chat	只有快速聊天的现成语句
+Players can say the ready lines of the quick chat here (hold X in the game); there is no typed chat.	这里可以说快速聊天的现成语句（游戏中按住 X），不能自己打字聊天。
 Chat: that line cannot be sent.	聊天：这条消息无法发送。
 Chat: the line did not reach the server.	聊天：消息没有送达服务器。
 Chat: too many lines, wait a moment.	聊天：消息太多，请稍等。
@@ -3345,7 +3347,7 @@ each player's own	各玩家自己的
 Try everything	全部试试
 Friends: every rule at its usual value: everything is shared at once, joining by the group's key, no limits. For people who know each other.	好友：每条规则都用常规值：一切立即共享，用组密钥加入，没有限制。适合彼此认识的人。
 Solo archive: one player only; the delivery board, chat, the map, shared cargo, enemies, lockers, walked paths and deliveries made together are off. Your own copy of your strand.	单人存档：只有一名玩家；配送看板、聊天、地图、共享货物、敌人、储物柜、走过的路径和一起送货都关闭。这是你自己的一份绞合线。
-Public: player keys, open joining, only members' builds, reviewed by you, 200 objects each, the newest-first order replaced by most liked, only the server's structures shown, chat and the map off. For strangers.	公开：有玩家密钥，开放加入，只共享成员的建造，由你审核，每人200个物件，“最新优先”改为“最多赞优先”，只显示服务器的建筑，聊天和地图关闭。适合陌生人。
+Public: player keys, open joining, only members' builds, reviewed by you, 200 objects each, the newest-first order replaced by most liked, only the server's structures shown, the quick chat but no typed chat, the map off. For strangers.	公开：有玩家密钥，开放加入，只共享成员的建造，由你审核，每人200个物件，“最新优先”改为“最多赞优先”，只显示服务器的建筑，只有快速聊天，没有打字聊天，地图关闭。适合陌生人。
 only these: {1}	仅这些：{1}
 the host's: {1}	主机的：{1}
 {1}, with changes	{1}，有改动

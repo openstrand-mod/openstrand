@@ -2846,6 +2846,8 @@ This item stays with you: weapons, PCCs, ladders and climbing anchors can be han
 This server does not hand cargo over.	이 서버에서는 화물을 건넬 수 없어요.
 Too many hand-overs under way.	진행 중인 전달이 너무 많아요.
 Text chat is off on this server.	이 서버는 텍스트 채팅이 꺼져 있어요.
+only the ready lines of the quick chat	빠른 채팅의 정해진 말만
+Players can say the ready lines of the quick chat here (hold X in the game); there is no typed chat.	여기서는 빠른 채팅의 정해진 말을 할 수 있어요(게임에서 X 길게 누르기). 직접 쓰는 채팅은 없어요.
 Chat: that line cannot be sent.	채팅: 그 글은 보낼 수 없어요.
 Chat: the line did not reach the server.	채팅: 글이 서버에 닿지 않았어요.
 Chat: too many lines, wait a moment.	채팅: 글이 너무 많아요. 잠시 기다려요.
@@ -3342,7 +3344,7 @@ each player's own	각자 자신의 것
 Try everything	전부 써 보기
 Friends: every rule at its usual value: everything is shared at once, joining by the group's key, no limits. For people who know each other.	친구: 모든 규칙이 기본값이에요. 모든 것을 바로 공유하고, 그룹의 키로 참가하고, 제한이 없어요. 서로 아는 사람들을 위해서예요.
 Solo archive: one player only; the delivery board, chat, the map, shared cargo, enemies, lockers, walked paths and deliveries made together are off. Your own copy of your strand.	솔로 보관소: 플레이어 한 명뿐이에요. 배달 게시판, 채팅, 지도, 공유 화물, 적, 사물함, 걸은 길, 함께 한 배달은 꺼져요. 내 스트랜드의 개인 사본이에요.
-Public: player keys, open joining, only members' builds, reviewed by you, 200 objects each, the newest-first order replaced by most liked, only the server's structures shown, chat and the map off. For strangers.	공용: 플레이어 키, 열린 참가, 멤버가 만든 것만, 내 검토, 각자 오브젝트 200개, 최신순 대신 좋아요순, 서버의 구조물만 표시, 채팅과 지도는 꺼요. 낯선 사람들을 위해서예요.
+Public: player keys, open joining, only members' builds, reviewed by you, 200 objects each, the newest-first order replaced by most liked, only the server's structures shown, the quick chat but no typed chat, the map off. For strangers.	공용: 플레이어 키, 열린 참가, 멤버가 만든 것만, 내 검토, 각자 오브젝트 200개, 최신순 대신 좋아요순, 서버의 구조물만 표시, 빠른 채팅만 되고 직접 쓰는 채팅과 지도는 꺼요. 낯선 사람들을 위해서예요.
 only these: {1}	이것만: {1}
 the host's: {1}	호스트의 설정: {1}
 {1}, with changes	{1}, 바꾼 내용 포함

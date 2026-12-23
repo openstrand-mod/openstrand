@@ -128,7 +128,7 @@ std::vector<Rule> build() {
     r.push_back(choice("test_mode","Test mode",G::Story,"Starts every player's game in test mode: unlimited materials, stamina and blood. For testing: the game does not play as it should.",
         {{"off","the game plays as usual"},{"on","test mode for everyone here"}},"The game does not play as it should in test mode."));
     // ---- Chat, voice and who is seen
-    r.push_back(choice("chat","Text chat",G::Chat,"Whether players can talk here with text chat.",{{"on","on"},{"off","off"}}));
+    r.push_back(choice("chat","Text chat",G::Chat,"Whether players can talk here with text chat.",{{"on","on"},{"quick","only the ready lines of the quick chat"},{"off","off"}}));
     r.push_back(choice("voice","Proximity voice",G::Chat,"Whether proximity voice chat is on for players within 30 m. Players opt in under launcher Settings. It is not encrypted.",
         {{"on","on"},{"off","off"}}));
     r.push_back(choice("map","Players on the map",G::Chat,"Whether every player is shown on the others' map, with the pins they put down.",
@@ -254,7 +254,7 @@ std::string details(const std::string& key,const std::string& value,const std::s
 const char* presetSentence(const std::string& preset) {
     if(preset=="friends")return "Friends: every rule at its usual value: everything is shared at once, joining by the group's key, no limits. For people who know each other.";
     if(preset=="solo")return "Solo archive: one player only; the delivery board, chat, the map, shared cargo, enemies, lockers, walked paths and deliveries made together are off. Your own copy of your strand.";
-    if(preset=="public")return "Public: player keys, open joining, only members' builds, reviewed by you, 200 objects each, the newest-first order replaced by most liked, only the server's structures shown, chat and the map off. For strangers.";
+    if(preset=="public")return "Public: player keys, open joining, only members' builds, reviewed by you, 200 objects each, the newest-first order replaced by most liked, only the server's structures shown, the quick chat but no typed chat, the map off. For strangers.";
     return "";
 }
 }

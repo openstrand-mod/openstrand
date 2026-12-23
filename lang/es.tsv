@@ -2846,6 +2846,8 @@ This item stays with you: weapons, PCCs, ladders and climbing anchors can be han
 This server does not hand cargo over.	Este servidor no permite entregar carga.
 Too many hand-overs under way.	Demasiadas entregas en curso.
 Text chat is off on this server.	El chat de texto está desactivado en este servidor.
+only the ready lines of the quick chat	solo las frases listas del chat rápido
+Players can say the ready lines of the quick chat here (hold X in the game); there is no typed chat.	Aquí se pueden decir las frases listas del chat rápido (mantén X en el juego); no hay chat escrito.
 Chat: that line cannot be sent.	Chat: no se puede enviar esa línea.
 Chat: the line did not reach the server.	Chat: la línea no llegó al servidor.
 Chat: too many lines, wait a moment.	Chat: demasiadas líneas, espera un momento.
@@ -3342,7 +3344,7 @@ each player's own	los de cada jugador
 Try everything	Probarlo todo
 Friends: every rule at its usual value: everything is shared at once, joining by the group's key, no limits. For people who know each other.	Amigos: todas las reglas en su valor habitual: todo se comparte a la vez, unión con la clave del grupo, sin límites. Para gente que se conoce.
 Solo archive: one player only; the delivery board, chat, the map, shared cargo, enemies, lockers, walked paths and deliveries made together are off. Your own copy of your strand.	Archivo individual: un solo jugador; el tablón de entregas, el chat, el mapa, la carga compartida, los enemigos, las taquillas, los caminos recorridos y las entregas en grupo están desactivados. Tu propia copia de tu strand.
-Public: player keys, open joining, only members' builds, reviewed by you, 200 objects each, the newest-first order replaced by most liked, only the server's structures shown, chat and the map off. For strangers.	Público: claves de jugador, unión abierta, solo construcciones de miembros, revisadas por ti, 200 objetos cada uno, el orden de más nuevos primero sustituido por los que más gustan, solo se muestran las estructuras del servidor, chat y mapa desactivados. Para desconocidos.
+Public: player keys, open joining, only members' builds, reviewed by you, 200 objects each, the newest-first order replaced by most liked, only the server's structures shown, the quick chat but no typed chat, the map off. For strangers.	Público: claves de jugador, unión abierta, solo construcciones de miembros, revisadas por ti, 200 objetos cada uno, el orden de más nuevos primero sustituido por los que más gustan, solo se muestran las estructuras del servidor, chat rápido pero no escrito, mapa desactivado. Para desconocidos.
 only these: {1}	solo estos: {1}
 the host's: {1}	los del anfitrión: {1}
 {1}, with changes	{1}, con cambios
