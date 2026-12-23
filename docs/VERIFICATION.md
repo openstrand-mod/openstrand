@@ -317,6 +317,12 @@ Design: [jobs.md](reference/features/jobs.md#hostile-mode).
   when caught, with several actions, an action that ends the run; a document with an unknown action refused.
 - **Live 2026-12-24, a row and the first steps** (`dskit probe strandfly --steps rowto`): **Ctrl** and a click made a row of two and three checkpoints and a fence of 35 pieces to the place looked at, turned that way; the number in the
   settings, the row taken elsewhere, one step back. The list of first steps ticked itself off. Not checked: a row of enemies or cargo in a played job.
+- <a id="trouble-for-the-others"></a>**Live 2026-12-24, trouble for the others** (`dskit smoke jobmatch`, part `rival`, two copies in one points match): three MULEs set to **Only the others** and brought by a zone. Who came into the
+  zone first had none, the other had them within seconds and was told who sent them; when the other came into it too, the first had them, once. Not checked: a team match, a boss.
+- <a id="strangers"></a>**Live 2026-12-24, two who do not know each other** (`dskit smoke mainserver`, `MAINSERVER_PARTS=strangers`: two copies started by the launcher's **Play online**, one named in Cyrillic and Chinese, the
+  other's mod set to German, on a server with the main server's rules and no text chat). A ready line of the quick chat, said with the real **X**, came in German in the one game and in English in the other; the name stood right in
+  the feed and on the name tag. One silenced the other with **Del**, heard no quick chat from them, reported what they write, and heard them again; the server's owner read the report with the last lines on the
+  command line and closed it. Not checked: pings, calls and invitations of a silenced player, reporting a job, the launcher's **Reports** page on a running server, a controller.
 - **The first two strangers on the main server, 2026-12-23** (its journal): they came within 35 s of each other and stayed 17 minutes. One game signed in again after its ticket's two minutes and was refused four times until a
   new start; the first invitation came three seconds after the second player. Both changed since, not yet on the server.
 - **Without the game, same day:** four simulated players in a team match through the real relay; 100 simulated players in one spot used 5 % of a core,
@@ -331,7 +337,7 @@ Design: [jobs.md](reference/features/jobs.md#hostile-mode).
   Japanese, Korean and Polish letters, so a name in any of them can be read by everyone. It found that lines with letters outside English came out as garbage in the feed; fixed and seen again.
 - **The launcher, 2026-12-24** (its own window on Windows, without the game): the first screen, settings, host, join, saves, rules and playthroughs in German, French and Chinese, and Setup's pages in French and Russian as pictures. It found
   buttons cut off, texts that ran into the next row and, in every language since v0.6.0, the missing questions before joining a server; fixed.
-- **Not checked:** anybody who speaks these languages reading them; Spanish, Portuguese, Japanese and Korean in the game; names in other letters between two real players; other keyboards than an American one.
+- **Not checked:** anybody who speaks these languages reading them; Spanish, Portuguese, Japanese and Korean in the game; other keyboards than an American one.
 
 <a id="veteran"></a>
 ### I have played this before (`skip_bt_camera`, `skip_results`, `skip_loading_wait`, `skip_scenes`, `cargo_labels`)

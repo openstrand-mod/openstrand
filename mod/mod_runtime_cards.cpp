@@ -101,6 +101,9 @@ void Runtime::tickCards(uint64_t now){
     if(config.overlay&&finder&&world&&!inEvent&&!pauseOnlyNow){   // the finder, or what its key does now
         const auto run=finderRun(now);scene->play=true;scene->catalogue=finder->catalogue(run,gameArea,now);if(!scene->catalogue.open)scene->hint=finder->hint(run,now);
         if(scene->catalogue.open||scene->hint.on)key+=(key.empty()?"find|":"+find|")+std::to_string(now/100);}
+    if(config.overlay&&welcomeGuide&&welcomeGuide->shown(now)&&world&&!inEvent&&!pauseOnlyNow&&!scene->catalogue.open&&!(jobGlue&&jobGlue->runner())){   // the first visits: what there is to do here
+        scene->play=true;scene->steps.title=welcomeGuide->title();key+="+welcome|"+welcomeGuide->title();
+        for(auto& r:welcomeGuide->rows(keyName(config.playKey),keyName(mod::quickchat::Key),config.strandboxKey?keyName(config.strandboxKey):std::string())){key+=r.done?"*":"-";scene->steps.rows.push_back({r.key,r.text,r.done});}}
     if(config.overlay&&world&&!inEvent&&!pauseOnlyNow){const bool places=placesPaint(*scene),runner=rivalPaint(*scene);if(places||runner){scene->play=true;
         const auto& me=cache.local.position;scene->bodies.push_back({me[0],me[2],me[1]});for(auto& o:othersShown)if(!o.render.stale&&scene->bodies.size()<33){const auto& q=o.render.state.position;scene->bodies.push_back({q[0],q[2],q[1]});}
        key+=(key.empty()?"arena|":"+arena|")+std::to_string(now/100);}}else arenaCamera=0;

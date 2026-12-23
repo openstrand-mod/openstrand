@@ -148,8 +148,8 @@
   }
  ],
  "summary": {
-  "Live-proven": 163,
-  "Built not live": 25,
+  "Live-proven": 164,
+  "Built not live": 24,
   "Designed": 12,
   "Not started": 7,
   "Needs research": 25
@@ -3284,8 +3284,8 @@
    "id": "SB-PATH-011",
    "area": "Movement, routes and targeting",
    "behaviour": "Race and hostile traps go to the other runners' games (`games=rival`).",
-   "status": "Built not live",
-   "evidence": "docs/players/strandbox.md: **Who meets them**, **Only the others** (2026-12-24; game-free, two games in one race)",
+   "status": "Live-proven",
+   "evidence": "docs/VERIFICATION.md#trouble-for-the-others; live 2026-12-24, two copies in one match (`JOBMATCH_PARTS=rival dskit smoke jobmatch`)",
    "value": 2,
    "size": "M",
    "deps": [

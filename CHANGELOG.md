@@ -13,15 +13,16 @@ verification status is in [STATUS.md](STATUS.md).
 - **Names and jobs in your own letters.** Your name, the names and texts of jobs, collections and searches take letters of any language; until now only plain English ones. **Ctrl** and **V** pastes in every text field in the game,
   for letters its keyboard does not write. The search while building and in F11 finds a thing by its name in your language and in English. Everyone in the group needs this version for it.
 - **Quick chat in everyone's language, and with strangers too.** Hold **X** and say "Wait for me": each player reads it in the language of their own game. It works on servers without a text chat now, the main server among them (rule
-  `chat=quick`). Not seen live.
+  `chat=quick`). Seen live.
 - **Who is here, and go to them (F11).** Everyone else on the server, how far away and what they do; one press sets you down beside them, and **Go back** brings you back. Needs a server of this version with the rule `travel`; the
   main server will have it. Seen live with two copies of the game.
 - **Silence or report somebody.** In F11 under **Who is here**, **Del** (**X** on a controller) on a player: leave out their chat, quick chat, calls, pings and invitations, in your game only; or tell the owner of the server what they
-  write or how they play. **Del** on a job reports the job. Whoever hosts reads the reports in the launcher under **Server owner**, and can ban a player or take a job off the list there. Needs a server of this version. Not seen live.
+  write or how they play. **Del** on a job reports the job. Whoever hosts reads the reports in the launcher under **Server owner**, and can ban a player or take a job off the list there. Needs a server of this version. Seen live.
 - **The three best porters of the week** wear their place on their name tag, for everyone on the server. Not seen live.
 - **A row in two clicks.** Place one thing, hold **Ctrl** and click where its row ends (on a controller: hold **Y**): a fence, a wall or a street of ruins stands there end to end, checkpoints, enemies or cargo evenly between the two ends. **In a row** in the settings changes how
   many. Seen live.
-- **Send trouble to the others.** In a race or a match, enemies and bosses can come to every runner but the one who set them off (**Who meets them**: **Only the others**). Get to a checkpoint first, and the MULEs wait for the rest. Not seen live.
+- **Send trouble to the others.** In a race or a match, enemies and bosses can come to every runner but the one who set them off (**Who meets them**: **Only the others**). Get to a checkpoint first, and the MULEs wait for the rest. Seen live.
+- **Welcome.** On the first visits to a server that is open to everyone, a small card says what there is to do there (who is here, say something, play a job, build one) and ticks it off. Not seen live.
 - **First steps.** Whoever has not built before sees five things to try on the first flights with **F6**, ticked off as they are done, and then never again. Seen live.
 - **Try only these.** While you build from the air, choose one group of enemies or several and press **Ctrl** and **Enter**: only they come, at once, and the rest of the job may be unfinished. Seen live.
 - **Larger words over the game.** **+** and **-** while you build, for everything the mod draws over the picture; kept for next time. Seen live.

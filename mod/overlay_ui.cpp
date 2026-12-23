@@ -381,7 +381,7 @@ void draw(const Scene& s,const Camera& c,float w,float h,const Fonts& f,double s
     if(s.play&&!s.catalogue.open){for(auto& l:s.lines)world.path(l);for(auto& r:s.rings)world.ring(r);auto names=s.labels;for(auto& r:s.racers)world.racer(r,names);world.labels(names);}   // the places of the job he plays (arena.h)
     if(s.score.on)score(p,s.score);
     if(s.play){run(p,s.run,s.hint.on);countdown(p,s.go);}
-    if(s.play){if(s.catalogue.open)catalogue(p,s);else hint(p,s.hint,s.score.on||s.run.on);return;}   // not the editor
+    if(s.play){if(s.catalogue.open)catalogue(p,s);else{hint(p,s.hint,s.score.on||s.run.on);steps(p,s);}return;}   // not the editor
     for(auto& l:s.lines)world.path(l);
     for(auto& r:s.rings)world.ring(r);
     world.labels(s.labels);

@@ -454,10 +454,10 @@ after the setup before the reads), `asserts` and `cleanup`. Each assert names a 
 - [ ] **SB-PATH-010** A trap goes to the convoy member nearest its place (`games=nearest`).
   Designed (value 2, size S) | docs/design/boss-trap-options.md#co-op-which-games-make-a-trap | Depends on: SB-MODE-007
   | Accept: With members at 50 m and 250 m only the nearer copy makes it. | Matrix: needs `copy2`
-- [ ] **SB-PATH-011** Race and hostile traps go to the other runners' games (`games=rival`).
-  Built not live (value 2, size M) | docs/players/strandbox.md: **Who meets them**, **Only the others** (2026-12-24;
-  game-free, two games in one race) | Depends on: SB-MODE-007, SB-MODE-003 | Accept: A rival trap set off by runner A
-  exists only in runner B's copy. | Matrix: needs `copy2`
+- [x] **SB-PATH-011** Race and hostile traps go to the other runners' games (`games=rival`).
+  Live-proven (value 2, size M) | docs/VERIFICATION.md#trouble-for-the-others; live 2026-12-24, two copies in one
+  match (`JOBMATCH_PARTS=rival dskit smoke jobmatch`) | Depends on: SB-MODE-007, SB-MODE-003 | Accept: A rival trap
+  set off by runner A exists only in runner B's copy. | Matrix: needs `copy2`
 - [x] **SB-PATH-012** Soldiers start at their own point, not at the nearest loaded patrol path.
   Live-proven (value 2, size M) | live 2026-11-25 (lab record; to be added to VERIFICATION.md); 006f249 (borrows a
   loaded path's first nodes; a mod-owned path needs the registration research) | Depends on: SB-ENEMY-006 | Accept:
@@ -1008,7 +1008,7 @@ SB-PLACE-003 one that waits for its feature.
 | Placing and editing | 22 | 1 | 1 | 0 | 0 | 24 |
 | Enemies and bosses: kinds, counts, speed | 26 | 1 | 0 | 0 | 8 | 35 |
 | Boss options | 15 | 2 | 2 | 0 | 11 | 30 |
-| Movement, routes and targeting | 9 | 5 | 2 | 1 | 1 | 18 |
+| Movement, routes and targeting | 10 | 4 | 2 | 1 | 1 | 18 |
 | Structures, props and assets | 6 | 1 | 0 | 2 | 0 | 9 |
 | Cargo, orders and objectives | 11 | 1 | 1 | 0 | 3 | 16 |
 | Weather, time and BT areas | 3 | 2 | 3 | 0 | 1 | 9 |
@@ -1018,6 +1018,6 @@ SB-PLACE-003 one that waits for its feature.
 | Save, share and publish | 11 | 3 | 1 | 2 | 0 | 17 |
 | Interface in the game | 16 | 1 | 0 | 0 | 0 | 17 |
 | Limits and safety | 7 | 5 | 0 | 0 | 0 | 12 |
-| **All** | **163** | **25** | **12** | **7** | **25** | **232** |
+| **All** | **164** | **24** | **12** | **7** | **25** | **232** |
 
-By value: value 3: 81 of 91 Live-proven; value 2: 77 of 99 Live-proven; value 1: 5 of 42 Live-proven.
+By value: value 3: 81 of 91 Live-proven; value 2: 78 of 99 Live-proven; value 1: 5 of 42 Live-proven.

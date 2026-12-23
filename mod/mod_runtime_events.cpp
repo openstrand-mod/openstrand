@@ -190,7 +190,7 @@ namespace mod_runtime {
         if(wasOpen!=quickWheel->open()&&quickNative.setActive)quickNative.setActive(quickWheel->open());
         if(picked){
             if(const char* text=mod::quickchat::line(picked)){
-                chatLink->say(text);++quickChatSent;
+                chatLink->say(text);++quickChatSent;if(welcomeGuide)welcomeGuide->saw(mod::welcome::Say,now);
                 note((std::string("QUICKCHAT sent: ")+text+"\n").c_str());
 #ifndef MOD_MUTANT_QUICKCHAT_SIGNAL
                 if(crowd&&cache.available){

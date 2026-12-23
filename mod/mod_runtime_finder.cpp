@@ -38,6 +38,19 @@ void Runtime::silence(uint64_t id,const std::string& name){
     const bool now=silenced.has(id);note(("SILENCED "+std::string(now?"":"no longer ")+std::to_string(id)+" "+name+"\n").c_str());
     finder->quiet(silenced.ids());if(chatLink)chatLink->quiet(silenced.ids());
     std::string why;if(!modFolder.empty()&&!common::replaceFile(modFolder/"silenced.txt",silenced.text(),why))note(("SILENCED not kept: "+why+"\n").c_str());}
+// The first visits to a server (welcome.h). The steps he takes are seen here and where they are taken (tickQuickChat).
+void Runtime::tickWelcome(uint64_t now,bool world){
+    if(!config.overlay||modFolder.empty())return;
+    const auto file=modFolder/"welcome.txt";using S=mod::welcome::Step;
+    if(!welcomeGuide){
+        std::string kept;{std::ifstream f(file);std::getline(f,kept);}
+        const unsigned can=1u<<S::Find|1u<<S::Play|(config.quickChat?1u<<S::Say:0)|(editor&&config.strandboxKey?1u<<S::Build:0);
+        welcomeGuide=std::make_unique<mod::welcome::Guide>(kept,can);if(!welcomeGuide->over())note("WELCOME the card of the first visits\n");}
+    auto& g=*welcomeGuide;if(world&&!inEvent)g.inWorld(now);
+    if(finder&&finder->shown())g.saw(S::Find,now);
+    if(flyEditing)g.saw(S::Build,now);
+    if(const auto* run=jobGlue?jobGlue->runner():nullptr)if(run->state()==mod::jobs::State::Running&&!editorDry)g.saw(S::Play,now);
+    if(g.changed()){std::string why;if(!common::replaceFile(file,g.kept(),why))note(("WELCOME not kept: "+why+"\n").c_str());}}
 void Runtime::finderGo(uint64_t now){
     const auto* run=jobGlue?jobGlue->runner():nullptr;if(!run)return;
     const auto r=finderRun(now);if(!r.reachable||!r.why.empty()){finder->say(r.reachable?r.why:"That job is on another part of the map. Travel there first.",now);return;}
@@ -83,6 +96,7 @@ void Runtime::tickFinder(uint64_t now){
     tickFinderMove(now);
     const bool world=inWorldNow()&&!pauseOnlyNow;
     if(world)finder->hello(now);
+    tickWelcome(now,world);
     if(jobWorker&&world&&now>=finderListAt){finderListAt=now+(finder->shown()||finderAlone?10000:45000);jobWorker->post({"finder","GET",std::string(api::Jobs)+"?sort=new",""});}
     const bool other=(debugPanel&&debugPanel->isOpen())||(editor&&editor->shown())||flyEditing||(jobBoard&&jobBoard->shown())||(chatBox&&chatBox->typing())||(helpPage&&helpPage->shown())||(roster&&roster->shown())||statusOpen||spectating();
     if(finder->shown()&&(!world||other||inEvent))finder->close();
