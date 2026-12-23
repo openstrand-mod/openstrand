@@ -121,6 +121,16 @@ New in v0.7.0 and seen with two copies of the game on one PC only. Two of you, o
 4. Hold **X** and say something. Does everyone read it, in the language of their own game?
 5. Play one of the matches together. With three or more, does everybody see the same score?
 
+### Wanted now: get caught
+
+New in v0.7.0: a job can bring something the moment BTs catch you. Alone is fine, in **Play solo**.
+
+1. Press **F6**, begin with **Through the BTs**, and place a **Lion catcher** anywhere.
+2. In its settings: **It comes** **When BTs catch someone**, **Where it comes** **30 m ahead of them**.
+3. Press **Enter** and walk into the BTs without holding your breath. Struggle free.
+4. Does the lion come, about 30 m ahead of you, on the ground and not in a rock? Or not at all, or twice?
+5. If they drag you all the way down instead, what happens then: the game's own catcher, yours, both?
+
 ### Wanted now: read what it says in your language
 
 Do you speak German, French, Spanish, Portuguese, Russian, Japanese, Korean or Chinese? Nobody who does has read these lines yet. Write down what sounds wrong or does not fit on its button, with a picture if you can, or
