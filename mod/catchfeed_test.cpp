@@ -40,7 +40,7 @@ int main(){
         std::vector<std::thread> ts;
         for(int p=0;p<P;++p)ts.emplace_back([&,p]{while(!go)std::this_thread::yield();for(int i=0;i<N;++i)r.push(ev(uint32_t(p*N+i),0));});
         std::set<uint32_t> seen;size_t popped=0;bool dup=false;Event e;
-        std::thread consumer([&]{while(!done||r.pop(e)){if(r.pop(e)){dup|=!seen.insert(e.id).second;++popped;}}});
+        std::thread consumer([&]{for(;;){const bool last=done;if(r.pop(e)){dup|=!seen.insert(e.id).second;++popped;}else if(last)return;}});
         go=true;for(auto& t:ts)t.join();done=true;consumer.join();
         while(r.pop(e)){dup|=!seen.insert(e.id).second;++popped;}
         CHECK(!dup);CHECK(popped+r.lost()==size_t(P*N));CHECK(popped>0);
