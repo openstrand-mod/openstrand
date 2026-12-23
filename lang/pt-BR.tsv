@@ -405,7 +405,7 @@ Comes back	Volta
 How often it returns.	Quantas vezes volta.
 Who meets them	Quem os encontra
 The same ones: all players near fight them together. Only the others: in a race or a match they come to the other runners, and not to who set them off.	Os mesmos: todos os jogadores por perto lutam juntos contra eles. Só os outros: numa corrida ou partida, eles vêm para os outros corredores, não para quem os acionou.
-Each their own	Cada um os seus
+Each their own	Cada um com os seus
 The same ones	Os mesmos
 Only the others	Só os outros
 {1} sent you trouble.	{1} mandou problemas para você.
@@ -1478,11 +1478,11 @@ Banned: their game is off the server, and neither it nor their launcher gets in 
 The ban is lifted: they can come back.	O banimento foi retirado: a pessoa pode voltar.
 Off the list. It comes back if somebody reports it again.	Fora da lista. Volta se alguém denunciar de novo.
 The job is off this server's list for good: a new version does not bring it back.	O trabalho saiu da lista deste servidor para sempre: uma versão nova não o traz de volta.
-Player  {1}:  what they write, told by {#2}  ({3})	Jogador  {1}:  o que escreve, dito por {#2}  ({3})
-Player  {1}:  how they play, told by {#2}  ({3})	Jogador  {1}:  como joga, dito por {#2}  ({3})
-Job  {1} by {2}:  its words, told by {#3}  ({4})	Trabalho  {1} de {2}:  o texto, dito por {#3}  ({4})
-Job  {1} by {2}:  cannot be finished, told by {#3}  ({4})	Trabalho  {1} de {2}:  não dá para terminar, dito por {#3}  ({4})
-Told by {1}.	Dito por {1}.
+Player  {1}:  what they write, told by {#2}  ({3})	Jogador  {1}:  o que escreve, denunciado por {#2}  ({3})
+Player  {1}:  how they play, told by {#2}  ({3})	Jogador  {1}:  como joga, denunciado por {#2}  ({3})
+Job  {1} by {2}:  its words, told by {#3}  ({4})	Trabalho  {1} de {2}:  o texto, denunciado por {#3}  ({4})
+Job  {1} by {2}:  cannot be finished, told by {#3}  ({4})	Trabalho  {1} de {2}:  não dá para terminar, denunciado por {#3}  ({4})
+Told by {1}.	Denunciado por {1}.
 What they wrote last in the chat:	O que a pessoa escreveu por último no chat:
 Rules	Regras
 Players (select one):	Jogadores (selecione um):
@@ -3779,7 +3779,7 @@ say nothing	não dizer nada
 Thanks	Valeu
 Need cargo help	Preciso de ajuda com a carga
 BTs here	EPs aqui
-Follow me	Siga-me
+Follow me	Me siga
 Watching {1}. Press Esc to return.	Assistindo {1}. Pressione Esc para voltar.
 Spectating (Esc to return)	Assistindo (Esc para voltar)
 Watching {1}	Assistindo {1}

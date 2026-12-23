@@ -634,7 +634,7 @@ choose one more; on the ground: a row to there	выберите ещё одну 
 Choose a thing first: Ctrl and click makes a row from it to there.	Сначала выберите вещь: Ctrl + щелчок создаёт ряд от неё до этого места.
 As many as this from one end to the other, evenly apart.	Столько штук от одного конца до другого, на равном расстоянии.
 a row to here	ряд досюда
-Y held	Держать Y
+Y held	Удерживайте Y
 Point at the ground to place it.	Укажите на землю, чтобы поставить.
 Point at something to delete it.	Укажите на что-нибудь, чтобы удалить.
 Choose something to copy first.	Сначала выберите, что копировать.
@@ -3779,7 +3779,7 @@ say nothing	ничего не говорить
 Thanks	Спасибо
 Need cargo help	Помогите с грузом
 BTs here	Здесь Твари
-Follow me	Иди за мной
+Follow me	Идите за мной
 Watching {1}. Press Esc to return.	Наблюдение за {1}. Esc — вернуться.
 Spectating (Esc to return)	Наблюдение (Esc — вернуться)
 Watching {1}	Наблюдение за {1}

@@ -774,7 +774,7 @@ See who is here and what there is to play	Mira quién está aquí y a qué se pu
 Hold it and say something: everyone reads it in their own language	Mantén pulsada y di algo: cada cual lo lee en su idioma
 Play a job from the list	Juega un trabajo de la lista
 Hold it to see every co-op key	Mantén pulsada: todas las teclas cooperativas
-Hold it to see the order you share and who carries what	Mantén pulsada: el pedido que compartís y quién lleva qué
+Hold it to see the order you share and who carries what	Mantén pulsada: el encargo que compartes y quién lleva qué
 Show the others where you stand; hold it to point at a place	Muestra a los demás dónde estás; mantén pulsada para señalar un lugar
 Build a job of your own, from the air	Crea tu propio trabajo, desde el aire
 1st this week	1.º esta semana
@@ -1478,11 +1478,11 @@ Banned: their game is off the server, and neither it nor their launcher gets in 
 The ban is lifted: they can come back.	Expulsión levantada: puede volver.
 Off the list. It comes back if somebody reports it again.	Fuera de la lista. Vuelve si alguien lo denuncia otra vez.
 The job is off this server's list for good: a new version does not bring it back.	El trabajo está fuera de la lista de este servidor para siempre: una versión nueva no lo devuelve.
-Player  {1}:  what they write, told by {#2}  ({3})	Jugador  {1}:  lo que escribe, dicho por {#2}  ({3})
-Player  {1}:  how they play, told by {#2}  ({3})	Jugador  {1}:  cómo juega, dicho por {#2}  ({3})
-Job  {1} by {2}:  its words, told by {#3}  ({4})	Trabajo  {1} de {2}:  su texto, dicho por {#3}  ({4})
-Job  {1} by {2}:  cannot be finished, told by {#3}  ({4})	Trabajo  {1} de {2}:  no se puede terminar, dicho por {#3}  ({4})
-Told by {1}.	Lo dijo: {1}.
+Player  {1}:  what they write, told by {#2}  ({3})	Jugador  {1}:  lo que escribe, denunciado por {#2}  ({3})
+Player  {1}:  how they play, told by {#2}  ({3})	Jugador  {1}:  cómo juega, denunciado por {#2}  ({3})
+Job  {1} by {2}:  its words, told by {#3}  ({4})	Trabajo  {1} de {2}:  su texto, denunciado por {#3}  ({4})
+Job  {1} by {2}:  cannot be finished, told by {#3}  ({4})	Trabajo  {1} de {2}:  no se puede terminar, denunciado por {#3}  ({4})
+Told by {1}.	Denunciado por {1}.
 What they wrote last in the chat:	Lo último que escribió en el chat:
 Rules	Reglas
 Players (select one):	Jugadores (elige uno):

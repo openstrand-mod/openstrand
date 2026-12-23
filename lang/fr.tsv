@@ -404,12 +404,12 @@ Comes back	Revient
 {#1} times	{#1} fois
 How often it returns.	Combien de fois il revient.
 Who meets them	Qui les rencontre
-The same ones: all players near fight them together. Only the others: in a race or a match they come to the other runners, and not to who set them off.	Les mêmes : tous les joueurs proches les combattent ensemble. Seulement les autres : dans une course ou un match, ils viennent aux autres coureurs, pas à qui les a déclenchés.
+The same ones: all players near fight them together. Only the others: in a race or a match they come to the other runners, and not to who set them off.	Les mêmes : tous les joueurs proches les combattent ensemble. Seulement les autres : dans une course ou un match, ils viennent aux autres coureurs, pas à la personne qui les a déclenchés.
 Each their own	Chacun les siens
 The same ones	Les mêmes
 Only the others	Seulement les autres
-{1} sent you trouble.	{1} vous envoie des ennuis.
-Another runner sent you trouble.	Un autre coureur vous envoie des ennuis.
+{1} sent you trouble.	{1} vous a envoyé des ennuis.
+Another runner sent you trouble.	Un autre coureur vous a envoyé des ennuis.
 Yes	Oui
 No	Non
 On	Activé
@@ -634,7 +634,7 @@ choose one more; on the ground: a row to there	choisissez-en un autre ; au sol :
 Choose a thing first: Ctrl and click makes a row from it to there.	Choisissez d’abord un élément : Ctrl + clic crée une rangée de lui jusque-là.
 As many as this from one end to the other, evenly apart.	Autant que ça, d’un bout à l’autre, à égale distance.
 a row to here	une rangée jusqu’ici
-Y held	Y maintenu
+Y held	Maintenez Y
 Point at the ground to place it.	Visez le sol pour le placer.
 Point at something to delete it.	Visez quelque chose pour le supprimer.
 Choose something to copy first.	Choisissez d’abord quelque chose à copier.
@@ -1476,12 +1476,12 @@ It is gone for everyone, and a new version does not bring it back.	Elle dispara�
 Hide a job	Masquer une mission
 Banned: their game is off the server, and neither it nor their launcher gets in again until you lift it. What they built stays; remove it under Players.	Banni : son jeu a quitté le serveur, et ni le jeu ni le lanceur n’y reviennent tant que vous ne levez pas le bannissement. Ce qui a été construit reste ; retirez-le sous Joueurs.
 The ban is lifted: they can come back.	Le bannissement est levé : cette personne peut revenir.
-Off the list. It comes back if somebody reports it again.	Retiré de la liste. Il revient si quelqu’un le signale à nouveau.
+Off the list. It comes back if somebody reports it again.	Retiré de la liste. Il revient si quelqu’un signale à nouveau la même chose.
 The job is off this server's list for good: a new version does not bring it back.	La mission est retirée pour de bon de la liste de ce serveur : une nouvelle version ne la ramène pas.
 Player  {1}:  what they write, told by {#2}  ({3})	Joueur  {1} :  ses messages, signalé par {#2}  ({3})
 Player  {1}:  how they play, told by {#2}  ({3})	Joueur  {1} :  sa façon de jouer, signalé par {#2}  ({3})
 Job  {1} by {2}:  its words, told by {#3}  ({4})	Mission  {1} de {2} :  son texte, signalé par {#3}  ({4})
-Job  {1} by {2}:  cannot be finished, told by {#3}  ({4})	Mission  {1} de {2} :  impossible à terminer, signalé par {#3}  ({4})
+Job  {1} by {2}:  cannot be finished, told by {#3}  ({4})	Mission  {1} de {2} :  impossible à terminer, signalée par {#3}  ({4})
 Told by {1}.	Signalé par {1}.
 What they wrote last in the chat:	Ses derniers messages dans le chat :
 Rules	Règles
@@ -3748,7 +3748,7 @@ Names in your own letters	Des noms dans vos lettres
 Your name, the names of jobs and what you search for take letters of any language.	Votre nom, les noms des missions et vos recherches acceptent les lettres de toutes les langues.
 F11 shows everyone on the server and what they do. One press sets you down beside them. Del silences or reports somebody.	F11 montre toutes les personnes du serveur et ce qu’elles font. Une touche vous pose à côté d’elles. Suppr met quelqu’un en sourdine ou le signale.
 Trouble for the others	Des ennuis pour les autres
-In a race or a match, enemies can come to everyone but the one who set them off.	Dans une course ou un match, les ennemis peuvent venir à tout le monde sauf à qui les a déclenchés.
+In a race or a match, enemies can come to everyone but the one who set them off.	Dans une course ou un match, les ennemis peuvent venir à tout le monde sauf à la personne qui les a déclenchés.
 A clear view while you build	Une vue dégagée pour construire
 The game's own display makes room while you build with F6. H shows every key, + and - change the size of the words.	L’affichage du jeu fait de la place quand vous construisez avec F6. H montre toutes les touches, + et - changent la taille du texte.
 A row in two clicks	Une rangée en deux clics

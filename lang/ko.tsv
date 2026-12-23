@@ -720,7 +720,7 @@ Publish	공개
 Publish again	다시 공개
 Version {#1} again	버전 {#1} 다시 열기
 The job as it was before version {#1}. What you have now is saved first, beside it	버전 {#1} 이전의 임무예요. 지금 것은 먼저 따로 저장돼요
-Version {#1} is back. Publish it again and it is the newest	버전 {#1}이 돌아왔어요. 다시 게시하면 최신이 돼요
+Version {#1} is back. Publish it again and it is the newest	버전 {#1}을(를) 되돌렸어요. 다시 공개하면 최신이 돼요
 It could not be saved first: {1}	먼저 저장하지 못했어요: {1}
 It cannot be saved as it is: {1}	이대로는 저장할 수 없어요: {1}
 The next version of it. Everyone who opens it gets this one	다음 버전이에요. 이후 여는 모두가 이 버전을 받아요
@@ -1465,7 +1465,7 @@ Hide this job...	이 임무 숨기기...
 Dealt with	처리함
 This server is from before v0.7.0 and takes no reports.	이 서버는 v0.7.0 이전 버전이라 신고를 받지 않아요.
 The reports did not come. Choose Refresh to ask again.	신고를 받지 못했어요. 새로 고침을 눌러 다시 확인하세요.
-Nobody reported anything. Players do that with F11: a player or a job, then Del.	신고가 없어요. 플레이어는 게임에서 F11로 플레이어나 임무을 고른 뒤 Del로 신고해요.
+Nobody reported anything. Players do that with F11: a player or a job, then Del.	신고가 없어요. 플레이어는 게임에서 F11로 플레이어나 임무를 고른 뒤 Del로 신고해요.
 Select one to read who said so and what was written.	하나를 고르면 누가 신고했는지, 무엇을 썼는지 볼 수 있어요.
 Select a report first.	먼저 신고를 고르세요.
 Ban {1} from this server?	{1} 님을 이 서버에서 차단할까요?
@@ -1477,7 +1477,7 @@ Hide a job	임무 숨기기
 Banned: their game is off the server, and neither it nor their launcher gets in again until you lift it. What they built stays; remove it under Players.	차단했어요. 상대의 게임이 서버에서 끊겼고, 차단을 풀 때까지 게임도 런처도 들어올 수 없어요. 지은 것은 남아요. 플레이어에서 없애세요.
 The ban is lifted: they can come back.	차단을 풀었어요. 다시 들어올 수 있어요.
 Off the list. It comes back if somebody reports it again.	목록에서 뺐어요. 누군가 다시 신고하면 돌아와요.
-The job is off this server's list for good: a new version does not bring it back.	임무을 이 서버 목록에서 완전히 뺐어요. 새 버전을 올려도 돌아오지 않아요.
+The job is off this server's list for good: a new version does not bring it back.	임무를 이 서버 목록에서 완전히 뺐어요. 새 버전을 올려도 돌아오지 않아요.
 Player  {1}:  what they write, told by {#2}  ({3})	플레이어  {1}:  쓴 글, 신고 {#2}명  ({3})
 Player  {1}:  how they play, told by {#2}  ({3})	플레이어  {1}:  플레이 방식, 신고 {#2}명  ({3})
 Job  {1} by {2}:  its words, told by {#3}  ({4})	임무  {1} (만든 이: {2}):  글, 신고 {#3}명  ({4})
