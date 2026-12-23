@@ -18,6 +18,7 @@ verification status is in [STATUS.md](STATUS.md).
   main server will have it. Seen live with two copies of the game.
 - **Silence or report somebody.** In F11 under **Who is here**, **Del** (**X** on a controller) on a player: leave out their chat, quick chat, calls, pings and invitations, in your game only; or tell the owner of the server what they
   write or how they play. **Del** on a job reports the job. Whoever hosts reads the reports in the launcher under **Server owner**, and can ban a player or take a job off the list there. Needs a server of this version. Not seen live.
+- **The three best porters of the week** wear their place on their name tag, for everyone on the server. Not seen live.
 - **A row in two clicks.** Place one thing, hold **Ctrl** and click where its row ends (on a controller: hold **Y**): a fence, a wall or a street of ruins stands there end to end, checkpoints, enemies or cargo evenly between the two ends. **In a row** in the settings changes how
   many. Seen live.
 - **Send trouble to the others.** In a race or a match, enemies and bosses can come to every runner but the one who set them off (**Who meets them**: **Only the others**). Get to a checkpoint first, and the MULEs wait for the rest. Not seen live.

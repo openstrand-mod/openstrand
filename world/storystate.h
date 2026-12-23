@@ -5,6 +5,7 @@
 // decisions, the typed blockers and the enumerated options once, here, for the mod and the server alike; document()
 // writes the JSON at read time, so ages and countdowns are those of the read, not of the build.
 // Players are named by their server party (partyOf: the number the server gives every event of theirs), never by account.
+#include "../common/utf8.h"
 #include "../common/json.h"
 #include "../common/hash.h"
 #include "storycases.h"
@@ -86,7 +87,7 @@ inline bool held(const std::string& where){return where=="porter"||where=="vehic
 inline bool ended(const std::string& where){return where=="delivered"||where=="gone"||where=="lost";}
 inline void name(State& s,int64_t party,const std::string& n){
     if(party<=0||(!s.players.count(party)&&s.players.size()>=PlayersMax))return;
-    auto& p=s.players[party];p.party=party;if(p.name.empty())p.name=n.substr(0,64);
+    auto& p=s.players[party];p.party=party;if(p.name.empty())p.name=unicode::first(n,48);
 }
 }
 

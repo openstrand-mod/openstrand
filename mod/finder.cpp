@@ -221,6 +221,7 @@ overlay::Catalogue Finder::catalogue(const Run& run,unsigned region,uint64_t now
             k.name=h.name;k.icon=icons::Person;k.tint=can?Mint:Grey;k.tag=h.metres<0?"":h.metres<100?"Near you":far(h.metres);
             const jobclient::Building* room=nullptr;for(auto& r:rooms_)if(r.by==h.name)room=&r;
             k.text=j?w->second.team?"Is in "+j->name+" right now.":"Wants to play "+j->name+". Join under Right now.":room?"Is building \""+room->name+"\". Build along under Right now.":"Is out in the world.";
+            if(const auto m=jobclient::medalOf(week_,h.id);!m.empty())k.facts=m;
             if(can)k.text+=" You are set down beside them; Go back, under Right now, brings you here again.";else k.text+=" "+whyNot(h);for(auto& [n,t]:{std::pair{h.likes,h.likes>0?grouped(h.likes)+" likes":std::string()},{h.walked,h.walked>=1000?grouped(h.walked/1000)+" km travelled":std::string()},{h.pieces,h.pieces>0?grouped(h.pieces)+" pieces of cargo":std::string()}})if(n>0&&!t.empty())k.facts+=(k.facts.empty()?"":"|")+t;
             const bool still=quiet_.count(h.id);if(still)k.tag="Silenced";k.also={pad_?"X":"Del",still?"hear or report":"silence or report"};
             if(!k.facts.empty())k.about="As a porter";k.verb=can?"Go to them":"Not right now";c.cards.push_back(k);continue;}

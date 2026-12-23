@@ -171,7 +171,8 @@ std::string serviceRefusal(const Session& s){
 }
 std::string config(const Session& s) {
     if(!s.secret)throw std::runtime_error("A session needs a nonzero number.");
-    if(s.name.empty()||s.name.size()>32)throw std::runtime_error("Your name must have 1..32 characters.");
+    if(s.name.empty())throw std::runtime_error("Type your name first.");
+    if(s.name.size()>32)throw std::runtime_error("Your name is too long. There is room for 32 Latin letters, 16 Cyrillic or 10 Chinese, Japanese or Korean ones.");   // bytes: the relay's frame has that many
     if(!unicode::playerText(s.name,32)||s.name.find_first_of("\"\\")!=std::string::npos)throw std::runtime_error("Use a name without quotation marks, backslashes or invisible characters.");
 #ifndef MUTANT_GROUP_PEER
     if(s.group!=Group::None){

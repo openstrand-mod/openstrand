@@ -1,3 +1,4 @@
+#include "../common/utf8.h"
 #include "rival.h"
 #include "../world/json.h"
 #include <algorithm>
@@ -11,7 +12,7 @@ std::optional<Best> bestOf(const std::string& body,const jobs::Job& job,std::str
     auto no=[&](const char* w){if(why)*why=w;return std::optional<Best>();};
     try{
         const auto v=json::parse(body);Best b;b.id=v.get("id").string();b.digest=v.get("digest").string();b.mode=v.get("mode").string();b.name=v.get("name").string();b.mine=v.get("mine").boolean();
-        if(b.name.size()>64)b.name.resize(64);
+        b.name=unicode::first(b.name,48);
         for(char& c:b.name)if(static_cast<unsigned char>(c)<0x20)c=' ';
         if(!v.get("ms").isInt()||v.get("ms").integer()<=0)return no("no time");
         b.ms=uint64_t(v.get("ms").integer());std::string bad;const auto t=jobs::decodeTrack(v.get("track").string(),job.start.at,&bad);if(!t)return no("the track cannot be read");

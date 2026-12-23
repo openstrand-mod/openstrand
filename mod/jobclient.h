@@ -38,8 +38,10 @@ struct Building { std::string id,name,by;unsigned building=0; };           // a 
 std::vector<Building> buildingOf(const std::string& body);
 std::vector<Listed> listOf(const std::string& body);
 // The porters of the week: the ten best, and this player's own row wherever it is.
-struct Porter { unsigned place=0;std::string name;int64_t points=0,jobs=0,wins=0,best=0,made=0;bool mine=false; };
+struct Porter { uint64_t id=0;unsigned place=0;std::string name;int64_t points=0,jobs=0,wins=0,best=0,made=0;bool mine=false; };
 struct Week { std::vector<Porter> rows;int64_t left=0,players=0; };   // left: seconds
+// The place a player has this week, as his name tag and his card say it: "1st this week"; "" beyond the third, or not known.
+std::string medalOf(const std::optional<Week>&,uint64_t id);
 std::optional<Week> weekOf(const std::string& body);                  // nothing: a server without it
 struct Got { std::string job,digest,paste;bool mine=false; };             // job: the canonical document as JSON text
 std::optional<Got> jobOf(const std::string& body,std::string* why=nullptr);

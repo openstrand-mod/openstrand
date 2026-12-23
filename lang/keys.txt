@@ -760,6 +760,9 @@ Deliveries and races
 Fights
 Everything
 Porters of the week
+1st this week
+2nd this week
+3rd this week
 {#1} point
 {#1} points
 {#1} job done
@@ -1878,7 +1881,8 @@ The group server's rules are Friends, Solo archive or Public.
 This server's rules turn test mode on, so your game cannot stay on its own online service here.
 This server gave your game no token, so your game cannot stay on its own online service here.
 Turn off "Stay on the game's own online service" to play on this server.
-Your name must have 1..32 characters.
+Your name is too long. There is room for 32 Latin letters, 16 Cyrillic or 10 Chinese, Japanese or Korean ones.
+Type your name first.
 Use a name without quotation marks, backslashes or invisible characters.
 The host port must be 1024..65435.
 The group server's address must be a numeric IPv4 address.
@@ -3678,13 +3682,13 @@ In your own language
 German, French, Spanish, Portuguese, Russian, Japanese, Korean and Chinese, in the launcher and in the game. Settings, Language chooses another.
 Names in your own letters
 Your name, the names of jobs and what you search for take letters of any language.
-F11 shows everyone on the server and what they do. One press sets you down beside them, and Go back brings you back.
+F11 shows everyone on the server and what they do. One press sets you down beside them. Del silences or reports somebody.
+Trouble for the others
+In a race or a match, enemies can come to everyone but the one who set them off.
 A clear view while you build
 The game's own display makes room while you build with F6. H shows every key, + and - change the size of the words.
 A row in two clicks
 Place one thing, hold Ctrl and click where its row ends: a fence, a wall, checkpoints or enemies.
-Try only these
-Choose enemies and press Ctrl and Enter: only they come, at once.
 
 # ==== First steps: a small list on the first flights, a key and what it does (firststeps.h)
 First steps

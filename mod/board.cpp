@@ -1,3 +1,4 @@
+#include "../common/utf8.h"
 #include "board.h"
 #include "image.h"
 #include "../world/board.h"
@@ -80,7 +81,7 @@ std::vector<std::string> lines(const std::string& response){
         if(v.get("players").items().size()>world::board::PlayersMax)throw std::runtime_error("board players");
         for(auto& p:v.get("players").items()){
             auto summary=json::Value::object();summary.set("orders",p.get("orders"));world::board::summary(summary);
-            std::string name=p.get("name").string();if(name.size()>64)name.resize(64);
+            std::string name=p.get("name").string();name=unicode::first(name,48);
             name.erase(std::remove_if(name.begin(),name.end(),[](unsigned char c){return c<32||c==127;}),name.end());
             if(name.empty())name="Player";
             for(auto& o:p.get("orders").items()){

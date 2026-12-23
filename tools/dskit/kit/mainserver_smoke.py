@@ -77,14 +77,14 @@ def prepare(c, ident):
     try: report['launcher_exit' + name] = p.wait(timeout=60)
     except subprocess.TimeoutExpired: p.kill(); report['launcher_exit' + name] = 'timeout (an error dialog?)'
     require('launcher_wrote_config' + name, report['launcher_exit' + name] == 0 and c.mod.stat().st_mtime_ns != before)
-    d = json.loads(c.mod.read_text())
+    d = json.loads(c.mod.read_text(encoding='utf-8'))
     report['config' + name] = {k: d.get(k) for k in ('jobs', 'strandbox', 'strandbox_key', 'job_finder', 'play_key', 'job_links', 'overlay', 'travel', 'debug_menu', 'test_mode', 'virtual_pad', 'puppet_probe')}
     check('players_parts_on' + name, d.get('jobs') is True and d.get('strandbox') is True and d.get('job_links') is True and d.get('travel') is True and bool(d.get('job_token')))
     check('tests_parts_off' + name, not any(d.get(k) for k in ('debug_menu', 'virtual_pad', 'auto_continue')))
     d['auto_continue'] = True                                                 # the only addition: the save loads by itself
     if MEET: d['puppet_probe'] = True                                         # and here the lab's lines, to put one of the two somewhere else
     if PART == 'strangers' and c.slot: d['language'] = 'de'
-    tmp = c.mod.with_suffix('.tmp'); tmp.write_text(json.dumps(d)); tmp.replace(c.mod)
+    tmp = c.mod.with_suffix('.tmp'); tmp.write_text(json.dumps(d, ensure_ascii=False), encoding='utf-8'); tmp.replace(c.mod)   # escapes are refused: the launcher writes the letters themselves
 
 
 def alone():
@@ -152,7 +152,7 @@ def strangers():
     finder(0, 'press'); shelf = until(lambda: (lambda t: t if 'Who is here, 1 cards' in t else None)(finder(0, 'state') if 'Who is here' in finder(0, 'state') else finder(0, 'key', 'pgup')), 60); report['shelf'] = shelf; require('sees_the_other', bool(shelf)); ds(0, 'shot', 'str-shelf')
     finder(0, 'key', 'more'); ds(0, 'shot', 'str-choices'); m0 = len(modlog(0)); report['silenced'] = finder(0, 'key', 'enter'); check('silenced', said(r'^SILENCED \d+ Bob', 5, m0) and 'Silenced' in report['silenced']); ds(0, 'shot', 'str-silenced')
     finder(0, 'key', 'back'); m = quick(1, 3, 'unheard'); check('hears_nothing', not re.search(r'^QUICKCHAT from', since(0, m[0]), re.M)); check('it_was_sent', 'QUICKCHAT sent: Over here' in since(1, m[1]))
-    check('kept', 'Bob' in (COPIES[0].inst / 'redirect-data/mod/silenced.txt').read_text())
+    check('kept', 'Bob' in (COPIES[0].inst / 'redirect-data/mod/silenced.txt').read_text(encoding='utf-8'))
     # ... tells the owner, and hears him again.
     finder(0, 'press'); until(lambda: (lambda t: t if 'Who is here' in t else None)(finder(0, 'state') if 'Who is here' in finder(0, 'state') else finder(0, 'key', 'pgup')), 30)
     m0 = len(modlog(0)); finder(0, 'key', 'more'); finder(0, 'key', 'right'); finder(0, 'key', 'enter'); check('report_taken', said(r'^FINDER report: 200', 10, m0)); ds(0, 'shot', 'str-reported')

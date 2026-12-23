@@ -760,6 +760,9 @@ Deliveries and races	Livraisons et courses
 Fights	Combats
 Everything	Tout
 Porters of the week	Porteurs de la semaine
+1st this week	1er cette semaine
+2nd this week	2e cette semaine
+3rd this week	3e cette semaine
 {#1} point	{#1} point
 {#1} points	{#1} points
 {#1} job done	{#1} mission terminée
@@ -1910,7 +1913,8 @@ The group server's rules are Friends, Solo archive or Public.	Les règles du ser
 This server's rules turn test mode on, so your game cannot stay on its own online service here.	Les règles de ce serveur activent le mode test : votre jeu ne peut donc pas rester sur son service en ligne ici.
 This server gave your game no token, so your game cannot stay on its own online service here.	Ce serveur n’a donné aucun jeton à votre jeu : il ne peut donc pas rester sur son service en ligne ici.
 Turn off "Stay on the game's own online service" to play on this server.	Désactivez « Rester sur le service en ligne du jeu » pour jouer sur ce serveur.
-Your name must have 1..32 characters.	Votre nom doit avoir de 1 à 32 caractères.
+Your name is too long. There is room for 32 Latin letters, 16 Cyrillic or 10 Chinese, Japanese or Korean ones.	Votre nom est trop long. Il y a de la place pour 32 lettres latines, 16 cyrilliques ou 10 caractères chinois, japonais ou coréens.
+Type your name first.	Saisissez d’abord votre nom.
 Use a name without quotation marks, backslashes or invisible characters.	Utilisez un nom sans guillemets, sans barres obliques inverses et sans caractères invisibles.
 The host port must be 1024..65435.	Le port de l’hôte doit être entre 1024 et 65435.
 The group server's address must be a numeric IPv4 address.	L’adresse du serveur de groupe doit être une adresse IPv4 numérique.
@@ -3717,13 +3721,13 @@ In your own language	Dans votre langue
 German, French, Spanish, Portuguese, Russian, Japanese, Korean and Chinese, in the launcher and in the game. Settings, Language chooses another.	Allemand, français, espagnol, portugais, russe, japonais, coréen et chinois, dans le lanceur et dans le jeu. Paramètres, Langue permet d’en choisir une autre.
 Names in your own letters	Des noms dans vos lettres
 Your name, the names of jobs and what you search for take letters of any language.	Votre nom, les noms des missions et vos recherches acceptent les lettres de toutes les langues.
-F11 shows everyone on the server and what they do. One press sets you down beside them, and Go back brings you back.	F11 montre tous les joueurs du serveur et ce qu’ils font. Une pression vous dépose près d’eux, et Revenir vous ramène.
+F11 shows everyone on the server and what they do. One press sets you down beside them. Del silences or reports somebody.	F11 montre toutes les personnes du serveur et ce qu’elles font. Une touche vous pose à côté d’elles. Suppr met quelqu’un en sourdine ou le signale.
+Trouble for the others	Des ennuis pour les autres
+In a race or a match, enemies can come to everyone but the one who set them off.	Dans une course ou un match, les ennemis peuvent venir à tout le monde sauf à qui les a déclenchés.
 A clear view while you build	Une vue dégagée pour construire
 The game's own display makes room while you build with F6. H shows every key, + and - change the size of the words.	L’affichage du jeu fait de la place quand vous construisez avec F6. H montre toutes les touches, + et - changent la taille du texte.
 A row in two clicks	Une rangée en deux clics
 Place one thing, hold Ctrl and click where its row ends: a fence, a wall, checkpoints or enemies.	Placez un élément, maintenez Ctrl et cliquez où la rangée doit finir : clôture, mur, points de passage ou ennemis.
-Try only these	Essayer seulement ceux-ci
-Choose enemies and press Ctrl and Enter: only they come, at once.	Choisissez des ennemis et appuyez sur Ctrl et Entrée : eux seuls arrivent, aussitôt.
 
 # ==== First steps: a small list on the first flights, a key and what it does (firststeps.h)
 First steps	Premiers pas

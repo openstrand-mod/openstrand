@@ -763,6 +763,9 @@ Deliveries and races	配達とレース
 Fights	戦闘
 Everything	すべて
 Porters of the week	今週のポーター
+1st this week	今週1位
+2nd this week	今週2位
+3rd this week	今週3位
 {#1} point	{#1}ポイント
 {#1} points	{#1}ポイント
 {#1} job done	{#1}件のジョブ達成
@@ -1913,7 +1916,8 @@ The group server's rules are Friends, Solo archive or Public.	グループサー
 This server's rules turn test mode on, so your game cannot stay on its own online service here.	このサーバーのルールはテストモードがオンのため、ここではゲーム本来のオンラインサービスに接続したままにできません。
 This server gave your game no token, so your game cannot stay on its own online service here.	このサーバーがゲームにトークンを渡さなかったため、ここではゲーム本来のオンラインサービスに接続したままにできません。
 Turn off "Stay on the game's own online service" to play on this server.	このサーバーで遊ぶには、「ゲーム本来のオンラインサービスに接続したままにする」をオフにしてください。
-Your name must have 1..32 characters.	名前は1〜32文字にしてください。
+Your name is too long. There is room for 32 Latin letters, 16 Cyrillic or 10 Chinese, Japanese or Korean ones.	名前が長すぎます。半角英字なら32文字、キリル文字なら16文字、日本語・中国語・韓国語なら10文字まで入ります。
+Type your name first.	先に名前を入力してください。
 Use a name without quotation marks, backslashes or invisible characters.	引用符、バックスラッシュ、見えない文字を使わない名前にしてください。
 The host port must be 1024..65435.	ホストのポートは1024..65435にしてください。
 The group server's address must be a numeric IPv4 address.	グループサーバーのアドレスは、数字のIPv4アドレスにしてください。
@@ -3720,13 +3724,13 @@ In your own language	あなたの言語で
 German, French, Spanish, Portuguese, Russian, Japanese, Korean and Chinese, in the launcher and in the game. Settings, Language chooses another.	ドイツ語、フランス語、スペイン語、ポルトガル語、ロシア語、日本語、韓国語、中国語に、ランチャーとゲームの両方で対応。「設定」の「言語」で切り替えられます。
 Names in your own letters	自分の文字で名前を
 Your name, the names of jobs and what you search for take letters of any language.	名前、ジョブの名前、検索する言葉に、どの言語の文字でも使えます。
-F11 shows everyone on the server and what they do. One press sets you down beside them, and Go back brings you back.	F11でサーバーにいる全員と、その行動が見られます。1回押すとそばに降り、「戻る」で元の場所に戻れます。
+F11 shows everyone on the server and what they do. One press sets you down beside them. Del silences or reports somebody.	F11でサーバーにいる全員と、していることが見えます。ボタン一つで隣に行けます。Delでミュートや通報ができます。
+Trouble for the others	ほかの人に厄介ごとを
+In a race or a match, enemies can come to everyone but the one who set them off.	レースやマッチで、敵を作動させた本人以外のところに出現させられます。
 A clear view while you build	建設中もすっきりした視界
 The game's own display makes room while you build with F6. H shows every key, + and - change the size of the words.	F6で建設している間は、ゲーム本来の表示が場所を空けます。Hで全キーを表示、+と-で文字の大きさを変えられます。
 A row in two clicks	2クリックで列を作る
 Place one thing, hold Ctrl and click where its row ends: a fence, a wall, checkpoints or enemies.	1つ置いて、Ctrlを押しながら列の終わりをクリック：柵、壁、チェックポイント、敵に使えます。
-Try only these	これだけ試す
-Choose enemies and press Ctrl and Enter: only they come, at once.	敵を選んでCtrl+Enterを押すと、それだけが一度に出現します。
 
 # ==== First steps: a small list on the first flights, a key and what it does (firststeps.h)
 First steps	はじめの一歩

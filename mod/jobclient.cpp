@@ -1,3 +1,4 @@
+#include "../common/utf8.h"
 #include "jobclient.h"
 #include "../core/api.h"
 #include "../world/json.h"
@@ -49,20 +50,23 @@ std::vector<Listed> listOf(const std::string& body){
         out.push_back(l);}
     if(const auto& t=v->get("today");t.isObject())for(auto& l:out)if(!l.trial&&!l.id.empty()&&l.id==t.get("id").string()){
         l.today=true;l.todayLeft=std::clamp<int64_t>(t.get("left").integer(),0,86400);l.todayPlayers=std::clamp<int64_t>(t.get("players").integer(),0,100000);
-        if(const auto& b=t.get("board");b.isArray()&&!b.items().empty()){const auto& r=b.items()[0];l.todayBest=r.get("name").string().substr(0,48)+", "+(r.has("points")?std::to_string(r.get("points").integer())+" points":route::clock(uint64_t(std::max<int64_t>(0,r.get("ms").integer()))));}}
+        if(const auto& b=t.get("board");b.isArray()&&!b.items().empty()){const auto& r=b.items()[0];l.todayBest=unicode::first(r.get("name").string(),48)+", "+(r.has("points")?std::to_string(r.get("points").integer())+" points":route::clock(uint64_t(std::max<int64_t>(0,r.get("ms").integer()))));}}
     return out;
 }
+std::string medalOf(const std::optional<Week>& w,uint64_t id){
+    if(w&&id)for(auto& r:w->rows)if(r.id==id&&r.place>=1&&r.place<=3&&r.points>0)return r.place==1?"1st this week":r.place==2?"2nd this week":"3rd this week";
+    return {};}
 std::optional<Week> weekOf(const std::string& body){
     const auto v=parsed(body);if(!v||!v->get("week").isObject())return std::nullopt;
     const auto& w=v->get("week");Week out;auto count=[](const json::Value& x,const char* k){return std::clamp<int64_t>(x.get(k).integer(),0,1000000);};
     out.left=std::clamp<int64_t>(w.get("left").integer(),0,7*86400);out.players=count(w,"players");
-    auto row=[&](const json::Value& r){Porter p;p.place=unsigned(count(r,"place"));p.name=r.get("name").string().substr(0,48);p.points=count(r,"points");p.jobs=count(r,"jobs");p.wins=count(r,"wins");p.best=count(r,"best");p.made=count(r,"made");return p;};
+    auto row=[&](const json::Value& r){Porter p;p.place=unsigned(count(r,"place"));p.name=unicode::first(r.get("name").string(),48);p.points=count(r,"points");p.jobs=count(r,"jobs");p.wins=count(r,"wins");p.best=count(r,"best");p.made=count(r,"made");if(r.get("id").isString())p.id=std::strtoull(r.get("id").string().c_str(),nullptr,10);return p;};
     for(auto& r:w.get("rows").items())if(out.rows.size()<10&&r.isObject())out.rows.push_back(row(r));
     if(const auto& m=w.get("me");m.isObject()){auto p=row(m);p.mine=true;bool there=false;for(auto& x:out.rows)if(x.place==p.place)there=x.mine=true;if(!there&&p.place)out.rows.push_back(p);}
     return out;}
 std::vector<Building> buildingOf(const std::string& body){
     std::vector<Building> v;const auto l=parsed(body);if(!l)return v;
-    for(auto& r:l->get("builds").items()){const auto& id=r.get("id").string();const auto n=r.get("building").integer();if(id.empty()||id.size()>24||v.size()>=16)continue;v.push_back({id,r.get("name").string().substr(0,jobs::NameMax),r.get("by").string().substr(0,48),unsigned(n>0&&n<1000?n:0)});}
+    for(auto& r:l->get("builds").items()){const auto& id=r.get("id").string();const auto n=r.get("building").integer();if(id.empty()||id.size()>24||v.size()>=16)continue;v.push_back({id,unicode::first(r.get("name").string(),jobs::NameMax),unicode::first(r.get("by").string(),48),unsigned(n>0&&n<1000?n:0)});}
     return v;}
 std::vector<Asking> askingOf(const std::string& body){
     std::vector<Asking> out;auto v=parsed(body);if(!v)return out;

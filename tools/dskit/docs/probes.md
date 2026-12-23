@@ -265,7 +265,9 @@ smokes are in [group-smokes.md](group-smokes.md).
   loopback), with the config the launcher writes for **Play online** (`--play-online --main-server`). Only `auto_continue` is added, so
   what depends on the debug menu, test mode or the scripted pad fails here. **F6**, **P**, a name, published, the link on the clipboard, **F11**, all with
   real key presses: the game has to stay in front. `MAINSERVER_PARTS=meet`: both copies, as two players with keys of their own; s0 finds the
-  other under **Who is here**, goes to them 900 m away, and goes back (the lab's lines are on in this one).
+  other under **Who is here**, goes to them 900 m away, and goes back (the lab's lines are on in this one). `MAINSERVER_PARTS=strangers`: the same two
+  side by side, one named in Cyrillic and Chinese, the other's mod in German: a ready line of the quick chat both ways, one silences and reports the
+  other, the server's owner reads the report on the command line and closes it.
 - **`linked`** (about 5 minutes). Two copies, each on its own `openstrand-server` ("north" for s0, "south" for s1), the
   servers linked with `--link-presence yes`, both games in broadcast mode pointed only at their own server. Each must show the
   other with their server in the name (the mod logs the name's length: 21 and 17 bytes), and stopping south must drop s1 from

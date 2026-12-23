@@ -1,3 +1,4 @@
+#include "../common/utf8.h"
 #include "cutscenevote.h"
 #include "../world/json.h"
 #include <algorithm>
@@ -203,7 +204,7 @@ void Vote::hear(const groupevents::Answer& a,uint64_t at){
             if(peers_.size()>=PeersMax||mineOf>=PerPeerMax)continue;
 #endif
             if(!flood(e.party,now))continue;
-            Peer p;p.party=e.party;p.key=e.key;p.gen=gen;p.seq=seq;p.state=state;p.flags=flags;p.entered=entered;p.said=said;p.name=e.name.substr(0,64);
+            Peer p;p.party=e.party;p.key=e.key;p.gen=gen;p.seq=seq;p.state=state;p.flags=flags;p.entered=entered;p.said=said;p.name=unicode::first(e.name,48);
             if(state==Decided||state==LeftDecided)p.decided=said;
             if(voter(state))p.votedAt=said;
             peers_[id]=p;continue;
@@ -214,7 +215,7 @@ void Vote::hear(const groupevents::Answer& a,uint64_t at){
 #endif
         if(gen>p.gen){
             if(!flood(e.party,now))continue;
-            p=Peer{};p.party=e.party;p.key=e.key;p.gen=gen;p.seq=seq;p.state=state;p.flags=flags;p.entered=entered;p.said=said;p.name=e.name.substr(0,64);
+            p=Peer{};p.party=e.party;p.key=e.key;p.gen=gen;p.seq=seq;p.state=state;p.flags=flags;p.entered=entered;p.said=said;p.name=unicode::first(e.name,48);
             if(state==Decided||state==LeftDecided)p.decided=said;
             if(voter(state))p.votedAt=said;
             continue;
@@ -235,7 +236,7 @@ void Vote::hear(const groupevents::Answer& a,uint64_t at){
 #ifndef MUTANT_CUTSCENE_VOTEDAT
         if(voter(state)&&!voter(p.state))p.votedAt=said;
 #endif
-        p.seq=seq;p.state=state;p.flags=flags;p.said=std::max(p.said,said);if(!e.name.empty())p.name=e.name.substr(0,64);
+        p.seq=seq;p.state=state;p.flags=flags;p.said=std::max(p.said,said);if(!e.name.empty())p.name=unicode::first(e.name,48);
         if((state==Decided||state==LeftDecided)&&!wasDecided)p.decided=said;
     }
 }

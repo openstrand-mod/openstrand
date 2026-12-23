@@ -641,6 +641,8 @@ namespace mod_runtime {
         // Every other player whose body exists (key: the player's id), with the name that player sent.
         if(bodyTags&&otherBodies)for(auto& n:mod::others::labels(othersShown,*otherBodies,[this](uint64_t id)->uint64_t{return charTagBody(id);}))named.push_back(std::move(n));
         for(auto& n:named)if(n.body)n.body=mod::charlooks::tagBody(n.body,charTagBody(n.key));   // a player drawn as a character: the tag on that body
+        // The three best porters of the week wear their place (the finder reads the list from the server).
+        if(finder&&finder->week())for(auto& n:named)if(n.body&&n.key)if(const auto m=mod::jobclient::medalOf(finder->week(),n.key);!m.empty())n.name+=u" ("+feedWords(mod::nametag::fromUtf8(m))+u")";
         // group_roster: the watched player's name marked on his tag (roster.h).
         if(roster&&roster->watching())for(auto& n:named)if(n.key==roster->watching()&&n.body)n.name=u">> "+n.name+u" <<";
         // group_signals: each player's blood and stamina after his name, from his presence (groupsignals.h).

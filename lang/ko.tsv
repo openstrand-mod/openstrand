@@ -760,6 +760,9 @@ Deliveries and races	배달과 경주
 Fights	전투
 Everything	전체
 Porters of the week	이번 주의 포터
+1st this week	이번 주 1위
+2nd this week	이번 주 2위
+3rd this week	이번 주 3위
 {#1} point	{#1}점
 {#1} points	{#1}점
 {#1} job done	임무 {#1}회 완료
@@ -1910,7 +1913,8 @@ The group server's rules are Friends, Solo archive or Public.	그룹 서버의 �
 This server's rules turn test mode on, so your game cannot stay on its own online service here.	이 서버의 규칙이 테스트 모드를 켜서 여기서는 게임이 자체 온라인 서비스에 머물 수 없어요.
 This server gave your game no token, so your game cannot stay on its own online service here.	이 서버가 게임에 토큰을 주지 않아서 여기서는 게임이 자체 온라인 서비스에 머물 수 없어요.
 Turn off "Stay on the game's own online service" to play on this server.	이 서버에서 플레이하려면 “게임 자체 온라인 서비스 유지”를 꺼요.
-Your name must have 1..32 characters.	이름은 1~32자여야 해요.
+Your name is too long. There is room for 32 Latin letters, 16 Cyrillic or 10 Chinese, Japanese or Korean ones.	이름이 너무 길어요. 라틴 문자는 32자, 키릴 문자는 16자, 한국어·중국어·일본어는 10자까지 들어가요.
+Type your name first.	먼저 이름을 입력하세요.
 Use a name without quotation marks, backslashes or invisible characters.	따옴표, 백슬래시, 보이지 않는 문자가 없는 이름을 써요.
 The host port must be 1024..65435.	호스트 포트는 1024..65435여야 해요.
 The group server's address must be a numeric IPv4 address.	그룹 서버 주소는 숫자 IPv4 주소여야 해요.
@@ -3717,13 +3721,13 @@ In your own language	내 언어로
 German, French, Spanish, Portuguese, Russian, Japanese, Korean and Chinese, in the launcher and in the game. Settings, Language chooses another.	런처와 게임에서 독일어, 프랑스어, 스페인어, 포르투갈어, 러시아어, 일본어, 한국어, 중국어를 쓸 수 있어요. 설정의 언어에서 다른 언어를 골라요.
 Names in your own letters	내 문자로 된 이름
 Your name, the names of jobs and what you search for take letters of any language.	이름, 임무 이름, 검색어에 어떤 언어의 문자든 쓸 수 있어요.
-F11 shows everyone on the server and what they do. One press sets you down beside them, and Go back brings you back.	F11을 누르면 서버의 모든 사람과 그들이 하는 일이 보여요. 한 번 누르면 그 옆에 내려놓고, 돌아가기를 누르면 다시 돌아와요.
+F11 shows everyone on the server and what they do. One press sets you down beside them. Del silences or reports somebody.	F11은 서버의 모든 사람과 하는 일을 보여 줘요. 한 번 누르면 그 옆으로 가요. Del로 음소거하거나 신고해요.
+Trouble for the others	다른 사람에게 골칫거리를
+In a race or a match, enemies can come to everyone but the one who set them off.	레이스나 매치에서 적이 작동시킨 사람만 빼고 모두에게 나타날 수 있어요.
 A clear view while you build	만드는 동안 깔끔한 화면
 The game's own display makes room while you build with F6. H shows every key, + and - change the size of the words.	F6으로 만드는 동안 게임 자체 화면이 자리를 비켜요. H로 모든 키를 보고, +와 -로 글자 크기를 바꿔요.
 A row in two clicks	두 번 클릭으로 한 줄
 Place one thing, hold Ctrl and click where its row ends: a fence, a wall, checkpoints or enemies.	물건 하나를 놓고 Ctrl을 누른 채 줄이 끝날 곳을 클릭해요. 울타리, 벽, 체크포인트, 적을 놓을 수 있어요.
-Try only these	이것들만 시험
-Choose enemies and press Ctrl and Enter: only they come, at once.	적을 고르고 Ctrl과 Enter를 누르면 그들만 바로 나와요.
 
 # ==== First steps: a small list on the first flights, a key and what it does (firststeps.h)
 First steps	첫걸음

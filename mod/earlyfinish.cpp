@@ -1,3 +1,4 @@
+#include "../common/utf8.h"
 #include "earlyfinish.h"
 #include <algorithm>
 namespace mod::earlyfinish {
@@ -174,7 +175,7 @@ void Finish::hear(const groupevents::Answer& a,uint64_t now){
 #endif
             const bool same=o.nonce==e.value;
             o.stamp=e.stamp;o.nonce=e.value;o.cases=e.data.size();o.units.assign(e.data.begin(),e.data.end());
-            o.name=e.name.empty()?"A player":e.name.substr(0,64);
+            o.name=e.name.empty()?"A player":unicode::first(e.name,48);
             // A repeat never makes a question longer.
 #ifndef MUTANT_EARLY_LONGER
             if(same)continue;

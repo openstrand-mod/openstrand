@@ -28,6 +28,7 @@ public:
     void jobs(std::vector<jobclient::Listed>);                                     // the server's list
     void asking(const std::vector<jobclient::Asking>&,uint64_t now);               // and who wants to play
     void week(std::optional<jobclient::Week> w){week_=std::move(w);}               // the porters of the week
+    const std::optional<jobclient::Week>& week() const {return week_;}
     void here(std::vector<travel::Here> v){here_=std::move(v);std::stable_sort(here_.begin(),here_.end(),[](auto& a,auto& b){return (a.metres<0?1e9:a.metres)<(b.metres<0?1e9:b.metres);});}   // who else is on the server, the nearest first
     void building(std::vector<jobclient::Building> v){rooms_=std::move(v);}        // jobs that others build together now
     bool heard(uint64_t player,uint32_t digest,uint64_t now);                      // a wish just told; true: the list has to be read again (not known, or no name)

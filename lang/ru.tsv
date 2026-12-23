@@ -760,6 +760,9 @@ Deliveries and races	Доставки и гонки
 Fights	Бои
 Everything	Всё
 Porters of the week	Курьеры недели
+1st this week	1-е место недели
+2nd this week	2-е место недели
+3rd this week	3-е место недели
 {#1} point	очков: {#1}
 {#1} points	очков: {#1}
 {#1} job done	заданий выполнено: {#1}
@@ -1910,7 +1913,8 @@ The group server's rules are Friends, Solo archive or Public.	Правила г�
 This server's rules turn test mode on, so your game cannot stay on its own online service here.	Правила этого сервера включают тестовый режим, поэтому ваша игра не может оставаться в собственном онлайн-сервисе здесь.
 This server gave your game no token, so your game cannot stay on its own online service here.	Этот сервер не выдал вашей игре токен, поэтому она не может оставаться в собственном онлайн-сервисе здесь.
 Turn off "Stay on the game's own online service" to play on this server.	Выключите «Оставаться в собственном онлайн-сервисе игры», чтобы играть на этом сервере.
-Your name must have 1..32 characters.	Имя должно быть от 1 до 32 символов.
+Your name is too long. There is room for 32 Latin letters, 16 Cyrillic or 10 Chinese, Japanese or Korean ones.	Имя слишком длинное. Помещается 32 латинские буквы, 16 кириллических или 10 китайских, японских или корейских знаков.
+Type your name first.	Сначала введите имя.
 Use a name without quotation marks, backslashes or invisible characters.	Название без кавычек, обратных косых черт и невидимых символов.
 The host port must be 1024..65435.	Порт хозяина должен быть от 1024 до 65435.
 The group server's address must be a numeric IPv4 address.	Адрес группового сервера должен быть числовым адресом IPv4.
@@ -3717,13 +3721,13 @@ In your own language	На вашем языке
 German, French, Spanish, Portuguese, Russian, Japanese, Korean and Chinese, in the launcher and in the game. Settings, Language chooses another.	Немецкий, французский, испанский, португальский, русский, японский, корейский и китайский: в лаунчере и в игре. Другой язык выбирается в разделе Настройки, Язык.
 Names in your own letters	Имена вашими буквами
 Your name, the names of jobs and what you search for take letters of any language.	Ваше имя, названия заданий и то, что вы ищете, могут содержать буквы любого языка.
-F11 shows everyone on the server and what they do. One press sets you down beside them, and Go back brings you back.	F11 показывает всех на сервере и что они делают. Одно нажатие ставит вас рядом с ними, а Вернуться возвращает обратно.
+F11 shows everyone on the server and what they do. One press sets you down beside them. Del silences or reports somebody.	F11 показывает всех на сервере и чем они заняты. Одно нажатие — и вы рядом. Del заглушает игрока или отправляет жалобу.
+Trouble for the others	Неприятности для остальных
+In a race or a match, enemies can come to everyone but the one who set them off.	В гонке или матче враги могут прийти ко всем, кроме того, кто их вызвал.
 A clear view while you build	Чистый обзор при строительстве
 The game's own display makes room while you build with F6. H shows every key, + and - change the size of the words.	Интерфейс игры уступает место, пока вы строите по F6. H показывает все клавиши, + и - меняют размер текста.
 A row in two clicks	Ряд за два клика
 Place one thing, hold Ctrl and click where its row ends: a fence, a wall, checkpoints or enemies.	Поставьте что-нибудь, удерживайте Ctrl и щёлкните там, где ряд должен кончиться: забор, стена, контрольные точки или враги.
-Try only these	Только эти
-Choose enemies and press Ctrl and Enter: only they come, at once.	Выберите врагов и нажмите Ctrl и Enter: придут только они, сразу.
 
 # ==== First steps: a small list on the first flights, a key and what it does (firststeps.h)
 First steps	Первые шаги

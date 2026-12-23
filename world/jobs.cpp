@@ -266,7 +266,8 @@ Value Jobs::week(const Policy& p,const std::string& account,int64_t seconds) con
         for(const auto& [mode,x]:best)if(x.second>1&&x.first->when>=from)++of(x.first->account,x.first->name,x.first->when).best;}                                                // alone on a board nobody was beaten
     std::vector<std::pair<std::string,Row>> l(rows.begin(),rows.end());l.erase(std::remove_if(l.begin(),l.end(),[](const auto& x){return x.second.points()<=0;}),l.end());
     std::sort(l.begin(),l.end(),[](const auto& a,const auto& b){return a.second.points()!=b.second.points()?a.second.points()>b.second.points():a.second.when!=b.second.when?a.second.when<b.second.when:a.first<b.first;});
-    auto view=[&](size_t i){const auto& r=l[i].second;auto v=Value::object();v.set("place",int64_t(i+1));v.set("name",r.name);v.set("points",r.points());v.set("jobs",r.jobs);v.set("wins",r.wins);v.set("best",r.best);v.set("made",r.made);return v;};
+    auto view=[&](size_t i){const auto& r=l[i].second;auto v=Value::object();v.set("place",int64_t(i+1));v.set("name",r.name);v.set("points",r.points());v.set("jobs",r.jobs);v.set("wins",r.wins);v.set("best",r.best);v.set("made",r.made);
+        identity::PublicKey pub{};if(identity::keyOf(l[i].first,pub))v.set("id",std::to_string(identity::relayId(pub)));return v;};   // id: his number on the relay, for his name tag
     auto out=Value::object(),list=Value::array();out.set("left",(monday+7)*86400-seconds);out.set("players",int64_t(l.size()));
     for(size_t i=0;i<l.size();++i){if(i<10)list.push(view(i));if(!account.empty()&&l[i].first==account)out.set("me",view(i));}
     out.set("rows",list);return out;}

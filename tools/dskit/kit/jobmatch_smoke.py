@@ -17,7 +17,7 @@ under     a run under way: s0 begins a match alone and scores; s1, far away, fin
 change    a published job changed from the finder: s1 opens s0's as a copy of his own and publishes it as a new job; s0 opens his own and publishes its next version.
 late      a convoy: s1 is 350 m away when s0 sets off a group, and gets its own copy later, once near: one.
 chain     a convoy: a second group waits until the first is beaten (by s0) and somebody was in the area (s1), and comes 10 s later, once in each game.
-rival     a race: s0 comes to a checkpoint first, and the group it brings stands in s1's game and not in his own; s1 comes there too, and s0 gets one.
+rival     a match: s0 comes into the zone first, and the group it brings stands in s1's game and not in his own; s1 comes there too, and s0 gets one.
 publish   a match built from the air and published there, as a player without the debug menu does it.
 starters  the jobs of a new server (STARTERS: their folder): put on the real ground, started, nothing refused.
 teams     three copies, two sides: a mate's points count for both, two mates in the zone score once, the other side stops them,
@@ -62,9 +62,8 @@ JOBS['chain'] = job('Smoke chain', checkpoints=[dict(id='c1', name='End', at=at(
                     objects=[dict(id='o1', asset='mule', count=2, at=at(20, -25), options=dict(aware='calm', formation='line')), dict(id='o2', asset='mule', count=3, at=at(-25, 25), spread=5, options=dict(aware='calm', formation='line', wait=10))],
                     triggers=[dict(id='t1', when=dict(near=200), do=[dict(place=['o1'])]), dict(id='t2', when=dict(enter='z1'), also=[dict(cleared='t1')], do=[dict(place=['o2'])])],
                     stages=[dict(id='s1', objectives=[dict(reach=['c1'], order=True, by='any')])])
-JOBS['rival'] = job('Smoke trouble', modes=['race'], checkpoints=[dict(id='c1', name='Halfway', at=at(0, 60), radius=10), dict(id='c2', name='End', at=at(0, 900), radius=10)],
-                    objects=[dict(id='o1', asset='mule', count=3, at=at(-25, 25), spread=5, options=dict(aware='calm', formation='line', games='rival'))], triggers=[dict(id='t1', when=dict(checkpoint='c1'), do=[dict(place=['o1'])])],
-                    stages=[dict(id='s1', objectives=[dict(reach=['c1', 'c2'], order=True, by='any')])])
+JOBS['rival'] = job('Smoke trouble', modes=['race'], areas=JOBS['match']['areas'], stages=[dict(id='s1', objectives=[dict(points=dict(to=600, seconds=900))])],
+                    objects=[dict(id='o1', asset='mule', count=3, at=at(-25, 25), spread=5, options=dict(aware='calm', formation='line', games='rival'))], triggers=[dict(id='t1', when=dict(enter='z1'), do=[dict(place=['o1'])])])
 WAY = [(0, 0), (42, 8), (38, -30), (-30, -34)]        # a race over three checkpoints, on the flat ground
 JOBS['best'] = job('Smoke ridge run', modes=['race'], checkpoints=[dict(id=f'c{i}', name=n, at=at(*WAY[i]), radius=7) for i, n in ((1, 'Halfway'), (2, 'The bend'), (3, 'The end'))],
                    stages=[dict(id='s1', objectives=[dict(reach=['c1', 'c2', 'c3'], order=True, by='any')])])
@@ -404,9 +403,9 @@ def late():
 
 def rival():
     m = begin('rival', 'race'); ready = lambda s: len(re.findall(r'^SPAWNREG group \d+ mule ready in', log(s)[m[s]:], re.M)); told = lambda s: bool(re.search(r'sent you trouble', log(s)[m[s]:]))
-    goto(0, 0, 60); live.require('comes_to_the_other', bool(until(lambda: ready(1) == 1, 40))); time.sleep(6)
+    goto(0, 40, 0); live.require('comes_to_the_other', bool(until(lambda: ready(1) == 1, 40))); time.sleep(6)
     check('not_to_him', ready(0) == 0 and not told(0)); check('other_is_told', told(1)); live.pictures('sent')
-    goto(1, 4, 60); check('and_back', bool(until(lambda: ready(0) == 1, 40))); time.sleep(4); check('once_each', ready(0) == 1 and ready(1) == 1 and told(0)); live.pictures('both')
+    goto(1, 42, 2); check('and_back', bool(until(lambda: ready(0) == 1, 40))); time.sleep(4); check('once_each', ready(0) == 1 and ready(1) == 1 and told(0)); live.pictures('both')
     for s in (0, 1): ds(s, 'cmd', 'puppet.job', 'abandon')
 
 
