@@ -441,6 +441,7 @@ class PreparationTests(Fixture):
         state = self.make_plan(); prepare.create(self.profile, state)
         (self.install/'avrt.dll').write_bytes(b'openstrand proxy')
         (self.install/'avrt.dll.coop-receipt.json').write_text('{}')
+        (self.install/'settings.cfg').write_text('{}')
         prepare.verify_sources(state, self.profile)
         self.assertNotIn('avrt.dll', [f['path'] for f in prepare.source_inventory(self.install, self.profile)['files']])
         def mutant():   # a verify that counts every file again refuses the install

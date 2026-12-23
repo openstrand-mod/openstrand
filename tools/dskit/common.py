@@ -125,8 +125,9 @@ def digest(path):
 
 
 # What the OpenStrand player build's Setup writes into the real game folder (launcher/install.cpp: the proxy avrt.dll and
-# its receipt, top level only). The real install is allowed to carry exactly these; any other new or changed file still counts.
-OPENSTRAND_GAME_FILES = frozenset({'avrt.dll', 'avrt.dll.coop-receipt.json'})
+# its receipt, top level only), and settings.cfg, the graphics settings the game writes beside itself as soon as it is played without
+# the mod. The real install is allowed to carry exactly these; any other new or changed file still counts.
+OPENSTRAND_GAME_FILES = frozenset({'avrt.dll', 'avrt.dll.coop-receipt.json', 'settings.cfg'})
 
 
 def inventory(root, hash_names=None, stats=None, pool=None, ignore=None):
