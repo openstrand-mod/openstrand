@@ -1,0 +1,42 @@
+{
+ "format": 4,
+ "name": "Matrix deliver one",
+ "modes": [
+  "coop"
+ ],
+ "team": {
+  "min": 1,
+  "max": 8
+ },
+ "start": {
+  "at": [
+   1134,
+   149,
+   301
+  ],
+  "radius": 15,
+  "countdown": true
+ },
+ "checkpoints": [],
+ "stages": [
+  {
+   "id": "s1",
+   "objectives": [
+    {
+     "deliver": {
+      "cases": 1,
+      "to": "finish"
+     }
+    }
+   ]
+  }
+ ],
+ "finish": {
+  "at": [
+   1176,
+   149,
+   336
+  ],
+  "radius": 10
+ }
+}

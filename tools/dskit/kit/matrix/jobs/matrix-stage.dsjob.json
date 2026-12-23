@@ -1,0 +1,82 @@
+{
+ "format": 4,
+ "name": "Matrix second stage",
+ "modes": [
+  "coop"
+ ],
+ "team": {
+  "min": 1,
+  "max": 8
+ },
+ "start": {
+  "at": [
+   1134,
+   149,
+   301
+  ],
+  "radius": 15,
+  "countdown": true
+ },
+ "checkpoints": [
+  {
+   "id": "c1",
+   "name": "Near",
+   "at": [
+    1176,
+    149,
+    336
+   ],
+   "radius": 10
+  },
+  {
+   "id": "c9",
+   "name": "Far",
+   "at": [
+    1134,
+    149,
+    1301
+   ],
+   "radius": 10
+  }
+ ],
+ "stages": [
+  {
+   "id": "s1",
+   "objectives": [
+    {
+     "reach": [
+      "c1"
+     ],
+     "order": true,
+     "by": "any"
+    }
+   ]
+  },
+  {
+   "id": "s2",
+   "objectives": [
+    {
+     "reach": [
+      "c9"
+     ],
+     "order": true,
+     "by": "any"
+    }
+   ]
+  }
+ ],
+ "triggers": [
+  {
+   "id": "t1",
+   "when": {
+    "stage": "s2",
+    "at": "start"
+   },
+   "do": [
+    {
+     "message": "The second part."
+    }
+   ]
+  }
+ ]
+}

@@ -1,0 +1,60 @@
+{
+ "format": 4,
+ "name": "Matrix a command line",
+ "modes": [
+  "coop"
+ ],
+ "team": {
+  "min": 1,
+  "max": 8
+ },
+ "start": {
+  "at": [
+   1134,
+   149,
+   301
+  ],
+  "radius": 15,
+  "countdown": true
+ },
+ "checkpoints": [
+  {
+   "id": "c9",
+   "name": "Far",
+   "at": [
+    1134,
+    149,
+    1301
+   ],
+   "radius": 10
+  }
+ ],
+ "stages": [
+  {
+   "id": "s1",
+   "objectives": [
+    {
+     "reach": [
+      "c9"
+     ],
+     "order": true,
+     "by": "any"
+    }
+   ]
+  }
+ ],
+ "triggers": [
+  {
+   "id": "t1",
+   "when": {
+    "after": 3,
+    "since": "start"
+   },
+   "do": [
+    {
+     "command": "spawn titan 1"
+    }
+   ]
+  }
+ ]
+}

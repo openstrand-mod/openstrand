@@ -1,0 +1,122 @@
+{
+ "format": 4,
+ "name": "Matrix corners",
+ "modes": [
+  "coop"
+ ],
+ "team": {
+  "min": 1,
+  "max": 8
+ },
+ "start": {
+  "at": [
+   1134,
+   149,
+   301
+  ],
+  "radius": 15,
+  "countdown": true
+ },
+ "checkpoints": [
+  {
+   "id": "c9",
+   "name": "Far",
+   "at": [
+    1134,
+    149,
+    1301
+   ],
+   "radius": 10
+  }
+ ],
+ "stages": [
+  {
+   "id": "s1",
+   "objectives": [
+    {
+     "reach": [
+      "c9"
+     ],
+     "order": true,
+     "by": "any"
+    }
+   ]
+  }
+ ],
+ "areas": [
+  {
+   "id": "p1",
+   "polygon": [
+    [
+     1166,
+     326
+    ],
+    [
+     1186,
+     326
+    ],
+    [
+     1186,
+     346
+    ],
+    [
+     1166,
+     346
+    ]
+   ],
+   "y": [
+    100,
+    200
+   ]
+  },
+  {
+   "id": "p2",
+   "polygon": [
+    [
+     1166,
+     326
+    ],
+    [
+     1186,
+     326
+    ],
+    [
+     1186,
+     346
+    ],
+    [
+     1166,
+     346
+    ]
+   ],
+   "y": [
+    300,
+    400
+   ]
+  }
+ ],
+ "triggers": [
+  {
+   "id": "t1",
+   "when": {
+    "enter": "p1"
+   },
+   "do": [
+    {
+     "message": "Seen."
+    }
+   ]
+  },
+  {
+   "id": "t2",
+   "when": {
+    "enter": "p2"
+   },
+   "do": [
+    {
+     "message": "Too high."
+    }
+   ]
+  }
+ ]
+}

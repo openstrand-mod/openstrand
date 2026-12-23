@@ -1,0 +1,92 @@
+{
+ "format": 4,
+ "name": "Matrix three acts",
+ "modes": [
+  "coop"
+ ],
+ "team": {
+  "min": 1,
+  "max": 8
+ },
+ "start": {
+  "at": [
+   1134,
+   149,
+   301
+  ],
+  "radius": 15,
+  "countdown": true
+ },
+ "checkpoints": [
+  {
+   "id": "c9",
+   "name": "Far",
+   "at": [
+    1134,
+    149,
+    1301
+   ],
+   "radius": 10
+  }
+ ],
+ "stages": [
+  {
+   "id": "s1",
+   "objectives": [
+    {
+     "reach": [
+      "c9"
+     ],
+     "order": true,
+     "by": "any"
+    }
+   ]
+  }
+ ],
+ "objects": [
+  {
+   "id": "o1",
+   "asset": "mule",
+   "at": [
+    1174,
+    149,
+    341
+   ],
+   "count": 1
+  },
+  {
+   "id": "o2",
+   "asset": "soldier",
+   "at": [
+    1094,
+    149,
+    341
+   ],
+   "count": 1
+  }
+ ],
+ "triggers": [
+  {
+   "id": "t1",
+   "when": {
+    "after": 3,
+    "since": "start"
+   },
+   "do": [
+    {
+     "place": [
+      "o1"
+     ]
+    },
+    {
+     "place": [
+      "o2"
+     ]
+    },
+    {
+     "message": "Two of them."
+    }
+   ]
+  }
+ ]
+}
