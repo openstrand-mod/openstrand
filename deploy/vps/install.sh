@@ -100,7 +100,7 @@ EOF
 # The unit for the configuration FILE: with COOP_OPEN=yes the server is open to everyone.
 unit_for() {
     if [ "$(conf_get COOP_OPEN "$1")" = yes ]; then
-        print_unit | sed -e 's/--policy-set identity=keys/& --public-prefix public --policy-set open_play=on --policy-set job_events=20 --policy-set jobs=everyone --policy-set job_actions=boss --policy-set hostile=on --policy-set hostile_damage=stamina --policy-set test_mode=off/' \
+        print_unit | sed -e 's/--policy-set identity=keys/& --public-prefix public --policy-set open_play=on --policy-set job_events=20 --policy-set travel=everyone --policy-set travel_cases=1000 --policy-set travel_cooldown=15 --policy-set jobs=everyone --policy-set job_actions=boss --policy-set hostile=on --policy-set hostile_damage=stamina --policy-set test_mode=off/' \
             -e 's/--max-connections 64 --ip-connections 8/--max-connections 256 --ip-connections 16/'
     else print_unit; fi
 }

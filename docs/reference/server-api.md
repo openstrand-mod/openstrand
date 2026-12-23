@@ -844,7 +844,9 @@ All require `X-Coop-Token`:
   `identity=keys`):**
   - Without `identity=keys`, answers `on: false` (`wait_ms: 10000`) and refuses travel. Linked players cannot travel.
   - `GET` lists up to 128 eligible players (`id`, `name`) and drains up to 4 private notices (`"Name is travelling to
-    you"`).
+    you"`). `here`: up to 128 of everyone else the relay heard in the last 10 s and who sees the caller (`show_others`), with
+    `id`, `name`, `metres` (to ten; absent on another map) and `why`: `""` they can be gone to, else `rule` (travel is
+    off), `friends`, `region`, `you` (the caller's own state) or `busy`.
   - `POST {"play":true,"vehicle":false,"cases":0}` reports state (1 Hz; `cases: -1` unreadable refuses travel). Adding
     `"target":"RELAYID"` requests travel: checks both players' states and relay positions are `<= 3 s` old, same known
     region, `travel` rule (`everyone` or mutual `friends`), mutual `show_others`, carried-case limit, and consumes

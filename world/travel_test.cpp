@@ -35,6 +35,14 @@ int main(){
      CHECK(s.signedCall(s.b,"friends","{\"player\":\""+id::account(s.b.pub)+"\",\"show_others\":\"nobody\"}").status==200);CHECK(s.go().status==403);CHECK(json::parse(s.call(s.ta,"","GET").body).get("players").items().empty());}
     for(auto state:{"\"play\":false,\"vehicle\":false,\"cases\":0","\"play\":true,\"vehicle\":true,\"cases\":0","\"play\":true,\"vehicle\":false,\"cases\":-1","\"play\":true,\"vehicle\":false,\"cases\":1"}){
         Server s;CHECK(s.call(s.ta,"{"+std::string(state)+",\"target\":\""+std::to_string(id::relayId(s.b.pub))+"\"}").status==403);}
+    // Who is here: how far, and why he cannot be gone to now; who does not want to be seen is not told, nor who left.
+    {Server s;const auto list=[&]{return json::parse(s.call(s.ta,"","GET").body).get("here").items();};const auto why=[&]{const auto l=list();return l.size()==1?l[0].get("why").string():std::string("?");};
+     auto l=list();CHECK(l.size()==1&&l[0].get("name").string()=="Bob"&&l[0].get("id").string()==std::to_string(id::relayId(s.b.pub))&&l[0].get("metres").integer()==0&&why().empty());
+     {Spot p;p.x=100+300;p.y=200+404;p.z=30;p.area=200;p.name="Bob";p.at=s.now;s.w.noteSpot(id::relayId(s.b.pub),p);}l=list();CHECK(l.size()==1&&l[0].get("metres").integer()==500);
+     s.heartbeat(s.tb,"\"play\":true,\"vehicle\":true,\"cases\":0");CHECK(why()=="busy");s.heartbeat(s.tb);s.heartbeat(s.ta,"\"play\":true,\"vehicle\":true,\"cases\":0");CHECK(why()=="you");s.heartbeat(s.ta);
+     s.spot(s.b,"Bob",100);CHECK(why()=="region"&&!list()[0].has("metres"));s.spot(s.b,"Bob");s.policy("travel=friends");CHECK(why()=="friends");s.policy("travel=nobody");CHECK(why()=="rule");s.policy("travel=everyone");CHECK(why().empty());
+     CHECK(s.signedCall(s.b,"friends","{\"player\":\""+id::account(s.b.pub)+"\",\"show_others\":\"nobody\"}").status==200&&list().empty());
+     Server t;t.now+=11;t.spot(t.a,"Ann");t.heartbeat(t.ta);CHECK(json::parse(t.call(t.ta,"","GET").body).get("here").items().empty());}
     {Server s;s.ta=s.token(s.a);CHECK(s.go().status==200);s.ta=s.token(s.a);CHECK(s.go().status==429);}
     {Server s;s.policy("identity=none");CHECK(s.go().status==403);
      for(auto r:{s.call(s.ta,"","GET"),s.heartbeat(s.ta)}){CHECK(r.status==200);if(r.status==200){auto d=json::parse(r.body);CHECK(d.get("format").integer()==1&&!d.get("on").boolean()&&d.get("players").items().empty());}}

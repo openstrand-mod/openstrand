@@ -1621,7 +1621,7 @@ struct Runtime final {
     struct MapWhere {std::atomic<float> x{0},y{0};std::atomic<uint32_t> area{0};std::atomic<bool> known{false};};std::shared_ptr<MapWhere> mapWhere=std::make_shared<MapWhere>();
     std::unique_ptr<mod::mapicons::Link> mapLink;const mod::mapicons::Board* mapBoard=nullptr;bool mapHooked=false,areaTried=false,areaZeroNoted=false;uint32_t gameArea=0;uint64_t mapNotedUpdates=0,mapNotedAt=0;std::function<uint32_t()> areaOf;std::filesystem::path mapCommand;
     mod::travel::Answer travelAnswer;mod::travel::Decision travelDecision;std::unique_ptr<mod::travel::Menu> travelMenu;
-    std::future<mod::strand::Fetched> travelRead;std::string travelWanted,travelPending;bool travelOpen=false;uint64_t travelNextPoll=0,travelLastAnswer=0,travelEntity=0;
+    std::future<mod::strand::Fetched> travelRead;std::string travelWanted,travelPending;bool travelVisit=false;bool travelOpen=false;uint64_t travelNextPoll=0,travelLastAnswer=0,travelEntity=0;
     std::unique_ptr<mod::join::Mover> travelMover;
     using TravelTeleport=std::function<void(uint64_t,const mod::puppet::Transform&)>;
     Background<TravelTeleport> travelNativeJob;TravelTeleport travelTeleport;bool travelNativeTried=false;

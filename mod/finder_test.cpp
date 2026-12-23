@@ -10,7 +10,7 @@ int main(){
     f.builder("F6");CHECK(f.hint(r,t).key!="F6"&&f.hint(r,t+HelloMs+1).key=="F6"&&f.hint(r,t+HelloMs+1).text=="Build your own job"&&!f.hint(r,t+2*HelloMs+1).on);f.builder("");t+=20000;
     // Nobody asks: the key opens everything, the most played first.
     auto a=f.press(r,t);CHECK(f.shown()&&a.refresh&&a.line.empty());auto c=f.catalogue(r,2,t);
-    CHECK(c.open&&c.cards.size()==3&&c.cards[0].name=="Parcel"&&c.shelves[1].count==1&&c.shelves[3].count==1&&!f.hint(r,t).on);
+    CHECK(c.open&&c.cards.size()==3&&c.cards[0].name=="Parcel"&&c.shelves[2].count==1&&c.shelves[4].count==1&&!f.hint(r,t).on);
     CHECK(f.catalogue(r,1,t).cards[0].facts.find("another part of the map")!=std::string::npos&&c.cards[0].facts.find("another")==std::string::npos);
     f.key(Key::Right,r,t);a=f.key(Key::Enter,r,t);CHECK(a.line=="fetch aaaaaaaaaaa1 race"&&!f.shown()&&!f.takeGoWhenLoaded());
     // The key then: to the start when it is far, a walk when it is near, begin, nothing while it runs.
@@ -27,25 +27,33 @@ int main(){
     f.key(Key::Right,r,t);CHECK(f.key(Key::Enter,r,t).back);
     // The job of the day: first of everything, also under Right now, in the first hint, with the best of today.
     {Finder e(7,"F11");auto l=std::vector<Listed>{job("aaaaaaaaaaa1","Hill","0000000a00000000",{"race"},false,"message",2),job("aaaaaaaaaaa2","Parcel","0000000b00000000",{"coop"},false,"message",9)};l[0].today=true;l[0].todayLeft=5*3600;Run o;
-     e.hello(t);e.jobs(l);CHECK(e.hint(o,t).sub=="Today: Hill");e.press(o,t);auto k=e.catalogue(o,2,t);CHECK(k.shelf==4&&k.cards.size()==2&&k.cards[0].name=="Hill"&&k.cards[0].tag=="Today"&&k.cards[0].about.find("Nobody has done it yet")!=std::string::npos&&k.cards[0].facts.find("5 h left today")!=std::string::npos&&k.shelves[0].count==1);
+     e.hello(t);e.jobs(l);CHECK(e.hint(o,t).sub=="Today: Hill");e.press(o,t);auto k=e.catalogue(o,2,t);CHECK(k.shelf==5&&k.cards.size()==2&&k.cards[0].name=="Hill"&&k.cards[0].tag=="Today"&&k.cards[0].about.find("Nobody has done it yet")!=std::string::npos&&k.cards[0].facts.find("5 h left today")!=std::string::npos&&k.shelves[0].count==1);
      l[0].todayBest="Ann, 1:20.0";l[0].todayPlayers=3;e.jobs(l);k=e.catalogue(o,2,t);CHECK(k.cards[0].about.find("Best so far: Ann, 1:20.0")!=std::string::npos&&k.cards[0].facts.find("3 players today")!=std::string::npos);
      e.close();e.asking({{9,"Bea","race",0xa,1}},t);e.press(o,t);}
+    // Who is here: the nearest first, what each does, and the way to them; who cannot be visited says why, and nothing is asked for.
+    {Finder e(7,"F11");Run o;e.jobs({job("aaaaaaaaaaa1","Hill","0000000a00000000",{"race"},false,"message",2)});e.here({{11,"Far",2400,""},{9,"Bea",40,""},{12,"Cy",-1,"region"},{13,"Di",300,"busy"}});e.asking({{9,"Bea","race",0xa,2}},t);
+     e.hello(t);{Finder one(7,"F11");one.here({{9,"Bea",40,""}});one.hello(t);CHECK(one.hint(o,t).sub=="Bea is here too");one.here({{9,"Bea",40,""},{11,"Far",2400,""}});CHECK(one.hint(o,t).sub=="2 others are here");}
+     e.open(t);e.key(Key::PageDown,o,t);auto k=e.catalogue(o,2,t);CHECK(k.shelf==1&&k.shelves[1].count==4&&k.cards.size()==4&&k.cards[0].name=="Bea"&&k.cards[0].tag=="Near you"&&k.cards[0].text.find("Wants to play Hill")!=std::string::npos&&k.cards[1].text.find("Di is busy")!=std::string::npos&&k.cards[1].name=="Di"&&k.cards[2].tag=="2.4 km"&&k.cards[3].name=="Cy"&&k.cards[3].tag.empty());
+     e.key(Key::Right,o,t);auto no=e.key(Key::Enter,o,t);k=e.catalogue(o,2,t);CHECK(!no.visit&&e.shown()&&k.say.find("Di is busy")!=std::string::npos);
+     auto go=e.key(Key::Right,o,t);go=e.key(Key::Enter,o,t);CHECK(go.visit==11&&!e.shown()&&e.hint(o,t).text.find("On the way to Far")!=std::string::npos);
+     Run in;in.is=Run::Is::Running;in.name="Hill";e.open(t);e.key(Key::PageDown,in,t);CHECK(!e.key(Key::Enter,in,t).visit);
+     e.here({});e.open(t+SayMs);e.key(Key::PageDown,o,t+SayMs);k=e.catalogue(o,2,t+SayMs);CHECK(k.cards.empty()&&k.nothing.find("Nobody else is here")!=std::string::npos);}
     // The porters of the week: the ten best and he himself, wherever he stands; Enter goes on to the jobs.
     {std::string body=R"({"week":{"left":180000,"players":14,"rows":[)";for(int i=1;i<=10;++i)body+=std::string(i>1?",":"")+R"({"place":)"+std::to_string(i)+R"(,"name":"P)"+std::to_string(i)+R"(","points":)"+std::to_string(200-i*10)+R"(,"jobs":)"+std::to_string(11-i)+R"(,"wins":1,"best":0,"made":0})";
      const auto w=mod::jobclient::weekOf(body+R"(],"me":{"place":12,"name":"Me","points":10,"jobs":1}}})");CHECK(w&&w->rows.size()==11&&w->rows.back().mine&&w->rows.back().place==12&&!mod::jobclient::weekOf("{}")&&!mod::jobclient::weekOf("x"));
      {const auto in=mod::jobclient::weekOf(body+R"(],"me":{"place":3,"name":"P3","points":170}}})");CHECK(in&&in->rows.size()==10&&in->rows[2].mine);}
-     Finder e(7,"F11");Run o;e.jobs({job("aaaaaaaaaaa1","Hill","0000000a00000000",{"race"},false,"message",2)});e.press(o,t);e.key(Key::PageDown,o,t);auto k=e.catalogue(o,2,t);CHECK(k.shelf==5&&k.cards.empty()&&k.nothing.find("no ranking")!=std::string::npos);
-     e.week(w);k=e.catalogue(o,2,t);CHECK(k.cards.size()==11&&k.cards[0].name=="1.  P1"&&k.cards[0].text=="190 points"&&k.cards[0].facts=="10 jobs done|1 match won"&&k.cards[10].tag=="You"&&k.cards[0].about.find("2 days left")!=std::string::npos&&k.shelves[5].count==11);
-     e.key(Key::Enter,o,t);k=e.catalogue(o,2,t);CHECK(e.shown()&&k.shelf==4&&k.cards.size()==1);}
+     Finder e(7,"F11");Run o;e.jobs({job("aaaaaaaaaaa1","Hill","0000000a00000000",{"race"},false,"message",2)});e.press(o,t);e.key(Key::PageDown,o,t);auto k=e.catalogue(o,2,t);CHECK(k.shelf==6&&k.cards.empty()&&k.nothing.find("no ranking")!=std::string::npos);
+     e.week(w);k=e.catalogue(o,2,t);CHECK(k.cards.size()==11&&k.cards[0].name=="1.  P1"&&k.cards[0].text=="190 points"&&k.cards[0].facts=="10 jobs done|1 match won"&&k.cards[10].tag=="You"&&k.cards[0].about.find("2 days left")!=std::string::npos&&k.shelves[6].count==11);
+     e.key(Key::Enter,o,t);k=e.catalogue(o,2,t);CHECK(e.shown()&&k.shelf==5&&k.cards.size()==1);}
     // When it is over: again (the others are asked by it), a like that is given once, or back.
-    {Finder e(7,"F11");e.jobs({job("aaaaaaaaaaa1","Hill","0000000a00000000",{"race","coop"},true,"message",2)});Run o;e.press(o,t);while(e.shown()&&e.catalogue(o,2,t).shelf!=4)e.key(Key::PageDown,o,t);
+    {Finder e(7,"F11");e.jobs({job("aaaaaaaaaaa1","Hill","0000000a00000000",{"race","coop"},true,"message",2)});Run o;e.press(o,t);while(e.shown()&&e.catalogue(o,2,t).shelf!=5)e.key(Key::PageDown,o,t);
      CHECK(e.key(Key::Enter,o,t).line=="fetch aaaaaaaaaaa1 race"&&!e.takeGoWhenLoaded());o.is=Run::Is::Running;o.name="Hill";e.saw(o,t);CHECK(!e.hint(o,t).on||e.hint(o,t).text!="What next?");
      o.is=Run::Is::Over;e.saw(o,t);e.saw(o,t+9000);CHECK(e.hint(o,t+9000).text=="What next?"&&e.hint(o,t+9000).sub.find("like")!=std::string::npos&&e.hint(o,t+AfterMs).text!="What next?");
      e.press(o,t);auto w=e.catalogue(o,2,t);CHECK(w.cards.size()==2&&w.cards[0].name=="Play again"&&w.cards[1].name=="I liked it");
      e.key(Key::Right,o,t);CHECK(e.key(Key::Enter,o,t).line=="like aaaaaaaaaaa1");w=e.catalogue(o,2,t);CHECK(w.cards.size()==1);CHECK(e.key(Key::Enter,o,t).line=="fetch aaaaaaaaaaa1 race"&&e.takeGoWhenLoaded()&&!e.shown());}
     // A match starts as what it was made for, however its document lists the modes; a hostile one where the server has that.
     {const std::string row=R"("id":"aaaaaaaaaaa1","version":1,"digest":"0000000a00000000","name":"Hill","text":"","author":"Bea","modes":["coop","race","hostile"],"team":{"min":1,"max":8},"tier":"message","ladder":[])";
-     for(const bool on:{true,false}){auto l=mod::jobclient::listOf(std::string(R"({"policy":{"hostile":")")+(on?"on":"off")+"\"},\"jobs\":[{"+row+"}]}");CHECK(l.size()==1);Finder e(7,"F11");e.jobs(l);Run o;e.press(o,t);while(e.shown()&&e.catalogue(o,2,t).shelf!=4)e.key(Key::PageDown,o,t);
+     for(const bool on:{true,false}){auto l=mod::jobclient::listOf(std::string(R"({"policy":{"hostile":")")+(on?"on":"off")+"\"},\"jobs\":[{"+row+"}]}");CHECK(l.size()==1);Finder e(7,"F11");e.jobs(l);Run o;e.press(o,t);while(e.shown()&&e.catalogue(o,2,t).shelf!=5)e.key(Key::PageDown,o,t);
       CHECK(e.key(Key::Enter,o,t).line==std::string("fetch aaaaaaaaaaa1 ")+(on?"hostile":"race"));}}
     // Searching, shelves, and nothing found.
     f.open(t);for(char32_t x:std::u32string(U"titan"))f.type(x);c=f.catalogue(r,2,t);CHECK(c.cards.size()==1&&c.cards[0].facts.find("Boss")!=std::string::npos&&c.cards[0].facts.find("shove")!=std::string::npos);
@@ -70,12 +78,12 @@ int main(){
     // What others build together now: a card under Right now, only where he can build.
     for(const bool can:{true,false}){Finder g(7,"F11");Run o;if(can)g.builder("F6");g.building({{"b7","Ridge run","Ann",2}});g.open(1000);const auto c=g.catalogue(o,2,1000);CHECK(c.cards.size()==size_t(can));if(can)CHECK(c.cards[0].name=="Build with Ann"&&c.cards[0].about.find("2 players build it")!=std::string::npos&&g.key(Key::Enter,o,1000).along=="b7"&&!g.shown());}
     for(const bool can:{true,false}){Finder g(7,"F11");Run o;uint64_t n=1000000;if(can)g.builder("F6");g.jobs({job("aaaaaaaaaaa1","Hill","0000000500000000",{"race"},true,"message",0)});g.press(o,n);CHECK(g.key(Key::Enter,o,n).line=="fetch aaaaaaaaaaa1 race");
-     o.is=Run::Is::Running;o.name="Hill";auto cards=[&]{g.press(o,n);for(int i=0;i<5&&g.catalogue(o,2,n).shelf;++i)g.key(Key::PageUp,o,n);std::string v;for(auto& c:g.catalogue(o,2,n).cards)v+=c.name+";";g.close();return v;};CHECK(cards()=="Leave Hill;");
+     o.is=Run::Is::Running;o.name="Hill";auto cards=[&]{g.press(o,n);for(int i=0;i<6&&g.catalogue(o,2,n).shelf;++i)g.key(Key::PageUp,o,n);std::string v;for(auto& c:g.catalogue(o,2,n).cards)v+=c.name+";";g.close();return v;};CHECK(cards()=="Leave Hill;");
      o.is=Run::Is::Over;const auto v=cards();CHECK((v.find("Change it;")!=std::string::npos)==can);
-     if(can){g.press(o,n);for(int i=0;i<5&&g.catalogue(o,2,n).shelf;++i)g.key(Key::PageUp,o,n);while(g.catalogue(o,2,n).cards[g.catalogue(o,2,n).card].name!="Change it")g.key(Key::Right,o,n);const auto a=g.key(Key::Enter,o,n);CHECK(a.build=="aaaaaaaaaaa1"&&a.line.empty()&&!g.shown());}}
+     if(can){g.press(o,n);for(int i=0;i<6&&g.catalogue(o,2,n).shelf;++i)g.key(Key::PageUp,o,n);while(g.catalogue(o,2,n).cards[g.catalogue(o,2,n).card].name!="Change it")g.key(Key::Right,o,n);const auto a=g.key(Key::Enter,o,n);CHECK(a.build=="aaaaaaaaaaa1"&&a.line.empty()&&!g.shown());}}
     // A draft tried with others: offered only while its maker asks, in no shelf of the jobs, and never liked.
     {Finder g(7,"F11");Run o;auto d=job("tryaaaaaaaa1","Ridge","0000000900000000",{"race","coop"},false,"enemies",0);d.trial=true;g.jobs({job("aaaaaaaaaaa1","Hill","0000000500000000",{"race"},false,"message",0),d});uint64_t n=100000;
-     g.press(o,n);g.key(Key::PageUp,o,n);auto w=g.catalogue(o,2,n);CHECK(w.shelves[4].count==1);for(int k=0;k<5;++k){for(auto& x:g.catalogue(o,2,n).cards)CHECK(x.name!="Ridge");g.key(Key::PageDown,o,n);}g.close();
+     g.press(o,n);g.key(Key::PageUp,o,n);auto w=g.catalogue(o,2,n);CHECK(w.shelves[5].count==1);for(int k=0;k<6;++k){for(auto& x:g.catalogue(o,2,n).cards)CHECK(x.name!="Ridge");g.key(Key::PageDown,o,n);}g.close();
      g.asking({{9,"Bea","race",9,1,false}},n);auto h=g.hint(o,n);CHECK(h.ask&&h.text=="Bea is building Ridge and wants to try it");CHECK(g.press(o,n).line=="fetch tryaaaaaaaa1 race"&&g.takeGoWhenLoaded());}
     return failures?1:0;
 }

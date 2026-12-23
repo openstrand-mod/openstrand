@@ -3,6 +3,7 @@
 #include "serverinfo.h"
 #include "structures.h"
 #include "../world/json.h"
+#include <algorithm>
 #include <cstring>
 #include <set>
 namespace mod::travel {
@@ -13,7 +14,10 @@ Answer parse(const std::string& body){
     Answer a;try{if(body.size()>65536)return a;auto d=json::parse(body);if(!d.get("format").isInt()||d.get("format").integer()!=1||d.get("on").kind()!=json::Value::Bool||!d.get("players").isArray()||!d.get("news").isArray())return a;
         std::set<std::string> ids;
         a.on=d.get("on").boolean();for(auto& p:d.get("players").items()){auto id=p.get("id").string();if(!idText(id)||!p.get("name").isString()||p.get("name").string().size()>256||!ids.insert(id).second||a.players.size()>=128)return Answer{};a.players.push_back({id,p.get("name").string()});}
-        for(auto& n:d.get("news").items()){if(!n.isString()||a.news.size()>=4)return Answer{};a.news.push_back(serverinfo::wide(n.string()));}a.read=true;
+        for(auto& n:d.get("news").items()){if(!n.isString()||a.news.size()>=4)return Answer{};a.news.push_back(serverinfo::wide(n.string()));}
+        for(auto& p:d.get("here").items()){Here h;const auto id=p.get("id").string();if(!idText(id)||!p.get("name").isString()||p.get("name").string().size()>256||a.here.size()>=128)continue;   // an older server says none
+            h.id=std::stoull(id);h.name=p.get("name").string();h.metres=p.get("metres").isInt()?int(std::clamp<int64_t>(p.get("metres").integer(),-1,1000000)):-1;h.why=p.get("why").string();a.here.push_back(std::move(h));}
+        a.read=true;
     }catch(const std::exception&){return Answer{};}return a;
 }
 std::optional<Grant> grant(const std::string& body){
@@ -57,15 +61,23 @@ std::optional<join::Plan> landing(const Grant& g,const std::vector<std::array<do
     join::Plan plan;plan.position={p[0],p[2],p[1]};return plan;
 }
 std::optional<join::Plan> Decision::take(const Grant& g,const State& s,uint32_t area,uint64_t now,const std::vector<std::array<double,3>>& structures,bool known){
+    if(!granted(g,s,area,now))return {};
+    return landing(g,structures,known,&why_);
+}
+std::optional<std::array<double,3>> Decision::visit(const Grant& g,const State& s,uint32_t area,uint64_t now){
+    if(!granted(g,s,area,now))return {};
+    auto p=g.game;if(std::abs(p[0])>15990||std::abs(p[1])>15990||p[2]<-499||p[2]>2999){why_="that place is outside the map";return {};}
+    p[0]+=1.2;return p;}
+bool Decision::granted(const Grant& g,const State& s,uint32_t area,uint64_t now){
     auto target=std::move(target_);target_.clear();why_.clear();
 #ifndef MUTANT_TRAVEL_GRANT
-    if(target.empty()||target!=g.target||now<at_||now-at_>FreshMs){why_="the server's answer came too late";return {};}
-    if(area!=g.area){why_="that player is in another region";return {};}
+    if(target.empty()||target!=g.target||now<at_||now-at_>FreshMs){why_="the server's answer came too late";return false;}
+    if(area!=g.area){why_="that player is in another region";return false;}
 #else
     (void)target;(void)area;(void)now;
 #endif
-    if(!ready(s,g.cases)){why_="you must be in play, on foot and within the cargo rule";return {};}
-    return landing(g,structures,known,&why_);
+    if(!ready(s,g.cases)){why_="you must be in play, on foot and within the cargo rule";return false;}
+    return true;
 }
 bool Menu::show(){dialog::Request r;if(players_.empty()){r.body=u"No player is available for travel. Both must be in play, on foot, within the cargo rule and in the same region.";r.rows={u"Close"};}
     else{r.body=u"Travel to "+serverinfo::wide(players_[page_].name)+u"?";r.rows={u"Next player",u"Go",u"Close"};}return api_.open(r);}

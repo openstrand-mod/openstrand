@@ -5,6 +5,8 @@
 // move of the porter; the caller carries it out. Pure: no game, no server, no clock but the caller's.
 #include "jobclient.h"
 #include "overlay.h"
+#include "here.h"
+#include <algorithm>
 #include <cstdint>
 #include <map>
 #include <optional>
@@ -18,7 +20,7 @@ inline std::string linkOf(const std::string& id){return "https://openstrand-mod.
 constexpr double GoMetres=60;                              // farther from the start than this the key takes him there
 // The job loaded in this game, as the key needs it.
 struct Run { enum class Is : uint8_t { None,Loaded,Ready,Starting,Running,Over } is=Is::None;std::string name,why;double metres=0;unsigned here=0,coming=0,min=1;bool reachable=true;uint32_t digest=0; };   // why: he cannot go there now
-struct Act { std::string line,say;bool go=false,back=false,refresh=false;std::string build,along; };   // line: for puppet.job; go: to the loaded job's start; back: where he came from; build: open this job in the Strandbox; along: build along with those who build this one
+struct Act { std::string line,say;bool go=false,back=false,refresh=false;std::string build,along;uint64_t visit=0; };   // line: for puppet.job; go: to the loaded job's start; back: where he came from; build: open this job in the Strandbox; visit: to this player; along: build along with those who build this one
 enum class Key : uint8_t { Up,Down,Left,Right,Enter,Back,PageUp,PageDown,Erase };
 class Finder {
 public:
@@ -26,6 +28,7 @@ public:
     void jobs(std::vector<jobclient::Listed>);                                     // the server's list
     void asking(const std::vector<jobclient::Asking>&,uint64_t now);               // and who wants to play
     void week(std::optional<jobclient::Week> w){week_=std::move(w);}               // the porters of the week
+    void here(std::vector<travel::Here> v){here_=std::move(v);std::stable_sort(here_.begin(),here_.end(),[](auto& a,auto& b){return (a.metres<0?1e9:a.metres)<(b.metres<0?1e9:b.metres);});}   // who else is on the server, the nearest first
     void building(std::vector<jobclient::Building> v){rooms_=std::move(v);}        // jobs that others build together now
     bool heard(uint64_t player,uint32_t digest,uint64_t now);                      // a wish just told; true: the list has to be read again (not known, or no name)
     void over(uint64_t player,uint32_t digest){const auto i=wants_.find(player);if(i!=wants_.end()&&i->second.digest==digest)wants_.erase(i);}   // he wants to play it no more
@@ -49,14 +52,14 @@ public:
     size_t plan(const std::string& id,const std::string& job);                  // how many places it shows
 private:
     struct Want { std::string name;uint32_t digest=0;std::string mode;uint64_t at=0;bool no=false,event=false;uint32_t team=0;uint64_t began=0;unsigned players=0; };   // team: a run under way, begun at `began`
-    struct Item { enum class Is : uint8_t { Job,Leave,GoBack,Again,Like,Build,Along,Porter } is=Is::Job;const jobclient::Listed* job=nullptr;const Want* want=nullptr;unsigned wants=0;const jobclient::Building* room=nullptr;const jobclient::Porter* porter=nullptr; };
+    struct Item { enum class Is : uint8_t { Job,Leave,GoBack,Again,Like,Build,Along,Porter,Person } is=Is::Job;const jobclient::Listed* job=nullptr;const Want* want=nullptr;unsigned wants=0;const jobclient::Building* room=nullptr;const travel::Here* person=nullptr;const jobclient::Porter* porter=nullptr; };
     std::vector<Item> items(const Run&,uint64_t now) const;
     const jobclient::Listed* byDigest(uint32_t) const;
     std::pair<const Want*,const jobclient::Listed*> newest(uint64_t now) const;
     std::string modeOf(const jobclient::Listed&) const;
     const Want* underWay(const Run&,uint64_t now) const;                           // he stands alone at the start of a job that others are in the middle of
     Act load(const jobclient::Listed&,const std::string& mode);
-    uint64_t self_;std::string key_;std::vector<jobclient::Listed> jobs_;std::vector<jobclient::Building> rooms_;std::optional<jobclient::Week> week_;std::map<uint64_t,Want> wants_;std::map<std::string,std::string> mode_;
+    uint64_t self_;std::string key_;std::vector<jobclient::Listed> jobs_;std::vector<jobclient::Building> rooms_;std::vector<travel::Here> here_;std::optional<jobclient::Week> week_;std::map<uint64_t,Want> wants_;std::map<std::string,std::string> mode_;
     std::pair<std::string,std::string> last_;std::set<std::string> liked_;std::map<std::string,std::shared_ptr<const overlay::Plan>> plans_;std::optional<std::pair<uint32_t,uint64_t>> join_;std::string peeked_;uint64_t peekedAt_=0;   // the job he loaded last here (id, mode); those he has liked
     bool shown_=false,canGoBack_=false;size_t shelf_=0,card_=0;std::string search_,link_,say_,build_;uint64_t overAt_=0,sayUntil_=0,openedAt_=0,firstAt_=0,readAt_=0;bool goWhenLoaded_=false;
 public:

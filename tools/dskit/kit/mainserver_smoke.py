@@ -6,6 +6,8 @@ exactly as its Play online card does. The test adds auto_continue and nothing el
 pad, so every key is a real key press and the game has to be in front (nobody may use the PC meanwhile).
 Checks: the launcher turned the player's parts on and the tests' off; F6 takes off with the kept draft, P opens the shelf, the job is
 named, published, and its link is on the clipboard; F11 lists it; alive, no fault record, saves unchanged, the slot verifies.
+MAINSERVER_PARTS=meet instead: both copies come from the launcher as two players with keys of their own (with the lab's lines on, to put one of them 900 m
+away); s0 finds the other in F11 under Who is here, goes there, stands beside him, and goes back.
 What the run changed in s0 (mod.json, launcher.ini, player.key, playthroughs, the drafts) is put back. Pictures: TAG-NAME.png."""
 import json, os, re, shutil, subprocess, sys, time
 from pathlib import Path
@@ -24,9 +26,13 @@ until = smokelib.until_every(1.0)
 run = smokelib.run_reader(EV, lambda: tag)
 modlog = smokelib.Logs(run)
 ok = True
-RULES = ['identity=keys', 'open_play=on', 'jobs=everyone', 'job_actions=boss', 'hostile=on', 'hostile_damage=stamina', 'test_mode=off']   # deploy/vps/install.sh
-INST = LAB / 's0'; JOBS = INST / 'redirect-data/mod/jobs'; MOD = INST / 'redirect-data/mod/mod.json'
-KEPT = [INST / 'launcher.ini', INST / 'player.key', INST / 'playthroughs', JOBS]
+RULES = ['identity=keys', 'open_play=on', 'jobs=everyone', 'job_actions=boss', 'hostile=on', 'hostile_damage=stamina', 'test_mode=off', 'travel=everyone', 'travel_cases=1000', 'travel_cooldown=15']   # deploy/vps/install.sh
+MEET = os.environ.get('MAINSERVER_PARTS', '') == 'meet'; SLOTS = (0, 1) if MEET else (0,)
+class Copy:
+    def __init__(self, slot):
+        self.slot = slot; self.inst = LAB / f's{slot}'; self.jobs = self.inst / 'redirect-data/mod/jobs'; self.mod = self.inst / 'redirect-data/mod/mod.json'
+        self.changed = [self.inst / 'launcher.ini', self.inst / 'player.key', self.inst / 'playthroughs', self.jobs]; self.kept = RUN / f'kept{slot}'; self.original = self.mod.read_text(); self.started = False
+COPIES = [Copy(s) for s in SLOTS]
 
 
 def check(name, value):
@@ -56,41 +62,28 @@ def draft():
                 checkpoints=[dict(id='c1', name='CP 1', at=[1145, 149, 395], radius=10)], stages=[dict(id='s1', objectives=[dict(reach=['c1'], order=True, by='any')])])
 
 
-original = MOD.read_text(); started = False; server = None
-kept = RUN / 'kept'
-try:
-    subprocess.run(['python3', str(TOOLS / 'savebase.py'), 's0', 'ep3-28h'], check=True, capture_output=True)
-    kept.mkdir(parents=True, exist_ok=True)
-    for p in KEPT:
-        if p.exists(): shutil.move(str(p), str(kept / p.name))
-    if (kept / 'launcher.ini').exists(): shutil.copy(kept / 'launcher.ini', INST / 'launcher.ini')
-    JOBS.mkdir(parents=True, exist_ok=True); (JOBS / 'autosave.dsjob.json').write_text(json.dumps(draft()))
-    shutil.copy(W / 'world/build/openstrand-server.exe', RUN / 'openstrand-server.exe')
-    secret = f'w{100000 + int(time.time()) % 800000}'
-    server = subprocess.Popen(['./openstrand-server.exe', '--port', str(PORT), '--bind', '127.0.0.1', '--prefix', secret, '--public-prefix', 'public', '--data', 'world.json',
-        '--relay-port', str(PORT), '--relay-key', secret, '--name', 'Main', '--log', 'events.log', '--policy', 'public', *[x for r in RULES for x in ('--policy-set', r)]],
-        cwd=RUN, stdin=subprocess.DEVNULL, stdout=open(RUN / 'server.out', 'w'), stderr=subprocess.STDOUT, start_new_session=True)
-    require('server_listening', bool(until(lambda: 'listening' in (RUN / 'server.out').read_text(), 15)))
-    policy = json.loads(subprocess.run(['curl.exe', '-s', f'http://127.0.0.1:{PORT}/public/coop/policy'], capture_output=True, text=True, cwd='/mnt/c').stdout)
-    ident = next((v for v in (policy.get('server'), policy.get('server_id')) if isinstance(v, str)), ''); require('server_id', bool(re.fullmatch(r'[0-9a-f]{16}', ident)))
+def prepare(c, ident):
+    """The launcher writes this copy's mod.json, exactly as its Play online card does."""
     from common import load_profile
     from redirect_support import redirect_env
-    env = redirect_env(load_profile(), INST); full = dict(os.environ, **env, WSLENV=':'.join(filter(None, [os.environ.get('WSLENV', '')] + list(env))))
-    before = MOD.stat().st_mtime_ns
-    p = subprocess.Popen([str(LAUNCHER), '--dev-direct', '--game-dir', win(INST), '--data-dir', win(INST), '--dev-start', '--prepare-only', '--play-online',
+    env = redirect_env(load_profile(), c.inst); full = dict(os.environ, **env, WSLENV=':'.join(filter(None, [os.environ.get('WSLENV', '')] + list(env))))
+    before = c.mod.stat().st_mtime_ns; name = '' if not c.slot else '_s1'
+    p = subprocess.Popen([str(LAUNCHER), '--dev-direct', '--game-dir', win(c.inst), '--data-dir', win(c.inst), '--dev-start', '--prepare-only', '--play-online',
         '--main-server', f'127.0.0.1:{PORT}:public:{ident}'], env=full, cwd='/mnt/c', stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
-    try: report['launcher_exit'] = p.wait(timeout=60)
-    except subprocess.TimeoutExpired: p.kill(); report['launcher_exit'] = 'timeout (an error dialog?)'
-    require('launcher_wrote_config', report['launcher_exit'] == 0 and MOD.stat().st_mtime_ns != before)
-    c = json.loads(MOD.read_text())
-    report['config'] = {k: c.get(k) for k in ('jobs', 'strandbox', 'strandbox_key', 'job_finder', 'play_key', 'job_links', 'overlay', 'debug_menu', 'test_mode', 'virtual_pad', 'puppet_probe')}
-    check('players_parts_on', c.get('jobs') is True and c.get('strandbox') is True and c.get('job_links') is True and bool(c.get('job_token')))
-    check('tests_parts_off', not any(c.get(k) for k in ('debug_menu', 'virtual_pad', 'auto_continue')))
-    c['auto_continue'] = True                                                 # the only addition: the save loads by itself
-    tmp = MOD.with_suffix('.tmp'); tmp.write_text(json.dumps(c)); tmp.replace(MOD)
-    os.environ['DS_NO_PAD'] = '1'
-    report['launch'] = ds(0, 'launch')[-100:]; started = True
-    require('in_world', 'AUTO in game' in (ds(0, 'wait', 'AUTO in game', '240') or ''))
+    try: report['launcher_exit' + name] = p.wait(timeout=60)
+    except subprocess.TimeoutExpired: p.kill(); report['launcher_exit' + name] = 'timeout (an error dialog?)'
+    require('launcher_wrote_config' + name, report['launcher_exit' + name] == 0 and c.mod.stat().st_mtime_ns != before)
+    d = json.loads(c.mod.read_text())
+    report['config' + name] = {k: d.get(k) for k in ('jobs', 'strandbox', 'strandbox_key', 'job_finder', 'play_key', 'job_links', 'overlay', 'travel', 'debug_menu', 'test_mode', 'virtual_pad', 'puppet_probe')}
+    check('players_parts_on' + name, d.get('jobs') is True and d.get('strandbox') is True and d.get('job_links') is True and d.get('travel') is True and bool(d.get('job_token')))
+    check('tests_parts_off' + name, not any(d.get(k) for k in ('debug_menu', 'virtual_pad', 'auto_continue')))
+    d['auto_continue'] = True                                                 # the only addition: the save loads by itself
+    if MEET: d['puppet_probe'] = True                                         # and here the lab's lines, to put one of the two somewhere else
+    tmp = c.mod.with_suffix('.tmp'); tmp.write_text(json.dumps(d)); tmp.replace(c.mod)
+
+
+def alone():
+    """What one player does: builds, names, publishes and finds a job, with real keys only."""
     require('jobs_allowed', said(r'^JOBS server policy: publish everyone', 60)); time.sleep(8)
     ds(0, 'shot', 'hello'); time.sleep(15); ds(0, 'shot', 'hello-build'); mark = len(modlog(0)); report['keys_f6'] = keys('tap:75', 'wait:4000')
     require('took_off', said(r'^STRANDBOX flying', 15, mark)); ds(0, 'shot', 'air')
@@ -103,26 +96,69 @@ try:
     opened = re.findall(r'^(?:SERVERINFO opened|CHAT typing.*|ROUTE recording.*)$', modlog(0)[mark:], re.M); report['opened_behind'] = opened; check('keys_did_only_that', not opened)   # P is also the server's page (live ms2)
     keys('tap:75', 'wait:5000'); check('back_to_sam', said(r'^FLYCAM stopped \(back to Sam\)', 20, mark)); time.sleep(4)
     keys('tap:7A', 'wait:3000'); ds(0, 'shot', 'finder'); keys('tap:ESC', 'wait:500')
-    check('alive', ds(0, 'alive') == 'True')
+
+def finder(slot, *line):
+    mark = len(modlog(slot)); ds(slot, 'cmd', 'puppet.job', 'find', *line)
+    got = until(lambda: re.search(r'^FINDER state (.*)$', modlog(slot)[mark:], re.M), 12); return got.group(1) if got else ''
+
+
+def meet():
+    """Two strangers on the main server: the first sees the second in F11, goes to him 900 m away, stands beside him, and goes back."""
+    for s in SLOTS: ds(s, 'cmd', 'puppet.ride', 'on')
+    ds(0, 'cmd', 'puppet.ride', 'goto', '1145', '295', '165'); ds(1, 'cmd', 'puppet.ride', 'goto', '1145', '1195', '209'); time.sleep(14)
+    marks = [len(modlog(s)) for s in SLOTS]; finder(0, 'press'); shelf = until(lambda: (lambda t: t if 'Who is here, 1 cards' in t and 'Go to them' in t else None)(finder(0, 'state') if 'Who is here' in finder(0, 'state') else finder(0, 'key', 'pgup')), 60)
+    report['shelf'] = shelf or finder(0, 'state'); require('sees_the_other', bool(shelf)); check('far_away', bool(re.search(r'Go to them, \d{3} m', report['shelf']))); ds(0, 'shot', 'meet-shelf')
+    finder(0, 'key', 'enter'); require('stands_there', said(r'^FINDER he stands there', 25, marks[0])); time.sleep(3)
+    for s in SLOTS: ds(s, 'shot', f'meet-there-s{s}')
+    report['told'] = [l for l in modlog(1)[marks[1]:].splitlines() if 'NOTICE' in l or 'CHAT' in l][-4:]
+    finder(0, 'press'); near = until(lambda: (lambda t: t if 'Who is here' in t and 'Near you' in t else None)(finder(0, 'state') if 'Who is here' in finder(0, 'state') else finder(0, 'key', 'pgup')), 40); report['near'] = near or finder(0, 'state'); check('beside_him', bool(near))
+    finder(0, 'key', 'back'); finder(0, 'press'); back = until(lambda: (lambda t: t if 'on Go back' in t else None)(finder(0, 'state') if 'Right now' in finder(0, 'state') and 'on Go back' in finder(0, 'state') else finder(0, 'key', 'right' if 'Right now' in finder(0, 'state') else 'pgup')), 40)
+    report['back'] = back or finder(0, 'state'); check('the_way_back_is_there', bool(back)); mark = len(modlog(0)); finder(0, 'key', 'enter'); check('went_back', said(r'^FINDER he stands there', 25, mark)); time.sleep(2); ds(0, 'shot', 'meet-back')
+
+
+server = None
+try:
+    for c in COPIES:
+        subprocess.run(['python3', str(TOOLS / 'savebase.py'), f's{c.slot}', 'ep3-28h'], check=True, capture_output=True)
+        c.kept.mkdir(parents=True, exist_ok=True)
+        for p in c.changed:
+            if p.exists(): shutil.move(str(p), str(c.kept / p.name))
+        if (c.kept / 'launcher.ini').exists(): shutil.copy(c.kept / 'launcher.ini', c.inst / 'launcher.ini')
+        c.jobs.mkdir(parents=True, exist_ok=True); (c.jobs / 'autosave.dsjob.json').write_text(json.dumps(draft()))
+    shutil.copy(W / 'world/build/openstrand-server.exe', RUN / 'openstrand-server.exe')
+    secret = f'w{100000 + int(time.time()) % 800000}'
+    server = subprocess.Popen(['./openstrand-server.exe', '--port', str(PORT), '--bind', '127.0.0.1', '--prefix', secret, '--public-prefix', 'public', '--data', 'world.json',
+        '--relay-port', str(PORT), '--relay-key', secret, '--name', 'Main', '--log', 'events.log', '--policy', 'public', *[x for r in RULES for x in ('--policy-set', r)]],
+        cwd=RUN, stdin=subprocess.DEVNULL, stdout=open(RUN / 'server.out', 'w'), stderr=subprocess.STDOUT, start_new_session=True)
+    require('server_listening', bool(until(lambda: 'listening' in (RUN / 'server.out').read_text(), 15)))
+    policy = json.loads(subprocess.run(['curl.exe', '-s', f'http://127.0.0.1:{PORT}/public/coop/policy'], capture_output=True, text=True, cwd='/mnt/c').stdout)
+    ident = next((v for v in (policy.get('server'), policy.get('server_id')) if isinstance(v, str)), ''); require('server_id', bool(re.fullmatch(r'[0-9a-f]{16}', ident)))
+    for c in COPIES: prepare(c, ident)
+    os.environ['DS_NO_PAD'] = '1'
+    for c in COPIES: report[f'launch{c.slot}'] = ds(c.slot, 'launch')[-100:]; c.started = True
+    for c in COPIES: require(f'in_world{c.slot}', 'AUTO in game' in (ds(c.slot, 'wait', 'AUTO in game', '240') or ''))
+    (meet if MEET else alone)()
+    check('alive', all(ds(c.slot, 'alive') == 'True' for c in COPIES))
 except SystemExit: ok = False
 except Exception as e: ok = False; report['error'] = repr(e)[-600:]
 finally:
-    if started:
-        text = modlog(0); report['lines'] = [x[:200] for x in text.splitlines() if x.startswith(('STRANDBOX', 'JOB ', 'JOBS ', 'FINDER', 'OVERLAY', 'FLYCAM')) and 'DSJ1-' not in x][-40:]
-        report['stop'] = ds(0, 'stop')[-100:]
+    for c in COPIES:
+        if not c.started: continue
+        report[f'lines{c.slot}'] = [x[:200] for x in modlog(c.slot).splitlines() if x.startswith(('STRANDBOX', 'JOB ', 'JOBS ', 'FINDER', 'OVERLAY', 'FLYCAM', 'TRAVEL')) and 'DSJ1-' not in x][-40:]
+        report[f'stop{c.slot}'] = ds(c.slot, 'stop')[-100:]
     subprocess.run(['powershell.exe', '-NoProfile', '-Command', "Get-Process openstrand-server -ErrorAction SilentlyContinue | Where-Object { $_.Path -like '*\\mainserver-%s\\*' } | Stop-Process -Force" % tag], capture_output=True, timeout=60)
-    tmp = MOD.with_suffix('.tmp'); tmp.write_text(original); tmp.replace(MOD)
-    if kept.exists():
-        for p in KEPT:
-            if p.is_dir(): shutil.rmtree(p)
-            elif p.exists(): p.unlink()
-            if (kept / p.name).exists(): shutil.move(str(kept / p.name), str(p))
-    if started:
-        n = __import__('crashlog').run_faults(EV, 0); report['faults'] = n; check('no_fault_records', n == 0)
+    for c in COPIES:
+        tmp = c.mod.with_suffix('.tmp'); tmp.write_text(c.original); tmp.replace(c.mod)
+        if c.kept.exists():
+            for p in c.changed:
+                if p.is_dir(): shutil.rmtree(p)
+                elif p.exists(): p.unlink()
+                if (c.kept / p.name).exists(): shutil.move(str(c.kept / p.name), str(p))
+        if c.started: n = __import__('crashlog').run_faults(EV, c.slot); report[f'faults{c.slot}'] = n; check(f'no_fault_records{c.slot}', n == 0)
     saves = subprocess.run(['python3', '-B', 'snapshot_saves.py', '--compare', N + '-save-before.json', '--settle-seconds', os.environ.get('DSKIT_SETTLE', '0')], capture_output=True, text=True, cwd=DS)
     check('saves_unchanged', '"changes": []' in saves.stdout and saves.returncode == 0)
-    check('verify', subprocess.run(['python3', '-B', 'prepare_instances.py', '--verify', str(INST), '--peer-instance', str(LAB / 's1')], capture_output=True, cwd=DS).returncode == 0)
-    subprocess.run(['python3', str(TOOLS / 'savebase.py'), 's0', 'ep1'], capture_output=True)
+    for c in COPIES: check(f'verify{c.slot}', subprocess.run(['python3', '-B', 'prepare_instances.py', '--verify', str(c.inst), '--peer-instance', str(LAB / f's{1 - c.slot}')], capture_output=True, cwd=DS).returncode == 0)
+    for c in COPIES: subprocess.run(['python3', str(TOOLS / 'savebase.py'), f's{c.slot}', 'ep1'], capture_output=True)
 report['pass'] = ok; report['seconds'] = round(time.time() - t0)
 (EV / f'mainserver-{tag}.json').write_text(json.dumps(report, indent=1))
 print(json.dumps(report, indent=1)); print('mainserver:', 'PASS' if ok else 'FAIL'); sys.exit(0 if ok else 1)

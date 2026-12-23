@@ -3,6 +3,7 @@
 // Opt-in travel on a single server. Pure decisions and menu, no native calls or network work here.
 #include "dialog.h"
 #include "fast_timers.h"
+#include "here.h"
 #include "join.h"
 #include <cmath>
 #include <optional>
@@ -20,7 +21,7 @@ inline bool ready(const State& s,unsigned limit){
 #endif
 }
 struct Player {std::string id,name;};
-struct Answer {bool read=false,on=false;std::vector<Player> players;std::vector<std::u16string> news;};
+struct Answer {bool read=false,on=false;std::vector<Player> players;std::vector<Here> here;std::vector<std::u16string> news;};
 // Once a second while travel is on (the server needs this porter's state fresh); every ten seconds while it is off.
 inline uint64_t pollMs(const Answer& a,bool asking){
     const auto& t=mod::activeTimers();
@@ -44,7 +45,11 @@ public:
     void request(std::string target,uint64_t now){target_=std::move(target);at_=now;}
     const std::string& why() const {return why_;}   // why the last take() gave no plan, in words for the player; "" when it gave one
     std::optional<join::Plan> take(const Grant&,const State&,uint32_t area,uint64_t now,const std::vector<std::array<double,3>>& structures,bool tableKnown);
+    // The same grant for the job finder: where that player stands, a step beside him (game axes). He is held there until the ground is under him
+    // (Runtime::tickFinderMove), and where a person stands there is room, so the structures near by do not matter.
+    std::optional<std::array<double,3>> visit(const Grant&,const State&,uint32_t area,uint64_t now);
 private:
+    bool granted(const Grant&,const State&,uint32_t area,uint64_t now);
     std::string target_,why_;uint64_t at_=0;
 };
 // One player per page. Next, Go, Close fit the game's three-button dialogue; Go is an explicit confirmation.

@@ -21,6 +21,7 @@ void Runtime::finderDo(const mod::finder::Act& a,uint64_t now){
     if(!a.line.empty()){note(("FINDER "+a.line+"\n").c_str());commandInbox.post("puppet.job",mod::commands::line(a.line,mod::runStamp()),now);}
     if(!a.build.empty()&&jobWorker){note(("FINDER opens "+a.build+" to change it\n").c_str());jobWorker->post({"build","GET",std::string(api::Job)+"?id="+a.build,""});finder->say("Opening it...",now);}
     if(!a.along.empty()){note(("FINDER builds along: "+a.along+"\n").c_str());alongJoin(a.along,now);finder->say("Opening it...",now);}
+    if(a.visit){travelWanted=std::to_string(a.visit);travelVisit=true;travelNextPoll=0;note(("FINDER asks for the way to player "+travelWanted+"\n").c_str());}
     if(a.go)finderGo(now);
     if(a.back&&finderFrom){finderMove={*finderFrom,now,now+12000,0,true};finderFrom.reset();finder->movedFrom(false);note("FINDER back to where he was\n");}}
 void Runtime::finderGo(uint64_t now){
@@ -58,7 +59,7 @@ std::string Runtime::finderCommand(const std::vector<std::string>& w,uint64_t no
     else if(w[1]!="state")return "find press, key KEY, type WORD or state";
     const auto c=finder->catalogue(finderRun(now),gameArea,now);const auto h=finder->hint(finderRun(now),now);
     note(("FINDER state "+std::string(finder->shown()?"open":"closed")+", "+std::to_string(finder->known())+" jobs, shelf "+(c.shelf<c.shelves.size()?c.shelves[c.shelf].name:std::string())+", "+std::to_string(c.cards.size())+" cards"
-          +(c.cards.empty()?std::string():", on "+c.cards[c.card].name+" ("+c.cards[c.card].verb+")")+(h.on?"; "+h.key+": "+h.text+(h.sub.empty()?"":" - "+h.sub):std::string())+"\n").c_str());
+          +(c.cards.empty()?std::string():", on "+c.cards[c.card].name+" ("+c.cards[c.card].verb+(c.cards[c.card].tag.empty()?std::string():", "+c.cards[c.card].tag)+")")+(h.on?"; "+h.key+": "+h.text+(h.sub.empty()?"":" - "+h.sub):std::string())+"\n").c_str());
     return {};}
 void Runtime::tickFinder(uint64_t now){
     if(!config.jobFinder||!jobGlue)return;

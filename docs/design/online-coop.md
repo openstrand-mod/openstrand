@@ -1,6 +1,6 @@
 # Co-op with the game's own online service
 
-Status: built, in no download yet; what was tried is in [the record](../VERIFICATION.md#game-service). The owner's decision, 2026-12-23: friends can play the ordinary game together, each signed in to the game's own online service with their own
+Status: in the downloads since v0.6.1 as something to try; what was tried is in [the record](../VERIFICATION.md#game-service). The owner's decision, 2026-12-23: friends can play the ordinary game together, each signed in to the game's own online service with their own
 account, with the group's server beside it. Nothing goes out twice, and things in the game may be copied between the players of the group.
 
 Ordinary group play stays as it is: there the game is signed in to the group's server and the game's own service is closed ([network_policy.h](../../redirect/network_policy.h)).

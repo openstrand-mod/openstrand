@@ -67,7 +67,7 @@ int main(int n,char** a){
         card.run=cards::run(r);card.play=true;if(what=="runthree")card.go=11.95+2.72;if(what=="rungo")card.go=11.95-.25;
         overlay::Racer g;g.color=cards::bestColor();g.name="Host Sam";g.sub="3:21.3";const double t=(what=="rundone"||what=="runfailed"||what=="runbefore")?1e9:11.95;for(int i=-30;i<=12;++i){const double u=i*.1,x=8+u*5.2,y=-12+u*2.4;g.path.push_back({t+u,{x,y,100+1.2*std::sin(x/11)+.9*std::cos(y/9)}});}card.racers.push_back(g);
         overlay::Ring n;n.at={14,-22,100};n.radius=8;n.color=0xffffe08b;n.wall=3;n.strong=true;card.rings.push_back(n);}
-    else if(what=="find"||what=="ask"||what=="porters"){
+    else if(what=="find"||what=="ask"||what=="porters"||what=="people"||what=="busy"){
         finder::Finder f(1,"F11");finder::Run r;std::vector<jobclient::Listed> v;
         auto add=[&](const char* id,const char* name,const char* text,const char* by,const char* digest,std::vector<std::string> modes,bool match,const char* tier,int64_t runs,int64_t likes,double length,const char* best){
             jobclient::Listed l;l.id=id;l.name=name;l.text=text;l.author=by;l.digest=digest;l.modes=modes;l.match=match;l.tier=tier;l.runs=runs;l.likes=likes;l.lengthM=length;l.best=best;l.region=2;v.push_back(l);};
@@ -80,6 +80,7 @@ int main(int n,char** a){
         f.jobs(v);f.asking({{9,"Visiting Sam","hostile",0xa,3}},100000);card.play=true;
         if(what!="ask"){f.open(100000);f.key(finder::Key::PageUp,r,100000);f.key(finder::Key::PageUp,r,100000);
             Stage t;t.begin(what=="find"?"start:heist":"start:teams",0,10);for(const char* id:{"a1","a2","a3","a4","a5","a6"})f.plan(id,t.e.document());if(what=="porters"){jobclient::Week w;w.left=3*86400;w.players=14;const char* n[]={"Visiting Sam","Host Sam","Porter 7","Bea","Mountain goat","Lou","Heartman's nap"};int64_t pts[]={186,151,97,64,60,35,20};for(int i=0;i<7;++i){jobclient::Porter p;p.place=unsigned(i+1);p.name=n[i];p.points=pts[i];p.jobs=9-i;p.wins=i<4?4-i:0;p.best=i<2?2-i:0;p.made=i==1?12:0;p.mine=i==2;w.rows.push_back(p);}f.week(w);while(f.catalogue(r,2,100000).shelf!=5)f.key(finder::Key::PageDown,r,100000);}
+            if(what=="people"||what=="busy"){f.here({{9,"Visiting Sam",40,""},{11,"Bea",2400,""},{12,"Porter 7",-1,"region"},{13,"Host Sam",310,"busy"}});f.open(100000);f.key(finder::Key::PageDown,r,100000);if(what=="busy"){f.key(finder::Key::Right,r,100000);f.key(finder::Key::Enter,r,100000);}}
             card.catalogue=f.catalogue(r,2,100000);}else card.hint=f.hint(r,100000);}
     else carded=false;
     shot::Picture back;if(!back.readPpm(a[2])){std::puts("no background");return 1;}

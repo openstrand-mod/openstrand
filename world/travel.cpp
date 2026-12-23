@@ -2,6 +2,7 @@
 #include "world.h"
 #include <cmath>
 namespace world {
+constexpr int64_t HereSeconds=10;   // the relay heard of him in the last ten seconds
 Reply World::travelCall(const std::string& token,const std::string& method,const std::string& body,int64_t now){
     std::lock_guard<std::mutex> g(lock_);
     auto fail=[](int status,const char* message){json::Value v=json::Value::object();v.set("message",message);return Reply{status,v.dump()};};
@@ -13,7 +14,7 @@ Reply World::travelCall(const std::string& token,const std::string& method,const
 #endif
     if(!who)return fail(403,"No player.");
     // Without player keys the server answers "off" to the mod's once-a-second report, and refuses a request.
-    auto off=[]{json::Value out=json::Value::object();out.set("format",1);out.set("on",false);out.set("players",json::Value::array());out.set("news",json::Value::array());return Reply{200,out.dump()};};
+    auto off=[]{json::Value out=json::Value::object();out.set("format",1);out.set("on",false);out.set("players",json::Value::array());out.set("here",json::Value::array());out.set("news",json::Value::array());return Reply{200,out.dump()};};
 #ifndef MUTANT_TRAVEL_KEYS_OFF
     if(policy_.identity!="keys"){
         if(method=="GET")return off();
@@ -43,18 +44,30 @@ Reply World::travelCall(const std::string& token,const std::string& method,const
 #endif
         auto& p=pos->second;return p.area&&std::isfinite(p.x)&&std::isfinite(p.y)&&std::isfinite(p.z);
     };
+    // Whether the two see each other at all (their own choice), and whether the rule lets one go to the other.
+    auto visible=[&](uint64_t id){
+#ifndef MUTANT_TRAVEL_FRIENDS
+        auto a=viewerOf(me),b=viewerOf(id);
+        if(a.show=="nobody"||b.show=="nobody"||(a.show=="friends"&&!a.friends.count(id))||(b.show=="friends"&&!b.friends.count(me)))return false;
+#else
+        (void)id;
+#endif
+        return true;
+    };
+    auto friendly=[&](uint64_t id){
+#ifndef MUTANT_TRAVEL_FRIENDS
+        if(policy_.travel=="friends"&&!(viewerOf(me).friends.count(id)&&viewerOf(id).friends.count(me)))return false;
+#else
+        (void)id;
+#endif
+        return true;
+    };
     auto permitted=[&](uint64_t id){
         if(id==me||!enabled()||!ready(me)||!ready(id))return false;
 #ifndef MUTANT_TRAVEL_AREA
         if(spots_.at(id).area!=spots_.at(me).area)return false;
 #endif
-#ifndef MUTANT_TRAVEL_FRIENDS
-        auto a=viewerOf(me),b=viewerOf(id);
-        bool mutual=a.friends.count(id)&&b.friends.count(me);
-        if(policy_.travel=="friends"&&!mutual)return false;
-        if(a.show=="nobody"||b.show=="nobody"||(a.show=="friends"&&!a.friends.count(id))||(b.show=="friends"&&!b.friends.count(me)))return false;
-#endif
-        return true;
+        return visible(id)&&friendly(id);
     };
     if(method=="POST"){
         try{
@@ -82,6 +95,16 @@ Reply World::travelCall(const std::string& token,const std::string& method,const
     }
     json::Value out=json::Value::object(),players=json::Value::array(),news=json::Value::array();
     for(auto& e:spots_)if(permitted(e.first)){json::Value v=json::Value::object();v.set("id",std::to_string(e.first));v.set("name",e.second.name.empty()?"Porter":e.second.name);players.push(v);if(players.items().size()==128)break;}
+    // Everyone who is here and sees this player, for the job finder's shelf: how far away, to ten metres, and why he cannot be gone to now.
+    json::Value here=json::Value::array();const auto mine=spots_.find(me);
+    for(auto& e:spots_){
+        const auto& at=e.second;if(e.first==me||at.at>now||now-at.at>HereSeconds||!visible(e.first))continue;
+        const bool same=mine!=spots_.end()&&mine->second.area&&mine->second.area==at.area;
+        json::Value v=json::Value::object();v.set("id",std::to_string(e.first));v.set("name",at.name.empty()?"Porter":at.name);
+        if(const double far=same?std::hypot(at.x-mine->second.x,at.y-mine->second.y):-1;far>=0&&std::isfinite(far))v.set("metres",int64_t(std::lround(far/10)*10));
+        v.set("why",!enabled()?"rule":!friendly(e.first)?"friends":!same?"region":!ready(me)?"you":!ready(e.first)?"busy":"");
+        here.push(v);if(here.items().size()==128)break;}
+    out.set("here",here);
     for(auto& text:travelNews_[me])news.push(text);
     travelNews_.erase(me);
     out.set("format",1);out.set("on",enabled());out.set("players",players);out.set("news",news);return Reply{200,out.dump()};

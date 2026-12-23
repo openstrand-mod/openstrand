@@ -15,6 +15,9 @@ once every ten seconds instead of once a second. The server must use player keys
 explicitly allow `travel=everyone` or `travel=friends` (mutual friends). Every preset
 starts at `travel=nobody`. See [the server rules](../server-api.md#chat-map-pins-travel-board-colours-and-statistics).
 
+Since 2026-12-23 the job finder's shelf **Who is here** is the usual way ([job finder](job-finder.md)). It takes the same grant, and holds the
+porter at the place until the ground is loaded instead of moving once, so structures near the other player do not matter there. The page below stays for servers without the finder.
+
 P → Go to player opens one player per page; **Next player**, **Go**, **Close** use the
 game's dialogue. Only eligible players in the same region appear. Go asks the server
 again, so a menu that stayed open cannot authorize an old destination. The destination

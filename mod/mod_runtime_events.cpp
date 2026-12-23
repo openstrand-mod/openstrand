@@ -41,7 +41,12 @@ namespace mod_runtime {
             auto got=travelRead.get();
             if(!travelPending.empty()){
                 auto granted=got.status==200?mod::travel::grant(got.body):std::nullopt;
-                if(!granted){chatLines.emplace_back(got.status==429?u"Travel is cooling down.":u"Travel refused or the server did not answer.");note(("TRAVEL request refused: HTTP "+std::to_string(got.status)+"\n").c_str());}
+                if(std::exchange(travelVisit,false)&&finder){   // from the finder's shelf: held at the place until the ground is there, as on the way to a job
+                    const auto at=granted?travelDecision.visit(*granted,travelState(now),gameArea,now):std::nullopt;
+                    if(at){const auto& me=cache.local.position;if(!finderFrom)finderFrom={me[0],me[2],me[1]};finder->movedFrom(true);finderMove={*at,now,now+12000,0,true};note("FINDER to that player\n");}
+                    else{finder->say(got.status==429?"Not so soon after the last time. Try again in a moment.":granted?"That did not work: "+travelDecision.why()+".":"They cannot be visited right now.",now);
+                        note(("FINDER not to that player: HTTP "+std::to_string(got.status)+(granted?" "+travelDecision.why():std::string())+"\n").c_str());}
+                }else if(!granted){chatLines.emplace_back(got.status==429?u"Travel is cooling down.":u"Travel refused or the server did not answer.");note(("TRAVEL request refused: HTTP "+std::to_string(got.status)+"\n").c_str());}
                 else{
                     std::vector<std::array<double,3>> positions;uint64_t manager=0;bool known=false;
                     if(sampler->readStrict(sampler->base+mod::game::DSConstructionPointManager::Slot,&manager,8)&&manager){
@@ -69,7 +74,7 @@ namespace mod_runtime {
                 }
                 travelPending.clear();
             }else{
-                travelAnswer=got.status==200?mod::travel::parse(got.body):mod::travel::Answer{};travelLastAnswer=now;
+                travelAnswer=got.status==200?mod::travel::parse(got.body):mod::travel::Answer{};travelLastAnswer=now;if(finder)finder->here(travelAnswer.here);
                 for(auto& line:travelAnswer.news)chatLines.emplace_back(line);
             }
         }

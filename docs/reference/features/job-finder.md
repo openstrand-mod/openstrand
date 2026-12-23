@@ -19,10 +19,14 @@ always does the next thing; a line at the top of the screen says what:
 
 The **job of the day** stands first and under **Right now**, with the best of today and how long it lasts. When nobody looks for players F11 opens on it.
 
+**Who is here** lists everyone else on the server, the nearest first: how far away they are and what they do (in a job, looking for players, building). **Go to them** sets you
+down beside them, and **Go back**, under **Right now**, brings you back. It needs both of you on foot, in the world and on the same map, and the server's rule `travel`. Who chose to be seen by
+nobody, or by friends only, is not listed for others ([who you see](../../players/launcher.md)). They are told that you are coming.
+
 The last shelf, **Porters of the week**, has the ten players with the most points since Monday and your own place: a job done is 10 points (each job once a day), a match won 15, a best run
 that beats somebody 25, and every other player who does a job you made 2.
 
-In the list: the arrow keys choose, **PgUp**/**PgDn** change the shelf (**Right now**, **Matches**, **Deliveries and races**, **Fights**, **Everything**), typing
+In the list: the arrow keys choose, **PgUp**/**PgDn** change the shelf (**Right now**, **Who is here**, **Matches**, **Deliveries and races**, **Fights**, **Everything**), typing
 searches, **Enter** plays, **Esc** closes. A controller works too. Afterwards **Right now** offers **Go back** to where you were before.
 
 You are not taken anywhere while you ride, are down or watch a scene. Jobs on the other map (east or central) say so and cannot be reached.
@@ -47,6 +51,7 @@ the finder opens on that job. Pasting the link under **Join a friend** does the 
 |---|---|
 | `open_play=on` | Every launcher that joins turns jobs, the finder and, with `jobs=everyone`, the Strandbox on, with no setting of the player's |
 | `job_events=20` | Every 20 minutes the server itself invites everyone to one of its jobs or matches, the one that waited longest, when at least two players are on and nobody else asks. The invitation stands two minutes. Never a hostile match |
+| `travel=everyone` (`friends`), `travel_cases=1000`, `travel_cooldown=15` | **Go to them** works, with the cargo on your back, every 15 seconds. The installer sets these with `--open yes` |
 | `jobs`, `job_actions`, `hostile` | Who publishes, how far a job may go, whether hostile matches exist |
 
 `openstrand-server --public-prefix NAME` opens a second address path beside the secret one, so nobody needs an invite; it needs `identity=keys`. The
@@ -54,6 +59,8 @@ installer does both with `--open yes` ([rented server](../../hosting/rented-serv
 
 ## How it works
 
+- **Who is here** comes with the travel answer the mod reads every second (`here` in `POST …/coop/travel`, [travel](travel.md)); the move itself is the finder's own: he is held at the place until the ground is
+  under him (`Runtime::tickFinderMove`), as on the way to a job.
 - `mod/finder.h` decides (pure, `finder-test`), `mod/mod_runtime_finder.cpp` reads and moves, `mod/overlay_ui.cpp` draws ([overlay](overlay.md)).
 - The list is `GET /coop/jobs`, read every 45 s, every 10 s while open: with each job its start, map region and best result, and under `open_play`
   `asking`: who wants to play what, told in the last minute.
