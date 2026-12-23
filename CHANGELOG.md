@@ -25,7 +25,7 @@ In no download yet. Checked with game-free tests; seen live only where an entry 
 - **Strandbox: everything in this job on one shelf,** with what brings it and how far it is; take a card and you are there.
 - **Strandbox: set things out.** Choose three things or more, and put them in a circle, a line or rows, as far apart as you like.
 - **Strandbox: the game's own scenery.** More than 3,000 pieces on five new shelves: ruined buildings, the tents of MULE camps, fences, trenches, wrecked cars, roads, cliffs, trees, bones. The
-  piece in your hand stands there before you place it, and one press shows the next of its kind. They are solid, can be turned, raised and tilted, and are there for everyone who plays the job. Seen live.
+  piece in your hand stands there before you place it, and one press shows the next of its kind. They are solid, can be turned, raised and tilted, and are there for everyone who plays the job; enemies walk around them. Seen live.
 - **Strandbox: a fence from one piece.** **In a row** sets copies of a piece end to end, up to 60, each on its own ground.
 - **Strandbox: Last stand and Surprise me send their MULEs to you.** They used to wait where they appeared. A test run now ends when its draft is closed or another one is opened, and the next one starts.
 - **Strandbox: whole scenes in one press.** A MULE camp, a dead street, a container yard, a roadblock, a trench, a bombed square. The ready-made jobs and **Surprise me** stand in such places now, and the
