@@ -25,6 +25,7 @@ verification status is in [STATUS.md](STATUS.md).
 - **Send trouble to the others.** In a race or a match, enemies and bosses can come to every runner but the one who set them off (**Who meets them**: **Only the others**). Get to a checkpoint first, and the MULEs wait for the rest. Seen live.
 - **Enemies that find you.** While you build from the air, **It comes** in an enemy's settings also takes a time after the start, the moment BTs catch someone, or someone going down; **Where it comes** puts it around whoever brings it, or
   30 to 200 m ahead on their way, wherever that is. An ambush after five minutes, or a catcher that rises where the BTs had you. Seen live.
+- **They come for you, or go with you.** MULEs, Homo Demens and soldiers in your jobs can be set to come for whoever plays, from wherever they are (**What it does**: **Comes for you**). A friendly MULE goes with you instead. Not seen live.
 - **Welcome.** A small card says what there is to do and ticks it off, on your first visits only: on a server that is open to everyone who is here, say something, play a job, build one (seen live); in a group that plays the
   story the co-op keys, who carries what, say something, point somewhere out (not seen live).
 - **An earlier version again.** A job you published more than once can go back to the version before: **P**, **Version 2 again**. What is open is saved first. Seen live.

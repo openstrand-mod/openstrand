@@ -149,8 +149,8 @@
  ],
  "summary": {
   "Live-proven": 168,
-  "Built not live": 24,
-  "Designed": 11,
+  "Built not live": 25,
+  "Designed": 10,
   "Not started": 6,
   "Needs research": 25
  },
@@ -3157,8 +3157,8 @@
    "id": "SB-PATH-005",
    "area": "Movement, routes and targeting",
    "behaviour": "Walking kinds come at the porter from wherever they are (`toward`).",
-   "status": "Designed",
-   "evidence": "docs/design/boss-trap-options.md#mules-and-demens (toward missing)",
+   "status": "Built not live",
+   "evidence": "the creator's **Comes for you** (2026-12-24): `move.mode=follow`, `move.engage` 30, `aware` alert; `dskit probe strandfly` step `comes`",
    "value": 2,
    "size": "S",
    "deps": [

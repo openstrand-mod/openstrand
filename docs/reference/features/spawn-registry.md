@@ -88,7 +88,7 @@ member reached either way (the game's patrol or the forced destination, on the p
 the forced destination goes on from the native node). `hold` is a leash (`patrolpath::drive`): a held member farther
 than `move.radius` + 2 m from the group's point is steered back by the forced destination and left to the game's patrol
 again once within `move.radius` (`patrol=leashed` meanwhile), whatever its awareness: an alerted member is held too;
-only `move.engage` frees a member on hold or route (`patrol=engaged`) while the porter is inside it. `steer` reads the
+only `move.engage` frees a member on hold, route or follow (`patrol=engaged`) while the porter is inside it. `steer` reads the
 forced destination's node exactly while it drives the member. `move.mode=follow` walks a 4 m ring round the porter via
 forced destination. The forced destination only redirects a walk: a member standing still refuses it. In the lab
 (live 2026-11-27) a member of a group with no patrol path of its own (follow; route and hold keep the
