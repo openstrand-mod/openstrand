@@ -511,6 +511,27 @@ def comes(p):
     p.command('still with him', 'puppet.cargo', ['spawnmembers'], r'^SPAWNMEMBERS ', secs=20, judge=lambda text: 'ok' if got and got[0][0] is not None and got[0][0] <= 15 else f'unexpected: {got}')
     job('the dry run stopped', 'back'); job('closed', 'close')
 
+def walkup(p):
+    # A measurement: how those who walk come to the porter from 80 m away. a: alerted, nothing else; r: alerted, on a route laid to him; n: that route, not alerted.
+    import json, re, time
+    x, y, z = (float(v) for v in OUTDOORS); show = r'^(SPAWNREG|PATROLPATH) '; p.report['walkup'] = {}
+    p.ride('goto', *OUTDOORS); p.command('nothing kills him', 'puppet.cargo', ['godmode', 'on'], r'^GODMODE ', capture=r'^GODMODE ', stop=False)
+    at = {'a': (x + 80, y), 'r': (x - 80, y), 'n': (x, y - 80)}
+    for round_, kind in enumerate(('mule', 'demens', 'soldier')):
+        tags = {}
+        for i, (how, (sx, sy)) in enumerate(at.items()):
+            tags[how] = 700 + 10 * round_ + i
+            route = [] if how == 'a' else ['move.mode=route', 'move.route=r1', 'move.engage=30', 'route.mode=once', f'route.points={sx:g},{sy:g},{z:g}/{x:g},{y:g},{z:g}']
+            p.command(f'{kind} {how}', 'puppet.cargo', ['spawn', kind, '1', f'{sx:g}', f'{sy:g}', *([] if how == 'n' else ['aware=alert']), *route, 'tag', str(tags[how])], r'^SPAWNREG ', capture=show, stop=False)
+        rows, began = [], time.time()
+        while not p.dry and time.time() - began < 65:
+            text = p.command(f'{kind}: where they are', 'puppet.cargo', ['spawnmembers'], r'^SPAWNMEMBERS ', secs=20)[1]; found = re.findall(r'^SPAWNMEMBERS (\{.*\})', text or '', re.M)
+            groups = [m for m in (json.loads(found[-1])['members'] if found else []) if m['state'] == 'alive' and m['kind'] == kind]
+            rows.append((round(time.time() - began), [(m['group'], m['porter_m'], m['patrol'], m['visited'], m['puts'], m['ai_target']) for m in groups])); print('  ', kind, rows[-1]); p.sleep(4)
+        p.report['walkup'][kind] = rows; p.shot(f'walkup-{kind}')
+        for t in tags.values(): p.command('away', 'puppet.cargo', ['despawn', 'tag', str(t)], r'^SPAWNREG ', capture=show, stop=False)
+        p.sleep(3)
+
 def enough(p):
     # "One is beaten" is enough: the first of two waves falls, and the others come while the second wave is still to come.
     import re
@@ -961,6 +982,7 @@ STEPS = [('clear', 'native', 'the game\'s HUD gone while he builds, its notices 
          ('ambush', 'native', 'enemies that come to the porter: 60 m ahead of him, and around him', ambush),
          ('caught', 'native', 'BTs catch the porter, and soldiers stand around him once he is free', caught),
          ('comes', 'native', 'a MULE that comes for the porter from 100 m away, and one on his side that goes with him', comes),
+         ('walkup', 'native', 'a measurement: how MULEs, Demens and soldiers come to the porter from 80 m away', walkup),
          ('enough', 'native', 'others that come once one of two waves is beaten', enough),
          ('goals', 'native', 'enemies that have to be beaten and a minute to stay alive', goals),
          ('everything', 'native', 'enemies, cargo and a vehicle stand there while he builds', everything),
