@@ -35,7 +35,7 @@ copy of the same version; or, experimental, the Xbox app's PC Game Pass copy, 1.
 - **Play the story with friends.** One of you hosts from the launcher and sends an invite. Everyone plays the same story:
   its orders, cargo, bosses and cutscenes are shared.
 - **Build your own jobs.** Press **F6**, fly over the world and place anything: ruins, camps, enemies, bosses, vehicles,
-  weather, songs. Try it at once, publish it, and others race your best time. That is the [Strandbox](docs/players/strandbox.md).
+  weather, songs. Try it at once, publish it, and others race your best time. That is the [Strandbox](docs/players/strandbox.md); [job recipes](docs/players/job-recipes.md) has ideas to begin with.
 - **Or keep the normal game**, online as usual, with only the comfort switches you like, such as skipping scenes you
   know and the key press after a loading screen.
 - **In your language:** English, Deutsch, Français, Español, Português (Brasil), Русский, 日本語, 한국어, 简体中文. First translations;

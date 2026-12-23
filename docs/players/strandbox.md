@@ -2,7 +2,7 @@
 
 How to make a job in the game with Strandbox, the in-game job editor: building from the air and publishing, then the older
 menu with every setting. For players and testers.
-Playing jobs: [Jobs](jobs.md).
+Playing jobs: [Jobs](jobs.md). Ideas to build step by step: [Job recipes](job-recipes.md).
 Engineering details: [Strandbox (reference)](../reference/features/strandbox.md).
 
 - [Building from the air](#building-from-the-air)

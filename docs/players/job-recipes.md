@@ -1,0 +1,99 @@
+# Job recipes
+
+Jobs you can build in a few minutes, each from parts that work together in a way worth knowing. For players who have flown once and
+want ideas. How to fly, place and publish: [Strandbox](strandbox.md#building-from-the-air).
+
+Every recipe begins the same way: **F6** in the world, **Tab** for the catalogue, and the settings of what you have chosen on the arrow keys. Words in **bold** are what the screen says. When it is done, **Enter** plays
+it and **P** publishes it. To try only the enemies of a recipe, choose them and press **Ctrl** and **Enter**.
+
+- [The ambush that finds you](#the-ambush-that-finds-you)
+- [Do not get caught](#do-not-get-caught)
+- [First one there makes it worse](#first-one-there-makes-it-worse)
+- [Surrounded](#surrounded)
+- [The gate and the guard](#the-gate-and-the-guard)
+- [A different job every time](#a-different-job-every-time)
+- [Two sides in a storm](#two-sides-in-a-storm)
+- [What makes a job good](#what-makes-a-job-good)
+
+## The ambush that finds you
+
+*A delivery on which nobody knows where it will happen, not even on the second try.*
+
+1. **Begin with**: **Delivery**. Move the delivery point well away, 600 m or more: pick it up and set it down again.
+2. Place a **MULE** anywhere. In its settings: **How many** 3, **It comes** **After a time**, **After the start** 3:00.
+3. **Where it comes**: **60 m ahead of them**. That is 60 m further on the way to the delivery point, wherever the porter is by then.
+4. Copy it (**C**) and give the copy 6:00 and **30 m ahead of them**.
+
+Whoever is fast meets them close to the end, whoever is slow in the middle of nowhere.
+
+## Do not get caught
+
+*A walk through BTs, with something large under them.*
+
+1. **Begin with**: **Through the BTs**.
+2. Place a **Lion catcher** (**Bosses**) anywhere. **It comes**: **When BTs catch someone**. **Where it comes**: **30 m ahead of them**.
+3. Leave **Has to be beaten** off: getting away is allowed.
+
+Hold your breath and nothing happens. Whoever is caught has to run, or fight, once they are free. Two of them, one a **Whale**: choose both and turn on **Only one of these comes**.
+
+## First one there makes it worse
+
+*A race in which the lead has a price for the others.*
+
+1. **Begin with**: **Race**, with four checkpoints or more.
+2. Place a **MULE**, **How many** 2. Choose the second checkpoint, then point at the MULEs and press **C**: they come when somebody gets there.
+3. In their settings, **Who meets them**: **Only the others**, and **Where it comes**: **60 m ahead of them**. Each of the other runners gets them on their own way, wherever they are.
+4. The same at the next checkpoint, with a **Truck** in the way or **Homo Demens** for those who like it hard.
+
+Alone you get them yourself, so you can try it.
+
+## Surrounded
+
+*Hold out until the time is up.*
+
+1. Start with nothing. Place a **Timefall shelter**, a **Generator** and a **Watchtower** close together, and some **Sandbags** (**Camps**) as cover.
+2. Nothing chosen, in the job's rules: **Stay alive for** 5 min.
+3. Place **Homo Demens**: **How many** 6, **Spread** 40 m, **It comes** **After a time** 0:30, **Where it comes** **Around whoever it is**. They stand in a circle 40 m around you.
+4. **Waves** 4, **Between waves** 60 s. The next waves come to the same place, so staying there is not always the best idea.
+
+## The gate and the guard
+
+*One thing leads to the next.*
+
+1. A **Gate** (**Buildings**) with a wall on either side: place one piece, then **Ctrl** and click where the row should end.
+2. Four **MULEs** in front of it.
+3. Behind it a **Titan**. Choose the MULEs, point at the Titan and press **C**: it comes once they are beaten. In its settings **Comes after** 10 s, and **Has to be beaten**.
+4. An **Area** at the gate with a message for whoever walks in: choose it, press **N**, write.
+
+**Comes once** in the Titan's settings says how many of them have to be beaten: all, half or one.
+
+## A different job every time
+
+*For a job people play more than once.*
+
+1. Place three groups along the way: **MULEs**, **Homo Demens**, a **Lion catcher**.
+2. Choose all three (**Ctrl** and click) and turn on **Only one of these comes**.
+3. Do the same with three more further on.
+
+Nine jobs in one, and nobody can tell the others what is coming.
+
+## Two sides in a storm
+
+*A match for four or more.*
+
+1. **Begin with**: **Capture match**.
+2. Nothing chosen, in the job's rules: **Teams** **Two**, **Points to win** 200, **Knocked out for** 10 s.
+3. Place a second **Capture zone** 80 m away, so that no side can be everywhere.
+4. A **Titan** between them with **It comes** **After a time** 4:00: a match that would be decided is not any more.
+5. A **Reverse trike** for each side at the start.
+
+## What makes a job good
+
+- **Short.** Five to ten minutes. People play a short job three times and a long one never.
+- **One idea.** The recipes above each have one.
+- **Something to see.** Ruins, a wreck or a camp say where you are; three pieces are enough.
+- **A way out.** Enemies that need not be beaten, cover, a second path.
+- **Try it with somebody.** **P**, then **Try it with others**: everyone on the server is asked. What is clear to you is not clear to them.
+- **A name and a sentence.** They are what others see in **F11** first.
+
+Found something that works well? Publish it, and tell us in the [Discord](https://discord.gg/cXVDf3dfSt).
