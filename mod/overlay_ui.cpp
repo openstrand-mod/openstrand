@@ -120,7 +120,10 @@ struct World {
                 p.d->PrimWriteVtx({x+nx*w,y+ny*w},uv,col&0xffffff);p.d->PrimWriteVtx({x,y},uv,fade(col,v));p.d->PrimWriteVtx({x-nx*w,y-ny*w},uv,col&0xffffff);}
             for(int i=0;i<N;++i)for(int side:{0,1})for(int k:{0,1,4,0,4,3})p.d->PrimWriteIdx(ImDrawIdx(first+i*3+side+k));};
         const float seen=cover.clear(a.x,a.y,za);
-        if(seen>.02f){p.d->AddCircleFilled(a,wa*2.6f,fade(f.color,.10f*seen),20);p.d->AddCircleFilled(a,wa*1.5f,fade(f.color,.22f*seen),20);}
+        auto glow=[&](float radius,ImU32 col,float much){constexpr int M=24;p.d->PrimReserve(M*3,M+1);const auto first=ImDrawIdx(p.d->_VtxCurrentIdx);p.d->PrimWriteVtx(a,uv,fade(col,much));
+            for(int i=0;i<M;++i){const float q=float(i)*6.2831853f/M;p.d->PrimWriteVtx({a.x+std::cos(q)*radius,a.y+std::sin(q)*radius},uv,col&0xffffff);}
+            for(int i=0;i<M;++i)for(int k:{0,1+i,1+(i+1)%M})p.d->PrimWriteIdx(ImDrawIdx(first+k));};
+        if(seen>.02f){glow(wa*5,f.color,.30f*seen);glow(wa*1.9f,0xffffe6c8,.55f*seen);}
         tongue(2.1f,1,f.color,.45f);tongue(1.15f,.8f,0xffffd9a8,.8f);tongue(.6f,.5f,0xffffffff,.95f);}
     void ring(const Ring& r) const {
         std::vector<Vec3> flat;const auto* l=&r.rim;const size_t known=r.rim.size();size_t fine=1;
@@ -435,6 +438,18 @@ Fonts fonts(const std::string& folder){
     f.bold=load("seguisb.ttf");if(!f.bold)f.bold=f.text;
     f.icons=load("segmdl2.ttf");if(!f.icons)f.icons=load("SegoeIcons.ttf");if(!f.icons)f.icons=f.text;   // Windows 11's name for it
     return f;}
+// While he plays: what he can do that the game never let him, on one line at the bottom, and over it how fast and how high his machine is.
+void deeds(Pen& p,const Scene& s){
+    const float k=p.k,mid=p.w/2;static std::vector<std::pair<std::string,std::string>> keys;if(!s.keys.empty())keys=s.keys;
+    const float in=p.ease("deeds",s.keys.empty()?0.f:1.f,7,0);
+    if(in>.01f&&!keys.empty()){float all=0;for(auto& b:keys)all+=std::max(26*k,p.wide(p.f.bold,15,b.first)+14*k)+p.wide(p.f.text,17,b.second)+34*k;
+        float x=mid-(all-26*k)/2;const float y=p.h-74*k;for(auto& b:keys){x+=p.cap(b.first,x,y,in)+9*k;p.text(p.f.text,17,x,y+1*k,fade(rgb(0xE6F0F6),in),b.second,0,0,true);x+=p.wide(p.f.text,17,b.second)+25*k;}}
+    const float on=p.ease("gauge",s.gauge.on?1.f:0.f,6,0);static Gauge g;if(s.gauge.on)g=s.gauge;if(on<.01f)return;
+    const float speed=p.ease("kmh",float(g.kmh),9),y=p.h-190*k;const std::string n=std::to_string(int(speed+.5f));
+    const float wide=p.wide(p.f.bold,52,n);p.text(p.f.bold,52,mid,y,fade(mix(rgb(0xF2F7FA),rgb(0xFFC27A),std::clamp(g.heat,0.f,1.f)),on),n,.5f,0,true);p.text(p.f.text,17,mid+wide/2+9*k,y+31*k,fade(rgb(0xA9BBC6),on),"km/h",0,0,true);
+    if(g.metres>=0)p.text(p.f.text,18,mid,y+60*k,fade(rgb(0xCFE8F5),on),std::to_string(g.metres)+" m",.5f,0,true);
+    // A thin line under it that fills as the jets burn.
+    const float W=150*k,hy=y+58*k-4*k;p.d->AddLine({mid-W/2,hy},{mid+W/2,hy},fade(rgb(0xFFFFFF,.16f),on),2*k);const float heat=p.ease("heat",g.heat,10,0);if(heat>.01f)p.d->AddLine({mid-W/2*heat,hy},{mid+W/2*heat,hy},fade(rgb(0xFFB45E),on),3*k);}
 void draw(const Scene& s,const Camera& c,float w,float h,const Fonts& f,double seconds){
     static double last=0;const float dt=float(std::clamp(seconds-last,0.,.1));last=seconds;
     Pen p{ImGui::GetBackgroundDrawList(),f,scale(h),w,h,seconds,dt};World world{p,c};
@@ -445,7 +460,7 @@ void draw(const Scene& s,const Camera& c,float w,float h,const Fonts& f,double s
     if(s.play&&!s.catalogue.open){for(auto& l:s.lines)world.path(l);for(auto& r:s.rings)world.ring(r);auto names=s.labels;for(auto& r:s.racers)world.racer(r,names);world.labels(names);}   // the places of the job he plays (arena.h)
     if(s.score.on)score(p,s.score);
     if(s.play){run(p,s.run,s.hint.on);countdown(p,s.go);}
-    if(s.play){if(s.catalogue.open)catalogue(p,s);else{hint(p,s.hint,s.score.on||s.run.on);steps(p,s);wheel(p,s.wheel);}return;}   // not the editor
+    if(s.play){if(s.catalogue.open)catalogue(p,s);else{hint(p,s.hint,s.score.on||s.run.on);steps(p,s);deeds(p,s);wheel(p,s.wheel);}return;}   // not the editor
     for(auto& l:s.lines)world.path(l);
     for(auto& r:s.rings)world.ring(r);
     world.labels(s.labels);

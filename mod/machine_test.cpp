@@ -29,7 +29,7 @@ int main(){
     // Wings: it rolls, lifts off when he pulls, climbs, and flies level by itself when he lets go.
     {World w;w.t.parts=machine::Wings|machine::Jets;w.m.fold(true);w.b.v={0,12,0};
      auto fly=[](double s){machine::Hands h;h.throttle=1;h.boost=s<4;if(s>3&&s<5.5)h.pitch=.7;return h;};w.run(3,fly);CHECK(w.b.at[2]<2.5&&w.last.wings==1);w.run(5,fly);const double high=w.b.at[2];CHECK(high>40&&w.last.air&&w.last.carried>.9);
-     w.run(25,fly);const auto nose=machine::row(w.b.rows,1),up=machine::row(w.b.rows,2);CHECK(std::fabs(nose[2])<.08&&up[2]>.99&&std::fabs(w.b.v[2])<4&&w.last.speed>40);
+     w.run(25,fly);const auto nose=machine::row(w.b.rows,1),up=machine::row(w.b.rows,2);CHECK(std::fabs(nose[2])<.08&&up[2]>.99&&std::fabs(w.b.v[2])<4&&w.last.speed>40&&w.last.speed<95);
      // Banked to the right it turns to the right, and comes level again.
      const double before=std::atan2(w.b.v[0],w.b.v[1]);const double from=w.seconds;auto bank=[from](double s){machine::Hands h;h.throttle=1;if(s-from<.6)h.roll=1;h.level=s-from>3;return h;};w.run(3,bank);const double after=std::atan2(w.b.v[0],w.b.v[1]);CHECK(after>before+.4);w.run(4,bank);CHECK(machine::row(w.b.rows,2)[2]>.97);}
     // Pulled right over he does not hang there: it finds the horizon again, the right way up.

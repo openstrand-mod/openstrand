@@ -37,6 +37,7 @@ Out Machine::step(double dt,const Body& b,const Hands& h,const Tune& t,const Und
         const double engine=std::clamp((t.cruise-s)/12,0.,1.);add(v,nose,9.5*std::max(0.,h.throttle)*engine*wings_*dt);          // its own engine, too weak to climb straight up for ever; the jets come on top
         add(v,nose,(-field::G*nose[2])*carry*dt);                                                         // up costs speed, down gives it
         if(h.brake>0)v=mix(v,1-std::min(.5,h.brake*.9*dt),v,0);
+        if(flame_<.05&&s>t.cruise)v=mix(v,1-.07*(1-t.cruise/s)*dt,v,0);                                   // without the jets it comes back to its own speed, slowly
         if(o.air||h.pitch>.1){
             const double bank=std::asin(std::clamp(-right[2],-1.,1.));   // to the right
             double pitch=h.pitch*1.25,roll=h.roll*2.1;

@@ -8,6 +8,7 @@
 #include "field.h"
 #include "forceart.h"
 #include "gamelayout.h"
+#include "icons.h"
 #include "leap.h"
 #include "rig.h"
 #include "scenery.h"
@@ -38,8 +39,9 @@ struct Runtime::Wild {
     struct Carrier { uint8_t kind=2;unsigned parts=0,wheels=mod::forcekinds::WheelsOwn;double wings=0,flame=0;std::optional<mod::puppet::Transform> at; };
     std::map<uint64_t,Carrier> carriers;std::optional<mod::scenery::Api> rigApi;std::optional<mod::scenery::Set> rigs;bool rigTried=false;std::map<std::string,mod::puppet::Transform> rigFirst;std::vector<mod::overlay::Flame> flames;
     // The lab: what is pressed for him, and for how long.
-    mod::leap::In press;uint64_t pressUntil=0;mod::machine::Hands hands;uint64_t handsUntil=0;uint64_t traceUntil=0,tracedAt=0;double top=0;
+    mod::leap::In press,asked;uint64_t pressUntil=0;mod::machine::Hands hands;uint64_t handsUntil=0;uint64_t traceUntil=0,tracedAt=0;double top=0;
     std::string job;uint64_t drives=0;            // whose forces and powers these are (a run's digest and number, "" none); the job's vehicle whose machine is on
+    uint64_t padAt=0,gainedAt=0;bool leapt=false,flew=false;      // when a controller was last used; when he got what he has now; he has done it once: no more words about it
     uint64_t frameAt=0;std::string said;std::optional<std::array<double,2>> look;   // where the camera looks: degrees clockwise from +y, and up
 };
 bool Runtime::wildReady(){
@@ -103,6 +105,7 @@ void Runtime::wildFrame(){
     else{
         const auto pad=flyPad();const bool busy=chatTyping.load()||statusOpen||listKey.load();
         auto stick=[](int16_t v){const double x=v/32767.0,d=.22;return std::fabs(x)<d?0.:(x>0?x-d:x+d)/(1-d);};
+        if(pad.buttons||std::abs(pad.lx)>9000||std::abs(pad.ly)>9000||std::abs(pad.rx)>9000)w.padAt=now;
         in.jump=!busy&&(rawKeyDown(0x20)||(pad.buttons&0x4000));
         in.forward=std::clamp((rawKeyDown('W')?1.:0)-(rawKeyDown('S')?1.:0)+stick(pad.ly),-1.,1.);in.right=std::clamp((rawKeyDown('D')?1.:0)-(rawKeyDown('A')?1.:0)+stick(pad.lx),-1.,1.);
         if(w.look){in.yaw=(*w.look)[0];in.pitch=(*w.look)[1];}else in.yaw=std::atan2(pose.rotation[3],pose.rotation[4])*Deg;}
@@ -110,6 +113,7 @@ void Runtime::wildFrame(){
     const mod::leap::Vec3 sam=pose.position,here=w.leaper.flying()?w.leaper.at():sam;const auto pull=mod::field::at(w.fields,here,w.leaper.speed());
     const auto o=w.leaper.step(dt,sam,in,tune,world,pull);
     auto place=[&]{mod::puppet::Transform t;t.position=w.leaper.at();t.rotation=facing(w.leaper.yaw());return t;};
+    w.asked=in;if(o.left&&w.can)w.leapt=true;
     if(o.left||o.again){if(!w.held){w.held=passengerApi.hold(anchor.entity,place());w.top=sam[2];}
         note(("WILD leaves the ground at "+std::to_string(int(std::sqrt(std::pow(w.leaper.speed()[0],2)+std::pow(w.leaper.speed()[1],2)+std::pow(w.leaper.speed()[2],2))*3.6))+" km/h"+(o.again?" again":"")+(w.held?"":" (not held)")+"\n").c_str());}
     if(w.leaper.flying()){w.top=std::max(w.top,w.leaper.at()[2]);if(w.held&&!passengerApi.move(anchor.entity,place())&&passengerApi.state&&!passengerApi.state(anchor.entity))w.held=passengerApi.hold(anchor.entity,place());}
@@ -137,6 +141,10 @@ void Runtime::wildDrive(double dt,uint64_t now){
     if(ray){auto under=[&](double ahead,double aside)->std::optional<double>{const mod::groundz::Vec3 a{b.at[0]+nose[0]*ahead+right[0]*aside,b.at[1]+nose[1]*ahead+right[1]*aside,b.at[2]+.35};const auto hit=ray(a,{a[0],a[1],a[2]-60},mod::groundz::WalkLayer);
             if(!hit||hit->empty())return std::nullopt;double top=-1e18;for(auto& q:*hit)top=std::max(top,q.at[2]);return top;};
         if(const auto z=under(0,0)){g.found=true;g.gap=std::max(0.,b.at[2]-*z);if(g.gap<12){const auto y=under(2,0),x=under(0,1.2);if(y&&x){const mod::machine::Vec3 u{nose[0]*2,nose[1]*2,*y-*z},s{right[0]*1.2,right[1]*1.2,*x-*z};auto n=mod::machine::cross(s,u);const double l=mod::machine::length(n);if(l>1e-6&&n[2]/l>.2)g.normal={n[0]/l,n[1]/l,n[2]/l};}}}}
+    // The wings swing out by themselves once it is fast enough for them, and in again when it has landed and slowed down.
+    if(w.parts.parts&mod::machine::Wings&&now>=w.handsUntil){const double kmh=w.last.speed*3.6;if(!w.machine.out()&&kmh>65){w.machine.fold(true);note("WILD the wings go out\n");}
+        else if(w.machine.out()&&kmh<38&&!w.last.air){w.machine.fold(false);note("WILD the wings go in\n");}}
+    if(w.last.air&&w.machine.wings()>.9)w.flew=true;
     auto want=w.want;want.unbound|=w.parts.parts&&(w.last.flame>0||w.machine.wings()>0||w.last.speed>25);
     wildNumbers(e,want);
     auto o=w.machine.step(dt,b,h,w.parts,g,mod::field::at(w.fields,b.at,b.v));w.last=o;
@@ -198,6 +206,33 @@ void Runtime::wildRigs(uint64_t now){
     w.rigs->step(wants,anchor.pose.available?anchor.pose.position:std::array<double,3>{},anchor.entity,now,[this](const std::string& t){note(t.c_str());});
     for(auto i=w.rigFirst.begin();i!=w.rigFirst.end();){bool wanted=false;for(auto& x:wants)wanted|=x.id==i->first;if(wanted)++i;else i=w.rigFirst.erase(i);}
 }
+// What the overlay shows of it while he plays: the arc of the leap he gathers himself for, how fast and how high his machine is, and for a
+// while after he got something new, how it is done.
+bool Runtime::wildPaint(mod::overlay::Scene& scene,uint64_t now){
+    if(!wild)return false;
+    auto& w=*wild;bool any=false;const bool drives=localVehicle.riding&&localVehicle.entity&&localVehicle.at+1500>now,pad=w.padAt&&now<w.padAt+15000;
+    if(w.parts.parts&&drives){any=true;auto& g=scene.gauge;g.on=true;g.kmh=unsigned(std::lround(w.last.speed*3.6));g.heat=float(w.last.flame);g.wings=w.machine.wings()>.5;
+        if(w.last.air&&w.machine.wings()>.5){const auto& at=localVehicle.position;const auto z=groundUnder(at[0],at[1],at[2]);g.metres=z.found?std::max(0,int(std::lround(at[2]-z.z))):0;}}
+    if(!drives&&w.leaper.phase()==mod::leap::Phase::Charge&&w.can){
+        const auto ray=rays();mod::leap::World world;if(ray)world.hit=[&ray](const mod::leap::Vec3& a,const mod::leap::Vec3& b)->std::optional<mod::leap::Vec3>{const auto h=ray(a,b,mod::groundz::WalkLayer);if(!h||h->empty())return std::nullopt;
+            const mod::groundz::Hit* best=nullptr;double least=1e18;for(auto& q:*h){const double d=std::pow(q.at[0]-a[0],2)+std::pow(q.at[1]-a[1],2)+std::pow(q.at[2]-a[2],2);if(d<least){least=d;best=&q;}}return best->at;};
+        const auto p=mod::puppet::readEntityPose(*sampler,w.porter);
+        if(p.available&&p.coherent){auto tune=w.tune;const auto arc=w.leaper.arc(p.position,w.asked,tune,world,24);any=true;
+            mod::overlay::Line l;l.points=arc;l.color=0xffffe08b;l.width=3;l.flows=true;scene.lines.push_back(l);
+            mod::overlay::Ring r;r.at=arc.back();r.at[2]+=.1;r.radius=2.2f;r.color=0xffffe08b;r.width=3;r.wall=1.4f;r.strong=true;scene.rings.push_back(r);
+            const double m=std::hypot(arc.back()[0]-p.position[0],arc.back()[1]-p.position[1]);mod::overlay::Label t;t.at={arc.back()[0],arc.back()[1],arc.back()[2]+2};t.text=std::to_string(int(m+.5))+" m";t.color=0xffffe08b;t.icon=mod::icons::Launch;t.weight=1;scene.labels.push_back(t);}}
+    // In words, until he has done it once.
+    const bool fresh=now<w.gainedAt+30000;
+    if(fresh&&drives&&w.parts.parts){auto& k=scene.keys;if(w.parts.parts&mod::machine::Jets)k.push_back({"Booster","Jets"});
+        if(w.parts.parts&mod::machine::Wings&&!w.flew){k.push_back({pad?"Stick back":"S","Take off, once the wings are out"});}
+        any|=!k.empty();}
+    else if(fresh&&!drives&&w.can&&!w.leapt){const std::string jump=pad?"X":keyName(0x20);auto& k=scene.keys;
+        if(w.tune.metres>0)k.push_back({jump,"Hold, look where you want to go, let go"});
+        if(w.tune.again)k.push_back({jump,"Again in the air"});
+        if(w.tune.glide)k.push_back({jump,"Hold on the way down to glide"});
+        any|=!k.empty();}
+    return any;
+}
 std::vector<mod::overlay::Flame> Runtime::wildFlames() const {return wild&&localVehicle.riding?wild->flames:std::vector<mod::overlay::Flame>();}
 // What the job he plays gives him: its forces and powers while it runs, and the machine of the job's vehicle he sits in. All of it ends with the run.
 void Runtime::wildJob(){
@@ -208,11 +243,11 @@ void Runtime::wildJob(){
     if(w.job!=key){
         if(!w.job.empty())wildStop("the job is over");
         w.job=key;w.fields.clear();w.can=false;w.tune=mod::leap::Tune();w.parts=mod::machine::Tune();w.want=mod::truckworks::Want();w.drives=0;
-        if(on){const auto& j=run->job();w.fields=mod::forceart::fields(j);w.can=!j.powers.none();w.tune.metres=j.powers.leap;w.tune.again=j.powers.again;w.tune.glide=j.powers.glide;
+        if(on){w.gainedAt=mod::nowMs();w.leapt=false;const auto& j=run->job();w.fields=mod::forceart::fields(j);w.can=!j.powers.none();w.tune.metres=j.powers.leap;w.tune.again=j.powers.again;w.tune.glide=j.powers.glide;
             note(("WILD the job has "+std::to_string(w.fields.size())+" forces, leaps of "+std::to_string(j.powers.leap)+" m, "+std::to_string(j.powers.again)+" in the air"+(j.powers.glide?", gliding":"")+"\n").c_str());}}
     if(!on)return;
     const uint64_t e=localVehicle.riding?localVehicle.entity:0;if(e==w.drives)return;
-    w.drives=e;w.parts=mod::machine::Tune();w.want=mod::truckworks::Want();
+    w.drives=e;w.parts=mod::machine::Tune();w.want=mod::truckworks::Want();if(e)w.gainedAt=mod::nowMs();
     for(auto& v:jobVehicles)if(e&&v.second.entity==e)for(auto& o:run->job().objects)if(o.id==v.first&&!o.machine.plain()){const auto& m=o.machine;
         w.parts.parts=(m.jets?mod::machine::Jets:0u)|(m.wings?mod::machine::Wings:0u)|(m.hover?mod::machine::Hover:0u);if(m.jets)w.parts.thrust=m.jets;
         w.want=wheelsOf(m.wheels);
