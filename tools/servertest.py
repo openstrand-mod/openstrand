@@ -17,8 +17,10 @@
 
 The ports come from tools/testports.py (race-free between tests that run side by side). Readiness is the line
 "listening ..." on the server's first output lines; a server that does not say it within `timeout` seconds is killed and
-the wait raises AssertionError('<what> did not start'), so a broken build ends a test instead of hanging it.
+the wait raises AssertionError('<what> did not start'), so a broken build ends a test instead of hanging it. A server that
+still runs when the test's process ends (a check failed before the test reached its `finally`) is ended with it.
 """
+import atexit
 import http.client
 import json
 import socket
@@ -39,6 +41,23 @@ take_slot = testports.take_slot
 def group_port():
     """A free port among the launcher's group ports (49100 and up, TCP and UDP), claimed against the other tests running at the same time."""
     return 49100 + take_slot(49100, 15)
+
+
+_running = []
+
+
+def _started(process):
+    """Notes a server so that it ends with this process, whatever the test does."""
+    _running[:] = [p for p in _running if p.poll() is None]
+    _running.append(process)
+    return process
+
+
+@atexit.register
+def _end_running():
+    for process in _running:
+        if process.poll() is None:
+            stop(process)
 
 
 def wait_ready(process, what='openstrand-server', lines=8, timeout=60):
@@ -69,7 +88,7 @@ def start(exe, *args, env=None, what='openstrand-server', ready=True, merge=True
     killed and AssertionError raised, with its stderr in the message when that is piped and it has exited."""
     if stderr is _DERIVED:
         stderr = subprocess.STDOUT if merge else None
-    process = subprocess.Popen([str(exe), *args], stdout=stdout, stderr=stderr, text=True, env=env, **popen)
+    process = _started(subprocess.Popen([str(exe), *args], stdout=stdout, stderr=stderr, text=True, env=env, **popen))
     if ready:
         try:
             if port is None:
@@ -210,7 +229,7 @@ class Server:
     def start(self, *more, **popen):
         argv = ['--port', str(self.port), *self.args, *self.extra, *more]
         if self.ready in ('port', None):
-            self.process = subprocess.Popen([self.exe, *argv], stdout=subprocess.DEVNULL, **popen)
+            self.process = _started(subprocess.Popen([self.exe, *argv], stdout=subprocess.DEVNULL, **popen))
             if self.ready == 'port':
                 assert wait_port(self.port), '%s did not start' % self.what
         else:
