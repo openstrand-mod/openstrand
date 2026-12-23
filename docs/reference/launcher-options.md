@@ -417,6 +417,7 @@ Every key of [configuration.md](configuration.md) except the [retired keys](conf
 | `job_token` | absent | taken from the server before each game when Publish jobs is on | not tracked | me |
 | `hostile` | false (also in test mode) | written from the server rules (job_actions, job_saves, job_fallback, hostile) | Experimental 2026-11-23 | host |
 | `hostile_damage` | stamina | written with `hostile`: the level the player queued the hostile race under | In development | me |
+| `game_service` | absent | the launcher writes it when **Stay on the game's own online service** is on (Host a game, Join a friend; Steam) | In development | me |
 | `online_server` | absent | the launcher writes it in group play | Supported 2026-11-18 | me |
 | `strand_token` | absent | the launcher writes it in group play | not tracked | me |
 | `strand_notices` | false | the launcher writes it in group play | Supported 2026-11-17 | me |
@@ -474,6 +475,8 @@ Every key of [configuration.md](configuration.md) except the [retired keys](conf
 | `others_weapon` | "" | research or comparison switch | not tracked | n/a |
 | `body_rep_guard` | true | research or comparison switch | not tracked | n/a |
 | `answer_guard` | true | research or comparison switch | not tracked | n/a |
+| `route_guard` | true | research or comparison switch | not tracked | n/a |
+| `game_service_stand_in` | absent | lab only, refused in a release build | not tracked | n/a |
 | `group_boss_higgs` | as `group_bosses` | research readers with game addresses | Experimental 2026-11-23 | n/a |
 | `group_boss_cliff` | as `group_bosses` | research readers with game addresses | Experimental 2026-11-23 | n/a |
 | `group_boss_higgs_unit_rva` | 65190008 ('0x3e2b878') | research readers with game addresses | not tracked | n/a |

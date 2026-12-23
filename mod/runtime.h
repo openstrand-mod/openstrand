@@ -880,6 +880,7 @@ struct Runtime final {
     // An online answer the game would crash on is ignored (answerguard.h): in place before the first one, its counts logged.
     uint64_t answersDropped=0;
     void answerGuardStart();void tickAnswerGuard();
+    uint64_t routesMended=0,routesOdd=0;void routeGuardStart();   // broken order routes in the save (routeguard.h)
     void tickOthers(const mod::puppet::Anchor& anchor,bool event,uint64_t now);
     // The porter's visible gear on the partner's own body (gear.h); config partner_gear or puppet.gear "on <stamp>".
     // One mirror per body (gear.h, Mirrors): key 0 is the partner's own body, a player's id another player's body

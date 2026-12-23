@@ -106,6 +106,8 @@ With `job_token`, the server's job policy wins over `job_actions`, `job_saves` a
 | Key | Type | Default | What it does | Doc |
 |---|---|---|---|---|
 | `login_ticket_guard` | bool | true | The game's Steam login takes a ticket answer only for its own ticket, so a second game on the same Steam account cannot leave this one stuck on connecting; does not need `online_server` | [doc](features/login-ticket-guard.md) |
+| `game_service` | bool | false | Group play with the game signed in to its own online service; switches off what does not belong there, whatever else the config says. Needs `COOP_GAME_SERVICE` in the start ticket | [doc](../design/online-coop.md) |
+| `game_service_stand_in` | string, a sign-in address on this PC | absent | Lab only: takes that service's place. Refused in a release build | [doc](../design/online-coop.md) |
 | `online_server` | string `http://ADDRESS:PORT/path`, at most 120 characters | absent | The sign-in address the game's online layer uses | [doc](features/strand-server-client.md) |
 | `strand_token` | string, letters and digits, at most 32 | absent | This player's notice token for the server's `/coop` reads and writes | [doc](features/strand-notices.md) |
 | `strand_notices` | bool | false | Info-log lines about this player's builds on the server | [doc](features/strand-notices.md) |
@@ -180,6 +182,7 @@ With `job_token`, the server's job policy wins over `job_actions`, `job_saves` a
 | `character_looks` | bool | true | Looks on a character body: suit colour and exos tint on a porter suit, the rain hood, Sam's head items hidden where the body's own head covers them, the exoskeleton through a carrier body, the name tag at the body's head | [design](../design/character-choice.md#39-settings) |
 | `skeleton_backend` | `auto`, `handlers` or `animate` | `auto` | How a character body's joints are written | [design](../design/character-choice.md#39-settings) |
 | `body_rep_guard` | bool | true | The mod's bodies never run the inventory display for this porter's cargo; false only to compare | [doc](features/others.md) |
+| `route_guard` | bool | true | A broken order route in the save is mended before the game reads through it and crashes; false only to compare | [doc](../../mod/game_offsets.md#order-routes-in-the-save) |
 | `answer_guard` | bool | true | An online answer the game would crash on is ignored instead; false only to compare | [doc](../../mod/game_offsets.md#online-answers-the-json-reader) |
 | `others_vehicles` | bool | false | Other players' trucks and bikes shown, and ridden along | [doc](features/vehicles.md#vehicles-in-group-play) |
 | `others_carts` | bool | false | The floating carriers other players tow, shown | [doc](features/vehicles.md#floating-carriers-in-group-play) |

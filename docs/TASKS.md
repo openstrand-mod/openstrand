@@ -26,11 +26,11 @@ Grids of the same work by piece: [Strandbox entities](status/entities.md), [stor
 
 | Group | Live tests wanted | Build | Research | Design | Polish | All |
 |---|---:|---:|---:|---:|---:|---:|
-| [New — please test](#new--please-test) | 93 | 0 | 0 | 0 | 0 | 93 |
+| [New — please test](#new--please-test) | 94 | 0 | 0 | 0 | 0 | 94 |
 | [Working](#working) | 11 | 0 | 0 | 0 | 1 | 12 |
 | [In development — not ready for testing](#in-development--not-ready-for-testing) | 55 | 3 | 12 | 6 | 1 | 77 |
 | [Legacy (kept, not developed)](#legacy-kept-not-developed) | 0 | 0 | 0 | 0 | 0 | 0 |
-| All | 159 | 3 | 12 | 6 | 2 | 182 |
+| All | 160 | 3 | 12 | 6 | 2 | 183 |
 
 ## New — please test
 
@@ -43,6 +43,9 @@ Grids of the same work by piece: [Strandbox entities](status/entities.md), [stor
 - **Something to play: one key lists the server's jobs and matches, asks everyone, and takes you to the start (`job_finder`, `play_key`; rule `open_play`)** (id `job-finder`): Experimental; needs two PCs. [status](../STATUS.md#job-finder) · [record](VERIFICATION.md#main-server)
   - Task: Play a match from the finder with three or more players on the main server.
   - Test: Setup: **Play online** in the launcher, with two friends or more. Do: one presses **F11** and picks a match; the others press **F11** when asked. Expect: everyone stands at the start within a few seconds, **F11** starts it, and afterwards **Go back** returns you.
+- **Co-op while each player's game stays on its own online service (`game_service`)** (id `game-service`): In development; needs two PCs. [status](../STATUS.md#game-service) · [reference](design/online-coop.md)
+  - Task: Two games on a stand-in for that service with the network closed (dskit smoke gameservice), then two accounts online.
+  - Test: Setup: two players on Steam, both with **Stay on the game's own online service** on. Do: one builds a ladder and takes it down again. Expect: it stands once in the friend's game within a minute and goes again; strangers' structures are there as usual; the Strandbox and shared cargo are off.
 - **Mod status screen, F5: what runs and what does not work (`status_screen`)** (id `status-screen`): Experimental; needs the game. [status](../STATUS.md#status-screen) · [reference](reference/features/status-screen.md)
   - Task: Check it reads at 1440p and with two players in one group (one game at 1080p was checked: pages, F5 and Escape, the health of every feature).
   - Test: Setup: one game with the default settings. Do: press **F5**, press it again twice, press it a fourth time; press **F5** and then **Escape**; press **F5** and open the pause menu. Expect: three pages (Summary, Problems, On in this game) in the corner under the order tracker, the fourth press and Escape and the pause menu close it, "No problems." on a clean game.

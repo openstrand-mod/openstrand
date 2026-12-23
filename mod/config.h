@@ -81,6 +81,7 @@ struct Config {
     bool recordAnimation=false;      // lab: every animation sample sent also goes into the presence log (coop-swarm --replay --with-animation)
     bool partnerPoses=true;          // partner_poses: a downed or caught player in the game's own collapse and BT-drag poses (double.h DeadPoseBit); false: laid flat
     bool bodyRepGuard=true;          // the mod's bodies never run the inventory display for this porter's cargo (repguard.h); false only to compare
+    bool routeGuard=true;            // route_guard: a broken order route in the save is mended before the game reads through it (routeguard.h); false only to compare
     bool answerGuard=true;           // an online answer the game would crash on is ignored instead (answerguard.h); false only to compare
     unsigned bodyDetailMetres=30;    // the other players' bodies beyond this many metres cast no shadow and run no cloth simulation (bodylod.h); 0: never
     // Character choice (docs/design/character-choice.md section 3.9): the character others see for this player, whether other

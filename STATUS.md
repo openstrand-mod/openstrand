@@ -43,11 +43,11 @@ Live checks used two or three copies of the game on one PC; the main paths also 
 
 | Group | Supported | Experimental | In development | Planned | All |
 |---|---:|---:|---:|---:|---:|
-| [New — please test](#new--please-test) | 0 | 48 | 45 | 0 | 93 |
+| [New — please test](#new--please-test) | 0 | 48 | 46 | 0 | 94 |
 | [Working](#working) | 42 | 8 | 0 | 0 | 50 |
 | [In development — not ready for testing](#in-development--not-ready-for-testing) | 0 | 35 | 30 | 18 | 83 |
 | [Legacy (kept, not developed)](#legacy-kept-not-developed) | 1 | 0 | 0 | 0 | 1 |
-| All | 43 | 91 | 75 | 18 | 227 |
+| All | 43 | 91 | 76 | 18 | 228 |
 
 Open work for contributors and testers: [docs/TASKS.md](docs/TASKS.md).
 Grids: [Strandbox entities](docs/status/entities.md), [story](docs/status/story.md).
@@ -67,14 +67,15 @@ Story co-op features built and not yet verified, or verified once and wanting mo
 |---|---|---|---|---|
 | <a id="story-panel"></a>Story orders on screen: the order strip and the group panel, hold F4 (`story_panel`) | <a id="story-mode"></a><a id="story-together"></a>Story (shared) | Experimental | Partly, 2026-12-05 | [record](docs/VERIFICATION.md#the-group-story-display-story_panel) |
 | <a id="job-finder"></a>Something to play: one key lists the server's jobs and matches, asks everyone, and takes you to the start (`job_finder`, `play_key`; rule `open_play`) | <a id="post-story-mode"></a><a id="post-story-jobs"></a><a id="orders-races-and-jobs"></a>Post-story | Experimental | 2026-12-22 | [record](docs/VERIFICATION.md#main-server) |
-| <a id="status-screen"></a>Mod status screen, F5: what runs and what does not work (`status_screen`) | <a id="both-parts"></a><a id="both-together"></a>Both | Experimental | 2026-12-05 | [reference](docs/reference/features/status-screen.md) |
+| <a id="game-service"></a>Co-op while each player's game stays on its own online service (`game_service`) | <a id="both-parts"></a><a id="both-session"></a>Both | In development | — | [reference](docs/design/online-coop.md) |
+| <a id="status-screen"></a>Mod status screen, F5: what runs and what does not work (`status_screen`) | <a id="both-together"></a>Both | Experimental | 2026-12-05 | [reference](docs/reference/features/status-screen.md) |
 | <a id="group-cargo"></a>Cargo through the case ledger: set down, picked up, handed over, story cargo (`case_ledger`; rule `cargo`) | <a id="both-world"></a>Both | Experimental | 2026-12-03 | [record](docs/VERIFICATION.md#cargo-set-down-for-the-others) |
 | <a id="normal-game"></a>The normal game with only the comfort switches: own saves, the game's own online service, nothing of co-op | <a id="foundation"></a><a id="foundation-session"></a>Foundation | Experimental | 2026-12-23 | [record](docs/VERIFICATION.md#comfort) |
 | <a id="shared-story-cases"></a>Story cargo through the case ledger (`share_story_cases`, `story_finish`) | <a id="story-orders"></a>Story (shared) | Experimental | Partly, 2026-12-01 | [record](docs/VERIFICATION.md#shared-story-cases) |
 | <a id="best-run"></a>Racing the best run: it runs beside you as a light, with the difference at each checkpoint, on a card with clock, place and next checkpoint; a flight along the job before the first time (`jobs`, `overlay`, `job_tour`) | Post-story | Experimental | 2026-12-23 | [record](docs/VERIFICATION.md#main-server) |
 | <a id="points-matches"></a>Points matches: capture zones, checkpoints and enemies, alone or in two to four teams, with a scoreboard and a ladder (`jobs`) | Post-story | Experimental | 2026-12-22 | [record](docs/VERIFICATION.md#main-server) |
 | <a id="strandbox-scenery"></a>The game's own scenery in a job: more than 3,000 pieces on 69 cards and six whole scenes, seen in the hand, placed, raised, tilted, solid for everyone who plays it (`strandbox`, `overlay`) | <a id="post-story-strandbox"></a>Post-story | Experimental | 2026-12-23 | [record](docs/VERIFICATION.md#scenery) |
-| <a id="veteran"></a>I have played this before: no camera swing at BTs, the pages after a delivery, loading screens and cutscenes go by themselves, fewer labels on loaded cargo (`skip_bt_camera`, `skip_results`, `skip_loading_wait`, `skip_scenes`, `cargo_labels`) | <a id="both-session"></a>Both | Experimental | 2026-12-23 | [record](docs/VERIFICATION.md#veteran) |
+| <a id="veteran"></a>I have played this before: no camera swing at BTs, the pages after a delivery, loading screens and cutscenes go by themselves, fewer labels on loaded cargo (`skip_bt_camera`, `skip_results`, `skip_loading_wait`, `skip_scenes`, `cargo_labels`) | Both | Experimental | 2026-12-23 | [record](docs/VERIFICATION.md#veteran) |
 | <a id="self-view"></a>See yourself as your character (`self_character`) | Both | Experimental | 2026-12-21 | [record](docs/VERIFICATION.md#seeing-yourself-as-your-character-self_character) |
 | <a id="own-look"></a>Your own look after a start from another player's save (`keep_own_look`) | Both | Experimental | 2026-12-13 | [reference](docs/reference/features/own-look.md) |
 | <a id="story-early-finish"></a>Finishing a story order early (`story_early_finish`) | Story (shared) | Experimental | Partly, 2026-12-01 | [record](docs/VERIFICATION.md#shared-story-cases) |

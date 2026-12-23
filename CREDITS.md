@@ -59,6 +59,7 @@ server authority and any number of players unless the row says otherwise.
 | research, design: the title load, splash skip, title-wait and synchronized New Game concepts (re-made for N-player server authority) | `native/mod/quickstart.cpp`, `title_wait.cpp`, `newgame_together.cpp@937adbe` | [`mod/titleflow.h`](mod/titleflow.h), [`world/orderflags.h`](world/orderflags.h), [Title flow](docs/reference/features/title-flow.md) |
 | research, design: the subtitle request and remove calls, a relayed line taken down after 15 s when its remove never comes, the difficulty match, the private room wake | `native/mod/sub_relay.cpp`, `partner_voice.cpp`, `settings_match.cpp`, `room_together.cpp@937adbe` | [`mod/subrelay.h`](mod/subrelay.h), [`mod/settingsmatch.h`](mod/settingsmatch.h), [Subtitle relay](docs/reference/features/subtitle-relay.md), [Setting match](docs/reference/features/setting-match.md) |
 | research, design: area change (RequestAreaChange, the arrival state, the loading-screen Accept and its settle time) | `native/mod/story_jump.cpp`, `scene_sync.cpp@937adbe` | [`mod/areachange.h`](mod/areachange.h), [`mod/game_offsets.md`](mod/game_offsets.md) |
+| research, design, code: a broken order route in the save (the cause of the crash at `ds.exe+0x3409feb`, the recorder's lists, the rule that mends them before the game numbers them again) | `native/mod/delivery_route.cpp`, `delivery_route_rules.hpp`, `docs/coop-session.md@361fd9f4` | [`mod/routeguard.h`](mod/routeguard.h) |
 
 ### Cargo and deliveries
 

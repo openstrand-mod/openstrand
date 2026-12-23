@@ -1440,6 +1440,20 @@ needs = "game"
 priority = 1
 
 [[feature]]
+id = "game-service"
+name = "Co-op while each player's game stays on its own online service"
+pillar = "both"
+area = "session"
+keys = ["game_service"]
+status = "In development"
+record = "docs/design/online-coop.md"
+next = "live-test"
+task = "Two games on a stand-in for that service with the network closed (dskit smoke gameservice), then two accounts online."
+test = "Setup: two players on Steam, both with **Stay on the game's own online service** on. Do: one builds a ladder and takes it down again. Expect: it stands once in the friend's game within a minute and goes again; strangers' structures are there as usual; the Strandbox and shared cargo are off."
+needs = "two-pcs"
+priority = 1
+
+[[feature]]
 id = "achievements"
 name = "Steam achievements and stats stay yours, held back only after test tools"
 pillar = "both"

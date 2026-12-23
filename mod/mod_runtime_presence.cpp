@@ -220,7 +220,16 @@ namespace mod_runtime {
         catch(const std::exception& e){note((std::string("ANSWER guard unavailable: ")+e.what()+"\n").c_str());}
 #endif
     }
+    void Runtime::routeGuardStart(){
+        if(!config.routeGuard||!sampler)return;
+#if defined(_WIN32) && !defined(MOD_FAKE_NETWORK)
+        std::string why;const bool on=mod::routeguard::install(*sampler,why);
+        note(on?"ROUTE guard on: a broken order route in the save is mended before the game reads it\n":("ROUTE guard unavailable: "+why+"\n").c_str());
+#endif
+    }
     void Runtime::tickAnswerGuard(){
+        if(const auto r=mod::routeguard::counts();r.mends!=routesMended||r.odd!=routesOdd){routesMended=r.mends;routesOdd=r.odd;
+            note(("ROUTE guard: "+std::to_string(r.left)+" empty order routes left out, "+std::to_string(r.cut)+" that lay outside the list; "+std::to_string(r.odd)+" times the lists were not as known\n").c_str());}
         const auto n=mod::answerguard::dropped();if(n==answersDropped)return;
         answersDropped=n;note(("ANSWER guard: "+std::to_string(n)+" online answers ignored that would have crashed the game\n").c_str());
     }

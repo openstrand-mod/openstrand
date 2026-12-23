@@ -16408,6 +16408,22 @@ counter, so the game itself ignores the rest of that answer, and return; the req
 copies, a test server that answered the rankings and wasted cargo calls with `5,"a":1}`):** without the guard both games crashed
 while loading; with it both dropped all 42 such answers (19 and 23), and a whole MULE theft run passed.
 
+## Order routes in the save
+
+**Evidence:** the crash, the lists and the cause are Stranded Together's research (v1.0.19, `361fd9f4`); the code was read again here in the decompiled build, 2026-12-23. Not seen in a run of OpenStrand.
+
+The mission system (`image+0x7c0aff8`) keeps at `[[+8]+0x28]` the recorder of the way Sam walks for each order. Its lists, in the recorder at `+0x48`: `+0` count of ranges, `+8` the ranges
+(0x18 bytes: order key, begin i32, end i32, closed u8), `+0x10` count of points, `+0x18` the points (0x20 bytes; `+0x18` of one is its mark while it is numbered).
+
+| Where | What |
+|---|---|
+| `0x34108e0(lists, key)` | takes an order's range out; its only caller of the next one, at `0x3410977` |
+| `0x3409f20(lists)` | marks the points in use, numbers them, moves the ranges to the new numbers, drops the points nobody uses |
+
+A range that is empty and closed names a point nobody uses, so it gets the mark -1; the next numbering reads `points[-1]`, the one after that `points[whatever stood there]`, and crashes at `0x3409feb`. Ranges are
+saved and loaded unchecked, so such a save crashes at the results of every order. An order leaves such a range when it is opened and closed on the spot. `mod/routeguard.h` mends the ranges at the start of `0x3409f20`.
+The Xbox app's build: not looked up, no guard there.
+
 ## A free camera for the editor (Strandbox, research)
 
 **Evidence:** Static in the RE atlas on 2026-12-15 (`code.py c|dis|disp|callers` on the RVAs below; the export bytes read
