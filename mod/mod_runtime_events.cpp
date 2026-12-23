@@ -75,7 +75,8 @@ namespace mod_runtime {
                 }
                 travelPending.clear();
             }else{
-                travelAnswer=got.status==200?mod::travel::parse(got.body):mod::travel::Answer{};travelLastAnswer=now;if(finder)finder->here(travelAnswer.here);
+                travelAnswer=got.status==200?mod::travel::parse(got.body):mod::travel::Answer{};travelLastAnswer=now;if(finder){finder->here(travelAnswer.here);
+                    if(travelAnswer.read){std::vector<mod::arrivals::One> there;for(auto& h:travelAnswer.here)there.push_back({h.id,h.name});const auto said=arrivals.saw(there,silenced.ids(),keyName(config.playKey),now);if(!said.empty()){note(("ARRIVALS "+said+"\n").c_str());chatLines.emplace_back(mod::nametag::fromUtf8(said));}}}
                 for(auto& line:travelAnswer.news)chatLines.emplace_back(line);
             }
         }

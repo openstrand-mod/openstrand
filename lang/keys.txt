@@ -932,6 +932,9 @@ Again, like it, or something else
 Again, or something else
 Today: {1}
 {1} is here too
+{1} has come to this server.
+{#1} players have come to this server.
+{1} shows who is here.
 {#1} others are here
 {#1} job on this server
 {#1} jobs on this server

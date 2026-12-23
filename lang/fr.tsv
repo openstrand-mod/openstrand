@@ -931,6 +931,9 @@ Again, like it, or something else	Encore, un like, ou autre chose
 Again, or something else	Encore, ou autre chose
 Today: {1}	Aujourd’hui : {1}
 {1} is here too	{1} est là aussi
+{1} has come to this server.	{1} vient d’arriver sur ce serveur.
+{#1} players have come to this server.	{#1} joueurs viennent d’arriver sur ce serveur.
+{1} shows who is here.	{1} montre qui est là.
 {#1} others are here	{#1} autres sont là
 {#1} job on this server	{#1} mission sur ce serveur
 {#1} jobs on this server	{#1} missions sur ce serveur

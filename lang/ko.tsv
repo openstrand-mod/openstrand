@@ -931,6 +931,9 @@ Again, like it, or something else	다시 하기, 좋아요, 또는 다른 것
 Again, or something else	다시 하기, 또는 다른 것
 Today: {1}	오늘: {1}
 {1} is here too	{1} 님도 여기 있어요
+{1} has come to this server.	{1} 님이 이 서버에 왔어요.
+{#1} players have come to this server.	{#1}명이 이 서버에 왔어요.
+{1} shows who is here.	{1} 키로 누가 있는지 볼 수 있어요.
 {#1} others are here	다른 {#1}명도 여기 있어요
 {#1} job on this server	이 서버의 임무 {#1}개
 {#1} jobs on this server	이 서버의 임무 {#1}개

@@ -934,6 +934,9 @@ Again, like it, or something else	再来一次、点赞，或换点别的
 Again, or something else	再来一次，或换点别的
 Today: {1}	今天：{1}
 {1} is here too	{1}也在这里
+{1} has come to this server.	{1}来到了这个服务器。
+{#1} players have come to this server.	{#1}位玩家来到了这个服务器。
+{1} shows who is here.	按{1}查看谁在这里。
 {#1} others are here	这里还有{#1}人
 {#1} job on this server	这台服务器上有{#1}个任务
 {#1} jobs on this server	这台服务器上有{#1}个任务

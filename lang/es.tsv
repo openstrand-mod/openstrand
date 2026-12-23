@@ -931,6 +931,9 @@ Again, like it, or something else	Otra vez, dar Me gusta u otra cosa
 Again, or something else	Otra vez u otra cosa
 Today: {1}	Hoy: {1}
 {1} is here too	{1} también está aquí
+{1} has come to this server.	{1} ha llegado a este servidor.
+{#1} players have come to this server.	{#1} jugadores han llegado a este servidor.
+{1} shows who is here.	{1} muestra quién está aquí.
 {#1} others are here	{#1} más están aquí
 {#1} job on this server	{#1} trabajo en este servidor
 {#1} jobs on this server	{#1} trabajos en este servidor

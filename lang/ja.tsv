@@ -934,6 +934,9 @@ Again, like it, or something else	もう一度、いいね、または別のも�
 Again, or something else	もう一度、または別のもの
 Today: {1}	今日：{1}
 {1} is here too	{1}もここにいる
+{1} has come to this server.	{1}がこのサーバーに来ました。
+{#1} players have come to this server.	{#1}人がこのサーバーに来ました。
+{1} shows who is here.	{1}でここにいる人が見えます。
 {#1} others are here	ほか{#1}人がここにいる
 {#1} job on this server	このサーバーにジョブが{#1}件
 {#1} jobs on this server	このサーバーにジョブが{#1}件

@@ -22,7 +22,7 @@ The **job of the day** stands first and under **Right now**, with the best of to
 **Who is here** lists everyone else on the server, the nearest first: how far away they are, what they do (in a job, looking for players, building), and
 their likes, distance and deliveries as a porter. **Go to them** sets you
 down beside them, and **Go back**, under **Right now**, brings you back. It needs you on foot, both of you out in the world and on the same map, and the server's rule `travel`. Who chose in
-the launcher to see nobody, or friends only ([**Who I see**](../../players/launcher.md)), is not listed for others. They are told that you are coming.
+the launcher to see nobody, or friends only ([**Who I see**](../../players/launcher.md)), is not listed for others. They are told that you are coming. The message feed says when somebody arrives on the server while you play (`mod/arrivals.h`), at most every 20 s, not for who was there before you nor for who was gone for less than ten minutes.
 **Del** (**X** on a controller) offers what else there is to do about the card. A player can be silenced, for you alone and until you turn it back: no chat, quick chat, calls, pings or invitations from them. A player or a job
 can be reported to the server's owner ([reports](../server-api.md)). What playing
 together needs (a rescue, a hand-over, a run you are both in) still comes. Kept in `mod/silenced.txt`, by the player's number on the server; text chat needs a server of this version.
