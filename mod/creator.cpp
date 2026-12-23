@@ -92,7 +92,7 @@ std::string facts(const Kind& k){
     if(whole(k.id)||together(k.id)){std::map<std::string,int> n;for(auto& p:parts(k.id))if(!p.what.empty()&&p.what!="start"){const auto* x=find(p.what);const std::string name=x?x->name:p.what;if(!n[name]++)v.push_back(name);}
         std::string s;for(auto& i:v)s+=(s.empty()?"":"|")+i+(n[i]>1?" x"+std::to_string(n[i]):"");return s;}
 const auto* x=spawnkinds::find(k.id);
-    if(x){if(x->limit>1)v={"How many","Spread"};int ways=0;for(auto b:{spawnkinds::Behaviour::Roam,spawnkinds::Behaviour::Hold,spawnkinds::Behaviour::Toward})ways+=spawnkinds::allows(*x,b);if(ways>1)v.push_back("What it does");
+    if(x){if(x->limit>1)v={"How many","Spread"};int ways=0;for(auto b:{spawnkinds::Behaviour::Roam,spawnkinds::Behaviour::Hold,spawnkinds::Behaviour::Toward})ways+=spawnkinds::allows(*x,b);ways+=scenejob::follows(k.id);if(ways>1)v.push_back("What it does");
         for(auto& q:Options)if(offered(q,k.id,{},spawnkinds::allows(*x,spawnkinds::Behaviour::Roam)?spawnkinds::Behaviour::Roam:spawnkinds::Behaviour::Hold))v.push_back(q.label);}
     else if(k.shelf=="Structures"||k.shelf=="Vehicles")v={"Facing"};else if(sceneryShelf(k.shelf)){const auto* f=scenerykinds::family(k.id.substr(5));v={f?"Which of "+std::to_string(f->count):"Which one","Facing","Height","Tilt","In a row"};}else if(k.shelf=="Weather")v={"Size"};else if(k.id=="patrol")v={"At the end of it"};else if(k.id=="message")v={"The words","Size"};else if(k.shelf=="Songs")v={"Which song","Size"};else if(k.shelf=="The job"||k.shelf=="Compete")v={"Size"};
     if(k.id!="patrol"&&k.id!="message"&&k.id!="start"&&k.id!="finish"&&k.id!="capture")v.push_back("Name");
@@ -491,7 +491,9 @@ std::vector<Setting> settings(const jobeditor::Editor& e){
         size("Spread",0,int(std::min(500.0,double(spawnkinds::SpreadMax))),"How far apart they stand.");
         if(const auto f=o->options.find("formation");o->count>1&&f!=o->options.end()&&(f->second=="line"||f->second=="grid"))facing("Which way the group faces.");
         std::vector<std::pair<std::string,std::string>> does;for(auto& b:{std::make_pair(spawnkinds::Behaviour::Roam,"Wanders"),std::make_pair(spawnkinds::Behaviour::Hold,"Holds its post"),std::make_pair(spawnkinds::Behaviour::Toward,"Comes for you")})if(spawnkinds::allows(*k,b.first))does.push_back({spawnkinds::behaviourName(b.first),b.second});
-        if(does.size()>1)r.choice("What it does","behaviour",o->behaviour,does,"Before it has seen you.");
+        const auto mode=o->options.find("move.mode");const bool after=mode!=o->options.end()&&mode->second=="follow",friendly=o->asset=="mule_friendly";
+        if(scenejob::follows(o->asset))does.push_back({"follow",friendly?"Goes with you":"Comes for you"});
+        if(does.size()>1)r.choice("What it does","behaviour",after?std::string("follow"):o->behaviour,does,after?friendly?"It stays near you, wherever you go.":"It knows where you are, and comes from wherever it is.":"Before it has seen you.");
         const jobs::Object* x=nullptr;for(auto& y:j.objects)if(y.id==o->id)x=&y;
         if(!x)break;
         const auto& has=x->spawn.options;

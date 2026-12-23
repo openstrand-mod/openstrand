@@ -91,8 +91,8 @@ namespace mod_runtime {
                     if(engage>0&&g.p.options.get("target")!="none"&&std::hypot(at[0]-porter[0],at[1]-porter[1])<=engage&&awareApi&&chain.agree()){awareApi->wake(*chain.ai);w.asleep=false;
                         note(("SPAWNREG group "+std::to_string(key)+" "+g.p.kind+": a calm member woke (the porter inside "+std::to_string(int(engage))+" m)\n").c_str());}
                     else continue;}
-                w.engaged=engage>0&&(hold||route)&&std::hypot(at[0]-porter[0],at[1]-porter[1])<=engage;
-                if(w.engaged){w.nativeSince=0;w.leashed=false;continue;}   // engaged: its own AI (a hold too: move.engage frees it)
+                w.engaged=engage>0&&(hold||route||follow)&&std::hypot(at[0]-porter[0],at[1]-porter[1])<=engage;
+                if(w.engaged){w.nativeSince=0;w.leashed=false;continue;}   // engaged: its own AI (a hold too: move.engage frees it; a follower fights from there on, and comes after him again when he gets away)
                 if(!mirrored&&!follow&&(hold||route)){
                     if(auto* own=regState->patrolPaths.forGroupMut(key)){namespace pp=mod::patrolpath;
                         if(!told.mode){told.mode=true;

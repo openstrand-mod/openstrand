@@ -4,6 +4,7 @@
 #include <set>
 namespace mod::scenejob {
 using scene::Kind;
+bool follows(const std::string& kind){const auto* k=spawnkinds::find(kind);return k&&!spawnkinds::allows(*k,spawnkinds::Behaviour::Toward)&&trapopts::listed(trapopts::Walking,kind);}
 namespace {
 unsigned whole(float v,unsigned lo,unsigned hi){const float r=std::round(v);return r<float(lo)?lo:r>float(hi)?hi:unsigned(r);}
 bool same(const jobs::Point& a,const jobs::Point& b){return a.x==b.x&&a.y==b.y&&a.z==b.z;}

@@ -11,6 +11,8 @@
 #include <vector>
 namespace mod::scenejob {
 std::vector<scene::Object> objects(const jobs::Job&);
+constexpr unsigned FollowEngageM=30;            // who comes for a player leaves the walk to the game's own fight from here on
+bool follows(const std::string& kind);          // a kind that can walk to a player wherever he is, and is not one that does so by itself
 // The job with the scene's things in it. `removed`: what went with a deleted thing, one line each for the player.
 // A group of enemies that no trigger places yet gets one of its own: it comes when a runner is near.
 jobs::Job compose(const jobs::Job&,const std::vector<scene::Object>&,std::vector<std::string>* removed=nullptr);
