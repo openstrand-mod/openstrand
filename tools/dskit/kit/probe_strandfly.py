@@ -532,7 +532,7 @@ def cover(p):
     job('played', 'dry', expect=r'^JOB state held -> running', secs=30); p.sleep(3); p.shot('cover-play'); fly('the shapes, drawn', 'outline', 'on'); p.sleep(.7); p.shot('cover-play-outline'); fly('and gone', 'outline', 'off'); fly('his shape while he plays', 'status', judge=shapes)
     fly('the shapes stay on him', 'outline', 'on'); p.pad('awake', 'tap C', 'wait 900', 'tap C', 'wait 900')
     where = lambda what: (re.findall(r' sam (\S+) (\S+) ', fly(what, 'status')[1] or '') or [(0, 0)])[-1]
-    was = where('before he runs'); p.pad('he runs', 'stick 0.6 1 9000', wait=False); p.sleep(3); p.shot('cover-run-outline'); fly('and gone', 'outline', 'off'); p.sleep(.3); p.shot('cover-run'); now = where('while he runs')
+    was = where('before he runs'); p.pad('he runs', 'key W 9000', wait=False); p.sleep(3); p.shot('cover-run-outline'); fly('and gone', 'outline', 'off'); p.sleep(.3); p.shot('cover-run'); now = where('while he runs')
     p.report['ran'] = round(math.dist([float(v) for v in was], [float(v) for v in now]), 1); print('   ran', p.report['ran'], 'm'); p.sleep(6)
     job('stopped', 'back'); job('closed', 'close')
 
