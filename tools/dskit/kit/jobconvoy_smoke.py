@@ -80,7 +80,7 @@ def both(text, seconds):
     return until(lambda: all(text in log(s) for s in (0, 1)), seconds)
 
 
-def there(seconds=240):
+def there(seconds=90):
     """Both games in the world again after a jump across areas: what each of them said on the way, with the seconds. A player who
     travels right after a fight must come out of it, and the next jump is refused until he has."""
     began, said, done = time.monotonic(), [[], []], [None, None]
