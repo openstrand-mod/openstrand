@@ -30,6 +30,7 @@ inline constexpr Text Table[]={
     {"voice_output","Playback device","The speakers or headset the other players' voices play on.","Settings"},
     {"style_for_all","Everyone uses my choices","When you host a group server, everyone who joins uses your group settings for that session.","Group settings"},
     {"crash_seen_ms","Crash notice seen","Remembers the time of the newest game crash the launcher told you about, so the notice shows once for each crash.","Group settings"},
+    {"normal_told","The normal game explained","Remembers that the launcher told you once what a start of the normal game is, so it does not ask again.","Group settings"},
     {"style_was_set","Style set on the server","Remembers that this launcher set the play style of your server, so that turning it off can take it back.","Group settings"},
     {"show_all_settings","Show every setting","Shows each group setting with what your present choice means, and on Settings the ones few players need.","Group settings"},
     {"story_finish","Finish story orders","Finish alone, or meet at your destinations first.","Group settings"},
