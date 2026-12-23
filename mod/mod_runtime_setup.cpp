@@ -1,7 +1,9 @@
 // The game stays in its set-up for longer than a load takes (setupwatch.h): the log says what it waits for, or a player's "it never came back
-// after the load" could not be told from any other.
+// after the load" could not be told from any other. And the one thing of the mod's own that it would wait for (higgsready.h).
 #include "runtime.h"
 #include "runtime_headers.h"
+#include "higgsready.h"
+#include "humanload.h"
 #include "setupwatch.h"
 namespace mod_runtime {
 #ifndef _WIN32
@@ -9,6 +11,12 @@ namespace mod_runtime {
 #endif
 void Runtime::tickSetup(uint64_t now){
     constexpr uint64_t FirstMs=8000,AgainMs=15000,LaterMs=120000;constexpr unsigned Often=6;
+#ifndef MOD_FAKE_NETWORK
+    if(sampler){const auto& h=humanLoads[humanIndex(mod::humanload::Kind::Higgs)];const uint64_t listed=h.active&&h.listed&&!h.shared&&!h.resident?h.resource:0;mod::higgsready::own(listed);
+        if(listed&&!mod::higgsready::installed()&&!higgsReadyTold){higgsReadyTold=true;
+            try{mod::higgsready::install(*sampler);note("HIGGSREADY his unit, loaded ahead, no longer keeps a world from being set up\n");}
+            catch(const std::exception& e){note((std::string("HIGGSREADY not here: ")+e.what()+"\n").c_str());}}}
+#endif
     if(now<setupLookAt||!sampler)return;
     setupLookAt=now+500;std::function<bool(uint64_t,uint64_t)> ready;
 #ifdef _WIN32
