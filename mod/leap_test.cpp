@@ -2,9 +2,8 @@
 #include "leap.h"
 #include <cmath>
 #include <cstdio>
+#include "../common/test_support.h"
 using namespace mod;using leap::Vec3;
-static int failures=0;
-#define CHECK(x) do{if(!(x)){std::printf("FAILED %s:%d %s\n",__FILE__,__LINE__,#x);++failures;}}while(0)
 static leap::World flat(double wall=1e9){leap::World w;w.ground=[](double,double,double)->std::optional<double>{return 0.;};
     w.hit=[wall](const Vec3& a,const Vec3& b)->std::optional<Vec3>{if(a[1]<wall&&b[1]>=wall&&std::min(a[2],b[2])<30){const double u=(wall-a[1])/(b[1]-a[1]);return Vec3{a[0]+(b[0]-a[0])*u,wall,a[2]+(b[2]-a[2])*u};}
         if(a[2]>0&&b[2]<=0){const double u=a[2]/(a[2]-b[2]);return Vec3{a[0]+(b[0]-a[0])*u,a[1]+(b[1]-a[1])*u,0};}return std::nullopt;};return w;}
@@ -51,6 +50,6 @@ int main(){
     {double far[2];int i=0;for(double dt:{1./30,1./144}){leap::Leaper l;l.toss({0,0,.1},{0,20,20});far[i++]=fly(l,{},{},t,w,{},60,dt).metres;}
      CHECK(std::fabs(far[0]-far[1])<2);leap::Leaper l;(void)l.step(0,{},{},t,w);}
     {leap::Leaper l;l.toss({},{0,9,9});l.stop();CHECK(!l.flying());}
-    if(failures)return 1;
-    std::puts("leap tests passed");return 0;
+    if(!failures)std::puts("leap tests passed");
+    return failures?1:0;
 }

@@ -3,9 +3,8 @@
 #include "scenerykinds.h"
 #include <cmath>
 #include <cstdio>
+#include "../common/test_support.h"
 using namespace mod;using rig::Vec3;
-static int failures=0;
-#define CHECK(x) do{if(!(x)){std::printf("FAILED %s:%d %s\n",__FILE__,__LINE__,#x);++failures;}}while(0)
 static const rig::Piece* find(const rig::Rig& r,const std::string& id){for(auto& p:r.pieces)if(p.id==id)return &p;return nullptr;}
 static double dot(const std::array<float,9>& r,int a,int b){double s=0;for(int i=0;i<3;++i)s+=double(r[size_t(a*3+i)])*double(r[size_t(b*3+i)]);return s;}
 int main(){
@@ -29,6 +28,6 @@ int main(){
     const auto w=rig::on(car,here);CHECK(std::fabs(w.position[0]-103)<1e-6&&std::fabs(w.position[1]-198)<1e-6&&std::fabs(w.position[2]-51)<1e-6&&w.rotation==car.rotation);
     const auto o=rig::origin(here,5,0,2,10);CHECK(std::fabs(o.position[0]-1.5)<1e-6&&std::fabs(o.position[1]-3)<1e-6&&std::fabs(o.position[2]-(1-.7))<1e-6);
     CHECK(rig::origin(here,5,0,2,10,2).rotation[0]==2&&std::fabs(rig::origin(here,5,0,2,10,2).position[0]-1)<1e-6);
-    if(failures)return 1;
-    std::puts("rig tests passed");return 0;
+    if(!failures)std::puts("rig tests passed");
+    return failures?1:0;
 }

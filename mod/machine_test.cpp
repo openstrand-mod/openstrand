@@ -3,9 +3,8 @@
 #include <cmath>
 #include <cstdio>
 #include <functional>
+#include "../common/test_support.h"
 using namespace mod;using machine::Vec3;
-static int failures=0;
-#define CHECK(x) do{if(!(x)){std::printf("FAILED %s:%d %s\n",__FILE__,__LINE__,#x);++failures;}}while(0)
 struct World {
     machine::Body b;machine::Machine m;machine::Tune t;std::vector<field::Field> f;machine::Out last;double seconds=0,slope=0;   // slope: rise per metre along +y
     double floorAt(const Vec3& p) const {return p[1]*slope;}
@@ -47,6 +46,6 @@ int main(){
     {World a,b;a.b.at=b.b.at={0,0,50};b.f={{field::Kind::Light,{},400,17}};a.run(2,none);b.run(2,none);CHECK(b.b.at[2]>a.b.at[2]+10);}
     // The same at any frame rate, nearly.
     {double far[2];int i=0;for(double dt:{1./30,1./120}){World w;w.t.parts=machine::Jets;w.run(5,[](double){machine::Hands h;h.boost=true;return h;},dt);far[i++]=w.last.speed;}CHECK(std::fabs(far[0]-far[1])<4);}
-    if(failures)return 1;
-    std::puts("machine tests passed");return 0;
+    if(!failures)std::puts("machine tests passed");
+    return failures?1:0;
 }
