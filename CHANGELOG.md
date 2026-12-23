@@ -3,7 +3,7 @@
 User-visible changes in each OpenStrand release, newest first. For players and server hosts. Feature-by-feature
 verification status is in [STATUS.md](STATUS.md).
 
-## v0.6.1 (2026-12-24, alpha)
+## v0.6.1 (2026-12-23, alpha)
 
 Plays together with v0.6.0. For the new switch everyone who uses it and the server need v0.6.1. Checked with game-free tests; seen live only where an entry says so.
 
