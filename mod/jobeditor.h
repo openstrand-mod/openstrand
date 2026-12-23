@@ -169,6 +169,9 @@ public:
     const std::vector<kits::Kit>& kits() const {return kits_;}
     // The ground's height near a place (x, z, y): with it, several things moved, turned, copied or put down together each stand on their own ground.
     void ground(std::function<std::optional<double>(double x,double z,double y)> g){ground_=std::move(g);}
+    // How far a piece of scenery is sunk into uneven ground so that no side of it hangs over it: its lift there, 0 or less. Placed
+    // pieces get it, and keep getting it where they go until their height is set by hand.
+    int sunk(const std::string& asset,const jobs::Point& at,float yaw) const;
     const std::vector<std::string>& selected() const {return selected_;}
     std::vector<scene::Object> things() const;
     Writing writing() const;
@@ -261,6 +264,7 @@ private:
     std::string agreed_;
     std::string arranged_;int apart_=0;std::vector<std::string> arrangedOf_;   // how the chosen things were set out last, and how far apart
     bool unhurt_=false,showAll_=true;std::set<std::string> shownNow_;std::optional<jobs::Point> dryFrom_;
+    std::map<std::string,int> sunk_;   // the lift each piece was given by sunk(): still that one, still by itself
     std::vector<kits::Kit> kits_;std::function<std::optional<double>(double,double,double)> ground_;
     std::vector<std::string> selected_;bool dragging_=false,dragged_=false;   // dragged_: this drag has its undo step
     uint64_t revision_=0,keptRevision_=0,keptSerial_=0,keptAt_=0;   // autosave: changes seen, and the last one written

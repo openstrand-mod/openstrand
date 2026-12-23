@@ -25,7 +25,9 @@ namespace mod_runtime {
                 wants.push_back(mod::scenery::want(o.id,*k,{p.x,p.z,p.y},float(o.yaw),o.lift,o.tilt,std::find(held.begin(),held.end(),o.id)!=held.end()));}
             // The piece in the hand itself, where it would go: seen, but in nobody's way and not in the way of the look at the ground.
             if(building&&!flyHand->open()&&!flyWriting&&!editor->dragging()&&flyAim.found&&flyAim.thing.empty())if(const auto* k=mod::scenerykinds::find(flyHand->held())){
-                const auto& p=flyAim.at;wants.push_back(mod::scenery::want("in the hand",*k,{p.x,p.z,p.y},float(mod::flyedit::Hand::facing(flyAim)),0,0,true));}}
+                const auto& p=flyAim.at;const float yaw=float(mod::flyedit::Hand::facing(flyAim));
+                if(now>=sceneryLowAt+100||flyHand->held()!=sceneryLowOf){sceneryLowAt=now;sceneryLowOf=flyHand->held();sceneryLow=editor->sunk(sceneryLowOf,p,yaw);}
+                wants.push_back(mod::scenery::want("in the hand",*k,{p.x,p.z,p.y},yaw,sceneryLow,0,true));}}
         if(wants.empty()&&(!scenerySet||scenerySet->idle()))return;
         if(!inWorldNow()&&!flyEditing)return;
         const auto anchor=anchorNow();if(!anchor.entity)return;

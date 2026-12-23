@@ -554,6 +554,10 @@ def scenery(p):
 CAMP = (('mnmd_tent_p017', 1176, 262, 0, 0, 0), ('mnmd_tent_p028', 1196, 262, 90, 0, 0), ('assh_tent_b103_c001', 1186, 280, 180, 0, 0), ('mnmd_fenc_p011', 1168, 274, 90, 0, 0), ('assh_sdbg_b001_c001', 1172, 278, 45, 0, 0),
         ('assh_sdbg_b001_c001', 1175, 280, 0, 0, 0), ('mnmd_brcd_b001_c001', 1202, 274, 30, 0, 0), ('assh_vhcl_p001', 1192, 288, 60, 0, 0), ('assh_vhcl_p004', 1164, 288, 120, 0, 0))
 STREET = (('ruin_buld_p005', 1120, 230, 0, 0, 0), ('ruin_buld_p009', 1160, 215, 270, 0, 0), ('a02_ruin_buld_p011', 1135, 262, 90, 0, 0), ('ruin_wall_p002', 1105, 262, 180, 0, 0), ('mnmd_rbbl_b104_c001', 1140, 245, 0, 0, 0), ('assh_vhcl_p001', 1130, 250, 200, 0, 0), ('mnmd_rbbl_b104_c001', 1125, 252, 80, 5, 20))
+def ground(p, x, y):
+    import re
+    rec, new = p.command('the ground there', 'puppet.cargo', ['groundz', x, y], r'^GROUNDZ ', capture=r'^GROUNDZ ', stop=False); got = re.findall(r'^GROUNDZ \S+ \S+ (-?[\d.]+)', new, re.M)
+    return got[0] if got else '149'
 def pieces(p):
     """The scenery by its cards: seen in the hand, another look, placed, moved, a camp and a street of it, played in, and all of it gone."""
     import re
@@ -571,15 +575,36 @@ def pieces(p):
     for what, group in (('camp', CAMP), ('street', STREET)):
         ids = []
         for piece, x, y, yaw, lift, tilt in group:
-            rec, _t = job(piece, 'put', 'scenery:' + piece, x, '149', y, yaw, expect=r'placed '); ids += re.findall(r'placed \S+ \((o\d+)\)', '\n'.join(rec['lines']))
+            rec, _t = job(piece, 'put', 'scenery:' + piece, x, ground(p, x, y), y, yaw, expect=r'placed '); ids += re.findall(r'placed \S+ \((o\d+)\)', '\n'.join(rec['lines']))
             if lift: job('raised', 'set', 'lift', lift)
             if tilt: job('tilted', 'set', 'tilt', tilt)
         p.sleep(3)
     p.command('what stands', 'puppet.environment', ['scenery', 'list'], r'^SCENERY \d+ asked for', capture=show); job('MULEs at the tents', 'put', 'mule', '1186', '149', '270'); job('five of them', 'set', 'count', '5')
     fly = lambda what, *line: p.command(what, 'puppet.flycam', list(line), r'^FLYCAM ', capture=show, kind='native', stop=False); job('nothing chosen', 'sel', 'none')
     fly('the camp', 'goto', 1160, 240, 163, 40, 22); p.sleep(4); p.shot('pieces-camp'); fly('the street', 'goto', 1150, 280, 166, 205, 16); p.sleep(4); p.shot('pieces-street')
-    p.pad('F6: back to Sam', 'key F6 150', 'wait 5000', capture=show); p.ride('goto', '1140', '272', '165'); p.shot('pieces-sam'); p.ride('goto', '1176', '250', '165'); p.shot('pieces-tent-before'); p.pad('he runs at it', 'key W 5000', 'wait 500'); p.shot('pieces-tent-after')
+    p.pad('F6: back to Sam', 'key F6 150', 'wait 5000', capture=show); p.ride('goto', '1140', '272', '165'); p.shot('pieces-sam'); p.ride('place', '1176', '248', ground(p, 1176, 248), '0'); p.shot('pieces-tent-before'); p.pad('he runs at the camp tent', 'key W 5000', 'wait 500'); p.shot('pieces-tent-after')
+    p.ride('place', '1192', '282', ground(p, 1192, 282), '0'); p.pad('and at the car', 'key W 3000', 'wait 500'); p.shot('pieces-car')
     p.command('the draft closed', 'puppet.job', ['edit', 'close'], r'^STRANDBOX close', capture=show, kind='native', stop=False); p.observe('all of it gone', 30, show, until=r'^SCENERY file \S*ruin\S* let go'); p.shot('pieces-gone')
+
+
+def town(p):
+    """How much of it a game holds: the camp and the street copied until about 140 pieces stand, the pictures a second before and after."""
+    import re, time
+    show = r'^(SCENERY|STRANDBOX|GODMODE) '; p.ride('goto', *OUTDOORS)
+    job = lambda what, *line, **k: p.command(what, 'puppet.job', ['edit', *line], k.pop('expect', r'^STRANDBOX '), capture=show, kind='native', **k)
+    fly = lambda what, *line: p.command(what, 'puppet.flycam', list(line), r'^FLYCAM ', capture=r'^FLYCAM ', kind='native', stop=False)
+    def pace(what):
+        at = p.mark(); p.sleep(6); rows = re.findall(r'^FLYCAM flying .* frames (\d+)', p.log()[at:], re.M); got = (int(rows[-1]) - int(rows[0])) / max(1, len(rows) - 1) if len(rows) > 1 else 0
+        stands = p.command('what stands', 'puppet.environment', ['scenery', 'list'], r'^SCENERY \d+ asked for', capture=show)[0]['lines'][-1:]; p.record(f'{what}: {got:.0f} pictures a second', None, stands, 'ok' if got else 'no line', pictures=round(got))
+    p.command('nobody dies on this one', 'puppet.cargo', ['godmode', 'on'], r'^GODMODE', capture=show, stop=False); job('a new draft', 'new', expect=r'^STRANDBOX new')
+    p.pad('F6: up', 'key F6 250', 'wait 4000', 'press B 120', 'wait 400', expect=r'^STRANDBOX flying', capture=show, stop=True); fly('over it', 'goto', 1150, 190, 215, 0, 35); pace('nothing yet')
+    for piece, x, y, yaw, lift, tilt in CAMP + STREET: job(piece, 'put', 'scenery:' + piece, x, ground(p, x, y), y, yaw, expect=r'placed ')
+    pace('one'); p.shot('town-1'); size, dx = 17, 0
+    for k, (x, y) in enumerate(((1255, 262), (1176, 380), (1176, 500))):
+        job('all of it', 'selnear', '1176', '149', '262', str(150 if not k else 260 if k == 1 else 420)); job('and as much again', 'dup', x, ground(p, x, y), y, expect=r'copied '); p.sleep(8); pace(f'copied {k + 1} times'); p.shot(f'town-{k + 2}')
+    job('nothing chosen', 'sel', 'none'); fly('from far', 'goto', 1150, 60, 330, 0, 35); p.sleep(4); pace('from far'); p.shot('town-far')
+    p.pad('F6: back to Sam', 'key F6 150', 'wait 5000', capture=show); p.shot('town-sam'); mark = p.mark()
+    p.command('the draft closed', 'puppet.job', ['edit', 'close'], r'^STRANDBOX close', capture=show, kind='native', stop=False); p.observe('all of it gone', 30, show, until=r'^SCENERY file \S*ruin\S* let go', offset=mark); p.shot('town-gone')
 
 
 def surprise(p):
@@ -675,6 +700,7 @@ STEPS = [('start', 'native', 'F6: Strandbox opens and the camera leaves Sam', st
          ('buildings', 'native', 'every kind of building, each on its ground, looked at and taken down', buildings),
          ('scenery', 'native', 'the game\'s own ruins, tents and wrecks at will', scenery),
          ('pieces', 'native', 'the scenery by its cards: seen in the hand, placed, moved, a camp and a street', pieces),
+         ('town', 'native', 'how many pieces a game holds, and how fast it still is', town),
          ('surprise', 'native', 'three surprises, each seen, placed and played, and things set out in a circle, a line and rows', surprise),
          ('shown', 'native', 'a group to look at while he builds, and one of three that comes', shown),
          ('enemykill', 'native', 'placed enemies killed for their points', enemykill),

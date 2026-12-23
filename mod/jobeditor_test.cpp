@@ -511,6 +511,10 @@ int main(){
       assert(go("set tilt 400")&&last().tilt==90&&go("undo")&&last().tilt==-20);
       jobeditor::Editor y;std::string why;assert(y.load(d.document(),&why)&&y.things()==d.things());
       assert(go("put shelter 90 10 30")&&!go("set lift 5",9)==false&&last().lift==0);   // only scenery is raised
+      // On a slope it is sunk until no corner hangs over the ground, there and where it goes, until its height is set by hand; over an edge it is not.
+      d.ground([](double x,double,double)->std::optional<double>{return x>1000?-90:10-x*.1;});
+      assert(go("new")&&go("put scenery:ruin_buld_p005 0 10 0")&&last().lift<=-9&&last().lift>=-13);{const int was=last().lift;assert(go("turn 90")&&last().lift<0&&go("moveto 40 6 0")&&last().lift<0&&last().lift>=-13&&go("moveto 2000 6 0")&&last().lift==0&&go("moveto 0 10 0")&&go("turn -90")&&last().lift==was);}
+      assert(go("set lift 20")&&go("moveto 40 6 0")&&last().lift==20);
       // What was put on top of it goes along on top of it, though the ground where they go is another.
       d.ground([](double,double,double)->std::optional<double>{return 4;});
       assert(go("new")&&go("put look:camp_tent 9 10 0")&&go("del")&&go("put scenery:mnmd_tent_p002 0 10 0")&&go("put resins 3 14 2")&&go("put resins 60 10 0"));const auto o=d.draft().objects;assert(o.size()==3);

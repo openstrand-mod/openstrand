@@ -16465,6 +16465,25 @@ Build 13300582, read in the pinned executable and tried live 2026-12-23 (`mod/mu
 - **It has to be placed at the listener**, every tick: made and played without a place it lies at the world's origin and is silent, though the manager says that it plays.
 - The Xbox app's build has the list of races at another place that is not found yet: no songs there.
 
+## Scenery at will
+
+Build 13300582, read in the pinned executable and the game's own files, tried live 2026-12-23 (`mod/scenery.h`, `dskit probe strandfly --steps scenery,pieces`): camp tents, a bank, a car and
+fences stood in an open field near Lake Knot, solid, were moved and went away again.
+
+- **The pieces.** The world is built from prefabs, one file each under `ds/models/building_blocks` and `ds/models/compound_blocks`: 3,312 `PrefabResource`s (vtable `0x3ba7970`) with their
+  meshes, collision and nested prefabs. Each is named by its Location and UUID; `mod/scenerykinds_data.h` lists 3,165 of them with their sizes.
+- **Its file.** A streaming reference of the mod's own (link `0x1de3f30`, ask `0x1ddf0f0` level 8) brings the file and all it needs in 60 to 130 ms; `entry+0x20` is then the prefab, and
+  `*(prefab+0x20)` its `ObjectCollection`. The file is asked back (level 0, unlink `0x1de6930`) only some seconds after its last piece is gone.
+- **The entity.** The game has an empty one for this, `ds/entities/gimmick/pe_dynamic_prefab` (UUID `18763fa7-27ce-4e71-9a3c-fa58993b4a76`), a `DynamicPrefabEntity` (vtable `0x3cf9868`), spawned like any other.
+- **Filling it.** `0x22e78f0(entity, prefab*, transform, 0)` makes every mesh and collision body of the prefab at the transform and puts them into the render world (`0x578c130`) and the physics
+  world (`0x578c140`). It writes the prefab to `+0x330`, meshes `+0x338/+0x340`, bodies `+0x348/+0x350`, their layers `+0x358/+0x360`. A body in the world has an index other than -1 at `+0x70`.
+- **It ignores a part's own place.** 111 of the listed pieces have a part shifted from the piece's middle (cars, bunkers, the distribution center). The mod goes through the prefab in the same
+  order and puts those right: a mesh with `0x1e0b020` and its slot `+0x68`, a body with its slot `+0xb0`.
+- **Moving and removing.** `0x235a010(entity, transform, 0, 0)` moves all of it, also 60 times a second. Removing the entity takes the meshes and bodies out (`0x22e82a0`).
+- **Seen but not solid.** The game's own way for an invisible one (`0x22e8840`): each body's slot `+0x68` with layer `0x7f`, and its own layer again later. Taking a body out of the physics world instead
+  would crash when the entity goes: the removal does not look whether it is there.
+- Not known: whether enemies find their way around a placed piece, and how many bodies fit. Lights and sounds of a prefab are not made. The Xbox app's build was not looked at.
+
 ## What a player sees again and again
 
 Build 13300582 (`mod/flow.h`; live 2026-12-23, `dskit probe veteran`).

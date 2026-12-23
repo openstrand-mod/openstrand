@@ -456,23 +456,27 @@ overlay::Scene Painter::paint(const View& v){
         uint32_t c=k?k->tint:White;if(song&&o.kind==K::Area&&message.empty()&&o.asset.empty())c=Leaf;const uint16_t icon=!message.empty()?uint16_t(Message):song&&o.kind==K::Area&&o.asset.empty()?uint16_t(Note):k?k->icon:uint16_t(Blank);if(o.kind==K::Start||o.kind==K::Finish)c=Leaf;
         int by=-1;if(!on)for(size_t i=0;i<v.builders.size()&&by<0;++i)if(std::find(v.builders[i].chosen.begin(),v.builders[i].chosen.end(),o.id)!=v.builders[i].chosen.end())by=int(i);   // someone else has it in his hand
         const uint32_t edge=on?Chosen:by>=0?Hues[size_t(by)%std::size(Hues)]:c;const float w=on||aimed?4.f:2.5f;
-        if(o.corners.empty()){
+        // A piece of scenery shows itself: of it there is only its sign, until it is chosen, pointed at or in someone's hand.
+        const bool quiet=!on&&!aimed&&by<0&&scenerykinds::is(o.asset);
+        if(quiet);else if(o.corners.empty()){
             const bool zone=o.kind==K::Area||o.kind==K::Weather;const double r=o.kind==K::Patrol?1.2:o.kind==K::Cargo?1.2:std::max(o.kind==K::Enemy?3.0:1.5,double(o.radius));
             ring(o.id,p,r,edge,w,zone?(o.asset=="capture"?6.f:o.kind==K::Weather?0.f:3.f):o.kind==K::Checkpoint||o.kind==K::Start||o.kind==K::Finish?2.5f:0.f,on||aimed);}
         else{overlay::Line l;l.color=edge;l.width=w;l.closed=true;for(auto& q:o.corners)l.points.push_back({o.at.x+q[0],o.at.z+q[1],o.at.y+0.1});s.lines.push_back(l);}
-        if(o.kind==K::Structure||o.kind==K::Vehicle){const double a=o.yaw*3.14159265358979/180,m=std::max(3.f,o.radius);overlay::Line l;l.color=edge;l.width=w;l.arrow=true;l.points={{p[0]+m*.4*std::sin(a),p[1]+m*.4*std::cos(a),p[2]+.2},{p[0]+m*1.35*std::sin(a),p[1]+m*1.35*std::cos(a),p[2]+.2}};s.lines.push_back(l);}
+        if(!quiet&&(o.kind==K::Structure||o.kind==K::Vehicle)){const double a=o.yaw*3.14159265358979/180,m=std::max(3.f,o.radius);overlay::Line l;l.color=edge;l.width=w;l.arrow=true;l.points={{p[0]+m*.4*std::sin(a),p[1]+m*.4*std::cos(a),p[2]+.2},{p[0]+m*1.35*std::sin(a),p[1]+m*1.35*std::cos(a),p[2]+.2}};s.lines.push_back(l);}
         // Each one's own place in the group (formation.h: where the game puts them).
         if(o.kind==K::Enemy&&o.count>1&&o.count<=MembersDrawn&&o.radius>0){const auto f=o.options.find("formation");
             size_t n=0;for(auto& q:formation::offsets(o.count,double(o.radius),f==o.options.end()?std::string():f->second,double(o.yaw)))ring(o.id+"/"+std::to_string(n++),{p[0]+q[0],p[1]+q[1],p[2]},.7,(edge&0xffffff)|0xC0000000,2.f,0.f,false);}
         const double tall=o.kind==K::Area||o.kind==K::Weather?1.5:o.kind==K::Patrol||o.kind==K::Cargo?1.4:o.kind==K::Enemy?3:o.kind==K::Structure||o.kind==K::Vehicle?3.5:4.5;
+        const auto* piece=scenerykinds::find(o.asset);const double sign=piece?std::max(1.,o.lift*.1+piece->h*.05):tall;   // in the middle of it: where it is picked up
         if(o.kind==K::Checkpoint)++cp;
-        overlay::Label l;l.at={p[0],p[1],p[2]+tall};l.color=edge;l.icon=icon;l.weight=on||aimed?2:o.kind==K::Patrol?0:1;
+        overlay::Label l;l.at={p[0],p[1],p[2]+sign};l.color=edge;l.icon=icon;l.weight=on||aimed?2:quiet||o.kind==K::Patrol?0:1;
         l.text=!message.empty()?"\""+message+"\"":o.kind==K::Patrol?o.id.substr(o.id.find('.')+1):!o.name.empty()?o.name:k?k->name:o.asset;
         if(o.kind==K::Checkpoint&&o.name.rfind("CP ",0)==0)l.text="Checkpoint "+std::to_string(cp);
         if(song&&o.kind==K::Area&&o.asset.empty()&&message.empty()&&o.name.empty())l.text=songName(song);
         if(o.count>1)l.text+=" x"+std::to_string(o.count);
         const double away=std::hypot(p[0]-v.eye[0],p[1]-v.eye[1],p[2]-v.eye[2]);if(l.weight==2||away>150)l.sub=trim(away)+" m";
         if(song&&l.text!=songName(song))l.sub+=(l.sub.empty()?"":"  ")+std::string("\xe2\x99\xaa ")+songName(song);
+        if(quiet){l.text=o.name;l.sub.clear();}
         if(by>=0){l.sub+=(l.sub.empty()?"":"  ")+v.builders[size_t(by)].name;l.weight=2;}
         s.labels.push_back(l);
         if(o.kind==K::Start||o.kind==K::Checkpoint)way.points.push_back({p[0],p[1],p[2]+0.6});

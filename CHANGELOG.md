@@ -24,6 +24,8 @@ In no download yet. Checked with game-free tests; seen live only where an entry 
   as it is or change it.
 - **Strandbox: everything in this job on one shelf,** with what brings it and how far it is; take a card and you are there.
 - **Strandbox: set things out.** Choose three things or more, and put them in a circle, a line or rows, as far apart as you like.
+- **Strandbox: the game's own scenery.** More than 3,000 pieces on five new shelves: ruined buildings, the tents of MULE camps, fences, trenches, wrecked cars, roads, cliffs, trees, bones. The
+  piece in your hand stands there before you place it, and one press shows the next of its kind. They are solid, can be turned, raised and tilted, and are there for everyone who plays the job. Seen live.
 - **Strandbox: the game's own songs.** A shelf with all 44 of them; stay on one to hear it. Put a song down as a zone, at a checkpoint or at the start of the job, and it plays
   for whoever gets there, with its name on the screen. Seen live.
 - **Strandbox: what you place is there at once.** Enemies stand there asleep while you build, cargo and vehicles too, and go along when you change them. Bosses, BTs and guns come only when it is
