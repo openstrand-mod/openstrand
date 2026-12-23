@@ -619,9 +619,10 @@ namespace mod_runtime {
         // The game's own online service (game_service): its address, its bodies and its sign-in stay the game's. Nothing is pointed, patched or asked for here; the
         // player signs in, and agrees to that service's terms, in the game's own menu. (The lab's stand-in on this PC takes the service's place below.)
         const bool own=config.gameService&&config.serviceStandIn.empty();
-        if(own&&!onlinePointed){onlinePointed=true;
+        if(config.gameService&&!onlinePointed){
             std::string off;for(auto& k:config.serviceOff)off+=(off.empty()?"":", ")+k;
-            note(("ONLINE the game's own service: left to the game; off here: "+(off.empty()?std::string("nothing"):off)+"\n").c_str());}
+            note(("ONLINE the game's own service: left to the game; off here: "+(off.empty()?std::string("nothing"):off)+"\n").c_str());
+            if(own)onlinePointed=true;}
         if(!onlinePointed){
             onlinePointed=true;
             if(config.gameService){

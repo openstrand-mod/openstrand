@@ -1098,6 +1098,7 @@ class GroupBatch(unittest.TestCase):
                           'receiver_values_held', 'alive'),
             'bodyrecover': ('others', 'see_each_other', 'place_gone', 'place_back', 'place_failed_said_once_with_5s', 'create_made_again',
                             'pause_wait_does_not_run', 'alive'),
+            'gameservice': ('game_service', 'copy_in_the_visitors_game', 'uploaded_once', 'visitor_uploads_no_copy', 'gone_in_the_visitors_game', 'group_server_hears_no_game'),
             'gazerhp': ('group_gazer_health', 'gazers_in_both', 'share_other_follows_in_time', 'share_not_counted_twice', 'share_never_raised_s1',
                         'control_s1_stays', 'authority_not_counted_twice', 'alive'),
             'smooth': ('self_character', 'own_character_moves_in_every_frame_s0', 'other_sam_moves_in_every_frame_s0',
