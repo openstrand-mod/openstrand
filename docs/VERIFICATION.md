@@ -343,13 +343,15 @@ How it works: [game_offsets.md](../mod/game_offsets.md), "Scenery at will"; the 
 
 - **Live 2026-12-23, one copy** (`dskit probe strandfly`). `scenery`, `pieces`: a camp tent, a bank, a tower block, wrecks and rubble loaded in 60 to 130 ms each, stood where nothing was, were gone through
   with one press each, moved, raised, tilted and taken away. `scenes`: six whole scenes, each placed and taken away in one press. `sights`: Sam on foot in four of them; he ran 16 m in the open, 10 m until
-  the sandbags held him and 7 m until a container did. `town`: 129 pieces at once, about 95 pictures a second instead of 137; they stayed through a loading screen. `gallery`: the first 13 cards, 500
-  pieces, looked at one by one. `whole-ambush`, `whole-capture`: played to their end in their scenery.
+  the sandbags held him and 7 m until a container did. `town`: 129 pieces at once, about 95 pictures a second instead of 137; they stayed through a loading screen. `gallery`: every
+  piece of all 69 cards, page by page; five pieces that show nothing (markers of rivers kilometres away) went out of the catalogue. `whole-ambush`, `whole-capture`: played to their end in their scenery.
 - **Live 2026-12-23, two copies** (`dskit smoke jobmatch`, part `together`): a tent placed by one player and a container placed by the other stood in both games, went with its owner's undo and came back.
 - **Game-free:** `make -C mod scenery-test flyedit-test jobeditor-test jobs-test finder-test tour-test`, `make -C world jobs-test job-editor-test`. Every Location in the table was checked against the game's own list of files.
 - **Live 2026-12-23, enemies** (`dskit probe strandfly --steps paths`): three MULEs with a route to Sam, once over open ground and once with a wall of six containers (36 m) across it. Before the mod told the
   game to build the ground there again they walked into the wall and stood there for 60 s. Since then all three went around it: the first was with Sam after 65 s, after 46 s without the wall.
-- **Not seen yet:** the last cards one by one (from Cart to Water and ice), more than two players, the Epic version. The Xbox version has no building from the air; the scenery of a job made
+- **Live 2026-12-23** (`dskit probe strandfly --steps row,whole-waves`): 40 pieces of fence and 12 containers from one piece each, each on its own ground; the MULEs of **Last stand** walked 88 m and were at
+  Sam after 63 s.
+- **Not seen yet:** more than two players, the Epic version. The Xbox version has no building from the air; the scenery of a job made
   elsewhere does not stand there (the addresses are not known).
 
 <a id="strandbox"></a>

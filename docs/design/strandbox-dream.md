@@ -517,7 +517,7 @@ after the setup before the reads), `asserts` and `cleanup`. Each assert names a 
   A structure asset exists in both copies and is gone from both at the run's end. | Matrix: needs `structstate`,
   `copy2`
 - [ ] **SB-ASSET-009** A full map, terrain and building editor.
-  Not started (value 1, size XL) | buildings and scenery: 3,196 pieces, live 2026-12-23 (docs/VERIFICATION.md#scenery); terrain itself is later | Depends on: SB-ASSET-002 | Accept: Out of
+  Not started (value 1, size XL) | buildings and scenery: 3,185 pieces, live 2026-12-23 (docs/VERIFICATION.md#scenery); terrain itself is later | Depends on: SB-ASSET-002 | Accept: Out of
   scope until then. | Matrix: no
 
 ## Cargo, orders and objectives
