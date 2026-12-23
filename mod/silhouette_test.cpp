@@ -25,6 +25,13 @@ int main(){
     // His cases: turned with the pack, and what is behind them goes too.
     puppet::Transform pack;pack.position={0,-.3,1.5};pack.rotation={1,0,0,0,1,0,0,0,1};carryplace::Placed top;top.rel=pack;top.rel.position={0,0,.7};
     CHECK(see(cam,behind(0,2.1))==1);{auto c=cam;for(auto& p:silhouette::load(pack,{top}))c.solid.push_back(p);CHECK(see(c,{0,12,1.3+(2.2-1.3)*17/4.7})==0&&see(c,{0,12,1.3+(2.6-1.3)*17/4.7})==1);}
+    // As the game packs them (live): a small case about its place, a turned larger one in its layer, whole, and one on top.
+    {puppet::Transform o;o.rotation={1,0,0,0,1,0,0,0,1};auto span=[&](const carryplace::Placed& c){const auto v=silhouette::load(o,{c});overlay::Vec3 lo{9,9,9},hi{-9,-9,-9};for(auto& p:v.back().at)for(size_t i=0;i<3;++i){lo[i]=std::min(lo[i],p[i]);hi[i]=std::max(hi[i],p[i]);}return std::make_pair(lo,hi);};
+     auto is=[](const overlay::Vec3& a,const overlay::Vec3& b){return std::fabs(a[0]-b[0])<.002&&std::fabs(a[1]-b[1])<.002&&std::fabs(a[2]-b[2])<.002;};
+     carryplace::Placed c;c.slot=1;c.volume=0;c.rel=o;c.rel.position={0,-.118,.112};auto s=span(c);CHECK(is(s.first,{-.191,-.184,-.025})&&is(s.second,{.191,-.052,.249}));
+     c.volume=1;c.rel.position={-.191,-.382,.112};c.rel.rotation={0,0,-1,0,1,0,1,0,0};s=span(c);CHECK(is(s.first,{-.191,-.448,-.299})&&is(s.second,{.191,-.316,.249}));
+     c.volume=2;c.rel.position={0,-.2,.6};c.rel.rotation={-1,0,0,0,0,-1,0,-1,0};s=span(c);CHECK(is(s.first,{-.191,-.453,.468})&&is(s.second,{.191,.095,.732}));
+     c.slot=4;c.volume=0;c.rel.position={-.274,.028,-.444};s=span(c);CHECK(s.first[0]<-.4&&s.second[0]<0);}
     {puppet::Transform t;t.position={10,20,30};t.rotation={0,1,0,-1,0,0,0,0,1};const auto p=silhouette::world(t,{1,2,3});CHECK(p[0]==8&&p[1]==21&&p[2]==33);}
     // A line across him: only the stretch near him is looked at in pieces.
     {const overlay::Cover c(cam,W,H);const auto a=c.along({0,540},{1920,540});CHECK(a.first>.4&&a.first<.5&&a.second>.5&&a.second<.6);const auto b=c.along({0,20},{1920,20});CHECK(b.first>=b.second);CHECK(c.touches(900,500,1000,600)&&!c.touches(0,0,300,300));}

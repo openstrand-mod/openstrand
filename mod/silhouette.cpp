@@ -36,10 +36,16 @@ Part box(const puppet::Transform& at,const Vec3& half,float round){
     Part p;p.round=round;for(int i=0;i<8;++i)p.at.push_back(world(at,{i&1?half[0]:-half[0],i&2?half[1]:-half[1],i&4?half[2]:-half[2]}));
     return p;
 }
+Part pod(const puppet::Transform& at){const auto& p=at.position;return {{{p[0],p[1],p[2]-.1},{p[0],p[1],p[2]+.1}},.15f};}
 Vec3 caseHalf(uint8_t v){return {.191,v==3?.198:v<2?.066:.132,v==0?.137:.274};}
 std::vector<Part> load(const puppet::Transform& pack,const std::vector<carryplace::Placed>& cases){
     std::vector<Part> out{box(pack,{.2,.1,.3},.05f)};
-    for(auto& c:cases)out.push_back(box(carryplace::compose(pack,c.rel),caseHalf(c.volume),.01f));
+    auto cell=[&](const Vec3& low,const Vec3& high){puppet::Transform t=pack;t.position=world(pack,{(low[0]+high[0])/2,(low[1]+high[1])/2,(low[2]+high[2])/2});out.push_back(box(t,{(high[0]-low[0])/2,(high[1]-low[1])/2,(high[2]-low[2])/2},.01f));};
+    for(auto& c:cases){
+        const Vec3 half=caseHalf(c.volume);const auto& q=c.rel.position;const auto& r=c.rel.rotation;const bool back=c.slot==1&&c.volume!=0&&std::fabs(q[0])<.25;
+        if(back&&std::fabs(r[4])>.8)cell({-half[0],q[1]-half[1],GridLow},{half[0],q[1]+half[1],GridHigh});           // its thickness away from the back
+        else if(back&&std::fabs(r[5])>.8)cell({-half[0],GridFar,q[2]-half[1]},{half[0],GridNear,q[2]+half[1]});    // on top of the others
+        else out.push_back(box(carryplace::compose(pack,c.rel),half,.01f));}
     return out;
 }
 }
