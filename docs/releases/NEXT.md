@@ -30,7 +30,7 @@ keys are kept. Everyone in a group needs this version, and a server of your own 
 - **Say something to strangers.** Hold **X** for eight ready lines. Everyone reads them in the language of their own game, on the main server too.
 - **Silence or report somebody.** **Del** on a player in **F11** leaves out all they say and send, for you alone, or tells the owner of the server. **Del** on a job reports the job.
 - **Trouble for the others.** In a race or a match, enemies can come to everyone but the one who set them off.
-- **Enemies that find you.** While you build, an enemy's settings say when it comes (after a time, or the moment BTs catch someone) and where: at its place, around whoever it is, or up to 200 m ahead on their way.
+- **Enemies that find you.** While you build, an enemy's settings say when it comes (after a time, or the moment BTs catch someone) and where: at its place, around whoever it is, or up to 200 m ahead on their way. MULEs, Homo Demens and soldiers can also **come for you**, on foot, from wherever they are.
   [Job recipes](https://github.com/openstrand-mod/openstrand/blob/main/docs/players/job-recipes.md) shows what to do with it, and six other jobs to build step by step.
 - **A row in two clicks.** Place one thing, hold **Ctrl** and click where its row ends: a fence, a wall, checkpoints, enemies. On a controller hold **Y**.
 - **Building is calmer.** The game's own display makes room, only the keys that matter are shown, **H** shows all of them, **+** and **-** change the size of the words, and **Ctrl** and **Enter** tries only the enemies you chose.
@@ -41,6 +41,7 @@ keys are kept. Everyone in a group needs this version, and a server of your own 
 ## Fixed
 
 - What a job brings when BTs catch you, or when you go down, waits until you are up again. It came while they still had you, or not at all.
+- Enemies on a drawn route no longer turn back halfway when the next point is far.
 - The questions before you join a server are back: since v0.6.0 the answers stood there without them.
 - A game that signs in to its server again, after a lost connection or from the title screen, is let in.
 
