@@ -1,4 +1,5 @@
 #include "face.h"
+#include "../mod/widefonts.h"
 #include "../common/utf8.h"
 #include "../vendor/imgui/imgui.h"
 #include "../vendor/imgui/imgui_internal.h"
@@ -288,6 +289,7 @@ void question(const Pen& p,const Box& b,float w,float h){
         if(ImGui::IsKeyPressed(ImGuiKey_Escape,false)||ImGui::IsKeyPressed(ImGuiKey_GamepadFaceRight,false)){Act x_;x_.what=b.no.empty()?Act::Yes:Act::No;act(x_);}
         ImGui::End();}
 }
+void widen(const Fonts& f,const std::string& folder,unsigned scripts,unsigned& have,const std::string& code){mod::widefonts::add(f.text,f.bold,folder,scripts,have,code);}
 Fonts fonts(const std::string& folder){
     auto& io=ImGui::GetIO();Fonts f;auto load=[&](std::initializer_list<const char*> names)->ImFont*{for(auto n:names){const auto path=folder+n;FILE* x=std::fopen(path.c_str(),"rb");if(!x)continue;std::fclose(x);if(auto* got=io.Fonts->AddFontFromFileTTF(path.c_str(),20))return got;}return nullptr;};
     f.text=load({"segoeui.ttf"});if(!f.text)f.text=io.Fonts->AddFontDefault();

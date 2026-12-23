@@ -132,7 +132,7 @@ int open(HINSTANCE instance,int show,const fs::path& data,bool test,const std::v
     CoInitializeEx(nullptr,COINIT_APARTMENTTHREADED);Work work;w=&work;work.package=fs::path(self).parent_path();work.data=data;work.test=test;work.extra=given;work.migration=migration;
     try{work.view.version=install::readManifest(work.package).version;}catch(const std::exception& e){MessageBoxW(nullptr,wtext(e.what()).c_str(),L"OpenStrand Setup",MB_OK|MB_ICONERROR);return install::Failed;}
     stage(View::Looking,"Looking for your game","This takes a moment.");
-    fw::Calls c;c.picture=[](const face::Fonts& f,float W,float H,float k,double t){View now;{Hold l(w->guard);now=w->view;}return face::drawSetup(now,f,W,H,k,t);};
+    fw::Calls c;c.picture=[](const face::Fonts& f,float W,float H,float k,double t){View now;{Hold l(w->guard);now=w->view;}face::speak(now);return face::drawSetup(now,f,W,H,k,t);};
     c.act=did;c.closing=[]{Hold l(w->guard);if(w->view.stage!=View::Working)PostQuitMessage(0);};   // never in the middle of an install
     std::string why;if(!fw::open(instance,L"OpenStrand Setup",1,960,640,900,600,show,c,why)){w=nullptr;return -1;}
     work.h=fw::window();run([]{look({});});

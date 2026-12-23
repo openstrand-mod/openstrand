@@ -1,6 +1,6 @@
 {
  "title": "Strandbox: the complete job creator",
- "as_of": "2026-12-23",
+ "as_of": "2026-12-24",
  "doc": "strandbox-dream.md",
  "statuses": [
   "Live-proven",
@@ -148,8 +148,8 @@
   }
  ],
  "summary": {
-  "Live-proven": 159,
-  "Built not live": 27,
+  "Live-proven": 162,
+  "Built not live": 24,
   "Designed": 14,
   "Not started": 7,
   "Needs research": 25
@@ -818,8 +818,8 @@
    "id": "SB-PLACE-021",
    "area": "Placing and editing",
    "behaviour": "Any option of a placed trap can be changed after placing (spawn option of trigger N).",
-   "status": "Built not live",
-   "evidence": "docs/players/strandbox.md#traps-and-triggers (`spawnopt`); 69f6fb1; game-free tests only",
+   "status": "Live-proven",
+   "evidence": "live 2026-12-24 (`dskit probe matrix`)",
    "value": 3,
    "size": "S",
    "deps": [
@@ -3661,8 +3661,8 @@
    "id": "SB-CARGO-002",
    "area": "Cargo, orders and objectives",
    "behaviour": "Deliver N cases to the finish or a checkpoint.",
-   "status": "Built not live",
-   "evidence": "jobs.md#objectives-and-stages (count of carried cases); live unknown",
+   "status": "Live-proven",
+   "evidence": "live 2026-12-24 (`dskit probe matrix`): a case carried into the finish ended the job",
    "value": 3,
    "size": "S",
    "deps": [],
@@ -4486,8 +4486,8 @@
    "id": "SB-TRIG-005",
    "area": "Triggers and logic",
    "behaviour": "A trigger repeats every N s (`every`).",
-   "status": "Built not live",
-   "evidence": "docs/players/strandbox.md#traps-and-triggers (`trigevery`); game-free tests; fake world",
+   "status": "Live-proven",
+   "evidence": "a trigger after a time with every: again each time that long has gone by, four times in 40 s, live 2026-12-24 (`dskit probe matrix`)",
    "value": 2,
    "size": "S",
    "deps": [

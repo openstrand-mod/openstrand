@@ -2,7 +2,6 @@
 #include <algorithm>
 #include <atomic>
 #include <cstring>
-#include <mutex>
 #include <unordered_map>
 namespace common::tongue {
 namespace {
@@ -13,6 +12,9 @@ struct Built { const char* code;const char* tsv; };
 constexpr Built Tables[]={{"",""}};      // the tests bring their own
 #endif
 constexpr int Deepest=4;
+// The launcher's compiler has no std::mutex (win32 threads); these are held for a look or a line, never long.
+struct Lock { std::atomic_flag f=ATOMIC_FLAG_INIT;void lock(){while(f.test_and_set(std::memory_order_acquire)){}}void unlock(){f.clear(std::memory_order_release);} };
+struct Held { Lock& l;explicit Held(Lock& x):l(x){l.lock();}~Held(){l.unlock();}Held(const Held&)=delete;Held& operator=(const Held&)=delete; };
 constexpr size_t CacheMost=20000;
 bool numberLike(const std::string& s){   // 3, 15,165, 2.4, 0:15.2, 250 %
     if(s.empty()||s.size()>16)return false;
@@ -22,7 +24,7 @@ std::string low(std::string s){for(auto& c:s)if(c>='A'&&c<='Z')c=char(c+32);retu
 }
 struct Table::Hidden {
     std::unordered_map<std::string,std::string> exact;std::vector<Pattern> patterns;
-    std::mutex lock;std::unordered_map<std::string,std::string> said;std::set<std::string> missed;
+    Lock lock;std::unordered_map<std::string,std::string> said;std::set<std::string> missed;
 };
 std::vector<Table::Part> Table::parts(const std::string& s,bool& good){
     std::vector<Part> v;std::string text;
@@ -102,7 +104,7 @@ bool Table::split(const std::string& s,std::string& out,int depth) const {
     return false;}
 std::string Table::say(const std::string& s) const {
     if(s.size()<2||s.size()>2000)return s;
-    std::lock_guard<std::mutex> g(h_->lock);
+    Held g(h_->lock);
     if(auto i=h_->said.find(s);i!=h_->said.end())return i->second;
     if(h_->said.size()>CacheMost)h_->said.clear();
     std::string out;
@@ -112,8 +114,8 @@ std::string Table::say(const std::string& s) const {
 // ---- The one in use
 namespace {
 struct Use { std::string code="en";std::shared_ptr<const Table> table,own; };
-std::mutex swap_;Use now_;std::atomic<bool> foreign_{false};
-Use look(){std::lock_guard<std::mutex> g(swap_);return now_;}
+Lock swap_;Use now_;std::atomic<bool> foreign_{false};
+Use look(){Held g(swap_);return now_;}
 }
 const std::vector<Language>& languages(){
     static const std::vector<Language> all=[]{std::vector<Language> v{{"en","English"}};for(auto& t:Tables)if(*t.code)v.push_back({t.code,Table(t.tsv).own()});return v;}();
@@ -129,7 +131,7 @@ bool use(const std::string& code,const std::string& more){
     Use u;
     if(!code.empty()&&code!="en"){const Built* found=nullptr;for(auto& t:Tables)if(*t.code&&code==t.code)found=&t;if(!found&&more.empty())return false;u.code=code;if(found)u.table=std::make_shared<Table>(found->tsv);}
     if(!more.empty())u.own=std::make_shared<Table>(more);
-    std::lock_guard<std::mutex> g(swap_);now_=u;foreign_=u.table||u.own;return true;}
+    Held g(swap_);now_=u;foreign_=u.table||u.own;return true;}
 std::string code(){return look().code;}
 bool foreign(){return foreign_.load(std::memory_order_relaxed);}
 std::string say(const std::string& s){
@@ -139,7 +141,7 @@ std::string say(const std::string& s){
     if(u.table){auto t=u.table->say(s);if(t!=s)return t;}
     return s;}
 std::set<std::string> misses(){
-    const auto u=look();std::set<std::string> v;if(u.table){std::lock_guard<std::mutex> g(u.table->hidden().lock);v=u.table->hidden().missed;}return v;}
+    const auto u=look();std::set<std::string> v;if(u.table){Held g(u.table->hidden().lock);v=u.table->hidden().missed;}return v;}
 unsigned scripts(const std::string& s){
     unsigned v=0;
     for(size_t i=0;i+2<s.size();++i){

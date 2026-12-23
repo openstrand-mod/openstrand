@@ -154,10 +154,9 @@ after the setup before the reads), `asserts` and `cleanup`. Each assert names a 
   Live-proven (value 2, size S) | docs/design/boss-trap-options.md#placement (`formation`: ring built, the rest missing) |
   Depends on: SB-PLACE-019 | Accept: Five MULEs in a line of spread 4 stand on one line, 4 m apart (+-1 m). | Matrix:
   needs `spawnmembers` (proposed row)
-- [ ] **SB-PLACE-021** Any option of a placed trap can be changed after placing (spawn option of trigger N).
-  Built not live (value 3, size S) | docs/players/strandbox.md#traps-and-triggers (`spawnopt`); 69f6fb1; game-free
-  tests only | Depends on: SB-PLACE-002 | Accept: Setting move.radius on trigger 1 keeps the draft valid and marks it
-  format 3. | Matrix: yes
+- [x] **SB-PLACE-021** Any option of a placed trap can be changed after placing (spawn option of trigger N).
+  Live-proven (value 3, size S) | live 2026-12-24 (`dskit probe matrix`) | Depends on: SB-PLACE-002 | Accept: Setting
+  move.radius on trigger 1 keeps the draft valid and marks it format 3. | Matrix: yes
 - [x] **SB-PLACE-022** Checkpoints and other items can be renamed with typed text.
   Live-proven (value 1, size S) | docs/reference/features/strandbox.md#building-from-the-air (N); live 2026-12-23
   (`dskit probe strandfly` step edits) | Depends on: SB-PLACE-017 | Accept: A renamed checkpoint shows the new name in
@@ -531,9 +530,10 @@ after the setup before the reads), `asserts` and `cleanup`. Each assert names a 
   Built not live (value 2, size S) | docs/reference/features/jobs.md#start (items with a known hash; no Strandbox row);
   game-free tests only | Depends on: none | Accept: Starting a job with give resins 2 adds two cases to the porter. |
   Matrix: needs `porterstate`
-- [ ] **SB-CARGO-002** Deliver N cases to the finish or a checkpoint.
-  Built not live (value 3, size S) | jobs.md#objectives-and-stages (count of carried cases); live unknown | Depends on:
-  none | Accept: A job with deliver 1 finishes when the porter enters the finish with a case. | Matrix: yes
+- [x] **SB-CARGO-002** Deliver N cases to the finish or a checkpoint.
+  Live-proven (value 3, size S) | live 2026-12-24 (`dskit probe matrix`): a case carried into the finish ended the job
+  | Depends on: none | Accept: A job with deliver 1 finishes when the porter enters the finish with a case. | Matrix:
+  yes
 - [x] **SB-CARGO-003** Only the job's own cases count, tracked by record (not any cargo carried). Live-proven (value
   3, size M) | live 2026-12-22, two copies (`dskit smoke jobmatch`) | Depends on: SB-CARGO-001 | Accept: Carrying
   other cargo into the finish does not complete the objective. | Matrix: yes
@@ -629,10 +629,10 @@ after the setup before the reads), `asserts` and `cleanup`. Each assert names a 
 - [x] **SB-TRIG-004** A trigger fires N s after the start or the stage.
   Live-proven (value 3, size S) | docs/players/strandbox.md#traps-and-triggers; live unknown; live 2026-12-23 (`dskit
   probe matrix`) | Depends on: none | Accept: t1 after 5 s has fired 8 s after the go. | Matrix: yes
-- [ ] **SB-TRIG-005** A trigger repeats every N s (`every`).
-  Built not live (value 2, size S) | docs/players/strandbox.md#traps-and-triggers (`trigevery`); game-free tests; fake
-  world | Depends on: SB-TRIG-004 | Accept: A message every 10 s has posted at least three times after 35 s. | Matrix:
-  yes
+- [x] **SB-TRIG-005** A trigger repeats every N s (`every`).
+  Live-proven (value 2, size S) | a trigger after a time with every: again each time that long has gone by, four times
+  in 40 s, live 2026-12-24 (`dskit probe matrix`) | Depends on: SB-TRIG-004 | Accept: A message every 10 s has posted
+  at least three times after 35 s. | Matrix: yes
 - [x] **SB-TRIG-006** A trigger fires at a stage's start or end.
   Live-proven (value 2, size S) | docs/players/strandbox.md#traps-and-triggers (stage conditions); game-free tests;
   live 2026-12-23 (`dskit probe matrix`) | Depends on: SB-TRIG-012 | Accept: The stage-2 start trigger fires when
@@ -997,25 +997,25 @@ In order of player value and dependency; each step makes the steps after it test
 
 ## Summary
 
-Counts per status, as of 2026-12-23: 232 items. 93 have a matrix row on today's
+Counts per status, as of 2026-12-24: 232 items. 93 have a matrix row on today's
 reads (36 of them need job files the matrix writes first); 19 more have a proposed row that waits for a read, and
 SB-PLACE-003 one that waits for its feature.
 
 | Area | Live-proven | Built not live | Designed | Not started | Needs research | All |
 |---|---|---|---|---|---|---|
-| Placing and editing | 20 | 2 | 2 | 0 | 0 | 24 |
+| Placing and editing | 21 | 1 | 2 | 0 | 0 | 24 |
 | Enemies and bosses: kinds, counts, speed | 26 | 1 | 0 | 0 | 8 | 35 |
 | Boss options | 15 | 2 | 2 | 0 | 11 | 30 |
 | Movement, routes and targeting | 9 | 4 | 3 | 1 | 1 | 18 |
 | Structures, props and assets | 6 | 1 | 0 | 2 | 0 | 9 |
-| Cargo, orders and objectives | 10 | 2 | 1 | 0 | 3 | 16 |
+| Cargo, orders and objectives | 11 | 1 | 1 | 0 | 3 | 16 |
 | Weather, time and BT areas | 3 | 2 | 3 | 0 | 1 | 9 |
-| Triggers and logic | 13 | 4 | 0 | 0 | 1 | 18 |
+| Triggers and logic | 14 | 3 | 0 | 0 | 1 | 18 |
 | Testing a job | 11 | 0 | 0 | 0 | 0 | 11 |
 | Convoy, race, hostile mode and co-op | 12 | 0 | 2 | 2 | 0 | 16 |
 | Save, share and publish | 11 | 3 | 1 | 2 | 0 | 17 |
 | Interface in the game | 16 | 1 | 0 | 0 | 0 | 17 |
 | Limits and safety | 7 | 5 | 0 | 0 | 0 | 12 |
-| **All** | **159** | **27** | **14** | **7** | **25** | **232** |
+| **All** | **162** | **24** | **14** | **7** | **25** | **232** |
 
-By value: value 3: 79 of 91 Live-proven; value 2: 75 of 99 Live-proven; value 1: 5 of 42 Live-proven.
+By value: value 3: 81 of 91 Live-proven; value 2: 76 of 99 Live-proven; value 1: 5 of 42 Live-proven.

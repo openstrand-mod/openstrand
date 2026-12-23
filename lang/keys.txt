@@ -974,3 +974,1717 @@ Follow the line
 Bring the cargo to the finish
 Starting together...
 The end
+
+# Every English line the OpenStrand launcher can show a player, as translation keys (see common/tongue.h and lang/keys.txt).
+# {1}, {2}: a name, word or other text. {#1}: a number, a time, a percentage or a distance. A line that starts with # explains the ones under it.
+
+# ==== Launcher: home page (the five ways to play)
+What do you want to do?
+Play your story with friends. You get an invite to send.
+Your friend sent you an invite? Paste it and play.
+Matches and deliveries with everyone on the main server. No invite needed.
+Your co-op story on your own. Press F6 in the game to build jobs.
+Your own saves and the game's own online service, with only the comfort switches you like.
+Last time
+The name your friends see over your character.
+# ==== Launcher: host a game page
+Everyone plays your story. A friend starts from your save the first time.
+Recommended
+Everyone keeps their own story and saves. You meet in the same world.
+The game starts a new story.
+To use a save you have: Saves, Copy my saves.
+How you play together: {1}.
+your own mix
+Send this to your friends. They choose Join a friend and paste it.
+# ==== Launcher: join a friend page
+No invite yet? Your friend gets one when they choose Host a game.
+# ==== Launcher: play online page
+Your own story and your own save, in a world you share with everyone here. In the game, press F11 to find something to play: matches, deliveries and fights that other players made.
+You opened a link to a job. Your game starts on the main server, and the job is waiting for you there.
+Looking at the main server...
+You have no co-op save yet, so the game would start a new story, and jobs are out in the open world. Copy a save you have first: Saves, Copy my saves into co-op.
+# ==== Launcher: voice (buttons on the playing page)
+Unmute
+Mute
+Undeafen
+Deafen
+# ==== Launcher: play styles (group settings page)
+Choose a style. Everyone who joins you plays it too. When you join a friend, theirs applies for that session.
+Choose a style. Your friends should choose the same one. It applies from the next game start.
+Your own mix: not one of the styles above.
+and {#1} more
+Keep in mind: this mix goes to everyone who joins you.
+Friends who chose differently may not share everything with you.
+Keep in mind: More keys to know.
+Keep in mind: One player who is away or idle holds up the others.
+Keep in mind: Your stories drift apart quickly, and then you no longer have the same orders.
+On: friends need no settings of their own, and cannot choose differently in your game. Their saved settings stay.
+Off: each friend's own settings apply, and options marked "everyone" work only between players who both turn them on.
+# ==== Launcher: invites and the normal game
+Clipboard is busy. Try Copy invite again.
+Cannot allocate the invite clipboard.
+Cannot write the invite clipboard.
+Cannot copy the invite. Try again.
+Invite copied. Send it to your friend.
+OpenStrand invite
+Turn on at least one switch first. Without one, start the game from {1} as always.
+This starts the game as {1} does: your own saves and the game's own online service.
+OpenStrand adds only the switches you turned on, nothing of co-op.
+They change nothing other players see.
+Even so, playing online with any modification may be against the terms of the game or its service.
+To play with nothing of OpenStrand, start the game from {1}.
+Start now?
+{1} starts the normal game. On: {2}.
+# ==== Launcher: host a game (shared story or own stories)
+Shared story
+Each our own story
+Recommended for playing the story with friends.
+Everyone plays the same story.
+This PC runs the server and keeps your newest save on it: a friend who joins starts from your save the first time, then continues their own.
+Everyone plays their own story with their own saves.
+This PC runs the server, and players who are near each other see each other.
+Start the shared story
+Start the game
+# ==== Launcher: playthroughs (list, details, how a joined server's save is taken)
+Playing: {1} - no save yet
+Playing: {1} - {2}
+# {1} is the place and play time of a save, or a title
+a save
+shared story
+own story
+The host's save the first time, then my own
+The host's save every time
+My own save always
+Ask me each time
+# one row of the list of playthroughs: name, then the kind, then the newest save, then when it was played
+{1} (playing now)
+no save yet
+last played {#1}
+not played yet
+No save yet.
+Play time {#1}
+Saved {#1}
+saved {#1}
+A save.
+shared story for one group server.
+shared story.
+own story.
+You are playing it now.
+Newest save
+It has not taken the host's save yet.
+It took the host's save.
+A server can decide this for all its players: then the host decides.
+History: {#1} earlier save set is kept.
+History: {#1} earlier save sets are kept.
+Your saves cannot be used right now: {1} Nothing was changed and the game is not started.
+Your playthroughs could not be read, so the game is not started. Close the launcher and start it again.
+# ==== Launcher: joining a server with a shared story (which save you start from)
+This server does not keep a story save.
+The host's story save could not be read ({1}), so you start from your own save.
+The host has no save yet: you start the group's new story together.
+The host is further ahead than you (play time {#1}).
+You keep your own save; to take the host's, change When you join its server in Playthroughs.
+The host's save replaces your own, which was further ahead.
+Your own save is kept in the history.
+Your own save:
+Your own save ({1}):
+The host's save:
+Taking the host's save keeps your own in the history: Playthroughs, Undo last host save puts it back.
+# a name for the playthrough of a server whose name is empty; {1} is a short code
+Server {1}
+The game is running, so your saves cannot be switched. Close the game and join again. Nothing was changed.
+This server says it is a server you know, but its invite is not the one you joined with. Nothing was changed.
+Not joined: you cancelled before the game started.
+You start the group's new story with the host in {1}.
+Playing {1} from your own save.
+The host's save was not taken: it could not be downloaded. Nothing was changed.
+The host's save was not taken: {1} Nothing was changed.
+You already have the host's save in {1}.
+You start from the host's save in {1}.
+Your earlier save is kept in its history.
+The game is not started and your saves are as they were.
+# ==== Launcher: sharing your save with the server (shared story)
+Shared story: your save could not be sent ({1}).
+The launcher tries again.
+Shared story: this server's rules do not keep a story save, so your save is not shared.
+Server owner, Rules, Story save on shares it.
+Shared story: you have no co-op save yet, so there is nothing to share.
+Play and save in the game: your newest save is shared then.
+Shared story: the server has your newest save.
+Shared story: the server has your newest save ({1}).
+The server did not keep the completed orders.
+Shared story: your newest save is on the server (saved {#1}).
+Shared story: your newest save is on the server ({1}, {#2}).
+# ==== Launcher: window basics (buttons of message boxes, tabs, pages)
+OK
+Cancel
+OpenStrand - try again
+That did not work
+Saves
+Settings
+More
+Close
+Cannot open the window.
+The clipboard is busy. Try again.
+Cannot copy to the clipboard.
+# ==== Launcher: character and cargo choices on the group settings page
+All characters (experimental)
+Ask me in the game
+Keep the host's cargo
+Story cargo and gear only
+Put aside what the host carries
+Others see you as this character, and so do you.
+Others see you as this character. You still see yourself as Sam.
+# ==== Launcher: saves page (copying ordinary saves, repairs, test saves)
+Close the game before copying saves.
+Copy your ordinary Death Stranding saves into co-op?
+Your current co-op saves move to a backups folder.
+Your ordinary saves are only read, never changed.
+Copy my saves
+{#1} save(s) copied into co-op. Continue in the game loads the newest.
+Earlier co-op saves: {1}
+Copy complete
+{#1} co-op save(s) that the game called corrupted are repaired: their last bytes were damaged when they were signed for a Steam account (test saves from 0.1.0-alpha.1).
+The damaged copies are in backups\{1}.
+Co-op saves repaired
+Episode {#1}
+{#1} played
+From: {1}
+No test saves yet.
+Get test saves... opens the release page: download openstrand-test-saves-<version>.zip and put it beside the launcher (no need to extract it).
+Choose a test save.
+Close the game before using a test save.
+Use the test save "{1}"?
+Your current co-op saves move to a backups folder (never deleted).
+The test save is signed for your {1} account.
+Your ordinary {1} saves are not touched.
+Use this test save
+Start the game with Play solo, Host or Join.
+Test save ready
+# ==== Launcher: installing and removing OpenStrand from the launcher
+OpenStrand cannot be installed into this game folder yet.
+OpenStrand setup
+Update OpenStrand in your game to this package's version?
+Repair OpenStrand in your game?
+Install OpenStrand into your game?
+Game: {1}
+Co-op data and saves: {1}
+It adds one file (avrt.dll) to the game folder; no file of the game is replaced, and your ordinary saves are not touched.
+Installed. Choose Host, Join or Play solo.
+To remove it later: About, Remove OpenStrand from the game.
+Remove OpenStrand from the game folder?
+Your co-op saves and settings are kept.
+Removed. The game starts without OpenStrand.
+Removed, except files changed since they were installed (left in place):
+Left alone (not OpenStrand's files):
+# ==== Launcher: the play style of the group server you host
+The running group server is older: friends choose their own play style.
+Everyone who joins plays: {1}.
+Your play style could not be set for everyone ({1}): friends choose their own.
+Your play style could not be set for everyone: friends choose their own.
+# ==== Launcher: rules of a group server, shown before you join
+Before you join: this server's rules
+Share what I build here:
+Yes: the other players can be handed it, as the rules above say
+No: keep it for me alone (a personal archive on this server)
+Ask me: it waits until I offer it (Play, My strand on this server)
+Let this server take my older strand (the structures already in my save):
+Yes: my game uploads them to this server one by one while I play
+No: only what I build while connected goes to this server
+This server does not support job publishing. Turn off Publish jobs from Strandbox to join.
+Group server
+Join with these choices
+# ==== Launcher: friends on a group server (Who I see)
+No friends on this server yet. Add one by the short form of their key (they find it here too).
+{#1} friends on this server.
+The server did not take it: {1}
+Saved: the server applies it from your game's next HELLO (within a second).
+Type the short form of your friend's key: 16 letters and digits, as "a1b2 c3d4 e5f6 a7b8".
+Added.
+Select a friend first.
+Removed.
+Who I see on this server
+Your key's short form, for your friends: {1}.
+This server has no player keys: friends are recognised on servers that do (identity keys).
+Of the players near you in the game, the server shows you:
+Everyone near (at most the server's number, your friends first, then the nearest)
+Only my friends
+Nobody (they still see you)
+My game's own setting (show_others in its config; everyone when it has none)
+Save this choice
+My friends on this server:
+Add by short key
+Remove selected
+# ==== Launcher: the router's port (opening it while you host)
+Opening the server's port on your router...
+Could not renew the router's port mapping: {1}
+# ==== Launcher: which save you start from (status line under the buttons, questions before the game)
+Your saves cannot be used right now: {1}
+Your playthroughs could not be read.
+Playing: no playthrough yet
+Your saves cannot be read: {1}
+Your playthroughs are not loaded yet.
+Your save is further ahead
+Which save do you start from?
+Use my own save
+Use the host's save
+Cancel: do not start the game
+A server you may know
+This server says it is {1}, but its invite is not the one you joined with.
+You have a playthrough for a server with that name: "{1}".
+Anyone can run a server and give it any name, so taking a save into your playthrough could replace what you play.
+Start a new playthrough for this invite, or use "{1}" anyway.
+Nothing changes until you choose; Esc does not start the game.
+Start a new one
+Use that playthrough
+Stopping...
+Taking the host's save: {#1} %
+Getting the host's save
+Your own saves are not touched until it is complete.
+Cancel keeps what was received, so the next try goes on from there.
+The download did not complete.
+You play "{1}" again; "{2}" is kept for the game's own online service.
+You play "{1}", the save kept for the game's own online service.
+On the game's own online service you play a copy of your ordinary save.
+It is kept apart from your other co-op stories, because those hold structures and cargo that service has never heard of.
+Copy your ordinary saves now? They are only read, never changed.
+You have no ordinary save on this PC, so the game starts a new story. Go on?
+A save for the game's own online service
+Not started: no save for the game's own online service was made.
+With friends, on the game's own service
+You play a copy of your ordinary save, kept for the game's own online service.
+The host's save was not looked at ({1}). You start from your own save.
+# ==== Launcher: the host's finished story saves and sharing your own
+This group is set to each player's own story, so no finished save is shared.
+Waiting to learn whether this launcher may publish for the group.
+This save set is not the group's story, so the host's finished saves are not offered.
+Your start rule keeps your own save at every start, so the host's finished saves are not offered to you.
+This launcher could not confirm it is the server's owner (it tries again).
+Finished-save sharing waits: this launcher could not confirm it is the server's owner.
+It tries again.
+The host
+Shared story: your newest save goes to the server once it is ready.
+# ==== Launcher: the normal game (status line)
+The normal game, with your own saves. On: {1}.
+The normal game runs, but without the switches: {1}.
+# ==== Launcher: Playthroughs window
+The list of playthroughs was changed by another program or launcher. Close this window and open it again. Nothing is changed.
+Nothing is changed.
+Your playthroughs could not be read. Close the launcher and start it again. Nothing is changed.
+The game is running. Close it to change playthroughs: they cannot be switched while it runs.
+Type a name first.
+The list of playthroughs was changed by another program or launcher while this window was open. Close this window and open it again. Nothing was changed.
+The game is running. Close it to change playthroughs. Nothing was changed.
+Created "{1}".
+It has no saves yet.
+Use this playthrough makes it the one you play: the game then starts a new story in it, and your other playthroughs keep their saves.
+Select a playthrough in the list first.
+Renamed to "{1}".
+Playing "{1}" now.
+"{1}" keeps its saves: choose it again to go back.
+Remove "{1}"?
+Its saves are moved to the trash folder ({1}).
+Nothing is deleted.
+Remove this playthrough
+"{1}" is in the trash: {2}.
+Its saves are not deleted.
+Put back the save that the host's save replaced in "{1}"?
+The save that is there now goes to the history, so you can undo this too.
+Undo last host save
+Put back the save that the host's save replaced.
+The save that was there is in the history.
+There is nothing to undo here.
+Saved. When you join its server: {1}.
+Playthroughs
+When you join its server:
+Name:
+New playthrough
+Rename
+Use this playthrough
+Remove (to the trash)
+# ==== Launcher: My strand on this server (collections, offering and taking back what you built)
+Loaded: {1}.
+Import a collection
+Paste a collection (a text that begins with DSK1-), or load a .dsk file.
+The server makes its structures as yours, under its rules; your game is handed them when it loads that area.
+Load .dsk file...
+Here: where my game is, turned the way I face
+Original place: where its builder built it
+Import
+Host or join a group server first.
+Your choices here: {1}.
+Nothing you built is on this server yet.
+{#1} of your objects on this server. Select rows, then Offer or Withdraw.
+Select one or more rows first.
+A distance from 1 to 2000 metres.
+Copied to the clipboard ({1}).
+Copied to the clipboard and saved as {1}.
+Take these back from this server?
+What you shared stays for the other players as a remnant under your name that nobody owns, not even you.
+The rest is removed.
+The server does not touch your save.
+They are removed for every player.
+Withdraw
+Save my choices for this server
+My strand on this server
+Offer selected
+Withdraw selected
+Offer all
+Withdraw all
+My choices for this server
+Who I see
+Refresh
+Collection name (optional):
+Metres around my game:
+Make a collection of selected
+Collect near me
+Import a collection...
+# ==== Launcher: Server owner (the controls of the server you host)
+Host a group server from this launcher first: only its owner key makes these calls.
+Rules this launcher has no words for
+Choose a value, then Set rule.
+A number from {1}.
+Any value; the server checks it.
+Server {1} ({2}), {3} preset, {#4} of {#5} players.
+without a name
+You are its owner: every action here is a call signed with your key.
+Select a player first.
+{1} is a builder from a linked server, not a player of this server.
+Reject everything of {1} that waits for you?
+It is kept for that player alone, not removed, and nobody else is handed it.
+Reject all of a player
+Remove all of a player's objects
+Select one or more objects first.
+{#1} wait for their builder's answer first: not yours to answer.
+Select a rule first.
+Choose the rule's new value first.
+Type the rule's new value first.
+This rule is a number from {1}.
+The server does not accept that value.
+Choose a preset first.
+Use the {1} preset?
+Every rule becomes the preset's; what you changed is lost.
+It applies to uploads from now on.
+Server rules
+Server owner
+Players and waiting
+Rules
+Players (select one):
+Make member
+Not a member
+Accept all of player
+Reject all of player
+Remove all of player...
+Waiting for you, or held by the rules (Shift and Ctrl select several):
+Accept selected
+Reject selected (kept for its builder)
+Rules, by topic. Select one to read what it does and what each value means.
+New value:
+Choose a value
+Set rule
+Preset: replaces every rule with the preset's
+Friends
+Solo archive
+Public
+Choose a preset to read what it does
+Use preset
+No LAN or Tailscale IPv4 address is available. Connect to a network and try again.
+# ==== Launcher: status line after pressing the main button
+Xbox app launch requested
+the test copy was started directly
+Epic Games launch requested
+Steam launch requested
+Configuration prepared; no game started.
+Group server started on this PC; {1}.
+Friends join with the invite at any time and start from your save the first time.
+Group server started on this PC; {1} using separate co-op saves.
+Friends can join with the invite at any time.
+Not joined: the game is not started.
+The host's play style applies: {1}.
+Joining the group's server at {1}; {2} using separate co-op saves.
+# ==== Launcher: public servers page (status lines and buttons)
+{1} Enter the address of a server directory above (https://HOST), then choose Refresh.
+Reading the list and pinging the servers...
+{#1} server, {#2} answered.
+{#1} servers, {#2} answered.
+{#1} more were not pinged.
+{#1} invalid listings were ignored.
+Choose a region first. Refresh the list if there is none.
+Asking the directory for the best server in {1}...
+Joining {1} in {2}.
+Looking at the main server. Try again in a moment.
+Choose a server from the list first. Refresh the list if it is empty.
+Join selected server
+Play online
+Start the normal game
+Play solo
+# ==== Launcher: sending diagnostics
+The diagnostics zip could not be made.
+The text report was saved. Send this file instead:
+The exporter is missing from this launcher. Reinstall it.
+Windows system folder is unavailable.
+Windows could not start PowerShell (error {#1}).
+Diagnostics is taking longer than expected. The exporter is still working; check the Desktop for the zip.
+Clipboard is busy. Try {1} again.
+Cannot allocate the clipboard.
+Cannot write the clipboard.
+Cannot copy. Try {1} again.
+# ==== Launcher: challenges page
+The next game runs no challenge.
+The next game runs: {1}
+Choose a recorded route first (press K in the game to record one).
+{1} is a whole number.
+The corridor's width
+The start zone's radius
+The finish zone's radius
+The grace
+The time limit
+The number of cases
+This route cannot be shared so: {1}.
+Host or join a group server first: challenges are kept on the group's server.
+The group server has no challenges yet.
+Not published: {1}
+Published on the group server as {1}. Everyone there can run it.
+Challenge published
+Choose a finished run first.
+That challenge is not on the group server: publish it there first, then run it again.
+Not counted: {1}
+Counted on the test-mode board (apart from the normal one): place {#1} on {2}.
+Counted: place {#1} on {2}.
+Run sent
+# ==== Launcher: jobs page
+No job queued.
+Queued for next group launch ({1}). Clear it to choose another server.
+# the way a queued job is played
+convoy
+hostile, full damage
+hostile, stamina only
+Choose a job to see its details, or import a DSJ1- string.
+Read the group server's rules before queuing a job.
+Hostile mode on this server: {1} Queuing the hostile mode opts you in to exactly that, and to nothing more: a server that changes it asks you again.
+Results and ranks are hidden by job_board.
+Host or join a group server first. Jobs uses that server for browsing and the next launch.
+No jobs match this filter.
+Choose or import a job first.
+DSJ1- string copied.
+Choose an allowed mode first.
+Queued. Close the game, then join or host this group again. The job loads once; it does not start a run.
+Saved: {#1} likes.
+# the four ways to play, as the big tiles on the first page
+Host a game
+Join a friend
+The normal game
+# ==== Launcher: starting and joining (messages)
+{1} launch requested using separate co-op saves.
+Paste the group invite your friend sent you first (it starts with DSG-), or their openstrand:// link.
+This is an invite to the two-player connection, which is retired. Ask your friend to choose Host a game and send you the group invite (it starts with DSG-).
+Paste a group invite (it starts with DSG-) or an openstrand:// link.
+Addresses and the earlier two-player invites no longer join a game.
+That is a link to a job on the main server. Join takes you there.
+That is a group invite. Join starts your game on your friend's server.
+That is not a group invite yet. Copy the whole line your friend sent you; it starts with DSG-.
+This is an invite to the retired two-player connection: ask for a group invite (DSG-).
+# ==== Launcher: updates (page About, questions)
+Download and install {1}
+Download and install
+Checking the release page...
+Download OpenStrand {1} and run its Setup?
+The download is checked against the SHA-256 published with the release.
+This launcher closes when Setup starts; choose Update there.
+OpenStrand update
+Downloading {1}...
+The download did not finish.
+The download is discarded; choose Download and install again afterwards.
+Windows could not start the new Setup. It is saved in {1}.
+You chose to skip it; Download and install still works.
+Check your internet connection.
+Download it now and run its Setup?
+Choose No to decide later: About has the button.
+Skipped. You will be told about a newer version.
+# ==== Launcher: typing with a controller
+Type with the controller
+# ==== Launcher: the game's own online service (question before turning it on)
+Your game stays signed in to its own online service with your account, as without the mod: strangers' structures, likes and your lost cargo are there.
+What you build goes to the service once, from your game, and friends who have this on too get a copy of it in theirs, as you get theirs.
+Each of you chooses this for themselves.
+While it is on, you play a save of your own, never the host's, and these are off for you: the Strandbox and matches, cargo and materials shared with friends, and entries in the game's leaderboards.
+Playing online with any modification may be against the terms of the game or its service, and it is your account.
+Turn it on?
+The game's own online service
+# ==== Launcher: messages after buttons (diagnostics, challenges, play style, links, backups, quick guide)
+Saved:
+Attach this zip to a bug report. Nothing was uploaded.
+Diagnostics saved
+Challenge string copied. Send it to anyone who plays with OpenStrand.
+Paste a challenge string, or choose one of the server's.
+This replaces your own mix of settings with "{1}".
+Continue?
+Play style
+Invite links now open this launcher for your Windows account.
+Invite links
+Close the game before backing up.
+Co-op saves backed up to:
+Back up keeps the newest {#1} backups it made; {#2} older one was removed.
+Back up keeps the newest {#1} backups it made; {#2} older ones were removed.
+Backup complete
+Host: choose Shared story (everyone starts from your save) or Each our own story; this PC runs the group server and your game, and friends paste the invite under Join a friend.
+Playing: shows which playthrough your saves are in; Change... lists them, switches and undoes.
+Tab moves focus; Enter confirms; Esc returns to Play.
+Co-op saves are separate. Back up with the game closed.
+This development build exchanges read-only presence.
+Proximity voice (group play): Settings, Proximity voice; the server owner must allow it.
+Public servers: Play, Public servers.
+Quick guide
+# ==== Launcher: the page "playing" (while the game runs)
+You are playing
+Leave this window open while you play. Your friends join with your invite.
+Leave this window open while you play.
+The normal game, with your own saves. You can close this window.
+Leave this window open while you play. In the game, F11 finds something to play.
+Back to the game
+Details
+Copy invite
+Dismiss
+Send diagnostics
+Matches, deliveries and fights with everyone on the main server. No invite needed.
+Paste the invite your friend sent you.
+Your own saves, online as usual, plus the comfort switches you like.
+The main server does not answer now
+# ==== Launcher: Play page (controls)
+Your name
+The game as it is: your own saves and the game's own online service.
+Nothing of co-op is in it.
+OpenStrand adds only what you turn on here.
+These are the same switches as in Settings, Group settings, I have played this before.
+A start from Steam, Epic or the Xbox app itself has none of them.
+No camera swing at BTs
+Pages after a delivery go by themselves
+Loading screens close by themselves
+Skip scenes the game repeats
+Skip every cutscene
+Fewer labels on loaded cargo
+No labels on loaded cargo
+Choose another server from a list
+‹  Back
+Change...
+Invite your friends
+My friends are not at my home: open my router's port while I host
+Stay on the game's own online service while we play
+Paste the invite your friend sent you. It starts with DSG- or openstrand://
+Your friend chooses Host a game and sends you the invite. Join starts your game on their server.
+Host and play
+Server directory address (the list is read from it; no address is built in)
+Region
+Join the best server in this region
+Stop voice
+Group settings
+Game and launcher
+About and help
+Challenges
+Jobs
+# ==== Launcher: Saves page (controls)
+Only the separate co-op save trees are included in backups. Close the game first.
+Co-op data: {1}
+Save trees: redirect-data\local (Epic copy: locallow), roaming, documents, savedgames, profile.
+Backups: backups\<time>, the newest 5 kept
+Your ordinary game saves are opened only when you choose Copy my saves, and then only read.
+Open co-op save folder
+Back up co-op saves
+Copy my saves into co-op
+Ready-made co-op saves to start from (a separate download beside each release)
+Get test saves...
+Co-op saves
+Test saves
+# ==== Launcher: Challenges page (controls)
+In development
+In development — not ready for testing.
+Recorded routes (press K in the game to start and stop recording; the newest first)
+Corridor m
+Start zone m
+Finish zone m
+Grace s
+Minutes (0 none)
+Cases (0 none)
+No vehicles
+Copy string
+Run it next game
+Publish on the group server
+Run a challenge: paste a DSR1- string, or choose one of the group server's (Refresh)
+Refresh the server's challenges
+Run this challenge next game
+Run no challenge
+Your runs (a finished run of a server's challenge can go on its board)
+Send to server
+Make a challenge
+Run a challenge
+Your runs
+# ==== Launcher: Jobs page (controls)
+Community jobs on your group server. Newest or most liked; choose a job for rules and traps.
+Most liked
+All modes
+Hostile
+Refresh jobs
+Import DSJ1-
+Copy DSJ1-
+Unlike
+Queue for next launch
+Clear queue
+Community jobs
+Import and queue
+# ==== Launcher: Settings page (controls)
+Game folder: your Steam, Epic Games or Xbox app copy. It is used from the next start.
+How many other players you see (15 is a good number; more costs frame rate)
+Network / host UDP port (1024..65435, default 49000)
+Build other players' structures when they arrive
+Co-op rules
+Publish jobs from Strandbox on group servers (opt-in)
+Open my router's port while I host
+Turn it on when you host and a friend outside your home cannot join, unless you both use Tailscale.
+Your router then lets players reach this PC while you host.
+Show every setting
+Rules of a new group world:
+Friends: everything shared
+Solo archive: one player
+Public: members, review, limits
+Your player key (made by this launcher; its secret half never leaves this PC): {1}.
+On group servers that take keys it is you, and the host's key is the owner's.
+Talk to players near you:
+Push to talk
+Voice activation
+Hold this key to talk:
+How loud they are (%):
+Microphone:
+Speakers or headphones:
+Open openstrand:// invite links in this launcher
+Settings are saved on change.
+Each game uses two adjacent UDP ports.
+A group world that exists keeps its own rules.
+Co-op networking is always enforced offline.
+Proximity voice is opt-in: it works only where the server allows it, and it is not encrypted.
+Game
+Hosting and joining
+Voice
+# ==== Launcher: About page
+OpenStrand {1}
+Steam Director's Cut build 13300582
+Invite/discovery reference code: coop-mod-kit (MIT).
+Not affiliated with Kojima Productions or the game's publishers.
+Wire version: {#1}
+Quick guide (F1)
+Project and issue tracker
+Remove OpenStrand from the game
+Check for updates
+Skip this version
+Check for updates once a day
+Also offer pre-releases (release candidates)
+About
+Updates
+Help and support
+# ==== Launcher: Group settings page (controls)
+How do you want to play together?
+Choose a style. Your friends should choose the same one. You can change it at any time; it applies from the next game start.
+Use the recommended settings
+When I host, everyone who joins uses my choices
+Host's cargo in my game:
+If the server asks, a question appears in the game on the first join. A choice here answers it for you. Items put aside are kept safe; F9 in the game gives them back.
+My character:
+Show other players as their characters
+See myself as my character
+The host's server may set these for everyone. Each of you always hands in your own order at the terminal.
+Finish story orders:
+Finishing early:
+Leading story orders:
+These settings act in group play, from the next game start.
+Quick chat wheel: hold X
+Watch other players' deliveries
+Story bosses together (everyone)
+MULEs react to every Sam (everyone; recommended)
+Fights together: offer mine, join others' (everyone)
+Skipping a cutscene:
+Watching a friend's cutscene:
+Waiting for votes (10 to 120 s)
+Players enter within (10 to 600 s)
+Other players' characters far away (saves frame rate; 0 means never)
+Simplified beyond (m)
+Hidden beyond (m)
+New — please test
+Helping each other
+Seeing each other
+The shared world
+Fights and bosses
+Keys
+Help a caught player struggle free (everyone)
+Carry a player who is down: H (everyone)
+Load cargo onto a friend's vehicle: hand-over key (everyone)
+Gestures: number pad 1 to 5
+Player list: hold O
+Share Odradek scans (everyone)
+Share map pins (everyone)
+Signals of players near (everyone)
+Shouts (everyone)
+Blood for a player who is down: N (everyone)
+Lost cargo notices (everyone)
+Materials and repairs together (everyone)
+Signs at once (everyone)
+Story orders on screen: strip and group panel
+Story cases on the map
+Mod status screen (F5)
+Drawing over the game
+Keep my own look in the host's save
+Seated riders
+Solid vehicles
+Vehicles left for the others (everyone)
+Share voidout craters (everyone)
+Footpaths walked together (everyone)
+Timefall wear in step (everyone)
+Ziplines across players (everyone)
+Shared delivery board: P (everyone)
+Boss Battle replays together (everyone)
+Key to record a route:
+Key to hand cargo over:
+Key for Strandbox:
+Key for the job board:
+Key to shove in a hostile race:
+The line under a setting says what your present choice means. "Everyone" means it only works between players who both have it on.
+My character
+I have played this before
+Story
+Playing together
+Cutscenes
+Other characters
+# the small label that follows a setting's name when the feature is new or not ready; the whole text is "name  (label)"
+In development — not ready for testing
+Unfinished
+# ==== Launcher: public servers (the list, the main server, errors)
+No directory address is set.
+The directory address is too long.
+The directory address must start with http:// or https://.
+The directory address has no usable host name.
+The directory address must be a host name or numeric IPv4 address, without a user name.
+The directory address has an invalid port.
+The directory address has no query, fragment or odd characters: only the host and a path.
+The directory address has no dot segments or empty path parts.
+That region cannot be asked for.
+This launcher's version cannot be sent to a directory.
+The directory's list is too large.
+The directory's answer is not a server list.
+The directory's list has another format. Update the launcher.
+The directory's list has more servers than a directory keeps.
+{1} Set the directory address under Settings, or in launcher.ini as directory=https://HOST.
+The directory did not answer. Check the address and your connection.
+The directory answered {#1} instead of its list. Check the address.
+The directory's answer is not a placement.
+The directory's placement has another format. Update the launcher.
+The directory answered for another region.
+The directory placed a server whose listing is not valid. It is not joined.
+The directory placed a server whose listing has expired. Try again.
+The directory placed a server of another region. It is not joined.
+The directory placed a server that runs another version of OpenStrand. It is not joined.
+The directory answered {#1} instead of a placement. Check the address.
+No server in {1} has a free place for this version of OpenStrand. Choose another region or refresh the list.
+# one row of the list of public servers: name, region, players, kind, version, answer time
+{#1} ms
+Oceania
+The server at the main address is another one. Check for an update of OpenStrand.
+The main server's rules cannot be used for playing online now.
+The main server gave an answer this version cannot read. Check for an update of OpenStrand.
+The main server does not answer. Check your internet connection, or try again in a few minutes.
+Online
+Nobody is playing right now. Be the first
+{#1} playing now
+This server did not answer the launcher's ping, so it is not offered. Refresh the list or choose another.
+This server is full.
+This listing is not a public server's. It is not joined.
+# ==== Launcher: errors when starting a game or reading settings and saves
+Refusing a reparse path.
+Refusing a linked path.
+The group server's rules are Friends, Solo archive or Public.
+This server's rules turn test mode on, so your game cannot stay on its own online service here.
+This server gave your game no token, so your game cannot stay on its own online service here.
+Turn off "Stay on the game's own online service" to play on this server.
+Your name must have 1..32 characters.
+Use a name with plain letters, numbers and spaces.
+The host port must be 1024..65435.
+The group server's address must be a numeric IPv4 address.
+This launcher has no player number yet. Start it again.
+The settings file cannot be read: {1}
+Cannot replace launcher configuration ({1}).
+The player key file {1} cannot be read. Move it away to make a new key (on servers that take keys you are then a new player).
+Choose a new backup folder.
+Backup must be outside the save tree.
+Refusing hard-linked saves.
+Refusing linked save folders.
+This is not a group invite this version can use. Ask for a new one.
+The group's server did not answer. Ask the host to start it, check the invite and the host's Windows Firewall, then try again.
+# ==== Launcher: keys of the group features (notes about a key that clashes)
+Insert
+Home
+End
+the guide
+marking a bug
+the test-mode switches
+Strandbox
+the debug menu and the job board
+the game's own key bindings
+giving back put-aside cargo
+pings
+likes
+the server page
+quick chat
+text chat
+giving blood
+handing over, loading and carrying cargo
+the player list
+riding along
+recording a route
+test mode's material crates
+# the following lines are the notes under the key settings; {1} is the name of a key
+Route key: {1} is also the hand-over key; the game keeps K.
+Route key: {1} cannot be used; the game keeps K.
+Hand-over key: {1} is also the route key; the game keeps H.
+Hand-over key: {1} cannot be used; the game keeps H.
+Route key
+Hand-over key
+Strandbox key
+Job board key
+Shove key
+{1}: {2} is also the {3} (both would react).
+{1}: {2} is also used for {3}.
+# ==== Launcher: choosing a character
+Your character "{1}" is not known to this launcher: you appear as Sam.
+{1} is not offered: it draws nothing outside its cutscene, or is not tested yet.
+You appear as Sam.
+This server does not allow {1}.
+not offered yet
+this server does not allow it
+Characters: players may appear as any offered character.
+Characters: everybody appears as Sam.
+Characters: players may appear as {1}.
+Characters: players may appear as: {1}.
+# ==== Launcher: saves
+This is not a Death Stranding save.
+Cannot read a save file.
+Your Steam account is not known yet. Start Steam, then try again.
+Your Xbox saves are not known yet. Start the game once with co-op (Play) so it makes its save folder, then try again.
+Your Epic account is not known yet. Start the game once with co-op (Play) so it signs in to Epic and makes its save folder, then try again.
+No ordinary Death Stranding saves were found for this account.
+The co-op saves are already these saves.
+# ==== Launcher: updates
+Close the game first. OpenStrand never updates while the game is running.
+Could not reach the release page.
+The release page answered HTTP {#1}.
+The release page's answer could not be read.
+Version {1} was skipped.
+OpenStrand {1} is up to date.
+OpenStrand {1} is available (this is {2}).
+Could not get the checksum of {1}. Nothing was downloaded.
+The checksum published with {1} is not readable. Nothing was installed.
+The download of {1} did not finish.
+The download of {1} has the wrong size. Nothing was installed.
+The download of {1} does not match its published SHA-256. Nothing was installed.
+# ==== Launcher: Setup (installing, updating, repairing, removing)
+The Windows system folder is not available.
+Windows could not start PowerShell.
+Install
+Where is your game?
+Setup did not find DEATH STRANDING DIRECTOR'S CUT. Choose the folder it is installed in: the one with ds.exe or DeathStranding.exe.
+Add co-op to DEATH STRANDING
+Setup found your game. Press Install: it takes a few seconds.
+Update OpenStrand
+Version {1} replaces {2}.
+Version {1} replaces the one you have.
+Your co-op saves and settings stay.
+Update
+Repair OpenStrand
+Some of its files are missing. Repair puts them back.
+Repair
+OpenStrand is installed
+This is version {1}, the same as this Setup.
+Open OpenStrand
+Installed by a mod manager
+Update or remove OpenStrand there. Setup leaves its files alone.
+This version of the game does not work yet
+OpenStrand needs the Director's Cut, Steam build 13300582, or the current Epic or Xbox version.
+On Steam: right-click the game, Properties, Betas: None; then Installed Files, Verify.
+Then press Look again.
+The game is not in this folder
+Choose the folder that has ds.exe or DeathStranding.exe.
+Setup cannot install here yet
+A file in the game folder is not OpenStrand's. Setup changes nothing.
+# the state of a game folder, as a small label on its card
+Game folder
+Ready to install
+Installed
+Update ready
+Needs repair
+Mod manager
+Other version
+No game here
+Needs attention
+Up to date
+Windows could not start the work. Try again.
+Close the old version first
+Updating...
+Repairing...
+Installing...
+Adding OpenStrand to the game
+Windows may ask for permission now
+Setting up your shortcut and invite links
+OpenStrand is ready
+It is on your desktop. Start the game with it, not from your game library.
+Start the game with OpenStrand, not from your game library.
+Installed, but one thing did not work
+Looking for your game
+This takes a moment.
+Choose the game's folder
+Looking at this folder
+Remove OpenStrand?
+The game starts as before then. The desktop shortcut and the invite links go too. Your co-op saves and settings stay.
+Remove
+Keep it
+Removing...
+Taking OpenStrand out of the game
+The game is running. Close it, then try again.
+OpenStrand was removed
+The game starts as before. Your co-op saves are still there if you come back.
+These files were changed since they were installed, so Setup left them:
+OpenStrand Setup
+Choose another folder...
+Look again
+Put OpenStrand on my desktop
+Open invite links from friends with OpenStrand
+Let friends join the games I host
+Windows asks you once
+Remove OpenStrand
+Setup adds one file to the game folder. Your own saves are not touched.
+Version {1}
+# ==== Launcher: Setup, problems found in a game folder (install checks)
+Cannot read {1}
+Setup refuses a linked folder or file: {1}
+Windows could not replace {1}. Close the OpenStrand launcher and the game, then try again.
+Cannot write {1} ({2}). Close the OpenStrand launcher and the game, then try again.
+The package has no readable coop-mod.json. Extract the whole package again.
+Not a plain file: {1}
+{1}: missing
+{1}: an earlier version (Update replaces it)
+{1}: an earlier OpenStrand version without a receipt (Update replaces it)
+{1}: installed without Setup (Repair lets Setup look after it)
+{1}: changed since Setup installed it, so Setup leaves it alone. Delete it (and {2}) to repair
+The game folder already has an {1} that is not from OpenStrand (another mod's file?).
+The OpenStrand proxy cannot load another {1} after itself, so Setup changes nothing.
+Remove or rename that file (or uninstall the other mod), then run Setup again.
+{1}: not OpenStrand's file; Setup leaves it alone
+No ds.exe (Steam) or DeathStranding.exe (Epic Games Store) in this folder. Choose the DEATH STRANDING DIRECTOR'S CUT folder.
+The Xbox app copy of the game is not supported yet: its game build differs from the Steam and Epic Games Store ones, so co-op would stay off. Use the Steam or Epic copy.
+This game version ({1}) is not the one OpenStrand supports on the Xbox app, so co-op would stay off.
+Let the Xbox app finish updating the game, then check for a newer OpenStrand.
+This game build is not the one OpenStrand supports (Epic Games Store Director's Cut 4027081.179), so co-op would stay off.
+Verify the game in the Epic Games Launcher (Library, the game's menu, Manage, Verify), then run Setup again.
+This game build is not the one OpenStrand supports (Steam Director's Cut build 13300582), so co-op would stay off.
+Verify the game's files in Steam (Properties, Installed Files) and opt out of betas, then run Setup again.
+Epic Games Store
+Xbox app
+Xbox app {1}
+Epic Games Store 4027081.179
+Steam build 13300582
+mod manager (hard-linked files, likely Vortex)
+without Setup
+The package is damaged: {1} does not match coop-mod.json. Download the release again.
+A copied file does not match the package: {1}
+{1} (in use: close the OpenStrand launcher and the game, then uninstall again)
+{1} (its receipt is unreadable)
+{1} (changed since install)
+{1} (cannot be read)
+{1} (in use)
+{1} (OpenStrand already has one)
+{1} or {2} is a link or not a folder, so OpenStrand moved nothing. Move the co-op saves and settings to {3} by hand.
+OpenStrand moves the co-op saves and settings from {1} to {2} (the project's new name) and cannot while the game, the earlier co-op launcher or its server is running.
+Close them (in Task Manager: ds.exe, deathstranding-coop.exe, coop-world.exe), then start OpenStrand again.
+Nothing was changed.
+The co-op saves, settings and logs moved from {1} to {2}.
+These stayed in {1} and nothing was deleted; compare them with {2} and keep what you need:
+# ==== Launcher: the face (words drawn by the launcher's own window)
+Nothing here yet
+Looking at the server...
+The name your friends see
+Your story
+# ==== Launcher: challenges (routes with rules)
+{1} by {2}: {3}; {4}, {#5} points
+{1}: {2}; {3}, {#4} points
+{1}: finished in {#2}
+{1}: failed ({2})
+cases unverified
+test mode
+# a challenge in a list: name, author, rules, length, how many runs
+{1} by {2}: {3}; {4}, {#5} run
+{1} by {2}: {3}; {4}, {#5} runs
+{1} by {2} ({3}): {4}; {5}, {#6} run
+{1} by {2} ({3}): {4}; {5}, {#6} runs
+best {1} by {2}
+test mode: {#1} run
+test mode: {#1} runs
+not a challenge list
+a challenge in the list is damaged
+The server did not answer.
+This server has no challenges (it is older than them).
+The server's answer has no id.
+Only a finished run goes to the server.
+The server's answer has no place.
+# ==== Launcher: the host finished a story order (offers at the next start)
+The staged save is unavailable.
+The staged save is too large.
+The staged save could not be read.
+The host now plays another story playthrough. Continue from its save?
+The host finished a story order. Continue from their save, keeping your present save set in history?
+The host's finished save could not be verified.
+The staged save could not be verified.
+# ==== Launcher: the notice after a crash of the game
+the game's crash report (error.txt)
+a crash record of the game with the mod ({1})
+DEATH STRANDING crashed ({#1}: {2}).
+Press Send diagnostics and attach the zip to your bug report; it helps find the cause.
+Before it crashed the game asked for {1}, which OpenStrand does not load (not part of the game, Windows or Steam).
+If a tool of yours needs it (a frame limiter or overlay that put its own dxgi.dll or similar in the game folder), add its full path to extra-modules.txt in the OpenStrand folder, or remove that tool from the game folder.
+# ==== Launcher: taking and sending the story save of a server
+The story checkpoint transfer did not complete.
+The story checkpoint generation is stale.
+The server's story checkpoint changed.
+The story checkpoint temporary file cannot be opened.
+The server's story checkpoint changed or is no longer available.
+The story checkpoint download did not complete; it can resume.
+The story checkpoint temporary file cannot be written.
+Cancelled.
+The story checkpoint checksum differs.
+The story save is not a checkpoint.
+The story upload made no progress.
+# ==== Launcher: options and their help (titles and help texts; the help is shown sentence by sentence)
+The name the other players see with your character.
+Start a game for friends to join on a group server: a shared story or each our own story.
+Join a game a friend hosts with their invite code, link or address.
+Start the game with OpenStrand but nobody else.
+The Strandbox works too: F6 builds and tries jobs; publishing one needs a server.
+Start the game as it is, with your own saves and its own online service, and only the comfort switches you turn on.
+When BTs are near, the picture stays where you look; the scanner still points at them.
+It turns on the game's own option for it.
+The same switch as in Group settings.
+The score, the likes and the grade after a delivery run through without a key.
+You still get all of it.
+A loading screen that is done goes away without a key.
+Scenes the game shows again and again, as handing in an order, the private room and the lift, are skipped by themselves; new ones play.
+Every cutscene that can be skipped is skipped by itself, the story too.
+On your vehicles and carriers one package of each kind keeps its name and light, the rest have none.
+Cargo on the ground is marked as before.
+Packages on your vehicles and carriers have no name and no light.
+Cargo on the ground is marked as before, and so is the vehicle.
+Play on the main OpenStrand server with everyone: your own story and save, and matches and deliveries other players made.
+No invite is needed.
+Shows servers other people run, from a list whose address you enter, with how quickly each one answers.
+Last mode
+Remembers whether you last chose to host, join, play solo or use a public server, so the launcher opens on it.
+Group invite
+Where to join.
+Paste the group invite your friend sent you, or their OpenStrand link.
+Join starts your game on their server.
+Main button
+Does what the chosen mode says: hosts a group server and plays, joins a friend's group, starts solo play or joins the selected public server.
+List address
+The address of the list of public servers.
+No list is built in: paste the address of one you trust.
+Only the request for the list is sent.
+Asks the list for its servers again and measures how quickly each one answers.
+Shows only the servers of one region.
+The best-server button chooses among them.
+Join the best server
+Asks the list for the least busy server of your region and joins it.
+Public servers
+The servers of the list, with their players and how quickly they answered.
+Select one and use the main button.
+Stops sending your voice to the others until you click it again.
+You still hear them.
+Stops playing the others' voices and your own until you click it again.
+Turns proximity voice off for this game.
+Choose a voice mode in Settings to use it again.
+Opens your choices on this group server: what of your builds you share, which of your friends you see and who sees you.
+Opens the controls of the server you host: its players, what waits for your review and its rules.
+Invite code
+The code friends paste under Join a friend to join you.
+Anyone who has it can join, so share it only with people you want.
+Copies your invite code so you can send it to your friends.
+This PC runs the group server and everyone plays the same story.
+A friend who joins starts from your newest save the first time, then continues their own.
+Your newest save is kept on the server.
+This PC runs the group server and everyone plays their own story with their own saves.
+Players who are near each other see each other.
+Change playthrough
+Opens the list of your playthroughs.
+A playthrough is one story with its own saves.
+You can switch, start a new one, rename, remove, or undo the last host save.
+Send diagnostics (after a crash)
+Saves a zip of logs for a bug report on your desktop, with the game's own crash report.
+Nothing is uploaded.
+Look inside before you share it.
+The notice goes away.
+Dismiss the crash notice
+Hides the notice about the last crash of the game.
+It comes back only after another crash.
+Your stories, each with its own saves: its kind, the place and play time of its newest save, and when you last played it.
+Select one to read about it.
+When you join its server
+For a story that belongs to a group server: which save it starts from.
+A server can decide this for all its players, and then the host decides.
+About this playthrough
+What the selected playthrough is, its newest save, what it starts from on a server, and how many earlier save sets are kept in its history.
+Closes this window.
+Everything you did here is already done and saved.
+The name for a new playthrough, or the new name for the selected one.
+Only you see it.
+Makes an empty playthrough with the name you typed.
+Your other playthroughs keep their saves.
+Use this playthrough then starts a new story in it.
+Gives the selected playthrough the name you typed.
+Its saves are not touched.
+Makes the selected playthrough the one you play.
+The one you leave keeps its saves, and nothing is deleted.
+Not while the game runs.
+Puts back the save that the last host save replaced in the selected playthrough.
+The save that is there now goes to its history.
+Moves the selected playthrough with its saves to the trash folder.
+Nothing is deleted, and the one you are playing cannot be removed.
+Shows the folder where your co-op saves are kept.
+Co-op play never writes to your ordinary saves.
+Copies your co-op saves into a backup folder, so you can go back to them.
+Copies your ordinary saves into the co-op folder as a starting point.
+The ordinary saves stay as they are.
+Saves made for testing: a new game, or a game far along.
+They are used only for co-op play.
+Puts the selected test save in your co-op folder.
+The save you had there is kept in a backup folder.
+Get test saves
+Opens the page in your browser where the test saves can be downloaded.
+Nothing is installed until you choose a save.
+Recorded routes
+The routes you recorded in the game with K, newest first.
+Select one to give it rules.
+Challenge name
+The name other players see for this challenge.
+Corridor
+How wide the allowed path around the route is, in metres.
+Leaving it for too long fails the run.
+Start zone
+The size of the circle around the start, in metres.
+The clock starts when you leave it into the corridor.
+Finish zone
+The size of the circle around the finish, in metres.
+Reaching it ends the run.
+Grace
+How many seconds you may stay outside the corridor before the run fails.
+The minutes a run may take. 0 means no limit.
+Cases to carry
+The fewest cases you must carry during the run. 0 means no rule.
+Forbids bikes, trucks and riding along on another player's vehicle during the run.
+Copies the challenge as a line of text that you can send to anyone, who can then paste it to run it.
+Makes this challenge the one your next game runs.
+Puts the challenge on your group server for its players to run, if the server's rules allow it.
+Paste a challenge
+Where you paste the text of a challenge someone sent you.
+Server's challenges
+The challenges published on your group server.
+Select one to run it.
+Asks your group server for its challenges again.
+Makes the challenge you pasted or selected the one your next game runs.
+Your next game runs no challenge.
+Your finished runs.
+A run of a challenge from the server can be sent to its board.
+Sends the selected run to the board of its challenge on the group server.
+Chosen challenge
+The challenge your next game runs.
+It is cleared with Run no challenge.
+Sort jobs
+Chooses the order of the job list.
+Filter jobs
+Shows only the jobs of one kind.
+Asks your group server for its jobs again.
+The jobs on your group server.
+Select one to read its details and rules.
+Job details
+What the selected job does and which rules of your server it needs.
+Paste a job
+Where you paste a job someone sent you.
+Import a job
+Reads the pasted job and shows what it does.
+The server's rules still decide whether it may run.
+Copy a job
+Copies the selected job as a line of text that you can send to anyone.
+Gives the selected job a like.
+Takes your like back from the selected job.
+How to play it
+Chooses how the job is played: together, as a race or as a hostile race where runners may shove each other.
+Makes the selected job start with your next game on this server, if its rules allow it.
+Takes the queued job away.
+Your next game starts without it.
+Queued job
+The job your next game on a group server starts.
+It is cleared once the game has started.
+Server of the queued job
+The server the queued job was chosen on.
+The job starts only there.
+Mode of the queued job
+How the queued job is played: together, as a race or as a hostile race.
+Damage you opted in to
+For a queued hostile race: how hard runners can hurt each other, as the server's rule said when you queued it (stamina only, or full damage).
+A server that says another asks you again.
+The folder of the game that OpenStrand starts.
+With Steam it must be the folder Steam has registered; the Epic Games Store copy works from its own folder.
+Other players shown
+How many of the nearest other players are drawn as full characters, from 0 to 32.
+More cost frame rate.
+The rest show on the map.
+Game port
+The network port a game you host uses, with the next one; a group server you host uses the port 100 higher.
+Change it only if another program needs the default.
+Group key
+A secret number that makes your group's invite the same every time.
+Do not change it, or your friends need a new invite.
+Defaults upgraded
+Remembers that this launcher turned the new co-op features on once, so it does not do it again.
+Do not change it.
+Player number
+A random number the launcher made once so servers can tell players apart.
+It says nothing about you.
+Back to the first screen.
+Nothing you set is lost.
+How you play together
+Opens the play styles: what is shared, how cutscenes and orders work, for everyone who joins you.
+Open my router's port
+Needed when a friend outside your home cannot join you and you do not use Tailscale.
+Your router is asked to let players reach this PC while you host, and to close it again when you stop.
+The game folder, how many players you see, voice chat and links.
+Your play style, your character and what you share with the players near you.
+Record a route in the game and race others on it.
+Jobs other players made on your group server.
+The version, updates, the guide and bug reports.
+Build other players' structures
+Builds the structures the server hands your game at once, even where the game's own spacing and area checks would stop them.
+One may overlap something in your world.
+The same switch as on Group settings.
+Here it shows the settings few players need: the game port, publishing jobs, the rules of a new world and invite links.
+Publish jobs from Strandbox
+Lets your game publish jobs to the group server and report runs.
+The start fails if the server refuses.
+While you host, asks your router to forward the port so friends outside your home can join.
+The router is asked to close it again when you stop.
+Rules of a new group world
+Which rules a new group world starts with: friends share everything, a solo archive keeps one player, public asks for members and review.
+A world that exists keeps its rules.
+Proximity voice
+Talk to players near you in the game.
+Push to talk sends while you hold the key; voice activation sends when you speak.
+The server must allow it.
+Push-to-talk key
+The key you hold to talk when the mode is push to talk.
+Voice volume
+How loud the other players' voices are, in percent.
+Microphone
+The microphone that your voice is taken from.
+Playback device
+The speakers or headset the other players' voices play on.
+Open invite links here
+Makes links that start with openstrand:// open in this launcher, for your Windows user only.
+Story with friends
+Recommended.
+Friends who play the story together, with every new co-op feature on: cases of a shared order are one set, cargo is handed over and loaded, finishing early needs agreement, cutscenes are voted on.
+Stay together
+For a group that does everything side by side: every case is needed and everyone votes.
+One player who is away holds up the others.
+Own pace
+Sets the group settings so that you see each other and play your own stories side by side, nobody waits for anybody and the new co-op features are off.
+Puts every group setting back to the recommended style.
+Your keys and distances stay as they are.
+Everyone uses my choices
+When you host a group server, everyone who joins uses your group settings for that session.
+Quick chat, gestures, the player list and keys stay theirs.
+Their saved settings are not changed.
+Crash notice seen
+Remembers the time of the newest game crash the launcher told you about, so the notice shows once for each crash.
+Stay on the game's own online service
+For you alone, on Steam: your game signs in to its own online service with your account while you play with friends.
+The Strandbox, shared cargo and materials and leaderboard entries are off for you then.
+The game's own online service explained
+Remembers that the launcher told you once what staying on the game's own online service means.
+The normal game explained
+Remembers that the launcher told you once what a start of the normal game is, so it does not ask again.
+Style set on the server
+Remembers that this launcher set the play style of your server, so that turning it off can take it back.
+Shows each group setting with what your present choice means, and on Settings the ones few players need.
+Off shows only the style.
+Finish story orders
+Finish alone, or meet at your destinations first.
+The host may have set this.
+Leading story orders
+Each player starts and finishes their own story orders, or one player leads each main or sub order and the others leave it to that player and take the result.
+Finishing early
+Handing in a story order with cases missing: as the game allows, only when every friend with the order agrees (hold F10), or only with every case.
+Questions as dialogs
+When a friend asks to finish a story order early, the question opens as a dialog of the game's own (Agree, Decline, Later); your own question shows who agreed, with a way to withdraw it.
+Needs Finishing early to ask.
+Skipping cutscenes
+Players in the same cutscene vote to skip it, or each skips alone.
+Holding F10 for 3 seconds always skips it for you alone.
+Watching a friend's cutscene
+A friend's cutscene starts for you and moves you there: never, near (120 m) or anywhere.
+Automatic is near in a shared story, never in your own.
+Private rooms and short cutscenes never move you.
+Distance of near
+How many metres from a friend's cutscene you still count as near, from 0 (no limit) to 100000.
+The default is 120.
+Shortest cutscene that moves you
+Cutscenes shorter than this many seconds, from 0 (any length) to 600, never move you; they may still start where you are.
+The default is 15.
+Waiting for votes
+How many seconds, from 10 to 120, you wait for the others to vote before you can skip alone.
+Does nothing while everyone skips alone.
+Players in a cutscene together
+How many seconds apart, from 10 to 600, players can enter the same cutscene and still vote together.
+Quick chat wheel
+Hold X in the game to pick one of eight fixed lines to say to the group.
+Needs text chat on the server.
+Watch a player near you make a delivery through their view, from the player list (hold O).
+Needs Player list and other players shown.
+Story bosses together
+Players near each other fight a story boss together, with one health bar for all of them.
+Fights together
+A fight with catchers in your game is offered to the players near you, who may join as visitors, and your game joins the fights they offer.
+MULEs react to every Sam
+The MULEs and Homo Demens of a camp go for the player they would fight, in whichever game, and hits count for everyone.
+Needs the server to share enemies and other players shown.
+Simple characters beyond
+Beyond this distance, in metres, other players' characters cast no shadow and have no cloth. 0 never simplifies.
+This saves frame rate.
+Hidden characters beyond
+Beyond this distance, in metres, other players' characters are hidden and shown as markers. 0 never hides.
+Help a caught player struggle free
+Press N next to a player caught by a BT to help them struggle free.
+Needs other players shown.
+Carry a player who is down
+Press H next to a player who is down or caught to carry them, and again to set them down.
+H is also the hand-over key: it carries while a player near you is down or caught, and hands over otherwise.
+Load cargo onto a friend's vehicle
+Press the hand-over key next to another player's truck, bike or carrier to load the cargo you hold onto it.
+Needs other players shown and a server that keeps the cases.
+Signals of players near
+Players near you who are down, caught or calling are told to you by name, with their blood and stamina.
+Shouts
+A call from a player within 80 m is voiced on their body.
+Needs Signals of players near.
+Blood for a player who is down
+Press N next to a player who is down or caught to give them blood.
+Lost cargo notices
+You are told when another player delivers cargo you lost.
+Needs the server's notice key, which a current server gives.
+Materials and repairs together
+The materials and repairs of a shared structure follow the structure, whoever pays.
+Needs a group server that shares structures.
+Signs at once
+Signs other players put up stand in your game within seconds.
+Story orders on screen
+A strip under the order tracker says what a shared story order waits for.
+Hold F4 for the group panel: every case and who has it, the players, the rules, open questions.
+Group play only.
+The cases of your shared story orders show where they lie on the ground, and the map marks each one.
+A friend carrying one is marked on their own marker.
+Mod status screen
+Press F5 in the game to see what OpenStrand is doing: the server, the features that run, and the ones that do not work and why.
+A short message also says when a feature stops working.
+Needs nothing else; works in every mode.
+The card on the title screen, the scoreboard of a match, the job finder and building from the air are drawn over the game's picture.
+Turn it off if the picture flickers or the game stops at the start.
+Your own glasses, cap, suit colour and worn hats are put back after the host's save loads, and a change at a locker is remembered.
+Hats the save lacks are not put on.
+For players who know the game.
+Needs nothing else; works in every mode and alone.
+For players who do not read the tips.
+In a group with a vote it votes for you.
+For players who have seen it all.
+Others see you as this character, and with See myself as my character on, so do you.
+A few characters that draw nothing outside their cutscene are not offered, and a server may allow only some.
+Sam, Fragile and Cliff (naked) are naked on purpose.
+Host's cargo in my game
+First join of a shared story: your game holds a copy of the host's loose cargo.
+Ask shows a question in the game; the other choices answer it for you.
+Put aside items are kept safe (F9 gives them back).
+See the other players as the characters they chose.
+A player may pick a naked body on purpose (Sam, Fragile or Cliff, as in their cutscenes): that is not a fault.
+Off draws everyone as Sam, which is easier on a weak PC.
+See yourself as the character you picked, not only the others.
+You are Sam again in the private room, while your clothes change, in loads and cutscenes.
+Off keeps your own Sam.
+Gestures
+Keys 1 to 5 on the number pad make your character gesture, and the players near you see it.
+Player list
+Hold O to list the players on the server with distance and state.
+[ and ] mark one and show where they are; the camera does not follow them.
+Share Odradek scans
+When you scan, the players near you are told what it found, as a message and marks.
+Share map pins
+The pins you put on your map show on the other players' maps with your name, and theirs on yours.
+The server's map rule must allow it.
+A player who rides along on a truck or bike (J) sits in the seat and is set down beside it, instead of standing on it.
+Other players' vehicles are solid: you cannot walk through them, and your own vehicle is moved out of theirs.
+Vehicles left for the others
+A truck or bike you leave for 3 seconds is offered to the other players.
+The first to get in takes it.
+The server's cargo rule must allow it.
+Share voidout craters
+A crater left by a voidout appears in the other players' games at the same place.
+Needs a group server that shares enemies.
+Footpaths walked together
+Paths other players walked are asked for and handed to your game, the most walked first.
+The server's footpath rule must allow it.
+Timefall wear in step
+A shared structure wears the same in every game: yours follows the builder's.
+Ziplines across players
+The ziplines other players built join your network: broken links are repaired and levels are shared.
+Needs Build other players' structures in Settings.
+Shared delivery board
+Press P, then Next page, to see the other players' active orders with destination and cargo.
+The server's board rule must allow it.
+Boss Battle replays together
+A Boss Battle replay you start also starts in the private rooms of players who chose this, and you fight one boss.
+Needs a group server that shares enemies, and Story bosses together for one shared boss.
+Key to record a route
+The key that records a route in the game and starts a challenge at its start.
+K is the default.
+F2, J, F9 and the hand-over key cannot be used, and a key the mod already uses is warned about.
+Key for the job board
+A key that opens the job board in the game, besides the menu on F7.
+Off keeps F7 only.
+Needs jobs: queue one or turn on Publish jobs from Strandbox.
+Key to hand cargo over
+The key that hands your cargo to the player next to you, takes what they offer and loads cargo onto a friend's vehicle.
+H is the default; it also carries a player who is down or caught, otherwise it hands over.
+J, F9 and the route key cannot be used.
+Key to shove in a hostile race
+A key that shoves a nearby runner in a hostile race.
+Off leaves only the job's own shove.
+Needs a job queued as hostile.
+Key for Strandbox
+A key that opens Strandbox, the job editor, in the game, besides the menu on F7.
+F6 is the default.
+Needs Publish jobs from Strandbox in Settings.
+Opens the short guide to the launcher.
+F1 does the same.
+Opens the OpenStrand page in your browser, where you can report a problem.
+Saves a zip of logs for a bug report on your desktop.
+Takes OpenStrand out of the game folder.
+Asks the release page whether a newer version exists.
+Nothing about you is sent.
+Downloads the newer version, checks it and installs it.
+Stops the launcher from offering this version again.
+A later one is still offered.
+Check once a day
+Asks the release page for a newer version once a day.
+Offer pre-releases
+Also offers release candidates, which are newer but less tested.
+Last update check
+When the launcher last asked for a newer version.
+It decides when the daily check is due.
+Log size limit
+The most disk space, in megabytes, that the launcher's and the game's logs may use.
+Only this file sets it.
+Takes effect now.
+Takes effect the next time you start the game.
+Applies only when you host.
+Happens when you click it.
+Takes effect the next time you open the launcher.
+Everyone in the group must choose the same.
+The host decides for the group.
+Affects only you.
+Unfinished: the game's own scan reveal is not shown for another player's scan.
+# ==== Launcher: advice (play styles, their settings and values)
+For 2 to 4 friends at about the same place in the story, with every new co-op feature on.
+Friends with the same story order share its cases through the server: each case is in one porter's hands at a time.
+Whoever takes it has it, and the others' copies go.
+Each of you still hands in and finishes your own order, so everyone's story moves on.
+You can hand cargo to a friend next to you (H) and load it onto their vehicle.
+Finishing an order with cases missing needs a friend to agree (hold F10).
+A cutscene is skipped when more than half of you vote for it.
+Players near each other meet the same MULEs in the same places and fight story bosses and catchers together.
+Signals, shouts, blood and rescue, lost-cargo notices, craters, vehicles, ziplines, map pins, gestures, quick chat and the player list are on.
+Options that are in development or unfinished stay off.
+More keys to know.
+A case a friend carries stays theirs: finish early only with their agreement, or wait.
+If they leave, their cases go back to the ground where they were after about ten minutes (the server owner can change this).
+Share orders, cargo, fights and vehicles.
+Best for 2 to 4 friends.
+For a group that always plays at the same time and wants to do everything side by side.
+Missing cases appear once everyone with the order is at the destination.
+Everything else is on as in Story with friends.
+An order is finished only with every case.
+A cutscene is skipped only when everyone votes for it.
+One player who is away or idle holds up the others.
+Choose another style when someone has to leave for a while.
+The same, but always all at once: nobody goes ahead alone.
+For friends who each play their own story side by side and want company, without the newer co-op features.
+You see each other and each other's structures, and deliver alone.
+The new features (signals, rescue, story bosses, catcher fights, vehicles and the rest) are off; you can switch any of them on.
+Nobody waits for anybody, and everyone skips cutscenes on their own.
+Your stories drift apart quickly, and then you no longer have the same orders.
+A shared order still shares its cases.
+See each other and share the world.
+Everyone does their own thing.
+Each player on their own
+Nobody waits for the others to finish.
+Your stories drift apart if someone delivers much later.
+Everyone meets at their destinations
+Missing cases appear when everyone with the order is within 60 m of their destination.
+One player who is away holds up the rest.
+On your first join of a shared story, a question in the game asks what to do with your copy of the host's loose cargo.
+Your game keeps its copy of the host's loose cargo.
+Keep story cargo and gear
+Story cargo and gear stay.
+The rest of the host's loose cargo is put aside, kept safe on the server, and F9 gives it back.
+What the host already carries is put aside, kept safe on the server, and F9 gives it back.
+The rest stays in your game.
+Nobody is refused: you start and finish your own orders, whoever else has them.
+The group is still told who is on which.
+One player leads each order
+The first player on a main or sub order leads it.
+The others' games leave its start and finish to that player and take the outcome from the group; if that player leaves, their finish is repeated.
+As the game allows
+Anyone can finish with cases missing and move on alone.
+The others keep the order.
+Only when everyone with the order agrees
+Each friend with the order holds F10 to agree.
+If someone does not answer, nothing is finished: ask again or bring the rest.
+Alone, you can always finish.
+Only with every case
+Nobody leaves a case behind.
+A long order takes as long as its slowest case.
+Each skips on their own
+Skip whenever you like.
+A friend may still be watching while you are already outside.
+More than half vote to skip
+One player cannot skip it for everyone, and one player cannot hold everyone up.
+Holding F10 for 3 seconds always skips it for you.
+Everyone votes to skip
+Anyone who wants to watch decides for the group.
+Holding F10 for 3 seconds still skips it for you.
+The host decides
+Only the host's vote counts.
+Near friends, and only in a shared story
+A friend's cutscene starts for you when you are within a distance of it (120 m), and you are moved there.
+In a story of your own, nothing starts and nobody moves you.
+A friend's cutscene never starts in your game and never moves you.
+You are told in one line that a friend started one.
+Near friends
+A friend's cutscene starts for you when you are within a distance of it, and you are moved there.
+Others keep playing and are told where it is.
+Always
+Every friend's cutscene starts for you and moves you to it from any distance in the same area.
+Short ones and private rooms are still skipped.
+A camp's MULEs and Homo Demens share themselves out over the players near them, and your hits count for everyone.
+Each of you fights your own camp: your MULEs never go for a friend.
+Hold X for eight ready lines.
+While it is open, keys 1 to 8 belong to it.
+You talk by text chat or voice only.
+You can watch a friend's view.
+Your own porter stands still meanwhile, so stop somewhere safe.
+You see friends when they are near you or on the map.
+Players near each other fight one boss with one health bar.
+Those who do not want it should keep away.
+Each of you fights your own boss, side by side.
+Friends near you may enter your fight with catchers as visitors, and your game joins a friend's fight when you are near.
+You can be hurt in it.
+You fight catchers alone and are left out of friends' fights.
+Friends near you who are down, caught or calling are told to you by name.
+You are not told when a friend near you is down or caught.
+A friend's call within 80 m is voiced on their body.
+Needs signals.
+Calls are silent.
+Press N next to a friend who is down or caught to give them blood.
+You cannot give a friend blood.
+You are told when a friend delivers cargo you lost.
+You are not told.
+Materials and repairs of a structure follow the structure, whoever pays.
+Materials and repairs stay in each game.
+Signs your friends put up stand in your world within seconds.
+Signs reach you only the slow way.
+A short strip under the order tracker says what a shared story order waits for, and holding F4 shows the whole group panel with the game's own text.
+You see story orders only in the game's own tracker and in short messages.
+F5 shows what OpenStrand is doing in this game: the server, which features run and which do not work and why.
+You see nothing of this in the game; the log still has it.
+The title screen says what to do, matches have a scoreboard, and the Strandbox builds from the air.
+None of these are drawn; the game's own captions say the rest.
+Your own glasses, cap, suit colour and worn hats are put back once the host's save has loaded, and a change at a locker is remembered.
+The host's save brings the host's look.
+When BTs are near, the picture stays where you look.
+The scanner still points at them.
+When BTs come near, the camera swings round to the scanner on your shoulder.
+The score, the likes and the grade run through without a key.
+You confirm the pages after each delivery.
+A loading screen that is done waits until you press Resume Game.
+Scenes the game shows again and again (handing in an order, the private room, the lift) are skipped by themselves.
+New ones play.
+You skip the scenes you know yourself.
+In a group with a vote, it votes for you.
+Cutscenes play.
+Every package on a vehicle has its name and a strand of light.
+A friend's question to finish a story order early opens as a dialog of the game's own, where you agree or decline.
+Questions to finish early come as short messages; you answer with the group panel's keys.
+Cases of a shared story order show where they lie on the ground, and the map marks each one.
+You see shared story cases only in the game's own view and the story panel.
+Press N next to a caught friend to help them.
+A caught player has to struggle free alone.
+Press H next to a friend who is down or caught.
+H also hands over cargo: while a friend near you is down or caught, or you carry one, H carries; otherwise it hands over.
+A player who is down waits for the game to bring them back.
+Your hand-over key puts the cargo you hold onto a friend's vehicle.
+A case that does not fit is left beside it.
+Only the owner loads a vehicle.
+Keys 1 to 5 on the number pad.
+Friends near you see it.
+No gestures.
+Hold O to see who is on the server, how far away and in what state.
+You find friends on the map only.
+Friends near you are told what your scan found, as a message and marks.
+Your scans are yours alone.
+Your pins show on your friends' maps with your name, and theirs on yours.
+The map gets busier.
+Your pins are yours alone.
+A friend who rides along sits in the seat.
+A friend who rides along stands on the vehicle.
+You cannot walk or drive through a friend's vehicle, and it can block your way.
+Friends' vehicles do not block you.
+A vehicle you leave for 3 seconds may be taken by a friend, and the first to get in has it.
+Nobody else can take your vehicle.
+A friend's voidout leaves its crater in your world too, with what it does to the ground there.
+A voidout changes only the world of the player who caused it.
+Paths your friends walk often appear in your world.
+Only your own walking makes paths.
+A shared structure wears down the same for everyone, following its builder.
+A shared structure may be worn in one game and whole in another.
+You can ride on through friends' ziplines.
+Missing links are repaired and levels raised in your world.
+Friends' ziplines may not connect to yours.
+P, then Next page, lists what the others are delivering and where.
+You have to ask what the others are delivering.
+A replay you start also starts for friends in their private rooms who chose this, whatever they are doing there, and you fight one boss together; with story bosses together on, a whale or titan replay is that one shared boss.
+Each of you replays alone.
+Off: {1}
+On: {1}
+{1} (recommended)
+{1}: {2} (recommended: {3})
+{1}, with the host's own changes
+This version turned on: {1}.
+The new co-op features are on by default now.
+You can switch any of them off again on the Group settings page; it will stay as you set it.
+
+# ==== Launcher: words around another line
+{1}  (New — please test)
+{1}  (In development — not ready for testing)
+{1}  (Unfinished)
+[New — please test] {1}
+[In development — not ready for testing] {1}
+[Unfinished] {1}
+Language
+Automatic, as Windows

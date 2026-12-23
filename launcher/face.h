@@ -40,6 +40,12 @@ struct Setup {
 };
 struct Fonts { ImFont* text=nullptr;ImFont* bold=nullptr;ImFont* icons=nullptr; };
 Fonts fonts(const std::string& folder);
+void widen(const Fonts&,const std::string& folder,unsigned scripts,unsigned& have,const std::string& code);   // Chinese, Japanese, Korean, once a line needs them (../mod/widefonts.h)
+// face_words.cpp: everything the scene says in the player's language, before it is drawn; the scripts that has needed so far; one line.
+void speak(Scene&);
+void speak(Setup&);
+unsigned scripts();
+std::string say(const std::string& english);
 void style(float scale);                                                // ImGui's own colours and sizes, for the fields
 // Between ImGui's NewFrame and Render; w and h in pixels, `scale` pixels to a logical one. What the player did since the last frame.
 std::vector<Act> draw(const Scene&,const Fonts&,float w,float h,float scale,double seconds);

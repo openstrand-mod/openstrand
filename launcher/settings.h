@@ -20,6 +20,7 @@ struct Values {
     uint64_t playerNumber=0;               // this player's number on a group's relay
     std::string groupPolicy="friends";
     std::string challenge;
+    std::string language;                  // of the launcher and the drawing over the game (../common/tongue.h), "" the one of Windows
     long long crashSeenMs=0;               // the newest game crash the player was told about (UTC ms; crashcard.h)
     bool buildReceived=true,quickChat=true,publishJobs=false,portMapping=false,showAll=false,styleForAll=true,styleWasSet=false,normalTold=false,gameService=false,serviceTold=false;   // normalTold: the normal game was explained once
 };

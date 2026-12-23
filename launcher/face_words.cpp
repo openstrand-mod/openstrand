@@ -1,0 +1,34 @@
+// What the launcher's face says, in the player's language (common/tongue.h). The controls behind it (main.cpp) keep their English: it is what the
+// launcher reads back and logs. What the player types is his own and stays.
+#include "face.h"
+#include "../common/tongue.h"
+#include <atomic>
+namespace launcher::face {
+namespace {
+namespace t=common::tongue;
+std::atomic<unsigned> needed{0};
+void one(std::string& s){
+    if(s.find('\n')==std::string::npos){s=t::say(s);return;}
+    std::string out;for(size_t at=0;at<=s.size();){size_t e=s.find('\n',at);if(e==std::string::npos)e=s.size();out+=(at?"\n":"")+t::say(s.substr(at,e-at));at=e+1;}   // line by line
+    s=out;}
+template<class S,class F> void view(S& v,F f){
+    f(v.title);for(auto& n:v.nodes){if(n.is!=Is::Field)f(n.text);f(n.sub);f(n.tag);f(n.hint);f(n.help);for(auto& i:n.items)f(i);}}
+template<class S,class F> void box(S& b,F f){f(b.title);f(b.text);f(b.yes);f(b.no);}
+template<class S,class F> void each(S& s,F f){
+    view(s.page,f);for(auto& v:s.over)view(v,f);box(s.box,f);
+    f(s.playing.title);f(s.playing.text);for(auto& p:s.playing.does)f(p.name);
+    for(auto& m:s.home.modes){f(m.name);f(m.text);f(m.tag);}f(s.home.online);f(s.home.story);f(s.home.news);for(auto& p:s.home.answersTo)f(p.name);
+    for(auto& x:s.tabs)f(x.name);for(auto& p:s.parts)f(p.name);f(s.help);f(s.update);f(s.version);}
+template<class S,class F> void eachSetup(S& s,F f){
+    f(s.title);f(s.text);f(s.primary);f(s.version);for(auto& g:s.games){f(g.store);f(g.state);}box(s.box,f);}
+template<class S,class E> void prepare(S& s,E e){
+    if(t::foreign())e(s,[](std::string& x){one(x);});
+    unsigned v=t::scriptsOf(t::code());e(s,[&](std::string& x){v|=t::scripts(x);});needed.fetch_or(v);}
+}
+void speak(Scene& s){
+    prepare(s,[](auto& x,auto f){each(x,f);});
+    unsigned v=0;for(auto& n:s.page.nodes)if(n.is==Is::Field)v|=t::scripts(n.text);for(auto& w:s.over)for(auto& n:w.nodes)if(n.is==Is::Field)v|=t::scripts(n.text);needed.fetch_or(v|t::scripts(s.home.name));}
+void speak(Setup& s){prepare(s,[](auto& x,auto f){eachSetup(x,f);});}
+unsigned scripts(){return needed.load();}
+std::string say(const std::string& english){return t::say(english);}
+}

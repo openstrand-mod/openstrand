@@ -1,4 +1,5 @@
 #include "face_win.h"
+#include "../common/tongue.h"
 #include "../vendor/imgui/imgui.h"
 #include "../vendor/imgui/imgui_impl_dx11.h"
 #include "../vendor/imgui/imgui_impl_win32.h"
@@ -9,7 +10,7 @@ namespace launcher::facewin {
 namespace {
 struct State {
     HWND h=nullptr;ID3D11Device* device=nullptr;ID3D11DeviceContext* context=nullptr;IDXGISwapChain* chain=nullptr;ID3D11RenderTargetView* target=nullptr;
-    face::Fonts fonts;Calls calls;float leastW=900,leastH=640;int dpi=96;bool drawing=false,still=false,lost=false;double clock=0;ULONGLONG last=0,drawn=0;std::deque<face::Act> done;
+    face::Fonts fonts;std::string folder;unsigned wide=0;Calls calls;float leastW=900,leastH=640;int dpi=96;bool drawing=false,still=false,lost=false;double clock=0;ULONGLONG last=0,drawn=0;std::deque<face::Act> done;
 } s;
 constexpr UINT Do=WM_APP+31;
 template<class T> void drop(T*& p){if(p){p->Release();p=nullptr;}}
@@ -54,7 +55,8 @@ void draw(){
     const auto now=GetTickCount64();const bool front=GetForegroundWindow()==s.h;
     if(now<s.drawn+(s.still?250:front?0:90))return;   // behind another window, or beside a running game: few pictures
     s.drawing=true;s.drawn=now;if(s.last&&!s.still)s.clock+=std::min(.1,double(now-s.last)/1000);s.last=now;
-    face::Scene scene;if(!s.calls.picture)scene=s.calls.scene();
+    face::Scene scene;if(!s.calls.picture){scene=s.calls.scene();face::speak(scene);}
+    if(const unsigned want=face::scripts();want&~s.wide)face::widen(s.fonts,s.folder,want,s.wide,common::tongue::code());
     ImGui_ImplDX11_NewFrame();ImGui_ImplWin32_NewFrame();ImGui::NewFrame();const auto& io=ImGui::GetIO();
     auto acts=s.calls.picture?s.calls.picture(s.fonts,io.DisplaySize.x,io.DisplaySize.y,scale(),20+s.clock):face::draw(scene,s.fonts,io.DisplaySize.x,io.DisplaySize.y,scale(),20+s.clock);
     ImGui::Render();const float clear[4]={.027f,.043f,.063f,1};s.context->OMSetRenderTargets(1,&s.target,nullptr);s.context->ClearRenderTargetView(s.target,clear);ImGui_ImplDX11_RenderDrawData(ImGui::GetDrawData());
@@ -73,7 +75,7 @@ bool open(HINSTANCE instance,const wchar_t* title,int icon,float w,float h,float
      SetWindowPos(made,nullptr,work.left+(work.right-work.left-W)/2,work.top+(work.bottom-work.top-H)/2,W,H,SWP_NOZORDER|SWP_NOACTIVATE);}
     s.h=made;if(!deviceMade()){why="Direct3D 11 did not start";close();return false;}
     ImGui::CreateContext();auto& io=ImGui::GetIO();io.IniFilename=nullptr;io.LogFilename=nullptr;io.ConfigFlags|=ImGuiConfigFlags_NavEnableKeyboard|ImGuiConfigFlags_NavEnableGamepad;io.ConfigNavCursorVisibleAuto=true;
-    wchar_t folder[MAX_PATH]=L"C:\\Windows";GetWindowsDirectoryW(folder,MAX_PATH);char path[MAX_PATH*3]={};WideCharToMultiByte(CP_UTF8,0,folder,-1,path,sizeof path-1,nullptr,nullptr);s.fonts=face::fonts(std::string(path)+"\\Fonts\\");
+    wchar_t folder[MAX_PATH]=L"C:\\Windows";GetWindowsDirectoryW(folder,MAX_PATH);char path[MAX_PATH*3]={};WideCharToMultiByte(CP_UTF8,0,folder,-1,path,sizeof path-1,nullptr,nullptr);s.folder=std::string(path)+"\\Fonts\\";s.wide=0;s.fonts=face::fonts(s.folder);
     face::style(scale());if(!ImGui_ImplWin32_Init(made)||!ImGui_ImplDX11_Init(s.device,s.context)){why="the drawing library did not start";close();return false;}
     if(s.calls.scaled)s.calls.scaled(s.dpi);
     sized();SetTimer(made,1,USER_TIMER_MINIMUM,nullptr);ShowWindow(made,show);SetForegroundWindow(made);draw();return true;

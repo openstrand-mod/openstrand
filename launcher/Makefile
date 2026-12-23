@@ -38,11 +38,17 @@ build/face_imgui.o: face_imgui.cpp $(wildcard ../vendor/imgui/*) | build
 	$(CXX) $(FACE_FLAGS) -c face_imgui.cpp -o $@
 build/face_win.o: face_win.cpp face_win.h face.h $(wildcard ../vendor/imgui/*.h) | build
 	$(CXX) $(FACE_FLAGS) -c face_win.cpp -o $@
-build/face.o: face.cpp face.h $(wildcard ../vendor/imgui/*.h) | build
+build/face_words.o: face_words.cpp face.h ../common/tongue.h | build
+	$(CXX) $(FACE_FLAGS) -c face_words.cpp -o $@
+../common/build/tongue_tables.inc: $(wildcard ../lang/*.tsv) ../tools/lang.py
+	python3 -B ../tools/lang.py embed $@
+build/tongue.o: ../common/tongue.cpp ../common/tongue.h ../common/build/tongue_tables.inc | build
+	$(CXX) $(FACE_FLAGS) -c ../common/tongue.cpp -o $@
+build/face.o: face.cpp face.h ../mod/widefonts.h ../common/tongue.h $(wildcard ../vendor/imgui/*.h) | build
 	$(CXX) $(FACE_FLAGS) -c face.cpp -o $@
-FACE_OBJ = build/face.o build/face_win.o build/face_imgui.o
-build/face-shot: face_shot.cpp face.cpp face.h ../mod/overlay_shot.h | build
-	$(HOSTCXX) -std=c++17 -O2 -w face_shot.cpp face.cpp ../vendor/imgui/imgui.cpp ../vendor/imgui/imgui_draw.cpp ../vendor/imgui/imgui_tables.cpp ../vendor/imgui/imgui_widgets.cpp -o $@
+FACE_OBJ = build/face.o build/face_win.o build/face_imgui.o build/face_words.o build/tongue.o
+build/face-shot: face_shot.cpp face.cpp face_words.cpp face.h ../mod/overlay_shot.h ../common/tongue.cpp ../common/build/tongue_tables.inc | build
+	$(HOSTCXX) -std=c++17 -O2 -w face_shot.cpp face.cpp face_words.cpp ../common/tongue.cpp ../vendor/imgui/imgui.cpp ../vendor/imgui/imgui_draw.cpp ../vendor/imgui/imgui_tables.cpp ../vendor/imgui/imgui_widgets.cpp -o $@
 build/openstrand.exe: $(FACE_OBJ) face_win.h face.h main.cpp padnav.cpp theme.cpp $(SRC) $(CHALLENGE_SRC) $(VOICE_SRC) $(PORTMAP_SRC) $(OPTIONS_SRC) options_text.h portmap.h portmap_win.h voice_wasapi_win.cpp challenges.h ../mod/route.h $(HEADERS) $(VOICE_HEADERS) launcher.rc launcher.manifest assets/openstrand.ico ../docs/assets/openstrand-logo-white.png ../docs/assets/openstrand-logo-dark.png build/version.rc ../dist/diag.ps1 ../dist/diag-rules.json | build
 	$(WINDRES) launcher.rc -o build/launcher-res.o
 	$(CXX) $(FLAGS) -DCOOP_VERSION='"$(VERSION)"' -municode -mwindows main.cpp padnav.cpp theme.cpp $(SRC) $(CHALLENGE_SRC) $(VOICE_SRC) $(PORTMAP_SRC) $(OPTIONS_SRC) voice_wasapi_win.cpp $(FACE_OBJ) build/launcher-res.o -o $@ -ld3d11 -ldxgi -ld3dcompiler_47 -ldwmapi -limm32 -lcomctl32 -lgdiplus -lcomdlg32 -lshell32 -lole32 -loleaut32 -luuid -lws2_32 -liphlpapi -lbcrypt -lwinhttp

@@ -285,7 +285,7 @@ std::string joinerConfig(const Session& s) {
 }
 std::string statusScreenConfig(const Session& s) {
 #ifndef MUTANT_STATUS_SCREEN_OFF_DROPPED
-    return (s.choices.statusScreen?std::string():std::string(",\"status_screen\":false"))+(s.choices.overlay?std::string():std::string(",\"overlay\":false"));
+    return (s.choices.statusScreen?std::string():std::string(",\"status_screen\":false"))+(s.choices.overlay?std::string():std::string(",\"overlay\":false"))+(s.language.empty()?std::string():",\"language\":\""+s.language+"\"");
 #else
     (void)s;return {};
 #endif

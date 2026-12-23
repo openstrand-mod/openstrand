@@ -19,6 +19,7 @@
 #include "update_stage.h"
 #include "publiclist_win.h"
 #include "face_win.h"
+#include "../common/tongue.h"
 #include "padnav_win.h"
 #include "theme_win.h"
 #include "options_text.h"
@@ -134,7 +135,7 @@ bool voiceMuted=false,voiceDeafened=false,voiceSawGame=false,voiceDevicesLoaded=
 std::vector<ds::voice::AudioDevice> voiceInputs,voiceOutputs;
 enum {Name=101,Host,Join,Solo,Primary,Paste,Status,Invite,Copy,BackUp,OpenSaves,GamePath,Port,Protocol,Guide,Home,Diagnose,Import,Remove,GroupPolicy,Strand,Owner,BuildReceived,TestList,UseTest,GetTest,OthersDrawn,
       ChRecorded,ChName,ChWidth,ChStart,ChFinish,ChGrace,ChTime,ChCases,ChVehicles,ChCopy,ChPublish,ChUse,ChPaste,ChServer,ChRefresh,ChRun,ChClear,ChResults,ChSend,
-      VoiceMode,VoicePtt,VoiceVolume,VoiceInput,VoiceOutput,VoiceMute,VoiceDeafen,VoiceStop,CoopRules,PublishJobs,JList,JSort,JFilter,JRefresh,JDetails,JPaste,JImport,JCopy,JLike,JUnlike,JMode,JQueue,JClear,JNote,JQueued,JInfo,UpdateCheck,UpdateInstall,UpdateSkip,UpdateAuto,UpdatePre,UpdateNote,PortMapBox,PubChoice,PubRows,PubAddr,PubRefresh,PubLabel,PubNote,PubRegionLabel,PubRegion,PubQuick,QuickChatBox=300,Spectate,StoryBosses,FightsBox,EnemyAuth,BodyDetail,BodyHide,CutsceneSkip,CutsceneVote,PlayChange,HostShared,HostOwn,StoryFinish,StoryEarly,StoryLead,CrashNote,CrashSend,CrashDismiss};
+      VoiceMode,VoicePtt,VoiceVolume,VoiceInput,VoiceOutput,VoiceMute,VoiceDeafen,VoiceStop,CoopRules,PublishJobs,JList,JSort,JFilter,JRefresh,JDetails,JPaste,JImport,JCopy,JLike,JUnlike,JMode,JQueue,JClear,JNote,JQueued,JInfo,UpdateCheck,UpdateInstall,UpdateSkip,UpdateAuto,UpdatePre,UpdateNote,PortMapBox,PubChoice,PubRows,PubAddr,PubRefresh,PubLabel,PubNote,PubRegionLabel,PubRegion,PubQuick,QuickChatBox=300,Spectate,StoryBosses,FightsBox,EnemyAuth,BodyDetail,BodyHide,CutsceneSkip,CutsceneVote,PlayChange,HostShared,HostOwn,StoryFinish,StoryEarly,StoryLead,CrashNote,CrashSend,CrashDismiss,LanguageBox};
 const char* PolicyNames[]={"friends","solo","public"};
 const char* CutsceneRules[]={"each","majority","all","host"};   // the order of the choices of CutsceneSkip
 HWND child(int id){return GetDlgItem(window,id);}
@@ -528,7 +529,13 @@ uint32_t groupKey(){if(!groupSecret){groupSecret=random32();writeSettings();}ret
 // Whether the save this start loads is another player's: the active playthrough still holds the host's save as taken (playthroughs.h stillHostCopy).
 std::string hostGenerationOf(const saves::Account& account){try{return store&&store->ok()&&account.known()?store->hostGeneration(store->active(),account):std::string();}catch(const std::exception& e){launcher::logSwallow("reading the host save's id",e);return {};}}
 bool loadsHostSave(const saves::Account& account){try{return store&&store->ok()&&account.known()&&store->stillHostCopy(store->active(),account);}catch(const std::exception& e){launcher::logSwallow("reading whether the save is the host's",e);return false;}}
-Session chosenSession(){Session s;s.gameService=saved.gameService;auto me=gameAccount();s.account=steamAccount();s.noSteam=saveStore()!=saves::Store::Steam;s.lookFromOther=loadsHostSave(me);s.hostGeneration=hostGenerationOf(me);s.name=utf8(player);s.port=port;s.playerId=playerNumber;s.policy=groupPolicy;s.buildReceived=buildReceived;s.quickChat=quickChat;s.othersDrawn=othersDrawn;s.route=challenge;s.publishJobs=publishJobs;s.choices=groupChoices;jobs::use(s,jobs::remembered(readIni()));return s;}
+// The launcher's language: the player's choice, else the one of Windows; a translator's own table beside the data counts more (../common/tongue.h).
+void useLanguage(){
+    std::string code=saved.language;
+    if(code.empty()){wchar_t name[LOCALE_NAME_MAX_LENGTH]={};if(GetUserDefaultLocaleName(name,LOCALE_NAME_MAX_LENGTH)>0)code=common::tongue::closest(utf8(name));}
+    std::string own;try{std::ifstream f(std::filesystem::path(settingsFile).parent_path()/"lang.tsv",std::ios::binary);if(f)own.assign(std::istreambuf_iterator<char>(f),{});if(own.size()>2*1024*1024)own.clear();}catch(const std::exception& e){launcher::logSwallow("lang.tsv",e);}
+    if(!common::tongue::use(code,own)){saved.language.clear();common::tongue::use("en",own);}}
+Session chosenSession(){Session s;s.language=saved.language;s.gameService=saved.gameService;auto me=gameAccount();s.account=steamAccount();s.noSteam=saveStore()!=saves::Store::Steam;s.lookFromOther=loadsHostSave(me);s.hostGeneration=hostGenerationOf(me);s.name=utf8(player);s.port=port;s.playerId=playerNumber;s.policy=groupPolicy;s.buildReceived=buildReceived;s.quickChat=quickChat;s.othersDrawn=othersDrawn;s.route=challenge;s.publishJobs=publishJobs;s.choices=groupChoices;jobs::use(s,jobs::remembered(readIni()));return s;}
 void render();
 // ---- A group server's rules (strand.h): the join screen and "My strand on this server", each a window of its own
 // over the launcher, which is disabled while one is open. Built without being seen on a screen (README).
@@ -2034,6 +2041,7 @@ void layoutSettings(int W){
     for(int id:std::initializer_list<int>{221,Port,CoopRules,PublishJobs,223,GroupPolicy,224,HLinks,Protocol,222})show(id,adv);
     place(HGame,X0,y,W,26);y+=34;
     int h=wrapH(220,W);place(220,X0,y,W,h);y+=h+6;place(GamePath,X0,y,W,th::sizes.field);y+=th::sizes.field+10;
+    y+=settingsRow(232,LanguageBox,y,col,260,W);
     y+=settingsRow(225,OthersDrawn,y,col,100,W)+0;
     if(adv){y+=settingsRow(221,Port,y,col,100,W);}
     y+=14;place(HGroup,X0,y,W,26);y+=34;
@@ -2667,6 +2675,7 @@ LRESULT CALLBACK procedure(HWND h,UINT msg,WPARAM wp,LPARAM lp){
                 if(never){if(vk)(id==RouteKey?groupChoices.routeKey:groupChoices.handoverKey)=vk;}
                 else (id==BoardKey?groupChoices.jobBoardKey:id==StrandboxKey?groupChoices.strandboxKey:groupChoices.hostileKey)=vk;
                 saveSettings();render();}
+            if(id==LanguageBox&&event==CBN_SELCHANGE){const auto i=SendMessageW(child(id),CB_GETCURSEL,0,0);const auto& l=common::tongue::languages();if(i>=0&&size_t(i)<=l.size()){saved.language=i?l[size_t(i)-1].code:std::string();useLanguage();saveSettings();render();}}
             if(id==GroupPolicy&&event==CBN_SELCHANGE){auto i=SendMessageW(child(GroupPolicy),CB_GETCURSEL,0,0);if(i>=0&&i<3){groupPolicy=PolicyNames[i];saveSettings();}}
             if(id==VoiceMode&&event==CBN_SELCHANGE){auto i=SendMessageW(child(VoiceMode),CB_GETCURSEL,0,0);
                 voiceSettings.mode=i==1?ds::voice::Mode::PushToTalk:i==2?ds::voice::Mode::Activity:ds::voice::Mode::Off;
@@ -2839,6 +2848,10 @@ void buildControls(){
     control(PageJobs,JMode,L"COMBOBOX",L"",CBS_DROPDOWNLIST|WS_VSCROLL);control(PageJobs,JQueue,L"BUTTON",L"Queue for next launch");
     control(PageJobs,JClear,L"BUTTON",L"Clear queue");label(PageJobs,JQueued,L"");label(PageJobs,JNote,L"");
     label(PageSettings,220,L"Game folder: your Steam, Epic Games or Xbox app copy. It is used from the next start.");control(PageSettings,GamePath,L"EDIT",gameFolder.c_str(),ES_AUTOHSCROLL);
+    label(PageSettings,232,L"Language");control(PageSettings,LanguageBox,L"COMBOBOX",L"",CBS_DROPDOWNLIST|WS_VSCROLL);
+    SendMessageW(child(LanguageBox),CB_ADDSTRING,0,reinterpret_cast<LPARAM>(L"Automatic, as Windows"));
+    for(auto& l:common::tongue::languages())SendMessageW(child(LanguageBox),CB_ADDSTRING,0,reinterpret_cast<LPARAM>(wtext(l.own).c_str()));
+    {int at=0;for(size_t i=0;i<common::tongue::languages().size();++i)if(common::tongue::languages()[i].code==saved.language)at=int(i)+1;SendMessageW(child(LanguageBox),CB_SETCURSEL,at,0);}
     label(PageSettings,225,L"How many other players you see (15 is a good number; more costs frame rate)");control(PageSettings,OthersDrawn,L"EDIT",std::to_wstring(othersDrawn).c_str(),ES_NUMBER|ES_AUTOHSCROLL);
     label(PageSettings,221,L"Network / host UDP port (1024..65435, default 49000)");control(PageSettings,Port,L"EDIT",std::to_wstring(port).c_str(),ES_NUMBER|ES_AUTOHSCROLL);
     control(PageSettings,BuildReceived,L"BUTTON",L"Build other players' structures when they arrive",BS_AUTOCHECKBOX|BS_MULTILINE|BS_TOP);
@@ -3115,6 +3128,7 @@ int WINAPI wWinMain(HINSTANCE instance,HINSTANCE,PWSTR,int showCommand){
         auto read=[&](const wchar_t* key,const wchar_t* fallback){try{auto v=strand::iniGet(readIni(),"launcher",utf8(key));return v.empty()?std::wstring(fallback):wtext(v);}catch(const std::exception& e){launcher::logSwallow(std::string("launcher.ini: reading ")+utf8(key),e);return std::wstring(fallback);}};
         player=read(L"name",L"Porter");gameFolder=read(L"game",defaultGame().c_str());
         choice=int(GetPrivateProfileIntW(L"launcher",L"choice",0,settingsFile.c_str()));if(choice<0||choice>4)choice=0;
+        saved.language=utf8(read(L"language",L""));useLanguage();
         saved.normalTold=GetPrivateProfileIntW(L"launcher",L"normal_told",0,settingsFile.c_str())!=0;
         saved.gameService=GetPrivateProfileIntW(L"launcher",L"game_service",0,settingsFile.c_str())!=0;saved.serviceTold=GetPrivateProfileIntW(L"launcher",L"service_told",0,settingsFile.c_str())!=0;
         port=GetPrivateProfileIntW(L"launcher",L"port",49000,settingsFile.c_str());if(port<launcher::MinHostPort||port>launcher::MaxHostPort)port=49000;

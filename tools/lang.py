@@ -4,6 +4,7 @@ lang/CODE.tsv one language, "English TAB translation" (common/tongue.h reads the
 Usage: lang.py check                 every table: known lines only, the same places in braces, how much of it is there (exit 1: something is wrong)
        lang.py todo CODE [N]         the lines that language does not have yet (the first N)
        lang.py merge CODE FILE       takes the lines of FILE ("English TAB translation") into lang/CODE.tsv, in the order of keys.txt
+       lang.py try FILE...           looks at such a file without taking it: what is wrong, and which lines are missing (the first 40)
        lang.py embed OUT             the tables as C++, for the programs (Makefiles)"""
 import re, sys
 from pathlib import Path
@@ -75,6 +76,12 @@ def main(argv):
         lines = {k: v for k, v in {**lines, **new}.items() if k in known}; settings.setdefault('@name', argv[1])
         wrong += judge(settings, {k: v for k, v in new.items()}, known); write(argv[1], settings, lines, order)
         print(f'{argv[1]}: {sum(1 for k in order if lines.get(k))} of {len(order)} lines'); print('\n'.join(wrong[:80])); return bool(wrong)
+    if argv[0] == 'try':
+        settings, lines, wrong = {}, {}, []
+        for name in argv[1:]:
+            s, l, w = table(Path(name).read_text(encoding='utf-8')); settings.update(s); wrong += [f'{Path(name).name}: {x}' for x in w] + [f'{Path(name).name}: twice: {k}' for k in l if k in lines]; lines.update(l)
+        wrong += judge(settings, lines, known); rest = [k for k in order if not lines.get(k)]
+        print('\n'.join(wrong[:80])); print(f'{len(order) - len(rest)} of {len(order)} lines, {len(wrong)} wrong'); print('\n'.join(['missing:'] + rest[:40]) if rest else 'complete'); return bool(wrong)
     if argv[0] == 'embed':
         out = ['// made by tools/lang.py from lang/*.tsv', 'constexpr Built Tables[]={']
         for p in sorted(LANG.glob('*.tsv')):
