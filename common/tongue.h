@@ -26,7 +26,7 @@ public:
     const std::string& own() const {return own_;}
     struct Hidden;Hidden& hidden() const {return *h_;}
 private:
-    bool find(const std::string&,std::string& out,int depth,Said) const;
+    bool find(const std::string&,std::string& out,int depth,Said,bool whole=false) const;   // whole: not taken apart at its sentences
     bool split(const std::string&,std::string& out,int depth,Said,bool sentences) const;
     static std::vector<Part> parts(const std::string&,bool& good);
     std::shared_ptr<Hidden> h_;size_t lines_=0;std::string own_,join_=" ",comma_=", ",stop_=".";

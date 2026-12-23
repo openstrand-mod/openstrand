@@ -6,9 +6,9 @@ static unsigned failures=0;
 #define CHECK(...) do{if(!(__VA_ARGS__)){std::fprintf(stderr,"tongue oracle: %s (line %d)\n",#__VA_ARGS__,__LINE__);++failures;}}while(0)
 int main(){
     std::string why;
-    const Table t("# a comment\n@name\tDeutsch\nPlay\tSpielen\nGenerator\tGenerator\nWatchtower\tWachturm\nPlace {1}\t{1} hinstellen\nHold {1}\tHalte {1}\nLeave {1}\t{1} verlassen\nBuild with {1}\tMit {1} bauen\n{1} x{#2}\t{#2} mal {1}\n[New] {1}\t[Neu] {1}\n{1} is busy.\t{1} hat zu tun.\nGo to the start of {1}\tZum Start von {1}\n{#1} m away\t{#1} m entfernt\n{#1} players here\t{#1} Spieler hier\n"
+    const Table t("# a comment\n@name\tDeutsch\nPlay\tSpielen\nGenerator\tGenerator\nWatchtower\tWachturm\nPlace {1}\t{1} hinstellen\nHold {1}\tHalte {1}\nLeave {1}\t{1} verlassen\nBuild with {1}\tMit {1} bauen\n{1} x{#2}\t{#2} mal {1}\n[New] {1}\t[Neu] {1}\n{1} is busy.\t{1} hat zu tun.\n{1} is far away. Travel there first.\tZu {1} musst du erst reisen.\nNot done: {1}\tNicht gemacht: {1}\nGo to the start of {1}\tZum Start von {1}\n{#1} m away\t{#1} m entfernt\n{#1} players here\t{#1} Spieler hier\n"
         "{1} wants to play {2}\t{2}: {1} will spielen\nIt rains.\tEs regnet.\nTake cover\tDeckung\nOnly you are here\tNur du bist hier\n{#1} on the way\t{#1} unterwegs\n{1} m\t{1} Meter\nNot yet\t\n",&why);
-    CHECK(why.empty()&&t.own()=="Deutsch"&&t.lines()==19);
+    CHECK(why.empty()&&t.own()=="Deutsch"&&t.lines()==21);
     CHECK(t.say("Play")=="Spielen"&&t.say("Unknown words")=="Unknown words"&&t.say("Not yet")=="Not yet"&&t.say("")==""&&t.say("12:30")=="12:30");
     CHECK(t.say("Place Watchtower")=="Wachturm hinstellen"&&t.say("Place Thing")=="Thing hinstellen"&&t.say("Place ")=="Place ");   // what is there, said too
     CHECK(t.say("Go to the start of Watchtower")=="Zum Start von Wachturm");
@@ -16,7 +16,7 @@ int main(){
     CHECK(t.say("Hold the hill")=="Halte the hill"&&t.say("Hold the hill",Said::Name)=="Hold the hill"&&t.say("Go to the start of Hold the hill")=="Zum Start von Hold the hill"&&t.say("Watchtower",Said::Name)=="Wachturm");
     CHECK(t.say("Leave Hold the hill",Said::Name)=="Hold the hill verlassen"&&t.say("Build with Bea",Said::Name)=="Mit Bea bauen"&&t.say("Watchtower x3",Said::Name)=="3 mal Wachturm");
     // Sentences first: a place does not reach over the end of one.
-    CHECK(t.say("It rains. Bea is busy.")=="Es regnet. Bea hat zu tun."&&t.say("[New] It rains. Take cover.")=="[Neu] Es regnet. Deckung.");
+    CHECK(t.say("It rains. Bea is busy.")=="Es regnet. Bea hat zu tun."&&t.say("[New] It rains. Take cover.")=="[Neu] Es regnet. Deckung."&&t.say("It rains. Bea is far away. Travel there first.")=="Es regnet. Zu Bea musst du erst reisen."&&t.say("Take cover. It rains. Bea is far away. Travel there first. It rains.")=="Deckung. Es regnet. Zu Bea musst du erst reisen. Es regnet."&&t.say("Not done: It rains. Take cover.")=="Nicht gemacht: Es regnet. Deckung.");
     CHECK(t.say("Bea wants to play Hold the hill")=="Hold the hill: Bea will spielen"&&t.say("Bea wants to play Play")=="Spielen: Bea will spielen");
     CHECK(t.say("310 m away")=="310 m entfernt"&&t.say("2,410 m away")=="2,410 m entfernt"&&t.say("far m away")=="far m away");             // a number only
     CHECK(t.say("It rains. Take cover.")=="Es regnet. Deckung."&&t.say("It rains. Take cover")=="Es regnet. Deckung"&&t.say("It rains. Run away.")=="It rains. Run away.");   // all or nothing

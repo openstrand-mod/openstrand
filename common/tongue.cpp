@@ -53,14 +53,13 @@ Table::Table(const std::string& tsv,std::string* why):h_(std::make_shared<Hidden
         std::set<int> a,b;for(auto& x:p.from){if(x.hole&&!a.insert(x.hole).second)good=false;p.weight+=x.text.size();}for(auto& x:p.to)if(x.hole)b.insert(x.hole);
         for(size_t i=0;i+1<p.from.size();++i)if(p.from[i].hole&&p.from[i+1].text.empty()&&p.from[i+1].hole)good=false;   // two holes side by side: nobody knows where one ends
         if(!good||!std::includes(a.begin(),a.end(),b.begin(),b.end())||!p.weight){bad("the places in braces do not fit");continue;}
-        p.loose=p.from.size()==1&&p.from[0].hole&&!p.from[0].number&&p.from[0].text.find(' ')+1==p.from[0].text.size()&&p.from[0].text!="Leave ";   // "Leave {1}" is the finder's own card
+        p.loose=p.from.size()==1&&p.from[0].hole&&!p.from[0].number&&p.from[0].text.find(' ')+1==p.from[0].text.size()&&p.from[0].text!="Leave "&&p.from[0].text!="By ";   // these two stand around a name on a card of our own
         h_->patterns.push_back(std::move(p));++lines_;}
     std::stable_sort(h_->patterns.begin(),h_->patterns.end(),[](const Pattern& x,const Pattern& y){return x.weight>y.weight;});   // the one that says most
 }
-bool Table::find(const std::string& s,std::string& out,int depth,Said as) const {
+bool Table::find(const std::string& s,std::string& out,int depth,Said as,bool whole) const {
     if(auto i=h_->exact.find(s);i!=h_->exact.end()){out=i->second;return true;}
     if(depth>=Deepest)return false;
-    if(split(s,out,depth,as,true))return true;                       // sentences first: a place in a line does not hold the end of one and the next
     for(auto& p:h_->patterns){
         if(p.loose&&as==Said::Name)continue;
         std::string held[10];size_t at=0;bool fits=true;
@@ -79,29 +78,38 @@ bool Table::find(const std::string& s,std::string& out,int depth,Said as) const 
                 end=e;break;}
             if(end==std::string::npos||end<=at){fits=false;break;}
             held[x.hole]=s.substr(at,end-at);at=end;
+            // A place holds no end of a sentence and the beginning of the next, but for "What it is: all the rest" and "[New] all the rest".
+            if(held[x.hole].find(". ")!=std::string::npos&&!(i+1==p.from.size()&&x.text.size()>1&&(x.text.compare(x.text.size()-2,2,": ")==0||x.text.compare(x.text.size()-2,2,"] ")==0)))fits=false;
             if(x.number&&!numberLike(held[x.hole]))fits=false;
             if(i+1==p.from.size()&&at!=s.size())fits=false;}
         if(!fits)continue;
         out.clear();
         for(auto& x:p.to){out+=x.text;if(x.hole){std::string v;out+=numberLike(held[x.hole])||!find(held[x.hole],v,depth+1,Said::Name)?held[x.hole]:v;}}
         return true;}
-    return split(s,out,depth,as,false);}
+    return (!whole&&split(s,out,depth,as,true))||split(s,out,depth,as,false);}
 // "Two sentences. Or parts, with commas": each on its own, when all of them are known.
 bool Table::split(const std::string& s,std::string& out,int depth,Said as,bool sentences) const {
     if(depth>=Deepest)return false;
     std::vector<std::string> v;size_t at=0;for(size_t i;(i=s.find(sentences?". ":", ",at))!=std::string::npos;at=i+2)v.push_back(s.substr(at,i-at));
     if(v.empty())return false;
     v.push_back(s.substr(at));std::string all;
-    for(size_t i=0;i<v.size();++i){
-        std::string part=v[i],t;const bool end=i+1==v.size();
-        if(sentences){                                               // the table may have it with its full stop or without
-            if(!end)part+='.';
-            if(find(part,t,depth+1,as)){}
-            else if(part.size()>1&&part.back()=='.'&&find(part.substr(0,part.size()-1),t,depth+1,as))t+=stop_;
-            else if(part.back()!='.'&&find(part+'.',t,depth+1,as)){if(t.size()>=stop_.size()&&t.compare(t.size()-stop_.size(),stop_.size(),stop_)==0)t.resize(t.size()-stop_.size());}
-            else return false;
-            all+=(i?join_:"")+t;
-        }else{if(numberLike(part))t=part;else if(!find(part,t,depth+1,as))return false;all+=(i?comma_:"")+t;}}
+    if(!sentences){
+        for(size_t i=0;i<v.size();++i){std::string t;if(numberLike(v[i]))t=v[i];else if(!find(v[i],t,depth+1,as))return false;all+=(i?comma_:"")+t;}
+        out=all;return true;}
+    // The longest run of sentences the table has as one line, then on from there; it may have the last one with its full stop or without.
+    for(size_t i=0;i<v.size();){
+        bool found=false;
+        for(size_t n=v.size()-i;n>0&&!found;--n){
+            if(n==v.size())continue;                                 // the whole line was tried already
+            std::string part;for(size_t k=0;k<n;++k)part+=(k?". ":"")+v[i+k];
+            const bool end=i+n==v.size();if(!end)part+='.';
+            std::string t;
+            if(find(part,t,depth+1,as,true)){}
+            else if(part.size()>1&&part.back()=='.'&&find(part.substr(0,part.size()-1),t,depth+1,as,true))t+=stop_;
+            else if(part.back()!='.'&&find(part+'.',t,depth+1,as,true)){if(t.size()>=stop_.size()&&t.compare(t.size()-stop_.size(),stop_.size(),stop_)==0)t.resize(t.size()-stop_.size());}
+            else continue;
+            all+=(i?join_:"")+t;i+=n;found=true;}
+        if(!found)return false;}
     out=all;return true;}
 std::string Table::say(const std::string& s,Said as) const {
     if(s.size()<2||s.size()>2000)return s;
