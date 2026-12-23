@@ -51,6 +51,7 @@ On the main server (**Play online** in the launcher) and in **Play solo** this i
 | Undo, redo | **Backspace**, **Ctrl+Y** | L3 |
 | Play it | **Enter** | Start |
 | Play it from where you look | **Ctrl** and **Enter** | |
+| Try only the enemies you have chosen | **Ctrl** and **Enter** while they are chosen | |
 | End the try | **F6** | Both sticks pressed |
 | Publish, save, copy, open | **P** | Back, then the last shelf |
 | Back to Sam | **Esc**, or **F6** at once | B |
@@ -58,6 +59,8 @@ On the main server (**Play online** in the launcher) and in **Play solo** this i
 The card at the top left says whether the job can be played and, if not, what is missing. Building from the air is off on the Xbox app version.
 
 - **Goals:** checkpoints, a capture zone, cargo with a delivery point, enemies that **have to be beaten** (their settings), and **Stay alive for** some minutes (the job's rules).
+- **Try only these.** Choose one group of enemies or several and press **Ctrl** and **Enter**: you stand a little way off and only they come, at once, whatever else the job has. What stands there stays. The rest of the
+  job may be unfinished. **F6** ends it.
 - **Unhurt while you try it** is among the job's rules. It is only for your own test and is not saved with the job.
 - **What you place is there at once:** enemies asleep, cargo, vehicles, structures and weather. Bosses, BTs and guns come only when the job is played. **Show it as it will be** in the rules turns it off.
 - **Scenes:** a MULE camp, a dead street, a container yard, a roadblock, a trench and a bombed square, each placed in one press with everyone who lives there. Turn it and move it as one, or take it apart with **J**.

@@ -689,8 +689,9 @@ after the setup before the reads), `asserts` and `cleanup`. Each assert names a 
   live (value 3, size M) | docs/reference/features/strandbox.md#building-from-the-air; game-free tests only
   (flyedit-test): F6 ends the test at once and Enter starts it again | Depends on: SB-TEST-004, SB-TEST-002 | Accept:
   After reset the run is in its countdown and no old group is alive. | Matrix: no
-- [ ] **SB-TEST-006** A single trap is tried now where it would fire and removed with one row (test mode).
-  Designed (value 3, size S) | docs/design/boss-trap-options.md#strandbox-menu ("Try it") | Depends on: SB-ENEMY-015 |
+- [ ] **SB-TEST-006** A single trap is tried now where it would fire and removed with one row.
+  Built not live (value 3, size S) | docs/reference/features/strandbox.md#building-from-the-air (Ctrl and Enter with
+  enemies chosen: only these, at once; F6 ends it); game-free tests (flyedit-test) | Depends on: SB-ENEMY-015 |
   Accept: Try trap 1: its group is alive; remove: none alive. | Matrix: no
 - [x] **SB-TEST-007** The panel shows each trigger as it fires during a dry run.
   Live-proven (value 2, size S) | jobs.md#4-the-editor-in-the-game (Test page) | Depends on: SB-TEST-001 | Accept: The

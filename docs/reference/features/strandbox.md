@@ -56,6 +56,7 @@ whether it can be played (top left), what is at hand (the bar at the bottom) and
 | Publish, save, copy as text, open copied text, a new job, the saved ones | Back, last shelf | P |
 | Play it, and come back to the same view | Start | Enter |
 | Play it from the point you look at; checkpoints before it count as done | | Ctrl and Enter |
+| With enemies chosen: only these, at once | | Ctrl and Enter |
 | Leave Sam, and while you try it: back to building at once | Both sticks pressed (not where they open the debug menu) | F6 |
 | All of the job from above, and back to the view before | R3, not moving | M |
 | The next thing, the one before: chosen and looked at | | PgDn, PgUp |
@@ -85,6 +86,8 @@ whether it can be played (top left), what is at hand (the bar at the bottom) and
 - <a id="your-own-things"></a>**Your own things:** choose a camp, a gate or a whole arena, press **K** and give it a name. It is on the shelf **My things** from then on, in
   every job, and is put down whole, each part on its own ground. **Delete** on its card, pressed twice, removes it. The files are `jobs/kits/*.json`
   (`mod/kits.h`). The start, the finish and patrol routes are the job's and are not kept in one.
+- **Only the chosen enemies** (`jobeditor.h` `dryChosen`, `scenejob.h` `only`): one run of a job made of them and of what stands there. They come as the run begins, all of them also where only one of several would; no rule, song, message, checkpoint or
+  other enemy is in it, and it is over when they are beaten. Sam begins 25 m (a boss: 55 m) beyond the group's edge, on the side the camera looked from. The draft does not change and need not be ready.
 - **Unhurt while you try it** (`set unhurt 1`) is the player's, not the job's: a dry run then keeps him from harm; the document does not change.
 - **Compete:** a capture zone gives a point a second to whoever holds it alone; checkpoints give 10, beaten enemies 25, a boss 100.
   The rules set the points to win, the time, two to four teams, and race or hostile race.
