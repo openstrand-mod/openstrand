@@ -18,6 +18,11 @@ namespace mod::game {
 namespace Engine {
 constexpr uint64_t Free=0x19d5870;              // the game's allocator free (0x19d5870(ptr))
 }
+// The application object (vtable 0x3ba6488, no RTTI; ctor 0x1a16c20). TextLanguage: ELanguage of every text the game shows (its getter, slot +0xb0,
+// is asked by each LocalizedTextResource); the speech's is at +0xb4.
+namespace Application {
+constexpr uint64_t Slot=0x577d3f0,TextLanguage=0xb0;
+}
 // Weak pointers (WeakPtrRTTITarget) point 0x20 into the object: subtract Bias for the object itself.
 namespace WeakPtrRTTITarget {
 constexpr uint64_t Bias=0x20;

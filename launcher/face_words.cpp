@@ -7,12 +7,14 @@ namespace launcher::face {
 namespace {
 namespace t=common::tongue;
 std::atomic<unsigned> needed{0};
-void one(std::string& s){
+void one(std::string& s,bool name=false){
+    if(name){s=t::say(s,t::Said::Name);return;}
     if(s.find('\n')==std::string::npos){s=t::say(s);return;}
     std::string out;for(size_t at=0;at<=s.size();){size_t e=s.find('\n',at);if(e==std::string::npos)e=s.size();out+=(at?"\n":"")+t::say(s.substr(at,e-at));at=e+1;}   // line by line
     s=out;}
 template<class S,class F> void view(S& v,F f){
-    f(v.title);for(auto& n:v.nodes){if(n.is!=Is::Field)f(n.text);f(n.sub);f(n.tag);f(n.hint);f(n.help);for(auto& i:n.items)f(i);}}
+    f(v.title);for(auto& n:v.nodes){if(n.is!=Is::Field)f(n.text);f(n.sub);f(n.tag);f(n.hint);f(n.help);for(auto& i:n.items)f(i,n.is==Is::List);}}
+// f(text) or f(text, whether it may hold what somebody named)
 template<class S,class F> void box(S& b,F f){f(b.title);f(b.text);f(b.yes);f(b.no);}
 template<class S,class F> void each(S& s,F f){
     view(s.page,f);for(auto& v:s.over)view(v,f);box(s.box,f);
@@ -22,8 +24,8 @@ template<class S,class F> void each(S& s,F f){
 template<class S,class F> void eachSetup(S& s,F f){
     f(s.title);f(s.text);f(s.primary);f(s.version);for(auto& g:s.games){f(g.store);f(g.state);}box(s.box,f);}
 template<class S,class E> void prepare(S& s,E e){
-    if(t::foreign())e(s,[](std::string& x){one(x);});
-    unsigned v=t::scriptsOf(t::code());e(s,[&](std::string& x){v|=t::scripts(x);});needed.fetch_or(v);}
+    if(t::foreign())e(s,[](std::string& x,bool name=false){one(x,name);});
+    unsigned v=t::scriptsOf(t::code());e(s,[&](std::string& x,bool=false){v|=t::scripts(x);});needed.fetch_or(v);}
 }
 void speak(Scene& s){
     prepare(s,[](auto& x,auto f){each(x,f);});

@@ -14,7 +14,7 @@ verification status is in [STATUS.md](STATUS.md).
 
 - **Each other's porter profiles.** The game's own pages about another porter (grades, likes, distance, medals) are filled for the players of your server; they were empty. Needs a server of this version. Not seen live.
 
-- **In your own language.** What the mod draws over the game (building, F11, matches, the title card) follows the language of Windows. Corrections are welcome: [translating](docs/contributing/translating.md).
+- **In your own language.** The launcher speaks the language of Windows, and what the mod draws over the game (building, F11, matches, the title card) the one the game is set to; **Settings**, **Language** chooses another. Corrections are welcome: [translating](docs/contributing/translating.md).
 - **A message, rain or a wave every so many seconds.** A job's trigger that comes after a time can come again and again.
 
 ### Changed

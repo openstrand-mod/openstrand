@@ -53,13 +53,16 @@ Table::Table(const std::string& tsv,std::string* why):h_(std::make_shared<Hidden
         std::set<int> a,b;for(auto& x:p.from){if(x.hole&&!a.insert(x.hole).second)good=false;p.weight+=x.text.size();}for(auto& x:p.to)if(x.hole)b.insert(x.hole);
         for(size_t i=0;i+1<p.from.size();++i)if(p.from[i].hole&&p.from[i+1].text.empty()&&p.from[i+1].hole)good=false;   // two holes side by side: nobody knows where one ends
         if(!good||!std::includes(a.begin(),a.end(),b.begin(),b.end())||!p.weight){bad("the places in braces do not fit");continue;}
+        p.loose=p.from.size()==1&&p.from[0].hole&&!p.from[0].number&&p.from[0].text.find(' ')+1==p.from[0].text.size()&&p.from[0].text!="Leave ";   // "Leave {1}" is the finder's own card
         h_->patterns.push_back(std::move(p));++lines_;}
     std::stable_sort(h_->patterns.begin(),h_->patterns.end(),[](const Pattern& x,const Pattern& y){return x.weight>y.weight;});   // the one that says most
 }
-bool Table::find(const std::string& s,std::string& out,int depth) const {
+bool Table::find(const std::string& s,std::string& out,int depth,Said as) const {
     if(auto i=h_->exact.find(s);i!=h_->exact.end()){out=i->second;return true;}
     if(depth>=Deepest)return false;
+    if(split(s,out,depth,as,true))return true;                       // sentences first: a place in a line does not hold the end of one and the next
     for(auto& p:h_->patterns){
+        if(p.loose&&as==Said::Name)continue;
         std::string held[10];size_t at=0;bool fits=true;
         for(size_t i=0;i<p.from.size()&&fits;++i){
             const auto& x=p.from[i];
@@ -80,37 +83,36 @@ bool Table::find(const std::string& s,std::string& out,int depth) const {
             if(i+1==p.from.size()&&at!=s.size())fits=false;}
         if(!fits)continue;
         out.clear();
-        for(auto& x:p.to){out+=x.text;if(x.hole){std::string v;out+=numberLike(held[x.hole])||!(find(held[x.hole],v,depth+1)||split(held[x.hole],v,depth+1))?held[x.hole]:v;}}
+        for(auto& x:p.to){out+=x.text;if(x.hole){std::string v;out+=numberLike(held[x.hole])||!find(held[x.hole],v,depth+1,Said::Name)?held[x.hole]:v;}}
         return true;}
-    return false;}
+    return split(s,out,depth,as,false);}
 // "Two sentences. Or parts, with commas": each on its own, when all of them are known.
-bool Table::split(const std::string& s,std::string& out,int depth) const {
+bool Table::split(const std::string& s,std::string& out,int depth,Said as,bool sentences) const {
     if(depth>=Deepest)return false;
-    for(const char* cut:{". ",", "}){
-        std::vector<std::string> v;size_t at=0;for(size_t i;(i=s.find(cut,at))!=std::string::npos;at=i+2)v.push_back(s.substr(at,i-at));
-        if(v.empty())continue;
-        v.push_back(s.substr(at));const bool sentences=cut[0]=='.';std::string all;bool every=true;
-        for(size_t i=0;i<v.size()&&every;++i){
-            std::string part=v[i],t;const bool end=i+1==v.size();
-            if(sentences){                                             // the table may have it with its full stop or without
-                if(!end)part+='.';
-                if(find(part,t,depth+1)){}
-                else if(part.size()>1&&part.back()=='.'&&(find(part.substr(0,part.size()-1),t,depth+1)||split(part.substr(0,part.size()-1),t,depth+1)))t+=stop_;
-                else if(part.back()!='.'&&find(part+'.',t,depth+1)){if(t.size()>=stop_.size()&&t.compare(t.size()-stop_.size(),stop_.size(),stop_)==0)t.resize(t.size()-stop_.size());}
-                else every=split(part,t,depth+1);
-                all+=(i?join_:"")+t;
-            }else{every=numberLike(part)?(t=part,true):find(part,t,depth+1);all+=(i?comma_:"")+t;}}
-        if(every){out=all;return true;}}
-    return false;}
-std::string Table::say(const std::string& s) const {
+    std::vector<std::string> v;size_t at=0;for(size_t i;(i=s.find(sentences?". ":", ",at))!=std::string::npos;at=i+2)v.push_back(s.substr(at,i-at));
+    if(v.empty())return false;
+    v.push_back(s.substr(at));std::string all;
+    for(size_t i=0;i<v.size();++i){
+        std::string part=v[i],t;const bool end=i+1==v.size();
+        if(sentences){                                               // the table may have it with its full stop or without
+            if(!end)part+='.';
+            if(find(part,t,depth+1,as)){}
+            else if(part.size()>1&&part.back()=='.'&&find(part.substr(0,part.size()-1),t,depth+1,as))t+=stop_;
+            else if(part.back()!='.'&&find(part+'.',t,depth+1,as)){if(t.size()>=stop_.size()&&t.compare(t.size()-stop_.size(),stop_.size(),stop_)==0)t.resize(t.size()-stop_.size());}
+            else return false;
+            all+=(i?join_:"")+t;
+        }else{if(numberLike(part))t=part;else if(!find(part,t,depth+1,as))return false;all+=(i?comma_:"")+t;}}
+    out=all;return true;}
+std::string Table::say(const std::string& s,Said as) const {
     if(s.size()<2||s.size()>2000)return s;
     Held g(h_->lock);
-    if(auto i=h_->said.find(s);i!=h_->said.end())return i->second;
+    const std::string key=as==Said::Name?"\n"+s:s;
+    if(auto i=h_->said.find(key);i!=h_->said.end())return i->second;
     if(h_->said.size()>CacheMost)h_->said.clear();
     std::string out;
     const bool letters=std::any_of(s.begin(),s.end(),[](char c){return (c>='a'&&c<='z')||(c>='A'&&c<='Z');});
-    if(!letters||!(find(s,out,0)||split(s,out,0))){if(letters&&h_->missed.size()<CacheMost)h_->missed.insert(s);out=s;}
-    h_->said[s]=out;return out;}
+    if(!letters||!find(s,out,0,as)){if(letters&&h_->missed.size()<CacheMost)h_->missed.insert(s);out=s;}
+    h_->said[key]=out;return out;}
 // ---- The one in use
 namespace {
 struct Use { std::string code="en";std::shared_ptr<const Table> table,own; };
@@ -120,6 +122,11 @@ Use look(){Held g(swap_);return now_;}
 const std::vector<Language>& languages(){
     static const std::vector<Language> all=[]{std::vector<Language> v{{"en","English"}};for(auto& t:Tables)if(*t.code)v.push_back({t.code,Table(t.tsv).own()});return v;}();
     return all;}
+std::string ofGame(unsigned v){
+    static const char* const Codes[]={"","en","fr","es","de","it","nl","pt-BR","zh-Hant","ko","ru","pl","da","fi","no","sv","ja","es","pt-BR","tr","ar","zh-Hans","en","el","cs","hu"};
+    if(!v||v>=sizeof Codes/sizeof*Codes)return "";
+    for(auto& x:languages())if(x.code==Codes[v])return x.code;
+    return "en";}
 std::string closest(const std::string& locale){
     const std::string l=low(locale);auto has=[](const char* c){for(auto& x:languages())if(x.code==c)return true;return false;};
     if(l.rfind("zh",0)==0){const bool old=l.find("hant")!=std::string::npos||l.find("tw")!=std::string::npos||l.find("hk")!=std::string::npos||l.find("mo")!=std::string::npos;
@@ -134,11 +141,11 @@ bool use(const std::string& code,const std::string& more){
     Held g(swap_);now_=u;foreign_=u.table||u.own;return true;}
 std::string code(){return look().code;}
 bool foreign(){return foreign_.load(std::memory_order_relaxed);}
-std::string say(const std::string& s){
+std::string say(const std::string& s,Said as){
     if(!foreign())return s;
     const auto u=look();
-    if(u.own){auto t=u.own->say(s);if(t!=s)return t;}
-    if(u.table){auto t=u.table->say(s);if(t!=s)return t;}
+    if(u.own){auto t=u.own->say(s,as);if(t!=s)return t;}
+    if(u.table){auto t=u.table->say(s,as);if(t!=s)return t;}
     return s;}
 std::set<std::string> misses(){
     const auto u=look();std::set<std::string> v;if(u.table){Held g(u.table->hidden().lock);v=u.table->hidden().missed;}return v;}

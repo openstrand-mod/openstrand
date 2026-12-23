@@ -1,4 +1,5 @@
 #pragma once
+#include "gamelayout.h"
 #include "mod.h"
 #include <cstddef>
 namespace mod::discovery {class Sampler;}
@@ -30,7 +31,7 @@ inline const Host& hostFor(uint32_t stamp,uint32_t imageSize) {
     return SteamHost;
 }
 struct Sites {uint64_t peekCall,getCall,framePattern,outerCall,loopCall,peekIat,getIat,outerTarget,loopTarget,applicationGlobal;};
-constexpr Sites PinnedSites{0x1a19381,0x1a19398,0x263d29e,0x263a864,0x2637538,0x3b3a7b8,0x3b3a7c0,0x263cfe0,0x263a5d0,0x577d3f0};
+constexpr Sites PinnedSites{0x1a19381,0x1a19398,0x263d29e,0x263a864,0x2637538,0x3b3a7b8,0x3b3a7c0,0x263cfe0,0x263a5d0,game::Application::Slot};
 #ifdef MOD_FAKE_NETWORK
 constexpr Sites FixtureSites{0x1800,0x1820,0x1840,0x1860,0x1880,0x3700,0x3708,0x18a0,0x18c0,0x36f0};
 #endif

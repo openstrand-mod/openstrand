@@ -1,7 +1,8 @@
 # Translating OpenStrand
 
 How what the launcher and the drawing over the game say gets into another language, and how to correct or add one. For
-players who speak it and for contributors. The text the game itself draws (its captions, its message feed) is not part
+players who speak it and for contributors. The launcher follows Windows, the drawing over the game follows the game's own text
+language, and **Settings**, **Language** in the launcher sets both. The text the game itself draws (its captions, its message feed) is not part
 of this yet.
 
 - [Correct a line](#correct-a-line)

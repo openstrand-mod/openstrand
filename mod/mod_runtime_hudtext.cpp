@@ -94,19 +94,21 @@ void Runtime::overlaySize(int step){
     if(next==now){flyGood=false;return;}
     set(next);std::string why;if(!common::replaceFile(file,std::to_string(next)+"\n",why))note(("OVERLAY size not kept: "+why+"\n").c_str());
     note(("OVERLAY size "+std::to_string(next)+"\n").c_str());}
-// The overlay's language: the launcher's choice, else the one of Windows. A translator's own table lies beside the co-op data as lang.tsv.
+// The overlay's language: the launcher's choice, else the one the game's own text is in. A translator's own table lies beside the co-op data
+// as lang.tsv. Asked again when the game's changes (its options menu).
 void Runtime::overlayLanguage(){
     std::string code=config.language;
-#ifdef _WIN32
-    if(code.empty()){wchar_t name[LOCALE_NAME_MAX_LENGTH]={};if(GetUserDefaultLocaleName(name,LOCALE_NAME_MAX_LENGTH)>0){std::string l;for(const wchar_t* c=name;*c;++c)l+=char(*c<128?*c:'?');code=common::tongue::closest(l);}}
-#endif
+    {uint64_t app=0;uint32_t v=0;if(sampler&&sampler->read(sampler->base+mod::game::Application::Slot,&app,8)&&app&&sampler->read(app+mod::game::Application::TextLanguage,&v,4))gameTongue=common::tongue::ofGame(v);}
+    if(code.empty())code=gameTongue;
+    if(code==overlayTongue)return;
     std::string own;{std::ifstream f(modFolder.parent_path().parent_path()/"lang.tsv",std::ios::binary);if(f){own.assign(std::istreambuf_iterator<char>(f),{});if(own.size()>2*1024*1024)own.clear();}}
-    const bool ok=common::tongue::use(code,own);
-    note(("OVERLAY language "+common::tongue::code()+(own.empty()?"":" with lang.tsv")+(ok?"":" ("+code+" is not one of this version's)")+"\n").c_str());}
+    const bool ok=common::tongue::use(code,own);overlayTongue=code;
+    note(("OVERLAY language "+common::tongue::code()+" (the game's is "+(gameTongue.empty()?"not known":gameTongue)+(own.empty()?")":"), with lang.tsv")+(ok?"":", "+code+" is not one of this version's")+"\n").c_str());}
 // The game's own HUD is out of the way while he builds and while he is flown along a job, as long as the overlay draws and nothing that is
 // shown in the HUD is asked for (text chat, the status screen, the keys on F1).
 void Runtime::tickHudCover(uint64_t now){
-    if(!overlaySizeRead&&!modFolder.empty()){overlaySizeRead=true;overlaySize(0);overlayLanguage();}
+    if(!overlaySizeRead&&!modFolder.empty()){overlaySizeRead=true;overlaySize(0);}
+    if(now>=tongueAt){tongueAt=now+3000;overlayLanguage();}
     const bool want=config.overlay&&storyPanelUp&&(flyEditing||tourAt)&&mod::overlay::drawing()&&!chatTyping.load()&&!statusOpen&&!modKey(mod::help::Key)&&!helpHeld;
     if(want!=hudCoverWanted.exchange(want))note((std::string("HUD ")+(want?"out of the way":"back")+"\n").c_str());
     if(!want)hudNews.clear();

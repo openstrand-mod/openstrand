@@ -6,12 +6,17 @@ static unsigned failures=0;
 #define CHECK(...) do{if(!(__VA_ARGS__)){std::fprintf(stderr,"tongue oracle: %s (line %d)\n",#__VA_ARGS__,__LINE__);++failures;}}while(0)
 int main(){
     std::string why;
-    const Table t("# a comment\n@name\tDeutsch\nPlay\tSpielen\nGenerator\tGenerator\nWatchtower\tWachturm\nPlace {1}\t{1} hinstellen\nGo to the start of {1}\tZum Start von {1}\n{#1} m away\t{#1} m entfernt\n{#1} players here\t{#1} Spieler hier\n"
+    const Table t("# a comment\n@name\tDeutsch\nPlay\tSpielen\nGenerator\tGenerator\nWatchtower\tWachturm\nPlace {1}\t{1} hinstellen\nHold {1}\tHalte {1}\nLeave {1}\t{1} verlassen\nBuild with {1}\tMit {1} bauen\n{1} x{#2}\t{#2} mal {1}\n[New] {1}\t[Neu] {1}\n{1} is busy.\t{1} hat zu tun.\nGo to the start of {1}\tZum Start von {1}\n{#1} m away\t{#1} m entfernt\n{#1} players here\t{#1} Spieler hier\n"
         "{1} wants to play {2}\t{2}: {1} will spielen\nIt rains.\tEs regnet.\nTake cover\tDeckung\nOnly you are here\tNur du bist hier\n{#1} on the way\t{#1} unterwegs\n{1} m\t{1} Meter\nNot yet\t\n",&why);
-    CHECK(why.empty()&&t.own()=="Deutsch"&&t.lines()==13);
+    CHECK(why.empty()&&t.own()=="Deutsch"&&t.lines()==19);
     CHECK(t.say("Play")=="Spielen"&&t.say("Unknown words")=="Unknown words"&&t.say("Not yet")=="Not yet"&&t.say("")==""&&t.say("12:30")=="12:30");
     CHECK(t.say("Place Watchtower")=="Wachturm hinstellen"&&t.say("Place Thing")=="Thing hinstellen"&&t.say("Place ")=="Place ");   // what is there, said too
-    CHECK(t.say("Go to the start of Place Watchtower")=="Zum Start von Wachturm hinstellen");
+    CHECK(t.say("Go to the start of Watchtower")=="Zum Start von Wachturm");
+    // A name is the player's: no order in it is carried out. It is translated when it is one of our words, or our own line around one.
+    CHECK(t.say("Hold the hill")=="Halte the hill"&&t.say("Hold the hill",Said::Name)=="Hold the hill"&&t.say("Go to the start of Hold the hill")=="Zum Start von Hold the hill"&&t.say("Watchtower",Said::Name)=="Wachturm");
+    CHECK(t.say("Leave Hold the hill",Said::Name)=="Hold the hill verlassen"&&t.say("Build with Bea",Said::Name)=="Mit Bea bauen"&&t.say("Watchtower x3",Said::Name)=="3 mal Wachturm");
+    // Sentences first: a place does not reach over the end of one.
+    CHECK(t.say("It rains. Bea is busy.")=="Es regnet. Bea hat zu tun."&&t.say("[New] It rains. Take cover.")=="[Neu] Es regnet. Deckung.");
     CHECK(t.say("Bea wants to play Hold the hill")=="Hold the hill: Bea will spielen"&&t.say("Bea wants to play Play")=="Spielen: Bea will spielen");
     CHECK(t.say("310 m away")=="310 m entfernt"&&t.say("2,410 m away")=="2,410 m entfernt"&&t.say("far m away")=="far m away");             // a number only
     CHECK(t.say("It rains. Take cover.")=="Es regnet. Deckung."&&t.say("It rains. Take cover")=="Es regnet. Deckung"&&t.say("It rains. Run away.")=="It rains. Run away.");   // all or nothing
@@ -21,7 +26,7 @@ int main(){
     for(auto bad:{"no tab here","{1}{2}\t{1}{2}","Place {1}\tPlatz {2}","{1}\t{1}","{x}\tx","@what\tx"}){Table b(bad,&why);CHECK(!why.empty()&&!b.lines());}
     // The one in use: English says nothing else; a translator's own table is asked first.
     CHECK(!foreign()&&say("Play")=="Play"&&!use("xx")&&use("xx","Play\tJouer\n")&&foreign()&&say("Play")=="Jouer"&&say("Stop it")=="Stop it"&&code()=="xx"&&use("en")&&!foreign()&&say("Play")=="Play");
-    CHECK(languages().front().code=="en"&&closest("en-AU")=="en"&&closest("tlh")=="en");
+    CHECK(languages().front().code=="en"&&closest("en-AU")=="en"&&ofGame(0).empty()&&ofGame(1)=="en"&&ofGame(22)=="en"&&ofGame(21)=="en"&&ofGame(99).empty()&&closest("tlh")=="en");
     CHECK(scripts("\xe4\xbd\xa0")==Han&&scripts("a \xed\x95\x9c")==Hangul&&scripts("\xe3\x81\x82\xe4\xbd\xa0")==(Kana|Han)&&!scripts("caf\xc3\xa9 \xd0\x96 \xe2\x86\x92")&&!scripts("abc")&&scriptsOf("zh-Hans")==Han&&!scriptsOf("de"));
     if(failures)return 1;
     std::puts("tongue: ok");return 0;}

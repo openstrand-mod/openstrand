@@ -2849,7 +2849,7 @@ void buildControls(){
     control(PageJobs,JClear,L"BUTTON",L"Clear queue");label(PageJobs,JQueued,L"");label(PageJobs,JNote,L"");
     label(PageSettings,220,L"Game folder: your Steam, Epic Games or Xbox app copy. It is used from the next start.");control(PageSettings,GamePath,L"EDIT",gameFolder.c_str(),ES_AUTOHSCROLL);
     label(PageSettings,232,L"Language");control(PageSettings,LanguageBox,L"COMBOBOX",L"",CBS_DROPDOWNLIST|WS_VSCROLL);
-    SendMessageW(child(LanguageBox),CB_ADDSTRING,0,reinterpret_cast<LPARAM>(L"Automatic, as Windows"));
+    SendMessageW(child(LanguageBox),CB_ADDSTRING,0,reinterpret_cast<LPARAM>(L"Automatic"));
     for(auto& l:common::tongue::languages())SendMessageW(child(LanguageBox),CB_ADDSTRING,0,reinterpret_cast<LPARAM>(wtext(l.own).c_str()));
     {int at=0;for(size_t i=0;i<common::tongue::languages().size();++i)if(common::tongue::languages()[i].code==saved.language)at=int(i)+1;SendMessageW(child(LanguageBox),CB_SETCURSEL,at,0);}
     label(PageSettings,225,L"How many other players you see (15 is a good number; more costs frame rate)");control(PageSettings,OthersDrawn,L"EDIT",std::to_wstring(othersDrawn).c_str(),ES_NUMBER|ES_AUTOHSCROLL);

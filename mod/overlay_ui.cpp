@@ -1,6 +1,7 @@
 #if defined(_WIN32) || defined(OVERLAY_SHOT)   // the drawing library is in the Windows build and the pictures (overlay_shot.cpp) only
 #include "overlay_ui.h"
 #include "widefonts.h"
+#include "../common/tongue.h"
 #include "icons.h"
 #include "../vendor/imgui/imgui.h"
 #include "../vendor/imgui/imgui_internal.h"
@@ -165,7 +166,7 @@ void sheets(const Pen& p,const Scene& s){
         for(size_t i=c?cut:0;i<(c?last.size():cut);++i){p.text(p.f.bold,20,cx,cy,fade(Accent,in),last[i].title);cy+=head;
             for(auto& r:last[i].rows){p.cap(r.first,cx,cy-4*k,in);p.text(p.f.text,17,cx+cap,cy-2*k,fade(rgb(0xDCE8EF),in),r.second);cy+=row;}cy+=gap;}}
     p.d->AddLine({x+W/2,y+30*k},{x+W/2,y+H-62*k},fade(Hair,in),1);
-    const std::string end="closes this";const float w=p.wide(p.f.bold,15,"H")+14*k+8*k+p.wide(p.f.text,16,end),ex=p.w/2-w/2,ey=y+H-42*k;const float c=p.cap("H",ex,ey,in);p.text(p.f.text,16,ex+c+8*k,ey+2.5f*k,fade(Soft,in),end);}
+    const std::string end=common::tongue::say("closes this");const float w=p.wide(p.f.bold,15,"H")+14*k+8*k+p.wide(p.f.text,16,end),ex=p.w/2-w/2,ey=y+H-42*k;const float c=p.cap("H",ex,ey,in);p.text(p.f.text,16,ex+c+8*k,ey+2.5f*k,fade(Soft,in),end);}
 // What the others say and do while he builds, under the job: the newest below, each gone after a while.
 void news(const Pen& p,const Scene& s){
     const float k=p.k;float y=190*k;
@@ -228,14 +229,14 @@ void catalogue(const Pen& p,const Scene& s){
     p.text(p.f.bold,30,l.shelves.x+2*k,l.window.y+26*k+dy,fade(Text,in),c.title);
     // The search.
     {const bool on=!c.search.empty();const auto& b=l.search;p.box(b.x,b.y+dy,b.w,b.h,fade(rgb(0x060A0E,.7f),in),12*k);p.edge(b.x,b.y+dy,b.w,b.h,fade(on?Accent:Hair,in),12*k,on?1.6f*k:1);p.icon(icons::Search,b.x+23*k,b.y+b.h/2+dy,16,fade(on?Accent:Soft,in));
-     p.text(p.f.text,18,b.x+44*k,b.y+9.5f*k+dy,fade(on?Text:Faint,in),on?c.search+(std::fmod(p.t,1.)<.5?"|":""):"Type to search");}
+     p.text(p.f.text,18,b.x+44*k,b.y+9.5f*k+dy,fade(on?Text:Faint,in),on?c.search+(std::fmod(p.t,1.)<.5?"|":""):common::tongue::say("Type to search"));}
     // The shelves.
     if(c.shelf<c.shelves.size()){const float sy=p.ease("shelf",float(c.shelf),22);const auto t=c.shelves[c.shelf].tint;p.box(l.shelves.x,l.shelves.y+sy*l.shelfH+dy,l.shelves.w,l.shelfH-4*k,fade((t&0xffffff)|0x2a000000,in),12*k);}
     for(size_t i=0;i<c.shelves.size();++i){const auto& x=c.shelves[i];const auto b=l.shelf(i);const bool on=i==c.shelf;const float my=b.y+(l.shelfH-4*k)/2+dy;p.icon(x.icon,b.x+26*k,my,21,fade(on?x.tint:mix(x.tint,Soft,.55f),in));
         p.text(on?p.f.bold:p.f.text,18,b.x+52*k,my-12.5f*k,fade(on?Text:rgb(0xBCCBD5),in),x.name);p.text(p.f.text,15,b.x+b.w-14*k,my-10.5f*k,fade(on?x.tint:Faint,in),std::to_string(x.count),1);}
     // The cards.
     const size_t first=l.firstRow(c.card,c.cards.size());
-    if(c.cards.empty()){p.icon(icons::Search,l.grid.x+l.grid.w/2,l.grid.y+l.grid.h/2-50*k+dy,48,fade(Faint,in));p.text(p.f.text,20,l.grid.x+l.grid.w/2,l.grid.y+l.grid.h/2+dy,fade(Soft,in),c.search.empty()?"Nothing here right now":"Nothing is called that",.5f);}
+    if(c.cards.empty()){p.icon(icons::Search,l.grid.x+l.grid.w/2,l.grid.y+l.grid.h/2-50*k+dy,48,fade(Faint,in));p.text(p.f.text,20,l.grid.x+l.grid.w/2,l.grid.y+l.grid.h/2+dy,fade(Soft,in),common::tongue::say(c.search.empty()?"Nothing here right now":"Nothing is called that"),.5f);}
     for(size_t i=0;i<c.cards.size();++i){auto b=l.card(i,first);if(b.w<=0)continue;const auto& x=c.cards[i];const bool on=i==c.card;const float up=on?1.f:0.f,g=up*3*k;b.x-=g;b.y+=dy-g;b.w+=2*g;b.h+=2*g;
         if(on)p.shadow(b.x,b.y,b.w,b.h,16*k,in*.8f);
         p.box(b.x,b.y,b.w,b.h,fade(on?mix(rgb(0x1B2530),x.tint|0xff000000,.16f):rgb(0x151D26,.92f),in),16*k);p.edge(b.x,b.y,b.w,b.h,fade(on?x.tint:Hair,in),16*k,on?2.2f*k:1);
@@ -270,14 +271,14 @@ void greeting(const Pen& p,const Greeting& g){
     const float k=p.k,W=450*k,pad=26*k,wrap=(W-2*pad)/k-16;float H=88*k;std::vector<float> high;
     for(auto& r:g.rows){high.push_back(34*k+p.measure(p.f.text,18,r.text,wrap).y+16*k);H+=high.back();}
     std::string here;for(auto& n:g.here)here+=(here.empty()?"":", ")+n;
-    const float hereH=here.empty()?0:p.measure(p.f.text,16,"Here too: "+here,wrap).y+16*k,tipH=g.tip.empty()?0:p.measure(p.f.text,15,g.tip,wrap+16).y+22*k;H+=hereH+tipH+8*k;
+    const float hereH=here.empty()?0:p.measure(p.f.text,16,common::tongue::say("Here too:")+" "+here,wrap).y+16*k,tipH=g.tip.empty()?0:p.measure(p.f.text,15,g.tip,wrap+16).y+22*k;H+=hereH+tipH+8*k;
     const float in=p.ease("greeting",1,6,0),x=64*k-(1-in)*30*k,y=p.h-64*k-H;p.glass(x,y,W,H,16*k,in);
     p.text(p.f.bold,14,x+pad,y+20*k,fade(Accent,in),"OPENSTRAND");p.text(p.f.bold,26,x+pad,y+38*k,fade(Text,in),p.fit(p.f.bold,26,g.title,W-2*pad));
     if(g.waits)for(int i=0;i<3;++i)p.d->AddCircleFilled({x+W-pad-float(2-i)*13*k,y+29*k},3.6f*k,fade(Accent,in*(.25f+.75f*std::max(0.f,float(std::sin(p.t*3.2-i*.8))))));
     float at=y+88*k;for(size_t i=0;i<g.rows.size();++i){const auto& r=g.rows[i];const float on=p.ease("greet"+r.name,r.now||g.waits?1.f:0.f,14);
         if(on>.01f){p.box(x+12*k,at-4*k,W-24*k,high[i]-6*k,fade((Accent&0xffffff)|0x20000000,in*on),10*k);p.box(x+12*k,at+4*k,3.5f*k,high[i]-22*k,fade(Accent,in*on),2*k);}
         p.text(p.f.bold,20,x+pad+4*k,at+2*k,fade(Text,in),r.name);p.text(p.f.text,18,x+pad+4*k,at+30*k,fade(rgb(0xC4D3DD),in),r.text,0,wrap);at+=high[i];}
-    if(!here.empty()){p.text(p.f.text,16,x+pad+4*k,at+4*k,fade(mix(Good,Text,.45f),in),"Here too: "+here,0,wrap);at+=hereH;}
+    if(!here.empty()){p.text(p.f.text,16,x+pad+4*k,at+4*k,fade(mix(Good,Text,.45f),in),common::tongue::say("Here too:")+" "+here,0,wrap);at+=hereH;}
     if(!g.tip.empty()){p.d->AddLine({x+pad,at+4*k},{x+W-pad,at+4*k},fade(Hair,in),1);p.text(p.f.text,15,x+pad+4*k,at+12*k,fade(Soft,in),g.tip,0,wrap+16);}}
 void hint(const Pen& p,const Hint& s,bool under){
     static Hint last;const float in=p.ease("hint",s.on?1.f:0.f,10,0);if(s.on)last=s;if(in<.01f)return;

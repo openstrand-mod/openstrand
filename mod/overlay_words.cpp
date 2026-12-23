@@ -4,27 +4,27 @@
 #include "../common/tongue.h"
 namespace mod::overlay {
 namespace {
-template<class S,class F> void each(S& s,F f){      // f(text), and for what is parted by bars f(text,'|')
-    auto card=[&](auto& c){f(c.name,0);f(c.text,0);f(c.tag,0);f(c.facts,'|');f(c.about,0);f(c.verb,0);};
+template<class S,class F> void each(S& s,F f){      // f(text,0), for what is parted by bars f(text,'|'), for what may be a name somebody gave f(text,'n')
+    auto card=[&](auto& c){f(c.name,'n');f(c.text,0);f(c.tag,'n');f(c.facts,'|');f(c.about,0);f(c.verb,0);};
     auto keys=[&](auto& v){for(auto& k:v){f(k.first,0);f(k.second,0);}};
     f(s.hint.text,0);f(s.hint.sub,0);
     f(s.greeting.title,0);f(s.greeting.tip,0);for(auto& r:s.greeting.rows){f(r.name,0);f(r.text,0);}
     f(s.score.zone,0);f(s.score.big,0);f(s.score.small,0);for(auto& x:s.score.sides)f(x.name,0);
     f(s.run.under,0);f(s.run.step,0);f(s.run.sub,0);f(s.run.of,0);f(s.run.gap,0);f(s.run.big,0);f(s.run.small,0);for(auto& r:s.run.field)f(r.text,0);
-    for(auto& r:s.racers){f(r.name,0);f(r.sub,0);}
-    for(auto& l:s.labels){f(l.text,0);f(l.sub,0);}
-    f(s.title,0);for(auto& c:s.chips)f(c.text,0);f(s.status,0);f(s.action,0);f(s.say,0);
+    for(auto& r:s.racers){f(r.name,'n');f(r.sub,0);}
+    for(auto& l:s.labels){f(l.text,'n');f(l.sub,0);}
+    f(s.title,'n');for(auto& c:s.chips)f(c.text,0);f(s.status,0);f(s.action,0);f(s.say,0);
     for(auto& c:s.bar)card(c);
-    f(s.panel.title,0);f(s.panel.sub,0);f(s.panel.help,0);for(auto& r:s.panel.rows){f(r.label,0);f(r.value,0);}
+    f(s.panel.title,'n');f(s.panel.sub,0);f(s.panel.help,0);for(auto& r:s.panel.rows){f(r.label,0);f(r.value,0);}
     f(s.catalogue.title,0);for(auto& x:s.catalogue.shelves)f(x.name,0);for(auto& c:s.catalogue.cards)card(c);f(s.catalogue.nothing,0);f(s.catalogue.say,0);
     f(s.asks,0);keys(s.keys);for(auto& g:s.sheets){f(g.title,0);keys(g.rows);}
     f(s.waiting,0);
-    for(auto& n:s.news)f(n.text,0);
+    for(auto& n:s.news)f(n.text,'n');
 }
 }
 void speak(Scene& s){
     each(s,[](std::string& t,char cut){
-        if(!cut){t=common::tongue::say(t);return;}
+        if(cut!='|'){t=common::tongue::say(t,cut=='n'?common::tongue::Said::Name:common::tongue::Said::Line);return;}
         std::string out;for(size_t at=0;at<=t.size();){size_t e=t.find(cut,at);if(e==std::string::npos)e=t.size();out+=(at?std::string(1,cut):std::string())+common::tongue::say(t.substr(at,e-at));at=e+1;}
         t=out;});}
 unsigned scriptsOf(const Scene& s){

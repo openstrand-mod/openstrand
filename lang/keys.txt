@@ -321,6 +321,7 @@ Today
 Catalogue
 What will you make?
 Type to search
+Here too:
 Nothing here right now
 Nothing is called that
 Take
@@ -2687,4 +2688,6 @@ You can switch any of them off again on the Group settings page; it will stay as
 [In development — not ready for testing] {1}
 [Unfinished] {1}
 Language
-Automatic, as Windows
+Automatic
+The language of the launcher and of what is drawn over the game: building, the job finder, matches.
+Automatic: the launcher takes the one of Windows, the drawing over the game the one your game is set to.
