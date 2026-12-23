@@ -12,8 +12,8 @@ verification status is in [STATUS.md](STATUS.md).
   them: [corrections](docs/contributing/translating.md) are welcome and need no tools. Seen live in German, Chinese and Russian.
 - **Names and jobs in your own letters.** Your name, the names and texts of jobs, collections and searches take letters of any language; until now only plain English ones. **Ctrl** and **V** pastes in every text field in the game,
   for letters its keyboard does not write. The search while building and in F11 finds a thing by its name in your language and in English. Everyone in the group needs this version for it.
-- **Quick chat in everyone's language, and with strangers too.** Hold **X** and say "Wait for me": each player reads it in the language of their own game. **Hello** and **Follow me** are new among the eight, and they stand around you on a wheel instead of in a list. It works on servers without a text chat now, the main server among them (rule
-  `chat=quick`). Seen live.
+- **Quick chat in everyone's language, and with strangers too.** Hold **X** and say "Wait for me": each player reads it in the language of their own game. **Hello** and **Follow me** are new among the eight, and they stand around you on a wheel instead of in a list. It works on servers without a text chat now (rule
+  `chat=quick`); on the main server you can also type (**Y**). Seen live.
 - **Who is here, and go to them (F11).** Everyone else on the server, how far away and what they do; one press sets you down beside them, and **Go back** brings you back. Needs a server of this version with the rule `travel`; the
   main server will have it. Seen live with two copies of the game.
 - **Somebody has come.** While you play on a server that is open to everyone, the message feed says when another player arrives. Seen live.
@@ -25,6 +25,7 @@ verification status is in [STATUS.md](STATUS.md).
 - **Send trouble to the others.** In a race or a match, enemies and bosses can come to every runner but the one who set them off (**Who meets them**: **Only the others**). Get to a checkpoint first, and the MULEs wait for the rest. Seen live.
 - **Enemies that find you.** While you build from the air, **It comes** in an enemy's settings also takes a time after the start, the moment BTs catch someone, or someone going down; **Where it comes** puts it around whoever brings it, or
   30 to 200 m ahead on their way, wherever that is. An ambush after five minutes, or a catcher that rises where the BTs had you. Seen live.
+- **Rings go behind you.** The rings, walls of light, lines and best-run lights of a job were drawn over Sam. They now stop at his outline, his cargo's and other people's, while you build and while you play.
 - **They come for you.** MULEs, Homo Demens and soldiers in your jobs can be set to come for whoever plays, on foot, from wherever they are (**What it does**: **Comes for you**). Seen live.
 - **Welcome.** A small card says what there is to do and ticks it off, on your first visits only: on a server that is open to everyone who is here, say something, play a job, build one (seen live); in a group that plays the
   story the co-op keys, who carries what, say something, point somewhere out (not seen live).

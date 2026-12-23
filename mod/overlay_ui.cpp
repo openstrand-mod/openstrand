@@ -75,8 +75,7 @@ struct Pen {
         const float W=std::max(26*k,wide(f.bold,15,s)+14*k),H=26*k;box(x,y,W,H,rgb(0xEAF6FC,.94f*a),6*k);d->AddLine({x+5*k,y+H-1.5f*k},{x+W-5*k,y+H-1.5f*k},rgb(0x7D98A8,.7f*a),2*k);text(f.bold,15,x+W/2,y+3.5f*k,rgb(0x0E161D,a),s,.5f);return W;}
 };
 struct World {
-    Pen& p;const Camera& c;const std::vector<Vec3>& bodies;
-    float seen(const Vec3& a,const Vec3& b,double up=0) const {return bodies.empty()?1.f:clear(c,bodies,{(a[0]+b[0])/2,(a[1]+b[1])/2,(a[2]+b[2])/2+up},p.w,p.h);}
+    Pen& p;const Camera& c;Cover cover{c,p.w,p.h};   // cover: the people in front of the camera; what is behind them is left out
     double depth(const Vec3& q) const {return (q[0]-c.at[0])*c.rotation[3]+(q[1]-c.at[1])*c.rotation[4]+(q[2]-c.at[2])*c.rotation[5];}
     bool cut(Vec3& a,Vec3& b) const {const double da=depth(a),db=depth(b);if(da<Near&&db<Near)return false;
         auto to=[&](Vec3& m,const Vec3& n,double dm,double dn){const double u=(Near-dm)/(dn-dm);for(int i=0;i<3;++i)m[size_t(i)]+=(n[size_t(i)]-m[size_t(i)])*u;};
@@ -84,12 +83,28 @@ struct World {
         return true;}
     ImVec2 on(const Vec3& q) const {const auto s=project(c,q,p.w,p.h);return {float(s[0]),float(s[1])};}
     static float far(double metres){return float(std::clamp(1.25-metres/1400,.35,1.0));}
-    void line(Vec3 a,Vec3 b,ImU32 col,float width) const {if(cut(a,b))p.d->AddLine(on(a),on(b),col,width*p.k);}
+    void line(Vec3 a,Vec3 b,ImU32 col,float width) const {
+        if(!cut(a,b))return;
+        const ImVec2 from=on(a),to=on(b);auto at=[&](double u){return ImVec2{float(from.x+(to.x-from.x)*u),float(from.y+(to.y-from.y)*u)};};
+        auto draw=[&](double u,double v,float much){if(v>u)p.d->AddLine(at(u),at(v),much<1?fade(col,much):col,width*p.k);};
+        const auto [lo,hi]=cover.along({from.x,from.y},{to.x,to.y});if(lo>=hi){draw(0,1,1);return;}
+        // Only the stretch near somebody is looked at piece by piece: whole where he does not cover it, nothing where he does.
+        const double za=1/depth(a),zb=1/depth(b),length=std::hypot(to.x-from.x,to.y-from.y)*(hi-lo);const int n=std::clamp(int(length/2.5),1,600);double open=0;
+        for(int i=0;i<n;++i){const double u=lo+(hi-lo)*i/n,v=lo+(hi-lo)*(i+1)/n,m=(u+v)/2;const auto q=at(m);const float much=cover.clear(q.x,q.y,1/(za+(zb-za)*m));
+            if(much>.99f)continue;
+            draw(open,u,1);if(much>.01f)draw(u,v,much);open=v;}
+        draw(open,1,1);}
     // A strip of light from the ground up, gone at its top.
     void wall(Vec3 a,Vec3 b,float high,ImU32 col) const {
         if(!cut(a,b))return;
         Vec3 u=a,v=b;u[2]+=high;v[2]+=high;if(depth(u)<Near||depth(v)<Near)return;
         const auto uv=ImGui::GetFontTexUvWhitePixel();auto* d=p.d;const ImVec2 q[4]={on(a),on(b),on(v),on(u)};
+        const auto [left,right]=std::minmax({q[0].x,q[1].x,q[2].x,q[3].x});const auto [top,low]=std::minmax({q[0].y,q[1].y,q[2].y,q[3].y});
+        if(cover.touches(left,top,right,low)){   // the same strip as a fine net, each knot as clear as it is
+            const int n=std::clamp(int((std::min(right,p.w)-std::max(left,0.f))/4),1,120),rows=std::clamp(int((low-top)/12),4,24);d->PrimReserve(n*rows*6,(n+1)*(rows+1));const auto first=ImDrawIdx(d->_VtxCurrentIdx);
+            for(int j=0;j<=rows;++j)for(int i=0;i<=n;++i){const double s=double(i)/n,t=double(j)/rows;const Vec3 m{a[0]+(b[0]-a[0])*s,a[1]+(b[1]-a[1])*s,a[2]+(b[2]-a[2])*s+high*t};const auto o=on(m);d->PrimWriteVtx(o,uv,fade(col,float(1-t)*cover.clear(o.x,o.y,depth(m))));}
+            for(int j=0;j<rows;++j)for(int i=0;i<n;++i){const int k=j*(n+1)+i;for(int o:{k,k+1,k+n+2,k,k+n+2,k+n+1})d->PrimWriteIdx(ImDrawIdx(first+o));}
+            return;}
         d->PrimReserve(6,4);const auto n=ImDrawIdx(d->_VtxCurrentIdx);for(int i:{0,1,2,0,2,3})d->PrimWriteIdx(ImDrawIdx(n+i));for(int i=0;i<4;++i)d->PrimWriteVtx(q[i],uv,i<2?col:(col&0xffffff));}
     void ring(const Ring& r) const {
         std::vector<Vec3> flat;const auto* l=&r.rim;
@@ -98,9 +113,9 @@ struct World {
         if(l->empty()){const int n=r.radius<8?32:r.radius<60?64:96;for(int i=0;i<n;++i){const double a=i*6.283185307179586/n;flat.push_back({r.at[0]+r.radius*std::sin(a),r.at[1]+r.radius*std::cos(a),r.at[2]+.1});}l=&flat;}
         const float near=far(std::sqrt(std::pow(r.at[0]-c.at[0],2)+std::pow(r.at[1]-c.at[1],2)+std::pow(r.at[2]-c.at[2],2)));const float pulse=r.strong?.82f+.18f*float(std::sin(p.t*4)):1;
         const size_t n=l->size();
-        for(size_t i=0;i<n;++i){const auto &a=(*l)[i],&b=(*l)[(i+1)%n];if(r.wall>0)if(const float v=std::min(seen(a,b),seen(a,b,r.wall*.35));v>.01f)wall(a,b,r.wall*(r.strong?1.25f:1),fade((r.color&0xffffff)|0x70000000,near*pulse*v*float(r.color>>24)/255));}
-        for(size_t i=0;i<n;++i){const auto &a=(*l)[i],&b=(*l)[(i+1)%n];if(const float v=seen(a,b);v>.01f)line(a,b,fade(r.color,.20f*near*v),r.width*3.4f);}
-        for(size_t i=0;i<n;++i){const auto &a=(*l)[i],&b=(*l)[(i+1)%n];if(const float v=seen(a,b);v>.01f)line(a,b,fade(r.color,near*pulse*v),r.width);}}
+        for(size_t i=0;i<n;++i){const auto &a=(*l)[i],&b=(*l)[(i+1)%n];if(r.wall>0)wall(a,b,r.wall*(r.strong?1.25f:1),fade((r.color&0xffffff)|0x70000000,near*pulse*float(r.color>>24)/255));}
+        for(size_t i=0;i<n;++i){const auto &a=(*l)[i],&b=(*l)[(i+1)%n];line(a,b,fade(r.color,.20f*near),r.width*3.4f);}
+        for(size_t i=0;i<n;++i){const auto &a=(*l)[i],&b=(*l)[(i+1)%n];line(a,b,fade(r.color,near*pulse),r.width);}}
     // Where he is now, a column of light; his way fades out behind him.
     void racer(const Racer& r,std::vector<Label>& names) const {
         if(r.path.size()<2||p.t<r.path.front().first||p.t>r.path.back().first+.5)return;
@@ -404,7 +419,7 @@ Fonts fonts(const std::string& folder){
     return f;}
 void draw(const Scene& s,const Camera& c,float w,float h,const Fonts& f,double seconds){
     static double last=0;const float dt=float(std::clamp(seconds-last,0.,.1));last=seconds;
-    Pen p{ImGui::GetBackgroundDrawList(),f,scale(h),w,h,seconds,dt};World world{p,c,s.bodies};
+    Pen p{ImGui::GetBackgroundDrawList(),f,scale(h),w,h,seconds,dt};World world{p,c};
     if(s.greeting.on){greeting(p,s.greeting);return;}
     if(!s.catalogue.open)song(p,s.song);
     if(s.play&&!s.catalogue.open){for(auto& l:s.lines)world.path(l);for(auto& r:s.rings)world.ring(r);auto names=s.labels;for(auto& r:s.racers)world.racer(r,names);world.labels(names);}   // the places of the job he plays (arena.h)

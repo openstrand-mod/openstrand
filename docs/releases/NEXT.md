@@ -27,7 +27,7 @@ keys are kept. Everyone in a group needs this version, and a server of your own 
   you need no tools for it.
 - **Names and jobs in your own letters**, and **Ctrl** and **V** pastes wherever you type in the game.
 - **Who is here, and go to them.** **F11** shows everyone on the server. One press sets you down beside them, **Go back** brings you back.
-- **Say something to strangers.** Hold **X** for eight ready lines. Everyone reads them in the language of their own game, on the main server too.
+- **Say something to strangers.** Hold **X** for eight ready lines. Everyone reads them in the language of their own game. On the main server you can type too (**Y**).
 - **Silence or report somebody.** **Del** on a player in **F11** leaves out all they say and send, for you alone, or tells the owner of the server. **Del** on a job reports the job.
 - **Trouble for the others.** In a race or a match, enemies can come to everyone but the one who set them off.
 - **Enemies that find you.** While you build, an enemy's settings say when it comes (after a time, or the moment BTs catch someone) and where: at its place, around whoever it is, or up to 200 m ahead on their way. MULEs, Homo Demens and soldiers can also **come for you**, on foot, from wherever they are.

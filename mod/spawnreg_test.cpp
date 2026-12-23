@@ -230,6 +230,10 @@ void lines(){
       UnstickIn w;w.walkOnly=w.refused=w.canNudge=true;w.offM=LostM+100;w.refusedSince=1000;w.nowMs=1000+GiveUpMs;w.lastNudgeMs=w.nowMs-NudgeEveryMs;CHECK(unstick(w)==Unstick::Nudge);w.lastNudgeMs=w.nowMs-1;CHECK(unstick(w)==Unstick::None);
       w.canNudge=false;CHECK(unstick(w)==Unstick::None);w.walkOnly=false;CHECK(unstick(w)==Unstick::PutThere);
       // A soldier walks his home loop, so nothing is refused: he is given the way to the porter all the same.
+      // He stands though the game takes every destination: sent round, at most every NudgeEveryMs, and only one who comes for the porter.
+      UnstickIn d;d.walkOnly=d.canNudge=true;d.offM=37;d.nowMs=90000;d.stoodMs=StoodMs;CHECK(unstick(d)==Unstick::Nudge);d.lastNudgeMs=d.nowMs-NudgeEveryMs+1;CHECK(unstick(d)==Unstick::None);d.lastNudgeMs=0;d.stoodMs=StoodMs-1;CHECK(unstick(d)==Unstick::None);
+      d.stoodMs=StoodMs;d.nearPorter=true;CHECK(unstick(d)==Unstick::None);d.nearPorter=false;d.offM=StuckM;CHECK(unstick(d)==Unstick::None);d.offM=37;d.walkOnly=false;CHECK(unstick(d)==Unstick::None);
+      {const auto r=wayRound({0,0,10},{40,0,14},14);CHECK(r.size()==3&&r[0][0]==0&&std::fabs(r[1][0]-14)<.01&&std::fabs(r[1][1]-14)<.01&&std::fabs(r[1][2]-11.4)<.01&&r[2][0]==40&&wayRound({0,0,0},{40,0,0},-14)[1][1]<-13.9&&wayRound({0,0,0},{40,0,0},0).size()==2&&std::fabs(wayRound({0,0,0},{10,0,0},42)[1][0]-5)<.01);}
       UnstickIn s;s.canNudge=s.homeLoop=true;s.offM=53;s.nowMs=5000;CHECK(unstick(s)==Unstick::Nudge);s.lastNudgeMs=4000;CHECK(unstick(s)==Unstick::None);s.lastNudgeMs=0;s.offM=StuckM;CHECK(unstick(s)==Unstick::None);s.offM=53;s.homeLoop=false;CHECK(unstick(s)==Unstick::None);
       CHECK(std::string(unstickName(Unstick::Nudge))=="nudge"&&std::string(unstickName(Unstick::PutThere))=="put_there");}
      Patrol a=routePatrol({{0,0,0},{10,0,0}},RouteMode::Loop,0,2),b=routePatrol({{0,0,0},{10,0,0}},RouteMode::Loop,1,2);CHECK(a.nodes[0][1]==-1&&b.nodes[0][1]==1);

@@ -1,5 +1,6 @@
 #include "overlay.h"
 #include "../common/tongue.h"
+#include <algorithm>
 #include <atomic>
 #include <chrono>
 #include <cmath>
@@ -34,14 +35,45 @@ std::array<double,3> project(const Camera& c,const Vec3& p,double w,double h){
     const double f=w/2/std::tan(double(c.fov)*3.14159265358979/360);
     return {w/2+(z>0?x/z*f:0),h/2-(z>0?y/z*f:0),z};
 }
-float clear(const Camera& c,const std::vector<Vec3>& bodies,const Vec3& place,double w,double h){
-    const auto q=project(c,place,w,h);double least=1;
-    for(auto& b:bodies){
-        const auto feet=project(c,b,w,h),head=project(c,{b[0],b[1],b[2]+2},w,h);
-        if(feet[2]<.5||head[2]<.5||q[2]<feet[2]+.4)continue;                      // behind the camera, or the place is nearer than he is
-        const double tall=feet[1]-head[1],wide=tall*.24;                          // a porter with a load on his back
-        if(q[1]<feet[1]&&q[1]>head[1]){const double u=std::clamp((std::fabs(q[0]-feet[0])/wide-.8)/.7,0.,1.);least=std::min(least,u*u*(3-2*u));}}
+Cover::Cover(const Camera& c,double w,double h){
+    const double f=w/2/std::tan(double(c.fov)*3.14159265358979/360);
+    for(auto& p:c.solid){
+        Flat o;std::vector<At> q;double metres=0;bool front=!p.at.empty();
+        for(auto& v:p.at){const auto s=project(c,v,w,h);if(s[2]<.25){front=false;break;}q.push_back({s[0],s[1]});metres+=s[2];}
+        if(!front)continue;                                                        // the camera is in it or past it
+        o.metres=metres/double(q.size());o.round=double(p.round)*f/o.metres;o.soft=std::max(1.5,.02*f/o.metres);
+        // The points' outline, the way round (Andrew's chain); one or two points stay as they are.
+        std::sort(q.begin(),q.end());q.erase(std::unique(q.begin(),q.end()),q.end());
+        if(q.size()<3)o.hull=q;
+        else{auto turn=[](const At& a,const At& b,const At& d){return (b[0]-a[0])*(d[1]-a[1])-(b[1]-a[1])*(d[0]-a[0]);};std::vector<At> k(q.size()*2);size_t n=0;
+            for(auto& v:q){while(n>1&&turn(k[n-2],k[n-1],v)<=0)--n;k[n++]=v;}
+            for(size_t i=q.size()-1,least=n+1;i-->0;){while(n>=least&&turn(k[n-2],k[n-1],q[i])<=0)--n;k[n++]=q[i];}
+            k.resize(n-1);o.hull=std::move(k);}
+        const double out=o.round+o.soft;o.x0=o.y0=1e18;o.x1=o.y1=-1e18;for(auto& v:o.hull){o.x0=std::min(o.x0,v[0]-out);o.x1=std::max(o.x1,v[0]+out);o.y0=std::min(o.y0,v[1]-out);o.y1=std::max(o.y1,v[1]+out);}
+        if(o.x1<0||o.y1<0||o.x0>w||o.y0>h)continue;
+        if(flat_.empty()){x0_=o.x0;y0_=o.y0;x1_=o.x1;y1_=o.y1;}else{x0_=std::min(x0_,o.x0);y0_=std::min(y0_,o.y0);x1_=std::max(x1_,o.x1);y1_=std::max(y1_,o.y1);}
+        flat_.push_back(std::move(o));}
+}
+float Cover::clear(double x,double y,double metres) const {
+    double least=1;
+    for(auto& p:flat_){
+        if(metres<p.metres+.05||x<p.x0||x>p.x1||y<p.y0||y>p.y1)continue;            // nearer than the part, or beside it
+        const size_t n=p.hull.size();double d=1e18;bool in=n>2;
+        for(size_t i=0;i<n;++i){const auto &a=p.hull[i],&b=p.hull[(i+1)%n];const double bx=b[0]-a[0],by=b[1]-a[1],ax=x-a[0],ay=y-a[1],l=bx*bx+by*by,u=l>0?std::clamp((ax*bx+ay*by)/l,0.,1.):0;
+            d=std::min(d,std::hypot(ax-bx*u,ay-by*u));if(bx*ay-by*ax<0)in=false;}
+        const double u=in?0:std::clamp((d-p.round)/p.soft,0.,1.);least=std::min(least,u*u*(3-2*u));if(least<=0)break;}
     return float(least);
+}
+bool Cover::touches(double x0,double y0,double x1,double y1) const {
+    if(flat_.empty()||x1<x0_||x0>x1_||y1<y0_||y0>y1_)return false;
+    return std::any_of(flat_.begin(),flat_.end(),[&](const Flat& p){return !(x1<p.x0||x0>p.x1||y1<p.y0||y0>p.y1);});
+}
+std::pair<double,double> Cover::along(const At& a,const At& b) const {
+    double from=1,to=0;
+    for(auto& p:flat_){double lo=0,hi=1;const double low[2]={p.x0,p.y0},high[2]={p.x1,p.y1};
+        for(size_t i=0;i<2;++i){const double d=b[i]-a[i];if(std::fabs(d)<1e-9){if(a[i]<low[i]||a[i]>high[i])lo=2;continue;}const double u=(low[i]-a[i])/d,v=(high[i]-a[i])/d;lo=std::max(lo,std::min(u,v));hi=std::min(hi,std::max(u,v));}
+        if(lo<hi){from=std::min(from,lo);to=std::max(to,hi);}}
+    return {from,to};
 }
 #ifdef _WIN32
 namespace {

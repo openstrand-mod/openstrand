@@ -46,6 +46,7 @@ bool flycamAllowed(Runtime& r){return r.inWorldNow()&&!(r.cache.local.flags&(ds:
             if((flycamCamera&&flycamCamera->held())||flycamPinning)o<<" pins "<<flycamPins<<(flycamPinning?" pinning":"")<<" sam_moved "<<std::hypot(p[0]-flycamSamAt[0],p[1]-flycamSamAt[1],p[2]-flycamSamAt[2]);
             const auto g=groundUnder(p[0],p[1],p[2]);o<<" sam_ground "<<(g.found?std::to_string(g.z):std::string("none"));
         }
+        o<<" solid "<<solidsText();
         if(flycamCamera&&flycamCamera->held()&&flycamApis.cast){
             const auto g=mod::groundz::groundAt(flycamApis.cast,flycamView.at[0],flycamView.at[1],std::nullopt);
             o<<" cam_ground "<<(g.found?std::to_string(g.z):std::string("none"));
@@ -213,13 +214,14 @@ bool flycamAllowed(Runtime& r){return r.inWorldNow()&&!(r.cache.local.flags&(ds:
         arenaCamera=0;if(!sampler||!flycamReady()||!flycamApis.stack.available())return;
         if(const uint64_t porter=anchorNow().entity)if(const uint64_t player=flycamApis.stack.player(porter))
             if(const auto st=flycamApis.stack.stack(player);st&&!st->empty())arenaCamera=st->back();
+        if(arenaCamera)solidsLook(arenaEye);
     }
     void Runtime::placesFrame(){
         if(!arenaCamera||flyEditing||!sampler)return;
         const auto p=flycamApis.stack.read(arenaCamera);if(!p.available){arenaCamera=0;return;}
         mod::overlay::Camera c;c.at=p.position;for(size_t i=0;i<9;++i)c.rotation[i]=p.rotation[i];
         float fov=0;if(sampler->read(arenaCamera+mod::flycam::CameraFov,&fov,4)&&fov>10&&fov<150)c.fov=fov;
-        arenaEye=c.at;mod::overlay::camera(c);
+        arenaEye=c.at;c.solid=solids();mod::overlay::camera(c);
     }
     void Runtime::flycamFrame(){
         if(!flycamCamera||!flycamCamera->held())return;
@@ -634,11 +636,12 @@ bool flycamAllowed(Runtime& r){return r.inWorldNow()&&!(r.cache.local.flags&(ds:
     void Runtime::flyCamera(const mod::puppet::Transform& t){
         mod::overlay::Camera c;c.at=t.position;for(size_t i=0;i<9;++i)c.rotation[i]=t.rotation[i];
         float fov=0;if(sampler&&sampler->read(flycamCamera->camera()+mod::flycam::CameraFov,&fov,4)&&fov>10&&fov<150)c.fov=fov;
-        mod::overlay::camera(c);
+        c.solid=solids();mod::overlay::camera(c);
     }
     // What the overlay shows is creator.h's picture of the draft, the hand and what they point at.
     void Runtime::flyDraw(){
         if(!flyPainter||!flyHand)return;
+        solidsLook(flycamView.at);
         if(config.overlay){auto s=flyPainter->paint(flyView());if(songTold&&mod::nowMs()<songTold+6500)s.song=songNow;s.news=hudNews;for(auto& x:s.keys)x.first=flyBoard.words(x.first);for(auto& g:s.sheets)for(auto& r:g.rows)r.first=flyBoard.words(r.first);mod::overlay::publish(std::make_shared<mod::overlay::Scene>(std::move(s)));}
         if(!flyOverlayNoted&&(mod::overlay::drawing()||!mod::overlay::trouble().empty())){flyOverlayNoted=true;
             note(("OVERLAY "+(mod::overlay::trouble().empty()?std::string("drawing"):"not drawing: "+mod::overlay::trouble())+"\n").c_str());}

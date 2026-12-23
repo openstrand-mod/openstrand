@@ -107,9 +107,7 @@ void Runtime::tickCards(uint64_t now){
         scene->play=true;scene->steps.title=welcomeGuide->title();key+="+welcome|"+welcomeGuide->title();
         const auto say=keyName(mod::quickchat::Key);auto named=[](unsigned k){return k?keyName(k):std::string();};
         for(auto& r:config.jobFinder?welcomeGuide->rows({named(config.playKey),say,named(config.playKey),named(config.strandboxKey)}):welcomeGuide->rows({named(mod::help::Key),say,named(config.storyPanelKey),named(mod::grouppings::PingKey)},true)){key+=r.done?"*":"-";scene->steps.rows.push_back({r.key,r.text,r.done});}}
-    if(config.overlay&&world&&!inEvent&&!pauseOnlyNow){const bool places=placesPaint(*scene),runner=rivalPaint(*scene);if(places||runner){scene->play=true;
-        const auto& me=cache.local.position;scene->bodies.push_back({me[0],me[2],me[1]});for(auto& o:othersShown)if(!o.render.stale&&scene->bodies.size()<33){const auto& q=o.render.state.position;scene->bodies.push_back({q[0],q[2],q[1]});}
-       key+=(key.empty()?"arena|":"+arena|")+std::to_string(now/100);}}else arenaCamera=0;
+    if(config.overlay&&world&&!inEvent&&!pauseOnlyNow){const bool places=placesPaint(*scene),runner=rivalPaint(*scene);if(places||runner){scene->play=true;key+=(key.empty()?"arena|":"+arena|")+std::to_string(now/100);}}else arenaCamera=0;
     // While a draft is tried: how to get back to building it, and what was just set off and why.
     if(!editorDry||!jobGlue||!jobGlue->runner()){dryFired.clear();dryTold.clear();}
     else{std::string told;const auto* run=jobGlue->runner();for(auto& id:run->firedIds())if(dryFired.insert(id).second){unsigned one=0;for(unsigned k=0;k<run->job().triggers.size();++k)if(run->job().triggers[k].id==id)one=run->convoy().picked(k);

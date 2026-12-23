@@ -319,7 +319,7 @@ struct Runtime final {
         return mode=="route"||(g.p.behaviour==mod::spawnreg::Behaviour::Hold&&mode!="follow");}
     // walkAt: the path of a group with no patrol of its own (follow, or a convoy copy's roam), made on the first need
     // only to start a member's walk (spawnreg::unstick): a hold loop round that point (the member's target then).
-    uint64_t ensureGroupPatrolPath(uint32_t key,const mod::spawnreg::Group& g,bool forSoldier,std::optional<mod::spawnreg::Vec3> walkAt=std::nullopt,std::optional<mod::spawnreg::Vec3> walkFrom=std::nullopt);
+    uint64_t ensureGroupPatrolPath(uint32_t key,const mod::spawnreg::Group& g,bool forSoldier,std::optional<mod::spawnreg::Vec3> walkAt=std::nullopt,std::optional<mod::spawnreg::Vec3> walkFrom=std::nullopt,double aside=0);
 #endif
     // ---- Beaten in a fight: each member's life (spawnreg.h life::), the registry's Backend::standing and `lifestate` ----
     struct LifeMember {uint32_t id=0;uint64_t actor=0;mod::spawnreg::life::Body body=mod::spawnreg::life::Body::Other;};
@@ -542,7 +542,7 @@ struct Runtime final {
     // start; nudges, forced, puts (mstate): walks started, forced destinations written, times put there (teleported).
     // Each node its steering Patrol advances past is counted in patrolVisits with the native ones (one counter).
     struct Walker {uint64_t actor=0;mod::spawnreg::Patrol patrol;bool aware=false,asleep=false,life=false,speed=false,nativeStalled=false,leashed=false,engaged=false,steering=false,nudged=false;
-        uint64_t nativeSince=0,refusedSince=0,lastNudge=0,movedAt=0;mod::spawnreg::Vec3 movedFrom{};uint32_t nudges=0,forced=0,puts=0;
+        uint64_t nativeSince=0,refusedSince=0,lastNudge=0,movedAt=0;mod::spawnreg::Vec3 movedFrom{};uint32_t nudges=0,forced=0,puts=0,rounds=0;
         // sync=authority: puppet (another game's member here: placed by tickPuppets), slept (its AI asleep by that rule,
         // woken when this game takes it); puppetAt, yaw: the last step; steps, snaps, sleeps, wakes: counters.
         bool puppet=false,slept=false;uint64_t puppetAt=0;double puppetYaw=0;uint32_t puppetSteps=0,puppetSnaps=0,sleeps=0,wakes=0;};
@@ -1619,7 +1619,10 @@ struct Runtime final {
     std::vector<mod::creator::Deed> flyDeeds;std::vector<std::string> flySaved_;std::string flyThen;uint64_t flyShelfAt=0;std::pair<uint64_t,uint64_t> flyEarlierOf{};void flyShelf(bool read);void flyDeed(const std::string& id,uint64_t now);
     void flyOpen();void flyEnd();void flyTick(uint64_t now);void flyBack(FlyReturn);std::string flyText() const;void flyDraw();void flyCamera(const mod::puppet::Transform&);bool flyOverlayNoted=false;
     mod::pad::Gamepad flyPad(uint8_t* mouse=nullptr) const;
-    std::unique_ptr<mod::arena::Painter> arenaPainter;uint64_t arenaCamera=0;std::array<double,3> arenaEye{};bool flycamReady();void placesLook();void placesFrame();bool placesPaint(mod::overlay::Scene&);
+    std::unique_ptr<mod::arena::Painter> arenaPainter;uint64_t arenaCamera=0;std::array<double,3> arenaEye{};
+    // What covers a place the overlay draws (mod_runtime_sight.cpp).
+    struct Solids;std::shared_ptr<Solids> solidsState;void solidsLook(const std::array<double,3>& eye);std::vector<mod::overlay::Part> solids();std::string solidsText() const;void ownCases(const std::vector<mod::carryplace::Placed>&);
+    bool flycamReady();void placesLook();void placesFrame();bool placesPaint(mod::overlay::Scene&);
     void tickFlycam(uint64_t now);void flycamFrame();void flycamStop(const char* why);void flycamObserver(bool on);void flycamStatus(const char* what);
     mod::marker::KeyEdge chatEdge;std::vector<mod::colours::Text> chatLines;std::filesystem::path chatCommand;std::vector<mod::chat::Press> chatScripted;bool chatOpenCommand=false;
     // P: the server page (serverinfo.h, tickServerInfo).

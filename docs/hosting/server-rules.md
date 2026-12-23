@@ -149,7 +149,7 @@ openstrand-server policy --data world.json [--preset friends|solo|public] [--set
 - **`import`**, **`import_cost`**: who may import a [collection](../reference/features/collections.md) (`owner` requires a call signed by
   the owner key), and whether imported structures record carried materials (`materials`; nothing is deducted yet).
 - **`chat`**: `on`: in-game text chat (`Y`) and the quick chat (hold **X**). `quick` (the `public` preset): only the eight ready lines of the quick
-  chat, which everyone reads in their own language and nobody has to watch over. `off`: neither.
+  chat, which everyone reads in their own language and nobody has to watch over. `off`: neither. The main server has `on` (`deploy/vps/install.sh`): read [Safety](../players/safety.md) before you open yours to strangers.
 - **`map`**: shows all players on the map and shares map markers (`pins`). Off in `public` so strangers cannot track
   each other across the world.
 - **`world`**: `server` (the `public` preset) hides structures from the player's own save while playing on this server

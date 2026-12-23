@@ -278,6 +278,9 @@ bool putThere(double offM,uint64_t refusedSince,uint64_t nowMs);
 // was put there after 15 s (live co1). walkOnly: one who comes for the porter is never put beside him, however far he is.
 constexpr double LostM=60.0;constexpr uint64_t NudgeAfterMs=1000,NudgeEveryMs=12000,GiveUpMs=40000;
 constexpr double LegM=60.0,LegOffM=15.0;   // the way laid for a follower: at most this long towards the porter, and laid anew when it ends so far from him
+constexpr double StoodM=3.0,AsideM=14.0;constexpr uint64_t StoodMs=8000;
+// The way for one who stands somewhere on it: not the straight one again but round, `aside` metres to its left (below 0: right).
+std::vector<Vec3> wayRound(const Vec3& from,const Vec3& to,double aside);
 enum class Unstick:uint8_t {None,Nudge,PutThere,Release};
 struct UnstickIn {
     double offM=0;              // from its target, on the ground plane
@@ -288,6 +291,8 @@ struct UnstickIn {
     bool homeLoop=false;        // a follower whose group still has the loop round its place (soldiers get one as they are made): it walks, and is pulled
                                 // back to it for ever (live co3: 53 m from the porter); it is given a way to him at once
     bool walkOnly=false;        // never put there (move.mode=follow with move.engage: Comes for you)
+    uint64_t stoodMs=0;         // walkOnly: how long he has not got StoodM further. The game can take every forced destination and he still stands
+                                // (live co4: a Demens at 37 m for over a minute, not one refusal): judged by his feet, not by the answers
     bool ownPatrol=false;       // its group walks a patrol path of its own (route, hold): never nudged nor released,
                                 // the putThere rule alone (live: route MULEs nudged lost their route visits)
     uint64_t refusedSince=0,lastNudgeMs=0,nowMs=0;   // refusedSince: as putThere (0 none); lastNudgeMs 0: never

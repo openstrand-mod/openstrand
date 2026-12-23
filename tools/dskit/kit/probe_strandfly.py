@@ -511,6 +511,24 @@ def comes(p):
         p.report['comes'][kind] = dict(way=seen, then=after); p.shot(f'comes-{kind}-then'); job('stopped', 'back')
     job('closed', 'close')
 
+def cover(p):
+    # A ring round Sam, seen from low behind him, from his side, from above and while he plays: it goes behind him, not over him.
+    import re
+    show = r'^(STRANDBOX|JOB|FLYCAM) '; x, _, y = (float(v) for v in (OUTDOORS[0], 0, OUTDOORS[1]))
+    job = lambda what, *line, **k: p.command(what, 'puppet.job', ['edit', *line], k.pop('expect', r'^STRANDBOX '), capture=show, kind='native', **k)
+    fly = lambda what, *line, **k: p.command(what, 'puppet.flycam', list(line), r'^FLYCAM ', capture=show, kind='native', stop=False, **k)
+    shapes = lambda text: 'ok' if re.search(r' solid [1-9]\d* bodies, [1-9]\d+ parts, 0 without joints', text or '') else 'unexpected: no shape of him'
+    p.ride('goto', *OUTDOORS); job('a new draft', 'new', expect=r'^STRANDBOX new')
+    job('a checkpoint far off', 'put', 'checkpoint', str(x), '149', str(y - 300), expect=r'placed checkpoint'); job('a zone round him', 'put', 'capture', str(x), '149', str(y), expect=r'placed capture'); job('6 m', 'set', 'radius', '6'); job('nothing chosen', 'sel', 'none')
+    p.pad('F6: up', 'key F6 250', 'wait 2500', expect=r'^STRANDBOX flying', capture=show, stop=True)
+    text = fly('where he is', 'status')[1]; sam = re.search(r' sam (\S+) (\S+) (\S+)', text or ''); sx, sy, sz = (float(v) for v in sam.groups()) if sam else (x, y, 149.)
+    for name, at in (('behind', (0, -4.5, 1.9, 0, -8)), ('side', (-5, 0, 1.6, -90, -6)), ('near', (0.6, -2.4, 1.6, 0, -4)), ('above', (0, -4, 7, 0, -58))):
+        fly(f'the view: {name}', 'goto', f'{sx + at[0]:.2f}', f'{sy + at[1]:.2f}', f'{sz + at[2]:.2f}', str(at[3]), str(at[4])); p.sleep(1.5); p.shot(f'cover-{name}')
+    fly('his shape is known', 'status', judge=shapes)
+    p.pad('F6: back to him', 'key F6 250', 'wait 4000', expect=r'^STRANDBOX ', capture=show)
+    job('played', 'dry', expect=r'^JOB state held -> running', secs=30); p.sleep(3); p.shot('cover-play'); fly('his shape while he plays', 'status', judge=shapes)
+    job('stopped', 'back'); job('closed', 'close')
+
 def walkup(p):
     # A measurement: how those who walk come to the porter from 80 m away. a: alerted, nothing else; r: alerted, on a route laid to him; n: that route, not alerted.
     import json, re, time
@@ -981,6 +999,7 @@ STEPS = [('clear', 'native', 'the game\'s HUD gone while he builds, its notices 
          ('chain', 'native', 'a group that waits for an area and for another group to be beaten, and 10 s more', chain),
          ('ambush', 'native', 'enemies that come to the porter: 60 m ahead of him, and around him', ambush),
          ('caught', 'native', 'BTs catch the porter, and soldiers stand around him once he is free', caught),
+         ('cover', 'native', 'a ring round Sam goes behind him, not over him', cover),
          ('comes', 'native', 'a MULE, a Demens and a soldier that come for the porter on foot', comes),
          ('walkup', 'native', 'a measurement: how MULEs, Demens and soldiers come to the porter from 80 m away', walkup),
          ('enough', 'native', 'others that come once one of two waves is beaten', enough),

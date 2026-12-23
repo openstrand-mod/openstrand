@@ -517,6 +517,9 @@ Unstick unstick(const UnstickIn& in){
 #ifndef MUTANT_SPAWNREG_HOME_LOOP
     if(in.homeLoop&&in.canNudge&&!in.nearPorter&&off>StuckM&&(!in.lastNudgeMs||(in.nowMs>=in.lastNudgeMs&&in.nowMs-in.lastNudgeMs>=NudgeEveryMs)))return Unstick::Nudge;
 #endif
+#ifndef MUTANT_SPAWNREG_STOOD_ON
+    if(in.walkOnly&&in.canNudge&&!in.nearPorter&&off>StuckM&&in.stoodMs>=StoodMs&&(!in.lastNudgeMs||(in.nowMs>=in.lastNudgeMs&&in.nowMs-in.lastNudgeMs>=NudgeEveryMs)))return Unstick::Nudge;
+#endif
     if(!in.refused||in.nearPorter)return Unstick::None;
 #ifndef MUTANT_SPAWNREG_WALKER_PUT
     const bool may=!in.walkOnly;
@@ -536,6 +539,11 @@ Unstick unstick(const UnstickIn& in){
     if(refusing>=NudgeAfterMs&&(!in.lastNudgeMs||in.nowMs<in.lastNudgeMs||in.nowMs-in.lastNudgeMs>=NudgeEveryMs))return Unstick::Nudge;
 #endif
     return Unstick::None;
+}
+std::vector<Vec3> wayRound(const Vec3& from,const Vec3& to,double aside){
+    const double x=to[0]-from[0],y=to[1]-from[1],far=std::hypot(x,y);if(far<1||!aside)return {from,to};
+    const double part=std::min(.5,std::fabs(aside)/far);   // out at about half a right angle, then on to where he goes
+    return {from,{from[0]+x*part-y/far*aside,from[1]+y*part+x/far*aside,from[2]+(to[2]-from[2])*part},to};
 }
 const char* unstickName(Unstick u){
     switch(u){case Unstick::Nudge:return "nudge";case Unstick::PutThere:return "put_there";case Unstick::Release:return "release";default:return "none";}

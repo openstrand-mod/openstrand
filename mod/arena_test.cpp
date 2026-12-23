@@ -38,10 +38,6 @@ int main(){
      Runner n(w,1,Mode::Race);CHECK(!n.afterNext());n.hold(100,9);for(uint64_t m=200;m<900;m+=100){Out o;Sample v;v.ms=m;v.vitals=Vitals::Ok;v.flagsKnown=true;v.at={0,10,0};n.feed(v,o);}
      const auto then=n.afterNext();CHECK(then&&then->first.z==80&&then->second==9&&n.target()->first=="c1");
      arena::Facts h;h.job=&w;h.next=n.target();h.nextRadius=8;h.then=then;arena::Painter e;overlay::Scene u;CHECK(e.paint(h,u)&&u.rings.size()==2&&u.rings[1].radius==9&&u.lines.size()==2&&u.lines[1].arrow&&u.lines[1].points[1][1]>u.lines[1].points[0][1]&&std::fabs(u.lines[1].points[1][0]-60)<.01);}
-    // Someone who stands in front of a place hides it; one behind it, beside the line of sight or behind the camera does not.
-    {overlay::Camera cam;cam.at={0,-5,1.7};const std::vector<overlay::Vec3> me{{0,0,0}},back{{0,20,0}},aside{{3,0,0}},gone{{0,-9,0}};const overlay::Vec3 far{0,12,0.1};
-     auto see=[&](const std::vector<overlay::Vec3>& b,const overlay::Vec3& p){return overlay::clear(cam,b,p,1920,1080);};
-     CHECK(see(me,far)==0&&see(back,far)==1&&see(aside,far)==1&&see(gone,far)==1&&see(me,{0,-1,0})==1);float last=0;for(double x=0;x<4;x+=.1){const float v=see(me,{x,12,0.1});CHECK(v>=last);last=v;}CHECK(last==1);}
     if(failures)return 1;
     std::puts("arena tests passed");return 0;
 }

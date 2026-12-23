@@ -55,7 +55,6 @@ struct Scene {
     double go=0;                                           // when the start is (clock()): it is counted down to, 0 none
     bool play=false;Hint hint;Greeting greeting;Score score;Run run;std::vector<Racer> racers;                          // instead of the editor's
     std::vector<Ring> rings;std::vector<Line> lines;std::vector<Label> labels;
-    std::vector<Vec3> bodies;                              // where people stand: what lies behind them on the ground is not drawn over them
     std::string title;std::vector<Chip> chips;std::string status;bool ready=false;   // the job, and whether it can be played
     std::string action;bool able=false;                     // what the main button does now, and whether it does
     std::string say;bool good=false;uint64_t saidAt=0;      // a message: done, or why not
@@ -68,7 +67,10 @@ struct Scene {
     bool cursor=false;float cx=0,cy=0;                      // the mouse's own pointer, in the catalogue
     std::string waiting;                                    // instead of everything else: on the way somewhere
 };
-struct Camera { Vec3 at{};std::array<float,9> rotation{1,0,0,0,1,0,0,0,1};float fov=70; };   // rows right, forward, up; the field of view across, degrees
+// Something solid between the camera and what is drawn: the hull of its points, `round` metres thicker all round (two points: a
+// limb, eight: a box). What lies behind it is not drawn over it (Cover). silhouette.h makes a person of them.
+struct Part { std::vector<Vec3> at;float round=0; };
+struct Camera { Vec3 at{};std::array<float,9> rotation{1,0,0,0,1,0,0,0,1};float fov=70;std::vector<Part> solid={}; };   // rows right, forward, up; the field of view across, degrees; solid: read in the same moment
 void publish(std::shared_ptr<const Scene>);     // nullptr: nothing is drawn. Said in the player's language (common/tongue.h)
 void speak(Scene&);                             // every line of it in that language; names, songs and what players wrote stay
 unsigned scriptsOf(const Scene&);               // the scripts its words need beyond Latin (tongue.h)
@@ -80,8 +82,20 @@ std::string trouble();                          // why it cannot draw, "" when i
 std::pair<unsigned,unsigned> size();            // the picture's, 0 before the first frame
 // Where a place is on a picture of w by h: x, y and the depth in metres (behind the camera: not above 0).
 std::array<double,3> project(const Camera&,const Vec3&,double w,double h);
-// How much of a place shows past the people who stand in front of it: 0 hidden, 1 clear, between them at their edges.
-float clear(const Camera&,const std::vector<Vec3>& bodies,const Vec3& place,double w,double h);
+// The camera's solid parts as they are on a picture of w by h. The overlay is drawn over the finished picture, so whatever stands in
+// front of a ring has to be left out of it by hand.
+class Cover {
+public:
+    using At=std::array<double,2>;
+    Cover()=default;
+    Cover(const Camera&,double w,double h);
+    float clear(double x,double y,double metres) const;                  // how much shows of a place there, so many metres deep: 0 hidden, 1 clear, between them at an edge
+    bool touches(double x0,double y0,double x1,double y1) const;            // whether any part is near this box
+    std::pair<double,double> along(const At& a,const At& b) const;       // the stretch of a line (0..1) that comes near one; empty: first >= second
+private:
+    struct Flat { std::vector<At> hull;double round=0,metres=0,soft=1,x0=0,y0=0,x1=0,y1=0; };
+    std::vector<Flat> flat_;double x0_=0,y0_=0,x1_=0,y1_=0;
+};
 // Where the catalogue's parts are on a picture of w by h, for the drawing and for the pointer.
 struct Box { float x=0,y=0,w=0,h=0;bool has(float px,float py) const {return px>=x&&px<x+w&&py>=y&&py<y+h;} };
 // How large everything is drawn: as designed for a picture 1080 high, and on a smaller one not smaller than can be read.

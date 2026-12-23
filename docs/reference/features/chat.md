@@ -43,7 +43,7 @@ A quick-chat wheel of eight fixed lines for players without a keyboard in the mo
   also shows over the sender's head on their name tag (`"Name: line"`) for 5 s (`BubbleMs`).
 - Releasing X with nothing picked, pressing **Esc**, or entering a game event, menu, dialogue or text chat cancels
   without sending. At most one quick-chat send per second locally; the server's chat and relay signal rate limits also
-  apply. With the rule `chat=quick`, as on the main server, these lines are all a server takes; with `chat=off` holding X only tells the player. F1 lists `X (hold)  Quick chat`.
+  apply. With the rule `chat=quick` (the `public` preset) these lines are all a server takes; the main server takes both (`chat=on`); with `chat=off` holding X only tells the player. F1 lists `X (hold)  Quick chat`.
 
 Log lines: `QUICKCHAT on: hold X (Y is text chat)`, `QUICKCHAT opened`, `QUICKCHAT closed`, `QUICKCHAT sent: LINE`,
 `QUICKCHAT from NAME: LINE`, `QUICKCHAT held: cooldown`, `QUICKCHAT signal not sent: ...`. `mod_status` has
