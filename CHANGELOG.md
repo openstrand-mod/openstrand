@@ -17,6 +17,7 @@ verification status is in [STATUS.md](STATUS.md).
 - **In your own language:** German, French, Spanish, Brazilian Portuguese, Russian, Japanese, Korean and Simplified Chinese beside English. The launcher and Setup speak the language of Windows; building, F11, matches, messages and the
   mod's pages in the game the one the game is set to. **Settings**, **Language** chooses another. The things of the game have the names its own version in your language gives them. These are first translations, not yet read by players who speak
   them: [corrections](docs/contributing/translating.md) are welcome and need no tools.
+- **Quick chat in everyone's language.** Hold **X** and say "Wait for me": each player reads it in the language of their own game. Not seen live.
 - **Names and jobs in your own letters.** Your name, the names and texts of jobs, collections and searches take letters of any language; until now only plain English ones. **Ctrl** and **V** pastes in every text field in the game,
   for letters its keyboard does not write. The search while building and in F11 finds a thing by its name in your language and in English. Everyone in the group needs this version for it.
 - **A row in two clicks.** Place one thing, hold **Ctrl** and click where its row ends: a fence, a wall or a street of ruins stands there end to end, checkpoints, enemies or cargo evenly between the two ends. **In a row** in the settings changes how

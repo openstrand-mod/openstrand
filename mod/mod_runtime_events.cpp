@@ -112,7 +112,10 @@ namespace mod_runtime {
             chatBox=std::make_unique<mod::chat::Box>(hud,mod::chat::nativeKeyboard(),[this](const std::string& line){chatLink->say(line);},[this](const std::string& row){note(row.c_str());});
             note(keyFree(mod::chat::Key)?"CHAT on: Y\n":"CHAT off: Y is another key of this game's config\n");
         }
-        for(auto& line:chatLink->takeColoured())chatLines.push_back(line);
+        for(auto line:chatLink->takeColoured()){   // a line of the quick chat reaches everyone in his own language
+            const auto body=line.text.size()>line.nameUnits+2?line.text.substr(line.nameUnits+2):std::u16string();
+            for(unsigned i=1;i<=mod::quickchat::Count;++i)if(body==mod::quickchat::wideLine(i))line.text=line.text.substr(0,line.nameUnits+2)+feedWords(body);
+            chatLines.push_back(std::move(line));}
         std::vector<mod::chat::Press> scripted;
         if(commandWaiting(chatCommand)){
             auto text=takeCommand(chatCommand);std::istringstream in(text);std::vector<std::string> words;std::string w;while(in>>w)words.push_back(w);
@@ -648,7 +651,7 @@ namespace mod_runtime {
         // quick_chat: a player's recent quick-chat line shown on his name tag for 5 s (quickchat.h).
         if(config.quickChat&&crowd){std::set<uint64_t> kept;const uint64_t at=mod::nowMs();
             for(auto& n:named)if(n.body&&n.key){kept.insert(n.key);
-                if(auto phrase=quickBubbles.active(n.key,at))n.name=mod::quickchat::tagText(n.name,*phrase);}
+                if(auto phrase=quickBubbles.active(n.key,at))n.name+=u": "+feedWords(mod::quickchat::wideLine(*phrase));}
             quickBubbles.keep(kept);}
         // The nearest far players (not drawn here) at their place on the map, after the bodies in the limit's choice
         // since they are farther (hudmarkers::farNames; key: the mark's id).

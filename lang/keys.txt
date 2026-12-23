@@ -3631,3 +3631,17 @@ shows every key
 the catalogue has everything there is
 L stick
 Click
+
+# ==== Quick chat (hold X): what a player says to the others, short; each reads it in his own language
+Quick chat (release X to send, Esc cancels)
+Ready
+Wait for me
+Over here
+Come look at this
+Thanks
+Need cargo help
+BTs here
+Going to the next knot
+Watching {1}. Press Esc to return.
+Spectating (Esc to return)
+Watching {1}
