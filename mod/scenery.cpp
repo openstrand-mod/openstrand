@@ -7,6 +7,7 @@
 #include <cstring>
 #include <memory>
 #include <stdexcept>
+#include <unordered_map>
 namespace mod::scenery {
 bool parseUuid(const std::string& s,Uuid& out){
     if(s.size()!=32)return false;
@@ -30,7 +31,9 @@ bool identity(const puppet::Transform& t){
     for(size_t i=0;i<9;++i)if(!(std::fabs(t.rotation[i]-(i%4?0.f:1.f))<1e-4f))return false;
     return true;}
 Want want(const std::string& id,const scenerykinds::Kind& k,const std::array<double,3>& at,float yaw,int lift,int tilt,bool soft){
-    Want w;w.id=id;w.location=scenerykinds::location(k);parseUuid(k.uuid,w.uuid);w.soft=soft;
+    // A job asks for the same few hundred files again and again: their names are put together once.
+    static std::unordered_map<const scenerykinds::Kind*,std::pair<std::string,Uuid>> files;auto& f=files[&k];if(f.first.empty()){f.first=scenerykinds::location(k);parseUuid(k.uuid,f.second);}
+    Want w;w.id=id;w.location=f.first;w.uuid=f.second;w.soft=soft;
     w.at=placed({at[0],at[1],at[2]+lift*.1},yaw,float(tilt),{k.x*.1,k.y*.1,-k.up*.1});return w;}
 size_t Set::standing() const {size_t n=0;for(auto& [id,p]:pieces_)n+=p.entity!=0;return n;}
 std::vector<uint64_t> Set::entities() const {std::vector<uint64_t> v;for(auto& [id,p]:pieces_)if(p.entity)v.push_back(p.entity);return v;}
@@ -58,10 +61,12 @@ void Set::step(const std::vector<Want>& wants,const std::array<double,3>& focus,
             const auto still=by.find(i->first);if(!i->second.entity||!i->second.want.kind(*w)||(still!=by.end()&&still->second->kind(i->second.want))||!api_.alive(i->second.entity))continue;
             Piece p=i->second;p.want.id=id;pieces_.erase(i);if(have!=pieces_.end()&&pieces_.count(id)){drop(pieces_[id],"another piece in its place",{});pieces_.erase(id);}
             pieces_.emplace(id,p);break;}
+    // Whether they are all still there is looked at a few at a time: a look is several reads of the game's memory.
+    size_t nth=0;const size_t from=looked_,many=pieces_.size();looked_=many?(looked_+LooksPerStep)%many:0;
     for(auto i=pieces_.begin();i!=pieces_.end();){
-        auto& p=i->second;const auto w=by.find(i->first);
+        auto& p=i->second;const auto w=by.find(i->first);const bool look=(nth+many-from%std::max<size_t>(1,many))%std::max<size_t>(1,many)<LooksPerStep;++nth;
         const char* why=w==by.end()?"not wanted":!w->second->kind(p.want)?"another piece in its place":away(*w->second)>FarMetres?"far away":nullptr;
-        if(!why&&p.entity&&!api_.alive(p.entity)){if(log)log("SCENERY "+i->first+" is gone: built again\n");i=pieces_.erase(i);continue;}
+        if(!why&&look&&p.entity&&!api_.alive(p.entity)){if(log)log("SCENERY "+i->first+" is gone: built again\n");i=pieces_.erase(i);continue;}
         if(why){drop(p,why,log);i=pieces_.erase(i);continue;}
         if(!w->second->place(p.want)){
             if(p.entity){if(!api_.move(p.entity,w->second->at)){drop(p,"it could not be moved",log);i=pieces_.erase(i);continue;}}

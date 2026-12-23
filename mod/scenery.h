@@ -61,7 +61,7 @@ struct Api {
     std::function<void(uint64_t token,uint64_t entity)> end;
 };
 constexpr double NearMetres=700,FarMetres=900;                                 // built within the first, taken away beyond the second
-constexpr unsigned SpawnsPerStep=4,FilesAtOnce=8,Tries=3;
+constexpr unsigned SpawnsPerStep=4,FilesAtOnce=8,Tries=3;constexpr size_t LooksPerStep=16;
 constexpr uint64_t FileMs=30000,EntityMs=15000,KeepFileMs=8000,RetryMs=2000;
 class Set {
 public:
@@ -80,7 +80,7 @@ private:
     struct Failure { Want want;unsigned tries=0;uint64_t at=0;std::string why; };
     void drop(Piece&,const char* why,const Log&);
     void fail(const Want&,const std::string& why,uint64_t now,const Log&);
-    Api api_;std::map<std::string,Piece> pieces_;std::map<std::string,Source> files_;std::map<std::string,Failure> failed_;uint64_t world_=0;
+    Api api_;std::map<std::string,Piece> pieces_;std::map<std::string,Source> files_;std::map<std::string,Failure> failed_;uint64_t world_=0;size_t looked_=0;
 };
 // Windows only; refused (thrown) when the bytes differ from the pinned build's.
 Api nativeApi(discovery::Sampler&,std::function<uint64_t()> porter,std::function<void(const std::string&)> log);

@@ -40,6 +40,10 @@ int main(){
     g.live.clear();for(int i=0;i<6;++i)run(8);CHECK(s.standing()==1&&g.live.size()==1);                  // it went by itself: built again
     w[0].location="ds/wall";for(int i=0;i<6;++i)run(8);CHECK(s.standing()==1&&g.live.size()==1&&g.open.size()==2);   // another piece in its place
     w.clear();for(int i=0;i<3;++i){run(8);now+=KeepFileMs;}CHECK(s.idle()&&g.open.empty()&&g.live.empty());
+    // Of many, each is looked at in its turn: what went by itself is there again soon, and no step looks at all of them.
+    {World m;auto api=m.api();unsigned looks=0;const auto real=api.alive;api.alive=[&](uint64_t e){++looks;return real(e);};Set x(api);std::vector<Want> v;for(int i=0;i<200;++i)v.push_back({"p"+std::to_string(i),"ds/tent",u,placed({i*2.,0,5},0)});
+     uint64_t t=1000;for(int i=0;i<120;++i)x.step(v,{0,0,0},7,t+=100,{});CHECK(x.standing()==200);looks=0;x.step(v,{0,0,0},7,t+=100,{});CHECK(looks<=LooksPerStep);
+     m.live.erase(m.live.begin());for(int i=0;i<30;++i)x.step(v,{0,0,0},7,t+=100,{});CHECK(x.standing()==200&&m.live.size()==200);}
     // What the game does not have, does not send or does not take is tried three times, not for ever, and says why.
     for(int k=0;k<4;++k){World b;b.exists=k!=0;b.fileComes=k!=1;b.entityComes=k!=2;b.fills=k!=3;Set x(b.api());std::vector<Want> v{{"a","ds/none",u,placed({0,0,0},0)}};unsigned told=0;
         for(uint64_t i=0;i<3000;++i)x.step(v,{0,0,0},7,1000+i*100,[&](const std::string& l){told+=l.find("SCENERY a ds/none")==0;});
