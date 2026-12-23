@@ -21,6 +21,10 @@ ver="${1:-$(git -C "$here" describe --tags --always --dirty)}"
 if [[ ! "$ver" =~ ^[A-Za-z0-9][A-Za-z0-9._+-]*$ ]]; then
     echo 'release: the version may contain only letters, digits, dot, underscore, plus or hyphen' >&2; exit 2
 fi
+# A new minor version tells the players what it brought (launcher/whatsnew.cpp): not the last one's points again.
+if [[ "$ver" =~ ^v?([0-9]+\.[0-9]+)\.0$ ]] && ! grep -q "return \"${BASH_REMATCH[1]}\"" "$here/launcher/whatsnew.cpp"; then
+    echo "release: launcher/whatsnew.cpp still tells of $(sed -n 's/.*of(){return "\([0-9.]*\)".*/\1/p' "$here/launcher/whatsnew.cpp"): write what $ver brought first (docs/reference/release.md)" >&2; exit 2
+fi
 name="openstrand-$ver"
 out="${RELEASE_OUT:-$here/local/release}"
 mkdir -p "$out"; out="$(cd "$out" && pwd)"
