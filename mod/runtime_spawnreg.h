@@ -32,7 +32,7 @@ struct Runtime::SpawnRegState {
     struct WalkTold {bool mode=false,late=false;unsigned alerted=0,asleep=0,life=0,speed=0;uint64_t since=0;const uint8_t* config=nullptr;uint64_t from=0;};std::map<uint32_t,WalkTold> walkTold;
     std::map<uint32_t,unsigned> leashMoves,leashPulls,walkNudges;
     // The spawn mode (runtime.h above tickSpawnMode); the lab's switch spawnModeLab stays in runtime.h.
-    bool spawnModeOn=false,spawnModeTold=false,spawnModeFreeing=false;uint64_t spawnModeAt=0,spawnModePorter=0,spawnModeOffAt=0;double spawnModeMb=0,spawnModeOffMb=0;std::vector<std::string> spawnModeKinds;
+    bool spawnModeOn=false,spawnModeEvery=false,spawnModeTold=false,spawnModeFreeing=false;uint64_t spawnModeAt=0,spawnModePorter=0,spawnModeOffAt=0;double spawnModeMb=0,spawnModeOffMb=0;std::vector<std::string> spawnModeKinds;
     std::array<bool,2> arenaLoadMine{};   // the arena load in arenaLoads[boss] is the trap driver's (runtime.h arenaTraps)
     std::array<std::string,2> arenaWhyNoted;
     // The live matrix's (mstate_glue.inc): timings, the reset, its clock, the porter watch (porterstate: a catch seen

@@ -195,6 +195,7 @@ unsigned ownCargo(const Job&);   // how many pieces of cargo the job brings
 unsigned vehiclesOf(const Job&);
 unsigned weatherOf(const Job&);
 unsigned forcesOf(const Job&);
+std::vector<std::string> kindsOf(const Job&);   // whom it places, enemies and bosses: each kind once
 bool wild(const Job&);           // it has forces, machines, powers, gates, rising tar or monsters that are led
 bool outlastOf(const Job&);
 double tarLevel(const Job&,uint64_t ms);   // how high the tar stands so long after the run began (y up)

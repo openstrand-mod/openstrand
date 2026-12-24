@@ -204,7 +204,7 @@ void Runtime::beastCamera(double dt){
     in.mouseDx+=int32_t(stick(pad.rx)*2.2*std::min(dt,mod::flycam::MaxStep)/mod::flycam::MouseRadians);in.mouseDy-=int32_t(stick(pad.ry)*2.2*std::min(dt,mod::flycam::MaxStep)/mod::flycam::MouseRadians);
     flycamView=mod::flycam::step(flycamView,in,dt);
     auto focus=b.led.at();if(b.along)if(const auto p=mod::puppet::readEntityPose(*sampler,b.ref.entity);p.available&&p.coherent)focus=p.position;
-    focus[2]+=b.nature->eye;const auto look=mod::flycam::forward(flycamView);
+    const auto look=mod::flycam::forward(flycamView);const double flat=std::max(.05,std::hypot(look[0],look[1]));focus[0]+=look[1]/flat*b.nature->side;focus[1]-=look[0]/flat*b.nature->side;focus[2]+=b.nature->eye;
     if(b.zoom<.995&&!b.boss)if(const auto t=beastSeat()){const double k=b.zoom*b.zoom*(3-2*b.zoom);for(size_t i=0;i<3;++i)focus[i]=t->position[i]+(i==2?1.3:0)+(focus[i]-t->position[i]-(i==2?1.3:0))*k;}
     flycamView.at=mod::beast::eye(focus,look,std::exp(std::log(NearM)+(std::log(b.far)-std::log(NearM))*b.zoom),[this](const mod::beast::Vec3& from,const mod::beast::Vec3& to){
         const double all=std::sqrt(std::pow(to[0]-from[0],2)+std::pow(to[1]-from[1],2)+std::pow(to[2]-from[2],2));const auto ray=rays();if(!ray)return all;
@@ -330,7 +330,7 @@ void Runtime::tickBeasts(uint64_t now){
     if(beastSits()&&beast->sits)keepSeated(me.entity,SaddleKind);
     p.near=nullptr;p.metres=1e9;const bool walks=me.pose.available&&!inEvent&&cache.available&&!localVehicle.riding&&!rider.riding()&&!beastSits();
     if(walks)for(auto& f:p.all){const auto* n=mod::beast::of(f.ref.type);if(!n)continue;const auto o=p.others.find(f.key);const bool led=o!=p.others.end()&&now<o->second.h.at+LedStaleMs;if(led&&f.boss)continue;
-        const double m=std::hypot(f.at[0]-me.pose.position[0],f.at[1]-me.pose.position[1]);if(m<n->blows[0].wide+5&&m<p.metres){p.near=&f;p.led=led;p.metres=m;}}
+        const double m=std::hypot(f.at[0]-me.pose.position[0],f.at[1]-me.pose.position[1]);if(m<n->near&&m<p.metres){p.near=&f;p.led=led;p.metres=m;}}
     // Who led it is gone: the one behind has it now.
     if(beast&&beast->along)if(const auto o=p.others.find(beast->key);o==p.others.end()||now>=o->second.h.at+LedStaleMs){std::string why;if(!beastLead(why)){note(("BEAST not led on: "+why+"\n").c_str());beastDrop("nobody leads it");}}
     const bool key=!chatTyping.load()&&((config.passengerKey&&rawKeyDown(config.passengerKey))||(flyPad().buttons&0x8000));   // Y / triangle on a controller
@@ -419,11 +419,11 @@ bool Runtime::beastPaint(mod::overlay::Scene& scene,bool pad){
     const auto ring=[&](const std::array<double,3>& at,double wide,uint32_t color,bool strong){mod::overlay::Ring r;r.at={at[0],at[1],at[2]+.15};r.radius=float(wide);r.color=color;r.width=strong?4.f:2.5f;r.wall=strong?1.6f:0;r.strong=strong;scene.rings.push_back(r);};
     bool rings=false;const uint64_t now=mod::nowMs();
     if(beastLeads()){auto& b=*beast;const auto& w=b.nature->blows;const bool strikes=b.out.blow>=0&&w[size_t(b.out.blow)].aims&&b.out.ms<w[size_t(b.out.blow)].hitMs;
-        if(strikes){ring(b.struck,w[size_t(b.out.blow)].wide,0xffff6b5e,true);rings=true;}
+        if(strikes){ring(b.struck,w[size_t(b.out.blow)].wide,0xff5e6bff,true);rings=true;}
         else if(b.aim&&w[0].aims){const auto& at=b.led.at();const double x=(*b.aim)[0]-at[0],y=(*b.aim)[1]-at[1],d=std::max(.01,std::hypot(x,y));if(d<=w[0].reach){ring(*b.aim,w[0].wide,0xffffe08b,false);rings=true;}
             if(w[1].aims&&d<=w[1].reach+20){const double to=std::min(d,w[1].reach);const std::array<double,3> p{at[0]+x/d*to,at[1]+y/d*to,(*b.aim)[2]};if(d>w[0].reach)ring(p,w[1].wide,0xc0ffe08b,false);rings=true;}}}
     if(beastPack)for(auto& [key,o]:beastPack->others){const auto* f=beastPack->of(key);const auto* n=f?mod::beast::of(f->ref.type):nullptr;if(!n||!o.striking||now>o.h.at+LedStaleMs||o.blow>=mod::beast::Blows)continue;
-        const auto& w=n->blows[size_t(o.blow)];if(w.aims&&now<o.strikeAt+w.hitMs){ring(o.struck,w.wide,0xffff6b5e,true);rings=true;}}
+        const auto& w=n->blows[size_t(o.blow)];if(w.aims&&now<o.strikeAt+w.hitMs){ring(o.struck,w.wide,0xff5e6bff,true);rings=true;}}
     if(beast&&beast->along){scene.keys.push_back({pad?"Y":keyName(config.passengerKey),"Get off"});return true;}
     if(beastLeads()&&beast->key){auto& k=scene.keys;const auto& w=beast->nature->blows;if(w[0].name)k.push_back({pad?"R2":"Left mouse button",w[0].name});if(w[1].name)k.push_back({pad?"L2":"Right mouse button",w[1].name});if(w[2].name)k.push_back({pad?"X":"Space",w[2].name});if(beast->nature->flies)k.push_back({pad?"X / B":"Space / C","Up and down"});k.push_back({pad?"R3":"Wheel","Nearer, farther"});k.push_back({pad?"Y":keyName(config.passengerKey),beast->boss?"Leave it":"Get off"});return true;}
     if(beastPack&&beastPack->near){scene.keys.push_back({pad?"Y":keyName(config.passengerKey),beastPack->near->boss?"Be the monster":beastPack->led?"Ride along":"Climb on its back"});return true;}

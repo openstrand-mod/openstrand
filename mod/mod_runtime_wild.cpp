@@ -428,6 +428,13 @@ void Runtime::tickWild(uint64_t now){
     else if(verb=="sea"){   // sea RADIUS [AHEAD] [ASIDE] [WEIGHT]: a sea of tar seen as far as that round the place so far north and east of him; sea off
         if(what=="off")w.seaLab.reset();else{const auto p=mod::puppet::readEntityPose(*sampler,anchorNow().entity);if(p.available){w.seaLab=mod::tarsea::Disc{{p.position[0]+num(3,0),p.position[1]+num(2,0),p.position[2]},num(1,mod::tarsea::All)};w.seaMost=num(4,1);}}
         o<<"sea "<<what;if(w.seaLab)o<<" round "<<w.seaLab->middle[0]<<" "<<w.seaLab->middle[1];}
+    else if(verb=="under"){   // under [R]: what he stands on, and the nearest places within R metres that are no bare ground (their surface, layer and how far it stands over the land)
+        const auto p=mod::puppet::readEntityPose(*sampler,anchorNow().entity);const auto ray=rays();o<<"under"<<std::fixed<<std::setprecision(2);
+        const auto look=[&](double x,double y,double up,double down){std::vector<std::pair<double,int>> v;if(ray)if(const auto h=ray({x,y,p.position[2]+up},{x,y,p.position[2]-down},mod::groundz::WalkLayer))for(auto& q:*h)v.push_back({q.at[2],q.layer});std::sort(v.begin(),v.end(),[](auto& a,auto& b){return a.first>b.first;});return v;};
+        if(p.available)for(auto& [z,l]:look(p.position[0],p.position[1],.6,6))o<<" "<<z<<"/"<<l;
+        std::vector<std::pair<double,std::string>> near;const double r=num(1,0);if(p.available)for(double x=-r;x<=r&&r>0;x+=1)for(double y=-r;y<=r;y+=1){const auto v=look(p.position[0]+x,p.position[1]+y,12,20);double land=-1e9;for(auto& [z,l]:v)if(l==mod::groundz::LandLayer)land=std::max(land,z);
+            if(!v.empty()&&v[0].second!=mod::groundz::LandLayer&&land>-1e8&&v[0].first>land+.5){std::ostringstream t;t<<std::fixed<<std::setprecision(1)<<" | "<<p.position[0]+x<<" "<<p.position[1]+y<<" "<<v[0].first<<" layer "<<v[0].second<<" over "<<v[0].first-land;near.push_back({std::hypot(x,y),t.str()});}}
+        std::sort(near.begin(),near.end());for(size_t i=0;i<near.size()&&i<12;++i)o<<near[i].second;}
     else if(verb=="trace"){w.traceUntil=now+uint64_t(num(1,5000));o<<"trace "<<what;}
     else if(verb!="status"){note("WILD unknown line\n");return;}
     // What the game has now: his mover, the world, and the vehicle's own numbers.

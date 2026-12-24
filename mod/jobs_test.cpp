@@ -48,7 +48,7 @@ static std::string replaceOnce(std::string s,const std::string& a,const std::str
 static void wildThings(){
     const std::string plain=R"({"format":4,"name":"W","start":{"at":[0,0,0]},"checkpoints":[{"id":"c1","at":[50,0,0]}],"objects":[OBJ],"stages":[{"id":"s1","objectives":[{"reach":["c1"]}]}]POW})";
     auto with=[&](const std::string& o,const std::string& p){return replaceOnce(replaceOnce(plain,"OBJ",o),"POW",p);};
-    const Job none=must(with("",""));CHECK(!wild(none)&&canonical(none).find("{\"format\":4,")==0&&canonical(none).find("powers")==std::string::npos);
+    const Job none=must(with("",""));CHECK(!wild(none)&&kindsOf(none).empty()&&canonical(none).find("{\"format\":4,")==0&&canonical(none).find("powers")==std::string::npos);
     CHECK(canonical(must(replaceOnce(with("",""),"\"format\":4","\"format\":5")))==canonical(none));   // nothing wild in it: the same job, the same digest
     const Job j=must(with(R"({"id":"o1","asset":"launch_pad","at":[1,2,3],"yaw":90,"tilt":60,"strength":300},{"id":"o2","asset":"well","at":[9,0,9],"radius":50},{"id":"o3","asset":"truck","at":[5,0,5],"machine":{"jets":40,"wings":true,"wheels":35}},{"id":"o4","asset":"truck","at":[8,0,8],"machine":{}})",R"(,"powers":{"leap":120,"again":2,"glide":true})"));
     CHECK(wild(j)&&forcesOf(j)==2&&vehiclesOf(j)==2&&j.objects[0].force=="launch_pad"&&j.objects[0].tilt==60&&j.objects[0].yaw==90&&j.objects[0].spawn.spread==4&&j.objects[1].strength==14&&j.objects[1].spawn.spread==50&&j.objects[2].machine.jets==40&&j.objects[2].machine.wings&&!j.objects[2].machine.hover&&j.objects[2].machine.wheels==35&&j.objects[3].machine.plain());
@@ -677,7 +677,7 @@ static void trapOptions(){
      CHECK(canonical(must(canonical(k)))==canonical(k)&&canonical(k).find("\"paths\":[]")!=std::string::npos);
      CHECK(mod::jobaction::line(a,0,9)&&mod::jobaction::line(a,0,9)->text=="spawn quad 2 1330 216 200 hold spread 20 tag 9 move.radius=25 weather=off until.seconds=600");}
     // Led by a player: for the monsters alone, and one of the wild things.
-    {Job k=must(optionsJob("{\"lead\":\"ride\"}"));const Action& a=k.triggers[0].actions[0];CHECK(a.options.get("lead")=="ride"&&wild(k)&&canonical(k).find("{\"format\":5,")==0&&canonical(must(canonical(k)))==canonical(k));
+    {Job k=must(optionsJob("{\"lead\":\"ride\"}"));const Action& a=k.triggers[0].actions[0];CHECK(a.options.get("lead")=="ride"&&wild(k)&&kindsOf(k)==std::vector<std::string>{"quad"}&&canonical(k).find("{\"format\":5,")==0&&canonical(must(canonical(k)))==canonical(k));
      CHECK(mod::jobaction::line(a,0,9)&&mod::jobaction::line(a,0,9)->text.find(" lead=ride")!=std::string::npos&&mod::trapopts::unbuilt(a.options,"quad",mod::spawnkinds::Behaviour::Roam).empty());
      CHECK(!wild(must(optionsJob("{\"lead\":\"no\"}"))));Options o;CHECK(mod::trapopts::put(o,"lead","boss").empty()&&!mod::trapopts::check(o,"soldier",mod::spawnkinds::Behaviour::Roam).empty()&&mod::trapopts::check(o,"titan",mod::spawnkinds::Behaviour::Roam).empty());}
     {Job k=must(optionsJob("{\"move\":{\"mode\":\"route\",\"route\":\"r1\"}}",path));

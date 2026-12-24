@@ -175,25 +175,33 @@ namespace mod_runtime {
 #endif
 #ifndef MOD_FAKE_NETWORK
     void Runtime::tickSpawnMode(uint64_t now){
-        bool job=false;
-        if(jobGlue)if(const auto* r=jobGlue->runner())job=r->state()==mod::jobs::State::Running||r->state()==mod::jobs::State::Suspended||r->state()==mod::jobs::State::Held||r->state()==mod::jobs::State::Ready;
+        bool job=false;const auto* r=jobGlue?jobGlue->runner():nullptr;
+        if(r)job=r->state()==mod::jobs::State::Running||r->state()==mod::jobs::State::Suspended||r->state()==mod::jobs::State::Held||r->state()==mod::jobs::State::Ready;
         const auto l=spawnLook();const auto going=worldGoing();
         const bool world=l.loaded&&!going.first&&!going.second&&l.porter;
         // The Strandbox counts while it is shown or a draft is open (its key, F6 by default, is a keyboard key read with
         // the mod's key reader: it needs config strandbox, and a pad script's controller input does not press it), and
         // `spawnmode on` holds the mode without it (the lab's and the tests').
         const bool open=editor&&(editor->shown()||editor->active());
-        const bool want=(config.spawnPreload||spawnModeLab)&&config.puppetProbe&&!cargoCommand.empty()&&(open||job||spawnModeLab)&&world&&(!regState->spawnModeOn||l.porter==regState->spawnModePorter);
+        // Whose files: every kind's for the Strandbox, where any may be placed next; for a job those of whom it places, and none where it places nobody.
+        const bool every=open||spawnModeLab;std::vector<const mod::spawnkinds::Kind*> kinds;
+        if(every&&!regState->spawnModeEvery){for(size_t i=0;i<mod::spawnkinds::count();++i)kinds.push_back(mod::spawnkinds::at(i));}
+        else if(job&&!regState->spawnModeOn)for(auto& name:mod::jobs::kindsOf(r->job()))kinds.push_back(mod::spawnkinds::find(name=="ghost"?"octopus":name));   // the ghost comes from the octopus's arena
+        const bool want=(config.spawnPreload||spawnModeLab)&&config.puppetProbe&&!cargoCommand.empty()&&(every||job)&&world&&(regState->spawnModeOn?l.porter==regState->spawnModePorter:!kinds.empty());
+        const auto hold=[&]{size_t n=0;for(const auto* k:kinds){if(!k||!mod::spawnkinds::ready(*k)||std::find(regState->spawnModeKinds.begin(),regState->spawnModeKinds.end(),k->name)!=regState->spawnModeKinds.end())continue;
+                if(const auto b=mod::bossapi::kindNamed(k->name)){if(*b==mod::bossapi::Kind::Ghost)continue;bossFront.hold(*b);regState->spawnModeKinds.push_back(k->name);++n;}
+                else if(spawnFront.hold(k->name)){regState->spawnModeKinds.push_back(k->name);++n;}}
+            regState->spawnModeEvery=every;return n;};
         if(want&&!regState->spawnModeOn){
             spawnRegSetup();regState->spawnModeOn=true;regState->spawnModeTold=false;regState->spawnModeAt=now;regState->spawnModePorter=l.porter;regState->spawnModeMb=processMb();regState->spawnModeKinds.clear();
             spawnFront.holdPool(config.spawnPool);bossFront.poolHeadroom(config.spawnBossPool);spawnerState->bossPoolAsk=std::max(spawnerState->bossPoolAsk,config.spawnBossPool);
-            size_t n=0;const size_t all=mod::spawnkinds::count();
-            for(size_t i=0;i<all;++i){const auto* k=mod::spawnkinds::at(i);if(!k||!mod::spawnkinds::ready(*k))continue;
-                if(const auto b=mod::bossapi::kindNamed(k->name)){if(*b==mod::bossapi::Kind::Ghost)continue;bossFront.hold(*b);regState->spawnModeKinds.push_back(k->name);++n;}
-                else if(spawnFront.hold(k->name)){regState->spawnModeKinds.push_back(k->name);++n;}}
+            const size_t n=hold();
             std::ostringstream o;o<<std::fixed<<std::setprecision(0)<<"SPAWNMODE on ("<<(spawnModeLab?"spawnmode on":job?"a job":"the Strandbox")<<"): "<<n<<" kinds' files loading, pools "<<config.spawnPool<<" (humans) and "
                 <<config.spawnBossPool<<" (catchers); MULEs, Demens and BTs are resident or stream with their group; memory "<<regState->spawnModeMb<<" MB\n";note(o.str().c_str());}
+        else if(want&&every&&!regState->spawnModeEvery){   // the Strandbox opens over a job
+            const size_t n=hold();regState->spawnModeTold=false;regState->spawnModeAt=now;regState->spawnModeMb=processMb();note(("SPAWNMODE the Strandbox too: "+std::to_string(n)+" more kinds' files loading\n").c_str());}
         else if(!want&&regState->spawnModeOn){
+            regState->spawnModeEvery=false;
             spawnFront.releaseHolds();bossFront.releaseHolds();regState->spawnModeOn=false;regState->spawnModeFreeing=world;regState->spawnModeOffAt=now;regState->spawnModeOffMb=processMb();
             std::ostringstream o;o<<std::fixed<<std::setprecision(0)<<"SPAWNMODE off"<<(world?"":" (a world change)")<<": giving every idle load back (the sharers of a unit first); memory "<<processMb()<<" MB\n";note(o.str().c_str());}
         if(regState->spawnModeFreeing&&!regState->spawnModeOn){   // every load of the mode given back (the sharers first, then their owners)

@@ -25,7 +25,8 @@ enum { Quick=0,Great=1,Leap=2,Blows=3 };
 struct Nature {
     uint8_t type;const char* kind;                    // kind: spawnkinds.h
     double walk,run,turn,push;                        // metres a second; degrees a second at a walk; metres a second each second
-    double far,eye;                                   // the camera: how far behind it, and how high the place it looks at
+    double far,eye,side;                              // the camera: how far behind it, how high the place it looks at, and how far to the right of its middle (one that aims must not stand before what it aims at)
+    double near;                                      // so near he may climb on
     double up,back;                                   // the rider, where no joint of it is known: how high, how far behind its middle
     bool flies;double high,climb;                     // it may leave the ground: so far over it, so fast up and down
     double drop;                                      // what flies strikes so far down

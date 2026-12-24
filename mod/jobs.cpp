@@ -247,6 +247,14 @@ bool outlastOf(const Job& j){for(auto& s:j.stages)for(auto& o:s.objectives)if(o.
 double tarLevel(const Job& j,uint64_t ms){
     const uint64_t wait=uint64_t(j.tar.wait)*1000;const double up=ms>wait?double(ms-wait)/60000*j.tar.rise:0;return j.start.at.y+std::min(double(j.tar.to),j.tar.from+up);}
 double tarSpread(const Job& j,uint64_t ms){const uint64_t wait=uint64_t(j.tar.wait)*1000;return ms>wait?double(ms-wait)/60000*j.tar.spread:0;}
+std::vector<std::string> kindsOf(const Job& j){
+    std::set<std::string> v;const auto take=[&](const Action& a){
+        if(a.kind==ActionKind::Spawn&&!a.spawn.empty())v.insert(a.spawn);
+        else if(a.kind==ActionKind::Catcher||(a.kind==ActionKind::BossTrap&&a.boss=="catcher")){v.insert("octopus");v.insert("quad");}   // either may come
+        else if(a.kind==ActionKind::BossTrap&&!a.boss.empty())v.insert(a.boss);};
+    for(auto& o:j.objects)if(!o.fixed())take(o.spawn);
+    for(auto& t:j.triggers)for(auto& a:t.actions)take(a);
+    return {v.begin(),v.end()};}
 bool wild(const Job& j){if(!j.powers.none()||j.tar.on||outlastOf(j))return true;for(auto& c:j.checkpoints)if(c.gate.on)return true;const auto led=[](const Action& a){return a.kind==ActionKind::Spawn&&a.options.has("lead");};
     for(auto& o:j.objects)if(!o.force.empty()||!o.machine.plain()||led(o.spawn))return true;
     for(auto& t:j.triggers)for(auto& a:t.actions)if(led(a))return true;
