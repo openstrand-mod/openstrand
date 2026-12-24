@@ -47,7 +47,7 @@ inline const Def* table(size_t& n){
         {"life",Type::Int,"",10,1000,"100","","life (% of the kind's)","enemy"},
         {"damage",Type::Int,"",10,1000,"100","","damage to the porter (% of the kind's)","enemy"},
         {"mercy",Type::Bool,"",0,0,"false","","a catch never kills","enemy"},
-        {"lead",Type::Enum,"no|ride|boss",0,0,"no","titan,whale,octopus,quad,ghost","who leads it: its own mind, whoever climbs on its back (ride), or the player who is it (boss)","enemy"},
+        {"lead",Type::Enum,"no|ride|boss",0,0,"no","titan,whale,octopus,quad","who leads it: its own mind, whoever climbs on its back (ride), or the player who is it (boss)","enemy"},
         {"weather",Type::Enum,"on|off",0,0,"on","","off: a catcher fight's own rain and fog kept off","enemy"},
         {"tar.encounter",Type::Int,"",10,2000,nullptr,"","the fight's tar radius (m)","enemy"},
         {"tar.annihilation",Type::Int,"",10,2000,nullptr,"","the fight's annihilation radius (m)","enemy"},
@@ -239,7 +239,7 @@ inline std::string unbuilt(const Options& o,const std::string& kind,spawnkinds::
         else if(name=="tar.encounter")built=listed("whale,octopus,quad,ghost",kind);
         else if(name=="tar.structures")built=listed("titan,whale,octopus,quad,ghost",kind);   // sink: the game's own; spare (the default): tarstructs.h's hook
         else if(((name=="aware"&&value=="calm")||name=="move.engage")&&listed("titan,whale,octopus,quad,ghost",kind))built=true;
-        else if(name=="lead")built=listed("titan,whale,octopus,quad,ghost",kind);
+        else if(name=="lead")built=listed("titan,whale,octopus,quad",kind);   // the ghost ends its fight when somebody comes near
         else if(name=="kind.dive"||name=="kind.fly")built=kind=="whale"&&value=="false";
         else if(name=="aware"||name=="move.mode"||name=="move.route"||name=="move.engage")built=listed(Walking,kind);   // the walking kinds' AI (spawnreg.h patrols, mod.cpp)
         else if(name.rfind("until.",0)==0||name.rfind("respawn.",0)==0||name.rfind("wave.",0)==0||name=="wait")built=true;

@@ -43,7 +43,7 @@ std::array<float,9> facing(double yaw){const float s=float(std::sin(yaw/Deg)),c=
 }
 struct Runtime::Wild {
     // Sam.
-    mod::leap::Tune tune;mod::leap::Leaper leaper;uint64_t porter=0;bool can=false,held=false;std::optional<float> weight;uint64_t weighed=0;   // can: he may leap; weighed: the mover whose weight is changed
+    mod::leap::Tune tune;mod::leap::Leaper leaper;uint64_t porter=0;bool can=false,held=false;std::optional<float> weight;uint64_t weighed=0;uint8_t weighedOn=1;float weighedShare=1;   // can: he may leap; weighed: the mover whose weight is changed, and what the game had there
     std::vector<mod::field::Field> fields;
     // The vehicle.
     mod::machine::Machine machine;mod::machine::Tune parts;std::map<uint64_t,mod::truckworks::Works> works;std::map<uint64_t,double> drawn;mod::truckworks::Want want;uint64_t vehicle=0;mod::machine::Out last;
@@ -77,8 +77,9 @@ void Runtime::wildWeight(uint64_t porter,std::optional<float> share){
     auto& w=*wild;uint64_t mover=0,vt=0;namespace wp=mod::wildpins;
     if(!porter||!sampler->read(porter+mod::game::Entity::Mover,&mover,8)||!mover||!sampler->read(mover,&vt,8)||vt!=sampler->base+mod::game::DSPlayerMover::Vtable){w.weighed=0;return;}
     uint8_t on=0;float now=1;if(!sampler->read(mover+wp::MoverOwnWeight,&on,1)||!sampler->read(mover+wp::MoverWeight,&now,4))return;
-    if(share){const float f=std::clamp(*share,0.f,20.f);const uint8_t yes=1;if(now!=f)liveWrite(mover+wp::MoverWeight,&f,4);if(!on)liveWrite(mover+wp::MoverOwnWeight,&yes,1);w.weighed=mover;}
-    else if(w.weighed==mover){const float one=1;const uint8_t no=0;liveWrite(mover+wp::MoverWeight,&one,4);liveWrite(mover+wp::MoverOwnWeight,&no,1);w.weighed=0;}
+    // The game has the byte set with a whole share on foot. Left off, he walks as before, and the first time he falls he hangs there for good.
+    if(share){const float f=std::clamp(*share,0.f,20.f);const uint8_t yes=1;if(w.weighed!=mover){w.weighedOn=on;w.weighedShare=std::isfinite(now)?now:1;}if(now!=f)liveWrite(mover+wp::MoverWeight,&f,4);if(!on)liveWrite(mover+wp::MoverOwnWeight,&yes,1);w.weighed=mover;}
+    else if(w.weighed==mover){liveWrite(mover+wp::MoverWeight,&w.weighedShare,4);liveWrite(mover+wp::MoverOwnWeight,&w.weighedOn,1);w.weighed=0;}
 }
 // How far he has fallen, by the game's reckoning: from the place where his fall began (mover+0x220, x y z) to where he is, or what +0xe4 says if that is more
 // (0x36072b0). It begins anew in every frame of a flight. The height it had: for the log.

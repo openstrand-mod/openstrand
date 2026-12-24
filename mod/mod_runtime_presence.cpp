@@ -464,7 +464,7 @@ namespace mod_runtime {
         if(kind==mod::passenger::CartKind||!p||!passengerApi.seated||!riderStill.hold(porter,passengerApi.still))return;
         p->loaded=true;
 #ifndef MOD_MUTANT_RIDER_STANDS
-        if(passengerApi.seated(porter,p))noteLimited("rider-still",2000,"PASSENGER sits: his falling, walking and resting are held off");
+        if(passengerApi.seated(porter,p)){riderSeated=true;noteLimited("rider-still",2000,"PASSENGER sits: his falling, walking and resting are held off");}   // riderSeated: whoever is seated here is stood up again (left in the pose, his next landing never ended)
 #endif
     }
     void Runtime::standRider(uint64_t porter){
