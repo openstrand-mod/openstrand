@@ -62,6 +62,7 @@ This is your base. Nobody is hurt in it.	这是你的基地。在里面谁都不
 {*1} knocked you out.	{*1}把你击晕了。
 You are knocked out.	你被击晕了。
 You knocked out {*1}: +{#2} points.	你击晕了{*1}：+{#2}分。
+You knocked out {*1}.	你击晕了{*1}。
 {*1} knocked out {*2}.	{*1}击晕了{*2}。
 {*1} is knocked out.	{*1}被击晕了。
 Players shoot each other	玩家会互相射击

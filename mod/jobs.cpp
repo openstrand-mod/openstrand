@@ -1630,7 +1630,7 @@ void Runner::remote(const TeamEvent& e,Out& out){
         if(!field_.apply(e)||state_!=State::Running)return;
         if(e.kind==EventKind::Out){   // whoever hit him last has the points for it
             uint64_t by=0;if(e.arg&&foe(e.player)&&e.arg==playerTag(self_))by=self_;else if(e.arg)for(auto id:field_.members())if(id!=e.player&&playerTag(id)==e.arg)by=id;
-            if(by==self_&&shoots(job_)&&pointsOf(job_,stage_))points_=std::min(points_+PointsKnock,65535u);
+            if(by==self_&&(shoots(job_)||bossOf(job_)||job_.powers.giant)&&pointsOf(job_,stage_))points_=std::min(points_+PointsKnock,65535u);
             out.knocks.push_back({e.player,by});return;}
         if(e.kind!=EventKind::Trigger||(sides()&&side(e.player)==side()))return;
         const unsigned t=triggerOf(e.arg);if(t>=job_.triggers.size())return;
@@ -1639,6 +1639,7 @@ void Runner::remote(const TeamEvent& e,Out& out){
         return;}
     if(!convoy_.apply(e))return;
     if(state_!=State::Running&&state_!=State::Suspended)return;
+    if(e.kind==EventKind::Out){out.knocks.push_back({e.player,0});return;}      // they play together: nobody's doing
     if(e.kind==EventKind::Started)out.notes.push_back({"A player joined the convoy.",false});
     // A convoy's spawn trap (trapsync): a member's boss life lowers this game's copy; beaten or given back in a member's
     // game: this game's copy given back, and beaten counts as cleared here (once for the convoy).

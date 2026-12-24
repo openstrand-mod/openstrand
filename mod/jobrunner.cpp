@@ -238,7 +238,8 @@ void Glue::handle(jobs::Out& o,const jobaction::Facts& f,uint64_t now,const jobs
     for(auto& t:o.traps)trapSync(t);
     for(auto& k:o.knocks){   // who is out, and whose doing it is
         const auto name=[&](uint64_t id){const auto i=names_.find(id);return i==names_.end()||i->second.empty()?std::string("Somebody"):i->second;};
-        say(k.who==self_?k.by?name(k.by)+" knocked you out.":std::string("You are knocked out."):k.by==self_?"You knocked out "+name(k.who)+": +"+std::to_string(jobs::PointsKnock)+" points.":k.by?name(k.by)+" knocked out "+name(k.who)+".":name(k.who)+" is knocked out.",k.who==self_);}
+        const bool scores=jobs::shoots(runner_->job())||jobs::bossOf(runner_->job())||runner_->job().powers.giant;
+        say(k.who==self_?k.by?name(k.by)+" knocked you out.":std::string("You are knocked out."):k.by==self_?"You knocked out "+name(k.who)+(scores?": +"+std::to_string(jobs::PointsKnock)+" points.":std::string(".")):k.by?name(k.by)+" knocked out "+name(k.who)+".":name(k.who)+" is knocked out.",k.who==self_);}
     for(auto& d:o.actions){
         if(d.story){   // the story entry's start: its own lines and gates (jobaction.h storyLine)
             const auto& e=runner_->story();if(!e)continue;

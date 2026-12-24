@@ -194,6 +194,7 @@ void Runtime::shotAt(uint64_t player,const mod::shotrules::Shot& s,uint64_t now)
     if(++st.claimsNoted<=24||st.claimsNoted%50==0){char b[220];std::snprintf(b,sizeof b,"SHOTAT round of %llu, weapon %u: %s, %.2f m from him, %.0f m away, blood %.0f\n",(unsigned long long)player,unsigned(s.weapon),sh::name(v.why),v.metres,v.along,double(v.blood));note(b);}}
 // Who hit him last, a moment ago: his knock-out is that one's.
 uint64_t Runtime::shotLast(uint64_t now){auto& st=*shotsState;const uint64_t by=st.hitAt&&now<st.hitAt+8000?st.hitBy:0;st.hitAt=0;return by;}
+void Runtime::shotBy(uint64_t player,uint64_t now){auto& st=*shotsState;st.hitBy=player;st.hitAt=now;}
 void Runtime::shotBack(uint64_t now){shotsState->backAt=now;}
 // The lab: rounds sent as his own weapon's are, at the nearest foe that is drawn here, whom they are turned onto; no bullet of the game flies in this game.
 void Runtime::shotTest(unsigned what){

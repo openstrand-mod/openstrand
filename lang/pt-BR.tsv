@@ -59,6 +59,7 @@ This is your base. Nobody is hurt in it.	Esta é a sua base. Ninguém se fere de
 {*1} knocked you out.	{*1} nocauteou você.
 You are knocked out.	Você foi nocauteado.
 You knocked out {*1}: +{#2} points.	Você nocauteou {*1}: +{#2} pontos.
+You knocked out {*1}.	Você nocauteou {*1}.
 {*1} knocked out {*2}.	{*1} nocauteou {*2}.
 {*1} is knocked out.	{*1} foi nocauteado.
 Players shoot each other	Os jogadores atiram uns nos outros

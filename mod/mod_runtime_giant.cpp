@@ -100,7 +100,7 @@ void Runtime::giantsFrame(uint64_t now){
         b.at=p.position;b.atUs=us;
         if(!on||!walks||b.grow.now()<k*1.5||now<g.thrownAt+AgainMs)continue;
         if(const auto u=mod::giant::under(p.position,b.grow.now(),b.speed,fell,me.pose.position)){g.thrownAt=now;note(("GIANT player "+std::to_string(id)+(fell>0?" lands beside him":" treads on him")+", part "+std::to_string(u->part)+"\n").c_str());
-            wildToss(me.pose.position,u->speed);if(run->mode()!=mod::jobs::Mode::Coop)wildHurt(float(TroddenPart*u->part),"trampled by the giant",now);}}
+            wildToss(me.pose.position,u->speed);if(run->mode()!=mod::jobs::Mode::Coop)wildHurt(float(TroddenPart*u->part),"trampled by the giant",now,id);}}
     if(!on){bool all=true;for(auto i=g.bodies.begin();i!=g.bodies.end();){if(i->second.grow.still()&&i->second.grow.now()==1)i=g.bodies.erase(i);else{all=false;++i;}}
         if(all&&!(g.camera&&g.camera->held())){giantsEnd();return;}}
     if(now>=g.sweptAt+2000){g.sweptAt=now;if(auto* h=mod::animpose::hook();h&&h->sized())h->sweep([this](uint64_t model,uint64_t entity){uint64_t m=0;return sampler->read(entity+mod::game::Entity::Model,&m,8)&&m==model;});}   // bodies that are gone

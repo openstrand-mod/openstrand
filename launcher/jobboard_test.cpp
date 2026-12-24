@@ -106,6 +106,10 @@ int main(int argc,char** argv){
         st::usePolicy(s,full);require_exit_msg(refuses([&]{launcher::config(s);}),"opted in under stamina: a server now on full asks again");
         jb::use(s,qf);cfg=mod::parseConfig(launcher::config(s));require_exit_msg(cfg.hostile&&cfg.hostileDamage=="full","opted in under full: the mod gets that consent");
         st::usePolicy(s,stamina);require_exit_msg(refuses([&]{launcher::config(s);}),"opted in under full: the server changed to stamina, asks again");
+        // What the job says: the default of a server; a shoot-out is played there and nowhere on stamina only, and the mod gets just that consent, also for a player of an open server who queued nothing.
+        {auto byJob=level("job","Hostile mode, as the job says.");const auto rj=jb::rules(byJob);auto shoot=hostile;shoot.pvp=j::HostileRules{true,false,true};
+         require_exit_msg(rj.damage=="job"&&jb::modeLabel(j::Mode::Hostile,rj)=="Hostile: as the job says"&&jb::refused(shoot,rj,j::Mode::Hostile).empty()&&jb::refused(shoot,rf,j::Mode::Hostile).empty()&&!jb::refused(shoot,rs,j::Mode::Hostile).empty()&&jb::refused(shoot,rs,j::Mode::Race).empty(),"a shoot-out where the server lets the job decide");
+         jb::Detail sd;sd.job=shoot;sd.paste=j::encodePaste(shoot);launcher::Session o=s;st::usePolicy(o,byJob);jb::use(o,jb::queue(sd,rj,j::Mode::Hostile));const auto c=mod::parseConfig(launcher::config(o));require_exit_msg(c.hostile&&c.hostileDamage=="job","opted in to what the job says");}
         jb::use(s,{qs.paste,qs.server,"hostile",""});st::usePolicy(s,stamina);require_exit_msg(refuses([&]{launcher::config(s);}),"a queue from before the level was recorded asks again");
     }
     auto onlyRace=job;onlyRace.modes={j::Mode::Race};require_exit_msg(!jb::refused(onlyRace,rules,j::Mode::Coop).empty(),"job must offer selected mode");

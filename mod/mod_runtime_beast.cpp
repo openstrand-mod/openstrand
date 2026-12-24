@@ -418,7 +418,7 @@ bool Runtime::beastHear(uint64_t from,const mod::enemyanim::Sample& s,uint64_t n
         const bool hurts=free->boss&&(b.bytes[1]&Hurts);o.reaches=hurts&&(b.bytes[1]&Striking);o.blow=(b.bytes[1]>>BlowShift)&3;o.struck=hit;const bool strikes=(b.bytes[1]&Striking)!=0;
         if(strikes&&!o.striking){o.strikeAt=now;if(const auto* n=mod::beast::of(b.bytes[1]&TypeBits);n&&o.blow<mod::beast::Blows)if(const auto* f=beastPack->of(key))beastThrows(key,f->ref.entity,n->blows[size_t(o.blow)],hit,now);}
         o.striking=strikes;
-        if(o.strikes>=0&&b.bytes[0]!=uint8_t(o.strikes)&&now>=o.shockAt+ShockEveryMs){o.shockAt=now;beastShock(free->ref.type,(b.bytes[1]>>BlowShift)&3,hit,hurts);}
+        if(o.strikes>=0&&b.bytes[0]!=uint8_t(o.strikes)&&now>=o.shockAt+ShockEveryMs){o.shockAt=now;beastShock(free->ref.type,(b.bytes[1]>>BlowShift)&3,hit,hurts,from);}
         o.strikes=b.bytes[0];}
     return true;}
 // What it does to enemies on foot: those under a strike, and those it walks over, lie there knocked out. In the game of who leads it; the others' copies fall
@@ -433,18 +433,20 @@ void Runtime::trample(const std::array<double,3>& at,double wide,uint64_t now,st
     for(auto& o:warriorMade.owned)if(std::array<double,3> p{};o.actor&&sampler->read(o.actor+mod::spawners::ActorPosition,p.data(),24)&&std::isfinite(p[0]))hit(o.actor,p);
     if(n)note(("WILD knocked out "+std::to_string(n)+" under its feet\n").c_str());}
 // It struck there: who stands near is thrown.
-void Runtime::beastShock(uint8_t type,int blow,const std::array<double,3>& hit,bool hurts){
+void Runtime::beastShock(uint8_t type,int blow,const std::array<double,3>& hit,bool hurts,uint64_t by){
     const auto* of=mod::beast::of(type);const auto me=anchorNow();if(!of||blow<0||blow>=mod::beast::Blows||!of->blows[size_t(blow)].name||!me.pose.available||inEvent||localVehicle.riding||rider.riding()||beastSits())return;const auto* n=&of->blows[size_t(blow)];
     const auto& at=me.pose.position;const double k=mod::beast::felt(*n,hit,at);if(k<=0)return;
     double x=at[0]-hit[0],y=at[1]-hit[1];const double l=std::hypot(x,y);if(l<.3){x=0;y=1;}else{x/=l;y/=l;}
     const double up=6+5*k,seconds=2*up/9.81,flat=n->throwM*k/seconds;note(("BEAST its strike throws him, "+std::to_string(int(n->throwM*k))+" m\n").c_str());wildToss(at,{x*flat,y*flat,up});
-    if(hurts)wildHurt(float(HurtPart*k),"struck down",mod::nowMs());}
+    if(hurts)wildHurt(float(HurtPart*k),"struck down",mod::nowMs(),by);}
 // It costs him this part of all his blood. It never kills him; where who dies is out, he is out of the run instead, and has some of it back.
-void Runtime::wildHurt(float part,const char* why,uint64_t now){
+void Runtime::wildHurt(float part,const char* why,uint64_t now,uint64_t by){
     if(part<=0||!rescueReady())return;
     const auto me=anchorNow();const uint64_t status=me.entity?rescueApi->status(me.entity):0;float v=0,m=0;if(!status||!rescueApi->read(status,v,m)||!(m>0))return;
     float left=v-part*m;const auto* run=jobGlue?jobGlue->runner():nullptr;
-    if(left<=m*.02f){bool last=false;if(run&&run->state()==mod::jobs::State::Running){last=mod::jobs::outlastOf(run->job());for(auto& r:run->job().restrictions)last|=r.rule==mod::jobs::Rule::NoDeath||r.rule==mod::jobs::Rule::NoDown;}
+    if(by)shotBy(by,now);                                                                     // a knock-out would be that one's doing
+    if(const auto* p=run?mod::jobs::pointsOf(run->job(),run->stage()):nullptr;p&&p->back&&run->state()==mod::jobs::State::Running)left=std::max(1.f,left);   // a match brings him back from the floor (comeback.h)
+    else if(left<=m*.02f){bool last=false;if(run&&run->state()==mod::jobs::State::Running){last=mod::jobs::outlastOf(run->job());for(auto& r:run->job().restrictions)last|=r.rule==mod::jobs::Rule::NoDeath||r.rule==mod::jobs::Rule::NoDown;}
         left=last?m*.5f:m*.01f;if(last){note((std::string("WILD he is out of the run: ")+why+"\n").c_str());jobGlue->fall(why,now);}}
     if(left!=v)rescueApi->set(status,left);}
 // Every frame: what others lead stands where they say, and moves as theirs.

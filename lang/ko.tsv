@@ -59,6 +59,7 @@ This is your base. Nobody is hurt in it.	여기가 내 기지예요. 안에서�
 {*1} knocked you out.	{*1}에게 당했어요.
 You are knocked out.	기절했어요.
 You knocked out {*1}: +{#2} points.	{*1}을(를) 쓰러뜨렸어요: +{#2}점.
+You knocked out {*1}.	{*1}을(를) 쓰러뜨렸어요.
 {*1} knocked out {*2}.	{*1}이(가) {*2}을(를) 쓰러뜨렸어요.
 {*1} is knocked out.	{*1}이(가) 기절했어요.
 Players shoot each other	서로 총을 쏴요

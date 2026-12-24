@@ -62,6 +62,7 @@ This is your base. Nobody is hurt in it.	ここがあなたの拠点です。中
 {*1} knocked you out.	{*1}に倒された。
 You are knocked out.	戦闘不能になった。
 You knocked out {*1}: +{#2} points.	{*1}を倒した：+{#2}点。
+You knocked out {*1}.	{*1}を倒した。
 {*1} knocked out {*2}.	{*1}が{*2}を倒した。
 {*1} is knocked out.	{*1}が戦闘不能になった。
 Players shoot each other	撃ち合いがある

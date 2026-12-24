@@ -59,6 +59,7 @@ This is your base. Nobody is hurt in it.	C’est votre base. Personne n’y est 
 {*1} knocked you out.	{*1} vous a mis KO.
 You are knocked out.	Vous êtes KO.
 You knocked out {*1}: +{#2} points.	Vous avez mis {*1} KO : +{#2} points.
+You knocked out {*1}.	Vous avez mis {*1} KO.
 {*1} knocked out {*2}.	{*1} a mis {*2} KO.
 {*1} is knocked out.	{*1} est KO.
 Players shoot each other	Les joueurs se tirent dessus

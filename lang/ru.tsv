@@ -59,6 +59,7 @@ This is your base. Nobody is hurt in it.	Это ваша база. Внутри 
 {*1} knocked you out.	{*1} вырубает вас.
 You are knocked out.	Вы без сознания.
 You knocked out {*1}: +{#2} points.	Вы вырубили {*1}: +{#2} очков.
+You knocked out {*1}.	Вы вырубили {*1}.
 {*1} knocked out {*2}.	{*1} вырубает {*2}.
 {*1} is knocked out.	{*1} без сознания.
 Players shoot each other	Игроки стреляют друг в друга

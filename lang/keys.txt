@@ -58,6 +58,7 @@ This is your base. Nobody is hurt in it.
 {*1} knocked you out.
 You are knocked out.
 You knocked out {*1}: +{#2} points.
+You knocked out {*1}.
 {*1} knocked out {*2}.
 {*1} is knocked out.
 Players shoot each other

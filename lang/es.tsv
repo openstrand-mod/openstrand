@@ -59,6 +59,7 @@ This is your base. Nobody is hurt in it.	Esta es tu base. Nadie sale herido dent
 {*1} knocked you out.	{*1} te ha noqueado.
 You are knocked out.	Te han noqueado.
 You knocked out {*1}: +{#2} points.	Has noqueado a {*1}: +{#2} puntos.
+You knocked out {*1}.	Has noqueado a {*1}.
 {*1} knocked out {*2}.	{*1} ha noqueado a {*2}.
 {*1} is knocked out.	{*1} está fuera de combate.
 Players shoot each other	Los jugadores se disparan
