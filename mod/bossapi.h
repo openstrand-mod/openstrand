@@ -202,6 +202,9 @@ static_assert(sizeof(SleepMessage)==0x18);
 // Whale notifies (DSCatcherWhaleComponent's MsgDsNotify 0x2a31050): EnableAutoSinking, SetRising, SetFlyMode; their
 // argument at +0x18.
 constexpr uint32_t EnableAutoSinking=0x7dadb3f3,SetRising=0x75a4d8e3,SetFlyMode=0x4838d007;
+// How far it is under, a float from 0 (its back out of the tar) to 1 (15 m down): the end of its Crash sends 1, and nothing but its own mind 0 again.
+// The component keeps it at WhaleSunk (read by its update, 0x2a61cb7).
+constexpr uint32_t SetSunk=0x2ebc7d89;constexpr uint64_t WhaleSunk=0xec;
 // The whale component's own bytes for them (read back for the trap report): dive flag and fly mode.
 constexpr uint64_t WhaleDiveFlag=0x154,WhaleFlyMode=0x157;
 // The entity's one component of exactly that reflected type (0: none or more than one, why set).
