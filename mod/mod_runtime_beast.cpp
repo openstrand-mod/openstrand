@@ -47,16 +47,17 @@ struct Runtime::Beast {
     double speed=0,turn=0,yaw=0;uint64_t goUntil=0;std::array<double,3> at{};bool going=false;
     int seat=-1;double seatUp=0;bool held=false;uint64_t rider=0;
     // Somebody leads it: his stick, his camera behind it, and the controls its animations go by.
-    const mod::beast::Nature* nature=nullptr;mod::beast::Led led;mod::beast::Out out;bool leads=false,locked=false;double far=0;
+    const mod::beast::Nature* nature=nullptr;mod::beast::Led led;mod::beast::Out out;bool leads=false,along=false,locked=false;double far=0;   // along: somebody else leads it, and he sits behind them
     struct Tell { size_t control=0;Says says=Says::Goes;float k=1; };std::vector<Tell> tells;uint64_t toldAt=0;
     // The job's: its key for the others' games (trapsteer.h; 0 the lab's), whether he is it or rides on it, and what they are told.
-    uint64_t key=0;bool boss=false;mod::enemyanim::Gather gather;uint8_t strikes=0;std::array<double,3> struck{};uint64_t ledAt=0,trodAt=0;std::map<uint64_t,uint64_t> trod;   // trod: who it knocked out, and when
+    uint64_t key=0;bool boss=false;unsigned place=0;mod::enemyanim::Gather gather;uint8_t strikes=0;std::array<double,3> struck{};uint64_t ledAt=0,trodAt=0;std::map<uint64_t,uint64_t> trod;   // trod: who it knocked out, and when
 };
 // The monsters of the job that somebody may lead, and those that others lead now.
 struct Runtime::BeastPack {
     struct Free { uint64_t key=0;mod::btprobe::Ref ref;bool boss=false;std::array<double,3> at{}; };std::vector<Free> all;uint64_t at=0;
     struct Other { AnimHeard h;int strikes=-1;AnimBind b;uint64_t entity=0; };std::map<uint64_t,Other> others;
-    const Free* near=nullptr;double metres=0;mod::marker::KeyEdge edge;std::string refused;
+    const Free* near=nullptr;bool led=false;double metres=0;   // near: the one he stands before; led: somebody has it already
+    mod::marker::KeyEdge edge;std::string refused;
     const Free* of(uint64_t key) const {for(auto& f:all)if(f.key==key)return &f;return nullptr;}
 };
 // Every record's kind and value now; empty when it does not read.
@@ -115,21 +116,24 @@ bool Runtime::beastMind(bool awake){
     if(awake){if(*ai.sleep!=0&&b.wake)b.wake(*ai.ai);b.slept=false;return true;}
     if(*ai.sleep==0&&b.sleep)b.sleep(*ai.ai);b.slept=true;return true;}
 bool Runtime::beastLeads() const {return beast&&beast->leads;}
+bool Runtime::beastSits() const {return beast&&(beast->leads||beast->along);}
 // He leads it from now on: its mind sleeps, his controls are the monster's, and the camera follows it. False with a reason.
-bool Runtime::beastLead(std::string& why){
+bool Runtime::beastLead(std::string& why,bool along){
     if(!beast||!beastThere()){why="there is no monster";return false;}
-    auto& b=*beast;if(b.leads)return true;if(!b.nature){why="nobody can lead that kind";return false;}
+    auto& b=*beast;if(b.leads||(along&&b.along))return true;if(!b.nature){why="nobody can lead that kind";return false;}
     if(!flycamReady()){why="the camera is not ready";return false;}
     const auto p=mod::puppet::readEntityPose(*sampler,b.ref.entity);if(!p.available||!p.coherent){why="its place does not read";return false;}
-    if(!beastMind(false)){why=b.why;return false;}
+    if(!along&&!beastMind(false)){why=b.why;return false;}
     const double yaw=std::atan2(double(p.rotation[3]),double(p.rotation[4]))*Deg;b.led.begin(*b.nature,p.position,yaw);b.far=b.nature->far;
     mod::flycam::View v;v.at=p.position;v.at[2]+=b.nature->eye;v.pitch=.18;v.yaw=yaw/Deg;   // turned to where it looks once the camera is there
-    if(!flycamStart(v,why))return false;
-    if(!flyLock.take&&sampler)flyLock=mod::dialog::nativeLock(*sampler,0x4d464c59);
-    b.locked=flyLock.take&&flyLock.take();b.leads=true;note((std::string("BEAST led: ")+b.nature->kind+(b.locked?"":" (the controls could not be locked)")+"\n").c_str());return true;}
+    if(!b.along){   // from behind somebody else to the front: the camera is there already
+        if(!flycamStart(v,why))return false;
+        if(!flyLock.take&&sampler)flyLock=mod::dialog::nativeLock(*sampler,0x4d464c59);
+        b.locked=flyLock.take&&flyLock.take();}
+    b.leads=!along;b.along=along;note((std::string(along?"BEAST rides along: ":"BEAST led: ")+b.nature->kind+(b.locked?"":" (the controls could not be locked)")+"\n").c_str());return true;}
 void Runtime::beastLeave(const char* why){
-    if(!beast||!beast->leads)return;auto& b=*beast;b.leads=false;
-    for(auto& t:b.tells)beastSet(t.control,{});
+    if(!beastSits())return;auto& b=*beast;if(b.leads)for(auto& t:b.tells)beastSet(t.control,{});
+    b.leads=b.along=false;
     if(b.locked&&flyLock.give)flyLock.give();b.locked=false;
     if(flycamCamera&&flycamCamera->held())flycamStop(why);
     note((std::string("BEAST no longer led: ")+why+"\n").c_str());}
@@ -139,7 +143,8 @@ void Runtime::beastCamera(double dt){
     const auto pad=flyPad();auto stick=[](int16_t v){const double x=v/32767.0,d=.18;return std::fabs(x)<d?0.:(x>0?x-d:x+d)/(1-d);};
     in.mouseDx+=int32_t(stick(pad.rx)*2.2*std::min(dt,mod::flycam::MaxStep)/mod::flycam::MouseRadians);in.mouseDy-=int32_t(stick(pad.ry)*2.2*std::min(dt,mod::flycam::MaxStep)/mod::flycam::MouseRadians);
     flycamView=mod::flycam::step(flycamView,in,dt);
-    auto focus=b.led.at();focus[2]+=b.nature->eye;const auto look=mod::flycam::forward(flycamView);
+    auto focus=b.led.at();if(b.along)if(const auto p=mod::puppet::readEntityPose(*sampler,b.ref.entity);p.available&&p.coherent)focus=p.position;
+    focus[2]+=b.nature->eye;const auto look=mod::flycam::forward(flycamView);
     flycamView.at=mod::beast::eye(focus,look,b.far,[this](const mod::beast::Vec3& from,const mod::beast::Vec3& to){
         const double all=std::sqrt(std::pow(to[0]-from[0],2)+std::pow(to[1]-from[1],2)+std::pow(to[2]-from[2],2));const auto ray=rays();if(!ray)return all;
         const auto h=ray(from,to,mod::groundz::WalkLayer);if(!h)return all;double least=all;for(auto& q:*h)least=std::min(least,std::sqrt(std::pow(q.at[0]-from[0],2)+std::pow(q.at[1]-from[1],2)+std::pow(q.at[2]-from[2],2)));return least;});
@@ -168,6 +173,7 @@ std::optional<mod::puppet::Transform> Runtime::beastSeat(){
     mod::puppet::Transform t=mod::puppet::transform(p);
     if(const auto j=b.seat>=0&&!b.boss?beastJoint(size_t(b.seat)):std::nullopt){t.position=*j;t.position[2]+=b.seatUp;}
     else if(b.nature)for(size_t i=0;i<3;++i)t.position[i]+=double(t.rotation[3+i])*(b.boss?0:-b.nature->back)+(i==2?b.nature->up*(b.boss?.45:1):0);   // who is the monster is inside it, where nobody sees him
+    if(b.along){const double back=1.6*((b.place+1)/2),side=b.place%2?.9:-.9;for(size_t i=0;i<3;++i)t.position[i]+=double(t.rotation[i])*side-double(t.rotation[3+i])*back;}   // behind who leads it, left and right
     const double yaw=std::atan2(double(t.rotation[3]),double(t.rotation[4]));const float c=float(std::cos(yaw)),s=float(std::sin(yaw));t.rotation={c,-s,0,s,c,0,0,0,1};   // upright, whatever it does under him
     return t;}
 // He comes down from it: thrown a little to its side, and unhurt (leap.h).
@@ -185,13 +191,14 @@ void Runtime::beastFrame(uint64_t now){
     if(!beast||!sampler)return;auto& b=*beast;const uint64_t us=mod::nowUs();const double dt=b.frameAt&&us>b.frameAt?std::min(.1,double(us-b.frameAt)/1e6):0;b.frameAt=us;
     if(!b.ref.entity)return;
     if(!beastThere()){note("BEAST it is gone\n");beastLeave("it is gone");beastFall();beast.reset();return;}
+    if(b.along&&(!flycamCamera||!flycamCamera->held())){beastDrop("the camera was taken");return;}
     if(b.leads){beastStep(dt,now);if(!beast)return;}
     else if(now<b.goUntil&&b.slept){
         if(!b.going){const auto p=mod::puppet::readEntityPose(*sampler,b.ref.entity);if(p.available&&p.coherent){b.at=p.position;b.yaw=std::atan2(double(p.rotation[3]),double(p.rotation[4]))*Deg;b.going=true;}}
         if(b.going){b.yaw+=b.turn*dt;b.at[0]+=std::sin(b.yaw/Deg)*b.speed*dt;b.at[1]+=std::cos(b.yaw/Deg)*b.speed*dt;const auto g=groundUnder(b.at[0],b.at[1],b.at[2]+6);if(g.found&&std::fabs(g.z-b.at[2])<12)b.at[2]+=(g.z-b.at[2])*std::min(1.,dt*6);beastPlace(b.at,b.yaw);}}
     else b.going=false;
     for(auto i=b.press.begin();i!=b.press.end();){if(now>=i->second.until){beastSet(i->first,{});i=b.press.erase(i);}else{beastSet(i->first,i->second.v);++i;}}
-    if((b.seat>=0||(b.leads&&b.key))&&passengerReady()&&passengerApi.move)if(const auto t=beastSeat()){const auto me=anchorNow().entity;
+    if((b.seat>=0||(beastSits()&&b.key))&&passengerReady()&&passengerApi.move)if(const auto t=beastSeat()){const auto me=anchorNow().entity;
         if(!b.held||(passengerApi.state&&!passengerApi.state(me)))b.held=passengerApi.hold(me,*t);else passengerApi.move(me,*t);b.rider=me;}
     if(now<b.watchUntil&&now>=b.watchedAt+150){b.watchedAt=now;const auto p=mod::puppet::readEntityPose(*sampler,b.ref.entity);const auto v=beastRecords(*sampler,b.manager,b.names.size());
         std::ostringstream o;o<<std::fixed<<std::setprecision(2)<<"BEAST at "<<p.position[0]<<" "<<p.position[1]<<" "<<p.position[2]<<" yaw "<<std::setprecision(1)<<std::atan2(double(p.rotation[3]),double(p.rotation[4]))*Deg;
@@ -220,16 +227,18 @@ void Runtime::tickBeasts(uint64_t now){
                 const auto at=mod::puppet::readEntityPose(*sampler,q.ref.entity);if(!at.available||!at.coherent)continue;q.at=at.position;p.all.push_back(q);}}
         for(auto i=p.others.begin();i!=p.others.end();)if(!p.of(i->first)||now>i->second.h.at+10000)i=p.others.erase(i);else ++i;
         for(auto& [key,o]:p.others)if(const auto* f=p.of(key)){o.entity=f->ref.entity;if(f->ref.actor)animBind(o.b,f->ref.actor);}}
-    p.near=nullptr;p.metres=1e9;const bool walks=me.pose.available&&!inEvent&&cache.available&&!localVehicle.riding&&!rider.riding()&&!beastLeads();
-    if(walks)for(auto& f:p.all){const auto* n=mod::beast::of(f.ref.type);if(!n)continue;const auto o=p.others.find(f.key);if(o!=p.others.end()&&now<o->second.h.at+LedStaleMs)continue;
-        const double m=std::hypot(f.at[0]-me.pose.position[0],f.at[1]-me.pose.position[1]);if(m<n->wide+5&&m<p.metres){p.near=&f;p.metres=m;}}
+    p.near=nullptr;p.metres=1e9;const bool walks=me.pose.available&&!inEvent&&cache.available&&!localVehicle.riding&&!rider.riding()&&!beastSits();
+    if(walks)for(auto& f:p.all){const auto* n=mod::beast::of(f.ref.type);if(!n)continue;const auto o=p.others.find(f.key);const bool led=o!=p.others.end()&&now<o->second.h.at+LedStaleMs;if(led&&f.boss)continue;
+        const double m=std::hypot(f.at[0]-me.pose.position[0],f.at[1]-me.pose.position[1]);if(m<n->wide+5&&m<p.metres){p.near=&f;p.led=led;p.metres=m;}}
+    // Who led it is gone: the one behind has it now.
+    if(beast&&beast->along)if(const auto o=p.others.find(beast->key);o==p.others.end()||now>=o->second.h.at+LedStaleMs){std::string why;if(!beastLead(why)){note(("BEAST not led on: "+why+"\n").c_str());beastDrop("nobody leads it");}}
     const bool key=!chatTyping.load()&&((config.passengerKey&&rawKeyDown(config.passengerKey))||(flyPad().buttons&0x8000));   // Y / triangle on a controller
     if(p.edge.pressed(key,now)){
-        if(beastLeads()&&beast->key){if(now>beast->ledAt+800)beastDrop("he gets off");}
-        else if(p.near){const auto f=*p.near;std::string why;
-            if(beastTake(f.ref,why)){beast->key=f.key;beast->boss=f.boss;beast->ledAt=now;if(!beastLead(why)){beast->key=0;beastDrop("not led");}}
+        if(beastSits()&&beast->key){if(now>beast->ledAt+800)beastDrop("he gets off");}
+        else if(p.near){const auto f=*p.near;const bool along=p.led;std::string why;
+            if(beastTake(f.ref,why)){beast->key=f.key;beast->boss=f.boss;beast->ledAt=now;unsigned before=0;if(along)for(auto& q:rosterIds())before+=q<config.playerId;beast->place=before+1;if(!beastLead(why,along)){beast->key=0;beastDrop("not led");}}
             if(!why.empty()){note(("BEAST not led: "+why+"\n").c_str());jobSay("It does not let you: "+why+".");}
-            else if(auto o=p.others.find(f.key);o!=p.others.end())p.others.erase(o);}}
+            else if(!along)p.others.erase(f.key);}}
 }
 // What this game tells of the one he leads, beside the other animations it says (tickEnemyAnim).
 void Runtime::beastSay(std::vector<mod::enemyanim::Sample>& out){
@@ -242,7 +251,7 @@ void Runtime::beastSay(std::vector<mod::enemyanim::Sample>& out){
 bool Runtime::beastHear(uint64_t from,const mod::enemyanim::Sample& s,uint64_t now){
     if(!beastPack)return false;
     const uint64_t key=mod::authority::bare(s.key);if(!beastPack->of(key))return false;
-    if(beast&&beast->key==key){if(from>config.playerId)return true;beastDrop("somebody was quicker");}   // both at once: the lower number has it, in every game
+    if(beastLeads()&&beast->key==key){if(from>config.playerId)return true;beastDrop("somebody was quicker");}   // both at once: the lower number has it, in every game
     auto& o=beastPack->others[key];auto& h=o.h;if(h.from&&h.from!=from&&now<h.at+LedStaleMs&&from>h.from)return true;
     h.two=h.from==from&&h.at&&now-h.at<=AnimStaleMs;if(h.two){h.prev=h.s;h.prevAt=h.at;}else o.strikes=-1;
     h.s=s;h.from=from;h.at=now;h.pulsed=false;
@@ -262,7 +271,7 @@ void Runtime::beastTramples(const std::array<double,3>& at,double wide,uint64_t 
     if(n)note(("BEAST knocked out "+std::to_string(n)+"\n").c_str());}
 // It struck there: who stands near is thrown.
 void Runtime::beastShock(uint8_t type,const std::array<double,3>& hit,bool hurts){
-    const auto* n=mod::beast::of(type);const auto me=anchorNow();if(!n||!me.pose.available||inEvent||localVehicle.riding||rider.riding()||beastLeads())return;
+    const auto* n=mod::beast::of(type);const auto me=anchorNow();if(!n||!me.pose.available||inEvent||localVehicle.riding||rider.riding()||beastSits())return;
     const auto& at=me.pose.position;const double k=mod::beast::felt(*n,hit,at);if(k<=0)return;
     double x=at[0]-hit[0],y=at[1]-hit[1];const double l=std::hypot(x,y);if(l<.3){x=0;y=1;}else{x/=l;y/=l;}
     const double up=6+5*k,seconds=2*up/9.81,flat=n->throwM*k/seconds;note(("BEAST its strike throws him, "+std::to_string(int(n->throwM*k))+" m\n").c_str());wildToss(at,{x*flat,y*flat,up});
@@ -280,8 +289,9 @@ void Runtime::beastOthers(uint64_t now){
         o.h.pulsed=true;}}
 // What he may press.
 bool Runtime::beastPaint(mod::overlay::Scene& scene,bool pad){
+    if(beast&&beast->along){scene.keys.push_back({pad?"Y":keyName(config.passengerKey),"Get off"});return true;}
     if(beastLeads()&&beast->key){auto& k=scene.keys;k.push_back({pad?"R2":"Left mouse button","Strike"});if(beast->nature->flies)k.push_back({pad?"X / B":"Space / C","Up and down"});k.push_back({pad?"Y":keyName(config.passengerKey),beast->boss?"Leave it":"Get off"});return true;}
-    if(beastPack&&beastPack->near){scene.keys.push_back({pad?"Y":keyName(config.passengerKey),beastPack->near->boss?"Be the monster":"Climb on its back"});return true;}
+    if(beastPack&&beastPack->near){scene.keys.push_back({pad?"Y":keyName(config.passengerKey),beastPack->near->boss?"Be the monster":beastPack->led?"Ride along":"Climb on its back"});return true;}
     return false;}
 // The lab: `puppet.wild beast ...`.
 bool Runtime::beastLine(const std::vector<std::string>& v,std::ostringstream& o,uint64_t now){

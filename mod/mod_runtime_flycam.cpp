@@ -229,7 +229,7 @@ bool flycamAllowed(Runtime& r){return r.inWorldNow()&&!(r.cache.local.flags&(ds:
         const uint64_t now=mod::nowMs();
         const double dt=flycamLastFrame&&now>flycamLastFrame?double(now-flycamLastFrame)/1000.0:0;flycamLastFrame=now;
         if(tourAt&&tourFlight){if(flycamInput.poll)(void)flycamInput.poll();flycamView=tourFlight->at(double(now-tourAt));if(const auto t=mod::flycam::transform(flycamView))flycamCamera->write(*t);return;}
-        if(beastLeads()){beastCamera(dt);return;}   // it stays behind the monster he leads
+        if(beastSits()){beastCamera(dt);return;}   // it stays behind the monster he leads
         mod::flycam::Input in;
         if(flycamInput.poll){const auto s=flycamInput.poll();in.mouseDx=s.mouseDx;in.mouseDy=s.mouseDy;}
         auto key=[](unsigned vk){return rawKeyDown(vk)?1.0:0.0;};
