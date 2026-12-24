@@ -51,7 +51,7 @@ struct Runtime::Beast {
     const mod::beast::Nature* nature=nullptr;mod::beast::Led led;mod::beast::Out out;bool leads=false,along=false,locked=false;double far=0;   // along: somebody else leads it, and he sits behind them
     struct Tell { size_t control=0;Says says=Says::Goes;float k=1; };std::vector<Tell> tells;uint64_t toldAt=0;
     // The job's: its key for the others' games (trapsteer.h; 0 the lab's), whether he is it or rides on it, and what they are told.
-    uint64_t key=0;bool boss=false;unsigned place=0;mod::enemyanim::Gather gather;uint8_t strikes=0;std::array<double,3> struck{};uint64_t ledAt=0,trodAt=0;std::map<uint64_t,uint64_t> trod;   // trod: who it knocked out, and when
+    uint64_t key=0;bool boss=false;unsigned place=0;bool surfaced=false,flew=false;mod::enemyanim::Gather gather;uint8_t strikes=0;std::array<double,3> struck{};uint64_t ledAt=0,trodAt=0;std::map<uint64_t,uint64_t> trod;   // trod: who it knocked out, and when
 };
 // The monsters of the job that somebody may lead, and those that others lead now.
 struct Runtime::BeastPack {
@@ -150,6 +150,14 @@ void Runtime::beastCamera(double dt){
         const double all=std::sqrt(std::pow(to[0]-from[0],2)+std::pow(to[1]-from[1],2)+std::pow(to[2]-from[2],2));const auto ray=rays();if(!ray)return all;
         const auto h=ray(from,to,mod::groundz::WalkLayer);if(!h)return all;double least=all;for(auto& q:*h)least=std::min(least,std::sqrt(std::pow(q.at[0]-from[0],2)+std::pow(q.at[1]-from[1],2)+std::pow(q.at[2]-from[2],2)));return least;});
     if(const auto t=mod::flycam::transform(flycamView))flycamCamera->write(*t);}
+// What its own kind is told by a message (bossapi.h): the whale to stay up, to fly and to come down again.
+void Runtime::beastTell(uint32_t hash,uint32_t payload){
+#if defined(_WIN32) && !defined(MOD_FAKE_NETWORK)
+    namespace ba=mod::bossapi;ba::NotifyMessage m;m.vtable=sampler->base+ba::NotifyVtable;m.hash=hash;m.payload=payload;m.consumed=0;reinterpret_cast<void(*)(uint64_t,void*,int)>(sampler->base+ba::SendNotify)(beast->ref.entity,&m,0);
+#else
+    (void)hash;(void)payload;
+#endif
+}
 // One frame of a monster that is led: his stick, its step, its body and its animations.
 void Runtime::beastStep(double dt,uint64_t now){
     auto& b=*beast;if(!flycamCamera||!flycamCamera->held()){beastLeave("the camera was taken");return;}
@@ -161,6 +169,8 @@ void Runtime::beastStep(double dt,uint64_t now){
         in.fast=rawKeyDown(0x10)||(pad.buttons&0x40);in.strike=rawKeyDown(1)||(mouse&1)||pad.rightTrigger>120;}
     b.out=b.led.step(dt,in,[this](double x,double y,double z)->std::optional<double>{const auto g=groundUnder(x,y,z+4);if(g.found)return double(g.z);return std::nullopt;});
     if(!beastPlace(b.out.at,b.out.yaw)){beastLeave("it cannot be moved");return;}
+    if(b.nature->flies){if(!b.surfaced){b.surfaced=true;beastTell(mod::bossapi::EnableAutoSinking,0);beastTell(mod::bossapi::SetRising,1);}
+        if(b.out.flying!=b.flew){b.flew=b.out.flying;beastTell(mod::bossapi::SetFlyMode,b.flew);note(b.flew?"BEAST it flies\n":"BEAST it is down again\n");}}
     for(auto& t:b.tells)beastSet(t.control,{told(t.says,b.out)*t.k});
     if(b.out.began)note("BEAST strikes\n");
     if(b.out.hits){++b.strikes;b.struck=b.out.hit;beastTramples(b.out.hit,b.nature->wide,now);}
