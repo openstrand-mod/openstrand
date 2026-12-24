@@ -1,4 +1,5 @@
 // Building from the air (flyedit.h): the buttons drive the real draft (jobeditor.h) through its edit lines.
+#include "lightkinds.h"
 #include "flyedit.h"
 #include "creator.h"
 #include "jobeditor.h"
@@ -140,7 +141,11 @@ int main(){
         // A light is not placed: taken from its shelf it is there at once, for the whole job.
         if(k.id.rfind("do:",0)==0){Bench t;t.e.apply("put checkpoint 300 10 0",{},1);t.e.apply("sel none",{},1);CHECK(k.shelf=="Light"&&t.e.apply("set light night",{},1).ok);const auto r=t.e.apply("set "+k.id.substr(3),{},2);const std::string to=k.id.substr(9);
             CHECK(r.ok&&t.e.valid()&&scenejob::lightAt(t.e.draft(),"")==(to=="none"?"":to)&&t.e.selected().empty());t.hand.open(true);t.hand.point(size_t(std::find(t.hand.shelves().begin(),t.hand.shelves().end(),"Light")-t.hand.shelves().begin()),flyedit::Hand::npos);
-            const std::string held=t.hand.item();t.hand.key(flyedit::Key::Take);CHECK(t.hand.taken()=="do:light none"&&t.hand.item()==held&&!t.hand.open());continue;}
+            const std::string held=t.hand.item();t.hand.key(flyedit::Key::Take);CHECK(t.hand.taken()=="do:light none"&&t.hand.item()==held&&!t.hand.open());
+            // And it is there to be seen: every light a card, the one of the job marked.
+            t.hand.open(true);t.hand.point(size_t(std::find(t.hand.shelves().begin(),t.hand.shelves().end(),"Light")-t.hand.shelves().begin()),flyedit::Hand::npos);creator::View v;v.editor=&t.e;v.hand=&t.hand;const auto s=creator::Painter().paint(v);
+            size_t marked=0;for(auto& c:s.catalogue.cards)marked+=c.tag=="In this job"&&c.name==k.name;CHECK(s.catalogue.cards.size()==std::size(lightkinds::Kinds)+1&&marked==1);t.hand.key(flyedit::Key::Close);
+            bool chip=false;for(auto& c:creator::Painter().paint(v).chips)chip|=c.text==k.name;CHECK(chip==(to!="none"));continue;}
         Bench t;if(k.id=="patrol")t.e.apply("put mule 20 10 0",{},1);
         const auto r=t.e.apply("put "+k.id+" 60 10 0",{},2);if(!r.ok)std::printf("%s: %s\n",k.id.c_str(),r.line.c_str());CHECK(r.ok&&t.e.selected().size()==1);uint64_t now=10000;
         const size_t rows=creator::settings(t.e).size();

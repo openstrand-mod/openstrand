@@ -1758,6 +1758,7 @@ void shootOut(){
     auto step=[&](int n){for(int i=0;i<n;++i){ms+=100;std::vector<Out> o(4);for(int k=0;k<4;++k){Sample s;s.ms=ms;s.vitals=Vitals::Ok;s.flagsKnown=true;s.at={0,10,0};r[size_t(k)].feed(s,o[size_t(k)]);}pass(o);}};
     step(20);CHECK(r[0].side()==0&&r[1].side()==1&&r[0].base()&&r[0].base()->id=="b1"&&r[3].base()->id=="b2"&&r[0].base(12)->id=="b2"&&r[0].sheltered({-55,10,3})&&!r[0].sheltered({0,10,0}));
     CHECK(r[0].foe(12)&&!r[0].foe(13)&&!r[0].foe(11)&&!r[0].foe(99));
+    CHECK(!r[0].ally(12)&&r[0].ally(13)&&!r[0].ally(11)&&!r[0].ally(99));   // his side, without himself and strangers
     auto out=[&](int who,uint64_t by){std::vector<Out> o(4);r[size_t(who)].knocked(by,ms,o[size_t(who)]);pass(o);};
     out(1,11);step(12);CHECK(r[0].points()==PointsKnock&&r[2].pointsMine()==PointsKnock&&r[1].pointsRival()==PointsKnock&&r[1].points()==0&&told.empty());   // his own he knows already
     out(0,0);step(12);CHECK(r[1].points()==0&&told.size()==1&&told[0].who==11&&told[0].by==0);          // a fall: nobody has it

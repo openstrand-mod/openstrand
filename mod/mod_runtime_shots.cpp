@@ -34,9 +34,9 @@ void Runtime::tickShots(uint64_t now){
     ss::setCapture(online);
     // Hostile mode's facts for the damage filter on our Sam: the filter drops every replayed hit unless hostile mode is on here.
     {mod::hostiledmg::Facts f;bool on=false;
-     if(jobGlue&&config.hostile){const auto h=jobGlue->hostile();on=h.optedIn&&h.hostileRun;f.optedIn=h.optedIn;f.hostileRun=h.hostileRun;f.running=h.running;f.inWorld=h.inWorld;f.down=h.down;f.safeZone=h.safeZone;f.level=h.damage;f.hitCap=h.hitCap;f.budget=h.budget;}   // what a round costs is judged by shothit.h, not by where the game's own bullet went
+     if(jobGlue&&config.hostile){const auto h=jobGlue->hostile();on=h.optedIn&&h.hostileRun;f.optedIn=h.optedIn;f.hostileRun=h.hostileRun;f.running=h.running;f.inWorld=h.inWorld;f.down=h.down;f.safeZone=h.safeZone;}   // what a round costs is judged by shothit.h, not by where the game's own bullet went
      ss::setHostile(on,f);
-     if(on&&f.level==mod::hostiledmg::Level::Full&&f.running&&f.inWorld&&anchor.pose.available&&anchor.pose.coherent)st.trail.put(ss::clock(),anchor.pose.position,(cache.local.flags&ds::Crouch)!=0);else st.trail.clear();
+     if(on&&jobGlue->shoots()&&f.running&&f.inWorld&&anchor.pose.available&&anchor.pose.coherent)st.trail.put(ss::clock(),anchor.pose.position,(cache.local.flags&ds::Crouch)!=0);else st.trail.clear();
      shotBlood(now);}
     // The aim at other players' bodies (shotaim.h): the camera and the bodies of the runners who can be hurt, published every tick while this
     // player's hostile run with full damage is under way (else withdrawn: ordinary play and co-op gunfire are never bent).
@@ -185,7 +185,7 @@ void Runtime::tickShots(uint64_t now){
 // A round of that player's was turned onto this one's body when it was fired: did it hit him here?
 void Runtime::shotAt(uint64_t player,const mod::shotrules::Shot& s,uint64_t now){
     namespace sh=mod::shothit;auto& st=*shotsState;const auto* run=jobGlue?jobGlue->runner():nullptr;if(!run)return;
-    const auto h=jobGlue->hostile();sh::Facts f;f.on=jobGlue->shoots()&&h.running&&h.inWorld&&!h.down&&!inEvent&&!jobBack.left(now);f.foe=run->foe(player);f.safe=h.safeZone||(st.backAt&&now<st.backAt+sh::ShelterMs);f.hitCap=h.hitCap;f.budget=h.budget;f.each=h.roundBlood;
+    const auto h=jobGlue->hostile();sh::Facts f;f.on=jobGlue->shoots()&&h.running&&h.inWorld&&!h.down&&!inEvent&&!jobBack.left(now)&&!godmode.isOn();f.foe=run->foe(player);f.safe=h.safeZone||(st.backAt&&now<st.backAt+sh::ShelterMs);f.hitCap=h.hitCap;f.budget=h.budget;f.each=h.roundBlood;
     sh::Round r;r.weapon=s.weapon;for(size_t i=0;i<3;++i){r.from[i]=s.origin[i];r.way[i]=double(s.dir[i]);}
     if(const auto* o=shownOf(player)){const auto at=mod::puppet::fromState(o->render.state.position,o->render.state.yaw).position;r.shooter=at;f.shooterSafe=run->sheltered({at[0],at[2],at[1]});}
     const auto ray=rays();const auto v=sh::judge(r,st.trail,f,st.hitBudget,mod::shotsync::clock(),[&](const sh::Vec3& a,const sh::Vec3& b){if(!ray)return true;const auto hit=ray(a,b,mod::groundz::WalkLayer);return !hit||hit->empty();});
@@ -195,6 +195,10 @@ void Runtime::shotAt(uint64_t player,const mod::shotrules::Shot& s,uint64_t now)
 // Who hit him last, a moment ago: his knock-out is that one's.
 uint64_t Runtime::shotLast(uint64_t now){auto& st=*shotsState;const uint64_t by=st.hitAt&&now<st.hitAt+8000?st.hitBy:0;st.hitAt=0;return by;}
 void Runtime::shotBy(uint64_t player,uint64_t now){auto& st=*shotsState;st.hitBy=player;st.hitAt=now;}
+// Whether another player's monster or giant can do anything to him now, as with a round: not in a base, not while he is out or has only just come back, and never one of his own side's.
+bool Runtime::blowReaches(uint64_t by,const std::array<double,3>& at,uint64_t now) const {
+    const auto* run=jobGlue?jobGlue->runner():nullptr;if(!by||!run)return true;
+    return !run->ally(by)&&!jobBack.left(now)&&!(shotsState->backAt&&now<shotsState->backAt+mod::shothit::ShelterMs)&&!run->sheltered({at[0],at[2],at[1]});}
 void Runtime::shotBack(uint64_t now){shotsState->backAt=now;}
 // The lab: rounds sent as his own weapon's are, at the nearest foe that is drawn here, whom they are turned onto; no bullet of the game flies in this game.
 void Runtime::shotTest(unsigned what){
@@ -216,7 +220,7 @@ void Runtime::shotBlood(uint64_t now){
     const auto me=anchorNow();if(!cache.available||cache.gated||inEvent||!me.entity||!rescueReady())return;
     const uint64_t status=rescueApi->status(me.entity);float v=0,m=0;if(!status||!rescueApi->read(status,v,m)||!(m>1)||!(v>0))return;
     const auto* run=jobGlue?jobGlue->runner():nullptr;const auto* p=run?mod::jobs::pointsOf(run->job(),run->stage()):nullptr;
-    const auto left=p&&p->back?std::optional<float>(std::max(1.f,v-loss)):mod::hostiledmg::bloodAfter(v,m,loss);if(!left){++st.bloodSkipped;return;}
+    const auto left=p&&p->back&&run->state()==mod::jobs::State::Running?std::optional<float>(std::max(1.f,v-loss)):mod::hostiledmg::bloodAfter(v,m,loss);if(!left){++st.bloodSkipped;return;}
     const bool ok=rescueApi->set(status,*left);++st.bloodTaken;
     if(me.pose.available){const double way=std::atan2(st.hitFrom[0]-me.pose.position[0],st.hitFrom[1]-me.pose.position[1])-st.looks;st.hurtTurn=float(std::atan2(std::sin(way),std::cos(way)));st.hurtPart=loss/m;st.hurtClock=mod::overlay::clock();}
     if(st.bloodTaken<=24){char b[200];std::snprintf(b,sizeof b,"SHOTAT blood %.0f -> %.0f%s\n",double(v),double(*left),ok?"":"; the game's setter refused");note(b);}}

@@ -98,7 +98,7 @@ void Runtime::giantsFrame(uint64_t now){
         const auto p=mod::puppet::readEntityPose(*sampler,b.entity);if(!p.available||!p.coherent){b.atUs=0;continue;}
         const double step=b.atUs&&us>b.atUs?double(us-b.atUs)/1e6:0;double fell=0;if(step>0&&step<.5){b.speed+=(std::hypot(p.position[0]-b.at[0],p.position[1]-b.at[1])/step-b.speed)*std::min(1.,step*6);fell=b.falls.look(p.position[2],step);}
         b.at=p.position;b.atUs=us;
-        if(!on||!walks||b.grow.now()<k*1.5||now<g.thrownAt+AgainMs)continue;
+        if(!on||!walks||b.grow.now()<k*1.5||now<g.thrownAt+AgainMs||!blowReaches(id,me.pose.position,now))continue;
         if(const auto u=mod::giant::under(p.position,b.grow.now(),b.speed,fell,me.pose.position)){g.thrownAt=now;note(("GIANT player "+std::to_string(id)+(fell>0?" lands beside him":" treads on him")+", part "+std::to_string(u->part)+"\n").c_str());
             wildToss(me.pose.position,u->speed);if(run->mode()!=mod::jobs::Mode::Coop)wildHurt(float(TroddenPart*u->part),"trampled by the giant",now,id);}}
     if(!on){bool all=true;for(auto i=g.bodies.begin();i!=g.bodies.end();){if(i->second.grow.still()&&i->second.grow.now()==1)i=g.bodies.erase(i);else{all=false;++i;}}

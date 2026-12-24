@@ -1343,6 +1343,7 @@ const Area* Runner::base(uint64_t player) const {
     auto ids=(racing(mode_)?field_:convoy_).members();ids.insert(self_);size_t i=0;for(auto id:ids){if(id==player)break;++i;}return all[i%all.size()];}
 bool Runner::sheltered(const Point& p) const {for(unsigned a=0;a<job_.areas.size();++a)if(job_.areas[a].side&&inArea(a,p))return true;return false;}
 bool Runner::foe(uint64_t player) const {return player!=self_&&racing(mode_)&&field_.members().count(player)&&!(sides()&&side(player)==side());}
+bool Runner::ally(uint64_t player) const {return player!=self_&&sides()&&racing(mode_)&&field_.members().count(player)&&side(player)==side();}
 void Runner::knocked(uint64_t by,uint64_t ms,Out& out){
     (void)ms;if(state_!=State::Running||trust_)return;
     send(EventKind::Out,by?playerTag(by):uint16_t(0),out);out.knocks.push_back({self_,by});}

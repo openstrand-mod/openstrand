@@ -454,7 +454,7 @@ public:
     const Area* base(uint64_t player) const;   // where he begins and comes back: his side's, or without sides one dealt out to him; nullptr: the job has none for him
     const Area* base() const {return base(self_);}
     bool sheltered(const Point&) const;        // in somebody's base
-    bool foe(uint64_t player) const;           // plays this run and is not of his side
+    bool foe(uint64_t player) const,ally(uint64_t player) const;                // plays this run against him; plays it on his side
     void knocked(uint64_t by,uint64_t ms,Out&);// this player is knocked out: the others are told, and by whom
     std::optional<std::pair<Point,unsigned>> afterNext() const;   // the place after the one to go to, and its radius: where the way goes on
     bool has(unsigned checkpoint) const {return racing(mode_)?convoy_.reached(checkpoint,self_):convoy_.reachedAny(checkpoint);}   // it counts for him

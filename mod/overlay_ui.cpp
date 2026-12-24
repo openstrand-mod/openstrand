@@ -475,8 +475,9 @@ void draw(const Scene& s,const Camera& c,float w,float h,const Fonts& f,double s
     if(!s.catalogue.open)song(p,s.song);
     if(s.play)for(auto& f:c.flames)world.flame(f);
     if(s.play&&!s.catalogue.open){for(auto& l:s.lines)world.path(l);for(auto& r:s.rings)world.ring(r);auto names=s.labels;for(auto& r:s.racers)world.racer(r,names);world.labels(names);}   // the places of the job he plays (arena.h)
+    if(s.play)fire(p,s.fire);   // under the cards: they keep their colours
     if(s.score.on)score(p,s.score);
-    if(s.play){fire(p,s.fire);run(p,s.run,s.hint.on);countdown(p,s.go);}
+    if(s.play){run(p,s.run,s.hint.on);countdown(p,s.go);}
     if(s.play){if(s.catalogue.open)catalogue(p,s);else{hint(p,s.hint,s.score.on||s.run.on);steps(p,s);deeds(p,s);wheel(p,s.wheel);}return;}   // not the editor
     for(auto& l:s.lines)world.path(l);
     for(auto& r:s.rings)world.ring(r);

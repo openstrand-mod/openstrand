@@ -435,7 +435,7 @@ void Runtime::trample(const std::array<double,3>& at,double wide,uint64_t now,st
 // It struck there: who stands near is thrown.
 void Runtime::beastShock(uint8_t type,int blow,const std::array<double,3>& hit,bool hurts,uint64_t by){
     const auto* of=mod::beast::of(type);const auto me=anchorNow();if(!of||blow<0||blow>=mod::beast::Blows||!of->blows[size_t(blow)].name||!me.pose.available||inEvent||localVehicle.riding||rider.riding()||beastSits())return;const auto* n=&of->blows[size_t(blow)];
-    const auto& at=me.pose.position;const double k=mod::beast::felt(*n,hit,at);if(k<=0)return;
+    const auto& at=me.pose.position;const double k=mod::beast::felt(*n,hit,at);if(k<=0||!blowReaches(by,at,mod::nowMs()))return;
     double x=at[0]-hit[0],y=at[1]-hit[1];const double l=std::hypot(x,y);if(l<.3){x=0;y=1;}else{x/=l;y/=l;}
     const double up=6+5*k,seconds=2*up/9.81,flat=n->throwM*k/seconds;note(("BEAST its strike throws him, "+std::to_string(int(n->throwM*k))+" m\n").c_str());wildToss(at,{x*flat,y*flat,up});
     if(hurts)wildHurt(float(HurtPart*k),"struck down",mod::nowMs(),by);}
@@ -444,7 +444,7 @@ void Runtime::wildHurt(float part,const char* why,uint64_t now,uint64_t by){
     if(part<=0||!rescueReady())return;
     const auto me=anchorNow();const uint64_t status=me.entity?rescueApi->status(me.entity):0;float v=0,m=0;if(!status||!rescueApi->read(status,v,m)||!(m>0))return;
     float left=v-part*m;const auto* run=jobGlue?jobGlue->runner():nullptr;
-    if(by)shotBy(by,now);                                                                     // a knock-out would be that one's doing
+    if(by&&run&&run->foe(by))shotBy(by,now);                                                                     // a knock-out would be that one's doing
     if(const auto* p=run?mod::jobs::pointsOf(run->job(),run->stage()):nullptr;p&&p->back&&run->state()==mod::jobs::State::Running)left=std::max(1.f,left);   // a match brings him back from the floor (comeback.h)
     else if(left<=m*.02f){bool last=false;if(run&&run->state()==mod::jobs::State::Running){last=mod::jobs::outlastOf(run->job());for(auto& r:run->job().restrictions)last|=r.rule==mod::jobs::Rule::NoDeath||r.rule==mod::jobs::Rule::NoDown;}
         left=last?m*.5f:m*.01f;if(last){note((std::string("WILD he is out of the run: ")+why+"\n").c_str());jobGlue->fall(why,now);}}

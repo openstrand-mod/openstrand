@@ -54,6 +54,8 @@ int main(int n,char** a){
     if(what=="song"){s.begin("start:delivery",0,-30);s.go("put song:21 10 100 20");s.go("sel none");s.go("set song 22");s.go("sel "+s.e.draft().areas.back().id);s.v.say="placed Don't Be So Serious";s.v.good=true;s.v.saidAt=1;}
     // The game's own scenery: a shelf of it, a card, one that stands there with its settings, and one in the hand.
     if(what=="ruins"||what=="nature"||what=="camps"||what=="buildings"||what=="things"){s.begin("start:delivery",0,-30);s.go("sel none");s.hand.hold(what=="ruins"?"look:ruined_mall":what=="nature"?"look:rock":what=="camps"?"look:camp_tent":what=="buildings"?"look:hospital":"look:wreck");s.hand.open(true);}
+    if(what=="lights"){s.begin("start:delivery",0,-30);s.go("sel none");s.hand.open(true);const auto& l=s.hand.shelves();s.hand.point(size_t(std::find(l.begin(),l.end(),"Light")-l.begin()),1);}
+    if(what=="lit"){s.begin("start:delivery",0,-30);s.go("sel none");s.go("set light night");}
     if(what=="arms"||what=="gear"){s.begin("start:delivery",0,-30);s.go("sel none");s.hand.hold(what=="arms"?"rifle":"speed_skeleton");s.hand.open(true);}
     if(what=="armschosen"){s.begin("start:delivery",0,-30);s.go("sel none");s.go("put quad_launcher 10 100 20");s.go("set count 3");s.go("set refill 60");}
     if(what=="forces"||what=="pad"||what=="machine"||what=="powers"){s.begin("start:race",0,-30);s.go("sel none");
