@@ -1746,6 +1746,15 @@ Night falls, and most of them sleep. Stay low.	Наступает ночь, бо
 You have them? Put them down right here.	Они у вас? Положите их прямо здесь.
 Tonight nobody has to go without medicine. Thank you.	Сегодня ночью никто не останется без лекарств. Спасибо.
 This way!	Сюда!
+Back after a fall of	Назад после падения с
+Whoever drops further than this stands at the last checkpoint again, unhurt. For courses high up.	Кто упадёт ниже, снова окажется целым на последней контрольной точке. Для трасс на высоте.
+Sends them back	Отправляет назад
+Whoever gets in here stands at the last checkpoint again, unhurt: water, a hole, light nobody may touch.	Кто сюда попадёт, снова окажется целым на последней контрольной точке: вода, яма, свет, которого нельзя касаться.
+whoever falls more than {1} m is back at the last checkpoint	кто упадёт больше чем на {1} м, вернётся на последнюю контрольную точку
+whoever falls stays where they land	кто упал, остаётся там, где приземлился
+whoever gets in here is back at the last checkpoint	кто сюда попадёт, вернётся на последнюю контрольную точку
+it sends nobody back	никого не отправляет назад
+choose an area first	сначала выберите зону
 The opening	Вступление
 What whoever comes to the start for the first time sees: the cameras that are linked with nothing, one after the other.	Что видит каждый, кто впервые приходит к началу: камеры, ни с чем не связанные, одна за другой.
 Camera	Камера

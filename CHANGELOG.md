@@ -19,6 +19,7 @@ Everyone in a group needs this version, and a server of your own has to be updat
 - **Any piece of the scenery can move.** Platforms and lifts that carry you, gates and drawbridges, carousels, beams that sweep round and throw whoever is in their way. All the time, or when somebody walks into an area, reaches a checkpoint or has beaten a group of enemies.
   [How to build with it](docs/players/strandbox.md#scenery-that-moves).
 - **Obstacle course** is a new ready job, and the shelf **Moving** has the parts for your own.
+- **Whoever falls is back at the last checkpoint**, unhurt, in a job that says so. An area can send people back as well.
 
 ### New: shoot-outs
 

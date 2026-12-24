@@ -1746,6 +1746,15 @@ Night falls, and most of them sleep. Stay low.	밤이 되어 대부분 자고 �
 You have them? Put them down right here.	가져왔나요? 바로 여기에 내려놓으세요.
 Tonight nobody has to go without medicine. Thank you.	오늘 밤은 아무도 약 없이 지내지 않아도 돼요. 고마워요.
 This way!	이쪽이에요!
+Back after a fall of	이만큼 떨어지면 되돌아감
+Whoever drops further than this stands at the last checkpoint again, unhurt. For courses high up.	이보다 더 떨어지면 다치지 않고 마지막 체크포인트로 돌아가요. 높은 곳의 코스에 좋아요.
+Sends them back	되돌려 보냄
+Whoever gets in here stands at the last checkpoint again, unhurt: water, a hole, light nobody may touch.	여기에 들어온 사람은 다치지 않고 마지막 체크포인트로 돌아가요. 물, 구덩이, 닿으면 안 되는 빛 같은 곳이에요.
+whoever falls more than {1} m is back at the last checkpoint	{1}m 넘게 떨어지면 마지막 체크포인트로 돌아감
+whoever falls stays where they land	떨어진 사람은 떨어진 곳에 그대로 있음
+whoever gets in here is back at the last checkpoint	여기에 들어오면 마지막 체크포인트로 돌아감
+it sends nobody back	아무도 되돌려 보내지 않음
+choose an area first	먼저 지역을 선택하세요
 The opening	오프닝
 What whoever comes to the start for the first time sees: the cameras that are linked with nothing, one after the other.	시작 지점에 처음 온 사람이 보는 장면이에요. 아무것과도 연결되지 않은 카메라가 차례로 나와요.
 Camera	카메라

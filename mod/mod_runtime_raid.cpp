@@ -13,9 +13,9 @@ namespace mod_runtime {
 #pragma GCC visibility push(hidden)
 #endif
 namespace {
-constexpr const char* Piece="scenery:assh_boxx_b115_c001";constexpr float Scale=.5f;                // a green lock box, a metre wide: drawn half as large, so that somebody can carry it
+constexpr const char* Piece="scenery:assh_boxx_b115_c001";constexpr float Scale=.36f;               // a green lock box: drawn a third as large, so that somebody can carry it and still sees where he goes
 constexpr const char* Light[mod::raid::SidesMost]={"blue","orange","green","violet"};
-constexpr double Over=2.05,Floats=.55,DegreesPerSecond=50;
+constexpr double Over=2.2,Floats=.55,DegreesPerSecond=50;
 }
 struct Runtime::Raids { struct Spot { mod::raid::Vec3 at{};double ground=0;bool looked=false; };std::array<Spot,mod::raid::SidesMost> spots;uint64_t settled=0;std::array<std::pair<mod::raid::Is,uint64_t>,mod::raid::SidesMost> said{};uint64_t run=0; };
 // The crate of a side as it is in this moment: nullopt when the match has none for it.

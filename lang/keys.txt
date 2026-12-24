@@ -1757,6 +1757,15 @@ Night falls, and most of them sleep. Stay low.
 You have them? Put them down right here.
 Tonight nobody has to go without medicine. Thank you.
 This way!
+Back after a fall of
+Whoever drops further than this stands at the last checkpoint again, unhurt. For courses high up.
+Sends them back
+Whoever gets in here stands at the last checkpoint again, unhurt: water, a hole, light nobody may touch.
+whoever falls more than {1} m is back at the last checkpoint
+whoever falls stays where they land
+whoever gets in here is back at the last checkpoint
+it sends nobody back
+choose an area first
 The opening
 What whoever comes to the start for the first time sees: the cameras that are linked with nothing, one after the other.
 Camera

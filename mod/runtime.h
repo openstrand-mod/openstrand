@@ -1611,6 +1611,7 @@ struct Runtime final {
     struct People;std::shared_ptr<People> people;void tickPeople(uint64_t now);void peopleWant(const mod::jobs::Job*);void peopleFrame();void peopleTalk(uint64_t now);bool peoplePaint(mod::overlay::Scene&);void peopleEnd();
     // A camera of the job shows something (film.h): asked for by a trigger, the opening of a job, or whoever builds one.
     struct Film;std::shared_ptr<Film> film;bool filmOn() const;void filmAsk(const mod::jobs::Job&,const std::vector<std::string>& ids,const std::string& why,bool builds=false);void tickFilm(uint64_t now);bool filmFrame(uint64_t now);bool filmPaint(mod::overlay::Scene&,std::string& key);
+    struct Returns;std::shared_ptr<Returns> returns;void tickReturns(uint64_t now);bool returnsPaint(mod::overlay::Scene&,std::string& key);void wildDrop();   // whoever falls is back at his last checkpoint (returns.h)
     bool sceneLocked=false;uint64_t sceneUnlockBy=0,sceneQuietFrom=0;void sceneLock(uint64_t now);void tickSceneLock(uint64_t now);
     bool talkView() const;bool talkBegin(uint64_t now);void talkTick(uint64_t now);void talkCamera(uint64_t now);bool talkPaint(mod::overlay::Scene&,std::string& key);uint32_t talkKeys() const;   // somebody speaks to him, with a camera of its own (talkview.h)
     // The crates that sides steal from each other (raid.h, mod_runtime_raid.cpp): their pieces of scenery, what the picture says of them, and where they are in this frame.

@@ -867,6 +867,8 @@ std::optional<Result> Editor::settingEdit(const std::vector<std::string>& w,uint
         auto& l=j.stages[0].objectives;l.erase(std::remove_if(l.begin(),l.end(),[](const jobs::Objective& o){return o.kind==jobs::ObjectiveKind::Survive;}),l.end());
         if(*num){jobs::Objective o;o.kind=jobs::ObjectiveKind::Survive;o.seconds=unsigned(*num)*60;l.push_back(o);}
         line=*num?"stay alive for "+value+" min":"no time to stay alive for";}
+    // Whoever falls stands at his last checkpoint again.
+    else if(k=="falls"){if(!whole(0,returns::FallsMax)||(*num&&*num<int64_t(returns::FallsMin)))return refuse("falls: 0, or 3 to 50 metres");j.falls=unsigned(*num);line=*num?"whoever falls more than "+value+" m is back at the last checkpoint":"whoever falls stays where they land";}
     // The floor is tar, and the last one who is not in it.
     else if(k=="tar"){const unsigned wait=j.tar.on?j.tar.wait:jobs::Tar().wait;
         if(value=="0"){j.tar=jobs::Tar();line="no tar";}
@@ -913,6 +915,9 @@ std::optional<Result> Editor::settingEdit(const std::vector<std::string>& w,uint
         bool here=false;for(auto& id:keep)here|=scenejob::setLight(j,heeded(id),none?"":value);
         if(!here&&!scenejob::setLight(j,"",none||value==jobs::LightOwn?"":value))return refuse("at most 500 things happen in a job");
         const auto* l=lightkinds::find(value);line=l?std::string(here?"From here on: ":"From the start: ")+l->title:here&&!none?"From here on the light is the game's own":"The light is the game's own";}
+    else if(k=="sendsback"){if(!whole(0,1))return refuse("set sendsback 0 or 1");bool any=false;for(auto& id:keep)any|=scenejob::setBack(j,id,*num!=0);
+        if(!any)return refuse("choose an area first");
+        line=*num?"whoever gets in here is back at the last checkpoint":"it sends nobody back";}
     else if(k=="lightover"){if(!whole(0,int64_t(jobs::LightOverMax)))return refuse("set lightover SECONDS, 0 to 120");   // how long the change there takes
         bool any=false;for(auto& given:keep.empty()?std::vector<std::string>{""}:keep){const auto id=given.empty()?given:heeded(given);const auto l=scenejob::lightAt(j,id);any|=!l.empty()&&scenejob::setLight(j,id,l,unsigned(*num));}
         if(!any)return refuse("no light changes here");

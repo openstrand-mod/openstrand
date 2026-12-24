@@ -144,6 +144,11 @@ void Runtime::wildFrame(){
     try{beastRiders();}catch(const std::exception& e){noteLimited("beast-riders",10000,std::string("BEAST riders stopped: ")+e.what());}
     try{giantsFrame(mod::nowMs());}catch(const std::exception& e){noteLimited("giants-frame",10000,std::string("GIANT stopped: ")+e.what());if(giants){try{giantsCamera(1,mod::nowMs());}catch(...){}giantsEnd();}}
     try{wildOthers();wildStep();}catch(const std::exception& e){noteLimited("wild-frame",10000,std::string("WILD stopped: ")+e.what());try{wildStop("a fault");}catch(...){}}}
+// He is put somewhere else now: whatever carried him through the air is over.
+void Runtime::wildDrop(){
+    if(!wild)return;
+    auto& w=*wild;if(w.held&&passengerApi.release)passengerApi.release(anchorNow().entity);
+    w.held=false;w.lightUntil=mod::nowMs()+LightMs;w.leaper.stop();}
 bool Runtime::wildHeld() const {return wild&&(wild->held||wild->leaper.flying());}
 void Runtime::wildStep(){
     if(!wild||!sampler)return;

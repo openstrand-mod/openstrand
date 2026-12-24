@@ -1361,6 +1361,9 @@ match allows dying and fast travel unless its rules say otherwise. Who is dead o
 `{"talk": "ID", "answer": 1..3}` (without `answer`: with any, or when there is none to give) and the objective `{"talk": "ID"}` refer to them; both need somebody with at least one line. Whoever heard them out tells the others (event 19, `talk`: the low six bits which of
 the job's people, the next two the answer). How it works: [people.md](../../design/people.md). Code: `mod/personkinds.h`, `mod/acting.h` (pure), `Runner::talked`, `mod/mod_runtime_people.cpp`.
 
+**Back at the last checkpoint.** `"falls": 3..50` (metres, 0 or left out: not) sets whoever drops that far below where they stood last back to the last checkpoint they reached themselves, or to the start; the action `{"back": true}` does it to whoever sets it off (it may come again every second). Format 6. The place is where they
+first stood firmly after reaching it, on a moving piece too. Such a jump is no fast travel (`Runner::returned`, for the replay of a track as well). Code: `mod/returns.h` (pure), `mod/mod_runtime_returns.cpp`.
+
 **Cameras.** An object `{"id", "asset": "camera", "at", "yaw", "tilt": -89..89, "seconds": 2..20 (5), "move": "nearer" | "still" | "back" | "left" | "right" | "up" | "round", "lens": "wide" | "normal" | "long", "text": 0..160, "name", "group"}` (format 6, at most 40; `at` is where it is itself) and an
 action `{"show": ["ID", ...], "where"}` that shows them one after the other to whoever set it off (`"where": "team"`: to the whole convoy). Those that no action shows are the opening of the job. How it works: [film.md](../../design/film.md). Code: `mod/shotkinds.h`, `mod/film.h` (pure), `jobs::opening`, `mod/mod_runtime_film.cpp`.
 

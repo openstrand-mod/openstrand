@@ -14,6 +14,7 @@
 #include "gate.h"
 #include "scenerykinds.h"
 #include "shotkinds.h"
+#include "returns.h"
 #include "movekinds.h"
 #include "personkinds.h"
 #include "raid.h"
@@ -125,7 +126,7 @@ constexpr unsigned NearMin=20,NearMax=400,NearDefault=200;   // the ground is lo
 // Spawn (format 2): `count` of a spawn registry kind (spawnkinds.h: every boss and enemy, refused ones accepted in a
 // document and refused when they would run, with their reason) at a place, with a behaviour (hold, roam, toward: what the
 // kind takes) and a spread (the group's ring radius; a BT area's radius), through the registry (`spawn ... tag K`).
-enum class ActionKind : uint8_t { Message, Marker, Rain, BossTrap, Arena, Catcher, Alarm, MulesTo, Succeed, Fail, Stage, MuleTrap, Spawn, Song, Light, Move, Show };
+enum class ActionKind : uint8_t { Message, Marker, Rain, BossTrap, Arena, Catcher, Alarm, MulesTo, Succeed, Fail, Stage, MuleTrap, Spawn, Song, Light, Move, Show, Back };
 constexpr unsigned SongMax=999;   // Song: one of the game's own (music.h), 0 none any more
 // Light: the world in another light (worldlight.h), by name, over so many seconds; "own": the game's own again. A name this version does not know is the game's own light.
 constexpr unsigned LightOver=4,LightOverMax=120;inline constexpr const char* LightOwn="own";struct LightNow { std::string to;unsigned seconds=LightOver; };
@@ -134,7 +135,7 @@ enum class Where : uint8_t { Self, Team, One };
 struct Action { ActionKind kind=ActionKind::Message;Where where=Where::Self;std::string text,boss,stage,light;Point at;unsigned seconds=0,replay=0,east=0,count=0,song=0;
                 std::string spawn;spawnkinds::Behaviour behaviour=spawnkinds::Behaviour::Roam;unsigned spread=0;   // spawn: the kind
                 trapopts::Options options;     // a spawn's options: only those not at their default
-                std::string object; };         // a spawn: the object it places (Job::objects), "" one not listed yet (adopt). Move: the piece of scenery it tells to move, in everyone's game. Show: the camera whose picture is shown
+                std::string object; };         // a spawn: the object it places (Job::objects), "" one not listed yet (adopt). Move: the piece of scenery it tells to move, in everyone's game. Show: the camera whose picture is shown. Back: whoever set it off stands at his last checkpoint again
 // A spawn action's kind is a boss (the boss tier; a convoy member's copy is never made: the fight is the member's own).
 inline bool spawnBoss(const Action& a){const auto* k=spawnkinds::find(a.spawn);return k&&k->boss;}
 // A boss trap's catcher type for the spawner (0 octopus, 1 quad, 8 any); nullopt: no open-world spawner for that boss.
@@ -190,7 +191,8 @@ struct Job {
     unsigned format=FormatPlain;std::string id;unsigned version=1;std::optional<Author> author;std::optional<Fork> forkedFrom;
     std::string name,text;bool story=false;Content contentRef;   // story: "kind": "story" with "content"
     std::vector<Mode> modes{Mode::Coop,Mode::Race};
-    std::optional<HostileRules> pvp;Powers powers;Tar tar;
+    std::optional<HostileRules> pvp;Powers powers;Tar tar;unsigned falls=0;   // whoever falls so many metres stands at his last checkpoint again (returns.h); 0: he does not
+   
     unsigned teamMin=1,teamMax=8;Start start;std::optional<Line> line;std::vector<Path> paths;std::vector<Checkpoint> checkpoints;std::vector<Area> areas;
     std::vector<Stage> stages;std::optional<Zone> finish;std::vector<Restriction> restrictions;std::vector<Trigger> triggers;
     std::vector<Object> objects;   // what the job places; a `place` action is held as one Spawn action per object, with its id and a copy of it
@@ -220,7 +222,7 @@ bool shoots(const Job&);         // its players can shoot each other
 bool lights(const Job&);                                 // somewhere in it the light changes, or a piece of scenery shines as the job says
 bool moving(const Job&);          // a piece of its scenery moves
 unsigned peopleOf(const Job&);    // how many people stand in it
-unsigned camerasOf(const Job&);std::vector<const Object*> opening(const Job&);   // its cameras; those that nothing shows: they are seen by whoever comes to the start
+bool sendsBack(const Job&);unsigned camerasOf(const Job&);std::vector<const Object*> opening(const Job&);   // its cameras; those that nothing shows: they are seen by whoever comes to the start
 std::optional<Point> firstGoal(const Job&);                 // where whoever stands at its start has to go first; nullopt: nowhere in particular
 const Object* personOf(const Job&,const std::string& id);   // nullptr: nobody of that name
 int personIndex(const Job&,const std::string& id);          // which of its people, from 0; -1 nobody
@@ -399,7 +401,7 @@ constexpr unsigned StoryTrigger=0xffff;                 // a story start's Dispa
 struct TrapSync { unsigned trigger=0;int member=-1;float percent=100;bool despawn=false;EventKind cause=EventKind::TrapGone; };
 struct Raided { uint64_t who=0;raid::Said what; };   // somebody of this run did something with a crate
 struct Knock { uint64_t who=0,by=0; };   // somebody of this run is knocked out, and whoever hit him last (0 nobody)
-struct Out { std::vector<Note> notes;std::vector<Dispatch> actions;std::vector<TeamEvent> send;std::vector<TrapSync> traps;std::vector<unsigned> songs;std::vector<LightNow> lights;std::vector<Knock> knocks;std::vector<std::string> told;std::vector<Raided> raids;std::vector<std::string> shots; };   // songs: what begins to play now in this game, 0 silence
+struct Out { std::vector<Note> notes;std::vector<Dispatch> actions;std::vector<TeamEvent> send;std::vector<TrapSync> traps;std::vector<unsigned> songs;std::vector<LightNow> lights;std::vector<Knock> knocks;std::vector<std::string> told;std::vector<Raided> raids;std::vector<std::string> shots;bool back=false; };   // songs: what begins to play now in this game, 0 silence
 struct Breach { unsigned restriction=0;uint64_t ms=0;std::string why; };
 struct TrackPoint { uint64_t ms=0;Point at;bool vehicle=false,suspended=false,story=false,kept=false; };   // kept: never thinned out (either side of a gate)
 constexpr uint64_t TrackEveryMs=2000;constexpr size_t TrackPointsMax=1024;
@@ -500,6 +502,8 @@ public:
     // This trigger's spawn trap is over: beaten, or given back or taken away in some game of the convoy.
     bool trapOver(unsigned t) const {const auto i=trapSync_.find(t);return beaten_.count(t)||(i!=trapSync_.end()&&(i->second.gone||i->second.despawned||i->second.cleared));}
     // The next place to go: the start, the next checkpoint, a deliver's place or the finish; nullopt: none.
+    bool returned(const Sample& from,const Sample& to) const;
+    int lastCheckpoint() const {return lastCp_;}                 // the one he reached last himself, -1 none yet
     std::optional<std::pair<std::string,Point>> target() const;
     std::string objectiveLine(const Point& here) const; // "Reach Ridge: 312 m ahead"
     unsigned arenaStep() const {return arena_.step;}    // 0 none, 1 room asked, 2 replay asked, 3 fighting
@@ -531,7 +535,7 @@ private:
     unsigned stage_=0;uint64_t startMs_=0,endMs_=0,goMs_=0,lastMs_=0,stageMs_=0,result_=0,penaltyMs_=0,triggerAt_=0,trackAt_=0,suspendedSince_=0;
     bool together_=false,quiet_=false,trust_=false,casesVerified_=true;std::string reason_;
     uint64_t lateFrom_=0;unsigned lateArg_=0;
-    std::optional<Sample> prev_,speedFrom_,footFrom_,ready_;uint16_t failedRule_=0xffff;std::set<unsigned> beaten_;std::optional<std::vector<Sample::Piece>> cargo_;Point here_;unsigned points_=0,pointsSent_=0;uint64_t pointsAt_=0,pointsSentAt_=0,heldMs_=0;std::set<unsigned> pointsCp_,pointsTrap_;bool contested_=false,holding_=false;void scorePoints(const Sample&,Out&);Team field_;std::vector<bool> everIn_;double progress_=0,total_=0;
+    std::optional<Sample> prev_,speedFrom_,footFrom_,ready_;uint16_t failedRule_=0xffff;std::set<unsigned> beaten_;std::optional<std::vector<Sample::Piece>> cargo_;Point here_;unsigned points_=0,pointsSent_=0;uint64_t pointsAt_=0,pointsSentAt_=0,heldMs_=0;int lastCp_=-1;std::set<unsigned> pointsCp_,pointsTrap_;bool contested_=false,holding_=false;void scorePoints(const Sample&,Out&);Team field_;std::vector<bool> everIn_;double progress_=0,total_=0;
     std::vector<uint64_t> episode_;                     // per restriction: when the breach began (0 none)
     std::vector<bool> broken_;                          // per restriction: this episode already acted on
     std::vector<uint64_t> through_;bool swift_=false;    // per checkpoint: when he last went through it (a gate; 0 never); forces, machines or powers

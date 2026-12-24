@@ -416,10 +416,11 @@ void song(const Pen& p,const Song& s){
     p.box(x,y+4*k,3*k,58*k*in,fade(rgb(0xF2F7FA),in),1.5f*k);
     p.text(p.f.bold,30,x+20*k,y,fade(Text,in),last.title,0,0,true);p.text(p.f.text,20,x+20*k,y+40*k,fade(rgb(0xC4D3DD),in),last.artist,0,0,true);}
 // What was reached and how it went, in the middle for a while: the end of a match or of a run.
+float beside=0;                                            // the end of a job with him in the picture: what is said of it stands beside him, so far over the middle to the left
 void verdict(const Pen& p,const char* id,const std::string& big,const std::string& small,uint32_t color){
     const float k=p.k,in=p.ease(id,big.empty()?0.f:1.f,9,0);if(big.empty())return;
-    const float W=std::max(p.wide(p.f.bold,40,big),p.wide(p.f.text,19,small))+90*k,H=(small.empty()?84:116)*k,x=(p.w-W)/2,y=p.h*.25f-(1-in)*18*k;
-    p.glass(x,y,W,H,20*k,in);p.edge(x,y,W,H,fade(color,.75f*in),20*k,2*k);p.text(p.f.bold,40,p.w/2,y+16*k,fade(Text,in),big,.5f);p.text(p.f.text,19,p.w/2,y+72*k,fade(mix(color,Text,.6f),in),small,.5f);}
+    const float W=std::max(p.wide(p.f.bold,40,big),p.wide(p.f.text,19,small))+90*k,H=(small.empty()?84:116)*k,mid=std::max(p.w/2-beside*p.w,W/2+50*k*std::min(1.f,beside*10)),x=mid-W/2,y=p.h*.25f-(1-in)*18*k;
+    p.glass(x,y,W,H,20*k,in);p.edge(x,y,W,H,fade(color,.75f*in),20*k,2*k);p.text(p.f.bold,40,mid,y+16*k,fade(Text,in),big,.5f);p.text(p.f.text,19,mid,y+72*k,fade(mix(color,Text,.6f),in),small,.5f);}
 // He has hit somebody: a small cross at the middle of the picture. He is hit: a red arc on the side it came from, and the rim of the picture for a moment.
 void fire(const Pen& p,const Fire& f){
     const float k=p.k,cx=p.w/2,cy=p.h/2;
@@ -440,7 +441,7 @@ void countdown(const Pen& p,double go){
 // Everyone of a race under its end, one after the other.
 void field(const Pen& p,const std::vector<Run::Row>& rows){
     static std::vector<Run::Row> last;const float on=p.ease("field",rows.empty()?0.f:1.f,5,0);if(!rows.empty())last=rows;if(on<.02f)return;
-    const float k=p.k,W=440*k,h=42*k,x=(p.w-W)/2;float y=p.h*.25f+134*k;
+    const float k=p.k,W=440*k,h=42*k,x=std::max((p.w-W)/2-beside*p.w,50*k*std::min(1.f,beside*10));float y=p.h*.25f+134*k;
     for(size_t i=0;i<last.size();++i){const auto& r=last[i];const float in=std::clamp(on*2.4f-float(i)*.16f,0.f,1.f);if(in<=0)break;const ImU32 c=r.quiet?fade(Soft,.7f*in):fade(Text,in);
         p.glass(x,y+(1-in)*12*k,W,h-6*k,9*k,in);if(r.mine)p.edge(x,y+(1-in)*12*k,W,h-6*k,fade(Accent,.8f*in),9*k,1.6f*k);
         const float ty=y+(1-in)*12*k+6*k;p.text(p.f.bold,18,x+18*k,ty,i==0&&!r.quiet?fade(rgb(0xF5C85C),in):c,r.place);p.text(p.f.bold,18,x+52*k,ty,c,p.fit(p.f.bold,18,r.name,W-190*k));p.text(p.f.text,18,x+W-18*k,ty,c,r.text,1);y+=h;}}
@@ -482,11 +483,11 @@ void score(const Pen& p,const Score& s){
     if(!s.zone.empty()){const float w=p.wide(p.f.bold,17,s.zone)+46*k,zx=(p.w-w)/2,zy=y+H+10*k,beat=s.beat?.55f+.45f*float(std::sin(p.t*7)):1;p.glass(zx,zy,w,32*k,16*k);
         p.d->AddCircleFilled({zx+18*k,zy+16*k},5*k,fade(s.zoneColor,beat));p.text(p.f.bold,17,zx+31*k,zy+4.5f*k,mix(s.zoneColor,Text,.5f),s.zone);}
     const float in=p.ease("big",s.big.empty()?0.f:1.f,9,0);if(s.big.empty())return;
-    const float bw=std::max(p.wide(p.f.bold,34,s.big),p.wide(p.f.text,18,s.small))+(s.count?150*k:80*k),bh=(s.count?104:86)*k,bx=(p.w-bw)/2,by=p.h*.27f-(1-in)*16*k;
+    const float bw=std::max(p.wide(p.f.bold,34,s.big),p.wide(p.f.text,18,s.small))+(s.count?150*k:80*k),bh=(s.count?104:86)*k,bx=std::max((p.w-bw)/2-beside*p.w,50*k*std::min(1.f,beside*10)),by=p.h*.27f-(1-in)*16*k;
     p.glass(bx,by,bw,bh,18*k,in);p.edge(bx,by,bw,bh,fade(s.bigColor,.7f*in),18*k,2*k);
     if(s.count){const ImVec2 c{bx+58*k,by+bh/2};p.d->AddCircle(c,32*k,fade(rgb(0xCFE8F5,.18f),in),48,5*k);p.d->PathArcTo(c,32*k,-1.5708f,-1.5708f+6.28318f*p.ease("part",s.part,6,1),48);p.d->PathStroke(fade(s.bigColor,in),0,5*k);
         p.text(p.f.bold,30,c.x,c.y-20*k,fade(Text,in),std::to_string(s.count),.5f);p.text(p.f.bold,32,bx+112*k,by+18*k,fade(Text,in),s.big);p.text(p.f.text,18,bx+112*k,by+60*k,fade(Soft,in),s.small);}
-    else p.text(p.f.bold,34,p.w/2,by+18*k,fade(Text,in),s.big,.5f);}
+    else p.text(p.f.bold,34,bx+bw/2,by+18*k,fade(Text,in),s.big,.5f);}
 }
 void widen(const Fonts& f,const std::string& folder,unsigned scripts,unsigned& have,const std::string& code){widefonts::add(f.text,f.bold,folder,scripts,have,code);}
 Fonts fonts(const std::string& folder){
@@ -514,7 +515,7 @@ void draw(const Scene& s,const Camera& c,float w,float h,const Fonts& f,double s
     static double last=0;const float dt=float(std::clamp(seconds-last,0.,.1));last=seconds;
     Pen p{ImGui::GetBackgroundDrawList(),f,scale(h),w,h,seconds,dt};
     const bool his=!s.film.on||seconds<s.film.cut||seconds>=s.film.end;if(his)drawn(p,s,c,w,h,f,seconds);   // else the picture is the camera's, and nothing else is in it
-    film(p,s.film);if(!his&&s.film.through){Run r=s.run;r.on=false;run(p,r,false);if(s.score.on)score(p,s.score);}}
+    film(p,s.film);if(!his&&s.film.through){beside=.26f;Run r=s.run;r.on=false;run(p,r,false);if(s.score.on)score(p,s.score);beside=0;}}
 void drawn(Pen& p,const Scene& s,const Camera& c,float w,float h,const Fonts& f,double seconds){
     World world{p,c};
     if(c.outline)for(auto& o:world.cover.outlines())for(size_t i=0;i<o.size();++i){const auto &a=o[i],&b=o[(i+1)%o.size()];p.d->AddLine({float(a[0]),float(a[1])},{float(b[0]),float(b[1])},0xffff40ff,1);}

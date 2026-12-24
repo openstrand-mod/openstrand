@@ -659,7 +659,7 @@ def night(p):
 
 def course(p):
     """"Obstacle course": made, looked at from the side while its parts move, then played: up with the lift, and on from there on his feet as far as he gets."""
-    show = r'^(STRANDBOX|MOVES (?:he|b|\S+ throws)|JOB state|GODMODE|FLYCAM made) '
+    show = r'^(STRANDBOX|MOVES (?:he|b|\S+ throws)|JOB state|GODMODE|RETURNS|FLYCAM made) '
     fly = lambda what, *line, expect=r'^FLYCAM ': p.command(what, 'puppet.flycam', [str(v) for v in line], expect, capture=show, kind='native', stop=False); x, y, z = 1150, 235, 149
     p.ride('goto', *OUTDOORS); p.command('nobody dies on this one', 'puppet.cargo', ['godmode', 'on'], r'^GODMODE', capture=show, stop=False)
     p.command('a new draft', 'puppet.job', ['edit', 'new'], r'^STRANDBOX new', capture=show, kind='native')
@@ -667,7 +667,9 @@ def course(p):
     fly('made', 'make', 'start:course', x, y, z, expect=r'^FLYCAM made'); p.sleep(3); fly('all of it from the side', 'goto', x + 78, y + 10, z + 38, 295, 20); p.sleep(1); p.shot('course-side'); p.sleep(2); p.shot('course-side2'); fly('along it', 'goto', x - 4, y - 16, z + 20, 4, 9); p.sleep(1); p.shot('course-along')
     at = p.mark(); p.pad('played', 'press START 150', 'wait 16000', expect=r'^JOB state held -> running', capture=show, stop=True); p.shot('course-start')
     p.pad('to the lift', 'key W 3400', 'wait 300'); p.shot('course-lift'); p.observe('he is on it', 20, show, until=r'^MOVES he stands on o\d+', offset=at)
-    for n in range(6): p.sleep(1.6); p.shot(f'course-up{n}')
+    for n in range(4): p.sleep(1.6); p.shot(f'course-up{n}')
+    # Off the edge: he does not land down there, but stands where he was after the last checkpoint (none yet: at the start), the way he has to go.
+    p.ride('place', x + 3, y - 18, z + 8, 90); p.sleep(3); at = p.mark(); p.pad('off the edge', 'key W 2600', 'wait 100'); p.observe('he is back', 12, r'^(RETURNS|JOB state|JOB .*failed) ', until=r'^RETURNS he fell', offset=at); p.sleep(.1); p.shot('course-fell0'); p.sleep(1.2); p.shot('course-fell1')
     p.command('stopped', 'puppet.job', ['edit', 'back'], r'^STRANDBOX ', capture=show, kind='native'); p.command('closed', 'puppet.job', ['edit', 'close'], r'^STRANDBOX ', capture=show, kind='native')
 
 def whole(p):

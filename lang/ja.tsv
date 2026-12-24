@@ -1749,6 +1749,15 @@ Night falls, and most of them sleep. Stay low.	夜になり、ほとんどが眠
 You have them? Put them down right here.	持ってきましたか？ ここに置いてください。
 Tonight nobody has to go without medicine. Thank you.	今夜は誰も薬なしで過ごさずに済みます。ありがとう。
 This way!	こっちです！
+Back after a fall of	落下で戻る高さ
+Whoever drops further than this stands at the last checkpoint again, unhurt. For courses high up.	これより深く落ちた人は、無傷で最後のチェックポイントに戻ります。高い場所のコース向けです。
+Sends them back	戻される場所
+Whoever gets in here stands at the last checkpoint again, unhurt: water, a hole, light nobody may touch.	ここに入った人は、無傷で最後のチェックポイントに戻ります。水、穴、触れてはいけない光などに。
+whoever falls more than {1} m is back at the last checkpoint	{1} m以上落ちると最後のチェックポイントに戻る
+whoever falls stays where they land	落ちた人は落ちた場所のまま
+whoever gets in here is back at the last checkpoint	ここに入ると最後のチェックポイントに戻る
+it sends nobody back	だれも戻されない
+choose an area first	先にエリアを選ぼう
 The opening	オープニング
 What whoever comes to the start for the first time sees: the cameras that are linked with nothing, one after the other.	初めて開始地点に来た人に見える映像です。何にもつながっていないカメラが順番に映ります。
 Camera	カメラ

@@ -38,6 +38,6 @@ public:
     explicit Painter(Ground g={}):rims_(std::move(g)){}
     bool paint(const Facts&,overlay::Scene&);                            // false: nothing near enough to show
 private:
-    Rims rims_;
+    std::map<std::string,std::vector<overlay::Vec3>> edges_;Rims rims_;
 };
 }

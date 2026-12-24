@@ -23,16 +23,28 @@ bool Painter::paint(const Facts& f,overlay::Scene& s){
     auto ring=[&](const std::string& id,const overlay::Vec3& p,double r,uint32_t c,float wall,bool strong){
         overlay::Ring g;g.at=p;g.radius=float(r);g.color=c;g.width=strong?3.5f:2.5f;g.wall=wall;g.strong=strong;g.rim=rims_.of(id,p,r,budget);alive.insert(id);s.rings.push_back(std::move(g));};
     auto label=[&](const overlay::Vec3& p,double up,std::string text,std::string sub,uint32_t c,uint16_t icon,int weight){overlay::Label l;l.at={p[0],p[1],p[2]+up};l.text=std::move(text);l.sub=std::move(sub);l.color=c;l.icon=icon;l.weight=weight;s.labels.push_back(std::move(l));};
+    // A drawn area has corners and no place of its own: its middle, on the ground there, and its edge along the ground.
+    auto middle=[&](const jobs::Area& a){auto m=jobs::middle(a);if(!a.circle&&!a.band)m.y=f.job->start.at.y;auto p=at(m);if(!a.circle&&!a.band&&rims_.ground())p[2]=rims_.ground()(p[0],p[1],p[2]);return p;};
+    auto edge=[&](const jobs::Area& a,uint32_t c){
+        auto& kept=edges_[a.id];if(kept.empty()){const auto m=middle(a);const size_t n=a.corners.size();
+            for(size_t i=0;i<n;++i){const auto &u=a.corners[i],&v=a.corners[(i+1)%n];const int parts=std::clamp(int(std::hypot(v[0]-u[0],v[1]-u[1])/8),1,int(std::max<size_t>(1,160/n)));
+                for(int k=0;k<parts;++k){const double q=double(k)/parts,x=u[0]+(v[0]-u[0])*q,y=u[1]+(v[1]-u[1])*q;kept.push_back({x,y,(a.band?a.high:rims_.ground()?rims_.ground()(x,y,m[2]):m[2])+.1});}}}   // (looked at once)
+        overlay::Line l;l.color=c;l.width=3;l.closed=true;l.points=kept;s.lines.push_back(std::move(l));};
     unsigned zones=0;for(auto& a:f.job->areas)zones+=a.capture;
     unsigned nth=0;using Who=jobs::ZoneNow::Who;
     for(size_t i=0;i<f.job->areas.size();++i){const auto& a=f.job->areas[i];if(!a.capture)continue;
-        const auto p=at(a.at);const std::string name=zones>1?"Zone "+std::string(1,char('A'+nth%26)):std::string("Zone");++nth;
+        const auto p=middle(a);const std::string name=zones>1?"Zone "+std::string(1,char('A'+nth%26)):std::string("Zone");++nth;
         const double r=a.circle?a.radius:0;if(away(p)-r>FarMetres)continue;
         const auto z=i<f.zones.size()?f.zones[i]:jobs::ZoneNow();const bool inside=a.circle&&away(p)<r;
         const uint32_t c=f.ready||z.who==Who::Free?Free:z.who==Who::Fought?Fought:z.teams?cards::sideColor(z.side):z.who==Who::Mine?cards::mineColor():cards::rivalColor();
         if(a.circle)ring("zone"+std::to_string(i),p,r,c,inside?1.2f:5.f,z.who==Who::Fought||z.who==Who::Mine);
-        else{overlay::Line l;l.color=c;l.width=3;l.closed=true;for(auto& q:a.corners)l.points.push_back({a.at.x+q[0],a.at.z+q[1],a.at.y+0.1});s.lines.push_back(std::move(l));}
+        else edge(a,c);
         if(!inside)label(p,3.5,name+(f.ready?"":z.who==Who::Fought?": contested":z.who==Who::Mine?": yours":z.who==Who::Rival?z.teams?std::string(": ")+jobs::SideNames[z.side%jobs::SidesMax]:": taken":": free"),metres(p,r),c,icons::Flag,1);}
+    // What sends whoever gets in there back to the last checkpoint: red, so that nobody walks into it unwarned.
+    for(auto& t:f.job->triggers)if(t.when.kind==jobs::WhenKind::Enter)for(auto& x:t.actions)if(x.kind==jobs::ActionKind::Back)for(auto& a:f.job->areas){if(a.id!=t.when.ref)continue;
+        constexpr uint32_t Red=0xff6a5cff;const auto p=middle(a);if(away(p)-(a.circle?a.radius:0)>FarMetres)continue;
+        if(a.circle)ring("back"+a.id,p,a.radius,Red,1.4f,false);
+        else edge(a,Red);}
     // The sides' bases, each in its colour.
     for(size_t i=0;i<f.job->areas.size();++i){const auto& a=f.job->areas[i];if(!a.side||!a.circle)continue;
         const auto p=at(a.at);const double r=a.radius;if(away(p)-r>FarMetres)continue;const bool mine=f.base&&f.base->id==a.id,inside=away(p)<r;const uint32_t c=cards::sideColor(a.side-1);

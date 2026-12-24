@@ -1746,6 +1746,15 @@ Night falls, and most of them sleep. Stay low.	La nuit tombe et la plupart dorme
 You have them? Put them down right here.	Vous les avez ? Posez-les juste ici.
 Tonight nobody has to go without medicine. Thank you.	Cette nuit, personne ne manquera de médicaments. Merci.
 This way!	Par ici !
+Back after a fall of	Retour après une chute de
+Whoever drops further than this stands at the last checkpoint again, unhurt. For courses high up.	Quiconque tombe de plus haut se retrouve indemne au dernier point de passage. Pour les parcours en hauteur.
+Sends them back	Renvoie en arrière
+Whoever gets in here stands at the last checkpoint again, unhurt: water, a hole, light nobody may touch.	Quiconque entre ici se retrouve indemne au dernier point de passage : de l’eau, un trou, une lumière à ne pas toucher.
+whoever falls more than {1} m is back at the last checkpoint	quiconque tombe de plus de {1} m revient au dernier point de passage
+whoever falls stays where they land	quiconque tombe reste où il atterrit
+whoever gets in here is back at the last checkpoint	quiconque entre ici revient au dernier point de passage
+it sends nobody back	ne renvoie personne
+choose an area first	choisissez d’abord un secteur
 The opening	L’ouverture
 What whoever comes to the start for the first time sees: the cameras that are linked with nothing, one after the other.	Ce que voit quiconque arrive au début pour la première fois : les caméras liées à rien, l’une après l’autre.
 Camera	Caméra

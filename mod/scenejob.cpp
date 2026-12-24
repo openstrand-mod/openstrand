@@ -291,7 +291,8 @@ std::optional<bool> linked(jobs::Job& j,const std::string& source,const std::str
 }
 namespace {
 bool at(const jobs::Job& j,const jobs::Trigger& t,const std::string& source){
-    if((!t.once&&t.when.kind!=jobs::WhenKind::Talk)||!t.also.empty())return false;
+    bool back=!t.actions.empty();for(auto& a:t.actions)back&=a.kind==jobs::ActionKind::Back;
+    if((!t.once&&t.when.kind!=jobs::WhenKind::Talk&&!back)||!t.also.empty())return false;
     if(source.empty())return t.when.kind==jobs::WhenKind::StageStart&&!j.stages.empty()&&t.when.ref==j.stages[0].id;
     return (byPlace(t.when)||t.when.kind==jobs::WhenKind::Talk)&&isFrom(j,t.when,source);}
 }
@@ -339,6 +340,13 @@ unsigned songAt(const jobs::Job& j,const std::string& source){const auto* a=acti
 bool setSong(jobs::Job& j,const std::string& source,unsigned song){
     if(song>jobs::SongMax)return false;
     jobs::Action a;a.kind=jobs::ActionKind::Song;a.song=song;return setAt(j,source,a.kind,song?&a:nullptr);}
+bool sendsBack(const jobs::Job& j,const std::string& area){return actionAt(j,area,jobs::ActionKind::Back)!=nullptr;}
+bool setBack(jobs::Job& j,const std::string& area,bool on){
+    if(!has(j.areas,area))return false;
+    if(sendsBack(j,area)==on)return true;
+    if(!on)return setAt(j,area,jobs::ActionKind::Back,nullptr);
+    if(j.triggers.size()>=jobs::TriggersMax)return false;
+    jobs::Trigger t;t.id=freshId(j);t.when.kind=jobs::WhenKind::Enter;t.when.ref=area;t.who=jobs::Who::Each;t.once=false;t.every=1;jobs::Action a;a.kind=jobs::ActionKind::Back;t.actions.push_back(a);j.triggers.push_back(t);return true;}
 std::string lightAt(const jobs::Job& j,const std::string& source){const auto* a=actionAt(j,source,jobs::ActionKind::Light);return a?a->light:std::string();}
 unsigned lightOver(const jobs::Job& j,const std::string& source){const auto* a=actionAt(j,source,jobs::ActionKind::Light);return a?a->seconds:jobs::LightOver;}
 bool setLight(jobs::Job& j,const std::string& source,const std::string& light,std::optional<unsigned> seconds){

@@ -153,6 +153,8 @@ Every piece of scenery can move: a road that carries you over a gorge, a lift, a
   beaten, a lift that is called. **Stays there** brings it back by itself after a while; otherwise it comes back when it is told again.
 - Everyone in the job sees it at the same place in the same moment.
 
+**Back at the last checkpoint.** With **Back after a fall of** in the rules of the job, whoever drops further than that stands at their last checkpoint again, unhurt and looking where to go. An area can do it too: **Sends them back** in its settings, for water, a hole or light that nobody may touch. While the job is played it has a red edge.
+
 The shelf **Moving** has ready ones: a platform, a lift, stepping stones, a gate, a sweeping beam and more. **Obstacle course** on the shelf **Begin with** is a whole race made of them.
 
 Enemies do not plan with it: they walk as if it stood where you placed it.

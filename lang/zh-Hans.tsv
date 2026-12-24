@@ -1749,6 +1749,15 @@ Night falls, and most of them sleep. Stay low.	夜幕降临，他们大多睡着
 You have them? Put them down right here.	拿到了吗？就放在这儿。
 Tonight nobody has to go without medicine. Thank you.	今晚没有人会缺药了。谢谢你。
 This way!	这边！
+Back after a fall of	坠落多高后返回
+Whoever drops further than this stands at the last checkpoint again, unhurt. For courses high up.	坠落超过这个高度的人会毫发无伤地回到上一个检查点。适合高处的赛道。
+Sends them back	送回
+Whoever gets in here stands at the last checkpoint again, unhurt: water, a hole, light nobody may touch.	进入这里的人会毫发无伤地回到上一个检查点：水面、坑洞、不能碰的光。
+whoever falls more than {1} m is back at the last checkpoint	坠落超过{1}米就回到上一个检查点
+whoever falls stays where they land	坠落的人留在落地的地方
+whoever gets in here is back at the last checkpoint	进入这里就回到上一个检查点
+it sends nobody back	不再送回任何人
+choose an area first	请先选择一个区域
 The opening	开场
 What whoever comes to the start for the first time sees: the cameras that are linked with nothing, one after the other.	第一次来到起点的人会看到的画面：没有关联任何对象的摄像机，依次播放。
 Camera	摄像机

@@ -505,7 +505,7 @@ std::vector<Part> bare(const std::string& id){
         put(Road,71.8,0,0,top);for(int i=0;i<3;++i)put("assh_cntn_b101_c001",65.2+i*6.6,i%2?14:-14,i%2?270:90,top+6,{"set moves slide","set moveon 100","set movefor 2","set moverest 2","set moveafter "+std::to_string(i*2)});gate(81);
         for(int i=0;i<4;++i)put(Stone,84.6+i*4.9,0,0,top,{"set moves slide","set moveon 0","set moveup -60","set movefor 2","set moverest 3","set moveafter "+std::to_string(i)});
         put(Road,112,0,0,top);for(int i=0;i<2;++i)put(Beam,108+i*.1,0,0,top+95,{"set moves mill","set movefor 12","set moveafter "+std::to_string(i*3)});gate(121);
-        l.push_back({"",0,0,{"sel none","set mode race"}});return l;}
+        l.push_back({"",0,0,{"sel none","set mode race","set falls 4"}});return l;}
     if(id=="start:ambush")return {{"start",0,0,{}},{"checkpoint",120,0,{"set size 15"}},{"mule",70,-18,{"set count 2"}},{"mule",70,18,{"set count 2"}},{"area",60,0,{"set size 20","link @2","link @3","sel none"}},{"stun_bombs",5,3,{"set count 2","sel none"}}};
     if(id=="start:boss")return {{"start",-70,0,{}},{"titan",0,0,{"set opt.life 40"}},{"shelter",-60,-15,{}},{"generator",-60,15,{}},{"quad_launcher",-63,7,{"set count 2","set refill 60"}},{"rocket_launcher",-63,-7,{"set count 2","set refill 60"}},{"hematic_grenades",-62,0,{"set count 4","set refill 30"}},{"blood_bag",-69,8,{"set count 3","set refill 60"}},{"",0,0,{"sel none","set points 100","set minutes 15"}}};
     return {};
@@ -604,6 +604,7 @@ std::vector<Setting> settings(const jobeditor::Editor& e){
             r.number("It waits","tarwait",int(z.wait),0,600," s","So long after the start it comes.",z.wait>=60?30:10);if(!z.wait)r.v.back().look.value="At once";
             if(z.rise)r.number("It begins","tarfrom",z.from,-200,500," m",z.from<0?"So far under the start.":"So far over the start.",std::abs(z.from)>=50?25:std::abs(z.from)>=10?5:1);}
         if(e.managed()&&!p){bool on=false;for(auto& o:j.stages[0].objectives)on|=o.kind==jobs::ObjectiveKind::Outlast;r.toggle("Last one standing","outlast",on,"The race is over when only one is left, and that one has won.",on);}
+        {const int m=int(j.falls);r.number("Back after a fall of","falls",m,0,int(returns::FallsMax)," m","Whoever drops further than this stands at the last checkpoint again, unhurt. For courses high up.",m>=20?10:m>=10?5:1,m>0);if(!m){r.v.back().look.value="Never";r.v.back().more="set falls 5";}else if(m<=int(returns::FallsMin))r.v.back().less="set falls 0";}
         // What everyone can do in it.
         {const auto& w=j.powers;const int m=int(w.leap);r.number("Leaps","leap",m,0,int(forcekinds::LeapMax)," m","Hold the jump button, and you leap as far as this. Nobody is hurt by a fall.",m>=300?100:m>=100?20:m?10:80,m>0);if(!m)r.v.back().look.value="Off";else if(m==80)r.v.back().less="set leap 0";
          if(m)r.number("Leaps in the air","again",int(w.again),0,int(forcekinds::AgainMax),"","How many more before you have to land.",1,w.again>0);
@@ -658,7 +659,7 @@ std::vector<Setting> settings(const jobeditor::Editor& e){
     case K::Area:{const bool tune=scenejob::songAt(j,o->id)>0;const char* begins="It begins for each player who walks in.";if(tune)song(o->id,begins);   // what it is there for comes first
         size("Size",2,500,"From its middle to its edge.");
         if(const unsigned side=scene::baseOf(o->asset)){r.choice("Whose it is","side",std::to_string(side),{{"1","Blue"},{"2","Orange"},{"3","Green"},{"4","Purple"}},"In a match with sides. Without sides everyone is dealt a base.");if(!tune)song(o->id,begins);lightRow(r,j,o->id);break;}
-        r.toggle("Capture zone","capture",o->asset=="capture","Whoever holds it alone scores a point a second.");if(!tune)song(o->id,begins);lightRow(r,j,o->id);break;}
+        r.toggle("Capture zone","capture",o->asset=="capture","Whoever holds it alone scores a point a second.");{const bool back=scenejob::sendsBack(j,o->id);r.toggle("Sends them back","sendsback",back,"Whoever gets in here stands at the last checkpoint again, unhurt: water, a hole, light nobody may touch.",back);}if(!tune)song(o->id,begins);lightRow(r,j,o->id);break;}
     case K::Weather:size("Size",int(skykinds::RadiusMin),int(skykinds::RadiusMax),"How far it reaches.");break;
     case K::Structure:if(const auto* k=scenerykinds::find(o->asset)){   // scenery: which one, then how it stands
             const auto& f=scenerykinds::familyOf(*k);const size_t at=scenerykinds::lookOf(*k);auto other=[&](size_t i){return "set look "+scenerykinds::asset(scenerykinds::Kinds[f.first+i%f.count]);};

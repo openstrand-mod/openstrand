@@ -154,7 +154,7 @@ function action(v,w){
  else if(kind==='rain'){only(p,at,['seconds']);if(!has(p,'seconds'))bad(at+' needs seconds');a.seconds=whole(p.seconds,at+'.seconds',L.RainMin,L.RainMax);}
  else if(kind==='song')a.song=whole(p,at,0,L.SongMax);
  else if(kind==='light'){only(p,at,['to','seconds']);if(!has(p,'to'))bad(at+' needs to');a.light=ident(p.to,at+'.to');a.seconds=wholeKey(p,'seconds',at,0,L.LightOverMax,L.LightOver);}
- else if(kind==='alarm'||kind==='catcher'){if(p!==true)bad(at+' must be true');}
+ else if(kind==='alarm'||kind==='catcher'||kind==='back'){if(p!==true)bad(at+' must be true');}
  else if(kind==='mules_to'){only(p,at,['east']);if(!has(p,'east'))bad(at+' needs east');a.east=whole(p.east,at+'.east',1,L.MulesEastMax);}
  else if(kind==='boss_trap'){only(p,at,['boss','at']);if(!has(p,'boss')||!has(p,'at'))bad(at+' needs boss and at');a.boss=BOSSES[pick(p.boss,at+'.boss',BOSSES)];a.at=point(p.at,at+'.at');}
  else if(kind==='mule_trap'){only(p,at,['count','at']);if(!has(p,'count')||!has(p,'at'))bad(at+' needs count and at');a.count=whole(p.count,at+'.count',1,L.MuleTrapMax);a.at=point(p.at,at+'.at');}
@@ -164,7 +164,7 @@ function action(v,w){
  else bad(w+': unknown action "'+kind+'"');
  return a;}
 function parseValue(v){
- only(v,'the job',['format','id','version','author','forked_from','name','text','kind','content','modes','team','start','route','paths','checkpoints','areas','objects','stages','finish','restrictions','triggers','pvp','powers','tar']);
+ only(v,'the job',['format','id','version','author','forked_from','name','text','kind','content','modes','team','start','route','paths','checkpoints','areas','objects','stages','finish','restrictions','triggers','pvp','powers','tar','falls']);
  for(const k of ['format','name','stages'])if(!has(v,k))bad('the job needs '+k);
  const j={format:whole(v.format,'format',0,1000),id:'',version:1,author:null,forkedFrom:null,name:'',text:'',modes:['coop','race'],pvp:null,powers:{leap:0,again:0,glide:false,size:100,giant:0},tar:null,teamMin:1,teamMax:8,
   start:{at:[0,0,0],radius:10,cases:0,give:[],countdown:true},route:null,paths:[],checkpoints:[],areas:[],objects:[],stages:[],finish:null,restrictions:[],triggers:[]};
@@ -188,6 +188,7 @@ function parseValue(v){
   for(const a of p.actions){if(typeof a!=='string'||seen.has(a))bad('pvp.actions: each action once');seen.add(a);
    if(a==='shove')r.shove=true;else if(a==='battery')r.battery=true;else if(a==='shoot')r.shoot=true;else bad('pvp.actions: unknown action');}
   j.pvp=r;}
+ if(has(v,'falls')){const n=whole(v.falls,'falls',0,50);if(n&&n<3)bad('falls is 0 or 3 to 50 metres');if(n)j.falls=n;}
  if(has(v,'tar')&&v.tar!==null){const t=v.tar;only(t,'tar',['from','to','rise','wait','ground','spread']);const at=(k,d)=>has(t,k)?signedKey(t,k,'tar',-1000,3000):d;j.tar={from:at('from',-3),to:at('to',500),rise:0,wait:0,ground:false,spread:0};
   if(j.tar.to<=j.tar.from)bad('tar.to must be over tar.from');j.tar.ground=flag(t,'ground','tar',false);j.tar.spread=wholeKey(t,'spread','tar',0,6000,0);if(j.tar.spread&&j.tar.spread<10)bad('tar.spread is 0 or 10 to 6000 metres a minute');
   j.tar.rise=wholeKey(t,'rise','tar',0,600,j.tar.ground||j.tar.spread?0:10);j.tar.wait=wholeKey(t,'wait','tar',0,3600,20);
@@ -317,7 +318,7 @@ function parseValue(v){
      if(o.camera)bad(w+': '+id+' is a camera: show it');
      if(o.cargo)bad(w+': '+id+' is cargo: it lies there without a trigger');
      t.actions.push(Object.assign({kind:'spawn',where,object:id},placement(o)));}}
-   if(t.every&&t.every<L.EveryMin&&!t.actions.every(a=>a.kind==='move'))bad(w+'.every must be 0 or 10 to 3600');   // a lift may be called again after a second
+   if(t.every&&t.every<L.EveryMin&&!t.actions.every(a=>a.kind==='move'||a.kind==='back'))bad(w+'.every must be 0 or 10 to 3600');   // a lift may be called again after a second
    if(flag(x,'pick',w,false)){t.pick=true;if(t.actions.filter(a=>a.kind==='spawn').length<2)bad(w+': pick needs two things it places');if(!t.once)bad(w+': pick is for once: true');}
    j.triggers.push(t);}}
  const has1=(list,id)=>list.some(c=>c.id===id);
@@ -409,7 +410,7 @@ function actionJson(a){
  case 'boss_trap':p='{"boss":'+q(a.boss)+',"at":'+pt(a.at)+'}';break;
  case 'mule_trap':p='{"count":'+a.count+',"at":'+pt(a.at)+'}';break;
  case 'arena':p='{"replay":'+a.replay+'}';break;
- case 'catcher':case 'alarm':p='true';break;
+ case 'catcher':case 'alarm':case 'back':p='true';break;
  case 'mules_to':p='{"east":'+a.east+'}';break;
  case 'stage':p=q(a.stage);break;}
  return '{'+k+p+',"where":"'+a.where+'"}';}
@@ -421,7 +422,7 @@ const led=o=>!!o&&!!o.options&&(o.options.lead==='ride'||o.options.lead==='boss'
 const isWild=j=>powered(j)||!!j.tar||j.objects.some(led)||j.triggers.some(t=>t.actions.some(led))||j.stages.some(s=>s.objectives.some(o=>o.kind==='outlast'))||j.checkpoints.some(c=>c.gate)||j.objects.some(o=>o.force||!plainMachine(o.machine));   // mod/jobs.cpp wild: only such a job is of format 5
 const shoots=j=>!!(j.pvp&&j.pvp.shoot);
 const lights=j=>j.objects.some(o=>o.shine)||j.triggers.some(t=>t.actions.some(a=>a.kind==='light'));
-const formatOf=j=>shoots(j)||lights(j)||j.objects.some(o=>o.moves)||j.areas.some(a=>a.side)||j.stages.some(s=>s.objectives.some(o=>o.crate))||j.objects.some(o=>o.person||o.camera)?L.Format:isWild(j)||hasArms(j)?L.FormatWild:L.FormatPlain;   // mod/jobs.cpp formatOf
+const formatOf=j=>shoots(j)||lights(j)||j.objects.some(o=>o.moves)||j.areas.some(a=>a.side)||j.stages.some(s=>s.objectives.some(o=>o.crate))||j.objects.some(o=>o.person||o.camera)||j.falls||j.triggers.some(t=>t.actions.some(a=>a.kind==='back'))?L.Format:isWild(j)||hasArms(j)?L.FormatWild:L.FormatPlain;   // mod/jobs.cpp formatOf
 const machineJson=m=>plainMachine(m)?'':',"machine":{'+[m.jets?'"jets":'+m.jets:'',m.wings?'"wings":true':'',m.hover?'"hover":true':'',m.wheels!==10?'"wheels":'+m.wheels:'',m.train?'"train":'+m.train:'',m.changes?'"changes":true':''].filter(Boolean).join(',')+'}';
 const namesJson=(o,rules)=>rules?'':(o.name?',"name":'+q(o.name):'')+(o.group?',"group":'+q(o.group):'');
 const talkJson=t=>!t.lines.length&&!t.call?'':',"talk":{"lines":['+t.lines.map(q).join(',')+'],"answers":['+t.answers.map(q).join(',')+'],"call":'+q(t.call)+'}';
@@ -457,6 +458,7 @@ function write(given,rules,id){const j=clone(given);j.objects=j.objects||[];adop
   +actionsJson(t.actions)+']}').join(',');
  o+='],"pvp":';
  if(!j.pvp)o+='null';else{o+='{"actions":[';if(j.pvp.shove)o+='"shove"';if(j.pvp.battery)o+=(j.pvp.shove?',':'')+'"battery"';if(j.pvp.shoot)o+=(j.pvp.shove||j.pvp.battery?',':'')+'"shoot"';o+='],"friendly_fire":false}';}
+ if(j.falls)o+=',"falls":'+j.falls;
  if(j.tar)o+=',"tar":{"from":'+j.tar.from+',"to":'+j.tar.to+',"rise":'+j.tar.rise+',"wait":'+j.tar.wait+(j.tar.ground?',"ground":true':'')+(j.tar.spread?',"spread":'+j.tar.spread:'')+'}';
  if(powered(j))o+=',"powers":{"leap":'+j.powers.leap+',"again":'+j.powers.again+',"glide":'+j.powers.glide+(j.powers.size!==100?',"size":'+j.powers.size:'')+(j.powers.giant?',"giant":'+j.powers.giant:'')+'}';
  return o+'}';}
@@ -804,6 +806,7 @@ const ACTIONS={
  show:{label:'Show what a camera sees',make:()=>({where:'self',object:(draft.job.objects.find(o=>o.camera)||{id:''}).id}),fields:[['object','camera']]},
  light:{label:'Another light (night, evening, alarm, frost, gloom; own: the game\'s own)',make:()=>({light:'night',seconds:L.LightOver}),fields:[['light','text',16],['seconds','int',0,L.LightOverMax]]},
  alarm:{label:'Alarm the MULE camps (enemies)',make:()=>({}),fields:[]},
+ back:{label:'Back to their last checkpoint (whoever set it off)',make:()=>({}),fields:[]},
  mules_to:{label:'MULEs go east (enemies)',make:()=>({east:20}),fields:[['east','int',1,L.MulesEastMax]]},
  mule_trap:{label:'MULE trap (enemies)',make:c=>({count:3,at:c}),fields:[['count','int',1,L.MuleTrapMax],['at','place']]},
  boss_trap:{label:'Boss trap (boss)',make:c=>({boss:'catcher',at:c}),fields:[['boss','select',E.BOSSES],['at','place']]},
@@ -1080,6 +1083,7 @@ function rulesPanel(j){
    if(r.on==='penalty')parts.push(h('span',{},' penalty s '),num(r.penalty,1,L.PenaltyMax,v=>set(k=>{k.penalty=v;})));
    parts.push(sel([['each','each runner'],['team','the team']],r.team?'team':'each',v=>set(k=>{k.team=v==='team';})));}
   p.push(h('div',{class:'jeitem'},...parts));}
+ p.push(h('div',{class:'jeitem'},h('strong',{},'falls '),h('span',{},'back at the last checkpoint after a fall of '),num(j.falls||0,0,50,v=>edit(x=>{if(v)x.falls=Math.max(3,v);else delete x.falls;})),h('span',{},' m (0: never)')));
  return section('rules','Rules ('+j.restrictions.length+')',...p);}
 function sharePanel(j){
  const doc=E.document(j),issue=policyIssue();

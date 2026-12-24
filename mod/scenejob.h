@@ -44,6 +44,7 @@ void bringAll(jobs::Job&);   // enemies nothing brings come when a runner is nea
 unsigned songAt(const jobs::Job&,const std::string& source);
 bool setSong(jobs::Job&,const std::string& source,unsigned song);
 // The light of the world from such a place on (worldlight.h), "" none is said there.
+bool sendsBack(const jobs::Job&,const std::string& area);bool setBack(jobs::Job&,const std::string& area,bool on);   // whoever walks in stands at his last checkpoint again, every time
 std::string lightAt(const jobs::Job&,const std::string& source);
 unsigned lightOver(const jobs::Job&,const std::string& source);   // how long the change there takes, seconds
 bool setLight(jobs::Job&,const std::string& source,const std::string& light,std::optional<unsigned> seconds=std::nullopt);   // without: as long as it took before
