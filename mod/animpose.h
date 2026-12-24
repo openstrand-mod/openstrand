@@ -137,7 +137,15 @@ public:
     // The poses written and refused for one registered model (false: not in the table).
     bool bodyCounters(uint64_t model,uint64_t& written,uint64_t& refused) const;
     size_t slots() const {return size_;}
+    // A body drawn k times its size, whoever moves it (docs/design/wild.md): the scale of its root joint, set after every animation of it, before the
+    // matrices are made. 1: its own again. Game thread; false when SizedMax bodies have one already.
+    static constexpr size_t SizedMax=48;
+    bool size(uint64_t model,uint64_t entity,float k);
+    size_t sized() const {return sizedN_.load(std::memory_order_acquire);}
 private:
+    struct Sized {std::atomic<uint64_t> model{0},entity{0};std::atomic<float> k{1};};
+    std::array<Sized,SizedMax> sizes_{};std::atomic<size_t> sizedN_{0};
+    void resize(uint64_t model);void posed(uint64_t model);
     struct Slot;
     Env env_;const enemypose::Board& board_;
     size_t size_;std::unique_ptr<Slot[]> slots_;

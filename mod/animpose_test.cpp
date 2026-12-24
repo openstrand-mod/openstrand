@@ -346,7 +346,23 @@ void setters(){
         CHECK(!ap::settersOk(img->sampler));img->mem[at+1]^=1;}
     CHECK(ap::settersOk(img->sampler));
 }
+// Drawn larger or smaller: only the root's scale, only of the body that has a size, with or without a pose of ours, and its own again.
+void sizes(){
+    Game g;enemypose::Board board;ap::Hook h(8,g.env(),board);g.hook=&h;const uint64_t a=g.model(0,0x5000),b=g.model(1,0x5100);
+    CHECK(h.size(a,0x5000,6.f)&&h.sized()==1);h.afterAnimate(b);CHECK(g.matrices.empty()&&g.joint(g.local(1),0).s[0]==1);
+    h.afterAnimate(a);CHECK(g.matrices.size()==1&&g.matrices[0]==g.pose(0)&&g.bounds.size()==1&&g.joint(g.local(0),0).s[0]==6&&g.joint(g.local(0),0).s[2]==6&&g.joint(g.local(0),1).s[0]==1&&g.joint(g.local(0),0).t[2]==0);
+    CHECK(h.size(a,0x5000,.4f)&&h.sized()==1);h.afterAnimate(a);CHECK(near(g.joint(g.local(0),0).s[1],.4f));
+    // A pose of ours as well: that first, then the size.
+    const auto p=pose();publish(board,0x5000,p);CHECK(h.add(reg(0x5000,a)));g.matrices.clear();h.afterAnimate(a);CHECK(h.counters().writes==1&&qIs(g.joint(g.local(0),5),p.q[5])&&near(g.joint(g.local(0),0).s[1],.4f)&&g.matrices.size()==2);h.remove(a);
+    // Its own again: nothing is written for it. What was freed is left alone.
+    CHECK(h.size(a,0x5000,1.f)&&h.sized()==0);g.matrices.clear();h.afterAnimate(a);CHECK(g.matrices.empty());
+    CHECK(h.size(b,0x5100,3.f));g.put<uint64_t>(b+0x48,0x7777);h.afterAnimate(b);CHECK(g.matrices.empty()&&g.joint(g.local(1),0).s[0]==1);
+    CHECK(!h.size(a,0x5000,0.f)&&!h.size(a,0x5000,std::nanf(""))&&!h.size(0,1,2.f));
+    for(uint64_t i=0;i<ap::Hook::SizedMax-1;++i)CHECK(h.size(0x900000+i,1,2.f));
+    CHECK(!h.size(0xa00000,1,2.f)&&h.size(0x900000,1,1.f)&&h.size(0xa00000,1,2.f));
+}
 int main(){
+    sizes();
     setters();
     writesOnlyRegistered();refusesWhatDoesNotMatch();skipsATornOrUnreadablePose();appliesTheFit();rigAndLatch();tableSize();
     removeWaitsForTheDetour();forcedUpdates();installAndPins();xboxInstall();

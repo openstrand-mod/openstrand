@@ -5,6 +5,7 @@
 // gives everything back first.
 #include "runtime.h"
 #include "runtime_headers.h"
+#include "animpose.h"
 #include "field.h"
 #include "forceart.h"
 #include "gamelayout.h"
@@ -114,6 +115,10 @@ void Runtime::wildStop(const char* why){
 }
 mod::truckworks::Mem Runtime::wildMemory(){
     return {[this](uint64_t a,void* o,size_t n){return sampler&&sampler->read(a,o,n);},[this](uint64_t a,const void* s,size_t n){return liveWrite(a,s,n);}};}
+// A body drawn k times its size (animpose.h size): its model's root. How many bodies have one now, or -1.
+int Runtime::sizeBody(uint64_t entity,float k){
+    uint64_t model=0;if(!entity||!sampler||!animHookUp()||!sampler->read(entity+mod::game::Entity::Model,&model,8)||!model)return -1;
+    auto* h=mod::animpose::hook();if(!h||!h->size(model,entity,k))return -1;return int(h->sized());}
 // Thrown from there, whatever threw him: he flies like one who leaps, and comes down unhurt.
 void Runtime::wildToss(const std::array<double,3>& from,const std::array<double,3>& speed){
     wildReady();auto& w=*wild;const auto me=anchorNow().entity;if(!me||!passengerReady()||!passengerApi.hold||inEvent)return;
@@ -358,6 +363,7 @@ void Runtime::wildJob(){
 }
 // The lab: `puppet.wild`.
 void Runtime::tickWild(uint64_t now){
+    if(sampler&&config.jobs)animHookUp();   // for bodies of another size; never put in once the world is there
     if(sampler){wildJob();wildRigs(now);tickBeasts(now);}
     if(wild&&(wild->can||wild->parts.parts||beastPack)&&!arenaCamera&&!flyEditing)placesLook();   // the way he looks is the way he leaps
     if(wildCommand.empty()||!sampler||!config.puppetProbe||!commandWaiting(wildCommand))return;
@@ -380,6 +386,10 @@ void Runtime::tickWild(uint64_t now){
         else if(what=="off"){w.parts=mod::machine::Tune();w.want=mod::truckworks::Want();w.machine.reset();}
         o<<"truck "<<what<<" parts "<<w.parts.parts<<" wheels "<<w.want.wheels;}
     else if(verb=="beast"){beastLine(v,o,now);note((o.str()+"\n").c_str());return;}
+    else if(verb=="size"){   // size K [PLAYER]: his own body, or another player's, drawn K times its size
+        uint64_t e=v.size()>2&&otherBodies?otherBodies->entity(std::strtoull(v[2].c_str(),nullptr,10)):anchorNow().entity;o<<"size "<<what<<" "<<sizeBody(e,float(num(1,1)))<<" body "<<std::hex<<e;
+        uint64_t c=0;if(e&&sampler->read(e+mod::game::Entity::FirstChild,&c,8))for(int n=0;c&&n<40;++n){uint64_t vt=0,model=0,next=0;sampler->read(c,&vt,8);sampler->read(c+mod::game::Entity::Model,&model,8);o<<" child "<<c<<(model?" model":"")<<" class "<<(vt?vt-sampler->base:0);if(!sampler->read(c+mod::game::Entity::NextSibling,&next,8))break;c=next;}
+        o<<std::dec;}
     else if(verb=="trace"){w.traceUntil=now+uint64_t(num(1,5000));o<<"trace "<<what;}
     else if(verb!="status"){note("WILD unknown line\n");return;}
     // What the game has now: his mover, the world, and the vehicle's own numbers.

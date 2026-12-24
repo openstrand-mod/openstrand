@@ -2854,7 +2854,7 @@ test: charfit-test
 # The SkinnedModel animate hook (animpose.h): the detour writes only registered, checked models; removal drains; forced
 # updates only when stale and awake; the install refuses a changed pin.
 ANIMPOSE_SRC = animpose_test.cpp animpose.cpp skeleton.cpp enemypose.cpp charfit.cpp codepatch.cpp hotload.cpp discovery.cpp ../core/core.cpp
-ANIMPOSE_MUTANTS = ANIMPOSE_SETTERS_UNCHECKED ANIMPOSE_NO_VTABLE_CHECK ANIMPOSE_NO_ENTITY_CHECK ANIMPOSE_WRITES_UNREGISTERED ANIMPOSE_REMOVE_NO_DRAIN ANIMPOSE_FORCE_WHILE_ASLEEP ANIMPOSE_HIPS_UNSCALED ANIMPOSE_NO_PIN ANIMPOSE_ARM_SPREAD_DROPPED ANIMPOSE_ENTRY_PINNED_LENGTH
+ANIMPOSE_MUTANTS = ANIMPOSE_SETTERS_UNCHECKED ANIMPOSE_NO_VTABLE_CHECK ANIMPOSE_NO_ENTITY_CHECK ANIMPOSE_WRITES_UNREGISTERED ANIMPOSE_REMOVE_NO_DRAIN ANIMPOSE_FORCE_WHILE_ASLEEP ANIMPOSE_HIPS_UNSCALED ANIMPOSE_NO_PIN ANIMPOSE_ARM_SPREAD_DROPPED ANIMPOSE_ENTRY_PINNED_LENGTH ANIMPOSE_SIZE_UNCHECKED
 build/animpose-test: $(ANIMPOSE_SRC) fakexbox.h animpose.h charfit.h skeleton.h enemypose.h codepatch.h codepatch_fake.h codepins.h | build
 	$(CXX) $(FLAGS) $(ANIMPOSE_SRC) -o $@
 animpose-test: build/animpose-test

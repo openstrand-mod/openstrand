@@ -175,7 +175,35 @@ bool Hook::remove(uint64_t model,uint32_t waitMs){
     return true;}
 
 void Hook::afterAnimate(uint64_t model){
-    if(!model||used_.load(std::memory_order_relaxed)==0)return;   // every other model: one load
+    if(!model)return;
+    if(used_.load(std::memory_order_relaxed)!=0)posed(model);   // every other model: two loads
+    if(sizedN_.load(std::memory_order_relaxed)!=0)resize(model);}
+bool Hook::size(uint64_t model,uint64_t entity,float k){
+    if(!model||!entity||!std::isfinite(k)||k<.05f||k>20.f)return false;
+    Sized* free=nullptr;
+    for(auto& s:sizes_){const uint64_t m=s.model.load(std::memory_order_acquire);if(!m&&!free)free=&s;
+        if(m!=model)continue;
+        if(k==1.f){s.model.store(0,std::memory_order_seq_cst);sizedN_.fetch_sub(1,std::memory_order_acq_rel);return true;}
+        s.entity.store(entity,std::memory_order_relaxed);s.k.store(k,std::memory_order_release);return true;}
+    if(k==1.f)return true;
+    if(!free)return false;
+    free->entity.store(entity,std::memory_order_relaxed);free->k.store(k,std::memory_order_relaxed);free->model.store(model,std::memory_order_seq_cst);sizedN_.fetch_add(1,std::memory_order_acq_rel);return true;}
+// After the pose is there: the root's scale, and the matrices and bounds again. Everything below the root takes it from there.
+void Hook::resize(uint64_t model){
+    for(auto& s:sizes_){if(s.model.load(std::memory_order_acquire)!=model)continue;
+        const float k=s.k.load(std::memory_order_acquire);const uint64_t entity=s.entity.load(std::memory_order_relaxed);const Env& e=env_;
+        uint64_t vt=0,owner=0;int32_t idx=-1;if(!rd(e,model,vt)||!rd(e,model+layout::Entity,owner)||!rd(e,model+layout::PoseIndex,idx))return;
+#ifndef MUTANT_ANIMPOSE_SIZE_UNCHECKED
+        if(vt!=e.vtable||owner!=entity||(idx!=0&&idx!=1))return;   // freed, and something else in its place
+#endif
+        const uint64_t pose=model+layout::Poses+uint64_t(idx)*layout::PoseBytes;int32_t state=0,boundsOn=0;uint64_t lb=0,le=0;
+        if(!rd(e,pose+layout::State,state)||!rd(e,pose+layout::Local,lb)||!rd(e,pose+layout::LocalEnd,le)||state!=layout::StateModel||!lb||le<lb+layout::JointBytes)return;
+        Rec root;if(!e.read(e.ctx,lb,&root,sizeof root))return;
+        for(size_t i=0;i<3;++i)root.s[i]=k;
+        if(!e.write(e.ctx,lb,&root,sizeof root))return;
+        rd(e,model+layout::BoundsOn,boundsOn);e.matrices(e.ctx,pose);if(boundsOn!=0)e.bounds(e.ctx,pose,model+layout::BoneBoxes,model+layout::Aabb);
+        return;}}
+void Hook::posed(uint64_t model){
     int at=find(model);
 #ifdef MUTANT_ANIMPOSE_WRITES_UNREGISTERED
     if(at<0&&high_.load(std::memory_order_acquire)>0)at=0;   // the mutant: a model of the table's first slot, whichever it is

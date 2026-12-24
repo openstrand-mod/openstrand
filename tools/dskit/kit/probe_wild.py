@@ -116,6 +116,12 @@ def stand(p):
     # Nothing but him on the plain, unhurt: what a run by hand (--keep) begins with.
     alive(p); p.ride('goto', *OUTDOORS); p.command('nothing hurts him', 'puppet.cargo', ['godmode', 'on'], r'^GODMODE ', capture=r'^GODMODE ', stop=False); p.pad('awake', 'tap C', 'wait 900', 'tap C', 'wait 900')
 
+def sizes(p):
+    # He himself drawn small and large: does all of him follow his root, and what he wears and carries?
+    stand(p)
+    for k in (.35, 3, 6): wild(p, f'{k} times his size', 'size', k); p.sleep(2); p.shot(f'size-{str(k).replace(".", "")}'); p.pad('a few steps', 'key W 1500', wait=False); p.sleep(.8); p.shot(f'size-{str(k).replace(".", "")}-walks'); p.sleep(1.5)
+    wild(p, 'as he is', 'size', 1); p.sleep(1); p.shot('size-1')
+
 def monster(p):
     # A monster on the plain: what its own mind does with its controls, then asleep and led with the real keys (WILD_MONSTER: titan, whale, octopus, quad, ghost).
     kind = os.environ.get('WILD_MONSTER', 'titan'); stand(p); wild(p, 'he may leap', 'leap', 80, 0, 0); wild(p, 'where he is', 'trace', 600); p.sleep(1); x, y, z = here(p); wild(p, 'on foot', 'off')
@@ -128,6 +134,7 @@ def monster(p):
     p.sleep(3); wild(p, 'let go', 'beast', 'off')
 
 STEPS = [('stand', 'native', 'on the plain, unhurt', stand),
+         ('size', 'native', 'his own body small and large', sizes),
          ('monster', 'native', 'a monster, its own mind, then led', monster),
          ('sam', 'native', 'his jump with a quarter of his weight, with none, and with a quarter of the world\'s', sam),
          ('leap', 'native', '80 m from standing, flat and high', leap),
