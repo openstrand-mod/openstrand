@@ -617,7 +617,7 @@ static void ladders(){
     // Two sides: the side wins, not only its best.
     {Server s;std::vector<std::string> t;for(int i=0;i<4;++i)t.push_back(s.token("p"+std::to_string(i)));const auto p=s.publish(doc(2),t[0]);s.now+=600000;std::vector<Value> r;for(auto& x:t)r.push_back(s.start(p,x,"race",5));s.now+=125000;
      const int64_t pts[]={60,90,55,10};for(int i=3;i>=0;--i)CHECK(run(s,r[size_t(i)],t[size_t(i)],p,pts[i],i%2).status==200);
-     int won=0,lost=0;for(const auto& x:ladder(s,p).items()){won+=x.get("wins").integer()==1&&(x.get("best").integer()==60||x.get("best").integer()==55);lost+=x.get("wins").integer()==0;}CHECK(won==2&&lost==2);}
+     int won=0,lost=0;const auto table=ladder(s,p);for(const auto& x:table.items()){won+=x.get("wins").integer()==1&&(x.get("best").integer()==60||x.get("best").integer()==55);lost+=x.get("wins").integer()==0;}CHECK(won==2&&lost==2);}
     (void)row;
 }
 // Runs under way that take others: listed by convoy with how long and how many, gone soon after nobody says so any more.

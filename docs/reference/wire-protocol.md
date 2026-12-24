@@ -709,8 +709,8 @@ Types `122` (`DRIVE`, player to server) and `123` (`DRIVEN`, server to player) c
 feeds it, so another game drives a real copy the same way ([server-api.md](server-api.md#driven-vehicles-drive)). (`118..121` belong to
 the shots and sound types of other branches.) The layout is `ACT`'s: `24 + n`, `n` in `1..1100` (`DriveHeader`, `DriveMax`), the
 same reserved and length rules, and the server's record of the sender as `source` in `DRIVEN`. The payload is the mod's own
-(`mod/drivewire.h`: 84 bytes of version, kind, flags, the sender's clock, the 48 input bytes, the chassis linear and angular
-velocities, and what the vehicle has besides its engine: parts, wheel size, wagons, wings out and jets burning) and neither the server nor the client parses it. Client: `drive(payload, n, now)` sends at most one `DRIVE` per
+(`mod/drivewire.h`: 84 bytes of version, kind, flags, the sender's clock, the 48 input bytes (no value over 4, and the brake up to 10:
+the game's own hard braking), the chassis linear and angular velocities, and what the vehicle has besides its engine: parts, wheel size, wagons, wings out and jets burning) and neither the server nor the client parses it. Client: `drive(payload, n, now)` sends at most one `DRIVE` per
 `DriveEveryMs` (50 ms) while online (mutant `BCAST_CLIENT_DRIVE_RATE`); `takeDrives()` returns `ActNews` (capped at `DriveNewsMax` = 128)
 from rostered sources only, never self, only a later sequence (mutant `BCAST_CLIENT_DRIVE_ORDER`). Counters: `drives`, `driveBytes`,
 `drivesHeld`, `driven`, `drivenBytes`, `driveRefused`. An older server refuses both types as unknown.
