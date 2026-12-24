@@ -7,7 +7,7 @@ using namespace mod;
 int main(){
     const beast::Ground flat=[](double,double,double)->std::optional<double>{return 10.;};
     for(uint8_t t=0;t<5;++t){const auto* n=beast::of(t);CHECK(n&&n->type==t&&n->walk>0&&n->run>n->walk&&n->far>n->blows[0].wide&&n->blows[0].name);
-        for(auto& w:n->blows){CHECK(!w.name||(w.hitMs<w.strikeMs&&w.wide>0&&w.throwM>0&&w.press[0].control&&(w.goes>0)==(&w==&n->blows[beast::Leap])));for(auto& q:w.press)CHECK(!q.control||(q.from<q.to&&q.to<=w.strikeMs));}}
+        for(auto& w:n->blows){CHECK(!w.name||(w.hitMs<w.strikeMs&&w.wide>0&&w.throwM>0&&w.press[0].control&&(w.goes>0)==(&w==&n->blows[beast::Leap])));for(auto& q:w.press)CHECK(!q.control||(q.from<q.to&&q.to<=w.strikeMs));CHECK(!w.throwsMs||(w.aims&&w.throwsMs<w.hitMs));}}
     CHECK(!beast::of(5));
     const auto& titan=*beast::of(beast::Titan);const auto& quick=titan.blows[0];
     // Forward with the camera behind it: it gathers speed and goes that way, no faster than it can.
@@ -32,19 +32,23 @@ int main(){
      CHECK(began==2&&hits==2&&std::fabs(at-quick.hitMs/1000.)<.011&&std::fabs(second-first-(quick.strikeMs+quick.restMs)/1000.)<.011);}
     // The great one has its own reach and time, and its animations are told for as long as it takes; a kind without one does nothing.
     {const auto& lion=*beast::of(beast::Quad);const auto& tail=lion.blows[1];beast::Led b;b.begin(lion,{0,0,10},0);beast::In in;in.strike[1]=true;unsigned most=0;int hits=0;
-     for(int i=0;i<700;++i){const auto o=b.step(.005,in,flat);if(i<400)CHECK(o.blow==1);if(o.blow==1)most=std::max(most,o.ms);if(o.hits){++hits;CHECK(std::fabs(o.hit[1]-o.at[1]-tail.reach)<1e-6);}in.strike[1]=false;}CHECK(hits==1&&most<tail.strikeMs&&most+10>tail.strikeMs);
-     beast::Led t;t.begin(titan,{0,0,10},0);in.strike[1]=true;const auto o=t.step(.05,in,flat);CHECK(!o.began&&o.blow<0);}
+     for(int i=0;i<1000;++i){const auto o=b.step(.005,in,flat);if(i<800)CHECK(o.blow==1);if(o.blow==1)most=std::max(most,o.ms);if(o.hits){++hits;CHECK(std::fabs(o.hit[1]-o.at[1]-tail.reach)<1e-6);}in.strike[1]=false;}CHECK(hits==1&&most<tail.strikeMs&&most+10>tail.strikeMs);
+     beast::Led t;t.begin(*beast::of(beast::Octopus),{0,0,10},0);in.strike[1]=true;const auto o=t.step(.05,in,flat);CHECK(!o.began&&o.blow<0);}
     // The leap: it goes so far ahead by itself, high in the middle, strikes where it comes down, and runs on from there.
     {const auto& lion=*beast::of(beast::Quad);const auto& l=lion.blows[beast::Leap];beast::Led b;b.begin(lion,{0,0,10},0);beast::In in;in.strike[beast::Leap]=true;double most=0;beast::Out o;int hits=0;double at=0;
      for(int i=0;i<300;++i){o=b.step(.005,in,flat);in.strike={};in.forward=1;in.fast=true;most=std::max(most,o.at[2]);if(o.hits){++hits;at=o.at[1];CHECK(std::fabs(o.at[2]-10)<.2);}if(!hits)CHECK(o.flying&&o.goes);}
      CHECK(hits==1&&std::fabs(at-l.goes)<.5&&std::fabs(most-10-l.up)<.05&&std::fabs(o.at[2]-10)<1e-9&&o.speed<=lion.run+1e-9&&o.speed>1);}
+    // What is aimed lands where he looked as it began, no farther than it reaches, whatever he looks at then; and it turns there.
+    {const auto& t=titan.blows[beast::Quick];beast::Led b;b.begin(titan,{0,0,10},0);beast::In in;in.strike[beast::Quick]=true;in.aim=beast::Vec3{30,0,10};auto o=b.step(.01,in,flat);CHECK(o.began&&o.hit[0]==30&&o.hit[1]==0);in.strike={};in.aim=beast::Vec3{0,50,10};int hits=0;
+     for(int i=0;i<400;++i){o=b.step(.01,in,flat);if(o.hits){++hits;CHECK(std::fabs(o.hit[0]-30)<1e-9&&std::fabs(o.yaw)>60);}}CHECK(hits==1);
+     beast::Led c;c.begin(titan,{0,0,10},0);in.strike[beast::Quick]=true;in.aim=beast::Vec3{0,500,10};o=c.step(.01,in,flat);CHECK(std::fabs(o.hit[1]-t.reach)<1e-6);beast::Led e;e.begin(titan,{0,0,10},0);in.aim=beast::Vec3{0,1,10};o=e.step(.01,in,flat);CHECK(std::fabs(o.hit[1]-t.wide)<1e-6);}
     // It turns on the spot to what lies behind it, and says so; ahead of it, it does not.
     {beast::Led b;b.begin(titan,{0,0,10},0);beast::In in;in.forward=-1;CHECK(b.step(.05,in,flat).spins);in.forward=1;CHECK(!b.step(.05,in,flat).spins);}
     // One that flies already stays as high as it is.
     {const auto& whale=*beast::of(beast::Whale);beast::Led b;b.begin(whale,{0,0,40},0,30);beast::Out o;for(int i=0;i<100;++i)o=b.step(.05,beast::In(),flat);CHECK(std::fabs(o.at[2]-40)<1e-6&&o.flying);}
     // The whale leaves the ground and comes down again; the others cannot.
     {const auto& whale=*beast::of(beast::Whale);beast::Led b;b.begin(whale,{0,0,10},0);beast::In in;in.up=1;beast::Out o;for(int i=0;i<100;++i)o=b.step(.05,in,flat);CHECK(o.flying&&o.at[2]>10+whale.climb*3&&o.at[2]<10+whale.climb*5);
-     for(int i=0;i<600;++i)o=b.step(.05,in,flat);CHECK(std::fabs(b.high()-whale.high)<1e-6&&std::fabs(o.at[2]-10-whale.high)<.1&&std::fabs(o.hit[2]-10)<.1);
+     for(int i=0;i<600;++i)o=b.step(.05,in,flat);CHECK(std::fabs(b.high()-whale.high)<1e-6&&std::fabs(o.at[2]-10-whale.high)<.1&&std::fabs(o.hit[2]-(o.at[2]-whale.drop))<.1);   // too high up to strike the ground
      in.up=-1;for(int i=0;i<600;++i)o=b.step(.05,in,flat);CHECK(!o.flying&&std::fabs(o.at[2]-10)<.1);
      beast::Led t;t.begin(titan,{0,0,10},0);in.up=1;for(int i=0;i<100;++i)o=t.step(.05,in,flat);CHECK(!o.flying&&std::fabs(o.at[2]-10)<1e-6);}
     // The camera behind it, nearer before a wall and never inside it; who feels a strike.

@@ -18,6 +18,8 @@ struct Blow {
     unsigned hitMs=0,strikeMs=0,restMs=0;             // from its start until it lands, until it is over, and until the next one
     std::array<Press,3> press{};
     double goes=0,up=0;                               // until it lands the monster itself flies so far ahead, so high over the ground in the middle
+    bool aims=false;                                  // it lands where its leader looked as it began, as far as `reach`
+    unsigned throwsMs=0;                              // so long after its start a rock leaves its hand; 0: it throws none
 };
 enum { Quick=0,Great=1,Leap=2,Blows=3 };
 struct Nature {
@@ -26,10 +28,11 @@ struct Nature {
     double far,eye;                                   // the camera: how far behind it, and how high the place it looks at
     double up,back;                                   // the rider, where no joint of it is known: how high, how far behind its middle
     bool flies;double high,climb;                     // it may leave the ground: so far over it, so fast up and down
+    double drop;                                      // what flies strikes so far down
     std::array<Blow,Blows> blows;                     // the quick one, the great one, and the leap
 };
 const Nature* of(uint8_t type);
-struct In { double forward=0,right=0,up=0,look=0;bool fast=false;std::array<bool,Blows> strike{}; };   // look: where the camera looks, degrees clockwise from +y
+struct In { double forward=0,right=0,up=0,look=0;bool fast=false;std::array<bool,Blows> strike{};std::optional<Vec3> aim; };   // look: where the camera looks, degrees clockwise from +y; aim: the ground he looks at
 struct Out {
     Vec3 at{};double yaw=0,speed=0;                   // where it is now, which way its nose points, how fast it goes
     double off=0;                                     // how far the way it wants to go is from its nose: degrees, more than 0 to its right
@@ -42,13 +45,13 @@ struct Out {
 using Ground=std::function<std::optional<double>(double x,double y,double z)>;
 class Led {
 public:
-    void begin(const Nature& n,const Vec3& at,double yaw,double high=0){n_=n;at_=at;yaw_=yaw;speed_=t_=0;high_=n.flies?high:0;struck_=-1e9;blow_=0;landed_=true;}   // high: so far over the ground already
+    void begin(const Nature& n,const Vec3& at,double yaw,double high=0){n_=n;at_=at;yaw_=yaw;speed_=t_=0;high_=n.flies?high:0;struck_=-1e9;blow_=0;landed_=true;target_.reset();}   // high: so far over the ground already
     Out step(double dt,const In&,const Ground&);
     const Vec3& at() const {return at_;}
     double yaw() const {return yaw_;}
     double high() const {return high_;}
 private:
-    Nature n_{};Vec3 at_{};double yaw_=0,speed_=0,high_=0,t_=0,struck_=-1e9;int blow_=0;bool landed_=true;
+    Nature n_{};Vec3 at_{};double yaw_=0,speed_=0,high_=0,t_=0,struck_=-1e9;int blow_=0;bool landed_=true;std::optional<Vec3> target_;
 };
 // Where the camera goes that looks at a monster: `far` behind the place it looks at, along its own look; nearer where something is in the way (free: how
 // far it is clear from there towards the camera).

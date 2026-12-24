@@ -23,6 +23,7 @@
 // runtime_headers.h: the parts that use one include its header (and so do mod.cpp, which makes the Runtime, and
 // mod_runtime_tick.cpp, which ends it).
 namespace mod::board {class Link;}
+namespace mod::beast {struct Blow;}
 namespace mod::throwprops {struct Api;}
 namespace mod::catchfeed {struct Edge;}
 namespace mod::body {class Probe;}
@@ -1572,7 +1573,7 @@ struct Runtime final {
     // The wild things (mod_runtime_wild.cpp): leaps, places that pull, and what a vehicle has besides its engine.
     bool passengerReady();
     // A monster that is led (mod_runtime_beast.cpp).
-    struct BeastControls { uint64_t manager=0;std::vector<std::string> names;std::vector<uint8_t> kinds;std::vector<std::array<uint32_t,4>> first;std::vector<std::pair<size_t,size_t>> tells; };bool beastControls(uint64_t entity,uint8_t type,BeastControls&);void beastStrands(uint64_t entity,uint64_t& strands);void beastRests(uint64_t now);
+    struct BeastControls { uint64_t manager=0;std::vector<std::string> names;std::vector<uint8_t> kinds;std::vector<std::array<uint32_t,4>> first;std::vector<std::pair<size_t,size_t>> tells; };bool beastControls(uint64_t entity,uint8_t type,BeastControls&);void beastStrands(uint64_t entity,uint64_t& strands);std::optional<std::array<double,3>> beastJointOf(uint64_t entity,size_t joint);std::optional<std::array<double,3>> beastAim();void beastThrows(uint64_t key,uint64_t entity,const mod::beast::Blow&,const std::array<double,3>& to,uint64_t now);std::vector<std::pair<std::string,mod::puppet::Transform>> beastRocks(uint64_t now);void beastRests(uint64_t now);
     struct Beast;std::shared_ptr<Beast> beast;struct BeastPack;std::shared_ptr<BeastPack> beastPack;void tickBeasts(uint64_t now);bool beastTake(const mod::btprobe::Ref&,std::string& why);std::optional<mod::puppet::Transform> beastSeat();void beastFall();void beastTell(uint32_t hash,uint32_t payload);void beastTramples(const std::array<double,3>& at,double wide,uint64_t now);void beastSay(std::vector<mod::enemyanim::Sample>& out);bool beastHear(uint64_t from,const mod::enemyanim::Sample&,uint64_t now);void beastShock(uint8_t type,int blow,const std::array<double,3>& hit,bool hurts);const char* beastNo();void beastReset(size_t control);void beastOthers(uint64_t now);bool beastPaint(mod::overlay::Scene&,bool pad);
     bool beastPut(uint64_t entity,uint64_t actor,const std::array<double,3>& at,double yaw);void beastWrite(uint64_t manager,size_t control,uint8_t kind,const std::array<float,4>& value);void wildToss(const std::array<double,3>& from,const std::array<double,3>& speed);int sizeBody(uint64_t entity,float k);
     bool beastThere();std::optional<std::array<double,3>> beastJoint(size_t joint);bool beastPlace(const std::array<double,3>& at,double yaw);void beastSet(size_t control,const std::array<float,4>& value);bool beastMind(bool awake);void beastDrop(const char* why);bool beastLeads() const;bool beastSits() const;bool beastLead(std::string& why,bool along=false);void beastLeave(const char* why);void beastCamera(double dt);void beastStep(double dt,uint64_t now);void beastFrame(uint64_t now);bool beastLine(const std::vector<std::string>& words,std::ostringstream& out,uint64_t now);
