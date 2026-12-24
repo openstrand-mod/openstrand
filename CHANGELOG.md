@@ -3,6 +3,23 @@
 User-visible changes in each OpenStrand release, newest first. For players and server hosts. Feature-by-feature
 verification status is in [STATUS.md](STATUS.md).
 
+## Next, after v0.8.0
+
+Everyone in a group needs this version, and a server of your own has to be updated too.
+
+### New: night
+
+- **The light of a job.** Dawn and evening with a low sun and long shadows, a blue night, pitch dark, the red of an alarm, frost, gloom. Choose one for the whole job, or let it change at an area or a checkpoint. While you build, you see it.
+  Until now the world was always in daylight. [How to use it](docs/players/strandbox.md#the-light). Seen live.
+- **Lamps shine.** Street lamps, floodlights and tubes from the scenery light what stands near them, in the colour you choose, and so does any other piece from within: a ruin with red windows, a container that glows. Seen live.
+- **Night delivery** is a new ready job: pitch dark, one crate, a lamp every so often, and BTs between them.
+
+### New: shoot-outs
+
+- **Players shoot each other, in a match that says so.** Two sides, a base for each, weapons that lie there for everyone, cover in between. A knock-out is worth 20 points and costs nothing: you play on in your base a few seconds later.
+  [How to build one](docs/players/strandbox.md#shoot-outs); a whole one stands under **Begin with**. Seen live with two copies of the game.
+- **Nobody is shot who has not agreed to it.** A shoot-out is announced as one before you join, it needs **Hostile mode** in the rules of the server, and outside of it nobody can hurt you.
+
 ## Unreleased
 
 Everyone in a group needs this version, and a server of your own has to be updated too. Every entry was seen in the running game on one PC; the ones with more than one player only where it says so.
