@@ -28,6 +28,7 @@ constexpr double Deg=57.29577951308232;
 constexpr uint8_t BeastBlock=7;                       // in an animation sample (runtime.h AnimBlock goes to 6): u8 strikes, u8 type, 3 x i32 centimetres where the last one landed
 constexpr uint8_t Hurts=0x80;                         // with the type: its strikes cost blood (one player is the monster)
 constexpr double HurtPart=.38;                        // of all his blood, for who is under its foot
+constexpr uint8_t SaddleKind=1;                       // the pose of who sits on its back: the trike's passenger (passenger.h pose)
 constexpr uint64_t LedStaleMs=1500;                   // not heard of for so long: nobody leads it
 constexpr uint64_t RecordBytes=48,RecordKind=0xd,RecordValue=0x20,ManagerCount=0x50,ManagerSlots=0x58;
 // Which controls of its animations say what it does, as its own mind sets them (game_offsets.md "A monster that is led").
@@ -48,7 +49,7 @@ struct Runtime::Beast {
     double speed=0,turn=0,yaw=0;uint64_t goUntil=0;std::array<double,3> at{};bool going=false;
     int seat=-1;double seatUp=0;bool held=false;uint64_t rider=0;
     // Somebody leads it: his stick, his camera behind it, and the controls its animations go by.
-    const mod::beast::Nature* nature=nullptr;mod::beast::Led led;mod::beast::Out out;bool leads=false,along=false,locked=false;double far=0;   // along: somebody else leads it, and he sits behind them
+    const mod::beast::Nature* nature=nullptr;mod::beast::Led led;mod::beast::Out out;bool leads=false,along=false,locked=false,sits=false;double far=0;   // along: somebody else leads it, and he sits behind them
     struct Tell { size_t control=0;Says says=Says::Goes;float k=1; };std::vector<Tell> tells;uint64_t toldAt=0;
     // The job's: its key for the others' games (trapsteer.h; 0 the lab's), whether he is it or rides on it, and what they are told.
     uint64_t key=0;bool boss=false;unsigned place=0;bool surfaced=false,flew=false;mod::enemyanim::Gather gather;uint8_t strikes=0;std::array<double,3> struck{};uint64_t ledAt=0,trodAt=0;std::map<uint64_t,uint64_t> trod;   // trod: who it knocked out, and when
@@ -190,6 +191,7 @@ std::optional<mod::puppet::Transform> Runtime::beastSeat(){
 // He comes down from it: thrown a little to its side, and unhurt (leap.h).
 void Runtime::beastFall(){
     auto& b=*beast;if(!b.held)return;b.held=false;const auto me=anchorNow().entity;if(!me||me!=b.rider){return;}
+    if(b.sits)standRider(me);
     wildReady();auto& w=*wild;const auto p=mod::puppet::readEntityPose(*sampler,me);if(!p.available||!p.coherent){if(passengerApi.release)passengerApi.release(me);return;}
     const double yaw=(b.led.yaw()+90)/Deg;wildToss(p.position,{std::sin(yaw)*6,std::cos(yaw)*6,3});(void)w;}
 void Runtime::beastDrop(const char* why){
@@ -210,7 +212,8 @@ void Runtime::beastFrame(uint64_t now){
     else b.going=false;
     for(auto i=b.press.begin();i!=b.press.end();){if(now>=i->second.until){beastSet(i->first,{});i=b.press.erase(i);}else{beastSet(i->first,i->second.v);++i;}}
     if((b.seat>=0||(beastSits()&&b.key))&&passengerReady()&&passengerApi.move)if(const auto t=beastSeat()){const auto me=anchorNow().entity;
-        if(!b.held||(passengerApi.state&&!passengerApi.state(me)))b.held=passengerApi.hold(me,*t);else passengerApi.move(me,*t);b.rider=me;}
+        if(!b.held||(passengerApi.state&&!passengerApi.state(me)))b.held=passengerApi.hold(me,*t);else passengerApi.move(me,*t);
+        b.rider=me;if(!b.sits&&beastSits()&&!b.boss){b.sits=true;seatRider(me,SaddleKind);}}   // as on the back of a trike
     if(now<b.watchUntil&&now>=b.watchedAt+150){b.watchedAt=now;const auto p=mod::puppet::readEntityPose(*sampler,b.ref.entity);const auto v=beastRecords(*sampler,b.manager,b.names.size());
         std::ostringstream o;o<<std::fixed<<std::setprecision(2)<<"BEAST at "<<p.position[0]<<" "<<p.position[1]<<" "<<p.position[2]<<" yaw "<<std::setprecision(1)<<std::atan2(double(p.rotation[3]),double(p.rotation[4]))*Deg;
         if(!v.empty())for(size_t i=0;i<v.size();++i)if(b.last.size()!=v.size()||v[i]!=b.last[i])o<<" "<<b.names[i]<<"="<<beastValue(b.kinds[i],v[i]);
@@ -239,6 +242,7 @@ void Runtime::tickBeasts(uint64_t now){
                 const auto at=mod::puppet::readEntityPose(*sampler,q.ref.entity);if(!at.available||!at.coherent)continue;q.at=at.position;p.all.push_back(q);}}
         for(auto i=p.others.begin();i!=p.others.end();)if(!p.of(i->first)||now>i->second.h.at+10000)i=p.others.erase(i);else ++i;
         for(auto& [key,o]:p.others)if(const auto* f=p.of(key)){o.entity=f->ref.entity;if(f->ref.actor)animBind(o.b,f->ref.actor);}}
+    if(beastSits()&&beast->sits)keepSeated(me.entity,SaddleKind);
     p.near=nullptr;p.metres=1e9;const bool walks=me.pose.available&&!inEvent&&cache.available&&!localVehicle.riding&&!rider.riding()&&!beastSits();
     if(walks)for(auto& f:p.all){const auto* n=mod::beast::of(f.ref.type);if(!n)continue;const auto o=p.others.find(f.key);const bool led=o!=p.others.end()&&now<o->second.h.at+LedStaleMs;if(led&&f.boss)continue;
         const double m=std::hypot(f.at[0]-me.pose.position[0],f.at[1]-me.pose.position[1]);if(m<n->wide+5&&m<p.metres){p.near=&f;p.led=led;p.metres=m;}}

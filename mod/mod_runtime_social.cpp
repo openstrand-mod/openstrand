@@ -1566,7 +1566,7 @@ namespace mod_runtime {
                 standRider(anchor.entity);riderPlace=*next;heldSeat=places[*next];riderHeight.reset();
                 seatRider(anchor.entity,mod::passenger::standing(chosen->kind,riderPlace)?mod::passenger::CartKind:chosen->kind);}}
 #endif
-        if(!rider.riding()){heldSeat.reset();ridden.clear();standRider(anchor.entity);}
+        if(!rider.riding()&&!beastSits()){heldSeat.reset();ridden.clear();standRider(anchor.entity);}   // (on a monster's back he sits as well)
         const uint8_t rideKind=mod::passenger::standing(ridden.kind(),riderPlace)?mod::passenger::CartKind:ridden.kind();
         if(rider.riding()&&mod::passenger::packHidden(rideKind,riderSeated)&&riderPack.hold(anchor.entity,passengerApi.pack))
             note("PASSENGER pack hidden in the cab\n");
