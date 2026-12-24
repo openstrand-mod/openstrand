@@ -113,8 +113,8 @@ public:
     void floor(std::function<std::optional<double>(const jobs::Point&)> f){floor_=std::move(f);}
     // The convoy's host for games=host: who started it together (RaceGo's sender; alone: this player).
     uint64_t host() const {return starter_?starter_:self_;}
-    // Who started this run, told by the number of its team, which came with the start and is known to who came later as well; 0: somebody who is not here.
-    uint64_t startedBy(const std::set<uint64_t>& others) const;
+    // Who started this run, told by the number of its team, which came with the start and is known to who came later as well; nullopt: none of these.
+    std::optional<uint64_t> startedBy(const std::set<uint64_t>& others) const;
     void fall(const std::string& why,uint64_t now);   // he is out of the run (Runner::fall)
     bool mayHost() const {return host()==self_;}
     // A job from a paste string (DSJ1-), a route challenge (DSR1-) or a document; mode "coop", "race" or "" (the

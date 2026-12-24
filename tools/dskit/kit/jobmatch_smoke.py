@@ -71,8 +71,9 @@ JOBS['rival'] = job('Smoke trouble', modes=['race'], areas=JOBS['match']['areas'
                     objects=[dict(id='o1', asset='mule', count=3, at=at(-25, 25), spread=5, options=dict(aware='calm', formation='line', games='rival'))], triggers=[dict(id='t1', when=dict(enter='z1'), do=[dict(place=['o1'])])])
 JOBS['wild'] = job('Smoke wild', format=5, powers=dict(leap=80, again=1, glide=True), checkpoints=[dict(id='c1', name='End', at=at(0, 900), radius=10)],
                    objects=[dict(id='o1', asset='truck', at=at(14, 0), yaw=180, machine=dict(jets=30, wings=True, train=5)),
-                            dict(id='o2', asset=os.environ.get('WILD_MONSTER', 'titan'), count=1, at=at(0, 80), behaviour='roam', options=dict(lead='ride', games='all'))],
-                   triggers=[dict(id='t1', when=dict(near=200), do=[dict(place=['o2'])])], stages=[dict(id='s1', objectives=[dict(reach=['c1'], order=True, by='any')])])
+                            dict(id='o2', asset=os.environ.get('WILD_MONSTER', 'titan'), count=1, at=at(0, 32), behaviour='roam', options=dict(lead='ride', games='all'))],
+                   triggers=[dict(id='t1', when=dict(near=25), do=[dict(place=['o2'])])]   # (its tar would have the truck: it comes once that is done with)
+                   , stages=[dict(id='s1', objectives=[dict(reach=['c1'], order=True, by='any')])])
 JOBS['giant'] = job('Smoke giant', format=5, modes=['race'], powers=dict(leap=0, size=60, giant=500), checkpoints=[], restrictions=[dict(rule='no_death', on='fail')],
                     stages=[dict(id='s1', objectives=[dict(outlast=True)])])
 WAY = [(0, 0), (42, 8), (38, -30), (-30, -34)]        # a race over three checkpoints, on the flat ground
@@ -92,7 +93,7 @@ def configure(c, slot):
         token = live.http('POST', '/coop/job-token', {'player': ACCOUNTS[slot], 'publish': True}, header='X-Coop-Job-Token').get('token', '')
         check(f'job_token_s{slot}', bool(token))
         c.update(online_server=f'http://127.0.0.1:{live.port}/{live.key}/k/{ACCOUNTS[slot]}/auth/ds', job_token=token)
-    if {'wild', 'giant'} & set(PARTS): c.update(passenger_key=0x4a, others_vehicles=True)
+    if {'wild', 'giant'} & set(PARTS): c.update(passenger_key=0x4a, others_vehicles=True, rider_pose=True, job_arena_bosses=True)   # as the launcher sets them for whoever may play jobs with bosses
     if {'publish', 'trial', 'change', 'together', 'best'} & set(PARTS): c.update(strandbox=True)
     if {'find', 'publish', 'events', 'trial', 'under', 'change', 'together', 'best'} & set(PARTS): c.update(job_finder=True, hostile_key=0x55)
 
@@ -508,7 +509,7 @@ def wild():
     """One plays, the other watches: a machine and a monster of the job in both games (docs/design/wild.md)."""
     m = begin('wild', 'coop'); said = lambda s, rx, seconds, at0=0: until(lambda: re.search(rx, log(s)[max(m[s], at0):], re.M), seconds)
     place = lambda s, x, y, h, z=.6: ds(s, 'cmd', 'puppet.ride', 'place', f'{x:.2f}', f'{y:.2f}', f'{Z + z:.2f}', f'{h:g}')
-    check('truck_in_both', bool(both(r'^JOBVEHICLE o1 stands there', 30, m))); check('monster_in_both', bool(both(r'^SPAWNREG group \d+ \w+ ready', 60, m)))
+    check('truck_in_both', bool(both(r'^JOBVEHICLE o1 stands there', 30, m)))
     place(1, X + 34, Y - 25, 270)
     for dx, h in ((2.4, 180), (-2.4, 0)):
         place(0, X + 14 + dx, Y - .8, h); time.sleep(2); live.pad_done(0, ('key F 300', 'wait 9000'))
@@ -519,7 +520,7 @@ def wild():
     live.pad_done(0, ('key F 300', 'wait 5000'))
     # The monster.
     led = lambda s: re.findall(r'^BEAST led at (\S+) (\S+) (\S+) yaw (\S+)', log(s)[m[s]:], re.M); near = lambda s: re.findall(r'^WILD beast list .*?catcher type \d+ .*? at (-?[\d.]+) (-?[\d.]+) ', log(s)[m[s]:], re.M)
-    goto(0, 0, 64); goto(1, 26, 60); time.sleep(9); j = 'key J 200'; ds(0, 'pad', j); live.require('s0_leads_it', bool(said(0, r'^BEAST led: ', 10)))
+    goto(0, 0, 14); goto(1, 26, 20); check('monster_in_both', bool(both(r'^SPAWNREG group \d+ \w+ ready', 60, m))); time.sleep(17); j = 'key J 200'; ds(0, 'pad', j); live.require('s0_leads_it', bool(said(0, r'^BEAST led: ', 10)))
     ds(0, 'cmd', 'puppet.wild', 'beast', 'watch', '120000'); time.sleep(2); live.pictures('wild-on-it')
     ds(0, 'pad', 'key W 4000', 'key W+D 3000', 'wait 100'); time.sleep(3); live.pictures('wild-walks'); time.sleep(7)
     for s in (0, 1): ds(s, 'cmd', 'puppet.wild', 'beast', 'list')
@@ -529,6 +530,7 @@ def wild():
     hit = (x + math.sin(r) * far, y + math.cos(r) * far)
     if kind == 'titan':   # it aims: a look down to the ground before it, and the other stands there
         ds(0, 'pad', 'look 0 -0.6 600'); time.sleep(2.5); aims = re.findall(r'^BEAST led at .* aim (\S+) (\S+) ', log(0)[m[0]:], re.M); check('s0_aims', bool(aims)); hit = tuple(float(v) for v in aims[-1]) if aims else hit
+        d = math.dist(hit, (x, y)); k = min(1, 58 / max(d, 1)); hit = (x + (hit[0] - x) * k, y + (hit[1] - y) * k)   # no farther than it reaches
     place(1, *hit, yaw + 180, z - Z + .5); time.sleep(3); mark = len(log(1))
     ds(0, 'pad', 'click L'); check('its_strike_throws_s1', bool(said(1, r'^BEAST its strike throws him', 8, mark))); live.pictures('wild-strike'); time.sleep(6)
     x, y, z, yaw = (float(v) for v in led(0)[-1]); place(1, x + 9, y, 270, z - Z + .5); time.sleep(3); ds(1, 'pad', j); check('s1_rides_along', bool(said(1, r'^BEAST rides along: ', 10))); time.sleep(1)

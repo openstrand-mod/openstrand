@@ -734,6 +734,10 @@ Like `106..107` they sit above the contiguous range (`typeKnown`).
 - A player id of `0`, `n` of `0` or above `ActMax`, a nonzero reserved byte, or an `n` that does not match the datagram
   rejects the whole datagram (mutant `BCAST_WIRE_ACT`).
 
+A monster that a player leads ([the wild things](../design/wild.md#how-a-monster-is-led)) goes as one of these samples, from its leader's game: its place, heading and controls like any
+enemy's, and one block more, number 7, of 14 bytes: `u8` how many strikes have landed; `u8` bits 0..3 the kind (0 octopus, 1 lion, 2 whale, 3 titan), 4..5 which strike it is or was last, 6 one is under way, 7 its strikes
+cost blood; three `i32` centimetres (x, y, up): where it lands. The receiver throws its own player when the count goes up and he stands there. An older version leaves an unknown block out.
+
 Client: `act(payload, n, now)` sends at most one `ACT` per `ActEveryMs` (50 ms) while online (`actsHeld` counts those
 not sent; mutant `BCAST_CLIENT_ACT_RATE`); the sequence rises with each one sent. `takeActs()` returns `ActNews`
 (`player`, `sequence`, `payload`; capped at `ActNewsMax` = 64) from rostered sources only, never self, and only a

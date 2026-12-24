@@ -13,6 +13,8 @@ it and **P** publishes it. To try only the enemies of a recipe, choose them and 
 - [The gate and the guard](#the-gate-and-the-guard)
 - [A different job every time](#a-different-job-every-time)
 - [Two sides in a storm](#two-sides-in-a-storm)
+- [Up the stairs that are not there](#up-the-stairs-that-are-not-there)
+- [The hunt from above](#the-hunt-from-above)
 - [What makes a job good](#what-makes-a-job-good)
 
 ## The ambush that finds you
@@ -87,6 +89,23 @@ Nine jobs in one, and nobody can tell the others what is coming.
 3. Place a second **Capture zone** 80 m away, so that no side can be everywhere.
 4. A **Titan** between them with **It comes** **After a time** 4:00: a match that would be decided is not any more.
 5. A **Reverse trike** for each side at the start.
+
+## Up the stairs that are not there
+
+*The floor is tar, and the only way is up.*
+
+1. Take **The floor is tar** from **Begin with**, or place slabs of road (**Ruins**) in the air yourself: **Height** in their settings, each a leap from the next.
+2. In the rules: **Tar**, **The ground is tar**, **It waits** 30 s, **It rises** 12 m a minute. **Leaps** 80 m, one more in the air, **Gliding** on.
+3. **Last one standing** on. Whoever misses a slab has one leap left to save it.
+4. Put a **Launch pad** on one slab that points at a far one: a short cut for who dares.
+
+## The hunt from above
+
+*One on the whale, the rest on the ground.*
+
+1. Place a **Whale**, **Who leads it**: **Who climbs on it**. Around it a ring of ruins and a few shelters.
+2. Place a **Capture zone** 200 m away in the open, and 100 **Points to win** in the rules. Play it as a race.
+3. The zone needs somebody in it, and there is only one whale. Whoever flies does not score.
 
 ## What makes a job good
 

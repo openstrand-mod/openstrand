@@ -5,7 +5,7 @@ menu with every setting. For players and testers.
 Playing jobs: [Jobs](jobs.md). Ideas to build step by step: [Job recipes](job-recipes.md).
 Engineering details: [Strandbox (reference)](../reference/features/strandbox.md).
 
-- [Building from the air](#building-from-the-air): [what there is to place](#what-there-is-to-place), [enemies](#enemies-when-where-and-for-whom), [goals, and trying it](#goals-and-trying-it)
+- [Building from the air](#building-from-the-air): [what there is to place](#what-there-is-to-place), [the wild things](#the-wild-things), [enemies](#enemies-when-where-and-for-whom), [goals, and trying it](#goals-and-trying-it)
 - [Publish, save and share](#publish-save-and-share)
 - [Requirements](#requirements)
 - [Opening Strandbox](#opening-strandbox)
@@ -27,7 +27,7 @@ On the main server (**Play online** in the launcher) and in **Play solo** this i
 
 1. In the world, press **F6**, or both sticks of a controller. Your view leaves Sam and you fly. Sam stays where he is; if he is hurt, you are back with him.
 2. An empty job opens the catalogue on **Begin with**: a whole delivery, race, team battle, capture match, ambush, last stand,
-   heist, way through BTs or boss fight, or **Surprise me**: another job every time. Take one, or close it and
+   heist, way through BTs, boss fight or one of the [wild ones](#the-wild-things), or **Surprise me**: another job every time. Take one, or close it and
    start with nothing.
 3. Look at the ground and place what is in your hand. Point at something to pick it up, move it, turn it or change its settings.
 4. **Enter** plays it at once. You come back to the same view afterwards.
@@ -72,6 +72,7 @@ The card at the top left says whether the job can be played and, if not, what is
 | Scenes | A MULE camp, a dead street, a container yard, a roadblock, a trench and a bombed square, each in one press with everyone who lives there. Turn and move it as one, or take it apart with **J** |
 | Cargo, Vehicles, Structures | Crates to deliver, trucks and trikes, shelters, bridges, zip-lines and the rest |
 | Ruins, Buildings, Camps, Things, Nature | The game's own scenery, more than 3,000 pieces on 69 cards. The piece in your hand is seen where it would stand; **Left** and **Right** (D-pad) go through the others of the same card |
+| Forces | Places that pull, push and throw: see [the wild things](#the-wild-things) |
 | Weather, Songs | Timefall, a storm, a clear sky; the game's own songs. Stay on one to hear it. Placed, a song is a zone: whoever walks in hears it. A checkpoint and the start of the job can have one too |
 | Enemies, BTs, War machines, Bosses | Who is in the way |
 | My things | What you kept with **K** and named: a camp or a whole arena, in every job you build |
@@ -86,6 +87,50 @@ one to pick it up; anywhere else on it you place things on top.
 else stands evenly between the two ends. **In a row** in the settings says how many, and **Ctrl** and another click takes the row somewhere else.
 
 **Set them out:** with three things or more chosen, put them in a circle, a line or rows in their settings, as far apart as you like.
+
+### The wild things
+
+Jobs where the usual rules of the world do not hold. Each of these is a thing you place or a setting, and they all go together. A job that has one is only played by people with this version or a later one.
+
+**Forces** stand on their own shelf. A ring shows how far each reaches, arrows which way it goes.
+
+| Force | What it does |
+|---|---|
+| Low gravity, High gravity | What everyone weighs inside, from nothing to six times as much |
+| Gravity well | Drags everyone in to its middle and holds them there. The jump button throws them out again, in the direction they look |
+| Repulsor | Pushes everyone away from its middle |
+| Updraft, Slipstream | Air that carries everyone up, or along |
+| Launch pad | Throws whoever steps on it, up to 1,000 m. The arc shows where to |
+| Cannon | Climb in, look where you want to go, and press the jump button |
+
+**Vehicles** have more settings than the way they are parked: **Jets** (held with the booster, and without a top speed), **Wings** that fold out at a press (fast enough, it flies; pull back to take off), **Hovers** for a cushion of air, **Wheels** up to eight times as
+large, up to 20 **Wagons** behind it, and **Changes shape**: **M** (left stick pressed) goes from one of these to the next while you drive.
+
+**Everyone in the job** (the settings while nothing is chosen):
+
+| Setting | What it does |
+|---|---|
+| Leaps | Hold the jump button, look where you want to go and let go: you leap up to 1,000 m. The arc shows where you land. Nobody is hurt by a fall. Pressed again as you land, you bound on, further each time |
+| Leaps in the air, Gliding | So many more leaps before you land; the jump button held on the way down glides |
+| Everyone's size | Tiny, small, large or giant, with a view and steps to match |
+| One of them is a giant | Whoever starts the job, three, five or eight times as large. Anyone under those feet is thrown, and loses blood in a race |
+| Tar | **The ground is tar:** after a wait, all bare ground; rocks, buildings and what you placed are safe. **It rises:** higher and higher from a level you choose. **It comes after you:** from the start over the land. Whoever it has for a moment is out |
+| Last one standing | The race is over when only one is left |
+
+**Sky gates** are checkpoints in the air. One floats before you while you fly: leave one at every turn of the course. In its settings it can be raised, turned and tilted, and any checkpoint can be put **In the air**.
+
+**Monsters somebody leads.** The titan, the whale, the lion and the octopus have a setting **Who leads it**: **Who climbs on it** (stand before it and press **J**, **Y** on a controller) or **A player is it**. Then:
+
+| | |
+|---|---|
+| Where it goes | The walking keys, seen from the camera; **Shift** (left stick pressed) for faster. The whale also rises and sinks: **Space** and **C** (X and B) |
+| Its strikes | Left and right mouse button (R2 and L2), and **Space** (X) for the lion's leap. The titan strikes where you look and throws a rock 150 m: a ring on the ground shows the place |
+| The camera | Mouse or right stick; the wheel, or the right stick pressed, brings it nearer to who rides |
+| Friends | Press **J** beside it to ride along. Whoever sits behind has it when the one in front gets off |
+
+Its blow throws players who stand there and knocks out enemies. Where a player **is** the monster it costs the others blood too.
+
+The shelf **Begin with** has a whole job for each: a sky race, the floor is tar, outrun the tar, ride the whale, one of you is the titan, one giant against all, cannonballs, the long train.
 
 ### Enemies: when, where and for whom
 

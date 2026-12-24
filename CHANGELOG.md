@@ -3,6 +3,29 @@
 User-visible changes in each OpenStrand release, newest first. For players and server hosts. Feature-by-feature
 verification status is in [STATUS.md](STATUS.md).
 
+## Unreleased
+
+Everyone in a group needs this version, and a server of your own has to be updated too. Every entry was seen in the running game on one PC; the ones with more than one player only where it says so.
+
+### New: the wild things
+
+Jobs where the usual rules of the world do not hold: [how to build them](docs/players/strandbox.md#the-wild-things). Ready ones stand in the catalogue under **Begin with**.
+
+- **Leaps.** In a job that has them, hold the jump button, look where you want to go and let go: you leap up to a kilometre, bound on as you land, leap again in the air or glide. No fall hurts.
+- **Vehicles that fly.** Jets without a top speed, wings that fold out, a cushion of air, wheels up to eight times as large, and one truck that changes between them at a press (**M**).
+- **The long train.** Up to twenty floating wagons behind a truck. Too fast into a bend, and the last ones are gone.
+- **Forces.** Launch pads, a cannon you climb into and aim with your look, wells that hold you, repulsors, updrafts, winds, low and high gravity.
+- **Sky races.** Checkpoints can stand in the air and are flown through.
+- **Ride the monsters.** Climb on the whale, the titan, the lion or the octopus (**J**), lead it, and strike with it: the titan throws rocks where you look, the whale dives and bursts out of the tar. Friends sit behind you. Or one player **is** the monster.
+- **The floor is tar.** The game's own sea of tar covers all bare ground, rises, or comes after you from the start. The last one standing wins.
+- **One giant against all.** Whoever starts it is up to eight times as large, with a view and steps to match, and treads on the others. Or everyone is tiny.
+- **On your own server:** the rule `powers=on` gives everyone leaps and changing vehicles everywhere outside a job.
+
+### Better
+
+- **The launcher says when a start went wrong:** the store has not started the game, the game started too late, or it runs without OpenStrand, and what to do about it.
+- **Jobs start lighter.** A job loads only the enemies it has, not all there are: 0.1 GB instead of 1.4 GB in the one measured.
+
 ## v0.7.0 (2026-12-24, alpha)
 
 Everyone in a group needs this version, and a server of your own has to be updated too. Checked with game-free tests; seen live only where an entry says so.

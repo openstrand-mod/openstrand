@@ -119,11 +119,11 @@ void Glue::unload(){
     last_run_.reset();   // the mutant: the last run forgotten with the job
 #endif
 }
-uint64_t Glue::startedBy(const std::set<uint64_t>& others) const {
-    if(!runner_)return 0;
+std::optional<uint64_t> Glue::startedBy(const std::set<uint64_t>& others) const {
+    if(!runner_)return std::nullopt;
     const auto team=runner_->team();if(!team||jobs::Runner::teamId(self_,digest32_)==team)return self_;
     for(auto id:others)if(jobs::Runner::teamId(id,digest32_)==team)return id;
-    return 0;}
+    return std::nullopt;}
 void Glue::fall(const std::string& why,uint64_t now){
     if(!runner_||runner_->state()!=jobs::State::Running)return;
     jobs::Out o;runner_->fall(why,now,o);ended(o,why,now);}

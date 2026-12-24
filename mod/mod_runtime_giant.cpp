@@ -23,7 +23,7 @@ constexpr double Same=.02;                            // a size so near to his o
 struct Runtime::Giants {
     struct Body { uint64_t entity=0,atUs=0;mod::giant::Grow grow;float drawn=1;uint64_t drawnAt=0;mod::giant::Falls falls;std::array<double,3> at{};double speed=0; };
     std::map<uint64_t,Body> bodies;                   // by player: his own as well
-    std::string job;uint64_t giant=0,frameAt=0;       // the run they belong to; who is the giant of it
+    std::string job;std::optional<uint64_t> giant;uint64_t askedAt=0,frameAt=0;   // the run they belong to; who is the giant of it (not known until this game has heard of who started it)
     mod::giant::Strider strider;uint64_t triedAt=0;
     std::optional<mod::spectate::StackApi> stack;std::unique_ptr<mod::spectate::PushedCamera> camera;   // its own way to the camera stack: each knows only the one camera it made
     uint64_t manager=0;int speedAt=-1;                // his own animations' control that says how fast he walks
@@ -68,11 +68,12 @@ void Runtime::giantsFrame(uint64_t now){
     if(!giants)giants=std::make_shared<Giants>();
     auto& g=*giants;const uint64_t us=mod::nowUs();const double dt=g.frameAt&&us>g.frameAt?std::min(.1,double(us-g.frameAt)/1e6):0;g.frameAt=us;
     const std::string key=on?run->digest()+"/"+std::to_string(jobGlue->serial()):std::string();
-    if(key!=g.job){g.job=key;g.giant=0;g.trod.clear();
-        if(on&&run->job().powers.giant){g.giant=jobGlue->startedBy(run->players());const bool mine=g.giant==config.playerId;
-            note(("GIANT "+(g.giant?"player "+std::to_string(g.giant)+(mine?" (this one)":""):mine?std::string("this player"):std::string("nobody: who started it is not here"))+", "+std::to_string(run->job().powers.giant)+" percent\n").c_str());
-            if(mine)jobSay("You are the giant. Whoever gets under your feet is thrown.");else if(g.giant){std::string who="One of the others";for(auto& s:othersShown)if(s.id==g.giant&&!s.name.empty())who=s.name;jobSay(who+" is the giant. Stay out from under those feet.");}}}
-    const auto want=[&](uint64_t id){if(!on)return 1.;const auto& p=run->job().powers;return (p.giant&&id==g.giant?p.giant:p.size)/100.;};
+    if(key!=g.job){g.job=key;g.giant.reset();g.askedAt=0;g.trod.clear();}
+    if(on&&run->job().powers.giant&&!g.giant&&now>=g.askedAt+300){g.askedAt=now;auto here=run->players();for(auto id:rosterIds())here.insert(id);
+        g.giant=jobGlue->startedBy(here);
+        if(g.giant){const bool mine=*g.giant==config.playerId;note(("GIANT player "+std::to_string(*g.giant)+(mine?" (this one)":"")+", "+std::to_string(run->job().powers.giant)+" percent\n").c_str());
+            if(mine)jobSay("You are the giant. Whoever gets under your feet is thrown.");else{std::string who="One of the others";for(auto& s:othersShown)if(s.id==*g.giant&&!s.name.empty())who=s.name;jobSay(who+" is the giant. Stay out from under those feet.");}}}
+    const auto want=[&](uint64_t id){if(!on)return 1.;const auto& p=run->job().powers;return (p.giant&&g.giant&&id==*g.giant?p.giant:p.size)/100.;};
     const auto me=anchorNow();std::set<uint64_t> ids;if(on){ids=run->players();ids.insert(config.playerId);}
     for(auto& b:g.bodies)ids.insert(b.first);
     for(auto id:ids){auto& b=g.bodies[id];const uint64_t e=id==config.playerId?me.entity:otherBodies?otherBodies->entity(id):0;
