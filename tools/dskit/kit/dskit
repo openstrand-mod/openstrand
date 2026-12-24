@@ -190,7 +190,7 @@ stop_leftovers() {   # stop_leftovers BASE: a run killed by its timeout skips it
 used_tag() {   # used_tag FILE..: refuse (status 1) when any of these evidence files exists
   local f; for f in "$@"; do [ -e "$f" ] && { echo "dskit: tag used before ($f exists): pick a new tag" >&2; return 1; }; done; return 0
 }
-PROBES="sky ui labcmd showcase census matrix huntertar strandfly veteran labels comfort"
+PROBES="sky ui labcmd showcase census matrix huntertar strandfly veteran labels comfort wild"
 probe() {   # probe NAME TAG [--steps a,b]: a probe_NAME.py run; it writes $EV/probe-TAG-NAME.json itself (progress in the .log beside it)
   local name=$1 tag=$2; shift 2; local out="$EV/probe-$tag-$name"
   used_tag "$out.json" "$out.log" || return 2

@@ -11,6 +11,7 @@
 #include "icons.h"
 #include "leap.h"
 #include "rig.h"
+#include "train.h"
 #include "scenery.h"
 #include "scenerykinds.h"
 #include "machine.h"
@@ -36,7 +37,7 @@ struct Runtime::Wild {
     mod::machine::Machine machine;mod::machine::Tune parts;std::map<uint64_t,mod::truckworks::Works> works;std::map<uint64_t,double> drawn;mod::truckworks::Want want;uint64_t vehicle=0;mod::machine::Out last;
     std::optional<float> world,worldWas;bool checked=false,good=false;
     // What machines carry to be seen (rig.h): of each vehicle its kind, parts and how far the wings are out; the pieces themselves are scenery that nothing touches.
-    struct Carrier { uint8_t kind=2;unsigned parts=0,wheels=mod::forcekinds::WheelsOwn;double wings=0,flame=0;std::optional<mod::puppet::Transform> at;mod::machine::Seen seen;uint64_t seenAt=0;std::vector<mod::overlay::Flame> flames; };
+    struct Carrier { uint8_t kind=2;unsigned parts=0,wheels=mod::forcekinds::WheelsOwn;double wings=0,flame=0;std::optional<mod::puppet::Transform> at;mod::machine::Seen seen;uint64_t seenAt=0,trainAt=0;std::vector<mod::overlay::Flame> flames;unsigned wagons=0,told=0;mod::train::Train train; };
     std::map<uint64_t,Carrier> carriers;std::optional<mod::scenery::Api> rigApi;std::optional<mod::scenery::Set> rigs;bool rigTried=false;std::map<std::string,mod::puppet::Transform> rigFirst;
     // The lab: what is pressed for him, and for how long.
     mod::leap::In press,asked;uint64_t pressUntil=0;mod::machine::Hands hands;uint64_t handsUntil=0;uint64_t traceUntil=0,tracedAt=0;double top=0;
@@ -93,7 +94,7 @@ void Runtime::wildFrame(){
     w.porter=anchor.entity;
     if(localVehicle.riding&&localVehicle.entity&&localVehicle.at+1500>now){if(w.held)wildStop("he drives");wildDrive(dt,now);return;}
     if(w.vehicle){if(w.job.empty()){wildNumbers(0,mod::truckworks::Want());}else if(auto i=w.works.find(w.vehicle);i!=w.works.end()){auto rest=w.want;rest.unbound=false;wildNumbers(w.vehicle,rest);}w.machine.reset();w.vehicle=0;}   // parked it keeps its wheels, and nothing else
-    if(!passengerApi.hold||!passengerApi.move)return;
+    if(!passengerReady()||!passengerApi.move)return;
     // ---- Sam on his own feet, or in the air.
     const auto pose=mod::puppet::readEntityPose(*sampler,anchor.entity);if(!pose.available||!pose.coherent)return;
     const auto ray=rays();mod::leap::World world;
@@ -136,10 +137,14 @@ void Runtime::wildFrame(){
 void Runtime::wildDrive(double dt,uint64_t now){
     auto& w=*wild;if(!driveReady()||!driveApi->own||!driveApi->setOwn||!liveWriteReady())return;
     const uint64_t e=localVehicle.entity;if(w.vehicle!=e){w.machine.reset();w.vehicle=e;}
-    const auto own=driveApi->own(e,localVehicle.kind);const auto pose=driveApi->pose(e);if(!own||!own->body||!pose)return;
-    mod::machine::Body b;b.at=pose->position;for(size_t i=0;i<9;++i)b.rows[i]=double(pose->rotation[i]);for(size_t i=0;i<3;++i){b.v[i]=double(own->body->vel[i]);b.w[i]=double(own->body->ang[i]);}
-    float f[4];std::memcpy(f,own->inputs.bytes.data(),sizeof f);   // the game's own: brake, steering, throttle, booster (over 1 while it is held)
-    mod::machine::Hands h;h.brake=std::clamp(double(f[0]),0.,1.);h.steer=std::clamp(double(f[1]),-1.,1.);h.throttle=std::clamp(double(f[2]),0.,1.);h.boost=f[3]>1.000001f;
+    // Its numbers first: they are its own data and need no body that is awake (live w1: a parked truck kept the old wheels).
+    auto want=w.want;want.unbound|=w.parts.parts&&(w.last.flame>0||w.machine.wings()>0||w.last.speed>25);
+    wildNumbers(e,want);
+    const auto own=driveApi->own(e,localVehicle.kind);const auto pose=driveApi->pose(e);if(!own||!pose)return;
+    decltype(own->body)::value_type still{};const auto& body=own->body?*own->body:still;   // a parked one sleeps: it stands, and the first velocities wake it
+    mod::machine::Body b;b.at=pose->position;for(size_t i=0;i<9;++i)b.rows[i]=double(pose->rotation[i]);for(size_t i=0;i<3;++i){b.v[i]=double(body.vel[i]);b.w[i]=double(body.ang[i]);}
+    float f[4];std::memcpy(f,own->inputs.bytes.data(),sizeof f);   // the game's own: throttle, steering, brake, booster (over 1 while it burns; live w1)
+    mod::machine::Hands h;h.throttle=std::clamp(double(f[0]),0.,1.);h.steer=std::clamp(double(f[1]),-1.,1.);h.brake=std::clamp(double(f[2]),0.,1.);h.boost=f[3]>1.000001f||(w.parts.parts&mod::machine::Jets&&rawKeyDown(0x10));   // jets need no battery
     const bool out=w.machine.wings()>.5;
     if(now<w.handsUntil)h=w.hands;
     else if(out){const auto pad=flyPad();auto stick=[](int16_t v){const double x=v/32767.0,d=.15;return std::fabs(x)<d?0.:(x>0?x-d:x+d)/(1-d);};
@@ -154,13 +159,11 @@ void Runtime::wildDrive(double dt,uint64_t now){
     if(w.parts.parts&mod::machine::Wings&&now>=w.handsUntil){const double kmh=w.last.speed*3.6;if(!w.machine.out()&&kmh>65){w.machine.fold(true);note("WILD the wings go out\n");}
         else if(w.machine.out()&&kmh<38&&!w.last.air){w.machine.fold(false);note("WILD the wings go in\n");}}
     if(w.last.air&&w.machine.wings()>.9)w.flew=true;
-    auto want=w.want;want.unbound|=w.parts.parts&&(w.last.flame>0||w.machine.wings()>0||w.last.speed>25);
-    wildNumbers(e,want);
     auto o=w.machine.step(dt,b,h,w.parts,g,mod::field::at(w.fields,b.at,b.v));w.last=o;
     {auto& c=w.carriers[e];c.kind=localVehicle.kind;c.parts=w.parts.parts;c.wings=o.wings;c.flame=o.flame;mod::puppet::Transform t;t.position=pose->position;t.rotation=pose->rotation;c.at=t;wildCarry(e);}
     if(o.set)driveApi->setOwn(e,localVehicle.kind,{float(o.v[0]),float(o.v[1]),float(o.v[2])},{float(o.w[0]),float(o.w[1]),float(o.w[2])});
     if(now<w.traceUntil&&now>=w.tracedAt+200){w.tracedAt=now;std::ostringstream t;t<<std::fixed<<std::setprecision(2)<<"WILD truck "<<b.at[0]<<" "<<b.at[1]<<" "<<b.at[2]<<" kmh "<<o.speed*3.6<<" v "<<b.v[0]<<" "<<b.v[1]<<" "<<b.v[2]<<" gap "<<(g.found?g.gap:-1)<<" wings "<<o.wings<<" flame "<<o.flame<<" carried "<<o.carried
-            <<" nose "<<nose[0]<<" "<<nose[1]<<" "<<nose[2]<<" up "<<b.rows[8]<<" in "<<f[0]<<" "<<f[1]<<" "<<f[2]<<" "<<f[3]<<"\n";note(t.str().c_str());}
+            <<" nose "<<nose[0]<<" "<<nose[1]<<" "<<nose[2]<<" up "<<b.rows[8]<<" in "<<f[0]<<" "<<f[1]<<" "<<f[2]<<" "<<f[3]<<(own->body?"":" asleep")<<"\n";note(t.str().c_str());}
 }
 // A vehicle's own numbers and its wheels as they are drawn; vehicle 0: every one of them its own again.
 void Runtime::wildNumbers(uint64_t vehicle,const mod::truckworks::Want& want){
@@ -183,6 +186,13 @@ void Runtime::wildCarry(uint64_t vehicle){
     auto& c=i->second;const auto r=mod::rig::of(c.kind,c.parts,c.wings);
     if(w.rigs&&w.rigApi)for(auto& q:r.pieces)if(const uint64_t e=w.rigs->entity(std::to_string(vehicle)+"/"+q.id))if(const auto* k=mod::scenerykinds::find(std::string(mod::scenerykinds::Prefix)+q.kind))
         w.rigApi->move(e,mod::rig::origin(mod::rig::on(*c.at,q.at),k->x,k->y,-double(k->up),k->h,q.scale));
+    // Its wagons go where it has been. Those that came off stay where they are.
+    if(c.wagons){const uint64_t us=mod::nowUs();const double dt=c.trainAt&&us>c.trainAt?std::min(.5,double(us-c.trainAt)/1e6):0;c.trainAt=us;const auto& t=c.at->rotation;
+        c.train.step(dt,c.at->position,{double(t[3]),double(t[4]),double(t[5])},c.wagons,c.kind==2?4.6:2.1);
+        if(w.rigs&&w.rigApi)for(unsigned n=0;n<c.train.wagons().size();++n){const auto& g=c.train.wagons()[n];for(auto& q:mod::rig::wagon(n,g.at,g.ahead))if(const uint64_t e=w.rigs->entity(std::to_string(vehicle)+"/"+q.id))
+            if(const auto* k=mod::scenerykinds::find(std::string(mod::scenerykinds::Prefix)+q.kind))w.rigApi->move(e,mod::rig::origin(q.at,k->x,k->y,-double(k->up),k->h,q.scale));}
+        const unsigned gone=c.wagons-c.train.held();if(vehicle==w.vehicle&&gone>c.told){note(("WILD "+std::to_string(gone-c.told)+" wagons came off, "+std::to_string(c.train.held())+" left\n").c_str());jobSay(c.train.held()?std::to_string(c.train.held())+" wagons left.":"All wagons are gone.");}
+        c.told=gone;}
     c.flames.clear();{if(c.flame>.02)for(auto& f:r.flames){mod::puppet::Transform l;l.position=f.at;l.rotation={1,0,0,0,1,0,0,0,1};mod::overlay::Flame o;o.at=mod::rig::on(*c.at,l).position;
             for(size_t n=0;n<3;++n)o.back[n]=-double(c.at->rotation[3+n]);o.wide=float(f.wide);o.length=float(f.longest*c.flame);c.flames.push_back(o);}}
 }
@@ -192,7 +202,7 @@ void Runtime::wildRigs(uint64_t now){
     auto& w=*wild;const auto anchor=anchorNow();const auto* run=jobGlue?jobGlue->runner():nullptr;std::map<uint64_t,Wild::Carrier> keep;
     if(anchor.entity&&!w.job.empty()&&run)for(auto& v:jobVehicles)if(v.second.entity)for(auto& o:run->job().objects)if(o.id==v.first&&!o.machine.plain()){
         const auto* k=mod::vehiclekinds::find(o.vehicle);Wild::Carrier c;if(const auto had=w.carriers.find(v.second.entity);had!=w.carriers.end())c=had->second;
-        c.kind=k?k->kind:uint8_t(2);c.parts=(o.machine.jets?mod::machine::Jets:0u)|(o.machine.wings?mod::machine::Wings:0u)|(o.machine.hover?mod::machine::Hover:0u);c.wheels=o.machine.wheels;
+        c.kind=k?k->kind:uint8_t(2);c.parts=(o.machine.jets?mod::machine::Jets:0u)|(o.machine.wings?mod::machine::Wings:0u)|(o.machine.hover?mod::machine::Hover:0u);c.wheels=o.machine.wheels;c.wagons=o.machine.train;
         if(v.second.entity!=w.vehicle){if(c.wheels!=mod::forcekinds::WheelsOwn)wildNumbers(v.second.entity,wheelsOf(c.wheels));const auto p=mod::puppet::readEntityPose(*sampler,v.second.entity);if(p.available&&p.coherent){c.at=mod::puppet::transform(p);   // somebody else drives it: what it does is seen
                 const double dt=c.seenAt&&now>c.seenAt?std::min(.5,double(now-c.seenAt)/1000):.05;c.seenAt=now;mod::machine::Tune t;t.parts=c.parts;const auto& r=c.at->rotation;
                 c.seen.step(dt,c.at->position,{double(r[3]),double(r[4]),double(r[5])},t);c.wings=c.seen.wings();c.flame=c.seen.flame();}}
@@ -208,8 +218,10 @@ void Runtime::wildRigs(uint64_t now){
     if(!w.rigs)return;
     std::vector<mod::scenery::Want> wants;
     for(auto& [e,c]:w.carriers){if(!c.at)continue;
-        for(auto& q:mod::rig::of(c.kind,c.parts,c.wings).pieces){const auto* k=mod::scenerykinds::find(std::string(mod::scenerykinds::Prefix)+q.kind);if(!k)continue;
-            const std::string id=std::to_string(e)+"/"+q.id;auto x=mod::scenery::want(id,*k,{0,0,0},0,0,0,true);const auto at=mod::rig::origin(mod::rig::on(*c.at,q.at),k->x,k->y,-double(k->up),k->h,q.scale);
+        auto pieces=mod::rig::of(c.kind,c.parts,c.wings).pieces;for(auto& q:pieces)q.at=mod::rig::on(*c.at,q.at);
+        for(unsigned n=0;n<c.train.wagons().size();++n)for(auto& q:mod::rig::wagon(n,c.train.wagons()[n].at,c.train.wagons()[n].ahead))pieces.push_back(std::move(q));
+        for(auto& q:pieces){const auto* k=mod::scenerykinds::find(std::string(mod::scenerykinds::Prefix)+q.kind);if(!k)continue;
+            const std::string id=std::to_string(e)+"/"+q.id;auto x=mod::scenery::want(id,*k,{0,0,0},0,0,0,true);const auto at=mod::rig::origin(q.at,k->x,k->y,-double(k->up),k->h,q.scale);
             // Until it stands it is asked for at one place: a place that moves would begin anew every time.
             const auto first=w.rigFirst.emplace(id,at).first;if(w.rigs->entity(id))first->second=at;
             x.at=first->second;x.box={};wants.push_back(std::move(x));}

@@ -59,8 +59,10 @@ def numbers(p):
     wild(p, 'its own again', 'truck', 'off'); p.sleep(2); wild(p, 'its numbers after', 'status')
 
 def jets(p):
+    # The driver's own keys: the booster burns the jets, on the plain by the lake.
     if not p.report.get('truck_at'): into_truck(p)
-    wild(p, 'jets', 'truck', 'jets', 'on', 26); mark = p.mark(); wild(p, 'watched', 'trace', 12000); wild(p, 'burning', 'truck', 'hands', 7000, 1, 0, 0, 0, 0, 1); p.sleep(3); p.shot('truck-jets-3s'); p.sleep(3.5); p.shot('truck-jets-6s'); p.sleep(6)
+    wild(p, 'its own wheels', 'truck', 'off'); wild(p, 'jets', 'truck', 'jets', 'on', 26); mark = p.mark(); wild(p, 'watched', 'trace', 14000)
+    p.pad('W and the booster', 'key W 1500', 'key W+SHIFT 6000', 'wait 100', wait=False); p.sleep(3.5); p.shot('truck-jets-3s'); p.sleep(3); p.shot('truck-jets-6s'); p.sleep(6)
     r = rows(p, mark, TRUCK); p.report['jets'] = dict(kmh=max(x[3] for x in r), metres=round(math.dist(r[0][:2], r[-1][:2])), up=min(x[14] for x in r)) if r else None; print('   jets', p.report['jets']); wild(p, 'its numbers', 'status')
 
 def wings(p):
@@ -81,11 +83,20 @@ def pieces(p):
     p.shot('tar-flat-up'); lab('away', 'drop', 'flat')
     lab('the large one', 'piece', 'large', 'natr_tarr_p001', x, y + 70, z + 1); p.sleep(5); p.shot('tar-large'); lab('all of it away', 'clear')
 
+def cannon(p):
+    # Into a cannon by walking there, aimed by the look, fired with the jump key.
+    x, y, z = (float(v) for v in OUTDOORS); p.ride('goto', *OUTDOORS); wild(p, 'nothing yet', 'off'); wild(p, 'a cannon in front of him', 'field', 'cannon', x, y - 9, z, 3, 200, 180, 50); p.pad('awake', 'tap C', 'wait 900', 'tap C', 'wait 900')
+    mark = p.mark(); wild(p, 'watched', 'trace', 30000); p.pad('to it', 'key W 5000 until near %g %g 1.6' % (x, y - 9)); p.sleep(1.5); p.shot('cannon-in'); p.pad('looks up', 'mouse 0 -260 700', 'wait 1200'); p.shot('cannon-aimed')
+    p.pad('fire', 'key SPACE 150', 'wait 100'); p.sleep(.25); p.shot('cannon-fired'); p.sleep(1.2); p.shot('cannon-flying'); p.sleep(8); p.shot('cannon-landed')
+    r = rows(p, mark, SAM); air = [k for k in r if k[3] in (2, 3)]; p.report['cannon'] = dict(phases=sorted({int(k[3]) for k in r}), metres=round(math.dist(air[0][:2], air[-1][:2]), 1), top=round(max(k[2] for k in air) - z, 1), off=round(max(math.dist(k[:3], k[4:7]) for k in air), 2)) if air else dict(phases=sorted({int(k[3]) for k in r}))
+    print('   cannon', p.report['cannon']); wild(p, 'enough', 'off')
+
 STEPS = [('sam', 'native', 'his jump with a quarter of his weight, with none, and with a quarter of the world\'s', sam),
          ('leap', 'native', '80 m from standing, flat and high', leap),
+         ('cannon', 'native', 'into a cannon, aimed and fired', cannon),
+         ('pieces', 'native', 'scenery drawn larger than it is, and moved a little at a time', pieces),
          ('numbers', 'native', 'a truck\'s own numbers, then wheels two and three and a half times as large', numbers),
          ('jets', 'native', 'jets for seven seconds', jets),
-         ('pieces', 'native', 'scenery drawn larger than it is, and moved a little at a time', pieces),
          ('wings', 'native', 'wings: off the ground, level, banked, level', wings)]
 def config(selected): return dict(puppet_probe=True, jobs=True, strandbox=True, virtual_pad=True, job_actions='boss')
 PROBE = Probe('wild', __doc__, STEPS, 'ep3-28h', config)

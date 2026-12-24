@@ -154,7 +154,7 @@ inline bool canWait(WhenKind k){return k==WhenKind::Enter||k==WhenKind::Checkpoi
 // A vehicle (vehiclekinds.h, `vehicle`) stands there from then on too, facing `yaw`.
 // Weather (skykinds.h, `weather`) hangs over its place from then on, `spawn.spread` metres around.
 // A force (forcekinds.h, `force`): a place that pulls, `spawn.spread` metres around, as strong as `strength` says; a wind and a pad point along `yaw`, a pad up by `tilt`.
-struct Machine { unsigned jets=0,wheels=forcekinds::WheelsOwn;bool wings=false,hover=false;bool plain() const {return !jets&&!wings&&!hover&&wheels==forcekinds::WheelsOwn;} };   // what a vehicle has besides its engine
+struct Machine { unsigned jets=0,wheels=forcekinds::WheelsOwn;bool wings=false,hover=false;unsigned train=0;bool plain() const {return !jets&&!wings&&!hover&&!train&&wheels==forcekinds::WheelsOwn;} };   // what a vehicle has besides its engine
 struct Object { std::string id,name,group;Action spawn;std::string structure,cargo,vehicle,weather,force;unsigned yaw=0,strength=0;int lift=0,tilt=0;Machine machine;bool fixed() const {return !structure.empty()||!cargo.empty()||!vehicle.empty()||!weather.empty()||!force.empty();} };
 // What stands by itself: a building or a piece of scenery this build knows, and about its size on the ground.
 inline bool standing(const std::string& asset){return buildkinds::find(asset)||scenerykinds::find(asset);}

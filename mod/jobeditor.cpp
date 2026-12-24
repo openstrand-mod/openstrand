@@ -941,13 +941,13 @@ std::optional<Result> Editor::settingEdit(const std::vector<std::string>& w,uint
                 o.asset=value=="1"?scene::Gate:"";o.lift=value=="1"?int(gate::UpDefault)*10:0;o.tilt=0;}))return done("nothing to change");
             remember();draft_=scenejob::compose(draft_,s.objects());const auto held=selected_;changed();selected_=held;return done(value=="1"?"it stands in the air":"it is on the ground");}
         // Forces and machines: how strong it is, and what a vehicle has besides its engine.
-        if(k=="strength"||k=="jets"||k=="wheels"||k=="wings"||k=="hover"){
+        if(k=="strength"||k=="jets"||k=="wheels"||k=="wings"||k=="hover"||k=="train"){
             if(!num)return refuse(k+" is a number");
             auto put=[&](scene::Object& o,int64_t v,int64_t none){if(v==none)o.options.erase(k);else o.options[k]=std::to_string(v);};
             if(!s.change(keep,"",[&](scene::Object& o){
                 if(k=="strength"){if(const auto* f=o.kind==K::Force?forcekinds::find(o.asset):nullptr)o.options[k]=std::to_string(std::clamp<int64_t>(*num,f->low,f->high));return;}
                 if(o.kind!=K::Vehicle)return;
-                if(k=="jets")put(o,std::clamp<int64_t>(*num,0,forcekinds::JetsMax),0);else if(k=="wheels")put(o,std::clamp<int64_t>(*num,forcekinds::WheelsMin,forcekinds::WheelsMax),forcekinds::WheelsOwn);else put(o,*num!=0,0);}))return done("nothing to change");
+                if(k=="jets")put(o,std::clamp<int64_t>(*num,0,forcekinds::JetsMax),0);else if(k=="wheels")put(o,std::clamp<int64_t>(*num,forcekinds::WheelsMin,forcekinds::WheelsMax),forcekinds::WheelsOwn);else if(k=="train")put(o,std::clamp<int64_t>(*num,0,forcekinds::TrainMost),0);else put(o,*num!=0,0);}))return done("nothing to change");
             std::string mark=k;for(auto& id:keep){mark+=" "+id;}
             if(!(mark==setKey_&&now&&now<setAt_+1500&&!undo_.empty())){remember();}
             setKey_=mark;setAt_=now;draft_=scenejob::compose(draft_,s.objects());const auto held=selected_;changed();selected_=held;return done(k+" "+value);}

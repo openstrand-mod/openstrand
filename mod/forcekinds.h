@@ -16,5 +16,6 @@ inline const Kind& of(Id i){return Kinds[size_t(i)];}
 inline bool steep(Id i){return i==Id::Pad||i==Id::Cannon;}   // it has a tilt: how steeply it throws
 constexpr unsigned Most=64,RadiusMin=2,RadiusMax=500,TiltMax=85,TiltDefault=45;
 constexpr unsigned JetsMax=100,JetsDefault=26,WheelsMin=5,WheelsMax=80,WheelsOwn=10;   // jets: metres a second each second; wheels: tenths of their own size
+constexpr unsigned TrainMost=20;                                                     // wagons in tow (train.h)
 constexpr unsigned LeapMin=10,LeapMax=1000,AgainMax=5;                                // a whole leap, metres; leaps in the air
 }

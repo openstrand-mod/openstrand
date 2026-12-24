@@ -13,6 +13,8 @@ struct Piece { std::string id;const char* kind;Transform at;float scale=1; };   
 struct Flame { Vec3 at{},back{};double wide=.2,longest=4; };                       // a jet's mouth and the way it blows
 struct Rig { std::vector<Piece> pieces;std::vector<Flame> flames; };
 Rig of(uint8_t vehicle,unsigned parts,double wings);                               // vehicle: 1 the trike, 2 the truck; wings: 0 folded .. 1 out
+// One wagon of a train (train.h) with what it carries, its floor here and pointing that way; each has another load.
+std::vector<Piece> wagon(unsigned number,const Vec3& floor,const Vec3& ahead);
 // A cannon (forcekinds.h) that stands at a place and points there: its barrel, and what it stands on.
 std::vector<Piece> cannon(const Vec3& at,double yaw,double tilt);
 Transform on(const Transform& vehicle,const Transform& local);                    // a place on it, in the world

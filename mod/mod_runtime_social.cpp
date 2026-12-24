@@ -1260,14 +1260,10 @@ namespace mod_runtime {
         if(n!=otherCartsNoted){otherCartsNoted=n;note(("CART other players' floating carriers here: "+std::to_string(n)+"\n").c_str());}
         censusNow().invalidateCarts();   // the carts shown for the others were made, moved or removed: read again after this
     }
-    void Runtime::tickGroupPassenger(const mod::puppet::Anchor& anchor,bool event,uint64_t now){
-        heldPorter=anchor.entity;
-        auto& nativePrompt=mod::rideprompt::offer();
-        if(!config.passengerKey||!fleet||!anchor.entity){
-            nativePrompt.publish(0,now);
-            return;
-        }
-        if(!passengerTried){passengerTried=true;
+    // The game's way to hold somebody at a place, set up once, by whoever needs it first: riding along, a leap, a cannon.
+    bool Runtime::passengerReady(){
+        if(passengerTried||!sampler)return bool(passengerApi.hold);
+        passengerTried=true;
 #ifndef MOD_FAKE_NETWORK
             try{passengerApi=mod::passenger::nativeApi(*sampler);
                 passengerApi.solid.pieces=[this](uint64_t body){std::vector<uint64_t> out;for(const auto& n:mod::gear::snapshot(*sampler,body))out.push_back(n.entity);return out;};   // worn on that body
@@ -1279,7 +1275,16 @@ namespace mod_runtime {
             passengerApi=fakePassengerApi();rideTeleport=[](uint64_t,const mod::puppet::Transform&){};   // the fake world's (movePorter)
 #endif
             if(config.riderPose&&!passengerApi.seated){note("PASSENGER rider pose unavailable: the game's riding setters differ\n");health.refuse("rider_pose","riders are not shown seated here (the game's riding setters differ); they still ride along",mod::nowMs());}
+        return bool(passengerApi.hold);
+    }
+    void Runtime::tickGroupPassenger(const mod::puppet::Anchor& anchor,bool event,uint64_t now){
+        heldPorter=anchor.entity;
+        auto& nativePrompt=mod::rideprompt::offer();
+        if(!config.passengerKey||!fleet||!anchor.entity){
+            nativePrompt.publish(0,now);
+            return;
         }
+        passengerReady();
 #ifdef MOD_FAKE_NETWORK
         fakeMoverStep();
 #endif

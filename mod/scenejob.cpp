@@ -86,6 +86,7 @@ std::vector<scene::Object> objects(const jobs::Job& j){
             if(e.machine.wings){b.options["wings"]="1";}
             if(e.machine.hover){b.options["hover"]="1";}
             if(e.machine.wheels!=forcekinds::WheelsOwn){b.options["wheels"]=std::to_string(e.machine.wheels);}
+            if(e.machine.train){b.options["train"]=std::to_string(e.machine.train);}
             continue;}
         if(!e.force.empty()){auto& b=add(Kind::Force,e.id,e.spawn.at,e.spawn.spread,e.name);b.asset=e.force;b.group=e.group;b.yaw=float(e.yaw);b.tilt=e.tilt;b.options["strength"]=std::to_string(e.strength);continue;}
         if(!e.weather.empty()){auto& b=add(Kind::Weather,e.id,e.spawn.at,e.spawn.spread,e.name);b.asset=e.weather;b.group=e.group;continue;}
@@ -364,7 +365,7 @@ jobs::Job compose(const jobs::Job& given,const std::vector<scene::Object>& l,std
         case Kind::Vehicle:{if(!vehiclekinds::find(o.asset))break;
             jobs::Object e;e.id=o.id;e.name=o.name;e.group=o.group;e.vehicle=o.asset;e.spawn.at=o.at;e.yaw=unsigned(std::lround(o.yaw))%360;
             auto number=[&](const char* n,unsigned lo,unsigned hi,unsigned d){const auto i=o.options.find(n);return i==o.options.end()?d:unsigned(std::clamp(std::atoi(i->second.c_str()),int(lo),int(hi)));};
-            e.machine.jets=number("jets",0,forcekinds::JetsMax,0);e.machine.wings=number("wings",0,1,0);e.machine.hover=number("hover",0,1,0);e.machine.wheels=number("wheels",forcekinds::WheelsMin,forcekinds::WheelsMax,forcekinds::WheelsOwn);j.objects.push_back(e);break;}
+            e.machine.jets=number("jets",0,forcekinds::JetsMax,0);e.machine.wings=number("wings",0,1,0);e.machine.hover=number("hover",0,1,0);e.machine.train=number("train",0,forcekinds::TrainMost,0);e.machine.wheels=number("wheels",forcekinds::WheelsMin,forcekinds::WheelsMax,forcekinds::WheelsOwn);j.objects.push_back(e);break;}
         case Kind::Force:{const auto* f=forcekinds::find(o.asset);if(!f)break;
             jobs::Object e;e.id=o.id;e.name=o.name;e.group=o.group;e.force=o.asset;e.spawn.at=o.at;e.spawn.spread=whole(o.radius,forcekinds::RadiusMin,forcekinds::RadiusMax);
             const auto s=o.options.find("strength");e.strength=s==o.options.end()?f->strength:unsigned(std::clamp(std::atoi(s->second.c_str()),int(f->low),int(f->high)));
