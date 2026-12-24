@@ -999,6 +999,17 @@ Shared cargo, first version (`mod/cargo.{h,cpp}`, core CARGO events):
 - **Not yet (then):** picking cargo up and ownership, a real put-down by the porter, and cargo far from the partner.
   The first two are done and were driven live on 2026-11-07 (below).
 
+### Every item of the game (live, 2026-12-24)
+
+All 1,720 items the game can make cargo of are in one hash map that is there from the start: `D = *(image+0x7c0dd98)`, the slots at `*(D+0x158)`, how many are used at `D+0x160`, how many
+there are at `D+0x164`; a slot is 0x18 bytes: `+0` 0 when it is free, `+8` the item's id (what `CreateBaggage` takes), `+0x10` its `DSGameBaggageListItem`. The item's name in the player's
+language is `item+0x20` (a text resource: its characters at `+0x20`, how many at `+0x28`), the kind of its case and of what is in it at `+0x3b` and `+0x3d`, the amount and the weight at
+`+0x48` and `+0x50`. The lookup by id is `0x3439df0`.
+
+`CreateBaggage` makes every one of them, not only crates: a weapon lies there in its case, loaded, is taken with the game's own prompt, stands on the weapon wheel and works, whether or not the porter has
+unlocked it; a skeleton can be worn. `DeleteBaggage` takes it away wherever it is: on the ground, on his back, in his hands while he aims, on his legs while he wears it. The ids of the arms and the gear are in
+`mod/cargokinds.h`. `Give` (`0x2cd6a60`) made none of them.
+
 ### Cargo: where an item is, and deleting one
 
 **Evidence:** Live, 2026-11-07.
@@ -15672,6 +15683,13 @@ and the actor's place). Times are from the first frame the control was set, metr
 | Ghost | not led: its fight ends when the porter comes within 5 m of it | |
 
 Asleep, a whale swims on by its own animation (34 m in 10 s): one that waits for its rider is put back every frame.
+
+**A whale that went under stays there.** Its strike with `Gesture_Type_1` 2 ends with the notify `0x2ebc7d89` and the float 1: how far it is sunk, kept at `+0xec` of `DSCatcherWhaleComponent` (its
+depth is -15 m times the larger of `+0xec` and `+0x8b0`, 0 while `SetFlyMode` is on; read at `0x2a61cb7`). `SetRising` and `EnableAutoSinking` do not change that. The same notify with 0 brings it up within
+two seconds.
+
+**What a weapon does to one that sleeps** is what it does to any: a titan has a life of 200,000 (`DSCatcherTitanDamageComponent` `+0x880` -> `+0x50`), a hematic grenade (Lv. 1) or a hematic rocket takes 2,000 of it
+where it bursts and about 100 a second for as long as the blood burns. The mod's own hit (`damageapply`, the finishing attack) reaches its queue and weighs nothing.
 
 **The titan's strands take hold of whoever is near by themselves, asleep or not.** `DSCatcherTitanTentacleComponent` (type `0x4c035f0`, vtable
 `0x3dad538`) lets go and hangs them for one frame while its byte `+0x118` is 1 (read at `0x2a44c70`): written every frame, they hang still.

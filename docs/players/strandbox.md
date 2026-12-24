@@ -5,7 +5,7 @@ menu with every setting. For players and testers.
 Playing jobs: [Jobs](jobs.md). Ideas to build step by step: [Job recipes](job-recipes.md).
 Engineering details: [Strandbox (reference)](../reference/features/strandbox.md).
 
-- [Building from the air](#building-from-the-air): [what there is to place](#what-there-is-to-place), [the wild things](#the-wild-things), [enemies](#enemies-when-where-and-for-whom), [goals, and trying it](#goals-and-trying-it)
+- [Building from the air](#building-from-the-air): [what there is to place](#what-there-is-to-place), [arms and gear](#arms-and-gear), [the wild things](#the-wild-things), [enemies](#enemies-when-where-and-for-whom), [goals, and trying it](#goals-and-trying-it)
 - [Publish, save and share](#publish-save-and-share)
 - [Requirements](#requirements)
 - [Opening Strandbox](#opening-strandbox)
@@ -71,6 +71,7 @@ The card at the top left says whether the job can be played and, if not, what is
 | The job, Compete | Start, checkpoints, delivery point, areas, messages, patrol routes, capture zones |
 | Scenes | A MULE camp, a dead street, a container yard, a roadblock, a trench and a bombed square, each in one press with everyone who lives there. Turn and move it as one, or take it apart with **J** |
 | Cargo, Vehicles, Structures | Crates to deliver, trucks and trikes, shelters, bridges, zip-lines and the rest |
+| Arms, Gear | Weapons, grenades, blood bags, skeletons, ladders and carriers for everyone who plays: see [arms and gear](#arms-and-gear) |
 | Ruins, Buildings, Camps, Things, Nature | The game's own scenery, more than 3,000 pieces on 69 cards. The piece in your hand is seen where it would stand; **Left** and **Right** (D-pad) go through the others of the same card |
 | Forces | Places that pull, push and throw: see [the wild things](#the-wild-things) |
 | Weather, Songs | Timefall, a storm, a clear sky; the game's own songs. Stay on one to hear it. Placed, a song is a zone: whoever walks in hears it. A checkpoint and the start of the job can have one too |
@@ -87,6 +88,18 @@ one to pick it up; anywhere else on it you place things on top.
 else stands evenly between the two ends. **In a row** in the settings says how many, and **Ctrl** and another click takes the row somewhere else.
 
 **Set them out:** with three things or more chosen, put them in a circle, a line or rows in their settings, as far apart as you like.
+
+### Arms and gear
+
+What you place from these two shelves lies there in its case for **every** player: everyone finds their own, and nobody can take yours. You need not have unlocked any of it. When the job is over it is all taken away again, from your
+back and out of your hands too.
+
+- **Arms:** hematic grenades, grenades, stun bombs, smoke grenades, handguns, assault rifles, shotguns, the bola gun, the maser gun, the sticky gun, a grenade launcher, both rocket launchers, decoy cargo. The ones that only knock people out are named so.
+- **Gear:** blood bags, climbing anchors, a ladder, a PCC, a floating carrier, three skeletons, repair spray.
+- **How many:** up to eight of it around the place. **Comes back after:** so long after you took one, another lies there. Good for a match, and for whatever takes more than one launcher.
+- None of it counts as cargo to deliver. A job holds 60 such things.
+
+What it does to a boss: a hematic grenade or a hematic rocket takes one hundredth of a titan's health. Set **Health** of the titan to 20% and twenty hits bring it down.
 
 ### The wild things
 

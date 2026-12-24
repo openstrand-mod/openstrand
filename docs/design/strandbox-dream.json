@@ -148,7 +148,7 @@
   }
  ],
  "summary": {
-  "Live-proven": 169,
+  "Live-proven": 170,
   "Built not live": 24,
   "Designed": 10,
   "Not started": 6,
@@ -4126,6 +4126,21 @@
     ],
     "proposed": true
    }
+  },
+  {
+   "id": "SB-CARGO-017",
+   "area": "Cargo, orders and objectives",
+   "behaviour": "Arms and gear lie there for every player: weapons, grenades, blood bags, skeletons, ladders and carriers, each player's own, several at a place, there again after a while.",
+   "status": "Live-proven",
+   "evidence": "live 2026-12-24, one copy: taken, fired at a titan, worn, there again after 20 s, gone with the job",
+   "value": 3,
+   "size": "M",
+   "deps": [
+    "SB-CARGO-003"
+   ],
+   "acceptance": "A launcher placed twice lies there for both players, and nobody has one after the job.",
+   "matrix": false,
+   "needs_read": []
   },
   {
    "id": "SB-WORLD-001",

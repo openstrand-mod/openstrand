@@ -585,6 +585,9 @@ after the setup before the reads), `asserts` and `cleanup`. Each assert names a 
   Live-proven (value 3, size S) | b60bbee; catcher traps' defeat ran live 2026-11-23 (VERIFICATION.md#jobs (live
   2026-11-23)); spawn traps game-free tests only | Depends on: SB-ENEMY-019 | Accept: A job whose stage needs trap t1
   beaten finishes once its group is killed. | Matrix: yes (its job file is still to be written)
+- [x] **SB-CARGO-017** Arms and gear lie there for every player: weapons, grenades, blood bags, skeletons, ladders and carriers, each player's own, several at a place, there again after a while.
+  Live-proven (value 3, size M) | live 2026-12-24, one copy: taken, fired at a titan, worn, there again after 20 s, gone with the job | Depends on: SB-CARGO-003 | Accept: A launcher
+  placed twice lies there for both players, and nobody has one after the job. | Matrix: no
 
 ## Weather, time and BT areas
 
@@ -1022,7 +1025,7 @@ SB-PLACE-003 one that waits for its feature.
 | Boss options | 15 | 2 | 2 | 0 | 11 | 30 |
 | Movement, routes and targeting | 12 | 4 | 1 | 1 | 1 | 19 |
 | Structures, props and assets | 6 | 1 | 0 | 2 | 0 | 9 |
-| Cargo, orders and objectives | 11 | 1 | 1 | 0 | 3 | 16 |
+| Cargo, orders and objectives | 12 | 1 | 1 | 0 | 3 | 17 |
 | Weather, time and BT areas | 4 | 2 | 2 | 0 | 1 | 9 |
 | Triggers and logic | 15 | 3 | 0 | 0 | 1 | 19 |
 | Testing a job | 11 | 0 | 0 | 0 | 0 | 11 |
@@ -1030,6 +1033,6 @@ SB-PLACE-003 one that waits for its feature.
 | Save, share and publish | 12 | 3 | 1 | 1 | 0 | 17 |
 | Interface in the game | 16 | 1 | 0 | 0 | 0 | 17 |
 | Limits and safety | 7 | 5 | 0 | 0 | 0 | 12 |
-| **All** | **169** | **24** | **10** | **6** | **25** | **234** |
+| **All** | **170** | **24** | **10** | **6** | **25** | **235** |
 
-By value: value 3: 82 of 92 Live-proven; value 2: 81 of 100 Live-proven; value 1: 6 of 42 Live-proven.
+By value: value 3: 83 of 93 Live-proven; value 2: 81 of 100 Live-proven; value 1: 6 of 42 Live-proven.
