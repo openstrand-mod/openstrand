@@ -64,6 +64,7 @@ struct Api {
     std::function<std::string(uint64_t entity,uint64_t file,Filled&)> fill;    // "" when it stands, else why not
     std::function<bool(uint64_t entity)> alive;                                // still ours, in the world and filled
     std::function<bool(uint64_t entity,const puppet::Transform&)> move;
+    std::function<void(uint64_t entity,uint64_t file)> settle;                 // every part exactly where it belongs: the game turns and shifts them by what the entity did, and what is rounded each time adds up in one that never rests
     std::function<void(uint64_t entity,bool soft)> soft;
     std::function<std::vector<uint64_t>(uint64_t entity)> bodies;              // its collision bodies: what a ray meets of it
     std::function<void(const Box&)> changed;                                   // what stands here is another than before: enemies plan their way anew
@@ -85,6 +86,7 @@ public:
     std::vector<uint64_t> entities() const;
     // Put there at once, between two steps (a barrel somebody aims with): false when it does not stand yet.
     bool carry(const std::string& id,const puppet::Transform& to){const auto i=pieces_.find(id);if(i==pieces_.end()||!i->second.entity||!api_.move||!api_.move(i->second.entity,to))return false;i->second.want.at=to;return true;}
+    void settle(const std::string& id){const auto i=pieces_.find(id);if(i==pieces_.end()||!i->second.entity||!api_.settle)return;const auto f=files_.find(i->second.want.location);if(f!=files_.end()&&f->second.ready)api_.settle(i->second.entity,f->second.token);}
     uint64_t entity(const std::string& id) const {const auto i=pieces_.find(id);return i==pieces_.end()?0:i->second.entity;}   // 0: it does not stand yet
     std::vector<uint64_t> bodies(const std::string& id) const {const auto e=entity(id);return e&&api_.bodies?api_.bodies(e):std::vector<uint64_t>();}
     std::string why(const std::string& id) const {auto i=failed_.find(id);return i==failed_.end()?std::string():i->second.why;}

@@ -162,14 +162,14 @@ Api nativeApi(discovery::Sampler& s,std::function<uint64_t()> porter,std::functi
             if(nested){uint64_t in=0;const auto again=walk.lock();if(!q(o+NestedPrefab,in)||!again||(in&&!(*again)(in,there,depth+1,meshes,bodies)))return false;}
             else (mesh?meshes:bodies).push_back({o,there,!identity(own)});}
         return meshes.size()<20000&&bodies.size()<20000;};
-    auto putRight=[sp,q,count,walk](uint64_t e,uint64_t p){
+    auto putRight=[sp,q,count,walk](uint64_t e,uint64_t p,bool all=false){
         puppet::Transform at;std::vector<Part> meshes,bodies;uint64_t ms=0,bs=0;
         if(!sp->read(e+game::Entity::Position,at.position.data(),24)||!sp->read(e+game::Entity::Rotation,at.rotation.data(),36)||!(*walk)(p,at,0,meshes,bodies))return -1;
-        int n=0;for(auto& x:meshes)n+=x.shifted;for(auto& x:bodies)n+=x.shifted;if(!n)return 0;
+        int n=0;for(auto& x:meshes)n+=all||x.shifted;for(auto& x:bodies)n+=all||x.shifted;if(!n)return 0;
         if(int(meshes.size())!=count(e+Meshes)||int(bodies.size())!=count(e+Bodies)||(!meshes.empty()&&!q(e+MeshArray,ms))||(!bodies.empty()&&!q(e+BodyArray,bs)))return -1;
         auto same=[&](uint64_t list,const std::vector<Part>& parts,uint64_t resource){for(size_t i=0;i<parts.size();++i){uint64_t x=0,a=0,b=0;if(!q(list+8*i,x)||!q(x+resource,a)||!q(parts[i].from+resource,b)||a!=b)return false;}return true;};
         if(!same(ms,meshes,MeshResource)||!same(bs,bodies,BodyResource))return -1;
-        for(int kind=0;kind<2;++kind)for(size_t i=0;i<(kind?bodies:meshes).size();++i){const auto& x=(kind?bodies:meshes)[i];if(!x.shifted)continue;
+        for(int kind=0;kind<2;++kind)for(size_t i=0;i<(kind?bodies:meshes).size();++i){const auto& x=(kind?bodies:meshes)[i];if(!all&&!x.shifted)continue;
             uint64_t o=0,vt=0,fn=0;if(!q((kind?bs:ms)+8*i,o)||!q(o,vt)||vt!=sp->base+(kind?BodyVtable:MeshVtable)||!q(vt+(kind?SetBodyPlaceSlot:MeshMovedSlot),fn)||fn!=sp->base+(kind?SetBodyPlace:MeshMoved))return -1;
             alignas(16) puppet::Transform to=x.at;
             if(kind)reinterpret_cast<void(*)(uint64_t,const void*,uint8_t)>(fn)(o,&to,0);
@@ -197,6 +197,7 @@ Api nativeApi(discovery::Sampler& s,std::function<uint64_t()> porter,std::functi
     a.move=[sp,stands](uint64_t e,const puppet::Transform& t){
         if(!stands(e))return false;
         alignas(16) puppet::Transform at=t;reinterpret_cast<void(*)(uint64_t,const void*,uint8_t,uint8_t)>(sp->base+TeleportFn)(e,&at,0,0);return true;};   // as given: not put on the ground
+    a.settle=[stands,prefab,putRight](uint64_t e,uint64_t f){std::string why;if(stands(e))if(const uint64_t p=prefab(f,why))putRight(e,p,true);};
     // As the game does with an invisible one: its bodies stay where they are, on the layer nothing meets, and get their own back.
     a.soft=[sp,q,stands,count](uint64_t e,bool on){
         const int n=stands(e)?count(e+Bodies):0,m=n?count(e+Layers):0;uint64_t list=0,layers=0;

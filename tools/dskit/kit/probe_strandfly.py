@@ -637,9 +637,9 @@ def light(p):
     p.ride('goto', *OUTDOORS)
     job('a new draft', 'new', expect=r'^STRANDBOX new'); job('a checkpoint', 'put', 'checkpoint', '1160', '149', '240', expect=r'placed checkpoint'); job('nothing chosen', 'sel', 'none')
     p.pad('F6', 'key F6 250', 'wait 2500', expect=r'^STRANDBOX flying', capture=show); p.shot('light-day')
-    p.pad('the shelf of lights', *shelf(15), 'wait 400', capture=show); p.shot('light-shelf'); p.pad('he looks at Night', *(('press RIGHT 160', 'wait 340') * 3), 'wait 1800', expect=r'^LIGHT .*building', capture=show); p.shot('light-card')
+    p.pad('the shelf of lights', *shelf(16), 'wait 400', capture=show); p.shot('light-shelf'); p.pad('he looks at Night', *(('press RIGHT 160', 'wait 340') * 3), 'wait 1800', expect=r'^LIGHT .*building', capture=show); p.shot('light-card')
     p.pad('takes it', 'press A 120', 'wait 1800', expect=r'^STRANDBOX taken: light night', capture=show); p.shot('light-taken')
-    p.pad('looks at Alarm and leaves it', *shelf(15), *(('press RIGHT 160', 'wait 340') * 5), 'wait 1800', expect=r'^LIGHT .*building', capture=show); p.shot('light-alarm'); p.pad('back', 'press B 120', 'wait 1800', expect=r'^LIGHT .*building', capture=show)
+    p.pad('looks at Alarm and leaves it', *shelf(16), *(('press RIGHT 160', 'wait 340') * 5), 'wait 1800', expect=r'^LIGHT .*building', capture=show); p.shot('light-alarm'); p.pad('back', 'press B 120', 'wait 1800', expect=r'^LIGHT .*building', capture=show)
     at = p.mark(); p.pad('Enter: played', 'key ENTER 150', 'wait 1500', expect=r'^STRANDBOX', capture=show, stop=True); p.observe('it begins with the job', 45, show, until=r'^LIGHT .*the job: night', offset=at); p.sleep(6); p.shot('light-played')
     at = p.mark(); job('stopped', 'back'); p.observe('and is over with it', 15, show, until=r'^LIGHT stops 0 .*(the run is over|building)', offset=at); p.sleep(5); p.shot('light-over'); job('closed', 'close')
 
@@ -658,32 +658,29 @@ def night(p):
     p.command('stopped', 'puppet.job', ['edit', 'back'], r'^STRANDBOX ', capture=show, kind='native'); p.command('closed', 'puppet.job', ['edit', 'close'], r'^STRANDBOX ', capture=show, kind='native')
 
 def course(p):
-    """"Obstacle course", found by its name and placed: looked at from the air while its parts move, then played: up with the lift, and on from there on his feet as far as he gets."""
-    import re
-    from pathlib import Path
-    show = r'^(STRANDBOX|MOVES (?:he|b|\S+ throws)|JOB state|GODMODE) '; which = re.findall(r'\{"(start:\w+)",', (Path(__file__).resolve().parents[3] / 'mod/creator.cpp').read_text()).index('start:course')
+    """"Obstacle course": made, looked at from the side while its parts move, then played: up with the lift, and on from there on his feet as far as he gets."""
+    show = r'^(STRANDBOX|MOVES (?:he|b|\S+ throws)|JOB state|GODMODE|FLYCAM made) '
+    fly = lambda what, *line, expect=r'^FLYCAM ': p.command(what, 'puppet.flycam', [str(v) for v in line], expect, capture=show, kind='native', stop=False); x, y, z = 1150, 235, 149
     p.ride('goto', *OUTDOORS); p.command('nobody dies on this one', 'puppet.cargo', ['godmode', 'on'], r'^GODMODE', capture=show, stop=False)
     p.command('a new draft', 'puppet.job', ['edit', 'new'], r'^STRANDBOX new', capture=show, kind='native')
-    p.pad('F6: the catalogue', 'key F6 250', 'wait 4500', *(('press RIGHT 150', 'wait 330') * which), 'wait 400', expect=r'^STRANDBOX flying', capture=show, stop=True); p.shot('course-card')
-    p.pad('in the hand', 'press A 150', 'wait 700', 'key E 3500', 'look 0 -1 420', 'wait 1500'); p.shot('course-hand')
-    p.pad('placed', 'press A 150', 'wait 7000', expect=r'^STRANDBOX put start ', bad=r': refused', capture=show, stop=True); p.shot('course-air'); p.sleep(2); p.shot('course-air2')
+    p.pad('F6', 'key F6 250', 'wait 2500', 'press B 120', 'wait 500', expect=r'^STRANDBOX flying', capture=show, stop=True); fly('north', 'look', 0, 10)
+    fly('made', 'make', 'start:course', x, y, z, expect=r'^FLYCAM made'); p.sleep(3); fly('all of it from the side', 'goto', x + 78, y + 10, z + 38, 295, 20); p.sleep(1); p.shot('course-side'); p.sleep(2); p.shot('course-side2'); fly('along it', 'goto', x - 4, y - 16, z + 20, 4, 9); p.sleep(1); p.shot('course-along')
     at = p.mark(); p.pad('played', 'press START 150', 'wait 16000', expect=r'^JOB state held -> running', capture=show, stop=True); p.shot('course-start')
-    p.pad('to the lift', 'key W 3400', 'wait 300'); p.shot('course-lift'); p.observe('he is on it', 20, show, until=r'^MOVES he stands on o\d+', offset=at, stop=False)
+    p.pad('to the lift', 'key W 3400', 'wait 300'); p.shot('course-lift'); p.observe('he is on it', 20, show, until=r'^MOVES he stands on o\d+', offset=at)
     for n in range(6): p.sleep(1.6); p.shot(f'course-up{n}')
     p.command('stopped', 'puppet.job', ['edit', 'back'], r'^STRANDBOX ', capture=show, kind='native'); p.command('closed', 'puppet.job', ['edit', 'close'], r'^STRANDBOX ', capture=show, kind='native')
 
 def moving(p):
-    """The shelf Moving: every card of it placed on its own and looked at twice, a moment apart, so that one sees it move."""
+    """The shelf Moving: everything on it made on its own and looked at from the side three times, a moment apart, so that one sees it move."""
     import re
     from pathlib import Path
-    show = r'^(STRANDBOX|MOVES) '; src = (Path(__file__).resolve().parents[3] / 'mod/creator.cpp').read_text(); cards = re.findall(r'\{"scene:(\w+)",[^\n]*"Moving"\}', src)
-    shelf = [x for x in re.findall(r'\{"([\w ]+)",\w+,\w+,0\}', src[src.index('std::vector<overlay::Shelf> s{'):])].index('Moving')
-    p.ride('goto', *OUTDOORS)
-    for n, card in enumerate(cards):
-        p.command('a new draft', 'puppet.job', ['edit', 'new'], r'^STRANDBOX new', capture=show, kind='native')
-        p.pad('up' if n else 'F6', *(('key F6 250', 'wait 2500', 'press B 120', 'wait 300', 'key E 2600', 'look 0 -1 300') if not n else ()), 'press BACK 120', 'wait 500', *(('press RB 160', 'wait 340') * (shelf if not n else 0)), *(('press RIGHT 160', 'wait 340') * n), 'wait 300', capture=show, stop=True)
-        if n in (0, 4): p.shot('moving-shelf%d' % n)
-        p.pad(card, 'press A 120', 'wait 900', 'press A 150', 'wait 3500', expect=r'^STRANDBOX put ', bad=r': refused', capture=show); p.shot(f'moving-{card}0'); p.sleep(2.2); p.shot(f'moving-{card}1')
+    show = r'^(STRANDBOX|MOVES|FLYCAM made) '; src = (Path(__file__).resolve().parents[3] / 'mod/creator.cpp').read_text(); cards = re.findall(r'\{"scene:(\w+)",[^\n]*"Moving"\}', src)
+    fly = lambda what, *line, expect=r'^FLYCAM ': p.command(what, 'puppet.flycam', [str(v) for v in line], expect, capture=show, kind='native', stop=False); x, y, z = 1160, 240, 149
+    p.ride('goto', *OUTDOORS); p.pad('F6', 'key F6 250', 'wait 2500', 'press B 120', 'wait 500', expect=r'^STRANDBOX flying', capture=show, stop=True)
+    for card in cards:
+        p.command('a new draft', 'puppet.job', ['edit', 'new'], r'^STRANDBOX new', capture=show, kind='native'); fly('the way it will face', 'look', 0, 10)
+        fly(card, 'make', 'scene:' + card, x, y, z, expect=r'^FLYCAM made'); fly('from the side', 'goto', x + 24, y - 30, z + 13, 322, 14)
+        for k in range(3): p.sleep(1.4); p.shot(f'moving-{card}{k}')
     p.command('closed', 'puppet.job', ['edit', 'close'], r'^STRANDBOX ', capture=show, kind='native')
 
 def everything(p):

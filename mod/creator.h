@@ -69,13 +69,13 @@ struct View {
 };
 class Painter {
 public:
-    explicit Painter(Ground g={}):ground_(std::move(g)){}
+    explicit Painter(Ground g={},Ground land={}):ground_(std::move(g)),land_(std::move(land)){}   // land: the land itself, without what stands on it: the edge of a piece of scenery lies there, or it climbs over the piece
     overlay::Scene paint(const View&);
 private:
-    Ground ground_;
+    Ground ground_,land_;
     struct Rim { double x=0,y=0,z=0,r=0;std::vector<overlay::Vec3> points; };
     std::map<std::string,overlay::Vec3> eyes_;          // where each builder is drawn, on the way to where he was last seen
     std::map<std::string,Rim> rims_;                    // the edge of each round thing on the ground, made once per place
-    std::vector<overlay::Vec3> rim(const std::string& id,const overlay::Vec3&,double r,unsigned& budget);
+    std::vector<overlay::Vec3> rim(const std::string& id,const overlay::Vec3&,double r,unsigned& budget,bool land);
 };
 }

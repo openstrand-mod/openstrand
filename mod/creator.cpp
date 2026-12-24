@@ -177,7 +177,7 @@ std::vector<Kind>& table(){
             {"scene:square","Bombed square","Broken house fronts, rubble, and soldiers in it.","",Ruin,Mint,"Scenes"},
             {"scene:platform","Platform","A slab of road that carries you across and comes back.","New",Floor,Sky,"Moving"},
             {"scene:lift","Lift","Twelve metres up, a rest, and down again.","New",Lift,Sky,"Moving"},
-            {"scene:gate","Gate","It sinks into the ground when somebody walks up to it, and closes behind them.","New",Gate,Sky,"Moving"},
+            {"scene:gate","Gate","A wall whose middle sinks into the ground when somebody walks up to it, and closes behind them.","New",Gate,Sky,"Moving"},
             {"scene:bridge","Drawbridge","Two halves that tip up together. Whoever is late slides off.","New",Bridge,Sky,"Moving"},
             {"scene:stones","Stepping stones","Six stones that sink one after another. Keep up with them.","New",Stairs,Sky,"Moving"},
             {"scene:sweeper","Sweeping beam","It goes round and throws whoever does not jump.","New",Turn,Sky,"Moving"},
@@ -305,7 +305,7 @@ std::vector<std::string> ideas(const jobeditor::Editor& e,Words of,bool whole){
     return v;}
 // ---- Whole scenes ----
 namespace {
-constexpr const char* Slab="mnmd_road_p012";constexpr const char* Stone="mnmd_base_b011_c002";constexpr const char* Beam="mnmd_beam_b009_c005";constexpr const char* Road="mnmd_road_b006_c002";   // ten metres of road; four by four; eighteen metres long; twenty by twenty
+constexpr const char* Slab="mnmd_road_p012";constexpr const char* Stone="mnmd_base_b011_c002";constexpr const char* Beam="mnmd_beam_b009_c005";constexpr const char* Road="mnmd_road_b006_c002";constexpr const char* Panel="mnmd_wall_p005";   // ten metres of road; four by four; eighteen metres long; twenty by twenty; a wall six metres wide and high
 // Pieces that go together, looked at in the running game (dskit probe strandfly --steps scenes). Ahead is away from the camera.
 std::vector<Part> scene(const std::string& id){
     std::vector<Part> v;auto put=[&](const char* piece,double ahead,double aside,int turn,int lift=0){v.push_back({std::string(scenerykinds::Prefix)+piece,ahead,aside,{},turn,lift});};
@@ -338,7 +338,7 @@ std::vector<Part> scene(const std::string& id){
     if(id=="platform")moves(Slab,0,0,0,25,"slide",{"set moveon 140","set movefor 6","set moverest 3"});
     else if(id=="lift")moves(Slab,0,0,0,2,"slide",{"set moveon 0","set moveup 120","set movefor 6","set moverest 4"});
     else if(id=="stones")for(int i=0;i<6;++i)moves(Stone,i*5.2,0,0,12,"slide",{"set moveon 0","set moveup -30","set movefor 2","set moverest 3","set moveafter "+std::to_string(i)},true);
-    else if(id=="gate"){moves("mnmd_gate_b007_c001",0,0,0,0,"slide",{"set moveon 0","set moveup -112","set movefor 4","set moverest 8"});v.push_back({"area",-9,0,{"set size 10","link @0"}});}
+    else if(id=="gate"){moves(Panel,0,0,180,0,"slide",{"set moveon 0","set moveup -64","set movefor 3","set moverest 8"},true);for(int s:{-1,1})v.push_back({std::string(scenerykinds::Prefix)+Panel,0,s*6.1,{},180,0,true});v.push_back({"area",-7,0,{"set size 9","link @0"}});}
     else if(id=="bridge"){moves(Slab,0,0,0,2,"bridge",{"set moveturn 60","set movefor 4","set moverest 5"},true);moves(Slab,10,0,180,2,"bridge",{"set moveturn 60","set movefor 4","set moverest 5"},true);}
     else if(id=="sweeper")moves(Beam,0,0,0,4,"round",{"set movefor 8"});
     else if(id=="pistons")for(int i=0;i<3;++i)moves("assh_cntn_b101_c001",i*6.6,i%2?9:-9,i%2?270:90,2,"slide",{"set moveon 90","set movefor 2","set moverest 2","set moveafter "+std::to_string(i*2)});
@@ -718,20 +718,20 @@ std::vector<Setting> settings(const jobeditor::Editor& e){
 }
 // ---- The picture ----
 namespace { constexpr uint32_t Hues[]={rgb(0x6FE3C4),rgb(0xFF93B0),rgb(0xCBA4FF),rgb(0xFFB84D),rgb(0x8BE0FF),rgb(0xF6E27A)}; }   // of those who build along
-std::vector<overlay::Vec3> Painter::rim(const std::string& id,const overlay::Vec3& at,double r,unsigned& budget){
+std::vector<overlay::Vec3> Painter::rim(const std::string& id,const overlay::Vec3& at,double r,unsigned& budget,bool land){
     auto& c=rims_[id];const bool here=c.r==r&&c.x==at[0]&&c.y==at[1]&&c.z==at[2]&&!c.points.empty();
     if(here||!ground_)return c.points;
     // At most a few hundred looks at the ground a step: a large zone gets its edge a moment later, and is round and flat until then.
     const unsigned n=r<8?24:r<60?48:72;if(budget<n)return {};
     budget-=n;c={at[0],at[1],at[2],r,{}};double z=at[2];
-    for(unsigned i=0;i<n;++i){const double a=i*6.283185307179586/n;const double x=at[0]+r*std::sin(a),y=at[1]+r*std::cos(a);z=ground_(x,y,z);c.points.push_back({x,y,z+0.12});}
+    for(unsigned i=0;i<n;++i){const double a=i*6.283185307179586/n;const double x=at[0]+r*std::sin(a),y=at[1]+r*std::cos(a);z=land&&land_?land_(x,y,z):ground_(x,y,z);c.points.push_back({x,y,z+0.12});}
     return c.points;}
 overlay::Scene Painter::paint(const View& v){
     overlay::Scene s;const auto& e=*v.editor;const auto& hand=*v.hand;const auto& d=e.draft();
     s.say=v.say;s.good=v.good;s.saidAt=v.saidAt;s.waiting=v.waiting;
     auto at=[](const jobs::Point& p){return overlay::Vec3{p.x,p.z,p.y};};   // y up to the game's z up
     const auto things=e.things();const auto& chosen=e.selected();unsigned budget=160;std::set<std::string> alive;
-    auto ring=[&](const std::string& id,const overlay::Vec3& p,double r,uint32_t c,float w,float wall,bool strong){overlay::Ring g;g.at=p;g.radius=float(r);g.color=c;g.width=w;g.wall=wall;g.strong=strong;g.rim=rim(id,p,r,budget);alive.insert(id);s.rings.push_back(std::move(g));};
+    auto ring=[&](const std::string& id,const overlay::Vec3& p,double r,uint32_t c,float w,float wall,bool strong,bool land=false){overlay::Ring g;g.at=p;g.radius=float(r);g.color=c;g.width=w;g.wall=wall;g.strong=strong;g.rim=rim(id,p,r,budget,land);alive.insert(id);s.rings.push_back(std::move(g));};
     overlay::Line way;way.color=Ice;way.width=3;way.flows=true;size_t cp=0;using K=scene::Kind;
     const bool crowd=chosen.size()>6;
     if(crowd){double x=0,y=0,z=0,r=0;size_t n=0;auto isOne=[&](const scene::Object& o){return std::find(chosen.begin(),chosen.end(),o.id)!=chosen.end();};
@@ -751,7 +751,7 @@ overlay::Scene Painter::paint(const View& v){
         if(air&&!one)forceart::gate(s,o.at,std::max(2.,double(o.radius)),{true,unsigned((std::lround(o.yaw)%360+360)%360),unsigned(std::max(0,o.tilt)),unsigned(std::max(0,o.lift/10))},edge,w,on?&v.eye:nullptr);
         if(quiet||air);else if(o.corners.empty()){
             const bool zone=o.kind==K::Area||o.kind==K::Weather||o.kind==K::Force;const double r=o.kind==K::Patrol?1.2:o.kind==K::Cargo?1.2:std::max(o.kind==K::Enemy?3.0:1.5,double(o.radius));
-            ring(o.id,p,r,edge,w,zone?(o.asset=="capture"?6.f:scene::baseOf(o.asset)?4.f:o.kind==K::Weather?0.f:o.kind==K::Force?1.6f:3.f):o.kind==K::Checkpoint||o.kind==K::Start||o.kind==K::Finish?2.5f:0.f,on||aimed);}
+            ring(o.id,p,r,edge,w,zone?(o.asset=="capture"?6.f:scene::baseOf(o.asset)?4.f:o.kind==K::Weather?0.f:o.kind==K::Force?1.6f:3.f):o.kind==K::Checkpoint||o.kind==K::Start||o.kind==K::Finish?2.5f:0.f,on||aimed,o.kind==K::Structure);}
         else{overlay::Line l;l.color=edge;l.width=w;l.closed=true;for(auto& q:o.corners)l.points.push_back({o.at.x+q[0],o.at.z+q[1],o.at.y+0.1});s.lines.push_back(l);}
         if(!quiet&&(o.kind==K::Structure||o.kind==K::Vehicle)){const double a=o.yaw*3.14159265358979/180,m=std::max(3.f,o.radius);overlay::Line l;l.color=edge;l.width=w;l.arrow=true;l.points={{p[0]+m*.4*std::sin(a),p[1]+m*.4*std::cos(a),p[2]+.2},{p[0]+m*1.35*std::sin(a),p[1]+m*1.35*std::cos(a),p[2]+.2}};s.lines.push_back(l);}
         if(o.kind==K::Force)if(const auto* f=forcekinds::find(o.asset)){const auto i=o.options.find("strength");forceart::draw(s,{f->id,p,double(o.radius),i==o.options.end()?double(f->strength):std::atof(i->second.c_str()),double(o.yaw),double(o.tilt)},edge,w,ground_);}

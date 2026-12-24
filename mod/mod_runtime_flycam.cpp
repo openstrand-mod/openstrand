@@ -196,6 +196,8 @@ bool flycamAllowed(Runtime& r){return r.inWorldNow()&&!(r.cache.local.flags&(ds:
             case K::Goto:flycamView.at=c.v;if(c.hasLook){flycamView.yaw=c.yaw;flycamView.pitch=c.pitch;}break;
             case K::Move:for(int i=0;i<3;++i)flycamView.at[i]+=c.v[i];break;
             case K::Look:flycamView.yaw=c.yaw;flycamView.pitch=c.pitch;break;
+            case K::Make:if(!flyEditing||!editor||!mod::creator::find(c.item)||!(mod::creator::whole(c.item)||mod::creator::together(c.item))){note("FLYCAM refused: no such item, or nothing is being built\n");return;}
+                flyBegin(c.item,mod::flyedit::Point{c.v[0],c.v[2],c.v[1]},now);note(("FLYCAM made "+c.item+"\n").c_str());return;
             case K::Observer:if(c.flag){flycamPinning=true;flycamReleaseFrom=0;}flycamObserver(c.flag);if(!c.flag&&flycamPinning)flycamReleaseFrom=now;flycamStatus(c.flag?"observer on":"observer off");return;
             case K::Aim:{
                 const auto a=mod::flycam::aim(flycamApis.cast,flycamView,c.range);
@@ -280,7 +282,8 @@ bool flycamAllowed(Runtime& r){return r.inWorldNow()&&!(r.cache.local.flags&(ds:
         if(!why.empty()||!flycamStart(flyResume,why)){strandboxSay("cannot leave Sam now: "+why);strandboxShow();return;}
         flyResume.reset();flyReturn=FlyReturn::No;flyEditing=true;flyingKey=config.strandboxKey?config.strandboxKey:0xffffu;flyBlood.reset();flyBloodAt=0;
         if(flySongs()||!flyHand){flyHand=std::make_unique<mod::flyedit::Hand>(mod::creator::items(),mod::creator::bar());flyHand->speaks([](const std::string& t){return common::tongue::say(t);});}
-        if(!flyPainter)flyPainter=std::make_unique<mod::creator::Painter>([this](double x,double y,double z){const auto g=groundUnder(x,y,z);return g.found&&std::fabs(g.z-z)<60?double(g.z):z;});
+        if(!flyPainter)flyPainter=std::make_unique<mod::creator::Painter>([this](double x,double y,double z){const auto g=groundUnder(x,y,z);return g.found&&std::fabs(g.z-z)<60?double(g.z):z;},
+            [this](double x,double y,double z){const auto r=rays();const auto h=r?r({x,y,z+60},{x,y,z-60},mod::groundz::LandLayer):std::nullopt;double best=z,least=1e9;if(h)for(auto& q:*h)if(std::fabs(q.at[2]-z)<least){least=std::fabs(q.at[2]-z);best=q.at[2];}return best;});
         flyKits();flyHand->mine(mod::creator::mine(*editor));
         editor->ground([this](double x,double z,double y)->std::optional<double>{const auto g=groundUnder(x,z,y);if(g.found&&std::fabs(g.z-y)<60)return double(g.z);return std::nullopt;});
         flyShelf(true);

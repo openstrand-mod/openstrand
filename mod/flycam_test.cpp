@@ -53,6 +53,7 @@ int main(){
      c=parse("aim run","run");CHECK(c.kind==Command::Kind::Aim&&c.range==300);
      c=parse("aim 120 run","run");CHECK(c.kind==Command::Kind::Aim&&c.range==120);
      CHECK(parse("on","run").kind==Command::Kind::None&&parse("on other","run").kind==Command::Kind::None);
+     c=parse("make scene:lift 1 2 3 run","run");CHECK(c.kind==Command::Kind::Make&&c.item=="scene:lift"&&c.v[1]==2);CHECK(parse("make scene:lift 1 2 run","run").kind==Command::Kind::None&&parse("make scene:lift 1 x 3 run","run").kind==Command::Kind::None);
      CHECK(parse("goto 1 2 run","run").kind==Command::Kind::None&&parse("goto 1 x 3 run","run").kind==Command::Kind::None);
      CHECK(parse("goto 1 2 1e12 run","run").kind==Command::Kind::None&&parse("observer maybe run","run").kind==Command::Kind::None);}
     // From above everything is in the picture, whichever way is up; one place is in its middle; a glide goes the short way round.

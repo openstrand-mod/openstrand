@@ -16660,6 +16660,18 @@ fences stood in an open field near Lake Knot, solid, were moved and went away ag
 - Placed with `0x1e0b020(node, transform)`, as every node; into the picture with slot `+0x28` of the render world (`[image+0x578c130]`, given node`+0x60`), out of it with slot `+0x30`.
 - The game's own lamps on things are made in `0x355afb0` (`AttachedLightsComponentRep`).
 
+### Scenery that moves, and who stands on it
+
+Build 13300582, read in the pinned executable and tried live 2026-12-25 (`mod/mod_runtime_movers.cpp`, `dskit smoke jobmatch` part `moves`).
+
+- The entity's teleport `0x235a010`, called in every frame, moves the meshes and the collision bodies of a piece smoothly. The bodies are static to the physics: they get a new place and never a velocity.
+- **Sam is neither carried nor pushed by such a body.** A plate slides out from under him, a lift goes up through him, a beam passes through him while he stands. A truck stays behind as well.
+- What the walking mover knows of his floor (`HumanoidMover`, the handler of `MsgGetFloorInfo` `0x3608420`): `+0x88` the place (3 doubles), `+0xa0` its normal, `+0xb0` the material (vtable `0x3bb1aa0`), `+0xb8` the entity he stands on (its place + `0x20`; 0 on scenery, live), `+0xd8` which part of it,
+  `+0x111` whether there is ground under him. His capsule is another component, at the entity's `+0x5a0` (+ `0x20`).
+- A ray's hit (`groundz.h`) names the collidable it met; the bodies of a piece are the entity's own list (`+0x348`, `+0x350`): so one can tell whose ground it is.
+- Moved by as much as the piece in the same frame, with the entity's teleport, he stands on it as on the land: he walks, turns and jumps on it, the camera goes along. At 34 km/h too.
+- A vehicle's body takes the velocity of the floor in every frame (`0x1c34330`); its position is left to the physics.
+
 ## Labels of cargo
 
 Build 13300582, read in the pinned executable, tried live 2026-12-23 with 42 packages on a truck (`mod/cargolabels.h`, `dskit probe labels`).

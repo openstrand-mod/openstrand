@@ -46,6 +46,11 @@ int main(){
      go(put(0,true),20);CHECK(x.standing()==1&&m.marked.empty());go(put(0,false),10);CHECK(m.marked.size()==1&&m.marked[0][0]<-1&&m.marked[0][1]<-2.9&&m.marked[0][4]>2.9&&m.marked[0][2]<5&&m.marked[0][5]>7);
      m.marked.clear();for(int i=1;i<=10;++i)go(put(i*3.,false),1);CHECK(m.marked.empty());go(put(30,false),10);CHECK(m.marked.size()==2&&m.marked[0][0]<0&&m.marked[1][0]>28);
      m.marked.clear();go(put(30,true),10);CHECK(m.marked.size()==1);m.marked.clear();go({},10);CHECK(m.marked.empty());go(put(0,false),20);m.marked.clear();go({},10);CHECK(m.marked.size()==1);}
+    // One that goes on moving by itself marks the ground where it came, and never on its way; it can be put exactly where it belongs.
+    {World m;auto api=m.api();unsigned settled=0;api.settle=[&](uint64_t e,uint64_t f){CHECK(m.live.count(e)&&m.open.count(f));++settled;};Set x(api);const auto& k=*mod::scenerykinds::find("scenery:assh_cntn_b101_c001");uint64_t t=1000;
+     auto go=[&](double at,int n){auto w=want("o1",k,{at,0,5},90);w.moving=true;for(int i=0;i<n;++i)x.step({w},{0,0,0},7,t+=100,{});};
+     go(0,20);CHECK(x.standing()==1&&m.marked.size()==1);m.marked.clear();for(int i=1;i<=30;++i)go(i*.2,1);go(6,20);CHECK(m.marked.empty()&&m.moved==30&&x.carry("o1",placed({7,0,5},90))&&m.moved==31);
+     x.settle("o1");x.settle("nobody");CHECK(settled==1);}
     // Of many, each is looked at in its turn: what went by itself is there again soon, and no step looks at all of them.
     {World m;auto api=m.api();unsigned looks=0;const auto real=api.alive;api.alive=[&](uint64_t e){++looks;return real(e);};Set x(api);std::vector<Want> v;for(int i=0;i<200;++i)v.push_back({"p"+std::to_string(i),"ds/tent",u,placed({i*2.,0,5},0)});
      uint64_t t=1000;for(int i=0;i<120;++i)x.step(v,{0,0,0},7,t+=100,{});CHECK(x.standing()==200);looks=0;x.step(v,{0,0,0},7,t+=100,{});CHECK(looks<=LooksPerStep);

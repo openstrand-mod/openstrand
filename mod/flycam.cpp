@@ -122,6 +122,9 @@ Command parse(const std::string& line,const std::string& stamp){
     else if(verb=="status"&&w.size()==1)c.kind=Command::Kind::Status;
     else if(verb=="observer"&&w.size()==2&&(w[1]=="on"||w[1]=="off")){c.kind=Command::Kind::Observer;c.flag=w[1]=="on";}
     else if(verb=="outline"&&w.size()==2&&(w[1]=="on"||w[1]=="off")){c.kind=Command::Kind::Outline;c.flag=w[1]=="on";}   // what the overlay takes for solid, drawn (silhouette.h)
+    else if(verb=="make"&&w.size()==5){
+        std::array<double,3> at{};for(size_t i=0;i<3;++i){char* e=nullptr;at[i]=std::strtod(w[2+i].c_str(),&e);if(!e||*e||!std::isfinite(at[i]))return c;}
+        c.v=at;c.item=w[1];if(inWorld(c.v))c.kind=Command::Kind::Make;}
     else if(!numbers)return c;
     else if(verb=="goto"&&(n.size()==3||n.size()==5)){
         c.v={n[0],n[1],n[2]};if(!inWorld(c.v))return c;

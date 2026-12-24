@@ -21,7 +21,7 @@ bool same(const mod::puppet::Transform& a,const mod::puppet::Transform& b){
     return true;}
 }
 struct Runtime::Movers {
-    struct One { mod::movekinds::Moves moves;mod::motion::Motion motion;mod::motion::Piece piece;mod::motion::Told told;mod::puppet::Transform is,was;bool lab=false,known=false,went=false;double from=0;uint64_t entity=0;std::vector<uint64_t> bodies;
+    struct One { mod::movekinds::Moves moves;mod::motion::Motion motion;mod::motion::Piece piece;mod::motion::Told told;mod::puppet::Transform is,was;bool lab=false,known=false,went=false;uint64_t settled=0;double from=0;uint64_t entity=0;std::vector<uint64_t> bodies;
         bool has(uint64_t body) const {return std::find(bodies.begin(),bodies.end(),body)!=bodies.end();} };
     std::map<std::string,One> all;bool carry=true;std::string on;uint64_t tracedAt=0,traceUntil=0;unsigned moved=0;
     std::vector<mod::motion::Vec3> carsAt;std::map<uint64_t,mod::motion::Vec3> cars;                               // vehicles that stand on one, and how fast it went under them
@@ -93,6 +93,7 @@ void Runtime::moversFrame(){
         m.went=false;if(!m.entity)continue;
         const auto to=mod::motion::place(m.motion,m.piece,part(id,m));if(same(to,m.is)){if(id==on)v.speed={};continue;}
         const auto was=m.is;if(!scenerySet->carry(id,to))continue;
+        if(now>=m.settled+20000){if(m.settled)scenerySet->settle(id);m.settled=now;}
         m.is=to;m.was=was;m.went=true;++v.moved;if(!his||!v.carry)continue;
         if(id==on){const auto before=p;who=mod::motion::carried(was,to,who);if(dt>0)for(size_t i=0;i<3;++i)v.speed[i]=(p[i]-before[i])/dt;v.leftAt=now;continue;}
         // Does it come at him? Only one that is near enough is asked.

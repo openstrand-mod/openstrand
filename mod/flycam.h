@@ -71,9 +71,9 @@ Aim aim(const Cast&,const View&,double range);
 //   status                 log one status line now
 // Every line ends with the run's stamp.
 struct Command {
-    enum class Kind:uint8_t {None,On,Off,Goto,Move,Look,Observer,Aim,Status,Outline};
+    enum class Kind:uint8_t {None,On,Off,Goto,Move,Look,Observer,Aim,Status,Outline,Make};
     Kind kind=Kind::None;
-    Vec3 v{};double yaw=0,pitch=0;bool hasLook=false,flag=false;double range=300;
+    Vec3 v{};double yaw=0,pitch=0;bool hasLook=false,flag=false;double range=300;std::string item;   // Make: a whole job or scene of the catalogue, there, turned the way the view looks
 };
 Command parse(const std::string& line,const std::string& stamp);
 // ---- The observer override (native) ----------------------------------------------------------------------------------
