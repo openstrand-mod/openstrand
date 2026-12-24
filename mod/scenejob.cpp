@@ -80,7 +80,7 @@ std::vector<scene::Object> objects(const jobs::Job& j){
         for(auto& k:a.corners)o.corners.push_back({k[0]-x,k[1]-z});
         if(a.capture)o.asset="capture";else if(a.side)o.asset="base"+std::to_string(a.side);
         if(a.band){o.band=true;o.low=a.low-o.at.y;o.high=a.high-o.at.y;}}
-    for(auto& e:j.objects){if(!e.structure.empty()){auto& b=add(Kind::Structure,e.id,e.spawn.at,0,e.name);b.asset=e.structure;b.group=e.group;b.yaw=float(e.yaw);b.lift=e.lift;b.tilt=e.tilt;b.radius=jobs::standingRadius(e.structure);if(!e.shine.empty())b.options["shine"]=e.shine;continue;}
+    for(auto& e:j.objects){if(!e.structure.empty()){auto& b=add(Kind::Structure,e.id,e.spawn.at,0,e.name);b.asset=e.structure;b.group=e.group;b.yaw=float(e.yaw);b.lift=e.lift;b.tilt=e.tilt;b.radius=jobs::standingRadius(e.structure);if(!e.shine.empty())b.options["shine"]=e.shine;movekinds::write(b.options,e.moves);continue;}
         if(!e.vehicle.empty()){auto& b=add(Kind::Vehicle,e.id,e.spawn.at,0,e.name);b.asset=e.vehicle;b.group=e.group;b.yaw=float(e.yaw);b.radius=vehiclekinds::find(e.vehicle)->radius;
             if(e.machine.jets){b.options["jets"]=std::to_string(e.machine.jets);}
             if(e.machine.wings){b.options["wings"]="1";}
@@ -98,6 +98,7 @@ std::vector<scene::Object> objects(const jobs::Job& j){
     for(auto& p:j.paths)if(p.decoded.size()<=PatrolMax)for(size_t i=walkerAtStart(j,p)?1:0;i<p.decoded.size();++i)add(Kind::Patrol,p.id+"."+std::to_string(i),p.decoded[i],1,"");
     return v;
 }
+namespace { bool moves(const jobs::Job& j,const std::string& id){for(auto& o:j.objects)if(o.id==id)return o.moves.any();return false;} }
 void prune(jobs::Job& j,std::vector<std::string>* removed){
     using O=jobs::ObjectiveKind;using W=jobs::WhenKind;using A=jobs::ActionKind;
     auto say=[&](const std::string& s){if(removed)removed->push_back(s);};
@@ -116,7 +117,7 @@ void prune(jobs::Job& j,std::vector<std::string>* removed){
             if(gone&&t.pick&&t.once&&t.who==jobs::Who::First){t.when=jobs::When();t.when.kind=W::Near;t.when.metres=jobs::NearDefault;gone=false;again=true;}   // one of several stays one of several
             const size_t before=t.actions.size();
             t.actions.erase(std::remove_if(t.actions.begin(),t.actions.end(),[&](const jobs::Action& a){
-                return (a.kind==A::Spawn&&!a.object.empty()&&!has(j.objects,a.object))||(a.kind==A::Stage&&!has(j.stages,a.stage));}),t.actions.end());
+                return (a.kind==A::Spawn&&!a.object.empty()&&!has(j.objects,a.object))||(a.kind==A::Stage&&!has(j.stages,a.stage))||(a.kind==A::Move&&!moves(j,a.object));}),t.actions.end());
             again|=t.actions.size()!=before;
             if(t.pick){unsigned n=0;for(auto& a:t.actions)n+=a.kind==A::Spawn;if(n<2)t.pick=false;}
 #ifndef MUTANT_SCENEJOB_DANGLING
@@ -176,7 +177,7 @@ void bring(const jobs::Job& j,jobs::Trigger& t,const std::vector<std::string>& i
 }
 std::vector<std::pair<std::string,std::string>> links(const jobs::Job& j){
     std::vector<std::pair<std::string,std::string>> v;
-    for(auto& t:j.triggers)for(auto& a:t.actions)if(a.kind==jobs::ActionKind::Spawn&&!a.object.empty())for(auto& w:conditions(t)){
+    for(auto& t:j.triggers)for(auto& a:t.actions)if((a.kind==jobs::ActionKind::Spawn||a.kind==jobs::ActionKind::Move)&&!a.object.empty())for(auto& w:conditions(t)){
         if(byPlace(w))v.push_back({w.ref,a.object});
         else if(const auto* x=w.kind==jobs::WhenKind::Cleared?named(j,w.ref):nullptr)for(auto& f:x->actions)if(f.kind==jobs::ActionKind::Spawn&&!f.object.empty())v.push_back({f.object,a.object});}
     return v;}
@@ -212,7 +213,26 @@ bool goal(jobs::Job& j,const std::string& enemy,bool on){
     if(!known||j.stages.empty())return false;
     auto want=goals(j);for(auto& id:companions(j,enemy)){if(on)want.insert(id);else want.erase(id);}
     setGoals(j,want);jobs::expand(j);return goals(j).count(enemy)==size_t(on);}
-std::optional<bool> link(jobs::Job& j,const std::string& source,const std::string& enemy){const auto want=goals(j);const auto r=linked(j,source,enemy);if(r)setGoals(j,want);return r;}
+// What tells a piece of scenery to move has a trigger of its own, for all the pieces it tells. An area does so each time somebody walks in; a checkpoint and enemies once.
+std::vector<std::string> tellers(const jobs::Job& j,const std::string& piece){
+    std::vector<std::string> v;for(auto& t:j.triggers)for(auto& a:t.actions)if(a.kind==jobs::ActionKind::Move&&a.object==piece){
+        if(byPlace(t.when))v.push_back(t.when.ref);else if(const auto* x=t.when.kind==jobs::WhenKind::Cleared?named(j,t.when.ref):nullptr){for(auto& f:x->actions)if(f.kind==jobs::ActionKind::Spawn&&!f.object.empty()){v.push_back(f.object);break;}}}
+    return v;}
+std::optional<bool> tell(jobs::Job& j,const std::string& source,const std::string& piece){
+    const bool area=has(j.areas,source),cp=has(j.checkpoints,source);bool enemies=false;for(auto& o:j.objects)enemies|=!o.fixed()&&o.id==source;
+    if(!moves(j,piece)||(!area&&!cp&&!enemies))return std::nullopt;
+    const auto tells=[](const jobs::Trigger& t){for(auto& a:t.actions)if(a.kind!=jobs::ActionKind::Move)return false;return true;};
+    for(size_t i=0;i<j.triggers.size();++i){auto& t=j.triggers[i];if(!tells(t)||!isFrom(j,t.when,source))continue;
+        const auto at=std::find_if(t.actions.begin(),t.actions.end(),[&](const jobs::Action& a){return a.object==piece;});
+        if(at!=t.actions.end()){t.actions.erase(at);if(t.actions.empty())j.triggers.erase(j.triggers.begin()+long(i));jobs::expand(j);return false;}}
+    jobs::Action a;a.kind=jobs::ActionKind::Move;a.where=jobs::Where::Team;a.object=piece;
+    for(auto& t:j.triggers)if(tells(t)&&isFrom(j,t.when,source)&&t.actions.size()<jobs::ActionsMax){t.actions.push_back(a);jobs::expand(j);return true;}
+    if(j.triggers.size()>=jobs::TriggersMax)return std::nullopt;
+    jobs::Trigger t;t.id=freshId(j);t.when.kind=area?jobs::WhenKind::Enter:cp?jobs::WhenKind::Checkpoint:jobs::WhenKind::Cleared;t.when.ref=source;
+    if(enemies){for(auto& x:j.triggers)if(places(x,source)){t.when.ref=x.id;break;}if(t.when.ref==source)return std::nullopt;}
+    if(area){t.once=false;t.every=1;}
+    t.actions.push_back(a);j.triggers.push_back(t);jobs::expand(j);return true;}
+std::optional<bool> link(jobs::Job& j,const std::string& source,const std::string& enemy){if(moves(j,enemy))return tell(j,source,enemy);const auto want=goals(j);const auto r=linked(j,source,enemy);if(r)setGoals(j,want);return r;}
 bool together(jobs::Job& j,const std::string& enemy,bool all){const auto want=goals(j);const bool r=joined(j,enemy,all);if(r)setGoals(j,want);return r;}
 namespace {
 std::optional<bool> linked(jobs::Job& j,const std::string& source,const std::string& enemy){
@@ -374,7 +394,7 @@ jobs::Job compose(const jobs::Job& given,const std::vector<scene::Object>& l,std
             if(o.band){a.band=true;a.low=o.at.y+o.low;a.high=o.at.y+o.high;}
             a.capture=o.asset=="capture";a.side=scene::baseOf(o.asset);j.areas.push_back(a);break;}
         case Kind::Structure:{if(!jobs::standing(o.asset))break;
-            jobs::Object e;e.id=o.id;e.name=o.name;e.group=o.group;e.structure=o.asset;e.spawn.at=o.at;e.yaw=unsigned(std::lround(o.yaw))%360;if(scenerykinds::is(o.asset)){e.lift=o.lift;e.tilt=o.tilt;if(const auto i=o.options.find("shine");i!=o.options.end())e.shine=i->second;}j.objects.push_back(e);break;}
+            jobs::Object e;e.id=o.id;e.name=o.name;e.group=o.group;e.structure=o.asset;e.spawn.at=o.at;e.yaw=unsigned(std::lround(o.yaw))%360;if(scenerykinds::is(o.asset)){e.lift=o.lift;e.tilt=o.tilt;if(const auto i=o.options.find("shine");i!=o.options.end())e.shine=i->second;e.moves=movekinds::read(o.options);}j.objects.push_back(e);break;}
         case Kind::Vehicle:{if(!vehiclekinds::find(o.asset))break;
             jobs::Object e;e.id=o.id;e.name=o.name;e.group=o.group;e.vehicle=o.asset;e.spawn.at=o.at;e.yaw=unsigned(std::lround(o.yaw))%360;
             auto number=[&](const char* n,unsigned lo,unsigned hi,unsigned d){const auto i=o.options.find(n);return i==o.options.end()?d:unsigned(std::clamp(std::atoi(i->second.c_str()),int(lo),int(hi)));};

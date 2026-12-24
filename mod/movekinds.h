@@ -1,0 +1,66 @@
+#pragma once
+// The ways a piece of scenery may move in a job (docs/design/moving.md), by name, with what a player sets, and the motion (motion.h) that makes. Header-only and pure.
+// A name is part of a job's text: one that players have used stays.
+#include <algorithm>
+#include <cstdint>
+#include <cstdlib>
+#include <map>
+#include <string>
+namespace mod::motion {
+enum class How : uint8_t { Still, Slide, Round };
+enum class Axis : uint8_t { Up, Ahead, Side };                     // what it turns about: upright (a door, a carousel), the way it faces (a windmill), across that (a drawbridge, a wheel)
+enum class Hinge : uint8_t { Middle, Left, Right, Front, Back };   // where that goes through it: an edge's is at its foot when it is not upright
+struct Motion {
+    How how=How::Still;Axis axis=Axis::Up;Hinge hinge=Hinge::Middle;
+    int ahead=0,side=0,up=0;                   // Slide: how far, decimetres as the piece faces (back, to its left and down are less than 0). Round: where the middle of its circle is
+    int turn=0;                                // Slide: degrees it turns on the way. Round: degrees in `seconds`, 360 a whole round; less than 0: the other way
+    unsigned seconds=4,wait=0,after=0;         // one way (or a round); how long it rests at both ends; when it begins
+    bool told=false;                           // only when a trigger says so
+};
+}
+namespace mod::movekinds {
+using motion::Axis;using motion::Hinge;using motion::How;
+// shifts: it goes on, to the side and up; turns: by so many degrees on the way; ends: it has two of them, and a hinge at one or the other edge.
+struct Kind { const char* id;const char* title;const char* what;How how;Axis axis;Hinge near,far;int turn;bool shifts; };
+inline constexpr Kind Kinds[]={
+    {"slide","There and back","It goes to another place and comes back: a platform, a lift, a wall that sinks away.",How::Slide,Axis::Up,Hinge::Middle,Hinge::Middle,0,true},
+    {"door","Like a door","It swings open about its left or its right edge.",How::Slide,Axis::Up,Hinge::Left,Hinge::Right,90,false},
+    {"bridge","Like a drawbridge","It tips up about its back or its front edge.",How::Slide,Axis::Side,Hinge::Back,Hinge::Front,90,false},
+    {"round","Round and round","It turns about its middle, or goes in a circle.",How::Round,Axis::Up,Hinge::Middle,Hinge::Middle,360,false},
+    {"mill","Like a mill","It turns like the arms of a windmill, seen from the front.",How::Round,Axis::Ahead,Hinge::Middle,Hinge::Middle,360,false},
+    {"wheel","Like a wheel","It rolls over and over on the spot.",How::Round,Axis::Side,Hinge::Middle,Hinge::Middle,360,false}};
+inline const Kind* find(const std::string& id){for(auto& k:Kinds)if(id==k.id)return &k;return nullptr;}
+constexpr int ShiftMax=2000,TurnMax=360;constexpr unsigned SecondsMin=1,SecondsMost=600,SecondsDefault=4;   // decimetres, degrees
+// What a job says of a piece. on, side, up: decimetres as the piece faces; for one that goes in a circle, on: how far from it the middle of the circle is.
+// wait: how long it rests at both ends. told: a trigger of the job tells it to move, and then it moves only when it is told (it is not written: the trigger says it). It goes
+// there, rests so long and comes back; with no rest it stays, and comes back when it is told again; one that goes round does so for that long, with 0 until it is told again.
+struct Moves {
+    std::string as;int on=0,side=0,up=0,turn=0;bool far=false;unsigned seconds=SecondsDefault,wait=0,after=0;bool told=false;
+    bool any() const {return !as.empty();}
+    bool operator==(const Moves& o) const {return as==o.as&&on==o.on&&side==o.side&&up==o.up&&turn==o.turn&&far==o.far&&seconds==o.seconds&&wait==o.wait&&after==o.after&&told==o.told;}
+    bool operator!=(const Moves& o) const {return !(*this==o);} };
+inline bool round(const Moves& m){const auto* k=find(m.as);return k&&k->how==How::Round;}
+inline motion::Motion motionOf(const Moves& m){
+    motion::Motion v;const auto* k=find(m.as);if(!k)return v;
+    v.how=k->how;v.axis=k->axis;v.hinge=m.far?k->far:k->near;v.turn=m.turn;v.seconds=std::max(1u,m.seconds);v.wait=m.wait;v.after=m.after;v.told=m.told;
+    if(k->shifts){v.ahead=m.on;v.side=m.side;v.up=m.up;}else if(k->how==How::Round&&k->axis==Axis::Up)v.ahead=m.on;
+    return v;}
+// The same as a thing's options in the Strandbox: only what is not as its kind begins.
+using Options=std::map<std::string,std::string>;
+inline Moves read(const Options& o){
+    Moves m;const auto i=o.find("moves");const auto* k=i==o.end()?nullptr:find(i->second);if(!k)return m;
+    m.as=k->id;const auto n=[&](const char* key,int none){const auto x=o.find(key);return x==o.end()?none:std::atoi(x->second.c_str());};
+    m.on=n("moveon",0);m.side=n("moveside",0);m.up=n("moveup",0);m.turn=n("moveturn",k->turn);m.far=n("movefar",0)!=0;m.seconds=unsigned(std::clamp(n("movefor",int(SecondsDefault)),int(SecondsMin),int(SecondsMost)));
+    m.wait=unsigned(std::clamp(n("moverest",0),0,int(SecondsMost)));m.after=unsigned(std::clamp(n("moveafter",0),0,int(SecondsMost)));return m;}
+inline void write(Options& o,const Moves& m){
+    for(const char* key:{"moves","moveon","moveside","moveup","moveturn","movefar","movefor","moverest","moveafter"})o.erase(key);
+    const auto* k=find(m.as);if(!k)return;
+    o["moves"]=m.as;const auto put=[&](const char* key,int v,int none){if(v!=none)o[key]=std::to_string(v);};
+    put("moveon",m.on,0);put("moveside",m.side,0);put("moveup",m.up,0);put("moveturn",m.turn,k->turn);put("movefar",m.far,0);put("movefor",int(m.seconds),int(SecondsDefault));put("moverest",int(m.wait),0);put("moveafter",int(m.after),0);}
+// One of a kind as it begins: a slide goes about as far as the piece is long.
+inline Moves fresh(const std::string& as,double along){
+    Moves m;const auto* k=find(as);if(!k)return m;
+    m.as=as;m.turn=k->turn;m.seconds=k->how==How::Round?10:SecondsDefault;
+    if(k->shifts)m.on=std::clamp(int(along+.5),3,20)*10,m.wait=2;
+    return m;}
+}

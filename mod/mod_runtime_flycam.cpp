@@ -596,7 +596,11 @@ bool flycamAllowed(Runtime& r){return r.inWorldNow()&&!(r.cache.local.flags&(ds:
             const bool both=a1&&a2&&a1->kind==K::Enemy&&a2->kind==K::Enemy&&a1->id!=a2->id;   // the one pointed at comes once the chosen one is beaten
             if(a1&&a2&&(both||(place(a1->kind)&&a2->kind==K::Enemy)||(place(a2->kind)&&a1->kind==K::Enemy))){
                 const auto& from=both||place(a1->kind)?a1->id:a2->id;const auto& to=both||place(a1->kind)?a2->id:a1->id;flyAim.beaten=both;flyAim.link=mod::flyedit::Link::On;
-                for(auto& l:mod::scenejob::links(editor->draft()))if(l.first==from&&l.second==to)flyAim.link=mod::flyedit::Link::Off;}}
+                for(auto& l:mod::scenejob::links(editor->draft()))if(l.first==from&&l.second==to)flyAim.link=mod::flyedit::Link::Off;}
+            // Scenery that moves is told to by a place, or by enemies that are beaten.
+            const auto moves=[](const mod::scene::Object* o){return o&&o->kind==K::Structure&&o->options.count("moves")>0;};const auto tells=[&](const mod::scene::Object* o){return o&&(place(o->kind)||o->kind==K::Enemy);};
+            if((moves(a1)&&tells(a2))||(moves(a2)&&tells(a1))){const auto* from=moves(a1)?a2:a1;const auto* to=moves(a1)?a1:a2;flyAim.moves=true;flyAim.beaten=from->kind==K::Enemy;flyAim.link=mod::flyedit::Link::On;
+                for(auto& l:mod::scenejob::links(editor->draft()))if(l.first==from->id&&l.second==to->id)flyAim.link=mod::flyedit::Link::Off;}}
         if(flyWriting){flyType(now);return;}
         uint8_t mouse=0;const auto pad=flyPad(&mouse);auto k=[](unsigned vk){return rawKeyDown(vk);};auto p=[&](uint16_t bit){return (pad.buttons&bit)!=0;};
         const bool typing=chatTyping.load(),catalogue=flyHand->open(),click=k(0x01)||(mouse&1);

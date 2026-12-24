@@ -32,11 +32,29 @@ int main(){
         m.axis=Axis::Side;m.hinge=Hinge::Back;const auto up=place(m,p,1);
         CHECK(at(up,{-5,-2,0})&&near(up.rotation[5],1)&&near(up.rotation[7],-1));                          // its front points up, its top to the back
         m.axis=Axis::Ahead;m.hinge=Hinge::Middle;const auto roll=place(m,p,1);CHECK(near(roll.position[2],6)&&near(roll.rotation[2],-1));}   // like the arms of a mill, seen from behind: its right goes down
-    {   // only when it is told: from where it is, and as long as the rest of the way takes
-        Motion m;m.how=How::Slide;m.up=50;m.seconds=4;m.told=true;Told d;CHECK(along(m,100,d)==0);
-        d={true,100,0};CHECK(along(m,100,d)==0&&near(along(m,102,d),.5)&&along(m,104,d)==1&&along(m,900,d)==1);
-        const double half=along(m,102,d);Told b{false,102,half};CHECK(near(along(m,102,b),.5)&&near(along(m,103,b),along(m,101,d))&&near(along(m,104,b),0)&&along(m,900,b)==0);
-        m.how=How::Round;m.turn=90;d={true,10,.5};CHECK(near(along(m,14,d),1.5));b={false,14,1.5};CHECK(along(m,99,b)==1.5);}
+    {   // only when it is told: it goes there and stays, and comes back when it is told again; whoever tells it while it is on its way changes nothing
+        Motion m;m.how=How::Slide;m.up=50;m.seconds=4;m.told=true;Told d;CHECK(along(m,100,d)==0&&along(m,0,d)==0);
+        d=tell(m,100,d);CHECK(along(m,100,d)==0&&near(along(m,102,d),.5)&&along(m,104,d)==1&&along(m,900,d)==1);
+        const auto again=tell(m,101.5,d);CHECK(again.there&&near(along(m,102,again),.5));
+        auto b=tell(m,200,d);CHECK(!b.there&&near(along(m,200,b),1)&&near(along(m,202,b),.5)&&near(along(m,204,b),0)&&along(m,900,b)==0);
+        CHECK(!tell(m,202,b).there&&near(along(m,203,tell(m,202,b)),along(m,203,b)));d=tell(m,205,b);CHECK(d.there&&near(along(m,207,d),.5));
+        m.after=2;d=tell(m,300,Told{});CHECK(along(m,302,d)==0&&near(along(m,304,d),.5)&&along(m,306,d)==1);}
+    {   // with a rest it comes back by itself; told while it rests, it rests as long again; told on its way back, it turns round where it is
+        Motion m;m.how=How::Slide;m.up=50;m.seconds=4;m.wait=10;m.told=true;auto d=tell(m,100,Told{});
+        CHECK(along(m,104,d)==1&&along(m,113.9,d)==1&&near(along(m,116,d),.5)&&near(along(m,118,d),0)&&near(along(m,500,d),0));
+        auto e=tell(m,110,d);CHECK(along(m,119.9,e)==1&&near(along(m,122,e),.5));
+        e=tell(m,115,d);const double here=along(m,115,d);CHECK(here>.5&&near(along(m,115,e),here)&&along(m,116,e)>here&&along(m,118,e)==1&&along(m,125.9,e)==1&&near(along(m,140,e),0));
+        e=tell(m,300,d);CHECK(near(along(m,302,e),.5));}
+    {   // round and round: until it is told again, or for so long
+        Motion m;m.how=How::Round;m.turn=90;m.seconds=4;m.told=true;auto d=tell(m,10,Told{});CHECK(near(along(m,14,d),1)&&near(along(m,30,d),5));
+        d=tell(m,14,d);CHECK(near(along(m,99,d),1));d=tell(m,100,d);CHECK(near(along(m,102,d),1.5));
+        m.wait=6;d=tell(m,10,Told{});CHECK(near(along(m,14,d),1)&&near(along(m,16,d),1.5)&&near(along(m,99,d),1.5));d=tell(m,14,d);CHECK(near(along(m,20,d),2.5)&&near(along(m,99,d),2.5));}
+    {   // what a job says of a piece, and the motion that makes
+        namespace mk=movekinds;auto m=mk::fresh("slide",9.8);CHECK(m.on==100&&m.wait==2&&mk::motionOf(m).ahead==100&&mk::motionOf(m).how==How::Slide&&!mk::round(m));
+        m=mk::fresh("door",9.8);CHECK(m.on==0&&m.turn==90&&mk::motionOf(m).hinge==Hinge::Left);m.far=true;CHECK(mk::motionOf(m).hinge==Hinge::Right&&mk::motionOf(m).axis==Axis::Up);
+        m=mk::fresh("bridge",3);CHECK(mk::motionOf(m).hinge==Hinge::Back&&mk::motionOf(m).axis==Axis::Side);
+        m=mk::fresh("round",3);m.on=50;CHECK(mk::round(m)&&mk::motionOf(m).turn==360&&mk::motionOf(m).ahead==50&&mk::motionOf(m).seconds==10);
+        m=mk::fresh("mill",3);m.on=50;CHECK(mk::motionOf(m).ahead==0&&mk::motionOf(m).axis==Axis::Ahead);CHECK(!mk::fresh("spiral",3).any()&&mk::motionOf(mk::Moves{}).how==How::Still);}
     {   // who stands on it goes with it: along, round, and he stays upright
         puppet::Transform a;a.position={10,20,5};a.rotation={1,0,0,0,1,0,0,0,1};auto b=a;b.position={12,20,6};puppet::Transform who;who.position={11,23,7};who.rotation={1,0,0,0,1,0,0,0,1};
         const auto w=carried(a,b,who);CHECK(at(w,{13,23,8})&&w.rotation==who.rotation);

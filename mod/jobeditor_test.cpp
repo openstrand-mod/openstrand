@@ -511,6 +511,23 @@ int main(){
       assert(go("set look scenery:mnmd_tent_p002")&&go("set lift 15")&&go("set tilt -20")&&last().structure=="scenery:mnmd_tent_p002"&&last().lift==15&&last().tilt==-20&&last().yaw==90&&!go("set look shelter")&&d.things().back().radius>25);
       assert(last().shine.empty()&&go("set shine red")&&last().shine=="red"&&jobs::formatOf(d.draft())==jobs::Format&&!go("set shine pink")&&go("set shine off")&&last().shine=="off"&&go("set shine own")&&last().shine.empty()&&jobs::formatOf(d.draft())==jobs::FormatPlain);   // it shines, in a colour
       assert(go("set tilt 400")&&last().tilt==90&&go("undo")&&last().tilt==-20);
+      {   // it moves: how, how far, how long; what cannot be of its kind changes nothing; back at rest it is the plain job again
+       const auto rest=d.document();const auto id=last().id;const auto m=[&]()->const movekinds::Moves&{return last().moves;};
+       assert(go("set moves slide")&&m().as=="slide"&&m().on>=30&&m().on%10==0&&m().wait==2&&!m().told&&jobs::formatOf(d.draft())==jobs::Format&&d.valid()&&!go("set moves sideways")&&!go("set moveit 3")&&!go("set moveon far"));
+       assert(go("set moveon -40")&&go("set moveside 25")&&go("set moveup 9999")&&go("set moveturn 90")&&go("set movefor 7")&&go("set moverest 0")&&go("set moveafter 3")&&m().on==-40&&m().side==25&&m().up==2000&&m().turn==90&&m().seconds==7&&m().wait==0&&m().after==3);
+       assert(go("set movefar 1")&&!m().far&&go("set moves door")&&m().as=="door"&&m().on==0&&m().turn==90&&go("set movefar 1")&&m().far&&go("set moveon 50")&&m().on==0&&go("set moveturn 0")&&m().turn==90&&go("set moveturn -110")&&m().turn==-110);
+       assert(go("set moves round")&&m().turn==360&&go("set moveon -50")&&m().on==0&&go("set moveon 50")&&m().on==50&&go("set moveturn -360")&&go("set moves mill")&&go("set moveon 50")&&m().on==0&&m().turn==360);
+       {jobeditor::Editor y;std::string why;assert(y.load(d.document(),&why)&&y.things()==d.things()&&y.draft().objects.back().moves==m());}
+       // Told: by an area each time somebody walks in, by enemies once they are beaten; with nothing that tells it, it moves all the time again.
+       assert(go("put area 60 10 0"));const auto area=d.draft().areas.back().id;assert(go("put mule 40 10 0"));const auto foe=d.draft().objects.back().id;
+       auto piece=[&]()->const jobs::Object&{for(auto& o:d.draft().objects)if(o.id==id)return o;return d.draft().objects[0];};
+       auto told=[&](const char* by)->const jobs::Trigger*{for(auto& t:d.draft().triggers)for(auto& a:t.actions)if(a.kind==jobs::ActionKind::Move&&a.object==id&&t.when.ref==by)return &t;return nullptr;};
+       assert(go("sel "+area)&&go("link "+id)&&piece().moves.told&&told(area.c_str())&&!told(area.c_str())->once&&told(area.c_str())->every==1&&d.valid()&&scenejob::tellers(d.draft(),id)==std::vector<std::string>{area});
+       assert(go("sel "+id)&&go("link "+foe)&&scenejob::tellers(d.draft(),id).size()==2&&scenejob::links(d.draft()).size()==2&&d.valid());
+       {jobeditor::Editor y;std::string why;assert(y.load(d.document(),&why)&&y.document()==d.document());}
+       assert(go("link "+foe));assert(go("link "+area));assert(!piece().moves.told);assert(d.valid());assert(go("link "+area));assert(piece().moves.told);assert(go("sel "+area));assert(go("del"));assert(!piece().moves.told);assert(d.valid());   // its area gone: nothing says so any more
+       assert(go("undo")&&piece().moves.told&&go("sel "+id)&&go("set moves no")&&!piece().moves.any()&&scenejob::tellers(d.draft(),id).empty()&&d.valid()&&!go("link "+area));
+       assert(go("sel "+area)&&go("del")&&go("sel "+foe)&&go("del")&&go("sel "+id));assert(jobs::formatOf(d.draft())==jobs::FormatPlain);(void)rest;}
       jobeditor::Editor y;std::string why;assert(y.load(d.document(),&why)&&y.things()==d.things());
       assert(go("put shelter 90 10 30")&&!go("set lift 5",9)==false&&last().lift==0);   // only scenery is raised
       // On a slope it is sunk until no corner hangs over the ground, there and where it goes, until its height is set by hand; over an edge it is not.

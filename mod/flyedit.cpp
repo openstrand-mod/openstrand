@@ -206,7 +206,7 @@ Hand::Hints Hand::hints(const Aim& aim,const Seen& seen,bool pad) const {
     else if(i){h.action="Place "+i->name+(i->looks.size()>1?", "+std::to_string(look()+1)+" of "+std::to_string(i->looks.size()):std::string());h.able=true;}
     if(seen.chosen){
         key("D-pad","Arrows","settings");key("LB RB","Z X","turn");
-        key("Y","C",aim.link==Link::On?aim.beaten?"comes once the chosen are beaten":"comes when someone gets there":aim.link==Link::Off?"no longer comes from there":"copy");
+        key("Y","C",aim.moves&&aim.link==Link::On?aim.beaten?"moves once they are beaten":"moves when someone gets there":aim.moves&&aim.link==Link::Off?"no longer told from there":aim.link==Link::On?aim.beaten?"comes once the chosen are beaten":"comes when someone gets there":aim.link==Link::Off?"no longer comes from there":"copy");
         key("X","Right click","delete");if(seen.words!="name")key("","N",seen.words);if(seen.enemies)key("","Ctrl Enter",seen.enemies>1?"try only these":"try only this");if(seen.chosen>1)key("","J",seen.grouped?"take apart":"join");if(seen.row&&aim.thing.empty())key("Y held","Ctrl click","a row to here");key("L3","","undo");key("","H","all keys");key("B","Esc","done");return h;}
     if(job_){key("D-pad","Arrows","change the rules");key("B","Esc","done");return h;}
     if(i&&i->looks.size()>1)key("D-pad","Arrows","another one");

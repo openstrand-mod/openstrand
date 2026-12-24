@@ -13,6 +13,7 @@
 #include "forcekinds.h"
 #include "gate.h"
 #include "scenerykinds.h"
+#include "movekinds.h"
 #include "cargokinds.h"
 #include "vehiclekinds.h"
 #include "skykinds.h"
@@ -119,7 +120,7 @@ constexpr unsigned NearMin=20,NearMax=400,NearDefault=200;   // the ground is lo
 // Spawn (format 2): `count` of a spawn registry kind (spawnkinds.h: every boss and enemy, refused ones accepted in a
 // document and refused when they would run, with their reason) at a place, with a behaviour (hold, roam, toward: what the
 // kind takes) and a spread (the group's ring radius; a BT area's radius), through the registry (`spawn ... tag K`).
-enum class ActionKind : uint8_t { Message, Marker, Rain, BossTrap, Arena, Catcher, Alarm, MulesTo, Succeed, Fail, Stage, MuleTrap, Spawn, Song, Light };
+enum class ActionKind : uint8_t { Message, Marker, Rain, BossTrap, Arena, Catcher, Alarm, MulesTo, Succeed, Fail, Stage, MuleTrap, Spawn, Song, Light, Move };
 constexpr unsigned SongMax=999;   // Song: one of the game's own (music.h), 0 none any more
 // Light: the world in another light (worldlight.h), by name, over so many seconds; "own": the game's own again. A name this version does not know is the game's own light.
 constexpr unsigned LightOver=4,LightOverMax=120;inline constexpr const char* LightOwn="own";struct LightNow { std::string to;unsigned seconds=LightOver; };
@@ -128,7 +129,7 @@ enum class Where : uint8_t { Self, Team, One };
 struct Action { ActionKind kind=ActionKind::Message;Where where=Where::Self;std::string text,boss,stage,light;Point at;unsigned seconds=0,replay=0,east=0,count=0,song=0;
                 std::string spawn;spawnkinds::Behaviour behaviour=spawnkinds::Behaviour::Roam;unsigned spread=0;   // spawn: the kind
                 trapopts::Options options;     // a spawn's options: only those not at their default
-                std::string object; };         // a spawn: the object it places (Job::objects), "" one not listed yet (adopt)
+                std::string object; };         // a spawn: the object it places (Job::objects), "" one not listed yet (adopt). Move: the piece of scenery it tells to move, in everyone's game
 // A spawn action's kind is a boss (the boss tier; a convoy member's copy is never made: the fight is the member's own).
 inline bool spawnBoss(const Action& a){const auto* k=spawnkinds::find(a.spawn);return k&&k->boss;}
 // A boss trap's catcher type for the spawner (0 octopus, 1 quad, 8 any); nullopt: no open-world spawner for that boss.
@@ -161,8 +162,8 @@ inline bool canWait(WhenKind k){return k==WhenKind::Enter||k==WhenKind::Checkpoi
 // Weather (skykinds.h, `weather`) hangs over its place from then on, `spawn.spread` metres around.
 // A force (forcekinds.h, `force`): a place that pulls, `spawn.spread` metres around, as strong as `strength` says; a wind and a pad point along `yaw`, a pad up by `tilt`.
 struct Machine { unsigned jets=0,wheels=forcekinds::WheelsOwn;bool wings=false,hover=false,changes=false;unsigned train=0;bool plain() const {return !jets&&!wings&&!hover&&!train&&wheels==forcekinds::WheelsOwn;} };   // what a vehicle has besides its engine; changes: one of it at a time, a press goes on to the next (changer.h)
-// A piece of scenery may shine (lampkinds.h): `shine` is a colour by name, "off", or "" for what it does by itself.
-struct Object { std::string id,name,group;Action spawn;std::string structure,cargo,vehicle,weather,force,shine;unsigned yaw=0,strength=0,back=0;int lift=0,tilt=0;Machine machine;bool fixed() const {return !structure.empty()||!cargo.empty()||!vehicle.empty()||!weather.empty()||!force.empty();} };
+// A piece of scenery may shine (lampkinds.h): `shine` is a colour by name, "off", or "" for what it does by itself. And it may move (movekinds.h).
+struct Object { std::string id,name,group;Action spawn;std::string structure,cargo,vehicle,weather,force,shine;unsigned yaw=0,strength=0,back=0;int lift=0,tilt=0;Machine machine;movekinds::Moves moves;bool fixed() const {return !structure.empty()||!cargo.empty()||!vehicle.empty()||!weather.empty()||!force.empty();} };
 // What stands by itself: a building or a piece of scenery this build knows, and about its size on the ground.
 inline bool standing(const std::string& asset){return buildkinds::find(asset)||scenerykinds::find(asset);}
 inline float standingRadius(const std::string& asset){if(const auto* b=buildkinds::find(asset))return b->radius;if(const auto* s=scenerykinds::find(asset))return s->radius();return 1;}
@@ -210,6 +211,7 @@ bool outlastOf(const Job&);
 bool swift(const Job&);          // it has something that makes people quicker than any vehicle of the game: leaps, jets, forces, long legs, monsters to ride. What speed says of cheating does not hold in it
 bool shoots(const Job&);         // its players can shoot each other
 bool lights(const Job&);                                 // somewhere in it the light changes, or a piece of scenery shines as the job says
+bool moving(const Job&);          // a piece of its scenery moves
 unsigned formatOf(const Job&);   // what it is written as
 bool bossOf(const Job&);         // one of the players is its monster (option lead=boss), and the others have to beat it
 double tarLevel(const Job&,uint64_t ms);   // how high the tar stands so long after the run began (y up)
@@ -381,7 +383,7 @@ constexpr unsigned StoryTrigger=0xffff;                 // a story start's Dispa
 // the log).
 struct TrapSync { unsigned trigger=0;int member=-1;float percent=100;bool despawn=false;EventKind cause=EventKind::TrapGone; };
 struct Knock { uint64_t who=0,by=0; };   // somebody of this run is knocked out, and whoever hit him last (0 nobody)
-struct Out { std::vector<Note> notes;std::vector<Dispatch> actions;std::vector<TeamEvent> send;std::vector<TrapSync> traps;std::vector<unsigned> songs;std::vector<LightNow> lights;std::vector<Knock> knocks; };   // songs: what begins to play now in this game, 0 silence
+struct Out { std::vector<Note> notes;std::vector<Dispatch> actions;std::vector<TeamEvent> send;std::vector<TrapSync> traps;std::vector<unsigned> songs;std::vector<LightNow> lights;std::vector<Knock> knocks;std::vector<std::string> told; };   // songs: what begins to play now in this game, 0 silence
 struct Breach { unsigned restriction=0;uint64_t ms=0;std::string why; };
 struct TrackPoint { uint64_t ms=0;Point at;bool vehicle=false,suspended=false,story=false,kept=false; };   // kept: never thinned out (either side of a gate)
 constexpr uint64_t TrackEveryMs=2000;constexpr size_t TrackPointsMax=1024;
@@ -434,6 +436,7 @@ public:
     bool contested() const {return contested_;}bool holding() const {return holding_;}   // a points match: the zone he stands in
     unsigned stage() const {return stage_;}             // the stage running (== stages.size() when all are done)
     uint64_t elapsed() const;                           // the clock (penalties not added)
+    uint64_t startedMs() const {return state_==State::Running?startMs_:0;}   // when it began, on this game's clock; 0: it is not under way
     uint64_t result() const {return result_;}           // finished: the time with penalties
     uint64_t penalty() const {return penaltyMs_;}
     const std::string& reason() const {return reason_;}
@@ -494,7 +497,7 @@ private:
     void advance(const Sample&,Out&);
     void breach(unsigned r,const std::string& why,uint64_t ms,Out&);
     void end(State,const std::string& why,uint64_t ms,Out&);
-    void send(EventKind,uint16_t arg,Out&);
+    void send(EventKind,uint16_t arg,Out&);void tells(const TeamEvent&,Out&);
     void keep(const Sample&,bool force=false);
     bool inArea(unsigned a,const Point&) const;
     bool inZone(const Point& at,unsigned radius,const Point& p) const;

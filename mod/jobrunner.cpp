@@ -136,6 +136,7 @@ void Glue::ended(jobs::Out& o,const std::string& why,uint64_t now){
     for(auto& n:o.notes)tell(n);
     for(auto x:o.songs)song_=x;
     for(auto& x:o.lights)light_=x;
+    if(moved_.size()<256)moved_.insert(moved_.end(),o.told.begin(),o.told.end());
     for(auto& e:o.send){mine(e);queue({bc::SignalKind::JobEvent,digest32_,bc::jobTarget(runner_->team(),uint8_t(e.kind),e.arg,e.seq)});if(own_.size()<4096)own_.push_back({e,runner_->elapsed()});}
     keepEnd(now);
 }
@@ -232,6 +233,7 @@ void Glue::handle(jobs::Out& o,const jobaction::Facts& f,uint64_t now,const jobs
     for(auto& n:o.notes)tell(n);
     for(auto x:o.songs)song_=x;
     for(auto& x:o.lights)light_=x;
+    if(moved_.size()<256)moved_.insert(moved_.end(),o.told.begin(),o.told.end());
     for(auto& e:o.send){++eventsOut_;mine(e);remember(e);queue({bc::SignalKind::JobEvent,digest32_,bc::jobTarget(runner_->team(),uint8_t(e.kind),e.arg,e.seq)});
 #ifndef MUTANT_JOB_TRAP_SYNC_REPORTED
         if(jobs::trapSync(e.kind))continue;   // the convoy's only: never reported to the server

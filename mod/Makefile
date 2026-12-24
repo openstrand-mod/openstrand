@@ -2643,9 +2643,9 @@ worldlight-test: build/worldlight-test
 .PHONY: worldlight-test
 test: worldlight-test
 MOTION_SRC = motion_test.cpp motion.cpp scenery.cpp gamefile.cpp
-build/motion-test: $(MOTION_SRC) motion.h scenery.h gamefile.h entityspawn.h puppet.h | build
+build/motion-test: $(MOTION_SRC) motion.h movekinds.h scenery.h gamefile.h entityspawn.h puppet.h | build
 	$(CXX) $(FLAGS) $(MOTION_SRC) -o $@
-MOTION_MUTANTS = MOTION_JERK MOTION_NO_REST MOTION_TOLD_JUMPS MOTION_LEANS MOTION_LIFT_BUMPS MOTION_NEVER_THROWN
+MOTION_MUTANTS = MOTION_TOLD_TWICE MOTION_JERK MOTION_NO_REST MOTION_TOLD_JUMPS MOTION_LEANS MOTION_LIFT_BUMPS MOTION_NEVER_THROWN
 motion-test: build/motion-test
 	./build/motion-test
 	python3 -B mutants.py --sources "$(MOTION_SRC)" --prefix build/mutant-motion- $(MOTION_MUTANTS) && echo KILLED $(words $(MOTION_MUTANTS)) motion mutants

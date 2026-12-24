@@ -1606,7 +1606,7 @@ struct Runtime final {
     bool labelsLab=false;uint64_t labelsAt=0,labelsNoted=0;static mod::cargolabels::Board& labelBoard();void tickLabels(uint64_t now);void labelsLine(const std::string& text);   // mod_runtime_labels.cpp
     std::optional<mod::scenery::Set> scenerySet;uint64_t sceneryAt=0,sceneryLowAt=0;std::string sceneryLowOf;std::map<size_t,std::pair<uint64_t,double>> sceneryLows;int sceneryLow=0;bool sceneryNoted=false;std::vector<mod::scenery::Want> sceneryLab;std::optional<mod::lamps::Set> lampSet;bool lampsNoted=false;size_t lampsSaid=0;uint64_t lampsSaidAt=0;std::map<std::string,mod::lamps::Lamp> lampsLab;
     struct Shining { std::string id;const mod::scenerykinds::Kind* kind;std::string shine;mod::puppet::Transform at; };   // a piece that may shine (lampkinds.h)
-    struct Movers;std::shared_ptr<Movers> movers;void moversWant(std::vector<mod::scenery::Want>&);void moversFrame();bool moversLine(const std::string& verb,std::istream&);   // mod_runtime_movers.cpp
+    struct Movers;std::shared_ptr<Movers> movers;void moversWant(std::vector<mod::scenery::Want>&,const mod::jobs::Job*,std::vector<Shining>&);void moversFrame();double moversTime();bool moversLine(const std::string& verb,std::istream&);   // mod_runtime_movers.cpp
     void tickLamps(const std::vector<Shining>&);void tickScenery(uint64_t now);bool sceneryCovers() const;void sceneryLine(const std::string& text);   // mod_runtime_scenery.cpp
     mod::stageset::Set stageSet;uint64_t stageAt=0,stagePorter=0;std::vector<mod::stageset::Want> stageWants;std::set<uint32_t> stageGiven;bool stageNoted=false;void tickStageSet(uint64_t now);
     // A run's own cargo (cargoset.h), and where its pieces are for the runner.

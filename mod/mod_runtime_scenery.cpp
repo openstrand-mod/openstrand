@@ -52,7 +52,7 @@ namespace mod_runtime {
                 const auto& p=flyAim.at;const float yaw=float(mod::flyedit::Hand::facing(flyAim));
                 if(now>=sceneryLowAt+100||flyHand->held()!=sceneryLowOf){sceneryLowAt=now;sceneryLowOf=flyHand->held();sceneryLow=editor->sunk(sceneryLowOf,p,yaw);}
                 wants.push_back(mod::scenery::want("in the hand",*k,{p.x,p.z,p.y},yaw,sceneryLow,0,true));shines(*k,"");}}
-        moversWant(wants);
+        moversWant(wants,job,shining);
         if(inWorldNow()||flyEditing)tickLamps(shining);
         if(wants.empty()&&(!scenerySet||scenerySet->idle()))return;
         // What is no longer wanted goes also while he sleeps or a page is open, only not during a loading screen (live scn4).

@@ -421,7 +421,7 @@ void Editor::changed(){
     // What the menus change is a trigger's action: its object follows (jobs::adopt). An object no trigger places any more
     // because this change deleted what placed it goes with it; one that was already placed by nothing stays.
 #ifndef MUTANT_STRANDBOX_OBJECT_LEFT
-    if(!undo_.empty()){auto placed=[](const jobs::Job& j){std::set<std::string> v;for(auto& t:j.triggers)for(auto& a:t.actions)if(!a.object.empty())v.insert(a.object);return v;};
+    if(!undo_.empty()){auto placed=[](const jobs::Job& j){std::set<std::string> v;for(auto& t:j.triggers)for(auto& a:t.actions)if(a.kind==jobs::ActionKind::Spawn&&!a.object.empty())v.insert(a.object);return v;};
         const auto before=placed(undo_.back()),now=placed(draft_);auto& l=draft_.objects;
         l.erase(std::remove_if(l.begin(),l.end(),[&](const jobs::Object& o){return before.count(o.id)&&!now.count(o.id);}),l.end());}
 #endif
@@ -965,6 +965,20 @@ std::optional<Result> Editor::settingEdit(const std::vector<std::string>& w,uint
             if(value!="own"&&value!=lampkinds::Off&&!lampkinds::colour(value))return refuse("set shine COLOUR, off or own");
             if(!s.change(keep,"",[&](scene::Object& o){if(o.kind!=K::Structure||!scenerykinds::is(o.asset))return;if(value=="own")o.options.erase(k);else o.options[k]=value;}))return done("nothing to change");
             remember();draft_=scenejob::compose(draft_,s.objects());const auto held=selected_;changed();selected_=held;return done(value=="own"?"as it is by itself":value==lampkinds::Off?"it does not shine":"it shines "+value);}
+        if(k.rfind("move",0)==0){   // a piece of scenery that moves (movekinds.h): how, how far, how long it takes
+            namespace mk=movekinds;const auto* kind=mk::find(value);const bool first=k=="moves",none=first&&value=="no";if(first&&!kind&&!none)return refuse("set moves slide, door, bridge, round, mill, wheel or no");
+            static const char* const Known[]={"moves","moveon","moveside","moveup","moveturn","movefar","movefor","moverest","moveafter"};if(std::find(std::begin(Known),std::end(Known),k)==std::end(Known)||(!first&&!num))return refuse(k+" N");
+            const bool some=s.change(keep,"",[&](scene::Object& o){const auto* piece=o.kind==K::Structure?scenerykinds::find(o.asset):nullptr;if(!piece)return;
+                auto m=mk::read(o.options);if(first){mk::write(o.options,none?mk::Moves{}:mk::fresh(value,piece->d*.1));return;}
+                const auto* as=mk::find(m.as);if(!as)return;const bool circle=as->how==motion::How::Round&&as->axis==motion::Axis::Up;
+                const int n=int(std::clamp<int64_t>(*num,-100000,100000));const auto shift=std::clamp(n,circle?0:-mk::ShiftMax,mk::ShiftMax);
+                if(k=="moveon"&&(as->shifts||circle))m.on=shift;else if(k=="moveside"&&as->shifts)m.side=shift;else if(k=="moveup"&&as->shifts)m.up=shift;
+                else if(k=="moveturn"){if(n||as->shifts)m.turn=std::clamp(n,-mk::TurnMax,mk::TurnMax);}else if(k=="movefar"&&as->near!=as->far)m.far=n!=0;
+                else if(k=="movefor")m.seconds=unsigned(std::clamp(n,int(mk::SecondsMin),int(mk::SecondsMost)));else if(k=="moverest")m.wait=unsigned(std::clamp(n,0,int(mk::SecondsMost)));else if(k=="moveafter")m.after=unsigned(std::clamp(n,0,int(mk::SecondsMost)));
+                mk::write(o.options,m);});
+            if(!some)return done("nothing to change");
+            std::string mark=k;for(auto& id:keep)mark+=" "+id;if(!(!first&&mark==setKey_&&now&&now<setAt_+1500&&!undo_.empty()))remember();setKey_=mark;setAt_=now;
+            draft_=scenejob::compose(draft_,s.objects());const auto held=selected_;changed();selected_=held;return done(none?"it stays where it is":first?std::string("it moves: ")+kind->title:"it moves that way");}
         if(k=="air"){   // a checkpoint becomes a gate over the same place, or comes down again
             if(value!="0"&&value!="1")return refuse("set air 0 or 1");
             if(!s.change(keep,"",[&](scene::Object& o){if(o.kind!=K::Checkpoint||(value=="1")==(o.asset==scene::Gate))return;
@@ -1126,6 +1140,11 @@ std::optional<Result> Editor::sceneEdit(const std::vector<std::string>& w,uint64
     if(v=="link"){   // between what is chosen and ID, whichever of them is the place; between two groups of enemies: ID comes once the chosen are beaten
         if(w.size()!=2||!s.find(w[1]))return refuse("link ID");
         auto place=[&](const std::string& id){const auto k=s.find(id)->kind;return k==scene::Kind::Area||k==scene::Kind::Checkpoint;};
+        // Scenery that moves: from now on when this says so, or no longer.
+        {auto piece=[&](const std::string& id){const auto* o=s.find(id);return o&&o->kind==scene::Kind::Structure&&o->options.count("moves")>0;};
+         auto source=[&](const std::string& id){const auto k=s.find(id)->kind;return k==scene::Kind::Area||k==scene::Kind::Checkpoint||k==scene::Kind::Enemy;};
+         jobs::Job j=draft_;unsigned on=0,off=0;bool any=false,left=true;for(auto& id:chosen)if(id!=w[1]&&((piece(w[1])&&source(id))||(piece(id)&&source(w[1])))){any=true;const auto& to=piece(w[1])?w[1]:id;if(const auto r=scenejob::tell(j,piece(w[1])?id:w[1],to)){++(*r?on:off);left=!scenejob::tellers(j,to).empty();}}
+         if(any){if(!on&&!off)return refuse("this job is full");remember();draft_=j;const auto keep=selected_;changed();selected_=keep;return done(on?"it moves when this says so":left?"it is no longer told from here":"it moves all the time again");}}
         jobs::Job j=draft_;unsigned on=0,off=0;
         auto enemy=[&](const std::string& id){return s.find(id)->kind==scene::Kind::Enemy;};bool beaten=false;
         for(auto& id:chosen){const bool both=enemy(id)&&enemy(w[1]),from=place(id)||both;if(!both&&from==place(w[1]))continue;

@@ -29,10 +29,10 @@ Vec3 pivot(const Motion& m,const Piece& p,const Frame& f){
 double angle(const Motion& m,double along){return (m.axis==Axis::Up?-1:1)*m.turn*Rad*along;}
 }
 double along(const Motion& m,double t,const Told& told){
-    const double s=std::max(1u,m.seconds);
+    const double s=std::max(1u,m.seconds),x=std::max(0.,t-told.since-m.after);   // x: how long it has done what it was told last
     if(m.how==How::Round){
         if(!m.told)return std::max(0.,t-m.after)/s;
-        return told.part+(told.there?std::max(0.,t-told.since-m.after)/s:0);}
+        return told.part+(told.there?(m.wait?std::min(x,double(m.wait)):x)/s:0);}
     if(m.how!=How::Slide)return 0;
     if(!m.told){
         double u=t-m.after;if(u<=0)return 0;
@@ -43,11 +43,29 @@ double along(const Motion& m,double t,const Told& told){
 #endif
         return u<way?eased(u/s):1-eased((u-way)/s);}
     // As far as it had come it goes on from there, and takes only as long as the rest of the way does.
-    const double x=std::max(0.,t-told.since-m.after)/s;
 #ifdef MUTANT_MOTION_TOLD_JUMPS
-    return told.there?eased(std::min(1.,x)):1-eased(std::min(1.,x));
+    const double from=0,back=0;
+#else
+    const double from=uneased(told.part),back=uneased(1-told.part);
 #endif
-    return told.there?eased(std::min(1.,uneased(told.part)+x)):1-eased(std::min(1.,uneased(1-told.part)+x));}
+    if(!told.there)return 1-eased(std::min(1.,back+x/s));
+    const double rest=(1-from)*s;
+    if(x<rest||!m.wait)return eased(std::min(1.,from+x/s));
+    return x<rest+m.wait?1:1-eased(std::min(1.,(x-rest-m.wait)/s));}
+Told tell(const Motion& m,double t,const Told& told){
+    const double at=along(m,t,told),x=t-told.since-m.after,s=std::max(1u,m.seconds);
+    if(m.how==How::Round)return m.wait||!told.there?Told{true,t,at}:Told{false,t,at};
+    if(told.there){
+        const double rest=(1-uneased(told.part))*s;
+#ifndef MUTANT_MOTION_TOLD_TWICE
+        if(x<rest)return told;                                      // on its way there
+#endif
+        if(m.wait)return x<rest+m.wait?Told{true,t-m.after,1}:Told{true,t,at};
+        return {false,t,at};}
+#ifndef MUTANT_MOTION_TOLD_TWICE
+    if(at>1e-6&&!m.wait)return told;                                // on its way back, for good
+#endif
+    return {true,t,at};}
 puppet::Transform place(const Motion& m,const Piece& p,double k){
     if(m.how==How::Still||k==0)return p.at;
     const auto f=frame(p.yaw);auto t=p.at;

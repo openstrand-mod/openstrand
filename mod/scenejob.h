@@ -21,6 +21,10 @@ jobs::Job compose(const jobs::Job&,const std::vector<scene::Object>&,std::vector
 // checkpoint or enemy, enemy} of the job.
 std::optional<bool> link(jobs::Job&,const std::string& source,const std::string& enemy);
 std::vector<std::pair<std::string,std::string>> links(const jobs::Job&);
+// A piece of scenery that moves (movekinds.h) is told to by an area, a checkpoint or enemies that are beaten, from now on or no more; then it moves only when it is told. nullopt: these two do not go
+// together. link does the same when what it is given moves. tellers: what tells it, by their ids.
+std::optional<bool> tell(jobs::Job&,const std::string& source,const std::string& piece);
+std::vector<std::string> tellers(const jobs::Job&,const std::string& piece);
 // How many places and groups bring this enemy, 0 when it comes by itself; all: it waits until every one of them has happened.
 // together: it waits for all from now on, or comes with each of them; false: there are not two.
 // How many of the group before it have to be beaten: of, how many there are (0: it does not come after one group of two or more); the

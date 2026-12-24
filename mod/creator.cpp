@@ -9,6 +9,7 @@
 #include "scenerykinds.h"
 #include "lampkinds.h"
 #include "lightkinds.h"
+#include "movekinds.h"
 #include "skykinds.h"
 #include "vehiclekinds.h"
 #include <algorithm>
@@ -473,6 +474,26 @@ struct Rows {
     void toggle(const std::string& label,const std::string& key,bool on,const std::string& help,bool changed=false,const char* yes="1",const char* no="0"){
         Setting s;s.look.label=label;s.look.toggle=true;s.look.on=on;s.look.changed=changed;s.help=help;s.less=s.more="set "+key+" "+(on?no:yes);v.push_back(s);}
 };
+// How a piece of scenery moves (movekinds.h).
+void moveRows(Rows& r,const jobs::Job& j,const scene::Object& o){
+    namespace mk=movekinds;const auto m=mk::read(o.options);const auto* k=mk::find(m.as);std::vector<std::pair<std::string,std::string>> v{{"no","Not at all"}};for(auto& x:mk::Kinds)v.push_back({x.id,x.title});
+    r.choice("It moves","moves",k?m.as:"no",v,k?k->what:"A platform, a lift, a door, a beam that sweeps round. Whoever stands on it goes with it, and whoever is in its way is pushed or thrown.",k!=nullptr);
+    if(!k)return;
+    const auto far=[&](const char* label,const char* key,int dm,int lo,const char* zero,const char* help){const int a=std::abs(dm),step=a>=500?100:a>=100?20:a>=20?10:5;r.number(label,key,dm,lo,mk::ShiftMax,"",help,step,dm!=0);
+        char b[24];std::snprintf(b,sizeof b,lo?"%+.1f m":"%.1f m",dm*.1);auto& l=r.v.back().look;l.value=dm?b:zero;l.part=lo?std::clamp(.5f+float(dm)/800.f,0.f,1.f):std::min(1.f,float(dm)/400.f);};
+    const auto after=[&](const char* label,const char* key,unsigned s,const char* zero,const char* help){r.number(label,key,int(s),0,int(mk::SecondsMost)," s",help,s>=60?30:s>=20?5:1,s>0);if(!s)r.v.back().look.value=zero;};
+    const bool round=mk::round(m),told=!scenejob::tellers(j,o.id).empty();
+    if(k->shifts){far("On","moveon",m.on,-mk::ShiftMax,"Not at all","How far it goes the way it faces. Less than 0: backwards.");far("To the right","moveside",m.side,-mk::ShiftMax,"Not at all","As it faces. Less than 0: to the left.");
+        far("Up","moveup",m.up,-mk::ShiftMax,"Not at all","A lift, or a wall that sinks into the ground: less than 0.");r.number("Turns on the way","moveturn",m.turn,-mk::TurnMax,mk::TurnMax,"\xc2\xb0","How far it has turned when it is there.",15,m.turn!=0);}
+    else if(!round){r.number("Opens","moveturn",m.turn,-mk::TurnMax,mk::TurnMax,"\xc2\xb0","How far. Less than 0: the other way.",15);const bool door=k->near==motion::Hinge::Left;
+        r.choice("Hinge","movefar",m.far?"1":"0",door?std::vector<std::pair<std::string,std::string>>{{"0","Left"},{"1","Right"}}:std::vector<std::pair<std::string,std::string>>{{"0","At its back"},{"1","At its front"}},"The edge that stays where it is.",m.far);}
+    else{if(k->axis==motion::Axis::Up)far("Circle","moveon",m.on,0,"On the spot","How far from it the middle of its circle is, the way it faces. On the spot it turns about itself.");
+        r.choice("Which way","moveturn",m.turn<0?"-360":"360",{{"360","Clockwise"},{"-360","The other way"}},"",m.turn<0);}
+    r.number(round?"A round takes":"One way takes","movefor",int(m.seconds),int(mk::SecondsMin),int(mk::SecondsMost)," s","Quick ones throw whoever they hit.",m.seconds>=60?30:m.seconds>=20?5:1);
+    if(!round)after(told?"Stays there":"Rests at both ends","moverest",m.wait,told?"Until told again":"Not at all",told?"Then it comes back by itself.":"Time to get on and off.");
+    else if(told)after("Goes on for","moverest",m.wait,"Until told again","So long after somebody told it to.");
+    after("Begins after","moveafter",m.after,"At once",told?"So long after it is told to.":"Several of a kind, each a little later than the one before: a wave.");
+    {Setting s;s.look.label="Moves when";s.look.value=told?"Told to":"All the time";s.look.changed=told;s.help=told?"By what it is linked with: the lines show it. Link it again to take that away.":"Choose it, point at an area, a checkpoint or enemies and link them: then it moves when somebody gets there, or once they are beaten.";r.v.push_back(s);}}
 // The light of the world: of the whole job, or from a place on.
 void lightRow(Rows& r,const jobs::Job& j,const std::string& source){
     const std::string now=scenejob::lightAt(j,source);const auto* l=lightkinds::find(now);std::vector<std::pair<std::string,std::string>> v{{"none",source.empty()?"As it is":"No change"}};
@@ -588,6 +609,7 @@ std::vector<Setting> settings(const jobeditor::Editor& e){
             {const bool lamp=lampkinds::lamp(*k);const auto i=o->options.find("shine");const std::string now=i==o->options.end()?"own":i->second;std::vector<std::pair<std::string,std::string>> v{{"own",lamp?lampkinds::own(*k).title:"Off"}};
              for(auto& c:lampkinds::Colours)if(!lamp||&c!=&lampkinds::own(*k))v.push_back({c.id,c.title});if(lamp)v.push_back({lampkinds::Off,"Off"});
              r.choice("Shines","shine",now=="own"||now==lampkinds::Off||lampkinds::colour(now)?now:"own",v,lamp?"In which colour. Lamps stand out at night: see the shelf Light.":"A light in the middle of it: a house is lit from within.",now!="own");}
+            moveRows(r,j,*o);
             if(e.inRow()==1)inRow();
             break;}
         facing("Which way it stands. The line on the ground shows its front.");break;
@@ -728,6 +750,12 @@ overlay::Scene Painter::paint(const View& v){
     for(auto& l:scenejob::links(d)){const scene::Object *a=nullptr,*b=nullptr;for(auto& o:things){if(o.id==l.first)a=&o;if(o.id==l.second)b=&o;}
         if(!a||!b||ground2(a->at,b->at)<0.5)continue;
         auto p=at(a->at),q=at(b->at);p[2]+=1;q[2]+=1;overlay::Line r;r.color=Amber;r.width=3;r.flows=true;r.arrow=true;r.points={p,q};s.lines.push_back(r);}
+    // Where a chosen piece goes: the way it slides, or round what it circles.
+    for(auto& o:things)if(o.kind==K::Structure&&std::find(chosen.begin(),chosen.end(),o.id)!=chosen.end()&&!crowd){const auto m=movekinds::read(o.options);if(!m.any())continue;
+        const auto* piece=scenerykinds::find(o.asset);const double a=o.yaw*3.14159265358979/180,c=std::cos(a),q=std::sin(a),on=m.on*.1,side=m.side*.1;auto p=at(o.at);p[2]+=o.lift*.1+(piece?piece->h*.05:0);
+        const overlay::Vec3 there{p[0]+q*on+c*side,p[1]+c*on-q*side,p[2]+m.up*.1};if(!m.on&&!m.side&&!m.up)continue;
+        if(movekinds::round(m)){overlay::Line r;r.color=Ice;r.width=3;r.flows=true;r.closed=true;const double w=std::hypot(p[0]-there[0],p[1]-there[1]),from=std::atan2(p[0]-there[0],p[1]-there[1]);for(int n=0;n<48;++n){const double x=from+(m.turn<0?-1:1)*n*6.283185307179586/48;r.points.push_back({there[0]+w*std::sin(x),there[1]+w*std::cos(x),p[2]});}s.lines.push_back(r);}
+        else{overlay::Line r;r.color=Ice;r.width=4;r.flows=true;r.arrow=true;r.points={p,there};s.lines.push_back(r);}}
     // Who builds along: his name where he looks from, and which way.
     {std::set<std::string> here;for(size_t i=0;i<v.builders.size();++i){const auto& b=v.builders[i];here.insert(b.name);const uint32_t c=Hues[i%std::size(Hues)];
         auto e_=eyes_.find(b.name);if(e_==eyes_.end())e_=eyes_.emplace(b.name,b.at).first;auto& q=e_->second;

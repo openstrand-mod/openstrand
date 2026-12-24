@@ -20,23 +20,51 @@ bool same(const mod::puppet::Transform& a,const mod::puppet::Transform& b){
     return true;}
 }
 struct Runtime::Movers {
-    struct One { mod::motion::Motion motion;mod::motion::Piece piece;mod::motion::Told told;mod::puppet::Transform is;double from=0;bool lab=false,stands=false;uint64_t entity=0;std::vector<uint64_t> bodies;
+    struct One { mod::movekinds::Moves moves;mod::motion::Motion motion;mod::motion::Piece piece;mod::motion::Told told;mod::puppet::Transform is;bool lab=false,known=false;double from=0;uint64_t entity=0;std::vector<uint64_t> bodies;
         bool has(uint64_t body) const {return std::find(bodies.begin(),bodies.end(),body)!=bodies.end();} };
     std::map<std::string,One> all;bool carry=true;std::string on;uint64_t tracedAt=0,traceUntil=0;unsigned moved=0;
     double at=0;uint64_t thrownAt=0,leftAt=0;mod::motion::Vec3 speed{};      // when the pieces were moved last; when one threw him; when he left the ground of one, and how fast that went
+    uint64_t run=0;std::optional<double> clock;std::string shown;double shownFrom=0;   // the run these belong to, by when it began; the run's clock against the counter; the one the builder looks at, which moves for him, and since when
 };
-// What stands and moves is wanted where it is now, not where it rests.
-void Runtime::moversWant(std::vector<mod::scenery::Want>& wants){
-    if(!movers||movers->all.empty())return;
-    for(auto& w:wants)if(const auto i=movers->all.find(w.id);i!=movers->all.end()){auto& m=i->second;
-        if(!m.stands||!same(m.piece.at,w.at)){m.piece.at=w.at;m.is=w.at;m.stands=true;
+// Seconds of the run by the fine clock (the run counts in steps of a sixteenth of a second); less than 0: none is under way.
+double Runtime::moversTime(){
+    auto& v=*movers;const auto* run=jobGlue?jobGlue->runner():nullptr;const uint64_t began=run?run->startedMs():0;const double us=double(mod::nowUs())/1e6;
+    if(!began){v.run=0;v.clock.reset();return -1;}
+    const double off=us-double(mod::nowMs())/1e3;                              // never less than the true difference, up to a step more
+    if(v.run!=began||!v.clock){v.run=began;v.clock=off;for(auto& [id,m]:v.all)m.told={};}
+    else *v.clock=off<*v.clock?off:*v.clock+(off-*v.clock)*.0005;
+    return std::max(0.,us-*v.clock-double(began)/1e3);}
+// The pieces of the job that move. What stands is wanted where it is now, not where it rests.
+void Runtime::moversWant(std::vector<mod::scenery::Want>& wants,const mod::jobs::Job* job,std::vector<Shining>& shining){
+    const bool some=job&&mod::jobs::moving(*job);if(!some&&!movers)return;
+    if(!movers)movers=std::make_shared<Movers>();
+    auto& v=*movers;const double t=moversTime();
+    if(some)for(auto& o:job->objects)if(o.moves.any())if(const auto* k=mod::scenerykinds::find(o.structure)){auto& m=v.all[o.id];const auto& p=o.spawn.at;if(m.lab)continue;
+        if(m.moves!=o.moves){m.moves=o.moves;m.motion=mod::movekinds::motionOf(o.moves);m.told={};}
+        m.piece.foot={p.x,p.z,p.y+o.lift*.1};m.piece.yaw=o.yaw;m.piece.size={k->w*.1,k->d*.1,k->h*.1};}
+    for(auto i=v.all.begin();i!=v.all.end();){bool there=i->second.lab;if(some&&!there)for(auto& o:job->objects)there|=o.id==i->first&&o.moves.any();if(there)++i;else i=v.all.erase(i);}
+    // The one a builder has chosen shows him what it does; the others wait for the run.
+    std::string shown;if(t<0&&editor&&editor->active()&&!editor->dragging()&&editor->selected().size()==1&&v.all.count(editor->selected()[0]))shown=editor->selected()[0];
+    if(shown!=v.shown){v.shown=shown;v.shownFrom=double(mod::nowUs())/1e6;}
+    for(auto& w:wants)if(const auto i=v.all.find(w.id);i!=v.all.end()){auto& m=i->second;
+        if(!m.known||!same(m.piece.at,w.at)){m.piece.at=w.at;if(!m.entity||!m.known)m.is=w.at;m.known=true;
             if(m.lab)for(auto& k:mod::scenerykinds::Kinds)if(mod::scenerykinds::location(k)==w.location){m.piece.size={k.w*.1,k.d*.1,k.h*.1};
                 m.piece.foot={(w.box[0]+w.box[3])/2,(w.box[1]+w.box[4])/2,w.box[5]-k.h*.1};m.piece.yaw=std::atan2(double(w.at.rotation[3]),double(w.at.rotation[4]))*57.29577951308232;break;}}
-        w.at=m.is;w.moving=true;}}
+        if(!m.entity&&t>=0&&!m.lab)m.is=mod::motion::place(m.motion,m.piece,mod::motion::along(m.motion,t,m.told));   // it comes into sight where it is by now
+        w.at=m.is;w.moving=true;for(auto& s:shining)if(s.id==w.id)s.at=m.is;}}
 void Runtime::moversFrame(){
     if(!movers||movers->all.empty()||!scenerySet||!sampler)return;
-    using mod::motion::Vec3;auto& v=*movers;const uint64_t now=mod::nowMs(),me=anchorNow().entity;const double t=double(mod::nowUs())/1e6,dt=v.at>0?std::clamp(t-v.at,.002,.2):0;v.at=t;
-    for(auto& [id,m]:v.all){const uint64_t e=m.stands?scenerySet->entity(id):0;if(e!=m.entity){m.entity=e;m.bodies=e?scenerySet->bodies(id):std::vector<uint64_t>();}}
+    using mod::motion::Vec3;auto& v=*movers;const uint64_t now=mod::nowMs(),me=anchorNow().entity;const double fine=double(mod::nowUs())/1e6,dt=v.at>0?std::clamp(fine-v.at,.002,.2):0;v.at=fine;
+    const double run=moversTime();
+    if(jobGlue)for(auto& id:jobGlue->takeTold())if(const auto i=v.all.find(id);i!=v.all.end()&&run>=0&&i->second.motion.told){auto& m=i->second;m.told=mod::motion::tell(m.motion,run,m.told);note(("MOVES "+id+(m.told.there?" is told to go\n":" is told to come back\n")).c_str());}
+    // How far each is on its way in this moment.
+    const auto part=[&](const std::string& id,const Movers::One& m){
+        if(m.lab)return mod::motion::along(m.motion,fine-m.from,m.told);
+        if(run>=0)return mod::motion::along(m.motion,run,m.told);
+        if(id!=v.shown)return 0.;
+        auto x=m.motion;x.told=false;x.after=0;if(m.motion.told&&x.how==mod::motion::How::Slide)x.wait=std::clamp(x.wait,1u,3u);
+        return mod::motion::along(x,fine-v.shownFrom-.6);};
+    for(auto& [id,m]:v.all){const uint64_t e=m.known?scenerySet->entity(id):0;if(e!=m.entity){m.entity=e;m.bodies=e?scenerySet->bodies(id):std::vector<uint64_t>();}}
     const auto pose=me?mod::puppet::readEntityPose(*sampler,me):mod::Pose{};   // where he is in this frame, not when he was last looked at
     const auto ray=rays();const bool his=ray&&pose.available&&pose.coherent&&!inEvent&&!rider.riding()&&!wildHeld()&&!beastSits()&&!(localVehicle.riding&&localVehicle.at+1500>now)&&passengerReady()&&passengerApi.exactSeat;
     auto who=mod::puppet::transform(pose);const auto first=who;auto& p=who.position;
@@ -48,7 +76,7 @@ void Runtime::moversFrame(){
     std::optional<mod::motion::Bump> hit;std::string by;
     for(auto& [id,m]:v.all){
         if(!m.entity)continue;
-        const auto to=mod::motion::place(m.motion,m.piece,mod::motion::along(m.motion,t-m.from,m.told));if(same(to,m.is)){if(id==on)v.speed={};continue;}
+        const auto to=mod::motion::place(m.motion,m.piece,part(id,m));if(same(to,m.is)){if(id==on)v.speed={};continue;}
         const auto was=m.is;if(!scenerySet->carry(id,to))continue;
         m.is=to;++v.moved;if(!his||!v.carry)continue;
         if(id==on){const auto before=p;who=mod::motion::carried(was,to,who);if(dt>0)for(size_t i=0;i<3;++i)v.speed[i]=(p[i]-before[i])/dt;v.leftAt=now;continue;}
@@ -72,7 +100,7 @@ void Runtime::moversFrame(){
         s<<" moved "<<v.moved<<"\n";note(s.str().c_str());}
 }
 // The lab: `scenery moves ID slide|round AHEAD SIDE UP TURN up|ahead|side middle|left|right|front|back SECONDS WAIT AFTER [told]` (decimetres), `scenery moves ID off`,
-// `scenery tell ID there|back`, `scenery ride on|off` (whether who stands on one is taken along), `scenery watch MS`.
+// `scenery tell ID`, `scenery ride on|off` (whether who stands on one is taken along), `scenery watch MS`.
 bool Runtime::moversLine(const std::string& verb,std::istream& in){
     if(verb!="moves"&&verb!="tell"&&verb!="ride"&&verb!="watch")return false;
     if(!movers)movers=std::make_shared<Movers>();
@@ -80,7 +108,7 @@ bool Runtime::moversLine(const std::string& verb,std::istream& in){
     if(verb=="ride"){v.carry=id!="off";note(v.carry?"MOVES takes along who stands on it\n":"MOVES leaves who stands on it\n");return true;}
     if(verb=="watch"){v.traceUntil=mod::nowMs()+uint64_t(std::max(0,std::atoi(id.c_str())));return true;}
     const double t=double(mod::nowUs())/1e6;
-    if(verb=="tell"){in>>what;const auto i=v.all.find(id);if(i==v.all.end()){note("MOVES no such piece\n");return true;}auto& m=i->second;const double now=t-m.from;m.told={what=="there",now,mod::motion::along(m.motion,now,m.told)};note(("MOVES "+id+" goes "+what+"\n").c_str());return true;}
+    if(verb=="tell"){in>>what;const auto i=v.all.find(id);if(i==v.all.end()){note("MOVES no such piece\n");return true;}auto& m=i->second;m.told=mod::motion::tell(m.motion,t-m.from,m.told);note(("MOVES "+id+(m.told.there?" goes there\n":" comes back\n")).c_str());return true;}
     in>>what;if(what=="off"){v.all.erase(id);note(("MOVES "+id+" no more\n").c_str());return true;}
     mod::motion::Motion m;m.how=what=="round"?mod::motion::How::Round:mod::motion::How::Slide;std::string axis,hinge,told;
     if(!(in>>m.ahead>>m.side>>m.up>>m.turn>>axis>>hinge>>m.seconds>>m.wait>>m.after)){note("MOVES ID slide|round AHEAD SIDE UP TURN AXIS HINGE SECONDS WAIT AFTER [told]\n");return true;}
