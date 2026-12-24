@@ -682,7 +682,8 @@ Which way it is gone through. Either side counts.
 How steeply the way through leads up. 90° lies flat: jump through it.
 # a vehicle with more than an engine
 Jets
-How hard they push while the booster is held. There is no top speed.
+How hard they push while the booster is held. The push ends at 1,600 km/h.
+Jets that push a truck up to 1,600 km/h, wings that fold out, giant wheels, and one truck that changes its shape with M. Races lead through the sky, past launch pads and cannons.
 Wings
 They fold out at a press. Fast enough, it flies.
 Hovers
@@ -4227,7 +4228,6 @@ Shows what this version brought.
 Leap a kilometre
 In a job with leaps, hold the jump button, look where you want to go and let go. Press it again as you land and you bound on, further each time.
 Vehicles that fly
-Jets without a top speed, wings that fold out, giant wheels, and one truck that changes its shape with M. Races lead through the sky, past launch pads and cannons.
 Arms and gear for everyone
 Place launchers, rifles, grenades, blood bags or skeletons in a job, and everyone who plays finds their own. They are gone when it is over.
 Ride the monsters

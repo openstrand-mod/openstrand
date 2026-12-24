@@ -23,7 +23,7 @@ a run with jets never stands beside one on foot.
 |---|---|---|
 | Huge leaps, bounding on, leaps in the air, gliding | `mod/leap.h`; Sam held at a place that moves every frame, as on a friend's truck (`mod/passenger.h`) | Live: 80 m flat and high, a second leap in the air, 177 m on a glide, always landing unhurt |
 | Gravity zones, wells, repulsors, updrafts, slipstreams, pads | `mod/field.h`; for Sam his mover's own share of the world's gravity | Live: a pad set to 120 m threw him 127 m downhill, unhurt; a well holds him, an updraft lifts him 12 m a second |
-| Jets without a top speed | `mod/machine.h`; the body's velocities set every frame; the step's own limits left out (`mod/truckworks.h`) | Live: 434 km/h |
+| Jets that push up to 1,600 km/h | `mod/machine.h`; the body's velocities set every frame; the step's own limits left out (`mod/truckworks.h`) | Live: 434 km/h |
 | Wings that fold out | the same; pieces of scenery carried along for the wings (`mod/rig.h`) | Live: a truck over the hills at 220 km/h |
 | Giant wheels | the vehicle's own live copy of radius, suspension, gearing and torque; the wheels' joints have a scale | Live: twice and three and a half times their size |
 | One truck that changes | the four above on one button (`mod/changer.h`) | Live: all its shapes |

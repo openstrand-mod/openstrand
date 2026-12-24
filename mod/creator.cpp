@@ -545,7 +545,7 @@ std::vector<Setting> settings(const jobeditor::Editor& e){
     case K::Vehicle:{facing("Which way it is parked.");
         auto has=[&](const char* n,int d){const auto i=o->options.find(n);return i==o->options.end()?d:std::atoi(i->second.c_str());};
         const int jets=has("jets",0),wheels=has("wheels",int(forcekinds::WheelsOwn));
-        r.number("Jets","jets",jets,0,int(forcekinds::JetsMax),"","How hard they push while the booster is held. There is no top speed.",jets>=40?10:jets>=5?5:jets?1:int(forcekinds::JetsDefault),jets>0);r.v.back().look.value=jets?std::to_string(jets):"None";if(jets==int(forcekinds::JetsDefault))r.v.back().less="set jets 0";
+        r.number("Jets","jets",jets,0,int(forcekinds::JetsMax),"","How hard they push while the booster is held. The push ends at 1,600 km/h.",jets>=40?10:jets>=5?5:jets?1:int(forcekinds::JetsDefault),jets>0);r.v.back().look.value=jets?std::to_string(jets):"None";if(jets==int(forcekinds::JetsDefault))r.v.back().less="set jets 0";
         r.toggle("Wings","wings",has("wings",0)>0,"They fold out at a press. Fast enough, it flies.",has("wings",0)>0);
         r.toggle("Hovers","hover",has("hover",0)>0,"On a cushion of air: over rocks, rivers and snow.",has("hover",0)>0);
         if(has("wings",0)+has("hover",0)+(wheels!=int(forcekinds::WheelsOwn))>1||has("changes",0))r.toggle("Changes shape","changes",has("changes",0)>0,"One at a time: M goes from the road to giant wheels, to the cushion, to the wings.",has("changes",0)>0);

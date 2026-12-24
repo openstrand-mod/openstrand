@@ -12,7 +12,7 @@ Everyone in a group needs this version, and a server of your own has to be updat
 Jobs where the usual rules of the world do not hold: [how to build them](docs/players/strandbox.md#the-wild-things). Ready ones stand in the catalogue under **Begin with**.
 
 - **Leaps.** In a job that has them, hold the jump button, look where you want to go and let go: you leap up to a kilometre, bound on as you land, leap again in the air or glide. No fall hurts.
-- **Vehicles that fly.** Jets without a top speed, wings that fold out, a cushion of air, wheels up to eight times as large, and one truck that changes between them at a press (**M**).
+- **Vehicles that fly.** Jets that push a truck up to 1,600 km/h, wings that fold out, a cushion of air, wheels up to eight times as large, and one truck that changes between them at a press (**M**).
 - **The long train.** Up to twenty floating wagons behind a truck. Too fast into a bend, and the last ones are gone.
 - **Forces.** Launch pads, a cannon you climb into and aim with your look, wells that hold you, repulsors, updrafts, winds, low and high gravity.
 - **Sky races.** Checkpoints can stand in the air and are flown through.

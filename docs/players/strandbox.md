@@ -116,7 +116,7 @@ Jobs where the usual rules of the world do not hold. Each of these is a thing yo
 | Launch pad | Throws whoever steps on it, up to 1,000 m. The arc shows where to |
 | Cannon | Climb in, look where you want to go, and press the jump button |
 
-**Vehicles** have more settings than the way they are parked: **Jets** (held with the booster, and without a top speed), **Wings** that fold out at a press (fast enough, it flies; pull back to take off), **Hovers** for a cushion of air, **Wheels** up to eight times as
+**Vehicles** have more settings than the way they are parked: **Jets** (held with the booster; the push ends at 1,600 km/h, where the land does not load any faster), **Wings** that fold out at a press (fast enough, it flies; pull back to take off), **Hovers** for a cushion of air, **Wheels** up to eight times as
 large, up to 20 **Wagons** behind it, and **Changes shape**: **M** (left stick pressed) goes from one of these to the next while you drive.
 
 **Everyone in the job** (the settings while nothing is chosen):
