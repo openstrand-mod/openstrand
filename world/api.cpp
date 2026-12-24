@@ -145,6 +145,7 @@ std::string settingText(const std::string& key,const std::string& value,size_t p
     if(key=="together")return value=="on"?"Deliveries made together: when you deliver an order with other players near you, each of them gets likes from you, and you from them.":
                               "Deliveries are each player's own: nobody is credited for being near.";
     if(key=="board")return value=="on"?"Each player's active orders (destination, cargo count, size class, premium) are shown to the others on the delivery board, so they can team up.":"The delivery board is off: nobody sees the others' orders.";
+    if(key=="powers")return value=="on"?"Everyone here can leap far and glide, and any vehicle can grow giant wheels, jets and wings, everywhere outside a run. A run has only what its job gives.":"Huge leaps, jets and wings are only in the jobs that have them.";
     if(key=="free_build")return value=="on"?"Free build: structures can stand anywhere, on each other and inside walls.":"The game's usual rules decide where structures can stand.";
     if(key=="test_mode")return value=="on"?"Test mode: unlimited materials (U), stamina and blood for everyone here. For testing: the game does not play as it should.":
                                "No test mode: the game plays as usual.";

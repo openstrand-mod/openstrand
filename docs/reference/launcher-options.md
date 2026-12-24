@@ -292,6 +292,7 @@ Host-facing. The launcher exposes all of them in **Server owner** (a list of the
 | `world` | Server world or the save's world plus the server's | Server owner (list and value) | host |
 | `cargo`, `enemies`, `lockers`, `together`, `board`, `contracts` | What group play shares: cargo, enemies, lockers, deliveries together, the delivery board, contracts | Server owner (list and value) | host |
 | `free_build` | Structures can stand anywhere | Server owner (list and value) | host |
+| `powers` | Huge leaps and vehicles that change, for everyone outside a run | Server owner (list and value) | host |
 | `test_mode` | Test mode for everyone on the server | Server owner (list and value) | host |
 | `footpaths`, `footpath_days` | Whose walked paths are shared and how long they last | Server owner (list and value) | host |
 | `stats`, `dashboard` | Whose statistics players see; who reads the web dashboard | Server owner (list and value) | host |
@@ -425,6 +426,7 @@ Every key of [configuration.md](configuration.md) except the [retired keys](conf
 | `offer_strand` | false | on in group play; the server rule offer_old and My strand on this server decide | Supported 2026-11-17 | me |
 | `server_world` | absent | written from the server rules world and free_build | Supported 2026-11-19 | host |
 | `free_build` | false | written from the server rules world and free_build | not tracked | host |
+| `powers` | false | written from the server rule powers | not tracked | host |
 | `chat` | false | on with the notice token; the server rule chat decides | Supported 2026-11-19 | everyone |
 | `player_map` | false | on with the notice token; the server rule map decides | Supported 2026-11-19 | me |
 | `player_hud` | false | on with the notice token; the server rule map decides | Experimental 2026-11-20 | me |

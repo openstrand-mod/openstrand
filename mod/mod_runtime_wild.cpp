@@ -33,6 +33,7 @@ constexpr double Deg=57.29577951308232;
 // has none in the air, stands still for a moment before he is let go, and gets it back a little later. And of the height he fell (live w3): the game's own flags
 // for "nothing hurts him" are his from the moment he leaves the ground until shortly after (godmode.h; 0x28d4297 looks at one of them after its look at the height).
 constexpr uint64_t StandMs=110,LightMs=700;
+constexpr double FreeLeapM=80,FreeWheels=2.5;   // what everyone has outside a run where the server's rule `powers` is on
 mod::truckworks::Want wheelsOf(double k){mod::truckworks::Want w;w.wheels=k;w.torque=k>1?std::min(3.,1+(k-1)*.5):1;w.grip=k>1?std::min(2.5,1+(k-1)*.4):1;return w;}
 std::array<float,9> facing(double yaw){const float s=float(std::sin(yaw/Deg)),c=float(std::cos(yaw/Deg));return {c,-s,0,s,c,0,0,0,1};}   // right, forward, up; yaw clockwise from +y
 }
@@ -327,7 +328,9 @@ std::optional<std::array<double,2>> Runtime::wildAim(const std::string& cannon) 
 // What the job he plays gives him: its forces and powers while it runs, and the machine of the job's vehicle he sits in. All of it ends with the run.
 void Runtime::wildJob(){
     using St=mod::jobs::State;const auto* run=jobGlue?jobGlue->runner():nullptr;const bool on=run&&run->state()==St::Running&&!flyEditing&&mod::jobs::wild(run->job());
-    const std::string key=on?run->digest()+"/"+std::to_string(jobGlue->serial()):std::string();
+    // Outside a run: what the server gives everyone (its rule `powers`). A run has only what its job gives.
+    const bool everywhere=!on&&config.powers&&!flyEditing&&(!run||(run->state()!=St::Running&&run->state()!=St::Held&&run->state()!=St::Suspended));
+    const std::string key=on?run->digest()+"/"+std::to_string(jobGlue->serial()):everywhere?std::string("everywhere"):std::string();
     if(key.empty()&&(!wild||wild->job.empty()))return;
     wildReady();auto& w=*wild;
     if(w.job!=key){
@@ -336,10 +339,12 @@ void Runtime::wildJob(){
         if(!w.job.empty())wildStop("the job is over");
         w.job=key;w.fields.clear();w.can=false;w.tune=mod::leap::Tune();w.parts=mod::machine::Tune();w.want=mod::truckworks::Want();w.drives=0;w.changes=false;
         if(on){w.gainedAt=mod::nowMs();w.leapt=false;const auto& j=run->job();w.fields=mod::forceart::fields(j);w.can=!j.powers.none();w.tune.metres=j.powers.leap;w.tune.again=j.powers.again;w.tune.glide=j.powers.glide;
-            note(("WILD the job has "+std::to_string(w.fields.size())+" forces, leaps of "+std::to_string(j.powers.leap)+" m, "+std::to_string(j.powers.again)+" in the air"+(j.powers.glide?", gliding":"")+"\n").c_str());}}
-    if(!on)return;
+            note(("WILD the job has "+std::to_string(w.fields.size())+" forces, leaps of "+std::to_string(j.powers.leap)+" m, "+std::to_string(j.powers.again)+" in the air"+(j.powers.glide?", gliding":"")+"\n").c_str());}
+        else if(everywhere){w.gainedAt=mod::nowMs();w.can=true;w.tune.metres=FreeLeapM;w.tune.again=1;w.tune.glide=true;note("WILD the server gives everyone leaps, and vehicles that change\n");}}
+    if(!on&&!everywhere)return;
     const uint64_t e=localVehicle.riding?localVehicle.entity:0;if(e==w.drives)return;
     w.drives=e;w.parts=mod::machine::Tune();w.want=mod::truckworks::Want();w.changes=false;if(e)w.gainedAt=mod::nowMs();
+    if(everywhere){if(e){w.has={mod::machine::Jets|mod::machine::Wings,FreeWheels};w.changes=true;w.changer.reset();w.parts.parts=w.changer.parts(w.has);w.want=wheelsOf(1);}return;}
     for(auto& v:jobVehicles)if(e&&v.second.entity==e)for(auto& o:run->job().objects)if(o.id==v.first&&!o.machine.plain()){const auto& m=o.machine;
         w.parts.parts=(m.jets?mod::machine::Jets:0u)|(m.wings?mod::machine::Wings:0u)|(m.hover?mod::machine::Hover:0u);if(m.jets)w.parts.thrust=m.jets;
         w.want=wheelsOf(m.wheels*.1);

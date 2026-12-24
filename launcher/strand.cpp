@@ -190,6 +190,7 @@ void usePolicy(Session& s,const Policy& p){
     {characters::Rule r;std::string why;
      if(characters::parseRule(p.value("characters"),r,why)&&r.kind!=characters::Rule::Kind::All)s.serverCharacters=characters::formatRule(r);}
 #endif
+    s.serverPowers=p.value("powers")=="on";
     s.openPlay=p.value("open_play")=="on";s.openPublish=s.openPlay&&p.value("jobs")=="everyone";
     s.jobRulesServer=p.server;s.jobActions=p.value("job_actions");s.jobSaves=p.value("job_saves")=="on";
     s.jobFallback=p.value("job_fallback")=="on";s.jobBoard=p.value("job_board")=="on";s.jobHostile=p.value("hostile")=="on";s.jobHostileDamage=p.value("hostile_damage").empty()?"stamina":p.value("hostile_damage");

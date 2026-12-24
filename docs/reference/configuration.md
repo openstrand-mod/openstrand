@@ -117,6 +117,7 @@ With `job_token`, the server's job policy wins over `job_actions`, `job_saves` a
 | `build_social` | bool | false | Builder names and likes on structures built at once | [doc](features/live-build.md#builder-names-and-likes-on-received-structures) |
 | `server_world` | string, 4..32 letters and digits | absent | The server's id: only its structures stand in the world | [doc](features/server-world.md) |
 | `free_build` | bool | false | Every rule on where a structure may stand is off | [doc](features/free-build.md) |
+| `powers` | bool | false | Huge leaps, gliding and vehicles that change (jets, wings, giant wheels) for this player everywhere outside a run | [doc](../design/wild.md) |
 | `chat` | bool | false | Y: text chat through the server | [doc](features/chat.md#text-chat) |
 | `quick_chat` | bool | false | Hold X: a wheel of eight fixed lines | [doc](features/chat.md#quick-chat-in-group-play) |
 | `player_map` | bool | false | The other players on the game's map; presence to the relay while alone | [doc](features/player-map.md#players-on-the-map) |
@@ -378,6 +379,7 @@ Values and combinations:
 - `strand_token requires strand_notices, offer_strand, chat, player_map, server_world, lost_cargo_notices, group_footpaths, group_markers, player_stats, travel, group_voidouts, group_ziplines, group_roster or player_colours`
 - `lost_cargo_notices requires online_server (http://ADDRESS:PORT[/PREFIX]/auth/ds) and strand_token`
 - `free_build requires the game provider and game_thread`
+- `powers requires the game provider and game_thread`
 - `player_hud requires player_map`
 - `player_map requires online_server and strand_token`
 - `player_map requires the game provider and game_thread`

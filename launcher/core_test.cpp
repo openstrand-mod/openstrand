@@ -184,6 +184,7 @@ int main(int argc,char** argv) {
         require_exit_msg(!hc.testMode.on,"no test mode unless the server's rules say so");
         require_exit_msg(!hc.freeBuild,"no free build unless the server's rules say so");
         {auto rules=h;rules.serverFreeBuild=true;require_exit_msg(mod::parseConfig(launcher::config(rules)).freeBuild,"the server's rule reaches its games");}
+        {auto rules=h;require_exit_msg(!mod::parseConfig(launcher::config(rules)).powers,"powers only where the server has them");rules.serverPowers=true;require_exit_msg(mod::parseConfig(launcher::config(rules)).powers,"powers for everyone");}
         {auto own=h;own.testMode=true;require_exit_msg(!mod::parseConfig(launcher::config(own)).testMode.on,"the player's own choice does not put a group game in test mode");
          auto rules=h;rules.serverTestMode=true;auto t=mod::parseConfig(launcher::config(rules)).testMode;
          require_exit_msg(t.on&&t.materialsKey==0x55&&t.stamina&&t.blood,"the server's rules put every game there in test mode (U, stamina, blood)");}
@@ -327,7 +328,9 @@ int main(int argc,char** argv) {
             auto free=st::parsePolicy(doc.substr(0,doc.size()-2)+R"(,{"key":"free_build","value":"on","preset":"off","text":"Free build."}]})");
             st::usePolicy(g,free);require_exit_msg(g.serverFreeBuild,"free_build on: the game starts with it");
             auto usual=st::parsePolicy(doc.substr(0,doc.size()-2)+R"(,{"key":"free_build","value":"off","preset":"off","text":"Usual."}]})");
-            st::usePolicy(g,usual);require_exit_msg(!g.serverFreeBuild,"free_build off: not");
+            st::usePolicy(g,usual);require_exit_msg(!g.serverFreeBuild&&!g.serverPowers,"free_build off: not");
+            auto powers=st::parsePolicy(doc.substr(0,doc.size()-2)+R"(,{"key":"powers","value":"on","preset":"jobs","text":"Powers."}]})");
+            st::usePolicy(g,powers);require_exit_msg(g.serverPowers,"powers on: the game starts with them");
             require_exit_msg(!g.serverVoice,"no voice setting: off");
             auto voiceOn=st::parsePolicy(doc.substr(0,doc.size()-2)+R"(,{"key":"voice","value":"on","preset":"off","text":"Proximity voice chat is on for players within 30 m."}]})");
             st::usePolicy(g,voiceOn);require_exit_msg(g.serverVoice&&voiceOn.text().find("30 m")!=std::string::npos,"voice on: launcher knows and join screen says so");

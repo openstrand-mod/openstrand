@@ -123,7 +123,7 @@ Every group start writes `mod.json` without `peer`:
 | `quick_chat` | Per the player's `quick_chat` setting, with a notice token |
 | `jobs`, `strandbox`, `job_token` | With **Publish jobs from Strandbox on group servers (opt-in)** and a job token |
 | `route` | When a challenge is chosen on the Challenges tab |
-| `free_build`, `test_mode` | Per the server's rules (`test_mode` never from the launcher's own settings) |
+| `free_build`, `powers`, `test_mode` | Per the server's rules (`test_mode` never from the launcher's own settings) |
 
 ### Job publishing opt-in
 

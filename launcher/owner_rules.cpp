@@ -44,6 +44,8 @@ std::vector<Rule> build() {
         {{"save","the save's structures stay, the server's are added"},{"server","only the server's stand; the save's are hidden while playing here"}}));
     r.push_back(choice("free_build","Free build",G::Building,"Switches off the game's rules on where a structure may stand.",
         {{"off","the game's usual rules"},{"on","structures can stand anywhere, on each other and inside walls"}}));
+    r.push_back(choice("powers","Powers for everyone",G::Building,"Whether everyone can leap far and glide, and give any vehicle giant wheels, jets and wings.",
+        {{"jobs","only in the jobs that have them"},{"on","everyone, everywhere outside a run"}}));
     r.push_back(choice("cargo","Shared cargo and vehicles",G::Building,"Whether cargo and vehicles one player leaves lie there for the others.",
         {{"on","shared"},{"off","each player's stay in their own world"}}));
     r.push_back(choice("world_cargo","Shared world cargo",G::Building,"Whether cargo lying in the world (lost and generated cargo, and what MULEs carry) is one set for all players. Needs shared cargo on.",

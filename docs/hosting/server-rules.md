@@ -90,6 +90,7 @@ openstrand-server policy --data world.json [--preset friends|solo|public] [--set
 | `enemies` | `on`, `off` | `on` | `off` | `on` |
 | `lockers` | `on`, `off` | `on` | `off` | `on` |
 | `free_build` | `off`, `on` | `off` | `off` | `off` |
+| `powers` | `jobs`, `on` | `jobs` | `jobs` | `jobs` |
 | `together` | `on`, `off` | `on` | `off` | `on` |
 | `test_mode` | `off`, `on` | `off` | `off` | `off` |
 | `footpaths` | `everyone`, `members`, `nobody` | `everyone` | `nobody` | `members` |
@@ -177,6 +178,9 @@ openstrand-server policy --data world.json [--preset friends|solo|public] [--set
 - **`enemies`**: shares MULE downs, camp alarms, BT gazers, rain, boss replays, voidout craters and MULE positions.
 - **`lockers`**: shares facility and postbox shared-locker deposits through the game's mission calls.
 - **`free_build`**: instructs joining launchers to disable the game's structure-placement restrictions.
+- **`powers`**: huge leaps, jets, wings and giant wheels. `jobs`: only in the jobs that have them. `on`: everyone who joins
+  can leap far and glide, and can change any vehicle into such a machine, everywhere outside a run; a run has only what
+  its job gives, so boards stay fair.
 - **`story_cases`**: Story cargo. `players` uses each player's own sharing setting; `off` stops
   story-case sharing for everyone; `on` makes every player with `group_orders` enabled share without a local
   `share_story_cases` setting. Players share by default (`share_story_cases` follows `group_orders` and the case ledger). A mod without `group_orders` cannot start sharing and logs that once.

@@ -299,7 +299,7 @@ std::string config(const Session& s) {
             +(s.jobToken.empty()?std::string():",\"jobs\":true,\"strandbox\":true"+strandboxKey(s)+",\"job_token\":\""+s.jobToken+"\"")
 #endif
 #ifndef MUTANT_GROUP_TEST_OWN
-            +(s.serverFreeBuild?",\"free_build\":true":"")
+            +(s.serverFreeBuild?",\"free_build\":true":"")+(s.serverPowers?",\"powers\":true":"")
             +(s.serverTestMode?TestModeConfig:"")   // the server's rules, shown before the game started
 #else
             +(s.testMode?TestModeConfig:"")

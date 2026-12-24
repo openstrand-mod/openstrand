@@ -368,6 +368,7 @@ int main() {
       assert(refused(withKeys(game,"\"game_service\":true")));   // alone there is comfort.dll for that, not this
       for(auto tool:{"\"debug_menu\":true","\"test_mode\":{}","\"lab_godmode\":true"})assert(refused(withKeys(withKeys(all,"\"game_service\":true"),tool)));
       {auto h=mod::parseConfig(withKeys(all,"\"game_service\":true,\"hostile\":true,\"hostile_key\":71"));assert(!h.hostile&&!h.hostileKey&&h.serviceOff.size()==23);}
+      {auto w=mod::parseConfig(withKeys(all,"\"game_service\":true,\"powers\":true"));assert(!w.powers&&w.serviceOff.size()==23);}
       // The lab's stand-in for that service: this PC only, and only in this mode.
 #ifndef COOP_RELEASE
       assert(mod::parseConfig(withKeys(all,"\"game_service\":true,\"game_service_stand_in\":\"http://127.0.0.1:49300/s/auth/ds\"")).serviceStandIn=="http://127.0.0.1:49300/s/auth/ds");
@@ -378,6 +379,7 @@ int main() {
      // What the game is told (strand_notices.h): with online_server and the notice token the launcher took; nothing alone.
      {auto online=withKeys(game,"\"online_server\":\"http://10.1.2.3:49100/w77/t/T1/auth/ds\"");
       assert(mod::parseConfig(withKeys(game,"\"free_build\":true")).freeBuild);
+      assert(mod::parseConfig(withKeys(game,"\"powers\":true")).powers&&!mod::parseConfig(game).powers);
       {auto seen=mod::parseConfig(withKeys(online,"\"player_map\":true,\"strand_token\":\"abcDEF123\""));assert(seen.playerMap&&!seen.chat);
        assert(refused(withKeys(online,"\"player_map\":true"))&&refused(withKeys(game,"\"player_map\":true,\"strand_token\":\"abc\"")));}
       // Map markers shared (groupmarkers.h): the same server and token, group play only.
