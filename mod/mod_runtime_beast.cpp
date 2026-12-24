@@ -302,6 +302,7 @@ bool Runtime::beastLine(const std::vector<std::string>& v,std::ostringstream& o,
         std::vector<std::pair<double,mod::btprobe::Ref>> near;for(auto& r:all)if(r.entity)if(const auto at=mod::btprobe::placeOf(*sampler,r);at&&me.pose.available)near.push_back({std::hypot((*at)[0]-me.pose.position[0],(*at)[1]-me.pose.position[1]),r});
         std::sort(near.begin(),near.end(),[](auto& a,auto& b){return a.first<b.first;});
         for(auto& [m,r]:near)if(m<400)o<<" | "<<mod::btprobe::kindName(r.kind)<<" type "<<int(r.type)<<" id "<<std::hex<<r.id<<" entity "<<r.entity<<" actor "<<r.actor<<std::dec<<" "<<int(m)<<" m";
+        for(auto& [m,r]:near)if(m<400&&r.kind==mod::btprobe::Kind::Catcher)if(const auto at=mod::btprobe::placeOf(*sampler,r))o<<std::setprecision(2)<<" | catcher type "<<int(r.type)<<" at "<<(*at)[0]<<" "<<(*at)[1]<<" "<<(*at)[2];
         if(what=="list")return true;
         const mod::btprobe::Ref* one=nullptr;for(auto& [m,r]:near)if(!one&&r.kind==mod::btprobe::Kind::Catcher&&(v.size()<3||int(r.type)==int(num(2,3))))one=&r;
         if(!one){o<<" | none of that kind";return true;}

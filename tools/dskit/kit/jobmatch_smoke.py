@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Two copies in the two kinds of job Strandbox makes from the air (docs/reference/features/strandbox.md; mod feature
-jobs). Usage: jobmatch_smoke.py TAG [--dry|--plan] (dskit smoke jobmatch TAG). JOBMATCH_PARTS=match,delivery,online,find picks; teams alone: three copies.
+jobs). Usage: jobmatch_smoke.py TAG [--dry|--plan] (dskit smoke jobmatch TAG). JOBMATCH_PARTS=match,delivery,online,find picks (wild: the wild things); teams alone: three copies.
 
 match     a race with one capture zone 40 m east of the start, first to 40 points, in a storm, a shelter and a truck
           placed: s0 alone in the zone scores and s1 sees his points; s1 in it too: neither scores; s1 out again: s0 gets
@@ -21,6 +21,8 @@ chain     a convoy: a second group waits until the first is beaten (by s0) and s
 rival     a match: s0 comes into the zone first, and the group it brings stands in s1's game and not in his own; s1 comes there too, and s0 gets one.
 publish   a match built from the air and published there, as a player without the debug menu does it.
 starters  the jobs of a new server (STARTERS: their folder): put on the real ground, started, nothing refused.
+wild      a convoy with a truck that has jets, wings and five wagons, and a titan to ride: s1 sees s0's truck with all of it; s0 climbs on the titan and
+          walks it, and s1's titan goes where it goes; its strike throws s1; s1 rides along, and has the titan when s0 gets off.
 teams     three copies, two sides: a mate's points count for both, two mates in the zone score once, the other side stops them,
           one mate is knocked out and comes back, and the two win. dskit trio deploy TAG first.
 PASS: every check of the parts run; both alive. Saves compared and slots verified by the standard ending."""
@@ -65,6 +67,10 @@ JOBS['chain'] = job('Smoke chain', checkpoints=[dict(id='c1', name='End', at=at(
                     stages=[dict(id='s1', objectives=[dict(reach=['c1'], order=True, by='any')])])
 JOBS['rival'] = job('Smoke trouble', modes=['race'], areas=JOBS['match']['areas'], stages=[dict(id='s1', objectives=[dict(points=dict(to=600, seconds=900))])],
                     objects=[dict(id='o1', asset='mule', count=3, at=at(-25, 25), spread=5, options=dict(aware='calm', formation='line', games='rival'))], triggers=[dict(id='t1', when=dict(enter='z1'), do=[dict(place=['o1'])])])
+JOBS['wild'] = job('Smoke wild', format=5, powers=dict(leap=80, again=1, glide=True), checkpoints=[dict(id='c1', name='End', at=at(0, 900), radius=10)],
+                   objects=[dict(id='o1', asset='truck', at=at(14, 0), yaw=180, machine=dict(jets=30, wings=True, train=5)),
+                            dict(id='o2', asset=os.environ.get('WILD_MONSTER', 'titan'), count=1, at=at(0, 80), behaviour='roam', options=dict(lead='ride', games='all'))],
+                   triggers=[dict(id='t1', when=dict(near=200), do=[dict(place=['o2'])])], stages=[dict(id='s1', objectives=[dict(reach=['c1'], order=True, by='any')])])
 WAY = [(0, 0), (42, 8), (38, -30), (-30, -34)]        # a race over three checkpoints, on the flat ground
 JOBS['best'] = job('Smoke ridge run', modes=['race'], checkpoints=[dict(id=f'c{i}', name=n, at=at(*WAY[i]), radius=7) for i, n in ((1, 'Halfway'), (2, 'The bend'), (3, 'The end'))],
                    stages=[dict(id='s1', objectives=[dict(reach=['c1', 'c2', 'c3'], order=True, by='any')])])
@@ -82,6 +88,7 @@ def configure(c, slot):
         token = live.http('POST', '/coop/job-token', {'player': ACCOUNTS[slot], 'publish': True}, header='X-Coop-Job-Token').get('token', '')
         check(f'job_token_s{slot}', bool(token))
         c.update(online_server=f'http://127.0.0.1:{live.port}/{live.key}/k/{ACCOUNTS[slot]}/auth/ds', job_token=token)
+    if 'wild' in PARTS: c.update(passenger_key=0x4a, others_vehicles=True)
     if {'publish', 'trial', 'change', 'together', 'best'} & set(PARTS): c.update(strandbox=True)
     if {'find', 'publish', 'events', 'trial', 'under', 'change', 'together', 'best'} & set(PARTS): c.update(job_finder=True, hostile_key=0x55)
 
@@ -493,6 +500,36 @@ def starters():
         time.sleep(3)
 
 
+def wild():
+    """One plays, the other watches: a machine and a monster of the job in both games (docs/design/wild.md)."""
+    m = begin('wild', 'coop'); said = lambda s, rx, seconds, at0=0: until(lambda: re.search(rx, log(s)[max(m[s], at0):], re.M), seconds)
+    place = lambda s, x, y, h, z=.6: ds(s, 'cmd', 'puppet.ride', 'place', f'{x:.2f}', f'{y:.2f}', f'{Z + z:.2f}', f'{h:g}')
+    check('truck_in_both', bool(both(r'^JOBVEHICLE o1 stands there', 30, m))); check('monster_in_both', bool(both(r'^SPAWNREG group \d+ \w+ ready', 60, m)))
+    place(1, X + 34, Y - 25, 270)
+    for dx, h in ((2.4, 180), (-2.4, 0)):
+        place(0, X + 14 + dx, Y - .8, h); time.sleep(2); live.pad_done(0, ('key F 300', 'wait 9000'))
+        if said(0, r'^RIDE local kind=2', 1): break
+    check('s0_drives', bool(said(0, r'^RIDE local kind=2', 1))); live.pictures('wild-in')
+    check('s1_told_of_the_machine', bool(said(1, r"^WILD another player's machine: jets wings, 5 wagons", 10)))
+    ds(0, 'pad', 'key W 1500', 'key W+SHIFT 2500', 'key S 2500', 'wait 100'); time.sleep(1.3); live.pictures('wild-jets'); time.sleep(1.6); live.pictures('wild-fast'); time.sleep(5)
+    live.pad_done(0, ('key F 300', 'wait 5000'))
+    # The monster.
+    led = lambda s: re.findall(r'^BEAST led at (\S+) (\S+) (\S+) yaw (\S+)', log(s)[m[s]:], re.M); near = lambda s: re.findall(r'^WILD beast list .*?catcher type \d+ .*? at (-?[\d.]+) (-?[\d.]+) ', log(s)[m[s]:], re.M)
+    goto(0, 0, 64); goto(1, 26, 60); time.sleep(9); j = 'key J 200'; ds(0, 'pad', j); live.require('s0_leads_it', bool(said(0, r'^BEAST led: ', 10)))
+    ds(0, 'cmd', 'puppet.wild', 'beast', 'watch', '120000'); time.sleep(2); live.pictures('wild-on-it')
+    ds(0, 'pad', 'key W 4000', 'key W+D 3000', 'wait 100'); time.sleep(3); live.pictures('wild-walks'); time.sleep(7)
+    for s in (0, 1): ds(s, 'cmd', 'puppet.wild', 'beast', 'list')
+    time.sleep(2); a, b = near(0), near(1); report['monster_at'] = [a[-1:], b[-1:]]
+    check('s1_has_it_there', bool(a and b) and math.dist([float(v) for v in a[-1]], [float(v) for v in b[-1]]) < 3)
+    x, y, z, yaw = (float(v) for v in led(0)[-1]); r = math.radians(yaw); place(1, x + math.sin(r) * 14, y + math.cos(r) * 14, yaw + 180, z - Z + .5); time.sleep(3); mark = len(log(1))
+    ds(0, 'pad', 'click L'); check('its_strike_throws_s1', bool(said(1, r'^BEAST its strike throws him', 8, mark))); live.pictures('wild-strike'); time.sleep(6)
+    x, y, z, yaw = (float(v) for v in led(0)[-1]); place(1, x + 9, y, 270, z - Z + .5); time.sleep(3); ds(1, 'pad', j); check('s1_rides_along', bool(said(1, r'^BEAST rides along: ', 10))); time.sleep(1)
+    ds(0, 'pad', 'key W+SHIFT 4000'); time.sleep(2); live.pictures('wild-two'); time.sleep(4)
+    ds(0, 'pad', j); check('s1_has_it_now', bool(said(1, r'^BEAST led: ', 10))); time.sleep(2); live.pictures('wild-taken-over')
+    ds(1, 'pad', j); time.sleep(4); report['wild'] = [re.findall(r'^(?:BEAST|WILD) (?!led at|sam|truck).*$', log(s)[m[s]:], re.M)[-40:] for s in (0, 1)]
+    for s in (0, 1): ds(s, 'cmd', 'puppet.job', 'abandon')
+
+
 def teams():
     """Three players, two sides: two of them are mates."""
     m = begin('teams', 'race')
@@ -521,7 +558,7 @@ try:
     live.setup(configure, (*on('hostile=on', 'online', 'find', 'publish', 'events', 'trial', 'under', 'change'), *on('open_play=on', 'find', 'publish', 'events', 'trial', 'under', 'change', 'best'), *on('job_events=2', 'events')), before_launch=write_jobs)
     for slot in ALL: ds(slot, 'cmd', 'puppet.ride', 'on')
     time.sleep(3)
-    for part in PARTS: dict(match=match, delivery=delivery, online=online, teams=teams, find=find, starters=starters, events=events, publish=publish, chain=chain, rival=rival, trial=trial, late=late, under=under, change=change, together=together, best=best)[part]()
+    for part in PARTS: dict(match=match, delivery=delivery, online=online, wild=wild, teams=teams, find=find, starters=starters, events=events, publish=publish, chain=chain, rival=rival, trial=trial, late=late, under=under, change=change, together=together, best=best)[part]()
     check('alive', live.alive())
 except (Exception, SystemExit, KeyboardInterrupt):
     live.ok = False

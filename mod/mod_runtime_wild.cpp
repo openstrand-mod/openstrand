@@ -282,6 +282,7 @@ void Runtime::wildRigs(uint64_t now){
     // The machines of the others: their games say what they have (drivewire.h), on the vehicle that shows them here. One that was left keeps what it had.
     if(anchor.entity)for(auto& v:riderVehicles()){const auto h=v.owner?driveLast.find(v.owner):driveLast.end();if(h==driveLast.end()||h->second.extra.plain())continue;
         const auto& x=h->second.extra;const bool drives=now<h->second.at+1500;Wild::Carrier c;if(const auto had=w.carriers.find(v.entity);had!=w.carriers.end())c=had->second;
+        if(!c.at||c.parts!=x.parts||c.wheels!=x.wheels||c.wagons!=x.wagons)note((std::string("WILD another player's machine:")+(x.parts&mod::machine::Jets?" jets":"")+(x.parts&mod::machine::Wings?" wings":"")+(x.parts&mod::machine::Hover?" cushion":"")+", "+std::to_string(x.wagons)+" wagons, wheels "+std::to_string(x.wheels)+"\n").c_str());
         c.kind=v.kind;c.parts=x.parts;c.wheels=x.wheels;c.wagons=x.wagons;c.wings=x.wings;c.flame=drives?x.flame:0;if(const auto p=mod::puppet::readEntityPose(*sampler,v.entity);p.available&&p.coherent)c.at=mod::puppet::transform(p);
         if(c.wheels!=mod::forcekinds::WheelsOwn)wildNumbers(v.entity,wheelsOf(c.wheels*.1));keep[v.entity]=c;}
     if(w.vehicle&&w.parts.parts&&localVehicle.riding)keep[w.vehicle]=w.carriers[w.vehicle];   // the lab gives any vehicle parts
