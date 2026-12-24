@@ -49,7 +49,7 @@ struct Runtime::Wild {
     std::map<uint64_t,Carrier> carriers;std::optional<mod::scenery::Api> rigApi;std::optional<mod::scenery::Set> rigs;bool rigTried=false;std::map<std::string,mod::puppet::Transform> rigFirst;
     // The lab: what is pressed for him, and for how long.
     mod::leap::In press,asked;uint64_t pressUntil=0;mod::machine::Hands hands;uint64_t handsUntil=0;uint64_t traceUntil=0,tracedAt=0;double top=0;
-    std::string cannon;std::array<double,3> cannonAt{};uint64_t loadedAt=0,firedAt=0,standsUntil=0,lightUntil=0;uint64_t safeParams=0;uint32_t safeBits=0;int safePins=-1;std::array<std::array<double,3>,2> muzzle{};   // the cannon he lies in; the last shot: its mouth and which way
+    std::string cannon;std::array<double,3> cannonAt{};uint64_t loadedAt=0,firedAt=0,standsUntil=0,lightUntil=0;double fell=0;uint64_t safeParams=0;uint32_t safeBits=0;int safePins=-1;std::array<std::array<double,3>,2> muzzle{};   // the cannon he lies in; the last shot: its mouth and which way
     std::string job;uint64_t drives=0;            // whose forces and powers these are (a run's digest and number, "" none); the job's vehicle whose machine is on
     uint64_t padAt=0,gainedAt=0;bool leapt=false,flew=false;      // when a controller was last used; when he got what he has now; he has done it once: no more words about it
     uint64_t frameAt=0;std::string said;std::optional<std::array<double,2>> look;   // where the camera looks: degrees clockwise from +y, and up
@@ -72,10 +72,19 @@ void Runtime::wildWeight(uint64_t porter,std::optional<float> share){
     if(share){const float f=std::clamp(*share,0.f,20.f);const uint8_t yes=1;if(now!=f)liveWrite(mover+wp::MoverWeight,&f,4);if(!on)liveWrite(mover+wp::MoverOwnWeight,&yes,1);w.weighed=mover;}
     else if(w.weighed==mover){const float one=1;const uint8_t no=0;liveWrite(mover+wp::MoverWeight,&one,4);liveWrite(mover+wp::MoverOwnWeight,&no,1);w.weighed=0;}
 }
+// How far he has fallen, by the game's reckoning: from the place where his fall began (mover+0x220, x y z) to where he is, or what +0xe4 says if that is more
+// (0x36072b0). It begins anew in every frame of a flight. The height it had: for the log.
+double Runtime::wildFall(uint64_t porter,const std::array<double,3>& at){
+    uint64_t mover=0,vt=0;if(!sampler||!liveWriteReady()||!sampler->read(porter+mod::game::Entity::Mover,&mover,8)||!mover||!sampler->read(mover,&vt,8)||vt!=sampler->base+mod::game::DSPlayerMover::Vtable)return -1;
+    std::array<double,3> from{};float least=0;if(!sampler->read(mover+mod::wildpins::MoverFallFrom,from.data(),24)||!sampler->read(mover+mod::wildpins::MoverFallLeast,&least,4))return -1;
+    const double high=std::max(from[2]-at[2],double(least));
+    if(from!=at)liveWrite(mover+mod::wildpins::MoverFallFrom,at.data(),24);
+    if(least!=0){const float none=0;liveWrite(mover+mod::wildpins::MoverFallLeast,&none,4);}
+    return high;}
 // Nothing hurts him, or as before: only the flags set here are taken back.
 void Runtime::wildSafe(uint64_t porter,bool on){
     auto& w=*wild;namespace gm=mod::godmode;if(!sampler||(!on&&!w.safeBits))return;
-    if(w.safePins<0)w.safePins=gm::pins(*sampler);
+    if(w.safePins<0){w.safePins=gm::pins(*sampler);if(!w.safePins)note("WILD he can be hurt as he lands: the game's flags are not where this build has them\n");}
     const auto p=w.safePins?gm::porter(*sampler,porter):std::nullopt;if(!p){if(!on)w.safeBits=0;return;}
     if(on){if(w.safeParams!=p->params){w.safeParams=p->params;w.safeBits=0;}
         const uint32_t miss=gm::Held&~p->flags;if(!miss)return;
@@ -154,6 +163,8 @@ void Runtime::wildFrame(){
     // His weight on his own feet: the place's, or what the lab says.
     if(!w.held&&w.lightUntil&&now>=w.lightUntil)w.lightUntil=0;
     wildSafe(anchor.entity,w.held||w.lightUntil);
+    if(w.held||w.lightUntil){const double high=wildFall(anchor.entity,w.held?w.leaper.at():sam);w.fell=std::max(w.fell,high);}
+    if(o.landed||(w.lightUntil&&now+20>=w.lightUntil)){const auto p=mod::godmode::porter(*sampler,anchor.entity);std::ostringstream t;t<<"WILD the game counted a fall of "<<w.fell<<" m; flags "<<std::hex<<(p?p->flags:0)<<std::dec<<", blood "<<(p?p->blood:-1)<<"\n";note(t.str().c_str());if(!o.landed)w.fell=0;}
     if(w.held||w.lightUntil)wildWeight(anchor.entity,0.f);
     else if(w.weight)wildWeight(anchor.entity,w.weight);else if(pull.weight!=1)wildWeight(anchor.entity,float(pull.weight));else if(w.weighed)wildWeight(anchor.entity,std::nullopt);
     if(now<w.traceUntil&&now>=w.tracedAt+100){w.tracedAt=now;std::ostringstream t;t<<std::fixed<<std::setprecision(2)<<"WILD sam "<<sam[0]<<" "<<sam[1]<<" "<<sam[2]<<" phase "<<int(w.leaper.phase())<<" at "<<w.leaper.at()[0]<<" "<<w.leaper.at()[1]<<" "<<w.leaper.at()[2]<<" held "<<w.held

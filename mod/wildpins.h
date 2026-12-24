@@ -5,7 +5,7 @@
 namespace mod::wildpins {
 // Sam's mover (HumanoidMover): his own share of the world's gravity, used instead of the world's while the byte beside it is set
 // (0x3607c20 reads the pair; the world's own is [[0x578c140]+0x98] times the vector at +0x180).
-constexpr uint64_t MoverWeight=0x160,MoverOwnWeight=0x164,MoverRise=0x140,MoverFall=0x274,WeightRead=0x3607c20;
+constexpr uint64_t MoverWeight=0x160,MoverOwnWeight=0x164,MoverRise=0x140,MoverFall=0x274,MoverFallFrom=0x220,MoverFallLeast=0xe4,WeightRead=0x3607c20;
 // The world's gravity: its factor, then the call that tells the physics (0x1c13680 is the script's way to the same two steps).
 constexpr uint64_t World=0x578c140,WorldFactor=0x98,WorldGravity=0x180,WorldTell=0x1c29d50;
 inline const codepins::Table& weight(){static const codepins::Table t={

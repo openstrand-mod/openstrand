@@ -11,6 +11,14 @@ WILD = r'^WILD '
 SAM = re.compile(r'^WILD sam (\S+) (\S+) (\S+) phase (\d) at (\S+) (\S+) (\S+) held (\d) mover (-?\d+)', re.M)
 TRUCK = re.compile(r'^WILD truck (\S+) (\S+) (\S+) kmh (\S+) v (\S+) (\S+) (\S+) gap (\S+) wings (\S+) flame (\S+) carried (\S+) nose (\S+) (\S+) (\S+) up (\S+)', re.M)
 
+def alive(p):
+    """He is in the world again: a step after one he died in waits for the way back from the Seam."""
+    if p.dry: return
+    for _ in range(60):
+        rec, _new = p.command('is he in the world', 'puppet.ui', ['state'], r'^UI state: ', capture=r'^UI state: ', kind='native', stop=False)
+        if any(l.startswith('UI state: gameplay') for l in rec['lines'][-1:]): return
+        p.sleep(5)
+
 def wild(p, what, *line, **k): return p.command(what, 'puppet.wild', [str(x) for x in line], k.pop('expect', WILD), capture=WILD, kind='native', stop=False, **k)
 def rows(p, mark, pattern): return [tuple(float(v) for v in m) for m in pattern.findall('' if p.dry else p.log()[mark:])]
 
@@ -27,12 +35,13 @@ def sam(p):
 
 def leap(p):
     # 80 m from standing, held and moved the whole way, unhurt; a picture on the way up, at the top and down again.
+    alive(p)
     p.ride('goto', *OUTDOORS); wild(p, 'he may leap', 'leap', 80, 0, 1); p.pad('awake', 'tap C', 'wait 900', 'tap C', 'wait 900'); p.command('his blood', 'puppet.cargo', ['godmode', 'status'], r'^GODMODE ', capture=r'^GODMODE ', stop=False)
     for name, yaw, pitch in (('flat', 180, 0), ('high', 180, 35)):
         mark = p.mark(); wild(p, 'watched', 'trace', 14000); wild(p, f'{name}: a whole charge', 'press', 1100, yaw, pitch); p.sleep(1.5); p.shot(f'leap-{name}-up'); p.sleep(.9); p.shot(f'leap-{name}-top'); p.sleep(1.2); p.shot(f'leap-{name}-down'); p.sleep(8); p.shot(f'leap-{name}-landed')
         r = rows(p, mark, SAM); air = [x for x in r if x[3] >= 2]
         got = dict(metres=round(math.dist(r[0][:2], r[-1][:2]), 1), top=round(max(x[2] for x in r) - r[0][2], 1), seconds=round(len(air) / 10, 1), off=round(max((math.dist(x[:3], x[4:7]) for x in air), default=0), 2)) if r else None
-        p.report.setdefault('leaps', {})[name] = got; print('  ', name, got)
+        p.report.setdefault('leaps', {})[name] = got; print('  ', name, got); p.sleep(3); alive(p)
     wild(p, 'enough', 'off')
 
 def into_truck(p):
@@ -53,6 +62,7 @@ def drive(p, what, *keys, trace=8000):
     p.report.setdefault('drives', {})[what] = got; print('  ', what, got); return got
 
 def numbers(p):
+    alive(p)
     into_truck(p); p.shot('truck-in'); wild(p, 'its own numbers', 'status'); drive(p, 'as it is', 'key W 6000', 'key S 1500', 'wait 800')
     for k in (2, 3.5):
         wild(p, f'wheels {k} times', 'truck', 'wheels', k, 1, 1.5); p.sleep(3); p.shot(f'truck-wheels-{str(k).replace(".", "")}'); wild(p, 'its numbers now', 'status'); drive(p, f'wheels {k}', 'key W 6000', 'key S 1500', 'wait 800'); p.shot(f'truck-wheels-{str(k).replace(".", "")}-driven')
@@ -60,12 +70,14 @@ def numbers(p):
 
 def jets(p):
     # The driver's own keys: the booster burns the jets, on the plain by the lake.
+    alive(p)
     if not p.report.get('truck_at'): into_truck(p)
     wild(p, 'its own wheels', 'truck', 'off'); wild(p, 'jets', 'truck', 'jets', 'on', 26); mark = p.mark(); wild(p, 'watched', 'trace', 14000)
     p.pad('W and the booster', 'key W 1500', 'key W+SHIFT 6000', 'wait 100', wait=False); p.sleep(3.5); p.shot('truck-jets-3s'); p.sleep(3); p.shot('truck-jets-6s'); p.sleep(6)
     r = rows(p, mark, TRUCK); p.report['jets'] = dict(kmh=max(x[3] for x in r), metres=round(math.dist(r[0][:2], r[-1][:2])), up=min(x[14] for x in r)) if r else None; print('   jets', p.report['jets']); wild(p, 'its numbers', 'status')
 
 def wings(p):
+    alive(p)
     if not p.report.get('truck_at'): into_truck(p)
     wild(p, 'jets', 'truck', 'jets', 'on', 26); wild(p, 'wings', 'truck', 'wings', 'on'); wild(p, 'unfolded', 'truck', 'unfold'); mark = p.mark(); wild(p, 'watched', 'trace', 40000)
     wild(p, 'it rolls', 'truck', 'hands', 3500, 1, 0, 0, 0, 0, 1); p.sleep(3.2); wild(p, 'pulled up', 'truck', 'hands', 1600, 1, 0, 0, .6, 0, 1); p.sleep(1.6); p.shot('truck-wings-up')
@@ -74,6 +86,7 @@ def wings(p):
 
 def pieces(p):
     # What the rising tar and larger tyres could be made of: a flat piece of tar drawn ten times as large, the one large piece there is, and one moved up in small steps.
+    alive(p)
     x, y, z = (float(v) for v in OUTDOORS); p.ride('goto', *OUTDOORS); show = r'^SCENERY '
     lab = lambda what, *line, **k: p.command(what, 'puppet.environment', ['scenery', *[str(v) for v in line]], k.pop('expect', r'^SCENERY \d+ asked for'), capture=show, kind='native', stop=False, **k)
     lab('nothing of it', 'clear'); wild(p, 'he looks north', 'status'); p.pad('awake', 'tap C', 'wait 900', 'tap C', 'wait 900')
@@ -85,6 +98,7 @@ def pieces(p):
 
 def cannon(p):
     # Into a cannon by walking there, aimed by the look, fired with the jump key.
+    alive(p)
     x, y, z = (float(v) for v in OUTDOORS); p.ride('goto', *OUTDOORS); wild(p, 'nothing yet', 'off'); wild(p, 'a cannon in front of him', 'field', 'cannon', x, y - 9, z, 3, 200, 180, 50); p.pad('awake', 'tap C', 'wait 900', 'tap C', 'wait 900')
     mark = p.mark(); wild(p, 'watched', 'trace', 30000); p.pad('to it', 'key W 5000 until near %g %g 1.6' % (x, y - 9)); p.sleep(1.5); p.shot('cannon-in'); p.pad('looks up', 'mouse 0 -260 700', 'wait 1200'); p.shot('cannon-aimed')
     p.pad('fire', 'key SPACE 150', 'wait 100'); p.sleep(.25); p.shot('cannon-fired'); p.sleep(1.2); p.shot('cannon-flying'); p.sleep(8); p.shot('cannon-landed')
