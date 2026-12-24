@@ -39,6 +39,12 @@ Everyone in a group needs this version, and a server of your own has to be updat
 - **The answer decides.** Enemies, gates, the light, a song or the end of the job can follow from having heard somebody out, or from one answer.
 - **A favour** is a new ready job: somebody sits by a broken truck and needs help, and there are two ways to do it.
 
+### New: cameras in your jobs
+
+- **Scenes like in a film.** Place a camera where you fly, and for some seconds everybody sees what you saw: the camp before one goes in, a gate that opens far away, the boss as it comes. With words under the picture, seven ways to move, three lenses, and several one after the other.
+  [How to use them](docs/players/strandbox.md#cameras).
+- **An opening for your job.** Cameras that nothing is linked with are shown to whoever comes to its start for the first time.
+
 ## Unreleased
 
 Everyone in a group needs this version, and a server of your own has to be updated too. Every entry was seen in the running game on one PC; the ones with more than one player only where it says so.

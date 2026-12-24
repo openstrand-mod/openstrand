@@ -1749,6 +1749,67 @@ Night falls, and most of them sleep. Stay low.	夜幕降临，他们大多睡着
 You have them? Put them down right here.	拿到了吗？就放在这儿。
 Tonight nobody has to go without medicine. Thank you.	今晚没有人会缺药了。谢谢你。
 This way!	这边！
+Camera	摄像机
+For some seconds everybody sees what you see now, with your words under it. By itself it is part of the opening.	几秒钟内，所有人都会看到你现在看到的画面，下方显示你写的文字。单独放置时，它属于开场的一部分。
+How long	时长
+How it moves	运动方式
+Lens	镜头
+Words	文字
+Show it	预览
+What everybody will see. Any key ends it.	所有人都会看到的画面。按任意键即可结束。
+Shown under the picture.	显示在画面下方。
+So many seconds. Several cameras linked with one thing are shown one after the other.	持续多少秒。与同一对象关联的多台摄像机会依次播放。
+From here instead	改为从这里
+Take it	设定
+It stands where you are now, and sees what you see.	它会放在你现在的位置，看到你所看到的。
+At the start	开始时
+When it is told	收到信号时
+Whoever comes to the start of this job for the first time sees it. Link it with an area, a checkpoint, enemies or a person, and it is shown then.	第一次来到这个任务起点的人会看到它。把它与区域、检查点、敌人或某个人物关联，就会在那时播放。
+Once, to whoever sets it off. Not while they drive.	只对触发的人播放一次。驾驶途中不会播放。
+Which way it looks.	朝向哪个方向。
+Up or down	上下角度
+How far up it looks.	向上看多少度。
+Slowly nearer	缓慢推近
+It goes toward what it looks at.	朝着所注视的对象靠近。
+Nothing moves but what is in the picture.	除了画面里的东西，什么都不动。
+Slowly back	缓慢拉远
+More and more comes into sight.	画面里的内容越来越多。
+To the left	向左
+Past what it looks at.	从所注视的对象旁边掠过。
+It rises and looks down more and more.	边上升边越来越向下俯视。
+Round it	环绕
+In a wide curve around what it looks at.	绕着所注视的对象画一道大弧线。
+Wide	广角
+A lot of the land.	能看到大片风景。
+As you see it now.	就像你现在看到的一样。
+Long	长焦
+From far away, close up.	远处的东西，拉到眼前。
+Place it here: it sees what you see	放在这里：拍下你看到的
+Choose	选择
+shown once they are beaten	被击败后播放
+shown when that happens	发生时播放
+no longer shown then	不再播放
+Words under the picture	画面下方的文字
+2 to 20 seconds	2到20秒
+-89 to 89 degrees	-89到89度
+it goes: {1}	运动：{1}
+lens: {1}	镜头：{1}
+looks {1} up	向上看{1}
+under the picture: {1}	画面下方：{1}
+it is shown then	届时播放
+it is no longer shown then	届时不再播放
+it is part of the opening again	又成为开场的一部分
+there is no camera in the job	任务里没有摄像机
+the camera is shown	正在播放摄像机画面
+it sees what you see now	拍下了你现在看到的
+at most 40 cameras	最多40台摄像机
+Skip	跳过
+Answer	回答
+Walk away	走开
+There they are, and they have seen you.	他们就在那里，而且已经看见你了。
+Only two of them are still awake.	只有两个人还醒着。
+A truck, and somebody beside it. Nobody else for miles.	一辆卡车，旁边站着一个人。方圆几公里再无他人。
+Nothing has come this way since the rain began.	自从下起雨，就再没人从这条路经过。
 the camera is not ready	摄像机尚未就绪
 nobody can lead that kind	这种类型无人能操控
 there is no monster	没有怪物

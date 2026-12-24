@@ -1746,6 +1746,67 @@ Night falls, and most of them sleep. Stay low.	La nuit tombe et la plupart dorme
 You have them? Put them down right here.	Vous les avez ? Posez-les juste ici.
 Tonight nobody has to go without medicine. Thank you.	Cette nuit, personne ne manquera de médicaments. Merci.
 This way!	Par ici !
+Camera	Caméra
+For some seconds everybody sees what you see now, with your words under it. By itself it is part of the opening.	Pendant quelques secondes, tout le monde voit ce que vous voyez, avec vos mots en dessous. Seule, elle fait partie de l’ouverture.
+How long	Durée
+How it moves	Mouvement
+Lens	Objectif
+Words	Texte
+Show it	Afficher
+What everybody will see. Any key ends it.	Ce que tout le monde verra. Une touche quelconque l’interrompt.
+Shown under the picture.	Affiché sous l’image.
+So many seconds. Several cameras linked with one thing are shown one after the other.	Autant de secondes. Plusieurs caméras liées à la même chose passent l’une après l’autre.
+From here instead	D’ici plutôt
+Take it	Appliquer
+It stands where you are now, and sees what you see.	Elle se place là où vous êtes et voit ce que vous voyez.
+At the start	Au début
+When it is told	Sur signal
+Whoever comes to the start of this job for the first time sees it. Link it with an area, a checkpoint, enemies or a person, and it is shown then.	Quiconque arrive pour la première fois au début de cette mission la voit. Liez-la à un secteur, un point de passage, des ennemis ou une personne, et elle passera à ce moment-là.
+Once, to whoever sets it off. Not while they drive.	Une fois, pour celui qui la déclenche. Pas pendant qu’il conduit.
+Which way it looks.	Où elle regarde.
+Up or down	Haut ou bas
+How far up it looks.	De combien elle regarde vers le haut.
+Slowly nearer	Approche lente
+It goes toward what it looks at.	Elle avance vers ce qu’elle regarde.
+Nothing moves but what is in the picture.	Seul ce qui est dans l’image bouge.
+Slowly back	Recul lent
+More and more comes into sight.	On en voit de plus en plus.
+To the left	Vers la gauche
+Past what it looks at.	En passant devant ce qu’elle regarde.
+It rises and looks down more and more.	Elle monte et regarde de plus en plus vers le bas.
+Round it	Autour
+In a wide curve around what it looks at.	En large courbe autour de ce qu’elle regarde.
+Wide	Grand angle
+A lot of the land.	Beaucoup de paysage.
+As you see it now.	Comme vous le voyez maintenant.
+Long	Télé
+From far away, close up.	De loin, mais de près.
+Place it here: it sees what you see	Placez-la ici : elle voit ce que vous voyez
+Choose	Choisir
+shown once they are beaten	montrée une fois qu’ils sont battus
+shown when that happens	montrée quand cela arrive
+no longer shown then	n’est plus montrée à ce moment
+Words under the picture	Mots sous l’image
+2 to 20 seconds	De 2 à 20 secondes
+-89 to 89 degrees	De -89 à 89 degrés
+it goes: {1}	mouvement : {1}
+lens: {1}	objectif : {1}
+looks {1} up	regarde {1} vers le haut
+under the picture: {1}	sous l’image : {1}
+it is shown then	elle est montrée à ce moment
+it is no longer shown then	elle n’est plus montrée à ce moment
+it is part of the opening again	elle fait de nouveau partie de l’ouverture
+there is no camera in the job	il n’y a pas de caméra dans la mission
+the camera is shown	la caméra est montrée
+it sees what you see now	elle voit ce que vous voyez
+at most 40 cameras	40 caméras au maximum
+Skip	Passer
+Answer	Répondre
+Walk away	S’éloigner
+There they are, and they have seen you.	Les voilà, et ils vous ont vu.
+Only two of them are still awake.	Seuls deux d’entre eux sont encore éveillés.
+A truck, and somebody beside it. Nobody else for miles.	Un camion, et quelqu’un à côté. Personne d’autre à des kilomètres.
+Nothing has come this way since the rain began.	Plus personne n’est passé par ici depuis que la pluie a commencé.
 the camera is not ready	la caméra n’est pas prête
 nobody can lead that kind	personne ne peut diriger ce type
 there is no monster	il n’y a pas de monstre

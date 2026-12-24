@@ -1749,6 +1749,67 @@ Night falls, and most of them sleep. Stay low.	夜になり、ほとんどが眠
 You have them? Put them down right here.	持ってきましたか？ ここに置いてください。
 Tonight nobody has to go without medicine. Thank you.	今夜は誰も薬なしで過ごさずに済みます。ありがとう。
 This way!	こっちです！
+Camera	カメラ
+For some seconds everybody sees what you see now, with your words under it. By itself it is part of the opening.	数秒間、全員にいま見ている映像が映り、下にあなたの言葉が表示されます。単独で置くと、オープニングの一部になります。
+How long	長さ
+How it moves	動き
+Lens	レンズ
+Words	言葉
+Show it	見る
+What everybody will see. Any key ends it.	全員に見える映像です。どのキーでも終了できます。
+Shown under the picture.	映像の下に表示されます。
+So many seconds. Several cameras linked with one thing are shown one after the other.	秒数です。同じものとつないだ複数のカメラは、順番に映ります。
+From here instead	ここから撮る
+Take it	決定
+It stands where you are now, and sees what you see.	いまいる場所に置かれ、見ているものを映します。
+At the start	開始時
+When it is told	合図があったとき
+Whoever comes to the start of this job for the first time sees it. Link it with an area, a checkpoint, enemies or a person, and it is shown then.	このジョブの開始地点に初めて来た人に映ります。エリア、チェックポイント、敵、人のいずれかとつなぐと、そのときに映ります。
+Once, to whoever sets it off. Not while they drive.	きっかけを作った人に、1回だけ。運転中は映りません。
+Which way it looks.	向いている方向です。
+Up or down	上下
+How far up it looks.	どれだけ上を向くか。
+Slowly nearer	ゆっくり寄る
+It goes toward what it looks at.	見ているものに近づきます。
+Nothing moves but what is in the picture.	映っているもの以外は動きません。
+Slowly back	ゆっくり引く
+More and more comes into sight.	だんだん多くのものが映ります。
+To the left	左へ
+Past what it looks at.	見ているものの脇を通り過ぎます。
+It rises and looks down more and more.	上昇しながら、だんだん下を向きます。
+Round it	周りを回る
+In a wide curve around what it looks at.	見ているものの周りを大きく弧を描いて回ります。
+Wide	広角
+A lot of the land.	広い範囲の景色が映ります。
+As you see it now.	いま見ているままの映像です。
+Long	望遠
+From far away, close up.	遠くのものを、近くに見せます。
+Place it here: it sees what you see	ここに置く：見ているものを映す
+Choose	選ぶ
+shown once they are beaten	倒されると映る
+shown when that happens	それが起きると映る
+no longer shown then	そのとき映らなくなる
+Words under the picture	映像の下の言葉
+2 to 20 seconds	2〜20秒
+-89 to 89 degrees	-89〜89度
+it goes: {1}	動き：{1}
+lens: {1}	レンズ：{1}
+looks {1} up	{1}上を向く
+under the picture: {1}	映像の下：{1}
+it is shown then	そのとき映る
+it is no longer shown then	そのとき映らなくなった
+it is part of the opening again	またオープニングの一部になった
+there is no camera in the job	ジョブにカメラがない
+the camera is shown	カメラの映像を再生中
+it sees what you see now	いま見ているものを映す
+at most 40 cameras	カメラは最大40台
+Skip	スキップ
+Answer	答える
+Walk away	立ち去る
+There they are, and they have seen you.	いた。向こうもこちらに気づいている。
+Only two of them are still awake.	起きているのは、二人だけだ。
+A truck, and somebody beside it. Nobody else for miles.	トラックと、そのそばにいる誰か。何キロ先まで、他に人影はない。
+Nothing has come this way since the rain began.	雨が降り出してから、この道を通る者はいない。
 the camera is not ready	カメラの準備ができていない
 nobody can lead that kind	その種類は誰も操れない
 there is no monster	モンスターがいない

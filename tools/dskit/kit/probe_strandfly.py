@@ -701,6 +701,26 @@ def talk(p):
     p.pad('to the end', 'key ENTER 120', 'wait 2400', 'key ENTER 120', 'wait 2400', expect=r'^PEOPLE \S+ was heard out', capture=show); p.shot('talk-doctor-done')
     p.command('stopped', 'puppet.job', ['edit', 'back'], r'^STRANDBOX ', capture=show, kind='native'); p.command('closed', 'puppet.job', ['edit', 'close'], r'^STRANDBOX ', capture=show, kind='native')
 
+def film(p):
+    """The cameras of "A favour": seen while it is built, shown from there, the opening, and what follows the first answer when it is played."""
+    import re
+    show = r'^(STRANDBOX|PEOPLE|FILM|LIGHT|JOB|SPAWNREG|FLYCAM made|GODMODE) '; x, y, z = 1150, 240, 149
+    fly = lambda what, *line, expect=r'^FLYCAM ': p.command(what, 'puppet.flycam', [str(v) for v in line], expect, capture=show, kind='native', stop=False)
+    job = lambda what, *line, expect=r'^STRANDBOX ': p.command(what, 'puppet.job', ['edit', *[str(v) for v in line]], expect, capture=show, kind='native', stop=False)
+    p.ride('goto', *OUTDOORS); p.command('nobody dies on this one', 'puppet.cargo', ['godmode', 'on'], r'^GODMODE', capture=show, stop=False); job('a new draft', 'new')
+    at = p.mark(); p.pad('F6', 'key F6 250', 'wait 2500', 'press B 120', 'wait 500', expect=r'^STRANDBOX flying', capture=show, stop=True); fly('north', 'look', 0, 10); fly('made', 'make', 'start:favour', x, y, z, expect=r'^FLYCAM made'); p.sleep(6)
+    cams = re.findall(r'STRANDBOX put camera (-?[\d.]+) (-?[\d.]+) (-?[\d.]+) \d+: placed camera \((\w+)\)', p.log()[at:]); put = re.findall(r'STRANDBOX put person:porter (-?[\d.]+) (-?[\d.]+) (-?[\d.]+)', p.log()[at:]); px, pz, py = (float(v) for v in put[-1]) if put else (x + 4, z, y - 9)
+    print('cameras', cams); fly('the opening cameras from the side', 'goto', x + 40, y - 45, z + 14, 290, 14); p.sleep(3); p.shot('film-cameras')
+    job('the camera at the camp', 'sel', cams[0][3]); p.sleep(1); p.shot('film-rows'); p.pad('Show it', 'press RIGHT 120', 'wait 900', expect=r'^FILM whoever builds', capture=show); p.shot('film-show0'); p.sleep(2.4); p.shot('film-show1'); p.observe('over', 12, show, until=r'^FILM over'); p.sleep(1.2); p.shot('film-back')
+    p.pad('its words', 'press DOWN 120', 'wait 400', 'press DOWN 120', 'wait 400', 'press DOWN 120', 'wait 400', 'press DOWN 120', 'wait 700'); p.shot('film-rows2'); job('nothing chosen', 'sel', 'none')
+    p.pad('the camera in the hand', 'press BACK 120', 'wait 700', 'press RB 120', 'wait 600', 'press RIGHT 150', 'wait 300', 'press RIGHT 150', 'wait 300'); p.shot('film-shelf'); p.pad('closed', 'press B 120', 'wait 600')
+    p.pad('played', 'press START 150', 'wait 16000', expect=r'^JOB state held -> running', capture=show, stop=True); p.ride('goto', f'{px - 1.1:.2f}', f'{py - 1.1:.2f}', f'{pz + .3:.2f}'); p.sleep(3)
+    p.pad('J: they talk', 'key J 150', 'wait 1900', expect=r'^PEOPLE he talks to', capture=show, stop=True)
+    for n in (2, 3, 4): p.pad(f'line {n}', 'wait 2600', 'key ENTER 120', 'wait 1500')
+    at = p.mark(); p.pad('the first answer', 'wait 800', 'key 1 120', 'wait 2600', expect=r'^PEOPLE \S+ was heard out, answer 1', capture=show, stop=True); p.observe('what the camera at the camp sees', 10, show, until=r'^FILM told', offset=at)
+    for n in range(4): p.sleep(1.1); p.shot(f'film-camp{n}')
+    p.observe('and back', 12, show, until=r'^FILM over', offset=at); p.sleep(1); p.shot('film-after'); job('stopped', 'back'); job('closed', 'close')
+
 def moving(p):
     """The shelf Moving: everything on it made on its own and looked at from the side three times, a moment apart, so that one sees it move (STRANDFLY_CARDS=gate,sweeper: only these)."""
     import os, re
@@ -1104,6 +1124,7 @@ STEPS = [('clear', 'native', 'the game\'s HUD gone while he builds, its notices 
          ('course', 'native', 'the obstacle course: placed, seen moving from the air, and played: he rides up with the lift', course),
          ('whole', 'native', 'a ready job as a whole (STRANDFLY_JOB, start:raid unless said), from the air, from one end and from its middle', whole),
          ('talk', 'native', 'a favour: somebody asks, he answers, and what waits for him is another thing with every answer', talk),
+         ('film', 'native', 'cameras of a job: while it is built, shown from there, and told by an answer', film),
          ('moving', 'native', 'everything on the shelf Moving, each looked at twice', moving),
          ('buildings', 'native', 'every kind of building, each on its ground, looked at and taken down', buildings),
          ('scenery', 'native', 'the game\'s own ruins, tents and wrecks at will', scenery),

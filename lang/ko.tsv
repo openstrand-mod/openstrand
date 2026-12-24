@@ -1746,6 +1746,67 @@ Night falls, and most of them sleep. Stay low.	밤이 되어 대부분 자고 �
 You have them? Put them down right here.	가져왔나요? 바로 여기에 내려놓으세요.
 Tonight nobody has to go without medicine. Thank you.	오늘 밤은 아무도 약 없이 지내지 않아도 돼요. 고마워요.
 This way!	이쪽이에요!
+Camera	카메라
+For some seconds everybody sees what you see now, with your words under it. By itself it is part of the opening.	몇 초 동안 모두에게 지금 보이는 장면이 나오고, 그 아래에 쓴 글이 표시돼요. 따로 두면 오프닝의 일부가 돼요.
+How long	길이
+How it moves	움직임
+Lens	렌즈
+Words	글
+Show it	보기
+What everybody will see. Any key ends it.	모두에게 보일 장면이에요. 아무 키나 누르면 끝나요.
+Shown under the picture.	화면 아래에 표시돼요.
+So many seconds. Several cameras linked with one thing are shown one after the other.	몇 초 동안 보일지 정해요. 같은 것에 연결된 카메라가 여러 대면 차례로 나와요.
+From here instead	여기서 찍기
+Take it	적용
+It stands where you are now, and sees what you see.	지금 서 있는 곳에 놓이고, 보이는 것을 그대로 담아요.
+At the start	시작할 때
+When it is told	신호가 오면
+Whoever comes to the start of this job for the first time sees it. Link it with an area, a checkpoint, enemies or a person, and it is shown then.	이 임무의 시작 지점에 처음 온 사람에게 보여요. 지역, 체크포인트, 적, 사람과 연결하면 그때 나와요.
+Once, to whoever sets it off. Not while they drive.	발동한 사람에게 한 번만 나와요. 운전 중에는 나오지 않아요.
+Which way it looks.	바라보는 방향이에요.
+Up or down	위아래
+How far up it looks.	얼마나 위를 보는지 정해요.
+Slowly nearer	천천히 다가감
+It goes toward what it looks at.	보고 있는 대상 쪽으로 다가가요.
+Nothing moves but what is in the picture.	화면 속 대상 말고는 움직이지 않아요.
+Slowly back	천천히 물러남
+More and more comes into sight.	점점 더 많은 것이 보여요.
+To the left	왼쪽으로
+Past what it looks at.	보고 있는 대상 옆을 지나가요.
+It rises and looks down more and more.	위로 올라가며 점점 더 아래를 내려다봐요.
+Round it	주위를 돎
+In a wide curve around what it looks at.	보고 있는 대상 둘레를 크게 원을 그리며 돌아요.
+Wide	광각
+A lot of the land.	넓은 풍경이 담겨요.
+As you see it now.	지금 보이는 그대로예요.
+Long	망원
+From far away, close up.	멀리 있는 것을 가까이 보여요.
+Place it here: it sees what you see	여기에 놓기: 보이는 것을 담아요
+Choose	고르기
+shown once they are beaten	쓰러뜨리면 나옴
+shown when that happens	그 일이 일어나면 나옴
+no longer shown then	더는 나오지 않음
+Words under the picture	화면 아래에 넣을 글
+2 to 20 seconds	2~20초
+-89 to 89 degrees	-89~89도
+it goes: {1}	움직임: {1}
+lens: {1}	렌즈: {1}
+looks {1} up	{1} 위를 봄
+under the picture: {1}	화면 아래: {1}
+it is shown then	그때 나옴
+it is no longer shown then	이제 그때 나오지 않음
+it is part of the opening again	다시 오프닝의 일부가 됨
+there is no camera in the job	임무에 카메라가 없음
+the camera is shown	카메라 장면 재생 중
+it sees what you see now	지금 보이는 것을 담음
+at most 40 cameras	카메라는 최대 40대
+Skip	건너뛰기
+Answer	답하기
+Walk away	자리를 떠나기
+There they are, and they have seen you.	저기 있다. 그리고 우리를 봤다.
+Only two of them are still awake.	깨어 있는 건 둘뿐이다.
+A truck, and somebody beside it. Nobody else for miles.	트럭 한 대, 그리고 그 곁의 누군가. 수 킬로미터 안에는 아무도 없다.
+Nothing has come this way since the rain began.	비가 내리기 시작한 뒤로, 이 길을 지나간 사람은 없다.
 the camera is not ready	카메라가 준비되지 않았어요
 nobody can lead that kind	그런 종류는 조종할 수 없어요
 there is no monster	몬스터가 없어요

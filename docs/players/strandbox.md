@@ -168,9 +168,20 @@ Somebody who stands there, calls out to you, says what happened and asks you som
   The same rows change the light, start a song, show a message, or end the job, won or lost.
 - **Has to be talked to** makes it a part of the job: it is not done before.
 
-Whoever plays walks up to them and presses **J** (Y on a controller). In a convoy it is enough that one of you talks to them, and all of you get what follows; in a race everyone does it for themselves.
+Whoever plays walks up to them and presses **J** (Y on a controller): the picture goes to whoever speaks, and the answers stand under the words. In a convoy it is enough that one of you talks to them, and all of you get what follows; in a race everyone does it for themselves.
 
 **A favour** on the shelf **Begin with** is a whole job of this kind, with two ways through it. Nobody can hurt the people of a job, and enemies pay no attention to them.
+
+### Cameras
+
+The camp from above before one goes in, a gate that opens far away, the boss as it comes: for some seconds everybody sees what you saw, like a scene of a film.
+
+- Fly to where it looks good, take **Camera** from the shelf **The job** and place it. It stands where you are and sees what you see.
+- **Show it** plays it at once. **Words** stand under the picture. **How it moves** lets it come nearer, go back, slide to a side, rise, or go round what it looks at. **Lens** is wide, normal or long. **From here instead** puts it where you are now.
+- **When.** Point at an area, a checkpoint, enemies or somebody who speaks and press **C** (Y on a controller): it is shown when somebody gets there, once those are beaten, or when they were heard out. Several cameras linked with one thing are shown one after the other.
+- A camera that is linked with nothing belongs to **the opening** of the job: whoever comes to its start for the first time sees it, with the name of the job.
+
+Any key ends it, and it ends by itself if Sam is hurt. Whoever drives does not see it. The clock of a race goes on meanwhile.
 
 ### The wild things
 
