@@ -647,10 +647,10 @@ def night(p):
     """"Night delivery", found by its name and placed: its lamps shine while it is built by its own light, and he walks from the first lamp into the dark."""
     import re
     from pathlib import Path
-    show = r'^(STRANDBOX|LIGHT|LAMP|JOB|JOBCARGO|GODMODE) '; which = re.findall(r'^ +\{"(start:\w+)"', (Path(__file__).resolve().parents[3] / 'mod/creator.cpp').read_text(), re.M).index('start:night')
+    show = r'^(STRANDBOX|LIGHT|LAMP|JOB|JOBCARGO|GODMODE) '; which = re.findall(r'\{"(start:\w+)",', (Path(__file__).resolve().parents[3] / 'mod/creator.cpp').read_text()).index('start:night')
     p.ride('goto', *OUTDOORS); p.command('nobody dies on this one', 'puppet.cargo', ['godmode', 'on'], r'^GODMODE', capture=show, stop=False)
     p.command('a new draft', 'puppet.job', ['edit', 'new'], r'^STRANDBOX new', capture=show, kind='native')
-    p.pad('F6: the catalogue', 'key F6 250', 'wait 3000', *(('press RIGHT 120', 'wait 220') * which), 'wait 400', expect=r'^STRANDBOX flying', capture=show, stop=True); p.shot('night-card')
+    p.pad('F6: the catalogue', 'key F6 250', 'wait 4500', *(('press RIGHT 150', 'wait 330') * which), 'wait 400', expect=r'^STRANDBOX flying', capture=show, stop=True); p.shot('night-card')
     p.pad('in the hand', 'press A 150', 'wait 700', 'key E 2500', 'look 0 -1 420', 'wait 1500'); p.shot('night-hand')
     p.pad('placed', 'press A 150', 'wait 6000', expect=r'^STRANDBOX put start ', bad=r': refused', capture=show, stop=True); p.shot('night-air')
     p.pad('played', 'press START 150', 'wait 16000', expect=r'^JOB state held -> running', capture=show, stop=True); p.shot('night-start')
