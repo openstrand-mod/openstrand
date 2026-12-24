@@ -50,7 +50,7 @@ struct Runtime::Beast {
     const mod::beast::Nature* nature=nullptr;mod::beast::Led led;mod::beast::Out out;bool leads=false,locked=false;double far=0;
     struct Tell { size_t control=0;Says says=Says::Goes;float k=1; };std::vector<Tell> tells;uint64_t toldAt=0;
     // The job's: its key for the others' games (trapsteer.h; 0 the lab's), whether he is it or rides on it, and what they are told.
-    uint64_t key=0;bool boss=false;mod::enemyanim::Gather gather;uint8_t strikes=0;std::array<double,3> struck{};uint64_t ledAt=0;
+    uint64_t key=0;bool boss=false;mod::enemyanim::Gather gather;uint8_t strikes=0;std::array<double,3> struck{};uint64_t ledAt=0,trodAt=0;std::map<uint64_t,uint64_t> trod;   // trod: who it knocked out, and when
 };
 // The monsters of the job that somebody may lead, and those that others lead now.
 struct Runtime::BeastPack {
@@ -157,7 +157,8 @@ void Runtime::beastStep(double dt,uint64_t now){
     if(!beastPlace(b.out.at,b.out.yaw)){beastLeave("it cannot be moved");return;}
     for(auto& t:b.tells)beastSet(t.control,{told(t.says,b.out)*t.k});
     if(b.out.began)note("BEAST strikes\n");
-    if(b.out.hits){++b.strikes;b.struck=b.out.hit;}
+    if(b.out.hits){++b.strikes;b.struck=b.out.hit;beastTramples(b.out.hit,b.nature->wide,now);}
+    else if(b.out.speed>2&&!b.out.flying&&now>=b.trodAt+200){b.trodAt=now;beastTramples(b.out.at,b.nature->wide*.4,now);}
     if(const auto v=beastRecords(*sampler,b.manager,b.names.size());!v.empty()){std::vector<mod::enemyanim::Record> frame(v.size());for(size_t i=0;i<v.size();++i){frame[i].kind=mod::enemyanim::Kind(b.kinds[i]);frame[i].raw=v[i];}b.gather.add(frame);}
     if(now<b.watchUntil&&now>=b.toldAt+500){b.toldAt=now;std::ostringstream o;o<<std::fixed<<std::setprecision(1)<<"BEAST led at "<<b.out.at[0]<<" "<<b.out.at[1]<<" "<<b.out.at[2]<<" yaw "<<b.out.yaw<<" speed "<<b.out.speed<<" off "<<b.out.off<<" high "<<b.led.high()<<" stick "<<in.forward<<" "<<in.right<<" "<<in.up<<"\n";note(o.str().c_str());}
 }
@@ -248,6 +249,17 @@ bool Runtime::beastHear(uint64_t from,const mod::enemyanim::Sample& s,uint64_t n
     for(auto& b:s.blocks)if(b.id==BeastBlock&&b.bytes.size()==14){std::array<double,3> hit{};for(size_t k=0;k<3;++k){uint32_t c=0;for(size_t i=0;i<4;++i)c|=uint32_t(b.bytes[2+4*k+i])<<(8*i);hit[k]=int32_t(c)/100.;}
         if(o.strikes>=0&&b.bytes[0]!=uint8_t(o.strikes))beastShock(b.bytes[1]&~Hurts,hit,(b.bytes[1]&Hurts)!=0);o.strikes=b.bytes[0];}
     return true;}
+// What it does to enemies on foot: those under a strike, and those it walks over, lie there knocked out. In the game of who leads it; the others' copies fall
+// as they do for any player's hit (enemysync).
+void Runtime::beastTramples(const std::array<double,3>& at,double wide,uint64_t now){
+    auto& b=*beast;if(!sampler)return;
+    if(!enemyTried){enemyTried=true;try{enemyDefeat=censusWriter(mod::enemies::nativeDefeat(*sampler));}catch(const std::exception& e){note((std::string("ENEMY unavailable: ")+e.what()+"\n").c_str());}}
+    if(!enemyDefeat)return;
+    unsigned n=0;auto hit=[&](uint64_t actor,const std::array<double,3>& p){
+        if(std::hypot(p[0]-at[0],p[1]-at[1])>wide||std::fabs(p[2]-at[2])>5)return;auto& last=b.trod[actor];if(last&&now<last+4000)return;last=now;enemyDefeat(actor,mod::enemies::Knocked);++n;};
+    try{for(auto& a:censusNow().units(*sampler).actors(mod::census::Kind::Mule))hit(a.address,a.place);}catch(const std::exception&){}
+    for(auto& o:warriorMade.owned)if(std::array<double,3> p{};o.actor&&sampler->read(o.actor+mod::spawners::ActorPosition,p.data(),24)&&std::isfinite(p[0]))hit(o.actor,p);
+    if(n)note(("BEAST knocked out "+std::to_string(n)+"\n").c_str());}
 // It struck there: who stands near is thrown.
 void Runtime::beastShock(uint8_t type,const std::array<double,3>& hit,bool hurts){
     const auto* n=mod::beast::of(type);const auto me=anchorNow();if(!n||!me.pose.available||inEvent||localVehicle.riding||rider.riding()||beastLeads())return;
