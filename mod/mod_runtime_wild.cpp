@@ -203,7 +203,9 @@ void Runtime::wildDrive(double dt,uint64_t now){
         else if(w.machine.out()&&kmh<38&&!w.last.air){w.machine.fold(false);note("WILD the wings go in\n");}}
     if(w.last.air&&w.machine.wings()>.9)w.flew=true;
     auto o=w.machine.step(dt,b,h,w.parts,g,mod::field::at(w.fields,b.at,b.v));w.last=o;
-    {auto& c=w.carriers[e];c.kind=localVehicle.kind;c.parts=w.changes?w.has.parts:w.parts.parts;c.wings=o.wings;c.flame=o.flame;mod::puppet::Transform t;t.position=pose->position;t.rotation=pose->rotation;c.at=t;wildCarry(e);}
+    {auto& c=w.carriers[e];c.kind=localVehicle.kind;c.parts=w.changes?w.has.parts:w.parts.parts;c.wings=o.wings;c.flame=o.flame;mod::puppet::Transform t;t.position=pose->position;t.rotation=pose->rotation;
+        // The picture is made after the next step of the physics: what it carries goes where it will be then, or it trails behind (live w6: metres at 170 km/h).
+        for(size_t i=0;i<3;++i)t.position[i]+=(o.set?o.v[i]:b.v[i])*dt;c.at=t;wildCarry(e);}
     if(o.set)driveApi->setOwn(e,localVehicle.kind,{float(o.v[0]),float(o.v[1]),float(o.v[2])},{float(o.w[0]),float(o.w[1]),float(o.w[2])});
     if(now<w.traceUntil&&now>=w.tracedAt+200){w.tracedAt=now;std::ostringstream t;t<<std::fixed<<std::setprecision(2)<<"WILD truck "<<b.at[0]<<" "<<b.at[1]<<" "<<b.at[2]<<" kmh "<<o.speed*3.6<<" v "<<b.v[0]<<" "<<b.v[1]<<" "<<b.v[2]<<" gap "<<(g.found?g.gap:-1)<<" wings "<<o.wings<<" flame "<<o.flame<<" carried "<<o.carried
             <<" nose "<<nose[0]<<" "<<nose[1]<<" "<<nose[2]<<" up "<<b.rows[8]<<" in "<<f[0]<<" "<<f[1]<<" "<<f[2]<<" "<<f[3]<<(own->body?"":" asleep")<<"\n";note(t.str().c_str());}

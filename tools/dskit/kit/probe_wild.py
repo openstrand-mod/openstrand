@@ -77,31 +77,37 @@ def jets(p):
     r = rows(p, mark, TRUCK); p.report['jets'] = dict(kmh=max(x[3] for x in r), metres=round(math.dist(r[0][:2], r[-1][:2])), up=min(x[14] for x in r)) if r else None; print('   jets', p.report['jets']); wild(p, 'its numbers', 'status')
 
 def wings(p):
+    # The driver's own keys again: full speed at the edge of the gorge, the wings go out by themselves, S pulls it up; over the gorge, level, a bank to each side.
     alive(p)
-    if not p.report.get('truck_at'): into_truck(p)
-    wild(p, 'jets', 'truck', 'jets', 'on', 26); wild(p, 'wings', 'truck', 'wings', 'on'); wild(p, 'unfolded', 'truck', 'unfold'); mark = p.mark(); wild(p, 'watched', 'trace', 40000)
-    wild(p, 'it rolls', 'truck', 'hands', 3500, 1, 0, 0, 0, 0, 1); p.sleep(3.2); wild(p, 'pulled up', 'truck', 'hands', 1600, 1, 0, 0, .6, 0, 1); p.sleep(1.6); p.shot('truck-wings-up')
-    wild(p, 'level', 'truck', 'hands', 5000, 1, 0, 0, 0, 0, 0); p.sleep(4); p.shot('truck-wings-level'); wild(p, 'banked right', 'truck', 'hands', 3000, 1, 0, 0, .2, .5, 0); p.sleep(2.2); p.shot('truck-wings-bank'); p.sleep(1); wild(p, 'level again', 'truck', 'hands', 6000, 1, 0, 0, 0, 0, 0); p.sleep(5); p.shot('truck-wings-far')
-    r = rows(p, mark, TRUCK); p.report['flight'] = dict(kmh=max(x[3] for x in r), top=round(max(x[2] for x in r) - r[0][2]), metres=round(math.dist(r[0][:2], r[-1][:2])), looks=len(r)) if r else None; print('   flight', p.report['flight']); wild(p, 'its numbers', 'status')
+    if not p.report.get('truck_at') or p.report.get('jets'): p.report.pop('truck_at', None); into_truck(p)
+    wild(p, 'jets', 'truck', 'jets', 'on', 26); wild(p, 'wings', 'truck', 'wings', 'on'); mark = p.mark(); wild(p, 'watched', 'trace', 60000)
+    p.pad('off and up', 'key W 1000', 'key W+SHIFT 1500', 'key S+SHIFT 900', 'wait 6000', 'key D 700', 'wait 2500', 'key A 1400', 'wait 2500', 'key D 700', 'wait 2500', 'key W 500', 'wait 5000', wait=False)
+    for name, after in (('start', 2.4), ('up', 1.6), ('level', 4.5), ('bank', 2.4), ('other', 3.6), ('later', 7)): p.sleep(after); p.shot('wings-' + name)
+    p.sleep(6); r = rows(p, mark, TRUCK); air = [k for k in r if k[7] > 3 or k[7] < 0]
+    p.report['flight'] = dict(kmh=max(x[3] for x in r), top=round(max(x[2] for x in r) - r[0][2]), metres=round(math.dist(r[0][:2], r[-1][:2])), looks=len(r), in_air=len(air), wings=max(x[8] for x in r)) if r else None; print('   flight', p.report['flight']); wild(p, 'its numbers', 'status')
 
 def pieces(p):
-    # What the rising tar and larger tyres could be made of: a flat piece of tar drawn ten times as large, the one large piece there is, and one moved up in small steps.
+    # What the rising tar could be made of: a flat piece of it around him, ten times as large, and up in small steps; and the one large piece there is.
     alive(p)
-    x, y, z = (float(v) for v in OUTDOORS); p.ride('goto', *OUTDOORS); show = r'^SCENERY '
+    x, y = (float(v) for v in OUTDOORS[:2]); p.ride('goto', *OUTDOORS); show = r'^SCENERY '
     lab = lambda what, *line, **k: p.command(what, 'puppet.environment', ['scenery', *[str(v) for v in line]], k.pop('expect', r'^SCENERY \d+ asked for'), capture=show, kind='native', stop=False, **k)
-    lab('nothing of it', 'clear'); wild(p, 'he looks north', 'status'); p.pad('awake', 'tap C', 'wait 900', 'tap C', 'wait 900')
-    lab('a flat piece', 'piece', 'flat', 'natr_tarr_b004_c001', x, y + 14, z + .4); p.sleep(4); p.shot('tar-flat-1')
+    lab('nothing of it', 'clear'); wild(p, 'he may leap', 'leap', 80, 0, 0); wild(p, 'where he is', 'trace', 600); p.sleep(1); x, y, z = here(p); p.pad('awake', 'tap C', 'wait 900', 'tap C', 'wait 900')
+    lab('a flat piece', 'piece', 'flat', 'natr_tarr_b004_c001', x, y, z + .5); p.sleep(4); p.shot('tar-flat-1')
     lab('ten times', 'grow', 'flat', 10); p.sleep(3); p.shot('tar-flat-10')
-    for k in range(1, 9): lab(f'up {k}', 'move', 'flat', x, y + 14, z + .4 + k * .25); lab('as large', 'grow', 'flat', 10); p.sleep(.4)
+    for k in range(1, 6): lab(f'up {k}', 'move', 'flat', x, y, z + .5 + k * .2); lab('as large', 'grow', 'flat', 10); p.sleep(.4)
     p.shot('tar-flat-up'); lab('away', 'drop', 'flat')
-    lab('the large one', 'piece', 'large', 'natr_tarr_p001', x, y + 70, z + 1); p.sleep(5); p.shot('tar-large'); lab('all of it away', 'clear')
+    lab('the large one', 'piece', 'large', 'natr_tarr_p001', x, y, z - 6); p.sleep(5); p.shot('tar-large'); lab('all of it away', 'clear'); wild(p, 'enough', 'off')
+
+def here(p):
+    """Where he stands, as the mod's last line of him says."""
+    r = rows(p, 0, SAM); return r[-1][:3] if r else tuple(float(v) for v in OUTDOORS)
 
 def cannon(p):
-    # Into a cannon by walking there, aimed by the look, fired with the jump key.
+    # A cannon under his feet: he is in it at once; aimed by the look, fired with the jump key.
     alive(p)
-    x, y, z = (float(v) for v in OUTDOORS); p.ride('goto', *OUTDOORS); wild(p, 'nothing yet', 'off'); wild(p, 'a cannon in front of him', 'field', 'cannon', x, y - 9, z, 3, 200, 180, 50); p.pad('awake', 'tap C', 'wait 900', 'tap C', 'wait 900')
-    mark = p.mark(); wild(p, 'watched', 'trace', 30000); p.pad('to it', 'key W 5000 until near %g %g 1.6' % (x, y - 9)); p.sleep(1.5); p.shot('cannon-in'); p.pad('looks up', 'mouse 0 -260 700', 'wait 1200'); p.shot('cannon-aimed')
-    p.pad('fire', 'key SPACE 150', 'wait 100'); p.sleep(.25); p.shot('cannon-fired'); p.sleep(1.2); p.shot('cannon-flying'); p.sleep(8); p.shot('cannon-landed')
+    p.ride('goto', *OUTDOORS); wild(p, 'nothing yet', 'off'); p.pad('awake', 'tap C', 'wait 900', 'tap C', 'wait 900'); wild(p, 'he may leap', 'leap', 80, 0, 0); wild(p, 'where he is', 'trace', 600); p.sleep(1); x, y, z = here(p)
+    mark = p.mark(); wild(p, 'watched', 'trace', 40000); wild(p, 'a cannon under him', 'field', 'cannon', x, y, z, 3, 200, 0, 50); p.sleep(2); p.shot('cannon-in'); p.pad('looks up', 'mouse 0 -260 700', 'wait 1200'); p.shot('cannon-aimed')
+    p.pad('fire', 'key SPACE 150', 'wait 100'); p.sleep(.2); p.shot('cannon-fired'); p.sleep(1.1); p.shot('cannon-flying'); p.sleep(8); p.shot('cannon-landed')
     r = rows(p, mark, SAM); air = [k for k in r if k[3] in (2, 3)]; p.report['cannon'] = dict(phases=sorted({int(k[3]) for k in r}), metres=round(math.dist(air[0][:2], air[-1][:2]), 1), top=round(max(k[2] for k in air) - z, 1), off=round(max(math.dist(k[:3], k[4:7]) for k in air), 2)) if air else dict(phases=sorted({int(k[3]) for k in r}))
     print('   cannon', p.report['cannon']); wild(p, 'enough', 'off')
 

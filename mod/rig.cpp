@@ -60,6 +60,6 @@ Rig of(uint8_t vehicle,unsigned parts,double wings){
     if(parts&machine::Jets)
         for(double s:{1.,-1.})for(unsigned i=0;i<f.jets;++i){Piece p;p.id="jet"+std::to_string(i)+(s>0?"-r":"-l");p.kind="assh_tank_b103_c001";p.at.rotation=rows({1,0,0},{0,0,1});   // it stands as it is made: laid down, its head forward
             p.at.position={s*(f.jetSide+(i==2?.0:0)),f.jetBack,f.jetUp+.36*i};out.pieces.push_back(p);
-            Flame a;a.at={p.at.position[0],f.jetBack-.72,p.at.position[2]};a.back={0,-1,0};a.wide=vehicle==2?.19:.15;a.longest=vehicle==2?5.5:3.5;out.flames.push_back(a);}
+            Flame a;a.at={p.at.position[0],f.jetBack-.72,p.at.position[2]};a.back={0,-1,0};a.wide=vehicle==2?.19:.15;a.longest=vehicle==2?4.2:2.8;out.flames.push_back(a);}
     return out;}
 }

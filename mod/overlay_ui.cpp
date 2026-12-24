@@ -108,9 +108,11 @@ struct World {
         d->PrimReserve(6,4);const auto n=ImDrawIdx(d->_VtxCurrentIdx);for(int i:{0,1,2,0,2,3})d->PrimWriteIdx(ImDrawIdx(n+i));for(int i=0;i<4;++i)d->PrimWriteVtx(q[i],uv,i<2?col:(col&0xffffff));}
     // A soft tongue of light: bright along its middle, nothing at its edges and its tip, and never still.
     void flame(const Flame& f) const {
-        const double flicker=.86+.09*std::sin(p.t*61+f.at[0]*7)+.05*std::sin(p.t*97+f.at[1]*5),length=double(f.length)*flicker;if(length<.05)return;
+        const double flicker=.86+.09*std::sin(p.t*61+f.at[0]*7)+.05*std::sin(p.t*97+f.at[1]*5);double length=double(f.length)*flicker;if(length<.05)return;
         Vec3 tip=f.at,mouth=f.at;for(size_t i=0;i<3;++i)tip[i]+=f.back[i]*length;
-        const double za=depth(mouth),zb=depth(tip);if(za<Near||zb<Near)return;
+        const double za=depth(mouth);double zb=depth(tip);if(za<Near*2)return;
+        // It blows at whoever follows: the tongue ends well before his eye (live w6: none was drawn at all).
+        if(const double least=za*.45;zb<least){length*=(za-least)/(za-zb);for(size_t i=0;i<3;++i)tip[i]=f.at[i]+f.back[i]*length;zb=depth(tip);}
         const ImVec2 a=on(mouth),b=on(tip);const float dx=b.x-a.x,dy=b.y-a.y,l=std::hypot(dx,dy);const double focal=p.w/2/std::tan(double(c.fov)*3.14159265358979/360);const float wa=float(double(f.wide)*focal/za);if(wa<.4f)return;
         // Seen from behind it is a round light, from the side a tongue.
         const float nx=l>1e-3f?-dy/l:0,ny=l>1e-3f?dx/l:1;const auto uv=ImGui::GetFontTexUvWhitePixel();constexpr int N=12;
