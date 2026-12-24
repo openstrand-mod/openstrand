@@ -21,11 +21,19 @@ Jobs where the usual rules of the world do not hold: [how to build them](docs/pl
 - **One giant against all.** Whoever starts it is up to eight times as large, with a view and steps to match, and treads on the others. Or everyone is tiny.
 - **On your own server:** the rule `powers=on` gives everyone leaps and changing vehicles everywhere outside a job.
 
+### New: arms and gear for everyone
+
+- **Weapons and equipment in your jobs.** Launchers, rifles, handguns, grenades, the bola gun, blood bags, skeletons, ladders and carriers lie where you put them, loaded, and every player finds their own, whether or not they have unlocked it.
+  **How many** sets up to eight around the place, **Comes back after** puts another there when one was taken. When the job is over all of it is gone again, off your back and out of your hands too.
+  [More about it](docs/players/strandbox.md#arms-and-gear). Seen live with two copies of the game.
+- **The ready jobs use them.** The boss, the waves, the ambush, the heist and **One of you is the titan** begin with what you need for them.
+
 ### Better
 
 - **The launcher says when a start went wrong:** the store has not started the game, the game started too late, or it runs without OpenStrand, and what to do about it.
 - **Jobs start lighter.** A job loads only the enemies it has, not all there are: 0.1 GB instead of 1.4 GB in the one measured.
 - **How a race ended reads better.** Whoever did not reach the end "did not finish" instead of "gave up", and places are said in your language too.
+- **How other jobs ended is told too:** who was the last one standing and how long everybody lasted, and whether the monster was brought down.
 
 ### Fixed
 

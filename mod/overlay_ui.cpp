@@ -403,7 +403,10 @@ void run(const Pen& p,const Run& s,bool hinted){
     if(!r.clock.empty()){p.glass(x,y,mid,H,13*k,in);const float beat=r.hurry?.65f+.35f*float(std::sin(p.t*6)):1;
         p.text(p.f.bold,31,x+mid/2,y+(r.under.empty()?14:4)*k,fade(r.hurry?Bad:Text,in*beat),r.clock,.5f);p.text(p.f.text,15.5f,x+mid/2,y+41*k,fade(rgb(0xC4D3DD),in),p.fit(p.f.text,15.5f,r.under,mid-20*k),.5f);}
     if(step){const float sx=x-gap-left;p.glass(sx,y,left,H,13*k,in);p.box(sx+12*k,y+12*k,42*k,42*k,fade((r.stepColor&0xffffff)|0x30000000,in),11*k);p.icon(r.icon,sx+33*k,y+33*k,22,fade(r.stepColor,in));
-        const float w=left-80*k;if(r.sub.empty())p.text(p.f.bold,19,sx+66*k,y+20*k,fade(Text,in),p.fit(p.f.bold,19,r.step,w));else{p.text(p.f.bold,19,sx+66*k,y+9*k,fade(Text,in),p.fit(p.f.bold,19,r.step,w));p.text(p.f.text,16,sx+66*k,y+35*k,fade(rgb(0xC4D3DD),in),p.fit(p.f.text,16,r.sub,w));}}
+        const bool alive=r.life>=0;const float w=left-(alive?140:80)*k;
+        if(alive){const float f=p.ease("bosslife",r.life,4,0),bw=left-80*k;p.box(sx+66*k,y+55*k,bw,5*k,rgb(0xCFE8F5,.16f*in),2.5f*k);p.box(sx+66*k,y+55*k,bw*f,5*k,fade(Bad,in),2.5f*k);
+            p.text(p.f.bold,16,sx+left-14*k,y+33*k,fade(mix(Bad,Text,.55f),in),std::to_string(int(std::ceil(r.life*100)))+"%",1);}
+        if(r.sub.empty()&&!alive)p.text(p.f.bold,19,sx+66*k,y+20*k,fade(Text,in),p.fit(p.f.bold,19,r.step,w));else{const float up=alive?3*k:0;p.text(p.f.bold,19,sx+66*k,y+9*k-up,fade(Text,in),p.fit(p.f.bold,19,r.step,left-80*k));p.text(p.f.text,16,sx+66*k,y+35*k-up,fade(rgb(0xC4D3DD),in),p.fit(p.f.text,16,r.sub,w));}}
     if(place){const float px=x+mid+gap;p.glass(px,y,right,H,13*k,in);p.text(p.f.bold,30,px+18*k,y+11*k,fade(Text,in),r.place);p.text(p.f.text,17,px+24*k+p.wide(p.f.bold,30,r.place),y+25*k,fade(rgb(0xC4D3DD),in),r.of);}
     float under=y+H+8*k;
     if(r.all>1){const unsigned n=std::min(r.all,40u);const float W=step?left+gap+mid+(place?gap+right:0):mid,bx=step?x-gap-left:x,g=std::min(4*k,W/float(n)*.25f),w=(W-g*float(n-1))/float(n);

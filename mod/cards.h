@@ -35,10 +35,11 @@ struct RunFacts {
     unsigned done=0,all=0;                               // checkpoints
     uint64_t best=0;std::string bestName;bool bestMine=false;   // the best run's time, 0 none
     std::string gap;bool ahead=false;                    // said for a while after a checkpoint
+    float life=-1;bool lone=false;                       // of the bosses they have to beat now, in percent of all they had (below 0: not known); there is one, and nobody else to beat
     std::string peril;float near=0;                      // jobs::Runner::tarLine, and how near it is (0 to 1)
     struct Row { std::string name;unsigned done=0;uint64_t ms=0;bool finished=false,out=false,mine=false; };std::vector<Row> rows;   // a race: everyone, the best first
     std::string reason,verdict;                          // why it failed; what the server says of it
-    bool outlast=false,monster=false;                    // the last one standing wins: how long somebody lasted is what counts; he is the monster the others have to beat
+    bool outlast=false,monster=false,hunt=false;         // the last one standing wins: how long somebody lasted is what counts; he is the monster the others have to beat; he is one of those others
 };
 overlay::Run run(const RunFacts&);
 uint32_t bestColor();                                    // the best run's, in the world too

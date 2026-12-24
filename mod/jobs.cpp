@@ -260,6 +260,11 @@ bool wild(const Job& j){if(!j.powers.none()||j.tar.on||outlastOf(j))return true;
     for(auto& o:j.objects)if(!o.force.empty()||!o.machine.plain()||led(o.spawn))return true;
     for(auto& t:j.triggers)for(auto& a:t.actions)if(led(a))return true;
     return false;}
+bool bossOf(const Job& j){
+    const auto boss=[](const Action& a){return a.kind==ActionKind::Spawn&&a.options.get("lead")=="boss";};
+    for(auto& o:j.objects)if(boss(o.spawn))return true;
+    for(auto& t:j.triggers)for(auto& a:t.actions)if(boss(a))return true;
+    return false;}
 const Objective* pointsOf(const Job& j,unsigned stage){if(stage<j.stages.size())for(auto& o:j.stages[stage].objectives)if(o.kind==ObjectiveKind::Points)return &o;return nullptr;}
 unsigned vehiclesOf(const Job& j){unsigned n=0;for(auto& o:j.objects)n+=!o.vehicle.empty();return n;}
 void adopt(Job& j){

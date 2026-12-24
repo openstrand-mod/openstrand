@@ -43,6 +43,7 @@ struct Racer { std::vector<std::pair<double,Vec3>> path;uint32_t color=0xfffffff
 struct Run {
     bool on=false,hurry=false;std::string clock,under,step,sub,place,of,gap,big,small;uint16_t icon=0;uint32_t stepColor=0xffffffff,gapColor=0xffffffff,bigColor=0xffffffff;
     unsigned done=0,all=0;std::string peril;float near=0;     // what comes after him (the tar), and how near it is: 0 far, 1 it has him
+    float life=-1;                                            // what is left of the boss they have to beat, or of him if he is it: 0 to 1, below 0 not known
     struct Row { std::string place,name,text;bool mine=false,quiet=false; };std::vector<Row> field;   // at the end of a race: everyone, the best first; quiet: gave up
 };
 struct News { std::string text;uint32_t color=0xffffffff;double at=0; };   // what the others say and do while he builds and the game's own notices are out of the way; at: clock()

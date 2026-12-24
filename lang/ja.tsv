@@ -1330,6 +1330,8 @@ still in it	まだ残っている
 out at {#1}	{#1}で脱落
 The last one standing	最後まで残った
 Brought down	倒された
+Bring it down	怪物を倒す
+You brought it down	怪物を倒した
 You lasted {#1}	{#1}持ちこたえた
 You win	あなたの勝ち
 They did not bring you down	誰にも倒されなかった
@@ -4254,9 +4256,9 @@ Shows what this version brought.	このバージョンで追加されたもの�
 Leap a kilometre	1キロの大ジャンプ
 In a job with leaps, hold the jump button, look where you want to go and let go. Press it again as you land and you bound on, further each time.	大ジャンプのあるジョブでは、ジャンプボタンを長押しし、行きたい方を見て離します。着地のときにもう一度押すと、さらに遠くへ跳び続けます。
 Vehicles that fly	空飛ぶ車両
-Jets without a top speed, wings that fold out, giant wheels, up to twenty wagons, and one truck that changes its shape with M.	最高速度のないジェット、開く翼、巨大なホイール、最大20両の貨車、そしてMで変形するトラック。
-Checkpoints in the sky	空のチェックポイント
-Races lead through the air, past launch pads, a cannon you climb into and places with their own gravity.	レースは空中へ。発射台、乗り込める大砲、独自の重力を持つ場所を通ります。
+Jets without a top speed, wings that fold out, giant wheels, and one truck that changes its shape with M. Races lead through the sky, past launch pads and cannons.	最高速度のないジェット、開く翼、巨大なホイール、そしてMで変形するトラック。レースは空へ。発射台や大砲を通ります。
+Arms and gear for everyone	全員に武器と装備
+Place launchers, rifles, grenades, blood bags or skeletons in a job, and everyone who plays finds their own. They are gone when it is over.	ジョブにランチャー、ライフル、グレネード、血液袋、スケルトンを置くと、全員に自分の分があります。終わると消えます。
 Ride the monsters	モンスターに乗る
 Climb on the titan, the whale, the lion or the octopus with J, lead it and strike with it. Or one player is the monster.	Jでタイタン、クジラ、ライオン、タコに乗り、操って攻撃できます。1人がモンスターになることもできます。
 The sea of tar covers the ground, rises, or comes after you. The last one standing wins.	タールの海が地面を覆い、上昇し、あるいは追ってきます。最後まで残った人の勝ち。

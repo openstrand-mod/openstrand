@@ -1327,6 +1327,8 @@ still in it	encore en jeu
 out at {#1}	éliminé à {#1}
 The last one standing	Dernier debout
 Brought down	À terre
+Bring it down	Abattez le monstre
+You brought it down	Monstre abattu
 You lasted {#1}	Vous avez tenu {#1}
 You win	Vous gagnez
 They did not bring you down	Ils ne vous ont pas mis à terre
@@ -4251,9 +4253,9 @@ Shows what this version brought.	Montre ce qu’apporte cette version.
 Leap a kilometre	Des bonds d’un kilomètre
 In a job with leaps, hold the jump button, look where you want to go and let go. Press it again as you land and you bound on, further each time.	Dans une mission avec des bonds, maintenez la touche de saut, regardez où vous voulez aller et relâchez. Appuyez de nouveau à l’atterrissage pour rebondir, chaque fois plus loin.
 Vehicles that fly	Des véhicules qui volent
-Jets without a top speed, wings that fold out, giant wheels, up to twenty wagons, and one truck that changes its shape with M.	Des réacteurs sans vitesse maximale, des ailes qui se déploient, des roues géantes, jusqu’à vingt wagons, et un camion qui change de forme avec M.
-Checkpoints in the sky	Des points de passage dans le ciel
-Races lead through the air, past launch pads, a cannon you climb into and places with their own gravity.	Les courses passent par les airs, avec des plaques de lancement, un canon où l’on grimpe et des lieux qui ont leur propre gravité.
+Jets without a top speed, wings that fold out, giant wheels, and one truck that changes its shape with M. Races lead through the sky, past launch pads and cannons.	Des réacteurs sans vitesse maximale, des ailes qui se déploient, des roues géantes, et un camion qui change de forme avec M. Les courses passent par le ciel, avec des plaques de lancement et des canons.
+Arms and gear for everyone	Des armes et de l’équipement pour tous
+Place launchers, rifles, grenades, blood bags or skeletons in a job, and everyone who plays finds their own. They are gone when it is over.	Placez dans une mission des lance-roquettes, des fusils, des grenades, des poches de sang ou des squelettes : chacun trouve les siens. À la fin, tout disparaît.
 Ride the monsters	Chevauchez les monstres
 Climb on the titan, the whale, the lion or the octopus with J, lead it and strike with it. Or one player is the monster.	Grimpez sur le titan, la baleine, le lion ou la pieuvre avec J, dirigez le monstre et frappez avec lui. Ou bien l’un de vous est le monstre.
 The sea of tar covers the ground, rises, or comes after you. The last one standing wins.	La mer de poix recouvre le sol, monte ou vous poursuit. Le dernier debout gagne.

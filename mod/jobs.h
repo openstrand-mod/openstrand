@@ -201,6 +201,7 @@ std::vector<std::string> kindsOf(const Job&);   // whom it places, enemies and b
 bool wild(const Job&);           // it has forces, machines, powers, gates, rising tar or monsters that are led
 unsigned gearOf(const Job&);     // its arms and gear, each player's own (cargokinds.h): how many things, not pieces
 bool outlastOf(const Job&);
+bool bossOf(const Job&);         // one of the players is its monster (option lead=boss), and the others have to beat it
 double tarLevel(const Job&,uint64_t ms);   // how high the tar stands so long after the run began (y up)
 double tarSpread(const Job&,uint64_t ms);  // how far from the start it has come
 // The checkpoint whose middle this is (Runner::target and afterNext name places): two gates may stand over one spot.

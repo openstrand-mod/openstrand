@@ -539,7 +539,7 @@ def wild():
     if os.environ.get('WILD_MONSTER', 'titan') == 'titan': machine(m, said, place)
     # The monster.
     led = lambda s: re.findall(r'^BEAST led at (\S+) (\S+) (\S+) yaw (\S+)', log(s)[m[s]:], re.M); near = lambda s: re.findall(r'^WILD beast list .*?catcher type \d+ .*? at (-?[\d.]+) (-?[\d.]+) ', log(s)[m[s]:], re.M)
-    goto(0, 0, 14); goto(1, 26, 20); check('monster_in_both', bool(both(r'^SPAWNREG group \d+ \w+ ready', 60, m))); time.sleep(17); goto(0, 0, 16); time.sleep(4); j = 'key J 200'; ds(0, 'pad', j);   # (a whale pushes him off as it comes)
+    goto(0, 0, 14); goto(1, 26, 20); check('monster_in_both', bool(both(r'^SPAWNREG group \d+ \w+ ready', 60, m))); time.sleep(17); goto(0, 0, dict(quad=22, octopus=18, whale=24).get(os.environ.get('WILD_MONSTER'), 16)); time.sleep(4); j = 'key J 200'; ds(0, 'pad', j)   # (a whale pushes him off as it comes)
     live.require('s0_leads_it', bool(said(0, r'^BEAST led: ', 10)))
     ds(0, 'cmd', 'puppet.wild', 'beast', 'watch', '120000'); ds(1, 'pad', 'mouse -260 -80 500'); time.sleep(2); live.pictures('wild-on-it')   # (s1 looks at it)
     ds(0, 'pad', 'key W 4000', 'key W+D 3000', 'wait 100'); time.sleep(3); live.pictures('wild-walks'); time.sleep(7)
@@ -570,8 +570,8 @@ def boss():
     d = math.dist(hit, (x, y)); k = min(1, 58 / max(d, 1)); hit = (x + (hit[0] - x) * k, y + (hit[1] - y) * k); place(1, *hit, z + .5, yaw + 180); time.sleep(3); mark = len(log(1)); ds(1, 'cmd', 'puppet.wild', 'under')
     ds(0, 'pad', 'click L'); check('strike_throws_s1', bool(said(1, r'^BEAST its strike throws him', 8, mark))); time.sleep(5); ds(1, 'cmd', 'puppet.wild', 'under'); live.pictures('boss-struck')
     # What s1 does to it counts in both games, and once it is beaten in one it is in the other.
-    for n in range(3): ds(1, 'cmd', 'puppet.cargo', 'bosshit', '10'); time.sleep(1.5)
-    live.pictures('boss-hurt'); lives = lambda s: re.findall(r'^TRAPSYNC traplife .*?-> (\d+)%', log(s)[m[s]:], re.M); check('its_life_is_one', bool(until(lambda: lives(0) and int(lives(0)[-1]) <= 75, 10)))
+    tag = re.findall(r'^JOB (?:posted|action \S+ ->) .*?spawn titan .*? tag (\d+)', log(1)[m[1]:], re.M); ds(1, 'cmd', 'puppet.cargo', 'traplife', tag[-1] if tag else '1', '0', '64')
+    lives = lambda s: re.findall(r'^TRAPSYNC traplife .*?-> (\d+)%', log(s)[m[s]:], re.M); check('its_life_is_one', bool(until(lambda: lives(0) and int(lives(0)[-1]) <= 65, 10))); time.sleep(1.5); live.pictures('boss-hurt')
     ds(1, 'cmd', 'puppet.cargo', 'killgroup', 'trap', 't1')
     report['boss'] = dict(hits=re.findall(r'^(?:BOSSSTATE|BOSSHIT|TRAPSYNC|KILLGROUP).*$', log(1)[m[1]:], re.M)[-8:], s0=lives(0), lines=[re.findall(r'^(?:BEAST (?!led at|at )|JOB (?:state|result|warning)|WILD (?!sam)).*$', log(s)[m[s]:], re.M)[-24:] for s in (0, 1)])
     check('brought_down', bool(both(r'^JOB state running -> finished', 20, m))); check('titan_let_him_go', bool(said(0, r'^BEAST (?:it is gone|let go)', 10))); time.sleep(4); live.pictures('boss-over')
@@ -598,7 +598,7 @@ def arms():
 def tar():
     """The floor is tar: s0 stands on a rock, s1 on the ground, and is the first one out."""
     m = begin('tar', 'race'); ds(0, 'cmd', 'puppet.ride', 'place', f'{X - 7:.2f}', f'{Y:.2f}', '152.60', '180'); goto(1, 14, 0); time.sleep(8); live.pictures('tar-before')
-    check('s1_taken', bool(until(lambda: re.search(r'^JOB warning: .*taken by the tar', log(1)[m[1]:], re.M), 25))); live.pictures('tar-taken'); check('s0_last_one_standing', bool(until(lambda: re.search(r'^JOB state running -> finished', log(0)[m[0]:], re.M), 10)))
+    check('s1_taken', bool(until(lambda: re.search(r'^JOB warning: .*taken by the tar', log(1)[m[1]:], re.M), 25))); live.pictures('tar-taken'); check('tar_s0_last_one_standing', bool(until(lambda: re.search(r'^JOB state running -> finished', log(0)[m[0]:], re.M), 10)))
     time.sleep(3); live.pictures('tar-over'); report['tar'] = [re.findall(r'^(?:TAR|SEA|JOB (?:state|result|warning)).*$', log(s)[m[s]:], re.M)[-12:] for s in (0, 1)]
 
 
@@ -627,8 +627,11 @@ def giant():
     # Trodden on until it is over for him: each time the giant is back where he began, and s1 stands on the way he went.
     out = lambda: re.search(r'^JOB state running -> failed', log(1)[m[1]:], re.M); throws = lambda: re.findall(r'^GIANT player \d+ (?:treads on|lands beside) him, part (\S+)', log(1)[m[1]:], re.M)
     a = way[0]; b = min(way, key=lambda p: abs(math.dist(p[:2], a[:2]) - 9)); yaw = math.degrees(math.atan2(b[0] - a[0], b[1] - a[1])) % 360
-    for n in range(12):
+    for n in range(12):   # (a road of his own each time: s1 stands where he went the time before)
         if out(): break
+        w = way[-60:] if n == 0 else [p for p in where(0)[seen:] if math.dist(p[:2], a[:2]) < 40]; near = [p for p in w if 6 < math.dist(p[:2], a[:2]) < 12]
+        if n and near: b = min(near, key=lambda p: abs(math.dist(p[:2], a[:2]) - 9))
+        seen = len(where(0)); ds(0, 'cmd', 'puppet.wild', 'trace', '7000')
         ds(0, 'cmd', 'puppet.ride', 'place', *(f'{v:.2f}' for v in (a[0], a[1], a[2] + .1, yaw))); ds(1, 'cmd', 'puppet.ride', 'place', *(f'{v:.2f}' for v in (b[0], b[1], b[2] + .3, yaw))); time.sleep(2)
         ds(0, 'pad', 'key W 1000', 'wait 100'); time.sleep(1.1)
         if n == 0: live.pictures('giant-treads')

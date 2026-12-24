@@ -91,11 +91,17 @@ void Runtime::tickCards(uint64_t now){
             const auto& at=cache.local.position;f.objective=run->objectiveLine({at[0],at[1],at[2]});f.cargo=f.objective.find("argo")!=std::string::npos||f.objective.rfind("Deliver ",0)==0;f.enemies=f.objective.rfind("Beat ",0)==0||f.objective.rfind("Stay ",0)==0;
             const auto [place,field]=jobGlue->place();f.place=place;f.field=field;if(!mod::jobs::racing(run->mode())&&run->team())f.together=unsigned(run->convoy().active().size());
             f.all=unsigned(run->job().checkpoints.size())+(run->job().finish?1:0);f.done=rivalGap.done()+(st==St::Finished&&run->job().finish?1:0);
-            f.outlast=mod::jobs::outlastOf(run->job());f.monster=beastRun&&beastRun==jobGlue->serial();if(f.monster&&st==St::Running){f.objective="Do not let them bring you down";f.cargo=false;f.enemies=true;}
+            f.outlast=mod::jobs::outlastOf(run->job());f.monster=beastRun&&beastRun==jobGlue->serial();f.hunt=!f.monster&&mod::jobs::bossOf(run->job());if(f.monster&&st==St::Running){f.objective="Do not let them bring you down";f.cargo=false;f.enemies=true;}
+            if(st==St::Running&&(f.monster||f.objective.rfind("Beat ",0)==0)){   // what is left of the bosses: those beaten count as nothing left, one that is not read here not at all
+                float left=0;unsigned known=0,bosses=0,down=0,all=0;
+                for(const auto& [t,key]:jobGlue->spawnTraps()){const auto lives=trapLives.find(t);if(lives==trapLives.end()||lives->second.empty())continue;
+                    const auto owner=mod::spawnreg::ownerOfTag(key);unsigned unread=0;for(auto& x:lives->second)if(x){left+=*x;++known;}else ++unread;
+                    down+=std::min(unread,unsigned(spawnReg.trapState(owner).fallen));bosses+=unsigned(lives->second.size());for(const auto& [gk,g]:spawnReg.groups())if(g.p.owner==owner)all+=g.p.count;}
+                if(known){f.life=left/float(known+down);f.lone=bosses==1&&all==1;}}
             if(rivalBest&&!f.outlast&&!f.monster){f.best=rivalBest->ms;f.bestName=rivalBest->name;f.bestMine=rivalBest->mine;}
             f.peril=run->tarLine({at[0],at[1],at[2]});if(run->inTar())f.near=1;else if(const auto t=run->tar();t.level||t.radius){const auto& from=run->job().start.at;const double m=t.radius?mod::route::ground(from,mod::jobs::Point{at[0],at[1],at[2]})-*t.radius:at[1]-*t.level;f.near=float(std::clamp(1-m/(t.radius?80.:15.),0.,.9));}
             f.gap=rivalSaid;f.ahead=rivalAhead;f.reason=run->reason();f.verdict=jobGlue->verdictText();for(auto& x:jobGlue->field())f.rows.push_back({x.name,x.done,x.ms,x.finished,x.out,x.mine});
-            scene->run=mod::cards::run(f);scene->play=true;const auto& r=scene->run;key="run|"+r.clock+"|"+r.under+"|"+r.step+"|"+r.sub+"|"+r.place+"|"+std::to_string(r.done)+"|"+r.gap+"|"+r.big+"|"+r.small+"|"+r.peril;for(auto& x:r.field)key+="|"+x.name+x.text;}}
+            scene->run=mod::cards::run(f);scene->play=true;const auto& r=scene->run;key="run|"+r.clock+"|"+r.under+"|"+r.step+"|"+r.sub+"|"+std::to_string(int(r.life*200))+"|"+r.place+"|"+std::to_string(r.done)+"|"+r.gap+"|"+r.big+"|"+r.small+"|"+r.peril;for(auto& x:r.field)key+="|"+x.name+x.text;}}
     // Three, two, one: until the start and a moment past it.
     if(const auto* run=config.overlay&&world&&!inEvent&&!pauseOnlyNow&&jobGlue?jobGlue->runner():nullptr){
         const uint64_t go=jobGlue->goAt();const double at=mod::overlay::clock();

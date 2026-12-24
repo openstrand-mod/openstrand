@@ -688,6 +688,7 @@ static void trapOptions(){
     // Led by a player: for the monsters alone, and one of the wild things.
     {Job k=must(optionsJob("{\"lead\":\"ride\"}"));const Action& a=k.triggers[0].actions[0];CHECK(a.options.get("lead")=="ride"&&wild(k)&&kindsOf(k)==std::vector<std::string>{"quad"}&&canonical(k).find("{\"format\":5,")==0&&canonical(must(canonical(k)))==canonical(k));
      CHECK(mod::jobaction::line(a,0,9)&&mod::jobaction::line(a,0,9)->text.find(" lead=ride")!=std::string::npos&&mod::trapopts::unbuilt(a.options,"quad",mod::spawnkinds::Behaviour::Roam).empty());
+     CHECK(!bossOf(k)&&bossOf(must(optionsJob("{\"lead\":\"boss\"}")))&&!bossOf(must(optionsJob("{\"lead\":\"no\"}"))));
      CHECK(!wild(must(optionsJob("{\"lead\":\"no\"}"))));Options o;CHECK(mod::trapopts::put(o,"lead","boss").empty()&&!mod::trapopts::check(o,"soldier",mod::spawnkinds::Behaviour::Roam).empty()&&mod::trapopts::check(o,"titan",mod::spawnkinds::Behaviour::Roam).empty());}
     {Job k=must(optionsJob("{\"move\":{\"mode\":\"route\",\"route\":\"r1\"}}",path));
      CHECK(k.paths.size()==1&&k.paths[0].mode==PathMode::Pingpong&&k.paths[0].decoded.size()==4&&canonical(must(canonical(k)))==canonical(k));

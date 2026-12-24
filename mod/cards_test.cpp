@@ -35,7 +35,13 @@ int main(){
      g.now=RunFacts::Now::Failed;g.reason="trampled by the giant";g.ms=81300;g.rows={{"Ann",0,0,false,false,false},{"Me",0,81300,false,true,true}};e=run(g);CHECK(e.big=="1:21.3"&&e.small=="Trampled by the giant. 2nd of 2"&&e.field[0].text=="still in it");
      g.rows.clear();CHECK(run(g).small=="Trampled by the giant"&&run(g).field.empty());g.now=RunFacts::Now::Done;CHECK(run(g).small=="Done");}
     // He is the monster: when they beat it, he has lost.
-    {RunFacts g;g.monster=true;g.now=RunFacts::Now::Done;g.ms=192000;CHECK(run(g).big=="Brought down"&&run(g).small=="You lasted 3:12.0");g.now=RunFacts::Now::Failed;g.reason="out of time";CHECK(run(g).big=="You win"&&run(g).small=="They did not bring you down");}
+    {RunFacts g;g.monster=true;g.now=RunFacts::Now::Done;g.ms=192000;CHECK(run(g).big=="Brought down"&&run(g).small=="You lasted 3:12.0");g.now=RunFacts::Now::Failed;g.reason="out of time";CHECK(run(g).big=="You win"&&run(g).small=="They did not bring you down");
+     g.monster=false;g.hunt=true;g.now=RunFacts::Now::Done;CHECK(run(g).big=="3:12.0"&&run(g).small=="You brought it down");g.best=180000;g.bestName="Ann";CHECK(run(g).small=="You brought it down. 12.0 s behind Ann");}
+    // How much is left of the boss: said while it stands, and by its name only when it is alone.
+    {RunFacts g;g.now=RunFacts::Now::Running;g.objective="Beat the enemies: 38 m";g.enemies=true;CHECK(run(g).life<0&&run(g).step=="Beat the enemies");g.life=64;auto e=run(g);CHECK(e.life>.63f&&e.life<.65f&&e.step=="Beat the enemies"&&e.sub=="38 m");
+     g.lone=true;CHECK(run(g).step=="Bring it down"&&run(g).sub=="38 m");g.monster=true;g.objective="Do not let them bring you down";CHECK(run(g).step=="Do not let them bring you down"&&run(g).life>.6f);g.now=RunFacts::Now::Done;CHECK(run(g).life<0);}
+    // By another clock the one who stood last may have been in it for less than who went out before.
+    {RunFacts g;g.now=RunFacts::Now::Failed;g.outlast=true;g.ms=17600;g.reason="taken by the tar";g.rows={{"Ann",0,17500,true,false,false},{"Me",0,17600,false,true,true}};auto e=run(g);CHECK(e.field[0].text=="0:17.6"&&e.field[1].text=="out at 0:17.6");}
     {auto g=f;g.rows.clear();for(int i=0;i<20;++i)g.rows.push_back({"P"+std::to_string(i),7,uint64_t(80000+i*1000),true,false,i==15});r=run(g);CHECK(r.field.size()==8&&r.field.back().mine&&r.field.back().place=="16");}f.rows.clear();
     f.now=RunFacts::Now::Failed;f.reason="the time is over";r=run(f);CHECK(r.big=="Failed"&&r.small=="The time is over");
     if(!failures)std::puts("cards: the title says whose game it is and what to choose; the scoreboard puts his own first");

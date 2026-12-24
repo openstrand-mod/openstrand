@@ -36,6 +36,13 @@ All of these are things you place or switch on while you build a job with **F6**
 - **One giant against all.** Whoever starts it is up to eight times as large, with a view and steps to match, and treads on the others. Or make everyone tiny.
 - **On your own server** the rule **Powers for everyone** lets everyone leap and glide, and give any vehicle giant wheels, jets and wings, everywhere outside of jobs too.
 
+## New: arms and gear for everyone
+
+- **Put weapons and equipment into your jobs.** Launchers, rifles, handguns, grenades, the bola gun, blood bags, skeletons, ladders, carriers: they lie there loaded, and **every player finds their own**, whether or not they have unlocked it.
+  Set how many lie around the place and whether another one comes when you took one. When the job is over all of it is gone again, off your back and out of your hands too.
+- **The ready jobs use them.** The boss, the waves, the ambush, the heist and **One of you is the titan** now begin with what it takes to win them.
+  [How to use them](https://github.com/openstrand-mod/openstrand/blob/main/docs/players/strandbox.md#arms-and-gear).
+
 ## Better
 
 - **The launcher says when a start went wrong:** the store has not started the game, the game started too late, or it runs without OpenStrand, and what to do about it.

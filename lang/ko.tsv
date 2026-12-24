@@ -1327,6 +1327,8 @@ still in it	아직 남아 있음
 out at {#1}	{#1}에 탈락
 The last one standing	마지막까지 남았어요
 Brought down	쓰러졌어요
+Bring it down	괴물 쓰러뜨리기
+You brought it down	괴물을 쓰러뜨렸어요
 You lasted {#1}	{#1} 버텼어요
 You win	승리
 They did not bring you down	아무도 쓰러뜨리지 못했어요
@@ -4251,9 +4253,9 @@ Shows what this version brought.	이 버전에서 달라진 점을 보여줘요.
 Leap a kilometre	1킬로미터 도약
 In a job with leaps, hold the jump button, look where you want to go and let go. Press it again as you land and you bound on, further each time.	도약이 있는 임무에서 점프 버튼을 누른 채 가고 싶은 곳을 보고 놓아요. 착지할 때 다시 누르면 매번 더 멀리 이어서 뛰어요.
 Vehicles that fly	하늘을 나는 차량
-Jets without a top speed, wings that fold out, giant wheels, up to twenty wagons, and one truck that changes its shape with M.	최고 속도가 없는 제트, 펼쳐지는 날개, 거대한 바퀴, 최대 스무 칸의 화차, 그리고 M으로 모양을 바꾸는 트럭.
-Checkpoints in the sky	하늘의 체크포인트
-Races lead through the air, past launch pads, a cannon you climb into and places with their own gravity.	경주가 공중으로 이어져요. 발사대, 안에 들어가는 대포, 중력이 다른 곳들을 지나가요.
+Jets without a top speed, wings that fold out, giant wheels, and one truck that changes its shape with M. Races lead through the sky, past launch pads and cannons.	최고 속도가 없는 제트, 펼쳐지는 날개, 거대한 바퀴, 그리고 M으로 모양을 바꾸는 트럭. 경주는 하늘로 이어지고 발사대와 대포를 지나가요.
+Arms and gear for everyone	모두를 위한 무기와 장비
+Place launchers, rifles, grenades, blood bags or skeletons in a job, and everyone who plays finds their own. They are gone when it is over.	임무에 런처, 라이플, 그레네이드, 혈액팩, 스켈레톤을 놓으면 모두 자기 몫을 찾아요. 끝나면 사라져요.
 Ride the monsters	몬스터를 타라
 Climb on the titan, the whale, the lion or the octopus with J, lead it and strike with it. Or one player is the monster.	J로 타이탄, 고래, 사자, 문어에 올라타 조종하고 공격해요. 한 명이 몬스터가 될 수도 있어요.
 The sea of tar covers the ground, rises, or comes after you. The last one standing wins.	타르 바다가 땅을 덮거나, 차오르거나, 쫓아와요. 마지막까지 서 있는 사람이 이겨요.
