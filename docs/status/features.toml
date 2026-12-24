@@ -756,6 +756,36 @@ needs = "two-pcs"
 priority = 2
 
 [[feature]]
+id = "job-light"
+name = "The light of a job: dawn, evening, night, pitch dark, the red of an alarm, and lamps of the scenery that shine"
+pillar = "post-story"
+area = "strandbox"
+keys = ["jobs", "overlay"]
+status = "Experimental"
+verified = "2026-12-25"
+record = "docs/VERIFICATION.md#night"
+next = "live-test"
+task = "Play Night delivery with two players or more, on two PCs, and look at every light from the building screen."
+test = "Setup: **Play online** or alone. Do: open **F6**, take **Night delivery** from **Begin with** and play it; then look through the shelf **Light**. Expect: it is dark for everyone in the job, lamps light the ground around them, headlights help, and when the job is over it is day again."
+needs = "game"
+priority = 2
+
+[[feature]]
+id = "job-shootout"
+name = "Shoot-outs: matches in which players shoot each other, with a base for each side"
+pillar = "post-story"
+area = "strandbox"
+keys = ["jobs", "hostile", "hostile_damage"]
+status = "Experimental"
+verified = "2026-12-25"
+record = "docs/VERIFICATION.md#shootout"
+next = "live-test"
+task = "Play a shoot-out with four players or more, on several PCs, with every weapon that hurts."
+test = "Setup: a server whose rules allow **Hostile mode**, two players or more. Do: take **Shoot-out** from **Begin with** and play it. Expect: each side begins in its base and is safe there, rounds that hit cost blood, whoever is knocked out is back in the base after a few seconds, and the points go to who hit last."
+needs = "two-pcs"
+priority = 2
+
+[[feature]]
 id = "strandbox-key"
 name = "Building from the air: **F6** opens Strandbox in the world, with a catalogue, a clear view and every key on **H**"
 pillar = "post-story"

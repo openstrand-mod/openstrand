@@ -26,11 +26,11 @@ Grids of the same work by piece: [Strandbox entities](status/entities.md), [stor
 
 | Group | Live tests wanted | Build | Research | Design | Polish | All |
 |---|---:|---:|---:|---:|---:|---:|
-| [New — please test](#new--please-test) | 102 | 0 | 0 | 0 | 0 | 102 |
+| [New — please test](#new--please-test) | 104 | 0 | 0 | 0 | 0 | 104 |
 | [Working](#working) | 11 | 0 | 0 | 0 | 1 | 12 |
 | [In development — not ready for testing](#in-development--not-ready-for-testing) | 56 | 3 | 12 | 6 | 1 | 78 |
 | [Legacy (kept, not developed)](#legacy-kept-not-developed) | 0 | 0 | 0 | 0 | 0 | 0 |
-| All | 169 | 3 | 12 | 6 | 2 | 192 |
+| All | 171 | 3 | 12 | 6 | 2 | 194 |
 
 ## New — please test
 
@@ -76,6 +76,12 @@ Grids of the same work by piece: [Strandbox entities](status/entities.md), [stor
 - **Arms and gear in a job: weapons, blood bags, skeletons and more that every player finds for themselves (`jobs`, `overlay`)** (id `job-arms`): Experimental; needs two PCs. [status](../STATUS.md#job-arms) · [record](VERIFICATION.md#wild)
   - Task: Bring down a titan with the launchers of its job, two players or more, and use every weapon once.
   - Test: Setup: **Play online**, two players or more. Do: take **One of you is the titan** or **Boss fight** from **Begin with** and take what lies at the start. Expect: everyone finds their own launchers and grenades and can use them unlocked or not, another lies there a while after one was taken, and when the job is over nobody has any of it left.
+- **The light of a job: dawn, evening, night, pitch dark, the red of an alarm, and lamps of the scenery that shine (`jobs`, `overlay`)** (id `job-light`): Experimental; needs the game. [status](../STATUS.md#job-light) · [record](VERIFICATION.md#night)
+  - Task: Play Night delivery with two players or more, on two PCs, and look at every light from the building screen.
+  - Test: Setup: **Play online** or alone. Do: open **F6**, take **Night delivery** from **Begin with** and play it; then look through the shelf **Light**. Expect: it is dark for everyone in the job, lamps light the ground around them, headlights help, and when the job is over it is day again.
+- **Shoot-outs: matches in which players shoot each other, with a base for each side (`jobs`, `hostile`, `hostile_damage`)** (id `job-shootout`): Experimental; needs two PCs. [status](../STATUS.md#job-shootout) · [record](VERIFICATION.md#shootout)
+  - Task: Play a shoot-out with four players or more, on several PCs, with every weapon that hurts.
+  - Test: Setup: a server whose rules allow **Hostile mode**, two players or more. Do: take **Shoot-out** from **Begin with** and play it. Expect: each side begins in its base and is safe there, rounds that hit cost blood, whoever is knocked out is back in the base after a few seconds, and the points go to who hit last.
 - **I have played this before: no camera swing at BTs, the pages after a delivery, loading screens and cutscenes go by themselves, fewer labels on loaded cargo (`skip_bt_camera`, `skip_results`, `skip_loading_wait`, `skip_scenes`, `cargo_labels`)** (id `veteran`): Experimental; needs the game. [status](../STATUS.md#veteran) · [record](VERIFICATION.md#veteran)
   - Task: Play an hour with all of it on: every delivery gives its likes and grade, and no scene leaves the picture black or a menu open.
   - Test: Setup: turn the switches on under **Group settings**, **I have played this before**. Do: walk into a BT area, hand in two orders, rest in a private room and leave it. Expect: the camera stays where you look; after each hand-in you can walk on without a key; the likes and the grade are the same as without it; the packages on a loaded truck have no names over them.

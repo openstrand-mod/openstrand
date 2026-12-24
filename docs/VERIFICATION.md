@@ -446,6 +446,28 @@ How it works: [wild.md](design/wild.md). Building with them: [Strandbox](players
 - **Game-free:** `make -C mod leap-test machine-test truckworks-test rig-test train-test changer-test beast-test giant-test jobs-test jobeditor-test flyedit-test`, `make -C world jobs-test job-editor-test`.
 - **Not seen yet:** more than two players; the Epic and Xbox versions; a controller; any of it on two PCs.
 
+<a id="night"></a>
+### The light of a job, and lamps that shine (`jobs`)
+
+How it works: [world-light.md](design/world-light.md). Using it: [Strandbox](players/strandbox.md#the-light).
+
+- **Live 2026-12-25, one copy** (a kept copy and the flying camera; every picture looked at): night, evening, alarm, frost and gloom over the same place, each unmistakable; a sun at 6 degrees with long shadows and a golden sky, at 5 from the other side as a dawn, at 4 below the horizon as a night in which only lamps, signs
+  and strands are seen; a job that turns to night as it begins and is the game's own again when it is over; seven lamps of six kinds in one job, each lighting from where its head is, a ruin red from within, a container with violet light on the ground around it; 80 to 90 pictures a second with them and without, on a PC that had other work as well.
+- **Found and fixed that way:** a lamp ended the game in the next frame (it had nothing to draw it with); the ground turned black under a bright sky (its light was taken twice).
+- **Game-free:** `make -C mod worldlight-test ambience-test lamps-test jobs-test jobeditor-test flyedit-test`, `make -C world job-editor-test`.
+- **Not seen yet:** two players in it; the Epic version; HDR. In the Xbox app's version a job with a light keeps the game's own day.
+
+<a id="shootout"></a>
+### Shoot-outs: players shoot each other in a match (`jobs`, `hostile`)
+
+How it works: [shootout.md](design/shootout.md). Building one: [Strandbox](players/strandbox.md#shoot-outs).
+
+- **Live 2026-12-25, two copies and a server on one PC** (`dskit smoke jobmatch`, part `shoot`; every picture looked at): each begins in the base of their own side; rounds into a base and rounds 1.5 m beside somebody do nothing; rounds that hit cost blood; the one who has none left is knocked out, comes back in the base after
+  the job's six seconds and plays on, unhurt; the other has 20 points for it, in both games, and both are told. The rounds were sent by the kit as a rifle's, not fired from one.
+- **Found and fixed that way:** a round whose attack the hit player's game has no data for ended that game; the first hits cost nothing.
+- **Game-free:** `make -C mod shothit-test shotsync-test shotrules-test jobs-test`, `make -C world jobs-test policy-test`.
+- **Not seen yet:** a round fired by hand at a player who moves; more than two players; two PCs; a controller.
+
 <a id="strandbox"></a>
 ### Strandbox, the job editor (`strandbox`)
 
