@@ -60,6 +60,8 @@ void Runtime::giantsCamera(double size,uint64_t now){
     if(g.camera->held()){g.camera->write(t);return;}
     if(now<g.triedAt+1200)return;
     g.triedAt=now;std::string why;if(!g.camera->push(me.entity,t,why))note(("GIANT no camera of his size: "+why+"\n").c_str());}
+// How large the game draws this body now.
+double Runtime::bodySize(uint64_t entity) const {if(giants&&entity)for(auto& b:giants->bodies)if(b.second.entity==entity)return b.second.grow.now();return 1;}
 // Every frame.
 void Runtime::giantsFrame(uint64_t now){
     using St=mod::jobs::State;const auto* run=jobGlue?jobGlue->runner():nullptr;const bool on=run&&run->state()==St::Running&&!flyEditing&&run->job().powers.sized()&&cache.available;

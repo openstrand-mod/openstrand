@@ -62,7 +62,7 @@ whether it can be played (top left), what is at hand (the bar at the bottom) and
 | The next thing, the one before: chosen and looked at | | PgDn, PgUp |
 | One step back: the choice, the rules, then to Sam | B | Esc (F6: to Sam at once) |
 
-- An empty draft opens the catalogue on **Begin with**: a delivery, a race, a team battle, a capture match, an ambush, a last stand, a heist, a way through BTs or a boss fight, placed whole
+- An empty draft opens the catalogue on **Begin with**: a delivery, a race, a team battle, a capture match, an ambush, a last stand, a heist, a way through BTs, a boss fight or one of the [wild ones](#wild), placed whole
   around the point you look at, each part on its own ground, as one step of undo.
 - **It comes** (an enemy linked with two or more): with each of them, or once all have happened (a trigger's `also`). **Comes once:** all, half or one of those before it is beaten.
   **Comes after:** so many seconds after it is
@@ -89,6 +89,10 @@ whether it can be played (top left), what is at hand (the bar at the bottom) and
 - <a id="your-own-things"></a>**Your own things:** choose a camp, a gate or a whole arena, press **K** and give it a name. It is on the shelf **My things** from then on, in
   every job, and is put down whole, each part on its own ground. **Delete** on its card, pressed twice, removes it. The files are `jobs/kits/*.json`
   (`mod/kits.h`). The start, the finish and patrol routes are the job's and are not kept in one.
+- <a id="wild"></a>**The wild things** ([design](../../design/wild.md)). With nothing chosen: `set leap 0|10..1000`, `set again 0..5`, `set glide 0|1`, `set body 25..600` (everyone's size, percent), `set giant 0|150..800` (whoever starts it),
+  `set tar 0|ground|rises|spreads` with `tarwait`, `tarrise`, `tarfrom`, `tarspread`, and `set outlast 0|1`. A force is placed as any thing (`put launch_pad X Z Y`) and has `size`, `strength`, `yaw` and `tilt`; a vehicle takes `set jets`, `wings`, `hover`,
+  `wheels`, `train` and `changes`; `put gate X Z Y YAW` is a checkpoint in the air (`set air 0|1`, `airto X Y Z UP`); a titan, whale, lion or octopus takes `set opt.lead ride|boss`. A job with any of it is written as format 5. `dskit probe wild` plays them on one copy,
+  `jobmatch_smoke.py`, parts `wild`, `giant` and `powers`, on two.
 - **Only the chosen enemies** (`jobeditor.h` `dryChosen`, `scenejob.h` `only`): one run of a job made of them and of what stands there. They come as the run begins, all of them also where only one of several would; no rule, song, message, checkpoint or
   other enemy is in it, and it is over when they are beaten. Sam begins 25 m (a boss: 55 m) beyond the group's edge, on the side the camera looked from. The draft does not change and need not be ready.
 - **Unhurt while you try it** (`set unhurt 1`) is the player's, not the job's: a dry run then keeps him from harm; the document does not change.

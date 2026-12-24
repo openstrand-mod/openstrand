@@ -36,7 +36,8 @@ std::optional<Under> under(const Vec3& giant,double k,double speed,double fell,c
     const bool lands=fell>4;if(!lands&&speed<.6)return std::nullopt;
     const double wide=lands?foot(k)*std::clamp(1.5+fell*.08,1.8,3.5):foot(k),x=who[0]-giant[0],y=who[1]-giant[1],d=std::hypot(x,y);
     if(d>=wide||std::fabs(who[2]-giant[2])>Tall*.45*k)return std::nullopt;             // over its knees, or far below: not under its feet
-    Under u;u.part=std::clamp(1.15-d/wide,0.,1.);const double out=(3+1.1*k)*(.5+.5*u.part),up=4+(lands?.9:.6)*k*u.part;
+    Under u;u.part=lands?std::clamp(1.15-d/wide,0.,1.):std::clamp(1.6-d/wide,.6,1.);   // (everyone meets a walking foot at its edge first, and is thrown there)
+    const double out=(3+1.1*k)*(.5+.5*u.part),up=4+(lands?.9:.6)*k*u.part;
     if(d<.2)u.speed={0,out,up};else u.speed={x/d*out,y/d*out,up};
     return u;}
 double Falls::look(double z,double dt){

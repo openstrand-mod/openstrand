@@ -506,6 +506,12 @@ def starters():
         time.sleep(3)
 
 
+def look_at(s, x, y, name, back=75, up=16):
+    """A picture of that place from a free camera in one game, from the south-east; the other game's own view beside it."""
+    ds(s, 'cmd', 'puppet.flycam', 'on'); time.sleep(1); ds(s, 'cmd', 'puppet.flycam', 'goto', f'{x + back * .6:.1f}', f'{y - back * .8:.1f}', f'{Z + up:.1f}', '323', '2'); time.sleep(2)
+    live.pictures(name); ds(s, 'cmd', 'puppet.flycam', 'off'); time.sleep(3)
+
+
 def wild():
     """One plays, the other watches: a machine and a monster of the job in both games (docs/design/wild.md)."""
     m = begin('wild', 'coop'); said = lambda s, rx, seconds, at0=0: until(lambda: re.search(rx, log(s)[max(m[s], at0):], re.M), seconds)
@@ -527,6 +533,7 @@ def wild():
     for s in (0, 1): ds(s, 'cmd', 'puppet.wild', 'beast', 'list')
     time.sleep(2); a, b = near(0), near(1); report['monster_at'] = [a[-1:], b[-1:]]
     check('s1_has_it_there', bool(a and b) and math.dist([float(v) for v in a[-1]], [float(v) for v in b[-1]]) < 3)
+    look_at(1, *(float(v) for v in b[-1]), 'wild-seen')
     x, y, z, yaw = (float(v) for v in led(0)[-1]); r = math.radians(yaw); kind = os.environ.get('WILD_MONSTER', 'titan'); far = dict(quad=6, whale=6, octopus=7).get(kind, 9)   # where its quick strike lands (beast.cpp)
     hit = (x + math.sin(r) * far, y + math.cos(r) * far)
     if kind == 'titan':   # it aims: a look down to the ground before it, and the other stands there
@@ -558,8 +565,10 @@ def giant():
     m = begin('giant', 'race'); said = lambda s, rx, seconds, at0=0: until(lambda: re.search(rx, log(s)[max(m[s], at0):], re.M), seconds)
     check('s0_is_the_giant', bool(said(0, r'^GIANT player \d+ \(this one\), 500 percent', 10))); check('s1_knows', bool(said(1, r'^GIANT player \d+, 500 percent', 5)))
     check('s0_sees_as_one', bool(said(0, r'^GIANT .*pushed camera', 10)))
-    goto(0, -16, 6); goto(1, 14, 0); time.sleep(6); live.pictures('giant-near')   # (before s1, whose camera looks that way); ds(0, 'cmd', 'puppet.wild', 'trace', '20000'); ds(0, 'pad', 'key W 2500', 'wait 100'); time.sleep(1.2); live.pictures('giant-walks'); time.sleep(3)
+    goto(0, -16, 6); goto(1, 14, 0); time.sleep(6); live.pictures('giant-near')   # (before s1, whose camera looks that way)
+    ds(0, 'cmd', 'puppet.wild', 'trace', '20000'); ds(0, 'pad', 'key W 2500', 'wait 100'); time.sleep(1.2); live.pictures('giant-walks'); time.sleep(3)
     where = lambda s: [tuple(float(v) for v in q) for q in re.findall(r'^WILD sam (\S+) (\S+) (\S+) ', log(s)[m[s]:], re.M)]
+    look_at(1, *(where(0)[-1][:2] if where(0) else (X, Y)), 'giant-seen', 30, 6)
     way = where(0); report['giant_metres'] = round(math.dist(way[0][:2], way[-1][:2]), 1) if len(way) > 1 else 0; check('his_steps_are_long', report['giant_metres'] > 12)
     # Trodden on until it is over for him: s1 is put before the giant's feet each time, on the way it goes.
     out = lambda: re.search(r'^JOB state running -> failed', log(1)[m[1]:], re.M); throws = lambda: re.findall(r'^GIANT player \d+ (?:treads on|lands beside) him, part (\S+)', log(1)[m[1]:], re.M)
@@ -573,6 +582,7 @@ def giant():
     report['throws'] = throws(); check('s1_thrown', len(throws()) >= 2); check('s1_out_in_the_end', bool(out())); check('s0_last_one_standing', bool(said(0, r'^JOB state running -> finished', 10)))
     time.sleep(3); live.pictures('giant-over'); check('both_themselves_again', all(re.search(r'^GIANT .*(?:popped|own size)', log(s)[m[s]:], re.M) for s in (0,)))
     report['giant'] = [re.findall(r'^(?:GIANT|JOB (?:state|result|warning)).*$', log(s)[m[s]:], re.M)[-30:] for s in (0, 1)]
+    for s in (0, 1): ds(s, 'cmd', 'puppet.job', 'abandon')
 
 
 def teams():

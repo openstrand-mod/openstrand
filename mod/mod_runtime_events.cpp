@@ -611,7 +611,7 @@ namespace mod_runtime {
     std::optional<std::array<double,3>> Runtime::labelPoint(uint64_t body) {
         uint64_t flags=0;if(!body||!sampler->read(body+mod::gear::Flags,&flags,8)||!(flags&mod::gear::FlagVisible))return std::nullopt;
         auto pose=mod::puppet::readEntityPose(*sampler,body);if(!(pose.available&&pose.coherent))return std::nullopt;
-        std::array<double,3> at=pose.position;at[2]+=charTagLift(body);return at;   // 2.1 m on a Sam body; a character body's own head height (charlooks.h)
+        std::array<double,3> at=pose.position;at[2]+=charTagLift(body)*bodySize(body);return at;   // 2.1 m on a Sam body; a character body's own head height (charlooks.h)
     }
     void Runtime::makeTags(mod::nametag::Api api) {
         nameTags=std::make_unique<mod::nametag::Tags>(std::move(api),[this](uint64_t body){return labelPoint(body);},[this](const std::string& row){note(row.c_str());});

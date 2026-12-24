@@ -36,7 +36,7 @@ int main(){
      for(int i=0;i<100&&g.at[0]<5;++i)put+=walk(s,g,w,1,2,90,5);CHECK(put>10&&walk(s,g,w,20,2,90,5)==0&&!s.on());}   // over an edge
     // Under its feet: who is near, while it walks; not who stands on a roof, not somebody of nearly the same size.
     {CHECK(!giant::under({0,0,0},5,0,0,{1,0,0})&&giant::under({0,0,0},5,2,0,{1,0,0})&&!giant::under({0,0,0},5,2,0,{3,0,0})&&!giant::under({0,0,0},5,2,0,{1,0,6})&&!giant::under({0,0,0},1.2,2,0,{.1,0,0}));
-     const auto u=giant::under({0,0,0},5,2,0,{0,1,0});CHECK(u&&u->speed[1]>4&&u->speed[0]==0&&u->speed[2]>5&&u->part>.5);const auto far=giant::under({0,0,0},5,0,15,{5,0,0});CHECK(far&&far->part<u->part);CHECK(!giant::under({0,0,0},5,0,15,{9.5,0,0}));}
+     const auto u=giant::under({0,0,0},5,2,0,{0,1,0});CHECK(u&&u->speed[1]>4&&u->speed[0]==0&&u->speed[2]>5&&u->part>.5);const auto edge=giant::under({0,0,0},5,2,0,{0,2.5,0});CHECK(edge&&edge->part>=.6&&edge->part<u->part);const auto far=giant::under({0,0,0},5,0,15,{5,0,0});CHECK(far&&far->part<u->part);CHECK(!giant::under({0,0,0},5,0,15,{9.5,0,0}));}
     {giant::Falls f;double z=40,v=0;int n=0;double fast=0;for(int i=0;i<200;++i){v+=9.81*.02;z=std::max(10.,z-v*.02);if(const double s=f.look(z,.02);s>0){++n;fast=s;}}CHECK(n==1&&fast>18&&fast<26);
      giant::Falls w;int m=0;for(int i=0;i<200;++i)m+=w.look(10-i*.02,.02)>0;CHECK(m==0);}   // walking down a hill is no landing
     if(!failures)std::puts("giant tests passed");
