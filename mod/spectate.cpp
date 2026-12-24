@@ -876,6 +876,7 @@ LRESULT CALLBACK onSpectateMessage(int code,WPARAM removing,LPARAM l){
                 }else if(in.header.dwType==RIM_TYPEMOUSE){
                     // Mouse button-ups always pass through so held grips/aim release cleanly.
                     if(!(in.data.mouse.usButtonFlags&MouseUpMask)){
+                        if(in.data.mouse.usButtonFlags&RI_MOUSE_WHEEL){std::lock_guard<std::mutex> g(inputLock);queuedInput.wheel=std::clamp(queuedInput.wheel+int(SHORT(in.data.mouse.usButtonData))/WHEEL_DELTA,-20,20);}
                         if(!(in.data.mouse.usFlags&MOUSE_MOVE_ABSOLUTE)&&(in.data.mouse.lLastX||in.data.mouse.lLastY)){
                             std::lock_guard<std::mutex> g(inputLock);
                             queuedInput.mouseDx=std::clamp(queuedInput.mouseDx+int32_t(in.data.mouse.lLastX),-4000,4000);

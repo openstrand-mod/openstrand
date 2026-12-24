@@ -25,6 +25,7 @@ namespace mod_runtime {
             auto t=spawnerState->ghostTraces.find(key);
             if(t==spawnerState->ghostTraces.end()||(t->second.second.done()&&t->second.first!=id))spawnerState->ghostTraces[key]={id,ba::GhostTrace{}};}   // a new fight under the key: traced again
         for(auto& [key,t]:spawnerState->ghostTraces)if(!t.second.done())for(const auto& row:t.second.step(ba::readGhostFrame(*sampler,t.first),now))note(row.c_str());}
+    static constexpr int32_t LedGrows=8;static constexpr uint64_t LedUpMs=2500;   // a catcher comes with 23 components and has 43 or so when it rises, 3 s later
     void Runtime::tickBossOptions(uint64_t now){
         namespace ba=mod::bossapi;if(!sampler)return;const mod::ImageBase B=sampler->base;
         for(auto it=spawnerState->optStates.begin();it!=spawnerState->optStates.end();){const auto b=bosses.bosses().find(it->first);
@@ -37,10 +38,11 @@ namespace mod_runtime {
             if(!b.opts.any()&&!held)continue;
             auto& st=spawnerState->optStates[key];
             if(st.entity!=b.entity){st=OptState{};st.entity=b.entity;st.since=now;}
-            // One that a player leads sleeps once it has come up: put to sleep before, it is never drawn (catchercopy.h). It has when it goes somewhere; tickBeasts
-            // puts it back to its place and keeps it there.
-            if(b.opts.led&&!st.asleep&&now>=st.since+1200){mod::bossapi::Vec3 at{};if(sampler->readStrict(b.entity+ba::EntityPosition,at.data(),24)&&(now-st.since>=12000||std::hypot(at[0]-b.at[0],at[1]-b.at[1])>2)){
-                ba::SleepMessage m;m.vtable=B+ba::SleepVtable;m.asleep=1;send(b.entity,&m);st.asleep=true;say(key,b,"led: AI sleep sent, a player leads it");}}
+            // One that a player leads sleeps once it has come up: put to sleep before, it is never drawn (catchercopy.h). Its entity has more components from then on;
+            // a whale can be told to come up asleep (mod_runtime_beast.cpp). tickBeasts puts it back to its place and keeps it there.
+            if(b.opts.led&&!st.asleep){int32_t n=0;if(sampler->read(b.entity+mod::game::Entity::ComponentCount,&n,4)&&n>0){if(!st.parts)st.parts=n;if(!st.grownAt&&n>=st.parts+LedGrows)st.grownAt=now;}
+                const bool up=b.kind==ba::Kind::Whale?now>=st.since+1500:st.grownAt&&now>=st.grownAt+LedUpMs;if(up||now>=st.since+15000){
+                ba::SleepMessage m;m.vtable=B+ba::SleepVtable;m.asleep=1;send(b.entity,&m);st.asleep=true;say(key,b,"led: AI sleep sent after "+std::to_string(now-st.since)+" ms, "+std::to_string(st.parts)+" -> "+std::to_string(n)+" components");}}
             if(now<st.next)continue;st.next=now+(b.opts.led&&!st.asleep?100:1000);
             if(now-st.since<2000)continue;   // the fight's actor bound to its components first (MsgSetGameActorId)
             mod::bossapi::Vec3 place{};sampler->readStrict(b.entity+ba::EntityPosition,place.data(),24);

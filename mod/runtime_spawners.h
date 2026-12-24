@@ -12,7 +12,8 @@ namespace mod_runtime {
 // A fight's trap options as applied (bossapi TrapOptions): its private parameter, the titan's scale, calm, whale.
 // scale0, from: the titan's scale and the parameter before (mstate reads them back).
 struct Runtime::OptState {uint64_t entity=0,param=0,since=0,next=0,checkAt=0;float scale=0;float scale0=0;uint64_t from=0;
-    bool applied=false,asleep=false,woken=false,checked=false;mod::bossapi::Vec3 at{};};
+    bool applied=false,asleep=false,woken=false,checked=false;mod::bossapi::Vec3 at{};
+    int32_t parts=0;uint64_t grownAt=0;};   // of one that a player leads: how many components its entity had first, and since when it has those of one that has come up
 struct Runtime::SpawnerState {
     // Cleanup lines (catcherat_end, mulerelease) the gate refused (a load, a cutscene): tried again until SpawnRetryMs.
     std::vector<std::pair<mod::spawners::Command,uint64_t>> spawnRetry;

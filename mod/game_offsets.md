@@ -15634,6 +15634,44 @@ For the pinned build, a return from entity OnHit proves submission only. These a
   For a shared grab, trace the owner's Combo and Annihilation records against these tentacle entries and
   relay the attack start, strand and target. Keep local collision and floating checks on each porter.
 
+### The sea of tar (static and live, 2026-12-24)
+
+The world environment (global `0x7bf9a30`, update `0x2e4b2a0`) keeps one disc of land that is drawn as tar. A fight's strand
+object controller writes its **start** (byte `+0x6aa8` on), a timed event of the story its **target**
+(`DSCatcherTarEventInstance` `0x2a93ec0`, byte `+0x6aa9` on); `+0x6a88` (0 to 1) blends from the one to the other.
+
+| Field | What | Written by the event through |
+|---|---|---|
+| `+0x6a18` 3 f64 | round whom the waves are worked out (128 cells of 0.25 m) | `0x2e41250` |
+| `+0x6a30` 3 f64, `+0x6a8c` f32, `+0x6a90` f32 | the target's middle, radius and weight (0 to 1) | `0x2e41210` |
+| `+0x6a48` 3 f64, `+0x6a94` f32 | the area that keeps it on while its bytes are off | `0x2e411e0` |
+| `+0x6a88` f32 | the share of the target | `0x2e41240` |
+| `+0x6aa9`, `+0x6aac` bytes | the event has it on; one of the two bytes changed this frame | the event itself |
+
+- With the bytes on, `0x2e344e0` makes the two objects that draw it (`+0x69c0`, `+0x69c8`). No fight and no boss is needed.
+- How deep it is at a place (`0x2e2f0a0`, what a fight's structures and the porter's feet go by) counts the distance in three
+  dimensions: 0.27 m inside 0.95 of the radius, nothing from 0.9667 of it.
+- The land's shader has `DS_TerrainEffect0_Position_X/Y/Z`, `_Radius` (the radius and 75 m more) and `_Weight_0`. Live: height does
+  not matter to it. A disc whose middle lay 500 m under the porter still turned the land round him to tar. It is solid as far as
+  the radius and breaks up into puddles over the 75 m after it. 3000 m wide it covers all that can be seen.
+- Rocks and buildings stay dry, and dead fish and crabs drift in it.
+- `mod/tarsea.h` writes the event's fields each frame for a job's tar. Put back: weight, share and radius 0, the byte off.
+
+### A monster that is led (live, 2026-12-24)
+
+The controls of a catcher's MorphemeAnimationManager still work while its AI sleeps (`MsgSleepAIIndividual`), and the animations carry
+their own events: a led lion's roar shakes the screen of who stands near. Its place is written every frame (`SetTransform`
+and the actor's place).
+
+| Kind | Goes by | Its strikes |
+|---|---|---|
+| Titan | `Move` with `Speed_Rate` (1: 1.7 m/s by its own steps). On the spot `Turn` with `Turn_Angle` (90 degrees in 4.5 s). `Speed_Rate` 0 freezes it | `Combo` for half a second: the strands of its hands reach out after about 2.9 s |
+| Whale | `Speed` (its tail beats by it; 15 when it roams), `Delta_Turn_Angle`. Drawn only once `EnableAutoSinking` 0 and `SetRising` 1 were sent. `SetFlyMode` 1 for the air | `Small_Jump`: it dives and leaps out again, 2.5 s. `Desired_Posture` 1 rolls it over |
+| Lion (quad) | `Move`, `Speed` in metres a second, `Delta_Turn_Angle` | `Gesture` with `Gesture_Type`: 3 the tail, 4 rears up and slams down, 5 a swipe, 7 a roar, 1 sinks into the tar, 2 and 0 come out of it. `Step`: a leap |
+| Octopus | `Move`, `Speed` | not found: `Gesture` with the types its own mind uses (3, 4 and 15, `Gesture_Body_Variant` 1) does nothing while it sleeps |
+
+Asleep, a whale swims on by its own animation (34 m in 10 s): one that waits for its rider is put back every frame.
+
 ## Stranded Together addresses (shots and hostile damage, static)
 
 Same game build 13300582 as the partner, so a partner VA minus 0x140000000 is our RVA. Static verdicts only: the partner's byte

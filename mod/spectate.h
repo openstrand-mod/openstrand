@@ -79,7 +79,7 @@ struct Command {
 };
 Command parseCommand(const std::string& text,const std::string& stamp);
 
-struct InputSample {bool escape=false;int32_t mouseDx=0,mouseDy=0;};
+struct InputSample {bool escape=false;int32_t mouseDx=0,mouseDy=0;int wheel=0;};   // wheel: notches, away from him more than 0
 struct InputGate {
     std::function<bool()> take;             // hold back keyboard/mouse input from the game; false: refused
     std::function<void()> give;             // release keyboard/mouse input back to the game
