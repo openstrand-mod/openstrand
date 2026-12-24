@@ -629,6 +629,20 @@ def songs(p):
     print('played', time.strftime('%H:%M:%S')); at = p.mark(); p.pad('Enter: played', 'press B 120', 'wait 400', 'key ENTER 150', 'wait 1500', expect=r'^STRANDBOX', capture=show, stop=True); p.observe('it begins with the job', 45, show, until=r'^MUSIC 22 .*the job', offset=at); p.sleep(1); p.shot('songs-played')
     p.sleep(6); at = p.mark(); job('stopped', 'back'); p.observe('silence', 10, show, until=r'^MUSIC silence', offset=at); print('over', time.strftime('%H:%M:%S')); job('closed', 'close')
 
+def light(p):
+    # The light of a job: the world shows it while he looks at its card, keeps it when he takes it, plays the job in it, and has its own again when the job is over.
+    show = r'^(STRANDBOX|LIGHT|JOB) '
+    job = lambda what, *line, **k: p.command(what, 'puppet.job', ['edit', *line], k.pop('expect', r'^STRANDBOX '), capture=show, kind='native', **k)
+    typed = lambda word: [x for c in word.upper() for x in (f'key {c} 70', 'wait 130')]
+    p.ride('goto', *OUTDOORS)
+    job('a new draft', 'new', expect=r'^STRANDBOX new'); job('a checkpoint', 'put', 'checkpoint', '1160', '149', '240', expect=r'placed checkpoint'); job('nothing chosen', 'sel', 'none')
+    p.pad('F6', 'key F6 250', 'wait 2500', expect=r'^STRANDBOX flying', capture=show); p.shot('light-day')
+    p.pad('he looks at Night', 'key TAB 120', 'wait 700', *typed('night'), 'wait 1800', expect=r'^LIGHT .*building', capture=show); p.shot('light-card')
+    p.pad('takes it', 'key ENTER 120', 'wait 1800', expect=r'^STRANDBOX taken: light night', capture=show); p.shot('light-taken')
+    p.pad('looks at Alarm and leaves it', 'key TAB 120', 'wait 700', *typed('alarm'), 'wait 1800', expect=r'^LIGHT .*building', capture=show); p.shot('light-alarm'); p.pad('back', 'key ESC 120', 'wait 400', 'key ESC 120', 'wait 1500', capture=show)
+    at = p.mark(); p.pad('Enter: played', 'key ENTER 150', 'wait 1500', expect=r'^STRANDBOX', capture=show, stop=True); p.observe('it begins with the job', 45, show, until=r'^LIGHT .*the job: night', offset=at); p.sleep(6); p.shot('light-played')
+    at = p.mark(); job('stopped', 'back'); p.observe('and is over with it', 15, show, until=r'^LIGHT stops 0 .*(the run is over|building)', offset=at); p.sleep(5); p.shot('light-over'); job('closed', 'close')
+
 def everything(p):
     # All of the job stands there while it is built: enemies asleep, cargo, a vehicle; one moved goes along; off, and all of it is gone.
     import re
@@ -1013,6 +1027,7 @@ STEPS = [('clear', 'native', 'the game\'s HUD gone while he builds, its notices 
          ('goals', 'native', 'enemies that have to be beaten and a minute to stay alive', goals),
          ('everything', 'native', 'enemies, cargo and a vehicle stand there while he builds', everything),
          ('songs', 'native', 'the songs, heard in the catalogue, placed, and played with the job', songs),
+         ('light', 'native', 'the light of a job: seen on its card, taken, played in, and gone with the job', light),
          ('buildings', 'native', 'every kind of building, each on its ground, looked at and taken down', buildings),
          ('scenery', 'native', 'the game\'s own ruins, tents and wrecks at will', scenery),
          ('pieces', 'native', 'the scenery by its cards: seen in the hand, placed, moved, a camp and a street', pieces),
