@@ -8,6 +8,7 @@
 #include "field.h"
 #include "forceart.h"
 #include "gamelayout.h"
+#include "godmode.h"
 #include "icons.h"
 #include "leap.h"
 #include "rig.h"
@@ -29,8 +30,9 @@ namespace mod_runtime {
 namespace {
 constexpr double Deg=57.29577951308232;
 // Let go as he comes down he died of it (live w2): the game measures how fast he was between two frames. It does not where he has no weight (0x360c0b0), so he
-// has none in the air, stands still for a moment before he is let go, and gets it back a little later.
-constexpr uint64_t StandMs=110,LightMs=350;
+// has none in the air, stands still for a moment before he is let go, and gets it back a little later. And of the height he fell (live w3): the game's own flags
+// for "nothing hurts him" are his from the moment he leaves the ground until shortly after (godmode.h; 0x28d4297 looks at one of them after its look at the height).
+constexpr uint64_t StandMs=110,LightMs=700;
 mod::truckworks::Want wheelsOf(double k){mod::truckworks::Want w;w.wheels=k;w.torque=k>1?std::min(3.,1+(k-1)*.5):1;w.grip=k>1?std::min(2.5,1+(k-1)*.4):1;return w;}
 std::array<float,9> facing(double yaw){const float s=float(std::sin(yaw/Deg)),c=float(std::cos(yaw/Deg));return {c,-s,0,s,c,0,0,0,1};}   // right, forward, up; yaw clockwise from +y
 }
@@ -47,7 +49,7 @@ struct Runtime::Wild {
     std::map<uint64_t,Carrier> carriers;std::optional<mod::scenery::Api> rigApi;std::optional<mod::scenery::Set> rigs;bool rigTried=false;std::map<std::string,mod::puppet::Transform> rigFirst;
     // The lab: what is pressed for him, and for how long.
     mod::leap::In press,asked;uint64_t pressUntil=0;mod::machine::Hands hands;uint64_t handsUntil=0;uint64_t traceUntil=0,tracedAt=0;double top=0;
-    std::string cannon;std::array<double,3> cannonAt{};uint64_t loadedAt=0,firedAt=0,standsUntil=0,lightUntil=0;std::array<std::array<double,3>,2> muzzle{};   // the cannon he lies in; the last shot: its mouth and which way
+    std::string cannon;std::array<double,3> cannonAt{};uint64_t loadedAt=0,firedAt=0,standsUntil=0,lightUntil=0;uint64_t safeParams=0;uint32_t safeBits=0;int safePins=-1;std::array<std::array<double,3>,2> muzzle{};   // the cannon he lies in; the last shot: its mouth and which way
     std::string job;uint64_t drives=0;            // whose forces and powers these are (a run's digest and number, "" none); the job's vehicle whose machine is on
     uint64_t padAt=0,gainedAt=0;bool leapt=false,flew=false;      // when a controller was last used; when he got what he has now; he has done it once: no more words about it
     uint64_t frameAt=0;std::string said;std::optional<std::array<double,2>> look;   // where the camera looks: degrees clockwise from +y, and up
@@ -70,6 +72,15 @@ void Runtime::wildWeight(uint64_t porter,std::optional<float> share){
     if(share){const float f=std::clamp(*share,0.f,20.f);const uint8_t yes=1;if(now!=f)liveWrite(mover+wp::MoverWeight,&f,4);if(!on)liveWrite(mover+wp::MoverOwnWeight,&yes,1);w.weighed=mover;}
     else if(w.weighed==mover){const float one=1;const uint8_t no=0;liveWrite(mover+wp::MoverWeight,&one,4);liveWrite(mover+wp::MoverOwnWeight,&no,1);w.weighed=0;}
 }
+// Nothing hurts him, or as before: only the flags set here are taken back.
+void Runtime::wildSafe(uint64_t porter,bool on){
+    auto& w=*wild;namespace gm=mod::godmode;if(!sampler||(!on&&!w.safeBits))return;
+    if(w.safePins<0)w.safePins=gm::pins(*sampler);
+    const auto p=w.safePins?gm::porter(*sampler,porter):std::nullopt;if(!p){if(!on)w.safeBits=0;return;}
+    if(on){if(w.safeParams!=p->params){w.safeParams=p->params;w.safeBits=0;}
+        const uint32_t miss=gm::Held&~p->flags;if(!miss)return;
+        w.safeBits|=miss;const uint32_t f=p->flags|gm::Held;liveWrite(p->params+gm::FlagWord,&f,4);}
+    else{if(p->params==w.safeParams&&!godmode.isOn()){const uint32_t f=p->flags&~w.safeBits;if(f!=p->flags)liveWrite(p->params+gm::FlagWord,&f,4);}w.safeBits=0;}}
 void Runtime::wildWorld(std::optional<float> factor){
     if(!wildReady()||!liveWriteReady())return;
 #if defined(_WIN32) && !defined(MOD_FAKE_NETWORK)
@@ -88,7 +99,7 @@ void Runtime::wildStop(const char* why){
         if(w.leaper.flying()&&passengerApi.move){const auto& p=w.leaper.at();const auto g=groundUnder(p[0],p[1],p[2]);if(g.found&&g.z<p[2]){mod::puppet::Transform t;t.position={p[0],p[1],double(g.z)};t.rotation=facing(w.leaper.yaw());passengerApi.move(w.porter,t);}}
         if(passengerApi.release)passengerApi.release(w.porter);w.held=false;w.lightUntil=mod::nowMs()+LightMs;note((std::string("WILD set down: ")+why+"\n").c_str());}
     w.standsUntil=0;
-    w.leaper.stop();if(w.weighed&&mod::nowMs()>=w.lightUntil)wildWeight(w.porter,std::nullopt);
+    w.leaper.stop();if(mod::nowMs()>=w.lightUntil){if(w.weighed)wildWeight(w.porter,std::nullopt);if(w.safeBits)wildSafe(w.porter,false);}
     wildNumbers(0,mod::truckworks::Want());w.machine.reset();w.vehicle=0;
 }
 mod::truckworks::Mem Runtime::wildMemory(){
@@ -96,9 +107,9 @@ mod::truckworks::Mem Runtime::wildMemory(){
 void Runtime::wildFrame(){
     if(!wild||!sampler)return;
     auto& w=*wild;const uint64_t us=mod::nowUs();const double dt=w.frameAt&&us>w.frameAt?std::min(.1,double(us-w.frameAt)/1e6):0;w.frameAt=us;const uint64_t now=mod::nowMs();
-    if(!w.can&&!w.held&&!w.lightUntil&&w.fields.empty()&&!w.parts.parts&&w.want.nothing()&&!w.weight&&!w.weighed&&w.works.empty())return;
+    if(!w.can&&!w.held&&!w.lightUntil&&w.fields.empty()&&!w.parts.parts&&w.want.nothing()&&!w.weight&&!w.weighed&&!w.safeBits&&w.works.empty())return;
     const auto anchor=anchorNow();
-    if(!anchor.entity||inEvent||!cache.available||rider.riding()){if(w.held||w.weighed||!w.works.empty())wildStop(!anchor.entity?"no porter":inEvent?"a game event":"he rides along");return;}
+    if(!anchor.entity||inEvent||!cache.available||rider.riding()){if(w.held||w.weighed||w.safeBits||!w.works.empty())wildStop(!anchor.entity?"no porter":inEvent?"a game event":"he rides along");return;}
     if(w.porter&&w.porter!=anchor.entity){w.held=false;w.weighed=0;w.leaper.stop();}   // another world: nothing to give back
     w.porter=anchor.entity;
     if(localVehicle.riding&&localVehicle.entity&&localVehicle.at+1500>now){if(w.held)wildStop("he drives");wildDrive(dt,now);return;}
@@ -142,6 +153,7 @@ void Runtime::wildFrame(){
         note(("WILD lands at "+std::to_string(int(o.fall*3.6))+" km/h, "+std::to_string(int(w.top-w.leaper.at()[2]))+" m under the top\n").c_str());}
     // His weight on his own feet: the place's, or what the lab says.
     if(!w.held&&w.lightUntil&&now>=w.lightUntil)w.lightUntil=0;
+    wildSafe(anchor.entity,w.held||w.lightUntil);
     if(w.held||w.lightUntil)wildWeight(anchor.entity,0.f);
     else if(w.weight)wildWeight(anchor.entity,w.weight);else if(pull.weight!=1)wildWeight(anchor.entity,float(pull.weight));else if(w.weighed)wildWeight(anchor.entity,std::nullopt);
     if(now<w.traceUntil&&now>=w.tracedAt+100){w.tracedAt=now;std::ostringstream t;t<<std::fixed<<std::setprecision(2)<<"WILD sam "<<sam[0]<<" "<<sam[1]<<" "<<sam[2]<<" phase "<<int(w.leaper.phase())<<" at "<<w.leaper.at()[0]<<" "<<w.leaper.at()[1]<<" "<<w.leaper.at()[2]<<" held "<<w.held
