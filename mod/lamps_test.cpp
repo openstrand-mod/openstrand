@@ -22,7 +22,7 @@ int main(){
         Set t(b);std::map<std::string,Lamp> h{{"hand",{{0,0,5},{1,1,1},100,10}}};t.step(h);
         for(int i=1;i<=30;++i){h["hand"].at[0]=i;t.step(h);}
         CHECK(anew==1&&moves==30&&lit.size()==1&&lit.begin()->second.at[0]==30);
-        h["hand"].strength=50;t.step(h);CHECK(anew==2&&lit.size()==1&&lit.begin()->second.strength==50);                  // brighter: another one
+        h["hand"].strength=50;t.step(h);CHECK(anew==1&&moves==31&&lit.begin()->second.strength==50);h["hand"].reach=12;t.step(h);CHECK(anew==2&&lit.size()==1&&lit.begin()->second.reach==12);   // brighter: the same one; further: another
         can=false;h["hand"].at[0]=99;t.step(h);CHECK(anew==3&&lit.size()==1&&lit.begin()->second.at[0]==99);
         h["hand"].at[0]=NAN;t.step(h);CHECK(lit.empty());}
     {   // the nearest, when there are more than there may be
@@ -34,6 +34,7 @@ int main(){
         const auto m=lk::lights(*mast,"");CHECK(m.size()==1&&m[0].at[2]>18&&m[0].at[2]<20&&m[0].rgb==lk::Colours[0].rgb);
         const auto a=lk::lights(*one,"red");CHECK(a.size()==1&&a[0].at[1]>4&&a[0].at[2]>6.5&&a[0].rgb==lk::colour("red")->rgb);
         const auto b=lk::lights(*two,"");CHECK(b.size()==2&&b[0].at[1]<-2.5&&b[1].at[1]>2.5);
+        {const auto* tube=scenerykinds::find("scenery:mnmd_lght_p014");CHECK(tube&&lk::lights(*tube,"")[0].rgb==lk::colour("white")->rgb&&lk::lights(*tube,"warm")[0].rgb==lk::Colours[0].rgb&&lk::lights(*tube,"a-colour-to-come")[0].rgb==lk::colour("white")->rgb);}   // its glass glows white
         CHECK(lk::lights(*mast,"off").empty()&&lk::lights(*ruin,"").empty()&&lk::lights(*ruin,"off").empty());                   // a ruin is dark until the job says so
         const auto r=lk::lights(*ruin,"blue");CHECK(r.size()==1&&r[0].reach>=6&&r[0].reach<=60&&r[0].at[2]>0&&r[0].at[2]<=3.1&&lk::lights(*ruin,"a-colour-to-come").size()==1);
         for(auto& k:scenerykinds::Kinds)for(auto& l:lk::lights(k,"warm")){Lamp q{l.at,l.rgb,l.strength,l.reach};if(!sound(q)){CHECK(false);break;}}}

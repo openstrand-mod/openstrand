@@ -15,9 +15,9 @@ namespace mod_runtime {
     // Lamps that shine (lamps.h): the pieces of a job that do, and the lab's.
     void Runtime::tickLamps(const std::vector<Shining>& pieces){
         if(!sampler)return;
-        std::map<std::string,mod::lamps::Lamp> all=lampsLab;
+        std::map<std::string,mod::lamps::Lamp> all=lampsLab;const float bright=mod::lampkinds::by(mod::worldlight::now().day);
         for(auto& p:pieces){size_t n=0;for(auto& l:mod::lampkinds::lights(*p.kind,p.shine)){mod::puppet::Transform in;in.position=l.at;in.rotation={1,0,0,0,1,0,0,0,1};
-            all[p.id+"/"+std::to_string(n++)]={mod::scenery::compose(p.at,in).position,l.rgb,l.strength,l.reach};}}
+            all[p.id+"/"+std::to_string(n++)]={mod::scenery::compose(p.at,in).position,l.rgb,l.strength*bright,l.reach};}}
         if(all.empty()&&(!lampSet||!lampSet->shining()))return;
         if(!lampSet){if(lampsNoted)return;try{lampSet.emplace(mod::lamps::nativeApi(*sampler));}catch(const std::exception& e){lampsNoted=true;note((std::string("LAMP unavailable: ")+e.what()+"\n").c_str());return;}}
         lampSet->step(mod::lamps::nearest(all,flyEditing?flycamView.at:anchorNow().pose.position));}

@@ -4512,7 +4512,10 @@ The game lays effects over the finished picture of the world, before its interfa
 | `0x1cb2df0` | the same for one `PostProcessSettingsResource`: colour `+0x20`, grain `+0x28`, blur `+0x30`, bloom `+0x38`, depth of field `+0x40`, vignette `+0x48`, exposure `+0x50`, occlusion `+0x58`, bokeh `+0x60`, camera `+0x68`, sun shafts `+0x70`, lens `+0x78`; those it has not are left as they are |
 
 - `ExposureSettingsResource`: with `OnlyAddMidpointCompensation` (`+0x68`) its `MidpointCompensation` (`+0x58`, stops) times the weight is added to what all others say (`0x1c71e20`); nothing else of it counts.
-- `VignetteSettingsResource`: `InnerRadius +0x20`, `OuterRadius +0x24`, `Intensity +0x28`, `Color +0x30`.
+- `VignetteSettingsResource`: `InnerRadius +0x20`, `OuterRadius +0x24`, `Intensity +0x28`, `Color +0x30`. Live 2026-12-25: beyond the outer radius nothing but the colour is seen, within the inner one nothing of it, between them a
+  smoothstep (a half width of the picture is about 1); `Intensity` 0 and 1 look the same. Radii of -600 and 400 lay the colour evenly over the whole picture. It is laid on before the picture is brought into its range: a bright sky
+  stays bright through it. The interface is under it as well.
+- Live 2026-12-25: one more effect in the list works at once, and the stops are as a camera's: +1 is twice as bright.
 - `ColorizeSettingsResource`: a picture of colours, 32 to a side (`Rgb3dLookupTexture +0xe0`, which must not be empty), or all black or white (`MasterMode +0xc4`), blended by weight (`0x1c5d090`).
 - The Xbox app's build has `add` and `play` too, with the system's address taken into both; it ignores the first argument.
 
@@ -4524,6 +4527,9 @@ The game lays effects over the finished picture of the world, before its interfa
 - One cycle is blended in by its virtual function 13: `0x1ae1d00(cycle, state, hour, shafts, const float weights[3])` for all of them (`AmbienceCycle`'s own `0x1ae26e0` calls it first). Which of the three weights counts: `[image+0x578ff04]`. Every number becomes `was + (cycle's - was) * weight`.
 - The state: exposure `+0x00`, sun shafts `+0x50`, bloom `+0xd0`, colour `+0x340`, clouds `+0x4d0` (`Brightness`, `DirectLightBrightness`, `CirrusBrightness`, ...), lighting `+0x514` (`SunLightIntensityScale`, `SunLightGroundIntensityScale`, `StaticIndirectScale`, `SkyLightScale`, `SkyLightDesaturate`, `SunBounceScale`,
   `SunBounceScaleColorDesaturate`), rainbow and sundog `+0x570`, aurora `+0x578` (one number; whether this game has what draws it is not known), atmosphere `+0x5e0` (`ApparentSkyBrightness` at `+0x50` of it), fog `+0x640` (`GlobalFogEmission` at `+0x60` of it), shadows `+0x700`, sky `+0x730` (`SkyBrightness` at `+0x1c` of it), haze `+0x7d0`.
+- **Live 2026-12-25.** `OuterSunIntensity` (`+0x5e0`, three floats: the sun's red, green and blue before the air scatters it) is what all of the day follows: sky, clouds, mist and the light on the ground get darker with it in the
+  same measure, and take its colour. A tenth of it is a night, three different factors make a red or a golden day. The scales at `+0x514`, `+0x520` and `+0x528` act on the ground alone, on top of that: raised, one still sees the
+  way under a dark sky. `StaticIndirectScale` and the clouds' brightness change nothing that is seen in open country.
 - The manager also has a moon, a field of stars and a night's horizon (`+0x40`, `+0x48`, `+0x50`); whether they are filled in this game is not known.
 
 ## Partner vehicle appearance, collision and wheels
@@ -16636,11 +16642,17 @@ fences stood in an open field near Lake Knot, solid, were moved and went away ag
 
 ### Lights at will
 
-**Evidence:** static, build 13300582. Nothing of it was tried yet.
+**Evidence:** static, build 13300582, and live 2026-12-25 (`mod/lamps.h`): nine lamps of a job shone at night.
 
 - A lamp is an `OmniLight` (0x310 bytes) or a `SpotLight` (0x360). Both are drawables with the layout of a mesh instance: `WorldNode` first, the drawable at `+0x60`. Colour `+0x16c`, `Intensity +0x178`, `Enable +0x24a`.
 - Its resource makes it: slot `+0x70` of an `OmniLightResource` (vtable `0x3bfb9d8`, `0x1c9fda0`) allocates one, builds it and gives it all its numbers (slot `+0x68`). A resource of one's own: `0x19f12f0(descriptor 0x49fc210)`, then its constructor
   `0x1c9fc50`; members in the reflection data: `LightColor +0x40`, `Intensity +0x50`, `Unit +0xf0` (lumen or lux), `FalloffType +0x84`, `CastShadows +0x7b`, radius from `+0x160` on.
+- What draws a light is the `RenderEffectResource` its resource refers to (`+0xf8`), and each light file of the game brings its own. A resource made by hand has none, and the next frame then ends the game in a worker (`0x1ceedb5`:
+  the light's `+0x210`, its instance of that effect, is empty). `ds/entities/player/ds_knot_light` (UUID `c11f8f16247d4107b70331a84e66b579`) is a plain one: a point, no shadows, lux, falling off evenly to its radius. Its effect serves other
+  resources of the same kind.
+- The steps, as the game takes them for the lamps on its things: `0x1c91750(resource, [image+0x578c120], 1)` makes the light and puts it into the scene; `MsgInit` (vtable `0x3ba7b28`, a byte 0) through
+  `0x19f4ae0(its type, it, message, RTTI 0x49f7f10)`, on which it gets its effect and its bounds; then the picture. Back: out of the picture when bit 26 of `+0x88` is set, `0x1a95430([image+0x578c120], light, 1)`, let go. While it shines:
+  strength `0x1c90430(light, float)`, colour `0x1c90460(light, float[3])`.
 - Placed with `0x1e0b020(node, transform)`, as every node; into the picture with slot `+0x28` of the render world (`[image+0x578c130]`, given node`+0x60`), out of it with slot `+0x30`.
 - The game's own lamps on things are made in `0x355afb0` (`AttachedLightsComponentRep`).
 

@@ -25,7 +25,7 @@ struct Piece { uint16_t at,size; };
 constexpr Piece Copied[]={{0x28,0x78},{0xa8,0x30},{0xec,0x0c},{0x100,0x58},{0x160,0x18}};
 constexpr float SeenNear=260,SeenFar=340;                        // from here to there it fades out before him, metres
 constexpr uint64_t Tell=0x19f4ae0,LightType=0x49f7f10,InitVtable=0x3ba7b28;                    // Tell(its type, it, message, type): MsgInit, on which it gets what draws it
-constexpr uint64_t Allocate=0x19f12f0,Build=0x1c9fc50,Make=0x1c91750,SetPlace=0x1e0b020,Release=0x19f5e50;   // Make(resource, scene, 1): as the game makes the lamps on its things (0x355afb0)
+constexpr uint64_t Allocate=0x19f12f0,Build=0x1c9fc50,Strength=0x1c90430,Make=0x1c91750,SetPlace=0x1e0b020,Release=0x19f5e50;   // Make(resource, scene, 1): as the game makes the lamps on its things (0x355afb0)
 constexpr uint64_t Scene=0x578c120,Leave=0x1a95430,InPicture=0x88;                    // Leave(scene, node, 1); bit 26 of the node's flags: it is in the picture
 constexpr uint64_t World=0x578c130,WorldVtable=0x3c0e780,AddSlot=0x28,TakeSlot=0x30,Drawable=0x60;
 const codepins::Table& pins();
@@ -34,7 +34,7 @@ struct Api {
     std::function<bool()> ready;                                 // what it takes is loaded; asked for as soon as somebody wants a lamp
     std::function<uint64_t(const Lamp&)> light;                  // it shines from now on; 0: it could not be made
     std::function<void(uint64_t)> out;                           // and no more
-    std::function<bool(uint64_t,const Lamp&)> move;              // the same light in another place; false: it has to be made anew
+    std::function<bool(uint64_t,const Lamp&)> move;              // the same light in another place or of another strength; false: it has to be made anew
 };
 Api nativeApi(const discovery::Sampler&);                        // throws with why not
 constexpr size_t Most=128,PerStep=8;
@@ -43,7 +43,7 @@ std::map<std::string,Lamp> nearest(const std::map<std::string,Lamp>&,const std::
 class Set {
 public:
     explicit Set(Api a):api_(std::move(a)){}
-    void step(const std::map<std::string,Lamp>& wanted);         // a few in every tick. One that changed is made anew, one that only stands elsewhere is moved
+    void step(const std::map<std::string,Lamp>& wanted);         // a few in every tick. One that changed is made anew, one that only stands elsewhere or is brighter now is not
     size_t shining() const {return lit_.size();}
 private:
     struct Lit { uint64_t node=0;Lamp lamp; };

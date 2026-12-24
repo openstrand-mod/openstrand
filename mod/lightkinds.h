@@ -10,11 +10,11 @@ namespace mod::lightkinds {
 struct Light { float stops=0,day=1,ground=1;std::array<float,3> tint{1,1,1},film{1,1,1};float over=0; };
 struct Kind { const char* id;const char* title;const char* what;Light light; };
 inline constexpr Kind Kinds[]={
-    {"night","Night","Dark and blue. Lamps, signs and headlights stand out.",{0,.06f,3.f,{.55f,.72f,1.f}}},
-    {"evening","Evening","Low gold light, long before the dark.",{-.2f,.75f,1.f,{1.25f,.82f,.42f}}},
-    {"alarm","Alarm","Everything in red. Something has gone wrong.",{0,.3f,2.f,{1.3f,.16f,.1f},{1.f,.1f,.06f},.05f}},
-    {"frost","Frost","Cold, pale and bright.",{.3f,1.f,1.f,{.75f,.95f,1.25f}}},
-    {"gloom","Gloom","A day that never quite came.",{0,.25f,1.5f,{.85f,1.f,.95f}}},
+    {"night","Night","Dark and blue. Lamps, signs and headlights stand out.",{.2f,.03f,4.f,{.5f,.68f,1.f}}},
+    {"evening","Evening","Low gold light, long before the dark.",{-.1f,.6f,1.15f,{1.3f,.8f,.38f}}},
+    {"alarm","Alarm","Everything in red. Something has gone wrong.",{0,.2f,2.2f,{1.4f,.14f,.08f},{1.f,.1f,.05f},.04f}},
+    {"frost","Frost","Cold, pale and bright.",{.35f,1.f,1.f,{.62f,.9f,1.35f}}},
+    {"gloom","Gloom","A day that never quite came.",{0,.16f,1.6f,{.82f,1.f,.95f}}},
 };
 inline const Kind* find(const std::string& id){for(auto& k:Kinds)if(id==k.id)return &k;return nullptr;}
 }

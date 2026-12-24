@@ -24,7 +24,7 @@ void Set::step(const std::map<std::string,Lamp>& wanted){
     if(api_.ready&&!wanted.empty()&&!api_.ready())return;
     size_t did=0;
     for(auto i=lit_.begin();i!=lit_.end();){const auto f=wanted.find(i->first);if(f!=wanted.end()&&f->second==i->second.lamp){++i;continue;}
-        if(f!=wanted.end()&&sound(f->second)&&api_.move){auto there=i->second.lamp;there.at=f->second.at;if(there==f->second&&api_.move(i->second.node,there)){i->second.lamp=there;++i;continue;}}
+        if(f!=wanted.end()&&sound(f->second)&&api_.move){auto there=i->second.lamp;there.at=f->second.at;there.strength=f->second.strength;if(there==f->second&&api_.move(i->second.node,there)){i->second.lamp=there;++i;continue;}}
         api_.out(i->second.node);i=lit_.erase(i);}
     for(auto& [id,l]:wanted){if(did>=PerStep||lit_.size()>=Most)break;
         if(lit_.count(id)||!sound(l))continue;
@@ -35,6 +35,7 @@ const codepins::Table& pins(){
         {"allocate by type",Allocate,{0x40,0x53,0x48,0x83,0xec,0x20,0x0f,0xb6,0x51,0x04,0x33,0xdb,0x83,0xfa,0x06,0x77}},
         {"light resource",Build,{0x40,0x53,0x48,0x83,0xec,0x20,0x48,0x8b,0xd9,0xe8,0x02,0x25,0xff,0xff}},
         {"light of a resource",Make,{0x48,0x89,0x5c,0x24,0x08,0x48,0x89,0x6c,0x24,0x10,0x48,0x89,0x74,0x24,0x18,0x57,0x48,0x83,0xec,0x20,0x48,0x8b,0x01,0x41,0x0f,0xb6,0xe8}},
+        {"light strength",Strength,{0xc5,0xfa,0x10,0x81,0x78,0x01,0x00,0x00,0xc5,0xf8,0x2e,0xc1,0x7a,0x02,0x74,0x12}},
         {"node leaves the scene",Leave,{0x48,0x85,0xd2,0x74,0x68,0x48,0x89,0x6c,0x24,0x10,0x48,0x89,0x74,0x24,0x18,0x57,0x48,0x83,0xec,0x20}},
         {"tell an object",Tell,{0x40,0x53,0x55,0x56,0x57,0x41,0x56,0x48,0x83,0xec,0x40,0x48,0x8b,0x05,0x3e,0xc5,0x56,0x03,0x48,0x33,0xc4}},
         {"node place",SetPlace,{0x40,0x53,0x48,0x83,0xec,0x70,0x48,0x8b,0x05,0x03,0x60,0x15,0x03,0x48,0x33,0xc4}},
@@ -43,7 +44,7 @@ const codepins::Table& pins(){
 Api nativeApi(const discovery::Sampler& s){
     if(codepins::buildName(s)=="xbox")throw std::runtime_error("lamps: not looked up in this build");
     static codepins::Once checked;checked.require(s,pins(),"lamps");
-    const auto* sp=&s;const uint64_t slot=s.base+World,vtable=s.base+WorldVtable,type=s.base+Resource,allocate=s.base+Allocate,build=s.base+Build,make=s.base+Make,place=s.base+SetPlace,release=s.base+Release,scene=s.base+Scene,leave=s.base+Leave,tell=s.base+Tell,kind=s.base+LightType,init=s.base+InitVtable,resource=s.base+ResourceVtable;
+    const auto* sp=&s;const uint64_t slot=s.base+World,vtable=s.base+WorldVtable,type=s.base+Resource,allocate=s.base+Allocate,build=s.base+Build,make=s.base+Make,place=s.base+SetPlace,release=s.base+Release,scene=s.base+Scene,leave=s.base+Leave,tell=s.base+Tell,strength=s.base+Strength,kind=s.base+LightType,init=s.base+InitVtable,resource=s.base+ResourceVtable;
     const auto files=gamefile::native(s);auto file=std::make_shared<uint64_t>(0);auto like=std::make_shared<uint64_t>(0);
     // The render world, when it is the one that is known.
     const auto world=[sp,slot,vtable]{uint64_t w=0,v=0;return sp->read(slot,&w,8)&&w&&sp->read(w,&v,8)&&v==vtable?w:0;};
@@ -73,7 +74,7 @@ Api nativeApi(const discovery::Sampler& s){
             call(w,AddSlot,n);}
         reinterpret_cast<void(*)(uint64_t)>(release)(r);                                    // the light holds it from here on
         return n;};
-    a.move=[=](uint64_t n,const Lamp& l){if(!world())return false;alignas(16) puppet::Transform p;p.position=l.at;p.rotation={1,0,0,0,1,0,0,0,1};reinterpret_cast<void(*)(uint64_t,const void*)>(place)(n,&p);return true;};   // as the game moves its own
+    a.move=[=](uint64_t n,const Lamp& l){if(!world())return false;alignas(16) puppet::Transform p;p.position=l.at;p.rotation={1,0,0,0,1,0,0,0,1};reinterpret_cast<void(*)(uint64_t,const void*)>(place)(n,&p);reinterpret_cast<void(*)(uint64_t,float)>(strength)(n,l.strength);return true;};   // as the game does with its own
     a.out=[=](uint64_t n){
         const uint64_t w=world(),sc=graph();uint32_t f=0;if(!w||!sc||!sp->read(n+InPicture,&f,4))return;
         if(f>>26&1)call(w,TakeSlot,n);
