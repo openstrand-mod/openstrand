@@ -17,22 +17,24 @@ a run with jets never stands beside one on foot.
 
 ## The ideas, and what each needs
 
+"Live" says what has been seen in the game itself, on one copy unless it says two.
+
 | Idea | Rests on | State |
 |---|---|---|
-| Huge leaps, bounding on | `mod/leap.h` (pure); Sam held at a place that moves every frame, as on a friend's truck (`mod/passenger.h`, live) | logic tested, not live |
-| Gravity zones, wells, repulsors, updrafts, pads | `mod/field.h` (pure); for Sam his mover's own share of the world's gravity | logic tested, not live |
-| Jets without a top speed | `mod/machine.h` (pure); the body's velocities set every frame (live on trucks since 2026-12-10); the step's own limits left out (`mod/truckworks.h`) | logic tested, not live |
-| Wings that fold out | the same; pieces of scenery carried along for the wings | logic tested, no wings to see yet |
-| Giant wheels | the vehicle's own live copy of radius, suspension, gearing and torque (`mod/truckworks.h`); the wheels' joints have a scale | numbers tested on a made-up truck |
-| One truck that changes | the four above on one button | - |
-| Human cannonball | a catapult as a launch pad with a barrel; steering and gliding from `leap.h` | - |
-| Sky islands | scenery raised up to 200 m, solid (released in v0.6.0); leaps and pads between them | needs only the leaps |
-| Sky races | gates in the air: a checkpoint that stands upright and is flown through | - |
-| Ride the monsters | a boss of the job moved by its rider, Sam held on its back | - |
-| Be the boss | the same without Sam: one player's camera and buttons on a boss, everyone else fights it | - |
-| The floor is tar | a level that rises; who is under it is out | - |
-| Cargo train | floating carriers linked one behind the other | - |
-| Giant against tiny | a body drawn larger or smaller; leaps, a stomp that throws people | - |
+| Huge leaps, bounding on, leaps in the air, gliding | `mod/leap.h`; Sam held at a place that moves every frame, as on a friend's truck (`mod/passenger.h`) | Live: 80 m flat and high, lands unhurt. Leaps in the air and gliding: not yet live |
+| Gravity zones, wells, repulsors, updrafts, slipstreams, pads | `mod/field.h`; for Sam his mover's own share of the world's gravity | Not yet live |
+| Jets without a top speed | `mod/machine.h`; the body's velocities set every frame; the step's own limits left out (`mod/truckworks.h`) | Live: 27 to 211 km/h in three seconds |
+| Wings that fold out | the same; pieces of scenery carried along for the wings (`mod/rig.h`) | Not yet live |
+| Giant wheels | the vehicle's own live copy of radius, suspension, gearing and torque; the wheels' joints have a scale | Live: twice and three and a half times their size |
+| One truck that changes | the four above on one button (`mod/changer.h`) | Not yet live |
+| Human cannonball | a pad with a barrel that follows his look (`mod/leap.h`, `mod/rig.h`) | Not yet live |
+| Sky islands | scenery raised up to 200 m, solid; leaps and pads between them | The scenery is live since v0.6.0 |
+| Sky races | gates in the air (`mod/gate.h`): a checkpoint that stands upright and is flown through | Not yet live |
+| Ride the monsters | a boss of the job whose mind sleeps, moved by its rider (`mod/beast.h`) | Not yet live |
+| Be the boss | the same with the player inside it; its strikes cost the others blood | Not yet live |
+| The floor is tar | a level that rises; who has it over his head is out (`mod/jobs.h` `Tar`) | Rule tested; no tar to see yet |
+| Cargo train | wagons that go where the truck has been (`mod/train.h`) | Not yet live |
+| Giant against tiny | a body drawn at another size: the scale of its root joint (`mod/animpose.h` `size`) | Not yet live |
 
 ## How Sam leaps
 
@@ -50,11 +52,24 @@ leaves all of these out; the little state at `+0x10c` would hold the handbrake w
 
 Its wheels are numbers of its own: the game copies the kind's data into each vehicle as its body is made and reads the copy every step (radius in the wheel's cast and its spin). `truckworks.h` changes the copy while he drives and puts it back.
 
+## How a monster is led
+
+A job's titan, whale, octopus, quad or ghost has a setting `lead`: `ride` (whoever climbs on its back) or `boss` (one player is it). Its own mind sleeps from the start (`MsgSleepAIIndividual`, as with `aware=calm`) and nothing wakes it. Who stands before it
+and presses the passenger key leads it: the free camera of the Strandbox goes behind the monster (`mod/flycam.h`, `mod/spectate.h`), the stick says where it goes from there, and `mod/beast.h` makes a place and a heading of that, with the speed, the bend and the
+weight of its kind. Every frame the body is put there with the game's own setters (as the shared story bosses are, `mod/catchercopy.h`), and the controls of its animations are set as its own mind would set them, so that it walks and does not glide.
+Sam is held on its back. A strike has a wind-up, a place where it lands and a time to rest: enemies on foot under it are knocked out, players near it are thrown, and lose blood where one player is the monster.
+
+A fight of the game ends when the porter leaves its territory. The territory of a monster that is led is 20 km wide.
+
 ## With others
 
-A player's machine is driven in his own game and shown in the others' by its place, as every vehicle is. What they need to know besides: which parts it has, how far the wings are out, whether the jets burn. A leap needs nothing: it is where he is.
+- **A machine** is driven in its driver's game. Its place comes as every vehicle's does; the drive message (`mod/drivewire.h`) says what it has besides its engine: parts, wheel size, wagons, how far the wings are out, how hard the jets burn. A machine with
+  jets, wings or a cushion gets no driven follower in the others' games, since no vehicle of the game moves like that: the display vehicle is put where it is.
+- **A leap** needs nothing: Sam is where he is.
+- **A monster** is led in one game. It tells the others its place and the controls of its animations twenty times a second (the enemies' animation messages, `mod/enemyanim.h`), with the number of its strikes and where the last one landed. Their copy sleeps too and
+  goes where it says. Two who climb on at once: the lower player number has it, in every game. Not heard of for a second and a half, it is free again.
 
 ## Rules
 
-- `powers` (server): `jobs` (the default on the main server: only what a job gives), `on` (everyone, everywhere: a friends' server), `off`.
+- `powers` (server): `jobs` (the default: only what a job gives) or `on` (everyone can leap 80 m, once more in the air, and glide, and any vehicle changes between road, giant wheels and wings; everywhere outside a run).
 - What a job gives ends with the job, and with whatever takes Sam away from it: a cutscene, a load, a voidout.
