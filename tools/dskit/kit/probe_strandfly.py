@@ -633,23 +633,25 @@ def light(p):
     # The light of a job: the world shows it while he looks at its card, keeps it when he takes it, plays the job in it, and has its own again when the job is over.
     show = r'^(STRANDBOX|LIGHT|JOB) '
     job = lambda what, *line, **k: p.command(what, 'puppet.job', ['edit', *line], k.pop('expect', r'^STRANDBOX '), capture=show, kind='native', **k)
-    typed = lambda word: [x for c in word.upper() for x in (f'key {c} 70', 'wait 130')]
+    shelf = lambda n: ['press BACK 120', 'wait 500', *(('press RB 120', 'wait 220') * n)]   # (letters reach the search only as real keys)
     p.ride('goto', *OUTDOORS)
     job('a new draft', 'new', expect=r'^STRANDBOX new'); job('a checkpoint', 'put', 'checkpoint', '1160', '149', '240', expect=r'placed checkpoint'); job('nothing chosen', 'sel', 'none')
     p.pad('F6', 'key F6 250', 'wait 2500', expect=r'^STRANDBOX flying', capture=show); p.shot('light-day')
-    p.pad('he looks at Night', 'key TAB 120', 'wait 700', *typed('night'), 'wait 1800', expect=r'^LIGHT .*building', capture=show); p.shot('light-card')
-    p.pad('takes it', 'key ENTER 120', 'wait 1800', expect=r'^STRANDBOX taken: light night', capture=show); p.shot('light-taken')
-    p.pad('looks at Alarm and leaves it', 'key TAB 120', 'wait 700', *typed('alarm'), 'wait 1800', expect=r'^LIGHT .*building', capture=show); p.shot('light-alarm'); p.pad('back', 'press B 120', 'wait 1800', expect=r'^LIGHT .*building', capture=show)
+    p.pad('the shelf of lights', *shelf(15), 'wait 400', capture=show); p.shot('light-shelf'); p.pad('he looks at Night', *(('press RIGHT 120', 'wait 220') * 3), 'wait 1800', expect=r'^LIGHT .*building', capture=show); p.shot('light-card')
+    p.pad('takes it', 'press A 120', 'wait 1800', expect=r'^STRANDBOX taken: light night', capture=show); p.shot('light-taken')
+    p.pad('looks at Alarm and leaves it', *shelf(15), *(('press RIGHT 120', 'wait 220') * 5), 'wait 1800', expect=r'^LIGHT .*building', capture=show); p.shot('light-alarm'); p.pad('back', 'press B 120', 'wait 1800', expect=r'^LIGHT .*building', capture=show)
     at = p.mark(); p.pad('Enter: played', 'key ENTER 150', 'wait 1500', expect=r'^STRANDBOX', capture=show, stop=True); p.observe('it begins with the job', 45, show, until=r'^LIGHT .*the job: night', offset=at); p.sleep(6); p.shot('light-played')
     at = p.mark(); job('stopped', 'back'); p.observe('and is over with it', 15, show, until=r'^LIGHT stops 0 .*(the run is over|building)', offset=at); p.sleep(5); p.shot('light-over'); job('closed', 'close')
 
 def night(p):
     """"Night delivery", found by its name and placed: its lamps shine while it is built by its own light, and he walks from the first lamp into the dark."""
-    show = r'^(STRANDBOX|LIGHT|LAMP|JOB|JOBCARGO|GODMODE) '; typed = lambda words: [x for c in words.upper() for x in (f'key {"SPACE" if c == " " else c} 70', 'wait 130')]
+    import re
+    from pathlib import Path
+    show = r'^(STRANDBOX|LIGHT|LAMP|JOB|JOBCARGO|GODMODE) '; which = re.findall(r'^ +\{"(start:\w+)"', (Path(__file__).resolve().parents[3] / 'mod/creator.cpp').read_text(), re.M).index('start:night')
     p.ride('goto', *OUTDOORS); p.command('nobody dies on this one', 'puppet.cargo', ['godmode', 'on'], r'^GODMODE', capture=show, stop=False)
     p.command('a new draft', 'puppet.job', ['edit', 'new'], r'^STRANDBOX new', capture=show, kind='native')
-    p.pad('F6: the catalogue', 'key F6 250', 'wait 3000', 'key TAB 120', 'wait 700', *typed('night del'), 'wait 900', expect=r'^STRANDBOX flying', capture=show, stop=True); p.shot('night-card')
-    p.pad('in the hand', 'key ENTER 120', 'wait 700', 'key E 2500', 'look 0 -1 420', 'wait 1500'); p.shot('night-hand')
+    p.pad('F6: the catalogue', 'key F6 250', 'wait 3000', *(('press RIGHT 120', 'wait 220') * which), 'wait 400', expect=r'^STRANDBOX flying', capture=show, stop=True); p.shot('night-card')
+    p.pad('in the hand', 'press A 150', 'wait 700', 'key E 2500', 'look 0 -1 420', 'wait 1500'); p.shot('night-hand')
     p.pad('placed', 'press A 150', 'wait 6000', expect=r'^STRANDBOX put start ', bad=r': refused', capture=show, stop=True); p.shot('night-air')
     p.pad('played', 'press START 150', 'wait 16000', expect=r'^JOB state held -> running', capture=show, stop=True); p.shot('night-start')
     p.pad('on his way', 'key W+SHIFT 9000', 'wait 500'); p.shot('night-way')

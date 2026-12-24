@@ -102,7 +102,7 @@ bool offered(const Option&,const std::string& kind,const trapopts::Options& has,
 // What can be set on a thing, for the catalogue: "Size|Name|...".
 std::string facts(const Kind& k){
     std::vector<std::string> v;
-    if(k.id=="start:surprise")return "What it is about|Who is in the way|What to ride|The weather|A song";
+    if(k.id=="start:surprise")return "What it is about|Who is in the way|What to ride|The weather|The light|A song";
     if(k.shelf=="Light")return "From the start|From an area on|From a checkpoint on";
     if(whole(k.id)||together(k.id)){std::map<std::string,int> n;for(auto& p:parts(k.id))if(!p.what.empty()&&p.what!="start"){const auto* x=find(p.what);const std::string name=x?x->name:p.what;if(!n[name]++)v.push_back(name);}
         std::string s;for(auto& i:v)s+=(s.empty()?"":"|")+i+(n[i]>1?" x"+std::to_string(n[i]):"");return s;}
@@ -385,6 +385,10 @@ std::vector<Part> surprise(uint32_t number){
             put(who,r*std::cos(turn),r*std::sin(turn),{"set count "+std::to_string(rnd(2,4)),"set opt.wave.count "+std::to_string(rnd(2,5)),"set opt.wave.every "+std::to_string(15*rnd(2,5)),comes?"set behaviour toward":"set behaviour roam"});
             if(!comes)for(double f:{.5,.1})put("patrol",r*f*std::cos(turn),r*f*std::sin(turn),f<.2?std::vector<std::string>{"set route once"}:std::vector<std::string>{});}
         if(chance(50)){rules.push_back("set survive "+std::to_string(rnd(3,6)));}else{rules.push_back("set points "+std::to_string(50*rnd(2,4)));rules.push_back("set minutes 10");}}
+    if(chance(40)){   // not by day: and where it is dark somebody has put up lamps, all the way
+        const char* const lights[]={"dawn","evening","night","night","dark","gloom"};const std::string light=lights[rnd(0,5)];rules.push_back("set light "+light);
+        if(light=="night"||light=="dark"){double from=0,far=0,side=0;for(auto& q:v){from=std::min(from,q.ahead);if(q.ahead>far){far=q.ahead;side=q.aside;}}
+            for(double at=from-7;at<=far;at+=rnd(32,46))stand(at<from||chance(40)?"assh_lght_b101_c001":"mnmd_lght_p004",at,(far>0&&at>0?side*at/far:0)+(chance(50)?9:-9),15*rnd(0,23));}}
     if(const unsigned s=song();s&&chance(75))rules.push_back("set song "+std::to_string(s));
     v.push_back({"",0,0,rules});return v;}
 std::vector<std::string> bar(){return {"checkpoint","finish","resins_small","capture","message","shelter","truck","mule","titan"};}

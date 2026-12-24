@@ -1,4 +1,5 @@
 // Building from the air (flyedit.h): the buttons drive the real draft (jobeditor.h) through its edit lines.
+#include "lampkinds.h"
 #include "lightkinds.h"
 #include "flyedit.h"
 #include "creator.h"
@@ -159,13 +160,13 @@ int main(){
      CHECK(turned>250);}
     // "Surprise me": another whole job for every number, each one playable as it comes and small enough for the game, and none only about the same thing.
     {creator::songs({{101,"One","A"},{202,"Two","B"}});std::set<std::string> all,about;size_t with=0;
-     for(uint32_t n=1;n<=400;++n){Bench t;std::string made;auto run=[&](const std::string& l){const auto r=t.e.apply(l,{},6);if(!r.ok)std::printf("surprise %u: %s: %s\n",n,l.c_str(),r.line.c_str());CHECK(r.ok);};
+     unsigned lit=0;for(uint32_t n=1;n<=400;++n){Bench t;std::string made;auto run=[&](const std::string& l){const auto r=t.e.apply(l,{},6);if(!r.ok)std::printf("surprise %u: %s: %s\n",n,l.c_str(),r.line.c_str());CHECK(r.ok);};
         t.e.apply("batch begin",{},5);creator::deal(n);const auto parts=creator::parts("start:surprise");
         for(auto& p:parts){if(!p.what.empty()){CHECK(creator::find(p.what)!=nullptr);char b[120];std::snprintf(b,sizeof b,"put %s %.1f 10 %.1f",p.what.c_str(),p.aside,p.ahead);run(b);made+=std::string(b)+";";}for(auto& l:p.then)run(l);}
         run("write "+creator::ideas(t.e,creator::Words::Job).front());t.e.apply("batch end",{},8);
-        if(!t.e.valid())std::printf("surprise %u: %s\n",n,t.e.errors().empty()?"":t.e.errors()[0].c_str());CHECK(t.e.valid()&&t.e.things().size()>=4);all.insert(made);const auto& name=t.e.draft().name;about.insert(name.substr(name.find(' ')));with+=scenejob::songAt(t.e.draft(),"")>0;
+        if(!t.e.valid())std::printf("surprise %u: %s\n",n,t.e.errors().empty()?"":t.e.errors()[0].c_str());CHECK(t.e.valid()&&t.e.things().size()>=4);all.insert(made);const auto& name=t.e.draft().name;about.insert(name.substr(name.find(' ')));with+=scenejob::songAt(t.e.draft(),"")>0;{const auto l=scenejob::lightAt(t.e.draft(),"");lit+=!l.empty();size_t lamps=0;for(auto& o:t.e.draft().objects)if(const auto* k=scenerykinds::find(o.structure))lamps+=lampkinds::lamp(*k);CHECK((l=="night"||l=="dark")==(lamps>0));}
         t.e.apply("undo",{},9);CHECK(t.e.things().size()==1);}
-     if(all.size()<390)std::printf("%zu different, %zu subjects, %zu with a song\n",all.size(),about.size(),with);CHECK(all.size()>=390&&about.size()>=5&&with>200&&with<400);creator::songs({});}
+     if(all.size()<390)std::printf("%zu different, %zu subjects, %zu with a song\n",all.size(),about.size(),with);CHECK(all.size()>=390&&about.size()>=5&&with>200&&with<400&&lit>110&&lit<210);creator::songs({});}
     // Who comes in waves gets there: by itself where its kind can, else on a route that ends at the players.
     {Bench t;std::vector<std::string> made;for(auto& p:creator::parts("start:waves")){if(!p.what.empty())for(auto& l:creator::lines(p,creator::spot(p,{0,10,0},0),0))CHECK(t.e.apply(l,{},6).ok);for(auto& l:p.then){const auto r=t.e.apply(l,{},7);CHECK(r.ok);}}
      const auto& j=t.e.draft();size_t waves=0;for(auto& o:j.objects)if(o.spawn.options.has("wave.count")){++waves;const auto* k=spawnkinds::find(o.spawn.spawn);bool there=o.spawn.behaviour==spawnkinds::Behaviour::Toward&&spawnkinds::allows(*k,o.spawn.behaviour);
