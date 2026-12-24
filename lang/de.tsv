@@ -21,7 +21,6 @@ The cargo is in their camp. Get in, get it, get out.	Die Fracht liegt in ihrem L
 Through the BTs	Durch die GDs
 One small crate, and the dead between you and its place.	Eine kleine Kiste und die Toten zwischen dir und ihrem Ziel.
 Boss fight	Bosskampf
-A titan, a shelter to hide in, and points for beating it.	Ein Titan, ein Unterstand zum Verstecken und Punkte fürs Besiegen.
 Surprise me	Überrasch mich
 What it is about	Worum es geht
 Who is in the way	Wer im Weg steht
@@ -65,6 +64,64 @@ Heavy to carry.	Schwer zu tragen.
 Ceramics crate	Keramikkiste
 Chemicals crate	Chemikalienkiste
 Middling to carry.	Mittelschwer zu tragen.
+Arms	Waffen
+Gear	Ausrüstung
+Hematic grenades	Blutgranaten
+Grenades	Granaten
+Stun bombs	Schockbomben
+Smoke grenades	Rauchgranaten
+Handgun	Handfeuerwaffe
+Anti-BT handgun	Anti-GD-Handfeuerwaffe
+Assault rifle	Sturmgewehr
+Non-lethal assault rifle	Nicht tödliches Sturmgewehr
+Shotgun	Schrotflinte
+Riot shotgun	Nicht tödliche Schrotflinte
+Bola gun	Bola-Gun
+Maser gun	Maser-Gewehr
+Sticky gun	Haftwaffe
+Grenade launcher	Granatwerfer
+Multi-rocket launcher	Multiraketenwerfer
+Quadruple rocket launcher	Vierfach-Raketenwerfer
+Decoy cargo	Frachtköder
+Blood bag	Blutbeutel
+Climbing anchors	Kletterverankerungen
+Ladder to carry	Leiter zum Mitnehmen
+PCC	TCK
+Floating carrier	Lastenschweber
+Power skeleton	Kraftskelett
+Speed skeleton	Geschwindigkeitsskelett
+All-terrain skeleton	Geländeskelett
+Container repair spray	Behälter-Reparaturspray
+Sam's blood against BTs. Five in a case.	Sams Blut gegen GDs. Fünf in einem Behälter.
+Five in a case. They kill.	Fünf in einem Behälter. Sie töten.
+Knock out everyone near. Five in a case.	Setzen alle in der Nähe außer Gefecht. Fünf in einem Behälter.
+Nobody sees you in it. Five in a case.	Darin sieht dich niemand. Fünf in einem Behälter.
+It kills.	Sie tötet.
+Rounds of blood, for BTs.	Patronen aus Blut, für GDs.
+Kills people. With blood in it, BTs too.	Tötet Menschen. Mit Blut darin auch GDs.
+Up close, nothing is stronger.	Aus der Nähe ist nichts stärker.
+Rubber bullets, up close.	Gummigeschosse, aus der Nähe.
+Ties people up from afar.	Fesselt Leute aus der Ferne.
+A flash that knocks people out and stops vehicles.	Ein Blitz, der Leute betäubt und Fahrzeuge anhält.
+Pulls cargo to you, out of their hands too.	Zieht Fracht zu dir, auch aus fremden Händen.
+Grenades, further than anyone throws.	Granaten, weiter als jeder Wurf.
+Six rockets, for whatever is as tall as a tower.	Sechs Raketen, für alles, was turmhoch ist.
+Twelve rockets, four at a time. Heavy.	Zwölf Raketen, vier auf einmal. Schwer.
+Whoever steals it is in for a surprise.	Wer ihn stiehlt, erlebt eine Überraschung.
+Fills up your blood by itself. For everyone who fights with it.	Füllt dein Blut von selbst auf. Für alle, die damit kämpfen.
+A rope down a cliff. Five in a case.	Ein Seil die Klippe hinab. Fünf in einem Behälter.
+Up a cliff or over a gap, wherever you like.	Eine Klippe hinauf oder über eine Kluft, wo du willst.
+Build a bridge, a shelter or a zip-line with it, right there.	Bau damit an Ort und Stelle eine Brücke, einen Unterstand oder eine Seilrutsche.
+Loads of cargo that float along behind you.	Jede Menge Fracht, die hinter dir herschwebt.
+Carry far more.	Trag viel mehr.
+Run far faster.	Lauf viel schneller.
+Firm on rocks, in snow and in rivers.	Sicher auf Felsen, im Schnee und in Flüssen.
+Mends the containers you carry.	Flickt die Behälter, die du trägst.
+They lie around the place. Everyone finds their own: nobody takes yours.	Sie liegen um die Stelle herum. Alle finden ihre eigenen: Niemand nimmt dir deine weg.
+Another one lies there so long after you took one.	So lange, nachdem du eins genommen hast, liegt dort ein neues.
+at most 60 of arms and gear	höchstens 60 Waffen und Ausrüstungsteile
+One player becomes the titan. The others find launchers and grenades at the start, and have ten minutes to bring it down.	Eine Person wird zum Titan. Die anderen finden am Start Raketenwerfer und Granaten und haben zehn Minuten, ihn zu Fall zu bringen.
+A titan, launchers at the start, a shelter to hide in, and points for beating it.	Ein Titan, Raketenwerfer am Start, ein Unterstand zum Verstecken und Punkte fürs Besiegen.
 Special alloys crate	Kiste mit Speziellen Legierungen
 The heaviest crate.	Die schwerste Kiste.
 Chiral crystals	Chirale Kristalle
@@ -361,7 +418,6 @@ A wave of tar comes from the start and does not stop. Trikes, four checkpoints, 
 Ride the whale	Den Wal reiten
 A whale to climb on, and five gates in the air. Whoever is quickest flies it, the others sit behind.	Ein Wal zum Aufsteigen und fünf Tore in der Luft. Wer am schnellsten ist, fliegt ihn, die anderen sitzen hinten.
 One of you is the titan	Jemand von euch ist der Titan
-One player becomes the titan. The others have ten minutes to bring it down.	Eine Person wird zum Titan. Die anderen haben zehn Minuten, ihn zu Fall zu bringen.
 One giant against all	Ein Riese gegen alle
 Whoever starts it is five times as large, the others are small. Stay out from under those feet. The last one standing wins.	Wer startet, ist fünfmal so groß, die anderen sind klein. Bleib weg von diesen Füßen. Wer zuletzt steht, gewinnt.
 Cannonballs	Kanonenkugeln

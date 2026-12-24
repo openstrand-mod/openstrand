@@ -20,7 +20,6 @@ The cargo is in their camp. Get in, get it, get out.
 Through the BTs
 One small crate, and the dead between you and its place.
 Boss fight
-A titan, a shelter to hide in, and points for beating it.
 Surprise me
 What it is about
 Who is in the way
@@ -64,6 +63,64 @@ Heavy to carry.
 Ceramics crate
 Chemicals crate
 Middling to carry.
+Arms
+Gear
+Hematic grenades
+Grenades
+Stun bombs
+Smoke grenades
+Handgun
+Anti-BT handgun
+Assault rifle
+Non-lethal assault rifle
+Shotgun
+Riot shotgun
+Bola gun
+Maser gun
+Sticky gun
+Grenade launcher
+Multi-rocket launcher
+Quadruple rocket launcher
+Decoy cargo
+Blood bag
+Climbing anchors
+Ladder to carry
+PCC
+Floating carrier
+Power skeleton
+Speed skeleton
+All-terrain skeleton
+Container repair spray
+Sam's blood against BTs. Five in a case.
+Five in a case. They kill.
+Knock out everyone near. Five in a case.
+Nobody sees you in it. Five in a case.
+It kills.
+Rounds of blood, for BTs.
+Kills people. With blood in it, BTs too.
+Up close, nothing is stronger.
+Rubber bullets, up close.
+Ties people up from afar.
+A flash that knocks people out and stops vehicles.
+Pulls cargo to you, out of their hands too.
+Grenades, further than anyone throws.
+Six rockets, for whatever is as tall as a tower.
+Twelve rockets, four at a time. Heavy.
+Whoever steals it is in for a surprise.
+Fills up your blood by itself. For everyone who fights with it.
+A rope down a cliff. Five in a case.
+Up a cliff or over a gap, wherever you like.
+Build a bridge, a shelter or a zip-line with it, right there.
+Loads of cargo that float along behind you.
+Carry far more.
+Run far faster.
+Firm on rocks, in snow and in rivers.
+Mends the containers you carry.
+They lie around the place. Everyone finds their own: nobody takes yours.
+Another one lies there so long after you took one.
+at most 60 of arms and gear
+One player becomes the titan. The others find launchers and grenades at the start, and have ten minutes to bring it down.
+A titan, launchers at the start, a shelter to hide in, and points for beating it.
 Special alloys crate
 The heaviest crate.
 Chiral crystals
@@ -363,7 +420,6 @@ A wave of tar comes from the start and does not stop. Trikes, four checkpoints, 
 Ride the whale
 A whale to climb on, and five gates in the air. Whoever is quickest flies it, the others sit behind.
 One of you is the titan
-One player becomes the titan. The others have ten minutes to bring it down.
 One giant against all
 Whoever starts it is five times as large, the others are small. Stay out from under those feet. The last one standing wins.
 Cannonballs

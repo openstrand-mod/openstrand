@@ -24,7 +24,6 @@ The cargo is in their camp. Get in, get it, get out.	货物在他们营地里。
 Through the BTs	穿越BT
 One small crate, and the dead between you and its place.	一个小箱子，和你与目的地之间的亡者。
 Boss fight	首领战
-A titan, a shelter to hide in, and points for beating it.	一个巨像、一个可躲的雨亭，打倒它就得分。
 Surprise me	随机来一个
 What it is about	关于什么
 Who is in the way	谁在挡路
@@ -68,6 +67,64 @@ Heavy to carry.	搬起来很重。
 Ceramics crate	陶瓷箱
 Chemicals crate	化学品箱
 Middling to carry.	搬起来不轻不重。
+Arms	武器
+Gear	装备
+Hematic grenades	血液手榴弹
+Grenades	手榴弹
+Stun bombs	眩晕弹
+Smoke grenades	烟雾手榴弹
+Handgun	手枪
+Anti-BT handgun	抗BT手枪
+Assault rifle	突击步枪
+Non-lethal assault rifle	非致命突击步枪
+Shotgun	霰弹枪
+Riot shotgun	镇暴霰弹枪
+Bola gun	波拉枪
+Maser gun	磁电振击枪
+Sticky gun	黏着枪
+Grenade launcher	榴弹发射器
+Multi-rocket launcher	单管多火箭发射器
+Quadruple rocket launcher	四连装火箭发射器
+Decoy cargo	圈套货箱
+Blood bag	血袋
+Climbing anchors	攀爬柱
+Ladder to carry	随身梯子
+PCC	搭建器
+Floating carrier	悬浮机
+Power skeleton	力量骨架
+Speed skeleton	加速骨架
+All-terrain skeleton	全地形骨架
+Container repair spray	货物箱修复喷雾
+Sam's blood against BTs. Five in a case.	用山姆的血对付BT。每箱五颗。
+Five in a case. They kill.	每箱五颗。会致命。
+Knock out everyone near. Five in a case.	击晕附近所有人。每箱五颗。
+Nobody sees you in it. Five in a case.	在烟里没人看得见你。每箱五颗。
+It kills.	会致命。
+Rounds of blood, for BTs.	对付BT的血液弹。
+Kills people. With blood in it, BTs too.	能杀人。装上血液后也能对付BT。
+Up close, nothing is stronger.	近距离没有比它更强的。
+Rubber bullets, up close.	近距离的橡胶弹。
+Ties people up from afar.	从远处把人捆住。
+A flash that knocks people out and stops vehicles.	一道电光，击晕人，停住载具。
+Pulls cargo to you, out of their hands too.	把货物拉过来，连别人手里的也行。
+Grenades, further than anyone throws.	榴弹打得比谁扔得都远。
+Six rockets, for whatever is as tall as a tower.	六枚火箭，专打高塔一样的大家伙。
+Twelve rockets, four at a time. Heavy.	十二枚火箭，一次四枚。很重。
+Whoever steals it is in for a surprise.	谁偷它，谁就会大吃一惊。
+Fills up your blood by itself. For everyone who fights with it.	自动补充你的血液。给用血战斗的人。
+A rope down a cliff. Five in a case.	下悬崖的绳索。每箱五个。
+Up a cliff or over a gap, wherever you like.	爬上悬崖或越过缺口，想放哪就放哪。
+Build a bridge, a shelter or a zip-line with it, right there.	当场就能搭桥、雨亭或高空滑索。
+Loads of cargo that float along behind you.	大量货物悬浮在你身后跟着走。
+Carry far more.	能背多得多的东西。
+Run far faster.	跑得快得多。
+Firm on rocks, in snow and in rivers.	在岩石、雪地和河里都走得稳。
+Mends the containers you carry.	修补你背着的货箱。
+They lie around the place. Everyone finds their own: nobody takes yours.	散放在这个地方周围。每个人都有自己的一份，没人会拿走你的。
+Another one lies there so long after you took one.	你拿走一个后，过这么久会再出现一个。
+at most 60 of arms and gear	武器和装备最多60件
+One player becomes the titan. The others find launchers and grenades at the start, and have ten minutes to bring it down.	一名玩家变成巨像。其他人在起点拿到火箭发射器和手榴弹，有十分钟把它打倒。
+A titan, launchers at the start, a shelter to hide in, and points for beating it.	一个巨像、起点的火箭发射器、一个可躲的雨亭，打倒它就得分。
 Special alloys crate	特殊合金箱
 The heaviest crate.	最重的箱子。
 Chiral crystals	开罗尔晶体
@@ -364,7 +421,6 @@ A wave of tar comes from the start and does not stop. Trikes, four checkpoints, 
 Ride the whale	骑上鲸鱼
 A whale to climb on, and five gates in the air. Whoever is quickest flies it, the others sit behind.	一头可以爬上去的鲸鱼，和空中五道环门。最快的人驾驶，其他人坐在后面。
 One of you is the titan	你们中有一个巨像
-One player becomes the titan. The others have ten minutes to bring it down.	一名玩家变成巨像。其他人有十分钟把它打倒。
 One giant against all	一个巨人对所有人
 Whoever starts it is five times as large, the others are small. Stay out from under those feet. The last one standing wins.	发起的人变大五倍，其他人很小。别站在那双脚下面。最后站着的人获胜。
 Cannonballs	炮弹

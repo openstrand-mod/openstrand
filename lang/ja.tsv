@@ -24,7 +24,6 @@ The cargo is in their camp. Get in, get it, get out.	荷物は敵の拠点の中
 Through the BTs	BTの中を抜けて
 One small crate, and the dead between you and its place.	小さな荷物をひとつ。行く手には死者たちが待ち受ける。
 Boss fight	ボス戦
-A titan, a shelter to hide in, and points for beating it.	巨大なタイタンと身を隠す時雨シェルター。倒せばポイントを獲得。
 Surprise me	おまかせ
 What it is about	テーマ
 Who is in the way	立ちはだかる敵
@@ -68,6 +67,64 @@ Heavy to carry.	運ぶのが重い。
 Ceramics crate	セラミックの箱
 Chemicals crate	化学物質の箱
 Middling to carry.	運ぶ重さは中くらい。
+Arms	武器
+Gear	装備
+Hematic grenades	血液グレネード
+Grenades	グレネード
+Stun bombs	電磁スタンボム
+Smoke grenades	スモークグレネード
+Handgun	ハンドガン
+Anti-BT handgun	対BTハンドガン
+Assault rifle	アサルトライフル
+Non-lethal assault rifle	アサルトライフル（ゴム弾）
+Shotgun	ショットガン
+Riot shotgun	ショットガン（ゴム散弾）
+Bola gun	ボーラガン
+Maser gun	メーザー銃
+Sticky gun	スティッキーガン
+Grenade launcher	グレネードランチャー
+Multi-rocket launcher	多弾頭ミサイルランチャー
+Quadruple rocket launcher	4連装ミサイルランチャー
+Decoy cargo	ダミー荷物
+Blood bag	血液袋
+Climbing anchors	ロープ用パイル
+Ladder to carry	持ち運べる梯子
+PCC	建設装置
+Floating carrier	フローター
+Power skeleton	パワースケルトン
+Speed skeleton	スピードスケルトン
+All-terrain skeleton	パイルスケルトン
+Container repair spray	ケース リペア・スプレー
+Sam's blood against BTs. Five in a case.	BTに効くサムの血液。1ケース5個。
+Five in a case. They kill.	1ケース5個。人を殺す。
+Knock out everyone near. Five in a case.	近くの全員を気絶させる。1ケース5個。
+Nobody sees you in it. Five in a case.	煙の中では誰にも見えない。1ケース5個。
+It kills.	人を殺す。
+Rounds of blood, for BTs.	BT用の血液弾。
+Kills people. With blood in it, BTs too.	人を殺す。血液を込めればBTにも効く。
+Up close, nothing is stronger.	至近距離なら最強。
+Rubber bullets, up close.	近距離用のゴム弾。
+Ties people up from afar.	離れた相手を縛る。
+A flash that knocks people out and stops vehicles.	人を気絶させ、車両を止める電撃。
+Pulls cargo to you, out of their hands too.	荷物を引き寄せる。相手の手からも奪える。
+Grenades, further than anyone throws.	手で投げるより遠くへ飛ぶグレネード。
+Six rockets, for whatever is as tall as a tower.	塔ほど大きな敵のための6発。
+Twelve rockets, four at a time. Heavy.	12発を4発ずつ。重い。
+Whoever steals it is in for a surprise.	盗んだ相手をびっくりさせる。
+Fills up your blood by itself. For everyone who fights with it.	血液を自動で補給する。血で戦う人のために。
+A rope down a cliff. Five in a case.	崖を下りるロープ。1ケース5個。
+Up a cliff or over a gap, wherever you like.	崖の上へ、谷の向こうへ、好きな場所で。
+Build a bridge, a shelter or a zip-line with it, right there.	その場で橋、シェルター、ジップラインを建てられる。
+Loads of cargo that float along behind you.	たくさんの荷物が後ろを浮いてついてくる。
+Carry far more.	はるかに多く運べる。
+Run far faster.	はるかに速く走れる。
+Firm on rocks, in snow and in rivers.	岩場、雪、川でもふらつかない。
+Mends the containers you carry.	運んでいるケースを直す。
+They lie around the place. Everyone finds their own: nobody takes yours.	その場所の周りに置かれる。全員に自分の分があり、誰にも取られない。
+Another one lies there so long after you took one.	1つ取ってからこの時間がたつと、また置かれる。
+at most 60 of arms and gear	武器と装備は60個まで
+One player becomes the titan. The others find launchers and grenades at the start, and have ten minutes to bring it down.	1人がタイタンになる。残りはスタートでランチャーとグレネードを取り、10分以内に倒そう。
+A titan, launchers at the start, a shelter to hide in, and points for beating it.	巨大なタイタンとスタートのランチャー、身を隠す時雨シェルター。倒せばポイントを獲得。
 Special alloys crate	特殊合金の箱
 The heaviest crate.	いちばん重い箱。
 Chiral crystals	カイラル結晶
@@ -364,7 +421,6 @@ A wave of tar comes from the start and does not stop. Trikes, four checkpoints, 
 Ride the whale	クジラに乗れ
 A whale to climb on, and five gates in the air. Whoever is quickest flies it, the others sit behind.	乗れるクジラと、空に5つのゲート。いちばん速い人が操縦し、ほかは後ろに座る。
 One of you is the titan	誰かがタイタン
-One player becomes the titan. The others have ten minutes to bring it down.	1人がタイタンになる。残りは10分以内に倒そう。
 One giant against all	巨人対全員
 Whoever starts it is five times as large, the others are small. Stay out from under those feet. The last one standing wins.	始めた人が5倍の大きさになり、ほかは小さくなる。その足の下に入らないように。最後まで残った人の勝ち。
 Cannonballs	砲弾

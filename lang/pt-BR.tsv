@@ -21,7 +21,6 @@ The cargo is in their camp. Get in, get it, get out.	A carga está no acampament
 Through the BTs	Entre os EPs
 One small crate, and the dead between you and its place.	Uma caixa pequena e os mortos entre você e o destino.
 Boss fight	Luta contra chefe
-A titan, a shelter to hide in, and points for beating it.	Um titã, um abrigo para se esconder e pontos por vencê-lo.
 Surprise me	Surpreenda-me
 What it is about	Sobre o quê
 Who is in the way	Quem está no caminho
@@ -65,6 +64,64 @@ Heavy to carry.	Pesada de carregar.
 Ceramics crate	Caixa de cerâmica
 Chemicals crate	Caixa de compostos químicos
 Middling to carry.	Peso médio.
+Arms	Armas
+Gear	Equipamento
+Hematic grenades	Granadas hemáticas
+Grenades	Granadas
+Stun bombs	Bombas atordoantes
+Smoke grenades	Granadas de fumaça
+Handgun	Pistola
+Anti-BT handgun	Pistola anti-EP
+Assault rifle	Fuzil de assalto
+Non-lethal assault rifle	Fuzil de assalto não letal
+Shotgun	Escopeta
+Riot shotgun	Escopeta de choque
+Bola gun	Boleadeira
+Maser gun	Arma maser
+Sticky gun	Arma adesiva
+Grenade launcher	Lança-granadas
+Multi-rocket launcher	Lança-foguetes múltiplo
+Quadruple rocket launcher	Lança-foguetes quádruplo
+Decoy cargo	Carga chamariz
+Blood bag	Bolsa de sangue
+Climbing anchors	Âncoras de escalada
+Ladder to carry	Escada para levar
+PCC	CQP
+Floating carrier	Trator flutuante
+Power skeleton	Esqueleto energizado
+Speed skeleton	Esqueleto de velocidade
+All-terrain skeleton	Esqueleto multiterreno
+Container repair spray	Spray de reparo de recipiente
+Sam's blood against BTs. Five in a case.	O sangue do Sam contra EPs. Cinco por caixa.
+Five in a case. They kill.	Cinco por caixa. Elas matam.
+Knock out everyone near. Five in a case.	Desacordam todos por perto. Cinco por caixa.
+Nobody sees you in it. Five in a case.	Ninguém vê você dentro dela. Cinco por caixa.
+It kills.	Ela mata.
+Rounds of blood, for BTs.	Balas de sangue, para EPs.
+Kills people. With blood in it, BTs too.	Mata pessoas. Com sangue, EPs também.
+Up close, nothing is stronger.	De perto, nada é mais forte.
+Rubber bullets, up close.	Balas de borracha, de perto.
+Ties people up from afar.	Amarra pessoas de longe.
+A flash that knocks people out and stops vehicles.	Um raio que desacorda pessoas e para veículos.
+Pulls cargo to you, out of their hands too.	Puxa carga até você, até das mãos deles.
+Grenades, further than anyone throws.	Granadas, mais longe do que qualquer arremesso.
+Six rockets, for whatever is as tall as a tower.	Seis foguetes, para o que for alto como uma torre.
+Twelve rockets, four at a time. Heavy.	Doze foguetes, quatro de cada vez. Pesado.
+Whoever steals it is in for a surprise.	Quem a roubar terá uma surpresa.
+Fills up your blood by itself. For everyone who fights with it.	Repõe seu sangue sozinha. Para quem luta com ele.
+A rope down a cliff. Five in a case.	Uma corda para descer um penhasco. Cinco por caixa.
+Up a cliff or over a gap, wherever you like.	Para subir um penhasco ou cruzar um vão, onde quiser.
+Build a bridge, a shelter or a zip-line with it, right there.	Construa com ele uma ponte, um abrigo ou uma tirolesa ali mesmo.
+Loads of cargo that float along behind you.	Um monte de carga flutuando atrás de você.
+Carry far more.	Carregue muito mais.
+Run far faster.	Corra muito mais rápido.
+Firm on rocks, in snow and in rivers.	Firme em rochas, na neve e em rios.
+Mends the containers you carry.	Conserta os recipientes que você carrega.
+They lie around the place. Everyone finds their own: nobody takes yours.	Ficam em volta do lugar. Cada pessoa encontra os próprios: ninguém leva os seus.
+Another one lies there so long after you took one.	Outro aparece depois desse tempo quando você pega um.
+at most 60 of arms and gear	no máximo 60 armas e equipamentos
+One player becomes the titan. The others find launchers and grenades at the start, and have ten minutes to bring it down.	Um jogador vira o titã. Os outros encontram lança-foguetes e granadas no início e têm dez minutos para derrubá-lo.
+A titan, launchers at the start, a shelter to hide in, and points for beating it.	Um titã, lança-foguetes no início, um abrigo para se esconder e pontos por vencê-lo.
 Special alloys crate	Caixa de ligas especiais
 The heaviest crate.	A caixa mais pesada.
 Chiral crystals	Cristais quirais
@@ -361,7 +418,6 @@ A wave of tar comes from the start and does not stop. Trikes, four checkpoints, 
 Ride the whale	Monte na baleia
 A whale to climb on, and five gates in the air. Whoever is quickest flies it, the others sit behind.	Uma baleia para montar e cinco portais no ar. Quem for mais rápido a pilota, e os outros vão atrás.
 One of you is the titan	Uma pessoa é o titã
-One player becomes the titan. The others have ten minutes to bring it down.	Um jogador vira o titã. Os outros têm dez minutos para derrubá-lo.
 One giant against all	Um gigante contra todos
 Whoever starts it is five times as large, the others are small. Stay out from under those feet. The last one standing wins.	Quem inicia fica cinco vezes maior e os outros ficam pequenos. Fique longe desses pés. Vence quem ficar de pé.
 Cannonballs	Balas de canhão

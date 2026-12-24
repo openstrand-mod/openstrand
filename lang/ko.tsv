@@ -21,7 +21,6 @@ The cargo is in their camp. Get in, get it, get out.	화물은 적의 캠프에 
 Through the BTs	BT 사이로
 One small crate, and the dead between you and its place.	작은 상자 하나, 그리고 목적지까지 가로막는 죽은 자들.
 Boss fight	보스전
-A titan, a shelter to hide in, and points for beating it.	타이탄 한 마리, 숨을 셸터, 쓰러뜨리면 점수.
 Surprise me	아무거나
 What it is about	주제
 Who is in the way	가로막는 상대
@@ -65,6 +64,64 @@ Heavy to carry.	들기 무거워요.
 Ceramics crate	세라믹 상자
 Chemicals crate	화학물질 상자
 Middling to carry.	들기에 적당해요.
+Arms	무기
+Gear	장비
+Hematic grenades	블러드 그레네이드
+Grenades	그레네이드
+Stun bombs	스턴 봄
+Smoke grenades	스모크 그레네이드
+Handgun	핸드건
+Anti-BT handgun	안티 BT 핸드건
+Assault rifle	어설트 라이플
+Non-lethal assault rifle	비살상 어설트 라이플
+Shotgun	샷건
+Riot shotgun	라이엇 샷건
+Bola gun	볼라 건
+Maser gun	메이저 건
+Sticky gun	스티키 건
+Grenade launcher	그레네이드 런처
+Multi-rocket launcher	다중 로켓 런처
+Quadruple rocket launcher	4연장 로켓 런처
+Decoy cargo	유인용 화물
+Blood bag	혈액팩
+Climbing anchors	등반용 앵커
+Ladder to carry	들고 다니는 사다리
+PCC	PCC
+Floating carrier	플로팅 캐리어
+Power skeleton	파워 스켈레톤
+Speed skeleton	스피드 스켈레톤
+All-terrain skeleton	올 테레인 스켈레톤
+Container repair spray	케이스 수리 스프레이
+Sam's blood against BTs. Five in a case.	BT에게 통하는 샘의 피예요. 한 케이스에 다섯 개.
+Five in a case. They kill.	한 케이스에 다섯 개. 사람을 죽여요.
+Knock out everyone near. Five in a case.	가까이 있는 모두를 기절시켜요. 한 케이스에 다섯 개.
+Nobody sees you in it. Five in a case.	연기 속에서는 아무도 못 봐요. 한 케이스에 다섯 개.
+It kills.	사람을 죽여요.
+Rounds of blood, for BTs.	BT에게 쏘는 혈액탄이에요.
+Kills people. With blood in it, BTs too.	사람을 죽여요. 피를 넣으면 BT에게도 통해요.
+Up close, nothing is stronger.	가까이에서는 이보다 센 게 없어요.
+Rubber bullets, up close.	가까이에서 쏘는 고무탄이에요.
+Ties people up from afar.	멀리서 사람을 묶어요.
+A flash that knocks people out and stops vehicles.	사람을 기절시키고 차량을 멈추는 번개예요.
+Pulls cargo to you, out of their hands too.	화물을 끌어당겨요. 남의 손에 있는 것도요.
+Grenades, further than anyone throws.	던지는 것보다 훨씬 멀리 가요.
+Six rockets, for whatever is as tall as a tower.	탑만큼 큰 상대를 위한 로켓 여섯 발이에요.
+Twelve rockets, four at a time. Heavy.	로켓 열두 발을 네 발씩 쏴요. 무거워요.
+Whoever steals it is in for a surprise.	훔쳐 가면 깜짝 놀라게 돼요.
+Fills up your blood by itself. For everyone who fights with it.	피를 알아서 채워 줘요. 피로 싸우는 사람에게 필요해요.
+A rope down a cliff. Five in a case.	절벽을 내려가는 밧줄이에요. 한 케이스에 다섯 개.
+Up a cliff or over a gap, wherever you like.	절벽 위로든 틈 너머로든, 원하는 곳 어디서나요.
+Build a bridge, a shelter or a zip-line with it, right there.	그 자리에서 다리, 셸터, 집라인을 지을 수 있어요.
+Loads of cargo that float along behind you.	많은 화물이 뒤에 떠서 따라와요.
+Carry far more.	훨씬 많이 들 수 있어요.
+Run far faster.	훨씬 빨리 달려요.
+Firm on rocks, in snow and in rivers.	바위, 눈, 강에서도 흔들리지 않아요.
+Mends the containers you carry.	들고 있는 케이스를 고쳐요.
+They lie around the place. Everyone finds their own: nobody takes yours.	그 자리 둘레에 놓여요. 모두 자기 몫이 따로 있어서 아무도 가져가지 않아요.
+Another one lies there so long after you took one.	하나 가져가고 이만큼 지나면 또 하나가 놓여요.
+at most 60 of arms and gear	무기와 장비는 최대 60개
+One player becomes the titan. The others find launchers and grenades at the start, and have ten minutes to bring it down.	한 명이 타이탄이 돼요. 나머지는 출발점에서 런처와 그레네이드를 챙겨 십 분 안에 쓰러뜨려야 해요.
+A titan, launchers at the start, a shelter to hide in, and points for beating it.	타이탄 한 마리, 출발점의 런처, 숨을 셸터, 쓰러뜨리면 점수.
 Special alloys crate	특수합금 상자
 The heaviest crate.	가장 무거운 상자.
 Chiral crystals	카이랄 결정
@@ -361,7 +418,6 @@ A wave of tar comes from the start and does not stop. Trikes, four checkpoints, 
 Ride the whale	고래를 타라
 A whale to climb on, and five gates in the air. Whoever is quickest flies it, the others sit behind.	올라탈 수 있는 고래와 공중의 관문 다섯 개. 가장 빠른 사람이 몰고, 나머지는 뒤에 앉아요.
 One of you is the titan	한 명은 타이탄
-One player becomes the titan. The others have ten minutes to bring it down.	한 명이 타이탄이 돼요. 나머지는 십 분 안에 쓰러뜨려야 해요.
 One giant against all	거인 하나 대 모두
 Whoever starts it is five times as large, the others are small. Stay out from under those feet. The last one standing wins.	시작한 사람은 다섯 배로 커지고, 나머지는 작아져요. 그 발 밑에는 가지 마요. 마지막까지 서 있는 사람이 이겨요.
 Cannonballs	대포알

@@ -21,7 +21,6 @@ The cargo is in their camp. Get in, get it, get out.	La marchandise est dans leu
 Through the BTs	À travers les Échoués
 One small crate, and the dead between you and its place.	Une petite caisse, et les morts entre vous et sa destination.
 Boss fight	Combat de boss
-A titan, a shelter to hide in, and points for beating it.	Un titan, un abri où se cacher, et des points pour le vaincre.
 Surprise me	Surprenez-moi
 What it is about	Le sujet
 Who is in the way	Qui barre la route
@@ -65,6 +64,64 @@ Heavy to carry.	Lourde à porter.
 Ceramics crate	Caisse de céramiques
 Chemicals crate	Caisse de produits chimiques
 Middling to carry.	Moyennement lourde.
+Arms	Armes
+Gear	Équipement
+Hematic grenades	Grenades hématiques
+Grenades	Grenades
+Stun bombs	Bombes neutralisantes
+Smoke grenades	Grenades fumigènes
+Handgun	Arme de poing
+Anti-BT handgun	Arme de poing anti-Échoués
+Assault rifle	Fusil d’assaut
+Non-lethal assault rifle	Fusil d’assaut non létal
+Shotgun	Fusil à pompe
+Riot shotgun	Arme antiémeute
+Bola gun	Lance-bolas
+Maser gun	Canon maser
+Sticky gun	Canon collant
+Grenade launcher	Lance-grenades
+Multi-rocket launcher	Lance-roquettes multiple
+Quadruple rocket launcher	Lance-roquettes quadruple
+Decoy cargo	Marchandise-leurre
+Blood bag	Poche de sang
+Climbing anchors	Ancres d’escalade
+Ladder to carry	Échelle à emporter
+PCC	CCP
+Floating carrier	Transporteur flottant
+Power skeleton	Squelette renforcé
+Speed skeleton	Squelette de célérité
+All-terrain skeleton	Squelette tout-terrain
+Container repair spray	Spray colmatant
+Sam's blood against BTs. Five in a case.	Le sang de Sam contre les Échoués. Cinq par caisse.
+Five in a case. They kill.	Cinq par caisse. Elles tuent.
+Knock out everyone near. Five in a case.	Assomment tout le monde autour. Cinq par caisse.
+Nobody sees you in it. Five in a case.	Personne ne vous y voit. Cinq par caisse.
+It kills.	Elle tue.
+Rounds of blood, for BTs.	Des balles de sang, pour les Échoués.
+Kills people. With blood in it, BTs too.	Tue les gens. Chargé de sang, les Échoués aussi.
+Up close, nothing is stronger.	De près, rien n’est plus puissant.
+Rubber bullets, up close.	Des balles en caoutchouc, de près.
+Ties people up from afar.	Ligote les gens à distance.
+A flash that knocks people out and stops vehicles.	Un éclair qui assomme les gens et arrête les véhicules.
+Pulls cargo to you, out of their hands too.	Attire les marchandises vers vous, même de leurs mains.
+Grenades, further than anyone throws.	Des grenades, plus loin qu’à la main.
+Six rockets, for whatever is as tall as a tower.	Six roquettes, pour tout ce qui est haut comme une tour.
+Twelve rockets, four at a time. Heavy.	Douze roquettes, quatre à la fois. Lourd.
+Whoever steals it is in for a surprise.	Une surprise attend qui la vole.
+Fills up your blood by itself. For everyone who fights with it.	Refait votre sang toute seule. Pour quiconque se bat avec.
+A rope down a cliff. Five in a case.	Une corde pour descendre une falaise. Cinq par caisse.
+Up a cliff or over a gap, wherever you like.	En haut d’une falaise ou au-dessus d’un vide, où vous voulez.
+Build a bridge, a shelter or a zip-line with it, right there.	Construisez sur place un pont, un abri ou une tyrolienne.
+Loads of cargo that float along behind you.	Des tas de marchandises qui flottent derrière vous.
+Carry far more.	Portez bien plus.
+Run far faster.	Courez bien plus vite.
+Firm on rocks, in snow and in rivers.	Stable sur les rochers, dans la neige et les rivières.
+Mends the containers you carry.	Répare les conteneurs que vous portez.
+They lie around the place. Everyone finds their own: nobody takes yours.	Ils sont posés autour de l’endroit. Chacun trouve les siens : personne ne prend les vôtres.
+Another one lies there so long after you took one.	Un autre apparaît ce temps-là après que vous en avez pris un.
+at most 60 of arms and gear	au plus 60 armes et équipements
+One player becomes the titan. The others find launchers and grenades at the start, and have ten minutes to bring it down.	Une personne devient le titan. Les autres trouvent des lance-roquettes et des grenades au départ, et ont dix minutes pour l’abattre.
+A titan, launchers at the start, a shelter to hide in, and points for beating it.	Un titan, des lance-roquettes au départ, un abri où se cacher, et des points pour le vaincre.
 Special alloys crate	Caisse d’alliages spéciaux
 The heaviest crate.	La caisse la plus lourde.
 Chiral crystals	Cristaux chiraux
@@ -361,7 +418,6 @@ A wave of tar comes from the start and does not stop. Trikes, four checkpoints, 
 Ride the whale	Chevaucher la baleine
 A whale to climb on, and five gates in the air. Whoever is quickest flies it, the others sit behind.	Une baleine à enfourcher et cinq portails dans les airs. Le plus rapide la pilote, les autres s’assoient derrière.
 One of you is the titan	Un titan parmi vous
-One player becomes the titan. The others have ten minutes to bring it down.	Une personne devient le titan. Les autres ont dix minutes pour l’abattre.
 One giant against all	Un géant contre tous
 Whoever starts it is five times as large, the others are small. Stay out from under those feet. The last one standing wins.	Qui lance la mission mesure cinq fois la taille normale, les autres sont petits. Évitez de passer sous ses pieds. Le dernier debout gagne.
 Cannonballs	Boulets de canon

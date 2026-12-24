@@ -21,7 +21,6 @@ The cargo is in their camp. Get in, get it, get out.	Груз в их лагер
 Through the BTs	Сквозь Тварей
 One small crate, and the dead between you and its place.	Один маленький ящик и мертвецы между вами и местом назначения.
 Boss fight	Бой с боссом
-A titan, a shelter to hide in, and points for beating it.	Титан, убежище от темпорального дождя и очки за победу над ним.
 Surprise me	Удиви меня
 What it is about	О чём это
 Who is in the way	Кто на пути
@@ -65,6 +64,64 @@ Heavy to carry.	Тяжёлый в переноске.
 Ceramics crate	Ящик с керамикой
 Chemicals crate	Ящик с химикатами
 Middling to carry.	Средний по весу.
+Arms	Оружие
+Gear	Снаряжение
+Hematic grenades	Гематические гранаты
+Grenades	Гранаты
+Stun bombs	Бомбы-глушилки
+Smoke grenades	Дымовые гранаты
+Handgun	Пистолет
+Anti-BT handgun	Пистолет против Тварей
+Assault rifle	Штурмовая винтовка
+Non-lethal assault rifle	Травматическая штурмовая винтовка
+Shotgun	Дробовик
+Riot shotgun	Полицейский дробовик
+Bola gun	Боласган
+Maser gun	Электромагнитный излучатель
+Sticky gun	Пушка-липучка
+Grenade launcher	Гранатомет
+Multi-rocket launcher	Ракетомет
+Quadruple rocket launcher	Четырехзарядный ракетомет
+Decoy cargo	Груз-обманка
+Blood bag	Пакет с кровью
+Climbing anchors	Якорные крюки
+Ladder to carry	Переносная лестница
+PCC	ПХК
+Floating carrier	Воздушный транспортер
+Power skeleton	Силовой контур
+Speed skeleton	Скоростной контур
+All-terrain skeleton	Вездеходный контур
+Container repair spray	Ремонтный спрей
+Sam's blood against BTs. Five in a case.	Кровь Сэма против Тварей. Пять в ящике.
+Five in a case. They kill.	Пять в ящике. Они убивают.
+Knock out everyone near. Five in a case.	Оглушают всех рядом. Пять в ящике.
+Nobody sees you in it. Five in a case.	В дыму вас никто не видит. Пять в ящике.
+It kills.	Он убивает.
+Rounds of blood, for BTs.	Пули с кровью для Тварей.
+Kills people. With blood in it, BTs too.	Убивает людей. С кровью и Тварей.
+Up close, nothing is stronger.	Вблизи нет ничего сильнее.
+Rubber bullets, up close.	Резиновые пули, вблизи.
+Ties people up from afar.	Связывает людей издалека.
+A flash that knocks people out and stops vehicles.	Разряд, который оглушает людей и останавливает машины.
+Pulls cargo to you, out of their hands too.	Притягивает груз к вам, даже из чужих рук.
+Grenades, further than anyone throws.	Гранаты дальше любого броска.
+Six rockets, for whatever is as tall as a tower.	Шесть ракет для тех, кто ростом с башню.
+Twelve rockets, four at a time. Heavy.	Двенадцать ракет, по четыре за раз. Тяжёлый.
+Whoever steals it is in for a surprise.	Того, кто его украдёт, ждёт сюрприз.
+Fills up your blood by itself. For everyone who fights with it.	Сам восполняет вашу кровь. Для всех, кто ею сражается.
+A rope down a cliff. Five in a case.	Верёвка вниз со скалы. Пять в ящике.
+Up a cliff or over a gap, wherever you like.	Вверх на скалу или через провал, где угодно.
+Build a bridge, a shelter or a zip-line with it, right there.	Постройте прямо на месте мост, укрытие или трос.
+Loads of cargo that float along behind you.	Горы груза плывут по воздуху за вами.
+Carry far more.	Несите гораздо больше.
+Run far faster.	Бегите гораздо быстрее.
+Firm on rocks, in snow and in rivers.	Устойчиво на камнях, в снегу и в реках.
+Mends the containers you carry.	Чинит контейнеры, которые вы несёте.
+They lie around the place. Everyone finds their own: nobody takes yours.	Лежат вокруг этого места. У каждого свои: ваши никто не заберёт.
+Another one lies there so long after you took one.	Через столько времени после того, как вы взяли одно, там лежит новое.
+at most 60 of arms and gear	не больше 60 единиц оружия и снаряжения
+One player becomes the titan. The others find launchers and grenades at the start, and have ten minutes to bring it down.	Один игрок становится титаном. Остальные находят на старте ракетометы и гранаты, и у них десять минут, чтобы его одолеть.
+A titan, launchers at the start, a shelter to hide in, and points for beating it.	Титан, ракетометы на старте, убежище от темпорального дождя и очки за победу над ним.
 Special alloys crate	Ящик со спецсплавами
 The heaviest crate.	Самый тяжёлый ящик.
 Chiral crystals	Хиральные кристаллы
@@ -361,7 +418,6 @@ A wave of tar comes from the start and does not stop. Trikes, four checkpoints, 
 Ride the whale	Верхом на ките
 A whale to climb on, and five gates in the air. Whoever is quickest flies it, the others sit behind.	Кит, на которого можно забраться, и пять ворот в воздухе. Кто быстрее всех, тот летит на нём, остальные сидят сзади.
 One of you is the titan	Один из вас — титан
-One player becomes the titan. The others have ten minutes to bring it down.	Один игрок становится титаном. У остальных десять минут, чтобы его одолеть.
 One giant against all	Один великан против всех
 Whoever starts it is five times as large, the others are small. Stay out from under those feet. The last one standing wins.	Тот, кто начинает, становится в пять раз больше, остальные малы. Не попадайте под эти ноги. Побеждает последний выживший.
 Cannonballs	Пушечные ядра
