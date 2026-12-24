@@ -271,7 +271,6 @@ Lookouts, masts and poles.	Вышки, мачты и столбы.
 Camp life	Быт лагеря
 Fires, beds, pots and firewood.	Костры, постели, котелки и дрова.
 Lamp	Фонарь
-Street lamps and floodlights. They do not shine yet.	Уличные фонари и прожекторы. Пока не светят.
 Sign and flag	Знак и флаг
 Road signs, boards and flags.	Дорожные знаки, щиты и флаги.
 Machine	Механизм
@@ -411,6 +410,44 @@ Nothing is called that	Ничего с таким названием
 Take	Взять
 IN IT	В НЁМ
 YOU CAN SET	МОЖНО ЗАДАТЬ
+WHERE IT CAN BEGIN	ГДЕ НАЧИНАЕТСЯ
+From the start	С самого начала
+From an area on	Начиная с зоны
+From a checkpoint on	Начиная с контрольной точки
+Light	Свет
+Light from here on	Свет отсюда
+As it is	Как есть
+As it was	Как было
+No change	Без изменений
+Another light	Другой свет
+The game's own light.	Обычный свет игры.
+The world in another light while the job is on. Lamps and signs keep theirs.	Мир в другом свете, пока идёт задание. Лампы и знаки светят как обычно.
+It changes for each player who gets here.	Меняется для каждого игрока, который сюда доберётся.
+From here on: {1}	Отсюда: {1}
+From the start: {1}	С самого начала: {1}
+From here on the light is the game's own	Отсюда свет обычный
+The light is the game's own	Свет обычный
+Night	Ночь
+Evening	Вечер
+Alarm	Тревога
+Frost	Мороз
+Gloom	Сумрак
+Dark and blue. Lamps, signs and headlights stand out.	Темно и сине. Лампы, знаки и фары выделяются.
+Low gold light, long before the dark.	Низкий золотой свет, до темноты ещё далеко.
+Everything in red. Something has gone wrong.	Всё в красном. Что-то пошло не так.
+Cold, pale and bright.	Холодно, бледно и светло.
+A day that never quite came.	День, который так и не наступил.
+Shines	Светится
+Warm light	Тёплый свет
+White light	Белый свет
+Orange light	Оранжевый свет
+Red light	Красный свет
+Green light	Зелёный свет
+Blue light	Синий свет
+Violet light	Фиолетовый свет
+In which colour. Lamps stand out at night: see the shelf Light.	Каким цветом. Ночью лампы заметнее: см. полку «Свет».
+A light in the middle of it: a house is lit from within.	Свет в середине: дом освещён изнутри.
+Street lamps and floodlights. They shine, in the colour you choose.	Уличные фонари и прожекторы. Светят тем цветом, который вы выберете.
 {1}, {#2} of {#3}	{1}, {#2} из {#3}
 {1} x{#2}	{1} x{#2}
 {#1} {2}	{#1} {2}

@@ -270,7 +270,6 @@ Lookouts, masts and poles.
 Camp life
 Fires, beds, pots and firewood.
 Lamp
-Street lamps and floodlights. They do not shine yet.
 Sign and flag
 Road signs, boards and flags.
 Machine
@@ -410,6 +409,44 @@ Nothing is called that
 Take
 IN IT
 YOU CAN SET
+WHERE IT CAN BEGIN
+From the start
+From an area on
+From a checkpoint on
+Light
+Light from here on
+As it is
+As it was
+No change
+Another light
+The game's own light.
+The world in another light while the job is on. Lamps and signs keep theirs.
+It changes for each player who gets here.
+From here on: {1}
+From the start: {1}
+From here on the light is the game's own
+The light is the game's own
+Night
+Evening
+Alarm
+Frost
+Gloom
+Dark and blue. Lamps, signs and headlights stand out.
+Low gold light, long before the dark.
+Everything in red. Something has gone wrong.
+Cold, pale and bright.
+A day that never quite came.
+Shines
+Warm light
+White light
+Orange light
+Red light
+Green light
+Blue light
+Violet light
+In which colour. Lamps stand out at night: see the shelf Light.
+A light in the middle of it: a house is lit from within.
+Street lamps and floodlights. They shine, in the colour you choose.
 {1}, {#2} of {#3}
 {1} x{#2}
 {#1} {2}

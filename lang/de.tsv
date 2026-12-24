@@ -271,7 +271,6 @@ Lookouts, masts and poles.	Ausgucke, Masten und Pfähle.
 Camp life	Lagerleben
 Fires, beds, pots and firewood.	Feuer, Betten, Töpfe und Brennholz.
 Lamp	Lampe
-Street lamps and floodlights. They do not shine yet.	Straßenlaternen und Scheinwerfer. Sie leuchten noch nicht.
 Sign and flag	Schild und Fahne
 Road signs, boards and flags.	Verkehrsschilder, Tafeln und Fahnen.
 Machine	Maschine
@@ -411,6 +410,44 @@ Nothing is called that	Nichts heißt so
 Take	Nehmen
 IN IT	DRIN
 YOU CAN SET	EINSTELLBAR
+WHERE IT CAN BEGIN	WO ES BEGINNEN KANN
+From the start	Von Anfang an
+From an area on	Ab einem Bereich
+From a checkpoint on	Ab einem Kontrollpunkt
+Light	Licht
+Light from here on	Licht ab hier
+As it is	Wie es ist
+As it was	Wie vorher
+No change	Keine Änderung
+Another light	Ein anderes Licht
+The game's own light.	Das eigene Licht des Spiels.
+The world in another light while the job is on. Lamps and signs keep theirs.	Die Welt in einem anderen Licht, solange der Job läuft. Lampen und Schilder behalten ihres.
+It changes for each player who gets here.	Es ändert sich für alle, die hierherkommen.
+From here on: {1}	Ab hier: {1}
+From the start: {1}	Von Anfang an: {1}
+From here on the light is the game's own	Ab hier ist das Licht das des Spiels
+The light is the game's own	Das Licht ist das des Spiels
+Night	Nacht
+Evening	Abend
+Alarm	Alarm
+Frost	Frost
+Gloom	Düsternis
+Dark and blue. Lamps, signs and headlights stand out.	Dunkel und blau. Lampen, Schilder und Scheinwerfer leuchten heraus.
+Low gold light, long before the dark.	Tiefes goldenes Licht, lange vor der Dunkelheit.
+Everything in red. Something has gone wrong.	Alles in Rot. Etwas ist schiefgegangen.
+Cold, pale and bright.	Kalt, blass und hell.
+A day that never quite came.	Ein Tag, der nie richtig hell wurde.
+Shines	Leuchtet
+Warm light	Warmes Licht
+White light	Weißes Licht
+Orange light	Oranges Licht
+Red light	Rotes Licht
+Green light	Grünes Licht
+Blue light	Blaues Licht
+Violet light	Violettes Licht
+In which colour. Lamps stand out at night: see the shelf Light.	In welcher Farbe. Nachts kommen Lampen zur Geltung: siehe das Regal Licht.
+A light in the middle of it: a house is lit from within.	Ein Licht in seiner Mitte: Ein Haus ist von innen erleuchtet.
+Street lamps and floodlights. They shine, in the colour you choose.	Straßenlaternen und Scheinwerfer. Sie leuchten, in der Farbe deiner Wahl.
 {1}, {#2} of {#3}	{1}, {#2} von {#3}
 {1} x{#2}	{1} x{#2}
 {#1} {2}	{#1} {2}

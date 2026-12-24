@@ -271,7 +271,6 @@ Lookouts, masts and poles.	망루, 마스트, 기둥.
 Camp life	캠프 생활
 Fires, beds, pots and firewood.	모닥불, 침대, 냄비, 장작.
 Lamp	조명
-Street lamps and floodlights. They do not shine yet.	가로등과 투광등. 아직 빛은 나지 않아요.
 Sign and flag	표지판과 깃발
 Road signs, boards and flags.	도로 표지, 간판, 깃발.
 Machine	기계
@@ -411,6 +410,44 @@ Nothing is called that	그런 이름은 없어요
 Take	가져가기
 IN IT	안에 있음
 YOU CAN SET	설정 가능
+WHERE IT CAN BEGIN	시작할 수 있는 곳
+From the start	처음부터
+From an area on	지역부터
+From a checkpoint on	체크포인트부터
+Light	빛
+Light from here on	여기부터의 빛
+As it is	그대로
+As it was	원래대로
+No change	변화 없음
+Another light	다른 빛
+The game's own light.	게임 원래의 빛이에요.
+The world in another light while the job is on. Lamps and signs keep theirs.	임무를 하는 동안 세상의 빛이 달라져요. 램프와 표지의 빛은 그대로예요.
+It changes for each player who gets here.	여기에 온 플레이어마다 바뀌어요.
+From here on: {1}	여기부터: {1}
+From the start: {1}	처음부터: {1}
+From here on the light is the game's own	여기부터 게임 원래의 빛
+The light is the game's own	게임 원래의 빛
+Night	밤
+Evening	저녁
+Alarm	경보
+Frost	서리
+Gloom	어스름
+Dark and blue. Lamps, signs and headlights stand out.	어둡고 푸르러요. 램프와 표지, 전조등이 돋보여요.
+Low gold light, long before the dark.	낮게 깔린 금빛. 어두워지려면 아직 멀었어요.
+Everything in red. Something has gone wrong.	온통 붉은색. 뭔가 잘못됐어요.
+Cold, pale and bright.	차갑고 창백하고 밝아요.
+A day that never quite came.	끝내 밝아 오지 않은 하루.
+Shines	빛나요
+Warm light	따뜻한 빛
+White light	하얀 빛
+Orange light	주황색 빛
+Red light	빨간 빛
+Green light	초록 빛
+Blue light	파란 빛
+Violet light	보라색 빛
+In which colour. Lamps stand out at night: see the shelf Light.	어떤 색인지. 램프는 밤에 돋보여요. 선반 「빛」을 보세요.
+A light in the middle of it: a house is lit from within.	한가운데에서 빛이 나요. 집이라면 안에서부터 밝아져요.
+Street lamps and floodlights. They shine, in the colour you choose.	가로등과 투광등. 고른 색으로 빛나요.
 {1}, {#2} of {#3}	{1}, {#2}/{#3}
 {1} x{#2}	{1} x{#2}
 {#1} {2}	{#1} {2}

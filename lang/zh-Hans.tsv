@@ -274,7 +274,6 @@ Lookouts, masts and poles.	瞭望台、桅杆和杆子。
 Camp life	营地生活
 Fires, beds, pots and firewood.	篝火、床铺、锅和柴火。
 Lamp	灯
-Street lamps and floodlights. They do not shine yet.	路灯和泛光灯。目前还不会发光。
 Sign and flag	标牌和旗帜
 Road signs, boards and flags.	路标、告示牌和旗帜。
 Machine	机器
@@ -414,6 +413,44 @@ Nothing is called that	没有叫这个名字的
 Take	拿取
 IN IT	内容
 YOU CAN SET	可设置项
+WHERE IT CAN BEGIN	从何处开始
+From the start	从一开始
+From an area on	从某个区域起
+From a checkpoint on	从某个检查点起
+Light	光线
+Light from here on	从此处起的光线
+As it is	保持原样
+As it was	恢复原样
+No change	不变
+Another light	另一种光线
+The game's own light.	游戏原本的光线。
+The world in another light while the job is on. Lamps and signs keep theirs.	任务期间世界换一种光线。灯和标牌保持原本的亮光。
+It changes for each player who gets here.	每个到达这里的玩家都会看到变化。
+From here on: {1}	从此处起：{1}
+From the start: {1}	从一开始：{1}
+From here on the light is the game's own	从此处起恢复游戏原本的光线
+The light is the game's own	使用游戏原本的光线
+Night	夜晚
+Evening	傍晚
+Alarm	警报
+Frost	霜寒
+Gloom	阴沉
+Dark and blue. Lamps, signs and headlights stand out.	昏暗而幽蓝。灯、标牌和车灯格外醒目。
+Low gold light, long before the dark.	低垂的金色光线，离天黑还早。
+Everything in red. Something has gone wrong.	一片红色。出事了。
+Cold, pale and bright.	寒冷、苍白而明亮。
+A day that never quite came.	始终没有真正亮起来的一天。
+Shines	发光
+Warm light	暖光
+White light	白光
+Orange light	橙光
+Red light	红光
+Green light	绿光
+Blue light	蓝光
+Violet light	紫光
+In which colour. Lamps stand out at night: see the shelf Light.	发出什么颜色的光。夜里灯光最显眼：见“光线”货架。
+A light in the middle of it: a house is lit from within.	光源在其正中：房屋会从内部透出光来。
+Street lamps and floodlights. They shine, in the colour you choose.	路灯和泛光灯。会以你选择的颜色发光。
 {1}, {#2} of {#3}	{1}，{#2}/{#3}
 {1} x{#2}	{1} ×{#2}
 {#1} {2}	{#1} {2}

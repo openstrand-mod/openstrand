@@ -271,7 +271,6 @@ Lookouts, masts and poles.	Atalayas, mástiles y postes.
 Camp life	Vida de campamento
 Fires, beds, pots and firewood.	Hogueras, camas, ollas y leña.
 Lamp	Farola
-Street lamps and floodlights. They do not shine yet.	Farolas y focos. Aún no dan luz.
 Sign and flag	Señal y bandera
 Road signs, boards and flags.	Señales de tráfico, carteles y banderas.
 Machine	Máquina
@@ -411,6 +410,44 @@ Nothing is called that	Nada se llama así
 Take	Tomar
 IN IT	DENTRO
 YOU CAN SET	PUEDES AJUSTAR
+WHERE IT CAN BEGIN	DÓNDE PUEDE EMPEZAR
+From the start	Desde el principio
+From an area on	Desde un área
+From a checkpoint on	Desde un punto de control
+Light	Luz
+Light from here on	Luz desde aquí
+As it is	Como está
+As it was	Como antes
+No change	Sin cambios
+Another light	Otra luz
+The game's own light.	La luz propia del juego.
+The world in another light while the job is on. Lamps and signs keep theirs.	El mundo con otra luz mientras dura el trabajo. Las lámparas y las señales conservan la suya.
+It changes for each player who gets here.	Cambia para cada jugador que llega aquí.
+From here on: {1}	Desde aquí: {1}
+From the start: {1}	Desde el principio: {1}
+From here on the light is the game's own	Desde aquí la luz es la del juego
+The light is the game's own	La luz es la del juego
+Night	Noche
+Evening	Atardecer
+Alarm	Alarma
+Frost	Helada
+Gloom	Penumbra
+Dark and blue. Lamps, signs and headlights stand out.	Oscura y azul. Las lámparas, las señales y los faros destacan.
+Low gold light, long before the dark.	Luz dorada y baja, mucho antes de que oscurezca.
+Everything in red. Something has gone wrong.	Todo en rojo. Algo ha salido mal.
+Cold, pale and bright.	Fría, pálida y clara.
+A day that never quite came.	Un día que nunca llegó a amanecer del todo.
+Shines	Da luz
+Warm light	Luz cálida
+White light	Luz blanca
+Orange light	Luz naranja
+Red light	Luz roja
+Green light	Luz verde
+Blue light	Luz azul
+Violet light	Luz violeta
+In which colour. Lamps stand out at night: see the shelf Light.	De qué color. Las lámparas lucen de noche: mira el estante Luz.
+A light in the middle of it: a house is lit from within.	Una luz en su centro: una casa se ilumina por dentro.
+Street lamps and floodlights. They shine, in the colour you choose.	Farolas y focos. Dan luz, del color que elijas.
 {1}, {#2} of {#3}	{1}, {#2} de {#3}
 {1} x{#2}	{1} x{#2}
 {#1} {2}	{#1} {2}

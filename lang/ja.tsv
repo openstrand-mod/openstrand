@@ -274,7 +274,6 @@ Lookouts, masts and poles.	見張り台、マスト、ポール。
 Camp life	野営の道具
 Fires, beds, pots and firewood.	焚き火、ベッド、鍋、薪。
 Lamp	ランプ
-Street lamps and floodlights. They do not shine yet.	街灯と投光器。まだ光らない。
 Sign and flag	標識と旗
 Road signs, boards and flags.	道路標識、看板、旗。
 Machine	機械
@@ -414,6 +413,44 @@ Nothing is called that	その名前のものはない
 Take	取る
 IN IT	中身
 YOU CAN SET	設定できること
+WHERE IT CAN BEGIN	始まる場所
+From the start	最初から
+From an area on	エリアから
+From a checkpoint on	チェックポイントから
+Light	光
+Light from here on	ここからの光
+As it is	そのまま
+As it was	元どおり
+No change	変更なし
+Another light	別の光
+The game's own light.	ゲーム本来の光。
+The world in another light while the job is on. Lamps and signs keep theirs.	ジョブの間、世界の光が変わる。ランプや標識の明かりはそのまま。
+It changes for each player who gets here.	ここに来たプレイヤーごとに変わる。
+From here on: {1}	ここから: {1}
+From the start: {1}	最初から: {1}
+From here on the light is the game's own	ここからはゲーム本来の光
+The light is the game's own	ゲーム本来の光
+Night	夜
+Evening	夕暮れ
+Alarm	警報
+Frost	霜
+Gloom	薄闇
+Dark and blue. Lamps, signs and headlights stand out.	暗く青い。ランプや標識、ヘッドライトが際立つ。
+Low gold light, long before the dark.	低く差す金色の光。暗くなるのはまだ先。
+Everything in red. Something has gone wrong.	すべてが赤い。何かがおかしい。
+Cold, pale and bright.	冷たく、淡く、明るい。
+A day that never quite came.	明けきらなかった一日。
+Shines	光る
+Warm light	暖かい光
+White light	白い光
+Orange light	オレンジの光
+Red light	赤い光
+Green light	緑の光
+Blue light	青い光
+Violet light	紫の光
+In which colour. Lamps stand out at night: see the shelf Light.	光の色。ランプは夜に映える。棚「光」を参照。
+A light in the middle of it: a house is lit from within.	中心に光が灯る。家なら内側から照らされる。
+Street lamps and floodlights. They shine, in the colour you choose.	街灯と投光器。選んだ色で光る。
 {1}, {#2} of {#3}	{1}、{#2}/{#3}
 {1} x{#2}	{1} ×{#2}
 {#1} {2}	{#1} {2}

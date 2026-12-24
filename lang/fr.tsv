@@ -271,7 +271,6 @@ Lookouts, masts and poles.	Miradors, mâts et poteaux.
 Camp life	Vie de camp
 Fires, beds, pots and firewood.	Feux, lits, marmites et bois de chauffage.
 Lamp	Lampe
-Street lamps and floodlights. They do not shine yet.	Lampadaires et projecteurs. Ils n’éclairent pas encore.
 Sign and flag	Panneau et drapeau
 Road signs, boards and flags.	Panneaux routiers, enseignes et drapeaux.
 Machine	Machine
@@ -411,6 +410,44 @@ Nothing is called that	Rien ne porte ce nom
 Take	Prendre
 IN IT	DEDANS
 YOU CAN SET	À RÉGLER
+WHERE IT CAN BEGIN	OÙ ELLE PEUT COMMENCER
+From the start	Dès le début
+From an area on	À partir d’un secteur
+From a checkpoint on	À partir d’un point de passage
+Light	Lumière
+Light from here on	Lumière à partir d’ici
+As it is	Telle quelle
+As it was	Comme avant
+No change	Pas de changement
+Another light	Une autre lumière
+The game's own light.	La lumière du jeu.
+The world in another light while the job is on. Lamps and signs keep theirs.	Le monde sous une autre lumière pendant la mission. Les lampes et les panneaux gardent la leur.
+It changes for each player who gets here.	Elle change pour chaque joueur qui arrive ici.
+From here on: {1}	À partir d’ici : {1}
+From the start: {1}	Dès le début : {1}
+From here on the light is the game's own	À partir d’ici, la lumière est celle du jeu
+The light is the game's own	La lumière est celle du jeu
+Night	Nuit
+Evening	Soir
+Alarm	Alerte
+Frost	Givre
+Gloom	Pénombre
+Dark and blue. Lamps, signs and headlights stand out.	Sombre et bleutée. Les lampes, les panneaux et les phares ressortent.
+Low gold light, long before the dark.	Une lumière dorée et rasante, bien avant la nuit.
+Everything in red. Something has gone wrong.	Tout est rouge. Quelque chose a mal tourné.
+Cold, pale and bright.	Froide, pâle et claire.
+A day that never quite came.	Un jour qui ne s’est jamais vraiment levé.
+Shines	Éclaire
+Warm light	Lumière chaude
+White light	Lumière blanche
+Orange light	Lumière orange
+Red light	Lumière rouge
+Green light	Lumière verte
+Blue light	Lumière bleue
+Violet light	Lumière violette
+In which colour. Lamps stand out at night: see the shelf Light.	De quelle couleur. Les lampes ressortent la nuit : voyez l’étagère Lumière.
+A light in the middle of it: a house is lit from within.	Une lumière en son centre : une maison est éclairée de l’intérieur.
+Street lamps and floodlights. They shine, in the colour you choose.	Lampadaires et projecteurs. Ils éclairent, de la couleur de votre choix.
 {1}, {#2} of {#3}	{1}, {#2} sur {#3}
 {1} x{#2}	{1} x{#2}
 {#1} {2}	{#1} {2}

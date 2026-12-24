@@ -271,7 +271,6 @@ Lookouts, masts and poles.	Mirantes, mastros e postes.
 Camp life	Vida no acampamento
 Fires, beds, pots and firewood.	Fogueiras, camas, panelas e lenha.
 Lamp	Lâmpada
-Street lamps and floodlights. They do not shine yet.	Postes e holofotes. Ainda não acendem.
 Sign and flag	Placa e bandeira
 Road signs, boards and flags.	Placas de trânsito, tabuletas e bandeiras.
 Machine	Máquina
@@ -411,6 +410,44 @@ Nothing is called that	Nada tem esse nome
 Take	Pegar
 IN IT	NELE
 YOU CAN SET	VOCÊ PODE AJUSTAR
+WHERE IT CAN BEGIN	ONDE PODE COMEÇAR
+From the start	Desde o início
+From an area on	A partir de uma área
+From a checkpoint on	A partir de um ponto de controle
+Light	Luz
+Light from here on	Luz daqui em diante
+As it is	Como está
+As it was	Como antes
+No change	Sem mudança
+Another light	Outra luz
+The game's own light.	A luz do próprio jogo.
+The world in another light while the job is on. Lamps and signs keep theirs.	O mundo com outra luz enquanto o trabalho dura. Lâmpadas e placas mantêm a delas.
+It changes for each player who gets here.	Muda para cada jogador que chega aqui.
+From here on: {1}	Daqui em diante: {1}
+From the start: {1}	Desde o início: {1}
+From here on the light is the game's own	Daqui em diante a luz é a do jogo
+The light is the game's own	A luz é a do jogo
+Night	Noite
+Evening	Entardecer
+Alarm	Alarme
+Frost	Geada
+Gloom	Penumbra
+Dark and blue. Lamps, signs and headlights stand out.	Escura e azulada. Lâmpadas, placas e faróis se destacam.
+Low gold light, long before the dark.	Luz dourada e baixa, bem antes de escurecer.
+Everything in red. Something has gone wrong.	Tudo em vermelho. Algo deu errado.
+Cold, pale and bright.	Fria, pálida e clara.
+A day that never quite came.	Um dia que nunca clareou de vez.
+Shines	Emite luz
+Warm light	Luz quente
+White light	Luz branca
+Orange light	Luz laranja
+Red light	Luz vermelha
+Green light	Luz verde
+Blue light	Luz azul
+Violet light	Luz violeta
+In which colour. Lamps stand out at night: see the shelf Light.	Em que cor. As lâmpadas se destacam à noite: veja a prateleira Luz.
+A light in the middle of it: a house is lit from within.	Uma luz no meio: uma casa fica iluminada por dentro.
+Street lamps and floodlights. They shine, in the colour you choose.	Postes e holofotes. Acendem, na cor que você escolher.
 {1}, {#2} of {#3}	{1}, {#2} de {#3}
 {1} x{#2}	{1} x{#2}
 {#1} {2}	{#1} {2}
