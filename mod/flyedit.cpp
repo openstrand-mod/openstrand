@@ -59,11 +59,12 @@ Buttons Hand::all(){Buttons b;for(auto k:Every)b.*k=true;return b;}
 std::vector<const Item*> Hand::cards() const {
     std::vector<const Item*> v;const auto s=low(search_);
     if(s.empty()){for(auto& i:items_)if(shelf_<shelves_.size()&&i.shelf==shelves_[shelf_])v.push_back(&i);return v;}
-    // Names first, then what only its shelf or its line speaks of.
+    // Names that begin with it first, then those that have it somewhere, then what only its shelf or its line speaks of.
     auto in=[&](const std::string& t){return low(t).find(s)!=std::string::npos||(words_&&low(words_(t)).find(s)!=std::string::npos);};   // as he reads it, or in English
-    std::vector<const Item*> rest;
-    for(auto& i:items_)if(in(i.name))v.push_back(&i);else if(in(i.shelf)||in(i.text))rest.push_back(&i);
-    v.insert(v.end(),rest.begin(),rest.end());
+    auto first=[&](const std::string& t){return low(t).rfind(s,0)==0||(words_&&low(words_(t)).rfind(s,0)==0);};
+    std::vector<const Item*> named,rest;
+    for(auto& i:items_)if(first(i.name))v.push_back(&i);else if(in(i.name))named.push_back(&i);else if(in(i.shelf)||in(i.text))rest.push_back(&i);
+    v.insert(v.end(),named.begin(),named.end());v.insert(v.end(),rest.begin(),rest.end());
     return v;}
 void Hand::open(bool on){
     if(on==open_)return;

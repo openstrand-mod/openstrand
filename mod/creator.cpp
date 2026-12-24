@@ -133,6 +133,10 @@ std::vector<Kind>& table(){
             {"start:race","Race","Four checkpoints and two trikes to reach them with.","Compete",Speed,Ice,"Begin with"},
             {"start:sky","Sky race","A truck with jets and wings, and eight gates in the air.","Wild",Hoop,Ice,"Begin with"},
             {"start:tar","The floor is tar","Slabs of road in the sky, leaps from one to the next, and tar that rises. The last one standing wins.","Wild",Drop,Ice,"Begin with"},
+            {"start:ride","Ride the whale","A whale to climb on, and five gates in the air. Whoever is quickest flies it, the others sit behind.","Wild",Whale,Ice,"Begin with"},
+            {"start:monster","One of you is the titan","One player becomes the titan. The others have ten minutes to bring it down.","Wild",Titan,Ice,"Begin with"},
+            {"start:cannon","Cannonballs","Three cannons, three landing places. Who misses walks.","Wild",Mortar,Ice,"Begin with"},
+            {"start:train","The long train","One truck, ten floating wagons, and bends. The delivery is not the hard part.","Wild",Truck,Ice,"Begin with"},
             {"start:teams","Team battle","Two teams, three zones. Hold more of them than the others.","Compete",People,Ice,"Begin with"},
             {"start:capture","Capture match","A zone to hold in a storm, with cover around it.","Compete",Capture,Ice,"Begin with"},
             {"start:ambush","Ambush","A quiet road, until someone walks into the wrong place.","",Warn,Ice,"Begin with"},
@@ -379,6 +383,14 @@ std::vector<Part> bare(const std::string& id){
     if(id=="start:tar"){   // a stair of slabs round and up, a leap apart
         std::vector<Part> l{{"start",0,0,{}}};for(int i=0;i<12;++i){const double a=i*50*3.14159265358979/180,r=55;l.push_back({std::string(scenerykinds::Prefix)+"mnmd_road_b006_c002",70+r*std::sin(a),r*std::cos(a)-r,{},i*50,80+i*120});}
         l.push_back({"",0,0,{"sel none","set mode race","set tar 1","set tarrise 12","set tarwait 30","set outlast 1","set leap 80","set again 1","set glide 1"}});return l;}
+    if(id=="start:ride"){   // out over the plain, round and back over their heads
+        std::vector<Part> l{{"start",0,0,{}},{"whale",70,0,{"set opt.lead ride"}}};auto gate=[&](double ahead,double aside,int turn,int up){l.push_back({scene::Gate,ahead,aside,{"set size 28"},turn,up*10});};
+        gate(230,0,0,34);gate(390,90,60,55);gate(400,280,120,70);gate(220,350,200,50);gate(70,230,240,40);l.push_back({"finish",0,60,{"set size 40"}});l.push_back({"",0,0,{"sel none"}});return l;}
+    if(id=="start:monster")return {{"start",-90,0,{}},{"titan",0,0,{"set opt.lead boss","set goal 1"}},{"shelter",-80,-18,{}},{"watchtower",-60,30,{}},{std::string(scenerykinds::Prefix)+"mnmd_rbbl_b104_c001",-45,-20,{}},{std::string(scenerykinds::Prefix)+"ruin_wall_p002",-38,18,{}},{std::string(scenerykinds::Prefix)+"mnmd_rbbl_b104_c001",-20,45,{}},{"",0,0,{"sel none","set minutes 10"}}};
+    if(id=="start:cannon"){
+        std::vector<Part> l{{"start",0,0,{}}};auto shot=[&](double ahead,double aside,int turn,int strength){l.push_back({"cannon",ahead,aside,{"set strength "+std::to_string(strength)},turn});};
+        shot(9,0,0,180);l.push_back({"checkpoint",165,10,{"set size 18"}});shot(172,10,60,220);l.push_back({"checkpoint",275,190,{"set size 16"}});shot(280,196,300,260);l.push_back({"finish",400,-20,{"set size 14"}});l.push_back({"",0,0,{"sel none","set mode race"}});return l;}
+    if(id=="start:train")return {{"start",0,0,{}},{"truck",12,0,{"set train 10"},0},{"checkpoint",140,30,{"set size 15"}},{"checkpoint",230,-60,{"set size 15"}},{"checkpoint",350,40,{"set size 15"}},{"finish",480,0,{"set size 25"}},{"",0,0,{"sel none"}}};
     if(id=="start:capture")return {{"start",-60,0,{}},{"capture",0,0,{"set size 25"}},{"shelter",0,-45,{}},{"watchtower",0,45,{}},{"storm",0,0,{"set size 150"}},{"",0,0,{"sel none","set mode race","set points 100","set minutes 10"}}};
     if(id=="start:teams")return {{"start",-90,0,{}},{"capture",0,0,{"set size 20"}},{"capture",30,-85,{"set size 15"}},{"capture",30,85,{"set size 15"}},{"shelter",-10,-30,{}},{"shelter",-10,30,{}},{"truck",-80,-14,{}},{"truck",-80,14,{}},{"",0,0,{"sel none","set mode race","set teams 2","set points 250","set minutes 10"}}};
     if(id=="start:waves")return {{"start",0,0,{}},{"watchtower",8,-14,{}},{"shelter",4,14,{}},{"generator",-12,0,{}},{"mule",90,0,{"set count 2","set opt.wave.count 4","set opt.wave.every 45"}},{"patrol",45,4,{}},{"patrol",9,3,{"set route once"}},{"mule",-20,-90,{"set count 2","set opt.wave.count 3","set opt.wave.every 60"}},{"patrol",-12,-45,{}},{"patrol",-3,-9,{"set route once"}},{"",0,0,{"sel none","set points 100","set minutes 10"}}};
