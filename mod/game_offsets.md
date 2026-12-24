@@ -15715,6 +15715,9 @@ been seen live in OpenStrand. Credit: from Stranded Together (native/mod/shot_sy
 | 0x271BC00 | DSPlayerEntity MsgDamage handler (DamageInfo at msg+0x20: +0x28 attack ref, +0x40 context, +0x78 amount, +0x80 hit) | bytes match, vtable 0x3d7d0d8 slot checked |
 | 0x2F8ABF0 | VehicleTackleEmit; slots +0x9E0 (0x157), +0xA00 (0x158) | bytes match; slot use not yet seen live |
 
+Registry (`[image+0x7beb0f8]`): count and list of weapons `+0x10`/`+0x18`, magazines `+0x20`/`+0x28`, categories `+0x30`/`+0x38`, attacks (`DSAttackParameter`, id u16 at `+0x20`, damage `+0x24`) `+0x60`/`+0x68`; the same in the Xbox app's build
+(`0x2a2f9d3` there). A bullet takes its attack's entry when it is made (`0x2925630`, bullet `+0xf0`), and the one before the list when the id is not there: a crash as soon as it hits a body (`0x291d103`, live 2026-12-25).
+
 Registry: bullet system dummy owner at registry +0x5D718 (minus 0x20). Record fields +0x04/05/06/58/5A/5C/60/70/84/94/D0/D1.
 
 Live check that settles it (two games, shooter far from bystanders, assert the direct-hit source, keep a host-only AOE mutant):

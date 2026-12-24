@@ -11,7 +11,7 @@ using namespace mod;using namespace mod::shotsync;using mod::shotrules::Shot;
 namespace {
 using testsup::Memory;
 constexpr uint64_t Base=0x140000000,Reg=0x50000;
-// The registry: weapon 7 (child list of 2), magazine 3, category 71 (attack 0x2A, alt 0x30), the dummy entity 0x90000.
+// The registry: weapon 7 (child list of 2), magazine 3, category 71 (attack 0x2A, alt 0x30), what those two attacks do, the dummy entity 0x90000.
 void registry(Memory& g,bool category=true){
     g.put<uint64_t>(Base+RvaRegGlobal,Reg);
     g.put<int32_t>(Reg+RegWeaponCount,1);g.put<uint64_t>(Reg+RegWeaponList,0x51000);g.put<uint64_t>(0x51000,0x52000);g.put<uint8_t>(0x52000+EntryKey,7);
@@ -19,12 +19,16 @@ void registry(Memory& g,bool category=true){
     g.put<int32_t>(Reg+RegMagCount,1);g.put<uint64_t>(Reg+RegMagList,0x55000);g.put<uint64_t>(0x55000,0x56000);g.put<uint8_t>(0x56000+EntryKey,3);
     g.put<int32_t>(Reg+RegCatCount,category?1:0);g.put<uint64_t>(Reg+RegCatList,0x57000);g.put<uint64_t>(0x57000,0x58000);
     g.put<uint8_t>(0x58000+EntryKey,71);g.put<uint16_t>(0x58000+CatAttack,0x2A);g.put<uint16_t>(0x58000+CatAttackAlt,0x30);
+    g.put<int32_t>(Reg+RegAttackCount,3);g.put<uint64_t>(Reg+RegAttackList,0x59000);g.put<uint64_t>(0x59000,0x5A000);g.put<uint64_t>(0x59008,0);g.put<uint64_t>(0x59010,0x5B000);
+    g.put<uint16_t>(0x5A000+EntryKey,0x2A);g.put<uint16_t>(0x5B000+EntryKey,0x30);
     g.put<uint64_t>(Reg+RegDummy,0x90020);
 }
 void reads(){
     Memory g;registry(g);auto r=g.reader();
     CHECK(registryOf(r,Base)==Reg&&dummyOf(r,Reg)==0x90000&&dummyOf(r,0)==0);
     uint16_t a=0,b=0;CHECK(category(r,Reg,71,a,b)&&a==0x2A&&b==0x30&&!category(r,Reg,72,a,b)&&a==0&&!category(r,Reg,0,a,b));
+    CHECK(attackListed(r,Reg,0x2A)&&attackListed(r,Reg,0x30)&&!attackListed(r,Reg,0x31)&&!attackListed(r,Reg,0)&&!attackListed(r,0,0x2A));
+    {Memory odd;registry(odd);odd.put<int32_t>(Reg+RegAttackCount,5000);CHECK(!attackListed(odd.reader(),Reg,0x2A));odd.put<int32_t>(Reg+RegAttackCount,3);odd.put<uint64_t>(Reg+RegAttackList,0);CHECK(!attackListed(odd.reader(),Reg,0x2A));}
     CHECK(weaponCheck(r,Reg,7).listed&&weaponCheck(r,Reg,7).childOk&&!weaponCheck(r,Reg,8).listed&&magazineCheck(r,Reg,3).listed&&!magazineCheck(r,Reg,4).listed);
     g.put<int32_t>(0x53000+ChildCount,65);CHECK(weaponCheck(g.reader(),Reg,7).listed&&!weaponCheck(g.reader(),Reg,7).childOk);   // a child list the game would walk too far
     g.put<int32_t>(0x53000+ChildCount,2);g.put<uint64_t>(0x53000+ChildList,0);CHECK(!weaponCheck(g.reader(),Reg,7).childOk);
@@ -80,7 +84,8 @@ void preparing(){
     CHECK(with([](PrepareIn& x,Shot&){x.haveBody=false;}).why==shotrules::Admit::noBody);
     CHECK(with([](PrepareIn& x,Shot&){x.bodyToUsM=300;}).why==shotrules::Admit::farFromUs);
     CHECK(with([](PrepareIn& x,Shot&){x.originToBodyM=31;}).why==shotrules::Admit::originFar);
-    CHECK(with([](PrepareIn&,Shot& t){t.attack=0x18D;}).why==shotrules::Admit::attack&&with([](PrepareIn&,Shot& t){t.attack=0x191;}).why==shotrules::Admit::attack);   // above 0x18C: the attack registry is not read
+    CHECK(with([](PrepareIn&,Shot& t){t.attack=0x18D;}).why==shotrules::Admit::attack&&with([](PrepareIn&,Shot& t){t.attack=0x191;}).why==shotrules::Admit::attack);   // above 0x18C
+    CHECK(with([](PrepareIn&,Shot& t){t.attack=0x31;}).why==shotrules::Admit::attack&&with([](PrepareIn&,Shot& t){t.attack=0x2A;}).ok);   // the registry does not say what it does: such a bullet ends the game when it hits
     CHECK(with([](PrepareIn&,Shot& t){t.speed=5;}).why==shotrules::Admit::speed);
     CHECK(with([](PrepareIn&,Shot& t){t.rec5A=72;}).why==shotrules::Admit::category);                                   // the registry does not list it: the Enqueue would read list[-1]
     CHECK(with([](PrepareIn& x,Shot&){x.setRoom=false;}).why==shotrules::Admit::setFull&&with([](PrepareIn& x,Shot&){x.duplicate=true;}).why==shotrules::Admit::duplicate&&with([](PrepareIn& x,Shot&){x.ageMs=600;}).why==shotrules::Admit::stale);
