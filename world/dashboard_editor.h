@@ -97,6 +97,15 @@ function when(v,w){
  if(has(v,'damage_above'))bad(w+': damage_above is not checkable in this build');
  bad(w+': unknown condition "'+Object.keys(v)[0]+'"');}
 const findKind=name=>SPAWN_KINDS.find(k=>k.name===name);
+// How a piece of scenery moves (mod/movekinds.h, mod/jobs.cpp moves).
+const MOVES={slide:{turn:0,shifts:true},door:{turn:90,hinge:true},bridge:{turn:90,hinge:true},round:{turn:360,circle:true},mill:{turn:360},wheel:{turn:360}};
+function moves(v,at){only(v,at,['as','on','side','up','turn','far','seconds','wait','after']);if(!has(v,'as')||typeof v.as!=='string'||!has(v,'seconds'))bad(at+' needs as and seconds');
+ const k=Object.prototype.hasOwnProperty.call(MOVES,v.as)?MOVES[v.as]:null;if(!k)bad(at+'.as: this build knows no "'+v.as+'"');
+ const shift=(n,may)=>{if(!has(v,n))return 0;if(!may)bad(at+'.'+n+': not for '+v.as);return signedKey(v,n,at,k.circle?0:-2000,2000);};
+ const m={as:v.as,on:shift('on',k.shifts||k.circle),side:shift('side',k.shifts),up:shift('up',k.shifts)};m.turn=has(v,'turn')?signedKey(v,'turn',at,-360,360):k.turn;if(!m.turn&&!k.shifts)bad(at+'.turn must not be 0');
+ m.far=flag(v,'far',at,false);if(m.far&&!k.hinge)bad(at+'.far: '+v.as+' has no hinge');
+ m.seconds=wholeKey(v,'seconds',at,1,600,4);m.wait=wholeKey(v,'wait',at,0,600,0);m.after=wholeKey(v,'after',at,0,600,0);return m;}
+const movesJson=m=>!m?'':',"moves":{"as":'+q(m.as)+(m.on?',"on":'+m.on:'')+(m.side?',"side":'+m.side:'')+(m.up?',"up":'+m.up:'')+(m.turn!==MOVES[m.as].turn?',"turn":'+m.turn:'')+(m.far?',"far":true':'')+',"seconds":'+m.seconds+(m.wait?',"wait":'+m.wait:'')+(m.after?',"after":'+m.after:'')+'}';
 // What an object (or an old spawn action) places; what: the field with its kind ('asset', 'kind').
 function spawnOf(p,at,what){
  if(!has(p,what)||!has(p,'count')||!has(p,'at'))bad(at+' needs '+what+', count and at');const a={};
@@ -220,8 +229,8 @@ function parseValue(v){
   for(const x of l){if(!isObj(x)||!has(x,'id'))bad('an object needs id');
    const id=ident(x.id,'objects.id');fresh(id,'objects');const w='object '+id,build=BUILDS.includes(x.asset);let o;
    if(typeof x.asset==='string'&&x.asset.startsWith('scenery:')){   // the game's own scenery (mod/scenerykinds.h): the server knows which pieces there are
-    only(x,w,['id','asset','at','yaw','lift','tilt','shine','name','group']);if(!has(x,'at'))bad(w+' needs at');if(!/^scenery:[a-z0-9_]{3,40}$/.test(x.asset))bad(w+': this build has no '+x.asset);
-    o={id,name:'',group:'',structure:x.asset,at:point(x.at,w+'.at'),yaw:wholeKey(x,'yaw',w,0,359,0),lift:signedKey(x,'lift',w,-500,2000),tilt:signedKey(x,'tilt',w,-90,90)};if(has(x,'shine'))o.shine=ident(x.shine,w+'.shine');}
+    only(x,w,['id','asset','at','yaw','lift','tilt','shine','moves','name','group']);if(!has(x,'at'))bad(w+' needs at');if(!/^scenery:[a-z0-9_]{3,40}$/.test(x.asset))bad(w+': this build has no '+x.asset);
+    o={id,name:'',group:'',structure:x.asset,at:point(x.at,w+'.at'),yaw:wholeKey(x,'yaw',w,0,359,0),lift:signedKey(x,'lift',w,-500,2000),tilt:signedKey(x,'tilt',w,-90,90)};if(has(x,'shine'))o.shine=ident(x.shine,w+'.shine');if(has(x,'moves'))o.moves=moves(x.moves,w+'.moves');}
    else   if(build){only(x,w,['id','asset','at','yaw','name','group']);if(!has(x,'at'))bad(w+' needs at');o={id,name:'',group:'',structure:x.asset,at:point(x.at,w+'.at'),yaw:wholeKey(x,'yaw',w,0,359,0)};}
    else if(VEHICLES.includes(x.asset)){only(x,w,['id','asset','at','yaw','machine','name','group']);if(!has(x,'at'))bad(w+' needs at');o={id,name:'',group:'',vehicle:x.asset,at:point(x.at,w+'.at'),yaw:wholeKey(x,'yaw',w,0,359,0)};
     if(has(x,'machine')){const m=x.machine,q=w+'.machine';only(m,q,['jets','wings','hover','wheels','train','changes']);const k={jets:wholeKey(m,'jets',q,0,100,0),wings:flag(m,'wings',q,false),hover:flag(m,'hover',q,false),wheels:wholeKey(m,'wheels',q,5,80,10),train:wholeKey(m,'train',q,0,20,0),changes:flag(m,'changes',q,false)};if(!plainMachine(k))o.machine=k;}}
@@ -260,7 +269,6 @@ function parseValue(v){
    const t={id:ident(x.id,'triggers.id'),when:null,who:'first',once:true,every:0,actions:[]};fresh(t.id,'triggers');const w='trigger '+t.id;
    t.when=when(x.when,w+'.when');if(has(x,'who'))t.who=WHO[pick(x.who,w+'.who',WHO)];
    t.once=flag(x,'once',w,true);t.every=has(x,'every')?whole(x.every,w+'.every',0,3600):0;
-   if(t.every&&t.every<L.EveryMin)bad(w+'.every must be 0 or 10 to 3600');
    if(t.once&&t.every)bad(w+': every is for once: false');
    if(!t.once&&!t.every)bad(w+': once: false needs every (10 to 3600 s)');
    if(has(x,'also')){const a=x.also,can=k=>['enter','checkpoint','stage_start','stage_end','after','cleared'].includes(k);if(!Array.isArray(a)||!a.length||a.length>7)bad(w+'.also: 1 to 7 conditions');
@@ -268,6 +276,9 @@ function parseValue(v){
     if(!can(t.when.kind))bad(w+': also goes with enter, checkpoint, stage, after or cleared');if(!t.also.every(y=>can(y.kind)))bad(w+'.also: enter, checkpoint, stage, after or cleared');}
    const d=x.do;if(!Array.isArray(d)||d.length===0||d.length>L.ActionsMax)bad(w+'.do: 1 to 8 actions');
    for(const y of d){
+    if(isObj(y)&&has(y,'move')){only(y,w+'.do',['move','where']);const l=y.move;if(!Array.isArray(l)||l.length===0)bad(w+'.do.move lists pieces of scenery');if(has(y,'where'))pick(y.where,w+'.do.where',WHERE);const once=new Set();
+     for(const i of l){const id=ident(i,w+'.do.move');if(once.has(id))bad(w+'.do.move: '+id+' twice');once.add(id);const o=j.objects.find(k=>k.id===id);if(!o||!o.moves)bad(w+': '+id+' is no piece of scenery that moves');t.actions.push({kind:'move',where:'team',object:id});}
+     continue;}
     if(!isObj(y)||!has(y,'place')){t.actions.push(action(y,w+'.do'));continue;}
     only(y,w+'.do',['place','where']);const l=y.place;if(!Array.isArray(l)||l.length===0)bad(w+'.do.place lists objects');
     const where=has(y,'where')?WHERE[pick(y.where,w+'.do.where',WHERE)]:'self',once=new Set();
@@ -279,6 +290,7 @@ function parseValue(v){
      if(o.force)bad(w+': '+id+' is a force: it is there without a trigger');
      if(o.cargo)bad(w+': '+id+' is cargo: it lies there without a trigger');
      t.actions.push(Object.assign({kind:'spawn',where,object:id},placement(o)));}}
+   if(t.every&&t.every<L.EveryMin&&!t.actions.every(a=>a.kind==='move'))bad(w+'.every must be 0 or 10 to 3600');   // a lift may be called again after a second
    if(flag(x,'pick',w,false)){t.pick=true;if(t.actions.filter(a=>a.kind==='spawn').length<2)bad(w+': pick needs two things it places');if(!t.once)bad(w+': pick is for once: true');}
    j.triggers.push(t);}}
  const has1=(list,id)=>list.some(c=>c.id===id);
@@ -374,17 +386,17 @@ const led=o=>!!o&&!!o.options&&(o.options.lead==='ride'||o.options.lead==='boss'
 const isWild=j=>powered(j)||!!j.tar||j.objects.some(led)||j.triggers.some(t=>t.actions.some(led))||j.stages.some(s=>s.objectives.some(o=>o.kind==='outlast'))||j.checkpoints.some(c=>c.gate)||j.objects.some(o=>o.force||!plainMachine(o.machine));   // mod/jobs.cpp wild: only such a job is of format 5
 const shoots=j=>!!(j.pvp&&j.pvp.shoot);
 const lights=j=>j.objects.some(o=>o.shine)||j.triggers.some(t=>t.actions.some(a=>a.kind==='light'));
-const formatOf=j=>shoots(j)||lights(j)||j.areas.some(a=>a.side)?L.Format:isWild(j)||hasArms(j)?L.FormatWild:L.FormatPlain;   // mod/jobs.cpp formatOf
+const formatOf=j=>shoots(j)||lights(j)||j.objects.some(o=>o.moves)||j.areas.some(a=>a.side)?L.Format:isWild(j)||hasArms(j)?L.FormatWild:L.FormatPlain;   // mod/jobs.cpp formatOf
 const machineJson=m=>plainMachine(m)?'':',"machine":{'+[m.jets?'"jets":'+m.jets:'',m.wings?'"wings":true':'',m.hover?'"hover":true':'',m.wheels!==10?'"wheels":'+m.wheels:'',m.train?'"train":'+m.train:'',m.changes?'"changes":true':''].filter(Boolean).join(',')+'}';
 const namesJson=(o,rules)=>rules?'':(o.name?',"name":'+q(o.name):'')+(o.group?',"group":'+q(o.group):'');
-const objectJson=(o,rules)=>o.force?'{"id":'+q(o.id)+',"asset":'+q(o.force)+',"at":'+pt(o.at)+',"radius":'+o.radius+',"strength":'+o.strength+(FORCES[o.force][4]?',"yaw":'+o.yaw:'')+(FORCES[o.force][5]?',"tilt":'+o.tilt:'')+namesJson(o,rules)+'}':o.weather?'{"id":'+q(o.id)+',"asset":'+q(o.weather)+',"at":'+pt(o.at)+',"radius":'+o.radius+(rules?'':(o.name?',"name":'+q(o.name):'')+(o.group?',"group":'+q(o.group):''))+'}':o.cargo?'{"id":'+q(o.id)+',"asset":'+q(o.cargo)+',"at":'+pt(o.at)+(ARMS.includes(o.cargo)?(o.count!==1?',"count":'+o.count:'')+(o.back?',"back":'+o.back:''):'')+(rules?'':(o.name?',"name":'+q(o.name):'')+(o.group?',"group":'+q(o.group):''))+'}':o.structure||o.vehicle?'{"id":'+q(o.id)+',"asset":'+q(o.structure||o.vehicle)+',"at":'+pt(o.at)+',"yaw":'+o.yaw+(o.lift?',"lift":'+o.lift:'')+(o.tilt?',"tilt":'+o.tilt:'')+(o.shine?',"shine":'+q(o.shine):'')+machineJson(o.machine)+(rules?'':(o.name?',"name":'+q(o.name):'')+(o.group?',"group":'+q(o.group):''))+'}':'{"id":'+q(o.id)+',"asset":'+q(o.spawn)+',"count":'+o.count+',"at":'+pt(o.at)+',"behaviour":"'+o.behaviour+'","spread":'+o.spread
+const objectJson=(o,rules)=>o.force?'{"id":'+q(o.id)+',"asset":'+q(o.force)+',"at":'+pt(o.at)+',"radius":'+o.radius+',"strength":'+o.strength+(FORCES[o.force][4]?',"yaw":'+o.yaw:'')+(FORCES[o.force][5]?',"tilt":'+o.tilt:'')+namesJson(o,rules)+'}':o.weather?'{"id":'+q(o.id)+',"asset":'+q(o.weather)+',"at":'+pt(o.at)+',"radius":'+o.radius+(rules?'':(o.name?',"name":'+q(o.name):'')+(o.group?',"group":'+q(o.group):''))+'}':o.cargo?'{"id":'+q(o.id)+',"asset":'+q(o.cargo)+',"at":'+pt(o.at)+(ARMS.includes(o.cargo)?(o.count!==1?',"count":'+o.count:'')+(o.back?',"back":'+o.back:''):'')+(rules?'':(o.name?',"name":'+q(o.name):'')+(o.group?',"group":'+q(o.group):''))+'}':o.structure||o.vehicle?'{"id":'+q(o.id)+',"asset":'+q(o.structure||o.vehicle)+',"at":'+pt(o.at)+',"yaw":'+o.yaw+(o.lift?',"lift":'+o.lift:'')+(o.tilt?',"tilt":'+o.tilt:'')+(o.shine?',"shine":'+q(o.shine):'')+movesJson(o.moves)+machineJson(o.machine)+(rules?'':(o.name?',"name":'+q(o.name):'')+(o.group?',"group":'+q(o.group):''))+'}':'{"id":'+q(o.id)+',"asset":'+q(o.spawn)+',"count":'+o.count+',"at":'+pt(o.at)+',"behaviour":"'+o.behaviour+'","spread":'+o.spread
   +(o.options&&Object.keys(o.options).length?',"options":'+JSON.stringify(o.options):'')
   +(rules?'':(o.name?',"name":'+q(o.name):'')+(o.group?',"group":'+q(o.group):''))+'}';
 // Objects placed one after another, by the same games, are one action; an object placed again begins another.
 function actionsJson(l){const out=[];
- for(let k=0;k<l.length;++k){const a=l[k];if(a.kind!=='spawn'){out.push(actionJson(a));continue;}
-  const ids=[a.object];while(k+1<l.length&&l[k+1].kind==='spawn'&&l[k+1].where===a.where&&!ids.includes(l[k+1].object))ids.push(l[++k].object);
-  out.push('{"place":['+ids.map(q).join(',')+'],"where":"'+a.where+'"}');}
+ for(let k=0;k<l.length;++k){const a=l[k];if(a.kind!=='spawn'&&a.kind!=='move'){out.push(actionJson(a));continue;}
+  const ids=[a.object];while(k+1<l.length&&l[k+1].kind===a.kind&&l[k+1].where===a.where&&!ids.includes(l[k+1].object))ids.push(l[++k].object);
+  out.push((a.kind==='move'?'{"move":[':'{"place":[')+ids.map(q).join(',')+'],"where":"'+a.where+'"}');}
  return out.join(',');}
 function write(given,rules,id){const j=clone(given);j.objects=j.objects||[];adopt(j);
  let o='{"format":'+(formatOf(j)>L.FormatPlain?formatOf(j):Math.min(j.format,L.FormatPlain));
@@ -592,7 +604,7 @@ function prune(j){
   const empty=j.stages.filter(s=>!s.objectives.length);
   if(empty.length){j.stages=j.stages.filter(s=>s.objectives.length);empty.forEach(s=>say('stage '+s.id));again=true;}
   for(const t of j.triggers.slice()){const n=t.actions.length;
-   t.actions=t.actions.filter(a=>a.kind!=='stage'||st(a.stage));
+   t.actions=t.actions.filter(a=>(a.kind!=='stage'||st(a.stage))&&(a.kind!=='move'||j.objects.some(o=>o.id===a.object&&o.moves)));
    if(t.actions.length!==n)say('actions of trigger '+t.id);
    const lost=w=>((w.kind==='enter'||w.kind==='leave')&&!ar(w.ref))||(w.kind==='checkpoint'&&!cp(w.ref))||((w.kind==='stage_start'||w.kind==='stage_end')&&!st(w.ref))
     ||(w.kind==='cleared'&&!j.triggers.some(x=>x.id===w.ref&&x.actions.some(a=>a.kind==='spawn')));
@@ -607,7 +619,7 @@ class Draft{
  constructor(job){this.job=job||blank();this.history=[];this.polygon=null;this.routePending=[];}
  edit(fn){const copy=clone(this.job),r=fn(copy)||{};if(r.error)return r;
   // An object goes with the last action that placed it; one that nothing placed before stays.
-  const placed=j=>new Set(j.triggers.flatMap(t=>t.actions.map(x=>x.object||''))),before=placed(this.job),now=placed(copy);
+  const placed=j=>new Set(j.triggers.flatMap(t=>t.actions.map(x=>x.kind==='spawn'&&x.object||''))),before=placed(this.job),now=placed(copy);
   copy.objects=copy.objects.filter(o=>!(before.has(o.id)&&!now.has(o.id)));adopt(copy);
   this.history.push(JSON.stringify(this.job));if(this.history.length>64)this.history.shift();this.job=copy;return r;}
  undo(){if(!this.history.length)return false;this.job=JSON.parse(this.history.pop());return true;}
@@ -749,6 +761,7 @@ const ACTIONS={
  marker:{label:'Marker on the HUD',make:c=>({at:c,seconds:30}),fields:[['at','place'],['seconds','int',L.MarkerMin,L.MarkerMax]]},
  rain:{label:'Timefall (weather)',make:()=>({seconds:60}),fields:[['seconds','int',L.RainMin,L.RainMax]]},
  song:{label:'Song (its number in the game\'s music player, 0 stops)',make:()=>({song:21}),fields:[['song','int',0,L.SongMax]]},
+ move:{label:'Tell a piece of scenery to move (how it moves is set in the game)',make:()=>({where:'team',object:(draft.job.objects.find(o=>o.moves)||{id:''}).id}),fields:[['object','piece']]},
  light:{label:'Another light (night, evening, alarm, frost, gloom; own: the game\'s own)',make:()=>({light:'night',seconds:L.LightOver}),fields:[['light','text',16],['seconds','int',0,L.LightOverMax]]},
  alarm:{label:'Alarm the MULE camps (enemies)',make:()=>({}),fields:[]},
  mules_to:{label:'MULEs go east (enemies)',make:()=>({east:20}),fields:[['east','int',1,L.MulesEastMax]]},
@@ -792,6 +805,7 @@ function actionForm(j,t,a,i){
     x.count=Math.min(x.count,k.limit);if(!(k.behaviours&(1<<E.BEHAVIOURS.indexOf(x.behaviour))))x.behaviour='roam';x.spread=k.spread;})));
   else if(type==='behaviour'){const k=E.SPAWN_KINDS.find(x=>x.name===a.spawn);
    parts.push(sel(E.BEHAVIOURS.filter((b,n)=>k&&(k.behaviours&(1<<n))),a.behaviour,v=>edit2(x=>{x.behaviour=v;})));}
+  else if(type==='piece')parts.push(sel(ids(j.objects.filter(o=>o.moves)),a.object,v=>edit2(x=>{x.object=v;})));
   else if(type==='stage')parts.push(sel(ids(j.stages),a.stage,v=>edit2(x=>{x.stage=v;})));
   else if(type==='place')parts.push(place(a.at,v=>edit2(x=>{x.at=v;})));}
  if(a.options&&Object.keys(a.options).length)parts.push(h('span',{class:'hint'},' ('+Object.keys(a.options).length+' trap options kept; edit them in Strandbox)'));
@@ -985,7 +999,7 @@ function triggersPanel(j){
   chk(t.once,on=>edit(x=>{const k=x.triggers.find(y=>y.id===t.id);k.once=on;k.every=on?0:30;}),'only once'),t.once?null:h('span',{},' every s ',num(t.every,L.EveryMin,3600,v=>edit(x=>{x.triggers.find(k=>k.id===t.id).every=v;})))];
   t.actions.forEach((a,i)=>parts.push(actionForm(j,t,a,i)));
   parts.push(sel(Object.keys(ACTIONS).map(k=>[k,ACTIONS[k].label]),state.newAction,v=>{state.newAction=v;}),btn('Add action',()=>edit(x=>{const k=x.triggers.find(y=>y.id===t.id);
-   if(k.actions.length>=L.ActionsMax)return {error:'at most 8 actions in a trigger'};k.actions.push(Object.assign({kind:state.newAction,where:'self'},ACTIONS[state.newAction].make(state.newAction==='stage'?x:mid())));})),
+   if(k.actions.length>=L.ActionsMax)return {error:'at most 8 actions in a trigger'};if(state.newAction==='move'&&!x.objects.some(o=>o.moves))return {error:'no piece of scenery moves in this job'};k.actions.push(Object.assign({kind:state.newAction,where:'self'},ACTIONS[state.newAction].make(state.newAction==='stage'?x:mid())));})),
    btn('Delete trigger',()=>done(draft.remove('trigger',t.id))));
   p.push(h('div',{class:'jeitem'},...parts));}
  p.push(btn('Add a trigger',()=>edit(x=>{if(x.triggers.length>=L.TriggersMax)return {error:'at most 500 triggers'};
