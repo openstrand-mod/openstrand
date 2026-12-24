@@ -26,6 +26,10 @@ int main(){
     CHECK(t.say("Take cover")==t.say("Take cover"));
     {const Table zh("@name\t\xe4\xb8\xad\xe6\x96\x87\n@join\t\n@comma\t\xef\xbc\x8c\n@stop\t\xe3\x80\x82\nIt rains.\tA\xe3\x80\x82\nTake cover\tB\n",&why);CHECK(why.empty()&&zh.say("It rains. Take cover.")=="A\xe3\x80\x82""B\xe3\x80\x82"&&zh.say("Take cover, It rains")=="Take cover, It rains");}
     for(auto bad:{"no tab here","{1}{2}\t{1}{2}","Place {1}\tPlatz {2}","{1}\t{1}","{x}\tx","@what\tx"}){Table b(bad,&why);CHECK(!why.empty()&&!b.lines());}
+    // At the beginning of a line what the table has as a part of one: with a large first letter there too, of any script that has them.
+    {Table t("trampled by the giant\tvom Riesen zertrampelt\ntaken by the tar\t\xc3\xa9""chou\xc3\xa9\nstruck down\t\xd1\x80\xd0\xb0\nout of time\t\xe6\x99\x82\n{#1}nd of {#2}\tPlatz {#1} von {#2}\n");
+     CHECK(t.say("Trampled by the giant")=="Vom Riesen zertrampelt"&&t.say("trampled by the giant")=="vom Riesen zertrampelt"&&t.say("Trampled by the giant. 2nd of 4")=="Vom Riesen zertrampelt. Platz 2 von 4");
+     CHECK(t.say("Taken by the tar")=="\xc3\x89""chou\xc3\xa9"&&t.say("Struck down")=="\xd0\xa0\xd0\xb0"&&t.say("Out of time")=="\xe6\x99\x82"&&t.say("Taken by them")=="Taken by them"&&t.say("Trampled by the giant",Said::Name)=="Trampled by the giant");}
     // A full stop is not part of what stands in the last place of a line.
     {Table t("Playing: {1}\tJoue : {1}\nMy story\tMon histoire\nPlaying: {1} - no save yet\tJoue : {1} - sans partie\n{1} - no save yet\t{1} - sans partie\nA new one.\tUne nouvelle.\n");
      CHECK(t.say("Playing: My story - no save yet")=="Joue : Mon histoire - sans partie"&&t.say("Playing: My story - no save yet.")=="Joue : Mon histoire - sans partie."&&t.say("Playing: My story - no save yet. A new one.")=="Joue : Mon histoire - sans partie. Une nouvelle."&&t.say("Playing: v1...")=="Joue : v1...");}

@@ -1258,8 +1258,23 @@ Knocked out	K. o. geschlagen
 You play on from the start	Du spielst vom Start aus weiter
 Contested	Umkämpft
 You hold it: 1 point a second	Du hältst sie: 1 Punkt pro Sekunde
-gave up	aufgegeben
 of {#1}	von {#1}
+{#1}st	{#1}.
+{#1}nd	{#1}.
+{#1}rd	{#1}.
+{#1}st of {#2}	Platz {#1} von {#2}
+{#1}nd of {#2}	Platz {#1} von {#2}
+{#1}rd of {#2}	Platz {#1} von {#2}
+{#1}th of {#2}	Platz {#1} von {#2}
+did not finish	nicht im Ziel
+still in it	noch dabei
+out at {#1}	raus nach {#1}
+The last one standing	Zuletzt übrig geblieben
+Brought down	Zu Fall gebracht
+You lasted {#1}	Du hast {#1} durchgehalten
+You win	Du gewinnst
+They did not bring you down	Sie haben dich nicht zu Fall gebracht
+Do not let them bring you down	Lass dich nicht zu Fall bringen
 your best	deine Bestzeit
 the best	die Bestzeit
 The best run so far, {1} faster than {2}	Die bisher beste Zeit, {1} schneller als {2}

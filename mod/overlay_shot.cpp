@@ -81,6 +81,9 @@ int main(int n,char** a){
         if(what=="runcargo"){r.objective="Pick up the cargo (1 of 3 with you): 24 m";r.cargo=true;r.all=1;r.done=0;r.place=r.field=0;r.best=0;r.together=2;}
         if(what=="runbefore"){r.now=cards::RunFacts::Now::Before;r.objective="Go to the start: 36 m";}if(what=="rungap"){r.gap="1.2 s ahead of Host Sam";r.ahead=true;}if(what=="runlate"){r.ms=573000;r.gap="4.7 s behind Host Sam";}
         if(what=="rundone"){r.now=cards::RunFacts::Now::Done;r.ms=199800;r.place=1;r.rows={{"Porter 7",7,199800,true,false,true},{"Host Sam",7,201900,true,false,false},{"Visiting Sam",5,0,false,false,false},{"Bea",2,0,false,true,false}};}if(what=="runfailed"){r.now=cards::RunFacts::Now::Failed;r.reason="the time is over";}
+        if(what=="runlast"||what=="runout"){r.outlast=true;r.best=0;r.limitMs=0;r.now=what=="runlast"?cards::RunFacts::Now::Done:cards::RunFacts::Now::Failed;r.ms=what=="runlast"?81400:52300;r.reason="trampled by the giant";const bool mine=what=="runlast";
+            r.rows={{mine?"Porter 7":"Host Sam",0,mine?81400u:0u,mine,false,mine},{mine?"Host Sam":"Porter 7",0,mine?81300u:52300u,false,true,!mine},{"Visiting Sam",0,20100,false,true,false},{"Bea",0,0,false,true,false}};}
+        if(what=="rundown"){r.monster=true;r.now=cards::RunFacts::Now::Done;r.ms=192400;}
         card.run=cards::run(r);card.play=true;if(what=="runthree")card.go=11.95+2.72;if(what=="rungo")card.go=11.95-.25;
         overlay::Racer g;g.color=cards::bestColor();g.name="Host Sam";g.sub="3:21.3";const double t=(what=="rundone"||what=="runfailed"||what=="runbefore")?1e9:11.95;for(int i=-30;i<=12;++i){const double u=i*.1,x=8+u*5.2,y=-12+u*2.4;g.path.push_back({t+u,{x,y,100+1.2*std::sin(x/11)+.9*std::cos(y/9)}});}card.racers.push_back(g);
         overlay::Ring n;n.at={14,-22,100};n.radius=8;n.color=0xffffe08b;n.wall=3;n.strong=true;card.rings.push_back(n);}

@@ -58,6 +58,17 @@ Table::Table(const std::string& tsv,std::string* why):h_(std::make_shared<Hidden
         h_->patterns.push_back(std::move(p));++lines_;}
     std::stable_sort(h_->patterns.begin(),h_->patterns.end(),[](const Pattern& x,const Pattern& y){return x.weight>y.weight;});   // the one that says most
 }
+namespace {
+// With a large first letter: Latin, Latin with a mark, Cyrillic; other scripts have none.
+std::string raised(std::string s){
+    if(s.empty())return s;
+    const auto a=uint8_t(s[0]),b=s.size()>1?uint8_t(s[1]):uint8_t(0);
+    if(a>='a'&&a<='z')s[0]=char(a-32);
+    else if(a==0xc3&&b>=0xa0&&b<=0xbe&&b!=0xb7)s[1]=char(b-32);
+    else if(a==0xd0&&b>=0xb0&&b<=0xbf)s[1]=char(b-32);
+    else if(a==0xd1&&b>=0x80&&b<=0x8f){s[0]=char(0xd0);s[1]=char(b+32);}
+    return s;}
+}
 bool Table::find(const std::string& s,std::string& out,int depth,Said as,bool whole) const {
     if(auto i=h_->exact.find(s);i!=h_->exact.end()){out=i->second;return true;}
     if(depth>=Deepest)return false;
@@ -93,7 +104,11 @@ bool Table::find(const std::string& s,std::string& out,int depth,Said as,bool wh
         out.clear();
         for(auto& x:p.to){out+=x.text;if(x.hole){std::string v;out+=numberLike(held[x.hole])||!find(held[x.hole],v,depth+1,Said::Name)?held[x.hole]:v;}}
         return true;}
-    return (!whole&&split(s,out,depth,as,true))||split(s,out,depth,as,false);}
+    if((!whole&&split(s,out,depth,as,true))||split(s,out,depth,as,false))return true;
+    // "Trampled by the giant" at the beginning of a line, where the table has it as a part of one.
+    if(as==Said::Name||s.size()<4||s[0]<'A'||s[0]>'Z'||s[1]<'a'||s[1]>'z')return false;
+    std::string low=s,v;low[0]=char(low[0]+32);if(!find(low,v,depth+1,as,whole)||v==low)return false;
+    out=raised(v);return true;}
 // "Two sentences. Or parts, with commas": each on its own, when all of them are known.
 bool Table::split(const std::string& s,std::string& out,int depth,Said as,bool sentences) const {
     if(depth>=Deepest)return false;

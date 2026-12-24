@@ -1258,8 +1258,23 @@ Knocked out	기절함
 You play on from the start	출발점에서 다시 플레이해요
 Contested	경합 중
 You hold it: 1 point a second	점령 중: 초당 1점
-gave up	포기함
 of {#1}	/{#1}
+{#1}st	{#1}위
+{#1}nd	{#1}위
+{#1}rd	{#1}위
+{#1}st of {#2}	{#2}명 중 {#1}위
+{#1}nd of {#2}	{#2}명 중 {#1}위
+{#1}rd of {#2}	{#2}명 중 {#1}위
+{#1}th of {#2}	{#2}명 중 {#1}위
+did not finish	완주 못 함
+still in it	아직 남아 있음
+out at {#1}	{#1}에 탈락
+The last one standing	마지막까지 남았어요
+Brought down	쓰러졌어요
+You lasted {#1}	{#1} 버텼어요
+You win	승리
+They did not bring you down	아무도 쓰러뜨리지 못했어요
+Do not let them bring you down	쓰러지지 마요
 your best	내 최고
 the best	최고
 The best run so far, {1} faster than {2}	지금까지 최고 기록. {2}보다 {1} 빨라요.
@@ -3354,7 +3369,7 @@ the porter is not in the world	샘이 월드에 없음
 1st	1등
 2nd	2등
 3rd	3등
-{#1}th	{#1}등
+{#1}th	{#1}위
 Zone {1}: {2}	구역 {1}: {2}
 Version	버전
 My co-op story	내 협동 스토리

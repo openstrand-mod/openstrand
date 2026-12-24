@@ -1258,8 +1258,23 @@ Knocked out	KO
 You play on from the start	Vous repartez du départ
 Contested	Disputée
 You hold it: 1 point a second	Vous la tenez : 1 point par seconde
-gave up	abandon
 of {#1}	sur {#1}
+{#1}st	{#1}er
+{#1}nd	{#1}e
+{#1}rd	{#1}e
+{#1}st of {#2}	{#1}er sur {#2}
+{#1}nd of {#2}	{#1}e sur {#2}
+{#1}rd of {#2}	{#1}e sur {#2}
+{#1}th of {#2}	{#1}e sur {#2}
+did not finish	n’a pas fini
+still in it	encore en jeu
+out at {#1}	éliminé à {#1}
+The last one standing	Dernier debout
+Brought down	À terre
+You lasted {#1}	Vous avez tenu {#1}
+You win	Vous gagnez
+They did not bring you down	Ils ne vous ont pas mis à terre
+Do not let them bring you down	Ne les laissez pas vous mettre à terre
 your best	votre meilleur
 the best	le meilleur
 The best run so far, {1} faster than {2}	Le meilleur temps jusqu’ici, {1} plus rapide que {2}

@@ -1261,8 +1261,23 @@ Knocked out	戦闘不能
 You play on from the start	スタートからプレイを続ける
 Contested	争奪中
 You hold it: 1 point a second	占拠中：毎秒1ポイント
-gave up	あきらめた
 of {#1}	/{#1}
+{#1}st	{#1}位
+{#1}nd	{#1}位
+{#1}rd	{#1}位
+{#1}st of {#2}	{#2}人中{#1}位
+{#1}nd of {#2}	{#2}人中{#1}位
+{#1}rd of {#2}	{#2}人中{#1}位
+{#1}th of {#2}	{#2}人中{#1}位
+did not finish	未完走
+still in it	まだ残っている
+out at {#1}	{#1}で脱落
+The last one standing	最後まで残った
+Brought down	倒された
+You lasted {#1}	{#1}持ちこたえた
+You win	あなたの勝ち
+They did not bring you down	誰にも倒されなかった
+Do not let them bring you down	倒されるな
 your best	自己ベスト
 the best	ベスト
 The best run so far, {1} faster than {2}	これまでのベスト記録。{2}より{1}速い

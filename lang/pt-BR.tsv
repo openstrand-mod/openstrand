@@ -1258,8 +1258,23 @@ Knocked out	Nocauteado
 You play on from the start	Você continua a partir do início
 Contested	Disputada
 You hold it: 1 point a second	Você a mantém: 1 ponto por segundo
-gave up	desistiu
 of {#1}	de {#1}
+{#1}st	{#1}º
+{#1}nd	{#1}º
+{#1}rd	{#1}º
+{#1}st of {#2}	{#1}º de {#2}
+{#1}nd of {#2}	{#1}º de {#2}
+{#1}rd of {#2}	{#1}º de {#2}
+{#1}th of {#2}	{#1}º de {#2}
+did not finish	não terminou
+still in it	ainda no jogo
+out at {#1}	fora aos {#1}
+The last one standing	De pé até o fim
+Brought down	Derrubaram você
+You lasted {#1}	Você aguentou {#1}
+You win	Você vence
+They did not bring you down	Não conseguiram derrubar você
+Do not let them bring you down	Não deixe que derrubem você
 your best	seu melhor
 the best	o melhor
 The best run so far, {1} faster than {2}	A melhor corrida até agora, {1} mais rápida que {2}

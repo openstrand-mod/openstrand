@@ -1258,8 +1258,23 @@ Knocked out	Без сознания
 You play on from the start	Вы продолжаете со старта
 Contested	Спорная
 You hold it: 1 point a second	Вы удерживаете её: 1 очко в секунду
-gave up	сход
 of {#1}	из {#1}
+{#1}st	{#1}-й
+{#1}nd	{#1}-й
+{#1}rd	{#1}-й
+{#1}st of {#2}	{#1}-е место из {#2}
+{#1}nd of {#2}	{#1}-е место из {#2}
+{#1}rd of {#2}	{#1}-е место из {#2}
+{#1}th of {#2}	{#1}-е место из {#2}
+did not finish	без финиша
+still in it	ещё в игре
+out at {#1}	выбыл на {#1}
+The last one standing	Последний выживший
+Brought down	Вас одолели
+You lasted {#1}	Вы продержались {#1}
+You win	Вы побеждаете
+They did not bring you down	Им не удалось вас одолеть
+Do not let them bring you down	Не дайте себя одолеть
 your best	ваш лучший
 the best	лучший
 The best run so far, {1} faster than {2}	Лучший заезд на данный момент, на {1} быстрее {2}
@@ -3354,7 +3369,7 @@ the porter is not in the world	Сэм не в мире
 1st	1-е
 2nd	2-е
 3rd	3-е
-{#1}th	{#1}-е
+{#1}th	{#1}-й
 Zone {1}: {2}	Зона {1}: {2}
 Version	Версия
 My co-op story	Моя кооперативная история

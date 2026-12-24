@@ -1267,8 +1267,23 @@ Knocked out
 You play on from the start
 Contested
 You hold it: 1 point a second
-gave up
 of {#1}
+{#1}st
+{#1}nd
+{#1}rd
+{#1}st of {#2}
+{#1}nd of {#2}
+{#1}rd of {#2}
+{#1}th of {#2}
+did not finish
+still in it
+out at {#1}
+The last one standing
+Brought down
+You lasted {#1}
+You win
+They did not bring you down
+Do not let them bring you down
 your best
 the best
 The best run so far, {1} faster than {2}

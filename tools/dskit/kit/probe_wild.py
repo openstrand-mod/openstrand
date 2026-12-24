@@ -214,6 +214,6 @@ STEPS = [('stand', 'native', 'on the plain, unhurt', stand),
          ('jets', 'native', 'jets for seven seconds', jets),
          ('wings', 'native', 'wings: off the ground, level, banked, level', wings)]
 # passenger_key to job_arena_bosses: as the launcher sets them for a player (without rider_pose his seat is another one, and what is wrong with a player's was not seen: 2026-12-24).
-def config(selected): return dict(puppet_probe=True, jobs=True, strandbox=True, virtual_pad=True, job_actions='boss', passenger_key=0x4a, others_vehicles=True, rider_pose=True, job_arena_bosses=True)
+def config(selected): return dict(puppet_probe=True, jobs=True, strandbox=True, virtual_pad=True, job_actions='boss', others=4, passenger_key=0x4a, others_vehicles=True, rider_pose=True, job_arena_bosses=True)
 PROBE = Probe('wild', __doc__, STEPS, 'ep3-28h', config)
 if __name__ == '__main__': raise SystemExit(PROBE.main())

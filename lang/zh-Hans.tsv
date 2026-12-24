@@ -1261,8 +1261,23 @@ Knocked out	被击晕了
 You play on from the start	你从起点继续玩
 Contested	争夺中
 You hold it: 1 point a second	你占着它：每秒1分
-gave up	放弃了
 of {#1}	共{#1}
+{#1}st	第{#1}名
+{#1}nd	第{#1}名
+{#1}rd	第{#1}名
+{#1}st of {#2}	{#2}人中第{#1}名
+{#1}nd of {#2}	{#2}人中第{#1}名
+{#1}rd of {#2}	{#2}人中第{#1}名
+{#1}th of {#2}	{#2}人中第{#1}名
+did not finish	未完成
+still in it	仍在场上
+out at {#1}	{#1}时出局
+The last one standing	坚持到最后
+Brought down	你被击倒了
+You lasted {#1}	你坚持了{#1}
+You win	你赢了
+They did not bring you down	他们没能击倒你
+Do not let them bring you down	别让他们击倒你
 your best	你的最佳
 the best	最佳
 The best run so far, {1} faster than {2}	目前的最佳成绩，比{2}快{1}

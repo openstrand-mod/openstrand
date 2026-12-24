@@ -1258,8 +1258,23 @@ Knocked out	Noqueado
 You play on from the start	Sigues jugando desde el inicio
 Contested	Disputada
 You hold it: 1 point a second	La mantienes: 1 punto por segundo
-gave up	se rindió
 of {#1}	de {#1}
+{#1}st	{#1}.º
+{#1}nd	{#1}.º
+{#1}rd	{#1}.º
+{#1}st of {#2}	{#1}.º de {#2}
+{#1}nd of {#2}	{#1}.º de {#2}
+{#1}rd of {#2}	{#1}.º de {#2}
+{#1}th of {#2}	{#1}.º de {#2}
+did not finish	no terminó
+still in it	sigue en juego
+out at {#1}	fuera a los {#1}
+The last one standing	En pie hasta el final
+Brought down	Te han derribado
+You lasted {#1}	Aguantaste {#1}
+You win	Ganas
+They did not bring you down	No consiguieron derribarte
+Do not let them bring you down	No dejes que te derriben
 your best	tu mejor marca
 the best	la mejor
 The best run so far, {1} faster than {2}	La mejor marca hasta ahora, {1} más rápida que {2}
