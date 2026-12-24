@@ -34,7 +34,7 @@ copy of the same version; or, experimental, the Xbox app's PC Game Pass copy, 1.
   whoever is there.
 - **Play the story with friends.** One of you hosts from the launcher and sends an invite. Everyone plays the same story:
   its orders, cargo, bosses and cutscenes are shared.
-- **Build your own jobs.** Press **F6**, fly over the world and place anything: ruins, camps, enemies, bosses, vehicles,
+- **Build your own jobs.** Press **F6**, fly over the world and place anything: ruins, camps, enemies, bosses, weapons, vehicles,
   weather, songs. Try it at once, publish it, and others race your best time. That is the [Strandbox](docs/players/strandbox.md); [job recipes](docs/players/job-recipes.md) has ideas to begin with.
 - **Leave the rules of the world behind.** Leap a kilometre, fly a truck with jets and wings, ride the titan or the whale, be the giant everybody runs from, or race through gates in the sky
   while the ground turns to tar: [the wild things](docs/players/strandbox.md#the-wild-things).

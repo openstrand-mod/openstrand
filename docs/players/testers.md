@@ -117,9 +117,10 @@ New in v0.8.0 and seen with two copies of the game on one PC only. Two of you, o
 
 1. One of you presses **F6** and takes one of these from the shelf **Begin with**: **One giant against all**, **The floor is tar**, **One of you is the titan** or **Ride the whale**. **P** publishes it, and everyone chooses it in **F11**.
 2. The giant: is it the same one for all of you, does it walk where you see it, and is whoever gets under those feet thrown?
-3. The titan and the whale: do they stand and move at the same place on every screen? Can the others hurt the titan, and is the job over when it is down? Does whoever sits behind on the whale see the same flight?
-4. The tar: does it come for everyone at the same moment, and is the last one on dry ground the winner?
-5. Anything that looked different on two screens is what we want to know: send both reports.
+3. The titan and the whale: do they stand and move at the same place on every screen? Can the others hurt the titan, does the bar at the top say the same on every screen, and is the job over when it is down? Does whoever sits behind on the whale see the same flight?
+4. The arms: do all of you find launchers and grenades of your own at the start of the titan's job, does every hit count whoever made it, and has nobody any of them left when it is over?
+5. The tar: does it come for everyone at the same moment, and is the last one on dry ground the winner?
+6. Anything that looked different on two screens is what we want to know: send both reports.
 
 ### Wanted now: meet somebody on the main server
 
