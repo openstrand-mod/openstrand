@@ -575,6 +575,7 @@ def boss():
     report['boss'] = dict(strikes=re.findall(r'^BOSSMIRROR strike: .*$', log(1)[m[1]:], re.M)[-3:], count=n, lines=[re.findall(r'^(?:BEAST (?!led at|at )|JOB (?:state|result|warning)|WILD (?!sam)).*$', log(s)[m[s]:], re.M)[-24:] for s in (0, 1)])
     check('brought_down', bool(both(r'^JOB state running -> finished', 20, m))); check('titan_let_him_go', bool(said(0, r'^BEAST (?:it is gone|let go)', 10))); time.sleep(4); live.pictures('boss-over')
     check('s0_lives', not (runtime.reader(0, 'groupstate.py', 'vitals') or {}).get('dead'))
+    for s in (0, 1): ds(s, 'cmd', 'puppet.job', 'abandon')
 
 
 def tar():

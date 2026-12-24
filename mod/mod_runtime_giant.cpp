@@ -16,7 +16,7 @@ namespace mod_runtime {
 namespace {
 constexpr double Deg=57.29577951308232;
 constexpr uint64_t RecordBytes=48,RecordValue=0x20,ManagerSlots=0x58;   // a control of an animation manager (mod_runtime_beast.cpp)
-constexpr double TroddenPart=.3;                      // of all his blood, for who is right under a foot
+constexpr double TroddenPart=.5;                      // of all his blood, for who is right under a foot; his blood bags fill him up again in between
 constexpr uint64_t AgainMs=1600;                      // thrown so lately, nobody treads on him again
 constexpr double Same=.02;                            // a size so near to his own is his own
 }

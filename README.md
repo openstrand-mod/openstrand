@@ -36,6 +36,8 @@ copy of the same version; or, experimental, the Xbox app's PC Game Pass copy, 1.
   its orders, cargo, bosses and cutscenes are shared.
 - **Build your own jobs.** Press **F6**, fly over the world and place anything: ruins, camps, enemies, bosses, vehicles,
   weather, songs. Try it at once, publish it, and others race your best time. That is the [Strandbox](docs/players/strandbox.md); [job recipes](docs/players/job-recipes.md) has ideas to begin with.
+- **Leave the rules of the world behind.** Leap a kilometre, fly a truck with jets and wings, ride the titan or the whale, be the giant everybody runs from, or race through gates in the sky
+  while the ground turns to tar: [the wild things](docs/players/strandbox.md#the-wild-things).
 - **Or keep the normal game**, online as usual, with only the comfort switches you like, such as skipping scenes you
   know and the key press after a loading screen.
 - **In your language:** English, Deutsch, Français, Español, Português (Brasil), Русский, 日本語, 한국어, 简体中文. First translations;

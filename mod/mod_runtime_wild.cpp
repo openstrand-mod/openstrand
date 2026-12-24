@@ -384,7 +384,7 @@ bool Runtime::wildPaint(mod::overlay::Scene& scene,uint64_t now){
     if(fresh&&drives&&w.parts.parts){auto& k=scene.keys;if(w.parts.parts&mod::machine::Jets)k.push_back({"Booster","Jets"});
         if(w.parts.parts&mod::machine::Wings&&!w.flew){k.push_back({pad?"Stick back":"S","Take off, once the wings are out"});}
         any|=!k.empty();}
-    else if(fresh&&!drives&&w.can&&!w.leapt){const std::string jump=pad?"X":keyName(0x20);auto& k=scene.keys;
+    else if(fresh&&!drives&&!beastSits()&&w.can&&!w.leapt){const std::string jump=pad?"X":keyName(0x20);auto& k=scene.keys;
         if(w.tune.metres>0)k.push_back({jump,"Hold, look where you want to go, let go"});
         if(w.tune.again)k.push_back({jump,"Again in the air"});
         if(w.tune.glide)k.push_back({jump,"Hold on the way down to glide"});
