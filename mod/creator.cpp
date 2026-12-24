@@ -156,6 +156,7 @@ std::vector<Kind>& table(){
             {"start:ambush","Ambush","A quiet road, until someone walks into the wrong place.","",Warn,Ice,"Begin with"},
             {"start:waves","Last stand","A watchtower, a shelter, and MULEs who keep coming.","",Mule,Ice,"Begin with"},
             {"start:heist","Heist","The cargo is in their camp. Get in, get it, get out.","",Crate,Ice,"Begin with"},
+            {"start:night","Night delivery","Pitch dark. One small crate, lamps to go by, and the dead between them.","New",Moon,Ice,"Begin with"},
             {"start:dead","Through the BTs","One small crate, and the dead between you and its place.","",Bt,Ice,"Begin with"},
             {"start:boss","Boss fight","A titan, launchers at the start, a shelter to hide in, and points for beating it.","Boss",Titan,Ice,"Begin with"},
             {"start:surprise","Surprise me","No idea yet? A new job every time, to play as it is or to change.","New",Star,Ice,"Begin with"},
@@ -182,7 +183,7 @@ std::vector<Kind>& table(){
         for(auto& c:skykinds::Kinds)add(c.name,c.title,"Weather",Sky);
         k.push_back({"do:light none","As it is","The game's own light.","",Sun,White,"Light"});
         for(auto& c:lightkinds::Kinds){const std::string id=c.id;const auto& q=c.light.tint;const auto part=[](float v){return uint32_t(std::lround(120+135*std::clamp(v,0.f,1.f)));};
-            k.push_back({"do:light "+id,c.title,c.what,"",uint16_t(id=="night"?Moon:id=="evening"?Sun:id=="alarm"?Warn:id=="frost"?Crystal:Cloud),0xff000000u|part(q[2])<<16|part(q[1])<<8|part(q[0]),"Light"});}
+            k.push_back({"do:light "+id,c.title,c.what,"",uint16_t(id=="night"||id=="dark"?Moon:id=="evening"||id=="dawn"?Sun:id=="alarm"?Warn:id=="frost"?Crystal:Cloud),0xff000000u|part(q[2])<<16|part(q[1])<<8|part(q[0]),"Light"});}
         for(auto s:{"Enemies","BTs","War machines","Bosses"})for(size_t i=0;i<assets::count();++i){const auto a=assets::at(i);const auto t=assets::shown(a.name);
             if(a.refused.empty()&&std::string(t.shelf)==s)add(a.name,t.title?t.title:a.name,s,*s=='E'?Coral:s[1]=='T'?Violet:*s=='W'?Rose:Blood);}
         for(size_t i=0;i<k.size();++i)if(k[i].id=="mule"){k.insert(k.begin()+long(i),{"patrol","Patrol point","Choose an enemy, then place where it should walk.","",Route,Coral,"Enemies"});break;}
@@ -335,6 +336,9 @@ void dress(std::vector<Part>& v,const std::string& id){
     else if(id=="start:waves")ring(v,0,0,20,8);
     else if(id=="start:heist")around(v,"camp",112,0);
     else if(id=="start:dead")around(v,"street",55,0);
+    else if(id=="start:night"){   // from lamp to lamp, a little further apart each time
+        put("assh_lght_b101_c001",-16,9,200);put("mnmd_lght_p004",28,-7,0);put("assh_lght_b101_c001",72,10,160);put("mnmd_lght_p004",122,-9,0);put("mnmd_lght_p011",196,14,0);
+        put("assh_vhcl_p018",52,-6,65);put("assh_vhcl_p022",98,12,150);put("ruin_wall_p002",140,16,20);put("mnmd_rbbl_b104_c001",110,-22,40);}
     else if(id=="start:ambush")around(v,"roadblock",62,0);
     else if(id=="start:boss"){for(auto [a,b]:{std::pair{-34,-24},{-30,20},{22,-34},{26,30}})put("mnmd_rbbl_b104_c001",a,b,b<0?40:200);put("ruin_wall_p002",-44,34,270);}}
 }
@@ -427,6 +431,7 @@ std::vector<Part> bare(const std::string& id){
     if(id=="start:waves")return {{"start",0,0,{}},{"watchtower",8,-14,{}},{"shelter",4,14,{}},{"generator",-12,0,{}},{"rifle_rubber",4,3,{"set refill 60"}},{"bola_gun",4,-3,{"set refill 60"}},{"stun_bombs",-4,4,{"set count 3","set refill 45"}},{"mule",90,0,{"set count 2","set opt.wave.count 4","set opt.wave.every 45"}},{"patrol",45,4,{}},{"patrol",9,3,{"set route once"}},{"mule",-20,-90,{"set count 2","set opt.wave.count 3","set opt.wave.every 60"}},{"patrol",-12,-45,{}},{"patrol",-3,-9,{"set route once"}},{"",0,0,{"sel none","set points 100","set minutes 10"}}};
     if(id=="start:heist")return {{"start",-20,0,{}},{"bola_gun",-15,4,{}},{"smoke_grenades",-15,-4,{"set count 2"}},{"metals",120,0,{}},{"ceramics",123,4,{}},{"resins",117,-4,{}},{"watchtower",105,-18,{}},{"mule",112,10,{"set count 3","set size 14"}},{"mule",135,-12,{"set count 2"}},{"truck",85,40,{}},{"finish",-20,60,{"set size 15"}},{"",0,0,{"sel none"}}};
     if(id=="start:dead")return {{"start",-20,0,{}},{"resins_small",-14,3,{}},{"hematic_grenades",-14,-3,{"set count 3"}},{"blood_bag",-17,-6,{"set count 2"}},{"btarea",90,0,{"set size 70"}},{"storm",90,0,{"set size 120"}},{"shelter",10,-14,{}},{"finish",190,0,{"set size 15"}},{"soldier",140,30,{"set count 4","set size 25","set comes caught","set opt.near 0"}},{"",0,0,{"sel none"}}};   // whoever BTs catch finds them around him
+    if(id=="start:night")return {{"start",-20,0,{}},{"resins_small",-14,3,{}},{"hematic_grenades",-14,-3,{"set count 2"}},{"blood_bag",-17,-6,{"set count 2"}},{"btarea",92,0,{"set size 65"}},{"finish",190,0,{"set size 15"}},{"",0,0,{"sel none","set light dark"}}};
     if(id=="start:ambush")return {{"start",0,0,{}},{"checkpoint",120,0,{"set size 15"}},{"mule",70,-18,{"set count 2"}},{"mule",70,18,{"set count 2"}},{"area",60,0,{"set size 20","link @2","link @3","sel none"}},{"stun_bombs",5,3,{"set count 2","sel none"}}};
     if(id=="start:boss")return {{"start",-70,0,{}},{"titan",0,0,{"set opt.life 40"}},{"shelter",-60,-15,{}},{"generator",-60,15,{}},{"quad_launcher",-63,7,{"set count 2","set refill 60"}},{"rocket_launcher",-63,-7,{"set count 2","set refill 60"}},{"hematic_grenades",-62,0,{"set count 4","set refill 30"}},{"blood_bag",-69,8,{"set count 3","set refill 60"}},{"",0,0,{"sel none","set points 100","set minutes 15"}}};
     return {};

@@ -19,8 +19,8 @@ struct Light { std::array<double,3> at{};std::array<float,3> rgb{1,1,1};float st
 inline bool lamp(const scenerykinds::Kind& k){return std::string_view(scenerykinds::familyOf(k).id)=="lamp";}
 // The colour a lamp has by itself: white where its glass glows white (tubes, a sign's panel, one of the reflectors), else warm.
 inline const Colour& own(const scenerykinds::Kind& k){const std::string_view n=k.name;return Colours[lamp(k)&&(n.rfind("mnmd_lght_b0",0)==0||n=="assh_lght_b101_c002"||n=="mnmd_lght_p007"||n=="mnmd_lght_p014")?1:0];}
-// By day a lamp is hardly seen: how much of its strength it has with so much of the day's light left (lightkinds.h Light::day).
-inline float by(float day){return 1-.8f*std::clamp((day-.1f)/.5f,0.f,1.f);}
+// By day a lamp is hardly seen: how much of its strength it has when it is so light (lightkinds.h bright).
+inline float by(float day){return 1-.8f*std::clamp((day-.1f)/.7f,0.f,1.f);}
 // shine: what the job says of the piece, "" nothing. A colour this version does not know is the piece's own.
 inline std::vector<Light> lights(const scenerykinds::Kind& k,const std::string& shine){
     if(shine==Off||(shine.empty()&&!lamp(k)))return {};

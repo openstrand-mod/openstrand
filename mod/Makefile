@@ -2643,7 +2643,7 @@ worldlight-test: build/worldlight-test
 .PHONY: worldlight-test
 test: worldlight-test
 LAMPS_SRC = lamps_test.cpp lamps.cpp gamefile.cpp discovery.cpp
-build/lamps-test: $(LAMPS_SRC) lamps.h lampkinds.h scenerykinds.h scenerykinds_data.h codepins.h puppet.h discovery.h | build
+build/lamps-test: $(LAMPS_SRC) lamps.h lampkinds.h lightkinds.h scenerykinds.h scenerykinds_data.h codepins.h puppet.h discovery.h | build
 	$(CXX) $(FLAGS) $(LAMPS_SRC) -o $@
 lamps-test: build/lamps-test
 	./build/lamps-test

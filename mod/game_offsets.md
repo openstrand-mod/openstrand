@@ -4530,6 +4530,9 @@ The game lays effects over the finished picture of the world, before its interfa
 - **Live 2026-12-25.** `OuterSunIntensity` (`+0x5e0`, three floats: the sun's red, green and blue before the air scatters it) is what all of the day follows: sky, clouds, mist and the light on the ground get darker with it in the
   same measure, and take its colour. A tenth of it is a night, three different factors make a red or a golden day. The scales at `+0x514`, `+0x520` and `+0x528` act on the ground alone, on top of that: raised, one still sees the
   way under a dark sky. `StaticIndirectScale` and the clouds' brightness change nothing that is seen in open country.
+- **The sun's place.** A cycle with a sun (`AmbienceCycle`) adds to the state after that, in its own function 13 (`0x1ae26e0`): `+0x840` its height in degrees (30 in the open world, whatever the hour), `+0x844` its side (-160), `+0x848`/`+0x84c` the moon's
+  (60, 100), `+0x850` how far that is, `+0x870`/`+0x878` the two lights' resources. Written there after the call, the sun stands there from the next frame on, with its shadows, its sky and its haze (live 2026-12-25): 6 is a sunset, -4 leaves no light
+  but that of lamps.
 - The manager also has a moon, a field of stars and a night's horizon (`+0x40`, `+0x48`, `+0x50`); whether they are filled in this game is not known.
 
 ## Partner vehicle appearance, collision and wheels

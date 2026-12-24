@@ -643,6 +643,18 @@ def light(p):
     at = p.mark(); p.pad('Enter: played', 'key ENTER 150', 'wait 1500', expect=r'^STRANDBOX', capture=show, stop=True); p.observe('it begins with the job', 45, show, until=r'^LIGHT .*the job: night', offset=at); p.sleep(6); p.shot('light-played')
     at = p.mark(); job('stopped', 'back'); p.observe('and is over with it', 15, show, until=r'^LIGHT stops 0 .*(the run is over|building)', offset=at); p.sleep(5); p.shot('light-over'); job('closed', 'close')
 
+def night(p):
+    """"Night delivery", found by its name and placed: its lamps shine while it is built by its own light, and he walks from the first lamp into the dark."""
+    show = r'^(STRANDBOX|LIGHT|LAMP|JOB|JOBCARGO|GODMODE) '; typed = lambda words: [x for c in words.upper() for x in (f'key {"SPACE" if c == " " else c} 70', 'wait 130')]
+    p.ride('goto', *OUTDOORS); p.command('nobody dies on this one', 'puppet.cargo', ['godmode', 'on'], r'^GODMODE', capture=show, stop=False)
+    p.command('a new draft', 'puppet.job', ['edit', 'new'], r'^STRANDBOX new', capture=show, kind='native')
+    p.pad('F6: the catalogue', 'key F6 250', 'wait 3000', 'key TAB 120', 'wait 700', *typed('night del'), 'wait 900', expect=r'^STRANDBOX flying', capture=show, stop=True); p.shot('night-card')
+    p.pad('in the hand', 'key ENTER 120', 'wait 700', 'key E 2500', 'look 0 -1 420', 'wait 1500'); p.shot('night-hand')
+    p.pad('placed', 'press A 150', 'wait 6000', expect=r'^STRANDBOX put start ', bad=r': refused', capture=show, stop=True); p.shot('night-air')
+    p.pad('played', 'press START 150', 'wait 16000', expect=r'^JOB state held -> running', capture=show, stop=True); p.shot('night-start')
+    p.pad('on his way', 'key W+SHIFT 9000', 'wait 500'); p.shot('night-way')
+    p.command('stopped', 'puppet.job', ['edit', 'back'], r'^STRANDBOX ', capture=show, kind='native'); p.command('closed', 'puppet.job', ['edit', 'close'], r'^STRANDBOX ', capture=show, kind='native')
+
 def everything(p):
     # All of the job stands there while it is built: enemies asleep, cargo, a vehicle; one moved goes along; off, and all of it is gone.
     import re
@@ -1028,6 +1040,7 @@ STEPS = [('clear', 'native', 'the game\'s HUD gone while he builds, its notices 
          ('everything', 'native', 'enemies, cargo and a vehicle stand there while he builds', everything),
          ('songs', 'native', 'the songs, heard in the catalogue, placed, and played with the job', songs),
          ('light', 'native', 'the light of a job: seen on its card, taken, played in, and gone with the job', light),
+         ('night', 'native', 'a whole job at night: lamps that shine while it is built and while it is played', night),
          ('buildings', 'native', 'every kind of building, each on its ground, looked at and taken down', buildings),
          ('scenery', 'native', 'the game\'s own ruins, tents and wrecks at will', scenery),
          ('pieces', 'native', 'the scenery by its cards: seen in the hand, placed, moved, a camp and a street', pieces),

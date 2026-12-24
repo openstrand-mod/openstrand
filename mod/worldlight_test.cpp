@@ -61,7 +61,7 @@ int main(){
      const auto write=[](uint64_t a,const void* p,size_t n){std::memcpy(reinterpret_cast<void*>(a),p,n);return true;};c.leave(write);CHECK(!l.frame()&&l.v[0].state==0&&same(now(),Light{}));
      l.v.clear();l.sync();CHECK(c.keep(nowUs())&&l.adds==3&&l.v.empty());c.leave(write);c.leave({});}
     {std::set<std::string> ids;for(auto& x:lightkinds::Kinds){CHECK(ids.insert(x.id).second&&lightkinds::find(x.id)==&x&&std::string(x.id)!="own"&&*x.title&&*x.what&&!same(x.light,Light{}));
-         CHECK(x.light.stops>=-6&&x.light.stops<=4&&x.light.over>=0&&x.light.over<=1&&x.light.day>0&&x.light.day<=1);for(float v:x.light.film)CHECK(v>=0&&v<=1);for(float v:x.light.tint)CHECK(v>=.05f&&v<=2);CHECK(x.light.ground>=.5f&&x.light.ground<=8&&x.light.height>=0&&x.light.height<=90&&(x.light.there==0||x.light.there==1));}CHECK(!lightkinds::find("noon")&&!lightkinds::find("")&&!lightkinds::find("own"));}
+         CHECK(x.light.stops>=-6&&x.light.stops<=4&&x.light.over>=0&&x.light.over<=1&&x.light.day>0&&x.light.day<=1);for(float v:x.light.film)CHECK(v>=0&&v<=1);for(float v:x.light.tint)CHECK(v>=.05f&&v<=2);CHECK(x.light.ground>=.5f&&x.light.ground<=8&&x.light.height>=-20&&x.light.height<=90&&(x.light.there==0||x.light.there==1));}CHECK(!lightkinds::find("noon")&&!lightkinds::find("")&&!lightkinds::find("own"));}
     if(failures)return 1;
     std::puts("PASS: the light of a job, faded and in the game's list");return 0;
 }

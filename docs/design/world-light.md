@@ -4,7 +4,7 @@ A job that plays at night, in the red of an alarm, in the gold of an evening, an
 
 ## What it is for the player
 
-See [The light](../players/strandbox.md#the-light) in the player's guide: five lights on a shelf of their own, for the whole job or from a place on, and lamps among the scenery that shine.
+See [The light](../players/strandbox.md#the-light) in the player's guide: seven lights on a shelf of their own, for the whole job or from a place on, and lamps among the scenery that shine.
 
 ## Why it is not the time of day
 
@@ -16,6 +16,7 @@ Three things, together or alone:
 
 - **How much light there is, and its colour** (`mod/ambience.h`). The game blends its light cycles, the hour's and the weather's, into one state for every frame. That one function is wrapped. One number of the state is the sun as it is before the air scatters it, in red, green and blue:
   sky, clouds, mist and the light on the ground all follow it, each in its share. Taken times 0.03 it is a night, taken times three different factors it is a red or a golden day, and nothing looks painted over. The light on the ground can be raised beside it (`ground`): a dark sky, and one still sees the way.
+  In the same state stand the height and the side of the sun, which the game reads in every frame: at 6 degrees it is an evening with long shadows and a golden sky, at 4 below the horizon the world is black, and only what shines by itself is seen.
   No resource of the game is touched. Strands, signs, headlights and lamps are not part of it and stand out.
 - **How the picture looks** (`mod/worldlight.h`). The game lays effects over the finished picture of the world, for its fades and its scenes. One more in that list is the mod's: so many stops brighter or darker, and a film of one colour over all of it. The list asks for its weight in every frame, and there the fade
   is worked out.
@@ -46,5 +47,4 @@ In the Strandbox the lights are cards of their own shelf that are not placed: ta
 | Colours beyond the light: black and white, old film (the game's pictures of colours, 32 to a side) | Found, not tried |
 | Shadows from lamps, light that flickers, beams | The game has all three; not tried |
 | Stars, a moon, an aurora: the game's engine has a place for each | Not known whether this game fills them |
-| Where the sun stands: long shadows in the evening | The cycle has curves for it; not looked at |
 | Xbox app version: the picture's effect was looked up; the day's light and lamps were not | There a job with a light plays in the game's own, a little brighter or darker |

@@ -1,5 +1,6 @@
 // Lamps that shine (lamps.h): what is wanted against what shines, over worlds that come and go. Each MUTANT_LAMPS_* build must fail.
 #include "lampkinds.h"
+#include "lightkinds.h"
 #include "lamps.h"
 #include "../common/test_support.h"
 #include <cmath>
@@ -28,6 +29,9 @@ int main(){
     {   // the nearest, when there are more than there may be
         std::map<std::string,Lamp> all;for(int i=0;i<300;++i)all[std::to_string(i)]={{double(i),0,0},{1,1,1},10,5};
         const auto n=nearest(all,{299,0,0});CHECK(n.size()==Most&&n.count("299")&&!n.count("0")&&n.count(std::to_string(300-int(Most)))&&!n.count(std::to_string(299-int(Most))));CHECK(nearest(n,{0,0,0}).size()==Most);}
+    {   // hardly by day, wholly at night
+        const auto bright=[](const char* id){return lampkinds::by(lightkinds::bright(lightkinds::find(id)->light));};CHECK(std::fabs(lampkinds::by(1)-.2f)<1e-6f&&lampkinds::by(0)==1&&std::fabs(lightkinds::bright(lightkinds::Light{})-1)<1e-6f);
+        CHECK(bright("night")==1&&bright("dark")==1&&bright("evening")>.5f&&bright("evening")<1&&bright("dawn")>.5f&&bright("alarm")>.8f);}
     {   // which pieces shine, and where
         namespace lk=lampkinds;const auto* mast=scenerykinds::find("scenery:mnmd_lght_p011");const auto* one=scenerykinds::find("scenery:mnmd_lght_p005");const auto* two=scenerykinds::find("scenery:mnmd_lght_p004");const auto* ruin=scenerykinds::find("scenery:ruin_buld_p005");
         CHECK(mast&&one&&two&&ruin&&lk::lamp(*mast)&&!lk::lamp(*ruin));

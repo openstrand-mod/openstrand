@@ -432,7 +432,13 @@ Alarm
 Frost
 Gloom
 Dark and blue. Lamps, signs and headlights stand out.
-Low gold light, long before the dark.
+Dawn
+The sun has only just come up: long shadows, cool air.
+The sun stands low: gold light and long shadows.
+Pitch dark
+No moon and no stars. You see what a lamp shows you.
+Night delivery
+Pitch dark. One small crate, lamps to go by, and the dead between them.
 Everything in red. Something has gone wrong.
 Cold, pale and bright.
 A day that never quite came.

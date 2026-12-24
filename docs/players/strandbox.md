@@ -75,7 +75,7 @@ The card at the top left says whether the job can be played and, if not, what is
 | Ruins, Buildings, Camps, Things, Nature | The game's own scenery, more than 3,000 pieces on 69 cards. The piece in your hand is seen where it would stand; **Left** and **Right** (D-pad) go through the others of the same card |
 | Forces | Places that pull, push and throw: see [the wild things](#the-wild-things) |
 | Weather, Songs | Timefall, a storm, a clear sky; the game's own songs. Stay on one to hear it. Placed, a song is a zone: whoever walks in hears it. A checkpoint and the start of the job can have one too |
-| Light | **Night**, **Evening**, **Alarm**, **Frost**, **Gloom**: see [the light](#the-light) |
+| Light | Dawn, evening, night, pitch dark, the red of an alarm and more: see [the light](#the-light) |
 | Enemies, BTs, War machines, Bosses | Who is in the way |
 | My things | What you kept with **K** and named: a camp or a whole arena, in every job you build |
 | In this job | Everything you placed, with what brings it and how far it is. Take a card and you are there |
@@ -120,11 +120,13 @@ A knock-out is no death: no voidout, no Seam, nothing lost. Who may play it is u
 
 The world of the game is always in daylight. A job can change that.
 
-- **Light** is a shelf of its own: **Night**, **Evening**, **Alarm**, **Frost**, **Gloom**. Stay on a card and the world shows it; take it, and it is the light of the whole job, from its start to its end.
+- **Light** is a shelf of its own: **Dawn** and **Evening** with a low sun and long shadows, a blue **Night**, **Pitch dark**, the red of an **Alarm**, **Frost** and **Gloom**. Stay on a card and the world shows it; take it, and it is the light of the whole job, from its start to its end.
 - **It can change on the way.** Choose an area, a base or a checkpoint first: from there on the light is another one, for each player who gets there. **As it was** gives the game's own light back.
 - **Lamps** (shelf **Camps**) shine: street lamps, floodlights on a mast, tubes, lanterns. **Shines** in their settings gives them another colour or puts them out. By day you hardly see it.
 - **Everything else of the scenery can shine too**, from within: a ruin with red light behind its windows, a container that glows. A job shows 128 lights at a time, the nearest to you.
 - You build by the job's own light. **Show it as it will be** in the rules, turned off, gives you daylight.
+
+**Night delivery** on the shelf **Begin with** is a whole job in the dark: one crate, a lamp every so often, and BTs between them.
 
 What lights itself stays as bright as it is: strands, signs, the rings of a job, headlights. A job with a light of its own needs this version or a later one.
 
