@@ -332,6 +332,42 @@ YOU CAN SET	À RÉGLER
 {1} x{#2}	{1} x{#2}
 {#1} {2}	{#1} {2}
 {#1} of {#2}	{#1} sur {#2}
+Forces	Forces
+Low gravity	Faible gravité
+High gravity	Forte gravité
+Gravity well	Puits de gravité
+Repulsor	Répulseur
+Updraft	Courant ascendant
+Slipstream	Courant d’air
+Launch pad	Plaque de lancement
+Cannon	Canon
+Everyone weighs next to nothing here. Jumps go high, falls are slow.	Ici, tout le monde ne pèse presque rien. Les sauts montent haut, les chutes sont lentes.
+Everyone weighs far more here. Leaps are short.	Ici, tout le monde pèse bien plus. Les bonds sont courts.
+Drags everyone in to its middle. A jump throws them out again, in the direction they look.	Attire tout le monde vers son centre. Un saut rejette au-dehors, dans la direction du regard.
+Pushes everyone away from its middle.	Repousse tout le monde loin de son centre.
+Rising air that carries everyone up.	De l’air ascendant qui porte tout le monde vers le haut.
+A wind the way it points. Ride it for speed.	Un vent qui souffle dans le sens indiqué. Profitez-en pour prendre de la vitesse.
+Throws whoever steps or drives on it. The arc shows how far.	Projette ceux qui marchent ou roulent dessus. L’arc montre la distance.
+Climb in, look where you want to go, and fire yourself there.	Montez, regardez où vous voulez aller, et propulsez-vous là-bas.
+Sky gate	Portail céleste
+A ring in the air that everyone has to go through. It floats before you: fly the course and leave one at every turn.	Un anneau dans les airs que tout le monde doit traverser. Il flotte devant vous : survolez le parcours et laissez-en un à chaque virage.
+Wild	Déjanté
+Sky race	Course aérienne
+A truck with jets and wings, and eight gates in the air.	Un camion avec des réacteurs et des ailes, et huit portails dans les airs.
+The floor is tar	Le sol, c’est de la poix
+Half a minute, then all the ground is tar. Slabs of road in the sky, leaps from one to the next. The last one standing wins.	Une demi-minute, puis tout le sol est de la poix. Des dalles de route dans le ciel, des bonds de l’une à l’autre. Le dernier debout gagne.
+Outrun the tar	Fuir la poix
+A wave of tar comes from the start and does not stop. Trikes, four checkpoints, and no way back.	Une vague de poix part du départ et ne s’arrête pas. Des trois-roues, quatre points de passage, et pas de retour.
+Ride the whale	Chevaucher la baleine
+A whale to climb on, and five gates in the air. Whoever is quickest flies it, the others sit behind.	Une baleine à enfourcher et cinq portails dans les airs. Le plus rapide la pilote, les autres s’assoient derrière.
+One of you is the titan	Un titan parmi vous
+One player becomes the titan. The others have ten minutes to bring it down.	Une personne devient le titan. Les autres ont dix minutes pour l’abattre.
+One giant against all	Un géant contre tous
+Whoever starts it is five times as large, the others are small. Stay out from under those feet. The last one standing wins.	Qui lance la mission mesure cinq fois la taille normale, les autres sont petits. Évitez de passer sous ses pieds. Le dernier debout gagne.
+Cannonballs	Boulets de canon
+Three cannons, three landing places. Whoever misses walks.	Trois canons, trois zones d’atterrissage. Qui rate son coup finit à pied.
+The long train	Le long train
+One truck, ten floating wagons, and bends. The delivery is not the hard part.	Un camion, dix wagons flottants, et des virages. La livraison n’est pas le plus dur.
 
 # ==== In the game: the settings of a thing, and of the whole job (the panel on the right)
 How many	Combien
@@ -533,6 +569,81 @@ Song	Chanson
 A song	Une chanson
 {1}. It begins for each player who walks in.	{1}. La chanson commence pour chaque joueur qui entre.
 {1}. It begins for each player who reaches this checkpoint.	{1}. La chanson commence pour chaque joueur qui atteint ce point de passage.
+Who leads it	Qui le dirige
+Its own mind. Or whoever climbs on its back and rides it. Or one player is the monster, and the others fight it.	Il agit de lui-même. Ou quelqu’un grimpe sur son dos et le chevauche. Ou une personne est le monstre, et les autres le combattent.
+Its own mind	Il agit seul
+Who climbs on it	Qui grimpe dessus
+A player is it	Quelqu’un l’incarne
+The ground is tar	Le sol est de la poix
+It rises	Elle monte
+It comes after you	Elle vous poursuit
+Turns the land to tar while they play. Whoever it has for a moment is out.	Transforme le terrain en poix pendant la partie. Quiconque est pris un instant est éliminé.
+All bare ground. Rocks, buildings and whatever you place are safe.	Tout le sol nu. Les rochers, les bâtiments et ce que vous placez sont à l’abri.
+Higher and higher. Whoever has it over their head is out.	De plus en plus haut. Qui l’a au-dessus de la tête est éliminé.
+From the start over the land, faster than you can walk if you like.	Dès le départ sur le terrain, plus vite qu’on ne marche si vous voulez.
+{#1} m/min	{#1} m/min
+100 is a slow walk, 300 a run, 1000 a truck at 60 km/h.	100 est une marche lente, 300 une course, 1000 un camion à 60 km/h.
+Over the ground it lies on, so that no rock is safe for long.	Au-dessus du sol où elle repose, si bien qu’aucun rocher n’est sûr longtemps.
+Ten metres a minute is a walk uphill.	Dix mètres par minute, c’est une marche en montée.
+It waits	Elle attend
+So long after the start it comes.	Elle arrive aussi longtemps après le départ.
+So far under the start.	Aussi loin sous le départ.
+So far over the start.	Aussi loin au-dessus du départ.
+Last one standing	Dernier debout
+The race is over when only one is left, and that one has won.	La course s’arrête quand il ne reste qu’une personne, et elle a gagné.
+Leaps	Bonds
+Hold the jump button, and you leap as far as this. Nobody is hurt by a fall.	Maintenez la touche de saut pour bondir aussi loin. Personne ne se blesse en tombant.
+Leaps in the air	Bonds en l’air
+How many more before you have to land.	Combien de plus avant de devoir atterrir.
+Gliding	Vol plané
+Hold the jump button on the way down.	Maintenez la touche de saut en descendant.
+Everyone's size	Taille de chacun
+Tiny	Minuscule
+Small	Petit
+As they are	Normale
+Large	Grand
+Giants	Géants
+Harder to see, and harder to hit.	Plus difficiles à voir et à toucher.
+Steps as long as their legs, and a view from up there.	Des pas aussi longs que leurs jambes, et une vue d’en haut.
+Their bodies and all they carry.	Leur corps et tout ce qu’ils portent.
+One of them is a giant	Un géant parmi eux
+Nobody	Personne
+Three times	Trois fois
+Five times	Cinq fois
+Eight times	Huit fois
+Whoever starts the job. Anyone under the giant's feet is thrown, and loses blood.	Qui lance la mission. Toute personne sous les pieds du géant est projetée et perd du sang.
+From its middle to its rim.	Du centre jusqu’au bord.
+In the air	Dans les airs
+A ring to fly or leap through, instead of a place on the ground.	Un anneau à traverser en volant ou en bondissant, au lieu d’un lieu au sol.
+How high its middle is over the ground.	À quelle hauteur se trouve son centre au-dessus du sol.
+Which way it is gone through. Either side counts.	Dans quel sens on le traverse. Les deux côtés comptent.
+How steeply the way through leads up. 90° lies flat: jump through it.	À quel point le passage monte. 90° est à plat : sautez au travers.
+Jets	Réacteurs
+How hard they push while the booster is held. There is no top speed.	La force de poussée tant que le booster est maintenu. Il n’y a pas de vitesse maximale.
+Wings	Ailes
+They fold out at a press. Fast enough, it flies.	Elles se déploient d’une pression. Assez vite, il vole.
+Hovers	Aéroglisseur
+On a cushion of air: over rocks, rivers and snow.	Sur un coussin d’air : au-dessus des rochers, des rivières et de la neige.
+Changes shape	Change de forme
+One at a time: M goes from the road to giant wheels, to the cushion, to the wings.	Un à la fois : M passe de la route aux roues géantes, au coussin, puis aux ailes.
+Wagons	Wagons
+A train floats along behind it. Too fast into a bend, and the last ones are gone.	Un train flotte derrière lui. Trop vite dans un virage, et les derniers sont perdus.
+Wheels	Roues
+How large they are. From twice their size on it climbs what stops every truck.	Leur taille. À partir du double, il franchit ce qui arrête tous les camions.
+Its own	Normales
+How far it reaches from its middle.	Jusqu’où elle porte depuis son centre.
+Weight	Poids
+What everyone weighs here. 100% is as usual, 17% as on the moon.	Ce que chacun pèse ici. 100 % comme d’habitude, 17 % comme sur la Lune.
+Throws	Projection
+How far, over flat ground. The arc shows it.	À quelle distance, sur sol plat. L’arc l’indique.
+Strength	Force
+{#1} m/s	{#1} m/s
+How fast it takes everyone along.	La vitesse à laquelle elle emporte tout le monde.
+Which way it throws.	Dans quelle direction elle projette.
+Which way it points. Whoever is in it aims where they like.	Dans quelle direction il pointe. Qui est dedans vise librement.
+Which way the wind blows.	Dans quelle direction souffle le vent.
+Steepness	Inclinaison
+Flat and far, or straight up. 45° goes the furthest.	Plat et loin, ou droit vers le haut. 45° va le plus loin.
 
 # ==== In the game: the job's card at the top left
 New job	Nouvelle mission
@@ -551,6 +662,8 @@ Place something, or begin with a whole job	Placez quelque chose, ou partez d’u
 Nothing to do in it yet	Rien à faire pour l’instant
 nothing to do yet	rien à faire pour l’instant
 Give it a goal: a checkpoint, a capture zone, cargo with a delivery point, or enemies to beat	Donnez-lui un but : un point de passage, une zone de capture, de la marchandise avec un point de livraison, ou des ennemis à battre.
+The tar comes after you	La poix vous poursuit
+The tar rises	La poix monte
 
 # ==== In the game: what the keys do while building (the line at the bottom, and the card on H)
 Pick up	Ramasser
@@ -837,6 +950,43 @@ Lost cargo	Cargaison perdue
 The long night	La longue nuit
 Last light	Dernières lueurs
 No way back	Sans retour
+no tar	pas de poix
+the tar rises	la poix monte
+the ground is tar	le sol est de la poix
+the tar comes from the start	la poix vient du départ
+the tar comes {#1} m a minute	la poix avance de {#1} m par minute
+the tar rises {#1} m a minute	la poix monte de {#1} m par minute
+the tar begins to rise after {#1} s	la poix commence à monter après {#1} s
+the tar begins {#1} m over the start	la poix commence {#1} m au-dessus du départ
+set tar rises, ground or spreads first	d’abord set tar rises, ground, spreads
+set tar spreads first	d’abord set tar spreads
+tar that spreads does not rise	la poix qui s’étend ne monte pas
+tarspread: 10 to 6000 metres a minute	tarspread : 10 à 6000 mètres par minute
+tarrise: 1 to 600 metres a minute	tarrise : 1 à 600 mètres par minute
+tarwait: 0 to 3600 seconds	tarwait : 0 à 3600 secondes
+tarfrom: -1000 to 2999 metres over the start	tarfrom : -1000 à 2999 mètres au-dessus du départ
+a match for points ends with the points	un match aux points se termine avec les points
+the last one standing wins	le dernier debout gagne
+no last one standing	pas de dernier debout
+leaps of {#1} m	bonds de {#1} m
+no leaps	pas de bonds
+leap: 0 for none, or 10 to 1000 m	leap : 0 pour aucun, ou 10 à 1000 m
+{#1} more leap in the air	encore {#1} bond en l’air
+{#1} more leaps in the air	encore {#1} bonds en l’air
+no leaps in the air	pas de bonds en l’air
+again: 0 to 5	again : 0 à 5
+again: set the leaps first	again : réglez d’abord les bonds
+everyone can glide	tout le monde peut planer
+nobody glides	personne ne plane
+everyone is their own size	chacun garde sa taille
+everyone is {#1} percent of their size	chacun fait {#1} pour cent de sa taille
+body: 25 to 600 percent of a porter	body : 25 à 600 pour cent d’un porteur
+whoever starts it is a giant	qui le lance est un géant
+nobody is a giant	personne n’est un géant
+giant: 0 for nobody, or 150 to 800 percent of a porter	giant : 0 pour personne, ou 150 à 800 pour cent d’un porteur
+at most 64 forces	64 forces au maximum
+it stands in the air	il est dans les airs
+it is on the ground	il est au sol
 
 # ==== In the game: the shelf that saves and shares, and what a thing in the job does
 Publish	Publier
@@ -1150,6 +1300,57 @@ together	ensemble
 left	restant
 over	fini
 The time is over	Le temps est écoulé
+Hold, look where you want to go, let go	Maintenez, visez où aller, relâchez
+Again in the air	Encore en l’air
+Hold on the way down to glide	Maintenez en descendant pour planer
+Fire	Tirer
+Climb out	Sortir
+Throw yourself out	S’éjecter
+Changes its shape	Change de forme
+On the road	Sur la route
+Giant wheels	Roues géantes
+On air	Sur coussin d’air
+Booster	Booster
+Stick back	Stick vers l’arrière
+Take off, once the wings are out	Décoller, une fois les ailes sorties
+Climb on its back	Grimper sur son dos
+Ride along	Monter avec
+Be the monster	Être le monstre
+Get off	Descendre
+Leave it	Le quitter
+Left mouse button	Bouton gauche de la souris
+Right mouse button	Bouton droit de la souris
+Wheel	Molette
+Space / C	Espace / C
+Up and down	Haut et bas
+Nearer, farther	Plus près, plus loin
+Strike	Frappe
+Tail	Queue
+Leap	Bond
+Crash	Impact
+Breach	Surgir
+Throw a rock	Lancer un rocher
+Lash out	Fouetter
+Rear up	Se cabrer
+It does not let you: {1}.	Il ne vous laisse pas faire : {1}.
+the camera is not ready	la caméra n’est pas prête
+nobody can lead that kind	personne ne peut diriger ce type
+there is no monster	il n’y a pas de monstre
+its place does not read	son emplacement est illisible
+its animations are not found	ses animations sont introuvables
+The tar comes in {#1}	La poix arrive dans {#1}
+The tar {#1} behind you	La poix à {#1} derrière vous
+The tar {#1} below you	La poix à {#1} sous vous
+The ground turns to tar in {#1}	Le sol devient de la poix dans {#1}
+Stay off the bare ground	Restez hors du sol nu
+You are in the tar	Vous êtes dans la poix
+The tar has you: get out of it!	La poix vous tient : sortez-en !
+taken by the tar	pris par la poix
+You are the giant. Whoever gets under your feet is thrown.	Vous êtes le géant. Quiconque passe sous vos pieds est projeté.
+{1} is the giant. Stay out from under those feet.	{1} est le géant. Évitez de passer sous ses pieds.
+One of the others	Quelqu’un d’autre
+trampled by the giant	piétiné par le géant
+struck down	terrassé
 Go to the start	Allez au départ
 Go to the start: {#1} m	Allez au départ : {#1} m
 Reach {1}	Atteignez {1}
@@ -1760,6 +1961,10 @@ Saved: {#1} likes.	Sauvegardé : {#1} likes.
 Host a game	Héberger une partie
 Join a friend	Rejoindre un ami
 The normal game	Le jeu normal
+{1} has not started the game yet. Look at its window: it may be updating the game, copying saves from the cloud, or waiting for an answer from you.	{1} n’a pas encore lancé le jeu. Regardez sa fenêtre : il met peut-être le jeu à jour, copie des sauvegardes depuis le cloud ou attend une réponse de votre part.
+The game did not start. Start it once from {1} by itself, to see that it runs, and close it again. Then press Play here.	Le jeu ne s’est pas lancé. Lancez-le une fois seul depuis {1} pour vérifier qu’il fonctionne, puis refermez-le. Appuyez ensuite sur Jouer ici.
+The game took more than two minutes to start, so it runs as the ordinary game, without OpenStrand. Close it and press Play again.	Le jeu a mis plus de deux minutes à démarrer, il tourne donc comme le jeu normal, sans OpenStrand. Fermez-le et appuyez de nouveau sur Jouer.
+The game runs, but without OpenStrand. Close it and press Play again. If that does not help, a virus scanner may have removed OpenStrand's file from the game's folder: run Setup again, which puts it back.	Le jeu tourne, mais sans OpenStrand. Fermez-le et appuyez de nouveau sur Jouer. Si cela n’aide pas, un antivirus a peut-être supprimé le fichier d’OpenStrand du dossier du jeu : relancez l’installation, qui le remet en place.
 
 # ==== Launcher: starting and joining (messages)
 {1} launch requested using separate co-op saves.	Lancement {1} demandé avec des sauvegardes coop séparées.

@@ -332,6 +332,42 @@ YOU CAN SET	PUEDES AJUSTAR
 {1} x{#2}	{1} x{#2}
 {#1} {2}	{#1} {2}
 {#1} of {#2}	{#1} de {#2}
+Forces	Fuerzas
+Low gravity	Gravedad baja
+High gravity	Gravedad alta
+Gravity well	Pozo de gravedad
+Repulsor	Repulsor
+Updraft	Corriente ascendente
+Slipstream	Estela de viento
+Launch pad	Plataforma de lanzamiento
+Cannon	Cañón
+Everyone weighs next to nothing here. Jumps go high, falls are slow.	Aquí todo el mundo pesa casi nada. Los saltos son altos y las caídas, lentas.
+Everyone weighs far more here. Leaps are short.	Aquí todo el mundo pesa mucho más. Los saltos son cortos.
+Drags everyone in to its middle. A jump throws them out again, in the direction they look.	Atrae a todos hacia su centro. Un salto los lanza fuera de nuevo, hacia donde miran.
+Pushes everyone away from its middle.	Aleja a todos de su centro.
+Rising air that carries everyone up.	Aire ascendente que lleva a todos hacia arriba.
+A wind the way it points. Ride it for speed.	Un viento en la dirección que señala. Móntalo para ganar velocidad.
+Throws whoever steps or drives on it. The arc shows how far.	Lanza a quien pise o conduzca sobre ella. El arco muestra hasta dónde.
+Climb in, look where you want to go, and fire yourself there.	Sube, mira hacia donde quieras ir y dispárate hasta allí.
+Sky gate	Puerta aérea
+A ring in the air that everyone has to go through. It floats before you: fly the course and leave one at every turn.	Un aro en el aire que todos deben atravesar. Flota ante ti: vuela por el recorrido y deja uno en cada giro.
+Wild	Salvaje
+Sky race	Carrera aérea
+A truck with jets and wings, and eight gates in the air.	Un camión con reactores y alas, y ocho puertas en el aire.
+The floor is tar	El suelo es brea
+Half a minute, then all the ground is tar. Slabs of road in the sky, leaps from one to the next. The last one standing wins.	Medio minuto y todo el suelo es brea. Losas de carretera en el cielo, saltos de una a otra. Gana quien quede en pie.
+Outrun the tar	Escapa de la brea
+A wave of tar comes from the start and does not stop. Trikes, four checkpoints, and no way back.	Una ola de brea sale de la salida y no se detiene. Trirruedas, cuatro puntos de control y sin vuelta atrás.
+Ride the whale	Cabalga la ballena
+A whale to climb on, and five gates in the air. Whoever is quickest flies it, the others sit behind.	Una ballena para montar y cinco puertas en el aire. Quien sea más rápido la pilota y el resto va detrás.
+One of you is the titan	Una de las personas es el titán
+One player becomes the titan. The others have ten minutes to bring it down.	Un jugador se convierte en el titán. El resto tiene diez minutos para derribarlo.
+One giant against all	Un gigante contra todos
+Whoever starts it is five times as large, the others are small. Stay out from under those feet. The last one standing wins.	Quien lo inicia es cinco veces más grande y el resto es pequeño. No te pongas bajo esos pies. Gana quien quede en pie.
+Cannonballs	Bolas de cañón
+Three cannons, three landing places. Whoever misses walks.	Tres cañones, tres lugares de aterrizaje. Quien falle va a pie.
+The long train	El tren largo
+One truck, ten floating wagons, and bends. The delivery is not the hard part.	Un camión, diez vagones flotantes y curvas. La entrega no es lo difícil.
 
 # ==== In the game: the settings of a thing, and of the whole job (the panel on the right)
 How many	Cuántos
@@ -533,6 +569,81 @@ Song	Canción
 A song	Una canción
 {1}. It begins for each player who walks in.	{1}. Empieza para cada jugador que entra.
 {1}. It begins for each player who reaches this checkpoint.	{1}. Empieza para cada jugador que llega a este punto de control.
+Who leads it	Quién lo dirige
+Its own mind. Or whoever climbs on its back and rides it. Or one player is the monster, and the others fight it.	Actúa por sí mismo. O quien se suba a su lomo lo monta. O un jugador es el monstruo y el resto lo combate.
+Its own mind	Actúa por sí mismo
+Who climbs on it	Quien se sube a él
+A player is it	Un jugador lo controla
+The ground is tar	El suelo es brea
+It rises	Sube
+It comes after you	Te persigue
+Turns the land to tar while they play. Whoever it has for a moment is out.	Convierte la tierra en brea mientras juegan. Quien quede atrapado un momento queda fuera.
+All bare ground. Rocks, buildings and whatever you place are safe.	Todo el suelo descubierto. Las rocas, los edificios y lo que coloques están a salvo.
+Higher and higher. Whoever has it over their head is out.	Cada vez más alta. Quien la tenga sobre la cabeza queda fuera.
+From the start over the land, faster than you can walk if you like.	Desde la salida sobre la tierra, más rápido de lo que se camina si quieres.
+{#1} m/min	{#1} m/min
+100 is a slow walk, 300 a run, 1000 a truck at 60 km/h.	100 es un paseo lento, 300 una carrera, 1000 un camión a 60 km/h.
+Over the ground it lies on, so that no rock is safe for long.	Sobre el suelo en que se asienta, así que ninguna roca está a salvo mucho tiempo.
+Ten metres a minute is a walk uphill.	Diez metros por minuto es subir una cuesta andando.
+It waits	Espera
+So long after the start it comes.	Tanto después de la salida llega.
+So far under the start.	Tanto por debajo de la salida.
+So far over the start.	Tanto por encima de la salida.
+Last one standing	Última persona en pie
+The race is over when only one is left, and that one has won.	La carrera termina cuando solo queda una, y esa ha ganado.
+Leaps	Saltos enormes
+Hold the jump button, and you leap as far as this. Nobody is hurt by a fall.	Mantén el botón de salto y saltarás hasta esta distancia. Nadie se hace daño al caer.
+Leaps in the air	Saltos en el aire
+How many more before you have to land.	Cuántos más antes de tener que aterrizar.
+Gliding	Planeo
+Hold the jump button on the way down.	Mantén el botón de salto durante la caída.
+Everyone's size	Tamaño de todos
+Tiny	Diminuto
+Small	Pequeño
+As they are	Normal
+Large	Grande
+Giants	Gigantes
+Harder to see, and harder to hit.	Más difíciles de ver y de golpear.
+Steps as long as their legs, and a view from up there.	Pasos tan largos como sus piernas y una vista desde arriba.
+Their bodies and all they carry.	Sus cuerpos y todo lo que llevan.
+One of them is a giant	Una de las personas es gigante
+Nobody	Nadie
+Three times	Tres veces
+Five times	Cinco veces
+Eight times	Ocho veces
+Whoever starts the job. Anyone under the giant's feet is thrown, and loses blood.	Quien inicia el trabajo. Cualquiera bajo los pies del gigante sale despedido y pierde sangre.
+From its middle to its rim.	Desde su centro hasta el borde.
+In the air	En el aire
+A ring to fly or leap through, instead of a place on the ground.	Un aro para atravesar volando o saltando, en vez de un sitio en el suelo.
+How high its middle is over the ground.	A qué altura sobre el suelo está su centro.
+Which way it is gone through. Either side counts.	En qué sentido se atraviesa. Cualquiera de los dos cuenta.
+How steeply the way through leads up. 90° lies flat: jump through it.	Cuán inclinado sube el paso. 90° queda plano: salta a través.
+Jets	Reactores
+How hard they push while the booster is held. There is no top speed.	Con cuánta fuerza empujan mientras se mantiene el impulso. No hay velocidad máxima.
+Wings	Alas
+They fold out at a press. Fast enough, it flies.	Se despliegan al pulsar. Con suficiente velocidad, vuela.
+Hovers	Flota
+On a cushion of air: over rocks, rivers and snow.	Sobre un colchón de aire: sobre rocas, ríos y nieve.
+Changes shape	Cambia de forma
+One at a time: M goes from the road to giant wheels, to the cushion, to the wings.	Una a una: M pasa de la carretera a las ruedas gigantes, al colchón de aire y a las alas.
+Wagons	Vagones
+A train floats along behind it. Too fast into a bend, and the last ones are gone.	Un tren flota detrás. Si entra muy rápido en una curva, los últimos se pierden.
+Wheels	Ruedas
+How large they are. From twice their size on it climbs what stops every truck.	Qué tan grandes son. Desde el doble de su tamaño sube lo que detiene a cualquier camión.
+Its own	Las suyas
+How far it reaches from its middle.	Hasta dónde llega desde su centro.
+Weight	Peso
+What everyone weighs here. 100% is as usual, 17% as on the moon.	Cuánto pesa aquí todo el mundo. 100% es lo normal, 17% como en la luna.
+Throws	Lanza
+How far, over flat ground. The arc shows it.	Hasta dónde, sobre suelo llano. El arco lo muestra.
+Strength	Fuerza
+{#1} m/s	{#1} m/s
+How fast it takes everyone along.	Con qué rapidez arrastra a todos.
+Which way it throws.	En qué dirección lanza.
+Which way it points. Whoever is in it aims where they like.	Hacia dónde apunta. Quien va dentro apunta adonde quiera.
+Which way the wind blows.	Hacia dónde sopla el viento.
+Steepness	Inclinación
+Flat and far, or straight up. 45° goes the furthest.	Plano y lejos, o recto hacia arriba. 45° llega más lejos.
 
 # ==== In the game: the job's card at the top left
 New job	Trabajo nuevo
@@ -551,6 +662,8 @@ Place something, or begin with a whole job	Coloca algo o empieza con un trabajo 
 Nothing to do in it yet	Aún no hay nada que hacer
 nothing to do yet	aún nada que hacer
 Give it a goal: a checkpoint, a capture zone, cargo with a delivery point, or enemies to beat	Dale una meta: un punto de control, una zona de captura, carga con un punto de entrega o enemigos que derrotar
+The tar comes after you	La brea te persigue
+The tar rises	La brea sube
 
 # ==== In the game: what the keys do while building (the line at the bottom, and the card on H)
 Pick up	Recoger
@@ -837,6 +950,43 @@ Lost cargo	Carga perdida
 The long night	La larga noche
 Last light	Última luz
 No way back	Sin vuelta atrás
+no tar	sin brea
+the tar rises	la brea sube
+the ground is tar	el suelo es brea
+the tar comes from the start	la brea sale desde la salida
+the tar comes {#1} m a minute	la brea avanza {#1} m por minuto
+the tar rises {#1} m a minute	la brea sube {#1} m por minuto
+the tar begins to rise after {#1} s	la brea empieza a subir tras {#1} s
+the tar begins {#1} m over the start	la brea empieza {#1} m sobre la salida
+set tar rises, ground or spreads first	primero set tar rises, ground, spreads
+set tar spreads first	primero set tar spreads
+tar that spreads does not rise	la brea que se extiende no sube
+tarspread: 10 to 6000 metres a minute	tarspread: de 10 a 6000 metros por minuto
+tarrise: 1 to 600 metres a minute	tarrise: de 1 a 600 metros por minuto
+tarwait: 0 to 3600 seconds	tarwait: de 0 a 3600 segundos
+tarfrom: -1000 to 2999 metres over the start	tarfrom: de -1000 a 2999 metros sobre la salida
+a match for points ends with the points	una partida por puntos termina con los puntos
+the last one standing wins	gana quien quede en pie
+no last one standing	sin última persona en pie
+leaps of {#1} m	saltos de {#1} m
+no leaps	sin saltos
+leap: 0 for none, or 10 to 1000 m	leap: 0 para ninguno, o de 10 a 1000 m
+{#1} more leap in the air	{#1} salto más en el aire
+{#1} more leaps in the air	{#1} saltos más en el aire
+no leaps in the air	sin saltos en el aire
+again: 0 to 5	again: de 0 a 5
+again: set the leaps first	again: define primero los saltos
+everyone can glide	todos pueden planear
+nobody glides	nadie planea
+everyone is their own size	todos tienen su tamaño normal
+everyone is {#1} percent of their size	todos miden el {#1} por ciento de su tamaño
+body: 25 to 600 percent of a porter	body: de 25 a 600 por ciento de un portador
+whoever starts it is a giant	quien lo inicia es gigante
+nobody is a giant	nadie es gigante
+giant: 0 for nobody, or 150 to 800 percent of a porter	giant: 0 para nadie, o de 150 a 800 por ciento de un portador
+at most 64 forces	como máximo 64 fuerzas
+it stands in the air	está en el aire
+it is on the ground	está en el suelo
 
 # ==== In the game: the shelf that saves and shares, and what a thing in the job does
 Publish	Publicar
@@ -1150,6 +1300,57 @@ together	juntos
 left	restante
 over	terminado
 The time is over	Se acabó el tiempo
+Hold, look where you want to go, let go	Mantén, mira adonde quieres ir y suelta
+Again in the air	De nuevo en el aire
+Hold on the way down to glide	Mantén durante la caída para planear
+Fire	Disparar
+Climb out	Salir
+Throw yourself out	Lánzate fuera
+Changes its shape	Cambia de forma
+On the road	En carretera
+Giant wheels	Ruedas gigantes
+On air	Sobre el aire
+Booster	Impulso
+Stick back	Palanca atrás
+Take off, once the wings are out	Despega, con las alas fuera
+Climb on its back	Súbete a su lomo
+Ride along	Ir de acompañante
+Be the monster	Ser el monstruo
+Get off	Bajar
+Leave it	Dejarlo
+Left mouse button	Botón izquierdo del ratón
+Right mouse button	Botón derecho del ratón
+Wheel	Rueda
+Space / C	Espacio / C
+Up and down	Arriba y abajo
+Nearer, farther	Más cerca, más lejos
+Strike	Golpe
+Tail	Cola
+Leap	Salto
+Crash	Batacazo
+Breach	Emerger
+Throw a rock	Lanzar una roca
+Lash out	Zarpazo
+Rear up	Alzarse
+It does not let you: {1}.	No te deja: {1}.
+the camera is not ready	la cámara no está lista
+nobody can lead that kind	nadie puede dirigir ese tipo
+there is no monster	no hay monstruo
+its place does not read	no se lee su lugar
+its animations are not found	no se encuentran sus animaciones
+The tar comes in {#1}	La brea llega en {#1}
+The tar {#1} behind you	La brea {#1} detrás de ti
+The tar {#1} below you	La brea {#1} bajo ti
+The ground turns to tar in {#1}	El suelo se vuelve brea en {#1}
+Stay off the bare ground	Aléjate del suelo descubierto
+You are in the tar	Estás en la brea
+The tar has you: get out of it!	La brea te atrapa: ¡sal de ahí!
+taken by the tar	atrapado por la brea
+You are the giant. Whoever gets under your feet is thrown.	Eres el gigante. Quien se ponga bajo tus pies sale despedido.
+{1} is the giant. Stay out from under those feet.	{1} es el gigante. No te pongas bajo esos pies.
+One of the others	Una de las demás personas
+trampled by the giant	pisoteado por el gigante
+struck down	derribado
 Go to the start	Ve al inicio
 Go to the start: {#1} m	Ve al inicio: {#1} m
 Reach {1}	Llega a {1}
@@ -1760,6 +1961,10 @@ Saved: {#1} likes.	Guardado: {#1} Me gusta.
 Host a game	Crear una partida
 Join a friend	Unirse a un amigo
 The normal game	El juego normal
+{1} has not started the game yet. Look at its window: it may be updating the game, copying saves from the cloud, or waiting for an answer from you.	{1} aún no ha iniciado el juego. Mira su ventana: puede que esté actualizando el juego, copiando partidas de la nube o esperando una respuesta tuya.
+The game did not start. Start it once from {1} by itself, to see that it runs, and close it again. Then press Play here.	El juego no se inició. Ábrelo una vez desde {1} por separado para comprobar que funciona y ciérralo de nuevo. Luego pulsa Jugar aquí.
+The game took more than two minutes to start, so it runs as the ordinary game, without OpenStrand. Close it and press Play again.	El juego tardó más de dos minutos en iniciarse, así que se ejecuta como el juego normal, sin OpenStrand. Ciérralo y pulsa Jugar de nuevo.
+The game runs, but without OpenStrand. Close it and press Play again. If that does not help, a virus scanner may have removed OpenStrand's file from the game's folder: run Setup again, which puts it back.	El juego funciona, pero sin OpenStrand. Ciérralo y pulsa Jugar de nuevo. Si no ayuda, puede que un antivirus haya eliminado el archivo de OpenStrand de la carpeta del juego: ejecuta el instalador de nuevo, que lo vuelve a poner.
 
 # ==== Launcher: starting and joining (messages)
 {1} launch requested using separate co-op saves.	Inicio de {1} solicitado con guardados cooperativos separados.

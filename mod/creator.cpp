@@ -28,7 +28,7 @@ const Text Texts[]={
     {"bridge_30","Crosses up to 30 metres.",Bridge,""},{"bridge_45","Crosses up to 45 metres.",Bridge,""},{"chiral_bridge","A light bridge over a chasm.",Bridge,""},{"jump_ramp","Sends a trike flying.",Ramp,""},
     {"trike","Fast, light, and it jumps.",Trike,""},{"truck","Slow and strong: carries a lot of cargo.",Truck,""},
     {"low_gravity","Everyone weighs next to nothing here. Jumps go high, falls are slow.",Lighter,""},{"high_gravity","Everyone weighs far more here. Leaps are short.",Heavier,""},
-    {"well","Drags everyone in to its middle and holds them there.",Vortex,""},{"repulsor","Pushes everyone away from its middle.",Push,""},{"updraft","Rising air that carries everyone up.",Lift,""},
+    {"well","Drags everyone in to its middle. A jump throws them out again, in the direction they look.",Vortex,""},{"repulsor","Pushes everyone away from its middle.",Push,""},{"updraft","Rising air that carries everyone up.",Lift,""},
     {"slipstream","A wind the way it points. Ride it for speed.",Wind,""},{"launch_pad","Throws whoever steps or drives on it. The arc shows how far.",Launch,""},{"cannon","Climb in, look where you want to go, and fire yourself there.",Mortar,"New"},
     {"timefall","Rain that ages what it touches.",Rain,""},{"storm","The heaviest timefall there is.",Storm,""},{"clear_sky","Holds the rain back here.",Sun,""},
     {"resins_small","The lightest crate.",Crate,""},{"resins","Light to carry.",Crate,""},{"metals","Heavy to carry.",Crate,""},{"ceramics","Heavy to carry.",Crate,""},{"chemicals","Middling to carry.",Crate,""},{"special_alloys","The heaviest crate.",Crate,""},{"chiral_crystals","Light, and worth picking up.",Crystal,""},
@@ -137,7 +137,7 @@ std::vector<Kind>& table(){
             {"start:ride","Ride the whale","A whale to climb on, and five gates in the air. Whoever is quickest flies it, the others sit behind.","Wild",Whale,Ice,"Begin with"},
             {"start:monster","One of you is the titan","One player becomes the titan. The others have ten minutes to bring it down.","Wild",Titan,Ice,"Begin with"},
             {"start:giant","One giant against all","Whoever starts it is five times as large, the others are small. Stay out from under those feet. The last one standing wins.","Wild",People,Ice,"Begin with"},
-            {"start:cannon","Cannonballs","Three cannons, three landing places. Who misses walks.","Wild",Mortar,Ice,"Begin with"},
+            {"start:cannon","Cannonballs","Three cannons, three landing places. Whoever misses walks.","Wild",Mortar,Ice,"Begin with"},
             {"start:train","The long train","One truck, ten floating wagons, and bends. The delivery is not the hard part.","Wild",Truck,Ice,"Begin with"},
             {"start:teams","Team battle","Two teams, three zones. Hold more of them than the others.","Compete",People,Ice,"Begin with"},
             {"start:capture","Capture match","A zone to hold in a storm, with cover around it.","Compete",Capture,Ice,"Begin with"},
@@ -148,7 +148,7 @@ std::vector<Kind>& table(){
             {"start:boss","Boss fight","A titan, a shelter to hide in, and points for beating it.","Boss",Titan,Ice,"Begin with"},
             {"start:surprise","Surprise me","No idea yet? A new job every time, to play as it is or to change.","New",Star,Ice,"Begin with"},
             {"checkpoint","Checkpoint","A place to reach, in the order you place them.","",Pin,Ice,"The job"},{"finish","Delivery point","Where the cargo goes.","",Delivery,Ice,"The job"},
-            {"gate","Sky gate","A ring in the air that everyone has to go through. It floats before you: fly the way and leave them behind you.","Wild",Hoop,Ice,"The job"},
+            {"gate","Sky gate","A ring in the air that everyone has to go through. It floats before you: fly the course and leave one at every turn.","Wild",Hoop,Ice,"The job"},
             {"area","Area","Link enemies with it: they come when someone walks in.","",Layers,Ice,"The job"},{"message","Message","Words shown to whoever walks in here.","",Message,Ice,"The job"},{"start","Start","Where the job begins.","",Flag,Ice,"The job"},
             {"capture","Capture zone","A point a second for whoever holds it alone.","",Capture,Amber,"Compete"},
             {"scene:camp","MULE camp","Tents, crates and sandbags, and six MULEs who live there.","",Tent,Mint,"Scenes"},
@@ -464,7 +464,7 @@ std::vector<Setting> settings(const jobeditor::Editor& e){
         if(e.managed()&&!p){int m=0;for(auto& o:j.stages[0].objectives)if(o.kind==jobs::ObjectiveKind::Survive)m=int(o.seconds/60);r.number("Stay alive for","survive",m,0,60," min","The job is done only after this long.",m>=10?5:1);if(!m)r.v.back().look.value="Off";}
         // Rising tar, and who is left at the end.
         const auto& z=j.tar;const std::string way=!z.on?"0":z.spread?"spreads":z.ground?"ground":"rises";
-        r.choice("Tar","tar",way,{{"0","None"},{"ground","The ground is tar"},{"rises","It rises"},{"spreads","It comes after you"}},way=="0"?"Turns the land to tar while they play. Who it has for a moment is out.":way=="ground"?"All bare ground. Rocks, buildings and whatever you place are safe.":way=="rises"?"Higher and higher. Who has it over his head is out.":"From the start over the land, faster than you can walk if you like.",z.on);
+        r.choice("Tar","tar",way,{{"0","None"},{"ground","The ground is tar"},{"rises","It rises"},{"spreads","It comes after you"}},way=="0"?"Turns the land to tar while they play. Whoever it has for a moment is out.":way=="ground"?"All bare ground. Rocks, buildings and whatever you place are safe.":way=="rises"?"Higher and higher. Whoever has it over their head is out.":"From the start over the land, faster than you can walk if you like.",z.on);
         if(z.on){if(z.spread)r.number("It comes","tarspread",int(z.spread),int(jobs::TarSpreadMin),int(jobs::TarSpreadMax)," m/min","100 is a slow walk, 300 a run, 1000 a truck at 60 km/h.",z.spread>=1000?200:z.spread>=300?50:z.spread>=100?20:10);
             else{r.number("It rises","tarrise",int(z.rise),z.ground?0:1,int(jobs::TarRiseMax)," m/min",z.ground?"Over the ground it lies on, so that no rock is safe for long.":"Ten metres a minute is a walk uphill.",z.rise>=60?20:z.rise>=20?5:z.rise>=10?2:1);if(!z.rise)r.v.back().look.value="No";}
             r.number("It waits","tarwait",int(z.wait),0,600," s","So long after the start it comes.",z.wait>=60?30:10);if(!z.wait)r.v.back().look.value="At once";
@@ -476,7 +476,7 @@ std::vector<Setting> settings(const jobeditor::Editor& e){
          r.toggle("Gliding","glide",w.glide,"Hold the jump button on the way down.",w.glide);
          const auto near=[](unsigned v,std::initializer_list<unsigned> all){unsigned best=*all.begin();for(unsigned x:all)if(std::abs(int(x)-int(v))<std::abs(int(best)-int(v)))best=x;return std::to_string(best);};
          r.choice("Everyone's size","body",near(w.size,{35,60,100,200,400}),{{"35","Tiny"},{"60","Small"},{"100","As they are"},{"200","Large"},{"400","Giants"}},w.size<100?"Harder to see, and harder to hit.":w.size>100?"Steps as long as their legs, and a view from up there.":"Their bodies and all they carry.",w.size!=100);
-         r.choice("One of them is a giant","giant",w.giant?near(w.giant,{300,500,800}):"0",{{"0","Nobody"},{"300","Three times"},{"500","Five times"},{"800","Eight times"}},"Whoever starts the job. Who gets under the giant's feet is thrown, and loses blood.",w.giant>0);}
+         r.choice("One of them is a giant","giant",w.giant?near(w.giant,{300,500,800}):"0",{{"0","Nobody"},{"300","Three times"},{"500","Five times"},{"800","Eight times"}},"Whoever starts the job. Anyone under the giant's feet is thrown, and loses blood.",w.giant>0);}
         if(!known().empty()||scenejob::songAt(j,"")){const unsigned now=scenejob::songAt(j,"");std::vector<std::pair<std::string,std::string>> v{{"0","None"}};for(auto& x:known())v.push_back({std::to_string(x.id),x.title});
             r.choice("Song at the start","song",std::to_string(now),v,now?songName(now)+". Everyone hears it as the job begins.":"One of the game's own songs, for everyone as the job begins.",now>0);}
         r.toggle("Unhurt while you try it","unhurt",e.dryUnhurt(),"Only when you try it from here. For the others, and for you once it is published, everything hurts.");
@@ -549,7 +549,7 @@ std::vector<Setting> settings(const jobeditor::Editor& e){
         if(f->id==I::Light||f->id==I::Heavy)r.number("Weight","strength",now,int(f->low),int(f->high),"%","What everyone weighs here. 100% is as usual, 17% as on the moon.",now>=200?50:now>=30?10:1);
         else if(forcekinds::steep(f->id))r.number("Throws","strength",now,int(f->low),int(f->high)," m","How far, over flat ground. The arc shows it.",now>=200?50:now>=50?10:5);
         else r.number("Strength","strength",now,int(f->low),int(f->high)," m/s","How fast it takes everyone along.",now>=20?5:1);
-        if(f->aimed)facing(f->id==I::Pad?"Which way it throws.":f->id==I::Cannon?"Which way it points. Whoever is in it aims where he likes.":"Which way the wind blows.");
+        if(f->aimed)facing(f->id==I::Pad?"Which way it throws.":f->id==I::Cannon?"Which way it points. Whoever is in it aims where they like.":"Which way the wind blows.");
         if(forcekinds::steep(f->id))r.number("Steepness","tilt",o->tilt,0,int(forcekinds::TiltMax),"\xc2\xb0","Flat and far, or straight up. 45\xc2\xb0 goes the furthest.",5);
         break;}
     case K::Cargo:break;

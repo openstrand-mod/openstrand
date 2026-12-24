@@ -335,6 +335,42 @@ YOU CAN SET	設定できること
 {1} x{#2}	{1} ×{#2}
 {#1} {2}	{#1} {2}
 {#1} of {#2}	{#1}/{#2}
+Forces	力場
+Low gravity	低重力
+High gravity	高重力
+Gravity well	重力井戸
+Repulsor	反発場
+Updraft	上昇気流
+Slipstream	追い風
+Launch pad	発射台
+Cannon	大砲
+Everyone weighs next to nothing here. Jumps go high, falls are slow.	ここではみんなほとんど無重量。ジャンプは高く、落下はゆっくり。
+Everyone weighs far more here. Leaps are short.	ここではみんなずっと重い。大ジャンプは短くなる。
+Drags everyone in to its middle. A jump throws them out again, in the direction they look.	全員を中心へ引き寄せる。ジャンプすると、見ている方向へ投げ出される。
+Pushes everyone away from its middle.	全員を中心から押しのける。
+Rising air that carries everyone up.	全員を上へ運ぶ上昇気流。
+A wind the way it points. Ride it for speed.	向いた方向へ吹く風。乗れば加速できる。
+Throws whoever steps or drives on it. The arc shows how far.	踏んだり乗り入れたりした人を投げ飛ばす。軌道で飛距離がわかる。
+Climb in, look where you want to go, and fire yourself there.	乗り込み、行きたい方を見て、自分を撃ち出そう。
+Sky gate	空のゲート
+A ring in the air that everyone has to go through. It floats before you: fly the course and leave one at every turn.	全員がくぐる空中のリング。目の前に浮かんでいる。コースを飛びながら、曲がり角ごとに1つずつ置いていこう。
+Wild	ワイルド
+Sky race	スカイレース
+A truck with jets and wings, and eight gates in the air.	ジェットと翼つきのトラックと、空に8つのゲート。
+The floor is tar	床はタール
+Half a minute, then all the ground is tar. Slabs of road in the sky, leaps from one to the next. The last one standing wins.	30秒後、地面がすべてタールに。空に浮かぶ道の板を、大ジャンプで渡り継ごう。最後まで残った人の勝ち。
+Outrun the tar	タールから逃げ切れ
+A wave of tar comes from the start and does not stop. Trikes, four checkpoints, and no way back.	タールの波がスタートから迫り、止まらない。トライク、チェックポイント4つ、引き返せない。
+Ride the whale	クジラに乗れ
+A whale to climb on, and five gates in the air. Whoever is quickest flies it, the others sit behind.	乗れるクジラと、空に5つのゲート。いちばん速い人が操縦し、ほかは後ろに座る。
+One of you is the titan	誰かがタイタン
+One player becomes the titan. The others have ten minutes to bring it down.	1人がタイタンになる。残りは10分以内に倒そう。
+One giant against all	巨人対全員
+Whoever starts it is five times as large, the others are small. Stay out from under those feet. The last one standing wins.	始めた人が5倍の大きさになり、ほかは小さくなる。その足の下に入らないように。最後まで残った人の勝ち。
+Cannonballs	砲弾
+Three cannons, three landing places. Whoever misses walks.	大砲3門、着地点3か所。外した人は歩き。
+The long train	長い列車
+One truck, ten floating wagons, and bends. The delivery is not the hard part.	トラック1台、浮かぶ貨車10両、そしてカーブ。難所は配達ではない。
 
 # ==== In the game: the settings of a thing, and of the whole job (the panel on the right)
 How many	数
@@ -536,6 +572,81 @@ Song	曲
 A song	曲
 {1}. It begins for each player who walks in.	{1}。入ったプレイヤーごとに始まる。
 {1}. It begins for each player who reaches this checkpoint.	{1}。このチェックポイントに着いたプレイヤーごとに始まる。
+Who leads it	誰が操る
+Its own mind. Or whoever climbs on its back and rides it. Or one player is the monster, and the others fight it.	自分の意思で動く。または背中に乗って操る。または1人がモンスターになり、ほかが戦う。
+Its own mind	自分の意思
+Who climbs on it	乗った人
+A player is it	プレイヤーがモンスター
+The ground is tar	地面がタール
+It rises	上昇する
+It comes after you	追いかけてくる
+Turns the land to tar while they play. Whoever it has for a moment is out.	プレイ中に大地をタールに変える。一瞬でも捕まった人は脱落。
+All bare ground. Rocks, buildings and whatever you place are safe.	むき出しの地面すべて。岩、建物、置いたものは安全。
+Higher and higher. Whoever has it over their head is out.	どんどん高く。頭まで浸かった人は脱落。
+From the start over the land, faster than you can walk if you like.	スタートから大地を覆う。お望みなら歩くより速く。
+{#1} m/min	{#1} m/分
+100 is a slow walk, 300 a run, 1000 a truck at 60 km/h.	100はゆっくり歩く速さ、300は走る速さ、1000は時速60kmのトラック。
+Over the ground it lies on, so that no rock is safe for long.	地面に沿って広がるので、安全な岩はすぐなくなる。
+Ten metres a minute is a walk uphill.	毎分10mは上り坂を歩く速さ。
+It waits	待つ
+So long after the start it comes.	スタートからこれだけ経つと来る。
+So far under the start.	スタートよりこれだけ下から。
+So far over the start.	スタートよりこれだけ上から。
+Last one standing	最後の1人
+The race is over when only one is left, and that one has won.	1人だけ残ったらレース終了。その人の勝ち。
+Leaps	大ジャンプ
+Hold the jump button, and you leap as far as this. Nobody is hurt by a fall.	ジャンプボタンを長押しすると、この距離まで跳ぶ。落下でダメージは受けない。
+Leaps in the air	空中の大ジャンプ
+How many more before you have to land.	着地するまでに、あと何回できるか。
+Gliding	滑空
+Hold the jump button on the way down.	降下中にジャンプボタンを長押し。
+Everyone's size	全員の大きさ
+Tiny	極小
+Small	小
+As they are	そのまま
+Large	大
+Giants	巨大
+Harder to see, and harder to hit.	見つけにくく、当てにくい。
+Steps as long as their legs, and a view from up there.	脚の長さに合わせた歩幅と、高所からの眺め。
+Their bodies and all they carry.	体も、運ぶ荷物も。
+One of them is a giant	1人が巨人
+Nobody	なし
+Three times	3倍
+Five times	5倍
+Eight times	8倍
+Whoever starts the job. Anyone under the giant's feet is thrown, and loses blood.	始めた人。巨人の足の下にいる人は投げ飛ばされ、血液を失う。
+From its middle to its rim.	中心から縁まで。
+In the air	空中
+A ring to fly or leap through, instead of a place on the ground.	地面の場所の代わりに、飛ぶか跳んでくぐるリング。
+How high its middle is over the ground.	中心が地面からどれだけ高いか。
+Which way it is gone through. Either side counts.	くぐる向き。どちら側からでも有効。
+How steeply the way through leads up. 90° lies flat: jump through it.	通り抜ける道がどれだけ急に上向くか。90°は水平：ジャンプで通り抜けよう。
+Jets	ジェット
+How hard they push while the booster is held. There is no top speed.	ブースターを長押し中の推力。最高速度はなし。
+Wings	翼
+They fold out at a press. Fast enough, it flies.	ボタンで展開。十分な速さなら飛べる。
+Hovers	ホバー
+On a cushion of air: over rocks, rivers and snow.	空気のクッションで、岩場、川、雪の上も進む。
+Changes shape	変形する
+One at a time: M goes from the road to giant wheels, to the cushion, to the wings.	1つずつ：Mで道路用から巨大ホイール、クッション、翼の順に変わる。
+Wagons	貨車
+A train floats along behind it. Too fast into a bend, and the last ones are gone.	列車が後ろに浮かんでついてくる。カーブで速すぎると、後ろの車両が脱落する。
+Wheels	ホイール
+How large they are. From twice their size on it climbs what stops every truck.	大きさ。2倍以上なら、どんなトラックも止まる場所を登れる。
+Its own	標準
+How far it reaches from its middle.	中心からどこまで届くか。
+Weight	重さ
+What everyone weighs here. 100% is as usual, 17% as on the moon.	ここでの全員の重さ。100%は通常、17%は月面並み。
+Throws	飛距離
+How far, over flat ground. The arc shows it.	平地での距離。軌道で確認できる。
+Strength	強さ
+{#1} m/s	{#1} m/秒
+How fast it takes everyone along.	全員をどれだけ速く運ぶか。
+Which way it throws.	投げる向き。
+Which way it points. Whoever is in it aims where they like.	向く方向。中にいる人は好きな方向へ狙える。
+Which way the wind blows.	風の吹く向き。
+Steepness	角度
+Flat and far, or straight up. 45° goes the furthest.	低く遠くへ、または真上へ。45°がいちばん遠くへ飛ぶ。
 
 # ==== In the game: the job's card at the top left
 New job	新しいジョブ
@@ -554,6 +665,8 @@ Place something, or begin with a whole job	何かを置くか、完成したジ�
 Nothing to do in it yet	まだやることがない
 nothing to do yet	まだやることがない
 Give it a goal: a checkpoint, a capture zone, cargo with a delivery point, or enemies to beat	目標を設定しよう：チェックポイント、制圧ゾーン、配達先つきの荷物、倒すべき敵など
+The tar comes after you	タールが追ってくる
+The tar rises	タールが上昇
 
 # ==== In the game: what the keys do while building (the line at the bottom, and the card on H)
 Pick up	持ち上げる
@@ -840,6 +953,43 @@ Lost cargo	失われた荷物
 The long night	長い夜
 Last light	最後の光
 No way back	後戻りはできない
+no tar	タールなし
+the tar rises	タールが上昇する
+the ground is tar	地面がタール
+the tar comes from the start	タールがスタートから来る
+the tar comes {#1} m a minute	タールが毎分{#1}mで迫る
+the tar rises {#1} m a minute	タールが毎分{#1}mで上昇する
+the tar begins to rise after {#1} s	{#1}秒後にタールが上昇し始める
+the tar begins {#1} m over the start	タールはスタートの{#1}m上から始まる
+set tar rises, ground or spreads first	先に set tar rises, ground, spreads を設定
+set tar spreads first	先に set tar spreads を設定
+tar that spreads does not rise	広がるタールは上昇しない
+tarspread: 10 to 6000 metres a minute	tarspread：毎分10〜6000m
+tarrise: 1 to 600 metres a minute	tarrise：毎分1〜600m
+tarwait: 0 to 3600 seconds	tarwait：0〜3600秒
+tarfrom: -1000 to 2999 metres over the start	tarfrom：スタートの上-1000〜2999m
+a match for points ends with the points	ポイント戦はポイントで終わる
+the last one standing wins	最後まで残った人が勝つ
+no last one standing	最後の1人ルールなし
+leaps of {#1} m	{#1}mの大ジャンプ
+no leaps	大ジャンプなし
+leap: 0 for none, or 10 to 1000 m	leap：0でなし、または10〜1000m
+{#1} more leap in the air	空中であと{#1}回大ジャンプ
+{#1} more leaps in the air	空中であと{#1}回大ジャンプ
+no leaps in the air	空中の大ジャンプなし
+again: 0 to 5	again：0〜5
+again: set the leaps first	again：先にleapを設定
+everyone can glide	全員が滑空できる
+nobody glides	誰も滑空しない
+everyone is their own size	全員がそのままの大きさ
+everyone is {#1} percent of their size	全員が元の大きさの{#1}パーセント
+body: 25 to 600 percent of a porter	body：ポーターの25〜600パーセント
+whoever starts it is a giant	始めた人が巨人になる
+nobody is a giant	巨人はいない
+giant: 0 for nobody, or 150 to 800 percent of a porter	giant：0でなし、またはポーターの150〜800パーセント
+at most 64 forces	力場は最大64個
+it stands in the air	空中に立つ
+it is on the ground	地面にある
 
 # ==== In the game: the shelf that saves and shares, and what a thing in the job does
 Publish	公開
@@ -1153,6 +1303,57 @@ together	合計
 left	残り
 over	終了
 The time is over	時間切れ
+Hold, look where you want to go, let go	長押しして行きたい方を見て、離す
+Again in the air	空中でもう一度
+Hold on the way down to glide	降下中に長押しで滑空
+Fire	発射
+Climb out	降りる
+Throw yourself out	飛び出す
+Changes its shape	変形
+On the road	道路用
+Giant wheels	巨大ホイール
+On air	ホバー
+Booster	ブースター
+Stick back	スティックを手前に引く
+Take off, once the wings are out	翼を出したら離陸
+Climb on its back	背中に乗る
+Ride along	同乗する
+Be the monster	モンスターになる
+Get off	降りる
+Leave it	離れる
+Left mouse button	マウス左ボタン
+Right mouse button	マウス右ボタン
+Wheel	ホイール
+Space / C	Space / C
+Up and down	上下
+Nearer, farther	近く、遠く
+Strike	攻撃
+Tail	尻尾
+Leap	跳躍
+Crash	激突
+Breach	ブリーチ
+Throw a rock	岩を投げる
+Lash out	薙ぎ払う
+Rear up	立ち上がる
+It does not let you: {1}.	受け付けない：{1}。
+the camera is not ready	カメラの準備ができていない
+nobody can lead that kind	その種類は誰も操れない
+there is no monster	モンスターがいない
+its place does not read	位置を読み取れない
+its animations are not found	アニメーションが見つからない
+The tar comes in {#1}	タールまで{#1}
+The tar {#1} behind you	タールは{#1}後ろ
+The tar {#1} below you	タールは{#1}下
+The ground turns to tar in {#1}	{#1}後に地面がタールに変わる
+Stay off the bare ground	むき出しの地面に降りないで
+You are in the tar	タールの中
+The tar has you: get out of it!	タールに捕まった：脱出して！
+taken by the tar	タールに飲まれた
+You are the giant. Whoever gets under your feet is thrown.	あなたは巨人。足の下に入った人は投げ飛ばされる。
+{1} is the giant. Stay out from under those feet.	{1}が巨人。その足の下に入らないで。
+One of the others	ほかの1人
+trampled by the giant	巨人に踏まれた
+struck down	倒された
 Go to the start	スタートへ行く
 Go to the start: {#1} m	スタートへ行く：{#1}m
 Reach {1}	{1}に到達する
@@ -1763,6 +1964,10 @@ Saved: {#1} likes.	保存しました：{#1}いいね。
 Host a game	ゲームをホスト
 Join a friend	友だちに参加
 The normal game	通常のゲーム
+{1} has not started the game yet. Look at its window: it may be updating the game, copying saves from the cloud, or waiting for an answer from you.	{1}はまだゲームを起動していません。ウィンドウを確認してください。ゲームの更新中、クラウドからセーブをコピー中、またはあなたの返答を待っている可能性があります。
+The game did not start. Start it once from {1} by itself, to see that it runs, and close it again. Then press Play here.	ゲームが起動しませんでした。まず{1}から単独で一度起動して、動くことを確認し、閉じてください。そのあと、ここで「プレイ」を押してください。
+The game took more than two minutes to start, so it runs as the ordinary game, without OpenStrand. Close it and press Play again.	ゲームの起動に2分以上かかったため、OpenStrandなしの通常のゲームとして動いています。閉じて、もう一度「プレイ」を押してください。
+The game runs, but without OpenStrand. Close it and press Play again. If that does not help, a virus scanner may have removed OpenStrand's file from the game's folder: run Setup again, which puts it back.	ゲームは動いていますが、OpenStrandはありません。閉じて、もう一度「プレイ」を押してください。改善しない場合、ウイルス対策ソフトがゲームフォルダのOpenStrandのファイルを削除した可能性があります：セットアップをもう一度実行すれば元に戻ります。
 
 # ==== Launcher: starting and joining (messages)
 {1} launch requested using separate co-op saves.	{1}の起動を要求しました（別のコープ用セーブを使用）。

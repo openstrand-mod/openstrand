@@ -332,6 +332,44 @@ YOU CAN SET
 {#1} {2}
 {#1} of {#2}
 
+# forces: places that pull, push and throw
+Forces
+Low gravity
+High gravity
+Gravity well
+Repulsor
+Updraft
+Slipstream
+Launch pad
+Cannon
+Everyone weighs next to nothing here. Jumps go high, falls are slow.
+Everyone weighs far more here. Leaps are short.
+Drags everyone in to its middle. A jump throws them out again, in the direction they look.
+Pushes everyone away from its middle.
+Rising air that carries everyone up.
+A wind the way it points. Ride it for speed.
+Throws whoever steps or drives on it. The arc shows how far.
+Climb in, look where you want to go, and fire yourself there.
+Sky gate
+A ring in the air that everyone has to go through. It floats before you: fly the course and leave one at every turn.
+# ready jobs with the wild things in them; Wild is the word for that sort
+Wild
+Sky race
+A truck with jets and wings, and eight gates in the air.
+The floor is tar
+Half a minute, then all the ground is tar. Slabs of road in the sky, leaps from one to the next. The last one standing wins.
+Outrun the tar
+A wave of tar comes from the start and does not stop. Trikes, four checkpoints, and no way back.
+Ride the whale
+A whale to climb on, and five gates in the air. Whoever is quickest flies it, the others sit behind.
+One of you is the titan
+One player becomes the titan. The others have ten minutes to bring it down.
+One giant against all
+Whoever starts it is five times as large, the others are small. Stay out from under those feet. The last one standing wins.
+Cannonballs
+Three cannons, three landing places. Whoever misses walks.
+The long train
+One truck, ten floating wagons, and bends. The delivery is not the hard part.
 # ==== In the game: the settings of a thing, and of the whole job (the panel on the right)
 How many
 Spread
@@ -533,6 +571,87 @@ A song
 {1}. It begins for each player who walks in.
 {1}. It begins for each player who reaches this checkpoint.
 
+# who leads a monster of the job
+Who leads it
+Its own mind. Or whoever climbs on its back and rides it. Or one player is the monster, and the others fight it.
+Its own mind
+Who climbs on it
+A player is it
+# tar that comes over the land
+The ground is tar
+It rises
+It comes after you
+Turns the land to tar while they play. Whoever it has for a moment is out.
+All bare ground. Rocks, buildings and whatever you place are safe.
+Higher and higher. Whoever has it over their head is out.
+From the start over the land, faster than you can walk if you like.
+{#1} m/min
+100 is a slow walk, 300 a run, 1000 a truck at 60 km/h.
+Over the ground it lies on, so that no rock is safe for long.
+Ten metres a minute is a walk uphill.
+It waits
+So long after the start it comes.
+So far under the start.
+So far over the start.
+Last one standing
+The race is over when only one is left, and that one has won.
+# what everyone can do in the job, and how large they are
+Leaps
+Hold the jump button, and you leap as far as this. Nobody is hurt by a fall.
+Leaps in the air
+How many more before you have to land.
+Gliding
+Hold the jump button on the way down.
+Everyone's size
+Tiny
+Small
+As they are
+Large
+Giants
+Harder to see, and harder to hit.
+Steps as long as their legs, and a view from up there.
+Their bodies and all they carry.
+One of them is a giant
+Nobody
+Three times
+Five times
+Eight times
+Whoever starts the job. Anyone under the giant's feet is thrown, and loses blood.
+# a gate in the air
+From its middle to its rim.
+In the air
+A ring to fly or leap through, instead of a place on the ground.
+How high its middle is over the ground.
+Which way it is gone through. Either side counts.
+How steeply the way through leads up. 90° lies flat: jump through it.
+# a vehicle with more than an engine
+Jets
+How hard they push while the booster is held. There is no top speed.
+Wings
+They fold out at a press. Fast enough, it flies.
+Hovers
+On a cushion of air: over rocks, rivers and snow.
+Changes shape
+One at a time: M goes from the road to giant wheels, to the cushion, to the wings.
+Wagons
+A train floats along behind it. Too fast into a bend, and the last ones are gone.
+Wheels
+How large they are. From twice their size on it climbs what stops every truck.
+Its own
+# a force
+How far it reaches from its middle.
+Weight
+What everyone weighs here. 100% is as usual, 17% as on the moon.
+Throws
+How far, over flat ground. The arc shows it.
+Strength
+{#1} m/s
+How fast it takes everyone along.
+Which way it throws.
+Which way it points. Whoever is in it aims where they like.
+Which way the wind blows.
+Steepness
+Flat and far, or straight up. 45° goes the furthest.
 # ==== In the game: the job's card at the top left
 New job
 Hostile race
@@ -551,6 +670,8 @@ Nothing to do in it yet
 nothing to do yet
 Give it a goal: a checkpoint, a capture zone, cargo with a delivery point, or enemies to beat
 
+The tar comes after you
+The tar rises
 # ==== In the game: what the keys do while building (the line at the bottom, and the card on H)
 Pick up
 No ground here
@@ -838,6 +959,43 @@ The long night
 Last light
 No way back
 
+no tar
+the tar rises
+the ground is tar
+the tar comes from the start
+the tar comes {#1} m a minute
+the tar rises {#1} m a minute
+the tar begins to rise after {#1} s
+the tar begins {#1} m over the start
+set tar rises, ground or spreads first
+set tar spreads first
+tar that spreads does not rise
+tarspread: 10 to 6000 metres a minute
+tarrise: 1 to 600 metres a minute
+tarwait: 0 to 3600 seconds
+tarfrom: -1000 to 2999 metres over the start
+a match for points ends with the points
+the last one standing wins
+no last one standing
+leaps of {#1} m
+no leaps
+leap: 0 for none, or 10 to 1000 m
+{#1} more leap in the air
+{#1} more leaps in the air
+no leaps in the air
+again: 0 to 5
+again: set the leaps first
+everyone can glide
+nobody glides
+everyone is their own size
+everyone is {#1} percent of their size
+body: 25 to 600 percent of a porter
+whoever starts it is a giant
+nobody is a giant
+giant: 0 for nobody, or 150 to 800 percent of a porter
+at most 64 forces
+it stands in the air
+it is on the ground
 # ==== In the game: the shelf that saves and shares, and what a thing in the job does
 Publish
 Publish again
@@ -1151,6 +1309,61 @@ together
 left
 over
 The time is over
+# what the keys do: leaping, flying, a machine, a monster
+Hold, look where you want to go, let go
+Again in the air
+Hold on the way down to glide
+Fire
+Climb out
+Throw yourself out
+Changes its shape
+On the road
+Giant wheels
+On air
+Booster
+Stick back
+Take off, once the wings are out
+Climb on its back
+Ride along
+Be the monster
+Get off
+Leave it
+Left mouse button
+Right mouse button
+Wheel
+Space / C
+Up and down
+Nearer, farther
+# what a monster does at a press
+Strike
+Tail
+Leap
+Crash
+Breach
+Throw a rock
+Lash out
+Rear up
+It does not let you: {1}.
+the camera is not ready
+nobody can lead that kind
+there is no monster
+its place does not read
+its animations are not found
+# tar in a run: the line under the clock
+The tar comes in {#1}
+The tar {#1} behind you
+The tar {#1} below you
+The ground turns to tar in {#1}
+Stay off the bare ground
+You are in the tar
+The tar has you: get out of it!
+taken by the tar
+# a giant in a run; {1} is a player
+You are the giant. Whoever gets under your feet is thrown.
+{1} is the giant. Stay out from under those feet.
+One of the others
+trampled by the giant
+struck down
 # what to do now, beside the clock; the distance stands under it
 Go to the start
 Go to the start: {#1} m
@@ -1741,6 +1954,11 @@ Saved: {#1} likes.
 Host a game
 Join a friend
 The normal game
+# the game does not come, or comes without OpenStrand; {1} is the store it starts from (Steam, Epic Games Store, Xbox)
+{1} has not started the game yet. Look at its window: it may be updating the game, copying saves from the cloud, or waiting for an answer from you.
+The game did not start. Start it once from {1} by itself, to see that it runs, and close it again. Then press Play here.
+The game took more than two minutes to start, so it runs as the ordinary game, without OpenStrand. Close it and press Play again.
+The game runs, but without OpenStrand. Close it and press Play again. If that does not help, a virus scanner may have removed OpenStrand's file from the game's folder: run Setup again, which puts it back.
 # ==== Launcher: starting and joining (messages)
 {1} launch requested using separate co-op saves.
 Paste the group invite your friend sent you first (it starts with DSG-), or their openstrand:// link.

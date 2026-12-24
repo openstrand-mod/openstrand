@@ -332,6 +332,42 @@ YOU CAN SET	설정 가능
 {1} x{#2}	{1} x{#2}
 {#1} {2}	{#1} {2}
 {#1} of {#2}	{#1}/{#2}
+Forces	힘
+Low gravity	저중력
+High gravity	고중력
+Gravity well	중력 우물
+Repulsor	반발기
+Updraft	상승 기류
+Slipstream	순풍
+Launch pad	발사대
+Cannon	대포
+Everyone weighs next to nothing here. Jumps go high, falls are slow.	여기서는 모두가 거의 무게가 없어요. 점프는 높고 낙하는 느려요.
+Everyone weighs far more here. Leaps are short.	여기서는 모두가 훨씬 무거워져요. 도약이 짧아요.
+Drags everyone in to its middle. A jump throws them out again, in the direction they look.	모두를 가운데로 끌어당겨요. 점프하면 보고 있는 방향으로 다시 튕겨 나가요.
+Pushes everyone away from its middle.	모두를 가운데에서 밀어내요.
+Rising air that carries everyone up.	모두를 위로 실어 올리는 상승 기류.
+A wind the way it points. Ride it for speed.	가리키는 방향으로 부는 바람. 타면 빨라져요.
+Throws whoever steps or drives on it. The arc shows how far.	밟거나 올라타고 달리는 사람을 던져요. 호의 길이가 거리를 보여줘요.
+Climb in, look where you want to go, and fire yourself there.	들어가서 가고 싶은 곳을 바라보고, 몸을 쏘아 보내요.
+Sky gate	하늘 관문
+A ring in the air that everyone has to go through. It floats before you: fly the course and leave one at every turn.	모두가 지나가야 하는 공중의 고리. 눈앞에 떠 있어요. 코스를 날면서 꺾이는 곳마다 하나씩 남겨 두세요.
+Wild	와일드
+Sky race	하늘 경주
+A truck with jets and wings, and eight gates in the air.	제트와 날개가 달린 트럭, 그리고 공중의 관문 여덟 개.
+The floor is tar	바닥은 타르
+Half a minute, then all the ground is tar. Slabs of road in the sky, leaps from one to the next. The last one standing wins.	삼십 초 뒤에 땅이 모두 타르가 돼요. 하늘에 뜬 도로 판자들, 하나에서 다음으로 도약해요. 마지막까지 서 있는 사람이 이겨요.
+Outrun the tar	타르를 따돌려라
+A wave of tar comes from the start and does not stop. Trikes, four checkpoints, and no way back.	출발점에서 타르의 파도가 밀려와 멈추지 않아요. 트라이크, 체크포인트 넷, 돌아갈 길은 없어요.
+Ride the whale	고래를 타라
+A whale to climb on, and five gates in the air. Whoever is quickest flies it, the others sit behind.	올라탈 수 있는 고래와 공중의 관문 다섯 개. 가장 빠른 사람이 몰고, 나머지는 뒤에 앉아요.
+One of you is the titan	한 명은 타이탄
+One player becomes the titan. The others have ten minutes to bring it down.	한 명이 타이탄이 돼요. 나머지는 십 분 안에 쓰러뜨려야 해요.
+One giant against all	거인 하나 대 모두
+Whoever starts it is five times as large, the others are small. Stay out from under those feet. The last one standing wins.	시작한 사람은 다섯 배로 커지고, 나머지는 작아져요. 그 발 밑에는 가지 마요. 마지막까지 서 있는 사람이 이겨요.
+Cannonballs	대포알
+Three cannons, three landing places. Whoever misses walks.	대포 세 대, 착지 지점 세 곳. 빗나가면 걸어가요.
+The long train	기나긴 열차
+One truck, ten floating wagons, and bends. The delivery is not the hard part.	트럭 한 대, 떠 있는 화차 열 칸, 그리고 커브. 배달은 어려운 부분이 아니에요.
 
 # ==== In the game: the settings of a thing, and of the whole job (the panel on the right)
 How many	몇 개
@@ -533,6 +569,81 @@ Song	노래
 A song	노래 하나
 {1}. It begins for each player who walks in.	{1}. 들어서는 플레이어마다 시작돼요.
 {1}. It begins for each player who reaches this checkpoint.	{1}. 이 체크포인트에 도착한 플레이어마다 시작돼요.
+Who leads it	누가 조종할까
+Its own mind. Or whoever climbs on its back and rides it. Or one player is the monster, and the others fight it.	스스로 움직여요. 아니면 등에 올라타서 몰아요. 아니면 한 명이 몬스터가 되고 나머지가 맞서 싸워요.
+Its own mind	스스로 움직임
+Who climbs on it	올라타는 사람
+A player is it	플레이어가 몬스터
+The ground is tar	땅이 타르
+It rises	차오름
+It comes after you	쫓아옴
+Turns the land to tar while they play. Whoever it has for a moment is out.	플레이하는 동안 땅을 타르로 바꿔요. 잠깐이라도 잡히면 탈락해요.
+All bare ground. Rocks, buildings and whatever you place are safe.	맨땅 전부. 바위, 건물, 직접 놓은 것은 안전해요.
+Higher and higher. Whoever has it over their head is out.	점점 높아져요. 머리 위까지 차면 탈락해요.
+From the start over the land, faster than you can walk if you like.	출발점부터 땅 위로, 원하면 걷는 것보다 빠르게.
+{#1} m/min	{#1} m/분
+100 is a slow walk, 300 a run, 1000 a truck at 60 km/h.	100은 느린 걸음, 300은 달리기, 1000은 시속 60km의 트럭.
+Over the ground it lies on, so that no rock is safe for long.	깔린 땅 위로 와서 어떤 바위도 오래 안전하지 않아요.
+Ten metres a minute is a walk uphill.	분당 10미터는 오르막을 걷는 속도예요.
+It waits	기다림
+So long after the start it comes.	시작하고 이만큼 지나면 와요.
+So far under the start.	출발점에서 이만큼 아래.
+So far over the start.	출발점에서 이만큼 위.
+Last one standing	마지막 생존자
+The race is over when only one is left, and that one has won.	한 명만 남으면 경주가 끝나고, 그 사람이 이겨요.
+Leaps	도약
+Hold the jump button, and you leap as far as this. Nobody is hurt by a fall.	점프 버튼을 누르고 있으면 이만큼 멀리 도약해요. 떨어져도 다치지 않아요.
+Leaps in the air	공중 도약
+How many more before you have to land.	착지하기 전에 몇 번 더 할 수 있는지.
+Gliding	활공
+Hold the jump button on the way down.	떨어지는 동안 점프 버튼을 누르고 있어요.
+Everyone's size	모두의 크기
+Tiny	아주 작게
+Small	작게
+As they are	그대로
+Large	크게
+Giants	거인
+Harder to see, and harder to hit.	눈에 띄기 어렵고 맞히기도 어려워요.
+Steps as long as their legs, and a view from up there.	다리만큼 긴 걸음, 그리고 높은 곳에서 보는 시야.
+Their bodies and all they carry.	몸과 지니고 있는 모든 것.
+One of them is a giant	한 명이 거인
+Nobody	아무도 없음
+Three times	세 배
+Five times	다섯 배
+Eight times	여덟 배
+Whoever starts the job. Anyone under the giant's feet is thrown, and loses blood.	작업을 시작한 사람. 거인의 발 밑에 있으면 날아가고 피를 잃어요.
+From its middle to its rim.	가운데에서 테두리까지.
+In the air	공중
+A ring to fly or leap through, instead of a place on the ground.	땅 위의 지점 대신, 날거나 도약해서 통과하는 고리.
+How high its middle is over the ground.	가운데가 땅에서 얼마나 높은지.
+Which way it is gone through. Either side counts.	어느 방향으로 통과하는지. 어느 쪽이든 인정돼요.
+How steeply the way through leads up. 90° lies flat: jump through it.	통과하는 길이 얼마나 가파르게 위로 향하는지. 90°는 평평해요. 점프해서 통과해요.
+Jets	제트
+How hard they push while the booster is held. There is no top speed.	부스터를 누르는 동안 얼마나 세게 밀어요. 최고 속도는 없어요.
+Wings	날개
+They fold out at a press. Fast enough, it flies.	누르면 펼쳐져요. 충분히 빠르면 날아요.
+Hovers	호버
+On a cushion of air: over rocks, rivers and snow.	공기 쿠션 위에서. 바위, 강, 눈 위를 지나요.
+Changes shape	모양 바꿈
+One at a time: M goes from the road to giant wheels, to the cushion, to the wings.	차례로: M을 누르면 도로에서 거대 바퀴, 쿠션, 날개로 바뀌어요.
+Wagons	화차
+A train floats along behind it. Too fast into a bend, and the last ones are gone.	뒤로 열차가 떠서 따라와요. 커브에서 너무 빠르면 마지막 칸들이 떨어져 나가요.
+Wheels	바퀴
+How large they are. From twice their size on it climbs what stops every truck.	얼마나 큰지. 두 배 크기부터는 모든 트럭이 멈추는 곳을 올라가요.
+Its own	기본
+How far it reaches from its middle.	가운데에서 얼마나 멀리 미치는지.
+Weight	무게
+What everyone weighs here. 100% is as usual, 17% as on the moon.	여기서 모두의 무게. 100%는 평소와 같고, 17%는 달과 같아요.
+Throws	던짐
+How far, over flat ground. The arc shows it.	평지에서 얼마나 멀리. 호가 그것을 보여줘요.
+Strength	세기
+{#1} m/s	{#1} m/s
+How fast it takes everyone along.	모두를 얼마나 빠르게 데려가는지.
+Which way it throws.	어느 쪽으로 던지는지.
+Which way it points. Whoever is in it aims where they like.	어느 쪽을 향하는지. 안에 있는 사람은 원하는 곳을 겨냥해요.
+Which way the wind blows.	바람이 어느 쪽으로 부는지.
+Steepness	가파름
+Flat and far, or straight up. 45° goes the furthest.	평평하고 멀리, 또는 똑바로 위로. 45°가 가장 멀리 가요.
 
 # ==== In the game: the job's card at the top left
 New job	새 임무
@@ -551,6 +662,8 @@ Place something, or begin with a whole job	무언가를 놓거나, 완성된 임
 Nothing to do in it yet	아직 할 일이 없어요
 nothing to do yet	아직 할 일 없음
 Give it a goal: a checkpoint, a capture zone, cargo with a delivery point, or enemies to beat	목표를 정해요: 체크포인트, 점령 구역, 배달 지점이 있는 화물, 또는 쓰러뜨릴 적
+The tar comes after you	타르가 쫓아와요
+The tar rises	타르가 차올라요
 
 # ==== In the game: what the keys do while building (the line at the bottom, and the card on H)
 Pick up	집기
@@ -837,6 +950,43 @@ Lost cargo	잃어버린 화물
 The long night	긴 밤
 Last light	마지막 빛
 No way back	돌아갈 길은 없다
+no tar	타르 없음
+the tar rises	타르가 차올라요
+the ground is tar	땅이 타르예요
+the tar comes from the start	타르가 출발점에서 와요
+the tar comes {#1} m a minute	타르가 분당 {#1}미터로 와요
+the tar rises {#1} m a minute	타르가 분당 {#1}미터로 차올라요
+the tar begins to rise after {#1} s	타르는 {#1}초 뒤에 차오르기 시작해요
+the tar begins {#1} m over the start	타르는 출발점 {#1}미터 위에서 시작해요
+set tar rises, ground or spreads first	먼저 설정: set tar rises, ground, spreads
+set tar spreads first	먼저 설정: set tar spreads
+tar that spreads does not rise	퍼지는 타르는 차오르지 않아요
+tarspread: 10 to 6000 metres a minute	tarspread: 분당 10~6000미터
+tarrise: 1 to 600 metres a minute	tarrise: 분당 1~600미터
+tarwait: 0 to 3600 seconds	tarwait: 0~3600초
+tarfrom: -1000 to 2999 metres over the start	tarfrom: 출발점 위 -1000~2999미터
+a match for points ends with the points	점수 대결은 점수로 끝나요
+the last one standing wins	마지막까지 서 있는 사람이 이겨요
+no last one standing	마지막 생존자 없음
+leaps of {#1} m	{#1}m 도약
+no leaps	도약 없음
+leap: 0 for none, or 10 to 1000 m	leap: 0은 없음, 또는 10~1000 m
+{#1} more leap in the air	공중에서 {#1}번 더 도약
+{#1} more leaps in the air	공중에서 {#1}번 더 도약
+no leaps in the air	공중 도약 없음
+again: 0 to 5	again: 0~5
+again: set the leaps first	again: 먼저 도약을 설정해요
+everyone can glide	모두 활공할 수 있어요
+nobody glides	아무도 활공하지 못해요
+everyone is their own size	모두 원래 크기예요
+everyone is {#1} percent of their size	모두 원래 크기의 {#1}퍼센트예요
+body: 25 to 600 percent of a porter	body: 포터의 25~600퍼센트
+whoever starts it is a giant	시작한 사람이 거인이에요
+nobody is a giant	아무도 거인이 아니에요
+giant: 0 for nobody, or 150 to 800 percent of a porter	giant: 0은 없음, 또는 포터의 150~800퍼센트
+at most 64 forces	최대 64개의 힘
+it stands in the air	공중에 서 있어요
+it is on the ground	땅 위에 있어요
 
 # ==== In the game: the shelf that saves and shares, and what a thing in the job does
 Publish	공개
@@ -1150,6 +1300,57 @@ together	함께
 left	남음
 over	끝
 The time is over	시간이 끝났어요
+Hold, look where you want to go, let go	누르고, 가고 싶은 곳을 보고, 놓아요
+Again in the air	공중에서 다시
+Hold on the way down to glide	떨어지는 동안 누르면 활공
+Fire	발사
+Climb out	밖으로 나가기
+Throw yourself out	몸을 던지기
+Changes its shape	모양 바꾸기
+On the road	도로
+Giant wheels	거대 바퀴
+On air	공기 쿠션
+Booster	부스터
+Stick back	스틱 뒤로
+Take off, once the wings are out	날개가 펼쳐지면 이륙
+Climb on its back	등에 올라타기
+Ride along	함께 타기
+Be the monster	몬스터 되기
+Get off	내리기
+Leave it	떠나기
+Left mouse button	마우스 왼쪽 버튼
+Right mouse button	마우스 오른쪽 버튼
+Wheel	휠
+Space / C	스페이스 / C
+Up and down	위아래
+Nearer, farther	가깝게, 멀리
+Strike	공격
+Tail	꼬리
+Leap	도약
+Crash	내려찍기
+Breach	솟구치기
+Throw a rock	바위 던지기
+Lash out	촉수 난타
+Rear up	일어서기
+It does not let you: {1}.	허락하지 않아요: {1}.
+the camera is not ready	카메라가 준비되지 않았어요
+nobody can lead that kind	그런 종류는 조종할 수 없어요
+there is no monster	몬스터가 없어요
+its place does not read	위치를 읽을 수 없어요
+its animations are not found	애니메이션을 찾을 수 없어요
+The tar comes in {#1}	타르가 {#1} 뒤에 와요
+The tar {#1} behind you	타르가 {#1} 뒤에 있어요
+The tar {#1} below you	타르가 {#1} 아래에 있어요
+The ground turns to tar in {#1}	땅이 {#1} 뒤에 타르로 변해요
+Stay off the bare ground	맨땅에서 벗어나요
+You are in the tar	타르 속에 있어요
+The tar has you: get out of it!	타르에 잡혔어요. 빠져나와요!
+taken by the tar	타르에 삼켜짐
+You are the giant. Whoever gets under your feet is thrown.	당신이 거인이에요. 발 밑에 들어온 사람은 날아가요.
+{1} is the giant. Stay out from under those feet.	{1}이(가) 거인이에요. 그 발 밑에는 가지 마요.
+One of the others	다른 사람 중 한 명
+trampled by the giant	거인에게 짓밟힘
+struck down	쓰러짐
 Go to the start	출발점으로 가기
 Go to the start: {#1} m	출발점으로 가기: {#1} m
 Reach {1}	{1}에 도착
@@ -1760,6 +1961,10 @@ Saved: {#1} likes.	저장했어요: 좋아요 {#1}개.
 Host a game	게임 호스트
 Join a friend	친구 게임 참가
 The normal game	일반 게임
+{1} has not started the game yet. Look at its window: it may be updating the game, copying saves from the cloud, or waiting for an answer from you.	{1}이(가) 아직 게임을 시작하지 않았어요. 그 창을 확인해요. 게임을 업데이트하거나, 클라우드에서 저장 파일을 복사하거나, 당신의 답을 기다리고 있을 수 있어요.
+The game did not start. Start it once from {1} by itself, to see that it runs, and close it again. Then press Play here.	게임이 시작되지 않았어요. {1}에서 직접 한 번 시작해 실행되는지 확인하고 다시 닫아요. 그런 다음 여기서 플레이를 눌러요.
+The game took more than two minutes to start, so it runs as the ordinary game, without OpenStrand. Close it and press Play again.	게임 시작에 2분 넘게 걸려서 OpenStrand 없는 일반 게임으로 실행돼요. 닫고 플레이를 다시 눌러요.
+The game runs, but without OpenStrand. Close it and press Play again. If that does not help, a virus scanner may have removed OpenStrand's file from the game's folder: run Setup again, which puts it back.	게임은 실행되지만 OpenStrand가 없어요. 닫고 플레이를 다시 눌러요. 그래도 안 되면 바이러스 백신이 게임 폴더에서 OpenStrand 파일을 지웠을 수 있어요. 설치 프로그램을 다시 실행하면 파일이 복구돼요.
 
 # ==== Launcher: starting and joining (messages)
 {1} launch requested using separate co-op saves.	{1} 실행을 요청했어요. 별도의 협동 저장 파일을 써요.

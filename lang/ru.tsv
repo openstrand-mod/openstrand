@@ -332,6 +332,42 @@ YOU CAN SET	МОЖНО ЗАДАТЬ
 {1} x{#2}	{1} x{#2}
 {#1} {2}	{#1} {2}
 {#1} of {#2}	{#1} из {#2}
+Forces	Силы
+Low gravity	Малая гравитация
+High gravity	Большая гравитация
+Gravity well	Гравитационный колодец
+Repulsor	Отталкиватель
+Updraft	Восходящий поток
+Slipstream	Попутный ветер
+Launch pad	Стартовая площадка
+Cannon	Пушка
+Everyone weighs next to nothing here. Jumps go high, falls are slow.	Здесь все почти ничего не весят. Прыжки высокие, падение медленное.
+Everyone weighs far more here. Leaps are short.	Здесь все весят намного больше. Прыжки короткие.
+Drags everyone in to its middle. A jump throws them out again, in the direction they look.	Затягивает всех к своему центру. Прыжок выбрасывает обратно, в сторону взгляда.
+Pushes everyone away from its middle.	Отталкивает всех от своего центра.
+Rising air that carries everyone up.	Поднимающийся воздух, который несёт всех вверх.
+A wind the way it points. Ride it for speed.	Ветер в указанную сторону. Скользите по нему ради скорости.
+Throws whoever steps or drives on it. The arc shows how far.	Подбрасывает того, кто наступит или въедет на неё. Дуга показывает дальность.
+Climb in, look where you want to go, and fire yourself there.	Залезьте, посмотрите, куда хотите попасть, и выстрелите собой туда.
+Sky gate	Небесные ворота
+A ring in the air that everyone has to go through. It floats before you: fly the course and leave one at every turn.	Кольцо в воздухе, через которое должны пройти все. Оно парит перед вами: летите по трассе и оставляйте по одному на каждом повороте.
+Wild	Дикое
+Sky race	Небесная гонка
+A truck with jets and wings, and eight gates in the air.	Грузовик с реактивными двигателями и крыльями и восемь ворот в воздухе.
+The floor is tar	Пол — это смола
+Half a minute, then all the ground is tar. Slabs of road in the sky, leaps from one to the next. The last one standing wins.	Полминуты, и вся земля превращается в смолу. Плиты дороги в небе, прыжки с одной на другую. Побеждает последний выживший.
+Outrun the tar	Убегите от смолы
+A wave of tar comes from the start and does not stop. Trikes, four checkpoints, and no way back.	От старта идёт волна смолы и не останавливается. Трициклы, четыре контрольные точки и никакого пути назад.
+Ride the whale	Верхом на ките
+A whale to climb on, and five gates in the air. Whoever is quickest flies it, the others sit behind.	Кит, на которого можно забраться, и пять ворот в воздухе. Кто быстрее всех, тот летит на нём, остальные сидят сзади.
+One of you is the titan	Один из вас — титан
+One player becomes the titan. The others have ten minutes to bring it down.	Один игрок становится титаном. У остальных десять минут, чтобы его одолеть.
+One giant against all	Один великан против всех
+Whoever starts it is five times as large, the others are small. Stay out from under those feet. The last one standing wins.	Тот, кто начинает, становится в пять раз больше, остальные малы. Не попадайте под эти ноги. Побеждает последний выживший.
+Cannonballs	Пушечные ядра
+Three cannons, three landing places. Whoever misses walks.	Три пушки, три места приземления. Кто промахнулся, идёт пешком.
+The long train	Длинный поезд
+One truck, ten floating wagons, and bends. The delivery is not the hard part.	Один грузовик, десять парящих вагонов и повороты. Доставка здесь не самое трудное.
 
 # ==== In the game: the settings of a thing, and of the whole job (the panel on the right)
 How many	Сколько
@@ -533,6 +569,81 @@ Song	Песня
 A song	Какая-то песня
 {1}. It begins for each player who walks in.	{1}. Начинается для каждого игрока, который заходит.
 {1}. It begins for each player who reaches this checkpoint.	{1}. Начинается для каждого игрока, достигшего этой контрольной точки.
+Who leads it	Кто управляет
+Its own mind. Or whoever climbs on its back and rides it. Or one player is the monster, and the others fight it.	Свой разум. Или кто залезет ему на спину и поедет верхом. Или один игрок — монстр, а остальные с ним сражаются.
+Its own mind	Свой разум
+Who climbs on it	Кто залезет на него
+A player is it	Игрок — это он
+The ground is tar	Земля — смола
+It rises	Она поднимается
+It comes after you	Она идёт за вами
+Turns the land to tar while they play. Whoever it has for a moment is out.	Превращает землю в смолу, пока идёт игра. Кого она настигнет хоть на миг, тот выбывает.
+All bare ground. Rocks, buildings and whatever you place are safe.	Вся голая земля. Скалы, здания и то, что вы поставили, в безопасности.
+Higher and higher. Whoever has it over their head is out.	Всё выше и выше. Кто окажется под ней с головой, выбывает.
+From the start over the land, faster than you can walk if you like.	От старта по земле, хоть быстрее, чем вы ходите.
+{#1} m/min	{#1} м/мин
+100 is a slow walk, 300 a run, 1000 a truck at 60 km/h.	100 — медленный шаг, 300 — бег, 1000 — грузовик на 60 км/ч.
+Over the ground it lies on, so that no rock is safe for long.	По земле, на которой она лежит, так что ни одна скала не защитит надолго.
+Ten metres a minute is a walk uphill.	Десять метров в минуту — это подъём в гору пешком.
+It waits	Она ждёт
+So long after the start it comes.	Через столько после старта она приходит.
+So far under the start.	Столько ниже старта.
+So far over the start.	Столько выше старта.
+Last one standing	Последний выживший
+The race is over when only one is left, and that one has won.	Гонка заканчивается, когда остаётся только один, и он побеждает.
+Leaps	Прыжки
+Hold the jump button, and you leap as far as this. Nobody is hurt by a fall.	Удерживайте кнопку прыжка, и вы прыгнете вот на столько. От падения никто не пострадает.
+Leaps in the air	Прыжки в воздухе
+How many more before you have to land.	Сколько ещё можно сделать до приземления.
+Gliding	Планирование
+Hold the jump button on the way down.	Удерживайте кнопку прыжка при падении.
+Everyone's size	Размер всех
+Tiny	Крошечные
+Small	Маленькие
+As they are	Как есть
+Large	Большие
+Giants	Великаны
+Harder to see, and harder to hit.	Их труднее заметить и труднее поразить.
+Steps as long as their legs, and a view from up there.	Шаги длиной с ноги и вид оттуда сверху.
+Their bodies and all they carry.	Их тела и всё, что они несут.
+One of them is a giant	Один из них великан
+Nobody	Никто
+Three times	В три раза
+Five times	В пять раз
+Eight times	В восемь раз
+Whoever starts the job. Anyone under the giant's feet is thrown, and loses blood.	Тот, кто начинает работу. Любой под ногами великана отлетает и теряет кровь.
+From its middle to its rim.	От центра до края.
+In the air	В воздухе
+A ring to fly or leap through, instead of a place on the ground.	Кольцо, через которое нужно пролететь или прыгнуть, вместо места на земле.
+How high its middle is over the ground.	Как высоко его центр над землёй.
+Which way it is gone through. Either side counts.	С какой стороны его проходят. Засчитывается любая.
+How steeply the way through leads up. 90° lies flat: jump through it.	Насколько круто ведёт путь через него вверх. 90° лежит плашмя: прыгните через него.
+Jets	Реактивные двигатели
+How hard they push while the booster is held. There is no top speed.	Насколько сильно толкают, пока удерживается ускоритель. Максимальной скорости нет.
+Wings	Крылья
+They fold out at a press. Fast enough, it flies.	Раскладываются по нажатию. На достаточной скорости он летит.
+Hovers	Парит
+On a cushion of air: over rocks, rivers and snow.	На воздушной подушке: над скалами, реками и снегом.
+Changes shape	Меняет форму
+One at a time: M goes from the road to giant wheels, to the cushion, to the wings.	По очереди: M переключает с дороги на гигантские колёса, на подушку, на крылья.
+Wagons	Вагоны
+A train floats along behind it. Too fast into a bend, and the last ones are gone.	За ним плывёт поезд. Слишком быстро в поворот, и последние теряются.
+Wheels	Колёса
+How large they are. From twice their size on it climbs what stops every truck.	Насколько они большие. Начиная с двойного размера он берёт то, что останавливает любой грузовик.
+Its own	Обычные
+How far it reaches from its middle.	Как далеко достаёт от центра.
+Weight	Вес
+What everyone weighs here. 100% is as usual, 17% as on the moon.	Сколько все весят здесь. 100% как обычно, 17% как на Луне.
+Throws	Бросает
+How far, over flat ground. The arc shows it.	Как далеко над ровной землёй. Дуга показывает это.
+Strength	Сила
+{#1} m/s	{#1} м/с
+How fast it takes everyone along.	Как быстро он увлекает всех.
+Which way it throws.	В какую сторону бросает.
+Which way it points. Whoever is in it aims where they like.	Куда направлена. Кто внутри, целится куда хочет.
+Which way the wind blows.	В какую сторону дует ветер.
+Steepness	Крутизна
+Flat and far, or straight up. 45° goes the furthest.	Полого и далеко или прямо вверх. Дальше всего летит при 45°.
 
 # ==== In the game: the job's card at the top left
 New job	Новое задание
@@ -551,6 +662,8 @@ Place something, or begin with a whole job	Поставьте что-нибуд�
 Nothing to do in it yet	В нём пока нечего делать
 nothing to do yet	пока нечего делать
 Give it a goal: a checkpoint, a capture zone, cargo with a delivery point, or enemies to beat	Дайте ему цель: контрольную точку, зону захвата, груз с пунктом доставки или врагов
+The tar comes after you	Смола идёт за вами
+The tar rises	Смола поднимается
 
 # ==== In the game: what the keys do while building (the line at the bottom, and the card on H)
 Pick up	Взять
@@ -837,6 +950,43 @@ Lost cargo	Потерянный груз
 The long night	Долгая ночь
 Last light	Последний свет
 No way back	Пути назад нет
+no tar	нет смолы
+the tar rises	смола поднимается
+the ground is tar	земля — смола
+the tar comes from the start	смола идёт от старта
+the tar comes {#1} m a minute	смола идёт {#1} м в минуту
+the tar rises {#1} m a minute	смола поднимается на {#1} м в минуту
+the tar begins to rise after {#1} s	смола начинает подниматься через {#1} с
+the tar begins {#1} m over the start	смола начинается на {#1} м выше старта
+set tar rises, ground or spreads first	сначала задайте: set tar rises, ground, spreads
+set tar spreads first	сначала задайте: set tar spreads
+tar that spreads does not rise	растекающаяся смола не поднимается
+tarspread: 10 to 6000 metres a minute	tarspread: от 10 до 6000 метров в минуту
+tarrise: 1 to 600 metres a minute	tarrise: от 1 до 600 метров в минуту
+tarwait: 0 to 3600 seconds	tarwait: от 0 до 3600 секунд
+tarfrom: -1000 to 2999 metres over the start	tarfrom: от -1000 до 2999 метров над стартом
+a match for points ends with the points	матч на очки заканчивается очками
+the last one standing wins	побеждает последний выживший
+no last one standing	без последнего выжившего
+leaps of {#1} m	прыжки на {#1} м
+no leaps	без прыжков
+leap: 0 for none, or 10 to 1000 m	leap: 0 — нет, или от 10 до 1000 м
+{#1} more leap in the air	ещё {#1} прыжок в воздухе
+{#1} more leaps in the air	ещё прыжков в воздухе: {#1}
+no leaps in the air	без прыжков в воздухе
+again: 0 to 5	again: от 0 до 5
+again: set the leaps first	again: сначала задайте прыжки
+everyone can glide	все могут планировать
+nobody glides	никто не планирует
+everyone is their own size	у всех свой размер
+everyone is {#1} percent of their size	все — {#1} процентов своего размера
+body: 25 to 600 percent of a porter	body: от 25 до 600 процентов от курьера
+whoever starts it is a giant	тот, кто начинает, — великан
+nobody is a giant	никто не великан
+giant: 0 for nobody, or 150 to 800 percent of a porter	giant: 0 — никто, или от 150 до 800 процентов от курьера
+at most 64 forces	не больше 64 сил
+it stands in the air	стоит в воздухе
+it is on the ground	стоит на земле
 
 # ==== In the game: the shelf that saves and shares, and what a thing in the job does
 Publish	Опубликовать
@@ -1150,6 +1300,57 @@ together	вместе
 left	осталось
 over	окончено
 The time is over	Время вышло
+Hold, look where you want to go, let go	Удерживайте, смотрите, куда хотите, отпустите
+Again in the air	Снова в воздухе
+Hold on the way down to glide	Удерживайте при падении, чтобы планировать
+Fire	Огонь
+Climb out	Вылезти
+Throw yourself out	Выбросьте себя
+Changes its shape	Меняет форму
+On the road	На дороге
+Giant wheels	Гигантские колёса
+On air	По воздуху
+Booster	Ускоритель
+Stick back	Стик назад
+Take off, once the wings are out	Взлетайте, когда крылья раскрыты
+Climb on its back	Залезть ему на спину
+Ride along	Ехать вместе
+Be the monster	Стать монстром
+Get off	Слезть
+Leave it	Оставить
+Left mouse button	Левая кнопка мыши
+Right mouse button	Правая кнопка мыши
+Wheel	Колесо
+Space / C	Пробел / C
+Up and down	Вверх и вниз
+Nearer, farther	Ближе, дальше
+Strike	Удар
+Tail	Хвост
+Leap	Прыжок
+Crash	Удар телом
+Breach	Прорыв
+Throw a rock	Бросить камень
+Lash out	Удар всеми щупальцами
+Rear up	Встать на дыбы
+It does not let you: {1}.	Он вам не позволяет: {1}.
+the camera is not ready	камера не готова
+nobody can lead that kind	такого нельзя вести
+there is no monster	монстра нет
+its place does not read	его место не читается
+its animations are not found	его анимации не найдены
+The tar comes in {#1}	Смола придёт через {#1}
+The tar {#1} behind you	Смола позади вас: {#1}
+The tar {#1} below you	Смола ниже вас: {#1}
+The ground turns to tar in {#1}	Земля превратится в смолу через {#1}
+Stay off the bare ground	Не стойте на голой земле
+You are in the tar	Вы в смоле
+The tar has you: get out of it!	Смола вас держит: выбирайтесь!
+taken by the tar	поглощён смолой
+You are the giant. Whoever gets under your feet is thrown.	Вы великан. Кто окажется под вашими ногами, отлетит.
+{1} is the giant. Stay out from under those feet.	{1} — великан. Не попадайте под эти ноги.
+One of the others	Кто-то из остальных
+trampled by the giant	растоптан великаном
+struck down	сражён
 Go to the start	Идти к старту
 Go to the start: {#1} m	Идти к старту: {#1} м
 Reach {1}	Доберитесь до {1}
@@ -1760,6 +1961,10 @@ Saved: {#1} likes.	Сохранено лайков: {#1}.
 Host a game	Создать игру
 Join a friend	Присоединиться к другу
 The normal game	Обычная игра
+{1} has not started the game yet. Look at its window: it may be updating the game, copying saves from the cloud, or waiting for an answer from you.	{1} ещё не запустил игру. Посмотрите на его окно: возможно, он обновляет игру, копирует сохранения из облака или ждёт вашего ответа.
+The game did not start. Start it once from {1} by itself, to see that it runs, and close it again. Then press Play here.	Игра не запустилась. Один раз запустите её из {1} отдельно, чтобы проверить, что она работает, и снова закройте. Затем нажмите «Играть» здесь.
+The game took more than two minutes to start, so it runs as the ordinary game, without OpenStrand. Close it and press Play again.	Игра запускалась дольше двух минут, поэтому работает как обычная игра, без OpenStrand. Закройте её и снова нажмите «Играть».
+The game runs, but without OpenStrand. Close it and press Play again. If that does not help, a virus scanner may have removed OpenStrand's file from the game's folder: run Setup again, which puts it back.	Игра работает, но без OpenStrand. Закройте её и снова нажмите «Играть». Если не поможет, возможно, антивирус удалил файл OpenStrand из папки игры: снова запустите установщик, он вернёт его на место.
 
 # ==== Launcher: starting and joining (messages)
 {1} launch requested using separate co-op saves.	Запрошен запуск {1} с отдельными кооперативными сохранениями.

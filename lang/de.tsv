@@ -332,6 +332,42 @@ YOU CAN SET	EINSTELLBAR
 {1} x{#2}	{1} x{#2}
 {#1} {2}	{#1} {2}
 {#1} of {#2}	{#1} von {#2}
+Forces	Kräfte
+Low gravity	Geringe Schwerkraft
+High gravity	Hohe Schwerkraft
+Gravity well	Gravitationssog
+Repulsor	Abstoßer
+Updraft	Aufwind
+Slipstream	Luftstrom
+Launch pad	Schleuderplatte
+Cannon	Kanone
+Everyone weighs next to nothing here. Jumps go high, falls are slow.	Hier wiegt jeder fast nichts. Sprünge gehen hoch, Stürze sind langsam.
+Everyone weighs far more here. Leaps are short.	Hier wiegt jeder viel mehr. Riesensprünge sind kurz.
+Drags everyone in to its middle. A jump throws them out again, in the direction they look.	Zieht alle in seine Mitte. Ein Sprung wirft sie wieder hinaus, in ihre Blickrichtung.
+Pushes everyone away from its middle.	Stößt alle von seiner Mitte weg.
+Rising air that carries everyone up.	Aufsteigende Luft, die alle nach oben trägt.
+A wind the way it points. Ride it for speed.	Ein Wind in seiner Richtung. Nutze ihn für Tempo.
+Throws whoever steps or drives on it. The arc shows how far.	Schleudert alle, die darauf treten oder fahren. Der Bogen zeigt die Weite.
+Climb in, look where you want to go, and fire yourself there.	Steig ein, schau, wohin du willst, und feuere dich dorthin.
+Sky gate	Himmelstor
+A ring in the air that everyone has to go through. It floats before you: fly the course and leave one at every turn.	Ein Ring in der Luft, durch den alle hindurchmüssen. Er schwebt vor dir: Flieg die Strecke ab und lass an jeder Biegung einen zurück.
+Wild	Wild
+Sky race	Himmelsrennen
+A truck with jets and wings, and eight gates in the air.	Ein Truck mit Düsen und Flügeln und acht Toren in der Luft.
+The floor is tar	Der Boden ist Teer
+Half a minute, then all the ground is tar. Slabs of road in the sky, leaps from one to the next. The last one standing wins.	Eine halbe Minute, dann ist aller Boden Teer. Straßenplatten am Himmel, Riesensprünge von einer zur nächsten. Wer zuletzt steht, gewinnt.
+Outrun the tar	Dem Teer davonfahren
+A wave of tar comes from the start and does not stop. Trikes, four checkpoints, and no way back.	Eine Teerwelle kommt vom Start und hält nicht an. Threewheeler, vier Kontrollpunkte und kein Zurück.
+Ride the whale	Den Wal reiten
+A whale to climb on, and five gates in the air. Whoever is quickest flies it, the others sit behind.	Ein Wal zum Aufsteigen und fünf Tore in der Luft. Wer am schnellsten ist, fliegt ihn, die anderen sitzen hinten.
+One of you is the titan	Jemand von euch ist der Titan
+One player becomes the titan. The others have ten minutes to bring it down.	Eine Person wird zum Titan. Die anderen haben zehn Minuten, ihn zu Fall zu bringen.
+One giant against all	Ein Riese gegen alle
+Whoever starts it is five times as large, the others are small. Stay out from under those feet. The last one standing wins.	Wer startet, ist fünfmal so groß, die anderen sind klein. Bleib weg von diesen Füßen. Wer zuletzt steht, gewinnt.
+Cannonballs	Kanonenkugeln
+Three cannons, three landing places. Whoever misses walks.	Drei Kanonen, drei Landeplätze. Wer danebenliegt, geht zu Fuß.
+The long train	Der lange Zug
+One truck, ten floating wagons, and bends. The delivery is not the hard part.	Ein Truck, zehn schwebende Waggons und Kurven. Die Lieferung ist nicht das Schwere.
 
 # ==== In the game: the settings of a thing, and of the whole job (the panel on the right)
 How many	Wie viele
@@ -533,6 +569,81 @@ Song	Lied
 A song	Ein Lied
 {1}. It begins for each player who walks in.	{1}. Es beginnt für alle, die hineingehen.
 {1}. It begins for each player who reaches this checkpoint.	{1}. Es beginnt für alle, die diesen Kontrollpunkt erreichen.
+Who leads it	Wer es steuert
+Its own mind. Or whoever climbs on its back and rides it. Or one player is the monster, and the others fight it.	Es handelt selbst. Oder jemand klettert auf seinen Rücken und reitet es. Oder eine Person ist das Monster, und die anderen bekämpfen es.
+Its own mind	Eigener Wille
+Who climbs on it	Wer aufsteigt
+A player is it	Jemand spielt es
+The ground is tar	Der Boden ist Teer
+It rises	Er steigt
+It comes after you	Er kommt dir nach
+Turns the land to tar while they play. Whoever it has for a moment is out.	Verwandelt das Land beim Spielen in Teer. Wen er auch nur kurz erwischt, scheidet aus.
+All bare ground. Rocks, buildings and whatever you place are safe.	Aller blanke Boden. Felsen, Gebäude und alles, was du platzierst, sind sicher.
+Higher and higher. Whoever has it over their head is out.	Immer höher. Wer ihn über dem Kopf hat, scheidet aus.
+From the start over the land, faster than you can walk if you like.	Vom Start aus über das Land, wenn du magst schneller, als man gehen kann.
+{#1} m/min	{#1} m/min
+100 is a slow walk, 300 a run, 1000 a truck at 60 km/h.	100 ist langsames Gehen, 300 Laufen, 1000 ein Truck mit 60 km/h.
+Over the ground it lies on, so that no rock is safe for long.	Über dem Boden, auf dem er liegt, sodass bald kein Fels mehr sicher ist.
+Ten metres a minute is a walk uphill.	Zehn Meter pro Minute entsprechen einem Gang bergauf.
+It waits	Er wartet
+So long after the start it comes.	So lange nach dem Start kommt er.
+So far under the start.	So weit unter dem Start.
+So far over the start.	So weit über dem Start.
+Last one standing	Wer zuletzt steht
+The race is over when only one is left, and that one has won.	Das Rennen endet, wenn nur noch eine Person übrig ist. Sie hat gewonnen.
+Leaps	Riesensprünge
+Hold the jump button, and you leap as far as this. Nobody is hurt by a fall.	Halte die Sprungtaste, und du springst so weit. Niemand nimmt Fallschaden.
+Leaps in the air	Riesensprünge in der Luft
+How many more before you have to land.	Wie viele noch, bevor du landen musst.
+Gliding	Gleiten
+Hold the jump button on the way down.	Halte die Sprungtaste beim Fallen.
+Everyone's size	Größe aller
+Tiny	Winzig
+Small	Klein
+As they are	Wie sie sind
+Large	Groß
+Giants	Riesen
+Harder to see, and harder to hit.	Schwerer zu sehen und schwerer zu treffen.
+Steps as long as their legs, and a view from up there.	Schritte so lang wie ihre Beine und ein Blick von dort oben.
+Their bodies and all they carry.	Ihr Körper und alles, was sie tragen.
+One of them is a giant	Jemand ist ein Riese
+Nobody	Niemand
+Three times	Dreifach
+Five times	Fünffach
+Eight times	Achtfach
+Whoever starts the job. Anyone under the giant's feet is thrown, and loses blood.	Wer den Job startet. Alle unter den Füßen des Riesen werden weggeschleudert und verlieren Blut.
+From its middle to its rim.	Von der Mitte bis zum Rand.
+In the air	In der Luft
+A ring to fly or leap through, instead of a place on the ground.	Ein Ring zum Durchfliegen oder Durchspringen, statt eines Ortes am Boden.
+How high its middle is over the ground.	Wie hoch seine Mitte über dem Boden liegt.
+Which way it is gone through. Either side counts.	In welche Richtung man hindurch muss. Beide Seiten zählen.
+How steeply the way through leads up. 90° lies flat: jump through it.	Wie steil der Weg hindurch ansteigt. 90° liegt flach: Spring hindurch.
+Jets	Düsen
+How hard they push while the booster is held. There is no top speed.	Wie stark sie schieben, solange der Booster gehalten wird. Es gibt keine Höchstgeschwindigkeit.
+Wings	Flügel
+They fold out at a press. Fast enough, it flies.	Sie klappen auf Tastendruck aus. Schnell genug, und es fliegt.
+Hovers	Schwebt
+On a cushion of air: over rocks, rivers and snow.	Auf einem Luftkissen: über Felsen, Flüsse und Schnee.
+Changes shape	Wandelt sich
+One at a time: M goes from the road to giant wheels, to the cushion, to the wings.	Eins nach dem anderen: M wechselt von der Straße zu Riesenrädern, zum Luftkissen, zu den Flügeln.
+Wagons	Waggons
+A train floats along behind it. Too fast into a bend, and the last ones are gone.	Ein Zug schwebt hinterher. Zu schnell in eine Kurve, und die letzten sind weg.
+Wheels	Räder
+How large they are. From twice their size on it climbs what stops every truck.	Wie groß sie sind. Ab doppelter Größe überwindet es, was jeden Truck stoppt.
+Its own	Normal
+How far it reaches from its middle.	Wie weit es von seiner Mitte reicht.
+Weight	Gewicht
+What everyone weighs here. 100% is as usual, 17% as on the moon.	Was jeder hier wiegt. 100 % ist wie üblich, 17 % wie auf dem Mond.
+Throws	Wurf
+How far, over flat ground. The arc shows it.	Wie weit, über ebenem Boden. Der Bogen zeigt es.
+Strength	Stärke
+{#1} m/s	{#1} m/s
+How fast it takes everyone along.	Wie schnell es alle mitnimmt.
+Which way it throws.	In welche Richtung es wirft.
+Which way it points. Whoever is in it aims where they like.	Wohin es zeigt. Wer darin sitzt, zielt frei.
+Which way the wind blows.	In welche Richtung der Wind weht.
+Steepness	Steilheit
+Flat and far, or straight up. 45° goes the furthest.	Flach und weit oder senkrecht nach oben. 45° geht am weitesten.
 
 # ==== In the game: the job's card at the top left
 New job	Neuer Job
@@ -551,6 +662,8 @@ Place something, or begin with a whole job	Setz etwas oder beginne mit einem gan
 Nothing to do in it yet	Noch nichts zu tun
 nothing to do yet	noch nichts zu tun
 Give it a goal: a checkpoint, a capture zone, cargo with a delivery point, or enemies to beat	Gib ihm ein Ziel: einen Kontrollpunkt, eine Eroberungszone, Fracht mit Lieferpunkt oder Gegner zum Besiegen
+The tar comes after you	Der Teer kommt dir nach
+The tar rises	Der Teer steigt
 
 # ==== In the game: what the keys do while building (the line at the bottom, and the card on H)
 Pick up	Aufheben
@@ -837,6 +950,43 @@ Lost cargo	Verlorene Fracht
 The long night	Die lange Nacht
 Last light	Letztes Licht
 No way back	Kein Zurück
+no tar	kein Teer
+the tar rises	der Teer steigt
+the ground is tar	der Boden ist Teer
+the tar comes from the start	der Teer kommt vom Start
+the tar comes {#1} m a minute	der Teer kommt mit {#1} m pro Minute
+the tar rises {#1} m a minute	der Teer steigt {#1} m pro Minute
+the tar begins to rise after {#1} s	der Teer beginnt nach {#1} s zu steigen
+the tar begins {#1} m over the start	der Teer beginnt {#1} m über dem Start
+set tar rises, ground or spreads first	zuerst set tar rises, ground, spreads setzen
+set tar spreads first	zuerst set tar spreads setzen
+tar that spreads does not rise	sich ausbreitender Teer steigt nicht
+tarspread: 10 to 6000 metres a minute	tarspread: 10 bis 6000 Meter pro Minute
+tarrise: 1 to 600 metres a minute	tarrise: 1 bis 600 Meter pro Minute
+tarwait: 0 to 3600 seconds	tarwait: 0 bis 3600 Sekunden
+tarfrom: -1000 to 2999 metres over the start	tarfrom: -1000 bis 2999 Meter über dem Start
+a match for points ends with the points	ein Match um Punkte endet mit den Punkten
+the last one standing wins	wer zuletzt steht, gewinnt
+no last one standing	kein Letztstehen
+leaps of {#1} m	Riesensprünge von {#1} m
+no leaps	keine Riesensprünge
+leap: 0 for none, or 10 to 1000 m	leap: 0 für keine oder 10 bis 1000 m
+{#1} more leap in the air	noch {#1} Riesensprung in der Luft
+{#1} more leaps in the air	noch {#1} Riesensprünge in der Luft
+no leaps in the air	keine Riesensprünge in der Luft
+again: 0 to 5	again: 0 bis 5
+again: set the leaps first	again: erst die Riesensprünge einstellen
+everyone can glide	alle können gleiten
+nobody glides	niemand gleitet
+everyone is their own size	alle haben ihre eigene Größe
+everyone is {#1} percent of their size	alle haben {#1} Prozent ihrer Größe
+body: 25 to 600 percent of a porter	body: 25 bis 600 Prozent eines Boten
+whoever starts it is a giant	wer startet, ist ein Riese
+nobody is a giant	niemand ist ein Riese
+giant: 0 for nobody, or 150 to 800 percent of a porter	giant: 0 für niemanden oder 150 bis 800 Prozent eines Boten
+at most 64 forces	höchstens 64 Kräfte
+it stands in the air	es steht in der Luft
+it is on the ground	es steht am Boden
 
 # ==== In the game: the shelf that saves and shares, and what a thing in the job does
 Publish	Veröffentlichen
@@ -1150,6 +1300,57 @@ together	zusammen
 left	übrig
 over	vorbei
 The time is over	Die Zeit ist um
+Hold, look where you want to go, let go	Halten, hinschauen, loslassen
+Again in the air	Noch einmal in der Luft
+Hold on the way down to glide	Beim Fallen halten zum Gleiten
+Fire	Feuer
+Climb out	Aussteigen
+Throw yourself out	Dich hinauswerfen
+Changes its shape	Wandelt sich um
+On the road	Auf der Straße
+Giant wheels	Riesenräder
+On air	Auf Luftkissen
+Booster	Booster
+Stick back	Stick zurück
+Take off, once the wings are out	Abheben, sobald die Flügel draußen sind
+Climb on its back	Auf den Rücken steigen
+Ride along	Mitreiten
+Be the monster	Das Monster sein
+Get off	Absteigen
+Leave it	Verlassen
+Left mouse button	Linke Maustaste
+Right mouse button	Rechte Maustaste
+Wheel	Mausrad
+Space / C	Leertaste / C
+Up and down	Auf und ab
+Nearer, farther	Näher, weiter
+Strike	Schlag
+Tail	Schwanz
+Leap	Sprung
+Crash	Aufprall
+Breach	Auftauchen
+Throw a rock	Felsen werfen
+Lash out	Um sich schlagen
+Rear up	Aufbäumen
+It does not let you: {1}.	Es lässt dich nicht: {1}.
+the camera is not ready	die Kamera ist nicht bereit
+nobody can lead that kind	niemand kann diese Art steuern
+there is no monster	es gibt kein Monster
+its place does not read	sein Platz lässt sich nicht lesen
+its animations are not found	seine Animationen wurden nicht gefunden
+The tar comes in {#1}	Der Teer kommt in {#1}
+The tar {#1} behind you	Der Teer {#1} hinter dir
+The tar {#1} below you	Der Teer {#1} unter dir
+The ground turns to tar in {#1}	Der Boden wird in {#1} zu Teer
+Stay off the bare ground	Bleib vom blanken Boden weg
+You are in the tar	Du bist im Teer
+The tar has you: get out of it!	Der Teer hat dich: Raus da!
+taken by the tar	vom Teer geholt
+You are the giant. Whoever gets under your feet is thrown.	Du bist der Riese. Wer unter deine Füße gerät, wird weggeschleudert.
+{1} is the giant. Stay out from under those feet.	{1} ist der Riese. Bleib weg von diesen Füßen.
+One of the others	Jemand anderes
+trampled by the giant	vom Riesen zertrampelt
+struck down	niedergestreckt
 Go to the start	Geh zum Start
 Go to the start: {#1} m	Geh zum Start: {#1} m
 Reach {1}	Erreiche {1}
@@ -1760,6 +1961,10 @@ Saved: {#1} likes.	Gespeichert: {#1} Likes.
 Host a game	Spiel hosten
 Join a friend	Freunden beitreten
 The normal game	Das normale Spiel
+{1} has not started the game yet. Look at its window: it may be updating the game, copying saves from the cloud, or waiting for an answer from you.	{1} hat das Spiel noch nicht gestartet. Sieh dir das Fenster an: Vielleicht aktualisiert es das Spiel, kopiert Spielstände aus der Cloud oder wartet auf eine Antwort von dir.
+The game did not start. Start it once from {1} by itself, to see that it runs, and close it again. Then press Play here.	Das Spiel wurde nicht gestartet. Starte es einmal allein über {1}, um zu prüfen, dass es läuft, und schließ es wieder. Drück dann hier auf Spielen.
+The game took more than two minutes to start, so it runs as the ordinary game, without OpenStrand. Close it and press Play again.	Das Spiel hat über zwei Minuten zum Start gebraucht und läuft deshalb als normales Spiel, ohne OpenStrand. Schließ es und drück erneut auf Spielen.
+The game runs, but without OpenStrand. Close it and press Play again. If that does not help, a virus scanner may have removed OpenStrand's file from the game's folder: run Setup again, which puts it back.	Das Spiel läuft, aber ohne OpenStrand. Schließ es und drück erneut auf Spielen. Wenn das nicht hilft, hat vielleicht ein Virenscanner die Datei von OpenStrand aus dem Spielordner entfernt: Führ die Einrichtung erneut aus, dann wird sie wiederhergestellt.
 
 # ==== Launcher: starting and joining (messages)
 {1} launch requested using separate co-op saves.	Start von {1} angefordert, mit getrennten Koop-Spielständen.

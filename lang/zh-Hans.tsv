@@ -335,6 +335,42 @@ YOU CAN SET	可设置项
 {1} x{#2}	{1} ×{#2}
 {#1} {2}	{#1} {2}
 {#1} of {#2}	{#1}/{#2}
+Forces	力场
+Low gravity	低重力
+High gravity	高重力
+Gravity well	重力井
+Repulsor	排斥器
+Updraft	上升气流
+Slipstream	顺风气流
+Launch pad	发射台
+Cannon	大炮
+Everyone weighs next to nothing here. Jumps go high, falls are slow.	这里所有人几乎没有重量。跳得高，落得慢。
+Everyone weighs far more here. Leaps are short.	这里所有人都重得多。大跳很短。
+Drags everyone in to its middle. A jump throws them out again, in the direction they look.	把所有人拉向中心。跳起来会朝视线方向被抛出去。
+Pushes everyone away from its middle.	把所有人从中心推开。
+Rising air that carries everyone up.	把所有人托起的上升气流。
+A wind the way it points. Ride it for speed.	朝它所指方向吹的风。乘上去可加速。
+Throws whoever steps or drives on it. The arc shows how far.	把踩上或驶上它的人抛出去。弧线显示距离。
+Climb in, look where you want to go, and fire yourself there.	钻进去，看向想去的方向，把自己发射过去。
+Sky gate	空中环门
+A ring in the air that everyone has to go through. It floats before you: fly the course and leave one at every turn.	一个所有人都得穿过的空中圆环。它悬在你面前：沿赛道飞行，在每个转弯处留下一个。
+Wild	狂野
+Sky race	空中竞速
+A truck with jets and wings, and eight gates in the air.	一辆带喷射器和机翼的卡车，外加空中八道环门。
+The floor is tar	地面是焦油
+Half a minute, then all the ground is tar. Slabs of road in the sky, leaps from one to the next. The last one standing wins.	半分钟后，所有地面都变成焦油。空中的路面板，靠大跳一块接一块。最后站着的人获胜。
+Outrun the tar	逃离焦油
+A wave of tar comes from the start and does not stop. Trikes, four checkpoints, and no way back.	一股焦油浪潮从起点涌来，永不停歇。三轮摩托、四个检查点，没有退路。
+Ride the whale	骑上鲸鱼
+A whale to climb on, and five gates in the air. Whoever is quickest flies it, the others sit behind.	一头可以爬上去的鲸鱼，和空中五道环门。最快的人驾驶，其他人坐在后面。
+One of you is the titan	你们中有一个巨像
+One player becomes the titan. The others have ten minutes to bring it down.	一名玩家变成巨像。其他人有十分钟把它打倒。
+One giant against all	一个巨人对所有人
+Whoever starts it is five times as large, the others are small. Stay out from under those feet. The last one standing wins.	发起的人变大五倍，其他人很小。别站在那双脚下面。最后站着的人获胜。
+Cannonballs	炮弹
+Three cannons, three landing places. Whoever misses walks.	三门大炮，三处落点。没打中的人走路。
+The long train	长长的列车
+One truck, ten floating wagons, and bends. The delivery is not the hard part.	一辆卡车、十节悬浮车厢，还有弯道。送货并不是难点。
 
 # ==== In the game: the settings of a thing, and of the whole job (the panel on the right)
 How many	数量
@@ -536,6 +572,81 @@ Song	歌曲
 A song	一首歌
 {1}. It begins for each player who walks in.	{1}。每个走进来的玩家都会开始。
 {1}. It begins for each player who reaches this checkpoint.	{1}。每个到达此检查点的玩家都会开始。
+Who leads it	谁来操控
+Its own mind. Or whoever climbs on its back and rides it. Or one player is the monster, and the others fight it.	它自己的意志。或者谁爬上它的背骑着它。或者由一名玩家扮演怪物，其他人与它战斗。
+Its own mind	自行其是
+Who climbs on it	谁爬上去
+A player is it	由玩家扮演
+The ground is tar	地面是焦油
+It rises	焦油上涨
+It comes after you	焦油追着你
+Turns the land to tar while they play. Whoever it has for a moment is out.	游玩期间把大地变成焦油。被它沾到哪怕一瞬就出局。
+All bare ground. Rocks, buildings and whatever you place are safe.	所有裸露的地面。岩石、建筑和你放置的东西是安全的。
+Higher and higher. Whoever has it over their head is out.	越涨越高。焦油没过头顶的人出局。
+From the start over the land, faster than you can walk if you like.	从起点漫过大地，可以比走路还快。
+{#1} m/min	{#1}米/分
+100 is a slow walk, 300 a run, 1000 a truck at 60 km/h.	100是慢走，300是奔跑，1000相当于时速60公里的卡车。
+Over the ground it lies on, so that no rock is safe for long.	沿着地面铺开，没有哪块岩石能长期安全。
+Ten metres a minute is a walk uphill.	每分钟10米相当于上坡行走。
+It waits	等待
+So long after the start it comes.	开始后这么久才来。
+So far under the start.	在起点以下这么远。
+So far over the start.	在起点以上这么远。
+Last one standing	最后站着的人
+The race is over when only one is left, and that one has won.	只剩一人时竞赛结束，那个人获胜。
+Leaps	大跳
+Hold the jump button, and you leap as far as this. Nobody is hurt by a fall.	按住跳跃键，就能跳到这么远。没人会因坠落受伤。
+Leaps in the air	空中大跳
+How many more before you have to land.	落地之前还能再跳几次。
+Gliding	滑翔
+Hold the jump button on the way down.	下落时按住跳跃键。
+Everyone's size	所有人的体型
+Tiny	极小
+Small	小
+As they are	原样
+Large	大
+Giants	巨人
+Harder to see, and harder to hit.	更难被看到，也更难被击中。
+Steps as long as their legs, and a view from up there.	步子和腿一样长，还有居高临下的视野。
+Their bodies and all they carry.	包括身体和所携带的一切。
+One of them is a giant	其中一人是巨人
+Nobody	无人
+Three times	三倍
+Five times	五倍
+Eight times	八倍
+Whoever starts the job. Anyone under the giant's feet is thrown, and loses blood.	发起任务的人。巨人脚下的人会被甩飞并流失血液。
+From its middle to its rim.	从中心到边缘。
+In the air	空中
+A ring to fly or leap through, instead of a place on the ground.	一个供飞越或跳越的圆环，而不是地面上的地点。
+How high its middle is over the ground.	它的中心离地多高。
+Which way it is gone through. Either side counts.	穿过的方向。从哪一侧穿过都算。
+How steeply the way through leads up. 90° lies flat: jump through it.	穿行路径向上倾斜的程度。90°是平放：跳过去即可。
+Jets	喷射器
+How hard they push while the booster is held. There is no top speed.	按住加速键时的推力。没有最高速度。
+Wings	机翼
+They fold out at a press. Fast enough, it flies.	按一下就展开。速度够快就能飞。
+Hovers	悬浮
+On a cushion of air: over rocks, rivers and snow.	靠空气垫行驶：越过岩石、河流和积雪。
+Changes shape	变换形态
+One at a time: M goes from the road to giant wheels, to the cushion, to the wings.	依次切换：按M从公路形态变为巨轮、气垫、机翼。
+Wagons	车厢
+A train floats along behind it. Too fast into a bend, and the last ones are gone.	一列车厢悬浮在后面跟随。过弯太快，后面的几节就没了。
+Wheels	轮子
+How large they are. From twice their size on it climbs what stops every truck.	它们有多大。达到两倍以上，就能爬上任何卡车都过不去的地方。
+Its own	原装
+How far it reaches from its middle.	从中心延伸多远。
+Weight	重量
+What everyone weighs here. 100% is as usual, 17% as on the moon.	这里所有人的重量。100%是正常，17%相当于月球。
+Throws	抛出距离
+How far, over flat ground. The arc shows it.	在平地上抛多远。弧线会显示。
+Strength	强度
+{#1} m/s	{#1}米/秒
+How fast it takes everyone along.	它带着所有人走多快。
+Which way it throws.	抛出的方向。
+Which way it points. Whoever is in it aims where they like.	它指向的方向。里面的人想瞄哪就瞄哪。
+Which way the wind blows.	风吹的方向。
+Steepness	陡度
+Flat and far, or straight up. 45° goes the furthest.	平而远，或笔直向上。45°飞得最远。
 
 # ==== In the game: the job's card at the top left
 New job	新任务
@@ -554,6 +665,8 @@ Place something, or begin with a whole job	放点什么，或从完整任务开�
 Nothing to do in it yet	里面还没有可做的事
 nothing to do yet	还没有可做的事
 Give it a goal: a checkpoint, a capture zone, cargo with a delivery point, or enemies to beat	给它一个目标：检查点、占领区、带配送点的货物，或要打倒的敌人
+The tar comes after you	焦油追着你
+The tar rises	焦油上涨
 
 # ==== In the game: what the keys do while building (the line at the bottom, and the card on H)
 Pick up	捡起
@@ -840,6 +953,43 @@ Lost cargo	丢失的货物
 The long night	漫漫长夜
 Last light	最后的光
 No way back	没有退路
+no tar	无焦油
+the tar rises	焦油上涨
+the ground is tar	地面是焦油
+the tar comes from the start	焦油从起点涌来
+the tar comes {#1} m a minute	焦油每分钟{#1}米涌来
+the tar rises {#1} m a minute	焦油每分钟上涨{#1}米
+the tar begins to rise after {#1} s	{#1}秒后焦油开始上涨
+the tar begins {#1} m over the start	焦油从起点以上{#1}米开始
+set tar rises, ground or spreads first	请先设置 set tar rises, ground, spreads
+set tar spreads first	请先设置 set tar spreads
+tar that spreads does not rise	扩散的焦油不会上涨
+tarspread: 10 to 6000 metres a minute	tarspread：每分钟10到6000米
+tarrise: 1 to 600 metres a minute	tarrise：每分钟1到600米
+tarwait: 0 to 3600 seconds	tarwait：0到3600秒
+tarfrom: -1000 to 2999 metres over the start	tarfrom：起点以上-1000到2999米
+a match for points ends with the points	积分赛以积分结束
+the last one standing wins	最后站着的人获胜
+no last one standing	没有最后站着的人
+leaps of {#1} m	大跳{#1}米
+no leaps	无大跳
+leap: 0 for none, or 10 to 1000 m	leap：0为无，或10到1000米
+{#1} more leap in the air	空中还能再大跳{#1}次
+{#1} more leaps in the air	空中还能再大跳{#1}次
+no leaps in the air	无空中大跳
+again: 0 to 5	again：0到5
+again: set the leaps first	again：请先设置大跳
+everyone can glide	所有人都能滑翔
+nobody glides	无人滑翔
+everyone is their own size	所有人保持原体型
+everyone is {#1} percent of their size	所有人为原体型的百分之{#1}
+body: 25 to 600 percent of a porter	body：派送员的百分之25到600
+whoever starts it is a giant	发起的人成为巨人
+nobody is a giant	无人成为巨人
+giant: 0 for nobody, or 150 to 800 percent of a porter	giant：0为无人，或派送员的百分之150到800
+at most 64 forces	最多64个力场
+it stands in the air	它悬在空中
+it is on the ground	它在地面上
 
 # ==== In the game: the shelf that saves and shares, and what a thing in the job does
 Publish	发布
@@ -1153,6 +1303,57 @@ together	共计
 left	剩余
 over	结束
 The time is over	时间到了
+Hold, look where you want to go, let go	按住，看向想去的方向，松开
+Again in the air	空中再来一次
+Hold on the way down to glide	下落时按住以滑翔
+Fire	发射
+Climb out	爬出
+Throw yourself out	跳出
+Changes its shape	变换形态
+On the road	公路形态
+Giant wheels	巨轮
+On air	气垫形态
+Booster	加速器
+Stick back	向后拉摇杆
+Take off, once the wings are out	机翼展开后起飞
+Climb on its back	爬上它的背
+Ride along	一同乘坐
+Be the monster	扮演怪物
+Get off	下来
+Leave it	离开
+Left mouse button	鼠标左键
+Right mouse button	鼠标右键
+Wheel	滚轮
+Space / C	Space / C
+Up and down	上和下
+Nearer, farther	拉近、推远
+Strike	攻击
+Tail	甩尾
+Leap	扑跃
+Crash	撞击
+Breach	跃出
+Throw a rock	扔岩石
+Lash out	猛扫
+Rear up	直立
+It does not let you: {1}.	它不允许：{1}。
+the camera is not ready	摄像机尚未就绪
+nobody can lead that kind	这种类型无人能操控
+there is no monster	没有怪物
+its place does not read	读不到它的位置
+its animations are not found	找不到它的动画
+The tar comes in {#1}	焦油将在{#1}后到达
+The tar {#1} behind you	焦油在你身后{#1}
+The tar {#1} below you	焦油在你下方{#1}
+The ground turns to tar in {#1}	{#1}后地面变成焦油
+Stay off the bare ground	别踩裸露的地面
+You are in the tar	你在焦油里
+The tar has you: get out of it!	焦油抓住了你：快出来！
+taken by the tar	被焦油吞没
+You are the giant. Whoever gets under your feet is thrown.	你是巨人。谁到你脚下就会被甩飞。
+{1} is the giant. Stay out from under those feet.	{1}是巨人。别站在那双脚下面。
+One of the others	其他人之一
+trampled by the giant	被巨人踩扁
+struck down	被击倒
 Go to the start	前往起点
 Go to the start: {#1} m	前往起点：{#1}米
 Reach {1}	到达{1}
@@ -1763,6 +1964,10 @@ Saved: {#1} likes.	已保存：{#1}个赞。
 Host a game	主持游戏
 Join a friend	加入好友的游戏
 The normal game	普通游戏
+{1} has not started the game yet. Look at its window: it may be updating the game, copying saves from the cloud, or waiting for an answer from you.	{1}尚未启动游戏。请看看它的窗口：它可能正在更新游戏、从云端复制存档，或在等你回应。
+The game did not start. Start it once from {1} by itself, to see that it runs, and close it again. Then press Play here.	游戏没有启动。请先单独从{1}启动一次，确认它能运行，然后关闭。再回到这里点“游玩”。
+The game took more than two minutes to start, so it runs as the ordinary game, without OpenStrand. Close it and press Play again.	游戏启动花了两分多钟，所以它以普通游戏方式运行，没有OpenStrand。请关闭后再次点“游玩”。
+The game runs, but without OpenStrand. Close it and press Play again. If that does not help, a virus scanner may have removed OpenStrand's file from the game's folder: run Setup again, which puts it back.	游戏在运行，但没有OpenStrand。请关闭后再次点“游玩”。若还是不行，可能是杀毒软件删除了游戏文件夹里OpenStrand的文件：请再运行一次安装程序，它会把文件放回去。
 
 # ==== Launcher: starting and joining (messages)
 {1} launch requested using separate co-op saves.	已请求启动{1}，使用独立的合作存档。

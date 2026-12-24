@@ -515,7 +515,7 @@ def wild():
         if said(0, r'^RIDE local kind=2', 1): break
     check('s0_drives', bool(said(0, r'^RIDE local kind=2', 1))); live.pictures('wild-in')
     check('s1_told_of_the_machine', bool(said(1, r"^WILD another player's machine: jets wings, 5 wagons", 10)))
-    ds(0, 'pad', 'key W 1500', 'key W+SHIFT 2500', 'key S 2500', 'wait 100'); time.sleep(1.3); live.pictures('wild-jets'); time.sleep(1.6); live.pictures('wild-fast'); time.sleep(5)
+    ds(0, 'pad', 'key W 900', 'key W+SHIFT 700', 'key S 3000', 'wait 100'); time.sleep(1.2); live.pictures('wild-jets'); time.sleep(6)   # (the canyon is 80 m that way)
     live.pad_done(0, ('key F 300', 'wait 5000'))
     # The monster.
     led = lambda s: re.findall(r'^BEAST led at (\S+) (\S+) (\S+) yaw (\S+)', log(s)[m[s]:], re.M); near = lambda s: re.findall(r'^WILD beast list .*?catcher type \d+ .*? at (-?[\d.]+) (-?[\d.]+) ', log(s)[m[s]:], re.M)
