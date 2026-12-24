@@ -15,6 +15,9 @@ struct Rig { std::vector<Piece> pieces;std::vector<Flame> flames; };
 Rig of(uint8_t vehicle,unsigned parts,double wings);                               // vehicle: 1 the trike, 2 the truck; wings: 0 folded .. 1 out
 // One wagon of a train (train.h) with what it carries, its floor here and pointing that way; each has another load.
 std::vector<Piece> wagon(unsigned number,const Vec3& floor,const Vec3& ahead);
+// Whoever drives looks over his vehicle from behind, where his own wagons are: one that stands round his eye, or between it and the vehicle, is left out of
+// his picture. was: it was a moment ago (then it takes a little more to be back, so that none flickers).
+bool inTheWay(const Vec3& eye,const Vec3& vehicle,const Vec3& floor,const Vec3& ahead,bool was);
 // A cannon (forcekinds.h) that stands at a place and points there: its barrel, and what it stands on.
 std::vector<Piece> cannon(const Vec3& at,double yaw,double tilt);
 Transform on(const Transform& vehicle,const Transform& local);                    // a place on it, in the world

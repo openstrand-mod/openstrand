@@ -55,6 +55,13 @@ int main(){
      // He walks round a hill: the shore comes round with him, a little in every frame.
      const auto hill=[](double x,double y){return std::optional<double>(100-std::hypot(x,y)*.5);};tarsea::Shore round;double last=0,most=0;for(int i=0;i<1200;++i){const double a=i*.002;const Vec3 p{std::sin(a)*20,std::cos(a)*20,90};d=round.step(1/60.,p,75,hill);
          if(d&&i>60){const double w=std::atan2(d->middle[0]-p[0],d->middle[1]-p[1]);if(i>61)most=std::max(most,std::fabs(std::remainder(w-last,6.2831853)));last=w;if(i>300)CHECK(std::fabs(std::remainder(w-a,6.2831853))<.5);}}CHECK(most<.03);}
+    // A truck drives north with its wagons behind it, his eye 10 m behind it and 4 m up: the first two are under his look and left out, the others are behind him.
+    // From the side and from the front he sees the whole train; one that was left out needs a little more to be back.
+    {const Vec3 truck{0,0,0},north{0,1,0},eye{0,-10,4};auto way=[&](double back,const Vec3& from,bool was){return rig::inTheWay(from,truck,{0,-back,.5},north,was);};
+     CHECK(way(6.6,eye,false)&&way(11.5,eye,false)&&!way(16.4,eye,false)&&!way(21.3,eye,false));
+     for(double b:{6.6,11.5,16.4,21.3})CHECK(!way(b,{16,-2,4},false)&&!way(b,{0,10,4},false));
+     const Vec3 close{0,-9,3.2};CHECK(!rig::inTheWay(close,truck,{3.1,-6,.5},north,false)&&rig::inTheWay(close,truck,{3.1,-6,.5},north,true)&&!rig::inTheWay(close,truck,{5,-6,.5},north,true));
+     CHECK(rig::inTheWay(truck,truck,{0,-1,.5},north,false));}                                                                 // an eye in the vehicle itself: nothing divides by nothing
     if(!failures)std::puts("rig tests passed");
     return failures?1:0;
 }

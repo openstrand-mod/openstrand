@@ -51,7 +51,7 @@ struct Runtime::Wild {
     bool changes=false,changeKey=false;mod::changer::Has has;mod::changer::Changer changer;std::string shown;uint64_t shownAt=0;   // a machine that changes: what it has, what it is now, and since when that is told
     std::optional<float> world,worldWas;bool checked=false,good=false;
     // What machines carry to be seen (rig.h): of each vehicle its kind, parts and how far the wings are out; the pieces themselves are scenery that nothing touches.
-    struct Carrier { uint8_t kind=2;unsigned parts=0,wheels=mod::forcekinds::WheelsOwn;double wings=0,flame=0,shown=0;bool fresh=true;std::optional<mod::puppet::Transform> at;uint64_t trainAt=0;std::vector<mod::overlay::Flame> flames;unsigned wagons=0,told=0;mod::train::Train train; };
+    struct Carrier { uint8_t kind=2;unsigned parts=0,wheels=mod::forcekinds::WheelsOwn;double wings=0,flame=0,shown=0;bool fresh=true;std::optional<mod::puppet::Transform> at;uint64_t trainAt=0;std::vector<mod::overlay::Flame> flames;unsigned wagons=0,told=0;mod::train::Train train;std::set<unsigned> veiled; };
     std::map<uint64_t,Carrier> carriers;std::optional<mod::scenery::Api> rigApi;std::optional<mod::scenery::Set> rigs;bool rigTried=false;std::map<std::string,mod::puppet::Transform> rigFirst;
     // The lab: what is pressed for him, and for how long.
     mod::leap::In press,asked;uint64_t pressUntil=0;mod::machine::Hands hands;uint64_t handsUntil=0;uint64_t traceUntil=0,tracedAt=0;double top=0;
@@ -278,8 +278,12 @@ void Runtime::wildCarry(uint64_t vehicle){
     // Its wagons go where it has been. Those that came off stay where they are.
     if(c.wagons){const uint64_t us=mod::nowUs();const double dt=c.trainAt&&us>c.trainAt?std::min(.5,double(us-c.trainAt)/1e6):0;c.trainAt=us;const auto& t=c.at->rotation;
         c.train.step(dt,c.at->position,{double(t[3]),double(t[4]),double(t[5])},c.wagons,c.kind==2?4.6:2.1);
-        if(w.rigs&&w.rigApi)for(unsigned n=0;n<c.train.wagons().size();++n){const auto& g=c.train.wagons()[n];for(auto& q:mod::rig::wagon(n,g.at,g.ahead))if(const uint64_t e=w.rigs->entity(std::to_string(vehicle)+"/"+q.id))
-            if(const auto* k=mod::scenerykinds::find(std::string(mod::scenerykinds::Prefix)+q.kind))w.rigApi->move(e,mod::rig::origin(q.at,k->x,k->y,-double(k->up),k->h,q.scale));}
+        // Of the one he drives or rides along on: what is in the way of his view of it is far under the ground meanwhile.
+        const bool his=arenaCamera&&((vehicle==w.vehicle&&localVehicle.riding)||(rider.riding()&&rider.truck()==vehicle));if(!his)c.veiled.clear();
+        if(w.rigs&&w.rigApi)for(unsigned n=0;n<c.train.wagons().size();++n){const auto& g=c.train.wagons()[n];
+            const bool veiled=his&&mod::rig::inTheWay(arenaEye,c.at->position,g.at,g.ahead,c.veiled.count(n)!=0);if(veiled)c.veiled.insert(n);else c.veiled.erase(n);
+            for(auto& q:mod::rig::wagon(n,g.at,g.ahead))if(const uint64_t e=w.rigs->entity(std::to_string(vehicle)+"/"+q.id))
+                if(const auto* k=mod::scenerykinds::find(std::string(mod::scenerykinds::Prefix)+q.kind)){auto t=mod::rig::origin(q.at,k->x,k->y,-double(k->up),k->h,q.scale);if(veiled)t.position[2]-=400;w.rigApi->move(e,t);}}
         const unsigned gone=c.wagons-c.train.held();if(vehicle==w.vehicle&&gone>c.told){note(("WILD "+std::to_string(gone-c.told)+" wagons came off, "+std::to_string(c.train.held())+" left\n").c_str());jobSay(c.train.held()?std::to_string(c.train.held())+" wagons left.":"All wagons are gone.");}
         c.told=gone;}
     c.flames.clear();{if(c.flame>.02)for(auto& f:r.flames){mod::puppet::Transform l;l.position=f.at;l.rotation={1,0,0,0,1,0,0,0,1};mod::overlay::Flame o;o.at=mod::rig::on(*c.at,l).position;
@@ -433,7 +437,7 @@ void Runtime::wildJob(){
 void Runtime::tickWild(uint64_t now){
     if(sampler&&config.jobs)animHookUp();   // for bodies of another size; never put in once the world is there
     if(sampler){wildJob();wildRigs(now);tickBeasts(now);}
-    if(wild&&(wild->can||wild->parts.parts||beastPack)&&!arenaCamera&&!flyEditing)placesLook();   // the way he looks is the way he leaps
+    if(wild&&(wild->can||wild->parts.parts||beastPack||std::any_of(wild->carriers.begin(),wild->carriers.end(),[](const auto& c){return c.second.wagons>0;}))&&!arenaCamera&&!flyEditing)placesLook();   // the way he looks is the way he leaps
     if(wildCommand.empty()||!sampler||!config.puppetProbe||!commandWaiting(wildCommand))return;
     std::istringstream in(takeCommand(wildCommand));std::vector<std::string> v;for(std::string s;in>>s;)v.push_back(s);
     if(v.size()<2||v.back()!=mod::runStamp()){note("WILD ignored a malformed or foreign line\n");return;}

@@ -42,6 +42,12 @@ std::vector<Piece> wagon(unsigned n,const Vec3& floor,const Vec3& ahead){
     std::vector<Piece> v;const std::string id="w"+std::to_string(n)+"/";Piece f;f.id=id+"floor";f.kind="mnmd_pllt_b001_c001";f.at=t;v.push_back(f);
     unsigned k=0;for(auto& q:loads[n%std::size(loads)]){Piece p;p.id=id+std::to_string(k++);p.kind=q.kind;p.at=t;const auto z=row(t.rotation,2);for(size_t i=0;i<3;++i)p.at.position[i]+=ahead[i]*q.along+z[i]*q.high;v.push_back(p);}
     return v;}
+bool inTheWay(const Vec3& eye,const Vec3& vehicle,const Vec3& floor,const Vec3& ahead,bool was){
+    const Vec3 to{vehicle[0]-eye[0],vehicle[1]-eye[1],vehicle[2]+1.2-eye[2]};const double l2=to[0]*to[0]+to[1]*to[1]+to[2]*to[2];
+    for(double along:{-1.7,0.,1.7}){const Vec3 p{floor[0]+ahead[0]*along-eye[0],floor[1]+ahead[1]*along-eye[1],floor[2]+ahead[2]*along+1.2-eye[2]};
+        const double s=l2>1e-6?std::clamp((p[0]*to[0]+p[1]*to[1]+p[2]*to[2])/l2,0.,1.):0,x=p[0]-to[0]*s,y=p[1]-to[1]*s,z=p[2]-to[2]*s;
+        if(std::sqrt(x*x+y*y+z*z)<(was?2.9:2.3)||std::sqrt(p[0]*p[0]+p[1]*p[1]+p[2]*p[2])<(was?4.2:3.5))return true;}
+    return false;}
 std::vector<Piece> cannon(const Vec3& at,double yaw,double tilt){
     const auto h=field::heading(yaw,tilt);const double a=yaw*3.14159265358979/180;const Vec3 right{std::cos(a),-std::sin(a),0},ahead{std::sin(a),std::cos(a),0};
     std::vector<Piece> v(2);v[0].id="barrel";v[0].kind="assh_pipe_b108_c002";v[0].at.position={at[0],at[1],at[2]+field::barrelLift(tilt)};v[0].at.rotation=rows(right,h);
