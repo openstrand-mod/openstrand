@@ -5,7 +5,7 @@ menu with every setting. For players and testers.
 Playing jobs: [Jobs](jobs.md). Ideas to build step by step: [Job recipes](job-recipes.md).
 Engineering details: [Strandbox (reference)](../reference/features/strandbox.md).
 
-- [Building from the air](#building-from-the-air): [what there is to place](#what-there-is-to-place), [arms and gear](#arms-and-gear), [shoot-outs](#shoot-outs), [the wild things](#the-wild-things), [enemies](#enemies-when-where-and-for-whom), [goals, and trying it](#goals-and-trying-it)
+- [Building from the air](#building-from-the-air): [what there is to place](#what-there-is-to-place), [arms and gear](#arms-and-gear), [shoot-outs](#shoot-outs), [the light](#the-light), [the wild things](#the-wild-things), [enemies](#enemies-when-where-and-for-whom), [goals, and trying it](#goals-and-trying-it)
 - [Publish, save and share](#publish-save-and-share)
 - [Requirements](#requirements)
 - [Opening Strandbox](#opening-strandbox)
@@ -75,7 +75,7 @@ The card at the top left says whether the job can be played and, if not, what is
 | Ruins, Buildings, Camps, Things, Nature | The game's own scenery, more than 3,000 pieces on 69 cards. The piece in your hand is seen where it would stand; **Left** and **Right** (D-pad) go through the others of the same card |
 | Forces | Places that pull, push and throw: see [the wild things](#the-wild-things) |
 | Weather, Songs | Timefall, a storm, a clear sky; the game's own songs. Stay on one to hear it. Placed, a song is a zone: whoever walks in hears it. A checkpoint and the start of the job can have one too |
-| Light | **Night**, **Evening**, **Alarm**, **Frost**, **Gloom**. Stay on one and the world shows it. Taken, it is the light of the whole job, from its start. Choose an area or a checkpoint first, and the light changes from there on |
+| Light | **Night**, **Evening**, **Alarm**, **Frost**, **Gloom**: see [the light](#the-light) |
 | Enemies, BTs, War machines, Bosses | Who is in the way |
 | My things | What you kept with **K** and named: a camp or a whole arena, in every job you build |
 | In this job | Everything you placed, with what brings it and how far it is. Take a card and you are there |
@@ -85,7 +85,7 @@ What you place is there at once: enemies asleep, cargo, vehicles, structures and
 **Scenery** can be turned, raised, sunk into the ground and tilted, so a road becomes a ramp. Pieces are solid unless their setting says otherwise, and enemies walk around them when there is a way. Point at the middle of a large
 one to pick it up; anywhere else on it you place things on top.
 
-**Lamps** (on the shelf Camps) shine. **Shines** in their settings gives them another colour, or puts them out. Everything else of the scenery can shine too, from within: a ruin with red light in its windows. All of it shows best at **Night** (shelf Light).
+**Lamps** shine, and everything else of the scenery can: see [the light](#the-light).
 
 **A row of anything:** place one thing, then hold **Ctrl** and click where its row ends (on a controller: point there and hold **Y**). Scenery turns that way and stands end to end: a fence to that rock in two clicks. Everything
 else stands evenly between the two ends. **In a row** in the settings says how many, and **Ctrl** and another click takes the row somewhere else.
@@ -115,6 +115,18 @@ A match in which players shoot each other. **Shoot-out** on the shelf **Begin wi
 - **Nobody is told where the others are:** the names and marks of the other side are not shown while it lasts.
 
 A knock-out is no death: no voidout, no Seam, nothing lost. Who may play it is up to the server: **Hostile mode** has to be allowed in its rules. Whoever finds such a job in **F11** reads that players shoot each other in it before they join. Nobody can hurt you outside of one.
+
+### The light
+
+The world of the game is always in daylight. A job can change that.
+
+- **Light** is a shelf of its own: **Night**, **Evening**, **Alarm**, **Frost**, **Gloom**. Stay on a card and the world shows it; take it, and it is the light of the whole job, from its start to its end.
+- **It can change on the way.** Choose an area, a base or a checkpoint first: from there on the light is another one, for each player who gets there. **As it was** gives the game's own light back.
+- **Lamps** (shelf **Camps**) shine: street lamps, floodlights on a mast, tubes, lanterns. **Shines** in their settings gives them another colour or puts them out. By day you hardly see it.
+- **Everything else of the scenery can shine too**, from within: a ruin with red light behind its windows, a container that glows. A job shows 128 lights at a time, the nearest to you.
+- You build by the job's own light. **Show it as it will be** in the rules, turned off, gives you daylight.
+
+What lights itself stays as bright as it is: strands, signs, the rings of a job, headlights. A job with a light of its own needs this version or a later one.
 
 ### The wild things
 
