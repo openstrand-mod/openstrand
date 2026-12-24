@@ -143,7 +143,7 @@ function action(v,w){
 function parseValue(v){
  only(v,'the job',['format','id','version','author','forked_from','name','text','kind','content','modes','team','start','route','paths','checkpoints','areas','objects','stages','finish','restrictions','triggers','pvp','powers','tar']);
  for(const k of ['format','name','stages'])if(!has(v,k))bad('the job needs '+k);
- const j={format:whole(v.format,'format',0,1000),id:'',version:1,author:null,forkedFrom:null,name:'',text:'',modes:['coop','race'],pvp:null,powers:{leap:0,again:0,glide:false},tar:null,teamMin:1,teamMax:8,
+ const j={format:whole(v.format,'format',0,1000),id:'',version:1,author:null,forkedFrom:null,name:'',text:'',modes:['coop','race'],pvp:null,powers:{leap:0,again:0,glide:false,size:100,giant:0},tar:null,teamMin:1,teamMax:8,
   start:{at:[0,0,0],radius:10,cases:0,give:[],countdown:true},route:null,paths:[],checkpoints:[],areas:[],objects:[],stages:[],finish:null,restrictions:[],triggers:[]};
  if(j.format<1||j.format>L.Format)bad('format must be 1 to 5');
  j.format=L.Format;
@@ -169,8 +169,9 @@ function parseValue(v){
   if(j.tar.to<=j.tar.from)bad('tar.to must be over tar.from');j.tar.ground=flag(t,'ground','tar',false);j.tar.spread=wholeKey(t,'spread','tar',0,6000,0);if(j.tar.spread&&j.tar.spread<10)bad('tar.spread is 0 or 10 to 6000 metres a minute');
   j.tar.rise=wholeKey(t,'rise','tar',0,600,j.tar.ground||j.tar.spread?0:10);j.tar.wait=wholeKey(t,'wait','tar',0,3600,20);
   if(j.tar.spread&&(j.tar.rise||j.tar.ground))bad('tar.spread goes alone');if(!j.tar.spread&&!j.tar.rise&&!j.tar.ground)bad('tar: it rises, spreads, or the ground is tar');}
- if(has(v,'powers')&&v.powers!==null){const m=v.powers;only(m,'powers',['leap','again','glide']);const w={leap:wholeKey(m,'leap','powers',0,1000,0),again:0,glide:false};
-  if(w.leap&&w.leap<10)bad('powers.leap is 0 or 10 to 1000');w.again=wholeKey(m,'again','powers',0,5,0);w.glide=flag(m,'glide','powers',false);if(!w.leap)w.again=0;j.powers=w;}
+ if(has(v,'powers')&&v.powers!==null){const m=v.powers;only(m,'powers',['leap','again','glide','size','giant']);const w={leap:wholeKey(m,'leap','powers',0,1000,0),again:0,glide:false,size:100,giant:0};
+  if(w.leap&&w.leap<10)bad('powers.leap is 0 or 10 to 1000');w.again=wholeKey(m,'again','powers',0,5,0);w.glide=flag(m,'glide','powers',false);if(!w.leap)w.again=0;
+  w.size=wholeKey(m,'size','powers',25,600,100);w.giant=wholeKey(m,'giant','powers',0,800,0);if(w.giant&&w.giant<150)bad('powers.giant is 0 or 150 to 800');j.powers=w;}
  if(has(v,'modes')){const m=v.modes;if(!Array.isArray(m)||m.length===0||m.length>3)bad('modes must list coop, race or hostile');
   const seen=[false,false,false,false];for(const x of m){const i=pick(x,'modes',['',...MODES],1);if(seen[i])bad('modes: each once');seen[i]=true;}
   j.modes=MODES.filter((n,i)=>seen[i+1]);}
@@ -361,7 +362,8 @@ function actionJson(a){
  return '{'+k+p+',"where":"'+a.where+'"}';}
 const authorJson=a=>'{"key":'+q(a.key)+',"name":'+q(a.name)+'}';
 const plainMachine=m=>!m||(!m.jets&&!m.wings&&!m.hover&&!m.train&&m.wheels===10);
-const isWild=j=>!!(j.powers&&(j.powers.leap||j.powers.glide))||!!j.tar||j.stages.some(s=>s.objectives.some(o=>o.kind==='outlast'))||j.checkpoints.some(c=>c.gate)||j.objects.some(o=>o.force||!plainMachine(o.machine));   // mod/jobs.cpp wild: only such a job is of format 5
+const powered=j=>!!(j.powers&&(j.powers.leap||j.powers.glide||j.powers.size!==100||j.powers.giant));
+const isWild=j=>powered(j)||!!j.tar||j.stages.some(s=>s.objectives.some(o=>o.kind==='outlast'))||j.checkpoints.some(c=>c.gate)||j.objects.some(o=>o.force||!plainMachine(o.machine));   // mod/jobs.cpp wild: only such a job is of format 5
 const machineJson=m=>plainMachine(m)?'':',"machine":{'+[m.jets?'"jets":'+m.jets:'',m.wings?'"wings":true':'',m.hover?'"hover":true':'',m.wheels!==10?'"wheels":'+m.wheels:'',m.train?'"train":'+m.train:'',m.changes?'"changes":true':''].filter(Boolean).join(',')+'}';
 const namesJson=(o,rules)=>rules?'':(o.name?',"name":'+q(o.name):'')+(o.group?',"group":'+q(o.group):'');
 const objectJson=(o,rules)=>o.force?'{"id":'+q(o.id)+',"asset":'+q(o.force)+',"at":'+pt(o.at)+',"radius":'+o.radius+',"strength":'+o.strength+(FORCES[o.force][4]?',"yaw":'+o.yaw:'')+(FORCES[o.force][5]?',"tilt":'+o.tilt:'')+namesJson(o,rules)+'}':o.weather?'{"id":'+q(o.id)+',"asset":'+q(o.weather)+',"at":'+pt(o.at)+',"radius":'+o.radius+(rules?'':(o.name?',"name":'+q(o.name):'')+(o.group?',"group":'+q(o.group):''))+'}':o.cargo?'{"id":'+q(o.id)+',"asset":'+q(o.cargo)+',"at":'+pt(o.at)+(rules?'':(o.name?',"name":'+q(o.name):'')+(o.group?',"group":'+q(o.group):''))+'}':o.structure||o.vehicle?'{"id":'+q(o.id)+',"asset":'+q(o.structure||o.vehicle)+',"at":'+pt(o.at)+',"yaw":'+o.yaw+(o.lift?',"lift":'+o.lift:'')+(o.tilt?',"tilt":'+o.tilt:'')+machineJson(o.machine)+(rules?'':(o.name?',"name":'+q(o.name):'')+(o.group?',"group":'+q(o.group):''))+'}':'{"id":'+q(o.id)+',"asset":'+q(o.spawn)+',"count":'+o.count+',"at":'+pt(o.at)+',"behaviour":"'+o.behaviour+'","spread":'+o.spread
@@ -397,7 +399,7 @@ function write(given,rules,id){const j=clone(given);j.objects=j.objects||[];adop
  o+='],"pvp":';
  if(!j.pvp)o+='null';else{o+='{"actions":[';if(j.pvp.shove)o+='"shove"';if(j.pvp.battery)o+=(j.pvp.shove?',':'')+'"battery"';o+='],"friendly_fire":false}';}
  if(j.tar)o+=',"tar":{"from":'+j.tar.from+',"to":'+j.tar.to+',"rise":'+j.tar.rise+',"wait":'+j.tar.wait+(j.tar.ground?',"ground":true':'')+(j.tar.spread?',"spread":'+j.tar.spread:'')+'}';
- if(j.powers&&(j.powers.leap||j.powers.glide))o+=',"powers":{"leap":'+j.powers.leap+',"again":'+j.powers.again+',"glide":'+j.powers.glide+'}';
+ if(powered(j))o+=',"powers":{"leap":'+j.powers.leap+',"again":'+j.powers.again+',"glide":'+j.powers.glide+(j.powers.size!==100?',"size":'+j.powers.size:'')+(j.powers.giant?',"giant":'+j.powers.giant:'')+'}';
  return o+'}';}
 const canonical=j=>write(j,false,true);
 const rulesText=j=>write(j,true,true);

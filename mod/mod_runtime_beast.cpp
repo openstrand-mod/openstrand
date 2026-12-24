@@ -243,8 +243,8 @@ void Runtime::beastStep(double dt,uint64_t now){
     b.pressed=std::move(pressed);
     const auto& quick=b.nature->blows[0];
     if(b.out.began){b.blow=b.out.blow;b.struck=b.out.hit;beastThrows(b.key,b.ref.entity,b.nature->blows[size_t(b.blow)],b.struck,now);}
-    if(b.out.hits){++b.strikes;b.struck=b.out.hit;beastTramples(b.out.hit,b.nature->blows[size_t(b.blow)].wide,now);}
-    else if(b.out.speed>2&&!b.out.flying&&now>=b.trodAt+200){b.trodAt=now;beastTramples(b.out.at,quick.wide*.4,now);}
+    if(b.out.hits){++b.strikes;b.struck=b.out.hit;trample(b.out.hit,b.nature->blows[size_t(b.blow)].wide,now,b.trod);}
+    else if(b.out.speed>2&&!b.out.flying&&now>=b.trodAt+200){b.trodAt=now;trample(b.out.at,quick.wide*.4,now,b.trod);}
     if(const auto v=beastRecords(*sampler,b.manager,b.names.size());!v.empty()){std::vector<mod::enemyanim::Record> frame(v.size());for(size_t i=0;i<v.size();++i){frame[i].kind=mod::enemyanim::Kind(b.kinds[i]);frame[i].raw=v[i];}b.gather.add(frame);}
     if(now<b.watchUntil&&now>=b.toldAt+500){b.toldAt=now;std::ostringstream o;o<<std::fixed<<std::setprecision(1)<<"BEAST led at "<<b.out.at[0]<<" "<<b.out.at[1]<<" "<<b.out.at[2]<<" yaw "<<b.out.yaw<<" speed "<<b.out.speed<<" off "<<b.out.off<<" high "<<b.led.high()<<" stick "<<in.forward<<" "<<in.right<<" "<<in.up<<"\n";note(o.str().c_str());}
 }
@@ -364,22 +364,30 @@ bool Runtime::beastHear(uint64_t from,const mod::enemyanim::Sample& s,uint64_t n
     return true;}
 // What it does to enemies on foot: those under a strike, and those it walks over, lie there knocked out. In the game of who leads it; the others' copies fall
 // as they do for any player's hit (enemysync).
-void Runtime::beastTramples(const std::array<double,3>& at,double wide,uint64_t now){
-    auto& b=*beast;if(!sampler)return;
+void Runtime::trample(const std::array<double,3>& at,double wide,uint64_t now,std::map<uint64_t,uint64_t>& trod){
+    if(!sampler)return;
     if(!enemyTried){enemyTried=true;try{enemyDefeat=censusWriter(mod::enemies::nativeDefeat(*sampler));}catch(const std::exception& e){note((std::string("ENEMY unavailable: ")+e.what()+"\n").c_str());}}
     if(!enemyDefeat)return;
     unsigned n=0;auto hit=[&](uint64_t actor,const std::array<double,3>& p){
-        if(std::hypot(p[0]-at[0],p[1]-at[1])>wide||std::fabs(p[2]-at[2])>5)return;auto& last=b.trod[actor];if(last&&now<last+4000)return;last=now;enemyDefeat(actor,mod::enemies::Knocked);++n;};
+        if(std::hypot(p[0]-at[0],p[1]-at[1])>wide||std::fabs(p[2]-at[2])>5)return;auto& last=trod[actor];if(last&&now<last+4000)return;last=now;enemyDefeat(actor,mod::enemies::Knocked);++n;};
     try{for(auto& a:censusNow().units(*sampler).actors(mod::census::Kind::Mule))hit(a.address,a.place);}catch(const std::exception&){}
     for(auto& o:warriorMade.owned)if(std::array<double,3> p{};o.actor&&sampler->read(o.actor+mod::spawners::ActorPosition,p.data(),24)&&std::isfinite(p[0]))hit(o.actor,p);
-    if(n)note(("BEAST knocked out "+std::to_string(n)+"\n").c_str());}
+    if(n)note(("WILD knocked out "+std::to_string(n)+" under its feet\n").c_str());}
 // It struck there: who stands near is thrown.
 void Runtime::beastShock(uint8_t type,int blow,const std::array<double,3>& hit,bool hurts){
     const auto* of=mod::beast::of(type);const auto me=anchorNow();if(!of||blow<0||blow>=mod::beast::Blows||!of->blows[size_t(blow)].name||!me.pose.available||inEvent||localVehicle.riding||rider.riding()||beastSits())return;const auto* n=&of->blows[size_t(blow)];
     const auto& at=me.pose.position;const double k=mod::beast::felt(*n,hit,at);if(k<=0)return;
     double x=at[0]-hit[0],y=at[1]-hit[1];const double l=std::hypot(x,y);if(l<.3){x=0;y=1;}else{x/=l;y/=l;}
     const double up=6+5*k,seconds=2*up/9.81,flat=n->throwM*k/seconds;note(("BEAST its strike throws him, "+std::to_string(int(n->throwM*k))+" m\n").c_str());wildToss(at,{x*flat,y*flat,up});
-    if(hurts&&rescueReady()){const uint64_t status=rescueApi->status(me.entity);float v=0,m=0;if(status&&rescueApi->read(status,v,m)&&m>0){const float left=std::max(v-float(HurtPart*k)*m,m*.01f);if(left<v)rescueApi->set(status,left);}}}
+    if(hurts)wildHurt(float(HurtPart*k),"struck down",mod::nowMs());}
+// It costs him this part of all his blood. It never kills him; where who dies is out, he is out of the run instead, and has some of it back.
+void Runtime::wildHurt(float part,const char* why,uint64_t now){
+    if(part<=0||!rescueReady())return;
+    const auto me=anchorNow();const uint64_t status=me.entity?rescueApi->status(me.entity):0;float v=0,m=0;if(!status||!rescueApi->read(status,v,m)||!(m>0))return;
+    float left=v-part*m;const auto* run=jobGlue?jobGlue->runner():nullptr;
+    if(left<=m*.02f){bool last=false;if(run&&run->state()==mod::jobs::State::Running){last=mod::jobs::outlastOf(run->job());for(auto& r:run->job().restrictions)last|=r.rule==mod::jobs::Rule::NoDeath||r.rule==mod::jobs::Rule::NoDown;}
+        left=last?m*.5f:m*.01f;if(last){note((std::string("WILD he is out of the run: ")+why+"\n").c_str());jobGlue->fall(why,now);}}
+    if(left!=v)rescueApi->set(status,left);}
 // Every frame: what others lead stands where they say, and moves as theirs.
 void Runtime::beastOthers(uint64_t now){
     if(!beastPack||!sampler)return;

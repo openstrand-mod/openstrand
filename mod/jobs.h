@@ -160,7 +160,8 @@ struct Object { std::string id,name,group;Action spawn;std::string structure,car
 inline bool standing(const std::string& asset){return buildkinds::find(asset)||scenerykinds::find(asset);}
 inline float standingRadius(const std::string& asset){if(const auto* b=buildkinds::find(asset))return b->radius;if(const auto* s=scenerykinds::find(asset))return s->radius();return 1;}
 struct Content { std::string catalogue,entry; };   // a story job's entry in the story catalogue
-struct Powers { unsigned leap=0,again=0;bool glide=false;bool none() const {return !leap&&!glide;} };   // what everyone can do in this job: how far a whole leap goes (0 none), how many more in the air, gliding
+// What everyone is and can do in this job: how far a whole leap goes (0 none), how many more in the air, gliding; how large they are, and whoever starts it (0: as the others), percent.
+struct Powers { unsigned leap=0,again=0;bool glide=false;unsigned size=100,giant=0;bool leaps() const {return leap||glide;}bool sized() const {return size!=100||giant;}bool none() const {return !leaps()&&!sized();} };
 // The tar of a job, which takes whoever it has for a moment. It comes `wait` seconds after the run began, in one of these ways:
 //  it rises: a level over the whole job, `from` metres over the start (less than 0: under it), then `rise` metres a minute as far as `to`; it has who is
 //    under it over his head;
@@ -382,6 +383,8 @@ public:
     void late(uint64_t startedMs){lateFrom_=startedMs?startedMs:1;}
     bool isLate() const {return lateFrom_!=0;}
     // A player of the convoy stands at its start again: he left, or his game was started anew. false: he was not in it.
+    const std::set<uint64_t>& players() const {return (racing(mode_)?field_:convoy_).members();}   // who is in this run, as far as this game knows
+    void fall(const std::string& why,uint64_t ms,Out&);   // he is out of it: somebody or something had him
     bool comesBack(uint64_t player){auto& t=racing(mode_)?field_:convoy_;if(player==self_||!t.members().count(player))return false;t.forget(player);return true;}
     bool joinable() const;                    // others may still come in: a convoy or a points match under way, not full
     size_t others() const {return (racing(mode_)?field_:convoy_).active().size()-(racing(mode_)?0:(convoy_.active().count(self_)));}

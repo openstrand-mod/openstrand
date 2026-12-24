@@ -113,6 +113,9 @@ public:
     void floor(std::function<std::optional<double>(const jobs::Point&)> f){floor_=std::move(f);}
     // The convoy's host for games=host: who started it together (RaceGo's sender; alone: this player).
     uint64_t host() const {return starter_?starter_:self_;}
+    // Who started this run, told by the number of its team, which came with the start and is known to who came later as well; 0: somebody who is not here.
+    uint64_t startedBy(const std::set<uint64_t>& others) const;
+    void fall(const std::string& why,uint64_t now);   // he is out of the run (Runner::fall)
     bool mayHost() const {return host()==self_;}
     // A job from a paste string (DSJ1-), a route challenge (DSR1-) or a document; mode "coop", "race" or "" (the
     // job's first). false with `why`: unreadable, no such mode, or above what this server allows.
@@ -247,6 +250,7 @@ private:
     void queue(SignalOut s){if(out_.size()<SendQueueMax)out_.push_back(s);else ++dropped_;}
     void tell(const jobs::Note& n){if(drawn_&&n.card)log_.push_back("JOB "+n.text+"\n");else say(n.text,n.warning);}   // what the card at the top says is not said twice
     void say(const std::string& line,bool warning=false){lines_.push_back(line);log_.push_back(std::string("JOB ")+(warning?"warning: ":"")+line+"\n");}
+    void ended(jobs::Out&,const std::string& why,uint64_t now);
     uint64_t self_=0,serial_=0;uint32_t trapKey_=0;std::unique_ptr<jobs::Runner> runner_;uint32_t digest32_=0;std::string digestHex_;
     std::string selfName_;uint64_t starter_=0;
     // Which games make a spawn trap (its games option): "" today's rule (the trap's game; a convoy member's non-boss copy

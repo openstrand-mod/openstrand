@@ -329,9 +329,10 @@ std::optional<Job> parse(const std::string& s,std::string* why,bool draft){
             j.tar.rise=whole(t,"rise","tar",0,TarRiseMax,j.tar.ground||j.tar.spread?0:d.rise);j.tar.wait=whole(t,"wait","tar",0,TarWaitMax,d.wait);
             if(j.tar.spread&&(j.tar.rise||j.tar.ground))bad("tar.spread goes alone");
             if(!j.tar.spread&&!j.tar.rise&&!j.tar.ground)bad("tar: it rises, spreads, or the ground is tar");}
-        if(v.has("powers")&&!v.get("powers").isNull()){const V& m=v.get("powers");only(m,"powers",{"leap","again","glide"});
+        if(v.has("powers")&&!v.get("powers").isNull()){const V& m=v.get("powers");only(m,"powers",{"leap","again","glide","size","giant"});
             j.powers.leap=whole(m,"leap","powers",0,forcekinds::LeapMax,0);if(j.powers.leap&&j.powers.leap<forcekinds::LeapMin)bad("powers.leap is 0 or 10 to 1000");
-            j.powers.again=whole(m,"again","powers",0,forcekinds::AgainMax,0);j.powers.glide=flag(m,"glide","powers",false);if(!j.powers.leap)j.powers.again=0;}
+            j.powers.again=whole(m,"again","powers",0,forcekinds::AgainMax,0);j.powers.glide=flag(m,"glide","powers",false);if(!j.powers.leap)j.powers.again=0;
+            j.powers.size=whole(m,"size","powers",forcekinds::SizeMin,forcekinds::SizeMax,100);j.powers.giant=whole(m,"giant","powers",0,forcekinds::GiantMax,0);if(j.powers.giant&&j.powers.giant<forcekinds::GiantMin)bad("powers.giant is 0 or 150 to 800");}
         if(v.has("modes")){
             const V& m=v.get("modes");if(!m.isArray()||m.items().empty()||m.items().size()>3)bad("modes must list coop, race or hostile");
             bool seen[4]={};for(auto& x:m.items()){int i=pick(x,"modes",ModeNames,1);if(seen[i])bad("modes: each once");seen[i]=true;}
@@ -653,7 +654,7 @@ std::string write(const Job& given,bool rules,bool id){
     if(!j.pvp)o+="null";
     else{o+="{\"actions\":[";if(j.pvp->shove)o+="\"shove\"";if(j.pvp->battery)o+=std::string(j.pvp->shove?",":"")+"\"battery\"";o+="],\"friendly_fire\":false}";}
     if(j.tar.on)o+=",\"tar\":{\"from\":"+std::to_string(j.tar.from)+",\"to\":"+std::to_string(j.tar.to)+",\"rise\":"+u(j.tar.rise)+",\"wait\":"+u(j.tar.wait)+(j.tar.ground?",\"ground\":true":"")+(j.tar.spread?",\"spread\":"+u(j.tar.spread):"")+"}";
-    if(!j.powers.none())o+=std::string(",\"powers\":{\"leap\":")+u(j.powers.leap)+",\"again\":"+u(j.powers.again)+",\"glide\":"+b(j.powers.glide)+"}";
+    if(!j.powers.none())o+=std::string(",\"powers\":{\"leap\":")+u(j.powers.leap)+",\"again\":"+u(j.powers.again)+",\"glide\":"+b(j.powers.glide)+(j.powers.size!=100?",\"size\":"+u(j.powers.size):"")+(j.powers.giant?",\"giant\":"+u(j.powers.giant):"")+"}";
     o+="}";
     return o;
 }
@@ -985,6 +986,7 @@ void Runner::abandon(const std::string& why,Out& out){
     if(state_==State::Finished||state_==State::Failed||state_==State::Abandoned||state_==State::Idle)return;
     end(State::Abandoned,why,lastMs_,out);
 }
+void Runner::fall(const std::string& why,uint64_t ms,Out& out){if(state_==State::Running)end(State::Failed,why,std::max(ms,lastMs_),out);}
 void Runner::end(State s,const std::string& why,uint64_t ms,Out& out){
     const bool started=state_==State::Running||state_==State::Suspended;
     state_=s;reason_=why;endMs_=ms;

@@ -119,8 +119,18 @@ void Glue::unload(){
     last_run_.reset();   // the mutant: the last run forgotten with the job
 #endif
 }
+uint64_t Glue::startedBy(const std::set<uint64_t>& others) const {
+    if(!runner_)return 0;
+    const auto team=runner_->team();if(!team||jobs::Runner::teamId(self_,digest32_)==team)return self_;
+    for(auto id:others)if(jobs::Runner::teamId(id,digest32_)==team)return id;
+    return 0;}
+void Glue::fall(const std::string& why,uint64_t now){
+    if(!runner_||runner_->state()!=jobs::State::Running)return;
+    jobs::Out o;runner_->fall(why,now,o);ended(o,why,now);}
 void Glue::abandon(const std::string& why,uint64_t now){
-    if(!runner_){return;}jobs::Out o;runner_->abandon(why,o);cleanupTraps(why.empty()?std::string("abandoned"):why);
+    if(!runner_){return;}jobs::Out o;runner_->abandon(why,o);ended(o,why.empty()?std::string("abandoned"):why,now);}
+void Glue::ended(jobs::Out& o,const std::string& why,uint64_t now){
+    cleanupTraps(why);
     for(auto& n:o.notes)tell(n);
     for(auto x:o.songs)song_=x;
     for(auto& e:o.send){mine(e);queue({bc::SignalKind::JobEvent,digest32_,bc::jobTarget(runner_->team(),uint8_t(e.kind),e.arg,e.seq)});if(own_.size()<4096)own_.push_back({e,runner_->elapsed()});}

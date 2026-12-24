@@ -136,6 +136,7 @@ std::vector<Kind>& table(){
             {"start:flood","Outrun the tar","A wave of tar comes from the start and does not stop. Trikes, four checkpoints, and no way back.","Wild",Drop,Ice,"Begin with"},
             {"start:ride","Ride the whale","A whale to climb on, and five gates in the air. Whoever is quickest flies it, the others sit behind.","Wild",Whale,Ice,"Begin with"},
             {"start:monster","One of you is the titan","One player becomes the titan. The others have ten minutes to bring it down.","Wild",Titan,Ice,"Begin with"},
+            {"start:giant","One giant against all","Whoever starts it is five times as large, the others are small. Stay out from under those feet. The last one standing wins.","Wild",People,Ice,"Begin with"},
             {"start:cannon","Cannonballs","Three cannons, three landing places. Who misses walks.","Wild",Mortar,Ice,"Begin with"},
             {"start:train","The long train","One truck, ten floating wagons, and bends. The delivery is not the hard part.","Wild",Truck,Ice,"Begin with"},
             {"start:teams","Team battle","Two teams, three zones. Hold more of them than the others.","Compete",People,Ice,"Begin with"},
@@ -389,6 +390,8 @@ std::vector<Part> bare(const std::string& id){
         std::vector<Part> l{{"start",0,0,{}},{"whale",70,0,{"set opt.lead ride"}}};auto gate=[&](double ahead,double aside,int turn,int up){l.push_back({scene::Gate,ahead,aside,{"set size 28"},turn,up*10});};
         gate(230,0,0,34);gate(390,90,60,55);gate(400,280,120,70);gate(220,350,200,50);gate(70,230,240,40);l.push_back({"finish",0,60,{"set size 40"}});l.push_back({"",0,0,{"sel none"}});return l;}
     if(id=="start:monster")return {{"start",-90,0,{}},{"titan",0,0,{"set opt.lead boss","set goal 1"}},{"shelter",-80,-18,{}},{"watchtower",-60,30,{}},{std::string(scenerykinds::Prefix)+"mnmd_rbbl_b104_c001",-45,-20,{}},{std::string(scenerykinds::Prefix)+"ruin_wall_p002",-38,18,{}},{std::string(scenerykinds::Prefix)+"mnmd_rbbl_b104_c001",-20,45,{}},{"",0,0,{"sel none","set minutes 10"}}};
+    if(id=="start:giant")return {{"start",0,0,{"set size 20"}},{"shelter",45,-30,{}},{"shelter",70,40,{}},{"watchtower",95,-10,{}},{std::string(scenerykinds::Prefix)+"mnmd_rbbl_b104_c001",60,5,{}},{std::string(scenerykinds::Prefix)+"ruin_wall_p002",30,35,{}},{std::string(scenerykinds::Prefix)+"natr_rock_lugh_b003_c001",85,20,{}},{std::string(scenerykinds::Prefix)+"natr_rock_lugh_b003_c001",40,-60,{}},
+        {"",0,0,{"sel none","set mode race","set body 60","set giant 500","set deaths 0","set outlast 1","set leap 40"}}};
     if(id=="start:cannon"){
         std::vector<Part> l{{"start",0,0,{}}};auto shot=[&](double ahead,double aside,int turn,int strength){l.push_back({"cannon",ahead,aside,{"set strength "+std::to_string(strength)},turn});};
         shot(9,0,0,180);l.push_back({"checkpoint",165,10,{"set size 18"}});shot(172,10,60,220);l.push_back({"checkpoint",275,190,{"set size 16"}});shot(280,196,300,260);l.push_back({"finish",400,-20,{"set size 14"}});l.push_back({"",0,0,{"sel none","set mode race"}});return l;}
@@ -470,7 +473,10 @@ std::vector<Setting> settings(const jobeditor::Editor& e){
         // What everyone can do in it.
         {const auto& w=j.powers;const int m=int(w.leap);r.number("Leaps","leap",m,0,int(forcekinds::LeapMax)," m","Hold the jump button, and you leap as far as this. Nobody is hurt by a fall.",m>=300?100:m>=100?20:m?10:80,m>0);if(!m)r.v.back().look.value="Off";else if(m==80)r.v.back().less="set leap 0";
          if(m)r.number("Leaps in the air","again",int(w.again),0,int(forcekinds::AgainMax),"","How many more before you have to land.",1,w.again>0);
-         r.toggle("Gliding","glide",w.glide,"Hold the jump button on the way down.",w.glide);}
+         r.toggle("Gliding","glide",w.glide,"Hold the jump button on the way down.",w.glide);
+         const auto near=[](unsigned v,std::initializer_list<unsigned> all){unsigned best=*all.begin();for(unsigned x:all)if(std::abs(int(x)-int(v))<std::abs(int(best)-int(v)))best=x;return std::to_string(best);};
+         r.choice("Everyone's size","body",near(w.size,{35,60,100,200,400}),{{"35","Tiny"},{"60","Small"},{"100","As they are"},{"200","Large"},{"400","Giants"}},w.size<100?"Harder to see, and harder to hit.":w.size>100?"Steps as long as their legs, and a view from up there.":"Their bodies and all they carry.",w.size!=100);
+         r.choice("One of them is a giant","giant",w.giant?near(w.giant,{300,500,800}):"0",{{"0","Nobody"},{"300","Three times"},{"500","Five times"},{"800","Eight times"}},"Whoever starts the job. Who gets under the giant's feet is thrown, and loses blood.",w.giant>0);}
         if(!known().empty()||scenejob::songAt(j,"")){const unsigned now=scenejob::songAt(j,"");std::vector<std::pair<std::string,std::string>> v{{"0","None"}};for(auto& x:known())v.push_back({std::to_string(x.id),x.title});
             r.choice("Song at the start","song",std::to_string(now),v,now?songName(now)+". Everyone hears it as the job begins.":"One of the game's own songs, for everyone as the job begins.",now>0);}
         r.toggle("Unhurt while you try it","unhurt",e.dryUnhurt(),"Only when you try it from here. For the others, and for you once it is published, everything hurts.");

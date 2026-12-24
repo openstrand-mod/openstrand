@@ -23,9 +23,10 @@ struct Field {
 constexpr double HighM=60;                       // a place reaches so high over the ground (a well and a push: as high as it is wide)
 // What it does to someone there. weight: his gravity, 1 as usual; flow: the wind he is taken along with (relative to nothing: a speed), and how
 // firmly (1/s); thrown: the speed he leaves a pad with.
+// sling: he is in a well, and this is the speed that takes him out of it.
 // barrel: he is at a cannon; the middle of its pipe over the ground, which way it points by itself, how far it shoots.
 struct Barrel { Vec3 middle{};double yaw=0,tilt=45,metres=250; };
-struct Pull { double weight=1;Vec3 flow{};double grip=0;std::optional<Vec3> thrown;std::optional<Barrel> barrel;bool any() const {return weight!=1||grip>0||thrown.has_value()||barrel.has_value();} };
+struct Pull { double weight=1;Vec3 flow{};double grip=0,sling=0;std::optional<Vec3> thrown;std::optional<Barrel> barrel;bool any() const {return weight!=1||grip>0||thrown.has_value()||barrel.has_value();} };
 constexpr double BarrelReach=2.4,BarrelHalf=1.95,BarrelWide=.7,BarrelLow=10,BarrelHigh=85;   // half its length, half its width, metres; how flat and how steep it can point, degrees
 inline double barrelLift(double tilt){return BarrelHalf*std::sin(tilt*3.14159265358979/180)+BarrelWide+.35;}   // its middle over the ground: the lower end stays clear of it
 Pull at(const std::vector<Field>&,const Vec3& place,const Vec3& speed);

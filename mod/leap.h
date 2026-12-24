@@ -17,6 +17,7 @@ struct Tune {                      // what he can do here
 constexpr double MetresMax=1000,ChargeS=.9,TapS=.18;        // held so long: a whole charge; let go sooner than TapS: the game's own jump and nothing else
 constexpr double BoundS=.35,BoundMore=1.18,BoundMax=2.2;     // pressed within so long of landing: he bounds on, each time so much further, at most so many times as far
 constexpr double Moon=.7,HopUp=4.2,HopOn=4.8;                // where he weighs less than so much of himself a tap is a hop: metres up and along a second (the game's own jump knows no weight: live w1)
+constexpr double SlingS=2.5;                                 // a well has no hold for so long on who threw himself out of it
 constexpr double GlideSink=4,GlideSpeed=22;                  // a glide: metres down and along a second
 constexpr double SpeedMax=160,StepDown=1.2,Body=1.1;         // Body: the height of his middle, where a wall stops him
 struct In { bool jump=false;double forward=0,right=0;double yaw=0,pitch=0;bool out=false; };   // jump: held now; yaw and pitch: where the camera looks (degrees; yaw as an object faces, pitch up); out: out of a cannon again
@@ -50,7 +51,7 @@ public:
     // The arc a leap would take now: its places, the last where he comes down. For the picture while he gathers himself.
     std::vector<Vec3> arc(const Vec3& sam,const In&,const Tune&,const World&,unsigned most=48) const;
 private:
-    Phase phase_=Phase::Ground;Vec3 at_{},v_{};double held_=0,yaw_=0,since_=1e9,air_=0,padAt_=1e9,weight_=1,aim_=45,down_=1e9,back_=0;unsigned bounds_=0,left_=0;bool was_=false,shot_=false;field::Barrel in_;   // weight_: of this flight (a leap falls quicker than what is thrown); down_: seconds since he began to come down
+    Phase phase_=Phase::Ground;Vec3 at_{},v_{};double held_=0,loose_=0,yaw_=0,since_=1e9,air_=0,padAt_=1e9,weight_=1,aim_=45,down_=1e9,back_=0;unsigned bounds_=0,left_=0;bool was_=false,shot_=false;field::Barrel in_;   // weight_: of this flight (a leap falls quicker than what is thrown); down_: seconds since he began to come down
     Vec3 launch(const In&,const Tune&,double part) const;static Vec3 hop(const In&);
 };
 double pitchOf(const In&);                           // how steeply he leaves the ground: where he looks, between a flat leap and one straight up

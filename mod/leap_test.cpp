@@ -41,7 +41,11 @@ int main(){
     {std::vector<field::Field> f{{field::Kind::Light,{},500,17}};leap::Leaper l;l.toss({0,0,0.1},{0,10,10});const auto s=fly(l,{},{},t,w,f);leap::Leaper m;m.toss({0,0,.1},{0,10,10});const auto n=fly(m,{},{},t,w);CHECK(s.metres>n.metres*4&&s.fall<11);
      CHECK(field::at(f,{0,0,70},{}).weight==1&&field::at(f,{501,0,1},{}).weight==1&&field::at(f,{0,0,1},{}).weight==.17);}
     {std::vector<field::Field> f{{field::Kind::Pad,{},4,120,90,45}};auto none=t;none.metres=0;leap::Leaper l;const auto r=l.step(1./60,{},{},none,w,field::at(f,{},{}));CHECK(r.left);const auto s=fly(l,{},{},none,w,f);CHECK(s.landed&&std::fabs(s.at[0]-120)<5&&std::fabs(s.at[1])<1);}
-    {std::vector<field::Field> f{{field::Kind::Well,{0,0,20},30,14}};leap::Leaper l;(void)l.step(1./60,{10,0,0},{},t,w,field::at(f,{10,0,0},{}));CHECK(l.flying());const auto s=fly(l,{10,0,0},{},t,w,f,20);CHECK(!s.landed&&std::hypot(s.at[0],s.at[1])<1.5&&std::fabs(s.at[2]-20)<2);}
+    {std::vector<field::Field> f{{field::Kind::Well,{0,0,20},30,14}};leap::Leaper l;(void)l.step(1./60,{10,0,0},{},t,w,field::at(f,{10,0,0},{}));CHECK(l.flying());const auto s=fly(l,{10,0,0},{},t,w,f,20);CHECK(!s.landed&&std::hypot(s.at[0],s.at[1])<1.5&&std::fabs(s.at[2]-20)<2);
+     // Out of it: a press throws him the way he looks, whatever he can do by himself; held on, it does so once. One that looks down comes to the ground.
+     auto none=t;none.metres=0;leap::In out;out.jump=true;out.yaw=90;auto o=l.step(1./60,s.at,out,none,w,field::at(f,l.at(),l.speed()));CHECK(o.again&&l.speed()[0]>25);double most=0;
+     for(int i=0;i<110&&l.flying();++i){o=l.step(1./60,s.at,out,none,w,field::at(f,l.at(),l.speed()));CHECK(!o.again);most=std::max(most,l.at()[0]);}CHECK(most>32);
+     leap::Leaper d;d.toss({0,0,20},{0,0,0});leap::In down;for(int i=0;i<30;++i)(void)d.step(1./60,{},down,none,w,field::at(f,d.at(),d.speed()));down.jump=true;down.pitch=-60;const auto low=fly(d,{},down,none,w,f,3);CHECK(low.landed);}
     {std::vector<field::Field> f{{field::Kind::Lift,{},12,12}};leap::Leaper l;(void)l.step(1./60,{},{},t,w,field::at(f,{},{}));CHECK(l.flying());const auto s=fly(l,{},{},t,w,f,4);CHECK(s.top>25);}
     {std::vector<field::Field> f{{field::Kind::Burst,{},25,18}};const auto p=field::at(f,{5,0,0},{});CHECK(p.grip>0&&p.flow[0]>10&&p.flow[2]>1);}
     {std::vector<field::Field> f{{field::Kind::Light,{},50,10},{field::Kind::Heavy,{},50,300}};CHECK(field::at(f,{},{}).weight==.1);f.erase(f.begin());CHECK(field::at(f,{},{}).weight==3);}

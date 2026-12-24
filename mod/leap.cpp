@@ -23,7 +23,7 @@ std::array<double,9> Leaper::rows() const {
     // How far he leans forward from standing: not at all (90), along the barrel, along his way up, and then upright again within a good second.
     double t=90;if(phase_==Phase::Barrel)t=aim_;else if(flying()&&shot_)t=down_>1e8?std::clamp(std::atan2(v_[2],std::hypot(v_[0],v_[1]))/Rad,0.,90.):std::min(90.,down_*75);
     const double y=yaw_*Rad,s=std::sin(y),c=std::cos(y),a=std::sin(t*Rad),b=std::cos(t*Rad);return {c,-s,0,s*a,c*a,-b,s*b,c*b,a};}
-void Leaper::toss(const Vec3& from,const Vec3& speed){at_=from;v_=speed;phase_=Phase::Air;air_=0;held_=0;bounds_=0;weight_=1;shot_=false;down_=1e9;if(std::hypot(speed[0],speed[1])>.5)yaw_=std::atan2(speed[0],speed[1])/Rad;}
+void Leaper::toss(const Vec3& from,const Vec3& speed){at_=from;v_=speed;phase_=Phase::Air;air_=0;held_=0;bounds_=0;weight_=1;shot_=false;loose_=0;down_=1e9;if(std::hypot(speed[0],speed[1])>.5)yaw_=std::atan2(speed[0],speed[1])/Rad;}
 void Leaper::stop(){phase_=Phase::Ground;v_={};held_=0;bounds_=0;since_=1e9;shot_=false;}
 std::vector<Vec3> Leaper::arc(const Vec3& sam,const In& in,const Tune& t,const World& w,unsigned most) const {
     std::vector<Vec3> out{sam};const bool gun=phase_==Phase::Barrel;if(t.metres<=0&&!gun)return out;
@@ -38,7 +38,7 @@ std::vector<Vec3> Leaper::arc(const Vec3& sam,const In& in,const Tune& t,const W
     return out;}
 Out Leaper::step(double dt,const Vec3& sam,const In& in,const Tune& t,const World& w,const field::Pull& pull){
     Out out;dt=std::clamp(dt,0.,.1);const bool pressed=in.jump&&!was_,released=!in.jump&&was_;was_=in.jump;since_+=dt;padAt_+=dt;
-    auto leave=[&](const Vec3& v,double weight){v_=v;at_=sam;phase_=Phase::Air;air_=0;left_=t.again;weight_=weight;shot_=false;down_=1e9;out.left=true;if(std::hypot(v[0],v[1])>.5)yaw_=std::atan2(v[0],v[1])/Rad;};
+    auto leave=[&](const Vec3& v,double weight){v_=v;at_=sam;phase_=Phase::Air;air_=loose_=0;left_=t.again;weight_=weight;shot_=false;down_=1e9;out.left=true;if(std::hypot(v[0],v[1])>.5)yaw_=std::atan2(v[0],v[1])/Rad;};
     // In a cannon: it follows his look. The jump button fires, and he can climb out again.
     if(phase_==Phase::Barrel){
         yaw_+=std::remainder(in.yaw-yaw_,360.)*(1-std::exp(-dt*7));aim_+=(std::clamp(35+in.pitch*1.1,field::BarrelLow,field::BarrelHigh)-aim_)*(1-std::exp(-dt*7));at_=lies(in_,yaw_,aim_);
@@ -60,16 +60,19 @@ Out Leaper::step(double dt,const Vec3& sam,const In& in,const Tune& t,const Worl
         out.charge=phase_==Phase::Charge?std::clamp((held_-TapS)/(ChargeS-TapS),0.,1.):0;out.phase=phase_;return out;}
     // In the air.
     air_+=dt;
-    if(pressed&&left_>0&&air_>.25){--left_;v_=launch(in,t,.8);weight_=t.weight;shot_=false;air_=0;out.again=true;yaw_=std::atan2(v_[0],v_[1])/Rad;}
+    // In a well the jump throws him out of it, the way he looks, whatever else he can do here.
+    loose_=pull.sling>0?std::max(0.,loose_-dt):0;
+    if(pressed&&pull.sling>0&&loose_<=0&&air_>.25){const auto h=field::heading(in.yaw,std::clamp(in.pitch+15,-40.,85.));for(size_t i=0;i<3;++i)v_[i]=h[i]*std::min(SpeedMax,pull.sling);weight_=1;shot_=false;air_=0;loose_=SlingS;out.again=true;yaw_=in.yaw;}
+    else if(pressed&&left_>0&&air_>.25){--left_;v_=launch(in,t,.8);weight_=t.weight;shot_=false;air_=0;out.again=true;yaw_=std::atan2(v_[0],v_[1])/Rad;}
     const auto ahead=field::heading(in.yaw,0),side=field::heading(in.yaw+90,0);if(pull.thrown&&padAt_>1.2){padAt_=0;v_=*pull.thrown;weight_=1;shot_=false;}
-    const double g=field::G*weight_*pull.weight;
+    const double g=field::G*weight_*(loose_>0?1:pull.weight);
     phase_=t.glide&&in.jump&&v_[2]<0&&air_>.4?Phase::Glide:Phase::Air;
     for(size_t i=0;i<2;++i)v_[i]+=(ahead[i]*in.forward+side[i]*in.right)*t.steer*dt;
     if(phase_!=Phase::Glide)v_[2]-=g*dt;
     else{const double k=1-std::exp(-dt*3);v_[2]+=(-GlideSink-v_[2])*k;const double s=std::hypot(v_[0],v_[1]);const auto h=field::heading(yaw_,0);
         if(s<GlideSpeed)for(size_t i=0;i<2;++i)v_[i]+=(h[i]*GlideSpeed-v_[i])*k*.6;}
     if(v_[2]<0)down_=down_>1e8?0:down_+dt;
-    if(pull.grip>0){const double k=1-std::exp(-dt*pull.grip);for(size_t i=0;i<3;++i)v_[i]+=(pull.flow[i]-v_[i])*k;}
+    if(pull.grip>0&&loose_<=0){const double k=1-std::exp(-dt*pull.grip);for(size_t i=0;i<3;++i)v_[i]+=(pull.flow[i]-v_[i])*k;}
     if(const double s=len(v_);s>SpeedMax)for(auto& q:v_)q*=SpeedMax/s;
     if(const double s=std::hypot(v_[0],v_[1]);s>1.5){double d=std::remainder(std::atan2(v_[0],v_[1])/Rad-yaw_,360.);yaw_+=d*(1-std::exp(-dt*6));}
     Vec3 next{at_[0]+v_[0]*dt,at_[1]+v_[1]*dt,at_[2]+v_[2]*dt};

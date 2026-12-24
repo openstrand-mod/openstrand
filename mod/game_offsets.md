@@ -15661,16 +15661,25 @@ object controller writes its **start** (byte `+0x6aa8` on), a timed event of the
 
 The controls of a catcher's MorphemeAnimationManager still work while its AI sleeps (`MsgSleepAIIndividual`), and the animations carry
 their own events: a led lion's roar shakes the screen of who stands near. Its place is written every frame (`SetTransform`
-and the actor's place).
+and the actor's place). Times are from the first frame the control was set, metres from the monster's own place.
 
 | Kind | Goes by | Its strikes |
 |---|---|---|
-| Titan | `Move` with `Speed_Rate` (1: 1.7 m/s by its own steps). On the spot `Turn` with `Turn_Angle` (90 degrees in 4.5 s). `Speed_Rate` 0 freezes it | `Combo` for half a second: the strands of its hands reach out after about 2.9 s |
-| Whale | `Speed` (its tail beats by it; 15 when it roams), `Delta_Turn_Angle`. Drawn only once `EnableAutoSinking` 0 and `SetRising` 1 were sent. `SetFlyMode` 1 for the air | `Small_Jump`: it dives and leaps out again, 2.5 s. `Desired_Posture` 1 rolls it over |
-| Lion (quad) | `Move`, `Speed` in metres a second, `Delta_Turn_Angle` | `Gesture` with `Gesture_Type`: 3 the tail, 4 rears up and slams down, 5 a swipe, 7 a roar, 1 sinks into the tar, 2 and 0 come out of it. `Step`: a leap |
-| Octopus | `Move`, `Speed` | not found: `Gesture` with the types its own mind uses (3, 4 and 15, `Gesture_Body_Variant` 1) does nothing while it sleeps |
+| Titan (its hips are 24 m up, its head 38 m) | `Move` with `Speed_Rate` (1: 1.7 m/s by its own steps). On the spot `Turn` with `Turn_Angle` (90 degrees in 4.5 s). `Speed_Rate` 0 freezes it | `Combo`: both arms up, highest at 4 s; its strands reach the ground at about 2.9 s. `Spawn_Hunter`: the right arm goes back, highest (32 m) at 4.4 s, and has thrown by 5.6 s |
+| Whale (62 m long) | `Speed` (its tail beats by it; 15 when it roams, under 9 it hangs still), `Delta_Turn_Angle`. `Appear_Wait` stays 1 when it is put to sleep early: it stands on its tail 38 m under the ground until that is 0, then leaps out. `EnableAutoSinking` 0 and `SetRising` 1 keep it up, `SetFlyMode` 1 is for the air | `Gesture` with `Gesture_Type_1` 2: up 34 m at 1.5 s, down through the ground (38 m under it) at 3.3 s. `Small_Jump` with `Small_Jump_Type` 1: 36 m under the ground at 3 s, out at 4.2 s, up 18 m at 5.1 s. `Attack` does nothing |
+| Lion (quad) | `Move`, `Speed` in metres a second, `Delta_Turn_Angle` | `Gesture` with `Gesture_Type`: 8 a quick stamp (lands at 1.2 s, over at 2.1 s), 5 a punch (1.85 s), 3 the tail and fire (3.4 s), 4 and 10 rear up and slam down (4.45 s), 6 a beam, 7 a roar, 12 and 13 a leap 7.5 m high, 1 sinks into the tar, 2 and 0 come out of it. `Step`: a leap |
+| Octopus (its back is 3 m up, its arms 8 m) | `Move`, `Speed` | `Damaged` with `Damage_Type` 1: all its arms burst out at 1 s. `MorphGesture`: it rears up, arm by arm (12 m at 2.8 s), and comes down at 4.4 s. `Gesture` does nothing while it sleeps, whatever `Gesture_Type_1` (0 to 12 and 15 tried). `Damage_Type` 2, 3 and 4 are its deaths: it turns to gold and is gone; nothing stops them once begun |
+| Ghost | not led: its fight ends when the porter comes within 5 m of it | |
 
 Asleep, a whale swims on by its own animation (34 m in 10 s): one that waits for its rider is put back every frame.
+
+**The titan's strands take hold of whoever is near by themselves, asleep or not.** `DSCatcherTitanTentacleComponent` (type `0x4c035f0`, vtable
+`0x3dad538`) lets go and hangs them for one frame while its byte `+0x118` is 1 (read at `0x2a44c70`): written every frame, they hang still.
+
+**When it is whole.** A catcher spawns with about 23 components and has about 45 half a second later. Put to sleep before that it is never drawn.
+
+**Who sat on one and gets off** needs `Is_Vehicle` and `Temporary_Bool2` cleared, as after a truck's seat. Left set, he walks as always, and his next
+landing never ends: the fall state (slot 15) stays in its part 4, because the landing's animation is not reached from the riding pose.
 
 ## Stranded Together addresses (shots and hostile damage, static)
 

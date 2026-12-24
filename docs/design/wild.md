@@ -22,19 +22,19 @@ a run with jets never stands beside one on foot.
 | Idea | Rests on | State |
 |---|---|---|
 | Huge leaps, bounding on, leaps in the air, gliding | `mod/leap.h`; Sam held at a place that moves every frame, as on a friend's truck (`mod/passenger.h`) | Live: 80 m flat and high, lands unhurt. Leaps in the air and gliding: not yet live |
-| Gravity zones, wells, repulsors, updrafts, slipstreams, pads | `mod/field.h`; for Sam his mover's own share of the world's gravity | Not yet live |
-| Jets without a top speed | `mod/machine.h`; the body's velocities set every frame; the step's own limits left out (`mod/truckworks.h`) | Live: 27 to 211 km/h in three seconds |
-| Wings that fold out | the same; pieces of scenery carried along for the wings (`mod/rig.h`) | Not yet live |
+| Gravity zones, wells, repulsors, updrafts, slipstreams, pads | `mod/field.h`; for Sam his mover's own share of the world's gravity | Not yet live, but for a slipstream |
+| Jets without a top speed | `mod/machine.h`; the body's velocities set every frame; the step's own limits left out (`mod/truckworks.h`) | Live: 434 km/h |
+| Wings that fold out | the same; pieces of scenery carried along for the wings (`mod/rig.h`) | Live: a truck over the hills at 220 km/h |
 | Giant wheels | the vehicle's own live copy of radius, suspension, gearing and torque; the wheels' joints have a scale | Live: twice and three and a half times their size |
-| One truck that changes | the four above on one button (`mod/changer.h`) | Not yet live |
-| Human cannonball | a pad with a barrel that follows his look (`mod/leap.h`, `mod/rig.h`) | Not yet live |
+| One truck that changes | the four above on one button (`mod/changer.h`) | Live: all its shapes |
+| Human cannonball | a pad with a barrel that follows his look (`mod/leap.h`, `mod/rig.h`) | Live: 210 m |
 | Sky islands | scenery raised up to 200 m, solid; leaps and pads between them | The scenery is live since v0.6.0 |
 | Sky races | gates in the air (`mod/gate.h`): a checkpoint that stands upright and is flown through | Not yet live |
-| Ride the monsters | a boss of the job whose mind sleeps, moved by its rider (`mod/beast.h`) | Not yet live |
-| Be the boss | the same with the player inside it; its strikes cost the others blood | Not yet live |
-| The floor is tar | a level that rises; who has it over his head is out (`mod/jobs.h` `Tar`) | Rule tested; no tar to see yet |
+| Ride the monsters | a boss of the job whose mind sleeps, moved by its rider (`mod/beast.h`) | Live: titan, whale, lion and octopus are climbed, led, strike and are left again |
+| Be the boss | the same with the player inside it; its strikes cost the others blood | Live alone. With two: not yet |
+| The floor is tar | the game's own sea of tar (`mod/tarsea.h`): it rises, spreads from the start, or is all bare ground (`mod/jobs.h` `Tar`) | Live: bare ground against rocks, and one that spreads. One that rises: seen, without its line on the screen |
 | Cargo train | wagons that go where the truck has been (`mod/train.h`) | Not yet live |
-| Giant against tiny | a body drawn at another size: the scale of its root joint (`mod/animpose.h` `size`) | Not yet live |
+| Giant against tiny | a body drawn at another size: the scale of its root joint (`mod/animpose.h` `size`) | Live: a body of 0.35 to 6 times its size. No game made of it yet |
 
 ## How Sam leaps
 
@@ -57,16 +57,27 @@ Its wheels are numbers of its own: the game copies the kind's data into each veh
 A job's titan, whale, octopus, quad or ghost has a setting `lead`: `ride` (whoever climbs on its back) or `boss` (one player is it). Its own mind sleeps from the start (`MsgSleepAIIndividual`, as with `aware=calm`) and nothing wakes it. Who stands before it
 and presses the passenger key leads it: the free camera of the Strandbox goes behind the monster (`mod/flycam.h`, `mod/spectate.h`), the stick says where it goes from there, and `mod/beast.h` makes a place and a heading of that, with the speed, the bend and the
 weight of its kind. Every frame the body is put there with the game's own setters (as the shared story bosses are, `mod/catchercopy.h`), and the controls of its animations are set as its own mind would set them, so that it walks and does not glide.
-Sam is held on its back. A strike has a wind-up, a place where it lands and a time to rest: enemies on foot under it are knocked out, players near it are thrown, and lose blood where one player is the monster.
+Sam is held on a joint of it (between the lion's tentacles, before the whale's mask, on the titan's shoulder), and never under the ground when it dives. A strike has a wind-up, a place where it lands and a time to rest: enemies on foot under it are
+knocked out, players near it are thrown, and lose blood where one player is the monster. The titan aims: its camera looks past its shoulder, a ring on the ground shows where the blow would land, and the same ring is red in every game while it is on its
+way. Its great blow is a rock, held in its hand until it throws (a piece of scenery that is moved every frame, `mod/rig.h`); it lies where it fell for a while.
+
+One that nobody leads sleeps at its place and looks towards the start; left somewhere else, it stays there. The ghost is not led: its fight ends as soon as somebody comes near it.
 
 A fight of the game ends when the porter leaves its territory. The territory of a monster that is led is 20 km wide.
+
+## How the ground turns to tar
+
+The game floods the land round a catcher's fight with a sea of tar, and that sea has numbers of its own: a middle, a radius, a share and a weight (`mod/game_offsets.md`, "The sea of tar"). `mod/tarsea.h` writes them without a fight. It is one flat disc,
+as wide as asked (3 km was seen), solid as far as its radius and in puddles for 75 m more, and what stands out of the ground stays dry. A job has three ways of it. **All bare ground:** after a wait everything is tar, and he must stand on something: rocks,
+buildings, what the job placed, a vehicle. The game's own layers tell land from the rest. **It spreads:** a circle round the start grows, and he has to keep ahead of it. **It rises:** a level over the start; the edge of the sea is drawn at the nearest
+shore of that level. In every one of them he has a second and a half to get out.
 
 ## With others
 
 - **A machine** is driven in its driver's game. Its place comes as every vehicle's does; the drive message (`mod/drivewire.h`) says what it has besides its engine: parts, wheel size, wagons, how far the wings are out, how hard the jets burn. A machine with
   jets, wings or a cushion gets no driven follower in the others' games, since no vehicle of the game moves like that: the display vehicle is put where it is.
 - **A leap** needs nothing: Sam is where he is.
-- **A monster** is led in one game. It tells the others its place and the controls of its animations twenty times a second (the enemies' animation messages, `mod/enemyanim.h`), with the number of its strikes and where the last one landed. Their copy sleeps too and
+- **A monster** is led in one game. It tells the others its place and the controls of its animations twenty times a second (the enemies' animation messages, `mod/enemyanim.h`), with the number of its strikes, which one is under way and where it lands. Their copy sleeps too and
   goes where it says. Two who climb on at once: the lower player number has it, in every game. Not heard of for a second and a half, it is free again.
 
 ## Rules
