@@ -13,6 +13,7 @@
 #include "arenaplan.h"
 #include "discovery.h"
 #include "entityspawn.h"
+#include "gamefile.h"
 #include "puppet.h"
 #include "scenerykinds.h"
 #include <array>
@@ -38,9 +39,8 @@ constexpr double MarkMetres=200,MarkMost=1000;                                 /
 constexpr uint32_t NoTouch=0x7f;                                               // the layer the game itself gives an invisible one's bodies
 constexpr const char* EmptyPath="ds/entities/gimmick/pe_dynamic_prefab";
 constexpr const char* EmptyUuid="18763fa727ce4e719a3cfa58993b4a76";
-constexpr size_t MaxLocation=200;
-bool parseUuid(const std::string&,Uuid&);                                       // 32 hex digits, in file order
-bool goodLocation(const std::string&);                                         // lower case, digits, _ / . -, with a folder
+using gamefile::parseUuid;
+using gamefile::goodLocation;
 // Rows right, forward, up; yaw 0 north, 90 east; tilt: its front up. middle: this point of the piece comes to `at`.
 puppet::Transform placed(const std::array<double,3>& at,float yaw,float tilt=0,const std::array<double,3>& middle={});
 // soft: seen, but nothing touches it (what is in the hand, and what is dragged).

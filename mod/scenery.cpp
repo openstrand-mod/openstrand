@@ -9,13 +9,6 @@
 #include <stdexcept>
 #include <unordered_map>
 namespace mod::scenery {
-bool parseUuid(const std::string& s,Uuid& out){
-    if(s.size()!=32)return false;
-    auto digit=[](char c){return c>='0'&&c<='9'?c-'0':c>='a'&&c<='f'?c-'a'+10:-1;};
-    for(size_t i=0;i<16;++i){const int a=digit(s[2*i]),b=digit(s[2*i+1]);if(a<0||b<0)return false;out[i]=uint8_t(a*16+b);}
-    return true;}
-bool goodLocation(const std::string& s){
-    return !s.empty()&&s.size()<MaxLocation&&s.find('/')!=std::string::npos&&s.find_first_not_of("abcdefghijklmnopqrstuvwxyz0123456789_/.-")==std::string::npos;}
 puppet::Transform placed(const std::array<double,3>& at,float yaw,float tilt,const std::array<double,3>& middle){
     const double a=yaw*3.14159265358979/180,b=tilt*3.14159265358979/180,c=std::cos(a),s=std::sin(a),u=std::cos(b),v=std::sin(b);
     const double r[9]={c,-s,0,s*u,c*u,v,-s*v,-c*v,u};
@@ -141,27 +134,17 @@ Api nativeApi(discovery::Sampler& s,std::function<uint64_t()> porter,std::functi
         {"teleport entity",TeleportFn,{0x48,0x8b,0xc4,0x48,0x89,0x58,0x18,0x48,0x89,0x70,0x20,0x55,0x57,0x41,0x56,0x48,0x8d,0xa8,0x48,0xff,0xff,0xff,0x48,0x81,0xec,0xa0,0x01,0x00,0x00}},
     };
     static codepins::Once checked;checked.require(s,pins,"scenery functions");
-    auto stream=al::native(s.base);
+    const auto files=gamefile::native(s);
     auto spawn=std::make_shared<entityspawn::Api>(entityspawn::nativeApi(s,std::move(porter),log,"SCENERY"));
     auto* sp=&s;
     auto q=[sp](uint64_t a,uint64_t& v){v=0;return a&&a<0x800000000000ULL&&sp->read(a,&v,8);};
-    // Mod-owned and never freed: a handle cell and the Location as an engine String per file; the engine keeps a counted
-    // reference on the text (humanload.cpp does the same), and a file asked for again takes the same block.
-    struct Block {uint64_t cell;uint64_t handle[2];struct {const char* text;uint32_t hash,pad;} key;struct {uint32_t count,hash,length,capacity;char text[MaxLocation];} string;Uuid uuid;uint64_t manager;bool used;};
-    auto blocks=std::make_shared<std::map<std::string,Block*>>();
-    struct Ref {bool readable=false;uint64_t entry=0,word=0,object=0;uint8_t flags=0;};
-    auto reference=[q](const Block* b){Ref r;uint64_t h=0;
-        if(!q(reinterpret_cast<uint64_t>(&b->cell),h)||!h||!q(h,r.entry)||!q(h+8,r.word))return r;
-        r.flags=uint8_t(r.word>>52);r.readable=!r.entry||q(r.entry+al::EntryObject,r.object);return r;};
     // The prefab of a file that is here: its class, and a collection with something in it. 0 with the reason otherwise.
-    auto prefab=[sp,q,reference](const Block* b,std::string& why)->uint64_t{
-        const Ref r=reference(b);uint64_t vt=0,c=0,cvt=0;Uuid u{};
-        if(!r.readable||!r.entry||!sp->read(r.entry+al::EntryUuid,u.data(),16)||u!=b->uuid){why="its reference no longer names the file";return 0;}
-        if(!(r.flags&0x80)||!r.object)return 0;
-        if(!q(r.object,vt)||(vt!=sp->base+PrefabVtable&&vt!=sp->base+DsPrefabVtable)){why="the file's object is not a prefab";return 0;}
+    auto prefab=[sp,q,files](uint64_t file,std::string& why)->uint64_t{
+        const uint64_t o=files.object(file,why);uint64_t vt=0,c=0,cvt=0;if(!o)return 0;
+        if(!q(o,vt)||(vt!=sp->base+PrefabVtable&&vt!=sp->base+DsPrefabVtable)){why="the file's object is not a prefab";return 0;}
         std::vector<uint64_t> all;
-        if(!q(r.object+PrefabCollection,c)||!c||!q(c,cvt)||cvt!=sp->base+al::CollectionClass||!al::collectionObjects(*sp,c,all)||all.empty()){why="the prefab has nothing in it";return 0;}
-        return r.object;};
+        if(!q(o+PrefabCollection,c)||!c||!q(c,cvt)||cvt!=sp->base+al::CollectionClass||!al::collectionObjects(*sp,c,all)||all.empty()){why="the prefab has nothing in it";return 0;}
+        return o;};
     auto count=[sp](uint64_t at){int32_t n=0;return sp->read(at,&n,4)&&n>=0&&n<65536?int(n):-1;};
     auto stands=[sp,q,spawn](uint64_t e){uint64_t flags=0,p=0;
         return spawn->alive(e)&&q(e+game::Entity::Flags,flags)&&(flags&bosstrap::leave::InWorld)&&q(e+HeldPrefab,p)&&p;};
@@ -193,27 +176,9 @@ Api nativeApi(discovery::Sampler& s,std::function<uint64_t()> porter,std::functi
             else{reinterpret_cast<void(*)(uint64_t,const void*)>(sp->base+SetNodePlace)(o,&to);reinterpret_cast<void(*)(uint64_t)>(fn)(o);}}
         return n;};
     Api a;
-    a.open=[sp,stream,blocks,reference](const std::string& location,const Uuid& uuid,std::string& why)->uint64_t{
-        const uint64_t M=al::streamingManager(*sp,why);if(!M)return 0;
-        if(!goodLocation(location)){why="not a file's Location";return 0;}
-        auto& b=(*blocks)[location];
-        if(!b){b=new Block{};b->string.count=0x10000000;b->string.hash=0xffffffff;b->string.length=uint32_t(location.size());b->string.capacity=uint32_t(MaxLocation);
-            std::memcpy(b->string.text,location.data(),location.size());b->key.text=b->string.text;b->key.hash=0xffffffff;b->cell=reinterpret_cast<uint64_t>(&b->handle[0]);}
-        if(b->used){why="its file is asked for already";return 0;}
-        const Ref clean=reference(b);if(!clean.readable||clean.entry){why="the mod's reference is not clean";return 0;}
-        b->uuid=uuid;b->manager=M;
-        stream.link(reinterpret_cast<uint64_t>(&b->cell),reinterpret_cast<uint64_t>(&b->key),uuid);
-        const Ref r=reference(b);Uuid u{};
-        if(!r.readable||!r.entry||!sp->read(r.entry+al::EntryUuid,u.data(),16)||u!=uuid||(r.word&0xfffffffffffffull)!=M){
-            if(r.readable&&r.entry)stream.unlink(reinterpret_cast<uint64_t>(&b->cell));
-            why="the game has no such file";return 0;}
-        b->used=true;stream.request(reinterpret_cast<uint64_t>(&b->cell),8);
-        return reinterpret_cast<uint64_t>(b);};
-    a.file=[prefab](uint64_t f,std::string& why){return prefab(reinterpret_cast<const Block*>(f),why)?File::Ready:why.empty()?File::Loading:File::Failed;};
-    a.close=[sp,stream,reference](uint64_t f){
-        auto* b=reinterpret_cast<Block*>(f);std::string why;const uint64_t M=al::streamingManager(*sp,why);const Ref r=reference(b);
-        if(!M||M!=b->manager||!r.readable||!r.entry)return;   // another manager, or shutting down: left alone
-        stream.request(reinterpret_cast<uint64_t>(&b->cell),0);stream.unlink(reinterpret_cast<uint64_t>(&b->cell));b->used=false;};
+    a.open=files.open;
+    a.file=[prefab](uint64_t f,std::string& why){return prefab(f,why)?File::Ready:why.empty()?File::Loading:File::Failed;};
+    a.close=files.close;
     a.spawn=[spawn](const puppet::Transform& t){Uuid u{};parseUuid(EmptyUuid,u);return spawn->begin(EmptyPath,u.data(),t);};
     a.poll=[spawn](uint64_t t,uint64_t& e){return spawn->poll(t,e);};
     a.fill=[sp,q,prefab,spawn,count,putRight](uint64_t e,uint64_t f,Filled& out)->std::string{
@@ -222,7 +187,7 @@ Api nativeApi(discovery::Sampler& s,std::function<uint64_t()> porter,std::functi
         if(!q(e+HeldPrefab,held)||held)return "the entity has something in it already";
         if(!q(sp->base+RenderWorld,world)||!q(world,vt)||vt!=sp->base+RenderWorldVtable)return "there is no picture to put it in";
         if(!q(sp->base+PhysicsWorld,world)||!q(world,vt)||vt!=sp->base+PhysicsWorldVtable)return "there is no ground to put it on";
-        uint64_t p=prefab(reinterpret_cast<const Block*>(f),why);if(!p)return why.empty()?"its file is no longer here":why;
+        uint64_t p=prefab(f,why);if(!p)return why.empty()?"its file is no longer here":why;
         reinterpret_cast<void(*)(uint64_t,uint64_t*,uint64_t,uint8_t)>(sp->base+FillFn)(e,&p,e+game::Entity::Position,0);
         if(!q(e+HeldPrefab,held)||held!=p)return "the game did not take it";
         out.shifted=putRight(e,p);out.meshes=count(e+Meshes);out.bodies=count(e+Bodies);uint64_t list=0;
