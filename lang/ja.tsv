@@ -420,6 +420,89 @@ From an area on	エリアから
 From a checkpoint on	チェックポイントから
 Light	光
 Light from here on	ここからの光
+Moving	動くもの
+Obstacle course	障害物コース
+Up with the lift, past a sweeping beam, over a gorge, between the pistons, across the stones. Whoever falls begins again.	リフトで上がり、回る梁をかわし、谷を越え、ピストンの間を抜け、飛び石を渡る。落ちたら最初から。
+Platform	足場
+A slab of road that carries you across and comes back.	向こうまで運んで戻ってくる道路の板。
+Lift	リフト
+Twelve metres up, a rest, and down again.	12メートル上がって、ひと休みして、また下りる。
+A wall whose middle sinks into the ground when somebody walks up to it, and closes behind them.	誰かが近づくと真ん中が地面に沈み、通ったあとで閉まる壁。
+Drawbridge	跳ね橋
+Two halves that tip up together. Whoever is late slides off.	同時に跳ね上がる二枚の板。遅れると滑り落ちる。
+Stepping stones	飛び石
+Six stones that sink one after another. Keep up with them.	順番に沈む六つの石。遅れないように。
+Sweeping beam	回る梁
+It goes round and throws whoever does not jump.	ぐるぐる回り、跳ばない人をはね飛ばす。
+Pistons	ピストン
+Containers that shoot out from both sides, one after another.	両側から次々に飛び出すコンテナ。
+Carousel	回転木馬
+Four slabs that go round in a circle.	輪になって回る四枚の板。
+Mill	風車
+Four long arms. Walk through between two of them.	四本の長い腕。その間を通り抜けよう。
+Not at all	なし
+It moves	動き方
+A platform, a lift, a door, a beam that sweeps round. Whoever stands on it goes with it, and whoever is in its way is pushed or thrown.	足場、リフト、扉、回る梁。上に立つ人は一緒に動き、行く手にいる人は押されるか、はね飛ばされる。
+Forward	前へ
+How far it goes the way it faces. Less than 0: backwards.	向いている方向へ進む距離。0より小さいと後ろへ。
+To the right	右へ
+As it faces. Less than 0: to the left.	それが向いている側から見て。0より小さいと左へ。
+Up	上へ
+A lift, or a wall that sinks into the ground: less than 0.	リフトに。地面に沈む壁なら0より小さく。
+Turns on the way	途中で回る
+How far it has turned when it is there.	着いたときまでに回る角度。
+Opens	開く角度
+How far. Less than 0: the other way.	どこまで。0より小さいと逆向き。
+Hinge	ちょうつがい
+Left	左
+Right	右
+At its back	後ろ側
+At its front	前側
+The edge that stays where it is.	動かないほうの縁。
+Circle	円
+On the spot	その場で
+How far from it the middle of its circle is, the way it faces. On the spot it turns about itself.	向いている側にある円の中心までの距離。「その場で」なら自分を軸に回る。
+Which way	向き
+Clockwise	時計回り
+The other way	逆回り
+A round takes	一周の時間
+One way takes	片道の時間
+Quick ones throw whoever they hit.	速いものは当たった人をはね飛ばす。
+Rests at both ends	両端で休む
+Until told again	次に呼ばれるまで
+Then it comes back by itself.	そのあと自分で戻ってくる。
+Time to get on and off.	乗り降りするための時間。
+Goes on for	続く時間
+So long after somebody told it to.	誰かが動かしてから、これだけ続く。
+Begins after	始まるまで
+So long after it is told to.	動かされてから、これだけあとで。
+Several of a kind, each a little later than the one before: a wave.	同じものを少しずつ遅らせて並べると、波になる。
+Moves when	動くとき
+Told to	合図で
+All the time	ずっと
+By what it is linked with: the lines show it. Link it again to take that away.	つながっているものが合図する。線で見える。もう一度つなぐと外れる。
+Choose it, point at an area, a checkpoint or enemies and link them: then it moves when somebody gets there, or once they are beaten.	これを選び、エリア、チェックポイント、敵のどれかを指してつなぐ。誰かがそこに着くか、敵が倒されると動く。
+moves once they are beaten	倒されたら動く
+moves when someone gets there	誰かが着いたら動く
+no longer told from there	そこからは合図しない
+it stays where it is	動かなくなった
+it moves that way	そのように動く
+it moves when this says so	これが合図すると動く
+it is no longer told from here	ここからは合図しない
+it moves all the time again	またずっと動く
+There and back	行って戻る
+It goes to another place and comes back: a platform, a lift, a wall that sinks away.	別の場所へ行って戻る。足場、リフト、沈む壁など。
+Like a door	扉のように
+It swings open about its left or its right edge.	左か右の縁を軸に開く。
+Like a drawbridge	跳ね橋のように
+It tips up about its back or its front edge.	後ろか前の縁を軸に跳ね上がる。
+Round and round	ぐるぐる回る
+It turns about its middle, or goes in a circle.	中心を軸に回るか、円を描いて動く。
+Like a mill	風車のように
+It turns like the arms of a windmill, seen from the front.	正面から見た風車の羽根のように回る。
+Like a wheel	車輪のように
+It rolls over and over on the spot.	その場で転がり続ける。
+it moves: {1}	動き：{1}
 Changes within	変わるまで
 How long the light takes to get there. A minute is a sunset.	光が変わりきるまでの時間。1分なら日没になる。
 One whole night	ひと晩

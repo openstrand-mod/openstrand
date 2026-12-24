@@ -420,6 +420,89 @@ From an area on	从某个区域起
 From a checkpoint on	从某个检查点起
 Light	光线
 Light from here on	从此处起的光线
+Moving	会动的
+Obstacle course	障碍赛道
+Up with the lift, past a sweeping beam, over a gorge, between the pistons, across the stones. Whoever falls begins again.	乘升降台上去，躲过横扫的梁，越过峡谷，穿过活塞，踩过石块。掉下去就从头再来。
+Platform	平台
+A slab of road that carries you across and comes back.	一块路面，把你送过去再回来。
+Lift	升降台
+Twelve metres up, a rest, and down again.	上升十二米，停一停，再下来。
+A wall whose middle sinks into the ground when somebody walks up to it, and closes behind them.	有人走近时中间沉入地下、随后合上的墙。
+Drawbridge	吊桥
+Two halves that tip up together. Whoever is late slides off.	两半同时翘起，慢一步就会滑下去。
+Stepping stones	踏脚石
+Six stones that sink one after another. Keep up with them.	六块石头依次下沉，跟上节奏。
+Sweeping beam	横扫的梁
+It goes round and throws whoever does not jump.	转着圈，把不跳的人扫飞。
+Pistons	活塞
+Containers that shoot out from both sides, one after another.	集装箱从两侧轮番冲出。
+Carousel	旋转木马
+Four slabs that go round in a circle.	四块板绕着圈转。
+Mill	风车
+Four long arms. Walk through between two of them.	四条长臂，从两条之间穿过去。
+Not at all	不动
+It moves	移动
+A platform, a lift, a door, a beam that sweeps round. Whoever stands on it goes with it, and whoever is in its way is pushed or thrown.	平台、升降台、门、横扫的梁。站在上面的人跟着走，挡路的人会被推开或撞飞。
+Forward	向前
+How far it goes the way it faces. Less than 0: backwards.	朝它面对的方向走多远。小于 0：向后。
+To the right	向右
+As it faces. Less than 0: to the left.	以它面对的方向为准。小于 0：向左。
+Up	向上
+A lift, or a wall that sinks into the ground: less than 0.	做升降台；若要墙沉入地下：小于 0。
+Turns on the way	途中转动
+How far it has turned when it is there.	到达时转了多少。
+Opens	打开
+How far. Less than 0: the other way.	开多大。小于 0：反方向。
+Hinge	铰链
+Left	左边
+Right	右边
+At its back	后面
+At its front	前面
+The edge that stays where it is.	留在原位的那条边。
+Circle	圆圈
+On the spot	原地
+How far from it the middle of its circle is, the way it faces. On the spot it turns about itself.	圆心在它面对方向多远处。原地则绕自己转。
+Which way	方向
+Clockwise	顺时针
+The other way	逆时针
+A round takes	转一圈用时
+One way takes	单程用时
+Quick ones throw whoever they hit.	速度快的会把撞到的人撞飞。
+Rests at both ends	两端停留
+Until told again	直到再次触发
+Then it comes back by itself.	之后会自己回来。
+Time to get on and off.	上下的时间。
+Goes on for	持续
+So long after somebody told it to.	有人触发后持续这么久。
+Begins after	多久后开始
+So long after it is told to.	触发后隔这么久。
+Several of a kind, each a little later than the one before: a wave.	几个一样的，一个比一个晚一点：就成了波浪。
+Moves when	何时移动
+Told to	被触发时
+All the time	一直
+By what it is linked with: the lines show it. Link it again to take that away.	由与它相连的东西触发：连线会显示。再连一次即可取消。
+Choose it, point at an area, a checkpoint or enemies and link them: then it moves when somebody gets there, or once they are beaten.	选中它，指向区域、检查点或敌人并连接：有人到达那里，或敌人被击败时，它就会动。
+moves once they are beaten	他们被击败后移动
+moves when someone gets there	有人到达时移动
+no longer told from there	不再由那里触发
+it stays where it is	它留在原地
+it moves that way	它就这样移动
+it moves when this says so	由它触发移动
+it is no longer told from here	不再由这里触发
+it moves all the time again	它又一直移动了
+There and back	来回
+It goes to another place and comes back: a platform, a lift, a wall that sinks away.	移到别处再回来：平台、升降台、会沉下去的墙。
+Like a door	像门一样
+It swings open about its left or its right edge.	绕左边或右边的边缘打开。
+Like a drawbridge	像吊桥一样
+It tips up about its back or its front edge.	绕后边或前边的边缘翘起。
+Round and round	一圈又一圈
+It turns about its middle, or goes in a circle.	绕自己的中心转，或沿圆圈移动。
+Like a mill	像风车一样
+It turns like the arms of a windmill, seen from the front.	像从正面看的风车叶片那样转。
+Like a wheel	像轮子一样
+It rolls over and over on the spot.	在原地不停地滚。
+it moves: {1}	移动方式：{1}
 Changes within	变化用时
 How long the light takes to get there. A minute is a sunset.	光线变化所需的时间。一分钟就是一场日落。
 One whole night	一整夜

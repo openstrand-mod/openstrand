@@ -416,6 +416,89 @@ From an area on
 From a checkpoint on
 Light
 Light from here on
+Moving
+Obstacle course
+Up with the lift, past a sweeping beam, over a gorge, between the pistons, across the stones. Whoever falls begins again.
+Platform
+A slab of road that carries you across and comes back.
+Lift
+Twelve metres up, a rest, and down again.
+A wall whose middle sinks into the ground when somebody walks up to it, and closes behind them.
+Drawbridge
+Two halves that tip up together. Whoever is late slides off.
+Stepping stones
+Six stones that sink one after another. Keep up with them.
+Sweeping beam
+It goes round and throws whoever does not jump.
+Pistons
+Containers that shoot out from both sides, one after another.
+Carousel
+Four slabs that go round in a circle.
+Mill
+Four long arms. Walk through between two of them.
+Not at all
+It moves
+A platform, a lift, a door, a beam that sweeps round. Whoever stands on it goes with it, and whoever is in its way is pushed or thrown.
+Forward
+How far it goes the way it faces. Less than 0: backwards.
+To the right
+As it faces. Less than 0: to the left.
+Up
+A lift, or a wall that sinks into the ground: less than 0.
+Turns on the way
+How far it has turned when it is there.
+Opens
+How far. Less than 0: the other way.
+Hinge
+Left
+Right
+At its back
+At its front
+The edge that stays where it is.
+Circle
+On the spot
+How far from it the middle of its circle is, the way it faces. On the spot it turns about itself.
+Which way
+Clockwise
+The other way
+A round takes
+One way takes
+Quick ones throw whoever they hit.
+Rests at both ends
+Until told again
+Then it comes back by itself.
+Time to get on and off.
+Goes on for
+So long after somebody told it to.
+Begins after
+So long after it is told to.
+Several of a kind, each a little later than the one before: a wave.
+Moves when
+Told to
+All the time
+By what it is linked with: the lines show it. Link it again to take that away.
+Choose it, point at an area, a checkpoint or enemies and link them: then it moves when somebody gets there, or once they are beaten.
+moves once they are beaten
+moves when someone gets there
+no longer told from there
+it stays where it is
+it moves that way
+it moves when this says so
+it is no longer told from here
+it moves all the time again
+There and back
+It goes to another place and comes back: a platform, a lift, a wall that sinks away.
+Like a door
+It swings open about its left or its right edge.
+Like a drawbridge
+It tips up about its back or its front edge.
+Round and round
+It turns about its middle, or goes in a circle.
+Like a mill
+It turns like the arms of a windmill, seen from the front.
+Like a wheel
+It rolls over and over on the spot.
+it moves: {1}
 Changes within
 How long the light takes to get there. A minute is a sunset.
 One whole night

@@ -417,6 +417,89 @@ From an area on	Desde un área
 From a checkpoint on	Desde un punto de control
 Light	Luz
 Light from here on	Luz desde aquí
+Moving	En movimiento
+Obstacle course	Pista de obstáculos
+Up with the lift, past a sweeping beam, over a gorge, between the pistons, across the stones. Whoever falls begins again.	Sube con el ascensor, pasa la viga giratoria, cruza una garganta, corre entre los pistones y salta por las piedras. Quien cae empieza de nuevo.
+Platform	Plataforma
+A slab of road that carries you across and comes back.	Un trozo de carretera que te lleva al otro lado y vuelve.
+Lift	Ascensor
+Twelve metres up, a rest, and down again.	Doce metros hacia arriba, una pausa y otra vez abajo.
+A wall whose middle sinks into the ground when somebody walks up to it, and closes behind them.	Un muro cuyo centro se hunde en el suelo cuando alguien se acerca y se cierra a su paso.
+Drawbridge	Puente levadizo
+Two halves that tip up together. Whoever is late slides off.	Dos mitades que se levantan a la vez. Quien llega tarde resbala.
+Stepping stones	Piedras de paso
+Six stones that sink one after another. Keep up with them.	Seis piedras que se hunden una tras otra. Sigue su ritmo.
+Sweeping beam	Viga giratoria
+It goes round and throws whoever does not jump.	Da vueltas y lanza a quien no salta.
+Pistons	Pistones
+Containers that shoot out from both sides, one after another.	Contenedores que salen disparados por ambos lados, uno tras otro.
+Carousel	Carrusel
+Four slabs that go round in a circle.	Cuatro losas que giran en círculo.
+Mill	Molino
+Four long arms. Walk through between two of them.	Cuatro brazos largos. Pasa entre dos de ellos.
+Not at all	En absoluto
+It moves	Se mueve
+A platform, a lift, a door, a beam that sweeps round. Whoever stands on it goes with it, and whoever is in its way is pushed or thrown.	Una plataforma, un ascensor, una puerta, una viga que gira. Quien está encima va con ella, y a quien está en medio lo empuja o lo lanza.
+Forward	Hacia delante
+How far it goes the way it faces. Less than 0: backwards.	Hasta dónde va en la dirección a la que mira. Menos de 0: hacia atrás.
+To the right	A la derecha
+As it faces. Less than 0: to the left.	Desde su punto de vista. Menos de 0: a la izquierda.
+Up	Hacia arriba
+A lift, or a wall that sinks into the ground: less than 0.	Un ascensor, o un muro que se hunde en el suelo: menos de 0.
+Turns on the way	Gira por el camino
+How far it has turned when it is there.	Cuánto ha girado cuando llega.
+Opens	Se abre
+How far. Less than 0: the other way.	Cuánto. Menos de 0: hacia el otro lado.
+Hinge	Bisagra
+Left	A la izquierda
+Right	A la derecha
+At its back	Detrás
+At its front	Delante
+The edge that stays where it is.	El borde que se queda en su sitio.
+Circle	Círculo
+On the spot	En el sitio
+How far from it the middle of its circle is, the way it faces. On the spot it turns about itself.	A qué distancia, hacia donde mira, está el centro de su círculo. En el sitio gira sobre sí mismo.
+Which way	Sentido
+Clockwise	En el sentido del reloj
+The other way	Al revés
+A round takes	Una vuelta dura
+One way takes	La ida dura
+Quick ones throw whoever they hit.	Los rápidos lanzan a quien golpean.
+Rests at both ends	Descansa en ambos extremos
+Until told again	Hasta nuevo aviso
+Then it comes back by itself.	Después vuelve solo.
+Time to get on and off.	Tiempo para subir y bajar.
+Goes on for	Sigue durante
+So long after somebody told it to.	Todo ese tiempo desde que alguien lo activa.
+Begins after	Empieza después de
+So long after it is told to.	Ese tiempo después de activarse.
+Several of a kind, each a little later than the one before: a wave.	Varios iguales, cada uno un poco más tarde que el anterior: una ola.
+Moves when	Se mueve
+Told to	Cuando se le avisa
+All the time	Todo el tiempo
+By what it is linked with: the lines show it. Link it again to take that away.	Por aquello con lo que está enlazado: lo muestran las líneas. Enlázalo otra vez para quitarlo.
+Choose it, point at an area, a checkpoint or enemies and link them: then it moves when somebody gets there, or once they are beaten.	Elígelo, apunta a un área, un punto de control o unos enemigos y enlázalos: entonces se mueve cuando alguien llega allí o cuando han caído.
+moves once they are beaten	se mueve cuando han caído
+moves when someone gets there	se mueve cuando alguien llega allí
+no longer told from there	ya no se activa desde allí
+it stays where it is	se queda donde está
+it moves that way	se mueve así
+it moves when this says so	se mueve cuando esto lo activa
+it is no longer told from here	ya no se activa desde aquí
+it moves all the time again	vuelve a moverse todo el tiempo
+There and back	Ida y vuelta
+It goes to another place and comes back: a platform, a lift, a wall that sinks away.	Va a otro sitio y vuelve: una plataforma, un ascensor, un muro que se hunde.
+Like a door	Como una puerta
+It swings open about its left or its right edge.	Gira sobre su borde izquierdo o derecho.
+Like a drawbridge	Como un puente levadizo
+It tips up about its back or its front edge.	Se levanta sobre su borde trasero o delantero.
+Round and round	Vueltas y vueltas
+It turns about its middle, or goes in a circle.	Gira sobre su centro o en círculo.
+Like a mill	Como un molino
+It turns like the arms of a windmill, seen from the front.	Gira como las aspas de un molino vistas de frente.
+Like a wheel	Como una rueda
+It rolls over and over on the spot.	Rueda sin parar en el sitio.
+it moves: {1}	se mueve: {1}
 Changes within	Cambia en
 How long the light takes to get there. A minute is a sunset.	Cuánto tarda la luz en llegar ahí. Un minuto es una puesta de sol.
 One whole night	Toda una noche

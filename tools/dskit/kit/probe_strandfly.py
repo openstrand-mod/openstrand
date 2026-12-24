@@ -676,7 +676,8 @@ def moving(p):
     from pathlib import Path
     show = r'^(STRANDBOX|MOVES|FLYCAM made) '; src = (Path(__file__).resolve().parents[3] / 'mod/creator.cpp').read_text(); cards = re.findall(r'\{"scene:(\w+)",[^\n]*"Moving"\}', src)
     fly = lambda what, *line, expect=r'^FLYCAM ': p.command(what, 'puppet.flycam', [str(v) for v in line], expect, capture=show, kind='native', stop=False); x, y, z = 1160, 240, 149
-    p.ride('goto', *OUTDOORS); p.pad('F6', 'key F6 250', 'wait 2500', 'press B 120', 'wait 500', expect=r'^STRANDBOX flying', capture=show, stop=True)
+    p.ride('goto', *OUTDOORS); p.command('a new draft', 'puppet.job', ['edit', 'new'], r'^STRANDBOX new', capture=show, kind='native')   # (with nothing in it F6 opens the catalogue, which B closes)
+    p.pad('F6', 'key F6 250', 'wait 2500', 'press B 120', 'wait 500', expect=r'^STRANDBOX flying', capture=show, stop=True)
     for card in cards:
         p.command('a new draft', 'puppet.job', ['edit', 'new'], r'^STRANDBOX new', capture=show, kind='native'); fly('the way it will face', 'look', 0, 10)
         fly(card, 'make', 'scene:' + card, x, y, z, expect=r'^FLYCAM made'); fly('from the side', 'goto', x + 24, y - 30, z + 13, 322, 14)

@@ -417,6 +417,89 @@ From an area on	À partir d’un secteur
 From a checkpoint on	À partir d’un point de passage
 Light	Lumière
 Light from here on	Lumière à partir d’ici
+Moving	En mouvement
+Obstacle course	Parcours d’obstacles
+Up with the lift, past a sweeping beam, over a gorge, between the pistons, across the stones. Whoever falls begins again.	Montez avec l’ascenseur, passez la poutre tournante, franchissez une gorge, faufilez-vous entre les pistons, traversez sur les pierres. Qui tombe recommence.
+Platform	Plateforme
+A slab of road that carries you across and comes back.	Un morceau de route qui vous porte de l’autre côté et revient.
+Lift	Ascenseur
+Twelve metres up, a rest, and down again.	Douze mètres vers le haut, une pause, puis on redescend.
+A wall whose middle sinks into the ground when somebody walks up to it, and closes behind them.	Un mur dont le milieu s’enfonce dans le sol quand quelqu’un approche, et se referme derrière.
+Drawbridge	Pont-levis
+Two halves that tip up together. Whoever is late slides off.	Deux moitiés qui se lèvent ensemble. Les retardataires glissent.
+Stepping stones	Pas japonais
+Six stones that sink one after another. Keep up with them.	Six pierres qui s’enfoncent l’une après l’autre. Gardez le rythme.
+Sweeping beam	Poutre tournante
+It goes round and throws whoever does not jump.	Elle tourne et projette ceux qui ne sautent pas.
+Pistons	Pistons
+Containers that shoot out from both sides, one after another.	Des conteneurs qui jaillissent des deux côtés, l’un après l’autre.
+Carousel	Manège
+Four slabs that go round in a circle.	Quatre dalles qui tournent en rond.
+Mill	Moulin
+Four long arms. Walk through between two of them.	Quatre longs bras. Passez entre deux d’entre eux.
+Not at all	Pas du tout
+It moves	Il bouge
+A platform, a lift, a door, a beam that sweeps round. Whoever stands on it goes with it, and whoever is in its way is pushed or thrown.	Une plateforme, un ascenseur, une porte, une poutre qui tourne. Qui est dessus part avec, et qui est sur son passage est poussé ou projeté.
+Forward	Vers l’avant
+How far it goes the way it faces. Less than 0: backwards.	Jusqu’où il va dans le sens où il regarde. Moins de 0 : en arrière.
+To the right	Vers la droite
+As it faces. Less than 0: to the left.	De son point de vue. Moins de 0 : vers la gauche.
+Up	Vers le haut
+A lift, or a wall that sinks into the ground: less than 0.	Un ascenseur, ou un mur qui s’enfonce dans le sol : moins de 0.
+Turns on the way	Tourne en chemin
+How far it has turned when it is there.	De combien il a tourné une fois arrivé.
+Opens	S’ouvre de
+How far. Less than 0: the other way.	De combien. Moins de 0 : dans l’autre sens.
+Hinge	Charnière
+Left	À gauche
+Right	À droite
+At its back	À l’arrière
+At its front	À l’avant
+The edge that stays where it is.	Le bord qui reste en place.
+Circle	Cercle
+On the spot	Sur place
+How far from it the middle of its circle is, the way it faces. On the spot it turns about itself.	À quelle distance devant lui se trouve le centre de son cercle. Sur place, il tourne sur lui-même.
+Which way	Sens
+Clockwise	Sens horaire
+The other way	Dans l’autre sens
+A round takes	Un tour dure
+One way takes	Un trajet dure
+Quick ones throw whoever they hit.	Les rapides projettent ceux qu’ils touchent.
+Rests at both ends	Pause aux deux bouts
+Until told again	Jusqu’au prochain signal
+Then it comes back by itself.	Ensuite, il revient tout seul.
+Time to get on and off.	Le temps de monter et de descendre.
+Goes on for	Continue pendant
+So long after somebody told it to.	Aussi longtemps après avoir été déclenché.
+Begins after	Commence après
+So long after it is told to.	Aussi longtemps après le signal.
+Several of a kind, each a little later than the one before: a wave.	Plusieurs identiques, chacun un peu après le précédent : une vague.
+Moves when	Bouge
+Told to	Sur signal
+All the time	Tout le temps
+By what it is linked with: the lines show it. Link it again to take that away.	Par ce à quoi il est lié : les lignes le montrent. Liez-le à nouveau pour l’enlever.
+Choose it, point at an area, a checkpoint or enemies and link them: then it moves when somebody gets there, or once they are beaten.	Choisissez-le, visez une zone, un point de contrôle ou des ennemis et liez-les : il bouge alors quand quelqu’un y arrive, ou une fois qu’ils sont battus.
+moves once they are beaten	bouge une fois qu’ils sont battus
+moves when someone gets there	bouge quand quelqu’un y arrive
+no longer told from there	n’est plus déclenché de là
+it stays where it is	il reste où il est
+it moves that way	il bouge ainsi
+it moves when this says so	il bouge quand ceci le déclenche
+it is no longer told from here	il n’est plus déclenché d’ici
+it moves all the time again	il bouge de nouveau tout le temps
+There and back	Aller et retour
+It goes to another place and comes back: a platform, a lift, a wall that sinks away.	Il va ailleurs et revient : une plateforme, un ascenseur, un mur qui s’enfonce.
+Like a door	Comme une porte
+It swings open about its left or its right edge.	Il pivote sur son bord gauche ou droit.
+Like a drawbridge	Comme un pont-levis
+It tips up about its back or its front edge.	Il se lève sur son bord arrière ou avant.
+Round and round	En rond
+It turns about its middle, or goes in a circle.	Il tourne sur son centre, ou en cercle.
+Like a mill	Comme un moulin
+It turns like the arms of a windmill, seen from the front.	Il tourne comme les ailes d’un moulin vues de face.
+Like a wheel	Comme une roue
+It rolls over and over on the spot.	Il roule sans fin sur place.
+it moves: {1}	il bouge : {1}
 Changes within	Change en
 How long the light takes to get there. A minute is a sunset.	Le temps que met la lumière pour y arriver. Une minute, c’est un coucher de soleil.
 One whole night	Une nuit entière

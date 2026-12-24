@@ -417,6 +417,89 @@ From an area on	지역부터
 From a checkpoint on	체크포인트부터
 Light	빛
 Light from here on	여기부터의 빛
+Moving	움직이는 것
+Obstacle course	장애물 코스
+Up with the lift, past a sweeping beam, over a gorge, between the pistons, across the stones. Whoever falls begins again.	승강기로 올라가 회전하는 들보를 지나고, 협곡을 건너고, 피스톤 사이를 지나, 징검돌을 건넙니다. 떨어지면 처음부터입니다.
+Platform	발판
+A slab of road that carries you across and comes back.	건너편까지 태워 주고 돌아오는 도로 조각입니다.
+Lift	승강기
+Twelve metres up, a rest, and down again.	12미터 올라갔다가 잠시 쉬고 다시 내려옵니다.
+A wall whose middle sinks into the ground when somebody walks up to it, and closes behind them.	누가 다가오면 가운데가 땅속으로 내려가고, 지나가면 다시 닫히는 벽입니다.
+Drawbridge	도개교
+Two halves that tip up together. Whoever is late slides off.	양쪽이 함께 들립니다. 늦으면 미끄러집니다.
+Stepping stones	징검돌
+Six stones that sink one after another. Keep up with them.	차례로 가라앉는 돌 여섯 개입니다. 박자를 맞추세요.
+Sweeping beam	회전하는 들보
+It goes round and throws whoever does not jump.	빙빙 돌며 뛰지 않는 사람을 날려 버립니다.
+Pistons	피스톤
+Containers that shoot out from both sides, one after another.	양쪽에서 차례로 튀어나오는 컨테이너입니다.
+Carousel	회전목마
+Four slabs that go round in a circle.	원을 그리며 도는 판 네 장입니다.
+Mill	풍차
+Four long arms. Walk through between two of them.	긴 팔 네 개입니다. 그 사이로 지나가세요.
+Not at all	없음
+It moves	움직임
+A platform, a lift, a door, a beam that sweeps round. Whoever stands on it goes with it, and whoever is in its way is pushed or thrown.	발판, 승강기, 문, 회전하는 들보. 위에 선 사람은 함께 움직이고, 앞에 있는 사람은 밀리거나 날아갑니다.
+Forward	앞으로
+How far it goes the way it faces. Less than 0: backwards.	향한 쪽으로 가는 거리입니다. 0보다 작으면 뒤로 갑니다.
+To the right	오른쪽으로
+As it faces. Less than 0: to the left.	그것이 향한 쪽에서 볼 때입니다. 0보다 작으면 왼쪽입니다.
+Up	위로
+A lift, or a wall that sinks into the ground: less than 0.	승강기로 씁니다. 땅으로 내려가는 벽은 0보다 작게 하세요.
+Turns on the way	가는 동안 회전
+How far it has turned when it is there.	도착했을 때까지 돈 각도입니다.
+Opens	열리는 각도
+How far. Less than 0: the other way.	얼마나 열리는지입니다. 0보다 작으면 반대쪽입니다.
+Hinge	경첩
+Left	왼쪽
+Right	오른쪽
+At its back	뒤쪽
+At its front	앞쪽
+The edge that stays where it is.	제자리에 남는 가장자리입니다.
+Circle	원
+On the spot	제자리에서
+How far from it the middle of its circle is, the way it faces. On the spot it turns about itself.	향한 쪽으로 원의 중심까지의 거리입니다. 제자리에서는 스스로 돕니다.
+Which way	방향
+Clockwise	시계 방향
+The other way	반대 방향
+A round takes	한 바퀴 시간
+One way takes	편도 시간
+Quick ones throw whoever they hit.	빠른 것은 부딪힌 사람을 날려 버립니다.
+Rests at both ends	양 끝에서 쉼
+Until told again	다시 부를 때까지
+Then it comes back by itself.	그런 다음 스스로 돌아옵니다.
+Time to get on and off.	타고 내릴 시간입니다.
+Goes on for	계속하는 시간
+So long after somebody told it to.	누가 작동시킨 뒤 이만큼 계속합니다.
+Begins after	시작까지
+So long after it is told to.	작동된 뒤 이만큼 지나서입니다.
+Several of a kind, each a little later than the one before: a wave.	같은 것 여럿을 조금씩 늦추면 물결이 됩니다.
+Moves when	움직이는 때
+Told to	신호가 오면
+All the time	항상
+By what it is linked with: the lines show it. Link it again to take that away.	연결된 것이 신호를 보냅니다. 선으로 보입니다. 다시 연결하면 풀립니다.
+Choose it, point at an area, a checkpoint or enemies and link them: then it moves when somebody gets there, or once they are beaten.	이것을 고르고 구역, 체크포인트, 적을 가리켜 연결하세요. 누가 그곳에 닿거나 적이 쓰러지면 움직입니다.
+moves once they are beaten	쓰러지면 움직임
+moves when someone gets there	누가 도착하면 움직임
+no longer told from there	그곳에서 더는 신호 없음
+it stays where it is	제자리에 있습니다
+it moves that way	그렇게 움직입니다
+it moves when this says so	이것이 신호하면 움직입니다
+it is no longer told from here	여기서는 더는 신호하지 않습니다
+it moves all the time again	다시 항상 움직입니다
+There and back	갔다가 돌아옴
+It goes to another place and comes back: a platform, a lift, a wall that sinks away.	다른 곳으로 갔다가 돌아옵니다. 발판, 승강기, 가라앉는 벽 같은 것입니다.
+Like a door	문처럼
+It swings open about its left or its right edge.	왼쪽이나 오른쪽 가장자리를 축으로 열립니다.
+Like a drawbridge	도개교처럼
+It tips up about its back or its front edge.	뒤쪽이나 앞쪽 가장자리를 축으로 들립니다.
+Round and round	빙글빙글
+It turns about its middle, or goes in a circle.	가운데를 축으로 돌거나 원을 그리며 움직입니다.
+Like a mill	풍차처럼
+It turns like the arms of a windmill, seen from the front.	앞에서 본 풍차 날개처럼 돕니다.
+Like a wheel	바퀴처럼
+It rolls over and over on the spot.	제자리에서 계속 굴러갑니다.
+it moves: {1}	움직임: {1}
 Changes within	바뀌는 시간
 How long the light takes to get there. A minute is a sunset.	빛이 다 바뀌기까지 걸리는 시간. 1분이면 해넘이가 돼요.
 One whole night	하룻밤

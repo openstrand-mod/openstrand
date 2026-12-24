@@ -305,7 +305,7 @@ std::vector<std::string> ideas(const jobeditor::Editor& e,Words of,bool whole){
     return v;}
 // ---- Whole scenes ----
 namespace {
-constexpr const char* Slab="mnmd_road_p012";constexpr const char* Stone="mnmd_base_b011_c002";constexpr const char* Beam="mnmd_beam_b009_c005";constexpr const char* Road="mnmd_road_b006_c002";constexpr const char* Panel="mnmd_wall_p005";   // ten metres of road; four by four; eighteen metres long; twenty by twenty; a wall six metres wide and high
+constexpr const char* Slab="mnmd_road_p012";constexpr const char* Stone="mnmd_base_b011_c002";constexpr const char* Beam="mnmd_beam_b009_c005";constexpr const char* Road="mnmd_road_b006_c002";constexpr const char* Panel="mnmd_wall_p005";constexpr const char* Bar="mnmd_beam_b003_c001";   // ten metres of road; four by four; eighteen metres long; twenty by twenty; a wall six metres wide and high; eight metres long, half a metre high
 // Pieces that go together, looked at in the running game (dskit probe strandfly --steps scenes). Ahead is away from the camera.
 std::vector<Part> scene(const std::string& id){
     std::vector<Part> v;auto put=[&](const char* piece,double ahead,double aside,int turn,int lift=0){v.push_back({std::string(scenerykinds::Prefix)+piece,ahead,aside,{},turn,lift});};
@@ -340,7 +340,7 @@ std::vector<Part> scene(const std::string& id){
     else if(id=="stones")for(int i=0;i<6;++i)moves(Stone,i*5.2,0,0,12,"slide",{"set moveon 0","set moveup -30","set movefor 2","set moverest 3","set moveafter "+std::to_string(i)},true);
     else if(id=="gate"){moves(Panel,0,0,180,0,"slide",{"set moveon 0","set moveup -64","set movefor 3","set moverest 8"},true);for(int s:{-1,1})v.push_back({std::string(scenerykinds::Prefix)+Panel,0,s*6.1,{},180,0,true});v.push_back({"area",-7,0,{"set size 9","link @0"}});}
     else if(id=="bridge"){moves(Slab,0,0,0,2,"bridge",{"set moveturn 60","set movefor 4","set moverest 5"},true);moves(Slab,10,0,180,2,"bridge",{"set moveturn 60","set movefor 4","set moverest 5"},true);}
-    else if(id=="sweeper")moves(Beam,0,0,0,4,"round",{"set movefor 8"});
+    else if(id=="sweeper")for(int s:{-1,1})moves(Bar,s*4.1,0,s<0?0:180,1,"round",{"set moveon 41","set movefor 7"},true);   // two halves, half a metre high: one jumps over it
     else if(id=="pistons")for(int i=0;i<3;++i)moves("assh_cntn_b101_c001",i*6.6,i%2?9:-9,i%2?270:90,2,"slide",{"set moveon 90","set movefor 2","set moverest 2","set moveafter "+std::to_string(i*2)});
     else if(id=="carousel")for(int i=0;i<4;++i){const double a=i*1.5707963267948966;moves(Stone,12*std::cos(a),12*std::sin(a),(i*90+180)%360,12,"round",{"set moveon 120","set movefor 24"},true);}
     else if(id=="mill")for(int i=0;i<2;++i)moves(Beam,i*.1,0,0,90,"mill",{"set movefor 12","set moveafter "+std::to_string(i*3)});
@@ -473,7 +473,7 @@ std::vector<Part> bare(const std::string& id){
         auto put=[&](const char* piece,double ahead,double aside,int turn,int lift,std::vector<std::string> then={}){l.push_back({std::string(scenerykinds::Prefix)+piece,ahead,aside,std::move(then),turn,lift,true});};
         auto gate=[&](double ahead){l.push_back({scene::Gate,ahead,0,{"set size 6"},0,(top/10+4)*10,true});};
         put(Slab,14,0,0,5,{"set moves slide","set moveon 0","set moveup "+std::to_string(top-4),"set movefor 5","set moverest 4"});
-        put(Road,29.3,0,0,top);put(Beam,30,0,0,top+7,{"set moves round","set movefor 8"});gate(38);
+        put(Road,29.3,0,0,top);for(int s:{-1,1})put(Bar,29.3+s*4.1,0,s<0?0:180,top+6,{"set moves round","set moveon 41","set movefor 7"});gate(38);
         put(Slab,44.5,0,0,top+1,{"set moves slide","set moveon 120","set movefor 5","set moverest 3"});
         put(Road,71.8,0,0,top);for(int i=0;i<3;++i)put("assh_cntn_b101_c001",65.2+i*6.6,i%2?14:-14,i%2?270:90,top+6,{"set moves slide","set moveon 100","set movefor 2","set moverest 2","set moveafter "+std::to_string(i*2)});gate(81);
         for(int i=0;i<4;++i)put(Stone,84.6+i*4.9,0,0,top,{"set moves slide","set moveon 0","set moveup -60","set movefor 2","set moverest 3","set moveafter "+std::to_string(i)});
@@ -516,7 +516,7 @@ void moveRows(Rows& r,const jobs::Job& j,const scene::Object& o){
         char b[24];std::snprintf(b,sizeof b,lo?"%+.1f m":"%.1f m",dm*.1);auto& l=r.v.back().look;l.value=dm?b:zero;l.part=lo?std::clamp(.5f+float(dm)/800.f,0.f,1.f):std::min(1.f,float(dm)/400.f);};
     const auto after=[&](const char* label,const char* key,unsigned s,const char* zero,const char* help){r.number(label,key,int(s),0,int(mk::SecondsMost)," s",help,s>=60?30:s>=20?5:1,s>0);if(!s)r.v.back().look.value=zero;};
     const bool round=mk::round(m),told=!scenejob::tellers(j,o.id).empty();
-    if(k->shifts){far("On","moveon",m.on,-mk::ShiftMax,"Not at all","How far it goes the way it faces. Less than 0: backwards.");far("To the right","moveside",m.side,-mk::ShiftMax,"Not at all","As it faces. Less than 0: to the left.");
+    if(k->shifts){far("Forward","moveon",m.on,-mk::ShiftMax,"Not at all","How far it goes the way it faces. Less than 0: backwards.");far("To the right","moveside",m.side,-mk::ShiftMax,"Not at all","As it faces. Less than 0: to the left.");
         far("Up","moveup",m.up,-mk::ShiftMax,"Not at all","A lift, or a wall that sinks into the ground: less than 0.");r.number("Turns on the way","moveturn",m.turn,-mk::TurnMax,mk::TurnMax,"\xc2\xb0","How far it has turned when it is there.",15,m.turn!=0);}
     else if(!round){r.number("Opens","moveturn",m.turn,-mk::TurnMax,mk::TurnMax,"\xc2\xb0","How far. Less than 0: the other way.",15);const bool door=k->near==motion::Hinge::Left;
         r.choice("Hinge","movefar",m.far?"1":"0",door?std::vector<std::pair<std::string,std::string>>{{"0","Left"},{"1","Right"}}:std::vector<std::pair<std::string,std::string>>{{"0","At its back"},{"1","At its front"}},"The edge that stays where it is.",m.far);}

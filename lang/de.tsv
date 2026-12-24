@@ -417,6 +417,89 @@ From an area on	Ab einem Bereich
 From a checkpoint on	Ab einem Kontrollpunkt
 Light	Licht
 Light from here on	Licht ab hier
+Moving	Bewegliches
+Obstacle course	Hindernislauf
+Up with the lift, past a sweeping beam, over a gorge, between the pistons, across the stones. Whoever falls begins again.	Mit dem Aufzug hinauf, am kreisenden Balken vorbei, über eine Schlucht, zwischen den Kolben hindurch, über die Steine. Wer fällt, fängt von vorn an.
+Platform	Plattform
+A slab of road that carries you across and comes back.	Ein Stück Straße, das euch hinüberträgt und zurückkommt.
+Lift	Aufzug
+Twelve metres up, a rest, and down again.	Zwölf Meter hinauf, eine Pause und wieder hinunter.
+A wall whose middle sinks into the ground when somebody walks up to it, and closes behind them.	Eine Mauer, deren Mitte im Boden versinkt, wenn jemand näher kommt, und sich dahinter wieder schließt.
+Drawbridge	Zugbrücke
+Two halves that tip up together. Whoever is late slides off.	Zwei Hälften, die zugleich hochklappen. Wer zu spät kommt, rutscht ab.
+Stepping stones	Trittsteine
+Six stones that sink one after another. Keep up with them.	Sechs Steine, die einer nach dem anderen versinken. Haltet Schritt.
+Sweeping beam	Kreisender Balken
+It goes round and throws whoever does not jump.	Er dreht sich und wirft um, wer nicht springt.
+Pistons	Kolben
+Containers that shoot out from both sides, one after another.	Container, die nacheinander von beiden Seiten herausschießen.
+Carousel	Karussell
+Four slabs that go round in a circle.	Vier Platten, die im Kreis fahren.
+Mill	Mühle
+Four long arms. Walk through between two of them.	Vier lange Arme. Geht zwischen zweien hindurch.
+Not at all	Gar nicht
+It moves	Es bewegt sich
+A platform, a lift, a door, a beam that sweeps round. Whoever stands on it goes with it, and whoever is in its way is pushed or thrown.	Eine Plattform, ein Aufzug, eine Tür, ein kreisender Balken. Wer darauf steht, fährt mit, und wer im Weg ist, wird geschoben oder geworfen.
+Forward	Vorwärts
+How far it goes the way it faces. Less than 0: backwards.	Wie weit es in seine Blickrichtung fährt. Unter 0: rückwärts.
+To the right	Nach rechts
+As it faces. Less than 0: to the left.	Aus seiner Sicht. Unter 0: nach links.
+Up	Nach oben
+A lift, or a wall that sinks into the ground: less than 0.	Ein Aufzug, oder eine Wand, die im Boden versinkt: unter 0.
+Turns on the way	Dreht sich dabei
+How far it has turned when it is there.	Wie weit es sich gedreht hat, wenn es dort ist.
+Opens	Öffnet sich
+How far. Less than 0: the other way.	Wie weit. Unter 0: andersherum.
+Hinge	Angel
+Left	Links
+Right	Rechts
+At its back	Hinten
+At its front	Vorn
+The edge that stays where it is.	Die Kante, die bleibt, wo sie ist.
+Circle	Kreis
+On the spot	Auf der Stelle
+How far from it the middle of its circle is, the way it faces. On the spot it turns about itself.	Wie weit vor ihm die Mitte seines Kreises liegt. Auf der Stelle dreht es sich um sich selbst.
+Which way	Richtung
+Clockwise	Im Uhrzeigersinn
+The other way	Andersherum
+A round takes	Eine Runde dauert
+One way takes	Ein Weg dauert
+Quick ones throw whoever they hit.	Schnelle werfen um, wen sie treffen.
+Rests at both ends	Ruht an beiden Enden
+Until told again	Bis es wieder gerufen wird
+Then it comes back by itself.	Dann kommt es von allein zurück.
+Time to get on and off.	Zeit zum Auf- und Absteigen.
+Goes on for	Läuft weiter
+So long after somebody told it to.	So lange, nachdem jemand es ausgelöst hat.
+Begins after	Beginnt nach
+So long after it is told to.	So lange nach dem Auslösen.
+Several of a kind, each a little later than the one before: a wave.	Mehrere gleiche, jedes etwas später als das vorige: eine Welle.
+Moves when	Bewegt sich
+Told to	Auf Zuruf
+All the time	Immerzu
+By what it is linked with: the lines show it. Link it again to take that away.	Von dem, womit es verbunden ist: Die Linien zeigen es. Noch einmal verbinden löst das wieder.
+Choose it, point at an area, a checkpoint or enemies and link them: then it moves when somebody gets there, or once they are beaten.	Wählt es aus, zeigt auf einen Bereich, einen Kontrollpunkt oder Gegner und verbindet beides: Dann bewegt es sich, wenn jemand dort ankommt oder sobald sie besiegt sind.
+moves once they are beaten	bewegt sich, sobald sie besiegt sind
+moves when someone gets there	bewegt sich, wenn jemand dort ankommt
+no longer told from there	wird von dort nicht mehr ausgelöst
+it stays where it is	es bleibt, wo es ist
+it moves that way	so bewegt es sich
+it moves when this says so	es bewegt sich, wenn dies es auslöst
+it is no longer told from here	von hier wird es nicht mehr ausgelöst
+it moves all the time again	es bewegt sich wieder immerzu
+There and back	Hin und zurück
+It goes to another place and comes back: a platform, a lift, a wall that sinks away.	Es fährt an einen anderen Ort und kommt zurück: eine Plattform, ein Aufzug, eine Wand, die versinkt.
+Like a door	Wie eine Tür
+It swings open about its left or its right edge.	Es schwingt um seine linke oder rechte Kante auf.
+Like a drawbridge	Wie eine Zugbrücke
+It tips up about its back or its front edge.	Es klappt um seine hintere oder vordere Kante hoch.
+Round and round	Immer rundherum
+It turns about its middle, or goes in a circle.	Es dreht sich um seine Mitte oder fährt im Kreis.
+Like a mill	Wie eine Mühle
+It turns like the arms of a windmill, seen from the front.	Es dreht sich wie die Flügel einer Windmühle, von vorn gesehen.
+Like a wheel	Wie ein Rad
+It rolls over and over on the spot.	Es rollt auf der Stelle immer weiter.
+it moves: {1}	es bewegt sich: {1}
 Changes within	Wechselt binnen
 How long the light takes to get there. A minute is a sunset.	Wie lange das Licht dafür braucht. Eine Minute ist ein Sonnenuntergang.
 One whole night	Eine ganze Nacht

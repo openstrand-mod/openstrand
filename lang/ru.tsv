@@ -417,6 +417,89 @@ From an area on	Начиная с зоны
 From a checkpoint on	Начиная с контрольной точки
 Light	Свет
 Light from here on	Свет отсюда
+Moving	Движение
+Obstacle course	Полоса препятствий
+Up with the lift, past a sweeping beam, over a gorge, between the pistons, across the stones. Whoever falls begins again.	Вверх на подъёмнике, мимо вертящейся балки, через ущелье, между поршнями, по камням. Кто упал, начинает сначала.
+Platform	Платформа
+A slab of road that carries you across and comes back.	Кусок дороги, который перевезёт вас и вернётся.
+Lift	Подъёмник
+Twelve metres up, a rest, and down again.	Двенадцать метров вверх, остановка и снова вниз.
+A wall whose middle sinks into the ground when somebody walks up to it, and closes behind them.	Стена, середина которой уходит в землю, когда кто-то подходит, и закрывается за ним.
+Drawbridge	Разводной мост
+Two halves that tip up together. Whoever is late slides off.	Две половины поднимаются разом. Кто опоздал, съезжает вниз.
+Stepping stones	Камни-ступени
+Six stones that sink one after another. Keep up with them.	Шесть камней тонут один за другим. Не отставайте.
+Sweeping beam	Вертящаяся балка
+It goes round and throws whoever does not jump.	Крутится и сбивает того, кто не прыгает.
+Pistons	Поршни
+Containers that shoot out from both sides, one after another.	Контейнеры вылетают с обеих сторон один за другим.
+Carousel	Карусель
+Four slabs that go round in a circle.	Четыре плиты едут по кругу.
+Mill	Мельница
+Four long arms. Walk through between two of them.	Четыре длинных крыла. Пройдите между двумя из них.
+Not at all	Нисколько
+It moves	Движется
+A platform, a lift, a door, a beam that sweeps round. Whoever stands on it goes with it, and whoever is in its way is pushed or thrown.	Платформа, подъёмник, дверь, вертящаяся балка. Кто стоит на ней, едет с ней, а кто на пути, того толкнёт или отбросит.
+Forward	Вперёд
+How far it goes the way it faces. Less than 0: backwards.	Как далеко едет туда, куда обращено. Меньше 0: назад.
+To the right	Вправо
+As it faces. Less than 0: to the left.	Если смотреть туда, куда оно обращено. Меньше 0: влево.
+Up	Вверх
+A lift, or a wall that sinks into the ground: less than 0.	Подъёмник; или стена, уходящая в землю: меньше 0.
+Turns on the way	Поворот в пути
+How far it has turned when it is there.	На сколько оно повернётся к концу пути.
+Opens	Открывается на
+How far. Less than 0: the other way.	Насколько. Меньше 0: в другую сторону.
+Hinge	Петли
+Left	Слева
+Right	Справа
+At its back	Сзади
+At its front	Спереди
+The edge that stays where it is.	Край, который остаётся на месте.
+Circle	Круг
+On the spot	На месте
+How far from it the middle of its circle is, the way it faces. On the spot it turns about itself.	Как далеко перед ним середина его круга. На месте оно вертится вокруг себя.
+Which way	Направление
+Clockwise	По часовой стрелке
+The other way	В другую сторону
+A round takes	Оборот занимает
+One way takes	Путь в один конец
+Quick ones throw whoever they hit.	Быстрые отбрасывают того, в кого попадут.
+Rests at both ends	Стоит на обоих концах
+Until told again	Пока не позовут снова
+Then it comes back by itself.	Потом возвращается само.
+Time to get on and off.	Время, чтобы зайти и сойти.
+Goes on for	Продолжает
+So long after somebody told it to.	Столько времени после того, как кто-то его запустил.
+Begins after	Начинает через
+So long after it is told to.	Через столько после сигнала.
+Several of a kind, each a little later than the one before: a wave.	Несколько одинаковых, каждый чуть позже предыдущего: волна.
+Moves when	Движется
+Told to	По сигналу
+All the time	Всё время
+By what it is linked with: the lines show it. Link it again to take that away.	Тем, с чем оно связано: это видно по линиям. Свяжите ещё раз, чтобы убрать.
+Choose it, point at an area, a checkpoint or enemies and link them: then it moves when somebody gets there, or once they are beaten.	Выберите его, наведите на область, контрольную точку или врагов и свяжите: тогда оно движется, когда кто-то туда придёт или когда враги побеждены.
+moves once they are beaten	движется, когда они побеждены
+moves when someone gets there	движется, когда кто-то туда придёт
+no longer told from there	оттуда сигнала больше нет
+it stays where it is	оно остаётся на месте
+it moves that way	так оно движется
+it moves when this says so	оно движется по этому сигналу
+it is no longer told from here	отсюда сигнала больше нет
+it moves all the time again	оно снова движется всё время
+There and back	Туда и обратно
+It goes to another place and comes back: a platform, a lift, a wall that sinks away.	Едет в другое место и возвращается: платформа, подъёмник, уходящая вниз стена.
+Like a door	Как дверь
+It swings open about its left or its right edge.	Распахивается вокруг левого или правого края.
+Like a drawbridge	Как разводной мост
+It tips up about its back or its front edge.	Поднимается вокруг заднего или переднего края.
+Round and round	По кругу
+It turns about its middle, or goes in a circle.	Вертится вокруг середины или едет по кругу.
+Like a mill	Как мельница
+It turns like the arms of a windmill, seen from the front.	Вертится, как крылья мельницы, если смотреть спереди.
+Like a wheel	Как колесо
+It rolls over and over on the spot.	Катится без конца на месте.
+it moves: {1}	движется: {1}
 Changes within	Меняется за
 How long the light takes to get there. A minute is a sunset.	За сколько времени свет туда дойдёт. Минута — это закат.
 One whole night	Целая ночь
