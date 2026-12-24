@@ -40,6 +40,31 @@ Start	Старт
 Where the job begins.	Где начинается задание.
 Compete	Соревнование
 Capture zone	Зона захвата
+Shoot-out	Перестрелка
+A shoot-out	Перестрелка
+Two sides, a base for each, weapons in both and cover between them. Whoever knocks somebody out has the points.	Две стороны, у каждой база с оружием, между ними укрытия. Очки получает тот, кто вырубил противника.
+Blue base	База синих
+Orange base	База оранжевых
+Green base	База зелёных
+Purple base	База фиолетовых
+Your base	Ваша база
+The blue side begins here and comes back here. Nobody is hurt in it.	Здесь начинают и сюда возвращаются синие. Внутри никого нельзя ранить.
+The orange side begins here and comes back here. Nobody is hurt in it.	Здесь начинают и сюда возвращаются оранжевые. Внутри никого нельзя ранить.
+The green side begins here and comes back here. Nobody is hurt in it.	Здесь начинают и сюда возвращаются зелёные. Внутри никого нельзя ранить.
+The purple side begins here and comes back here. Nobody is hurt in it.	Здесь начинают и сюда возвращаются фиолетовые. Внутри никого нельзя ранить.
+Whose it is	Чья она
+In a match with sides. Without sides everyone is dealt a base.	В матче со сторонами. Без сторон базы раздаются каждому.
+A convoy works together. In a race everyone is for himself; hostile lets them shove each other, and in a shoot-out they shoot each other.	Караван действует сообща. В гонке каждый сам за себя; во враждебной можно толкать друг друга, а в перестрелке — стрелять друг в друга.
+This is your base. Nobody is hurt in it.	Это ваша база. Внутри никого нельзя ранить.
+{*1} knocked you out.	{*1} вырубает вас.
+You are knocked out.	Вы без сознания.
+You knocked out {*1}: +{#2} points.	Вы вырубили {*1}: +{#2} очков.
+{*1} knocked out {*2}.	{*1} вырубает {*2}.
+{*1} is knocked out.	{*1} без сознания.
+Players shoot each other	Игроки стреляют друг в друга
+A shoot-out: players shoot each other.	Перестрелка: игроки стреляют друг в друга.
+players cannot shoot each other on this server	на этом сервере нельзя стрелять друг в друга
+a shoot-out is played for points	в перестрелке играют на очки
 A point a second for whoever holds it alone.	Очко в секунду тому, кто удерживает её один.
 Scenes	Сцены
 MULE camp	Лагерь МУЛов
@@ -576,7 +601,6 @@ Played as	Режим
 A convoy	Караван
 A race	Гонка
 A hostile race	Враждебная гонка
-A convoy works together. In a race everyone is for himself; hostile lets them shove each other.	Караван действует сообща. В гонке каждый сам за себя; во враждебной можно толкать друг друга.
 Points to win	Очков для победы
 Zones, checkpoints, enemies and bosses give points. 0: no points.	Очки дают зоны, контрольные точки, враги и боссы. 0: без очков.
 Teams	Команды
@@ -3811,14 +3835,22 @@ allowed in hostile races	разрешено во враждебных гонка
 Damage in hostile races	Урон во враждебных гонках
 How hard runners of a hostile race can hurt each other. Players see this before they join a hostile race and opt in to it again when it changes.	Насколько сильно бегуны враждебной гонки могут ранить друг друга. Игроки видят это перед присоединением к враждебной гонке и соглашаются снова, когда оно меняется.
 stamina only: a hit costs stamina at most, never blood or cargo; gunfire at another player does no damage	только выносливость: удар самое большее отнимает выносливость, но не кровь и не груз; стрельба по другому игроку урона не наносит
+as each job says: blood only where its players shoot each other, and everyone is told so before joining	как сказано в задании: кровь теряют только там, где игроки стреляют друг в друга, и все узнают об этом до участия
+Where players can shoot each other, the most blood one hit takes from a player.	Где игроки стреляют друг в друга: сколько крови самое большее отнимает одно попадание.
+Where players can shoot each other, the blood each round that hits takes, whatever the weapon (0: what the weapon takes). Within the hit cap and the per-second budget.	Где игроки стреляют друг в друга: сколько крови отнимает каждая попавшая пуля, из какого бы оружия она ни была (0: сколько положено этому оружию). В пределах ограничений на попадание и на секунду.
+Where players can shoot each other, the most blood all hits together take from one player in a second.	Где игроки стреляют друг в друга: сколько крови самое большее отнимают у одного игрока за секунду все попадания вместе.
+Hostile: as the job says	Враждебный: как сказано в задании
+Players shoot each other in this job, and this server does not allow that.	В этом задании игроки стреляют друг в друга, а этот сервер этого не разрешает.
+Hostile mode, as the job says: where a job lets its players shoot each other, a round that hits costs blood, and whoever chooses it is told so first; in every other hostile race a hit costs stamina at most. Cargo is never damaged by players.	Враждебный режим, как сказано в задании: где задание разрешает игрокам стрелять друг в друга, попадание отнимает кровь, и тот, кто его выбирает, узнаёт об этом заранее; в любой другой враждебной гонке удар отнимает самое большее выносливость. Груз игроки никогда не портят.
+Where players can shoot each other, a round takes what its weapon takes.	Где игроки стреляют друг в друга, пуля отнимает столько, сколько положено её оружию.
+Where players can shoot each other, each round that hits takes {#1} blood, whatever the weapon (within the hit cap and the per-second budget).	Где игроки стреляют друг в друга, каждая попавшая пуля отнимает {#1} крови, из какого бы оружия она ни была (в пределах ограничений на попадание и на секунду).
+Where players can shoot each other, one hit takes at most {#1} of a player's blood.	Где игроки стреляют друг в друга, одно попадание отнимает не больше {#1} крови игрока.
+Where players can shoot each other, all hits on one player together take at most {#1} of the player's blood in a second.	Где игроки стреляют друг в друга, все попадания вместе отнимают у одного игрока не больше {#1} крови за секунду.
 full: gunfire, punches and kicks cost blood (the shove still costs stamina); cargo is never damaged	полный: стрельба, удары кулаком и ногой отнимают кровь (толчок по-прежнему отнимает выносливость); груз никогда не портится
 Most blood one hit takes	Максимум крови за удар
-Under full damage, the most blood one hit takes from a player.	При полном уроне наибольшее количество крови, которое один удар отнимает у игрока.
 blood	крови
 Blood a landed round takes	Кровь за попавшую пулю
-Under full damage, the blood each round that lands on a player takes from the player on top of the game's own effect (0: only the game's own effect). Within the hit cap and the per-second budget; never below a fifth of the player's blood.	При полном уроне: сколько крови отнимает у игрока каждая попавшая в него пуля сверх собственного действия игры (0: только собственное действие игры). В пределах ограничения на удар и запаса в секунду; никогда не ниже пятой части крови игрока.
 Most blood a second	Максимум крови в секунду
-Under full damage, the most blood all hits together take from one player in a second.	При полном уроне наибольшее количество крови, которое все попадания вместе отнимают у одного игрока за секунду.
 Friends in hostile races	Друзья во враждебных гонках
 Whether friends may shove each other in a hostile race.	Могут ли друзья толкать друг друга во враждебной гонке.
 Who may publish route challenges	Кто может публиковать испытания маршрутов
@@ -4041,10 +4073,6 @@ Hostile mode: runners of a hostile race may shove each other, when both opted in
 Hostile mode is off: nobody can shove or hurt another player.	Враждебный режим выключен: никто не может толкать или ранить другого игрока.
 Hostile mode, full damage: gunfire, punches and kicks between opted-in runners of a hostile race cost blood; the shove still costs stamina. Cargo is never damaged by players.	Враждебный режим, полный урон: стрельба, удары кулаком и ногой между согласившимися бегунами враждебной гонки отнимают кровь; толчок по-прежнему отнимает выносливость. Игроки никогда не портят груз.
 Hostile mode, stamina only: a hit between runners of a hostile race costs stamina at most, never blood or cargo. Gunfire at another player does no damage.	Враждебный режим, только выносливость: удар между бегунами враждебной гонки самое большее отнимает выносливость, но не кровь и не груз. Стрельба по другому игроку урона не наносит.
-Under full hostile damage, one hit takes at most {#1} of a player's blood.	При полном враждебном уроне один удар отнимает не больше {#1} крови игрока.
-A round that lands under full hostile damage does only what the game itself does.	Пуля, попавшая при полном враждебном уроне, делает только то, что делает сама игра.
-Under full hostile damage, each round that lands on a player takes {#1} blood from the player on top of what the game does (within the hit cap and the per-second budget, never below a fifth of the player's blood).	При полном враждебном уроне каждая пуля, попавшая в игрока, отнимает у него {#1} крови сверх обычного действия игры (в пределах ограничения на удар и запаса в секунду, но не ниже пятой части крови игрока).
-Under full hostile damage, all hits on one player together take at most {#1} of the player's blood in a second.	При полном враждебном уроне все попадания по одному игроку вместе отнимают не больше {#1} крови игрока в секунду.
 In a hostile race, friends may shove each other too.	Во враждебной гонке друзья тоже могут толкать друг друга.
 In a hostile race, friends cannot shove each other.	Во враждебной гонке друзья не могут толкать друг друга.
 The server never starts something by itself.	Сервер ничего не запускает сам.

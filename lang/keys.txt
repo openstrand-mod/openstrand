@@ -39,6 +39,31 @@ Start
 Where the job begins.
 Compete
 Capture zone
+Shoot-out
+A shoot-out
+Two sides, a base for each, weapons in both and cover between them. Whoever knocks somebody out has the points.
+Blue base
+Orange base
+Green base
+Purple base
+Your base
+The blue side begins here and comes back here. Nobody is hurt in it.
+The orange side begins here and comes back here. Nobody is hurt in it.
+The green side begins here and comes back here. Nobody is hurt in it.
+The purple side begins here and comes back here. Nobody is hurt in it.
+Whose it is
+In a match with sides. Without sides everyone is dealt a base.
+A convoy works together. In a race everyone is for himself; hostile lets them shove each other, and in a shoot-out they shoot each other.
+This is your base. Nobody is hurt in it.
+{*1} knocked you out.
+You are knocked out.
+You knocked out {*1}: +{#2} points.
+{*1} knocked out {*2}.
+{*1} is knocked out.
+Players shoot each other
+A shoot-out: players shoot each other.
+players cannot shoot each other on this server
+a shoot-out is played for points
 A point a second for whoever holds it alone.
 Scenes
 MULE camp
@@ -577,7 +602,6 @@ Played as
 A convoy
 A race
 A hostile race
-A convoy works together. In a race everyone is for himself; hostile lets them shove each other.
 Points to win
 Zones, checkpoints, enemies and bosses give points. 0: no points.
 Teams
@@ -3785,14 +3809,22 @@ allowed in hostile races
 Damage in hostile races
 How hard runners of a hostile race can hurt each other. Players see this before they join a hostile race and opt in to it again when it changes.
 stamina only: a hit costs stamina at most, never blood or cargo; gunfire at another player does no damage
+as each job says: blood only where its players shoot each other, and everyone is told so before joining
+Where players can shoot each other, the most blood one hit takes from a player.
+Where players can shoot each other, the blood each round that hits takes, whatever the weapon (0: what the weapon takes). Within the hit cap and the per-second budget.
+Where players can shoot each other, the most blood all hits together take from one player in a second.
+Hostile: as the job says
+Players shoot each other in this job, and this server does not allow that.
+Hostile mode, as the job says: where a job lets its players shoot each other, a round that hits costs blood, and whoever chooses it is told so first; in every other hostile race a hit costs stamina at most. Cargo is never damaged by players.
+Where players can shoot each other, a round takes what its weapon takes.
+Where players can shoot each other, each round that hits takes {#1} blood, whatever the weapon (within the hit cap and the per-second budget).
+Where players can shoot each other, one hit takes at most {#1} of a player's blood.
+Where players can shoot each other, all hits on one player together take at most {#1} of the player's blood in a second.
 full: gunfire, punches and kicks cost blood (the shove still costs stamina); cargo is never damaged
 Most blood one hit takes
-Under full damage, the most blood one hit takes from a player.
 blood
 Blood a landed round takes
-Under full damage, the blood each round that lands on a player takes from the player on top of the game's own effect (0: only the game's own effect). Within the hit cap and the per-second budget; never below a fifth of the player's blood.
 Most blood a second
-Under full damage, the most blood all hits together take from one player in a second.
 Friends in hostile races
 Whether friends may shove each other in a hostile race.
 Who may publish route challenges
@@ -4015,10 +4047,6 @@ Hostile mode: runners of a hostile race may shove each other, when both opted in
 Hostile mode is off: nobody can shove or hurt another player.
 Hostile mode, full damage: gunfire, punches and kicks between opted-in runners of a hostile race cost blood; the shove still costs stamina. Cargo is never damaged by players.
 Hostile mode, stamina only: a hit between runners of a hostile race costs stamina at most, never blood or cargo. Gunfire at another player does no damage.
-Under full hostile damage, one hit takes at most {#1} of a player's blood.
-A round that lands under full hostile damage does only what the game itself does.
-Under full hostile damage, each round that lands on a player takes {#1} blood from the player on top of what the game does (within the hit cap and the per-second budget, never below a fifth of the player's blood).
-Under full hostile damage, all hits on one player together take at most {#1} of the player's blood in a second.
 In a hostile race, friends may shove each other too.
 In a hostile race, friends cannot shove each other.
 The server never starts something by itself.

@@ -40,6 +40,31 @@ Start	Départ
 Where the job begins.	Là où la mission commence.
 Compete	Compétition
 Capture zone	Zone de capture
+Shoot-out	Fusillade
+A shoot-out	Une fusillade
+Two sides, a base for each, weapons in both and cover between them. Whoever knocks somebody out has the points.	Deux camps, une base pour chacun, des armes dans les deux et des abris entre elles. Qui met quelqu’un KO marque les points.
+Blue base	Base bleue
+Orange base	Base orange
+Green base	Base verte
+Purple base	Base violette
+Your base	Votre base
+The blue side begins here and comes back here. Nobody is hurt in it.	Le camp bleu commence et revient ici. Personne n’y est blessé.
+The orange side begins here and comes back here. Nobody is hurt in it.	Le camp orange commence et revient ici. Personne n’y est blessé.
+The green side begins here and comes back here. Nobody is hurt in it.	Le camp vert commence et revient ici. Personne n’y est blessé.
+The purple side begins here and comes back here. Nobody is hurt in it.	Le camp violet commence et revient ici. Personne n’y est blessé.
+Whose it is	À qui elle est
+In a match with sides. Without sides everyone is dealt a base.	Dans un match en camps. Sans camps, chacun reçoit une base.
+A convoy works together. In a race everyone is for himself; hostile lets them shove each other, and in a shoot-out they shoot each other.	Un convoi coopère. En course, chacun pour soi ; en hostile, on peut se bousculer, et dans une fusillade on se tire dessus.
+This is your base. Nobody is hurt in it.	C’est votre base. Personne n’y est blessé.
+{*1} knocked you out.	{*1} vous a mis KO.
+You are knocked out.	Vous êtes KO.
+You knocked out {*1}: +{#2} points.	Vous avez mis {*1} KO : +{#2} points.
+{*1} knocked out {*2}.	{*1} a mis {*2} KO.
+{*1} is knocked out.	{*1} est KO.
+Players shoot each other	Les joueurs se tirent dessus
+A shoot-out: players shoot each other.	Une fusillade : les joueurs se tirent dessus.
+players cannot shoot each other on this server	sur ce serveur, les joueurs ne peuvent pas se tirer dessus
+a shoot-out is played for points	une fusillade se joue aux points
 A point a second for whoever holds it alone.	Un point par seconde pour qui la tient seul.
 Scenes	Décors
 MULE camp	Camp MULE
@@ -576,7 +601,6 @@ Played as	Joué en
 A convoy	Convoi
 A race	Course
 A hostile race	Course hostile
-A convoy works together. In a race everyone is for himself; hostile lets them shove each other.	Un convoi coopère. En course, chacun pour soi ; en hostile, on peut se bousculer.
 Points to win	Points pour gagner
 Zones, checkpoints, enemies and bosses give points. 0: no points.	Zones, points de passage, ennemis et boss rapportent des points. 0 : pas de points.
 Teams	Équipes
@@ -3811,14 +3835,22 @@ allowed in hostile races	autorisé dans les courses hostiles
 Damage in hostile races	Dégâts dans les courses hostiles
 How hard runners of a hostile race can hurt each other. Players see this before they join a hostile race and opt in to it again when it changes.	À quel point les coureurs d’une course hostile peuvent se blesser. Les joueurs le voient avant de rejoindre une course hostile et acceptent à nouveau quand cela change.
 stamina only: a hit costs stamina at most, never blood or cargo; gunfire at another player does no damage	endurance seulement : un coup coûte au plus de l’endurance, jamais de sang ni de marchandise ; les tirs sur un autre joueur ne font aucun dégât
+as each job says: blood only where its players shoot each other, and everyone is told so before joining	selon la mission : du sang seulement là où les joueurs se tirent dessus, et chacun le sait avant de rejoindre
+Where players can shoot each other, the most blood one hit takes from a player.	Là où les joueurs se tirent dessus : le maximum de sang qu’un tir peut prendre.
+Where players can shoot each other, the blood each round that hits takes, whatever the weapon (0: what the weapon takes). Within the hit cap and the per-second budget.	Là où les joueurs se tirent dessus : le sang que prend chaque balle qui touche, quelle que soit l’arme (0 : ce que prend l’arme). Dans la limite par tir et par seconde.
+Where players can shoot each other, the most blood all hits together take from one player in a second.	Là où les joueurs se tirent dessus : le maximum de sang que tous les tirs réunis prennent à un joueur en une seconde.
+Hostile: as the job says	Hostile : selon la mission
+Players shoot each other in this job, and this server does not allow that.	Dans cette mission, les joueurs se tirent dessus, et ce serveur ne le permet pas.
+Hostile mode, as the job says: where a job lets its players shoot each other, a round that hits costs blood, and whoever chooses it is told so first; in every other hostile race a hit costs stamina at most. Cargo is never damaged by players.	Mode hostile, selon la mission : là où une mission laisse les joueurs se tirer dessus, un tir qui touche coûte du sang, et quiconque la choisit en est averti d’abord ; dans toute autre course hostile, un coup ne coûte que de l’endurance. Les joueurs n’abîment jamais les marchandises.
+Where players can shoot each other, a round takes what its weapon takes.	Là où les joueurs se tirent dessus, une balle prend ce que prend son arme.
+Where players can shoot each other, each round that hits takes {#1} blood, whatever the weapon (within the hit cap and the per-second budget).	Là où les joueurs se tirent dessus, chaque balle qui touche prend {#1} de sang, quelle que soit l’arme (dans la limite par tir et par seconde).
+Where players can shoot each other, one hit takes at most {#1} of a player's blood.	Là où les joueurs se tirent dessus, un tir prend au plus {#1} de sang à un joueur.
+Where players can shoot each other, all hits on one player together take at most {#1} of the player's blood in a second.	Là où les joueurs se tirent dessus, tous les tirs réunis prennent au plus {#1} de sang à un joueur en une seconde.
 full: gunfire, punches and kicks cost blood (the shove still costs stamina); cargo is never damaged	complets : tirs, coups de poing et de pied coûtent du sang (la bousculade coûte toujours de l’endurance) ; la marchandise n’est jamais abîmée
 Most blood one hit takes	Maximum de sang par coup
-Under full damage, the most blood one hit takes from a player.	Avec des dégâts complets, le maximum de sang qu’un coup prend à un joueur.
 blood	sang
 Blood a landed round takes	Sang pris par un tir qui touche
-Under full damage, the blood each round that lands on a player takes from the player on top of the game's own effect (0: only the game's own effect). Within the hit cap and the per-second budget; never below a fifth of the player's blood.	Avec des dégâts complets, le sang que chaque tir qui touche un joueur lui prend en plus de l’effet propre au jeu (0 : seulement l’effet du jeu). Dans la limite par coup et le budget par seconde ; jamais en dessous d’un cinquième du sang du joueur.
 Most blood a second	Maximum de sang par seconde
-Under full damage, the most blood all hits together take from one player in a second.	Avec des dégâts complets, le maximum de sang que tous les coups réunis prennent à un joueur en une seconde.
 Friends in hostile races	Amis dans les courses hostiles
 Whether friends may shove each other in a hostile race.	Si des amis peuvent se bousculer dans une course hostile.
 Who may publish route challenges	Qui peut publier des défis de trajet
@@ -4041,10 +4073,6 @@ Hostile mode: runners of a hostile race may shove each other, when both opted in
 Hostile mode is off: nobody can shove or hurt another player.	Le mode hostile est désactivé : personne ne peut bousculer ni blesser un autre joueur.
 Hostile mode, full damage: gunfire, punches and kicks between opted-in runners of a hostile race cost blood; the shove still costs stamina. Cargo is never damaged by players.	Mode hostile, dégâts complets : tirs, coups de poing et de pied entre coureurs consentants d’une course hostile coûtent du sang ; la bousculade coûte toujours de l’endurance. La marchandise n’est jamais abîmée par les joueurs.
 Hostile mode, stamina only: a hit between runners of a hostile race costs stamina at most, never blood or cargo. Gunfire at another player does no damage.	Mode hostile, endurance seulement : un coup entre coureurs d’une course hostile coûte au plus de l’endurance, jamais de sang ni de marchandise. Les tirs sur un autre joueur ne font aucun dégât.
-Under full hostile damage, one hit takes at most {#1} of a player's blood.	Avec des dégâts hostiles complets, un coup prend au plus {#1} du sang d’un joueur.
-A round that lands under full hostile damage does only what the game itself does.	Avec des dégâts hostiles complets, un tir qui touche ne fait que ce que fait le jeu lui-même.
-Under full hostile damage, each round that lands on a player takes {#1} blood from the player on top of what the game does (within the hit cap and the per-second budget, never below a fifth of the player's blood).	Avec des dégâts hostiles complets, chaque tir qui touche un joueur lui prend {#1} de sang en plus de ce que fait le jeu (dans la limite par coup et le budget par seconde, jamais en dessous d’un cinquième du sang du joueur).
-Under full hostile damage, all hits on one player together take at most {#1} of the player's blood in a second.	Avec des dégâts hostiles complets, tous les coups reçus par un joueur lui prennent ensemble au plus {#1} de son sang en une seconde.
 In a hostile race, friends may shove each other too.	Dans une course hostile, les amis peuvent aussi se bousculer.
 In a hostile race, friends cannot shove each other.	Dans une course hostile, les amis ne peuvent pas se bousculer.
 The server never starts something by itself.	Le serveur ne lance jamais rien de lui-même.

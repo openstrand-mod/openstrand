@@ -195,6 +195,17 @@ void Runtime::shotAt(uint64_t player,const mod::shotrules::Shot& s,uint64_t now)
 // Who hit him last, a moment ago: his knock-out is that one's.
 uint64_t Runtime::shotLast(uint64_t now){auto& st=*shotsState;const uint64_t by=st.hitAt&&now<st.hitAt+8000?st.hitBy:0;st.hitAt=0;return by;}
 void Runtime::shotBack(uint64_t now){shotsState->backAt=now;}
+// The lab: rounds sent as his own weapon's are, at the nearest foe that is drawn here, whom they are turned onto; no bullet of the game flies in this game.
+void Runtime::shotTest(unsigned what){
+    auto& st=*shotsState;const auto* run=jobGlue?jobGlue->runner():nullptr;const auto me=anchorNow();if(!run||!me.pose.available||!otherBodies){note("SHOTTEST nobody to shoot at\n");return;}
+    double least=1e9,to[3]={};uint64_t who=0;for(const auto id:run->players()){if(!run->foe(id))continue;double root[3]={};float yaw=0;if(!bodyAt(*sampler,otherBodies->entity(id),root,yaw))continue;
+        const double d=std::hypot(root[0]-me.pose.position[0],root[1]-me.pose.position[1]);if(d<least){least=d;who=id;for(int i=0;i<3;++i)to[i]=root[i];}}
+    if(!who){note("SHOTTEST nobody to shoot at\n");return;}
+    const unsigned weapon=what/1000%256,beside=what%1000>=500,rounds=std::min(40u,what%500);const double from[3]={me.pose.position[0],me.pose.position[1],me.pose.position[2]+1.4};
+    double way[3]={to[0]-from[0],to[1]-from[1],to[2]+1.1-from[2]};const double n=std::sqrt(way[0]*way[0]+way[1]*way[1]+way[2]*way[2]);if(beside){way[0]-=way[1]/n*1.5;way[1]+=way[0]/n*1.5;}
+    double myRoot[3]={};float myYaw=0;bodyAt(*sampler,me.entity,myRoot,myYaw);
+    for(unsigned i=0;i<rounds;++i){mod::shotrules::Shot s;s.id=++st.nextId;s.attack=0x2A;s.weapon=uint8_t(weapon);s.speed=900;s.target=who;for(int k=0;k<3;++k){s.origin[k]=from[k];s.dir[k]=float(way[k]/n);}mod::shotsync::anchorShot(s,myRoot,myYaw);if(st.out.size()<ShotsState::OutMax)st.out.push_back(s);}
+    st.atClock=mod::overlay::clock();char b[160];std::snprintf(b,sizeof b,"SHOTTEST %u rounds of weapon %u at %llu, %.0f m away%s\n",rounds,weapon,(unsigned long long)who,least,beside?", beside him":"");note(b);}
 // For the picture: his hits and theirs.
 bool Runtime::shotPaint(mod::overlay::Scene& scene) const {
     const auto& st=*shotsState;const double t=mod::overlay::clock();scene.fire={st.atClock,st.hurtClock,st.hurtTurn,st.hurtPart};return (st.atClock>0&&t<st.atClock+.4)||(st.hurtClock>0&&t<st.hurtClock+1.3);}

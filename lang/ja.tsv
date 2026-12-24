@@ -43,6 +43,31 @@ Start	スタート
 Where the job begins.	ジョブが始まる場所。
 Compete	競う
 Capture zone	制圧ゾーン
+Shoot-out	銃撃戦
+A shoot-out	銃撃戦
+Two sides, a base for each, weapons in both and cover between them. Whoever knocks somebody out has the points.	2つの陣営に1つずつ拠点があり、どちらにも武器、間には遮蔽物。倒した人が得点します。
+Blue base	青の拠点
+Orange base	オレンジの拠点
+Green base	緑の拠点
+Purple base	紫の拠点
+Your base	あなたの拠点
+The blue side begins here and comes back here. Nobody is hurt in it.	青の陣営はここから始まり、ここに戻ります。中では誰も傷つきません。
+The orange side begins here and comes back here. Nobody is hurt in it.	オレンジの陣営はここから始まり、ここに戻ります。中では誰も傷つきません。
+The green side begins here and comes back here. Nobody is hurt in it.	緑の陣営はここから始まり、ここに戻ります。中では誰も傷つきません。
+The purple side begins here and comes back here. Nobody is hurt in it.	紫の陣営はここから始まり、ここに戻ります。中では誰も傷つきません。
+Whose it is	誰のものか
+In a match with sides. Without sides everyone is dealt a base.	陣営のある対戦用です。陣営がなければ、全員に拠点が割り当てられます。
+A convoy works together. In a race everyone is for himself; hostile lets them shove each other, and in a shoot-out they shoot each other.	コンボイは協力して進む。レースは各自で競う。妨害レースは押し合いができ、銃撃戦では撃ち合う。
+This is your base. Nobody is hurt in it.	ここがあなたの拠点です。中では誰も傷つきません。
+{*1} knocked you out.	{*1}に倒された。
+You are knocked out.	戦闘不能になった。
+You knocked out {*1}: +{#2} points.	{*1}を倒した：+{#2}点。
+{*1} knocked out {*2}.	{*1}が{*2}を倒した。
+{*1} is knocked out.	{*1}が戦闘不能になった。
+Players shoot each other	撃ち合いがある
+A shoot-out: players shoot each other.	銃撃戦：プレイヤー同士で撃ち合います。
+players cannot shoot each other on this server	このサーバーではプレイヤー同士で撃ち合えません
+a shoot-out is played for points	銃撃戦は得点で競います
 A point a second for whoever holds it alone.	ひとりで占拠している間、毎秒1ポイント。
 Scenes	シーン
 MULE camp	ミュール拠点
@@ -579,7 +604,6 @@ Played as	遊び方
 A convoy	コンボイ
 A race	レース
 A hostile race	妨害レース
-A convoy works together. In a race everyone is for himself; hostile lets them shove each other.	コンボイは協力して進む。レースは各自で競う。妨害レースは押し合いもできる。
 Points to win	勝利ポイント
 Zones, checkpoints, enemies and bosses give points. 0: no points.	ゾーン、チェックポイント、敵、ボスでポイントを獲得。0：ポイントなし。
 Teams	チーム
@@ -3814,14 +3838,22 @@ allowed in hostile races	妨害レースで許可
 Damage in hostile races	妨害レースのダメージ
 How hard runners of a hostile race can hurt each other. Players see this before they join a hostile race and opt in to it again when it changes.	妨害レースの走者が、お互いにどこまで傷つけられるかです。プレイヤーは妨害レースに参加する前にこれを確認し、変更されたときは、あらためて同意します。
 stamina only: a hit costs stamina at most, never blood or cargo; gunfire at another player does no damage	スタミナのみ：当たってもスタミナが減るだけで、血液も荷物も減らない。ほかのプレイヤーへの銃撃はダメージなし
+as each job says: blood only where its players shoot each other, and everyone is told so before joining	ジョブの設定どおり：撃ち合いのあるジョブだけで血液を失い、参加前に全員に知らされます
+Where players can shoot each other, the most blood one hit takes from a player.	撃ち合いのある場所で、1回の命中が奪う血液の上限。
+Where players can shoot each other, the blood each round that hits takes, whatever the weapon (0: what the weapon takes). Within the hit cap and the per-second budget.	撃ち合いのある場所で、命中した弾1発が奪う血液。武器は問いません（0：武器ごとの値）。1回の上限と1秒あたりの上限の範囲内です。
+Where players can shoot each other, the most blood all hits together take from one player in a second.	撃ち合いのある場所で、全命中の合計が1人から1秒間に奪う血液の上限。
+Hostile: as the job says	妨害：ジョブの設定どおり
+Players shoot each other in this job, and this server does not allow that.	このジョブではプレイヤー同士で撃ち合いますが、このサーバーでは許可されていません。
+Hostile mode, as the job says: where a job lets its players shoot each other, a round that hits costs blood, and whoever chooses it is told so first; in every other hostile race a hit costs stamina at most. Cargo is never damaged by players.	妨害モード、ジョブの設定どおり：撃ち合いのあるジョブでは命中すると血液を失い、選ぶ前に知らされます。それ以外の妨害レースでは、攻撃を受けても失うのはスタミナだけです。荷物がプレイヤーに壊されることはありません。
+Where players can shoot each other, a round takes what its weapon takes.	撃ち合いのある場所では、弾が奪う血液は武器ごとに決まっています。
+Where players can shoot each other, each round that hits takes {#1} blood, whatever the weapon (within the hit cap and the per-second budget).	撃ち合いのある場所では、命中した弾は武器を問わず1発につき血液を{#1}奪います（1回の上限と1秒あたりの上限の範囲内）。
+Where players can shoot each other, one hit takes at most {#1} of a player's blood.	撃ち合いのある場所では、1回の命中が奪う血液は最大{#1}です。
+Where players can shoot each other, all hits on one player together take at most {#1} of the player's blood in a second.	撃ち合いのある場所では、全命中の合計が1人から1秒間に奪う血液は最大{#1}です。
 full: gunfire, punches and kicks cost blood (the shove still costs stamina); cargo is never damaged	フル：銃撃、パンチ、キックで血液が減る（押すとスタミナも減る）。荷物は傷つかない
 Most blood one hit takes	1発で減る血液の最大量
-Under full damage, the most blood one hit takes from a player.	フルダメージのとき、1発でプレイヤーから減る血液の最大量です。
 blood	血液
 Blood a landed round takes	命中弾が減らす血液
-Under full damage, the blood each round that lands on a player takes from the player on top of the game's own effect (0: only the game's own effect). Within the hit cap and the per-second budget; never below a fifth of the player's blood.	フルダメージのとき、プレイヤーに当たった1発ごとに、ゲーム本来の効果に加えてプレイヤーから減る血液の量です（0：ゲーム本来の効果のみ）。1発の上限と毎秒の予算の範囲内で、プレイヤーの血液の5分の1を下回ることはありません。
 Most blood a second	1秒あたりの最大血液減少
-Under full damage, the most blood all hits together take from one player in a second.	フルダメージのとき、1人のプレイヤーに当たったすべての攻撃が、1秒間に減らす血液の最大量です。
 Friends in hostile races	妨害レースの友だち
 Whether friends may shove each other in a hostile race.	妨害レースで、友だち同士が押し合えるかどうかです。
 Who may publish route challenges	ルートチャレンジを公開できる人
@@ -4044,10 +4076,6 @@ Hostile mode: runners of a hostile race may shove each other, when both opted in
 Hostile mode is off: nobody can shove or hurt another player.	妨害モードはオフです：誰も、ほかのプレイヤーを押したり傷つけたりできません。
 Hostile mode, full damage: gunfire, punches and kicks between opted-in runners of a hostile race cost blood; the shove still costs stamina. Cargo is never damaged by players.	妨害モード、フルダメージ：同意した妨害レースの走者同士の銃撃、パンチ、キックで血液が減ります。押すとスタミナも減ります。荷物がプレイヤーに傷つけられることはありません。
 Hostile mode, stamina only: a hit between runners of a hostile race costs stamina at most, never blood or cargo. Gunfire at another player does no damage.	妨害モード、スタミナのみ：妨害レースの走者同士の攻撃は、スタミナが減るだけで、血液も荷物も減りません。ほかのプレイヤーへの銃撃はダメージになりません。
-Under full hostile damage, one hit takes at most {#1} of a player's blood.	フルの妨害ダメージでは、1発でプレイヤーの血液が最大{#1}減ります。
-A round that lands under full hostile damage does only what the game itself does.	フルの妨害ダメージで命中した弾は、ゲーム本来の効果だけを与えます。
-Under full hostile damage, each round that lands on a player takes {#1} blood from the player on top of what the game does (within the hit cap and the per-second budget, never below a fifth of the player's blood).	フルの妨害ダメージでは、プレイヤーに当たった1発ごとに、ゲーム本来の効果に加えて血液が{#1}減ります（1発の上限と毎秒の予算の範囲内で、プレイヤーの血液の5分の1を下回ることはありません）。
-Under full hostile damage, all hits on one player together take at most {#1} of the player's blood in a second.	フルの妨害ダメージでは、1人のプレイヤーに当たったすべての攻撃で、1秒間に最大{#1}の血液が減ります。
 In a hostile race, friends may shove each other too.	妨害レースでは、友だち同士でも押し合えます。
 In a hostile race, friends cannot shove each other.	妨害レースでは、友だち同士は押し合えません。
 The server never starts something by itself.	サーバーが自分から何かを始めることはありません。

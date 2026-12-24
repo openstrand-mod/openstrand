@@ -40,6 +40,31 @@ Start	Start
 Where the job begins.	Wo der Job beginnt.
 Compete	Wettkampf
 Capture zone	Eroberungszone
+Shoot-out	Schießerei
+A shoot-out	Schießerei
+Two sides, a base for each, weapons in both and cover between them. Whoever knocks somebody out has the points.	Zwei Seiten, jede mit einer Basis, Waffen in beiden und Deckung dazwischen. Wer jemanden k. o. schlägt, bekommt die Punkte.
+Blue base	Blaue Basis
+Orange base	Orange Basis
+Green base	Grüne Basis
+Purple base	Violette Basis
+Your base	Deine Basis
+The blue side begins here and comes back here. Nobody is hurt in it.	Hier beginnt die blaue Seite, und hierher kommt sie zurück. Darin wird niemand verletzt.
+The orange side begins here and comes back here. Nobody is hurt in it.	Hier beginnt die orange Seite, und hierher kommt sie zurück. Darin wird niemand verletzt.
+The green side begins here and comes back here. Nobody is hurt in it.	Hier beginnt die grüne Seite, und hierher kommt sie zurück. Darin wird niemand verletzt.
+The purple side begins here and comes back here. Nobody is hurt in it.	Hier beginnt die violette Seite, und hierher kommt sie zurück. Darin wird niemand verletzt.
+Whose it is	Wem sie gehört
+In a match with sides. Without sides everyone is dealt a base.	In einem Match mit Seiten. Ohne Seiten wird jedem eine Basis zugeteilt.
+A convoy works together. In a race everyone is for himself; hostile lets them shove each other, and in a shoot-out they shoot each other.	Ein Konvoi arbeitet zusammen. Im Rennen ist jeder für sich; im Kampfrennen dürfen sich alle gegenseitig schubsen, und in einer Schießerei schießen sie aufeinander.
+This is your base. Nobody is hurt in it.	Das ist deine Basis. Darin wird niemand verletzt.
+{*1} knocked you out.	{*1} hat dich k. o. geschlagen.
+You are knocked out.	Du bist k. o.
+You knocked out {*1}: +{#2} points.	Du hast {*1} k. o. geschlagen: +{#2} Punkte.
+{*1} knocked out {*2}.	{*1} hat {*2} k. o. geschlagen.
+{*1} is knocked out.	{*1} ist k. o.
+Players shoot each other	Hier wird aufeinander geschossen
+A shoot-out: players shoot each other.	Eine Schießerei: Hier wird aufeinander geschossen.
+players cannot shoot each other on this server	auf diesem Server darf nicht aufeinander geschossen werden
+a shoot-out is played for points	eine Schießerei wird um Punkte gespielt
 A point a second for whoever holds it alone.	Ein Punkt pro Sekunde für alle, die sie allein halten.
 Scenes	Szenen
 MULE camp	MULE-Lager
@@ -576,7 +601,6 @@ Played as	Gespielt als
 A convoy	Konvoi
 A race	Rennen
 A hostile race	Kampfrennen
-A convoy works together. In a race everyone is for himself; hostile lets them shove each other.	Ein Konvoi arbeitet zusammen. Im Rennen ist jeder für sich; im Kampfrennen dürfen sich alle gegenseitig schubsen.
 Points to win	Punkte zum Sieg
 Zones, checkpoints, enemies and bosses give points. 0: no points.	Zonen, Kontrollpunkte, Gegner und Bosse geben Punkte. 0: keine Punkte.
 Teams	Teams
@@ -3811,14 +3835,22 @@ allowed in hostile races	in Kampfrennen erlaubt
 Damage in hostile races	Schaden in Kampfrennen
 How hard runners of a hostile race can hurt each other. Players see this before they join a hostile race and opt in to it again when it changes.	Wie stark Teilnehmende eines Kampfrennens sich verletzen können. Sie sehen das, bevor sie beitreten, und stimmen erneut zu, wenn es sich ändert.
 stamina only: a hit costs stamina at most, never blood or cargo; gunfire at another player does no damage	nur Ausdauer: Ein Treffer kostet höchstens Ausdauer, nie Blut oder Fracht; Schüsse auf andere richten keinen Schaden an
+as each job says: blood only where its players shoot each other, and everyone is told so before joining	wie der Job es sagt: Blut nur dort, wo aufeinander geschossen wird, und alle erfahren es vor dem Mitmachen
+Where players can shoot each other, the most blood one hit takes from a player.	Wo aufeinander geschossen wird: das meiste Blut, das ein Treffer kostet.
+Where players can shoot each other, the blood each round that hits takes, whatever the weapon (0: what the weapon takes). Within the hit cap and the per-second budget.	Wo aufeinander geschossen wird: das Blut, das jede treffende Kugel kostet, egal aus welcher Waffe (0: so viel, wie zur Waffe gehört). Innerhalb der Treffergrenze und des Budgets pro Sekunde.
+Where players can shoot each other, the most blood all hits together take from one player in a second.	Wo aufeinander geschossen wird: das meiste Blut, das alle Treffer zusammen eine Person in einer Sekunde kosten.
+Hostile: as the job says	Kampf: wie der Job es sagt
+Players shoot each other in this job, and this server does not allow that.	In diesem Job wird aufeinander geschossen, und dieser Server erlaubt das nicht.
+Hostile mode, as the job says: where a job lets its players shoot each other, a round that hits costs blood, and whoever chooses it is told so first; in every other hostile race a hit costs stamina at most. Cargo is never damaged by players.	Kampfmodus, wie der Job es sagt: Wo in einem Job aufeinander geschossen wird, kostet ein Treffer Blut, und wer ihn wählt, erfährt es vorher; in jedem anderen Kampfrennen kostet ein Treffer höchstens Ausdauer. Fracht wird nie von anderen beschädigt.
+Where players can shoot each other, a round takes what its weapon takes.	Wo aufeinander geschossen wird, kostet eine Kugel so viel, wie zu ihrer Waffe gehört.
+Where players can shoot each other, each round that hits takes {#1} blood, whatever the weapon (within the hit cap and the per-second budget).	Wo aufeinander geschossen wird, kostet jede treffende Kugel {#1} Blut, egal aus welcher Waffe (innerhalb der Treffergrenze und des Budgets pro Sekunde).
+Where players can shoot each other, one hit takes at most {#1} of a player's blood.	Wo aufeinander geschossen wird, kostet ein Treffer höchstens {#1} Blut.
+Where players can shoot each other, all hits on one player together take at most {#1} of the player's blood in a second.	Wo aufeinander geschossen wird, kosten alle Treffer auf eine Person zusammen höchstens {#1} Blut pro Sekunde.
 full: gunfire, punches and kicks cost blood (the shove still costs stamina); cargo is never damaged	voll: Schüsse, Schläge und Tritte kosten Blut (das Schubsen kostet weiterhin Ausdauer); Fracht wird nie beschädigt
 Most blood one hit takes	Höchstens so viel Blut nimmt ein Treffer
-Under full damage, the most blood one hit takes from a player.	Bei vollem Schaden: das meiste Blut, das ein Treffer einer Person nimmt.
 blood	Blut
 Blood a landed round takes	Blut pro Treffer
-Under full damage, the blood each round that lands on a player takes from the player on top of the game's own effect (0: only the game's own effect). Within the hit cap and the per-second budget; never below a fifth of the player's blood.	Bei vollem Schaden: das Blut, das jede treffende Kugel einer Person zusätzlich zur Wirkung des Spiels nimmt (0: nur die Wirkung des Spiels). Innerhalb der Treffergrenze und des Budgets pro Sekunde; nie unter ein Fünftel des Bluts der Person.
 Most blood a second	Höchstens so viel Blut pro Sekunde
-Under full damage, the most blood all hits together take from one player in a second.	Bei vollem Schaden: das meiste Blut, das alle Treffer zusammen einer Person in einer Sekunde nehmen.
 Friends in hostile races	Freunde in Kampfrennen
 Whether friends may shove each other in a hostile race.	Ob Freunde sich in einem Kampfrennen schubsen dürfen.
 Who may publish route challenges	Wer Routen-Herausforderungen veröffentlichen darf
@@ -4041,10 +4073,6 @@ Hostile mode: runners of a hostile race may shove each other, when both opted in
 Hostile mode is off: nobody can shove or hurt another player.	Der Kampfmodus ist aus: Niemand kann andere schubsen oder verletzen.
 Hostile mode, full damage: gunfire, punches and kicks between opted-in runners of a hostile race cost blood; the shove still costs stamina. Cargo is never damaged by players.	Kampfmodus, voller Schaden: Schüsse, Schläge und Tritte zwischen Teilnehmenden eines Kampfrennens, die zugestimmt haben, kosten Blut; das Schubsen kostet weiterhin Ausdauer. Fracht wird von Spielenden nie beschädigt.
 Hostile mode, stamina only: a hit between runners of a hostile race costs stamina at most, never blood or cargo. Gunfire at another player does no damage.	Kampfmodus, nur Ausdauer: Ein Treffer zwischen Teilnehmenden eines Kampfrennens kostet höchstens Ausdauer, nie Blut oder Fracht. Schüsse auf andere richten keinen Schaden an.
-Under full hostile damage, one hit takes at most {#1} of a player's blood.	Bei vollem Kampfschaden nimmt ein Treffer höchstens {#1} des Bluts einer Person.
-A round that lands under full hostile damage does only what the game itself does.	Eine treffende Kugel bewirkt bei vollem Kampfschaden nur, was das Spiel selbst bewirkt.
-Under full hostile damage, each round that lands on a player takes {#1} blood from the player on top of what the game does (within the hit cap and the per-second budget, never below a fifth of the player's blood).	Bei vollem Kampfschaden nimmt jede Kugel, die eine Person trifft, {#1} Blut zusätzlich zu dem, was das Spiel bewirkt (innerhalb der Treffergrenze und des Budgets pro Sekunde, nie unter ein Fünftel des Bluts der Person).
-Under full hostile damage, all hits on one player together take at most {#1} of the player's blood in a second.	Bei vollem Kampfschaden nehmen alle Treffer auf eine Person zusammen höchstens {#1} ihres Bluts pro Sekunde.
 In a hostile race, friends may shove each other too.	In einem Kampfrennen dürfen sich auch Freunde schubsen.
 In a hostile race, friends cannot shove each other.	In einem Kampfrennen können sich Freunde nicht schubsen.
 The server never starts something by itself.	Der Server startet nie von selbst etwas.

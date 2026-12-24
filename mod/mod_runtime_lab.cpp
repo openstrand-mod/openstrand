@@ -486,6 +486,9 @@ namespace mod_runtime {
                 case Lab::UnitCensus:{
                 if(auto c=mod::unitcensus::parse(text,mod::runStamp()))runUnitCensus(*c,gameContext);
                     break;}
+                case Lab::ShotTest:{   // shotat WEAPON*1000+ROUNDS: so many rounds of that weapon as if fired at the nearest foe of a shoot-out (shothit.h); 500 more: a metre and a half beside
+                if(auto v=mod::puppet::parseCargoCommand(text,mod::runStamp(),"shotat")){if(config.puppetProbe)shotTest(unsigned(*v));}
+                break;}
                 case Lab::WarShellTest:{
                 // warshelltest H: a test war shell falls from H m (0: 30 m) above a point 3 m beside this porter to it in 3 s and bursts
                 // there, received as another player's (war_shells_draw draws it: the carrier and the shell's own effects).

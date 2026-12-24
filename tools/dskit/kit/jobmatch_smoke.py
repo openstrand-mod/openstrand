@@ -23,6 +23,7 @@ publish   a match built from the air and published there, as a player without th
 starters  the jobs of a new server (STARTERS: their folder): put on the real ground, started, nothing refused.
 wild      a convoy with a truck that has jets, wings and five wagons, and a titan to ride: s1 sees s0's truck with all of it; s0 climbs on the titan and
           walks it, and s1's titan goes where it goes; its strike throws s1; s1 rides along, and has the titan when s0 gets off.
+shoot     two sides who shoot each other: a base for each, rounds judged by the game of who is hit, a knock-out and its points;
 giant     a race that s0 starts, so s0 is the giant and s1 small: both games draw both so; s0 walks over s1, who is thrown and loses blood until s1 is out;
           s0 is the last one standing, and both are their own size again.
 powers    a server with the rule powers=on: both leap 80 m without any job, and neither is hurt.
@@ -92,6 +93,11 @@ JOBS['late'] = job('Smoke late', checkpoints=[dict(id='c1', name='End', at=at(0,
 JOBS['online'] = job('Smoke online match', modes=['hostile', 'race'], pvp=dict(actions=['shove'], friendly_fire=False), areas=JOBS['match']['areas'],
                      stages=[dict(id='s1', objectives=[dict(points=dict(to=50, seconds=600))])])
 
+# Two sides who shoot each other: a base each, 60 m apart, a rifle and a handgun in both.
+JOBS['shoot'] = job('Smoke shoot-out', format=6, modes=['hostile'], pvp=dict(actions=['shoot']), areas=[dict(id='b1', circle=dict(at=at(-30, 0), radius=9), side=1), dict(id='b2', circle=dict(at=at(30, 0), radius=9), side=2)],
+                    objects=[dict(id='o1', asset='rifle', at=at(-27, 0)), dict(id='o2', asset='rifle', at=at(27, 0)), dict(id='o3', asset='handgun', at=at(-27, 3)), dict(id='o4', asset='handgun', at=at(27, 3))],
+                    stages=[dict(id='s1', objectives=[dict(points=dict(to=60, seconds=600, teams=2, back=6))])])
+
 
 def configure(c, slot):
     c.update(jobs=True, job_actions='boss', virtual_pad=True, puppet_probe=True)
@@ -101,6 +107,7 @@ def configure(c, slot):
         check(f'job_token_s{slot}', bool(token))
         c.update(online_server=f'http://127.0.0.1:{live.port}/{live.key}/k/{ACCOUNTS[slot]}/auth/ds', job_token=token)
     if {'wild', 'giant', 'boss', 'tar', 'arms', 'powers', 'starters'} & set(PARTS): c.update(passenger_key=0x4a, others_vehicles=True, rider_pose=True, job_arena_bosses=True)   # as the launcher sets them for whoever may play jobs with bosses
+    if 'shoot' in PARTS: c.update(hostile=True, hostile_damage='job', overlay=True)   # (as for whoever joins a server that has it: what the job says)
     if 'powers' in PARTS: c.update(powers=True)   # (the launcher writes it for whoever joins a server with that rule)
     if {'publish', 'trial', 'change', 'together', 'best'} & set(PARTS): c.update(strandbox=True)
     if {'find', 'publish', 'events', 'trial', 'under', 'change', 'together', 'best'} & set(PARTS): c.update(job_finder=True, hostile_key=0x55)
@@ -646,6 +653,24 @@ def giant():
     for s in (0, 1): ds(s, 'cmd', 'puppet.job', 'abandon')
 
 
+def shoot():
+    """Two sides shoot each other (docs/design/shootout.md): each begins in a base of its own, a round that is well aimed costs blood and one beside him none, nobody is hurt in a base, whoever is knocked out is back in his, and the points go to who did it."""
+    m = begin('shoot', 'hostile'); said = lambda s, rx, seconds, at0=0: until(lambda: re.search(rx, log(s)[max(m[s], at0):], re.M), seconds); judged = lambda s, at0=0: re.findall(r'^SHOTAT round of \d+, weapon \d+: ([a-z ]+),', log(s)[max(m[s], at0):], re.M)
+    check('each_in_a_base', all(said(s, r'^JOBBASE b\d: he begins there', 10) for s in (0, 1)) and {re.findall(r'^JOBBASE (b\d): he begins', log(s)[m[s]:], re.M)[-1] for s in (0, 1)} == {'b1', 'b2'}); time.sleep(6); live.pictures('shoot-bases')
+    fire = lambda s, what: ds(s, 'cmd', 'puppet.cargo', 'shotat', str(what))
+    fire(0, 1005); time.sleep(2); check('safe_in_his_base', bool(judged(1)) and set(judged(1)) == {'in a base'})
+    goto(0, -8, 4); goto(1, 8, 4); time.sleep(8); live.pictures('shoot-met'); mark = [len(log(s)) for s in (0, 1)]
+    fire(0, 1504); time.sleep(2); check('beside_him_is_nothing', bool(judged(1, mark[1])) and set(judged(1, mark[1])) == {'beside him'}); mark = [len(log(s)) for s in (0, 1)]
+    fire(0, 1006); time.sleep(.6); live.pictures('shoot-hurt'); check('a_hit_costs_blood', 'hit' in judged(1, mark[1]) and bool(said(1, r'^SHOTAT blood \d+ -> \d+', 3, mark[1])))
+    for n in range(8):
+        if re.search(r'^JOBBACK out', log(1)[mark[1]:], re.M): break
+        fire(0, 1012); time.sleep(1.2)
+    live.pictures('shoot-out'); check('s1_knocked_out', bool(said(1, r'^JOBBACK out', 3, mark[1]))); check('s0_has_the_points', bool(said(0, r'^JOB You knocked out .*: \+20 points', 6))); check('s1_told_by_whom', bool(said(1, r'^JOB .* knocked you out', 6)))
+    check('back_in_his_base', bool(said(1, r'^JOBBACK plays on', 14, mark[1]))); time.sleep(1); live.pictures('shoot-back'); report['shoot_score'] = [points(s, m[s]) for s in (0, 1)]
+    report['shoot'] = [re.findall(r'^(?:SHOTAT|SHOTTEST|JOBBASE|JOBBACK|JOB (?:You|Host|Visiting|state|result|points)).*$', log(s)[m[s]:], re.M)[-40:] for s in (0, 1)]
+    for s in (0, 1): ds(s, 'cmd', 'puppet.job', 'abandon')
+
+
 def teams():
     """Three players, two sides: two of them are mates."""
     m = begin('teams', 'race')
@@ -671,10 +696,10 @@ def teams():
 
 try:
     on = lambda rule, *parts: ('--policy-set', rule) if set(parts) & set(PARTS) else ()
-    live.setup(configure, (*on('hostile=on', 'online', 'find', 'publish', 'events', 'trial', 'under', 'change'), *on('open_play=on', 'find', 'publish', 'events', 'trial', 'under', 'change', 'best'), *on('job_events=2', 'events'), *on('powers=on', 'powers')), before_launch=write_jobs)
+    live.setup(configure, (*on('hostile=on', 'shoot', 'online', 'find', 'publish', 'events', 'trial', 'under', 'change'), *on('open_play=on', 'find', 'publish', 'events', 'trial', 'under', 'change', 'best'), *on('job_events=2', 'events'), *on('powers=on', 'powers')), before_launch=write_jobs)
     for slot in ALL: ds(slot, 'cmd', 'puppet.ride', 'on')
     time.sleep(3)
-    for part in PARTS: dict(match=match, delivery=delivery, online=online, wild=wild, giant=giant, boss=boss, tar=tar, arms=arms, powers=powers, teams=teams, find=find, starters=starters, events=events, publish=publish, chain=chain, rival=rival, trial=trial, late=late, under=under, change=change, together=together, best=best)[part]()
+    for part in PARTS: dict(match=match, delivery=delivery, online=online, wild=wild, giant=giant, boss=boss, tar=tar, arms=arms, powers=powers, shoot=shoot, teams=teams, find=find, starters=starters, events=events, publish=publish, chain=chain, rival=rival, trial=trial, late=late, under=under, change=change, together=together, best=best)[part]()
     check('alive', live.alive())
 except (Exception, SystemExit, KeyboardInterrupt):
     live.ok = False

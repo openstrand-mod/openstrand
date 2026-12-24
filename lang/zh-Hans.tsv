@@ -43,6 +43,31 @@ Start	起点
 Where the job begins.	任务开始的地方。
 Compete	对战
 Capture zone	占领区
+Shoot-out	枪战
+A shoot-out	枪战
+Two sides, a base for each, weapons in both and cover between them. Whoever knocks somebody out has the points.	双方各有一个基地，基地里都有武器，中间有掩体。谁把人击晕，谁就得分。
+Blue base	蓝方基地
+Orange base	橙方基地
+Green base	绿方基地
+Purple base	紫方基地
+Your base	你的基地
+The blue side begins here and comes back here. Nobody is hurt in it.	蓝方从这里开始，也回到这里。在里面谁都不会受伤。
+The orange side begins here and comes back here. Nobody is hurt in it.	橙方从这里开始，也回到这里。在里面谁都不会受伤。
+The green side begins here and comes back here. Nobody is hurt in it.	绿方从这里开始，也回到这里。在里面谁都不会受伤。
+The purple side begins here and comes back here. Nobody is hurt in it.	紫方从这里开始，也回到这里。在里面谁都不会受伤。
+Whose it is	属于谁
+In a match with sides. Without sides everyone is dealt a base.	用于分队的比赛。不分队时，每个人都会分到一个基地。
+A convoy works together. In a race everyone is for himself; hostile lets them shove each other, and in a shoot-out they shoot each other.	车队成员互相配合。竞速中人人为己；敌对模式下可以互相推搡，枪战中则互相射击。
+This is your base. Nobody is hurt in it.	这是你的基地。在里面谁都不会受伤。
+{*1} knocked you out.	{*1}把你击晕了。
+You are knocked out.	你被击晕了。
+You knocked out {*1}: +{#2} points.	你击晕了{*1}：+{#2}分。
+{*1} knocked out {*2}.	{*1}击晕了{*2}。
+{*1} is knocked out.	{*1}被击晕了。
+Players shoot each other	玩家会互相射击
+A shoot-out: players shoot each other.	枪战：玩家会互相射击。
+players cannot shoot each other on this server	这个服务器不允许玩家互相射击
+a shoot-out is played for points	枪战按得分决胜负
 A point a second for whoever holds it alone.	一个人独自占着，每秒得一分。
 Scenes	场景
 MULE camp	米尔人营地
@@ -579,7 +604,6 @@ Played as	玩法
 A convoy	车队
 A race	竞速
 A hostile race	敌对竞速
-A convoy works together. In a race everyone is for himself; hostile lets them shove each other.	车队成员互相配合。竞速中人人为己；敌对模式下可以互相推搡。
 Points to win	获胜分数
 Zones, checkpoints, enemies and bosses give points. 0: no points.	区域、检查点、敌人和首领都会给分。0：不计分。
 Teams	队伍
@@ -3814,14 +3838,22 @@ allowed in hostile races	敌对竞速中允许
 Damage in hostile races	敌对竞速中的伤害
 How hard runners of a hostile race can hurt each other. Players see this before they join a hostile race and opt in to it again when it changes.	敌对竞速的参赛者能把对方伤到多重。玩家在加入敌对竞速前会看到这一项，规则变化时需重新同意。
 stamina only: a hit costs stamina at most, never blood or cargo; gunfire at another player does no damage	仅耐力：一次命中最多消耗耐力，不会损失血量或货物；向其他玩家开枪不造成伤害
+as each job says: blood only where its players shoot each other, and everyone is told so before joining	按任务的设定：只有在玩家互相射击的任务里才会失血，加入前每个人都会得到提示
+Where players can shoot each other, the most blood one hit takes from a player.	在玩家可以互相射击的地方，一次命中最多扣多少血。
+Where players can shoot each other, the blood each round that hits takes, whatever the weapon (0: what the weapon takes). Within the hit cap and the per-second budget.	在玩家可以互相射击的地方，每颗命中的子弹扣多少血，不论武器（0：按武器而定）。不超过单次上限和每秒上限。
+Where players can shoot each other, the most blood all hits together take from one player in a second.	在玩家可以互相射击的地方，所有命中合计每秒最多从一名玩家身上扣多少血。
+Hostile: as the job says	敌对：按任务的设定
+Players shoot each other in this job, and this server does not allow that.	这个任务里玩家会互相射击，而这个服务器不允许。
+Hostile mode, as the job says: where a job lets its players shoot each other, a round that hits costs blood, and whoever chooses it is told so first; in every other hostile race a hit costs stamina at most. Cargo is never damaged by players.	敌对模式，按任务的设定：在允许玩家互相射击的任务里，被击中会失血，选择任务的人会事先得到提示；在其他敌对竞速中，一次攻击最多消耗耐力。玩家永远不会损坏货物。
+Where players can shoot each other, a round takes what its weapon takes.	在玩家可以互相射击的地方，一颗子弹扣多少血由武器决定。
+Where players can shoot each other, each round that hits takes {#1} blood, whatever the weapon (within the hit cap and the per-second budget).	在玩家可以互相射击的地方，每颗命中的子弹扣{#1}点血，不论武器（不超过单次上限和每秒上限）。
+Where players can shoot each other, one hit takes at most {#1} of a player's blood.	在玩家可以互相射击的地方，一次命中最多扣{#1}点血。
+Where players can shoot each other, all hits on one player together take at most {#1} of the player's blood in a second.	在玩家可以互相射击的地方，所有命中合计每秒最多从一名玩家身上扣{#1}点血。
 full: gunfire, punches and kicks cost blood (the shove still costs stamina); cargo is never damaged	完整：枪击、拳打和脚踢会损失血量（推搡仍只消耗耐力）；货物绝不会受损
 Most blood one hit takes	单次命中最多损失的血量
-Under full damage, the most blood one hit takes from a player.	在完整伤害下，一次命中最多从玩家身上扣除的血量。
 blood	血量
 Blood a landed round takes	每发命中扣除的血量
-Under full damage, the blood each round that lands on a player takes from the player on top of the game's own effect (0: only the game's own effect). Within the hit cap and the per-second budget; never below a fifth of the player's blood.	在完整伤害下，每发命中玩家的子弹在游戏自身效果之外额外扣除的血量（0：只有游戏自身的效果）。受单次上限和每秒额度限制；不会让玩家的血量低于五分之一。
 Most blood a second	每秒最多损失的血量
-Under full damage, the most blood all hits together take from one player in a second.	在完整伤害下，所有命中合计每秒最多从一名玩家身上扣除的血量。
 Friends in hostile races	敌对竞速中的好友
 Whether friends may shove each other in a hostile race.	好友在敌对竞速中是否可以互相推搡。
 Who may publish route challenges	谁可以发布路线挑战
@@ -4044,10 +4076,6 @@ Hostile mode: runners of a hostile race may shove each other, when both opted in
 Hostile mode is off: nobody can shove or hurt another player.	敌对模式已关闭：任何人都不能推搡或伤害其他玩家。
 Hostile mode, full damage: gunfire, punches and kicks between opted-in runners of a hostile race cost blood; the shove still costs stamina. Cargo is never damaged by players.	敌对模式，完整伤害：敌对竞速中已选择加入的参赛者之间的枪击、拳打和脚踢会损失血量；推搡仍只消耗耐力。货物绝不会被玩家损坏。
 Hostile mode, stamina only: a hit between runners of a hostile race costs stamina at most, never blood or cargo. Gunfire at another player does no damage.	敌对模式，仅耐力：敌对竞速的参赛者之间的一次命中最多消耗耐力，绝不损失血量或货物。向其他玩家开枪不造成伤害。
-Under full hostile damage, one hit takes at most {#1} of a player's blood.	在完整敌对伤害下，一次命中最多扣除玩家{#1}的血量。
-A round that lands under full hostile damage does only what the game itself does.	在完整敌对伤害下，命中的子弹只造成游戏本身的效果。
-Under full hostile damage, each round that lands on a player takes {#1} blood from the player on top of what the game does (within the hit cap and the per-second budget, never below a fifth of the player's blood).	在完整敌对伤害下，每发命中玩家的子弹在游戏自身效果之外额外扣除{#1}血量（受单次上限和每秒额度限制，不会让玩家的血量低于五分之一）。
-Under full hostile damage, all hits on one player together take at most {#1} of the player's blood in a second.	在完整敌对伤害下，对同一名玩家的所有命中合计每秒最多扣除其{#1}的血量。
 In a hostile race, friends may shove each other too.	在敌对竞速中，好友之间也可以互相推搡。
 In a hostile race, friends cannot shove each other.	在敌对竞速中，好友之间不能互相推搡。
 The server never starts something by itself.	服务器从不自行发起活动。
