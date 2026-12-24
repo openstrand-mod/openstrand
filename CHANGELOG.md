@@ -38,6 +38,7 @@ Jobs where the usual rules of the world do not hold: [how to build them](docs/pl
 ### Fixed
 
 - After a job the old line about it no longer comes back over the game's own gauges once its card is gone.
+- The game could close by itself in the moment co-op started, when a sound or a shot of the game fell into the thousandth of a second in which the mod took hold of it.
 
 ## v0.7.0 (2026-12-24, alpha)
 
