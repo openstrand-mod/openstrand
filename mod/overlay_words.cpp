@@ -12,7 +12,7 @@ template<class S,class F> void each(S& s,F f){      // f(text,0), for what is pa
     f(s.hint.text,0);f(s.hint.sub,0);
     f(s.greeting.title,0);f(s.greeting.tip,0);for(auto& r:s.greeting.rows){f(r.name,0);f(r.text,0);}
     f(s.score.zone,0);f(s.score.big,0);f(s.score.small,0);for(auto& x:s.score.sides)f(x.name,0);
-    f(s.run.under,0);f(s.run.step,0);f(s.run.sub,0);f(s.run.of,0);f(s.run.gap,0);f(s.run.big,0);f(s.run.small,0);for(auto& r:s.run.field)f(r.text,0);
+    f(s.run.under,0);f(s.run.step,0);f(s.run.sub,0);f(s.run.of,0);f(s.run.gap,0);f(s.run.big,0);f(s.run.small,0);f(s.run.peril,0);for(auto& r:s.run.field)f(r.text,0);
     for(auto& r:s.racers){f(r.name,'n');f(r.sub,0);}
     for(auto& l:s.labels){f(l.text,'n');f(l.sub,0);}
     f(s.title,'n');for(auto& c:s.chips)f(c.text,0);f(s.status,0);f(s.action,0);f(s.say,0);

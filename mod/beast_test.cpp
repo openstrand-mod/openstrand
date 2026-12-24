@@ -7,7 +7,7 @@ using namespace mod;
 int main(){
     const beast::Ground flat=[](double,double,double)->std::optional<double>{return 10.;};
     for(uint8_t t=0;t<5;++t){const auto* n=beast::of(t);CHECK(n&&n->type==t&&n->walk>0&&n->run>n->walk&&n->far>n->blows[0].wide&&n->blows[0].name);
-        for(auto& w:n->blows){CHECK(!w.name||(w.hitMs<w.strikeMs&&w.wide>0&&w.throwM>0&&w.press[0].control));for(auto& q:w.press)CHECK(!q.control||(q.from<q.to&&q.to<=w.strikeMs));}}
+        for(auto& w:n->blows){CHECK(!w.name||(w.hitMs<w.strikeMs&&w.wide>0&&w.throwM>0&&w.press[0].control&&(w.goes>0)==(&w==&n->blows[beast::Leap])));for(auto& q:w.press)CHECK(!q.control||(q.from<q.to&&q.to<=w.strikeMs));}}
     CHECK(!beast::of(5));
     const auto& titan=*beast::of(beast::Titan);const auto& quick=titan.blows[0];
     // Forward with the camera behind it: it gathers speed and goes that way, no faster than it can.
@@ -34,6 +34,10 @@ int main(){
     {const auto& lion=*beast::of(beast::Quad);const auto& tail=lion.blows[1];beast::Led b;b.begin(lion,{0,0,10},0);beast::In in;in.strike[1]=true;unsigned most=0;int hits=0;
      for(int i=0;i<700;++i){const auto o=b.step(.005,in,flat);if(i<400)CHECK(o.blow==1);if(o.blow==1)most=std::max(most,o.ms);if(o.hits){++hits;CHECK(std::fabs(o.hit[1]-o.at[1]-tail.reach)<1e-6);}in.strike[1]=false;}CHECK(hits==1&&most<tail.strikeMs&&most+10>tail.strikeMs);
      beast::Led t;t.begin(titan,{0,0,10},0);in.strike[1]=true;const auto o=t.step(.05,in,flat);CHECK(!o.began&&o.blow<0);}
+    // The leap: it goes so far ahead by itself, high in the middle, strikes where it comes down, and runs on from there.
+    {const auto& lion=*beast::of(beast::Quad);const auto& l=lion.blows[beast::Leap];beast::Led b;b.begin(lion,{0,0,10},0);beast::In in;in.strike[beast::Leap]=true;double most=0;beast::Out o;int hits=0;double at=0;
+     for(int i=0;i<300;++i){o=b.step(.005,in,flat);in.strike={};in.forward=1;in.fast=true;most=std::max(most,o.at[2]);if(o.hits){++hits;at=o.at[1];CHECK(std::fabs(o.at[2]-10)<.2);}if(!hits)CHECK(o.flying&&o.goes);}
+     CHECK(hits==1&&std::fabs(at-l.goes)<.5&&std::fabs(most-10-l.up)<.05&&std::fabs(o.at[2]-10)<1e-9&&o.speed<=lion.run+1e-9&&o.speed>1);}
     // It turns on the spot to what lies behind it, and says so; ahead of it, it does not.
     {beast::Led b;b.begin(titan,{0,0,10},0);beast::In in;in.forward=-1;CHECK(b.step(.05,in,flat).spins);in.forward=1;CHECK(!b.step(.05,in,flat).spins);}
     // One that flies already stays as high as it is.

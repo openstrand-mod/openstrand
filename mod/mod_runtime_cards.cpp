@@ -92,8 +92,9 @@ void Runtime::tickCards(uint64_t now){
             const auto [place,field]=jobGlue->place();f.place=place;f.field=field;if(!mod::jobs::racing(run->mode())&&run->team())f.together=unsigned(run->convoy().active().size());
             f.all=unsigned(run->job().checkpoints.size())+(run->job().finish?1:0);f.done=rivalGap.done()+(st==St::Finished&&run->job().finish?1:0);
             if(rivalBest){f.best=rivalBest->ms;f.bestName=rivalBest->name;f.bestMine=rivalBest->mine;}
+            f.peril=run->tarLine({at[0],at[1],at[2]});if(run->inTar())f.near=1;else if(const auto t=run->tar();t.level||t.radius){const auto& from=run->job().start.at;const double m=t.radius?mod::route::ground(from,mod::jobs::Point{at[0],at[1],at[2]})-*t.radius:at[1]-*t.level;f.near=float(std::clamp(1-m/(t.radius?80.:15.),0.,.9));}
             f.gap=rivalSaid;f.ahead=rivalAhead;f.reason=run->reason();f.verdict=jobGlue->verdictText();for(auto& x:jobGlue->field())f.rows.push_back({x.name,x.done,x.ms,x.finished,x.out,x.mine});
-            scene->run=mod::cards::run(f);scene->play=true;const auto& r=scene->run;key="run|"+r.clock+"|"+r.under+"|"+r.step+"|"+r.sub+"|"+r.place+"|"+std::to_string(r.done)+"|"+r.gap+"|"+r.big+"|"+r.small;for(auto& x:r.field)key+="|"+x.name+x.text;}}
+            scene->run=mod::cards::run(f);scene->play=true;const auto& r=scene->run;key="run|"+r.clock+"|"+r.under+"|"+r.step+"|"+r.sub+"|"+r.place+"|"+std::to_string(r.done)+"|"+r.gap+"|"+r.big+"|"+r.small+"|"+r.peril;for(auto& x:r.field)key+="|"+x.name+x.text;}}
     // Three, two, one: until the start and a moment past it.
     if(const auto* run=config.overlay&&world&&!inEvent&&!pauseOnlyNow&&jobGlue?jobGlue->runner():nullptr){
         const uint64_t go=jobGlue->goAt();const double at=mod::overlay::clock();

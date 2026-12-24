@@ -849,9 +849,15 @@ std::optional<Result> Editor::settingEdit(const std::vector<std::string>& w,uint
         if(*num){jobs::Objective o;o.kind=jobs::ObjectiveKind::Survive;o.seconds=unsigned(*num)*60;l.push_back(o);}
         line=*num?"stay alive for "+value+" min":"no time to stay alive for";}
     // The floor is tar, and the last one who is not in it.
-    else if(k=="tar"){if(!whole(0,1))return refuse("tar: 0 or 1");if(j.tar.on!=(*num!=0)){j.tar=jobs::Tar();j.tar.on=*num!=0;}line=*num?"the floor is tar":"no tar";}
-    else if(k=="tarrise"||k=="tarwait"||k=="tarfrom"){if(!j.tar.on)return refuse("set tar 1 first");
-        if(k=="tarrise"){if(!whole(1,jobs::TarRiseMax))return refuse("tarrise: 1 to 600 metres a minute");j.tar.rise=unsigned(*num);line="the tar rises "+value+" m a minute";}
+    else if(k=="tar"){const unsigned wait=j.tar.on?j.tar.wait:jobs::Tar().wait;
+        if(value=="0"){j.tar=jobs::Tar();line="no tar";}
+        else if(value=="1"||value=="rises"){j.tar=jobs::Tar();j.tar.on=true;j.tar.wait=wait;line="the tar rises";}
+        else if(value=="ground"){j.tar=jobs::Tar();j.tar.on=j.tar.ground=true;j.tar.rise=0;j.tar.wait=wait;line="the ground is tar";}
+        else if(value=="spreads"){j.tar=jobs::Tar();j.tar.on=true;j.tar.rise=0;j.tar.spread=300;j.tar.wait=wait;line="the tar comes from the start";}
+        else return refuse("tar: 0, rises, ground or spreads");}
+    else if(k=="tarrise"||k=="tarwait"||k=="tarfrom"||k=="tarspread"){if(!j.tar.on)return refuse("set tar rises, ground or spreads first");
+        if(k=="tarspread"){if(!j.tar.spread||!whole(int(jobs::TarSpreadMin),int(jobs::TarSpreadMax)))return refuse(j.tar.spread?"tarspread: 10 to 6000 metres a minute":"set tar spreads first");j.tar.spread=unsigned(*num);line="the tar comes "+value+" m a minute";}
+        else if(k=="tarrise"){if(j.tar.spread||!whole(j.tar.ground?0:1,jobs::TarRiseMax))return refuse(j.tar.spread?"tar that spreads does not rise":"tarrise: 1 to 600 metres a minute");j.tar.rise=unsigned(*num);line="the tar rises "+value+" m a minute";}
         else if(k=="tarwait"){if(!whole(0,jobs::TarWaitMax))return refuse("tarwait: 0 to 3600 seconds");j.tar.wait=unsigned(*num);line="the tar begins to rise after "+value+" s";}
         else{if(!whole(jobs::TarLow,jobs::TarHigh-1))return refuse("tarfrom: -1000 to 2999 metres over the start");j.tar.from=int(*num);j.tar.to=std::max(j.tar.to,j.tar.from+1);line="the tar begins "+value+" m over the start";}}
     else if(k=="outlast"){if(!whole(0,1))return refuse("outlast: 0 or 1");if(!managed_||jobs::pointsOf(draft_))return refuse("a match for points ends with the points");

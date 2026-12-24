@@ -35,6 +35,7 @@ struct RunFacts {
     unsigned done=0,all=0;                               // checkpoints
     uint64_t best=0;std::string bestName;bool bestMine=false;   // the best run's time, 0 none
     std::string gap;bool ahead=false;                    // said for a while after a checkpoint
+    std::string peril;float near=0;                      // jobs::Runner::tarLine, and how near it is (0 to 1)
     struct Row { std::string name;unsigned done=0;uint64_t ms=0;bool finished=false,out=false,mine=false; };std::vector<Row> rows;   // a race: everyone, the best first
     std::string reason,verdict;                          // why it failed; what the server says of it
 };

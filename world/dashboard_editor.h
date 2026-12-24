@@ -165,8 +165,10 @@ function parseValue(v){
   for(const a of p.actions){if(typeof a!=='string'||seen.has(a))bad('pvp.actions: each action once');seen.add(a);
    if(a==='shove')r.shove=true;else if(a==='battery')r.battery=true;else bad('pvp.actions: unknown action');}
   j.pvp=r;}
- if(has(v,'tar')&&v.tar!==null){const t=v.tar;only(t,'tar',['from','to','rise','wait']);const at=(k,d)=>has(t,k)?signedKey(t,k,'tar',-1000,3000):d;j.tar={from:at('from',-3),to:at('to',500),rise:0,wait:0};
-  if(j.tar.to<=j.tar.from)bad('tar.to must be over tar.from');j.tar.rise=wholeKey(t,'rise','tar',1,600,10);j.tar.wait=wholeKey(t,'wait','tar',0,3600,20);}
+ if(has(v,'tar')&&v.tar!==null){const t=v.tar;only(t,'tar',['from','to','rise','wait','ground','spread']);const at=(k,d)=>has(t,k)?signedKey(t,k,'tar',-1000,3000):d;j.tar={from:at('from',-3),to:at('to',500),rise:0,wait:0,ground:false,spread:0};
+  if(j.tar.to<=j.tar.from)bad('tar.to must be over tar.from');j.tar.ground=flag(t,'ground','tar',false);j.tar.spread=wholeKey(t,'spread','tar',0,6000,0);if(j.tar.spread&&j.tar.spread<10)bad('tar.spread is 0 or 10 to 6000 metres a minute');
+  j.tar.rise=wholeKey(t,'rise','tar',0,600,j.tar.ground||j.tar.spread?0:10);j.tar.wait=wholeKey(t,'wait','tar',0,3600,20);
+  if(j.tar.spread&&(j.tar.rise||j.tar.ground))bad('tar.spread goes alone');if(!j.tar.spread&&!j.tar.rise&&!j.tar.ground)bad('tar: it rises, spreads, or the ground is tar');}
  if(has(v,'powers')&&v.powers!==null){const m=v.powers;only(m,'powers',['leap','again','glide']);const w={leap:wholeKey(m,'leap','powers',0,1000,0),again:0,glide:false};
   if(w.leap&&w.leap<10)bad('powers.leap is 0 or 10 to 1000');w.again=wholeKey(m,'again','powers',0,5,0);w.glide=flag(m,'glide','powers',false);if(!w.leap)w.again=0;j.powers=w;}
  if(has(v,'modes')){const m=v.modes;if(!Array.isArray(m)||m.length===0||m.length>3)bad('modes must list coop, race or hostile');
@@ -394,7 +396,7 @@ function write(given,rules,id){const j=clone(given);j.objects=j.objects||[];adop
   +actionsJson(t.actions)+']}').join(',');
  o+='],"pvp":';
  if(!j.pvp)o+='null';else{o+='{"actions":[';if(j.pvp.shove)o+='"shove"';if(j.pvp.battery)o+=(j.pvp.shove?',':'')+'"battery"';o+='],"friendly_fire":false}';}
- if(j.tar)o+=',"tar":{"from":'+j.tar.from+',"to":'+j.tar.to+',"rise":'+j.tar.rise+',"wait":'+j.tar.wait+'}';
+ if(j.tar)o+=',"tar":{"from":'+j.tar.from+',"to":'+j.tar.to+',"rise":'+j.tar.rise+',"wait":'+j.tar.wait+(j.tar.ground?',"ground":true':'')+(j.tar.spread?',"spread":'+j.tar.spread:'')+'}';
  if(j.powers&&(j.powers.leap||j.powers.glide))o+=',"powers":{"leap":'+j.powers.leap+',"again":'+j.powers.again+',"glide":'+j.powers.glide+'}';
  return o+'}';}
 const canonical=j=>write(j,false,true);

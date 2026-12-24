@@ -30,6 +30,7 @@
 #include "whatsnew.h"
 #include "settings.h"
 #include "crashcard.h"
+#include "startwatch.h"
 #include "diagnose.h"
 #include "backups.h"
 #include "swallow.h"
@@ -445,7 +446,10 @@ std::string readIni(){return launcher::settings::read(settingsFile);}
 // The file as a read-modify-write caller needs it: an unreadable launcher.ini throws, so nothing is written back from "" (the
 // saved servers and the job queue would be dropped). readIni() is for readers, which fall back to their defaults.
 std::string readIniForChange(){return readSettingsFile(settingsFile);}
+launcher::startwatch::Watch startWatch;int64_t startedAt=0;   // what became of pressing Play (startwatch.h), and when that was
+void watchStart(){if(options.prepareOnly)return;startedAt=int64_t(std::time(nullptr));startWatch.begin(startedAt,storeName());}
 void jobLaunched(const Session& s){
+    watchStart();
     try{auto before=readIniForChange(),after=jobs::launched(before,s,!options.prepareOnly);
         if(after!=before)atomicWrite(settingsFile,after);
     }catch(const std::exception& e){diagnostic.Line(std::string("job queue not updated: ")+e.what());}
@@ -1455,10 +1459,18 @@ void whatIsNew(){
         int y=16;for(size_t i=0;i<each.size();++i){const auto& p=launcher::whatsnew::points()[i];ui::card(popupControl(h,0,L"STATIC",wtext(p.title).c_str(),SS_LEFT,20,y,W,each[i]),wchar_t(p.icon),wtext(p.text));y+=each[i]+18;}
         popupControl(h,Done,L"BUTTON",L"Close",BS_DEFPUSHBUTTON,W+20-160,y+4,160,36);});}
 bool normalRuns=false;std::string normalSaid,normalSeen;   // a start of the normal game from here, and what came of its switches
+// Has OpenStrand written a log in the game since that moment? (seconds since 1970)
+bool loadedSince(int64_t at){
+    std::error_code ec;const auto from=fs::file_time_type::clock::now()-std::chrono::seconds(int64_t(std::time(nullptr))-at);
+    for(fs::directory_iterator it(options.data/"redirect-data"/"mod",ec),end;!ec&&it!=end;it.increment(ec)){
+        const auto name=it->path().filename().wstring();if(name.rfind(L"mod-",0)!=0||it->path().extension()!=L".log")continue;
+        std::error_code no;if(const auto t=it->last_write_time(no);!no&&t>=from)return true;}
+    return false;}
 // The game starts and stops: sharing follows it, and the Play line and the index follow the saves.
 void watchGame(){
     static DWORD last=0;auto now=GetTickCount();if(now-last<2000||gameFolder.empty()||uiPreview=="playing")return;last=now;
     bool up=false;try{up=gameRunning(gameFolder,!options.direct);}catch(const std::exception& e){launcher::logSwallow("looking for the game (finished story)",e);return;}
+    if(startWatch.looks()&&startWatch.step({int64_t(std::time(nullptr)),up,loadedSince(startedAt)}))diagnostic.Line(std::string("start: ")+startWatch.word());
     if(up&&!gameWasUp){gameWasUp=true;share.seenGame=true;share.exiting=false;share.exitDone=false;share.next=0;crashCheck();}
     if(normalRuns)if(const auto said=launcher::comfortStatus(options.data);!said.empty()&&said!=normalSeen){   // what the game said about the switches
         normalSeen=said;diagnostic.Line("normal game: "+said);
@@ -2023,7 +2035,7 @@ void layoutPlay(int W){
         line(PubNote,8);
         at(PubRegionLabel,X0,y+7,70,th::sizes.labelRow);at(PubRegion,X0+74,y,230,th::sizes.field);at(PubQuick,X0+316,y,W-316,th::sizes.field);y+=th::sizes.field+12;listTop=y;}
     // The foot: voice, this server's things, what is going on, and the one main button.
-    std::string said=!linkLine.empty()?playStatus+"\n\n"+linkLine:playStatus;
+    std::string said=!linkLine.empty()?playStatus+"\n\n"+linkLine:!startWatch.says().empty()?startWatch.says():playStatus;
     if(pub&&otherServers){auto p=publicSelected();if(p&&!pl::cannotJoin(*p).empty())said=pl::cannotJoin(*p);}
     set(Status,wtext(said));ui::tone(child(Status),th::toneOfStatus(said));ui::tone(child(PubNote),th::toneOfStatus(utf8(text(child(PubNote)))));
     const int statusH=wrapH(Status,W),footH=(statusH?statusH+12:0)+(atHome?0:th::sizes.primaryButton+4)+(voiceShown?th::sizes.button+10:0)+(strandShown?th::sizes.button+10:0);
@@ -2366,7 +2378,7 @@ void primary(){
     if(choice==0)startGroup();
     else if(choice==3)joinPublic();
     else if(choice==4)startNormal();
-    else if(choice==2){requireStart();auto s=chosenSession();s.secret=random32();options.game=gameFolder;launchGame(options,s);playStatus=options.prepareOnly?"Configuration prepared; no game started.":std::string(storeName())+" launch requested using separate co-op saves.";}
+    else if(choice==2){requireStart();auto s=chosenSession();s.secret=random32();options.game=gameFolder;launchGame(options,s);watchStart();playStatus=options.prepareOnly?"Configuration prepared; no game started.":std::string(storeName())+" launch requested using separate co-op saves.";}
     else {
         auto paste=utf8(text(child(Paste)));
         if(auto job=pl::jobLink(paste);!job.empty()){openJobId=job;openJobName.clear();set(Paste,L"");goStep(3);render();return;}   // a job of the main server
@@ -2585,7 +2597,7 @@ void timer(){
         if(up)voiceSawGame=true;
         else if(voiceSawGame)stopVoice();
     }
-    std::string state=saveNote+playStatus+voiceWorker.statusText()+playLine+share.line+linkLine;
+    std::string state=saveNote+playStatus+voiceWorker.statusText()+playLine+share.line+linkLine+startWatch.says();
     if(state!=lastState){diagnostic.Line("STATE "+state);lastState=state;render();}
 }
 // --ui-preview NAME (a test copy only, --dev-direct): opens one of the pop-ups over the window with no server behind it, so
@@ -3096,7 +3108,7 @@ void faceNodes(HWND parent,const std::vector<HWND>& all,float left,float top,fac
         if(k==L"ListBox"||k==L"ComboBox"||k==L"Edit")n.at={n.at.x-2,n.at.y-2,n.at.w+4,n.at.h+4};   // the border the controls draw around themselves
         out.nodes.push_back(std::move(n));}
 }
-constexpr int FaceGame=2100,FaceDetails=2101,FaceNews=2102,FaceNewsSeen=2103,FaceDay=2104;bool faceDetails=false;
+constexpr int FaceGame=2100,FaceDetails=2101,FaceNews=2102,FaceNewsSeen=2103,FaceDay=2104,FaceStartSeen=2105;bool faceDetails=false;
 void showGame(){   // brings the game's window to the front
     EnumWindows([](HWND h,LPARAM)->BOOL{
         if(!IsWindowVisible(h)||GetWindow(h,GW_OWNER))return TRUE;DWORD pid=0;GetWindowThreadProcessId(h,&pid);const HANDLE p=OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION,FALSE,pid);if(!p)return TRUE;
@@ -3113,12 +3125,13 @@ face::Scene faceScene(){
         p.title="You are playing";p.text=hosts?"Leave this window open while you play. Your friends join with your invite.":"Leave this window open while you play.";
         if(choice==4)p.text=normalSaid.empty()?"The normal game, with your own saves. You can close this window.":normalSaid;
         if(choice==3){p.text="Leave this window open while you play. In the game, F11 finds something to play.";p.players=std::max(0,mainNow.online);}
-        p.link=linkLine;p.does={{FaceGame,"Back to the game"}};if(choice==0)p.does.push_back({Copy,"Copy invite"});p.does.push_back({FaceDetails,"Details"});}
+        p.link=!linkLine.empty()?linkLine:startWatch.says();p.does={{FaceGame,"Back to the game"}};if(choice==0)p.does.push_back({Copy,"Copy invite"});p.does.push_back({FaceDetails,"Details"});}
     if(selectedTab>=PageSettings)for(auto& [id,page]:SubPages)if(tabOf(page)==tabOf(selectedTab))s.parts.push_back({id,narrowText(child(id)),page==selectedTab});
     static const char* names[]={"Play","Saves","Settings","Settings","More","More","More"};s.page.title=names[std::clamp(selectedTab,0,int(Pages)-1)];
     if(faceHome()){
         s.page.title="What do you want to do?";auto& h=s.home;h.on=true;h.nameId=Name;h.name=narrowText(child(Name));h.story=playLine.rfind("Playing: ",0)==0?playLine.substr(9):playLine;
-        if(crashCard.show){h.news=crashCard.text;h.answersTo={{CrashSend,"Send diagnostics"},{CrashDismiss,"Dismiss"}};}
+        if(const auto told=startWatch.says();!told.empty()){h.news=told;h.answersTo={{FaceStartSeen,"Dismiss"}};}
+        else if(crashCard.show){h.news=crashCard.text;h.answersTo={{CrashSend,"Send diagnostics"},{CrashDismiss,"Dismiss"}};}
         else if(newsDue){h.good=true;h.news="OpenStrand "+std::string(COOP_VERSION)+" is here.";h.answersTo={{FaceNews,"What is new"},{FaceNewsSeen,"Dismiss"}};}
         const bool played=ownSave().has_value();auto mode=[&](int id,int c,const char* name,const char* words,uint16_t icon){h.modes.push_back({id,name,words,(played||c==4)&&choice==c?"Last time":"",icon});};
         mode(PubChoice,3,"Play online","Matches, deliveries and fights with everyone on the main server. No invite needed.",0xE774);mode(Host,0,"Host a game","Play your story with friends. You get an invite to send.",0xE716);
@@ -3143,7 +3156,7 @@ void faceDid(const face::Act& a){
             if(a.what==W::Part){for(auto& [id,page]:SubPages)if(id==a.id)switchTab(page);return;}
             if(a.what==W::Tongue){chooseLanguage();return;}
             if(a.what==W::Update){startUpdateDownload(false);return;}
-            if(a.id==FaceGame){showGame();return;}if(a.id==FaceDetails){faceDetails=true;return;}if(a.id==FaceNews){whatIsNew();return;}if(a.id==FaceNewsSeen){newsRead();return;}
+            if(a.id==FaceGame){showGame();return;}if(a.id==FaceDetails){faceDetails=true;return;}if(a.id==FaceNews){whatIsNew();return;}if(a.id==FaceNewsSeen){newsRead();return;}if(a.id==FaceStartSeen){startWatch.stop();return;}
             if(a.id==FaceDay&&!mainNow.day.id.empty()){openJobId=mainNow.day.id;openJobName=mainNow.day.name;goStep(3);render();return;}}
         const HWND c=faceControl(a.id);if(!c||!IsWindowEnabled(c))return;
         const auto k=ui::className(c);auto tell=[&](UINT code){SendMessageW(parent,WM_COMMAND,MAKEWPARAM(a.id,code),reinterpret_cast<LPARAM>(c));};

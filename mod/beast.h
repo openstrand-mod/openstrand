@@ -17,17 +17,19 @@ struct Blow {
     double reach=0,wide=0,throwM=0;                   // so far ahead of its middle, felt so far around, who is hit flies so far
     unsigned hitMs=0,strikeMs=0,restMs=0;             // from its start until it lands, until it is over, and until the next one
     std::array<Press,3> press{};
+    double goes=0,up=0;                               // until it lands the monster itself flies so far ahead, so high over the ground in the middle
 };
+enum { Quick=0,Great=1,Leap=2,Blows=3 };
 struct Nature {
     uint8_t type;const char* kind;                    // kind: spawnkinds.h
     double walk,run,turn,push;                        // metres a second; degrees a second at a walk; metres a second each second
     double far,eye;                                   // the camera: how far behind it, and how high the place it looks at
     double up,back;                                   // the rider, where no joint of it is known: how high, how far behind its middle
     bool flies;double high,climb;                     // it may leave the ground: so far over it, so fast up and down
-    std::array<Blow,2> blows;                         // the quick one and the great one
+    std::array<Blow,Blows> blows;                     // the quick one, the great one, and the leap
 };
 const Nature* of(uint8_t type);
-struct In { double forward=0,right=0,up=0,look=0;bool fast=false;std::array<bool,2> strike{}; };   // look: where the camera looks, degrees clockwise from +y
+struct In { double forward=0,right=0,up=0,look=0;bool fast=false;std::array<bool,Blows> strike{}; };   // look: where the camera looks, degrees clockwise from +y
 struct Out {
     Vec3 at{};double yaw=0,speed=0;                   // where it is now, which way its nose points, how fast it goes
     double off=0;                                     // how far the way it wants to go is from its nose: degrees, more than 0 to its right
@@ -35,6 +37,7 @@ struct Out {
     bool goes=false,flying=false,strikes=false,began=false,hits=false;Vec3 hit{};   // strikes: one is under way; began, hits: in this step; hit: where it lands
     bool spins=false;                                 // it turns on the spot
     int blow=-1;unsigned ms=0;                        // which strike is under way, and for how long
+    double lift=0;                                    // how high it is in a leap: `at` has it already
 };
 using Ground=std::function<std::optional<double>(double x,double y,double z)>;
 class Led {

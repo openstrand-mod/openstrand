@@ -107,19 +107,32 @@ static void floorIsTar(){
     CHECK(tarLevel(j,0)==8&&tarLevel(j,10000)==8&&std::fabs(tarLevel(j,20000)-18)<1e-9&&tarLevel(j,600000)==50&&must(replaceOnce(text,R"({"from":-2,"rise":60,"wait":10,"to":40})","{}")).tar.rise==Tar().rise);
     for(auto b:{R"({"from":5,"to":5})",R"({"rise":0})",R"({"from":-1001})",R"({"wait":3601})",R"({"depth":1})","true"})CHECK(!refusal(replaceOnce(text,R"({"from":-2,"rise":60,"wait":10,"to":40})",b)).empty());
     CHECK(!refusal(replaceOnce(text,R"("outlast":true)",R"("outlast":false)")).empty());
+    // The other ways: all bare ground, from when it comes, for who stands on it and not for who stands on a rock; and from the start over the land.
+    {const std::string g=replaceOnce(text,R"({"from":-2,"rise":60,"wait":10,"to":40})",R"({"ground":true,"wait":5})"),w=replaceOnce(text,R"({"from":-2,"rise":60,"wait":10,"to":40})",R"({"spread":600,"wait":5})");
+     const Job a=must(g),b=must(w);CHECK(a.tar.ground&&!a.tar.rise&&canonical(must(canonical(a)))==canonical(a)&&canonical(a).find(R"("rise":0,"wait":5,"ground":true})")!=std::string::npos&&b.tar.spread==600&&!b.tar.rise&&canonical(b).find(R"("rise":0,"wait":5,"spread":600})")!=std::string::npos&&tarSpread(b,5000)==0&&tarSpread(b,11000)==60);
+     for(auto bad:{R"({"rise":0})",R"({"spread":5})",R"({"spread":600,"rise":3})",R"({"spread":600,"ground":true})",R"({"ground":1})"})CHECK(!refusal(replaceOnce(text,R"({"from":-2,"rise":60,"wait":10,"to":40})",bad)).empty());
+     const auto run=[](const Job& j,Runner& r,double metresPerS,std::optional<bool> bare,int ticks){r.hold(500,77);uint64_t ms=1000;double x=0;std::string line;for(int i=0;i<ticks&&(r.state()==State::Held||r.state()==State::Running);++i){ms+=100;x+=metresPerS*.1;Sample s;s.ms=ms;s.at={x,10,0};s.vitals=Vitals::Ok;s.flagsKnown=true;s.bare=bare;Out o;r.feed(s,o);if(i==30)line=r.tarLine(s.at);}(void)j;return line;};
+     {Runner r(a,1,Mode::Race);const auto l=run(a,r,0,true,200);CHECK(l=="the ground turns to tar in 2 s"&&r.state()==State::Failed&&r.reason()=="taken by the tar");}
+     {Runner r(a,1,Mode::Race);run(a,r,0,false,200);CHECK(r.state()==State::Running&&r.tarLine({0,10,0})=="stay off the bare ground"&&r.tar().ground);}
+     {Runner r(a,1,Mode::Race);run(a,r,0,std::nullopt,200);CHECK(r.state()==State::Running);}
+     // Ten metres a second it comes: who walks is caught, who runs from it is not, and is told how near it is.
+     {Runner r(b,1,Mode::Race);const auto l=run(b,r,1.5,false,300);CHECK(l.find("the tar comes in ")==0&&r.state()==State::Failed);}
+     {Runner r(b,1,Mode::Race);run(b,r,12,true,300);CHECK(r.state()==State::Running&&r.tar().radius&&*r.tar().radius>200&&r.tarLine({360,10,0}).find(" behind you")!=std::string::npos&&!r.inTar());}
+     // The replay looks for one who stayed far inside it.
+     {Runner r(b,1,Mode::Race);run(b,r,12,true,300);Track t{digest32(b),r.result(),r.track()};auto low=t;for(auto& p:low.points)p.at.x=0;CHECK(verify(b,low,Mode::Race,true).find("taken by the tar")!=std::string::npos);}}
     // Three of them: one stays where he is, one climbs half way, one goes on up. Each is out when it is over his head, and not before; the last has won.
     std::vector<Runner> r;for(uint64_t id:{1,2,3})r.emplace_back(j,id,Mode::Race);for(auto& x:r)x.hold(500,77);
     double at[3]={10,10,10};const double most[3]={10,30,500};uint64_t ms=1000,over[3]={0,0,0};bool warned=false;
     for(int i=0;i<900;++i){ms+=100;std::vector<Out> o(3);for(size_t k=0;k<3;++k){at[k]=std::min(most[k],at[k]+.12);Sample s;s.ms=ms;s.at={5,at[k],0};s.vitals=Vitals::Ok;s.flagsKnown=true;r[k].feed(s,o[k]);if(!over[k]&&r[k].state()>State::Suspended)over[k]=ms;}
         for(auto& n:o[0].notes)warned|=n.text.find("The tar has you")==0;
-        if(i==50)CHECK(r[2].standing()==3&&r[0].objectiveLine({5,10,0})=="Be the last one standing: 3 of 3 left, the tar 2 m below you");
+        if(i==50)CHECK(r[2].standing()==3&&r[0].objectiveLine({5,10,0})=="Be the last one standing: 3 of 3 left"&&r[0].tarLine({5,10,0})=="the tar 2 m below you");
         for(size_t k=0;k<3;++k)for(auto& e:o[k].send)for(size_t m=0;m<3;++m)if(m!=k)r[m].remote(e,o[m]);}
     CHECK(warned&&r[0].state()==State::Failed&&r[0].reason()=="taken by the tar"&&r[1].state()==State::Failed&&r[2].state()==State::Finished&&r[2].standing()==1);
     CHECK(over[0]>1000+13000&&over[0]<1000+16500&&over[1]>1000+33000&&over[1]<1000+37000&&over[2]>=over[1]&&over[2]<over[1]+500);
     {const Track t{digest32(j),r[2].result(),r[2].track()};CHECK(verify(j,t,Mode::Race,true).empty());auto low=t;for(auto& p:low.points)p.at.y=10;CHECK(verify(j,low,Mode::Race,true).find("taken by the tar")!=std::string::npos);}
     // Up to the neck and out again is not the end; a deep fall into it is, at once.
     {Runner q(j,1,Mode::Race);q.hold(500,9);Out o;uint64_t t=1000;auto feed=[&](double y,int n){for(int i=0;i<n;++i){Sample s;s.ms=t+=100;s.at={5,y,0};s.vitals=Vitals::Ok;s.flagsKnown=true;q.feed(s,o);}};
-     feed(10,110);CHECK(!q.inTar()&&q.tar());feed(8,12);feed(30,5);feed(10.9,20);CHECK(q.state()==State::Running);feed(30,100);feed(12,12);CHECK(q.state()==State::Failed);}
+     feed(10,110);CHECK(!q.inTar()&&q.tar().level);feed(8,12);feed(30,5);feed(10.9,20);CHECK(q.state()==State::Running);feed(30,100);feed(12,12);CHECK(q.state()==State::Failed);}
     // With a time to stay alive for: whoever still stands when it is over has won with it, alone too.
     {const Job k=must(replaceOnce(text,R"({"outlast":true})",R"({"outlast":true},{"survive":{"seconds":20}})"));Runner q(k,1,Mode::Race);q.hold(500,9);Out o;uint64_t t=1000;for(int i=0;i<230;++i){Sample s;s.ms=t+=100;s.at={5,100,0};s.vitals=Vitals::Ok;s.flagsKnown=true;q.feed(s,o);}
      CHECK(q.state()==State::Finished);const Track u{digest32(k),q.result(),q.track()};CHECK(verify(k,u,Mode::Race,true).empty());}

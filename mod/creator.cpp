@@ -132,7 +132,8 @@ std::vector<Kind>& table(){
             {"start:delivery","Delivery","Crates here, a delivery point there, and MULEs on the way.","",Delivery,Ice,"Begin with"},
             {"start:race","Race","Four checkpoints and two trikes to reach them with.","Compete",Speed,Ice,"Begin with"},
             {"start:sky","Sky race","A truck with jets and wings, and eight gates in the air.","Wild",Hoop,Ice,"Begin with"},
-            {"start:tar","The floor is tar","Slabs of road in the sky, leaps from one to the next, and tar that rises. The last one standing wins.","Wild",Drop,Ice,"Begin with"},
+            {"start:tar","The floor is tar","Half a minute, then all the ground is tar. Slabs of road in the sky, leaps from one to the next. The last one standing wins.","Wild",Drop,Ice,"Begin with"},
+            {"start:flood","Outrun the tar","A wave of tar comes from the start and does not stop. Trikes, four checkpoints, and no way back.","Wild",Drop,Ice,"Begin with"},
             {"start:ride","Ride the whale","A whale to climb on, and five gates in the air. Whoever is quickest flies it, the others sit behind.","Wild",Whale,Ice,"Begin with"},
             {"start:monster","One of you is the titan","One player becomes the titan. The others have ten minutes to bring it down.","Wild",Titan,Ice,"Begin with"},
             {"start:cannon","Cannonballs","Three cannons, three landing places. Who misses walks.","Wild",Mortar,Ice,"Begin with"},
@@ -382,7 +383,8 @@ std::vector<Part> bare(const std::string& id){
         l.push_back({"finish",-40,-30,{"set size 25"}});l.push_back({"",0,0,{"sel none","set mode race"}});return l;}
     if(id=="start:tar"){   // a stair of slabs round and up, a leap apart
         std::vector<Part> l{{"start",0,0,{}}};for(int i=0;i<12;++i){const double a=i*50*3.14159265358979/180,r=55;l.push_back({std::string(scenerykinds::Prefix)+"mnmd_road_b006_c002",70+r*std::sin(a),r*std::cos(a)-r,{},i*50,80+i*120});}
-        l.push_back({"",0,0,{"sel none","set mode race","set tar 1","set tarrise 12","set tarwait 30","set outlast 1","set leap 80","set again 1","set glide 1"}});return l;}
+        l.push_back({"",0,0,{"sel none","set mode race","set tar ground","set tarrise 12","set tarfrom 0","set tarwait 30","set outlast 1","set leap 80","set again 1","set glide 1"}});return l;}
+    if(id=="start:flood")return {{"start",0,0,{}},{"trike",6,-5,{}},{"trike",6,5,{}},{"trike",12,-5,{}},{"trike",12,5,{}},{"checkpoint",180,30,{"set size 18"}},{"checkpoint",380,-40,{"set size 18"}},{"checkpoint",600,40,{"set size 18"}},{"checkpoint",820,-20,{"set size 18"}},{"finish",1050,0,{"set size 25"}},{"",0,0,{"sel none","set mode race","set tar spreads","set tarspread 400","set tarwait 20"}}};
     if(id=="start:ride"){   // out over the plain, round and back over their heads
         std::vector<Part> l{{"start",0,0,{}},{"whale",70,0,{"set opt.lead ride"}}};auto gate=[&](double ahead,double aside,int turn,int up){l.push_back({scene::Gate,ahead,aside,{"set size 28"},turn,up*10});};
         gate(230,0,0,34);gate(390,90,60,55);gate(400,280,120,70);gate(220,350,200,50);gate(70,230,240,40);l.push_back({"finish",0,60,{"set size 40"}});l.push_back({"",0,0,{"sel none"}});return l;}
@@ -458,10 +460,12 @@ std::vector<Setting> settings(const jobeditor::Editor& e){
         r.toggle("Vehicles","vehicles",!rule(jobs::Rule::NoVehicles),"Off: on foot only.");r.toggle("Dying is allowed","deaths",!rule(jobs::Rule::NoDeath),"Off: who dies is out.");r.toggle("Fast travel","travel",!rule(jobs::Rule::NoFastTravel),"Off: no jumping there with Fragile.");
         if(e.managed()&&!p){int m=0;for(auto& o:j.stages[0].objectives)if(o.kind==jobs::ObjectiveKind::Survive)m=int(o.seconds/60);r.number("Stay alive for","survive",m,0,60," min","The job is done only after this long.",m>=10?5:1);if(!m)r.v.back().look.value="Off";}
         // Rising tar, and who is left at the end.
-        r.toggle("The floor is tar","tar",j.tar.on,"It rises over the whole job. Who is in it over his head is out.",j.tar.on);
-        if(j.tar.on){const auto& t=j.tar;r.number("It rises","tarrise",int(t.rise),1,int(jobs::TarRiseMax)," m/min","Ten metres a minute is a walk uphill.",t.rise>=60?20:t.rise>=20?5:t.rise>=10?2:1);
-            r.number("It waits","tarwait",int(t.wait),0,600," s","So long after the start it begins to rise.",t.wait>=60?30:10);if(!t.wait)r.v.back().look.value="At once";
-            r.number("It begins","tarfrom",t.from,-200,500," m",t.from<0?"So far under the start.":"So far over the start.",std::abs(t.from)>=50?25:std::abs(t.from)>=10?5:1);}
+        const auto& z=j.tar;const std::string way=!z.on?"0":z.spread?"spreads":z.ground?"ground":"rises";
+        r.choice("Tar","tar",way,{{"0","None"},{"ground","The ground is tar"},{"rises","It rises"},{"spreads","It comes after you"}},way=="0"?"Turns the land to tar while they play. Who it has for a moment is out.":way=="ground"?"All bare ground. Rocks, buildings and whatever you place are safe.":way=="rises"?"Higher and higher. Who has it over his head is out.":"From the start over the land, faster than you can walk if you like.",z.on);
+        if(z.on){if(z.spread)r.number("It comes","tarspread",int(z.spread),int(jobs::TarSpreadMin),int(jobs::TarSpreadMax)," m/min","100 is a slow walk, 300 a run, 1000 a truck at 60 km/h.",z.spread>=1000?200:z.spread>=300?50:z.spread>=100?20:10);
+            else{r.number("It rises","tarrise",int(z.rise),z.ground?0:1,int(jobs::TarRiseMax)," m/min",z.ground?"Over the ground it lies on, so that no rock is safe for long.":"Ten metres a minute is a walk uphill.",z.rise>=60?20:z.rise>=20?5:z.rise>=10?2:1);if(!z.rise)r.v.back().look.value="No";}
+            r.number("It waits","tarwait",int(z.wait),0,600," s","So long after the start it comes.",z.wait>=60?30:10);if(!z.wait)r.v.back().look.value="At once";
+            if(z.rise)r.number("It begins","tarfrom",z.from,-200,500," m",z.from<0?"So far under the start.":"So far over the start.",std::abs(z.from)>=50?25:std::abs(z.from)>=10?5:1);}
         if(e.managed()&&!p){bool on=false;for(auto& o:j.stages[0].objectives)on|=o.kind==jobs::ObjectiveKind::Outlast;r.toggle("Last one standing","outlast",on,"The race is over when only one is left, and that one has won.",on);}
         // What everyone can do in it.
         {const auto& w=j.powers;const int m=int(w.leap);r.number("Leaps","leap",m,0,int(forcekinds::LeapMax)," m","Hold the jump button, and you leap as far as this. Nobody is hurt by a fall.",m>=300?100:m>=100?20:m?10:80,m>0);if(!m)r.v.back().look.value="Off";else if(m==80)r.v.back().less="set leap 0";
@@ -682,7 +686,7 @@ overlay::Scene Painter::paint(const View& v){
     if(p&&p->seconds)s.chips.push_back({std::to_string(p->seconds/60)+" min",Clock,White});else for(auto& r:d.restrictions)if(r.rule==jobs::Rule::TimeLimit)s.chips.push_back({std::to_string(r.seconds/60)+" min",Clock,White});
     if(const auto n=scenejob::goals(d).size())s.chips.push_back({n==1?std::string("Beat them"):"Beat "+std::to_string(n)+" groups",Mule,Coral});
     if(!d.stages.empty())for(auto& o:d.stages[0].objectives)if(o.kind==jobs::ObjectiveKind::Outlast)s.chips.push_back({"Last one standing",Trophy,Gold});
-    if(d.tar.on)s.chips.push_back({"The floor is tar",Drop,Violet});
+    if(d.tar.on)s.chips.push_back({d.tar.spread?"The tar comes after you":d.tar.ground?"The ground is tar":"The tar rises",Drop,Violet});
     if(!d.stages.empty())for(auto& o:d.stages[0].objectives)if(o.kind==jobs::ObjectiveKind::Survive)s.chips.push_back({"Survive "+std::to_string(o.seconds/60)+" min",Clock,White});
     s.chips.push_back({"Up to "+std::to_string(d.teamMax),Person,White});
     if(!v.builders.empty())s.chips.push_back({"With "+(v.builders.size()==1?v.builders[0].name:std::to_string(v.builders.size())+" others"),People,Hues[0]});

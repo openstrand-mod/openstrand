@@ -86,5 +86,6 @@ overlay::Run run(const RunFacts& f){
     if(f.penaltyMs)r.under="+"+whole(f.penaltyMs)+" penalty";
     if(f.place&&f.field>1){r.place=nth(f.place);r.of="of "+std::to_string(f.field);}
     else if(f.together>1){r.place=std::to_string(f.together);r.of="together";}
+    r.peril=f.peril;if(!r.peril.empty()&&r.peril[0]>='a'&&r.peril[0]<='z')r.peril[0]=char(r.peril[0]-32);r.near=f.near;
     r.gap=f.gap;r.gapColor=f.ahead?0xff7ee08a:Coral;return r;}
 }

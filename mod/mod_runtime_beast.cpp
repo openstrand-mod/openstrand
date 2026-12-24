@@ -27,7 +27,7 @@ namespace mod_runtime {
 namespace {
 constexpr double Deg=57.29577951308232;
 constexpr uint8_t BeastBlock=7;                       // in an animation sample (runtime.h AnimBlock goes to 6): u8 strikes, u8 type, 3 x i32 centimetres where the last one landed
-constexpr uint8_t Hurts=0x80,Great=0x40,TypeBits=0x0f;   // with the type: its strikes cost blood (one player is the monster); the last one was its great one
+constexpr uint8_t Hurts=0x80,TypeBits=0x0f;constexpr int BlowShift=4;   // with the type: its strikes cost blood (one player is the monster), and which the last one was (two bits, beast.h Quick)
 constexpr double HurtPart=.38;                        // of all his blood, for who is under its foot
 constexpr uint8_t SaddleKind=1;                       // the pose of who sits on its back: the trike's passenger (passenger.h pose)
 constexpr uint64_t LedStaleMs=1500;                   // not heard of for so long: nobody leads it
@@ -66,7 +66,7 @@ struct Runtime::Beast {
     struct Tell { size_t control=0;Says says=Says::Goes;float k=1,least=Any; };std::vector<Tell> tells;uint64_t toldAt=0;
     std::set<size_t> pressed;int lab=-1;                // by the strike under way; lab: one that is asked for by a line
     // The job's: its key for the others' games (trapsteer.h; 0 the lab's), whether he is it or rides on it, and what they are told.
-    uint64_t key=0;bool boss=false;unsigned place=0;bool surfaced=false,flew=false;mod::enemyanim::Gather gather;uint8_t strikes=0;bool great=false;std::array<double,3> struck{};uint64_t ledAt=0,trodAt=0;std::map<uint64_t,uint64_t> trod;   // trod: who it knocked out, and when
+    uint64_t key=0;bool boss=false;unsigned place=0;bool surfaced=false,flew=false;mod::enemyanim::Gather gather;uint8_t strikes=0;int blow=0;std::array<double,3> struck{};uint64_t ledAt=0,trodAt=0;std::map<uint64_t,uint64_t> trod;   // trod: who it knocked out, and when
 };
 // The monsters of the job that somebody may lead, and those that others lead now.
 struct Runtime::BeastPack {
@@ -192,8 +192,8 @@ void Runtime::beastStep(double dt,uint64_t now){
         uint8_t mouse=0;const auto pad=flyPad(&mouse);auto stick=[](int16_t v){const double x=v/32767.0,d=.2;return std::fabs(x)<d?0.:(x>0?x-d:x+d)/(1-d);};auto key=[](unsigned vk){return rawKeyDown(vk)?1.:0.;};
         in.forward=std::clamp(key('W')-key('S')+stick(pad.ly),-1.,1.);in.right=std::clamp(key('D')-key('A')+stick(pad.lx),-1.,1.);
         in.up=std::clamp(key(0x20)-key('C')+((pad.buttons&0x4000)?1.:0.)-((pad.buttons&0x2000)?1.:0.),-1.,1.);   // Space and C, X and B
-        in.fast=rawKeyDown(0x10)||(pad.buttons&0x40);in.strike={rawKeyDown(1)||(mouse&1)||pad.rightTrigger>120,rawKeyDown(2)||(mouse&2)||pad.leftTrigger>120};}
-    if(b.lab>=0&&b.lab<2){in.strike[size_t(b.lab)]=true;b.lab=-1;}
+        in.fast=rawKeyDown(0x10)||(pad.buttons&0x40);in.strike={rawKeyDown(1)||(mouse&1)||pad.rightTrigger>120,rawKeyDown(2)||(mouse&2)||pad.leftTrigger>120,rawKeyDown(0x20)||(pad.buttons&0x4000)};}
+    if(b.lab>=0&&b.lab<mod::beast::Blows){in.strike[size_t(b.lab)]=true;b.lab=-1;}
     b.out=b.led.step(dt,in,[this](double x,double y,double z)->std::optional<double>{const auto g=groundUnder(x,y,z+4);if(g.found)return double(g.z);return std::nullopt;});
     if(!beastPlace(b.out.at,b.out.yaw)){beastDrop("it cannot be moved");return;}
     if(b.nature->flies){if(!b.surfaced){b.surfaced=true;beastTell(mod::bossapi::EnableAutoSinking,0);beastTell(mod::bossapi::SetRising,1);}
@@ -204,7 +204,7 @@ void Runtime::beastStep(double dt,uint64_t now){
     for(auto i:b.pressed)if(!pressed.count(i))beastReset(i);
     b.pressed=std::move(pressed);
     const auto& quick=b.nature->blows[0];
-    if(b.out.hits){++b.strikes;b.great=b.out.blow==1;b.struck=b.out.hit;beastTramples(b.out.hit,b.nature->blows[b.great?1:0].wide,now);}
+    if(b.out.hits){++b.strikes;b.blow=std::max(0,b.out.blow);b.struck=b.out.hit;beastTramples(b.out.hit,b.nature->blows[size_t(b.blow)].wide,now);}
     else if(b.out.speed>2&&!b.out.flying&&now>=b.trodAt+200){b.trodAt=now;beastTramples(b.out.at,quick.wide*.4,now);}
     if(const auto v=beastRecords(*sampler,b.manager,b.names.size());!v.empty()){std::vector<mod::enemyanim::Record> frame(v.size());for(size_t i=0;i<v.size();++i){frame[i].kind=mod::enemyanim::Kind(b.kinds[i]);frame[i].raw=v[i];}b.gather.add(frame);}
     if(now<b.watchUntil&&now>=b.toldAt+500){b.toldAt=now;std::ostringstream o;o<<std::fixed<<std::setprecision(1)<<"BEAST led at "<<b.out.at[0]<<" "<<b.out.at[1]<<" "<<b.out.at[2]<<" yaw "<<b.out.yaw<<" speed "<<b.out.speed<<" off "<<b.out.off<<" high "<<b.led.high()<<" stick "<<in.forward<<" "<<in.right<<" "<<in.up<<"\n";note(o.str().c_str());}
@@ -293,7 +293,7 @@ void Runtime::beastSay(std::vector<mod::enemyanim::Sample>& out){
     if(!beastLeads()||!mod::trapsteer::isTrapKey(beast->key)||!beast->gather.ready())return;
     auto& b=*beast;const auto p=mod::puppet::readEntityPose(*sampler,b.ref.entity);if(!p.available||!p.coherent)return;
     auto s=b.gather.take(b.key,b.out.at,mod::enemyposes::heading(p.rotation),mod::enemyanim::layoutHash(b.names));
-    std::vector<uint8_t> v{b.strikes,uint8_t(b.ref.type|(b.boss?Hurts:0)|(b.great?Great:0))};for(double x:b.struck){const auto c=int32_t(std::lround(std::clamp(x,-90000.,90000.)*100));for(int i=0;i<4;++i)v.push_back(uint8_t(uint32_t(c)>>(8*i)));}
+    std::vector<uint8_t> v{b.strikes,uint8_t(b.ref.type|(b.boss?Hurts:0)|(b.blow<<BlowShift))};for(double x:b.struck){const auto c=int32_t(std::lround(std::clamp(x,-90000.,90000.)*100));for(int i=0;i<4;++i)v.push_back(uint8_t(uint32_t(c)>>(8*i)));}
     s.blocks.push_back({BeastBlock,std::move(v)});out.push_back(std::move(s));}
 // Somebody else's: true when it was about a monster that is led, whoever it is said to belong to.
 bool Runtime::beastHear(uint64_t from,const mod::enemyanim::Sample& s,uint64_t now){
@@ -304,7 +304,7 @@ bool Runtime::beastHear(uint64_t from,const mod::enemyanim::Sample& s,uint64_t n
     h.two=h.from==from&&h.at&&now-h.at<=AnimStaleMs;if(h.two){h.prev=h.s;h.prevAt=h.at;}else o.strikes=-1;
     h.s=s;h.from=from;h.at=now;h.pulsed=false;
     for(auto& b:s.blocks)if(b.id==BeastBlock&&b.bytes.size()==14){std::array<double,3> hit{};for(size_t k=0;k<3;++k){uint32_t c=0;for(size_t i=0;i<4;++i)c|=uint32_t(b.bytes[2+4*k+i])<<(8*i);hit[k]=int32_t(c)/100.;}
-        if(o.strikes>=0&&b.bytes[0]!=uint8_t(o.strikes))beastShock(b.bytes[1]&TypeBits,(b.bytes[1]&Great)!=0,hit,(b.bytes[1]&Hurts)!=0);o.strikes=b.bytes[0];}
+        if(o.strikes>=0&&b.bytes[0]!=uint8_t(o.strikes))beastShock(b.bytes[1]&TypeBits,(b.bytes[1]>>BlowShift)&3,hit,(b.bytes[1]&Hurts)!=0);o.strikes=b.bytes[0];}
     return true;}
 // What it does to enemies on foot: those under a strike, and those it walks over, lie there knocked out. In the game of who leads it; the others' copies fall
 // as they do for any player's hit (enemysync).
@@ -318,8 +318,8 @@ void Runtime::beastTramples(const std::array<double,3>& at,double wide,uint64_t 
     for(auto& o:warriorMade.owned)if(std::array<double,3> p{};o.actor&&sampler->read(o.actor+mod::spawners::ActorPosition,p.data(),24)&&std::isfinite(p[0]))hit(o.actor,p);
     if(n)note(("BEAST knocked out "+std::to_string(n)+"\n").c_str());}
 // It struck there: who stands near is thrown.
-void Runtime::beastShock(uint8_t type,bool great,const std::array<double,3>& hit,bool hurts){
-    const auto* of=mod::beast::of(type);const auto me=anchorNow();if(!of||!me.pose.available||inEvent||localVehicle.riding||rider.riding()||beastSits())return;const auto* n=&of->blows[great?1:0];
+void Runtime::beastShock(uint8_t type,int blow,const std::array<double,3>& hit,bool hurts){
+    const auto* of=mod::beast::of(type);const auto me=anchorNow();if(!of||blow<0||blow>=mod::beast::Blows||!of->blows[size_t(blow)].name||!me.pose.available||inEvent||localVehicle.riding||rider.riding()||beastSits())return;const auto* n=&of->blows[size_t(blow)];
     const auto& at=me.pose.position;const double k=mod::beast::felt(*n,hit,at);if(k<=0)return;
     double x=at[0]-hit[0],y=at[1]-hit[1];const double l=std::hypot(x,y);if(l<.3){x=0;y=1;}else{x/=l;y/=l;}
     const double up=6+5*k,seconds=2*up/9.81,flat=n->throwM*k/seconds;note(("BEAST its strike throws him, "+std::to_string(int(n->throwM*k))+" m\n").c_str());wildToss(at,{x*flat,y*flat,up});
@@ -338,7 +338,7 @@ void Runtime::beastOthers(uint64_t now){
 // What he may press.
 bool Runtime::beastPaint(mod::overlay::Scene& scene,bool pad){
     if(beast&&beast->along){scene.keys.push_back({pad?"Y":keyName(config.passengerKey),"Get off"});return true;}
-    if(beastLeads()&&beast->key){auto& k=scene.keys;const auto& w=beast->nature->blows;if(w[0].name)k.push_back({pad?"R2":"Left mouse button",w[0].name});if(w[1].name)k.push_back({pad?"L2":"Right mouse button",w[1].name});if(beast->nature->flies)k.push_back({pad?"X / B":"Space / C","Up and down"});k.push_back({pad?"Y":keyName(config.passengerKey),beast->boss?"Leave it":"Get off"});return true;}
+    if(beastLeads()&&beast->key){auto& k=scene.keys;const auto& w=beast->nature->blows;if(w[0].name)k.push_back({pad?"R2":"Left mouse button",w[0].name});if(w[1].name)k.push_back({pad?"L2":"Right mouse button",w[1].name});if(w[2].name)k.push_back({pad?"X":"Space",w[2].name});if(beast->nature->flies)k.push_back({pad?"X / B":"Space / C","Up and down"});k.push_back({pad?"Y":keyName(config.passengerKey),beast->boss?"Leave it":"Get off"});return true;}
     if(beastPack&&beastPack->near){scene.keys.push_back({pad?"Y":keyName(config.passengerKey),beastPack->near->boss?"Be the monster":beastPack->led?"Ride along":"Climb on its back"});return true;}
     return false;}
 // The lab: `puppet.wild beast ...`.

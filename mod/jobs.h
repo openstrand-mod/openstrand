@@ -161,10 +161,13 @@ inline bool standing(const std::string& asset){return buildkinds::find(asset)||s
 inline float standingRadius(const std::string& asset){if(const auto* b=buildkinds::find(asset))return b->radius;if(const auto* s=scenerykinds::find(asset))return s->radius();return 1;}
 struct Content { std::string catalogue,entry; };   // a story job's entry in the story catalogue
 struct Powers { unsigned leap=0,again=0;bool glide=false;bool none() const {return !leap&&!glide;} };   // what everyone can do in this job: how far a whole leap goes (0 none), how many more in the air, gliding
-// The floor is tar: a level over the whole job. It stands `from` metres over the start (less than 0: under it), begins to rise `wait` seconds after the run
-// did, `rise` metres a minute, as far as `to`. Who has it over his head for a moment is out.
-struct Tar { bool on=false;int from=-3,to=500;unsigned rise=10,wait=20; };
-constexpr int TarLow=-1000,TarHigh=3000;constexpr unsigned TarRiseMax=600,TarWaitMax=3600;
+// The tar of a job, which takes whoever it has for a moment. It comes `wait` seconds after the run began, in one of these ways:
+//  it rises: a level over the whole job, `from` metres over the start (less than 0: under it), then `rise` metres a minute as far as `to`; it has who is
+//    under it over his head;
+//  ground: all bare ground is tar, however high it lies: it has who stands on it. It may rise as well;
+//  spread: from the start over the land, so many metres a minute: it has who it caught up with.
+struct Tar { bool on=false;int from=-3,to=500;unsigned rise=10,wait=20;bool ground=false;unsigned spread=0; };
+constexpr int TarLow=-1000,TarHigh=3000;constexpr unsigned TarRiseMax=600,TarWaitMax=3600,TarSpreadMin=10,TarSpreadMax=6000;
 constexpr double TarDeep=1.3,TarDrowned=4;constexpr uint64_t TarMs=1500;
 struct HostileRules { bool shove=true,battery=false; };   // explicit pvp rules always keep friendly fire off
 struct Job {
@@ -195,6 +198,7 @@ unsigned forcesOf(const Job&);
 bool wild(const Job&);           // it has forces, machines, powers, gates, rising tar or monsters that are led
 bool outlastOf(const Job&);
 double tarLevel(const Job&,uint64_t ms);   // how high the tar stands so long after the run began (y up)
+double tarSpread(const Job&,uint64_t ms);  // how far from the start it has come
 // The checkpoint whose middle this is (Runner::target and afterNext name places): two gates may stand over one spot.
 const Checkpoint* checkpointAt(const Job&,const Point&);
 const Objective* pointsOf(const Job&,unsigned stage=0);   // the stage's points objective, nullptr none
@@ -325,6 +329,7 @@ constexpr uint64_t FlagsAway=uint64_t(1)<<8|uint64_t(1)<<9|uint64_t(1)<<42;
 struct Sample {
     uint64_t ms=0;Point at;bool vehicle=false;bool inWorld=true;   // inWorld: a pose, no loading screen or other event
     bool out=false;                                      // knocked out of a points match (comeback.h): as dead until he is back
+    std::optional<bool> bare;                            // he stands, or drives, on bare ground: no rock, no building; nullopt: not looked
     std::optional<unsigned> cases;Vitals vitals=Vitals::Unknown;
     // The job's own cargo (cargoset.h): each piece not lost, where it is (or will be: not there yet); nullopt: not followed here.
     struct Piece { Point at;bool there=true,carried=false; };std::optional<std::vector<Piece>> cargo;
@@ -419,7 +424,9 @@ public:
     unsigned pointsRival() const;
     // The score of a points match, the most first: a row for each side, or for each player where there are none (a convoy too).
     struct Score { uint64_t player=0;unsigned side=0,points=0;bool mine=false; };std::vector<Score> scores() const;
-    std::optional<double> tar() const;bool inTar() const {return tarIn_!=0;}   // the rising tar: how high it stands now (nullopt: none), and whether it has him
+    // The tar now: how high it stands, how far it has come, whether bare ground is tar already; and whether it has him.
+    struct TarNow { std::optional<double> level,radius;bool ground=false; };
+    TarNow tar() const;bool inTar() const {return tarIn_!=0;}std::string tarLine(const Point& here) const;   // tarLine: how far it is from him, in words
     size_t standing() const {return others()+1;}                              // how many are still in it, he with them
     std::vector<ZoneNow> zones() const;   // for each area of the job; only its capture zones say anything
     unsigned pointsMine() const;          // his side's in a team match, else his own

@@ -694,6 +694,8 @@ int main(){
       // The floor is tar, and the last one standing: a race with nothing to reach that can be played, and opened again as what it was made.
       {jobeditor::Editor w;auto say=[&](const std::string& s){return w.apply(s,at(0,0)).ok;};
        assert(say("new")&&!say("set tarrise 5")&&say("set tar 1")&&w.draft().tar.on&&say("set tarrise 25")&&say("set tarwait 0")&&say("set tarfrom -40")&&w.draft().tar.rise==25&&!w.draft().tar.wait&&w.draft().tar.from==-40&&!say("set tarrise 601"));
+       assert(!say("set tarspread 200")&&say("set tar spreads")&&w.draft().tar.spread==300&&!w.draft().tar.rise&&!w.draft().tar.wait&&!say("set tarrise 5")&&say("set tarspread 1200")&&w.draft().tar.spread==1200&&!say("set tarspread 5"));
+       assert(say("set tar ground")&&w.draft().tar.ground&&!w.draft().tar.spread&&!w.draft().tar.rise&&say("set tarrise 8")&&w.draft().tar.rise==8&&say("set tarrise 0")&&!say("set tar 7")&&say("set tar 1")&&!w.draft().tar.ground&&w.draft().tar.rise==10&&say("set tarrise 25")&&say("set tarwait 0")&&say("set tarfrom -40"));
        assert(say("set outlast 1")&&w.valid()&&w.draft().modes.front()==jobs::Mode::Race&&jobs::outlastOf(w.draft()));std::string why;jobeditor::Editor y;assert(y.load(w.document(),&why)&&y.managed()&&jobs::outlastOf(y.draft())&&y.draft().tar.rise==25);
        assert(say("put checkpoint 80 10 0")&&w.draft().stages[0].objectives.size()==2&&jobs::outlastOf(w.draft())&&say("set outlast 0")&&!jobs::outlastOf(w.draft())&&say("set tar 0")&&!jobs::wild(w.draft()));}
       // Forces, a machine, and what everyone can do.

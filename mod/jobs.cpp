@@ -246,6 +246,7 @@ const Checkpoint* checkpointAt(const Job& j,const Point& p){for(auto& c:j.checkp
 bool outlastOf(const Job& j){for(auto& s:j.stages)for(auto& o:s.objectives)if(o.kind==ObjectiveKind::Outlast)return true;return false;}
 double tarLevel(const Job& j,uint64_t ms){
     const uint64_t wait=uint64_t(j.tar.wait)*1000;const double up=ms>wait?double(ms-wait)/60000*j.tar.rise:0;return j.start.at.y+std::min(double(j.tar.to),j.tar.from+up);}
+double tarSpread(const Job& j,uint64_t ms){const uint64_t wait=uint64_t(j.tar.wait)*1000;return ms>wait?double(ms-wait)/60000*j.tar.spread:0;}
 bool wild(const Job& j){if(!j.powers.none()||j.tar.on||outlastOf(j))return true;for(auto& c:j.checkpoints)if(c.gate.on)return true;const auto led=[](const Action& a){return a.kind==ActionKind::Spawn&&a.options.has("lead");};
     for(auto& o:j.objects)if(!o.force.empty()||!o.machine.plain()||led(o.spawn))return true;
     for(auto& t:j.triggers)for(auto& a:t.actions)if(led(a))return true;
@@ -313,9 +314,12 @@ std::optional<Job> parse(const std::string& s,std::string* why,bool draft){
                 if(!a.isString()||!seen.insert(a.string()).second)bad("pvp.actions: each action once");
                 if(a.string()=="shove")r.shove=true;else if(a.string()=="battery")r.battery=true;else bad("pvp.actions: unknown action");}
             j.pvp=r;}
-        if(v.has("tar")&&!v.get("tar").isNull()){const V& t=v.get("tar");only(t,"tar",{"from","to","rise","wait"});const Tar d;j.tar.on=true;
+        if(v.has("tar")&&!v.get("tar").isNull()){const V& t=v.get("tar");only(t,"tar",{"from","to","rise","wait","ground","spread"});const Tar d;j.tar.on=true;
             j.tar.from=t.has("from")?signedWhole(t,"from","tar",TarLow,TarHigh):d.from;j.tar.to=t.has("to")?signedWhole(t,"to","tar",TarLow,TarHigh):d.to;if(j.tar.to<=j.tar.from)bad("tar.to must be over tar.from");
-            j.tar.rise=whole(t,"rise","tar",1,TarRiseMax,d.rise);j.tar.wait=whole(t,"wait","tar",0,TarWaitMax,d.wait);}
+            j.tar.ground=flag(t,"ground","tar",false);
+            j.tar.spread=whole(t,"spread","tar",0,TarSpreadMax,0);if(j.tar.spread&&j.tar.spread<TarSpreadMin)bad("tar.spread is 0 or 10 to 6000 metres a minute");
+            j.tar.rise=whole(t,"rise","tar",0,TarRiseMax,j.tar.ground||j.tar.spread?0:d.rise);j.tar.wait=whole(t,"wait","tar",0,TarWaitMax,d.wait);
+            if(j.tar.spread&&(j.tar.rise||j.tar.ground))bad("tar.spread goes alone");if(!j.tar.spread&&!j.tar.rise&&!j.tar.ground)bad("tar: it rises, spreads, or the ground is tar");}
         if(v.has("powers")&&!v.get("powers").isNull()){const V& m=v.get("powers");only(m,"powers",{"leap","again","glide"});
             j.powers.leap=whole(m,"leap","powers",0,forcekinds::LeapMax,0);if(j.powers.leap&&j.powers.leap<forcekinds::LeapMin)bad("powers.leap is 0 or 10 to 1000");
             j.powers.again=whole(m,"again","powers",0,forcekinds::AgainMax,0);j.powers.glide=flag(m,"glide","powers",false);if(!j.powers.leap)j.powers.again=0;}
@@ -639,7 +643,7 @@ std::string write(const Job& given,bool rules,bool id){
     o+="],\"pvp\":";
     if(!j.pvp)o+="null";
     else{o+="{\"actions\":[";if(j.pvp->shove)o+="\"shove\"";if(j.pvp->battery)o+=std::string(j.pvp->shove?",":"")+"\"battery\"";o+="],\"friendly_fire\":false}";}
-    if(j.tar.on)o+=",\"tar\":{\"from\":"+std::to_string(j.tar.from)+",\"to\":"+std::to_string(j.tar.to)+",\"rise\":"+u(j.tar.rise)+",\"wait\":"+u(j.tar.wait)+"}";
+    if(j.tar.on)o+=",\"tar\":{\"from\":"+std::to_string(j.tar.from)+",\"to\":"+std::to_string(j.tar.to)+",\"rise\":"+u(j.tar.rise)+",\"wait\":"+u(j.tar.wait)+(j.tar.ground?",\"ground\":true":"")+(j.tar.spread?",\"spread\":"+u(j.tar.spread):"")+"}";
     if(!j.powers.none())o+=std::string(",\"powers\":{\"leap\":")+u(j.powers.leap)+",\"again\":"+u(j.powers.again)+",\"glide\":"+b(j.powers.glide)+"}";
     o+="}";
     return o;
@@ -1251,10 +1255,13 @@ void Runner::running(const Sample& s,Out& out){
         else if(x.rule!=Rule::NoVehicles||!s.vehicle)broken_[r]=false;
     }
     if(job_.tar.on&&s.inWorld&&state_==State::Running&&s.ms>startMs_){   // a track has a place every two seconds, in whole metres: the replay looks for one who stayed in it
-        const double under=tarLevel(job_,s.ms-startMs_)-s.at.y;
-        if(under<=(trust_?TarDrowned:TarDeep))tarIn_=0;
+        const auto& t=job_.tar;const uint64_t run=s.ms-startMs_;bool in=false,drowned=false;
+        if(t.spread)in=tarSpread(job_,run)-route::ground(job_.start.at,s.at)>(trust_?60:1);
+        else if(t.rise){const double under=tarLevel(job_,run)-s.at.y;in=under>(trust_?TarDrowned:TarDeep);drowned=!trust_&&under>TarDrowned;}
+        if(t.ground&&run>=uint64_t(t.wait)*1000&&s.bare.value_or(false))in=true;   // (a track does not say what he stood on)
+        if(!in)tarIn_=0;
         else if(!tarIn_){tarIn_=s.ms;out.notes.push_back({"The tar has you: get out of it!",true});}
-        else if(s.ms-tarIn_>=(trust_?6000:TarMs)||(!trust_&&under>TarDrowned)){end(State::Failed,"taken by the tar",s.ms,out);return;}}
+        else if(s.ms-tarIn_>=(trust_?6000:TarMs)||drowned){end(State::Failed,"taken by the tar",s.ms,out);return;}}
     gates(s);prev_=s;
     if(state_!=State::Running)return;
     // Progress along the line.
@@ -1304,9 +1311,20 @@ std::vector<Runner::Score> Runner::scores() const {
         v.erase(std::remove_if(v.begin(),v.end(),[&](const Score& x){return !there.count(x.side);}),v.end());}
     else for(auto id:all)v.push_back({id,0,id==self_?points_:t.points(id),id==self_});
     std::stable_sort(v.begin(),v.end(),[](const Score& a,const Score& b){return a.points>b.points;});return v;}
-std::optional<double> Runner::tar() const {
-    if(!job_.tar.on||(state_!=State::Ready&&state_!=State::Held&&state_!=State::Running))return std::nullopt;
-    return tarLevel(job_,state_==State::Running&&lastMs_>startMs_?lastMs_-startMs_:0);}
+Runner::TarNow Runner::tar() const {
+    TarNow n;const auto& t=job_.tar;if(!t.on||(state_!=State::Ready&&state_!=State::Held&&state_!=State::Running))return n;
+    const uint64_t run=state_==State::Running&&lastMs_>startMs_?lastMs_-startMs_:0;
+    if(t.spread)n.radius=tarSpread(job_,run);else if(t.rise)n.level=tarLevel(job_,run);
+    n.ground=t.ground&&run>=uint64_t(t.wait)*1000&&state_==State::Running;return n;}
+std::string Runner::tarLine(const Point& here) const {
+    const auto n=tar();if(!job_.tar.on||state_!=State::Running)return {};
+    if(inTar())return "you are in the tar";
+    const uint64_t run=lastMs_-std::min(lastMs_,startMs_),wait=uint64_t(job_.tar.wait)*1000;
+    if(n.radius){if(*n.radius<=0)return "the tar comes in "+std::to_string((wait-std::min(wait,run)+999)/1000)+" s";return "the tar "+metres(std::max(0.,route::ground(job_.start.at,here)-*n.radius))+" behind you";}
+    if(job_.tar.ground&&run<wait)return "the ground turns to tar in "+std::to_string((wait-run+999)/1000)+" s";
+    if(n.ground&&!n.level)return "stay off the bare ground";
+    if(n.level){const double d=here.y-*n.level;return d>0?"the tar "+metres(d)+" below you":"you are in the tar";}
+    return {};}
 std::vector<ZoneNow> Runner::zones() const {
     std::vector<ZoneNow> v(job_.areas.size());
     for(unsigned a=0;a<v.size();++a){if(!job_.areas[a].capture)continue;
@@ -1674,7 +1692,6 @@ std::string Runner::objectiveLine(const Point& here) const {
     // Nothing to go to: how many are left, and how far the tar has come.
     if(!t&&state_==State::Running&&stage_<job_.stages.size())for(auto& o:job_.stages[stage_].objectives)if(o.kind==ObjectiveKind::Outlast){
         const size_t all=(racing(mode_)?field_:convoy_).members().size()+((racing(mode_)?field_:convoy_).members().count(self_)?0:1);std::string l=all>1?"Be the last one standing: "+std::to_string(standing())+" of "+std::to_string(all)+" left":std::string("Stay in it as long as you can");
-        if(const auto z=tar()){const double d=here.y-*z;l+=d>0?", the tar "+metres(d)+" below you":", you are in the tar";}
         return l;}
     // How long he still has to stay alive.
     if(!t&&state_==State::Running&&stage_<job_.stages.size())for(auto& o:job_.stages[stage_].objectives)if(o.kind==ObjectiveKind::Survive&&o.area.empty()){const uint64_t been=lastMs_-std::min(lastMs_,stageMs_),all=uint64_t(o.seconds)*1000;if(been<all)return "Stay alive: "+minutes(all-been)+" left";}

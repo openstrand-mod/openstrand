@@ -20,7 +20,7 @@ SRC += playthroughs.cpp playflow.cpp
 HEADERS += playthroughs.h playflow.h
 SRC += whatsnew.cpp finishflow.cpp settings.cpp diagnose.cpp crashcard.cpp backups.cpp ../mod/comfort.cpp ../mod/flow.cpp ../mod/cargolabels.cpp
 HEADERS += update_stage.h
-HEADERS += finishflow.h ../world/storyfinish_format.h settings.h diagnose.h swallow.h crashcard.h backups.h
+HEADERS += finishflow.h ../world/storyfinish_format.h settings.h diagnose.h swallow.h crashcard.h startwatch.h backups.h
 # The release version (tools/release.sh passes the tag): the About page and the VERSIONINFO resource.
 VERSION ?= 0.1.0-dev
 all: build/openstrand.exe build/net-fixture.exe
@@ -299,6 +299,13 @@ playflow-test: build/playflow-test
 test: playflow-test
 .PHONY: playflow-test
 
+# What became of pressing Play (startwatch.h).
+build/startwatch-test: startwatch_test.cpp startwatch.h ../common/test_support.h | build
+	$(HOSTCXX) -std=c++17 -O2 -Wall -Wextra -Werror startwatch_test.cpp -o $@
+startwatch-test: build/startwatch-test
+	./build/startwatch-test
+test: startwatch-test
+.PHONY: startwatch-test
 # What a new version brought (whatsnew.h).
 build/whatsnew-test: whatsnew_test.cpp whatsnew.cpp whatsnew.h ../common/test_support.h | build
 	$(HOSTCXX) -std=c++17 -O2 -Wall -Wextra -Werror whatsnew_test.cpp whatsnew.cpp -o $@

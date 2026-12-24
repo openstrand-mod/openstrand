@@ -17,7 +17,6 @@
 #include "changer.h"
 #include "scenery.h"
 #include "tarsea.h"
-#include "titanfight.h"
 #include "scenerykinds.h"
 #include "machine.h"
 #include "truckworks.h"
@@ -57,7 +56,7 @@ struct Runtime::Wild {
     std::string job;uint64_t drives=0;            // whose forces and powers these are (a run's digest and number, "" none); the job's vehicle whose machine is on
     uint64_t padAt=0,gainedAt=0;bool leapt=false,flew=false;      // when a controller was last used; when he got what he has now; he has done it once: no more words about it
     uint64_t frameAt=0;std::string said;
-    mod::tarsea::Sea sea;uint64_t seaAt=0,seaWorld=0;std::optional<double> seaLab;double seaWide=mod::tarsea::Wide,seaMost=1;   // the job's tar that rises, or the lab's
+    mod::tarsea::Sea sea;mod::tarsea::Shore shore;uint64_t seaAt=0,seaWorld=0;std::optional<mod::tarsea::Disc> seaLab;double seaMost=1;   // the job's tar, or the lab's
    std::optional<std::array<double,2>> look;   // where the camera looks: degrees clockwise from +y, and up
 };
 bool Runtime::wildReady(){
@@ -254,19 +253,24 @@ void Runtime::wildCarry(uint64_t vehicle){
     c.flames.clear();{if(c.flame>.02)for(auto& f:r.flames){mod::puppet::Transform l;l.position=f.at;l.rotation={1,0,0,0,1,0,0,0,1};mod::overlay::Flame o;o.at=mod::rig::on(*c.at,l).position;
             for(size_t n=0;n<3;++n)o.back[n]=-double(c.at->rotation[3+n]);o.wide=float(f.wide);o.length=float(f.longest*c.flame);c.flames.push_back(o);}}
 }
-// Every frame: the tar of a job, as high as it stands now (tarsea.h). Never in a world of the game's own fights and scenes: those have it themselves.
+// Every frame: the tar of a job, where it is now (tarsea.h).
 void Runtime::wildSea(){
 #if defined(_WIN32) && !defined(MOD_FAKE_NETWORK)
     auto& w=*wild;const uint64_t us=mod::nowUs();const double dt=w.seaAt&&us>w.seaAt?std::min(.1,double(us-w.seaAt)/1e6):0;w.seaAt=us;
-    const auto* run=jobGlue?jobGlue->runner():nullptr;std::optional<double> level=w.seaLab;
-    if(run&&run->state()==mod::jobs::State::Running&&run->job().tar.on)level=run->tar();
-    if(!level&&!w.sea.on())return;
-    const auto me=anchorNow();uint64_t world=0;if(!me.entity||!me.pose.available)return;
-    if(!sampler->read(sampler->base+mod::tarsea::World,&world,8)||!world){w.sea.forget();return;}
-    if(world!=w.seaWorld){w.seaWorld=world;w.sea.forget();if(!level)return;}
-    uint64_t vt=0;mod::titanfight::Frame f;if(!sampler->read(world,&vt,8)||vt<sampler->base||vt-sampler->base>0x10000000||!mod::titanfight::read(*sampler,world,f)){noteLimited("tar-sea",60000,"WILD the tar is not shown: the game's sea is not where this build has it\n");return;}
-    const bool was=w.sea.on();w.sea.step(dt,level,me.pose.position,w.seaWide,w.seaMost,[world](uint64_t at,const void* p,size_t n){std::memcpy(reinterpret_cast<void*>(world+at),p,n);});
-    if(was!=w.sea.on())note(w.sea.on()?"WILD the tar rises\n":"WILD the tar is gone\n");
+    const auto me=anchorNow();const auto* run=jobGlue?jobGlue->runner():nullptr;const bool runs=run&&run->state()==mod::jobs::State::Running&&run->job().tar.on;
+    if((!runs&&!w.seaLab&&!w.sea.on())||!me.entity||!me.pose.available)return;
+    const auto& at=me.pose.position;std::optional<mod::tarsea::Disc> disc=w.seaLab;
+    if(runs){const auto t=run->tar();disc.reset();
+        if(t.radius){const auto& p=run->job().start.at;if(*t.radius>0)disc=mod::tarsea::Disc{{p.x,p.z,at[2]},*t.radius};}   // a job's places are y up
+        else if(t.ground)disc=mod::tarsea::Disc{at,mod::tarsea::All};
+        else if(t.level)disc=w.shore.step(dt,at,*t.level,[&](double x,double y)->std::optional<double>{const auto g=groundUnder(x,y,at[2]+30);if(g.found)return double(g.z);return std::nullopt;});}
+    else w.shore.forget();
+    uint64_t world=0,vt=0;if(!sampler->read(sampler->base+mod::tarsea::World,&world,8)||!world){w.sea.forget();return;}
+    if(world!=w.seaWorld){w.seaWorld=world;w.sea.forget();if(!disc)return;}
+    float has[5]{};if(!sampler->read(world,&vt,8)||vt<sampler->base||vt-sampler->base>0x10000000||!sampler->read(world+mod::tarsea::Share,has,sizeof has)||!(has[0]>=0&&has[0]<=1)||!(has[1]>=0&&has[1]<=1e5f)||!(has[2]>=0&&has[2]<=1)){
+        noteLimited("tar-sea",60000,"WILD the tar is not shown: the game's sea is not where this build has it\n");return;}
+    const bool was=w.sea.on();w.sea.step(dt,disc,at,w.seaMost,[world](uint64_t o,const void* p,size_t n){std::memcpy(reinterpret_cast<void*>(world+o),p,n);});
+    if(was!=w.sea.on())note(w.sea.on()?"WILD the tar comes\n":"WILD the tar is gone\n");
 #endif
 }
 // Every frame: the machines he does not drive himself, where they are drawn now.
@@ -328,6 +332,10 @@ bool Runtime::wildPaint(mod::overlay::Scene& scene,uint64_t now){
     auto& w=*wild;bool any=beastPaint(scene,w.padAt&&now<w.padAt+15000);const bool drives=localVehicle.riding&&localVehicle.entity&&localVehicle.at+1500>now,pad=w.padAt&&now<w.padAt+15000;
     if((w.parts.parts||w.changes)&&drives){any=true;auto& g=scene.gauge;g.on=true;g.kmh=unsigned(std::lround(w.last.speed*3.6));g.heat=float(w.last.flame);g.wings=w.machine.wings()>.5;
         if(w.last.air&&w.machine.wings()>.5){const auto& at=localVehicle.position;const auto z=groundUnder(at[0],at[1],at[2]);g.metres=z.found?std::max(0,int(std::lround(at[2]-z.z))):0;}}
+    // Tar that has risen over the ground, where the sea itself cannot be drawn: how high it stands, round him.
+    if(const auto* run=jobGlue?jobGlue->runner():nullptr;run&&run->state()==mod::jobs::State::Running&&run->job().tar.on)if(const auto t=run->tar();t.level)if(const auto me=anchorNow();me.pose.available){
+        const auto& at=me.pose.position;const double over=at[2]-*t.level;const auto g=over<45&&over>-8?groundUnder(at[0],at[1],at[2]):mod::groundz::Ground{};
+        if(over<45&&over>-8&&(!g.found||*t.level>double(g.z)+.8)){any=true;const uint32_t a=uint32_t(std::clamp(230-over*4,50.,230.));for(double q:{4.,10.,20.,34.}){mod::overlay::Ring r;r.at={at[0],at[1],*t.level};r.radius=float(q);r.color=(a<<24)|0xb79bff;r.width=2.5f;scene.rings.push_back(r);}}}
     if(!drives&&((w.leaper.phase()==mod::leap::Phase::Charge&&w.can)||w.leaper.barrel())){
         const auto ray=rays();mod::leap::World world;if(ray)world.hit=[&ray](const mod::leap::Vec3& a,const mod::leap::Vec3& b)->std::optional<mod::leap::Vec3>{const auto h=ray(a,b,mod::groundz::WalkLayer);if(!h||h->empty())return std::nullopt;
             const mod::groundz::Hit* best=nullptr;double least=1e18;for(auto& q:*h){const double d=std::pow(q.at[0]-a[0],2)+std::pow(q.at[1]-a[1],2)+std::pow(q.at[2]-a[2],2);if(d<least){least=d;best=&q;}}return best->at;};
@@ -411,9 +419,9 @@ void Runtime::tickWild(uint64_t now){
         uint64_t e=v.size()>2&&otherBodies?otherBodies->entity(std::strtoull(v[2].c_str(),nullptr,10)):anchorNow().entity;o<<"size "<<what<<" "<<sizeBody(e,float(num(1,1)))<<" body "<<std::hex<<e;
         uint64_t c=0;if(e&&sampler->read(e+mod::game::Entity::FirstChild,&c,8))for(int n=0;c&&n<40;++n){uint64_t vt=0,model=0,next=0;sampler->read(c,&vt,8);sampler->read(c+mod::game::Entity::Model,&model,8);o<<" child "<<c<<(model?" model":"")<<" class "<<(vt?vt-sampler->base:0);if(!sampler->read(c+mod::game::Entity::NextSibling,&next,8))break;c=next;}
         o<<std::dec;}
-    else if(verb=="sea"){   // sea HEIGHT [RADIUS] [WEIGHT]: the sea of tar so high over (or, less than 0, under) where he stands; off
-        if(what=="off")w.seaLab.reset();else{const auto p=mod::puppet::readEntityPose(*sampler,anchorNow().entity);if(p.available){w.seaLab=p.position[2]+num(1,0);w.seaWide=num(2,mod::tarsea::Wide);w.seaMost=num(3,1);}}
-        o<<"sea "<<what;if(w.seaLab)o<<" at "<<*w.seaLab<<" radius "<<w.seaWide;}
+    else if(verb=="sea"){   // sea RADIUS [AHEAD] [ASIDE] [WEIGHT]: a sea of tar seen as far as that round the place so far north and east of him; sea off
+        if(what=="off")w.seaLab.reset();else{const auto p=mod::puppet::readEntityPose(*sampler,anchorNow().entity);if(p.available){w.seaLab=mod::tarsea::Disc{{p.position[0]+num(3,0),p.position[1]+num(2,0),p.position[2]},num(1,mod::tarsea::All)};w.seaMost=num(4,1);}}
+        o<<"sea "<<what;if(w.seaLab)o<<" round "<<w.seaLab->middle[0]<<" "<<w.seaLab->middle[1];}
     else if(verb=="trace"){w.traceUntil=now+uint64_t(num(1,5000));o<<"trace "<<what;}
     else if(verb!="status"){note("WILD unknown line\n");return;}
     // What the game has now: his mover, the world, and the vehicle's own numbers.

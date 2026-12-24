@@ -11,12 +11,12 @@ const Nature* of(uint8_t type){
     // How fast each goes, and which of its animations are its strikes, was seen live (2026-12-24, game_offsets.md "A monster that is led").
     static const Nature all[]={
         //  type,   kind,     walk,run,turn,push,  far,eye,  up,back,  flies,high,climb
-        {Octopus,"octopus",5,11,60,6, 34,7, 9,2, false,0,0, {{{"Strike",9,10,16,700,1500,500,{{{"Gesture",1,0,250}}}},{}}}},
-        {Quad,"quad",5,15,100,12, 22,3.2, 4.2,.5, false,0,0, {{{"Pounce",6,7,13,1500,2300,250,{{{"Gesture_Type",4,0,2300},{"Gesture",1,60,400}}}},
-            {"Tail",0,11,19,1700,2600,500,{{{"Gesture_Type",3,0,2600},{"Gesture",1,60,400}}}}}}},
-        {Whale,"whale",13,30,30,9, 95,4, 9,-8, true,160,14, {{{"Breach",6,24,28,2500,3400,900,{{{"Small_Jump",1,0,400}}}},{}}}},
-        {Titan,"titan",3.4,7,26,3, 92,25, 42,1, false,0,0, {{{"Strike",42,15,26,2900,5200,400,{{{"Combo",1,0,500}}}},{}}}},
-        {Ghost,"ghost",4,9,70,6, 24,6, 7,1, false,0,0, {{{"Strike",7,8,12,600,1300,500,{{{"Attack",1,0,300}}}},{}}}},
+        {Octopus,"octopus",5,11,60,6, 34,7, 9,2, false,0,0, {{{"Strike",9,10,16,700,1500,500,{{{"Gesture",1,0,250}}}},{},{}}}},
+        {Quad,"quad",5,15,100,12, 22,3.2, 4.2,.5, false,0,0, {{{"Strike",6,7,13,1500,2300,250,{{{"Gesture_Type",4,0,2300},{"Gesture",1,60,400}}}},
+            {"Tail",0,11,19,1700,2600,500,{{{"Gesture_Type",3,0,2600},{"Gesture",1,60,400}}}},{"Leap",3,6,12,1050,1400,250,{{{"Step",1,0,300}}},25,4.5}}}},
+        {Whale,"whale",13,30,30,9, 95,4, 9,-8, true,160,14, {{{"Breach",6,24,28,2500,3400,900,{{{"Small_Jump",1,0,400}}}},{},{}}}},
+        {Titan,"titan",3.4,7,26,3, 92,25, 42,1, false,0,0, {{{"Strike",42,15,26,2900,5200,400,{{{"Combo",1,0,500}}}},{},{}}}},
+        {Ghost,"ghost",4,9,70,6, 24,6, 7,1, false,0,0, {{{"Strike",7,8,12,600,1300,500,{{{"Attack",1,0,300}}}},{},{}}}},
     };
     for(auto& n:all)if(n.type==type)return &n;
     return nullptr;}
@@ -24,7 +24,7 @@ Out Led::step(double dt,const In& in,const Ground& ground){
     Out o;dt=std::clamp(std::isfinite(dt)?dt:0.,0.,.1);t_+=dt;
     const double stick=std::min(1.,std::hypot(in.forward,in.right));
     const Blow* w=&n_.blows[size_t(blow_)];double ms=(t_-struck_)*1000;bool busy=ms<w->strikeMs;
-    if(ms>=w->strikeMs+w->restMs)for(int i=0;i<2;++i)if(in.strike[size_t(i)]&&n_.blows[size_t(i)].name){blow_=i;w=&n_.blows[size_t(i)];struck_=t_;ms=0;landed_=false;busy=true;o.began=true;break;}
+    if(ms>=w->strikeMs+w->restMs)for(int i=0;i<Blows;++i)if(in.strike[size_t(i)]&&n_.blows[size_t(i)].name){blow_=i;w=&n_.blows[size_t(i)];struck_=t_;ms=0;landed_=false;busy=true;o.began=true;break;}
     if(!landed_&&ms>=w->hitMs)o.hits=landed_=true;
     if(busy){o.blow=blow_;o.ms=unsigned(ms);}
     // Its nose comes round to where the stick points; what lies behind it, it turns to on the spot.
@@ -32,13 +32,16 @@ Out Led::step(double dt,const In& in,const Ground& ground){
     const double most=n_.turn*(busy?.25:1)*dt,by=stick>.2?std::clamp(o.off,-most,most):0;
     yaw_=wrap(yaw_+by);o.turned=dt>0?by/dt:0;
     const double ahead=std::fabs(o.off)>80?0:std::cos(o.off/Deg),want=stick>.2?(in.fast?n_.run:n_.walk)*stick*ahead*(busy?.12:1):0;
-    speed_=toward(speed_,want,(want>speed_?n_.push:n_.push*2.5)*dt);o.spins=stick>.2&&ahead==0&&speed_<.3;
+    const bool leaps=busy&&w->goes>0&&ms<w->hitMs;const double f=leaps?ms/w->hitMs:0;
+    if(leaps)speed_=w->goes*1000/w->hitMs;else if(busy&&w->goes>0)speed_=std::min(speed_,n_.run);   // it flies, and lands running
+    speed_=leaps?speed_:toward(speed_,want,(want>speed_?n_.push:n_.push*2.5)*dt);o.spins=stick>.2&&ahead==0&&speed_<.3;
     at_[0]+=std::sin(yaw_/Deg)*speed_*dt;at_[1]+=std::cos(yaw_/Deg)*speed_*dt;
     // The ground, a little at a time: a step of a rock is no jump for it. What flies is so far over it as it was told to be.
     if(n_.flies)high_=std::clamp(high_+std::clamp(in.up,-1.,1.)*n_.climb*dt,0.,n_.high);
     if(const auto z=ground?ground(at_[0],at_[1],at_[2]-high_):std::nullopt)at_[2]+=(*z+high_-at_[2])*(1-std::exp(-dt*(high_>.5?1.5:7)));
     else if(n_.flies)at_[2]+=std::clamp(in.up,-1.,1.)*n_.climb*dt;
-    o.at=at_;o.yaw=yaw_;o.speed=speed_;o.goes=speed_>.15;o.flying=high_>1;o.strikes=busy;
+    o.lift=leaps?4*f*(1-f)*w->up:0;
+    o.at={at_[0],at_[1],at_[2]+o.lift};o.yaw=yaw_;o.speed=speed_;o.goes=speed_>.15;o.flying=high_>1||leaps;o.strikes=busy;
     o.hit={at_[0]+std::sin(yaw_/Deg)*w->reach,at_[1]+std::cos(yaw_/Deg)*w->reach,at_[2]-(n_.flies?high_:0)};
     if(o.hits&&ground)if(const auto z=ground(o.hit[0],o.hit[1],o.hit[2]+3))o.hit[2]=*z;
     return o;}
