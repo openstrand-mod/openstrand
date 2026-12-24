@@ -278,10 +278,11 @@ void Runtime::wildCarry(uint64_t vehicle){
     // Its wagons go where it has been. Those that came off stay where they are.
     if(c.wagons){const uint64_t us=mod::nowUs();const double dt=c.trainAt&&us>c.trainAt?std::min(.5,double(us-c.trainAt)/1e6):0;c.trainAt=us;const auto& t=c.at->rotation;
         c.train.step(dt,c.at->position,{double(t[3]),double(t[4]),double(t[5])},c.wagons,c.kind==2?4.6:2.1);
-        // Of the one he drives or rides along on: what is in the way of his view of it is far under the ground meanwhile.
-        const bool his=arenaCamera&&((vehicle==w.vehicle&&localVehicle.riding)||(rider.riding()&&rider.truck()==vehicle));if(!his)c.veiled.clear();
-        if(w.rigs&&w.rigApi)for(unsigned n=0;n<c.train.wagons().size();++n){const auto& g=c.train.wagons()[n];
-            const bool veiled=his&&mod::rig::inTheWay(arenaEye,c.at->position,g.at,g.ahead,c.veiled.count(n)!=0);if(veiled)c.veiled.insert(n);else c.veiled.erase(n);
+        // What is in the way of his own view is far under the ground meanwhile (rig.h).
+        const bool his=(vehicle==w.vehicle&&localVehicle.riding)||(rider.riding()&&rider.truck()==vehicle);const auto me=anchorNow();
+        const bool looks=arenaCamera&&(his||(me.entity&&me.pose.available));mod::rig::Vec3 look=his?c.at->position:me.pose.position;look[2]+=1.2;if(!looks)c.veiled.clear();
+        if(w.rigs&&w.rigApi)for(unsigned n=0;n<c.train.wagons().size();++n){const auto& g=c.train.wagons()[n];const bool was=c.veiled.count(n)!=0;
+            const bool veiled=looks&&mod::rig::inTheWay(arenaEye,look,g.at,g.ahead,his?(was?1.5:1.):(was?.5:.2));if(veiled)c.veiled.insert(n);else c.veiled.erase(n);
             for(auto& q:mod::rig::wagon(n,g.at,g.ahead))if(const uint64_t e=w.rigs->entity(std::to_string(vehicle)+"/"+q.id))
                 if(const auto* k=mod::scenerykinds::find(std::string(mod::scenerykinds::Prefix)+q.kind)){auto t=mod::rig::origin(q.at,k->x,k->y,-double(k->up),k->h,q.scale);if(veiled)t.position[2]-=400;w.rigApi->move(e,t);}}
         const unsigned gone=c.wagons-c.train.held();if(vehicle==w.vehicle&&gone>c.told){note(("WILD "+std::to_string(gone-c.told)+" wagons came off, "+std::to_string(c.train.held())+" left\n").c_str());jobSay(c.train.held()?std::to_string(c.train.held())+" wagons left.":"All wagons are gone.");}
