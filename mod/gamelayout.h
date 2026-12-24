@@ -59,6 +59,8 @@ constexpr uint64_t Controller=0x5460,ParamComponent=0x54c0,InventoryComponent=0x
     StreamingControlComponent=0x54f8,UIComponent=0x5500;
 }
 namespace DSPlayerMover { constexpr uint64_t Vtable=0x3d6f018; }
+// An animation manager's exported setters, one for each kind of control (manager, index, value).
+namespace AnimationVariables { constexpr uint64_t SetBool=0x23971e0,SetFloat=0x2397220,SetVec3=0x2397260,SetVec4=0x23972c0; }
 namespace DSOdradekArmEntity { constexpr uint64_t Vtable=0x3da2ee8; }   // the scanner on the shoulder: a child of the body that puts itself there
 // DSPlayerController (+0x5460): the control array +0x5370, the DSPlayerState +0x54a0.
 namespace DSPlayerController {

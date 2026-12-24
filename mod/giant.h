@@ -22,8 +22,9 @@ private:
 // Where a camera goes that the game has at `cam` for somebody of his own size: as far from his feet as he is large, the same way round. Nearer where
 // something is between his head and there (free: how far it is clear from the first place towards the second).
 Vec3 camera(const Vec3& feet,const Vec3& cam,double k,const std::function<double(const Vec3&,const Vec3&)>& free={});
-// His steps are as long as his legs. The game walks him at `natural` metres a second towards `yaw` (degrees clockwise from +y); he goes k times as far,
-// over what does not reach his knee, up to what does.
+// His steps are as long as his legs. The game says it walks him at `natural` metres a second towards `yaw` (degrees clockwise from +y); he goes k times as
+// far, over what does not reach his knee, up to what does. What it says can be the last number it had, long after he stopped: he goes only while the game
+// does move him from where he was put.
 struct World {
     std::function<std::optional<Vec3>(const Vec3& from,const Vec3& to)> hit;
     std::function<std::optional<double>(double x,double y,double z,double down)> ground;   // the highest ground under this place, no farther down than that
@@ -32,10 +33,10 @@ class Strider {
 public:
     // Where to put him now; nothing: the game has him.
     std::optional<Vec3> step(double dt,const Vec3& at,double natural,double yaw,double k,const World&);
-    void stop(){on_=false;}
+    void stop(){on_=false;seen_=0;last_.reset();}
     bool on() const {return on_;}
 private:
-    Vec3 path_{};bool on_=false;
+    Vec3 path_{};std::optional<Vec3> last_;double seen_=0;bool on_=false;   // seen_: how fast the game itself moves him, metres a second, over the last quarter of a second
 };
 // Who is under the feet of somebody large. speed: how fast that one walks; fell: how fast it came down in this moment (0: it stands on the ground).
 struct Under { double part=0;Vec3 speed{}; };         // part: 0 not at all .. 1 right under them

@@ -1,8 +1,8 @@
 {
  "about": "layout_audit.py: counts that may only go down",
  "totals": {
-  "addresses": 320,
-  "offsets": 1000,
+  "addresses": 310,
+  "offsets": 999,
   "copies": 0
  },
  "files": {
@@ -91,7 +91,7 @@
    8
   ],
   "double.cpp": [
-   44,
+   43,
    62
   ],
   "enemy_poses.cpp": [
@@ -195,11 +195,11 @@
    28
   ],
   "mod_runtime_presence.cpp": [
-   4,
-   6
+   3,
+   5
   ],
   "mod_runtime_registry.cpp": [
-   24,
+   16,
    69
   ],
   "mod_runtime_replay.cpp": [

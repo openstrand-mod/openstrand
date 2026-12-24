@@ -2072,7 +2072,7 @@ namespace mod_runtime {
         if(animState->animPuppets.empty())return;
         // The setters AnimationManager_ExportedSet{Bool,Float,Vec3,Vec4}AnimationVariable (0x23971e0, 0x2397220, 0x2397260,
         // 0x23972c0): each starts `test rcx,rcx; je ..; movsxd rax,edx; lea rdx,[rax+rax*2]; shl rdx,4` (the je's offset aside).
-        static constexpr std::array<uint64_t,4> Setters{0x23971e0,0x2397220,0x2397260,0x23972c0};
+        static constexpr std::array<uint64_t,4> Setters{mod::game::AnimationVariables::SetBool,mod::game::AnimationVariables::SetFloat,mod::game::AnimationVariables::SetVec3,mod::game::AnimationVariables::SetVec4};
         if(!animState->animSettersTried){animState->animSettersTried=true;animState->animSettersOk=true;
             animState->animSettersOk=mod::animpose::settersOk(*sampler);
             if(!animState->animSettersOk)note("ENEMYANIM the animation setters are not the pinned build's: puppets are placed, not animated\n");}
@@ -2226,7 +2226,7 @@ namespace mod_runtime {
         if(!best){note("ANIMSET no live group of a walking kind\n");return;}
         auto q=[&](uint64_t at,uint64_t& v){return at&&at<0x800000000000ULL&&sampler->read(at,&v,8);};
         using SetFloatFn=void(*)(uint64_t,int,float);using SetBoolFn=void(*)(uint64_t,int,bool);
-        auto setF=reinterpret_cast<SetFloatFn>(sampler->base+0x2397220);auto setB=reinterpret_cast<SetBoolFn>(sampler->base+0x23971e0);
+        auto setF=reinterpret_cast<SetFloatFn>(sampler->base+mod::game::AnimationVariables::SetFloat);auto setB=reinterpret_cast<SetBoolFn>(sampler->base+mod::game::AnimationVariables::SetBool);
         size_t done=0;
         for(auto a:actors){const uint64_t e=mt::actorEntity(*sampler,a);if(!e)continue;
             uint32_t components=0;uint64_t list=0,manager=0;
@@ -2304,7 +2304,7 @@ namespace mod_runtime {
             note(("ANIMCOPY bound: src entity "+mod::bosstrap::hexText(se)+" "+std::to_string(ns)+" records, dst entity "+mod::bosstrap::hexText(de)+" "+std::to_string(nd)+", "+std::to_string(matched)+" matched\n").c_str());}
         uint64_t ss=0,ds=0;if(!q(k.srcM+0x58,ss)||!q(k.dstM+0x58,ds)){++k.misses;return;}
         using SetFloatFn=void(*)(uint64_t,int,float);using SetBoolFn=void(*)(uint64_t,int,bool);
-        auto setF=reinterpret_cast<SetFloatFn>(sampler->base+0x2397220);auto setB=reinterpret_cast<SetBoolFn>(sampler->base+0x23971e0);
+        auto setF=reinterpret_cast<SetFloatFn>(sampler->base+mod::game::AnimationVariables::SetFloat);auto setB=reinterpret_cast<SetBoolFn>(sampler->base+mod::game::AnimationVariables::SetBool);
         for(size_t i=0;i<k.map.size()&&!k.placeOnly;++i){const int j=k.map[i];if(j<0)continue;
             uint32_t sv=0,dv=0;if(!sampler->read(ss+48ull*i+0x20,&sv,4)||!sampler->read(ds+48ull*uint64_t(j)+0x20,&dv,4))continue;
             // the type, learnt: raw 1 is a bool (a float 1.0 is 0x3f800000), any value other than 0/1 a float

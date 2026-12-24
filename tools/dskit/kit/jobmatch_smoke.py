@@ -522,7 +522,7 @@ def wild():
     # The monster.
     led = lambda s: re.findall(r'^BEAST led at (\S+) (\S+) (\S+) yaw (\S+)', log(s)[m[s]:], re.M); near = lambda s: re.findall(r'^WILD beast list .*?catcher type \d+ .*? at (-?[\d.]+) (-?[\d.]+) ', log(s)[m[s]:], re.M)
     goto(0, 0, 14); goto(1, 26, 20); check('monster_in_both', bool(both(r'^SPAWNREG group \d+ \w+ ready', 60, m))); time.sleep(17); j = 'key J 200'; ds(0, 'pad', j); live.require('s0_leads_it', bool(said(0, r'^BEAST led: ', 10)))
-    ds(0, 'cmd', 'puppet.wild', 'beast', 'watch', '120000'); time.sleep(2); live.pictures('wild-on-it')
+    ds(0, 'cmd', 'puppet.wild', 'beast', 'watch', '120000'); ds(1, 'pad', 'mouse -260 -80 500'); time.sleep(2); live.pictures('wild-on-it')   # (s1 looks at it)
     ds(0, 'pad', 'key W 4000', 'key W+D 3000', 'wait 100'); time.sleep(3); live.pictures('wild-walks'); time.sleep(7)
     for s in (0, 1): ds(s, 'cmd', 'puppet.wild', 'beast', 'list')
     time.sleep(2); a, b = near(0), near(1); report['monster_at'] = [a[-1:], b[-1:]]
@@ -558,7 +558,7 @@ def giant():
     m = begin('giant', 'race'); said = lambda s, rx, seconds, at0=0: until(lambda: re.search(rx, log(s)[max(m[s], at0):], re.M), seconds)
     check('s0_is_the_giant', bool(said(0, r'^GIANT player \d+ \(this one\), 500 percent', 10))); check('s1_knows', bool(said(1, r'^GIANT player \d+, 500 percent', 5)))
     check('s0_sees_as_one', bool(said(0, r'^GIANT .*pushed camera', 10)))
-    goto(0, 0, 0); goto(1, 14, 0); time.sleep(6); live.pictures('giant-near'); ds(0, 'cmd', 'puppet.wild', 'trace', '20000'); ds(0, 'pad', 'key W 2500', 'wait 100'); time.sleep(1.2); live.pictures('giant-walks'); time.sleep(3)
+    goto(0, -16, 6); goto(1, 14, 0); time.sleep(6); live.pictures('giant-near')   # (before s1, whose camera looks that way); ds(0, 'cmd', 'puppet.wild', 'trace', '20000'); ds(0, 'pad', 'key W 2500', 'wait 100'); time.sleep(1.2); live.pictures('giant-walks'); time.sleep(3)
     where = lambda s: [tuple(float(v) for v in q) for q in re.findall(r'^WILD sam (\S+) (\S+) (\S+) ', log(s)[m[s]:], re.M)]
     way = where(0); report['giant_metres'] = round(math.dist(way[0][:2], way[-1][:2]), 1) if len(way) > 1 else 0; check('his_steps_are_long', report['giant_metres'] > 12)
     # Trodden on until it is over for him: s1 is put before the giant's feet each time, on the way it goes.

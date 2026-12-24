@@ -108,7 +108,7 @@ bool Runtime::beastControls(uint64_t entity,uint8_t type,BeastControls& c){
 void Runtime::beastStrands(uint64_t entity,uint64_t& strands){
 #if defined(_WIN32) && !defined(MOD_FAKE_NETWORK)
     namespace ba=mod::bossapi;if(strands==1)return;                                    // it has none
-    uint64_t owner=0;if(strands&&(!sampler->read(strands+0x48,&owner,8)||owner!=entity))strands=0;
+    uint64_t owner=0;if(strands&&(!sampler->read(strands+mod::game::EntityComponent::Owner,&owner,8)||owner!=entity))strands=0;
     if(!strands){std::string why;strands=ba::componentOf(*sampler,entity,ba::TitanStrandsType,why);if(!strands){strands=1;return;}}
     *reinterpret_cast<volatile uint8_t*>(strands+StrandsRest)=1;
 #else
@@ -120,7 +120,7 @@ bool Runtime::beastThere(){
     if(!beast||!beast->ref.entity||!sampler)return false;
     auto& b=*beast;const auto a=anchorNow();if(!a.entity||a.entity!=b.world)return false;
     if(b.ref.actor&&mod::bossapi::catcherActor(*sampler,b.ref.id,b.ref.type)!=b.ref.actor)return false;
-    uint64_t vt=0,owner=0;return sampler->read(b.manager,&vt,8)&&vt==animatorVtable&&sampler->read(b.manager+0x48,&owner,8)&&owner==b.ref.entity;}
+    uint64_t vt=0,owner=0;return sampler->read(b.manager,&vt,8)&&vt==animatorVtable&&sampler->read(b.manager+mod::game::EntityComponent::Owner,&owner,8)&&owner==b.ref.entity;}
 std::optional<std::array<double,3>> Runtime::beastJoint(size_t j){return beast?beastJointOf(beast->ref.entity,j):std::nullopt;}
 std::optional<std::array<double,3>> Runtime::beastJointOf(uint64_t entity,size_t j){
     namespace sm=mod::game::SkinnedModel;if(!entity||!sampler)return std::nullopt;
@@ -150,10 +150,10 @@ void Runtime::beastWrite(uint64_t manager,size_t i,uint8_t kind,const std::array
     static const bool can=mod::animpose::settersOk(*sampler);if(!can){noteLimited("beast-setters",600000,"BEAST its animations cannot be set in this build");return;}
     if(!mod::puppet::liveAnimationControl(*sampler,manager,int(i)))return;
     alignas(16) float a[4]{v[0],v[1],v[2],v[3]};const auto at=[&](uint64_t rva){return sampler->base+rva;};
-    if(kind==0)reinterpret_cast<void(*)(uint64_t,int,bool)>(at(0x23971e0))(manager,int(i),a[0]!=0);
-    else if(kind==1)reinterpret_cast<void(*)(uint64_t,int,float)>(at(0x2397220))(manager,int(i),a[0]);
-    else if(kind==2)reinterpret_cast<void(*)(uint64_t,int,const float*)>(at(0x2397260))(manager,int(i),a);
-    else if(kind==3)reinterpret_cast<void(*)(uint64_t,int,const float*)>(at(0x23972c0))(manager,int(i),a);
+    if(kind==0)reinterpret_cast<void(*)(uint64_t,int,bool)>(at(mod::game::AnimationVariables::SetBool))(manager,int(i),a[0]!=0);
+    else if(kind==1)reinterpret_cast<void(*)(uint64_t,int,float)>(at(mod::game::AnimationVariables::SetFloat))(manager,int(i),a[0]);
+    else if(kind==2)reinterpret_cast<void(*)(uint64_t,int,const float*)>(at(mod::game::AnimationVariables::SetVec3))(manager,int(i),a);
+    else if(kind==3)reinterpret_cast<void(*)(uint64_t,int,const float*)>(at(mod::game::AnimationVariables::SetVec4))(manager,int(i),a);
 #else
     (void)manager;(void)i;(void)kind;(void)v;
 #endif
@@ -281,7 +281,7 @@ void Runtime::beastRests(uint64_t now){
             const double dt=r.frameAt&&now>r.frameAt?std::min(.1,double(now-r.frameAt)/1000):0;const auto g=groundUnder(r.at[0],r.at[1],r.at[2]+4);if(!g.found||r.at[2]<=double(g.z)+.05){if(g.found)r.at[2]=g.z;r.down=!g.found;}else r.at[2]=std::max(double(g.z),r.at[2]-9*dt);}
         r.frameAt=now;if(!beastPut(r.entity,f->ref.actor,r.at,r.yaw))continue;
         if(f->ref.type==mod::beast::Titan)beastStrands(r.entity,r.strands);
-        uint64_t vt=0,owner=0;if(!r.c.manager||!sampler->read(r.c.manager,&vt,8)||vt!=animatorVtable||!sampler->read(r.c.manager+0x48,&owner,8)||owner!=r.entity)continue;
+        uint64_t vt=0,owner=0;if(!r.c.manager||!sampler->read(r.c.manager,&vt,8)||vt!=animatorVtable||!sampler->read(r.c.manager+mod::game::EntityComponent::Owner,&owner,8)||owner!=r.entity)continue;
         const mod::beast::Out still;for(auto& [i,q]:r.c.tells)if(i<r.c.kinds.size())beastWrite(r.c.manager,i,r.c.kinds[i],{told(TellTable[q].says,TellTable[q].k,TellTable[q].least,still)});}}
 void Runtime::beastFrame(uint64_t now){
     beastOthers(now);beastRests(now);
