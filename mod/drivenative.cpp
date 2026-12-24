@@ -248,9 +248,10 @@ Api nativeApi(discovery::Sampler& s){
         // the local porter's own vehicle: the 48 input bytes [vehicle+0x528]+0x08.. read twice and equal, and the chassis velocities
         uint64_t ptr=0;if(!e||!q(*sp,e+Input,ptr)||!ptr)return std::nullopt;
         Own o;uint8_t a[drivefollow::InputBytes],c[drivefollow::InputBytes];
-        if(!sp->read(ptr+8,a,sizeof a)||!sp->read(ptr+8,c,sizeof c)||std::memcmp(a,c,sizeof a))return std::nullopt;
-        std::memcpy(o.inputs.bytes.data(),a,sizeof a);o.inputs.bytes[47]=0;o.inputs.valid=drivefollow::inputsOk(o.inputs);
-        if(!o.inputs.valid)return std::nullopt;
+        // The game clears and fills them again in every step, on a thread of its own: read again when that was just happening.
+        bool whole=false;for(int k=0;k<4&&!whole;++k){if(!sp->read(ptr+8,a,sizeof a)||!sp->read(ptr+8,c,sizeof c))return std::nullopt;whole=!std::memcmp(a,c,sizeof a);}
+        if(!whole)return std::nullopt;
+        std::memcpy(o.inputs.bytes.data(),a,sizeof a);o.inputs.bytes[47]=0;o.odd=!drivefollow::inputsOk(o.inputs);o.given=o.inputs.bytes;o.inputs=drivefollow::saneInputs(o.inputs);
         if(!api.alive(e,kind))return std::nullopt;
         if(api.bodyPinned){uint32_t id=0;uint64_t motion=0;Body bd;if(findBody(e,kind,id,motion)&&readMotion(motion,bd))o.body=bd;}   // no motion: the inputs are still said
         return o;};

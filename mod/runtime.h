@@ -1364,7 +1364,7 @@ struct Runtime final {
     // Driven followers for other players' vehicles (drivefollow.h): vehicle_drive tracks and counts, vehicle_drive_apply drives real vehicles.
     struct DriveSlot{mod::drivefollow::Follower f;int handle=0;uint8_t kind=0;bool asked=false;uint64_t askedAt=0,probeAt=0,promotedActor=0,stageAt=0,pushRejected=0;std::string stageNote,lastAttachWhy;};
     std::map<uint64_t,DriveSlot> driveSlots;std::optional<mod::drivenative::Api> driveApi;bool driveTried=false;
-    uint64_t driveAt=0,drivePorter=0,driveNotedAt=0,driveLogAt=0,driveWouldAttach=0,driveAttaches=0,driveDetaches=0,driveSets=0,driveTeleports=0,driveSaid=0,driveUnread=0,driveHeard=0,driveRefused=0,driveSpawns=0,driveSpawnRefusals=0;
+    uint64_t driveAt=0,drivePorter=0,driveNotedAt=0,driveLogAt=0,driveWouldAttach=0,driveAttaches=0,driveDetaches=0,driveSets=0,driveTeleports=0,driveSaid=0,driveUnread=0,driveOddNoted=0,driveHeard=0,driveRefused=0,driveSpawns=0,driveSpawnRefusals=0;
     struct DriveHeard{mod::drivefollow::HeardStream stream;uint64_t at=0;mod::drivewire::Extra extra;};   // extra: what his vehicle has besides its engine, as he last said
     std::map<uint64_t,DriveHeard> driveLast;   // the DRIVENs each player sent lately, on this clock (drivewire.h, drivefollow.h HeardStream)
     bool driveReady();

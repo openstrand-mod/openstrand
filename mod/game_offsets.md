@@ -15858,6 +15858,9 @@ that the controller constructor is also called by `DSMuleGameActor` and `DSNpcVe
 | 0x1c34330 | SetLinearAndAngularVelocity(body id, lin*, ang*) (from Stranded Together, native/mod/vehicle_drive.cpp@937adbe) | confirmed (decompiled: lock, id check, write); 7 callers |
 | 0x2f7ca20 | RequestTeleport(entity, WorldTransform*, u8, u8): target at +0x978, +0x564 |= 0x10 (from Stranded Together, native/mod/vehicle_share.cpp@937adbe) | confirmed (decompiled); 5 callers |
 
+The input block (`[vehicle+0x528]+0x08`, 48 bytes) is cleared and filled again in every step of the vehicle, on a thread of the game's own: a read from elsewhere may find it empty, or torn. Eleven floats: 0 throttle (-1 to 1), 1 steering, 2 brake, 3 booster (over 1 while it burns),
+4 how hard it brakes (1 as it drives, **10** while he brakes against the way it goes; live 2026-12-25), 9 is 1; then three flags. Until v0.7.0 the mod took that 10 for a wrong value and said nothing of a vehicle that braked.
+
 Unverified live: that the input object's copied bytes drive a real truck and bike, the sign of the body yaw rate and of the
 steering axis, the lite attach on a bike, and that the detach leaves a vehicle a player can drive.
 ## The catcher notify feed and the crater's server write (Stranded Together, static)

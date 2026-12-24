@@ -58,7 +58,7 @@ constexpr uint64_t DriveRoute=0x78,DriveRouteByte=0x98,DriveRouteAlt=0x88,DriveS
 // The chassis body's velocities, world axes (the angular one rotated out of the body's frame).
 struct Body { std::array<float,3> vel{},ang{}; };
 // What the vehicle's owner feeds it this tick, read in his own game (the sender's half; the wire is not built yet).
-struct Own { drivefollow::Inputs inputs;std::optional<Body> body; };
+struct Own { drivefollow::Inputs inputs;std::optional<Body> body;bool odd=false;std::array<uint8_t,drivefollow::InputBytes> given{}; };   // inputs: always ones that can be said; odd: the game gave others (given)
 struct Api {
     // The follower's controller on this real vehicle (entity of a truck or bike, nobody in the seat). A handle > 0, else 0
     // with `why` set (a seat already held, a vehicle in state 5, the controller refused); < 0: the call faulted.

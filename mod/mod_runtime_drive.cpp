@@ -1,4 +1,5 @@
 #include "runtime.h"
+#include "driveodd.h"
 #include "othervehicles.h"
 #include "gamelayout.h"
 #include "drivewire.h"
@@ -35,6 +36,7 @@ namespace mod_runtime {
         if(!driveReady()||!driveApi->own)return;
         auto own=driveApi->own(localVehicle.entity,localVehicle.kind);
         if(!own){++driveUnread;return;}
+        if(own->odd&&driveOddNoted<8){++driveOddNoted;note(mod::drivenative::oddLine(*own).c_str());}
         mod::drivewire::Frame f;f.kind=localVehicle.kind;f.clock=uint32_t(now);f.inputs=own->inputs;
         if(own->body){f.haveBody=true;f.vel=own->body->vel;f.ang=own->body->ang;}
         f.extra=wildExtra();

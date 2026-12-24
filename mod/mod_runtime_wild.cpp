@@ -4,6 +4,7 @@
 // (passenger.h), a vehicle's body gets its velocities, its numbers are its own. Whatever ends it (a cutscene, a load, another vehicle)
 // gives everything back first.
 #include "runtime.h"
+#include "driveodd.h"
 #include "runtime_headers.h"
 #include "animpose.h"
 #include "field.h"
@@ -229,7 +230,13 @@ void Runtime::wildDrive(double dt,uint64_t now){
     // Its numbers first: they are its own data and need no body that is awake (live w1: a parked truck kept the old wheels).
     auto want=w.want;want.unbound|=w.parts.parts&&(w.last.flame>0||w.machine.wings()>0||w.last.speed>25);
     wildNumbers(e,want);
-    const auto own=driveApi->own(e,localVehicle.kind);const auto pose=driveApi->pose(e);if(!own||!pose)return;
+    const auto own=driveApi->own(e,localVehicle.kind);const auto pose=driveApi->pose(e);if(!pose)return;
+    if(!own){   // what it is given could not be read in this moment: what it carries goes along all the same
+        noteLimited("wild-own",5000,"WILD his vehicle's inputs could not be read");
+        if(auto i=w.carriers.find(e);i!=w.carriers.end()&&i->second.at){auto& c=i->second;mod::puppet::Transform t;t.position=pose->position;t.rotation=pose->rotation;
+            if(w.last.set)for(size_t k=0;k<3;++k)t.position[k]+=w.last.v[k]*dt;c.at=t;wildCarry(e);}
+        return;}
+    if(own->odd&&driveOddNoted<8){++driveOddNoted;note(mod::drivenative::oddLine(*own).c_str());}
     decltype(own->body)::value_type still{};const auto& body=own->body?*own->body:still;   // a parked one sleeps: it stands, and the first velocities wake it
     mod::machine::Body b;b.at=pose->position;for(size_t i=0;i<9;++i)b.rows[i]=double(pose->rotation[i]);for(size_t i=0;i<3;++i){b.v[i]=double(body.vel[i]);b.w[i]=double(body.ang[i]);}
     float f[4];std::memcpy(f,own->inputs.bytes.data(),sizeof f);   // the game's own: throttle, steering, brake, booster (over 1 while it burns; live w1)
