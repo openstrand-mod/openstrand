@@ -968,6 +968,7 @@ std::optional<Result> Editor::settingEdit(const std::vector<std::string>& w,uint
             for(auto& o:j.objects){if(o.fixed()||std::find(keep.begin(),keep.end(),o.id)==keep.end()||!trapopts::takes(*d,o.spawn.spawn))continue;
                 auto with=o.spawn.options;if(value=="-"){auto& l=with.set;l.erase(std::remove_if(l.begin(),l.end(),[&](auto& x){return x.first==name;}),l.end());}
                 else if(auto no=trapopts::put(with,name,value);!no.empty()){why=no;continue;}
+                if(name=="lead"&&value!="no"&&value!="-"&&!jobs::racing(j.modes.front())&&!with.has("games"))trapopts::put(with,"games","all");   // the one that is led is the same one for all of them
                 std::vector<std::string> paths;for(auto& p:j.paths)paths.push_back(p.id);
                 if(auto no=trapopts::check(with,o.spawn.spawn,o.spawn.behaviour,&paths);!no.empty()){why=no;continue;}
                 if(auto no=trapopts::unbuilt(with,o.spawn.spawn,o.spawn.behaviour);!no.empty()){why=no;continue;}
