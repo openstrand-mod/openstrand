@@ -51,6 +51,7 @@ namespace mod_runtime {
             if(flyHand->open()){const auto l=flyHand->cards();if(flyHand->card()<l.size()&&l[flyHand->card()]->id.rfind("do:light ",0)==0)want=l[flyHand->card()]->id.substr(9);}}
          const auto* k=mod::lightkinds::find(want);if(!k)want.clear();
          if(want!=lightCard){lightCard=want;if(!lightOfJob)holdLight(k?k->light:mod::lightkinds::Light{},.7,"building");}}
+        if(worldLight&&(lightOfJob||!lightCard.empty()))worldLight->keep(mod::nowUs());
         // Heard while he looks through them, and for a moment after he gave one a place.
         const bool looks=flyEditing&&flyHand&&flyHand->open();unsigned card=0;if(looks){const auto l=flyHand->cards();if(flyHand->card()<l.size()&&l[flyHand->card()]->id.rfind("song:",0)==0)card=unsigned(std::atoi(l[flyHand->card()]->id.c_str()+5));}
         if(card!=songCard){songCard=card;songCardAt=now;}

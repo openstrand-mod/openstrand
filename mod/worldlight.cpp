@@ -1,5 +1,7 @@
 #include "worldlight.h"
+#include "codepatch.h"
 #include "timing.h"
+#include "wrapguard.h"
 #include <algorithm>
 #include <cmath>
 #include <cstring>
@@ -43,29 +45,37 @@ const codepins::Table& pins(){
     return t;}
 namespace {
 // One effect in one game. The game asks from its own threads, a wish comes from ours.
-std::mutex guard;Fade fade;Memory memory;
+std::mutex guard;Fade fade;
+Memory& memory(){static Memory* m=reinterpret_cast<Memory*>(codepatch::dataPages(sizeof(Memory)));return *m;}   // never given back
 uint64_t nothing(){return 0;}
-uint8_t changes(void*){return 1;}                                // it is asked for its weight in every frame
+uint8_t changes(void*){const wrapguard::Scope inside;return 1;}                                // it is asked for its weight in every frame
 float lasts(void*){return 1e9f;}
-float weighs(void*,float){const uint64_t us=nowUs();std::lock_guard<std::mutex> l(guard);if(fade.own(us))return 0;set(memory,fade.at(us));return 1;}
+float weighs(void*,float){const wrapguard::Scope inside;const uint64_t us=nowUs();std::lock_guard<std::mutex> l(guard);if(fade.own(us))return 0;set(memory(),fade.at(us));return 1;}
 const void* const* table(){
     static const void* t[Asked];static const bool made=[]{for(auto& f:t)f=reinterpret_cast<const void*>(&nothing);
         t[0x68/8]=reinterpret_cast<const void*>(&changes);t[0x70/8]=reinterpret_cast<const void*>(&weighs);t[0x78/8]=reinterpret_cast<const void*>(&lasts);return true;}();(void)made;return t;}
-const void* effect(){static const bool laid=[]{lay(memory,table());return true;}();(void)laid;return memory.effect;}
+const void* effect(){static const bool laid=[]{lay(memory(),table());return true;}();(void)laid;return memory().effect;}
 }
 Light now(){const uint64_t us=nowUs();std::lock_guard<std::mutex> l(guard);return fade.at(us);}
-std::optional<int> Screen::place() const {
+std::optional<int> Screen::place(uint64_t* entry) const {
     const uint64_t sys=api_.system?api_.system():0;int32_t n=0;uint64_t at=0;if(!sys||!s_->read(sys+ListCount,&n,4)||n<1||n>4096||!s_->read(sys+ListAt,&at,8)||!at)return std::nullopt;
     const uint64_t ours=uint64_t(effect());
-    for(int i=0;i<n;++i){uint64_t e=0;int32_t state=-1;if(s_->read(at+uint64_t(i)*Entry,&e,8)&&e==ours&&s_->read(at+uint64_t(i)*Entry+EntryState,&state,4)&&state!=-1)return i;}
+    for(int i=0;i<n;++i){uint64_t e=0;int32_t state=-1;if(s_->read(at+uint64_t(i)*Entry,&e,8)&&e==ours&&s_->read(at+uint64_t(i)*Entry+EntryState,&state,4)&&state!=-1){if(entry)*entry=at+uint64_t(i)*Entry;return i;}}
     return std::nullopt;}
 bool Screen::show(const Light& l,double seconds,uint64_t us){
     if(!api_.system||!api_.system())return false;
     {std::lock_guard<std::mutex> g(guard);fade.to(l,us,seconds);}
     if(place())return true;
     if(same(l,Light{})&&same(now(),Light{}))return true;                    // nothing to show and nothing there
-    const uint64_t sys=api_.system();const int at=api_.add(sys,effect());if(at<0)return false;
-    ++added;api_.play(sys,at);return true;}
+    return put();}
+bool Screen::put(){const uint64_t sys=api_.system();if(!sys)return false;const int at=api_.add(sys,effect());if(at<0)return false;++added;api_.play(sys,at);return true;}
+bool Screen::keep(uint64_t us){
+    if(!api_.system||!api_.system())return false;
+    {std::lock_guard<std::mutex> g(guard);if(fade.own(us))return true;}
+    return place()||put();}
+void Screen::leave(const Write& write){
+    {std::lock_guard<std::mutex> g(guard);fade.to(Light{},0,0);}
+    uint64_t entry=0;if(place(&entry)&&write)write(entry+EntryState,&Waits,sizeof Waits);}
 Api nativeApi(const discovery::Sampler& s){
     static codepins::Once checked;checked.require(s,pins(),"the picture of the world");
     Api a;const auto* sp=&s;const uint64_t slot=s.base+SystemSlot,add=s.base+Add,play=s.base+Play;

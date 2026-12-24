@@ -523,6 +523,7 @@ namespace mod_runtime {
         try{for(const auto& line:uiProbe.shutdown())note((line+"\n").c_str());mod::uiprobe::shutdown();}catch(...){}   // the UI probe's input lock, its HUD tap and dialogue slots
 #endif
         try{if(mod::uinative::shutdown())std::this_thread::sleep_for(std::chrono::milliseconds(50));}catch(...){}   // the HUD slot back; a HUD update still inside returns through this module
+        try{if(worldLight)worldLight->leave(liveWrite);}catch(...){}   // the light of a job: the game's list has its place and asks nothing of this module any more
         {std::string why;try{if(!restoreHooks(why))note(("shutdown: hooks left in place: "+why+"\n").c_str());}catch(...){}}   // the slots the game's workers call into this module go back first
         mod::cutscene::native::shutdown();
         mod::handin::native::shutdown();

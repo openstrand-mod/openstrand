@@ -48,7 +48,12 @@ int main(){
      CHECK(c.show(Light{},0,nowUs())&&c.listed());CHECK(!l.frame()&&same(now(),Light{}));CHECK(c.show(night,30,nowUs()));CHECK(l.adds==1);m=l.frame();CHECK(!m||get<float>(m->exposure,ExpStops)>-.5f);
      // The game made its list anew (the title, another world): it goes in again.
      l.v.clear();l.sync();CHECK(!c.listed()&&c.show(night,0,nowUs())&&c.listed()&&l.adds==2&&l.frame());
-     Screen other(s,l.api());CHECK(other.listed()&&other.show(red,0,nowUs())&&l.adds==2);}                 // whoever asks, it is the same one
+     Screen other(s,l.api());CHECK(other.listed()&&other.show(red,0,nowUs())&&l.adds==2);                 // whoever asks, it is the same one
+     // While there is a light it is looked after; with none, nothing is put anywhere.
+     CHECK(c.keep(nowUs())&&l.adds==2);l.v.clear();l.sync();CHECK(c.keep(nowUs())&&l.adds==3&&l.frame());l.there=false;CHECK(!c.keep(nowUs()));l.there=true;
+     // The module goes: the game does not ask it any more, and the effect it knows is still there to be looked at.
+     const auto write=[](uint64_t a,const void* p,size_t n){std::memcpy(reinterpret_cast<void*>(a),p,n);return true;};c.leave(write);CHECK(!l.frame()&&l.v[0].state==0&&same(now(),Light{}));
+     l.v.clear();l.sync();CHECK(c.keep(nowUs())&&l.adds==3&&l.v.empty());c.leave(write);c.leave({});}
     {std::set<std::string> ids;for(auto& x:lightkinds::Kinds){CHECK(ids.insert(x.id).second&&lightkinds::find(x.id)==&x&&std::string(x.id)!="own"&&*x.title&&*x.what&&!same(x.light,Light{}));
          CHECK(x.light.stops>=-6&&x.light.stops<=4&&x.light.over>=0&&x.light.over<=1&&x.light.day>0&&x.light.day<=1);for(float v:x.light.colour)CHECK(v>=0&&v<=1);}CHECK(!lightkinds::find("noon")&&!lightkinds::find("")&&!lightkinds::find("own"));}
     if(failures)return 1;

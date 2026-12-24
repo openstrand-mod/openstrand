@@ -2635,7 +2635,7 @@ hudcover-test: build/hudcover-test
 	python3 -B mutants.py --sources "hudcover_test.cpp" --prefix build/mutant-hudcover- HUDCOVER_STAYS && echo KILLED 1 hudcover mutant
 .PHONY: hudcover-test
 test: hudcover-test
-WORLDLIGHT_SRC = worldlight_test.cpp worldlight.cpp discovery.cpp
+WORLDLIGHT_SRC = worldlight_test.cpp worldlight.cpp codepatch.cpp hotload.cpp discovery.cpp
 build/worldlight-test: $(WORLDLIGHT_SRC) worldlight.h codepins.h discovery.h timing.h | build
 	$(CXX) $(FLAGS) $(WORLDLIGHT_SRC) -o $@
 worldlight-test: build/worldlight-test
