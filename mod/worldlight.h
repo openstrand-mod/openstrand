@@ -31,6 +31,10 @@ private:
 constexpr int32_t Waits=0;                                       // an entry the game neither shows nor asks
 constexpr size_t EffectSettings=0x20,EffectWeight=0x28,EffectPriority=0x2c,Counted=0x18,SetVignette=0x48,SetExposure=0x50;
 constexpr size_t ExpStops=0x58,ExpOnlyAdds=0x68,VigInner=0x20,VigOuter=0x24,VigOver=0x28,VigColour=0x30;
+// The colour of the picture's edge covers it wholly beyond the outer radius and not at all within the inner one, evenly from the one to the other (a smoothstep; live 2026-12-25; its
+// Intensity changes nothing). With radii as far apart as this it is the same all over the picture: `evenly` says where between them the picture lies for a part of 0 to 1.
+constexpr float Far=1000;
+float evenly(float part);
 struct alignas(16) Memory { alignas(16) uint8_t effect[0x30];alignas(16) uint8_t settings[0x80];alignas(16) uint8_t exposure[0x80];alignas(16) uint8_t vignette[0x40]; };
 constexpr size_t Asked=32;                                       // more places than the game's own table of functions has
 void lay(Memory&,const void* const* table);                      // once: which refers to which, and the numbers a new one of each has in the game

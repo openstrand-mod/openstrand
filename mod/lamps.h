@@ -17,7 +17,8 @@ bool operator==(const Lamp&,const Lamp&);
 bool sound(const Lamp&);                                         // numbers the game can take
 // A resource of our own makes it; the numbers of an OmniLightResource (reflected members).
 constexpr uint64_t Resource=0x49fc210,ResourceSize=0x180,ResColour=0x40,ResStrength=0x50,ResFade=0x160,ResReach=0x164,ResShadows=0x7b,ResUnit=0xf0;
-constexpr uint64_t Allocate=0x19f12f0,Build=0x1c9fc50,Make=0x1c9fda0,SetPlace=0x1e0b020,Release=0x19f5e50;
+constexpr uint64_t Allocate=0x19f12f0,Build=0x1c9fc50,Make=0x1c91750,SetPlace=0x1e0b020,Release=0x19f5e50;   // Make(resource, scene, 1): as the game makes the lamps on its things (0x355afb0)
+constexpr uint64_t Scene=0x578c120,Leave=0x1a95430,InPicture=0x88;                    // Leave(scene, node, 1); bit 26 of the node's flags: it is in the picture
 constexpr uint64_t World=0x578c130,WorldVtable=0x3c0e780,AddSlot=0x28,TakeSlot=0x30,Drawable=0x60;
 const codepins::Table& pins();
 struct Api {

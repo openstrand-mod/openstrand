@@ -181,7 +181,7 @@ std::vector<Kind>& table(){
             for(auto& l:Looks)if(std::string(l.family)==f.id)k.push_back({std::string("look:")+f.id,f.title,l.text,f.count>1?std::to_string(f.count):std::string(),l.icon,SceneryTints[i],f.shelf});
         for(auto& c:skykinds::Kinds)add(c.name,c.title,"Weather",Sky);
         k.push_back({"do:light none","As it is","The game's own light.","",Sun,White,"Light"});
-        for(auto& c:lightkinds::Kinds){const std::string id=c.id;const auto& q=c.light.colour;const auto part=[](float v){return uint32_t(std::lround(120+135*std::clamp(v,0.f,1.f)));};
+        for(auto& c:lightkinds::Kinds){const std::string id=c.id;const auto& q=c.light.tint;const auto part=[](float v){return uint32_t(std::lround(120+135*std::clamp(v,0.f,1.f)));};
             k.push_back({"do:light "+id,c.title,c.what,"",uint16_t(id=="night"?Moon:id=="evening"?Sun:id=="alarm"?Warn:id=="frost"?Crystal:Cloud),0xff000000u|part(q[2])<<16|part(q[1])<<8|part(q[0]),"Light"});}
         for(auto s:{"Enemies","BTs","War machines","Bosses"})for(size_t i=0;i<assets::count();++i){const auto a=assets::at(i);const auto t=assets::shown(a.name);
             if(a.refused.empty()&&std::string(t.shelf)==s)add(a.name,t.title?t.title:a.name,s,*s=='E'?Coral:s[1]=='T'?Violet:*s=='W'?Rose:Blood);}

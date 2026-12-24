@@ -32,34 +32,37 @@ const codepins::Table& pins(){
     static const codepins::Table t={
         {"allocate by type",Allocate,{0x40,0x53,0x48,0x83,0xec,0x20,0x0f,0xb6,0x51,0x04,0x33,0xdb,0x83,0xfa,0x06,0x77}},
         {"light resource",Build,{0x40,0x53,0x48,0x83,0xec,0x20,0x48,0x8b,0xd9,0xe8,0x02,0x25,0xff,0xff}},
-        {"light of a resource",Make,{0x48,0x89,0x5c,0x24,0x08,0x57,0x48,0x83,0xec,0x20,0x48,0x8b,0xf9,0x48,0x8d,0x0d,0x6c,0xc1,0xd5,0x02}},
+        {"light of a resource",Make,{0x48,0x89,0x5c,0x24,0x08,0x48,0x89,0x6c,0x24,0x10,0x48,0x89,0x74,0x24,0x18,0x57,0x48,0x83,0xec,0x20,0x48,0x8b,0x01,0x41,0x0f,0xb6,0xe8}},
+        {"node leaves the scene",Leave,{0x48,0x85,0xd2,0x74,0x68,0x48,0x89,0x6c,0x24,0x10,0x48,0x89,0x74,0x24,0x18,0x57,0x48,0x83,0xec,0x20}},
         {"node place",SetPlace,{0x40,0x53,0x48,0x83,0xec,0x70,0x48,0x8b,0x05,0x03,0x60,0x15,0x03,0x48,0x33,0xc4}},
         {"let go",Release,{0x40,0x53,0x48,0x83,0xec,0x20,0x48,0x8b,0xd9,0xb8,0xff,0xff,0xff,0xff,0xf0,0x0f,0xc1,0x41,0x18}}};
     return t;}
 Api nativeApi(const discovery::Sampler& s){
     if(codepins::buildName(s)=="xbox")throw std::runtime_error("lamps: not looked up in this build");
     static codepins::Once checked;checked.require(s,pins(),"lamps");
-    const auto* sp=&s;const uint64_t slot=s.base+World,vtable=s.base+WorldVtable,type=s.base+Resource,allocate=s.base+Allocate,build=s.base+Build,make=s.base+Make,place=s.base+SetPlace,release=s.base+Release;
+    const auto* sp=&s;const uint64_t slot=s.base+World,vtable=s.base+WorldVtable,type=s.base+Resource,allocate=s.base+Allocate,build=s.base+Build,make=s.base+Make,place=s.base+SetPlace,release=s.base+Release,scene=s.base+Scene,leave=s.base+Leave;
     // The render world, when it is the one that is known.
     const auto world=[sp,slot,vtable]{uint64_t w=0,v=0;return sp->read(slot,&w,8)&&w&&sp->read(w,&v,8)&&v==vtable?w:0;};
+    const auto graph=[sp,scene]{uint64_t v=0;return sp->read(scene,&v,8)?v:0;};
     const auto call=[sp](uint64_t w,uint64_t at,uint64_t node){uint64_t v=0,f=0;if(!sp->read(w,&v,8)||!sp->read(v+at,&f,8)||!f)return false;reinterpret_cast<void(*)(uint64_t,uint64_t)>(f)(w,node+Drawable);return true;};
     Api a;a.world=world;
     a.light=[=](const Lamp& l)->uint64_t{
-        const uint64_t w=world();if(!w||!sound(l))return 0;
+        const uint64_t w=world(),sc=graph();if(!w||!sc||!sound(l))return 0;
         const uint64_t r=reinterpret_cast<uint64_t(*)(uint64_t)>(allocate)(type);if(!r)return 0;
         std::memset(reinterpret_cast<void*>(r),0,ResourceSize);reinterpret_cast<void(*)(uint64_t)>(build)(r);
         const auto put=[r](uint64_t at,float v){std::memcpy(reinterpret_cast<void*>(r+at),&v,4);};
         reinterpret_cast<int32_t*>(r+0x18)[0]=1;for(size_t i=0;i<3;++i)put(ResColour+4*i,l.colour[i]);put(ResColour+12,1);put(ResStrength,l.strength);put(ResFade,.5f);put(ResReach,l.reach);
         *reinterpret_cast<uint8_t*>(r+ResShadows)=0;
-        const uint64_t n=reinterpret_cast<uint64_t(*)(uint64_t)>(make)(r);
-        if(n){puppet::Transform t;t.position=l.at;t.rotation={1,0,0,0,1,0,0,0,1};alignas(16) puppet::Transform p=t;reinterpret_cast<int32_t*>(n+0x18)[0]+=1;   // ours, until it goes out
-            reinterpret_cast<void(*)(uint64_t,const void*)>(place)(n,&p);if(!call(w,AddSlot,n)){reinterpret_cast<void(*)(uint64_t)>(release)(n);return 0;}}
+        const uint64_t n=reinterpret_cast<uint64_t(*)(uint64_t,uint64_t,uint8_t)>(make)(r,sc,1);
+        if(n){alignas(16) puppet::Transform p;p.position=l.at;p.rotation={1,0,0,0,1,0,0,0,1};__atomic_add_fetch(reinterpret_cast<int32_t*>(n+0x18),1,__ATOMIC_SEQ_CST);   // ours, until it goes out
+            reinterpret_cast<void(*)(uint64_t,const void*)>(place)(n,&p);call(w,AddSlot,n);}
         // The light holds its resource from here on; then ours can go.
         if(reinterpret_cast<int32_t*>(r+0x18)[0]>1)reinterpret_cast<void(*)(uint64_t)>(release)(r);
         return n;};
-    a.move=[=](uint64_t n,const Lamp& l){
-        const uint64_t w=world();if(!w||!call(w,TakeSlot,n))return false;
-        alignas(16) puppet::Transform p;p.position=l.at;p.rotation={1,0,0,0,1,0,0,0,1};reinterpret_cast<void(*)(uint64_t,const void*)>(place)(n,&p);return call(w,AddSlot,n);};
-    a.out=[=](uint64_t n){if(const uint64_t w=world())if(call(w,TakeSlot,n))reinterpret_cast<void(*)(uint64_t)>(release)(n);};
+    a.move=[=](uint64_t n,const Lamp& l){if(!world())return false;alignas(16) puppet::Transform p;p.position=l.at;p.rotation={1,0,0,0,1,0,0,0,1};reinterpret_cast<void(*)(uint64_t,const void*)>(place)(n,&p);return true;};   // as the game moves its own
+    a.out=[=](uint64_t n){
+        const uint64_t w=world(),sc=graph();uint32_t f=0;if(!w||!sc||!sp->read(n+InPicture,&f,4))return;
+        if(f>>26&1)call(w,TakeSlot,n);
+        reinterpret_cast<void(*)(uint64_t,uint64_t,uint32_t)>(leave)(sc,n,1);reinterpret_cast<void(*)(uint64_t)>(release)(n);};
     return a;}
 }

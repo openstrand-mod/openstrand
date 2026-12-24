@@ -8,15 +8,17 @@
 #include <mutex>
 #include <stdexcept>
 namespace mod::worldlight {
-bool same(const Light& a,const Light& b){return a.stops==b.stops&&a.day==b.day&&a.colour==b.colour&&a.over==b.over&&(a.over==0||(a.inner==b.inner&&a.outer==b.outer));}
+bool same(const Light& a,const Light& b){return a.stops==b.stops&&a.day==b.day&&a.tint==b.tint&&a.over==b.over&&(a.over==0||a.film==b.film);}
 Light between(const Light& a,const Light& b,double t){
     t=std::clamp(t,0.,1.);if(t<=0)return a;if(t>=1)return b;
-    const auto mix=[t](float x,float y){return float(double(x)+(double(y)-double(x))*t);};Light l;l.stops=mix(a.stops,b.stops);l.over=mix(a.over,b.over);
+    const auto mix=[t](float x,float y){return float(double(x)+(double(y)-double(x))*t);};
     // The eye sees how many times brighter, not how much: half way from a day to a night of a hundredth is a tenth.
-    l.day=float(std::exp(std::log(std::max(1e-3,double(a.day)))*(1-t)+std::log(std::max(1e-3,double(b.day)))*t));
-    // A light that lays nothing over the picture has no colour of its own: the other's stays while it comes or goes.
-    const bool none=a.over==0,other=b.over==0;for(size_t i=0;i<3;++i)l.colour[i]=none?b.colour[i]:other?a.colour[i]:mix(a.colour[i],b.colour[i]);
-    l.inner=none?b.inner:other?a.inner:mix(a.inner,b.inner);l.outer=none?b.outer:other?a.outer:mix(a.outer,b.outer);return l;}
+    const auto times=[t](float x,float y){return float(std::exp(std::log(std::max(1e-3,double(x)))*(1-t)+std::log(std::max(1e-3,double(y)))*t));};
+    Light l;l.stops=mix(a.stops,b.stops);l.over=mix(a.over,b.over);l.day=times(a.day,b.day);
+    // A light with no film has no colour for one: the other's stays while it comes or goes.
+    for(size_t i=0;i<3;++i){l.tint[i]=times(a.tint[i],b.tint[i]);l.film[i]=a.over==0?b.film[i]:b.over==0?a.film[i]:mix(a.film[i],b.film[i]);}
+    return l;}
+float evenly(float part){const double p=std::clamp(double(part),0.,1.);return float(std::clamp(.5-std::sin(std::asin(1-2*p)/3),0.,1.));}   // the smoothstep, the other way round
 void Fade::to(const Light& l,uint64_t us,double seconds){from_=at(us);to_=l;since_=us;seconds_=std::max(0.,seconds);}
 Light Fade::at(uint64_t us) const {return between(from_,to_,seconds_<=0?1:us<=since_?0:double(us-since_)/1e6/seconds_);}
 namespace {
@@ -32,8 +34,8 @@ void lay(Memory& m,const void* const* table){
     put(m.exposure,0x5c,30.f);put(m.exposure,0x60,30.f);put(m.exposure,0x64,.666f);put(m.exposure,0x6c,8.f);put(m.exposure,0x70,8.f);put(m.exposure,0x74,4096.f);put(m.exposure,0x78,4096.f);
     m.exposure[ExpOnlyAdds]=1;set(m,{});}
 void set(Memory& m,const Light& l){
-    put(m.exposure,ExpStops,l.stops);put(m.vignette,VigInner,l.inner);put(m.vignette,VigOuter,l.outer);put(m.vignette,VigOver,l.over);
-    for(size_t i=0;i<3;++i)put(m.vignette,VigColour+4*i,l.colour[i]);
+    const float at=evenly(l.over);put(m.exposure,ExpStops,l.stops);put(m.vignette,VigInner,-Far*at);put(m.vignette,VigOuter,Far*(1-at)+.01f);put(m.vignette,VigOver,1.f);
+    for(size_t i=0;i<3;++i)put(m.vignette,VigColour+4*i,l.film[i]);
     put(m.vignette,VigColour+12,1.f);}
 const codepins::Table& pins(){
     static const codepins::Table t={
