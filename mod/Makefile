@@ -2188,10 +2188,11 @@ rival-test: build/rival-test
 .PHONY: rival-test
 test: rival-test
 HIGGSREADY_SRC = higgsready_test.cpp higgsready.cpp codepatch.cpp hotload.cpp discovery.cpp
-build/higgsready-test: $(HIGGSREADY_SRC) higgsready.h codepatch.h hotload.h gamelayout.h discovery.h wrapguard.h | build
+build/higgsready-test: $(HIGGSREADY_SRC) higgsready.h bt_layout.h codepatch.h hotload.h gamelayout.h discovery.h wrapguard.h | build
 	$(CXX) $(FLAGS) $(HIGGSREADY_SRC) -o $@
 higgsready-test: build/higgsready-test
 	./build/higgsready-test
+	python3 -B mutants.py --sources "$(HIGGSREADY_SRC)" --prefix build/mutant-higgsready- HIGGSREADY_ANY && echo KILLED 1 higgsready mutant
 .PHONY: higgsready-test
 test: higgsready-test
 SETUPWATCH_SRC = setupwatch_test.cpp setupwatch.cpp discovery.cpp
