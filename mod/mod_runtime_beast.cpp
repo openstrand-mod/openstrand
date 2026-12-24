@@ -13,6 +13,7 @@
 #include "gamelayout.h"
 #include "mule_goal.h"
 #include "runtime_enemyanim.h"
+#include "runtime_spawners.h"
 #include "trapsteer.h"
 #include <algorithm>
 #include <cmath>
@@ -223,6 +224,7 @@ void Runtime::tickBeasts(uint64_t now){
         for(const auto& [gk,g]:spawnReg.groups()){const auto lead=g.p.options.get("lead");if(lead!="ride"&&lead!="boss")continue;
             for(size_t i=0;i<g.members.size();++i){++solo;const auto k=uint32_t(g.members[i]);const auto b=bosses.bosses().find(k);const auto f=spawnMade.fights.find(k);
                 if(b==bosses.bosses().end()||f==spawnMade.fights.end()||b->second.state!=mod::bossapi::State::Fighting||!b->second.entity)continue;
+                if(const auto z=spawnerState->optStates.find(k);z==spawnerState->optStates.end()||!z->second.asleep)continue;   // it is still rising
                 BeastPack::Free q;q.key=trapMemberKey(gk,i).value_or(solo);q.boss=lead=="boss";q.ref.kind=mod::btprobe::Kind::Catcher;q.ref.type=mod::bossapi::catcherType(b->second.kind);q.ref.id=f->second.fight.id;q.ref.entity=b->second.entity;q.ref.actor=mod::bossapi::catcherActor(*sampler,q.ref.id,q.ref.type);
                 const auto at=mod::puppet::readEntityPose(*sampler,q.ref.entity);if(!at.available||!at.coherent)continue;q.at=at.position;p.all.push_back(q);}}
         for(auto i=p.others.begin();i!=p.others.end();)if(!p.of(i->first)||now>i->second.h.at+10000)i=p.others.erase(i);else ++i;

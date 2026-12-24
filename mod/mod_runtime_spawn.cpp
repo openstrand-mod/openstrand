@@ -62,9 +62,11 @@ namespace mod_runtime {
                     if(c&&sampler->readStrict(c+ba::TitanScale,&s,4)&&std::isfinite(s)&&s>0){st.scale0=s;st.scale=ba::titanScale(s,b.opts.life);*reinterpret_cast<float*>(c+ba::TitanScale)=st.scale;
                         say(key,b,"life "+std::to_string(b.opts.life)+" %: damage scale "+std::to_string(s)+" -> "+std::to_string(st.scale));}
                     else say(key,b,"life NOT applied: "+(why.empty()?std::string("its damage scale is unreadable"):why));}
-                if(b.opts.calm){   // its AI asleep (MsgSleepAIIndividual) until hurt or the porter within engage
+                if(b.opts.calm&&!b.opts.led){   // its AI asleep (MsgSleepAIIndividual) until hurt or the porter within engage
                     ba::SleepMessage m;m.vtable=B+ba::SleepVtable;m.asleep=1;send(b.entity,&m);st.asleep=true;
                     say(key,b,"calm: AI sleep sent"+(b.opts.engage?", woken by a hit or the porter within "+std::to_string(b.opts.engage)+" m":", woken by a hit"));}}
+            // One that a player leads sleeps once it has risen: put to sleep before, it is never drawn (catchercopy.h).
+            if(b.opts.led&&!st.asleep&&(now-st.since>=12000||std::hypot(place[0]-st.at[0],place[1]-st.at[1])>2)){ba::SleepMessage m;m.vtable=B+ba::SleepVtable;m.asleep=1;send(b.entity,&m);st.asleep=true;say(key,b,"led: AI sleep sent, a player leads it");}
             if(b.kind==ba::Kind::Titan&&st.scale>0){   // unknown: does the game write the scale again (a difficulty change)?
                 const uint64_t c=[&]{std::string w;return ba::componentOf(*sampler,b.entity,ba::TitanDamageType,w);}();float s=0;
                 if(c&&sampler->readStrict(c+ba::TitanScale,&s,4)&&s!=st.scale){say(key,b,"life: the game wrote the damage scale again ("+std::to_string(s)+"); applied again");
