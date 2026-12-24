@@ -73,9 +73,8 @@ bool install(discovery::Sampler& s,std::string& why){
     if(!s.read(s.base+game::SteamLogin::CallbackVtable+game::SteamLogin::CallbackRun,&run,8)||run!=s.base+game::SteamLogin::Handler||
        !s.read(s.base+game::SteamLogin::Vtable+game::SteamLogin::AskSlot,&ask,8)||ask!=s.base+game::SteamLogin::Ask){why="the Steam login manager's vtables differ";return false;}
     if(!safecopy::install()){why="no fault-safe reads";return false;}
-    uint64_t entry=0;
-    if(!detour::install(group,codepatch::process(),codepatch::arena(),s.base,Site,reinterpret_cast<uint64_t>(&hook),entry,why))return false;
-    original=reinterpret_cast<Fn>(entry);in=true;return true;}
+    if(!detour::install(group,codepatch::process(),codepatch::arena(),s.base,Site,reinterpret_cast<uint64_t>(&hook),original,why))return false;
+    in=true;return true;}
 bool installed(){return in;}
 bool uninstall(std::string& why){if(!in)return true;if(!group.restore(why))return false;in=false;return true;}
 Counts counts(){Counts c;c.ignored=nIgnore.load(std::memory_order_acquire);c.passed=nPass.load();const uint64_t a=lastIgnored.load(),b=lastHandles.load();

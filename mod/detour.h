@@ -8,6 +8,7 @@
 // Pure apart from the memory it is given: the tests run it on a byte map. Used by samdamage.cpp and shotsync.cpp.
 #include "codepatch.h"
 #include <cstdint>
+#include <functional>
 #include <string>
 #include <vector>
 namespace mod::detour {
@@ -24,7 +25,12 @@ Spec forBuild(const Spec&,const mod::image::Map*);
 // The piece: the stolen bytes, then `jmp [rip+0]` to site+len. Empty when expect is shorter than the form (or the form is relative).
 std::vector<uint8_t> trampoline(const Spec&,uint64_t site);
 // Checks the bytes at base+rva, puts the trampoline in the arena, then applies the jump to `hook` as one patch of `group`.
-// `entry` is the trampoline's address: what the hook calls for the game's own behaviour. False and why on any refusal (nothing is
-// left changed).
+// `ready` is told the trampoline's address, what the hook calls for the game's own behaviour, BEFORE the jump is written: the game's other threads
+// may be in the hook the moment it is there. False and why on any refusal (nothing is left changed, and `ready` is told 0).
+using Ready=std::function<void(uint64_t entry)>;
+bool install(codepatch::Group& group,codepatch::Memory& memory,codepatch::Arena& arena,mod::ImageBase base,const Spec&,uint64_t hook,const Ready& ready,std::string& why);
+// The usual two: the hook reads it where it is given here. Never a copy made after install has returned: the hook would run without one until then.
 bool install(codepatch::Group& group,codepatch::Memory& memory,codepatch::Arena& arena,mod::ImageBase base,const Spec&,uint64_t hook,uint64_t& entry,std::string& why);
+template<class R,class... A> bool install(codepatch::Group& group,codepatch::Memory& memory,codepatch::Arena& arena,mod::ImageBase base,const Spec& spec,uint64_t hook,R(*&original)(A...),std::string& why){
+    return install(group,memory,arena,base,spec,hook,Ready([&original](uint64_t e){__atomic_store_n(&original,reinterpret_cast<R(*)(A...)>(e),__ATOMIC_SEQ_CST);}),why);}
 }

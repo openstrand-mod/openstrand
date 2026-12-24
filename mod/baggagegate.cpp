@@ -73,8 +73,9 @@ bool installOn(codepatch::Group& group,codepatch::Memory& memory,codepatch::Aren
     std::vector<uint8_t> piece(Entry);piece.insert(piece.end(),back.begin(),back.end());
     uint8_t* tramp=arena.put(piece);
     if(!tramp){why="baggage check: no executable piece near the game";return false;}
-    if(!group.apply({codepatch::code("baggage can-move check",site,jump,Entry)},why))return false;
-    entry=reinterpret_cast<uint64_t>(tramp);return true;
+    __atomic_store_n(&entry,reinterpret_cast<uint64_t>(tramp),__ATOMIC_SEQ_CST);   // before the jump: the game's other threads may be in the hook the moment it is there
+    if(!group.apply({codepatch::code("baggage can-move check",site,jump,Entry)},why)){entry=0;return false;}
+    return true;
 }
 namespace {
 std::atomic<bool> postsHeldNow{false},hooked{false};
@@ -121,9 +122,9 @@ void install(discovery::Sampler& s){
     const auto store=reasonStore(codepins::buildName(s));
     if(!codepins::reaches(s,"reason store",ReasonStore,store.relOff,store.len,Reason).empty())throw std::runtime_error("baggage check: the reason global is not where it was pinned");
     reader=&s;image=s.base;
-    std::string why;uint64_t entry=0;
-    if(!installOn(group,codepatch::process(),codepatch::arena(),s.base,reinterpret_cast<uint64_t>(&hook),entry,why))throw std::runtime_error(why);
-    trampoline=entry;hooked=true;
+    std::string why;
+    if(!installOn(group,codepatch::process(),codepatch::arena(),s.base,reinterpret_cast<uint64_t>(&hook),trampoline,why))throw std::runtime_error(why);
+    hooked=true;
 }
 void uninstall(){if(!hooked.exchange(false))return;std::string why;group.restore(why);}   // the trampoline stays: a check may be returning through it
 #else

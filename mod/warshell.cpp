@@ -447,9 +447,8 @@ bool install(discovery::Sampler& s,std::string& why){
     if(hooked_.load())return true;
     if(auto w=codepins::check(s,pins());!w.empty()){why=w;return false;}
     reader_.store(&s,std::memory_order_release);image_=s.base;
-    uint64_t entry=0;
-    if(!detour::install(group_,codepatch::process(),codepatch::arena(),s.base,FireSite,reinterpret_cast<uint64_t>(&hook),entry,why)){reader_.store(nullptr,std::memory_order_release);return false;}
-    trampoline_=entry;hooked_.store(true);return true;
+    if(!detour::install(group_,codepatch::process(),codepatch::arena(),s.base,FireSite,reinterpret_cast<uint64_t>(&hook),trampoline_,why)){reader_.store(nullptr,std::memory_order_release);return false;}
+    hooked_.store(true);return true;
 }
 bool installed(){return hooked_.load();}
 void uninstall(){setHeld(nullptr,0);if(!hooked_.exchange(false))return;std::string why;group_.restore(why);reader_.store(nullptr,std::memory_order_release);}   // the trampoline stays: a call may still be in it, and then finds no reader

@@ -48,10 +48,9 @@ void hook(uint64_t sam,uint64_t msg){
 }
 bool install(mod::ImageBase base,std::string& why){
     if(in)return true;
-    uint64_t entry=0;
     if(!safecopy::install()){why="no fault-safe reads";return false;}
-    if(!detour::install(group,codepatch::process(),codepatch::arena(),base,Site,reinterpret_cast<uint64_t>(&hook),entry,why))return false;
-    original=reinterpret_cast<Fn>(entry);in=true;return true;}
+    if(!detour::install(group,codepatch::process(),codepatch::arena(),base,Site,reinterpret_cast<uint64_t>(&hook),original,why))return false;
+    in=true;return true;}
 bool installed(){return in;}
 bool uninstall(std::string& why){if(!in)return true;if(!group.restore(why))return false;in=false;return true;}
 bool observe(Observer o){if(!o)return false;const unsigned n=nobs.load();if(n>=Max)return false;obs[n]=o;nobs.store(n+1,std::memory_order_release);return true;}

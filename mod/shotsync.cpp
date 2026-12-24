@@ -340,14 +340,13 @@ bool install(discovery::Sampler& s,std::string& why){
     if(!safecopy::install()){why="no fault-safe reads";return false;}
     if(auto bad=codepins::check(s,Pins);!bad.empty()){why=bad;return false;}
     imageBase=s.base;
-    uint64_t eq=0,ba=0,bb=0,hp=0,bt=0;codepatch::Memory& m=codepatch::process();codepatch::Arena& a=codepatch::arena();
-    if(!detour::install(group,m,a,s.base,EnqueueSite,reinterpret_cast<uint64_t>(&hookEnqueue),eq,why)||
-       !detour::install(group,m,a,s.base,BulletASite,reinterpret_cast<uint64_t>(&hookA),ba,why)||
-       !detour::install(group,m,a,s.base,BulletBSite,reinterpret_cast<uint64_t>(&hookB),bb,why)||
-       !detour::install(group,m,a,s.base,HitProcSite,reinterpret_cast<uint64_t>(&hookHitProc),hp,why)||
-       !detour::install(group,m,a,s.base,BtSite,reinterpret_cast<uint64_t>(&hookBt),bt,why)){std::string ignore;group.restore(ignore);return false;}
-    oEnqueue=reinterpret_cast<FnEnqueue>(eq);oA=reinterpret_cast<FnBullet>(ba);oB=reinterpret_cast<FnBullet>(bb);oHit=reinterpret_cast<FnHitProc>(hp);oBt=reinterpret_cast<FnBt>(bt);
-    if(!gSet)gSet=new shotrules::ReplaySet();   // never freed: a worker may still be inside a hook after the patches went back
+    if(!gSet)gSet=new shotrules::ReplaySet();   // before the first hook; never freed: a worker may still be inside one after the patches went back
+    codepatch::Memory& m=codepatch::process();codepatch::Arena& a=codepatch::arena();
+    if(!detour::install(group,m,a,s.base,EnqueueSite,reinterpret_cast<uint64_t>(&hookEnqueue),oEnqueue,why)||
+       !detour::install(group,m,a,s.base,BulletASite,reinterpret_cast<uint64_t>(&hookA),oA,why)||
+       !detour::install(group,m,a,s.base,BulletBSite,reinterpret_cast<uint64_t>(&hookB),oB,why)||
+       !detour::install(group,m,a,s.base,HitProcSite,reinterpret_cast<uint64_t>(&hookHitProc),oHit,why)||
+       !detour::install(group,m,a,s.base,BtSite,reinterpret_cast<uint64_t>(&hookBt),oBt,why)){std::string ignore;group.restore(ignore);return false;}
     if(!samdamage::install(s.base,why)||!samdamage::filter(&samFilter,"shots")){std::string ignore;group.restore(ignore);return false;}
     gIn=true;gCanReplay.store(true);return true;}
 bool installed(){return gIn;}
