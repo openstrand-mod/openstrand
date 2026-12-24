@@ -3,7 +3,9 @@
 User-visible changes in each OpenStrand release, newest first. For players and server hosts. Feature-by-feature
 verification status is in [STATUS.md](STATUS.md).
 
-## Unreleased
+## v0.7.0 (2026-12-24, alpha)
+
+Everyone in a group needs this version, and a server of your own has to be updated too. Checked with game-free tests; seen live only where an entry says so.
 
 ### New
 

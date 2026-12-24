@@ -41,7 +41,7 @@ Set on 2026-11-16, extended on 2026-11-23, 2026-11-28 and 2026-12-23. OpenStrand
 
 ## Where it stands
 
-As of 2026-12-23, v0.6.1, an alpha:
+As of 2026-12-24, v0.7.0, an alpha:
 
 - **A main server is open to everyone.** **Play online** in the launcher needs no invite. **F11** finds jobs and matches there and asks the others.
 - **The story together.** A group plays one story on its own server, from the launcher's **Host a game**. Bosses, cutscenes, orders and cargo are shared. It has been
@@ -56,7 +56,7 @@ As of 2026-12-23, v0.6.1, an alpha:
 In this order, unless testers find something that matters more:
 
 1. **Meeting people on the main server.** [Who is here, and go to them](../STATUS.md#travel); each other's [porter profiles](../STATUS.md#porter-profiles); a game that signs in again is let in.
-   Built, for the next version.
+   In v0.7.0; what is left is to try it with many players at once.
 2. **Two friends on the game's own online service.** [Two accounts at once](../STATUS.md#game-service) have to be tried by players with stories of their own.
 3. **More than two players in one place, for real.** Up to 100 simulated ones hold; three game copies were the most in a match.
 4. **The story to its end**, order by order, with a host and at least one friend.
