@@ -157,6 +157,7 @@ std::vector<Kind>& table(){
             {"start:waves","Last stand","A watchtower, a shelter, and MULEs who keep coming.","",Mule,Ice,"Begin with"},
             {"start:heist","Heist","The cargo is in their camp. Get in, get it, get out.","",Crate,Ice,"Begin with"},
             {"start:night","Night delivery","Pitch dark. One small crate, lamps to go by, and the dead between them.","New",Moon,Ice,"Begin with"},
+            {"start:dusk","One whole night","Set out at dusk, arrive at dawn. What lies between is dark.","New",Moon,Ice,"Begin with"},
             {"start:dead","Through the BTs","One small crate, and the dead between you and its place.","",Bt,Ice,"Begin with"},
             {"start:boss","Boss fight","A titan, launchers at the start, a shelter to hide in, and points for beating it.","Boss",Titan,Ice,"Begin with"},
             {"start:surprise","Surprise me","No idea yet? A new job every time, to play as it is or to change.","New",Star,Ice,"Begin with"},
@@ -195,7 +196,9 @@ const Kind* find(const std::string& id){
     for(auto& k:kinds())if(k.id==id)return &k;return nullptr;}
 std::vector<flyedit::Item> items(){std::vector<flyedit::Item> v;for(auto& k:kinds()){v.push_back({k.id,k.name,k.shelf,k.text});
     if(k.id.rfind("look:",0)==0)if(const auto* f=scenerykinds::family(k.id.substr(5))){v.back().shown=f->shown;for(size_t i=0;i<f->count;++i)v.back().looks.push_back(scenerykinds::asset(scenerykinds::Kinds[f->first+i]));}}
-    return v;}
+    // Shelf by shelf as they are drawn: the hand's shelves are in the order of their first things, and the row that is lit has to be the one that lies open.
+    const auto place=[](const flyedit::Item& i){const auto& s=shelves();return std::find_if(s.begin(),s.end(),[&](auto& x){return x.name==i.shelf;})-s.begin();};
+    std::stable_sort(v.begin(),v.end(),[&](auto& a,auto& b){return place(a)<place(b);});return v;}
 namespace {
 // What is in it, the most first: "3 MULE, Timefall shelter".
 std::string inIt(const kits::Kit& k,const char* between){
@@ -336,6 +339,10 @@ void dress(std::vector<Part>& v,const std::string& id){
     else if(id=="start:waves")ring(v,0,0,20,8);
     else if(id=="start:heist")around(v,"camp",112,0);
     else if(id=="start:dead")around(v,"street",55,0);
+    else if(id=="start:dusk"){   // a light at every checkpoint, and street lamps through the darkest part
+        for(auto [a,b]:{std::pair{150,44},{300,-39},{450,44},{550,-24}})put("assh_lght_b101_c001",a,b,b>0?200:20);
+        for(int a:{330,365,400})put("mnmd_lght_p004",a,a==365?9:-9,0);
+        put("assh_vhcl_p021",228,-20,70);put("assh_vhcl_p023",382,-14,20);put("mnmd_rbbl_b104_c001",500,24,40);put("mnmd_lght_p011",606,16,0);}
     else if(id=="start:night"){   // from lamp to lamp, a little further apart each time
         put("assh_lght_b101_c001",-16,9,200);put("mnmd_lght_p004",28,-7,0);put("assh_lght_b101_c001",72,10,160);put("mnmd_lght_p004",122,-9,0);put("mnmd_lght_p011",196,14,0);
         put("assh_vhcl_p018",52,-6,65);put("assh_vhcl_p022",98,12,150);put("ruin_wall_p002",140,16,20);put("mnmd_rbbl_b104_c001",110,-22,40);}
@@ -435,6 +442,8 @@ std::vector<Part> bare(const std::string& id){
     if(id=="start:waves")return {{"start",0,0,{}},{"watchtower",8,-14,{}},{"shelter",4,14,{}},{"generator",-12,0,{}},{"rifle_rubber",4,3,{"set refill 60"}},{"bola_gun",4,-3,{"set refill 60"}},{"stun_bombs",-4,4,{"set count 3","set refill 45"}},{"mule",90,0,{"set count 2","set opt.wave.count 4","set opt.wave.every 45"}},{"patrol",45,4,{}},{"patrol",9,3,{"set route once"}},{"mule",-20,-90,{"set count 2","set opt.wave.count 3","set opt.wave.every 60"}},{"patrol",-12,-45,{}},{"patrol",-3,-9,{"set route once"}},{"",0,0,{"sel none","set points 100","set minutes 10"}}};
     if(id=="start:heist")return {{"start",-20,0,{}},{"bola_gun",-15,4,{}},{"smoke_grenades",-15,-4,{"set count 2"}},{"metals",120,0,{}},{"ceramics",123,4,{}},{"resins",117,-4,{}},{"watchtower",105,-18,{}},{"mule",112,10,{"set count 3","set size 14"}},{"mule",135,-12,{"set count 2"}},{"truck",85,40,{}},{"finish",-20,60,{"set size 15"}},{"",0,0,{"sel none"}}};
     if(id=="start:dead")return {{"start",-20,0,{}},{"resins_small",-14,3,{}},{"hematic_grenades",-14,-3,{"set count 3"}},{"blood_bag",-17,-6,{"set count 2"}},{"btarea",90,0,{"set size 70"}},{"storm",90,0,{"set size 120"}},{"shelter",10,-14,{}},{"finish",190,0,{"set size 15"}},{"soldier",140,30,{"set count 4","set size 25","set comes caught","set opt.near 0"}},{"",0,0,{"sel none"}}};   // whoever BTs catch finds them around him
+    if(id=="start:dusk")return {{"start",0,0,{}},{"trike",5,-6,{}},{"trike",5,-2,{}},{"trike",5,2,{}},{"trike",5,6,{}},{"checkpoint",140,30,{"set size 14","set light night","set lightover 25"}},{"mule",215,0,{"set count 3","set size 12"}},{"checkpoint",290,-25,{"set size 14","set light dark","set lightover 20"}},{"btarea",365,0,{"set size 50"}},
+        {"checkpoint",440,30,{"set size 14","set light night","set lightover 15"}},{"checkpoint",540,-10,{"set size 14","set light dawn","set lightover 25"}},{"finish",600,0,{"set size 18"}},{"",0,0,{"sel none","set light evening"}}};
     if(id=="start:night")return {{"start",-20,0,{}},{"resins_small",-14,3,{}},{"hematic_grenades",-14,-3,{"set count 2"}},{"blood_bag",-17,-6,{"set count 2"}},{"btarea",92,0,{"set size 65"}},{"finish",190,0,{"set size 15"}},{"",0,0,{"sel none","set light dark"}}};
     if(id=="start:ambush")return {{"start",0,0,{}},{"checkpoint",120,0,{"set size 15"}},{"mule",70,-18,{"set count 2"}},{"mule",70,18,{"set count 2"}},{"area",60,0,{"set size 20","link @2","link @3","sel none"}},{"stun_bombs",5,3,{"set count 2","sel none"}}};
     if(id=="start:boss")return {{"start",-70,0,{}},{"titan",0,0,{"set opt.life 40"}},{"shelter",-60,-15,{}},{"generator",-60,15,{}},{"quad_launcher",-63,7,{"set count 2","set refill 60"}},{"rocket_launcher",-63,-7,{"set count 2","set refill 60"}},{"hematic_grenades",-62,0,{"set count 4","set refill 30"}},{"blood_bag",-69,8,{"set count 3","set refill 60"}},{"",0,0,{"sel none","set points 100","set minutes 15"}}};
@@ -469,7 +478,8 @@ void lightRow(Rows& r,const jobs::Job& j,const std::string& source){
     const std::string now=scenejob::lightAt(j,source);const auto* l=lightkinds::find(now);std::vector<std::pair<std::string,std::string>> v{{"none",source.empty()?"As it is":"No change"}};
     for(auto& x:lightkinds::Kinds)v.push_back({x.id,x.title});
     if(!source.empty())v.push_back({jobs::LightOwn,"As it was"});
-    r.choice(source.empty()?"Light":"Light from here on","light",now.empty()?"none":l||now==jobs::LightOwn?now:"none",v,l?l->what:source.empty()?"The world in another light while the job is on. Lamps and signs keep theirs.":"It changes for each player who gets here.",!now.empty());}
+    r.choice(source.empty()?"Light":"Light from here on","light",now.empty()?"none":l||now==jobs::LightOwn?now:"none",v,l?l->what:source.empty()?"The world in another light while the job is on. Lamps and signs keep theirs.":"It changes for each player who gets here.",!now.empty());
+    if(!now.empty()){const int over=int(scenejob::lightOver(j,source));r.number("Changes within","lightover",over,0,int(jobs::LightOverMax)," s","How long the light takes to get there. A minute is a sunset.",over>=20?10:over>=5?5:1,over!=int(jobs::LightOver));if(!over)r.v.back().look.value="At once";}}
 
 // The enemies' options a player gets, in his words (trapopts.h has them all). off: what it says with no value of its own.
 extern const Option Options[22]={

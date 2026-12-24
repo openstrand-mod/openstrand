@@ -416,6 +416,10 @@ From an area on
 From a checkpoint on
 Light
 Light from here on
+Changes within
+How long the light takes to get there. A minute is a sunset.
+One whole night
+Set out at dusk, arrive at dawn. What lies between is dark.
 As it is
 As it was
 No change

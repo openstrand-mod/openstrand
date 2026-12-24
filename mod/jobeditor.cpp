@@ -900,6 +900,10 @@ std::optional<Result> Editor::settingEdit(const std::vector<std::string>& w,uint
         bool here=false;for(auto& id:keep)here|=scenejob::setLight(j,id,none?"":value);
         if(!here&&!scenejob::setLight(j,"",none||value==jobs::LightOwn?"":value))return refuse("at most 500 things happen in a job");
         const auto* l=lightkinds::find(value);line=l?std::string(here?"From here on: ":"From the start: ")+l->title:here&&!none?"From here on the light is the game's own":"The light is the game's own";}
+    else if(k=="lightover"){if(!whole(0,int64_t(jobs::LightOverMax)))return refuse("set lightover SECONDS, 0 to 120");   // how long the change there takes
+        bool any=false;for(auto& id:keep.empty()?std::vector<std::string>{""}:keep){const auto l=scenejob::lightAt(j,id);any|=!l.empty()&&scenejob::setLight(j,id,l,unsigned(*num));}
+        if(!any)return refuse("no light changes here");
+        line="the light changes within "+value+" s";}
     // ---- Of what is chosen ----
     else{
         if(keep.empty())return refuse("choose something first");

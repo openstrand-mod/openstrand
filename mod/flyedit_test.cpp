@@ -278,6 +278,7 @@ int main(){
      const size_t before=creator::kinds().size(),shelves=creator::shelves().size();CHECK(!row("Song")&&!creator::find("song:22"));
      CHECK(creator::songs({{22,"Bones","LOW ROAR",169},{60,"Car Go Fast","Ludvig Forssell",325}})&&!creator::songs({{22,"Bones","LOW ROAR",169},{60,"Car Go Fast","Ludvig Forssell",325}})&&creator::kinds().size()==before+2&&creator::shelves().size()==shelves+1);
      const auto* k=creator::find("song:22");CHECK(k&&k->name=="Bones"&&k->text=="LOW ROAR, 2:49"&&k->shelf=="Songs");
+     {flyedit::Hand all(creator::items(),creator::bar());std::vector<std::string> drawn;for(auto& s:creator::shelves())drawn.push_back(s.name);CHECK(all.shelves()==drawn);}   // the row that is lit is the one that lies open
      flyedit::Hand h(creator::items(),creator::bar());h.open(true);for(char c:std::string("car go"))h.type(c);CHECK(h.cards().size()==1&&h.cards()[0]->id=="song:60");
      CHECK(row("Song")&&row("Song")->look.value=="None"&&row("Song")->more=="set song 22"&&t.e.apply("set song 22",{},1).ok&&row("Song")->look.value=="Bones"&&row("Song")->help.find("LOW ROAR")!=std::string::npos&&row("Song")->more=="set song 60"&&row("Song")->less=="set song 0");
      CHECK(creator::because(t.e.draft(),t.e.draft().triggers.back().id)=="Bones, LOW ROAR: someone is in the area");creator::Painter p;creator::View v;v.editor=&t.e;v.hand=&t.hand;bool said=false;for(auto& l:p.paint(v).labels)said|=l.text=="Bones, LOW ROAR";CHECK(said);

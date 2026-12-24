@@ -646,7 +646,8 @@ int main(){
       assert(go("set light night")&&light(a)=="night"&&light("").empty()&&scenejob::songAt(d.draft(),a)==21&&d.draft().triggers.size()==2&&jobs::formatOf(d.draft())==jobs::Format&&d.valid());
       assert(go("set light own")&&light(a)=="own"&&go("sel "+c)&&go("set light alarm")&&light(c)=="alarm"&&go("sel none")&&go("set light evening")&&light("")=="evening"&&light(a)=="own"&&d.valid());
       std::string why;jobeditor::Editor y;assert(y.load(d.document(),&why)&&y.document()==d.document());
-      assert(go("set light own")&&light("").empty()&&go("set light frost")&&go("set light none")&&light("").empty()&&!go("set light noon")&&!go("set light"));
+      assert(go("sel "+a)&&go("set light evening")&&scenejob::lightOver(d.draft(),a)==jobs::LightOver&&go("set lightover 60")&&scenejob::lightOver(d.draft(),a)==60&&go("set light night")&&light(a)=="night"&&scenejob::lightOver(d.draft(),a)==60&&!go("set lightover 121")&&go("set light own")&&go("sel none")&&scenejob::lightOver(d.draft(),"")==jobs::LightOver);   // another light keeps its time
+      assert(go("set light own")&&light("").empty()&&!go("set lightover 9")&&go("set light frost")&&go("set light none")&&light("").empty()&&!go("set light noon")&&!go("set light"));
       assert(go("put mule 120 10 0")&&go("set light night")&&light("")=="night"&&go("undo")&&light("").empty()&&go("sel "+a)&&go("set light none")&&light(a).empty()&&scenejob::songAt(d.draft(),a)==21&&go("sel "+c)&&go("set light none")&&jobs::formatOf(d.draft())==jobs::FormatPlain);}
      // Shown while he builds: his, not the job's; only enemies, no bosses; with nothing chosen all go.
      {jobeditor::Editor d;d.apply("new",at(0,0),1);auto go=[&](const std::string& l){return d.apply(l,at(0,0)).ok;};assert(go("put mule 120 10 0")&&go("set opt.wait 20")&&go("put titan 200 10 0")&&go("put checkpoint 50 10 0"));const auto m=d.draft().objects[0].id,t=d.draft().objects[1].id;const auto was=d.document();

@@ -281,9 +281,10 @@ bool setSong(jobs::Job& j,const std::string& source,unsigned song){
     if(song>jobs::SongMax)return false;
     jobs::Action a;a.kind=jobs::ActionKind::Song;a.song=song;return setAt(j,source,a.kind,song?&a:nullptr);}
 std::string lightAt(const jobs::Job& j,const std::string& source){const auto* a=actionAt(j,source,jobs::ActionKind::Light);return a?a->light:std::string();}
-bool setLight(jobs::Job& j,const std::string& source,const std::string& light,unsigned seconds){
-    if(seconds>jobs::LightOverMax)return false;
-    jobs::Action a;a.kind=jobs::ActionKind::Light;a.light=light;a.seconds=seconds;return setAt(j,source,a.kind,light.empty()?nullptr:&a);}
+unsigned lightOver(const jobs::Job& j,const std::string& source){const auto* a=actionAt(j,source,jobs::ActionKind::Light);return a?a->seconds:jobs::LightOver;}
+bool setLight(jobs::Job& j,const std::string& source,const std::string& light,std::optional<unsigned> seconds){
+    const unsigned over=seconds.value_or(lightOver(j,source));if(over>jobs::LightOverMax)return false;
+    jobs::Action a;a.kind=jobs::ActionKind::Light;a.light=light;a.seconds=over;return setAt(j,source,a.kind,light.empty()?nullptr:&a);}
 unsigned picks(const jobs::Job& j,const std::string& enemy){const auto n=companions(j,enemy).size();return n>1?unsigned(n):0;}
 bool pick(jobs::Job& j,const std::vector<std::string>& given,bool on){
     auto want=goals(j);std::vector<std::string> ids;for(auto& id:given)for(auto& o:j.objects)if(o.id==id&&!o.fixed()&&std::find(ids.begin(),ids.end(),id)==ids.end())ids.push_back(id);
