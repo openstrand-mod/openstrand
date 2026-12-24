@@ -83,7 +83,7 @@ double Runtime::wildFall(uint64_t porter,const std::array<double,3>& at){
     return high;}
 // Nothing hurts him, or as before: only the flags set here are taken back.
 void Runtime::wildSafe(uint64_t porter,bool on){
-    auto& w=*wild;namespace gm=mod::godmode;if(!sampler||(!on&&!w.safeBits))return;
+    auto& w=*wild;namespace gm=mod::godmode;if(!sampler||(!on&&!w.safeBits)||!liveWriteReady())return;
     if(w.safePins<0){w.safePins=gm::pins(*sampler);if(!w.safePins)note("WILD he can be hurt as he lands: the game's flags are not where this build has them\n");}
     const auto p=w.safePins?gm::porter(*sampler,porter):std::nullopt;if(!p){if(!on)w.safeBits=0;return;}
     if(on){if(w.safeParams!=p->params){w.safeParams=p->params;w.safeBits=0;}
@@ -113,7 +113,10 @@ void Runtime::wildStop(const char* why){
 }
 mod::truckworks::Mem Runtime::wildMemory(){
     return {[this](uint64_t a,void* o,size_t n){return sampler&&sampler->read(a,o,n);},[this](uint64_t a,const void* s,size_t n){return liveWrite(a,s,n);}};}
+// A fault in it is said, and he is given back: half a frame would be a flight without its safety (live w4, w5).
 void Runtime::wildFrame(){
+    try{wildStep();}catch(const std::exception& e){noteLimited("wild-frame",10000,std::string("WILD stopped: ")+e.what());try{wildStop("a fault");}catch(...){}}}
+void Runtime::wildStep(){
     if(!wild||!sampler)return;
     auto& w=*wild;const uint64_t us=mod::nowUs();const double dt=w.frameAt&&us>w.frameAt?std::min(.1,double(us-w.frameAt)/1e6):0;w.frameAt=us;const uint64_t now=mod::nowMs();
     if(!w.can&&!w.held&&!w.lightUntil&&w.fields.empty()&&!w.parts.parts&&w.want.nothing()&&!w.weight&&!w.weighed&&!w.safeBits&&w.works.empty())return;
