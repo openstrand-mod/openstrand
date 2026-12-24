@@ -4,16 +4,17 @@
 #include <array>
 #include <string>
 namespace mod::lightkinds {
-// day: how much there is of the day's own light, 1 all of it, and tint: its colour, for sun and sky are taken times it; lamps and signs keep theirs and stand out.
+// day: how much there is of the day's own light, 1 all of it, and tint: its colour, for sun and sky are taken times it; lamps and signs keep theirs and stand out. ground: how much
+// more of it falls on the ground than from such a sky, so that one still sees the way.
 // stops: the picture, one is twice as bright, minus one half as bright. film: a colour laid over all of the picture, lamps and signs too, by `over` (0 none of it, 1 nothing else is seen).
-struct Light { float stops=0,day=1;std::array<float,3> tint{1,1,1},film{1,1,1};float over=0; };
+struct Light { float stops=0,day=1,ground=1;std::array<float,3> tint{1,1,1},film{1,1,1};float over=0; };
 struct Kind { const char* id;const char* title;const char* what;Light light; };
 inline constexpr Kind Kinds[]={
-    {"night","Night","Dark and blue. Lamps, signs and headlights stand out.",{.3f,.07f,{.55f,.72f,1.f}}},
-    {"evening","Evening","Low gold light, long before the dark.",{-.2f,.75f,{1.25f,.82f,.42f}}},
-    {"alarm","Alarm","Everything in red. Something has gone wrong.",{0,.3f,{1.3f,.16f,.1f},{1.f,.1f,.06f},.12f}},
-    {"frost","Frost","Cold, pale and bright.",{.3f,1.f,{.75f,.95f,1.25f}}},
-    {"gloom","Gloom","A day that never quite came.",{-.4f,.35f,{.85f,1.f,.95f}}},
+    {"night","Night","Dark and blue. Lamps, signs and headlights stand out.",{0,.06f,3.f,{.55f,.72f,1.f}}},
+    {"evening","Evening","Low gold light, long before the dark.",{-.2f,.75f,1.f,{1.25f,.82f,.42f}}},
+    {"alarm","Alarm","Everything in red. Something has gone wrong.",{0,.3f,2.f,{1.3f,.16f,.1f},{1.f,.1f,.06f},.05f}},
+    {"frost","Frost","Cold, pale and bright.",{.3f,1.f,1.f,{.75f,.95f,1.25f}}},
+    {"gloom","Gloom","A day that never quite came.",{0,.25f,1.5f,{.85f,1.f,.95f}}},
 };
 inline const Kind* find(const std::string& id){for(auto& k:Kinds)if(id==k.id)return &k;return nullptr;}
 }

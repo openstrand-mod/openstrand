@@ -8,13 +8,13 @@
 #include <mutex>
 #include <stdexcept>
 namespace mod::worldlight {
-bool same(const Light& a,const Light& b){return a.stops==b.stops&&a.day==b.day&&a.tint==b.tint&&a.over==b.over&&(a.over==0||a.film==b.film);}
+bool same(const Light& a,const Light& b){return a.stops==b.stops&&a.day==b.day&&a.ground==b.ground&&a.tint==b.tint&&a.over==b.over&&(a.over==0||a.film==b.film);}
 Light between(const Light& a,const Light& b,double t){
     t=std::clamp(t,0.,1.);if(t<=0)return a;if(t>=1)return b;
     const auto mix=[t](float x,float y){return float(double(x)+(double(y)-double(x))*t);};
     // The eye sees how many times brighter, not how much: half way from a day to a night of a hundredth is a tenth.
     const auto times=[t](float x,float y){return float(std::exp(std::log(std::max(1e-3,double(x)))*(1-t)+std::log(std::max(1e-3,double(y)))*t));};
-    Light l;l.stops=mix(a.stops,b.stops);l.over=mix(a.over,b.over);l.day=times(a.day,b.day);
+    Light l;l.stops=mix(a.stops,b.stops);l.over=mix(a.over,b.over);l.day=times(a.day,b.day);l.ground=times(a.ground,b.ground);
     // A light with no film has no colour for one: the other's stays while it comes or goes.
     for(size_t i=0;i<3;++i){l.tint[i]=times(a.tint[i],b.tint[i]);l.film[i]=a.over==0?b.film[i]:b.over==0?a.film[i]:mix(a.film[i],b.film[i]);}
     return l;}

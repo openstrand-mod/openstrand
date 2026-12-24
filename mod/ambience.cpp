@@ -6,13 +6,13 @@
 #include <cstring>
 namespace mod::ambience {
 void take(const uint8_t* state,float (&was)[Floats]){size_t n=0;for(auto& f:Fields){std::memcpy(was+n,state+f.at,size_t(f.count)*4);n+=f.count;}}
-bool Share::sound() const {if(!(day>=0&&day<=1))return false;for(float v:tint)if(!(v>=0&&v<=TintMost))return false;return true;}
+bool Share::sound() const {if(!(day>=0&&day<=1&&ground>=0&&ground<=GroundMost))return false;for(float v:tint)if(!(v>=0&&v<=TintMost))return false;return true;}
 void dim(uint8_t* state,const float (&was)[Floats],float weight,const Share& share,uint16_t parts){
     if(!share.sound()||share.whole()||!(weight>0))return;
     size_t n=0;for(auto& f:Fields)for(size_t i=0;i<f.count;++i,++n){if(!(f.part&parts))continue;
         float v;std::memcpy(&v,state+f.at+4*i,4);if(!std::isfinite(v))continue;
         // With the whole weight nothing is left of what was, and that may be anything: the state begins empty.
-        const float kept=weight>=1?0:was[n]*(1-weight),k=share.day*(f.colour?share.tint[i]:1);v=kept+(v-kept)*k;if(std::isfinite(v))std::memcpy(state+f.at+4*i,&v,4);}}
+        const float kept=weight>=1?0:was[n]*(1-weight),k=f.part==Ground?share.ground:share.day*(f.colour?share.tint[i]:1);v=kept+(v-kept)*k;if(std::isfinite(v))std::memcpy(state+f.at+4*i,&v,4);}}
 #ifdef _WIN32
 namespace {
 using Fn=void(*)(void*,uint8_t*,float,float,const float*);
