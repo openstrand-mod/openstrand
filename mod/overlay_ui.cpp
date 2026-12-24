@@ -458,9 +458,11 @@ void deeds(Pen& p,const Scene& s){
     const float k=p.k,mid=p.w/2;static std::vector<std::pair<std::string,std::string>> keys;if(!s.keys.empty())keys=s.keys;
     const float in=p.ease("deeds",s.keys.empty()?0.f:1.f,7,0);
     if(in>.01f&&!keys.empty()){float all=0;for(auto& b:keys)all+=std::max(26*k,p.wide(p.f.bold,15,b.first)+14*k)+p.wide(p.f.text,17,b.second)+34*k;
-        float x=mid-(all-26*k)/2;const float y=p.h-74*k;for(auto& b:keys){x+=p.cap(b.first,x,y,in)+9*k;p.text(p.f.text,17,x,y+1*k,fade(rgb(0xE6F0F6),in),b.second,0,0,true);x+=p.wide(p.f.text,17,b.second)+25*k;}}
+        // Between the game's spoken lines and its marks for what lies outside the picture, on glass so that it reads over grass and snow too.
+        float x=mid-(all-25*k)/2;const float y=p.h-96*k;p.glass(x-16*k,y-6*k,all-25*k+32*k,38*k,19*k,in);
+        for(auto& b:keys){x+=p.cap(b.first,x,y,in)+9*k;p.text(p.f.text,17,x,y+2.5f*k,fade(rgb(0xE6F0F6),in),b.second,0,0,true);x+=p.wide(p.f.text,17,b.second)+25*k;}}
     const float on=p.ease("gauge",s.gauge.on?1.f:0.f,6,0);static Gauge g;if(s.gauge.on)g=s.gauge;if(on<.01f)return;
-    const float speed=p.ease("kmh",float(g.kmh),9),y=p.h-190*k;const std::string n=std::to_string(int(speed+.5f));
+    const float speed=p.ease("kmh",float(g.kmh),9),y=p.h-198*k;const std::string n=std::to_string(int(speed+.5f));
     const float wide=p.wide(p.f.bold,52,n);p.text(p.f.bold,52,mid,y,fade(mix(rgb(0xF2F7FA),rgb(0xFFC27A),std::clamp(g.heat,0.f,1.f)),on),n,.5f,0,true);p.text(p.f.text,17,mid+wide/2+9*k,y+31*k,fade(rgb(0xA9BBC6),on),"km/h",0,0,true);
     if(g.metres>=0)p.text(p.f.text,18,mid,y+60*k,fade(rgb(0xCFE8F5),on),std::to_string(g.metres)+" m",.5f,0,true);
     // A thin line under it that fills as the jets burn.
