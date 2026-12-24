@@ -167,7 +167,7 @@ std::shared_ptr<const overlay::Plan> planOf(const jobs::Job& j){
             feet.push_back(f);continue;}
         if(!o.structure.empty()){add(s.at,0,0xff8ea0ac);continue;}
         if(!o.vehicle.empty()){add(s.at,0,0xffc4e36f);continue;}
-        if(!o.cargo.empty()){add(s.at,0,0xff73dcff);continue;}
+        if(!o.cargo.empty()){add(s.at,0,cargokinds::own(o.cargo)?0xff78a9ff:0xff73dcff);continue;}
         add(s.at,jobs::spawnBoss(s)?0.02:0,Coral);}
     for(auto& t:j.triggers)for(auto& a:t.actions)if(a.kind==jobs::ActionKind::BossTrap||a.kind==jobs::ActionKind::MuleTrap)add(a.at,a.kind==jobs::ActionKind::BossTrap?0.02:0,Coral);
     if(!j.start.anywhere){add(j.start.at,0,Green,false,true);way.push_back({j.start.at.x,j.start.at.z});}

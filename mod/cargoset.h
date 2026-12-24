@@ -1,7 +1,8 @@
 #pragma once
 // A job's own cargo in this game: each piece made once at its place when someone is near, known by the record the game made for
 // it, followed while it is carried or lies somewhere, and taken away when the run is over. A piece whose record is gone (broken,
-// recycled) is lost: it is not made again, and its number is never looked at again. Pure: the calls are the caller's.
+// recycled) is lost: it is not made again, and its number is never looked at again. Arms and gear may come back: a while after one was taken
+// or is gone another lies at its place, and what he took stays his until the run is over. Pure: the calls are the caller's.
 #include <array>
 #include <cmath>
 #include <cstdint>
@@ -10,10 +11,11 @@
 #include <string>
 #include <vector>
 namespace mod::cargoset {
-struct Want { std::string id;uint32_t hash=0;std::array<double,3> at{}; };                              // game axes
+struct Want { std::string id;uint32_t hash=0;std::array<double,3> at{};unsigned back=0; };              // game axes; back: seconds until there is another one, 0 never
 struct Seen { uint32_t index=0,hash=0;bool lying=false,carried=false;std::array<double,3> at{}; };      // a cargo record; carried: by this porter
 struct Piece { std::string id;std::array<double,3> at{};bool there=false,carried=false; };              // there: made; else where it will be
 constexpr double NearMetres=300,MatchMetres=6;constexpr uint64_t AppearMs=8000;constexpr unsigned MakesPerStep=2;
+constexpr unsigned AgainMost=20;   // so many times one comes back in a run
 constexpr double FallenMetres=30;   // never carried and this far under its place: it fell through the ground, and is made again
 struct Step { std::vector<Want> make;std::vector<uint32_t> remove;std::vector<Piece> pieces,found;std::vector<std::string> lost; };   // found: made since the last step, where it lies
 class Set {
@@ -21,10 +23,14 @@ public:
     // running: the run is under way (its cargo is made); false: whatever is left of it goes. Never with a table that could not be read.
     Step step(const std::vector<Want>&,bool running,const std::vector<Seen>&,const std::array<double,3>& porter,uint64_t now);
     bool idle() const {return mine_.empty();}
-    void forget(){mine_.clear();}
+    void forget(){mine_.clear();again_.clear();}
+    // A record that is the run's own: one it has, or one of a kind it waits for, at its place.
+    bool has(uint32_t index,uint32_t hash,const std::array<double,3>& at) const {
+        for(auto& [id,m]:mine_){if(m.lost)continue;if(m.index>=0?uint32_t(m.index)==index:m.want.hash==hash&&!m.before.count(index)&&std::hypot(at[0]-m.want.at[0],at[1]-m.want.at[1])<=MatchMetres)return true;}
+        return false;}
 private:
-    struct Mine { Want want;uint64_t at=0;int64_t index=-1;bool lost=false,moved=false;std::set<uint32_t> before; };   // before: records of its kind that were there already
-    std::map<std::string,Mine> mine_;
+    struct Mine { Want want;uint64_t at=0;int64_t index=-1;bool lost=false,moved=false,taken=false;uint64_t goneAt=0;std::set<uint32_t> before; };   // before: records of its kind that were there already; taken: another one has its place
+    std::map<std::string,Mine> mine_;std::map<std::string,unsigned> again_;
 };
 inline Step Set::step(const std::vector<Want>& wants,bool running,const std::vector<Seen>& seen,const std::array<double,3>& p,uint64_t now){
     Step s;std::map<uint32_t,const Seen*> by;for(auto& x:seen)by[x.index]=&x;
@@ -37,8 +43,19 @@ inline Step Set::step(const std::vector<Want>& wants,bool running,const std::vec
             else if(now>=m.at+AppearMs){m.lost=true;s.lost.push_back(id);}}
         else if(const auto x=by.find(uint32_t(m.index));x==by.end()||x->second->hash!=m.want.hash){m.lost=true;m.index=-1;s.lost.push_back(id);}
         else if(x->second->carried)m.moved=true;}
+    // One that comes back: what he has keeps its record under a name of its own, and the place is free.
+    if(running){std::map<std::string,Mine> kept;
+        for(auto it=mine_.begin();it!=mine_.end();){auto& m=it->second;
+            if(!m.want.back||m.taken||(!m.moved&&!m.lost)){++it;continue;}
+            if(!m.goneAt)m.goneAt=now;
+            auto& n=again_[it->first];if(now<m.goneAt+uint64_t(m.want.back)*1000||n>=AgainMost){++it;continue;}
+            ++n;if(!m.lost){m.taken=true;kept[it->first+"+"+std::to_string(n)]=m;}
+            it=mine_.erase(it);}
+        for(auto& k:kept)mine_[k.first]=std::move(k.second);}
     // No longer wanted, or wanted somewhere else (a draft being built): it goes, and comes again where it is wanted now.
-    if(running)for(auto it=mine_.begin();it!=mine_.end();){auto& m=it->second;const Want* w=nullptr;for(auto& x:wants)if(x.id==it->first)w=&x;
+    if(running)for(auto it=mine_.begin();it!=mine_.end();){auto& m=it->second;const Want* w=nullptr;
+        if(m.taken){if(m.lost)it=mine_.erase(it);else ++it;continue;}
+        for(auto& x:wants)if(x.id==it->first)w=&x;
         if((w&&w->hash==m.want.hash&&w->at==m.want.at)||(!m.lost&&m.index<0)){++it;continue;}
         if(!m.lost)s.remove.push_back(uint32_t(m.index));
         it=mine_.erase(it);}
@@ -49,7 +66,7 @@ inline Step Set::step(const std::vector<Want>& wants,bool running,const std::vec
             if(!m.lost&&m.index<0){++it;continue;}   // still on its way: it goes once it is here
             if(!m.lost)s.remove.push_back(uint32_t(m.index));
             it=mine_.erase(it);}
-        return s;}
+        again_.clear();return s;}
     for(auto& w:wants){
         auto it=mine_.find(w.id);
         if(it==mine_.end()){

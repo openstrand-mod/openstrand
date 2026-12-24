@@ -91,7 +91,7 @@ std::vector<scene::Object> objects(const jobs::Job& j){
             continue;}
         if(!e.force.empty()){auto& b=add(Kind::Force,e.id,e.spawn.at,e.spawn.spread,e.name);b.asset=e.force;b.group=e.group;b.yaw=float(e.yaw);b.tilt=e.tilt;b.options["strength"]=std::to_string(e.strength);continue;}
         if(!e.weather.empty()){auto& b=add(Kind::Weather,e.id,e.spawn.at,e.spawn.spread,e.name);b.asset=e.weather;b.group=e.group;continue;}
-        if(!e.cargo.empty()){auto& b=add(Kind::Cargo,e.id,e.spawn.at,1,e.name);b.asset=e.cargo;b.group=e.group;continue;}
+        if(!e.cargo.empty()){auto& b=add(Kind::Cargo,e.id,e.spawn.at,1,e.name);b.asset=e.cargo;b.group=e.group;if(cargokinds::own(e.cargo)){b.count=e.spawn.count;if(e.back)b.options["refill"]=std::to_string(e.back);}continue;}
         auto& o=add(Kind::Enemy,e.id,e.spawn.at,e.spawn.spread,e.name);
         o.asset=e.spawn.spawn;o.count=e.spawn.count;o.group=e.group;o.behaviour=spawnkinds::behaviourName(e.spawn.behaviour);
         for(auto& p:e.spawn.options.set){if(p.first=="yaw")o.yaw=float(std::atof(p.second.c_str()));else o.options[p.first]=p.second;}}
@@ -375,7 +375,9 @@ jobs::Job compose(const jobs::Job& given,const std::vector<scene::Object>& l,std
         case Kind::Weather:{if(!skykinds::find(o.asset))break;
             jobs::Object e;e.id=o.id;e.name=o.name;e.group=o.group;e.weather=o.asset;e.spawn.at=o.at;e.spawn.spread=whole(o.radius,skykinds::RadiusMin,skykinds::RadiusMax);j.objects.push_back(e);break;}
         case Kind::Cargo:{if(!cargokinds::find(o.asset))break;
-            jobs::Object e;e.id=o.id;e.name=o.name;e.group=o.group;e.cargo=o.asset;e.spawn.at=o.at;j.objects.push_back(e);break;}
+            jobs::Object e;e.id=o.id;e.name=o.name;e.group=o.group;e.cargo=o.asset;e.spawn.at=o.at;
+            if(cargokinds::own(o.asset)){e.spawn.count=std::clamp(o.count,1u,cargokinds::CountMax);if(const auto b=o.options.find("refill");b!=o.options.end()&&std::atoi(b->second.c_str())>0)e.back=unsigned(std::clamp(std::atoi(b->second.c_str()),int(cargokinds::BackMin),int(cargokinds::BackMax)));}
+            j.objects.push_back(e);break;}
         case Kind::Enemy:{const auto* k=spawnkinds::find(o.asset);if(!k)break;
             jobs::Object e;e.id=o.id;e.name=o.name;e.group=o.group;auto& a=e.spawn;a.kind=jobs::ActionKind::Spawn;a.spawn=k->name;a.at=o.at;
             a.count=std::max(1u,std::min(o.count,std::min(spawnkinds::CountMax,k->limit)));a.spread=whole(o.radius,0,unsigned(spawnkinds::SpreadMax));

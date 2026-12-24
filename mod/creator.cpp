@@ -32,6 +32,14 @@ const Text Texts[]={
     {"slipstream","A wind the way it points. Ride it for speed.",Wind,""},{"launch_pad","Throws whoever steps or drives on it. The arc shows how far.",Launch,""},{"cannon","Climb in, look where you want to go, and fire yourself there.",Mortar,"New"},
     {"timefall","Rain that ages what it touches.",Rain,""},{"storm","The heaviest timefall there is.",Storm,""},{"clear_sky","Holds the rain back here.",Sun,""},
     {"resins_small","The lightest crate.",Crate,""},{"resins","Light to carry.",Crate,""},{"metals","Heavy to carry.",Crate,""},{"ceramics","Heavy to carry.",Crate,""},{"chemicals","Middling to carry.",Crate,""},{"special_alloys","The heaviest crate.",Crate,""},{"chiral_crystals","Light, and worth picking up.",Crystal,""},
+    {"hematic_grenades","Sam's blood against BTs. Five in a case.",Grenade,"New"},{"grenades","Five in a case. They kill.",Grenade,"New"},{"stun_bombs","Knock out everyone near. Five in a case.",Bolt,"New"},{"smoke_grenades","Nobody sees you in it. Five in a case.",Storm,"New"},
+    {"handgun","It kills.",Pistol,"New"},{"anti_bt_handgun","Rounds of blood, for BTs.",Pistol,"New"},{"rifle","Kills people. With blood in it, BTs too.",Rifle,"New"},{"rifle_rubber","Rubber bullets: hurts, does not kill.",Rifle,"New"},
+    {"shotgun","Up close, nothing is stronger.",Rifle,"New"},{"shotgun_riot","Rubber bullets, up close.",Rifle,"New"},{"bola_gun","Ties people up from afar.",Bolas,"New"},{"maser_gun","A flash that knocks people out and stops vehicles.",Bolt,"New"},
+    {"sticky_gun","Pulls cargo to you, out of their hands too.",Strands,"New"},{"grenade_launcher","Grenades, further than anyone throws.",Rocket,"New"},{"rocket_launcher","Six rockets, for whatever is as tall as a tower.",Rocket,"New"},
+    {"quad_launcher","Twelve rockets, four at a time. Heavy.",Rocket,"New"},{"decoy","Whoever steals it is in for a surprise.",Crate,"New"},
+    {"blood_bag","Fills up your blood by itself. For everyone who fights with it.",BloodBag,"New"},{"climbing_anchors","A rope down a cliff. Five in a case.",Anchor,"New"},{"carry_ladder","Up a cliff or over a gap, wherever you like.",Ladder,"New"},
+    {"pcc","Build a bridge, a shelter or a zip-line with it, right there.",Hammer,"New"},{"floating_carrier","Loads of cargo that float along behind you.",Cart,"New"},{"power_skeleton","Carry far more.",Exo,"New"},{"speed_skeleton","Run far faster.",Exo,"New"},
+    {"terrain_skeleton","Firm on rocks, in snow and in rivers.",Exo,"New"},{"repair_spray","Mends the containers you carry.",Spray,"New"},
     {"mule","Wants your cargo, and throws spears to get it.",Mule,""},{"demens","Like a MULE, but shoots to kill.",Mule,"Deadly"},{"mule_friendly","A MULE on your side.",Mule,""},{"soldier","A skeleton soldier from the trenches.",Soldier,""},
     {"soldier_ww2","A skeleton soldier from the ruined city.",Soldier,""},{"soldier_vn","A skeleton soldier from the jungle.",Soldier,""},{"soldier_afg","A skeleton soldier from the desert.",Soldier,""},
     {"gazer","Drifts about and listens. Hold your breath.",Bt,""},{"jellyfish","Floats, and bursts when touched.",Jellyfish,""},{"btarea","Timefall and BTs all around this place.",Bt,""},{"hands","Reach out of the tar and pull you in. Needs a BT area.",Hands,""},
@@ -98,7 +106,7 @@ std::string facts(const Kind& k){
 const auto* x=spawnkinds::find(k.id);
     if(x){if(x->limit>1)v={"How many","Spread"};int ways=0;for(auto b:{spawnkinds::Behaviour::Roam,spawnkinds::Behaviour::Hold,spawnkinds::Behaviour::Toward})ways+=spawnkinds::allows(*x,b);ways+=scenejob::follows(k.id);if(ways>1)v.push_back("What it does");
         for(auto& q:Options)if(offered(q,k.id,{},spawnkinds::allows(*x,spawnkinds::Behaviour::Roam)?spawnkinds::Behaviour::Roam:spawnkinds::Behaviour::Hold))v.push_back(q.label);}
-    else if(k.shelf=="Vehicles")v={"Facing","Jets","Wings","Hovers","Wheels"};else if(k.shelf=="Structures")v={"Facing"};else if(const auto* fk=forcekinds::find(k.id)){v={"Size","Strength"};if(fk->aimed)v.push_back("Facing");if(fk->id==forcekinds::Id::Pad)v.push_back("Steepness");}else if(sceneryShelf(k.shelf)){const auto* f=scenerykinds::family(k.id.substr(5));v={f?"Which of "+std::to_string(f->count):"Which one","Facing","Height","Tilt","In a row"};}else if(k.shelf=="Weather")v={"Size"};else if(k.id=="patrol")v={"At the end of it"};else if(k.id=="message")v={"The words","Size"};else if(k.shelf=="Songs")v={"Which song","Size"};else if(k.shelf=="The job"||k.shelf=="Compete")v={"Size"};
+    else if(k.shelf=="Vehicles")v={"Facing","Jets","Wings","Hovers","Wheels"};else if(k.shelf=="Structures")v={"Facing"};else if(cargokinds::own(k.id))v={"How many","Comes back after"};else if(const auto* fk=forcekinds::find(k.id)){v={"Size","Strength"};if(fk->aimed)v.push_back("Facing");if(fk->id==forcekinds::Id::Pad)v.push_back("Steepness");}else if(sceneryShelf(k.shelf)){const auto* f=scenerykinds::family(k.id.substr(5));v={f?"Which of "+std::to_string(f->count):"Which one","Facing","Height","Tilt","In a row"};}else if(k.shelf=="Weather")v={"Size"};else if(k.id=="patrol")v={"At the end of it"};else if(k.id=="message")v={"The words","Size"};else if(k.shelf=="Songs")v={"Which song","Size"};else if(k.shelf=="The job"||k.shelf=="Compete")v={"Size"};
     if(k.id!="patrol"&&k.id!="message"&&k.id!="start"&&k.id!="finish"&&k.id!="capture")v.push_back("Name");
     std::string s;for(auto& i:v)s+=(s.empty()?"":"|")+i;return s;}
 }
@@ -109,7 +117,7 @@ std::string songName(unsigned id){for(auto& s:known())if(s.id==id)return s.title
 const std::vector<overlay::Shelf>& shelves(){
     static size_t with=size_t(-1);static std::vector<overlay::Shelf> v;
     if(with==known().size()&&!stale)return v;
-    with=known().size();stale=false;v=[]{std::vector<overlay::Shelf> s{{"Begin with",Wand,Ice,0},{"The job",Flag,Ice,0},{"Compete",Capture,Amber,0},{"Scenes",Layers,Mint,0},{"Cargo",Crate,Gold,0},{"Vehicles",Truck,Mint,0},{"Forces",Vortex,Violet,0},{"Structures",Shelter,Clay,0},{"Ruins",Ruin,SceneryTints[0],0},{"Buildings",House,SceneryTints[1],0},{"Camps",Tent,SceneryTints[2],0},{"Things",Car,SceneryTints[3],0},{"Nature",Cliff,SceneryTints[4],0},{"Weather",Rain,Sky,0},{"Songs",Note,Leaf,0},
+    with=known().size();stale=false;v=[]{std::vector<overlay::Shelf> s{{"Begin with",Wand,Ice,0},{"The job",Flag,Ice,0},{"Compete",Capture,Amber,0},{"Scenes",Layers,Mint,0},{"Cargo",Crate,Gold,0},{cargokinds::Arms,Rifle,Clay,0},{cargokinds::Gear,Exo,Mint,0},{"Vehicles",Truck,Mint,0},{"Forces",Vortex,Violet,0},{"Structures",Shelter,Clay,0},{"Ruins",Ruin,SceneryTints[0],0},{"Buildings",House,SceneryTints[1],0},{"Camps",Tent,SceneryTints[2],0},{"Things",Car,SceneryTints[3],0},{"Nature",Cliff,SceneryTints[4],0},{"Weather",Rain,Sky,0},{"Songs",Note,Leaf,0},
         {"Enemies",Mule,Coral,0},{"BTs",Bt,Violet,0},{"War machines",Tank,Rose,0},{"Bosses",Titan,Blood,0}};
         for(auto& k:kinds())for(auto& x:s)x.count+=x.name==k.shelf;
         s.erase(std::remove_if(s.begin(),s.end(),[](auto& x){return !x.count;}),s.end());
@@ -159,7 +167,7 @@ std::vector<Kind>& table(){
             {"scene:square","Bombed square","Broken house fronts, rubble, and soldiers in it.","",Ruin,Mint,"Scenes"}};
         constexpr uint32_t Crates[]={rgb(0xF2C14E),rgb(0xF2A33C),rgb(0xB9C7D6),rgb(0xE6DCC8),rgb(0x9BD770),rgb(0xD49BE8),rgb(0xF6E27A)};size_t n=0;
         auto add=[&](const std::string& id,const std::string& name,const char* shelf,uint32_t tint){const auto* t=textOf(id);k.push_back({id,name,t?t->text:"",t?t->tag:"",t?t->icon:uint16_t(Blank),tint,shelf});};
-        for(auto& c:cargokinds::Kinds)add(c.name,c.title,"Cargo",Crates[n++%7]);
+        for(auto& c:cargokinds::Kinds)add(c.name,c.title,c.shelf,!c.own()?Crates[n++%7]:c.shelf==cargokinds::Arms?Clay:Mint);
         for(auto& c:vehiclekinds::Kinds)add(c.name,c.title,"Vehicles",Mint);
         for(auto& c:forcekinds::Kinds)add(c.name,c.title,"Forces",Violet);
         for(auto& c:buildkinds::Kinds)if(std::string(c.name)!="ladder")add(c.name,c.title,"Structures",Clay);   // a ladder set down like this is not to be seen (live bld1)
@@ -552,7 +560,11 @@ std::vector<Setting> settings(const jobeditor::Editor& e){
         if(f->aimed)facing(f->id==I::Pad?"Which way it throws.":f->id==I::Cannon?"Which way it points. Whoever is in it aims where they like.":"Which way the wind blows.");
         if(forcekinds::steep(f->id))r.number("Steepness","tilt",o->tilt,0,int(forcekinds::TiltMax),"\xc2\xb0","Flat and far, or straight up. 45\xc2\xb0 goes the furthest.",5);
         break;}
-    case K::Cargo:break;
+    case K::Cargo:{if(!cargokinds::own(o->asset))break;
+        r.number("How many","count",int(o->count),1,int(cargokinds::CountMax),"","They lie around the place. Everyone finds their own: nobody takes yours.",1);
+        const auto i=o->options.find("refill");const int back=i==o->options.end()?0:std::atoi(i->second.c_str());
+        r.number("Comes back after","refill",back,0,int(cargokinds::BackMax)," s","Another one lies there so long after you took one.",back>=60?30:10,back>0);if(!back)r.v.back().look.value="Never";
+        break;}
     case K::Patrol:{std::string mode="loop";for(auto& p:j.paths)if(o->id.rfind(p.id+".",0)==0)mode=jobs::pathModeName(p.mode);
         r.choice("At the end of it","route",mode,{{"loop","Round again"},{"pingpong","Back the same way"},{"once","Stays there"}},"What it does when it has walked the whole route.");break;}
     case K::Enemy:{

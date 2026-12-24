@@ -180,6 +180,7 @@ namespace mod_runtime {
                 uint64_t manager=0;if(!sampler->read(cargoManagerSlot,&manager,8)||!manager)return std::vector<mod::cargo::Record>{};
                 bool whole=false;auto r=cargoSnap.take(*sampler,manager,cargoManagerVtable,mod::nowMs(),mod::activeTimers().cargoFullScanMs,&whole);(void)full;
                 if(!r.empty())worldCargoMark(r,whole);
+                if(!jobGearSet.idle())r.erase(std::remove_if(r.begin(),r.end(),[this](const mod::cargo::Record& x){return jobGearSet.has(x.index,x.hash,x.position);}),r.end());   // arms and gear of a job are each player's own
                 // A start from the host's save names its gear in the first hello (joiner cargo): the case type of the records that can be gear.
                 if(!config.joinerOrigin.empty())for(auto& x:r)if(!x.mission&&mod::cargo::gearKind(mod::cargo::kind(x))&&x.def&&x.caseType==mod::cargo::NoCase){
                     uint8_t c=0;if(sampler->read(x.def+mod::game::DSGameBaggageListItem::TypeOfCase,&c,1))x.caseType=c;}

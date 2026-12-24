@@ -770,38 +770,52 @@ bool flycamAllowed(Runtime& r){return r.inWorldNow()&&!(r.cache.local.flags&(ds:
     double Runtime::jobGround(const std::array<double,3>& at){
         const auto g=groundUnder(at[0],at[1],at[2]);return g.found&&std::fabs(g.z-at[2])<4?double(g.z):at[2];}
     // The loaded run's own cargo: made at its places once the run is under way (the convoy's host makes it, the others see it as
-    // any case set down), followed, and taken away when the run is over. What Runner is told: jobCargo.
+    // any case set down), followed, and taken away when the run is over. What Runner is told: jobCargo. Arms and gear: every game makes
+    // its own, which the others never hear of (jobGearSet; the case ledger leaves it out, mod_runtime_cases.cpp).
     void Runtime::tickJobCargo(uint64_t now){
         if(now<jobCargoAt+500||!sampler)return;
         jobCargoAt=now;
         const mod::jobs::Job* job=nullptr;bool host=true,alone=true,draft=false;uint64_t run=0;
+        const auto any=[](const mod::jobs::Job& j){return mod::jobs::ownCargo(j)||mod::jobs::gearOf(j);};
         if(jobGlue&&jobGlue->runner()){using S=mod::jobs::State;const auto& r=*jobGlue->runner();const auto st=r.state();
-            if((st==S::Held||st==S::Running||st==S::Suspended)&&mod::jobs::ownCargo(r.job()))job=&r.job();
+            if((st==S::Held||st==S::Running||st==S::Suspended)&&any(r.job()))job=&r.job();
             run=jobGlue->serial();host=jobGlue->mayHost();alone=r.team()==0;}
-        if(!job&&flyShowsAll()&&mod::jobs::ownCargo(editor->draft())){job=&editor->draft();draft=host=alone=true;run=0;}   // looked at while it is built
-        if(job&&run!=jobCargoRun){if(jobCargoSet.idle())jobCargoRun=run;else job=nullptr;}   // the last run's goes first
+        if(!job&&flyShowsAll()&&any(editor->draft())){job=&editor->draft();draft=host=alone=true;run=0;}   // looked at while it is built
+        if(job&&run!=jobCargoRun){if(jobCargoSet.idle()&&jobGearSet.idle())jobCargoRun=run;else job=nullptr;}   // the last run's goes first
         if(!job||draft)jobCargo.reset();
-        if((!job&&jobCargoSet.idle())||(!inWorldNow()&&!flyEditing))return;
+        if(!job)jobGearThere.clear();
+        if((!job&&jobCargoSet.idle()&&jobGearSet.idle())||(!inWorldNow()&&!flyEditing))return;
         const auto anchor=anchorNow();uint64_t manager=0;
         if(!anchor.entity||!cargoManagerSlot||!sampler->read(cargoManagerSlot,&manager,8)||!manager)return;
         if(!cargoCreate||!cargoDelete){if(!jobCargoNoted){jobCargoNoted=true;note("JOBCARGO cargo cannot be made in this game build\n");}return;}
         const auto& table=cargoSnap.take(*sampler,manager,cargoManagerVtable,now,mod::activeTimers().cargoFullScanMs);
         const auto carried=mod::carry::readCarried(*sampler,anchor.entity,sampler->base+mod::carry::ComponentVtable,manager);
         if(table.empty()||!carried)return;
-        std::vector<mod::cargoset::Want> wants;
+        std::vector<mod::cargoset::Want> wants,gear;
         const auto held=draft&&editor->dragging()?editor->selected():std::vector<std::string>();   // away until it is let go
-        if(job)for(auto& o:job->objects)if(const auto* k=mod::cargokinds::find(o.cargo);k&&std::find(held.begin(),held.end(),o.id)==held.end()){const auto& p=o.spawn.at;wants.push_back({o.id,k->hash,{p.x,p.z,p.y}});}
+        if(job)for(auto& o:job->objects)if(const auto* k=mod::cargokinds::find(o.cargo);k&&std::find(held.begin(),held.end(),o.id)==held.end()){const auto& p=o.spawn.at;
+            if(!k->own()){wants.push_back({o.id,k->hash,{p.x,p.z,p.y}});continue;}
+            const unsigned n=std::max(1u,o.spawn.count);const double round=n>1?.45+.16*n:0;   // several lie in a ring
+            for(unsigned i=0;i<n;++i){const double a=6.28318530718*i/n;gear.push_back({i?o.id+"#"+std::to_string(i+1):o.id,k->hash,{p.x+std::sin(a)*round,p.z+std::cos(a)*round,p.y},o.back});}}
         std::vector<mod::jobs::Sample::Piece> pieces;auto point=[](const std::array<double,3>& p){return mod::jobs::Point{p[0],p[2],p[1]};};
+        std::set<uint32_t> with;for(auto& c:*carried)with.insert(c.index);
+        std::vector<mod::cargoset::Seen> seen;for(auto& r:table)seen.push_back({r.index,r.hash,mod::cargo::location(r)==mod::cargo::InWorld,with.count(r.index)>0,r.position});
+        const auto eye=flyEditing?flycamView.at:anchor.pose.position;
+        const auto create=[&](const mod::cargoset::Want& w){mod::puppet::Transform t;t.position=w.at;t.position[2]=jobGround(w.at)+0.3;t.rotation={1,0,0,0,1,0,0,0,1};cargoCreate(w.hash,t);};
+        if(!gear.empty()||!jobGearSet.idle()){const auto step=jobGearSet.step(gear,job!=nullptr,seen,eye,now);
+            for(auto i:step.remove){cargoDelete(i);note(("JOBGEAR record "+std::to_string(i)+" taken away\n").c_str());}
+            for(auto& w:step.make){create(w);note(("JOBGEAR "+w.id+" asked for\n").c_str());}
+            jobGearThere.clear();for(auto& f:step.pieces)if(f.there&&!f.carried)jobGearThere.insert(f.id.substr(0,f.id.find('#')));
+            for(auto& f:step.found)note(("JOBGEAR "+f.id+" is there\n").c_str());
+            for(auto& id:step.lost)note(("JOBGEAR "+id+" is used up or gone\n").c_str());}
+        if(wants.empty()&&jobCargoSet.idle())return;
         if(!host){   // the host's pieces have records of their own here: told by their kind
             std::map<uint32_t,unsigned> have;for(auto& c:*carried)++have[c.hash];
             for(auto& w:wants){auto& n=have[w.hash];const bool with=n>0;if(with)--n;pieces.push_back({point(with?anchor.pose.position:w.at),with,with});}
             jobCargo=pieces;return;}
-        std::set<uint32_t> with;for(auto& c:*carried)with.insert(c.index);
-        std::vector<mod::cargoset::Seen> seen;for(auto& r:table)seen.push_back({r.index,r.hash,mod::cargo::location(r)==mod::cargo::InWorld,with.count(r.index)>0,r.position});
-        const auto step=jobCargoSet.step(wants,job!=nullptr,seen,flyEditing?flycamView.at:anchor.pose.position,now);
+        const auto step=jobCargoSet.step(wants,job!=nullptr,seen,eye,now);
         for(auto i:step.remove){cargoDelete(i);note(("JOBCARGO record "+std::to_string(i)+" taken away\n").c_str());}
-        for(auto& w:step.make){mod::puppet::Transform t;t.position=w.at;t.position[2]=jobGround(w.at)+0.3;t.rotation={1,0,0,0,1,0,0,0,1};cargoCreate(w.hash,t);
-            note(("JOBCARGO "+w.id+" asked for\n").c_str());}
+        for(auto& w:step.make){create(w);note(("JOBCARGO "+w.id+" asked for\n").c_str());}
         // Where each lies: when it comes, and again when it has come to rest somewhere else.
         for(auto& f:step.pieces)if(f.there&&!f.carried){auto& l=jobCargoLies[f.id];const double moved=std::hypot(f.at[0]-l.said[0],f.at[1]-l.said[1],f.at[2]-l.said[2]),still=std::hypot(f.at[0]-l.last[0],f.at[1]-l.last[1],f.at[2]-l.last[2]);l.last=f.at;
             if(moved>0.3&&still<0.05){l.said=f.at;char b[160];std::snprintf(b,sizeof b,"JOBCARGO %s lies at %.2f %.2f %.2f\n",f.id.c_str(),f.at[0],f.at[1],f.at[2]);note(b);}}

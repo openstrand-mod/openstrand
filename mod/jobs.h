@@ -28,7 +28,7 @@ namespace mod::jobs {
 // count, place, behaviour, spread, options, and the player's name and group for it); a trigger's `place` action names
 // them. A document of formats 1 to 3 is read once more: a `spawn` action becomes an object with a `place` (objects
 // "o1", "o2", ... in the order met), and it is written as format 4 from then on.
-constexpr unsigned Format=5,FormatFirst=1,FormatPlain=4;   // 5 only for a job with forces, machines or powers: without them it is written as 4, so its rules keep their digest
+constexpr unsigned Format=5,FormatFirst=1,FormatPlain=4;   // 5 only for a job with forces, machines, powers, arms or gear: without them it is written as 4, so its rules keep their digest
 constexpr size_t BytesMax=65536;                       // a document, UTF-8
 constexpr size_t CheckpointsMax=200,AreasMax=64,StagesMax=32,ObjectivesMax=8,RestrictionsMax=16,TriggersMax=500,ActionsMax=8;
 constexpr size_t ObjectsMax=1000,PathsMax=16,GiveMax=4,CornersMin=3,CornersMax=32,NameMax=48,TextMax=280,MessageMax=120,IdMax=16,AuthorKeyMax=128;
@@ -150,12 +150,13 @@ inline bool canWait(WhenKind k){return k==WhenKind::Enter||k==WhenKind::Checkpoi
 // are not used). name and group are the player's own and not part of the rules.
 // A structure (buildkinds.h) has only its kind (`structure`), its place and its facing: it stands while the job is loaded and no trigger names it.
 // So does a piece of the game's own scenery (scenerykinds.h, `structure` "scenery:PIECE"), which can also be raised (lift, decimetres) and tilted (degrees, its front up).
-// Cargo (cargokinds.h, `cargo`) likewise: it lies at its place once the run is under way, and only it counts for a delivery.
+// Cargo (cargokinds.h, `cargo`) likewise: it lies at its place once the run is under way, and only it counts for a delivery. Arms and gear are cargo too, but
+// each player's own: `spawn.count` pieces of it, there again `back` seconds after somebody took one (0: once), and never for a delivery.
 // A vehicle (vehiclekinds.h, `vehicle`) stands there from then on too, facing `yaw`.
 // Weather (skykinds.h, `weather`) hangs over its place from then on, `spawn.spread` metres around.
 // A force (forcekinds.h, `force`): a place that pulls, `spawn.spread` metres around, as strong as `strength` says; a wind and a pad point along `yaw`, a pad up by `tilt`.
 struct Machine { unsigned jets=0,wheels=forcekinds::WheelsOwn;bool wings=false,hover=false,changes=false;unsigned train=0;bool plain() const {return !jets&&!wings&&!hover&&!train&&wheels==forcekinds::WheelsOwn;} };   // what a vehicle has besides its engine; changes: one of it at a time, a press goes on to the next (changer.h)
-struct Object { std::string id,name,group;Action spawn;std::string structure,cargo,vehicle,weather,force;unsigned yaw=0,strength=0;int lift=0,tilt=0;Machine machine;bool fixed() const {return !structure.empty()||!cargo.empty()||!vehicle.empty()||!weather.empty()||!force.empty();} };
+struct Object { std::string id,name,group;Action spawn;std::string structure,cargo,vehicle,weather,force;unsigned yaw=0,strength=0,back=0;int lift=0,tilt=0;Machine machine;bool fixed() const {return !structure.empty()||!cargo.empty()||!vehicle.empty()||!weather.empty()||!force.empty();} };
 // What stands by itself: a building or a piece of scenery this build knows, and about its size on the ground.
 inline bool standing(const std::string& asset){return buildkinds::find(asset)||scenerykinds::find(asset);}
 inline float standingRadius(const std::string& asset){if(const auto* b=buildkinds::find(asset))return b->radius;if(const auto* s=scenerykinds::find(asset))return s->radius();return 1;}
@@ -198,6 +199,7 @@ unsigned weatherOf(const Job&);
 unsigned forcesOf(const Job&);
 std::vector<std::string> kindsOf(const Job&);   // whom it places, enemies and bosses: each kind once
 bool wild(const Job&);           // it has forces, machines, powers, gates, rising tar or monsters that are led
+unsigned gearOf(const Job&);     // its arms and gear, each player's own (cargokinds.h): how many things, not pieces
 bool outlastOf(const Job&);
 double tarLevel(const Job&,uint64_t ms);   // how high the tar stands so long after the run began (y up)
 double tarSpread(const Job&,uint64_t ms);  // how far from the start it has come

@@ -54,6 +54,8 @@ int main(int n,char** a){
     if(what=="song"){s.begin("start:delivery",0,-30);s.go("put song:21 10 100 20");s.go("sel none");s.go("set song 22");s.go("sel "+s.e.draft().areas.back().id);s.v.say="placed Don't Be So Serious";s.v.good=true;s.v.saidAt=1;}
     // The game's own scenery: a shelf of it, a card, one that stands there with its settings, and one in the hand.
     if(what=="ruins"||what=="nature"||what=="camps"||what=="buildings"||what=="things"){s.begin("start:delivery",0,-30);s.go("sel none");s.hand.hold(what=="ruins"?"look:ruined_mall":what=="nature"?"look:rock":what=="camps"?"look:camp_tent":what=="buildings"?"look:hospital":"look:wreck");s.hand.open(true);}
+    if(what=="arms"||what=="gear"){s.begin("start:delivery",0,-30);s.go("sel none");s.hand.hold(what=="arms"?"rifle":"speed_skeleton");s.hand.open(true);}
+    if(what=="armschosen"){s.begin("start:delivery",0,-30);s.go("sel none");s.go("put quad_launcher 10 100 20");s.go("set count 3");s.go("set refill 60");}
     if(what=="forces"||what=="pad"||what=="machine"||what=="powers"){s.begin("start:race",0,-30);s.go("sel none");
         for(auto l:{"put launch_pad -10 100 -26","set yaw 40","set strength 60","put well 22 100 14","put slipstream -34 100 6","set yaw 60","put updraft 2 100 22","put truck 6 100 -30","set yaw 20","set jets 26","set wings 1","set wheels 30","sel none"})s.go(l);
         if(what=="pad")s.go("sel o1");if(what=="machine")s.go("sel o5");if(what=="powers"){s.go("set leap 80");s.go("set glide 1");}}

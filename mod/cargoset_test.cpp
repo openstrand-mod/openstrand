@@ -22,6 +22,16 @@ int main(){
     {Set d;const std::vector<Want> was{{"o1",7,{10,0,0}},{"o2",7,{20,0,0}}};a=d.step(was,true,{},{0,0,0},0);std::vector<Seen> l{{3,7,true,false,{10,0,0}},{4,7,true,false,{20,0,0}}};a=d.step(was,true,l,{0,0,0},100);CHECK(a.pieces[0].there&&a.pieces[1].there);
      const std::vector<Want> now{{"o1",7,{50,0,0}}};a=d.step(now,true,l,{0,0,0},200);CHECK(a.remove==std::vector<uint32_t>({3,4})&&a.make.size()==1&&a.make[0].at[0]==50);
      a=d.step({},true,{},{0,0,0},300);CHECK(a.remove.empty()&&!d.idle());a=d.step({},true,{{9,7,true,false,{50,0,0}}},{0,0,0},400);CHECK(a.remove.empty()||a.remove==std::vector<uint32_t>{9});a=d.step({},true,{{9,7,true,false,{50,0,0}}},{0,0,0},500);CHECK(d.idle());}
+    // Arms: one taken comes back after a while, and again; what he took is his until the run is over. One used up comes back too; without `back` nothing does.
+    {Set g;const std::vector<Want> w2{{"o1",7,{10,0,0},30},{"o2",8,{20,0,0}}};a=g.step(w2,true,{},{0,0,0},1000);std::vector<Seen> l{{3,7,true,false,{10,0,0}},{4,8,true,false,{20,0,0}}};CHECK(g.has(77,7,{11,0,0})&&!g.has(77,7,{30,0,0})&&!g.has(77,9,{10,0,0}));
+     a=g.step(w2,true,l,{0,0,0},1500);CHECK(a.pieces[0].there&&g.has(3,7,{500,0,0})&&g.has(4,8,{0,0,0})&&!g.has(5,7,{10,0,0}));
+     l[0].carried=l[1].carried=true;l[0].lying=l[1].lying=false;a=g.step(w2,true,l,{0,0,0},2000);CHECK(a.make.empty()&&a.pieces[0].carried);
+     a=g.step(w2,true,l,{0,0,0},31000);CHECK(a.make.empty());a=g.step(w2,true,l,{0,0,0},32000);CHECK(a.make.size()==1&&a.make[0].id=="o1"&&a.remove.empty());
+     l.push_back({9,7,true,false,{10,0,0}});a=g.step(w2,true,l,{0,0,0},32500);CHECK(a.pieces[0].there&&!a.pieces[0].carried&&g.has(3,7,{0,0,0})&&g.has(9,7,{0,0,0}));
+     l.erase(l.begin());a=g.step(w2,true,l,{0,0,0},33000);CHECK(!g.has(3,7,{0,0,0})&&a.make.empty()&&a.lost.size()==1);     // the first one is used up: nothing comes for it, the second lies there
+     l.pop_back();a=g.step(w2,true,l,{0,0,0},34000);CHECK(a.lost==std::vector<std::string>{"o1"}&&a.make.empty());a=g.step(w2,true,l,{0,0,0},64000);CHECK(a.make.size()==1);   // gone without being carried
+     l.push_back({12,7,true,false,{10,0,0}});a=g.step(w2,true,l,{0,0,0},64500);l.back().carried=true;l.back().lying=false;a=g.step(w2,true,l,{0,0,0},65000);
+     a=g.step({},false,l,{0,0,0},66000);CHECK(a.remove==std::vector<uint32_t>({12,4})&&g.idle());}
     if(!failures)std::puts("cargoset: made near, told from his own, followed, not made twice, taken away");
     return failures?1:0;
 }

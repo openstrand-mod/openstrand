@@ -15,7 +15,7 @@ std::vector<Vec3> places(const jobs::Job& j){
     v.push_back(of(j.start.at));auto add=[&](const jobs::Point& p){const Vec3 q=of(p);if(flat(q,v[0])<=ReachMetres&&std::none_of(v.begin(),v.end(),[&](const Vec3& o){return flat(o,q)<18;}))v.push_back(q);};
     // The checkpoints in their order; everything else where it is met: the nearest one next.
     std::vector<jobs::Point> rest;for(auto& a:j.areas)if(a.capture&&a.circle)rest.push_back(a.at);
-    for(auto& o:j.objects)if(!o.cargo.empty())rest.push_back(o.spawn.at);
+    for(auto& o:j.objects)if(!o.cargo.empty()&&!cargokinds::own(o.cargo))rest.push_back(o.spawn.at);
     for(auto& o:j.objects)if(o.cargo.empty()&&!o.fixed()&&o.vehicle.empty()&&o.weather.empty())rest.push_back(o.spawn.at);
     if(j.checkpoints.empty())while(!rest.empty()&&v.size()<10){const Vec3 last=v.back();auto n=std::min_element(rest.begin(),rest.end(),[&](const jobs::Point& a,const jobs::Point& b){return flat(of(a),last)<flat(of(b),last);});add(*n);rest.erase(n);}
     else for(auto& c:j.checkpoints)if(v.size()<14)add(c.at);

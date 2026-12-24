@@ -105,6 +105,7 @@ std::string bossUnavailable(unsigned k){
 }
 // The placeable assets (assets.h): bosses and enemies today; structures and props later join the same list and picker.
 size_t spawnKinds(){return assets::count();}
+const std::string ArmsFull="at most 60 of arms and gear";
 constexpr unsigned RowMax=60;
 // Whether a thing was put on top of a piece of scenery: over its box, and off its ground.
 bool restsOn(const scene::Object& o,const scene::Object& base){
@@ -959,6 +960,11 @@ std::optional<Result> Editor::settingEdit(const std::vector<std::string>& w,uint
             std::string mark=k;for(auto& id:keep){mark+=" "+id;}
             if(!(mark==setKey_&&now&&now<setAt_+1500&&!undo_.empty())){remember();}
             setKey_=mark;setAt_=now;draft_=scenejob::compose(draft_,s.objects());const auto held=selected_;changed();selected_=held;return done(k+" "+value);}
+        if(k=="refill"){if(!num||*num<0||*num>cargokinds::BackMax)return refuse("refill: 0 to 600 seconds, 0 for never");   // arms and gear: there again so long after somebody took one
+            if(!s.change(keep,"",[&](scene::Object& o){if(o.kind!=K::Cargo||!cargokinds::own(o.asset))return;if(*num==0)o.options.erase(k);else o.options[k]=std::to_string(std::max<int64_t>(*num,cargokinds::BackMin));}))return done("nothing to change");
+            std::string mark=k;for(auto& id:keep){mark+=" "+id;}
+            if(!(mark==setKey_&&now&&now<setAt_+1500&&!undo_.empty())){remember();}
+            setKey_=mark;setAt_=now;draft_=scenejob::compose(draft_,s.objects());const auto held=selected_;changed();selected_=held;return done(*num?"comes back after "+value+" s":std::string("does not come back"));}
         if(k=="size"||k=="count"||k=="yaw"){if(!num)return refuse(k+" is a number");auto edit=sceneEdit({k=="yaw"?"face":k,value},now);return edit;}
         if(k=="capture"){if(!whole(0,1))return refuse("capture: 0 or 1");any=s.change(keep,"",[&](scene::Object& o){if(o.kind==K::Area)o.asset=*num?"capture":"";});line=*num?"whoever holds it alone scores":"no longer a capture zone";}
         else if(k=="behaviour"&&value=="follow"){   // who walks comes for him from wherever he is (move.mode follow) and fights on his own from FollowEngageM on. Not alerted: that only searches (live wu1)
@@ -1140,13 +1146,13 @@ std::optional<Result> Editor::sceneEdit(const std::vector<std::string>& w,uint64
         const kits::Kit* k=nullptr;for(auto& x:kits_)if("kit:"+x.id==w[1])k=&x;
         if(!k)return refuse("you have no "+w[1].substr(4)+" of your own");
         if(n.size()!=3)return refuse("put kit:ID X Y Z");
-        std::vector<std::string> ids;unsigned enemies=0,cargo=jobs::ownCargo(draft_),cars=jobs::vehiclesOf(draft_),sky=jobs::weatherOf(draft_),forces=jobs::forcesOf(draft_);size_t areas=draft_.areas.size(),cps=draft_.checkpoints.size();
+        std::vector<std::string> ids;unsigned enemies=0,cargo=jobs::ownCargo(draft_),gear=jobs::gearOf(draft_),cars=jobs::vehiclesOf(draft_),sky=jobs::weatherOf(draft_),forces=jobs::forcesOf(draft_);size_t areas=draft_.areas.size(),cps=draft_.checkpoints.size();
         for(auto o:k->things){using K=scene::Kind;
             const bool known=o.kind==K::Area?o.asset.empty()||o.asset=="capture":o.kind==K::Checkpoint?true:o.kind==K::Weather?skykinds::find(o.asset)!=nullptr:o.kind==K::Force?forcekinds::find(o.asset)!=nullptr:o.kind==K::Vehicle?vehiclekinds::find(o.asset)!=nullptr:o.kind==K::Cargo?cargokinds::find(o.asset)!=nullptr:o.kind==K::Structure?jobs::standing(o.asset):[&]{const auto* e=spawnkinds::find(o.asset);return e&&spawnkinds::ready(*e);}();
             if(!known)return refuse("this build cannot place the "+(o.asset.empty()?std::string("thing"):o.asset)+" in it");
-            enemies+=o.kind==K::Enemy;cargo+=o.kind==K::Cargo;cars+=o.kind==K::Vehicle;sky+=o.kind==K::Weather;forces+=o.kind==K::Force;areas+=o.kind==K::Area;cps+=o.kind==K::Checkpoint;
+            enemies+=o.kind==K::Enemy;cargo+=o.kind==K::Cargo&&!cargokinds::own(o.asset);gear+=o.kind==K::Cargo&&cargokinds::own(o.asset);cars+=o.kind==K::Vehicle;sky+=o.kind==K::Weather;forces+=o.kind==K::Force;areas+=o.kind==K::Area;cps+=o.kind==K::Checkpoint;
             const auto p=at(0);o.at={o.at.x+p.x,o.at.y+p.y,o.at.z+p.z};if(o.kind==K::Checkpoint&&(o.name.empty()||o.name.rfind("CP ",0)==0))o.name="CP "+std::to_string(cps);ids.push_back(s.place(o));}
-        if(cargo>jobs::CasesMax)return refuse("at most 40 pieces of cargo");if(cars>vehiclekinds::Most)return refuse("at most 8 vehicles");if(sky>skykinds::Most)return refuse("at most 6 pieces of weather");if(forces>forcekinds::Most)return refuse("at most 64 forces");
+        if(cargo>jobs::CasesMax)return refuse("at most 40 pieces of cargo");if(gear>cargokinds::GearMost)return refuse(ArmsFull);if(cars>vehiclekinds::Most)return refuse("at most 8 vehicles");if(sky>skykinds::Most)return refuse("at most 6 pieces of weather");if(forces>forcekinds::Most)return refuse("at most 64 forces");
         if(areas>jobs::AreasMax)return refuse("at most 64 areas");if(cps>jobs::CheckpointsMax)return refuse("at most 200 checkpoints");if(draft_.triggers.size()+enemies>jobs::TriggersMax||draft_.objects.size()+ids.size()>jobs::ObjectsMax)return refuse("this job is full");
         settle(ids);sit(ids,true);if(ids.size()>1)s.group(ids);s.select(ids);what="placed "+k->name;changedAny=true;}
     else if(v=="put"){
@@ -1170,7 +1176,7 @@ std::optional<Result> Editor::sceneEdit(const std::vector<std::string>& w,uint64
         else if(const auto* c=vehiclekinds::find(k)){if(jobs::vehiclesOf(draft_)>=vehiclekinds::Most)return refuse("at most 8 vehicles");
             if(draft_.objects.size()>=jobs::ObjectsMax)return refuse("at most 1000 things");
             o.kind=scene::Kind::Vehicle;o.asset=k;o.radius=c->radius;}
-        else if(cargokinds::find(k)){if(jobs::ownCargo(draft_)>=jobs::CasesMax)return refuse("at most 40 pieces of cargo");
+        else if(cargokinds::find(k)){if(cargokinds::own(k)?jobs::gearOf(draft_)>=cargokinds::GearMost:jobs::ownCargo(draft_)>=jobs::CasesMax)return refuse(cargokinds::own(k)?ArmsFull:"at most 40 pieces of cargo");
             if(draft_.objects.size()>=jobs::ObjectsMax)return refuse("at most 1000 things");
             o.kind=scene::Kind::Cargo;o.asset=k;o.radius=1;}
         else if(const auto* f=k.rfind("look:",0)==0?scenerykinds::family(k.substr(5)):nullptr;f||jobs::standing(k)){if(draft_.objects.size()>=jobs::ObjectsMax)return refuse("at most 1000 things");
@@ -1197,7 +1203,7 @@ std::optional<Result> Editor::sceneEdit(const std::vector<std::string>& w,uint64
         else if(v=="turn"){if(n.size()!=1)return refuse("turn DEGREES");changedAny=s.turn(chosen,float(n[0]));settle(chosen);sit(chosen);what="turned "+said(chosen.size());}
         else if(v=="dup"){if(n.size()!=3)return refuse("dup X Y Z");const auto from=s.find(chosen.front())->at,to=at(0);
             if(draft_.triggers.size()+chosen.size()>jobs::TriggersMax)return refuse("this job is full: at most 500 groups of enemies");
-            {unsigned c=jobs::ownCargo(draft_);for(auto& id:chosen)c+=s.find(id)->kind==scene::Kind::Cargo;if(c>jobs::CasesMax)return refuse("at most 40 pieces of cargo");
+            {unsigned c=jobs::ownCargo(draft_),g=jobs::gearOf(draft_);for(auto& id:chosen)if(const auto* o=s.find(id);o->kind==scene::Kind::Cargo)++(cargokinds::own(o->asset)?g:c);if(c>jobs::CasesMax)return refuse("at most 40 pieces of cargo");if(g>cargokinds::GearMost)return refuse(ArmsFull);
              unsigned r=jobs::vehiclesOf(draft_);for(auto& id:chosen)r+=s.find(id)->kind==scene::Kind::Vehicle;if(r>vehiclekinds::Most)return refuse("at most 8 vehicles");
              unsigned y=jobs::weatherOf(draft_);for(auto& id:chosen)y+=s.find(id)->kind==scene::Kind::Weather;if(y>skykinds::Most)return refuse("at most 6 pieces of weather");
              unsigned q=jobs::forcesOf(draft_);for(auto& id:chosen)q+=s.find(id)->kind==scene::Kind::Force;if(q>forcekinds::Most)return refuse("at most 64 forces");}
@@ -1214,7 +1220,7 @@ std::optional<Result> Editor::sceneEdit(const std::vector<std::string>& w,uint64
             const scene::Object one=*s.find(first);const auto to=at(0);const jobs::Point by{to.x-one.at.x,to.y-one.at.y,to.z-one.at.z};
             const size_t gone=chosen.size()-1;size_t room=jobs::ObjectsMax-std::min(jobs::ObjectsMax,draft_.objects.size()-(one.kind==K::Area||one.kind==K::Checkpoint?0:gone));
             auto most=[&](size_t limit,size_t now_){room=std::min(room,limit-std::min(limit,now_-gone));};
-            if(one.kind==K::Cargo)most(jobs::CasesMax,jobs::ownCargo(draft_));else if(one.kind==K::Vehicle)most(vehiclekinds::Most,jobs::vehiclesOf(draft_));else if(one.kind==K::Weather)most(skykinds::Most,jobs::weatherOf(draft_));else if(one.kind==K::Force)most(forcekinds::Most,jobs::forcesOf(draft_));
+            if(one.kind==K::Cargo){if(cargokinds::own(one.asset))most(cargokinds::GearMost,jobs::gearOf(draft_));else most(jobs::CasesMax,jobs::ownCargo(draft_));}else if(one.kind==K::Vehicle)most(vehiclekinds::Most,jobs::vehiclesOf(draft_));else if(one.kind==K::Weather)most(skykinds::Most,jobs::weatherOf(draft_));else if(one.kind==K::Force)most(forcekinds::Most,jobs::forcesOf(draft_));
             else if(one.kind==K::Area)most(jobs::AreasMax,draft_.areas.size());else if(one.kind==K::Checkpoint)most(jobs::CheckpointsMax,draft_.checkpoints.size());else if(one.kind==K::Enemy)most(jobs::TriggersMax,draft_.triggers.size());
             // How far apart by itself: as things stand beside each other; checkpoints and enemies so that there is a way between them.
             const double r=double(one.radius),gap=one.kind==K::Checkpoint?std::max(40.,4*r):one.kind==K::Enemy?std::max(8.,2.5*r):one.kind==K::Cargo?2.:one.kind==K::Vehicle?2*r+3:std::max(3.,2*r+1);
@@ -1229,7 +1235,7 @@ std::optional<Result> Editor::sceneEdit(const std::vector<std::string>& w,uint64
             if(l.empty())return refuse("a job needs its start: move it instead");changedAny=s.remove(l);what="deleted "+said(l.size());}
         else if(v=="size"){if(n.size()!=1||n[0]<0||n[0]>500)return refuse("size: 0 to 500 m");changedAny=s.change(chosen,"",[&](scene::Object& o){if(o.corners.empty()&&o.kind!=scene::Kind::Structure&&o.kind!=scene::Kind::Cargo&&o.kind!=scene::Kind::Vehicle)o.radius=float(n[0]);});what="size "+w[1]+" m";}
         else if(v=="count"){if(n.size()!=1||n[0]<1||n[0]!=std::floor(n[0])||n[0]>8192)return refuse("count: 1 or more");
-            changedAny=s.change(chosen,"",[&](scene::Object& o){if(o.kind==scene::Kind::Enemy)o.count=unsigned(n[0]);});what="count "+w[1];}
+            changedAny=s.change(chosen,"",[&](scene::Object& o){if(o.kind==scene::Kind::Enemy)o.count=unsigned(n[0]);else if(cargokinds::own(o.asset))o.count=std::min(unsigned(n[0]),cargokinds::CountMax);});what="count "+w[1];}
         else if(v=="group"){changedAny=s.group(chosen);if(!changedAny)return refuse("choose two or more things to group");what="grouped "+said(chosen.size());}
         else if(v=="ungroup"){changedAny=s.ungroup(chosen);what="ungrouped";}}
     if(!changedAny)return done("nothing to change");

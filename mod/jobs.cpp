@@ -239,7 +239,8 @@ void expand(Job& j){
     for(auto& t:j.triggers)for(auto& a:t.actions)if(a.kind==ActionKind::Spawn)if(const Object* o=objectOf(j,a.object)){
         const auto where=a.where;const std::string id=a.object;a=o->spawn;a.where=where;a.object=id;}
 }
-unsigned ownCargo(const Job& j){unsigned n=0;for(auto& o:j.objects)n+=!o.cargo.empty();return n;}
+unsigned ownCargo(const Job& j){unsigned n=0;for(auto& o:j.objects)n+=!o.cargo.empty()&&!cargokinds::own(o.cargo);return n;}
+unsigned gearOf(const Job& j){unsigned n=0;for(auto& o:j.objects)n+=cargokinds::own(o.cargo);return n;}
 unsigned weatherOf(const Job& j){unsigned n=0;for(auto& o:j.objects)n+=!o.weather.empty();return n;}
 unsigned forcesOf(const Job& j){unsigned n=0;for(auto& o:j.objects)n+=!o.force.empty();return n;}
 const Checkpoint* checkpointAt(const Job& j,const Point& p){for(auto& c:j.checkpoints)if(gate::apart(middle(c),p)<1)return &c;return nullptr;}
@@ -406,8 +407,11 @@ std::optional<Job> parse(const std::string& s,std::string* why,bool draft){
                     only(x,w,{"id","asset","at","radius","name","group"});if(!x.has("at"))bad(w+" needs at");
                     o.weather=x.get("asset").string();o.spawn.at=point(x.get("at"),w+".at");o.spawn.spread=whole(x,"radius",w,skykinds::RadiusMin,skykinds::RadiusMax,skykinds::RadiusDefault);}
                 else if(x.get("asset").isString()&&cargokinds::find(x.get("asset").string())){
-                    only(x,w,{"id","asset","at","name","group"});if(!x.has("at"))bad(w+" needs at");
-                    o.cargo=x.get("asset").string();o.spawn.at=point(x.get("at"),w+".at");}
+                    const bool own=cargokinds::own(x.get("asset").string());   // each player's own: several of it, and it may come back
+                    if(own)only(x,w,{"id","asset","at","count","back","name","group"});else only(x,w,{"id","asset","at","name","group"});
+                    if(!x.has("at"))bad(w+" needs at");
+                    o.cargo=x.get("asset").string();o.spawn.at=point(x.get("at"),w+".at");
+                    if(own){o.spawn.count=whole(x,"count",w,1,cargokinds::CountMax,1);if(x.has("back")&&whole(x,"back",w,0,cargokinds::BackMax,0)){o.back=whole(x,"back",w,cargokinds::BackMin,cargokinds::BackMax,0);}}}
                 else{only(x,w,{"id","asset","count","at","behaviour","spread","options","name","group"});o.spawn=spawnOf(x,w,"asset");}
                 o.name=text(x,"name",w,NameMax,true,"");if(x.has("group"))o.group=ident(x.get("group"),w+".group");j.objects.push_back(o);}}
         {const V& l=v.get("stages");if(!l.isArray()||l.items().empty()||l.items().size()>StagesMax)bad("stages: 1 to 32");
@@ -507,10 +511,11 @@ std::optional<Job> parse(const std::string& s,std::string* why,bool draft){
         if(!draft&&vehiclesOf(j)>vehiclekinds::Most)bad("objects: at most 8 vehicles");
         if(!draft&&weatherOf(j)>skykinds::Most)bad("objects: at most 6 of weather");
         if(!draft&&forcesOf(j)>forcekinds::Most)bad("objects: at most 64 forces");
+        if(!draft&&gearOf(j)>cargokinds::GearMost)bad("objects: at most 60 of arms and gear");
         if(j.story){unsigned n=0,first=0;
             for(size_t i=0;i<j.stages.size();++i)for(auto& o:j.stages[i].objectives)if(o.kind==ObjectiveKind::Story){++n;if(i==0)++first;}
             if(n!=1||first!=1)bad("a story job has one story objective, in its first stage");}
-        j.format=wild(j)?Format:FormatPlain;
+        j.format=wild(j)||gearOf(j)?Format:FormatPlain;
         if(j.id.empty()&&!draft)j.id=localId(j);
         return j;
     }catch(const Bad& e){if(why)*why=e.what();return std::nullopt;}
@@ -578,7 +583,7 @@ std::string actionJson(const Action& a){
 // The whole form; `rules`: without name, text, author, forked_from, version; `id`: with the id.
 std::string write(const Job& given,bool rules,bool id){
     Job j=given;adopt(j);
-    std::string o="{\"format\":"+u(wild(j)?Format:std::min(j.format,FormatPlain));
+    std::string o="{\"format\":"+u(wild(j)||gearOf(j)?Format:std::min(j.format,FormatPlain));
     if(id)o+=",\"id\":"+quote(j.id);
     if(!rules){o+=",\"version\":"+u(j.version)+",\"author\":"+(j.author?authorJson(*j.author):"null");
         o+=",\"forked_from\":"+(j.forkedFrom?"{\"id\":"+quote(j.forkedFrom->id)+",\"version\":"+u(j.forkedFrom->version)+",\"author\":"+authorJson(j.forkedFrom->author)+"}":std::string("null"));
@@ -620,6 +625,7 @@ std::string write(const Job& given,bool rules,bool id){
             if(!rules)o+=(x.name.empty()?std::string():",\"name\":"+quote(x.name))+(x.group.empty()?std::string():",\"group\":"+quote(x.group));
             o+="}";continue;}
         if(!x.cargo.empty()){o+=std::string(i?",":"")+"{\"id\":"+quote(x.id)+",\"asset\":"+quote(x.cargo)+",\"at\":"+pt(a.at);
+            if(cargokinds::own(x.cargo)){if(a.count!=1)o+=",\"count\":"+u(a.count);if(x.back)o+=",\"back\":"+u(x.back);}
             if(!rules)o+=(x.name.empty()?std::string():",\"name\":"+quote(x.name))+(x.group.empty()?std::string():",\"group\":"+quote(x.group));
             o+="}";continue;}
         o+=std::string(i?",":"")+"{\"id\":"+quote(x.id)+",\"asset\":"+quote(a.spawn)+",\"count\":"+u(a.count)+",\"at\":"+pt(a.at)+",\"behaviour\":\""+spawnkinds::behaviourName(a.behaviour)+"\",\"spread\":"+u(a.spread)
