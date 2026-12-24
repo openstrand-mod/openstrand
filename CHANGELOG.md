@@ -50,6 +50,8 @@ verification status is in [STATUS.md](STATUS.md).
 
 ### Fixed
 
+- **Going to another area during a job no longer freezes the game.** Whoever travelled that far while a job ran stood in front of a still picture without Sam, for good, and could only close the game. It was so in every version with jobs until now. Seen live before and after
+  with two copies of the game.
 - **What a job brings when BTs catch you, or when you go down, waits until you are up again,** enemies and timefall alike. It came while they still had you, or was refused because you were down.
 - **Building from the air is in your language to the end:** the shelf of everything in a job, what was just set off, the short answers at the top, and the names and messages offered with the arrow keys were still English.
 - **Enemies on a drawn route no longer turn back halfway.** Whoever had more than about 30 m to walk to the next point was sent back to the first one after half a minute.

@@ -27,6 +27,16 @@ holds the proxy's records; the mod log holds the lines below that start with a f
 | `MAP area N` | The game's map area became N (once per change). |
 | `MAP area unknown: the game reports area 0 here ...` | Once, when the porter is in the world and the area reads 0 (Episode 1 always does). |
 
+## A load that does not end
+
+After a load the game is in its set-up until about a dozen things hold at once. The mod looks at them (`mod/setupwatch.h`).
+
+| Line | Meaning |
+|---|---|
+| `SETUP still on after N s, the game waits for: ...` | The set-up lasts longer than 8 s; every 15 s, later every two minutes, what is still missing: the player's own state, cargo or structures still being made, an actor unit that is not ready (its table names its class), scenes, order changes. The player sees a still picture meanwhile. |
+| `SETUP over after N s` | It ended after all. |
+| `HIGGSREADY his unit, loaded ahead, no longer keeps a world from being set up` | Once per game: Higgs's files were loaded for a job or the Strandbox, and his unit answers that it is ready (`mod/higgsready.h`). `HIGGSREADY not here: ...` says why it could not be done. |
+
 ## Story orders
 
 | Line | Meaning |

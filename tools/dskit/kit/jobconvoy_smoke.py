@@ -22,10 +22,11 @@ from feature_smoke import entry
 entry('jobconvoy', __doc__, __file__)
 import json
 import os
+import re
 import time
 import traceback
 from pathlib import Path
-from group_live import Live, until
+from group_live import Live, in_world, until
 live = Live('jobconvoy', __import__('sys').argv[1], 47985)
 runtime, mods, originals = live.runtime, live.mods, live.originals
 check, report, ds, log = live.check, live.report, live.ds, live.since
@@ -79,6 +80,30 @@ def both(text, seconds):
     return until(lambda: all(text in log(s) for s in (0, 1)), seconds)
 
 
+def there(seconds=90):
+    """Both games in the world again after a jump across areas: what each of them said on the way, with the seconds. A player who
+    travels right after a fight must come out of it, and the next jump is refused until he has."""
+    began, said, done = time.monotonic(), [[], []], [None, None]
+    while None in done and time.monotonic() - began < seconds:
+        for slot in (0, 1):
+            if done[slot] is not None:
+                continue
+            state = live.ui(slot)[:160]; at = round(time.monotonic() - began, 1)
+            if not said[slot] or said[slot][-1][1] != state:
+                said[slot].append((at, state))
+            if at > 5 and in_world(state) and 'Setup' not in state:
+                done[slot] = at
+        time.sleep(1)
+    jump = dict(there_after=done, states=said, waits=[re.findall(r'^SETUP [^\n]*', log(s), re.M)[-8:] for s in (0, 1)])
+    if None in done:   # what it looks like, and whether he can walk in it
+        jump['pictures'] = live.pictures('stuck')
+        place = lambda: (re.findall(r'^UI state: [^\n]*', live.ui(0)) or [''])[0][:80]
+        jump['before'] = place(); ds(0, 'pad', 'key W 3000', 'wait 500'); jump['after'] = place()
+        jump['walked'] = live.pictures('stuck-walked')
+    report.setdefault('jumps', []).append(jump)
+    return None not in done
+
+
 try:
     live.setup(configure, ('--fight-visitors', '8'), before_launch=write_jobs)
     for slot in (0, 1):
@@ -110,11 +135,11 @@ try:
     # Stage 1 ends (survive FIGHT_S): each game ends its part of the fight.
     live.require('owner_fight_cleanup', until(lambda: 'JOB posted puppet.cargo catcherat_end 101' in log(0), FIGHT_S + 30))
     live.require('visitor_copy_cleanup', until(lambda: 'JOB posted puppet.cargo catcherat_end 101' in log(1), 20))
-    time.sleep(60)   # the game's own end of a catcher fight: taken away in the middle of it, it stays in Setup (r4a, ctl2)
+    time.sleep(int(os.environ.get('JOBS_AFTER_S', '60')))   # the game's own end of a catcher fight; less of it: the jump comes in the middle of that
     report['fights_after'] = [live.reader(s, 'fights') for s in (0, 1)]
     # Both to the camp, s1 first: the MULE trap's copy in s1's game too.
     # Both wait 150 m out (inside the 300 m copy range, outside the camp's 40 m area) before either enters.
-    goto(0, (CAMP[0] + 150, CAMP[1], CAMP[2])); goto(1, (CAMP[0] + 150, CAMP[1] + 10, CAMP[2])); time.sleep(15)
+    goto(0, (CAMP[0] + 150, CAMP[1], CAMP[2])); goto(1, (CAMP[0] + 150, CAMP[1] + 10, CAMP[2])); live.require('both_there', there())
     goto(1, (CAMP[0] + 10, CAMP[1] + 10, CAMP[2])); time.sleep(20)
     goto(0, CAMP)
     # Whoever enters the camp first fires the trap; the other gets the convoy's copy.

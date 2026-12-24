@@ -40,6 +40,7 @@ keys are kept. Everyone in a group needs this version, and a server of your own 
 
 ## Fixed
 
+- **Going to another area during a job froze the game,** in every version until now: a still picture without Sam, and no way out of it. It no longer does.
 - What a job brings when BTs catch you, or when you go down, waits until you are up again. It came while they still had you, or not at all.
 - The rings and zones of a job go behind Sam, his cargo and other people. They were drawn over them.
 - Enemies on a drawn route no longer turn back halfway when the next point is far.

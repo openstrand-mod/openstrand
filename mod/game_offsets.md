@@ -16426,6 +16426,27 @@ A range that is empty and closed names a point nobody uses, so it gets the mark 
 saved and loaded unchecked, so such a save crashes at the results of every order. An order leaves such a range when it is opened and closed on the spot. `mod/routeguard.h` mends the ranges at the start of `0x3409f20`.
 The Xbox app's build: not looked up, no guard there.
 
+## When a world's set-up ends
+
+After a load the game state object (`*(image+0x7bf6e88)`) runs a small step machine every frame, `0x2e1c7a0(gs, dt)` (called from the session's update `0x263fa90`): step `+0x5e0`, 0 loading, 1 the
+loading screen, 2 the set-up (state bit 26, seconds in it `+0x608`), 3 a way out of a facility. Step 2 ends, and bit 26 goes, only while all of this holds in one frame (decompiled; each read by `mod/setupwatch.cpp`):
+
+| What | Where |
+|---|---|
+| nothing holds it, state bit 10 clear | `gs+0x5ec` |
+| the game is not paused, and the first streaming check (`0x2dca140`) passed or 5 s went by | session `+0x20` |
+| the player's mover stands in the world | entity `+0x520` -> `+0xb7d` |
+| the player's ride state is 0, his stage 2 or more | entity `+0x54f8` -> `+0x70`; `*(image+0x7be79b0)+0x14` |
+| the cargo manager has nothing left to do (`0x2c409c0`) | `+0x46d1e0`, `+0x46d1f0`, `+0x45d370`, `+0x45d360` all 0, bit 2 of `+0x46e0d9` clear |
+| no structures are being made | construction manager `+0x56a0c0` bit 4 |
+| every actor unit says it is ready | actor manager vtable slot 7 (`0x22fa730`): each unit's vtable slot 14 |
+| no other area is asked for | area manager `+0xa0` is -1 |
+| scenes loaded, when asked for | `gs+0x5ed` or state bit 14: `*(image+0x7bc9218)+0xd`, `0x3440ab0`, `0x1de1500` |
+| no order changes left | mission system `+0xa8+0x78750` |
+
+There is no way out by time (after 75 s one flag is set, `+0x60c`). Slot 14 is "yes" for every unit class (`0x18ea810`, `mov al,1; ret`) but MULEs' (`0x2aa4e50`), vehicles' (`0x2f669d0`) and Higgs's (`0x2fb91c0`), which wants an
+entity for its actor: a unit listed without one, as the mod's preload has it, holds the set-up for good (live 2026-12-24, both copies, `SETUP ... actor unit 15 is not ready: vtable 0x3e2b878`). The Xbox app's build has the same function at `0x350b320` (static).
+
 ## A free camera for the editor (Strandbox, research)
 
 **Evidence:** Static in the RE atlas on 2026-12-15 (`code.py c|dis|disp|callers` on the RVAs below; the export bytes read

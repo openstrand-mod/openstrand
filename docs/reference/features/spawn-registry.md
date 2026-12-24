@@ -59,7 +59,9 @@ spawnable kind's files are loaded at its start and held until it ends: the human
 `spawn_pool` (32; at most each kind's limit), the catcher arenas with `spawn_boss_pool` (16; at most 64). The log says
 `SPAWNMODE on`, then `SPAWNMODE preloaded N of M kinds in T ms; memory A -> B MB`; at its end or a world change every
 idle load is given back at once (`SPAWNMODE off`). MULEs, Demens and BTs are resident or stream with their group; the
-ghost is not held (its arena is the octopus's). `spawned` shows each loaded kind's room (its pool less what is out). A
+ghost is not held (its arena is the octopus's). `spawned` shows each loaded kind's room (its pool less what is out). A world change does not take what is loaded away: the registry stands still until the world is there again.
+While it is made the game waits for every unit of actors to be ready, and Higgs's says so only once he has a body, which he has not until he is placed;
+for the unit the mod listed itself `mod/higgsready.h` answers yes (live 2026-12-24: without it the game stayed in its set-up for good). A
 spawn line is placed in the frame it arrives when its files are in, and a despawn releases its groups in that frame
 (`SPAWNREG group K KIND despawned in N ms`).
 
