@@ -21,7 +21,6 @@ Told tell(const Motion&,double t,const Told&);
 puppet::Transform place(const Motion&,const Piece&,double along);
 // Whoever stood on it when it was at `was`: where he is with it at `is`.
 puppet::Transform carried(const puppet::Transform& was,const puppet::Transform& is,const puppet::Transform& who);
-double fastest(const Motion&,const Piece&);                        // metres a second, of its fastest edge
 Vec3 carried(const puppet::Transform& was,const puppet::Transform& is,const Vec3& place);
 // A piece that comes at somebody. The game's walker takes no notice of a solid thing that is put elsewhere: it goes through him (live 2026-12-25).
 constexpr double BodyMetres=.38,ThrowSpeed=3.2,ThrowMost=16;       // from his middle to what touches him; from so fast on he is thrown, and never faster than that

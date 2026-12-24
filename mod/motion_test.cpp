@@ -17,7 +17,7 @@ int main(){
         auto p=piece({100,200,50},90);CHECK(at(place(m,p,0),{p.at.position[0],p.at.position[1],50}));      // it faces east: on is east
         const auto t=place(m,p,1);CHECK(at(t,{p.at.position[0]+8,p.at.position[1],50})&&t.rotation==p.at.rotation);
         m.ahead=0;m.side=30;m.up=-20;CHECK(at(place(m,p,1),{p.at.position[0],p.at.position[1]-3,48}));     // to its right is south
-        CHECK(near(fastest(m,p),3.14159/2/4*std::sqrt(13.),1e-3));Motion still;CHECK(place(still,p,1).position==p.at.position&&fastest(still,p)==0);}
+        Motion still;CHECK(place(still,p,1).position==p.at.position);}
     {   // round and round about its own middle, the way a yaw counts; about a place beside it; the other way
         Motion m;m.how=How::Round;m.turn=360;m.seconds=10;const auto p=piece({0,0,10},30);
         CHECK(along(m,5)==.5&&along(m,25)==2.5);
@@ -25,7 +25,7 @@ int main(){
         CHECK(near(yawOf(place(m,p,1)),30,1e-2)&&at(place(m,p,1),p.at.position));
         m.turn=-360;CHECK(near(yawOf(place(m,p,.25)),-60,1e-2));m.turn=360;
         m.ahead=100;const auto c=place(m,piece({0,0,10},0),.5);CHECK(at(c,{5,22,10}));                     // the middle of its circle is ten metres north: on the other side of it, turned about
-        CHECK(near(fastest(m,p),6.28318/10*(.5*std::sqrt(120.)+10),1e-2));}
+        }
     {   // a door: a quarter round its left edge; a drawbridge: up about the edge at its back
         Motion m;m.how=How::Slide;m.turn=90;m.hinge=Hinge::Left;const auto p=piece({0,0,0},0);const auto t=place(m,p,1);
         CHECK(near(yawOf(t),90,1e-2)&&at(t,{-7,0,0}));                                                     // its corner was at -5,-2, its hinge is at -5,0
@@ -54,7 +54,8 @@ int main(){
         m=mk::fresh("door",9.8);CHECK(m.on==0&&m.turn==90&&mk::motionOf(m).hinge==Hinge::Left);m.far=true;CHECK(mk::motionOf(m).hinge==Hinge::Right&&mk::motionOf(m).axis==Axis::Up);
         m=mk::fresh("bridge",3);CHECK(mk::motionOf(m).hinge==Hinge::Back&&mk::motionOf(m).axis==Axis::Side);
         m=mk::fresh("round",3);m.on=50;CHECK(mk::round(m)&&mk::motionOf(m).turn==360&&mk::motionOf(m).ahead==50&&mk::motionOf(m).seconds==10);
-        m=mk::fresh("mill",3);m.on=50;CHECK(mk::motionOf(m).ahead==0&&mk::motionOf(m).axis==Axis::Ahead);CHECK(!mk::fresh("spiral",3).any()&&mk::motionOf(mk::Moves{}).how==How::Still);}
+        m=mk::fresh("mill",3);m.on=50;CHECK(mk::motionOf(m).ahead==0&&mk::motionOf(m).axis==Axis::Ahead);CHECK(!mk::fresh("spiral",3).any()&&mk::motionOf(mk::Moves{}).how==How::Still&&mk::fastest(mk::Moves{},9)==0);
+        m=mk::fresh("slide",3);m.on=30;m.side=-20;m.seconds=4;CHECK(near(mk::fastest(m,9),3.14159/2/4*std::sqrt(13.),1e-3));m=mk::fresh("round",3);m.on=100;CHECK(near(mk::fastest(m,5),6.28318/10*15,1e-2));}
     {   // who stands on it goes with it: along, round, and he stays upright
         puppet::Transform a;a.position={10,20,5};a.rotation={1,0,0,0,1,0,0,0,1};auto b=a;b.position={12,20,6};puppet::Transform who;who.position={11,23,7};who.rotation={1,0,0,0,1,0,0,0,1};
         const auto w=carried(a,b,who);CHECK(at(w,{13,23,8})&&w.rotation==who.rotation);

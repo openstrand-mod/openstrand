@@ -95,7 +95,7 @@ void Runtime::moversFrame(){
                 if(free)for(size_t i=0;i<2;++i)p[i]+=hit->by[i];}
             if(!same(who,first))passengerApi.exactSeat(me,who);}}
     if(on!=v.on){v.on=on;note(("MOVES he stands on "+(on.empty()?std::string("nothing that moves"):on)+"\n").c_str());}
-    if(now<v.traceUntil&&now>=v.tracedAt+100){v.tracedAt=now;std::ostringstream s;s<<std::fixed<<std::setprecision(3)<<"MOVES sam "<<p[0]<<" "<<p[1]<<" "<<p[2]<<" on "<<(on.empty()?"-":on)<<(hit?hit->thrown?" thrown":" pushed":"");
+    if(now<v.traceUntil&&now>=v.tracedAt+100){v.tracedAt=now;std::ostringstream s;s<<std::fixed<<std::setprecision(3)<<"MOVES at "<<fine<<" run "<<run<<" sam "<<p[0]<<" "<<p[1]<<" "<<p[2]<<" on "<<(on.empty()?"-":on)<<(hit?hit->thrown?" thrown":" pushed":"");
         for(auto& [id,m]:v.all)s<<" "<<id<<" "<<m.is.position[0]<<" "<<m.is.position[1]<<" "<<m.is.position[2];
         s<<" moved "<<v.moved<<"\n";note(s.str().c_str());}
 }

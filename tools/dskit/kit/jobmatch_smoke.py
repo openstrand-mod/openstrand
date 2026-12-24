@@ -25,6 +25,7 @@ wild      a convoy with a truck that has jets, wings and five wagons, and a tita
           walks it, and s1's titan goes where it goes; its strike throws s1; s1 rides along, and has the titan when s0 gets off.
 shoot     two sides who shoot each other: a base for each, rounds judged by the game of who is hit, a knock-out and its points;
 night     a job at night: both games get dark and its lamps shine in both; dawn comes for the one who walks into the area; it is day again for both once it is over.
+moves     scenery that moves: at the same place in both games; s0 rides on it, and s1 sees him there; a lift that an area tells to go, a beam that throws whoever is in its way.
 giant     a race that s0 starts, so s0 is the giant and s1 small: both games draw both so; s0 walks over s1, who is thrown and loses blood until s1 is out;
           s0 is the last one standing, and both are their own size again.
 powers    a server with the rule powers=on: both leap 80 m without any job, and neither is hurt.
@@ -83,6 +84,11 @@ JOBS['night'] = job('Smoke night', format=6, checkpoints=[dict(id='c1', name='En
                     objects=[dict(id='l1', asset='scenery:mnmd_lght_p004', at=at(-8, 6)), dict(id='l2', asset='scenery:assh_lght_b101_c001', at=at(9, 6), shine='red'), dict(id='l3', asset='scenery:assh_cntn_b101_c001', at=at(0, 18), yaw=20, shine='violet')],
                     triggers=[dict(id='t1', when=dict(stage='s1'), do=[dict(light=dict(to='night', seconds=2))]), dict(id='t2', when=dict(enter='z1'), do=[dict(light=dict(to='dawn', seconds=2))])],
                     stages=[dict(id='s1', objectives=[dict(reach=['c1'], order=True, by='any')])])
+SLAB = 'scenery:mnmd_road_p012'                       # ten metres of road, 40 cm thick
+JOBS['moves'] = job('Smoke moves', format=6, checkpoints=[dict(id='c1', name='End', at=at(0, 900), radius=10)], areas=[dict(id='z1', circle=dict(at=at(0, 60), radius=9))],
+                    objects=[dict(id='p1', asset=SLAB, at=at(22, 4), lift=40, moves={'as': 'slide', 'on': 160, 'seconds': 5, 'wait': 2}), dict(id='p2', asset=SLAB, at=at(-22, 4), lift=30, moves={'as': 'slide', 'up': 80, 'seconds': 4}),
+                             dict(id='b1', asset='scenery:mnmd_beam_b009_c005', at=at(0, -34), lift=14, moves={'as': 'round', 'seconds': 5})],
+                    triggers=[dict(id='t1', when=dict(enter='z1'), once=False, every=1, do=[dict(move=['p2'])])], stages=[dict(id='s1', objectives=[dict(reach=['c1'], order=True, by='any')])])
 JOBS['giant'] = job('Smoke giant', format=5, modes=['race'], powers=dict(leap=0, size=60, giant=500), checkpoints=[], restrictions=[dict(rule='no_death', on='fail')],
                     stages=[dict(id='s1', objectives=[dict(outlast=True)])])
 JOBS['boss'] = job('Smoke boss', format=5, objects=[dict(id='o1', asset='titan', count=1, at=at(0, 32), behaviour='roam', options=dict(lead='boss', games='all'))],
@@ -622,6 +628,27 @@ def night():
     report['night'] = [re.findall(r'^(?:LIGHT|LAMP).*$', log(s)[m[s]:], re.M)[-10:] for s in (0, 1)]
 
 
+def moves():
+    """Scenery that moves (docs/design/moving.md): both games have it at the same place in the same moment; who stands on it goes with it, for himself and in the other's eyes; an area tells a lift to go, for
+    both; who is in the way of a beam is thrown."""
+    m = begin('moves', 'coop'); env = lambda s, *w: ds(s, 'cmd', 'puppet.environment', *map(str, w)); said = lambda s, rx, seconds: until(lambda: re.search(rx, log(s)[m[s]:], re.M), seconds)
+    check('stands_in_both', bool(both(r'^SCENERY b1 stands', 40, m))); stand = lambda s, dx, dy, up, h=0: ds(s, 'cmd', 'puppet.ride', 'place', f'{X + dx:.2f}', f'{Y + dy:.2f}', f'{Z + up:.2f}', str(h))
+    stand(0, 22, 4, 6.5); stand(1, 36, 12, 1.5, 270); check('s0_on_it', bool(said(0, r'^MOVES he stands on p1', 20))); time.sleep(4)
+    for s in (0, 1): env(s, 'scenery', 'watch', 9000)
+    time.sleep(1.5); live.pictures('moves-ride'); time.sleep(9)
+    way = {s: [tuple(float(v) for v in q) for q in re.findall(r'^MOVES at (\S+) run \S+ sam (\S+) (\S+) (\S+) .*? p1 (\S+) (\S+) (\S+)', log(s)[m[s]:], re.M)] for s in (0, 1)}
+    apart = [abs(a[5] - min(way[1], key=lambda b: abs(b[0] - a[0]))[5]) for a in way[0] if min(abs(b[0] - a[0]) for b in way[1]) < .02] if way[1] else []
+    ride = [a[2] - a[5] for a in way[0]]; went = max(a[5] for a in way[0]) - min(a[5] for a in way[0]) if way[0] else 0
+    report['moves'] = dict(went=round(went, 2), apart=[round(max(apart), 3), len(apart)] if apart else None, slipped=round(max(ride) - min(ride), 3) if ride else None)
+    check('it_goes', went > 14); check('at_the_same_place', len(apart) > 3 and max(apart) < .5); check('he_goes_with_it', bool(ride) and max(ride) - min(ride) < .3)
+    stand(0, -22, 4, 5.5); time.sleep(5); goto(1, 0, 60, 4); check('told_in_both', bool(both(r'^MOVES p2 is told to go', 25, m))); time.sleep(2); live.pictures('moves-lift'); time.sleep(4)
+    for s in (0, 1): env(s, 'scenery', 'watch', 600)
+    time.sleep(1.5); up = [re.findall(r'^MOVES at .*? sam \S+ \S+ (\S+) .*? p2 \S+ \S+ (\S+)', log(s)[m[s]:], re.M)[-1] for s in (0, 1)]; report['lift'] = up; check('up_in_both', abs(float(up[0][1]) - float(up[1][1])) < .05 and float(up[0][0]) > Z + 9)
+    mark = len(log(0)); stand(0, 7, -30, 2.5); check('beam_throws_him', bool(until(lambda: re.search(r'^MOVES b1 throws him', log(0)[mark:], re.M), 20))); live.pictures('moves-beam')
+    report['moves_lines'] = [re.findall(r'^MOVES (?!at).*$', log(s)[m[s]:], re.M)[-14:] for s in (0, 1)]
+    for s in (0, 1): ds(s, 'cmd', 'puppet.job', 'abandon')
+
+
 def tar():
     """The floor is tar: s0 stands on a rock, s1 on the ground, and is the first one out."""
     m = begin('tar', 'race'); ds(0, 'cmd', 'puppet.ride', 'place', f'{X - 7:.2f}', f'{Y:.2f}', '152.60', '180'); goto(1, 14, 0); time.sleep(8); live.pictures('tar-before')
@@ -727,7 +754,7 @@ try:
     live.setup(configure, (*on('hostile=on', 'shoot', 'online', 'find', 'publish', 'events', 'trial', 'under', 'change'), *on('open_play=on', 'find', 'publish', 'events', 'trial', 'under', 'change', 'best'), *on('job_events=2', 'events'), *on('powers=on', 'powers')), before_launch=write_jobs)
     for slot in ALL: ds(slot, 'cmd', 'puppet.ride', 'on')
     time.sleep(3)
-    for part in PARTS: dict(match=match, delivery=delivery, online=online, wild=wild, giant=giant, boss=boss, tar=tar, night=night, arms=arms, powers=powers, shoot=shoot, lab=lab, teams=teams, find=find, starters=starters, events=events, publish=publish, chain=chain, rival=rival, trial=trial, late=late, under=under, change=change, together=together, best=best)[part]()
+    for part in PARTS: dict(match=match, delivery=delivery, online=online, wild=wild, giant=giant, boss=boss, tar=tar, night=night, moves=moves, arms=arms, powers=powers, shoot=shoot, lab=lab, teams=teams, find=find, starters=starters, events=events, publish=publish, chain=chain, rival=rival, trial=trial, late=late, under=under, change=change, together=together, best=best)[part]()
     check('alive', live.alive())
 except (Exception, SystemExit, KeyboardInterrupt):
     live.ok = False

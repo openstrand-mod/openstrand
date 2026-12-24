@@ -117,10 +117,4 @@ std::optional<Bump> bump(const puppet::Transform& was,const puppet::Transform& i
         for(size_t i=0;i<2;++i)b.by[i]=-way[i]*std::min(push,flat+BodyMetres);
         worst=b;}
     return worst;}
-double fastest(const Motion& m,const Piece& p){
-    if(m.how==How::Still)return 0;
-    const double s=std::max(1u,m.seconds),reach=.5*std::hypot(p.size[0],p.size[1],p.size[2])*(m.hinge==Hinge::Middle?1:2);
-    const double by=std::hypot(m.ahead,m.side,m.up)*.1;
-    if(m.how==How::Round)return std::fabs(m.turn)*Rad/s*(reach+by);
-    return Pi/2/s*(by+std::fabs(m.turn)*Rad*reach);}
 }

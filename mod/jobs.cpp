@@ -287,6 +287,7 @@ bool swift(const Job& j){
     if(j.powers.leap||j.powers.glide||j.powers.giant||j.powers.size>100)return true;
     const auto led=[](const Action& a){return a.kind==ActionKind::Spawn&&a.options.has("lead");};
     for(auto& o:j.objects)if(!o.force.empty()||!o.machine.plain()||led(o.spawn))return true;
+    for(auto& o:j.objects)if(o.moves.any())if(const auto* k=scenerykinds::find(o.structure);k&&movekinds::fastest(o.moves,.05*std::hypot(double(k->w),double(k->d),double(k->h)))>20)return true;   // it takes people along, or throws them
     for(auto& t:j.triggers)for(auto& a:t.actions)if(led(a))return true;
     return false;}
 bool bossOf(const Job& j){

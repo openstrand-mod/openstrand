@@ -2,6 +2,7 @@
 // The ways a piece of scenery may move in a job (docs/design/moving.md), by name, with what a player sets, and the motion (motion.h) that makes. Header-only and pure.
 // A name is part of a job's text: one that players have used stays.
 #include <algorithm>
+#include <cmath>
 #include <cstdint>
 #include <cstdlib>
 #include <map>
@@ -45,6 +46,11 @@ inline motion::Motion motionOf(const Moves& m){
     v.how=k->how;v.axis=k->axis;v.hinge=m.far?k->far:k->near;v.turn=m.turn;v.seconds=std::max(1u,m.seconds);v.wait=m.wait;v.after=m.after;v.told=m.told;
     if(k->shifts){v.ahead=m.on;v.side=m.side;v.up=m.up;}else if(k->how==How::Round&&k->axis==Axis::Up)v.ahead=m.on;
     return v;}
+// How fast its quickest edge goes, metres a second; reach: from its middle to its corner.
+inline double fastest(const Moves& m,double reach){
+    const auto* k=find(m.as);if(!k)return 0;
+    const double by=std::hypot(double(m.on),double(m.side),double(m.up))*.1,turn=std::abs(m.turn)*3.14159265358979/180,s=std::max(1u,m.seconds);
+    return k->how==How::Round?turn/s*(reach+by):1.5707963/s*(by+turn*reach*(k->near==Hinge::Middle?1:2));}
 // The same as a thing's options in the Strandbox: only what is not as its kind begins.
 using Options=std::map<std::string,std::string>;
 inline Moves read(const Options& o){

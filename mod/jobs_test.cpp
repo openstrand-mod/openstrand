@@ -1147,6 +1147,7 @@ static void coopTraps(){
       CHECK(must(with("{\"as\":\"door\",\"seconds\":2}")).objects[0].moves.turn==90&&canonical(must(with("{\"as\":\"door\",\"turn\":90,\"seconds\":2}"))).find("\"turn\"")==std::string::npos);
       for(const char* bad:{"\"slide\"","{\"as\":\"slide\"}","{\"seconds\":5}","{\"as\":\"spiral\",\"seconds\":5}","{\"as\":\"slide\",\"on\":2001,\"seconds\":5}","{\"as\":\"slide\",\"on\":1.5,\"seconds\":5}","{\"as\":\"slide\",\"seconds\":0}","{\"as\":\"slide\",\"seconds\":5,\"far\":true}","{\"as\":\"door\",\"on\":10,\"seconds\":5}",
           "{\"as\":\"door\",\"turn\":0,\"seconds\":5}","{\"as\":\"round\",\"on\":-10,\"seconds\":5}","{\"as\":\"mill\",\"on\":10,\"seconds\":5}","{\"as\":\"round\",\"seconds\":5,\"told\":true}","{\"as\":\"slide\",\"seconds\":5,\"speed\":3}"})CHECK(!refusal(with(bad)).empty());
+      CHECK(!swift(q)&&swift(must(with("{\"as\":\"round\",\"seconds\":2}")))&&!swift(must(with("{\"as\":\"round\",\"seconds\":9}"))));
       CHECK(!refusal(replaceOnce(all,"scenery:mnmd_beam_b009_c005","shelter")).empty());                       // a building of the game's stands where it stands
       std::string tell=replaceOnce(replaceOnce(p,"\"pick\":true,",""),"\"stages\":",bar);tell=replaceOnce(tell,three,"{\"move\":[\"bar\"]}");const Job k2=must(tell);
       CHECK(k2.objects[0].moves.told&&canonical(k2).find("{\"move\":[\"bar\"],\"where\":\"team\"}")!=std::string::npos&&canonical(must(canonical(k2)))==canonical(k2)&&actionName(ActionKind::Move)==std::string("move"));
