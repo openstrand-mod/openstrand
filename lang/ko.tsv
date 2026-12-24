@@ -1594,6 +1594,158 @@ Throw a rock	바위 던지기
 Lash out	촉수 난타
 Rear up	일어서기
 It does not let you: {1}.	허락하지 않아요: {1}.
+People	사람들
+A favour	부탁
+Somebody sits by a broken truck and asks you for something. What you answer decides what waits for you.	고장 난 트럭 옆에 앉은 사람이 부탁을 해요. 어떻게 답하느냐에 따라 기다리는 일이 달라져요.
+Bridges crew	브리지스 직원
+Members, drivers and captains.	대원, 운전사, 대장.
+Doctor	의사
+Doctors and medics.	의사와 의무병.
+Security	경비
+Guards and security police.	경비원과 보안 경찰.
+Demens	데멘스
+This one only talks.	이쪽은 말만 해요.
+Soldier	병사
+From three old wars.	오래전 세 전쟁에서 온 병사예요.
+Another Sam	또 다른 샘
+In other clothes than yours.	당신과 다른 옷을 입고 있어요.
+Somebody who lives out here.	이 근처에 사는 사람이에요.
+On the way, as you are.	당신처럼 길을 가는 중이에요.
+Of Fragile Express.	프래자일 익스프레스 소속이에요.
+He looks after your body.	당신의 몸을 돌봐줘요.
+Back in three minutes.	3분 뒤에 돌아와요.
+She keeps the machines running.	기계를 계속 돌려요.
+Mama's sister.	마마의 동생이에요.
+The man behind the mask.	가면 뒤의 남자예요.
+She waits on the far coast.	먼 해안에서 기다려요.
+The last president.	마지막 대통령이에요.
+Somebody from before.	예전에서 온 사람이에요.
+A soldier who is looking for somebody.	누군가를 찾는 병사예요.
+Pose	자세
+Stands	서 있음
+Their arms at their sides.	팔을 옆으로 내려요.
+Hands on hips	허리에 손
+As somebody who has been waiting.	한참 기다린 사람처럼요.
+Arms folded	팔짱
+As somebody who is not convinced yet.	아직 납득하지 못한 사람처럼요.
+At ease	쉬어
+Their hands behind their back.	손을 등 뒤로 모아요.
+Waves a hand	손을 흔듦
+To be seen from afar.	멀리서도 보이도록요.
+Points ahead	앞을 가리킴
+Turn them, and they point where to go.	방향을 돌리면 갈 길을 가리켜요.
+Thinks	생각함
+A hand on their chin.	손을 턱에 대요.
+Salutes	경례함
+A hand to their brow.	손을 이마에 올려요.
+Leans back	기댐
+Against a wall or a truck right behind them.	바로 뒤의 벽이나 트럭에 기대요.
+Sits	앉음
+On something about as high as a chair: a crate, a wall. Height puts them on it.	의자 높이쯤 되는 상자나 벽 위에 앉아요. 높이로 올려 두세요.
+Sits on the ground	바닥에 앉음
+Their arms on their knees.	팔을 무릎에 올려요.
+Kneels	무릎 꿇음
+On one knee.	한쪽 무릎을 꿇어요.
+Lies there	누워 있음
+On their back.	등을 대고 누워요.
+Cheers	환호함
+Both arms up.	두 팔을 번쩍 들어요.
+Dances	춤춤
+For as long as the job lasts.	임무가 이어지는 동안 계속해요.
+Another face, or other clothes.	다른 얼굴이나 다른 옷이에요.
+Which way they face.	바라보는 방향이에요.
+Turns to you	당신을 향함
+Their head follows whoever comes near.	다가오는 사람을 고개로 따라가요.
+Up on a crate or a wall.	상자나 벽 위에 올려요.
+Write it	쓰기
+Says	말함
+Then	그다음
+And then	그리고
+What they tell whoever talks to them, line by line.	말을 거는 사람에게 전하는 말을 한 줄씩 적어요.
+Calls out	외침
+Shown over their head to whoever comes near.	가까이 오는 사람에게 머리 위에 표시돼요.
+Answer {#1}	답변 {#1}
+Asks for an answer	답변을 요청함
+Another answer	답변 하나 더
+What one can say to their last line. Each answer can have its own consequence.	마지막 대사에 할 수 있는 답이에요. 답마다 다른 결과를 줄 수 있어요.
+Has to be talked to	말을 걸어야 함
+The job is done only once somebody has heard them out.	누군가 끝까지 들어야 임무가 끝나요.
+When	언제
+They were heard out	끝까지 들음
+The rows below, and whatever you link them with now, happen then.	아래 줄과 지금 연결하는 모든 것이 그때 일어나요.
+Goes on	계속됨
+Is done	완료됨
+Is lost	실패함
+Once they were heard out. Link them with enemies or a gate for more to happen.	끝까지 들으면 일어나요. 적이나 관문을 연결하면 더 많은 일이 생겨요.
+With that.	그 답변일 때예요.
+Shows a message	메시지를 표시함
+To whoever talked to them.	말을 건 사람에게 보여요.
+It begins for whoever talked to them.	말을 건 사람에게 시작돼요.
+What they call out	외치는 말
+Shown to whoever hears it	듣는 사람에게 보임
+What they say	하는 말
+An answer to it	그에 대한 답변
+write it	써 보세요
+give them something to say first	먼저 할 말을 정해 주세요
+the job is done only once they were heard out	끝까지 들어야 임무가 끝남
+nobody has to talk to them	아무도 말을 걸 필요 없음
+with answer {1}	답변 {1}에 대해
+when they were heard out	끝까지 들었을 때
+at most 500 things happen in a job	임무에서는 최대 500개까지 일어나요
+the job is done with that	이걸로 임무 완료
+the job is lost with that	이걸로 임무 실패
+the job goes on	임무는 계속됨
+choose somebody first	먼저 사람을 선택하세요
+there is no such pose	그런 자세는 없어요
+this build has nobody called {1}	이 빌드에는 {1}라는 사람이 없어요
+pose: {1}	자세: {1}
+they turn to whoever comes near	다가오는 사람을 향함
+they look straight ahead	정면을 바라봄
+no text	텍스트 없음
+they call: {1}	외침: {1}
+message: {1}	메시지: {1}
+they say: {1}	말함: {1}
+an answer: {1}	답변: {1}
+named {1}	이름: {1}
+the job is named {1}	임무 이름: {1}
+it comes with that answer	그 답변과 함께 일어남
+it comes once they were heard out	끝까지 들으면 일어남
+at most 40 people	최대 40명
+{1}: they were given that answer	{1}: 그 답변을 받음
+{1}: they were heard out	{1}: 끝까지 들음
+Talk	대화
+Talk to {1}	{1}와 대화
+Go on	계속
+Goodbye	안녕
+It ends here.	여기서 끝나요.
+You made it.	해냈군요.
+I have something for you.	드릴 게 있어요.
+It is not far from here.	여기서 멀지 않아요.
+Be careful. They are close.	조심하세요. 가까이 있어요.
+Nobody has come this way for a long time.	이 길로 온 사람은 오랫동안 없었어요.
+Will you help me?	도와주실래요?
+Thank you. I will not forget this.	고마워요. 잊지 않을게요.
+That is all I know.	제가 아는 건 이게 다예요.
+Over here!	이쪽이에요!
+Hey, you!	저기요!
+Wait!	잠깐만요!
+Help!	도와주세요!
+Do not go in there!	거기로 들어가지 마세요!
+Need a rest?	좀 쉬시겠어요?
+I will do it	제가 할게요
+Not now	지금은 안 돼요
+Tell me more	더 알려 주세요
+You are a porter too? Then you are the right one.	당신도 포터군요? 그럼 딱 맞는 사람이에요.
+My truck gave up, right here. MULEs came and took the chemicals I was carrying.	트럭이 바로 여기서 멈췄어요. 뮬들이 와서 싣고 있던 화학물질을 가져가 버렸어요.
+Their camp is straight ahead. Behind it waits a doctor who makes medicine from them.	놈들의 캠프는 곧장 앞에 있어요. 그 뒤에서 그걸로 약을 만드는 의사가 기다려요.
+Will you get them back?	되찾아 주시겠어요?
+I'll go in right now	지금 바로 들어갈게요
+I'll wait until it is dark	어두워질 때까지 기다릴게요
+They have seen you coming. Be quick.	당신이 오는 걸 봤어요. 서둘러요.
+Night falls, and most of them sleep. Stay low.	밤이 되어 대부분 자고 있어요. 몸을 낮추세요.
+You have them? Put them down right here.	가져왔나요? 바로 여기에 내려놓으세요.
+Tonight nobody has to go without medicine. Thank you.	오늘 밤은 아무도 약 없이 지내지 않아도 돼요. 고마워요.
+This way!	이쪽이에요!
 the camera is not ready	카메라가 준비되지 않았어요
 nobody can lead that kind	그런 종류는 조종할 수 없어요
 there is no monster	몬스터가 없어요

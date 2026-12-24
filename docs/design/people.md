@@ -10,7 +10,7 @@ Somebody who stands there, calls out to you, tells you what happened and asks yo
 4. Link them with an area's enemies, a gate or whatever else can be told: it happens when somebody has heard them out, or when somebody gives that one answer.
 5. **Has to be talked to** makes it part of the job.
 
-Whoever plays walks up to them and presses **J** (Y on a controller). They speak in the game's own dialogue, so it works with keyboard and controller.
+Whoever plays walks up to them and presses **J** (Y on a controller). The camera goes to the one who speaks, the line is written as it is spoken, and the answers stand under it.
 
 ## Whose body it is
 
@@ -32,7 +32,18 @@ A pose is about thirty numbers in `ask()`. A new one is a new line in `personkin
 
 ## Talking
 
-The nearest one who has something to say, within 2.6 m. The dialogue is the game's own (`mod/dialog.h`): the line, **Go on**, and at the last line the answers, or **Goodbye**. Walking away from it is no answer.
+The nearest one who has something to say, within 2.6 m. The rules are in `mod/talkview.h` (pure):
+
+- **The camera** of the mod's own (the one of the flights, `flycam.h`) goes in three quarters of a second from the game's view to a place beside the line from the face to Sam's head: about 2 m away, never with him in between or with something solid before it, higher for somebody who sits or lies. It has a longer lens (42 degrees across) and the ground far behind the face is not sharp
+  (`CameraEntity` FOV and its near and far distances, written to the mod's own camera only). While they speak it comes a little nearer. If there is no room for it, or the overlay does not draw, the game's own dialogue (`mod/dialog.h`) is used instead.
+- **The words** are written 46 letters a second (19 of Japanese, Chinese or Korean), with a short rest after a comma and a longer one after a sentence. The key writes all of it at once, and again goes on. The answers appear when the question is there.
+- **Keys:** Enter, Space, the talk key, the left mouse button or A go on and answer; Up and Down or the stick choose, 1 to 3 answer at once; Esc, Backspace, the right button or B walk away, which is no answer. Meanwhile the game hears none of them, and Sam stands still.
+- They use their hands while they speak and nod at an answer.
+- It ends at once when Sam is hurt, the run ends or the person is gone.
+
+**Once and for all.** An answer that brought enemies, ended the job or went on to another stage is final (`Runner::says`): after it they tell what they told before, without the question. One that only showed a message, changed the light or moved a piece can be given again, and so can another one. So a "not now" can become a "yes", and somebody at a lift can be asked every time.
+
+What people in the ready jobs say is in English in the document and in the language tables, so everybody reads it in the language of their game.
 
 Whoever heard somebody out tells the others (job event 19, `talk`: the low six bits are which of the job's people, the next two the answer, 0 for none). So in a convoy one talks and it counts for everybody; in a race everyone talks for themselves.
 

@@ -2,6 +2,7 @@
 #include "discovery.h"
 #include "pose.h"
 #include <array>
+#include <cmath>
 #include <functional>
 #include <memory>
 #include <string>
@@ -12,6 +13,8 @@ struct Transform {std::array<double,3> position{};std::array<float,9> rotation{}
 struct Rotation {float rows[3][4]{};};
 struct Tagged {uint64_t tag=0,pointer=0;};
 static_assert(offsetof(Transform,rotation)==24&&sizeof(Transform)==64);
+// Upright, the face to `yaw` (radians from north toward east).
+inline std::array<float,9> turned(double yaw){const float c=float(std::cos(yaw)),s=float(std::sin(yaw));return {c,-s,0,s,c,0,0,0,1};}
 // A standing body's transform laid on its back at the same place (rows are right, forward, up): the head points
 // where the back was turned, the face to the sky, and the body is lifted by `lift` metres so it rests on the ground
 // instead of in it. For a partner who is down: his body takes no death pose from the game (game_offsets.md).

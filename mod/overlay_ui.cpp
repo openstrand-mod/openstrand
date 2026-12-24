@@ -255,9 +255,9 @@ void panel(const Pen& p,const Panel& given){
     for(size_t i=0;i<shown;++i){const auto& r=s.rows[first+i];const bool on=first+i==s.row;const float ry=top+3*k+float(i)*row,right=x+W-26*k;
         const bool slider=r.part>=0;p.text(on?p.f.bold:p.f.text,18,x+28*k,ry+(slider?7:14)*k,fade(on?Text:rgb(0xC9D7E0),in),r.label);
         if(r.toggle){const float a=p.ease("sw"+s.title+r.label,r.on?1.f:0.f,20),w=46*k,h=25*k,sx=right-w,sy=ry+(row-h)/2;p.box(sx,sy,w,h,fade(mix(rgb(0x33404C),s.tint|0xff000000,a*.85f),in),h/2);p.d->AddCircleFilled({sx+h/2+a*(w-h),sy+h/2},h/2-3.5f*k,fade(Text,in));continue;}
-        const ImU32 vc=fade(r.changed||on?mix(s.tint|0xff000000,Text,.35f):Text,in);const float vw=p.wide(p.f.bold,18,r.value);
+        const ImU32 vc=fade(r.changed||on?mix(s.tint|0xff000000,Text,.35f):Text,in);const std::string shown_=p.fit(p.f.bold,18,r.value,right-x-28*k-p.wide(p.f.bold,18,r.label)-(on?52:18)*k);const float vw=p.wide(p.f.bold,18,shown_);   // what somebody says may be longer than its row
         if(slider){p.text(p.f.bold,18,right,ry+7*k,vc,r.value,1);const float bx=x+28*k,bw=right-bx,by=ry+37*k,f=p.ease("bar"+s.title+r.label,r.part,20);p.box(bx,by,bw,4*k,fade(rgb(0x33404C),in),2*k);p.box(bx,by,std::max(4*k,bw*f),4*k,fade(on?s.tint:rgb(0x8FA3B0),in),2*k);if(on)p.d->AddCircleFilled({bx+std::max(4*k,bw*f),by+2*k},7*k,fade(s.tint,in));}
-        else{const float r0=right-(on?20*k:0);p.text(p.f.bold,18,r0,ry+14*k,vc,r.value,1);if(on){p.text(p.f.bold,18,right,ry+14*k,fade(s.tint,in),">",1);p.text(p.f.bold,18,r0-vw-10*k,ry+14*k,fade(s.tint,in),"<",1);}}}
+        else{const float r0=right-(on?20*k:0);p.text(p.f.bold,18,r0,ry+14*k,vc,shown_,1);if(on){p.text(p.f.bold,18,right,ry+14*k,fade(s.tint,in),">",1);p.text(p.f.bold,18,r0-vw-10*k,ry+14*k,fade(s.tint,in),"<",1);}}}
     if(s.rows.size()>shown){const float th=float(shown)*row-12*k,f=float(shown)/float(s.rows.size());p.box(x+W-9*k,top+9*k+th*float(first)/float(s.rows.size()),3*k,th*f,fade(rgb(0x8FA3B0,.7f),in),2*k);}
     if(help>0){const float hy=y+H-help;if(!s.rows.empty())p.d->AddLine({x+22*k,hy},{x+W-22*k,hy},fade(Hair,in),1);p.text(p.f.text,16,x+28*k,hy+14*k,fade(Soft,in),s.help,0,334);}}
 void toast(const Pen& p,const Scene& s){
@@ -370,6 +370,31 @@ void wheel(const Pen& p,const Wheel& s){
     const std::string how=common::tongue::say(last.chosen>=0?"let go to say it":"point with the mouse or press 1 to 8"),no=common::tongue::say("say nothing");
     const float a1=std::max(26*k,p.wide(p.f.bold,15,last.key)+14*k),a2=std::max(26*k,p.wide(p.f.bold,15,"Esc")+14*k),all=a1+8*k+p.wide(p.f.text,16,how)+26*k+a2+8*k+p.wide(p.f.text,16,no);float x=cx-all/2;const float y=cy+176*k+58*k;
     x+=p.cap(last.key,x,y,in)+8*k;p.text(p.f.text,16,x,y+2*k,fade(rgb(0xDCE8EF),in),how,0,0,true);x+=p.wide(p.f.text,16,how)+26*k;x+=p.cap("Esc",x,y,in)+8*k;p.text(p.f.text,16,x,y+2*k,fade(rgb(0xDCE8EF),in),no,0,0,true);}
+// Where a line of text is broken when it is `wrap` wide, told once: a letter more never moves the ones before it.
+std::string broken(const Pen& p,ImFont* font,float size,const std::string& s,float wrap){
+    if(const auto* l=widefonts::lines(font,size*p.k,wrap*p.k,s))return *l;
+    std::string o;const char *b=s.c_str(),*e=b+s.size();while(b<e){const char* c=font->CalcWordWrapPosition(size*p.k,b,e,wrap*p.k);if(c<=b)c=std::min(b+1,e);o.append(b,c);if(c<e){o+='\n';if(*c==' ')++c;}b=c;}return o;}
+// The first `n` letters of a line that was broken from `whole`: a break that took no space's place is no letter.
+std::string first(const std::string& lines,const std::string& whole,size_t n){
+    size_t at=0,w=0;auto step=[](const std::string& t,size_t i){const auto c=static_cast<unsigned char>(t[i]);return i+(c>=0xF0?4:c>=0xE0?3:c>=0xC0?2:1);};
+    while(at<lines.size()&&n){if(lines[at]=='\n'&&!(w<whole.size()&&whole[w]==' ')){++at;continue;}at=step(lines,at);w=w<whole.size()?step(whole,w):w;--n;}return lines.substr(0,std::min(at,lines.size()));}
+// Somebody speaks to him: the picture between two dark edges, who it is and the line at the bottom, and under it what he can answer.
+void speech(const Pen& p,const Speech& s){
+    static Speech last;const float in=p.ease("speech",s.on?1.f:0.f,s.on?7.f:10.f,0);if(s.on)last=s;if(in<.01f)return;
+    const Speech& t=last;const float k=p.k,W=std::min(1000*k,p.w-160*k),x=(p.w-W)/2;auto& d=*p.d;
+    d.AddRectFilled({0,0},{p.w,58*k*in},rgb(0x000000));{const ImU32 c=rgb(0x05080B,.93f*in),none=rgb(0x05080B,0);const float y=p.h-(t.answers.empty()?330:450)*k;d.AddRectFilledMultiColor({0,y},{p.w,p.h-150*k},none,none,c,c);d.AddRectFilled({0,p.h-150*k},{p.w,p.h},c);}
+    const size_t shown=size_t(std::upper_bound(t.when.begin(),t.when.end(),float(p.t-t.at))-t.when.begin());const bool whole=shown>=t.when.size();
+    constexpr float Size=29;const std::string lines=broken(p,p.f.text,Size,t.text,W/k);const float high=p.measure(p.f.text,Size,lines).y,row=48*k,room=t.answers.empty()?0:float(t.answers.size())*row+16*k;
+    const float y=p.h-66*k-room-std::max(high,2*Size*1.33f*k)-(1-in)*-14*k;
+    p.text(p.f.bold,20,x,y-36*k,fade(t.color,in),t.who,0,0,true);
+    p.text(p.f.text,Size,x,y,fade(Text,in),whole?lines:first(lines,t.text,shown),0,0,true);
+    const float on=p.ease("speechask",whole&&!t.answers.empty()&&s.on?1.f:0.f,9,0);
+    for(size_t i=0;i<t.answers.size()&&on>.01f;++i){const float a=in*std::clamp(on*1.6f-float(i)*.2f,0.f,1.f),lit=p.ease("speech"+std::to_string(i),int(i)==t.chosen?1.f:0.f,20,int(i)==t.chosen?1.f:0.f),ry=p.h-66*k-room+16*k+float(i)*row+(1-a)*8*k,w=std::max(420*k,p.wide(p.f.bold,21,t.answers[i])+96*k);
+        p.box(x-14*k,ry,w,row-6*k,fade(rgb(0x0D131A,.72f),a),10*k);p.box(x-14*k,ry,w,row-6*k,fade((t.color&0xffffff)|0x38000000,a*lit),10*k);p.box(x-14*k,ry+9*k,4*k,row-24*k,fade(t.color,a*lit),2*k);
+        p.text(p.f.bold,16,x+12*k,ry+11*k,fade(mix(Faint,t.color,lit),a),std::to_string(i+1),.5f);p.text(lit>.5f?p.f.bold:p.f.text,21,x+34*k,ry+7*k,fade(mix(rgb(0xC9D7E0),Text,lit),a),t.answers[i]);}
+    // What to press, on the right under it; quiet while the line is still written.
+    float all=0;for(auto& q:t.keys)all+=std::max(26*k,p.wide(p.f.bold,15,q.first)+14*k)+8*k+p.wide(p.f.text,16,q.second)+24*k;float kx=x+W-all+24*k;const float a=in*p.ease("speechkeys",whole?1.f:.45f,8);
+    for(auto& q:t.keys){kx+=p.cap(q.first,kx,p.h-44*k,a)+8*k;p.text(p.f.text,16,kx,p.h-42*k,fade(rgb(0xDCE8EF),a),q.second);kx+=p.wide(p.f.text,16,q.second)+24*k;}}
 // The name of a song as it begins, the way the game does it: low on the left, nothing around it.
 void song(const Pen& p,const Song& s){
     static Song last;const float in=p.ease("song",s.on?1.f:0.f,s.on?2.2f:3.f,0);if(s.on)last=s;if(in<.01f)return;
@@ -475,6 +500,7 @@ void draw(const Scene& s,const Camera& c,float w,float h,const Fonts& f,double s
     Pen p{ImGui::GetBackgroundDrawList(),f,scale(h),w,h,seconds,dt};World world{p,c};
     if(c.outline)for(auto& o:world.cover.outlines())for(size_t i=0;i<o.size();++i){const auto &a=o[i],&b=o[(i+1)%o.size()];p.d->AddLine({float(a[0]),float(a[1])},{float(b[0]),float(b[1])},0xffff40ff,1);}
     if(s.greeting.on){greeting(p,s.greeting);return;}
+    speech(p,s.speech);if(s.speech.on||s.speech.alone)return;   // nothing else while somebody speaks to him
     if(!s.catalogue.open)song(p,s.song);
     if(s.play)for(auto& f:c.flames)world.flame(f);
     if(s.play&&!s.catalogue.open){for(auto& l:s.lines)world.path(l);for(auto& r:s.rings)world.ring(r);auto names=s.labels;for(auto& r:s.racers)world.racer(r,names);world.labels(names);}   // the places of the job he plays (arena.h)

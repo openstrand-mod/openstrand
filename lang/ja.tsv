@@ -1597,6 +1597,158 @@ Throw a rock	岩を投げる
 Lash out	薙ぎ払う
 Rear up	立ち上がる
 It does not let you: {1}.	受け付けない：{1}。
+People	人々
+A favour	頼みごと
+Somebody sits by a broken truck and asks you for something. What you answer decides what waits for you.	故障したトラックのそばに座る人が、あなたに頼みごとをします。どう答えるかで、待っているものが変わります。
+Bridges crew	ブリッジズの職員
+Members, drivers and captains.	メンバー、ドライバー、キャプテン。
+Doctor	医師
+Doctors and medics.	医師と衛生兵。
+Security	警備
+Guards and security police.	警備員と保安警察。
+Demens	ホモ・デメンス
+This one only talks.	こちらは話すだけ。
+Soldier	兵士
+From three old wars.	昔の三つの戦争から。
+Another Sam	もう一人のサム
+In other clothes than yours.	あなたとは別の服装です。
+Somebody who lives out here.	このあたりで暮らす人。
+On the way, as you are.	あなたと同じく、旅の途中。
+Of Fragile Express.	フラジャイル・エクスプレスの人。
+He looks after your body.	あなたの体の面倒を見てくれる。
+Back in three minutes.	三分後に戻る。
+She keeps the machines running.	機械を動かし続けている。
+Mama's sister.	ママーの妹。
+The man behind the mask.	マスクの下の男。
+She waits on the far coast.	遠い海岸で待っている。
+The last president.	最後の大統領。
+Somebody from before.	昔の時代の人。
+A soldier who is looking for somebody.	誰かを探している兵士。
+Pose	ポーズ
+Stands	立つ
+Their arms at their sides.	腕を体の横に下ろす。
+Hands on hips	腰に手を当てる
+As somebody who has been waiting.	しばらく待っていた人のように。
+Arms folded	腕を組む
+As somebody who is not convinced yet.	まだ納得していない人のように。
+At ease	休め
+Their hands behind their back.	手を後ろに組む。
+Waves a hand	手を振る
+To be seen from afar.	遠くからでも見えるように。
+Points ahead	前を指す
+Turn them, and they point where to go.	向きを変えると、進む先を指す。
+Thinks	考える
+A hand on their chin.	手をあごに当てる。
+Salutes	敬礼する
+A hand to their brow.	手を額に当てる。
+Leans back	もたれる
+Against a wall or a truck right behind them.	すぐ後ろにある壁やトラックにもたれる。
+Sits	座る
+On something about as high as a chair: a crate, a wall. Height puts them on it.	椅子くらいの高さのもの（箱や壁）の上に座る。高さで乗せる。
+Sits on the ground	地面に座る
+Their arms on their knees.	腕を膝に置く。
+Kneels	ひざまずく
+On one knee.	片膝をつく。
+Lies there	横たわる
+On their back.	仰向けに。
+Cheers	歓声を上げる
+Both arms up.	両腕を上げる。
+Dances	踊る
+For as long as the job lasts.	ジョブが続くあいだずっと。
+Another face, or other clothes.	別の顔、または別の服。
+Which way they face.	向いている方向。
+Turns to you	あなたの方を向く
+Their head follows whoever comes near.	近づく人を目で追う。
+Up on a crate or a wall.	箱や壁の上に。
+Write it	書く
+Says	言う
+Then	次に
+And then	さらに次に
+What they tell whoever talks to them, line by line.	話しかけた人に伝える言葉を、一行ずつ。
+Calls out	呼びかける
+Shown over their head to whoever comes near.	近づいた人に、頭の上に表示される。
+Answer {#1}	返答{#1}
+Asks for an answer	返答を求める
+Another answer	もう一つの返答
+What one can say to their last line. Each answer can have its own consequence.	最後の台詞への返答。返答ごとに別の結果を付けられる。
+Has to be talked to	話しかける必要あり
+The job is done only once somebody has heard them out.	誰かが最後まで話を聞くと、ジョブが完了する。
+When	タイミング
+They were heard out	話を聞き終えた
+The rows below, and whatever you link them with now, happen then.	下の行と、今つなぐものすべてが、そのときに起こる。
+Goes on	続く
+Is done	完了
+Is lost	失敗
+Once they were heard out. Link them with enemies or a gate for more to happen.	話を聞き終えたとき。敵やゲートをつなぐと、さらに何かが起こる。
+With that.	その返答のとき。
+Shows a message	メッセージを表示
+To whoever talked to them.	話しかけた人に表示される。
+It begins for whoever talked to them.	話しかけた人に対して始まる。
+What they call out	呼びかける言葉
+Shown to whoever hears it	聞いた人に表示される
+What they say	話す言葉
+An answer to it	それへの返答
+write it	書こう
+give them something to say first	先に話す内容を決めよう
+the job is done only once they were heard out	話を聞き終えるとジョブ完了
+nobody has to talk to them	話しかけなくてもよくした
+with answer {1}	返答{1}について
+when they were heard out	話を聞き終えたとき
+at most 500 things happen in a job	ジョブで起こせるのは最大500個
+the job is done with that	これでジョブ完了
+the job is lost with that	これでジョブ失敗
+the job goes on	ジョブは続く
+choose somebody first	先に誰かを選ぼう
+there is no such pose	そんなポーズはない
+this build has nobody called {1}	このビルドに{1}という人物はいない
+pose: {1}	ポーズ：{1}
+they turn to whoever comes near	近づく人の方を向く
+they look straight ahead	まっすぐ前を見る
+no text	テキストなし
+they call: {1}	呼びかけ：{1}
+message: {1}	メッセージ：{1}
+they say: {1}	発言：{1}
+an answer: {1}	返答：{1}
+named {1}	名前は{1}
+the job is named {1}	ジョブの名前は{1}
+it comes with that answer	その返答で起こる
+it comes once they were heard out	話を聞き終えると起こる
+at most 40 people	人は最大40人まで
+{1}: they were given that answer	{1}：その返答があった
+{1}: they were heard out	{1}：話を聞き終えた
+Talk	話す
+Talk to {1}	{1}と話す
+Go on	続ける
+Goodbye	さようなら
+It ends here.	ここで終わりです。
+You made it.	よく来てくれました。
+I have something for you.	あなたに渡したいものがあります。
+It is not far from here.	ここから遠くありません。
+Be careful. They are close.	気をつけて。すぐ近くにいます。
+Nobody has come this way for a long time.	ここを通る人は、長いあいだいませんでした。
+Will you help me?	手伝ってくれますか？
+Thank you. I will not forget this.	ありがとう。このことは忘れません。
+That is all I know.	私が知っているのはこれだけです。
+Over here!	こっちです！
+Hey, you!	ねえ、あなた！
+Wait!	待って！
+Help!	助けて！
+Do not go in there!	そこには入らないで！
+Need a rest?	ひと休みしますか？
+I will do it	やります
+Not now	今はやめておく
+Tell me more	もっと教えて
+You are a porter too? Then you are the right one.	あなたもポーターですか？ それなら適任です。
+My truck gave up, right here. MULEs came and took the chemicals I was carrying.	トラックがここで動かなくなりました。そこへミュールが来て、運んでいた化学物質を奪っていったんです。
+Their camp is straight ahead. Behind it waits a doctor who makes medicine from them.	キャンプはこの先すぐです。その奥で、化学物質から薬を作る医師が待っています。
+Will you get them back?	取り返してくれますか？
+I'll go in right now	今すぐ乗り込む
+I'll wait until it is dark	暗くなるまで待つ
+They have seen you coming. Be quick.	気づかれました。急いで。
+Night falls, and most of them sleep. Stay low.	夜になり、ほとんどが眠っています。姿勢を低く。
+You have them? Put them down right here.	持ってきましたか？ ここに置いてください。
+Tonight nobody has to go without medicine. Thank you.	今夜は誰も薬なしで過ごさずに済みます。ありがとう。
+This way!	こっちです！
 the camera is not ready	カメラの準備ができていない
 nobody can lead that kind	その種類は誰も操れない
 there is no monster	モンスターがいない

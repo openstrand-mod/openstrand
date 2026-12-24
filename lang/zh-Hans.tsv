@@ -1597,6 +1597,158 @@ Throw a rock	扔岩石
 Lash out	猛扫
 Rear up	直立
 It does not let you: {1}.	它不允许：{1}。
+People	人物
+A favour	帮个忙
+Somebody sits by a broken truck and asks you for something. What you answer decides what waits for you.	有人坐在抛锚的卡车旁，向你求助。你怎么回答，决定了接下来等着你的是什么。
+Bridges crew	布里吉斯成员
+Members, drivers and captains.	成员、司机和队长。
+Doctor	医生
+Doctors and medics.	医生和医护人员。
+Security	保安
+Guards and security police.	守卫和保安警察。
+Demens	极端狂人
+This one only talks.	这个只会说话。
+Soldier	士兵
+From three old wars.	来自三场旧战争。
+Another Sam	另一个山姆
+In other clothes than yours.	穿着和你不同的衣服。
+Somebody who lives out here.	住在这附近的人。
+On the way, as you are.	和你一样在路上。
+Of Fragile Express.	来自芙拉吉尔速运。
+He looks after your body.	他负责照看你的身体。
+Back in three minutes.	三分钟后回来。
+She keeps the machines running.	她让机器一直运转。
+Mama's sister.	玛玛的妹妹。
+The man behind the mask.	面具背后的男人。
+She waits on the far coast.	她在遥远的海岸等待。
+The last president.	最后一任总统。
+Somebody from before.	来自过去的人。
+A soldier who is looking for somebody.	一名在找人的士兵。
+Pose	姿势
+Stands	站立
+Their arms at their sides.	双臂垂在身侧。
+Hands on hips	双手叉腰
+As somebody who has been waiting.	像是已经等了一会儿的人。
+Arms folded	抱臂
+As somebody who is not convinced yet.	像是还没被说服的人。
+At ease	稍息
+Their hands behind their back.	双手背在身后。
+Waves a hand	挥手
+To be seen from afar.	让远处也能看见。
+Points ahead	指向前方
+Turn them, and they point where to go.	转动方向，就会指向要去的方向。
+Thinks	思考
+A hand on their chin.	一只手托着下巴。
+Salutes	敬礼
+A hand to their brow.	一只手举到额前。
+Leans back	靠着
+Against a wall or a truck right behind them.	靠在身后的墙或卡车上。
+Sits	坐着
+On something about as high as a chair: a crate, a wall. Height puts them on it.	坐在差不多椅子高的东西上：箱子、墙。用“高度”把人放上去。
+Sits on the ground	坐在地上
+Their arms on their knees.	双臂搭在膝盖上。
+Kneels	跪下
+On one knee.	单膝跪地。
+Lies there	躺着
+On their back.	仰面朝天。
+Cheers	欢呼
+Both arms up.	双臂高举。
+Dances	跳舞
+For as long as the job lasts.	整个任务期间都在跳。
+Another face, or other clothes.	换一张脸，或换一身衣服。
+Which way they face.	面朝哪个方向。
+Turns to you	转向你
+Their head follows whoever comes near.	头会跟着走近的人转动。
+Up on a crate or a wall.	放到箱子或墙上。
+Write it	写下来
+Says	说
+Then	然后
+And then	接着
+What they tell whoever talks to them, line by line.	对来搭话的人说什么，一行一行写。
+Calls out	喊话
+Shown over their head to whoever comes near.	走近的人会看到它显示在头顶。
+Answer {#1}	回答 {#1}
+Asks for an answer	请求回答
+Another answer	再加一个回答
+What one can say to their last line. Each answer can have its own consequence.	可以怎么回应最后一句话。每个回答都能有各自的后果。
+Has to be talked to	必须与其交谈
+The job is done only once somebody has heard them out.	要有人把话听完，任务才算完成。
+When	何时
+They were heard out	听完之后
+The rows below, and whatever you link them with now, happen then.	下面的行，以及你现在关联的一切，都会在那时发生。
+Goes on	继续
+Is done	完成
+Is lost	失败
+Once they were heard out. Link them with enemies or a gate for more to happen.	听完之后触发。关联敌人或大门，就会发生更多事。
+With that.	选这个回答时。
+Shows a message	显示消息
+To whoever talked to them.	显示给与其交谈的人。
+It begins for whoever talked to them.	对与其交谈的人开始。
+What they call out	喊什么
+Shown to whoever hears it	显示给听到的人
+What they say	说什么
+An answer to it	对此的回答
+write it	写下来吧
+give them something to say first	先写些要说的话
+the job is done only once they were heard out	听完这些话，任务才算完成
+nobody has to talk to them	不必再与此人交谈
+with answer {1}	针对回答 {1}
+when they were heard out	听完之后
+at most 500 things happen in a job	一个任务里最多发生500件事
+the job is done with that	这样任务就完成了
+the job is lost with that	这样任务就失败了
+the job goes on	任务继续
+choose somebody first	请先选择一个人
+there is no such pose	没有这个姿势
+this build has nobody called {1}	这个版本里没有叫{1}的人
+pose: {1}	姿势：{1}
+they turn to whoever comes near	转向走近的人
+they look straight ahead	直视前方
+no text	无文字
+they call: {1}	喊：{1}
+message: {1}	消息：{1}
+they say: {1}	说：{1}
+an answer: {1}	回答：{1}
+named {1}	命名为{1}
+the job is named {1}	任务名为{1}
+it comes with that answer	选这个回答时发生
+it comes once they were heard out	听完之后发生
+at most 40 people	最多40个人
+{1}: they were given that answer	{1}：得到了这个回答
+{1}: they were heard out	{1}：听完了对方的话
+Talk	交谈
+Talk to {1}	与{1}交谈
+Go on	继续
+Goodbye	再见
+It ends here.	到此结束。
+You made it.	你来了。
+I have something for you.	我有东西要给你。
+It is not far from here.	离这儿不远。
+Be careful. They are close.	小心点。他们就在附近。
+Nobody has come this way for a long time.	很久没有人从这条路走过了。
+Will you help me?	你愿意帮我吗？
+Thank you. I will not forget this.	谢谢。我不会忘记的。
+That is all I know.	我知道的就这些。
+Over here!	这边！
+Hey, you!	喂，你！
+Wait!	等等！
+Help!	救命！
+Do not go in there!	别进去！
+Need a rest?	要歇一会儿吗？
+I will do it	我来做
+Not now	现在不行
+Tell me more	多告诉我一些
+You are a porter too? Then you are the right one.	你也是派送员？那你正合适。
+My truck gave up, right here. MULEs came and took the chemicals I was carrying.	我的卡车就在这儿抛锚了。米尔人过来，把我运的化学品抢走了。
+Their camp is straight ahead. Behind it waits a doctor who makes medicine from them.	他们的营地就在正前方。营地后面有位医生等着，要用它们制药。
+Will you get them back?	你能把它们夺回来吗？
+I'll go in right now	我这就进去
+I'll wait until it is dark	我等天黑
+They have seen you coming. Be quick.	他们发现你来了。快点。
+Night falls, and most of them sleep. Stay low.	夜幕降临，他们大多睡着了。压低身子。
+You have them? Put them down right here.	拿到了吗？就放在这儿。
+Tonight nobody has to go without medicine. Thank you.	今晚没有人会缺药了。谢谢你。
+This way!	这边！
 the camera is not ready	摄像机尚未就绪
 nobody can lead that kind	这种类型无人能操控
 there is no monster	没有怪物

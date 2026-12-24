@@ -154,6 +154,7 @@ std::vector<Kind>& table(){
             {"start:train","The long train","One truck, ten floating wagons, and bends. The delivery is not the hard part.","Wild",Truck,Ice,"Begin with"},
             {"start:teams","Team battle","Two teams, three zones. Hold more of them than the others.","Compete",People,Ice,"Begin with"},
             {"start:shootout","Shoot-out","Two sides, a base for each, weapons in both and cover between them. Whoever knocks somebody out has the points.","New",Rifle,Ice,"Begin with"},
+            {"start:favour","A favour","Somebody sits by a broken truck and asks you for something. What you answer decides what waits for you.","New",Person,Ice,"Begin with"},
             {"start:raid","Steal the crate","Each side has a crate in its base. Take theirs, bring it home on foot, and do not lose yours.","New",Crate,Ice,"Begin with"},
             {"start:capture","Capture match","A zone to hold in a storm, with cover around it.","Compete",Capture,Ice,"Begin with"},
             {"start:ambush","Ambush","A quiet road, until someone walks into the wrong place.","",Warn,Ice,"Begin with"},
@@ -375,6 +376,7 @@ void dress(std::vector<Part>& v,const std::string& id){
         put("assh_cntn_b101_c006",0,-22,0);put("assh_cntn_b101_c005",0,22,0);put("assh_sdbg_b002_c016",0,-34,0);put("assh_sdbg_b002_c016",0,34,0);}
     else if(id=="start:waves")ring(v,0,0,20,8);
     else if(id=="start:heist")around(v,"camp",112,0);
+    else if(id=="start:favour"){put("assh_vhcl_p007",-4.5,10,250);put("assh_lght_b101_c001",-13,8,160);around(v,"camp",112,0);put("mnmd_tent_p025",222,-11,200);put("mnmd_lght_p004",207,-26,0);put("assh_cntn_b101_c004",223,-28,90);}
     else if(id=="start:dead")around(v,"street",55,0);
     else if(id=="start:dusk"){   // a light at every checkpoint, and street lamps through the darkest part
         for(auto [a,b]:{std::pair{150,44},{300,-39},{450,44},{550,-24}})put("assh_lght_b101_c001",a,b,b>0?200:20);
@@ -483,6 +485,10 @@ std::vector<Part> bare(const std::string& id){
     if(id=="start:teams")return {{"start",-90,0,{}},{"capture",0,0,{"set size 20"}},{"capture",30,-85,{"set size 15"}},{"capture",30,85,{"set size 15"}},{"shelter",-10,-30,{}},{"shelter",-10,30,{}},{"truck",-80,-14,{}},{"truck",-80,14,{}},{"",0,0,{"sel none","set mode race","set teams 2","set points 250","set minutes 10"}}};
     if(id=="start:waves")return {{"start",0,0,{}},{"watchtower",8,-14,{}},{"shelter",4,14,{}},{"generator",-12,0,{}},{"rifle_rubber",4,3,{"set refill 60"}},{"bola_gun",4,-3,{"set refill 60"}},{"stun_bombs",-4,4,{"set count 3","set refill 45"}},{"mule",90,0,{"set count 2","set opt.wave.count 4","set opt.wave.every 45"}},{"patrol",45,4,{}},{"patrol",9,3,{"set route once"}},{"mule",-20,-90,{"set count 2","set opt.wave.count 3","set opt.wave.every 60"}},{"patrol",-12,-45,{}},{"patrol",-3,-9,{"set route once"}},{"",0,0,{"sel none","set points 100","set minutes 10"}}};
     if(id=="start:heist")return {{"start",-20,0,{}},{"bola_gun",-15,4,{}},{"smoke_grenades",-15,-4,{"set count 2"}},{"metals",120,0,{}},{"ceramics",123,4,{}},{"resins",117,-4,{}},{"watchtower",105,-18,{}},{"mule",112,10,{"set count 3","set size 14"}},{"mule",135,-12,{"set count 2"}},{"truck",85,40,{}},{"finish",-20,60,{"set size 15"}},{"",0,0,{"sel none"}}};
+    if(id=="start:favour")return {{"start",-30,0,{}},{"chemicals",120,0,{}},{"chemicals",117,-4,{}},{"finish",215,-20,{"set size 12"}},{"mule",106,9,{"set count 3","set size 12"}},{"mule",128,-10,{"set count 3","set size 10"}},{"mule",120,4,{"set count 2","set size 9"}},   // who waits in the camp: six for the first answer, two for the second
+        {"person:porter",-9,4,{"set pose ground","set field say1","write You are a porter too? Then you are the right one.","set field say2","write My truck gave up, right here. MULEs came and took the chemicals I was carrying.","set field say3","write Their camp is straight ahead. Behind it waits a doctor who makes medicine from them.","set field say4","write Will you get them back?",
+            "set field answer1","write I'll go in right now","set field answer2","write I'll wait until it is dark","set field call","write Over here!","set goal 1","set heed 1","link @4","link @5","set field then","write They have seen you coming. Be quick.","set heed 2","link @6","set light night","set lightover 15","set field then","write Night falls, and most of them sleep. Stay low.","sel none"},225},
+        {"person:doctor_f",211,-13,{"set pose hips","set field say1","write You have them? Put them down right here.","set field say2","write Tonight nobody has to go without medicine. Thank you.","set field call","write This way!","sel none"},250},{"",0,0,{"sel none"}}};
     if(id=="start:dead")return {{"start",-20,0,{}},{"resins_small",-14,3,{}},{"hematic_grenades",-14,-3,{"set count 3"}},{"blood_bag",-17,-6,{"set count 2"}},{"btarea",90,0,{"set size 70"}},{"storm",90,0,{"set size 120"}},{"shelter",10,-14,{}},{"finish",190,0,{"set size 15"}},{"soldier",140,30,{"set count 4","set size 25","set comes caught","set opt.near 0"}},{"",0,0,{"sel none"}}};   // whoever BTs catch finds them around him
     if(id=="start:dusk")return {{"start",0,0,{}},{"trike",5,-6,{}},{"trike",5,-2,{}},{"trike",5,2,{}},{"trike",5,6,{}},{"checkpoint",140,30,{"set size 14","set light night","set lightover 25"}},{"mule",215,0,{"set count 3","set size 12"}},{"checkpoint",290,-25,{"set size 14","set light dark","set lightover 20"}},{"btarea",365,0,{"set size 50"}},
         {"checkpoint",440,30,{"set size 14","set light night","set lightover 15"}},{"checkpoint",540,-10,{"set size 14","set light dawn","set lightover 25"}},{"finish",600,0,{"set size 18"}},{"",0,0,{"sel none","set light evening"}}};
@@ -667,8 +673,7 @@ std::vector<Setting> settings(const jobeditor::Editor& e){
             break;}
         facing("Which way it stands. The line on the ground shows its front.");break;
     case K::Person:if(const auto* p=jobs::personOf(j,o->id)){
-        const auto cut=[](const std::string& t){return unicode::characters(t)>22?unicode::first(t,21)+"\xe2\x80\xa6":t;};
-        const auto words=[&](const std::string& label,const std::string& field,const std::string& now,const std::string& help){Setting s;s.look.label=label;s.look.value=now.empty()?"Write it":cut(now);s.look.changed=!now.empty();s.help=now.empty()?help:now;s.write=field;r.v.push_back(s);};
+        const auto words=[&](const std::string& label,const std::string& field,const std::string& now,const std::string& help){Setting s;s.look.label=label;s.look.value=now.empty()?"Write it":now;s.look.changed=!now.empty();s.help=now.empty()?help:now;s.write=field;r.v.push_back(s);};
         if(const auto* f=personkinds::folk(p->person)){const auto l=personkinds::bodies(*f);size_t at=0;for(size_t i=0;i<l.size();++i)if(l[i]==p->person)at=i;
             if(l.size()>1){Setting s;s.look.label="Which one";s.look.value=std::to_string(at+1)+" of "+std::to_string(l.size());s.look.part=float(at)/float(l.size()-1);s.less="set look "+l[(at+l.size()-1)%l.size()];s.more="set look "+l[(at+1)%l.size()];s.help="Another face, or other clothes.";r.v.push_back(s);}}
         {const auto& now=personkinds::Poses[std::max(0,personkinds::pose(p->pose))];std::vector<std::pair<std::string,std::string>> v;for(auto& x:personkinds::Poses)v.push_back({x.id,x.title});r.choice("Pose","pose",now.id,v,now.what,!p->pose.empty());}
@@ -681,7 +686,7 @@ std::vector<Setting> settings(const jobeditor::Editor& e){
             if(t.answers.size()<personkinds::AnswersMax)words(t.answers.empty()?"Asks for an answer":"Another answer","answer"+std::to_string(t.answers.size()+1),"","What one can say to their last line. Each answer can have its own consequence.");
             if(e.managed()&&!jobs::pointsOf(j)){const bool must=scenejob::mustTalk(j,o->id);r.toggle("Has to be talked to","goal",must,"The job is done only once somebody has heard them out.",must);}
             // What follows: when they were heard out, or from one answer.
-            const std::string from=e.heeded(o->id);if(!t.answers.empty()){std::vector<std::pair<std::string,std::string>> v{{"0","They were heard out"}};for(size_t i=0;i<t.answers.size();++i)v.push_back({std::to_string(i+1),cut(t.answers[i])});
+            const std::string from=e.heeded(o->id);if(!t.answers.empty()){std::vector<std::pair<std::string,std::string>> v{{"0","They were heard out"}};for(size_t i=0;i<t.answers.size();++i)v.push_back({std::to_string(i+1),t.answers[i]});
                 r.choice("When","heed",std::to_string(e.heed()),v,"The rows below, and whatever you link them with now, happen then.",e.heed()>0);}
             {const int how=scenejob::ending(j,from);r.choice("The job","ending",std::to_string(how),{{"0","Goes on"},{"1","Is done"},{"-1","Is lost"}},t.answers.empty()?"Once they were heard out. Link them with enemies or a gate for more to happen.":"With that.",how!=0);}
             words("Shows a message","then",scenejob::messageOf(j,from),"To whoever talked to them.");song(from,"It begins for whoever talked to them.");lightRow(r,j,from);}}

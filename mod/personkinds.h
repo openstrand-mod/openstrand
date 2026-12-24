@@ -16,7 +16,7 @@ enum class Pose : uint8_t { Stand,Hips,Folded,Ease,Wave,Point,Think,Salute,Lean,
 struct Kind { const char* id;const char* title;const char* what; };
 inline constexpr Kind Poses[]={
     {"stand","Stands","Their arms at their sides."},{"hips","Hands on hips","As somebody who has been waiting."},{"folded","Arms folded","As somebody who is not convinced yet."},{"ease","At ease","Their hands behind their back."},
-    {"wave","Waves","To be seen from afar."},{"point","Points ahead","Turn them, and they point where to go."},{"think","Thinks","A hand on their chin."},{"salute","Salutes","A hand to their brow."},
+    {"wave","Waves a hand","To be seen from afar."},{"point","Points ahead","Turn them, and they point where to go."},{"think","Thinks","A hand on their chin."},{"salute","Salutes","A hand to their brow."},
     {"lean","Leans back","Against a wall or a truck right behind them."},{"sit","Sits","On something about as high as a chair: a crate, a wall. Height puts them on it."},{"ground","Sits on the ground","Their arms on their knees."},{"kneel","Kneels","On one knee."},{"lie","Lies there","On their back."},
     {"cheer","Cheers","Both arms up."},{"dance","Dances","For as long as the job lasts."}};
 inline constexpr size_t PoseCount=sizeof Poses/sizeof *Poses;

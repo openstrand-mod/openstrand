@@ -1605,6 +1605,158 @@ Throw a rock
 Lash out
 Rear up
 It does not let you: {1}.
+People
+A favour
+Somebody sits by a broken truck and asks you for something. What you answer decides what waits for you.
+Bridges crew
+Members, drivers and captains.
+Doctor
+Doctors and medics.
+Security
+Guards and security police.
+Demens
+This one only talks.
+Soldier
+From three old wars.
+Another Sam
+In other clothes than yours.
+Somebody who lives out here.
+On the way, as you are.
+Of Fragile Express.
+He looks after your body.
+Back in three minutes.
+She keeps the machines running.
+Mama's sister.
+The man behind the mask.
+She waits on the far coast.
+The last president.
+Somebody from before.
+A soldier who is looking for somebody.
+Pose
+Stands
+Their arms at their sides.
+Hands on hips
+As somebody who has been waiting.
+Arms folded
+As somebody who is not convinced yet.
+At ease
+Their hands behind their back.
+Waves a hand
+To be seen from afar.
+Points ahead
+Turn them, and they point where to go.
+Thinks
+A hand on their chin.
+Salutes
+A hand to their brow.
+Leans back
+Against a wall or a truck right behind them.
+Sits
+On something about as high as a chair: a crate, a wall. Height puts them on it.
+Sits on the ground
+Their arms on their knees.
+Kneels
+On one knee.
+Lies there
+On their back.
+Cheers
+Both arms up.
+Dances
+For as long as the job lasts.
+Another face, or other clothes.
+Which way they face.
+Turns to you
+Their head follows whoever comes near.
+Up on a crate or a wall.
+Write it
+Says
+Then
+And then
+What they tell whoever talks to them, line by line.
+Calls out
+Shown over their head to whoever comes near.
+Answer {#1}
+Asks for an answer
+Another answer
+What one can say to their last line. Each answer can have its own consequence.
+Has to be talked to
+The job is done only once somebody has heard them out.
+When
+They were heard out
+The rows below, and whatever you link them with now, happen then.
+Goes on
+Is done
+Is lost
+Once they were heard out. Link them with enemies or a gate for more to happen.
+With that.
+Shows a message
+To whoever talked to them.
+It begins for whoever talked to them.
+What they call out
+Shown to whoever hears it
+What they say
+An answer to it
+write it
+give them something to say first
+the job is done only once they were heard out
+nobody has to talk to them
+with answer {1}
+when they were heard out
+at most 500 things happen in a job
+the job is done with that
+the job is lost with that
+the job goes on
+choose somebody first
+there is no such pose
+this build has nobody called {1}
+pose: {1}
+they turn to whoever comes near
+they look straight ahead
+no text
+they call: {1}
+message: {1}
+they say: {1}
+an answer: {1}
+named {1}
+the job is named {1}
+it comes with that answer
+it comes once they were heard out
+at most 40 people
+{1}: they were given that answer
+{1}: they were heard out
+Talk
+Talk to {1}
+Go on
+Goodbye
+It ends here.
+You made it.
+I have something for you.
+It is not far from here.
+Be careful. They are close.
+Nobody has come this way for a long time.
+Will you help me?
+Thank you. I will not forget this.
+That is all I know.
+Over here!
+Hey, you!
+Wait!
+Help!
+Do not go in there!
+Need a rest?
+I will do it
+Not now
+Tell me more
+You are a porter too? Then you are the right one.
+My truck gave up, right here. MULEs came and took the chemicals I was carrying.
+Their camp is straight ahead. Behind it waits a doctor who makes medicine from them.
+Will you get them back?
+I'll go in right now
+I'll wait until it is dark
+They have seen you coming. Be quick.
+Night falls, and most of them sleep. Stay low.
+You have them? Put them down right here.
+Tonight nobody has to go without medicine. Thank you.
+This way!
 the camera is not ready
 nobody can lead that kind
 there is no monster

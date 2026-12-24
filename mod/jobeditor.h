@@ -89,7 +89,7 @@ std::vector<std::string> problems(const jobs::Job&);
 
 enum class Key : uint8_t { Up, Down, Left, Right, Enter, Back, PageUp, PageDown, Erase };
 // What the caller (mod.cpp) does after an edit: open the telop, write a file, read the clipboard, ask the server, ...
-enum class Effect : uint8_t { None, Show, Hide, Close, Save, Publish, Copy, DryRun, Back, Goto, OpenFile, OpenServer, OpenPaste, Keep };
+enum class Effect : uint8_t { None, Show, Hide, Close, Save, Publish, Copy, DryRun, Back, Goto, OpenFile, OpenServer, OpenPaste, Keep, Film };
 struct Result {
     bool ok=false;std::string line;     // line: what the editor's log says ("refused ..." when not ok)
     Effect effect=Effect::None;

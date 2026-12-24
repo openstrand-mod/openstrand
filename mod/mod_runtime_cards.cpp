@@ -122,9 +122,10 @@ void Runtime::tickCards(uint64_t now){
     if(config.overlay&&world&&!inEvent&&!pauseOnlyNow){const bool places=placesPaint(*scene),runner=rivalPaint(*scene),folk=peoplePaint(*scene),wilds=wildPaint(*scene,now);if(places||runner||wilds||folk){scene->play=true;sightLook(*scene,arenaEye,now);key+=(key.empty()?"arena|":"+arena|")+std::to_string(now/100);}}else arenaCamera=0;
     // While a draft is tried: how to get back to building it, and what was just set off and why.
     if(!editorDry||!jobGlue||!jobGlue->runner()){dryFired.clear();dryTold.clear();}
-    else{std::string told;const auto* run=jobGlue->runner();for(auto& id:run->firedIds())if(dryFired.insert(id).second){unsigned one=0;for(unsigned k=0;k<run->job().triggers.size();++k)if(run->job().triggers[k].id==id)one=run->convoy().picked(k);
-        const auto t=mod::creator::because(run->job(),id,one);if(!t.empty()){told+=(told.empty()?"":". ")+t;note(("STRANDBOX set off "+id+": "+t+"\n").c_str());}}
-        if(!told.empty()){dryTold=told.size()>120?told.substr(0,117)+"...":told;dryToldAt=now;}
+    else{std::vector<std::pair<std::string,std::string>> told;const auto* run=jobGlue->runner();   // what, why: things with one reason are said together
+        for(auto& id:run->firedIds())if(dryFired.insert(id).second){unsigned one=0;for(unsigned k=0;k<run->job().triggers.size();++k)if(run->job().triggers[k].id==id)one=run->convoy().picked(k);
+        const auto t=mod::creator::because(run->job(),id,one);if(!t.empty()){const auto at=t.rfind(": ");const std::string what=t.substr(0,at),why=at==std::string::npos?std::string():t.substr(at+2);auto same=std::find_if(told.begin(),told.end(),[&](auto& x){return x.second==why;});if(same==told.end())told.push_back({what,why});else same->first+=", "+what;note(("STRANDBOX set off "+id+": "+t+"\n").c_str());}}
+        if(!told.empty()){std::string all;for(auto& x:told)all+=(all.empty()?"":". ")+x.first+(x.second.empty()?"":": ")+x.second;dryTold=all.size()>120?unicode::cut(all,117)+"...":all;dryToldAt=now;}
         if(now>dryToldAt+8000)dryTold.clear();}
     if(config.overlay&&world&&editorDry&&!(editorTrial&&scene->hint.on)&&flyResume&&config.strandboxKey&&!inEvent&&!pauseOnlyNow){auto& h=scene->hint;h.on=true;h.ask=false;h.key=keyName(config.strandboxKey);h.text="Back to building";h.sub=!dryTold.empty()?dryTold:editor?editor->draft().name:std::string();h.color=0xffffe08b;scene->play=true;key+="|dry"+dryTold;}
     if(tourAt&&jobGlue&&jobGlue->runner()&&now<tourAt+uint64_t(tourFlight?tourFlight->length():0)){const auto* run=jobGlue->runner();   // its name while the camera flies along it
@@ -132,6 +133,7 @@ void Runtime::tickCards(uint64_t now){
     if(quickDrawn&&quickWheel&&quickWheel->open()&&world){   // what he can say, while he holds the key
         scene->play=true;scene->catalogue={};auto& q=scene->wheel;q.on=true;q.key=keyName(mod::quickchat::Key);q.chosen=int(quickWheel->selected())-1;for(auto l:quicklines::Lines)q.words.push_back(l);key+="+wheel|"+std::to_string(q.chosen);}
     if(!tourAt&&config.overlay&&world&&!inEvent&&!pauseOnlyNow&&songTold&&now<songTold+6500){scene->song=songNow;scene->play=true;key+=(key.empty()?"song|":"+song|")+songNow.title;}
+    talkPaint(*scene,key);
     scene->play|=scene->score.on;
     if(key==cardsKey)return;
     const bool had=!cardsKey.empty();cardsKey=key;

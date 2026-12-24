@@ -33,6 +33,8 @@ constexpr double MouseRadians=0.0025;               // per raw mouse count
 constexpr double MaxCoord=200000;                   // the world's extent the probe accepts (metres)
 constexpr double MaxRange=1000;                     // the longest aim ray
 struct View {Vec3 at{};double yaw=0,pitch=0;};
+// How it sees: degrees across; sharp from nearSharp to farSharp metres, softer up to nearFuzzy and farFuzzy, there as soft as softNear and softFar say (0: not at all).
+struct Lens {float across=70,nearFuzzy=0,nearSharp=0,farSharp=0,farFuzzy=0,softNear=0,softFar=0;};
 // Movement asked for one step: each axis -1..1 (forward along the view's heading, right, up along the world's Z).
 struct Input {double forward=0,right=0,up=0;int32_t mouseDx=0,mouseDy=0;bool fast=false,slow=false;};
 // The view after `dt` seconds of `in`. Movement is flat (forward/right in the ground plane, up along Z), so pitching the
@@ -69,15 +71,18 @@ Aim aim(const Cast&,const View&,double range);
 //   observer on|off        stream the world around the camera, or around Sam again
 //   aim [RANGE]            log where the view's ray first hits (default 300 m)
 //   status                 log one status line now
+//   behind                 put the game's own camera behind Sam (not in flight), and say where it looks after that
+//   lens FOV [NF NS FS FF MN MF]   how it sees: degrees across, and what is sharp (Lens)
 // Every line ends with the run's stamp.
 struct Command {
-    enum class Kind:uint8_t {None,On,Off,Goto,Move,Look,Observer,Aim,Status,Outline,Make};
+    enum class Kind:uint8_t {None,On,Off,Goto,Move,Look,Observer,Aim,Status,Outline,Make,Lens,Behind};
     Kind kind=Kind::None;
-    Vec3 v{};double yaw=0,pitch=0;bool hasLook=false,flag=false;double range=300;std::string item;   // Make: a whole job or scene of the catalogue, there, turned the way the view looks
+    Vec3 v{};double yaw=0,pitch=0;bool hasLook=false,flag=false;double range=300;Lens lens;std::string item;   // Make: a whole job or scene of the catalogue, there, turned the way the view looks
 };
 Command parse(const std::string& line,const std::string& stamp);
 // ---- The observer override (native) ----------------------------------------------------------------------------------
 constexpr uint64_t CameraFov=0x3c4;   // CameraEntity::FOV, a float: degrees across
+constexpr uint64_t CameraNearFuzzy=0x3f0;   // NearFuzzy, NearSharp, FarFuzzy, FarSharp, MaxFuzzyNear, MaxFuzzyFar, floats one after another
 constexpr uint64_t SetObserverRva=0x2642ba0,ClearObserverRva=0x2642a70;
 constexpr uint64_t ObserverOn=0x481,ObserverNoSave=0x482,ObserverAt=0x488;
 struct ObserverApi {
@@ -88,7 +93,11 @@ struct ObserverApi {
     std::function<std::optional<std::pair<bool,Vec3>>()> read; // +0x481 and +0x488 as they are
     bool available() const {return set&&clear&&noSave&&setNoSave&&read;}
 };
+// The game's own camera behind Sam: player +0x70 (his entity) +0x330 (-0x20) +0x54d0 (-0x20) is its DSCameraMode (0x283eac0), whose +0xc10 is its pitch (up) and +0xc14 its heading (from north toward WEST),
+// radians, what the right stick changes (0x281b110 reads both, adds and writes them back). DSCameraInterface SetCameraRotationHeading (0x26e60d0) and MsgResetPlayerCamera (0x3f2b628) turn nothing in ordinary play (live pp4, pp5).
+constexpr uint64_t PlayerEntityAt=0x70,EntityCameraAt=0x330,CameraModeAt=0x54d0,CameraModeVtable=0x3d6f398,CameraModePitch=0xc10;
 #ifdef _WIN32
 ObserverApi nativeObserver(discovery::Sampler&);   // throws when the pinned code differs
+std::function<bool(uint64_t player,float yaw,float pitch)> nativeTurn(discovery::Sampler&);   // yaw from north toward east, pitch down; false: that camera is not there
 #endif
 }

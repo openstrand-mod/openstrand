@@ -9,7 +9,7 @@ template<class S,class F> void each(S& s,F f){      // f(text,0), for what is pa
     auto cap=[&](auto& k){if(k!="Start"&&k!="Back")f(k,0);};
     auto card=[&](auto& c){f(c.name,'n');f(c.text,'n');f(c.tag,'n');f(c.facts,'|');f(c.about,0);f(c.verb,0);cap(c.also.first);f(c.also.second,0);};
     auto keys=[&](auto& v){for(auto& k:v){cap(k.first);f(k.second,0);}};
-    f(s.hint.text,0);f(s.hint.sub,0);
+    f(s.hint.text,0);f(s.hint.sub,0);f(s.speech.who,'n');keys(s.speech.keys);   // (the line itself is there in his language: its letters are counted)
     f(s.greeting.title,0);f(s.greeting.tip,0);for(auto& r:s.greeting.rows){f(r.name,0);f(r.text,0);}
     f(s.score.zone,0);f(s.score.big,0);f(s.score.small,0);for(auto& x:s.score.sides)f(x.name,0);
     f(s.run.under,0);f(s.run.step,0);f(s.run.sub,0);f(s.run.of,0);f(s.run.gap,0);f(s.run.big,0);f(s.run.small,0);f(s.run.peril,0);for(auto& r:s.run.field)f(r.text,0);
@@ -33,7 +33,8 @@ void speak(Scene& s){
         t=out;});}
 unsigned scriptsOf(const Scene& s){
     unsigned v=0;each(s,[&](const std::string& t,char){v|=common::tongue::scripts(t);});
-    v|=common::tongue::scripts(s.typed)|common::tongue::scripts(s.catalogue.search)|common::tongue::scripts(s.song.title)|common::tongue::scripts(s.song.artist)|common::tongue::scripts(s.score.job);
+    v|=common::tongue::scripts(s.typed)|common::tongue::scripts(s.catalogue.search)|common::tongue::scripts(s.song.title)|common::tongue::scripts(s.song.artist)|common::tongue::scripts(s.score.job)|common::tongue::scripts(s.speech.text);
+    for(auto& a:s.speech.answers)v|=common::tongue::scripts(a);
     for(auto& r:s.run.field)v|=common::tongue::scripts(r.name);
     for(auto& h:s.greeting.here)v|=common::tongue::scripts(h);
     return v;}

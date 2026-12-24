@@ -120,6 +120,7 @@ Command parse(const std::string& line,const std::string& stamp){
     if(verb=="on"&&w.size()==1)c.kind=Command::Kind::On;
     else if(verb=="off"&&w.size()==1)c.kind=Command::Kind::Off;
     else if(verb=="status"&&w.size()==1)c.kind=Command::Kind::Status;
+    else if(verb=="behind"&&w.size()==1)c.kind=Command::Kind::Behind;
     else if(verb=="observer"&&w.size()==2&&(w[1]=="on"||w[1]=="off")){c.kind=Command::Kind::Observer;c.flag=w[1]=="on";}
     else if(verb=="outline"&&w.size()==2&&(w[1]=="on"||w[1]=="off")){c.kind=Command::Kind::Outline;c.flag=w[1]=="on";}   // what the overlay takes for solid, drawn (silhouette.h)
     else if(verb=="make"&&w.size()==5){
@@ -131,6 +132,7 @@ Command parse(const std::string& line,const std::string& stamp){
         if(n.size()==5){c.hasLook=true;c.yaw=n[3]*Deg;c.pitch=n[4]*Deg;}
         c.kind=Command::Kind::Goto;}
     else if(verb=="move"&&n.size()==3){c.v={n[0],n[1],n[2]};if(!inWorld(c.v))return c;c.kind=Command::Kind::Move;}
+    else if(verb=="lens"&&(n.size()==1||n.size()==7)&&n[0]>=5&&n[0]<=140){c.lens.across=float(n[0]);if(n.size()==7){auto& l=c.lens;l.nearFuzzy=float(n[1]);l.nearSharp=float(n[2]);l.farSharp=float(n[3]);l.farFuzzy=float(n[4]);l.softNear=float(n[5]);l.softFar=float(n[6]);}c.kind=Command::Kind::Lens;}
     else if(verb=="look"&&n.size()==2){c.hasLook=true;c.yaw=n[0]*Deg;c.pitch=n[1]*Deg;c.kind=Command::Kind::Look;}
     else if(verb=="aim"&&n.size()<=1){if(n.size()==1)c.range=n[0];c.kind=Command::Kind::Aim;}
     return c;
@@ -155,6 +157,13 @@ ObserverApi nativeObserver(discovery::Sampler& s){
     a.read=[module]()->std::optional<std::pair<bool,Vec3>>{const uint64_t m=module();if(!m)return std::nullopt;uint8_t on=0;Vec3 at{};
         std::memcpy(&on,reinterpret_cast<const void*>(m+ObserverOn),1);std::memcpy(at.data(),reinterpret_cast<const void*>(m+ObserverAt),24);return std::make_pair(on!=0,at);};
     return a;
+}
+std::function<bool(uint64_t,float,float)> nativeTurn(discovery::Sampler& s){
+    return [&s](uint64_t player,float yaw,float pitch){
+        const auto at=[&](uint64_t a){uint64_t v=0;return a&&s.read(a,&v,8)?v:0;};const auto part=[](uint64_t p){return p>0x20?p-0x20:0;};
+        const uint64_t entity=player?at(player+PlayerEntityAt):0,holder=entity?part(at(entity+EntityCameraAt)):0,mode=holder?part(at(holder+CameraModeAt)):0;
+        float now[2]{};if(!mode||at(mode)!=s.base+CameraModeVtable||!s.read(mode+CameraModePitch,now,sizeof now)||!std::isfinite(now[0])||!std::isfinite(now[1])||!std::isfinite(yaw)||!std::isfinite(pitch))return false;
+        const float to[2]={-pitch,-float(std::remainder(double(yaw),2*3.14159265358979))};std::memcpy(reinterpret_cast<void*>(mode+CameraModePitch),to,sizeof to);return true;};
 }
 #endif
 }

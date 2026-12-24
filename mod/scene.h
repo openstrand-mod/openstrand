@@ -24,7 +24,7 @@
 #include <vector>
 namespace mod::scene {
 using Point=route::Point;
-enum class Kind : uint8_t { Start, Finish, Checkpoint, Area, Enemy, Structure, Cargo, Vehicle, Patrol, Weather, Force, Person };   // Patrol: one point of a patrol route ("r1.2"), made and ordered by the job
+enum class Kind : uint8_t { Start, Finish, Checkpoint, Area, Enemy, Structure, Cargo, Vehicle, Patrol, Weather, Force, Person, Camera };   // Camera: `at` is where it is itself, high up or not (shotkinds.h); Patrol: one point of a patrol route ("r1.2"), made and ordered by the job
 const char* kindName(Kind);
 inline constexpr const char* Gate="gate";      // the asset of a checkpoint in the air (gate.h); `at` is the ground under it
 inline unsigned baseOf(const std::string& asset){return asset.size()==5&&asset.rfind("base",0)==0&&asset[4]>='1'&&asset[4]<='4'?unsigned(asset[4]-'0'):0;}   // an area that is a side's base ("base1" to "base4"); 0: it is none

@@ -32,6 +32,13 @@ Everyone in a group needs this version, and a server of your own has to be updat
   **Steal the crate** is a new ready job, and **Crates to steal** in the rules adds it to any match with teams. [How it goes](docs/players/strandbox.md#crates-to-steal).
 - **A base protects only its own side.** Whoever is in the base of the others can be hit there.
 
+### New: people in your jobs
+
+- **Somebody to talk to.** Preppers, porters, doctors, soldiers and the people of the story stand, sit, lean or wave where you put them, turn their head to whoever comes near and call out to them. You write what they say, and up to three answers.
+  [How to use them](docs/players/strandbox.md#people).
+- **The answer decides.** Enemies, gates, the light, a song or the end of the job can follow from having heard somebody out, or from one answer.
+- **A favour** is a new ready job: somebody sits by a broken truck and needs help, and there are two ways to do it.
+
 ## Unreleased
 
 Everyone in a group needs this version, and a server of your own has to be updated too. Every entry was seen in the running game on one PC; the ones with more than one player only where it says so.

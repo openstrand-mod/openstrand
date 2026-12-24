@@ -1594,6 +1594,158 @@ Throw a rock	Lancer un rocher
 Lash out	Fouetter
 Rear up	Se cabrer
 It does not let you: {1}.	Il ne vous laisse pas faire : {1}.
+People	Gens
+A favour	Un service
+Somebody sits by a broken truck and asks you for something. What you answer decides what waits for you.	Quelqu’un est assis près d’un camion en panne et vous demande un service. Votre réponse décide de ce qui vous attend.
+Bridges crew	Équipe de Bridges
+Members, drivers and captains.	Membres, chauffeurs et capitaines.
+Doctor	Médecin
+Doctors and medics.	Médecins et infirmiers.
+Security	Sécurité
+Guards and security police.	Gardes et police de sécurité.
+Demens	Dément
+This one only talks.	Celui-ci se contente de parler.
+Soldier	Soldat
+From three old wars.	De trois guerres anciennes.
+Another Sam	Un autre Sam
+In other clothes than yours.	Dans d’autres vêtements que les vôtres.
+Somebody who lives out here.	Quelqu’un qui vit dans le coin.
+On the way, as you are.	En route, comme vous.
+Of Fragile Express.	De Fragile Express.
+He looks after your body.	Il prend soin de votre corps.
+Back in three minutes.	De retour dans trois minutes.
+She keeps the machines running.	Elle fait tourner les machines.
+Mama's sister.	La sœur de Mama.
+The man behind the mask.	L’homme derrière le masque.
+She waits on the far coast.	Elle attend sur la côte lointaine.
+The last president.	La dernière présidente.
+Somebody from before.	Quelqu’un d’avant.
+A soldier who is looking for somebody.	Un soldat qui cherche quelqu’un.
+Pose	Pose
+Stands	Debout
+Their arms at their sides.	Les bras le long du corps.
+Hands on hips	Mains sur les hanches
+As somebody who has been waiting.	Comme quelqu’un qui attend depuis un moment.
+Arms folded	Bras croisés
+As somebody who is not convinced yet.	Comme quelqu’un qui n’est pas encore convaincu.
+At ease	Au repos
+Their hands behind their back.	Les mains dans le dos.
+Waves a hand	Fait signe de la main
+To be seen from afar.	Pour être vu de loin.
+Points ahead	Pointe devant
+Turn them, and they point where to go.	Tournez-la, elle indique où aller.
+Thinks	Réfléchit
+A hand on their chin.	Une main au menton.
+Salutes	Salue
+A hand to their brow.	Une main au front.
+Leans back	S’adosse
+Against a wall or a truck right behind them.	Contre un mur ou un camion juste derrière.
+Sits	Assis
+On something about as high as a chair: a crate, a wall. Height puts them on it.	Sur quelque chose à hauteur de chaise : une caisse, un mur. Hauteur l’y place.
+Sits on the ground	Assis par terre
+Their arms on their knees.	Les bras sur les genoux.
+Kneels	S’agenouille
+On one knee.	Sur un genou.
+Lies there	Est allongé
+On their back.	Sur le dos.
+Cheers	Jubile
+Both arms up.	Les deux bras en l’air.
+Dances	Danse
+For as long as the job lasts.	Tant que dure la mission.
+Another face, or other clothes.	Un autre visage ou d’autres vêtements.
+Which way they face.	Dans quelle direction elle regarde.
+Turns to you	Se tourne vers vous
+Their head follows whoever comes near.	La tête suit quiconque s’approche.
+Up on a crate or a wall.	En haut d’une caisse ou d’un mur.
+Write it	Écrivez-le
+Says	Dit
+Then	Puis
+And then	Et ensuite
+What they tell whoever talks to them, line by line.	Ce qu’elle dit à qui lui parle, ligne par ligne.
+Calls out	Interpelle
+Shown over their head to whoever comes near.	S’affiche au-dessus de la tête de qui s’approche.
+Answer {#1}	Réponse {#1}
+Asks for an answer	Demande une réponse
+Another answer	Une autre réponse
+What one can say to their last line. Each answer can have its own consequence.	Ce qu’on peut répondre à sa dernière réplique. Chaque réponse peut avoir sa propre conséquence.
+Has to be talked to	Il faut lui parler
+The job is done only once somebody has heard them out.	La mission n’est accomplie que lorsque quelqu’un l’a écoutée jusqu’au bout.
+When	Quand
+They were heard out	Après l’avoir écoutée
+The rows below, and whatever you link them with now, happen then.	Les lignes ci-dessous, et tout ce que vous y liez maintenant, se produisent alors.
+Goes on	Continue
+Is done	Est accomplie
+Is lost	Est perdue
+Once they were heard out. Link them with enemies or a gate for more to happen.	Une fois qu’on l’a écoutée. Liez-y des ennemis ou un portail pour que d’autres choses se produisent.
+With that.	Avec cette réponse.
+Shows a message	Affiche un message
+To whoever talked to them.	À qui lui a parlé.
+It begins for whoever talked to them.	Commence pour qui lui a parlé.
+What they call out	Ce qu’elle crie
+Shown to whoever hears it	Montré à qui l’entend
+What they say	Ce qu’elle dit
+An answer to it	Une réponse
+write it	écrivez-le
+give them something to say first	donnez-lui d’abord quelque chose à dire
+the job is done only once they were heard out	la mission n’est accomplie qu’une fois la personne écoutée
+nobody has to talk to them	personne n’a à lui parler
+with answer {1}	avec la réponse {1}
+when they were heard out	une fois la personne écoutée
+at most 500 things happen in a job	500 événements au maximum dans une mission
+the job is done with that	la mission est accomplie avec cela
+the job is lost with that	la mission est perdue avec cela
+the job goes on	la mission continue
+choose somebody first	choisissez d’abord quelqu’un
+there is no such pose	cette pose n’existe pas
+this build has nobody called {1}	cette version n’a personne qui s’appelle {1}
+pose: {1}	pose : {1}
+they turn to whoever comes near	elle se tourne vers qui s’approche
+they look straight ahead	elle regarde droit devant
+no text	aucun texte
+they call: {1}	elle crie : {1}
+message: {1}	message : {1}
+they say: {1}	elle dit : {1}
+an answer: {1}	une réponse : {1}
+named {1}	nommé {1}
+the job is named {1}	la mission s’appelle {1}
+it comes with that answer	cela arrive avec cette réponse
+it comes once they were heard out	cela arrive une fois la personne écoutée
+at most 40 people	40 personnes au maximum
+{1}: they were given that answer	{1} : elle a reçu cette réponse
+{1}: they were heard out	{1} : elle a été écoutée
+Talk	Parler
+Talk to {1}	Parler à {1}
+Go on	Continuer
+Goodbye	Au revoir
+It ends here.	Cela s’arrête ici.
+You made it.	Vous y êtes arrivé.
+I have something for you.	J’ai quelque chose pour vous.
+It is not far from here.	Ce n’est pas loin d’ici.
+Be careful. They are close.	Faites attention. Ils sont proches.
+Nobody has come this way for a long time.	Personne n’est passé par ici depuis longtemps.
+Will you help me?	Vous m’aiderez ?
+Thank you. I will not forget this.	Merci. Je n’oublierai pas.
+That is all I know.	C’est tout ce que je sais.
+Over here!	Par ici !
+Hey, you!	Hé, vous !
+Wait!	Attendez !
+Help!	À l’aide !
+Do not go in there!	N’entrez pas là !
+Need a rest?	Besoin de souffler ?
+I will do it	Je m’en occupe
+Not now	Pas maintenant
+Tell me more	Dites-m’en plus
+You are a porter too? Then you are the right one.	Vous êtes porteur aussi ? Alors vous êtes la bonne personne.
+My truck gave up, right here. MULEs came and took the chemicals I was carrying.	Mon camion m’a lâché, juste ici. Des MULE sont venus et ont pris les produits chimiques que je transportais.
+Their camp is straight ahead. Behind it waits a doctor who makes medicine from them.	Leur camp est tout droit. Derrière, une médecin les attend pour en faire des médicaments.
+Will you get them back?	Vous les récupérerez ?
+I'll go in right now	J’y vais tout de suite
+I'll wait until it is dark	J’attends la nuit
+They have seen you coming. Be quick.	Ils vous ont vu venir. Faites vite.
+Night falls, and most of them sleep. Stay low.	La nuit tombe et la plupart dorment. Restez baissé.
+You have them? Put them down right here.	Vous les avez ? Posez-les juste ici.
+Tonight nobody has to go without medicine. Thank you.	Cette nuit, personne ne manquera de médicaments. Merci.
+This way!	Par ici !
 the camera is not ready	la caméra n’est pas prête
 nobody can lead that kind	personne ne peut diriger ce type
 there is no monster	il n’y a pas de monstre

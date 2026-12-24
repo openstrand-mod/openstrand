@@ -157,6 +157,21 @@ The shelf **Moving** has ready ones: a platform, a lift, stepping stones, a gate
 
 Enemies do not plan with it: they walk as if it stood where you placed it.
 
+### People
+
+Somebody who stands there, calls out to you, says what happened and asks you something. What the answer is decides how the job goes on.
+
+- **People** is a shelf of its own: preppers, porters, doctors, guards, soldiers, and the people of the story. **Which one** goes through faces and clothes.
+- **Pose** says how they stand, sit, lean, kneel, wave or point the way. **Turns to you** lets their head follow whoever comes near. **Height** puts them up on a crate.
+- **Says** is what they tell, line by line: choose the row and press **N** or an arrow (A on a controller) to write it. Under it you can give up to three **answers**. **Calls out** is shown over their head from afar.
+- **What happens then.** Choose them, point at enemies, at a piece of scenery that moves or at something else that waits, and press **C** (Y on a controller): it comes once somebody has heard them out. With **When** set to one of the answers, it comes only with that answer.
+  The same rows change the light, start a song, show a message, or end the job, won or lost.
+- **Has to be talked to** makes it a part of the job: it is not done before.
+
+Whoever plays walks up to them and presses **J** (Y on a controller). In a convoy it is enough that one of you talks to them, and all of you get what follows; in a race everyone does it for themselves.
+
+**A favour** on the shelf **Begin with** is a whole job of this kind, with two ways through it. Nobody can hurt the people of a job, and enemies pay no attention to them.
+
 ### The wild things
 
 Jobs where the usual rules of the world do not hold. Each of these is a thing you place or a setting, and they all go together. A job that has one is only played by people with this version or a later one.

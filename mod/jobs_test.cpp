@@ -1854,6 +1854,13 @@ void people(){namespace personkinds=mod::personkinds;
     // One of several conditions: the other one may come first.
     {const auto two=must(with(R"({"id":"t3","when":{"talk":"p1","answer":1},)",R"({"id":"t3","when":{"after":2,"since":"start"},"also":[{"talk":"p1","answer":1}],)"));Runner a(two,5,Mode::Race);a.hold(500,0);uint64_t t=1000;size_t n=0;auto go=[&](int k){for(int i=0;i<k;++i){Out o;Sample s;s.ms=t+=100;s.vitals=Vitals::Ok;s.flagsKnown=true;s.at={0,10,0};a.feed(s,o);for(auto& x:o.notes)n+=x.text=="Off you go.";}};
      go(40);CHECK(n==0);Out o;a.talked("p1",2,o);go(3);CHECK(n==0);a.talked("p1",1,o);go(3);CHECK(n==1);}
+    // What they say the next time: an answer that only showed something can be given again; one that brought somebody is final, for the whole convoy.
+    {const auto brings=must(with(R"("do":[{"message":"Off you go."}])",R"("do":[{"spawn":{"kind":"mule","count":2,"at":[40,10,0]}}])"));std::vector<Runner> r;for(uint64_t id:{31,32})r.emplace_back(brings,id,Mode::Coop);for(auto& x:r)x.hold(500,77);
+     for(auto& x:r){Out o;for(int i=0;i<6;++i){Sample s;s.ms=1000+uint64_t(i)*100;s.vitals=Vitals::Ok;s.flagsKnown=true;s.at={0,10,0};x.feed(s,o);}}
+     auto say=[&](unsigned a){Out o;r[0].talked("p1",a,o);for(auto& e:o.send){Out x;r[1].remote(e,x);}};auto asks=[&](size_t k){return r[k].says("p1").answers.size();};
+     CHECK(asks(0)==2&&asks(1)==2&&r[0].says("p1").lines.size()==2&&!r[0].says("p2").any()&&!r[0].says("nobody").any());say(2);CHECK(asks(0)==2&&asks(1)==2);say(1);CHECK(asks(0)==0&&asks(1)==0&&r[1].says("p1").lines==std::vector<std::string>{"You made it."});}
+    // Where to look at the start: the first goal, not the start itself.
+    {CHECK(std::fabs(firstGoal(*j)->x-3)<1e-9);const auto far=must(with(R"({"talk":"p1"},{"reach":["c1"]})",R"({"reach":["c1"]})"));CHECK(firstGoal(far)&&firstGoal(far)->x==500);}
 }
 int main(){
     people();

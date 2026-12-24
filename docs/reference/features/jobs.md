@@ -1339,10 +1339,10 @@ libraries, no `innerHTML`). For contributors (engineering reference). It makes t
   `job-publish` only (`World::dashboardAccount`; no likes, removals or runs), while the token lives and the `dashboard` rule
   lets the account in; the `jobs` rule and the one publish a minute apply as for any publisher. The answer's id and version are
   kept in the draft, so the next upload is a new version.
-- **Tests:** `make -C world job-editor-test`: `world/job_vectors.cpp` and `job_vectors.py` run 378 documents, routes and strings
+- **Tests:** `make -C world job-editor-test`: `world/job_vectors.cpp` and `job_vectors.py` run about 640 documents, routes and strings
   through the C++ code; `world/test_job_editor.js` holds the JavaScript port to those answers (acceptance, reasons, canonical
   form, paste bytes, limits, spawn kinds), tests the editing operations, the polygon checks, the map view and the page on a fake DOM, and
-  kills 34 editor mutants; `world/jobs_test.cpp` `dashboardEditor` and four mutants (`JOB_DASH_ANY`, `JOB_DASH_EXPIRED`,
+  kills 35 editor mutants; `world/jobs_test.cpp` `dashboardEditor` and four mutants (`JOB_DASH_ANY`, `JOB_DASH_EXPIRED`,
   `JOB_DASH_OFF`, `JOB_DASH_POLICY`). Run in a real browser against the server on 2026-11-29: a job drawn and uploaded.
 - **Not done:** editing a spawn's trap options and patrol `paths` (kept when imported), story jobs, duplicate keys in an imported file
   (the server catches them), the rules digest in the browser.
@@ -1356,6 +1356,10 @@ match allows dying and fast travel unless its rules say otherwise. Who is dead o
 
 **Crates to steal.** With `crate` (10 to 500 points, format 6; it needs `teams` and an area with `side` for each) every side has a crate in the middle of its base. Whoever of another side brings it into a base of their own has the points
 (event 18, `raid`). How it works: [raid.md](../../design/raid.md). Code: `mod/raid.h` (pure), `Runner::stealing`, `mod/mod_runtime_raid.cpp`.
+
+**People.** An object `{"id", "asset": "person:KEY", "at", "yaw", "lift", "pose", "looks", "talk": {"lines", "answers", "call"}, "name", "group"}` is somebody who stands there from the beginning (format 6, at most 40; `KEY` of `common/characters.h`). A trigger's
+`{"talk": "ID", "answer": 1..3}` (without `answer`: with any, or when there is none to give) and the objective `{"talk": "ID"}` refer to them; both need somebody with at least one line. Whoever heard them out tells the others (event 19, `talk`: the low six bits which of
+the job's people, the next two the answer). How it works: [people.md](../../design/people.md). Code: `mod/personkinds.h`, `mod/acting.h` (pure), `Runner::talked`, `mod/mod_runtime_people.cpp`.
 
 **Knocked out, not dead.** With `back` (seconds, 0 to 60, 8 unless said; in Strandbox "Knocked out for") a lethal hit does not lead through
 the Seam, which took about two minutes: the player stands at the start again with full blood, is kept there unhurt for that long, scores

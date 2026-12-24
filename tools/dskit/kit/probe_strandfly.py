@@ -680,6 +680,27 @@ def whole(p):
     for shot, line in (('air', (x + 95, y - 60, z + 60, 305, 28)), ('end', (x, y - 118, z + 16, 0, 8)), ('middle', (x + 4, y - 40, z + 9, 350, 12))): fly(shot, 'goto', *line); p.sleep(3); p.shot(f'{name}-{shot}')
     p.command('closed', 'puppet.job', ['edit', 'close'], r'^STRANDBOX ', capture=show, kind='native')
 
+def talk(p):
+    """"A favour", made and played: a porter sits by a truck and looks at him, he hears them out and gives the second answer, night falls and two MULEs wait where six would have."""
+    import re
+    show = r'^(STRANDBOX|PEOPLE|LIGHT|JOB|SPAWNREG|FLYCAM made|GODMODE) '; x, y, z = 1150, 240, 149
+    fly = lambda what, *line, expect=r'^FLYCAM ': p.command(what, 'puppet.flycam', [str(v) for v in line], expect, capture=show, kind='native', stop=False)
+    p.ride('goto', *OUTDOORS); p.command('nobody dies on this one', 'puppet.cargo', ['godmode', 'on'], r'^GODMODE', capture=show, stop=False)
+    p.command('a new draft', 'puppet.job', ['edit', 'new'], r'^STRANDBOX new', capture=show, kind='native')
+    at = p.mark(); p.pad('F6', 'key F6 250', 'wait 2500', 'press B 120', 'wait 500', expect=r'^STRANDBOX flying', capture=show, stop=True); fly('north', 'look', 0, 10); fly('made', 'make', 'start:favour', x, y, z, expect=r'^FLYCAM made'); p.sleep(6)
+    put = re.findall(r'STRANDBOX put person:porter (-?[\d.]+) (-?[\d.]+) (-?[\d.]+)', p.log()[at:]); px, pz, py = (float(v) for v in put[-1]) if put else (x + 4, z, y - 9)
+    fly('the start from the air', 'goto', px + 9, py - 17, pz + 8, 332, 20); p.sleep(3); p.shot('talk-air'); fly('close to them', 'goto', px - 2.2, py - 2.6, pz + 1.5, 42, 12); p.sleep(2); p.shot('talk-sits')
+    p.pad('played', 'press START 150', 'wait 16000', expect=r'^JOB state held -> running', capture=show, stop=True); p.shot('talk-start')
+    p.ride('goto', f'{px - 1.1:.2f}', f'{py - 1.1:.2f}', f'{pz + .3:.2f}'); p.sleep(3); p.shot('talk-near')
+    p.pad('J: they talk', 'key J 150', 'wait 1900', expect=r'^PEOPLE he talks to', capture=show, stop=True); p.shot('talk-line')
+    for n in (2, 3, 4): p.pad(f'line {n}', 'wait 2600', 'key ENTER 120', 'wait 1500'); p.shot(f'talk-line{n}')
+    at = p.mark(); p.pad('the second answer', 'wait 800', 'key DOWN 120', 'wait 500'); p.shot('talk-asks'); p.pad('given', 'key ENTER 120', 'wait 350', expect=r'^PEOPLE \S+ was heard out, answer 2', capture=show, stop=True); p.shot('talk-nod'); p.sleep(2); p.shot('talk-answered')
+    p.observe('and what follows from it', 25, show, until=r'^LIGHT .*night', offset=at); p.sleep(16); p.shot('talk-night'); p.pad('J again: the same without the question', 'key J 150', 'wait 2400', expect=r'^PEOPLE he talks to', capture=show); p.shot('talk-again'); p.pad('he walks away', 'key ESC 120', 'wait 1500', expect=r'^PEOPLE he walked away', capture=show)
+    put = re.findall(r'STRANDBOX put person:doctor_f (-?[\d.]+) (-?[\d.]+) (-?[\d.]+)', p.log()); dx, dz, dy = (float(v) for v in put[-1]) if put else (x - 13, z, y + 211)
+    p.ride('goto', f'{dx - 1.2:.2f}', f'{dy - .8:.2f}', f'{dz + .3:.2f}'); p.sleep(7); p.shot('talk-doctor-near'); p.pad('J: the doctor', 'key J 150', 'wait 2600', expect=r'^PEOPLE he talks to', capture=show); p.shot('talk-doctor')
+    p.pad('to the end', 'key ENTER 120', 'wait 2400', 'key ENTER 120', 'wait 2400', expect=r'^PEOPLE \S+ was heard out', capture=show); p.shot('talk-doctor-done')
+    p.command('stopped', 'puppet.job', ['edit', 'back'], r'^STRANDBOX ', capture=show, kind='native'); p.command('closed', 'puppet.job', ['edit', 'close'], r'^STRANDBOX ', capture=show, kind='native')
+
 def moving(p):
     """The shelf Moving: everything on it made on its own and looked at from the side three times, a moment apart, so that one sees it move (STRANDFLY_CARDS=gate,sweeper: only these)."""
     import os, re
@@ -1082,6 +1103,7 @@ STEPS = [('clear', 'native', 'the game\'s HUD gone while he builds, its notices 
          ('night', 'native', 'a whole job at night: lamps that shine while it is built and while it is played', night),
          ('course', 'native', 'the obstacle course: placed, seen moving from the air, and played: he rides up with the lift', course),
          ('whole', 'native', 'a ready job as a whole (STRANDFLY_JOB, start:raid unless said), from the air, from one end and from its middle', whole),
+         ('talk', 'native', 'a favour: somebody asks, he answers, and what waits for him is another thing with every answer', talk),
          ('moving', 'native', 'everything on the shelf Moving, each looked at twice', moving),
          ('buildings', 'native', 'every kind of building, each on its ground, looked at and taken down', buildings),
          ('scenery', 'native', 'the game\'s own ruins, tents and wrecks at will', scenery),

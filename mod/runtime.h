@@ -83,7 +83,7 @@ std::string readConfig(const std::filesystem::path& p,size_t most=4096);   // a 
 uint64_t nonce();
 uint32_t currentThread();
 extern PadShared padShared;
-extern std::atomic<bool> chatTyping, spectatingNow, menuOpenNow;extern std::atomic<unsigned> flyingKey, listKey;
+extern std::atomic<bool> chatTyping, spectatingNow, talkingNow, menuOpenNow;extern std::atomic<unsigned> flyingKey, listKey;
 extern std::atomic<unsigned> menuKey;
 extern std::atomic<uint64_t> menuKeyFrom, menuKeyUntil;
 bool rawKeyDown(unsigned vk);
@@ -1572,7 +1572,7 @@ struct Runtime final {
     bool spectateCameraOverridden() const;
     void applySpectateFrame();
     // The editor's free camera, research probe (flycam.h; lab only: puppet_probe, the command file puppet.flycam).
-    struct FlycamApis {mod::spectate::StackApi stack;mod::flycam::ObserverApi observer;mod::flycam::Cast cast;std::string why;};
+    struct FlycamApis {mod::spectate::StackApi stack;mod::flycam::ObserverApi observer;mod::flycam::Cast cast;std::function<void(uint64_t camera,const mod::flycam::Lens&)> lens;std::function<bool(uint64_t player,float yaw,float pitch)> turn;std::string why;};uint64_t flycamTold=0;std::optional<mod::flycam::View> gameView();bool cameraBehind(const std::array<float,9>* faces=nullptr);uint64_t behindAt=0;   // the game's camera behind Sam, the way he looks (or will in a moment); behindAt: do so then
     // The wild things (mod_runtime_wild.cpp): leaps, places that pull, and what a vehicle has besides its engine.
     bool passengerReady();
     // Bodies of another size (mod_runtime_giant.cpp).
@@ -1594,6 +1594,7 @@ struct Runtime final {
     // put back exactly when he moved, until the camera stops and the ground under him is back (or ReleaseMs).
     mod::puppet::Transform flycamSamT{};bool flycamPinning=false;uint64_t flycamPins=0,flycamReleaseFrom=0;
     void flycamPin(uint64_t now);
+    float flycamAcross=70,flycamOwn=70;void flycamLens(const mod::flycam::Lens&);   // how far across the game's camera saw when this one took over, and this one by itself, in degrees
     bool flycamStart(const std::optional<mod::flycam::View>& from,std::string& why);
     // Strandbox from the air (flyedit.h): the camera with the draft in its hand. Sam is held where he stood, his controls
     // locked. flyReturn: on the way back to him (or to the job's start, to play it), until the ground there is loaded.
@@ -1608,6 +1609,7 @@ struct Runtime final {
     struct Shining { std::string id;const mod::scenerykinds::Kind* kind;std::string shine;mod::puppet::Transform at; };   // a piece that may shine (lampkinds.h)
     // The people of a job (personkinds.h, mod_runtime_people.cpp).
     struct People;std::shared_ptr<People> people;void tickPeople(uint64_t now);void peopleWant(const mod::jobs::Job*);void peopleFrame();void peopleTalk(uint64_t now);bool peoplePaint(mod::overlay::Scene&);void peopleEnd();
+    bool talkView() const;bool talkBegin(uint64_t now);void talkTick(uint64_t now);void talkCamera(uint64_t now);bool talkPaint(mod::overlay::Scene&,std::string& key);uint32_t talkKeys() const;   // somebody speaks to him, with a camera of its own (talkview.h)
     // The crates that sides steal from each other (raid.h, mod_runtime_raid.cpp): their pieces of scenery, what the picture says of them, and where they are in this frame.
     struct Raids;std::shared_ptr<Raids> raids;void raidWant(std::vector<mod::scenery::Want>&,std::vector<Shining>&);void raidFrame();std::vector<mod::arena::Facts::Crate> raidSeen();std::optional<mod::scenery::Want> crateAt(unsigned side);
     struct Movers;std::shared_ptr<Movers> movers;void moversWant(std::vector<mod::scenery::Want>&,const mod::jobs::Job*,std::vector<Shining>&);void moversFrame();void moversVehicles(double dt);std::string moversUnder(const std::array<double,3>&);const mod::puppet::Transform* moversIs(const std::string& id) const;double moversTime();mod::puppet::Transform moversOn(const mod::puppet::Transform&,uint64_t player,double lateMs);bool moversLine(const std::string& verb,std::istream&);   // mod_runtime_movers.cpp

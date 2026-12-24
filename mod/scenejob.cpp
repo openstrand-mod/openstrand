@@ -106,6 +106,7 @@ std::vector<scene::Object> objects(const jobs::Job& j){
             if(e.machine.changes){b.options["changes"]="1";}
             continue;}
         if(!e.person.empty()){auto& b=add(Kind::Person,e.id,e.spawn.at,1,e.name);b.asset=e.person;b.group=e.group;b.yaw=float(e.yaw);b.lift=e.lift;writePerson(b.options,e);continue;}
+        if(e.camera){auto& b=add(Kind::Camera,e.id,e.spawn.at,1,e.name);b.asset=shotkinds::Asset;b.group=e.group;b.yaw=float(e.yaw);b.tilt=e.tilt;b.options=std::map<std::string,std::string>{{"seconds",std::to_string(e.shot.seconds)},{"glides",e.shot.move},{"lens",e.shot.lens},{"words",e.shot.text}};continue;}
         if(!e.force.empty()){auto& b=add(Kind::Force,e.id,e.spawn.at,e.spawn.spread,e.name);b.asset=e.force;b.group=e.group;b.yaw=float(e.yaw);b.tilt=e.tilt;b.options["strength"]=std::to_string(e.strength);continue;}
         if(!e.weather.empty()){auto& b=add(Kind::Weather,e.id,e.spawn.at,e.spawn.spread,e.name);b.asset=e.weather;b.group=e.group;continue;}
         if(!e.cargo.empty()){auto& b=add(Kind::Cargo,e.id,e.spawn.at,1,e.name);b.asset=e.cargo;b.group=e.group;if(cargokinds::own(e.cargo)){b.count=e.spawn.count;if(e.back)b.options["refill"]=std::to_string(e.back);}continue;}
@@ -115,7 +116,10 @@ std::vector<scene::Object> objects(const jobs::Job& j){
     for(auto& p:j.paths)if(p.decoded.size()<=PatrolMax)for(size_t i=walkerAtStart(j,p)?1:0;i<p.decoded.size();++i)add(Kind::Patrol,p.id+"."+std::to_string(i),p.decoded[i],1,"");
     return v;
 }
-namespace { bool moves(const jobs::Job& j,const std::string& id){for(auto& o:j.objects)if(o.id==id)return o.moves.any();return false;} }
+namespace {
+bool moves(const jobs::Job& j,const std::string& id){for(auto& o:j.objects)if(o.id==id)return o.moves.any();return false;}
+bool films(const jobs::Job& j,const std::string& id){for(auto& o:j.objects)if(o.id==id)return o.camera;return false;}
+}
 void prune(jobs::Job& j,std::vector<std::string>* removed){
     using O=jobs::ObjectiveKind;using W=jobs::WhenKind;using A=jobs::ActionKind;
     auto say=[&](const std::string& s){if(removed)removed->push_back(s);};
@@ -135,7 +139,7 @@ void prune(jobs::Job& j,std::vector<std::string>* removed){
             if(gone&&t.pick&&t.once&&t.who==jobs::Who::First){t.when=jobs::When();t.when.kind=W::Near;t.when.metres=jobs::NearDefault;gone=false;again=true;}   // one of several stays one of several
             const size_t before=t.actions.size();
             t.actions.erase(std::remove_if(t.actions.begin(),t.actions.end(),[&](const jobs::Action& a){
-                return (a.kind==A::Spawn&&!a.object.empty()&&!has(j.objects,a.object))||(a.kind==A::Stage&&!has(j.stages,a.stage))||(a.kind==A::Move&&!moves(j,a.object));}),t.actions.end());
+                return (a.kind==A::Spawn&&!a.object.empty()&&!has(j.objects,a.object))||(a.kind==A::Stage&&!has(j.stages,a.stage))||(a.kind==A::Move&&!moves(j,a.object))||(a.kind==A::Show&&!films(j,a.object));}),t.actions.end());
             again|=t.actions.size()!=before;
             if(t.pick){unsigned n=0;for(auto& a:t.actions)n+=a.kind==A::Spawn;if(n<2)t.pick=false;}
 #ifndef MUTANT_SCENEJOB_DANGLING
@@ -197,7 +201,7 @@ void bring(const jobs::Job& j,jobs::Trigger& t,const std::vector<std::string>& i
 }
 std::vector<std::pair<std::string,std::string>> links(const jobs::Job& j){
     std::vector<std::pair<std::string,std::string>> v;
-    for(auto& t:j.triggers)for(auto& a:t.actions)if((a.kind==jobs::ActionKind::Spawn||a.kind==jobs::ActionKind::Move)&&!a.object.empty())for(auto& w:conditions(t)){
+    for(auto& t:j.triggers)for(auto& a:t.actions)if((a.kind==jobs::ActionKind::Spawn||a.kind==jobs::ActionKind::Move||a.kind==jobs::ActionKind::Show)&&!a.object.empty())for(auto& w:conditions(t)){
         if(byPlace(w)||w.kind==jobs::WhenKind::Talk)v.push_back({w.ref,a.object});
         else if(const auto* x=w.kind==jobs::WhenKind::Cleared?named(j,w.ref):nullptr)for(auto& f:x->actions)if(f.kind==jobs::ActionKind::Spawn&&!f.object.empty())v.push_back({f.object,a.object});}
     return v;}
@@ -235,24 +239,28 @@ bool goal(jobs::Job& j,const std::string& enemy,bool on){
     setGoals(j,want);jobs::expand(j);return goals(j).count(enemy)==size_t(on);}
 // What tells a piece of scenery to move has a trigger of its own, for all the pieces it tells. An area does so each time somebody walks in; a checkpoint and enemies once.
 std::vector<std::string> tellers(const jobs::Job& j,const std::string& piece){
-    std::vector<std::string> v;for(auto& t:j.triggers)for(auto& a:t.actions)if(a.kind==jobs::ActionKind::Move&&a.object==piece){
+    std::vector<std::string> v;for(auto& t:j.triggers)for(auto& a:t.actions)if((a.kind==jobs::ActionKind::Move||a.kind==jobs::ActionKind::Show)&&a.object==piece){
         if(byPlace(t.when)||t.when.kind==jobs::WhenKind::Talk)v.push_back(t.when.ref);else if(const auto* x=t.when.kind==jobs::WhenKind::Cleared?named(j,t.when.ref):nullptr){for(auto& f:x->actions)if(f.kind==jobs::ActionKind::Spawn&&!f.object.empty()){v.push_back(f.object);break;}}}
     return v;}
 std::optional<bool> tell(jobs::Job& j,const std::string& source,const std::string& piece){
     const bool area=has(j.areas,source),cp=has(j.checkpoints,source);const auto said=saidBy(j,source);bool enemies=false;for(auto& o:j.objects)enemies|=!o.fixed()&&o.id==source;
-    if(!moves(j,piece)||(!area&&!cp&&!enemies&&!said))return std::nullopt;
-    const auto tells=[](const jobs::Trigger& t){for(auto& a:t.actions)if(a.kind!=jobs::ActionKind::Move)return false;return true;};
+    const bool film=films(j,piece);if((!moves(j,piece)&&!film)||(!area&&!cp&&!enemies&&!said))return std::nullopt;
+    const auto kind=film?jobs::ActionKind::Show:jobs::ActionKind::Move;const auto tells=[kind](const jobs::Trigger& t){for(auto& a:t.actions)if(a.kind!=kind)return false;return true;};
     for(size_t i=0;i<j.triggers.size();++i){auto& t=j.triggers[i];if(!tells(t)||!isFrom(j,t.when,source))continue;
         const auto at=std::find_if(t.actions.begin(),t.actions.end(),[&](const jobs::Action& a){return a.object==piece;});
         if(at!=t.actions.end()){t.actions.erase(at);if(t.actions.empty())j.triggers.erase(j.triggers.begin()+long(i));jobs::expand(j);return false;}}
-    jobs::Action a;a.kind=jobs::ActionKind::Move;a.where=jobs::Where::Team;a.object=piece;
+    jobs::Action a;a.kind=kind;a.where=film?jobs::Where::Self:jobs::Where::Team;a.object=piece;
     for(auto& t:j.triggers)if(tells(t)&&isFrom(j,t.when,source)&&t.actions.size()<jobs::ActionsMax){t.actions.push_back(a);jobs::expand(j);return true;}
     if(j.triggers.size()>=jobs::TriggersMax)return std::nullopt;
     jobs::Trigger t;t.id=freshId(j);if(said)t.when=*said;else{t.when.kind=area?jobs::WhenKind::Enter:cp?jobs::WhenKind::Checkpoint:jobs::WhenKind::Cleared;t.when.ref=source;}
     if(enemies){for(auto& x:j.triggers)if(places(x,source)){t.when.ref=x.id;break;}if(t.when.ref==source)return std::nullopt;}
-    if(area||said){t.once=false;t.every=1;}
+    // A picture is for whoever gets there himself, once; what somebody was told, for whoever they told it.
+    if(film){t.who=said?jobs::Who::First:jobs::Who::Each;}else if(area||said){t.once=false;t.every=1;}
     t.actions.push_back(a);j.triggers.push_back(t);jobs::expand(j);return true;}
-std::optional<bool> link(jobs::Job& j,const std::string& source,const std::string& enemy){if(moves(j,enemy))return tell(j,source,enemy);const auto want=goals(j);const auto r=linked(j,source,enemy);if(r)setGoals(j,want);return r;}
+bool brings(const jobs::Job& j,const std::string& source,const std::string& id){
+    for(auto& t:j.triggers)for(auto& a:t.actions)if((a.kind==jobs::ActionKind::Spawn||a.kind==jobs::ActionKind::Move||a.kind==jobs::ActionKind::Show)&&a.object==id)for(auto& w:conditions(t))if(isFrom(j,w,source))return true;
+    return false;}
+std::optional<bool> link(jobs::Job& j,const std::string& source,const std::string& enemy){if(moves(j,enemy)||films(j,enemy))return tell(j,source,enemy);const auto want=goals(j);const auto r=linked(j,source,enemy);if(r)setGoals(j,want);return r;}
 bool together(jobs::Job& j,const std::string& enemy,bool all){const auto want=goals(j);const bool r=joined(j,enemy,all);if(r)setGoals(j,want);return r;}
 namespace {
 std::optional<bool> linked(jobs::Job& j,const std::string& source,const std::string& enemy){
@@ -426,6 +434,12 @@ jobs::Job compose(const jobs::Job& given,const std::vector<scene::Object>& l,std
             a.capture=o.asset=="capture";a.side=scene::baseOf(o.asset);j.areas.push_back(a);break;}
         case Kind::Structure:{if(!jobs::standing(o.asset))break;
             jobs::Object e;e.id=o.id;e.name=o.name;e.group=o.group;e.structure=o.asset;e.spawn.at=o.at;e.yaw=unsigned(std::lround(o.yaw))%360;if(scenerykinds::is(o.asset)){e.lift=o.lift;e.tilt=o.tilt;if(const auto i=o.options.find("shine");i!=o.options.end())e.shine=i->second;e.moves=movekinds::read(o.options);}j.objects.push_back(e);break;}
+        case Kind::Camera:{jobs::Object e;e.id=o.id;e.name=o.name;e.group=o.group;e.camera=true;e.spawn.at=o.at;e.yaw=unsigned((std::lround(o.yaw)%360+360)%360);e.tilt=std::clamp(o.tilt,-shotkinds::TiltMax,shotkinds::TiltMax);
+            const auto get=[&](const char* k){const auto i=o.options.find(k);return i==o.options.end()?std::string():i->second;};
+            if(const auto v=get("seconds");!v.empty()){e.shot.seconds=unsigned(std::clamp(std::atoi(v.c_str()),int(shotkinds::SecondsMin),int(shotkinds::SecondsMax)));}
+            if(shotkinds::move(get("glides"))>=0)e.shot.move=get("glides");
+            if(shotkinds::lens(get("lens"))>=0)e.shot.lens=get("lens");
+            e.shot.text=get("words");j.objects.push_back(e);break;}
         case Kind::Person:{if(!jobs::characterKnown(o.asset))break;
             jobs::Object e;e.id=o.id;e.name=o.name;e.group=o.group;e.person=o.asset;e.spawn.at=o.at;e.yaw=unsigned(std::lround(o.yaw))%360;e.lift=o.lift;readPerson(e,o.options);j.objects.push_back(e);break;}
         case Kind::Vehicle:{if(!vehiclekinds::find(o.asset))break;

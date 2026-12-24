@@ -1594,6 +1594,158 @@ Throw a rock	Бросить камень
 Lash out	Удар всеми щупальцами
 Rear up	Встать на дыбы
 It does not let you: {1}.	Он вам не позволяет: {1}.
+People	Люди
+A favour	Одолжение
+Somebody sits by a broken truck and asks you for something. What you answer decides what waits for you.	У сломанного грузовика сидит человек и о чём-то вас просит. От вашего ответа зависит, что вас ждёт.
+Bridges crew	Сотрудники «Бриджес»
+Members, drivers and captains.	Сотрудники, водители и капитаны.
+Doctor	Врач
+Doctors and medics.	Врачи и медики.
+Security	Охрана
+Guards and security police.	Охранники и полиция безопасности.
+Demens	Деменс
+This one only talks.	Этот только говорит.
+Soldier	Солдат
+From three old wars.	Из трёх давних войн.
+Another Sam	Ещё один Сэм
+In other clothes than yours.	В другой одежде, не как у вас.
+Somebody who lives out here.	Тот, кто живёт в этих краях.
+On the way, as you are.	В пути, как и вы.
+Of Fragile Express.	Из «Фрэджайл Экспресс».
+He looks after your body.	Он заботится о вашем теле.
+Back in three minutes.	Вернётся через три минуты.
+She keeps the machines running.	Она следит, чтобы машины работали.
+Mama's sister.	Сестра Мамы.
+The man behind the mask.	Человек за маской.
+She waits on the far coast.	Она ждёт на дальнем берегу.
+The last president.	Последний президент.
+Somebody from before.	Кто-то из прошлого.
+A soldier who is looking for somebody.	Солдат, который кого-то ищет.
+Pose	Поза
+Stands	Стоит
+Their arms at their sides.	Руки опущены.
+Hands on hips	Руки на поясе
+As somebody who has been waiting.	Как будто человек уже давно ждёт.
+Arms folded	Руки скрещены
+As somebody who is not convinced yet.	Как будто человек ещё не убеждён.
+At ease	Вольно
+Their hands behind their back.	Руки за спиной.
+Waves a hand	Машет рукой
+To be seen from afar.	Чтобы заметили издалека.
+Points ahead	Указывает вперёд
+Turn them, and they point where to go.	Поверните её, и она покажет, куда идти.
+Thinks	Думает
+A hand on their chin.	Рука у подбородка.
+Salutes	Отдаёт честь
+A hand to their brow.	Рука у виска.
+Leans back	Прислоняется
+Against a wall or a truck right behind them.	О стену или грузовик прямо позади.
+Sits	Сидит
+On something about as high as a chair: a crate, a wall. Height puts them on it.	На чём-то высотой со стул: ящик, стена. Высота сажает туда.
+Sits on the ground	Сидит на земле
+Their arms on their knees.	Руки на коленях.
+Kneels	Стоит на колене
+On one knee.	На одном колене.
+Lies there	Лежит
+On their back.	На спине.
+Cheers	Ликует
+Both arms up.	Обе руки вверх.
+Dances	Танцует
+For as long as the job lasts.	Пока идёт задание.
+Another face, or other clothes.	Другое лицо или другая одежда.
+Which way they face.	Куда она смотрит.
+Turns to you	Поворачивается к вам
+Their head follows whoever comes near.	Голова следует за каждым, кто подходит.
+Up on a crate or a wall.	Наверху, на ящике или стене.
+Write it	Напишите
+Says	Говорит
+Then	Затем
+And then	И потом
+What they tell whoever talks to them, line by line.	Что она говорит тем, кто к ней обращается, строка за строкой.
+Calls out	Кричит
+Shown over their head to whoever comes near.	Показывается над головой тому, кто подходит.
+Answer {#1}	Ответ {#1}
+Asks for an answer	Просит ответа
+Another answer	Ещё ответ
+What one can say to their last line. Each answer can have its own consequence.	Что можно ответить на последнюю реплику. У каждого ответа могут быть свои последствия.
+Has to be talked to	Нужно поговорить
+The job is done only once somebody has heard them out.	Задание выполнено, только когда кто-нибудь выслушает её до конца.
+When	Когда
+They were heard out	Когда выслушали
+The rows below, and whatever you link them with now, happen then.	Строки ниже и всё, что вы свяжете с ними сейчас, происходит тогда.
+Goes on	Продолжается
+Is done	Выполнено
+Is lost	Провалено
+Once they were heard out. Link them with enemies or a gate for more to happen.	Когда её выслушали. Свяжите с этим врагов или ворота, чтобы случилось ещё что-то.
+With that.	С этим ответом.
+Shows a message	Показывает сообщение
+To whoever talked to them.	Тому, кто с ней заговорил.
+It begins for whoever talked to them.	Начинается для того, кто с ней заговорил.
+What they call out	Что она кричит
+Shown to whoever hears it	Показывается тому, кто услышит
+What they say	Что она говорит
+An answer to it	Ответ на это
+write it	напишите
+give them something to say first	сначала дайте ей что сказать
+the job is done only once they were heard out	задание выполнено, только когда её выслушают
+nobody has to talk to them	говорить с ней не обязательно
+with answer {1}	для ответа {1}
+when they were heard out	когда её выслушают
+at most 500 things happen in a job	не более 500 событий в задании
+the job is done with that	этим задание выполняется
+the job is lost with that	этим задание проваливается
+the job goes on	задание продолжается
+choose somebody first	сначала выберите человека
+there is no such pose	такой позы нет
+this build has nobody called {1}	в этой сборке нет никого по имени {1}
+pose: {1}	поза: {1}
+they turn to whoever comes near	поворачивается к каждому, кто подходит
+they look straight ahead	смотрит прямо перед собой
+no text	нет текста
+they call: {1}	кричит: {1}
+message: {1}	сообщение: {1}
+they say: {1}	говорит: {1}
+an answer: {1}	ответ: {1}
+named {1}	название: {1}
+the job is named {1}	задание называется {1}
+it comes with that answer	это случится с этим ответом
+it comes once they were heard out	это случится, когда её выслушают
+at most 40 people	не более 40 человек
+{1}: they were given that answer	{1}: ей дали этот ответ
+{1}: they were heard out	{1}: её выслушали
+Talk	Говорить
+Talk to {1}	Поговорить с {1}
+Go on	Дальше
+Goodbye	До свидания
+It ends here.	На этом всё.
+You made it.	Вы добрались.
+I have something for you.	У меня кое-что для вас есть.
+It is not far from here.	Это недалеко отсюда.
+Be careful. They are close.	Осторожнее. Они рядом.
+Nobody has come this way for a long time.	Здесь давно никто не проходил.
+Will you help me?	Вы поможете мне?
+Thank you. I will not forget this.	Спасибо. Я этого не забуду.
+That is all I know.	Это всё, что я знаю.
+Over here!	Сюда!
+Hey, you!	Эй, вы!
+Wait!	Стойте!
+Help!	Помогите!
+Do not go in there!	Не заходите туда!
+Need a rest?	Нужен отдых?
+I will do it	Я сделаю это
+Not now	Не сейчас
+Tell me more	Расскажите подробнее
+You are a porter too? Then you are the right one.	Вы тоже курьер? Тогда вы мне и нужны.
+My truck gave up, right here. MULEs came and took the chemicals I was carrying.	Мой грузовик встал прямо здесь. Пришли МУЛы и забрали химикаты, которые я вёз.
+Their camp is straight ahead. Behind it waits a doctor who makes medicine from them.	Их лагерь прямо впереди. За ним ждёт врач, которая делает из них лекарства.
+Will you get them back?	Вы вернёте их?
+I'll go in right now	Войду прямо сейчас
+I'll wait until it is dark	Подожду темноты
+They have seen you coming. Be quick.	Они вас заметили. Скорее.
+Night falls, and most of them sleep. Stay low.	Наступает ночь, большинство спит. Пригнитесь.
+You have them? Put them down right here.	Они у вас? Положите их прямо здесь.
+Tonight nobody has to go without medicine. Thank you.	Сегодня ночью никто не останется без лекарств. Спасибо.
+This way!	Сюда!
 the camera is not ready	камера не готова
 nobody can lead that kind	такого нельзя вести
 there is no monster	монстра нет

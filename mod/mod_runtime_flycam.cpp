@@ -95,11 +95,11 @@ bool flycamAllowed(Runtime& r){return r.inWorldNow()&&!(r.cache.local.flags&(ds:
             if(!anchor.entity||!anchor.pose.available){why="no porter";return false;}
             // Start from the view shown now (the top camera's pose), else 6 m behind and 3 m above Sam.
             std::optional<mod::flycam::View> start=from;
-            if(!start)
+            const auto across=[this](uint64_t camera,float none){float f=0;return camera&&sampler&&sampler->read(camera+mod::flycam::CameraFov,&f,4)&&f>10&&f<150?f:none;};
             if(const uint64_t player=flycamApis.stack.player(anchor.entity))
                 if(auto st=flycamApis.stack.stack(player);st&&!st->empty()&&st->back()){
-                    const auto p=flycamApis.stack.read(st->back());
-                    if(p.available){mod::puppet::Transform t;t.position=p.position;t.rotation=p.rotation;start=mod::flycam::viewOf(t);}}
+                    flycamAcross=across(st->back(),70);
+                    if(!start){const auto p=flycamApis.stack.read(st->back());if(p.available){mod::puppet::Transform t;t.position=p.position;t.rotation=p.rotation;start=mod::flycam::viewOf(t);}}}
             if(!start){mod::flycam::View v;v.at=anchor.pose.position;v.at[2]+=3;v.pitch=0.3;start=v;}
             flycamView=*start;flycamSamAt=anchor.pose.position;flycamFrames=0;
             flycamSamT.position=anchor.pose.position;flycamSamT.rotation=anchor.pose.rotation;flycamPins=0;
@@ -107,9 +107,21 @@ bool flycamAllowed(Runtime& r){return r.inWorldNow()&&!(r.cache.local.flags&(ds:
             if(!t){why="the start view is not finite";return false;}
             flycamCamera=std::make_unique<mod::spectate::PushedCamera>(flycamApis.stack,[this](const std::string& row){note(("FLYCAM "+row).c_str());});
             if(!flycamCamera->push(anchor.entity,*t,why)){flycamCamera.reset();return false;}
+            flycamOwn=across(flycamCamera->camera(),70);
             if(flycamInput.take&&flycamInput.take())flycamInputHeld=true;
             flycamLastFrame=mod::nowMs();flycamStatus("started");return true;
     }
+    // What the game's own camera sees now.
+    std::optional<mod::flycam::View> Runtime::gameView(){
+        const auto anchor=anchorNow();if(!anchor.entity||!flycamApis.stack.available())return std::nullopt;
+        if(const uint64_t player=flycamApis.stack.player(anchor.entity))if(const auto st=flycamApis.stack.stack(player);st&&!st->empty()&&st->back()){
+            const auto p=flycamApis.stack.read(st->back());if(p.available){mod::puppet::Transform t;t.position=p.position;t.rotation=p.rotation;return mod::flycam::viewOf(t);}}
+        return std::nullopt;}
+    bool Runtime::cameraBehind(const std::array<float,9>* faces){
+        if(!sampler||!flycamReady()||!flycamApis.turn||!flycamApis.stack.available())return false;
+        const auto anchor=anchorNow();const uint64_t player=anchor.entity?flycamApis.stack.player(anchor.entity):0;if(!player||!anchor.pose.available)return false;
+        const auto& r=faces?*faces:anchor.pose.rotation;return flycamApis.turn(player,float(std::atan2(double(r[3]),double(r[4]))),.14f);}
+    void Runtime::flycamLens(const mod::flycam::Lens& l){if(flycamApis.lens&&flycamCamera&&flycamCamera->held()&&std::isfinite(l.across)&&l.across>=5&&l.across<=140)flycamApis.lens(flycamCamera->camera(),l);}
     // The game's camera, ground and streaming calls, found once on a thread of their own. False: not yet.
     bool Runtime::flycamReady(){
 #if defined(_WIN32) && !defined(MOD_FAKE_NETWORK)
@@ -120,6 +132,9 @@ bool flycamAllowed(Runtime& r){return r.inWorldNow()&&!(r.cache.local.flags&(ds:
                 try{a.stack=mod::spectate::nativeStackApi(*sp,[this]{return gameGate.thread()==currentThread();});}catch(const std::exception& e){a.why+=std::string("stack: ")+e.what()+"; ";}
                 try{a.observer=mod::flycam::nativeObserver(*sp);}catch(const std::exception& e){a.why+=std::string("observer: ")+e.what()+"; ";}
                 try{a.cast=mod::groundz::native(*sp);}catch(const std::exception& e){a.why+=std::string("ray: ")+e.what()+"; ";}
+                a.turn=mod::flycam::nativeTurn(*sp);
+                a.lens=[](uint64_t camera,const mod::flycam::Lens& l){   // the mod's own camera, while it is held
+                    const float v[6]={l.nearFuzzy,l.nearSharp,l.farFuzzy,l.farSharp,l.softNear,l.softFar};std::memcpy(reinterpret_cast<void*>(camera+mod::flycam::CameraFov),&l.across,4);std::memcpy(reinterpret_cast<void*>(camera+mod::flycam::CameraNearFuzzy),v,sizeof v);};
                 return a;}))return false;
             flycamTried=true;flycamApis=flycamJob.job.get();
             note(("FLYCAM ready: stack "+std::string(flycamApis.stack.available()?"yes":"no")+", observer "+(flycamApis.observer.available()?"yes":"no")+", ray "+(flycamApis.cast?"yes":"no")+(flycamApis.why.empty()?"":" ("+flycamApis.why+")")+"\n").c_str());
@@ -156,12 +171,13 @@ bool flycamAllowed(Runtime& r){return r.inWorldNow()&&!(r.cache.local.flags&(ds:
         tourAt=now;tourKeys=true;note(("TOUR of "+run->job().name+": "+std::to_string(int(tourFlight->length()))+" ms, "+std::to_string(mod::tour::places(run->job()).size())+" places\n").c_str());
     }
     void Runtime::tickFlycam(uint64_t now){
-        tickTour(now);
+        tickTour(now);if(behindAt&&now>=behindAt&&!(flycamCamera&&flycamCamera->held())){behindAt=0;cameraBehind();}
         flycamPin(now);if(along.on()&&!alongDraft&&!flyEditing)tickAlong(now);   // asked from the ground (the finder)
         if(!config.puppetProbe||!sampler||flycamCommand.empty())return;
         const bool flying=flycamCamera&&flycamCamera->held();
         // The job played from the air begins once Sam stands at its start.
         if(flyPlay&&!flying&&!flycamPinning){flyPlay=false;if(editor)strandboxEdit("dry",now);}
+        if(flycamTold&&now>=flycamTold){flycamTold=0;if(const auto v=gameView()){char b[120];std::snprintf(b,sizeof b,"FLYCAM the game's camera looks yaw %.1f pitch %.1f\n",v->yaw*57.2957795,v->pitch*57.2957795);note(b);}}
         if(!flying&&!flyWanted&&!commandWaiting(flycamCommand))return;   // (the hold on Sam ran above)
         if(!flycamReady())return;
         const bool allowed=flycamAllowed(*this);
@@ -172,7 +188,7 @@ bool flycamAllowed(Runtime& r){return r.inWorldNow()&&!(r.cache.local.flags&(ds:
                 case mod::spectate::PushedCamera::Where::Covered:flycamStop("the game pushed its own camera over it");return;
                 default:break;}
             if(flyEditing){flyTick(now);if(!flyEditing||!commandWaiting(flycamCommand))return;}   // a test's status line is answered in flight too
-            else if(!beastSits()&&flycamEscEdge.pressed(rawKeyDown(0x1b),now)){flycamStop("Esc");return;}
+            else if(!beastSits()&&!talkView()&&flycamEscEdge.pressed(rawKeyDown(0x1b),now)){flycamStop("Esc");return;}
             if(flycamInput.poll){}   // the frame drains the mouse; Esc held back from the game is read above
             if(flycamObserving)flycamApis.observer.set(flycamView.at);
             if(now-flycamLastStatus>=1000){flycamLastStatus=now;flycamStatus("flying");}
@@ -185,6 +201,7 @@ bool flycamAllowed(Runtime& r){return r.inWorldNow()&&!(r.cache.local.flags&(ds:
         if(c.kind==K::None){note("FLYCAM ignored a malformed or foreign line\n");return;}
         if(c.kind==K::Status){flycamStatus("status");return;}
         if(c.kind==K::Outline){solidsOutline=c.flag;note(("FLYCAM outline "+std::string(c.flag?"on":"off")+": "+solidsText()+"\n").c_str());solidsTell();return;}
+        if(c.kind==K::Behind){flycamTold=now+700;note(cameraBehind()?"FLYCAM the game's camera is put behind him\n":"FLYCAM behind refused\n");return;}
         if(c.kind==K::Off){if(flycamCamera&&flycamCamera->held())flycamStop("command");else note("FLYCAM off: not flying\n");return;}
         if(c.kind==K::On){
             if(flycamCamera&&flycamCamera->held()){note("FLYCAM on: already flying\n");return;}
@@ -196,6 +213,8 @@ bool flycamAllowed(Runtime& r){return r.inWorldNow()&&!(r.cache.local.flags&(ds:
             case K::Goto:flycamView.at=c.v;if(c.hasLook){flycamView.yaw=c.yaw;flycamView.pitch=c.pitch;}break;
             case K::Move:for(int i=0;i<3;++i)flycamView.at[i]+=c.v[i];break;
             case K::Look:flycamView.yaw=c.yaw;flycamView.pitch=c.pitch;break;
+            case K::Lens:{float v[7]{};if(sampler)sampler->read(flycamCamera->camera()+mod::flycam::CameraFov,v,4),sampler->read(flycamCamera->camera()+mod::flycam::CameraNearFuzzy,v+1,24);
+                char b[200];std::snprintf(b,sizeof b,"FLYCAM lens was %.1f across, near fuzzy %.2f sharp %.2f, far fuzzy %.2f sharp %.2f, soft %.3f %.3f; the game's %.1f\n",v[0],v[1],v[2],v[3],v[4],v[5],v[6],flycamAcross);note(b);flycamLens(c.lens);return;}
             case K::Make:if(!flyEditing||!editor||!mod::creator::find(c.item)||!(mod::creator::whole(c.item)||mod::creator::together(c.item))){note("FLYCAM refused: no such item, or nothing is being built\n");return;}
                 flyBegin(c.item,mod::flyedit::Point{c.v[0],c.v[2],c.v[1]},now);note(("FLYCAM made "+c.item+"\n").c_str());return;
             case K::Observer:if(c.flag){flycamPinning=true;flycamReleaseFrom=0;}flycamObserver(c.flag);if(!c.flag&&flycamPinning)flycamReleaseFrom=now;flycamStatus(c.flag?"observer on":"observer off");return;
@@ -230,7 +249,11 @@ bool flycamAllowed(Runtime& r){return r.inWorldNow()&&!(r.cache.local.flags&(ds:
         if(!flycamCamera||!flycamCamera->held())return;
         const uint64_t now=mod::nowMs();
         const double dt=flycamLastFrame&&now>flycamLastFrame?double(now-flycamLastFrame)/1000.0:0;flycamLastFrame=now;
-        if(tourAt&&tourFlight){if(flycamInput.poll)(void)flycamInput.poll();flycamView=tourFlight->at(double(now-tourAt));if(const auto t=mod::flycam::transform(flycamView))flycamCamera->write(*t);return;}
+        if(talkView()){if(flycamInput.poll)(void)flycamInput.poll();talkCamera(now);if(const auto t=mod::flycam::transform(flycamView))flycamCamera->write(*t);return;}
+        if(tourAt&&tourFlight){if(flycamInput.poll)(void)flycamInput.poll();const double ms=double(now-tourAt);flycamView=tourFlight->at(ms);if(const auto t=mod::flycam::transform(flycamView))flycamCamera->write(*t);
+            // It sees as far across as the game's camera where it leaves it and where it comes back.
+            const double u=std::clamp(std::min(ms/mod::tour::LeaveMs,(tourFlight->length()-ms)/mod::tour::BackMs),0.,1.);float v[6]{};mod::flycam::Lens l;l.across=float(flycamAcross+(flycamOwn-flycamAcross)*u*u*(3-2*u));if(sampler&&sampler->read(flycamCamera->camera()+mod::flycam::CameraNearFuzzy,v,sizeof v)){l.nearFuzzy=v[0];l.nearSharp=v[1];l.farFuzzy=v[2];l.farSharp=v[3];l.softNear=v[4];l.softFar=v[5];flycamLens(l);}
+            return;}
         if(beastSits()){beastCamera(dt);return;}   // it stays behind the monster he leads
         mod::flycam::Input in;
         if(flycamInput.poll){const auto s=flycamInput.poll();in.mouseDx=s.mouseDx;in.mouseDy=s.mouseDy;}
@@ -460,19 +483,23 @@ bool flycamAllowed(Runtime& r){return r.inWorldNow()&&!(r.cache.local.flags&(ds:
     // Back to Sam, or to the job's start to play it: the world is loaded there first, so nobody falls and no loading screen comes.
     void Runtime::flyBack(FlyReturn to){
         flyReturn=to;flyReturnFrom=mod::nowMs();
+        double yaw=0;
         if(to==FlyReturn::Play){flyResume=flycamView;if(flyGuide){flyGuide->plays(flyReturnFrom);flySteps(flyReturnFrom);}
-            const auto& at=editor->dryStart();flycamSamT.position={at.x,at.z,at.y};flycamSamAt=flycamSamT.position;}
+            const auto& at=editor->dryStart();flycamSamT.position={at.x,at.z,at.y};flycamSamAt=flycamSamT.position;
+            // He looks where he has to go first.
+            if(const auto goal=mod::jobs::firstGoal(editor->draft());goal&&mod::route::ground(*goal,at)>.5)yaw=std::atan2(goal->x-at.x,goal->z-at.z);
+            flycamSamT.rotation=mod::puppet::turned(yaw);}
         const auto& p=flycamSamT.position;
         const bool farAway=std::hypot(p[0]-flycamView.at[0],p[1]-flycamView.at[1])>FlyNearMetres;
         flySettleMs=farAway?FlySettleMs:0;flyGlide.at=0;flyBelow.reset();
-        if(farAway||to==FlyReturn::Play){flycamView.at={p[0],p[1]-6,p[2]+4};flycamView.yaw=0;flycamView.pitch=0.4;}
+        if(farAway||to==FlyReturn::Play){flycamView.at={p[0]-6*std::sin(yaw),p[1]-6*std::cos(yaw),p[2]+4};flycamView.yaw=yaw;flycamView.pitch=0.4;}
         flycamApis.observer.set(flycamView.at);
     }
     // Writing a name or a message: the keyboard is the text's until Enter (kept) or Esc (left as it was).
     void Runtime::flyWrite(bool on){
         if(on==flyWriting)return;
         flyWriting=on;flyKeeps=false;flyAsked=false;flyWritePad=0xffff;
-        if(on){flyAsks=editor->writing();flyTyped=flyAsks.text;if(editorKeys.take)editorKeys.take();note(("STRANDBOX writing: "+flyAsks.what+"\n").c_str());}
+        if(on){flyAsks=editor->writing();flyTyped=common::tongue::say(flyAsks.text);if(editorKeys.take)editorKeys.take();note(("STRANDBOX writing: "+flyAsks.what+"\n").c_str());}
         else{if(editorKeys.give)editorKeys.give();if(flyHand)flyHand->stop();}   // what is still held down counts for nothing
     }
     bool Runtime::flyType(uint64_t now){
@@ -509,7 +536,7 @@ bool flycamAllowed(Runtime& r){return r.inWorldNow()&&!(r.cache.local.flags&(ds:
         for(auto& p:mod::creator::parts(id)){
             if(!p.what.empty()){auto on=mod::creator::spot(p,at,h);const auto g=p.level?mod::groundz::Ground{}:groundUnder(on.x,on.z,at.y);if(g.found)on.y=g.z;
                 for(auto& l:mod::creator::lines(p,on,h))run(l);made.push_back(editor->selected().empty()?std::string():editor->selected().front());}
-            for(auto l:p.then){if(const auto n=l.find('@');n!=std::string::npos){const size_t k=size_t(std::atoi(l.c_str()+n+1));l=l.substr(0,n)+(k<made.size()?made[k]:std::string());}run(l);}}
+            for(auto l:p.then){if(const auto n=l.find('@');n!=std::string::npos){const size_t k=size_t(std::atoi(l.c_str()+n+1));l=l.substr(0,n)+(k<made.size()?made[k]:std::string());}run(l);}}   // (what people in it say is in English there: every player reads it in his own language)
         if(mod::creator::together(id)){run("sel none");for(auto& m:made)run("seladd "+m);if(made.size()>1)run("group");}   // one thing from here on, to be turned and moved as such
         if(any&&editor->draft().name=="New job")run("write "+common::tongue::say(mod::creator::ideas(*editor,mod::creator::Words::Job,common::tongue::foreign()).front()));   // a name that fits it
         editor->apply("batch end",{},now);if(any){mod::creator::deal(uint32_t(now));if(!had&&!refused){flyBelow.reset();flyLook(true);}}   // another one the next time; and all of it to look at, M goes back down
@@ -568,6 +595,7 @@ bool flycamAllowed(Runtime& r){return r.inWorldNow()&&!(r.cache.local.flags&(ds:
             const bool play=flyReturn==FlyReturn::Play&&there;
             if(flyReturn==FlyReturn::Play&&!there)strandboxSay("the start of the job did not load: back to Sam");
             if(there)flycamSamT.position[2]=g.z+0.1;
+            if(play){movePorter(flycamSamT,true);cameraBehind(&flycamSamT.rotation);behindAt=now+120;}
             flycamStop(play?"to play the job":"back to Sam");flyPlay=play;
             return;}
         flyShow(now);tickAlong(now);
@@ -769,8 +797,9 @@ bool flycamAllowed(Runtime& r){return r.inWorldNow()&&!(r.cache.local.flags&(ds:
         if(step.word&&!(godApi->word&&godApi->word(s.porter->params+mod::godmode::FlagWord,*step.word)))noteLimited("jobback-word",10000,"JOBBACK the flags were not written");
         if(jobBack.left(now)){if(godApi->letGo)godApi->letGo(entity);if(godApi->release)godApi->release(entity);}
         if(step.fill&&godApi->blood)godApi->blood(s.porter->life,s.porter->full);
-        if(step.move){mod::puppet::Transform t;t.position=*step.move;t.position[2]=jobGround(*step.move)+0.3;t.rotation={1,0,0,0,1,0,0,0,1};
-            if(!movePorter(t,true))noteLimited("jobback-move",10000,"JOBBACK he could not be moved");}
+        if(step.move){mod::puppet::Transform t;t.position=*step.move;t.position[2]=jobGround(*step.move)+0.3;t.rotation=mod::puppet::turned(0);
+            if(const auto goal=run?run->target():std::nullopt)t.rotation=mod::puppet::turned(std::atan2(goal->second.x-t.position[0],goal->second.z-t.position[1]));
+            if(!movePorter(t,true))noteLimited("jobback-move",10000,"JOBBACK he could not be moved");else{cameraBehind(&t.rotation);behindAt=now+300;}}
         if(step.out){std::ostringstream o;o<<"JOBBACK out (blood "<<blood<<") at "<<s.at[0]<<" "<<s.at[1]<<" "<<s.at[2]<<": back in "<<s.seconds<<" s\n";note(o.str().c_str());
             jobGlue->knockedOut(shotLast(now));}
         if(step.back){note("JOBBACK plays on\n");shotBack(now);}
@@ -782,8 +811,8 @@ bool flycamAllowed(Runtime& r){return r.inWorldNow()&&!(r.cache.local.flags&(ds:
         const bool again=jobBaseRun==jobGlue->serial();if(!base||run->elapsed()<1500||(again&&(base->id==jobBaseId||run->elapsed()>12000))||!inWorldNow()||!anchorNow().entity)return;
         jobBaseRun=jobGlue->serial();jobBaseId=base->id;
         const auto at=mod::jobs::middle(*base);const auto& to=run->job().start.at;unsigned n=0;for(const auto id:run->players())n+=id<config.playerId;
-        const double turn=double(n)*2.399963,wide=std::min(4.,base->circle?base->radius*.6:4.),yaw=std::atan2(to.x-at.x,to.z-at.z);const float c=float(std::cos(yaw)),s=float(std::sin(yaw));   // each a place of his own
-        mod::puppet::Transform t;t.position={at.x+wide*std::cos(turn),at.z+wide*std::sin(turn),at.y};t.position[2]=jobGround(t.position)+.3;t.rotation={c,-s,0,s,c,0,0,0,1};
+        const double turn=double(n)*2.399963,wide=std::min(4.,base->circle?base->radius*.6:4.),yaw=std::atan2(to.x-at.x,to.z-at.z);   // each a place of his own
+        mod::puppet::Transform t;t.position={at.x+wide*std::cos(turn),at.z+wide*std::sin(turn),at.y};t.position[2]=jobGround(t.position)+.3;t.rotation=mod::puppet::turned(yaw);cameraBehind(&t.rotation);behindAt=mod::nowMs()+300;
         note((std::string("JOBBASE ")+base->id+(movePorter(t,true)?": he begins there\n":": he could not be moved\n")).c_str());
         jobSay("This is your base. You cannot be hurt in it.");}
     // Where a thing of a job really stands: the ground here when the job's height is a little under or over it (another game, a

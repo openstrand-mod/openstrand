@@ -69,10 +69,11 @@ void Runtime::tickFinderMove(uint64_t now){
     if(!inWorldNow()){if(now>finderMove.until)finderMove.on=false;return;}
     finderMove.at=now+200;const auto& to=finderMove.to;
     const auto g=groundUnder(to[0],to[1],to[2]);const bool ground=g.found&&std::fabs(g.z-to[2])<6;
-    mod::puppet::Transform t;t.position=to;t.rotation={1,0,0,0,1,0,0,0,1};t.position[2]=(ground?double(g.z):to[2])+(ground?0.3:1.0);
+    mod::puppet::Transform t;t.position=to;t.rotation=mod::puppet::turned(0);if(const auto* run=jobGlue?jobGlue->runner():nullptr)if(const auto goal=mod::jobs::firstGoal(run->job()))t.rotation=mod::puppet::turned(std::atan2(goal->x-to[0],goal->z-to[1]));t.position[2]=(ground?double(g.z):to[2])+(ground?0.3:1.0);
     const auto& at=cache.local.position;const bool there=std::hypot(at[0]-to[0],at[2]-to[1])<4;
     if(ground&&there&&now>=finderMove.from+1500){
         if(++finderMove.stood==1)movePorter(t,true);
+        else if(finderMove.stood==2)cameraBehind();
         else if(finderMove.stood>=5){finderMove.on=false;note("FINDER he stands there\n");}
         return;}
     if(now>finderMove.until){finderMove.on=false;movePorter(t,ground);note(ground?"FINDER he was set down there\n":"FINDER no ground was found under the place\n");return;}

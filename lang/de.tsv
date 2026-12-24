@@ -1594,6 +1594,158 @@ Throw a rock	Felsen werfen
 Lash out	Um sich schlagen
 Rear up	Aufbäumen
 It does not let you: {1}.	Es lässt dich nicht: {1}.
+People	Leute
+A favour	Ein Gefallen
+Somebody sits by a broken truck and asks you for something. What you answer decides what waits for you.	Jemand sitzt neben einem liegengebliebenen Laster und bittet dich um etwas. Was du antwortest, entscheidet, was dich erwartet.
+Bridges crew	Bridges-Team
+Members, drivers and captains.	Mitglieder, Fahrer und Anführer.
+Doctor	Arzt
+Doctors and medics.	Ärzte und Sanitäter.
+Security	Wachpersonal
+Guards and security police.	Wachen und Sicherheitspolizei.
+Demens	Demens
+This one only talks.	Der hier redet nur.
+Soldier	Soldat
+From three old wars.	Aus drei alten Kriegen.
+Another Sam	Noch ein Sam
+In other clothes than yours.	In anderer Kleidung als deiner.
+Somebody who lives out here.	Jemand, der hier draußen lebt.
+On the way, as you are.	Unterwegs, so wie du.
+Of Fragile Express.	Von Fragile Express.
+He looks after your body.	Er kümmert sich um deinen Körper.
+Back in three minutes.	In drei Minuten zurück.
+She keeps the machines running.	Sie hält die Maschinen am Laufen.
+Mama's sister.	Mamas Schwester.
+The man behind the mask.	Der Mann hinter der Maske.
+She waits on the far coast.	Sie wartet an der fernen Küste.
+The last president.	Die letzte Präsidentin.
+Somebody from before.	Jemand von früher.
+A soldier who is looking for somebody.	Ein Soldat, der jemanden sucht.
+Pose	Pose
+Stands	Steht
+Their arms at their sides.	Arme an der Seite.
+Hands on hips	Hände in den Hüften
+As somebody who has been waiting.	Wie jemand, der schon länger wartet.
+Arms folded	Arme verschränkt
+As somebody who is not convinced yet.	Wie jemand, der noch nicht überzeugt ist.
+At ease	Entspannt
+Their hands behind their back.	Die Hände auf dem Rücken.
+Waves a hand	Winkt
+To be seen from afar.	Damit man es von Weitem sieht.
+Points ahead	Zeigt voraus
+Turn them, and they point where to go.	Dreh die Person, und sie zeigt, wohin es geht.
+Thinks	Denkt nach
+A hand on their chin.	Eine Hand am Kinn.
+Salutes	Salutiert
+A hand to their brow.	Eine Hand an der Stirn.
+Leans back	Lehnt sich an
+Against a wall or a truck right behind them.	An einer Wand oder einem Laster direkt dahinter.
+Sits	Sitzt
+On something about as high as a chair: a crate, a wall. Height puts them on it.	Auf etwas in Stuhlhöhe: eine Kiste, eine Mauer. Mit Höhe setzt du die Person darauf.
+Sits on the ground	Sitzt am Boden
+Their arms on their knees.	Die Arme auf den Knien.
+Kneels	Kniet
+On one knee.	Auf einem Knie.
+Lies there	Liegt da
+On their back.	Auf dem Rücken.
+Cheers	Jubelt
+Both arms up.	Beide Arme nach oben.
+Dances	Tanzt
+For as long as the job lasts.	Solange der Job läuft.
+Another face, or other clothes.	Ein anderes Gesicht oder andere Kleidung.
+Which way they face.	In welche Richtung die Person schaut.
+Turns to you	Dreht sich zu dir
+Their head follows whoever comes near.	Der Kopf folgt allen, die näher kommen.
+Up on a crate or a wall.	Oben auf einer Kiste oder Mauer.
+Write it	Schreib es
+Says	Sagt
+Then	Dann
+And then	Und dann
+What they tell whoever talks to them, line by line.	Was die Person allen sagt, die sie ansprechen, Zeile für Zeile.
+Calls out	Ruft
+Shown over their head to whoever comes near.	Wird über dem Kopf angezeigt, wenn jemand näher kommt.
+Answer {#1}	Antwort {#1}
+Asks for an answer	Fragt nach einer Antwort
+Another answer	Noch eine Antwort
+What one can say to their last line. Each answer can have its own consequence.	Was man auf die letzte Zeile sagen kann. Jede Antwort kann eigene Folgen haben.
+Has to be talked to	Muss angesprochen werden
+The job is done only once somebody has heard them out.	Der Job ist erst geschafft, wenn jemand die Person angehört hat.
+When	Wann
+They were heard out	Angehört
+The rows below, and whatever you link them with now, happen then.	Die Zeilen darunter und alles, was du jetzt damit verknüpfst, passieren dann.
+Goes on	Läuft weiter
+Is done	Ist geschafft
+Is lost	Ist verloren
+Once they were heard out. Link them with enemies or a gate for more to happen.	Sobald die Person angehört wurde. Verknüpfe Gegner oder ein Tor, damit mehr passiert.
+With that.	Mit dieser Antwort.
+Shows a message	Zeigt eine Nachricht
+To whoever talked to them.	Für alle, die sie angesprochen haben.
+It begins for whoever talked to them.	Beginnt für alle, die sie angesprochen haben.
+What they call out	Was die Person ruft
+Shown to whoever hears it	Wer es hört, sieht dies
+What they say	Was sie sagt
+An answer to it	Eine Antwort darauf
+write it	schreib es
+give them something to say first	gib der Person erst etwas zu sagen
+the job is done only once they were heard out	der Job ist erst geschafft, wenn sie angehört wurde
+nobody has to talk to them	niemand muss mit ihr reden
+with answer {1}	mit Antwort {1}
+when they were heard out	wenn sie angehört wurde
+at most 500 things happen in a job	höchstens 500 Dinge pro Job
+the job is done with that	damit ist der Job geschafft
+the job is lost with that	damit ist der Job verloren
+the job goes on	der Job läuft weiter
+choose somebody first	wähle zuerst jemanden aus
+there is no such pose	diese Pose gibt es nicht
+this build has nobody called {1}	diese Version kennt niemanden namens {1}
+pose: {1}	Pose: {1}
+they turn to whoever comes near	sie dreht sich zu allen, die näher kommen
+they look straight ahead	sie schaut geradeaus
+no text	kein Text
+they call: {1}	sie ruft: {1}
+message: {1}	Nachricht: {1}
+they say: {1}	sie sagt: {1}
+an answer: {1}	eine Antwort: {1}
+named {1}	benannt: {1}
+the job is named {1}	der Job heißt {1}
+it comes with that answer	es kommt mit dieser Antwort
+it comes once they were heard out	es kommt, wenn sie angehört wurde
+at most 40 people	höchstens 40 Personen
+{1}: they were given that answer	{1}: sie hat diese Antwort bekommen
+{1}: they were heard out	{1}: sie wurde angehört
+Talk	Sprechen
+Talk to {1}	Mit {1} sprechen
+Go on	Weiter
+Goodbye	Auf Wiedersehen
+It ends here.	Hier endet es.
+You made it.	Du hast es geschafft.
+I have something for you.	Ich habe etwas für dich.
+It is not far from here.	Es ist nicht weit von hier.
+Be careful. They are close.	Sei vorsichtig. Sie sind nah.
+Nobody has come this way for a long time.	Hier ist lange niemand mehr vorbeigekommen.
+Will you help me?	Hilfst du mir?
+Thank you. I will not forget this.	Danke. Das vergesse ich nie.
+That is all I know.	Mehr weiß ich nicht.
+Over here!	Hier drüben!
+Hey, you!	Hey, du!
+Wait!	Warte!
+Help!	Hilfe!
+Do not go in there!	Geh da nicht rein!
+Need a rest?	Brauchst du eine Pause?
+I will do it	Ich mache es
+Not now	Jetzt nicht
+Tell me more	Erzähl mir mehr
+You are a porter too? Then you are the right one.	Du bist auch Bote? Dann bist du genau richtig.
+My truck gave up, right here. MULEs came and took the chemicals I was carrying.	Mein Laster hat genau hier den Geist aufgegeben. MULEs kamen und nahmen die Chemikalien, die ich geladen hatte.
+Their camp is straight ahead. Behind it waits a doctor who makes medicine from them.	Ihr Lager liegt direkt voraus. Dahinter wartet eine Ärztin, die daraus Medizin herstellt.
+Will you get them back?	Holst du sie zurück?
+I'll go in right now	Ich gehe sofort rein
+I'll wait until it is dark	Ich warte, bis es dunkel ist
+They have seen you coming. Be quick.	Sie haben dich kommen sehen. Beeil dich.
+Night falls, and most of them sleep. Stay low.	Es wird Nacht, die meisten schlafen. Bleib geduckt.
+You have them? Put them down right here.	Hast du sie? Stell sie gleich hier ab.
+Tonight nobody has to go without medicine. Thank you.	Heute Nacht muss niemand ohne Medizin auskommen. Danke.
+This way!	Hier entlang!
 the camera is not ready	die Kamera ist nicht bereit
 nobody can lead that kind	niemand kann diese Art steuern
 there is no monster	es gibt kein Monster

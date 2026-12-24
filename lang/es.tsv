@@ -1594,6 +1594,158 @@ Throw a rock	Lanzar una roca
 Lash out	Zarpazo
 Rear up	Alzarse
 It does not let you: {1}.	No te deja: {1}.
+People	Gente
+A favour	Un favor
+Somebody sits by a broken truck and asks you for something. What you answer decides what waits for you.	Alguien está sentado junto a un camión averiado y te pide algo. Lo que respondas decide qué te espera.
+Bridges crew	Equipo de Bridges
+Members, drivers and captains.	Miembros, conductores y capitanes.
+Doctor	Médico
+Doctors and medics.	Médicos y sanitarios.
+Security	Seguridad
+Guards and security police.	Guardias y policía de seguridad.
+Demens	Demens
+This one only talks.	Este solo habla.
+Soldier	Soldado
+From three old wars.	De tres guerras antiguas.
+Another Sam	Otro Sam
+In other clothes than yours.	Con otra ropa distinta a la tuya.
+Somebody who lives out here.	Alguien que vive por aquí.
+On the way, as you are.	De camino, como tú.
+Of Fragile Express.	De Fragile Express.
+He looks after your body.	Cuida de tu cuerpo.
+Back in three minutes.	Vuelve en tres minutos.
+She keeps the machines running.	Mantiene las máquinas en marcha.
+Mama's sister.	La hermana de Mama.
+The man behind the mask.	El hombre tras la máscara.
+She waits on the far coast.	Espera en la costa lejana.
+The last president.	La última presidenta.
+Somebody from before.	Alguien de antes.
+A soldier who is looking for somebody.	Un soldado que busca a alguien.
+Pose	Postura
+Stands	Está de pie
+Their arms at their sides.	Brazos a los lados.
+Hands on hips	Manos a la cadera
+As somebody who has been waiting.	Como quien lleva un rato esperando.
+Arms folded	Brazos cruzados
+As somebody who is not convinced yet.	Como quien aún no está convencido.
+At ease	En descanso
+Their hands behind their back.	Las manos a la espalda.
+Waves a hand	Saluda con la mano
+To be seen from afar.	Para que se vea desde lejos.
+Points ahead	Señala adelante
+Turn them, and they point where to go.	Gírala y señalará hacia dónde ir.
+Thinks	Piensa
+A hand on their chin.	Una mano en la barbilla.
+Salutes	Saluda militarmente
+A hand to their brow.	Una mano a la frente.
+Leans back	Se apoya
+Against a wall or a truck right behind them.	Contra una pared o un camión justo detrás.
+Sits	Está sentado
+On something about as high as a chair: a crate, a wall. Height puts them on it.	Sobre algo a la altura de una silla: una caja, un muro. Altura la pone encima.
+Sits on the ground	Sentado en el suelo
+Their arms on their knees.	Los brazos sobre las rodillas.
+Kneels	Se arrodilla
+On one knee.	Sobre una rodilla.
+Lies there	Yace
+On their back.	Boca arriba.
+Cheers	Celebra
+Both arms up.	Los dos brazos en alto.
+Dances	Baila
+For as long as the job lasts.	Mientras dure el trabajo.
+Another face, or other clothes.	Otra cara u otra ropa.
+Which way they face.	Hacia dónde mira.
+Turns to you	Se vuelve hacia ti
+Their head follows whoever comes near.	La cabeza sigue a quien se acerque.
+Up on a crate or a wall.	Arriba, sobre una caja o un muro.
+Write it	Escríbelo
+Says	Dice
+Then	Luego
+And then	Y luego
+What they tell whoever talks to them, line by line.	Lo que dice a quien le habla, línea a línea.
+Calls out	Grita
+Shown over their head to whoever comes near.	Se muestra sobre su cabeza a quien se acerque.
+Answer {#1}	Respuesta {#1}
+Asks for an answer	Pide una respuesta
+Another answer	Otra respuesta
+What one can say to their last line. Each answer can have its own consequence.	Lo que se puede responder a su última línea. Cada respuesta puede tener su propia consecuencia.
+Has to be talked to	Hay que hablarle
+The job is done only once somebody has heard them out.	El trabajo termina solo cuando alguien la ha escuchado hasta el final.
+When	Cuándo
+They were heard out	Tras escucharla
+The rows below, and whatever you link them with now, happen then.	Las filas de abajo y todo lo que enlaces ahora ocurren entonces.
+Goes on	Sigue
+Is done	Se cumple
+Is lost	Se pierde
+Once they were heard out. Link them with enemies or a gate for more to happen.	Cuando la han escuchado hasta el final. Enlaza enemigos o una puerta para que pase más.
+With that.	Con esa respuesta.
+Shows a message	Muestra un mensaje
+To whoever talked to them.	Para quien le haya hablado.
+It begins for whoever talked to them.	Empieza para quien le haya hablado.
+What they call out	Lo que grita
+Shown to whoever hears it	Se muestra a quien lo oiga
+What they say	Lo que dice
+An answer to it	Una respuesta
+write it	escríbelo
+give them something to say first	dale primero algo que decir
+the job is done only once they were heard out	el trabajo termina solo cuando se la escucha hasta el final
+nobody has to talk to them	nadie tiene que hablarle
+with answer {1}	con la respuesta {1}
+when they were heard out	cuando se la escuche hasta el final
+at most 500 things happen in a job	como máximo 500 cosas en un trabajo
+the job is done with that	con eso se cumple el trabajo
+the job is lost with that	con eso se pierde el trabajo
+the job goes on	el trabajo sigue
+choose somebody first	elige primero a alguien
+there is no such pose	no existe esa postura
+this build has nobody called {1}	esta versión no tiene a nadie llamado {1}
+pose: {1}	postura: {1}
+they turn to whoever comes near	se vuelve hacia quien se acerque
+they look straight ahead	mira al frente
+no text	sin texto
+they call: {1}	grita: {1}
+message: {1}	mensaje: {1}
+they say: {1}	dice: {1}
+an answer: {1}	una respuesta: {1}
+named {1}	nombrado {1}
+the job is named {1}	el trabajo se llama {1}
+it comes with that answer	ocurre con esa respuesta
+it comes once they were heard out	ocurre cuando se la escucha hasta el final
+at most 40 people	como máximo 40 personas
+{1}: they were given that answer	{1}: se le dio esa respuesta
+{1}: they were heard out	{1}: se la escuchó hasta el final
+Talk	Hablar
+Talk to {1}	Hablar con {1}
+Go on	Seguir
+Goodbye	Adiós
+It ends here.	Aquí termina.
+You made it.	Lo has conseguido.
+I have something for you.	Tengo algo para ti.
+It is not far from here.	No está lejos de aquí.
+Be careful. They are close.	Ten cuidado. Están cerca.
+Nobody has come this way for a long time.	Hace mucho que nadie pasa por aquí.
+Will you help me?	¿Me ayudarás?
+Thank you. I will not forget this.	Gracias. No lo olvidaré.
+That is all I know.	Eso es todo lo que sé.
+Over here!	¡Por aquí!
+Hey, you!	¡Eh, tú!
+Wait!	¡Espera!
+Help!	¡Ayuda!
+Do not go in there!	¡No entres ahí!
+Need a rest?	¿Necesitas descansar?
+I will do it	Lo haré
+Not now	Ahora no
+Tell me more	Cuéntame más
+You are a porter too? Then you are the right one.	¿Tú también eres portador? Entonces eres el indicado.
+My truck gave up, right here. MULEs came and took the chemicals I was carrying.	Mi camión se averió justo aquí. Vinieron las MULAs y se llevaron los productos químicos que llevaba.
+Their camp is straight ahead. Behind it waits a doctor who makes medicine from them.	Su campamento está justo delante. Detrás espera una doctora que hace medicinas con ellos.
+Will you get them back?	¿Los recuperarás?
+I'll go in right now	Entro ahora mismo
+I'll wait until it is dark	Esperaré a que oscurezca
+They have seen you coming. Be quick.	Te han visto venir. Date prisa.
+Night falls, and most of them sleep. Stay low.	Cae la noche y casi todos duermen. Mantente agachado.
+You have them? Put them down right here.	¿Los tienes? Déjalos aquí mismo.
+Tonight nobody has to go without medicine. Thank you.	Esta noche nadie se quedará sin medicinas. Gracias.
+This way!	¡Por aquí!
 the camera is not ready	la cámara no está lista
 nobody can lead that kind	nadie puede dirigir ese tipo
 there is no monster	no hay monstruo

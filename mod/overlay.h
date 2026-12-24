@@ -55,8 +55,10 @@ struct Song { bool on=false;std::string title,artist; };   // what begins to pla
 struct Gauge { bool on=false;unsigned kmh=0;int metres=-1;float heat=0;bool wings=false; };   // a machine's speed, how high it flies (below 0: it does not), how hard its jets burn, the wings out
 struct Wheel { bool on=false;std::string key;std::vector<std::string> words;int chosen=-1; };   // the quick chat: eight lines around the middle, clockwise from the top; key: held for it
 struct Fire { double hit=0,hurt=0;float turn=0,part=0; };   // in a shoot-out, at clock(): when a round of his was at somebody; when one hit him, from which side (radians, right of the way he looks), and the part of his blood it cost
+// Somebody of a job speaks to him (talkview.h): the line, written letter by letter from `at` (clock()) on, `when` the seconds to each of them, and what he can answer once all of it is there. alone: nothing else is drawn, as long as the camera is not back.
+struct Speech { bool on=false,alone=false;std::string who,text;uint32_t color=0xffffffff;double at=0;std::vector<float> when;std::vector<std::string> answers;int chosen=0;std::vector<std::pair<std::string,std::string>> keys; };
 struct Scene {
-    Song song;Wheel wheel;Gauge gauge;Fire fire;
+    Speech speech;Song song;Wheel wheel;Gauge gauge;Fire fire;
     double go=0;                                           // when the start is (clock()): it is counted down to, 0 none
     bool play=false;Hint hint;Greeting greeting;Score score;Run run;std::vector<Racer> racers;                          // instead of the editor's
     std::vector<Ring> rings;std::vector<Line> lines;std::vector<Label> labels;

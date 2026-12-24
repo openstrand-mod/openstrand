@@ -75,6 +75,7 @@ PadShared padShared;
 std::atomic<bool> chatTyping{false};   // text is being typed: letters are not the mod's keys (chat.h)
 std::atomic<unsigned> flyingKey{0};      // building from the air: its own key, the only one of the mod's that counts then (0: not flying)
 std::atomic<unsigned> listKey{0};     // the job finder is open and takes what is typed: only its own key counts, or its search for "box" would ping (B) and open the quick chat (X)
+std::atomic<bool> talkingNow{false};    // somebody of a job speaks to him: the script's keys are the mod's then too
 std::atomic<bool> spectatingNow{false}; // spectating another player: mod hotkeys are held back (spectate.h)
 std::atomic<bool> menuOpenNow{false};   // the debug menu (F7) has the keyboard: the mod's own keys are held back
 // A debug-menu Press (debugmenu.h): one of the mod's keys held for the player from..until (ms), read like a held key.
@@ -411,7 +412,7 @@ int mod_pad(mod_pad_state* s) {
     std::unique_lock<std::mutex> l(padShared.lock,std::try_to_lock);if(!l)return 0;
     mod::pad::Gamepad g;mod::pad::Keys k;if(!padShared.player.sample(mod::nowMs(),g,&k))return 0;
     // While a watch runs the script's input is the mod's, not the game's (spectate.h ScriptedHold).
-    padShared.spectateHold.filter(spectatingNow.load(std::memory_order_relaxed),g,k);
+    padShared.spectateHold.filter(spectatingNow.load(std::memory_order_relaxed)||talkingNow.load(std::memory_order_relaxed),g,k);
     s->buttons=g.buttons;s->left_trigger=g.leftTrigger;s->right_trigger=g.rightTrigger;s->lx=g.lx;s->ly=g.ly;s->rx=g.rx;s->ry=g.ry;
     static_assert(sizeof s->keys==mod::pad::MaxKeys,"key slots");
     memcpy(s->keys,k.vk,sizeof s->keys);s->key_count=k.count;s->mouse_buttons=k.mouseButtons;s->mouse_x=k.mouseX;s->mouse_y=k.mouseY;
