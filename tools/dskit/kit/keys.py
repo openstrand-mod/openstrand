@@ -14,7 +14,9 @@ pid = int(sys.argv[1])
 def foreground():
     p = w.DWORD(); user32.GetWindowThreadProcessId(user32.GetForegroundWindow(), ctypes.byref(p)); return p.value == pid
 def guard():
-    if not foreground(): print('ABORT: game not foreground'); sys.exit(3)
+    if not foreground():
+        t = ctypes.create_unicode_buffer(120); user32.GetWindowTextW(user32.GetForegroundWindow(), t, 120)   # a question of Windows' firewall lies over the whole desktop until somebody answers it (live 2026-12-25)
+        print('ABORT: game not foreground, but ' + ascii(t.value)); sys.exit(3)
 # Every key and button this script presses is released when it ends, however it ends (an exit, an exception, a
 # timeout's kill signal): a press left without its release held Left Alt for the whole desktop once (2026-11-14).
 down_keys, down_buttons = set(), set()
