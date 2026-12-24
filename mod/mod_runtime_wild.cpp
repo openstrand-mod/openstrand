@@ -58,6 +58,7 @@ struct Runtime::Wild {
     std::string job;uint64_t drives=0;            // whose forces and powers these are (a run's digest and number, "" none); the job's vehicle whose machine is on
     uint64_t padAt=0,gainedAt=0;bool leapt=false,flew=false;      // when a controller was last used; when he got what he has now; he has done it once: no more words about it
     uint64_t frameAt=0;std::string said;
+    double stride=1;int strideHow=0;std::array<double,3> strode{};uint64_t strodeAt=0;   // the lab: his steps are so many times as long
     mod::tarsea::Sea sea;mod::tarsea::Shore shore;uint64_t seaAt=0,seaWorld=0;std::optional<mod::tarsea::Disc> seaLab;double seaMost=1;   // the job's tar, or the lab's
    std::optional<std::array<double,2>> look;   // where the camera looks: degrees clockwise from +y, and up
 };
@@ -135,7 +136,7 @@ void Runtime::wildFrame(){
 void Runtime::wildStep(){
     if(!wild||!sampler)return;
     auto& w=*wild;const uint64_t us=mod::nowUs();const double dt=w.frameAt&&us>w.frameAt?std::min(.1,double(us-w.frameAt)/1e6):0;w.frameAt=us;const uint64_t now=mod::nowMs();
-    if(!w.can&&!w.held&&!w.lightUntil&&w.fields.empty()&&!w.parts.parts&&w.want.nothing()&&!w.weight&&!w.weighed&&!w.safeBits&&w.works.empty())return;
+    if(!w.can&&!w.held&&!w.lightUntil&&w.fields.empty()&&!w.parts.parts&&w.want.nothing()&&!w.weight&&!w.weighed&&!w.safeBits&&w.works.empty()&&w.stride==1)return;
     const auto anchor=anchorNow();
     if(beastSits())return;   // he sits on a monster
     if(!anchor.entity||inEvent||!cache.available||rider.riding()){if(w.held||w.weighed||w.safeBits||!w.works.empty())wildStop(!anchor.entity?"no porter":inEvent?"a game event":"he rides along");return;}
@@ -151,6 +152,17 @@ void Runtime::wildStep(){
         world.hit=[&ray](const mod::leap::Vec3& a,const mod::leap::Vec3& b)->std::optional<mod::leap::Vec3>{const auto h=ray(a,b,mod::groundz::WalkLayer);if(!h||h->empty())return std::nullopt;
             const mod::groundz::Hit* best=nullptr;double least=1e18;for(auto& q:*h){const double d=std::pow(q.at[0]-a[0],2)+std::pow(q.at[1]-a[1],2)+std::pow(q.at[2]-a[2],2);if(d<least){least=d;best=&q;}}return best->at;};
         world.ground=[&ray](double x,double y,double z)->std::optional<double>{const auto h=ray({x,y,z},{x,y,z-9},mod::groundz::WalkLayer);if(!h||h->empty())return std::nullopt;double top=-1e18;for(auto& q:*h)top=std::max(top,q.at[2]);return top;};}
+    if(w.stride!=1&&!w.held){   // the way his own legs took him since the last frame, so many times over: along the ground, up to the next wall
+        auto to=pose.position;const double x=to[0]-w.strode[0],y=to[1]-w.strode[1],v=dt>0?std::hypot(x,y)/dt:0,k=w.stride-1;
+        if(w.strodeAt&&us-w.strodeAt<200000&&v>.3&&v<14&&ray){const std::array<double,3> next{to[0]+x*k,to[1]+y*k,to[2]+1};const auto wall=ray({to[0],to[1],to[2]+1},next,mod::groundz::WalkLayer);const auto here=world.ground(to[0],to[1],to[2]+1.4),there=world.ground(next[0],next[1],to[2]+1.4);
+            if(wall&&wall->empty()&&here&&there&&std::fabs(*there-*here)<1.4){to={next[0],next[1],to[2]+*there-*here};
+#if defined(_WIN32) && !defined(MOD_FAKE_NETWORK)
+                if(w.strideHow==1){mod::puppet::Transform t=mod::puppet::transform(pose);t.position=to;if(passengerApi.exactSeat)passengerApi.exactSeat(anchor.entity,t);}
+                else{mod::bossapi::Transform t{};if(sampler->read(anchor.entity+mod::game::Entity::Position,t.position,24)&&sampler->read(anchor.entity+mod::game::Entity::Rotation,t.basis,36)){for(size_t i=0;i<3;++i)t.position[i]=to[i];
+                    reinterpret_cast<void(*)(uint64_t,const mod::bossapi::Transform*)>(sampler->base+(w.strideHow==2?mod::spectate::SetWorldTransformRva:mod::bossapi::SetTransform))(anchor.entity,&t);}}
+#endif
+            }}
+        w.strode=to;w.strodeAt=us;}
     mod::leap::In in;
     if(now<w.pressUntil)in=w.press;
     else{
@@ -428,10 +440,12 @@ void Runtime::tickWild(uint64_t now){
     else if(verb=="sea"){   // sea RADIUS [AHEAD] [ASIDE] [WEIGHT]: a sea of tar seen as far as that round the place so far north and east of him; sea off
         if(what=="off")w.seaLab.reset();else{const auto p=mod::puppet::readEntityPose(*sampler,anchorNow().entity);if(p.available){w.seaLab=mod::tarsea::Disc{{p.position[0]+num(3,0),p.position[1]+num(2,0),p.position[2]},num(1,mod::tarsea::All)};w.seaMost=num(4,1);}}
         o<<"sea "<<what;if(w.seaLab)o<<" round "<<w.seaLab->middle[0]<<" "<<w.seaLab->middle[1];}
+    else if(verb=="stride"){w.stride=num(1,1);w.strideHow=int(num(2,0));w.strodeAt=0;o<<"stride "<<w.stride<<" by "<<w.strideHow;}
     else if(verb=="under"){   // under [R]: what he stands on, and the nearest places within R metres that are no bare ground (their surface, layer and how far it stands over the land)
         const auto p=mod::puppet::readEntityPose(*sampler,anchorNow().entity);const auto ray=rays();o<<"under"<<std::fixed<<std::setprecision(2);
         const auto look=[&](double x,double y,double up,double down){std::vector<std::pair<double,int>> v;if(ray)if(const auto h=ray({x,y,p.position[2]+up},{x,y,p.position[2]-down},mod::groundz::WalkLayer))for(auto& q:*h)v.push_back({q.at[2],q.layer});std::sort(v.begin(),v.end(),[](auto& a,auto& b){return a.first>b.first;});return v;};
-        if(p.available)for(auto& [z,l]:look(p.position[0],p.position[1],.6,6))o<<" "<<z<<"/"<<l;
+        if(p.available){o<<" he "<<p.position[2];for(auto& [z,l]:look(p.position[0],p.position[1],.6,6))o<<" "<<z<<"/"<<l;}
+        {namespace ga=mod::game;uint64_t c=0,s=0;if(sampler->read(anchorNow().entity+ga::DSPlayerEntity::Controller,&c,8)&&c&&sampler->read(c+ga::DSPlayerController::State,&s,8)&&s){o<<" states";for(unsigned i=0;i<37;++i){uint64_t q=0;uint8_t on=0,part=0;if(sampler->read(s+ga::DSPlayerState::Slots+8*i,&q,8)&&q&&sampler->read(q+ga::DSPlayerState::SlotRunning,&on,1)&&(on&1)&&sampler->read(q+ga::DSPlayerState::RestPart,&part,1))o<<" "<<i<<":"<<int(part);}}}
         std::vector<std::pair<double,std::string>> near;const double r=num(1,0);if(p.available)for(double x=-r;x<=r&&r>0;x+=1)for(double y=-r;y<=r;y+=1){const auto v=look(p.position[0]+x,p.position[1]+y,12,20);double land=-1e9;for(auto& [z,l]:v)if(l==mod::groundz::LandLayer)land=std::max(land,z);
             if(!v.empty()&&v[0].second!=mod::groundz::LandLayer&&land>-1e8&&v[0].first>land+.5){std::ostringstream t;t<<std::fixed<<std::setprecision(1)<<" | "<<p.position[0]+x<<" "<<p.position[1]+y<<" "<<v[0].first<<" layer "<<v[0].second<<" over "<<v[0].first-land;near.push_back({std::hypot(x,y),t.str()});}}
         std::sort(near.begin(),near.end());for(size_t i=0;i<near.size()&&i<12;++i)o<<near[i].second;}

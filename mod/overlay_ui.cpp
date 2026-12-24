@@ -410,8 +410,8 @@ void run(const Pen& p,const Run& s,bool hinted){
         for(unsigned i=0;i<n;++i){const unsigned at=i*r.all/n;const float f=p.ease("leg"+std::to_string(i),at<r.done?1.f:0.f,7);const float lx=bx+float(i)*(w+g);p.box(lx-1*k,under-1*k,w+2*k,7*k,rgb(0x0A1016,.6f*in),3.5f*k);p.box(lx,under,w,5*k,fade(rgb(0xCFE8F5,at==r.done?.42f+.2f*float(std::sin(p.t*3)):.16f),in),2.5f*k);if(f>.01f)p.box(lx,under,w*f,5*k,fade(Accent,in),2.5f*k);}
         under+=14*k;}
     if(!r.peril.empty()){   // what comes after him
-        const float d=p.ease("peril",r.near,6,0),beat=d>.55f?.6f+.4f*float(std::sin(p.t*(6+6*d))):1,W=p.wide(p.f.bold,18,r.peril)+52*k,px=(p.w-W)/2;const ImU32 c=mix(rgb(0xB79BFF),Bad,std::clamp(d*1.6f-.3f,0.f,1.f));
-        p.glass(px,under+4*k,W,34*k,17*k,in);p.edge(px,under+4*k,W,34*k,fade(c,(.35f+.55f*d)*in*beat),17*k,1.8f*k);p.icon(icons::Drop,px+21*k,under+21*k,15,fade(c,in*beat));p.text(p.f.bold,18,px+37*k,under+10*k,fade(mix(c,Text,.6f),in),r.peril);under+=42*k;}
+        const float d=p.ease("peril",r.near,6,0),beat=d>.55f?.6f+.4f*float(std::sin(p.t*(6+6*d))):1,W=p.wide(p.f.bold,23,r.peril)+66*k,px=(p.w-W)/2;const ImU32 c=mix(rgb(0xB79BFF),Bad,std::clamp(d*1.6f-.3f,0.f,1.f));
+        p.glass(px,under+4*k,W,44*k,22*k,in);p.edge(px,under+4*k,W,44*k,fade(c,(.35f+.55f*d)*in*beat),22*k,2*k);p.icon(icons::Drop,px+27*k,under+26*k,20,fade(c,in*beat));p.text(p.f.bold,23,px+47*k,under+12*k,fade(mix(c,Text,.6f),in),r.peril);under+=52*k;}
     static std::string was;static uint32_t tint=0;const float g=p.ease("gap",s.gap.empty()?0.f:1.f,s.gap.empty()?4.f:11.f,0);if(!s.gap.empty()){was=s.gap;tint=s.gapColor;}
     if(g>.01f&&in>.5f){const float W=p.wide(p.f.bold,22,was)+56*k,gx=(p.w-W)/2,gy=(hinted?224*k:under+6*k)+(1-g)*10*k;p.glass(gx,gy,W,44*k,22*k,g);p.edge(gx,gy,W,44*k,fade(tint,.8f*g),22*k,1.8f*k);p.d->AddCircleFilled({gx+22*k,gy+22*k},5*k,fade(tint,g));p.text(p.f.bold,22,gx+36*k,gy+7*k,fade(mix(tint,Text,.45f),g),was);}}
 void score(const Pen& p,const Score& s){

@@ -33,7 +33,7 @@ int main(){
     // The great one has its own reach and time, and its animations are told for as long as it takes; a kind without one does nothing.
     {const auto& lion=*beast::of(beast::Quad);const auto& tail=lion.blows[1];beast::Led b;b.begin(lion,{0,0,10},0);beast::In in;in.strike[1]=true;unsigned most=0;int hits=0;
      for(int i=0;i<1000;++i){const auto o=b.step(.005,in,flat);if(i<800)CHECK(o.blow==1);if(o.blow==1)most=std::max(most,o.ms);if(o.hits){++hits;CHECK(std::fabs(o.hit[1]-o.at[1]-tail.reach)<1e-6);}in.strike[1]=false;}CHECK(hits==1&&most<tail.strikeMs&&most+10>tail.strikeMs);
-     beast::Led t;t.begin(*beast::of(beast::Octopus),{0,0,10},0);in.strike[1]=true;const auto o=t.step(.05,in,flat);CHECK(!o.began&&o.blow<0);}
+     beast::Led t;t.begin(*beast::of(beast::Octopus),{0,0,10},0);in.strike[beast::Leap]=true;const auto o=t.step(.05,in,flat);CHECK(!o.began&&o.blow<0);}
     // The leap: it goes so far ahead by itself, high in the middle, strikes where it comes down, and runs on from there.
     {const auto& lion=*beast::of(beast::Quad);const auto& l=lion.blows[beast::Leap];beast::Led b;b.begin(lion,{0,0,10},0);beast::In in;in.strike[beast::Leap]=true;double most=0;beast::Out o;int hits=0;double at=0;
      for(int i=0;i<300;++i){o=b.step(.005,in,flat);in.strike={};in.forward=1;in.fast=true;most=std::max(most,o.at[2]);if(o.hits){++hits;at=o.at[1];CHECK(std::fabs(o.at[2]-10)<.2);}if(!hits)CHECK(o.flying&&o.goes);}

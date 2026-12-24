@@ -54,7 +54,7 @@ float told(Says says,float k,float least,const mod::beast::Out& o){
     return std::max(v*k,least);}
 // Where its rider sits: a joint of it by its name, so high over it and so far behind it.
 struct Seats { uint8_t type;const char* joint;double up,back; };
-constexpr Seats SeatTable[]={{mod::beast::Quad,"JNT_C_B_004_Spine",1,0},{mod::beast::Whale,"JNT_C_B_001_Mouth",1.5,0},{mod::beast::Titan,"JNT_L_B_001_Arm",2.2,0}};   // between its tentacles; before its mask; on its shoulder
+constexpr Seats SeatTable[]={{mod::beast::Octopus,"JNT_C_B_004_Spine",1.2,0},{mod::beast::Quad,"JNT_C_B_004_Spine",1,0},{mod::beast::Whale,"JNT_C_B_001_Mouth",1.5,0},{mod::beast::Titan,"JNT_L_B_001_Arm",2.2,0}};   // between its tentacles; before its mask; on its shoulder
 constexpr uint64_t StrandsRest=0x118;                 // DSCatcherTitanTentacleComponent: a byte that has its strands let go and hang, for one frame (0x2a44c70)
 }
 struct Runtime::Beast {

@@ -11,7 +11,8 @@ const Nature* of(uint8_t type){
     // How fast each goes, and which of its animations are its strikes, was seen live (2026-12-24, game_offsets.md "A monster that is led").
     static const Nature all[]={
         //  type,   kind,     walk,run,turn,push,  far,eye,side,near,  up,back,  flies,high,climb,drop
-        {Octopus,"octopus",5,11,60,6, 34,7,0,15, 9,2, false,0,0,0, {{{"Strike",9,10,16,700,1500,500,{{{"Gesture",1,0,250}}}},{},{}}}},
+        {Octopus,"octopus",5,11,60,6, 34,7,0,15, 9,2, false,0,0,0, {{{"Lash out",1,12,15,950,2700,300,{{{"Damage_Type",1,0,1500},{"Damaged",1,60,400}}}},
+            {"Rear up",3,17,26,4400,5300,500,{{{"MorphGesture",1,0,400}}}},{}}}},
         {Quad,"quad",5,15,100,12, 22,3.2,0,12, 4.2,.5, false,0,0,0, {{{"Strike",5.5,6.5,13,1150,1900,150,{{{"Gesture_Type",8,0,1900},{"Gesture",1,60,400}}}},
             {"Tail",0,12,20,3400,4200,300,{{{"Gesture_Type",3,0,4200},{"Gesture",1,60,400}}}},{"Leap",3,6,12,1050,1400,250,{{{"Step",1,0,300}}},25,4.5}}}},
         {Whale,"whale",13,30,30,9, 95,4,0,25, 9,-8, true,160,14,36, {{{"Crash",6,20,26,2650,4400,300,{{{"Gesture_Type_1",2,0,4400},{"Gesture",1,60,460}}}},
