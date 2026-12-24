@@ -23,6 +23,8 @@ publish   a match built from the air and published there, as a player without th
 starters  the jobs of a new server (STARTERS: their folder): put on the real ground, started, nothing refused.
 wild      a convoy with a truck that has jets, wings and five wagons, and a titan to ride: s1 sees s0's truck with all of it; s0 climbs on the titan and
           walks it, and s1's titan goes where it goes; its strike throws s1; s1 rides along, and has the titan when s0 gets off.
+giant     a race that s0 starts, so s0 is the giant and s1 small: both games draw both so; s0 walks over s1, who is thrown and loses blood until s1 is out;
+          s0 is the last one standing, and both are their own size again.
 teams     three copies, two sides: a mate's points count for both, two mates in the zone score once, the other side stops them,
           one mate is knocked out and comes back, and the two win. dskit trio deploy TAG first.
 PASS: every check of the parts run; both alive. Saves compared and slots verified by the standard ending."""
@@ -71,6 +73,8 @@ JOBS['wild'] = job('Smoke wild', format=5, powers=dict(leap=80, again=1, glide=T
                    objects=[dict(id='o1', asset='truck', at=at(14, 0), yaw=180, machine=dict(jets=30, wings=True, train=5)),
                             dict(id='o2', asset=os.environ.get('WILD_MONSTER', 'titan'), count=1, at=at(0, 80), behaviour='roam', options=dict(lead='ride', games='all'))],
                    triggers=[dict(id='t1', when=dict(near=200), do=[dict(place=['o2'])])], stages=[dict(id='s1', objectives=[dict(reach=['c1'], order=True, by='any')])])
+JOBS['giant'] = job('Smoke giant', format=5, modes=['race'], powers=dict(leap=0, size=60, giant=500), checkpoints=[], restrictions=[dict(rule='no_death', on='fail')],
+                    stages=[dict(id='s1', objectives=[dict(outlast=True)])])
 WAY = [(0, 0), (42, 8), (38, -30), (-30, -34)]        # a race over three checkpoints, on the flat ground
 JOBS['best'] = job('Smoke ridge run', modes=['race'], checkpoints=[dict(id=f'c{i}', name=n, at=at(*WAY[i]), radius=7) for i, n in ((1, 'Halfway'), (2, 'The bend'), (3, 'The end'))],
                    stages=[dict(id='s1', objectives=[dict(reach=['c1', 'c2', 'c3'], order=True, by='any')])])
@@ -88,7 +92,7 @@ def configure(c, slot):
         token = live.http('POST', '/coop/job-token', {'player': ACCOUNTS[slot], 'publish': True}, header='X-Coop-Job-Token').get('token', '')
         check(f'job_token_s{slot}', bool(token))
         c.update(online_server=f'http://127.0.0.1:{live.port}/{live.key}/k/{ACCOUNTS[slot]}/auth/ds', job_token=token)
-    if 'wild' in PARTS: c.update(passenger_key=0x4a, others_vehicles=True)
+    if {'wild', 'giant'} & set(PARTS): c.update(passenger_key=0x4a, others_vehicles=True)
     if {'publish', 'trial', 'change', 'together', 'best'} & set(PARTS): c.update(strandbox=True)
     if {'find', 'publish', 'events', 'trial', 'under', 'change', 'together', 'best'} & set(PARTS): c.update(job_finder=True, hostile_key=0x55)
 
@@ -521,14 +525,39 @@ def wild():
     for s in (0, 1): ds(s, 'cmd', 'puppet.wild', 'beast', 'list')
     time.sleep(2); a, b = near(0), near(1); report['monster_at'] = [a[-1:], b[-1:]]
     check('s1_has_it_there', bool(a and b) and math.dist([float(v) for v in a[-1]], [float(v) for v in b[-1]]) < 3)
-    x, y, z, yaw = (float(v) for v in led(0)[-1]); r = math.radians(yaw); far = dict(titan=42, quad=6, whale=6).get(os.environ.get('WILD_MONSTER', 'titan'), 9)   # where its quick strike lands (beast.cpp)
-    place(1, x + math.sin(r) * far, y + math.cos(r) * far, yaw + 180, z - Z + .5); time.sleep(3); mark = len(log(1))
+    x, y, z, yaw = (float(v) for v in led(0)[-1]); r = math.radians(yaw); kind = os.environ.get('WILD_MONSTER', 'titan'); far = dict(quad=6, whale=6, octopus=7).get(kind, 9)   # where its quick strike lands (beast.cpp)
+    hit = (x + math.sin(r) * far, y + math.cos(r) * far)
+    if kind == 'titan':   # it aims: a look down to the ground before it, and the other stands there
+        ds(0, 'pad', 'look 0 -0.6 600'); time.sleep(2.5); aims = re.findall(r'^BEAST led at .* aim (\S+) (\S+) ', log(0)[m[0]:], re.M); check('s0_aims', bool(aims)); hit = tuple(float(v) for v in aims[-1]) if aims else hit
+    place(1, *hit, yaw + 180, z - Z + .5); time.sleep(3); mark = len(log(1))
     ds(0, 'pad', 'click L'); check('its_strike_throws_s1', bool(said(1, r'^BEAST its strike throws him', 8, mark))); live.pictures('wild-strike'); time.sleep(6)
     x, y, z, yaw = (float(v) for v in led(0)[-1]); place(1, x + 9, y, 270, z - Z + .5); time.sleep(3); ds(1, 'pad', j); check('s1_rides_along', bool(said(1, r'^BEAST rides along: ', 10))); time.sleep(1)
     ds(0, 'pad', 'key W+SHIFT 4000'); time.sleep(2); live.pictures('wild-two'); time.sleep(4)
     ds(0, 'pad', j); check('s1_has_it_now', bool(said(1, r'^BEAST led: ', 10))); time.sleep(2); live.pictures('wild-taken-over')
     ds(1, 'pad', j); time.sleep(4); report['wild'] = [re.findall(r'^(?:BEAST|WILD) (?!led at|sam|truck).*$', log(s)[m[s]:], re.M)[-40:] for s in (0, 1)]
     for s in (0, 1): ds(s, 'cmd', 'puppet.job', 'abandon')
+
+
+def giant():
+    """One is a giant, because it was he who started it; the other is small, and gets trodden on (docs/design/wild.md)."""
+    m = begin('giant', 'race'); said = lambda s, rx, seconds, at0=0: until(lambda: re.search(rx, log(s)[max(m[s], at0):], re.M), seconds)
+    check('s0_is_the_giant', bool(said(0, r'^GIANT player \d+ \(this one\), 500 percent', 10))); check('s1_knows', bool(said(1, r'^GIANT player \d+, 500 percent', 5)))
+    check('s0_sees_as_one', bool(said(0, r'^GIANT .*pushed camera', 10)))
+    goto(0, 0, 0); goto(1, 14, 0); time.sleep(6); live.pictures('giant-near'); ds(0, 'cmd', 'puppet.wild', 'trace', '20000'); ds(0, 'pad', 'key W 2500', 'wait 100'); time.sleep(1.2); live.pictures('giant-walks'); time.sleep(3)
+    where = lambda s: [tuple(float(v) for v in q) for q in re.findall(r'^WILD sam (\S+) (\S+) (\S+) ', log(s)[m[s]:], re.M)]
+    way = where(0); report['giant_metres'] = round(math.dist(way[0][:2], way[-1][:2]), 1) if len(way) > 1 else 0; check('his_steps_are_long', report['giant_metres'] > 12)
+    # Trodden on until it is over for him: s1 is put before the giant's feet each time, on the way it goes.
+    out = lambda: re.search(r'^JOB state running -> failed', log(1)[m[1]:], re.M); throws = lambda: re.findall(r'^GIANT player \d+ (?:treads on|lands beside) him, part (\S+)', log(1)[m[1]:], re.M)
+    for n in range(9):
+        if out(): break
+        ds(0, 'cmd', 'puppet.wild', 'trace', '600'); time.sleep(1.2); a = where(0)[-1]; ds(0, 'pad', 'key W 700', 'wait 100'); time.sleep(1.6); ds(0, 'cmd', 'puppet.wild', 'trace', '600'); time.sleep(1.2); b = where(0)[-1]
+        d = math.dist(a[:2], b[:2]) or 1; ux, uy = (b[0] - a[0]) / d, (b[1] - a[1]) / d
+        ds(1, 'cmd', 'puppet.ride', 'place', f'{b[0] + ux * 5:.2f}', f'{b[1] + uy * 5:.2f}', f'{b[2] + .4:.2f}', '0'); time.sleep(1.5); ds(0, 'pad', 'key W 900', 'wait 100')
+        if n == 0: time.sleep(.7); live.pictures('giant-treads')
+        time.sleep(4)
+    report['throws'] = throws(); check('s1_thrown', len(throws()) >= 2); check('s1_out_in_the_end', bool(out())); check('s0_last_one_standing', bool(said(0, r'^JOB state running -> finished', 10)))
+    time.sleep(3); live.pictures('giant-over'); check('both_themselves_again', all(re.search(r'^GIANT .*(?:popped|own size)', log(s)[m[s]:], re.M) for s in (0,)))
+    report['giant'] = [re.findall(r'^(?:GIANT|JOB (?:state|result|warning)).*$', log(s)[m[s]:], re.M)[-30:] for s in (0, 1)]
 
 
 def teams():
@@ -559,7 +588,7 @@ try:
     live.setup(configure, (*on('hostile=on', 'online', 'find', 'publish', 'events', 'trial', 'under', 'change'), *on('open_play=on', 'find', 'publish', 'events', 'trial', 'under', 'change', 'best'), *on('job_events=2', 'events')), before_launch=write_jobs)
     for slot in ALL: ds(slot, 'cmd', 'puppet.ride', 'on')
     time.sleep(3)
-    for part in PARTS: dict(match=match, delivery=delivery, online=online, wild=wild, teams=teams, find=find, starters=starters, events=events, publish=publish, chain=chain, rival=rival, trial=trial, late=late, under=under, change=change, together=together, best=best)[part]()
+    for part in PARTS: dict(match=match, delivery=delivery, online=online, wild=wild, giant=giant, teams=teams, find=find, starters=starters, events=events, publish=publish, chain=chain, rival=rival, trial=trial, late=late, under=under, change=change, together=together, best=best)[part]()
     check('alive', live.alive())
 except (Exception, SystemExit, KeyboardInterrupt):
     live.ok = False

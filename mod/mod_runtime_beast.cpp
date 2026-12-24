@@ -246,7 +246,7 @@ void Runtime::beastStep(double dt,uint64_t now){
     if(b.out.hits){++b.strikes;b.struck=b.out.hit;trample(b.out.hit,b.nature->blows[size_t(b.blow)].wide,now,b.trod);}
     else if(b.out.speed>2&&!b.out.flying&&now>=b.trodAt+200){b.trodAt=now;trample(b.out.at,quick.wide*.4,now,b.trod);}
     if(const auto v=beastRecords(*sampler,b.manager,b.names.size());!v.empty()){std::vector<mod::enemyanim::Record> frame(v.size());for(size_t i=0;i<v.size();++i){frame[i].kind=mod::enemyanim::Kind(b.kinds[i]);frame[i].raw=v[i];}b.gather.add(frame);}
-    if(now<b.watchUntil&&now>=b.toldAt+500){b.toldAt=now;std::ostringstream o;o<<std::fixed<<std::setprecision(1)<<"BEAST led at "<<b.out.at[0]<<" "<<b.out.at[1]<<" "<<b.out.at[2]<<" yaw "<<b.out.yaw<<" speed "<<b.out.speed<<" off "<<b.out.off<<" high "<<b.led.high()<<" stick "<<in.forward<<" "<<in.right<<" "<<in.up<<"\n";note(o.str().c_str());}
+    if(now<b.watchUntil&&now>=b.toldAt+500){b.toldAt=now;std::ostringstream o;o<<std::fixed<<std::setprecision(1)<<"BEAST led at "<<b.out.at[0]<<" "<<b.out.at[1]<<" "<<b.out.at[2]<<" yaw "<<b.out.yaw<<" speed "<<b.out.speed<<" off "<<b.out.off<<" high "<<b.led.high()<<" stick "<<in.forward<<" "<<in.right<<" "<<in.up;if(b.aim)o<<" aim "<<(*b.aim)[0]<<" "<<(*b.aim)[1]<<" "<<(*b.aim)[2];o<<"\n";note(o.str().c_str());}
 }
 // Where its rider is: on the joint that is his seat, or so high over its middle.
 std::optional<mod::puppet::Transform> Runtime::beastSeat(){

@@ -22,19 +22,19 @@ a run with jets never stands beside one on foot.
 | Idea | Rests on | State |
 |---|---|---|
 | Huge leaps, bounding on, leaps in the air, gliding | `mod/leap.h`; Sam held at a place that moves every frame, as on a friend's truck (`mod/passenger.h`) | Live: 80 m flat and high, lands unhurt. Leaps in the air and gliding: not yet live |
-| Gravity zones, wells, repulsors, updrafts, slipstreams, pads | `mod/field.h`; for Sam his mover's own share of the world's gravity | Not yet live, but for a slipstream |
+| Gravity zones, wells, repulsors, updrafts, slipstreams, pads | `mod/field.h`; for Sam his mover's own share of the world's gravity | Live: a pad set to 120 m threw him 127 m downhill, unhurt; a well holds him, an updraft lifts him 12 m a second |
 | Jets without a top speed | `mod/machine.h`; the body's velocities set every frame; the step's own limits left out (`mod/truckworks.h`) | Live: 434 km/h |
 | Wings that fold out | the same; pieces of scenery carried along for the wings (`mod/rig.h`) | Live: a truck over the hills at 220 km/h |
 | Giant wheels | the vehicle's own live copy of radius, suspension, gearing and torque; the wheels' joints have a scale | Live: twice and three and a half times their size |
 | One truck that changes | the four above on one button (`mod/changer.h`) | Live: all its shapes |
 | Human cannonball | a pad with a barrel that follows his look (`mod/leap.h`, `mod/rig.h`) | Live: 210 m |
 | Sky islands | scenery raised up to 200 m, solid; leaps and pads between them | The scenery is live since v0.6.0 |
-| Sky races | gates in the air (`mod/gate.h`): a checkpoint that stands upright and is flown through | Not yet live |
+| Sky races | gates in the air (`mod/gate.h`): a checkpoint that stands upright and is flown through | Drawn live; flown through: not yet |
 | Ride the monsters | a boss of the job whose mind sleeps, moved by its rider (`mod/beast.h`) | Live: titan, whale, lion and octopus are climbed, led, strike and are left again |
 | Be the boss | the same with the player inside it; its strikes cost the others blood | Live alone. With two: not yet |
 | The floor is tar | the game's own sea of tar (`mod/tarsea.h`): it rises, spreads from the start, or is all bare ground (`mod/jobs.h` `Tar`) | Live: bare ground against rocks, and one that spreads. One that rises: seen, without its line on the screen |
-| Cargo train | wagons that go where the truck has been (`mod/train.h`) | Not yet live |
-| Giant against tiny | a body drawn at another size: the scale of its root joint (`mod/animpose.h` `size`) | Live: a body of 0.35 to 6 times its size. No game made of it yet |
+| Cargo train | wagons that go where the truck has been (`mod/train.h`) | Live: ten wagons through a bend at 40 km/h |
+| Giant against tiny | a body drawn at another size, its view and its steps to match (`mod/giant.h`) | Live: a body of 0.35 to 6 times its size. The rest: not yet |
 
 ## How Sam leaps
 
@@ -71,6 +71,20 @@ The game floods the land round a catcher's fight with a sea of tar, and that sea
 as wide as asked (3 km was seen), solid as far as its radius and in puddles for 75 m more, and what stands out of the ground stays dry. A job has three ways of it. **All bare ground:** after a wait everything is tar, and he must stand on something: rocks,
 buildings, what the job placed, a vehicle. The game's own layers tell land from the rest. **It spreads:** a circle round the start grows, and he has to keep ahead of it. **It rises:** a level over the start; the edge of the sea is drawn at the nearest
 shore of that level. In every one of them he has a second and a half to get out.
+
+## How somebody is a giant
+
+A job says how large everyone is, and whether whoever starts it is a giant. The game draws the bodies: the root joint of each has its scale set after every animation (`mod/animpose.h` `size`), and all they wear and carry comes with it. The collision of
+the body stays that of a porter, so a giant does not get stuck between two rocks.
+
+- **The view.** The game's own camera goes on as always, under one of the mod's (`mod/spectate.h`, the pushed camera) that stands as many times as far from the giant's feet, the same way round. Mouse and stick turn the game's camera, and the walking keys go by
+  it: nothing about the controls is different.
+- **The steps.** The control `Speed` of his animations says how fast his legs take him. `mod/giant.h` goes on from the last place with that speed times his size, over everything lower than his knee and up to anything higher, and the game's own player teleport puts
+  him there in every frame. So his feet do not slide.
+- **What is under those feet.** Each player's own game looks whether somebody much larger treads on him, or lands beside him: he is thrown, and in a race loses blood. Nothing is sent for it. Enemies on foot are knocked out in the giant's game, as under a monster.
+- **Out.** Nothing of this kills anybody. Where who dies is out of the run, he is out of it as his blood would end, and stands there with half of it.
+
+Who started a run is told by the number of its team, which came with the start (`Glue::startedBy`): who joins later knows the giant too.
 
 ## With others
 

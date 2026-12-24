@@ -24,13 +24,18 @@ struct Runtime::Giants {
     struct Body { uint64_t entity=0,atUs=0;mod::giant::Grow grow;float drawn=1;mod::giant::Falls falls;std::array<double,3> at{};double speed=0; };
     std::map<uint64_t,Body> bodies;                   // by player: his own as well
     std::string job;uint64_t giant=0,frameAt=0;       // the run they belong to; who is the giant of it
-    mod::giant::Strider strider;std::unique_ptr<mod::spectate::PushedCamera> camera;uint64_t triedAt=0;
+    mod::giant::Strider strider;uint64_t triedAt=0;
+    std::optional<mod::spectate::StackApi> stack;std::unique_ptr<mod::spectate::PushedCamera> camera;   // its own way to the camera stack: each knows only the one camera it made
     uint64_t manager=0;int speedAt=-1;                // his own animations' control that says how fast he walks
     uint64_t trodAt=0,thrownAt=0;std::map<uint64_t,uint64_t> trod;
 };
-// How fast his own legs take him, as his animations are told: metres a second.
+// How fast his own legs take him, as his animations are told: metres a second. The control keeps its last number when he stops, so the walking state is
+// asked first: its part 1 is standing, the others are steps.
 double Runtime::walksAt(uint64_t entity){
-    auto& g=*giants;const auto m=mod::btprobe::animationManagerOf(*sampler,sampler->base,entity);if(!m)return 0;
+    namespace ga=mod::game;auto& g=*giants;uint64_t c=0,s=0,walk=0;uint8_t on=0,part=0;
+    if(!sampler->read(entity+ga::DSPlayerEntity::Controller,&c,8)||!c||!sampler->read(c+ga::DSPlayerController::State,&s,8)||!s||!sampler->read(s+ga::DSPlayerState::Slots+8*ga::DSPlayerState::WalkingSlot,&walk,8)||!walk
+        ||!sampler->read(walk+ga::DSPlayerState::SlotRunning,&on,1)||!(on&1)||!sampler->read(walk+ga::DSPlayerState::RestPart,&part,1)||part<=1)return 0;
+    const auto m=mod::btprobe::animationManagerOf(*sampler,sampler->base,entity);if(!m)return 0;
     uint64_t slots=0;if(!sampler->read(m->first+ManagerSlots,&slots,8)||!slots)return 0;
     if(g.manager!=m->first){g.manager=m->first;g.speedAt=-1;for(uint32_t i=0;i<m->second&&g.speedAt<0;++i){uint64_t n=0;char t[8]{};if(sampler->read(slots+RecordBytes*i,&n,8)&&n&&sampler->read(n,t,6)&&std::string(t)=="Speed")g.speedAt=int(i);}}
     float v=0;return g.speedAt>=0&&sampler->read(slots+RecordBytes*uint64_t(g.speedAt)+RecordValue,&v,4)&&std::isfinite(v)?std::clamp(double(v),0.,12.):0;}
@@ -39,12 +44,15 @@ void Runtime::giantsCamera(double size,uint64_t now){
     auto& g=*giants;const auto me=anchorNow();
     const bool see=std::fabs(size-1)>Same&&me.entity&&me.pose.available&&me.pose.coherent&&!inEvent&&!localVehicle.riding&&!rider.riding()&&!beastSits()&&!(flycamCamera&&flycamCamera->held())
         &&!(cache.local.flags&(ds::PrivateRoom|ds::Down|ds::Caught))&&flycamReady()&&flycamApis.stack.available();
-    if(!see){if(g.camera&&g.camera->held())g.camera->pop("his own size, or somewhere else");return;}
-    const uint64_t player=flycamApis.stack.player(me.entity);const auto stack=player?flycamApis.stack.stack(player):std::nullopt;if(!stack)return;
-    if(!g.camera)g.camera=std::make_unique<mod::spectate::PushedCamera>(flycamApis.stack,[this](const std::string& row){note(("GIANT "+row).c_str());});
+#if defined(_WIN32) && !defined(MOD_FAKE_NETWORK)
+    if(see&&!g.stack){try{g.stack=mod::spectate::nativeStackApi(*sampler,[this]{return gameGate.thread()==currentThread();});}catch(const std::exception& e){g.stack=mod::spectate::StackApi();note((std::string("GIANT no camera of his size: ")+e.what()+"\n").c_str());}}
+#endif
+    if(!see||!g.stack||!g.stack->available()){if(g.camera&&g.camera->held())g.camera->pop("his own size, or somewhere else");return;}
+    const uint64_t player=g.stack->player(me.entity);const auto stack=player?g.stack->stack(player):std::nullopt;if(!stack)return;
+    if(!g.camera)g.camera=std::make_unique<mod::spectate::PushedCamera>(*g.stack,[this](const std::string& row){note(("GIANT "+row).c_str());});
     if(g.camera->held()){using W=mod::spectate::PushedCamera::Where;const auto w=g.camera->where();if(w==W::Gone||w==W::Covered){g.camera->pop("the game shows something else");g.triedAt=now;return;}}
     uint64_t own=0;for(auto i=stack->rbegin();i!=stack->rend()&&!own;++i)if(*i&&!(g.camera->held()&&*i==g.camera->camera()))own=*i;
-    const auto c=own?flycamApis.stack.read(own):mod::Pose{};if(!c.available)return;
+    const auto c=own?g.stack->read(own):mod::Pose{};if(!c.available)return;
     mod::puppet::Transform t;t.rotation=c.rotation;
     t.position=mod::giant::camera(me.pose.position,c.position,size,[this](const mod::giant::Vec3& from,const mod::giant::Vec3& to){
         const auto away=[&](const mod::giant::Vec3& p){return std::sqrt(std::pow(p[0]-from[0],2)+std::pow(p[1]-from[1],2)+std::pow(p[2]-from[2],2));};
@@ -62,7 +70,7 @@ void Runtime::giantsFrame(uint64_t now){
     const std::string key=on?run->digest()+"/"+std::to_string(jobGlue->serial()):std::string();
     if(key!=g.job){g.job=key;g.giant=0;g.trod.clear();
         if(on&&run->job().powers.giant){g.giant=jobGlue->startedBy(run->players());const bool mine=g.giant==config.playerId;
-            note(("GIANT "+(g.giant?"player "+std::to_string(g.giant)+(mine?" (this one)":""):std::string("nobody: who started it is not here"))+", "+std::to_string(run->job().powers.giant)+" percent\n").c_str());
+            note(("GIANT "+(g.giant?"player "+std::to_string(g.giant)+(mine?" (this one)":""):mine?std::string("this player"):std::string("nobody: who started it is not here"))+", "+std::to_string(run->job().powers.giant)+" percent\n").c_str());
             if(mine)jobSay("You are the giant. Whoever gets under your feet is thrown.");else if(g.giant){std::string who="One of the others";for(auto& s:othersShown)if(s.id==g.giant&&!s.name.empty())who=s.name;jobSay(who+" is the giant. Stay out from under those feet.");}}}
     const auto want=[&](uint64_t id){if(!on)return 1.;const auto& p=run->job().powers;return (p.giant&&id==g.giant?p.giant:p.size)/100.;};
     const auto me=anchorNow();std::set<uint64_t> ids;if(on){ids=run->players();ids.insert(config.playerId);}
@@ -74,7 +82,7 @@ void Runtime::giantsFrame(uint64_t now){
     giantsCamera(k,now);
     const bool walks=me.entity&&me.pose.available&&me.pose.coherent&&!inEvent&&!localVehicle.riding&&!rider.riding()&&!beastSits()&&!(wild&&wildHeld())&&!(cache.local.flags&(ds::PrivateRoom|ds::Down|ds::Caught));
     if(!walks||k<=1+Same)g.strider.stop();
-    else if(passengerReady()&&passengerApi.exactSeat){
+    else if(passengerReady()&&passengerApi.exactSeat){   // (the lab sees how far his steps go: `puppet.wild trace`)
         const auto ray=rays();mod::giant::World w;
         if(ray){w.hit=[&ray](const mod::giant::Vec3& a,const mod::giant::Vec3& b)->std::optional<mod::giant::Vec3>{const auto h=ray(a,b,mod::groundz::WalkLayer);if(!h||h->empty())return std::nullopt;return h->front().at;};
             w.ground=[&ray](double x,double y,double z,double down)->std::optional<double>{const auto h=ray({x,y,z},{x,y,z-down},mod::groundz::WalkLayer);if(!h||h->empty())return std::nullopt;double top=-1e18;for(auto& q:*h)top=std::max(top,double(q.at[2]));return top;};}
