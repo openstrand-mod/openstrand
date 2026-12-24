@@ -49,15 +49,45 @@ Orange base	Base naranja
 Green base	Base verde
 Purple base	Base morada
 Your base	Tu base
-The blue side begins here and comes back here. Nobody is hurt in it.	El bando azul empieza y vuelve aquí. Nadie sale herido dentro.
-The orange side begins here and comes back here. Nobody is hurt in it.	El bando naranja empieza y vuelve aquí. Nadie sale herido dentro.
-The green side begins here and comes back here. Nobody is hurt in it.	El bando verde empieza y vuelve aquí. Nadie sale herido dentro.
-The purple side begins here and comes back here. Nobody is hurt in it.	El bando morado empieza y vuelve aquí. Nadie sale herido dentro.
 Whose it is	De quién es
 In a match with sides. Without sides everyone is dealt a base.	En una partida por bandos. Sin bandos, a cada cual le toca una base.
 A convoy works together. In a race everyone is for himself; hostile lets them shove each other, and in a shoot-out they shoot each other.	Un convoy coopera. En una carrera cada uno va a lo suyo; en hostil pueden empujarse, y en un tiroteo se disparan.
-This is your base. Nobody is hurt in it.	Esta es tu base. Nadie sale herido dentro.
 {*1} knocked you out.	{*1} te ha noqueado.
+Steal the crate	Roba la caja
+Each side has a crate in its base. Take theirs, bring it home on foot, and do not lose yours.	Cada bando tiene una caja en su base. Coge la suya, llévala a casa a pie y no pierdas la tuya.
+Crates to steal	Cajas que robar
+Each side has one in its base. Whoever brings home another side's has the points. On foot only.	Cada bando tiene una en su base. Quien lleve a casa la de otro se queda los puntos. Solo a pie.
+Crates to steal need a base for every side: they are under Compete	Las cajas que robar necesitan una base para cada bando: están en Competir
+Nothing gives points yet: a capture zone, a checkpoint, enemies or crates to steal	Todavía nada da puntos: una zona de captura, un punto de control, enemigos o cajas que robar
+Your crate	Tu caja
+Blue crate	Caja azul
+Orange crate	Caja naranja
+Green crate	Caja verde
+Purple crate	Caja morada
+taken	robada
+{*1} has it	la tiene {*1}
+goes home in {#1} s	vuelve a casa en {#1} s
+Bring the crate home	Lleva la caja a casa
+You have the {1} crate. Bring it to your base.	Tienes la caja del bando {1}. Llévala a tu base.
+{*1} has your crate.	{*1} tiene tu caja.
+{*1} has the {2} crate.	{*1} tiene la caja del bando {2}.
+You lost the {1} crate.	Has perdido la caja del bando {1}.
+{*1} lost your crate.	{*1} ha perdido tu caja.
+{*1} lost the {2} crate.	{*1} ha perdido la caja del bando {2}.
+You sent your crate home.	Has devuelto tu caja a casa.
+Your crate is home again.	Tu caja vuelve a estar en casa.
+The {1} crate is home again.	La caja del bando {1} vuelve a estar en casa.
+The {1} crate is yours: +{#2} points.	La caja del bando {1} es tuya: +{#2} puntos.
+{*1} brought the {2} crate home: +{#3} points.	{*1} ha llevado a casa la caja del bando {2}: +{#3} puntos.
+{*1} got away with your crate: +{#2} points.	{*1} se ha escapado con tu caja: +{#2} puntos.
+{*1} got away with the {2} crate: +{#3} points.	{*1} se ha escapado con la caja del bando {2}: +{#3} puntos.
+a crate brought home is worth {#1} points	una caja llevada a casa vale {#1} puntos
+no crates to steal	sin cajas que robar
+The blue side begins here and comes back here. Here it cannot be hurt.	El bando azul empieza y vuelve aquí. Aquí no pueden herirlo.
+The orange side begins here and comes back here. Here it cannot be hurt.	El bando naranja empieza y vuelve aquí. Aquí no pueden herirlo.
+The green side begins here and comes back here. Here it cannot be hurt.	El bando verde empieza y vuelve aquí. Aquí no pueden herirlo.
+The purple side begins here and comes back here. Here it cannot be hurt.	El bando morado empieza y vuelve aquí. Aquí no pueden herirlo.
+This is your base. You cannot be hurt in it.	Esta es tu base. En ella no pueden herirte.
 You are knocked out.	Te han noqueado.
 You knocked out {*1}: +{#2} points.	Has noqueado a {*1}: +{#2} puntos.
 You knocked out {*1}.	Has noqueado a {*1}.

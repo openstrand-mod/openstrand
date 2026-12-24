@@ -5,7 +5,7 @@ menu with every setting. For players and testers.
 Playing jobs: [Jobs](jobs.md). Ideas to build step by step: [Job recipes](job-recipes.md).
 Engineering details: [Strandbox (reference)](../reference/features/strandbox.md).
 
-- [Building from the air](#building-from-the-air): [what there is to place](#what-there-is-to-place), [arms and gear](#arms-and-gear), [shoot-outs](#shoot-outs), [the light](#the-light), [the wild things](#the-wild-things), [enemies](#enemies-when-where-and-for-whom), [goals, and trying it](#goals-and-trying-it)
+- [Building from the air](#building-from-the-air): [what there is to place](#what-there-is-to-place), [arms and gear](#arms-and-gear), [shoot-outs](#shoot-outs), [crates to steal](#crates-to-steal), [the light](#the-light), [the wild things](#the-wild-things), [enemies](#enemies-when-where-and-for-whom), [goals, and trying it](#goals-and-trying-it)
 - [Publish, save and share](#publish-save-and-share)
 - [Requirements](#requirements)
 - [Opening Strandbox](#opening-strandbox)
@@ -109,13 +109,24 @@ What it does to a boss: a hematic grenade or a hematic rocket takes one hundredt
 
 A match in which players shoot each other. **Shoot-out** on the shelf **Begin with** is a whole one; any job becomes one with **Played as**: **A shoot-out**.
 
-- **Bases.** One for each side, from the shelf **Compete**. Its side begins there and comes back there after a knock-out, and nobody is hurt in it. Without **Teams** everyone is dealt a base of their own.
+- **Bases.** One for each side, from the shelf **Compete**. Its side begins there and comes back there after a knock-out, and nobody of that side is hurt in it. Without **Teams** everyone is dealt a base of their own.
 - **Weapons** from **Arms**: rifles, shotguns and handguns hurt. In the bases everyone has them at once, between the bases they have to be fetched. **Comes back after** 30 s is a good beginning. **Blood bags** fill up what was lost.
 - **Points.** Whoever hit somebody last when they are knocked out has 20 points for it, and so does their side. Capture zones and checkpoints count as in any match.
 - **Cover.** Containers, walls and sandbags stop a round. Whoever crouches behind them is not hit.
 - **Nobody is told where the others are:** the names and marks of the other side are not shown while it lasts.
 
 A knock-out is no death: no voidout, no Seam, nothing lost. Who may play it is up to the server: **Hostile mode** has to be allowed in its rules. Whoever finds such a job in **F11** reads that players shoot each other in it before they join. Nobody can hurt you outside of one.
+
+### Crates to steal
+
+Every side has a crate in its base, and wants the others'. **Steal the crate** on the shelf **Begin with** is a whole match of it; **Crates to steal** in the rules adds it to any match with **Teams** and a **Base** for each of them.
+
+- Walk up to the crate of another side, and you have it: it floats over your head, and everybody sees who has it and where. Bring it into your own base for the points.
+- **On foot.** Whoever is knocked out, dies or gets into a vehicle loses it there.
+- One that lies out there is sent home by whoever of its own side touches it. Anybody else can take it up again. After half a minute it goes home by itself.
+- A base protects only its own side: in the base of the others you can be hit.
+
+It does not need weapons. A race with teams, leaps and crates is as good as a shoot-out with them.
 
 ### The light
 

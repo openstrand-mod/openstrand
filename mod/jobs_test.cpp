@@ -1808,20 +1808,22 @@ void steals(){namespace raid=mod::raid;
     auto step=[&](int n){for(int i=0;i<n;++i){ms+=250;std::vector<Out> o(4);for(int k=0;k<4;++k)for(int m=0;m<4;++m)if(m!=k)r[size_t(k)].sees(r[size_t(m)].self(),{at[m],10,0});
         for(int k=0;k<4;++k){Sample s;s.ms=ms;s.vitals=Vitals::Ok;s.flagsKnown=true;s.at={at[k],10,0};s.out=out[k];s.vehicle=drives[k];s.inWorld=!page[k];r[size_t(k)].feed(s,o[size_t(k)]);}
         for(int k=0;k<4;++k){for(auto& e:o[size_t(k)].send)for(int m=0;m<4;++m)if(m!=k){Out x;r[size_t(m)].remote(e,x);r[size_t(m)].remote(e,x);for(auto& q:x.raids)news[m].push_back(q);}for(auto& q:o[size_t(k)].raids)news[k].push_back(q);}}};
+    auto go=[&](int k,double x){while(at[k]!=x){at[k]+=std::clamp(x-at[k],-10.,10.);step(1);}step(3);};   // on foot, not from one place to another at once
     auto told=[&](int k,uint64_t who,raid::Did did,unsigned side){size_t n=0;for(auto& q:news[k])n+=q.who==who&&q.what.did==did&&q.what.side==side;return n;};auto all=[&](auto f){bool ok=true;for(auto& x:r)ok&=f(x.raid().crates());return ok;};
     step(8);CHECK(r[0].side()==0&&r[1].side()==1&&r[0].raid().on()&&all([](auto& c){return c[0].there&&c[1].there&&!c[2].there&&c[0].is==raid::Is::Home&&c[1].home[0]==60&&c[1].home[1]==12;}));
     CHECK(r[0].target()&&r[0].target()->first=="Orange crate"&&r[1].target()->first=="Blue crate"&&r[0].objectiveLine({0,10,0}).find("Orange crate: 60 m")!=std::string::npos);
-    at[0]=59;step(3);CHECK(all([](auto& c){return c[1].is==raid::Is::Carried&&c[1].by==21;})&&r[0].target()->first=="Your base"&&r[1].target()->first=="Your crate");for(int k=0;k<4;++k)CHECK(told(k,21,raid::Did::Took,1)==1);
-    at[0]=20;step(2);CHECK(all([](auto& c){return std::fabs(c[1].at[0]-20)<.1;})&&std::fabs(r[1].target()->second.x-20)<.1);page[0]=true;step(4);CHECK(r[2].raid().carries(21)==1u);page[0]=false;   // a look at the map
-    at[0]=-59;step(6);CHECK(r[0].points()==50&&r[2].pointsMine()==50&&r[1].pointsRival()==50&&all([](auto& c){return c[1].is==raid::Is::Home;}));for(int k=0;k<4;++k)CHECK(told(k,21,raid::Did::Brought,1)==1);
+    go(0,59);CHECK(all([](auto& c){return c[1].is==raid::Is::Carried&&c[1].by==21;})&&r[0].target()->first=="Your base"&&r[1].target()->first=="Your crate");for(int k=0;k<4;++k)CHECK(told(k,21,raid::Did::Took,1)==1);
+    go(0,20);CHECK(all([](auto& c){return std::fabs(c[1].at[0]-20)<.1;})&&std::fabs(r[1].target()->second.x-20)<.1);page[0]=true;step(4);CHECK(r[2].raid().carries(21)==1u);page[0]=false;   // a look at the map
+    go(0,-59);CHECK(r[0].points()==50&&r[2].pointsMine()==50&&r[1].pointsRival()==50&&all([](auto& c){return c[1].is==raid::Is::Home;}));for(int k=0;k<4;++k)CHECK(told(k,21,raid::Did::Brought,1)==1);
     // Orange takes the blue one, is knocked out on the way, and blue sends it home; then he loses it to a truck, and it goes home by itself.
-    at[1]=-58;step(3);CHECK(all([](auto& c){return c[0].is==raid::Is::Carried&&c[0].by==22;}));at[1]=5;step(2);out[1]=true;step(3);CHECK(all([](auto& c){return c[0].is==raid::Is::Lies&&std::fabs(c[0].at[0]-5)<.1;})&&r[0].target()->first=="Your crate");
-    at[1]=60;at[2]=6;step(3);CHECK(all([](auto& c){return c[0].is==raid::Is::Home;})&&told(1,23,raid::Did::SentHome,0)==1);out[1]=false;at[2]=0;
-    at[1]=-58;step(3);at[1]=10;step(2);drives[1]=true;step(2);CHECK(all([](auto& c){return c[0].is==raid::Is::Lies;}));at[1]=80;step(int(raid::LiesMs/250)+4);CHECK(all([](auto& c){return c[0].is==raid::Is::Home;}));drives[1]=false;
+    go(1,-58);CHECK(all([](auto& c){return c[0].is==raid::Is::Carried&&c[0].by==22;}));go(1,5);out[1]=true;at[1]=60;step(3);   // and is set down in his base at once
+    CHECK(all([](auto& c){return c[0].is==raid::Is::Lies&&std::fabs(c[0].at[0]-5)<.1;})&&r[0].target()->first=="Your crate");
+    go(2,6);CHECK(all([](auto& c){return c[0].is==raid::Is::Home;})&&told(1,23,raid::Did::SentHome,0)==1);out[1]=false;go(2,0);
+    go(1,-58);go(1,10);drives[1]=true;step(2);CHECK(all([](auto& c){return c[0].is==raid::Is::Lies;}));go(1,80);step(int(raid::LiesMs/250)+4);CHECK(all([](auto& c){return c[0].is==raid::Is::Home;}));drives[1]=false;
     // Whoever leaves the match with one loses it where he was.
-    at[3]=-58;step(3);CHECK(r[0].raid().carries(24)==0u);at[3]=0;step(2);{TeamEvent e;e.player=24;e.kind=EventKind::Failed;e.arg=0xffff;for(int m=0;m<3;++m){Out x;r[size_t(m)].remote(e,x);}Out x;Sample s;s.ms=ms+=250;s.vitals=Vitals::Ok;s.flagsKnown=true;s.at={at[0],10,0};r[0].feed(s,x);}CHECK(r[0].raid().crates()[0].is==raid::Is::Lies&&r[0].raid().crates()[0].at[0]==0);
+    go(3,-58);CHECK(r[0].raid().carries(24)==0u);go(3,0);{TeamEvent e;e.player=24;e.kind=EventKind::Failed;e.arg=0xffff;for(int m=0;m<3;++m){Out x;r[size_t(m)].remote(e,x);}Out x;Sample s;s.ms=ms+=250;s.vitals=Vitals::Ok;s.flagsKnown=true;s.at={at[0],10,0};r[0].feed(s,x);}CHECK(r[0].raid().crates()[0].is==raid::Is::Lies&&r[0].raid().crates()[0].at[0]==0);
     // A second one, and blue has won. Alone or as a convoy there are none.
-    at[0]=60;step(3);at[0]=-60;step(8);CHECK(r[0].state()==State::Finished&&r[1].state()==State::Finished&&r[0].sidePlace()==std::make_pair(1u,2u));
+    go(0,60);go(0,-60);step(4);CHECK(r[0].state()==State::Finished&&r[1].state()==State::Finished&&r[0].sidePlace()==std::make_pair(1u,2u));
     Runner lone(*j,5,Mode::Race);lone.hold(500,0);{uint64_t t=1000;for(int i=0;i<30;++i){Out x;Sample s;s.ms=t+=250;s.vitals=Vitals::Ok;s.flagsKnown=true;s.at={i<4?0:i<20?60.:-60.,10,0};lone.feed(s,x);}}CHECK(lone.points()==50);   // to try it out by himself
 }
 int main(){

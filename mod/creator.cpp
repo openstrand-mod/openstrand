@@ -168,8 +168,8 @@ std::vector<Kind>& table(){
             {"gate","Sky gate","A ring in the air that everyone has to go through. It floats before you: fly the course and leave one at every turn.","Wild",Hoop,Ice,"The job"},
             {"area","Area","Link enemies with it: they come when someone walks in.","",Layers,Ice,"The job"},{"message","Message","Words shown to whoever walks in here.","",Message,Ice,"The job"},{"start","Start","Where the job begins.","",Flag,Ice,"The job"},
             {"capture","Capture zone","A point a second for whoever holds it alone.","",Capture,Amber,"Compete"},
-            {"base1","Blue base","The blue side begins here and comes back here. Nobody is hurt in it.","New",Shield,jobs::SideColors[0],"Compete"},{"base2","Orange base","The orange side begins here and comes back here. Nobody is hurt in it.","New",Shield,jobs::SideColors[1],"Compete"},
-            {"base3","Green base","The green side begins here and comes back here. Nobody is hurt in it.","New",Shield,jobs::SideColors[2],"Compete"},{"base4","Purple base","The purple side begins here and comes back here. Nobody is hurt in it.","New",Shield,jobs::SideColors[3],"Compete"},
+            {"base1","Blue base","The blue side begins here and comes back here. Here it cannot be hurt.","New",Shield,jobs::SideColors[0],"Compete"},{"base2","Orange base","The orange side begins here and comes back here. Here it cannot be hurt.","New",Shield,jobs::SideColors[1],"Compete"},
+            {"base3","Green base","The green side begins here and comes back here. Here it cannot be hurt.","New",Shield,jobs::SideColors[2],"Compete"},{"base4","Purple base","The purple side begins here and comes back here. Here it cannot be hurt.","New",Shield,jobs::SideColors[3],"Compete"},
             {"scene:camp","MULE camp","Tents, crates and sandbags, and six MULEs who live there.","",Tent,Mint,"Scenes"},
             {"scene:street","Dead street","Ruins on both sides, wrecks and rubble between them.","",Ruin,Mint,"Scenes"},
             {"scene:yard","Container yard","Lanes and corners: good cover for a match.","",Container,Mint,"Scenes"},
@@ -227,6 +227,8 @@ std::string missing(const jobeditor::Editor& e){
     if(e.things().size()<=1)return "Place something, or begin with a whole job";
     std::string s=e.errors().empty()?"Nothing to do in it yet":e.errors().front();
     if(s.rfind("nothing to do yet",0)==0)s="Give it a goal: a checkpoint, a capture zone, cargo with a delivery point, or enemies to beat";
+    if(s.find("crates to steal need a base")!=std::string::npos)s="Crates to steal need a base for every side: they are under Compete";
+    if(s.find("nothing gives points")!=std::string::npos)s="Nothing gives points yet: a capture zone, a checkpoint, enemies or crates to steal";
     return s;}
 }
 std::vector<flyedit::Item> mine(const jobeditor::Editor& e){std::vector<flyedit::Item> v;for(auto& k:e.kits())v.push_back({"kit:"+k.id,k.name,flyedit::Hand::Mine,inIt(k,", ")});std::sort(v.begin(),v.end(),[](auto& a,auto& b){return a.name<b.name;});return v;}

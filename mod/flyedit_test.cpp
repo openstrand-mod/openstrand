@@ -93,6 +93,14 @@ int main(){
      std::map<std::string,int> near;for(auto& o:d.objects)if(cargokinds::own(o.cargo)&&std::abs(o.spawn.at.z)>30)near[o.cargo]+=o.spawn.at.z<0?1:-1;CHECK(near.size()==4);for(auto& n:near)CHECK(n.second==0);
      auto shown=[&](const std::string& label){for(auto& r:creator::settings((t.e.apply("sel none",{},7),t.e)))if(r.look.label==label)return r.look.value;return std::string();};CHECK(shown("Played as")=="A shoot-out"&&shown("Teams")=="Two");
      CHECK(!t.e.apply("set points 0",{},8).ok);CHECK(t.e.apply("set mode race",{},9).ok);CHECK(!jobs::shoots(d)&&jobs::formatOf(d)==6);CHECK(!t.e.valid()&&!t.e.errors().empty()&&t.e.errors()[0].find("nothing gives points")!=std::string::npos);}   // where nobody is shot, bases and arms alone are no match
+    // Steal the crate, whole, and the rule for it: it makes sides, it says what is missing, and it goes with them.
+    {Bench t;for(auto& p:creator::parts("start:raid")){if(!p.what.empty())for(auto& l:creator::lines(p,creator::spot(p,{0,10,0},0),0))CHECK(t.e.apply(l,{},6).ok);for(auto& l:p.then)CHECK(t.e.apply(l,{},6).ok);}
+     const auto& d=t.e.draft();const auto* p=jobs::pointsOf(d);CHECK(t.e.valid()&&jobs::shoots(d)&&p&&p->sides==2&&p->crate==50&&p->back==8&&d.areas.size()==2&&jobs::formatOf(d)==6);
+     std::map<std::string,int> near;for(auto& o:d.objects)if(cargokinds::own(o.cargo)&&std::abs(o.spawn.at.z)>30)near[o.cargo]+=o.spawn.at.z<0?1:-1;CHECK(near.size()==4);for(auto& n:near)CHECK(n.second==0);
+     auto shown=[&]{for(auto& r:creator::settings((t.e.apply("sel none",{},7),t.e)))if(r.look.label=="Crates to steal")return r.look.value;return std::string("no such row");};CHECK(shown()=="50 points"&&t.e.apply("set crate 0",{},8).ok&&shown()=="None"&&t.e.apply("set crate 5",{},8).ok&&shown()=="10 points"&&!t.e.apply("set crate 501",{},8).ok);
+     CHECK(t.e.apply("set mode race",{},9).ok&&t.e.valid()&&t.e.apply("set teams 3",{},9).ok&&!t.e.valid());CHECK(creator::deeds(t.e,{},"")[0].card.text=="Crates to steal need a base for every side: they are under Compete");CHECK(t.e.apply("set teams 0",{},9).ok&&!jobs::pointsOf(d)->crate);
+     CHECK(t.e.apply("set crate 100",{},9).ok&&jobs::pointsOf(d)->sides==2&&t.e.valid()&&t.e.apply("set points 300",{},9).ok&&jobs::pointsOf(d)->crate==100);
+     Bench n;CHECK(!n.e.apply("set crate 50",{},1).ok);}
     // A lamp shines by itself, a ruin when it is told to.
     {Bench t;const auto shows=[&]{for(auto& r:creator::settings(t.e))if(r.look.label=="Shines")return r.look.value;return std::string("no such row");};
      CHECK(t.e.apply("put scenery:mnmd_lght_p005 20 10 0",{},1).ok&&shows()=="Warm light"&&t.e.apply("set shine red",{},2).ok&&shows()=="Red light"&&t.e.apply("set shine off",{},3).ok&&shows()=="Off");

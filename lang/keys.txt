@@ -48,15 +48,45 @@ Orange base
 Green base
 Purple base
 Your base
-The blue side begins here and comes back here. Nobody is hurt in it.
-The orange side begins here and comes back here. Nobody is hurt in it.
-The green side begins here and comes back here. Nobody is hurt in it.
-The purple side begins here and comes back here. Nobody is hurt in it.
 Whose it is
 In a match with sides. Without sides everyone is dealt a base.
 A convoy works together. In a race everyone is for himself; hostile lets them shove each other, and in a shoot-out they shoot each other.
-This is your base. Nobody is hurt in it.
 {*1} knocked you out.
+Steal the crate
+Each side has a crate in its base. Take theirs, bring it home on foot, and do not lose yours.
+Crates to steal
+Each side has one in its base. Whoever brings home another side's has the points. On foot only.
+Crates to steal need a base for every side: they are under Compete
+Nothing gives points yet: a capture zone, a checkpoint, enemies or crates to steal
+Your crate
+Blue crate
+Orange crate
+Green crate
+Purple crate
+taken
+{*1} has it
+goes home in {#1} s
+Bring the crate home
+You have the {1} crate. Bring it to your base.
+{*1} has your crate.
+{*1} has the {2} crate.
+You lost the {1} crate.
+{*1} lost your crate.
+{*1} lost the {2} crate.
+You sent your crate home.
+Your crate is home again.
+The {1} crate is home again.
+The {1} crate is yours: +{#2} points.
+{*1} brought the {2} crate home: +{#3} points.
+{*1} got away with your crate: +{#2} points.
+{*1} got away with the {2} crate: +{#3} points.
+a crate brought home is worth {#1} points
+no crates to steal
+The blue side begins here and comes back here. Here it cannot be hurt.
+The orange side begins here and comes back here. Here it cannot be hurt.
+The green side begins here and comes back here. Here it cannot be hurt.
+The purple side begins here and comes back here. Here it cannot be hurt.
+This is your base. You cannot be hurt in it.
 You are knocked out.
 You knocked out {*1}: +{#2} points.
 You knocked out {*1}.

@@ -22,7 +22,7 @@ struct MatchFacts {
     std::string job;std::vector<Row> rows;bool sides=false,together=false;   // the most first; together: a convoy, one score
     unsigned to=0;uint64_t leftMs=0;bool timed=false;
     enum class Zone : uint8_t { None,Away,Holding,Contested } zone=Zone::None;std::string next;double metres=0;   // next: the place to go to
-    std::string has;bool robbed=false;                   // the crate he carries home, "" none; what is next is his own side's, which is away
+    bool has=false,robbed=false;                         // he carries a crate home; what is next is his own side's, which is away
     unsigned out=0,outOf=0;std::string by;bool base=false;   // knocked out: seconds until he plays on, who did it ("" nobody), he has a base to come back to
     bool over=false,won=false;std::string outcome;
 };

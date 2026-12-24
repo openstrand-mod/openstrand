@@ -26,6 +26,12 @@ Everyone in a group needs this version, and a server of your own has to be updat
   [How to build one](docs/players/strandbox.md#shoot-outs); a whole one stands under **Begin with**. Seen live with two copies of the game.
 - **Nobody is shot who has not agreed to it.** A shoot-out is announced as one before you join, it needs **Hostile mode** in the rules of the server, and outside of it nobody can hurt you.
 
+### New: steal the crate
+
+- **Every side has a crate in its base, and the others want it.** Walk up to theirs, carry it home over your head while everybody sees where you are, and do not lose yours meanwhile. Whoever is knocked out drops it.
+  **Steal the crate** is a new ready job, and **Crates to steal** in the rules adds it to any match with teams. [How it goes](docs/players/strandbox.md#crates-to-steal).
+- **A base protects only its own side.** Whoever is in the base of the others can be hit there.
+
 ## Unreleased
 
 Everyone in a group needs this version, and a server of your own has to be updated too. Every entry was seen in the running game on one PC; the ones with more than one player only where it says so.

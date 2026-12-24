@@ -45,6 +45,13 @@ int main(){
      Runner n(w,1,Mode::Race);CHECK(!n.afterNext());n.hold(100,9);for(uint64_t m=200;m<900;m+=100){Out o;Sample v;v.ms=m;v.vitals=Vitals::Ok;v.flagsKnown=true;v.at={0,10,0};n.feed(v,o);}
      const auto then=n.afterNext();CHECK(then&&then->first.z==80&&then->second==9&&n.target()->first=="c1");
      arena::Facts h;h.job=&w;h.next=n.target();h.nextRadius=8;h.then=then;arena::Painter e;overlay::Scene u;CHECK(e.paint(h,u)&&u.rings.size()==2&&u.rings[1].radius==9&&u.lines.size()==2&&u.lines[1].arrow&&u.lines[1].points[1][1]>u.lines[1].points[0][1]&&std::fabs(u.lines[1].points[1][0]-60)<.01);}
+    // Crates to steal: where each is and who has it, a light over what there is something to do about; not the one he carries, and then his base has the light.
+    {const auto w=job(R"({"format":6,"name":"Steal","start":{"at":[0,10,0]},"modes":["race"],"areas":[{"id":"b1","circle":{"at":[-60,10,0],"radius":9},"side":1},{"id":"b2","circle":{"at":[60,12,0],"radius":9},"side":2}],"stages":[{"id":"s1","objectives":[{"points":{"to":100,"teams":2,"crate":50}}]}]})");
+     arena::Facts h;h.job=&w;h.eye={0,0,12};h.base=&w.areas[0];h.crates={{0,{-60,0,11},mod::raid::Is::Home,"",true,false,0},{1,{60,0,13},mod::raid::Is::Home,"",false,false,0}};h.next=std::make_pair(std::string("Orange crate"),Point{60,12,0});
+     auto say=[&](const std::string& t){arena::Painter e;overlay::Scene u;e.paint(h,u);for(auto& l:u.labels)if(l.text==t)return l.sub.empty()?std::string("there"):l.sub;return std::string("none");};auto lights=[&]{arena::Painter e;overlay::Scene u;e.paint(h,u);CHECK(u.rings.size()==2);return u.lines;};
+     CHECK(say("Your crate")=="60 m"&&say("Orange crate")=="60 m"&&lights().size()==1&&lights()[0].points[0][0]==60);
+     h.crates[0].is=mod::raid::Is::Carried;h.crates[0].by="Ann";h.crates[0].at={20,0,14};CHECK(say("Your crate")=="Ann has it, 20 m"&&lights().size()==2);h.crates[0].is=mod::raid::Is::Lies;h.crates[0].left=12;CHECK(say("Your crate")=="goes home in 12 s, 20 m");
+     h.crates[0].is=mod::raid::Is::Home;h.crates[1].is=mod::raid::Is::Carried;h.crates[1].his=true;h.crates[1].at={5,0,14};h.next=std::make_pair(std::string("Your base"),Point{-60,10,0});CHECK(say("Orange crate")=="none"&&lights().size()==1&&lights()[0].points[0][0]==-60);}
     if(failures)return 1;
     std::puts("arena tests passed");return 0;
 }

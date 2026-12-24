@@ -51,6 +51,9 @@ int main(){
      auto go=[&](double at,int n){auto w=want("o1",k,{at,0,5},90);w.moving=true;for(int i=0;i<n;++i)x.step({w},{0,0,0},7,t+=100,{});};
      go(0,20);CHECK(x.standing()==1&&m.marked.size()==1);m.marked.clear();for(int i=1;i<=30;++i)go(i*.2,1);go(6,20);CHECK(m.marked.empty()&&m.moved==30&&x.carry("o1",placed({7,0,5},90))&&m.moved==31);
      x.settle("o1");x.settle("nobody");CHECK(settled==1);}
+    // One that is moving while the game still makes it is not asked for again and again: it comes, and is put where it is by then.
+    {World m;Set x(m.api());const auto& k=*mod::scenerykinds::find("scenery:assh_cntn_b101_c001");uint64_t t=1000;m.entityComes=false;auto go=[&](double at,bool moving){auto w=want("o1",k,{at,0,5},90);w.moving=moving;x.step({w},{0,0,0},7,t+=100,{});};
+     for(int i=0;i<20;++i)go(i*.3,true);const auto asked=m.entity.size();const auto ended=m.order.size();m.entityComes=true;go(6,true);go(6.3,true);CHECK(asked==1&&ended==0&&x.standing()==1&&m.moved>=1&&m.live.size()==1);}
     // Of many, each is looked at in its turn: what went by itself is there again soon, and no step looks at all of them.
     {World m;auto api=m.api();unsigned looks=0;const auto real=api.alive;api.alive=[&](uint64_t e){++looks;return real(e);};Set x(api);std::vector<Want> v;for(int i=0;i<200;++i)v.push_back({"p"+std::to_string(i),"ds/tent",u,placed({i*2.,0,5},0)});
      uint64_t t=1000;for(int i=0;i<120;++i)x.step(v,{0,0,0},7,t+=100,{});CHECK(x.standing()==200);looks=0;x.step(v,{0,0,0},7,t+=100,{});CHECK(looks<=LooksPerStep);

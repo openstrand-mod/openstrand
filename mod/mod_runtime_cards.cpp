@@ -80,7 +80,7 @@ void Runtime::tickCards(uint64_t now){
             f.sides=run->sides()!=0;f.together=!mod::jobs::racing(run->mode());
             for(auto& x:run->scores())f.rows.push_back({jobGlue->nameOf(x),x.side,x.points,x.mine});
             if(const auto& r=run->raid();r.on()){for(auto& x:f.rows)if(const auto& c=r.crates()[x.side%mod::raid::SidesMost];c.there)x.crate=c.is==mod::raid::Is::Home?1:c.is==mod::raid::Is::Carried?2:3;
-                if(const auto has=r.carries(jobGlue->self()))f.has=std::string("the ")+mod::jobs::SideNames[*has]+" crate";}
+                f.has=r.carries(jobGlue->self()).has_value();}
             using Z=mod::cards::MatchFacts::Zone;f.zone=run->contested()?Z::Contested:run->holding()?Z::Holding:Z::Away;
             if(auto t=run->target()){f.next=t->first;const auto& at=cache.local.position;f.metres=mod::route::ground(mod::jobs::Point{at[0],at[1],at[2]},t->second);f.robbed=t->first=="Your crate";}
             f.out=jobBack.left(now);f.outOf=p->back;f.base=run->base()!=nullptr;if(f.out)if(const auto by=shotOutBy())f.by=jobGlue->nameOf(by);f.over=over;f.outcome=over?jobGlue->outcome():std::string();

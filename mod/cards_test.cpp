@@ -14,6 +14,7 @@ int main(){
     t.newGame=t.hostWaits=false;CHECK(title(t).rows[0].text.find("Go in now. Ann")==0);t.hostSeen=false;t.hostName.clear();CHECK(title(t).title=="You joined a friend");
     MatchFacts m;m.sides=true;m.rows={{"Orange",1,30,false},{"Blue",0,12,true}};m.to=100;m.timed=true;m.leftMs=65001;m.next="Zone";m.metres=37.4;
     auto s=match(m);CHECK(s.sides.size()==2&&s.sides[0].mine&&s.sides[0].points==12&&s.clock=="1:06"&&!s.hurry&&s.zone=="Zone  37 m"&&s.big.empty());
+    {auto c=m;c.next="Your base";c.metres=120;c.has=true;c.rows[0].crate=2;c.rows[1].crate=1;auto q=match(c);CHECK(q.zone=="Bring the crate home  120 m"&&q.beat&&q.sides[0].crate+q.sides[1].crate==3);c.has=false;c.robbed=true;c.next="Your crate";q=match(c);CHECK(q.zone=="Your crate  120 m"&&q.beat);}   // crates to steal (raid.h)
     m.leftMs=9000;m.zone=MatchFacts::Zone::Contested;s=match(m);CHECK(s.clock=="0:09"&&s.hurry&&s.beat&&s.zone=="Contested");
     m.out=6;m.outOf=8;s=match(m);CHECK(s.count==6&&s.part==.75f&&s.zone.empty()&&s.small=="You play on from the start");m.by="Ann";m.base=true;CHECK(match(m).small=="Ann knocked you out. You play on in your base");
     m.out=0;m.over=m.won=true;m.outcome="Your side wins, 100 points to 30.";s=match(m);CHECK(s.big==m.outcome&&s.bigColor==s.sides[0].color&&!s.count);

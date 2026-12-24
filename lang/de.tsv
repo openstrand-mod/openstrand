@@ -49,15 +49,45 @@ Orange base	Orange Basis
 Green base	Grüne Basis
 Purple base	Violette Basis
 Your base	Deine Basis
-The blue side begins here and comes back here. Nobody is hurt in it.	Hier beginnt die blaue Seite, und hierher kommt sie zurück. Darin wird niemand verletzt.
-The orange side begins here and comes back here. Nobody is hurt in it.	Hier beginnt die orange Seite, und hierher kommt sie zurück. Darin wird niemand verletzt.
-The green side begins here and comes back here. Nobody is hurt in it.	Hier beginnt die grüne Seite, und hierher kommt sie zurück. Darin wird niemand verletzt.
-The purple side begins here and comes back here. Nobody is hurt in it.	Hier beginnt die violette Seite, und hierher kommt sie zurück. Darin wird niemand verletzt.
 Whose it is	Wem sie gehört
 In a match with sides. Without sides everyone is dealt a base.	In einem Match mit Seiten. Ohne Seiten wird jedem eine Basis zugeteilt.
 A convoy works together. In a race everyone is for himself; hostile lets them shove each other, and in a shoot-out they shoot each other.	Ein Konvoi arbeitet zusammen. Im Rennen ist jeder für sich; im Kampfrennen dürfen sich alle gegenseitig schubsen, und in einer Schießerei schießen sie aufeinander.
-This is your base. Nobody is hurt in it.	Das ist deine Basis. Darin wird niemand verletzt.
 {*1} knocked you out.	{*1} hat dich k. o. geschlagen.
+Steal the crate	Klau die Kiste
+Each side has a crate in its base. Take theirs, bring it home on foot, and do not lose yours.	Jede Seite hat eine Kiste in ihrer Basis. Holt euch die der anderen, bringt sie zu Fuß heim und verliert eure nicht.
+Crates to steal	Kisten zum Klauen
+Each side has one in its base. Whoever brings home another side's has the points. On foot only.	Jede Seite hat eine in ihrer Basis. Wer die einer anderen heimbringt, bekommt die Punkte. Nur zu Fuß.
+Crates to steal need a base for every side: they are under Compete	Kisten zum Klauen brauchen eine Basis für jede Seite: Die gibt es unter Wettkampf
+Nothing gives points yet: a capture zone, a checkpoint, enemies or crates to steal	Noch gibt nichts Punkte: eine Eroberungszone, ein Kontrollpunkt, Gegner oder Kisten zum Klauen
+Your crate	Eure Kiste
+Blue crate	Blaue Kiste
+Orange crate	Orange Kiste
+Green crate	Grüne Kiste
+Purple crate	Violette Kiste
+taken	geklaut
+{*1} has it	{*1} hat sie
+goes home in {#1} s	kehrt in {#1} s heim
+Bring the crate home	Bring die Kiste heim
+You have the {1} crate. Bring it to your base.	Du hast die Kiste von {1}. Bring sie in deine Basis.
+{*1} has your crate.	{*1} hat eure Kiste.
+{*1} has the {2} crate.	{*1} hat die Kiste von {2}.
+You lost the {1} crate.	Du hast die Kiste von {1} verloren.
+{*1} lost your crate.	{*1} hat eure Kiste verloren.
+{*1} lost the {2} crate.	{*1} hat die Kiste von {2} verloren.
+You sent your crate home.	Du hast eure Kiste heimgeschickt.
+Your crate is home again.	Eure Kiste ist wieder daheim.
+The {1} crate is home again.	Die Kiste von {1} ist wieder daheim.
+The {1} crate is yours: +{#2} points.	Die Kiste von {1} gehört dir: +{#2} Punkte.
+{*1} brought the {2} crate home: +{#3} points.	{*1} hat die Kiste von {2} heimgebracht: +{#3} Punkte.
+{*1} got away with your crate: +{#2} points.	{*1} ist mit eurer Kiste entkommen: +{#2} Punkte.
+{*1} got away with the {2} crate: +{#3} points.	{*1} ist mit der Kiste von {2} entkommen: +{#3} Punkte.
+a crate brought home is worth {#1} points	eine heimgebrachte Kiste ist {#1} Punkte wert
+no crates to steal	keine Kisten zum Klauen
+The blue side begins here and comes back here. Here it cannot be hurt.	Hier beginnt die blaue Seite, und hierher kommt sie zurück. Hier kann ihr niemand etwas tun.
+The orange side begins here and comes back here. Here it cannot be hurt.	Hier beginnt die orange Seite, und hierher kommt sie zurück. Hier kann ihr niemand etwas tun.
+The green side begins here and comes back here. Here it cannot be hurt.	Hier beginnt die grüne Seite, und hierher kommt sie zurück. Hier kann ihr niemand etwas tun.
+The purple side begins here and comes back here. Here it cannot be hurt.	Hier beginnt die violette Seite, und hierher kommt sie zurück. Hier kann ihr niemand etwas tun.
+This is your base. You cannot be hurt in it.	Das ist deine Basis. In ihr kann dir niemand etwas tun.
 You are knocked out.	Du bist k. o.
 You knocked out {*1}: +{#2} points.	Du hast {*1} k. o. geschlagen: +{#2} Punkte.
 You knocked out {*1}.	Du hast {*1} k. o. geschlagen.

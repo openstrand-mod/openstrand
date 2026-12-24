@@ -5,7 +5,7 @@ namespace mod::raid {
 namespace {
 bool near(const Vec3& a,const Vec3& b){return std::hypot(a[0]-b[0],a[2]-b[2])<=TakeMetres&&std::fabs(a[1]-b[1])<=TakeHigh;}
 void home(Crate& c,uint64_t ms){c.is=Is::Home;c.by=0;c.at=c.home;c.since=ms;}
-void lies(Crate& c,const Vec3& at,uint64_t ms){c.is=Is::Lies;c.by=0;c.at=at;c.since=ms;}
+void lies(Crate& c,const Vec3& at,uint64_t ms){c.is=Is::Lies;c.by=0;c.at=at;c.since=ms;c.far=0;}
 }
 void Raid::begin(const std::vector<std::pair<unsigned,Vec3>>& homes){
     crates_={};saidAt_=0;on_=false;
@@ -21,10 +21,11 @@ std::vector<Said> Raid::step(const Self& me,uint64_t ms){
 #endif
         if(c.is==Is::Lies&&ms>=c.since+LiesMs)home(c,ms);}
     if(const auto mine=carries(me.id)){
-        auto& c=crates_[*mine];c.at=me.at;
+        auto& c=crates_[*mine];
 #ifndef MUTANT_RAID_NEVER_DROPS
-        if(!me.able){lies(c,me.at,ms);v.push_back({*mine,Did::Dropped});return v;}
+        if(!me.able){lies(c,c.at,ms);v.push_back({*mine,Did::Dropped});return v;}                       // where he was a moment ago: by now he may have been set down in his base
 #endif
+        c.at=me.at;
         if(me.home){home(c,ms);v.push_back({*mine,Did::Brought});}
         else if(ms>=saidAt_+SayAgainMs){saidAt_=ms;v.push_back({*mine,Did::Took,true});}
         return v;}
@@ -43,17 +44,22 @@ bool Raid::heard(uint64_t player,unsigned hisSide,const Said& s,const Vec3& wher
         case Did::Took:
             if(hisSide==s.side)return false;
             if(c.is==Is::Carried){
-                if(c.by==player){c.at=where;c.told=ms;return false;}
+                if(c.by==player){follow(player,where,ms);c.told=ms;return false;}
                 // Two at the same time: everyone gives it to the same one. Later than that: that the other lost it was not heard here.
 #ifndef MUTANT_RAID_BOTH_HAVE_IT
                 if(ms<c.since+SameMs&&c.by<player)return false;
 #endif
             }
             c.is=Is::Carried;c.by=player;c.at=where;c.since=c.told=ms;return true;
-        case Did::Dropped:if(c.is!=Is::Carried||c.by!=player)return false;lies(c,where,ms);return true;
+        case Did::Dropped:if(c.is!=Is::Carried||c.by!=player)return false;follow(player,where,ms);lies(c,c.at,ms);return true;
         case Did::SentHome:if(hisSide!=s.side||c.is!=Is::Lies)return false;home(c,ms);return true;
         case Did::Brought:if(hisSide==s.side)return false;home(c,ms);return true;}
     return false;}
-void Raid::follow(uint64_t player,const Vec3& where){if(const auto s=carries(player))crates_[*s].at=where;}
+void Raid::follow(uint64_t player,const Vec3& where,uint64_t ms){
+    const auto s=carries(player);if(!s)return;auto& c=crates_[*s];
+#ifndef MUTANT_RAID_DROPS_IN_THE_BASE
+    if(std::hypot(where[0]-c.at[0],where[1]-c.at[1],where[2]-c.at[2])>JumpMetres){if(!c.far)c.far=ms;if(ms<c.far+JumpMs)return;}
+#endif
+    c.far=0;c.at=where;}
 void Raid::gone(uint64_t player,const Vec3& where,uint64_t ms){if(const auto s=carries(player))lies(crates_[*s],where,ms);}
 }

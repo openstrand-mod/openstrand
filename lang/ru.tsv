@@ -49,15 +49,45 @@ Orange base	База оранжевых
 Green base	База зелёных
 Purple base	База фиолетовых
 Your base	Ваша база
-The blue side begins here and comes back here. Nobody is hurt in it.	Здесь начинают и сюда возвращаются синие. Внутри никого нельзя ранить.
-The orange side begins here and comes back here. Nobody is hurt in it.	Здесь начинают и сюда возвращаются оранжевые. Внутри никого нельзя ранить.
-The green side begins here and comes back here. Nobody is hurt in it.	Здесь начинают и сюда возвращаются зелёные. Внутри никого нельзя ранить.
-The purple side begins here and comes back here. Nobody is hurt in it.	Здесь начинают и сюда возвращаются фиолетовые. Внутри никого нельзя ранить.
 Whose it is	Чья она
 In a match with sides. Without sides everyone is dealt a base.	В матче со сторонами. Без сторон базы раздаются каждому.
 A convoy works together. In a race everyone is for himself; hostile lets them shove each other, and in a shoot-out they shoot each other.	Караван действует сообща. В гонке каждый сам за себя; во враждебной можно толкать друг друга, а в перестрелке — стрелять друг в друга.
-This is your base. Nobody is hurt in it.	Это ваша база. Внутри никого нельзя ранить.
 {*1} knocked you out.	{*1} вырубает вас.
+Steal the crate	Укради ящик
+Each side has a crate in its base. Take theirs, bring it home on foot, and do not lose yours.	У каждой стороны на базе есть ящик. Заберите чужой, донесите домой пешком и не потеряйте свой.
+Crates to steal	Ящики для кражи
+Each side has one in its base. Whoever brings home another side's has the points. On foot only.	У каждой стороны на базе есть один. Кто принесёт домой чужой, получает очки. Только пешком.
+Crates to steal need a base for every side: they are under Compete	Для ящиков нужна база каждой стороне: базы на полке «Соревнование»
+Nothing gives points yet: a capture zone, a checkpoint, enemies or crates to steal	Пока ничто не даёт очков: зона захвата, контрольная точка, враги или ящики
+Your crate	Ваш ящик
+Blue crate	Ящик синих
+Orange crate	Ящик оранжевых
+Green crate	Ящик зелёных
+Purple crate	Ящик фиолетовых
+taken	украден
+{*1} has it	он у {*1}
+goes home in {#1} s	вернётся через {#1} с
+Bring the crate home	Несите ящик домой
+You have the {1} crate. Bring it to your base.	У вас ящик стороны «{1}». Несите его на свою базу.
+{*1} has your crate.	Ваш ящик у {*1}.
+{*1} has the {2} crate.	Ящик стороны «{2}» у {*1}.
+You lost the {1} crate.	Вы потеряли ящик стороны «{1}».
+{*1} lost your crate.	Ваш ящик больше не у {*1}.
+{*1} lost the {2} crate.	Ящик стороны «{2}» больше не у {*1}.
+You sent your crate home.	Вы вернули свой ящик домой.
+Your crate is home again.	Ваш ящик снова дома.
+The {1} crate is home again.	Ящик стороны «{1}» снова дома.
+The {1} crate is yours: +{#2} points.	Ящик стороны «{1}» ваш: +{#2} очков.
+{*1} brought the {2} crate home: +{#3} points.	{*1} приносит домой ящик стороны «{2}»: +{#3} очков.
+{*1} got away with your crate: +{#2} points.	{*1} уносит ваш ящик: +{#2} очков.
+{*1} got away with the {2} crate: +{#3} points.	{*1} уносит ящик стороны «{2}»: +{#3} очков.
+a crate brought home is worth {#1} points	ящик, принесённый домой, даёт {#1} очков
+no crates to steal	без ящиков
+The blue side begins here and comes back here. Here it cannot be hurt.	Здесь начинают и сюда возвращаются синие. Здесь их нельзя ранить.
+The orange side begins here and comes back here. Here it cannot be hurt.	Здесь начинают и сюда возвращаются оранжевые. Здесь их нельзя ранить.
+The green side begins here and comes back here. Here it cannot be hurt.	Здесь начинают и сюда возвращаются зелёные. Здесь их нельзя ранить.
+The purple side begins here and comes back here. Here it cannot be hurt.	Здесь начинают и сюда возвращаются фиолетовые. Здесь их нельзя ранить.
+This is your base. You cannot be hurt in it.	Это ваша база. Здесь вас нельзя ранить.
 You are knocked out.	Вы без сознания.
 You knocked out {*1}: +{#2} points.	Вы вырубили {*1}: +{#2} очков.
 You knocked out {*1}.	Вы вырубили {*1}.

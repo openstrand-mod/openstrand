@@ -785,7 +785,7 @@ bool flycamAllowed(Runtime& r){return r.inWorldNow()&&!(r.cache.local.flags&(ds:
         const double turn=double(n)*2.399963,wide=std::min(4.,base->circle?base->radius*.6:4.),yaw=std::atan2(to.x-at.x,to.z-at.z);const float c=float(std::cos(yaw)),s=float(std::sin(yaw));   // each a place of his own
         mod::puppet::Transform t;t.position={at.x+wide*std::cos(turn),at.z+wide*std::sin(turn),at.y};t.position[2]=jobGround(t.position)+.3;t.rotation={c,-s,0,s,c,0,0,0,1};
         note((std::string("JOBBASE ")+base->id+(movePorter(t,true)?": he begins there\n":": he could not be moved\n")).c_str());
-        jobSay("This is your base. Nobody is hurt in it.");}
+        jobSay("This is your base. You cannot be hurt in it.");}
     // Where a thing of a job really stands: the ground here when the job's height is a little under or over it (another game, a
     // height typed or rounded). Live jm3: crates 1 m under it fell out of the world. A roof well above the place is not its ground.
     double Runtime::jobGround(const std::array<double,3>& at){

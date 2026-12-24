@@ -6,7 +6,7 @@ job that says so, and nobody is in such a job without having been told first.
 ## What it is for the player
 
 1. Take **Shoot-out** from **Begin with** in the [Strandbox](../players/strandbox.md), or set **Played as** to **A shoot-out** in any match of your own.
-2. Place a **Base** for each side. Its side begins there, comes back there after a knock-out, and nobody is hurt in it.
+2. Place a **Base** for each side. Its side begins there, comes back there after a knock-out, and nobody of that side is hurt in it.
 3. Place weapons from **Arms** in the bases or between them, blood bags where they have to be fetched, and cover.
 4. Whoever chooses the job in **F11** reads that players shoot each other in it before they join.
 
@@ -17,7 +17,7 @@ A round that hits takes blood. At the end of it he is knocked out: whoever hit h
 The game's own bullets cannot tell. The bodies drawn for other players have no shape a bullet meets, and by the time a round is replayed in the other game he stands somewhere else (0.5 to 1 m at a run).
 
 - **The shooter's game** already turns a round onto the body its camera ray passes (`mod/shotaim.h`). It now writes with the round whom it was turned onto (`Shot::target`). It never says that it hit.
-- **The game of the one who is hit** takes such a round as a claim (`mod/shothit.h`) and judges it: the shooter plays the same run and is of another side; both are out of their bases; the way of the round comes near a place where he really was within the last moments (his own places are kept for 0.8 s, so whoever aimed well at what they saw has hit);
+- **The game of the one who is hit** takes such a round as a claim (`mod/shothit.h`) and judges it: the shooter plays the same run and is of another side; both are out of the bases of their own side; the way of the round comes near a place where he really was within the last moments (his own places are kept for 0.8 s, so whoever aimed well at what they saw has hit);
   nothing of the world stands between; the weapon is one that shoots, and no faster than it can.
 - What it costs is a number for each kind of weapon, within the server's limits for one hit and for a second (`hostile_hit_cap`, `hostile_budget`). His own game takes it from his blood with the game's own setter.
 

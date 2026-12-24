@@ -1438,7 +1438,7 @@ void Runner::stealing(const Sample& s,bool up,Out& out){
     if(!raidOn_){raidOn_=true;std::vector<std::pair<unsigned,raid::Vec3>> homes;
         for(auto& a:job_.areas)if(a.side&&a.side<=sides()){auto m=middle(a);if(!a.circle&&!a.band)m.y=job_.start.at.y;homes.push_back({a.side-1,{m.x,m.y,m.z}});}
         raid_.begin(homes);}
-    for(auto& [id,p]:seen_)if(id!=self_)raid_.follow(id,{p.x,p.y,p.z});
+    for(auto& [id,p]:seen_)if(id!=self_)raid_.follow(id,{p.x,p.y,p.z},s.ms);
     const auto in=field_.active();for(auto& c:raid_.crates())if(c.is==raid::Is::Carried&&c.by!=self_&&!in.count(c.by)){raid_.gone(c.by,c.at,s.ms);break;}
     // On foot: who gets into a vehicle, is knocked out, dies or goes to his room loses it there. With a page open he keeps it, and takes none.
     const bool fit=!s.out&&!s.vehicle&&!(s.flagsKnown&&(s.flags&(FlagsAway|FlagPrivateRoom)))&&s.vitals!=Vitals::Dead&&s.vitals!=Vitals::Down&&s.vitals!=Vitals::Caught;

@@ -2643,7 +2643,7 @@ worldlight-test: build/worldlight-test
 .PHONY: worldlight-test
 test: worldlight-test
 RAID_SRC = raid_test.cpp raid.cpp
-RAID_MUTANTS = RAID_NEVER_DROPS RAID_TWO_AT_ONCE RAID_BOTH_HAVE_IT RAID_WAITS_FOR_THE_DEAD
+RAID_MUTANTS = RAID_NEVER_DROPS RAID_TWO_AT_ONCE RAID_BOTH_HAVE_IT RAID_WAITS_FOR_THE_DEAD RAID_DROPS_IN_THE_BASE
 build/raid-test: $(RAID_SRC) raid.h | build
 	$(CXX) $(FLAGS) $(RAID_SRC) -o $@
 raid-test: build/raid-test

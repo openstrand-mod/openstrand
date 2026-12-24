@@ -49,15 +49,45 @@ Orange base	Base laranja
 Green base	Base verde
 Purple base	Base roxa
 Your base	Sua base
-The blue side begins here and comes back here. Nobody is hurt in it.	O lado azul começa e volta aqui. Ninguém se fere dentro dela.
-The orange side begins here and comes back here. Nobody is hurt in it.	O lado laranja começa e volta aqui. Ninguém se fere dentro dela.
-The green side begins here and comes back here. Nobody is hurt in it.	O lado verde começa e volta aqui. Ninguém se fere dentro dela.
-The purple side begins here and comes back here. Nobody is hurt in it.	O lado roxo começa e volta aqui. Ninguém se fere dentro dela.
 Whose it is	De quem é
 In a match with sides. Without sides everyone is dealt a base.	Em uma partida com lados. Sem lados, cada pessoa recebe uma base.
 A convoy works together. In a race everyone is for himself; hostile lets them shove each other, and in a shoot-out they shoot each other.	Um comboio trabalha em conjunto. Numa corrida cada um por si; no modo hostil dá para empurrar os outros, e num tiroteio atiram uns nos outros.
-This is your base. Nobody is hurt in it.	Esta é a sua base. Ninguém se fere dentro dela.
 {*1} knocked you out.	{*1} nocauteou você.
+Steal the crate	Roube a caixa
+Each side has a crate in its base. Take theirs, bring it home on foot, and do not lose yours.	Cada lado tem uma caixa na base. Pegue a deles, leve para casa a pé e não perca a sua.
+Crates to steal	Caixas para roubar
+Each side has one in its base. Whoever brings home another side's has the points. On foot only.	Cada lado tem uma na base. Quem levar para casa a de outro ganha os pontos. Só a pé.
+Crates to steal need a base for every side: they are under Compete	Caixas para roubar precisam de uma base para cada lado: elas estão em Competir
+Nothing gives points yet: a capture zone, a checkpoint, enemies or crates to steal	Nada dá pontos ainda: uma zona de captura, um ponto de controle, inimigos ou caixas para roubar
+Your crate	Sua caixa
+Blue crate	Caixa azul
+Orange crate	Caixa laranja
+Green crate	Caixa verde
+Purple crate	Caixa roxa
+taken	roubada
+{*1} has it	está com {*1}
+goes home in {#1} s	volta para casa em {#1} s
+Bring the crate home	Leve a caixa para casa
+You have the {1} crate. Bring it to your base.	Você está com a caixa do lado {1}. Leve para a sua base.
+{*1} has your crate.	{*1} está com a sua caixa.
+{*1} has the {2} crate.	{*1} está com a caixa do lado {2}.
+You lost the {1} crate.	Você perdeu a caixa do lado {1}.
+{*1} lost your crate.	{*1} perdeu a sua caixa.
+{*1} lost the {2} crate.	{*1} perdeu a caixa do lado {2}.
+You sent your crate home.	Você mandou a sua caixa de volta.
+Your crate is home again.	Sua caixa está de volta em casa.
+The {1} crate is home again.	A caixa do lado {1} está de volta em casa.
+The {1} crate is yours: +{#2} points.	A caixa do lado {1} é sua: +{#2} pontos.
+{*1} brought the {2} crate home: +{#3} points.	{*1} levou para casa a caixa do lado {2}: +{#3} pontos.
+{*1} got away with your crate: +{#2} points.	{*1} escapou com a sua caixa: +{#2} pontos.
+{*1} got away with the {2} crate: +{#3} points.	{*1} escapou com a caixa do lado {2}: +{#3} pontos.
+a crate brought home is worth {#1} points	uma caixa levada para casa vale {#1} pontos
+no crates to steal	sem caixas para roubar
+The blue side begins here and comes back here. Here it cannot be hurt.	O lado azul começa e volta aqui. Aqui ele não pode ser ferido.
+The orange side begins here and comes back here. Here it cannot be hurt.	O lado laranja começa e volta aqui. Aqui ele não pode ser ferido.
+The green side begins here and comes back here. Here it cannot be hurt.	O lado verde começa e volta aqui. Aqui ele não pode ser ferido.
+The purple side begins here and comes back here. Here it cannot be hurt.	O lado roxo começa e volta aqui. Aqui ele não pode ser ferido.
+This is your base. You cannot be hurt in it.	Esta é a sua base. Nela você não pode ser ferido.
 You are knocked out.	Você foi nocauteado.
 You knocked out {*1}: +{#2} points.	Você nocauteou {*1}: +{#2} pontos.
 You knocked out {*1}.	Você nocauteou {*1}.

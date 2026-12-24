@@ -71,7 +71,9 @@ void Set::step(const std::vector<Want>& wants,const std::array<double,3>& focus,
         if(why){drop(p,why,now,log);i=pieces_.erase(i);continue;}
         if(!w->second->place(p.want)){
             if(p.entity){if(!api_.move(p.entity,w->second->at)){drop(p,"it could not be moved",now,log);i=pieces_.erase(i);continue;}}
-            else if(p.token){drop(p,"moved on its way",now,log);p.at=now;}   // asked for again at the new place, below
+            else if(p.token){
+                if(w->second->moving){++i;continue;}                                    // one that never rests comes where it was asked for, and is put where it is by then
+                drop(p,"moved on its way",now,log);p.at=now;}                            // asked for again at the new place, below
             const bool still=p.entity&&!p.want.soft&&!w->second->moving;if(still)touched(p.want,now);
             p.want.at=w->second->at;p.want.box=w->second->box;if(still)touched(p.want,now);}
         if(w->second->soft!=p.want.soft){p.want.soft=w->second->soft;if(p.entity){api_.soft(p.entity,p.want.soft);touched(p.want,now);}}

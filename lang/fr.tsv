@@ -49,15 +49,45 @@ Orange base	Base orange
 Green base	Base verte
 Purple base	Base violette
 Your base	Votre base
-The blue side begins here and comes back here. Nobody is hurt in it.	Le camp bleu commence et revient ici. Personne n’y est blessé.
-The orange side begins here and comes back here. Nobody is hurt in it.	Le camp orange commence et revient ici. Personne n’y est blessé.
-The green side begins here and comes back here. Nobody is hurt in it.	Le camp vert commence et revient ici. Personne n’y est blessé.
-The purple side begins here and comes back here. Nobody is hurt in it.	Le camp violet commence et revient ici. Personne n’y est blessé.
 Whose it is	À qui elle est
 In a match with sides. Without sides everyone is dealt a base.	Dans un match en camps. Sans camps, chacun reçoit une base.
 A convoy works together. In a race everyone is for himself; hostile lets them shove each other, and in a shoot-out they shoot each other.	Un convoi coopère. En course, chacun pour soi ; en hostile, on peut se bousculer, et dans une fusillade on se tire dessus.
-This is your base. Nobody is hurt in it.	C’est votre base. Personne n’y est blessé.
 {*1} knocked you out.	{*1} vous a mis KO.
+Steal the crate	Volez la caisse
+Each side has a crate in its base. Take theirs, bring it home on foot, and do not lose yours.	Chaque camp a une caisse dans sa base. Prenez la leur, rapportez-la à pied et ne perdez pas la vôtre.
+Crates to steal	Caisses à voler
+Each side has one in its base. Whoever brings home another side's has the points. On foot only.	Chaque camp en a une dans sa base. Qui rapporte celle d’un autre marque les points. À pied seulement.
+Crates to steal need a base for every side: they are under Compete	Les caisses à voler demandent une base pour chaque camp : elles sont sous Compétition
+Nothing gives points yet: a capture zone, a checkpoint, enemies or crates to steal	Rien ne donne encore de points : une zone de capture, un point de contrôle, des ennemis ou des caisses à voler
+Your crate	Votre caisse
+Blue crate	Caisse bleue
+Orange crate	Caisse orange
+Green crate	Caisse verte
+Purple crate	Caisse violette
+taken	volée
+{*1} has it	{*1} l’a
+goes home in {#1} s	rentre dans {#1} s
+Bring the crate home	Rapportez la caisse
+You have the {1} crate. Bring it to your base.	Vous avez la caisse du camp {1}. Rapportez-la à votre base.
+{*1} has your crate.	{*1} a votre caisse.
+{*1} has the {2} crate.	{*1} a la caisse du camp {2}.
+You lost the {1} crate.	Vous avez perdu la caisse du camp {1}.
+{*1} lost your crate.	{*1} a perdu votre caisse.
+{*1} lost the {2} crate.	{*1} a perdu la caisse du camp {2}.
+You sent your crate home.	Vous avez renvoyé votre caisse à la base.
+Your crate is home again.	Votre caisse est de retour à la base.
+The {1} crate is home again.	La caisse du camp {1} est de retour à sa base.
+The {1} crate is yours: +{#2} points.	La caisse du camp {1} est à vous : +{#2} points.
+{*1} brought the {2} crate home: +{#3} points.	{*1} a rapporté la caisse du camp {2} : +{#3} points.
+{*1} got away with your crate: +{#2} points.	{*1} s’est enfui avec votre caisse : +{#2} points.
+{*1} got away with the {2} crate: +{#3} points.	{*1} s’est enfui avec la caisse du camp {2} : +{#3} points.
+a crate brought home is worth {#1} points	une caisse rapportée vaut {#1} points
+no crates to steal	pas de caisses à voler
+The blue side begins here and comes back here. Here it cannot be hurt.	Le camp bleu commence et revient ici. Ici, on ne peut pas le blesser.
+The orange side begins here and comes back here. Here it cannot be hurt.	Le camp orange commence et revient ici. Ici, on ne peut pas le blesser.
+The green side begins here and comes back here. Here it cannot be hurt.	Le camp vert commence et revient ici. Ici, on ne peut pas le blesser.
+The purple side begins here and comes back here. Here it cannot be hurt.	Le camp violet commence et revient ici. Ici, on ne peut pas le blesser.
+This is your base. You cannot be hurt in it.	C’est votre base. On ne peut pas vous y blesser.
 You are knocked out.	Vous êtes KO.
 You knocked out {*1}: +{#2} points.	Vous avez mis {*1} KO : +{#2} points.
 You knocked out {*1}.	Vous avez mis {*1} KO.

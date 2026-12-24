@@ -52,15 +52,45 @@ Orange base	橙方基地
 Green base	绿方基地
 Purple base	紫方基地
 Your base	你的基地
-The blue side begins here and comes back here. Nobody is hurt in it.	蓝方从这里开始，也回到这里。在里面谁都不会受伤。
-The orange side begins here and comes back here. Nobody is hurt in it.	橙方从这里开始，也回到这里。在里面谁都不会受伤。
-The green side begins here and comes back here. Nobody is hurt in it.	绿方从这里开始，也回到这里。在里面谁都不会受伤。
-The purple side begins here and comes back here. Nobody is hurt in it.	紫方从这里开始，也回到这里。在里面谁都不会受伤。
 Whose it is	属于谁
 In a match with sides. Without sides everyone is dealt a base.	用于分队的比赛。不分队时，每个人都会分到一个基地。
 A convoy works together. In a race everyone is for himself; hostile lets them shove each other, and in a shoot-out they shoot each other.	车队成员互相配合。竞速中人人为己；敌对模式下可以互相推搡，枪战中则互相射击。
-This is your base. Nobody is hurt in it.	这是你的基地。在里面谁都不会受伤。
 {*1} knocked you out.	{*1}把你击晕了。
+Steal the crate	抢箱子
+Each side has a crate in its base. Take theirs, bring it home on foot, and do not lose yours.	每一方的基地里都有一个箱子。去拿对方的，步行带回家，也别丢了自己的。
+Crates to steal	可抢的箱子
+Each side has one in its base. Whoever brings home another side's has the points. On foot only.	每一方的基地里都有一个。谁把别方的带回家，谁就得分。只能步行。
+Crates to steal need a base for every side: they are under Compete	可抢的箱子需要每一方都有基地：在“对战”架上
+Nothing gives points yet: a capture zone, a checkpoint, enemies or crates to steal	还没有能得分的东西：占领区、检查点、敌人或可抢的箱子
+Your crate	你们的箱子
+Blue crate	蓝方的箱子
+Orange crate	橙方的箱子
+Green crate	绿方的箱子
+Purple crate	紫方的箱子
+taken	被抢走
+{*1} has it	在{*1}手里
+goes home in {#1} s	{#1} 秒后回家
+Bring the crate home	把箱子带回家
+You have the {1} crate. Bring it to your base.	你拿到了{1}方的箱子。把它带回你的基地。
+{*1} has your crate.	{*1}拿走了你们的箱子。
+{*1} has the {2} crate.	{*1}拿到了{2}方的箱子。
+You lost the {1} crate.	你丢了{1}方的箱子。
+{*1} lost your crate.	{*1}丢下了你们的箱子。
+{*1} lost the {2} crate.	{*1}丢下了{2}方的箱子。
+You sent your crate home.	你把自己的箱子送回了家。
+Your crate is home again.	你们的箱子回家了。
+The {1} crate is home again.	{1}方的箱子回家了。
+The {1} crate is yours: +{#2} points.	{1}方的箱子归你了：+{#2} 分。
+{*1} brought the {2} crate home: +{#3} points.	{*1}把{2}方的箱子带回了家：+{#3} 分。
+{*1} got away with your crate: +{#2} points.	{*1}带着你们的箱子跑掉了：+{#2} 分。
+{*1} got away with the {2} crate: +{#3} points.	{*1}带着{2}方的箱子跑掉了：+{#3} 分。
+a crate brought home is worth {#1} points	带回家的箱子值 {#1} 分
+no crates to steal	没有可抢的箱子
+The blue side begins here and comes back here. Here it cannot be hurt.	蓝方从这里开始，也回到这里。蓝方在这里不会受伤。
+The orange side begins here and comes back here. Here it cannot be hurt.	橙方从这里开始，也回到这里。橙方在这里不会受伤。
+The green side begins here and comes back here. Here it cannot be hurt.	绿方从这里开始，也回到这里。绿方在这里不会受伤。
+The purple side begins here and comes back here. Here it cannot be hurt.	紫方从这里开始，也回到这里。紫方在这里不会受伤。
+This is your base. You cannot be hurt in it.	这是你的基地。你在里面不会受伤。
 You are knocked out.	你被击晕了。
 You knocked out {*1}: +{#2} points.	你击晕了{*1}：+{#2}分。
 You knocked out {*1}.	你击晕了{*1}。

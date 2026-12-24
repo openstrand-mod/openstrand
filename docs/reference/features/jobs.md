@@ -1354,6 +1354,9 @@ An objective `{"points": {"to": 100, "seconds": 600, "teams": 0, "back": 8}}` ma
 alone is in it; a checkpoint 10, once; a trap beaten 25, one with a boss 100. In a convoy the points are everybody's together. A
 match allows dying and fast travel unless its rules say otherwise. Who is dead or in the Seam holds no zone and contests none.
 
+**Crates to steal.** With `crate` (10 to 500 points, format 6; it needs `teams` and an area with `side` for each) every side has a crate in the middle of its base. Whoever of another side brings it into a base of their own has the points
+(event 18, `raid`). How it works: [raid.md](../../design/raid.md). Code: `mod/raid.h` (pure), `Runner::stealing`, `mod/mod_runtime_raid.cpp`.
+
 **Knocked out, not dead.** With `back` (seconds, 0 to 60, 8 unless said; in Strandbox "Knocked out for") a lethal hit does not lead through
 the Seam, which took about two minutes: the player stands at the start again with full blood, is kept there unhurt for that long, scores
 and contests nothing until then, and plays on. In a job where dying is not allowed it counts as a death. A start more than 400 m away is
@@ -1438,7 +1441,7 @@ server's own `job` or `stamina`; `full` still has to be queued.
 ### Shoot-outs
 
 How it works: [shootout.md](../../design/shootout.md). A job is one when `pvp.actions` has `shoot`; it is played in mode `hostile` and needs a `points` objective. An area with `side` 1..4 is that side's base (no capture zone): its players are set down in it when the run begins and after each
-knock-out, and nobody is hurt in it; without sides the bases are dealt out in the order of the player numbers. Whoever hit somebody last when they are knocked out has 20 points for it (event 17, `out`, with the number of that player: `playerTag`), and so does their side. A document with `shoot` or a base is written as
+knock-out, and nobody of that side is hurt in it; without sides the bases are dealt out in the order of the player numbers. Whoever hit somebody last when they are knocked out has 20 points for it (event 17, `out`, with the number of that player: `playerTag`), and so does their side. A document with `shoot` or a base is written as
 format 6. Log: `JOBBASE`, `SHOTAT` (each round judged: hit, in a base, beside him, behind something ...), `JOBBACK`. Lab: `puppet.cargo shotat WEAPON*1000+ROUNDS`. Check: `jobmatch_smoke.py`, part `shoot`.
 
 ### The shove

@@ -111,6 +111,8 @@ JOBS['online'] = job('Smoke online match', modes=['hostile', 'race'], pvp=dict(a
 JOBS['shoot'] = job('Smoke shoot-out', format=6, modes=['hostile'], pvp=dict(actions=['shoot']), areas=[dict(id='b1', circle=dict(at=at(-30, 0), radius=9), side=1), dict(id='b2', circle=dict(at=at(30, 0), radius=9), side=2)],
                     objects=[dict(id='o1', asset='rifle', at=at(-27, 0)), dict(id='o2', asset='rifle', at=at(27, 0)), dict(id='o3', asset='handgun', at=at(-27, 3)), dict(id='o4', asset='handgun', at=at(27, 3))],
                     stages=[dict(id='s1', objectives=[dict(points=dict(to=60, seconds=600, teams=2, back=6))])])
+# The same two bases, and in each a crate that the other side wants.
+JOBS['raid'] = job('Smoke steal the crate', format=6, modes=['hostile'], pvp=dict(actions=['shoot']), areas=JOBS['shoot']['areas'], stages=[dict(id='s1', objectives=[dict(points=dict(to=100, seconds=900, teams=2, back=5, crate=50))])])
 
 
 def configure(c, slot):
@@ -721,6 +723,24 @@ def shoot():
     for s in (0, 1): ds(s, 'cmd', 'puppet.job', 'abandon')
 
 
+def raid():
+    """Two sides steal each other's crate (docs/design/raid.md): one is taken, seen over its carrier in both games and brought home for the points; the other's carrier is shot, it lies there, and one of its side sends it home; then the match is won."""
+    m = begin('raid', 'hostile'); said = lambda s, rx, seconds, at0=0: until(lambda: re.search(rx, log(s)[max(m[s], at0):], re.M), seconds); marks = lambda: [len(log(s)) for s in (0, 1)]
+    in_both = lambda rx, seconds, at: all([bool(said(s, rx, seconds, at[s])) for s in (0, 1)]); blow = lambda s, what: ds(s, 'cmd', 'puppet.cargo', 'shotat', str(what))
+    check('each_in_a_base', all(said(s, r'^JOBBASE b\d: he begins there', 10) for s in (0, 1))); base = {s: re.findall(r'^JOBBASE (b\d): he begins', log(s)[m[s]:], re.M)[-1] for s in (0, 1)}; way = {s: 30 if base[s] == 'b2' else -30 for s in (0, 1)}; own = {s: 1 if base[s] == 'b2' else 0 for s in (0, 1)}
+    check('crates_at_home', in_both(r'^RAID crate 0 at home', 10, m) and in_both(r'^RAID crate 1 at home', 10, m)); goto(0, way[0] + (6 if way[0] < 0 else -6), 5); goto(1, way[1] + (6 if way[1] < 0 else -6), 5); time.sleep(8); live.pictures('raid-homes')
+    at = marks(); goto(0, way[1], 0); check('s0_has_it_in_both', in_both(rf'^RAID crate {own[1]} carried by', 12, at)); time.sleep(2); live.pictures('raid-taken'); goto(0, 0, 6); goto(1, 8, 14); time.sleep(7); live.pictures('raid-carried')
+    goto(0, way[0], 0); check('brought_home_in_both', in_both(rf'^RAID crate {own[1]} at home', 12, at)); check('s0_has_the_points', bool(said(0, r'^JOB The \w+ crate is yours: \+50 points', 5, at[0]))); check('s1_is_told', bool(said(1, r'^JOB .* got away with your crate: \+50 points', 5, at[1]))); time.sleep(1); live.pictures('raid-brought')
+    at = marks(); goto(0, 0, 40); goto(1, way[0], 0); check('s1_has_it_in_both', in_both(rf'^RAID crate {own[0]} carried by', 12, at)); goto(0, 0, 12); goto(1, 4, 0); time.sleep(6); live.pictures('raid-thief')
+    for n in range(10):
+        if re.search(r'^JOBBACK out', log(1)[at[1]:], re.M): break
+        blow(0, 1012); time.sleep(1.2)
+    check('it_lies_in_both', in_both(rf'^RAID crate {own[0]} lies', 6, at)); live.pictures('raid-lies'); goto(0, 4, 0); check('sent_home_in_both', in_both(rf'^RAID crate {own[0]} at home[^\n]*', 12, [at[s] + log(s)[at[s]:].rfind(f'RAID crate {own[0]} lies') for s in (0, 1)]))
+    at = marks(); goto(0, way[1], 0); in_both(rf'^RAID crate {own[1]} carried by', 12, at); goto(0, way[0], 0); check('won_in_both', bool(both(r'^JOB state running -> finished', 20, m))); time.sleep(2); live.pictures('raid-won')
+    report['raid'] = [re.findall(r'^(?:RAID|JOBBASE|JOBBACK|JOB (?:You|The|Your|Host|Visiting|state|result|points)).*$', log(s)[m[s]:], re.M)[-60:] for s in (0, 1)]
+    for s in (0, 1): ds(s, 'cmd', 'puppet.job', 'abandon')
+
+
 def lab():
     """A part from a file of one's own (JOBMATCH_LAB=FILE), run each time the file changes until it sets `over`: for finding out how a part has to go, with both copies up."""
     path, seen, env = Path(os.environ['JOBMATCH_LAB']), None, dict(globals())
@@ -761,7 +781,7 @@ try:
     live.setup(configure, (*on('hostile=on', 'shoot', 'online', 'find', 'publish', 'events', 'trial', 'under', 'change'), *on('open_play=on', 'find', 'publish', 'events', 'trial', 'under', 'change', 'best'), *on('job_events=2', 'events'), *on('powers=on', 'powers')), before_launch=write_jobs)
     for slot in ALL: ds(slot, 'cmd', 'puppet.ride', 'on')
     time.sleep(3)
-    for part in PARTS: dict(match=match, delivery=delivery, online=online, wild=wild, giant=giant, boss=boss, tar=tar, night=night, moves=moves, arms=arms, powers=powers, shoot=shoot, lab=lab, teams=teams, find=find, starters=starters, events=events, publish=publish, chain=chain, rival=rival, trial=trial, late=late, under=under, change=change, together=together, best=best)[part]()
+    for part in PARTS: dict(match=match, delivery=delivery, online=online, wild=wild, giant=giant, boss=boss, tar=tar, night=night, moves=moves, raid=raid, arms=arms, powers=powers, shoot=shoot, lab=lab, teams=teams, find=find, starters=starters, events=events, publish=publish, chain=chain, rival=rival, trial=trial, late=late, under=under, change=change, together=together, best=best)[part]()
     check('alive', live.alive())
 except (Exception, SystemExit, KeyboardInterrupt):
     live.ok = False

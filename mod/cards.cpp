@@ -48,7 +48,7 @@ overlay::Score match(const MatchFacts& f){
     if(f.over){s.big=f.outcome;s.bigColor=f.won?s.sides.empty()?Mine:s.sides[0].color:Other;return s;}
     if(f.out){s.big="Knocked out";s.count=f.out;s.part=f.outOf?std::clamp(float(f.out)/float(f.outOf),0.f,1.f):0;s.bigColor=Coral;s.small=(f.by.empty()?std::string():f.by+" knocked you out. ")+(f.base?"You play on in your base":"You play on from the start");return s;}
     using Z=MatchFacts::Zone;
-    if(!f.has.empty()){s.zone="Bring "+f.has+" home  "+std::to_string(int(f.metres+.5))+" m";s.zoneColor=s.sides.empty()?Mine:s.sides[0].color;s.beat=true;}
+    if(f.has){s.zone="Bring the crate home  "+std::to_string(int(f.metres+.5))+" m";s.zoneColor=s.sides.empty()?Mine:s.sides[0].color;s.beat=true;}
     else if(f.zone==Z::Contested){s.zone="Contested";s.zoneColor=Coral;s.beat=true;}
     else if(f.zone==Z::Holding){s.zone="You hold it: 1 point a second";s.zoneColor=s.sides.empty()?Mine:s.sides[0].color;}
     else if(!f.next.empty()){s.zone=f.next+"  "+std::to_string(int(f.metres+.5))+" m";s.zoneColor=f.robbed?Coral:Other;s.beat=f.robbed;}

@@ -17,7 +17,7 @@ constexpr const char* Piece="scenery:assh_boxx_b115_c001";constexpr float Scale=
 constexpr const char* Light[mod::raid::SidesMost]={"blue","orange","green","violet"};
 constexpr double Over=2.4,Floats=.55,DegreesPerSecond=50;
 }
-struct Runtime::Raids { struct Spot { mod::raid::Vec3 at{};double ground=0;bool looked=false; };std::array<Spot,mod::raid::SidesMost> spots;uint64_t settled=0; };
+struct Runtime::Raids { struct Spot { mod::raid::Vec3 at{};double ground=0;bool looked=false; };std::array<Spot,mod::raid::SidesMost> spots;uint64_t settled=0;std::array<std::pair<mod::raid::Is,uint64_t>,mod::raid::SidesMost> said{};uint64_t run=0; };
 // The crate of a side as it is in this moment: nullopt when the match has none for it.
 std::optional<mod::scenery::Want> Runtime::crateAt(unsigned side){
     using St=mod::jobs::State;const auto* run=jobGlue?jobGlue->runner():nullptr;if(!run||run->state()!=St::Running||!run->raid().on()||side>=mod::raid::SidesMost)return std::nullopt;
@@ -38,6 +38,9 @@ void Runtime::raidWant(std::vector<mod::scenery::Want>& wants,std::vector<Shinin
 void Runtime::raidFrame(){
     if(!scenerySet||!raids||!jobGlue||!jobGlue->runner()||!jobGlue->runner()->raid().on())return;
     const uint64_t now=mod::nowMs();const bool settle=now>=raids->settled+20000;if(settle)raids->settled=now;
+    if(raids->run!=jobGlue->serial()){raids->run=jobGlue->serial();raids->said.fill({mod::raid::Is::Lies,~0ull});}
+    for(unsigned s=0;s<mod::raid::SidesMost;++s){const auto& c=jobGlue->runner()->raid().crates()[s];if(!c.there||raids->said[s]==std::make_pair(c.is,c.by))continue;
+        raids->said[s]={c.is,c.by};char b[160];std::snprintf(b,sizeof b,"RAID crate %u %s %llu at %.1f %.1f %.1f\n",s,c.is==mod::raid::Is::Home?"at home":c.is==mod::raid::Is::Carried?"carried by":"lies",(unsigned long long)c.by,c.at[0],c.at[2],c.at[1]);note(b);}
     for(unsigned s=0;s<mod::raid::SidesMost;++s){const std::string id="crate/"+std::to_string(s);if(!scenerySet->entity(id))continue;
         if(const auto w=crateAt(s)){scenerySet->carry(id,w->at);if(settle)scenerySet->settle(id);}}}
 std::vector<mod::arena::Facts::Crate> Runtime::raidSeen(){

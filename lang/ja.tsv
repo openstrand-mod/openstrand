@@ -52,15 +52,45 @@ Orange base	オレンジの拠点
 Green base	緑の拠点
 Purple base	紫の拠点
 Your base	あなたの拠点
-The blue side begins here and comes back here. Nobody is hurt in it.	青の陣営はここから始まり、ここに戻ります。中では誰も傷つきません。
-The orange side begins here and comes back here. Nobody is hurt in it.	オレンジの陣営はここから始まり、ここに戻ります。中では誰も傷つきません。
-The green side begins here and comes back here. Nobody is hurt in it.	緑の陣営はここから始まり、ここに戻ります。中では誰も傷つきません。
-The purple side begins here and comes back here. Nobody is hurt in it.	紫の陣営はここから始まり、ここに戻ります。中では誰も傷つきません。
 Whose it is	誰のものか
 In a match with sides. Without sides everyone is dealt a base.	陣営のある対戦用です。陣営がなければ、全員に拠点が割り当てられます。
 A convoy works together. In a race everyone is for himself; hostile lets them shove each other, and in a shoot-out they shoot each other.	コンボイは協力して進む。レースは各自で競う。妨害レースは押し合いができ、銃撃戦では撃ち合う。
-This is your base. Nobody is hurt in it.	ここがあなたの拠点です。中では誰も傷つきません。
 {*1} knocked you out.	{*1}に倒された。
+Steal the crate	箱を奪え
+Each side has a crate in its base. Take theirs, bring it home on foot, and do not lose yours.	どの陣営も拠点に箱があります。相手の箱を取って歩いて持ち帰り、自分たちの箱は守りましょう。
+Crates to steal	奪い合う箱
+Each side has one in its base. Whoever brings home another side's has the points. On foot only.	どの陣営も拠点に一つ持っています。ほかの陣営の箱を持ち帰った人に得点が入ります。徒歩のみ。
+Crates to steal need a base for every side: they are under Compete	奪い合う箱には陣営ごとの拠点が必要です：「競う」の棚にあります
+Nothing gives points yet: a capture zone, a checkpoint, enemies or crates to steal	まだ得点になるものがありません：制圧ゾーン、チェックポイント、敵、奪い合う箱のどれかを
+Your crate	自分たちの箱
+Blue crate	青の箱
+Orange crate	オレンジの箱
+Green crate	緑の箱
+Purple crate	紫の箱
+taken	奪われた
+{*1} has it	{*1}が持っている
+goes home in {#1} s	{#1}秒で戻る
+Bring the crate home	箱を持ち帰ろう
+You have the {1} crate. Bring it to your base.	{1}の箱を手に入れた。自分の拠点へ運ぼう。
+{*1} has your crate.	{*1}に自分たちの箱を取られた。
+{*1} has the {2} crate.	{*1}が{2}の箱を取った。
+You lost the {1} crate.	{1}の箱を落とした。
+{*1} lost your crate.	{*1}が自分たちの箱を落とした。
+{*1} lost the {2} crate.	{*1}が{2}の箱を落とした。
+You sent your crate home.	自分たちの箱を拠点へ戻した。
+Your crate is home again.	自分たちの箱が拠点に戻った。
+The {1} crate is home again.	{1}の箱が拠点に戻った。
+The {1} crate is yours: +{#2} points.	{1}の箱を手に入れた：+{#2}点。
+{*1} brought the {2} crate home: +{#3} points.	{*1}が{2}の箱を持ち帰った：+{#3}点。
+{*1} got away with your crate: +{#2} points.	{*1}に自分たちの箱を持ち去られた：+{#2}点。
+{*1} got away with the {2} crate: +{#3} points.	{*1}が{2}の箱を持ち去った：+{#3}点。
+a crate brought home is worth {#1} points	持ち帰った箱は{#1}点
+no crates to steal	奪い合う箱なし
+The blue side begins here and comes back here. Here it cannot be hurt.	青の陣営はここから始まり、ここに戻ります。青はここでは傷つきません。
+The orange side begins here and comes back here. Here it cannot be hurt.	オレンジの陣営はここから始まり、ここに戻ります。オレンジはここでは傷つきません。
+The green side begins here and comes back here. Here it cannot be hurt.	緑の陣営はここから始まり、ここに戻ります。緑はここでは傷つきません。
+The purple side begins here and comes back here. Here it cannot be hurt.	紫の陣営はここから始まり、ここに戻ります。紫はここでは傷つきません。
+This is your base. You cannot be hurt in it.	ここがあなたの拠点です。中ではあなたは傷つきません。
 You are knocked out.	戦闘不能になった。
 You knocked out {*1}: +{#2} points.	{*1}を倒した：+{#2}点。
 You knocked out {*1}.	{*1}を倒した。
