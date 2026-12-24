@@ -81,6 +81,8 @@ JOBS['boss'] = job('Smoke boss', format=5, objects=[dict(id='o1', asset='titan',
                    triggers=[dict(id='t1', when=dict(near=200), do=[dict(place=['o1'])])], stages=[dict(id='s1', objectives=[dict(defeat='t1')])])
 JOBS['tar'] = job('Smoke tar', format=5, modes=['race'], checkpoints=[], objects=[dict(id='o1', asset='scenery:natr_rock_lugh_b003_c001', at=at(-7, 0), yaw=0)], tar=dict(ground=True, wait=16),
                   stages=[dict(id='s1', objectives=[dict(outlast=True)])])
+JOBS['arms'] = job('Smoke arms', format=5, checkpoints=[dict(id='c1', name='End', at=at(0, 900), radius=10)], stages=[dict(id='s1', objectives=[dict(reach=['c1'], order=True, by='any')])],
+                   objects=[dict(id='o1', asset='hematic_grenades', at=at(6, 0), count=4, back=15), dict(id='o2', asset='rocket_launcher', at=at(-6, 0)), dict(id='o3', asset='resins_small', at=at(0, 8))])
 WAY = [(0, 0), (42, 8), (38, -30), (-30, -34)]        # a race over three checkpoints, on the flat ground
 JOBS['best'] = job('Smoke ridge run', modes=['race'], checkpoints=[dict(id=f'c{i}', name=n, at=at(*WAY[i]), radius=7) for i, n in ((1, 'Halfway'), (2, 'The bend'), (3, 'The end'))],
                    stages=[dict(id='s1', objectives=[dict(reach=['c1', 'c2', 'c3'], order=True, by='any')])])
@@ -98,7 +100,7 @@ def configure(c, slot):
         token = live.http('POST', '/coop/job-token', {'player': ACCOUNTS[slot], 'publish': True}, header='X-Coop-Job-Token').get('token', '')
         check(f'job_token_s{slot}', bool(token))
         c.update(online_server=f'http://127.0.0.1:{live.port}/{live.key}/k/{ACCOUNTS[slot]}/auth/ds', job_token=token)
-    if {'wild', 'giant', 'boss', 'tar', 'powers'} & set(PARTS): c.update(passenger_key=0x4a, others_vehicles=True, rider_pose=True, job_arena_bosses=True)   # as the launcher sets them for whoever may play jobs with bosses
+    if {'wild', 'giant', 'boss', 'tar', 'arms', 'powers'} & set(PARTS): c.update(passenger_key=0x4a, others_vehicles=True, rider_pose=True, job_arena_bosses=True)   # as the launcher sets them for whoever may play jobs with bosses
     if 'powers' in PARTS: c.update(powers=True)   # (the launcher writes it for whoever joins a server with that rule)
     if {'publish', 'trial', 'change', 'together', 'best'} & set(PARTS): c.update(strandbox=True)
     if {'find', 'publish', 'events', 'trial', 'under', 'change', 'together', 'best'} & set(PARTS): c.update(job_finder=True, hostile_key=0x55)
@@ -567,15 +569,30 @@ def boss():
     look_at(1, x, y, 'boss-seen'); ds(0, 'pad', 'look 0 -0.6 600'); time.sleep(2.5); aims = re.findall(r'^BEAST led at .* aim (\S+) (\S+) ', log(0)[m[0]:], re.M); hit = tuple(float(v) for v in aims[-1]) if aims else (x, y + 20)
     d = math.dist(hit, (x, y)); k = min(1, 58 / max(d, 1)); hit = (x + (hit[0] - x) * k, y + (hit[1] - y) * k); place(1, *hit, z + .5, yaw + 180); time.sleep(3); mark = len(log(1)); ds(1, 'cmd', 'puppet.wild', 'under')
     ds(0, 'pad', 'click L'); check('strike_throws_s1', bool(said(1, r'^BEAST its strike throws him', 8, mark))); time.sleep(5); ds(1, 'cmd', 'puppet.wild', 'under'); live.pictures('boss-struck')
-    over = lambda: re.search(r'^JOB state running -> ', log(0)[m[0]:], re.M)
-    for n in range(40):
-        if over(): break
-        ds(1, 'cmd', 'puppet.cargo', 'bossstrike', '500'); time.sleep(1)
-        if n == 1: live.pictures('boss-hurt')
-    report['boss'] = dict(strikes=re.findall(r'^BOSSMIRROR strike: .*$', log(1)[m[1]:], re.M)[-3:], count=n, lines=[re.findall(r'^(?:BEAST (?!led at|at )|JOB (?:state|result|warning)|WILD (?!sam)).*$', log(s)[m[s]:], re.M)[-24:] for s in (0, 1)])
+    # What s1 does to it counts in both games, and once it is beaten in one it is in the other.
+    for n in range(3): ds(1, 'cmd', 'puppet.cargo', 'bosshit', '10'); time.sleep(1.5)
+    live.pictures('boss-hurt'); lives = lambda s: re.findall(r'^TRAPSYNC traplife .*?-> (\d+)%', log(s)[m[s]:], re.M); check('its_life_is_one', bool(until(lambda: lives(0) and int(lives(0)[-1]) <= 75, 10)))
+    ds(1, 'cmd', 'puppet.cargo', 'killgroup', 'trap', 't1')
+    report['boss'] = dict(hits=re.findall(r'^(?:BOSSSTATE|BOSSHIT|TRAPSYNC|KILLGROUP).*$', log(1)[m[1]:], re.M)[-8:], s0=lives(0), lines=[re.findall(r'^(?:BEAST (?!led at|at )|JOB (?:state|result|warning)|WILD (?!sam)).*$', log(s)[m[s]:], re.M)[-24:] for s in (0, 1)])
     check('brought_down', bool(both(r'^JOB state running -> finished', 20, m))); check('titan_let_him_go', bool(said(0, r'^BEAST (?:it is gone|let go)', 10))); time.sleep(4); live.pictures('boss-over')
     check('s0_lives', not (runtime.reader(0, 'groupstate.py', 'vitals') or {}).get('dead'))
     for s in (0, 1): ds(s, 'cmd', 'puppet.job', 'abandon')
+
+
+def arms():
+    """Arms lie there for everyone: each game has its own and says nothing of them to the others; one taken comes back, and all of it goes with the job."""
+    m = begin('arms', 'coop'); there = lambda s: re.findall(r'^JOBGEAR (\S+) is there', log(s)[m[s]:], re.M)
+    def census(s):
+        mark = len(log(s)); ds(s, 'cmd', 'puppet.cargo', 'wcargo', 'census', 'used', 'near', '20'); until(lambda: re.search(r'^WCARGO row=end', log(s)[mark:], re.M), 8)
+        return [(h, loc) for loc, h in re.findall(r'^WCARGO row=rec .*? loc=(\d) .*? hash=(0x[0-9a-f]+) ', log(s)[mark:], re.M) if int(h, 16) in (0x22de3832, 0x36da0d49)]
+    check('each_has_their_own', bool(until(lambda: all(len(there(s)) >= 5 for s in (0, 1)), 40))); time.sleep(10); live.pictures('arms-there')   # (a case the ledger wants to share is shared after a second)
+    a, b = census(0), census(1); report['arms'] = [a, b]; check('no_more_than_their_own', len(a) == 5 and len(b) == 5)
+    for h in (0, 90, 180, 270):   # what he takes is what he faces
+        ds(0, 'cmd', 'puppet.ride', 'place', f'{X + 4.9:.2f}', f'{Y - .8:.2f}', f'{Z + .3:.2f}', str(h)); time.sleep(3); ds(0, 'pad', 'key E 250'); time.sleep(2.5)
+        if any(loc == '2' for _, loc in census(0)): break
+    check('s0_takes_one', any(loc == '2' for _, loc in census(0))); check('another_comes', bool(until(lambda: len(there(0)) >= 6, 30))); check('s1_has_all_of_its_own', sum(loc == '1' for _, loc in census(1)) == 5)
+    for s in (0, 1): ds(s, 'cmd', 'puppet.job', 'abandon')
+    time.sleep(6); left = [census(0), census(1)]; report['arms_left'] = left; check('all_of_it_goes', left == [[], []])
 
 
 def tar():
@@ -650,7 +667,7 @@ try:
     live.setup(configure, (*on('hostile=on', 'online', 'find', 'publish', 'events', 'trial', 'under', 'change'), *on('open_play=on', 'find', 'publish', 'events', 'trial', 'under', 'change', 'best'), *on('job_events=2', 'events'), *on('powers=on', 'powers')), before_launch=write_jobs)
     for slot in ALL: ds(slot, 'cmd', 'puppet.ride', 'on')
     time.sleep(3)
-    for part in PARTS: dict(match=match, delivery=delivery, online=online, wild=wild, giant=giant, boss=boss, tar=tar, powers=powers, teams=teams, find=find, starters=starters, events=events, publish=publish, chain=chain, rival=rival, trial=trial, late=late, under=under, change=change, together=together, best=best)[part]()
+    for part in PARTS: dict(match=match, delivery=delivery, online=online, wild=wild, giant=giant, boss=boss, tar=tar, arms=arms, powers=powers, teams=teams, find=find, starters=starters, events=events, publish=publish, chain=chain, rival=rival, trial=trial, late=late, under=under, change=change, together=together, best=best)[part]()
     check('alive', live.alive())
 except (Exception, SystemExit, KeyboardInterrupt):
     live.ok = False
