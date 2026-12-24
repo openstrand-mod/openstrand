@@ -11,12 +11,12 @@ std::vector<uint8_t> trampoline(const Spec& s,uint64_t site){
 Spec forBuild(const Spec& s,const mod::image::Map* m){
     Spec out=s;
 #ifndef MUTANT_DETOUR_IGNORE_BUILD
-    if(m&&m->name)for(const auto& b:s.builds)if(b.build&&std::strcmp(b.build,m->name)==0){out.expect=b.expect;break;}
+    if(m&&m->name)for(const auto& b:s.builds)if(b.build&&std::strcmp(b.build,m->name)==0){out.expect=b.expect;out.own=b.at;break;}
 #endif
     return out;}
 bool install(codepatch::Group& group,codepatch::Memory& memory,codepatch::Arena& arena,mod::ImageBase base,const Spec& pinned,uint64_t hook,const Ready& ready,std::string& why){
     const Spec s=forBuild(pinned,base.map());
-    const uint64_t site=base+s.rva;
+    const uint64_t site=s.own.rva?base.only(s.own):base+s.rva;
     auto tramp=trampoline(s,site);
     if(tramp.empty()){why=std::string(s.name)+": no detour form fits its bytes";return false;}
     std::vector<uint8_t> got(s.expect.size());

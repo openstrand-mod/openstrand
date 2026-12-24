@@ -47,4 +47,4 @@ In the Strandbox the lights are cards of their own shelf that are not placed: ta
 | Colours beyond the light: black and white, old film (the game's pictures of colours, 32 to a side) | Found, not tried |
 | Shadows from lamps, light that flickers, beams | The game has all three; not tried |
 | Stars, a moon, an aurora: the game's engine has a place for each | Not known whether this game fills them |
-| Xbox app version: the picture's effect was looked up; the day's light and lamps were not | There a job with a light plays in the game's own, a little brighter or darker |
+| Xbox app version | The picture's effect, the day's light and the sun's place were found in its executable, and their first bytes are checked before anything is changed; not seen there. Lamps do not shine there |

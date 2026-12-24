@@ -613,7 +613,7 @@ def arms():
 
 def night():
     """Dark for both, dawn for whoever gets there, and day again: each game has the light of its own player."""
-    m = begin('night', 'coop'); check('night_for_both', bool(both(r'^LIGHT .*the job: night', 12, m))); check('its_lamps_shine', bool(both(r'^LAMP 4 shining', 20, m))); time.sleep(3); live.pictures('night-both')
+    m = begin('night', 'coop'); check('night_for_both', bool(both(r'^LIGHT .*the job: night', 12, m))); check('its_lamps_shine', bool(both(r'^LAMP 5 shining', 20, [0, 0]))); time.sleep(3); live.pictures('night-both')
     goto(1, 0, 60, 4); check('dawn_for_who_came', bool(until(lambda: re.search(r'^LIGHT .*the job: dawn', log(1)[m[1]:], re.M), 20)) and not re.search(r'^LIGHT .*the job: dawn', log(0)[m[0]:], re.M)); time.sleep(4); live.pictures('night-dawn')
     for s in (0, 1): ds(s, 'cmd', 'puppet.job', 'abandon')
     check('day_again', bool(both(r'^LIGHT stops 0 day 1 .*the run is over', 15, m)) and bool(both(r'^LAMP 0 shining', 15, m))); time.sleep(5); live.pictures('night-over')

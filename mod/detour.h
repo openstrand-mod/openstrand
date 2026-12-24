@@ -13,12 +13,14 @@
 #include <vector>
 namespace mod::detour {
 // Another compile of the game (image.h, docs/design/xbox.md) may start the function with other instructions: a build
-// that names its own first bytes is checked and stolen with those (the same rules: whole instructions, none relative).
-struct BuildExpect {const char* build;std::vector<uint8_t> expect;};
+// that names its own first bytes is checked and stolen with those (the same rules: whole instructions, none relative). at: where
+// that build has the function, for one its map does not reach (0: the map says it).
+struct BuildExpect {const char* build;std::vector<uint8_t> expect;mod::image::BuildOnly at{nullptr,0};};
 struct Spec {
     const char* name;uint64_t rva;codepatch::Jump form;
     std::vector<uint8_t> expect;   // the function's first bytes: whole instructions, at least the form's size
     std::vector<BuildExpect> builds={};   // a mapped build's own first bytes, by the map's name
+    mod::image::BuildOnly own{nullptr,0};   // forBuild's: that build's own place
 };
 // The Spec as the running build has it: its own first bytes when it names them, else the pinned build's.
 Spec forBuild(const Spec&,const mod::image::Map*);

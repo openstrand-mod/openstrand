@@ -4533,6 +4533,7 @@ The game lays effects over the finished picture of the world, before its interfa
 - **The sun's place.** A cycle with a sun (`AmbienceCycle`) adds to the state after that, in its own function 13 (`0x1ae26e0`): `+0x840` its height in degrees (30 in the open world, whatever the hour), `+0x844` its side (-160), `+0x848`/`+0x84c` the moon's
   (60, 100), `+0x850` how far that is, `+0x870`/`+0x878` the two lights' resources. Written there after the call, the sun stands there from the next frame on, with its shadows, its sky and its haze (live 2026-12-25): 6 is a sunset, -4 leaves no light
   but that of lamps.
+- **The Xbox app's build** has both functions with the same places in the state: the blend `0x1b54eb0`, the cycle with a sun `0x1b55d90`, which weight counts `[+0x548d720]` (read in its executable 2026-12-25; its map does not reach them).
 - The manager also has a moon, a field of stars and a night's horizon (`+0x40`, `+0x48`, `+0x50`); whether they are filled in this game is not known.
 
 ## Partner vehicle appearance, collision and wheels

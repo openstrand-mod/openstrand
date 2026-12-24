@@ -61,6 +61,9 @@ void detours(){
         static const image::Map epic{"epic","",runs,1};CHECK(detour::forBuild(bs,&epic).expect==bs.expect);   // another build: the pinned bytes
         const image::Base mb(base,&other);const uint64_t at=base+0x900;
         std::map<uint64_t,uint8_t> b2;for(size_t i=0;i<own.size();++i)b2[at+i]=own[i];b2[at+own.size()]=0xc3;
+        {   // one the map does not reach: that build says where it has it; to any other build it stays unknown
+            detour::Spec far{"far",0x5000,Jump::Ind14,bs.expect,{{"xbox",own,image::BuildOnly{"xbox",0x900}}}};auto b3=b2;MapMemory m3(b3);hotload::PatchTable t3;Group g4("t4",m3,t3);Arena a3(m3,base);uint64_t e3=0;
+            CHECK(detour::install(g4,m3,a3,mb,far,0x7ff000001234,e3,why)&&e3&&b3[at]==0xff&&g4.restore());far.builds[0].at={nullptr,0};CHECK(!detour::install(g4,m3,a3,mb,far,0x7ff000001234,e3,why)&&!e3);}
         MapMemory m2(b2);hotload::PatchTable t2;Group g3("t3",m2,t2);Arena a2(m2,base);uint64_t e2=0;
         CHECK(detour::install(g3,m2,a2,mb,bs,0x7ff000005678,e2,why)&&e2&&m2.pool.size()==1&&std::equal(own.begin(),own.end(),m2.pool[0].begin()));
         uint64_t back2=0;std::memcpy(&back2,m2.pool[0].data()+own.size()+6,8);CHECK(back2==at+own.size());

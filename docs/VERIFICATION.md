@@ -452,10 +452,11 @@ How it works: [wild.md](design/wild.md). Building with them: [Strandbox](players
 How it works: [world-light.md](design/world-light.md). Using it: [Strandbox](players/strandbox.md#the-light).
 
 - **Live 2026-12-25, one copy** (a kept copy and the flying camera; every picture looked at): night, evening, alarm, frost and gloom over the same place, each unmistakable; a sun at 6 degrees with long shadows and a golden sky, at 5 from the other side as a dawn, at 4 below the horizon as a night in which only lamps, signs
-  and strands are seen; a job that turns to night as it begins and is the game's own again when it is over; seven lamps of six kinds in one job, each lighting from where its head is, a ruin red from within, a container with violet light on the ground around it; 80 to 90 pictures a second with them and without, on a PC that had other work as well.
+  and strands are seen; a job that turns to night as it begins and is the game's own again when it is over; a crate carried from lamp to lamp in the dark, with BTs between them (**Night delivery**, taken from the catalogue with the pad); seven lamps of six kinds in one job, each lighting from where its head is, a ruin red from within, a container with violet light on the ground around it; 80 to 90 pictures a second with them and without, on a PC that had other work as well.
 - **Found and fixed that way:** a lamp ended the game in the next frame (it had nothing to draw it with); the ground turned black under a bright sky (its light was taken twice).
 - **Game-free:** `make -C mod worldlight-test ambience-test lamps-test jobs-test jobeditor-test flyedit-test`, `make -C world job-editor-test`.
-- **Not seen yet:** two players in it; the Epic version; HDR. In the Xbox app's version a job with a light keeps the game's own day.
+- **Live 2026-12-25, two copies and a server on one PC** (`dskit smoke jobmatch`, part `night`): it is night for both, five lights shine in both games, one of them red on the other player's body; dawn comes for the one who walks into its area and not for the other; the game's own day is back for both once the job is over.
+- **Not seen yet:** more than two players; the Epic and Xbox versions; HDR.
 
 <a id="shootout"></a>
 ### Shoot-outs: players shoot each other in a match (`jobs`, `hostile`)
