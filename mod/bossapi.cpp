@@ -329,11 +329,11 @@ bool clampHeld(Kind k){
     return k==Kind::Octopus||k==Kind::Quad;
 #endif
 }
-double heldTerritory(double r){
+double heldTerritory(double r,bool led){
 #ifndef MUTANT_BOSSAPI_TERRITORY
-    return std::max(r,HeldTerritoryM);
+    return std::max(r,led?LedTerritoryM:HeldTerritoryM);
 #else
-    return r;
+    (void)led;return r;
 #endif
 }
 std::optional<Vec3> putBack(const Vec3& at,const Vec3& body,double radius){

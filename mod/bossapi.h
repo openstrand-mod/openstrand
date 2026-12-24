@@ -87,8 +87,8 @@ const char* name(State);
 // life % (octopus, quad, whale, ghost: their private parameter's MaxLife; titan: its damage component's scale),
 // encounter m (the private parameter's ActiveAreaDistance: the catcher's abandon distance), weather 0 on / 1 off
 // (-1 the kind's), calm (its AI asleep until hurt or the porter within engage m), whale dive / fly 0 off (-1 its own).
-struct TrapOptions {int life=100,encounter=0,weather=-1,engage=0,dive=-1,fly=-1;bool calm=false;
-    bool any()const{return life!=100||encounter||weather>=0||calm||dive>=0||fly>=0;}};
+struct TrapOptions {int life=100,encounter=0,weather=-1,engage=0,dive=-1,fly=-1;bool calm=false,led=false;   // led: a player leads it (trapopts.h lead): calm, and nothing wakes it
+    bool any()const{return life!=100||encounter||weather>=0||calm||led||dive>=0||fly>=0;}};
 struct Boss {uint32_t key=0;Kind kind=Kind::Titan;Behaviour behaviour=Behaviour::Roam;Vec3 at{};State state=State::Queued;
     std::string why;uint64_t since=0,entity=0,releasing=0,anchorAt=0;bool fixed=false,ended=false,anchored=false;unsigned rearms=0;double radius=10;
     uint64_t asked=0;std::vector<Vec3> route;bool follow=false;uint8_t routeMode=0;TrapOptions opts;};   // route, follow: a titan's own path (spawners.h path=route|follow)   // asked: when the release was asked (the despawn's time)   // ended: the game ended its fight (its territory still dropped)
@@ -96,8 +96,8 @@ struct Boss {uint32_t key=0;Kind kind=Kind::Titan;Behaviour behaviour=Behaviour:
 constexpr double HoldRadius=10;
 // A catcher's fight ends when the porter leaves its territory (T+0x80): live sc5/sc6, the held quad's 140 m ended with the
 // porter 173 m away, the titans' 400 m never. A held boss's territory is kept at least HeldTerritoryM (heldTerritory).
-constexpr double HeldTerritoryM=400;
-double heldTerritory(double radius);
+constexpr double HeldTerritoryM=400,LedTerritoryM=20000;   // one that is led goes where its leader likes
+double heldTerritory(double radius,bool led=false);
 // The kinds held by the clamps (moverclamp.h: their body's and catcher actor's place writers, put back each tick): the
 // octopus, the quad and the ghost. The whale holds by its OverridePosition and its mover clamp (whaleclamp.h) as well.
 bool clampHeld(Kind);

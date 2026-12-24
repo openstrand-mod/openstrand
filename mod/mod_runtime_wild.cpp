@@ -114,6 +114,10 @@ void Runtime::wildStop(const char* why){
 }
 mod::truckworks::Mem Runtime::wildMemory(){
     return {[this](uint64_t a,void* o,size_t n){return sampler&&sampler->read(a,o,n);},[this](uint64_t a,const void* s,size_t n){return liveWrite(a,s,n);}};}
+// Thrown from there, whatever threw him: he flies like one who leaps, and comes down unhurt.
+void Runtime::wildToss(const std::array<double,3>& from,const std::array<double,3>& speed){
+    wildReady();auto& w=*wild;const auto me=anchorNow().entity;if(!me||!passengerReady()||!passengerApi.hold||inEvent)return;
+    w.porter=me;w.leaper.toss(from,speed);mod::puppet::Transform t;t.position=from;t.rotation=facing(w.leaper.yaw());w.held=passengerApi.hold(me,t);w.top=from[2];w.standsUntil=0;}
 // A fault in it is said, and he is given back: half a frame would be a flight without its safety (live w4, w5).
 void Runtime::wildFrame(){
     try{beastFrame(mod::nowMs());}catch(const std::exception& e){noteLimited("beast-frame",10000,std::string("BEAST stopped: ")+e.what());beast.reset();}
@@ -123,6 +127,7 @@ void Runtime::wildStep(){
     auto& w=*wild;const uint64_t us=mod::nowUs();const double dt=w.frameAt&&us>w.frameAt?std::min(.1,double(us-w.frameAt)/1e6):0;w.frameAt=us;const uint64_t now=mod::nowMs();
     if(!w.can&&!w.held&&!w.lightUntil&&w.fields.empty()&&!w.parts.parts&&w.want.nothing()&&!w.weight&&!w.weighed&&!w.safeBits&&w.works.empty())return;
     const auto anchor=anchorNow();
+    if(beastLeads())return;   // he sits on a monster
     if(!anchor.entity||inEvent||!cache.available||rider.riding()){if(w.held||w.weighed||w.safeBits||!w.works.empty())wildStop(!anchor.entity?"no porter":inEvent?"a game event":"he rides along");return;}
     if(w.porter&&w.porter!=anchor.entity){w.held=false;w.weighed=0;w.leaper.stop();}   // another world: nothing to give back
     w.porter=anchor.entity;
@@ -294,7 +299,7 @@ void Runtime::wildRigs(uint64_t now){
 // while after he got something new, how it is done.
 bool Runtime::wildPaint(mod::overlay::Scene& scene,uint64_t now){
     if(!wild)return false;
-    auto& w=*wild;bool any=false;const bool drives=localVehicle.riding&&localVehicle.entity&&localVehicle.at+1500>now,pad=w.padAt&&now<w.padAt+15000;
+    auto& w=*wild;bool any=beastPaint(scene,w.padAt&&now<w.padAt+15000);const bool drives=localVehicle.riding&&localVehicle.entity&&localVehicle.at+1500>now,pad=w.padAt&&now<w.padAt+15000;
     if((w.parts.parts||w.changes)&&drives){any=true;auto& g=scene.gauge;g.on=true;g.kmh=unsigned(std::lround(w.last.speed*3.6));g.heat=float(w.last.flame);g.wings=w.machine.wings()>.5;
         if(w.last.air&&w.machine.wings()>.5){const auto& at=localVehicle.position;const auto z=groundUnder(at[0],at[1],at[2]);g.metres=z.found?std::max(0,int(std::lround(at[2]-z.z))):0;}}
     if(!drives&&((w.leaper.phase()==mod::leap::Phase::Charge&&w.can)||w.leaper.barrel())){
@@ -353,8 +358,8 @@ void Runtime::wildJob(){
 }
 // The lab: `puppet.wild`.
 void Runtime::tickWild(uint64_t now){
-    if(sampler){wildJob();wildRigs(now);}
-    if(wild&&(wild->can||wild->parts.parts)&&!arenaCamera&&!flyEditing)placesLook();   // the way he looks is the way he leaps
+    if(sampler){wildJob();wildRigs(now);tickBeasts(now);}
+    if(wild&&(wild->can||wild->parts.parts||beastPack)&&!arenaCamera&&!flyEditing)placesLook();   // the way he looks is the way he leaps
     if(wildCommand.empty()||!sampler||!config.puppetProbe||!commandWaiting(wildCommand))return;
     std::istringstream in(takeCommand(wildCommand));std::vector<std::string> v;for(std::string s;in>>s;)v.push_back(s);
     if(v.size()<2||v.back()!=mod::runStamp()){note("WILD ignored a malformed or foreign line\n");return;}
@@ -365,7 +370,7 @@ void Runtime::tickWild(uint64_t now){
     else if(verb=="world"){wildWorld(what=="off"?std::optional<float>():std::optional<float>(float(num(1,1))));o<<"world "<<what<<" (was "<<(w.worldWas?*w.worldWas:-1.f)<<")";}
     else if(verb=="leap"){w.can=what!="off";if(w.can)w.tune.metres=num(1,80);w.tune.again=unsigned(num(2,0));w.tune.glide=num(3,0)>0;o<<"leap "<<what;}
     else if(verb=="press"){w.press=mod::leap::In();w.press.jump=true;w.press.yaw=num(2,0);w.press.pitch=num(3,0);w.pressUntil=now+uint64_t(num(1,1000));o<<"press "<<what;}
-    else if(verb=="toss"){const auto p=mod::puppet::readEntityPose(*sampler,anchorNow().entity);if(p.available){w.porter=anchorNow().entity;w.leaper.toss(p.position,{num(1,0),num(2,0),num(3,10)});mod::puppet::Transform t;t.position=p.position;t.rotation=facing(w.leaper.yaw());w.held=passengerApi.hold&&passengerApi.hold(w.porter,t);w.top=p.position[2];w.can=true;}o<<"toss held "<<w.held;}
+    else if(verb=="toss"){const auto p=mod::puppet::readEntityPose(*sampler,anchorNow().entity);if(p.available)wildToss(p.position,{num(1,0),num(2,0),num(3,10)});o<<"toss held "<<w.held;}
     else if(verb=="field"){if(what=="off")w.fields.clear();else if(const auto* k=mod::forcekinds::find(what)){mod::field::Field f;f.kind=k->id;f.at={num(2,0),num(3,0),num(4,0)};f.radius=num(5,k->radius);f.strength=num(6,k->strength);f.yaw=num(7,0);f.tilt=num(8,45);w.fields.push_back(f);}o<<"fields "<<w.fields.size();}
     else if(verb=="truck"){
         if(what=="wheels"){w.want.wheels=num(2,2);w.want.spring=num(3,1);w.want.torque=num(4,1);w.want.grip=num(5,1);}

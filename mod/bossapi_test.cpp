@@ -222,7 +222,7 @@ void checks(){
     {Run r;auto q=r.place(Kind::Quad,1,Behaviour::Hold);r.steps(150);r.g.entities.insert(q[0]);r.steps(5);
      r.look.porterKnown=true;r.look.porterAt={300,200,30};r.g.fights.erase(q[0]);r.g.entities.erase(q[0]);r.steps(4);
      CHECK(r.d.bosses().at(q[0]).state==State::Gone&&r.g.logged.find("with the porter 200 m from its point")!=std::string::npos);}
-    CHECK(heldTerritory(140)==HeldTerritoryM&&heldTerritory(260)==HeldTerritoryM&&heldTerritory(500)==500);
+    CHECK(heldTerritory(140)==HeldTerritoryM&&heldTerritory(260)==HeldTerritoryM&&heldTerritory(500)==500&&heldTerritory(140,true)==LedTerritoryM);
     CHECK(clampHeld(Kind::Ghost)&&clampHeld(Kind::Quad)&&!clampHeld(Kind::Whale)&&!clampHeld(Kind::Titan));
     {Run r;auto g=r.place(Kind::Ghost,1,Behaviour::Hold);CHECK(g.size()==1);r.steps(150);r.g.entities.insert(g[0]);r.steps(5);CHECK(r.g.count("anchor on")==1);}
     {Director d;std::string why;Placement p;p.kind=Kind::Titan;p.route={{0,0,0},{10,0,0},{10,10,0}};CHECK(d.place(p,why).size()==1&&d.bosses().begin()->second.route.size()==3);

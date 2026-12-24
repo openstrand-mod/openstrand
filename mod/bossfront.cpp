@@ -9,9 +9,9 @@ constexpr uint32_t Magic=0x31524944;   // "DIR1": a Director's state
 void putV(w::Out& o,const Vec3& v){for(double x:v)o.f64(x);}
 Vec3 getV(w::In& i){Vec3 v{};for(auto& x:v)x=i.f64();return v;}
 void putOpts(w::Out& o,const TrapOptions& t){o.u32(uint32_t(t.life));o.u32(uint32_t(t.encounter));o.u32(uint32_t(t.weather));o.u32(uint32_t(t.engage));
-    o.u32(uint32_t(t.dive));o.u32(uint32_t(t.fly));o.u8(t.calm);}
+    o.u32(uint32_t(t.dive));o.u32(uint32_t(t.fly));o.u8(t.calm);o.u8(t.led);}
 TrapOptions getOpts(w::In& i){TrapOptions t;t.life=int(i.u32());t.encounter=int(i.u32());t.weather=int(i.u32());t.engage=int(i.u32());
-    t.dive=int(i.u32());t.fly=int(i.u32());t.calm=i.u8()!=0;return t;}
+    t.dive=int(i.u32());t.fly=int(i.u32());t.calm=i.u8()!=0;t.led=i.u8()!=0;return t;}
 void putRoute(w::Out& o,const std::vector<Vec3>& r){o.u32(uint32_t(r.size()));for(const auto& v:r)putV(o,v);}
 std::vector<Vec3> getRoute(w::In& i){std::vector<Vec3> r;const uint32_t n=i.count(4096);for(uint32_t k=0;k<n&&i.ok;++k)r.push_back(getV(i));return r;}
 }

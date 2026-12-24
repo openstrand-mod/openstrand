@@ -875,6 +875,7 @@ namespace mod_runtime {
     std::string Runtime::keyName(unsigned vk){
         if((vk>='A'&&vk<='Z')||(vk>='0'&&vk<='9'))return std::string(1,char(vk));
         if(vk>=0x70&&vk<=0x87)return "F"+std::to_string(vk-0x6f);
+        switch(vk){case 0x20:return "Space";case 0x10:return "Shift";case 0x11:return "Ctrl";case 0x12:return "Alt";case 0x09:return "Tab";case 0x0d:return "Enter";case 0x1b:return "Esc";default:break;}
         std::ostringstream o;o<<"key 0x"<<std::hex<<vk;return o.str();}
     std::u16string Runtime::wide(const std::string& t){return unicode::units(t);}   // UTF-8: a name in a line may have any letters
     void Runtime::tickVehicleBodies(uint64_t now,bool gameContext){

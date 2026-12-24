@@ -14,11 +14,12 @@ std::optional<ba::Placement> of(const sr::Group& g,std::string& why){
      o.life=q.number("life",100);o.encounter=q.number("tar.encounter",0);o.engage=q.number("move.engage",0);
      if(q.has("weather"))o.weather=q.get("weather")=="off"?1:0;
      o.calm=q.get("aware")=="calm";
+     if(q.get("lead")=="ride"||q.get("lead")=="boss"){o.led=o.calm=true;o.engage=0;}
 #ifndef MUTANT_BOSSPLACE_DIVE_IGNORED
      if(q.has("kind.dive"))o.dive=q.get("kind.dive")=="true"?1:0;
 #endif
      if(q.has("kind.fly"))o.fly=q.get("kind.fly")=="true"?1:0;}
-    p.behaviour=g.p.behaviour==sr::Behaviour::Hold?ba::Behaviour::Hold:g.p.behaviour==sr::Behaviour::Toward?ba::Behaviour::Toward:ba::Behaviour::Roam;
+    p.behaviour=p.opts.led?ba::Behaviour::Roam:g.p.behaviour==sr::Behaviour::Hold?ba::Behaviour::Hold:g.p.behaviour==sr::Behaviour::Toward?ba::Behaviour::Toward:ba::Behaviour::Roam;
     return p;
 }
 sr::Backend backend(Director d){

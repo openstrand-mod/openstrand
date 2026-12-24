@@ -123,7 +123,7 @@ def monster(p):
     p.observe('it comes', 90, r'^SPAWNREG ', until=r'^SPAWNREG group \d+ ' + kind + r' ready'); p.sleep(6); wild(p, 'which there are', 'beast', 'list'); wild(p, 'this one', 'beast', 'take'); wild(p, 'its joints', 'beast', 'joints')
     wild(p, 'its own mind', 'beast', 'watch', 26000); p.sleep(10); p.shot(f'{kind}-own-1'); p.sleep(8); p.shot(f'{kind}-own-2'); p.sleep(9)
     wild(p, 'its mind sleeps', 'beast', 'sleep'); wild(p, 'watched', 'beast', 'watch', 40000); p.sleep(3); p.shot(f'{kind}-asleep')
-    wild(p, 'he leads it', 'beast', 'lead'); p.sleep(1.5); p.shot(f'{kind}-led'); p.pad('forward, a bend, a strike', 'key W 4000', 'key W+D 3000', 'click left', 'wait 2500', 'key W+SHIFT 4000', wait=False)
+    wild(p, 'he leads it', 'beast', 'lead'); p.sleep(1.5); p.shot(f'{kind}-led'); p.pad('forward, a bend, a strike', 'key W 4000', 'key W+D 3000', 'click L', 'wait 2500', 'key W+SHIFT 4000', wait=False)
     for name, after in (('walks', 2.5), ('turns', 3.2), ('strikes', 2.2), ('runs', 4)): p.sleep(after); p.shot(f'{kind}-{name}')
     p.sleep(3); wild(p, 'let go', 'beast', 'off')
 

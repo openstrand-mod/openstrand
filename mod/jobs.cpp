@@ -246,7 +246,10 @@ const Checkpoint* checkpointAt(const Job& j,const Point& p){for(auto& c:j.checkp
 bool outlastOf(const Job& j){for(auto& s:j.stages)for(auto& o:s.objectives)if(o.kind==ObjectiveKind::Outlast)return true;return false;}
 double tarLevel(const Job& j,uint64_t ms){
     const uint64_t wait=uint64_t(j.tar.wait)*1000;const double up=ms>wait?double(ms-wait)/60000*j.tar.rise:0;return j.start.at.y+std::min(double(j.tar.to),j.tar.from+up);}
-bool wild(const Job& j){if(!j.powers.none()||j.tar.on||outlastOf(j))return true;for(auto& c:j.checkpoints)if(c.gate.on)return true;for(auto& o:j.objects)if(!o.force.empty()||!o.machine.plain())return true;return false;}
+bool wild(const Job& j){if(!j.powers.none()||j.tar.on||outlastOf(j))return true;for(auto& c:j.checkpoints)if(c.gate.on)return true;const auto led=[](const Action& a){return a.kind==ActionKind::Spawn&&a.options.has("lead");};
+    for(auto& o:j.objects)if(!o.force.empty()||!o.machine.plain()||led(o.spawn))return true;
+    for(auto& t:j.triggers)for(auto& a:t.actions)if(led(a))return true;
+    return false;}
 const Objective* pointsOf(const Job& j,unsigned stage){if(stage<j.stages.size())for(auto& o:j.stages[stage].objectives)if(o.kind==ObjectiveKind::Points)return &o;return nullptr;}
 unsigned vehiclesOf(const Job& j){unsigned n=0;for(auto& o:j.objects)n+=!o.vehicle.empty();return n;}
 void adopt(Job& j){

@@ -47,6 +47,7 @@ inline const Def* table(size_t& n){
         {"life",Type::Int,"",10,1000,"100","","life (% of the kind's)","enemy"},
         {"damage",Type::Int,"",10,1000,"100","","damage to the porter (% of the kind's)","enemy"},
         {"mercy",Type::Bool,"",0,0,"false","","a catch never kills","enemy"},
+        {"lead",Type::Enum,"no|ride|boss",0,0,"no","titan,whale,octopus,quad,ghost","who leads it: its own mind, whoever climbs on its back (ride), or the player who is it (boss)","enemy"},
         {"weather",Type::Enum,"on|off",0,0,"on","","off: a catcher fight's own rain and fog kept off","enemy"},
         {"tar.encounter",Type::Int,"",10,2000,nullptr,"","the fight's tar radius (m)","enemy"},
         {"tar.annihilation",Type::Int,"",10,2000,nullptr,"","the fight's annihilation radius (m)","enemy"},
@@ -205,6 +206,7 @@ inline std::string check(const Options& o,const std::string& kind,spawnkinds::Be
 //   tar.structures  spare (the default): structures near the trap's point stay up in its tar (tarstructs.h, the
 //                structure tick's tar test answered 0 there); sink: the game's way (they sink, and rise when it ends)
 //   aware=calm, move.engage (bosses)  its AI asleep (MsgSleepAIIndividual) until hurt or the porter within engage
+//   lead         its AI asleep from the start and never woken: a player leads it (docs/design/wild.md, beast.h)
 //   kind.dive=false, kind.fly=false  the whale kept surfaced (EnableAutoSinking 0, SetRising 1) / out of flight (SetFlyMode 0)
 //   near         any enemy: the job glue puts its place that far ahead of whoever set it off, as it is brought
 //   yaw          guns, launchers, tanks and planes (humanat's facing)
@@ -237,6 +239,7 @@ inline std::string unbuilt(const Options& o,const std::string& kind,spawnkinds::
         else if(name=="tar.encounter")built=listed("whale,octopus,quad,ghost",kind);
         else if(name=="tar.structures")built=listed("titan,whale,octopus,quad,ghost",kind);   // sink: the game's own; spare (the default): tarstructs.h's hook
         else if(((name=="aware"&&value=="calm")||name=="move.engage")&&listed("titan,whale,octopus,quad,ghost",kind))built=true;
+        else if(name=="lead")built=listed("titan,whale,octopus,quad,ghost",kind);
         else if(name=="kind.dive"||name=="kind.fly")built=kind=="whale"&&value=="false";
         else if(name=="aware"||name=="move.mode"||name=="move.route"||name=="move.engage")built=listed(Walking,kind);   // the walking kinds' AI (spawnreg.h patrols, mod.cpp)
         else if(name.rfind("until.",0)==0||name.rfind("respawn.",0)==0||name.rfind("wave.",0)==0||name=="wait")built=true;

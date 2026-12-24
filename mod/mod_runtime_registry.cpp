@@ -1907,6 +1907,7 @@ namespace mod_runtime {
                     const auto dn=hits->hitDownAt.find(y.key);if(dn==hits->hitDownAt.end()||now-dn->second>=1500){hits->hitDownAt[y.key]=now;defeatCopy(y.key,m->second.actor,y.condition,now);++hitStat.downs;}}}
             if(!d->says.empty())hits->hitConds.hear(n.player,d->says,[this](uint64_t k){return trapAuth.of(k);},now);
             for(const auto& s:d->anim){const uint64_t bare=s.key&~mod::authority::EpochMask;
+                if(beastHear(n.player,s,now))continue;   // a monster that a player leads (docs/design/wild.md)
                 if(trapAuth.of(bare)!=n.player){++animState->animRefused;continue;}
                 auto& h=animState->animHeard[bare];
                 h.two=h.from==n.player&&h.at&&now-h.at<=AnimStaleMs;if(h.two){h.prev=h.s;h.prevAt=h.at;}
@@ -1963,7 +1964,7 @@ namespace mod_runtime {
                     std::memcpy(v.data()+3,m.shotAim.data(),16);sample.blocks.push_back({BlockShots,std::move(v)});animState->animShotsSaid+=m.shots;m.shots=0;}
                 if(auto ev=mod::animmsg::take(m.b.manager);!ev.empty()){animState->animEventsSaid+=ev.size();sample.blocks.push_back({BlockEvents,mod::animmsg::encode(ev)});}
                 animState->animBlocksSaid+=sample.blocks.size();out.push_back(std::move(sample));}
-            wbtSay(out);
+            wbtSay(out);beastSay(out);
             mod::enemyact::Payload pl;pl.anim=std::move(out);pl.hits=std::move(hitsOut);pl.acks=hits->hitRecv.acks(now);
             pl.says=hits->hitSpeak.due(now);
             {const bool flagsAble=mod::authority::ableOfFlags(cache.local.flags),own=ownAble();

@@ -192,7 +192,7 @@ unsigned ownCargo(const Job&);   // how many pieces of cargo the job brings
 unsigned vehiclesOf(const Job&);
 unsigned weatherOf(const Job&);
 unsigned forcesOf(const Job&);
-bool wild(const Job&);           // it has forces, machines, powers, gates or rising tar
+bool wild(const Job&);           // it has forces, machines, powers, gates, rising tar or monsters that are led
 bool outlastOf(const Job&);
 double tarLevel(const Job&,uint64_t ms);   // how high the tar stands so long after the run began (y up)
 // The checkpoint whose middle this is (Runner::target and afterNext name places): two gates may stand over one spot.

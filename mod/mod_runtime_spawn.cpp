@@ -41,6 +41,7 @@ namespace mod_runtime {
             if(now-st.since<2000)continue;   // the fight's actor bound to its components first (MsgSetGameActorId)
             mod::bossapi::Vec3 place{};sampler->readStrict(b.entity+ba::EntityPosition,place.data(),24);
             if(!st.applied){st.applied=true;st.at=place;st.checkAt=now+10000;std::string why;
+                if(b.opts.led)for(const auto& f:mod::multiboss::read(*sampler).fights)if(f.active&&f.entity==b.entity)keepTerritory(f.territory,b.kind,true);
                 if(b.kind!=ba::Kind::Titan){   // the private parameter: life, abandon distance (held: the porter may go 400 m), weather
                     const uint64_t c=ba::componentOf(*sampler,b.entity,ba::BaseComponentType,why);uint64_t P=0,actor=0;
                     if(c&&sampler->readStrict(c+ba::CompParam,&P,8)&&P&&sampler->readStrict(c+ba::CompActor,&actor,8)){
@@ -68,7 +69,7 @@ namespace mod_runtime {
                 const uint64_t c=[&]{std::string w;return ba::componentOf(*sampler,b.entity,ba::TitanDamageType,w);}();float s=0;
                 if(c&&sampler->readStrict(c+ba::TitanScale,&s,4)&&s!=st.scale){say(key,b,"life: the game wrote the damage scale again ("+std::to_string(s)+"); applied again");
                     st.scale0=s;st.scale=ba::titanScale(s,b.opts.life);*reinterpret_cast<float*>(c+ba::TitanScale)=st.scale;}}
-            if(st.asleep&&!st.woken){   // wake: hurt (the life bar below 100), or the porter within engage
+            if(st.asleep&&!st.woken&&!b.opts.led){   // wake: hurt (the life bar below 100), or the porter within engage
                 bool hurt=false;std::string w;
                 if(b.kind!=ba::Kind::Titan){const uint64_t c=ba::componentOf(*sampler,b.entity,ba::BaseComponentType,w);float l=100;if(c&&sampler->readStrict(c+ba::CompLife,&l,4))hurt=l<100;}
                 const auto a=anchorNow();double away=1e9;if(a.entity&&a.pose.available)away=std::hypot(a.pose.position[0]-place[0],a.pose.position[1]-place[1]);
@@ -643,22 +644,22 @@ namespace mod_runtime {
     uint8_t* Runtime::newParamPool(size_t n){   // committed read-write mod memory (the game reads it through the component)
         return mod::codepatch::dataPages(n);
     }
-    void Runtime::keepTerritory(uint64_t T,mod::bossapi::Kind k){
+    void Runtime::keepTerritory(uint64_t T,mod::bossapi::Kind k,bool led){
 #ifndef MOD_FAKE_NETWORK
         if(!T||!sampler||spawnerState->keptRadius.count(T))return;
         float r=0;if(!sampler->readStrict(T+mod::arenaload::TerritoryRadius,&r,4)||!std::isfinite(r)||r<=0)return;
-        const float want=float(mod::bossapi::heldTerritory(r));if(want<=r)return;
+        const float want=float(mod::bossapi::heldTerritory(r,led));if(want<=r)return;
         spawnerState->keptRadius[T]={r,k};*reinterpret_cast<float*>(T+mod::arenaload::TerritoryRadius)=want;
-        note(("BOSSAPI "+std::string(mod::bossapi::name(k))+" territory radius "+std::to_string(int(r))+" -> "+std::to_string(int(want))+" m while held (its fight ends when the porter leaves it)\n").c_str());
+        note(("BOSSAPI "+std::string(mod::bossapi::name(k))+" territory radius "+std::to_string(int(r))+" -> "+std::to_string(int(want))+" m while "+(led?"led":"held")+" (its fight ends when the porter leaves it)\n").c_str());
 #else
-        (void)T;(void)k;
+        (void)T;(void)k;(void)led;
 #endif
     }
     void Runtime::giveTerritories(mod::bossapi::Kind k){
         for(auto it=spawnerState->keptRadius.begin();it!=spawnerState->keptRadius.end();){
             if(it->second.second!=k){++it;continue;}
 #ifndef MOD_FAKE_NETWORK
-            float now=0;if(sampler&&sampler->readStrict(it->first+mod::arenaload::TerritoryRadius,&now,4)&&now==float(mod::bossapi::heldTerritory(it->second.first)))
+            float now=0;if(sampler&&sampler->readStrict(it->first+mod::arenaload::TerritoryRadius,&now,4)&&(now==float(mod::bossapi::heldTerritory(it->second.first))||now==float(mod::bossapi::heldTerritory(it->second.first,true))))
                 *reinterpret_cast<float*>(it->first+mod::arenaload::TerritoryRadius)=it->second.first;
 #endif
             it=spawnerState->keptRadius.erase(it);}}
