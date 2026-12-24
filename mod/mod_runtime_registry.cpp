@@ -675,6 +675,7 @@ namespace mod_runtime {
         for(const auto& [key,g]:spawnReg.groups()){
             const bool lying=syncAuthority(g)&&bodiesKept(g,now);   // beaten, its bodies still in the world: every game goes on showing them as the authority's lie
             if(g.state!=mod::spawnreg::State::Alive&&!lying)continue;
+            if(g.p.options.has("lead"))continue;   // a player leads it: his game says where it is (beastSay), and nobody else puts it anywhere
             auto t=steer->trapSteerByOwner.find(g.p.owner);if(t==steer->trapSteerByOwner.end())continue;
             const auto places=memberPlaces(key,g,snap);
             const bool owned=t->second.owner==config.playerId;
