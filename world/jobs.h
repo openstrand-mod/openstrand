@@ -11,7 +11,7 @@
 namespace world {
 namespace jobdoc {
 struct Document {
-    json::Value value;std::string canonical,digest,tier,rules;bool saves=false,fallback=false,swift=false;   // swift: people are far quicker in it than anywhere else (mod/jobs.h)
+    json::Value value;std::string canonical,digest,tier,rules;bool saves=false,fallback=false,shoot=false,swift=false;   // shoot: its players shoot each other; swift: people are far quicker in it than anywhere else (mod/jobs.h)
     double length=0; // metres on the ground
     json::Value traps; // the trap kinds it uses: boss_trap (open-world), mule_trap (alarm, mules_to), arena (the fallback), catcher, spawn
 };

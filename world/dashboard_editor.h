@@ -11,7 +11,7 @@
 namespace world {
 inline const char* jobEditorCore(){return R"JS('use strict';
 const JobEditorCore=(()=>{
-const L=Object.freeze({Format:5,FormatPlain:4,ObjectsMax:1000,BytesMax:65536,CheckpointsMax:200,AreasMax:64,StagesMax:32,ObjectivesMax:8,RestrictionsMax:16,TriggersMax:500,SongMax:999,NearMin:20,NearMax:400,ActionsMax:8,
+const L=Object.freeze({Format:6,FormatPlain:4,FormatWild:5,ObjectsMax:1000,BytesMax:65536,CheckpointsMax:200,AreasMax:64,StagesMax:32,ObjectivesMax:8,RestrictionsMax:16,TriggersMax:500,SongMax:999,NearMin:20,NearMax:400,ActionsMax:8,
  PathsMax:16,GiveMax:4,CornersMin:3,CornersMax:32,NameMax:48,TextMax:280,MessageMax:120,IdMax:16,AuthorKeyMax:128,AuthorNameMax:24,VersionMax:1000000,
  TeamMax:32,ZoneMin:2,ZoneMax:50,CircleMax:500,CasesMax:40,SecondsMax:43200,PenaltyMax:3600,EveryMin:10,RainMin:10,RainMax:600,MarkerMin:5,MarkerMax:600,
  MulesEastMax:50,MuleTrapMax:8,ReplayFirst:287,ReplayLast:298,SpreadMax:500,CountMax:8192,Quantum:0.25,WorldMax:200000,
@@ -146,7 +146,7 @@ function parseValue(v){
  for(const k of ['format','name','stages'])if(!has(v,k))bad('the job needs '+k);
  const j={format:whole(v.format,'format',0,1000),id:'',version:1,author:null,forkedFrom:null,name:'',text:'',modes:['coop','race'],pvp:null,powers:{leap:0,again:0,glide:false,size:100,giant:0},tar:null,teamMin:1,teamMax:8,
   start:{at:[0,0,0],radius:10,cases:0,give:[],countdown:true},route:null,paths:[],checkpoints:[],areas:[],objects:[],stages:[],finish:null,restrictions:[],triggers:[]};
- if(j.format<1||j.format>L.Format)bad('format must be 1 to 5');
+ if(j.format<1||j.format>L.Format)bad('format must be 1 to 6');
  j.format=L.Format;
  if(has(v,'id')){if(typeof v.id!=='string'||!jobId(v.id))bad('id must be 12 of a-z and 0-9, or local- and 8 hex digits');j.id=v.id;}
  j.version=wholeKey(v,'version','the job',1,L.VersionMax,1);
@@ -161,10 +161,10 @@ function parseValue(v){
  if(has(v,'content')&&v.content!==null)bad('content must be null for a player job');
  if(has(v,'pvp')&&v.pvp!==null){const p=v.pvp;only(p,'pvp',['actions','friendly_fire']);
   if(flag(p,'friendly_fire','pvp',false))bad('pvp.friendly_fire must be false: team members cannot hit each other');
-  if(!Array.isArray(p.actions)||p.actions.length>2)bad('pvp.actions lists shove and battery, each once (or none)');
-  const r={shove:false,battery:false},seen=new Set();
+  if(!Array.isArray(p.actions)||p.actions.length>3)bad('pvp.actions lists shove, battery and shoot, each once (or none)');
+  const r={shove:false,battery:false,shoot:false},seen=new Set();
   for(const a of p.actions){if(typeof a!=='string'||seen.has(a))bad('pvp.actions: each action once');seen.add(a);
-   if(a==='shove')r.shove=true;else if(a==='battery')r.battery=true;else bad('pvp.actions: unknown action');}
+   if(a==='shove')r.shove=true;else if(a==='battery')r.battery=true;else if(a==='shoot')r.shoot=true;else bad('pvp.actions: unknown action');}
   j.pvp=r;}
  if(has(v,'tar')&&v.tar!==null){const t=v.tar;only(t,'tar',['from','to','rise','wait','ground','spread']);const at=(k,d)=>has(t,k)?signedKey(t,k,'tar',-1000,3000):d;j.tar={from:at('from',-3),to:at('to',500),rise:0,wait:0,ground:false,spread:0};
   if(j.tar.to<=j.tar.from)bad('tar.to must be over tar.from');j.tar.ground=flag(t,'ground','tar',false);j.tar.spread=wholeKey(t,'spread','tar',0,6000,0);if(j.tar.spread&&j.tar.spread<10)bad('tar.spread is 0 or 10 to 6000 metres a minute');
@@ -203,7 +203,7 @@ function parseValue(v){
    j.checkpoints.push({id,at,radius:wholeKey(x,'radius','checkpoint '+id,L.ZoneMin,L.ZoneMax,10),name:textKey(x,'name','checkpoint '+id,L.NameMax,true,'')});
    if(has(x,'gate')){const g=x.gate,w='checkpoint '+id+'.gate';only(g,w,['yaw','tilt','up']);j.checkpoints[j.checkpoints.length-1].gate={yaw:wholeKey(g,'yaw',w,0,359,0),tilt:wholeKey(g,'tilt',w,0,90,0),up:wholeKey(g,'up',w,0,2000,30)};}}}
  if(has(v,'areas')){const l=v.areas;if(!Array.isArray(l)||l.length>L.AreasMax)bad('areas: at most 64');
-  for(const x of l){only(x,'areas',['id','circle','polygon','y','capture']);if(!has(x,'id'))bad('an area needs id');
+  for(const x of l){only(x,'areas',['id','circle','polygon','y','capture','side']);if(!has(x,'id'))bad('an area needs id');
    const a={id:ident(x.id,'areas.id'),circle:true,at:[0,0,0],radius:10,corners:[],band:false,low:0,high:0};fresh(a.id,'areas');const w='area '+a.id;
    if(has(x,'circle')===has(x,'polygon'))bad(w+' is a circle or a polygon');
    if(has(x,'circle')){if(has(x,'y'))bad(w+': y is for polygons');const c=x.circle;only(c,w+'.circle',['at','radius']);
@@ -213,6 +213,7 @@ function parseValue(v){
     if(has(x,'y')&&x.y!==null){const y=x.y;if(!Array.isArray(y)||y.length!==2)bad(w+'.y is [low, high]');a.band=true;a.low=coordinate(y[0],w+'.y');a.high=coordinate(y[1],w+'.y');
      if(a.high<=a.low)bad(w+'.y: high must be above low');}}
    if(flag(x,'capture',w,false))a.capture=true;
+   const side=wholeKey(x,'side',w,1,4,0);if(side){if(a.capture)bad(w+': a base is no capture zone');a.side=side;}
    j.areas.push(a);}}
  if(has(v,'objects')){const l=v.objects;if(!Array.isArray(l)||l.length>L.ObjectsMax)bad('objects: at most 1000');
   for(const x of l){if(!isObj(x)||!has(x,'id'))bad('an object needs id');
@@ -288,7 +289,7 @@ function parseValue(v){
   if(o.kind==='follow'&&!j.route)bad(w+': follow needs a route');
   if(o.kind==='deliver'){if(o.to==='finish'){if(!j.finish)bad(w+': deliver to the finish needs a finish');}else cp(o.to,w);}
   if(o.kind==='survive'&&o.area)area(o.area,w);
-  if(o.kind==='points'&&!j.checkpoints.length&&!j.areas.some(a=>a.capture)&&!j.triggers.some(t=>t.actions.some(a=>a.kind==='spawn'||a.kind==='boss_trap'||a.kind==='arena')))bad(w+': nothing gives points: add a capture zone, a checkpoint or enemies');
+  if(o.kind==='points'&&!j.checkpoints.length&&!shoots(j)&&!j.areas.some(a=>a.capture)&&!j.triggers.some(t=>t.actions.some(a=>a.kind==='spawn'||a.kind==='boss_trap'||a.kind==='arena')))bad(w+': nothing gives points: add a capture zone, a checkpoint or enemies');
   if(o.kind==='hold'){area(o.area,w);if(o.players>j.teamMax)bad(w+': hold needs more players than the team may have');}
   if(o.kind==='story')bad(w+': the story objective is for a story job');
   if(o.kind==='defeat'){let ok=false,spawn=false;
@@ -308,7 +309,7 @@ function parseValue(v){
  if(j.objects.filter(o=>o.weather).length>6)bad('objects: at most 6 of weather');
  if(j.objects.filter(o=>o.force).length>64)bad('objects: at most 64 forces');
  if(hasArms(j)&&j.objects.filter(o=>ARMS.includes(o.cargo)).length>60)bad('objects: at most 60 of arms and gear');
- j.format=isWild(j)||hasArms(j)?L.Format:L.FormatPlain;
+ j.format=formatOf(j);
  if(!j.id)j.id=localId(j);
  return j;}
 // The parser's verdict on a document: {job} or {why}.
@@ -369,6 +370,8 @@ const powered=j=>!!(j.powers&&(j.powers.leap||j.powers.glide||j.powers.size!==10
 const hasArms=j=>j.objects.some(o=>ARMS.includes(o.cargo));
 const led=o=>!!o&&!!o.options&&(o.options.lead==='ride'||o.options.lead==='boss');
 const isWild=j=>powered(j)||!!j.tar||j.objects.some(led)||j.triggers.some(t=>t.actions.some(led))||j.stages.some(s=>s.objectives.some(o=>o.kind==='outlast'))||j.checkpoints.some(c=>c.gate)||j.objects.some(o=>o.force||!plainMachine(o.machine));   // mod/jobs.cpp wild: only such a job is of format 5
+const shoots=j=>!!(j.pvp&&j.pvp.shoot);
+const formatOf=j=>shoots(j)||j.areas.some(a=>a.side)?L.Format:isWild(j)||hasArms(j)?L.FormatWild:L.FormatPlain;   // mod/jobs.cpp formatOf
 const machineJson=m=>plainMachine(m)?'':',"machine":{'+[m.jets?'"jets":'+m.jets:'',m.wings?'"wings":true':'',m.hover?'"hover":true':'',m.wheels!==10?'"wheels":'+m.wheels:'',m.train?'"train":'+m.train:'',m.changes?'"changes":true':''].filter(Boolean).join(',')+'}';
 const namesJson=(o,rules)=>rules?'':(o.name?',"name":'+q(o.name):'')+(o.group?',"group":'+q(o.group):'');
 const objectJson=(o,rules)=>o.force?'{"id":'+q(o.id)+',"asset":'+q(o.force)+',"at":'+pt(o.at)+',"radius":'+o.radius+',"strength":'+o.strength+(FORCES[o.force][4]?',"yaw":'+o.yaw:'')+(FORCES[o.force][5]?',"tilt":'+o.tilt:'')+namesJson(o,rules)+'}':o.weather?'{"id":'+q(o.id)+',"asset":'+q(o.weather)+',"at":'+pt(o.at)+',"radius":'+o.radius+(rules?'':(o.name?',"name":'+q(o.name):'')+(o.group?',"group":'+q(o.group):''))+'}':o.cargo?'{"id":'+q(o.id)+',"asset":'+q(o.cargo)+',"at":'+pt(o.at)+(ARMS.includes(o.cargo)?(o.count!==1?',"count":'+o.count:'')+(o.back?',"back":'+o.back:''):'')+(rules?'':(o.name?',"name":'+q(o.name):'')+(o.group?',"group":'+q(o.group):''))+'}':o.structure||o.vehicle?'{"id":'+q(o.id)+',"asset":'+q(o.structure||o.vehicle)+',"at":'+pt(o.at)+',"yaw":'+o.yaw+(o.lift?',"lift":'+o.lift:'')+(o.tilt?',"tilt":'+o.tilt:'')+machineJson(o.machine)+(rules?'':(o.name?',"name":'+q(o.name):'')+(o.group?',"group":'+q(o.group):''))+'}':'{"id":'+q(o.id)+',"asset":'+q(o.spawn)+',"count":'+o.count+',"at":'+pt(o.at)+',"behaviour":"'+o.behaviour+'","spread":'+o.spread
@@ -381,7 +384,7 @@ function actionsJson(l){const out=[];
   out.push('{"place":['+ids.map(q).join(',')+'],"where":"'+a.where+'"}');}
  return out.join(',');}
 function write(given,rules,id){const j=clone(given);j.objects=j.objects||[];adopt(j);
- let o='{"format":'+(isWild(j)||hasArms(j)?L.Format:Math.min(j.format,L.FormatPlain));
+ let o='{"format":'+(formatOf(j)>L.FormatPlain?formatOf(j):Math.min(j.format,L.FormatPlain));
  if(id)o+=',"id":'+q(j.id);
  if(!rules){o+=',"version":'+j.version+',"author":'+(j.author?authorJson(j.author):'null');
   o+=',"forked_from":'+(j.forkedFrom?'{"id":'+q(j.forkedFrom.id)+',"version":'+j.forkedFrom.version+',"author":'+authorJson(j.forkedFrom.author)+'}':'null');
@@ -392,8 +395,8 @@ function write(given,rules,id){const j=clone(given);j.objects=j.objects||[];adop
  o+=',"route":'+(j.route?'{"points":'+q(j.route.points)+',"width":'+j.route.width+',"must_follow":'+j.route.mustFollow+',"grace":'+j.route.grace+'}':'null');
  o+=',"paths":['+j.paths.map(x=>'{"id":'+q(x.id)+',"points":'+q(x.points)+',"mode":"'+x.mode+'"}').join(',')+']';
  o+=',"checkpoints":['+j.checkpoints.map(c=>'{"id":'+q(c.id)+',"at":'+pt(c.at)+',"radius":'+c.radius+',"name":'+q(c.name)+(c.gate?',"gate":{"yaw":'+c.gate.yaw+',"tilt":'+c.gate.tilt+',"up":'+c.gate.up+'}':'')+'}').join(',');
- o+='],"areas":['+j.areas.map(a=>a.circle?'{"id":'+q(a.id)+',"circle":{"at":'+pt(a.at)+',"radius":'+a.radius+'}'+(a.capture?',"capture":true}':'}')
-  :'{"id":'+q(a.id)+',"polygon":['+a.corners.map(k=>'['+num(k[0])+','+num(k[1])+']').join(',')+'],"y":'+(a.band?'['+num(a.low)+','+num(a.high)+']':'null')+(a.capture?',"capture":true}':'}')).join(',');
+ o+='],"areas":['+j.areas.map(a=>a.circle?'{"id":'+q(a.id)+',"circle":{"at":'+pt(a.at)+',"radius":'+a.radius+'}'+(a.capture?',"capture":true':'')+(a.side?',"side":'+a.side:'')+'}'
+  :'{"id":'+q(a.id)+',"polygon":['+a.corners.map(k=>'['+num(k[0])+','+num(k[1])+']').join(',')+'],"y":'+(a.band?'['+num(a.low)+','+num(a.high)+']':'null')+(a.capture?',"capture":true':'')+(a.side?',"side":'+a.side:'')+'}').join(',');
  o+='],"objects":['+j.objects.map(x=>objectJson(x,rules)).join(',');
  o+='],"stages":['+j.stages.map(s=>'{"id":'+q(s.id)+',"any":'+s.any+',"objectives":['+s.objectives.map(objectiveJson).join(',')+']}').join(',');
  o+='],"finish":'+(j.finish?'{"at":'+pt(j.finish.at)+',"radius":'+j.finish.radius+'}':'null');
@@ -402,7 +405,7 @@ function write(given,rules,id){const j=clone(given);j.objects=j.objects||[];adop
  o+='],"triggers":['+j.triggers.map(t=>'{"id":'+q(t.id)+',"when":'+whenJson(t.when)+(t.also&&t.also.length?',"also":['+t.also.map(whenJson).join(',')+']':'')+',"who":"'+t.who+'","once":'+t.once+',"every":'+t.every+(t.pick?',"pick":true':'')+',"do":['
   +actionsJson(t.actions)+']}').join(',');
  o+='],"pvp":';
- if(!j.pvp)o+='null';else{o+='{"actions":[';if(j.pvp.shove)o+='"shove"';if(j.pvp.battery)o+=(j.pvp.shove?',':'')+'"battery"';o+='],"friendly_fire":false}';}
+ if(!j.pvp)o+='null';else{o+='{"actions":[';if(j.pvp.shove)o+='"shove"';if(j.pvp.battery)o+=(j.pvp.shove?',':'')+'"battery"';if(j.pvp.shoot)o+=(j.pvp.shove||j.pvp.battery?',':'')+'"shoot"';o+='],"friendly_fire":false}';}
  if(j.tar)o+=',"tar":{"from":'+j.tar.from+',"to":'+j.tar.to+',"rise":'+j.tar.rise+',"wait":'+j.tar.wait+(j.tar.ground?',"ground":true':'')+(j.tar.spread?',"spread":'+j.tar.spread:'')+'}';
  if(powered(j))o+=',"powers":{"leap":'+j.powers.leap+',"again":'+j.powers.again+',"glide":'+j.powers.glide+(j.powers.size!==100?',"size":'+j.powers.size:'')+(j.powers.giant?',"giant":'+j.powers.giant:'')+'}';
  return o+'}';}
@@ -926,8 +929,8 @@ function jobPanel(j){
   row('Description',h('textarea',{rows:3,maxlength:L.TextMax,value:j.text,on:{change:ev=>edit(x=>{x.text=ev.target.value;})}})),
   h('div',{},h('span',{},'Modes '),...E.MODES.map(m=>chk(j.modes.includes(m),on=>edit(x=>{const set=new Set(x.modes);if(on)set.add(m);else set.delete(m);x.modes=E.MODES.filter(k=>set.has(k));}),{coop:'Convoy',race:'Race',hostile:'Hostile'}[m]))),
   row('Team size',num(j.teamMin,1,L.TeamMax,v=>edit(x=>{x.teamMin=v;})),h('span',{},' to '),num(j.teamMax,1,L.TeamMax,v=>edit(x=>{x.teamMax=v;})))];
- if(j.modes.includes('hostile')){const r=j.pvp||{shove:true,battery:false};
-  p.push(h('div',{},h('span',{},'Hostile contact '),chk(r.shove,on=>edit(x=>{x.pvp={shove:on,battery:(x.pvp||r).battery};}),'shove'),chk(r.battery,on=>edit(x=>{x.pvp={shove:(x.pvp||r).shove,battery:on};}),'drain the battery')));}
+ if(j.modes.includes('hostile')){const r=j.pvp||{shove:true,battery:false,shoot:false};
+  p.push(h('div',{},h('span',{},'Hostile contact '),chk(r.shove,on=>edit(x=>{x.pvp={...(x.pvp||r),shove:on};}),'shove'),chk(r.battery,on=>edit(x=>{x.pvp={...(x.pvp||r),battery:on};}),'drain the battery'),chk(!!r.shoot,on=>edit(x=>{x.pvp={...(x.pvp||r),shoot:on};}),'shoot each other')));}
  p.push(h('p',{class:'hint'},'Id '+(j.id||'local (made from the rules when saved)')+' · version '+j.version+(j.author?' · by '+j.author.name:'')+(j.forkedFrom?' · forked from '+j.forkedFrom.id:'')));
  p.push(h('div',{},btn('New job',()=>{draft=new E.Draft();state.message='';fit();render();}),btn('Undo',()=>{if(!draft.undo())state.message='Nothing to undo.';render();}),
   btn('Fork (make it mine)',()=>{const r=done(draft.fork());if(!r.error){state.message='Forked: an upload makes a new job that names the original.';render();}}),

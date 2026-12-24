@@ -1,5 +1,6 @@
 #include "runtime.h"
 #include "runtime_shots.h"
+#include "overlay.h"
 #include <sstream>
 #include "runtime_others.h"
 #include <cmath>
@@ -33,21 +34,10 @@ void Runtime::tickShots(uint64_t now){
     ss::setCapture(online);
     // Hostile mode's facts for the damage filter on our Sam: the filter drops every replayed hit unless hostile mode is on here.
     {mod::hostiledmg::Facts f;bool on=false;
-     if(jobGlue&&config.hostile){const auto h=jobGlue->hostile();on=h.optedIn&&h.hostileRun;f.optedIn=h.optedIn;f.hostileRun=h.hostileRun;f.running=h.running;f.inWorld=h.inWorld;f.down=h.down;f.safeZone=h.safeZone;f.level=h.damage;f.hitCap=h.hitCap;f.budget=h.budget;f.roundBlood=h.roundBlood;}
+     if(jobGlue&&config.hostile){const auto h=jobGlue->hostile();on=h.optedIn&&h.hostileRun;f.optedIn=h.optedIn;f.hostileRun=h.hostileRun;f.running=h.running;f.inWorld=h.inWorld;f.down=h.down;f.safeZone=h.safeZone;f.level=h.damage;f.hitCap=h.hitCap;f.budget=h.budget;}   // what a round costs is judged by shothit.h, not by where the game's own bullet went
      ss::setHostile(on,f);
-     // hostile_round_blood: the blood the filter promised for rounds that landed (its worker thread cannot call the game), taken off this player's own blood
-     // here on the game thread through the game's own blood setter (rescue.h), only in an active full run and never below a fifth of his blood.
-     const float loss=ss::takePendingBlood();
-     if(loss>0){
-         mod::shotaim::Gate g;g.optedIn=f.optedIn;g.hostileRun=f.hostileRun;g.running=f.running;g.inWorld=f.inWorld;g.down=f.down;g.safeZone=f.safeZone;g.level=f.level;
-         const bool play=cache.available&&!cache.gated&&!inEvent;
-         if(on&&mod::shotaim::active(g)&&play&&anchor.entity&&rescueReady()){
-             const uint64_t status=rescueApi->status(anchor.entity);float v=0,m=0;
-             if(status&&rescueApi->read(status,v,m)){
-                 if(const auto nv=mod::hostiledmg::bloodAfter(v,m,loss)){
-                     const bool ok=rescueApi->set(status,*nv);++st.bloodTaken;
-                     if(st.bloodTaken<=12){char b[200];std::snprintf(b,sizeof b,"HOSTILE round blood: %.1f -> %.1f (rounds took %.1f%s)\n",double(v),double(*nv),double(loss),ok?"":"; the game's setter refused");note(b);}}
-                 else ++st.bloodSkipped;}}}}
+     if(on&&f.level==mod::hostiledmg::Level::Full&&f.running&&f.inWorld&&anchor.pose.available&&anchor.pose.coherent)st.trail.put(ss::clock(),anchor.pose.position,(cache.local.flags&ds::Crouch)!=0);else st.trail.clear();
+     shotBlood(now);}
     // The aim at other players' bodies (shotaim.h): the camera and the bodies of the runners who can be hurt, published every tick while this
     // player's hostile run with full damage is under way (else withdrawn: ordinary play and co-op gunfire are never bent).
     {ss::AimView av;av.maxDegrees=double(config.hostileAimDegrees);bool want=false;size_t bodies=0;bool camera=false;
@@ -68,12 +58,13 @@ void Runtime::tickShots(uint64_t now){
                  camera=true;
                  {static uint64_t camLoggedAt=0;   // one line a second while the aim has a camera: the lab reads where the player looks (the placement of a rival in the smoke)
                   if(now>=camLoggedAt+1000){camLoggedAt=now;char b[240];std::snprintf(b,sizeof b,"SHOTAIM camera at %.3f %.3f %.3f fwd %.4f %.4f %.4f frame %llu\n",cam.at[0],cam.at[1],cam.at[2],fwd[0],fwd[1],fwd[2],(unsigned long long)cam.frame);note(b);}}
-                 av.t=st.aimFrameAt;for(int k=0;k<3;++k){av.cam.at[k]=cam.at[size_t(k)];av.cam.fwd[k]=fwd[k];}
+                 av.t=st.aimFrameAt;st.looks=std::atan2(fwd[0],fwd[1]);for(int k=0;k<3;++k){av.cam.at[k]=cam.at[size_t(k)];av.cam.fwd[k]=fwd[k];}
                  for(uint64_t id:jobGlue->rivalIds()){
                      const uint64_t body=otherBodies->entity(id);uint64_t flags=0;
                      if(!body||!sampler->read(body+mod::gear::Flags,&flags,8)||!(flags&mod::gear::FlagVisible))continue;
                      const auto pose=mod::puppet::readEntityPose(*sampler,body);if(!(pose.available&&pose.coherent))continue;
-                     mod::shotaim::Body b;b.id=id;for(int k=0;k<3;++k)b.base[k]=b.top[k]=pose.position[size_t(k)];b.base[2]+=mod::shotaim::BaseUpM;b.top[2]+=mod::shotaim::TopUpM;
+                     mod::shotaim::Body b;b.id=id;for(int k=0;k<3;++k)b.base[k]=b.top[k]=pose.position[size_t(k)];b.base[2]+=mod::shotaim::BaseUpM;
+                     const auto* seen=shownOf(id);b.top[2]+=seen&&(seen->render.state.flags&ds::Crouch)?mod::shothit::CrouchedMetres:mod::shotaim::TopUpM;   // over a wall they fire at nothing
                      av.bodies.push_back(b);}
                  const double cx=av.cam.at[0],cy=av.cam.at[1],cz=av.cam.at[2];
                  std::sort(av.bodies.begin(),av.bodies.end(),[&](const mod::shotaim::Body& a,const mod::shotaim::Body& b){
@@ -117,7 +108,7 @@ void Runtime::tickShots(uint64_t now){
         sr::Shot s;
         if(!ss::makeShot(rd,ss::registry(),c.rec,s))continue;
         if(!st.sendCap.take(c.ms))continue;
-        s.id=++st.nextId;s.weapon=weapon;s.magazine=magazine;
+        s.id=++st.nextId;s.weapon=weapon;s.magazine=magazine;s.target=c.target;if(c.target)st.atClock=mod::overlay::clock();
         if(weapon&&st.pull.first(c.ms,weapon))s.flags|=sr::Muzzle;
         const double age=clock-c.ms;s.ageMs=uint16_t(age<0?0:age>60000?60000:age);
         if(haveMe)ss::anchorShot(s,myRoot,myYaw);
@@ -144,6 +135,7 @@ void Runtime::tickShots(uint64_t now){
             ++st.heard;
             if(!src.dedupe.accept(s.id)){++st.dupes;continue;}
             if(!src.cap.take(double(now))){++st.rateDropped;continue;}
+            if(s.target==config.playerId)shotAt(n.player,s,now);
             st.pending.push(n.player,s,double(now));}}
     if(!online){st.pending=sr::Pending{};st.out.clear();}
     // ---- Replayed here: a few a tick, in turn, each from its shooter's drawn body ----
@@ -190,6 +182,32 @@ void Runtime::tickShots(uint64_t now){
         }
     }
 }
+// A round of that player's was turned onto this one's body when it was fired: did it hit him here?
+void Runtime::shotAt(uint64_t player,const mod::shotrules::Shot& s,uint64_t now){
+    namespace sh=mod::shothit;auto& st=*shotsState;const auto* run=jobGlue?jobGlue->runner():nullptr;if(!run)return;
+    const auto h=jobGlue->hostile();sh::Facts f;f.on=jobGlue->shoots()&&h.running&&h.inWorld&&!h.down&&!inEvent&&!jobBack.left(now);f.foe=run->foe(player);f.safe=h.safeZone||(st.backAt&&now<st.backAt+sh::ShelterMs);f.hitCap=h.hitCap;f.budget=h.budget;f.each=h.roundBlood;
+    sh::Round r;r.weapon=s.weapon;for(size_t i=0;i<3;++i){r.from[i]=s.origin[i];r.way[i]=double(s.dir[i]);}
+    if(const auto* o=shownOf(player)){const auto at=mod::puppet::fromState(o->render.state.position,o->render.state.yaw).position;r.shooter=at;f.shooterSafe=run->sheltered({at[0],at[2],at[1]});}
+    const auto ray=rays();const auto v=sh::judge(r,st.trail,f,st.hitBudget,mod::shotsync::clock(),[&](const sh::Vec3& a,const sh::Vec3& b){if(!ray)return true;const auto hit=ray(a,b,mod::groundz::WalkLayer);return !hit||hit->empty();});
+    ++st.judged[size_t(v.why)];
+    if(v.why==sh::Why::Hit){st.owed+=v.blood;st.hitBy=player;st.hitAt=now;st.hitFrom=r.from;}
+    if(++st.claimsNoted<=24||st.claimsNoted%50==0){char b[220];std::snprintf(b,sizeof b,"SHOTAT round of %llu, weapon %u: %s, %.2f m from him, %.0f m away, blood %.0f\n",(unsigned long long)player,unsigned(s.weapon),sh::name(v.why),v.metres,v.along,double(v.blood));note(b);}}
+// Who hit him last, a moment ago: his knock-out is that one's.
+uint64_t Runtime::shotLast(uint64_t now){auto& st=*shotsState;const uint64_t by=st.hitAt&&now<st.hitAt+8000?st.hitBy:0;st.hitAt=0;return by;}
+void Runtime::shotBack(uint64_t now){shotsState->backAt=now;}
+// For the picture: his hits and theirs.
+bool Runtime::shotPaint(mod::overlay::Scene& scene) const {
+    const auto& st=*shotsState;const double t=mod::overlay::clock();scene.fire={st.atClock,st.hurtClock,st.hurtTurn,st.hurtPart};return (st.atClock>0&&t<st.atClock+.4)||(st.hurtClock>0&&t<st.hurtClock+1.3);}
+// What they cost him, by the game's own setter. In a match he is brought back from the floor (comeback.h); anywhere else a fifth stays.
+void Runtime::shotBlood(uint64_t now){
+    auto& st=*shotsState;const float loss=st.owed;st.owed=0;(void)now;if(!(loss>0))return;
+    const auto me=anchorNow();if(!cache.available||cache.gated||inEvent||!me.entity||!rescueReady())return;
+    const uint64_t status=rescueApi->status(me.entity);float v=0,m=0;if(!status||!rescueApi->read(status,v,m)||!(m>1)||!(v>0))return;
+    const auto* run=jobGlue?jobGlue->runner():nullptr;const auto* p=run?mod::jobs::pointsOf(run->job(),run->stage()):nullptr;
+    const auto left=p&&p->back?std::optional<float>(std::max(1.f,v-loss)):mod::hostiledmg::bloodAfter(v,m,loss);if(!left){++st.bloodSkipped;return;}
+    const bool ok=rescueApi->set(status,*left);++st.bloodTaken;
+    if(me.pose.available){const double way=std::atan2(st.hitFrom[0]-me.pose.position[0],st.hitFrom[1]-me.pose.position[1])-st.looks;st.hurtTurn=float(std::atan2(std::sin(way),std::cos(way)));st.hurtPart=loss/m;st.hurtClock=mod::overlay::clock();}
+    if(st.bloodTaken<=24){char b[200];std::snprintf(b,sizeof b,"SHOTAT blood %.0f -> %.0f%s\n",double(v),double(*left),ok?"":"; the game's setter refused");note(b);}}
 void Runtime::tickThrows(uint64_t now){
     if(!config.shotSync||!crowd)return;
     auto& st=*shotsState;auto& th=st.throws;

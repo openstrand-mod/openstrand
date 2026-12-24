@@ -232,14 +232,14 @@ overlay::Catalogue Finder::catalogue(const Run& run,unsigned region,uint64_t now
         if(i.is==Item::Is::Along){k.name="Build with "+i.room->by;k.text="\""+i.room->name+"\" is being made right now. Fly over it and build along.";k.tag="Now";k.about=count(int64_t(i.room->building),"player builds","players build")+" it";k.icon=icons::People;k.tint=Green;k.verb="Build along";c.cards.push_back(k);continue;}
         if(i.is==Item::Is::Like){k.name="I liked it";k.text="Tell "+(i.job->author.empty()?std::string("its maker"):i.job->author)+", and put "+i.job->name+" further up for everyone.";k.icon=icons::Star;k.tint=Amber;k.verb="Like";c.cards.push_back(k);continue;}
         const auto& j=*i.job;const bool boss=j.tier=="boss";const std::string mode=i.want&&has(j.modes,i.want->mode.c_str())?i.want->mode:modeOf(j);
-        k.name=j.name;k.icon=j.match?icons::Capture:boss?icons::Skull:fight(j)?icons::Mule:mode=="race"?icons::Route:icons::Delivery;k.tint=j.match?Amber:fight(j)?Coral:Ice;
+        k.name=j.name;k.icon=j.shoot?icons::Rifle:j.match?icons::Capture:boss?icons::Skull:fight(j)?icons::Mule:mode=="race"?icons::Route:icons::Delivery;k.tint=j.match?Amber:fight(j)?Coral:Ice;
         k.tag=i.want&&i.want->team&&!i.wants?std::string("Under way"):i.wants?i.wants==1?i.want->event?std::string("Event"):i.want->name:std::to_string(i.wants)+" players":j.today?"Today":j.match?"Match":"";
         k.text=j.text.empty()?"By "+(j.author.empty()?std::string("a player"):j.author):j.text;
         k.about=i.want&&i.want->team&&!i.wants?count(int64_t(i.want->players),"player is","players are")+" in it, for "+count(int64_t(std::max<uint64_t>(1,(now-std::min(now,i.want->began))/60000)),"minute","minutes"):i.wants?(i.wants==1?i.want->event?std::string("Everyone on the server is invited"):i.want->name+" wants to play this now":std::to_string(i.wants)+" players want to play this now"):j.today?j.todayBest.empty()?std::string("The job of the day. Nobody has done it yet"):"The job of the day. Best so far: "+j.todayBest:"By "+(j.author.empty()?std::string("a player"):j.author);
-        std::vector<std::string> f{modeWord(mode),j.teamMin==j.teamMax?count(j.teamMax,"player","players"):std::to_string(j.teamMin)+" to "+std::to_string(j.teamMax)+" players"};
+        std::vector<std::string> f{j.shoot?std::string("Shoot-out"):modeWord(mode),j.teamMin==j.teamMax?count(j.teamMax,"player","players"):std::to_string(j.teamMin)+" to "+std::to_string(j.teamMax)+" players"};
         if(j.lengthM>=100)f.push_back(far(j.lengthM));
         if(boss)f.push_back("Boss");else if(fight(j))f.push_back("Enemies");
-        if(mode=="hostile")f.push_back("Players may shove you");
+        if(j.shoot)f.push_back("Players shoot each other");else if(mode=="hostile")f.push_back("Players may shove you");
         if(j.runs)f.push_back("Played "+count(j.runs,"time","times"));if(j.likes)f.push_back(count(j.likes,"like","likes"));if(!j.best.empty())f.push_back("Best: "+j.best);
         if(j.today){const auto h=(j.todayLeft+1800)/3600;f.push_back(h>1?std::to_string(h)+" h left today":"Its last hour");if(j.todayPlayers)f.push_back(count(j.todayPlayers,"player","players")+" today");}
         if(j.trial)f.push_back("Still being built");
@@ -269,7 +269,7 @@ overlay::Hint Finder::hint(const Run& run,uint64_t now) const {
         return h;
     case Is::Starting:case Is::Running:return h;
     default:break;}
-    if(const auto [w,j]=newest(now);w){h.on=true;h.ask=true;h.color=Green;h.text=w->event?j->name+" starts now":j->trial?w->name+" is building "+j->name+" and wants to try it":w->name+" wants to play "+j->name;h.sub="Join: you are taken to the start";return h;}
+    if(const auto [w,j]=newest(now);w){h.on=true;h.ask=true;h.color=Green;h.text=w->event?j->name+" starts now":j->trial?w->name+" is building "+j->name+" and wants to try it":w->name+" wants to play "+j->name;h.sub=std::string(j->shoot?"A shoot-out: players shoot each other. ":"")+"Join: you are taken to the start";return h;}
     if(run.is==Is::Over&&overAt_&&now<overAt_+AfterMs&&!last_.first.empty()){h.on=true;h.color=Ice;h.text="What next?";h.sub=liked_.count(last_.first)?"Again, or something else":"Again, like it, or something else";return h;}
     if(firstAt_&&now<firstAt_+HelloMs){h.on=true;h.color=Ice;h.text="Find something to play";const jobclient::Listed* day=nullptr;for(auto& j:jobs_)if(j.today)day=&j;h.sub=!here_.empty()?here_.size()==1?here_[0].name+" is here too":count(int64_t(here_.size()),"other is","others are")+" here":day?"Today: "+day->name:jobs_.empty()?std::string():count(int64_t(jobs_.size()),"job","jobs")+" on this server";}
     else if(firstAt_&&!build_.empty()&&now<firstAt_+2*HelloMs){h.on=true;h.color=Ice;h.key=build_;h.text="Build your own job";h.sub="Fly over the world and place anything";}

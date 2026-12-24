@@ -28,7 +28,7 @@ namespace mod::jobs {
 // count, place, behaviour, spread, options, and the player's name and group for it); a trigger's `place` action names
 // them. A document of formats 1 to 3 is read once more: a `spawn` action becomes an object with a `place` (objects
 // "o1", "o2", ... in the order met), and it is written as format 4 from then on.
-constexpr unsigned Format=5,FormatFirst=1,FormatPlain=4;   // 5 only for a job with forces, machines, powers, arms or gear: without them it is written as 4, so its rules keep their digest
+constexpr unsigned Format=6,FormatFirst=1,FormatPlain=4,FormatWild=5;   // 5 only for a job with forces, machines, powers, arms or gear, 6 for one with bases or players who shoot each other: without them it is written as 4, so its rules keep their digest
 constexpr size_t BytesMax=65536;                       // a document, UTF-8
 constexpr size_t CheckpointsMax=200,AreasMax=64,StagesMax=32,ObjectivesMax=8,RestrictionsMax=16,TriggersMax=500,ActionsMax=8;
 constexpr size_t ObjectsMax=1000,PathsMax=16,GiveMax=4,CornersMin=3,CornersMax=32,NameMax=48,TextMax=280,MessageMax=120,IdMax=16,AuthorKeyMax=128;
@@ -79,14 +79,17 @@ const char* pathModeName(PathMode);
 struct Path { std::string id,points;std::vector<Point> decoded;PathMode mode=PathMode::Loop; };
 struct Area { std::string id;bool circle=true;Point at;unsigned radius=10;std::vector<std::array<double,2>> corners;   // corners: x, z
               bool band=false;double low=0,high=0;
-              bool capture=false; };   // a capture zone: whoever holds it alone scores (ObjectiveKind::Points)
+              bool capture=false;      // a capture zone: whoever holds it alone scores (ObjectiveKind::Points)
+              unsigned side=0; };      // a base (docs/design/shootout.md): that side begins here and comes back here, and nobody is hurt in it. 0: none
+inline Point middle(const Area& a){if(a.circle)return a.at;Point c{0,a.band?a.low:a.at.y,0};for(auto& k:a.corners){c.x+=k[0]/double(a.corners.size());c.z+=k[1]/double(a.corners.size());}return c;}
 // Outlast: the last one who is still in it (where the stage has a Survive: whoever is when that is over). Alone it has no end.
 // Story: the story entry's own end (a story job only, in its first stage): an order completed, a replay's boss beaten.
 enum class ObjectiveKind : uint8_t { Reach, Follow, Deliver, Defeat, Survive, Hold, Story, Points, Outlast };
 // Points: the first to `cases` points, or the most when `seconds` are over (0: no end). A capture zone held alone gives a point a
 // second, a checkpoint 10 once, a trap beaten 25, a boss 100. In a convoy the points are everybody's together.
-constexpr unsigned PointsMin=10,PointsLimit=10000,PointsCheckpoint=10,PointsTrap=25,PointsBoss=100,SidesMax=4,BackDefault=8,BackMax=60;
+constexpr unsigned PointsMin=10,PointsLimit=10000,PointsCheckpoint=10,PointsTrap=25,PointsBoss=100,PointsKnock=20,SidesMax=4,BackDefault=8,BackMax=60;
 inline constexpr const char* SideNames[]={"Blue","Orange","Green","Purple"};   // the sides of a team match (Objective::sides: 0 everyone for himself, 2..4)
+inline constexpr uint32_t SideColors[]={0xffffb85a,0xff439fff,0xff8dd35f,0xffff8cb4};   // 0xAABBGGRR: a side on the scoreboard, on its base and in the world
 struct Objective {
     ObjectiveKind kind=ObjectiveKind::Reach;
     std::vector<std::string> checkpoints;bool order=true,all=false;   // reach; all: "by": "all"
@@ -171,7 +174,7 @@ struct Powers { unsigned leap=0,again=0;bool glide=false;unsigned size=100,giant
 struct Tar { bool on=false;int from=-3,to=500;unsigned rise=10,wait=20;bool ground=false;unsigned spread=0; };
 constexpr int TarLow=-1000,TarHigh=3000;constexpr unsigned TarRiseMax=600,TarWaitMax=3600,TarSpreadMin=10,TarSpreadMax=6000;
 constexpr double TarDeep=1.3,TarDrowned=4;constexpr uint64_t TarMs=1500;
-struct HostileRules { bool shove=true,battery=false; };   // explicit pvp rules always keep friendly fire off
+struct HostileRules { bool shove=true,battery=false,shoot=false; };   // explicit pvp rules always keep friendly fire off
 struct Job {
     unsigned format=FormatPlain;std::string id;unsigned version=1;std::optional<Author> author;std::optional<Fork> forkedFrom;
     std::string name,text;bool story=false;Content contentRef;   // story: "kind": "story" with "content"
@@ -202,6 +205,8 @@ bool wild(const Job&);           // it has forces, machines, powers, gates, risi
 unsigned gearOf(const Job&);     // its arms and gear, each player's own (cargokinds.h): how many things, not pieces
 bool outlastOf(const Job&);
 bool swift(const Job&);          // it has something that makes people quicker than any vehicle of the game: leaps, jets, forces, long legs, monsters to ride. What speed says of cheating does not hold in it
+bool shoots(const Job&);         // its players can shoot each other
+unsigned formatOf(const Job&);   // what it is written as
 bool bossOf(const Job&);         // one of the players is its monster (option lead=boss), and the others have to beat it
 double tarLevel(const Job&,uint64_t ms);   // how high the tar stands so long after the run began (y up)
 double tarSpread(const Job&,uint64_t ms);  // how far from the start it has come
@@ -265,8 +270,9 @@ Job storyJob(const StoryEntry&);
 // to the server.
 enum class EventKind : uint8_t { Started=1, Checkpoint=2, StageDone=3, Trigger=4, Delivered=5, ObjectiveDone=6, Breach=7,
                                  AreaIn=8, AreaOut=9, Finished=10, Failed=11, TrapLife=12, TrapCleared=13, TrapGone=14,
-                                 TrapDespawned=15, Points=16 };   // Points: the sender's points so far
-constexpr uint8_t EventKindLast=16;
+                                 TrapDespawned=15, Points=16, Out=17 };   // Points: the sender's points so far. Out: he is knocked out; by whom (playerTag), 0 nobody
+constexpr uint8_t EventKindLast=17;
+uint16_t playerTag(uint64_t player);   // a player's number in an event's argument: never 0
 inline bool trapSync(EventKind k){return k==EventKind::TrapLife||k==EventKind::TrapCleared||k==EventKind::TrapGone||k==EventKind::TrapDespawned;}
 // TrapLife: trigger 6 bits, member 3 bits (the first 8 boss members of a trap share their life), life 0..100 percent.
 constexpr unsigned TrapSharedMembers=8;
@@ -370,7 +376,8 @@ constexpr unsigned StoryTrigger=0xffff;                 // a story start's Dispa
 // `percent` (member >= 0), or give the trap's copy back (despawn; cause: TrapCleared, TrapGone or TrapDespawned, for
 // the log).
 struct TrapSync { unsigned trigger=0;int member=-1;float percent=100;bool despawn=false;EventKind cause=EventKind::TrapGone; };
-struct Out { std::vector<Note> notes;std::vector<Dispatch> actions;std::vector<TeamEvent> send;std::vector<TrapSync> traps;std::vector<unsigned> songs; };   // songs: what begins to play now in this game, 0 silence
+struct Knock { uint64_t who=0,by=0; };   // somebody of this run is knocked out, and whoever hit him last (0 nobody)
+struct Out { std::vector<Note> notes;std::vector<Dispatch> actions;std::vector<TeamEvent> send;std::vector<TrapSync> traps;std::vector<unsigned> songs;std::vector<Knock> knocks; };   // songs: what begins to play now in this game, 0 silence
 struct Breach { unsigned restriction=0;uint64_t ms=0;std::string why; };
 struct TrackPoint { uint64_t ms=0;Point at;bool vehicle=false,suspended=false,story=false,kept=false; };   // kept: never thinned out (either side of a gate)
 constexpr uint64_t TrackEveryMs=2000;constexpr size_t TrackPointsMax=1024;
@@ -441,6 +448,11 @@ public:
     unsigned sides() const;               // of the points match under way; 0 none
     unsigned side(uint64_t player) const; // the runners in the order of their ids, dealt out one by one
     unsigned side() const {return side(self_);}
+    const Area* base(uint64_t player) const;   // where he begins and comes back: his side's, or without sides one dealt out to him; nullptr: the job has none for him
+    const Area* base() const {return base(self_);}
+    bool sheltered(const Point&) const;        // in somebody's base
+    bool foe(uint64_t player) const;           // plays this run and is not of his side
+    void knocked(uint64_t by,uint64_t ms,Out&);// this player is knocked out: the others are told, and by whom
     std::optional<std::pair<Point,unsigned>> afterNext() const;   // the place after the one to go to, and its radius: where the way goes on
     bool has(unsigned checkpoint) const {return racing(mode_)?convoy_.reached(checkpoint,self_):convoy_.reachedAny(checkpoint);}   // it counts for him
     std::pair<unsigned,unsigned> sidePlace() const;   // his side's place, of how many with someone on them

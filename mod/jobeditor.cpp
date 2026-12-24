@@ -413,7 +413,7 @@ void Editor::changed(){
         if(const unsigned n=jobs::ownCargo(draft_);n&&draft_.finish){jobs::Objective o;o.kind=jobs::ObjectiveKind::Deliver;o.cases=std::min(n,jobs::CasesMax);o.to="finish";
             if(s.objectives.size()<jobs::ObjectivesMax)s.objectives.push_back(o);}
         // A points match is only about the points; a capture zone makes one of any job.
-        const auto* was=jobs::pointsOf(draft_);bool zones=false;for(auto& a:draft_.areas)zones|=a.capture;
+        const auto* was=jobs::pointsOf(draft_);bool zones=jobs::shoots(draft_);for(auto& a:draft_.areas)zones|=a.capture;
         if(was||zones){jobs::Objective o;if(was)o=*was;else{o.kind=jobs::ObjectiveKind::Points;o.cases=100;o.seconds=600;}s.objectives={o};}
         draft_.stages={s};}
     // What the menus change is a trigger's action: its object follows (jobs::adopt). An object no trigger places any more
@@ -833,11 +833,17 @@ std::optional<Result> Editor::settingEdit(const std::vector<std::string>& w,uint
     jobs::Objective* points=nullptr;if(!j.stages.empty())for(auto& o:j.stages[0].objectives)if(o.kind==jobs::ObjectiveKind::Points)points=&o;
     // ---- The job's ----
     if(k=="mode"){
-        if(value=="convoy")j.modes={M::Coop};else if(value=="race")j.modes={M::Race,M::Coop};else if(value=="hostile"){j.modes={M::Hostile,M::Race};if(!j.pvp)j.pvp=jobs::HostileRules{true,true};}else return refuse("mode convoy, race or hostile");
-        line=value=="convoy"?"played together":value=="race"?"a race: everyone for himself":"a hostile race: runners may shove and drain each other";}
+        if(value!="convoy"&&value!="race"&&value!="hostile"&&value!="shoot")return refuse("mode convoy, race, hostile or shoot");
+        if(value!="shoot"&&j.pvp&&j.pvp->shoot)j.pvp.reset();                    // nobody is shot in the others
+        if(value=="convoy")j.modes={M::Coop};else if(value=="race")j.modes={M::Race,M::Coop};else if(value=="hostile"){j.modes={M::Hostile,M::Race};if(!j.pvp)j.pvp=jobs::HostileRules{true,true};}
+        else{if(!managed_)return refuse("this job has its own stages");
+            j.modes={M::Hostile};j.pvp=jobs::HostileRules{true,false,true};unsigned sides=0;for(auto& a:j.areas)sides=std::max(sides,a.side);
+            if(!points){jobs::Objective o;o.kind=jobs::ObjectiveKind::Points;o.cases=200;o.seconds=600;o.sides=sides>1?sides:0;j.stages[0].objectives={o};}}
+        line=value=="convoy"?"played together":value=="race"?"a race: everyone for himself":value=="shoot"?"a shoot-out: players shoot each other, and whoever knocks one out has the points":"a hostile race: runners may shove and drain each other";}
     else if(k=="points"){
         if(!managed_)return refuse("this job has its own stages");
         bool zones=false;for(auto& a:j.areas)zones|=a.capture;
+        if(!*num&&jobs::shoots(j))return refuse("a shoot-out is played for points");
         if(!whole(0,jobs::PointsLimit)||(*num&&*num<int64_t(jobs::PointsMin)))return refuse("points: 0 for none, or 10 to 10000");
         if(!*num&&zones)return refuse("a capture zone needs points: delete the zone first");
         if(!*num)j.stages[0].objectives.clear();
@@ -966,7 +972,8 @@ std::optional<Result> Editor::settingEdit(const std::vector<std::string>& w,uint
             if(!(mark==setKey_&&now&&now<setAt_+1500&&!undo_.empty())){remember();}
             setKey_=mark;setAt_=now;draft_=scenejob::compose(draft_,s.objects());const auto held=selected_;changed();selected_=held;return done(*num?"comes back after "+value+" s":std::string("does not come back"));}
         if(k=="size"||k=="count"||k=="yaw"){if(!num)return refuse(k+" is a number");auto edit=sceneEdit({k=="yaw"?"face":k,value},now);return edit;}
-        if(k=="capture"){if(!whole(0,1))return refuse("capture: 0 or 1");any=s.change(keep,"",[&](scene::Object& o){if(o.kind==K::Area)o.asset=*num?"capture":"";});line=*num?"whoever holds it alone scores":"no longer a capture zone";}
+        if(k=="capture"){if(!whole(0,1))return refuse("capture: 0 or 1");any=s.change(keep,"",[&](scene::Object& o){if(o.kind==K::Area&&!scene::baseOf(o.asset))o.asset=*num?"capture":"";});line=*num?"whoever holds it alone scores":"no longer a capture zone";}
+        else if(k=="side"){if(!whole(1,int(jobs::SidesMax)))return refuse("side: 1 to 4");any=s.change(keep,"",[&](scene::Object& o){if(scene::baseOf(o.asset))o.asset="base"+value;});line=std::string("the base of ")+jobs::SideNames[size_t(*num)-1];}
         else if(k=="behaviour"&&value=="follow"){   // who walks comes for him from wherever he is (move.mode follow) and fights on his own from FollowEngageM on. Not alerted: that only searches (live wu1)
             any=s.change(keep,"",[&](scene::Object& o){if(o.kind!=K::Enemy||!scenejob::follows(o.asset))return;
                 o.behaviour="roam";o.options["move.mode"]="follow";o.options.erase("move.route");
@@ -992,7 +999,7 @@ std::optional<Result> Editor::settingEdit(const std::vector<std::string>& w,uint
             jobs::expand(j);line=std::string(d->name)+" "+(value=="-"?"as usual":value);}
         else return refuse("there is no setting "+k);
         if(!any)return done("nothing to change");
-        if(k=="capture"||k=="behaviour")j=scenejob::compose(j,s.objects());}
+        if(k=="capture"||k=="behaviour"||k=="side")j=scenejob::compose(j,s.objects());}
     if(!same)remember();
     draft_=j;changed();selected_=keep;setKey_=mark;setAt_=now;return done(line);
 }
@@ -1148,7 +1155,7 @@ std::optional<Result> Editor::sceneEdit(const std::vector<std::string>& w,uint64
         if(n.size()!=3)return refuse("put kit:ID X Y Z");
         std::vector<std::string> ids;unsigned enemies=0,cargo=jobs::ownCargo(draft_),gear=jobs::gearOf(draft_),cars=jobs::vehiclesOf(draft_),sky=jobs::weatherOf(draft_),forces=jobs::forcesOf(draft_);size_t areas=draft_.areas.size(),cps=draft_.checkpoints.size();
         for(auto o:k->things){using K=scene::Kind;
-            const bool known=o.kind==K::Area?o.asset.empty()||o.asset=="capture":o.kind==K::Checkpoint?true:o.kind==K::Weather?skykinds::find(o.asset)!=nullptr:o.kind==K::Force?forcekinds::find(o.asset)!=nullptr:o.kind==K::Vehicle?vehiclekinds::find(o.asset)!=nullptr:o.kind==K::Cargo?cargokinds::find(o.asset)!=nullptr:o.kind==K::Structure?jobs::standing(o.asset):[&]{const auto* e=spawnkinds::find(o.asset);return e&&spawnkinds::ready(*e);}();
+            const bool known=o.kind==K::Area?o.asset.empty()||o.asset=="capture"||scene::baseOf(o.asset):o.kind==K::Checkpoint?true:o.kind==K::Weather?skykinds::find(o.asset)!=nullptr:o.kind==K::Force?forcekinds::find(o.asset)!=nullptr:o.kind==K::Vehicle?vehiclekinds::find(o.asset)!=nullptr:o.kind==K::Cargo?cargokinds::find(o.asset)!=nullptr:o.kind==K::Structure?jobs::standing(o.asset):[&]{const auto* e=spawnkinds::find(o.asset);return e&&spawnkinds::ready(*e);}();
             if(!known)return refuse("this build cannot place the "+(o.asset.empty()?std::string("thing"):o.asset)+" in it");
             enemies+=o.kind==K::Enemy;cargo+=o.kind==K::Cargo&&!cargokinds::own(o.asset);gear+=o.kind==K::Cargo&&cargokinds::own(o.asset);cars+=o.kind==K::Vehicle;sky+=o.kind==K::Weather;forces+=o.kind==K::Force;areas+=o.kind==K::Area;cps+=o.kind==K::Checkpoint;
             const auto p=at(0);o.at={o.at.x+p.x,o.at.y+p.y,o.at.z+p.z};if(o.kind==K::Checkpoint&&(o.name.empty()||o.name.rfind("CP ",0)==0))o.name="CP "+std::to_string(cps);ids.push_back(s.place(o));}
@@ -1163,7 +1170,7 @@ std::optional<Result> Editor::sceneEdit(const std::vector<std::string>& w,uint64
             if(k==scene::Gate){o.asset=k;o.radius=float(gate::RadiusDefault);o.lift=int(gate::UpDefault)*10;   // put gate X Y Z [YAW [TILT UP]]
                 if(n.size()>=4)o.yaw=float(n[3]);if(n.size()==6){o.tilt=int(std::clamp(n[4],0.,double(gate::TiltMax)));o.lift=int(std::lround(std::clamp(n[5],0.,double(gate::UpMax))*10));}}
             o.name="CP "+std::to_string(draft_.checkpoints.size()+1);if(draft_.checkpoints.size()>=jobs::CheckpointsMax)return refuse("at most 200 checkpoints");}
-        else if(k=="capture"){o.kind=scene::Kind::Area;o.asset="capture";o.radius=20;if(draft_.areas.size()>=jobs::AreasMax)return refuse("at most 64 areas");}
+        else if(k=="capture"||scene::baseOf(k)){o.kind=scene::Kind::Area;o.asset=k;o.radius=k=="capture"?20:12;if(draft_.areas.size()>=jobs::AreasMax)return refuse("at most 64 areas");}
         else if(skykinds::find(k)){if(jobs::weatherOf(draft_)>=skykinds::Most)return refuse("at most 6 pieces of weather");
             if(draft_.objects.size()>=jobs::ObjectsMax)return refuse("at most 1000 things");
             o.kind=scene::Kind::Weather;o.asset=k;o.radius=float(skykinds::RadiusDefault);}
@@ -1252,6 +1259,10 @@ std::optional<Result> Editor::sceneEdit(const std::vector<std::string>& w,uint64
     draft_=scenejob::compose(draft_,s.objects(),&removed);draft_.paths.insert(draft_.paths.end(),routes.begin(),routes.end());if(managed_&&draft_.line)draft_.finish=finish;
     if(v=="put"&&w[1].rfind("song:",0)==0&&!s.selected().empty())scenejob::setSong(draft_,s.selected().front(),unsigned(std::atoi(w[1].c_str()+5)));
     if(v=="put"&&w[1]=="capture"&&draft_.modes==std::vector<jobs::Mode>{jobs::Mode::Coop}){draft_.modes={jobs::Mode::Race,jobs::Mode::Coop};what+="; whoever holds it alone scores";}
+    if(const unsigned side=v=="put"?scene::baseOf(w[1]):0){   // bases are for sides: as many as the highest of them
+        if(draft_.modes==std::vector<jobs::Mode>{jobs::Mode::Coop})draft_.modes={jobs::Mode::Race,jobs::Mode::Coop};
+        if(managed_&&side>1&&!draft_.stages.empty()){if(!jobs::pointsOf(draft_)){jobs::Objective o;o.kind=jobs::ObjectiveKind::Points;o.cases=200;o.seconds=600;draft_.stages[0].objectives={o};}
+            for(auto& o:draft_.stages[0].objectives)if(o.kind==jobs::ObjectiveKind::Points)o.sides=std::max(o.sides,side);}}
     changed();selected_=s.selected();if(v=="row"){fence_=selected_;fenceTo_=at(0);}
     if(!removed.empty())what+=". What hung on it is gone too";
     return done(what);

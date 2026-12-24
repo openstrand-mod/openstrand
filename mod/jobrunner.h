@@ -116,6 +116,7 @@ public:
     // Who started this run, told by the number of its team, which came with the start and is known to who came later as well; nullopt: none of these.
     std::optional<uint64_t> startedBy(const std::set<uint64_t>& others) const;
     void fall(const std::string& why,uint64_t now);   // he is out of the run (Runner::fall)
+    void knockedOut(uint64_t by);                     // he is knocked out, by whoever hit him last (0 nobody): the run is told
     bool mayHost() const {return host()==self_;}
     // A job from a paste string (DSJ1-), a route challenge (DSR1-) or a document; mode "coop", "race" or "" (the
     // job's first). false with `why`: unreadable, no such mode, or above what this server allows.
@@ -219,6 +220,7 @@ public:
     hostile::Facts hostile() const {return hostileFacts();}
     // The runners of this hostile race who can be hurt now (the ones the shove would pick among): not finished and not out.
     std::set<uint64_t> rivalIds() const;
+    bool shoots() const {return runner_&&runner_->mode()==jobs::Mode::Hostile&&hostileOk_&&hostileLevel_==hostiledmg::Level::Full;}   // the players of this run can shoot each other
 private:
     void handle(jobs::Out&,const jobaction::Facts&,uint64_t now,const jobs::Point& here);
     uint32_t nextTrapKey(){if(++trapKey_>0xffffff)trapKey_=1;return trapKey_;}

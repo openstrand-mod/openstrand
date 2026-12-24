@@ -14,11 +14,14 @@ namespace mod::hostiledmg {
 // How hard players can hurt each other: the server's rule hostile_damage. Stamina (what players were promised): a hit costs stamina
 // at most, never blood or cargo; replayed gunfire does nothing, because its damage message is dropped and the stamina path belongs to
 // the shove and to the strikes the victim's game decides itself. Full: replayed gunfire and strikes cost blood, within the caps below.
-enum class Level : uint8_t { Stamina, Full };
+// Job: what the job says (docs/design/shootout.md): full in a job whose players may shoot each other, stamina in every other. As a rule and as a consent
+// only: what applies in a run is one of the first two (of).
+enum class Level : uint8_t { Stamina, Full, Job };
 const char* levelName(Level);
-std::optional<Level> levelOf(const std::string&);   // "stamina", "full"; nullopt for anything else (an older server's silence is the caller's: stamina)
-// The level a player's consent allows: consent to full covers both; consent to stamina covers stamina only.
+std::optional<Level> levelOf(const std::string&);   // "stamina", "full", "job"; nullopt for anything else (an older server's silence is the caller's: stamina)
+// The level a player's consent allows: consent to full covers all; consent to what the job says covers that and stamina; consent to stamina covers stamina only.
 bool covers(Level consent,Level server);
+Level of(Level rule,bool jobShoots);
 constexpr float AmountCap=100.0f;               // the default of the server's hostile_hit_cap: one hit never takes more than this (the game's own tackle knock-down amount)
 constexpr float BudgetPerWindow=150.0f;         // the default of hostile_budget: all hostile hits together in BudgetWindowMs
 constexpr double BudgetWindowMs=1000.0;

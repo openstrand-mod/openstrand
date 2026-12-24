@@ -745,6 +745,7 @@ bool flycamAllowed(Runtime& r){return r.inWorldNow()&&!(r.cache.local.flags&(ds:
     }
     // A lethal hit in a points match: back at the start in seconds, not through the Seam (comeback.h).
     void Runtime::tickJobBack(uint64_t now){
+        tickJobBase(now);
         const mod::jobs::Runner* run=jobGlue?jobGlue->runner():nullptr;
         const auto* p=run&&run->state()==mod::jobs::State::Running?mod::jobs::pointsOf(run->job(),run->stage()):nullptr;
         mod::comeback::Seen s;s.match=p&&p->back&&!godmode.isOn();
@@ -754,7 +755,7 @@ bool flycamAllowed(Runtime& r){return r.inWorldNow()&&!(r.cache.local.flags&(ds:
         const auto entity=cache.available?anchorNow().entity:0;
         if(entity&&!(u.flagsKnown&&(u.flags&mod::jobs::FlagsAway)))s.porter=mod::godmode::porter(*sampler,entity);
         const auto& at=cache.local.position;s.at={at[0],at[2],at[1]};   // game axes
-        if(p){const auto& start=run->job().start.at;const double a=double(now/100%8)*0.785398;s.seconds=p->back;   // not all on one spot
+        if(p){const auto* base=run->base();const auto& start=base?mod::jobs::middle(*base):run->job().start.at;const double a=double(now/100%8)*0.785398;s.seconds=p->back;   // not all on one spot
             s.start={start.x+3*std::cos(a),start.z+3*std::sin(a),start.y};}
         const float blood=s.porter?s.porter->blood:0;const auto step=jobBack.step(s,now);
         if(step.word&&!(godApi->word&&godApi->word(s.porter->params+mod::godmode::FlagWord,*step.word)))noteLimited("jobback-word",10000,"JOBBACK the flags were not written");
@@ -762,9 +763,20 @@ bool flycamAllowed(Runtime& r){return r.inWorldNow()&&!(r.cache.local.flags&(ds:
         if(step.fill&&godApi->blood)godApi->blood(s.porter->life,s.porter->full);
         if(step.move){mod::puppet::Transform t;t.position=*step.move;t.position[2]=jobGround(*step.move)+0.3;t.rotation={1,0,0,0,1,0,0,0,1};
             if(!movePorter(t,true))noteLimited("jobback-move",10000,"JOBBACK he could not be moved");}
-        if(step.out){std::ostringstream o;o<<"JOBBACK out (blood "<<blood<<") at "<<s.at[0]<<" "<<s.at[1]<<" "<<s.at[2]<<": back in "<<s.seconds<<" s\n";note(o.str().c_str());}
-        if(step.back)note("JOBBACK plays on\n");
+        if(step.out){std::ostringstream o;o<<"JOBBACK out (blood "<<blood<<") at "<<s.at[0]<<" "<<s.at[1]<<" "<<s.at[2]<<": back in "<<s.seconds<<" s\n";note(o.str().c_str());
+            jobGlue->knockedOut(shotLast(now));}
+        if(step.back){note("JOBBACK plays on\n");shotBack(now);}
     }
+    // The run is on: whoever has a base is set down in it, once, his face to the middle of it all.
+    void Runtime::tickJobBase(uint64_t now){
+        const auto* run=jobGlue?jobGlue->runner():nullptr;const auto* base=run&&run->state()==mod::jobs::State::Running?run->base():nullptr;(void)now;
+        if(!base||jobBaseRun==jobGlue->serial()||!inWorldNow()||!anchorNow().entity)return;
+        jobBaseRun=jobGlue->serial();
+        const auto at=mod::jobs::middle(*base);const auto& to=run->job().start.at;unsigned n=0;for(const auto id:run->players())n+=id<config.playerId;
+        const double turn=double(n)*2.399963,wide=std::min(4.,base->circle?base->radius*.6:4.),yaw=std::atan2(to.x-at.x,to.z-at.z);const float c=float(std::cos(yaw)),s=float(std::sin(yaw));   // each a place of his own
+        mod::puppet::Transform t;t.position={at.x+wide*std::cos(turn),at.z+wide*std::sin(turn),at.y};t.position[2]=jobGround(t.position)+.3;t.rotation={c,-s,0,s,c,0,0,0,1};
+        note((std::string("JOBBASE ")+base->id+(movePorter(t,true)?": he begins there\n":": he could not be moved\n")).c_str());
+        jobSay("This is your base. Nobody is hurt in it.");}
     // Where a thing of a job really stands: the ground here when the job's height is a little under or over it (another game, a
     // height typed or rounded). Live jm3: crates 1 m under it fell out of the world. A roof well above the place is not its ground.
     double Runtime::jobGround(const std::array<double,3>& at){

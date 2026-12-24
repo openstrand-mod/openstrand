@@ -107,7 +107,7 @@ const auto* x=spawnkinds::find(k.id);
     if(x){if(x->limit>1)v={"How many","Spread"};int ways=0;for(auto b:{spawnkinds::Behaviour::Roam,spawnkinds::Behaviour::Hold,spawnkinds::Behaviour::Toward})ways+=spawnkinds::allows(*x,b);ways+=scenejob::follows(k.id);if(ways>1)v.push_back("What it does");
         for(auto& q:Options)if(offered(q,k.id,{},spawnkinds::allows(*x,spawnkinds::Behaviour::Roam)?spawnkinds::Behaviour::Roam:spawnkinds::Behaviour::Hold))v.push_back(q.label);}
     else if(k.shelf=="Vehicles")v={"Facing","Jets","Wings","Hovers","Wheels"};else if(k.shelf=="Structures")v={"Facing"};else if(cargokinds::own(k.id))v={"How many","Comes back after"};else if(const auto* fk=forcekinds::find(k.id)){v={"Size","Strength"};if(fk->aimed)v.push_back("Facing");if(fk->id==forcekinds::Id::Pad)v.push_back("Steepness");}else if(sceneryShelf(k.shelf)){const auto* f=scenerykinds::family(k.id.substr(5));v={f?"Which of "+std::to_string(f->count):"Which one","Facing","Height","Tilt","In a row"};}else if(k.shelf=="Weather")v={"Size"};else if(k.id=="patrol")v={"At the end of it"};else if(k.id=="message")v={"The words","Size"};else if(k.shelf=="Songs")v={"Which song","Size"};else if(k.shelf=="The job"||k.shelf=="Compete")v={"Size"};
-    if(k.id!="patrol"&&k.id!="message"&&k.id!="start"&&k.id!="finish"&&k.id!="capture")v.push_back("Name");
+    if(k.id!="patrol"&&k.id!="message"&&k.id!="start"&&k.id!="finish"&&k.id!="capture"&&!scene::baseOf(k.id))v.push_back("Name");
     std::string s;for(auto& i:v)s+=(s.empty()?"":"|")+i;return s;}
 }
 namespace { std::vector<Song>& known(){static std::vector<Song> v;return v;} bool stale=false;
@@ -148,6 +148,7 @@ std::vector<Kind>& table(){
             {"start:cannon","Cannonballs","Three cannons, three landing places. Whoever misses walks.","Wild",Mortar,Ice,"Begin with"},
             {"start:train","The long train","One truck, ten floating wagons, and bends. The delivery is not the hard part.","Wild",Truck,Ice,"Begin with"},
             {"start:teams","Team battle","Two teams, three zones. Hold more of them than the others.","Compete",People,Ice,"Begin with"},
+            {"start:shootout","Shoot-out","Two sides, a base for each, weapons in both and cover between them. Whoever knocks somebody out has the points.","New",Rifle,Ice,"Begin with"},
             {"start:capture","Capture match","A zone to hold in a storm, with cover around it.","Compete",Capture,Ice,"Begin with"},
             {"start:ambush","Ambush","A quiet road, until someone walks into the wrong place.","",Warn,Ice,"Begin with"},
             {"start:waves","Last stand","A watchtower, a shelter, and MULEs who keep coming.","",Mule,Ice,"Begin with"},
@@ -159,6 +160,8 @@ std::vector<Kind>& table(){
             {"gate","Sky gate","A ring in the air that everyone has to go through. It floats before you: fly the course and leave one at every turn.","Wild",Hoop,Ice,"The job"},
             {"area","Area","Link enemies with it: they come when someone walks in.","",Layers,Ice,"The job"},{"message","Message","Words shown to whoever walks in here.","",Message,Ice,"The job"},{"start","Start","Where the job begins.","",Flag,Ice,"The job"},
             {"capture","Capture zone","A point a second for whoever holds it alone.","",Capture,Amber,"Compete"},
+            {"base1","Blue base","The blue side begins here and comes back here. Nobody is hurt in it.","New",Shield,jobs::SideColors[0],"Compete"},{"base2","Orange base","The orange side begins here and comes back here. Nobody is hurt in it.","New",Shield,jobs::SideColors[1],"Compete"},
+            {"base3","Green base","The green side begins here and comes back here. Nobody is hurt in it.","New",Shield,jobs::SideColors[2],"Compete"},{"base4","Purple base","The purple side begins here and comes back here. Nobody is hurt in it.","New",Shield,jobs::SideColors[3],"Compete"},
             {"scene:camp","MULE camp","Tents, crates and sandbags, and six MULEs who live there.","",Tent,Mint,"Scenes"},
             {"scene:street","Dead street","Ruins on both sides, wrecks and rubble between them.","",Ruin,Mint,"Scenes"},
             {"scene:yard","Container yard","Lanes and corners: good cover for a match.","",Container,Mint,"Scenes"},
@@ -320,6 +323,9 @@ void dress(std::vector<Part>& v,const std::string& id){
     else if(id=="start:race"){put("assh_vhcl_p018",92,-3,45);put("assh_vhcl_p021",152,6,120);put("assh_vhcl_p023",208,12,20);}
     else if(id=="start:capture"){int turn=0;for(auto [a,b]:{std::pair{-10,-12},{10,12}}){put("assh_cntn_b101_c001",a,b,turn);put("assh_cntn_b101_c004",a,-b,turn);turn=90;}for(int a:{-22,22})for(int b:{-6,6})put("assh_sdbg_b002_c016",a,b,0);}
     else if(id=="start:teams"){put("assh_cntn_b101_c001",-7,-9,90);put("assh_cntn_b101_c004",-7,9,90);put("assh_cntn_b101_c002",9,-10,0);put("assh_cntn_b101_c006",9,10,0);for(int s:{-85,85})for(int i=-1;i<=1;++i)put("assh_sdbg_b002_c016",20,s+i*7,i*12+(i<0?360:0));}
+    else if(id=="start:shootout"){   // the same for both sides: sandbags before each base, containers for lanes, walls to go round
+        for(int s:{-1,1}){const int back=s<0?0:180;for(int i:{-1,0,1})put("assh_sdbg_b002_c016",s*36,i*9,90);put("assh_cntn_b101_c001",s*20,s*-13,0);put("assh_cntn_b101_c004",s*20,s*-19,90);put("assh_cntn_b101_c002",s*9,s*8,90);put("ruin_wall_p002",s*24,s*20,back+90);put("mnmd_rbbl_b104_c001",s*13,s*30,0);put("assh_vhcl_p018",s*5,s*-26,back+35);}
+        put("assh_cntn_b101_c006",0,-4,0);put("assh_sdbg_b002_c016",0,16,0);}
     else if(id=="start:waves")ring(v,0,0,20,8);
     else if(id=="start:heist")around(v,"camp",112,0);
     else if(id=="start:dead")around(v,"street",55,0);
@@ -406,6 +412,11 @@ std::vector<Part> bare(const std::string& id){
         shot(9,0,0,180);l.push_back({"checkpoint",165,10,{"set size 18"}});shot(172,10,60,220);l.push_back({"checkpoint",275,190,{"set size 16"}});shot(280,196,300,260);l.push_back({"finish",400,-20,{"set size 14"}});l.push_back({"",0,0,{"sel none","set mode race"}});return l;}
     if(id=="start:train")return {{"start",0,0,{}},{"truck",12,0,{"set train 10"},0},{"checkpoint",140,30,{"set size 15"}},{"checkpoint",230,-60,{"set size 15"}},{"checkpoint",350,40,{"set size 15"}},{"finish",480,0,{"set size 25"}},{"",0,0,{"sel none"}}};
     if(id=="start:capture")return {{"start",-60,0,{}},{"capture",0,0,{"set size 25"}},{"shelter",0,-45,{}},{"watchtower",0,45,{}},{"storm",0,0,{"set size 150"}},{"",0,0,{"sel none","set mode race","set points 100","set minutes 10"}}};
+    if(id=="start:shootout"){
+        std::vector<Part> l{{"start",0,-52,{}}};
+        for(int s:{-1,1}){const double b=s*52;l.push_back({s<0?"base1":"base2",b,0,{}});l.push_back({"rifle",b-s*3,-4,{"set count 3","set refill 30"}});l.push_back({"handgun",b-s*3,4,{"set count 3","set refill 30"}});l.push_back({"shotgun",b+s*3,-6,{"set refill 45"}});l.push_back({"blood_bag",b+s*3,6,{"set count 2","set refill 60"}});}
+        l.push_back({"blood_bag",0,4,{"set count 2","set refill 45"}});l.push_back({"rifle",2,-14,{"set refill 45"}});
+        l.push_back({"",0,0,{"sel none","set mode shoot","set teams 2","set points 200","set minutes 8","set back 5"}});return l;}
     if(id=="start:teams")return {{"start",-90,0,{}},{"capture",0,0,{"set size 20"}},{"capture",30,-85,{"set size 15"}},{"capture",30,85,{"set size 15"}},{"shelter",-10,-30,{}},{"shelter",-10,30,{}},{"truck",-80,-14,{}},{"truck",-80,14,{}},{"",0,0,{"sel none","set mode race","set teams 2","set points 250","set minutes 10"}}};
     if(id=="start:waves")return {{"start",0,0,{}},{"watchtower",8,-14,{}},{"shelter",4,14,{}},{"generator",-12,0,{}},{"rifle_rubber",4,3,{"set refill 60"}},{"bola_gun",4,-3,{"set refill 60"}},{"stun_bombs",-4,4,{"set count 3","set refill 45"}},{"mule",90,0,{"set count 2","set opt.wave.count 4","set opt.wave.every 45"}},{"patrol",45,4,{}},{"patrol",9,3,{"set route once"}},{"mule",-20,-90,{"set count 2","set opt.wave.count 3","set opt.wave.every 60"}},{"patrol",-12,-45,{}},{"patrol",-3,-9,{"set route once"}},{"",0,0,{"sel none","set points 100","set minutes 10"}}};
     if(id=="start:heist")return {{"start",-20,0,{}},{"bola_gun",-15,4,{}},{"smoke_grenades",-15,-4,{"set count 2"}},{"metals",120,0,{}},{"ceramics",123,4,{}},{"resins",117,-4,{}},{"watchtower",105,-18,{}},{"mule",112,10,{"set count 3","set size 14"}},{"mule",135,-12,{"set count 2"}},{"truck",85,40,{}},{"finish",-20,60,{"set size 15"}},{"",0,0,{"sel none"}}};
@@ -461,7 +472,7 @@ std::vector<Setting> settings(const jobeditor::Editor& e){
     Rows r;const auto& j=e.draft();using M=jobs::Mode;using K=scene::Kind;
     if(e.selected().empty()){
         const auto* p=jobs::pointsOf(j);auto rule=[&](jobs::Rule x)->const jobs::Restriction*{for(auto& y:j.restrictions)if(y.rule==x)return &y;return nullptr;};
-        r.choice("Played as","mode",j.has(M::Hostile)?"hostile":j.modes.front()==M::Race?"race":"convoy",{{"convoy","A convoy"},{"race","A race"},{"hostile","A hostile race"}},"A convoy works together. In a race everyone is for himself; hostile lets them shove each other.");
+        r.choice("Played as","mode",j.has(M::Hostile)?jobs::shoots(j)?"shoot":"hostile":j.modes.front()==M::Race?"race":"convoy",{{"convoy","A convoy"},{"race","A race"},{"hostile","A hostile race"},{"shoot","A shoot-out"}},"A convoy works together. In a race everyone is for himself; hostile lets them shove each other, and in a shoot-out they shoot each other.");
         if(e.managed()){
             r.number("Points to win","points",p?int(p->cases):0,0,1000,"","Zones, checkpoints, enemies and bosses give points. 0: no points.",p&&p->cases>=500?100:p&&p->cases>=100?50:10);r.v.back().look.value=p?std::to_string(p->cases):"Off";
             if(p)r.choice("Teams","teams",std::to_string(p->sides),{{"0","None"},{"2","Two"},{"3","Three"},{"4","Four"}},"Sides are dealt out when it starts, and a side's points count together.");
@@ -529,7 +540,9 @@ std::vector<Setting> settings(const jobeditor::Editor& e){
             facing("Which way it is gone through. Either side counts.");r.number("Tilt","tilt",o->tilt,0,int(gate::TiltMax),"\xc2\xb0","How steeply the way through leads up. 90\xc2\xb0 lies flat: jump through it.",5,o->tilt!=0);}
         song(o->id,"It begins for each player who reaches this checkpoint.");break;}
     case K::Area:{const bool tune=scenejob::songAt(j,o->id)>0;const char* begins="It begins for each player who walks in.";if(tune)song(o->id,begins);   // what it is there for comes first
-        size("Size",2,500,"From its middle to its edge.");r.toggle("Capture zone","capture",o->asset=="capture","Whoever holds it alone scores a point a second.");if(!tune)song(o->id,begins);break;}
+        size("Size",2,500,"From its middle to its edge.");
+        if(const unsigned side=scene::baseOf(o->asset)){r.choice("Whose it is","side",std::to_string(side),{{"1","Blue"},{"2","Orange"},{"3","Green"},{"4","Purple"}},"In a match with sides. Without sides everyone is dealt a base.");if(!tune)song(o->id,begins);break;}
+        r.toggle("Capture zone","capture",o->asset=="capture","Whoever holds it alone scores a point a second.");if(!tune)song(o->id,begins);break;}
     case K::Weather:size("Size",int(skykinds::RadiusMin),int(skykinds::RadiusMax),"How far it reaches.");break;
     case K::Structure:if(const auto* k=scenerykinds::find(o->asset)){   // scenery: which one, then how it stands
             const auto& f=scenerykinds::familyOf(*k);const size_t at=scenerykinds::lookOf(*k);auto other=[&](size_t i){return "set look "+scenerykinds::asset(scenerykinds::Kinds[f.first+i%f.count]);};
@@ -646,7 +659,7 @@ overlay::Scene Painter::paint(const View& v){
         if(air&&!one)forceart::gate(s,o.at,std::max(2.,double(o.radius)),{true,unsigned((std::lround(o.yaw)%360+360)%360),unsigned(std::max(0,o.tilt)),unsigned(std::max(0,o.lift/10))},edge,w,on?&v.eye:nullptr);
         if(quiet||air);else if(o.corners.empty()){
             const bool zone=o.kind==K::Area||o.kind==K::Weather||o.kind==K::Force;const double r=o.kind==K::Patrol?1.2:o.kind==K::Cargo?1.2:std::max(o.kind==K::Enemy?3.0:1.5,double(o.radius));
-            ring(o.id,p,r,edge,w,zone?(o.asset=="capture"?6.f:o.kind==K::Weather?0.f:o.kind==K::Force?1.6f:3.f):o.kind==K::Checkpoint||o.kind==K::Start||o.kind==K::Finish?2.5f:0.f,on||aimed);}
+            ring(o.id,p,r,edge,w,zone?(o.asset=="capture"?6.f:scene::baseOf(o.asset)?4.f:o.kind==K::Weather?0.f:o.kind==K::Force?1.6f:3.f):o.kind==K::Checkpoint||o.kind==K::Start||o.kind==K::Finish?2.5f:0.f,on||aimed);}
         else{overlay::Line l;l.color=edge;l.width=w;l.closed=true;for(auto& q:o.corners)l.points.push_back({o.at.x+q[0],o.at.z+q[1],o.at.y+0.1});s.lines.push_back(l);}
         if(!quiet&&(o.kind==K::Structure||o.kind==K::Vehicle)){const double a=o.yaw*3.14159265358979/180,m=std::max(3.f,o.radius);overlay::Line l;l.color=edge;l.width=w;l.arrow=true;l.points={{p[0]+m*.4*std::sin(a),p[1]+m*.4*std::cos(a),p[2]+.2},{p[0]+m*1.35*std::sin(a),p[1]+m*1.35*std::cos(a),p[2]+.2}};s.lines.push_back(l);}
         if(o.kind==K::Force)if(const auto* f=forcekinds::find(o.asset)){const auto i=o.options.find("strength");forceart::draw(s,{f->id,p,double(o.radius),i==o.options.end()?double(f->strength):std::atof(i->second.c_str()),double(o.yaw),double(o.tilt)},edge,w,ground_);}
@@ -694,12 +707,12 @@ overlay::Scene Painter::paint(const View& v){
         const auto p=at(v.aim.at);
         if(whole(held->id)||together(held->id)){for(auto& part:parts(held->id)){const auto* k=find(part.what);if(!k||scenerykinds::is(part.what))continue;   // scenery is seen itself
             const auto on=spot(part,v.aim.at,v.heading);overlay::Label l;l.at={on.x,on.z,p[2]+1};l.icon=k->icon;l.color=k->tint;l.text=k->name;l.weight=0;s.labels.push_back(l);overlay::Ring g;g.at=l.at;g.at[2]-=1;g.radius=2.5;g.color=(k->tint&0xffffff)|0x90000000;s.rings.push_back(g);}}
-        else{double r=2;if(auto* b=buildkinds::find(held->id))r=b->radius;else if(auto* q=scenerykinds::find(hand.held()))r=q->radius();else if(auto* c=vehiclekinds::find(held->id))r=c->radius;else if(held->id=="capture")r=20;else if(held->id=="area")r=30;else if(held->shelf=="Songs")r=25;else if(held->id=="message"||held->id=="checkpoint"||held->id=="finish"||held->id=="start")r=10;else if(skykinds::find(held->id))r=skykinds::RadiusDefault;else if(auto* x=spawnkinds::find(held->id))r=std::max(3.0,x->spread);
+        else{double r=2;if(auto* b=buildkinds::find(held->id))r=b->radius;else if(auto* q=scenerykinds::find(hand.held()))r=q->radius();else if(auto* c=vehiclekinds::find(held->id))r=c->radius;else if(held->id=="capture")r=20;else if(scene::baseOf(held->id))r=12;else if(held->id=="area")r=30;else if(held->shelf=="Songs")r=25;else if(held->id=="message"||held->id=="checkpoint"||held->id=="finish"||held->id=="start")r=10;else if(skykinds::find(held->id))r=skykinds::RadiusDefault;else if(auto* x=spawnkinds::find(held->id))r=std::max(3.0,x->spread);
             overlay::Ring g;g.at=p;g.radius=float(r);g.color=(held->tint&0xffffff)|0xa0000000;g.width=2;s.rings.push_back(g);}}
     for(auto i=rims_.begin();i!=rims_.end();)i=alive.count(i->first)?std::next(i):rims_.erase(i);
     // The job, and whether it can be played.
     s.title=d.name;const auto* p=jobs::pointsOf(d);
-    s.chips.push_back(d.has(jobs::Mode::Hostile)?overlay::Chip{"Hostile race",Bolt,Coral}:d.modes.front()==jobs::Mode::Race?overlay::Chip{"Race",Speed,Amber}:overlay::Chip{"Convoy",People,Ice});
+    s.chips.push_back(d.has(jobs::Mode::Hostile)?overlay::Chip{jobs::shoots(d)?"Shoot-out":"Hostile race",jobs::shoots(d)?Rifle:Bolt,Coral}:d.modes.front()==jobs::Mode::Race?overlay::Chip{"Race",Speed,Amber}:overlay::Chip{"Convoy",People,Ice});
     if(p)s.chips.push_back({"First to "+std::to_string(p->cases),Trophy,Gold});
     if(p&&p->sides)s.chips.push_back({std::to_string(p->sides)+" teams",People,Mint});
     if(p&&p->seconds)s.chips.push_back({std::to_string(p->seconds/60)+" min",Clock,White});else for(auto& r:d.restrictions)if(r.rule==jobs::Rule::TimeLimit)s.chips.push_back({std::to_string(r.seconds/60)+" min",Clock,White});

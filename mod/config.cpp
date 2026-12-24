@@ -1111,11 +1111,11 @@ Config parseConfig(const std::string& s) {
     c.hostile=boolean("hostile",c.jobs);
 #endif
     if(values.count("hostile_key")){auto k=number("hostile_key");if(k>0xfe)throw std::runtime_error("hostile_key must be a virtual-key code 0..254 (0: off)");c.hostileKey=unsigned(k);}
-    // hostile_damage: the level of hurt this player opted in to (hostiledmg.h Level): `stamina`, the default, or `full`. A server whose
+    // hostile_damage: the level of hurt this player opted in to (hostiledmg.h Level): `stamina`, the default, `job` (what a job says, of which the finder tells before it is loaded) or `full`. A server whose
     // rule is above it switches this player's hostile mode off (jobclient.cpp apply).
     c.hostileDamage=optional("hostile_damage","stamina");
 #ifndef MUTANT_CONFIG_HOSTILE_DAMAGE
-    if(c.hostileDamage!="stamina"&&c.hostileDamage!="full")throw std::runtime_error("hostile_damage must be stamina or full");
+    if(c.hostileDamage!="stamina"&&c.hostileDamage!="full"&&c.hostileDamage!="job")throw std::runtime_error("hostile_damage must be stamina, job or full");
     if(values.count("hostile_damage")&&!c.hostile)throw std::runtime_error("hostile_damage requires hostile");
 #endif
     // hostile_aim_degrees: the most a round of this player's is turned onto another player's body (shotaim.h), 1..90, default 45.

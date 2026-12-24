@@ -33,6 +33,11 @@ bool Painter::paint(const Facts& f,overlay::Scene& s){
         if(a.circle)ring("zone"+std::to_string(i),p,r,c,inside?1.2f:5.f,z.who==Who::Fought||z.who==Who::Mine);
         else{overlay::Line l;l.color=c;l.width=3;l.closed=true;for(auto& q:a.corners)l.points.push_back({a.at.x+q[0],a.at.z+q[1],a.at.y+0.1});s.lines.push_back(std::move(l));}
         if(!inside)label(p,3.5,name+(f.ready?"":z.who==Who::Fought?": contested":z.who==Who::Mine?": yours":z.who==Who::Rival?z.teams?std::string(": ")+jobs::SideNames[z.side%jobs::SidesMax]:": taken":": free"),metres(p,r),c,icons::Flag,1);}
+    // The sides' bases, each in its colour.
+    for(size_t i=0;i<f.job->areas.size();++i){const auto& a=f.job->areas[i];if(!a.side||!a.circle)continue;
+        const auto p=at(a.at);const double r=a.radius;if(away(p)-r>FarMetres)continue;const bool mine=f.base&&f.base->id==a.id,inside=away(p)<r;const uint32_t c=cards::sideColor(a.side-1);
+        ring("base"+std::to_string(i),p,r,c,inside?.6f:2.5f,mine);
+        if(!inside)label(p,3.5,mine?std::string("Your base"):std::string(jobs::SideNames[(a.side-1)%jobs::SidesMax])+" base",metres(p,r),c,icons::Shield,mine?1:0);}
     // The places that pull: each with what it does, its name while he is outside of it.
     for(auto& o:f.job->objects){if(o.force.empty())continue;
         const auto l=forceart::look(o);if(away(l.at)-l.radius>FarMetres)continue;

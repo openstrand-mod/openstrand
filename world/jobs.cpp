@@ -96,7 +96,7 @@ void bestTracks(std::vector<Jobs::Run>& rows){
     std::set<std::string> any,seen;for(auto& r:rows){const bool first=any.insert(r.mode).second,sure=r.verdict=="verified"&&seen.insert(r.mode).second;if(!first&&!sure)r.track=Value();}}
 // Event kinds by name, in mod::jobs::EventKind's order (1..11), and the points of a match (16); the traps' (12..15) stay in the convoy.
 bool eventKind(const std::string& k){
-    for(const char* n:{"started","checkpoint","stage","trigger","delivered","objective","breach","area_in","area_out","finished","failed","points"})if(k==n)return true;
+    for(const char* n:{"started","checkpoint","stage","trigger","delivered","objective","breach","area_in","area_out","finished","failed","points","out"})if(k==n)return true;
     return false;}
 std::string newId(uint64_t n){const char* digits="0123456789abcdefghjkmnpqrstvwxyz";std::string out(12,'0');for(size_t i=12;i>0;){out[--i]=digits[n&31];n>>=5;}return out;}
 // A player's name as a job document, a run and a convoy row take it (mod::route::nameText: 1..24 characters
@@ -300,7 +300,7 @@ Value Jobs::listingLocked(const Policy& p,const std::string& query,bool geometry
         return a->id<b->id;});
     auto out=Value::object(),list=Value::array();out.set("format",1);out.set("policy",policyView(p));
     for(const auto* e:sorted){const auto& v=e->versions.back();const auto& d=v.doc.value;auto row=Value::object();
-        row.set("id",e->id);row.set("version",d.get("version"));row.set("digest",v.doc.digest);row.set("name",d.get("name"));row.set("text",d.get("text"));row.set("author",e->name);row.set("modes",d.get("modes"));row.set("team",d.get("team"));row.set("tier",v.doc.tier);row.set("rules_text",v.doc.rules);row.set("traps",v.doc.traps);row.set("saves",v.doc.saves);row.set("length_m",v.doc.length);row.set("runs",e->runs);row.set("likes",int64_t(e->likes.size()));row.set("published",v.when);
+        row.set("id",e->id);row.set("version",d.get("version"));row.set("digest",v.doc.digest);row.set("name",d.get("name"));row.set("text",d.get("text"));row.set("author",e->name);row.set("modes",d.get("modes"));row.set("team",d.get("team"));row.set("tier",v.doc.tier);row.set("rules_text",v.doc.rules);row.set("traps",v.doc.traps);row.set("saves",v.doc.saves);row.set("length_m",v.doc.length);row.set("runs",e->runs);row.set("likes",int64_t(e->likes.size()));row.set("published",v.when);if(v.doc.shoot)row.set("shoot",true);
         {const auto& start=d.get("start");if(start.isObject()){row.set("at",start.get("at"));if(start.has("region"))row.set("region",start.get("region"));}}
         {const auto b=board(p,e->id,v.doc.digest,3);row.set("best",b.get("board"));if(b.has("ladder"))row.set("ladder",b.get("ladder"));}
         if(geometry){row.set("start",d.get("start"));row.set("finish",d.get("finish"));row.set("route",d.get("route"));row.set("checkpoints",d.get("checkpoints"));row.set("areas",d.get("areas"));}
@@ -312,7 +312,7 @@ Value Jobs::listingLocked(const Policy& p,const std::string& query,bool geometry
         // The drafts tried with others: their own list, so that a game that does not know them never offers one.
         auto trials=Value::array();
         for(const auto& [account,t]:trials_){if(now-t.at/1000>TrialSeconds)continue;const auto& d=t.doc.value;auto row=Value::object();
-            row.set("id",t.id);row.set("version",int64_t(1));row.set("digest",t.doc.digest);row.set("name",d.get("name"));row.set("text",d.get("text"));row.set("author",t.name);row.set("modes",d.get("modes"));row.set("team",d.get("team"));row.set("tier",t.doc.tier);row.set("traps",t.doc.traps);row.set("length_m",t.doc.length);
+            row.set("id",t.id);row.set("version",int64_t(1));row.set("digest",t.doc.digest);row.set("name",d.get("name"));row.set("text",d.get("text"));row.set("author",t.name);row.set("modes",d.get("modes"));row.set("team",d.get("team"));row.set("tier",t.doc.tier);row.set("traps",t.doc.traps);row.set("length_m",t.doc.length);if(t.doc.shoot)row.set("shoot",true);
             const auto& start=d.get("start");if(start.isObject()){row.set("at",start.get("at"));if(start.has("region"))row.set("region",start.get("region"));}
             trials.push(row);}
         out.set("trials",trials);

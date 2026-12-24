@@ -11,7 +11,7 @@ bool Runtime::placesPaint(mod::overlay::Scene& scene){
     if(!run||(run->state()!=St::Running&&run->state()!=St::Ready)){arenaCamera=0;arenaPainter.reset();return false;}
     placesLook();if(!arenaCamera)return false;
     if(!arenaPainter)arenaPainter=std::make_unique<mod::arena::Painter>([this](double x,double y,double z){const auto g=groundUnder(x,y,z);return g.found&&std::fabs(g.z-z)<60?double(g.z):z;});
-    mod::arena::Facts f;f.job=&run->job();f.ready=run->state()==St::Ready;f.zones=run->zones();f.next=run->target();f.then=run->afterNext();f.tour=tourAt!=0;f.eye=arenaEye;
+    mod::arena::Facts f;f.job=&run->job();f.ready=run->state()==St::Ready;f.zones=run->zones();f.next=run->target();f.then=run->afterNext();f.tour=tourAt!=0;f.eye=arenaEye;f.base=run->base();
     if(f.next){if(const auto* c=mod::jobs::checkpointAt(*f.job,f.next->second))f.nextRadius=c->radius;else if(f.job->finish&&mod::route::ground(f.job->finish->at,f.next->second)<1)f.nextRadius=f.job->finish->radius;}
     return arenaPainter->paint(f,scene);
 }
@@ -102,6 +102,7 @@ void Runtime::tickCards(uint64_t now){
             f.peril=run->tarLine({at[0],at[1],at[2]});if(run->inTar())f.near=1;else if(const auto t=run->tar();t.level||t.radius){const auto& from=run->job().start.at;const double m=t.radius?mod::route::ground(from,mod::jobs::Point{at[0],at[1],at[2]})-*t.radius:at[1]-*t.level;f.near=float(std::clamp(1-m/(t.radius?80.:15.),0.,.9));}
             f.gap=rivalSaid;f.ahead=rivalAhead;f.reason=run->reason();f.verdict=jobGlue->verdictText();for(auto& x:jobGlue->field())f.rows.push_back({x.name,x.done,x.ms,x.finished,x.out,x.mine});
             scene->run=mod::cards::run(f);scene->play=true;const auto& r=scene->run;key="run|"+r.clock+"|"+r.under+"|"+r.step+"|"+r.sub+"|"+std::to_string(int(r.life*200))+"|"+r.place+"|"+std::to_string(r.done)+"|"+r.gap+"|"+r.big+"|"+r.small+"|"+r.peril;for(auto& x:r.field)key+="|"+x.name+x.text;}}
+    if(config.overlay&&world&&!inEvent&&!pauseOnlyNow&&jobGlue&&jobGlue->shoots()&&shotPaint(*scene)){scene->play=true;key+=(key.empty()?"fire|":"+fire|")+std::to_string(int(scene->fire.hit*20))+"|"+std::to_string(int(scene->fire.hurt*20));}
     // Three, two, one: until the start and a moment past it.
     if(const auto* run=config.overlay&&world&&!inEvent&&!pauseOnlyNow&&jobGlue?jobGlue->runner():nullptr){
         const uint64_t go=jobGlue->goAt();const double at=mod::overlay::clock();

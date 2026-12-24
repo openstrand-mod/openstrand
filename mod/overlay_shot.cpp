@@ -73,7 +73,8 @@ int main(int n,char** a){
     if(what=="ghost")s.hand.hold("start:race");
     overlay::Scene card;bool carded=true;
     if(what=="host"||what=="guest"){cards::TitleFacts t;t.group=t.shared=true;t.focus="itm_continue";t.groupKey="F4";t.statusKey="F5";if(what=="host"){t.host=true;t.here={"Visiting Sam"};}else{t.hostSeen=t.hostWaits=true;t.hostName="Host Sam";t.here={"Host Sam"};}card.greeting=cards::title(t);}
-    else if(what=="match"||what=="out"||what=="won"){cards::MatchFacts m;m.job="Hold the hill";m.sides=true;m.rows={{"Orange",1,64,false},{"Blue",0,41,true}};m.to=100;m.timed=true;m.leftMs=252000;m.zone=cards::MatchFacts::Zone::Holding;
+    else if(what=="match"||what=="out"||what=="won"||what=="fire"){cards::MatchFacts m;m.job="Hold the hill";m.sides=true;m.rows={{"Orange",1,64,false},{"Blue",0,41,true}};m.to=100;m.timed=true;m.leftMs=252000;m.zone=cards::MatchFacts::Zone::Holding;
+        if(what=="fire"){card.fire={11.93,11.8,1.9f,.12f};card.play=true;}
         if(what=="out"){m.out=5;m.outOf=8;}if(what=="won"){m.over=m.won=true;m.timed=false;m.rows={{"Blue",0,100,true},{"Orange",1,64,false}};m.outcome="Your side wins, 100 points to 64.";}card.score=cards::match(m);card.play=true;
         // Its places on the ground (arena.h): the zone he holds, one the others have, one nobody has.
         static jobs::Job j;j.start.at={0,100,-40};auto zone=[&](double x,double z,unsigned r){jobs::Area z_;z_.id="z"+std::to_string(j.areas.size());z_.at={x,100,z};z_.radius=r;z_.capture=true;j.areas.push_back(z_);};zone(0,-48,16);zone(-48,14,14);zone(52,30,14);

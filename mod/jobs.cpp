@@ -260,6 +260,9 @@ bool wild(const Job& j){if(!j.powers.none()||j.tar.on||outlastOf(j))return true;
     for(auto& o:j.objects)if(!o.force.empty()||!o.machine.plain()||led(o.spawn))return true;
     for(auto& t:j.triggers)for(auto& a:t.actions)if(led(a))return true;
     return false;}
+bool shoots(const Job& j){return j.pvp&&j.pvp->shoot;}
+unsigned formatOf(const Job& j){bool bases=false;for(auto& a:j.areas)bases|=a.side!=0;return bases||shoots(j)?Format:wild(j)||gearOf(j)?FormatWild:FormatPlain;}
+uint16_t playerTag(uint64_t id){id^=id>>32;id^=id>>16;const auto t=uint16_t(id*0x9e37u);return t?t:uint16_t(1);}
 bool swift(const Job& j){
     if(j.powers.leap||j.powers.glide||j.powers.giant||j.powers.size>100)return true;
     const auto led=[](const Action& a){return a.kind==ActionKind::Spawn&&a.options.has("lead");};
@@ -301,7 +304,7 @@ std::optional<Job> parse(const std::string& s,std::string* why,bool draft){
         for(auto k:{"format","name","stages"})if(!v.has(k))bad(std::string("the job needs ")+k);
         Job j;
         j.format=whole(v.get("format"),"format",0,1000);
-        if(j.format<FormatFirst||j.format>Format)bad("format must be 1 to 5");
+        if(j.format<FormatFirst||j.format>Format)bad("format must be 1 to 6");
         j.format=Format;
         if(v.has("id")){const V& i=v.get("id");if(!i.isString()||(!jobId(i.string())&&!(draft&&i.string().empty())))bad("id must be 12 of a-z and 0-9, or local- and 8 hex digits");j.id=i.string();}
         j.version=whole(v,"version","the job",1,VersionMax,1);
@@ -328,11 +331,11 @@ std::optional<Job> parse(const std::string& s,std::string* why,bool draft){
             if(flag(p,"friendly_fire","pvp",false))bad("pvp.friendly_fire must be false: team members cannot hit each other");
 #endif
             const auto& actions=p.get("actions");
-            if(!actions.isArray()||actions.items().size()>2)bad("pvp.actions lists shove and battery, each once (or none)");
+            if(!actions.isArray()||actions.items().size()>3)bad("pvp.actions lists shove, battery and shoot, each once (or none)");
             HostileRules r;r.shove=false;std::set<std::string> seen;
             for(const auto& a:actions.items()){
                 if(!a.isString()||!seen.insert(a.string()).second)bad("pvp.actions: each action once");
-                if(a.string()=="shove")r.shove=true;else if(a.string()=="battery")r.battery=true;else bad("pvp.actions: unknown action");}
+                if(a.string()=="shove")r.shove=true;else if(a.string()=="battery")r.battery=true;else if(a.string()=="shoot")r.shoot=true;else bad("pvp.actions: unknown action");}
             j.pvp=r;}
         if(v.has("tar")&&!v.get("tar").isNull()){const V& t=v.get("tar");only(t,"tar",{"from","to","rise","wait","ground","spread"});const Tar d;j.tar.on=true;
             j.tar.from=t.has("from")?signedWhole(t,"from","tar",TarLow,TarHigh):d.from;j.tar.to=t.has("to")?signedWhole(t,"to","tar",TarLow,TarHigh):d.to;if(j.tar.to<=j.tar.from)bad("tar.to must be over tar.from");
@@ -384,7 +387,7 @@ std::optional<Job> parse(const std::string& s,std::string* why,bool draft){
                     c.gate.yaw=whole(g,"yaw",q,0,359,0);c.gate.tilt=whole(g,"tilt",q,0,gate::TiltMax,0);c.gate.up=whole(g,"up",q,0,gate::UpMax,gate::UpDefault);}
                 j.checkpoints.push_back(c);}}
         if(v.has("areas")){const V& l=v.get("areas");if(!l.isArray()||l.items().size()>AreasMax)bad("areas: at most 64");
-            for(auto& x:l.items()){only(x,"areas",{"id","circle","polygon","y","capture"});if(!x.has("id"))bad("an area needs id");
+            for(auto& x:l.items()){only(x,"areas",{"id","circle","polygon","y","capture","side"});if(!x.has("id"))bad("an area needs id");
                 Area a;a.id=ident(x.get("id"),"areas.id");fresh(a.id,"areas");const std::string w="area "+a.id;
                 if(x.has("circle")==x.has("polygon"))bad(w+" is a circle or a polygon");
                 if(x.has("circle")){if(x.has("y"))bad(w+": y is for polygons");const V& c=x.get("circle");only(c,w+".circle",{"at","radius"});
@@ -393,7 +396,7 @@ std::optional<Job> parse(const std::string& s,std::string* why,bool draft){
                     for(auto& k:p.items()){if(!k.isArray()||k.items().size()!=2)bad(w+".polygon: a corner is [x, z]");a.corners.push_back({coordinate(k.items()[0],w),coordinate(k.items()[1],w)});}
                     if(x.has("y")&&!x.get("y").isNull()){const V& y=x.get("y");if(!y.isArray()||y.items().size()!=2)bad(w+".y is [low, high]");
                         a.band=true;a.low=coordinate(y.items()[0],w+".y");a.high=coordinate(y.items()[1],w+".y");if(a.high<=a.low)bad(w+".y: high must be above low");}}
-                a.capture=flag(x,"capture",w,false);j.areas.push_back(a);}}
+                a.capture=flag(x,"capture",w,false);a.side=whole(x,"side",w,1,SidesMax,0);if(a.side&&a.capture)bad(w+": a base is no capture zone");j.areas.push_back(a);}}
         if(v.has("objects")){const V& l=v.get("objects");if(!l.isArray()||l.items().size()>ObjectsMax)bad("objects: at most 1000");
             for(auto& x:l.items()){if(!x.isObject()||!x.has("id"))bad("an object needs id");
                 Object o;o.id=ident(x.get("id"),"objects.id");fresh(o.id,"objects");const std::string w="object "+o.id;
@@ -495,7 +498,7 @@ std::optional<Job> parse(const std::string& s,std::string* why,bool draft){
             if(o.kind==ObjectiveKind::Deliver){if(o.to=="finish"){if(!j.finish)bad(w+": deliver to the finish needs a finish");}else cp(o.to,w);}
             if(o.kind==ObjectiveKind::Survive&&!o.area.empty())area(o.area,w);
             if(o.kind==ObjectiveKind::Hold){area(o.area,w);if(o.players>j.teamMax)bad(w+": hold needs more players than the team may have");}
-            if(o.kind==ObjectiveKind::Points){bool any=!j.checkpoints.empty();for(auto& a:j.areas)any|=a.capture;for(auto& t:j.triggers)for(auto& a:t.actions)any|=a.kind==ActionKind::Spawn||a.kind==ActionKind::BossTrap||a.kind==ActionKind::Arena;
+            if(o.kind==ObjectiveKind::Points){bool any=!j.checkpoints.empty()||shoots(j);for(auto& a:j.areas)any|=a.capture;for(auto& t:j.triggers)for(auto& a:t.actions)any|=a.kind==ActionKind::Spawn||a.kind==ActionKind::BossTrap||a.kind==ActionKind::Arena;
                 if(!any)bad(w+": nothing gives points: add a capture zone, a checkpoint or enemies");}
             if(o.kind==ObjectiveKind::Story&&!j.story)bad(w+": the story objective is for a story job");
             if(o.kind==ObjectiveKind::Defeat){bool ok=false,spawn=false;
@@ -526,7 +529,7 @@ std::optional<Job> parse(const std::string& s,std::string* why,bool draft){
         if(j.story){unsigned n=0,first=0;
             for(size_t i=0;i<j.stages.size();++i)for(auto& o:j.stages[i].objectives)if(o.kind==ObjectiveKind::Story){++n;if(i==0)++first;}
             if(n!=1||first!=1)bad("a story job has one story objective, in its first stage");}
-        j.format=wild(j)||gearOf(j)?Format:FormatPlain;
+        j.format=formatOf(j);
         if(j.id.empty()&&!draft)j.id=localId(j);
         return j;
     }catch(const Bad& e){if(why)*why=e.what();return std::nullopt;}
@@ -594,7 +597,7 @@ std::string actionJson(const Action& a){
 // The whole form; `rules`: without name, text, author, forked_from, version; `id`: with the id.
 std::string write(const Job& given,bool rules,bool id){
     Job j=given;adopt(j);
-    std::string o="{\"format\":"+u(wild(j)||gearOf(j)?Format:std::min(j.format,FormatPlain));
+    std::string o="{\"format\":"+u(formatOf(j)>FormatPlain?formatOf(j):std::min(j.format,FormatPlain));
     if(id)o+=",\"id\":"+quote(j.id);
     if(!rules){o+=",\"version\":"+u(j.version)+",\"author\":"+(j.author?authorJson(*j.author):"null");
         o+=",\"forked_from\":"+(j.forkedFrom?"{\"id\":"+quote(j.forkedFrom->id)+",\"version\":"+u(j.forkedFrom->version)+",\"author\":"+authorJson(j.forkedFrom->author)+"}":std::string("null"));
@@ -616,9 +619,9 @@ std::string write(const Job& given,bool rules,bool id){
         +(c.gate.on?",\"gate\":{\"yaw\":"+u(c.gate.yaw)+",\"tilt\":"+u(c.gate.tilt)+",\"up\":"+u(c.gate.up)+"}":std::string())+"}";}
     o+="],\"areas\":[";
     for(size_t i=0;i<j.areas.size();++i){auto& a=j.areas[i];o+=std::string(i?",":"")+"{\"id\":"+quote(a.id);
-        if(a.circle)o+=",\"circle\":{\"at\":"+pt(a.at)+",\"radius\":"+u(a.radius)+"}"+(a.capture?",\"capture\":true}":"}");
+        if(a.circle)o+=",\"circle\":{\"at\":"+pt(a.at)+",\"radius\":"+u(a.radius)+"}"+(a.capture?",\"capture\":true":"")+(a.side?",\"side\":"+u(a.side):"")+"}";
         else{o+=",\"polygon\":[";for(size_t k=0;k<a.corners.size();++k)o+=std::string(k?",":"")+"["+num(a.corners[k][0])+","+num(a.corners[k][1])+"]";
-            o+="],\"y\":"+(a.band?"["+num(a.low)+","+num(a.high)+"]":std::string("null"))+(a.capture?",\"capture\":true}":"}");}}
+            o+="],\"y\":"+(a.band?"["+num(a.low)+","+num(a.high)+"]":std::string("null"))+(a.capture?",\"capture\":true":"")+(a.side?",\"side\":"+u(a.side):"")+"}";}}
     o+="],\"objects\":[";
     for(size_t i=0;i<j.objects.size();++i){auto& x=j.objects[i];auto& a=x.spawn;
         if(!x.structure.empty()||!x.vehicle.empty()){o+=std::string(i?",":"")+"{\"id\":"+quote(x.id)+",\"asset\":"+quote(x.structure.empty()?x.vehicle:x.structure)+",\"at\":"+pt(a.at)+",\"yaw\":"+u(x.yaw)+(x.lift?",\"lift\":"+std::to_string(x.lift):std::string())+(x.tilt?",\"tilt\":"+std::to_string(x.tilt):std::string());
@@ -669,7 +672,7 @@ std::string write(const Job& given,bool rules,bool id){
         o+="]}";}
     o+="],\"pvp\":";
     if(!j.pvp)o+="null";
-    else{o+="{\"actions\":[";if(j.pvp->shove)o+="\"shove\"";if(j.pvp->battery)o+=std::string(j.pvp->shove?",":"")+"\"battery\"";o+="],\"friendly_fire\":false}";}
+    else{o+="{\"actions\":[";if(j.pvp->shove)o+="\"shove\"";if(j.pvp->battery)o+=std::string(j.pvp->shove?",":"")+"\"battery\"";if(j.pvp->shoot)o+=std::string(j.pvp->shove||j.pvp->battery?",":"")+"\"shoot\"";o+="],\"friendly_fire\":false}";}
     if(j.tar.on)o+=",\"tar\":{\"from\":"+std::to_string(j.tar.from)+",\"to\":"+std::to_string(j.tar.to)+",\"rise\":"+u(j.tar.rise)+",\"wait\":"+u(j.tar.wait)+(j.tar.ground?",\"ground\":true":"")+(j.tar.spread?",\"spread\":"+u(j.tar.spread):"")+"}";
     if(!j.powers.none())o+=std::string(",\"powers\":{\"leap\":")+u(j.powers.leap)+",\"again\":"+u(j.powers.again)+",\"glide\":"+b(j.powers.glide)+(j.powers.size!=100?",\"size\":"+u(j.powers.size):"")+(j.powers.giant?",\"giant\":"+u(j.powers.giant):"")+"}";
     o+="}";
@@ -882,7 +885,7 @@ bool Team::apply(const TeamEvent& e){
     case EventKind::Points:{auto& p=points_[e.player];p=std::max<unsigned>(p,e.arg);break;}
     case EventKind::Finished:finished_=true;out_.insert(e.player);break;
     case EventKind::Failed:out_.insert(e.player);break;
-    case EventKind::TrapLife:case EventKind::TrapCleared:case EventKind::TrapGone:case EventKind::TrapDespawned:break;   // the runner acts on them (remote)
+    case EventKind::TrapLife:case EventKind::TrapCleared:case EventKind::TrapGone:case EventKind::TrapDespawned:case EventKind::Out:break;   // the runner acts on them (remote)
     }
     return true;
 }
@@ -1330,6 +1333,16 @@ unsigned Runner::side(uint64_t player) const {
     const auto late=[&](uint64_t id){return id==self_?lateArg_:field_.late(id);};
     if(const unsigned l=late(player))return (l-1)%n;                       // who came later said his own
     auto all=field_.members();all.insert(self_);unsigned i=0;for(auto id:all){if(late(id))continue;if(id==player)return i%n;++i;}return 0;}
+const Area* Runner::base(uint64_t player) const {
+    std::vector<const Area*> all;for(auto& a:job_.areas)if(a.side)all.push_back(&a);
+    if(all.empty())return nullptr;
+    if(sides()){const unsigned s=side(player);for(auto* a:all)if(a->side==s+1)return a;return nullptr;}
+    auto ids=(racing(mode_)?field_:convoy_).members();ids.insert(self_);size_t i=0;for(auto id:ids){if(id==player)break;++i;}return all[i%all.size()];}
+bool Runner::sheltered(const Point& p) const {for(unsigned a=0;a<job_.areas.size();++a)if(job_.areas[a].side&&inArea(a,p))return true;return false;}
+bool Runner::foe(uint64_t player) const {return player!=self_&&racing(mode_)&&field_.members().count(player)&&!(sides()&&side(player)==side());}
+void Runner::knocked(uint64_t by,uint64_t ms,Out& out){
+    (void)ms;if(state_!=State::Running||trust_)return;
+    send(EventKind::Out,by?playerTag(by):uint16_t(0),out);out.knocks.push_back({self_,by});}
 bool Runner::joinable() const {return state_==State::Running&&!job_.story&&(mode_==Mode::Coop||pointsOf(job_,stage_<job_.stages.size()?stage_:0))&&others()+1<job_.teamMax;}
 std::vector<Runner::Score> Runner::scores() const {
     std::vector<Score> v;if(!pointsOf(job_,stage_<job_.stages.size()?stage_:0))return v;
@@ -1614,7 +1627,12 @@ void Runner::arenaRefused(unsigned t,Out& out){
 void Runner::remote(const TeamEvent& e,Out& out){
     if(e.player==self_||state_==State::Idle)return;
     if(racing(mode_)){   // a race: others' progress is only shown, but for the traps they send the others (games=rival)
-        if(!field_.apply(e)||e.kind!=EventKind::Trigger||state_!=State::Running||(sides()&&side(e.player)==side()))return;
+        if(!field_.apply(e)||state_!=State::Running)return;
+        if(e.kind==EventKind::Out){   // whoever hit him last has the points for it
+            uint64_t by=0;if(e.arg&&foe(e.player)&&e.arg==playerTag(self_))by=self_;else if(e.arg)for(auto id:field_.members())if(id!=e.player&&playerTag(id)==e.arg)by=id;
+            if(by==self_&&shoots(job_)&&pointsOf(job_,stage_))points_=std::min(points_+PointsKnock,65535u);
+            out.knocks.push_back({e.player,by});return;}
+        if(e.kind!=EventKind::Trigger||(sides()&&side(e.player)==side()))return;
         const unsigned t=triggerOf(e.arg);if(t>=job_.triggers.size())return;
         const Trigger& g=job_.triggers[t];
         for(auto& a:g.actions)if(a.kind==ActionKind::Spawn&&a.options.get("games")=="rival"&&does(t,size_t(&a-g.actions.data())))out.actions.push_back({t,a,true,0,stage_,false,e.player});

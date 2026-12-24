@@ -61,7 +61,7 @@ View Flight::at(double ms) const {
         const auto &a=views_[i],&b=views_[i+1];const double w=when_[i+1]>when_[i]?std::clamp((due-when_[i])/(when_[i+1]-when_[i]),0.,1.):0;View v;for(size_t k=0;k<3;++k)v.at[k]=a.at[k]+(b.at[k]-a.at[k])*w;v.yaw=a.yaw+(b.yaw-a.yaw)*w;v.pitch=a.pitch+(b.pitch-a.pitch)*w;return v;}                                                       // it is under way at once and slows down towards the end
     return flycam::between(views_.back(),from_,(t-fly_)/BackMs);}
 std::string facts(const jobs::Job& j,jobs::Mode m){
-    std::string s=m==jobs::Mode::Hostile?"Hostile race":m==jobs::Mode::Race?jobs::pointsOf(j)?"Match":"Race":"For a convoy";
+    std::string s=m==jobs::Mode::Hostile?jobs::shoots(j)?"Shoot-out":"Hostile race":m==jobs::Mode::Race?jobs::pointsOf(j)?"Match":"Race":"For a convoy";
     if(j.checkpoints.size())s+=", "+std::to_string(j.checkpoints.size())+(j.checkpoints.size()==1?" checkpoint":" checkpoints");
     unsigned zones=0;for(auto& a:j.areas)zones+=a.capture;
     if(zones)s+=", "+std::to_string(zones)+(zones==1?" zone":" zones");

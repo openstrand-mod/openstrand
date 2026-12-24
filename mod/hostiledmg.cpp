@@ -1,16 +1,18 @@
 #include "hostiledmg.h"
 #include <cmath>
 namespace mod::hostiledmg {
-const char* levelName(Level l){return l==Level::Full?"full":"stamina";}
+const char* levelName(Level l){return l==Level::Full?"full":l==Level::Job?"job":"stamina";}
 std::optional<Level> levelOf(const std::string& s){
     if(s=="stamina")return Level::Stamina;
     if(s=="full")return Level::Full;
+    if(s=="job")return Level::Job;
     return std::nullopt;}
+Level of(Level rule,bool shoots){return rule==Level::Job?shoots?Level::Full:Level::Stamina:rule;}
 bool covers(Level consent,Level server){
 #ifdef MUTANT_HOSTILEDMG_CONSENT
     (void)consent;(void)server;return true;
 #else
-    return consent==Level::Full||server==Level::Stamina;
+    return consent==Level::Full||server==Level::Stamina||consent==server;
 #endif
 }
 float capAmount(float a,float cap){

@@ -37,7 +37,7 @@ format::Mode readMode(const std::string& s){if(s=="coop")return format::Mode::Co
 std::string damageOf(const strand::Policy& p){
     const auto v=p.value("hostile_damage");
     if(v.empty())return "stamina";
-    if(v!="stamina"&&v!="full")bad("This server's hostile_damage rule is not one this launcher knows.");
+    if(v!="stamina"&&v!="full"&&v!="job")bad("This server's hostile_damage rule is not one this launcher knows.");
     return v;}
 Rules rules(const strand::Policy& p){
     Rules r{p.server,format::tierOf(p.value("job_actions")),p.value("job_saves")=="on",p.value("job_fallback")=="on",p.value("job_board")=="on",p.value("hostile")=="on","stamina",{}};
@@ -47,7 +47,7 @@ Rules rules(const strand::Policy& p){
 std::string modeLabel(format::Mode m,const Rules& r){
     if(m==format::Mode::Coop)return "Convoy";
     if(m==format::Mode::Race)return "Race";
-    return r.damage=="full"?"Hostile: full damage (gunfire and hits cost blood)":"Hostile: stamina only";}
+    return r.damage=="full"?"Hostile: full damage (gunfire and hits cost blood)":r.damage=="job"?"Hostile: as the job says":"Hostile: stamina only";}
 std::string refused(const format::Job& j,const Rules& r,format::Mode m){
 #ifndef MUTANT_JOBS_POLICY_TIER
     if(!r.actions||format::tier(j)>*r.actions)return "This server does not allow what this job brings.";
@@ -61,7 +61,8 @@ std::string refused(const format::Job& j,const Rules& r,format::Mode m){
 #ifndef MUTANT_JOBS_POLICY_HOSTILE
     if(m==format::Mode::Hostile&&!r.hostile)return "This server has no hostile races.";
 #endif
-    if(m==format::Mode::Hostile&&r.damage!="stamina"&&r.damage!="full")return "This server has a rule for hostile races that this launcher does not know.";
+    if(m==format::Mode::Hostile&&r.damage!="stamina"&&r.damage!="full"&&r.damage!="job")return "This server has a rule for hostile races that this launcher does not know.";
+    if(m==format::Mode::Hostile&&format::shoots(j)&&r.damage=="stamina")return "Players shoot each other in this job, and this server does not allow that.";
 #ifndef MUTANT_JOBS_MODE
     if(!j.has(m))return "This job does not offer that mode.";
 #endif
@@ -165,7 +166,7 @@ std::string configKeys(const Session& s){
     // The player opted in to one level of hostile damage: a server (or a later change of its rule) that says another asks again.
     if(mode==format::Mode::Hostile&&s.queuedJobDamage!=r.damage)bad("This server's hostile damage is now "+r.damage+", not "+(s.queuedJobDamage.empty()?std::string("what you queued the job under"):s.queuedJobDamage)+". Queue the job again to opt in to it.");
 #endif
-    V keys=V::object();keys.set("job",q.paste);keys.set("job_mode",q.mode);keys.set("job_actions",s.jobActions);keys.set("job_saves",s.jobSaves);keys.set("job_arena_fallback",s.jobFallback);{const bool open=s.openPlay&&s.jobHostile&&q.mode!="hostile";keys.set("hostile",q.mode=="hostile"||open);if(q.mode=="hostile"||open)keys.set("hostile_damage",open?std::string("stamina"):q.damage);}
+    V keys=V::object();keys.set("job",q.paste);keys.set("job_mode",q.mode);keys.set("job_actions",s.jobActions);keys.set("job_saves",s.jobSaves);keys.set("job_arena_fallback",s.jobFallback);{const bool open=s.openPlay&&s.jobHostile&&q.mode!="hostile";keys.set("hostile",q.mode=="hostile"||open);if(q.mode=="hostile"||open)keys.set("hostile_damage",open?std::string(s.jobHostileDamage=="job"?"job":"stamina"):q.damage);}
     if(!s.publishJobs){keys.set("jobs",true);if(!s.jobToken.empty())keys.set("job_token",s.jobToken);}
 #ifdef MUTANT_JOBS_QUEUE_DROPPED
     keys.set("job","");

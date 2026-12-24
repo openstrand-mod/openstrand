@@ -16,7 +16,7 @@ Shot rifle(uint32_t id=1){
     s.ageMs=12;s.rec84=0xCAFE;s.rec94=2.5f;s.anchor[0]=0.4f;s.anchor[1]=-0.2f;s.anchor[2]=1.3f;s.yaw=1.0f;return s;}
 void wire(){
     static_assert(MaxPayload<=ds::broadcast::ShotMax,"a full payload fits one SHOT datagram");
-    static_assert(ShotBytes==54&&HeaderBytes==8,"the layout");
+    static_assert(ShotBytes==62&&HeaderBytes==8,"the layout");
     const Shot a=rifle();auto b=encode(&a,1);
     CHECK(b.size()==HeaderBytes+ShotBytes&&b[0]=='S'&&b[1]=='H'&&b[2]==Version&&b[3]==1);
     std::vector<Shot> got;CHECK(decode(b.data(),b.size(),got)&&got.size()==1);
@@ -25,6 +25,7 @@ void wire(){
     CHECK(std::fabs(g.dir[0]-0.6f)<0.001f&&std::fabs(g.dir[1]-0.8f)<0.001f&&std::fabs(g.speed-900.5f)<0.06f);
     CHECK(g.rec04==1&&g.rec05==2&&g.rec06==3&&g.rec58==4&&g.rec5A==71&&g.recD0==0x21&&g.recD1==1&&g.flags==(Muzzle|Anchored)&&g.ageMs==12&&g.rec84==0xCAFE&&g.rec94==2.5f);
     CHECK(std::fabs(g.anchor[0]-0.4f)<0.001f&&std::fabs(g.anchor[1]+0.2f)<0.001f&&std::fabs(g.anchor[2]-1.3f)<0.001f&&std::fabs(g.yaw-1.0f)<0.001f);
+    CHECK(g.target==0);{Shot t=rifle();t.target=0x1122334455667788ULL;auto c=encode(&t,1);CHECK(decode(c.data(),c.size(),got)&&got[0].target==t.target);}   // whom it was turned onto
     Shot many[MaxShots];for(unsigned i=0;i<MaxShots;++i)many[i]=rifle(100+i);
     auto big=encode(many,MaxShots);CHECK(big.size()==MaxPayload&&decode(big.data(),big.size(),got)&&got.size()==MaxShots&&got[13].id==113);
     CHECK(encode(many,MaxShots+1).empty()&&encode(many,0).empty()&&encode(nullptr,1).empty());
@@ -36,7 +37,7 @@ void wire(){
     bad=rifle();bad.attack=0;CHECK(encode(&bad,1).empty());
     bad=rifle();bad.recD1=2;CHECK(encode(&bad,1).empty());
     // strict decoder: the whole payload is refused, nothing taken
-    auto v=b;v[2]=2;CHECK(!decode(v.data(),v.size(),got));                                           // version
+    auto v=b;v[2]=1;CHECK(!decode(v.data(),v.size(),got));                                           // version
     v=b;v[4]=1;CHECK(!decode(v.data(),v.size(),got));                                              // reserved
     v=b;v[0]='X';CHECK(!decode(v.data(),v.size(),got));
     v=b;v[3]=0;CHECK(!decode(v.data(),v.size(),got));v=b;v[3]=15;CHECK(!decode(v.data(),v.size(),got));

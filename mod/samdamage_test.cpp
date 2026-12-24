@@ -91,8 +91,10 @@ void rules(){
     {In x=in;x.facts.hitCap=80;x.facts.budget=100;Budget fresh;auto a=decide(x,fresh,0),b2=decide(x,fresh,1),c=decide(x,fresh,2);
      CHECK(a.verdict==Verdict::cap&&a.amount==80&&b2.verdict==Verdict::cap&&b2.amount==20&&c.verdict==Verdict::drop);}
     {Budget one;CHECK(one.take(0,500,NAN)==150&&one.take(2000,500,0)==150&&capAmount(500,NAN)==AmountCap&&capAmount(500,0)==AmountCap&&capAmount(500,5)==5);}   // a bad setting is the default
-    CHECK(levelOf("stamina")==Level::Stamina&&levelOf("full")==Level::Full&&!levelOf("")&&!levelOf("Full")&&std::string(levelName(Level::Full))=="full");
+    CHECK(levelOf("stamina")==Level::Stamina&&levelOf("full")==Level::Full&&levelOf("job")==Level::Job&&!levelOf("")&&!levelOf("Full")&&std::string(levelName(Level::Full))=="full"&&std::string(levelName(Level::Job))=="job");
     CHECK(covers(Level::Stamina,Level::Stamina)&&covers(Level::Full,Level::Stamina)&&covers(Level::Full,Level::Full)&&!covers(Level::Stamina,Level::Full));   // opting in to stamina never covers full
+    CHECK(covers(Level::Job,Level::Job)&&covers(Level::Full,Level::Job)&&covers(Level::Job,Level::Stamina)&&!covers(Level::Job,Level::Full)&&!covers(Level::Stamina,Level::Job));   // what the job says is not everything
+    CHECK(of(Level::Job,true)==Level::Full&&of(Level::Job,false)==Level::Stamina&&of(Level::Full,false)==Level::Full&&of(Level::Stamina,true)==Level::Stamina);
     // A message that carries no amount (0, NaN; the live run's replays on our Sam read so): the game's own amount stands (keep, untouched), a tenth of the cap from the budget each
     CHECK(with([](In& x){x.amount=0;}).verdict==Verdict::keep&&with([](In& x){x.amount=NAN;}).verdict==Verdict::keep&&with([](In& x){x.amount=0;}).reason==ReasonNoAmount);
     {Budget b;In x;x.replay=true;x.hostileOn=true;x.facts.optedIn=x.facts.hostileRun=x.facts.running=x.facts.inWorld=true;x.facts.level=Level::Full;x.amount=0;

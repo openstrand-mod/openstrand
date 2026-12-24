@@ -28,6 +28,7 @@ struct Facts {
     std::optional<std::pair<jobs::Point,unsigned>> then;                  // and after that: which way to leave it
     bool tour=false;                                                     // seen from the air before it is played: all its places, with their names
     overlay::Vec3 eye{};                                                 // the camera
+    const jobs::Area* base=nullptr;                                      // his own (jobs::Runner::base)
 };
 class Painter {
 public:

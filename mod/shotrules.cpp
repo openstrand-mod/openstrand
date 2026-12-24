@@ -78,7 +78,7 @@ std::vector<uint8_t> encode(const Shot* shots,size_t n){
         put16(p+36,s.ageMs);put32(p+38,s.rec84);putF(p+42,s.rec94);
         for(int k=0;k<3;++k)put16(p+46+2*k,uint16_t(clamp16(double(s.anchor[k])*1000.0)));
         double turn=double(s.yaw)/(2*Pi);turn-=std::floor(turn);
-        put16(p+52,uint16_t(uint32_t(std::llround(turn*65536.0))&0xFFFFu));}
+        put16(p+52,uint16_t(uint32_t(std::llround(turn*65536.0))&0xFFFFu));put32(p+54,uint32_t(s.target));put32(p+58,uint32_t(s.target>>32));}
     return out;}
 bool decode(const uint8_t* d,size_t n,std::vector<Shot>& out){
     if(!d||n<HeaderBytes||d[0]!='S'||d[1]!='H'
@@ -101,7 +101,7 @@ bool decode(const uint8_t* d,size_t n,std::vector<Shot>& out){
         s.rec04=p[28];s.rec05=p[29];s.rec06=p[30];s.rec58=p[31];s.rec5A=p[32];s.recD0=p[33];s.recD1=p[34];s.flags=p[35];
         s.ageMs=get16(p+36);s.rec84=get32(p+38);s.rec94=getF(p+42);
         for(int k=0;k<3;++k)s.anchor[k]=float(int16_t(get16(p+46+2*k)))/1000.0f;
-        s.yaw=float(get16(p+52)/65536.0*2*Pi);
+        s.yaw=float(get16(p+52)/65536.0*2*Pi);s.target=uint64_t(get32(p+54))|uint64_t(get32(p+58))<<32;
 #ifndef MUTANT_SHOTRULES_DECODE_VALID
         if(!valid(s))return false;
 #endif

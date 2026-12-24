@@ -1834,7 +1834,7 @@ void setPolicy(Policy& p,const std::string& keyValue){
     else if(key=="job_events")number(p.jobEvents,0,120);
     else if(key=="hostile")pick(p.hostile,{"off","on"});
     else if(key=="friendly_fire")pick(p.friendlyFire,{"off","on"});
-    else if(key=="hostile_damage")pick(p.hostileDamage,{"stamina","full"});
+    else if(key=="hostile_damage")pick(p.hostileDamage,{"job","stamina","full"});
     else if(key=="hostile_hit_cap")number(p.hostileHitCap,1,1000);
     else if(key=="hostile_budget")number(p.hostileBudget,1,10000);
     else if(key=="hostile_round_blood")number(p.hostileRoundBlood,0,1000);

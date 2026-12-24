@@ -398,6 +398,7 @@ namespace mod_runtime {
         std::set<uint64_t> drawn;
         if(otherBodies){std::vector<std::pair<uint64_t,uint64_t>> bodies;for(auto& s:othersShown)bodies.push_back({s.id,otherBodies->entity(s.id)});
             for(auto id:mod::bodylod::drawn(bodies,bodyLod))drawn.insert(mod::hudmarkers::iconId(id));}
+        for(const auto id:unseenFoes())drawn.insert(mod::hudmarkers::iconId(id));   // left out as if they were
         std::optional<std::array<double,3>> here;if(cache.available)here=std::array<double,3>{cache.local.position[0],cache.local.position[2],cache.local.position[1]};
         auto marks=mod::hudmarkers::marks(p,gameArea,drawn,here?&*here:nullptr,mod::hudmarkers::MaxMarks);board.publish(marks);
         if(hudNames)farNamesNow=mod::hudmarkers::farNames(p,marks,hudNames);else farNamesNow.clear();
@@ -536,6 +537,7 @@ namespace mod_runtime {
             std::set<uint64_t> drawn;
             if(otherBodies){std::vector<std::pair<uint64_t,uint64_t>> bodies;for(auto& s:othersShown)bodies.push_back({s.id,otherBodies->entity(s.id)});
                 for(auto id:mod::bodylod::drawn(bodies,bodyLod))drawn.insert(mod::hudmarkers::iconId(id));}
+        for(const auto id:unseenFoes())drawn.insert(mod::hudmarkers::iconId(id));   // left out as if they were
             for(uint32_t i=0;i<p.count&&i<mod::mapicons::MaxIcons;++i){const auto& n=p.icons[i];
                 if(gameArea&&n.area&&n.area!=gameArea)continue;
                 if(drawn.count(n.id))continue;   // shown as a body: his tag is there already
@@ -625,6 +627,11 @@ namespace mod_runtime {
             playerColours=std::make_unique<mod::colours::Link>([=]{auto r=mod::strand::get(address,port,target,token,mod::strand::ConnectMs);return mod::colours::Result{r.status,r.body};});
         }
     }
+    // In a shoot-out nobody is told where the others are: neither a name over them nor a mark on the display (docs/design/shootout.md).
+    std::set<uint64_t> Runtime::unseenFoes() const {
+        std::set<uint64_t> v;const auto* run=jobGlue&&jobGlue->shoots()?jobGlue->runner():nullptr;
+        if(run&&run->state()==mod::jobs::State::Running)for(const auto id:run->players())if(run->foe(id))v.insert(id);
+        return v;}
     void Runtime::tickTag(const mod::puppet::Anchor& anchor) {
         const bool bodyTags=tagTest||config.partnerTag;   // far players' names (farNamesNow) are a lab test of their own
         if(!bodyTags&&farNamesNow.empty()&&caseNamesNow.empty()&&caseFriendNames.empty()){if(nameTags)nameTags->tick(false,{});return;}
@@ -646,6 +653,7 @@ namespace mod_runtime {
         std::vector<mod::nametag::Named> named;
         // Every other player whose body exists (key: the player's id), with the name that player sent.
         if(bodyTags&&otherBodies)for(auto& n:mod::others::labels(othersShown,*otherBodies,[this](uint64_t id)->uint64_t{return charTagBody(id);}))named.push_back(std::move(n));
+        if(const auto foes=unseenFoes();!foes.empty())named.erase(std::remove_if(named.begin(),named.end(),[&](const auto& n){return foes.count(n.key)!=0;}),named.end());
         for(auto& n:named)if(n.body)n.body=mod::charlooks::tagBody(n.body,charTagBody(n.key));   // a player drawn as a character: the tag on that body
         // The three best porters of the week wear their place (the finder reads the list from the server).
         if(finder&&finder->week())for(auto& n:named)if(n.body&&n.key)if(const auto m=mod::jobclient::medalOf(finder->week(),n.key);!m.empty())n.name+=u" ("+feedWords(mod::nametag::fromUtf8(m))+u")";

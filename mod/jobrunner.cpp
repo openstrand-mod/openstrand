@@ -86,6 +86,7 @@ bool Glue::load(const std::string& text,const std::string& mode,const jobaction:
 #ifndef MUTANT_HOSTILE_DEFAULT_ON
     if(m==jobs::Mode::Hostile&&!f.hostile){if(why)*why="hostile mode is off here (the config's hostile, the server's policy)";return false;}
 #endif
+    if(m==jobs::Mode::Hostile&&jobs::shoots(*j)&&hostiledmg::of(f.hostileLevel,true)!=hostiledmg::Level::Full){if(why)*why="players cannot shoot each other on this server";return false;}
     if(auto no=jobaction::Gate::allowed(*j,f);!no.empty()){if(why)*why="not on this server: "+no;return false;}
     if(runner_&&(runner_->state()==jobs::State::Running||runner_->state()==jobs::State::Suspended)){abandon("another job was loaded",0);leave(1);}
     cleanupTraps("another job was loaded");spawns_.clear();arenaFights_.clear();preloading_.clear();
@@ -99,7 +100,7 @@ bool Glue::load(const std::string& text,const std::string& mode,const jobaction:
 #ifndef MUTANT_HOSTILE_SCORE_RESET
     shoves_=landedOut_=hitsIn_=hitsLanded_=hitsRefused_=0;shoveAt_=0;shoveSeq_=0;
 #endif
-    hostileGate_=hostile::Gate();hits_.clear();shovesOut_.clear();standings_.clear();standSeen_.clear();mine_={};last_.reset();hostileOk_=f.hostile;hostileLevel_=f.hostileLevel;hostileHitCap_=f.hostileHitCap;hostileBudget_=f.hostileBudget;hostileRoundBlood_=f.hostileRoundBlood;
+    hostileGate_=hostile::Gate();hits_.clear();shovesOut_.clear();standings_.clear();standSeen_.clear();mine_={};last_.reset();hostileOk_=f.hostile;hostileLevel_=hostiledmg::of(f.hostileLevel,jobs::shoots(runner_->job()));hostileHitCap_=f.hostileHitCap;hostileBudget_=f.hostileBudget;hostileRoundBlood_=f.hostileRoundBlood;
     order_=OrderWatch();orderTold_="-";dry_=false;started_=false;
     if(auto e=runner_->story();e&&e->kind==jobs::StoryKind::StandardOrder)order_=OrderWatch(e->order);
     tell({j->name+" loaded ("+(m==jobs::Mode::Coop?"convoy":m==jobs::Mode::Race?"race":"hostile race")+", "+std::to_string(j->stages.size())+(j->stages.size()==1?" stage":" stages")+")."+(j->start.anywhere?" Start it when ready.":" Go to its start."),false,true});
@@ -127,6 +128,7 @@ std::optional<uint64_t> Glue::startedBy(const std::set<uint64_t>& others) const 
 void Glue::fall(const std::string& why,uint64_t now){
     if(!runner_||runner_->state()!=jobs::State::Running)return;
     jobs::Out o;runner_->fall(why,now,o);ended(o,why,now);}
+void Glue::knockedOut(uint64_t by){if(!runner_)return;jobs::Out o;runner_->knocked(by,runner_->elapsed(),o);pending_.push_back(std::move(o));}
 void Glue::abandon(const std::string& why,uint64_t now){
     if(!runner_){return;}jobs::Out o;runner_->abandon(why,o);ended(o,why.empty()?std::string("abandoned"):why,now);}
 void Glue::ended(jobs::Out& o,const std::string& why,uint64_t now){
@@ -234,6 +236,9 @@ void Glue::handle(jobs::Out& o,const jobaction::Facts& f,uint64_t now,const jobs
 #endif
         if(own_.size()<4096)own_.push_back({e,runner_->elapsed()});}
     for(auto& t:o.traps)trapSync(t);
+    for(auto& k:o.knocks){   // who is out, and whose doing it is
+        const auto name=[&](uint64_t id){const auto i=names_.find(id);return i==names_.end()||i->second.empty()?std::string("Somebody"):i->second;};
+        say(k.who==self_?k.by?name(k.by)+" knocked you out.":std::string("You are knocked out."):k.by==self_?"You knocked out "+name(k.who)+": +"+std::to_string(jobs::PointsKnock)+" points.":k.by?name(k.by)+" knocked out "+name(k.who)+".":name(k.who)+" is knocked out.",k.who==self_);}
     for(auto& d:o.actions){
         if(d.story){   // the story entry's start: its own lines and gates (jobaction.h storyLine)
             const auto& e=runner_->story();if(!e)continue;
@@ -516,7 +521,7 @@ void Glue::fallTick(const jobs::Sample& s,uint64_t now){
 }
 void Glue::tick(const jobs::Sample& s,const jobaction::Facts& f,uint64_t now){
     if(!runner_)return;
-    last_=s;hostileOk_=f.hostile;hostileLevel_=f.hostileLevel;hostileHitCap_=f.hostileHitCap;hostileBudget_=f.hostileBudget;hostileRoundBlood_=f.hostileRoundBlood;down_=f.down;
+    last_=s;hostileOk_=f.hostile;hostileLevel_=hostiledmg::of(f.hostileLevel,jobs::shoots(runner_->job()));hostileHitCap_=f.hostileHitCap;hostileBudget_=f.hostileBudget;hostileRoundBlood_=f.hostileRoundBlood;down_=f.down;
     arenaOk_=f.arenaBosses&&f.spawner&&f.cargoCommands&&jobaction::tierOf(jobs::ActionKind::BossTrap)<=f.limit;
     lies_=s.vitals==jobs::Vitals::Caught||s.vitals==jobs::Vitals::Down||s.vitals==jobs::Vitals::Dead;
     if(s.inWorld)way_.at(s.at);
@@ -707,7 +712,8 @@ hostile::Facts Glue::hostileFacts() const {
     if(last_){
         f.inWorld=last_->inWorld;f.down=down_||last_->vitals==jobs::Vitals::Down||last_->vitals==jobs::Vitals::Caught||last_->vitals==jobs::Vitals::Dead;
         auto inside=[&](const jobs::Point& c,unsigned radius){const double dx=last_->at.x-c.x,dz=last_->at.z-c.z;return dx*dx+dz*dz<=double(radius)*radius;};
-        const auto& j=r.job();f.safeZone=inside(j.start.at,j.start.radius)||(j.finish&&inside(j.finish->at,j.finish->radius));}
+        const auto& j=r.job();bool bases=false;for(auto& a:j.areas)bases|=a.side!=0;   // where there are bases the start is no shelter: nobody comes back to it
+        f.safeZone=bases?r.sheltered(last_->at):inside(j.start.at,j.start.radius)||(j.finish&&inside(j.finish->at,j.finish->radius));}
     return f;}
 std::set<uint64_t> Glue::rivalIds() const {
     std::set<uint64_t> r;

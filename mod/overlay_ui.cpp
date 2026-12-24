@@ -379,6 +379,13 @@ void verdict(const Pen& p,const char* id,const std::string& big,const std::strin
     const float k=p.k,in=p.ease(id,big.empty()?0.f:1.f,9,0);if(big.empty())return;
     const float W=std::max(p.wide(p.f.bold,40,big),p.wide(p.f.text,19,small))+90*k,H=(small.empty()?84:116)*k,x=(p.w-W)/2,y=p.h*.25f-(1-in)*18*k;
     p.glass(x,y,W,H,20*k,in);p.edge(x,y,W,H,fade(color,.75f*in),20*k,2*k);p.text(p.f.bold,40,p.w/2,y+16*k,fade(Text,in),big,.5f);p.text(p.f.text,19,p.w/2,y+72*k,fade(mix(color,Text,.6f),in),small,.5f);}
+// He has hit somebody: a small cross at the middle of the picture. He is hit: a red arc on the side it came from, and the rim of the picture for a moment.
+void fire(const Pen& p,const Fire& f){
+    const float k=p.k,cx=p.w/2,cy=p.h/2;
+    if(const float t=float(p.t-f.hit);f.hit>0&&t>=0&&t<.22f){const float a=1-t/.22f,in=9*k,out=(19+6*a)*k;for(int x:{-1,1})for(int y:{-1,1}){p.d->AddLine({cx+x*in,cy+y*in},{cx+x*out,cy+y*out},rgb(0x0A1016,.55f*a),5*k);p.d->AddLine({cx+x*in,cy+y*in},{cx+x*out,cy+y*out},rgb(0xF3F8FB,a),2.4f*k);}}
+    if(const float t=float(p.t-f.hurt);f.hurt>0&&t>=0&&t<1.1f){const float a=(1-t/1.1f)*(1-t/1.1f),R=210*k,at=f.turn-1.5708f,wide=.32f+.5f*std::clamp(f.part*4,0.f,1.f);
+        p.d->PathArcTo({cx,cy},R,at-wide,at+wide,40);p.d->PathStroke(fade(Bad,.9f*a),0,(9+16*std::clamp(f.part*4,0.f,1.f))*k);
+        const ImU32 c=fade(rgb(0xD8262B),.5f*a),none=fade(rgb(0xD8262B),0);const float e=130*k;p.d->AddRectFilledMultiColor({0,0},{p.w,e},c,c,none,none);p.d->AddRectFilledMultiColor({0,p.h-e},{p.w,p.h},none,none,c,c);p.d->AddRectFilledMultiColor({0,0},{e,p.h},c,none,none,c);p.d->AddRectFilledMultiColor({p.w-e,0},{p.w,p.h},none,c,c,none);}}
 // Three, two, one, go: each number comes large and settles, its second runs round it; the start flies apart.
 void countdown(const Pen& p,double go){
     const double left=go-p.t;if(go<=0||left>9||left<-1.1)return;
@@ -467,7 +474,7 @@ void draw(const Scene& s,const Camera& c,float w,float h,const Fonts& f,double s
     if(s.play)for(auto& f:c.flames)world.flame(f);
     if(s.play&&!s.catalogue.open){for(auto& l:s.lines)world.path(l);for(auto& r:s.rings)world.ring(r);auto names=s.labels;for(auto& r:s.racers)world.racer(r,names);world.labels(names);}   // the places of the job he plays (arena.h)
     if(s.score.on)score(p,s.score);
-    if(s.play){run(p,s.run,s.hint.on);countdown(p,s.go);}
+    if(s.play){fire(p,s.fire);run(p,s.run,s.hint.on);countdown(p,s.go);}
     if(s.play){if(s.catalogue.open)catalogue(p,s);else{hint(p,s.hint,s.score.on||s.run.on);steps(p,s);deeds(p,s);wheel(p,s.wheel);}return;}   // not the editor
     for(auto& l:s.lines)world.path(l);
     for(auto& r:s.rings)world.ring(r);

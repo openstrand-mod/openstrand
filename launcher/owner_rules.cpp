@@ -109,10 +109,10 @@ std::vector<Rule> build() {
     r.push_back(choice("hostile","Hostile mode",G::Story,"Whether runners of a hostile race may shove each other when both opted in. How hard they can hurt each other is the next rule.",
         {{"off","nobody can shove or hurt another player"},{"on","allowed in hostile races"}}));
     r.push_back(choice("hostile_damage","Damage in hostile races",G::Story,"How hard runners of a hostile race can hurt each other. Players see this before they join a hostile race and opt in to it again when it changes.",
-        {{"stamina","stamina only: a hit costs stamina at most, never blood or cargo; gunfire at another player does no damage"},{"full","full: gunfire, punches and kicks cost blood (the shove still costs stamina); cargo is never damaged"}}));
-    r.push_back(number("hostile_hit_cap","Most blood one hit takes",G::Story,"Under full damage, the most blood one hit takes from a player.",1,1000,"blood"));
-    r.push_back(number("hostile_round_blood","Blood a landed round takes",G::Story,"Under full damage, the blood each round that lands on a player takes from the player on top of the game's own effect (0: only the game's own effect). Within the hit cap and the per-second budget; never below a fifth of the player's blood.",0,1000,"blood"));
-    r.push_back(number("hostile_budget","Most blood a second",G::Story,"Under full damage, the most blood all hits together take from one player in a second.",1,10000,"blood"));
+        {{"job","as each job says: blood only where its players shoot each other, and everyone is told so before joining"},{"stamina","stamina only: a hit costs stamina at most, never blood or cargo; gunfire at another player does no damage"},{"full","full: gunfire, punches and kicks cost blood (the shove still costs stamina); cargo is never damaged"}}));
+    r.push_back(number("hostile_hit_cap","Most blood one hit takes",G::Story,"Where players can shoot each other, the most blood one hit takes from a player.",1,1000,"blood"));
+    r.push_back(number("hostile_round_blood","Blood a landed round takes",G::Story,"Where players can shoot each other, the blood each round that hits takes, whatever the weapon (0: what the weapon takes). Within the hit cap and the per-second budget.",0,1000,"blood"));
+    r.push_back(number("hostile_budget","Most blood a second",G::Story,"Where players can shoot each other, the most blood all hits together take from one player in a second.",1,10000,"blood"));
     r.push_back(choice("friendly_fire","Friends in hostile races",G::Story,"Whether friends may shove each other in a hostile race.",
         {{"off","no"},{"on","yes"}}));
     r.push_back(choice("challenges","Who may publish route challenges",G::Story,"Who publishes route challenges. Everyone may run them.",

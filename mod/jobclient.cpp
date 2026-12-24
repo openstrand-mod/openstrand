@@ -40,6 +40,7 @@ std::vector<Listed> listOf(const std::string& body){
         Listed l;l.id=j.get("id").string();l.name=j.get("name").string();l.digest=j.get("digest").string();l.tier=j.get("tier").string();
         l.version=unsigned(j.get("version").integer());l.runs=j.get("runs").integer();l.likes=j.get("likes").integer();
         for(auto& m:j.get("modes").items())if(m.string()!="hostile"||!v->get("policy").has("hostile")||v->get("policy").get("hostile").string()=="on")l.modes.push_back(m.string());   // hostile: only where the server has it
+        l.shoot=j.get("shoot").boolean(false);if(l.shoot&&(l.modes.empty()||v->get("policy").get("hostile_damage").string()=="stamina"))continue;   // nobody is shot on this server: it has nothing to offer here
         for(auto& t:j.get("traps").items())l.traps.push_back(t.string());
         l.text=j.get("text").string();l.author=j.get("author").string();l.lengthM=j.get("length_m").real();l.published=j.get("published").integer();l.region=unsigned(std::clamp<int64_t>(j.get("region").integer(),0,1000));
         {const auto& t=j.get("team");if(t.isObject()){l.teamMin=unsigned(std::clamp<int64_t>(t.get("min").integer(),1,jobs::TeamMax));l.teamMax=unsigned(std::clamp<int64_t>(t.get("max").integer(),1,jobs::TeamMax));}}
@@ -86,7 +87,7 @@ std::optional<Got> jobOf(const std::string& body,std::string* why){
 }
 bool serverId(const std::string& id){return id.size()==12&&id.find_first_not_of("0123456789abcdefghjkmnpqrstvwxyz")==std::string::npos;}
 const char* eventName(jobs::EventKind k){
-    static const char* const n[]={"","started","checkpoint","stage","trigger","delivered","objective","breach","area_in","area_out","finished","failed","trap_life","trap_cleared","trap_gone","trap_despawned","points"};
+    static const char* const n[]={"","started","checkpoint","stage","trigger","delivered","objective","breach","area_in","area_out","finished","failed","trap_life","trap_cleared","trap_gone","trap_despawned","points","out"};
     const unsigned i=unsigned(k);return i>=1&&i<=jobs::EventKindLast?n[i]:"";
 }
 std::optional<Verdict> verdictOf(int status,const std::string& body){

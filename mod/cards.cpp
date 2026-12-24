@@ -1,9 +1,10 @@
 #include "cards.h"
 #include "icons.h"
+#include "jobs.h"
 #include <algorithm>
 namespace mod::cards {
 namespace {
-constexpr uint32_t Mine=0xffcbc35c,Other=0xffc6baa9,Sides[]={0xffffb85a,0xff439fff,0xff8dd35f,0xffff8cb4},Coral=0xff6b78ff;   // 0xAABBGGRR; the sides as jobs::SideNames
+constexpr uint32_t Mine=0xffcbc35c,Other=0xffc6baa9,Coral=0xff6b78ff;constexpr const auto& Sides=mod::jobs::SideColors;   // 0xAABBGGRR
 constexpr size_t RowsMost=4;
 }
 uint32_t sideColor(unsigned side){return Sides[side%4];}

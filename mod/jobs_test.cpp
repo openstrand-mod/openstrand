@@ -186,7 +186,7 @@ static void format(){
     CHECK(refusal(replaceOnce(example(),"{\"message\":\"Something is coming.\"}","{\"boss_trap\":{\"boss\":\"titan\",\"at\":[150,10,0]}}")).empty());   // a boss trap is a format 1 kind
     {Job k=must(replaceOnce(replaceOnce(example(),"{\"message\":\"Something is coming.\"}","{\"boss_trap\":{\"boss\":\"titan\",\"at\":[150,10,0]}}"),"{\"follow\":true}","{\"defeat\":\"t1\"}"));CHECK(tier(k)==Tier::Boss);}
     CHECK(!refusal(replaceOnce(example(),"{\"follow\":true}","{\"defeat\":\"t2\"}")).empty());   // t2 has no boss trap
-    CHECK(!refusal(replaceOnce(example(),"\"format\":1","\"format\":6")).empty()&&!refusal(replaceOnce(example(),"\"format\":1","\"format\":0")).empty());
+    CHECK(!refusal(replaceOnce(example(),"\"format\":1","\"format\":7")).empty()&&!refusal(replaceOnce(example(),"\"format\":1","\"format\":0")).empty());
     for(const char* f:{"1","2","3","4"}){Job k=must(replaceOnce(example(),"\"format\":1",std::string("\"format\":")+f));CHECK(k.format==4&&canonical(k)==canonical(j)&&canonical(k).rfind("{\"format\":4,",0)==0);}   // read in any format, kept in one
     CHECK(!refusal("").empty()&&!refusal("[]").empty()&&!refusal("{\"format\":1}").empty());
     CHECK(!refusal(std::string(BytesMax+1,' ')).empty());
@@ -1740,7 +1740,29 @@ void teamMatch(){
     to[1]=0;step(260);for(auto& x:r)CHECK(x.state()==State::Finished);
     CHECK(r[2].sidePlace()==std::make_pair(1u,2u)&&r[3].sidePlace()==std::make_pair(2u,2u));
 }
+// Players who shoot each other (docs/design/shootout.md): who is out says by whom, that one's side has the points, and everyone begins in a base of his own side.
+void shootOut(){
+    const std::string text=R"({"format":6,"name":"Shoot-out","start":{"at":[0,10,0],"countdown":false},"modes":["hostile"],"areas":[{"id":"b1","circle":{"at":[-60,10,0],"radius":9},"side":1},{"id":"b2","circle":{"at":[60,10,0],"radius":9},"side":2}],"stages":[{"id":"s1","objectives":[{"points":{"to":40,"teams":2,"back":5}}]}],"pvp":{"actions":["shoot"]}})";
+    std::string why;const auto j=parse(text,&why);CHECK(j&&shoots(*j)&&formatOf(*j)==6&&!wild(*j));if(!j){std::puts(why.c_str());return;}
+    const auto c=canonical(*j);CHECK(canonical(must(c))==c&&c.find("{\"format\":6,")==0&&c.find(R"("radius":9},"side":2})")!=std::string::npos&&c.find(R"("actions":["shoot"])")!=std::string::npos);
+    auto with=[&](const std::string& a,const std::string& b){return replaceOnce(text,a,b);};
+    CHECK(!refusal(with("\"side\":2","\"side\":5")).empty()&&!refusal(with("\"side\":2","\"side\":2,\"capture\":true")).empty()&&!refusal(with("[\"shoot\"]","[\"shove\"]")).empty()&&refusal(with("[\"shoot\"]","[\"shoot\",\"shove\"]")).empty());
+    std::vector<Runner> r;for(uint64_t id:{11,12,13,14})r.emplace_back(*j,id,Mode::Hostile);for(auto& x:r)x.hold(500,77);uint64_t ms=1000;
+    std::vector<Knock> told;auto pass=[&](std::vector<Out>& o){for(int k=0;k<4;++k)for(auto& e:o[size_t(k)].send)for(int m=0;m<4;++m)if(m!=k){Out x;r[size_t(m)].remote(e,x);r[size_t(m)].remote(e,x);for(auto& q:x.knocks)if(m==1)told.push_back(q);}};   // each twice: signals come again
+    auto step=[&](int n){for(int i=0;i<n;++i){ms+=100;std::vector<Out> o(4);for(int k=0;k<4;++k){Sample s;s.ms=ms;s.vitals=Vitals::Ok;s.flagsKnown=true;s.at={0,10,0};r[size_t(k)].feed(s,o[size_t(k)]);}pass(o);}};
+    step(20);CHECK(r[0].side()==0&&r[1].side()==1&&r[0].base()&&r[0].base()->id=="b1"&&r[3].base()->id=="b2"&&r[0].base(12)->id=="b2"&&r[0].sheltered({-55,10,3})&&!r[0].sheltered({0,10,0}));
+    CHECK(r[0].foe(12)&&!r[0].foe(13)&&!r[0].foe(11)&&!r[0].foe(99));
+    auto out=[&](int who,uint64_t by){std::vector<Out> o(4);r[size_t(who)].knocked(by,ms,o[size_t(who)]);pass(o);};
+    out(1,11);step(12);CHECK(r[0].points()==PointsKnock&&r[2].pointsMine()==PointsKnock&&r[1].pointsRival()==PointsKnock&&r[1].points()==0&&told.empty());   // his own he knows already
+    out(0,0);step(12);CHECK(r[1].points()==0&&told.size()==1&&told[0].who==11&&told[0].by==0);          // a fall: nobody has it
+    out(0,13);step(12);CHECK(r[2].points()==0&&told.size()==2&&told[1].by==13);                         // his own side: nothing for it
+    out(3,13);step(12);CHECK(r[2].points()==PointsKnock);for(auto& x:r)CHECK(x.state()==State::Finished);  // 40 together
+    // Without sides the bases are dealt out one after the other, and a job without any has none.
+    const auto alone=must(replaceOnce(text,"\"teams\":2,",""));Runner a(alone,5,Mode::Hostile);CHECK(a.base()&&a.base(5)->id=="b1");CHECK(!Runner(must(R"({"format":4,"name":"W","start":{"at":[0,0,0]},"checkpoints":[{"id":"c1","at":[50,0,0]}],"stages":[{"id":"s1","objectives":[{"reach":["c1"]}]}]})"),5,Mode::Race).base());
+    std::set<uint16_t> tags;for(uint64_t id=200;id<232;++id)tags.insert(playerTag(id));CHECK(tags.size()==32&&!tags.count(0)&&playerTag(0)!=0);
+}
 int main(){
+    shootOut();
     wildThings();
     skyGates();
     floorIsTar();

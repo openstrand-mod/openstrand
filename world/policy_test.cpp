@@ -107,7 +107,7 @@ static void presets(){
     // Hostile mode and friendly fire: off in every preset, on only when the owner sets them.
     CHECK(f.hostile=="off"&&s.hostile=="off"&&p.hostile=="off"&&f.friendlyFire=="off"&&s.friendlyFire=="off"&&p.friendlyFire=="off");
     // How hard players can hurt each other: stamina (what players were promised) in every preset, full only when the owner says so; the caps are settings.
-    CHECK(f.hostileDamage=="stamina"&&s.hostileDamage=="stamina"&&p.hostileDamage=="stamina"&&f.hostileHitCap==100&&f.hostileBudget==150&&f.hostileRoundBlood==0&&s.hostileRoundBlood==0&&p.hostileRoundBlood==0);
+    CHECK(f.hostileDamage=="job"&&s.hostileDamage=="job"&&p.hostileDamage=="job"&&f.hostileHitCap==100&&f.hostileBudget==450&&f.hostileRoundBlood==0&&s.hostileRoundBlood==0&&p.hostileRoundBlood==0);
     {Policy c=f;setPolicy(c,"hostile_damage=full");setPolicy(c,"hostile_hit_cap=40");setPolicy(c,"hostile_budget=90");setPolicy(c,"hostile_round_blood=25");CHECK(c.hostileDamage=="full"&&c.hostileHitCap==40&&c.hostileBudget==90&&c.hostileRoundBlood==25);
      auto it=policyItems(c);CHECK(std::find(it.begin(),it.end(),std::make_pair(std::string("hostile_damage"),std::string("full")))!=it.end()&&std::find(it.begin(),it.end(),std::make_pair(std::string("hostile_budget"),std::string("90")))!=it.end());
      CHECK(throws([&]{setPolicy(c,"hostile_damage=lethal");})&&throws([&]{setPolicy(c,"hostile_hit_cap=0");})&&throws([&]{setPolicy(c,"hostile_budget=10001");})&&throws([&]{setPolicy(c,"hostile_round_blood=-1");})&&throws([&]{setPolicy(c,"hostile_round_blood=1001");})&&c.hostileDamage=="full"&&c.hostileHitCap==40);

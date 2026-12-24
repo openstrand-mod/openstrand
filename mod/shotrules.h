@@ -19,16 +19,16 @@
 #include <vector>
 namespace mod::shotrules {
 // ---- The wire payload (inside the server's SHOT / SHOTTED datagram, core/broadcast.h; the relay never reads it) -------------------
-// Little endian. Header 8 bytes: 'S' 'H' | u8 version 1 | u8 shots (1..MaxShots) | u32 reserved, zero. Then `shots` x ShotBytes:
+// Little endian. Header 8 bytes: 'S' 'H' | u8 version 2 | u8 shots (1..MaxShots) | u32 reserved, zero. Then `shots` x ShotBytes:
 //    0 u32 id (the sender's running count)   4 u16 attack id   6 u8 weapon id (0: no muzzle)   7 u8 magazine id (0: none)
 //    8 i32 x3 origin (mm, the game's axes)   20 i16 x3 direction (q15, unit)   26 u16 speed (dm/s, > 0)
 //   28 u8 rec04   29 u8 rec05   30 u8 rec06   31 u8 rec58   32 u8 rec5A (category)   33 u8 recD0 (flag byte)   34 u8 recD1 (0 or 1)
 //   35 u8 flags (bit0 muzzle: the first shot of a pull; bit1 anchor valid)   36 u16 age (ms from capture to send)
 //   38 u32 rec84   42 f32 rec94   46 i16 x3 anchor (mm: the origin from the shooter's drawn root, in the shooter's yaw frame: x forward,
-//   y left, z up)   52 u16 yaw (the shooter's heading, 2^16 a turn)
+//   y left, z up)   52 u16 yaw (the shooter's heading, 2^16 a turn)   54 u64 the player it was turned onto (shotaim.h), 0 none: his game judges it (shothit.h)
 constexpr uint64_t RefDelta=0x20;   // a reference points this far past the object it names
-constexpr uint8_t Version=1;
-constexpr size_t HeaderBytes=8,ShotBytes=54;
+constexpr uint8_t Version=2;
+constexpr size_t HeaderBytes=8,ShotBytes=62;
 constexpr unsigned MaxShots=14;
 constexpr size_t MaxPayload=HeaderBytes+MaxShots*ShotBytes;
 enum Flag : uint8_t { Muzzle=1, Anchored=2 };
@@ -36,7 +36,7 @@ struct Shot {
     uint32_t id=0;uint16_t attack=0;uint8_t weapon=0,magazine=0;
     double origin[3]={};float dir[3]={1,0,0};float speed=0;
     uint8_t rec04=0,rec05=0,rec06=0,rec58=0,rec5A=0,recD0=0,recD1=0,flags=0;
-    uint16_t ageMs=0;uint32_t rec84=0;float rec94=0;float anchor[3]={};float yaw=0;
+    uint16_t ageMs=0;uint32_t rec84=0;float rec94=0;float anchor[3]={};float yaw=0;uint64_t target=0;
 };
 // The payload of 1..MaxShots shots, or empty when one does not encode (a shot the decoder would refuse).
 std::vector<uint8_t> encode(const Shot* shots,size_t n);

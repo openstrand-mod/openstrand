@@ -250,22 +250,23 @@ thread_local Prepared tPrep;thread_local uint64_t tRefs[shotrules::SetRefs]={};t
 bool replaysLive(double now){return now-gLastReplay.load(std::memory_order_relaxed)<shotrules::TtlMaxMs+1000.0;}
 void keepRef(uint64_t v){if(v&&tN<shotrules::SetRefs)tRefs[tN++]=v;}
 
-// One of our Sam's records (any thread): re-aimed at the body the camera ray passes, when the rule says so.
-void aimRecord(uint64_t rec){
+// One of our Sam's records (any thread): re-aimed at the body the camera ray passes, when the rule says so. Whose body it is, 0 nobody's.
+uint64_t aimRecord(uint64_t rec){
     AimView view;
-    {std::lock_guard<std::mutex> l(aimLock);if(!(gAim.t>=0))return;view=gAim;}
+    {std::lock_guard<std::mutex> l(aimLock);if(!(gAim.t>=0))return 0;view=gAim;}
     float ov[8]={};
-    if(!readSafe(rec+RecOrigin,ov,sizeof ov))return;
+    if(!readSafe(rec+RecOrigin,ov,sizeof ov))return 0;
     const AimResult r=reaim(ov,view,clockMs());
-    if(r.stale){nAimStale.fetch_add(1,std::memory_order_relaxed);return;}
-    if(!r.used)return;
+    if(r.stale){nAimStale.fetch_add(1,std::memory_order_relaxed);return 0;}
+    if(!r.used)return 0;
     nAim[unsigned(r.out.verdict)].fetch_add(1,std::memory_order_relaxed);
     if(r.wrote)std::memcpy(reinterpret_cast<void*>(rec+RecVelocity),r.velocity,sizeof r.velocity);
     std::lock_guard<std::mutex> l(aimLock);
     if(r.out.verdict!=shotaim::Verdict::none){
         if(gAimLogged[unsigned(r.out.verdict)%5]<AimLinesMax){++gAimLogged[unsigned(r.out.verdict)%5];gAimLines.push_back({r.out.verdict,r.out.target,r.out.along,r.out.meet,r.out.gap,r.degrees,r.out.degrees,r.out.limit});}}
     else if((gNoneSeen++%5)==0&&gNoneLogged<AimLinesMax){   // no body on the camera ray: every fifth round, the first twelve, with the nearest miss
-        ++gNoneLogged;gAimLines.push_back({r.out.verdict,0,r.out.along,r.out.meet,r.out.gap,r.degrees,-1,0,r.out.miss,r.out.missAlong,r.out.missId});}}
+        ++gNoneLogged;gAimLines.push_back({r.out.verdict,0,r.out.along,r.out.meet,r.out.gap,r.degrees,-1,0,r.out.miss,r.out.missAlong,r.out.missId});}
+    return r.wrote?r.out.target:0;}
 int hookEnqueue(uint64_t sys,uint64_t rec){
     wrapguard::Scope scope;
     sys=enqueueSystem(readSafe,imageBase,sys);   // the Xbox's Enqueue takes no system in rcx
@@ -287,8 +288,7 @@ int hookEnqueue(uint64_t sys,uint64_t rec){
     if(gCapture.load(std::memory_order_relaxed)&&sam){
         const uint64_t oref=q(readSafe,rec+RecOwner),owner=oref?oref-RefDelta:0;
         if(owner&&ownedBySam(readSafe,owner,sam)){
-            aimRecord(rec);   // before the capture and the game's own copy, so our round and the one we send fly the same line
-            Captured c;
+            Captured c;c.target=aimRecord(rec);   // before the capture and the game's own copy, so our round and the one we send fly the same line
             if(readSafe(rec,c.rec,RecSize)){
                 c.owner=owner;c.ms=clockMs();
                 std::lock_guard<std::mutex> l(capLock);

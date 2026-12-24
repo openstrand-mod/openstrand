@@ -62,6 +62,7 @@ constexpr bool delivered(){for(auto t:all)if(t<1||t>ds::CargoTypeMax)return fals
 static_assert(delivered(),"a CARGO event type is above the core's CargoTypeMax");
 }
 static_assert(mod::OthersMax==mod::others::MaxOthers,"config `others` and others.h agree on the most players");
+namespace mod::shotrules { struct Shot; }
 namespace mod_runtime {
 #ifndef _WIN32
 #pragma GCC visibility push(hidden)
@@ -1609,7 +1610,7 @@ struct Runtime final {
     double jobGround(const std::array<double,3>& at);struct JobCargoLies {std::array<double,3> said{},last{};};std::map<std::string,JobCargoLies> jobCargoLies;uint64_t jobCargoAt=0,jobCargoRun=0;bool jobCargoNoted=false;std::string jobCargoLine;std::optional<std::vector<mod::jobs::Sample::Piece>> jobCargo;void tickJobCargo(uint64_t now);
     // A draft's or a run's weather (skykinds.h).
     std::optional<mod::weather::Api> jobWeather;std::string jobSkyKey;uint64_t jobSkyAt=0,jobSkyRenewed=0,jobSkyPorter=0;bool jobSkyNoted=false;void tickJobSky(uint64_t now);
-    mod::comeback::Back jobBack;bool jobBackNoted=false;void tickJobBack(uint64_t now);
+    mod::comeback::Back jobBack;bool jobBackNoted=false;void tickJobBack(uint64_t now);uint64_t jobBaseRun=0;void tickJobBase(uint64_t now);void shotAt(uint64_t player,const mod::shotrules::Shot&,uint64_t now);void shotBlood(uint64_t now);uint64_t shotLast(uint64_t now);void shotBack(uint64_t now);std::set<uint64_t> unseenFoes() const;bool shotPaint(mod::overlay::Scene&) const;
     uint64_t cardsAt=0,cardsTitleAt=0,cardsOverAt=0;std::string cardsKey,cardsNoted;std::optional<mod::overlay::Greeting> cardsTitle;void tickCards(uint64_t now);
     // The best run of the job he plays, run against (rival.h): asked for once it is loaded, a light beside him, the difference at each checkpoint.
     std::optional<mod::rival::Best> rivalBest;mod::rival::Gap rivalGap;std::string rivalAsked,rivalSaid;bool rivalAhead=false,rivalRuns=false;uint64_t rivalSaidAt=0;std::map<std::pair<int,int>,double> rivalGround;

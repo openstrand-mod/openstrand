@@ -276,6 +276,9 @@ def main(tool, out_path):
     bad("spawn options format 2", s2({"kind": "mule", "count": 1, "at": [0, 0, 0], "options": {"weather": "off"}}))
     bad("pvp friendly", put(minimal, ["pvp"], {"actions": [], "friendly_fire": True})); bad("pvp three", put(minimal, ["pvp"], {"actions": ["shove", "battery", "shove"]}))
     bad("pvp twice", put(minimal, ["pvp"], {"actions": ["shove", "shove"]})); bad("pvp unknown", put(minimal, ["pvp"], {"actions": ["punch"]})); bad("pvp no actions", put(minimal, ["pvp"], {}))
+    case("pvp shoot", put(minimal, ["pvp"], {"actions": ["shoot"]})); case("pvp all", put(minimal, ["pvp"], {"actions": ["shoot", "battery", "shove"]})); bad("pvp four", put(minimal, ["pvp"], {"actions": ["shove", "battery", "shoot", "shoot"]}))
+    base = {"id": "b1", "circle": {"at": [40, 0, 0], "radius": 12}, "side": 1}
+    case("bases", put(minimal, ["areas"], [base, {"id": "b2", "polygon": [[0, 0], [9, 0], [9, 9]], "side": 2}])); bad("base side 5", put(minimal, ["areas"], [put(base, ["side"], 5)])); bad("base side 0", put(minimal, ["areas"], [put(base, ["side"], 0)])); bad("base zone", put(minimal, ["areas"], [put(base, ["capture"], True)]))
     case("pvp none", put(minimal, ["pvp"], {"actions": []})); case("pvp both", put(minimal, ["pvp"], {"actions": ["battery", "shove"]})); case("pvp null", put(minimal, ["pvp"], None))
     bad("not an object", "[]"); bad("not json", "{"); bad("not json word", "hello"); bad("empty", ""); bad("number", "5")
     bad("too long", json.dumps(put(minimal, ["text"], "t" * 280)) + " " * 66000)
@@ -324,6 +327,7 @@ def main(tool, out_path):
     case("powers", put(minimal, ["powers"], {"leap": 120, "again": 2, "glide": True})); case("powers none", put(minimal, ["powers"], {"leap": 0, "again": 2})); case("powers giant", put(minimal, ["powers"], {"size": 60, "giant": 500})); case("powers size", put(minimal, ["powers"], {"size": 35, "leap": 40})); bad("powers giant small", put(minimal, ["powers"], {"giant": 149})); bad("powers size small", put(minimal, ["powers"], {"size": 24})); bad("powers short", put(minimal, ["powers"], {"leap": 9})); bad("powers fly", put(minimal, ["powers"], {"fly": True}))
     bad("hour", put(minimal, ["hour"], 3)); case("storm", ob([put(storm, ["asset"], "storm")], [{"message": "m"}]))
     match = {"format": 4, "name": "Match", "start": {"at": [0, 0, 0]}, "areas": [{"id": "z1", "circle": {"at": [9, 0, 0], "radius": 20}, "capture": True}, {"id": "z2", "polygon": [[0, 0], [9, 0], [9, 9]], "capture": True}], "stages": [{"id": "s1", "objectives": [{"points": {"to": 100, "seconds": 600}}]}]}
+    fight = put(put(put(match, ["areas"], []), ["pvp"], {"actions": ["shoot"]}), ["modes"], ["hostile"]); case("points shoot", fight); bad("points shove only", put(fight, ["pvp"], {"actions": ["shove"]}))
     case("points", match); case("points no end", put(match, ["stages", 0, "objectives", 0], {"points": {"to": 10}})); bad("points 9", put(match, ["stages", 0, "objectives", 0], {"points": {"to": 9}})); bad("points nothing", put(match, ["areas"], []))
     case("points teams", put(match, ["stages", 0, "objectives", 0], {"points": {"to": 50, "teams": 2}})); bad("points 1 team", put(match, ["stages", 0, "objectives", 0], {"points": {"to": 50, "teams": 1}})); bad("points 5 teams", put(match, ["stages", 0, "objectives", 0], {"points": {"to": 50, "teams": 5}}))
     case("points back", put(match, ["stages", 0, "objectives", 0], {"points": {"to": 50, "back": 0}})); bad("points back 61", put(match, ["stages", 0, "objectives", 0], {"points": {"to": 50, "back": 61}}))

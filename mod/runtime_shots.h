@@ -1,6 +1,7 @@
 #pragma once
 // Shot sync's state (shotsync.h, shotrules.h), Runtime::shotsState: read only by mod_runtime_shots.cpp. Game thread.
 #include "runtime.h"
+#include "shothit.h"
 #include "shotrules.h"
 #include "shotsync.h"
 #include "throwrules.h"
@@ -58,6 +59,8 @@ struct Runtime::ShotsState {
     // The aim at other players' bodies (shotaim.h): the camera frame last seen and the shot clock when it moved on, the lines logged.
     uint64_t aimFrame=0;double aimFrameAt=-1;uint64_t aimNoCamera=0;int aimState=0;uint64_t bloodTaken=0,bloodSkipped=0;   // hostile_round_blood: setter calls made, losses skipped (not a gauge, or at the floor)
        // aimState: 0 off, 1 on without a camera read, 2 on with one
+    // Rounds others turned onto him, judged here (shothit.h): where he was, what hits still cost him, who hit him last and from where, and when his own were at somebody.
+    mod::shothit::Trail trail;mod::hostiledmg::Budget hitBudget;float owed=0;uint64_t hitBy=0,hitAt=0,backAt=0,claimsNoted=0;double atClock=0,hurtClock=0,looks=0;float hurtTurn=0,hurtPart=0;std::array<double,3> hitFrom{};std::array<uint64_t,9> judged{};
     static constexpr size_t OutMax=64,SourcesKept=64,ReplaysPerTick=8,WarAuthoritiesMax=16;
 };
 #ifndef _WIN32
