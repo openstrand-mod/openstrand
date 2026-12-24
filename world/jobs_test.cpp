@@ -253,18 +253,18 @@ static void relayReferee(){
     CHECK(start<base);
 }
 // A race through gates in the air at 300 m/s: the server follows his way between the relay's few places, a moment late, and takes it; without
-// anything in the job that gives such a speed it is a teleport.
+// anything in the job that gives such a speed it is a teleport, gates or not.
 static void skyRace(){
-    for(const bool gates:{true,false}){
+    for(const int with:{2,1,0}){const bool gates=with>0;
         Server s("public");s.policy("jobs=everyone");auto k=id::makeKeys();auto tok=s.token(id::account(k.pub),true,&k);
         auto doc=json::parse(std::string(R"({"format":5,"name":"Up and away","modes":["race"],"start":{"at":[0,0,0],"countdown":false},"checkpoints":[{"id":"c1","at":[1500,0,0],"radius":14)")+(gates?R"(,"gate":{"yaw":90,"up":60}},{"id":"c2","at":[4500,0,200],"radius":14,"gate":{"yaw":90,"tilt":10,"up":200}})":R"(},{"id":"c2","at":[4500,0,200],"radius":14})")
-            +R"(],"stages":[{"id":"s1","objectives":[{"reach":["c1","c2"]}]}],"finish":{"at":[6000,0,300],"radius":15}})");
+            +R"(],"stages":[{"id":"s1","objectives":[{"reach":["c1","c2"]}]}],"finish":{"at":[6000,0,300],"radius":15})"+(with==2?R"(,"objects":[{"id":"o1","asset":"truck","at":[5,0,5],"machine":{"jets":60,"wings":true}}]})":"}"));
         auto pub=s.publish(doc,tok);doc=s.fetch(pub);const auto job=j::parse(doc.dump());CHECK(job.has_value());if(!job)return;
         auto run=s.start(pub,tok);const auto base=s.now;j::Runner r(*job,1,j::Mode::Race);j::Out out;uint64_t ms=1000;std::array<double,3> at{0,0,0};
         std::vector<std::pair<uint64_t,std::array<double,3>>> seen;auto feed=[&]{j::Sample x;x.ms=ms+=50;x.at={at[0],at[1],at[2]};x.vehicle=true;r.feed(x,out);seen.push_back({ms,at});};
         for(int i=0;i<20;++i)feed();
         for(const auto& to:std::vector<std::array<double,3>>{{1500,59,0},{4500,199,200},{6000,20,300}}){const auto from=at;const double far=std::hypot(to[0]-from[0],to[1]-from[1],to[2]-from[2]);for(double m=0;m<far;){m=std::min(far,m+15.);for(size_t i=0;i<3;++i)at[i]=from[i]+(to[i]-from[i])*m/far;feed();}}
-        if(!gates){CHECK(r.state()==j::State::Failed&&r.reason()=="teleported");continue;}   // his own game does not take it either
+        if(with<2){CHECK(r.state()==j::State::Failed&&r.reason()=="teleported");continue;}   // his own game does not take it either
         CHECK(r.state()==j::State::Finished);const auto trace=j::encodeTrack({j::digest32(*job),r.result(),r.track()},job->start.at);const auto last=r.track().back().ms-r.track().front().ms;
         const auto began=r.track().front().ms;for(uint64_t t=200;t<last+1000;t+=1000){auto i=std::lower_bound(seen.begin(),seen.end(),t+began,[](const auto& a,uint64_t b){return a.first<b;});if(i!=seen.end())s.jobs.spot(id::relayId(k.pub),i->second,base+int64_t(t)+300);}
         s.now=base+int64_t(last)+500;const auto e=s.end(run,tok,trace,int64_t(r.result()));

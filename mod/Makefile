@@ -1382,7 +1382,7 @@ drivefollow-test: build/drivefollow-test
 test: drivefollow-test
 # The payload of the DRIVE datagrams (drivewire.h): the owner's inputs and chassis velocities.
 DRIVEWIRE_SRC = drivewire_test.cpp drivewire.cpp drivefollow.cpp
-DRIVEWIRE_MUTANTS = DRIVEWIRE_SIZE DRIVEWIRE_VERSION DRIVEWIRE_INPUTS DRIVEWIRE_RANGE DRIVEWIRE_EXTRA
+DRIVEWIRE_MUTANTS = DRIVEWIRE_SIZE DRIVEWIRE_VERSION DRIVEWIRE_INPUTS DRIVEWIRE_RANGE DRIVEWIRE_EXTRA DRIVEWIRE_PLAIN
 build/drivewire-test: $(DRIVEWIRE_SRC) drivewire.h drivefollow.h ../common/test_support.h | build
 	$(CXX) $(FLAGS) $(DRIVEWIRE_SRC) -o $@
 .PHONY: drivewire-test

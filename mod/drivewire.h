@@ -18,7 +18,7 @@
 namespace mod::drivewire {
 constexpr uint8_t Version=2;
 constexpr size_t Size=84;
-constexpr double MaxSpeed=1500,MaxTurn=100;
+constexpr double MaxSpeed=1500,PlainSpeed=150,MaxTurn=100;   // PlainSpeed: of one without jets, wings or a cushion, whose copy is driven here (drivefollow.h)
 constexpr uint8_t PartsMask=7,WheelsOwn=10,WheelsLeast=5,WheelsMost=80,WagonsMost=20;
 struct Extra {
     uint8_t parts=0,wheels=WheelsOwn,wagons=0;double wings=0,flame=0;   // wings, flame: 0..1

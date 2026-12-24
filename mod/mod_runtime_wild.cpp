@@ -31,6 +31,7 @@ namespace mod_runtime {
 #endif
 namespace {
 constexpr double Deg=57.29577951308232;
+constexpr unsigned OthersMachines=24,OthersWagons=60;  // of the other players: machines with parts, and wagons behind all of them, that are drawn here
 // Let go as he comes down he died of it (live w2): the game measures how fast he was between two frames. It does not where he has no weight (0x360c0b0), so he
 // has none in the air, stands still for a moment before he is let go, and gets it back a little later. And of the height he fell (live w3): the game's own flags
 // for "nothing hurts him" are his from the moment he leaves the ground until shortly after (godmode.h; 0x28d4297 looks at one of them after its look at the height).
@@ -138,9 +139,9 @@ void Runtime::wildToss(const std::array<double,3>& from,const std::array<double,
     w.porter=me;w.leaper.toss(from,speed);mod::puppet::Transform t;t.position=from;t.rotation=facing(w.leaper.yaw());w.held=passengerApi.hold(me,t);w.top=from[2];w.standsUntil=0;}
 // A fault in it is said, and he is given back: half a frame would be a flight without its safety (live w4, w5).
 void Runtime::wildFrame(){
-    try{beastFrame(mod::nowMs());}catch(const std::exception& e){noteLimited("beast-frame",10000,std::string("BEAST stopped: ")+e.what());beast.reset();}
+    try{beastFrame(mod::nowMs());}catch(const std::exception& e){noteLimited("beast-frame",10000,std::string("BEAST stopped: ")+e.what());beastFault();}
     try{beastRiders();}catch(const std::exception& e){noteLimited("beast-riders",10000,std::string("BEAST riders stopped: ")+e.what());}
-    try{giantsFrame(mod::nowMs());}catch(const std::exception& e){noteLimited("giants-frame",10000,std::string("GIANT stopped: ")+e.what());if(giants){try{giantsCamera(1,mod::nowMs());}catch(...){}giants.reset();}}
+    try{giantsFrame(mod::nowMs());}catch(const std::exception& e){noteLimited("giants-frame",10000,std::string("GIANT stopped: ")+e.what());if(giants){try{giantsCamera(1,mod::nowMs());}catch(...){}giantsEnd();}}
     try{wildOthers();wildStep();}catch(const std::exception& e){noteLimited("wild-frame",10000,std::string("WILD stopped: ")+e.what());try{wildStop("a fault");}catch(...){}}}
 bool Runtime::wildHeld() const {return wild&&(wild->held||wild->leaper.flying());}
 void Runtime::wildStep(){
@@ -149,8 +150,9 @@ void Runtime::wildStep(){
     if(beastSits()){const auto me=anchorNow();if(me.entity&&!inEvent){w.porter=me.entity;wildSafe(me.entity,true);}return;}   // he sits on a monster, or is it: its strikes, its tar and whoever shoots at it do not reach him
     if(!w.can&&!w.held&&!w.lightUntil&&w.fields.empty()&&!w.parts.parts&&w.want.nothing()&&!w.weight&&!w.weighed&&!w.safeBits&&w.works.empty()&&w.stride==1&&now>=w.traceUntil)return;
     const auto anchor=anchorNow();
-    if(!anchor.entity||inEvent||!cache.available||rider.riding()){if(w.held||w.weighed||w.safeBits||!w.works.empty())wildStop(!anchor.entity?"no porter":inEvent?"a game event":"he rides along");return;}
-    if(w.porter&&w.porter!=anchor.entity){w.held=false;w.weighed=0;w.leaper.stop();}   // another world: nothing to give back
+    if(!anchor.entity)return;   // a load, or not to be read just now: what was changed is given back when he is there again, or went with his world
+    if(w.porter&&w.porter!=anchor.entity){w.held=false;w.weighed=0;w.leaper.stop();w.safeBits=0;w.works.clear();w.drawn.clear();w.machine.reset();w.vehicle=0;w.carriers.clear();}   // another world: nothing to give back
+    if(inEvent||!cache.available||rider.riding()){if(w.held||w.weighed||w.safeBits||!w.works.empty())wildStop(inEvent?"a game event":"he rides along");return;}
     w.porter=anchor.entity;
     if(localVehicle.riding&&localVehicle.entity&&localVehicle.at+1500>now){if(w.held)wildStop("he drives");wildDrive(dt,now);return;}
     if(w.vehicle){if(w.job.empty()){wildNumbers(0,mod::truckworks::Want());}else if(auto i=w.works.find(w.vehicle);i!=w.works.end()){auto rest=w.want;rest.unbound=false;wildNumbers(w.vehicle,rest);}w.machine.reset();w.vehicle=0;}   // parked it keeps its wheels, and nothing else
@@ -258,10 +260,11 @@ void Runtime::wildDrive(double dt,uint64_t now){
 void Runtime::wildNumbers(uint64_t vehicle,const mod::truckworks::Want& want){
     if(!wild||!sampler||!liveWriteReady())return;
     auto& w=*wild;const auto m=wildMemory();const auto base=sampler->base.address();
-    if(!vehicle){for(auto& [e,k]:w.works){const unsigned n=k.found()?k.found()->wheels:0;k.release(m,base);if(n&&w.drawn.count(e))mod::truckworks::drawWheels(m,e,n,1);}w.works.clear();w.drawn.clear();return;}
+    if(!vehicle){const auto me=anchorNow().entity;if(!me)return;   // they stay listed: wildRigs gives them back, or they go with his world
+        if(me==w.porter)for(auto& [e,k]:w.works){const unsigned n=k.found()?k.found()->wheels:0;k.release(m,base);if(n&&w.drawn.count(e))mod::truckworks::drawWheels(m,e,n,1);}w.works.clear();w.drawn.clear();return;}
     auto i=w.works.find(vehicle);if(want.nothing()&&i==w.works.end())return;
     if(i==w.works.end())i=w.works.emplace(vehicle,mod::truckworks::Works()).first;
-    std::string why;if(!i->second.hold(m,vehicle,base,want,&why)){if(why!=w.said){w.said=why;note(("WILD its numbers: "+why+"\n").c_str());}return;}
+    std::string why;if(!i->second.hold(m,vehicle,base,want,&why)){if(why!=w.said){w.said=why;note(("WILD its numbers: "+why+"\n").c_str());}if(want.nothing()){w.drawn.erase(vehicle);w.works.erase(i);}return;}
     if(want.wheels!=1){if(mod::truckworks::drawWheels(m,vehicle,i->second.found()->wheels,want.wheels))w.drawn[vehicle]=want.wheels;}
     else if(w.drawn.count(vehicle)){mod::truckworks::drawWheels(m,vehicle,i->second.found()->wheels,1);w.drawn.erase(vehicle);}
     if(want.nothing())w.works.erase(i);
@@ -329,8 +332,9 @@ void Runtime::wildRigs(uint64_t now){
         if(v.second.entity!=w.vehicle){c.wings=c.flame=0;if(c.wheels!=mod::forcekinds::WheelsOwn)wildNumbers(v.second.entity,wheelsOf(c.wheels*.1));const auto p=mod::puppet::readEntityPose(*sampler,v.second.entity);if(p.available&&p.coherent)c.at=mod::puppet::transform(p);}   // parked
         keep[v.second.entity]=c;}
     // The machines of the others: their games say what they have (drivewire.h), on the vehicle that shows them here. One that was left keeps what it had.
-    if(anchor.entity)for(auto& v:riderVehicles()){const auto h=v.owner?driveLast.find(v.owner):driveLast.end();if(h==driveLast.end()||h->second.extra.plain())continue;
-        const auto& x=h->second.extra;const bool drives=now<h->second.at+1500;Wild::Carrier c;if(const auto had=w.carriers.find(v.entity);had!=w.carriers.end())c=had->second;
+    unsigned machines=0,wagons=0;   // (whatever their games say: so many with parts, and so many wagons together)
+    if(anchor.entity)for(auto& v:riderVehicles()){const auto h=v.owner?driveLast.find(v.owner):driveLast.end();if(h==driveLast.end()||h->second.extra.plain()||++machines>OthersMachines)continue;
+        auto x=h->second.extra;x.wagons=uint8_t(std::min<unsigned>(x.wagons,OthersWagons-wagons));wagons+=x.wagons;const bool drives=now<h->second.at+1500;Wild::Carrier c;if(const auto had=w.carriers.find(v.entity);had!=w.carriers.end())c=had->second;
         if(!c.at||c.parts!=x.parts||c.wheels!=x.wheels||c.wagons!=x.wagons)note((std::string("WILD another player's machine:")+(x.parts&mod::machine::Jets?" jets":"")+(x.parts&mod::machine::Wings?" wings":"")+(x.parts&mod::machine::Hover?" cushion":"")+", "+std::to_string(x.wagons)+" wagons, wheels "+std::to_string(x.wheels)+"\n").c_str());
         c.kind=v.kind;c.parts=x.parts;c.wheels=x.wheels;c.wagons=x.wagons;c.wings=x.wings;c.flame=drives?x.flame:0;if(const auto p=mod::puppet::readEntityPose(*sampler,v.entity);p.available&&p.coherent)c.at=mod::puppet::transform(p);
         if(c.wheels!=mod::forcekinds::WheelsOwn)wildNumbers(v.entity,wheelsOf(c.wheels*.1));keep[v.entity]=c;}

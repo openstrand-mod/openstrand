@@ -260,6 +260,12 @@ bool wild(const Job& j){if(!j.powers.none()||j.tar.on||outlastOf(j))return true;
     for(auto& o:j.objects)if(!o.force.empty()||!o.machine.plain()||led(o.spawn))return true;
     for(auto& t:j.triggers)for(auto& a:t.actions)if(led(a))return true;
     return false;}
+bool swift(const Job& j){
+    if(j.powers.leap||j.powers.glide||j.powers.giant||j.powers.size>100)return true;
+    const auto led=[](const Action& a){return a.kind==ActionKind::Spawn&&a.options.has("lead");};
+    for(auto& o:j.objects)if(!o.force.empty()||!o.machine.plain()||led(o.spawn))return true;
+    for(auto& t:j.triggers)for(auto& a:t.actions)if(led(a))return true;
+    return false;}
 bool bossOf(const Job& j){
     const auto boss=[](const Action& a){return a.kind==ActionKind::Spawn&&a.options.get("lead")=="boss";};
     for(auto& o:j.objects)if(boss(o.spawn))return true;
@@ -1017,7 +1023,7 @@ void Runner::start(const Sample& s,uint64_t at,Out& out){
             lateArg_=1+unsigned(std::min_element(on.begin(),on.end())-on.begin());}}
     if(!team_)team_=teamId(self_,digest32(digest_));
     if(ready_)keep(*ready_,true);
-    through_.assign(job_.checkpoints.size(),0);wild_=wild(job_);
+    through_.assign(job_.checkpoints.size(),0);swift_=swift(job_);
     keep(s,true);prev_=s;speedFrom_=s;footFrom_=s;
     send(EventKind::Started,uint16_t(lateArg_),out);
     out.notes.push_back({job_.name+(together_?" started together.":" started."),false,true});
@@ -1254,7 +1260,7 @@ void Runner::running(const Sample& s,Out& out){
             continue;}
         case Rule::NoVehicles:{
             bool fast=false;
-            if(!wild_&&footFrom_&&s.ms-footFrom_->ms>=route::FootWindowMs){   // where people leap and are thrown, speed says nothing
+            if(!swift_&&footFrom_&&s.ms-footFrom_->ms>=route::FootWindowMs){   // where people leap and are thrown, speed says nothing
                 fast=route::ground(footFrom_->at,s.at)*1000.0/double(s.ms-footFrom_->ms)>route::FootSpeed;footFrom_=s;
                 if(fast)why="too fast on foot";}
             now=s.vehicle||fast;if(s.vehicle)why="rode a vehicle";break;}
@@ -1269,8 +1275,8 @@ void Runner::running(const Sample& s,Out& out){
         case Rule::NoCaught:now=s.vitals==Vitals::Caught;why="was caught by BTs";break;
         case Rule::NoFastTravel:{
             // A job with jets and launch pads: only what no machine of it can do is a teleport.
-            if(prev_&&s.ms>prev_->ms&&s.ms-prev_->ms<route::JumpMs&&route::ground(prev_->at,s.at)>(wild_?gate::JumpFree+gate::SpeedMost*double(s.ms-prev_->ms)/1000:route::JumpMetres))now=true;
-            if(speedFrom_&&s.ms-speedFrom_->ms>=route::SpeedWindowMs){if(route::ground(speedFrom_->at,s.at)*1000.0/double(s.ms-speedFrom_->ms)>(wild_?gate::SpeedMost:route::TeleportSpeed))now=true;speedFrom_=s;}
+            if(prev_&&s.ms>prev_->ms&&s.ms-prev_->ms<route::JumpMs&&route::ground(prev_->at,s.at)>(swift_?gate::JumpFree+gate::SpeedMost*double(s.ms-prev_->ms)/1000:route::JumpMetres))now=true;
+            if(speedFrom_&&s.ms-speedFrom_->ms>=route::SpeedWindowMs){if(route::ground(speedFrom_->at,s.at)*1000.0/double(s.ms-speedFrom_->ms)>(swift_?gate::SpeedMost:route::TeleportSpeed))now=true;speedFrom_=s;}
             why="teleported";break;}
         }
         if(now){if(!broken_[r]){broken_[r]=true;breach(r,why,s.ms,out);}}

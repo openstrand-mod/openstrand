@@ -76,7 +76,7 @@ bool passed(const Value& zone,const std::array<double,3>* from,const std::array<
     const auto p=[](const std::array<double,3>& a){return mod::route::Point{a[0],a[1],a[2]};};
     return mod::gate::through(p(c),zone.get("radius").real(),gate,p(*from),p(at),uint64_t(std::max<int64_t>(ms,0)),4+distance(*from,at)*.15);}
 // The quickest a job may be done, metres a second along it: with jets and launch pads there is hardly one.
-double quickest(const jobdoc::Document& d){return d.wild?mod::gate::SpeedMost:60.0;}
+double quickest(const jobdoc::Document& d){return d.swift?mod::gate::SpeedMost:60.0;}
 std::string key(const std::string& id,const std::string& digest){return id+":"+digest;}
 // What a runner and the launcher are told of this server's rules for jobs (the mod's config job_actions and job_saves,
 // and whether its arena fallback may run here).
@@ -652,7 +652,7 @@ Reply Jobs::api(World& w,const std::string& method,const std::string& call,const
                             if(at==replay.samples.end()){if(t<=replay.samples.back().ms+1000)at=std::prev(replay.samples.end());else continue;}
                             auto pos=at->at;double room=JobRelayMetres;
                             if(at!=replay.samples.begin()){const auto& a=*std::prev(at);if(at->ms>a.ms&&t>=a.ms){double f=double(t-a.ms)/double(at->ms-a.ms);for(size_t i=0;i<3;++i)pos[i]=a.at[i]+f*(at->at[i]-a.at[i]);
-                                if(d.wild)room+=distance(a.at,at->at)*750/double(at->ms-a.ms);}}   // at 300 m/s a moment is 200 m
+                                if(d.swift)room+=distance(a.at,at->at)*750/double(at->ms-a.ms);}}   // at 300 m/s a moment is 200 m
                             if(distance(pos,s.at)<=room)++matched;
                         }
 #ifndef MUTANT_JOB_RELAY

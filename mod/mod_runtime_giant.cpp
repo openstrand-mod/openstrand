@@ -5,6 +5,7 @@
 #include "runtime_headers.h"
 #include "btprobe.h"
 #include "gamelayout.h"
+#include "animpose.h"
 #include "giant.h"
 #include <algorithm>
 #include <cmath>
@@ -26,7 +27,7 @@ struct Runtime::Giants {
     std::string job;std::optional<uint64_t> giant;uint64_t askedAt=0,frameAt=0;   // the run they belong to; who is the giant of it (not known until this game has heard of who started it)
     mod::giant::Strider strider;uint64_t triedAt=0;
     std::optional<mod::spectate::StackApi> stack;std::unique_ptr<mod::spectate::PushedCamera> camera;   // its own way to the camera stack: each knows only the one camera it made
-    uint64_t manager=0;int speedAt=-1;                // his own animations' control that says how fast he walks
+    uint64_t sweptAt=0,manager=0;int speedAt=-1;                // his own animations' control that says how fast he walks
     uint64_t trodAt=0,thrownAt=0;std::map<uint64_t,uint64_t> trod;
 };
 // How fast his own legs take him, as his animations are told: metres a second. The control keeps its last number when he stops, so the walking state is
@@ -101,8 +102,11 @@ void Runtime::giantsFrame(uint64_t now){
         if(const auto u=mod::giant::under(p.position,b.grow.now(),b.speed,fell,me.pose.position)){g.thrownAt=now;note(("GIANT player "+std::to_string(id)+(fell>0?" lands beside him":" treads on him")+", part "+std::to_string(u->part)+"\n").c_str());
             wildToss(me.pose.position,u->speed);if(run->mode()!=mod::jobs::Mode::Coop)wildHurt(float(TroddenPart*u->part),"trampled by the giant",now);}}
     if(!on){bool all=true;for(auto i=g.bodies.begin();i!=g.bodies.end();){if(i->second.grow.still()&&i->second.grow.now()==1)i=g.bodies.erase(i);else{all=false;++i;}}
-        if(all&&!(g.camera&&g.camera->held()))giants.reset();}
+        if(all&&!(g.camera&&g.camera->held())){giantsEnd();return;}}
+    if(now>=g.sweptAt+2000){g.sweptAt=now;if(auto* h=mod::animpose::hook();h&&h->sized())h->sweep([this](uint64_t model,uint64_t entity){uint64_t m=0;return sampler->read(entity+mod::game::Entity::Model,&m,8)&&m==model;});}   // bodies that are gone
 }
+// Every body has the size the game gives it.
+void Runtime::giantsEnd(){if(auto* h=mod::animpose::hook())h->sweep([](uint64_t,uint64_t){return false;});giants.reset();}
 #ifndef _WIN32
 #pragma GCC visibility pop
 #endif

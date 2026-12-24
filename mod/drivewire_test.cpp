@@ -19,7 +19,8 @@ int main(){
     {auto c=b;float big=1501;std::memcpy(&c[56],&big,4);CHECK(!decode(c.data(),c.size()));}
     {auto c=b;float nan=std::nanf("");std::memcpy(&c[68],&nan,4);CHECK(!decode(c.data(),c.size()));}
     {auto c=b;float turn=101;std::memcpy(&c[76],&turn,4);CHECK(!decode(c.data(),c.size()));}
-    {Frame g=f;g.vel={420,0,90};auto c=encode(g);auto e=decode(c.data(),c.size());CHECK(e&&e->vel==g.vel);}   // jets have no top speed
+    {Frame g=f;g.vel={420,0,90};g.extra.parts=1;auto c=encode(g);auto e=decode(c.data(),c.size());CHECK(e&&e->vel==g.vel);   // jets have no top speed
+     g.extra=Extra();c=encode(g);CHECK(!decode(c.data(),c.size()));g.vel={100,100,100};c=encode(g);CHECK(!decode(c.data(),c.size()));g.vel={90,60,90};c=encode(g);CHECK(decode(c.data(),c.size()).has_value());}   // without them its copy is driven here, and nothing of the game is as fast
     {Frame g=f;g.extra={5,35,10,1,.4};auto c=encode(g);auto e=decode(c.data(),c.size());CHECK(e&&e->extra==g.extra&&!e->extra.plain()&&d->extra.plain());}
     {Frame g=f;g.extra={255,255,255,7,-1};auto c=encode(g);auto e=decode(c.data(),c.size());CHECK(e&&e->extra.parts==7&&e->extra.wheels==80&&e->extra.wagons==20&&e->extra.wings==1&&e->extra.flame==0);}
     {auto c=b;c[80]=8;CHECK(!decode(c.data(),c.size()));c[80]=0;c[81]=4;CHECK(!decode(c.data(),c.size()));c[81]=81;CHECK(!decode(c.data(),c.size()));c[81]=10;c[82]=21;CHECK(!decode(c.data(),c.size()));}

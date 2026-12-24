@@ -142,6 +142,7 @@ public:
     static constexpr size_t SizedMax=128;                // two for every body: the scanner on the shoulder is another
     bool size(uint64_t model,uint64_t entity,float k);
     size_t sized() const {return sizedN_.load(std::memory_order_acquire);}
+    void sweep(const std::function<bool(uint64_t model,uint64_t entity)>& there);   // of those that are not there any more nothing is kept. Game thread
 private:
     struct Sized {std::atomic<uint64_t> model{0},entity{0};std::atomic<float> k{1};};
     std::array<Sized,SizedMax> sizes_{};std::atomic<size_t> sizedN_{0};

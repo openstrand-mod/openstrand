@@ -188,6 +188,9 @@ bool Hook::size(uint64_t model,uint64_t entity,float k){
     if(k==1.f)return true;
     if(!free)return false;
     free->entity.store(entity,std::memory_order_relaxed);free->k.store(k,std::memory_order_relaxed);free->model.store(model,std::memory_order_seq_cst);sizedN_.fetch_add(1,std::memory_order_acq_rel);return true;}
+void Hook::sweep(const std::function<bool(uint64_t,uint64_t)>& there){
+    for(auto& s:sizes_){const uint64_t m=s.model.load(std::memory_order_acquire);if(!m||there(m,s.entity.load(std::memory_order_relaxed)))continue;
+        s.model.store(0,std::memory_order_seq_cst);sizedN_.fetch_sub(1,std::memory_order_acq_rel);}}
 // After the pose is there: the root's scale, and the matrices and bounds again. Everything below the root takes it from there.
 void Hook::resize(uint64_t model){
     for(auto& s:sizes_){if(s.model.load(std::memory_order_acquire)!=model)continue;

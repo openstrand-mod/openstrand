@@ -47,6 +47,9 @@ std::optional<Frame> decode(const uint8_t* b,size_t n){
 #endif
         }}
     f.extra.parts=b[80];f.extra.wheels=b[81];f.extra.wagons=b[82];f.extra.wings=(b[83]>>4)/15.;f.extra.flame=(b[83]&15)/15.;
+#ifndef MUTANT_DRIVEWIRE_PLAIN
+    if(!f.extra.parts&&std::sqrt(double(f.vel[0])*f.vel[0]+double(f.vel[1])*f.vel[1]+double(f.vel[2])*f.vel[2])>PlainSpeed)return std::nullopt;
+#endif
     return f;
 }
 }

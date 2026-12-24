@@ -32,6 +32,7 @@ constexpr double HurtPart=.38;                        // of all his blood, for w
 constexpr uint8_t SaddleKind=1;                       // the pose of who sits on its back: the trike's passenger (passenger.h pose)
 constexpr double NearM=6.5;                           // the camera behind him who rides, at its nearest
 constexpr uint64_t LedStaleMs=1500;                   // not heard of for so long: nobody leads it
+constexpr uint64_t BothMs=2000,ShockEveryMs=1200;     // two who climbed on it together have found out by then; none of them strikes more often
 constexpr double RideReach=45;                        // who rides along is on the one so near to where he says he is
 constexpr uint64_t RecordBytes=48,RecordKind=0xd,RecordValue=0x20,ManagerCount=0x50,ManagerSlots=0x58;
 // Which controls of its animations say what it does, as its own mind sets them (game_offsets.md "A monster that is led").
@@ -79,16 +80,23 @@ struct Runtime::Beast {
 };
 // The monsters of the job that somebody may lead, and those that others lead now.
 struct Runtime::BeastPack {
-    struct Free { uint64_t key=0;mod::btprobe::Ref ref;bool boss=false;std::array<double,3> at{}; };std::vector<Free> all;uint64_t at=0;
+    struct Free { uint64_t key=0;mod::btprobe::Ref ref;bool boss=false;std::array<double,3> at{}; };std::vector<Free> all;uint64_t at=0,world=0;   // world: whose porter they were listed beside
     // One that nobody leads stands where the job has it, or where it was left: in every game the same place.
     struct Rest { uint64_t entity=0,frameAt=0,strands=0;std::array<double,3> at{};double yaw=0;BeastControls c;bool down=false;Afloat afloat;Saddle saddle; };std::map<uint64_t,Rest> rests;
-    struct Other { AnimHeard h;int strikes=-1;AnimBind b;uint64_t entity=0,strands=0,strikeAt=0;bool reaches=false,striking=false;Afloat afloat;int blow=0;std::array<double,3> struck{}; };std::map<uint64_t,Other> others;   // reaches: the titan's strands may take hold of him now
+    struct Other { AnimHeard h;int strikes=-1;AnimBind b;uint64_t entity=0,strands=0,strikeAt=0,since=0,shockAt=0;bool reaches=false,striking=false;Afloat afloat;int blow=0;std::array<double,3> struck{}; };std::map<uint64_t,Other> others;   // reaches: the titan's strands may take hold of him now
     // A rock of the titan: in its hand from the start of a throw, then on its way, then where it fell for a while.
     struct Rock { uint64_t at=0,entity=0;const mod::beast::Blow* blow=nullptr;std::array<double,3> from{},to{}; };std::map<uint64_t,Rock> rocks;
     const Free* near=nullptr;bool led=false;double metres=0;   // near: the one he stands before; led: somebody has it already
     mod::marker::KeyEdge edge;std::string refused;
     const Free* of(uint64_t key) const {for(auto& f:all)if(f.key==key)return &f;return nullptr;}
 };
+// The list is a quarter of a second old, and a world can end in between: before anything of one is written, it is still this world's, the game has its actor
+// under its number, and its animations are its own.
+bool Runtime::beastAlive(uint64_t key){
+    const auto* f=beastPack?beastPack->of(key):nullptr;const auto a=anchorNow();if(!f||!f->ref.entity||!a.entity||a.entity!=beastPack->world)return false;
+    if(!f->ref.actor||mod::bossapi::catcherActor(*sampler,f->ref.id,f->ref.type)!=f->ref.actor)return false;
+    const auto r=beastPack->rests.find(key);if(r==beastPack->rests.end()||r->second.entity!=f->ref.entity)return false;
+    uint64_t vt=0,owner=0;const uint64_t m=r->second.c.manager;return !m||(sampler->read(m,&vt,8)&&vt==animatorVtable&&sampler->read(m+mod::game::EntityComponent::Owner,&owner,8)&&owner==f->ref.entity);}
 // Every record's kind and value now; empty when it does not read.
 static std::vector<std::array<uint32_t,4>> beastRecords(const mod::discovery::Sampler& s,uint64_t manager,size_t n,std::vector<uint8_t>* kinds=nullptr){
     uint64_t slots=0;uint32_t count=0;if(!s.read(manager+ManagerCount,&count,4)||count!=n||!s.read(manager+ManagerSlots,&slots,8)||!slots)return {};
@@ -110,9 +118,10 @@ bool Runtime::beastControls(uint64_t entity,uint8_t type,BeastControls& c){
 // The titan's strands reach for whoever is near by themselves, asleep or not. Here they hang still: those of one that is ridden, or waits for its rider.
 void Runtime::beastStrands(uint64_t entity,uint64_t& strands){
 #if defined(_WIN32) && !defined(MOD_FAKE_NETWORK)
-    namespace ba=mod::bossapi;if(strands==1)return;                                    // it has none
-    uint64_t owner=0;if(strands&&(!sampler->read(strands+mod::game::EntityComponent::Owner,&owner,8)||owner!=entity))strands=0;
-    if(!strands){std::string why;strands=ba::componentOf(*sampler,entity,ba::TitanStrandsType,why);if(!strands){strands=1;return;}}
+    namespace ba=mod::bossapi;constexpr uint64_t Tries=600;                            // below that: frames in which it had none yet, looked at now and then
+    if(strands==Tries||(strands&&strands<Tries&&++strands%60))return;
+    uint64_t owner=0;if(strands>Tries&&(!sampler->read(strands+mod::game::EntityComponent::Owner,&owner,8)||owner!=entity))strands=0;
+    if(strands<=Tries){std::string why;const uint64_t c=ba::componentOf(*sampler,entity,ba::TitanStrandsType,why);if(!c){strands=std::max<uint64_t>(strands,1);return;}strands=c;}
     *reinterpret_cast<volatile uint8_t*>(strands+StrandsRest)=1;
 #else
     (void)entity;(void)strands;
@@ -190,7 +199,7 @@ bool Runtime::beastLead(std::string& why,bool along){
         if(!flyLock.take&&sampler)flyLock=mod::dialog::nativeLock(*sampler,0x4d464c59);
         b.locked=flyLock.take&&flyLock.take();}
     wildReady();   // nothing hurts him up there (wildStep)
-    b.leads=!along;b.along=along;note((std::string(along?"BEAST rides along: ":"BEAST led: ")+b.nature->kind+(b.locked?"":" (the controls could not be locked)")+"\n").c_str());return true;}
+    b.leads=!along;b.along=along;if(!along)b.ledAt=mod::nowMs();note((std::string(along?"BEAST rides along: ":"BEAST led: ")+b.nature->kind+(b.locked?"":" (the controls could not be locked)")+"\n").c_str());return true;}
 void Runtime::beastLeave(const char* why){
     if(!beastSits())return;auto& b=*beast;if(b.leads&&beastThere()){for(auto& t:b.tells)if(t.says!=Says::Never)beastReset(t.control);for(auto i:b.pressed)beastReset(i);}
     b.pressed.clear();
@@ -291,19 +300,29 @@ Runtime::Saddle Runtime::beastSaddle(uint64_t entity,uint8_t type){
     return s;}
 // He comes down from it: thrown a little to its side, and unhurt (leap.h).
 void Runtime::beastFall(){
-    auto& b=*beast;if(!b.held)return;b.held=false;const auto me=anchorNow().entity;if(!me||me!=b.rider){return;}
-    if(b.sits)standRider(me);
-    wildReady();auto& w=*wild;const auto p=mod::puppet::readEntityPose(*sampler,me);if(!p.available||!p.coherent){if(passengerApi.release)passengerApi.release(me);return;}
-    const double yaw=(b.led.yaw()+90)/Deg;wildToss(p.position,{std::sin(yaw)*6,std::cos(yaw)*6,3});(void)w;}
+    auto& b=*beast;const auto me=anchorNow().entity;const bool his=me&&me==b.rider,held=b.held;b.held=false;
+    if(his&&b.sits)standRider(me);
+    if(!his||!held)return;
+    wildReady();const auto p=mod::puppet::readEntityPose(*sampler,me);
+    // In a scene of the game, dead or in the hands of BTs he is let go where he is: nobody would end that flight.
+    if(!p.available||!p.coherent||inEvent||!passengerReady()||(cache.local.flags&(ds::PrivateRoom|ds::Down|ds::Caught))){if(passengerApi.release)passengerApi.release(me);return;}
+    const double yaw=(b.led.yaw()+90)/Deg;wildToss(p.position,{std::sin(yaw)*6,std::cos(yaw)*6,3});}
 void Runtime::beastDrop(const char* why){
     if(!beast)return;auto& b=*beast;const bool there=beastThere();beastLeave(why);
     beastFall();
     if(there&&b.slept&&!b.key)beastMind(true);   // the job's sleeps on until somebody else leads it
     if(b.ref.entity)note((std::string("BEAST let go: ")+why+"\n").c_str());beast.reset();}
+// Something of it could not be read or written: he is given back whole, his keys and his view first. The job's are listed again in the next tick.
+void Runtime::beastFault(){
+    try{beastDrop("a fault");}catch(...){
+        try{beastLeave("a fault");}catch(...){}
+        if(beast&&beast->held&&beast->rider==anchorNow().entity&&passengerApi.release)passengerApi.release(beast->rider);
+        beast.reset();}
+    beastPack.reset();}
 // Every frame: those that nobody leads.
 void Runtime::beastRests(uint64_t now){
     if(!beastPack||!sampler)return;
-    for(auto& [key,r]:beastPack->rests){const auto* f=beastPack->of(key);if(!f||f->ref.entity!=r.entity)continue;
+    for(auto& [key,r]:beastPack->rests){const auto* f=beastPack->of(key);if(!f||f->ref.entity!=r.entity||!beastAlive(key))continue;
         const auto o=beastPack->others.find(key);const bool mine=beast&&beast->key==key&&beast->leads,theirs=o!=beastPack->others.end()&&now<=o->second.h.at+LedStaleMs;
         if(mine){r.at=beast->led.at();r.yaw=beast->led.yaw();r.down=true;continue;}
         if(theirs){r.at=o->second.h.s.at;const auto h=mod::enemyposes::upright(o->second.h.s.heading);r.yaw=std::atan2(double(h[3]),double(h[4]))*Deg;r.down=true;continue;}
@@ -312,7 +331,7 @@ void Runtime::beastRests(uint64_t now){
         r.frameAt=now;if(!beastPut(r.entity,f->ref.actor,r.at,r.yaw))continue;
         if(f->ref.type==mod::beast::Titan)beastStrands(r.entity,r.strands);
         if(f->ref.type==mod::beast::Whale)beastAfloat(r.entity,false,false,r.afloat,now);
-        uint64_t vt=0,owner=0;if(!r.c.manager||!sampler->read(r.c.manager,&vt,8)||vt!=animatorVtable||!sampler->read(r.c.manager+mod::game::EntityComponent::Owner,&owner,8)||owner!=r.entity)continue;
+        if(!r.c.manager)continue;
         const mod::beast::Out still;for(auto& [i,q]:r.c.tells)if(i<r.c.kinds.size())beastWrite(r.c.manager,i,r.c.kinds[i],{told(TellTable[q].says,TellTable[q].k,TellTable[q].least,still)});}}
 void Runtime::beastFrame(uint64_t now){
     beastOthers(now);beastRests(now);
@@ -347,6 +366,7 @@ void Runtime::tickBeasts(uint64_t now){
     if(!on){if(beast&&beast->key)beastDrop("the job is over");beastPack.reset();return;}
     if(!beastPack)beastPack=std::make_shared<BeastPack>();
     auto& p=*beastPack;const auto me=anchorNow();if(!p.all.empty())flycamReady();   // its camera takes a moment to be found
+    if(p.world!=me.entity){p.world=me.entity;p.all.clear();p.rests.clear();p.others.clear();p.rocks.clear();p.at=0;}
     if(now>=p.at+250){p.at=now;p.all.clear();unsigned solo=0;
         for(const auto& [gk,g]:spawnReg.groups()){const auto lead=g.p.options.get("lead");if(lead!="ride"&&lead!="boss")continue;
             for(size_t i=0;i<g.members.size();++i){++solo;const auto k=uint32_t(g.members[i]);const auto b=bosses.bosses().find(k);const auto f=spawnMade.fights.find(k);
@@ -370,7 +390,7 @@ void Runtime::tickBeasts(uint64_t now){
     if(p.edge.pressed(key,now)){
         if(beastSits()&&beast->key){if(now>beast->ledAt+800){beastRun=0;beastDrop("he gets off");}}
         else if(p.near){const auto f=*p.near;const bool along=p.led;std::string why;
-            if(beastTake(f.ref,why)){beast->key=f.key;beast->boss=f.boss;beast->ledAt=now;beast->place=beastPlaceOf(config.playerId);if(!beastLead(why,along)){beast->key=0;beastDrop("not led");}}
+            if(beastTake(f.ref,why)){beast->key=f.key;beast->boss=f.boss;beast->ledAt=now;beast->place=beastPlaceOf(config.playerId);if(!beastLead(why,along))beastDrop("not led");}
             if(!why.empty()){note(("BEAST not led: "+why+"\n").c_str());jobSay("It does not let you: "+why+".");}
             else if(!along)p.others.erase(f.key);}}
 }
@@ -384,16 +404,20 @@ void Runtime::beastSay(std::vector<mod::enemyanim::Sample>& out){
 // Somebody else's: true when it was about a monster that is led, whoever it is said to belong to.
 bool Runtime::beastHear(uint64_t from,const mod::enemyanim::Sample& s,uint64_t now){
     if(!beastPack)return false;
-    const uint64_t key=mod::authority::bare(s.key);if(!beastPack->of(key))return false;
-    if(beastLeads()&&beast->key==key){if(from>config.playerId)return true;beastDrop("somebody was quicker");}   // both at once: the lower number has it, in every game
-    auto& o=beastPack->others[key];auto& h=o.h;if(h.from&&h.from!=from&&now<h.at+LedStaleMs&&from>h.from)return true;
+    const uint64_t key=mod::authority::bare(s.key);const auto* free=beastPack->of(key);if(!free)return false;
+    if(!jobGlue||!jobGlue->runner()||!jobGlue->runner()->players().count(from))return true;   // only who plays this run with him leads anything in it
+    // Both at once: the lower number has it, in every game. Once somebody has led it for a moment, it is his until he gets off.
+    if(beastLeads()&&beast->key==key){if(from>config.playerId||now>beast->ledAt+BothMs)return true;beastDrop("somebody was quicker");}
+    auto& o=beastPack->others[key];auto& h=o.h;const bool fresh=h.from&&now<h.at+LedStaleMs;if(fresh&&h.from!=from&&(from>h.from||now>o.since+BothMs))return true;
+    if(!fresh||h.from!=from)o.since=now;
     h.two=h.from==from&&h.at&&now-h.at<=AnimStaleMs;if(h.two){h.prev=h.s;h.prevAt=h.at;}else o.strikes=-1;
     h.s=s;h.from=from;h.at=now;h.pulsed=false;
     for(auto& b:s.blocks)if(b.id==BeastBlock&&b.bytes.size()==14){std::array<double,3> hit{};for(size_t k=0;k<3;++k){uint32_t c=0;for(size_t i=0;i<4;++i)c|=uint32_t(b.bytes[2+4*k+i])<<(8*i);hit[k]=int32_t(c)/100.;}
-        o.reaches=(b.bytes[1]&(Hurts|Striking))==(Hurts|Striking);o.blow=(b.bytes[1]>>BlowShift)&3;o.struck=hit;const bool strikes=(b.bytes[1]&Striking)!=0;
+        const bool hurts=free->boss&&(b.bytes[1]&Hurts);o.reaches=hurts&&(b.bytes[1]&Striking);o.blow=(b.bytes[1]>>BlowShift)&3;o.struck=hit;const bool strikes=(b.bytes[1]&Striking)!=0;
         if(strikes&&!o.striking){o.strikeAt=now;if(const auto* n=mod::beast::of(b.bytes[1]&TypeBits);n&&o.blow<mod::beast::Blows)if(const auto* f=beastPack->of(key))beastThrows(key,f->ref.entity,n->blows[size_t(o.blow)],hit,now);}
         o.striking=strikes;
-        if(o.strikes>=0&&b.bytes[0]!=uint8_t(o.strikes))beastShock(b.bytes[1]&TypeBits,(b.bytes[1]>>BlowShift)&3,hit,(b.bytes[1]&Hurts)!=0);o.strikes=b.bytes[0];}
+        if(o.strikes>=0&&b.bytes[0]!=uint8_t(o.strikes)&&now>=o.shockAt+ShockEveryMs){o.shockAt=now;beastShock(free->ref.type,(b.bytes[1]>>BlowShift)&3,hit,hurts);}
+        o.strikes=b.bytes[0];}
     return true;}
 // What it does to enemies on foot: those under a strike, and those it walks over, lie there knocked out. In the game of who leads it; the others' copies fall
 // as they do for any player's hit (enemysync).
@@ -424,7 +448,7 @@ void Runtime::wildHurt(float part,const char* why,uint64_t now){
 // Every frame: what others lead stands where they say, and moves as theirs.
 void Runtime::beastOthers(uint64_t now){
     if(!beastPack||!sampler)return;
-    for(auto& [key,o]:beastPack->others){const auto* f=beastPack->of(key);if(!f||now>o.h.at+LedStaleMs||!o.entity||o.entity!=f->ref.entity)continue;
+    for(auto& [key,o]:beastPack->others){const auto* f=beastPack->of(key);if(!f||now>o.h.at+LedStaleMs||!o.entity||o.entity!=f->ref.entity||!beastAlive(key))continue;
         std::array<double,3> at{};double heading=0;animPlaceAt(o.h,now,at,heading);const auto r=mod::enemyposes::upright(heading);
         if(!beastPut(f->ref.entity,f->ref.actor,at,std::atan2(double(r[3]),double(r[4]))*Deg))continue;
         if(f->ref.type==mod::beast::Titan&&!o.reaches)beastStrands(f->ref.entity,o.strands);

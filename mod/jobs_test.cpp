@@ -53,6 +53,9 @@ static void wildThings(){
     const Job j=must(with(R"({"id":"o1","asset":"launch_pad","at":[1,2,3],"yaw":90,"tilt":60,"strength":300},{"id":"o2","asset":"well","at":[9,0,9],"radius":50},{"id":"o3","asset":"truck","at":[5,0,5],"machine":{"jets":40,"wings":true,"wheels":35}},{"id":"o4","asset":"truck","at":[8,0,8],"machine":{}})",R"(,"powers":{"leap":120,"again":2,"glide":true})"));
     CHECK(wild(j)&&forcesOf(j)==2&&vehiclesOf(j)==2&&j.objects[0].force=="launch_pad"&&j.objects[0].tilt==60&&j.objects[0].yaw==90&&j.objects[0].spawn.spread==4&&j.objects[1].strength==14&&j.objects[1].spawn.spread==50&&j.objects[2].machine.jets==40&&j.objects[2].machine.wings&&!j.objects[2].machine.hover&&j.objects[2].machine.wheels==35&&j.objects[3].machine.plain());
     CHECK(j.powers.leap==120&&j.powers.again==2&&j.powers.glide&&tier(j)==Tier::Message);
+    // Swift is less than wild: tar, a last one standing and small bodies make nobody quicker, so the clock and the track are judged as anywhere.
+    CHECK(swift(j)&&!swift(none)&&swift(must(with("",R"(,"powers":{"giant":300})")))&&swift(must(with("",R"(,"powers":{"size":150})")))&&!swift(must(with("",R"(,"powers":{"size":50})")))&&swift(must(with(R"({"id":"o1","asset":"well","at":[1,2,3]})",""))));
+    {const Job wheels=must(with(R"({"id":"o1","asset":"truck","at":[5,0,5],"machine":{"wheels":35}})","")),tarred=must(with("",R"(,"tar":{"ground":true})"));CHECK(swift(wheels)&&wild(tarred)&&!swift(tarred));}
     // Of another size: written only where somebody is, and wild by itself.
     {const Job big=must(with("",R"(,"powers":{"size":60,"giant":500})"));CHECK(wild(big)&&big.powers.sized()&&!big.powers.leaps()&&canonical(big).find(R"("powers":{"leap":0,"again":0,"glide":false,"size":60,"giant":500})")!=std::string::npos&&canonical(must(canonical(big)))==canonical(big));
      CHECK(!wild(must(with("",R"(,"powers":{"size":100,"giant":0})")))&&!refusal(with("",R"(,"powers":{"giant":149})")).empty()&&!refusal(with("",R"(,"powers":{"size":24})")).empty()&&!refusal(with("",R"(,"powers":{"giant":801})")).empty()&&canonical(j).find("size")==std::string::npos);}
@@ -75,7 +78,7 @@ static void skyGates(){
     {const auto q=mod::gate::ring(at,12,east);double low=1e9,high=-1e9;for(auto& p:q){CHECK(std::fabs(mod::gate::apart(p,{100,50,0})-12)<1e-6&&std::fabs(p.x-100)<1e-6);low=std::min(low,p.y);high=std::max(high,p.y);}CHECK(q.size()==48&&low<38.1&&high>61.9);
      for(auto& p:mod::gate::ring(at,12,flat))CHECK(std::fabs(p.y-50)<1e-6);}
 
-    const std::string text=R"({"format":5,"name":"Up","start":{"at":[0,10,0],"countdown":false},"modes":["race"],"checkpoints":[{"id":"c1","at":[300,10,0],"radius":12,"gate":{"yaw":90}},{"id":"c2","at":[900,10,0],"radius":12,"gate":{"yaw":90,"tilt":20,"up":120}},{"id":"c3","at":[1500,10,0],"radius":12,"name":"Down","gate":{"tilt":90,"up":60}}],"stages":[{"id":"s1","objectives":[{"reach":["c1","c2","c3"]}]}],"finish":{"at":[1700,10,0],"radius":10},"restrictions":[{"rule":"no_fast_travel","on":"fail"}]})";
+    const std::string text=R"({"format":5,"name":"Up","start":{"at":[0,10,0],"countdown":false},"modes":["race"],"checkpoints":[{"id":"c1","at":[300,10,0],"radius":12,"gate":{"yaw":90}},{"id":"c2","at":[900,10,0],"radius":12,"gate":{"yaw":90,"tilt":20,"up":120}},{"id":"c3","at":[1500,10,0],"radius":12,"name":"Down","gate":{"tilt":90,"up":60}}],"stages":[{"id":"s1","objectives":[{"reach":["c1","c2","c3"]}]}],"finish":{"at":[1700,10,0],"radius":10},"restrictions":[{"rule":"no_fast_travel","on":"fail"}],"powers":{"leap":300}})";
     const Job j=must(text);const std::string c=canonical(j);CHECK(wild(j)&&c.find("{\"format\":5,")==0&&canonical(must(c))==c&&c.find(R"("gate":{"yaw":90,"tilt":0,"up":30}})")!=std::string::npos&&c.find(R"("name":"Down","gate":{"yaw":0,"tilt":90,"up":60}})")!=std::string::npos);
     CHECK(mod::gate::apart(middle(j.checkpoints[1]),{900,130,0})<1e-9&&checkpointAt(j,{900,130,0})==&j.checkpoints[1]&&!checkpointAt(j,{900,10,0}));
     for(auto b:{R"("gate":{"yaw":360})",R"("gate":{"tilt":91})",R"("gate":{"up":2001})",R"("gate":{"roll":1})",R"("gate":true)"})CHECK(!refusal(replaceOnce(text,R"("gate":{"yaw":90})",b)).empty());
@@ -688,6 +691,7 @@ static void trapOptions(){
     // Led by a player: for the monsters alone, and one of the wild things.
     {Job k=must(optionsJob("{\"lead\":\"ride\"}"));const Action& a=k.triggers[0].actions[0];CHECK(a.options.get("lead")=="ride"&&wild(k)&&kindsOf(k)==std::vector<std::string>{"quad"}&&canonical(k).find("{\"format\":5,")==0&&canonical(must(canonical(k)))==canonical(k));
      CHECK(mod::jobaction::line(a,0,9)&&mod::jobaction::line(a,0,9)->text.find(" lead=ride")!=std::string::npos&&mod::trapopts::unbuilt(a.options,"quad",mod::spawnkinds::Behaviour::Roam).empty());
+     CHECK(swift(k)&&!swift(must(optionsJob("{\"lead\":\"no\"}"))));
      CHECK(!bossOf(k)&&bossOf(must(optionsJob("{\"lead\":\"boss\"}")))&&!bossOf(must(optionsJob("{\"lead\":\"no\"}"))));
      CHECK(!wild(must(optionsJob("{\"lead\":\"no\"}"))));Options o;CHECK(mod::trapopts::put(o,"lead","boss").empty()&&!mod::trapopts::check(o,"soldier",mod::spawnkinds::Behaviour::Roam).empty()&&mod::trapopts::check(o,"titan",mod::spawnkinds::Behaviour::Roam).empty());}
     {Job k=must(optionsJob("{\"move\":{\"mode\":\"route\",\"route\":\"r1\"}}",path));
