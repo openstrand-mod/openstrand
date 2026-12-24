@@ -200,7 +200,7 @@ public:
     bool hostileRun() const {return runner_&&runner_->mode()==jobs::Mode::Hostile&&(runner_->state()==jobs::State::Running||runner_->state()==jobs::State::Suspended||runner_->state()==jobs::State::Held);}
     // A race's place: 1 + the runners ahead, of the field (0, 0: not a race started together, or nobody else in it).
     std::pair<unsigned,unsigned> place() const;
-    // Everyone of a race started together, the best first: who finished by his time, then the others by their checkpoints, who gave up last. Not of a points match.
+    // Everyone of a race started together, the best first: who finished by his time, then the others by their checkpoints, who is out last (ms: when he was). Not of a points match.
     struct Runner_ { std::string name;unsigned done=0;uint64_t ms=0;bool finished=false,out=false,mine=false; };std::vector<Runner_> field() const;
     // Of the job loaded: how many others stand at its start, and how many are on their way (said within the last half minute).
     unsigned here(uint64_t now) const {unsigned n=0;for(auto& x:joiners_)n+=now<x.second+jobs::JoinFreshMs;return n;}

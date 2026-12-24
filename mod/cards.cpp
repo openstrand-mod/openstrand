@@ -63,11 +63,18 @@ void field(const RunFacts& f,overlay::Run& r){
     if(f.rows.size()<2)return;
     const uint64_t first=f.rows[0].finished?f.rows[0].ms:0;unsigned n=0;const size_t most=8;size_t mine=0;for(size_t i=0;i<f.rows.size();++i)if(f.rows[i].mine)mine=i;
     for(size_t i=0;i<f.rows.size();++i){const auto& x=f.rows[i];++n;if(r.field.size()==most-1&&mine>i&&i+1<f.rows.size())continue;if(r.field.size()>=most)break;   // his own row is always there
-        overlay::Run::Row o;o.mine=x.mine;o.quiet=x.out;o.name=x.name;o.place=x.out?"":std::to_string(n);
-        o.text=x.out?"gave up":!x.finished?f.all?std::to_string(std::min(x.done,f.all))+" of "+std::to_string(f.all):"on the way":x.ms<=first?tenths(x.ms):"+"+apart(x.ms-first);r.field.push_back(o);}}
+        overlay::Run::Row o;o.mine=x.mine;o.quiet=x.out;o.name=x.name;o.place=x.out&&!f.outlast?"":std::to_string(n);
+        o.text=x.out?f.outlast&&x.ms?"out at "+tenths(x.ms):"did not finish":f.outlast&&!x.finished?"still in it":!x.finished?f.all?std::to_string(std::min(x.done,f.all))+" of "+std::to_string(f.all):"on the way":x.ms<=first?tenths(x.ms):"+"+apart(x.ms-first);r.field.push_back(o);}}
 }
 overlay::Run run(const RunFacts& f){
     using N=RunFacts::Now;overlay::Run r;r.on=true;r.done=f.done;r.all=f.all;const std::string who=f.bestMine?"your best":f.bestName.empty()?std::string("the best"):f.bestName;
+    if(f.monster&&(f.now==N::Done||f.now==N::Failed)){   // the others' end is not his
+        const bool down=f.now==N::Done;r.on=false;r.big=down?"Brought down":"You win";r.bigColor=down?Coral:Mine;r.small=down?"You lasted "+tenths(f.ms):std::string("They did not bring you down");return r;}
+    if(f.outlast&&(f.now==N::Done||f.now==N::Failed)){
+        const bool stands=f.now==N::Done;r.on=false;r.big=tenths(f.ms);r.bigColor=stands?Mine:Coral;r.small=stands?f.rows.size()>1?"The last one standing":"Done":f.reason;
+        if(!r.small.empty()&&r.small[0]>='a'&&r.small[0]<='z')r.small[0]=char(r.small[0]-32);
+        if(!stands)for(size_t i=0;i<f.rows.size()&&f.rows.size()>1;++i)if(f.rows[i].mine)r.small+=(r.small.empty()?"":". ")+nth(unsigned(i+1))+" of "+std::to_string(f.rows.size());
+        field(f,r);return r;}
     if(f.now==N::Done){r.on=false;r.big=tenths(f.ms);r.bigColor=Mine;std::string& t=r.small;
         if(f.best&&f.ms<f.best){r.bigColor=0xff5cc8f5;t="The best run so far, "+apart(f.best-f.ms)+" faster than "+who;}
         else if(f.best)t=apart(f.ms-f.best)+" behind "+who;
@@ -84,7 +91,7 @@ overlay::Run run(const RunFacts& f){
     if(f.limitMs&&left<=60000){r.clock=whole(left+999);r.under="left";r.hurry=true;}
     else{r.clock=tenths(f.ms);r.under=f.best?"best "+tenths(f.best):f.limitMs?"of "+whole(f.limitMs):std::string();}
     if(f.penaltyMs)r.under="+"+whole(f.penaltyMs)+" penalty";
-    if(f.place&&f.field>1){r.place=nth(f.place);r.of="of "+std::to_string(f.field);}
+    if(f.place&&f.field>1&&!f.outlast){r.place=nth(f.place);r.of="of "+std::to_string(f.field);}
     else if(f.together>1){r.place=std::to_string(f.together);r.of="together";}
     r.peril=f.peril;if(!r.peril.empty()&&r.peril[0]>='a'&&r.peril[0]<='z')r.peril[0]=char(r.peril[0]-32);r.near=f.near;
     r.gap=f.gap;r.gapColor=f.ahead?0xff7ee08a:Coral;return r;}

@@ -38,6 +38,7 @@ struct RunFacts {
     std::string peril;float near=0;                      // jobs::Runner::tarLine, and how near it is (0 to 1)
     struct Row { std::string name;unsigned done=0;uint64_t ms=0;bool finished=false,out=false,mine=false; };std::vector<Row> rows;   // a race: everyone, the best first
     std::string reason,verdict;                          // why it failed; what the server says of it
+    bool outlast=false,monster=false;                    // the last one standing wins: how long somebody lasted is what counts; he is the monster the others have to beat
 };
 overlay::Run run(const RunFacts&);
 uint32_t bestColor();                                    // the best run's, in the world too

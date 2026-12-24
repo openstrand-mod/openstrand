@@ -329,6 +329,7 @@ void Runtime::tickBeasts(uint64_t now){
         for(auto i=p.others.begin();i!=p.others.end();)if(!p.of(i->first)||now>i->second.h.at+10000)i=p.others.erase(i);else ++i;
         for(auto& [key,o]:p.others)if(const auto* f=p.of(key)){o.entity=f->ref.entity;if(f->ref.actor)animBind(o.b,f->ref.actor);}}
     if(beastSits()&&beast->sits)keepSeated(me.entity,SaddleKind);
+    if(beastLeads()&&beast->boss)beastRun=jobGlue->serial();   // this run he is the monster: its end is another one for him (cards.h)
     p.near=nullptr;p.metres=1e9;const bool walks=me.pose.available&&!inEvent&&cache.available&&!localVehicle.riding&&!rider.riding()&&!beastSits();
     if(walks)for(auto& f:p.all){const auto* n=mod::beast::of(f.ref.type);if(!n)continue;const auto o=p.others.find(f.key);const bool led=o!=p.others.end()&&now<o->second.h.at+LedStaleMs;if(led&&f.boss)continue;
         const double m=std::hypot(f.at[0]-me.pose.position[0],f.at[1]-me.pose.position[1]);if(m<n->near&&m<p.metres){p.near=&f;p.led=led;p.metres=m;}}
@@ -336,7 +337,7 @@ void Runtime::tickBeasts(uint64_t now){
     if(beast&&beast->along)if(const auto o=p.others.find(beast->key);o==p.others.end()||now>=o->second.h.at+LedStaleMs){std::string why;if(!beastLead(why)){note(("BEAST not led on: "+why+"\n").c_str());beastDrop("nobody leads it");}}
     const bool key=!chatTyping.load()&&((config.passengerKey&&rawKeyDown(config.passengerKey))||(flyPad().buttons&0x8000));   // Y / triangle on a controller
     if(p.edge.pressed(key,now)){
-        if(beastSits()&&beast->key){if(now>beast->ledAt+800)beastDrop("he gets off");}
+        if(beastSits()&&beast->key){if(now>beast->ledAt+800){beastRun=0;beastDrop("he gets off");}}
         else if(p.near){const auto f=*p.near;const bool along=p.led;std::string why;
             if(beastTake(f.ref,why)){beast->key=f.key;beast->boss=f.boss;beast->ledAt=now;unsigned before=0;if(along)for(auto& q:rosterIds())before+=q<config.playerId;beast->place=before+1;if(!beastLead(why,along)){beast->key=0;beastDrop("not led");}}
             if(!why.empty()){note(("BEAST not led: "+why+"\n").c_str());jobSay("It does not let you: "+why+".");}
