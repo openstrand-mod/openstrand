@@ -160,7 +160,7 @@ void Runtime::beastTell(uint32_t hash,uint32_t payload){
 }
 // One frame of a monster that is led: his stick, its step, its body and its animations.
 void Runtime::beastStep(double dt,uint64_t now){
-    auto& b=*beast;if(!flycamCamera||!flycamCamera->held()){beastLeave("the camera was taken");return;}
+    auto& b=*beast;if(!flycamCamera||!flycamCamera->held()){beastDrop("the camera was taken");return;}
     mod::beast::In in;const auto f=mod::flycam::forward(flycamView);in.look=std::atan2(f[0],f[1])*Deg;
     if(!chatTyping.load()&&!statusOpen&&!listKey.load()){
         uint8_t mouse=0;const auto pad=flyPad(&mouse);auto stick=[](int16_t v){const double x=v/32767.0,d=.2;return std::fabs(x)<d?0.:(x>0?x-d:x+d)/(1-d);};auto key=[](unsigned vk){return rawKeyDown(vk)?1.:0.;};
@@ -168,7 +168,7 @@ void Runtime::beastStep(double dt,uint64_t now){
         in.up=std::clamp(key(0x20)-key('C')+((pad.buttons&0x4000)?1.:0.)-((pad.buttons&0x2000)?1.:0.),-1.,1.);   // Space and C, X and B
         in.fast=rawKeyDown(0x10)||(pad.buttons&0x40);in.strike=rawKeyDown(1)||(mouse&1)||pad.rightTrigger>120;}
     b.out=b.led.step(dt,in,[this](double x,double y,double z)->std::optional<double>{const auto g=groundUnder(x,y,z+4);if(g.found)return double(g.z);return std::nullopt;});
-    if(!beastPlace(b.out.at,b.out.yaw)){beastLeave("it cannot be moved");return;}
+    if(!beastPlace(b.out.at,b.out.yaw)){beastDrop("it cannot be moved");return;}
     if(b.nature->flies){if(!b.surfaced){b.surfaced=true;beastTell(mod::bossapi::EnableAutoSinking,0);beastTell(mod::bossapi::SetRising,1);}
         if(b.out.flying!=b.flew){b.flew=b.out.flying;beastTell(mod::bossapi::SetFlyMode,b.flew);note(b.flew?"BEAST it flies\n":"BEAST it is down again\n");}}
     for(auto& t:b.tells)beastSet(t.control,{told(t.says,b.out)*t.k});
