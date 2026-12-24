@@ -366,8 +366,8 @@ bool Runtime::wildPaint(mod::overlay::Scene& scene,uint64_t now){
         if(w.last.air&&w.machine.wings()>.5){const auto& at=localVehicle.position;const auto z=groundUnder(at[0],at[1],at[2]);g.metres=z.found?std::max(0,int(std::lround(at[2]-z.z))):0;}}
     // Tar that has risen over the ground, where the sea itself cannot be drawn: how high it stands, round him.
     if(const auto* run=jobGlue?jobGlue->runner():nullptr;run&&run->state()==mod::jobs::State::Running&&run->job().tar.on)if(const auto t=run->tar();t.level)if(const auto me=anchorNow();me.pose.available){
-        const auto& at=me.pose.position;const double over=at[2]-*t.level;const auto g=over<45&&over>-8?groundUnder(at[0],at[1],at[2]):mod::groundz::Ground{};
-        if(over<45&&over>-8&&(!g.found||*t.level>double(g.z)+.8)){any=true;const uint32_t a=uint32_t(std::clamp(230-over*4,50.,230.));for(double q:{4.,10.,20.,34.}){mod::overlay::Ring r;r.at={at[0],at[1],*t.level};r.radius=float(q);r.color=(a<<24)|0xb79bff;r.width=2.5f;scene.rings.push_back(r);}}}
+        const auto& at=me.pose.position;const double over=at[2]-*t.level;const auto g=over<45&&over>1?groundUnder(at[0],at[1],at[2]):mod::groundz::Ground{};   // (level with it the rings would lie across the whole picture)
+        if(over<45&&over>1&&(!g.found||*t.level>double(g.z)+.8)){any=true;const uint32_t a=uint32_t(std::clamp(230-over*4,50.,230.));for(double q:{4.,10.,20.,34.}){mod::overlay::Ring r;r.at={at[0],at[1],*t.level};r.radius=float(q);r.color=(a<<24)|0xb79bff;r.width=2.5f;scene.rings.push_back(r);}}}
     if(!drives&&((w.leaper.phase()==mod::leap::Phase::Charge&&w.can)||w.leaper.barrel())){
         const auto ray=rays();mod::leap::World world;if(ray)world.hit=[&ray](const mod::leap::Vec3& a,const mod::leap::Vec3& b)->std::optional<mod::leap::Vec3>{const auto h=ray(a,b,mod::groundz::WalkLayer);if(!h||h->empty())return std::nullopt;
             const mod::groundz::Hit* best=nullptr;double least=1e18;for(auto& q:*h){const double d=std::pow(q.at[0]-a[0],2)+std::pow(q.at[1]-a[1],2)+std::pow(q.at[2]-a[2],2);if(d<least){least=d;best=&q;}}return best->at;};

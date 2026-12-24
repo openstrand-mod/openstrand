@@ -30,6 +30,7 @@ struct Nature {
     double up,back;                                   // the rider, where no joint of it is known: how high, how far behind its middle
     bool flies;double high,climb;                     // it may leave the ground: so far over it, so fast up and down
     double drop;                                      // what flies strikes so far down
+    double lies;                                      // so far before and behind its middle it lies on the ground: over a gap narrower than that it goes straight on
     std::array<Blow,Blows> blows;                     // the quick one, the great one, and the leap
 };
 const Nature* of(uint8_t type);

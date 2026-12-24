@@ -1,6 +1,7 @@
 #include "beast.h"
 #include <algorithm>
 #include <cmath>
+#include <vector>
 namespace mod::beast {
 namespace {
 constexpr double Deg=57.29577951308232;
@@ -10,16 +11,16 @@ double toward(double v,double to,double by){return v<to?std::min(to,v+by):std::m
 const Nature* of(uint8_t type){
     // How fast each goes, and which of its animations are its strikes, was seen live (2026-12-24, game_offsets.md "A monster that is led").
     static const Nature all[]={
-        //  type,   kind,     walk,run,turn,push,  far,eye,side,near,  up,back,  flies,high,climb,drop
-        {Octopus,"octopus",5,11,60,6, 34,7,0,15, 9,2, false,0,0,0, {{{"Lash out",1,12,15,950,2700,300,{{{"Damage_Type",1,0,1500},{"Damaged",1,60,400}}}},
+        //  type,   kind,     walk,run,turn,push,  far,eye,side,near,  up,back,  flies,high,climb,drop,lies
+        {Octopus,"octopus",5,11,60,6, 34,7,0,15, 9,2, false,0,0,0,0, {{{"Lash out",1,12,15,950,2700,300,{{{"Damage_Type",1,0,1500},{"Damaged",1,60,400}}}},
             {"Rear up",3,17,26,4400,5300,500,{{{"MorphGesture",1,0,400}}}},{}}}},
-        {Quad,"quad",5,15,100,12, 22,3.2,0,12, 4.2,.5, false,0,0,0, {{{"Strike",5.5,6.5,13,1150,1900,150,{{{"Gesture_Type",8,0,1900},{"Gesture",1,60,400}}}},
+        {Quad,"quad",5,15,100,12, 22,3.2,0,12, 4.2,.5, false,0,0,0,0, {{{"Strike",5.5,6.5,13,1150,1900,150,{{{"Gesture_Type",8,0,1900},{"Gesture",1,60,400}}}},
             {"Tail",0,12,20,3400,4200,300,{{{"Gesture_Type",3,0,4200},{"Gesture",1,60,400}}}},{"Leap",3,6,12,1050,1400,250,{{{"Step",1,0,300}}},25,4.5}}}},
-        {Whale,"whale",13,30,30,9, 95,4,0,25, 9,-8, true,160,14,36, {{{"Crash",6,20,26,2650,4400,300,{{{"Gesture_Type_1",2,0,4400},{"Gesture",1,60,460}}}},
+        {Whale,"whale",13,30,30,9, 95,4,0,25, 9,-8, true,160,14,36,22, {{{"Crash",6,20,26,2650,4400,300,{{{"Gesture_Type_1",2,0,4400},{"Gesture",1,60,460}}}},
             {"Breach",9,27,34,4200,6600,500,{{{"Small_Jump_Type",1,0,6600},{"Small_Jump",1,60,460}}}},{}}}},
-        {Titan,"titan",3.4,7,26,3, 92,27,21,20, 42,1, false,0,0,0, {{{"Strike",60,9,22,2900,4800,300,{{{"Combo",1,0,500}}},0,0,true},
+        {Titan,"titan",3.4,7,26,3, 92,27,21,20, 42,1, false,0,0,0,0, {{{"Strike",60,9,22,2900,4800,300,{{{"Combo",1,0,500}}},0,0,true},
             {"Throw a rock",150,16,34,6100,7200,500,{{{"Spawn_Hunter",1,0,500}}},0,0,true,4950},{}}}},
-        {Ghost,"ghost",4,9,70,6, 24,6,0,13, 7,1, false,0,0,0, {{{"Strike",7,8,12,600,1300,500,{{{"Attack",1,0,300}}}},{},{}}}},
+        {Ghost,"ghost",4,9,70,6, 24,6,0,13, 7,1, false,0,0,0,0, {{{"Strike",7,8,12,600,1300,500,{{{"Attack",1,0,300}}}},{},{}}}},
     };
     for(auto& n:all)if(n.type==type)return &n;
     return nullptr;}
@@ -45,7 +46,15 @@ Out Led::step(double dt,const In& in,const Ground& ground){
     at_[0]+=std::sin(yaw_/Deg)*speed_*dt;at_[1]+=std::cos(yaw_/Deg)*speed_*dt;
     // The ground, a little at a time: a step of a rock is no jump for it. What flies is so far over it as it was told to be.
     if(n_.flies)high_=std::clamp(high_+std::clamp(in.up,-1.,1.)*n_.climb*dt,0.,n_.high);
-    if(const auto z=ground?ground(at_[0],at_[1],at_[2]-high_):std::nullopt)at_[2]+=(*z+high_-at_[2])*(1-std::exp(-dt*(high_>.5?1.5:7)));
+    // Something long lies on most of what is under it: a gap no longer than half of it is nothing to it, and into a wider one it sinks.
+    const auto look=[&](double x,double y,double z){const auto g=ground(x,y,z);return g?g:ground(x,y,z+90);};   // (from high above where it stands before a wall: it climbs that)
+    const auto under=[&](double z)->std::optional<double>{
+        if(!ground)return std::nullopt;
+        if(n_.lies<=0)return look(at_[0],at_[1],z);
+        std::vector<double> all;for(int i=-3;i<=3;++i){const double m=n_.lies*i/3;if(const auto g=look(at_[0]+std::sin(yaw_/Deg)*m,at_[1]+std::cos(yaw_/Deg)*m,i?z+10:z))all.push_back(*g);}
+        if(all.empty())return std::nullopt;
+        std::sort(all.begin(),all.end());return all[all.size()/2];};
+    if(const auto z=under(at_[2]-high_)){const double gap=*z+high_-at_[2];at_[2]+=std::min(gap*(1-std::exp(-dt*(high_>.5?1.5:n_.lies>0&&gap<-3?.6:7))),24*dt);}
     else if(n_.flies)at_[2]+=std::clamp(in.up,-1.,1.)*n_.climb*dt;
     o.lift=leaps?4*f*(1-f)*w->up:0;
     o.at={at_[0],at_[1],at_[2]+o.lift};o.yaw=yaw_;o.speed=speed_;o.goes=speed_>.15;o.flying=high_>1||leaps;o.strikes=busy;

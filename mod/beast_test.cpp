@@ -46,6 +46,10 @@ int main(){
     {beast::Led b;b.begin(titan,{0,0,10},0);beast::In in;in.forward=-1;CHECK(b.step(.05,in,flat).spins);in.forward=1;CHECK(!b.step(.05,in,flat).spins);}
     // One that flies already stays as high as it is.
     {const auto& whale=*beast::of(beast::Whale);beast::Led b;b.begin(whale,{0,0,40},0,30);beast::Out o;for(int i=0;i<100;++i)o=b.step(.05,beast::In(),flat);CHECK(std::fabs(o.at[2]-40)<1e-6&&o.flying);}
+    // A gap in the ground narrower than half of it is nothing to the whale; into a wide one it sinks, and comes up the other side. What walks falls in.
+    {const auto over=[](const beast::Nature& n,double wide){beast::Led b;b.begin(n,{0,0,10},0);beast::In in;in.forward=1;in.fast=true;double least=99;beast::Out o;
+         for(int i=0;i<700;++i){o=b.step(.02,in,[&](double,double y,double z)->std::optional<double>{const double g=y>120&&y<120+wide?-40:10;return z+4>=g?std::optional<double>(g):std::nullopt;});CHECK(o.at[2]<10.3);least=std::min(least,o.at[2]);}CHECK(o.at[1]>120+wide+30&&std::fabs(o.at[2]-10)<.2);return least;};
+     const auto& whale=*beast::of(beast::Whale);CHECK(over(whale,20)>9.9&&over(whale,90)<0&&over(*beast::of(beast::Quad),20)<0);}
     // The whale leaves the ground and comes down again; the others cannot.
     {const auto& whale=*beast::of(beast::Whale);beast::Led b;b.begin(whale,{0,0,10},0);beast::In in;in.up=1;beast::Out o;for(int i=0;i<100;++i)o=b.step(.05,in,flat);CHECK(o.flying&&o.at[2]>10+whale.climb*3&&o.at[2]<10+whale.climb*5);
      for(int i=0;i<600;++i)o=b.step(.05,in,flat);CHECK(std::fabs(b.high()-whale.high)<1e-6&&std::fabs(o.at[2]-10-whale.high)<.1&&std::fabs(o.hit[2]-(o.at[2]-whale.drop))<.1);   // too high up to strike the ground

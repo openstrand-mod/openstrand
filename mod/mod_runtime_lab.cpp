@@ -131,6 +131,12 @@ namespace mod_runtime {
         for(const auto& u:snap->unknown)note(("HUNTERTAR unknown: "+u+"\n").c_str());
     }
 
+    // "bossstrike": a job's titan, whose life is on a component of its own.
+    bool Runtime::jobTitanHit(mod::bossmirror::Glue& g,float amount,std::string& said){
+        for(const auto& a:mod::bossstate::read(censusNow().units(*sampler),anchorNow().entity).actors)if(a.kind==3&&a.life){
+            mod::storyboss::Part p;p.address=a.lifeAddress;p.percent=a.life->current/a.life->full*100.f;p.catcherType=3;p.titanDamage=a.component;p.titanEntity=a.entity;
+            const bool ok=g.titanStrike(p,anchorNow().entity,amount,false);said+=std::string(ok?"delivered ":"not delivered ")+std::to_string(int(amount))+" to the job's titan, life "+std::to_string(int(a.life->current))+" of "+std::to_string(int(a.life->full));return ok;}
+        return false;}
     void Runtime::runLabLine(bool gameContext,uint64_t now){
         using mod::labverbs::Lab;
         auto text=takeCommand(cargoCommand,"cargo");
@@ -568,10 +574,10 @@ namespace mod_runtime {
                         const auto cs=mod::bts::readCatchers(*sampler,sampler->base);
                         const uint64_t e=cs.empty()?0:g->catcherEntity(cs[0].life);const float amount=float(std::min<uint32_t>(*v,500));
                         bool ok=e&&g->strike(e,mod::damageapply::FinishAttack,amount);
-                        if(!e)for(const auto& a:mod::bossstate::read(censusNow().units(*sampler),anchorNow().entity).actors)if(!ok&&a.kind==3&&a.life){   // a job's titan: its life is on a component of its own
-                            mod::storyboss::Part p;p.address=a.lifeAddress;p.percent=a.life->current/a.life->full*100.f;p.catcherType=3;p.titanDamage=a.component;p.titanEntity=a.entity;ok=g->titanStrike(p,anchorNow().entity,amount,false);}
+                        ok|=jobTitanHit(*g,amount,row);
                         row+=std::string(ok?"delivered ":"not delivered ")+std::to_string(std::min<uint32_t>(*v,500))+" to the fight's catcher"+(g->fightCopiesAsleep()?" (an asleep copy)":"");
                     }
+                    else if(!l.understood&&jobTitanHit(*g,float(std::min<uint32_t>(*v,500)),row)){}
                     else if(finish&&!l.understood)row+="refused: the kind-6 finish is Higgs's phase-2 finish only";
                     else if(!l.understood||l.parts.empty()||!l.parts[0].humanEntity)row+="no human story boss here ("+l.refusalReason+")";
                     else{
