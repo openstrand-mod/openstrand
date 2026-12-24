@@ -4180,17 +4180,18 @@ What is new	新着情報
 What is new in OpenStrand {1}	OpenStrand {1}の新着情報
 OpenStrand {1} is here.	OpenStrand {1}が登場しました。
 Shows what this version brought.	このバージョンで追加されたものを表示します。
-In your own language	あなたの言語で
-German, French, Spanish, Portuguese, Russian, Japanese, Korean and Chinese, in the launcher and in the game. Settings, Language chooses another.	ドイツ語、フランス語、スペイン語、ポルトガル語、ロシア語、日本語、韓国語、中国語に、ランチャーとゲームの両方で対応。「設定」の「言語」で切り替えられます。
-Names in your own letters	自分の文字で名前を
-Your name, the names of jobs and what you search for take letters of any language.	名前、ジョブの名前、検索する言葉に、どの言語の文字でも使えます。
-F11 shows everyone on the server and what they do. One press sets you down beside them. Del silences or reports somebody.	F11でサーバーにいる全員と、していることが見えます。ボタン一つで隣に行けます。Delでミュートや通報ができます。
-Enemies that find you	あなたを見つける敵
-In your own jobs they can come after a while, or when BTs catch somebody, ahead on the way. In a match also to everyone but the one who set them off.	自作のジョブでは、時間がたったときや誰かがBTに捕まったときに、進む先に出現させられます。対戦では、きっかけになった人以外の全員のところにも。
-A clear view while you build	建設中もすっきりした視界
-The game's own display makes room while you build with F6. H shows every key, + and - change the size of the words.	F6で建設している間は、ゲーム本来の表示が場所を空けます。Hで全キーを表示、+と-で文字の大きさを変えられます。
-A row in two clicks	2クリックで列を作る
-Place one thing, hold Ctrl and click where its row ends: a fence, a wall, checkpoints or enemies.	1つ置いて、Ctrlを押しながら列の終わりをクリック：柵、壁、チェックポイント、敵に使えます。
+Leap a kilometre	1キロの大ジャンプ
+In a job with leaps, hold the jump button, look where you want to go and let go. Press it again as you land and you bound on, further each time.	大ジャンプのあるジョブでは、ジャンプボタンを長押しし、行きたい方を見て離します。着地のときにもう一度押すと、さらに遠くへ跳び続けます。
+Vehicles that fly	空飛ぶ車両
+Jets without a top speed, wings that fold out, giant wheels, up to twenty wagons, and one truck that changes its shape with M.	最高速度のないジェット、開く翼、巨大なホイール、最大20両の貨車、そしてMで変形するトラック。
+Checkpoints in the sky	空のチェックポイント
+Races lead through the air, past launch pads, a cannon you climb into and places with their own gravity.	レースは空中へ。発射台、乗り込める大砲、独自の重力を持つ場所を通ります。
+Ride the monsters	モンスターに乗る
+Climb on the titan, the whale, the lion or the octopus with J, lead it and strike with it. Or one player is the monster.	Jでタイタン、クジラ、ライオン、タコに乗り、操って攻撃できます。1人がモンスターになることもできます。
+The sea of tar covers the ground, rises, or comes after you. The last one standing wins.	タールの海が地面を覆い、上昇し、あるいは追ってきます。最後まで残った人の勝ち。
+Whoever starts the job is up to eight times as large and treads on the others. Or everyone is tiny.	ジョブを始めた人が最大8倍の大きさになり、ほかの人を踏みつけます。全員を小さくすることもできます。
+A ready job for each	どれにも完成済みのジョブ
+F6 opens the Strandbox. Under Begin with there is a ready job for each of these: choose one and press Ctrl and Enter.	F6でStrandboxを開きます。「はじめる」に、それぞれの完成済みジョブがあります。1つ選んでCtrlとEnterを押してください。
 
 # ==== First steps: a small list on the first flights, a key and what it does (firststeps.h)
 First steps	はじめの一歩

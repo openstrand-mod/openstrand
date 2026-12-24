@@ -4151,17 +4151,18 @@ What is new
 What is new in OpenStrand {1}
 OpenStrand {1} is here.
 Shows what this version brought.
-In your own language
-German, French, Spanish, Portuguese, Russian, Japanese, Korean and Chinese, in the launcher and in the game. Settings, Language chooses another.
-Names in your own letters
-Your name, the names of jobs and what you search for take letters of any language.
-F11 shows everyone on the server and what they do. One press sets you down beside them. Del silences or reports somebody.
-Enemies that find you
-In your own jobs they can come after a while, or when BTs catch somebody, ahead on the way. In a match also to everyone but the one who set them off.
-A clear view while you build
-The game's own display makes room while you build with F6. H shows every key, + and - change the size of the words.
-A row in two clicks
-Place one thing, hold Ctrl and click where its row ends: a fence, a wall, checkpoints or enemies.
+Leap a kilometre
+In a job with leaps, hold the jump button, look where you want to go and let go. Press it again as you land and you bound on, further each time.
+Vehicles that fly
+Jets without a top speed, wings that fold out, giant wheels, up to twenty wagons, and one truck that changes its shape with M.
+Checkpoints in the sky
+Races lead through the air, past launch pads, a cannon you climb into and places with their own gravity.
+Ride the monsters
+Climb on the titan, the whale, the lion or the octopus with J, lead it and strike with it. Or one player is the monster.
+The sea of tar covers the ground, rises, or comes after you. The last one standing wins.
+Whoever starts the job is up to eight times as large and treads on the others. Or everyone is tiny.
+A ready job for each
+F6 opens the Strandbox. Under Begin with there is a ready job for each of these: choose one and press Ctrl and Enter.
 
 # ==== First steps: a small list on the first flights, a key and what it does (firststeps.h)
 First steps

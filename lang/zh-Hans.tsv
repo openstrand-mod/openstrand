@@ -4180,17 +4180,18 @@ What is new	新内容
 What is new in OpenStrand {1}	OpenStrand {1}的新内容
 OpenStrand {1} is here.	OpenStrand {1}来了。
 Shows what this version brought.	看看这个版本带来了什么。
-In your own language	你的语言
-German, French, Spanish, Portuguese, Russian, Japanese, Korean and Chinese, in the launcher and in the game. Settings, Language chooses another.	德语、法语、西班牙语、葡萄牙语、俄语、日语、韩语和中文，启动器和游戏里都有。在设置，语言里换一种。
-Names in your own letters	用你自己的文字写名字
-Your name, the names of jobs and what you search for take letters of any language.	你的名字、任务名和搜索内容都可以用任何语言的文字。
-F11 shows everyone on the server and what they do. One press sets you down beside them. Del silences or reports somebody.	F11 显示服务器上的所有人和他们在做什么。按一下就到他们身边。按 Del 可以屏蔽或举报。
-Enemies that find you	会找到你的敌人
-In your own jobs they can come after a while, or when BTs catch somebody, ahead on the way. In a match also to everyone but the one who set them off.	在你自制的任务里，它们可以在过一段时间后，或有人被BT抓住时，出现在前进的路上。对战中也可以出现在除触发者以外的所有人那里。
-A clear view while you build	建造时视野清爽
-The game's own display makes room while you build with F6. H shows every key, + and - change the size of the words.	用F6建造时，游戏自带的界面会让出空间。H显示所有按键，+和-调整文字大小。
-A row in two clicks	两下点击排成一行
-Place one thing, hold Ctrl and click where its row ends: a fence, a wall, checkpoints or enemies.	放好一个东西，按住Ctrl并点击这一行的终点：围栏、墙、检查点或敌人。
+Leap a kilometre	一跃千米
+In a job with leaps, hold the jump button, look where you want to go and let go. Press it again as you land and you bound on, further each time.	在有大跳的任务里，按住跳跃键，看向想去的地方，然后松开。落地时再按一次就能接着跳，一次比一次远。
+Vehicles that fly	会飞的载具
+Jets without a top speed, wings that fold out, giant wheels, up to twenty wagons, and one truck that changes its shape with M.	没有极速上限的喷射器、可展开的机翼、巨大的轮子、最多二十节车厢，还有一辆按M变换形态的卡车。
+Checkpoints in the sky	空中的检查点
+Races lead through the air, past launch pads, a cannon you climb into and places with their own gravity.	竞速穿过天空，途经发射台、可以钻进去的大炮，以及拥有自己重力的地方。
+Ride the monsters	骑上怪物
+Climb on the titan, the whale, the lion or the octopus with J, lead it and strike with it. Or one player is the monster.	按J爬上巨像、鲸鱼、狮子或章鱼，操控它并发动攻击。也可以由一名玩家扮演怪物。
+The sea of tar covers the ground, rises, or comes after you. The last one standing wins.	焦油之海覆盖地面、不断上涨，或者追着你。最后站着的人获胜。
+Whoever starts the job is up to eight times as large and treads on the others. Or everyone is tiny.	发起任务的人最多变大八倍，踩踏其他人。也可以让所有人都变得很小。
+A ready job for each	每一样都有现成的任务
+F6 opens the Strandbox. Under Begin with there is a ready job for each of these: choose one and press Ctrl and Enter.	按F6打开Strandbox。“从这里开始”里为每一样都准备了现成的任务：选一个，然后按Ctrl和Enter。
 
 # ==== First steps: a small list on the first flights, a key and what it does (firststeps.h)
 First steps	第一步

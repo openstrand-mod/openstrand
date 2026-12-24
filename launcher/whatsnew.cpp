@@ -1,14 +1,15 @@
 #include "whatsnew.h"
 namespace launcher::whatsnew {
-const char* of(){return "0.7";}
+const char* of(){return "0.8";}
 const std::vector<Point>& points(){
     static const std::vector<Point> v{
-        {0xE774,"In your own language","German, French, Spanish, Portuguese, Russian, Japanese, Korean and Chinese, in the launcher and in the game. Settings, Language chooses another."},
-        {0xE8D4,"Names in your own letters","Your name, the names of jobs and what you search for take letters of any language."},
-        {0xE716,"Who is here","F11 shows everyone on the server and what they do. One press sets you down beside them. Del silences or reports somebody."},
-        {0xE7B3,"A clear view while you build","The game's own display makes room while you build with F6. H shows every key, + and - change the size of the words."},
-        {0xE8C0,"A row in two clicks","Place one thing, hold Ctrl and click where its row ends: a fence, a wall, checkpoints or enemies."},
-        {0xE768,"Enemies that find you","In your own jobs they can come after a while, or when BTs catch somebody, ahead on the way. In a match also to everyone but the one who set them off."}};
+        {0xE805,"Leap a kilometre","In a job with leaps, hold the jump button, look where you want to go and let go. Press it again as you land and you bound on, further each time."},
+        {0xE709,"Vehicles that fly","Jets without a top speed, wings that fold out, giant wheels, up to twenty wagons, and one truck that changes its shape with M."},
+        {0xE7C1,"Checkpoints in the sky","Races lead through the air, past launch pads, a cannon you climb into and places with their own gravity."},
+        {0xEBE8,"Ride the monsters","Climb on the titan, the whale, the lion or the octopus with J, lead it and strike with it. Or one player is the monster."},
+        {0xEB42,"The floor is tar","The sea of tar covers the ground, rises, or comes after you. The last one standing wins."},
+        {0xE740,"One giant against all","Whoever starts the job is up to eight times as large and treads on the others. Or everyone is tiny."},
+        {0xE768,"A ready job for each","F6 opens the Strandbox. Under Begin with there is a ready job for each of these: choose one and press Ctrl and Enter."}};
     return v;}
 std::string series(const std::string& version){
     size_t at=!version.empty()&&version[0]=='v'?1:0;const size_t begin=at;int dots=0;

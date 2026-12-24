@@ -95,6 +95,7 @@ def configure(c, slot):
         check(f'job_token_s{slot}', bool(token))
         c.update(online_server=f'http://127.0.0.1:{live.port}/{live.key}/k/{ACCOUNTS[slot]}/auth/ds', job_token=token)
     if {'wild', 'giant', 'powers'} & set(PARTS): c.update(passenger_key=0x4a, others_vehicles=True, rider_pose=True, job_arena_bosses=True)   # as the launcher sets them for whoever may play jobs with bosses
+    if 'powers' in PARTS: c.update(powers=True)   # (the launcher writes it for whoever joins a server with that rule)
     if {'publish', 'trial', 'change', 'together', 'best'} & set(PARTS): c.update(strandbox=True)
     if {'find', 'publish', 'events', 'trial', 'under', 'change', 'together', 'best'} & set(PARTS): c.update(job_finder=True, hostile_key=0x55)
 
@@ -512,10 +513,8 @@ def look_at(s, x, y, name, back=75, up=16):
     live.pictures(name); ds(s, 'cmd', 'puppet.flycam', 'off'); time.sleep(3)
 
 
-def wild():
-    """One plays, the other watches: a machine and a monster of the job in both games (docs/design/wild.md)."""
-    m = begin('wild', 'coop'); said = lambda s, rx, seconds, at0=0: until(lambda: re.search(rx, log(s)[max(m[s], at0):], re.M), seconds)
-    place = lambda s, x, y, h, z=.6: ds(s, 'cmd', 'puppet.ride', 'place', f'{x:.2f}', f'{y:.2f}', f'{Z + z:.2f}', f'{h:g}')
+def machine(m, said, place):
+    """One drives the job's truck with jets; the other game is told of it."""
     check('truck_in_both', bool(both(r'^JOBVEHICLE o1 stands there', 30, m)))
     place(1, X + 34, Y - 25, 270)
     for dx, h in ((2.4, 180), (-2.4, 0)):
@@ -525,6 +524,13 @@ def wild():
     check('s1_told_of_the_machine', bool(said(1, r"^WILD another player's machine: jets wings, 5 wagons", 10)))
     ds(0, 'pad', 'key W 900', 'key W+SHIFT 700', 'key S 3000', 'wait 100'); time.sleep(1.2); live.pictures('wild-jets'); time.sleep(6)   # (the canyon is 80 m that way)
     live.pad_done(0, ('key F 300', 'wait 5000'))
+
+
+def wild():
+    """One plays, the other watches: a machine and a monster of the job in both games (docs/design/wild.md)."""
+    m = begin('wild', 'coop'); said = lambda s, rx, seconds, at0=0: until(lambda: re.search(rx, log(s)[max(m[s], at0):], re.M), seconds)
+    place = lambda s, x, y, h, z=.6: ds(s, 'cmd', 'puppet.ride', 'place', f'{x:.2f}', f'{y:.2f}', f'{Z + z:.2f}', f'{h:g}')
+    if os.environ.get('WILD_MONSTER', 'titan') == 'titan': machine(m, said, place)
     # The monster.
     led = lambda s: re.findall(r'^BEAST led at (\S+) (\S+) (\S+) yaw (\S+)', log(s)[m[s]:], re.M); near = lambda s: re.findall(r'^WILD beast list .*?catcher type \d+ .*? at (-?[\d.]+) (-?[\d.]+) ', log(s)[m[s]:], re.M)
     goto(0, 0, 14); goto(1, 26, 20); check('monster_in_both', bool(both(r'^SPAWNREG group \d+ \w+ ready', 60, m))); time.sleep(17); j = 'key J 200'; ds(0, 'pad', j); live.require('s0_leads_it', bool(said(0, r'^BEAST led: ', 10)))
@@ -570,16 +576,16 @@ def giant():
     where = lambda s: [tuple(float(v) for v in q) for q in re.findall(r'^WILD sam (\S+) (\S+) (\S+) ', log(s)[m[s]:], re.M)]
     look_at(1, *(where(0)[-1][:2] if where(0) else (X, Y)), 'giant-seen', 30, 6)
     way = where(0); report['giant_metres'] = round(math.dist(way[0][:2], way[-1][:2]), 1) if len(way) > 1 else 0; check('his_steps_are_long', report['giant_metres'] > 12)
-    # Trodden on until it is over for him: s1 is put before the giant's feet each time, on the way it goes.
+    # Trodden on until it is over for him: each time the giant is back where he began, and s1 stands on the way he went.
     out = lambda: re.search(r'^JOB state running -> failed', log(1)[m[1]:], re.M); throws = lambda: re.findall(r'^GIANT player \d+ (?:treads on|lands beside) him, part (\S+)', log(1)[m[1]:], re.M)
-    for n in range(9):
+    a = way[0]; b = min(way, key=lambda p: abs(math.dist(p[:2], a[:2]) - 9)); yaw = math.degrees(math.atan2(b[0] - a[0], b[1] - a[1])) % 360
+    for n in range(12):
         if out(): break
-        ds(0, 'cmd', 'puppet.wild', 'trace', '600'); time.sleep(1.2); a = where(0)[-1]; ds(0, 'pad', 'key W 700', 'wait 100'); time.sleep(1.6); ds(0, 'cmd', 'puppet.wild', 'trace', '600'); time.sleep(1.2); b = where(0)[-1]
-        d = math.dist(a[:2], b[:2]) or 1; ux, uy = (b[0] - a[0]) / d, (b[1] - a[1]) / d
-        ds(1, 'cmd', 'puppet.ride', 'place', f'{b[0] + ux * 5:.2f}', f'{b[1] + uy * 5:.2f}', f'{b[2] + .4:.2f}', '0'); time.sleep(1.5); ds(0, 'pad', 'key W 900', 'wait 100')
-        if n == 0: time.sleep(.7); live.pictures('giant-treads')
-        time.sleep(4)
-    report['throws'] = throws(); check('s1_thrown', len(throws()) >= 2); check('s1_out_in_the_end', bool(out())); check('s0_last_one_standing', bool(said(0, r'^JOB state running -> finished', 10)))
+        ds(0, 'cmd', 'puppet.ride', 'place', *(f'{v:.2f}' for v in (a[0], a[1], a[2] + .1, yaw))); ds(1, 'cmd', 'puppet.ride', 'place', *(f'{v:.2f}' for v in (b[0], b[1], b[2] + .3, yaw))); time.sleep(2)
+        ds(0, 'pad', 'key W 1000', 'wait 100'); time.sleep(1.1)
+        if n == 0: live.pictures('giant-treads')
+        time.sleep(3)
+    report['throws'] = throws(); check('s1_thrown', len(throws()) >= 2); check('s1_out_in_the_end', bool(out() and re.search(r'^WILD he is out of the run: trampled', log(1)[m[1]:], re.M))); check('s0_last_one_standing', bool(said(0, r'^JOB state running -> finished', 10)))
     time.sleep(3); live.pictures('giant-over'); check('both_themselves_again', all(re.search(r'^GIANT .*(?:popped|own size)', log(s)[m[s]:], re.M) for s in (0,)))
     report['giant'] = [re.findall(r'^(?:GIANT|JOB (?:state|result|warning)).*$', log(s)[m[s]:], re.M)[-30:] for s in (0, 1)]
     for s in (0, 1): ds(s, 'cmd', 'puppet.job', 'abandon')

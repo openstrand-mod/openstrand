@@ -611,7 +611,7 @@ Nobody	아무도 없음
 Three times	세 배
 Five times	다섯 배
 Eight times	여덟 배
-Whoever starts the job. Anyone under the giant's feet is thrown, and loses blood.	작업을 시작한 사람. 거인의 발 밑에 있으면 날아가고 피를 잃어요.
+Whoever starts the job. Anyone under the giant's feet is thrown, and loses blood.	임무를 시작한 사람. 거인의 발 밑에 있으면 날아가고 피를 잃어요.
 From its middle to its rim.	가운데에서 테두리까지.
 In the air	공중
 A ring to fly or leap through, instead of a place on the ground.	땅 위의 지점 대신, 날거나 도약해서 통과하는 고리.
@@ -4177,17 +4177,18 @@ What is new	새 소식
 What is new in OpenStrand {1}	OpenStrand {1}의 새 소식
 OpenStrand {1} is here.	새 버전이 나왔어요: OpenStrand {1}
 Shows what this version brought.	이 버전에서 달라진 점을 보여줘요.
-In your own language	내 언어로
-German, French, Spanish, Portuguese, Russian, Japanese, Korean and Chinese, in the launcher and in the game. Settings, Language chooses another.	런처와 게임에서 독일어, 프랑스어, 스페인어, 포르투갈어, 러시아어, 일본어, 한국어, 중국어를 쓸 수 있어요. 설정의 언어에서 다른 언어를 골라요.
-Names in your own letters	내 문자로 된 이름
-Your name, the names of jobs and what you search for take letters of any language.	이름, 임무 이름, 검색어에 어떤 언어의 문자든 쓸 수 있어요.
-F11 shows everyone on the server and what they do. One press sets you down beside them. Del silences or reports somebody.	F11은 서버의 모든 사람과 하는 일을 보여 줘요. 한 번 누르면 그 옆으로 가요. Del로 음소거하거나 신고해요.
-Enemies that find you	당신을 찾아오는 적
-In your own jobs they can come after a while, or when BTs catch somebody, ahead on the way. In a match also to everyone but the one who set them off.	직접 만든 임무에서 시간이 지난 뒤나 누군가 BT에게 붙잡혔을 때 가는 길 앞쪽에 나타나게 할 수 있어요. 대전에서는 불러낸 사람만 빼고 모두에게도요.
-A clear view while you build	만드는 동안 깔끔한 화면
-The game's own display makes room while you build with F6. H shows every key, + and - change the size of the words.	F6으로 만드는 동안 게임 자체 화면이 자리를 비켜요. H로 모든 키를 보고, +와 -로 글자 크기를 바꿔요.
-A row in two clicks	두 번 클릭으로 한 줄
-Place one thing, hold Ctrl and click where its row ends: a fence, a wall, checkpoints or enemies.	물건 하나를 놓고 Ctrl을 누른 채 줄이 끝날 곳을 클릭해요. 울타리, 벽, 체크포인트, 적을 놓을 수 있어요.
+Leap a kilometre	1킬로미터 도약
+In a job with leaps, hold the jump button, look where you want to go and let go. Press it again as you land and you bound on, further each time.	도약이 있는 임무에서 점프 버튼을 누른 채 가고 싶은 곳을 보고 놓아요. 착지할 때 다시 누르면 매번 더 멀리 이어서 뛰어요.
+Vehicles that fly	하늘을 나는 차량
+Jets without a top speed, wings that fold out, giant wheels, up to twenty wagons, and one truck that changes its shape with M.	최고 속도가 없는 제트, 펼쳐지는 날개, 거대한 바퀴, 최대 스무 칸의 화차, 그리고 M으로 모양을 바꾸는 트럭.
+Checkpoints in the sky	하늘의 체크포인트
+Races lead through the air, past launch pads, a cannon you climb into and places with their own gravity.	경주가 공중으로 이어져요. 발사대, 안에 들어가는 대포, 중력이 다른 곳들을 지나가요.
+Ride the monsters	몬스터를 타라
+Climb on the titan, the whale, the lion or the octopus with J, lead it and strike with it. Or one player is the monster.	J로 타이탄, 고래, 사자, 문어에 올라타 조종하고 공격해요. 한 명이 몬스터가 될 수도 있어요.
+The sea of tar covers the ground, rises, or comes after you. The last one standing wins.	타르 바다가 땅을 덮거나, 차오르거나, 쫓아와요. 마지막까지 서 있는 사람이 이겨요.
+Whoever starts the job is up to eight times as large and treads on the others. Or everyone is tiny.	임무를 시작한 사람이 최대 여덟 배로 커져 나머지를 밟아요. 모두가 아주 작아질 수도 있어요.
+A ready job for each	모두 준비된 임무로
+F6 opens the Strandbox. Under Begin with there is a ready job for each of these: choose one and press Ctrl and Enter.	F6으로 Strandbox를 열어요. ‘이걸로 시작’에 각각 준비된 임무가 있어요. 하나를 골라 Ctrl과 Enter를 눌러요.
 
 # ==== First steps: a small list on the first flights, a key and what it does (firststeps.h)
 First steps	첫걸음

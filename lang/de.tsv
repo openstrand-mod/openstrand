@@ -4177,17 +4177,18 @@ What is new	Was ist neu
 What is new in OpenStrand {1}	Was ist neu in OpenStrand {1}
 OpenStrand {1} is here.	OpenStrand {1} ist da.
 Shows what this version brought.	Zeigt, was diese Version gebracht hat.
-In your own language	In deiner Sprache
-German, French, Spanish, Portuguese, Russian, Japanese, Korean and Chinese, in the launcher and in the game. Settings, Language chooses another.	Deutsch, Französisch, Spanisch, Portugiesisch, Russisch, Japanisch, Koreanisch und Chinesisch, im Launcher und im Spiel. Unter Einstellungen, Sprache wählst du eine andere.
-Names in your own letters	Namen in deiner Schrift
-Your name, the names of jobs and what you search for take letters of any language.	Dein Name, die Namen von Jobs und deine Suchbegriffe dürfen Buchstaben jeder Sprache enthalten.
-F11 shows everyone on the server and what they do. One press sets you down beside them. Del silences or reports somebody.	F11 zeigt alle auf dem Server und was sie tun. Ein Druck setzt dich neben sie. Mit Entf schaltest du jemanden stumm oder meldest ihn.
-Enemies that find you	Gegner, die dich finden
-In your own jobs they can come after a while, or when BTs catch somebody, ahead on the way. In a match also to everyone but the one who set them off.	In deinen eigenen Jobs kommen sie nach einer Weile oder wenn GDs jemanden fangen, voraus auf dem Weg. In einem Match auch zu allen außer der Person, die sie ausgelöst hat.
-A clear view while you build	Freie Sicht beim Bauen
-The game's own display makes room while you build with F6. H shows every key, + and - change the size of the words.	Die Anzeige des Spiels macht beim Bauen mit F6 Platz. H zeigt alle Tasten, + und - ändern die Schriftgröße.
-A row in two clicks	Eine Reihe mit zwei Klicks
-Place one thing, hold Ctrl and click where its row ends: a fence, a wall, checkpoints or enemies.	Setz etwas, halte Strg und klicke, wo die Reihe enden soll: ein Zaun, eine Mauer, Kontrollpunkte oder Gegner.
+Leap a kilometre	Einen Kilometer weit springen
+In a job with leaps, hold the jump button, look where you want to go and let go. Press it again as you land and you bound on, further each time.	In einem Job mit Riesensprüngen: Halte die Sprungtaste, schau dorthin, wo du hinwillst, und lass los. Drück sie bei der Landung wieder, und du springst weiter, jedes Mal ein Stück mehr.
+Vehicles that fly	Fahrzeuge, die fliegen
+Jets without a top speed, wings that fold out, giant wheels, up to twenty wagons, and one truck that changes its shape with M.	Düsen ohne Höchstgeschwindigkeit, ausklappbare Flügel, riesige Räder, bis zu zwanzig Waggons und ein Truck, der sich mit M verwandelt.
+Checkpoints in the sky	Kontrollpunkte am Himmel
+Races lead through the air, past launch pads, a cannon you climb into and places with their own gravity.	Rennen führen durch die Luft, über Schleuderplatten, eine Kanone zum Hineinsteigen und Orte mit eigener Schwerkraft.
+Ride the monsters	Die Monster reiten
+Climb on the titan, the whale, the lion or the octopus with J, lead it and strike with it. Or one player is the monster.	Steig mit J auf den Titan, den Wal, den Löwen oder den Oktopus, steuere ihn und schlag mit ihm zu. Oder jemand von euch ist das Monster.
+The sea of tar covers the ground, rises, or comes after you. The last one standing wins.	Das Teermeer bedeckt den Boden, steigt oder kommt dir nach. Wer zuletzt steht, gewinnt.
+Whoever starts the job is up to eight times as large and treads on the others. Or everyone is tiny.	Wer den Job startet, ist bis zu achtmal so groß und tritt auf die anderen. Oder alle sind winzig.
+A ready job for each	Für alles ein fertiger Job
+F6 opens the Strandbox. Under Begin with there is a ready job for each of these: choose one and press Ctrl and Enter.	F6 öffnet die Strandbox. Unter „Beginnen mit“ wartet für alles davon ein fertiger Job: Wähl einen und drück Strg und Enter.
 
 # ==== First steps: a small list on the first flights, a key and what it does (firststeps.h)
 First steps	Erste Schritte

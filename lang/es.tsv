@@ -4177,17 +4177,18 @@ What is new	Novedades
 What is new in OpenStrand {1}	Novedades de OpenStrand {1}
 OpenStrand {1} is here.	OpenStrand {1} ya está aquí.
 Shows what this version brought.	Muestra lo que trajo esta versión.
-In your own language	En tu idioma
-German, French, Spanish, Portuguese, Russian, Japanese, Korean and Chinese, in the launcher and in the game. Settings, Language chooses another.	Alemán, francés, español, portugués, ruso, japonés, coreano y chino, en el lanzador y en el juego. En Ajustes, Idioma eliges otro.
-Names in your own letters	Nombres con tus letras
-Your name, the names of jobs and what you search for take letters of any language.	Tu nombre, los nombres de los trabajos y lo que buscas admiten letras de cualquier idioma.
-F11 shows everyone on the server and what they do. One press sets you down beside them. Del silences or reports somebody.	F11 muestra a todos en el servidor y lo que hacen. Una pulsación te deja a su lado. Supr silencia o denuncia a alguien.
-Enemies that find you	Enemigos que te encuentran
-In your own jobs they can come after a while, or when BTs catch somebody, ahead on the way. In a match also to everyone but the one who set them off.	En tus propios trabajos pueden llegar pasado un rato, o cuando los EV atrapan a alguien, más adelante en el camino. En una partida, también a todos menos a quien los provocó.
-A clear view while you build	Vista despejada al construir
-The game's own display makes room while you build with F6. H shows every key, + and - change the size of the words.	La pantalla del juego deja sitio mientras construyes con F6. H muestra todas las teclas, + y - cambian el tamaño del texto.
-A row in two clicks	Una fila en dos clics
-Place one thing, hold Ctrl and click where its row ends: a fence, a wall, checkpoints or enemies.	Coloca algo, mantén Ctrl y haz clic donde acaba su fila: una valla, un muro, puntos de control o enemigos.
+Leap a kilometre	Salta un kilómetro
+In a job with leaps, hold the jump button, look where you want to go and let go. Press it again as you land and you bound on, further each time.	En un trabajo con saltos enormes, mantén el botón de salto, mira hacia donde quieras ir y suéltalo. Púlsalo otra vez al caer y seguirás saltando, cada vez más lejos.
+Vehicles that fly	Vehículos que vuelan
+Jets without a top speed, wings that fold out, giant wheels, up to twenty wagons, and one truck that changes its shape with M.	Reactores sin velocidad máxima, alas que se despliegan, ruedas gigantes, hasta veinte vagones y un camión que cambia de forma con M.
+Checkpoints in the sky	Puntos de control en el cielo
+Races lead through the air, past launch pads, a cannon you climb into and places with their own gravity.	Las carreras van por el aire, con plataformas de lanzamiento, un cañón en el que te metes y lugares con su propia gravedad.
+Ride the monsters	Cabalga los monstruos
+Climb on the titan, the whale, the lion or the octopus with J, lead it and strike with it. Or one player is the monster.	Súbete al titán, la ballena, el león o el pulpo con J, dirígelo y golpea con él. O un jugador es el monstruo.
+The sea of tar covers the ground, rises, or comes after you. The last one standing wins.	El mar de brea cubre el suelo, sube o te persigue. Gana quien quede en pie.
+Whoever starts the job is up to eight times as large and treads on the others. Or everyone is tiny.	Quien inicia el trabajo es hasta ocho veces más grande y pisa al resto. O todo el mundo es diminuto.
+A ready job for each	Un trabajo listo para cada idea
+F6 opens the Strandbox. Under Begin with there is a ready job for each of these: choose one and press Ctrl and Enter.	F6 abre el Strandbox. En «Empezar con» hay un trabajo listo para cada una de estas ideas: elige uno y pulsa Ctrl y Enter.
 
 # ==== First steps: a small list on the first flights, a key and what it does (firststeps.h)
 First steps	Primeros pasos

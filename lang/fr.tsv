@@ -4177,17 +4177,18 @@ What is new	Quoi de neuf
 What is new in OpenStrand {1}	Quoi de neuf dans OpenStrand {1}
 OpenStrand {1} is here.	OpenStrand {1} est là.
 Shows what this version brought.	Montre ce qu’apporte cette version.
-In your own language	Dans votre langue
-German, French, Spanish, Portuguese, Russian, Japanese, Korean and Chinese, in the launcher and in the game. Settings, Language chooses another.	Allemand, français, espagnol, portugais, russe, japonais, coréen et chinois, dans le lanceur et dans le jeu. Paramètres, Langue permet d’en choisir une autre.
-Names in your own letters	Des noms dans vos lettres
-Your name, the names of jobs and what you search for take letters of any language.	Votre nom, les noms des missions et vos recherches acceptent les lettres de toutes les langues.
-F11 shows everyone on the server and what they do. One press sets you down beside them. Del silences or reports somebody.	F11 montre toutes les personnes du serveur et ce qu’elles font. Une touche vous pose à côté d’elles. Suppr met quelqu’un en sourdine ou le signale.
-Enemies that find you	Des ennemis qui vous trouvent
-In your own jobs they can come after a while, or when BTs catch somebody, ahead on the way. In a match also to everyone but the one who set them off.	Dans vos propres missions, ils peuvent arriver après un moment, ou quand des Échoués capturent quelqu’un, plus loin sur le chemin. En match, aussi chez tous sauf qui les a déclenchés.
-A clear view while you build	Une vue dégagée pour construire
-The game's own display makes room while you build with F6. H shows every key, + and - change the size of the words.	L’affichage du jeu fait de la place quand vous construisez avec F6. H montre toutes les touches, + et - changent la taille du texte.
-A row in two clicks	Une rangée en deux clics
-Place one thing, hold Ctrl and click where its row ends: a fence, a wall, checkpoints or enemies.	Placez un élément, maintenez Ctrl et cliquez où la rangée doit finir : clôture, mur, points de passage ou ennemis.
+Leap a kilometre	Des bonds d’un kilomètre
+In a job with leaps, hold the jump button, look where you want to go and let go. Press it again as you land and you bound on, further each time.	Dans une mission avec des bonds, maintenez la touche de saut, regardez où vous voulez aller et relâchez. Appuyez de nouveau à l’atterrissage pour rebondir, chaque fois plus loin.
+Vehicles that fly	Des véhicules qui volent
+Jets without a top speed, wings that fold out, giant wheels, up to twenty wagons, and one truck that changes its shape with M.	Des réacteurs sans vitesse maximale, des ailes qui se déploient, des roues géantes, jusqu’à vingt wagons, et un camion qui change de forme avec M.
+Checkpoints in the sky	Des points de passage dans le ciel
+Races lead through the air, past launch pads, a cannon you climb into and places with their own gravity.	Les courses passent par les airs, avec des plaques de lancement, un canon où l’on grimpe et des lieux qui ont leur propre gravité.
+Ride the monsters	Chevauchez les monstres
+Climb on the titan, the whale, the lion or the octopus with J, lead it and strike with it. Or one player is the monster.	Grimpez sur le titan, la baleine, le lion ou la pieuvre avec J, dirigez le monstre et frappez avec lui. Ou bien l’un de vous est le monstre.
+The sea of tar covers the ground, rises, or comes after you. The last one standing wins.	La mer de poix recouvre le sol, monte ou vous poursuit. Le dernier debout gagne.
+Whoever starts the job is up to eight times as large and treads on the others. Or everyone is tiny.	Qui lance la mission devient jusqu’à huit fois plus grand et piétine les autres. Ou bien tout le monde est minuscule.
+A ready job for each	Une mission prête pour chaque idée
+F6 opens the Strandbox. Under Begin with there is a ready job for each of these: choose one and press Ctrl and Enter.	F6 ouvre le Strandbox. Sous « Pour commencer », une mission prête vous attend pour chacune de ces idées : choisissez-en une et appuyez sur Ctrl et Entrée.
 
 # ==== First steps: a small list on the first flights, a key and what it does (firststeps.h)
 First steps	Premiers pas
