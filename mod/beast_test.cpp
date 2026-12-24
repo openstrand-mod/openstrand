@@ -1,0 +1,44 @@
+#define TEST_LABEL "beast"
+#include "beast.h"
+#include "../common/test_support.h"
+#include <cmath>
+#include <cstdio>
+using namespace mod;
+int main(){
+    const beast::Ground flat=[](double,double,double)->std::optional<double>{return 10.;};
+    for(uint8_t t=0;t<5;++t){const auto* n=beast::of(t);CHECK(n&&n->type==t&&n->walk>0&&n->run>n->walk&&n->hitMs<n->strikeMs&&n->far>n->wide);}
+    CHECK(!beast::of(5));
+    const auto& titan=*beast::of(beast::Titan);
+    // Forward with the camera behind it: it gathers speed and goes that way, no faster than it can.
+    {beast::Led b;b.begin(titan,{0,0,10},0);beast::In in;in.forward=1;beast::Out o;for(int i=0;i<200;++i)o=b.step(.05,in,flat);
+     CHECK(o.goes&&std::fabs(o.speed-titan.walk)<1e-6&&std::fabs(o.at[0])<1e-6&&o.at[1]>titan.walk*9&&o.at[1]<titan.walk*10&&std::fabs(o.yaw)<1e-6&&o.off==0);
+     in.fast=true;for(int i=0;i<100;++i)o=b.step(.05,in,flat);CHECK(std::fabs(o.speed-titan.run)<1e-6);
+     in=beast::In();for(int i=0;i<60;++i)o=b.step(.05,in,flat);CHECK(!o.goes&&o.speed==0);}
+    // Back: it turns on the spot first, no faster than its kind, and then comes.
+    {beast::Led b;b.begin(titan,{0,0,10},0);beast::In in;in.forward=-1;auto o=b.step(.05,in,flat);CHECK(std::fabs(std::fabs(o.off)-180)<1e-6&&std::fabs(std::fabs(o.turned)-titan.turn)<1e-6&&o.speed==0);
+     for(int i=0;i<30;++i)o=b.step(.05,in,flat);CHECK(std::hypot(o.at[0],o.at[1])<.5);
+     for(int i=0;i<200;++i)o=b.step(.05,in,flat);CHECK(std::fabs(std::fabs(o.yaw)-180)<1e-6&&o.at[1]<-10&&o.off==0);}
+    // To the side: a bend, and relative to the camera.
+    {beast::Led b;b.begin(titan,{0,0,10},90);beast::In in;in.right=1;in.look=0;beast::Out o;for(int i=0;i<100;++i)o=b.step(.05,in,flat);CHECK(o.at[0]>10&&std::fabs(o.at[1])<1e-6);
+     in.look=-90;for(int i=0;i<100;++i)o=b.step(.05,in,flat);CHECK(std::fabs(o.yaw)<1e-6&&o.at[1]>5);}
+    // The ground is followed gently; no ground known keeps the height.
+    {beast::Led b;b.begin(titan,{0,0,10},0);beast::In in;in.forward=1;const beast::Ground step=[](double,double y,double)->std::optional<double>{return y>4?12.:10.;};double most=0,z=10;
+     for(int i=0;i<200;++i){const auto o=b.step(1/60.,in,step);most=std::max(most,o.at[2]-z);z=o.at[2];}CHECK(std::fabs(z-12)<.01&&most<.3);
+     for(int i=0;i<20;++i)b.step(.05,in,[](double,double,double)->std::optional<double>{return std::nullopt;});CHECK(std::fabs(b.at()[2]-12)<.01);}
+    // A strike: begins once, lands once, holds it nearly still, and rests before the next.
+    {beast::Led b;b.begin(titan,{0,0,10},0);beast::In in;in.forward=1;in.strike=true;int began=0,hits=0;double at=0,first=-1,second=-1;
+     for(int i=0;i<1000;++i){const auto o=b.step(.005,in,flat);const double t=i*.005;if(o.began){++began;(first<0?first:second)=t;}if(o.hits){++hits;if(hits==1){at=t;CHECK(std::fabs(o.hit[1]-o.at[1]-titan.reach)<1e-6&&o.hit[2]==10);}}if(t>.2&&t<1.5)CHECK(o.strikes&&o.speed<=titan.walk*.12+1e-6);}
+     CHECK(began==2&&hits==2&&std::fabs(at-titan.hitMs/1000.)<.011&&std::fabs(second-first-(titan.strikeMs+titan.restMs)/1000.)<.011);}
+    // The whale leaves the ground and comes down again; the others cannot.
+    {const auto& whale=*beast::of(beast::Whale);beast::Led b;b.begin(whale,{0,0,10},0);beast::In in;in.up=1;beast::Out o;for(int i=0;i<100;++i)o=b.step(.05,in,flat);CHECK(o.flying&&o.at[2]>45&&o.at[2]<56);
+     for(int i=0;i<600;++i)o=b.step(.05,in,flat);CHECK(std::fabs(b.high()-whale.high)<1e-6&&std::fabs(o.at[2]-10-whale.high)<.1&&std::fabs(o.hit[2]-10)<.1);
+     in.up=-1;for(int i=0;i<600;++i)o=b.step(.05,in,flat);CHECK(!o.flying&&std::fabs(o.at[2]-10)<.1);
+     beast::Led t;t.begin(titan,{0,0,10},0);in.up=1;for(int i=0;i<100;++i)o=t.step(.05,in,flat);CHECK(!o.flying&&std::fabs(o.at[2]-10)<1e-6);}
+    // The camera behind it, nearer before a wall and never inside it; who feels a strike.
+    {const auto e=beast::eye({0,0,20},{0,1,0},30);CHECK(e[1]==-30&&e[2]==20);const auto w=beast::eye({0,0,20},{0,1,0},30,[](const beast::Vec3&,const beast::Vec3&){return 12.;});CHECK(std::fabs(w[1]+11.4)<1e-9);
+     const auto c=beast::eye({0,0,20},{0,1,0},30,[](const beast::Vec3&,const beast::Vec3&){return .1;});CHECK(c[1]==-2.5);
+     CHECK(beast::felt(titan,{0,0,10},{0,1,10})==1&&beast::felt(titan,{0,0,10},{titan.wide,0,10})==0&&beast::felt(titan,{0,0,10},{0,0,20})==0);
+     const double half=beast::felt(titan,{0,0,10},{titan.wide*.6,0,10});CHECK(half>.4&&half<.7);}
+    if(!failures)std::puts("beast tests passed");
+    return failures?1:0;
+}

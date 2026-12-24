@@ -4,6 +4,7 @@ jets and wings. Measurements first: what the game does with each number, then a 
 Usage: probe_wild.py TAG [--dry] [--steps NAME,..] | --list."""
 import json
 import math
+import os
 import re
 from probekit import Probe, OUTDOORS
 
@@ -111,7 +112,24 @@ def cannon(p):
     r = rows(p, mark, SAM); air = [k for k in r if k[3] in (2, 3)]; p.report['cannon'] = dict(phases=sorted({int(k[3]) for k in r}), metres=round(math.dist(air[0][:2], air[-1][:2]), 1), top=round(max(k[2] for k in air) - z, 1), off=round(max(math.dist(k[:3], k[4:7]) for k in air), 2)) if air else dict(phases=sorted({int(k[3]) for k in r}))
     print('   cannon', p.report['cannon']); wild(p, 'enough', 'off')
 
-STEPS = [('sam', 'native', 'his jump with a quarter of his weight, with none, and with a quarter of the world\'s', sam),
+def stand(p):
+    # Nothing but him on the plain, unhurt: what a run by hand (--keep) begins with.
+    alive(p); p.ride('goto', *OUTDOORS); p.command('nothing hurts him', 'puppet.cargo', ['godmode', 'on'], r'^GODMODE ', capture=r'^GODMODE ', stop=False); p.pad('awake', 'tap C', 'wait 900', 'tap C', 'wait 900')
+
+def monster(p):
+    # A monster on the plain: what its own mind does with its controls, then asleep and led with the real keys (WILD_MONSTER: titan, whale, octopus, quad, ghost).
+    kind = os.environ.get('WILD_MONSTER', 'titan'); stand(p); wild(p, 'he may leap', 'leap', 80, 0, 0); wild(p, 'where he is', 'trace', 600); p.sleep(1); x, y, z = here(p); wild(p, 'on foot', 'off')
+    p.command(f'a {kind}', 'puppet.cargo', ['spawn', kind, '1', f'{x:.1f}', f'{y - 60:.1f}', f'{z:.1f}', 'roam'], r'^SPAWNREG ', capture=r'^(SPAWNREG|SPAWN|ARENA)', stop=False)
+    p.observe('it comes', 90, r'^SPAWNREG ', until=r'^SPAWNREG group \d+ ' + kind + r' ready'); p.sleep(6); wild(p, 'which there are', 'beast', 'list'); wild(p, 'this one', 'beast', 'take'); wild(p, 'its joints', 'beast', 'joints')
+    wild(p, 'its own mind', 'beast', 'watch', 26000); p.sleep(10); p.shot(f'{kind}-own-1'); p.sleep(8); p.shot(f'{kind}-own-2'); p.sleep(9)
+    wild(p, 'its mind sleeps', 'beast', 'sleep'); wild(p, 'watched', 'beast', 'watch', 40000); p.sleep(3); p.shot(f'{kind}-asleep')
+    wild(p, 'he leads it', 'beast', 'lead'); p.sleep(1.5); p.shot(f'{kind}-led'); p.pad('forward, a bend, a strike', 'key W 4000', 'key W+D 3000', 'click left', 'wait 2500', 'key W+SHIFT 4000', wait=False)
+    for name, after in (('walks', 2.5), ('turns', 3.2), ('strikes', 2.2), ('runs', 4)): p.sleep(after); p.shot(f'{kind}-{name}')
+    p.sleep(3); wild(p, 'let go', 'beast', 'off')
+
+STEPS = [('stand', 'native', 'on the plain, unhurt', stand),
+         ('monster', 'native', 'a monster, its own mind, then led', monster),
+         ('sam', 'native', 'his jump with a quarter of his weight, with none, and with a quarter of the world\'s', sam),
          ('leap', 'native', '80 m from standing, flat and high', leap),
          ('cannon', 'native', 'into a cannon, aimed and fired', cannon),
          ('pieces', 'native', 'scenery drawn larger than it is, and moved a little at a time', pieces),
