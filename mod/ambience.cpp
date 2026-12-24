@@ -1,0 +1,39 @@
+#include "ambience.h"
+#include "detour.h"
+#include "wrapguard.h"
+#include <atomic>
+#include <cmath>
+#include <cstring>
+namespace mod::ambience {
+void take(const uint8_t* state,float (&was)[Floats]){size_t n=0;for(auto& f:Fields){std::memcpy(was+n,state+f.at,size_t(f.count)*4);n+=f.count;}}
+void dim(uint8_t* state,const float (&was)[Floats],float weight,float amount,uint16_t parts){
+    if(!(amount>=0&&amount<1)||!(weight>0))return;
+    size_t n=0;for(auto& f:Fields)for(size_t i=0;i<f.count;++i,++n){if(!(f.part&parts))continue;
+        float v;std::memcpy(&v,state+f.at+4*i,4);if(!std::isfinite(v))continue;
+        // With the whole weight nothing is left of what was, and that may be anything: the state begins empty.
+        const float kept=weight>=1?0:was[n]*(1-weight);v=kept+(v-kept)*amount;if(std::isfinite(v))std::memcpy(state+f.at+4*i,&v,4);}}
+#ifdef _WIN32
+namespace {
+using Fn=void(*)(void*,uint8_t*,float,float,const float*);
+Fn original=nullptr;bool in=false;codepatch::Group group("ambience");std::atomic<Amount> asked{nullptr};std::atomic<uint16_t> only{All};const int32_t* which=nullptr;
+const detour::Spec Site{"light cycle blend",BlendAt,codepatch::Jump::R11_13,{0x4c,0x8b,0xdc,0x55,0x41,0x57,0x49,0x8d,0xab,0xe8,0xfe,0xff,0xff,0x48,0x81,0xec,0x08,0x02,0x00,0x00}};
+void hook(void* cycle,uint8_t* state,float hour,float shafts,const float* weights){
+    wrapguard::Scope scope;const auto ask=asked.load(std::memory_order_acquire);const float amount=ask?ask():1;
+    if(!(amount<1)||!state||!weights){original(cycle,state,hour,shafts,weights);return;}
+    float was[Floats];take(state,was);original(cycle,state,hour,shafts,weights);
+    const int32_t i=*which;if(i>=0&&i<3)dim(state,was,weights[i],amount,only.load(std::memory_order_relaxed));}
+}
+bool install(const discovery::Sampler& s,Amount a,std::string& why){
+    asked.store(a,std::memory_order_release);if(in)return true;
+    if(!s.base||codepins::buildName(s)=="xbox"){why="not looked up in this build";return false;}
+    which=reinterpret_cast<const int32_t*>(uint64_t(s.base+WhichAt));
+    if(!detour::install(group,codepatch::process(),codepatch::arena(),s.base,Site,reinterpret_cast<uint64_t>(&hook),original,why))return false;
+    in=true;return true;}
+bool installed(){return in;}
+void parts(uint16_t p){only.store(p?p:uint16_t(All));}
+#else
+bool install(const discovery::Sampler&,Amount,std::string& why){why="needs the game";return false;}
+bool installed(){return false;}
+void parts(uint16_t){}
+#endif
+}

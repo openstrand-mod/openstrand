@@ -137,6 +137,8 @@ file is in [docs/verification/offsets.md](../docs/verification/offsets.md).
   - [Story progress and join-at-host research](#story-progress-and-join-at-host-research)
   - [Time of day and weather](#time-of-day-and-weather)
   - [Weather replication follow-up](#weather-replication-follow-up)
+  - [The picture of the world](#the-picture-of-the-world)
+  - [The light of the open world](#the-light-of-the-open-world)
   - [Saving and loading on request](#saving-and-loading-on-request)
   - [Story orders: what a mission request does for a main order](#story-orders-what-a-mission-request-does-for-a-main-order)
   - [Delivery rewards: likes, porter grade and facility connection levels](#delivery-rewards-likes-porter-grade-and-facility-connection-levels)
@@ -4488,6 +4490,41 @@ host reporting -1.8: the guest's map at the porter went from 0 to -1.2, the game
 Sam pulled his hood up and the ground turned wet. With the host gone the influence lapsed and the map read 0 again
 (about 100 s later). No fault record; real saves unchanged. Whether the forced rain can bring BTs is unknown (none
 appeared in that run).
+
+
+## The picture of the world
+
+**Evidence:** static, build 13300582 (RTTI atlas, decompiled); what was seen live is said at the end. Used by `mod/worldlight.h`.
+
+The game lays effects over the finished picture of the world, before its interface is drawn: its fades, the red of a low health, the moods of its scenes. One system keeps them.
+
+- `ScreenEffectSystem` = `[image+0x7bc7e08]`, made and freed by `GameModule` (`0x262d330`, `0x2628790`). A lock at `+0x08`, the effects at `+0x18` (count `+0x10`), the order they are applied in at `+0x28` (count `+0x20`, by `Priority`).
+- One effect, 0x28 bytes: `+0x00` its `ScreenEffectResource`, `+0x08` settings that go before the resource's own, `+0x10` -1 free, 0 waits, 1 shows, `+0x14` weight, `+0x1c` its time, `+0x20` again and again, `+0x21` the views it is for (a bit each).
+
+| RVA | What it does |
+|---|---|
+| `0x23d0a70` | `int add(system, uint8 views, ScreenEffectResource*)`: its place in the list. It counts no reference |
+| `0x23d97d0` | `void play(system, int place, bool again)` |
+| `0x23d7f50` | `void weight(system, int place, float)` |
+| `0x23d9b60`, `0x23d1350` | stop; take out |
+| `0x23db570` | the job of every frame: effects whose resource says at `+0x68` that they change are asked for their weight at `+0x70` (time), and for their length at `+0x78` |
+| `0x23d30a0` | from the camera (`0x361b500`): every effect that shows is put together with the others |
+| `0x1cb2df0` | the same for one `PostProcessSettingsResource`: colour `+0x20`, grain `+0x28`, blur `+0x30`, bloom `+0x38`, depth of field `+0x40`, vignette `+0x48`, exposure `+0x50`, occlusion `+0x58`, bokeh `+0x60`, camera `+0x68`, sun shafts `+0x70`, lens `+0x78`; those it has not are left as they are |
+
+- `ExposureSettingsResource`: with `OnlyAddMidpointCompensation` (`+0x68`) its `MidpointCompensation` (`+0x58`, stops) times the weight is added to what all others say (`0x1c71e20`); nothing else of it counts.
+- `VignetteSettingsResource`: `InnerRadius +0x20`, `OuterRadius +0x24`, `Intensity +0x28`, `Color +0x30`.
+- `ColorizeSettingsResource`: a picture of colours, 32 to a side (`Rgb3dLookupTexture +0xe0`, which must not be empty), or all black or white (`MasterMode +0xc4`), blended by weight (`0x1c5d090`).
+- The Xbox app's build has `add` and `play` too, with the system's address taken into both; it ignores the first argument.
+
+## The light of the open world
+
+**Evidence:** static, build 13300582. Used by `mod/ambience.h`.
+
+- `AmbienceManager` = `[[image+0x7bc7df8]+0x98]`; its job of every frame (`0x1ae6990`, after the weather's, before the sun's shadows and the picture's) blends its light cycles into one state at `+0x140`: the hour's (`BaseCycle +0x20`), then those of the weather.
+- One cycle is blended in by its virtual function 13: `0x1ae1d00(cycle, state, hour, shafts, const float weights[3])` for all of them (`AmbienceCycle`'s own `0x1ae26e0` calls it first). Which of the three weights counts: `[image+0x578ff04]`. Every number becomes `was + (cycle's - was) * weight`.
+- The state: exposure `+0x00`, sun shafts `+0x50`, bloom `+0xd0`, colour `+0x340`, clouds `+0x4d0` (`Brightness`, `DirectLightBrightness`, `CirrusBrightness`, ...), lighting `+0x514` (`SunLightIntensityScale`, `SunLightGroundIntensityScale`, `StaticIndirectScale`, `SkyLightScale`, `SkyLightDesaturate`, `SunBounceScale`,
+  `SunBounceScaleColorDesaturate`), rainbow and sundog `+0x570`, aurora `+0x578` (one number; whether this game has what draws it is not known), atmosphere `+0x5e0` (`ApparentSkyBrightness` at `+0x50` of it), fog `+0x640` (`GlobalFogEmission` at `+0x60` of it), shadows `+0x700`, sky `+0x730` (`SkyBrightness` at `+0x1c` of it), haze `+0x7d0`.
+- The manager also has a moon, a field of stars and a night's horizon (`+0x40`, `+0x48`, `+0x50`); whether they are filled in this game is not known.
 
 ## Partner vehicle appearance, collision and wheels
 

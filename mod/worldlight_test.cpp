@@ -1,0 +1,56 @@
+// The light of a job (worldlight.h): fading, what the game reads of the effect, and its place in the game's list, on a list of the test's own. Each MUTANT_WORLDLIGHT_* build must fail.
+#include "worldlight.h"
+#include "timing.h"
+#include "../common/test_support.h"
+#include <cmath>
+#include <cstring>
+#include <set>
+using namespace mod;using namespace mod::worldlight;
+namespace {
+template<class T> T get(const uint8_t* b,size_t at){T v;std::memcpy(&v,b+at,sizeof v);return v;}
+// The game's list, as it stands in its memory: how many, where, and entries of 0x28 bytes.
+struct List {
+    struct alignas(8) One { uint64_t effect=0,settings=0;int32_t state=-1;float weight=0;uint8_t paused=0,pad[3]{};float time=0;uint8_t loop=0,views=0,rest[6]{}; };
+    static_assert(sizeof(One)==Entry);
+    std::vector<One> v;uint8_t sys[0x30]{};bool there=true;unsigned adds=0,plays=0;
+    List(){v.reserve(64);sync();}
+    void sync(){int32_t n=int32_t(v.size());uint64_t p=uint64_t(v.data());std::memcpy(sys+ListCount,&n,4);std::memcpy(sys+ListAt,&p,8);}
+    static float weigh(const void* e,float t){const auto* f=*reinterpret_cast<void* const* const*>(e);return reinterpret_cast<float(*)(const void*,float)>(f[0x70/8])(e,t);}
+    static bool changes(const void* e){const auto* f=*reinterpret_cast<void* const* const*>(e);return (uint64_t(reinterpret_cast<uint64_t(*)(const void*)>(f[0x68/8])(e))&0xff)!=0;}
+    Api api(){Api a;a.system=[this]{return there?uint64_t(sys):0;};
+        a.add=[this](uint64_t s,const void* e){CHECK(s==uint64_t(sys));++adds;size_t i=0;while(i<v.size()&&v[i].state!=-1)++i;if(i==v.size())v.push_back({});v[i]=One();v[i].effect=uint64_t(e);v[i].state=0;v[i].views=0xff;v[i].weight=weigh(e,0);sync();return int(i);};
+        a.play=[this](uint64_t,int at){++plays;auto& o=v[size_t(at)];o.time=0;o.weight=weigh(reinterpret_cast<const void*>(o.effect),0);o.state=1;o.loop=1;};return a;}
+    // One frame of the game: every effect that changes says its weight; what has one shows.
+    const Memory* frame(){const Memory* shown=nullptr;for(auto& o:v)if(o.state==1&&o.effect){if(changes(reinterpret_cast<const void*>(o.effect)))o.weight=weigh(reinterpret_cast<const void*>(o.effect),o.time);if(o.weight>0)shown=reinterpret_cast<const Memory*>(o.effect);}return shown;}
+};
+}
+int main(){
+    const Light night{-3,{.2f,.4f,1},.8f,0,.5f},red{-1,{1,.1f,.1f},.5f,0,.5f};
+    // Half way it is half as dark; a light that comes out of the game's own keeps its colour all the while, and is gone when it is back.
+    {const auto h=between(Light{},night,.5);CHECK(h.stops==-1.5f&&h.over==.4f&&h.colour==night.colour&&h.outer==night.outer);const auto b=between(night,Light{},.75);CHECK(b.colour==night.colour&&b.over>.19f&&b.over<.21f);
+     Light dark=night;dark.day=.01f;CHECK(std::fabs(between(Light{},dark,.5).day-.1f)<1e-4f&&between(Light{},dark,1).day==.01f&&between(dark,Light{},1).day==1&&!(dark==night));
+     const auto m=between(night,red,.5);CHECK(m.stops==-2&&std::fabs(m.colour[0]-.6f)<1e-6f);CHECK(between(night,red,-1)==night&&between(night,red,2)==red);}
+    {Fade f;CHECK(f.own(5));f.to(night,1000000,2);CHECK(f.own(1000000)&&f.at(2000000).stops==-1.5f&&f.at(3000000)==night&&f.at(99000000)==night&&!f.own(3000000));
+     f.to(red,2000000,1);CHECK(f.at(2000000).stops==-1.5f&&f.at(3000000)==red);                        // from where it was in that moment, not from the start
+     f.to(Light{},4000000,1);CHECK(!f.own(4500000)&&f.own(5000000));f.to(night,6000000,0);CHECK(f.at(6000000)==night);}
+    // What the game reads.
+    {static const void* t[Asked]{};Memory m;lay(m,t);CHECK(get<const void*>(m.effect,0)==t&&get<const void*>(m.effect,EffectSettings)==m.settings&&get<const void*>(m.settings,SetExposure)==m.exposure&&get<const void*>(m.settings,SetVignette)==m.vignette);
+     for(size_t at=0x20;at<sizeof m.settings;at+=8)CHECK((get<uint64_t>(m.settings,at)!=0)==(at==SetExposure||at==SetVignette));      // nothing else of the picture is ours
+     for(auto* o:{m.effect,m.settings,m.exposure,m.vignette})CHECK(get<int32_t>(o,Counted)>0x1000000&&uint64_t(o)%16==0);
+     CHECK(m.exposure[ExpOnlyAdds]==1&&get<float>(m.exposure,ExpStops)==0&&get<float>(m.vignette,VigOver)==0);
+     set(m,night);CHECK(get<float>(m.exposure,ExpStops)==-3&&get<float>(m.vignette,VigOver)==.8f&&get<float>(m.vignette,VigColour+8)==1&&get<float>(m.vignette,VigColour+12)==1&&get<float>(m.vignette,VigOuter)==.5f);}
+    // In the list: once, however often it is asked for; the fade is worked out as the game asks; the game's own light leaves it there with nothing to say.
+    {List l;l.v.push_back({});l.v[0].effect=0x1234;l.v[0].state=0;l.sync();discovery::Sampler s{[](uint64_t a,void* p,size_t n){if(a<4096)return false;std::memcpy(p,reinterpret_cast<const void*>(a),n);return true;},image::Base(0x10000000)};
+     Screen c(s,l.api());CHECK(c.show(Light{},0,nowUs())&&!c.listed()&&l.adds==0);                       // nothing to show: the list stays as it is
+     l.there=false;CHECK(!c.show(night,0,nowUs())&&l.adds==0);l.there=true;
+     CHECK(c.show(night,0,nowUs())&&c.listed()&&l.adds==1&&l.plays==1&&l.v.size()==2);const Memory* m=l.frame();CHECK(m&&get<float>(m->exposure,ExpStops)==-3);
+     CHECK(c.show(red,0,nowUs())&&l.adds==1);m=l.frame();CHECK(m&&get<float>(m->exposure,ExpStops)==-1&&now()==red);
+     CHECK(c.show(Light{},0,nowUs())&&c.listed());CHECK(!l.frame()&&now()==Light{});CHECK(c.show(night,30,nowUs()));CHECK(l.adds==1);m=l.frame();CHECK(!m||get<float>(m->exposure,ExpStops)>-.5f);
+     // The game made its list anew (the title, another world): it goes in again.
+     l.v.clear();l.sync();CHECK(!c.listed()&&c.show(night,0,nowUs())&&c.listed()&&l.adds==2&&l.frame());
+     Screen other(s,l.api());CHECK(other.listed()&&other.show(red,0,nowUs())&&l.adds==2);}                 // whoever asks, it is the same one
+    {size_t n=0;const Kind* k=kinds(n);std::set<std::string> ids;CHECK(n>0&&n<=KindsMost);for(size_t i=0;i<n;++i){const auto& x=k[i];CHECK(ids.insert(x.id).second&&find(x.id)==k+i&&*x.title&&*x.what&&x.light!=Light{});
+         CHECK(x.light.stops>=-6&&x.light.stops<=4&&x.light.over>=0&&x.light.over<=1);for(float v:x.light.colour)CHECK(v>=0&&v<=1);}CHECK(!find("noon")&&!find(""));}
+    if(failures)return 1;
+    std::puts("PASS: the light of a job, faded and in the game's list");return 0;
+}

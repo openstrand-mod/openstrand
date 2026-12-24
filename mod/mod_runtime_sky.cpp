@@ -57,6 +57,14 @@ namespace mod_runtime {
         const auto now=mod::daylight::read(*sampler);std::ostringstream o;
         o<<"DAYLIGHT "<<(hour?"held at "+std::to_string(*hour):std::string("given back"))<<" ("<<why<<")"<<(ok?"":": not done");
         if(now)o<<", now "<<now->clock.hour<<" day "<<now->clock.day<<" runs "<<int(now->clock.runs)<<" paused "<<int(now->clock.paused);o<<"\n";note(o.str().c_str());return ok;}
+    // The light of the world from now on, over so many seconds; Light{} is the game's own again.
+    bool Runtime::holdLight(const mod::worldlight::Light& l,double seconds,const char* why){
+        if(!worldLight&&!worldLightNoted&&sampler)try{worldLight.emplace(*sampler,mod::worldlight::nativeApi(*sampler));}catch(const std::exception& e){worldLightNoted=true;note((std::string("LIGHT unavailable: ")+e.what()+"\n").c_str());}
+        if(!worldLight)return false;
+        if(l.day<1&&!mod::ambience::installed()){std::string no;if(!mod::ambience::install(*sampler,[]{return mod::worldlight::now().day;},no))noteLimited("ambience",600000,"LIGHT the sun and the sky stay as they are: "+no);else note("LIGHT the day's light can be taken\n");}
+        const bool ok=worldLight->show(l,seconds,mod::nowUs());std::ostringstream o;
+        o<<"LIGHT stops "<<l.stops<<" colour "<<l.colour[0]<<" "<<l.colour[1]<<" "<<l.colour[2]<<" over "<<l.over<<" from "<<l.inner<<" to "<<l.outer<<" day "<<l.day<<" in "<<seconds<<" s ("<<why<<")"<<(ok?"":": the game has no list yet")<<", put in "<<worldLight->added<<" time(s)\n";
+        note(o.str().c_str());return ok;}
     // The lab's line (puppet.environment): `sky music list`, `sky music play ID`, `sky music stop`, `sky time HOUR`, `sky time back`, `sky time`.
     void Runtime::environmentLine(const std::string& text){
         std::istringstream in(text);std::vector<std::string> w;for(std::string x;in>>x;)w.push_back(x);
@@ -65,6 +73,14 @@ namespace mod_runtime {
             else if(const auto c=sampler?mod::daylight::read(*sampler):std::nullopt){std::ostringstream o;o<<"DAYLIGHT hour "<<c->clock.hour<<" day "<<c->clock.day<<" runs "<<int(c->clock.runs)<<" paused "<<int(c->clock.paused)<<" left "<<c->clock.left<<"\n";note(o.str().c_str());}
             else note("DAYLIGHT not readable\n");
             return;}
+        // `sky light NAME [SECONDS]`, `sky light own [SECONDS]`, `sky light raw STOPS R G B OVER INNER OUTER DAY [SECONDS]`, `sky light parts MASK`
+        // (ambience.h Part: only these of the world's own lights; 0 all)
+        if(w.size()>1&&w[0]=="light"){
+            const auto num=[&](size_t i,double d){return i<w.size()?std::atof(w[i].c_str()):d;};mod::worldlight::Light l;
+            if(w[1]=="raw"){l.stops=float(num(2,0));for(size_t i=0;i<3;++i)l.colour[i]=float(num(3+i,1));l.over=float(num(6,0));l.inner=float(num(7,0));l.outer=float(num(8,.01));l.day=float(num(9,1));holdLight(l,num(10,0),"the lab");return;}
+            if(w[1]=="parts"){mod::ambience::parts(uint16_t(num(2,0)));note(("LIGHT parts "+std::to_string(int(num(2,0)))+"\n").c_str());return;}
+            if(const auto* k=mod::worldlight::find(w[1]))l=k->light;else if(w[1]!="own"){note("LIGHT unknown name\n");return;}
+            holdLight(l,num(2,2),"the lab");return;}
         if(w.size()>1&&w[0]=="say"){   // `sky say WORD`: a line in the game's message feed and its caption, `_` for a space: which letters its fonts have
             std::string t=w[1];std::replace(t.begin(),t.end(),'_',' ');jobSay(t);sayCaption=unicode::units(t);sayUntil=mod::nowMs()+5000;
             note(("SAY "+t+"\n").c_str());return;}
