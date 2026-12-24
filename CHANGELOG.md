@@ -30,6 +30,7 @@ Jobs where the usual rules of the world do not hold: [how to build them](docs/pl
 
 ### Better
 
+- **Larger jobs open again.** A job of more than about thirty things that you had built or saved could not be opened after the game was started anew, and then Strandbox and the jobs stood still until the next start. Nothing was lost: the files are still there, and they open now.
 - **The launcher says when a start went wrong:** the store has not started the game, the game started too late, or it runs without OpenStrand, and what to do about it.
 - **Jobs start lighter.** A job loads only the enemies it has, not all there are: 0.1 GB instead of 1.4 GB in the one measured.
 - **How a race ended reads better.** Whoever did not reach the end "did not finish" instead of "gave up", and places are said in your language too.

@@ -78,7 +78,7 @@ extern std::mutex lifecycle;
 void checksum(uint8_t* b,size_t n);
 void checksum(ds::Bytes& b);
 void safePath(const std::filesystem::path& p);
-std::string readConfig(const std::filesystem::path& p);
+std::string readConfig(const std::filesystem::path& p,size_t most=4096);   // a whole small file, throws when it is larger than that: a job may have mod::jobs::BytesMax
 uint64_t nonce();
 uint32_t currentThread();
 extern PadShared padShared;

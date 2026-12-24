@@ -38,7 +38,7 @@ void safePath(const std::filesystem::path& p) {
     }
     if(std::filesystem::exists(p)&&std::filesystem::hard_link_count(p)!=1) throw std::runtime_error("hard-linked config/log refused");
 }
-std::string readConfig(const std::filesystem::path& p) {
+std::string readConfig(const std::filesystem::path& p,size_t most) {
     safePath(p);
 #ifdef _WIN32
     // Another program may be renaming or writing the file this instant (a command file put in place): an open that does not
@@ -50,12 +50,12 @@ std::string readConfig(const std::filesystem::path& p) {
         if(f==INVALID_HANDLE_VALUE&&GetLastError()!=ERROR_SHARING_VIOLATION&&GetLastError()!=ERROR_ACCESS_DENIED)break;
     }
     if(f==INVALID_HANDLE_VALUE) throw std::runtime_error("cannot read mod config");
-    char b[4097];DWORD n=0;BOOL ok=ReadFile(f,b,sizeof(b),&n,nullptr);CloseHandle(f);
-    if(!ok||n>4096) throw std::runtime_error("config read/size failure");
-    return {b,n};
+    std::string s(most+1,'\0');DWORD n=0;BOOL ok=ReadFile(f,s.data(),DWORD(s.size()),&n,nullptr);CloseHandle(f);
+    if(!ok||n>most) throw std::runtime_error("config read/size failure");
+    s.resize(n);return s;
 #else
     std::ifstream f(p);std::string s((std::istreambuf_iterator<char>(f)),{});
-    if(!f || s.size()>4096) throw std::runtime_error("config read/size failure");
+    if(!f || s.size()>most) throw std::runtime_error("config read/size failure");
     return s;
 #endif
 }
