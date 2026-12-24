@@ -77,6 +77,10 @@ JOBS['wild'] = job('Smoke wild', format=5, powers=dict(leap=80, again=1, glide=T
                    , stages=[dict(id='s1', objectives=[dict(reach=['c1'], order=True, by='any')])])
 JOBS['giant'] = job('Smoke giant', format=5, modes=['race'], powers=dict(leap=0, size=60, giant=500), checkpoints=[], restrictions=[dict(rule='no_death', on='fail')],
                     stages=[dict(id='s1', objectives=[dict(outlast=True)])])
+JOBS['boss'] = job('Smoke boss', format=5, objects=[dict(id='o1', asset='titan', count=1, at=at(0, 32), behaviour='roam', options=dict(lead='boss', games='all'))],
+                   triggers=[dict(id='t1', when=dict(near=200), do=[dict(place=['o1'])])], stages=[dict(id='s1', objectives=[dict(defeat='t1')])])
+JOBS['tar'] = job('Smoke tar', format=5, modes=['race'], checkpoints=[], objects=[dict(id='o1', asset='scenery:natr_rock_lugh_b003_c001', at=at(-7, 0), yaw=0)], tar=dict(ground=True, wait=16),
+                  stages=[dict(id='s1', objectives=[dict(outlast=True)])])
 WAY = [(0, 0), (42, 8), (38, -30), (-30, -34)]        # a race over three checkpoints, on the flat ground
 JOBS['best'] = job('Smoke ridge run', modes=['race'], checkpoints=[dict(id=f'c{i}', name=n, at=at(*WAY[i]), radius=7) for i, n in ((1, 'Halfway'), (2, 'The bend'), (3, 'The end'))],
                    stages=[dict(id='s1', objectives=[dict(reach=['c1', 'c2', 'c3'], order=True, by='any')])])
@@ -94,7 +98,7 @@ def configure(c, slot):
         token = live.http('POST', '/coop/job-token', {'player': ACCOUNTS[slot], 'publish': True}, header='X-Coop-Job-Token').get('token', '')
         check(f'job_token_s{slot}', bool(token))
         c.update(online_server=f'http://127.0.0.1:{live.port}/{live.key}/k/{ACCOUNTS[slot]}/auth/ds', job_token=token)
-    if {'wild', 'giant', 'powers'} & set(PARTS): c.update(passenger_key=0x4a, others_vehicles=True, rider_pose=True, job_arena_bosses=True)   # as the launcher sets them for whoever may play jobs with bosses
+    if {'wild', 'giant', 'boss', 'tar', 'powers'} & set(PARTS): c.update(passenger_key=0x4a, others_vehicles=True, rider_pose=True, job_arena_bosses=True)   # as the launcher sets them for whoever may play jobs with bosses
     if 'powers' in PARTS: c.update(powers=True)   # (the launcher writes it for whoever joins a server with that rule)
     if {'publish', 'trial', 'change', 'together', 'best'} & set(PARTS): c.update(strandbox=True)
     if {'find', 'publish', 'events', 'trial', 'under', 'change', 'together', 'best'} & set(PARTS): c.update(job_finder=True, hostile_key=0x55)
@@ -533,7 +537,8 @@ def wild():
     if os.environ.get('WILD_MONSTER', 'titan') == 'titan': machine(m, said, place)
     # The monster.
     led = lambda s: re.findall(r'^BEAST led at (\S+) (\S+) (\S+) yaw (\S+)', log(s)[m[s]:], re.M); near = lambda s: re.findall(r'^WILD beast list .*?catcher type \d+ .*? at (-?[\d.]+) (-?[\d.]+) ', log(s)[m[s]:], re.M)
-    goto(0, 0, 14); goto(1, 26, 20); check('monster_in_both', bool(both(r'^SPAWNREG group \d+ \w+ ready', 60, m))); time.sleep(17); j = 'key J 200'; ds(0, 'pad', j); live.require('s0_leads_it', bool(said(0, r'^BEAST led: ', 10)))
+    goto(0, 0, 14); goto(1, 26, 20); check('monster_in_both', bool(both(r'^SPAWNREG group \d+ \w+ ready', 60, m))); time.sleep(17); goto(0, 0, 16); time.sleep(4); j = 'key J 200'; ds(0, 'pad', j);   # (a whale pushes him off as it comes)
+    live.require('s0_leads_it', bool(said(0, r'^BEAST led: ', 10)))
     ds(0, 'cmd', 'puppet.wild', 'beast', 'watch', '120000'); ds(1, 'pad', 'mouse -260 -80 500'); time.sleep(2); live.pictures('wild-on-it')   # (s1 looks at it)
     ds(0, 'pad', 'key W 4000', 'key W+D 3000', 'wait 100'); time.sleep(3); live.pictures('wild-walks'); time.sleep(7)
     for s in (0, 1): ds(s, 'cmd', 'puppet.wild', 'beast', 'list')
@@ -552,6 +557,31 @@ def wild():
     ds(0, 'pad', j); check('s1_has_it_now', bool(said(1, r'^BEAST led: ', 10))); time.sleep(2); live.pictures('wild-taken-over')
     ds(1, 'pad', j); time.sleep(4); report['wild'] = [re.findall(r'^(?:BEAST|WILD) (?!led at|sam|truck).*$', log(s)[m[s]:], re.M)[-40:] for s in (0, 1)]
     for s in (0, 1): ds(s, 'cmd', 'puppet.job', 'abandon')
+
+
+def boss():
+    """One of them is the titan: it strikes the other, who brings it down; both games end the job, and who was the titan stands there unhurt."""
+    m = begin('boss', 'coop'); said = lambda s, rx, seconds, at0=0: until(lambda: re.search(rx, log(s)[max(m[s], at0):], re.M), seconds); place = lambda s, x, y, z, h: ds(s, 'cmd', 'puppet.ride', 'place', *(f'{v:.2f}' for v in (x, y, z, h)))
+    goto(0, 0, 14); goto(1, 26, 20); check('titan_in_both', bool(both(r'^SPAWNREG group \d+ \w+ ready', 60, m))); time.sleep(17); goto(0, 0, 16); time.sleep(4); ds(0, 'pad', 'key J 200'); live.require('s0_is_the_titan', bool(said(0, r'^BEAST led: ', 10)))
+    ds(0, 'cmd', 'puppet.wild', 'beast', 'watch', '60000'); ds(0, 'pad', 'key W 3000', 'wait 100'); time.sleep(4); at_ = lambda: tuple(float(v) for v in re.findall(r'^BEAST led at (\S+) (\S+) (\S+) yaw (\S+)', log(0)[m[0]:], re.M)[-1]); x, y, z, yaw = at_()
+    look_at(1, x, y, 'boss-seen'); ds(0, 'pad', 'look 0 -0.6 600'); time.sleep(2.5); aims = re.findall(r'^BEAST led at .* aim (\S+) (\S+) ', log(0)[m[0]:], re.M); hit = tuple(float(v) for v in aims[-1]) if aims else (x, y + 20)
+    d = math.dist(hit, (x, y)); k = min(1, 58 / max(d, 1)); hit = (x + (hit[0] - x) * k, y + (hit[1] - y) * k); place(1, *hit, z + .5, yaw + 180); time.sleep(3); mark = len(log(1)); ds(1, 'cmd', 'puppet.wild', 'under')
+    ds(0, 'pad', 'click L'); check('strike_throws_s1', bool(said(1, r'^BEAST its strike throws him', 8, mark))); time.sleep(5); ds(1, 'cmd', 'puppet.wild', 'under'); live.pictures('boss-struck')
+    over = lambda: re.search(r'^JOB state running -> ', log(0)[m[0]:], re.M)
+    for n in range(40):
+        if over(): break
+        ds(1, 'cmd', 'puppet.cargo', 'bossstrike', '500'); time.sleep(1)
+        if n == 1: live.pictures('boss-hurt')
+    report['boss'] = dict(strikes=re.findall(r'^BOSSMIRROR strike: .*$', log(1)[m[1]:], re.M)[-3:], count=n, lines=[re.findall(r'^(?:BEAST (?!led at|at )|JOB (?:state|result|warning)|WILD (?!sam)).*$', log(s)[m[s]:], re.M)[-24:] for s in (0, 1)])
+    check('brought_down', bool(both(r'^JOB state running -> finished', 20, m))); check('titan_let_him_go', bool(said(0, r'^BEAST (?:it is gone|let go)', 10))); time.sleep(4); live.pictures('boss-over')
+    check('s0_lives', not (runtime.reader(0, 'groupstate.py', 'vitals') or {}).get('dead'))
+
+
+def tar():
+    """The floor is tar: s0 stands on a rock, s1 on the ground, and is the first one out."""
+    m = begin('tar', 'race'); ds(0, 'cmd', 'puppet.ride', 'place', f'{X - 7:.2f}', f'{Y:.2f}', '152.60', '180'); goto(1, 14, 0); time.sleep(8); live.pictures('tar-before')
+    check('s1_taken', bool(until(lambda: re.search(r'^JOB warning: .*taken by the tar', log(1)[m[1]:], re.M), 25))); live.pictures('tar-taken'); check('s0_last_one_standing', bool(until(lambda: re.search(r'^JOB state running -> finished', log(0)[m[0]:], re.M), 10)))
+    time.sleep(3); live.pictures('tar-over'); report['tar'] = [re.findall(r'^(?:TAR|SEA|JOB (?:state|result|warning)).*$', log(s)[m[s]:], re.M)[-12:] for s in (0, 1)]
 
 
 def powers():
@@ -619,7 +649,7 @@ try:
     live.setup(configure, (*on('hostile=on', 'online', 'find', 'publish', 'events', 'trial', 'under', 'change'), *on('open_play=on', 'find', 'publish', 'events', 'trial', 'under', 'change', 'best'), *on('job_events=2', 'events'), *on('powers=on', 'powers')), before_launch=write_jobs)
     for slot in ALL: ds(slot, 'cmd', 'puppet.ride', 'on')
     time.sleep(3)
-    for part in PARTS: dict(match=match, delivery=delivery, online=online, wild=wild, giant=giant, powers=powers, teams=teams, find=find, starters=starters, events=events, publish=publish, chain=chain, rival=rival, trial=trial, late=late, under=under, change=change, together=together, best=best)[part]()
+    for part in PARTS: dict(match=match, delivery=delivery, online=online, wild=wild, giant=giant, boss=boss, tar=tar, powers=powers, teams=teams, find=find, starters=starters, events=events, publish=publish, chain=chain, rival=rival, trial=trial, late=late, under=under, change=change, together=together, best=best)[part]()
     check('alive', live.alive())
 except (Exception, SystemExit, KeyboardInterrupt):
     live.ok = False
