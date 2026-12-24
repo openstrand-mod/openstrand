@@ -743,6 +743,9 @@ namespace mod_runtime {
             if(arenaKept(type))return R::Ok;why="the arena's territory is not kept yet";return R::Waiting;};
         x.unload=[this,arena,command](ba::Kind k,std::string& why){
             giveTerritories(k);
+            // A fight whose world is gone (he died while it ran) still holds its territory; it is given back first. Until 2026-12-24 the give-back waited for ever, with two lines of log a second.
+            {std::vector<uint32_t> old;for(auto& [key,f]:farState.keyed)if(f.id==mod::game::GameActor::NoActor)old.push_back(key);
+             for(auto key:old){sp::Command c;c.verb=sp::Verb::CatcherFarDrop;c.mode=0;c.keyed=true;c.trap=key;runSpawner(c,anchorNow(),true,0,false);}}
             sp::Gate g;g.puppetProbe=config.puppetProbe&&!cargoCommand.empty();g.gameThread=true;g.inWorld=true;g.loaded=cache.available&&!cache.gated;
             if(auto no=sp::gate(g);!no.empty()){why=no;return R::Refused;}
             auto farApi=sp::nativeFar(*sampler);size_t held=0;sp::giveBack(*sampler,sampler->base,farState,farApi,ba::catcherType(k),[this](const std::string& row){note(row.c_str());},&held);

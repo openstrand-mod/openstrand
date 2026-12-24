@@ -521,7 +521,8 @@ def wild():
     for s in (0, 1): ds(s, 'cmd', 'puppet.wild', 'beast', 'list')
     time.sleep(2); a, b = near(0), near(1); report['monster_at'] = [a[-1:], b[-1:]]
     check('s1_has_it_there', bool(a and b) and math.dist([float(v) for v in a[-1]], [float(v) for v in b[-1]]) < 3)
-    x, y, z, yaw = (float(v) for v in led(0)[-1]); r = math.radians(yaw); place(1, x + math.sin(r) * 14, y + math.cos(r) * 14, yaw + 180, z - Z + .5); time.sleep(3); mark = len(log(1))
+    x, y, z, yaw = (float(v) for v in led(0)[-1]); r = math.radians(yaw); far = dict(titan=42, quad=6, whale=6).get(os.environ.get('WILD_MONSTER', 'titan'), 9)   # where its quick strike lands (beast.cpp)
+    place(1, x + math.sin(r) * far, y + math.cos(r) * far, yaw + 180, z - Z + .5); time.sleep(3); mark = len(log(1))
     ds(0, 'pad', 'click L'); check('its_strike_throws_s1', bool(said(1, r'^BEAST its strike throws him', 8, mark))); live.pictures('wild-strike'); time.sleep(6)
     x, y, z, yaw = (float(v) for v in led(0)[-1]); place(1, x + 9, y, 270, z - Z + .5); time.sleep(3); ds(1, 'pad', j); check('s1_rides_along', bool(said(1, r'^BEAST rides along: ', 10))); time.sleep(1)
     ds(0, 'pad', 'key W+SHIFT 4000'); time.sleep(2); live.pictures('wild-two'); time.sleep(4)

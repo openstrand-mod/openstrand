@@ -27,7 +27,7 @@ namespace mod_runtime {
 namespace {
 constexpr double Deg=57.29577951308232;
 constexpr uint8_t BeastBlock=7;                       // in an animation sample (runtime.h AnimBlock goes to 6): u8 strikes, u8 type, 3 x i32 centimetres where the last one landed
-constexpr uint8_t Hurts=0x80,TypeBits=0x0f;constexpr int BlowShift=4;   // with the type: its strikes cost blood (one player is the monster), and which the last one was (two bits, beast.h Quick)
+constexpr uint8_t Hurts=0x80,Striking=0x40,TypeBits=0x0f;constexpr int BlowShift=4;   // with the type: its strikes cost blood (one player is the monster); one is under way; and which the last one was (two bits, beast.h Quick)
 constexpr double HurtPart=.38;                        // of all his blood, for who is under its foot
 constexpr uint8_t SaddleKind=1;                       // the pose of who sits on its back: the trike's passenger (passenger.h pose)
 constexpr double NearM=6.5;                           // the camera behind him who rides, at its nearest
@@ -54,7 +54,8 @@ float told(Says says,float k,float least,const mod::beast::Out& o){
     return std::max(v*k,least);}
 // Where its rider sits: a joint of it by its name, so high over it and so far behind it.
 struct Seats { uint8_t type;const char* joint;double up,back; };
-constexpr Seats SeatTable[]={{mod::beast::Whale,"JNT_C_H_000_Headfin",.4,0}};
+constexpr Seats SeatTable[]={{mod::beast::Quad,"JNT_C_B_004_Spine",1,0},{mod::beast::Whale,"JNT_C_B_001_Mouth",1.5,0},{mod::beast::Titan,"JNT_L_B_001_Arm",2.2,0}};   // between its tentacles; before its mask; on its shoulder
+constexpr uint64_t StrandsRest=0x118;                 // DSCatcherTitanTentacleComponent: a byte that has its strands let go and hang, for one frame (0x2a44c70)
 }
 struct Runtime::Beast {
     mod::btprobe::Ref ref;uint64_t manager=0,world=0;std::vector<std::string> names;std::vector<uint8_t> kinds;std::vector<std::string> joints;
@@ -64,11 +65,12 @@ struct Runtime::Beast {
     std::vector<std::array<uint32_t,4>> first;          // its controls as they were when it was taken: they get those back
     double speed=0,turn=0,yaw=0;uint64_t goUntil=0;std::array<double,3> at{};bool going=false;
     double zoom=1,zoomTo=1;bool pressedStick=false;     // the camera: 0 right behind him, 1 the whole monster
-    int seat=-1;double seatUp=0,seatBack=0;bool held=false;uint64_t rider=0;
+    int seat=-1;double seatUp=0,seatBack=0;uint64_t strands=0;bool held=false;uint64_t rider=0;
     // Somebody leads it: his stick, his camera behind it, and the controls its animations go by.
     const mod::beast::Nature* nature=nullptr;mod::beast::Led led;mod::beast::Out out;bool leads=false,along=false,locked=false,sits=false;double far=0;   // along: somebody else leads it, and he sits behind them
     struct Tell { size_t control=0;Says says=Says::Goes;float k=1,least=Any; };std::vector<Tell> tells;uint64_t toldAt=0;
     std::set<size_t> pressed;int lab=-1;                // by the strike under way; lab: one that is asked for by a line
+    int trace=-1;std::string traced;uint64_t tracedAt=0;   // the lab: how high that joint of it is, for five seconds from a strike's start
     // The job's: its key for the others' games (trapsteer.h; 0 the lab's), whether he is it or rides on it, and what they are told.
     uint64_t key=0;bool boss=false;unsigned place=0;bool surfaced=false,flew=false;mod::enemyanim::Gather gather;uint8_t strikes=0;int blow=0;std::array<double,3> struck{};uint64_t ledAt=0,trodAt=0;std::map<uint64_t,uint64_t> trod;   // trod: who it knocked out, and when
 };
@@ -76,8 +78,8 @@ struct Runtime::Beast {
 struct Runtime::BeastPack {
     struct Free { uint64_t key=0;mod::btprobe::Ref ref;bool boss=false;std::array<double,3> at{}; };std::vector<Free> all;uint64_t at=0;
     // One that nobody leads stands where the job has it, or where it was left: in every game the same place.
-    struct Rest { uint64_t entity=0,frameAt=0;std::array<double,3> at{};double yaw=0;BeastControls c;bool down=false; };std::map<uint64_t,Rest> rests;
-    struct Other { AnimHeard h;int strikes=-1;AnimBind b;uint64_t entity=0; };std::map<uint64_t,Other> others;
+    struct Rest { uint64_t entity=0,frameAt=0,strands=0;std::array<double,3> at{};double yaw=0;BeastControls c;bool down=false; };std::map<uint64_t,Rest> rests;
+    struct Other { AnimHeard h;int strikes=-1;AnimBind b;uint64_t entity=0,strands=0;bool reaches=false; };std::map<uint64_t,Other> others;   // reaches: the titan's strands may take hold of him now
     const Free* near=nullptr;bool led=false;double metres=0;   // near: the one he stands before; led: somebody has it already
     mod::marker::KeyEdge edge;std::string refused;
     const Free* of(uint64_t key) const {for(auto& f:all)if(f.key==key)return &f;return nullptr;}
@@ -100,6 +102,17 @@ bool Runtime::beastControls(uint64_t entity,uint8_t type,BeastControls& c){
     for(size_t i=0;i<c.names.size();++i){uint64_t n=0;char t[48]{};if(sampler->read(slots+RecordBytes*i,&n,8)&&n&&sampler->read(n,t,sizeof t-1))c.names[i]=t;}
     for(size_t q=0;q<std::size(TellTable);++q)if(TellTable[q].type==type)for(size_t i=0;i<c.names.size();++i)if(c.names[i]==TellTable[q].control)c.tells.push_back({i,q});
     return true;}
+// The titan's strands reach for whoever is near by themselves, asleep or not. Here they hang still: those of one that is ridden, or waits for its rider.
+void Runtime::beastStrands(uint64_t entity,uint64_t& strands){
+#if defined(_WIN32) && !defined(MOD_FAKE_NETWORK)
+    namespace ba=mod::bossapi;if(strands==1)return;                                    // it has none
+    uint64_t owner=0;if(strands&&(!sampler->read(strands+0x48,&owner,8)||owner!=entity))strands=0;
+    if(!strands){std::string why;strands=ba::componentOf(*sampler,entity,ba::TitanStrandsType,why);if(!strands){strands=1;return;}}
+    *reinterpret_cast<volatile uint8_t*>(strands+StrandsRest)=1;
+#else
+    (void)entity;(void)strands;
+#endif
+}
 // The monster is still the one that was taken: the same actor under its id, and its animation manager is its own.
 bool Runtime::beastThere(){
     if(!beast||!beast->ref.entity||!sampler)return false;
@@ -216,8 +229,11 @@ void Runtime::beastStep(double dt,uint64_t now){
     if(!beastPlace(b.out.at,b.out.yaw)){beastDrop("it cannot be moved");return;}
     if(b.nature->flies){if(!b.surfaced){b.surfaced=true;beastTell(mod::bossapi::EnableAutoSinking,0);beastTell(mod::bossapi::SetRising,1);}
         if(b.out.flying!=b.flew){b.flew=b.out.flying;beastTell(mod::bossapi::SetFlyMode,b.flew);note(b.flew?"BEAST it flies\n":"BEAST it is down again\n");}}
+    if(b.ref.type==mod::beast::Titan)beastStrands(b.ref.entity,b.strands);   // here they would reach for him who leads it
     for(auto& t:b.tells)beastSet(t.control,{told(t.says,t.k,t.least,b.out)});
     if(b.out.began)note((std::string("BEAST strikes: ")+b.nature->blows[size_t(b.out.blow)].name+"\n").c_str());
+    if(b.trace>=0){if(b.out.began){b.traced=std::string("BEAST trace ")+b.nature->blows[size_t(b.out.blow)].name;b.tracedAt=now;}
+        if(!b.traced.empty()&&now<b.tracedAt+5000){if(const auto j=beastJoint(size_t(b.trace))){char t[60];std::snprintf(t,sizeof t," %u:%.1f/%.1f",unsigned(now-b.tracedAt),(*j)[2]-b.out.at[2]+b.out.lift,std::hypot((*j)[0]-b.out.at[0],(*j)[1]-b.out.at[1]));if(b.traced.size()<9000)b.traced+=t;}}else if(!b.traced.empty()){note((b.traced+"\n").c_str());b.traced.clear();}}
     std::set<size_t> pressed;if(b.out.blow>=0)for(auto& q:b.nature->blows[size_t(b.out.blow)].press)if(q.control&&b.out.ms>=q.from&&b.out.ms<q.to)for(size_t i=0;i<b.names.size();++i)if(b.names[i]==q.control){beastSet(i,{q.v});pressed.insert(i);}
     for(auto i:b.pressed)if(!pressed.count(i))beastReset(i);
     b.pressed=std::move(pressed);
@@ -257,6 +273,7 @@ void Runtime::beastRests(uint64_t now){
         if(r.down){   // left in the air it comes down first
             const double dt=r.frameAt&&now>r.frameAt?std::min(.1,double(now-r.frameAt)/1000):0;const auto g=groundUnder(r.at[0],r.at[1],r.at[2]+4);if(!g.found||r.at[2]<=double(g.z)+.05){if(g.found)r.at[2]=g.z;r.down=!g.found;}else r.at[2]=std::max(double(g.z),r.at[2]-9*dt);}
         r.frameAt=now;if(!beastPut(r.entity,f->ref.actor,r.at,r.yaw))continue;
+        if(f->ref.type==mod::beast::Titan)beastStrands(r.entity,r.strands);
         uint64_t vt=0,owner=0;if(!r.c.manager||!sampler->read(r.c.manager,&vt,8)||vt!=animatorVtable||!sampler->read(r.c.manager+0x48,&owner,8)||owner!=r.entity)continue;
         const mod::beast::Out still;for(auto& [i,q]:r.c.tells)if(i<r.c.kinds.size())beastWrite(r.c.manager,i,r.c.kinds[i],{told(TellTable[q].says,TellTable[q].k,TellTable[q].least,still)});}}
 void Runtime::beastFrame(uint64_t now){
@@ -323,7 +340,7 @@ void Runtime::beastSay(std::vector<mod::enemyanim::Sample>& out){
     if(!beastLeads()||!mod::trapsteer::isTrapKey(beast->key)||!beast->gather.ready())return;
     auto& b=*beast;const auto p=mod::puppet::readEntityPose(*sampler,b.ref.entity);if(!p.available||!p.coherent)return;
     auto s=b.gather.take(b.key,b.out.at,mod::enemyposes::heading(p.rotation),mod::enemyanim::layoutHash(b.names));
-    std::vector<uint8_t> v{b.strikes,uint8_t(b.ref.type|(b.boss?Hurts:0)|(b.blow<<BlowShift))};for(double x:b.struck){const auto c=int32_t(std::lround(std::clamp(x,-90000.,90000.)*100));for(int i=0;i<4;++i)v.push_back(uint8_t(uint32_t(c)>>(8*i)));}
+    std::vector<uint8_t> v{b.strikes,uint8_t(b.ref.type|(b.boss?Hurts:0)|(b.out.strikes?Striking:0)|(b.blow<<BlowShift))};for(double x:b.struck){const auto c=int32_t(std::lround(std::clamp(x,-90000.,90000.)*100));for(int i=0;i<4;++i)v.push_back(uint8_t(uint32_t(c)>>(8*i)));}
     s.blocks.push_back({BeastBlock,std::move(v)});out.push_back(std::move(s));}
 // Somebody else's: true when it was about a monster that is led, whoever it is said to belong to.
 bool Runtime::beastHear(uint64_t from,const mod::enemyanim::Sample& s,uint64_t now){
@@ -334,6 +351,7 @@ bool Runtime::beastHear(uint64_t from,const mod::enemyanim::Sample& s,uint64_t n
     h.two=h.from==from&&h.at&&now-h.at<=AnimStaleMs;if(h.two){h.prev=h.s;h.prevAt=h.at;}else o.strikes=-1;
     h.s=s;h.from=from;h.at=now;h.pulsed=false;
     for(auto& b:s.blocks)if(b.id==BeastBlock&&b.bytes.size()==14){std::array<double,3> hit{};for(size_t k=0;k<3;++k){uint32_t c=0;for(size_t i=0;i<4;++i)c|=uint32_t(b.bytes[2+4*k+i])<<(8*i);hit[k]=int32_t(c)/100.;}
+        o.reaches=(b.bytes[1]&(Hurts|Striking))==(Hurts|Striking);
         if(o.strikes>=0&&b.bytes[0]!=uint8_t(o.strikes))beastShock(b.bytes[1]&TypeBits,(b.bytes[1]>>BlowShift)&3,hit,(b.bytes[1]&Hurts)!=0);o.strikes=b.bytes[0];}
     return true;}
 // What it does to enemies on foot: those under a strike, and those it walks over, lie there knocked out. In the game of who leads it; the others' copies fall
@@ -360,6 +378,7 @@ void Runtime::beastOthers(uint64_t now){
     for(auto& [key,o]:beastPack->others){const auto* f=beastPack->of(key);if(!f||now>o.h.at+LedStaleMs||!o.entity||o.entity!=f->ref.entity)continue;
         std::array<double,3> at{};double heading=0;animPlaceAt(o.h,now,at,heading);const auto r=mod::enemyposes::upright(heading);
         if(!beastPut(f->ref.entity,f->ref.actor,at,std::atan2(double(r[3]),double(r[4]))*Deg))continue;
+        if(f->ref.type==mod::beast::Titan&&!o.reaches)beastStrands(f->ref.entity,o.strands);
         if(!o.b.manager||!animFrameBound(o.b,now)||o.b.layout!=o.h.s.layout||o.b.records!=o.h.s.records)continue;
         std::vector<uint8_t> kinds;const auto v=beastRecords(*sampler,o.b.manager,o.b.records,&kinds);if(v.empty())continue;
         std::vector<mod::enemyanim::Record> now2(v.size());for(size_t i=0;i<v.size();++i){now2[i].kind=mod::enemyanim::Kind(kinds[i]);now2[i].raw=v[i];}
@@ -405,6 +424,7 @@ bool Runtime::beastLine(const std::vector<std::string>& v,std::ostringstream& o,
     else if(what=="tell"&&v.size()>3){static const std::map<std::string,Says> all{{"goes",Says::Goes},{"speed",Says::Speed},{"pace",Says::Pace},{"off",Says::Off},{"turned",Says::Turned},{"spins",Says::Spins},{"flies",Says::Flies},{"strikes",Says::Strikes},{"always",Says::Always}};   // NAME WHAT [K]: another control that follows what it does
         size_t i=0;while(i<b.names.size()&&b.names[i]!=v[2])++i;const auto q=all.find(v[3]);if(i==b.names.size()||q==all.end())o<<" | no such control or word";else{b.tells.erase(std::remove_if(b.tells.begin(),b.tells.end(),[&](auto& t){return t.control==i;}),b.tells.end());b.tells.push_back({i,q->second,float(num(4,1)),float(num(5,Any))});o<<" "<<v[2]<<" "<<v[3]<<" "<<num(4,1);}}
     else if(what=="notell"){for(auto& t:b.tells)beastReset(t.control);b.tells.clear();}
+    else if(what=="trace"&&v.size()>2){b.trace=std::atoi(v[2].c_str());if(const auto r=mod::chargear::readModel(*sampler,b.ref.entity))for(size_t j=0;j<r->joints.size();++j)if(r->joints[j]==v[2])b.trace=int(j);o<<" joint "<<b.trace;}   // trace JOINT|NAME: its height all through every strike
     else if(what=="blow"&&v.size()>2){b.lab=std::atoi(v[2].c_str());o<<" "<<b.lab;}
     else if(what=="off")beastDrop("the lab");
     else o<<" | unknown";

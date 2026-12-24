@@ -191,7 +191,7 @@ uint64_t whaleComponent(const discovery::Sampler&,uint64_t entity,std::string& w
 // the parameter (DSCatcherParameterBaseResource 0x4bf72e0 or derived, its own size) per fight carries a trap's life,
 // abandon distance and weather. The titan's damage component (type 0x4c03350) scales hits by +0x8e0 (0x2a5fa0c).
 constexpr uint64_t CompActor=game::DSCatcherBaseComponent::Fight,CompParam=0x60,CompParam2=0x488,CompLife=game::DSCatcherBaseComponent::Life,ActorParam=0xf0;   // public: runtime.h
-constexpr uint64_t BaseComponentType=0x4c00720,TitanDamageType=0x4c03350,ParamType=0x4bf72e0;
+constexpr uint64_t BaseComponentType=0x4c00720,TitanDamageType=0x4c03350,TitanStrandsType=0x4c035f0,ParamType=0x4bf72e0;
 constexpr uint64_t ParamActive=0x20,ParamMinSpawn=0x24,ParamMaxLife=0x60,ParamWeatherOff=0xb7,ParamSpawnAtEvent=0xbb,TitanScale=0x8e0;
 constexpr size_t ParamMax=0x400;
 // AI sleep (calm): MsgSleepAIIndividual (vtable 0x3d05e00; DSAIIndividualComponent's handler 0x2be3270 reads +0x10:

@@ -294,6 +294,10 @@ and best times, and submission of finished runs. Selected challenges persist as 
   and the server's own crashes do not count. **Send diagnostics** (once the zip is saved) and **Dismiss** store the
   crash's file time as `crash_seen_ms` in `launcher.ini`; only a newer crash shows the notice again. No notice shows
   while the game runs. The rules are in `crashcard.h` / `crashcard.cpp` (portable); `main.cpp` draws the notice.
+- **What became of pressing Play** (`startwatch.h`). The launcher used to say that Steam had been asked and then nothing more, whatever happened. It now looks every two seconds for the game's process and for a log of the mod
+  that is no older than the start, and says when something is wrong: the store has not started the game after 50 s (it updates, or waits for an answer); the game did not start in four minutes; it started more than two
+  minutes later, when the start is no longer good and it runs as the ordinary game; it has run for 45 s without OpenStrand in it. A game that cannot reach its server is told by the game itself ([link-state.txt](features/link-stats.md#the-link-state-file-and-the-checklist)). Each change is a line
+  `start: ...` in the launcher's log.
 - **Text diagnostics (`--diagnostics`, headless):** writes `diagnostics-<time>.txt` (capped at 256 KiB) in the co-op
   data folder with launcher version, game folder/build status, installed files, mod config, data folder listing, and
   tails of recent mod/proxy/crash logs. Redacts session codes, invites, group keys (in invites, URLs and `relay_key`),

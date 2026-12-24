@@ -56,6 +56,15 @@ python3 tools/diag_report.py logs --raw --json
 
 Full reader options and limits are in [Release packaging and tools](../reference/release.md#diagnostics-reader).
 
+## You pressed Play and nothing comes, or the game is the ordinary one
+
+The launcher watches what becomes of a start and says so on **Play**:
+
+- **Steam has not started the game yet.** Look at Steam's own window: it may be updating the game, copying saves from the cloud, or asking you something (the first start with OpenStrand asks whether the game may be started
+  with its options).
+- **The game took more than two minutes to start.** A start is good for two minutes; after that the game is the ordinary one, with your own saves and without OpenStrand. Close it and press **Play** again: now it starts at once.
+- **The game runs, but without OpenStrand.** Close it and press **Play** again. If it stays so, a virus scanner may have taken OpenStrand's file out of the game's folder; Setup puts it back.
+
 ## The game cannot reach the server
 
 While the game runs, **Play** shows why the server refused you (full, your player number already signed in from another game, or a
