@@ -45,7 +45,7 @@ enum class Link : uint8_t { No, On, Off };   // what the copy button does on the
 struct Air { bool on=false;Point at;unsigned yaw=0,tilt=0,up=0; };
 struct Aim { bool found=false;Point at,from;std::string thing;Link link=Link::No;bool beaten=false,moves=false;Air air={}; };   // moves: one of the two is a piece of scenery that moves, and would do so when the other says
       // thing: the id of what is pointed at, "" none
-struct Setting { std::string less,more; };   // the edit lines one step down and up ("" at the end of the range)
+struct Setting { std::string less,more,write={}; };   // the edit lines one step down and up ("" at the end of the range)
 struct Seen { size_t chosen=0;std::string first;std::vector<Setting> settings;std::string words="name";bool grouped=false;size_t enemies=0;bool row=false; };   // what is chosen now, its first thing and its settings; words: what N writes; row: one thing, or a row, that can go on to a point
 // What `put` takes, its name for the player, its shelf, a line about it. looks: a card with several of its kind has them here
 // (what `put` takes then), and `shown` is the one in the hand first.

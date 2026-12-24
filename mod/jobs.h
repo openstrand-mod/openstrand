@@ -14,6 +14,7 @@
 #include "gate.h"
 #include "scenerykinds.h"
 #include "movekinds.h"
+#include "personkinds.h"
 #include "raid.h"
 #include "cargokinds.h"
 #include "vehiclekinds.h"
@@ -86,7 +87,7 @@ struct Area { std::string id;bool circle=true;Point at;unsigned radius=10;std::v
 inline Point middle(const Area& a){if(a.circle)return a.at;Point c{0,a.band?a.low:a.at.y,0};for(auto& k:a.corners){c.x+=k[0]/double(a.corners.size());c.z+=k[1]/double(a.corners.size());}return c;}
 // Outlast: the last one who is still in it (where the stage has a Survive: whoever is when that is over). Alone it has no end.
 // Story: the story entry's own end (a story job only, in its first stage): an order completed, a replay's boss beaten.
-enum class ObjectiveKind : uint8_t { Reach, Follow, Deliver, Defeat, Survive, Hold, Story, Points, Outlast };
+enum class ObjectiveKind : uint8_t { Reach, Follow, Deliver, Defeat, Survive, Hold, Story, Points, Outlast, Talk };   // Talk: hear a person of the job out (`to`: who)
 // Points: the first to `cases` points, or the most when `seconds` are over (0: no end). A capture zone held alone gives a point a
 // second, a checkpoint 10 once, a trap beaten 25, a boss 100. In a convoy the points are everybody's together.
 constexpr unsigned PointsMin=10,PointsLimit=10000,PointsCheckpoint=10,PointsTrap=25,PointsBoss=100,PointsKnock=20,SidesMax=4,BackDefault=8,BackMax=60;
@@ -107,11 +108,12 @@ enum class Rule : uint8_t { Corridor, NoVehicles, TimeLimit, MinCases, NoDeath, 
 const char* ruleName(Rule);
 struct Restriction { Rule rule=Rule::NoVehicles;On on=On::Fail;bool team=false;unsigned seconds=0,cases=0,penalty=0; };
 // Cleared (format 3): every group of a trigger's spawn traps beaten (its waves and respawns too; spawnreg TrapState).
-enum class WhenKind : uint8_t { Enter, Leave, Checkpoint, StageStart, StageEnd, After, Down, Caught, CasesBelow, Cleared, Near };
+enum class WhenKind : uint8_t { Enter, Leave, Checkpoint, StageStart, StageEnd, After, Down, Caught, CasesBelow, Cleared, Near, Talk };
 // Near: a runner is within `metres` (on the ground) of something this trigger places. What stands far away comes only when
 // someone does: its ground is loaded then, and it is not fighting the wildlife for an hour before.
 // Cleared: every group of that trigger beaten, or `beaten` of its members when that is not 0.
-struct When { WhenKind kind=WhenKind::Enter;std::string ref;unsigned seconds=0;bool sinceStage=false;unsigned cases=0,metres=0,beaten=0; };
+// Talk: somebody has heard a person of the job (Object::person) out and, when `answer` is not 0, given that answer.
+struct When { WhenKind kind=WhenKind::Enter;std::string ref;unsigned seconds=0;bool sinceStage=false;unsigned cases=0,metres=0,beaten=0,answer=0; };
 constexpr unsigned NearMin=20,NearMax=400,NearDefault=200;   // the ground is loaded for about 600 m around a runner
 // Action kinds (named, never command lines). BossTrap is the design's boss trap at a place, by the open-world spawner:
 // a catcher ("catcher" any kind, "octopus", "quad") runs (spawners.h catcherat, inside a loaded BT area); a titan or a
@@ -153,7 +155,7 @@ inline unsigned arenaKey(unsigned trigger,const std::string& boss){return trigge
 // what any member did counts for all.
 struct Trigger { std::string id;When when;Who who=Who::First;bool once=true;unsigned every=0;std::vector<Action> actions;std::vector<When> also={};bool pick=false; };   // pick: of what it places only one comes, another each time
 constexpr size_t AlsoMax=7;
-inline bool canWait(WhenKind k){return k==WhenKind::Enter||k==WhenKind::Checkpoint||k==WhenKind::StageStart||k==WhenKind::StageEnd||k==WhenKind::After||k==WhenKind::Cleared;}   // a condition of `also`, or beside it
+inline bool canWait(WhenKind k){return k==WhenKind::Enter||k==WhenKind::Checkpoint||k==WhenKind::StageStart||k==WhenKind::StageEnd||k==WhenKind::After||k==WhenKind::Cleared||k==WhenKind::Talk;}   // a condition of `also`, or beside it
 // Something the job places: `spawn` holds what (kind, count, place, behaviour, spread, options; its `where` and `object`
 // are not used). name and group are the player's own and not part of the rules.
 // A structure (buildkinds.h) has only its kind (`structure`), its place and its facing: it stands while the job is loaded and no trigger names it.
@@ -164,8 +166,10 @@ inline bool canWait(WhenKind k){return k==WhenKind::Enter||k==WhenKind::Checkpoi
 // Weather (skykinds.h, `weather`) hangs over its place from then on, `spawn.spread` metres around.
 // A force (forcekinds.h, `force`): a place that pulls, `spawn.spread` metres around, as strong as `strength` says; a wind and a pad point along `yaw`, a pad up by `tilt`.
 struct Machine { unsigned jets=0,wheels=forcekinds::WheelsOwn;bool wings=false,hover=false,changes=false;unsigned train=0;bool plain() const {return !jets&&!wings&&!hover&&!train&&wheels==forcekinds::WheelsOwn;} };   // what a vehicle has besides its engine; changes: one of it at a time, a press goes on to the next (changer.h)
+// A person (personkinds.h, `person` "person:FRAGILE") stands there from when the job is loaded, facing `yaw`, in a `pose` ("" standing), `lift` over the ground; `looks`: turns to whoever comes near. `talk`: what they say.
 // A piece of scenery may shine (lampkinds.h): `shine` is a colour by name, "off", or "" for what it does by itself. And it may move (movekinds.h).
-struct Object { std::string id,name,group;Action spawn;std::string structure,cargo,vehicle,weather,force,shine;unsigned yaw=0,strength=0,back=0;int lift=0,tilt=0;Machine machine;movekinds::Moves moves;bool fixed() const {return !structure.empty()||!cargo.empty()||!vehicle.empty()||!weather.empty()||!force.empty();} };
+struct Object { std::string id,name,group;Action spawn;std::string structure,cargo,vehicle,weather,force,shine;unsigned yaw=0,strength=0,back=0;int lift=0,tilt=0;Machine machine;movekinds::Moves moves;std::string person,pose;bool looks=true;personkinds::Talk talk;
+    bool fixed() const {return !structure.empty()||!cargo.empty()||!vehicle.empty()||!weather.empty()||!force.empty()||!person.empty();} };
 // What stands by itself: a building or a piece of scenery this build knows, and about its size on the ground.
 inline bool standing(const std::string& asset){return buildkinds::find(asset)||scenerykinds::find(asset);}
 inline float standingRadius(const std::string& asset){if(const auto* b=buildkinds::find(asset))return b->radius;if(const auto* s=scenerykinds::find(asset))return s->radius();return 1;}
@@ -214,6 +218,11 @@ bool swift(const Job&);          // it has something that makes people quicker t
 bool shoots(const Job&);         // its players can shoot each other
 bool lights(const Job&);                                 // somewhere in it the light changes, or a piece of scenery shines as the job says
 bool moving(const Job&);          // a piece of its scenery moves
+unsigned peopleOf(const Job&);    // how many people stand in it
+const Object* personOf(const Job&,const std::string& id);   // nullptr: nobody of that name
+int personIndex(const Job&,const std::string& id);          // which of its people, from 0; -1 nobody
+bool characterKnown(const std::string& asset);              // somebody this build can show (common/characters.h)
+std::string callName(const Object& person);                 // what players call them: their name in the job, else whose body it is
 unsigned formatOf(const Job&);   // what it is written as
 bool bossOf(const Job&);         // one of the players is its monster (option lead=boss), and the others have to beat it
 double tarLevel(const Job&,uint64_t ms);   // how high the tar stands so long after the run began (y up)
@@ -278,8 +287,8 @@ Job storyJob(const StoryEntry&);
 // to the server.
 enum class EventKind : uint8_t { Started=1, Checkpoint=2, StageDone=3, Trigger=4, Delivered=5, ObjectiveDone=6, Breach=7,
                                  AreaIn=8, AreaOut=9, Finished=10, Failed=11, TrapLife=12, TrapCleared=13, TrapGone=14,
-                                 TrapDespawned=15, Points=16, Out=17, Raid=18 };   // Points: the sender's points so far. Out: he is knocked out; by whom (playerTag), 0 nobody. Raid: what he did with a crate (raid.h word)
-constexpr uint8_t EventKindLast=18;
+                                 TrapDespawned=15, Points=16, Out=17, Raid=18, Talk=19 };   // Points: the sender's points so far. Out: he is knocked out; by whom (playerTag), 0 nobody. Raid: what he did with a crate (raid.h word). Talk: whom he has heard out (personIndex, 6 bits), and his answer (2 bits)
+constexpr uint8_t EventKindLast=19;
 uint16_t playerTag(uint64_t player);   // a player's number in an event's argument: never 0
 inline bool trapSync(EventKind k){return k==EventKind::TrapLife||k==EventKind::TrapCleared||k==EventKind::TrapGone||k==EventKind::TrapDespawned;}
 // TrapLife: trigger 6 bits, member 3 bits (the first 8 boss members of a trap share their life), life 0..100 percent.
@@ -313,6 +322,7 @@ public:
     unsigned stagesDone() const {return stagesDone_;}   // the highest StageDone + 1
     unsigned delivered(unsigned stage,unsigned objective) const;   // summed over the members
     bool objectiveDone(unsigned stage,unsigned objective) const {return done_.count(objectiveArg(stage,objective))!=0;}
+    bool talked(unsigned person,unsigned answer=0) const {const auto i=talks_.find(person);return i!=talks_.end()&&(!answer||(i->second>>answer&1));}   // one of them has heard that one out, and gave that answer
     std::optional<std::pair<uint16_t,uint64_t>> fired(unsigned trigger) const;   // once: the winner (lowest seq, then player)
     bool firedBy(unsigned trigger,uint64_t player) const;
     unsigned picked(unsigned trigger) const {const auto i=picks_.find(trigger);return i==picks_.end()?0:i->second.second;}   // what the one who set it off picked
@@ -328,7 +338,7 @@ public:
     size_t applied() const {return seen_.size();}
     void teamBreach(unsigned restriction){teamRules_.insert(restriction);}   // which breaches fail everyone
 private:
-    std::map<uint64_t,unsigned> late_;std::map<unsigned,std::pair<std::pair<uint16_t,uint64_t>,unsigned>> picks_;
+    std::map<uint64_t,unsigned> late_;std::map<unsigned,std::pair<std::pair<uint16_t,uint64_t>,unsigned>> picks_;std::map<unsigned,unsigned> talks_;
     std::set<std::pair<uint64_t,uint16_t>> seen_;std::set<uint64_t> members_,out_;std::map<uint64_t,unsigned> points_;
     std::map<unsigned,std::set<uint64_t>> reached_;unsigned stagesDone_=0;
     std::map<uint16_t,std::map<uint64_t,unsigned>> delivered_;std::set<uint16_t> done_;
@@ -463,6 +473,8 @@ public:
     const Area* base() const {return base(self_);}
     bool sheltered(uint64_t player,const Point&) const;   // that player stands there in a base that is his: his side's own, not another's; without sides any
     const raid::Raid& raid() const {return raid_;}   // the crates of the sides, where they are and who has them (Objective::crate)
+    void talked(const std::string& person,unsigned answer,Out&);   // this player has heard that person out, and gave that answer (0: there was none to give)
+    bool heardOut(const std::string& person) const;                // he, or in a convoy anybody, has
     void sees(uint64_t player,const Point& at){seen_[player]=at;}   // where another player is seen now: what he lost lies there
     bool foe(uint64_t player) const,ally(uint64_t player) const;                // plays this run against him; plays it on his side
     void knocked(uint64_t by,uint64_t ms,Out&);// this player is knocked out: the others are told, and by whom
@@ -503,7 +515,7 @@ private:
     void advance(const Sample&,Out&);
     void breach(unsigned r,const std::string& why,uint64_t ms,Out&);
     void end(State,const std::string& why,uint64_t ms,Out&);
-    void send(EventKind,uint16_t arg,Out&);void tells(const TeamEvent&,Out&);void stealing(const Sample&,bool up,Out&);raid::Raid raid_;bool raidOn_=false;std::map<uint64_t,Point> seen_;
+    void send(EventKind,uint16_t arg,Out&);void tells(const TeamEvent&,Out&);void stealing(const Sample&,bool up,Out&);raid::Raid raid_;bool raidOn_=false;std::map<uint64_t,Point> seen_;std::vector<std::pair<unsigned,unsigned>> talkNow_;
     void keep(const Sample&,bool force=false);
     bool inArea(unsigned a,const Point&) const;
     bool inZone(const Point& at,unsigned radius,const Point& p) const;

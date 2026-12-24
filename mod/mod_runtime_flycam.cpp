@@ -480,7 +480,7 @@ bool flycamAllowed(Runtime& r){return r.inWorldNow()&&!(r.cache.local.flags&(ds:
         using P=mod::chat::Press;
         // Ready words, up and down through them: on a controller they are the only ones, so the first is there already.
         {const uint16_t was=flyWritePad;flyWritePad=flyPad().buttons;const uint16_t now_=uint16_t(flyWritePad&~was);if(now_)flyPadUsed=true;else if(!presses.empty())flyPadUsed=false;
-         if(!flyAsked){flyAsked=true;using W=mod::creator::Words;flyIdeas=mod::creator::ideas(*editor,flyKeeps?W::Own:flyAsks.most==mod::jobs::MessageMax?W::Message:flyAsks.what=="Name of the job"?W::Job:W::Thing,common::tongue::foreign());for(auto& x:flyIdeas)x=common::tongue::say(x);flyIdea=flyIdeas.size()-1;
+         if(!flyAsked){flyAsked=true;using W=mod::creator::Words;flyIdeas=mod::creator::ideas(*editor,flyKeeps?W::Own:flyAsks.what=="What they say"?W::Says:flyAsks.what=="What they call out"?W::Calls:flyAsks.what=="An answer to it"?W::Answers:flyAsks.most==mod::jobs::MessageMax?W::Message:flyAsks.what=="Name of the job"?W::Job:W::Thing,common::tongue::foreign());for(auto& x:flyIdeas)x=common::tongue::say(x);flyIdea=flyIdeas.size()-1;
              flyReady=false;if(flyPadUsed&&flyTyped.empty()){flyIdea=0;flyTyped=flyIdeas[0];flyReady=true;}}
          for(auto b:{std::pair<uint16_t,P::Kind>{0x1,P::Up},{0x2,P::Down},{0x8,P::Down},{0x4,P::Up},{0x1000,P::Enter},{0x2000,P::Escape}})if(now_&b.first){P x{};x.kind=b.second;presses.push_back(x);}
          if(now_&0x4000)flyTyped.clear();}
@@ -519,7 +519,7 @@ bool flycamAllowed(Runtime& r){return r.inWorldNow()&&!(r.cache.local.flags&(ds:
         mod::creator::View v;v.deeds=flyDeeds;v.editor=editor.get();v.hand=flyHand.get();v.aim=flyAim;v.pad=flyPadUsed;v.eye=flycamView.at;const auto look=mod::flycam::forward(flycamView);v.heading=std::atan2(double(look[0]),double(look[1]))*180/3.14159265358979;
         v.seen.chosen=editor->selected().size();v.seen.enemies=editor->chosenEnemies();v.seen.row=editor->canRow();if(v.seen.chosen)v.seen.first=editor->selected().front();
         if(v.seen.chosen>1){std::string g;v.seen.grouped=true;for(auto& o:editor->things())if(std::find(editor->selected().begin(),editor->selected().end(),o.id)!=editor->selected().end()){if(o.group.empty()||(!g.empty()&&g!=o.group))v.seen.grouped=false;g=o.group;}}
-        for(auto& r:mod::creator::settings(*editor))v.seen.settings.push_back({r.less,r.more});
+        for(auto& r:mod::creator::settings(*editor))v.seen.settings.push_back({r.less,r.more,r.write});
         v.seen.words=editor->writing().most==mod::jobs::MessageMax?"message":v.seen.chosen?"name":"name the job";
         if(!flySay.empty()&&mod::nowMs()<flySayUntil){v.say=flySay;v.good=flyGood;v.saidAt=flySaidAt;}
         if(flyWriting){v.asks=flyAsks.what;v.typed=flyTyped;}

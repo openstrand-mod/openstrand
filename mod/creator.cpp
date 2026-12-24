@@ -1,4 +1,5 @@
 #include "creator.h"
+#include "../common/utf8.h"
 #include "forceart.h"
 #include "formation.h"
 #include "assets.h"
@@ -121,7 +122,7 @@ std::string songName(unsigned id){for(auto& s:known())if(s.id==id)return s.title
 const std::vector<overlay::Shelf>& shelves(){
     static size_t with=size_t(-1);static std::vector<overlay::Shelf> v;
     if(with==known().size()&&!stale)return v;
-    with=known().size();stale=false;v=[]{std::vector<overlay::Shelf> s{{"Begin with",Wand,Ice,0},{"The job",Flag,Ice,0},{"Compete",Capture,Amber,0},{"Scenes",Layers,Mint,0},{"Moving",Turn,Sky,0},{"Cargo",Crate,Gold,0},{cargokinds::Arms,Rifle,Clay,0},{cargokinds::Gear,Exo,Mint,0},{"Vehicles",Truck,Mint,0},{"Forces",Vortex,Violet,0},{"Structures",Shelter,Clay,0},{"Ruins",Ruin,SceneryTints[0],0},{"Buildings",House,SceneryTints[1],0},{"Camps",Tent,SceneryTints[2],0},{"Things",Car,SceneryTints[3],0},{"Nature",Cliff,SceneryTints[4],0},{"Weather",Rain,Sky,0},{"Light",Moon,Gold,0},{"Songs",Note,Leaf,0},
+    with=known().size();stale=false;v=[]{std::vector<overlay::Shelf> s{{"Begin with",Wand,Ice,0},{"The job",Flag,Ice,0},{"Compete",Capture,Amber,0},{"People",Person,Rose,0},{"Scenes",Layers,Mint,0},{"Moving",Turn,Sky,0},{"Cargo",Crate,Gold,0},{cargokinds::Arms,Rifle,Clay,0},{cargokinds::Gear,Exo,Mint,0},{"Vehicles",Truck,Mint,0},{"Forces",Vortex,Violet,0},{"Structures",Shelter,Clay,0},{"Ruins",Ruin,SceneryTints[0],0},{"Buildings",House,SceneryTints[1],0},{"Camps",Tent,SceneryTints[2],0},{"Things",Car,SceneryTints[3],0},{"Nature",Cliff,SceneryTints[4],0},{"Weather",Rain,Sky,0},{"Light",Moon,Gold,0},{"Songs",Note,Leaf,0},
         {"Enemies",Mule,Coral,0},{"BTs",Bt,Violet,0},{"War machines",Tank,Rose,0},{"Bosses",Titan,Blood,0}};
         for(auto& k:kinds())for(auto& x:s)x.count+=x.name==k.shelf;
         s.erase(std::remove_if(s.begin(),s.end(),[](auto& x){return !x.count;}),s.end());
@@ -185,6 +186,7 @@ std::vector<Kind>& table(){
             {"scene:pistons","Pistons","Containers that shoot out from both sides, one after another.","New",Container,Sky,"Moving"},
             {"scene:carousel","Carousel","Four slabs that go round in a circle.","New",Hoop,Sky,"Moving"},
             {"scene:mill","Mill","Four long arms. Walk through between two of them.","New",Windmill,Sky,"Moving"}};
+        for(auto& f:personkinds::Folks)k.push_back({std::string("folk:")+f.id,f.title,f.text,"New",Person,Rose,"People"});
         constexpr uint32_t Crates[]={rgb(0xF2C14E),rgb(0xF2A33C),rgb(0xB9C7D6),rgb(0xE6DCC8),rgb(0x9BD770),rgb(0xD49BE8),rgb(0xF6E27A)};size_t n=0;
         auto add=[&](const std::string& id,const std::string& name,const char* shelf,uint32_t tint){const auto* t=textOf(id);k.push_back({id,name,t?t->text:"",t?t->tag:"",t?t->icon:uint16_t(Blank),tint,shelf});};
         for(auto& c:cargokinds::Kinds)add(c.name,c.title,c.shelf,!c.own()?Crates[n++%7]:c.arms()?Clay:Mint);
@@ -205,9 +207,11 @@ std::vector<Kind>& table(){
 }
 const Kind* find(const std::string& id){
     if(const auto* s=scenerykinds::find(id))return find(std::string("look:")+scenerykinds::familyOf(*s).id);   // a piece of scenery: its card
+    if(personkinds::is(id))if(const auto* f=personkinds::folk(id))return find(std::string("folk:")+f->id);
     for(auto& k:kinds())if(k.id==id)return &k;return nullptr;}
 std::vector<flyedit::Item> items(){std::vector<flyedit::Item> v;for(auto& k:kinds()){v.push_back({k.id,k.name,k.shelf,k.text});
-    if(k.id.rfind("look:",0)==0)if(const auto* f=scenerykinds::family(k.id.substr(5))){v.back().shown=f->shown;for(size_t i=0;i<f->count;++i)v.back().looks.push_back(scenerykinds::asset(scenerykinds::Kinds[f->first+i]));}}
+    if(k.id.rfind("look:",0)==0)if(const auto* f=scenerykinds::family(k.id.substr(5))){v.back().shown=f->shown;for(size_t i=0;i<f->count;++i)v.back().looks.push_back(scenerykinds::asset(scenerykinds::Kinds[f->first+i]));}
+    if(k.id.rfind("folk:",0)==0)for(auto& f:personkinds::Folks)if(k.id.substr(5)==f.id)v.back().looks=personkinds::bodies(f);}
     // Shelf by shelf as they are drawn: the hand's shelves are in the order of their first things, and the row that is lit has to be the one that lies open.
     const auto place=[](const flyedit::Item& i){const auto& s=shelves();return std::find_if(s.begin(),s.end(),[&](auto& x){return x.name==i.shelf;})-s.begin();};
     std::stable_sort(v.begin(),v.end(),[&](auto& a,auto& b){return place(a)<place(b);});return v;}
@@ -289,9 +293,12 @@ std::string because(const jobs::Job& j,const std::string& trigger,unsigned picke
         case W::Near:return "you are near";case W::Enter:return "someone is in the area";case W::Leave:return "someone left the area";
         case W::Checkpoint:for(size_t i=0;i<j.checkpoints.size();++i)if(j.checkpoints[i].id==w.ref)return "checkpoint "+std::to_string(i+1)+" is reached";return "a checkpoint is reached";
         case W::Cleared:return w.beaten==1?"one of the others is beaten":w.beaten?std::to_string(w.beaten)+" of the others are beaten":"the others are beaten";case W::After:return std::to_string(w.seconds)+" s are over";case W::StageStart:return !j.stages.empty()&&w.ref==j.stages[0].id?"the job begins":"a stage began";case W::StageEnd:return "a stage is done";
-        case W::Down:return "someone is down";case W::Caught:return "someone is caught";case W::CasesBelow:return "cargo was lost";}return {};};
+        case W::Down:return "someone is down";case W::Caught:return "someone is caught";case W::CasesBelow:return "cargo was lost";case W::Talk:return w.answer?"they were given that answer":"they were heard out";}return {};};
     return what+": "+(t->also.empty()?why(t->when):"all of it has happened");}
 std::vector<std::string> ideas(const jobeditor::Editor& e,Words of,bool whole){
+    if(of==Words::Says)return {"You made it.","I have something for you.","It is not far from here.","Be careful. They are close.","Nobody has come this way for a long time.","Will you help me?","Thank you. I will not forget this.","That is all I know."};
+    if(of==Words::Calls)return {"Over here!","Hey, you!","Wait!","Help!","Do not go in there!","Need a rest?"};
+    if(of==Words::Answers)return {"I will do it","Not now","Tell me more","Yes","No","Goodbye"};
     if(of==Words::Message)return {"Enemies ahead","This way","Watch your step","Hold this place","It gets worse from here","Take cover","Almost there","Do not stop here","Look up","Well done","Turn back","Listen"};
     if(of==Words::Own)return {"My camp","My arena","My outpost","My ambush","My course","My base","My fort","My stage"};
     if(of==Words::Thing)return {"First stop","Halfway","The climb","The crossing","The camp","The gate","The drop","The ruins","Last stretch","The top"};
@@ -659,6 +666,26 @@ std::vector<Setting> settings(const jobeditor::Editor& e){
             if(e.inRow()==1)inRow();
             break;}
         facing("Which way it stands. The line on the ground shows its front.");break;
+    case K::Person:if(const auto* p=jobs::personOf(j,o->id)){
+        const auto cut=[](const std::string& t){return unicode::characters(t)>22?unicode::first(t,21)+"\xe2\x80\xa6":t;};
+        const auto words=[&](const std::string& label,const std::string& field,const std::string& now,const std::string& help){Setting s;s.look.label=label;s.look.value=now.empty()?"Write it":cut(now);s.look.changed=!now.empty();s.help=now.empty()?help:now;s.write=field;r.v.push_back(s);};
+        if(const auto* f=personkinds::folk(p->person)){const auto l=personkinds::bodies(*f);size_t at=0;for(size_t i=0;i<l.size();++i)if(l[i]==p->person)at=i;
+            if(l.size()>1){Setting s;s.look.label="Which one";s.look.value=std::to_string(at+1)+" of "+std::to_string(l.size());s.look.part=float(at)/float(l.size()-1);s.less="set look "+l[(at+l.size()-1)%l.size()];s.more="set look "+l[(at+1)%l.size()];s.help="Another face, or other clothes.";r.v.push_back(s);}}
+        {const auto& now=personkinds::Poses[std::max(0,personkinds::pose(p->pose))];std::vector<std::pair<std::string,std::string>> v;for(auto& x:personkinds::Poses)v.push_back({x.id,x.title});r.choice("Pose","pose",now.id,v,now.what,!p->pose.empty());}
+        facing("Which way they face.");r.toggle("Turns to you","looks",p->looks,"Their head follows whoever comes near.");
+        {char b[24];std::snprintf(b,sizeof b,"%+.1f m",o->lift*.1);r.number("Height","lift",o->lift,scenerykinds::LiftMin,scenerykinds::LiftMax,"","Up on a crate or a wall.",std::abs(o->lift)>=20?5:1,o->lift!=0);r.v.back().look.value=o->lift?b:"On the ground";r.v.back().look.part=std::min(1.f,.5f+float(o->lift)*.004f);}
+        const auto& t=p->talk;for(size_t i=0;i<t.lines.size();++i)words(i?"Then":"Says","say"+std::to_string(i+1),t.lines[i],"");
+        if(t.lines.size()<personkinds::LinesMax)words(t.lines.empty()?"Says":"And then","say"+std::to_string(t.lines.size()+1),"","What they tell whoever talks to them, line by line.");
+        words("Calls out","call",t.call,"Shown over their head to whoever comes near.");
+        if(t.any()){for(size_t i=0;i<t.answers.size();++i)words("Answer "+std::to_string(i+1),"answer"+std::to_string(i+1),t.answers[i],"");
+            if(t.answers.size()<personkinds::AnswersMax)words(t.answers.empty()?"Asks for an answer":"Another answer","answer"+std::to_string(t.answers.size()+1),"","What one can say to their last line. Each answer can have its own consequence.");
+            if(e.managed()&&!jobs::pointsOf(j)){const bool must=scenejob::mustTalk(j,o->id);r.toggle("Has to be talked to","goal",must,"The job is done only once somebody has heard them out.",must);}
+            // What follows: when they were heard out, or from one answer.
+            const std::string from=e.heeded(o->id);if(!t.answers.empty()){std::vector<std::pair<std::string,std::string>> v{{"0","They were heard out"}};for(size_t i=0;i<t.answers.size();++i)v.push_back({std::to_string(i+1),cut(t.answers[i])});
+                r.choice("When","heed",std::to_string(e.heed()),v,"The rows below, and whatever you link them with now, happen then.",e.heed()>0);}
+            {const int how=scenejob::ending(j,from);r.choice("The job","ending",std::to_string(how),{{"0","Goes on"},{"1","Is done"},{"-1","Is lost"}},t.answers.empty()?"Once they were heard out. Link them with enemies or a gate for more to happen.":"With that.",how!=0);}
+            words("Shows a message","then",scenejob::messageOf(j,from),"To whoever talked to them.");song(from,"It begins for whoever talked to them.");lightRow(r,j,from);}}
+        break;
     case K::Vehicle:{facing("Which way it is parked.");
         auto has=[&](const char* n,int d){const auto i=o->options.find(n);return i==o->options.end()?d:std::atoi(i->second.c_str());};
         const int jets=has("jets",0),wheels=has("wheels",int(forcekinds::WheelsOwn));
@@ -766,12 +793,12 @@ overlay::Scene Painter::paint(const View& v){
             const bool zone=o.kind==K::Area||o.kind==K::Weather||o.kind==K::Force;const double r=o.kind==K::Patrol?1.2:o.kind==K::Cargo?1.2:std::max(o.kind==K::Enemy?3.0:1.5,double(o.radius));
             ring(o.id,p,r,edge,w,zone?(o.asset=="capture"?6.f:scene::baseOf(o.asset)?4.f:o.kind==K::Weather?0.f:o.kind==K::Force?1.6f:3.f):o.kind==K::Checkpoint||o.kind==K::Start||o.kind==K::Finish?2.5f:0.f,on||aimed,o.kind==K::Structure);}
         else{overlay::Line l;l.color=edge;l.width=w;l.closed=true;for(auto& q:o.corners)l.points.push_back({o.at.x+q[0],o.at.z+q[1],o.at.y+0.1});s.lines.push_back(l);}
-        if(!quiet&&(o.kind==K::Structure||o.kind==K::Vehicle)){const double a=o.yaw*3.14159265358979/180,m=std::max(3.f,o.radius);overlay::Line l;l.color=edge;l.width=w;l.arrow=true;l.points={{p[0]+m*.4*std::sin(a),p[1]+m*.4*std::cos(a),p[2]+.2},{p[0]+m*1.35*std::sin(a),p[1]+m*1.35*std::cos(a),p[2]+.2}};s.lines.push_back(l);}
+        if(!quiet&&(o.kind==K::Structure||o.kind==K::Vehicle||o.kind==K::Person)){const double a=o.yaw*3.14159265358979/180,m=std::max(3.f,o.radius);overlay::Line l;l.color=edge;l.width=w;l.arrow=true;l.points={{p[0]+m*.4*std::sin(a),p[1]+m*.4*std::cos(a),p[2]+.2},{p[0]+m*1.35*std::sin(a),p[1]+m*1.35*std::cos(a),p[2]+.2}};s.lines.push_back(l);}
         if(o.kind==K::Force)if(const auto* f=forcekinds::find(o.asset)){const auto i=o.options.find("strength");forceart::draw(s,{f->id,p,double(o.radius),i==o.options.end()?double(f->strength):std::atof(i->second.c_str()),double(o.yaw),double(o.tilt)},edge,w,ground_);}
         // Each one's own place in the group (formation.h: where the game puts them).
         if(o.kind==K::Enemy&&o.count>1&&o.count<=MembersDrawn&&o.radius>0){const auto f=o.options.find("formation");
             size_t n=0;for(auto& q:formation::offsets(o.count,double(o.radius),f==o.options.end()?std::string():f->second,double(o.yaw)))ring(o.id+"/"+std::to_string(n++),{p[0]+q[0],p[1]+q[1],p[2]},.7,(edge&0xffffff)|0xC0000000,2.f,0.f,false);}
-        const double tall=o.kind==K::Area||o.kind==K::Weather||o.kind==K::Force?1.5:o.kind==K::Patrol||o.kind==K::Cargo?1.4:o.kind==K::Enemy?3:o.kind==K::Structure||o.kind==K::Vehicle?3.5:4.5;
+        const double tall=o.kind==K::Area||o.kind==K::Weather||o.kind==K::Force?1.5:o.kind==K::Patrol||o.kind==K::Cargo?1.4:o.kind==K::Enemy?3:o.kind==K::Person?2.3+std::max(0,o.lift)*.1:o.kind==K::Structure||o.kind==K::Vehicle?3.5:4.5;
         const auto* piece=scenerykinds::find(o.asset);const double sign=piece?std::max(1.,o.lift*.1+piece->h*.05):air?o.lift*.1:tall;   // in the middle of it: where it is picked up
         if(o.kind==K::Checkpoint)++cp;
         overlay::Label l;l.at={p[0],p[1],p[2]+sign};l.color=edge;l.icon=icon;l.weight=quiet||(o.kind==K::Patrol&&!on&&!aimed)?0:on||aimed?2:1;

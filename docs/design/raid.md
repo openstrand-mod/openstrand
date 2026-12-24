@@ -30,7 +30,7 @@ On the wire it is the job event 18, `raid`: the low two bits are whose crate it 
 
 ## What is seen
 
-- **The crate** is a piece of the game's own scenery, a green lock box drawn at seven tenths of its size, with a lamp of its side's colour in it (`mod/lamps.h`). Nothing touches it. At home and where it lies it turns slowly half a metre over the ground; its carrier has it over his head, put there in every frame.
+- **The crate** is a piece of the game's own scenery, a green lock box drawn half its size, with a lamp of its side's colour in it (`mod/lamps.h`). Nothing touches it. At home and where it lies it turns slowly half a metre over the ground; its carrier has it over his head, put there in every frame.
 - **Its place** is written over it, with who has it and how far it is, and a light stands over one that is not at home. In a shoot-out nobody is told where the others are; whoever carries a crate is the exception.
 - **The scoreboard** has a small crate beside each side's points: there, or gone. Under it stands what to do: whose crate is nearest, or that he has one and where to.
 

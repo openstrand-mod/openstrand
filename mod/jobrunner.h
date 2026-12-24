@@ -118,6 +118,7 @@ public:
     std::optional<uint64_t> startedBy(const std::set<uint64_t>& others) const;
     void fall(const std::string& why,uint64_t now);   // he is out of the run (Runner::fall)
     void knockedOut(uint64_t by);                     // he is knocked out, by whoever hit him last (0 nobody): the run is told
+    void talked(const std::string& person,unsigned answer);   // he has heard a person of the job out, and gave that answer (0: none was asked for)
     bool mayHost() const {return host()==self_;}
     // A job from a paste string (DSJ1-), a route challenge (DSR1-) or a document; mode "coop", "race" or "" (the
     // job's first). false with `why`: unreadable, no such mode, or above what this server allows.

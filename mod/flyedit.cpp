@@ -173,7 +173,7 @@ Out Hand::step(const Buttons& given,const Aim& aim,const Seen& seen,uint64_t now
         else if(!seen.chosen)out.say="Choose something to copy first.";
         else if(!aim.found)out.say="Point at the ground to place the copy.";
         else out.lines.push_back("dup "+place(aim.at));}
-    if(b.write&&!w.write)out.write=true;
+    if(b.write&&!w.write){out.write=true;if(seen.chosen&&row_<seen.settings.size()&&!seen.settings[row_].write.empty())out.lines.push_back("set field "+seen.settings[row_].write);}   // the words of this row
     if(b.around&&!w.around){
         if(!aim.found)out.say="Point at the ground: everything around it is chosen.";
         else{around_=now<aroundAt_+2500&&around_>0&&around_<160?around_*2:20;aroundAt_=now;out.lines.push_back("selnear "+place(aim.at)+" "+num(around_));}}
@@ -189,6 +189,7 @@ Out Hand::step(const Buttons& given,const Aim& aim,const Seen& seen,uint64_t now
     if(pressed(b.next!=b.prev,w.next!=w.prev,value_,now)){
         if(const auto* i=itemOf(item());!settings&&i&&i->looks.size()>1)look_[i->id]=(look()+(b.next?1:i->looks.size()-1))%i->looks.size();
         else if(!settings)along(b.next);
+        else if(row_<seen.settings.size()&&!seen.settings[row_].write.empty()){out.lines.push_back("set field "+seen.settings[row_].write);out.write=true;return out;}
         else if(row_<seen.settings.size()){const auto& l=b.next?seen.settings[row_].more:seen.settings[row_].less;if(!l.empty())out.lines.push_back(l);}}
     if(pressed(b.more!=b.fewer,w.more!=w.fewer,rows_,now)){
         const size_t n=seen.settings.size();

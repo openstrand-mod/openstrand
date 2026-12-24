@@ -124,7 +124,7 @@ namespace mod_runtime {
             if(what.empty()||what.size()>48||what.find_first_not_of("abcdefghijklmnopqrstuvwxyz0123456789_-")!=std::string::npos){note("JOB not loaded: a job's file name is a-z, 0-9, _ and -\n");return false;}
             auto file=modFolder/"jobs"/(what+".dsjob.json");std::error_code ec;
             if(!std::filesystem::is_regular_file(file,ec)||std::filesystem::file_size(file,ec)>mod::jobs::BytesMax){note(("JOB not loaded: no file jobs/"+what+".dsjob.json\n").c_str());return false;}
-            text=readConfig(file);}
+            text=readConfig(file,mod::jobs::BytesMax);}
         std::string why;
         if(!jobGlue->load(text,mode,jobFacts(),&why)){note(("JOB not loaded: "+why+"\n").c_str());jobSay("Job not loaded: "+why+".");return false;}
         return true;}
@@ -178,7 +178,7 @@ namespace mod_runtime {
             if(name.empty()||name.size()>48||name.find_first_not_of("abcdefghijklmnopqrstuvwxyz0123456789_-")!=std::string::npos)return "a job's file name is a-z, 0-9, _ and -";
             auto file=modFolder/"jobs"/(name+".dsjob.json");std::error_code ec;
             if(!std::filesystem::is_regular_file(file,ec)||std::filesystem::file_size(file,ec)>mod::jobs::BytesMax)return "no file jobs/"+name+".dsjob.json";
-            std::string why;auto j=mod::jobs::parse(readConfig(file),&why);if(!j)return why;
+            std::string why;auto j=mod::jobs::parse(readConfig(file,mod::jobs::BytesMax),&why);if(!j)return why;
             jobWorker->post({"publish","POST",api::JobPublish,"{\"job\":"+::json::quote(mod::jobs::encodePaste(*j))+"}"});return {};}
         return "unknown command";
     }
@@ -575,7 +575,7 @@ namespace mod_runtime {
         case E::OpenFile:{
             auto file=modFolder/"jobs"/(r.file+".dsjob.json");std::error_code ec;std::string why;
             if(modFolder.empty()||!std::filesystem::is_regular_file(file,ec)||std::filesystem::file_size(file,ec)>mod::jobs::BytesMax)strandboxSay("not opened: no file jobs/"+r.file+".dsjob.json");
-            else if(!editor->load(readConfig(file),&why))strandboxSay("not opened: "+why);
+            else if(!editor->load(readConfig(file,mod::jobs::BytesMax),&why))strandboxSay("not opened: "+why);
             else{if(r.file.rfind("draft-",0)==0){editorFile=r.file;editorFileOf=editor->draftSerial();}
                 strandboxSay(r.file==mod::jobeditor::Autosave?"opened "+editor->draft().name+", as you left it":"opened jobs/"+r.file+".dsjob.json");strandboxShow();}
             break;}

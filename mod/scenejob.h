@@ -66,6 +66,16 @@ constexpr size_t PatrolMax=24;
 std::string patrol(jobs::Job&,const std::string& after,const jobs::Point& at,std::string* why=nullptr);
 std::string routeOf(const jobs::Job&,const std::string& enemy);       // the route he walks, "" none
 bool setRoute(jobs::Path&,const std::vector<jobs::Point>&);           // the points and their string; false: not a route
+// What somebody has to say is a source like a place: "p1" is that they were heard out, "p1#2" that they were given their second answer. saidBy: the condition it stands for, nullopt for
+// anything else. mustTalk: the job is done only once they were heard out. ending: 1 the job is done with it, -1 it is lost, 0 it goes on.
+std::optional<jobs::When> saidBy(const jobs::Job&,const std::string& source);
+bool mustTalk(const jobs::Job&,const std::string& person);
+bool setMustTalk(jobs::Job&,const std::string& person,bool on);
+int ending(const jobs::Job&,const std::string& source);
+bool setEnding(jobs::Job&,const std::string& source,int how);
+// The options a scene keeps of a person (pose, looks, call, say1.., answer1..), and back.
+void writePerson(std::map<std::string,std::string>&,const jobs::Object&);
+void readPerson(jobs::Object&,const std::map<std::string,std::string>&);
 // The message shown to whoever enters this area; "" none. setMessage: another text, or "" to take it away.
 std::string messageOf(const jobs::Job&,const std::string& area);
 bool setMessage(jobs::Job&,const std::string& area,const std::string& text);

@@ -40,7 +40,7 @@ jobs::Point spot(const Part&,const jobs::Point& at,double heading);
 int facing(const Part&,double heading);
 std::vector<std::string> lines(const Part&,const jobs::Point& on,double heading);
 // The settings of what is chosen, else the job's own.
-struct Setting { overlay::Row look;std::string help,less,more; };
+struct Setting { overlay::Row look;std::string help,less,more,write; };   // write: it is words: this one is written then (`set field ...`)
 std::vector<Setting> settings(const jobeditor::Editor&);
 // ---- The picture ----
 using Ground=std::function<double(double x,double y,double z)>;   // game axes: the ground's height near z (z itself when unknown)
@@ -57,7 +57,7 @@ std::vector<flyedit::Item> deedItems(const std::vector<Deed>&);
 std::string because(const jobs::Job&,const std::string& trigger,unsigned picked=0);   // picked: of several, which came (from 1)
 // Words to choose from instead of typing them (a controller has no letters): names for this job, for a thing of it or of the player's own, messages.
 // They fit the job as it is, and another job begins with another one.
-enum class Words : uint8_t { Job, Thing, Own, Message };
+enum class Words : uint8_t { Job, Thing, Own, Message, Says, Calls, Answers };
 std::vector<std::string> ideas(const jobeditor::Editor&,Words,bool whole=false);   // whole: for a job, names that a table of words can have (another language)
 struct View {
     std::vector<Deed> deeds;

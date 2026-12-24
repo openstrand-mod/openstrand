@@ -16,7 +16,7 @@ struct Bench {
     jobeditor::Editor e;flyedit::Hand hand{creator::items(),creator::bar()};uint64_t now=1000;size_t refused=0;std::string said;bool keep=false;flyedit::Out::Look look=flyedit::Out::Look::No;flyedit::Leave left=flyedit::Leave::No;
     Bench(){jobeditor::Here h;h.known=true;h.at={0,10,0};e.apply("new",h,1);step({},aim(0,900));}
     Aim aim(double x,double z){Aim a;a.found=true;a.at={x,10,z};a.from={x,60,z-30};scene::Scene s;s.load(e.things());a.thing=s.pick(a.from,a.at,2);return a;}
-    flyedit::Seen seen(){flyedit::Seen s;s.chosen=e.selected().size();if(s.chosen)s.first=e.selected()[0];for(auto& r:creator::settings(e))s.settings.push_back({r.less,r.more});
+    flyedit::Seen seen(){flyedit::Seen s;s.chosen=e.selected().size();if(s.chosen)s.first=e.selected()[0];for(auto& r:creator::settings(e))s.settings.push_back({r.less,r.more,r.write});
         s.row=e.canRow();s.grouped=s.chosen>1;for(auto& o:e.things())for(auto& id:e.selected())if(o.id==id&&o.group.empty())s.grouped=false;return s;}
     void step(const Buttons& b,const Aim& a,uint64_t ms=50){now+=ms;auto o=hand.step(b,a,seen(),now);said=o.say;left=o.leave;keep=o.keep;look=o.look;for(auto& l:o.lines)if(!e.apply(l,{},now).ok)++refused;}
     void press(bool Buttons::*b,const Aim& a){Buttons x;x.*b=true;step(x,a);step({},a);}

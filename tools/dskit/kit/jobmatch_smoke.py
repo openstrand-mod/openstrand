@@ -653,7 +653,7 @@ def moves():
     stand(0, -22, 4, 4.4); time.sleep(5); goto(1, 0, 60, 4); check('told_in_both', bool(both(r'^MOVES p2 is told to go', 25, m))); time.sleep(1.5); look_at(1, X - 22, Y + 4, 'moves-lift', 30, 6); time.sleep(4)
     for s in (0, 1): env(s, 'scenery', 'watch', 600)
     time.sleep(1.5); up = [re.findall(r'^MOVES at .*? sam \S+ \S+ (\S+) .*? p2 -?\d\S+ \S+ (\S+)', log(s)[m[s]:], re.M)[-1] for s in (0, 1)]; report['lift'] = up; check('up_in_both', abs(float(up[0][1]) - float(up[1][1])) < .05 and float(up[0][0]) > Z + 9)
-    mark = len(log(0)); stand(0, 7, -30, 1.5); check('beam_throws_him', bool(until(lambda: re.search(r'^MOVES b1 throws him', log(0)[mark:], re.M), 20))); live.pictures('moves-beam')
+    mark = len(log(0)); goto(0, 7, -30); check('beam_throws_him', bool(until(lambda: re.search(r'^MOVES b1 throws him', log(0)[mark:], re.M), 20))); live.pictures('moves-beam')
     report['moves_lines'] = [re.findall(r'^MOVES (?!at).*$', log(s)[m[s]:], re.M)[-14:] for s in (0, 1)]
     for s in (0, 1): ds(s, 'cmd', 'puppet.job', 'abandon')
 

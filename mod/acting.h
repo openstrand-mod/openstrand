@@ -1,0 +1,29 @@
+#pragma once
+// How a person of a job stands, sits and gestures (docs/design/people.md): a whole pose for the human skeleton that every body players can appear as shares, made by rules in the moment
+// it is needed. Nothing of the game's own movements is in here. Pure. Axes: the body's own (to its right, ahead, up), metres; the origin is the ground between its feet.
+#include "charfit.h"
+#include "personkinds.h"
+#include <array>
+#include <cstdint>
+#include <string>
+#include <vector>
+namespace mod::acting {
+using Quat=enemypose::Quat;using Vec3f=enemypose::Vec3f;using V3=std::array<double,3>;
+constexpr unsigned Joints=77;                                        // of the skeleton; joint 0 is the root, 1 the hips
+int parentOf(unsigned joint);                                        // -1 the root's
+// The bones of one body: how each joint lies from its parent, in the parent's axes (a latched frame's translations; charfit.h). standard(): about a grown man's.
+struct Bones { std::vector<V3> t;double height=1;bool ok=false; };   // height: over the standard one's, by the legs
+Bones bones(const charfit::Frame& bind);
+Bones standard();
+struct Look { double yaw=0,pitch=0; };                               // where the eyes go: radians to the right and up from straight ahead
+struct Act { std::vector<Quat> q;Vec3f hips{}; };                    // every joint's rotation in its parent's axes, and where the hips are
+// seconds: the clock both games share; seed: so that two in the same pose do not breathe as one. talks: how much they talk now, 0 to 1.
+Act act(const Bones&,personkinds::Pose,double seconds,uint32_t seed,const Look& look={},double talks=0);
+// Where every joint is, and how it is turned, in the body's axes: for tests and for whoever draws it.
+struct Placed { std::vector<V3> at;std::vector<std::array<V3,3>> axes; };
+Placed place(const Bones&,const Act&);
+// Turns towards where somebody is, no further than a neck goes and no quicker than a head: call it with the same `now` it had before.
+Look towards(const V3& eyes,const V3& them);                         // both in the body's axes
+Look follow(const Look& now,const Look& wanted,double dt);
+constexpr double YawMost=1.15,PitchMost=.6,LookMetres=9;
+}

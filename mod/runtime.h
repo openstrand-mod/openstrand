@@ -79,7 +79,7 @@ extern std::mutex lifecycle;
 void checksum(uint8_t* b,size_t n);
 void checksum(ds::Bytes& b);
 void safePath(const std::filesystem::path& p);
-std::string readConfig(const std::filesystem::path& p);
+std::string readConfig(const std::filesystem::path& p,size_t most=4096);   // a whole small file, throws when it is larger than that: a job may have mod::jobs::BytesMax
 uint64_t nonce();
 uint32_t currentThread();
 extern PadShared padShared;
@@ -1606,6 +1606,8 @@ struct Runtime final {
     bool labelsLab=false;uint64_t labelsAt=0,labelsNoted=0;static mod::cargolabels::Board& labelBoard();void tickLabels(uint64_t now);void labelsLine(const std::string& text);   // mod_runtime_labels.cpp
     std::optional<mod::scenery::Set> scenerySet;uint64_t sceneryAt=0,sceneryLowAt=0;std::string sceneryLowOf;std::map<size_t,std::pair<uint64_t,double>> sceneryLows;int sceneryLow=0;bool sceneryNoted=false;std::vector<mod::scenery::Want> sceneryLab;std::optional<mod::lamps::Set> lampSet;bool lampsNoted=false;size_t lampsSaid=0;uint64_t lampsSaidAt=0;std::map<std::string,mod::lamps::Lamp> lampsLab;
     struct Shining { std::string id;const mod::scenerykinds::Kind* kind;std::string shine;mod::puppet::Transform at; };   // a piece that may shine (lampkinds.h)
+    // The people of a job (personkinds.h, mod_runtime_people.cpp).
+    struct People;std::shared_ptr<People> people;void tickPeople(uint64_t now);void peopleWant(const mod::jobs::Job*);void peopleFrame();void peopleTalk(uint64_t now);bool peoplePaint(mod::overlay::Scene&);void peopleEnd();
     // The crates that sides steal from each other (raid.h, mod_runtime_raid.cpp): their pieces of scenery, what the picture says of them, and where they are in this frame.
     struct Raids;std::shared_ptr<Raids> raids;void raidWant(std::vector<mod::scenery::Want>&,std::vector<Shining>&);void raidFrame();std::vector<mod::arena::Facts::Crate> raidSeen();std::optional<mod::scenery::Want> crateAt(unsigned side);
     struct Movers;std::shared_ptr<Movers> movers;void moversWant(std::vector<mod::scenery::Want>&,const mod::jobs::Job*,std::vector<Shining>&);void moversFrame();void moversVehicles(double dt);double moversTime();mod::puppet::Transform moversOn(const mod::puppet::Transform&,uint64_t player,double lateMs);bool moversLine(const std::string& verb,std::istream&);   // mod_runtime_movers.cpp

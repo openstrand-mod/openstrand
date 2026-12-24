@@ -488,7 +488,7 @@ casepoke-test: build/broadcast-test
 # publishes a job (and does nothing else in the job API); the editor's JavaScript port of the job code is held to the answers of
 # the C++ code itself (job_vectors.cpp writes them for the cases of job_vectors.py), with its own mutants.
 build/job-vectors: job_vectors.cpp $(JOBS) ../common/json.h | build
-	$(CXX) $(FLAGS) job_vectors.cpp ../mod/jobs.cpp ../mod/raid.cpp ../mod/route.cpp $(MONO) -o $@
+	$(CXX) $(FLAGS) job_vectors.cpp ../mod/jobs.cpp ../mod/raid.cpp ../common/characters.cpp ../mod/route.cpp $(MONO) -o $@
 build/job_editor_vectors.json: build/job-vectors job_vectors.py
 	python3 -B job_vectors.py build/job-vectors $@
 job-editor-test: build/jobs-test build/job_editor_vectors.json
