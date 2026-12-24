@@ -756,7 +756,7 @@ How steeply the way through leads up. 90° lies flat: jump through it.
 # a vehicle with more than an engine
 Jets
 How hard they push while the booster is held. The push ends at 1,600 km/h.
-Jets that push a truck up to 1,600 km/h, wings that fold out, giant wheels, and one truck that changes its shape with M. Races lead through the sky, past launch pads and cannons.
+Jets up to 1,600 km/h, wings that fold out, giant wheels, and one truck that changes its shape with M. Races lead through the sky, past launch pads and cannons.
 Wings
 They fold out at a press. Fast enough, it flies.
 Hovers
