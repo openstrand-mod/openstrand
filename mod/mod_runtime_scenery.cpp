@@ -20,7 +20,8 @@ namespace mod_runtime {
             all[p.id+"/"+std::to_string(n++)]={mod::scenery::compose(p.at,in).position,l.rgb,l.strength*bright,l.reach};}}
         if(all.empty()&&(!lampSet||!lampSet->shining()))return;
         if(!lampSet){if(lampsNoted)return;try{lampSet.emplace(mod::lamps::nativeApi(*sampler));}catch(const std::exception& e){lampsNoted=true;note((std::string("LAMP unavailable: ")+e.what()+"\n").c_str());return;}}
-        lampSet->step(mod::lamps::nearest(all,flyEditing?flycamView.at:anchorNow().pose.position));}
+        lampSet->step(mod::lamps::nearest(all,flyEditing?flycamView.at:anchorNow().pose.position));
+        const auto now=mod::nowMs();if(lampSet->shining()!=lampsSaid&&now>=lampsSaidAt+2000){lampsSaidAt=now;lampsSaid=lampSet->shining();note(("LAMP "+std::to_string(lampsSaid)+" shining\n").c_str());}}
     void Runtime::tickScenery(uint64_t now){
         // What is in the hand or dragged follows the view: more often than what only stands.
         const bool building=flyEditing&&editor&&editor->active()&&flyHand&&flyReturn==FlyReturn::No;

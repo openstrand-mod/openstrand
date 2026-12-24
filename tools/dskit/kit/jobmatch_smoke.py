@@ -24,6 +24,7 @@ starters  the jobs of a new server (STARTERS: their folder): put on the real gro
 wild      a convoy with a truck that has jets, wings and five wagons, and a titan to ride: s1 sees s0's truck with all of it; s0 climbs on the titan and
           walks it, and s1's titan goes where it goes; its strike throws s1; s1 rides along, and has the titan when s0 gets off.
 shoot     two sides who shoot each other: a base for each, rounds judged by the game of who is hit, a knock-out and its points;
+night     a job at night: both games get dark and its lamps shine in both; dawn comes for the one who walks into the area; it is day again for both once it is over.
 giant     a race that s0 starts, so s0 is the giant and s1 small: both games draw both so; s0 walks over s1, who is thrown and loses blood until s1 is out;
           s0 is the last one standing, and both are their own size again.
 powers    a server with the rule powers=on: both leap 80 m without any job, and neither is hurt.
@@ -76,6 +77,10 @@ JOBS['wild'] = job('Smoke wild', format=5, powers=dict(leap=80, again=1, glide=T
                             dict(id='o2', asset=os.environ.get('WILD_MONSTER', 'titan'), count=1, at=at(0, 32), behaviour='roam', options=dict(lead='ride', games='all'))],
                    triggers=[dict(id='t1', when=dict(near=25), do=[dict(place=['o2'])])]   # (its tar would have the truck: it comes once that is done with)
                    , stages=[dict(id='s1', objectives=[dict(reach=['c1'], order=True, by='any')])])
+JOBS['night'] = job('Smoke night', format=6, checkpoints=[dict(id='c1', name='End', at=at(0, 900), radius=10)], areas=[dict(id='z1', circle=dict(at=at(0, 60), radius=9))],
+                    objects=[dict(id='l1', asset='scenery:mnmd_lght_p004', at=at(-8, 6)), dict(id='l2', asset='scenery:assh_lght_b101_c001', at=at(9, 6), shine='red'), dict(id='l3', asset='scenery:assh_cntn_b101_c001', at=at(0, 18), yaw=20, shine='violet')],
+                    triggers=[dict(id='t1', when=dict(stage='s1'), do=[dict(light=dict(to='night', seconds=2))]), dict(id='t2', when=dict(enter='z1'), do=[dict(light=dict(to='dawn', seconds=2))])],
+                    stages=[dict(id='s1', objectives=[dict(reach=['c1'], order=True, by='any')])])
 JOBS['giant'] = job('Smoke giant', format=5, modes=['race'], powers=dict(leap=0, size=60, giant=500), checkpoints=[], restrictions=[dict(rule='no_death', on='fail')],
                     stages=[dict(id='s1', objectives=[dict(outlast=True)])])
 JOBS['boss'] = job('Smoke boss', format=5, objects=[dict(id='o1', asset='titan', count=1, at=at(0, 32), behaviour='roam', options=dict(lead='boss', games='all'))],
@@ -606,6 +611,15 @@ def arms():
     time.sleep(6); left = [census(0), census(1)]; report['arms_left'] = left; check('all_of_it_goes', left == [[], []])
 
 
+def night():
+    """Dark for both, dawn for whoever gets there, and day again: each game has the light of its own player."""
+    m = begin('night', 'coop'); check('night_for_both', bool(both(r'^LIGHT .*the job: night', 12, m))); check('its_lamps_shine', bool(both(r'^LAMP 4 shining', 20, m))); time.sleep(3); live.pictures('night-both')
+    goto(1, 0, 60, 4); check('dawn_for_who_came', bool(until(lambda: re.search(r'^LIGHT .*the job: dawn', log(1)[m[1]:], re.M), 20)) and not re.search(r'^LIGHT .*the job: dawn', log(0)[m[0]:], re.M)); time.sleep(4); live.pictures('night-dawn')
+    for s in (0, 1): ds(s, 'cmd', 'puppet.job', 'abandon')
+    check('day_again', bool(both(r'^LIGHT stops 0 day 1 .*the run is over', 15, m)) and bool(both(r'^LAMP 0 shining', 15, m))); time.sleep(5); live.pictures('night-over')
+    report['night'] = [re.findall(r'^(?:LIGHT|LAMP).*$', log(s)[m[s]:], re.M)[-10:] for s in (0, 1)]
+
+
 def tar():
     """The floor is tar: s0 stands on a rock, s1 on the ground, and is the first one out."""
     m = begin('tar', 'race'); ds(0, 'cmd', 'puppet.ride', 'place', f'{X - 7:.2f}', f'{Y:.2f}', '152.60', '180'); goto(1, 14, 0); time.sleep(8); live.pictures('tar-before')
@@ -699,7 +713,7 @@ try:
     live.setup(configure, (*on('hostile=on', 'shoot', 'online', 'find', 'publish', 'events', 'trial', 'under', 'change'), *on('open_play=on', 'find', 'publish', 'events', 'trial', 'under', 'change', 'best'), *on('job_events=2', 'events'), *on('powers=on', 'powers')), before_launch=write_jobs)
     for slot in ALL: ds(slot, 'cmd', 'puppet.ride', 'on')
     time.sleep(3)
-    for part in PARTS: dict(match=match, delivery=delivery, online=online, wild=wild, giant=giant, boss=boss, tar=tar, arms=arms, powers=powers, shoot=shoot, teams=teams, find=find, starters=starters, events=events, publish=publish, chain=chain, rival=rival, trial=trial, late=late, under=under, change=change, together=together, best=best)[part]()
+    for part in PARTS: dict(match=match, delivery=delivery, online=online, wild=wild, giant=giant, boss=boss, tar=tar, night=night, arms=arms, powers=powers, shoot=shoot, teams=teams, find=find, starters=starters, events=events, publish=publish, chain=chain, rival=rival, trial=trial, late=late, under=under, change=change, together=together, best=best)[part]()
     check('alive', live.alive())
 except (Exception, SystemExit, KeyboardInterrupt):
     live.ok = False

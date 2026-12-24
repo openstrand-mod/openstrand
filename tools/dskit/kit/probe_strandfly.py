@@ -633,13 +633,13 @@ def light(p):
     # The light of a job: the world shows it while he looks at its card, keeps it when he takes it, plays the job in it, and has its own again when the job is over.
     show = r'^(STRANDBOX|LIGHT|JOB) '
     job = lambda what, *line, **k: p.command(what, 'puppet.job', ['edit', *line], k.pop('expect', r'^STRANDBOX '), capture=show, kind='native', **k)
-    shelf = lambda n: ['press BACK 120', 'wait 500', *(('press RB 120', 'wait 220') * n)]   # (letters reach the search only as real keys)
+    shelf = lambda n: ['press BACK 120', 'wait 500', *(('press RB 160', 'wait 340') * n)]   # (letters reach the search only as real keys)
     p.ride('goto', *OUTDOORS)
     job('a new draft', 'new', expect=r'^STRANDBOX new'); job('a checkpoint', 'put', 'checkpoint', '1160', '149', '240', expect=r'placed checkpoint'); job('nothing chosen', 'sel', 'none')
     p.pad('F6', 'key F6 250', 'wait 2500', expect=r'^STRANDBOX flying', capture=show); p.shot('light-day')
-    p.pad('the shelf of lights', *shelf(15), 'wait 400', capture=show); p.shot('light-shelf'); p.pad('he looks at Night', *(('press RIGHT 120', 'wait 220') * 3), 'wait 1800', expect=r'^LIGHT .*building', capture=show); p.shot('light-card')
+    p.pad('the shelf of lights', *shelf(15), 'wait 400', capture=show); p.shot('light-shelf'); p.pad('he looks at Night', *(('press RIGHT 160', 'wait 340') * 3), 'wait 1800', expect=r'^LIGHT .*building', capture=show); p.shot('light-card')
     p.pad('takes it', 'press A 120', 'wait 1800', expect=r'^STRANDBOX taken: light night', capture=show); p.shot('light-taken')
-    p.pad('looks at Alarm and leaves it', *shelf(15), *(('press RIGHT 120', 'wait 220') * 5), 'wait 1800', expect=r'^LIGHT .*building', capture=show); p.shot('light-alarm'); p.pad('back', 'press B 120', 'wait 1800', expect=r'^LIGHT .*building', capture=show)
+    p.pad('looks at Alarm and leaves it', *shelf(15), *(('press RIGHT 160', 'wait 340') * 5), 'wait 1800', expect=r'^LIGHT .*building', capture=show); p.shot('light-alarm'); p.pad('back', 'press B 120', 'wait 1800', expect=r'^LIGHT .*building', capture=show)
     at = p.mark(); p.pad('Enter: played', 'key ENTER 150', 'wait 1500', expect=r'^STRANDBOX', capture=show, stop=True); p.observe('it begins with the job', 45, show, until=r'^LIGHT .*the job: night', offset=at); p.sleep(6); p.shot('light-played')
     at = p.mark(); job('stopped', 'back'); p.observe('and is over with it', 15, show, until=r'^LIGHT stops 0 .*(the run is over|building)', offset=at); p.sleep(5); p.shot('light-over'); job('closed', 'close')
 
