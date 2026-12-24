@@ -290,7 +290,9 @@ const std::string& twoLines(const Pen& p,const std::string& text,float wrap){
 void catalogue(const Pen& p,const Scene& s){
     static Catalogue last;const auto& given=s.catalogue;const float in=p.ease("catalogue",given.open?1.f:0.f,18,0);if(given.open)last=given;if(in<.01f)return;
     const auto& c=last;const auto l=Layout::of(p.w,p.h,c.shelves.size());const float k=p.k;const float dy=(1-in)*18*k;auto& d=*p.d;
-    d.AddRectFilled({0,0},{p.w,p.h},rgb(0x04070A,.62f*in));p.glass(l.window.x,l.window.y+dy,l.window.w,l.window.h,22*k,in);
+    const float clear=p.ease("through",c.through&&given.open?1.f:0.f,7);
+    d.AddRectFilled({0,0},{p.w,p.h},rgb(0x04070A,.62f*in*(1-clear)));p.glass(l.window.x,l.window.y+dy,l.window.w,l.window.h,22*k,in*(1-.72f*clear));
+    if(clear>.01f)p.box(l.shelves.x-12*k,l.window.y+12*k+dy,l.shelves.w+24*k,l.shelves.y-l.window.y+float(c.shelves.size())*l.shelfH-2*k,fade(rgb(0x0B1218,.88f),in*clear),16*k);   // the names of the shelves read over a bright sky too
     p.text(p.f.bold,30,l.shelves.x+2*k,l.window.y+26*k+dy,fade(Text,in),c.title);
     // The search.
     {const bool on=!c.search.empty();const auto& b=l.search;p.box(b.x,b.y+dy,b.w,b.h,fade(rgb(0x060A0E,.7f),in),12*k);p.edge(b.x,b.y+dy,b.w,b.h,fade(on?Accent:Hair,in),12*k,on?1.6f*k:1);p.icon(icons::Search,b.x+23*k,b.y+b.h/2+dy,16,fade(on?Accent:Soft,in));
