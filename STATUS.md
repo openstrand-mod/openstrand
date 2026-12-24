@@ -42,11 +42,11 @@ Live checks used two or three copies of the game on one PC; the main paths also 
 
 | Group | Supported | Experimental | In development | Planned | All |
 |---|---:|---:|---:|---:|---:|
-| [New — please test](#new--please-test) | 0 | 51 | 45 | 0 | 96 |
+| [New — please test](#new--please-test) | 0 | 56 | 45 | 0 | 101 |
 | [Working](#working) | 42 | 8 | 0 | 0 | 50 |
 | [In development — not ready for testing](#in-development--not-ready-for-testing) | 0 | 38 | 29 | 17 | 84 |
 | [Legacy (kept, not developed)](#legacy-kept-not-developed) | 1 | 0 | 0 | 0 | 1 |
-| All | 43 | 97 | 74 | 17 | 231 |
+| All | 43 | 102 | 74 | 17 | 236 |
 
 Open work for contributors and testers: [docs/TASKS.md](docs/TASKS.md).
 Grids: [Strandbox entities](docs/status/entities.md), [story](docs/status/story.md).
@@ -74,6 +74,8 @@ Story co-op features built and not yet verified, or verified once and wanting mo
 | <a id="best-run"></a>Racing the best run: it runs beside you as a light, with the difference at each checkpoint, on a card with clock, place and next checkpoint; a flight along the job before the first time (`jobs`, `overlay`, `job_tour`) | Post-story | Experimental | 2026-12-23 | [record](docs/VERIFICATION.md#main-server) |
 | <a id="points-matches"></a>Points matches: capture zones, checkpoints and enemies, alone or in two to four teams, with a scoreboard and a ladder (`jobs`) | Post-story | Experimental | 2026-12-22 | [record](docs/VERIFICATION.md#main-server) |
 | <a id="strandbox-scenery"></a>The game's own scenery in a job: more than 3,000 pieces on 69 cards and six whole scenes, seen in the hand, placed, raised, tilted, solid for everyone who plays it (`strandbox`, `overlay`) | <a id="post-story-strandbox"></a>Post-story | Experimental | 2026-12-23 | [record](docs/VERIFICATION.md#scenery) |
+| <a id="wild-monsters"></a>The titan, the whale, the lion and the octopus led by a player: ridden, ridden along, or one player is it (`jobs`, `overlay`) | Post-story | Experimental | 2026-12-24 | [record](docs/VERIFICATION.md#wild) |
+| <a id="wild-giant"></a>One player a giant against small ones, or everyone of another size (`jobs`, `overlay`) | Post-story | Experimental | 2026-12-24 | [record](docs/VERIFICATION.md#wild) |
 | <a id="veteran"></a>I have played this before: no camera swing at BTs, the pages after a delivery, loading screens and cutscenes go by themselves, fewer labels on loaded cargo (`skip_bt_camera`, `skip_results`, `skip_loading_wait`, `skip_scenes`, `cargo_labels`) | Both | Experimental | 2026-12-23 | [record](docs/VERIFICATION.md#veteran) |
 | <a id="self-view"></a>See yourself as your character (`self_character`) | Both | Experimental | 2026-12-21 | [record](docs/VERIFICATION.md#seeing-yourself-as-your-character-self_character) |
 | <a id="own-look"></a>Your own look after a start from another player's save (`keep_own_look`) | Both | Experimental | 2026-12-13 | [reference](docs/reference/features/own-look.md) |
@@ -114,6 +116,9 @@ Story co-op features built and not yet verified, or verified once and wanting mo
 | <a id="subtitle-relay"></a>Subtitle relay: followed cutscenes and talks show their subtitles for everyone (`subtitle_relay`, `subtitle_relay_apply`) | Story (shared) | Experimental | 2026-12-16 | [record](docs/VERIFICATION.md#difficulty-relay-and-subtitle-observation) |
 | <a id="setting-match"></a>Setting match: a warning when the group's difficulty differs (`setting_match`) | Story (shared) | In development | — | [record](docs/VERIFICATION.md#difficulty-relay-and-subtitle-observation) |
 | <a id="title-flow"></a>Title flow: load a named save, skip the boot logos, wake a private room, and the shared-story title flow (`auto_load`, `skip_logos`, `title_flow`, `title_flow_apply`, `title_flow_session`; on by default for one shared story) | Story (shared) | Experimental | 2026-12-16 | [record](docs/VERIFICATION.md#shared-title-screen-continue-and-load-gate) |
+| <a id="wild-leaps"></a>Leaps of up to a kilometre, gliding, launch pads, cannons, wells and winds in a job (`jobs`, `overlay`) | Post-story | Experimental | 2026-12-24 | [record](docs/VERIFICATION.md#wild) |
+| <a id="wild-machines"></a>Vehicles with jets, wings, a cushion of air, giant wheels and wagons, and one that changes between them (`jobs`, `overlay`) | Post-story | Experimental | 2026-12-24 | [record](docs/VERIFICATION.md#wild) |
+| <a id="wild-tar"></a>Tar over the land in a job: all bare ground, a level that rises, or a wave from the start; the last one standing wins (`jobs`, `overlay`) | Post-story | Experimental | 2026-12-24 | [record](docs/VERIFICATION.md#wild) |
 | <a id="shot-sync"></a>Other players' gunfire seen on every screen (`shot_sync`) | <a id="both-meeting"></a>Both | Experimental | 2026-12-10 | [record](docs/VERIFICATION.md#shot-capture-and-relay) |
 | <a id="partner-skeleton"></a>Shown players in their own whole pose (`partner_skeleton`; every joint) | Both | In development | — | — |
 | <a id="character-looks"></a>Looks on character bodies: suit colour, hood, covered head, skeleton, name tag (`character_looks`) | Both | Experimental | 2026-12-16 | [record](docs/VERIFICATION.md#character-looks) |

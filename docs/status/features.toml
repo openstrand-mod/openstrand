@@ -669,6 +669,78 @@ needs = "two-pcs"
 priority = 2
 
 [[feature]]
+id = "wild-leaps"
+name = "Leaps of up to a kilometre, gliding, launch pads, cannons, wells and winds in a job"
+pillar = "post-story"
+area = "strandbox"
+keys = ["jobs", "overlay"]
+status = "Experimental"
+verified = "2026-12-24"
+record = "docs/VERIFICATION.md#wild"
+next = "live-test"
+task = "Leap, glide and fly a cannon with somebody else in the same job, with a controller."
+test = "Setup: **Play online**. Do: press **F6**, take **Cannonballs** from **Begin with** and press **Enter**; then set **Leaps** in the rules of a job of your own and place a **Launch pad** and a **Gravity well**. Expect: the arc shows where you land, no fall hurts, the well lets you out with the jump button."
+needs = "game"
+
+[[feature]]
+id = "wild-machines"
+name = "Vehicles with jets, wings, a cushion of air, giant wheels and wagons, and one that changes between them"
+pillar = "post-story"
+area = "strandbox"
+keys = ["jobs", "overlay"]
+status = "Experimental"
+verified = "2026-12-24"
+record = "docs/VERIFICATION.md#wild"
+next = "live-test"
+task = "Fly a sky race with somebody else, and drive the long train round a bend, with a controller."
+test = "Setup: **Play online**, two players. Do: take **Sky race** from **Begin with**, publish it and play it together. Expect: both see the wings and flames of the other, every gate counts for who flies through it."
+needs = "two-pcs"
+
+[[feature]]
+id = "wild-monsters"
+name = "The titan, the whale, the lion and the octopus led by a player: ridden, ridden along, or one player is it"
+pillar = "post-story"
+area = "strandbox"
+keys = ["jobs", "overlay"]
+status = "Experimental"
+verified = "2026-12-24"
+record = "docs/VERIFICATION.md#wild"
+next = "live-test"
+task = "Ride the whale with three or more players, and play one of you is the titan to its end."
+test = "Setup: **Play online**, two players or more. Do: take **Ride the whale** and **One of you is the titan** from **Begin with**. Expect: **J** climbs on, the others see it go where you lead it, its blow throws who stands in the red ring, whoever sits behind has it when you get off."
+needs = "two-pcs"
+priority = 2
+
+[[feature]]
+id = "wild-tar"
+name = "Tar over the land in a job: all bare ground, a level that rises, or a wave from the start; the last one standing wins"
+pillar = "post-story"
+area = "strandbox"
+keys = ["jobs", "overlay"]
+status = "Experimental"
+verified = "2026-12-24"
+record = "docs/VERIFICATION.md#wild"
+next = "live-test"
+task = "Play the floor is tar and outrun the tar with others to the end."
+test = "Setup: **Play online**, two players or more. Do: take **The floor is tar** and **Outrun the tar** from **Begin with**. Expect: a line under the clock says how near it is, rocks and what the job placed are safe, who it has for a moment is out."
+needs = "two-pcs"
+
+[[feature]]
+id = "wild-giant"
+name = "One player a giant against small ones, or everyone of another size"
+pillar = "post-story"
+area = "strandbox"
+keys = ["jobs", "overlay"]
+status = "Experimental"
+verified = "2026-12-24"
+record = "docs/VERIFICATION.md#wild"
+next = "live-test"
+task = "Play one giant against all with three or more players, each the giant once."
+test = "Setup: **Play online**, two players or more. Do: take **One giant against all** from **Begin with**; whoever starts it is the giant. Expect: both games draw both sizes, the giant sees and walks like one, whoever gets under those feet is thrown and loses blood, and is out in the end."
+needs = "two-pcs"
+priority = 2
+
+[[feature]]
 id = "strandbox-key"
 name = "Building from the air: **F6** opens Strandbox in the world, with a catalogue, a clear view and every key on **H**"
 pillar = "post-story"

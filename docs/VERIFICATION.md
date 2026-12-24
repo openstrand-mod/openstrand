@@ -426,6 +426,20 @@ How it works: [game_offsets.md](../mod/game_offsets.md), "Scenery at will"; the 
 - **Not seen yet:** more than two players, the Epic version. The Xbox version has no building from the air; the scenery of a job made
   elsewhere does not stand there (the addresses are not known).
 
+<a id="wild"></a>
+### The wild things: leaps, flying vehicles, led monsters, tar and giants (`jobs`)
+
+How it works: [wild.md](design/wild.md). Building with them: [Strandbox](players/strandbox.md#the-wild-things).
+
+- **Live 2026-12-24, one copy** (`dskit probe wild` and by hand in a kept copy; every picture looked at): leaps of 80 m flat and steep, landing unhurt; a cannon shot of 210 m; a pad set to 120 m that threw him 127 m downhill; a well, an updraft (12 m a second), a slipstream,
+  a repulsor and low gravity; a gate gone through in the air; jets to 434 km/h, wings over the hills at 220 km/h, wheels of twice and three and a half times their size, one truck through all its shapes, ten wagons
+  through a bend; the titan, the whale, the lion and the octopus climbed, led with the real keys, striking, left again, and the titan as the player himself; its rock thrown where he looked; tar on all bare ground with a rock as the only dry place, and tar that caught up
+  with him; a body of 0.35, 3, 5 and 6 times its size, with the view and the steps of a giant.
+- **Found and fixed that way:** a well never let him go again, not even when the job was over; who had ridden a monster with **Seated riders** off never landed again; a giant walked on after the key was let go; a job loaded every enemy there is (1.4 GB) instead of its own.
+- **Not led:** the ghost. Its fight ends as soon as somebody is within 5 m of it.
+- **Game-free:** `make -C mod leap-test machine-test truckworks-test rig-test train-test changer-test beast-test giant-test jobs-test jobeditor-test flyedit-test`, `make -C world jobs-test job-editor-test`.
+- **Not seen yet:** more than two players; the Epic and Xbox versions; a controller; the rule `powers=on`; a race with any of it on two PCs.
+
 <a id="strandbox"></a>
 ### Strandbox, the job editor (`strandbox`)
 

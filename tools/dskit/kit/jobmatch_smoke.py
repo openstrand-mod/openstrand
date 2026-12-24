@@ -25,6 +25,7 @@ wild      a convoy with a truck that has jets, wings and five wagons, and a tita
           walks it, and s1's titan goes where it goes; its strike throws s1; s1 rides along, and has the titan when s0 gets off.
 giant     a race that s0 starts, so s0 is the giant and s1 small: both games draw both so; s0 walks over s1, who is thrown and loses blood until s1 is out;
           s0 is the last one standing, and both are their own size again.
+powers    a server with the rule powers=on: both leap 80 m without any job, and neither is hurt.
 teams     three copies, two sides: a mate's points count for both, two mates in the zone score once, the other side stops them,
           one mate is knocked out and comes back, and the two win. dskit trio deploy TAG first.
 PASS: every check of the parts run; both alive. Saves compared and slots verified by the standard ending."""
@@ -93,7 +94,7 @@ def configure(c, slot):
         token = live.http('POST', '/coop/job-token', {'player': ACCOUNTS[slot], 'publish': True}, header='X-Coop-Job-Token').get('token', '')
         check(f'job_token_s{slot}', bool(token))
         c.update(online_server=f'http://127.0.0.1:{live.port}/{live.key}/k/{ACCOUNTS[slot]}/auth/ds', job_token=token)
-    if {'wild', 'giant'} & set(PARTS): c.update(passenger_key=0x4a, others_vehicles=True, rider_pose=True, job_arena_bosses=True)   # as the launcher sets them for whoever may play jobs with bosses
+    if {'wild', 'giant', 'powers'} & set(PARTS): c.update(passenger_key=0x4a, others_vehicles=True, rider_pose=True, job_arena_bosses=True)   # as the launcher sets them for whoever may play jobs with bosses
     if {'publish', 'trial', 'change', 'together', 'best'} & set(PARTS): c.update(strandbox=True)
     if {'find', 'publish', 'events', 'trial', 'under', 'change', 'together', 'best'} & set(PARTS): c.update(job_finder=True, hostile_key=0x55)
 
@@ -540,6 +541,18 @@ def wild():
     for s in (0, 1): ds(s, 'cmd', 'puppet.job', 'abandon')
 
 
+def powers():
+    """The server's rule powers=on: leaps everywhere, no job needed."""
+    m = [0, 0]; check('both_told', bool(both(r'^WILD the server gives everyone leaps', 30, m)))
+    for s in (0, 1): goto(s, 0, 6 * s)
+    time.sleep(8); marks = [len(log(s)) for s in ALL]
+    for s in (0, 1): ds(s, 'cmd', 'puppet.wild', 'trace', '14000'); ds(s, 'cmd', 'puppet.wild', 'press', '1100', '250', '5')
+    time.sleep(2.6); live.pictures('powers-up'); time.sleep(6)
+    way = lambda s: [tuple(float(v) for v in q) for q in re.findall(r'^WILD sam (\S+) (\S+) (\S+) ', log(s)[marks[s]:], re.M)]
+    far = [round(math.dist(w[0][:2], w[-1][:2]), 1) if len(w) > 1 else 0 for w in (way(0), way(1))]; report['powers'] = far
+    check('both_leap', all(55 < f < 130 for f in far)); check('both_land', bool(both(r'^WILD lands at', 5, marks)))
+
+
 def giant():
     """One is a giant, because it was he who started it; the other is small, and gets trodden on (docs/design/wild.md)."""
     m = begin('giant', 'race'); said = lambda s, rx, seconds, at0=0: until(lambda: re.search(rx, log(s)[max(m[s], at0):], re.M), seconds)
@@ -587,10 +600,10 @@ def teams():
 
 try:
     on = lambda rule, *parts: ('--policy-set', rule) if set(parts) & set(PARTS) else ()
-    live.setup(configure, (*on('hostile=on', 'online', 'find', 'publish', 'events', 'trial', 'under', 'change'), *on('open_play=on', 'find', 'publish', 'events', 'trial', 'under', 'change', 'best'), *on('job_events=2', 'events')), before_launch=write_jobs)
+    live.setup(configure, (*on('hostile=on', 'online', 'find', 'publish', 'events', 'trial', 'under', 'change'), *on('open_play=on', 'find', 'publish', 'events', 'trial', 'under', 'change', 'best'), *on('job_events=2', 'events'), *on('powers=on', 'powers')), before_launch=write_jobs)
     for slot in ALL: ds(slot, 'cmd', 'puppet.ride', 'on')
     time.sleep(3)
-    for part in PARTS: dict(match=match, delivery=delivery, online=online, wild=wild, giant=giant, teams=teams, find=find, starters=starters, events=events, publish=publish, chain=chain, rival=rival, trial=trial, late=late, under=under, change=change, together=together, best=best)[part]()
+    for part in PARTS: dict(match=match, delivery=delivery, online=online, wild=wild, giant=giant, powers=powers, teams=teams, find=find, starters=starters, events=events, publish=publish, chain=chain, rival=rival, trial=trial, late=late, under=under, change=change, together=together, best=best)[part]()
     check('alive', live.alive())
 except (Exception, SystemExit, KeyboardInterrupt):
     live.ok = False

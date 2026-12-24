@@ -26,11 +26,11 @@ Grids of the same work by piece: [Strandbox entities](status/entities.md), [stor
 
 | Group | Live tests wanted | Build | Research | Design | Polish | All |
 |---|---:|---:|---:|---:|---:|---:|
-| [New — please test](#new--please-test) | 96 | 0 | 0 | 0 | 0 | 96 |
+| [New — please test](#new--please-test) | 101 | 0 | 0 | 0 | 0 | 101 |
 | [Working](#working) | 11 | 0 | 0 | 0 | 1 | 12 |
 | [In development — not ready for testing](#in-development--not-ready-for-testing) | 56 | 3 | 12 | 6 | 1 | 78 |
 | [Legacy (kept, not developed)](#legacy-kept-not-developed) | 0 | 0 | 0 | 0 | 0 | 0 |
-| All | 163 | 3 | 12 | 6 | 2 | 186 |
+| All | 168 | 3 | 12 | 6 | 2 | 191 |
 
 ## New — please test
 
@@ -67,6 +67,12 @@ Grids of the same work by piece: [Strandbox entities](status/entities.md), [stor
 - **The game's own scenery in a job: more than 3,000 pieces on 69 cards and six whole scenes, seen in the hand, placed, raised, tilted, solid for everyone who plays it (`strandbox`, `overlay`)** (id `strandbox-scenery`): Experimental; needs two PCs. [status](../STATUS.md#strandbox-scenery) · [record](VERIFICATION.md#scenery)
   - Task: Build a place of your own from the game's ruins, tents and rocks, and play a job in it with a friend.
   - Test: Setup: **Play online**. Do: press **F6**, open the catalogue, take **MULE camp** under **Scenes** and place it, then a few pieces from **Ruins** and **Nature**; go through the looks of a card with **Left** and **Right**; publish it and play it with a friend. Expect: both of you see the same place, walls hold you, and it is gone when the job is over.
+- **The titan, the whale, the lion and the octopus led by a player: ridden, ridden along, or one player is it (`jobs`, `overlay`)** (id `wild-monsters`): Experimental; needs two PCs. [status](../STATUS.md#wild-monsters) · [record](VERIFICATION.md#wild)
+  - Task: Ride the whale with three or more players, and play one of you is the titan to its end.
+  - Test: Setup: **Play online**, two players or more. Do: take **Ride the whale** and **One of you is the titan** from **Begin with**. Expect: **J** climbs on, the others see it go where you lead it, its blow throws who stands in the red ring, whoever sits behind has it when you get off.
+- **One player a giant against small ones, or everyone of another size (`jobs`, `overlay`)** (id `wild-giant`): Experimental; needs two PCs. [status](../STATUS.md#wild-giant) · [record](VERIFICATION.md#wild)
+  - Task: Play one giant against all with three or more players, each the giant once.
+  - Test: Setup: **Play online**, two players or more. Do: take **One giant against all** from **Begin with**; whoever starts it is the giant. Expect: both games draw both sizes, the giant sees and walks like one, whoever gets under those feet is thrown and loses blood, and is out in the end.
 - **I have played this before: no camera swing at BTs, the pages after a delivery, loading screens and cutscenes go by themselves, fewer labels on loaded cargo (`skip_bt_camera`, `skip_results`, `skip_loading_wait`, `skip_scenes`, `cargo_labels`)** (id `veteran`): Experimental; needs the game. [status](../STATUS.md#veteran) · [record](VERIFICATION.md#veteran)
   - Task: Play an hour with all of it on: every delivery gives its likes and grade, and no scene leaves the picture black or a menu open.
   - Test: Setup: turn the switches on under **Group settings**, **I have played this before**. Do: walk into a BT area, hand in two orders, rest in a private room and leave it. Expect: the camera stays where you look; after each hand-in you can walk on without a key; the likes and the grade are the same as without it; the packages on a loaded truck have no names over them.
@@ -187,6 +193,15 @@ Grids of the same work by piece: [Strandbox entities](status/entities.md), [stor
 - **Title flow: load a named save, skip the boot logos, wake a private room, and the shared-story title flow (`auto_load`, `skip_logos`, `title_flow`, `title_flow_apply`, `title_flow_session`; on by default for one shared story)** (id `title-flow`) (shared): Experimental; needs the game. [status](../STATUS.md#title-flow) · [record](VERIFICATION.md#shared-title-screen-continue-and-load-gate)
   - Task: Play the shared-story title flow with real players: the host's Continue loads every guest, the host's New Game holds the guests until they start New Game too (both passed live on the default config 2026-12-16). Verify splash skip and private-room wake. Both named saves landed at their expected positions. The authenticated host's explicit native New Game reached gameplay and the unready guest stayed at the title. The Continue/Load gate passed live again on 2026-12-16 and is on whenever `title_flow` is.
   - Test: Setup: a test copy with `auto_load` set to `0 0` and `skip_logos` on. Do: launch, wait for the named save, enter the private room, read the exact `0x2c57350` room record with `roomexit_state`, then call `roomwake ID` when `+0xa8` bit 1 is clear or private-room mode 1 is inactive. Expect: boot-logo skip and named save load in the log, then a real wake side effect (wake bit 0 -> 1 or mode 1 inactive -> active); an already-awake active room is idempotent and is not counted.
+- **Leaps of up to a kilometre, gliding, launch pads, cannons, wells and winds in a job (`jobs`, `overlay`)** (id `wild-leaps`): Experimental; needs the game. [status](../STATUS.md#wild-leaps) · [record](VERIFICATION.md#wild)
+  - Task: Leap, glide and fly a cannon with somebody else in the same job, with a controller.
+  - Test: Setup: **Play online**. Do: press **F6**, take **Cannonballs** from **Begin with** and press **Enter**; then set **Leaps** in the rules of a job of your own and place a **Launch pad** and a **Gravity well**. Expect: the arc shows where you land, no fall hurts, the well lets you out with the jump button.
+- **Vehicles with jets, wings, a cushion of air, giant wheels and wagons, and one that changes between them (`jobs`, `overlay`)** (id `wild-machines`): Experimental; needs two PCs. [status](../STATUS.md#wild-machines) · [record](VERIFICATION.md#wild)
+  - Task: Fly a sky race with somebody else, and drive the long train round a bend, with a controller.
+  - Test: Setup: **Play online**, two players. Do: take **Sky race** from **Begin with**, publish it and play it together. Expect: both see the wings and flames of the other, every gate counts for who flies through it.
+- **Tar over the land in a job: all bare ground, a level that rises, or a wave from the start; the last one standing wins (`jobs`, `overlay`)** (id `wild-tar`): Experimental; needs two PCs. [status](../STATUS.md#wild-tar) · [record](VERIFICATION.md#wild)
+  - Task: Play the floor is tar and outrun the tar with others to the end.
+  - Test: Setup: **Play online**, two players or more. Do: take **The floor is tar** and **Outrun the tar** from **Begin with**. Expect: a line under the clock says how near it is, rocks and what the job placed are safe, who it has for a moment is out.
 - **Other players' gunfire seen on every screen (`shot_sync`)** (id `shot-sync`): Experimental; needs two PCs. [status](../STATUS.md#shot-sync) · [record](VERIFICATION.md#shot-capture-and-relay)
   - Task: Verify tracer and impact placement relative to the shooter's body, and verify from game state that a replay which hits a target causes no damage.
   - Test: Developer test: two games on one group server with `shot_sync` on (the default), the shooter far from any MULE or other character. Do: one player fires a rifle at a wall, then at a MULE. Expect: the other game draws the tracer and impacts from the shooter's body, the other player's Sam takes no damage, the MULE there is not hurt by the replay (the shooter's own game decides its damage), and the log's `SHOTS` line counts replays and dropped hits.

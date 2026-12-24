@@ -186,6 +186,7 @@ bool Runtime::beastLead(std::string& why,bool along){
         if(!flycamStart(v,why))return false;
         if(!flyLock.take&&sampler)flyLock=mod::dialog::nativeLock(*sampler,0x4d464c59);
         b.locked=flyLock.take&&flyLock.take();}
+    wildReady();   // nothing hurts him up there (wildStep)
     b.leads=!along;b.along=along;note((std::string(along?"BEAST rides along: ":"BEAST led: ")+b.nature->kind+(b.locked?"":" (the controls could not be locked)")+"\n").c_str());return true;}
 void Runtime::beastLeave(const char* why){
     if(!beastSits())return;auto& b=*beast;if(b.leads&&beastThere()){for(auto& t:b.tells)if(t.says!=Says::Never)beastReset(t.control);for(auto i:b.pressed)beastReset(i);}
@@ -295,7 +296,7 @@ void Runtime::beastFrame(uint64_t now){
     else b.going=false;
     for(auto i=b.press.begin();i!=b.press.end();){if(now>=i->second.until){beastReset(i->first);i=b.press.erase(i);}else{beastSet(i->first,i->second.v);++i;}}
     if((b.seat>=0||(beastSits()&&b.key))&&passengerReady()&&passengerApi.move)if(const auto t=beastSeat()){const auto me=anchorNow().entity;
-        if(!b.held||(passengerApi.state&&!passengerApi.state(me)))b.held=passengerApi.hold(me,*t);else passengerApi.move(me,*t);
+        if(!b.held||(passengerApi.state&&!passengerApi.state(me)))b.held=passengerApi.hold(me,*t);else if(passengerApi.move(me,*t)&&!inEvent&&passengerApi.exactSeat&&riderCapsule.heldBy(me,passengerApi.capsule))passengerApi.exactSeat(me,*t);   // seated, his body is out of the way of everything, and only this moves him (movePassenger does the same on a truck)
         b.rider=me;if(!b.sits&&beastSits()&&!b.boss){b.sits=true;seatRider(me,SaddleKind);}}   // as on the back of a trike
     if(now<b.watchUntil&&now>=b.watchedAt+150){b.watchedAt=now;const auto p=mod::puppet::readEntityPose(*sampler,b.ref.entity);const auto v=beastRecords(*sampler,b.manager,b.names.size());
         std::ostringstream o;o<<std::fixed<<std::setprecision(2)<<"BEAST at "<<p.position[0]<<" "<<p.position[1]<<" "<<p.position[2]<<" yaw "<<std::setprecision(1)<<std::atan2(double(p.rotation[3]),double(p.rotation[4]))*Deg;
