@@ -40,6 +40,11 @@ void detours(){
     uint64_t to=0;for(int i=0;i<8;++i)to|=uint64_t(bytes[site+2+i])<<(8*i);CHECK(to==0x7ff000001234);
     CHECK(mem.pool.size()==1&&std::equal(t.begin(),t.end(),mem.pool[0].begin()));
     CHECK(g.restore()&&bytes[site]==0x48&&bytes[site+12]==0xf9&&bytes[site+13]==0x20);               // put back
+    // The game's other threads may be in the hook as soon as the jump is there: by then it has what it calls. A hook's own pointer is filled the same way.
+    {using Fn=void(*)(uint64_t,uint64_t);struct Watched:MapMemory { using MapMemory::MapMemory;const Fn* seen=nullptr;bool early=true;uint64_t at=0;
+         bool write(uint64_t a,const void* p,size_t n) override {if(a==at&&!*seen)early=false;return MapMemory::write(a,p,n);} } w(bytes);
+     Fn original=nullptr;w.seen=&original;w.at=site;hotload::PatchTable t0;Group g0("t0",w,t0);Arena a0(w,base);
+     CHECK(detour::install(g0,w,a0,base,s,0x7ff000001234,original,why)&&original&&w.early&&w.writes>0);CHECK(g0.restore()&&original);}   // and keeps it: a call may still be in it
     // refusals change nothing
     bytes[site+3]^=1;Group g2("t2",mem,table);const int w=mem.writes;
     CHECK(!detour::install(g2,mem,arena,base,s,1,entry,why)&&why.find("differs")!=std::string::npos&&entry==0&&mem.writes==w);

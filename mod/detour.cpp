@@ -14,9 +14,9 @@ Spec forBuild(const Spec& s,const mod::image::Map* m){
     if(m&&m->name)for(const auto& b:s.builds)if(b.build&&std::strcmp(b.build,m->name)==0){out.expect=b.expect;break;}
 #endif
     return out;}
-bool install(codepatch::Group& group,codepatch::Memory& memory,codepatch::Arena& arena,mod::ImageBase base,const Spec& pinned,uint64_t hook,uint64_t& entry,std::string& why){
+bool install(codepatch::Group& group,codepatch::Memory& memory,codepatch::Arena& arena,mod::ImageBase base,const Spec& pinned,uint64_t hook,const Ready& ready,std::string& why){
     const Spec s=forBuild(pinned,base.map());
-    const uint64_t site=base+s.rva;entry=0;
+    const uint64_t site=base+s.rva;
     auto tramp=trampoline(s,site);
     if(tramp.empty()){why=std::string(s.name)+": no detour form fits its bytes";return false;}
     std::vector<uint8_t> got(s.expect.size());
@@ -26,6 +26,14 @@ bool install(codepatch::Group& group,codepatch::Memory& memory,codepatch::Arena&
     if(jump.empty()){why=std::string(s.name)+": the jump does not fit";return false;}
     uint8_t* piece=arena.put(tramp);
     if(!piece){why=std::string(s.name)+": no executable piece near the game";return false;}
-    if(!group.apply({codepatch::code(s.name,site,jump,s.expect)},why))return false;
-    entry=reinterpret_cast<uint64_t>(piece);return true;}
+#ifndef MUTANT_DETOUR_LATE
+    ready(reinterpret_cast<uint64_t>(piece));
+#endif
+    if(!group.apply({codepatch::code(s.name,site,jump,s.expect)},why)){ready(0);return false;}
+#ifdef MUTANT_DETOUR_LATE
+    ready(reinterpret_cast<uint64_t>(piece));
+#endif
+    return true;}
+bool install(codepatch::Group& group,codepatch::Memory& memory,codepatch::Arena& arena,mod::ImageBase base,const Spec& spec,uint64_t hook,uint64_t& entry,std::string& why){
+    entry=0;return install(group,memory,arena,base,spec,hook,Ready([&entry](uint64_t e){__atomic_store_n(&entry,e,__ATOMIC_SEQ_CST);}),why);}
 }

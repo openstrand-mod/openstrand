@@ -457,19 +457,16 @@ bool install(discovery::Sampler& s,bool sound,bool voice,std::string& why){
     if(gEnd==0){why="the image's sections are unknown";return false;}
     qpf=1e6;   // the ring's clock is steady_clock nanoseconds
     codepatch::Memory& m=codepatch::process();codepatch::Arena& a=codepatch::arena();
-    uint64_t e[8]={};bool ok=true;
-    if(sound)ok=detour::install(group,m,a,s.base,PostEventSite,reinterpret_cast<uint64_t>(&hookPost),e[0],why)&&
-        detour::install(group,m,a,s.base,RegisterSite,reinterpret_cast<uint64_t>(&hookReg),e[1],why)&&
-        detour::install(group,m,a,s.base,UnregisterSite,reinterpret_cast<uint64_t>(&hookUnreg),e[2],why)&&
-        detour::install(group,m,a,s.base,SetRtpcSite,reinterpret_cast<uint64_t>(&hookRtpc),e[3],why)&&
-        detour::install(group,m,a,s.base,Play1Site,reinterpret_cast<uint64_t>(&hookPlay1),e[4],why)&&
-        detour::install(group,m,a,s.base,Play2Site,reinterpret_cast<uint64_t>(&hookPlay2),e[5],why)&&
-        detour::install(group,m,a,s.base,Play3Site,reinterpret_cast<uint64_t>(&hookPlay3),e[6],why);
-    if(ok&&voice)ok=detour::install(group,m,a,s.base,TalkSite,reinterpret_cast<uint64_t>(&hookTalk),e[7],why);
+    bool ok=true;
+    if(sound)ok=detour::install(group,m,a,s.base,PostEventSite,reinterpret_cast<uint64_t>(&hookPost),oPost,why)&&
+        detour::install(group,m,a,s.base,RegisterSite,reinterpret_cast<uint64_t>(&hookReg),oReg,why)&&
+        detour::install(group,m,a,s.base,UnregisterSite,reinterpret_cast<uint64_t>(&hookUnreg),oUnreg,why)&&
+        detour::install(group,m,a,s.base,SetRtpcSite,reinterpret_cast<uint64_t>(&hookRtpc),oRtpc,why)&&
+        detour::install(group,m,a,s.base,Play1Site,reinterpret_cast<uint64_t>(&hookPlay1),oPlay1,why)&&
+        detour::install(group,m,a,s.base,Play2Site,reinterpret_cast<uint64_t>(&hookPlay2),oPlay2,why)&&
+        detour::install(group,m,a,s.base,Play3Site,reinterpret_cast<uint64_t>(&hookPlay3),oPlay3,why);
+    if(ok&&voice)ok=detour::install(group,m,a,s.base,TalkSite,reinterpret_cast<uint64_t>(&hookTalk),oTalk,why);
     if(!ok){std::string ignore;group.restore(ignore);return false;}
-    if(sound){oPost=reinterpret_cast<FnPost>(e[0]);oReg=reinterpret_cast<FnReg>(e[1]);oUnreg=reinterpret_cast<FnReg>(e[2]);oRtpc=reinterpret_cast<FnRtpc>(e[3]);
-        oPlay1=reinterpret_cast<FnPlay6>(e[4]);oPlay2=reinterpret_cast<FnPlay6>(e[5]);oPlay3=reinterpret_cast<FnPlay7>(e[6]);}
-    if(voice)oTalk=reinterpret_cast<FnTalk>(e[7]);
     gSound=sound;gVoice=voice;gIn=true;return true;}
 bool installed(){return gIn;}
 bool uninstall(std::string& why){

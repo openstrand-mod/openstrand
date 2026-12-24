@@ -221,11 +221,9 @@ void install(discovery::Sampler& s) {
     if (g_hooked.load()) return;
     if (auto why = verify(s); !why.empty()) throw std::runtime_error(why);
     std::string why;
-    uint64_t entry = 0;
     if (!installOn(g_group, codepatch::process(), codepatch::arena(), s.base,
-                   reinterpret_cast<uint64_t>(&gazerDetour), entry, why))
+                   reinterpret_cast<uint64_t>(&gazerDetour), g_trampoline, why))
         throw std::runtime_error(why);
-    g_trampoline = entry;
     g_hooked.store(true);
 }
 

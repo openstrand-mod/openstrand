@@ -5,7 +5,7 @@
 #include <map>
 #include <vector>
 namespace mod::codepatch {
-struct MapMemory final : Memory {
+struct MapMemory : Memory {
     std::map<uint64_t,uint8_t>& m;int failAt=-1,writes=0;std::vector<std::vector<uint8_t>> pool;
     explicit MapMemory(std::map<uint64_t,uint8_t>& mm):m(mm){}
     bool read(uint64_t at,void* out,size_t n) override {
