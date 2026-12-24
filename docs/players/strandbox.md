@@ -5,7 +5,7 @@ menu with every setting. For players and testers.
 Playing jobs: [Jobs](jobs.md). Ideas to build step by step: [Job recipes](job-recipes.md).
 Engineering details: [Strandbox (reference)](../reference/features/strandbox.md).
 
-- [Building from the air](#building-from-the-air): [what there is to place](#what-there-is-to-place), [arms and gear](#arms-and-gear), [the wild things](#the-wild-things), [enemies](#enemies-when-where-and-for-whom), [goals, and trying it](#goals-and-trying-it)
+- [Building from the air](#building-from-the-air): [what there is to place](#what-there-is-to-place), [arms and gear](#arms-and-gear), [shoot-outs](#shoot-outs), [the wild things](#the-wild-things), [enemies](#enemies-when-where-and-for-whom), [goals, and trying it](#goals-and-trying-it)
 - [Publish, save and share](#publish-save-and-share)
 - [Requirements](#requirements)
 - [Opening Strandbox](#opening-strandbox)
@@ -68,7 +68,7 @@ The card at the top left says whether the job can be played and, if not, what is
 | Shelf | What is on it |
 |---|---|
 | Begin with | A whole job around the point you look at, or **Surprise me** |
-| The job, Compete | Start, checkpoints, delivery point, areas, messages, patrol routes, capture zones |
+| The job, Compete | Start, checkpoints, delivery point, areas, messages, patrol routes, capture zones, a base for each side |
 | Scenes | A MULE camp, a dead street, a container yard, a roadblock, a trench and a bombed square, each in one press with everyone who lives there. Turn and move it as one, or take it apart with **J** |
 | Cargo, Vehicles, Structures | Crates to deliver, trucks and trikes, shelters, bridges, zip-lines and the rest |
 | Arms, Gear | Weapons, grenades, blood bags, skeletons, ladders and carriers for everyone who plays: see [arms and gear](#arms-and-gear) |
@@ -100,6 +100,18 @@ back and out of your hands too.
 - None of it counts as cargo to deliver. A job holds 60 such things.
 
 What it does to a boss: a hematic grenade or a hematic rocket takes one hundredth of a titan's health. Set **Health** of the titan to 20% and twenty hits bring it down.
+
+### Shoot-outs
+
+A match in which players shoot each other. **Shoot-out** on the shelf **Begin with** is a whole one; any job becomes one with **Played as**: **A shoot-out**.
+
+- **Bases.** One for each side, from the shelf **Compete**. Its side begins there and comes back there after a knock-out, and nobody is hurt in it. Without **Teams** everyone is dealt a base of their own.
+- **Weapons** from **Arms**: rifles, shotguns and handguns hurt. In the bases everyone has them at once, between the bases they have to be fetched. **Comes back after** 30 s is a good beginning. **Blood bags** fill up what was lost.
+- **Points.** Whoever hit somebody last when they are knocked out has 20 points for it, and so does their side. Capture zones and checkpoints count as in any match.
+- **Cover.** Containers, walls and sandbags stop a round. Whoever crouches behind them is not hit.
+- **Nobody is told where the others are:** the names and marks of the other side are not shown while it lasts.
+
+A knock-out is no death: no voidout, no Seam, nothing lost. Who may play it is up to the server: **Hostile mode** has to be allowed in its rules. Whoever finds such a job in **F11** reads that players shoot each other in it before they join. Nobody can hurt you outside of one.
 
 ### The wild things
 

@@ -70,6 +70,9 @@ down rule is left as the game has it. A reading that is not a blood gauge change
 take no extra blood. The log has `HOSTILE round blood: BEFORE -> AFTER (rounds took N)` for the first twelve changes. Unproven: that the setter's write
 shows in the game's blood bar, and that a lowered value is not set back by the game.
 
+**What a round costs is not decided here any more.** Since the shoot-outs ([shootout.md](../../design/shootout.md)) every shot says whom it was turned onto (`Shot::target`), and that player's own game judges it (`mod/shothit.h`): by where he really was, not by where the replayed bullet flew. `hostile_round_blood` above 0 is what every such round takes, whatever the weapon; the
+filter on the replay's damage message goes on as above and adds no blood.
+
 ## Shots at other players
 
 The game aims a round at the place its camera ray (the reticle) first hits and fires it from the muzzle toward there. The bodies drawn for

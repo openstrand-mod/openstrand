@@ -938,7 +938,7 @@ runs and boards to the new digest.
 | `checkpoints` | at most 200 `{"id", "at", "radius": 2..50 (10), "name": 0..48 ("")}`; `"gate": {"yaw": 0..359, "tilt": 0..90, "up": 0..2000}` makes one a ring in the air, its middle so many metres over `at`, that has to be gone through (`mod/gate.h`) |
 | `powers` | null, or what everyone is and can do: `{"leap": 0 or 10..1000 metres (0), "again": 0..5 leaps in the air (0), "glide": false, "size": 25..600 percent (100), "giant": 0 or 150..800 percent, for whoever starts it (0)}` (`mod/leap.h`, `mod/giant.h`) |
 | `tar` | null, or tar that comes `wait` 0..3600 seconds (20) after the start in one of these ways: `{"from": -1000..3000 metres over the start (-3), "to": over that (500), "rise": 1..600 metres a minute (10)}`; `{"ground": true}`, all bare ground, with a `rise` as well if wanted (0); `{"spread": 10..6000 metres a minute}` from the start over the land, alone. Whoever it has for 1.5 s is out (`mod/jobs.h` `Tar`, `mod/tarsea.h`) |
-| `areas` | at most 64 `{"id", "circle": {"at", "radius": 2..500}}` or `{"id", "polygon": [[x,z]…] 3..32 corners, "y": null or [low, high]}` |
+| `areas` | at most 64 `{"id", "circle": {"at", "radius": 2..500}}` or `{"id", "polygon": [[x,z]…] 3..32 corners, "y": null or [low, high]}`; either with `"capture": true` (a zone) or `"side": 1..4` (a base) |
 | `objects` | at most 1000 `{"id", "asset": a [spawn registry](spawn-registry.md) kind, "count": 1..the kind's ceiling (`spawnkinds.h` `limit`), "at", "behaviour": "hold"\|"roam"\|"toward" (roam), "spread": 0..500 (the kind's own), "options", "name": 0..48, "group": an id}`; `name` and `group` are the player's own and not part of the digest. A building (`mod/buildkinds.h`), a vehicle, cargo or weather has `asset`, `at` and what fits it (`yaw`, `radius`) only. The game's own scenery is `{"id", "asset": "scenery:PIECE" (mod/scenerykinds_data.h), "at": the middle of its foot, "yaw": 0..359, "lift": -500..2000 decimetres (0), "tilt": -90..90 degrees, its front up (0)}`; all of these stand while the job is loaded and no trigger names them. A force (`mod/forcekinds.h`: `low_gravity`, `high_gravity`, `well`, `repulsor`, `updraft`, `slipstream`, `launch_pad`, `cannon`; at most 64) has `radius` and `strength`, and where it points `yaw` and `tilt`. A vehicle may have `"machine": {"jets": 0..100 metres a second each second, "wings", "hover", "wheels": 5..80 tenths of its own size (10), "train": 0..20 wagons, "changes"}`. Arms and gear (`mod/cargokinds.h`, `own`: `rifle`, `blood_bag` ...; at most 60 things) are cargo that every player's game makes for itself: `"count": 1..8 (1)`, `"back": 0 or 10..600 seconds until another lies there (0)`; they never count for a delivery. A titan, whale, quad or octopus may have the option `"lead": "ride"\|"boss"` |
 | `stages` | 1..32 `{"id", "any": false, "objectives": [1..8]}` |
 | `finish` | null or `{"at", "radius": 2..50 (10)}` |
@@ -1421,15 +1421,23 @@ start or finish zone, not down, the server rule on).
 
 | Level | What it costs | Default |
 |---|---|---|
-| `stamina` | A shove costs stamina (above). No blood, no cargo. Gunfire between players does nothing: the victim's game drops the replayed hit and does not turn it into a stamina cost, because the stamina path belongs to the shove's gate (serial, immunity, answer) and a replayed bullet has none of those. | yes |
-| `full` | Replayed gunfire ([shot-sync.md](shot-sync.md#hostile-damage-on-our-sam)) costs blood (punches, kicks and other blows between players are not relayed yet: [design](../../design/hostile-melee.md)), each hit at most `hostile_hit_cap` (default 100), all hits on one player together at most `hostile_budget` (default 150) in a second. The shove still costs stamina. Cargo is never damaged by players. | no |
+| `job` | What the job says ([shoot-outs](../../design/shootout.md)): `full` in a job whose `pvp.actions` has `shoot`, `stamina` in every other. Whoever finds such a job in **F11** reads that players shoot each other in it before they join. | yes |
+| `stamina` | A shove costs stamina (above). No blood, no cargo. Gunfire between players does nothing: the victim's game drops the replayed hit and does not turn it into a stamina cost, because the stamina path belongs to the shove's gate (serial, immunity, answer) and a replayed bullet has none of those. A shoot-out does not load here. | no |
+| `full` | In every hostile race a round that hits costs blood ([shot-sync.md](shot-sync.md#hostile-damage-on-our-sam); punches, kicks and other blows between players are not relayed yet: [design](../../design/hostile-melee.md)): what its weapon takes, or `hostile_round_blood` for every weapon, each hit at most `hostile_hit_cap` (default 100), all hits on one player together at most `hostile_budget` (default 450) in a second. The shove still costs stamina. Cargo is never damaged by players. | no |
 
 A player sees the level before they opt in: the Jobs tab names it in the mode (**Hostile: stamina only**, **Hostile: full damage**) and
 shows the server's own words for the rule. Queuing the mode is the opt-in, and it is for that level: the launcher keeps it with the
 queued job (`queued_job_damage`) and writes it as the config key `hostile_damage`. A launch on a server whose rule is now another
 level refuses with a reason and asks the player to queue again. In the game, a server whose level is above the player's
 `hostile_damage` switches their hostile mode off (the job does not load as hostile), and an older server that does not say the level
-is `stamina`. The consent never carries over to another server: the queue is bound to one server already.
+is `stamina`. The consent never carries over to another server: the queue is bound to one server already. On a server with `open_play` the launcher writes the
+server's own `job` or `stamina`; `full` still has to be queued.
+
+### Shoot-outs
+
+How it works: [shootout.md](../../design/shootout.md). A job is one when `pvp.actions` has `shoot`; it is played in mode `hostile` and needs a `points` objective. An area with `side` 1..4 is that side's base (no capture zone): its players are set down in it when the run begins and after each
+knock-out, and nobody is hurt in it; without sides the bases are dealt out in the order of the player numbers. Whoever hit somebody last when they are knocked out has 20 points for it (event 17, `out`, with the number of that player: `playerTag`), and so does their side. A document with `shoot` or a base is written as
+format 6. Log: `JOBBASE`, `SHOTAT` (each round judged: hit, in a base, beside him, behind something ...), `JOBBACK`. Lab: `puppet.cargo shotat WEAPON*1000+ROUNDS`. Check: `jobmatch_smoke.py`, part `shoot`.
 
 ### The shove
 
