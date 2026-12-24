@@ -1609,6 +1609,9 @@ struct Runtime final {
     struct Shining { std::string id;const mod::scenerykinds::Kind* kind;std::string shine;mod::puppet::Transform at; };   // a piece that may shine (lampkinds.h)
     // The people of a job (personkinds.h, mod_runtime_people.cpp).
     struct People;std::shared_ptr<People> people;void tickPeople(uint64_t now);void peopleWant(const mod::jobs::Job*);void peopleFrame();void peopleTalk(uint64_t now);bool peoplePaint(mod::overlay::Scene&);void peopleEnd();
+    // A camera of the job shows something (film.h): asked for by a trigger, the opening of a job, or whoever builds one.
+    struct Film;std::shared_ptr<Film> film;bool filmOn() const;void filmAsk(const mod::jobs::Job&,const std::vector<std::string>& ids,const std::string& why,bool builds=false);void tickFilm(uint64_t now);bool filmFrame(uint64_t now);bool filmPaint(mod::overlay::Scene&,std::string& key);
+    bool sceneLocked=false;uint64_t sceneUnlockBy=0,sceneQuietFrom=0;void sceneLock(uint64_t now);void tickSceneLock(uint64_t now);
     bool talkView() const;bool talkBegin(uint64_t now);void talkTick(uint64_t now);void talkCamera(uint64_t now);bool talkPaint(mod::overlay::Scene&,std::string& key);uint32_t talkKeys() const;   // somebody speaks to him, with a camera of its own (talkview.h)
     // The crates that sides steal from each other (raid.h, mod_runtime_raid.cpp): their pieces of scenery, what the picture says of them, and where they are in this frame.
     struct Raids;std::shared_ptr<Raids> raids;void raidWant(std::vector<mod::scenery::Want>&,std::vector<Shining>&);void raidFrame();std::vector<mod::arena::Facts::Crate> raidSeen();std::optional<mod::scenery::Want> crateAt(unsigned side);

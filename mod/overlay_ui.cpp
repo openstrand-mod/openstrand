@@ -395,6 +395,20 @@ void speech(const Pen& p,const Speech& s){
     // What to press, on the right under it; quiet while the line is still written.
     float all=0;for(auto& q:t.keys)all+=std::max(26*k,p.wide(p.f.bold,15,q.first)+14*k)+8*k+p.wide(p.f.text,16,q.second)+24*k;float kx=x+W-all+24*k;const float a=in*p.ease("speechkeys",whole?1.f:.45f,8);
     for(auto& q:t.keys){kx+=p.cap(q.first,kx,p.h-44*k,a)+8*k;p.text(p.f.text,16,kx,p.h-42*k,fade(rgb(0xDCE8EF),a),q.second);kx+=p.wide(p.f.text,16,q.second)+24*k;}}
+void song(const Pen& p,const Song& s);
+// The picture is a camera's: dark edges above and below, the words between them and the picture, and dark from one to the other.
+void film(const Pen& p,const Film& s){
+    if(!s.on)return;
+    const float k=p.k,bar=p.h*.105f;const double t=p.t,D=.26;auto& d=*p.d;auto ramp=[](double x,double a,double b){return float(std::clamp((x-a)/std::max(1e-6,b-a),0.,1.));};
+    if(t>=s.cut&&t<s.end){
+        d.AddRectFilled({0,0},{p.w,bar},rgb(0));d.AddRectFilled({0,p.h-bar},{p.w,p.h},rgb(0));
+        const float in=ramp(t,s.textAt+.3,s.textAt+.7)*(1-ramp(t,s.textTo-.35,s.textTo-.05));
+        if(!s.text.empty()&&in>.01f){const float W=1180;const std::string lines=broken(p,p.f.text,29,s.text,W);const auto m=p.measure(p.f.text,29,lines);float y=p.h-bar-m.y-26*k;size_t at=0;const float row=m.y/float(1+std::count(lines.begin(),lines.end(),'\n'));
+            while(at<=lines.size()){const size_t e=std::min(lines.find('\n',at),lines.size());const auto one=lines.substr(at,e-at);p.text(p.f.text,29,p.w/2,y,fade(Text,in),one,.5f,0,true);p.text(p.f.text,29,p.w/2,y,fade(Text,in),one,.5f,0,true);y+=row;at=e+1;}}
+        if(!s.title.empty())song(p,{t<s.end-1&&t<s.cut+6.5,s.title,s.sub});
+        float x=p.w-40*k;for(auto q=s.keys.rbegin();q!=s.keys.rend();++q){x-=p.wide(p.f.text,16,q->second);p.text(p.f.text,16,x,p.h-bar/2-9*k,rgb(0xA9BAC6,.8f),q->second);x-=std::max(26*k,p.wide(p.f.bold,15,q->first)+14*k)+8*k;p.cap(q->first,x,p.h-bar/2-13*k,.75f);x-=22*k;}}
+    const float dark=std::max(t<s.cut?ramp(t,s.from,s.cut):1-ramp(t,s.cut,s.cut+D),t<s.end?ramp(t,s.end-D,s.end):1-ramp(t,s.end,s.end+D));
+    if(dark>.003f&&(t<s.cut+D||t>=s.end-D))d.AddRectFilled({0,0},{p.w,p.h},rgb(0,dark));}
 // The name of a song as it begins, the way the game does it: low on the left, nothing around it.
 void song(const Pen& p,const Song& s){
     static Song last;const float in=p.ease("song",s.on?1.f:0.f,s.on?2.2f:3.f,0);if(s.on)last=s;if(in<.01f)return;
@@ -495,9 +509,14 @@ void deeds(Pen& p,const Scene& s){
     if(g.metres>=0)p.text(p.f.text,18,mid,y+60*k,fade(rgb(0xCFE8F5),on),std::to_string(g.metres)+" m",.5f,0,true);
     // A thin line under it that fills as the jets burn.
     const float W=150*k,hy=y+58*k-4*k;p.d->AddLine({mid-W/2,hy},{mid+W/2,hy},fade(rgb(0xFFFFFF,.16f),on),2*k);const float heat=p.ease("heat",g.heat,10,0);if(heat>.01f)p.d->AddLine({mid-W/2*heat,hy},{mid+W/2*heat,hy},fade(rgb(0xFFB45E),on),3*k);}
+void drawn(Pen& p,const Scene& s,const Camera& c,float w,float h,const Fonts& f,double seconds);
 void draw(const Scene& s,const Camera& c,float w,float h,const Fonts& f,double seconds){
     static double last=0;const float dt=float(std::clamp(seconds-last,0.,.1));last=seconds;
-    Pen p{ImGui::GetBackgroundDrawList(),f,scale(h),w,h,seconds,dt};World world{p,c};
+    Pen p{ImGui::GetBackgroundDrawList(),f,scale(h),w,h,seconds,dt};
+    if(!s.film.on||seconds<s.film.cut||seconds>=s.film.end)drawn(p,s,c,w,h,f,seconds);   // else the picture is the camera's, and nothing else is in it
+    film(p,s.film);}
+void drawn(Pen& p,const Scene& s,const Camera& c,float w,float h,const Fonts& f,double seconds){
+    World world{p,c};
     if(c.outline)for(auto& o:world.cover.outlines())for(size_t i=0;i<o.size();++i){const auto &a=o[i],&b=o[(i+1)%o.size()];p.d->AddLine({float(a[0]),float(a[1])},{float(b[0]),float(b[1])},0xffff40ff,1);}
     if(s.greeting.on){greeting(p,s.greeting);return;}
     speech(p,s.speech);if(s.speech.on||s.speech.alone)return;   // nothing else while somebody speaks to him

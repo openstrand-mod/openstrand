@@ -111,7 +111,7 @@ std::string facts(const Kind& k){
 const auto* x=spawnkinds::find(k.id);
     if(x){if(x->limit>1)v={"How many","Spread"};int ways=0;for(auto b:{spawnkinds::Behaviour::Roam,spawnkinds::Behaviour::Hold,spawnkinds::Behaviour::Toward})ways+=spawnkinds::allows(*x,b);ways+=scenejob::follows(k.id);if(ways>1)v.push_back("What it does");
         for(auto& q:Options)if(offered(q,k.id,{},spawnkinds::allows(*x,spawnkinds::Behaviour::Roam)?spawnkinds::Behaviour::Roam:spawnkinds::Behaviour::Hold))v.push_back(q.label);}
-    else if(k.shelf=="Vehicles")v={"Facing","Jets","Wings","Hovers","Wheels"};else if(k.shelf=="Structures")v={"Facing"};else if(cargokinds::own(k.id))v={"How many","Comes back after"};else if(const auto* fk=forcekinds::find(k.id)){v={"Size","Strength"};if(fk->aimed)v.push_back("Facing");if(fk->id==forcekinds::Id::Pad)v.push_back("Steepness");}else if(sceneryShelf(k.shelf)){const auto* f=scenerykinds::family(k.id.substr(5));v={f?"Which of "+std::to_string(f->count):"Which one","Facing","Height","Tilt","In a row"};}else if(k.shelf=="Weather")v={"Size"};else if(k.id=="patrol")v={"At the end of it"};else if(k.id=="message")v={"The words","Size"};else if(k.shelf=="Songs")v={"Which song","Size"};else if(k.shelf=="The job"||k.shelf=="Compete")v={"Size"};
+    else if(k.id==shotkinds::Asset)v={"How long","How it moves","Lens","Words"};else if(k.shelf=="Vehicles")v={"Facing","Jets","Wings","Hovers","Wheels"};else if(k.shelf=="Structures")v={"Facing"};else if(cargokinds::own(k.id))v={"How many","Comes back after"};else if(const auto* fk=forcekinds::find(k.id)){v={"Size","Strength"};if(fk->aimed)v.push_back("Facing");if(fk->id==forcekinds::Id::Pad)v.push_back("Steepness");}else if(sceneryShelf(k.shelf)){const auto* f=scenerykinds::family(k.id.substr(5));v={f?"Which of "+std::to_string(f->count):"Which one","Facing","Height","Tilt","In a row"};}else if(k.shelf=="Weather")v={"Size"};else if(k.id=="patrol")v={"At the end of it"};else if(k.id=="message")v={"The words","Size"};else if(k.shelf=="Songs")v={"Which song","Size"};else if(k.shelf=="The job"||k.shelf=="Compete")v={"Size"};
     if(k.id!="patrol"&&k.id!="message"&&k.id!="start"&&k.id!="finish"&&k.id!="capture"&&!scene::baseOf(k.id))v.push_back("Name");
     std::string s;for(auto& i:v)s+=(s.empty()?"":"|")+i;return s;}
 }
@@ -168,7 +168,7 @@ std::vector<Kind>& table(){
             {"start:surprise","Surprise me","No idea yet? A new job every time, to play as it is or to change.","New",Star,Ice,"Begin with"},
             {"checkpoint","Checkpoint","A place to reach, in the order you place them.","",Pin,Ice,"The job"},{"finish","Delivery point","Where the cargo goes.","",Delivery,Ice,"The job"},
             {"gate","Sky gate","A ring in the air that everyone has to go through. It floats before you: fly the course and leave one at every turn.","Wild",Hoop,Ice,"The job"},
-            {"area","Area","Link enemies with it: they come when someone walks in.","",Layers,Ice,"The job"},{"message","Message","Words shown to whoever walks in here.","",Message,Ice,"The job"},{"start","Start","Where the job begins.","",Flag,Ice,"The job"},
+            {"area","Area","Link enemies with it: they come when someone walks in.","",Layers,Ice,"The job"},{"message","Message","Words shown to whoever walks in here.","",Message,Ice,"The job"},{"camera","Camera","For some seconds everybody sees what you see now, with your words under it. By itself it is part of the opening.","New",Camera,Ice,"The job"},{"start","Start","Where the job begins.","",Flag,Ice,"The job"},
             {"capture","Capture zone","A point a second for whoever holds it alone.","",Capture,Amber,"Compete"},
             {"base1","Blue base","The blue side begins here and comes back here. Here it cannot be hurt.","New",Shield,jobs::SideColors[0],"Compete"},{"base2","Orange base","The orange side begins here and comes back here. Here it cannot be hurt.","New",Shield,jobs::SideColors[1],"Compete"},
             {"base3","Green base","The green side begins here and comes back here. Here it cannot be hurt.","New",Shield,jobs::SideColors[2],"Compete"},{"base4","Purple base","The purple side begins here and comes back here. Here it cannot be hurt.","New",Shield,jobs::SideColors[3],"Compete"},
@@ -691,6 +691,16 @@ std::vector<Setting> settings(const jobeditor::Editor& e){
             {const int how=scenejob::ending(j,from);r.choice("The job","ending",std::to_string(how),{{"0","Goes on"},{"1","Is done"},{"-1","Is lost"}},t.answers.empty()?"Once they were heard out. Link them with enemies or a gate for more to happen.":"With that.",how!=0);}
             words("Shows a message","then",scenejob::messageOf(j,from),"To whoever talked to them.");song(from,"It begins for whoever talked to them.");lightRow(r,j,from);}}
         break;
+    case K::Camera:{const auto get=[&](const char* k){const auto i=o->options.find(k);return i==o->options.end()?std::string():i->second;};
+        {Setting s;s.look.label="Show it";s.look.value="Now";s.help="What everybody will see. Any key ends it.";s.more="film";r.v.push_back(s);}
+        {Setting s;s.look.label="Words";const auto t=get("words");s.look.value=t.empty()?"Write it":t;s.look.changed=!t.empty();s.help=t.empty()?"Shown under the picture.":t;s.write="words";r.v.push_back(s);}
+        r.number("How long","seconds",std::max(int(shotkinds::SecondsMin),std::atoi(get("seconds").c_str())),int(shotkinds::SecondsMin),int(shotkinds::SecondsMax)," s","So many seconds. Several cameras linked with one thing are shown one after the other.",1);
+        {const auto& now=shotkinds::Moves[std::max(0,shotkinds::move(get("glides")))];std::vector<std::pair<std::string,std::string>> v;for(auto& x:shotkinds::Moves)v.push_back({x.id,x.title});r.choice("How it moves","glides",now.id,v,now.what,std::string(now.id)!="nearer");}
+        {const auto& now=shotkinds::Lenses[std::max(0,shotkinds::lens(get("lens")))];std::vector<std::pair<std::string,std::string>> v;for(auto& x:shotkinds::Lenses)v.push_back({x.id,x.title});r.choice("Lens","lens",now.id,v,now.what,std::string(now.id)!="normal");}
+        {Setting s;s.look.label="From here instead";s.look.value="Take it";s.help="It stands where you are now, and sees what you see.";s.more="view";r.v.push_back(s);}
+        {std::string by;for(auto& l:scenejob::links(j))if(l.second==o->id)by=l.first;Setting s;s.look.label="When";s.look.value=by.empty()?"At the start":"When it is told";s.help=by.empty()?"Whoever comes to the start of this job for the first time sees it. Link it with an area, a checkpoint, enemies or a person, and it is shown then.":"Once, to whoever sets it off. Not while they drive.";r.v.push_back(s);}
+        facing("Which way it looks.");r.number("Up or down","tilt",o->tilt,-shotkinds::TiltMax,shotkinds::TiltMax,"\xc2\xb0","How far up it looks.",5,o->tilt!=0);
+        break;}
     case K::Vehicle:{facing("Which way it is parked.");
         auto has=[&](const char* n,int d){const auto i=o->options.find(n);return i==o->options.end()?d:std::atoi(i->second.c_str());};
         const int jets=has("jets",0),wheels=has("wheels",int(forcekinds::WheelsOwn));
@@ -793,6 +803,16 @@ overlay::Scene Painter::paint(const View& v){
         // A piece of scenery shows itself: of it there is only its sign, until it is chosen, pointed at or in someone's hand.
         const bool one=on&&crowd&&!aimed&&o.id!=chosen.front();   // of many chosen: one ring around all of them says it
         const bool quiet=one||(!on&&!aimed&&by<0&&scenerykinds::is(o.asset)),air=o.asset==scene::Gate;
+        if(o.kind==K::Camera){   // what it sees, as far as the picture is one: nothing of it for whoever looks through it now
+            const double away=std::hypot(p[0]-v.eye[0],p[1]-v.eye[1],p[2]-v.eye[2]);if(away<1.5)continue;
+            const auto i=o.options.find("lens");const double half=std::tan(([&]{const double a=i==o.options.end()?0:shotkinds::Lenses[std::max(0,shotkinds::lens(i->second))].across;return a>0?a:70.;}())*3.14159265358979/360),far=std::clamp(2/half,2.,5.),yaw=o.yaw*3.14159265358979/180,up=o.tilt*3.14159265358979/180;
+            const overlay::Vec3 f{std::cos(up)*std::sin(yaw),std::cos(up)*std::cos(yaw),std::sin(up)},side{std::cos(yaw),-std::sin(yaw),0},top{-std::sin(up)*std::sin(yaw),-std::sin(up)*std::cos(yaw),std::cos(up)};std::array<overlay::Vec3,4> q;
+            for(int n=0;n<4;++n)for(size_t x=0;x<3;++x)q[size_t(n)][x]=p[x]+f[x]*far+side[x]*half*far*(n==0||n==3?-1:1)+top[x]*half*far*.5625*(n<2?1:-1);
+            for(auto& c4:q){overlay::Line l;l.color=(edge&0xffffff)|0xb0000000;l.width=w*.6f;l.points={p,c4};s.lines.push_back(l);}
+            overlay::Line l;l.color=edge;l.width=w;l.closed=true;l.points.assign(q.begin(),q.end());s.lines.push_back(l);
+            overlay::Label t;t.at=p;t.at[2]+=.35;t.color=edge;t.icon=icon;t.weight=on||aimed?2:1;t.text=o.name.empty()?k?k->name:"Camera":o.name;if(on||aimed||away>150)t.sub=trim(away)+" m";
+            if(by>=0){t.sub+=(t.sub.empty()?"":"  ")+v.builders[size_t(by)].name;t.weight=2;}
+            s.labels.push_back(t);continue;}
         if(air&&!one)forceart::gate(s,o.at,std::max(2.,double(o.radius)),{true,unsigned((std::lround(o.yaw)%360+360)%360),unsigned(std::max(0,o.tilt)),unsigned(std::max(0,o.lift/10))},edge,w,on?&v.eye:nullptr);
         if(quiet||air);else if(o.corners.empty()){
             const bool zone=o.kind==K::Area||o.kind==K::Weather||o.kind==K::Force;const double r=o.kind==K::Patrol?1.2:o.kind==K::Cargo?1.2:std::max(o.kind==K::Enemy?3.0:1.5,double(o.radius));
@@ -827,7 +847,7 @@ overlay::Scene Painter::paint(const View& v){
     // What sets off what.
     for(auto& l:scenejob::links(d)){const scene::Object *a=nullptr,*b=nullptr;for(auto& o:things){if(o.id==l.first)a=&o;if(o.id==l.second)b=&o;}
         if(!a||!b||ground2(a->at,b->at)<0.5)continue;
-        auto p=at(a->at),q=at(b->at);p[2]+=1;q[2]+=1;overlay::Line r;r.color=Amber;r.width=3;r.flows=true;r.arrow=true;r.points={p,q};s.lines.push_back(r);}
+        auto p=at(a->at),q=at(b->at);p[2]+=1;q[2]+=b->kind==K::Camera?0:1;overlay::Line r;r.color=Amber;r.width=3;r.flows=true;r.arrow=true;r.points={p,q};s.lines.push_back(r);}
     // Where a chosen piece goes: the way it slides, or round what it circles.
     for(auto& o:things)if(o.kind==K::Structure&&std::find(chosen.begin(),chosen.end(),o.id)!=chosen.end()&&!crowd){const auto m=movekinds::read(o.options);if(!m.any())continue;
         const auto* piece=scenerykinds::find(o.asset);const double a=o.yaw*3.14159265358979/180,c=std::cos(a),q=std::sin(a),on=m.on*.1,side=m.side*.1;auto p=at(o.at);p[2]+=o.lift*.1+(piece?piece->h*.05:0);
@@ -848,7 +868,7 @@ overlay::Scene Painter::paint(const View& v){
             overlay::Label l;l.at=g.at;l.at[2]+=1;l.icon=k?k->icon:uint16_t(Blank);l.color=k?k->tint:White;l.text=k?k->name:o.asset;l.weight=0;s.labels.push_back(l);}
     const auto* held=find(hand.item());const bool ready=v.aim.thing.empty()&&!e.dragging()&&!hand.open()&&v.waiting.empty()&&v.asks.empty();
     if(held&&ready&&v.aim.air.on)forceart::gate(s,v.aim.air.at,gate::RadiusDefault,{true,v.aim.air.yaw,v.aim.air.tilt,v.aim.air.up},(held->tint&0xffffff)|0xa0000000,2.5f,&v.eye);
-    else if(held&&v.aim.found&&v.aim.thing.empty()&&!e.dragging()&&!hand.open()&&v.waiting.empty()&&v.asks.empty()){
+    else if(held&&held->id!=shotkinds::Asset&&v.aim.found&&v.aim.thing.empty()&&!e.dragging()&&!hand.open()&&v.waiting.empty()&&v.asks.empty()){
         const auto p=at(v.aim.at);
         if(whole(held->id)||together(held->id)){for(auto& part:parts(held->id)){const auto* k=find(part.what);if(!k||scenerykinds::is(part.what))continue;   // scenery is seen itself
             const auto on=spot(part,v.aim.at,v.heading);overlay::Label l;l.at={on.x,on.z,p[2]+1};l.icon=k->icon;l.color=k->tint;l.text=k->name;l.weight=0;s.labels.push_back(l);overlay::Ring g;g.at=l.at;g.at[2]-=1;g.radius=2.5;g.color=(k->tint&0xffffff)|0x90000000;s.rings.push_back(g);}}

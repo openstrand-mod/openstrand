@@ -185,6 +185,7 @@ public:
     void sent(size_t n){while(n--&&!out_.empty())out_.pop_front();}
     std::optional<unsigned> takeSong(){auto v=song_;song_.reset();return v;}   // the song that begins now, 0 silence
     std::optional<jobs::LightNow> takeLight(){auto v=light_;light_.reset();return v;}   // the light from now on
+    std::vector<std::string> takeShots(){auto v=std::move(shots_);shots_.clear();return v;}   // cameras whose picture is shown now, one after the other
     std::vector<std::string> takeTold(){auto v=std::move(moved_);moved_.clear();return v;}   // pieces of scenery that are told to move (motion.h tell), in the order they were
     std::vector<std::string> takeLines(){auto v=std::move(lines_);lines_.clear();return v;}   // the info log's
     std::vector<std::string> takeLog(){auto v=std::move(log_);log_.clear();return v;}         // the mod log's rows
@@ -272,7 +273,7 @@ private:
     std::map<uint64_t,jobs::Point> others_;std::map<uint64_t,Way> ways_;Way way_;std::function<std::optional<double>(const jobs::Point&)> floor_;
     bool lies_=false;   // by the same look at him that sets off `caught` and `down`: the facts say it a tick later (live ca2: the lion came while BTs still held him)
     void trapSync(const jobs::TrapSync&);   // a convoy trap's shared life or give-back here (trapsync)
-    std::vector<Post> posts_;std::deque<SignalOut> out_;std::vector<std::string> lines_,log_,posted_,refused_;std::optional<unsigned> song_;std::optional<jobs::LightNow> light_;std::vector<std::string> moved_;
+    std::vector<Post> posts_;std::deque<SignalOut> out_;std::vector<std::string> lines_,log_,posted_,refused_;std::optional<unsigned> song_;std::optional<jobs::LightNow> light_;std::vector<std::string> moved_,shots_;
     jobaction::Gate gate_;std::vector<Mark> marks_;std::map<uint64_t,uint64_t> joiners_,coming_;std::map<uint64_t,std::string> names_;
     // What this player told the convoy, the newest of a kind (compact), told once more to each who comes later.
     std::vector<jobs::TeamEvent> history_;std::deque<SignalOut> again_;uint64_t againAt_=0,lateAt_=0;static constexpr uint64_t LateMs=5000,LateAfterMs=8000,JoinRunningMs=10000,AgainEveryMs=400,AloneMs=12000;std::map<uint64_t,std::pair<unsigned,uint64_t>> told_;static constexpr size_t HistoryMax=400;

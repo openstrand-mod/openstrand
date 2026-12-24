@@ -164,6 +164,7 @@ bool flycamAllowed(Runtime& r){return r.inWorldNow()&&!(r.cache.local.flags&(ds:
         if(moved||anyKey()||(finder&&finder->shown())||(cache.local.flags&ds::Vehicle)||!flycamAllowed(*this)){tourStood={float(p[0]),float(p[1]),float(p[2])};tourStillAt=now;return;}
         if(!tourStillAt)tourStillAt=now;
         if(now<tourStillAt+900||!flycamReady())return;
+        if(const auto cams=mod::jobs::opening(run->job());!cams.empty()){tourSeen.insert(run->digest());std::vector<std::string> ids;for(auto* c:cams)ids.push_back(c->id);filmAsk(run->job(),ids,"opening");return;}   // the opening its builder made
         tourSeen.insert(run->digest());std::string why;flyBlood.reset();flyBloodAt=0;
         if(!flycamStart(std::nullopt,why)){note(("TOUR not flown: "+why+"\n").c_str());return;}
         tourFlight.emplace(run->job(),flycamView,[this](double x,double y,double z){const auto g=groundUnder(x,y,z);return g.found&&std::fabs(g.z-z)<60?double(g.z):z;});
@@ -188,7 +189,7 @@ bool flycamAllowed(Runtime& r){return r.inWorldNow()&&!(r.cache.local.flags&(ds:
                 case mod::spectate::PushedCamera::Where::Covered:flycamStop("the game pushed its own camera over it");return;
                 default:break;}
             if(flyEditing){flyTick(now);if(!flyEditing||!commandWaiting(flycamCommand))return;}   // a test's status line is answered in flight too
-            else if(!beastSits()&&!talkView()&&flycamEscEdge.pressed(rawKeyDown(0x1b),now)){flycamStop("Esc");return;}
+            else if(!beastSits()&&!talkView()&&!filmOn()&&flycamEscEdge.pressed(rawKeyDown(0x1b),now)){flycamStop("Esc");return;}
             if(flycamInput.poll){}   // the frame drains the mouse; Esc held back from the game is read above
             if(flycamObserving)flycamApis.observer.set(flycamView.at);
             if(now-flycamLastStatus>=1000){flycamLastStatus=now;flycamStatus("flying");}
@@ -249,6 +250,7 @@ bool flycamAllowed(Runtime& r){return r.inWorldNow()&&!(r.cache.local.flags&(ds:
         if(!flycamCamera||!flycamCamera->held())return;
         const uint64_t now=mod::nowMs();
         const double dt=flycamLastFrame&&now>flycamLastFrame?double(now-flycamLastFrame)/1000.0:0;flycamLastFrame=now;
+        if(filmFrame(now))return;
         if(talkView()){if(flycamInput.poll)(void)flycamInput.poll();talkCamera(now);if(const auto t=mod::flycam::transform(flycamView))flycamCamera->write(*t);return;}
         if(tourAt&&tourFlight){if(flycamInput.poll)(void)flycamInput.poll();const double ms=double(now-tourAt);flycamView=tourFlight->at(ms);if(const auto t=mod::flycam::transform(flycamView))flycamCamera->write(*t);
             // It sees as far across as the game's camera where it leaves it and where it comes back.
@@ -587,7 +589,7 @@ bool flycamAllowed(Runtime& r){return r.inWorldNow()&&!(r.cache.local.flags&(ds:
     void Runtime::flyTick(uint64_t now){
         if(!editor||!editor->active()){flycamStop("the draft was closed");return;}
         if(now>=flyShelfAt+500){flyShelfAt=now;flyShelf(false);}
-        flySteps(now);flyDraw();
+        flySteps(now);flyDraw();if(filmOn())return;   // it is the camera's picture: nothing is built now
         if(flyReturn!=FlyReturn::No){
             const auto& p=flycamSamT.position;const auto g=groundUnder(p[0],p[1],p[2]);
             const bool there=g.found&&std::fabs(g.z-p[2])<5&&now>=flyReturnFrom+flySettleMs;
@@ -619,19 +621,20 @@ bool flycamAllowed(Runtime& r){return r.inWorldNow()&&!(r.cache.local.flags&(ds:
         // A thing behind the hill is not pointed at.
         if(a.found&&!flyAim.thing.empty()){const auto& o=*s.find(flyAim.thing);auto t=o.at;if(o.asset==mod::scene::Gate)t.y+=o.lift*.1;
             if(std::hypot(t.x-flyAim.from.x,t.y-flyAim.from.y,t.z-flyAim.from.z)>a.distance+15+(mod::scenerykinds::is(o.asset)?o.radius:0))flyAim.thing.clear();}
+        if(const auto* o=flyAim.thing.empty()?nullptr:s.find(flyAim.thing))flyAim.stays=o->kind==mod::scene::Kind::Camera;
         if(mod::creator::whole(flyHand->item())||mod::creator::together(flyHand->item()))flyAim.thing.clear();   // a whole job or scene goes where the view points, whatever stands there
         const auto seen=flyView().seen;
         // Between a place (an area, a checkpoint) and an enemy, whichever is chosen: what the link button would do.
-        if(seen.chosen&&!flyAim.thing.empty()){using K=mod::scene::Kind;auto place=[](K x){return x==K::Area||x==K::Checkpoint;};
-            const auto* a1=s.find(editor->selected().front());const auto* a2=s.find(flyAim.thing);
+        if(seen.chosen&&!flyAim.thing.empty()){using K=mod::scene::Kind;const auto* a1=s.find(editor->selected().front());const auto* a2=s.find(flyAim.thing);
+            // A place, or somebody who has something to say: with one answer of theirs while that is what is set.
+            const auto speaks=[&](const std::string& id){const auto* p=mod::jobs::personOf(editor->draft(),id);return p&&p->talk.any();};auto place=[&](const mod::scene::Object* x){return x->kind==K::Area||x->kind==K::Checkpoint||(x->kind==K::Person&&speaks(x->id));};
+            const auto off=[&](const mod::scene::Object* from,const mod::scene::Object* to){if(mod::scenejob::brings(editor->draft(),editor->heeded(from->id),to->id))flyAim.link=mod::flyedit::Link::Off;};
             const bool both=a1&&a2&&a1->kind==K::Enemy&&a2->kind==K::Enemy&&a1->id!=a2->id;   // the one pointed at comes once the chosen one is beaten
-            if(a1&&a2&&(both||(place(a1->kind)&&a2->kind==K::Enemy)||(place(a2->kind)&&a1->kind==K::Enemy))){
-                const auto& from=both||place(a1->kind)?a1->id:a2->id;const auto& to=both||place(a1->kind)?a2->id:a1->id;flyAim.beaten=both;flyAim.link=mod::flyedit::Link::On;
-                for(auto& l:mod::scenejob::links(editor->draft()))if(l.first==from&&l.second==to)flyAim.link=mod::flyedit::Link::Off;}
+            if(a1&&a2&&(both||(place(a1)&&a2->kind==K::Enemy)||(place(a2)&&a1->kind==K::Enemy))){
+                const bool first=both||place(a1);flyAim.beaten=both;flyAim.link=mod::flyedit::Link::On;off(first?a1:a2,first?a2:a1);}
             // Scenery that moves is told to by a place, or by enemies that are beaten.
-            const auto moves=[](const mod::scene::Object* o){return o&&o->kind==K::Structure&&o->options.count("moves")>0;};const auto tells=[&](const mod::scene::Object* o){return o&&(place(o->kind)||o->kind==K::Enemy);};
-            if((moves(a1)&&tells(a2))||(moves(a2)&&tells(a1))){const auto* from=moves(a1)?a2:a1;const auto* to=moves(a1)?a1:a2;flyAim.moves=true;flyAim.beaten=from->kind==K::Enemy;flyAim.link=mod::flyedit::Link::On;
-                for(auto& l:mod::scenejob::links(editor->draft()))if(l.first==from->id&&l.second==to->id)flyAim.link=mod::flyedit::Link::Off;}}
+            const auto moves=[](const mod::scene::Object* o){return o&&(o->kind==K::Camera||(o->kind==K::Structure&&o->options.count("moves")>0));};const auto tells=[&](const mod::scene::Object* o){return o&&(place(o)||o->kind==K::Enemy);};
+            if((moves(a1)&&tells(a2))||(moves(a2)&&tells(a1))){const auto* from=moves(a1)?a2:a1;const auto* to=moves(a1)?a1:a2;flyAim.moves=true;flyAim.films=to->kind==K::Camera;flyAim.beaten=from->kind==K::Enemy;flyAim.link=mod::flyedit::Link::On;off(from,to);}}
         if(flyWriting){flyType(now);return;}
         uint8_t mouse=0;const auto pad=flyPad(&mouse);auto k=[](unsigned vk){return rawKeyDown(vk);};auto p=[&](uint16_t bit){return (pad.buttons&bit)!=0;};
         const bool typing=chatTyping.load(),catalogue=flyHand->open(),click=k(0x01)||(mouse&1);
@@ -664,11 +667,13 @@ bool flycamAllowed(Runtime& r){return r.inWorldNow()&&!(r.cache.local.flags&(ds:
         flyAir(s,a,b.act);
         auto out=flyHand->step(b,flyAim,seen,now);
         if(const auto t=flyHand->taken();!t.empty()){flyDeed(t,now);return;}
-        for(auto& l:out.lines){
+        for(auto l:out.lines){
+            if(l=="view"){char b[120];std::snprintf(b,sizeof b,"view %.2f %.2f %.2f %ld %ld",flycamView.at[0],flycamView.at[2],flycamView.at[1],(std::lround(flycamView.yaw*57.29577951)%360+360)%360,-std::lround(flycamView.pitch*57.29577951));l=b;}
             if(l.rfind("forget kit:",0)==0){flyForget(l.substr(11));continue;}
             if(l.rfind("forget do:open ",0)==0){flyDiscard(l.substr(15),now);continue;}
             if(l.rfind("put start:",0)==0||l.rfind("put scene:",0)==0){flyBegin(l.substr(4,l.find(' ',4)-4),flyAim.at,now);continue;}
             const auto r=editor->apply(l,{},now);
+            if(r.ok&&r.effect==mod::jobeditor::Effect::Film){std::vector<std::string> ids;for(size_t at=0;at<r.file.size();){const size_t e=std::min(r.file.find(' ',at),r.file.size());ids.push_back(r.file.substr(at,e-at));at=e+1;}filmAsk(editor->draft(),ids,"whoever builds",true);}
             if(l.rfind("moveto",0)!=0)note(("STRANDBOX "+routeJson(l)+": "+routeJson(r.line)+"\n").c_str());
             if(r.ok&&(l.rfind("set song ",0)==0||l.rfind("put song:",0)==0)){songTried=now;const auto id=unsigned(std::atoi(l.c_str()+9));if(!musicDeck||musicDeck->song()!=id)playSong(id,"given a place",now);}
             if(!r.ok||l=="del"||l=="group"||l=="ungroup"||(l.rfind("sel",0)==0&&l.rfind("sel ",0)!=0)||l.rfind("put kit:",0)==0||l=="undo"||l=="redo"||l.rfind("link",0)==0){flySay=r.line;flyGood=r.ok;flySaidAt=now;flySayUntil=now+3500;}}
@@ -696,7 +701,7 @@ bool flycamAllowed(Runtime& r){return r.inWorldNow()&&!(r.cache.local.flags&(ds:
     void Runtime::flyDraw(){
         if(!flyPainter||!flyHand)return;
         solidsLook(flycamView.at);
-        if(config.overlay){auto s=flyPainter->paint(flyView());sightLook(s,flycamView.at,mod::nowMs());if(songTold&&mod::nowMs()<songTold+6500)s.song=songNow;s.news=hudNews;for(auto& x:s.keys)x.first=flyBoard.words(x.first);for(auto& g:s.sheets)for(auto& r:g.rows)r.first=flyBoard.words(r.first);mod::overlay::publish(std::make_shared<mod::overlay::Scene>(std::move(s)));}
+        if(config.overlay){auto s=flyPainter->paint(flyView());sightLook(s,flycamView.at,mod::nowMs());if(songTold&&mod::nowMs()<songTold+6500)s.song=songNow;s.news=hudNews;std::string of;filmPaint(s,of);for(auto& x:s.keys)x.first=flyBoard.words(x.first);for(auto& g:s.sheets)for(auto& r:g.rows)r.first=flyBoard.words(r.first);mod::overlay::publish(std::make_shared<mod::overlay::Scene>(std::move(s)));}
         if(!flyOverlayNoted&&(mod::overlay::drawing()||!mod::overlay::trouble().empty())){flyOverlayNoted=true;
             note(("OVERLAY "+(mod::overlay::trouble().empty()?std::string("drawing"):"not drawing: "+mod::overlay::trouble())+"\n").c_str());}
     }

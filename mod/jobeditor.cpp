@@ -826,6 +826,7 @@ Writing Editor::writing() const {
         if(const int n=nth("say"))return {"What they say",size_t(n)<=p->talk.lines.size()?p->talk.lines[size_t(n)-1]:std::string(),personkinds::LineMax};
         if(const int n=nth("answer"))return {"An answer to it",size_t(n)<=p->talk.answers.size()?p->talk.answers[size_t(n)-1]:std::string(),personkinds::AnswerMax};}
     if(!selected_.empty())for(auto& o:things())if(o.id==selected_.front()){using K=scene::Kind;
+        if(o.kind==K::Camera&&field_=="words"&&fieldOf_==o.id){const auto i=o.options.find("words");return {"Words under the picture",i==o.options.end()?std::string():i->second,shotkinds::TextMax};}
         if(o.kind==K::Area)return {"Message for whoever enters here",scenejob::messageOf(draft_,o.id),jobs::MessageMax};
         if(o.kind==K::Weather)return {"Name",o.name,jobs::NameMax};
         if(o.kind!=K::Start&&o.kind!=K::Finish&&o.kind!=K::Patrol)return {"Name",o.name,jobs::NameMax};}
@@ -968,7 +969,7 @@ std::optional<Result> Editor::settingEdit(const std::vector<std::string>& w,uint
         if(k=="heed"){if(!person()||!whole(0,int64_t(personkinds::AnswersMax)))return refuse("set heed 0 to 3");heed_=unsigned(*num);return done(heed_?"with answer "+value:"when they were heard out");}
         if(k=="ending"){if(!person()||!whole(-1,1))return refuse("set ending -1, 0 or 1");jobs::Job j=draft_;if(!scenejob::setEnding(j,heeded(person()->id),int(*num)))return refuse(person()->talk.any()?"at most 500 things happen in a job":"give them something to say first");
             remember();draft_=j;const auto held=selected_;changed();selected_=held;return done(*num>0?"the job is done with that":*num<0?"the job is lost with that":"the job goes on");}
-        if(k=="field"){if(!person())return refuse("choose somebody first");field_=value;fieldOf_=person()->id;return done("write it");}
+        if(k=="field"){const auto* one=s.find(keep.front());const bool cam=one&&one->kind==K::Camera&&value=="words";if(!person()&&!cam)return refuse("choose somebody first");field_=value;fieldOf_=cam?one->id:person()->id;return done("write it");}
         if(k=="pose"||k=="looks"||(k=="look"&&personkinds::is(value))){
             if(k=="pose"?personkinds::pose(value)<0:k=="look"?!jobs::characterKnown(value):!whole(0,1))return refuse(k=="pose"?"there is no such pose":k=="look"?"this build has nobody called "+value:"set looks 0 or 1");
             if(!s.change(keep,"",[&](scene::Object& o){if(o.kind!=K::Person)return;if(k=="look")o.asset=value;else if(k=="pose"){if(personkinds::pose(value))o.options[k]=value;else o.options.erase(k);}else if(*num)o.options.erase(k);else o.options[k]="0";}))return done("nothing to change");
@@ -1147,6 +1148,7 @@ std::optional<Result> Editor::sceneEdit(const std::vector<std::string>& w,uint64
             else if(const size_t b=n("answer")){if(o->talk.lines.empty())return refuse("give them something to say first");put(o->talk.answers,b,personkinds::AnswersMax);}
             scenejob::prune(j,nullptr);if(j.triggers.size()>jobs::TriggersMax)return refuse("this job is full");
             remember();draft_=j;changed();selected_=keep;return done(t.empty()?"no text":f=="call"?"they call: "+t:f=="then"?"message: "+t:f[0]=='s'?"they say: "+t:"an answer: "+t);}
+        if(field_=="words"&&!keep.empty()&&fieldOf_==keep.front()&&now.most==shotkinds::TextMax){for(auto& x:j.objects)if(x.id==keep.front()&&x.camera)x.shot.text=t;field_.clear();remember();draft_=j;changed();selected_=keep;return done(t.empty()?"no text":"under the picture: "+t);}
         if(job)j.name=t;else if(message)scenejob::setMessage(j,keep.front(),t);
         else{for(auto& c:j.checkpoints)if(c.id==keep.front())c.name=t;for(auto& o:j.objects)if(o.id==keep.front())o.name=t;}
         if(j.triggers.size()>jobs::TriggersMax)return refuse("this job is full");

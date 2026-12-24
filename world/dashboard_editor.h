@@ -104,6 +104,9 @@ const findKind=name=>SPAWN_KINDS.find(k=>k.name===name);
 // Who may stand in a job, and how (common/characters.h, mod/personkinds.h).
 const PEOPLE='porter fragile diehardman cliff porter_plain deadman heartman mama lockne amelie higgs guard medic sam_mule fragile_suit sam_wear sam_private sam_private_v01 sam_mule_flutter fragile_aged fragile_v01 diehardman_fbk cliff_fbk cliff_vietnam cliff_tar deadman_lab deadman_wet deadman_v01 deadman_v02 mama_v01 lockne_ben amelie_red amelie_wet amelie_v02 amelie_bridget higgs_porter higgs_tar higgs_amelie bridget bridget_young lisa porter_v01 porter_v02 bridges_captain bridges_captain_v01 bridges_member bridges_member_v01 bridges_driver bridges_driver_v01 bridges_driver_ntm guard_fbk medic_v01 doctor doctor_f security security_v01 security_v02 security_v02b security_v03 security_v04 demens demens_v01 prepper prepper_f prepper_f_v01 soldier_ww1 soldier_ww1_v02 soldier_ww1_v03 soldier_ww1_v04 soldier_ww2 soldier_ww2_v01 soldier_ww2_v02 soldier_ww2_v03 soldier_ww2_v04 soldier_vietnam'.split(' ');
 const POSES=[['stand','Stands'],['hips','Hands on hips'],['folded','Arms folded'],['ease','At ease'],['wave','Waves a hand'],['point','Points ahead'],['think','Thinks'],['salute','Salutes'],['lean','Leans back'],['sit','Sits'],['ground','Sits on the ground'],['kneel','Kneels'],['lie','Lies there'],['cheer','Cheers'],['dance','Dances']];
+// A camera (mod/shotkinds.h).
+const GLIDES=[['nearer','Slowly nearer'],['still','Stands still'],['back','Slowly back'],['left','To the left'],['right','To the right'],['up','Up'],['round','Round it']];
+const LENSES=[['wide','Wide'],['normal','Normal'],['long','Long']];
 function talkOf(v,at){only(v,at,['lines','answers','call']);const list=(k,most,longest)=>{if(!has(v,k))return [];if(!Array.isArray(v[k])||v[k].length>most)bad(at+'.'+k+': at most '+most);return v[k].map(x=>text(x,at+'.'+k,longest,false));};
  const t={lines:list('lines',8,240),answers:list('answers',3,48),call:textKey(v,'call',at,60,true,'')};if(t.answers.length&&!t.lines.length)bad(at+': answers need something to answer');return t;}
 // How a piece of scenery moves (mod/movekinds.h, mod/jobs.cpp moves).
@@ -242,6 +245,11 @@ function parseValue(v){
     o={id,name:'',group:'',person:x.asset,at:point(x.at,w+'.at'),yaw:wholeKey(x,'yaw',w,0,359,0),lift:signedKey(x,'lift',w,-500,2000),looks:flag(x,'looks',w,true),pose:'',talk:{lines:[],answers:[],call:''}};
     if(has(x,'pose')){if(!POSES.some(p=>p[0]===x.pose))bad(w+'.pose: this build has no such pose');if(x.pose!=='stand')o.pose=x.pose;}
     if(has(x,'talk'))o.talk=talkOf(x.talk,w+'.talk');}
+   else if(x.asset==='camera'){   // for some seconds the picture is what is seen from there (docs/design/film.md)
+    only(x,w,['id','asset','at','yaw','tilt','seconds','move','lens','text','name','group']);if(!has(x,'at'))bad(w+' needs at');
+    o={id,name:'',group:'',camera:true,at:point(x.at,w+'.at'),yaw:wholeKey(x,'yaw',w,0,359,0),tilt:signedKey(x,'tilt',w,-89,89),seconds:wholeKey(x,'seconds',w,2,20,5),move:'nearer',lens:'normal',text:textKey(x,'text',w,160,true,'')};
+    if(has(x,'move')){if(!GLIDES.some(p=>p[0]===x.move))bad(w+'.move: this build knows no such one');o.move=x.move;}
+    if(has(x,'lens')){if(!LENSES.some(p=>p[0]===x.lens))bad(w+'.lens is wide, normal or long');o.lens=x.lens;}}
    else if(typeof x.asset==='string'&&x.asset.startsWith('scenery:')){   // the game's own scenery (mod/scenerykinds.h): the server knows which pieces there are
     only(x,w,['id','asset','at','yaw','lift','tilt','shine','moves','name','group']);if(!has(x,'at'))bad(w+' needs at');if(!/^scenery:[a-z0-9_]{3,40}$/.test(x.asset))bad(w+': this build has no '+x.asset);
     o={id,name:'',group:'',structure:x.asset,at:point(x.at,w+'.at'),yaw:wholeKey(x,'yaw',w,0,359,0),lift:signedKey(x,'lift',w,-500,2000),tilt:signedKey(x,'tilt',w,-90,90)};if(has(x,'shine'))o.shine=ident(x.shine,w+'.shine');if(has(x,'moves'))o.moves=moves(x.moves,w+'.moves');}
@@ -293,6 +301,9 @@ function parseValue(v){
     if(isObj(y)&&has(y,'move')){only(y,w+'.do',['move','where']);const l=y.move;if(!Array.isArray(l)||l.length===0)bad(w+'.do.move lists pieces of scenery');if(has(y,'where'))pick(y.where,w+'.do.where',WHERE);const once=new Set();
      for(const i of l){const id=ident(i,w+'.do.move');if(once.has(id))bad(w+'.do.move: '+id+' twice');once.add(id);const o=j.objects.find(k=>k.id===id);if(!o||!o.moves)bad(w+': '+id+' is no piece of scenery that moves');t.actions.push({kind:'move',where:'team',object:id});}
      continue;}
+    if(isObj(y)&&has(y,'show')){only(y,w+'.do',['show','where']);const l=y.show;if(!Array.isArray(l)||l.length===0)bad(w+'.do.show lists cameras');const where=has(y,'where')?WHERE[pick(y.where,w+'.do.where',WHERE)]:'self',once=new Set();
+     for(const i of l){const id=ident(i,w+'.do.show');if(once.has(id))bad(w+'.do.show: '+id+' twice');once.add(id);const o=j.objects.find(k=>k.id===id);if(!o||!o.camera)bad(w+': '+id+' is no camera');t.actions.push({kind:'show',where,object:id});}
+     continue;}
     if(!isObj(y)||!has(y,'place')){t.actions.push(action(y,w+'.do'));continue;}
     only(y,w+'.do',['place','where']);const l=y.place;if(!Array.isArray(l)||l.length===0)bad(w+'.do.place lists objects');
     const where=has(y,'where')?WHERE[pick(y.where,w+'.do.where',WHERE)]:'self',once=new Set();
@@ -303,6 +314,7 @@ function parseValue(v){
      if(o.weather)bad(w+': '+id+' is weather: it is there without a trigger');
      if(o.force)bad(w+': '+id+' is a force: it is there without a trigger');
      if(o.person)bad(w+': '+id+' stands there without a trigger');
+     if(o.camera)bad(w+': '+id+' is a camera: show it');
      if(o.cargo)bad(w+': '+id+' is cargo: it lies there without a trigger');
      t.actions.push(Object.assign({kind:'spawn',where,object:id},placement(o)));}}
    if(t.every&&t.every<L.EveryMin&&!t.actions.every(a=>a.kind==='move'))bad(w+'.every must be 0 or 10 to 3600');   // a lift may be called again after a second
@@ -313,6 +325,7 @@ function parseValue(v){
  const area=(id,w)=>{if(!has1(j.areas,id))bad(w+': area '+id+' does not exist');};
  const stage=(id,w)=>{if(!has1(j.stages,id))bad(w+': stage '+id+' does not exist');};
  if(j.objects.filter(o=>o.person).length>40)bad('at most 40 people');
+ if(j.objects.filter(o=>o.camera).length>40)bad('objects: at most 40 cameras');
  const person=(id,answer,w)=>{const o=j.objects.find(k=>k.person&&k.id===id);if(!o)bad(w+': there is nobody called '+id);if(!o.talk.lines.length)bad(w+': '+id+' has nothing to say yet');if(answer>o.talk.answers.length)bad(w+': '+id+' takes no answer '+answer);};
  for(const st of j.stages)for(const o of st.objectives){const w='stage '+st.id;
   if(o.kind==='reach')for(const c of o.checkpoints)cp(c,w);
@@ -408,18 +421,18 @@ const led=o=>!!o&&!!o.options&&(o.options.lead==='ride'||o.options.lead==='boss'
 const isWild=j=>powered(j)||!!j.tar||j.objects.some(led)||j.triggers.some(t=>t.actions.some(led))||j.stages.some(s=>s.objectives.some(o=>o.kind==='outlast'))||j.checkpoints.some(c=>c.gate)||j.objects.some(o=>o.force||!plainMachine(o.machine));   // mod/jobs.cpp wild: only such a job is of format 5
 const shoots=j=>!!(j.pvp&&j.pvp.shoot);
 const lights=j=>j.objects.some(o=>o.shine)||j.triggers.some(t=>t.actions.some(a=>a.kind==='light'));
-const formatOf=j=>shoots(j)||lights(j)||j.objects.some(o=>o.moves)||j.areas.some(a=>a.side)||j.stages.some(s=>s.objectives.some(o=>o.crate))||j.objects.some(o=>o.person)?L.Format:isWild(j)||hasArms(j)?L.FormatWild:L.FormatPlain;   // mod/jobs.cpp formatOf
+const formatOf=j=>shoots(j)||lights(j)||j.objects.some(o=>o.moves)||j.areas.some(a=>a.side)||j.stages.some(s=>s.objectives.some(o=>o.crate))||j.objects.some(o=>o.person||o.camera)?L.Format:isWild(j)||hasArms(j)?L.FormatWild:L.FormatPlain;   // mod/jobs.cpp formatOf
 const machineJson=m=>plainMachine(m)?'':',"machine":{'+[m.jets?'"jets":'+m.jets:'',m.wings?'"wings":true':'',m.hover?'"hover":true':'',m.wheels!==10?'"wheels":'+m.wheels:'',m.train?'"train":'+m.train:'',m.changes?'"changes":true':''].filter(Boolean).join(',')+'}';
 const namesJson=(o,rules)=>rules?'':(o.name?',"name":'+q(o.name):'')+(o.group?',"group":'+q(o.group):'');
 const talkJson=t=>!t.lines.length&&!t.call?'':',"talk":{"lines":['+t.lines.map(q).join(',')+'],"answers":['+t.answers.map(q).join(',')+'],"call":'+q(t.call)+'}';
-const objectJson=(o,rules)=>o.person?'{"id":'+q(o.id)+',"asset":'+q(o.person)+',"at":'+pt(o.at)+',"yaw":'+o.yaw+(o.lift?',"lift":'+o.lift:'')+(o.pose?',"pose":'+q(o.pose):'')+(o.looks?'':',"looks":false')+talkJson(o.talk)+namesJson(o,rules)+'}':o.force?'{"id":'+q(o.id)+',"asset":'+q(o.force)+',"at":'+pt(o.at)+',"radius":'+o.radius+',"strength":'+o.strength+(FORCES[o.force][4]?',"yaw":'+o.yaw:'')+(FORCES[o.force][5]?',"tilt":'+o.tilt:'')+namesJson(o,rules)+'}':o.weather?'{"id":'+q(o.id)+',"asset":'+q(o.weather)+',"at":'+pt(o.at)+',"radius":'+o.radius+(rules?'':(o.name?',"name":'+q(o.name):'')+(o.group?',"group":'+q(o.group):''))+'}':o.cargo?'{"id":'+q(o.id)+',"asset":'+q(o.cargo)+',"at":'+pt(o.at)+(ARMS.includes(o.cargo)?(o.count!==1?',"count":'+o.count:'')+(o.back?',"back":'+o.back:''):'')+(rules?'':(o.name?',"name":'+q(o.name):'')+(o.group?',"group":'+q(o.group):''))+'}':o.structure||o.vehicle?'{"id":'+q(o.id)+',"asset":'+q(o.structure||o.vehicle)+',"at":'+pt(o.at)+',"yaw":'+o.yaw+(o.lift?',"lift":'+o.lift:'')+(o.tilt?',"tilt":'+o.tilt:'')+(o.shine?',"shine":'+q(o.shine):'')+movesJson(o.moves)+machineJson(o.machine)+(rules?'':(o.name?',"name":'+q(o.name):'')+(o.group?',"group":'+q(o.group):''))+'}':'{"id":'+q(o.id)+',"asset":'+q(o.spawn)+',"count":'+o.count+',"at":'+pt(o.at)+',"behaviour":"'+o.behaviour+'","spread":'+o.spread
+const objectJson=(o,rules)=>o.camera?'{"id":'+q(o.id)+',"asset":"camera","at":'+pt(o.at)+',"yaw":'+o.yaw+(o.tilt?',"tilt":'+o.tilt:'')+',"seconds":'+o.seconds+(o.move==='nearer'?'':',"move":'+q(o.move))+(o.lens==='normal'?'':',"lens":'+q(o.lens))+(o.text?',"text":'+q(o.text):'')+namesJson(o,rules)+'}':o.person?'{"id":'+q(o.id)+',"asset":'+q(o.person)+',"at":'+pt(o.at)+',"yaw":'+o.yaw+(o.lift?',"lift":'+o.lift:'')+(o.pose?',"pose":'+q(o.pose):'')+(o.looks?'':',"looks":false')+talkJson(o.talk)+namesJson(o,rules)+'}':o.force?'{"id":'+q(o.id)+',"asset":'+q(o.force)+',"at":'+pt(o.at)+',"radius":'+o.radius+',"strength":'+o.strength+(FORCES[o.force][4]?',"yaw":'+o.yaw:'')+(FORCES[o.force][5]?',"tilt":'+o.tilt:'')+namesJson(o,rules)+'}':o.weather?'{"id":'+q(o.id)+',"asset":'+q(o.weather)+',"at":'+pt(o.at)+',"radius":'+o.radius+(rules?'':(o.name?',"name":'+q(o.name):'')+(o.group?',"group":'+q(o.group):''))+'}':o.cargo?'{"id":'+q(o.id)+',"asset":'+q(o.cargo)+',"at":'+pt(o.at)+(ARMS.includes(o.cargo)?(o.count!==1?',"count":'+o.count:'')+(o.back?',"back":'+o.back:''):'')+(rules?'':(o.name?',"name":'+q(o.name):'')+(o.group?',"group":'+q(o.group):''))+'}':o.structure||o.vehicle?'{"id":'+q(o.id)+',"asset":'+q(o.structure||o.vehicle)+',"at":'+pt(o.at)+',"yaw":'+o.yaw+(o.lift?',"lift":'+o.lift:'')+(o.tilt?',"tilt":'+o.tilt:'')+(o.shine?',"shine":'+q(o.shine):'')+movesJson(o.moves)+machineJson(o.machine)+(rules?'':(o.name?',"name":'+q(o.name):'')+(o.group?',"group":'+q(o.group):''))+'}':'{"id":'+q(o.id)+',"asset":'+q(o.spawn)+',"count":'+o.count+',"at":'+pt(o.at)+',"behaviour":"'+o.behaviour+'","spread":'+o.spread
   +(o.options&&Object.keys(o.options).length?',"options":'+JSON.stringify(o.options):'')
   +(rules?'':(o.name?',"name":'+q(o.name):'')+(o.group?',"group":'+q(o.group):''))+'}';
 // Objects placed one after another, by the same games, are one action; an object placed again begins another.
 function actionsJson(l){const out=[];
- for(let k=0;k<l.length;++k){const a=l[k];if(a.kind!=='spawn'&&a.kind!=='move'){out.push(actionJson(a));continue;}
+ for(let k=0;k<l.length;++k){const a=l[k];if(a.kind!=='spawn'&&a.kind!=='move'&&a.kind!=='show'){out.push(actionJson(a));continue;}
   const ids=[a.object];while(k+1<l.length&&l[k+1].kind===a.kind&&l[k+1].where===a.where&&!ids.includes(l[k+1].object))ids.push(l[++k].object);
-  out.push((a.kind==='move'?'{"move":[':'{"place":[')+ids.map(q).join(',')+'],"where":"'+a.where+'"}');}
+  out.push((a.kind==='move'?'{"move":[':a.kind==='show'?'{"show":[':'{"place":[')+ids.map(q).join(',')+'],"where":"'+a.where+'"}');}
  return out.join(',');}
 function write(given,rules,id){const j=clone(given);j.objects=j.objects||[];adopt(j);
  let o='{"format":'+(formatOf(j)>L.FormatPlain?formatOf(j):Math.min(j.format,L.FormatPlain));
@@ -629,7 +642,7 @@ function prune(j){
   const empty=j.stages.filter(s=>!s.objectives.length);
   if(empty.length){j.stages=j.stages.filter(s=>s.objectives.length);empty.forEach(s=>say('stage '+s.id));again=true;}
   for(const t of j.triggers.slice()){const n=t.actions.length;
-   t.actions=t.actions.filter(a=>(a.kind!=='stage'||st(a.stage))&&(a.kind!=='move'||j.objects.some(o=>o.id===a.object&&o.moves)));
+   t.actions=t.actions.filter(a=>(a.kind!=='stage'||st(a.stage))&&(a.kind!=='move'||j.objects.some(o=>o.id===a.object&&o.moves))&&(a.kind!=='show'||j.objects.some(o=>o.id===a.object&&o.camera)));
    if(t.actions.length!==n)say('actions of trigger '+t.id);
    const lost=w=>((w.kind==='enter'||w.kind==='leave')&&!ar(w.ref))||(w.kind==='checkpoint'&&!cp(w.ref))||((w.kind==='stage_start'||w.kind==='stage_end')&&!st(w.ref))
     ||(w.kind==='talk'&&!says(w.ref,w.answer))||(w.kind==='cleared'&&!j.triggers.some(x=>x.id===w.ref&&x.actions.some(a=>a.kind==='spawn')));
@@ -687,7 +700,7 @@ class Draft{
   return out;}
  // Deletes a checkpoint, area, stage or trigger and what cannot stand without it; says what went.
  remove(kind,id){return this.edit(j=>{
-  const list={checkpoint:j.checkpoints,area:j.areas,stage:j.stages,trigger:j.triggers,person:j.objects}[kind];if(!list)return {error:'unknown item'};
+  const list={checkpoint:j.checkpoints,area:j.areas,stage:j.stages,trigger:j.triggers,person:j.objects,camera:j.objects}[kind];if(!list)return {error:'unknown item'};
   const at=list.findIndex(x=>x.id===id);if(at<0)return {error:'no such item'};list.splice(at,1);return {removed:prune(j)};});}
  clearFinish(){return this.edit(j=>{j.finish=null;return {removed:prune(j)};});}
  move(kind,id,x,z,index){return this.edit(j=>{
@@ -697,7 +710,7 @@ class Draft{
   if(kind==='circle'){const a=j.areas.find(k=>k.id===id);if(!a||!a.circle)return {error:'no such circle'};a.at=[x,a.at[1],z];return {};}
   if(kind==='corner'){const a=j.areas.find(k=>k.id===id);if(!a||a.circle||!a.corners[index])return {error:'no such corner'};a.corners[index]=[x,z];return {};}
   if(kind==='route'){if(!j.route||!j.route.decoded[index])return {error:'no such route point'};const pts=j.route.decoded.map(p=>p.slice());pts[index]=[x,pts[index][1],z];return setRoute(j,pts);}
-  if(kind==='person'){const o=j.objects.find(k=>k.person&&k.id===id);if(!o)return {error:'nobody of that name'};o.at=[x,o.at[1],z];return {};}
+  if(kind==='person'||kind==='camera'){const o=j.objects.find(k=>k[kind]&&k.id===id);if(!o)return {error:kind==='person'?'nobody of that name':'no such camera'};o.at=[x,o.at[1],z];return {};}
   if(kind==='trap'){const t=j.triggers.find(k=>k.id===id);const a=t&&t.actions[index];if(!a||!a.at)return {error:'no such place'};a.at=[x,a.at[1],z];return {};}
   return {error:'unknown item'};});}
  // The stage Strandbox derives: reach every checkpoint in order, then follow the route.
@@ -739,7 +752,7 @@ function placesOf(j){const out=[[j.start.at[0],j.start.at[2]]];
  if(j.finish)out.push([j.finish.at[0],j.finish.at[2]]);
  if(j.route)for(const p of j.route.decoded)out.push([p[0],p[2]]);
  return out;}
-return {tierOf,writesSave,usesFallback,policyProblem,TIERS,L,MODES,WHO,ON,WHERE,BOSSES,ITEMS,PATH_MODES,RULES,SPAWN_KINDS,BEHAVIOURS,PEOPLE,POSES,parse,parseValue,canonical,rulesText,localId,crc32,base32,unbase32,dsr1Encode,dsr1Decode,
+return {tierOf,writesSave,usesFallback,policyProblem,TIERS,L,MODES,WHO,ON,WHERE,BOSSES,ITEMS,PATH_MODES,RULES,SPAWN_KINDS,BEHAVIOURS,PEOPLE,POSES,GLIDES,LENSES,parse,parseValue,canonical,rulesText,localId,crc32,base32,unbase32,dsr1Encode,dsr1Decode,
  compress,decompress,encodePaste,decodePaste,blank,check,document,freshId,polygonArea,polygonProblems,segmentsCross,inPolygon,Draft,View,placesOf,clone};
 })();
 )JS";}
@@ -788,6 +801,7 @@ const ACTIONS={
  rain:{label:'Timefall (weather)',make:()=>({seconds:60}),fields:[['seconds','int',L.RainMin,L.RainMax]]},
  song:{label:'Song (its number in the game\'s music player, 0 stops)',make:()=>({song:21}),fields:[['song','int',0,L.SongMax]]},
  move:{label:'Tell a piece of scenery to move (how it moves is set in the game)',make:()=>({where:'team',object:(draft.job.objects.find(o=>o.moves)||{id:''}).id}),fields:[['object','piece']]},
+ show:{label:'Show what a camera sees',make:()=>({where:'self',object:(draft.job.objects.find(o=>o.camera)||{id:''}).id}),fields:[['object','camera']]},
  light:{label:'Another light (night, evening, alarm, frost, gloom; own: the game\'s own)',make:()=>({light:'night',seconds:L.LightOver}),fields:[['light','text',16],['seconds','int',0,L.LightOverMax]]},
  alarm:{label:'Alarm the MULE camps (enemies)',make:()=>({}),fields:[]},
  mules_to:{label:'MULEs go east (enemies)',make:()=>({east:20}),fields:[['east','int',1,L.MulesEastMax]]},
@@ -834,6 +848,7 @@ function actionForm(j,t,a,i){
   else if(type==='behaviour'){const k=E.SPAWN_KINDS.find(x=>x.name===a.spawn);
    parts.push(sel(E.BEHAVIOURS.filter((b,n)=>k&&(k.behaviours&(1<<n))),a.behaviour,v=>edit2(x=>{x.behaviour=v;})));}
   else if(type==='piece')parts.push(sel(ids(j.objects.filter(o=>o.moves)),a.object,v=>edit2(x=>{x.object=v;})));
+  else if(type==='camera')parts.push(sel(ids(j.objects.filter(o=>o.camera)),a.object,v=>edit2(x=>{x.object=v;})));
   else if(type==='stage')parts.push(sel(ids(j.stages),a.stage,v=>edit2(x=>{x.stage=v;})));
   else if(type==='place')parts.push(place(a.at,v=>edit2(x=>{x.at=v;})));}
  if(a.options&&Object.keys(a.options).length)parts.push(h('span',{class:'hint'},' ('+Object.keys(a.options).length+' trap options kept; edit them in Strandbox)'));
@@ -894,7 +909,7 @@ function renderMap(){
  j.checkpoints.forEach((c,i)=>{const [px,py]=at(c.at[0],c.at[2]);map.append(s('circle',{cx:px,cy:py,r:c.radius*v.scale,class:'jezone'}),s('text',{x:px+6,y:py-6,class:'jelabel'},c.id+' '+c.name),handle('checkpoint',c.id,i,c.at[0],c.at[2],5,'jecp',c.id+' '+c.name));});
  {const [px,py]=at(j.start.at[0],j.start.at[2]);map.append(s('circle',{cx:px,cy:py,r:j.start.radius*v.scale,class:'jezone'}),handle('start','',0,j.start.at[0],j.start.at[2],7,'jestart','Start'),s('text',{x:px+9,y:py+4,class:'jelabel'},'Start'));}
  if(j.finish){const [px,py]=at(j.finish.at[0],j.finish.at[2]);map.append(s('circle',{cx:px,cy:py,r:j.finish.radius*v.scale,class:'jezone'}),handle('finish','',0,j.finish.at[0],j.finish.at[2],7,'jefinish','Finish'),s('text',{x:px+9,y:py+4,class:'jelabel'},'Finish'));}
- for(const o of j.objects)if(o.person)map.append(handle('person',o.id,0,o.at[0],o.at[2],5,'jestart',o.name||o.id));
+ for(const o of j.objects)if(o.person)map.append(handle('person',o.id,0,o.at[0],o.at[2],5,'jestart',o.name||o.id));else if(o.camera)map.append(handle('camera',o.id,0,o.at[0],o.at[2],5,'jefinish',o.name||'Camera '+o.id));
  for(const t of j.triggers)t.actions.forEach((a,i)=>{if(a.at)map.append(handle('trap',t.id,i,a.at[0],a.at[2],5,'jetrap',t.id+': '+a.kind+(a.spawn?' '+a.spawn:'')+(a.boss?' '+a.boss:'')),
   s('text',{x:at(a.at[0],a.at[2])[0]+7,y:at(a.at[0],a.at[2])[1]+3,class:'jelabel'},t.id+' '+a.kind));});
  map.append(s('text',{x:990,y:592,class:'jelabel','text-anchor':'end'},'scale bar: '+step+' m grid'));}
@@ -1024,6 +1039,12 @@ function peoplePanel(j){   // whom one can talk to: words are written more easil
   parts.push(row('Calls out',txt(t.call,v=>set(x=>{x.talk.call=v.trim();}),60)),btn('Delete',()=>done(draft.remove('person',o.id))));p.push(h('div',{class:'jeitem'},...parts));});
  p.push(btn('Somebody at the start',()=>edit(x=>{if(x.objects.filter(o=>o.person).length>=40)return {error:'at most 40 people'};x.objects.push({id:E.freshId(x,'p'),name:'',group:'',person:'person:prepper',at:[x.start.at[0]+3,x.start.at[1],x.start.at[2]],yaw:270,lift:0,looks:true,pose:'',talk:{lines:[],answers:[],call:''}});})));
  return section('people','People ('+j.objects.filter(o=>o.person).length+')',...p);}
+function camerasPanel(j){   // placed best in the game, where one sees what they show; what is said under them is written more easily here
+ const p=[h('p',{class:'hint'},'For some seconds the picture is what a camera sees. One that nothing shows is part of the opening: whoever comes to the start sees it. Place them in the game, from the air.')];
+ j.objects.forEach((o,i)=>{if(!o.camera)return;const set=fn=>edit(x=>{fn(x.objects[i]);return {};}),by=j.triggers.filter(t=>t.actions.some(a=>a.kind==='show'&&a.object===o.id)).map(t=>t.id);
+  p.push(h('div',{class:'jeitem'},h('strong',{},o.id+' '),h('span',{},by.length?'shown by '+by.join(', '):'part of the opening'),place(o.at,v=>set(x=>{x.at=v;})),h('span',{},' looks to '),num(o.yaw,0,359,v=>set(x=>{x.yaw=v;})),h('span',{},'°, up '),num(o.tilt,-89,89,v=>set(x=>{x.tilt=v;})),h('span',{},'°'),
+   row('Words',h('textarea',{rows:2,maxlength:160,value:o.text,on:{change:ev=>set(x=>{x.text=ev.target.value.replace(/\s+/g,' ').trim();})}})),num(o.seconds,2,20,v=>set(x=>{x.seconds=v;})),h('span',{},' s '),sel(E.GLIDES,o.move,v=>set(x=>{x.move=v;})),h('span',{},' lens '),sel(E.LENSES,o.lens,v=>set(x=>{x.lens=v;})),btn('Delete',()=>done(draft.remove('camera',o.id)))));});
+ return section('cameras','Cameras ('+j.objects.filter(o=>o.camera).length+')',...p);}
 function stagesPanel(j){
  const p=[btn('One stage: reach the checkpoints',()=>{const r=draft.deriveStage();state.message=r.error||'';render();}),h('span',{class:'hint'},' reach every checkpoint in order, then follow the route (replaces stage s1)')];
  for(const st of j.stages){const parts=[h('strong',{},'Stage '+st.id+' '),chk(st.any,on=>edit(x=>{x.stages.find(k=>k.id===st.id).any=on;}),'done when any one objective is done')];
@@ -1041,7 +1062,7 @@ function triggersPanel(j){
   chk(t.once,on=>edit(x=>{const k=x.triggers.find(y=>y.id===t.id);k.once=on;k.every=on?0:30;}),'only once'),t.once?null:h('span',{},' every s ',num(t.every,L.EveryMin,3600,v=>edit(x=>{x.triggers.find(k=>k.id===t.id).every=v;})))];
   t.actions.forEach((a,i)=>parts.push(actionForm(j,t,a,i)));
   parts.push(sel(Object.keys(ACTIONS).map(k=>[k,ACTIONS[k].label]),state.newAction,v=>{state.newAction=v;}),btn('Add action',()=>edit(x=>{const k=x.triggers.find(y=>y.id===t.id);
-   if(k.actions.length>=L.ActionsMax)return {error:'at most 8 actions in a trigger'};if(state.newAction==='move'&&!x.objects.some(o=>o.moves))return {error:'no piece of scenery moves in this job'};k.actions.push(Object.assign({kind:state.newAction,where:'self'},ACTIONS[state.newAction].make(state.newAction==='stage'?x:mid())));})),
+   if(k.actions.length>=L.ActionsMax)return {error:'at most 8 actions in a trigger'};if(state.newAction==='move'&&!x.objects.some(o=>o.moves))return {error:'no piece of scenery moves in this job'};if(state.newAction==='show'&&!x.objects.some(o=>o.camera))return {error:'there is no camera in this job'};k.actions.push(Object.assign({kind:state.newAction,where:'self'},ACTIONS[state.newAction].make(state.newAction==='stage'?x:mid())));})),
    btn('Delete trigger',()=>done(draft.remove('trigger',t.id))));
   p.push(h('div',{class:'jeitem'},...parts));}
  p.push(btn('Add a trigger',()=>edit(x=>{if(x.triggers.length>=L.TriggersMax)return {error:'at most 500 triggers'};
@@ -1084,7 +1105,7 @@ function render(){
    h('span',{class:'hint'},(pp.errors.concat(pp.warnings))[0]||'')]));}
  const problemText=problem(),issue=policyIssue();
  statusLine.replaceChildren(...some([h('span',{},problemText?'! '+problemText:('"'+j.name+'" reads correctly.')+(issue?' This server would refuse it: '+issue+'.':'')),state.message?h('span',{class:'hint'},' '+state.message):null]));
- panels.replaceChildren(jobPanel(j),placesPanel(j),areasPanel(j),peoplePanel(j),stagesPanel(j),triggersPanel(j),rulesPanel(j),sharePanel(j));
+ panels.replaceChildren(jobPanel(j),placesPanel(j),areasPanel(j),peoplePanel(j),camerasPanel(j),stagesPanel(j),triggersPanel(j),rulesPanel(j),sharePanel(j));
  renderMap();}
 root.append(h('p',{class:'hint'},'Draw a job on the map and publish it to this server. Click to place with the chosen tool, drag to pan, scroll to zoom; with Select, drag a place or corner to move it. X is east and N north, as on the world map; the job is checked with the same rules the server applies.'),
  toolbar,polygonBar,map,statusLine,panels);

@@ -43,7 +43,8 @@ struct Buttons {      // held now                                          contr
 enum class Link : uint8_t { No, On, Off };   // what the copy button does on the thing pointed at: nothing of this, the enemy comes when someone gets to the place, no more
 // Where a ring floats that is in the hand, or the one being carried: it needs no ground to be pointed at (gate.h ahead).
 struct Air { bool on=false;Point at;unsigned yaw=0,tilt=0,up=0; };
-struct Aim { bool found=false;Point at,from;std::string thing;Link link=Link::No;bool beaten=false,moves=false;Air air={}; };   // moves: one of the two is a piece of scenery that moves, and would do so when the other says
+struct Aim { bool found=false;Point at,from;std::string thing;Link link=Link::No;bool beaten=false,moves=false;Air air={};bool films=false,stays=false; };   // films: one of the two is a camera; stays: what is pointed at is not moved by dragging it (a camera)
+        // moves: one of the two is a piece of scenery that moves, and would do so when the other says
       // thing: the id of what is pointed at, "" none
 struct Setting { std::string less,more,write={}; };   // the edit lines one step down and up ("" at the end of the range)
 struct Seen { size_t chosen=0;std::string first;std::vector<Setting> settings;std::string words="name";bool grouped=false;size_t enemies=0;bool row=false; };   // what is chosen now, its first thing and its settings; words: what N writes; row: one thing, or a row, that can go on to a point
@@ -71,6 +72,7 @@ public:
     std::string held() const;
     // Which way a piece of scenery stands when it is placed: its front to him, in steps of 15 degrees.
     static int facing(const Aim&);
+    static bool once(const std::string& id);static std::string view(const Aim&);   // "X Y Z YAW TILT": where he looks from, and which way
     // The things of the player's own (kits.h, their ids "kit:..."), on the shelf after the first. Deleted there with the delete button, pressed twice: a line "forget ID"; the saved jobs on the last shelf too.
     static constexpr const char* Mine="My things";
     void mine(std::vector<Item> items);

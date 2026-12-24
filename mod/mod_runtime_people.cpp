@@ -33,7 +33,7 @@ struct Runtime::People {
     std::string near,with;size_t line=0;bool up=false,key=false;uint64_t shownAt=0,padAt=0;std::string last;unsigned answer=0;   // whom he can talk to; whom he talks to, at which line, and whether it is on the screen
     // A talk with a camera of its own: where that stands, and since when it goes there and back.
     struct View { mod::talkview::Talk talk;mod::flycam::View from,shot;std::array<double,3> face{};double metres=2;uint64_t at=0,over=0;bool nods=false;uint32_t held=~0u;std::string who; };
-    std::optional<View> view;bool locked=false;uint64_t unlockBy=0,quietFrom=0;   // the game's controls, until nothing is held down any more
+    std::optional<View> view;
     std::array<double,3> faceOf(const One& o) const {std::array<double,3> p=o.at.position;for(size_t r=0;r<3;++r)for(size_t i=0;i<3;++i)p[i]+=o.eyes[r]*double(o.at.rotation[3*r+i]);return p;}
 };
 // Whom the job has, and the one in a builder's hand.
@@ -57,8 +57,7 @@ void Runtime::peopleWant(const mod::jobs::Job* job){
         if(!o.on.empty()){if(const auto* is=moversIs(o.on))o.at=mod::motion::from(*is,o.rel);else o.on.clear();}}}
 void Runtime::tickPeople(uint64_t now){
     if(!sampler)return;
-    talkingNow.store(people&&(people->view||people->locked),std::memory_order_relaxed);
-    if(people&&people->locked&&!people->view){auto& v=*people;if(talkKeys())v.quietFrom=now;if(now>=v.quietFrom+250||now>=v.unlockBy){if(flyLock.give)flyLock.give();v.locked=false;}}
+    tickFilm(now);tickSceneLock(now);
     if(!people){people=std::make_shared<People>();animHookUp();}                              // the hook goes in at the start, never in the middle of a game
     auto& v=*people;const mod::jobs::Job* job=nullptr;using S=mod::jobs::State;
     if(editor&&editor->active())job=&editor->draft();else if(jobGlue&&jobGlue->runner()){const auto st=jobGlue->runner()->state();if(st!=S::Finished&&st!=S::Failed&&st!=S::Abandoned)job=&jobGlue->runner()->job();}
@@ -77,7 +76,7 @@ void Runtime::tickPeople(uint64_t now){
     if(!v.bodies)return;
     v.porter=anchor.entity;v.tickAt=now;
     // The nearest of them, and no more different ones than the game has room for beside its own.
-    const auto from=flyEditing?flycamView.at:anchor.pose.position;std::vector<std::pair<double,People::One*>> l;for(auto& [id,o]:v.all){const double d=apart(o.at.position,from);if(d<=(o.made?KeptMetres:SeenMetres)||o.hand)l.push_back({o.hand?0:d,&o});}
+    const auto from=flyEditing||(filmOn()&&flycamCamera&&flycamCamera->held())?flycamView.at:anchor.pose.position;std::vector<std::pair<double,People::One*>> l;for(auto& [id,o]:v.all){const double d=apart(o.at.position,from);if(d<=(o.made?KeptMetres:SeenMetres)||o.hand)l.push_back({o.hand?0:d,&o});}
     std::sort(l.begin(),l.end(),[](auto& a,auto& b){return a.first<b.first;});std::set<uint8_t> kinds;std::vector<mod::charbody::Want> wants;for(auto& [id,o]:v.all)o.made=false;
     if(!away&&!loading)for(auto& [d,o]:l){if(wants.size()>=AtOnce)break;if(!kinds.count(o->body)&&kinds.size()>=KindsAtOnce)continue;kinds.insert(o->body);
         mod::charbody::Want w;w.player=o->key;w.id=o->body;w.at=o->at;wants.push_back(w);o->made=true;}
@@ -169,7 +168,7 @@ uint32_t Runtime::talkKeys() const {
 // False: not here, the game's own dialogue then.
 bool Runtime::talkBegin(uint64_t now){
     auto& v=*people;const auto i=v.all.find(v.near);const auto* run=jobGlue?jobGlue->runner():nullptr;
-    if(i==v.all.end()||!run||!config.overlay||!mod::overlay::drawing()||flyEditing||tourAt||!flycamReady()||!flycamApis.stack.available()||(flycamCamera&&flycamCamera->held())||!i->second.measured)return false;
+    if(i==v.all.end()||!run||!config.overlay||!mod::overlay::drawing()||flyEditing||tourAt||filmOn()||!flycamReady()||!flycamApis.stack.available()||(flycamCamera&&flycamCamera->held())||!i->second.measured)return false;
     const auto me=anchorNow();if(!me.pose.available)return false;
     auto t=run->says(v.near);if(!t.any())return false;
     const auto face=v.faceOf(i->second);const auto& p=me.pose.position;
@@ -177,13 +176,12 @@ bool Runtime::talkBegin(uint64_t now){
     const auto shot=mod::talkview::shot(face,{p[0],p[1],p[2]+1.62},face[2]-i->second.at.position[2],free);if(!shot){note("PEOPLE there is no room for a camera here\n");return false;}
     std::string why;flyBlood.reset();flyBloodAt=0;if(!flycamStart(std::nullopt,why)){note(("PEOPLE no camera for the talk: "+why+"\n").c_str());return false;}
     for(auto& l:t.lines)l=common::tongue::say(l);for(auto& a:t.answers)a=common::tongue::say(a);
-    if(!flyLock.take&&sampler)flyLock=mod::dialog::nativeLock(*sampler,0x4d464c59);
-    if(!v.locked)v.locked=flyLock.take&&flyLock.take();
+    sceneLock(now);
     v.view.emplace();auto& w=*v.view;w.talk=mod::talkview::Talk(t.lines,t.answers,now+mod::talkview::InMs*3/5);w.from=flycamView;w.shot=*shot;w.face=face;w.metres=apart(face,shot->at);w.at=now;w.who=i->second.name;
     v.with=v.near;v.near.clear();v.shownAt=now;cardsAt=0;note(("PEOPLE he talks to "+v.with+"\n").c_str());return true;}
 void Runtime::talkTick(uint64_t now){
     auto& v=*people;auto& w=*v.view;const auto* run=jobGlue?jobGlue->runner():nullptr;const bool held=flycamCamera&&flycamCamera->held();
-    const auto done=[&](const char* why){if(flycamCamera&&flycamCamera->held())flycamStop(why);v.view.reset();v.with.clear();v.shownAt=now;v.key=true;cardsAt=0;v.unlockBy=now+4000;v.quietFrom=now;};
+    const auto done=[&](const char* why){if(flycamCamera&&flycamCamera->held())flycamStop(why);v.view.reset();v.with.clear();v.shownAt=now;v.key=true;cardsAt=0;};
     if(w.over){if(!held||now>=w.over+mod::talkview::OutMs)done("the talk is over");return;}
     const bool runs=run&&run->state()==mod::jobs::State::Running&&!flyEditing;
     if(const char* why=!held?"the camera was taken":!runs?"the job is over":!v.all.count(v.with)?"nobody is there any more":flyHurt(now)?"he is being hurt":!inWorldNow()?"not in play":nullptr){note(("PEOPLE the talk with "+v.with+" ends: "+why+"\n").c_str());done(why);return;}
@@ -220,5 +218,5 @@ bool Runtime::peoplePaint(mod::overlay::Scene& scene){
         mod::overlay::Label l;l.at={at[0],at[1],at[2]+std::max(1.,o.height)+.12};l.text=o.name;l.sub=run->heardOut(id)?std::string():o.talk.call;l.color=wanted?0xffffe08b:0xffe8dfd6;l.icon=mod::icons::Message;if(!o.talk.any())l.icon=0;l.weight=v.near==id?2:wanted?1:0;scene.labels.push_back(std::move(l));any=true;}
     if(!v.near.empty()){scene.keys.push_back({pad?"Y":keyName(config.passengerKey),"Talk"});any=true;}
     return any;}
-void Runtime::peopleEnd(){if(people){if(people->view){if(flycamCamera&&flycamCamera->held())flycamStop("the job is over");people->view.reset();people->unlockBy=mod::nowMs()+4000;}if(people->bodies)people->bodies->clear();people->all.clear();people->with.clear();}}
+void Runtime::peopleEnd(){if(people){if(people->view){if(flycamCamera&&flycamCamera->held())flycamStop("the job is over");people->view.reset();}if(people->bodies)people->bodies->clear();people->all.clear();people->with.clear();}}
 }

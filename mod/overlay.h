@@ -57,8 +57,10 @@ struct Wheel { bool on=false;std::string key;std::vector<std::string> words;int 
 struct Fire { double hit=0,hurt=0;float turn=0,part=0; };   // in a shoot-out, at clock(): when a round of his was at somebody; when one hit him, from which side (radians, right of the way he looks), and the part of his blood it cost
 // Somebody of a job speaks to him (talkview.h): the line, written letter by letter from `at` (clock()) on, `when` the seconds to each of them, and what he can answer once all of it is there. alone: nothing else is drawn, as long as the camera is not back.
 struct Speech { bool on=false,alone=false;std::string who,text;uint32_t color=0xffffffff;double at=0;std::vector<float> when;std::vector<std::string> answers;int chosen=0;std::vector<std::pair<std::string,std::string>> keys; };
+// What a camera of the job shows (film.h), at clock(): the picture goes dark from..cut, is the camera's until end, and the game's again. textAt..textTo: the words under it; title: over the first of an opening.
+struct Film { bool on=false;double from=0,cut=0,end=0,textAt=0,textTo=0;std::string text,title,sub;std::vector<std::pair<std::string,std::string>> keys; };
 struct Scene {
-    Speech speech;Song song;Wheel wheel;Gauge gauge;Fire fire;
+    Film film;Speech speech;Song song;Wheel wheel;Gauge gauge;Fire fire;
     double go=0;                                           // when the start is (clock()): it is counted down to, 0 none
     bool play=false;Hint hint;Greeting greeting;Score score;Run run;std::vector<Racer> racers;                          // instead of the editor's
     std::vector<Ring> rings;std::vector<Line> lines;std::vector<Label> labels;

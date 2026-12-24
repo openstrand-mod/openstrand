@@ -1,4 +1,5 @@
 #include "flyedit.h"
+#include "shotkinds.h"
 #include "../common/utf8.h"
 #include <algorithm>
 #include <cmath>
@@ -38,11 +39,16 @@ std::string Hand::held() const {const auto* i=itemOf(item());return i&&!i->looks
 int Hand::facing(const Aim& a){
     const double x=a.from.x-a.at.x,z=a.from.z-a.at.z;if(std::hypot(x,z)<0.5)return 0;   // from right above: north
     const int d=int(std::lround(std::atan2(x,z)*180/3.14159265358979/TurnDegrees))*int(TurnDegrees);return (d+360)%360;}
+// Placed once, and what was at hand before is back: a whole job, and a camera, which stands where he looks from.
+bool Hand::once(const std::string& id){return id.rfind("start:",0)==0||id==shotkinds::Asset;}
+std::string Hand::view(const Aim& a){
+    const double x=a.at.x-a.from.x,y=a.at.y-a.from.y,z=a.at.z-a.from.z;const int yaw=(int(std::lround(std::atan2(x,z)*180/3.14159265358979))%360+360)%360,up=int(std::lround(std::atan2(y,std::hypot(x,z))*180/3.14159265358979));
+    return place(a.from)+" "+std::to_string(yaw)+" "+std::to_string(up);}
 void Hand::hold(const std::string& id){
     if(!itemOf(id))return;
     for(size_t i=0;i<bar_.size();++i)if(bar_[i]==id){slot_=i;return;}
     if(bar_.empty()){bar_.push_back(id);slot_=0;return;}
-    if(id.rfind("start:",0)==0){if(bar_[slot_].rfind("start:",0)!=0)before_=bar_[slot_];}
+    if(once(id)){if(!once(bar_[slot_]))before_=bar_[slot_];}
     bar_[slot_]=id;}
 // A press, and while it is held again and again after a moment.
 bool Hand::pressed(bool now,bool was,Repeat& r,uint64_t t) const {
@@ -136,11 +142,12 @@ Out Hand::step(const Buttons& given,const Aim& aim,const Seen& seen,uint64_t now
     // ---- The one button: place, or pick up and drag ----
     if(b.act&&!w.act){
         if(b.add){if(!aim.thing.empty())out.lines.push_back("seladd "+aim.thing);else if(seen.row&&aim.found)out.lines.push_back("row "+place(aim.at));else out.say=seen.chosen>1?"Point at a thing to choose it as well.":"Choose a thing first: Ctrl and click makes a row from it to there.";}
-        else if(!aim.thing.empty()){out.lines.push_back("sel "+aim.thing);holding_=true;floats_=aim.air.on;grabbed_=last_=floats_?hangs(aim.air):aim.at;}
+        else if(item()==shotkinds::Asset){out.lines.push_back("put "+item()+" "+view(aim));if(!before_.empty())bar_[slot_]=before_;}   // whatever he points at: that is what it shows
+        else if(!aim.thing.empty()){out.lines.push_back("sel "+aim.thing);holding_=!aim.stays;floats_=aim.air.on;grabbed_=last_=floats_?hangs(aim.air):aim.at;}
         else if(aim.air.on&&!item().empty())out.lines.push_back("put "+held()+" "+place(aim.air.at)+" "+std::to_string(aim.air.yaw)+" "+std::to_string(aim.air.tilt)+" "+std::to_string(aim.air.up));   // before him, in the air
         else if(!aim.found)out.say="Point at the ground to place it.";
         else if(!item().empty()){const auto* i=itemOf(item());out.lines.push_back("put "+held()+" "+place(aim.at)+(i&&!i->looks.empty()?" "+std::to_string(facing(aim)):std::string()));
-            if(item().rfind("start:",0)==0){if(!before_.empty())bar_[slot_]=before_;}   // a whole job: placed once, and not dragged
+            if(once(item())){if(!before_.empty())bar_[slot_]=before_;}   // a whole job: placed once, and not dragged
             else if(item().rfind("scene:",0)!=0){holding_=true;floats_=false;grabbed_=last_=aim.at;}}   // held on: it follows the aim
     }else if(b.act&&holding_&&(floats_?aim.air.on:aim.found)){
         const Point to=floats_?hangs(aim.air):aim.at;const double from=floats_?apart(to,dragging_?last_:grabbed_):route::ground(to,dragging_?last_:grabbed_);
@@ -202,12 +209,13 @@ Hand::Hints Hand::hints(const Aim& aim,const Seen& seen,bool pad) const {
     if(open_){{const auto l=cards();if(card_<l.size()&&ownFile(l[card_]->id)){key("A","Enter","take it");key("X","Delete",doomed_==l[card_]->id?"once more: it is deleted":"delete it");if(l[card_]->shelf==Share)key("LB RB","Tab","shelf");key("B","Esc","close");return h;}}key("A","Enter","take it");key("LB RB","Tab","shelf");key("","A-Z","search");key("B","Esc","close");return h;}
     const auto* i=itemOf(item());
     if(dragging_){h.action="Let go to leave it here";h.able=true;return h;}
-    if(!aim.thing.empty()){h.action="Pick up";h.able=true;}
+    if(i&&i->id==shotkinds::Asset){h.action="Place it here: it sees what you see";h.able=true;}
+    else if(!aim.thing.empty()){h.action=aim.stays?"Choose":"Pick up";h.able=true;}
     else if(!aim.found&&!aim.air.on)h.action="No ground here";
     else if(i){h.action="Place "+i->name+(i->looks.size()>1?", "+std::to_string(look()+1)+" of "+std::to_string(i->looks.size()):std::string());h.able=true;}
     if(seen.chosen){
         key("D-pad","Arrows","settings");key("LB RB","Z X","turn");
-        key("Y","C",aim.moves&&aim.link==Link::On?aim.beaten?"moves once they are beaten":"moves when someone gets there":aim.moves&&aim.link==Link::Off?"no longer told from there":aim.link==Link::On?aim.beaten?"comes once the chosen are beaten":"comes when someone gets there":aim.link==Link::Off?"no longer comes from there":"copy");
+        key("Y","C",aim.films&&aim.link==Link::On?aim.beaten?"shown once they are beaten":"shown when that happens":aim.films&&aim.link==Link::Off?"no longer shown then":aim.moves&&aim.link==Link::On?aim.beaten?"moves once they are beaten":"moves when someone gets there":aim.moves&&aim.link==Link::Off?"no longer told from there":aim.link==Link::On?aim.beaten?"comes once the chosen are beaten":"comes when someone gets there":aim.link==Link::Off?"no longer comes from there":"copy");
         key("X","Right click","delete");if(seen.words!="name")key("","N",seen.words);if(seen.enemies)key("","Ctrl Enter",seen.enemies>1?"try only these":"try only this");if(seen.chosen>1)key("","J",seen.grouped?"take apart":"join");if(seen.row&&aim.thing.empty())key("Y held","Ctrl click","a row to here");key("L3","","undo");key("","H","all keys");key("B","Esc","done");return h;}
     if(job_){key("D-pad","Arrows","change the rules");key("B","Esc","done");return h;}
     if(i&&i->looks.size()>1)key("D-pad","Arrows","another one");

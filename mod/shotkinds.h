@@ -10,8 +10,8 @@ struct Kind { const char* id;const char* title;const char* what; };
 inline constexpr Kind Moves[]={
     {"nearer","Slowly nearer","It goes toward what it looks at."},{"still","Stands still","Nothing moves but what is in the picture."},{"back","Slowly back","More and more comes into sight."},
     {"left","To the left","Past what it looks at."},{"right","To the right","Past what it looks at."},{"up","Up","It rises and looks down more and more."},{"round","Round it","In a wide curve around what it looks at."}};
-struct Glass { const char* id;const char* title;const char* what;double across; };                // across: degrees, side to side
-inline constexpr Glass Lenses[]={{"wide","Wide","A lot of the land.",84},{"normal","Normal","About as you see it now.",58},{"long","Long","From far away, close up.",26}};
+struct Glass { const char* id;const char* title;const char* what;double across; };                // across: degrees, side to side; 0 as whoever builds sees it
+inline constexpr Glass Lenses[]={{"wide","Wide","A lot of the land.",84},{"normal","Normal","As you see it now.",0},{"long","Long","From far away, close up.",26}};
 inline int move(const std::string& id){for(size_t i=0;i<sizeof Moves/sizeof *Moves;++i)if(id==Moves[i].id)return int(i);return -1;}   // -1: no such one
 inline int lens(const std::string& id){for(size_t i=0;i<sizeof Lenses/sizeof *Lenses;++i)if(id==Lenses[i].id)return int(i);return -1;}
 constexpr unsigned SecondsMin=2,SecondsMax=20,SecondsDefault=5;constexpr size_t TextMax=160,Most=40;constexpr int TiltMax=89;

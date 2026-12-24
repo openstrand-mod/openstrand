@@ -106,6 +106,20 @@ int main(){
      // Right or N on a row of words asks for them.
      {const size_t row=at("Says");for(int i=0;i<30&&t.hand.row()!=row;++i){Buttons n;n.fewer=true;t.hand.step(n,t.aim(20,0),t.seen(),now+=1000);t.hand.step({},t.aim(20,0),t.seen(),now+=1000);}CHECK(t.hand.row()==row);Buttons b;b.write=true;const auto o=t.hand.step(b,t.aim(20,0),t.seen(),now+=1000);CHECK(o.write&&o.lines.size()==1&&o.lines[0]=="set field say1");t.hand.step({},t.aim(20,0),t.seen(),now+=1000);Buttons r;r.next=true;const auto q=t.hand.step(r,t.aim(20,0),t.seen(),now+=1000);CHECK(q.write&&q.lines.size()==1&&q.lines[0]=="set field say1");}
      say("Says","");CHECK(jobs::personOf(t.e.draft(),t.e.selected()[0])->talk.lines.size()==1&&t.e.valid());}
+    // A camera is placed where he looks from, whatever he points at, once; it is linked like everything else, and it can be taken again from here.
+    {Bench t;t.e.apply("put checkpoint 300 10 0",{},1);CHECK(t.e.apply("put mule 60 10 0",{},1).ok&&t.e.apply("sel none",{},1).ok);const std::string had=t.hand.item();t.hand.hold("camera");CHECK(t.hand.item()=="camera");
+     auto aim=t.aim(60,0);aim.from={10,40,-20};aim.at={10,30,80};aim.thing=t.e.draft().objects[0].id;Buttons b;b.act=true;const auto o=t.hand.step(b,aim,t.seen(),1000);CHECK(o.lines.size()==1&&o.lines[0]=="put camera 10.00 40.00 -20.00 0 -6"&&t.hand.item()==had);t.hand.step({},aim,t.seen(),1100);
+     CHECK(t.e.apply(o.lines[0],{},1200).ok);const auto& d=t.e.draft();const auto cam=t.e.selected()[0];const auto* c=&d.objects.back();CHECK(c->camera&&c->id==cam&&c->yaw==0&&c->tilt==-6&&c->spawn.at.y==40&&jobs::formatOf(d)==6&&jobs::opening(d).size()==1&&t.e.valid());
+     auto h=t.hand.hints(aim,t.seen(),false);aim.stays=true;aim.thing=cam;t.e.apply("sel none",{},1300);h=t.hand.hints(aim,t.seen(),false);CHECK(h.action=="Choose");Buttons a;a.act=true;t.hand.step(a,aim,t.seen(),2000);aim.at.x=60;const auto drag=t.hand.step(a,aim,t.seen(),2200);CHECK(drag.lines.empty());t.hand.step({},aim,t.seen(),2300);
+     // Its picture, told by an area for each who gets there, once; by a person for whoever was told; and part of the opening again.
+     t.e.apply("put area 100 10 0",{},3000);const auto area=t.e.selected()[0];CHECK(t.e.apply("link "+cam,{},3100).ok&&jobs::opening(d).empty()&&d.triggers.back().who==jobs::Who::Each&&d.triggers.back().once&&d.triggers.back().actions[0].kind==jobs::ActionKind::Show&&scenejob::brings(d,area,cam));
+     CHECK(t.e.apply("link "+cam,{},3200).ok&&jobs::opening(d).size()==1&&!scenejob::brings(d,area,cam));t.e.apply("put folk:doctor 20 10 0",{},3300);const auto who=t.e.selected()[0];t.e.apply("set field say1",{},3400);t.e.apply("write Look over there.",{},3500);
+     CHECK(t.e.apply("link "+cam,{},3600).ok&&d.triggers.back().who==jobs::Who::First&&scenejob::brings(d,who,cam)&&t.e.valid());
+     auto row=[&](const std::string& n){for(auto& r:creator::settings(t.e))if(r.look.label==n)return r;return creator::Setting{};};t.e.apply("sel "+cam,{},3700);CHECK(row("When").look.value=="When it is told"&&row("Show it").more=="film"&&t.e.apply("film",{},3800).effect==jobeditor::Effect::Film&&t.e.apply("film",{},3800).file==cam);
+     CHECK(row("Words").write=="words"&&t.e.apply("set field words",{},3900).ok&&t.e.writing().most==shotkinds::TextMax&&t.e.apply("write Their camp.",{},4000).ok&&row("Words").look.value=="Their camp."&&d.objects[1].shot.text=="Their camp.");
+     CHECK(t.e.apply("view 1 50 2 190 12",{},4100).ok);for(auto& x:d.objects)if(x.id==cam)CHECK(x.yaw==190&&x.tilt==12&&x.spawn.at.y==50&&x.shot.text=="Their camp.");
+     t.e.apply("sel "+cam,{},4200);t.e.apply("del",{},4300);CHECK(!scenejob::brings(d,who,cam)&&t.e.valid()&&!t.e.apply("film",{},4400).ok);t.e.apply("undo",{},4500);CHECK(jobs::camerasOf(d)==1);
+     for(int i=0;i<60;++i)t.e.apply("put camera "+std::to_string(i)+" 40 0 10 -5",{},5000+i);CHECK(jobs::camerasOf(d)==shotkinds::Most&&t.e.valid());}
     // Steal the crate, whole, and the rule for it: it makes sides, it says what is missing, and it goes with them.
     {Bench t;for(auto& p:creator::parts("start:raid")){if(!p.what.empty())for(auto& l:creator::lines(p,creator::spot(p,{0,10,0},0),0))CHECK(t.e.apply(l,{},6).ok);for(auto& l:p.then)CHECK(t.e.apply(l,{},6).ok);}
      const auto& d=t.e.draft();const auto* p=jobs::pointsOf(d);CHECK(t.e.valid()&&jobs::shoots(d)&&p&&p->sides==2&&p->crate==50&&p->back==8&&d.areas.size()==2&&jobs::formatOf(d)==6);
@@ -175,7 +189,7 @@ int main(){
         Bench t;if(k.id=="patrol")t.e.apply("put mule 20 10 0",{},1);
         const auto r=t.e.apply("put "+k.id+" 60 10 0",{},2);if(!r.ok)std::printf("%s: %s\n",k.id.c_str(),r.line.c_str());CHECK(r.ok&&t.e.selected().size()==1);uint64_t now=10000;
         const size_t rows=creator::settings(t.e).size();
-        for(size_t i=0;i<rows;++i)for(int way=0;way<2;++way){const auto l=creator::settings(t.e);if(i>=l.size())break;const auto& line=way?l[i].less:l[i].more;if(line.empty())continue;
+        for(size_t i=0;i<rows;++i)for(int way=0;way<2;++way){const auto l=creator::settings(t.e);if(i>=l.size())break;const auto& line=way?l[i].less:l[i].more;if(line.empty()||line=="view")continue;   // (view: the flight puts his own view in)
             const auto x=t.e.apply(line,{},now+=5000);++turned;if(!x.ok)std::printf("%s: %s: %s\n",k.id.c_str(),line.c_str(),x.line.c_str());CHECK(x.ok&&!l[i].help.empty());}
         if(t.e.draft().objects.size()&&k.id!="patrol"){t.e.apply("put checkpoint 300 10 0",{},now+=9000);if(!t.e.valid())std::printf("%s: %s\n",k.id.c_str(),t.e.errors().empty()?"":t.e.errors()[0].c_str());CHECK(t.e.valid());}}
      CHECK(turned>250);}

@@ -110,7 +110,7 @@ void Runtime::tickHudCover(uint64_t now){
     if(!overlaySizeRead&&!modFolder.empty()){overlaySizeRead=true;overlaySize(0);}
     if(now>=tongueAt){tongueAt=now+3000;overlayLanguage();}
     if(sayUntil){const bool up=now<sayUntil;jobTelop(now,up?sayCaption:std::u16string());if(!up)sayUntil=0;}   // the lab's caption (`sky say`)
-    const bool want=config.overlay&&storyPanelUp&&(flyEditing||tourAt||talkView())&&mod::overlay::drawing()&&!chatTyping.load()&&!statusOpen&&!modKey(mod::help::Key)&&!helpHeld;
+    const bool want=config.overlay&&storyPanelUp&&(flyEditing||tourAt||talkView()||filmOn())&&mod::overlay::drawing()&&!chatTyping.load()&&!statusOpen&&!modKey(mod::help::Key)&&!helpHeld;
     if(want!=hudCoverWanted.exchange(want))note((std::string("HUD ")+(want?"out of the way":"back")+"\n").c_str());
     if(!want)hudNews.clear();
     const double t=mod::overlay::clock();hudNews.erase(std::remove_if(hudNews.begin(),hudNews.end(),[t](auto& n){return t>n.at+mod::overlay::NewsSeconds;}),hudNews.end());(void)now;}
