@@ -185,6 +185,7 @@ void Runtime::tickShots(uint64_t now){
 // A round of that player's was turned onto this one's body when it was fired: did it hit him here?
 void Runtime::shotAt(uint64_t player,const mod::shotrules::Shot& s,uint64_t now){
     namespace sh=mod::shothit;auto& st=*shotsState;const auto* run=jobGlue?jobGlue->runner():nullptr;if(!run)return;
+    if(!mod::shotsync::attackListed(mod::shotsync::liveReader(),mod::shotsync::registry(),s.attack))return;   // no weapon of the game fires such a round
     const auto h=jobGlue->hostile();sh::Facts f;f.on=jobGlue->shoots()&&h.running&&h.inWorld&&!h.down&&!inEvent&&!jobBack.left(now)&&!godmode.isOn();f.foe=run->foe(player);f.safe=h.safeZone||(st.backAt&&now<st.backAt+sh::ShelterMs);f.hitCap=h.hitCap;f.budget=h.budget;f.each=h.roundBlood;
     sh::Round r;r.weapon=s.weapon;for(size_t i=0;i<3;++i){r.from[i]=s.origin[i];r.way[i]=double(s.dir[i]);}
     if(const auto* o=shownOf(player)){const auto at=mod::puppet::fromState(o->render.state.position,o->render.state.yaw).position;r.shooter=at;f.shooterSafe=run->sheltered({at[0],at[2],at[1]});}
@@ -209,7 +210,7 @@ void Runtime::shotTest(unsigned what){
     const unsigned weapon=what/1000%256,beside=what%1000>=500,rounds=std::min(40u,what%500);const double from[3]={me.pose.position[0],me.pose.position[1],me.pose.position[2]+1.4};
     double way[3]={to[0]-from[0],to[1]-from[1],to[2]+1.1-from[2]};const double n=std::sqrt(way[0]*way[0]+way[1]*way[1]+way[2]*way[2]);if(beside){way[0]-=way[1]/n*1.5;way[1]+=way[0]/n*1.5;}
     double myRoot[3]={};float myYaw=0;bodyAt(*sampler,me.entity,myRoot,myYaw);
-    for(unsigned i=0;i<rounds;++i){mod::shotrules::Shot s;s.id=++st.nextId;s.attack=0x2A;s.weapon=uint8_t(weapon);s.speed=900;s.target=who;for(int k=0;k<3;++k){s.origin[k]=from[k];s.dir[k]=float(way[k]/n);}mod::shotsync::anchorShot(s,myRoot,myYaw);if(st.out.size()<ShotsState::OutMax)st.out.push_back(s);}
+    for(unsigned i=0;i<rounds;++i){mod::shotrules::Shot s;s.id=++st.nextId;s.attack=1;s.weapon=uint8_t(weapon);s.speed=900;s.target=who;for(int k=0;k<3;++k){s.origin[k]=from[k];s.dir[k]=float(way[k]/n);}mod::shotsync::anchorShot(s,myRoot,myYaw);if(st.out.size()<ShotsState::OutMax)st.out.push_back(s);}
     st.atClock=mod::overlay::clock();char b[160];std::snprintf(b,sizeof b,"SHOTTEST %u rounds of weapon %u at %llu, %.0f m away%s\n",rounds,weapon,(unsigned long long)who,least,beside?", beside him":"");note(b);}
 // For the picture: his hits and theirs.
 bool Runtime::shotPaint(mod::overlay::Scene& scene) const {
