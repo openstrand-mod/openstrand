@@ -143,7 +143,7 @@ std::vector<Kind>& table(){
             {"start:tar","The floor is tar","Half a minute, then all the ground is tar. Slabs of road in the sky, leaps from one to the next. The last one standing wins.","Wild",Drop,Ice,"Begin with"},
             {"start:flood","Outrun the tar","A wave of tar comes from the start and does not stop. Trikes, four checkpoints, and no way back.","Wild",Drop,Ice,"Begin with"},
             {"start:ride","Ride the whale","A whale to climb on, and five gates in the air. Whoever is quickest flies it, the others sit behind.","Wild",Whale,Ice,"Begin with"},
-            {"start:monster","One of you is the titan","One player becomes the titan. The others have ten minutes to bring it down.","Wild",Titan,Ice,"Begin with"},
+            {"start:monster","One of you is the titan","One player becomes the titan. The others find launchers and grenades at the start, and have ten minutes to bring it down.","Wild",Titan,Ice,"Begin with"},
             {"start:giant","One giant against all","Whoever starts it is five times as large, the others are small. Stay out from under those feet. The last one standing wins.","Wild",People,Ice,"Begin with"},
             {"start:cannon","Cannonballs","Three cannons, three landing places. Whoever misses walks.","Wild",Mortar,Ice,"Begin with"},
             {"start:train","The long train","One truck, ten floating wagons, and bends. The delivery is not the hard part.","Wild",Truck,Ice,"Begin with"},
@@ -153,7 +153,7 @@ std::vector<Kind>& table(){
             {"start:waves","Last stand","A watchtower, a shelter, and MULEs who keep coming.","",Mule,Ice,"Begin with"},
             {"start:heist","Heist","The cargo is in their camp. Get in, get it, get out.","",Crate,Ice,"Begin with"},
             {"start:dead","Through the BTs","One small crate, and the dead between you and its place.","",Bt,Ice,"Begin with"},
-            {"start:boss","Boss fight","A titan, a shelter to hide in, and points for beating it.","Boss",Titan,Ice,"Begin with"},
+            {"start:boss","Boss fight","A titan, launchers at the start, a shelter to hide in, and points for beating it.","Boss",Titan,Ice,"Begin with"},
             {"start:surprise","Surprise me","No idea yet? A new job every time, to play as it is or to change.","New",Star,Ice,"Begin with"},
             {"checkpoint","Checkpoint","A place to reach, in the order you place them.","",Pin,Ice,"The job"},{"finish","Delivery point","Where the cargo goes.","",Delivery,Ice,"The job"},
             {"gate","Sky gate","A ring in the air that everyone has to go through. It floats before you: fly the course and leave one at every turn.","Wild",Hoop,Ice,"The job"},
@@ -167,7 +167,7 @@ std::vector<Kind>& table(){
             {"scene:square","Bombed square","Broken house fronts, rubble, and soldiers in it.","",Ruin,Mint,"Scenes"}};
         constexpr uint32_t Crates[]={rgb(0xF2C14E),rgb(0xF2A33C),rgb(0xB9C7D6),rgb(0xE6DCC8),rgb(0x9BD770),rgb(0xD49BE8),rgb(0xF6E27A)};size_t n=0;
         auto add=[&](const std::string& id,const std::string& name,const char* shelf,uint32_t tint){const auto* t=textOf(id);k.push_back({id,name,t?t->text:"",t?t->tag:"",t?t->icon:uint16_t(Blank),tint,shelf});};
-        for(auto& c:cargokinds::Kinds)add(c.name,c.title,c.shelf,!c.own()?Crates[n++%7]:c.shelf==cargokinds::Arms?Clay:Mint);
+        for(auto& c:cargokinds::Kinds)add(c.name,c.title,c.shelf,!c.own()?Crates[n++%7]:c.arms()?Clay:Mint);
         for(auto& c:vehiclekinds::Kinds)add(c.name,c.title,"Vehicles",Mint);
         for(auto& c:forcekinds::Kinds)add(c.name,c.title,"Forces",Violet);
         for(auto& c:buildkinds::Kinds)if(std::string(c.name)!="ladder")add(c.name,c.title,"Structures",Clay);   // a ladder set down like this is not to be seen (live bld1)
@@ -348,6 +348,7 @@ std::vector<Part> surprise(uint32_t number){
     if(about==0){   // a delivery: cargo here, a place there, two to four things between
         const int far=rnd(170,320),side=rnd(-90,90),between=rnd(2,4);put("start",0,0);for(int i=0,n=rnd(1,4);i<n;++i)put(pickOf({"resins_small","resins","metals","ceramics","chemicals","special_alloys","chiral_crystals"}),6,-3+3*i);
         if(chance(70))put(pickOf({"truck","trike"}),2,14);
+        if(chance(50))put(pickOf({"floating_carrier","speed_skeleton","terrain_skeleton","power_skeleton","bola_gun","stun_bombs"}),2,-9);
         for(int i=1;i<=between;++i){const double t=double(i)/(between+1);danger(far*t,side*t+rnd(-35,35),1+i/2);}
         if(chance(60))put("shelter",far*.5,side*.5+rnd(25,45));if(chance(35))put("jump_ramp",far*.35,side*.35);
         if(chance(35))around(v,"street",far*.4,side*.4);else for(int i=0,n=rnd(1,3);i<n;++i)wreck(far*(.2+.25*i),side*(.2+.25*i)+rnd(-12,12));
@@ -361,9 +362,9 @@ std::vector<Part> surprise(uint32_t number){
         for(int i=0,n=rnd(2,4);i<n;++i)put(pickOf({"shelter","watchtower","generator"}),rnd(-30,40),rnd(-80,80),{"set yaw "+std::to_string(15*rnd(0,23))});if(chance(60))around(v,"yard",-16,0);else ring(v,0,0,15,6);if(chance(50))put("truck",-60,16);if(chance(45))put(pickOf({"storm","timefall"}),0,0,{"set size 150"});if(chance(40))danger(45,rnd(-60,60),1);
         rules.push_back(chance(50)?"set mode hostile":"set mode race");if(teams)rules.push_back("set teams 2");rules.push_back("set points "+std::to_string(50*rnd(2,5)));rules.push_back("set minutes 10");}
     else if(about==3){   // something large to beat, with a place to hide
-        put("start",-80,0);put(pickOf({"titan","whale","quad","octopus"}),0,0);put("shelter",-65,-18);const bool power=chance(60);if(power)put("generator",-65,16);if(!power||chance(50))put("watchtower",-50,rnd(-40,40));for(int i=0,n=rnd(3,6);i<n;++i)stand(chance(70)?"mnmd_rbbl_b104_c001":"ruin_wall_p002",rnd(-50,40),(i&1?1:-1)*rnd(22,48),15*rnd(0,23));if(chance(40))danger(-10,rnd(-60,60),1);rules.push_back("set points 100");rules.push_back("set minutes 15");}
+        put("start",-80,0);put(pickOf({"titan","whale","quad","octopus"}),0,0,{"set opt.life 40"});put("hematic_grenades",-73,0,{"set count 4","set refill 30"});put(pickOf({"rocket_launcher","quad_launcher","grenade_launcher","rifle"}),-73,-7,{"set count 2","set refill 60"});put("blood_bag",-79,8,{"set count 3","set refill 60"});put("shelter",-65,-18);const bool power=chance(60);if(power)put("generator",-65,16);if(!power||chance(50))put("watchtower",-50,rnd(-40,40));for(int i=0,n=rnd(3,6);i<n;++i)stand(chance(70)?"mnmd_rbbl_b104_c001":"ruin_wall_p002",rnd(-50,40),(i&1?1:-1)*rnd(22,48),15*rnd(0,23));if(chance(40))danger(-10,rnd(-60,60),1);rules.push_back("set points 100");rules.push_back("set minutes 15");}
     else{   // they keep coming
-        put("start",0,0);put("watchtower",8,-14);put("shelter",4,14);if(chance(70))ring(v,0,0,20,rnd(5,8));
+        put("start",0,0);put("watchtower",8,-14);put("shelter",4,14);if(chance(70))ring(v,0,0,20,rnd(5,8));put(pickOf({"rifle_rubber","bola_gun","shotgun_riot"}),4,3,{"set refill 60"});put("stun_bombs",-4,3,{"set count 3","set refill 45"});
         for(int i=0,n=rnd(2,3);i<n;++i){const double turn=6.2831853*i/n+rnd(-30,30)*.01,r=rnd(75,110);const std::string who=pickOf({"mule","demens","soldier","soldier_ww2"});const auto* k=spawnkinds::find(who);const bool comes=k&&spawnkinds::allows(*k,spawnkinds::Behaviour::Toward);
             put(who,r*std::cos(turn),r*std::sin(turn),{"set count "+std::to_string(rnd(2,4)),"set opt.wave.count "+std::to_string(rnd(2,5)),"set opt.wave.every "+std::to_string(15*rnd(2,5)),comes?"set behaviour toward":"set behaviour roam"});
             if(!comes)for(double f:{.5,.1})put("patrol",r*f*std::cos(turn),r*f*std::sin(turn),f<.2?std::vector<std::string>{"set route once"}:std::vector<std::string>{});}
@@ -384,7 +385,7 @@ std::vector<std::string> lines(const Part& p,const jobs::Point& on,double headin
     return v;}
 namespace {
 std::vector<Part> bare(const std::string& id){
-    if(id=="start:delivery")return {{"start",0,0,{}},{"resins_small",6,-3,{}},{"resins",6,0,{}},{"metals",6,3,{}},{"truck",2,12,{}},{"mule",60,-12,{"set count 2"}},{"mule",70,14,{}},{"finish",120,0,{"set size 15"}},{"",0,0,{"sel none"}}};
+    if(id=="start:delivery")return {{"start",0,0,{}},{"floating_carrier",2,-7,{}},{"resins_small",6,-3,{}},{"resins",6,0,{}},{"metals",6,3,{}},{"truck",2,12,{}},{"mule",60,-12,{"set count 2"}},{"mule",70,14,{}},{"finish",120,0,{"set size 15"}},{"",0,0,{"sel none"}}};
     if(id=="start:race")return {{"start",0,0,{}},{"trike",5,-4,{}},{"trike",5,4,{}},{"checkpoint",60,20,{}},{"checkpoint",120,-20,{}},{"checkpoint",180,25,{}},{"checkpoint",240,0,{"set size 15"}},{"",0,0,{"sel none","set mode race"}}};
     if(id=="start:sky"){   // up, once round to the right, and home
         std::vector<Part> l{{"start",0,0,{}},{"truck",14,0,{"set jets 30","set wings 1"},0}};auto gate=[&](double ahead,double aside,int turn,int up){l.push_back({scene::Gate,ahead,aside,{"set size 16"},turn,up*10});};
@@ -397,7 +398,7 @@ std::vector<Part> bare(const std::string& id){
     if(id=="start:ride"){   // out over the plain, round and back over their heads
         std::vector<Part> l{{"start",0,0,{}},{"whale",70,0,{"set opt.lead ride"}}};auto gate=[&](double ahead,double aside,int turn,int up){l.push_back({scene::Gate,ahead,aside,{"set size 28"},turn,up*10});};
         gate(230,0,0,34);gate(390,90,60,55);gate(400,280,120,70);gate(220,350,200,50);gate(70,230,240,40);l.push_back({"finish",0,60,{"set size 40"}});l.push_back({"",0,0,{"sel none"}});return l;}
-    if(id=="start:monster")return {{"start",-90,0,{}},{"titan",0,0,{"set opt.lead boss","set goal 1"}},{"shelter",-80,-18,{}},{"watchtower",-60,30,{}},{std::string(scenerykinds::Prefix)+"mnmd_rbbl_b104_c001",-45,-20,{}},{std::string(scenerykinds::Prefix)+"ruin_wall_p002",-38,18,{}},{std::string(scenerykinds::Prefix)+"mnmd_rbbl_b104_c001",-20,45,{}},{"",0,0,{"sel none","set minutes 10"}}};
+    if(id=="start:monster")return {{"start",-90,0,{}},{"titan",0,0,{"set opt.lead boss","set opt.life 20","set goal 1"}},{"quad_launcher",-83,9,{"set count 2","set refill 60"}},{"rocket_launcher",-83,-9,{"set count 2","set refill 60"}},{"hematic_grenades",-82,0,{"set count 4","set refill 30"}},{"blood_bag",-89,10,{"set count 4","set refill 60"}},{"hematic_grenades",-40,30,{"set count 4","set refill 30"}},{"blood_bag",-38,-34,{"set count 3","set refill 60"}},{"shelter",-80,-18,{}},{"watchtower",-60,30,{}},{std::string(scenerykinds::Prefix)+"mnmd_rbbl_b104_c001",-45,-20,{}},{std::string(scenerykinds::Prefix)+"ruin_wall_p002",-38,18,{}},{std::string(scenerykinds::Prefix)+"mnmd_rbbl_b104_c001",-20,45,{}},{"",0,0,{"sel none","set minutes 10"}}};
     if(id=="start:giant")return {{"start",0,0,{"set size 20"}},{"shelter",45,-30,{}},{"shelter",70,40,{}},{"watchtower",95,-10,{}},{std::string(scenerykinds::Prefix)+"mnmd_rbbl_b104_c001",60,5,{}},{std::string(scenerykinds::Prefix)+"ruin_wall_p002",30,35,{}},{std::string(scenerykinds::Prefix)+"natr_rock_lugh_b003_c001",85,20,{}},{std::string(scenerykinds::Prefix)+"natr_rock_lugh_b003_c001",40,-60,{}},
         {"",0,0,{"sel none","set mode race","set body 60","set giant 500","set deaths 0","set outlast 1","set leap 40"}}};
     if(id=="start:cannon"){
@@ -406,11 +407,11 @@ std::vector<Part> bare(const std::string& id){
     if(id=="start:train")return {{"start",0,0,{}},{"truck",12,0,{"set train 10"},0},{"checkpoint",140,30,{"set size 15"}},{"checkpoint",230,-60,{"set size 15"}},{"checkpoint",350,40,{"set size 15"}},{"finish",480,0,{"set size 25"}},{"",0,0,{"sel none"}}};
     if(id=="start:capture")return {{"start",-60,0,{}},{"capture",0,0,{"set size 25"}},{"shelter",0,-45,{}},{"watchtower",0,45,{}},{"storm",0,0,{"set size 150"}},{"",0,0,{"sel none","set mode race","set points 100","set minutes 10"}}};
     if(id=="start:teams")return {{"start",-90,0,{}},{"capture",0,0,{"set size 20"}},{"capture",30,-85,{"set size 15"}},{"capture",30,85,{"set size 15"}},{"shelter",-10,-30,{}},{"shelter",-10,30,{}},{"truck",-80,-14,{}},{"truck",-80,14,{}},{"",0,0,{"sel none","set mode race","set teams 2","set points 250","set minutes 10"}}};
-    if(id=="start:waves")return {{"start",0,0,{}},{"watchtower",8,-14,{}},{"shelter",4,14,{}},{"generator",-12,0,{}},{"mule",90,0,{"set count 2","set opt.wave.count 4","set opt.wave.every 45"}},{"patrol",45,4,{}},{"patrol",9,3,{"set route once"}},{"mule",-20,-90,{"set count 2","set opt.wave.count 3","set opt.wave.every 60"}},{"patrol",-12,-45,{}},{"patrol",-3,-9,{"set route once"}},{"",0,0,{"sel none","set points 100","set minutes 10"}}};
-    if(id=="start:heist")return {{"start",-20,0,{}},{"metals",120,0,{}},{"ceramics",123,4,{}},{"resins",117,-4,{}},{"watchtower",105,-18,{}},{"mule",112,10,{"set count 3","set size 14"}},{"mule",135,-12,{"set count 2"}},{"truck",85,40,{}},{"finish",-20,60,{"set size 15"}},{"",0,0,{"sel none"}}};
-    if(id=="start:dead")return {{"start",-20,0,{}},{"resins_small",-14,3,{}},{"btarea",90,0,{"set size 70"}},{"storm",90,0,{"set size 120"}},{"shelter",10,-14,{}},{"finish",190,0,{"set size 15"}},{"soldier",140,30,{"set count 4","set size 25","set comes caught","set opt.near 0"}},{"",0,0,{"sel none"}}};   // whoever BTs catch finds them around him
-    if(id=="start:ambush")return {{"start",0,0,{}},{"checkpoint",120,0,{"set size 15"}},{"mule",70,-18,{"set count 2"}},{"mule",70,18,{"set count 2"}},{"area",60,0,{"set size 20","link @2","link @3","sel none"}}};
-    if(id=="start:boss")return {{"start",-70,0,{}},{"titan",0,0,{}},{"shelter",-60,-15,{}},{"generator",-60,15,{}},{"",0,0,{"sel none","set points 100","set minutes 15"}}};
+    if(id=="start:waves")return {{"start",0,0,{}},{"watchtower",8,-14,{}},{"shelter",4,14,{}},{"generator",-12,0,{}},{"rifle_rubber",4,3,{"set refill 60"}},{"bola_gun",4,-3,{"set refill 60"}},{"stun_bombs",-4,4,{"set count 3","set refill 45"}},{"mule",90,0,{"set count 2","set opt.wave.count 4","set opt.wave.every 45"}},{"patrol",45,4,{}},{"patrol",9,3,{"set route once"}},{"mule",-20,-90,{"set count 2","set opt.wave.count 3","set opt.wave.every 60"}},{"patrol",-12,-45,{}},{"patrol",-3,-9,{"set route once"}},{"",0,0,{"sel none","set points 100","set minutes 10"}}};
+    if(id=="start:heist")return {{"start",-20,0,{}},{"bola_gun",-15,4,{}},{"smoke_grenades",-15,-4,{"set count 2"}},{"metals",120,0,{}},{"ceramics",123,4,{}},{"resins",117,-4,{}},{"watchtower",105,-18,{}},{"mule",112,10,{"set count 3","set size 14"}},{"mule",135,-12,{"set count 2"}},{"truck",85,40,{}},{"finish",-20,60,{"set size 15"}},{"",0,0,{"sel none"}}};
+    if(id=="start:dead")return {{"start",-20,0,{}},{"resins_small",-14,3,{}},{"hematic_grenades",-14,-3,{"set count 3"}},{"blood_bag",-17,-6,{"set count 2"}},{"btarea",90,0,{"set size 70"}},{"storm",90,0,{"set size 120"}},{"shelter",10,-14,{}},{"finish",190,0,{"set size 15"}},{"soldier",140,30,{"set count 4","set size 25","set comes caught","set opt.near 0"}},{"",0,0,{"sel none"}}};   // whoever BTs catch finds them around him
+    if(id=="start:ambush")return {{"start",0,0,{}},{"checkpoint",120,0,{"set size 15"}},{"mule",70,-18,{"set count 2"}},{"mule",70,18,{"set count 2"}},{"area",60,0,{"set size 20","link @2","link @3","sel none"}},{"stun_bombs",5,3,{"set count 2","sel none"}}};
+    if(id=="start:boss")return {{"start",-70,0,{}},{"titan",0,0,{"set opt.life 40"}},{"shelter",-60,-15,{}},{"generator",-60,15,{}},{"quad_launcher",-63,7,{"set count 2","set refill 60"}},{"rocket_launcher",-63,-7,{"set count 2","set refill 60"}},{"hematic_grenades",-62,0,{"set count 4","set refill 30"}},{"blood_bag",-69,8,{"set count 3","set refill 60"}},{"",0,0,{"sel none","set points 100","set minutes 15"}}};
     return {};
 }
 }

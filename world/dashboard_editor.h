@@ -21,6 +21,7 @@ const BOSSES=['catcher','octopus','quad','whale','titan','higgs','cliff'],ITEMS=
 const RULES=['corridor','no_vehicles','time_limit','min_cases','no_death','no_down','no_caught','no_fast_travel'];
 const BUILDS=['shelter','generator','postbox','watchtower','zipline','ladder','bridge_30','bridge_45','chiral_bridge','jump_ramp'];   // mod/buildkinds.h
 const CARGO=['resins_small','resins','metals','ceramics','chemicals','special_alloys','chiral_crystals'];   // mod/cargokinds.h
+const ARMS=['hematic_grenades','grenades','stun_bombs','smoke_grenades','handgun','anti_bt_handgun','rifle','rifle_rubber','shotgun','shotgun_riot','bola_gun','maser_gun','sticky_gun','grenade_launcher','rocket_launcher','quad_launcher','decoy','blood_bag','climbing_anchors','carry_ladder','pcc','floating_carrier','power_skeleton','speed_skeleton','terrain_skeleton','repair_spray'];   // the same table: arms and gear, each player's own
 const VEHICLES=['trike','truck'];   // mod/vehiclekinds.h
 const WEATHER=['timefall','storm','clear_sky'];   // mod/skykinds.h
 // mod/forcekinds.h: radius, strength, its least and most, whether it has a direction and a tilt.
@@ -227,6 +228,7 @@ function parseValue(v){
     if(f[4]){o.yaw=wholeKey(x,'yaw',w,0,359,0);if(f[5])o.tilt=wholeKey(x,'tilt',w,0,85,45);else if(has(x,'tilt'))bad(w+': only a launch pad or a cannon has a tilt');}}
    else if(WEATHER.includes(x.asset)){only(x,w,['id','asset','at','radius','name','group']);if(!has(x,'at'))bad(w+' needs at');o={id,name:'',group:'',weather:x.asset,at:point(x.at,w+'.at'),radius:wholeKey(x,'radius',w,20,500,100)};}
    else if(CARGO.includes(x.asset)){only(x,w,['id','asset','at','name','group']);if(!has(x,'at'))bad(w+' needs at');o={id,name:'',group:'',cargo:x.asset,at:point(x.at,w+'.at')};}
+   else if(ARMS.includes(x.asset)){only(x,w,['id','asset','at','count','back','name','group']);if(!has(x,'at'))bad(w+' needs at');o={id,name:'',group:'',cargo:x.asset,at:point(x.at,w+'.at'),count:wholeKey(x,'count',w,1,8,1),back:has(x,'back')&&wholeKey(x,'back',w,0,600,0)?wholeKey(x,'back',w,10,600,0):0};}
    else{only(x,w,['id','asset','count','at','behaviour','spread','options','name','group']);o=Object.assign({id,name:'',group:''},spawnOf(x,w,'asset'));}
    o.name=textKey(x,'name',w,L.NameMax,true,'');if(has(x,'group'))o.group=ident(x.group,w+'.group');j.objects.push(o);}}
  {const l=v.stages;if(!Array.isArray(l)||l.length===0||l.length>L.StagesMax)bad('stages: 1 to 32');
@@ -305,7 +307,8 @@ function parseValue(v){
  if(j.objects.filter(o=>o.vehicle).length>8)bad('objects: at most 8 vehicles');
  if(j.objects.filter(o=>o.weather).length>6)bad('objects: at most 6 of weather');
  if(j.objects.filter(o=>o.force).length>64)bad('objects: at most 64 forces');
- j.format=isWild(j)?L.Format:L.FormatPlain;
+ if(hasArms(j)&&j.objects.filter(o=>ARMS.includes(o.cargo)).length>60)bad('objects: at most 60 of arms and gear');
+ j.format=isWild(j)||hasArms(j)?L.Format:L.FormatPlain;
  if(!j.id)j.id=localId(j);
  return j;}
 // The parser's verdict on a document: {job} or {why}.
@@ -363,10 +366,11 @@ function actionJson(a){
 const authorJson=a=>'{"key":'+q(a.key)+',"name":'+q(a.name)+'}';
 const plainMachine=m=>!m||(!m.jets&&!m.wings&&!m.hover&&!m.train&&m.wheels===10);
 const powered=j=>!!(j.powers&&(j.powers.leap||j.powers.glide||j.powers.size!==100||j.powers.giant));
+const hasArms=j=>j.objects.some(o=>ARMS.includes(o.cargo));
 const isWild=j=>powered(j)||!!j.tar||j.stages.some(s=>s.objectives.some(o=>o.kind==='outlast'))||j.checkpoints.some(c=>c.gate)||j.objects.some(o=>o.force||!plainMachine(o.machine));   // mod/jobs.cpp wild: only such a job is of format 5
 const machineJson=m=>plainMachine(m)?'':',"machine":{'+[m.jets?'"jets":'+m.jets:'',m.wings?'"wings":true':'',m.hover?'"hover":true':'',m.wheels!==10?'"wheels":'+m.wheels:'',m.train?'"train":'+m.train:'',m.changes?'"changes":true':''].filter(Boolean).join(',')+'}';
 const namesJson=(o,rules)=>rules?'':(o.name?',"name":'+q(o.name):'')+(o.group?',"group":'+q(o.group):'');
-const objectJson=(o,rules)=>o.force?'{"id":'+q(o.id)+',"asset":'+q(o.force)+',"at":'+pt(o.at)+',"radius":'+o.radius+',"strength":'+o.strength+(FORCES[o.force][4]?',"yaw":'+o.yaw:'')+(FORCES[o.force][5]?',"tilt":'+o.tilt:'')+namesJson(o,rules)+'}':o.weather?'{"id":'+q(o.id)+',"asset":'+q(o.weather)+',"at":'+pt(o.at)+',"radius":'+o.radius+(rules?'':(o.name?',"name":'+q(o.name):'')+(o.group?',"group":'+q(o.group):''))+'}':o.cargo?'{"id":'+q(o.id)+',"asset":'+q(o.cargo)+',"at":'+pt(o.at)+(rules?'':(o.name?',"name":'+q(o.name):'')+(o.group?',"group":'+q(o.group):''))+'}':o.structure||o.vehicle?'{"id":'+q(o.id)+',"asset":'+q(o.structure||o.vehicle)+',"at":'+pt(o.at)+',"yaw":'+o.yaw+(o.lift?',"lift":'+o.lift:'')+(o.tilt?',"tilt":'+o.tilt:'')+machineJson(o.machine)+(rules?'':(o.name?',"name":'+q(o.name):'')+(o.group?',"group":'+q(o.group):''))+'}':'{"id":'+q(o.id)+',"asset":'+q(o.spawn)+',"count":'+o.count+',"at":'+pt(o.at)+',"behaviour":"'+o.behaviour+'","spread":'+o.spread
+const objectJson=(o,rules)=>o.force?'{"id":'+q(o.id)+',"asset":'+q(o.force)+',"at":'+pt(o.at)+',"radius":'+o.radius+',"strength":'+o.strength+(FORCES[o.force][4]?',"yaw":'+o.yaw:'')+(FORCES[o.force][5]?',"tilt":'+o.tilt:'')+namesJson(o,rules)+'}':o.weather?'{"id":'+q(o.id)+',"asset":'+q(o.weather)+',"at":'+pt(o.at)+',"radius":'+o.radius+(rules?'':(o.name?',"name":'+q(o.name):'')+(o.group?',"group":'+q(o.group):''))+'}':o.cargo?'{"id":'+q(o.id)+',"asset":'+q(o.cargo)+',"at":'+pt(o.at)+(ARMS.includes(o.cargo)?(o.count!==1?',"count":'+o.count:'')+(o.back?',"back":'+o.back:''):'')+(rules?'':(o.name?',"name":'+q(o.name):'')+(o.group?',"group":'+q(o.group):''))+'}':o.structure||o.vehicle?'{"id":'+q(o.id)+',"asset":'+q(o.structure||o.vehicle)+',"at":'+pt(o.at)+',"yaw":'+o.yaw+(o.lift?',"lift":'+o.lift:'')+(o.tilt?',"tilt":'+o.tilt:'')+machineJson(o.machine)+(rules?'':(o.name?',"name":'+q(o.name):'')+(o.group?',"group":'+q(o.group):''))+'}':'{"id":'+q(o.id)+',"asset":'+q(o.spawn)+',"count":'+o.count+',"at":'+pt(o.at)+',"behaviour":"'+o.behaviour+'","spread":'+o.spread
   +(o.options&&Object.keys(o.options).length?',"options":'+JSON.stringify(o.options):'')
   +(rules?'':(o.name?',"name":'+q(o.name):'')+(o.group?',"group":'+q(o.group):''))+'}';
 // Objects placed one after another, by the same games, are one action; an object placed again begins another.
@@ -376,7 +380,7 @@ function actionsJson(l){const out=[];
   out.push('{"place":['+ids.map(q).join(',')+'],"where":"'+a.where+'"}');}
  return out.join(',');}
 function write(given,rules,id){const j=clone(given);j.objects=j.objects||[];adopt(j);
- let o='{"format":'+(isWild(j)?L.Format:Math.min(j.format,L.FormatPlain));
+ let o='{"format":'+(isWild(j)||hasArms(j)?L.Format:Math.min(j.format,L.FormatPlain));
  if(id)o+=',"id":'+q(j.id);
  if(!rules){o+=',"version":'+j.version+',"author":'+(j.author?authorJson(j.author):'null');
   o+=',"forked_from":'+(j.forkedFrom?'{"id":'+q(j.forkedFrom.id)+',"version":'+j.forkedFrom.version+',"author":'+authorJson(j.forkedFrom.author)+'}':'null');

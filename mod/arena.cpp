@@ -61,8 +61,6 @@ bool Painter::paint(const Facts& f,overlay::Scene& s){
             ring("cp"+std::to_string(n),p,std::max(2u,c.radius),Next,3.f,false);label(p,4,c.name.empty()?"Checkpoint "+std::to_string(n):c.name,"",Next,icons::Pin,1);}
         if(f.job->finish){const auto p=at(f.job->finish->at);if(away(p)<=FarMetres){ring("finish",p,std::max(2u,f.job->finish->radius),0xff7ee08a,3.f,true);label(p,4,"Finish","",0xff7ee08a,icons::Flag,1);}}
         for(auto& o:f.job->objects){if(o.cargo.empty()||cargokinds::own(o.cargo))continue;const auto p=at(o.spawn.at);if(away(p)<=FarMetres)label(p,1.5,"Cargo","",0xff66c9ff,icons::Crate,0);}}
-    // Arms and gear he may take, as he comes near.
-    if(!f.gear.empty())for(auto& o:f.job->objects)if(const auto* k=cargokinds::find(o.cargo);k&&k->own()&&f.gear.count(o.id)){const auto p=at(o.spawn.at);if(const double d=away(p);d<=GearMetres&&d>2)label(p,.9,o.name.empty()?k->title:o.name,"",k->shelf==cargokinds::Arms?0xff78a9ff:0xffc4e36f,k->shelf==cargokinds::Arms?icons::Rifle:icons::Exo,0);}
     if(f.ready){const auto p=at(f.job->start.at);const double r=std::max(2u,f.job->start.radius);if(away(p)-r<=FarMetres)ring("start",p,r,Next,away(p)<r?1.f:3.f,true);}
     rims_.keep(alive);return s.rings.size()+s.lines.size()>before;}
 }

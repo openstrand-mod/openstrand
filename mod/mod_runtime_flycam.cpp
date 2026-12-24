@@ -783,7 +783,6 @@ bool flycamAllowed(Runtime& r){return r.inWorldNow()&&!(r.cache.local.flags&(ds:
         if(!job&&flyShowsAll()&&any(editor->draft())){job=&editor->draft();draft=host=alone=true;run=0;}   // looked at while it is built
         if(job&&run!=jobCargoRun){if(jobCargoSet.idle()&&jobGearSet.idle())jobCargoRun=run;else job=nullptr;}   // the last run's goes first
         if(!job||draft)jobCargo.reset();
-        if(!job)jobGearThere.clear();
         if((!job&&jobCargoSet.idle()&&jobGearSet.idle())||(!inWorldNow()&&!flyEditing))return;
         const auto anchor=anchorNow();uint64_t manager=0;
         if(!anchor.entity||!cargoManagerSlot||!sampler->read(cargoManagerSlot,&manager,8)||!manager)return;
@@ -805,7 +804,6 @@ bool flycamAllowed(Runtime& r){return r.inWorldNow()&&!(r.cache.local.flags&(ds:
         if(!gear.empty()||!jobGearSet.idle()){const auto step=jobGearSet.step(gear,job!=nullptr,seen,eye,now);
             for(auto i:step.remove){cargoDelete(i);note(("JOBGEAR record "+std::to_string(i)+" taken away\n").c_str());}
             for(auto& w:step.make){create(w);note(("JOBGEAR "+w.id+" asked for\n").c_str());}
-            jobGearThere.clear();for(auto& f:step.pieces)if(f.there&&!f.carried)jobGearThere.insert(f.id.substr(0,f.id.find('#')));
             for(auto& f:step.found)note(("JOBGEAR "+f.id+" is there\n").c_str());
             for(auto& id:step.lost)note(("JOBGEAR "+id+" is used up or gone\n").c_str());}
         if(wants.empty()&&jobCargoSet.idle())return;

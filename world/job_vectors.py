@@ -299,6 +299,10 @@ def main(tool, out_path):
     box = {"id": "box", "asset": "resins", "at": [5.1, 0, 3], "name": "Fragile", "group": "g2"}
     case("cargo", ob([box, hut, camp], [{"place": ["camp"]}])); case("cargo plain", ob([drop(drop(box, ["group"]), ["name"])], [{"message": "m"}])); bad("cargo placed", ob([box], [{"place": ["box"]}]))
     bad("cargo yaw", ob([put(box, ["yaw"], 90)], [{"message": "m"}])); bad("cargo no at", ob([drop(box, ["at"])], [{"message": "m"}]))
+    arms = {"id": "arms", "asset": "rifle", "at": [5.1, 0, 3], "count": 3, "back": 30, "name": "For the brave", "group": "g2"}
+    case("arms", ob([arms, box, put(put(arms, ["id"], "bags"), ["asset"], "blood_bag")], [{"message": "m"}])); case("arms plain", ob([{"id": "a", "asset": "grenades", "at": [1, 2, 3]}], [{"message": "m"}])); case("arms never", ob([put(arms, ["back"], 0)], [{"message": "m"}]))
+    bad("arms 9", ob([put(arms, ["count"], 9)], [{"message": "m"}])); bad("arms back 5", ob([put(arms, ["back"], 5)], [{"message": "m"}])); bad("arms back 601", ob([put(arms, ["back"], 601)], [{"message": "m"}])); bad("cargo count", ob([put(box, ["count"], 2)], [{"message": "m"}]))
+    bad("arms 61", ob([put(arms, ["id"], "r%d" % i) for i in range(61)], [{"message": "m"}])); bad("arms placed", ob([arms], [{"place": ["arms"]}])); bad("arms yaw", ob([put(arms, ["yaw"], 9)], [{"message": "m"}]))
     car = {"id": "car", "asset": "truck", "at": [5.1, 0, 3], "yaw": 45, "name": "Hauler"}
     case("vehicle", ob([car, box], [{"message": "m"}])); case("vehicle plain", ob([drop(drop(car, ["yaw"]), ["name"])], [{"message": "m"}])); bad("vehicle placed", ob([car], [{"place": ["car"]}])); bad("vehicle count", ob([put(car, ["count"], 1)], [{"message": "m"}]))
     case("vehicles 8", ob([put(car, ["id"], "v%d" % i) for i in range(8)], [{"message": "m"}])); bad("vehicles 9", ob([put(car, ["id"], "v%d" % i) for i in range(9)], [{"message": "m"}]))

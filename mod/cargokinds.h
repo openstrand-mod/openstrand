@@ -9,7 +9,7 @@
 #include <string>
 namespace mod::cargokinds {
 constexpr const char* Arms="Arms";constexpr const char* Gear="Gear";                                     // their shelves
-struct Kind { const char* name;uint32_t hash;const char* title;const char* shelf="Cargo";bool own() const {return shelf[0]!='C';} };
+struct Kind { const char* name;uint32_t hash;const char* title;const char* shelf="Cargo";bool own() const {return shelf[0]!='C';}bool arms() const {return shelf[0]=='A';} };
 constexpr unsigned GearMost=60,CountMax=8,BackMin=10,BackMax=600;                                       // things of a job that are each player's own; pieces of one; seconds until it comes back
 inline constexpr Kind Kinds[]={{"resins_small",0x0782598d,"Small resins crate"},{"resins",0x0ae5c9ac,"Resins crate"},{"metals",0x485b9f46,"Metals crate"},{"ceramics",0x09e6bb84,"Ceramics crate"},
     {"chemicals",0x2b555a36,"Chemicals crate"},{"special_alloys",0x0f0cdc02,"Special alloys crate"},{"chiral_crystals",0x3325515b,"Chiral crystals"},

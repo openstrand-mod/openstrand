@@ -1602,7 +1602,7 @@ struct Runtime final {
     std::optional<mod::scenery::Set> scenerySet;uint64_t sceneryAt=0,sceneryLowAt=0;std::string sceneryLowOf;std::map<size_t,std::pair<uint64_t,double>> sceneryLows;int sceneryLow=0;bool sceneryNoted=false;std::vector<mod::scenery::Want> sceneryLab;void tickScenery(uint64_t now);bool sceneryCovers() const;void sceneryLine(const std::string& text);   // mod_runtime_scenery.cpp
     mod::stageset::Set stageSet;uint64_t stageAt=0,stagePorter=0;std::vector<mod::stageset::Want> stageWants;std::set<uint32_t> stageGiven;bool stageNoted=false;void tickStageSet(uint64_t now);
     // A run's own cargo (cargoset.h), and where its pieces are for the runner.
-    mod::cargoset::Set jobCargoSet,jobGearSet;std::set<std::string> jobGearThere;   // jobGearSet: arms and gear, each game its own; There: things of the job with a piece lying at its place
+    mod::cargoset::Set jobCargoSet,jobGearSet;   // jobGearSet: arms and gear, each game its own
     double jobGround(const std::array<double,3>& at);struct JobCargoLies {std::array<double,3> said{},last{};};std::map<std::string,JobCargoLies> jobCargoLies;uint64_t jobCargoAt=0,jobCargoRun=0;bool jobCargoNoted=false;std::string jobCargoLine;std::optional<std::vector<mod::jobs::Sample::Piece>> jobCargo;void tickJobCargo(uint64_t now);
     // A draft's or a run's weather (skykinds.h).
     std::optional<mod::weather::Api> jobWeather;std::string jobSkyKey;uint64_t jobSkyAt=0,jobSkyRenewed=0,jobSkyPorter=0;bool jobSkyNoted=false;void tickJobSky(uint64_t now);

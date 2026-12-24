@@ -6,7 +6,6 @@
 #include <functional>
 #include <map>
 #include <optional>
-#include <set>
 #include <string>
 #include <vector>
 namespace mod::arena {
@@ -21,7 +20,6 @@ public:
 private:
     Ground ground_;struct Rim { double x=0,y=0,z=0,r=0;std::vector<overlay::Vec3> points; };std::map<std::string,Rim> rims_;
 };
-constexpr double GearMetres=70;     // from so near the name of arms and gear is shown over it
 constexpr double FarMetres=700;      // further away a place is only on the game's own HUD
 struct Facts {
     const jobs::Job* job=nullptr;bool ready=false;                       // ready: not started yet, its start is shown
@@ -30,7 +28,6 @@ struct Facts {
     std::optional<std::pair<jobs::Point,unsigned>> then;                  // and after that: which way to leave it
     bool tour=false;                                                     // seen from the air before it is played: all its places, with their names
     overlay::Vec3 eye{};                                                 // the camera
-    std::set<std::string> gear;                                          // arms and gear lying at their place now, for him to take (the ids of their things)
 };
 class Painter {
 public:
