@@ -11,7 +11,7 @@
 namespace world {
 inline const char* jobEditorCore(){return R"JS('use strict';
 const JobEditorCore=(()=>{
-const L=Object.freeze({Format:6,FormatPlain:4,FormatWild:5,ObjectsMax:1000,BytesMax:65536,CheckpointsMax:200,AreasMax:64,StagesMax:32,ObjectivesMax:8,RestrictionsMax:16,TriggersMax:500,SongMax:999,NearMin:20,NearMax:400,ActionsMax:8,
+const L=Object.freeze({Format:6,FormatPlain:4,FormatWild:5,ObjectsMax:1000,BytesMax:65536,CheckpointsMax:200,AreasMax:64,StagesMax:32,ObjectivesMax:8,RestrictionsMax:16,TriggersMax:500,SongMax:999,LightOver:4,LightOverMax:120,NearMin:20,NearMax:400,ActionsMax:8,
  PathsMax:16,GiveMax:4,CornersMin:3,CornersMax:32,NameMax:48,TextMax:280,MessageMax:120,IdMax:16,AuthorKeyMax:128,AuthorNameMax:24,VersionMax:1000000,
  TeamMax:32,ZoneMin:2,ZoneMax:50,CircleMax:500,CasesMax:40,SecondsMax:43200,PenaltyMax:3600,EveryMin:10,RainMin:10,RainMax:600,MarkerMin:5,MarkerMax:600,
  MulesEastMax:50,MuleTrapMax:8,ReplayFirst:287,ReplayLast:298,SpreadMax:500,CountMax:8192,Quantum:0.25,WorldMax:200000,
@@ -132,6 +132,7 @@ function action(v,w){
  else if(kind==='marker'){only(p,at,['at','seconds']);if(!has(p,'at'))bad(at+' needs at');a.at=point(p.at,at+'.at');a.seconds=wholeKey(p,'seconds',at,L.MarkerMin,L.MarkerMax,30);}
  else if(kind==='rain'){only(p,at,['seconds']);if(!has(p,'seconds'))bad(at+' needs seconds');a.seconds=whole(p.seconds,at+'.seconds',L.RainMin,L.RainMax);}
  else if(kind==='song')a.song=whole(p,at,0,L.SongMax);
+ else if(kind==='light'){only(p,at,['to','seconds']);if(!has(p,'to'))bad(at+' needs to');a.light=ident(p.to,at+'.to');a.seconds=wholeKey(p,'seconds',at,0,L.LightOverMax,L.LightOver);}
  else if(kind==='alarm'||kind==='catcher'){if(p!==true)bad(at+' must be true');}
  else if(kind==='mules_to'){only(p,at,['east']);if(!has(p,'east'))bad(at+' needs east');a.east=whole(p.east,at+'.east',1,L.MulesEastMax);}
  else if(kind==='boss_trap'){only(p,at,['boss','at']);if(!has(p,'boss')||!has(p,'at'))bad(at+' needs boss and at');a.boss=BOSSES[pick(p.boss,at+'.boss',BOSSES)];a.at=point(p.at,at+'.at');}
@@ -357,6 +358,7 @@ function actionJson(a){
  case 'marker':p='{"at":'+pt(a.at)+',"seconds":'+a.seconds+'}';break;
  case 'rain':p='{"seconds":'+a.seconds+'}';break;
  case 'song':p=''+a.song;break;
+ case 'light':p='{"to":'+q(a.light)+',"seconds":'+a.seconds+'}';break;
  case 'boss_trap':p='{"boss":'+q(a.boss)+',"at":'+pt(a.at)+'}';break;
  case 'mule_trap':p='{"count":'+a.count+',"at":'+pt(a.at)+'}';break;
  case 'arena':p='{"replay":'+a.replay+'}';break;
@@ -371,7 +373,8 @@ const hasArms=j=>j.objects.some(o=>ARMS.includes(o.cargo));
 const led=o=>!!o&&!!o.options&&(o.options.lead==='ride'||o.options.lead==='boss');
 const isWild=j=>powered(j)||!!j.tar||j.objects.some(led)||j.triggers.some(t=>t.actions.some(led))||j.stages.some(s=>s.objectives.some(o=>o.kind==='outlast'))||j.checkpoints.some(c=>c.gate)||j.objects.some(o=>o.force||!plainMachine(o.machine));   // mod/jobs.cpp wild: only such a job is of format 5
 const shoots=j=>!!(j.pvp&&j.pvp.shoot);
-const formatOf=j=>shoots(j)||j.areas.some(a=>a.side)?L.Format:isWild(j)||hasArms(j)?L.FormatWild:L.FormatPlain;   // mod/jobs.cpp formatOf
+const lights=j=>j.triggers.some(t=>t.actions.some(a=>a.kind==='light'));
+const formatOf=j=>shoots(j)||lights(j)||j.areas.some(a=>a.side)?L.Format:isWild(j)||hasArms(j)?L.FormatWild:L.FormatPlain;   // mod/jobs.cpp formatOf
 const machineJson=m=>plainMachine(m)?'':',"machine":{'+[m.jets?'"jets":'+m.jets:'',m.wings?'"wings":true':'',m.hover?'"hover":true':'',m.wheels!==10?'"wheels":'+m.wheels:'',m.train?'"train":'+m.train:'',m.changes?'"changes":true':''].filter(Boolean).join(',')+'}';
 const namesJson=(o,rules)=>rules?'':(o.name?',"name":'+q(o.name):'')+(o.group?',"group":'+q(o.group):'');
 const objectJson=(o,rules)=>o.force?'{"id":'+q(o.id)+',"asset":'+q(o.force)+',"at":'+pt(o.at)+',"radius":'+o.radius+',"strength":'+o.strength+(FORCES[o.force][4]?',"yaw":'+o.yaw:'')+(FORCES[o.force][5]?',"tilt":'+o.tilt:'')+namesJson(o,rules)+'}':o.weather?'{"id":'+q(o.id)+',"asset":'+q(o.weather)+',"at":'+pt(o.at)+',"radius":'+o.radius+(rules?'':(o.name?',"name":'+q(o.name):'')+(o.group?',"group":'+q(o.group):''))+'}':o.cargo?'{"id":'+q(o.id)+',"asset":'+q(o.cargo)+',"at":'+pt(o.at)+(ARMS.includes(o.cargo)?(o.count!==1?',"count":'+o.count:'')+(o.back?',"back":'+o.back:''):'')+(rules?'':(o.name?',"name":'+q(o.name):'')+(o.group?',"group":'+q(o.group):''))+'}':o.structure||o.vehicle?'{"id":'+q(o.id)+',"asset":'+q(o.structure||o.vehicle)+',"at":'+pt(o.at)+',"yaw":'+o.yaw+(o.lift?',"lift":'+o.lift:'')+(o.tilt?',"tilt":'+o.tilt:'')+machineJson(o.machine)+(rules?'':(o.name?',"name":'+q(o.name):'')+(o.group?',"group":'+q(o.group):''))+'}':'{"id":'+q(o.id)+',"asset":'+q(o.spawn)+',"count":'+o.count+',"at":'+pt(o.at)+',"behaviour":"'+o.behaviour+'","spread":'+o.spread
@@ -746,6 +749,7 @@ const ACTIONS={
  marker:{label:'Marker on the HUD',make:c=>({at:c,seconds:30}),fields:[['at','place'],['seconds','int',L.MarkerMin,L.MarkerMax]]},
  rain:{label:'Timefall (weather)',make:()=>({seconds:60}),fields:[['seconds','int',L.RainMin,L.RainMax]]},
  song:{label:'Song (its number in the game\'s music player, 0 stops)',make:()=>({song:21}),fields:[['song','int',0,L.SongMax]]},
+ light:{label:'Another light (night, evening, alarm, frost, gloom; own: the game\'s own)',make:()=>({light:'night',seconds:L.LightOver}),fields:[['light','text',16],['seconds','int',0,L.LightOverMax]]},
  alarm:{label:'Alarm the MULE camps (enemies)',make:()=>({}),fields:[]},
  mules_to:{label:'MULEs go east (enemies)',make:()=>({east:20}),fields:[['east','int',1,L.MulesEastMax]]},
  mule_trap:{label:'MULE trap (enemies)',make:c=>({count:3,at:c}),fields:[['count','int',1,L.MuleTrapMax],['at','place']]},

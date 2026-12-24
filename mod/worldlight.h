@@ -6,6 +6,7 @@
 // Nothing of the game's is written. The effect and its settings stand in this module's memory for good; with the weight 0 the game passes over it.
 #include "codepins.h"
 #include "discovery.h"
+#include "lightkinds.h"
 #include <array>
 #include <cstddef>
 #include <cstdint>
@@ -13,18 +14,15 @@
 #include <optional>
 #include <string>
 namespace mod::worldlight {
-// stops: one is twice the light, minus one half of it. colour lies over the picture by `over` (0 to 1): everywhere from `inner` 0 on, or from there to `outer` only
-// (a picture's half width is about 1). day: how much there is of the day's own light, 1 all of it (ambience.h): with little of it, lamps and signs stand out.
-struct Light { float stops=0;std::array<float,3> colour{1,1,1};float over=0,inner=0,outer=0.01f,day=1; };
-bool operator==(const Light&,const Light&);
-inline bool operator!=(const Light& a,const Light& b){return !(a==b);}
+using Light=lightkinds::Light;                                    // the game's own is the one that does nothing
+bool same(const Light&,const Light&);                             // the same to the eye
 Light between(const Light& a,const Light& b,double t);           // t 0: a, 1: b
 // From the light there is to the next one, over some seconds. The game's own light is the one that does nothing.
 class Fade {
 public:
     void to(const Light&,uint64_t us,double seconds);
     Light at(uint64_t us) const;
-    bool own(uint64_t us) const {return at(us)==Light{};}      // nothing of any light is left: the world as the game shows it
+    bool own(uint64_t us) const {return same(at(us),Light{});}      // nothing of any light is left: the world as the game shows it
 private:
     Light from_,to_;uint64_t since_=0;double seconds_=0;
 };
@@ -56,9 +54,4 @@ private:
     const discovery::Sampler* s_;Api api_;
 };
 Light now();                                                     // the one that is shown in this moment
-// The lights a job may have, by name.
-struct Kind { const char* id;const char* title;const char* what;Light light; };
-constexpr size_t KindsMost=16;
-const Kind* kinds(size_t& count);
-const Kind* find(const std::string& id);
 }

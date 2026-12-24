@@ -39,6 +39,9 @@ void bringAll(jobs::Job&);   // enemies nothing brings come when a runner is nea
 // when he gets there, at the start all of them. 0: none.
 unsigned songAt(const jobs::Job&,const std::string& source);
 bool setSong(jobs::Job&,const std::string& source,unsigned song);
+// The light of the world from such a place on (worldlight.h), "" none is said there.
+std::string lightAt(const jobs::Job&,const std::string& source);
+bool setLight(jobs::Job&,const std::string& source,const std::string& light,unsigned seconds=jobs::LightOver);
 // One of several groups comes, another each time: how many share the pick this enemy is in, 0 none. pick: these from now on, with what brings
 // the first of them; off: each by itself again, with the same.
 unsigned picks(const jobs::Job&,const std::string& enemy);

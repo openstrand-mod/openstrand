@@ -11,7 +11,13 @@ namespace mod_runtime {
 #ifndef _WIN32
 #pragma GCC visibility push(hidden)
 #endif
+    // Lamps that shine (lamps.h): so far the lab's.
+    void Runtime::tickLamps(){
+        if(!sampler||(lampsLab.empty()&&!lampSet))return;
+        if(!lampSet){if(lampsNoted)return;try{lampSet.emplace(mod::lamps::nativeApi(*sampler));}catch(const std::exception& e){lampsNoted=true;note((std::string("LAMP unavailable: ")+e.what()+"\n").c_str());return;}}
+        lampSet->step(lampsLab);}
     void Runtime::tickScenery(uint64_t now){
+        tickLamps();
         // What is in the hand or dragged follows the view: more often than what only stands.
         const bool building=flyEditing&&editor&&editor->active()&&flyHand&&flyReturn==FlyReturn::No;
         if(now<sceneryAt+(building?33:100)||!sampler)return;
@@ -94,6 +100,13 @@ namespace mod_runtime {
                 sceneryLab.push_back(mod::scenery::want("show"+std::to_string(i),k,{x0+x+w/2,y0+y+d/2,z},0));x+=w+gap;row=std::max(row,d);wide=std::max(wide,x);last=i;}
             note(("SCENERY show "+card+" "+std::to_string(from)+" to "+std::to_string(last)+" of "+std::to_string(f->count)+", "+std::to_string(wide)+" by "+std::to_string(y+row)+" m\n").c_str());return;}
         else if(verb=="clear")sceneryLab.clear();
+        // `scenery lamp ID X Y Z R G B STRENGTH REACH`, `scenery lamp ID out`, `scenery lamp all out`: a light that shines (lamps.h)
+        else if(std::string x;verb=="lamp"&&(in>>w.id>>x)){
+            if(x=="out"){if(w.id=="all")lampsLab.clear();else lampsLab.erase(w.id);}
+            else{mod::lamps::Lamp l;std::string z;l.at[0]=std::atof(x.c_str());if(!(in>>l.at[1]>>z>>l.colour[0]>>l.colour[1]>>l.colour[2]>>l.strength>>l.reach)){note("LAMP X Y Z R G B STRENGTH REACH\n");return;}
+                if(z[0]=='g'){const auto g=groundUnder(l.at[0],l.at[1],{});if(!g.found){note("LAMP no ground there\n");return;}l.at[2]=g.z+(z.size()>1?std::atof(z.c_str()+1):0);}else l.at[2]=std::atof(z.c_str());
+                lampsLab[w.id]=l;}
+            note(("LAMP "+std::to_string(lampsLab.size())+" asked for, "+std::to_string(lampSet?lampSet->shining():0)+" shining\n").c_str());return;}
         else if(verb!="list"){note("SCENERY unknown line\n");return;}
         if(verb=="put"||verb=="move")for(auto& x:sceneryLab)if(x.id==w.id)note(("SCENERY "+x.id+" wanted at "+std::to_string(x.at.position[0])+" "+std::to_string(x.at.position[1])+" "+std::to_string(x.at.position[2])+"\n").c_str());
         note(("SCENERY "+std::to_string(sceneryLab.size())+" asked for, "+std::to_string(scenerySet?scenerySet->standing():0)+" standing\n").c_str());

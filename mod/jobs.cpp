@@ -200,6 +200,7 @@ Action action(const V& v,const std::string& w){
     else if(kind=="marker"){a.kind=ActionKind::Marker;only(p,at,{"at","seconds"});if(!p.has("at"))bad(at+" needs at");a.at=point(p.get("at"),at+".at");a.seconds=whole(p,"seconds",at,MarkerMin,MarkerMax,30);}
     else if(kind=="rain"){a.kind=ActionKind::Rain;only(p,at,{"seconds"});if(!p.has("seconds"))bad(at+" needs seconds");a.seconds=whole(p.get("seconds"),at+".seconds",RainMin,RainMax);}
     else if(kind=="song"){a.kind=ActionKind::Song;a.song=whole(p,at,0,SongMax);}
+    else if(kind=="light"){a.kind=ActionKind::Light;only(p,at,{"to","seconds"});if(!p.has("to"))bad(at+" needs to");a.light=ident(p.get("to"),at+".to");a.seconds=whole(p,"seconds",at,0,LightOverMax,LightOver);}
     else if(kind=="alarm"){a.kind=ActionKind::Alarm;if(!(p.kind()==V::Bool&&p.boolean()))bad(at+" must be true");}
     else if(kind=="catcher"){a.kind=ActionKind::Catcher;if(!(p.kind()==V::Bool&&p.boolean()))bad(at+" must be true");}
     else if(kind=="mules_to"){a.kind=ActionKind::MulesTo;only(p,at,{"east"});if(!p.has("east"))bad(at+" needs east");a.east=whole(p.get("east"),at+".east",1,MulesEastMax);}
@@ -225,7 +226,7 @@ const char* tierName(Tier t){static const char* const n[]={"message","weather","
 const char* modeName(Mode m){return m==Mode::Hostile?"hostile":m==Mode::Race?"race":"coop";}
 std::optional<Tier> tierOf(const std::string& s){for(unsigned i=0;i<4;++i)if(s==tierName(Tier(i)))return Tier(i);return std::nullopt;}
 const char* ruleName(Rule r){static const char* const n[]={"corridor","no_vehicles","time_limit","min_cases","no_death","no_down","no_caught","no_fast_travel"};return n[size_t(r)];}
-const char* actionName(ActionKind k){static const char* const n[]={"message","marker","rain","boss_trap","arena","catcher","alarm","mules_to","succeed","fail","stage","mule_trap","spawn","song"};return n[size_t(k)];}
+const char* actionName(ActionKind k){static const char* const n[]={"message","marker","rain","boss_trap","arena","catcher","alarm","mules_to","succeed","fail","stage","mule_trap","spawn","song","light"};return n[size_t(k)];}
 const char* pathModeName(PathMode m){static const char* const n[]={"loop","pingpong","once"};return n[size_t(m)];}
 const char* stateName(State s){static const char* const n[]={"idle","loaded","ready","held","running","suspended","finished","failed","abandoned"};return n[size_t(s)];}
 
@@ -261,7 +262,8 @@ bool wild(const Job& j){if(!j.powers.none()||j.tar.on||outlastOf(j))return true;
     for(auto& t:j.triggers)for(auto& a:t.actions)if(led(a))return true;
     return false;}
 bool shoots(const Job& j){return j.pvp&&j.pvp->shoot;}
-unsigned formatOf(const Job& j){bool bases=false;for(auto& a:j.areas)bases|=a.side!=0;return bases||shoots(j)?Format:wild(j)||gearOf(j)?FormatWild:FormatPlain;}
+bool lights(const Job& j){for(auto& t:j.triggers)for(auto& a:t.actions)if(a.kind==ActionKind::Light)return true;return false;}
+unsigned formatOf(const Job& j){bool bases=false;for(auto& a:j.areas)bases|=a.side!=0;return bases||shoots(j)||lights(j)?Format:wild(j)||gearOf(j)?FormatWild:FormatPlain;}
 uint16_t playerTag(uint64_t id){id^=id>>32;id^=id>>16;const auto t=uint16_t(id*0x9e37u);return t?t:uint16_t(1);}
 bool swift(const Job& j){
     if(j.powers.leap||j.powers.glide||j.powers.giant||j.powers.size>100)return true;
@@ -585,6 +587,7 @@ std::string actionJson(const Action& a){
     case ActionKind::Marker:p="{\"at\":"+pt(a.at)+",\"seconds\":"+u(a.seconds)+"}";break;
     case ActionKind::Rain:p="{\"seconds\":"+u(a.seconds)+"}";break;
     case ActionKind::Song:p=u(a.song);break;
+    case ActionKind::Light:p="{\"to\":"+quote(a.light)+",\"seconds\":"+u(a.seconds)+"}";break;
     case ActionKind::BossTrap:p="{\"boss\":"+quote(a.boss)+",\"at\":"+pt(a.at)+"}";break;
     case ActionKind::MuleTrap:p="{\"count\":"+u(a.count)+",\"at\":"+pt(a.at)+"}";break;
     case ActionKind::Spawn:break;   // written as `place` (write)
@@ -1567,6 +1570,7 @@ void Runner::fire(unsigned t,Out& out){
         switch(a.kind){
         case ActionKind::Message:out.notes.push_back({a.text,false});break;
         case ActionKind::Song:out.songs.push_back(a.song);break;
+        case ActionKind::Light:out.lights.push_back({a.light,a.seconds});break;
         case ActionKind::Succeed:if(!a.text.empty())out.notes.push_back({a.text,false});stage_=unsigned(job_.stages.size());end(State::Finished,"",lastMs_,out);return;
         case ActionKind::Fail:failedRule_=0xffff;end(State::Failed,a.text,lastMs_,out);return;
         case ActionKind::Stage:{unsigned to=0;for(unsigned c=0;c<job_.stages.size();++c)if(job_.stages[c].id==a.stage)to=c;
@@ -1679,6 +1683,7 @@ void Runner::remote(const TeamEvent& e,Out& out){
                 if((a.where!=Where::Team&&!trap)||!does(t,size_t(&a-g.actions.data())))continue;
                 if(a.kind==ActionKind::Message)out.notes.push_back({a.text,false});
                 else if(a.kind==ActionKind::Song)out.songs.push_back(a.song);
+                else if(a.kind==ActionKind::Light)out.lights.push_back({a.light,a.seconds});
                 else if(a.kind!=ActionKind::Succeed&&a.kind!=ActionKind::Fail&&a.kind!=ActionKind::Stage&&a.kind!=ActionKind::Arena)out.actions.push_back({t,a,true,0,stage_,false,e.player});}}}
     if(convoy_.teamFailed()&&(state_==State::Running||state_==State::Suspended)){failedRule_=0xffff;end(State::Failed,"the convoy broke a rule",lastMs_,out);}
 }

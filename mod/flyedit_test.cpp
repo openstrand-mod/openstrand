@@ -137,6 +137,10 @@ int main(){
     // Every thing of the catalogue can be placed, and every setting it offers can be turned both ways.
     {size_t turned=0;for(auto& k:creator::kinds()){if(creator::whole(k.id)||creator::together(k.id))continue;
         CHECK(!k.name.empty()&&!k.text.empty()&&k.icon!=0&&k.icon!=icons::Blank);
+        // A light is not placed: taken from its shelf it is there at once, for the whole job.
+        if(k.id.rfind("do:",0)==0){Bench t;t.e.apply("put checkpoint 300 10 0",{},1);t.e.apply("sel none",{},1);CHECK(k.shelf=="Light"&&t.e.apply("set light night",{},1).ok);const auto r=t.e.apply("set "+k.id.substr(3),{},2);const std::string to=k.id.substr(9);
+            CHECK(r.ok&&t.e.valid()&&scenejob::lightAt(t.e.draft(),"")==(to=="none"?"":to)&&t.e.selected().empty());t.hand.open(true);t.hand.point(size_t(std::find(t.hand.shelves().begin(),t.hand.shelves().end(),"Light")-t.hand.shelves().begin()),flyedit::Hand::npos);
+            const std::string held=t.hand.item();t.hand.key(flyedit::Key::Take);CHECK(t.hand.taken()=="do:light none"&&t.hand.item()==held&&!t.hand.open());continue;}
         Bench t;if(k.id=="patrol")t.e.apply("put mule 20 10 0",{},1);
         const auto r=t.e.apply("put "+k.id+" 60 10 0",{},2);if(!r.ok)std::printf("%s: %s\n",k.id.c_str(),r.line.c_str());CHECK(r.ok&&t.e.selected().size()==1);uint64_t now=10000;
         const size_t rows=creator::settings(t.e).size();

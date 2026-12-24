@@ -7,6 +7,7 @@
 #include "icons.h"
 #include "scenejob.h"
 #include "scenerykinds.h"
+#include "lightkinds.h"
 #include "skykinds.h"
 #include "vehiclekinds.h"
 #include <algorithm>
@@ -101,6 +102,7 @@ bool offered(const Option&,const std::string& kind,const trapopts::Options& has,
 std::string facts(const Kind& k){
     std::vector<std::string> v;
     if(k.id=="start:surprise")return "What it is about|Who is in the way|What to ride|The weather|A song";
+    if(k.shelf=="Light")return "From the start|From an area on|From a checkpoint on";
     if(whole(k.id)||together(k.id)){std::map<std::string,int> n;for(auto& p:parts(k.id))if(!p.what.empty()&&p.what!="start"){const auto* x=find(p.what);const std::string name=x?x->name:p.what;if(!n[name]++)v.push_back(name);}
         std::string s;for(auto& i:v)s+=(s.empty()?"":"|")+i+(n[i]>1?" x"+std::to_string(n[i]):"");return s;}
 const auto* x=spawnkinds::find(k.id);
@@ -117,7 +119,7 @@ std::string songName(unsigned id){for(auto& s:known())if(s.id==id)return s.title
 const std::vector<overlay::Shelf>& shelves(){
     static size_t with=size_t(-1);static std::vector<overlay::Shelf> v;
     if(with==known().size()&&!stale)return v;
-    with=known().size();stale=false;v=[]{std::vector<overlay::Shelf> s{{"Begin with",Wand,Ice,0},{"The job",Flag,Ice,0},{"Compete",Capture,Amber,0},{"Scenes",Layers,Mint,0},{"Cargo",Crate,Gold,0},{cargokinds::Arms,Rifle,Clay,0},{cargokinds::Gear,Exo,Mint,0},{"Vehicles",Truck,Mint,0},{"Forces",Vortex,Violet,0},{"Structures",Shelter,Clay,0},{"Ruins",Ruin,SceneryTints[0],0},{"Buildings",House,SceneryTints[1],0},{"Camps",Tent,SceneryTints[2],0},{"Things",Car,SceneryTints[3],0},{"Nature",Cliff,SceneryTints[4],0},{"Weather",Rain,Sky,0},{"Songs",Note,Leaf,0},
+    with=known().size();stale=false;v=[]{std::vector<overlay::Shelf> s{{"Begin with",Wand,Ice,0},{"The job",Flag,Ice,0},{"Compete",Capture,Amber,0},{"Scenes",Layers,Mint,0},{"Cargo",Crate,Gold,0},{cargokinds::Arms,Rifle,Clay,0},{cargokinds::Gear,Exo,Mint,0},{"Vehicles",Truck,Mint,0},{"Forces",Vortex,Violet,0},{"Structures",Shelter,Clay,0},{"Ruins",Ruin,SceneryTints[0],0},{"Buildings",House,SceneryTints[1],0},{"Camps",Tent,SceneryTints[2],0},{"Things",Car,SceneryTints[3],0},{"Nature",Cliff,SceneryTints[4],0},{"Weather",Rain,Sky,0},{"Light",Moon,Gold,0},{"Songs",Note,Leaf,0},
         {"Enemies",Mule,Coral,0},{"BTs",Bt,Violet,0},{"War machines",Tank,Rose,0},{"Bosses",Titan,Blood,0}};
         for(auto& k:kinds())for(auto& x:s)x.count+=x.name==k.shelf;
         s.erase(std::remove_if(s.begin(),s.end(),[](auto& x){return !x.count;}),s.end());
@@ -177,6 +179,9 @@ std::vector<Kind>& table(){
         for(auto& f:scenerykinds::Families)for(size_t i=0;i<std::size(SceneryShelves);++i)if(std::string(f.shelf)==SceneryShelves[i])
             for(auto& l:Looks)if(std::string(l.family)==f.id)k.push_back({std::string("look:")+f.id,f.title,l.text,f.count>1?std::to_string(f.count):std::string(),l.icon,SceneryTints[i],f.shelf});
         for(auto& c:skykinds::Kinds)add(c.name,c.title,"Weather",Sky);
+        k.push_back({"do:light none","As it is","The game's own light.","",Sun,White,"Light"});
+        for(auto& c:lightkinds::Kinds){const std::string id=c.id;const auto& q=c.light.colour;const auto part=[](float v){return uint32_t(std::lround(120+135*std::clamp(v,0.f,1.f)));};
+            k.push_back({"do:light "+id,c.title,c.what,"",uint16_t(id=="night"?Moon:id=="evening"?Sun:id=="alarm"?Warn:id=="frost"?Crystal:Cloud),0xff000000u|part(q[2])<<16|part(q[1])<<8|part(q[0]),"Light"});}
         for(auto s:{"Enemies","BTs","War machines","Bosses"})for(size_t i=0;i<assets::count();++i){const auto a=assets::at(i);const auto t=assets::shown(a.name);
             if(a.refused.empty()&&std::string(t.shelf)==s)add(a.name,t.title?t.title:a.name,s,*s=='E'?Coral:s[1]=='T'?Violet:*s=='W'?Rose:Blood);}
         for(size_t i=0;i<k.size();++i)if(k[i].id=="mule"){k.insert(k.begin()+long(i),{"patrol","Patrol point","Choose an enemy, then place where it should walk.","",Route,Coral,"Enemies"});break;}
@@ -256,7 +261,7 @@ std::string because(const jobs::Job& j,const std::string& trigger,unsigned picke
     for(auto& a:t->actions){std::string one;if(picked&&a.kind==A::Spawn&&picked!=unsigned(&a-t->actions.data())+1)continue;
         if(a.kind==A::Spawn){const auto* k=find(a.spawn);std::string name=k?k->name:a.spawn;for(auto& o:j.objects)if(o.id==a.object&&!o.name.empty())name=o.name;
             one=name+(a.count>1?" x"+std::to_string(a.count):"");wait=std::max(wait,a.options.number("wait",0));}
-        else if(a.kind==A::Message)one="A message";else if(a.kind==A::Rain)one="Timefall";else if(a.kind==A::Song)one=a.song?songName(a.song):"The music ends";else if(a.kind==A::Succeed)one="The job is done";else if(a.kind==A::Fail)one="The job is lost";else if(a.kind==A::Stage)one="Another stage";else one="A trap";
+        else if(a.kind==A::Message)one="A message";else if(a.kind==A::Rain)one="Timefall";else if(a.kind==A::Song)one=a.song?songName(a.song):"The music ends";else if(a.kind==A::Light)one="Another light";else if(a.kind==A::Succeed)one="The job is done";else if(a.kind==A::Fail)one="The job is lost";else if(a.kind==A::Stage)one="Another stage";else one="A trap";
         what+=(what.empty()?"":", ")+one;}
     if(what.empty())return {};
     if(picked)what="This time "+what;
@@ -449,6 +454,13 @@ struct Rows {
     void toggle(const std::string& label,const std::string& key,bool on,const std::string& help,bool changed=false,const char* yes="1",const char* no="0"){
         Setting s;s.look.label=label;s.look.toggle=true;s.look.on=on;s.look.changed=changed;s.help=help;s.less=s.more="set "+key+" "+(on?no:yes);v.push_back(s);}
 };
+// The light of the world: of the whole job, or from a place on.
+void lightRow(Rows& r,const jobs::Job& j,const std::string& source){
+    const std::string now=scenejob::lightAt(j,source);const auto* l=lightkinds::find(now);std::vector<std::pair<std::string,std::string>> v{{"none",source.empty()?"As it is":"No change"}};
+    for(auto& x:lightkinds::Kinds)v.push_back({x.id,x.title});
+    if(!source.empty())v.push_back({jobs::LightOwn,"As it was"});
+    r.choice(source.empty()?"Light":"Light from here on","light",now.empty()?"none":l||now==jobs::LightOwn?now:"none",v,l?l->what:source.empty()?"The world in another light while the job is on. Lamps and signs keep theirs.":"It changes for each player who gets here.",!now.empty());}
+
 // The enemies' options a player gets, in his words (trapopts.h has them all). off: what it says with no value of its own.
 extern const Option Options[22]={
     {"near","Where it comes","","",0,0,"At its place, or wherever the player is who brings it: around them, or ahead on their way. Set to only the others, it comes to each of them."},
@@ -499,6 +511,7 @@ std::vector<Setting> settings(const jobeditor::Editor& e){
          r.choice("One of them is a giant","giant",w.giant?near(w.giant,{300,500,800}):"0",{{"0","Nobody"},{"300","Three times"},{"500","Five times"},{"800","Eight times"}},"Whoever starts the job. Anyone under the giant's feet is thrown, and loses blood.",w.giant>0);}
         if(!known().empty()||scenejob::songAt(j,"")){const unsigned now=scenejob::songAt(j,"");std::vector<std::pair<std::string,std::string>> v{{"0","None"}};for(auto& x:known())v.push_back({std::to_string(x.id),x.title});
             r.choice("Song at the start","song",std::to_string(now),v,now?songName(now)+". Everyone hears it as the job begins.":"One of the game's own songs, for everyone as the job begins.",now>0);}
+        lightRow(r,j,"");
         r.toggle("Unhurt while you try it","unhurt",e.dryUnhurt(),"Only when you try it from here. For the others, and for you once it is published, everything hurts.");
         // Everything as it will be: only where something would come that is not there already.
         {const auto shown=e.shownNow();unsigned all=0;for(auto& o:j.objects)all+=(!o.fixed()&&!jobs::spawnBoss(o.spawn))||!o.cargo.empty()||!o.vehicle.empty();
@@ -538,11 +551,11 @@ std::vector<Setting> settings(const jobeditor::Editor& e){
         r.toggle("In the air","air",air,"A ring to fly or leap through, instead of a place on the ground.",air);
         if(air){auto metres=[](int dm){return std::to_string(dm/10)+" m";};const int up=o->lift;r.number("Height","lift",up,0,int(gate::UpMax)*10,"","How high its middle is over the ground.",up>=2000?200:up>=500?100:up>=100?50:10);r.v.back().look.value=metres(up);
             facing("Which way it is gone through. Either side counts.");r.number("Tilt","tilt",o->tilt,0,int(gate::TiltMax),"\xc2\xb0","How steeply the way through leads up. 90\xc2\xb0 lies flat: jump through it.",5,o->tilt!=0);}
-        song(o->id,"It begins for each player who reaches this checkpoint.");break;}
+        song(o->id,"It begins for each player who reaches this checkpoint.");lightRow(r,j,o->id);break;}
     case K::Area:{const bool tune=scenejob::songAt(j,o->id)>0;const char* begins="It begins for each player who walks in.";if(tune)song(o->id,begins);   // what it is there for comes first
         size("Size",2,500,"From its middle to its edge.");
-        if(const unsigned side=scene::baseOf(o->asset)){r.choice("Whose it is","side",std::to_string(side),{{"1","Blue"},{"2","Orange"},{"3","Green"},{"4","Purple"}},"In a match with sides. Without sides everyone is dealt a base.");if(!tune)song(o->id,begins);break;}
-        r.toggle("Capture zone","capture",o->asset=="capture","Whoever holds it alone scores a point a second.");if(!tune)song(o->id,begins);break;}
+        if(const unsigned side=scene::baseOf(o->asset)){r.choice("Whose it is","side",std::to_string(side),{{"1","Blue"},{"2","Orange"},{"3","Green"},{"4","Purple"}},"In a match with sides. Without sides everyone is dealt a base.");if(!tune)song(o->id,begins);lightRow(r,j,o->id);break;}
+        r.toggle("Capture zone","capture",o->asset=="capture","Whoever holds it alone scores a point a second.");if(!tune)song(o->id,begins);lightRow(r,j,o->id);break;}
     case K::Weather:size("Size",int(skykinds::RadiusMin),int(skykinds::RadiusMax),"How far it reaches.");break;
     case K::Structure:if(const auto* k=scenerykinds::find(o->asset)){   // scenery: which one, then how it stands
             const auto& f=scenerykinds::familyOf(*k);const size_t at=scenerykinds::lookOf(*k);auto other=[&](size_t i){return "set look "+scenerykinds::asset(scenerykinds::Kinds[f.first+i%f.count]);};
@@ -650,7 +663,8 @@ overlay::Scene Painter::paint(const View& v){
         const bool on=std::find(chosen.begin(),chosen.end(),o.id)!=chosen.end(),aimed=v.aim.thing==o.id;const auto p=at(o.at);
         const auto* k=find(!o.asset.empty()?o.asset:o.kind==K::Start?"start":o.kind==K::Finish?"finish":o.kind==K::Checkpoint?"checkpoint":o.kind==K::Patrol?"patrol":"area");
         const std::string message=o.kind==K::Area?scenejob::messageOf(d,o.id):std::string();const unsigned song=o.kind==K::Area||o.kind==K::Checkpoint?scenejob::songAt(d,o.id):0;
-        uint32_t c=k?k->tint:White;if(song&&o.kind==K::Area&&message.empty()&&o.asset.empty())c=Leaf;const uint16_t icon=!message.empty()?uint16_t(Message):song&&o.kind==K::Area&&o.asset.empty()?uint16_t(Note):k?k->icon:uint16_t(Blank);if(o.kind==K::Start||o.kind==K::Finish)c=Leaf;
+        const std::string lit=o.kind==K::Area||o.kind==K::Checkpoint?scenejob::lightAt(d,o.id):std::string();const auto* lamp=lightkinds::find(lit);const bool lights=!lit.empty()&&!song&&o.kind==K::Area&&o.asset.empty()&&message.empty();   // an area that is there for its light
+        uint32_t c=k?k->tint:White;if(song&&o.kind==K::Area&&message.empty()&&o.asset.empty())c=Leaf;if(lights)c=Gold;const uint16_t icon=!message.empty()?uint16_t(Message):song&&o.kind==K::Area&&o.asset.empty()?uint16_t(Note):lights?uint16_t(lamp?Moon:Sun):k?k->icon:uint16_t(Blank);if(o.kind==K::Start||o.kind==K::Finish)c=Leaf;
         int by=-1;if(!on)for(size_t i=0;i<v.builders.size()&&by<0;++i)if(std::find(v.builders[i].chosen.begin(),v.builders[i].chosen.end(),o.id)!=v.builders[i].chosen.end())by=int(i);   // someone else has it in his hand
         const uint32_t edge=on?Chosen:by>=0?Hues[size_t(by)%std::size(Hues)]:c;const float w=on||aimed?4.f:2.5f;
         // A piece of scenery shows itself: of it there is only its sign, until it is chosen, pointed at or in someone's hand.
@@ -673,10 +687,12 @@ overlay::Scene Painter::paint(const View& v){
         l.text=!message.empty()?"\""+message+"\"":o.kind==K::Patrol?o.id.substr(o.id.find('.')+1):!o.name.empty()?o.name:k?k->name:o.asset;
         if(o.kind==K::Checkpoint&&o.name.rfind("CP ",0)==0)l.text="Checkpoint "+std::to_string(cp);
         if(song&&o.kind==K::Area&&o.asset.empty()&&message.empty()&&o.name.empty())l.text=songName(song);
+        const std::string lightName=lamp?lamp->title:"As it is";if(lights&&o.name.empty())l.text=lightName;
         if(o.count>1)l.text+=" x"+std::to_string(o.count);
         const double away=std::hypot(p[0]-v.eye[0],p[1]-v.eye[1],p[2]-v.eye[2]);if(l.weight==2||away>150)l.sub=trim(away)+" m";
         if(air&&l.weight==2)l.sub+=(l.sub.empty()?"":"  ")+std::string("\xe2\x86\x91 ")+std::to_string(o.lift/10)+" m";
         if(song&&l.text!=songName(song))l.sub+=(l.sub.empty()?"":"  ")+std::string("\xe2\x99\xaa ")+songName(song);
+        if(!lit.empty()&&l.text!=lightName)l.sub+=(l.sub.empty()?"":"  ")+lightName;
         if(quiet){l.text=one?std::string():o.name;l.sub.clear();}
         if(by>=0){l.sub+=(l.sub.empty()?"":"  ")+v.builders[size_t(by)].name;l.weight=2;}
         s.labels.push_back(l);

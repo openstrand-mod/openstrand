@@ -3,6 +3,7 @@
 #include "../common/utf8.h"
 #include "runtime_headers.h"
 #include "creator.h"
+#include "scenejob.h"
 #include "music.h"
 #include "mule_goal.h"
 #include <algorithm>
@@ -41,6 +42,15 @@ namespace mod_runtime {
             using S=mod::jobs::State;const auto st=jobGlue->runner()?jobGlue->runner()->state():S::Abandoned;const bool on=st==S::Running||st==S::Suspended||st==S::Held;
             if(songOfJob&&!on&&!songEnds)songEnds=now+(st==S::Finished?15000:1);
             if(songOfJob&&songEnds&&now>=songEnds){songOfJob=false;songEnds=0;playSong(0,"the run is over",now);}}
+        // The light the job plays in, until it is over; and the one he looks at while he builds.
+        if(jobGlue){if(const auto l=jobGlue->takeLight()){const auto* k=mod::lightkinds::find(l->to);holdLight(k?k->light:mod::lightkinds::Light{},l->seconds,("the job: "+l->to).c_str());lightOfJob=k!=nullptr;}
+            using S=mod::jobs::State;const auto st=jobGlue->runner()?jobGlue->runner()->state():S::Abandoned;
+            if(lightOfJob&&st!=S::Running&&st!=S::Suspended&&st!=S::Held){lightOfJob=false;holdLight({},mod::jobs::LightOver,"the run is over");}}
+        // While he builds, the light the job begins in; while he looks through the lights, the one he looks at.
+        {std::string want;if(flyEditing&&flyHand&&editor&&!lightOfJob){if(editor->showsAll()||!editor->shownNow().empty())want=mod::scenejob::lightAt(editor->draft(),"");   // "Show it as it will be" off: he builds by daylight
+            if(flyHand->open()){const auto l=flyHand->cards();if(flyHand->card()<l.size()&&l[flyHand->card()]->id.rfind("do:light ",0)==0)want=l[flyHand->card()]->id.substr(9);}}
+         const auto* k=mod::lightkinds::find(want);if(!k)want.clear();
+         if(want!=lightCard){lightCard=want;if(!lightOfJob)holdLight(k?k->light:mod::lightkinds::Light{},.7,"building");}}
         // Heard while he looks through them, and for a moment after he gave one a place.
         const bool looks=flyEditing&&flyHand&&flyHand->open();unsigned card=0;if(looks){const auto l=flyHand->cards();if(flyHand->card()<l.size()&&l[flyHand->card()]->id.rfind("song:",0)==0)card=unsigned(std::atoi(l[flyHand->card()]->id.c_str()+5));}
         if(card!=songCard){songCard=card;songCardAt=now;}
@@ -79,7 +89,7 @@ namespace mod_runtime {
             const auto num=[&](size_t i,double d){return i<w.size()?std::atof(w[i].c_str()):d;};mod::worldlight::Light l;
             if(w[1]=="raw"){l.stops=float(num(2,0));for(size_t i=0;i<3;++i)l.colour[i]=float(num(3+i,1));l.over=float(num(6,0));l.inner=float(num(7,0));l.outer=float(num(8,.01));l.day=float(num(9,1));holdLight(l,num(10,0),"the lab");return;}
             if(w[1]=="parts"){mod::ambience::parts(uint16_t(num(2,0)));note(("LIGHT parts "+std::to_string(int(num(2,0)))+"\n").c_str());return;}
-            if(const auto* k=mod::worldlight::find(w[1]))l=k->light;else if(w[1]!="own"){note("LIGHT unknown name\n");return;}
+            if(const auto* k=mod::lightkinds::find(w[1]))l=k->light;else if(w[1]!="own"){note("LIGHT unknown name\n");return;}
             holdLight(l,num(2,2),"the lab");return;}
         if(w.size()>1&&w[0]=="say"){   // `sky say WORD`: a line in the game's message feed and its caption, `_` for a space: which letters its fonts have
             std::string t=w[1];std::replace(t.begin(),t.end(),'_',' ');jobSay(t);sayCaption=unicode::units(t);sayUntil=mod::nowMs()+5000;

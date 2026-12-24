@@ -215,6 +215,7 @@ against the same bounds as the menu's. Each kind has a **tier** the server's pol
 | `message` | a line in the info log and on the HUD | none (the runner's own) | message | 1 |
 | `marker` | a HUD marker at a place for N s | `hudmarkers` | message | 1 |
 | `song` | one of the game's own songs, by its number in the game's music player (0: silence); each game plays it for its own player, until it is over or the run is | none (`mod/music.h`) | message | 1 |
+| `light` | the world in another light: `{"to": NAME, "seconds": N}`; `night`, `evening`, `alarm`, `frost`, `gloom` (`mod/lightkinds.h`), or `own` for the game's own; N (0..120, 4) for the change. A name this version does not know is the game's own light. Over with the run | none (`mod/worldlight.h`, `mod/ambience.h`) | message | 1 |
 | `rain` | timefall for N s (10..600) | `puppet.cargo rain S` | weather | 1 |
 | `boss_trap` | a boss (`boss`: `catcher`, `whale`, `titan`, `higgs`, `cliff`) at a place (`at`): a **boss trap** in the open world | the open-world spawner's command (`spawnboss`, when it exists); refused "needs the open-world spawner" until then | boss | 1 (format), 2 (runs) |
 | `arena` | **temporary fallback, off by default** (`job_arena_fallback`): the porter goes to the private room and the Boss Battle replay `replay` starts; shared with the team by `group_boss_replays` | `puppet.cargo privateroom 1`, `replaycode CODE+256` | boss | 1 |

@@ -1,3 +1,4 @@
+#include "lightkinds.h"
 #include "jobeditor.h"
 #include "../common/utf8.h"
 #include "scenejob.h"
@@ -893,6 +894,11 @@ std::optional<Result> Editor::settingEdit(const std::vector<std::string>& w,uint
         bool any=false;if(keep.empty())any=scenejob::setSong(j,"",unsigned(*num));else for(auto& id:keep)any|=scenejob::setSong(j,id,unsigned(*num));
         if(!any)return refuse("a song begins at an area, a checkpoint or the start of the job");
         line=*num?"a song begins here":"no song";}
+    else if(k=="light"){const bool none=value=="none";if(!none&&value!=jobs::LightOwn&&!lightkinds::find(value))return refuse("set light NAME, own for the game's own, none");
+        // From the chosen area or checkpoint on; with none of these chosen, from the start. There the game's own light is none.
+        bool here=false;for(auto& id:keep)here|=scenejob::setLight(j,id,none?"":value);
+        if(!here&&!scenejob::setLight(j,"",none||value==jobs::LightOwn?"":value))return refuse("at most 500 things happen in a job");
+        const auto* l=lightkinds::find(value);line=l?std::string(here?"From here on: ":"From the start: ")+l->title:here&&!none?"From here on the light is the game's own":"The light is the game's own";}
     // ---- Of what is chosen ----
     else{
         if(keep.empty())return refuse("choose something first");

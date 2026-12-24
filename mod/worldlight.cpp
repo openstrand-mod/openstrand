@@ -6,7 +6,7 @@
 #include <mutex>
 #include <stdexcept>
 namespace mod::worldlight {
-bool operator==(const Light& a,const Light& b){return a.stops==b.stops&&a.day==b.day&&a.colour==b.colour&&a.over==b.over&&(a.over==0||(a.inner==b.inner&&a.outer==b.outer));}
+bool same(const Light& a,const Light& b){return a.stops==b.stops&&a.day==b.day&&a.colour==b.colour&&a.over==b.over&&(a.over==0||(a.inner==b.inner&&a.outer==b.outer));}
 Light between(const Light& a,const Light& b,double t){
     t=std::clamp(t,0.,1.);if(t<=0)return a;if(t>=1)return b;
     const auto mix=[t](float x,float y){return float(double(x)+(double(y)-double(x))*t);};Light l;l.stops=mix(a.stops,b.stops);l.over=mix(a.over,b.over);
@@ -63,7 +63,7 @@ bool Screen::show(const Light& l,double seconds,uint64_t us){
     if(!api_.system||!api_.system())return false;
     {std::lock_guard<std::mutex> g(guard);fade.to(l,us,seconds);}
     if(place())return true;
-    if(l==Light{}&&now()==Light{})return true;                    // nothing to show and nothing there
+    if(same(l,Light{})&&same(now(),Light{}))return true;                    // nothing to show and nothing there
     const uint64_t sys=api_.system();const int at=api_.add(sys,effect());if(at<0)return false;
     ++added;api_.play(sys,at);return true;}
 Api nativeApi(const discovery::Sampler& s){
@@ -73,8 +73,4 @@ Api nativeApi(const discovery::Sampler& s){
     a.add=[add](uint64_t sys,const void* e){return int(reinterpret_cast<uint32_t(*)(uint64_t,uint8_t,const void*)>(add)(sys,0xff,e));};
     a.play=[play](uint64_t sys,int at){reinterpret_cast<void(*)(uint64_t,int,bool)>(play)(sys,at,true);};
     return a;}
-const Kind* kinds(size_t& count){static const Kind k[]={
-        {"night","Night","Dark and blue. Lamps, signs and the glow of things stand out.",{-3.f,{.35f,.5f,1.f},.8f,0,.01f,1}}};
-    count=sizeof k/sizeof *k;return k;}
-const Kind* find(const std::string& id){size_t n=0;const Kind* k=kinds(n);for(size_t i=0;i<n;++i)if(id==k[i].id)return k+i;return nullptr;}
 }

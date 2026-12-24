@@ -929,7 +929,7 @@ struct Runtime final {
     std::filesystem::path environmentCommand;std::unique_ptr<mod::environment::Reader> environmentReader;std::unique_ptr<mod::comfort::Step> comfortStep_;mod::comfort::Step& comfortStep();bool flowWatch=false;std::string flowSaw;
     void flowLine(const std::string&);   // the lab's look at it
     mod::daylight::Hold daylight;bool holdDaylight(std::optional<float> hour,const char* why);   // the time of day of a job (daylight.h)
-    std::optional<mod::worldlight::Screen> worldLight;bool worldLightNoted=false;bool holdLight(const mod::worldlight::Light&,double seconds,const char* why);   // the light of a job (worldlight.h)
+    std::optional<mod::worldlight::Screen> worldLight;bool worldLightNoted=false,lightOfJob=false;std::string lightCard;bool holdLight(const mod::worldlight::Light&,double seconds,const char* why);   // the light of a job (worldlight.h)
     void tickFlow(uint64_t now);bool liveWriteReady();uint64_t loginAt=0;bool loginSaid=false;void tickLogin(uint64_t now);   // titleflow.h loginStep
     std::optional<mod::music::Api> musicApi;std::optional<mod::music::Deck> musicDeck;uint64_t musicAt=0;void tickSky(uint64_t now);std::vector<mod::music::Track> musicTracks;mod::overlay::Song songNow;uint64_t songTold=0,songEnds=0,songCardAt=0,songTried=0;unsigned songCard=0;bool songOfJob=false;bool flySongs();void playSong(unsigned id,const char* why,uint64_t now);bool musicNoted=false;bool musicReady();void environmentLine(const std::string& verb);
     std::function<void(uint64_t,const mod::puppet::Transform&)> cargoPlace;   // record address, new place (research H7b)
@@ -1604,7 +1604,7 @@ struct Runtime final {
     struct LabelsPace {unsigned left=0,half=0,pairs=0;bool none=false,counting=false;uint64_t at=0;std::chrono::steady_clock::time_point from{};double taken[2]{},all=0,without=0,sum=0,squares=0;};
     LabelsPace pace;void labelsPace(uint64_t now);   // the lab's `labels pace`
     bool labelsLab=false;uint64_t labelsAt=0,labelsNoted=0;static mod::cargolabels::Board& labelBoard();void tickLabels(uint64_t now);void labelsLine(const std::string& text);   // mod_runtime_labels.cpp
-    std::optional<mod::scenery::Set> scenerySet;uint64_t sceneryAt=0,sceneryLowAt=0;std::string sceneryLowOf;std::map<size_t,std::pair<uint64_t,double>> sceneryLows;int sceneryLow=0;bool sceneryNoted=false;std::vector<mod::scenery::Want> sceneryLab;void tickScenery(uint64_t now);bool sceneryCovers() const;void sceneryLine(const std::string& text);   // mod_runtime_scenery.cpp
+    std::optional<mod::scenery::Set> scenerySet;uint64_t sceneryAt=0,sceneryLowAt=0;std::string sceneryLowOf;std::map<size_t,std::pair<uint64_t,double>> sceneryLows;int sceneryLow=0;bool sceneryNoted=false;std::vector<mod::scenery::Want> sceneryLab;std::optional<mod::lamps::Set> lampSet;bool lampsNoted=false;std::map<std::string,mod::lamps::Lamp> lampsLab;void tickLamps();void tickScenery(uint64_t now);bool sceneryCovers() const;void sceneryLine(const std::string& text);   // mod_runtime_scenery.cpp
     mod::stageset::Set stageSet;uint64_t stageAt=0,stagePorter=0;std::vector<mod::stageset::Want> stageWants;std::set<uint32_t> stageGiven;bool stageNoted=false;void tickStageSet(uint64_t now);
     // A run's own cargo (cargoset.h), and where its pieces are for the runner.
     mod::cargoset::Set jobCargoSet,jobGearSet;   // jobGearSet: arms and gear, each game its own

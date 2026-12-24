@@ -119,11 +119,13 @@ constexpr unsigned NearMin=20,NearMax=400,NearDefault=200;   // the ground is lo
 // Spawn (format 2): `count` of a spawn registry kind (spawnkinds.h: every boss and enemy, refused ones accepted in a
 // document and refused when they would run, with their reason) at a place, with a behaviour (hold, roam, toward: what the
 // kind takes) and a spread (the group's ring radius; a BT area's radius), through the registry (`spawn ... tag K`).
-enum class ActionKind : uint8_t { Message, Marker, Rain, BossTrap, Arena, Catcher, Alarm, MulesTo, Succeed, Fail, Stage, MuleTrap, Spawn, Song };
+enum class ActionKind : uint8_t { Message, Marker, Rain, BossTrap, Arena, Catcher, Alarm, MulesTo, Succeed, Fail, Stage, MuleTrap, Spawn, Song, Light };
 constexpr unsigned SongMax=999;   // Song: one of the game's own (music.h), 0 none any more
+// Light: the world in another light (worldlight.h), by name, over so many seconds; "own": the game's own again. A name this version does not know is the game's own light.
+constexpr unsigned LightOver=4,LightOverMax=120;inline constexpr const char* LightOwn="own";struct LightNow { std::string to;unsigned seconds=LightOver; };
 const char* actionName(ActionKind);
 enum class Where : uint8_t { Self, Team, One };
-struct Action { ActionKind kind=ActionKind::Message;Where where=Where::Self;std::string text,boss,stage;Point at;unsigned seconds=0,replay=0,east=0,count=0,song=0;
+struct Action { ActionKind kind=ActionKind::Message;Where where=Where::Self;std::string text,boss,stage,light;Point at;unsigned seconds=0,replay=0,east=0,count=0,song=0;
                 std::string spawn;spawnkinds::Behaviour behaviour=spawnkinds::Behaviour::Roam;unsigned spread=0;   // spawn: the kind
                 trapopts::Options options;     // a spawn's options: only those not at their default
                 std::string object; };         // a spawn: the object it places (Job::objects), "" one not listed yet (adopt)
@@ -206,6 +208,7 @@ unsigned gearOf(const Job&);     // its arms and gear, each player's own (cargok
 bool outlastOf(const Job&);
 bool swift(const Job&);          // it has something that makes people quicker than any vehicle of the game: leaps, jets, forces, long legs, monsters to ride. What speed says of cheating does not hold in it
 bool shoots(const Job&);         // its players can shoot each other
+bool lights(const Job&);                                 // somewhere in it the light changes
 unsigned formatOf(const Job&);   // what it is written as
 bool bossOf(const Job&);         // one of the players is its monster (option lead=boss), and the others have to beat it
 double tarLevel(const Job&,uint64_t ms);   // how high the tar stands so long after the run began (y up)
@@ -377,7 +380,7 @@ constexpr unsigned StoryTrigger=0xffff;                 // a story start's Dispa
 // the log).
 struct TrapSync { unsigned trigger=0;int member=-1;float percent=100;bool despawn=false;EventKind cause=EventKind::TrapGone; };
 struct Knock { uint64_t who=0,by=0; };   // somebody of this run is knocked out, and whoever hit him last (0 nobody)
-struct Out { std::vector<Note> notes;std::vector<Dispatch> actions;std::vector<TeamEvent> send;std::vector<TrapSync> traps;std::vector<unsigned> songs;std::vector<Knock> knocks; };   // songs: what begins to play now in this game, 0 silence
+struct Out { std::vector<Note> notes;std::vector<Dispatch> actions;std::vector<TeamEvent> send;std::vector<TrapSync> traps;std::vector<unsigned> songs;std::vector<LightNow> lights;std::vector<Knock> knocks; };   // songs: what begins to play now in this game, 0 silence
 struct Breach { unsigned restriction=0;uint64_t ms=0;std::string why; };
 struct TrackPoint { uint64_t ms=0;Point at;bool vehicle=false,suspended=false,story=false,kept=false; };   // kept: never thinned out (either side of a gate)
 constexpr uint64_t TrackEveryMs=2000;constexpr size_t TrackPointsMax=1024;

@@ -339,6 +339,7 @@ bool flycamAllowed(Runtime& r){return r.inWorldNow()&&!(r.cache.local.flags&(ds:
         const std::string what=id.substr(3);note(("STRANDBOX taken: "+what+"\n").c_str());
         auto say=[&](const std::string& t,bool good){flySay=t;flyGood=good;flySaidAt=now;flySayUntil=now+6000;};
         if(what.rfind("see ",0)==0){editor->apply("sel "+what.substr(4),{},now);flyLook(false);return;}
+        if(what.rfind("light ",0)==0){const auto r=editor->apply("set "+what,{},now);say(r.line,r.ok);return;}   // the whole job's, or from the chosen place on
         for(auto& d:flyDeeds)if(d.id==id&&!d.card.tag.empty()){say(d.card.text,false);return;}               // not yet: why
         if((what=="publish"||what=="save"||what=="trial")&&editor->draft().name=="New job"){editor->apply("sel none",{},now);flyThen=id;flyWrite(true);flyTyped.clear();return;}   // its name first, then on
         if(what=="publish"){say("Publishing...",true);strandboxEdit("publish",now);}

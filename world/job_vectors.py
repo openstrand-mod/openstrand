@@ -233,6 +233,8 @@ def main(tool, out_path):
     do = lambda a: tg([{"id": "t1", "when": {"after": 1}, "do": [a]}])
     for a in [{"song": 21}, {"song": 0, "where": "team"}, {"song": 999}]: case("song " + json.dumps(a), do(a))
     for a in [{"song": 1000}, {"song": -1}, {"song": "21"}, {"song": 1.5}]: bad("song " + json.dumps(a), do(a))
+    for a in [{"light": {"to": "night"}}, {"light": {"to": "own", "seconds": 0}, "where": "team"}, {"light": {"seconds": 120, "to": "a-light-to-come"}}]: case("light " + json.dumps(a), do(a))
+    for a in [{"light": "night"}, {"light": {}}, {"light": {"to": "Night"}}, {"light": {"to": ""}}, {"light": {"to": "night", "seconds": 121}}, {"light": {"to": "night", "seconds": -1}}, {"light": {"to": "night", "over": 3}}]: bad("light " + json.dumps(a), do(a))
     several = lambda **k: tg([{"id": "t1", "when": {"near": 100}, **k, "do": [{"spawn": {"kind": "mule", "count": 1, "at": [0, 0, 0]}}, {"message": "m"}, {"spawn": {"kind": "soldier", "count": 1, "at": [0, 0, 9]}}]}])
     case("pick", put(several(pick=True), ["format"], 3)); case("pick off", put(several(pick=False), ["format"], 3)); bad("pick text", put(several(pick="yes"), ["format"], 3)); bad("pick again", put(several(pick=True, once=False, every=30), ["format"], 3))
     bad("pick of one", put(tg([dict(two[0], pick=True)]), ["format"], 3))

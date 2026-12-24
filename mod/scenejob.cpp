@@ -263,16 +263,27 @@ std::optional<jobs::Job> only(const jobs::Job& whole,const std::vector<std::stri
         jobs::Objective o;o.kind=jobs::ObjectiveKind::Defeat;o.trigger=t.id;j.triggers.push_back(t);if(j.stages[0].objectives.size()<jobs::ObjectivesMax)j.stages[0].objectives.push_back(o);}
     j.start.at=from;j.start.anywhere=false;jobs::expand(j);return j;}
 void bringAll(jobs::Job& j){std::vector<std::string> l;for(auto& o:j.objects)if(!o.fixed()){bool some=false;for(auto& t:j.triggers)some|=places(t,o.id);if(!some)l.push_back(o.id);}for(auto& id:l)if(j.triggers.size()<jobs::TriggersMax)nearTrigger(j,id);}
-unsigned songAt(const jobs::Job& j,const std::string& source){for(auto& t:j.triggers)if(at(j,t,source))for(auto& a:t.actions)if(a.kind==jobs::ActionKind::Song)return a.song;return 0;}
-bool setSong(jobs::Job& j,const std::string& source,unsigned song){
-    const bool area=has(j.areas,source);if(song>jobs::SongMax||(source.empty()?j.stages.empty():!area&&!has(j.checkpoints,source)))return false;
+namespace {
+// What happens to whoever is there first at a place: one action of a kind. what null: none any more.
+bool setAt(jobs::Job& j,const std::string& source,jobs::ActionKind kind,const jobs::Action* what){
+    const bool area=has(j.areas,source);if(source.empty()?j.stages.empty():!area&&!has(j.checkpoints,source))return false;
     for(size_t i=0;i<j.triggers.size();++i)if(at(j,j.triggers[i],source)){auto& l=j.triggers[i].actions;
-        for(size_t k=0;k<l.size();++k)if(l[k].kind==jobs::ActionKind::Song){if(song){l[k].song=song;return true;}
+        for(size_t k=0;k<l.size();++k)if(l[k].kind==kind){if(what){const auto where=l[k].where;l[k]=*what;l[k].where=where;return true;}
             l.erase(l.begin()+long(k));if(l.empty())j.triggers.erase(j.triggers.begin()+long(i));return true;}}
-    if(!song)return true;
+    if(!what)return true;
     if(j.triggers.size()>=jobs::TriggersMax)return false;
     jobs::Trigger t;t.id=freshId(j);t.when.kind=source.empty()?jobs::WhenKind::StageStart:area?jobs::WhenKind::Enter:jobs::WhenKind::Checkpoint;t.when.ref=source.empty()?j.stages[0].id:source;t.who=jobs::Who::Each;
-    jobs::Action a;a.kind=jobs::ActionKind::Song;a.song=song;t.actions.push_back(a);j.triggers.push_back(t);return true;}
+    t.actions.push_back(*what);j.triggers.push_back(t);return true;}
+const jobs::Action* actionAt(const jobs::Job& j,const std::string& source,jobs::ActionKind kind){for(auto& t:j.triggers)if(at(j,t,source))for(auto& a:t.actions)if(a.kind==kind)return &a;return nullptr;}
+}
+unsigned songAt(const jobs::Job& j,const std::string& source){const auto* a=actionAt(j,source,jobs::ActionKind::Song);return a?a->song:0;}
+bool setSong(jobs::Job& j,const std::string& source,unsigned song){
+    if(song>jobs::SongMax)return false;
+    jobs::Action a;a.kind=jobs::ActionKind::Song;a.song=song;return setAt(j,source,a.kind,song?&a:nullptr);}
+std::string lightAt(const jobs::Job& j,const std::string& source){const auto* a=actionAt(j,source,jobs::ActionKind::Light);return a?a->light:std::string();}
+bool setLight(jobs::Job& j,const std::string& source,const std::string& light,unsigned seconds){
+    if(seconds>jobs::LightOverMax)return false;
+    jobs::Action a;a.kind=jobs::ActionKind::Light;a.light=light;a.seconds=seconds;return setAt(j,source,a.kind,light.empty()?nullptr:&a);}
 unsigned picks(const jobs::Job& j,const std::string& enemy){const auto n=companions(j,enemy).size();return n>1?unsigned(n):0;}
 bool pick(jobs::Job& j,const std::vector<std::string>& given,bool on){
     auto want=goals(j);std::vector<std::string> ids;for(auto& id:given)for(auto& o:j.objects)if(o.id==id&&!o.fixed()&&std::find(ids.begin(),ids.end(),id)==ids.end())ids.push_back(id);

@@ -75,6 +75,7 @@ The card at the top left says whether the job can be played and, if not, what is
 | Ruins, Buildings, Camps, Things, Nature | The game's own scenery, more than 3,000 pieces on 69 cards. The piece in your hand is seen where it would stand; **Left** and **Right** (D-pad) go through the others of the same card |
 | Forces | Places that pull, push and throw: see [the wild things](#the-wild-things) |
 | Weather, Songs | Timefall, a storm, a clear sky; the game's own songs. Stay on one to hear it. Placed, a song is a zone: whoever walks in hears it. A checkpoint and the start of the job can have one too |
+| Light | **Night**, **Evening**, **Alarm**, **Frost**, **Gloom**. Stay on one and the world shows it. Taken, it is the light of the whole job, from its start. Choose an area or a checkpoint first, and the light changes from there on |
 | Enemies, BTs, War machines, Bosses | Who is in the way |
 | My things | What you kept with **K** and named: a camp or a whole arena, in every job you build |
 | In this job | Everything you placed, with what brings it and how far it is. Take a card and you are there |

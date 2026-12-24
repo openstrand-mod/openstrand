@@ -16628,6 +16628,16 @@ fences stood in an open field near Lake Knot, solid, were moved and went away ag
   is `*(*(image+0x7be0d38)+0x30)` (`AIManagerGame`, vtable `0x3f24178`; `NavMeshBuilder`, vtable `0x3c0f360`), looked up every time: a load takes both away. The mod does that when a piece came, moved or went.
 - Not known: how many bodies fit. Lights and sounds of a prefab are not made. The Xbox app's build was not looked at.
 
+### Lights at will
+
+**Evidence:** static, build 13300582. Nothing of it was tried yet.
+
+- A lamp is an `OmniLight` (0x310 bytes) or a `SpotLight` (0x360). Both are drawables with the layout of a mesh instance: `WorldNode` first, the drawable at `+0x60`. Colour `+0x16c`, `Intensity +0x178`, `Enable +0x24a`.
+- Its resource makes it: slot `+0x70` of an `OmniLightResource` (vtable `0x3bfb9d8`, `0x1c9fda0`) allocates one, builds it and gives it all its numbers (slot `+0x68`). A resource of one's own: `0x19f12f0(descriptor 0x49fc210)`, then its constructor
+  `0x1c9fc50`; members in the reflection data: `LightColor +0x40`, `Intensity +0x50`, `Unit +0xf0` (lumen or lux), `FalloffType +0x84`, `CastShadows +0x7b`, radius from `+0x160` on.
+- Placed with `0x1e0b020(node, transform)`, as every node; into the picture with slot `+0x28` of the render world (`[image+0x578c130]`, given node`+0x60`), out of it with slot `+0x30`.
+- The game's own lamps on things are made in `0x355afb0` (`AttachedLightsComponentRep`).
+
 ## Labels of cargo
 
 Build 13300582, read in the pinned executable, tried live 2026-12-23 with 42 packages on a truck (`mod/cargolabels.h`, `dskit probe labels`).
