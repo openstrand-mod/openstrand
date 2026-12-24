@@ -1,3 +1,4 @@
+#include "lampkinds.h"
 #include "lightkinds.h"
 #include "jobeditor.h"
 #include "../common/utf8.h"
@@ -956,6 +957,10 @@ std::optional<Result> Editor::settingEdit(const std::vector<std::string>& w,uint
             // Stepped through quickly it is one step of undo.
             std::string mark=k;for(auto& id:keep)mark+=" "+id;if(!(mark==setKey_&&now&&now<setAt_+1500&&!undo_.empty()))remember();setKey_=mark;setAt_=now;
             draft_=scenejob::compose(draft_,s.objects());const auto held=selected_;changed();selected_=held;return done(k=="look"?"another one":k=="lift"?"raised by "+value+" dm":"tilted by "+value);}
+        if(k=="shine"){   // a piece of scenery: the light it gives, "own" for what it does by itself
+            if(value!="own"&&value!=lampkinds::Off&&!lampkinds::colour(value))return refuse("set shine COLOUR, off or own");
+            if(!s.change(keep,"",[&](scene::Object& o){if(o.kind!=K::Structure||!scenerykinds::is(o.asset))return;if(value=="own")o.options.erase(k);else o.options[k]=value;}))return done("nothing to change");
+            remember();draft_=scenejob::compose(draft_,s.objects());const auto held=selected_;changed();selected_=held;return done(value=="own"?"as it is by itself":value==lampkinds::Off?"it does not shine":"it shines "+value);}
         if(k=="air"){   // a checkpoint becomes a gate over the same place, or comes down again
             if(value!="0"&&value!="1")return refuse("set air 0 or 1");
             if(!s.change(keep,"",[&](scene::Object& o){if(o.kind!=K::Checkpoint||(value=="1")==(o.asset==scene::Gate))return;

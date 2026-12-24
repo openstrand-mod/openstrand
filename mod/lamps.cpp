@@ -1,4 +1,5 @@
 #include "lamps.h"
+#include <algorithm>
 #include <cmath>
 #include <cstring>
 #include <stdexcept>
@@ -8,6 +9,12 @@ bool sound(const Lamp& l){
     for(double v:l.at)if(!std::isfinite(v)||std::fabs(v)>1e6)return false;
     for(float v:l.colour)if(!(v>=0&&v<=1))return false;
     return l.strength>=0&&l.strength<=1e7f&&l.reach>=.1f&&l.reach<=300;}
+std::map<std::string,Lamp> nearest(const std::map<std::string,Lamp>& all,const std::array<double,3>& eye,size_t most){
+    if(all.size()<=most)return all;
+    std::vector<std::pair<double,const std::string*>> v;for(auto& [id,l]:all)v.push_back({std::hypot(l.at[0]-eye[0],l.at[1]-eye[1],l.at[2]-eye[2]),&id});
+    std::nth_element(v.begin(),v.begin()+long(most),v.end(),[](auto& a,auto& b){return a.first<b.first;});
+    std::map<std::string,Lamp> m;for(size_t i=0;i<most;++i)m[*v[i].second]=all.at(*v[i].second);
+    return m;}
 void Set::step(const std::map<std::string,Lamp>& wanted){
     const uint64_t w=api_.world?api_.world():0;
     // Another world: the ones of the last one went with it.
@@ -15,6 +22,7 @@ void Set::step(const std::map<std::string,Lamp>& wanted){
     if(!w)return;
     size_t did=0;
     for(auto i=lit_.begin();i!=lit_.end();){const auto f=wanted.find(i->first);if(f!=wanted.end()&&f->second==i->second.lamp){++i;continue;}
+        if(f!=wanted.end()&&sound(f->second)&&api_.move){auto there=i->second.lamp;there.at=f->second.at;if(there==f->second&&api_.move(i->second.node,there)){i->second.lamp=there;++i;continue;}}
         api_.out(i->second.node);i=lit_.erase(i);}
     for(auto& [id,l]:wanted){if(did>=PerStep||lit_.size()>=Most)break;
         if(lit_.count(id)||!sound(l))continue;
@@ -49,6 +57,9 @@ Api nativeApi(const discovery::Sampler& s){
         // The light holds its resource from here on; then ours can go.
         if(reinterpret_cast<int32_t*>(r+0x18)[0]>1)reinterpret_cast<void(*)(uint64_t)>(release)(r);
         return n;};
+    a.move=[=](uint64_t n,const Lamp& l){
+        const uint64_t w=world();if(!w||!call(w,TakeSlot,n))return false;
+        alignas(16) puppet::Transform p;p.position=l.at;p.rotation={1,0,0,0,1,0,0,0,1};reinterpret_cast<void(*)(uint64_t,const void*)>(place)(n,&p);return call(w,AddSlot,n);};
     a.out=[=](uint64_t n){if(const uint64_t w=world())if(call(w,TakeSlot,n))reinterpret_cast<void(*)(uint64_t)>(release)(n);};
     return a;}
 }

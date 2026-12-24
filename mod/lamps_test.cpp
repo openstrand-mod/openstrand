@@ -1,4 +1,5 @@
 // Lamps that shine (lamps.h): what is wanted against what shines, over worlds that come and go. Each MUTANT_LAMPS_* build must fail.
+#include "lampkinds.h"
 #include "lamps.h"
 #include "../common/test_support.h"
 #include <cmath>
@@ -15,6 +16,27 @@ int main(){
     on.clear();world=8;s.step(w);for(int i=0;i<4;++i)s.step(w);CHECK(on.size()==20&&made==43);                                // another world: they went with the last one
     world=0;on.clear();s.step(w);CHECK(s.shining()==0&&made==43);world=9;s.step({});CHECK(made==43);
     for(int i=0;i<300;++i)w["m"+std::to_string(i)]={{0,0,double(i)},{1,1,1},10,5};for(int i=0;i<60;++i)s.step(w);CHECK(s.shining()==Most&&on.size()==Most);s.step({});CHECK(on.empty()&&!s.shining());
+    {   // moved, not made anew, when only its place is another; when that cannot be done it is made anew
+        std::map<uint64_t,Lamp> lit;uint64_t id=0;unsigned moves=0,anew=0;bool can=true;Api b;b.world=[]{return uint64_t(1);};b.light=[&](const Lamp& l){++anew;lit[++id]=l;return id;};b.out=[&](uint64_t n){lit.erase(n);};
+        b.move=[&](uint64_t n,const Lamp& l){++moves;if(!can)return false;lit[n]=l;return true;};
+        Set t(b);std::map<std::string,Lamp> h{{"hand",{{0,0,5},{1,1,1},100,10}}};t.step(h);
+        for(int i=1;i<=30;++i){h["hand"].at[0]=i;t.step(h);}
+        CHECK(anew==1&&moves==30&&lit.size()==1&&lit.begin()->second.at[0]==30);
+        h["hand"].strength=50;t.step(h);CHECK(anew==2&&lit.size()==1&&lit.begin()->second.strength==50);                  // brighter: another one
+        can=false;h["hand"].at[0]=99;t.step(h);CHECK(anew==3&&lit.size()==1&&lit.begin()->second.at[0]==99);
+        h["hand"].at[0]=NAN;t.step(h);CHECK(lit.empty());}
+    {   // the nearest, when there are more than there may be
+        std::map<std::string,Lamp> all;for(int i=0;i<300;++i)all[std::to_string(i)]={{double(i),0,0},{1,1,1},10,5};
+        const auto n=nearest(all,{299,0,0});CHECK(n.size()==Most&&n.count("299")&&!n.count("0")&&n.count(std::to_string(300-int(Most)))&&!n.count(std::to_string(299-int(Most))));CHECK(nearest(n,{0,0,0}).size()==Most);}
+    {   // which pieces shine, and where
+        namespace lk=lampkinds;const auto* mast=scenerykinds::find("scenery:mnmd_lght_p011");const auto* one=scenerykinds::find("scenery:mnmd_lght_p005");const auto* two=scenerykinds::find("scenery:mnmd_lght_p004");const auto* ruin=scenerykinds::find("scenery:ruin_buld_p005");
+        CHECK(mast&&one&&two&&ruin&&lk::lamp(*mast)&&!lk::lamp(*ruin));
+        const auto m=lk::lights(*mast,"");CHECK(m.size()==1&&m[0].at[2]>18&&m[0].at[2]<20&&m[0].rgb==lk::Colours[0].rgb);
+        const auto a=lk::lights(*one,"red");CHECK(a.size()==1&&a[0].at[1]>4&&a[0].at[2]>6.5&&a[0].rgb==lk::colour("red")->rgb);
+        const auto b=lk::lights(*two,"");CHECK(b.size()==2&&b[0].at[1]<-2.5&&b[1].at[1]>2.5);
+        CHECK(lk::lights(*mast,"off").empty()&&lk::lights(*ruin,"").empty()&&lk::lights(*ruin,"off").empty());                   // a ruin is dark until the job says so
+        const auto r=lk::lights(*ruin,"blue");CHECK(r.size()==1&&r[0].reach>=6&&r[0].reach<=60&&r[0].at[2]>0&&r[0].at[2]<=3.1&&lk::lights(*ruin,"a-colour-to-come").size()==1);
+        for(auto& k:scenerykinds::Kinds)for(auto& l:lk::lights(k,"warm")){Lamp q{l.at,l.rgb,l.strength,l.reach};if(!sound(q)){CHECK(false);break;}}}
     if(failures)return 1;
     std::puts("PASS: lamps, as many as are wanted");return 0;
 }

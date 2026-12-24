@@ -1127,6 +1127,10 @@ static void coopTraps(){
      {std::string sky=replaceOnce(p,three,"{\"song\":21}");sky=replaceOnce(sky,"\"pick\":true,","");const Job q=must(sky);CHECK(canonical(q).find("{\"song\":21,\"where\":\"self\"}")!=std::string::npos&&canonical(must(canonical(q)))==canonical(q)&&actionName(ActionKind::Song)==std::string("song"));
       for(const bool all:{false,true}){Two w;std::string why;w.a.selfName("Ann");w.b.selfName("Bob");const auto x=all?replaceOnce(sky,"{\"song\":21}","{\"song\":21,\"where\":\"team\"}"):sky;CHECK(w.a.load(x,"coop",f,&why)&&w.b.load(x,"coop",f,&why));start(w);for(int i=0;i<5;++i)tick(w,140,60);
         const auto a=w.a.takeSong(),b=w.b.takeSong();CHECK(a&&*a==21&&bool(b)==all&&(!all||*b==21)&&!w.a.takeSong());}}
+     // A piece of scenery that shines, in a colour a later version may have; nothing else can.
+     {const std::string ruin="\"objects\":[{\"id\":\"ruin\",\"asset\":\"scenery:ruin_buld_p005\",\"at\":[5,0,3],\"yaw\":45,\"shine\":\"red\"}],\"stages\":";const std::string lit=replaceOnce(t,"\"stages\":",ruin);const Job q=must(lit);
+      CHECK(q.objects.size()==4&&q.objects[0].shine=="red"&&lights(q)&&formatOf(q)==Format&&canonical(must(canonical(q)))==canonical(q)&&canonical(q).find("\"yaw\":45,\"shine\":\"red\"}")!=std::string::npos);
+      CHECK(must(replaceOnce(lit,"\"red\"","\"a-colour-to-come\"")).objects[0].shine=="a-colour-to-come"&&!refusal(replaceOnce(lit,"\"red\"","\"Bright red\"")).empty()&&!refusal(replaceOnce(lit,"\"red\"","7")).empty()&&!refusal(replaceOnce(lit,"scenery:ruin_buld_p005","shelter")).empty());}
      // A light: for whoever comes, or for all of them; a job with one is of the newest format, and it says how long the change takes.
      {std::string dark=replaceOnce(p,three,"{\"light\":{\"to\":\"night\"}}");dark=replaceOnce(dark,"\"pick\":true,","");const Job q=must(dark);
       CHECK(canonical(q).find("{\"light\":{\"to\":\"night\",\"seconds\":4},\"where\":\"self\"}")!=std::string::npos&&canonical(must(canonical(q)))==canonical(q)&&formatOf(q)==Format&&lights(q)&&actionName(ActionKind::Light)==std::string("light"));

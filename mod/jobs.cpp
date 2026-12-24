@@ -262,7 +262,8 @@ bool wild(const Job& j){if(!j.powers.none()||j.tar.on||outlastOf(j))return true;
     for(auto& t:j.triggers)for(auto& a:t.actions)if(led(a))return true;
     return false;}
 bool shoots(const Job& j){return j.pvp&&j.pvp->shoot;}
-bool lights(const Job& j){for(auto& t:j.triggers)for(auto& a:t.actions)if(a.kind==ActionKind::Light)return true;return false;}
+bool lights(const Job& j){for(auto& o:j.objects)if(!o.shine.empty())return true;
+    for(auto& t:j.triggers)for(auto& a:t.actions)if(a.kind==ActionKind::Light)return true;return false;}
 unsigned formatOf(const Job& j){bool bases=false;for(auto& a:j.areas)bases|=a.side!=0;return bases||shoots(j)||lights(j)?Format:wild(j)||gearOf(j)?FormatWild:FormatPlain;}
 uint16_t playerTag(uint64_t id){id^=id>>32;id^=id>>16;const auto t=uint16_t(id*0x9e37u);return t?t:uint16_t(1);}
 bool swift(const Job& j){
@@ -406,9 +407,9 @@ std::optional<Job> parse(const std::string& s,std::string* why,bool draft){
                     only(x,w,{"id","asset","at","yaw","name","group"});if(!x.has("at"))bad(w+" needs at");
                     o.structure=x.get("asset").string();o.spawn.at=point(x.get("at"),w+".at");o.yaw=whole(x,"yaw",w,0,359,0);}
                 else if(x.get("asset").isString()&&scenerykinds::is(x.get("asset").string())){
-                    only(x,w,{"id","asset","at","yaw","lift","tilt","name","group"});if(!x.has("at"))bad(w+" needs at");
+                    only(x,w,{"id","asset","at","yaw","lift","tilt","shine","name","group"});if(!x.has("at"))bad(w+" needs at");
                     o.structure=x.get("asset").string();if(!scenerykinds::find(o.structure))bad(w+": this build has no "+o.structure);
-                    o.spawn.at=point(x.get("at"),w+".at");o.yaw=whole(x,"yaw",w,0,359,0);o.lift=signedWhole(x,"lift",w,scenerykinds::LiftMin,scenerykinds::LiftMax);o.tilt=signedWhole(x,"tilt",w,-scenerykinds::TiltMax,scenerykinds::TiltMax);}
+                    o.spawn.at=point(x.get("at"),w+".at");o.yaw=whole(x,"yaw",w,0,359,0);o.lift=signedWhole(x,"lift",w,scenerykinds::LiftMin,scenerykinds::LiftMax);o.tilt=signedWhole(x,"tilt",w,-scenerykinds::TiltMax,scenerykinds::TiltMax);if(x.has("shine"))o.shine=ident(x.get("shine"),w+".shine");}
                 else if(x.get("asset").isString()&&vehiclekinds::find(x.get("asset").string())){
                     only(x,w,{"id","asset","at","yaw","machine","name","group"});if(!x.has("at"))bad(w+" needs at");
                     o.vehicle=x.get("asset").string();o.spawn.at=point(x.get("at"),w+".at");o.yaw=whole(x,"yaw",w,0,359,0);
@@ -627,7 +628,7 @@ std::string write(const Job& given,bool rules,bool id){
             o+="],\"y\":"+(a.band?"["+num(a.low)+","+num(a.high)+"]":std::string("null"))+(a.capture?",\"capture\":true":"")+(a.side?",\"side\":"+u(a.side):"")+"}";}}
     o+="],\"objects\":[";
     for(size_t i=0;i<j.objects.size();++i){auto& x=j.objects[i];auto& a=x.spawn;
-        if(!x.structure.empty()||!x.vehicle.empty()){o+=std::string(i?",":"")+"{\"id\":"+quote(x.id)+",\"asset\":"+quote(x.structure.empty()?x.vehicle:x.structure)+",\"at\":"+pt(a.at)+",\"yaw\":"+u(x.yaw)+(x.lift?",\"lift\":"+std::to_string(x.lift):std::string())+(x.tilt?",\"tilt\":"+std::to_string(x.tilt):std::string());
+        if(!x.structure.empty()||!x.vehicle.empty()){o+=std::string(i?",":"")+"{\"id\":"+quote(x.id)+",\"asset\":"+quote(x.structure.empty()?x.vehicle:x.structure)+",\"at\":"+pt(a.at)+",\"yaw\":"+u(x.yaw)+(x.lift?",\"lift\":"+std::to_string(x.lift):std::string())+(x.tilt?",\"tilt\":"+std::to_string(x.tilt):std::string())+(x.shine.empty()?std::string():",\"shine\":"+quote(x.shine));
             if(!x.machine.plain()){const auto& m=x.machine;std::string q;auto put=[&](const std::string& t){q+=(q.empty()?"":",")+t;};
                 if(m.jets){put("\"jets\":"+u(m.jets));}if(m.wings){put("\"wings\":true");}if(m.hover){put("\"hover\":true");}if(m.wheels!=forcekinds::WheelsOwn)put("\"wheels\":"+u(m.wheels));
                 if(m.train){put("\"train\":"+u(m.train));}if(m.changes)put("\"changes\":true");

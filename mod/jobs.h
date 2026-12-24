@@ -161,7 +161,8 @@ inline bool canWait(WhenKind k){return k==WhenKind::Enter||k==WhenKind::Checkpoi
 // Weather (skykinds.h, `weather`) hangs over its place from then on, `spawn.spread` metres around.
 // A force (forcekinds.h, `force`): a place that pulls, `spawn.spread` metres around, as strong as `strength` says; a wind and a pad point along `yaw`, a pad up by `tilt`.
 struct Machine { unsigned jets=0,wheels=forcekinds::WheelsOwn;bool wings=false,hover=false,changes=false;unsigned train=0;bool plain() const {return !jets&&!wings&&!hover&&!train&&wheels==forcekinds::WheelsOwn;} };   // what a vehicle has besides its engine; changes: one of it at a time, a press goes on to the next (changer.h)
-struct Object { std::string id,name,group;Action spawn;std::string structure,cargo,vehicle,weather,force;unsigned yaw=0,strength=0,back=0;int lift=0,tilt=0;Machine machine;bool fixed() const {return !structure.empty()||!cargo.empty()||!vehicle.empty()||!weather.empty()||!force.empty();} };
+// A piece of scenery may shine (lampkinds.h): `shine` is a colour by name, "off", or "" for what it does by itself.
+struct Object { std::string id,name,group;Action spawn;std::string structure,cargo,vehicle,weather,force,shine;unsigned yaw=0,strength=0,back=0;int lift=0,tilt=0;Machine machine;bool fixed() const {return !structure.empty()||!cargo.empty()||!vehicle.empty()||!weather.empty()||!force.empty();} };
 // What stands by itself: a building or a piece of scenery this build knows, and about its size on the ground.
 inline bool standing(const std::string& asset){return buildkinds::find(asset)||scenerykinds::find(asset);}
 inline float standingRadius(const std::string& asset){if(const auto* b=buildkinds::find(asset))return b->radius;if(const auto* s=scenerykinds::find(asset))return s->radius();return 1;}
@@ -208,7 +209,7 @@ unsigned gearOf(const Job&);     // its arms and gear, each player's own (cargok
 bool outlastOf(const Job&);
 bool swift(const Job&);          // it has something that makes people quicker than any vehicle of the game: leaps, jets, forces, long legs, monsters to ride. What speed says of cheating does not hold in it
 bool shoots(const Job&);         // its players can shoot each other
-bool lights(const Job&);                                 // somewhere in it the light changes
+bool lights(const Job&);                                 // somewhere in it the light changes, or a piece of scenery shines as the job says
 unsigned formatOf(const Job&);   // what it is written as
 bool bossOf(const Job&);         // one of the players is its monster (option lead=boss), and the others have to beat it
 double tarLevel(const Job&,uint64_t ms);   // how high the tar stands so long after the run began (y up)

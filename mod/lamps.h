@@ -24,13 +24,16 @@ struct Api {
     std::function<uint64_t()> world;                             // something that changes when the game loads another one, 0 there is none
     std::function<uint64_t(const Lamp&)> light;                  // it shines from now on; 0: it could not be made
     std::function<void(uint64_t)> out;                           // and no more
+    std::function<bool(uint64_t,const Lamp&)> move;              // the same light in another place; false: it has to be made anew
 };
 Api nativeApi(const discovery::Sampler&);                        // throws with why not
 constexpr size_t Most=128,PerStep=8;
+// As many as there may be, the nearest to him.
+std::map<std::string,Lamp> nearest(const std::map<std::string,Lamp>&,const std::array<double,3>& eye,size_t most=Most);
 class Set {
 public:
     explicit Set(Api a):api_(std::move(a)){}
-    void step(const std::map<std::string,Lamp>& wanted);         // a few in every tick. One that changed is made anew
+    void step(const std::map<std::string,Lamp>& wanted);         // a few in every tick. One that changed is made anew, one that only stands elsewhere is moved
     size_t shining() const {return lit_.size();}
 private:
     struct Lit { uint64_t node=0;Lamp lamp; };

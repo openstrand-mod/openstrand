@@ -2,6 +2,7 @@
 #include "runtime.h"
 #include "runtime_headers.h"
 #include "creator.h"
+#include "lampkinds.h"
 #include "rig.h"
 #include "scenery.h"
 #include <algorithm>
@@ -11,18 +12,22 @@ namespace mod_runtime {
 #ifndef _WIN32
 #pragma GCC visibility push(hidden)
 #endif
-    // Lamps that shine (lamps.h): so far the lab's.
-    void Runtime::tickLamps(){
-        if(!sampler||(lampsLab.empty()&&!lampSet))return;
+    // Lamps that shine (lamps.h): the pieces of a job that do, and the lab's.
+    void Runtime::tickLamps(const std::vector<Shining>& pieces){
+        if(!sampler)return;
+        std::map<std::string,mod::lamps::Lamp> all=lampsLab;
+        for(auto& p:pieces){size_t n=0;for(auto& l:mod::lampkinds::lights(*p.kind,p.shine)){mod::puppet::Transform in;in.position=l.at;in.rotation={1,0,0,0,1,0,0,0,1};
+            all[p.id+"/"+std::to_string(n++)]={mod::scenery::compose(p.at,in).position,l.rgb,l.strength,l.reach};}}
+        if(all.empty()&&(!lampSet||!lampSet->shining()))return;
         if(!lampSet){if(lampsNoted)return;try{lampSet.emplace(mod::lamps::nativeApi(*sampler));}catch(const std::exception& e){lampsNoted=true;note((std::string("LAMP unavailable: ")+e.what()+"\n").c_str());return;}}
-        lampSet->step(lampsLab);}
+        lampSet->step(mod::lamps::nearest(all,flyEditing?flycamView.at:anchorNow().pose.position));}
     void Runtime::tickScenery(uint64_t now){
-        tickLamps();
         // What is in the hand or dragged follows the view: more often than what only stands.
         const bool building=flyEditing&&editor&&editor->active()&&flyHand&&flyReturn==FlyReturn::No;
         if(now<sceneryAt+(building?33:100)||!sampler)return;
         sceneryAt=now;
-        std::vector<mod::scenery::Want> wants=sceneryLab;
+        std::vector<mod::scenery::Want> wants=sceneryLab;std::vector<Shining> shining;
+        const auto shines=[&](const mod::scenerykinds::Kind& k,const std::string& how){shining.push_back({wants.back().id,&k,how,wants.back().at});};   // the last one wanted
         const mod::jobs::Job* job=nullptr;
         if(editor&&editor->active())job=&editor->draft();   // while it is tried too: what stands stays
         else if(jobGlue&&jobGlue->runner()){using S=mod::jobs::State;const auto st=jobGlue->runner()->state();
@@ -30,22 +35,23 @@ namespace mod_runtime {
         if(job){
             const std::vector<std::string> held=editor&&editor->dragging()?editor->selected():std::vector<std::string>();
             for(auto& o:job->objects)if(const auto* k=mod::scenerykinds::find(o.structure)){const auto& p=o.spawn.at;
-                wants.push_back(mod::scenery::want(o.id,*k,{p.x,p.z,p.y},float(o.yaw),o.lift,o.tilt,std::find(held.begin(),held.end(),o.id)!=held.end()));}
+                wants.push_back(mod::scenery::want(o.id,*k,{p.x,p.z,p.y},float(o.yaw),o.lift,o.tilt,std::find(held.begin(),held.end(),o.id)!=held.end()));shines(*k,o.shine);}
             for(auto& o:job->objects)if(o.force==mod::forcekinds::of(mod::forcekinds::Id::Cannon).name)for(auto& w:cannonWants(o))wants.push_back(std::move(w));
             // The piece in the hand itself, where it would go: seen, but in nobody's way and not in the way of the look at the ground.
             const bool shows=building&&!flyHand->open()&&!flyWriting&&!editor->dragging()&&flyAim.found&&flyAim.thing.empty()&&!sceneryCovers();
             if(shows&&flyHand->item().rfind("kit:",0)==0){size_t n=0;   // a thing of his own: every piece of it
-                for(auto& x:editor->kits())if("kit:"+x.id==flyHand->item())for(auto& o:x.things)if(const auto* k=mod::scenerykinds::find(o.asset))
-                    wants.push_back(mod::scenery::want("in the hand/"+std::to_string(n++),*k,{flyAim.at.x+o.at.x,flyAim.at.z+o.at.z,flyAim.at.y+o.at.y},o.yaw,o.lift,o.tilt,true));}
+                for(auto& x:editor->kits())if("kit:"+x.id==flyHand->item())for(auto& o:x.things)if(const auto* k=mod::scenerykinds::find(o.asset)){
+                    wants.push_back(mod::scenery::want("in the hand/"+std::to_string(n++),*k,{flyAim.at.x+o.at.x,flyAim.at.z+o.at.z,flyAim.at.y+o.at.y},o.yaw,o.lift,o.tilt,true));const auto i=o.options.find("shine");shines(*k,i==o.options.end()?std::string():i->second);}}
             if(shows&&(mod::creator::together(flyHand->item())||mod::creator::whole(flyHand->item()))){   // a whole scene or job: the scenery in it
                 const auto look=mod::flycam::forward(flycamView);const double h=std::atan2(double(look[0]),double(look[1]))*180/3.14159265358979;size_t n=0;
                 for(auto& part:mod::creator::parts(flyHand->item()))if(const auto* k=mod::scenerykinds::find(part.what)){auto on=mod::creator::spot(part,flyAim.at,h);
                     auto& low=sceneryLows[n];if(now>=low.first+200||!low.first){const auto g=groundUnder(on.x,on.z,on.y);low={now,g.found?double(g.z)-flyAim.at.y:0};}
-                    wants.push_back(mod::scenery::want("in the hand/"+std::to_string(n++),*k,{on.x,on.z,flyAim.at.y+low.second},float(mod::creator::facing(part,h)),part.lift,0,true));}}
+                    wants.push_back(mod::scenery::want("in the hand/"+std::to_string(n++),*k,{on.x,on.z,flyAim.at.y+low.second},float(mod::creator::facing(part,h)),part.lift,0,true));shines(*k,"");}}
             if(shows)if(const auto* k=mod::scenerykinds::find(flyHand->held())){
                 const auto& p=flyAim.at;const float yaw=float(mod::flyedit::Hand::facing(flyAim));
                 if(now>=sceneryLowAt+100||flyHand->held()!=sceneryLowOf){sceneryLowAt=now;sceneryLowOf=flyHand->held();sceneryLow=editor->sunk(sceneryLowOf,p,yaw);}
-                wants.push_back(mod::scenery::want("in the hand",*k,{p.x,p.z,p.y},yaw,sceneryLow,0,true));}}
+                wants.push_back(mod::scenery::want("in the hand",*k,{p.x,p.z,p.y},yaw,sceneryLow,0,true));shines(*k,"");}}
+        if(inWorldNow()||flyEditing)tickLamps(shining);
         if(wants.empty()&&(!scenerySet||scenerySet->idle()))return;
         // What is no longer wanted goes also while he sleeps or a page is open, only not during a loading screen (live scn4).
         if(!inWorldNow()&&!flyEditing){if(!wants.empty())return;const auto u=mod::ui::read(*sampler,sampler->base,cache.available);if(!u.flagsKnown||(u.flags&mod::ui::LoadingMask))return;}

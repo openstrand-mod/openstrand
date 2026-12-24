@@ -80,7 +80,7 @@ std::vector<scene::Object> objects(const jobs::Job& j){
         for(auto& k:a.corners)o.corners.push_back({k[0]-x,k[1]-z});
         if(a.capture)o.asset="capture";else if(a.side)o.asset="base"+std::to_string(a.side);
         if(a.band){o.band=true;o.low=a.low-o.at.y;o.high=a.high-o.at.y;}}
-    for(auto& e:j.objects){if(!e.structure.empty()){auto& b=add(Kind::Structure,e.id,e.spawn.at,0,e.name);b.asset=e.structure;b.group=e.group;b.yaw=float(e.yaw);b.lift=e.lift;b.tilt=e.tilt;b.radius=jobs::standingRadius(e.structure);continue;}
+    for(auto& e:j.objects){if(!e.structure.empty()){auto& b=add(Kind::Structure,e.id,e.spawn.at,0,e.name);b.asset=e.structure;b.group=e.group;b.yaw=float(e.yaw);b.lift=e.lift;b.tilt=e.tilt;b.radius=jobs::standingRadius(e.structure);if(!e.shine.empty())b.options["shine"]=e.shine;continue;}
         if(!e.vehicle.empty()){auto& b=add(Kind::Vehicle,e.id,e.spawn.at,0,e.name);b.asset=e.vehicle;b.group=e.group;b.yaw=float(e.yaw);b.radius=vehiclekinds::find(e.vehicle)->radius;
             if(e.machine.jets){b.options["jets"]=std::to_string(e.machine.jets);}
             if(e.machine.wings){b.options["wings"]="1";}
@@ -373,7 +373,7 @@ jobs::Job compose(const jobs::Job& given,const std::vector<scene::Object>& l,std
             if(o.band){a.band=true;a.low=o.at.y+o.low;a.high=o.at.y+o.high;}
             a.capture=o.asset=="capture";a.side=scene::baseOf(o.asset);j.areas.push_back(a);break;}
         case Kind::Structure:{if(!jobs::standing(o.asset))break;
-            jobs::Object e;e.id=o.id;e.name=o.name;e.group=o.group;e.structure=o.asset;e.spawn.at=o.at;e.yaw=unsigned(std::lround(o.yaw))%360;if(scenerykinds::is(o.asset)){e.lift=o.lift;e.tilt=o.tilt;}j.objects.push_back(e);break;}
+            jobs::Object e;e.id=o.id;e.name=o.name;e.group=o.group;e.structure=o.asset;e.spawn.at=o.at;e.yaw=unsigned(std::lround(o.yaw))%360;if(scenerykinds::is(o.asset)){e.lift=o.lift;e.tilt=o.tilt;if(const auto i=o.options.find("shine");i!=o.options.end())e.shine=i->second;}j.objects.push_back(e);break;}
         case Kind::Vehicle:{if(!vehiclekinds::find(o.asset))break;
             jobs::Object e;e.id=o.id;e.name=o.name;e.group=o.group;e.vehicle=o.asset;e.spawn.at=o.at;e.yaw=unsigned(std::lround(o.yaw))%360;
             auto number=[&](const char* n,unsigned lo,unsigned hi,unsigned d){const auto i=o.options.find(n);return i==o.options.end()?d:unsigned(std::clamp(std::atoi(i->second.c_str()),int(lo),int(hi)));};

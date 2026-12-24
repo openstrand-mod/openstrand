@@ -85,6 +85,8 @@ What you place is there at once: enemies asleep, cargo, vehicles, structures and
 **Scenery** can be turned, raised, sunk into the ground and tilted, so a road becomes a ramp. Pieces are solid unless their setting says otherwise, and enemies walk around them when there is a way. Point at the middle of a large
 one to pick it up; anywhere else on it you place things on top.
 
+**Lamps** (on the shelf Camps) shine. **Shines** in their settings gives them another colour, or puts them out. Everything else of the scenery can shine too, from within: a ruin with red light in its windows. All of it shows best at **Night** (shelf Light).
+
 **A row of anything:** place one thing, then hold **Ctrl** and click where its row ends (on a controller: point there and hold **Y**). Scenery turns that way and stands end to end: a fence to that rock in two clicks. Everything
 else stands evenly between the two ends. **In a row** in the settings says how many, and **Ctrl** and another click takes the row somewhere else.
 

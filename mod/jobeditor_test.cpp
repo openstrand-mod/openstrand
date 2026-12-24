@@ -509,6 +509,7 @@ int main(){
      {jobeditor::Editor d;auto go=[&](const std::string& l,uint64_t t=0){return d.apply(l,at(0,0),t).ok;};auto last=[&]()->const jobs::Object&{return d.draft().objects.back();};
       assert(go("new")&&go("put checkpoint 5 10 5")&&go("put scenery:mnmd_tent_p017 70 10 30 90")&&last().structure=="scenery:mnmd_tent_p017"&&last().yaw==90&&d.draft().triggers.empty()&&!go("put scenery:no_such_thing 1 1 1"));
       assert(go("set look scenery:mnmd_tent_p002")&&go("set lift 15")&&go("set tilt -20")&&last().structure=="scenery:mnmd_tent_p002"&&last().lift==15&&last().tilt==-20&&last().yaw==90&&!go("set look shelter")&&d.things().back().radius>25);
+      assert(last().shine.empty()&&go("set shine red")&&last().shine=="red"&&jobs::formatOf(d.draft())==jobs::Format&&!go("set shine pink")&&go("set shine off")&&last().shine=="off"&&go("set shine own")&&last().shine.empty()&&jobs::formatOf(d.draft())==jobs::FormatPlain);   // it shines, in a colour
       assert(go("set tilt 400")&&last().tilt==90&&go("undo")&&last().tilt==-20);
       jobeditor::Editor y;std::string why;assert(y.load(d.document(),&why)&&y.things()==d.things());
       assert(go("put shelter 90 10 30")&&!go("set lift 5",9)==false&&last().lift==0);   // only scenery is raised
