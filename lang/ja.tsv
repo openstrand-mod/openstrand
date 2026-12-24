@@ -1378,6 +1378,7 @@ hold {1} for your group	{1}長押しでグループ
 # ==== In the game: a match or a run (the cards at the top while playing)
 Knocked out	戦闘不能
 You play on from the start	スタートからプレイを続ける
+You play on in your base	あなたの拠点からプレイを続ける
 Contested	争奪中
 You hold it: 1 point a second	占拠中：毎秒1ポイント
 of {#1}	/{#1}

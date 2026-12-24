@@ -1375,6 +1375,7 @@ hold {1} for your group	{1} 길게 눌러 그룹 보기
 # ==== In the game: a match or a run (the cards at the top while playing)
 Knocked out	기절함
 You play on from the start	출발점에서 다시 플레이해요
+You play on in your base	내 기지에서 이어서 플레이해요
 Contested	경합 중
 You hold it: 1 point a second	점령 중: 초당 1점
 of {#1}	/{#1}

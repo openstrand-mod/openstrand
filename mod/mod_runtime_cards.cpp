@@ -81,7 +81,7 @@ void Runtime::tickCards(uint64_t now){
             for(auto& x:run->scores())f.rows.push_back({jobGlue->nameOf(x),x.side,x.points,x.mine});
             using Z=mod::cards::MatchFacts::Zone;f.zone=run->contested()?Z::Contested:run->holding()?Z::Holding:Z::Away;
             if(auto t=run->target()){f.next=t->first;const auto& at=cache.local.position;f.metres=mod::route::ground(mod::jobs::Point{at[0],at[1],at[2]},t->second);}
-            f.out=jobBack.left(now);f.outOf=p->back;f.over=over;f.outcome=over?jobGlue->outcome():std::string();
+            f.out=jobBack.left(now);f.outOf=p->back;f.base=run->base()!=nullptr;if(f.out)if(const auto by=shotOutBy())f.by=jobGlue->nameOf(by);f.over=over;f.outcome=over?jobGlue->outcome():std::string();
             f.won=over&&(f.together||(!f.rows.empty()&&f.rows[0].mine&&(f.rows.size()<2||f.rows[0].points>f.rows[1].points)));
             scene->score=mod::cards::match(f);const auto& s=scene->score;
             key="match|"+s.clock+"|"+s.zone+"|"+s.big+"|"+std::to_string(s.count);for(auto& x:s.sides)key+="|"+x.name+std::to_string(x.points);}

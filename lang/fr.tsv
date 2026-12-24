@@ -1375,6 +1375,7 @@ hold {1} for your group	maintenez {1} pour votre groupe
 # ==== In the game: a match or a run (the cards at the top while playing)
 Knocked out	KO
 You play on from the start	Vous repartez du départ
+You play on in your base	Vous reprenez dans votre base
 Contested	Disputée
 You hold it: 1 point a second	Vous la tenez : 1 point par seconde
 of {#1}	sur {#1}

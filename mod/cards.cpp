@@ -46,7 +46,7 @@ overlay::Score match(const MatchFacts& f){
         for(auto& r:f.rows)if(!r.mine&&s.sides.size()<RowsMost)add(r);}
     if(f.timed){const auto t=(f.leftMs+999)/1000;const auto two=std::to_string(t%60);s.clock=std::to_string(t/60)+":"+(two.size()<2?"0":"")+two;s.hurry=t<=30;}
     if(f.over){s.big=f.outcome;s.bigColor=f.won?s.sides.empty()?Mine:s.sides[0].color:Other;return s;}
-    if(f.out){s.big="Knocked out";s.count=f.out;s.part=f.outOf?std::clamp(float(f.out)/float(f.outOf),0.f,1.f):0;s.bigColor=Coral;s.small="You play on from the start";return s;}
+    if(f.out){s.big="Knocked out";s.count=f.out;s.part=f.outOf?std::clamp(float(f.out)/float(f.outOf),0.f,1.f):0;s.bigColor=Coral;s.small=(f.by.empty()?std::string():f.by+" knocked you out. ")+(f.base?"You play on in your base":"You play on from the start");return s;}
     using Z=MatchFacts::Zone;
     if(f.zone==Z::Contested){s.zone="Contested";s.zoneColor=Coral;s.beat=true;}
     else if(f.zone==Z::Holding){s.zone="You hold it: 1 point a second";s.zoneColor=s.sides.empty()?Mine:s.sides[0].color;}

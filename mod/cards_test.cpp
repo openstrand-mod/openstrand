@@ -15,7 +15,7 @@ int main(){
     MatchFacts m;m.sides=true;m.rows={{"Orange",1,30,false},{"Blue",0,12,true}};m.to=100;m.timed=true;m.leftMs=65001;m.next="Zone";m.metres=37.4;
     auto s=match(m);CHECK(s.sides.size()==2&&s.sides[0].mine&&s.sides[0].points==12&&s.clock=="1:06"&&!s.hurry&&s.zone=="Zone  37 m"&&s.big.empty());
     m.leftMs=9000;m.zone=MatchFacts::Zone::Contested;s=match(m);CHECK(s.clock=="0:09"&&s.hurry&&s.beat&&s.zone=="Contested");
-    m.out=6;m.outOf=8;s=match(m);CHECK(s.count==6&&s.part==.75f&&s.zone.empty());
+    m.out=6;m.outOf=8;s=match(m);CHECK(s.count==6&&s.part==.75f&&s.zone.empty()&&s.small=="You play on from the start");m.by="Ann";m.base=true;CHECK(match(m).small=="Ann knocked you out. You play on in your base");
     m.out=0;m.over=m.won=true;m.outcome="Your side wins, 100 points to 30.";s=match(m);CHECK(s.big==m.outcome&&s.bigColor==s.sides[0].color&&!s.count);
     m={};m.rows={{"a",0,9,false},{"b",0,8,false},{"c",0,7,false},{"d",0,6,false},{"me",0,1,true}};s=match(m);CHECK(s.sides.size()==4&&s.sides[0].name=="me"&&s.sides[3].name=="c"&&s.clock.empty());
     m.together=true;s=match(m);CHECK(s.sides.size()==1&&s.sides[0].points==31);

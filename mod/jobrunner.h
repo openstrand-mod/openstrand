@@ -211,6 +211,7 @@ public:
     unsigned coming(uint64_t now) const {unsigned n=0;for(auto& x:coming_)n+=now<x.second+30000;return n;}
     // How a points match stands: who a row of Runner::scores is, and what is said at the end.
     std::string nameOf(const jobs::Runner::Score&) const;
+    std::string nameOf(uint64_t player) const {const auto i=names_.find(player);return i==names_.end()?std::string():i->second;}   // "" not known
     std::string outcome() const;
     const jobs::Runner* runner() const {return runner_.get();}
     // The catcher notify feed reset its outcomes (a load or world change): the run's traps forget theirs too.
