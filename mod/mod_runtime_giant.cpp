@@ -21,7 +21,7 @@ constexpr uint64_t AgainMs=1600;                      // thrown so lately, nobod
 constexpr double Same=.02;                            // a size so near to his own is his own
 }
 struct Runtime::Giants {
-    struct Body { uint64_t entity=0,atUs=0;mod::giant::Grow grow;float drawn=1;mod::giant::Falls falls;std::array<double,3> at{};double speed=0; };
+    struct Body { uint64_t entity=0,atUs=0;mod::giant::Grow grow;float drawn=1;uint64_t drawnAt=0;mod::giant::Falls falls;std::array<double,3> at{};double speed=0; };
     std::map<uint64_t,Body> bodies;                   // by player: his own as well
     std::string job;uint64_t giant=0,frameAt=0;       // the run they belong to; who is the giant of it
     mod::giant::Strider strider;uint64_t triedAt=0;
@@ -77,7 +77,7 @@ void Runtime::giantsFrame(uint64_t now){
     for(auto& b:g.bodies)ids.insert(b.first);
     for(auto id:ids){auto& b=g.bodies[id];const uint64_t e=id==config.playerId?me.entity:otherBodies?otherBodies->entity(id):0;
         if(e!=b.entity){b.entity=e;b.drawn=1;b.falls=mod::giant::Falls();b.atUs=0;b.speed=0;}   // another body of his: it begins at the game's size
-        const float k=float(b.grow.to(want(id),dt));if(e&&k!=b.drawn&&sizeBody(e,k)>=0)b.drawn=k;}
+        const float k=float(b.grow.to(want(id),dt));if(e&&(k!=b.drawn||(k!=1&&now>=b.drawnAt+1000))&&sizeBody(e,k)>=0){b.drawn=k;b.drawnAt=now;}}   // (again now and then: what hangs on it changes)
     auto& mine=g.bodies[config.playerId];const double k=mine.grow.now();
     giantsCamera(k,now);
     const bool walks=me.entity&&me.pose.available&&me.pose.coherent&&!inEvent&&!localVehicle.riding&&!rider.riding()&&!beastSits()&&!(wild&&wildHeld())&&!(cache.local.flags&(ds::PrivateRoom|ds::Down|ds::Caught));

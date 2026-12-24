@@ -122,10 +122,16 @@ void Runtime::wildStop(const char* why){
 }
 mod::truckworks::Mem Runtime::wildMemory(){
     return {[this](uint64_t a,void* o,size_t n){return sampler&&sampler->read(a,o,n);},[this](uint64_t a,const void* s,size_t n){return liveWrite(a,s,n);}};}
-// A body drawn k times its size (animpose.h size): its model's root. How many bodies have one now, or -1.
+// A body drawn k times its size (animpose.h size): its model's root. All it wears and carries hangs on its joints and comes with it, but for the scanner on
+// the shoulder, which the game puts there itself. How many models have a size now, or -1.
 int Runtime::sizeBody(uint64_t entity,float k){
-    uint64_t model=0;if(!entity||!sampler||!animHookUp()||!sampler->read(entity+mod::game::Entity::Model,&model,8)||!model)return -1;
-    auto* h=mod::animpose::hook();if(!h||!h->size(model,entity,k))return -1;return int(h->sized());}
+    namespace ge=mod::game::Entity;uint64_t model=0;if(!entity||!sampler||!animHookUp()||!sampler->read(entity+ge::Model,&model,8)||!model)return -1;
+    auto* h=mod::animpose::hook();if(!h||!h->size(model,entity,k))return -1;
+    uint64_t child=0;sampler->read(entity+ge::FirstChild,&child,8);
+    for(int n=0;child&&n<160;++n){uint64_t vt=0,own=0;if(!sampler->read(child,&vt,8))break;
+        if(vt==sampler->base+mod::game::DSOdradekArmEntity::Vtable&&sampler->read(child+ge::Model,&own,8)&&own){h->size(own,child,k);break;}
+        if(!sampler->read(child+ge::NextSibling,&child,8))break;}
+    return int(h->sized());}
 // Thrown from there, whatever threw him: he flies like one who leaps, and comes down unhurt.
 void Runtime::wildToss(const std::array<double,3>& from,const std::array<double,3>& speed){
     wildReady();auto& w=*wild;const auto me=anchorNow().entity;if(!me||!passengerReady()||!passengerApi.hold||inEvent)return;

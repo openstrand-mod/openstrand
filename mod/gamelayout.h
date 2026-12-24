@@ -59,6 +59,7 @@ constexpr uint64_t Controller=0x5460,ParamComponent=0x54c0,InventoryComponent=0x
     StreamingControlComponent=0x54f8,UIComponent=0x5500;
 }
 namespace DSPlayerMover { constexpr uint64_t Vtable=0x3d6f018; }
+namespace DSOdradekArmEntity { constexpr uint64_t Vtable=0x3da2ee8; }   // the scanner on the shoulder: a child of the body that puts itself there
 // DSPlayerController (+0x5460): the control array +0x5370, the DSPlayerState +0x54a0.
 namespace DSPlayerController {
 constexpr uint64_t Vtable=0x3d6f488,Controls=0x5370,State=0x54a0;

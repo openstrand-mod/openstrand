@@ -139,7 +139,7 @@ public:
     size_t slots() const {return size_;}
     // A body drawn k times its size, whoever moves it (docs/design/wild.md): the scale of its root joint, set after every animation of it, before the
     // matrices are made. 1: its own again. Game thread; false when SizedMax bodies have one already.
-    static constexpr size_t SizedMax=48;
+    static constexpr size_t SizedMax=128;                // two for every body: the scanner on the shoulder is another
     bool size(uint64_t model,uint64_t entity,float k);
     size_t sized() const {return sizedN_.load(std::memory_order_acquire);}
 private:

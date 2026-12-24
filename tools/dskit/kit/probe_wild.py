@@ -164,6 +164,28 @@ def sizes(p):
     for k in (.35, 3, 6): wild(p, f'{k} times his size', 'size', k); p.sleep(2); p.shot(f'size-{str(k).replace(".", "")}'); p.pad('a few steps', 'key W 1500', wait=False); p.sleep(.8); p.shot(f'size-{str(k).replace(".", "")}-walks'); p.sleep(1.5)
     wild(p, 'as he is', 'size', 1); p.sleep(1); p.shot('size-1')
 
+def edited(p):
+    """A draft of its own, with a checkpoint far off; the function that sends its lines."""
+    on_foot(p); x, y = (float(v) for v in OUTDOORS[:2]); p.ride('goto', *OUTDOORS)
+    job = lambda what, *line, **k: p.command(what, 'puppet.job', ['edit', *line], k.pop('expect', r'^STRANDBOX '), capture=r'^(STRANDBOX|JOB|WILD|GIANT) ', kind='native', **k)
+    job('a new draft', 'new', expect=r'^STRANDBOX new'); job('a checkpoint far off', 'put', 'checkpoint', str(x), '149', str(y + 900), expect=r'placed checkpoint'); job('nothing chosen', 'sel', 'none'); return job
+
+def giant(p):
+    # Five times his size: does he see and walk like one, and does he stand when the key is let go? Then himself again; then tiny.
+    job = edited(p); job('a giant', 'set', 'giant', '500'); p.report['giant'] = {}
+    mark = p.mark(); job('played', 'dry', expect=r'^JOB state held -> running', secs=30); p.sleep(3); p.shot('giant-stands')
+    wild(p, 'watched', 'trace', 20000); p.pad('he walks', 'key W 2500', 'wait 100', wait=False); p.sleep(1.6); p.shot('giant-walks'); p.sleep(2.5); a = here(p); p.sleep(3); b = here(p); r = rows(p, mark, SAM)
+    p.report['giant'] = dict(metres=round(math.dist(r[0][:2], a[:2]), 1), drifts=round(math.dist(a[:2], b[:2]), 1)) if r else None; print('   giant', p.report['giant'])
+    p.command('no job', 'puppet.job', ['abandon'], r'.', capture=r'^(JOB|GIANT) ', kind='native', stop=False); p.sleep(3); p.shot('giant-himself')
+    job = edited(p); job('all tiny', 'set', 'body', '35'); job('played', 'dry', expect=r'^JOB state held -> running', secs=30); p.sleep(3); p.shot('tiny'); p.command('no job', 'puppet.job', ['abandon'], r'.', capture=r'^(JOB|GIANT) ', kind='native', stop=False)
+
+def tar(p):
+    # All bare ground is tar: safe on a rock, taken when he steps off it.
+    job = edited(p); x, y = (float(v) for v in OUTDOORS[:2]); job('a rock', 'put', 'scenery:natr_rock_lugh_b003_c001', str(x - 7), '149', str(y)); job('nothing chosen', 'sel', 'none')
+    job('the ground', 'set', 'tar', 'ground'); job('soon', 'set', 'tarwait', '10'); mark = p.mark(); job('played', 'dry', expect=r'^JOB state held -> running', secs=30)
+    p.ride('place', x - 7, y, 152.6, 180); p.sleep(14); p.shot('tar-on-a-rock'); alone = 'taken by the tar' not in ('' if p.dry else p.log()[mark:])
+    p.ride('goto', x + 12, y, 160); p.sleep(5); p.shot('tar-taken'); taken = 'taken by the tar' in ('' if p.dry else p.log()[mark:]); p.report['tar'] = dict(safe_on_a_rock=alone, taken_off_it=taken); print('   tar', p.report['tar'])
+
 def monster(p):
     # A monster on the plain: what its own mind does with its controls, then asleep and led with the real keys (WILD_MONSTER: titan, whale, octopus, quad, ghost).
     kind = os.environ.get('WILD_MONSTER', 'titan'); stand(p); wild(p, 'he may leap', 'leap', 80, 0, 0); wild(p, 'where he is', 'trace', 600); p.sleep(1); x, y, z = here(p); wild(p, 'on foot', 'off')
@@ -181,6 +203,8 @@ STEPS = [('stand', 'native', 'on the plain, unhurt', stand),
          ('places', 'native', 'a pad, a well, a wind, little weight, an updraft', places),
          ('gates', 'native', 'through two gates by a leap, and the tar that rises', gates),
          ('size', 'native', 'his own body small and large', sizes),
+         ('giant', 'native', 'a job that makes him a giant, then all tiny: view, steps, himself again', giant),
+         ('tar', 'native', 'all bare ground is tar: safe on a rock, taken off it', tar),
          ('monster', 'native', 'a monster, its own mind, then led', monster),
          ('sam', 'native', 'his jump with a quarter of his weight, with none, and with a quarter of the world\'s', sam),
          ('leap', 'native', '80 m from standing, flat and high', leap),

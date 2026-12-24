@@ -1681,7 +1681,7 @@ DoubleApi nativeDoubleApi(discovery::Sampler& s,bool ownBody){
             }
         }};
     if(ownBody){   // what a made body brings with it stays hidden with the body (double.h, OwnParts)
-        const uint64_t odradekArm=s.base+0x3da2ee8;   // DSOdradekArmEntity
+        const uint64_t odradekArm=s.base+game::DSOdradekArmEntity::Vtable;
         OwnPartsApi o;
         o.list=[&s,odradekArm,floorEffect](uint64_t body){return readOwnParts(s,body,odradekArm,floorEffect);};
         o.same=[&s](const BodyPart& p){uint64_t v=0,parent=0;return q(s,p.entity,v)&&v==p.vtable&&q(s,p.entity+ParentOffset,parent)&&parent==p.parent;};

@@ -47,7 +47,7 @@ build/tongue.o: ../common/tongue.cpp ../common/tongue.h ../common/build/tongue_t
 build/face.o: face.cpp face.h ../mod/widefonts.h ../mod/widelines.h ../common/tongue.h $(wildcard ../vendor/imgui/*.h) | build
 	$(CXX) $(FACE_FLAGS) -c face.cpp -o $@
 FACE_OBJ = build/face.o build/face_win.o build/face_imgui.o build/face_words.o build/tongue.o
-build/face-shot: face_shot.cpp face.cpp face_words.cpp face.h ../mod/overlay_shot.h ../common/tongue.cpp ../common/build/tongue_tables.inc | build
+build/face-shot: face_shot.cpp face.cpp face_words.cpp face.h startwatch.h ../mod/overlay_shot.h ../common/tongue.cpp ../common/build/tongue_tables.inc | build
 	$(HOSTCXX) -std=c++17 -O2 -w face_shot.cpp face.cpp face_words.cpp ../common/tongue.cpp ../vendor/imgui/imgui.cpp ../vendor/imgui/imgui_draw.cpp ../vendor/imgui/imgui_tables.cpp ../vendor/imgui/imgui_widgets.cpp -o $@
 build/openstrand.exe: $(FACE_OBJ) face_win.h face.h main.cpp padnav.cpp theme.cpp $(SRC) $(CHALLENGE_SRC) $(VOICE_SRC) $(PORTMAP_SRC) $(OPTIONS_SRC) options_text.h portmap.h portmap_win.h voice_wasapi_win.cpp challenges.h ../mod/route.h $(HEADERS) $(VOICE_HEADERS) launcher.rc launcher.manifest assets/openstrand.ico ../docs/assets/openstrand-logo-white.png ../docs/assets/openstrand-logo-dark.png build/version.rc ../dist/diag.ps1 ../dist/diag-rules.json | build
 	$(WINDRES) launcher.rc -o build/launcher-res.o
