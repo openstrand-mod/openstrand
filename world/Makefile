@@ -211,12 +211,12 @@ build/link-signals-test: link_signals_test.cpp presence_net.h $(RELAY) $(PLAYER)
 # Presence links added while running (a region's servers found through the directory): on presence_net.h's network in memory.
 build/region-link-test: region_link_test.cpp presence_net.h $(RELAY) $(PLAYER) | build
 	$(CXX) $(FLAGS) region_link_test.cpp relay.cpp ../core/broadcast_client.cpp ../core/core.cpp -o $@
-JOB_SOURCES := jobs.cpp job_document.cpp ../mod/jobs.cpp ../mod/route.cpp
-JOBS := jobs.cpp jobs.h job_document.cpp ../mod/jobs.cpp ../mod/jobs.h ../mod/spawnkinds.h ../mod/trapopts.h ../mod/assets.h ../mod/storyjobs.inc ../mod/route.cpp ../mod/route.h
+JOB_SOURCES := jobs.cpp job_document.cpp ../mod/jobs.cpp ../mod/raid.cpp ../mod/route.cpp
+JOBS := jobs.cpp jobs.h job_document.cpp ../mod/jobs.cpp ../mod/raid.cpp ../mod/jobs.h ../mod/spawnkinds.h ../mod/trapopts.h ../mod/assets.h ../mod/storyjobs.inc ../mod/route.cpp ../mod/route.h
 DIRECTORY := ../directory/protocol.cpp ../directory/protocol.h ../directory/http.cpp ../directory/http.h
 SERVER := $(DIRECTORY) voice.cpp voice.h ../launcher/voice_wire.h ../common/diag_log.h ../common/crash_handler.h ../common/crash_rules.h main.cpp front.cpp front.h limits.h $(API) $(LINK) world.cpp ../common/characters.cpp stats.cpp stats.h world.h ../common/json.h collections.cpp collection.cpp collection.h $(RELAY) $(CHALLENGES) $(JOBS)
 SERVER += storysave.h storysave_format.h persist.cpp persist.h dirty.h
-SERVER_SOURCES := ../directory/protocol.cpp ../directory/http.cpp main.cpp persist.cpp front.cpp dashboard.cpp travel.cpp api.cpp link_events.cpp link.cpp world.cpp ../common/characters.cpp stats.cpp collections.cpp collection.cpp relay.cpp voice.cpp identity.cpp signatures.cpp challenges.cpp jobs.cpp job_document.cpp ../mod/jobs.cpp ../mod/route.cpp $(MONO)
+SERVER_SOURCES := ../directory/protocol.cpp ../directory/http.cpp main.cpp persist.cpp front.cpp dashboard.cpp travel.cpp api.cpp link_events.cpp link.cpp world.cpp ../common/characters.cpp stats.cpp collections.cpp collection.cpp relay.cpp voice.cpp identity.cpp signatures.cpp challenges.cpp jobs.cpp job_document.cpp ../mod/jobs.cpp ../mod/raid.cpp ../mod/route.cpp $(MONO)
 ZIPLINES := ../mod/zipline_levels.cpp ../mod/ziplines.cpp ../mod/groupevents.cpp ../mod/own_strand.cpp ../mod/structures.cpp ../mod/discovery.cpp
 build/ziplines-test: ziplines_test.cpp $(ZIPLINES) ../mod/zipline_levels.h ../mod/ziplines.h ../mod/ziplines_fixture.h ../mod/groupevents.h ../mod/own_strand.h ../mod/structures.h ../mod/discovery.h front.cpp front.h $(API) $(LINK) world.cpp ../common/characters.cpp stats.cpp stats.h world.h ../common/json.h collections.cpp collection.cpp collection.h | build
 	$(CXX) $(FLAGS) ziplines_test.cpp $(ZIPLINES) front.cpp dashboard.cpp travel.cpp api.cpp link_events.cpp link.cpp world.cpp ../common/characters.cpp stats.cpp collections.cpp collection.cpp identity.cpp signatures.cpp $(MONO) -o $@
@@ -488,7 +488,7 @@ casepoke-test: build/broadcast-test
 # publishes a job (and does nothing else in the job API); the editor's JavaScript port of the job code is held to the answers of
 # the C++ code itself (job_vectors.cpp writes them for the cases of job_vectors.py), with its own mutants.
 build/job-vectors: job_vectors.cpp $(JOBS) ../common/json.h | build
-	$(CXX) $(FLAGS) job_vectors.cpp ../mod/jobs.cpp ../mod/route.cpp $(MONO) -o $@
+	$(CXX) $(FLAGS) job_vectors.cpp ../mod/jobs.cpp ../mod/raid.cpp ../mod/route.cpp $(MONO) -o $@
 build/job_editor_vectors.json: build/job-vectors job_vectors.py
 	python3 -B job_vectors.py build/job-vectors $@
 job-editor-test: build/jobs-test build/job_editor_vectors.json

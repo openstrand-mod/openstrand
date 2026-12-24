@@ -431,7 +431,8 @@ void score(const Pen& p,const Score& s){
     // His own side to the left of the clock, the others to the right.
     auto side=[&](const Score::Side& e,float x){
         p.glass(x,y,cell,H,12*k);if(e.mine)p.edge(x,y,cell,H,fade(e.color,.85f),12*k,1.8f*k);
-        const float up=p.ease("score"+e.name,float(e.points),10);p.text(p.f.bold,20,x+16*k,y+14*k,mix(e.color,Text,.35f),p.fit(p.f.bold,20,e.name,cell-100*k));
+        const float up=p.ease("score"+e.name,float(e.points),10);p.text(p.f.bold,20,x+16*k,y+14*k,mix(e.color,Text,.35f),p.fit(p.f.bold,20,e.name,cell-(e.crate?130:100)*k));
+        if(e.crate)p.icon(icons::Crate,x+cell-94*k,y+25*k,19,e.crate==1?e.color:fade(e.crate==2?Bad:e.color,.45f+.45f*float(std::sin(p.t*(e.crate==2?7:3)))));   // his crate: there, or gone
         p.text(p.f.bold,32,x+cell-16*k,y+6*k,Text,std::to_string(int(up+.5f)),1);
         const float w=cell-32*k,part=s.to?std::clamp(up/float(s.to),0.f,1.f):0;p.box(x+16*k,y+H-11*k,w,4*k,rgb(0xCFE8F5,.14f),2*k);if(part>0)p.box(x+16*k,y+H-11*k,std::max(4*k,w*part),4*k,e.color,2*k);};
     const float all=float(n)*cell+mid+float(n)*gap;float x=n<=2?p.w/2-mid/2-gap-cell:(p.w-all)/2;

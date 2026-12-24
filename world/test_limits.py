@@ -142,7 +142,7 @@ def mutant(macro, d):
     cache = [sys.executable, '-B', str(ROOT / '../tools/objcache.py')] if os.name == 'posix' else []
     subprocess.run([*cache, 'g++', '-std=c++17', '-O1', '-pthread', '-DMUTANT_' + macro,
                     *[str(ROOT / f) for f in ('../directory/protocol.cpp', '../directory/http.cpp', 'main.cpp', 'persist.cpp', 'front.cpp', 'travel.cpp', 'dashboard.cpp','api.cpp', 'link_events.cpp', 'link.cpp', 'world.cpp','../common/characters.cpp', 'stats.cpp', 'collections.cpp', 'collection.cpp', 'relay.cpp','voice.cpp',
-                                              'identity.cpp', 'signatures.cpp', 'challenges.cpp', 'jobs.cpp', 'job_document.cpp', '../mod/jobs.cpp', '../mod/route.cpp')], *mono, '-o', exe], check=True)
+                                              'identity.cpp', 'signatures.cpp', 'challenges.cpp', 'jobs.cpp', 'job_document.cpp', '../mod/jobs.cpp', '../mod/raid.cpp', '../mod/route.cpp')], *mono, '-o', exe], check=True)
     return exe
 
 

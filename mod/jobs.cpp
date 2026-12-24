@@ -117,9 +117,11 @@ Objective objective(const V& v,const std::string& w){
         if(!d.has("area")||!d.has("seconds"))bad(w+".hold needs area and seconds");
         o.area=ident(d.get("area"),w+".hold.area");o.players=whole(d,"players",w+".hold",1,TeamMax,1);o.seconds=whole(d.get("seconds"),w+".hold.seconds",1,SecondsMax);
     }else if(v.has("points")){
-        only(v,w,{"points"});o.kind=ObjectiveKind::Points;const V& d=v.get("points");only(d,w+".points",{"to","seconds","teams","back"});
+        only(v,w,{"points"});o.kind=ObjectiveKind::Points;const V& d=v.get("points");only(d,w+".points",{"to","seconds","teams","back","crate"});
         if(!d.has("to"))bad(w+".points needs to");
         o.cases=whole(d.get("to"),w+".points.to",PointsMin,PointsLimit);o.sides=whole(d,"teams",w+".points",0,SidesMax,0);if(o.sides==1)bad(w+".points.teams must be 0 or 2 to 4");o.seconds=whole(d,"seconds",w+".points",0,SecondsMax,0);o.back=whole(d,"back",w+".points",0,BackMax,BackDefault);
+        if(d.has("crate")&&!(number(d.get("crate"))&&d.get("crate").real()==0))o.crate=whole(d.get("crate"),w+".points.crate",raid::PointsLeast,raid::PointsMost);
+        if(o.crate&&!o.sides)bad(w+".points.crate needs teams");
     }else if(v.has("outlast")){
         only(v,w,{"outlast"});o.kind=ObjectiveKind::Outlast;if(!(v.get("outlast").kind()==V::Bool&&v.get("outlast").boolean()))bad(w+".outlast must be true");
     }else bad(w+": unknown objective \""+k+"\"");
@@ -281,7 +283,7 @@ bool lights(const Job& j){
     for(auto& t:j.triggers){for(auto& a:t.actions)if(a.kind==ActionKind::Light)return true;}
     return false;}
 bool moving(const Job& j){for(auto& o:j.objects)if(o.moves.any())return true;return false;}
-unsigned formatOf(const Job& j){bool bases=false;for(auto& a:j.areas)bases|=a.side!=0;return bases||shoots(j)||lights(j)||moving(j)?Format:wild(j)||gearOf(j)?FormatWild:FormatPlain;}
+unsigned formatOf(const Job& j){bool bases=false;for(auto& a:j.areas)bases|=a.side!=0;bool crates=false;for(auto& s:j.stages)for(auto& o:s.objectives)crates|=o.crate!=0;return bases||shoots(j)||lights(j)||moving(j)||crates?Format:wild(j)||gearOf(j)?FormatWild:FormatPlain;}
 uint16_t playerTag(uint64_t id){id^=id>>32;id^=id>>16;const auto t=uint16_t(id*0x9e37u);return t?t:uint16_t(1);}
 bool swift(const Job& j){
     if(j.powers.leap||j.powers.glide||j.powers.giant||j.powers.size>100)return true;
@@ -529,8 +531,9 @@ std::optional<Job> parse(const std::string& s,std::string* why,bool draft){
             if(o.kind==ObjectiveKind::Deliver){if(o.to=="finish"){if(!j.finish)bad(w+": deliver to the finish needs a finish");}else cp(o.to,w);}
             if(o.kind==ObjectiveKind::Survive&&!o.area.empty())area(o.area,w);
             if(o.kind==ObjectiveKind::Hold){area(o.area,w);if(o.players>j.teamMax)bad(w+": hold needs more players than the team may have");}
-            if(o.kind==ObjectiveKind::Points){bool any=!j.checkpoints.empty()||shoots(j);for(auto& a:j.areas)any|=a.capture;for(auto& t:j.triggers)for(auto& a:t.actions)any|=a.kind==ActionKind::Spawn||a.kind==ActionKind::BossTrap||a.kind==ActionKind::Arena;
+            if(o.kind==ObjectiveKind::Points){bool any=!j.checkpoints.empty()||shoots(j)||o.crate;for(auto& a:j.areas)any|=a.capture;for(auto& t:j.triggers)for(auto& a:t.actions)any|=a.kind==ActionKind::Spawn||a.kind==ActionKind::BossTrap||a.kind==ActionKind::Arena;
                 if(!any)bad(w+": nothing gives points: add a capture zone, a checkpoint or enemies");}
+            if(o.crate)for(unsigned n=1;n<=o.sides;++n){bool has=false;for(auto& a:j.areas)has|=a.side==n;if(!has)bad(w+": crates to steal need a base for every side");}
             if(o.kind==ObjectiveKind::Story&&!j.story)bad(w+": the story objective is for a story job");
             if(o.kind==ObjectiveKind::Defeat){bool ok=false,spawn=false;
                 for(auto& t:j.triggers)if(t.id==o.trigger)for(auto& a:t.actions){if(a.kind==ActionKind::BossTrap||a.kind==ActionKind::Arena)ok=true;if(a.kind==ActionKind::Spawn)spawn=true;}
@@ -589,7 +592,7 @@ std::string objectiveJson(const Objective& o){
     case ObjectiveKind::Outlast:return "{\"outlast\":true}";
     case ObjectiveKind::Survive:return "{\"survive\":{\"seconds\":"+u(o.seconds)+",\"in\":"+(o.area.empty()?std::string("null"):quote(o.area))+"}}";
     case ObjectiveKind::Hold:return "{\"hold\":{\"area\":"+quote(o.area)+",\"players\":"+u(o.players)+",\"seconds\":"+u(o.seconds)+"}}";
-    case ObjectiveKind::Points:return "{\"points\":{\"to\":"+u(o.cases)+",\"seconds\":"+u(o.seconds)+",\"teams\":"+u(o.sides)+",\"back\":"+u(o.back)+"}}";
+    case ObjectiveKind::Points:return "{\"points\":{\"to\":"+u(o.cases)+",\"seconds\":"+u(o.seconds)+",\"teams\":"+u(o.sides)+",\"back\":"+u(o.back)+(o.crate?",\"crate\":"+u(o.crate):std::string())+"}}";
     case ObjectiveKind::Story:return "{\"story\":true}";}
     return "{}";
 }
@@ -922,7 +925,7 @@ bool Team::apply(const TeamEvent& e){
     case EventKind::Points:{auto& p=points_[e.player];p=std::max<unsigned>(p,e.arg);break;}
     case EventKind::Finished:finished_=true;out_.insert(e.player);break;
     case EventKind::Failed:out_.insert(e.player);break;
-    case EventKind::TrapLife:case EventKind::TrapCleared:case EventKind::TrapGone:case EventKind::TrapDespawned:case EventKind::Out:break;   // the runner acts on them (remote)
+    case EventKind::TrapLife:case EventKind::TrapCleared:case EventKind::TrapGone:case EventKind::TrapDespawned:case EventKind::Out:case EventKind::Raid:break;   // the runner acts on them (remote)
     }
     return true;
 }
@@ -1375,7 +1378,7 @@ const Area* Runner::base(uint64_t player) const {
     if(all.empty())return nullptr;
     if(sides()){const unsigned s=side(player);for(auto* a:all)if(a->side==s+1)return a;return nullptr;}
     auto ids=(racing(mode_)?field_:convoy_).members();ids.insert(self_);size_t i=0;for(auto id:ids){if(id==player)break;++i;}return all[i%all.size()];}
-bool Runner::sheltered(const Point& p) const {for(unsigned a=0;a<job_.areas.size();++a)if(job_.areas[a].side&&inArea(a,p))return true;return false;}
+bool Runner::sheltered(uint64_t player,const Point& p) const {for(unsigned a=0;a<job_.areas.size();++a)if(job_.areas[a].side&&(!sides()||job_.areas[a].side==side(player)+1)&&inArea(a,p))return true;return false;}
 bool Runner::foe(uint64_t player) const {return player!=self_&&racing(mode_)&&field_.members().count(player)&&!(sides()&&side(player)==side());}
 bool Runner::ally(uint64_t player) const {return player!=self_&&sides()&&racing(mode_)&&field_.members().count(player)&&side(player)==side();}
 void Runner::knocked(uint64_t by,uint64_t ms,Out& out){
@@ -1429,6 +1432,18 @@ std::pair<unsigned,unsigned> Runner::sidePlace() const {
 namespace { std::string minutes(uint64_t ms){const auto s=ms/1000;char b[24];std::snprintf(b,sizeof b,"%u:%02u",unsigned(s/60),unsigned(s%60));return b;} }
 uint64_t Runner::pointsLeft() const {
     const auto* p=pointsOf(job_,stage_);if(!p||!p->seconds)return 0;const uint64_t end=stageMs_+uint64_t(p->seconds)*1000;return lastMs_<end?end-lastMs_:0;}
+// The crates the sides steal from each other (raid.h): what this player does with them now.
+void Runner::stealing(const Sample& s,bool up,Out& out){
+    const auto* p=pointsOf(job_,stage_);if(!p||!p->crate||!sides())return;
+    if(!raidOn_){raidOn_=true;std::vector<std::pair<unsigned,raid::Vec3>> homes;
+        for(auto& a:job_.areas)if(a.side&&a.side<=sides()){auto m=middle(a);if(!a.circle&&!a.band)m.y=job_.start.at.y;homes.push_back({a.side-1,{m.x,m.y,m.z}});}
+        raid_.begin(homes);}
+    for(auto& [id,p]:seen_)if(id!=self_)raid_.follow(id,{p.x,p.y,p.z});
+    const auto in=field_.active();for(auto& c:raid_.crates())if(c.is==raid::Is::Carried&&c.by!=self_&&!in.count(c.by)){raid_.gone(c.by,c.at,s.ms);break;}
+    // On foot: who gets into a vehicle, is knocked out, dies or goes to his room loses it there. With a page open he keeps it, and takes none.
+    const bool fit=!s.out&&!s.vehicle&&!(s.flagsKnown&&(s.flags&(FlagsAway|FlagPrivateRoom)))&&s.vitals!=Vitals::Dead&&s.vitals!=Vitals::Down&&s.vitals!=Vitals::Caught;
+    raid::Self me{self_,side(),{s.at.x,s.at.y,s.at.z},fit,false,!up};for(unsigned a=0;a<job_.areas.size();++a)me.home|=job_.areas[a].side==side()+1&&inArea(a,s.at);
+    for(auto& d:raid_.step(me,s.ms)){send(EventKind::Raid,raid::word(d),out);if(!d.again)out.raids.push_back({self_,d});if(d.did==raid::Did::Brought)points_+=p->crate;}}
 // What this player has scored since the last sample. In a convoy each thing is scored by one of them: a zone by the first of those
 // in it, a checkpoint by who got there first, a trap by who set it off.
 void Runner::scorePoints(const Sample& s,Out& out){
@@ -1450,6 +1465,7 @@ void Runner::scorePoints(const Sample& s,Out& out){
         if(mode_==Mode::Coop){const auto f=convoy_.fired(t);if(f&&f->second!=self_)continue;}
         bool boss=false;for(auto& a:job_.triggers[t].actions)boss|=a.kind==ActionKind::BossTrap||a.kind==ActionKind::Arena||(a.kind==ActionKind::Spawn&&spawnBoss(a));
         const unsigned n=boss?PointsBoss:PointsTrap;points_+=n;out.notes.push_back({std::string(boss?"Boss":"Enemies")+" beaten: +"+std::to_string(n)+" points.",false});}
+    stealing(s,up,out);
     points_=std::min(points_,65535u);
     const auto* goal=pointsOf(job_,stage_);   // the last one always goes out: it ends the match for the others too (live jm1: it did not)
     if(points_!=pointsSent_&&(points_>before+1||s.ms>=pointsSentAt_+1000||(racing(mode_)?pointsMine():convoy_.pointsAll())+points_-pointsSent_>=goal->cases||(goal->seconds&&!pointsLeft()))){pointsSent_=points_;pointsSentAt_=s.ms;send(EventKind::Points,uint16_t(points_),out);}
@@ -1680,6 +1696,10 @@ void Runner::remote(const TeamEvent& e,Out& out){
             uint64_t by=0;if(e.arg&&foe(e.player)&&e.arg==playerTag(self_))by=self_;else if(e.arg)for(auto id:field_.members())if(id!=e.player&&playerTag(id)==e.arg)by=id;
             if(by==self_&&(shoots(job_)||bossOf(job_)||job_.powers.giant)&&pointsOf(job_,stage_))points_=std::min(points_+PointsKnock,65535u);
             out.knocks.push_back({e.player,by});return;}
+        if(e.kind==EventKind::Raid){const auto w=raid::read(e.arg);const auto at=seen_.find(e.player);if(!w||!raidOn_)return;
+            const auto& c=raid_.crates()[w->side];const raid::Vec3 where=at==seen_.end()?c.at:raid::Vec3{at->second.x,at->second.y,at->second.z};
+            if(raid_.heard(e.player,side(e.player),*w,where,lastMs_))out.raids.push_back({e.player,*w});
+            return;}
         if(e.kind!=EventKind::Trigger||(sides()&&side(e.player)==side()))return;
         const unsigned t=triggerOf(e.arg);if(t>=job_.triggers.size())return;
         const Trigger& g=job_.triggers[t];
@@ -1767,6 +1787,11 @@ std::optional<std::pair<std::string,Point>> Runner::target() const {
             return std::make_pair(o.to=="finish"?std::string("Finish"):o.to,at);}
         case ObjectiveKind::Points:{const Area* z=nullptr;auto mid=[](const Area& a){Point c=a.at;if(!a.circle){c={0,0,0};for(auto& k:a.corners){c.x+=k[0];c.z+=k[1];}c.x/=double(a.corners.size());c.z/=double(a.corners.size());}return c;};
             for(auto& a:job_.areas)if(a.capture&&(!z||route::ground(mid(a),here_)<route::ground(mid(*z),here_)))z=&a;
+            if(o.crate&&raidOn_&&sides()){                       // home with what he has; else to the nearest one there is something to do about
+                if(raid_.carries(self_)){for(auto& a:job_.areas)if(a.side==side()+1)return std::make_pair(std::string("Your base"),mid(a));}
+                const raid::Crate* c=nullptr;unsigned whose=0;Point to;for(unsigned i=0;i<raid::SidesMost;++i){const auto& x=raid_.crates()[i];if(!x.there||(i==side()?x.is==raid::Is::Home:x.is==raid::Is::Carried&&ally(x.by)))continue;
+                    const Point p{x.at[0],x.at[1],x.at[2]};if(!c||route::ground(p,here_)<route::ground(to,here_)){c=&x;whose=i;to=p;}}
+                if(c&&(!z||route::ground(to,here_)<route::ground(mid(*z),here_)))return std::make_pair(whose==side()?std::string("Your crate"):std::string(SideNames[whose])+" crate",to);}
             if(z)return std::make_pair(std::string("Zone"),mid(*z));
             for(unsigned c=0;c<job_.checkpoints.size();++c)if(!pointsCp_.count(c))return std::make_pair(job_.checkpoints[c].name.empty()?job_.checkpoints[c].id:job_.checkpoints[c].name,middle(job_.checkpoints[c]));
             break;}

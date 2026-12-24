@@ -878,9 +878,12 @@ std::optional<Result> Editor::settingEdit(const std::vector<std::string>& w,uint
         line=*num?value+(*num==1?" minute":" minutes"):"no time limit";}
     else if(k=="teams"){if(!points)return refuse("teams play for points: set the points first");
         if(!whole(0,jobs::SidesMax)||*num==1)return refuse("teams: 0 for none, or 2 to 4");
-        points->sides=unsigned(*num);if(*num&&j.modes.front()==M::Coop)j.modes={M::Race,M::Coop};line=*num?value+" teams":"everyone for himself";}
+        points->sides=unsigned(*num);if(!*num)points->crate=0;if(*num&&j.modes.front()==M::Coop)j.modes={M::Race,M::Coop};line=*num?value+" teams":"everyone for himself";}
     else if(k=="back"){if(!points)return refuse("the quick return is for a points match: set the points first");
         if(!whole(0,jobs::BackMax))return refuse("back: 0 for the game's own way, to 60 seconds");points->back=unsigned(*num);line=*num?"knocked out: back after "+value+" s":"knocked out: the game's own way back";}
+    else if(k=="crate"){if(!points)return refuse("crates to steal are for a points match: set the points first");
+        if(!whole(0,raid::PointsMost))return refuse("crate: 0 for none, or 10 to 500 points");points->crate=unsigned(*num?std::max<int64_t>(*num,raid::PointsLeast):0);if(*num&&!points->sides){points->sides=2;if(j.modes.front()==M::Coop)j.modes={M::Race,M::Coop};}
+        line=*num?"a crate brought home is worth "+std::to_string(points->crate)+" points":"no crates to steal";}
     else if(k=="leap"){if(!whole(0,forcekinds::LeapMax)||(*num&&*num<int64_t(forcekinds::LeapMin)))return refuse("leap: 0 for none, or 10 to 1000 m");j.powers.leap=unsigned(*num);if(!*num)j.powers.again=0;line=*num?"leaps of "+value+" m":"no leaps";}
     else if(k=="again"){if(!whole(0,forcekinds::AgainMax))return refuse("again: 0 to 5");if(!j.powers.leap)return refuse("again: set the leaps first");j.powers.again=unsigned(*num);line=*num?value+(*num==1?" more leap in the air":" more leaps in the air"):"no leaps in the air";}
     else if(k=="body"){if(!whole(int64_t(forcekinds::SizeMin),int64_t(forcekinds::SizeMax)))return refuse("body: 25 to 600 percent of a porter");j.powers.size=unsigned(*num);line=*num==100?"everyone is their own size":"everyone is "+value+" percent of their size";}
@@ -1121,16 +1124,16 @@ std::optional<Result> Editor::sceneEdit(const std::vector<std::string>& w,uint64
         if(k=="teams"){
             if(!managed_)return refuse("this job has its own stages");
             remember();auto& l=draft_.stages[0].objectives;if(!jobs::pointsOf(draft_)){jobs::Objective o;o.kind=jobs::ObjectiveKind::Points;o.cases=100;o.seconds=600;l={o};}
-            auto& n=l[0].sides;n=!n?2:n<jobs::SidesMax?n+1:0;if(n&&draft_.modes.front()==M::Coop)draft_.modes={M::Race,M::Coop};
+            auto& n=l[0].sides;n=!n?2:n<jobs::SidesMax?n+1:0;if(!n)l[0].crate=0;if(n&&draft_.modes.front()==M::Coop)draft_.modes={M::Race,M::Coop};
             return set(n?std::to_string(n)+" teams: a zone is held against the others, and a team's points count together":"no teams: everyone for himself");}
         if(k=="points"){
             if(!managed_)return refuse("this job has its own stages");
             bool zones=false;for(auto& a:draft_.areas)zones|=a.capture;
-            const auto* p=jobs::pointsOf(draft_);const unsigned sides=p?p->sides:0,back=p?p->back:jobs::BackDefault;unsigned to=!p?100:p->cases<250?250:p->cases<500?500:p->cases<1000?1000:0;
+            const auto* p=jobs::pointsOf(draft_);const unsigned sides=p?p->sides:0,back=p?p->back:jobs::BackDefault,crate=p?p->crate:0;unsigned to=!p?100:p->cases<250?250:p->cases<500?500:p->cases<1000?1000:0;
             if(!to&&zones)to=100;
             remember();auto& l=draft_.stages[0].objectives;l.clear();
             if(!to)return set("no points: the job ends when it is done");
-            jobs::Objective o;o.kind=jobs::ObjectiveKind::Points;o.cases=to;o.seconds=600;o.sides=sides;o.back=back;l.push_back(o);
+            jobs::Objective o;o.kind=jobs::ObjectiveKind::Points;o.cases=to;o.seconds=600;o.sides=sides;o.back=back;o.crate=crate;l.push_back(o);
             return set("a points match: first to "+std::to_string(to)+", or the most after 10 minutes");}}
     if(v=="put"&&w.size()==5&&w[1]=="patrol"){
         if(n.size()!=3)return refuse("put patrol X Y Z");

@@ -646,7 +646,7 @@ def moves():
     check('truck_on_it', bool(both(r'^MOVES a vehicle stands on it', 40, m)))
     for s in (0, 1): env(s, 'scenery', 'watch', 30000)
     time.sleep(6); look_at(1, X - 60, Y + 18, 'moves-ferry', 40, 9); time.sleep(20); num = r'(-?\d[\d.]*)'
-    car = {s: [tuple(float(v) for v in q) for q in re.findall(rf'^MOVES at {num} .*? p3 {num} {num} {num} .*? car {num} {num} {num}', log(s)[m[s]:], re.M)] for s in (0, 1)}; report['ferry'] = [[round(f(a[5] - a[2] for a in car[s]), 2) for f in (min, max)] + [round(max(a[5] for a in car[s]) - min(a[5] for a in car[s]), 1)] if car[s] else None for s in (0, 1)]
+    car = {s: [tuple(float(v) for v in q) for q in re.findall(rf'^MOVES at {num} .*? p3 {num} {num} {num}.*? car {num} {num} {num}', log(s)[m[s]:], re.M)] for s in (0, 1)}; report['ferry'] = [[round(f(a[5] - a[2] for a in car[s]), 2) for f in (min, max)] + [round(max(a[5] for a in car[s]) - min(a[5] for a in car[s]), 1)] if car[s] else None for s in (0, 1)]
     check('truck_goes_with_it', all(r and r[1] - r[0] < 1.2 and r[2] > 13 for r in report['ferry']))
     stand(0, -22, 4, 4.4); time.sleep(5); goto(1, 0, 60, 4); check('told_in_both', bool(both(r'^MOVES p2 is told to go', 25, m))); time.sleep(1.5); look_at(1, X - 22, Y + 4, 'moves-lift', 30, 6); time.sleep(4)
     for s in (0, 1): env(s, 'scenery', 'watch', 600)

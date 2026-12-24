@@ -33,7 +33,8 @@ struct Panel { bool open=false;std::string title,sub,help;uint16_t icon=0;uint32
 struct Catalogue { bool open=false;std::string title="Catalogue";std::vector<Shelf> shelves;size_t shelf=0;std::vector<Card> cards;size_t card=0;std::string search,nothing,say;bool good=false,through=false; };   // through: what he chooses is seen in the world behind it (a light), so the glass is clear   // good: `say` tells that something went well; nothing: said where no card is; say: an answer to a press, for a while
 struct Hint { bool on=false,ask=false;std::string key,text,sub;uint32_t color=0xffffffff; };   // one line at the top: what a key does now (finder.h)
 struct Greeting { struct Row { std::string name,text;bool now=false; };bool on=false,waits=false;std::string title,tip;std::vector<Row> rows;std::vector<std::string> here; };   // the title screen's card (cards.h); now: the menu row chosen; waits: for someone
-struct Score { struct Side { std::string name;unsigned points=0;uint32_t color=0xffffffff;bool mine=false; };
+struct Score { struct Side { std::string name;unsigned points=0;uint32_t color=0xffffffff;bool mine=false;int crate=0; };   // crate: its own (raid.h): 0 the match has none, 1 at home, 2 somebody has it, 3 it lies out there
+   
     bool on=false,hurry=false,beat=false;std::string job,clock,zone,big,small;std::vector<Side> sides;unsigned to=0,count=0;uint32_t zoneColor=0xffffffff,bigColor=0xffffffff;float part=0; };   // a match (cards.h); big: in the middle, count: its seconds, part: what is left of them
 // Someone who is not there: a light as high as a man that runs, his name over it and his way of the last seconds behind it. path: where he is
 // when (clock()), drawn between those places, so that he runs smoothly however seldom the scene is published.

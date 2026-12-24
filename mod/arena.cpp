@@ -38,6 +38,15 @@ bool Painter::paint(const Facts& f,overlay::Scene& s){
         const auto p=at(a.at);const double r=a.radius;if(away(p)-r>FarMetres)continue;const bool mine=f.base&&f.base->id==a.id,inside=away(p)<r;const uint32_t c=cards::sideColor(a.side-1);
         ring("base"+std::to_string(i),p,r,c,inside?.6f:2.5f,mine);
         if(!inside)label(p,3.5,mine?std::string("Your base"):std::string(jobs::SideNames[(a.side-1)%jobs::SidesMax])+" base",metres(p,r),c,icons::Shield,mine?1:0);}
+    // Their crates: which is where, and a light over the one there is something to do about.
+    bool isCrate=false,isBase=false;
+    for(auto& c:f.crates){const bool next=f.next&&!f.ready&&std::hypot(f.next->second.x-c.at[0],f.next->second.z-c.at[1])<1.5;isCrate|=next;if(c.his||away(c.at)>FarMetres)continue;
+        const uint32_t col=cards::sideColor(c.side);const bool gone=c.is!=raid::Is::Home;std::string sub=c.is==raid::Is::Carried?(c.by.empty()?std::string("taken"):c.by+" has it"):c.is==raid::Is::Lies?"goes home in "+std::to_string(c.left)+" s":std::string();
+        if(const auto m=metres(c.at,0);!m.empty())sub+=(sub.empty()?"":", ")+m;
+        label(c.at,1.2,c.own?std::string("Your crate"):std::string(jobs::SideNames[c.side%jobs::SidesMax])+" crate",sub,col,icons::Crate,gone&&c.own?2:next||gone?1:0);
+        if(next||gone){overlay::Line up;up.color=(col&0xffffff)|0x90000000;up.width=3;up.points={{c.at[0],c.at[1],c.at[2]+1.6},{c.at[0],c.at[1],c.at[2]+std::clamp(away(c.at)*.12,8.,45.)}};s.lines.push_back(std::move(up));}}
+    if(f.next&&!f.ready&&f.base&&!f.crates.empty()&&f.base->circle&&std::hypot(f.next->second.x-f.base->at.x,f.next->second.z-f.base->at.z)<1.5){   // he has one: that is where it goes
+        isBase=true;const auto p=at(f.base->at);overlay::Line up;up.color=(cards::sideColor(f.base->side-1)&0xffffff)|0x90000000;up.width=3;up.points={{p[0],p[1],p[2]+1},{p[0],p[1],p[2]+std::clamp(away(p)*.12,8.,45.)}};s.lines.push_back(std::move(up));}
     // The places that pull: each with what it does, its name while he is outside of it.
     for(auto& o:f.job->objects){if(o.force.empty())continue;
         const auto l=forceart::look(o);if(away(l.at)-l.radius>FarMetres)continue;
@@ -45,7 +54,7 @@ bool Painter::paint(const Facts& f,overlay::Scene& s){
         ring(o.id,l.at,l.kind==forcekinds::Id::Cannon?field::BarrelReach:l.radius,Force,in?.6f:1.6f,forcekinds::steep(l.kind));
         if(away(l.at)<260)forceart::draw(s,l,(Force&0xffffff)|0xC0000000,2.5f,rims_.ground());
         if(!in)label(l.at,2,o.name.empty()?std::string(k->title):o.name,metres(l.at,l.radius),Force,l.kind==forcekinds::Id::Pad?icons::Launch:l.kind==forcekinds::Id::Cannon?icons::Mortar:icons::Vortex,0);}
-    if(f.next&&!f.ready){const auto p=at(f.next->second);const double r=std::max(2u,f.nextRadius);
+    if(f.next&&!f.ready&&!isCrate&&!isBase){const auto p=at(f.next->second);const double r=std::max(2u,f.nextRadius);
         bool isZone=false;for(auto& a:f.job->areas)isZone|=a.capture&&route::ground(a.at,f.next->second)<1;
         const auto* ahead=jobs::checkpointAt(*f.job,f.next->second);const auto* then=f.then?jobs::checkpointAt(*f.job,f.then->first):nullptr;const bool air=ahead&&ahead->gate.on,airThen=then&&then->gate.on;
         if(air){forceart::gate(s,ahead->at,r,ahead->gate,Next,4.f,&f.eye);label(p,0,f.next->first,metres(p,0),Next,icons::Hoop,2);

@@ -78,6 +78,22 @@ int main(){
         // Wholly past him within one frame: he is pushed as if it were just before him, not left behind it.
         b.position={.6,0,0};h=bump(a,b,he,dt,wall(10.3,0,2));CHECK(h&&h->thrown);}
     {   // a truck on a ferry: parked it goes as the floor does; driven it keeps its own speed the way it points, and is not left behind to the side
-        CHECK(ferried({1,2,3},{0,0,0},{5,0,1},{0,1,0},true)==(Vec3{5,0,1}));const auto d=ferried({5-.2,8,1},{5,0,1},{5.5,0,1},{0,1,0},false);CHECK(near(d[0],5.5)&&near(d[1],8)&&near(d[2],1));}
+        const auto d=ferried({5-.2,8,1},{5,0,1},{5.5,0,1},{0,1,0});CHECK(near(d[0],5.5)&&near(d[1],8)&&near(d[2],1));}
+    {   // a parked truck: the same place on its slab, wherever that goes and however it tips
+        const auto a=scenery::placed({10,20,5},30,0),b=scenery::placed({40,-3,9},120,25);const auto truck=scenery::placed({13,22,5.4},75);const auto r=on(a,truck);const auto same=from(a,r),there=from(b,r);
+        CHECK(at(same,truck.position)&&near(yawOf(same),75,1e-2));const auto back=from(a,on(b,there));CHECK(at(back,truck.position)&&near(back.rotation[4],truck.rotation[4]));
+        for(size_t i=0;i<3;++i){double n=0;for(size_t k=0;k<3;++k)n+=double(there.rotation[3*i+k])*there.rotation[3*i+k];CHECK(near(n,1));}CHECK(there.rotation[8]<.95);}
+    {   // a truck that nobody drives, on a slab that goes to and fro: the floor takes a tenth of its speed away in every frame and it falls asleep while the slab rests
+        Motion m;m.how=How::Slide;m.ahead=150;m.seconds=6;m.wait=4;const auto slab=piece({0,0,0},0);
+        auto truck=scenery::placed({.5,1,2.4},90);const auto at0=on(slab.at,truck);auto was=slab.at;Vec3 v{},last{};bool awake=false;double still=0,most=0;int puts=0;constexpr double Dt=1/60.;
+        for(double t=0;t<40;t+=Dt){const auto is=place(m,slab,along(m,t));Vec3 floor{};for(size_t i=0;i<3;++i)floor[i]=(is.position[i]-was.position[i])/Dt;const bool goes=std::hypot(floor[0],floor[1],floor[2])>0;
+            if(goes){const auto wanted=from(is,at0);const auto h=held(truck,wanted,v,last,floor,0,1.8,awake);if(h.put){++puts;const double z=truck.position[2];truck=wanted;truck.position[2]=z;awake=true;v=floor;}else if(awake)v=h.v;}
+            last=floor;was=is;still=goes?0:still+Dt;if(still>1.5)awake=false;
+            if(awake){v[2]-=9.81*Dt;for(size_t i=0;i<2;++i)v[i]*=.9;for(size_t i=0;i<3;++i)truck.position[i]+=v[i]*Dt;if(truck.position[2]<1.8){truck.position[2]=1.8;v[2]=0;}}
+            const auto w=from(is,at0);most=std::max(most,std::hypot(w.position[0]-truck.position[0],w.position[1]-truck.position[1]));}
+        CHECK(most<.2&&puts>=2&&puts<=6&&near(truck.position[2],1.8));}
+    {   // on a lift it is not held up in the air: it comes down onto it, and goes up with it; on a carousel it turns with it
+        const auto h=held(scenery::placed({0,0,5},0),scenery::placed({0,0,5},10),{0,0,-2},{0,0,1},{0,0,1.5},.4,4,true);CHECK(!h.put&&near(h.v[2],1.5-3)&&h.turn<.4);
+        CHECK(held(scenery::placed({0,0,5},0),scenery::placed({0,0,5},0),{},{},{0,0,1},0,5.5,true).put&&near(held(scenery::placed({0,0,5},0),scenery::placed({0,0,5},0),{0,0,-3},{},{1,0,0},0,5,true).v[2],-3));}
     if(failures)return 1;
     std::puts("PASS: scenery that moves, and who stands on it");return 0;}

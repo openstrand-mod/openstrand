@@ -189,7 +189,7 @@ void Runtime::shotAt(uint64_t player,const mod::shotrules::Shot& s,uint64_t now)
     if(!mod::shotsync::attackListed(mod::shotsync::liveReader(),mod::shotsync::registry(),s.attack))return;   // no weapon of the game fires such a round
     const auto h=jobGlue->hostile();sh::Facts f;f.on=jobGlue->shoots()&&h.running&&h.inWorld&&!h.down&&!inEvent&&!jobBack.left(now)&&!godmode.isOn();f.foe=run->foe(player);f.safe=h.safeZone||(st.backAt&&now<st.backAt+sh::ShelterMs);f.hitCap=h.hitCap;f.budget=h.budget;f.each=h.roundBlood;
     sh::Round r;r.weapon=s.weapon;for(size_t i=0;i<3;++i){r.from[i]=s.origin[i];r.way[i]=double(s.dir[i]);}
-    if(const auto* o=shownOf(player)){const auto at=mod::puppet::fromState(o->render.state.position,o->render.state.yaw).position;r.shooter=at;f.shooterSafe=run->sheltered({at[0],at[2],at[1]});}
+    if(const auto* o=shownOf(player)){const auto at=mod::puppet::fromState(o->render.state.position,o->render.state.yaw).position;r.shooter=at;f.shooterSafe=run->sheltered(player,{at[0],at[2],at[1]});}
     const auto ray=rays();const auto v=sh::judge(r,st.trail,f,st.hitBudget,mod::shotsync::clock(),[&](const sh::Vec3& a,const sh::Vec3& b){if(!ray)return true;const auto hit=ray(a,b,mod::groundz::WalkLayer);return !hit||hit->empty();});
     ++st.judged[size_t(v.why)];
     if(v.why==sh::Why::Hit){st.owed+=v.blood;st.hitBy=player;st.hitAt=now;st.hitFrom=r.from;}
@@ -201,7 +201,7 @@ void Runtime::shotBy(uint64_t player,uint64_t now){auto& st=*shotsState;st.hitBy
 // Whether another player's monster or giant can do anything to him now, as with a round: not in a base, not while he is out or has only just come back, and never one of his own side's.
 bool Runtime::blowReaches(uint64_t by,const std::array<double,3>& at,uint64_t now) const {
     const auto* run=jobGlue?jobGlue->runner():nullptr;if(!by||!run)return true;
-    return !run->ally(by)&&!jobBack.left(now)&&!(shotsState->backAt&&now<shotsState->backAt+mod::shothit::ShelterMs)&&!run->sheltered({at[0],at[2],at[1]});}
+    return !run->ally(by)&&!jobBack.left(now)&&!(shotsState->backAt&&now<shotsState->backAt+mod::shothit::ShelterMs)&&!run->sheltered(jobGlue->self(),{at[0],at[2],at[1]});}
 void Runtime::shotBack(uint64_t now){shotsState->backAt=now;}
 // The lab: rounds sent as his own weapon's are, at the nearest foe that is drawn here, whom they are turned onto; no bullet of the game flies in this game.
 void Runtime::shotTest(unsigned what){

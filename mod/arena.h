@@ -29,6 +29,8 @@ struct Facts {
     bool tour=false;                                                     // seen from the air before it is played: all its places, with their names
     overlay::Vec3 eye{};                                                 // the camera
     const jobs::Area* base=nullptr;                                      // his own (jobs::Runner::base)
+    struct Crate { unsigned side=0;overlay::Vec3 at{};raid::Is is=raid::Is::Home;std::string by;bool own=false,his=false;unsigned left=0; };   // by: who has it; own: of his side; his: he has it; left: seconds until one that lies goes home by itself
+    std::vector<Crate> crates;                                           // that the sides steal from each other (raid.h)
 };
 class Painter {
 public:

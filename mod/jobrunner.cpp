@@ -244,6 +244,14 @@ void Glue::handle(jobs::Out& o,const jobaction::Facts& f,uint64_t now,const jobs
         const auto name=[&](uint64_t id){const auto i=names_.find(id);return i==names_.end()||i->second.empty()?std::string("Somebody"):i->second;};
         const bool scores=jobs::shoots(runner_->job())||jobs::bossOf(runner_->job())||runner_->job().powers.giant;
         say(k.who==self_?k.by?name(k.by)+" knocked you out.":std::string("You are knocked out."):k.by==self_?"You knocked out "+name(k.who)+(scores?": +"+std::to_string(jobs::PointsKnock)+" points.":std::string(".")):k.by?name(k.by)+" knocked out "+name(k.who)+".":name(k.who)+" is knocked out.",k.who==self_);}
+    for(auto& r:o.raids){   // the crates of the sides
+        const auto name=[&](uint64_t id){const auto i=names_.find(id);return i==names_.end()||i->second.empty()?std::string("Somebody"):i->second;};
+        const unsigned mine=runner_->side();const auto* p=jobs::pointsOf(runner_->job(),runner_->stage());const std::string crate=r.what.side==mine?"your crate":std::string("the ")+jobs::SideNames[r.what.side]+" crate",worth=p?std::to_string(p->crate):"0";const bool me=r.who==self_;
+        switch(r.what.did){
+            case raid::Did::Took:say(me?"You have "+crate+". Bring it to your base.":name(r.who)+" has "+crate+".",!me&&r.what.side==mine);break;
+            case raid::Did::Dropped:say(me?"You lost "+crate+".":name(r.who)+" lost "+crate+".",me);break;
+            case raid::Did::SentHome:say(me?"You sent your crate home.":r.what.side==mine?"Your crate is home again.":"The "+std::string(jobs::SideNames[r.what.side])+" crate is home again.",false);break;
+            case raid::Did::Brought:say(me?"The "+std::string(jobs::SideNames[r.what.side])+" crate is yours: +"+worth+" points.":name(r.who)+" brought "+crate+" home: +"+worth+" points.",!me&&r.what.side==mine);break;}}
     for(auto& d:o.actions){
         if(d.story){   // the story entry's start: its own lines and gates (jobaction.h storyLine)
             const auto& e=runner_->story();if(!e)continue;
@@ -380,7 +388,7 @@ void Glue::Way::at(const jobs::Point& p){
     from=p;begun=true;}
 void Glue::others(std::map<uint64_t,jobs::Point> at){
     for(auto i=ways_.begin();i!=ways_.end();)i=at.count(i->first)?std::next(i):ways_.erase(i);
-    for(auto& [id,p]:at)ways_[id].at(p);
+    for(auto& [id,p]:at){ways_[id].at(p);if(runner_)runner_->sees(id,p);}
     others_=std::move(at);}
 bool Glue::toRunner(jobs::Dispatch& d,const jobs::Point& here) const {
     if(d.action.kind!=jobs::ActionKind::Spawn||!d.action.options.has("near"))return true;
@@ -718,7 +726,7 @@ hostile::Facts Glue::hostileFacts() const {
         f.inWorld=last_->inWorld;f.down=down_||last_->vitals==jobs::Vitals::Down||last_->vitals==jobs::Vitals::Caught||last_->vitals==jobs::Vitals::Dead;
         auto inside=[&](const jobs::Point& c,unsigned radius){const double dx=last_->at.x-c.x,dz=last_->at.z-c.z;return dx*dx+dz*dz<=double(radius)*radius;};
         const auto& j=r.job();bool bases=false;for(auto& a:j.areas)bases|=a.side!=0;   // where there are bases the start is no shelter: nobody comes back to it
-        f.safeZone=bases?r.sheltered(last_->at):inside(j.start.at,j.start.radius)||(j.finish&&inside(j.finish->at,j.finish->radius));}
+        f.safeZone=bases?r.sheltered(self_,last_->at):inside(j.start.at,j.start.radius)||(j.finish&&inside(j.finish->at,j.finish->radius));}
     return f;}
 std::set<uint64_t> Glue::rivalIds() const {
     std::set<uint64_t> r;

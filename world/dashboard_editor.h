@@ -79,8 +79,10 @@ function objective(v,w){
  if(has(v,'outlast')){only(v,w,['outlast']);if(v.outlast!==true)bad(w+'.outlast must be true');return {kind:'outlast'};}
  if(has(v,'hold')){only(v,w,['hold']);const d=v.hold;only(d,w+'.hold',['area','players','seconds']);if(!has(d,'area')||!has(d,'seconds'))bad(w+'.hold needs area and seconds');
   const area=ident(d.area,w+'.hold.area'),players=wholeKey(d,'players',w+'.hold',1,L.TeamMax,1);return {kind:'hold',area,players,seconds:whole(d.seconds,w+'.hold.seconds',1,L.SecondsMax)};}
- if(has(v,'points')){only(v,w,['points']);const d=v.points;only(d,w+'.points',['to','seconds','teams','back']);if(!has(d,'to'))bad(w+'.points needs to');
-  const to=whole(d.to,w+'.points.to',10,10000),teams=wholeKey(d,'teams',w+'.points',0,4,0);if(teams===1)bad(w+'.points.teams must be 0 or 2 to 4');return {kind:'points',to,teams,seconds:wholeKey(d,'seconds',w+'.points',0,L.SecondsMax,0),back:wholeKey(d,'back',w+'.points',0,60,8)};}
+ if(has(v,'points')){only(v,w,['points']);const d=v.points;only(d,w+'.points',['to','seconds','teams','back','crate']);if(!has(d,'to'))bad(w+'.points needs to');
+  const to=whole(d.to,w+'.points.to',10,10000),teams=wholeKey(d,'teams',w+'.points',0,4,0);if(teams===1)bad(w+'.points.teams must be 0 or 2 to 4');
+  const o={kind:'points',to,teams,seconds:wholeKey(d,'seconds',w+'.points',0,L.SecondsMax,0),back:wholeKey(d,'back',w+'.points',0,60,8)};
+  if(has(d,'crate')&&d.crate!==0)o.crate=whole(d.crate,w+'.points.crate',10,500);if(o.crate&&!teams)bad(w+'.points.crate needs teams');return o;}
  bad(w+': unknown objective "'+k+'"');}
 function when(v,w){
  if(!isObj(v)||Object.keys(v).length===0)bad(w+' must be a condition');const n=Object.keys(v).length;
@@ -302,7 +304,8 @@ function parseValue(v){
   if(o.kind==='follow'&&!j.route)bad(w+': follow needs a route');
   if(o.kind==='deliver'){if(o.to==='finish'){if(!j.finish)bad(w+': deliver to the finish needs a finish');}else cp(o.to,w);}
   if(o.kind==='survive'&&o.area)area(o.area,w);
-  if(o.kind==='points'&&!j.checkpoints.length&&!shoots(j)&&!j.areas.some(a=>a.capture)&&!j.triggers.some(t=>t.actions.some(a=>a.kind==='spawn'||a.kind==='boss_trap'||a.kind==='arena')))bad(w+': nothing gives points: add a capture zone, a checkpoint or enemies');
+  if(o.crate)for(let n=1;n<=o.teams;++n)if(!j.areas.some(a=>a.side===n))bad(w+': crates to steal need a base for every side');
+  if(o.kind==='points'&&!o.crate&&!j.checkpoints.length&&!shoots(j)&&!j.areas.some(a=>a.capture)&&!j.triggers.some(t=>t.actions.some(a=>a.kind==='spawn'||a.kind==='boss_trap'||a.kind==='arena')))bad(w+': nothing gives points: add a capture zone, a checkpoint or enemies');
   if(o.kind==='hold'){area(o.area,w);if(o.players>j.teamMax)bad(w+': hold needs more players than the team may have');}
   if(o.kind==='story')bad(w+': the story objective is for a story job');
   if(o.kind==='defeat'){let ok=false,spawn=false;
@@ -345,7 +348,7 @@ function objectiveJson(o){
  case 'defeat':return '{"defeat":'+q(o.trigger)+'}';
  case 'survive':return '{"survive":{"seconds":'+o.seconds+',"in":'+(o.area?q(o.area):'null')+'}}';
  case 'hold':return '{"hold":{"area":'+q(o.area)+',"players":'+o.players+',"seconds":'+o.seconds+'}}';
- case 'points':return '{"points":{"to":'+o.to+',"seconds":'+o.seconds+',"teams":'+o.teams+',"back":'+o.back+'}}';
+ case 'points':return '{"points":{"to":'+o.to+',"seconds":'+o.seconds+',"teams":'+o.teams+',"back":'+o.back+(o.crate?',"crate":'+o.crate:'')+'}}';
  case 'outlast':return '{"outlast":true}';
  case 'story':return '{"story":true}';}
  return '{}';}
@@ -386,7 +389,7 @@ const led=o=>!!o&&!!o.options&&(o.options.lead==='ride'||o.options.lead==='boss'
 const isWild=j=>powered(j)||!!j.tar||j.objects.some(led)||j.triggers.some(t=>t.actions.some(led))||j.stages.some(s=>s.objectives.some(o=>o.kind==='outlast'))||j.checkpoints.some(c=>c.gate)||j.objects.some(o=>o.force||!plainMachine(o.machine));   // mod/jobs.cpp wild: only such a job is of format 5
 const shoots=j=>!!(j.pvp&&j.pvp.shoot);
 const lights=j=>j.objects.some(o=>o.shine)||j.triggers.some(t=>t.actions.some(a=>a.kind==='light'));
-const formatOf=j=>shoots(j)||lights(j)||j.objects.some(o=>o.moves)||j.areas.some(a=>a.side)?L.Format:isWild(j)||hasArms(j)?L.FormatWild:L.FormatPlain;   // mod/jobs.cpp formatOf
+const formatOf=j=>shoots(j)||lights(j)||j.objects.some(o=>o.moves)||j.areas.some(a=>a.side)||j.stages.some(s=>s.objectives.some(o=>o.crate))?L.Format:isWild(j)||hasArms(j)?L.FormatWild:L.FormatPlain;   // mod/jobs.cpp formatOf
 const machineJson=m=>plainMachine(m)?'':',"machine":{'+[m.jets?'"jets":'+m.jets:'',m.wings?'"wings":true':'',m.hover?'"hover":true':'',m.wheels!==10?'"wheels":'+m.wheels:'',m.train?'"train":'+m.train:'',m.changes?'"changes":true':''].filter(Boolean).join(',')+'}';
 const namesJson=(o,rules)=>rules?'':(o.name?',"name":'+q(o.name):'')+(o.group?',"group":'+q(o.group):'');
 const objectJson=(o,rules)=>o.force?'{"id":'+q(o.id)+',"asset":'+q(o.force)+',"at":'+pt(o.at)+',"radius":'+o.radius+',"strength":'+o.strength+(FORCES[o.force][4]?',"yaw":'+o.yaw:'')+(FORCES[o.force][5]?',"tilt":'+o.tilt:'')+namesJson(o,rules)+'}':o.weather?'{"id":'+q(o.id)+',"asset":'+q(o.weather)+',"at":'+pt(o.at)+',"radius":'+o.radius+(rules?'':(o.name?',"name":'+q(o.name):'')+(o.group?',"group":'+q(o.group):''))+'}':o.cargo?'{"id":'+q(o.id)+',"asset":'+q(o.cargo)+',"at":'+pt(o.at)+(ARMS.includes(o.cargo)?(o.count!==1?',"count":'+o.count:'')+(o.back?',"back":'+o.back:''):'')+(rules?'':(o.name?',"name":'+q(o.name):'')+(o.group?',"group":'+q(o.group):''))+'}':o.structure||o.vehicle?'{"id":'+q(o.id)+',"asset":'+q(o.structure||o.vehicle)+',"at":'+pt(o.at)+',"yaw":'+o.yaw+(o.lift?',"lift":'+o.lift:'')+(o.tilt?',"tilt":'+o.tilt:'')+(o.shine?',"shine":'+q(o.shine):'')+movesJson(o.moves)+machineJson(o.machine)+(rules?'':(o.name?',"name":'+q(o.name):'')+(o.group?',"group":'+q(o.group):''))+'}':'{"id":'+q(o.id)+',"asset":'+q(o.spawn)+',"count":'+o.count+',"at":'+pt(o.at)+',"behaviour":"'+o.behaviour+'","spread":'+o.spread

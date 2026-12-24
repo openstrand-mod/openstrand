@@ -11,7 +11,7 @@ bool Runtime::placesPaint(mod::overlay::Scene& scene){
     if(!run||(run->state()!=St::Running&&run->state()!=St::Ready)){arenaCamera=0;arenaPainter.reset();return false;}
     placesLook();if(!arenaCamera)return false;
     if(!arenaPainter)arenaPainter=std::make_unique<mod::arena::Painter>([this](double x,double y,double z){const auto g=groundUnder(x,y,z);return g.found&&std::fabs(g.z-z)<60?double(g.z):z;});
-    mod::arena::Facts f;f.job=&run->job();f.ready=run->state()==St::Ready;f.zones=run->zones();f.next=run->target();f.then=run->afterNext();f.tour=tourAt!=0;f.eye=arenaEye;f.base=run->base();
+    mod::arena::Facts f;f.job=&run->job();f.ready=run->state()==St::Ready;f.zones=run->zones();f.next=run->target();f.then=run->afterNext();f.tour=tourAt!=0;f.eye=arenaEye;f.base=run->base();f.crates=raidSeen();
     if(f.next){if(const auto* c=mod::jobs::checkpointAt(*f.job,f.next->second))f.nextRadius=c->radius;else if(f.job->finish&&mod::route::ground(f.job->finish->at,f.next->second)<1)f.nextRadius=f.job->finish->radius;}
     return arenaPainter->paint(f,scene);
 }
@@ -79,8 +79,10 @@ void Runtime::tickCards(uint64_t now){
             mod::cards::MatchFacts f;f.job=run->job().name;f.to=p->cases;f.timed=p->seconds&&!over;f.leftMs=run->pointsLeft();
             f.sides=run->sides()!=0;f.together=!mod::jobs::racing(run->mode());
             for(auto& x:run->scores())f.rows.push_back({jobGlue->nameOf(x),x.side,x.points,x.mine});
+            if(const auto& r=run->raid();r.on()){for(auto& x:f.rows)if(const auto& c=r.crates()[x.side%mod::raid::SidesMost];c.there)x.crate=c.is==mod::raid::Is::Home?1:c.is==mod::raid::Is::Carried?2:3;
+                if(const auto has=r.carries(jobGlue->self()))f.has=std::string("the ")+mod::jobs::SideNames[*has]+" crate";}
             using Z=mod::cards::MatchFacts::Zone;f.zone=run->contested()?Z::Contested:run->holding()?Z::Holding:Z::Away;
-            if(auto t=run->target()){f.next=t->first;const auto& at=cache.local.position;f.metres=mod::route::ground(mod::jobs::Point{at[0],at[1],at[2]},t->second);}
+            if(auto t=run->target()){f.next=t->first;const auto& at=cache.local.position;f.metres=mod::route::ground(mod::jobs::Point{at[0],at[1],at[2]},t->second);f.robbed=t->first=="Your crate";}
             f.out=jobBack.left(now);f.outOf=p->back;f.base=run->base()!=nullptr;if(f.out)if(const auto by=shotOutBy())f.by=jobGlue->nameOf(by);f.over=over;f.outcome=over?jobGlue->outcome():std::string();
             f.won=over&&(f.together||(!f.rows.empty()&&f.rows[0].mine&&(f.rows.size()<2||f.rows[0].points>f.rows[1].points)));
             scene->score=mod::cards::match(f);const auto& s=scene->score;

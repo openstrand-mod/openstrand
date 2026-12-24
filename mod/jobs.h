@@ -14,6 +14,7 @@
 #include "gate.h"
 #include "scenerykinds.h"
 #include "movekinds.h"
+#include "raid.h"
 #include "cargokinds.h"
 #include "vehiclekinds.h"
 #include "skykinds.h"
@@ -98,6 +99,7 @@ struct Objective {
     std::string trigger;                                              // defeat: the trigger whose boss trap or arena it is
     unsigned seconds=0;std::string area;unsigned players=1;           // survive (area optional), hold
     unsigned sides=0,back=BackDefault;   // Points; back: seconds until who is knocked out plays on (comeback.h), 0: the game's own way back
+    unsigned crate=0;                    // Points, with sides: what a crate stolen from another side is worth once it is home (raid.h); 0: there are none
 };
 struct Stage { std::string id;bool any=false;std::vector<Objective> objectives; };
 struct Zone { Point at;unsigned radius=10; };
@@ -276,8 +278,8 @@ Job storyJob(const StoryEntry&);
 // to the server.
 enum class EventKind : uint8_t { Started=1, Checkpoint=2, StageDone=3, Trigger=4, Delivered=5, ObjectiveDone=6, Breach=7,
                                  AreaIn=8, AreaOut=9, Finished=10, Failed=11, TrapLife=12, TrapCleared=13, TrapGone=14,
-                                 TrapDespawned=15, Points=16, Out=17 };   // Points: the sender's points so far. Out: he is knocked out; by whom (playerTag), 0 nobody
-constexpr uint8_t EventKindLast=17;
+                                 TrapDespawned=15, Points=16, Out=17, Raid=18 };   // Points: the sender's points so far. Out: he is knocked out; by whom (playerTag), 0 nobody. Raid: what he did with a crate (raid.h word)
+constexpr uint8_t EventKindLast=18;
 uint16_t playerTag(uint64_t player);   // a player's number in an event's argument: never 0
 inline bool trapSync(EventKind k){return k==EventKind::TrapLife||k==EventKind::TrapCleared||k==EventKind::TrapGone||k==EventKind::TrapDespawned;}
 // TrapLife: trigger 6 bits, member 3 bits (the first 8 boss members of a trap share their life), life 0..100 percent.
@@ -382,8 +384,9 @@ constexpr unsigned StoryTrigger=0xffff;                 // a story start's Dispa
 // `percent` (member >= 0), or give the trap's copy back (despawn; cause: TrapCleared, TrapGone or TrapDespawned, for
 // the log).
 struct TrapSync { unsigned trigger=0;int member=-1;float percent=100;bool despawn=false;EventKind cause=EventKind::TrapGone; };
+struct Raided { uint64_t who=0;raid::Said what; };   // somebody of this run did something with a crate
 struct Knock { uint64_t who=0,by=0; };   // somebody of this run is knocked out, and whoever hit him last (0 nobody)
-struct Out { std::vector<Note> notes;std::vector<Dispatch> actions;std::vector<TeamEvent> send;std::vector<TrapSync> traps;std::vector<unsigned> songs;std::vector<LightNow> lights;std::vector<Knock> knocks;std::vector<std::string> told; };   // songs: what begins to play now in this game, 0 silence
+struct Out { std::vector<Note> notes;std::vector<Dispatch> actions;std::vector<TeamEvent> send;std::vector<TrapSync> traps;std::vector<unsigned> songs;std::vector<LightNow> lights;std::vector<Knock> knocks;std::vector<std::string> told;std::vector<Raided> raids; };   // songs: what begins to play now in this game, 0 silence
 struct Breach { unsigned restriction=0;uint64_t ms=0;std::string why; };
 struct TrackPoint { uint64_t ms=0;Point at;bool vehicle=false,suspended=false,story=false,kept=false; };   // kept: never thinned out (either side of a gate)
 constexpr uint64_t TrackEveryMs=2000;constexpr size_t TrackPointsMax=1024;
@@ -393,6 +396,7 @@ class Runner {
 public:
     // self: this player's relay id (0 alone). mode: what this run is (must be one of the job's).
     Runner(Job,uint64_t self,Mode mode);
+    uint64_t self() const {return self_;}
     void feed(const Sample&,Out&);
     // A start together: the run starts at `goMs` for a porter in the start zone (ready), with this convoy id.
     bool hold(uint64_t goMs,uint32_t team);
@@ -457,7 +461,9 @@ public:
     unsigned side() const {return side(self_);}
     const Area* base(uint64_t player) const;   // where he begins and comes back: his side's, or without sides one dealt out to him; nullptr: the job has none for him
     const Area* base() const {return base(self_);}
-    bool sheltered(const Point&) const;        // in somebody's base
+    bool sheltered(uint64_t player,const Point&) const;   // that player stands there in a base that is his: his side's own, not another's; without sides any
+    const raid::Raid& raid() const {return raid_;}   // the crates of the sides, where they are and who has them (Objective::crate)
+    void sees(uint64_t player,const Point& at){seen_[player]=at;}   // where another player is seen now: what he lost lies there
     bool foe(uint64_t player) const,ally(uint64_t player) const;                // plays this run against him; plays it on his side
     void knocked(uint64_t by,uint64_t ms,Out&);// this player is knocked out: the others are told, and by whom
     std::optional<std::pair<Point,unsigned>> afterNext() const;   // the place after the one to go to, and its radius: where the way goes on
@@ -497,7 +503,7 @@ private:
     void advance(const Sample&,Out&);
     void breach(unsigned r,const std::string& why,uint64_t ms,Out&);
     void end(State,const std::string& why,uint64_t ms,Out&);
-    void send(EventKind,uint16_t arg,Out&);void tells(const TeamEvent&,Out&);
+    void send(EventKind,uint16_t arg,Out&);void tells(const TeamEvent&,Out&);void stealing(const Sample&,bool up,Out&);raid::Raid raid_;bool raidOn_=false;std::map<uint64_t,Point> seen_;
     void keep(const Sample&,bool force=false);
     bool inArea(unsigned a,const Point&) const;
     bool inZone(const Point& at,unsigned radius,const Point& p) const;

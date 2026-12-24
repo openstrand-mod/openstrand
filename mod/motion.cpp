@@ -117,9 +117,31 @@ std::optional<Bump> bump(const puppet::Transform& was,const puppet::Transform& i
         for(size_t i=0;i<2;++i)b.by[i]=-way[i]*std::min(push,flat+BodyMetres);
         worst=b;}
     return worst;}
-Vec3 ferried(const Vec3& now,const Vec3& last,const Vec3& floor,const Vec3& nose,bool parked){
-    Vec3 v=floor;if(parked)return v;
+puppet::Transform on(const puppet::Transform& p,const puppet::Transform& t){
+    puppet::Transform o;for(size_t r=0;r<3;++r){o.position[r]=0;for(size_t i=0;i<3;++i)o.position[r]+=(t.position[i]-p.position[i])*double(p.rotation[3*r+i]);
+        for(size_t c=0;c<3;++c){double v=0;for(size_t i=0;i<3;++i)v+=double(t.rotation[3*r+i])*double(p.rotation[3*c+i]);o.rotation[3*r+c]=float(v);}}
+    return o;}
+puppet::Transform from(const puppet::Transform& p,const puppet::Transform& t){
+    puppet::Transform o;for(size_t i=0;i<3;++i){o.position[i]=p.position[i];for(size_t r=0;r<3;++r)o.position[i]+=t.position[r]*double(p.rotation[3*r+i]);}
+    for(size_t r=0;r<3;++r)for(size_t i=0;i<3;++i){double v=0;for(size_t c=0;c<3;++c)v+=double(t.rotation[3*r+c])*double(p.rotation[3*c+i]);o.rotation[3*r+i]=float(v);}
+    return o;}
+Vec3 ferried(const Vec3& now,const Vec3& last,const Vec3& floor,const Vec3& nose){
+    Vec3 v=floor;
     const double on=(now[0]-last[0])*nose[0]+(now[1]-last[1])*nose[1]+(now[2]-last[2])*nose[2];
     for(size_t i=0;i<3;++i)v[i]+=nose[i]*on;
     return v;}
+Held held(const puppet::Transform& is,const puppet::Transform& wanted,const Vec3& now,const Vec3& last,const Vec3& floor,double turning,double low,bool awake){
+    Held h;const double x=wanted.position[0]-is.position[0],y=wanted.position[1]-is.position[1],off=std::hypot(x,y);
+#ifndef MUTANT_MOTION_SLEEPS
+    h.put=!awake||off>HeldMetres||low-is.position[2]>HeldMetres;
+#endif
+    const double pull=off>0?std::min(HeldPull,HeldMost/off):0;
+#ifndef MUTANT_MOTION_LAGS
+    h.v={floor[0]+x*pull,floor[1]+y*pull,0};
+#else
+    h.v={floor[0],floor[1],0};(void)pull;
+#endif
+    h.v[2]=floor[2]==0&&last[2]==0?now[2]:floor[2]+std::min(0.,now[2]-last[2]);
+    const auto yaw=[](const puppet::Transform& t){return std::atan2(double(t.rotation[3]),double(t.rotation[4]));};
+    h.turn=turning-std::remainder(yaw(wanted)-yaw(is),2*Pi)*HeldPull;return h;}
 }

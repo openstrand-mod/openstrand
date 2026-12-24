@@ -1781,7 +1781,7 @@ void shootOut(){
     std::vector<Runner> r;for(uint64_t id:{11,12,13,14})r.emplace_back(*j,id,Mode::Hostile);for(auto& x:r)x.hold(500,77);uint64_t ms=1000;
     std::vector<Knock> told;auto pass=[&](std::vector<Out>& o){for(int k=0;k<4;++k)for(auto& e:o[size_t(k)].send)for(int m=0;m<4;++m)if(m!=k){Out x;r[size_t(m)].remote(e,x);r[size_t(m)].remote(e,x);for(auto& q:x.knocks)if(m==1)told.push_back(q);}};   // each twice: signals come again
     auto step=[&](int n){for(int i=0;i<n;++i){ms+=100;std::vector<Out> o(4);for(int k=0;k<4;++k){Sample s;s.ms=ms;s.vitals=Vitals::Ok;s.flagsKnown=true;s.at={0,10,0};r[size_t(k)].feed(s,o[size_t(k)]);}pass(o);}};
-    step(20);CHECK(r[0].side()==0&&r[1].side()==1&&r[0].base()&&r[0].base()->id=="b1"&&r[3].base()->id=="b2"&&r[0].base(12)->id=="b2"&&r[0].sheltered({-55,10,3})&&!r[0].sheltered({0,10,0}));
+    step(20);CHECK(r[0].side()==0&&r[1].side()==1&&r[0].base()&&r[0].base()->id=="b1"&&r[3].base()->id=="b2"&&r[0].base(12)->id=="b2"&&r[0].sheltered(r[0].self(),{-55,10,3})&&!r[0].sheltered(r[0].self(),{0,10,0})&&!r[0].sheltered(r[1].self(),{-55,10,3}));
     CHECK(r[0].foe(12)&&!r[0].foe(13)&&!r[0].foe(11)&&!r[0].foe(99));
     CHECK(!r[0].ally(12)&&r[0].ally(13)&&!r[0].ally(11)&&!r[0].ally(99));   // his side, without himself and strangers
     auto out=[&](int who,uint64_t by){std::vector<Out> o(4);r[size_t(who)].knocked(by,ms,o[size_t(who)]);pass(o);};
@@ -1793,7 +1793,39 @@ void shootOut(){
     const auto alone=must(replaceOnce(text,"\"teams\":2,",""));Runner a(alone,5,Mode::Hostile);CHECK(a.base()&&a.base(5)->id=="b1");CHECK(!Runner(must(R"({"format":4,"name":"W","start":{"at":[0,0,0]},"checkpoints":[{"id":"c1","at":[50,0,0]}],"stages":[{"id":"s1","objectives":[{"reach":["c1"]}]}]})"),5,Mode::Race).base());
     std::set<uint16_t> tags;for(uint64_t id=200;id<232;++id)tags.insert(playerTag(id));CHECK(tags.size()==32&&!tags.count(0)&&playerTag(0)!=0);
 }
+// Crates that sides steal from each other (raid.h) in a whole match: every game has them in the same place, whoever brings one home has the points, and nothing is lost for good.
+void steals(){namespace raid=mod::raid;
+    const std::string text=R"({"format":6,"name":"Steal","start":{"at":[0,10,0],"countdown":false},"modes":["race"],"areas":[{"id":"b1","circle":{"at":[-60,10,0],"radius":9},"side":1},{"id":"b2","circle":{"at":[60,12,0],"radius":9},"side":2}],"stages":[{"id":"s1","objectives":[{"points":{"to":100,"teams":2,"back":5,"crate":50}}]}]})";
+    std::string why;const auto j=parse(text,&why);CHECK(j&&pointsOf(*j)->crate==50&&formatOf(*j)==6);if(!j){std::puts(why.c_str());return;}
+    const auto c=canonical(*j);CHECK(canonical(must(c))==c&&c.find(R"("crate":50}})")!=std::string::npos);
+    auto with=[&](const std::string& a,const std::string& b){return replaceOnce(text,a,b);};
+    CHECK(refusal(with("\"side\":2","\"side\":1")).find("a base for every side")!=std::string::npos&&refusal(with("\"teams\":2,","")).find("needs teams")!=std::string::npos&&!refusal(with(":50}",":9}")).empty()&&!refusal(with(":50}",":501}")).empty());
+    {const auto zone=[&](const std::string& a,const std::string& b){return must(replaceOnce(with(a,b),"\"side\":1}","\"side\":1},{\"id\":\"z1\",\"circle\":{\"at\":[0,10,0],\"radius\":5},\"capture\":true}"));};
+     const auto none=zone(",\"crate\":50","");CHECK(canonical(zone(":50}",":0}"))==canonical(none)&&canonical(none).find("crate")==std::string::npos);}
+    CHECK(refusal(with(",\"crate\":50","")).find("nothing gives points")!=std::string::npos);
+    std::vector<Runner> r;for(uint64_t id:{21,22,23,24})r.emplace_back(*j,id,Mode::Race);for(auto& x:r)x.hold(500,77);uint64_t ms=1000;
+    double at[4]={0,0,0,0};bool out[4]={},drives[4]={},page[4]={};std::vector<Raided> news[4];
+    auto step=[&](int n){for(int i=0;i<n;++i){ms+=250;std::vector<Out> o(4);for(int k=0;k<4;++k)for(int m=0;m<4;++m)if(m!=k)r[size_t(k)].sees(r[size_t(m)].self(),{at[m],10,0});
+        for(int k=0;k<4;++k){Sample s;s.ms=ms;s.vitals=Vitals::Ok;s.flagsKnown=true;s.at={at[k],10,0};s.out=out[k];s.vehicle=drives[k];s.inWorld=!page[k];r[size_t(k)].feed(s,o[size_t(k)]);}
+        for(int k=0;k<4;++k){for(auto& e:o[size_t(k)].send)for(int m=0;m<4;++m)if(m!=k){Out x;r[size_t(m)].remote(e,x);r[size_t(m)].remote(e,x);for(auto& q:x.raids)news[m].push_back(q);}for(auto& q:o[size_t(k)].raids)news[k].push_back(q);}}};
+    auto told=[&](int k,uint64_t who,raid::Did did,unsigned side){size_t n=0;for(auto& q:news[k])n+=q.who==who&&q.what.did==did&&q.what.side==side;return n;};auto all=[&](auto f){bool ok=true;for(auto& x:r)ok&=f(x.raid().crates());return ok;};
+    step(8);CHECK(r[0].side()==0&&r[1].side()==1&&r[0].raid().on()&&all([](auto& c){return c[0].there&&c[1].there&&!c[2].there&&c[0].is==raid::Is::Home&&c[1].home[0]==60&&c[1].home[1]==12;}));
+    CHECK(r[0].target()&&r[0].target()->first=="Orange crate"&&r[1].target()->first=="Blue crate"&&r[0].objectiveLine({0,10,0}).find("Orange crate: 60 m")!=std::string::npos);
+    at[0]=59;step(3);CHECK(all([](auto& c){return c[1].is==raid::Is::Carried&&c[1].by==21;})&&r[0].target()->first=="Your base"&&r[1].target()->first=="Your crate");for(int k=0;k<4;++k)CHECK(told(k,21,raid::Did::Took,1)==1);
+    at[0]=20;step(2);CHECK(all([](auto& c){return std::fabs(c[1].at[0]-20)<.1;})&&std::fabs(r[1].target()->second.x-20)<.1);page[0]=true;step(4);CHECK(r[2].raid().carries(21)==1u);page[0]=false;   // a look at the map
+    at[0]=-59;step(6);CHECK(r[0].points()==50&&r[2].pointsMine()==50&&r[1].pointsRival()==50&&all([](auto& c){return c[1].is==raid::Is::Home;}));for(int k=0;k<4;++k)CHECK(told(k,21,raid::Did::Brought,1)==1);
+    // Orange takes the blue one, is knocked out on the way, and blue sends it home; then he loses it to a truck, and it goes home by itself.
+    at[1]=-58;step(3);CHECK(all([](auto& c){return c[0].is==raid::Is::Carried&&c[0].by==22;}));at[1]=5;step(2);out[1]=true;step(3);CHECK(all([](auto& c){return c[0].is==raid::Is::Lies&&std::fabs(c[0].at[0]-5)<.1;})&&r[0].target()->first=="Your crate");
+    at[1]=60;at[2]=6;step(3);CHECK(all([](auto& c){return c[0].is==raid::Is::Home;})&&told(1,23,raid::Did::SentHome,0)==1);out[1]=false;at[2]=0;
+    at[1]=-58;step(3);at[1]=10;step(2);drives[1]=true;step(2);CHECK(all([](auto& c){return c[0].is==raid::Is::Lies;}));at[1]=80;step(int(raid::LiesMs/250)+4);CHECK(all([](auto& c){return c[0].is==raid::Is::Home;}));drives[1]=false;
+    // Whoever leaves the match with one loses it where he was.
+    at[3]=-58;step(3);CHECK(r[0].raid().carries(24)==0u);at[3]=0;step(2);{TeamEvent e;e.player=24;e.kind=EventKind::Failed;e.arg=0xffff;for(int m=0;m<3;++m){Out x;r[size_t(m)].remote(e,x);}Out x;Sample s;s.ms=ms+=250;s.vitals=Vitals::Ok;s.flagsKnown=true;s.at={at[0],10,0};r[0].feed(s,x);}CHECK(r[0].raid().crates()[0].is==raid::Is::Lies&&r[0].raid().crates()[0].at[0]==0);
+    // A second one, and blue has won. Alone or as a convoy there are none.
+    at[0]=60;step(3);at[0]=-60;step(8);CHECK(r[0].state()==State::Finished&&r[1].state()==State::Finished&&r[0].sidePlace()==std::make_pair(1u,2u));
+    Runner lone(*j,5,Mode::Race);lone.hold(500,0);{uint64_t t=1000;for(int i=0;i<30;++i){Out x;Sample s;s.ms=t+=250;s.vitals=Vitals::Ok;s.flagsKnown=true;s.at={i<4?0:i<20?60.:-60.,10,0};lone.feed(s,x);}}CHECK(lone.points()==50);   // to try it out by himself
+}
 int main(){
+    steals();
     shootOut();
     wildThings();
     skyGates();

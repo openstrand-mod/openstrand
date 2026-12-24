@@ -153,6 +153,7 @@ std::vector<Kind>& table(){
             {"start:train","The long train","One truck, ten floating wagons, and bends. The delivery is not the hard part.","Wild",Truck,Ice,"Begin with"},
             {"start:teams","Team battle","Two teams, three zones. Hold more of them than the others.","Compete",People,Ice,"Begin with"},
             {"start:shootout","Shoot-out","Two sides, a base for each, weapons in both and cover between them. Whoever knocks somebody out has the points.","New",Rifle,Ice,"Begin with"},
+            {"start:raid","Steal the crate","Each side has a crate in its base. Take theirs, bring it home on foot, and do not lose yours.","New",Crate,Ice,"Begin with"},
             {"start:capture","Capture match","A zone to hold in a storm, with cover around it.","Compete",Capture,Ice,"Begin with"},
             {"start:ambush","Ambush","A quiet road, until someone walks into the wrong place.","",Warn,Ice,"Begin with"},
             {"start:waves","Last stand","A watchtower, a shelter, and MULEs who keep coming.","",Mule,Ice,"Begin with"},
@@ -359,6 +360,10 @@ void dress(std::vector<Part>& v,const std::string& id){
     else if(id=="start:shootout"){   // the same for both sides: sandbags before each base, containers for lanes, walls to go round
         for(int s:{-1,1}){const int back=s<0?0:180;for(int i:{-1,0,1})put("assh_sdbg_b002_c016",s*36,i*9,90);put("assh_cntn_b101_c001",s*20,s*-13,0);put("assh_cntn_b101_c004",s*20,s*-19,90);put("assh_cntn_b101_c002",s*9,s*8,90);put("ruin_wall_p002",s*24,s*20,back+90);put("mnmd_rbbl_b104_c001",s*13,s*30,0);put("assh_vhcl_p018",s*5,s*-26,back+35);}
         put("assh_cntn_b101_c006",0,-4,0);put("assh_sdbg_b002_c016",0,16,0);}
+    else if(id=="start:raid"){   // the same for both sides: sandbags before the base, two ways round through ruins, containers in the middle so that nobody sees from one base into the other
+        for(int s:{-1,1}){const int back=s<0?0:180;for(int i:{-1,0,1})put("assh_sdbg_b002_c016",s*58,i*10,90);put("assh_cntn_b101_c001",s*10,s*-11,90);put("assh_cntn_b101_c003",s*10,s*1,90);put("assh_cntn_b101_c004",s*24,s*12,0);put("assh_cntn_b101_c002",s*36,s*-8,90);
+            put("ruin_wall_p002",s*34,s*30,back+90);put("ruin_wall_p002",s*14,s*-38,back+90);put("mnmd_rbbl_b104_c001",s*22,s*-26,s*40+40);put("mnmd_rbbl_b104_c001",s*46,s*22,0);put("assh_vhcl_p018",s*42,s*-22,back+35);put("assh_vhcl_p021",s*20,s*42,back+110);}
+        put("assh_cntn_b101_c006",0,-22,0);put("assh_cntn_b101_c005",0,22,0);put("assh_sdbg_b002_c016",0,-34,0);put("assh_sdbg_b002_c016",0,34,0);}
     else if(id=="start:waves")ring(v,0,0,20,8);
     else if(id=="start:heist")around(v,"camp",112,0);
     else if(id=="start:dead")around(v,"street",55,0);
@@ -461,6 +466,11 @@ std::vector<Part> bare(const std::string& id){
         for(int s:{-1,1}){const double b=s*52;l.push_back({s<0?"base1":"base2",b,0,{}});l.push_back({"rifle",b-s*3,-4,{"set count 3","set refill 30"}});l.push_back({"handgun",b-s*3,4,{"set count 3","set refill 30"}});l.push_back({"shotgun",b+s*3,-6,{"set refill 45"}});l.push_back({"blood_bag",b+s*3,6,{"set count 2","set refill 60"}});}
         l.push_back({"blood_bag",0,4,{"set count 2","set refill 45"}});l.push_back({"rifle",2,-14,{"set refill 45"}});
         l.push_back({"",0,0,{"sel none","set mode shoot","set teams 2","set points 200","set minutes 8","set back 5"}});return l;}
+    if(id=="start:raid"){
+        std::vector<Part> l{{"start",0,-80,{}}};
+        for(int s:{-1,1}){const double b=s*80;l.push_back({s<0?"base1":"base2",b,0,{}});l.push_back({"handgun",b-s*4,-5,{"set count 4","set refill 25"}});l.push_back({"rifle",b-s*4,5,{"set count 2","set refill 40"}});l.push_back({"shotgun",b+s*4,-6,{"set refill 60"}});l.push_back({"blood_bag",b+s*4,6,{"set count 2","set refill 45"}});}
+        l.push_back({"blood_bag",0,0,{"set count 2","set refill 45"}});
+        l.push_back({"",0,0,{"sel none","set mode shoot","set teams 2","set points 200","set crate 50","set minutes 12","set back 8"}});return l;}
     if(id=="start:teams")return {{"start",-90,0,{}},{"capture",0,0,{"set size 20"}},{"capture",30,-85,{"set size 15"}},{"capture",30,85,{"set size 15"}},{"shelter",-10,-30,{}},{"shelter",-10,30,{}},{"truck",-80,-14,{}},{"truck",-80,14,{}},{"",0,0,{"sel none","set mode race","set teams 2","set points 250","set minutes 10"}}};
     if(id=="start:waves")return {{"start",0,0,{}},{"watchtower",8,-14,{}},{"shelter",4,14,{}},{"generator",-12,0,{}},{"rifle_rubber",4,3,{"set refill 60"}},{"bola_gun",4,-3,{"set refill 60"}},{"stun_bombs",-4,4,{"set count 3","set refill 45"}},{"mule",90,0,{"set count 2","set opt.wave.count 4","set opt.wave.every 45"}},{"patrol",45,4,{}},{"patrol",9,3,{"set route once"}},{"mule",-20,-90,{"set count 2","set opt.wave.count 3","set opt.wave.every 60"}},{"patrol",-12,-45,{}},{"patrol",-3,-9,{"set route once"}},{"",0,0,{"sel none","set points 100","set minutes 10"}}};
     if(id=="start:heist")return {{"start",-20,0,{}},{"bola_gun",-15,4,{}},{"smoke_grenades",-15,-4,{"set count 2"}},{"metals",120,0,{}},{"ceramics",123,4,{}},{"resins",117,-4,{}},{"watchtower",105,-18,{}},{"mule",112,10,{"set count 3","set size 14"}},{"mule",135,-12,{"set count 2"}},{"truck",85,40,{}},{"finish",-20,60,{"set size 15"}},{"",0,0,{"sel none"}}};
@@ -562,6 +572,7 @@ std::vector<Setting> settings(const jobeditor::Editor& e){
         if(e.managed()){
             r.number("Points to win","points",p?int(p->cases):0,0,1000,"","Zones, checkpoints, enemies and bosses give points. 0: no points.",p&&p->cases>=500?100:p&&p->cases>=100?50:10);r.v.back().look.value=p?std::to_string(p->cases):"Off";
             if(p)r.choice("Teams","teams",std::to_string(p->sides),{{"0","None"},{"2","Two"},{"3","Three"},{"4","Four"}},"Sides are dealt out when it starts, and a side's points count together.");
+            if(p){r.number("Crates to steal","crate",int(p->crate),0,int(raid::PointsMost)," points","Each side has one in its base. Whoever brings home another side's has the points. On foot only.",p->crate>=100?50:25,p->crate>0);if(!p->crate)r.v.back().look.value="None";}
             if(p){r.number("Knocked out for","back",int(p->back),0,60," s","Who is beaten stands at the start again after this long. 0: the game's own way back, about two minutes.",p->back>=20?10:p->back>=10?5:2);if(!p->back)r.v.back().look.value="The Seam";}}
         const auto* t=rule(jobs::Rule::TimeLimit);const int minutes=p?int(p->seconds/60):t?int(t->seconds/60):0;
         r.number("Time limit","minutes",minutes,0,120," min",p?"When it is over, the most points win.":"When it is over, the job is failed.",minutes>=30?10:minutes>=10?5:1);if(!minutes)r.v.back().look.value="None";

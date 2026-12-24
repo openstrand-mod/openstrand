@@ -105,6 +105,7 @@ private:
 class Glue {
 public:
     explicit Glue(uint64_t self):self_(self){}
+    uint64_t self() const {return self_;}
     // This player's name (a spawn trap's games=player names who makes it).
     void selfName(const std::string& n){selfName_=n;}
     // Where the other players are as this game sees them, and the height of the ground at a point (nullopt: not found): for enemies that
