@@ -1,0 +1,108 @@
+#include "motion.h"
+#include <algorithm>
+#include <cmath>
+namespace mod::motion {
+namespace {
+constexpr double Pi=3.14159265358979323846,Rad=Pi/180;
+double eased(double x){
+#ifdef MUTANT_MOTION_JERK
+    return std::clamp(x,0.,1.);
+#endif
+    return .5-.5*std::cos(Pi*std::clamp(x,0.,1.));}
+double uneased(double y){return std::acos(std::clamp(1-2*y,-1.,1.))/Pi;}
+struct Frame { Vec3 right,ahead,up; };
+Frame frame(double yaw){const double c=std::cos(yaw*Rad),s=std::sin(yaw*Rad);return {{c,-s,0},{s,c,0},{0,0,1}};}
+using Turn=std::array<double,9>;
+Turn about(const Vec3& a,double angle){
+    const double c=std::cos(angle),s=std::sin(angle),k=1-c;
+    return {c+a[0]*a[0]*k,a[0]*a[1]*k-a[2]*s,a[0]*a[2]*k+a[1]*s,a[1]*a[0]*k+a[2]*s,c+a[1]*a[1]*k,a[1]*a[2]*k-a[0]*s,a[2]*a[0]*k-a[1]*s,a[2]*a[1]*k+a[0]*s,c+a[2]*a[2]*k};}
+Vec3 times(const Turn& m,const Vec3& v){return {m[0]*v[0]+m[1]*v[1]+m[2]*v[2],m[3]*v[0]+m[4]*v[1]+m[5]*v[2],m[6]*v[0]+m[7]*v[1]+m[8]*v[2]};}
+Vec3 shift(const Motion& m,const Frame& f){Vec3 v{};for(size_t i=0;i<3;++i)v[i]=(m.ahead*f.ahead[i]+m.side*f.right[i]+m.up*f.up[i])*.1;return v;}
+// Where the line it turns about goes through.
+Vec3 pivot(const Motion& m,const Piece& p,const Frame& f){
+    double x=0,y=0,z=m.hinge==Hinge::Middle?p.size[2]*.5:0;
+    if(m.hinge==Hinge::Left)x=-p.size[0]*.5;else if(m.hinge==Hinge::Right)x=p.size[0]*.5;else if(m.hinge==Hinge::Front)y=p.size[1]*.5;else if(m.hinge==Hinge::Back)y=-p.size[1]*.5;
+    Vec3 v=p.foot;for(size_t i=0;i<3;++i)v[i]+=f.right[i]*x+f.ahead[i]*y+f.up[i]*z;
+    if(m.how==How::Round){const auto by=shift(m,f);for(size_t i=0;i<3;++i)v[i]+=by[i];}
+    return v;}
+// Clockwise as one looks down on it, along the way it faces, or from its left: what is upright turns as its yaw counts.
+double angle(const Motion& m,double along){return (m.axis==Axis::Up?-1:1)*m.turn*Rad*along;}
+}
+double along(const Motion& m,double t,const Told& told){
+    const double s=std::max(1u,m.seconds);
+    if(m.how==How::Round){
+        if(!m.told)return std::max(0.,t-m.after)/s;
+        return told.part+(told.there?std::max(0.,t-told.since-m.after)/s:0);}
+    if(m.how!=How::Slide)return 0;
+    if(!m.told){
+        double u=t-m.after;if(u<=0)return 0;
+#ifdef MUTANT_MOTION_NO_REST
+        const double way=s;u=std::fmod(u,2*way);
+#else
+        const double way=s+m.wait;u=std::fmod(u,2*way);
+#endif
+        return u<way?eased(u/s):1-eased((u-way)/s);}
+    // As far as it had come it goes on from there, and takes only as long as the rest of the way does.
+    const double x=std::max(0.,t-told.since-m.after)/s;
+#ifdef MUTANT_MOTION_TOLD_JUMPS
+    return told.there?eased(std::min(1.,x)):1-eased(std::min(1.,x));
+#endif
+    return told.there?eased(std::min(1.,uneased(told.part)+x)):1-eased(std::min(1.,uneased(1-told.part)+x));}
+puppet::Transform place(const Motion& m,const Piece& p,double k){
+    if(m.how==How::Still||k==0)return p.at;
+    const auto f=frame(p.yaw);auto t=p.at;
+    if(m.turn){const auto& a=m.axis==Axis::Up?f.up:m.axis==Axis::Ahead?f.ahead:f.right;const auto r=about(a,angle(m,k));const auto c=pivot(m,p,f);
+        Vec3 d{};for(size_t i=0;i<3;++i)d[i]=t.position[i]-c[i];
+        d=times(r,d);for(size_t i=0;i<3;++i)t.position[i]=c[i]+d[i];
+        for(size_t n=0;n<3;++n){const auto v=times(r,{t.rotation[3*n],t.rotation[3*n+1],t.rotation[3*n+2]});for(size_t i=0;i<3;++i)t.rotation[3*n+i]=float(v[i]);}}
+    if(m.how==How::Slide){const auto by=shift(m,f);for(size_t i=0;i<3;++i)t.position[i]+=by[i]*k;}
+    return t;}
+namespace {
+// Into the piece as it was, out of it as it is.
+Vec3 with(const puppet::Transform& was,const puppet::Transform& is,const Vec3& v){
+    Vec3 in{},out{};for(size_t r=0;r<3;++r)for(size_t i=0;i<3;++i)in[r]+=v[i]*double(was.rotation[3*r+i]);
+    for(size_t r=0;r<3;++r)for(size_t i=0;i<3;++i)out[i]+=in[r]*double(is.rotation[3*r+i]);
+    return out;}
+}
+Vec3 carried(const puppet::Transform& was,const puppet::Transform& is,const Vec3& place){
+    Vec3 d{};for(size_t i=0;i<3;++i)d[i]=place[i]-was.position[i];
+    d=with(was,is,d);for(size_t i=0;i<3;++i)d[i]+=is.position[i];
+    return d;}
+puppet::Transform carried(const puppet::Transform& was,const puppet::Transform& is,const puppet::Transform& who){
+    auto t=who;t.position=carried(was,is,who.position);
+    // He stays upright: only the way he faces turns with it.
+    const Vec3 a=with(was,is,{who.rotation[3],who.rotation[4],who.rotation[5]});const double n=std::hypot(a[0],a[1]);
+#ifdef MUTANT_MOTION_LEANS
+    for(size_t r=0;r<3;++r){const Vec3 q=with(was,is,{who.rotation[3*r],who.rotation[3*r+1],who.rotation[3*r+2]});for(size_t i=0;i<3;++i)t.rotation[3*r+i]=float(q[i]);}
+    return t;
+#endif
+    if(n>1e-6){const double s=a[0]/n,c=a[1]/n;t.rotation={float(c),float(-s),0,float(s),float(c),0,0,0,1};}
+    return t;}
+std::optional<Bump> bump(const puppet::Transform& was,const puppet::Transform& is,const Vec3& feet,double dt,const Ray& ray){
+    if(!(dt>0)||!ray)return std::nullopt;
+    std::optional<Bump> worst;double most=0;
+    for(const double high:{1.5,.9,.35}){
+        const Vec3 at{feet[0],feet[1],feet[2]+high},from=carried(was,is,at);
+        const double x=at[0]-from[0],y=at[1]-from[1],flat=std::hypot(x,y),all=std::hypot(x,y,at[2]-from[2]);
+#ifndef MUTANT_MOTION_LIFT_BUMPS
+        if(flat<all*.35)continue;
+#endif
+        if(flat<1e-5)continue;                        // up and down it carries him, or goes over his head
+        const Vec3 way{x/flat,y/flat,0};const Vec3 to{at[0]+way[0]*BodyMetres,at[1]+way[1]*BodyMetres,at[2]};
+        const auto met=ray(from,to);if(!met)continue;
+        const double push=flat+BodyMetres-*met;if(push<=most)continue;
+        most=push;const double v=flat/dt;Bump b;b.thrown=v>=ThrowSpeed;
+#ifdef MUTANT_MOTION_NEVER_THROWN
+        b.thrown=false;
+#endif
+        if(b.thrown){const double on=std::min(ThrowMost,v*1.15);b.speed={-way[0]*on,-way[1]*on,2.2+on*.22};}
+        for(size_t i=0;i<2;++i)b.by[i]=-way[i]*std::min(push,flat+BodyMetres);
+        worst=b;}
+    return worst;}
+double fastest(const Motion& m,const Piece& p){
+    if(m.how==How::Still)return 0;
+    const double s=std::max(1u,m.seconds),reach=.5*std::hypot(p.size[0],p.size[1],p.size[2])*(m.hinge==Hinge::Middle?1:2);
+    const double by=std::hypot(m.ahead,m.side,m.up)*.1;
+    if(m.how==How::Round)return std::fabs(m.turn)*Rad/s*(reach+by);
+    return Pi/2/s*(by+std::fabs(m.turn)*Rad*reach);}
+}

@@ -1,0 +1,62 @@
+// Scenery that moves (motion.h): where a piece is so long after the run began, and who stands on it with it. Each MUTANT_MOTION_* build must fail.
+#include "motion.h"
+#include "scenery.h"
+#include "../common/test_support.h"
+#include <cmath>
+using namespace mod;using namespace mod::motion;
+static bool near(double a,double b,double e=1e-4){return std::fabs(a-b)<e;}
+static bool at(const puppet::Transform& t,const Vec3& p,double e=1e-3){return near(t.position[0],p[0],e)&&near(t.position[1],p[1],e)&&near(t.position[2],p[2],e);}
+static double yawOf(const puppet::Transform& t){return std::atan2(double(t.rotation[3]),double(t.rotation[4]))*57.29577951308232;}
+int main(){
+    // A piece ten metres across, four along and two high; its file's own origin is a corner of its foot.
+    auto piece=[](const Vec3& foot,double yaw){Piece p;p.foot=foot;p.yaw=yaw;p.size={10,4,2};p.at=scenery::placed(foot,float(yaw),0,{5,2,0});return p;};
+    {   // there and back, with a rest at both ends, for ever
+        Motion m;m.how=How::Slide;m.ahead=80;m.seconds=4;m.wait=2;m.after=3;
+        CHECK(along(m,0)==0&&along(m,3)==0&&near(along(m,5),.5)&&along(m,7)==1&&along(m,8.9)==1&&near(along(m,11),.5)&&near(along(m,13),0)&&along(m,14.9)==0&&near(along(m,17),.5)&&near(along(m,5+12*500),.5,1e-6));
+        CHECK(along(m,3.2)<.01&&along(m,6.8)>.99);                                                        // it sets off and stops gently
+        auto p=piece({100,200,50},90);CHECK(at(place(m,p,0),{p.at.position[0],p.at.position[1],50}));      // it faces east: on is east
+        const auto t=place(m,p,1);CHECK(at(t,{p.at.position[0]+8,p.at.position[1],50})&&t.rotation==p.at.rotation);
+        m.ahead=0;m.side=30;m.up=-20;CHECK(at(place(m,p,1),{p.at.position[0],p.at.position[1]-3,48}));     // to its right is south
+        CHECK(near(fastest(m,p),3.14159/2/4*std::sqrt(13.),1e-3));Motion still;CHECK(place(still,p,1).position==p.at.position&&fastest(still,p)==0);}
+    {   // round and round about its own middle, the way a yaw counts; about a place beside it; the other way
+        Motion m;m.how=How::Round;m.turn=360;m.seconds=10;const auto p=piece({0,0,10},30);
+        CHECK(along(m,5)==.5&&along(m,25)==2.5);
+        const auto q=place(m,p,.25);CHECK(near(yawOf(q),120,1e-2));const auto mid=scenery::placed({0,0,10},120,0,{5,2,0});CHECK(at(q,mid.position));
+        CHECK(near(yawOf(place(m,p,1)),30,1e-2)&&at(place(m,p,1),p.at.position));
+        m.turn=-360;CHECK(near(yawOf(place(m,p,.25)),-60,1e-2));m.turn=360;
+        m.ahead=100;const auto c=place(m,piece({0,0,10},0),.5);CHECK(at(c,{5,22,10}));                     // the middle of its circle is ten metres north: on the other side of it, turned about
+        CHECK(near(fastest(m,p),6.28318/10*(.5*std::sqrt(120.)+10),1e-2));}
+    {   // a door: a quarter round its left edge; a drawbridge: up about the edge at its back
+        Motion m;m.how=How::Slide;m.turn=90;m.hinge=Hinge::Left;const auto p=piece({0,0,0},0);const auto t=place(m,p,1);
+        CHECK(near(yawOf(t),90,1e-2)&&at(t,{-7,0,0}));                                                     // its corner was at -5,-2, its hinge is at -5,0
+        m.axis=Axis::Side;m.hinge=Hinge::Back;const auto up=place(m,p,1);
+        CHECK(at(up,{-5,-2,0})&&near(up.rotation[5],1)&&near(up.rotation[7],-1));                          // its front points up, its top to the back
+        m.axis=Axis::Ahead;m.hinge=Hinge::Middle;const auto roll=place(m,p,1);CHECK(near(roll.position[2],6)&&near(roll.rotation[2],-1));}   // like the arms of a mill, seen from behind: its right goes down
+    {   // only when it is told: from where it is, and as long as the rest of the way takes
+        Motion m;m.how=How::Slide;m.up=50;m.seconds=4;m.told=true;Told d;CHECK(along(m,100,d)==0);
+        d={true,100,0};CHECK(along(m,100,d)==0&&near(along(m,102,d),.5)&&along(m,104,d)==1&&along(m,900,d)==1);
+        const double half=along(m,102,d);Told b{false,102,half};CHECK(near(along(m,102,b),.5)&&near(along(m,103,b),along(m,101,d))&&near(along(m,104,b),0)&&along(m,900,b)==0);
+        m.how=How::Round;m.turn=90;d={true,10,.5};CHECK(near(along(m,14,d),1.5));b={false,14,1.5};CHECK(along(m,99,b)==1.5);}
+    {   // who stands on it goes with it: along, round, and he stays upright
+        puppet::Transform a;a.position={10,20,5};a.rotation={1,0,0,0,1,0,0,0,1};auto b=a;b.position={12,20,6};puppet::Transform who;who.position={11,23,7};who.rotation={1,0,0,0,1,0,0,0,1};
+        const auto w=carried(a,b,who);CHECK(at(w,{13,23,8})&&w.rotation==who.rotation);
+        b=scenery::placed({10,20,5},90);const auto r=carried(a,b,who);CHECK(at(r,{13,19,7})&&near(yawOf(r),90,1e-2));
+        b=scenery::placed({10,20,5},0,30);const auto lean=carried(a,b,who);CHECK(near(lean.rotation[8],1)&&near(lean.rotation[6],0)&&near(yawOf(lean),0,1e-2));}
+    {   // it comes at him: pushed as far as it reaches into him, thrown by one that is quick, let alone by one that goes away, lifts or stands
+        // A wall across his way whose front stands at x; a ray meets it from its front side only.
+        const auto wall=[](double x,double low,double high){return [=](const Vec3& a,const Vec3& z)->std::optional<double>{
+            if(a[0]<=x||z[0]>=x||a[2]<low||a[2]>high)return std::nullopt;
+            return (a[0]-x)/(a[0]-z[0])*std::sqrt(std::pow(a[0]-z[0],2)+std::pow(a[1]-z[1],2)+std::pow(a[2]-z[2],2));};};
+        puppet::Transform a;a.rotation={1,0,0,0,1,0,0,0,1};auto b=a;b.position={.05,0,0};const double dt=1/30.;
+        const Vec3 he{10,0,0};
+        auto h=bump(a,b,he,dt,wall(9.8,0,2));CHECK(h&&!h->thrown&&near(h->by[0],.18)&&near(h->by[1],0)&&h->by[2]==0);      // its front is 20 cm from his middle and belongs 38 away
+        CHECK(!bump(a,b,he,dt,wall(9.6,0,2))&&!bump(a,b,he,dt,wall(9.8,1.6,2))&&!bump(a,b,he,dt,wall(9.8,0,.3)));                 // not there yet; over his head; under his knees
+        CHECK(bump(a,b,he,dt,wall(9.8,1.2,2))&&bump(a,b,he,dt,wall(9.8,.3,.5)));                                                 // at his head, at his shins
+        CHECK(!bump(b,a,he,dt,wall(9.8,0,2))&&!bump(a,a,he,dt,wall(9.8,0,2))&&!bump(a,b,he,0,wall(9.8,0,2)));                       // it goes away; it stands
+        b.position={0,0,.2};CHECK(!bump(a,b,he,dt,wall(9.8,0,2)));b.position={.03,0,.2};CHECK(!bump(a,b,he,dt,wall(9.8,0,2)));                                                                // a lift
+        b.position={.3,0,0};h=bump(a,b,he,dt,wall(9.9,0,2));CHECK(h&&h->thrown&&h->speed[0]>9&&h->speed[0]<11&&near(h->speed[1],0)&&h->speed[2]>3);   // nine metres a second
+        b.position={3,0,0};h=bump(a,b,he,dt,wall(9.9,0,2));CHECK(h&&h->thrown&&near(h->speed[0],ThrowMost));
+        // Wholly past him within one frame: he is pushed as if it were just before him, not left behind it.
+        b.position={.6,0,0};h=bump(a,b,he,dt,wall(10.3,0,2));CHECK(h&&h->thrown);}
+    if(failures)return 1;
+    std::puts("PASS: scenery that moves, and who stands on it");return 0;}

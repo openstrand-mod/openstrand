@@ -39,8 +39,8 @@ constexpr size_t HitCollidable=0x00,InstanceFilterInfo=0x58;constexpr uint32_t L
 constexpr double TopM=60,DownM=400,SkyZ=3000,FloorZ=-1000,Limit=200000;
 // The native cast: the ray (from, to), the places of its hits (at most MaxHits); nothing when it could not run.
 using Cast=std::function<std::optional<std::vector<Vec3>>(const Vec3& from,const Vec3& to)>;
-// One hit of a ray: its place; the collidable's layer (NoLayer: unread) and vtable RVA (0: unread).
-struct Hit {Vec3 at{};uint32_t layer=NoLayer;uint64_t kind=0;};
+// One hit of a ray: its place; the collidable's layer (NoLayer: unread) and vtable RVA (0: unread), and the collidable itself.
+struct Hit {Vec3 at{};uint32_t layer=NoLayer;uint64_t kind=0,body=0;};
 using RayCast=std::function<std::optional<std::vector<Hit>>(const Vec3& from,const Vec3& to,uint32_t layer)>;
 // groundAt's Cast from a RayCast with that layer (the places only).
 Cast placesOf(const RayCast&,uint32_t layer);

@@ -1,0 +1,93 @@
+// Scenery that moves (motion.h, docs/design/moving.md): where each piece is in this moment of the run, every frame, and Sam with the one he stands on.
+#include "runtime.h"
+#include "runtime_headers.h"
+#include "gamelayout.h"
+#include "motion.h"
+#include "scenery.h"
+#include <algorithm>
+#include <cmath>
+#include <iomanip>
+#include <sstream>
+namespace mod_runtime {
+#ifndef _WIN32
+#pragma GCC visibility push(hidden)
+#endif
+namespace {
+constexpr uint64_t OnGround=0x111;          // of the game's walking mover (HumanoidMover): it has ground under him (the handler of MsgGetFloorInfo, 0x3608420)
+bool same(const mod::puppet::Transform& a,const mod::puppet::Transform& b){
+    for(size_t i=0;i<3;++i)if(std::fabs(a.position[i]-b.position[i])>1e-4)return false;
+    for(size_t i=0;i<9;++i)if(std::fabs(a.rotation[i]-b.rotation[i])>1e-5f)return false;
+    return true;}
+}
+struct Runtime::Movers {
+    struct One { mod::motion::Motion motion;mod::motion::Piece piece;mod::motion::Told told;mod::puppet::Transform is;double from=0;bool lab=false,stands=false;uint64_t entity=0;std::vector<uint64_t> bodies;
+        bool has(uint64_t body) const {return std::find(bodies.begin(),bodies.end(),body)!=bodies.end();} };
+    std::map<std::string,One> all;bool carry=true;std::string on;uint64_t tracedAt=0,traceUntil=0;unsigned moved=0;
+    double at=0;uint64_t thrownAt=0,leftAt=0;mod::motion::Vec3 speed{};      // when the pieces were moved last; when one threw him; when he left the ground of one, and how fast that went
+};
+// What stands and moves is wanted where it is now, not where it rests.
+void Runtime::moversWant(std::vector<mod::scenery::Want>& wants){
+    if(!movers||movers->all.empty())return;
+    for(auto& w:wants)if(const auto i=movers->all.find(w.id);i!=movers->all.end()){auto& m=i->second;
+        if(!m.stands||!same(m.piece.at,w.at)){m.piece.at=w.at;m.is=w.at;m.stands=true;
+            if(m.lab)for(auto& k:mod::scenerykinds::Kinds)if(mod::scenerykinds::location(k)==w.location){m.piece.size={k.w*.1,k.d*.1,k.h*.1};
+                m.piece.foot={(w.box[0]+w.box[3])/2,(w.box[1]+w.box[4])/2,w.box[5]-k.h*.1};m.piece.yaw=std::atan2(double(w.at.rotation[3]),double(w.at.rotation[4]))*57.29577951308232;break;}}
+        w.at=m.is;w.moving=true;}}
+void Runtime::moversFrame(){
+    if(!movers||movers->all.empty()||!scenerySet||!sampler)return;
+    using mod::motion::Vec3;auto& v=*movers;const uint64_t now=mod::nowMs(),me=anchorNow().entity;const double t=double(mod::nowUs())/1e6,dt=v.at>0?std::clamp(t-v.at,.002,.2):0;v.at=t;
+    for(auto& [id,m]:v.all){const uint64_t e=m.stands?scenerySet->entity(id):0;if(e!=m.entity){m.entity=e;m.bodies=e?scenerySet->bodies(id):std::vector<uint64_t>();}}
+    const auto pose=me?mod::puppet::readEntityPose(*sampler,me):mod::Pose{};   // where he is in this frame, not when he was last looked at
+    const auto ray=rays();const bool his=ray&&pose.available&&pose.coherent&&!inEvent&&!rider.riding()&&!wildHeld()&&!beastSits()&&!(localVehicle.riding&&localVehicle.at+1500>now)&&passengerReady()&&passengerApi.exactSeat;
+    auto who=mod::puppet::transform(pose);const auto first=who;auto& p=who.position;
+    // What he stands on. The game's own mover knows where his floor is, but not whose it is (HumanoidMover +0xb8 is nothing on these: live lb1).
+    std::string on;uint64_t under=0;
+    if(his){const auto h=ray({p[0],p[1],p[2]+.5},{p[0],p[1],p[2]-.6},mod::groundz::WalkLayer);
+        const mod::groundz::Hit* top=nullptr;if(h)for(auto& x:*h)if(!top||x.at[2]>top->at[2])top=&x;
+        if(top){under=top->body;for(auto& [id,m]:v.all)if(m.has(under))on=id;}}
+    std::optional<mod::motion::Bump> hit;std::string by;
+    for(auto& [id,m]:v.all){
+        if(!m.entity)continue;
+        const auto to=mod::motion::place(m.motion,m.piece,mod::motion::along(m.motion,t-m.from,m.told));if(same(to,m.is)){if(id==on)v.speed={};continue;}
+        const auto was=m.is;if(!scenerySet->carry(id,to))continue;
+        m.is=to;++v.moved;if(!his||!v.carry)continue;
+        if(id==on){const auto before=p;who=mod::motion::carried(was,to,who);if(dt>0)for(size_t i=0;i<3;++i)v.speed[i]=(p[i]-before[i])/dt;v.leftAt=now;continue;}
+        // Does it come at him? Only one that is near enough is asked.
+        Vec3 mid=m.piece.foot;mid[2]+=m.piece.size[2]*.5;mid=mod::motion::carried(m.piece.at,to,mid);
+        if(std::hypot(mid[0]-p[0],mid[1]-p[1],mid[2]-p[2])>.5*std::hypot(m.piece.size[0],m.piece.size[1],m.piece.size[2])+4)continue;
+        const auto b=mod::motion::bump(was,to,p,dt,[&](const Vec3& a,const Vec3& z)->std::optional<double>{const auto h=ray(a,z,mod::groundz::WalkLayer);double least=1e9;if(h)for(auto& x:*h)if(m.has(x.body))least=std::min(least,std::hypot(x.at[0]-a[0],x.at[1]-a[1],x.at[2]-a[2]));return least<1e8?std::optional<double>(least):std::nullopt;});
+        if(b&&(!hit||b->thrown)){hit=b;by=id;}}
+    if(his&&v.carry){
+        // He jumped off one, or walked over its edge: in the air he keeps the speed it had.
+        uint8_t ground=1;uint64_t mover=0;if(on.empty()&&v.leftAt&&now<v.leftAt+1500&&dt>0&&sampler->read(me+mod::game::Entity::Mover,&mover,8)&&mover&&sampler->read(mover+OnGround,&ground,1)&&!ground)for(size_t i=0;i<2;++i)p[i]+=v.speed[i]*dt;
+        else if(on.empty())v.leftAt=0;
+        if(hit&&hit->thrown){if(now>=v.thrownAt+900){v.thrownAt=now;wildToss(p,hit->speed);char b[160];std::snprintf(b,sizeof b,"MOVES %s throws him, %.0f km/h\n",by.c_str(),std::hypot(hit->speed[0],hit->speed[1])*3.6);note(b);}}
+        else{
+            if(hit){const Vec3 a{p[0],p[1],p[2]+.9},z{p[0]+hit->by[0]*1.5,p[1]+hit->by[1]*1.5,p[2]+.9};const auto h=ray(a,z,mod::groundz::WalkLayer);bool free=true;if(h)for(auto& x:*h){bool its=false;for(auto& [id,m]:v.all)its|=id==by&&m.has(x.body);free&=its;}
+                if(free)for(size_t i=0;i<2;++i)p[i]+=hit->by[i];}
+            if(!same(who,first))passengerApi.exactSeat(me,who);}}
+    if(on!=v.on){v.on=on;note(("MOVES he stands on "+(on.empty()?std::string("nothing that moves"):on)+"\n").c_str());}
+    if(now<v.traceUntil&&now>=v.tracedAt+100){v.tracedAt=now;std::ostringstream s;s<<std::fixed<<std::setprecision(3)<<"MOVES sam "<<p[0]<<" "<<p[1]<<" "<<p[2]<<" on "<<(on.empty()?"-":on)<<(hit?hit->thrown?" thrown":" pushed":"");
+        for(auto& [id,m]:v.all)s<<" "<<id<<" "<<m.is.position[0]<<" "<<m.is.position[1]<<" "<<m.is.position[2];
+        s<<" moved "<<v.moved<<"\n";note(s.str().c_str());}
+}
+// The lab: `scenery moves ID slide|round AHEAD SIDE UP TURN up|ahead|side middle|left|right|front|back SECONDS WAIT AFTER [told]` (decimetres), `scenery moves ID off`,
+// `scenery tell ID there|back`, `scenery ride on|off` (whether who stands on one is taken along), `scenery watch MS`.
+bool Runtime::moversLine(const std::string& verb,std::istream& in){
+    if(verb!="moves"&&verb!="tell"&&verb!="ride"&&verb!="watch")return false;
+    if(!movers)movers=std::make_shared<Movers>();
+    auto& v=*movers;std::string id,what;in>>id;
+    if(verb=="ride"){v.carry=id!="off";note(v.carry?"MOVES takes along who stands on it\n":"MOVES leaves who stands on it\n");return true;}
+    if(verb=="watch"){v.traceUntil=mod::nowMs()+uint64_t(std::max(0,std::atoi(id.c_str())));return true;}
+    const double t=double(mod::nowUs())/1e6;
+    if(verb=="tell"){in>>what;const auto i=v.all.find(id);if(i==v.all.end()){note("MOVES no such piece\n");return true;}auto& m=i->second;const double now=t-m.from;m.told={what=="there",now,mod::motion::along(m.motion,now,m.told)};note(("MOVES "+id+" goes "+what+"\n").c_str());return true;}
+    in>>what;if(what=="off"){v.all.erase(id);note(("MOVES "+id+" no more\n").c_str());return true;}
+    mod::motion::Motion m;m.how=what=="round"?mod::motion::How::Round:mod::motion::How::Slide;std::string axis,hinge,told;
+    if(!(in>>m.ahead>>m.side>>m.up>>m.turn>>axis>>hinge>>m.seconds>>m.wait>>m.after)){note("MOVES ID slide|round AHEAD SIDE UP TURN AXIS HINGE SECONDS WAIT AFTER [told]\n");return true;}
+    using mod::motion::Axis;using mod::motion::Hinge;m.axis=axis=="ahead"?Axis::Ahead:axis=="side"?Axis::Side:Axis::Up;
+    m.hinge=hinge=="left"?Hinge::Left:hinge=="right"?Hinge::Right:hinge=="front"?Hinge::Front:hinge=="back"?Hinge::Back:Hinge::Middle;m.told=bool(in>>told)&&told=="told";
+    auto& o=v.all[id];o=Movers::One{};o.motion=m;o.lab=true;o.from=t;note(("MOVES "+id+" from now on\n").c_str());return true;}
+#ifndef _WIN32
+#pragma GCC visibility pop
+#endif
+}

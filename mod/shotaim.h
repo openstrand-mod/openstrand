@@ -8,6 +8,8 @@
 // from the muzzle to the camera ray's place nearest the body's axis, as it would at a body the ray can hit.
 // From Stranded Together's PartnerAimRule (native/mod/shot_wire.hpp, shot_sync.cpp), for any number of bodies: the nearest body along
 // the camera ray that it passes wins; whatever the game's round hit in front (a rock, an enemy, a vehicle) still wins.
+// A round that needs no turn, because the game's own already runs into him, counts for him as well (live 2026-12-25: a rifle ten metres off, the
+// reticle at his feet: thirteen rounds through him and not one said so).
 //
 // Off unless this player is in an active hostile run with full damage, and only at bodies of runners who can be hurt by him: ordinary
 // play and co-op gunfire at enemies near a friend are never bent (active()). Pure: no game, no sockets.
@@ -37,7 +39,7 @@ enum class Verdict : uint8_t {
     tooBig,    // the change would be over MaxDegrees, or the muzzle is at the body: left alone
 };
 const char* name(Verdict);
-struct Out {Verdict verdict=Verdict::none;float dir[3]={};double along=-1,meet=-1,gap=-1;uint64_t target=0;double degrees=-1,limit=0;double miss=-1,missAlong=-1;uint64_t missId=0;};   // miss: the nearest any body's axis comes to the camera ray (along it at missAlong, body missId), for the log when none is on it   // along: the camera ray's distance to the body it passes; meet: where the game's round meets the ray (1e9: parallel); gap: how far apart there
+struct Out {Verdict verdict=Verdict::none;float dir[3]={};double along=-1,meet=-1,gap=-1;uint64_t target=0;double degrees=-1,limit=0;double miss=-1,missAlong=-1;uint64_t missId=0;uint64_t hits=0;};   // hits: whose body stands on the round's way, turned or as the game aimed it (0: nobody's), whatever else may be in between.   // miss: the nearest any body's axis comes to the camera ray (along it at missAlong, body missId), for the log when none is on it   // along: the camera ray's distance to the body it passes; meet: where the game's round meets the ray (1e9: parallel); gap: how far apart there
 Out aim(const Round&,const Camera&,const std::vector<Body>&,double radius=RadiusM,double maxDegrees=MaxDegrees);   // Out::degrees: the turn it would make (-1: not measured), limit: maxDegrees
 // May our own rounds be bent at all: this player's hostile run is under way, he opted in, hostile damage is full here, he is in the world,
 // up and out of the start and finish zones.

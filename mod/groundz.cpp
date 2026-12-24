@@ -152,7 +152,7 @@ RayCast nativeRay(discovery::Sampler& s){
         std::vector<Hit> out;
         for(int i=0;i<n;++i){Hit h;std::memcpy(h.at.data(),hits+size_t(i)*HitSize+HitPlace,24);
             uint64_t inst=0;std::memcpy(&inst,hits+size_t(i)*HitSize+HitCollidable,8);
-            uint64_t ivt=0;uint32_t info=0;
+            uint64_t ivt=0;uint32_t info=0;h.body=inst;
             if(inst&&sp->readOnce(inst,&ivt,8)&&ivt>=base){const uint64_t rva=ivt-base;if(!image::unmapped(rva)&&rva<0x10000000)h.kind=rva;}
             if(inst&&layersReadable&&sp->readOnce(inst+InstanceFilterInfo,&info,4))h.layer=info&LayerMask;
             out.push_back(h);}

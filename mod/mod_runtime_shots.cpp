@@ -94,6 +94,7 @@ void Runtime::tickShots(uint64_t now){
          std::ostringstream o;o<<std::fixed<<std::setprecision(2)<<"SHOTAIM "<<mod::shotaim::name(l.verdict)<<" at "<<l.target<<" (the camera ray passes it at "<<l.along<<" m; the game's round met it at "<<(l.meet>1e8?-1.0:l.meet)<<" m, "<<l.gap<<" m apart)";
          if(l.verdict==mod::shotaim::Verdict::fixed)o<<": turned "<<std::setprecision(1)<<l.degrees<<" deg onto the body";
          if(l.verdict==mod::shotaim::Verdict::tooBig){if(l.measured>=0)o<<": the turn would be "<<std::setprecision(1)<<l.measured<<" deg, the limit "<<l.limit<<" deg (hostile_aim_degrees)";else o<<": the muzzle is at the body";}
+         if(l.hits&&l.verdict!=mod::shotaim::Verdict::fixed)o<<"; it hits "<<l.hits<<" as it is";
          o<<"\n";note(o.str().c_str());}}
     const auto rd=ss::liveReader();
     double me[3]={},myRoot[3]={};float myYaw=0;const bool haveMe=bodyAt(*sampler,anchor.entity,myRoot,myYaw);

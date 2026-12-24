@@ -28,6 +28,7 @@ night     a job at night: both games get dark and its lamps shine in both; dawn 
 giant     a race that s0 starts, so s0 is the giant and s1 small: both games draw both so; s0 walks over s1, who is thrown and loses blood until s1 is out;
           s0 is the last one standing, and both are their own size again.
 powers    a server with the rule powers=on: both leap 80 m without any job, and neither is hurt.
+lab       a part from a file of one's own (JOBMATCH_LAB=FILE), run each time the file changes until it sets `over = True`; JOBMATCH_AS=PARTS: set up as for these.
 teams     three copies, two sides: a mate's points count for both, two mates in the zone score once, the other side stops them,
           one mate is knocked out and comes back, and the two win. dskit trio deploy TAG first.
 PASS: every check of the parts run; both alive. Saves compared and slots verified by the standard ending."""
@@ -37,6 +38,7 @@ import json, math, os, re, sys, time, traceback
 from pathlib import Path
 from group_live import Live, in_world, until
 PARTS = [x for x in os.environ.get('JOBMATCH_PARTS', 'match,delivery,online').split(',') if x]
+AS = set(PARTS) | set(filter(None, os.environ.get('JOBMATCH_AS', '').split(',')))   # (lab: set up as for these parts)
 ALL = (0, 1, 2) if 'teams' in PARTS else (0, 1)     # a team match takes a third copy (deployed with dskit trio deploy)
 live = Live('jobmatch', sys.argv[1], 47987, slots=ALL)
 runtime, mods, originals = live.runtime, live.mods, live.originals
@@ -106,16 +108,16 @@ JOBS['shoot'] = job('Smoke shoot-out', format=6, modes=['hostile'], pvp=dict(act
 
 def configure(c, slot):
     c.update(jobs=True, job_actions='boss', virtual_pad=True, puppet_probe=True)
-    if {'shoot', 'online', 'find', 'publish', 'events', 'trial', 'under', 'change', 'together', 'best'} & set(PARTS):   # the server listens by now: a job token for this copy's account, as hostile_smoke (the rules of the server come with it)
+    if {'shoot', 'online', 'find', 'publish', 'events', 'trial', 'under', 'change', 'together', 'best'} & AS:   # the server listens by now: a job token for this copy's account, as hostile_smoke (the rules of the server come with it)
         c.update(hostile=True)
         token = live.http('POST', '/coop/job-token', {'player': ACCOUNTS[slot], 'publish': True}, header='X-Coop-Job-Token').get('token', '')
         check(f'job_token_s{slot}', bool(token))
         c.update(online_server=f'http://127.0.0.1:{live.port}/{live.key}/k/{ACCOUNTS[slot]}/auth/ds', job_token=token)
-    if {'wild', 'giant', 'boss', 'tar', 'arms', 'powers', 'starters'} & set(PARTS): c.update(passenger_key=0x4a, others_vehicles=True, rider_pose=True, job_arena_bosses=True)   # as the launcher sets them for whoever may play jobs with bosses
-    if 'shoot' in PARTS: c.update(hostile=True, hostile_damage='job', overlay=True)   # (as for whoever joins a server that has it: what the job says)
-    if 'powers' in PARTS: c.update(powers=True)   # (the launcher writes it for whoever joins a server with that rule)
-    if {'publish', 'trial', 'change', 'together', 'best'} & set(PARTS): c.update(strandbox=True)
-    if {'find', 'publish', 'events', 'trial', 'under', 'change', 'together', 'best'} & set(PARTS): c.update(job_finder=True, hostile_key=0x55)
+    if {'wild', 'giant', 'boss', 'tar', 'arms', 'powers', 'starters'} & AS: c.update(passenger_key=0x4a, others_vehicles=True, rider_pose=True, job_arena_bosses=True)   # as the launcher sets them for whoever may play jobs with bosses
+    if 'shoot' in AS: c.update(hostile=True, hostile_damage='job', overlay=True)   # (as for whoever joins a server that has it: what the job says)
+    if 'powers' in AS: c.update(powers=True)   # (the launcher writes it for whoever joins a server with that rule)
+    if {'publish', 'trial', 'change', 'together', 'best'} & AS: c.update(strandbox=True)
+    if {'find', 'publish', 'events', 'trial', 'under', 'change', 'together', 'best'} & AS: c.update(job_finder=True, hostile_key=0x55)
 
 
 def write_jobs():
@@ -685,6 +687,18 @@ def shoot():
     for s in (0, 1): ds(s, 'cmd', 'puppet.job', 'abandon')
 
 
+def lab():
+    """A part from a file of one's own (JOBMATCH_LAB=FILE), run each time the file changes until it sets `over`: for finding out how a part has to go, with both copies up."""
+    path, seen, env = Path(os.environ['JOBMATCH_LAB']), None, dict(globals())
+    while not env.get('over'):
+        if path.exists() and path.stat().st_mtime != seen:
+            seen = path.stat().st_mtime
+            try: exec(compile(path.read_text(), str(path), 'exec'), env)
+            except Exception: print(traceback.format_exc()[-1500:], flush=True)
+            print('lab: ran', flush=True)
+        time.sleep(1)
+
+
 def teams():
     """Three players, two sides: two of them are mates."""
     m = begin('teams', 'race')
@@ -709,11 +723,11 @@ def teams():
 
 
 try:
-    on = lambda rule, *parts: ('--policy-set', rule) if set(parts) & set(PARTS) else ()
+    on = lambda rule, *parts: ('--policy-set', rule) if set(parts) & AS else ()
     live.setup(configure, (*on('hostile=on', 'shoot', 'online', 'find', 'publish', 'events', 'trial', 'under', 'change'), *on('open_play=on', 'find', 'publish', 'events', 'trial', 'under', 'change', 'best'), *on('job_events=2', 'events'), *on('powers=on', 'powers')), before_launch=write_jobs)
     for slot in ALL: ds(slot, 'cmd', 'puppet.ride', 'on')
     time.sleep(3)
-    for part in PARTS: dict(match=match, delivery=delivery, online=online, wild=wild, giant=giant, boss=boss, tar=tar, night=night, arms=arms, powers=powers, shoot=shoot, teams=teams, find=find, starters=starters, events=events, publish=publish, chain=chain, rival=rival, trial=trial, late=late, under=under, change=change, together=together, best=best)[part]()
+    for part in PARTS: dict(match=match, delivery=delivery, online=online, wild=wild, giant=giant, boss=boss, tar=tar, night=night, arms=arms, powers=powers, shoot=shoot, lab=lab, teams=teams, find=find, starters=starters, events=events, publish=publish, chain=chain, rival=rival, trial=trial, late=late, under=under, change=change, together=together, best=best)[part]()
     check('alive', live.alive())
 except (Exception, SystemExit, KeyboardInterrupt):
     live.ok = False

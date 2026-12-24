@@ -264,7 +264,7 @@ thread_local Prepared tPrep;thread_local uint64_t tRefs[shotrules::SetRefs]={};t
 bool replaysLive(double now){return now-gLastReplay.load(std::memory_order_relaxed)<shotrules::TtlMaxMs+1000.0;}
 void keepRef(uint64_t v){if(v&&tN<shotrules::SetRefs)tRefs[tN++]=v;}
 
-// One of our Sam's records (any thread): re-aimed at the body the camera ray passes, when the rule says so. Whose body it is, 0 nobody's.
+// One of our Sam's records (any thread): re-aimed at the body the camera ray passes, when the rule says so. Whose body it runs into, 0 nobody's.
 uint64_t aimRecord(uint64_t rec){
     AimView view;
     {std::lock_guard<std::mutex> l(aimLock);if(!(gAim.t>=0))return 0;view=gAim;}
@@ -277,10 +277,10 @@ uint64_t aimRecord(uint64_t rec){
     if(r.wrote)std::memcpy(reinterpret_cast<void*>(rec+RecVelocity),r.velocity,sizeof r.velocity);
     std::lock_guard<std::mutex> l(aimLock);
     if(r.out.verdict!=shotaim::Verdict::none){
-        if(gAimLogged[unsigned(r.out.verdict)%5]<AimLinesMax){++gAimLogged[unsigned(r.out.verdict)%5];gAimLines.push_back({r.out.verdict,r.out.target,r.out.along,r.out.meet,r.out.gap,r.degrees,r.out.degrees,r.out.limit});}}
+        if(gAimLogged[unsigned(r.out.verdict)%5]<AimLinesMax){++gAimLogged[unsigned(r.out.verdict)%5];gAimLines.push_back({r.out.verdict,r.out.target,r.out.along,r.out.meet,r.out.gap,r.degrees,r.out.degrees,r.out.limit,-1,-1,0,r.out.hits});}}
     else if((gNoneSeen++%5)==0&&gNoneLogged<AimLinesMax){   // no body on the camera ray: every fifth round, the first twelve, with the nearest miss
-        ++gNoneLogged;gAimLines.push_back({r.out.verdict,0,r.out.along,r.out.meet,r.out.gap,r.degrees,-1,0,r.out.miss,r.out.missAlong,r.out.missId});}
-    return r.wrote?r.out.target:0;}
+        ++gNoneLogged;gAimLines.push_back({r.out.verdict,0,r.out.along,r.out.meet,r.out.gap,r.degrees,-1,0,r.out.miss,r.out.missAlong,r.out.missId,r.out.hits});}
+    return r.out.hits;}
 int hookEnqueue(uint64_t sys,uint64_t rec){
     wrapguard::Scope scope;
     sys=enqueueSystem(readSafe,imageBase,sys);   // the Xbox's Enqueue takes no system in rcx

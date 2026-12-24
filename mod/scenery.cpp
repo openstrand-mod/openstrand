@@ -72,8 +72,8 @@ void Set::step(const std::vector<Want>& wants,const std::array<double,3>& focus,
         if(!w->second->place(p.want)){
             if(p.entity){if(!api_.move(p.entity,w->second->at)){drop(p,"it could not be moved",now,log);i=pieces_.erase(i);continue;}}
             else if(p.token){drop(p,"moved on its way",now,log);p.at=now;}   // asked for again at the new place, below
-            if(p.entity&&!p.want.soft)touched(p.want,now);
-            p.want.at=w->second->at;p.want.box=w->second->box;if(p.entity&&!p.want.soft)touched(p.want,now);}
+            const bool still=p.entity&&!p.want.soft&&!w->second->moving;if(still)touched(p.want,now);
+            p.want.at=w->second->at;p.want.box=w->second->box;if(still)touched(p.want,now);}
         if(w->second->soft!=p.want.soft){p.want.soft=w->second->soft;if(p.entity){api_.soft(p.entity,p.want.soft);touched(p.want,now);}}
         ++i;}
     for(auto& [id,w]:by){
@@ -204,6 +204,10 @@ Api nativeApi(discovery::Sampler& s,std::function<uint64_t()> porter,std::functi
         for(int i=0;i<n;++i){uint64_t b=0,vt=0,set=0;uint32_t own=0;
             if(!q(list+8*uint64_t(i),b)||!q(b,vt)||vt!=sp->base+BodyVtable||!q(vt+SetLayerSlot,set)||set!=sp->base+SetLayer||!sp->read(layers+4*uint64_t(i),&own,4))continue;
             reinterpret_cast<void(*)(uint64_t,uint32_t)>(set)(b,on?NoTouch:own);}};
+    a.bodies=[q,stands,count](uint64_t e){
+        std::vector<uint64_t> v;const int n=stands(e)?count(e+Bodies):0;uint64_t list=0;if(n<=0||!q(e+BodyArray,list))return v;
+        for(int i=0;i<n;++i){uint64_t b=0;if(q(list+8*uint64_t(i),b)&&b)v.push_back(b);}
+        return v;};
     a.changed=[sp,q](const Box& b){
         for(size_t i=0;i<3;++i)if(!std::isfinite(b[i])||!std::isfinite(b[3+i])||b[3+i]<b[i]||b[3+i]-b[i]>MarkMost||std::fabs(b[i])>200000)return;
         uint64_t ai=0,vt=0,nav=0;int32_t types=0;   // looked up every time: a load takes both away

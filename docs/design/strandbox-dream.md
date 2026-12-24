@@ -598,14 +598,15 @@ after the setup before the reads), `asserts` and `cleanup`. Each assert names a 
 - [x] **SB-WORLD-002** Weather kinds (clear, fog, heavy timefall, snow) as an action. Live-proven (value 2, size L) |
   live 2026-12-22, two copies (`dskit smoke jobmatch`): storm and timefall; clear sky held back; no fog or snow |
   Depends on: SB-WORLD-001 | Accept: unknown until researched | Matrix: no
-- [ ] **SB-WORLD-003** The time of day is set as an action.
-  Designed (value 2, size M) | the clock is held at an hour and given back by a lab line (daylight.h), live 2026-12-23
-  (`dskit probe sky`): hours 0 to 3 are a little darker, all others look like noon, so it is not offered | Depends on:
-  none | Accept: After the action the environment reads the asked hour (+-0.1 h). | Matrix: yes
-- [ ] **SB-WORLD-004** The day and night cycle is stopped for the job.
-  Built not live (value 1, size M) | the same lab line stops the clock; in the open world it stands still at noon by
-  itself (`dskit probe sky`, 2026-12-23) | Depends on: SB-WORLD-003 | Accept: The hour read twice 60 s apart is the
-  same. | Matrix: no
+- [x] **SB-WORLD-003** The time of day is set as an action.
+  Live-proven (value 2, size M) | the light of a job as an action: night, pitch dark, evening, dawn and three more,
+  with the seconds it takes (world-light.md); live with two copies 2026-12-25 (VERIFICATION.md#night). The game's own
+  clock stays as it is: at any other hour it still looks like noon (`dskit probe sky`, 2026-12-23) | Depends on: none
+  | Accept: After the action the environment reads the asked hour (+-0.1 h). | Matrix: yes
+- [x] **SB-WORLD-004** The day and night cycle is stopped for the job.
+  Live-proven (value 1, size M) | the light a job set stays until another action changes it or the job is over; the
+  same runs of 2026-12-25 | Depends on: SB-WORLD-003 | Accept: The hour read twice 60 s apart is the same. | Matrix:
+  no
 - [x] **SB-WORLD-005** A BT area at will: the game's rain at the point and gazers in it.
   Live-proven (value 3, size M) | live 2026-11-25 (lab record; to be added to VERIFICATION.md) (rain and gazers only; a
   new area's registration with the gazer manager is unknown) | Depends on: SB-ENEMY-003 | Accept: The BT area state
@@ -1014,7 +1015,7 @@ In order of player value and dependency; each step makes the steps after it test
 
 ## Summary
 
-Counts per status, as of 2026-12-24: 232 items. 93 have a matrix row on today's
+Counts per status, as of 2026-12-25: 232 items. 93 have a matrix row on today's
 reads (36 of them need job files the matrix writes first); 19 more have a proposed row that waits for a read, and
 SB-PLACE-003 one that waits for its feature.
 
@@ -1026,13 +1027,13 @@ SB-PLACE-003 one that waits for its feature.
 | Movement, routes and targeting | 12 | 4 | 1 | 1 | 1 | 19 |
 | Structures, props and assets | 6 | 1 | 0 | 2 | 0 | 9 |
 | Cargo, orders and objectives | 12 | 1 | 1 | 0 | 3 | 17 |
-| Weather, time and BT areas | 4 | 2 | 2 | 0 | 1 | 9 |
+| Weather, time and BT areas | 6 | 1 | 1 | 0 | 1 | 9 |
 | Triggers and logic | 15 | 3 | 0 | 0 | 1 | 19 |
 | Testing a job | 11 | 0 | 0 | 0 | 0 | 11 |
 | Convoy, race, hostile mode and co-op | 12 | 0 | 2 | 2 | 0 | 16 |
 | Save, share and publish | 12 | 3 | 1 | 1 | 0 | 17 |
 | Interface in the game | 16 | 1 | 0 | 0 | 0 | 17 |
 | Limits and safety | 7 | 5 | 0 | 0 | 0 | 12 |
-| **All** | **170** | **24** | **10** | **6** | **25** | **235** |
+| **All** | **172** | **23** | **9** | **6** | **25** | **235** |
 
-By value: value 3: 83 of 93 Live-proven; value 2: 81 of 100 Live-proven; value 1: 6 of 42 Live-proven.
+By value: value 3: 83 of 93 Live-proven; value 2: 82 of 100 Live-proven; value 1: 7 of 42 Live-proven.

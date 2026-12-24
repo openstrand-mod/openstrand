@@ -20,12 +20,19 @@ void rule(){
     {   // the round passes 0.7 m off the chest: turned onto the body
         auto r=toward(muzzle,behind);auto o=aim(r,cam(),{body(7,0,10)});
         double want[3]={0,10,1.7},n=0;for(int k=0;k<3;++k){want[k]-=muzzle[k];n+=want[k]*want[k];}n=std::sqrt(n);for(double& v:want)v/=n;
-        CHECK(o.verdict==Verdict::fixed&&o.target==7&&std::fabs(o.along-10)<1e-6&&dot(o.dir,want)>0.9999);
+        CHECK(o.verdict==Verdict::fixed&&o.target==7&&o.hits==7&&std::fabs(o.along-10)<1e-6&&dot(o.dir,want)>0.9999);
         CHECK(o.meet>29&&o.gap<1e-3);}
     {   // the game's round met the camera ray in front of the body (a rock 5 m away): left to the game
-        const double rock[3]={0,5,1.7};auto o=aim(toward(muzzle,rock),cam(),{body(7,0,10)});CHECK(o.verdict==Verdict::nearer);}
+        const double rock[3]={0,5,1.7};auto o=aim(toward(muzzle,rock),cam(),{body(7,0,10)});CHECK(o.verdict==Verdict::nearer&&o.hits==0);}
     {   // met just at the body (within BeyondM): the body is what it hit
-        const double at[3]={0,10.5,1.7};CHECK(aim(toward(muzzle,at),cam(),{body(7,0,10)}).verdict==Verdict::nearer);}
+        const double at[3]={0,10.5,1.7};const auto o=aim(toward(muzzle,at),cam(),{body(7,0,10)});CHECK(o.verdict==Verdict::nearer&&o.hits==7);}
+    {   // the reticle at his feet, where the game's own ray meets the ground: every round goes through him as it is, and counts for him (live lb1)
+        Camera c;c.at[0]=0;c.at[1]=-1;c.at[2]=1.7;const double feet[3]={0,10,.2};double n=0;for(int k=0;k<3;++k){c.fwd[k]=feet[k]-c.at[k];n+=c.fwd[k]*c.fwd[k];}for(double& v:c.fwd)v/=std::sqrt(n);
+        for(double beyond:{-.3,0.,.4,.7}){double at[3];for(int k=0;k<3;++k)at[k]=feet[k]+c.fwd[k]*beyond;const auto o=aim(toward(muzzle,at),c,{body(7,0,10)});CHECK(o.verdict==Verdict::nearer&&o.hits==7);}}
+    {   // fired beside where the camera looks: whoever is on its way, and of two the first
+        const double at[3]={3,10,1};const auto r2=toward(muzzle,at);CHECK(aim(r2,cam(),{body(4,3,10)}).hits==4&&aim(r2,cam(),{body(4,3,10)}).verdict==Verdict::none);
+        const Body near=body(5,-.4+3.4*.5,-.5+10.5*.5);CHECK(aim(r2,cam(),{body(4,3,10),near}).hits==5&&aim(r2,cam(),{near,body(4,3,10)}).hits==5&&aim(r2,cam(),{body(4,3.8,10)}).hits==0);
+        CHECK(aim(r2,cam(),{body(4,-3.8,-11)}).hits==0);}                                                       // behind the muzzle
     {   // a round that does not follow the camera: left alone
         Round r;r.o[0]=5;r.o[1]=0;r.o[2]=3.2;r.d[0]=0.1f;r.d[1]=0.995f;r.d[2]=0;auto o=aim(r,cam(),{body(7,0,10)});CHECK(o.verdict==Verdict::notRay&&o.gap>GapM);}
     {   // a turn of more than 20 degrees: left alone
@@ -38,7 +45,7 @@ void rule(){
         CHECK(aim(r2,cam(),{body(7,0,4)},RadiusM,90).verdict==Verdict::fixed&&aim(r2,cam(),{body(7,0,4)},RadiusM,1).verdict==Verdict::tooBig);
         CHECK(MaxDegrees==45&&MaxDegrees<=MaxDegreesLimit);}
     {   // the muzzle at the body: nothing to turn toward
-        const double o2[3]={0,9.8,1.7};Round r=toward(o2,behind);auto o=aim(r,cam(),{body(7,0,10)});CHECK(o.verdict==Verdict::tooBig&&o.degrees<0);}
+        const double o2[3]={0,9.8,1.7};Round r=toward(o2,behind);auto o=aim(r,cam(),{body(7,0,10)});CHECK(o.verdict==Verdict::tooBig&&o.degrees<0&&o.hits==7);}
     {   // parallel to the camera ray: it meets it nowhere near the body, so it is turned
         Round r;r.o[0]=0.3;r.o[1]=0;r.o[2]=1.7;r.d[0]=0;r.d[1]=1;r.d[2]=0;auto o=aim(r,cam(),{body(7,0,10)});CHECK(o.verdict==Verdict::fixed&&o.meet>1e8);}
     // Which bodies count: on the ray within 0.3 m of the axis, ahead of the camera by 1 m or more, within 120 m.
@@ -58,7 +65,7 @@ void rule(){
     {   // the game's round met the camera ray at the NEAR body's place: a body behind it is not aimed at; the nearest decides
         const double at[3]={0,10.2,1.7};CHECK(aim(toward(muzzle,at),cam(),{body(9,0,20),body(5,0,10)}).verdict==Verdict::nearer);}
     // A bad input is no aim.
-    {Round bad=r;bad.d[0]=NAN;CHECK(aim(bad,cam(),{body(1,0,10)}).verdict==Verdict::none);Camera c=cam();c.fwd[1]=NAN;CHECK(aim(r,c,{body(1,0,10)}).verdict==Verdict::none);
+    {Round bad=r;bad.d[0]=NAN;CHECK(aim(bad,cam(),{body(1,0,10)}).verdict==Verdict::none&&aim(bad,cam(),{body(1,0,10)}).hits==0);Camera c=cam();c.fwd[1]=NAN;CHECK(aim(r,c,{body(1,0,10)}).verdict==Verdict::none);
      Body nb=body(1,0,10);nb.top[2]=NAN;CHECK(aim(r,cam(),{nb}).verdict==Verdict::none);}
     CHECK(std::string(name(Verdict::fixed))=="re-aimed"&&std::string(name(Verdict::nearer)).find("nearer")!=std::string::npos);
 }

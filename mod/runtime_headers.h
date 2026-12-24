@@ -175,6 +175,7 @@ constexpr int INVALID_SOCKET=-1;
 #include "worldlight.h"
 #include "ambience.h"
 #include "lamps.h"
+#include "motion.h"
 #include "serverworld.h"
 #include "livebuild.h"
 #include "groupsigns.h"

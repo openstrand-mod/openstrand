@@ -45,7 +45,7 @@ using gamefile::goodLocation;
 puppet::Transform placed(const std::array<double,3>& at,float yaw,float tilt=0,const std::array<double,3>& middle={});
 // soft: seen, but nothing touches it (what is in the hand, and what is dragged).
 using Box=std::array<double,6>;                                                // min x, y, z, max x, y, z in the world
-struct Want { std::string id,location;Uuid uuid{};puppet::Transform at;bool soft=false;Box box{};
+struct Want { std::string id,location;Uuid uuid{};puppet::Transform at;bool soft=false;Box box{};bool moving=false;   // moving: it goes on moving by itself (motion.h), so nobody plans a way over it
     bool kind(const Want& o) const {return location==o.location&&uuid==o.uuid;}
     bool place(const Want& o) const {return at.position==o.at.position&&at.rotation==o.at.rotation;} };
 // `inner`, given from `outer`, in the world.
@@ -65,6 +65,7 @@ struct Api {
     std::function<bool(uint64_t entity)> alive;                                // still ours, in the world and filled
     std::function<bool(uint64_t entity,const puppet::Transform&)> move;
     std::function<void(uint64_t entity,bool soft)> soft;
+    std::function<std::vector<uint64_t>(uint64_t entity)> bodies;              // its collision bodies: what a ray meets of it
     std::function<void(const Box&)> changed;                                   // what stands here is another than before: enemies plan their way anew
     std::function<void(uint64_t token,uint64_t entity)> end;
 };
@@ -85,6 +86,7 @@ public:
     // Put there at once, between two steps (a barrel somebody aims with): false when it does not stand yet.
     bool carry(const std::string& id,const puppet::Transform& to){const auto i=pieces_.find(id);if(i==pieces_.end()||!i->second.entity||!api_.move||!api_.move(i->second.entity,to))return false;i->second.want.at=to;return true;}
     uint64_t entity(const std::string& id) const {const auto i=pieces_.find(id);return i==pieces_.end()?0:i->second.entity;}   // 0: it does not stand yet
+    std::vector<uint64_t> bodies(const std::string& id) const {const auto e=entity(id);return e&&api_.bodies?api_.bodies(e):std::vector<uint64_t>();}
     std::string why(const std::string& id) const {auto i=failed_.find(id);return i==failed_.end()?std::string():i->second.why;}
 private:
     struct Piece { Want want;uint64_t file=0,token=0,entity=0,at=0; };

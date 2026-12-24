@@ -52,6 +52,7 @@ namespace mod_runtime {
                 const auto& p=flyAim.at;const float yaw=float(mod::flyedit::Hand::facing(flyAim));
                 if(now>=sceneryLowAt+100||flyHand->held()!=sceneryLowOf){sceneryLowAt=now;sceneryLowOf=flyHand->held();sceneryLow=editor->sunk(sceneryLowOf,p,yaw);}
                 wants.push_back(mod::scenery::want("in the hand",*k,{p.x,p.z,p.y},yaw,sceneryLow,0,true));shines(*k,"");}}
+        moversWant(wants);
         if(inWorldNow()||flyEditing)tickLamps(shining);
         if(wants.empty()&&(!scenerySet||scenerySet->idle()))return;
         // What is no longer wanted goes also while he sleeps or a page is open, only not during a loading screen (live scn4).
@@ -107,6 +108,7 @@ namespace mod_runtime {
                 sceneryLab.push_back(mod::scenery::want("show"+std::to_string(i),k,{x0+x+w/2,y0+y+d/2,z},0));x+=w+gap;row=std::max(row,d);wide=std::max(wide,x);last=i;}
             note(("SCENERY show "+card+" "+std::to_string(from)+" to "+std::to_string(last)+" of "+std::to_string(f->count)+", "+std::to_string(wide)+" by "+std::to_string(y+row)+" m\n").c_str());return;}
         else if(verb=="clear")sceneryLab.clear();
+        else if(moversLine(verb,in))return;
         // `scenery lamp ID X Y Z R G B STRENGTH REACH`, `scenery lamp ID out`, `scenery lamp all out`: a light that shines (lamps.h)
         else if(std::string x;verb=="lamp"&&(in>>w.id>>x)){
             if(x=="out"){if(w.id=="all")lampsLab.clear();else lampsLab.erase(w.id);}

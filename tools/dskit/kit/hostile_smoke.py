@@ -300,7 +300,7 @@ def near_misses(text):
 AIM_LINE = re.compile(r"^SHOTAIM (re-aimed|not at a body|the game aimed nearer|not along the camera|too big a change) at (\d+) "
                       r"\(the camera ray passes it at (-?[\d.]+) m; the game's round met it at (-?[\d.]+) m, (-?[\d.]+) m apart\)"
                       r"(?:: turned (-?[\d.]+) deg onto the body)?"
-                      r"(?:: the turn would be (-?[\d.]+) deg, the limit (-?[\d.]+) deg \(hostile_aim_degrees\)|: the muzzle is at the body)?\s*$", re.M)
+                      r"(?:: the turn would be (-?[\d.]+) deg, the limit (-?[\d.]+) deg \(hostile_aim_degrees\)|: the muzzle is at the body)?(?:; it hits \d+ as it is)?\s*$", re.M)
 AIM_COUNTS = re.compile(r'^SHOTS sent .*; aim re-aimed (\d+) not at a body (\d+) nearer (\d+) not along camera (\d+) too big (\d+) '
                         r'stale (\d+) no camera (\d+)', re.M)
 SAM_DROPPED = re.compile(r'^SHOTS sent .*, on our Sam dropped (\d+)', re.M)

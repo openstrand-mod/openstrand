@@ -107,7 +107,7 @@ void setHostile(bool on,const hostiledmg::Facts&);    // hostile mode's facts, e
 void setAim(const AimView&);                          // the camera and the bodies our rounds may be aimed at, every tick (t < 0 withdraws them)
 // The blood the filter has promised since the last call (hostile_round_blood, under the budget); the game thread takes it and lowers the victim's own blood.
 float takePendingBlood();
-struct AimLine {shotaim::Verdict verdict=shotaim::Verdict::none;uint64_t target=0;double along=0,meet=0,gap=0,degrees=0,measured=-1,limit=0,miss=-1,missAlong=-1;uint64_t missId=0;};
+struct AimLine {shotaim::Verdict verdict=shotaim::Verdict::none;uint64_t target=0;double along=0,meet=0,gap=0,degrees=0,measured=-1,limit=0,miss=-1,missAlong=-1;uint64_t missId=0,hits=0;};
 std::vector<AimLine> takeAimLines();                  // the first re-aims and refusals of the rule (bounded), for the log
 void tick(mod::ImageBase base,uint64_t samEntity);   // the registry's dummy (a change clears the replay set), our Sam
 std::vector<Captured> takeCaptured();

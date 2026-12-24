@@ -1,6 +1,6 @@
 {
  "title": "Strandbox: the complete job creator",
- "as_of": "2026-12-24",
+ "as_of": "2026-12-25",
  "doc": "strandbox-dream.md",
  "statuses": [
   "Live-proven",
@@ -148,9 +148,9 @@
   }
  ],
  "summary": {
-  "Live-proven": 170,
-  "Built not live": 24,
-  "Designed": 10,
+  "Live-proven": 172,
+  "Built not live": 23,
+  "Designed": 9,
   "Not started": 6,
   "Needs research": 25
  },
@@ -4199,8 +4199,8 @@
    "id": "SB-WORLD-003",
    "area": "Weather, time and BT areas",
    "behaviour": "The time of day is set as an action.",
-   "status": "Designed",
-   "evidence": "the clock is held at an hour and given back by a lab line (daylight.h), live 2026-12-23 (`dskit probe sky`): hours 0 to 3 are a little darker, all others look like noon, so it is not offered",
+   "status": "Live-proven",
+   "evidence": "the light of a job as an action: night, pitch dark, evening, dawn and three more, with the seconds it takes (world-light.md); live with two copies 2026-12-25 (VERIFICATION.md#night). The game's own clock stays as it is: at any other hour it still looks like noon (`dskit probe sky`, 2026-12-23)",
    "value": 2,
    "size": "M",
    "deps": [],
@@ -4240,8 +4240,8 @@
    "id": "SB-WORLD-004",
    "area": "Weather, time and BT areas",
    "behaviour": "The day and night cycle is stopped for the job.",
-   "status": "Built not live",
-   "evidence": "the same lab line stops the clock; in the open world it stands still at noon by itself (`dskit probe sky`, 2026-12-23)",
+   "status": "Live-proven",
+   "evidence": "the light a job set stays until another action changes it or the job is over; the same runs of 2026-12-25",
    "value": 1,
    "size": "M",
    "deps": [

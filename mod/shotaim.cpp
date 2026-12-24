@@ -35,7 +35,7 @@ namespace {
 bool finite(const double (&a)[3]){return std::isfinite(a[0])&&std::isfinite(a[1])&&std::isfinite(a[2]);}
 // The camera ray (cam + a fwd, a >= 0) against a body's axis segment: the distance along the ray of the nearest points, and how far
 // apart they are. Returns false when the body is not on the ray (behind, nearer than MinM, farther than MaxM, off its axis by radius).
-bool onRay(const Camera& c,const Body& b,double radius,double& a,double (&aim)[3],double* miss=nullptr){
+bool onRay(const Camera& c,const Body& b,double radius,double& a,double (&aim)[3],double* miss=nullptr,double least=MinM){
     double u[3],w0[3];
     for(int k=0;k<3;++k){u[k]=b.top[k]-b.base[k];w0[k]=c.at[k]-b.base[k];}
     double fu=0,uu=0,fw=0,uw=0;
@@ -45,13 +45,13 @@ bool onRay(const Camera& c,const Body& b,double radius,double& a,double (&aim)[3
     if(uu<1e-6){a=-fw;t=0;}
     else if(den>1e-9){t=(uw-fu*fw)/den;t=t<0?0:t>1?1:t;a=t*fu-fw;}
     else{a=-fw;t=0;}   // parallel: any place on the axis
-    if(!std::isfinite(a)||!(a>=MinM)||a>MaxM)return false;
+    if(!std::isfinite(a)||!(a>=least)||a>MaxM)return false;
     double d2=0;
     for(int k=0;k<3;++k){aim[k]=c.at[k]+c.fwd[k]*a;const double e=aim[k]-(b.base[k]+u[k]*t);d2+=e*e;}
     if(miss)*miss=std::sqrt(d2);
     return d2<=radius*radius;}
 }
-Out aim(const Round& in,const Camera& cam,const std::vector<Body>& bodies,double radius,double maxDegrees){
+static Out turned(const Round& in,const Camera& cam,const std::vector<Body>& bodies,double radius,double maxDegrees){
     Out out;
     if(!finite(in.o)||!finite(cam.at)||!finite(cam.fwd)||!std::isfinite(in.d[0])||!std::isfinite(in.d[1])||!std::isfinite(in.d[2]))return out;
     // The nearest body along the camera ray that the ray passes wins.
@@ -102,4 +102,14 @@ Out aim(const Round& in,const Camera& cam,const std::vector<Body>& bodies,double
 #endif
     for(int k=0;k<3;++k)out.dir[k]=float(nd[k]);
     out.verdict=Verdict::fixed;return out;}
+Out aim(const Round& in,const Camera& cam,const std::vector<Body>& bodies,double radius,double maxDegrees){
+    Out out=turned(in,cam,bodies,radius,maxDegrees);
+    if(out.verdict==Verdict::fixed){out.hits=out.target;return out;}
+#ifndef MUTANT_SHOTAIM_ONLY_TURNED
+    // As the game aimed it: the first one who stands on its way. What the world has between them is for the game of the one who is hit to see (shothit.h).
+    Camera way;double n=0,first=0;for(int k=0;k<3;++k){way.at[k]=in.o[k];way.fwd[k]=double(in.d[k]);n+=way.fwd[k]*way.fwd[k];}
+    if(!finite(way.at)||!(n>.98&&n<1.02))return out;
+    for(const auto& b:bodies){double a=0,p[3]={};if(!finite(b.base)||!finite(b.top)||!onRay(way,b,radius,a,p,nullptr,-radius)||(out.hits&&a>=first))continue;out.hits=b.id;first=a;}
+#endif
+    return out;}
 }
