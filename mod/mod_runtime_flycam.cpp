@@ -26,7 +26,7 @@ namespace mod_runtime {
 #pragma GCC visibility push(hidden)
 #endif
 namespace {
-bool flycamAllowed(Runtime& r){return r.inWorldNow()&&!(r.cache.local.flags&(ds::PrivateRoom|ds::Down|ds::Caught|ds::Passenger))&&!r.spectating();}
+bool flycamAllowed(Runtime& r){return r.inWorldNow()&&!(r.cache.local.flags&(ds::PrivateRoom|ds::Down|ds::Caught|(r.beastSits()?0u:unsigned(ds::Passenger))))&&!r.spectating();}   // on a monster's back he is held as a passenger is, and its camera is this one
 }
     void Runtime::flycamStatus(const char* what){
         std::ostringstream o;o<<std::fixed<<std::setprecision(2)<<"FLYCAM "<<what;
@@ -172,7 +172,7 @@ bool flycamAllowed(Runtime& r){return r.inWorldNow()&&!(r.cache.local.flags&(ds:
                 case mod::spectate::PushedCamera::Where::Covered:flycamStop("the game pushed its own camera over it");return;
                 default:break;}
             if(flyEditing){flyTick(now);if(!flyEditing||!commandWaiting(flycamCommand))return;}   // a test's status line is answered in flight too
-            else if(flycamEscEdge.pressed(rawKeyDown(0x1b),now)){flycamStop("Esc");return;}
+            else if(!beastSits()&&flycamEscEdge.pressed(rawKeyDown(0x1b),now)){flycamStop("Esc");return;}
             if(flycamInput.poll){}   // the frame drains the mouse; Esc held back from the game is read above
             if(flycamObserving)flycamApis.observer.set(flycamView.at);
             if(now-flycamLastStatus>=1000){flycamLastStatus=now;flycamStatus("flying");}

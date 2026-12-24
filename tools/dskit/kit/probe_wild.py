@@ -45,9 +45,15 @@ def leap(p):
         p.report.setdefault('leaps', {})[name] = got; print('  ', name, got); p.sleep(3); alive(p)
     wild(p, 'enough', 'off')
 
+def on_foot(p):
+    """Out of the vehicle, if he is in one, and nothing of a job or its menu left: every step begins like this."""
+    alive(p); rec, _ = p.command('does he drive', 'puppet.wild', ['status'], WILD, capture=WILD, kind='native', stop=False)
+    if any('vehicle' in l for l in rec['lines'][-1:]): p.pad('F: out', 'key F 300', 'wait 5000')
+    p.command('no job', 'puppet.job', ['abandon'], r'.', capture=r'^JOB ', kind='native', stop=False); p.command('no menu', 'puppet.job', ['edit', 'close'], r'.', capture=r'^STRANDBOX ', kind='native', stop=False)
+
 def into_truck(p, *has):
     """In a truck of a job of its own; has: more edit lines for the truck (its machine)."""
-    x, y = (float(v) for v in OUTDOORS[:2]); show = r'^(JOBVEHICLE|STRANDBOX|JOB|RIDE) '
+    x, y = (float(v) for v in OUTDOORS[:2]); show = r'^(JOBVEHICLE|STRANDBOX|JOB|RIDE) '; on_foot(p)
     job = lambda what, *line, **k: p.command(what, 'puppet.job', ['edit', *line], k.pop('expect', r'^STRANDBOX '), capture=show, kind='native', **k)
     p.ride('goto', *OUTDOORS); job('a new draft', 'new', expect=r'^STRANDBOX new'); job('a checkpoint far off', 'put', 'checkpoint', str(x), '149', str(y + 900), expect=r'placed checkpoint')
     job('a truck', 'put', 'truck', str(x + 8), '149', str(y), expect=r'placed truck'); job('turned to the plain', 'set', 'yaw', '180')
@@ -94,7 +100,7 @@ def shapes(p):
     # One truck, one button: on the road, on giant wheels, on air, with wings; a picture of each, and some metres on each.
     alive(p); into_truck(p, 'set jets 26', 'set wings 1', 'set hover 1', 'set wheels 30', 'set changes 1'); p.shot('shape-road'); mark = p.mark(); wild(p, 'watched', 'trace', 60000)
     for name in ('climber', 'cushion', 'wings'):
-        p.pad('G: ' + name, 'key G 150', 'wait 1500'); p.sleep(.5); p.shot('shape-' + name); p.pad('it goes', 'key W 3500', 'wait 100', wait=False); p.sleep(2.6); p.shot(f'shape-{name}-goes'); p.sleep(1.2); p.pad('it stops', 'key S 2500', 'wait 500')
+        p.pad('M: ' + name, 'key M 150', 'wait 1500'); p.sleep(.5); p.shot('shape-' + name); p.pad('it goes', 'key W 3500', 'wait 100', wait=False); p.sleep(2.6); p.shot(f'shape-{name}-goes'); p.sleep(1.2); p.pad('it stops', 'key S 2500', 'wait 500')
     r = rows(p, mark, TRUCK); p.report['shapes'] = dict(gaps=sorted({round(k[7], 1) for k in r})[-6:], kmh=max(k[3] for k in r), wings=max(k[8] for k in r)) if r else None; print('   shapes', p.report['shapes'])
 
 def train(p):
@@ -104,7 +110,7 @@ def train(p):
 
 def places(p):
     # What is placed: a pad that throws, a well that pulls, a wind, and a hop where there is little weight; each at his feet.
-    alive(p); p.ride('goto', *OUTDOORS); p.pad('awake', 'tap C', 'wait 900', 'tap C', 'wait 900'); wild(p, 'he may leap', 'leap', 80, 1, 1); p.report['places'] = {}
+    on_foot(p); p.ride('goto', *OUTDOORS); p.pad('awake', 'tap C', 'wait 900', 'tap C', 'wait 900'); wild(p, 'he may leap', 'leap', 80, 1, 1); p.report['places'] = {}
     for kind, more, keys in (('launch_pad', (4, 120, 180, 50), ()), ('well', (30, 14, 0, 0), ()), ('slipstream', (15, 25, 180, 0), ()), ('low_gravity', (40, 17, 0, 0), ('key W 900', 'key SPACE 150', 'wait 3000')), ('updraft', (12, 12, 0, 0), ('key SPACE 1500', 'wait 100'))):
         wild(p, 'where he is', 'trace', 600); p.sleep(1); x, y, z = here(p); wild(p, kind, 'field', 'off'); mark = p.mark(); wild(p, 'watched', 'trace', 12000)
         wild(p, kind, 'field', kind, x if kind != 'well' else x + 18, y, z, *more)
@@ -115,7 +121,7 @@ def places(p):
 
 def gates(p):
     # A run through two gates by leaps, and tar that rises over the plain: does he count as through, is it drawn, is he out in the end?
-    alive(p); x, y = (float(v) for v in OUTDOORS[:2]); show = r'^(STRANDBOX|JOB|WILD) '; p.ride('goto', *OUTDOORS)
+    on_foot(p); x, y = (float(v) for v in OUTDOORS[:2]); show = r'^(STRANDBOX|JOB|WILD) '; p.ride('goto', *OUTDOORS)
     job = lambda what, *line, **k: p.command(what, 'puppet.job', ['edit', *line], k.pop('expect', r'^STRANDBOX '), capture=show, kind='native', **k)
     job('a new draft', 'new', expect=r'^STRANDBOX new'); job('a gate', 'put', 'gate', str(x), '155', str(y - 30), '180'); job('a higher one', 'put', 'gate', str(x), '160', str(y - 75), '180')
     for line in ('sel none', 'set leap 80', 'set again 2', 'set tar 1', 'set tarfrom -2', 'set tarrise 12', 'set tarwait 20'): job(line, *line.split())
@@ -150,7 +156,7 @@ def cannon(p):
 
 def stand(p):
     # Nothing but him on the plain, unhurt: what a run by hand (--keep) begins with.
-    alive(p); p.ride('goto', *OUTDOORS); p.command('nothing hurts him', 'puppet.cargo', ['godmode', 'on'], r'^GODMODE ', capture=r'^GODMODE ', stop=False); p.pad('awake', 'tap C', 'wait 900', 'tap C', 'wait 900')
+    on_foot(p); p.ride('goto', *OUTDOORS); p.command('nothing hurts him', 'puppet.cargo', ['godmode', 'on'], r'^GODMODE ', capture=r'^GODMODE ', stop=False); p.pad('awake', 'tap C', 'wait 900', 'tap C', 'wait 900')
 
 def sizes(p):
     # He himself drawn small and large: does all of him follow his root, and what he wears and carries?

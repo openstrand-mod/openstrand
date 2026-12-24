@@ -1,6 +1,6 @@
 // Where a machine's wings, fins and jets are (rig.h): folded against it, out to both sides, the same on both, and each piece's middle where it should be.
 #include "rig.h"
-#include "tarsheet.h"
+#include "tarsea.h"
 #include <map>
 #include "scenerykinds.h"
 #include <cmath>
@@ -34,11 +34,17 @@ int main(){
     for(double tilt:{10.,45.,85.}){const auto c=rig::cannon({100,200,50},90,tilt);CHECK(c.size()==2&&c[0].id=="barrel"&&c[1].id=="base");const auto& m=c[0].at;const double t=tilt*3.14159265358979/180;
         CHECK(std::fabs(m.rotation[3]-std::cos(t))<1e-5&&std::fabs(m.rotation[5]-std::sin(t))<1e-5&&std::fabs(m.rotation[4])<1e-5);const double low=m.position[2]-field::BarrelHalf*std::sin(t)-field::BarrelWide*std::cos(t);CHECK(low>50.2&&low<51.2);
         double det=0;const auto& r=m.rotation;det=r[0]*(r[4]*r[8]-r[5]*r[7])-r[1]*(r[3]*r[8]-r[5]*r[6])+r[2]*(r[3]*r[7]-r[4]*r[6]);CHECK(std::fabs(det-1)<1e-4&&c[1].at.rotation[8]==1);}
-    // The tar that rises: a sheet round him without a hole, that lies still while he walks; one that is left behind is laid again ahead, under the same name.
-    {const auto a=tarsheet::tiles(1000,-500,140);CHECK(a.size()==25);std::map<std::string,std::array<double,3>> at;for(auto& t:a)at[t.id]=t.at;CHECK(at.size()==25);
-     for(double dx:{-60.,0.,60.})for(double dy:{-40.,0.,40.}){bool under=false;for(auto& t:a)under|=std::fabs(t.at[0]-1000-dx)<=tarsheet::Wide*tarsheet::Scale/2&&std::fabs(t.at[1]+500-dy)<=tarsheet::Deep*tarsheet::Scale/2;CHECK(under);}
-     unsigned same=0,moved=0;for(auto& t:tarsheet::tiles(1040,-500,140.5)){const auto was=at[t.id];if(was[0]==t.at[0]&&was[1]==t.at[1]){++same;CHECK(std::fabs(t.at[2]-was[2]-.5)<1e-9);}else{++moved;CHECK(t.at[0]>was[0]);}}CHECK(same==20&&moved==5);
-     for(auto& t:a)CHECK(t.at[2]<=140&&t.at[2]>139.9);}
+    // The tar that rises: its ball stands as high as it is told under him, and hardly lower a few steps on; it comes and goes gently, says so once, and leaves
+    // nothing behind.
+    {const auto b=tarsea::ball({1000,-500,150},140);CHECK(std::fabs(tarsea::levelAt(b,1000,-500)-140)<1e-6);const double off=tarsea::levelAt(b,1030,-500);CHECK(off<140&&off>138.5&&tarsea::levelAt(b,1000+tarsea::Wide*2,-500)<-1e8);
+     std::map<uint64_t,std::vector<uint8_t>> mem;unsigned told=0;const auto write=[&](uint64_t at,const void* d,size_t n){const auto* p=static_cast<const uint8_t*>(d);mem[at].assign(p,p+n);told+=at==tarsea::Told;};
+     const auto f=[&](uint64_t at){float v=-1;std::memcpy(&v,mem.at(at).data(),4);return v;};tarsea::Sea sea;const Vec3 at{1000,-500,150};
+     CHECK(!sea.step(.1,std::nullopt,at,tarsea::Wide,1,write)&&mem.empty());
+     CHECK(sea.step(.1,140.,at,tarsea::Wide,1,write)&&sea.on()&&told==1&&mem.at(tarsea::Told)[0]==1&&mem.at(tarsea::Changed)[0]==1&&f(tarsea::Share)==1&&f(tarsea::Weight)>0&&f(tarsea::Weight)<.1f&&f(tarsea::Radius)==float(tarsea::Wide));
+     double z=0;std::memcpy(&z,mem.at(tarsea::Middle).data()+16,8);CHECK(std::fabs(z+tarsea::Wide*tarsea::Rim-140)<1e-6);
+     for(int i=0;i<60;++i)sea.step(.1,140.+i*.1,at,tarsea::Wide,1,write);CHECK(f(tarsea::Weight)==1&&told==1);std::memcpy(&z,mem.at(tarsea::Middle).data()+16,8);CHECK(std::fabs(z+tarsea::Wide*tarsea::Rim-145.9)<1e-6);
+     int left=0;while(sea.step(.1,std::nullopt,at,tarsea::Wide,1,write)&&left<100)++left;CHECK(left>15&&left<25&&told==2&&!sea.on()&&mem.at(tarsea::Told)[0]==0&&f(tarsea::Weight)==0&&f(tarsea::Share)==0&&f(tarsea::Radius)==0);
+     mem.clear();CHECK(!sea.step(.1,std::nullopt,at,tarsea::Wide,1,write)&&mem.empty());}
     if(!failures)std::puts("rig tests passed");
     return failures?1:0;
 }

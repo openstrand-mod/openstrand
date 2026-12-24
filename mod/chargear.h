@@ -43,7 +43,7 @@ constexpr uint64_t ModelResource=0x30,ResourceArtParts=0x30,ResourceHelpers=0x40
 constexpr uint64_t ArtOrientationHelpers=0x110;                // ArtPartsDataResource.OrientationHelpers (Array: count +0, data +8)
 constexpr uint64_t HelpersArray=0x20,HelperStride=0x50,HelperName=0x40,HelperIndex=0x48;   // SkeletonHelpers.Helpers; OrientationHelper
 constexpr uint64_t PoseModelMatrices=0x40,ModelMatrixStride=0x40,ModelMatrixTranslation=0x30;   // a pose's model matrices (begin pointer)
-constexpr unsigned MaxHelperSets=32,MaxHelpers=512,MaxJoints=256;
+constexpr unsigned MaxHelperSets=32,MaxHelpers=512,MaxJoints=1024;   // the giant of a boss has more than 256
 struct Helper {std::string name;int joint=-1;Mat44 matrix{};};
 // What a body's model resolves a helper name to: its helpers (in lookup order) and its skeleton's joint names.
 struct Model {
