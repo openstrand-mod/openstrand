@@ -139,6 +139,7 @@ void Runtime::wildToss(const std::array<double,3>& from,const std::array<double,
 // A fault in it is said, and he is given back: half a frame would be a flight without its safety (live w4, w5).
 void Runtime::wildFrame(){
     try{beastFrame(mod::nowMs());}catch(const std::exception& e){noteLimited("beast-frame",10000,std::string("BEAST stopped: ")+e.what());beast.reset();}
+    try{beastRiders();}catch(const std::exception& e){noteLimited("beast-riders",10000,std::string("BEAST riders stopped: ")+e.what());}
     try{giantsFrame(mod::nowMs());}catch(const std::exception& e){noteLimited("giants-frame",10000,std::string("GIANT stopped: ")+e.what());if(giants){try{giantsCamera(1,mod::nowMs());}catch(...){}giants.reset();}}
     try{wildOthers();wildStep();}catch(const std::exception& e){noteLimited("wild-frame",10000,std::string("WILD stopped: ")+e.what());try{wildStop("a fault");}catch(...){}}}
 bool Runtime::wildHeld() const {return wild&&(wild->held||wild->leaper.flying());}

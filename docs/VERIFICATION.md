@@ -435,10 +435,16 @@ How it works: [wild.md](design/wild.md). Building with them: [Strandbox](players
   a repulsor and low gravity; a gate gone through in the air; jets to 434 km/h, wings over the hills at 220 km/h, wheels of twice and three and a half times their size, one truck through all its shapes, ten wagons
   through a bend; the titan, the whale, the lion and the octopus climbed, led with the real keys, striking, left again, and the titan as the player himself; its rock thrown where he looked; tar on all bare ground with a rock as the only dry place, and tar that caught up
   with him; a body of 0.35, 3, 5 and 6 times its size, with the view and the steps of a giant.
-- **Found and fixed that way:** a well never let him go again, not even when the job was over; who had ridden a monster with **Seated riders** off never landed again; a giant walked on after the key was let go; a job loaded every enemy there is (1.4 GB) instead of its own.
+- **Live 2026-12-24, two copies and a server on one PC** (`dskit smoke jobmatch`, parts `wild` with the titan, the whale, the lion and the octopus, `boss`, `giant`, `tar`, `arms`, `powers`; every picture looked at): each monster stands in the same place in both games, its
+  strike throws the other player, who then rides along and takes it over when the first one gets off; a truck with jets, wings and five wagons is seen as it is; one is the titan, its life is one in both games and on the job's card, and once it is brought down both are told so and who
+  was it stands there unhurt; one is five times as large, seen so by both, and five good treads put the other out of the run; the tar takes one, and the other is the last one standing; four crates of grenades and a rifle lie there for each of the two, one that was taken is there again
+  after its time, and none is left after the job; with `powers=on` both leap 82 m side by side without any job.
+- **What the arms do:** a hematic rocket or a hematic grenade takes 2,000 of the titan's 200,000 life, asleep or not, and about 100 a second while the blood burns. A speed skeleton was worn and taken off again with the job.
+- **Found and fixed that way:** a well never let him go again, not even when the job was over; who had ridden a monster with **Seated riders** off never landed again; a giant walked on after the key was let go; a job loaded every enemy there is (1.4 GB) instead of its own; the whale stayed
+  under the tar after its great strike and fell into every canyon; only the edge of a giant's foot counted; the monster's life was not its own in the job; whoever rode along at speed hung metres behind it in the other games.
 - **Not led:** the ghost. Its fight ends as soon as somebody is within 5 m of it.
 - **Game-free:** `make -C mod leap-test machine-test truckworks-test rig-test train-test changer-test beast-test giant-test jobs-test jobeditor-test flyedit-test`, `make -C world jobs-test job-editor-test`.
-- **Not seen yet:** more than two players; the Epic and Xbox versions; a controller; the rule `powers=on`; a race with any of it on two PCs.
+- **Not seen yet:** more than two players; the Epic and Xbox versions; a controller; any of it on two PCs.
 
 <a id="strandbox"></a>
 ### Strandbox, the job editor (`strandbox`)

@@ -555,7 +555,11 @@ def wild():
     place(1, *hit, yaw + 180, z - Z + .5); time.sleep(3); mark = len(log(1))
     ds(0, 'pad', 'click L'); check('its_strike_throws_s1', bool(said(1, r'^BEAST its strike throws him', 8, mark))); live.pictures('wild-strike'); time.sleep(6)
     x, y, z, yaw = (float(v) for v in led(0)[-1]); place(1, x + 9, y, 270, z - Z + .5); time.sleep(3); ds(1, 'pad', j); check('s1_rides_along', bool(said(1, r'^BEAST rides along: ', 10))); time.sleep(1)
-    ds(0, 'pad', 'key W+SHIFT 4000'); time.sleep(2); live.pictures('wild-two'); time.sleep(4)
+    ds(0, 'pad', 'key W+SHIFT 4000'); time.sleep(1.6)
+    for s in (0, 1): ds(s, 'cmd', 'puppet.wild', 'beast', 'list')
+    time.sleep(.4); live.pictures('wild-two'); time.sleep(4)
+    seats = lambda s: [(float(b), float(q)) for b, q in re.findall(r' \| rider \d+ body (-?[\d.]+) m from his seat, where he says he is (-?[\d.]+) m', log(s)[m[s]:])]; report['riders'] = [seats(0), seats(1)]
+    check('each_on_its_back_for_the_other', all(q and 0 <= q[-1][0] < 1 for q in (seats(0), seats(1))))   # his body, by his seat on the copy here
     ds(0, 'pad', j); check('s1_has_it_now', bool(said(1, r'^BEAST led: ', 10))); time.sleep(2); live.pictures('wild-taken-over')
     ds(1, 'pad', j); time.sleep(4); report['wild'] = [re.findall(r'^(?:BEAST|WILD) (?!led at|sam|truck).*$', log(s)[m[s]:], re.M)[-40:] for s in (0, 1)]
     for s in (0, 1): ds(s, 'cmd', 'puppet.job', 'abandon')

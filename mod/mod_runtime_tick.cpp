@@ -270,7 +270,7 @@ namespace mod_runtime {
             // Riding along on another player's truck (passenger.h): the porter moves with the truck, not on his feet. The
             // driver's game shows his body from these samples: with no speed it holds still at the truck's side
             // instead of running beside it.
-            if(cache.available&&rider.riding()){cache.local.velocity={0,0,0};cache.local.flags|=ds::Passenger;}
+            if(cache.available&&(rider.riding()||beastSits())){cache.local.velocity={0,0,0};cache.local.flags|=ds::Passenger;}   // (on a monster's back too: beastRiderAt)
             // Sitting down to rest: the porter's own Is_TakeABreak (his rest state writes it).
             if(cache.available&&sampler){auto a=anchorNow();if(a.entity){auto v=mod::puppet::readFloatVariable(*sampler,a.entity,sampler->base+0x3d09910,"Is_TakeABreak",restVar);
                 // A bool control's byte read as a float is a denormal, which the game's floating-point mode takes for zero: the bits.

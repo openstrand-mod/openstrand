@@ -15,6 +15,7 @@ it and **P** publishes it. To try only the enemies of a recipe, choose them and 
 - [Two sides in a storm](#two-sides-in-a-storm)
 - [Up the stairs that are not there](#up-the-stairs-that-are-not-there)
 - [The hunt from above](#the-hunt-from-above)
+- [Never enough rockets](#never-enough-rockets)
 - [What makes a job good](#what-makes-a-job-good)
 
 ## The ambush that finds you
@@ -106,6 +107,18 @@ Nine jobs in one, and nobody can tell the others what is coming.
 1. Place a **Whale**, **Who leads it**: **Who climbs on it**. Around it a ring of ruins and a few shelters.
 2. Place a **Capture zone** 200 m away in the open, and 100 **Points to win** in the rules. Play it as a race.
 3. The zone needs somebody in it, and there is only one whale. Whoever flies does not score.
+
+## Never enough rockets
+
+*A titan that has to be brought down, and somebody has to go for the next launcher.*
+
+1. **Begin with**: **Boss fight**. Choose what lies at the start and take it away.
+2. Place a **Multi-rocket launcher** (**Arms**) 80 m to the left of the titan and one 80 m to the right, each behind a ruin. **Comes back after** 60 s.
+3. Two **Hematic grenades** at the start, **How many** 2: enough to begin with, not to win.
+4. **Blood bags** (**Gear**) halfway between the launchers, where the titan sees whoever takes them. **Comes back after** 90 s.
+5. **Health** of the titan 40%.
+
+Everyone finds launchers of their own, so nobody has to wait for another to be done. But whoever is on the way to one leaves the rest alone with it. For a match, set **Who leads it** to **A player is it**.
 
 ## What makes a job good
 

@@ -741,6 +741,21 @@ needs = "two-pcs"
 priority = 2
 
 [[feature]]
+id = "job-arms"
+name = "Arms and gear in a job: weapons, blood bags, skeletons and more that every player finds for themselves"
+pillar = "post-story"
+area = "strandbox"
+keys = ["jobs", "overlay"]
+status = "Experimental"
+verified = "2026-12-24"
+record = "docs/VERIFICATION.md#wild"
+next = "live-test"
+task = "Bring down a titan with the launchers of its job, two players or more, and use every weapon once."
+test = "Setup: **Play online**, two players or more. Do: take **One of you is the titan** or **Boss fight** from **Begin with** and take what lies at the start. Expect: everyone finds their own launchers and grenades and can use them unlocked or not, another lies there a while after one was taken, and when the job is over nobody has any of it left."
+needs = "two-pcs"
+priority = 2
+
+[[feature]]
 id = "strandbox-key"
 name = "Building from the air: **F6** opens Strandbox in the world, with a catalogue, a clear view and every key on **H**"
 pillar = "post-story"

@@ -88,7 +88,7 @@ namespace mod_runtime {
         if(routeRun&&!routeOver)if(auto line=routeCountdown.tick(now,routeRun->route().name)){note(("ROUTE countdown: "+*line+"\n").c_str());routeSay(*line);}
         if(!routeRun||routeOver||!pose)return;
         mod::route::Sample sm;sm.ms=now;sm.at=at;sm.yaw=cache.local.yaw;
-        sm.vehicle=(cache.local.flags&(ds::Vehicle|ds::Passenger))!=0;
+        sm.vehicle=(cache.local.flags&(ds::Vehicle|ds::Passenger))!=0&&!beastSits();
         // The provider's own Teleport flag is set for any 5 m between two samples (providers.h), which a truck passes
         // in one long frame: the checker's own jump and speed rules decide instead.
         if(routeRun->route().rules.minCases)sm.cases=routeCases(now);
@@ -319,7 +319,7 @@ namespace mod_runtime {
             auto no=jobShove(now);note(no.empty()?"JOB hostile shove (key)\n":("JOB hostile shove not sent: "+no+"\n").c_str());if(!no.empty())jobSay("No shove: "+no+".");}
         // One sample: presence axes (y up), as route challenges.
         mod::jobs::Sample s;s.ms=now;s.at={cache.local.position[0],cache.local.position[1],cache.local.position[2]};
-        s.vehicle=(cache.local.flags&(ds::Vehicle|ds::Passenger))!=0;
+        s.vehicle=(cache.local.flags&(ds::Vehicle|ds::Passenger))!=0&&!beastSits();   // (a monster is none)
         // On bare ground: nothing but the land itself is under him, or under what he drives, and he touches it.
         if(g.runner()&&g.runner()->job().tar.ground&&anchorNow().pose.available){const auto me=anchorNow().pose.position;const auto at=s.vehicle&&localVehicle.entity&&localVehicle.at+1500>now?localVehicle.position:me;const double near=s.vehicle?1.6:.45;
             if(const auto ray=rays())if(const auto hits=ray({at[0],at[1],at[2]+.6},{at[0],at[1],at[2]-near},mod::groundz::WalkLayer)){double land=-1e9,other=-1e9;for(auto& h:*hits)if(!s.vehicle||h.at[2]<at[2]-.2||h.layer==mod::groundz::LandLayer)(h.layer==mod::groundz::LandLayer?land:other)=std::max(h.layer==mod::groundz::LandLayer?land:other,double(h.at[2]));s.bare=land>-1e8&&land>=other-.02;}}   // (what is over its floor is the vehicle itself)

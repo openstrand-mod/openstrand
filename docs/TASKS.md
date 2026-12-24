@@ -26,11 +26,11 @@ Grids of the same work by piece: [Strandbox entities](status/entities.md), [stor
 
 | Group | Live tests wanted | Build | Research | Design | Polish | All |
 |---|---:|---:|---:|---:|---:|---:|
-| [New — please test](#new--please-test) | 101 | 0 | 0 | 0 | 0 | 101 |
+| [New — please test](#new--please-test) | 102 | 0 | 0 | 0 | 0 | 102 |
 | [Working](#working) | 11 | 0 | 0 | 0 | 1 | 12 |
 | [In development — not ready for testing](#in-development--not-ready-for-testing) | 56 | 3 | 12 | 6 | 1 | 78 |
 | [Legacy (kept, not developed)](#legacy-kept-not-developed) | 0 | 0 | 0 | 0 | 0 | 0 |
-| All | 168 | 3 | 12 | 6 | 2 | 191 |
+| All | 169 | 3 | 12 | 6 | 2 | 192 |
 
 ## New — please test
 
@@ -73,6 +73,9 @@ Grids of the same work by piece: [Strandbox entities](status/entities.md), [stor
 - **One player a giant against small ones, or everyone of another size (`jobs`, `overlay`)** (id `wild-giant`): Experimental; needs two PCs. [status](../STATUS.md#wild-giant) · [record](VERIFICATION.md#wild)
   - Task: Play one giant against all with three or more players, each the giant once.
   - Test: Setup: **Play online**, two players or more. Do: take **One giant against all** from **Begin with**; whoever starts it is the giant. Expect: both games draw both sizes, the giant sees and walks like one, whoever gets under those feet is thrown and loses blood, and is out in the end.
+- **Arms and gear in a job: weapons, blood bags, skeletons and more that every player finds for themselves (`jobs`, `overlay`)** (id `job-arms`): Experimental; needs two PCs. [status](../STATUS.md#job-arms) · [record](VERIFICATION.md#wild)
+  - Task: Bring down a titan with the launchers of its job, two players or more, and use every weapon once.
+  - Test: Setup: **Play online**, two players or more. Do: take **One of you is the titan** or **Boss fight** from **Begin with** and take what lies at the start. Expect: everyone finds their own launchers and grenades and can use them unlocked or not, another lies there a while after one was taken, and when the job is over nobody has any of it left.
 - **I have played this before: no camera swing at BTs, the pages after a delivery, loading screens and cutscenes go by themselves, fewer labels on loaded cargo (`skip_bt_camera`, `skip_results`, `skip_loading_wait`, `skip_scenes`, `cargo_labels`)** (id `veteran`): Experimental; needs the game. [status](../STATUS.md#veteran) · [record](VERIFICATION.md#veteran)
   - Task: Play an hour with all of it on: every delivery gives its likes and grade, and no scene leaves the picture black or a menu open.
   - Test: Setup: turn the switches on under **Group settings**, **I have played this before**. Do: walk into a BT area, hand in two orders, rest in a private room and leave it. Expect: the camera stays where you look; after each hand-in you can walk on without a key; the likes and the grade are the same as without it; the packages on a loaded truck have no names over them.

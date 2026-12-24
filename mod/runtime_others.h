@@ -29,7 +29,7 @@ struct Runtime::OthersState {
     mod::others::Nearest othersNearest;
     // Between the ticks (othersFrame, glide.h): each driven Sam body's places, shown a little in the past; Want::goal points at shown
     // for the tick's drive, and its backpack copy's place against the body moves the cases on its back with it.
-    struct Glide {mod::glide::Places place;mod::puppet::Transform shown{};std::optional<mod::puppet::Transform> packRel;bool ride=false;};   // ride: in a vehicle's seat (rideseat.h), not on the line
+    struct Glide {mod::glide::Places place;mod::puppet::Transform shown{};std::optional<mod::puppet::Transform> packRel;bool ride=false,mount=false;};   // ride: in a vehicle's seat (rideseat.h), not on the line; mount: on a monster that somebody leads (beastRiders)
     std::map<uint64_t,Glide> glides;mod::glide::Delay delay;bool armed=false;uint64_t tickAt=0,porter=0;std::map<uint64_t,uint64_t> rated;
 };
 #ifndef _WIN32

@@ -105,13 +105,13 @@ void Runtime::tickCharacters(const mod::puppet::Anchor& anchor,bool event,uint64
         const bool carried=(carryLink.role()==mod::carryplayer::Role::Carrying||carryLink.role()==mod::carryplayer::Role::Carried)&&carryLink.other()==a.player;
         const bool riding=s!=byId.end()&&(s->second->render.state.vehicle||(s->second->render.state.flags&(ds::Vehicle|ds::Passenger)));
         if(a.id==characters::SamId||!a.shown||ctx.stopped||carried){st.glides.erase(a.player);continue;}
-        std::optional<mod::puppet::Transform> seat;
+        std::optional<mod::puppet::Transform> seat;const auto mount=s==byId.end()?std::nullopt:mountOf(*s->second);
 #ifndef MOD_LIVE_RIDERS_TICK_ONLY   // a live "before" build: riders placed in the tick only
-        if(riding)seat=riderAt(a.player,s->second->render.state,false);
+        if(riding&&!mount)seat=riderAt(a.player,s->second->render.state,false);
 #endif
-        if(riding&&!seat){st.glides.erase(a.player);continue;}   // no vehicle of theirs drawn here: placed in the tick, as before
-        auto& g=st.glides[a.player];g.ride=riding;
-        if(riding)a.at=*seat;else{g.place.push(t,a.at);a.at=g.place.at(shownAt);}
+        if(riding&&!mount&&!seat&&!beastPack){st.glides.erase(a.player);continue;}   // no vehicle of theirs drawn here: placed in the tick, as before (a monster that is not here: along his line)
+        auto& g=st.glides[a.player];g.mount=mount.has_value();g.ride=!mount&&seat.has_value();
+        if(mount){g.place=mod::glide::Places();a.at=*mount;}else if(seat)a.at=*seat;else{g.place.push(t,a.at);a.at=g.place.at(shownAt);}
         g.packRel=packAgainst(a.player,st.bodies->shownEntity(a.player));}
     for(auto it=st.glides.begin();it!=st.glides.end();){bool here=false;for(const auto& a:asked)here|=a.player==it->first;if(here)++it;else it=st.glides.erase(it);}
     st.tickAt=now;st.armed=!ctx.stopped&&!away;
@@ -154,16 +154,17 @@ void Runtime::charactersCases(){
 }
 // Every game frame between two ticks (mod_game_thread_frame; game thread). Nothing is decided: the bodies the tick left shown go on
 // along their lines, with their pose, the carrier of their skeleton and the cases on their back.
-void Runtime::charactersFrame(){
+void Runtime::charactersFrame(bool mounted){
     auto& st=*charState;
     if(!st.armed||st.glides.empty()||!sampler||!st.bodies||photoGuard.paused())return;
     if(mod::nowMs()-st.tickAt>500||mod::puppet::readLocalAnchor(*sampler).entity!=st.porter)return;   // no tick for long, or another world: the next tick decides
     const double shownAt=st.delay.shown(double(mod::nowUs())/1000);
     for(auto& [player,g]:st.glides){
         const uint64_t body=st.bodies->shownEntity(player);
-        if(!body||(!g.ride&&g.place.empty()))continue;
+        if(!body||g.mount!=mounted||(!g.ride&&!g.mount&&g.place.empty()))continue;
         mod::puppet::Transform at;
-        if(g.ride){const auto* s=shownOf(player);mod::puppet::Transform exact;const auto seat=s?riderAt(player,s->render.state,false,&exact):std::nullopt;if(!seat)continue;at=*seat;meterRider(body,exact);}
+        if(g.mount){const auto* s=shownOf(player);const auto seat=s?mountOf(*s):std::nullopt;if(!seat)continue;at=*seat;}
+        else if(g.ride){const auto* s=shownOf(player);mod::puppet::Transform exact;const auto seat=s?riderAt(player,s->render.state,false,&exact):std::nullopt;if(!seat)continue;at=*seat;meterRider(body,exact);}
         else at=g.place.at(shownAt);
         g.packRel=packAgainst(player,body);
         if(!st.bodies->follow(player,at))continue;
@@ -193,13 +194,14 @@ void Runtime::othersGlide(const mod::puppet::Anchor& anchor,bool stopped){
         const bool carried=(carryLink.role()==mod::carryplayer::Role::Carrying||carryLink.role()==mod::carryplayer::Role::Carried)&&carryLink.other()==w.key;
         const bool riding=s!=othersShown.end()&&(s->render.state.vehicle||(s->render.state.flags&(ds::Vehicle|ds::Passenger)));
         if(!w.goal||w.freeze||w.grace||carried)continue;
+        const auto mount=s==othersShown.end()?std::nullopt:mountOf(*s);
         std::optional<mod::puppet::Transform> seat;
 #ifndef MOD_LIVE_RIDERS_TICK_ONLY   // a live "before" build: riders placed in the tick only
-        if(riding)seat=riderAt(w.key,s->render.state,true);
+        if(riding&&!mount)seat=riderAt(w.key,s->render.state,true);
 #endif
-        if(riding&&!seat)continue;   // no vehicle of theirs drawn here: driven to their place in the tick, as before
-        auto& g=st.glides[w.key];here.insert(w.key);g.ride=riding;
-        if(riding)g.shown=*seat;else{g.place.push(t,*w.goal);g.shown=g.place.at(shownAt);}
+        if(riding&&!mount&&!seat&&!beastPack)continue;   // no vehicle of theirs drawn here: driven to their place in the tick, as before
+        auto& g=st.glides[w.key];here.insert(w.key);g.mount=mount.has_value();g.ride=!mount&&seat.has_value();
+        if(mount){g.place=mod::glide::Places();g.shown=*mount;}else if(seat)g.shown=*seat;else{g.place.push(t,*w.goal);g.shown=g.place.at(shownAt);}
         w.goal=&g.shown;   // the pointer stays valid until drive() returns (others.h Want)
         const uint64_t body=otherBodies->entity(w.key);
         g.packRel=packAgainst(w.key,body);
@@ -209,21 +211,28 @@ void Runtime::othersGlide(const mod::puppet::Anchor& anchor,bool stopped){
     for(auto it=st.rated.begin();it!=st.rated.end();)if(here.count(it->first))++it;else it=st.rated.erase(it);
     st.tickAt=mod::nowMs();st.porter=anchor.entity;st.armed=!st.glides.empty();
 }
-void Runtime::othersFrame(){
+void Runtime::othersFrame(bool mounted){
     auto& st=*othersState;
     if(!st.armed||st.glides.empty()||!sampler||!otherBodies||photoGuard.paused())return;
     if(mod::nowMs()-st.tickAt>500||mod::puppet::readLocalAnchor(*sampler).entity!=st.porter)return;   // no tick for long, or another world: the next tick decides
     const double shownAt=st.delay.shown(double(mod::nowUs())/1000);
     for(auto& [key,g]:st.glides){
         const uint64_t body=otherBodies->entity(key);
-        if(!body||(!g.ride&&g.place.empty()))continue;
+        if(!body||g.mount!=mounted||(!g.ride&&!g.mount&&g.place.empty()))continue;
         mod::puppet::Transform at;
-        if(g.ride){const auto* s=shownOf(key);mod::puppet::Transform exact;const auto seat=s?riderAt(key,s->render.state,true,&exact):std::nullopt;if(!seat)continue;at=*seat;meterRider(body,exact);}
+        if(g.mount){const auto* s=shownOf(key);const auto seat=s?mountOf(*s):std::nullopt;if(!seat)continue;at=g.shown=*seat;}
+        else if(g.ride){const auto* s=shownOf(key);mod::puppet::Transform exact;const auto seat=s?riderAt(key,s->render.state,true,&exact):std::nullopt;if(!seat)continue;at=*seat;meterRider(body,exact);}
         else at=g.place.at(shownAt);
         g.packRel=packAgainst(key,body);
         if(!otherBodies->follow(key,at))continue;
         if(g.packRel&&stacks)stacks->follow(key,mod::carryplace::compose(at,*g.packRel));}
 }
+// On a monster that somebody leads (mod_runtime_beast.cpp): his seat on its copy here.
+std::optional<mod::puppet::Transform> Runtime::mountOf(const mod::others::Shown& s){
+    if(!beastPack)return std::nullopt;
+    return beastRiderAt(s.id,(s.render.state.flags&ds::Passenger)&&!s.render.state.vehicle,mod::puppet::fromState(s.render.state.position,s.render.state.yaw).position);}
+// In every frame, once those have been moved (wildFrame).
+void Runtime::beastRiders(){if(beastPack){othersFrame(true);charactersFrame(true);}}
 // Other players who ride (rideseat.h). Live 2026-12-21, before: in the driver's game his passenger 5 to 7 m behind the truck, in the
 // passenger's the driver 1.8 m ahead of his seat, both moved 16 times a second beside a truck moved in every frame.
 std::vector<Runtime::RiderVehicle> Runtime::riderVehicles(){
@@ -315,7 +324,7 @@ void Runtime::othersCases(){
     if(!st.armed||!stacks||!sampler||!otherBodies||photoGuard.paused())return;
     for(auto& [key,g]:st.glides){
         const uint64_t body=otherBodies->entity(key);
-        if(!body||!g.packRel||(!g.ride&&g.place.empty()))continue;
+        if(!body||!g.packRel||(!g.ride&&!g.mount&&g.place.empty()))continue;
         stacks->follow(key,mod::carryplace::compose(g.shown,*g.packRel));}
 }
 }  // namespace mod_runtime

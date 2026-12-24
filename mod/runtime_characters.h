@@ -27,7 +27,7 @@ struct Runtime::CharactersState {
     std::map<uint64_t,PoseBody> poseBody;
     // Between the ticks (charactersFrame, glide.h): each shown body's places and poses, shown a little in the past; its backpack copy's
     // place against it (for its cases), read before it was moved. A rider's or carried player's body has none: it stays with what carries it.
-    struct Glide {mod::glide::Places place;mod::glide::Line<mod::skeleton::Pose> pose;float weight=0;std::optional<mod::puppet::Transform> packRel;bool ride=false;};   // ride: in a vehicle's seat (rideseat.h), not on the line
+    struct Glide {mod::glide::Places place;mod::glide::Line<mod::skeleton::Pose> pose;float weight=0;std::optional<mod::puppet::Transform> packRel;bool ride=false,mount=false;};   // ride: in a vehicle's seat (rideseat.h), not on the line; mount: on a monster that somebody leads (beastRiders)
     std::map<uint64_t,Glide> glides;mod::glide::Delay delay;bool armed=false;uint64_t tickAt=0;std::map<uint64_t,uint64_t> rated;
     uint64_t samSkeleton=0;std::vector<std::string> samNames;   // Sam's skeleton (this game's porter) and its joint names: the pose's layout
     uint64_t posePublished=0,poseMismatch=0,poseNoteAt=0;bool poseOffTold=false;

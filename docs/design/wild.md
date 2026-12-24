@@ -21,7 +21,7 @@ a run with jets never stands beside one on foot.
 
 | Idea | Rests on | State |
 |---|---|---|
-| Huge leaps, bounding on, leaps in the air, gliding | `mod/leap.h`; Sam held at a place that moves every frame, as on a friend's truck (`mod/passenger.h`) | Live: 80 m flat and high, lands unhurt. Leaps in the air and gliding: not yet live |
+| Huge leaps, bounding on, leaps in the air, gliding | `mod/leap.h`; Sam held at a place that moves every frame, as on a friend's truck (`mod/passenger.h`) | Live: 80 m flat and high, a second leap in the air, 177 m on a glide, always landing unhurt |
 | Gravity zones, wells, repulsors, updrafts, slipstreams, pads | `mod/field.h`; for Sam his mover's own share of the world's gravity | Live: a pad set to 120 m threw him 127 m downhill, unhurt; a well holds him, an updraft lifts him 12 m a second |
 | Jets without a top speed | `mod/machine.h`; the body's velocities set every frame; the step's own limits left out (`mod/truckworks.h`) | Live: 434 km/h |
 | Wings that fold out | the same; pieces of scenery carried along for the wings (`mod/rig.h`) | Live: a truck over the hills at 220 km/h |
@@ -29,12 +29,13 @@ a run with jets never stands beside one on foot.
 | One truck that changes | the four above on one button (`mod/changer.h`) | Live: all its shapes |
 | Human cannonball | a pad with a barrel that follows his look (`mod/leap.h`, `mod/rig.h`) | Live: 210 m |
 | Sky islands | scenery raised up to 200 m, solid; leaps and pads between them | The scenery is live since v0.6.0 |
-| Sky races | gates in the air (`mod/gate.h`): a checkpoint that stands upright and is flown through | Drawn live; flown through: not yet |
-| Ride the monsters | a boss of the job whose mind sleeps, moved by its rider (`mod/beast.h`) | Live: titan, whale, lion and octopus are climbed, led, strike and are left again |
-| Be the boss | the same with the player inside it; its strikes cost the others blood | Live alone. With two: not yet |
-| The floor is tar | the game's own sea of tar (`mod/tarsea.h`): it rises, spreads from the start, or is all bare ground (`mod/jobs.h` `Tar`) | Live: bare ground against rocks, and one that spreads. One that rises: seen, without its line on the screen |
+| Sky races | gates in the air (`mod/gate.h`): a checkpoint that stands upright and is flown through | Live: gone through in the air |
+| Ride the monsters | a boss of the job whose mind sleeps, moved by its rider (`mod/beast.h`) | Live: titan, whale, lion and octopus are climbed, led, strike and are left again. The titan and the whale with two copies: the other sees it where it is and is thrown by its strike |
+| Be the boss | the same with the player inside it; its strikes cost the others blood | Live with two copies: one is the titan and throws the other, they bring it down, both games end the job, and who was it stands there unhurt |
+| The floor is tar | the game's own sea of tar (`mod/tarsea.h`): it rises, spreads from the start, or is all bare ground (`mod/jobs.h` `Tar`) | Live: bare ground against rocks, one that spreads, one that rises. With two copies: the last one standing wins |
 | Cargo train | wagons that go where the truck has been (`mod/train.h`) | Live: ten wagons through a bend at 40 km/h |
-| Giant against tiny | a body drawn at another size, its view and its steps to match (`mod/giant.h`) | Live: a body of 0.35 to 6 times its size. The rest: not yet |
+| Giant against tiny | a body drawn at another size, its view and its steps to match (`mod/giant.h`) | Live with two copies: both see both sizes, the giant's view and steps, and who gets under those feet is thrown and out in the end |
+| Arms and gear for everyone | the game's own cargo, made in each game for its own player (`mod/cargokinds.h`, `mod/cargoset.h`) | Live with two copies: everyone finds their own, one that was taken comes back, all of it is gone after the job |
 
 ## How Sam leaps
 
