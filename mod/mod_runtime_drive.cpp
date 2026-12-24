@@ -35,6 +35,7 @@ namespace mod_runtime {
         if(!driveReady()||!driveApi->own)return;
         auto own=driveApi->own(localVehicle.entity,localVehicle.kind);
         if(!own){++driveUnread;return;}
+        if(own->odd&&driveOddNoted<8){++driveOddNoted;std::ostringstream o;o<<"VEHICLE-DRIVE odd inputs:";for(size_t i=0;i<44;i+=4){float v;std::memcpy(&v,own->given.data()+i,4);o<<" "<<v;}o<<" |";for(size_t i=44;i<48;++i)o<<" "<<int(own->given[i]);o<<"\n";note(o.str().c_str());}
         mod::drivewire::Frame f;f.kind=localVehicle.kind;f.clock=uint32_t(now);f.inputs=own->inputs;
         if(own->body){f.haveBody=true;f.vel=own->body->vel;f.ang=own->body->ang;}
         f.extra=wildExtra();

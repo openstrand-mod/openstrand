@@ -249,8 +249,7 @@ Api nativeApi(discovery::Sampler& s){
         uint64_t ptr=0;if(!e||!q(*sp,e+Input,ptr)||!ptr)return std::nullopt;
         Own o;uint8_t a[drivefollow::InputBytes],c[drivefollow::InputBytes];
         if(!sp->read(ptr+8,a,sizeof a)||!sp->read(ptr+8,c,sizeof c)||std::memcmp(a,c,sizeof a))return std::nullopt;
-        std::memcpy(o.inputs.bytes.data(),a,sizeof a);o.inputs.bytes[47]=0;o.inputs.valid=drivefollow::inputsOk(o.inputs);
-        if(!o.inputs.valid)return std::nullopt;
+        std::memcpy(o.inputs.bytes.data(),a,sizeof a);o.inputs.bytes[47]=0;o.odd=!drivefollow::inputsOk(o.inputs);o.given=o.inputs.bytes;o.inputs=drivefollow::saneInputs(o.inputs);
         if(!api.alive(e,kind))return std::nullopt;
         if(api.bodyPinned){uint32_t id=0;uint64_t motion=0;Body bd;if(findBody(e,kind,id,motion)&&readMotion(motion,bd))o.body=bd;}   // no motion: the inputs are still said
         return o;};

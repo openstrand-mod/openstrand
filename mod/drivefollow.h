@@ -32,6 +32,7 @@ constexpr size_t InputBytes=48;      // +0x08..+0x37 of the game's vehicle input
 struct Inputs { std::array<uint8_t,InputBytes> bytes{};bool valid=false; };
 Inputs idleInputs();                           // no throttle, no steering, the defaults, hold on
 bool inputsOk(const Inputs&);                  // finite floats |x|<=4, flag bytes 0/1, the last byte clear
+Inputs saneInputs(const Inputs&);              // the nearest that are: what a vehicle is given may be odd for a while (braking hard), and it still drives
 constexpr size_t SteerOffset=4;                // the steering axis: input +0x0C = byte 4 (a float, -1..1)
 Inputs withSteer(Inputs,double trim);          // the trim added to the steering axis, the sum kept in -1..1
 struct Frame {

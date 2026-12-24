@@ -31,6 +31,12 @@ bool inputsOk(const Inputs& in){
     for(size_t i=44;i<47;++i)if(in.bytes[i]>1)return false;
     return in.bytes[47]==0;
 }
+Inputs saneInputs(const Inputs& given){
+    Inputs in=given;
+    for(size_t i=0;i<44;i+=4){float f;std::memcpy(&f,in.bytes.data()+i,4);f=std::isfinite(f)?std::fmin(4.0f,std::fmax(-4.0f,f)):0;std::memcpy(in.bytes.data()+i,&f,4);}
+    for(size_t i=44;i<47;++i)in.bytes[i]=in.bytes[i]?1:0;
+    in.bytes[47]=0;in.valid=true;return in;
+}
 Inputs withSteer(Inputs in,double trim){
     float f;std::memcpy(&f,in.bytes.data()+SteerOffset,4);
     if(!std::isfinite(f))f=0;
