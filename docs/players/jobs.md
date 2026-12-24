@@ -241,7 +241,7 @@ Queuing a job in **hostile** mode in the launcher's **Jobs** tab enables `hostil
 mode. The server's `hostile_damage` rule says how hard players can hurt each other, and the tab names it before you queue:
 **Hostile: stamina only** (a hit costs stamina at most, never blood or cargo, and gunfire at another player does nothing) or
 **Hostile: full damage** (gunfire, punches and kicks cost blood; the shove still costs stamina; cargo is never damaged).
-Queuing is your opt-in to that level only. If the server changes the rule, your queued race is refused at launch and you queue
+**Hostile: as the job says** is the rule most servers have: only in a [shoot-out](strandbox.md#shoot-outs) do players shoot each other, and it says so before you join. Queuing is your opt-in to that level only. If the server changes the rule, your queued race is refused at launch and you queue
 it again to opt in to the new level. Start the job together. For a job loaded by command instead, enable `hostile` in the mod config, only when
 you want contact with rivals, and load the job in hostile mode.
 

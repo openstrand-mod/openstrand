@@ -114,9 +114,9 @@ openstrand-server policy --data world.json [--preset friends|solo|public] [--set
 | `job_events` | `0..120` min (`0` = never) | `0` | `0` | `0` |
 | `hostile` | `off`, `on` | `off` | `off` | `off` |
 | `friendly_fire` | `off`, `on` | `off` | `off` | `off` |
-| `hostile_damage` | `stamina`, `full` | `stamina` | `stamina` | `stamina` |
+| `hostile_damage` | `job`, `stamina`, `full` | `job` | `job` | `job` |
 | `hostile_hit_cap` | `1..1000` | `100` | `100` | `100` |
-| `hostile_budget` | `1..10000` | `150` | `150` | `150` |
+| `hostile_budget` | `1..10000` | `450` | `450` | `450` |
 | `hostile_round_blood` | `0..1000` | `0` | `0` | `0` |
 
 ### Setting descriptions
@@ -262,18 +262,15 @@ openstrand-server policy --data world.json [--preset friends|solo|public] [--set
 - **`hostile`**: whether a job may run as a hostile race with stamina shoves and, if the job allows it, battery
   drain. Both need each player's opt-in ([hostile mode](../reference/features/jobs.md#hostile-mode)). How hard
   players can hurt each other beyond that is `hostile_damage`.
-- **`hostile_damage`**: `stamina` (default; what players were promised): a hit between runners costs stamina at most,
-  never blood or cargo, and gunfire at another player does nothing. `full`: gunfire, punches and kicks between
-  opted-in runners cost blood; the shove still costs stamina, and cargo is never damaged by players. Players see the
-  level in the launcher before they join a hostile race and opt in to exactly that level: when you change it, players who
-  opted in under `stamina` are asked again and their hostile mode stays off until they do.
-- **`hostile_hit_cap`**, **`hostile_budget`**: under `full`, the most blood one hit takes, and the most all hits
-  together take from one player in a second. The game's own life points.
-- **`hostile_round_blood`**: under `full`, the blood each replayed round that lands on a player takes from them on top of the game's own effect
-  when the round's own damage amount is 0, which is what rifle rounds read in the first live runs (the game's own effect on them is stamina, not
-  blood). `0`, the default, adds nothing. The blood goes through the game's own blood setter on the victim's own game, counts against
-  `hostile_hit_cap` and `hostile_budget`, and never takes them below a fifth of their blood (the game's own down rule is not read and stands as the
-  game has it). Unproven live.
+- **`hostile_damage`**: `job` (default): what the job says. In a [shoot-out](../players/strandbox.md#shoot-outs) a round that hits costs blood, and whoever chooses
+  the job is told so before joining; in every other hostile race a hit costs stamina at most. `stamina`: no blood, whatever a job says; shoot-outs
+  cannot be played here. `full`: gunfire costs blood in every hostile race; the shove still costs stamina. Cargo is never damaged by players.
+  Players see the level in the launcher before they join a hostile race and opt in to exactly that level: when you change it, players who
+  opted in under another are asked again and their hostile mode stays off until they do.
+- **`hostile_hit_cap`**, **`hostile_budget`**: where players can shoot each other, the most blood one hit takes, and the most all hits
+  together take from one player in a second. A player has 1,000 with nothing worn.
+- **`hostile_round_blood`**: where players can shoot each other, the blood each round that hits takes, whatever the weapon. `0`, the default: what its
+  weapon takes (a rifle 50, a handgun 90, each pellet of a shotgun 28). Within `hostile_hit_cap` and `hostile_budget`.
 - **`friendly_fire`**: whether friends may use hostile actions on each other. A job with explicit `pvp` rules
   keeps friends protected even when this server rule is on.
 

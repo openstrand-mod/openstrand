@@ -94,7 +94,7 @@ The eight discovery RVA keys: `discovery_player_rva`, `discovery_worldnode_rva`,
 | `strandbox_key` | integer 0..254 | 117 (F6) with `strandbox`, else 0 | Strandbox's own key, without the debug menu; 0: off | [doc](features/strandbox.md) |
 | `job_board_key` | integer 0..254 | 0 (off) | A key of its own that shows the job board (F7's **Job board** without it) | [doc](features/jobs.md#the-job-board-as-built) |
 | `hostile` | bool | false (also in test mode) | Consent to hostile mode: hostile races may be loaded, shoves sent and taken | [doc](features/jobs.md#hostile-mode) |
-| `hostile_damage` | string `stamina`, `full` | `stamina` | The level of hurt this player opted in to. A server whose `hostile_damage` rule is above it switches this player's hostile mode off; an older server that does not say the level counts as `stamina`. The caps (`hostile_hit_cap`, `hostile_budget`) come from the server | [doc](features/jobs.md#damage-levels) |
+| `hostile_damage` | string `stamina`, `job`, `full` | `stamina` | The level of hurt this player opted in to; `job`: what a job says ([shoot-outs](../design/shootout.md)). A server whose `hostile_damage` rule is above it switches this player's hostile mode off; an older server that does not say the level counts as `stamina`. The caps (`hostile_hit_cap`, `hostile_budget`) come from the server | [doc](features/jobs.md#damage-levels) |
 | `hostile_aim_degrees` | integer 1 to 90 | `45` | The most one of this player's rounds is turned onto another player's body in a hostile run at full damage ([Shots at other players](features/shot-sync.md#shots-at-other-players)). A round that would need more is left alone and the log says the turn and this limit |  |
 | `hostile_key` | integer 0..254 | 0 (off) | A key for the shove (`puppet.job shove` without it) | [doc](features/jobs.md#hostile-mode) |
 
@@ -516,7 +516,7 @@ Values and combinations:
 - `hostile requires jobs (a hostile race is a job's run)`
 - `hostile_key must be a virtual-key code 0..254 (0: off)`
 - `hostile_key requires hostile`
-- `hostile_damage must be stamina or full`
+- `hostile_damage must be stamina, job or full`
 - `hostile_damage requires hostile`
 - `hostile_aim_degrees must be 1..90`
 - `job_mode hostile requires hostile`
