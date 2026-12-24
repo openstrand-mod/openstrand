@@ -707,6 +707,29 @@ int main(){
       assert(go("put message 100 10 0"));const auto a=d.draft().areas[0].id;assert(d.writing().most==jobs::MessageMax&&go("write Turn back now")&&d.valid()&&scenejob::messageOf(d.draft(),a)=="Turn back now"&&d.writing().text=="Turn back now");
       assert(go("write Too late")&&scenejob::messageOf(d.draft(),a)=="Too late"&&go("write")&&scenejob::messageOf(d.draft(),a).empty()&&d.valid());
       assert(go("sel none")&&go("write Long way home")&&d.draft().name=="Long way home"&&!go("write"));}
+     // Somebody to talk to: what they say, what one can answer, and what follows from that.
+     {jobeditor::Editor d;d.apply("new",at(0,0),1);auto go=[&](const std::string& l){return d.apply(l,at(0,0)).ok;};using W=jobs::WhenKind;using A=jobs::ActionKind;
+      assert(go("put checkpoint 300 10 0")&&go("put mule 80 10 0"));const auto m=d.draft().objects[0].id;assert(!go("put person:nobody 10 10 0")&&!go("put person:sam_naked 10 10 0")&&go("put folk:prepper 10 10 0"));
+      const auto p=d.selected().front();auto who=[&]()->const jobs::Object&{return *jobs::personOf(d.draft(),p);};assert(who().person=="person:prepper"&&d.valid()&&jobs::formatOf(d.draft())==6&&d.person()&&d.things().back().kind==scene::Kind::Person);
+      assert(go("face 90")&&go("set pose sit")&&go("set lift 5")&&go("set looks 0")&&go("set look person:prepper_f")&&who().yaw==90&&who().pose=="sit"&&who().lift==5&&!who().looks&&who().person=="person:prepper_f"&&!go("set pose fly")&&!go("set look person:nobody")&&go("set pose stand")&&who().pose.empty());
+      // Nothing can follow from somebody who has nothing to say.
+      assert(!go("link "+m)&&!go("set goal 1")&&!go("set ending 1")&&d.writing().what=="Name"&&go("write Marta")&&who().name=="Marta");
+      auto say=[&](const std::string& f,const std::string& t){return go("set field "+f)&&go("write "+t);};
+      assert(!say("answer1","Yes")&&say("say1","You made it.")&&say("say2","Will you go round?")&&say("call","Over here!")&&say("answer1","I will")&&say("answer2","Not today")&&who().talk.lines.size()==2&&who().talk.answers[1]=="Not today"&&who().talk.call=="Over here!"&&d.valid());
+      assert(go("set field say1")&&d.writing().text=="You made it."&&d.writing().most==personkinds::LineMax&&go("write So you made it.")&&who().talk.lines[0]=="So you made it."&&d.writing().what=="Name");   // one line at a time
+      assert(go("set goal 1")&&d.valid()&&scenejob::mustTalk(d.draft(),p)&&go("put checkpoint 400 10 0")&&scenejob::mustTalk(d.draft(),p)&&go("sel "+p));                       // it stays when the job changes
+      // With the second answer the enemies come, with the first one the job is lost; heard out, there is a message.
+      assert(go("set heed 2")&&d.heeded(p)==p+"#2"&&go("link "+m)&&d.valid());{bool ok=false;for(auto& t:d.draft().triggers)for(auto& a:t.actions)ok|=a.kind==A::Spawn&&a.object==m&&t.when.kind==W::Talk&&t.when.ref==p&&t.when.answer==2;assert(ok);}
+      assert(go("set heed 1")&&go("set ending -1")&&scenejob::ending(d.draft(),p+"#1")==-1&&scenejob::ending(d.draft(),p+"#2")==0&&scenejob::ending(d.draft(),p)==0&&go("set light night")&&scenejob::lightAt(d.draft(),p+"#1")=="night");
+      assert(go("set heed 0")&&say("then","Marta nods.")&&scenejob::messageOf(d.draft(),p)=="Marta nods."&&scenejob::messageOf(d.draft(),p+"#1").empty()&&d.valid());
+      {bool line=false;for(auto& l:scenejob::links(d.draft()))line|=l.first==p&&l.second==m;assert(line);}
+      std::string why;jobeditor::Editor y;assert(y.load(d.document(),&why)&&y.things()==d.things()&&y.document()==d.document());
+      assert(go("dup 20 10 0")&&jobs::peopleOf(d.draft())==2&&go("del")&&go("sel "+p));
+      // The second answer goes: what came with it is near him again. Without words nothing follows any more; deleted, nothing is left of it.
+      assert(say("answer2","")&&who().talk.answers.size()==1&&d.valid());for(auto& t:d.draft().triggers)assert(t.when.kind!=W::Talk||t.when.answer<2);
+      assert(say("say2","")&&say("say1","")&&who().talk.lines.empty()&&who().talk.answers.empty()&&!scenejob::mustTalk(d.draft(),p)&&d.valid());for(auto& t:d.draft().triggers)assert(t.when.kind!=W::Talk);
+      assert(go("del")&&!jobs::peopleOf(d.draft())&&d.valid()&&go("undo")&&jobs::peopleOf(d.draft())==1);
+      for(int i=0;i<60;++i)go("put person:guard "+std::to_string(i*3)+" 10 50");assert(jobs::peopleOf(d.draft())==personkinds::PeopleMax&&d.valid());}
      // A match made from the air: zones to hold, weather, the hour, the rules. Points come back out of the document as they went in.
      {jobeditor::Editor d;d.apply("new",at(0,0),1);auto go=[&](const std::string& l){return d.apply(l,at(0,0)).ok;};
       assert(go("put capture 50 10 0")&&d.valid()&&d.draft().areas[0].capture&&jobs::pointsOf(d.draft())->cases==100&&d.draft().modes.front()==jobs::Mode::Race);

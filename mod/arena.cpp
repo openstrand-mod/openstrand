@@ -54,7 +54,9 @@ bool Painter::paint(const Facts& f,overlay::Scene& s){
         ring(o.id,l.at,l.kind==forcekinds::Id::Cannon?field::BarrelReach:l.radius,Force,in?.6f:1.6f,forcekinds::steep(l.kind));
         if(away(l.at)<260)forceart::draw(s,l,(Force&0xffffff)|0xC0000000,2.5f,rims_.ground());
         if(!in)label(l.at,2,o.name.empty()?std::string(k->title):o.name,metres(l.at,l.radius),Force,l.kind==forcekinds::Id::Pad?icons::Launch:l.kind==forcekinds::Id::Cannon?icons::Mortar:icons::Vortex,0);}
-    if(f.next&&!f.ready&&!isCrate&&!isBase){const auto p=at(f.next->second);const double r=std::max(2u,f.nextRadius);
+    if(f.next&&!f.ready&&f.nextTalks){const auto p=at(f.next->second);if(away(p)<=FarMetres&&away(p)>personkinds::CallMetres){   // somebody to talk to: no ring around them, and their own name when he is near
+            overlay::Line up;up.color=(Next&0xffffff)|0x90000000;up.width=3;up.points={{p[0],p[1],p[2]+2.2},{p[0],p[1],p[2]+std::clamp(away(p)*.12,8.,45.)}};s.lines.push_back(std::move(up));label(p,2.1,f.next->first,metres(p,0),Next,icons::Message,1);}}
+    else if(f.next&&!f.ready&&!isCrate&&!isBase){const auto p=at(f.next->second);const double r=std::max(2u,f.nextRadius);
         bool isZone=false;for(auto& a:f.job->areas)isZone|=a.capture&&route::ground(a.at,f.next->second)<1;
         const auto* ahead=jobs::checkpointAt(*f.job,f.next->second);const auto* then=f.then?jobs::checkpointAt(*f.job,f.then->first):nullptr;const bool air=ahead&&ahead->gate.on,airThen=then&&then->gate.on;
         if(air){forceart::gate(s,ahead->at,r,ahead->gate,Next,4.f,&f.eye);label(p,0,f.next->first,metres(p,0),Next,icons::Hoop,2);

@@ -10,6 +10,7 @@
 #include "charpose.h"
 #include "creator.h"
 #include "icons.h"
+#include "motion.h"
 #include "scenery.h"
 #include <cmath>
 namespace mod_runtime {
@@ -23,7 +24,7 @@ double apart(const std::array<double,3>& a,const std::array<double,3>& b){return
 }
 struct Runtime::People {
     struct One { uint64_t key=0;uint8_t body=0;mod::personkinds::Pose pose=mod::personkinds::Pose::Stand;bool looks=true,hand=false,made=false,measured=false;std::string name;mod::personkinds::Talk talk;
-        mod::puppet::Transform at;double height=0;uint64_t groundAt=0;std::array<double,3> asked{};uint32_t seed=0;mod::acting::Bones bones=mod::acting::standard();float ratio=1;mod::acting::Look look;mod::acting::V3 eyes{0,.1,1.6};double talks=0;uint64_t entity=0,rate=0; };
+        mod::puppet::Transform at,place;double height=0;uint64_t groundAt=0,eyesAt=0;bool lifted=false;std::array<double,3> asked{};std::optional<double> ground;std::string on;mod::puppet::Transform rel;uint32_t seed=0;mod::acting::Bones bones=mod::acting::standard();float ratio=1;mod::acting::Look look;mod::acting::V3 eyes{0,.1,1.6};double talks=0;uint64_t entity=0,rate=0; };
     std::map<std::string,One> all;uint64_t nextKey=1;
     std::unique_ptr<mod::charbody::Bodies> bodies;bool tried=false;std::unique_ptr<mod::charpose::Poser> poser;
     uint64_t porter=0,skeleton=0,tickAt=0,notedAt=0;std::vector<std::string> names;double frameAt=0;std::string noted;
@@ -37,11 +38,18 @@ void Runtime::peopleWant(const mod::jobs::Job* job){
         const auto k=mod::personkinds::key(person);const auto* b=characters::findByKey(k.c_str());if(!b||!mod::jobs::characterKnown(person))return nullptr;
         there.insert(id);auto& o=v.all[id];if(!o.key){o.key=v.nextKey++;o.seed=uint32_t(o.key*7919+id.size()*131+(id.empty()?0:id.back()));}
         if(o.body!=b->id){o.body=b->id;o.measured=false;}
-        o.pose=mod::personkinds::Pose(std::max(0,mod::personkinds::pose(pose)));o.at=mod::scenery::placed({p.x,p.z,p.y+lift*.1},yaw);return &o;};
+        o.pose=mod::personkinds::Pose(std::max(0,mod::personkinds::pose(pose)));o.place=mod::scenery::placed({p.x,p.z,p.y+lift*.1},yaw);o.lifted=lift!=0;return &o;};
     if(job)for(auto& o:job->objects)if(!o.person.empty())if(auto* x=take(o.id,o.person,o.spawn.at,o.lift,float(o.yaw),o.pose)){x->looks=o.looks;x->talk=o.talk;x->name=mod::jobs::callName(o);x->hand=false;}
     if(flyEditing&&editor&&editor->active()&&flyHand&&flyReturn==FlyReturn::No&&!flyHand->open()&&!flyWriting&&!editor->dragging()&&flyAim.found&&flyAim.thing.empty()&&mod::personkinds::is(flyHand->held()))
         if(auto* x=take(InHand,flyHand->held(),flyAim.at,0,float(mod::flyedit::Hand::facing(flyAim)),"")){x->looks=false;x->hand=true;x->talk={};}
-    for(auto i=v.all.begin();i!=v.all.end();)if(there.count(i->first))++i;else i=v.all.erase(i);}
+    for(auto i=v.all.begin();i!=v.all.end();)if(there.count(i->first))++i;else i=v.all.erase(i);
+    // On the ground as it is here, or on what moves: looked at again now and then, for what they stand on may come later than they do.
+    const uint64_t now=mod::nowMs();for(auto& [id,o]:v.all){
+        const auto& p=o.place.position;if(o.asked!=p){o.asked=p;o.groundAt=0;o.ground.reset();o.on.clear();}
+        if(now>=o.groundAt){o.groundAt=now+(o.ground?2500:700);const auto g=groundUnder(p[0],p[1],p[2]);if(!o.lifted&&g.found&&std::fabs(g.z-p[2])<4&&o.on.empty())o.ground=double(g.z);
+            if(o.on.empty()&&g.found){auto at=o.place;if(o.ground)at.position[2]=*o.ground;if(const auto piece=moversUnder(at.position);!piece.empty())if(const auto* is=moversIs(piece)){o.on=piece;o.rel=mod::motion::on(*is,at);}}}
+        o.at=o.place;if(o.ground)o.at.position[2]=*o.ground;
+        if(!o.on.empty()){if(const auto* is=moversIs(o.on))o.at=mod::motion::from(*is,o.rel);else o.on.clear();}}}
 void Runtime::tickPeople(uint64_t now){
     if(!sampler)return;
     if(!people){people=std::make_shared<People>();animHookUp();}                              // the hook goes in at the start, never in the middle of a game
@@ -98,6 +106,7 @@ void Runtime::peopleFrame(){
     const auto me=anchorNow();const auto his=flyEditing?flycamView.at:std::array<double,3>{me.pose.position[0],me.pose.position[1],me.pose.position[2]+1.6};
     for(auto& [id,o]:v.all){
         const uint64_t e=v.bodies->shownEntity(o.key);if(!e||!o.measured)continue;
+        if(!o.on.empty())if(const auto* is=moversIs(o.on)){o.at=mod::motion::from(*is,o.rel);v.bodies->follow(o.key,o.at);}
         mod::acting::Look want;
         if(o.looks&&o.pose!=mod::personkinds::Pose::Lie){                                      // at him, else at whoever else is near
             std::optional<std::array<double,3>> who;double least=mod::acting::LookMetres;const auto see=[&](const std::array<double,3>& p){const double d=apart(p,{o.at.position[0],o.at.position[1],o.at.position[2]+1.6});if(d<least){least=d;who=p;}};
@@ -107,7 +116,7 @@ void Runtime::peopleFrame(){
         const auto a=mod::acting::act(o.bones,o.pose,t,o.seed,o.look,o.talks);
         mod::enemypose::Snapshot s;s.entity=e;s.joints=uint16_t(mod::acting::Joints);s.hipsJoint=1;s.weight=1;for(size_t i=0;i<3;++i)s.hips[i]=a.hips[i]/o.ratio;for(unsigned j=1;j<mod::acting::Joints;++j)s.set(j,a.q[j]);
         characterPoseBoard().publish(e,s);
-        if(o.entity&&mod::nowMs()>=o.groundAt){o.groundAt=mod::nowMs()+400;const auto at=mod::acting::place(o.bones,a);o.eyes=at.at[31];o.eyes[2]+=.08;o.height=at.at[31][2]+.25;}}
+        if(o.entity&&mod::nowMs()>=o.eyesAt){o.eyesAt=mod::nowMs()+400;const auto at=mod::acting::place(o.bones,a);o.eyes=at.at[31];o.eyes[2]+=.08;o.height=at.at[31][2]+.25;}}
 }
 // To talk to one of them: near enough and he presses the key; then line by line in the game's own dialogue, and an answer when they ask for one.
 void Runtime::peopleTalk(uint64_t now){
@@ -131,6 +140,7 @@ void Runtime::peopleTalk(uint64_t now){
         end();return;}
     const auto me=anchorNow();if(!runs||!me.pose.available||!inWorldNow()||(localVehicle.riding&&localVehicle.at+1500>now)||beastSits()||wildHeld()||jobBack.left(now))return;
     double least=mod::personkinds::TalkMetres;for(auto& [id,o]:v.all)if(o.talk.any()&&v.bodies&&v.bodies->shownEntity(o.key)){const double d=std::hypot(o.at.position[0]-me.pose.position[0],o.at.position[1]-me.pose.position[1]);if(d<least&&std::fabs(o.at.position[2]-me.pose.position[2])<2.2){least=d;v.near=id;}}
+    if(!v.near.empty())dialogReady();                                                         // the first look at the game's dialogue takes a moment
     if(flyPad().buttons)v.padAt=now;
     const bool key=!chatTyping.load()&&((config.passengerKey&&rawKeyDown(config.passengerKey))||(flyPad().buttons&0x8000));const bool pressed=key&&!v.key;v.key=key;
     if(pressed&&!v.near.empty()&&now>v.shownAt+600&&dialogReady()&&dialogApi->free()){v.with=v.near;v.line=0;v.up=false;v.shownAt=now;note(("PEOPLE he talks to "+v.with+"\n").c_str());peopleTalk(now);}

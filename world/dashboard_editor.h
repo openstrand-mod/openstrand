@@ -77,6 +77,7 @@ function objective(v,w){
   const seconds=whole(d.seconds,w+'.survive.seconds',1,L.SecondsMax);return {kind:'survive',seconds,area:has(d,'in')&&d.in!==null?ident(d.in,w+'.survive.in'):''};}
  if(has(v,'story')){only(v,w,['story']);if(v.story!==true)bad(w+'.story must be true');return {kind:'story'};}
  if(has(v,'outlast')){only(v,w,['outlast']);if(v.outlast!==true)bad(w+'.outlast must be true');return {kind:'outlast'};}
+ if(has(v,'talk')){only(v,w,['talk']);return {kind:'talk',to:ident(v.talk,w+'.talk')};}
  if(has(v,'hold')){only(v,w,['hold']);const d=v.hold;only(d,w+'.hold',['area','players','seconds']);if(!has(d,'area')||!has(d,'seconds'))bad(w+'.hold needs area and seconds');
   const area=ident(d.area,w+'.hold.area'),players=wholeKey(d,'players',w+'.hold',1,L.TeamMax,1);return {kind:'hold',area,players,seconds:whole(d.seconds,w+'.hold.seconds',1,L.SecondsMax)};}
  if(has(v,'points')){only(v,w,['points']);const d=v.points;only(d,w+'.points',['to','seconds','teams','back','crate']);if(!has(d,'to'))bad(w+'.points needs to');
@@ -96,9 +97,15 @@ function when(v,w){
  if(has(v,'cases_below')){only(v,w,['cases_below']);return {kind:'cases_below',cases:whole(v.cases_below,w+'.cases_below',1,L.CasesMax)};}
  if(has(v,'cleared')){only(v,w,['cleared','beaten']);const c={kind:'cleared',ref:ident(v.cleared,w+'.cleared')};if(has(v,'beaten'))c.beaten=whole(v.beaten,w+'.beaten',1,L.CountMax);return c;}
  if(has(v,'near')){only(v,w,['near']);return {kind:'near',metres:whole(v.near,w+'.near',L.NearMin,L.NearMax)};}
+ if(has(v,'talk')){only(v,w,['talk','answer']);return {kind:'talk',ref:ident(v.talk,w+'.talk'),answer:has(v,'answer')?whole(v.answer,w+'.answer',1,3):0};}
  if(has(v,'damage_above'))bad(w+': damage_above is not checkable in this build');
  bad(w+': unknown condition "'+Object.keys(v)[0]+'"');}
 const findKind=name=>SPAWN_KINDS.find(k=>k.name===name);
+// Who may stand in a job, and how (common/characters.h, mod/personkinds.h).
+const PEOPLE='porter fragile diehardman cliff porter_plain deadman heartman mama lockne amelie higgs guard medic sam_mule fragile_suit sam_wear sam_private sam_private_v01 sam_mule_flutter fragile_aged fragile_v01 diehardman_fbk cliff_fbk cliff_vietnam cliff_tar deadman_lab deadman_wet deadman_v01 deadman_v02 mama_v01 lockne_ben amelie_red amelie_wet amelie_v02 amelie_bridget higgs_porter higgs_tar higgs_amelie bridget bridget_young lisa porter_v01 porter_v02 bridges_captain bridges_captain_v01 bridges_member bridges_member_v01 bridges_driver bridges_driver_v01 bridges_driver_ntm guard_fbk medic_v01 doctor doctor_f security security_v01 security_v02 security_v02b security_v03 security_v04 demens demens_v01 prepper prepper_f prepper_f_v01 soldier_ww1 soldier_ww1_v02 soldier_ww1_v03 soldier_ww1_v04 soldier_ww2 soldier_ww2_v01 soldier_ww2_v02 soldier_ww2_v03 soldier_ww2_v04 soldier_vietnam'.split(' ');
+const POSES=[['stand','Stands'],['hips','Hands on hips'],['folded','Arms folded'],['ease','At ease'],['wave','Waves'],['point','Points ahead'],['think','Thinks'],['salute','Salutes'],['lean','Leans back'],['sit','Sits'],['ground','Sits on the ground'],['kneel','Kneels'],['lie','Lies there'],['cheer','Cheers'],['dance','Dances']];
+function talkOf(v,at){only(v,at,['lines','answers','call']);const list=(k,most,longest)=>{if(!has(v,k))return [];if(!Array.isArray(v[k])||v[k].length>most)bad(at+'.'+k+': at most '+most);return v[k].map(x=>text(x,at+'.'+k,longest,false));};
+ const t={lines:list('lines',8,240),answers:list('answers',3,48),call:textKey(v,'call',at,60,true,'')};if(t.answers.length&&!t.lines.length)bad(at+': answers need something to answer');return t;}
 // How a piece of scenery moves (mod/movekinds.h, mod/jobs.cpp moves).
 const MOVES={slide:{turn:0,shifts:true},door:{turn:90,hinge:true},bridge:{turn:90,hinge:true},round:{turn:360,circle:true},mill:{turn:360},wheel:{turn:360}};
 function moves(v,at){only(v,at,['as','on','side','up','turn','far','seconds','wait','after']);if(!has(v,'as')||typeof v.as!=='string'||!has(v,'seconds'))bad(at+' needs as and seconds');
@@ -230,7 +237,12 @@ function parseValue(v){
  if(has(v,'objects')){const l=v.objects;if(!Array.isArray(l)||l.length>L.ObjectsMax)bad('objects: at most 1000');
   for(const x of l){if(!isObj(x)||!has(x,'id'))bad('an object needs id');
    const id=ident(x.id,'objects.id');fresh(id,'objects');const w='object '+id,build=BUILDS.includes(x.asset);let o;
-   if(typeof x.asset==='string'&&x.asset.startsWith('scenery:')){   // the game's own scenery (mod/scenerykinds.h): the server knows which pieces there are
+   if(typeof x.asset==='string'&&x.asset.startsWith('person:')){   // somebody who stands there (docs/design/people.md)
+    only(x,w,['id','asset','at','yaw','lift','pose','looks','talk','name','group']);if(!has(x,'at'))bad(w+' needs at');if(!PEOPLE.includes(x.asset.slice(7)))bad(w+': this build has nobody called '+x.asset);
+    o={id,name:'',group:'',person:x.asset,at:point(x.at,w+'.at'),yaw:wholeKey(x,'yaw',w,0,359,0),lift:signedKey(x,'lift',w,-500,2000),looks:flag(x,'looks',w,true),pose:'',talk:{lines:[],answers:[],call:''}};
+    if(has(x,'pose')){if(!POSES.some(p=>p[0]===x.pose))bad(w+'.pose: this build has no such pose');if(x.pose!=='stand')o.pose=x.pose;}
+    if(has(x,'talk'))o.talk=talkOf(x.talk,w+'.talk');}
+   else if(typeof x.asset==='string'&&x.asset.startsWith('scenery:')){   // the game's own scenery (mod/scenerykinds.h): the server knows which pieces there are
     only(x,w,['id','asset','at','yaw','lift','tilt','shine','moves','name','group']);if(!has(x,'at'))bad(w+' needs at');if(!/^scenery:[a-z0-9_]{3,40}$/.test(x.asset))bad(w+': this build has no '+x.asset);
     o={id,name:'',group:'',structure:x.asset,at:point(x.at,w+'.at'),yaw:wholeKey(x,'yaw',w,0,359,0),lift:signedKey(x,'lift',w,-500,2000),tilt:signedKey(x,'tilt',w,-90,90)};if(has(x,'shine'))o.shine=ident(x.shine,w+'.shine');if(has(x,'moves'))o.moves=moves(x.moves,w+'.moves');}
    else   if(build){only(x,w,['id','asset','at','yaw','name','group']);if(!has(x,'at'))bad(w+' needs at');o={id,name:'',group:'',structure:x.asset,at:point(x.at,w+'.at'),yaw:wholeKey(x,'yaw',w,0,359,0)};}
@@ -290,6 +302,7 @@ function parseValue(v){
      if(o.vehicle)bad(w+': '+id+' is a vehicle: it stands there without a trigger');
      if(o.weather)bad(w+': '+id+' is weather: it is there without a trigger');
      if(o.force)bad(w+': '+id+' is a force: it is there without a trigger');
+     if(o.person)bad(w+': '+id+' stands there without a trigger');
      if(o.cargo)bad(w+': '+id+' is cargo: it lies there without a trigger');
      t.actions.push(Object.assign({kind:'spawn',where,object:id},placement(o)));}}
    if(t.every&&t.every<L.EveryMin&&!t.actions.every(a=>a.kind==='move'))bad(w+'.every must be 0 or 10 to 3600');   // a lift may be called again after a second
@@ -299,6 +312,8 @@ function parseValue(v){
  const cp=(id,w)=>{if(!has1(j.checkpoints,id))bad(w+': checkpoint '+id+' does not exist');};
  const area=(id,w)=>{if(!has1(j.areas,id))bad(w+': area '+id+' does not exist');};
  const stage=(id,w)=>{if(!has1(j.stages,id))bad(w+': stage '+id+' does not exist');};
+ if(j.objects.filter(o=>o.person).length>40)bad('at most 40 people');
+ const person=(id,answer,w)=>{const o=j.objects.find(k=>k.person&&k.id===id);if(!o)bad(w+': there is nobody called '+id);if(!o.talk.lines.length)bad(w+': '+id+' has nothing to say yet');if(answer>o.talk.answers.length)bad(w+': '+id+' takes no answer '+answer);};
  for(const st of j.stages)for(const o of st.objectives){const w='stage '+st.id;
   if(o.kind==='reach')for(const c of o.checkpoints)cp(c,w);
   if(o.kind==='follow'&&!j.route)bad(w+': follow needs a route');
@@ -307,6 +322,7 @@ function parseValue(v){
   if(o.crate)for(let n=1;n<=o.teams;++n)if(!j.areas.some(a=>a.side===n))bad(w+': crates to steal need a base for every side');
   if(o.kind==='points'&&!o.crate&&!j.checkpoints.length&&!shoots(j)&&!j.areas.some(a=>a.capture)&&!j.triggers.some(t=>t.actions.some(a=>a.kind==='spawn'||a.kind==='boss_trap'||a.kind==='arena')))bad(w+': nothing gives points: add a capture zone, a checkpoint or enemies');
   if(o.kind==='hold'){area(o.area,w);if(o.players>j.teamMax)bad(w+': hold needs more players than the team may have');}
+  if(o.kind==='talk')person(o.to,0,w);
   if(o.kind==='story')bad(w+': the story objective is for a story job');
   if(o.kind==='defeat'){let ok=false,spawn=false;
    for(const t of j.triggers)if(t.id===o.trigger)for(const a of t.actions){if(a.kind==='boss_trap'||a.kind==='arena')ok=true;if(a.kind==='spawn')spawn=true;}
@@ -314,6 +330,7 @@ function parseValue(v){
  for(const t of j.triggers){const w='trigger '+t.id,k=t.when.kind;
   for(const c of [t.when,...(t.also||[])]){if(c.kind==='enter'||c.kind==='leave')area(c.ref,w);
    if(c.kind==='checkpoint')cp(c.ref,w);
+   if(c.kind==='talk')person(c.ref,c.answer,w);
    if(c.kind==='stage_start'||c.kind==='stage_end')stage(c.ref,w);}
   if(k==='near'&&!t.actions.some(a=>a.kind==='spawn'))bad(w+': near needs something it places');
   for(const c of [t.when,...(t.also||[])])if(c.kind==='cleared'){let spawn=false;if(c.ref===t.id)bad(w+': cleared names its own trigger');
@@ -350,6 +367,7 @@ function objectiveJson(o){
  case 'hold':return '{"hold":{"area":'+q(o.area)+',"players":'+o.players+',"seconds":'+o.seconds+'}}';
  case 'points':return '{"points":{"to":'+o.to+',"seconds":'+o.seconds+',"teams":'+o.teams+',"back":'+o.back+(o.crate?',"crate":'+o.crate:'')+'}}';
  case 'outlast':return '{"outlast":true}';
+ case 'talk':return '{"talk":'+q(o.to)+'}';
  case 'story':return '{"story":true}';}
  return '{}';}
 function whenJson(w){
@@ -362,6 +380,7 @@ function whenJson(w){
  case 'after':return '{"after":'+w.seconds+',"since":"'+(w.sinceStage?'stage':'start')+'"}';
  case 'down':return '{"down":true}';
  case 'caught':return '{"caught":true}';
+ case 'talk':return '{"talk":'+q(w.ref)+(w.answer?',"answer":'+w.answer:'')+'}';
  case 'near':return '{"near":'+w.metres+'}';
  case 'cases_below':return '{"cases_below":'+w.cases+'}';
  case 'cleared':return '{"cleared":'+q(w.ref)+(w.beaten?',"beaten":'+w.beaten:'')+'}';}
@@ -389,10 +408,11 @@ const led=o=>!!o&&!!o.options&&(o.options.lead==='ride'||o.options.lead==='boss'
 const isWild=j=>powered(j)||!!j.tar||j.objects.some(led)||j.triggers.some(t=>t.actions.some(led))||j.stages.some(s=>s.objectives.some(o=>o.kind==='outlast'))||j.checkpoints.some(c=>c.gate)||j.objects.some(o=>o.force||!plainMachine(o.machine));   // mod/jobs.cpp wild: only such a job is of format 5
 const shoots=j=>!!(j.pvp&&j.pvp.shoot);
 const lights=j=>j.objects.some(o=>o.shine)||j.triggers.some(t=>t.actions.some(a=>a.kind==='light'));
-const formatOf=j=>shoots(j)||lights(j)||j.objects.some(o=>o.moves)||j.areas.some(a=>a.side)||j.stages.some(s=>s.objectives.some(o=>o.crate))?L.Format:isWild(j)||hasArms(j)?L.FormatWild:L.FormatPlain;   // mod/jobs.cpp formatOf
+const formatOf=j=>shoots(j)||lights(j)||j.objects.some(o=>o.moves)||j.areas.some(a=>a.side)||j.stages.some(s=>s.objectives.some(o=>o.crate))||j.objects.some(o=>o.person)?L.Format:isWild(j)||hasArms(j)?L.FormatWild:L.FormatPlain;   // mod/jobs.cpp formatOf
 const machineJson=m=>plainMachine(m)?'':',"machine":{'+[m.jets?'"jets":'+m.jets:'',m.wings?'"wings":true':'',m.hover?'"hover":true':'',m.wheels!==10?'"wheels":'+m.wheels:'',m.train?'"train":'+m.train:'',m.changes?'"changes":true':''].filter(Boolean).join(',')+'}';
 const namesJson=(o,rules)=>rules?'':(o.name?',"name":'+q(o.name):'')+(o.group?',"group":'+q(o.group):'');
-const objectJson=(o,rules)=>o.force?'{"id":'+q(o.id)+',"asset":'+q(o.force)+',"at":'+pt(o.at)+',"radius":'+o.radius+',"strength":'+o.strength+(FORCES[o.force][4]?',"yaw":'+o.yaw:'')+(FORCES[o.force][5]?',"tilt":'+o.tilt:'')+namesJson(o,rules)+'}':o.weather?'{"id":'+q(o.id)+',"asset":'+q(o.weather)+',"at":'+pt(o.at)+',"radius":'+o.radius+(rules?'':(o.name?',"name":'+q(o.name):'')+(o.group?',"group":'+q(o.group):''))+'}':o.cargo?'{"id":'+q(o.id)+',"asset":'+q(o.cargo)+',"at":'+pt(o.at)+(ARMS.includes(o.cargo)?(o.count!==1?',"count":'+o.count:'')+(o.back?',"back":'+o.back:''):'')+(rules?'':(o.name?',"name":'+q(o.name):'')+(o.group?',"group":'+q(o.group):''))+'}':o.structure||o.vehicle?'{"id":'+q(o.id)+',"asset":'+q(o.structure||o.vehicle)+',"at":'+pt(o.at)+',"yaw":'+o.yaw+(o.lift?',"lift":'+o.lift:'')+(o.tilt?',"tilt":'+o.tilt:'')+(o.shine?',"shine":'+q(o.shine):'')+movesJson(o.moves)+machineJson(o.machine)+(rules?'':(o.name?',"name":'+q(o.name):'')+(o.group?',"group":'+q(o.group):''))+'}':'{"id":'+q(o.id)+',"asset":'+q(o.spawn)+',"count":'+o.count+',"at":'+pt(o.at)+',"behaviour":"'+o.behaviour+'","spread":'+o.spread
+const talkJson=t=>!t.lines.length&&!t.call?'':',"talk":{"lines":['+t.lines.map(q).join(',')+'],"answers":['+t.answers.map(q).join(',')+'],"call":'+q(t.call)+'}';
+const objectJson=(o,rules)=>o.person?'{"id":'+q(o.id)+',"asset":'+q(o.person)+',"at":'+pt(o.at)+',"yaw":'+o.yaw+(o.lift?',"lift":'+o.lift:'')+(o.pose?',"pose":'+q(o.pose):'')+(o.looks?'':',"looks":false')+talkJson(o.talk)+namesJson(o,rules)+'}':o.force?'{"id":'+q(o.id)+',"asset":'+q(o.force)+',"at":'+pt(o.at)+',"radius":'+o.radius+',"strength":'+o.strength+(FORCES[o.force][4]?',"yaw":'+o.yaw:'')+(FORCES[o.force][5]?',"tilt":'+o.tilt:'')+namesJson(o,rules)+'}':o.weather?'{"id":'+q(o.id)+',"asset":'+q(o.weather)+',"at":'+pt(o.at)+',"radius":'+o.radius+(rules?'':(o.name?',"name":'+q(o.name):'')+(o.group?',"group":'+q(o.group):''))+'}':o.cargo?'{"id":'+q(o.id)+',"asset":'+q(o.cargo)+',"at":'+pt(o.at)+(ARMS.includes(o.cargo)?(o.count!==1?',"count":'+o.count:'')+(o.back?',"back":'+o.back:''):'')+(rules?'':(o.name?',"name":'+q(o.name):'')+(o.group?',"group":'+q(o.group):''))+'}':o.structure||o.vehicle?'{"id":'+q(o.id)+',"asset":'+q(o.structure||o.vehicle)+',"at":'+pt(o.at)+',"yaw":'+o.yaw+(o.lift?',"lift":'+o.lift:'')+(o.tilt?',"tilt":'+o.tilt:'')+(o.shine?',"shine":'+q(o.shine):'')+movesJson(o.moves)+machineJson(o.machine)+(rules?'':(o.name?',"name":'+q(o.name):'')+(o.group?',"group":'+q(o.group):''))+'}':'{"id":'+q(o.id)+',"asset":'+q(o.spawn)+',"count":'+o.count+',"at":'+pt(o.at)+',"behaviour":"'+o.behaviour+'","spread":'+o.spread
   +(o.options&&Object.keys(o.options).length?',"options":'+JSON.stringify(o.options):'')
   +(rules?'':(o.name?',"name":'+q(o.name):'')+(o.group?',"group":'+q(o.group):''))+'}';
 // Objects placed one after another, by the same games, are one action; an object placed again begins another.
@@ -592,6 +612,7 @@ function inPolygon(c,x,z){let inside=false;for(let i=0,k=c.length-1;i<c.length;k
 function prune(j){
  const went=[],say=t=>{if(!went.includes(t))went.push(t);};
  const cp=id=>j.checkpoints.some(c=>c.id===id),ar=id=>j.areas.some(a=>a.id===id),st=id=>j.stages.some(s=>s.id===id),tr=id=>j.triggers.some(t=>t.id===id);
+ const says=(id,answer)=>{const o=j.objects.find(k=>k.person&&k.id===id);return !!o&&o.talk.lines.length>0&&answer<=o.talk.answers.length;};
  for(let again=true;again;){again=false;
   if(!j.route&&j.restrictions.some(r=>r.rule==='corridor')){j.restrictions=j.restrictions.filter(r=>r.rule!=='corridor');say('the corridor rule');again=true;}
   for(const s of j.stages){const n=s.objectives.length;
@@ -602,6 +623,7 @@ function prune(j){
     if(o.kind==='survive'){if(o.area&&!ar(o.area))o.area='';return true;}
     if(o.kind==='hold')return ar(o.area);
     if(o.kind==='defeat')return tr(o.trigger);
+    if(o.kind==='talk')return says(o.to,0);
     return true;});
    if(s.objectives.length!==n){say('objectives of stage '+s.id);again=true;}}
   const empty=j.stages.filter(s=>!s.objectives.length);
@@ -610,7 +632,7 @@ function prune(j){
    t.actions=t.actions.filter(a=>(a.kind!=='stage'||st(a.stage))&&(a.kind!=='move'||j.objects.some(o=>o.id===a.object&&o.moves)));
    if(t.actions.length!==n)say('actions of trigger '+t.id);
    const lost=w=>((w.kind==='enter'||w.kind==='leave')&&!ar(w.ref))||(w.kind==='checkpoint'&&!cp(w.ref))||((w.kind==='stage_start'||w.kind==='stage_end')&&!st(w.ref))
-    ||(w.kind==='cleared'&&!j.triggers.some(x=>x.id===w.ref&&x.actions.some(a=>a.kind==='spawn')));
+    ||(w.kind==='talk'&&!says(w.ref,w.answer))||(w.kind==='cleared'&&!j.triggers.some(x=>x.id===w.ref&&x.actions.some(a=>a.kind==='spawn')));
    if(t.also){t.also=t.also.filter(w=>!lost(w));if(lost(t.when)&&t.also.length)t.when=t.also.shift();if(!t.also.length)delete t.also;}
    if(t.pick&&t.actions.filter(a=>a.kind==='spawn').length<2)delete t.pick;
    const dead=!t.actions.length||lost(t.when);
@@ -665,7 +687,7 @@ class Draft{
   return out;}
  // Deletes a checkpoint, area, stage or trigger and what cannot stand without it; says what went.
  remove(kind,id){return this.edit(j=>{
-  const list={checkpoint:j.checkpoints,area:j.areas,stage:j.stages,trigger:j.triggers}[kind];if(!list)return {error:'unknown item'};
+  const list={checkpoint:j.checkpoints,area:j.areas,stage:j.stages,trigger:j.triggers,person:j.objects}[kind];if(!list)return {error:'unknown item'};
   const at=list.findIndex(x=>x.id===id);if(at<0)return {error:'no such item'};list.splice(at,1);return {removed:prune(j)};});}
  clearFinish(){return this.edit(j=>{j.finish=null;return {removed:prune(j)};});}
  move(kind,id,x,z,index){return this.edit(j=>{
@@ -675,6 +697,7 @@ class Draft{
   if(kind==='circle'){const a=j.areas.find(k=>k.id===id);if(!a||!a.circle)return {error:'no such circle'};a.at=[x,a.at[1],z];return {};}
   if(kind==='corner'){const a=j.areas.find(k=>k.id===id);if(!a||a.circle||!a.corners[index])return {error:'no such corner'};a.corners[index]=[x,z];return {};}
   if(kind==='route'){if(!j.route||!j.route.decoded[index])return {error:'no such route point'};const pts=j.route.decoded.map(p=>p.slice());pts[index]=[x,pts[index][1],z];return setRoute(j,pts);}
+  if(kind==='person'){const o=j.objects.find(k=>k.person&&k.id===id);if(!o)return {error:'nobody of that name'};o.at=[x,o.at[1],z];return {};}
   if(kind==='trap'){const t=j.triggers.find(k=>k.id===id);const a=t&&t.actions[index];if(!a||!a.at)return {error:'no such place'};a.at=[x,a.at[1],z];return {};}
   return {error:'unknown item'};});}
  // The stage Strandbox derives: reach every checkpoint in order, then follow the route.
@@ -716,7 +739,7 @@ function placesOf(j){const out=[[j.start.at[0],j.start.at[2]]];
  if(j.finish)out.push([j.finish.at[0],j.finish.at[2]]);
  if(j.route)for(const p of j.route.decoded)out.push([p[0],p[2]]);
  return out;}
-return {tierOf,writesSave,usesFallback,policyProblem,TIERS,L,MODES,WHO,ON,WHERE,BOSSES,ITEMS,PATH_MODES,RULES,SPAWN_KINDS,BEHAVIOURS,parse,parseValue,canonical,rulesText,localId,crc32,base32,unbase32,dsr1Encode,dsr1Decode,
+return {tierOf,writesSave,usesFallback,policyProblem,TIERS,L,MODES,WHO,ON,WHERE,BOSSES,ITEMS,PATH_MODES,RULES,SPAWN_KINDS,BEHAVIOURS,PEOPLE,POSES,parse,parseValue,canonical,rulesText,localId,crc32,base32,unbase32,dsr1Encode,dsr1Decode,
  compress,decompress,encodePaste,decodePaste,blank,check,document,freshId,polygonArea,polygonProblems,segmentsCross,inPolygon,Draft,View,placesOf,clone};
 })();
 )JS";}
@@ -785,6 +808,7 @@ const WHENS={
  after:{label:'seconds have passed',make:()=>({seconds:30,sinceStage:false})},
  down:{label:'a runner is down',make:()=>({})},caught:{label:'a runner is caught by BTs',make:()=>({})},
  cases_below:{label:'the cases carried fall below',make:()=>({cases:1})},near:{label:'a runner is near what it places',make:()=>({metres:200})},
+ talk:{label:'somebody was heard out',make:j=>({ref:(j.objects.find(o=>o.person&&o.talk.lines.length)||{id:''}).id,answer:0}),ref:'person'},
  cleared:{label:'a spawn trap is cleared',make:j=>({ref:(j.triggers.find(t=>t.actions.some(a=>a.kind==='spawn'))||{id:''}).id}),ref:'spawn'}};
 const OBJECTIVES={
  reach:{label:'Reach checkpoints',make:j=>({checkpoints:j.checkpoints.slice(0,1).map(c=>c.id),order:true,all:false})},
@@ -793,6 +817,7 @@ const OBJECTIVES={
  defeat:{label:'Defeat a trap',make:j=>({trigger:(j.triggers.find(t=>t.actions.some(a=>a.kind==='boss_trap'||a.kind==='arena'||a.kind==='spawn'))||{id:''}).id})},
  survive:{label:'Survive',make:()=>({seconds:60,area:''})},
  outlast:{label:'Be the last one standing',make:()=>({})},
+ talk:{label:'Talk to somebody',make:j=>({to:(j.objects.find(o=>o.person&&o.talk.lines.length)||{id:''}).id})},
  points:{label:'Score points',make:()=>({to:100,seconds:600,teams:0,back:8})},
  hold:{label:'Hold an area',make:j=>({area:j.areas.length?j.areas[0].id:'',players:1,seconds:30})}};
 function actionForm(j,t,a,i){
@@ -815,12 +840,14 @@ function actionForm(j,t,a,i){
  parts.push(sel([['self','for the porter'],['team','for the team'],['one','one game for everyone']],a.where,v=>edit2(x=>{x.where=v;})));
  parts.push(btn('Remove',()=>done(draft.removeAction(t.id,i))));
  return h('div',{class:'jeitem'},...parts);}
+const whoTalks=j=>j.objects.filter(o=>o.person&&o.talk.lines.length).map(o=>[o.id,o.name||o.person.slice(7)]);
 function whenForm(j,t){
  const w=t.when,spec=WHENS[w.kind],set=fn=>edit(jj=>{fn(jj.triggers.find(x=>x.id===t.id).when);});
  const parts=[sel(Object.keys(WHENS).map(k=>[k,WHENS[k].label]),w.kind,v=>edit(jj=>{jj.triggers.find(x=>x.id===t.id).when=Object.assign({kind:v},WHENS[v].make(jj));}))];
  if(spec.ref==='area')parts.push(sel(ids(j.areas),w.ref,v=>set(x=>{x.ref=v;})));
  if(spec.ref==='checkpoint')parts.push(sel(ids(j.checkpoints),w.ref,v=>set(x=>{x.ref=v;})));
  if(spec.ref==='stage')parts.push(sel(ids(j.stages),w.ref,v=>set(x=>{x.ref=v;})));
+ if(spec.ref==='person'){const p=j.objects.find(o=>o.id===w.ref);parts.push(sel(whoTalks(j),w.ref,v=>set(x=>{x.ref=v;x.answer=0;})),h('span',{},' and answered '),sel([['0','anything'],...(p&&p.talk?p.talk.answers.map((a,i)=>[String(i+1),a]):[])],String(w.answer),v=>set(x=>{x.answer=Number(v);})));}
  if(spec.ref==='spawn')parts.push(sel(ids(j.triggers.filter(x=>x.id!==t.id&&x.actions.some(a=>a.kind==='spawn'))),w.ref,v=>set(x=>{x.ref=v;})));
  if(w.kind==='after'){parts.push(num(w.seconds,0,L.SecondsMax,v=>set(x=>{x.seconds=v;})),sel([['start','s since the start'],['stage','s since the stage began']],w.sinceStage?'stage':'start',v=>set(x=>{x.sinceStage=v==='stage';})));}
  if(w.kind==='near')parts.push(num(w.metres,L.NearMin,L.NearMax,v=>set(x=>{x.metres=v;})),h('span',{},' m'));
@@ -832,6 +859,7 @@ function objectiveForm(j,st,o,i){
  if(o.kind==='reach'){for(const c of j.checkpoints)parts.push(chk(o.checkpoints.includes(c.id),on=>set(x=>{x.checkpoints=on?j.checkpoints.map(k=>k.id).filter(k=>k===c.id||x.checkpoints.includes(k)):x.checkpoints.filter(k=>k!==c.id);}),c.id+' '+c.name));
   parts.push(chk(o.order,on=>set(x=>{x.order=on;}),'in order'),sel([['any','any runner'],['all','every runner']],o.all?'all':'any',v=>set(x=>{x.all=v==='all';})));}
  if(o.kind==='deliver')parts.push(num(o.cases,1,L.CasesMax,v=>set(x=>{x.cases=v;})),h('span',{},' cases to '),sel([['finish','the finish']].concat(ids(j.checkpoints)),o.to,v=>set(x=>{x.to=v;})));
+ if(o.kind==='talk')parts.push(sel(whoTalks(j),o.to,v=>set(x=>{x.to=v;})));
  if(o.kind==='defeat')parts.push(sel(ids(j.triggers.filter(t=>t.actions.some(a=>a.kind==='boss_trap'||a.kind==='arena'||a.kind==='spawn'))),o.trigger,v=>set(x=>{x.trigger=v;})));
  if(o.kind==='survive')parts.push(num(o.seconds,1,L.SecondsMax,v=>set(x=>{x.seconds=v;})),h('span',{},' s in '),sel(ids(j.areas,'anywhere'),o.area,v=>set(x=>{x.area=v;})));
  if(o.kind==='hold')parts.push(sel(ids(j.areas),o.area,v=>set(x=>{x.area=v;})),h('span',{},' players '),num(o.players,1,L.TeamMax,v=>set(x=>{x.players=v;})),h('span',{},' for s '),num(o.seconds,1,L.SecondsMax,v=>set(x=>{x.seconds=v;})));
@@ -866,6 +894,7 @@ function renderMap(){
  j.checkpoints.forEach((c,i)=>{const [px,py]=at(c.at[0],c.at[2]);map.append(s('circle',{cx:px,cy:py,r:c.radius*v.scale,class:'jezone'}),s('text',{x:px+6,y:py-6,class:'jelabel'},c.id+' '+c.name),handle('checkpoint',c.id,i,c.at[0],c.at[2],5,'jecp',c.id+' '+c.name));});
  {const [px,py]=at(j.start.at[0],j.start.at[2]);map.append(s('circle',{cx:px,cy:py,r:j.start.radius*v.scale,class:'jezone'}),handle('start','',0,j.start.at[0],j.start.at[2],7,'jestart','Start'),s('text',{x:px+9,y:py+4,class:'jelabel'},'Start'));}
  if(j.finish){const [px,py]=at(j.finish.at[0],j.finish.at[2]);map.append(s('circle',{cx:px,cy:py,r:j.finish.radius*v.scale,class:'jezone'}),handle('finish','',0,j.finish.at[0],j.finish.at[2],7,'jefinish','Finish'),s('text',{x:px+9,y:py+4,class:'jelabel'},'Finish'));}
+ for(const o of j.objects)if(o.person)map.append(handle('person',o.id,0,o.at[0],o.at[2],5,'jestart',o.name||o.id));
  for(const t of j.triggers)t.actions.forEach((a,i)=>{if(a.at)map.append(handle('trap',t.id,i,a.at[0],a.at[2],5,'jetrap',t.id+': '+a.kind+(a.spawn?' '+a.spawn:'')+(a.boss?' '+a.boss:'')),
   s('text',{x:at(a.at[0],a.at[2])[0]+7,y:at(a.at[0],a.at[2])[1]+3,class:'jelabel'},t.id+' '+a.kind));});
  map.append(s('text',{x:990,y:592,class:'jelabel','text-anchor':'end'},'scale bar: '+step+' m grid'));}
@@ -985,6 +1014,16 @@ function areasPanel(j){
    a.band?h('span',{},num(a.low,-L.WorldMax,L.WorldMax,v=>edit(x=>{x.areas[i].low=v;}),0.25),' to ',num(a.high,-L.WorldMax,L.WorldMax,v=>edit(x=>{x.areas[i].high=v;}),0.25),' m'):null);
   parts.push(btn('Delete',()=>done(draft.remove('area',a.id))));p.push(h('div',{class:'jeitem'},...parts));});
  return section('areas','Areas ('+j.areas.length+' of '+L.AreasMax+')',...p);}
+function peoplePanel(j){   // whom one can talk to: words are written more easily here than in the game
+ const p=[h('p',{class:'hint'},'They stand there while the job is played. Whoever walks up to them can talk to them; the last line is the question when there are answers. Drag them on the map.')];
+ j.objects.forEach((o,i)=>{if(!o.person)return;const set=fn=>edit(x=>{fn(x.objects[i]);return {removed:E.prune(x)};}),t=o.talk;
+  const parts=[h('strong',{},o.id+' '),sel(E.PEOPLE,o.person.slice(7),v=>set(x=>{x.person='person:'+v;})),h('span',{},' called '),txt(o.name,v=>set(x=>{x.name=v;}),L.NameMax),h('span',{},' '),sel(E.POSES,o.pose||'stand',v=>set(x=>{x.pose=v==='stand'?'':v;})),chk(o.looks,on=>set(x=>{x.looks=on;}),'turns to whoever comes near'),
+   place(o.at,v=>set(x=>{x.at=v;})),h('span',{},' facing '),num(o.yaw,0,359,v=>set(x=>{x.yaw=v;})),h('span',{},'°')];
+  const words=(label,list,most,longest)=>{list.concat(list.length<most?['']:[]).forEach((w,k)=>parts.push(row(label+' '+(k+1),h('textarea',{rows:longest>100?2:1,maxlength:longest,value:w,on:{change:ev=>set(x=>{const l=label==='Says'?x.talk.lines:x.talk.answers,v=ev.target.value.replace(/\s+/g,' ').trim();if(v)l[k]=v;else l.splice(k,1);if(!x.talk.lines.length)x.talk.answers=[];})}}))));};
+  words('Says',t.lines,8,240);if(t.lines.length)words('Answer',t.answers,3,48);
+  parts.push(row('Calls out',txt(t.call,v=>set(x=>{x.talk.call=v.trim();}),60)),btn('Delete',()=>done(draft.remove('person',o.id))));p.push(h('div',{class:'jeitem'},...parts));});
+ p.push(btn('Somebody at the start',()=>edit(x=>{if(x.objects.filter(o=>o.person).length>=40)return {error:'at most 40 people'};x.objects.push({id:E.freshId(x,'p'),name:'',group:'',person:'person:prepper',at:[x.start.at[0]+3,x.start.at[1],x.start.at[2]],yaw:270,lift:0,looks:true,pose:'',talk:{lines:[],answers:[],call:''}});})));
+ return section('people','People ('+j.objects.filter(o=>o.person).length+')',...p);}
 function stagesPanel(j){
  const p=[btn('One stage: reach the checkpoints',()=>{const r=draft.deriveStage();state.message=r.error||'';render();}),h('span',{class:'hint'},' reach every checkpoint in order, then follow the route (replaces stage s1)')];
  for(const st of j.stages){const parts=[h('strong',{},'Stage '+st.id+' '),chk(st.any,on=>edit(x=>{x.stages.find(k=>k.id===st.id).any=on;}),'done when any one objective is done')];
@@ -1045,7 +1084,7 @@ function render(){
    h('span',{class:'hint'},(pp.errors.concat(pp.warnings))[0]||'')]));}
  const problemText=problem(),issue=policyIssue();
  statusLine.replaceChildren(...some([h('span',{},problemText?'! '+problemText:('"'+j.name+'" reads correctly.')+(issue?' This server would refuse it: '+issue+'.':'')),state.message?h('span',{class:'hint'},' '+state.message):null]));
- panels.replaceChildren(jobPanel(j),placesPanel(j),areasPanel(j),stagesPanel(j),triggersPanel(j),rulesPanel(j),sharePanel(j));
+ panels.replaceChildren(jobPanel(j),placesPanel(j),areasPanel(j),peoplePanel(j),stagesPanel(j),triggersPanel(j),rulesPanel(j),sharePanel(j));
  renderMap();}
 root.append(h('p',{class:'hint'},'Draw a job on the map and publish it to this server. Click to place with the chosen tool, drag to pan, scroll to zoom; with Select, drag a place or corner to move it. X is east and N north, as on the world map; the job is checked with the same rules the server applies.'),
  toolbar,polygonBar,map,statusLine,panels);

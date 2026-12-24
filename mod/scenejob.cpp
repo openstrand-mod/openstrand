@@ -50,8 +50,9 @@ std::string patrol(jobs::Job& j,const std::string& after,const jobs::Point& at,s
     return no("there is no such route");
 }
 std::optional<jobs::When> saidBy(const jobs::Job& j,const std::string& source){
-    const auto at=source.find('#');const auto id=source.substr(0,at);if(!jobs::personOf(j,id))return std::nullopt;
-    jobs::When w;w.kind=jobs::WhenKind::Talk;w.ref=id;if(at!=std::string::npos)w.answer=unsigned(std::clamp(std::atoi(source.c_str()+at+1),0,int(personkinds::AnswersMax)));return w;}
+    const auto at=source.find('#');const auto id=source.substr(0,at);const auto* p=jobs::personOf(j,id);if(!p||!p->talk.any())return std::nullopt;
+    jobs::When w;w.kind=jobs::WhenKind::Talk;w.ref=id;if(at!=std::string::npos)w.answer=unsigned(std::max(0,std::atoi(source.c_str()+at+1)));if(w.answer>p->talk.answers.size())return std::nullopt;
+    return w;}
 void writePerson(std::map<std::string,std::string>& o,const jobs::Object& e){
     if(!e.pose.empty()){o["pose"]=e.pose;}if(!e.looks)o["looks"]="0";
     if(!e.talk.call.empty())o["call"]=e.talk.call;
@@ -76,7 +77,7 @@ bool setMessage(jobs::Job& j,const std::string& area,const std::string& text){
     if(text.empty())return true;
     std::set<std::string> ids;for(auto& x:j.triggers)ids.insert(x.id);
     jobs::Trigger t;for(unsigned k=1;t.id.empty();++k)if(!ids.count("t"+std::to_string(k)+scene::tail()))t.id="t"+std::to_string(k)+scene::tail();
-    if(said)t.when=*said;else{t.when.kind=jobs::WhenKind::Enter;t.when.ref=area;}
+    if(said){t.when=*said;t.once=false;t.every=jobs::EveryMin;}else{t.when.kind=jobs::WhenKind::Enter;t.when.ref=area;}   // each time they are told so
     t.who=jobs::Who::Each;                                                   // each player reads it when he gets there
     jobs::Action a;a.kind=jobs::ActionKind::Message;a.text=text;t.actions.push_back(a);j.triggers.push_back(t);return true;
 }
@@ -282,7 +283,7 @@ std::optional<bool> linked(jobs::Job& j,const std::string& source,const std::str
 }
 namespace {
 bool at(const jobs::Job& j,const jobs::Trigger& t,const std::string& source){
-    if(!t.once||!t.also.empty())return false;
+    if((!t.once&&t.when.kind!=jobs::WhenKind::Talk)||!t.also.empty())return false;
     if(source.empty())return t.when.kind==jobs::WhenKind::StageStart&&!j.stages.empty()&&t.when.ref==j.stages[0].id;
     return (byPlace(t.when)||t.when.kind==jobs::WhenKind::Talk)&&isFrom(j,t.when,source);}
 }
@@ -311,7 +312,7 @@ bool setAt(jobs::Job& j,const std::string& source,jobs::ActionKind kind,const jo
             l.erase(l.begin()+long(k));if(l.empty())j.triggers.erase(j.triggers.begin()+long(i));return true;}}
     if(!what)return true;
     if(j.triggers.size()>=jobs::TriggersMax)return false;
-    jobs::Trigger t;t.id=freshId(j);t.when.kind=source.empty()?jobs::WhenKind::StageStart:area?jobs::WhenKind::Enter:jobs::WhenKind::Checkpoint;t.when.ref=source.empty()?j.stages[0].id:source;if(said)t.when=*said;
+    jobs::Trigger t;t.id=freshId(j);t.when.kind=source.empty()?jobs::WhenKind::StageStart:area?jobs::WhenKind::Enter:jobs::WhenKind::Checkpoint;t.when.ref=source.empty()?j.stages[0].id:source;if(said){t.when=*said;t.once=false;t.every=jobs::EveryMin;}
     t.who=jobs::Who::Each;t.actions.push_back(*what);j.triggers.push_back(t);return true;}
 const jobs::Action* actionAt(const jobs::Job& j,const std::string& source,jobs::ActionKind kind){for(auto& t:j.triggers)if(at(j,t,source))for(auto& a:t.actions)if(a.kind==kind)return &a;return nullptr;}
 }
@@ -325,7 +326,7 @@ int ending(const jobs::Job& j,const std::string& source){return actionAt(j,sourc
 bool setEnding(jobs::Job& j,const std::string& source,int how){
     if(!setAt(j,source,jobs::ActionKind::Succeed,nullptr)||!setAt(j,source,jobs::ActionKind::Fail,nullptr))return false;
     if(!how)return true;
-    jobs::Action a;a.kind=how>0?jobs::ActionKind::Succeed:jobs::ActionKind::Fail;return setAt(j,source,a.kind,&a);}
+    jobs::Action a;a.kind=how>0?jobs::ActionKind::Succeed:jobs::ActionKind::Fail;if(how<0)a.text="It ends here.";return setAt(j,source,a.kind,&a);}
 unsigned songAt(const jobs::Job& j,const std::string& source){const auto* a=actionAt(j,source,jobs::ActionKind::Song);return a?a->song:0;}
 bool setSong(jobs::Job& j,const std::string& source,unsigned song){
     if(song>jobs::SongMax)return false;

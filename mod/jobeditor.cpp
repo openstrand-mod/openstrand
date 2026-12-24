@@ -966,7 +966,7 @@ std::optional<Result> Editor::settingEdit(const std::vector<std::string>& w,uint
             draft_=scenejob::compose(draft_,s.objects());changed();selected_=ids;fence_=ids;return done(*num>1?value+" in a row":"one alone");}
         // A person: who it is, how they stand, whether they turn to whoever comes; what follows when they were heard out, or with one answer (heed).
         if(k=="heed"){if(!person()||!whole(0,int64_t(personkinds::AnswersMax)))return refuse("set heed 0 to 3");heed_=unsigned(*num);return done(heed_?"with answer "+value:"when they were heard out");}
-        if(k=="ending"){if(!person()||!whole(-1,1))return refuse("set ending -1, 0 or 1");jobs::Job j=draft_;if(!scenejob::setEnding(j,heeded(person()->id),int(*num)))return refuse("at most 500 things happen in a job");
+        if(k=="ending"){if(!person()||!whole(-1,1))return refuse("set ending -1, 0 or 1");jobs::Job j=draft_;if(!scenejob::setEnding(j,heeded(person()->id),int(*num)))return refuse(person()->talk.any()?"at most 500 things happen in a job":"give them something to say first");
             remember();draft_=j;const auto held=selected_;changed();selected_=held;return done(*num>0?"the job is done with that":*num<0?"the job is lost with that":"the job goes on");}
         if(k=="field"){if(!person())return refuse("choose somebody first");field_=value;fieldOf_=person()->id;return done("writing "+value);}
         if(k=="pose"||k=="looks"||(k=="look"&&personkinds::is(value))){

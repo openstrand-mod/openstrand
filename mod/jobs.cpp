@@ -533,6 +533,7 @@ std::optional<Job> parse(const std::string& s,std::string* why,bool draft){
                         if(!o->vehicle.empty())bad(w+": "+id+" is a vehicle: it stands there without a trigger");
                         if(!o->weather.empty())bad(w+": "+id+" is weather: it is there without a trigger");
                         if(!o->force.empty())bad(w+": "+id+" is a force: it is there without a trigger");
+                        if(!o->person.empty())bad(w+": "+id+" stands there without a trigger");
                         Action a=o->spawn;a.where=where;a.object=id;t.actions.push_back(a);}}
                 bool tells=!t.actions.empty();for(auto& a:t.actions)tells&=a.kind==ActionKind::Move;   // a lift may be called again after a second
                 if(t.every&&t.every<EveryMin&&!tells)bad(w+".every must be 0 or 10 to 3600");

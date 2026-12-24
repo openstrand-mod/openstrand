@@ -1826,7 +1826,37 @@ void steals(){namespace raid=mod::raid;
     go(0,60);go(0,-60);step(4);CHECK(r[0].state()==State::Finished&&r[1].state()==State::Finished&&r[0].sidePlace()==std::make_pair(1u,2u));
     Runner lone(*j,5,Mode::Race);lone.hold(500,0);{uint64_t t=1000;for(int i=0;i<30;++i){Out x;Sample s;s.ms=t+=250;s.vitals=Vitals::Ok;s.flagsKnown=true;s.at={i<4?0:i<20?60.:-60.,10,0};lone.feed(s,x);}}CHECK(lone.points()==50);   // to try it out by himself
 }
+// People who stand in a job (docs/design/people.md): what a document may say of them, and what follows when somebody has heard one out or given an answer.
+void people(){namespace personkinds=mod::personkinds;
+    const std::string text=R"({"format":6,"name":"Marta","start":{"at":[0,10,0],"countdown":false},"modes":["coop","race"],"checkpoints":[{"id":"c1","at":[500,10,0]}],"objects":[{"id":"o1","asset":"shelter","at":[5,10,5]},)"
+        R"({"id":"p1","asset":"person:prepper","at":[3,10,0],"yaw":180,"lift":4,"pose":"sit","name":"Old Marta","talk":{"lines":["You made it.","Will you go round?"],"answers":["I will","Not today"],"call":"Over here!"}},{"id":"p2","asset":"person:fragile","at":[9,10,0],"looks":false}],)"
+        R"("stages":[{"id":"s1","objectives":[{"talk":"p1"},{"reach":["c1"]}]}],"triggers":[{"id":"t1","when":{"talk":"p1"},"do":[{"message":"Heard."}]},{"id":"t2","when":{"talk":"p1","answer":2},"once":false,"every":10,"do":[{"message":"Not today, then."}]},{"id":"t3","when":{"talk":"p1","answer":1},"do":[{"message":"Off you go."}]}]})";
+    std::string why;const auto j=parse(text,&why);CHECK(j&&formatOf(*j)==6&&peopleOf(*j)==2&&personIndex(*j,"p2")==1&&personIndex(*j,"o1")==-1&&!personOf(*j,"o1"));if(!j){std::puts(why.c_str());return;}
+    const auto* p=personOf(*j,"p1");CHECK(p&&p->pose=="sit"&&p->lift==4&&p->looks&&p->talk.lines.size()==2&&p->talk.answers[1]=="Not today"&&callName(*p)=="Old Marta"&&callName(*personOf(*j,"p2"))=="Fragile"&&!personOf(*j,"p2")->looks&&p->fixed());
+    const auto c=canonical(*j);CHECK(canonical(must(c))==c&&c.find(R"("talk":{"lines":["You made it.","Will you go round?"],"answers":["I will","Not today"],"call":"Over here!"})")!=std::string::npos&&c.find(R"("asset":"person:fragile","at":[9,10,0],"yaw":0,"looks":false,)")==std::string::npos&&c.find(R"("looks":false})")!=std::string::npos&&c.find(R"({"talk":"p1","answer":2})")!=std::string::npos);
+    CHECK(rulesText(*j).find("Old Marta")==std::string::npos&&rulesText(*j).find("Will you go round?")!=std::string::npos);
+    auto with=[&](const std::string& a,const std::string& b){return replaceOnce(text,a,b);};auto says=[&](const std::string& a,const std::string& b,const char* what){return refusal(with(a,b)).find(what)!=std::string::npos;};
+    CHECK(says("person:prepper","person:nobody","nobody called")&&says("person:prepper","person:sam","nobody called")&&says("person:prepper","person:fragile_naked","nobody called")&&says("person:prepper","person:sam_child","nobody called")&&says("person:prepper","person:Fragile","nobody called"));
+    CHECK(says("\"pose\":\"sit\"","\"pose\":\"fly\"","no such pose")&&says("\"answer\":2","\"answer\":3","takes no answer 3")&&says("{\"talk\":\"p1\"},{\"reach\"","{\"talk\":\"p2\"},{\"reach\"","nothing to say")&&says("{\"talk\":\"p1\"},{\"reach\"","{\"talk\":\"p9\"},{\"reach\"","nobody called p9")&&says("\"lines\":[\"You made it.\",\"Will you go round?\"]","\"lines\":[]","something to answer"));
+    CHECK(!refusal(with("\"You made it.\"","\"\"")).empty()&&!refusal(with("\"You made it.\"","\""+std::string(personkinds::LineMax+1,'a')+"\"")).empty()&&refusal(with("\"You made it.\"","\""+std::string(personkinds::LineMax,'a')+"\"")).empty()&&!refusal(with("[\"I will\",\"Not today\"]","[\"1\",\"2\",\"3\",\"4\"]")).empty());
+    CHECK(canonical(must(with("\"pose\":\"sit\"","\"pose\":\"stand\""))).find("\"pose\"")==std::string::npos);
+    {std::string many;for(size_t i=0;i<=personkinds::PeopleMax;++i)many+=(i?",":"")+std::string(R"({"id":"x)")+std::to_string(i)+R"(","asset":"person:guard","at":[1,2,3]})";const auto full=with("{\"id\":\"o1\",\"asset\":\"shelter\",\"at\":[5,10,5]}",many);CHECK(refusal(full).find("people")!=std::string::npos);}
+    // Two together: the one talks, both have it done; what an answer sets off comes once or each time, as the trigger says.
+    for(const Mode mode:{Mode::Coop,Mode::Race}){std::vector<Runner> r;for(uint64_t id:{31,32})r.emplace_back(*j,id,mode);for(auto& x:r)x.hold(500,77);uint64_t ms=1000;std::vector<std::string> heard[2];
+        auto step=[&](int n){for(int i=0;i<n;++i){ms+=100;std::vector<Out> o(2);for(int k=0;k<2;++k){Sample s;s.ms=ms;s.vitals=Vitals::Ok;s.flagsKnown=true;s.at={0,10,0};r[size_t(k)].feed(s,o[size_t(k)]);}
+            for(int k=0;k<2;++k){for(auto& e:o[size_t(k)].send){Out x;r[size_t(1-k)].remote(e,x);r[size_t(1-k)].remote(e,x);for(auto& n:x.notes)heard[1-k].push_back(n.text);}for(auto& n:o[size_t(k)].notes)heard[k].push_back(n.text);}}};
+        auto talk=[&](int k,const char* who,unsigned a){Out o;r[size_t(k)].talked(who,a,o);for(auto& e:o.send){Out x;r[size_t(1-k)].remote(e,x);}step(3);};auto times=[&](int k,const char* t){return std::count(heard[k].begin(),heard[k].end(),std::string(t));};
+        step(5);CHECK(r[0].target()&&r[0].target()->first=="Old Marta"&&r[0].objectiveLine({0,10,0})=="Talk to Old Marta: 3 m"&&!r[0].heardOut("p1"));
+        talk(0,"p1",2);CHECK(r[0].heardOut("p1")&&times(0,"Not today, then.")==1&&times(0,"Heard.")==1&&times(0,"Off you go.")==0);CHECK(r[1].heardOut("p1")==(mode==Mode::Coop));
+        CHECK(r[0].target()->first!="Old Marta"&&(r[1].target()->first=="Old Marta")==(mode==Mode::Race));
+        step(110);talk(0,"p1",2);CHECK(times(0,"Not today, then.")==2&&times(0,"Heard.")==1);talk(0,"p1",1);CHECK(times(0,"Off you go.")==1);talk(0,"nobody",1);talk(0,"p2",0);CHECK(times(0,"Heard.")==1);
+        talk(1,"p1",1);CHECK(r[1].heardOut("p1")&&times(1,"Off you go.")==(mode==Mode::Race?1:0));}                            // in a convoy that has happened already
+    // One of several conditions: the other one may come first.
+    {const auto two=must(with(R"({"id":"t3","when":{"talk":"p1","answer":1},)",R"({"id":"t3","when":{"after":2,"since":"start"},"also":[{"talk":"p1","answer":1}],)"));Runner a(two,5,Mode::Race);a.hold(500,0);uint64_t t=1000;size_t n=0;auto go=[&](int k){for(int i=0;i<k;++i){Out o;Sample s;s.ms=t+=100;s.vitals=Vitals::Ok;s.flagsKnown=true;s.at={0,10,0};a.feed(s,o);for(auto& x:o.notes)n+=x.text=="Off you go.";}};
+     go(40);CHECK(n==0);Out o;a.talked("p1",2,o);go(3);CHECK(n==0);a.talked("p1",1,o);go(3);CHECK(n==1);}
+}
 int main(){
+    people();
     steals();
     shootOut();
     wildThings();

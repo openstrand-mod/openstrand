@@ -68,6 +68,13 @@ mod::puppet::Transform Runtime::moversOn(const mod::puppet::Transform& at,uint64
         if(std::hypot(mid[0]-p[0],mid[1]-p[1],mid[2]-p[2])>.5*std::hypot(m.piece.size[0],m.piece.size[1],m.piece.size[2])+2)continue;
         const auto h=ray({p[0],p[1],p[2]+.6},{p[0],p[1],p[2]-.8},mod::groundz::WalkLayer);if(h)for(auto& x:*h)if(m.has(x.body))return on;}
     return at;}
+// The moving piece somebody at this place stands on, "" none; and where that piece is now.
+std::string Runtime::moversUnder(const std::array<double,3>& p){
+    if(!movers||movers->all.empty())return {};
+    const auto ray=rays();const auto h=ray?ray({p[0],p[1],p[2]+.5},{p[0],p[1],p[2]-.6},mod::groundz::WalkLayer):std::nullopt;const mod::groundz::Hit* top=nullptr;if(h)for(auto& x:*h)if(!top||x.at[2]>top->at[2])top=&x;
+    if(top)for(auto& [id,m]:movers->all)if(m.has(top->body))return id;
+    return {};}
+const mod::puppet::Transform* Runtime::moversIs(const std::string& id) const {if(!movers)return nullptr;const auto i=movers->all.find(id);return i==movers->all.end()||!i->second.entity?nullptr:&i->second.is;}
 void Runtime::moversFrame(){
     if(!movers||movers->all.empty()||!scenerySet||!sampler)return;
     using mod::motion::Vec3;auto& v=*movers;const uint64_t now=mod::nowMs(),me=anchorNow().entity;const double fine=double(mod::nowUs())/1e6,dt=v.at>0?std::clamp(fine-v.at,.002,.2):0;v.at=fine;
