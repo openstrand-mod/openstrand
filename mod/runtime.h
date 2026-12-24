@@ -1361,7 +1361,7 @@ struct Runtime final {
     struct DriveSlot{mod::drivefollow::Follower f;int handle=0;uint8_t kind=0;bool asked=false;uint64_t askedAt=0,probeAt=0,promotedActor=0,stageAt=0,pushRejected=0;std::string stageNote,lastAttachWhy;};
     std::map<uint64_t,DriveSlot> driveSlots;std::optional<mod::drivenative::Api> driveApi;bool driveTried=false;
     uint64_t driveAt=0,drivePorter=0,driveNotedAt=0,driveLogAt=0,driveWouldAttach=0,driveAttaches=0,driveDetaches=0,driveSets=0,driveTeleports=0,driveSaid=0,driveUnread=0,driveHeard=0,driveRefused=0,driveSpawns=0,driveSpawnRefusals=0;
-    struct DriveHeard{mod::drivefollow::HeardStream stream;uint64_t at=0;};
+    struct DriveHeard{mod::drivefollow::HeardStream stream;uint64_t at=0;mod::drivewire::Extra extra;};   // extra: what his vehicle has besides its engine, as he last said
     std::map<uint64_t,DriveHeard> driveLast;   // the DRIVENs each player sent lately, on this clock (drivewire.h, drivefollow.h HeardStream)
     bool driveReady();
     void driveSay(uint64_t now);
@@ -1571,7 +1571,9 @@ struct Runtime final {
     struct FlycamApis {mod::spectate::StackApi stack;mod::flycam::ObserverApi observer;mod::flycam::Cast cast;std::string why;};
     // The wild things (mod_runtime_wild.cpp): leaps, places that pull, and what a vehicle has besides its engine.
     bool passengerReady();
-    struct Wild;std::shared_ptr<Wild> wild;std::optional<std::array<double,2>> wildAim(const std::string& cannon) const;std::vector<mod::scenery::Want> cannonWants(const mod::jobs::Object&);std::filesystem::path wildCommand;bool wildReady();void wildFrame();void wildStep();void wildDrive(double dt,uint64_t now);void tickWild(uint64_t now);void wildJob();void wildNumbers(uint64_t vehicle,const mod::truckworks::Want&);void wildCarry(uint64_t vehicle);void wildRigs(uint64_t now);std::vector<mod::overlay::Flame> wildFlames() const;bool wildPaint(mod::overlay::Scene&,uint64_t now);void wildStop(const char* why);void wildSees(const std::array<double,9>& rows);
+    // A monster that is led (mod_runtime_beast.cpp).
+    struct Beast;std::shared_ptr<Beast> beast;bool beastThere();std::optional<std::array<double,3>> beastJoint(size_t joint);bool beastPlace(const std::array<double,3>& at,double yaw);void beastSet(size_t control,const std::array<float,4>& value);bool beastMind(bool awake);void beastDrop(const char* why);void beastFrame(uint64_t now);bool beastLine(const std::vector<std::string>& words,std::ostringstream& out,uint64_t now);
+    struct Wild;std::shared_ptr<Wild> wild;std::optional<std::array<double,2>> wildAim(const std::string& cannon) const;std::vector<mod::scenery::Want> cannonWants(const mod::jobs::Object&);std::filesystem::path wildCommand;bool wildReady();void wildFrame();void wildStep();void wildDrive(double dt,uint64_t now);void tickWild(uint64_t now);void wildJob();void wildNumbers(uint64_t vehicle,const mod::truckworks::Want&);void wildCarry(uint64_t vehicle);void wildOthers();mod::drivewire::Extra wildExtra() const;void wildRigs(uint64_t now);std::vector<mod::overlay::Flame> wildFlames() const;bool wildPaint(mod::overlay::Scene&,uint64_t now);void wildStop(const char* why);void wildSees(const std::array<double,9>& rows);
     void wildWeight(uint64_t porter,std::optional<float> share);void wildSafe(uint64_t porter,bool on);double wildFall(uint64_t porter,const std::array<double,3>& at);void wildWorld(std::optional<float> factor);mod::truckworks::Mem wildMemory();
     std::filesystem::path flycamCommand;Background<FlycamApis> flycamJob;bool flycamTried=false;FlycamApis flycamApis;
     std::unique_ptr<mod::spectate::PushedCamera> flycamCamera;mod::spectate::InputGate flycamInput;bool flycamInputHeld=false;

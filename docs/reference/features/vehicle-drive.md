@@ -55,12 +55,14 @@ it never registers a driver or uses a remote or synthetic id, and the J path hol
 
 ## The wire
 
-A porter driving a truck or bike says their input bytes and chassis velocities (`DRIVE` 122, 80-byte payload `mod/drivewire.h`, at the
+A porter driving a truck or bike says their input bytes and chassis velocities (`DRIVE` 122, 84-byte payload `mod/drivewire.h`, at the
 tick's 20 Hz) while `vehicle_drive` is on; the relay passes `DRIVEN` 123 to the players near who are shown them
 ([wire-protocol.md](../wire-protocol.md#driven-vehicles-drive)). Old clients and servers refuse or never send the types. The
 sender's own read is of their vehicle's input object and chassis body (the game calls above), so it needs the pinned build. The
 follower puts the last frame heard (at most 300 ms old, for the same vehicle kind) into its position frames and attaches only while
-inputs arrive. Types 118..121 are other branches' (shots and sound).
+inputs arrive. Types 118..121 are other branches' (shots and sound). The last four bytes say what the vehicle has besides its engine
+([the wild things](../../design/wild.md)): a machine with jets, wings or a cushion of air gets no follower, since no vehicle of the
+game's moves like that; its display vehicle is put where the owner's is, with the same parts.
 
 ## Live checks
 

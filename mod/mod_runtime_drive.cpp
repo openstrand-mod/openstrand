@@ -37,6 +37,7 @@ namespace mod_runtime {
         if(!own){++driveUnread;return;}
         mod::drivewire::Frame f;f.kind=localVehicle.kind;f.clock=uint32_t(now);f.inputs=own->inputs;
         if(own->body){f.haveBody=true;f.vel=own->body->vel;f.ang=own->body->ang;}
+        f.extra=wildExtra();
         std::vector<uint8_t> b;try{b=mod::drivewire::encode(f);}catch(const std::exception&){return;}
         if(crowd->client().drive(b.data(),b.size(),now))++driveSaid;
     }
@@ -50,7 +51,7 @@ namespace mod_runtime {
             auto& h=driveLast[n.player];
             mod::drivefollow::Heard hd;hd.kind=d->kind;hd.inputs=d->inputs;
             if(d->haveBody){hd.haveBody=true;hd.vel={d->vel[0],d->vel[1],d->vel[2]};hd.yawRate=d->ang[2];}
-            h.stream.add(d->clock,now,hd);h.at=now;
+            h.stream.add(d->clock,now,hd);h.at=now;h.extra=d->extra;
         }
         if(!anchor.entity||event){driveEntities.clear();return;}
         if(now-driveAt<50)return;
@@ -61,6 +62,7 @@ namespace mod_runtime {
         for(auto& s:othersShown){
             const auto& st=s.render.state;
             if(!s.connected||!s.visible||!s.render.visible||(st.vehicle!=1&&st.vehicle!=2))continue;
+            if(const auto h=driveLast.find(s.id);h!=driveLast.end()&&h->second.extra.parts)continue;   // jets, wings, a cushion of air: no vehicle of the game's follows that; the shown one is put where he is
             Candidate c;c.id=s.id;c.driving=true;c.kind=st.vehicle;
             const auto t=mod::ride::vehicleTransform(st.position,st.vehicleOffset,st.vehicleAngles);c.at=t.position;cands.push_back(c);}
         std::vector<uint64_t> current;for(auto& kv:driveSlots)current.push_back(kv.first);
