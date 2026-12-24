@@ -101,7 +101,7 @@ JOBS['shoot'] = job('Smoke shoot-out', format=6, modes=['hostile'], pvp=dict(act
 
 def configure(c, slot):
     c.update(jobs=True, job_actions='boss', virtual_pad=True, puppet_probe=True)
-    if {'online', 'find', 'publish', 'events', 'trial', 'under', 'change', 'together', 'best'} & set(PARTS):   # the server listens by now: a job token for this copy's account, as hostile_smoke
+    if {'shoot', 'online', 'find', 'publish', 'events', 'trial', 'under', 'change', 'together', 'best'} & set(PARTS):   # the server listens by now: a job token for this copy's account, as hostile_smoke (the rules of the server come with it)
         c.update(hostile=True)
         token = live.http('POST', '/coop/job-token', {'player': ACCOUNTS[slot], 'publish': True}, header='X-Coop-Job-Token').get('token', '')
         check(f'job_token_s{slot}', bool(token))

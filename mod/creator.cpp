@@ -75,7 +75,7 @@ const Look Looks[]={
     {"range",Target,"Walls and ramps of a shooting range."},{"fence",Fence,"Wire, rails and boards."},
     {"container",Container,"Shipping containers and skips."},{"box",Crate,"Crates and pallets that lie about."},
     {"watchtower_old",Mast,"Lookouts, masts and poles."},{"campfire",Fire,"Fires, beds, pots and firewood."},
-    {"lamp",Lamp,"Street lamps and floodlights. They do not shine yet."},{"sign",Sign,"Road signs, boards and flags."},
+    {"lamp",Lamp,"Street lamps and floodlights. They shine, in the colour you choose."},{"sign",Sign,"Road signs, boards and flags."},
     {"machine",Gear,"Generators, pumps and consoles."},{"wreck",Car,"Rusted cars, vans and lorries."},
     {"big_vehicle",Ship,"What did not get away in time, and a tank from the trenches."},{"cart",Cart,"Trolleys and barrows."},
     {"furniture",Chair,"Shelves, desks, chairs and rugs."},{"garbage",Bin,"Bags, buckets and tins."},
@@ -566,8 +566,8 @@ std::vector<Setting> settings(const jobeditor::Editor& e){
             auto metres=[](int dm){char b[24];std::snprintf(b,sizeof b,"%+.1f m",dm*.1);return dm?std::string(b):std::string("On the ground");};
             const int step=std::abs(o->lift)>=100?20:std::abs(o->lift)>=20?5:2;r.number("Height","lift",o->lift,scenerykinds::LiftMin,scenerykinds::LiftMax,"","Up in the air, or sunk into the ground.",step,o->lift!=0);r.v.back().look.value=metres(o->lift);r.v.back().look.part=std::min(1.f,.5f+float(o->lift)/400.f);
             r.number("Tilt","tilt",o->tilt,-scenerykinds::TiltMax,scenerykinds::TiltMax,"\xc2\xb0","Its front up or down: a road becomes a ramp, a wall a roof.",5,o->tilt!=0);
-            {const bool lamp=lampkinds::lamp(*k);const auto i=o->options.find("shine");const std::string now=i==o->options.end()?"own":i->second;std::vector<std::pair<std::string,std::string>> v{{"own",lamp?lampkinds::Colours[0].title:"No"}};
-             for(auto& c:lampkinds::Colours)if(!lamp||&c!=lampkinds::Colours)v.push_back({c.id,c.title});if(lamp)v.push_back({lampkinds::Off,"No"});
+            {const bool lamp=lampkinds::lamp(*k);const auto i=o->options.find("shine");const std::string now=i==o->options.end()?"own":i->second;std::vector<std::pair<std::string,std::string>> v{{"own",lamp?lampkinds::Colours[0].title:"Off"}};
+             for(auto& c:lampkinds::Colours)if(!lamp||&c!=lampkinds::Colours)v.push_back({c.id,c.title});if(lamp)v.push_back({lampkinds::Off,"Off"});
              r.choice("Shines","shine",now=="own"||now==lampkinds::Off||lampkinds::colour(now)?now:"own",v,lamp?"In which colour. Lamps stand out at night: see the shelf Light.":"A light in the middle of it: a house is lit from within.",now!="own");}
             if(e.inRow()==1)inRow();
             break;}

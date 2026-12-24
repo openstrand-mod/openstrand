@@ -11,7 +11,7 @@
 #include <vector>
 namespace mod::lampkinds {
 struct Colour { const char* id;const char* title;std::array<float,3> rgb; };
-inline constexpr Colour Colours[]={{"warm","Warm",{1.f,.76f,.48f}},{"white","White",{.92f,.96f,1.f}},{"orange","Orange",{1.f,.45f,.1f}},{"red","Red",{1.f,.1f,.06f}},{"green","Green",{.2f,1.f,.35f}},{"blue","Blue",{.18f,.42f,1.f}},{"violet","Violet",{.68f,.25f,1.f}}};
+inline constexpr Colour Colours[]={{"warm","Warm light",{1.f,.76f,.48f}},{"white","White light",{.92f,.96f,1.f}},{"orange","Orange light",{1.f,.45f,.1f}},{"red","Red light",{1.f,.1f,.06f}},{"green","Green light",{.2f,1.f,.35f}},{"blue","Blue light",{.18f,.42f,1.f}},{"violet","Violet light",{.68f,.25f,1.f}}};
 inline constexpr const char* Off="off";                                                // it does not shine
 inline const Colour* colour(const std::string& id){for(auto& c:Colours)if(id==c.id)return &c;return nullptr;}
 inline constexpr float Mast=60000,Post=12000,Tube=2500,Lantern=900,Within=6000;        // how bright, in the game's own measure (lamps.h Lamp::strength)
