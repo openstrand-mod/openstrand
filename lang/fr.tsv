@@ -700,7 +700,8 @@ How high its middle is over the ground.	À quelle hauteur se trouve son centre a
 Which way it is gone through. Either side counts.	Dans quel sens on le traverse. Les deux côtés comptent.
 How steeply the way through leads up. 90° lies flat: jump through it.	À quel point le passage monte. 90° est à plat : sautez au travers.
 Jets	Réacteurs
-How hard they push while the booster is held. There is no top speed.	La force de poussée tant que le booster est maintenu. Il n’y a pas de vitesse maximale.
+How hard they push while the booster is held. The push ends at 1,600 km/h.	La force de poussée tant que le booster est maintenu. Elle s’arrête à 1 600 km/h.
+Jets that push a truck up to 1,600 km/h, wings that fold out, giant wheels, and one truck that changes its shape with M. Races lead through the sky, past launch pads and cannons.	Des réacteurs qui poussent un camion jusqu’à 1 600 km/h, des ailes qui se déploient, des roues géantes, et un camion qui change de forme avec M. Les courses passent par le ciel, avec des plaques de lancement et des canons.
 Wings	Ailes
 They fold out at a press. Fast enough, it flies.	Elles se déploient d’une pression. Assez vite, il vole.
 Hovers	Aéroglisseur
@@ -4282,7 +4283,6 @@ Shows what this version brought.	Montre ce qu’apporte cette version.
 Leap a kilometre	Des bonds d’un kilomètre
 In a job with leaps, hold the jump button, look where you want to go and let go. Press it again as you land and you bound on, further each time.	Dans une mission avec des bonds, maintenez la touche de saut, regardez où vous voulez aller et relâchez. Appuyez de nouveau à l’atterrissage pour rebondir, chaque fois plus loin.
 Vehicles that fly	Des véhicules qui volent
-Jets without a top speed, wings that fold out, giant wheels, and one truck that changes its shape with M. Races lead through the sky, past launch pads and cannons.	Des réacteurs sans vitesse maximale, des ailes qui se déploient, des roues géantes, et un camion qui change de forme avec M. Les courses passent par le ciel, avec des plaques de lancement et des canons.
 Arms and gear for everyone	Des armes et de l’équipement pour tous
 Place launchers, rifles, grenades, blood bags or skeletons in a job, and everyone who plays finds their own. They are gone when it is over.	Placez dans une mission des lance-roquettes, des fusils, des grenades, des poches de sang ou des squelettes : chacun trouve les siens. À la fin, tout disparaît.
 Ride the monsters	Chevauchez les monstres

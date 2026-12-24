@@ -700,7 +700,8 @@ How high its middle is over the ground.	Как высоко его центр н
 Which way it is gone through. Either side counts.	С какой стороны его проходят. Засчитывается любая.
 How steeply the way through leads up. 90° lies flat: jump through it.	Насколько круто ведёт путь через него вверх. 90° лежит плашмя: прыгните через него.
 Jets	Реактивные двигатели
-How hard they push while the booster is held. There is no top speed.	Насколько сильно толкают, пока удерживается ускоритель. Максимальной скорости нет.
+How hard they push while the booster is held. The push ends at 1,600 km/h.	Насколько сильно толкают, пока удерживается ускоритель. На 1600 км/ч тяга кончается.
+Jets that push a truck up to 1,600 km/h, wings that fold out, giant wheels, and one truck that changes its shape with M. Races lead through the sky, past launch pads and cannons.	Реактивные двигатели, разгоняющие грузовик до 1600 км/ч, раскладные крылья, огромные колёса и грузовик, который меняет форму клавишей M. Гонки идут по небу, через стартовые площадки и пушки.
 Wings	Крылья
 They fold out at a press. Fast enough, it flies.	Раскладываются по нажатию. На достаточной скорости он летит.
 Hovers	Парит
@@ -4282,7 +4283,6 @@ Shows what this version brought.	Показывает, что принесла �
 Leap a kilometre	Прыжок на километр
 In a job with leaps, hold the jump button, look where you want to go and let go. Press it again as you land and you bound on, further each time.	В задании с прыжками удерживайте кнопку прыжка, посмотрите, куда хотите попасть, и отпустите. Нажмите снова при приземлении, и следующий прыжок будет ещё длиннее.
 Vehicles that fly	Летающие машины
-Jets without a top speed, wings that fold out, giant wheels, and one truck that changes its shape with M. Races lead through the sky, past launch pads and cannons.	Реактивные двигатели без предела скорости, раскладные крылья, огромные колёса и грузовик, который меняет форму клавишей M. Гонки идут по небу, через стартовые площадки и пушки.
 Arms and gear for everyone	Оружие и снаряжение для всех
 Place launchers, rifles, grenades, blood bags or skeletons in a job, and everyone who plays finds their own. They are gone when it is over.	Поставьте в задание ракетометы, винтовки, гранаты, пакеты с кровью или контуры: у каждого игрока будут свои. Когда всё закончится, они исчезнут.
 Ride the monsters	Верхом на монстрах

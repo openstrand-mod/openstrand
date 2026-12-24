@@ -26,7 +26,7 @@ All of these are things you place or switch on while you build a job with **F6**
 [How to build them](https://github.com/openstrand-mod/openstrand/blob/main/docs/players/strandbox.md#the-wild-things).
 
 - **Leap a kilometre.** In a job with leaps, hold the jump button, look where you want to go and let go. Press it again as you land and you bound on, further each time. No fall hurts.
-- **Vehicles that fly.** Jets without a top speed, wings that fold out, a cushion of air, wheels eight times as large that drive over anything, and one truck that changes between them at a press (**M**).
+- **Vehicles that fly.** Jets that push a truck up to 1,600 km/h, wings that fold out, a cushion of air, wheels eight times as large that drive over anything, and one truck that changes between them at a press (**M**).
 - **The long train.** Up to twenty floating wagons behind a truck. Take a bend too fast, and the last ones are gone.
 - **Launch pads, a cannon, and places with their own gravity.** A cannon you climb into and aim with your look, wells that hold you until you throw yourself out, repulsors, updrafts, winds, low and high gravity.
 - **Sky races.** Checkpoints can hang in the air. Leave one at every turn while you fly the course, and race through them.
