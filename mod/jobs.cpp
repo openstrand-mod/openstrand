@@ -262,8 +262,10 @@ bool wild(const Job& j){if(!j.powers.none()||j.tar.on||outlastOf(j))return true;
     for(auto& t:j.triggers)for(auto& a:t.actions)if(led(a))return true;
     return false;}
 bool shoots(const Job& j){return j.pvp&&j.pvp->shoot;}
-bool lights(const Job& j){for(auto& o:j.objects)if(!o.shine.empty())return true;
-    for(auto& t:j.triggers)for(auto& a:t.actions)if(a.kind==ActionKind::Light)return true;return false;}
+bool lights(const Job& j){
+    for(auto& o:j.objects){if(!o.shine.empty())return true;}
+    for(auto& t:j.triggers){for(auto& a:t.actions)if(a.kind==ActionKind::Light)return true;}
+    return false;}
 unsigned formatOf(const Job& j){bool bases=false;for(auto& a:j.areas)bases|=a.side!=0;return bases||shoots(j)||lights(j)?Format:wild(j)||gearOf(j)?FormatWild:FormatPlain;}
 uint16_t playerTag(uint64_t id){id^=id>>32;id^=id>>16;const auto t=uint16_t(id*0x9e37u);return t?t:uint16_t(1);}
 bool swift(const Job& j){
