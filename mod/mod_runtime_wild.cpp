@@ -445,6 +445,7 @@ void Runtime::wildJob(){
 void Runtime::tickWild(uint64_t now){
     if(sampler&&config.jobs)animHookUp();   // for bodies of another size; never put in once the world is there
     if(sampler){wildJob();wildRigs(now);tickBeasts(now);}
+    if(sampler&&jobGlue&&jobGlue->runner())rescueReady();   // what takes blood is looked up beside the game: begun here, or the first blow costs nothing
     if(wild&&(wild->can||wild->parts.parts||beastPack||std::any_of(wild->carriers.begin(),wild->carriers.end(),[](const auto& c){return c.second.wagons>0;}))&&!arenaCamera&&!flyEditing)placesLook();   // the way he looks is the way he leaps
     if(wildCommand.empty()||!sampler||!config.puppetProbe||!commandWaiting(wildCommand))return;
     std::istringstream in(takeCommand(wildCommand));std::vector<std::string> v;for(std::string s;in>>s;)v.push_back(s);
