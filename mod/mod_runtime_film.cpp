@@ -12,8 +12,9 @@ namespace mod_runtime {
 #pragma GCC visibility push(hidden)
 #endif
 struct Runtime::Film {
-    struct Ask { std::vector<mod::film::Shot> shots;std::string why,title,sub;bool builds=false;uint64_t by=0; };   // by: too late after that
+    struct Ask { std::vector<mod::film::Shot> shots;std::string why,title,sub;bool builds=false,hero=false;uint64_t by=0; };   // by: too late after that; hero: whoever finished the job, with how it went over the picture
     std::deque<Ask> asks;std::optional<Ask> now;mod::film::Reel reel;
+    mod::jobs::State was=mod::jobs::State::Idle;uint64_t heroAt=0;
     bool camera=false,key=true;mod::flycam::View back;std::array<float,7> lens{};uint64_t textOf=0;size_t shot=~size_t(0);   // back, lens: the builder's own view and glass
 };
 bool Runtime::filmOn() const {return film&&film->now.has_value();}
@@ -27,14 +28,19 @@ void Runtime::filmAsk(const mod::jobs::Job& job,const std::vector<std::string>& 
     film->asks.push_back(std::move(a));}
 void Runtime::tickFilm(uint64_t now){
     if(jobGlue)if(const auto ids=jobGlue->takeShots();!ids.empty()&&jobGlue->runner()&&config.overlay)filmAsk(jobGlue->runner()->job(),ids,"told");
-    if(!film)return;
+    if(!film){if(!jobGlue||!jobGlue->runner())return;film=std::make_shared<Film>();}
     auto& f=*film;using I=mod::film::Reel::Is;const auto* run=jobGlue?jobGlue->runner():nullptr;
+    // He has finished a job: a moment later he is seen from before him.
+    if(const auto st=run?run->state():mod::jobs::State::Idle;st!=f.was){f.heroAt=st==mod::jobs::State::Finished&&f.was==mod::jobs::State::Running&&config.jobTour&&config.overlay&&!editorDry?now+1100:0;f.was=st;}
+    if(f.heroAt&&now>=f.heroAt){f.heroAt=0;const auto me=anchorNow();if(me.pose.available&&flycamReady()){
+        const auto& r=me.pose.rotation;const auto free=[this](const mod::flycam::Vec3& a,const mod::flycam::Vec3& b){if(!flycamApis.cast)return true;const auto hits=flycamApis.cast(a,b);return !hits||!mod::flycam::nearest(*hits,a,b);};
+        if(const auto s=mod::film::hero(me.pose.position,std::atan2(double(r[3]),double(r[4])),free)){Film::Ask a;a.shots={*s};a.why="the end";a.hero=true;a.by=now+1500;f.asks.push_back(std::move(a));}}}
     const auto give=[&](const char* why){if(!f.camera)return;f.camera=false;
         if(f.now&&f.now->builds){flycamView=f.back;mod::flycam::Lens l;l.across=f.lens[0];l.nearFuzzy=f.lens[1];l.nearSharp=f.lens[2];l.farFuzzy=f.lens[3];l.farSharp=f.lens[4];l.softNear=f.lens[5];l.softFar=f.lens[6];flycamLens(l);if(flyHand)flyHand->stop();}
         else if(flycamCamera&&flycamCamera->held())flycamStop(why);};
     if(f.now){
         const bool any=anyKey(),press=any&&!f.key;f.key=any;const bool held=flycamCamera&&flycamCamera->held();
-        const bool ended=f.now->builds?!flyEditing||!editor:f.now->why=="opening"?!run||run->state()!=mod::jobs::State::Ready||jobGlue->goAt():!run||run->state()!=mod::jobs::State::Running;
+        const bool ended=f.now->builds?!flyEditing||!editor:f.now->why=="opening"?!run||run->state()!=mod::jobs::State::Ready||jobGlue->goAt():f.now->hero?!run||run->state()!=mod::jobs::State::Finished:!run||run->state()!=mod::jobs::State::Running;
         if(press||ended||(!f.now->builds&&flyHurt(now)))f.reel.skip(now);
         const auto n=f.reel.at(now);
         if(n.is==I::Shows&&!f.camera){
@@ -57,7 +63,7 @@ void Runtime::tickFilm(uint64_t now){
         const auto& p=me.pose.position;const auto& q=a.shots.front().at.at;if(std::hypot(p[0]-q[0],p[1]-q[1])>mod::film::ReachMetres){drop("too far away");return;}}
     if(!flycamReady())return;
     // What each looks at, and how much room it has the way it goes.
-    for(auto& s:a.shots)if(flycamApis.cast){
+    if(!a.hero)for(auto& s:a.shots)if(flycamApis.cast){
         const auto look=mod::flycam::aim(flycamApis.cast,s.at,mod::film::FocusMax);s.focus=look.found?look.distance:mod::film::FocusNone;
         const auto way=mod::film::heads(s);const double m=mod::film::far(s)+1;if(way[0]||way[1]||way[2]){const mod::flycam::Vec3 to{s.at.at[0]+way[0]*m,s.at.at[1]+way[1]*m,s.at.at[2]+way[2]*m};
             if(const auto hits=flycamApis.cast(s.at.at,to))if(const auto h=mod::flycam::nearest(*hits,s.at.at,to))s.room=std::hypot((*h)[0]-s.at.at[0],(*h)[1]-s.at.at[1],(*h)[2]-s.at.at[2]);}}
@@ -74,7 +80,7 @@ bool Runtime::filmFrame(uint64_t now){
 bool Runtime::filmPaint(mod::overlay::Scene& scene,std::string& key){
     if(!filmOn())return false;
     auto& f=*film;const uint64_t now=mod::nowMs();const double zero=mod::overlay::clock()-double(now)/1000;const auto at=[&](uint64_t t){return zero+double(t)/1000;};
-    auto& o=scene.film;o.on=true;o.from=at(f.reel.from());o.cut=at(f.reel.cut());o.end=at(f.reel.end());const auto n=f.reel.at(now);
+    auto& o=scene.film;o.on=true;o.through=f.now->hero;o.from=at(f.reel.from());o.cut=at(f.reel.cut());o.end=at(f.reel.end());const auto n=f.reel.at(now);
     uint64_t t=f.reel.cut();for(size_t i=0;i<n.shot&&i<f.reel.shots().size();++i)t+=uint64_t(f.reel.shots()[i].seconds*1000);
     if(n.shot<f.reel.shots().size()){const auto& s=f.reel.shots()[n.shot];o.text=s.text;o.textAt=at(t);o.textTo=at(std::min(f.reel.end(),t+uint64_t(s.seconds*1000)));}
     if(!n.shot){o.title=f.now->title;o.sub=f.now->sub;}

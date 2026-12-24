@@ -614,6 +614,7 @@ std::vector<Setting> settings(const jobeditor::Editor& e){
         if(!known().empty()||scenejob::songAt(j,"")){const unsigned now=scenejob::songAt(j,"");std::vector<std::pair<std::string,std::string>> v{{"0","None"}};for(auto& x:known())v.push_back({std::to_string(x.id),x.title});
             r.choice("Song at the start","song",std::to_string(now),v,now?songName(now)+". Everyone hears it as the job begins.":"One of the game's own songs, for everyone as the job begins.",now>0);}
         lightRow(r,j,"");
+        if(const auto cams=jobs::opening(j);!cams.empty()){Setting s;s.look.label="The opening";s.look.value="Show it";s.help="What whoever comes to the start for the first time sees: the cameras that are linked with nothing, one after the other.";s.more="film";r.v.push_back(s);}
         r.toggle("Unhurt while you try it","unhurt",e.dryUnhurt(),"Only when you try it from here. For the others, and for you once it is published, everything hurts.");
         // Everything as it will be: only where something would come that is not there already.
         {const auto shown=e.shownNow();unsigned all=0;for(auto& o:j.objects)all+=(!o.fixed()&&!jobs::spawnBoss(o.spawn))||!o.cargo.empty()||!o.vehicle.empty();

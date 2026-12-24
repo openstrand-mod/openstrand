@@ -21,5 +21,9 @@ int main(){
         CHECK(std::fabs(r.at(1000+DarkMs+4000).u-.5)<1e-9&&r.at(1000+DarkMs+5000).is==I::Coming&&r.at(1000+2*DarkMs+5000).is==I::Over);
         r.skip(1000+DarkMs+500);CHECK(r.at(1000+DarkMs+500).is==I::Shows&&r.at(1000+2*DarkMs+500).is==I::Coming&&r.at(1000+3*DarkMs+500).is==I::Over);r.skip(1000+DarkMs+600);CHECK(r.end()==1000+2*DarkMs+500);
         Reel q({shotOf({0,0,0},0,0,a)},0);q.skip(10);CHECK(q.end()==2*DarkMs);CHECK(Reel().at(5).is==I::Over);}
+    {   // Whoever finished: from before him, his chest in the middle, out of walls, and round him without a wall being asked for more than there is.
+        const auto open=hero({10,20,5},0,[](const flycam::Vec3&,const flycam::Vec3&){return true;});CHECK(open&&open->at.at[1]>22.5&&std::fabs(open->at.pitch)<.2);const auto f=flycam::forward(open->at);CHECK(f[1]<-.8);
+        const auto last=view(*open,1);CHECK(std::hypot(last.at[0]-10,last.at[1]-20)>3&&dist(last.at,open->at.at)>1);
+        const auto wall=hero({10,20,5},0,[](const flycam::Vec3&,const flycam::Vec3& to){return to[1]<20;});CHECK(wall&&wall->at.at[1]<20);CHECK(!hero({0,0,0},0,[](const flycam::Vec3&,const flycam::Vec3&){return false;}));}
     if(failures)return 1;
     std::puts("PASS: what a job's cameras show");return 0;}

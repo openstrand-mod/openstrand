@@ -2664,7 +2664,7 @@ talkview-test: build/talkview-test
 test: talkview-test
 # What the cameras of a job show, from the first moment to the last (film.h, docs/design/film.md).
 FILM_SRC = film_test.cpp film.cpp flycam.cpp
-FILM_MUTANTS = FILM_THROUGH_WALLS FILM_SKIP_LATER
+FILM_MUTANTS = FILM_THROUGH_WALLS FILM_SKIP_LATER FILM_HERO_IN_A_WALL
 build/film-test: $(FILM_SRC) film.h shotkinds.h flycam.h ../common/test_support.h | build
 	$(CXX) $(FLAGS) $(FILM_SRC) -o $@
 film-test: build/film-test

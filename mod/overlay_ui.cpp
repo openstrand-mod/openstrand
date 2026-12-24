@@ -513,8 +513,8 @@ void drawn(Pen& p,const Scene& s,const Camera& c,float w,float h,const Fonts& f,
 void draw(const Scene& s,const Camera& c,float w,float h,const Fonts& f,double seconds){
     static double last=0;const float dt=float(std::clamp(seconds-last,0.,.1));last=seconds;
     Pen p{ImGui::GetBackgroundDrawList(),f,scale(h),w,h,seconds,dt};
-    if(!s.film.on||seconds<s.film.cut||seconds>=s.film.end)drawn(p,s,c,w,h,f,seconds);   // else the picture is the camera's, and nothing else is in it
-    film(p,s.film);}
+    const bool his=!s.film.on||seconds<s.film.cut||seconds>=s.film.end;if(his)drawn(p,s,c,w,h,f,seconds);   // else the picture is the camera's, and nothing else is in it
+    film(p,s.film);if(!his&&s.film.through){Run r=s.run;r.on=false;run(p,r,false);if(s.score.on)score(p,s.score);}}
 void drawn(Pen& p,const Scene& s,const Camera& c,float w,float h,const Fonts& f,double seconds){
     World world{p,c};
     if(c.outline)for(auto& o:world.cover.outlines())for(size_t i=0;i<o.size();++i){const auto &a=o[i],&b=o[(i+1)%o.size()];p.d->AddLine({float(a[0]),float(a[1])},{float(b[0]),float(b[1])},0xffff40ff,1);}
