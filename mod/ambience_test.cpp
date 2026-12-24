@@ -32,6 +32,9 @@ int main(){
     {Share gold{.5f,3,{1.5f,1,.4f}};CHECK(gold.sound()&&!gold.whole()&&Share{}.whole()&&!(Share{1,1,{-1,1,1}}).sound()&&!(Share{1,99,{1,1,1}}).sound()&&!(Share{1,1,{1,1,std::numeric_limits<float>::quiet_NaN()}}).sound());
      State s;float was[Floats];take(s.bytes(),was);blend(s,noon,1);dim(s.bytes(),was,1,gold);for(size_t i=0;i<s.f.size();++i){const size_t at=4*i;const float k=at>=0x5e0&&at<0x5ec?gold.tint[(at-0x5e0)/4]:at>=0x6a0&&at<0x6ac?gold.tint[(at-0x6a0)/4]:1;CHECK(near(s.f[i],light(at)?noon[i]*.5f*k:floor(at)?noon[i]*3:noon[i]));}
      State t;take(t.bytes(),was);blend(t,noon,1);dim(t.bytes(),was,1,Share{1,1,{1,1,2}});for(size_t i=0;i<t.f.size();++i)CHECK(near(t.f[i],4*i==0x5e8||4*i==0x6a8?noon[i]*2:noon[i]));}
+    // The sun somewhere else, the short way round.
+    {State s;const auto put=[&](float h,float a){s.f[Height/4]=h;s.f[Side/4]=a;};put(30,-160);stand(s.bytes(),10,170,.5f);CHECK(near(s.f[Height/4],20)&&near(s.f[Side/4],-175));put(30,-160);stand(s.bytes(),6,-160,1);CHECK(s.f[Height/4]==6&&s.f[Side/4]==-160);
+     put(30,-160);for(float bad:{0.f,-1.f,2.f}){stand(s.bytes(),6,0,bad);CHECK(s.f[Height/4]==30);}stand(s.bytes(),600,0,1);CHECK(s.f[Height/4]==30);}
     if(failures)return 1;
     std::puts("PASS: less light in the world, whatever its cycles");return 0;
 }

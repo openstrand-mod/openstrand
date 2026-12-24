@@ -20,8 +20,11 @@ enum Part : uint16_t { Day=1,Still=2,Mist=4,Ground=8,All=0xffff };
 constexpr Field Fields[]={{0x514,2,Ground},{0x51c,1,Still},{0x520,1,Ground},{0x528,1,Ground},{0x5e0,3,Day,true},{0x6a0,3,Mist,true}};
 constexpr size_t Floats=[]{size_t n=0;for(auto& f:Fields)n+=f.count;return n;}();
 // How much there is of it, 1 all, 0 none; how much more of that falls on the ground; and its colour, times which red, green and blue are taken.
-struct Share { float day=1,ground=1;float tint[3]={1,1,1};bool whole() const {return day==1&&ground==1&&tint[0]==1&&tint[1]==1&&tint[2]==1;}bool sound() const; };
+struct Share { float day=1,ground=1;float tint[3]={1,1,1};float height=0,side=0,there=0;bool whole() const {return day==1&&ground==1&&tint[0]==1&&tint[1]==1&&tint[2]==1;}bool sound() const; };
 constexpr float TintMost=4,GroundMost=20;
+// Where the sun stands: degrees over the horizon, and from which side; by how much it is there and not where the game has it. The game reads both in every frame, so shadows, sky and haze follow.
+constexpr uint64_t CycleAt=0x1ae26e0;constexpr uint16_t Height=0x840,Side=0x844;   // the blend of a cycle that has a sun: its own first, then these
+void stand(uint8_t* state,float height,float side,float part);
 void take(const uint8_t* state,float (&was)[Floats]);            // before a cycle is blended in
 // Afterwards. The game's blend is new = was + (cycle - was) * weight: what was is already as dark as it should be, so only the cycle's share is taken times the amount.
 void dim(uint8_t* state,const float (&was)[Floats],float weight,const Share&,uint16_t parts=All);

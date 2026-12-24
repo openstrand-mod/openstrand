@@ -31,6 +31,7 @@ int main(){
     {const auto h=between(Light{},night,.5);CHECK(h.stops==-1.5f&&h.over==.4f&&h.film==night.film);const auto b=between(night,Light{},.75);CHECK(b.film==night.film&&b.over>.19f&&b.over<.21f);
      Light dark=night;dark.day=.01f;CHECK(std::fabs(between(Light{},dark,.5).day-.1f)<1e-4f&&between(Light{},dark,1).day==.01f&&between(dark,Light{},1).day==1&&!same(dark,night));
      Light gold;gold.tint={1.21f,1,.25f};gold.ground=4;CHECK(std::fabs(between(Light{},gold,.5).ground-2)<1e-4f);const auto g=between(Light{},gold,.5);CHECK(std::fabs(g.tint[0]-1.1f)<1e-4f&&std::fabs(g.tint[1]-1)<1e-6f&&std::fabs(g.tint[2]-.5f)<1e-4f&&!same(gold,Light{}));
+     Light low;low.height=6;low.side=-160;low.there=1;const auto w=between(Light{},low,.25);CHECK(w.there==.25f&&w.height==6&&w.side==-160&&!same(low,Light{})&&same(between(low,Light{},1),Light{}));
      const auto m=between(night,red,.5);CHECK(m.stops==-2&&std::fabs(m.film[0]-.6f)<1e-6f);CHECK(same(between(night,red,-1),night)&&same(between(night,red,2),red));}
     {Fade f;CHECK(f.own(5));f.to(night,1000000,2);CHECK(f.own(1000000)&&f.at(2000000).stops==-1.5f&&same(f.at(3000000),night)&&same(f.at(99000000),night)&&!f.own(3000000));
      f.to(red,2000000,1);CHECK(f.at(2000000).stops==-1.5f&&same(f.at(3000000),red));                        // from where it was in that moment, not from the start
@@ -60,7 +61,7 @@ int main(){
      const auto write=[](uint64_t a,const void* p,size_t n){std::memcpy(reinterpret_cast<void*>(a),p,n);return true;};c.leave(write);CHECK(!l.frame()&&l.v[0].state==0&&same(now(),Light{}));
      l.v.clear();l.sync();CHECK(c.keep(nowUs())&&l.adds==3&&l.v.empty());c.leave(write);c.leave({});}
     {std::set<std::string> ids;for(auto& x:lightkinds::Kinds){CHECK(ids.insert(x.id).second&&lightkinds::find(x.id)==&x&&std::string(x.id)!="own"&&*x.title&&*x.what&&!same(x.light,Light{}));
-         CHECK(x.light.stops>=-6&&x.light.stops<=4&&x.light.over>=0&&x.light.over<=1&&x.light.day>0&&x.light.day<=1);for(float v:x.light.film)CHECK(v>=0&&v<=1);for(float v:x.light.tint)CHECK(v>=.05f&&v<=2);CHECK(x.light.ground>=.5f&&x.light.ground<=8);}CHECK(!lightkinds::find("noon")&&!lightkinds::find("")&&!lightkinds::find("own"));}
+         CHECK(x.light.stops>=-6&&x.light.stops<=4&&x.light.over>=0&&x.light.over<=1&&x.light.day>0&&x.light.day<=1);for(float v:x.light.film)CHECK(v>=0&&v<=1);for(float v:x.light.tint)CHECK(v>=.05f&&v<=2);CHECK(x.light.ground>=.5f&&x.light.ground<=8&&x.light.height>=0&&x.light.height<=90&&(x.light.there==0||x.light.there==1));}CHECK(!lightkinds::find("noon")&&!lightkinds::find("")&&!lightkinds::find("own"));}
     if(failures)return 1;
     std::puts("PASS: the light of a job, faded and in the game's list");return 0;
 }

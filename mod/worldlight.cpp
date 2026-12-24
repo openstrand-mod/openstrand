@@ -8,7 +8,7 @@
 #include <mutex>
 #include <stdexcept>
 namespace mod::worldlight {
-bool same(const Light& a,const Light& b){return a.stops==b.stops&&a.day==b.day&&a.ground==b.ground&&a.tint==b.tint&&a.over==b.over&&(a.over==0||a.film==b.film);}
+bool same(const Light& a,const Light& b){return a.stops==b.stops&&a.day==b.day&&a.ground==b.ground&&a.tint==b.tint&&a.over==b.over&&(a.over==0||a.film==b.film)&&a.there==b.there&&(a.there==0||(a.height==b.height&&a.side==b.side));}
 Light between(const Light& a,const Light& b,double t){
     t=std::clamp(t,0.,1.);if(t<=0)return a;if(t>=1)return b;
     const auto mix=[t](float x,float y){return float(double(x)+(double(y)-double(x))*t);};
@@ -17,6 +17,7 @@ Light between(const Light& a,const Light& b,double t){
     Light l;l.stops=mix(a.stops,b.stops);l.over=mix(a.over,b.over);l.day=times(a.day,b.day);l.ground=times(a.ground,b.ground);
     // A light with no film has no colour for one: the other's stays while it comes or goes.
     for(size_t i=0;i<3;++i){l.tint[i]=times(a.tint[i],b.tint[i]);l.film[i]=a.over==0?b.film[i]:b.over==0?a.film[i]:mix(a.film[i],b.film[i]);}
+    l.there=mix(a.there,b.there);l.height=a.there==0?b.height:b.there==0?a.height:mix(a.height,b.height);l.side=a.there==0?b.side:b.there==0?a.side:mix(a.side,b.side);   // as with a film
     return l;}
 float evenly(float part){const double p=std::clamp(double(part),0.,1.);return float(std::clamp(.5-std::sin(std::asin(1-2*p)/3),0.,1.));}   // the smoothstep, the other way round
 void Fade::to(const Light& l,uint64_t us,double seconds){from_=at(us);to_=l;since_=us;seconds_=std::max(0.,seconds);}

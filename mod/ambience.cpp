@@ -13,11 +13,19 @@ void dim(uint8_t* state,const float (&was)[Floats],float weight,const Share& sha
         float v;std::memcpy(&v,state+f.at+4*i,4);if(!std::isfinite(v))continue;
         // With the whole weight nothing is left of what was, and that may be anything: the state begins empty.
         const float kept=weight>=1?0:was[n]*(1-weight),k=f.part==Ground?share.ground:share.day*(f.colour?share.tint[i]:1);v=kept+(v-kept)*k;if(std::isfinite(v))std::memcpy(state+f.at+4*i,&v,4);}}
+void stand(uint8_t* state,float height,float side,float part){
+    if(!(part>0&&part<=1)||!(height>=-90&&height<=90)||!(side>=-360&&side<=360))return;
+    float h=0,a=0;std::memcpy(&h,state+Height,4);std::memcpy(&a,state+Side,4);if(!std::isfinite(h)||!std::isfinite(a))return;
+    float way=std::remainder(side-a,360.f);h+=(height-h)*part;a+=way*part;std::memcpy(state+Height,&h,4);std::memcpy(state+Side,&a,4);}   // the short way round
 #ifdef _WIN32
 namespace {
 using Fn=void(*)(void*,uint8_t*,float,float,const float*);
-Fn original=nullptr;bool in=false;codepatch::Group group("ambience");std::atomic<Ask> asked{nullptr};std::atomic<uint16_t> only{All};const int32_t* which=nullptr;
+Fn original=nullptr,cycles=nullptr;bool in=false;codepatch::Group group("ambience");std::atomic<Ask> asked{nullptr};std::atomic<uint16_t> only{All};const int32_t* which=nullptr;
 const detour::Spec Site{"light cycle blend",BlendAt,codepatch::Jump::R11_13,{0x4c,0x8b,0xdc,0x55,0x41,0x57,0x49,0x8d,0xab,0xe8,0xfe,0xff,0xff,0x48,0x81,0xec,0x08,0x02,0x00,0x00}};
+const detour::Spec CycleSite{"light cycle with a sun",CycleAt,codepatch::Jump::R11_13,{0x48,0x89,0x5c,0x24,0x20,0x55,0x56,0x57,0x48,0x83,0xec,0x60,0x48,0x8b,0xac,0x24,0xa0,0x00,0x00,0x00}};
+void hookCycle(void* cycle,uint8_t* state,float hour,float shafts,const float* weights){
+    wrapguard::Scope scope;cycles(cycle,state,hour,shafts,weights);const auto ask=asked.load(std::memory_order_acquire);if(!ask||!state)return;
+    const Share share=ask();if(share.there>0)stand(state,share.height,share.side,share.there);}
 void hook(void* cycle,uint8_t* state,float hour,float shafts,const float* weights){
     wrapguard::Scope scope;const auto ask=asked.load(std::memory_order_acquire);const Share share=ask?ask():Share{};
     if(share.whole()||!state||!weights){original(cycle,state,hour,shafts,weights);return;}
@@ -28,7 +36,8 @@ bool install(const discovery::Sampler& s,Ask a,std::string& why){
     asked.store(a,std::memory_order_release);if(in)return true;
     if(!s.base||codepins::buildName(s)=="xbox"){why="not looked up in this build";return false;}
     which=reinterpret_cast<const int32_t*>(uint64_t(s.base+WhichAt));
-    if(!detour::install(group,codepatch::process(),codepatch::arena(),s.base,Site,reinterpret_cast<uint64_t>(&hook),original,why))return false;
+    if(!detour::install(group,codepatch::process(),codepatch::arena(),s.base,Site,reinterpret_cast<uint64_t>(&hook),original,why)||
+       !detour::install(group,codepatch::process(),codepatch::arena(),s.base,CycleSite,reinterpret_cast<uint64_t>(&hookCycle),cycles,why)){group.restore();return false;}
     in=true;return true;}
 bool installed(){return in;}
 void parts(uint16_t p){only.store(p?p:uint16_t(All));}
