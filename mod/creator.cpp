@@ -410,7 +410,7 @@ std::vector<Part> bare(const std::string& id){
     if(id=="start:cannon"){
         std::vector<Part> l{{"start",0,0,{}}};auto shot=[&](double ahead,double aside,int turn,int strength){l.push_back({"cannon",ahead,aside,{"set strength "+std::to_string(strength)},turn});};
         shot(9,0,0,180);l.push_back({"checkpoint",165,10,{"set size 18"}});shot(172,10,60,220);l.push_back({"checkpoint",275,190,{"set size 16"}});shot(280,196,300,260);l.push_back({"finish",400,-20,{"set size 14"}});l.push_back({"",0,0,{"sel none","set mode race"}});return l;}
-    if(id=="start:train")return {{"start",0,0,{}},{"truck",12,0,{"set train 10"},0},{"checkpoint",140,30,{"set size 15"}},{"checkpoint",230,-60,{"set size 15"}},{"checkpoint",350,40,{"set size 15"}},{"finish",480,0,{"set size 25"}},{"",0,0,{"sel none"}}};
+    if(id=="start:train")return {{"start",0,0,{}},{"truck",24,14,{"set train 10"},0},{"checkpoint",140,30,{"set size 15"}},{"checkpoint",230,-60,{"set size 15"}},{"checkpoint",350,40,{"set size 15"}},{"finish",480,0,{"set size 25"}},{"",0,0,{"sel none"}}};
     if(id=="start:capture")return {{"start",-60,0,{}},{"capture",0,0,{"set size 25"}},{"shelter",0,-45,{}},{"watchtower",0,45,{}},{"storm",0,0,{"set size 150"}},{"",0,0,{"sel none","set mode race","set points 100","set minutes 10"}}};
     if(id=="start:shootout"){
         std::vector<Part> l{{"start",0,-52,{}}};

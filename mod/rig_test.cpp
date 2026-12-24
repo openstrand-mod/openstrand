@@ -55,6 +55,15 @@ int main(){
      // He walks round a hill: the shore comes round with him, a little in every frame.
      const auto hill=[](double x,double y){return std::optional<double>(100-std::hypot(x,y)*.5);};tarsea::Shore round;double last=0,most=0;for(int i=0;i<1200;++i){const double a=i*.002;const Vec3 p{std::sin(a)*20,std::cos(a)*20,90};d=round.step(1/60.,p,75,hill);
          if(d&&i>60){const double w=std::atan2(d->middle[0]-p[0],d->middle[1]-p[1]);if(i>61)most=std::max(most,std::fabs(std::remainder(w-last,6.2831853)));last=w;if(i>300)CHECK(std::fabs(std::remainder(w-a,6.2831853))<.5);}}CHECK(most<.03);}
+    // A truck drives north with its wagons behind it, his eye 10 m behind it and 4 m up: the first two are under his look and left out, the others are behind him.
+    // From the side and from the front he sees the whole train; one that was left out needs a little more to be back.
+    {const Vec3 truck{0,0,1.2},north{0,1,0},eye{0,-10,4};auto way=[&](double back,const Vec3& from){return rig::inTheWay(from,truck,{0,-back,.5},north,1);};
+     CHECK(way(6.6,eye)&&way(11.5,eye)&&!way(16.4,eye)&&!way(21.3,eye));for(double b:{6.6,11.5,16.4,21.3})CHECK(!way(b,{16,-2,4})&&!way(b,{0,10,4}));
+     const Vec3 beside{1.9,-6,.5};CHECK(!rig::inTheWay(eye,truck,beside,north,1)&&rig::inTheWay(eye,truck,beside,north,1.5));CHECK(rig::inTheWay(truck,truck,{0,-1,.5},north,1));   // an eye in the vehicle itself: nothing divides by nothing
+     // On foot: next to a wagon he sees it, also right beside its wall. Behind it, or with his eye in it, he sees himself instead. It may stand any way round.
+     const Vec3 at{0,0,.5};auto foot=[&](const Vec3& e,const Vec3& himself,const Vec3& ahead){return rig::inTheWay(e,{himself[0],himself[1],himself[2]+1.2},at,ahead,.2);};const Vec3 east{1,0,0};
+     CHECK(!foot({1.1,-4,1.8},{1.1,-1,0},north)&&!foot({4,0,2},{2,0,0},north)&&foot({-3,0,2},{2,0,0},north)&&foot({.5,-1,1.5},{.5,3,0},north));
+     CHECK(foot({1.7,-4,1.8},{1.7,1,0},east)&&!foot({0,3.4,2},{0,1.1,0},east)&&!foot({-3,0,6},{2,0,5},north));}
     if(!failures)std::puts("rig tests passed");
     return failures?1:0;
 }
