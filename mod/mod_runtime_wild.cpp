@@ -16,6 +16,7 @@
 #include "train.h"
 #include "changer.h"
 #include "scenery.h"
+#include "tarsheet.h"
 #include "scenerykinds.h"
 #include "machine.h"
 #include "truckworks.h"
@@ -36,6 +37,7 @@ constexpr double Deg=57.29577951308232;
 constexpr uint64_t StandMs=110,LightMs=700;
 constexpr double FreeLeapM=80,FreeWheels=2.5;   // what everyone has outside a run where the server's rule `powers` is on
 mod::truckworks::Want wheelsOf(double k){mod::truckworks::Want w;w.wheels=k;w.torque=k>1?std::min(3.,1+(k-1)*.5):1;w.grip=k>1?std::min(2.5,1+(k-1)*.4):1;return w;}
+mod::puppet::Transform tarPiece(const std::array<double,3>& at){mod::puppet::Transform t;t.position=at;t.rotation={1,0,0,0,1,0,0,0,1};return mod::rig::origin(t,0,0,0,0,mod::tarsheet::Scale);}   // it lies flat round its middle
 std::array<float,9> facing(double yaw){const float s=float(std::sin(yaw/Deg)),c=float(std::cos(yaw/Deg));return {c,-s,0,s,c,0,0,0,1};}   // right, forward, up; yaw clockwise from +y
 }
 struct Runtime::Wild {
@@ -54,7 +56,8 @@ struct Runtime::Wild {
     std::string cannon;std::array<double,3> cannonAt{};uint64_t loadedAt=0,firedAt=0,standsUntil=0,lightUntil=0;double fell=0;uint64_t safeParams=0;uint32_t safeBits=0;int safePins=-1;std::array<std::array<double,3>,2> muzzle{};   // the cannon he lies in; the last shot: its mouth and which way
     std::string job;uint64_t drives=0;            // whose forces and powers these are (a run's digest and number, "" none); the job's vehicle whose machine is on
     uint64_t padAt=0,gainedAt=0;bool leapt=false,flew=false;      // when a controller was last used; when he got what he has now; he has done it once: no more words about it
-    uint64_t frameAt=0;std::string said;std::optional<std::array<double,2>> look;   // where the camera looks: degrees clockwise from +y, and up
+    uint64_t frameAt=0;std::string said;bool tar=false;   // tar: the job's rises, and is drawn
+   std::optional<std::array<double,2>> look;   // where the camera looks: degrees clockwise from +y, and up
 };
 bool Runtime::wildReady(){
     if(!wild)wild=std::make_shared<Wild>();
@@ -252,7 +255,9 @@ void Runtime::wildCarry(uint64_t vehicle){
 }
 // Every frame: the machines he does not drive himself, where they are drawn now.
 void Runtime::wildOthers(){
-    if(!wild||!sampler||wild->carriers.empty())return;
+    if(!wild||!sampler)return;
+    if(wild->tar&&wild->rigs&&wild->rigApi)if(const auto* run=jobGlue?jobGlue->runner():nullptr;run&&run->job().tar.on)if(const auto me=anchorNow();me.pose.available)   // the tar, as high as it is now
+        for(auto& t:mod::tarsheet::tiles(me.pose.position[0],me.pose.position[1],run->tar().value_or(-1e4)))if(const uint64_t e=wild->rigs->entity(t.id))wild->rigApi->move(e,tarPiece(t.at));
     for(auto& [e,c]:wild->carriers){if(e==wild->vehicle)continue;
         const auto p=mod::puppet::readEntityPose(*sampler,e);if(!p.available||!p.coherent)continue;
         const auto t=mod::puppet::transform(p);const bool stands=c.at&&c.at->position==t.position&&c.at->rotation==t.rotation&&!c.wagons&&c.flame<=0&&c.flames.empty()&&c.wings==c.shown;
@@ -281,7 +286,8 @@ void Runtime::wildRigs(uint64_t now){
         if(c.wheels!=mod::forcekinds::WheelsOwn)wildNumbers(v.entity,wheelsOf(c.wheels*.1));keep[v.entity]=c;}
     if(w.vehicle&&w.parts.parts&&localVehicle.riding)keep[w.vehicle]=w.carriers[w.vehicle];   // the lab gives any vehicle parts
     for(auto k=w.works.begin();k!=w.works.end();){const uint64_t e=(k++)->first;if(e!=w.vehicle&&!keep.count(e))wildNumbers(e,mod::truckworks::Want());}
-    w.carriers=std::move(keep);if(w.carriers.empty()&&(!w.rigs||w.rigs->idle())){w.rigFirst.clear();return;}
+    w.tar=run&&run->state()==mod::jobs::State::Running&&run->job().tar.on;
+    w.carriers=std::move(keep);if(w.carriers.empty()&&!w.tar&&(!w.rigs||w.rigs->idle())){w.rigFirst.clear();return;}
     if(!w.rigs&&!w.rigTried){w.rigTried=true;
 #if defined(_WIN32) && !defined(MOD_FAKE_NETWORK)
         try{w.rigApi=mod::scenery::nativeApi(*sampler,[this]{return anchorNow().entity;},[this](const std::string& t){note(t.c_str());});w.rigApi->changed={};w.rigs.emplace(*w.rigApi);}catch(const std::exception& e){note((std::string("WILD wings and jets are not shown: ")+e.what()+"\n").c_str());}
@@ -297,6 +303,9 @@ void Runtime::wildRigs(uint64_t now){
             // Until it stands it is asked for at one place: a place that moves would begin anew every time.
             const auto first=w.rigFirst.emplace(id,at).first;if(w.rigs->entity(id))first->second=at;else c.fresh=true;
             x.at=first->second;x.box={};wants.push_back(std::move(x));}}
+    if(w.tar&&anchor.pose.available)if(const auto* k=mod::scenerykinds::find(std::string(mod::scenerykinds::Prefix)+mod::tarsheet::Piece))
+        for(auto& t:mod::tarsheet::tiles(anchor.pose.position[0],anchor.pose.position[1],run->tar().value_or(-1e4))){auto x=mod::scenery::want(t.id,*k,{0,0,0},0,0,0,true);const auto at=tarPiece(t.at);
+            const auto first=w.rigFirst.emplace(t.id,at).first;if(w.rigs->entity(t.id))first->second=at;x.at=first->second;x.box={};wants.push_back(std::move(x));}
     w.rigs->step(wants,anchor.pose.available?anchor.pose.position:std::array<double,3>{},anchor.entity,now,[this](const std::string& t){note(t.c_str());});
     for(auto i=w.rigFirst.begin();i!=w.rigFirst.end();){bool wanted=false;for(auto& x:wants)wanted|=x.id==i->first;if(wanted)++i;else i=w.rigFirst.erase(i);}
 }

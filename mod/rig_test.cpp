@@ -1,5 +1,7 @@
 // Where a machine's wings, fins and jets are (rig.h): folded against it, out to both sides, the same on both, and each piece's middle where it should be.
 #include "rig.h"
+#include "tarsheet.h"
+#include <map>
 #include "scenerykinds.h"
 #include <cmath>
 #include <cstdio>
@@ -32,6 +34,11 @@ int main(){
     for(double tilt:{10.,45.,85.}){const auto c=rig::cannon({100,200,50},90,tilt);CHECK(c.size()==2&&c[0].id=="barrel"&&c[1].id=="base");const auto& m=c[0].at;const double t=tilt*3.14159265358979/180;
         CHECK(std::fabs(m.rotation[3]-std::cos(t))<1e-5&&std::fabs(m.rotation[5]-std::sin(t))<1e-5&&std::fabs(m.rotation[4])<1e-5);const double low=m.position[2]-field::BarrelHalf*std::sin(t)-field::BarrelWide*std::cos(t);CHECK(low>50.2&&low<51.2);
         double det=0;const auto& r=m.rotation;det=r[0]*(r[4]*r[8]-r[5]*r[7])-r[1]*(r[3]*r[8]-r[5]*r[6])+r[2]*(r[3]*r[7]-r[4]*r[6]);CHECK(std::fabs(det-1)<1e-4&&c[1].at.rotation[8]==1);}
+    // The tar that rises: a sheet round him without a hole, that lies still while he walks; one that is left behind is laid again ahead, under the same name.
+    {const auto a=tarsheet::tiles(1000,-500,140);CHECK(a.size()==25);std::map<std::string,std::array<double,3>> at;for(auto& t:a)at[t.id]=t.at;CHECK(at.size()==25);
+     for(double dx:{-60.,0.,60.})for(double dy:{-40.,0.,40.}){bool under=false;for(auto& t:a)under|=std::fabs(t.at[0]-1000-dx)<=tarsheet::Wide*tarsheet::Scale/2&&std::fabs(t.at[1]+500-dy)<=tarsheet::Deep*tarsheet::Scale/2;CHECK(under);}
+     unsigned same=0,moved=0;for(auto& t:tarsheet::tiles(1040,-500,140.5)){const auto was=at[t.id];if(was[0]==t.at[0]&&was[1]==t.at[1]){++same;CHECK(std::fabs(t.at[2]-was[2]-.5)<1e-9);}else{++moved;CHECK(t.at[0]>was[0]);}}CHECK(same==20&&moved==5);
+     for(auto& t:a)CHECK(t.at[2]<=140&&t.at[2]>139.9);}
     if(!failures)std::puts("rig tests passed");
     return failures?1:0;
 }
