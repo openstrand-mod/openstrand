@@ -92,6 +92,10 @@ int main(){
      std::map<std::string,int> near;for(auto& o:d.objects)if(cargokinds::own(o.cargo)&&std::abs(o.spawn.at.z)>30)near[o.cargo]+=o.spawn.at.z<0?1:-1;CHECK(near.size()==4);for(auto& n:near)CHECK(n.second==0);
      auto shown=[&](const std::string& label){for(auto& r:creator::settings((t.e.apply("sel none",{},7),t.e)))if(r.look.label==label)return r.look.value;return std::string();};CHECK(shown("Played as")=="A shoot-out"&&shown("Teams")=="Two");
      CHECK(!t.e.apply("set points 0",{},8).ok);CHECK(t.e.apply("set mode race",{},9).ok);CHECK(!jobs::shoots(d)&&jobs::formatOf(d)==6);CHECK(!t.e.valid()&&!t.e.errors().empty()&&t.e.errors()[0].find("nothing gives points")!=std::string::npos);}   // where nobody is shot, bases and arms alone are no match
+    // A lamp shines by itself, a ruin when it is told to.
+    {Bench t;const auto shows=[&]{for(auto& r:creator::settings(t.e))if(r.look.label=="Shines")return r.look.value;return std::string("no such row");};
+     CHECK(t.e.apply("put scenery:mnmd_lght_p005 20 10 0",{},1).ok&&shows()=="Warm light"&&t.e.apply("set shine red",{},2).ok&&shows()=="Red light"&&t.e.apply("set shine off",{},3).ok&&shows()=="Off");
+     CHECK(t.e.apply("put scenery:ruin_buld_p005 60 10 0",{},4).ok&&shows()=="Off"&&t.e.apply("set shine blue",{},5).ok&&shows()=="Blue light"&&t.e.apply("put shelter 90 10 0",{},6).ok&&shows()=="no such row");}
     {Bench t;t.hand.hold("base1");t.press(&Buttons::act,t.aim(-60,0));t.hand.hold("base2");t.press(&Buttons::act,t.aim(60,0));const auto& d=t.e.draft();const auto* p=jobs::pointsOf(d);CHECK(t.refused==0&&d.areas.size()==2&&d.modes.front()==jobs::Mode::Race&&p&&p->sides==2);
      CHECK(t.e.apply("set side 4",{},7).ok&&d.areas[1].side==4&&!t.e.apply("set side 5",{},8).ok&&t.e.apply("set capture 1",{},9).ok&&!d.areas[1].capture);bool row=false;for(auto& r:creator::settings(t.e))row|=r.look.label=="Whose it is"&&r.look.value=="Purple";CHECK(row);}
     // Arms and gear: how many lie there, and when there is another; no cargo to deliver, so a job of nothing else has no goal yet.
