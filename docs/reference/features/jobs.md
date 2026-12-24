@@ -267,6 +267,7 @@ board keeps 100 players, ten shown.
 |---|---|---|
 | `jobs` | `everyone`, `members`, `owner`, `nobody` (everyone, everyone, members) | who may publish |
 | `job_actions` | `message`, `weather`, `enemies`, `boss` (boss, boss, enemies) | the highest action tier a job may use here; a job above it is refused at publish, and a runner refuses it when the server says it is above |
+| | | (what is wild in a job, its tar, powers, forces and arms, is no action: it holds for the run of whoever started it and ends with it, on every tier) |
 | `job_saves` | `on`, `off` (off everywhere) | whether actions that write the save (a catcher's crater or cleared sphere) are allowed |
 | `job_board` | `on`, `off` | boards and ranks shown |
 
@@ -294,7 +295,8 @@ track). The referee:
    corridor with its grace, the speeds, the order of stages, the time limit, the restrictions it can see in a track
    (vehicle flags, cases count as sampled). The claimed time must match the replay's within 3 s.
 2. **Compares with its own clock**: the events' arrival times must be in order and not earlier than the server's
-   start; a finish whose result arrives sooner than the route's length at 60 m/s after the start is refused.
+   start; a finish whose result arrives sooner than the route's length at 60 m/s after the start is refused. A job that makes people faster than any vehicle of the game (`mod/jobs.h` `swift`: leaps, jets, forces, a giant's legs,
+   monsters to ride) is measured at 1,000 m/s instead; tar, gates or a last one standing alone change nothing.
 3. **Compares with the relay** (under identity keys, where a relay id is an account, as for statistics): the relay's
    place of the runner, about once a second, must lie within 30 m of the track's place at the same server time for
    at least 90 % of the samples while they were on the relay; checkpoints are also stamped by the server when the relay

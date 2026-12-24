@@ -234,6 +234,10 @@ const codepins::Table& placeTable();
 std::string placeAt(const discovery::Sampler&,uint64_t entity,const Vec3& at,const std::function<void(uint64_t,const Transform*)>& set);
 // The fight's catcher actor: the catcher unit of `type` whose actor has the fight's id (0: none).
 uint64_t catcherActor(const discovery::Sampler&,uint32_t id,uint8_t type);
+// All there are now, in the same one walk through the game's actors: for whoever asks after several of them, or in every frame.
+struct CatcherSeen { uint8_t type=0;uint32_t id=0;uint64_t actor=0; };
+std::vector<CatcherSeen> catchersSeen(const discovery::Sampler&);
+uint64_t actorIn(const std::vector<CatcherSeen>&,uint32_t id,uint8_t type);
 int whaleAnchored(const discovery::Sampler&,uint64_t entity);
 
 // ---- The lab lines ----

@@ -141,7 +141,7 @@ large, up to 20 **Wagons** behind it, and **Changes shape**: **M** (left stick p
 | The camera | Mouse or right stick; the wheel, or the right stick pressed, brings it nearer to who rides |
 | Friends | Press **J** beside it to ride along. Whoever sits behind has it when the one in front gets off |
 
-Its blow throws players who stand there and knocks out enemies. Where a player **is** the monster it costs the others blood too.
+Its blow throws players who stand there and knocks out enemies. Where a player **is** the monster it costs the others blood too, and the bar at the top says to all of you how much of the monster is left. Give the others something to fight with: [arms and gear](#arms-and-gear).
 
 The shelf **Begin with** has a whole job for each: a sky race, the floor is tar, outrun the tar, ride the whale, one of you is the titan, one giant against all, cannonballs, the long train.
 

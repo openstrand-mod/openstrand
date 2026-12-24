@@ -500,15 +500,20 @@ namespace {
 template<class T> bool rdv(const discovery::Sampler& s,uint64_t at,T& v){return at&&s.read(at,&v,sizeof v);}
 std::string hexs(uint64_t v){std::ostringstream o;o<<"0x"<<std::hex<<v;return o.str();}
 }
-uint64_t catcherActor(const discovery::Sampler& s,uint32_t id,uint8_t type){
-    namespace mb=multiboss;
+std::vector<CatcherSeen> catchersSeen(const discovery::Sampler& s){
+    namespace mb=multiboss;std::vector<CatcherSeen> v;
     const auto list=census::Census::take(s,s.base);   // the actor census's one walk and bound (census.h)
     for(const auto& e:list.units()){const uint64_t u=e.address;uint64_t R=0,actors=0;uint8_t t=0xff;uint32_t pool=0;
-        if(!u||e.kind!=census::Kind::Catcher||!rdv(s,u+mb::UnitResource,R)||!rdv(s,R+mb::ResourceType,t)||t!=type)continue;
+        if(!u||e.kind!=census::Kind::Catcher||!rdv(s,u+mb::UnitResource,R)||!rdv(s,R+mb::ResourceType,t))continue;
         if(!rdv(s,u+mb::UnitPool,pool)||pool>64||!rdv(s,u+mb::UnitActors,actors)||!actors)continue;
-        for(uint32_t k=0;k<pool;++k){uint64_t a=0;uint32_t aid=0;if(rdv(s,actors+8*uint64_t(k),a)&&a&&rdv(s,a+game::GameActor::Id,aid)&&(aid&mb::NoActor)==(id&mb::NoActor))return a;}}
+        for(uint32_t k=0;k<pool;++k){uint64_t a=0;uint32_t id=0;if(rdv(s,actors+8*uint64_t(k),a)&&a&&rdv(s,a+game::GameActor::Id,id))v.push_back({t,id,a});}}
+    return v;
+}
+uint64_t actorIn(const std::vector<CatcherSeen>& v,uint32_t id,uint8_t type){
+    for(const auto& a:v)if(a.type==type&&(a.id&multiboss::NoActor)==(id&multiboss::NoActor))return a.actor;
     return 0;
 }
+uint64_t catcherActor(const discovery::Sampler& s,uint32_t id,uint8_t type){return actorIn(catchersSeen(s),id,type);}
 QuadFrame readQuadFrame(const discovery::Sampler& s,uint64_t entity,uint32_t id,const Vec3& porter,uint64_t clamp){
     namespace mb=multiboss;QuadFrame f;f.clamp=clamp;for(int i=0;i<3;++i)f.porter[i]=porter[size_t(i)];
     if(entity&&s.readStrict(entity+game::Entity::Position,f.pos,24))f.entity=true;

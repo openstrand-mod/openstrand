@@ -989,7 +989,7 @@ span from the start within 3 s, penalties added); a suspended stretch is refused
 fallback, where it is taken only where one of the job's `arena` triggers fires, ending within 30 min and 250 m (on
 the ground) of where it began, or the job is a story job's Boss Battle replay (within 30 min; its replay finishes
 only at the track's mark of the boss beaten); (2) the server's clock: the result may not arrive sooner than the line's length at 60 m/s after
-the start, nor carry a track longer than the time since, nor claim a time shorter than the line's length at 60 m/s; a
+the start, nor carry a track longer than the time since, nor claim a time shorter than the line's length at 60 m/s (1,000 m/s in a job with leaps, jets, forces, giants or monsters to ride); a
 convoy needs `team.min` players started together; (3) under identity `keys` the relay's place of the runner (once a
 second, by the relay id of their key) must lie within 30 m of the track's place at the same server time for 90 % of the
 samples, over the whole track (to the finish for a race, to the last point for a convoy member). All three: `verified`; no relay places (identity `none`, or not on the

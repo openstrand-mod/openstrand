@@ -81,6 +81,7 @@ struct Runtime::Beast {
 // The monsters of the job that somebody may lead, and those that others lead now.
 struct Runtime::BeastPack {
     struct Free { uint64_t key=0;mod::btprobe::Ref ref;bool boss=false;std::array<double,3> at{}; };std::vector<Free> all;uint64_t at=0,world=0;   // world: whose porter they were listed beside
+    std::vector<mod::bossapi::CatcherSeen> seen;     // whom the game has in this frame
     // One that nobody leads stands where the job has it, or where it was left: in every game the same place.
     struct Rest { uint64_t entity=0,frameAt=0,strands=0;std::array<double,3> at{};double yaw=0;BeastControls c;bool down=false;Afloat afloat;Saddle saddle; };std::map<uint64_t,Rest> rests;
     struct Other { AnimHeard h;int strikes=-1;AnimBind b;uint64_t entity=0,strands=0,strikeAt=0,since=0,shockAt=0;bool reaches=false,striking=false;Afloat afloat;int blow=0;std::array<double,3> struck{}; };std::map<uint64_t,Other> others;   // reaches: the titan's strands may take hold of him now
@@ -94,7 +95,7 @@ struct Runtime::BeastPack {
 // under its number, and its animations are its own.
 bool Runtime::beastAlive(uint64_t key){
     const auto* f=beastPack?beastPack->of(key):nullptr;const auto a=anchorNow();if(!f||!f->ref.entity||!a.entity||a.entity!=beastPack->world)return false;
-    if(!f->ref.actor||mod::bossapi::catcherActor(*sampler,f->ref.id,f->ref.type)!=f->ref.actor)return false;
+    if(!f->ref.actor||mod::bossapi::actorIn(beastPack->seen,f->ref.id,f->ref.type)!=f->ref.actor)return false;
     const auto r=beastPack->rests.find(key);if(r==beastPack->rests.end()||r->second.entity!=f->ref.entity)return false;
     uint64_t vt=0,owner=0;const uint64_t m=r->second.c.manager;return !m||(sampler->read(m,&vt,8)&&vt==animatorVtable&&sampler->read(m+mod::game::EntityComponent::Owner,&owner,8)&&owner==f->ref.entity);}
 // Every record's kind and value now; empty when it does not read.
@@ -131,7 +132,7 @@ void Runtime::beastStrands(uint64_t entity,uint64_t& strands){
 bool Runtime::beastThere(){
     if(!beast||!beast->ref.entity||!sampler)return false;
     auto& b=*beast;const auto a=anchorNow();if(!a.entity||a.entity!=b.world)return false;
-    if(b.ref.actor&&mod::bossapi::catcherActor(*sampler,b.ref.id,b.ref.type)!=b.ref.actor)return false;
+    if(b.ref.actor&&(b.key&&beastPack?mod::bossapi::actorIn(beastPack->seen,b.ref.id,b.ref.type):mod::bossapi::catcherActor(*sampler,b.ref.id,b.ref.type))!=b.ref.actor)return false;
     uint64_t vt=0,owner=0;return sampler->read(b.manager,&vt,8)&&vt==animatorVtable&&sampler->read(b.manager+mod::game::EntityComponent::Owner,&owner,8)&&owner==b.ref.entity;}
 std::optional<std::array<double,3>> Runtime::beastJoint(size_t j){return beast?beastJointOf(beast->ref.entity,j):std::nullopt;}
 std::optional<std::array<double,3>> Runtime::beastJointOf(uint64_t entity,size_t j){
@@ -334,6 +335,7 @@ void Runtime::beastRests(uint64_t now){
         if(!r.c.manager)continue;
         const mod::beast::Out still;for(auto& [i,q]:r.c.tells)if(i<r.c.kinds.size())beastWrite(r.c.manager,i,r.c.kinds[i],{told(TellTable[q].says,TellTable[q].k,TellTable[q].least,still)});}}
 void Runtime::beastFrame(uint64_t now){
+    if(beastPack&&sampler)beastPack->seen=beastPack->all.empty()?std::vector<mod::bossapi::CatcherSeen>():mod::bossapi::catchersSeen(*sampler);
     beastOthers(now);beastRests(now);
     if(!beast||!sampler)return;auto& b=*beast;const uint64_t us=mod::nowUs();const double dt=b.frameAt&&us>b.frameAt?std::min(.1,double(us-b.frameAt)/1e6):0;b.frameAt=us;
     if(!b.ref.entity)return;
@@ -366,13 +368,13 @@ void Runtime::tickBeasts(uint64_t now){
     if(!on){if(beast&&beast->key)beastDrop("the job is over");beastPack.reset();return;}
     if(!beastPack)beastPack=std::make_shared<BeastPack>();
     auto& p=*beastPack;const auto me=anchorNow();if(!p.all.empty())flycamReady();   // its camera takes a moment to be found
-    if(p.world!=me.entity){p.world=me.entity;p.all.clear();p.rests.clear();p.others.clear();p.rocks.clear();p.at=0;}
-    if(now>=p.at+250){p.at=now;p.all.clear();unsigned solo=0;
+    if(me.entity&&p.world!=me.entity){p.world=me.entity;p.all.clear();p.rests.clear();p.others.clear();p.rocks.clear();p.at=0;}
+    if(now>=p.at+250&&me.entity){p.at=now;p.all.clear();p.seen=mod::bossapi::catchersSeen(*sampler);unsigned solo=0;
         for(const auto& [gk,g]:spawnReg.groups()){const auto lead=g.p.options.get("lead");if(lead!="ride"&&lead!="boss")continue;
             for(size_t i=0;i<g.members.size();++i){++solo;const auto k=uint32_t(g.members[i]);const auto b=bosses.bosses().find(k);const auto f=spawnMade.fights.find(k);
                 if(b==bosses.bosses().end()||f==spawnMade.fights.end()||b->second.state!=mod::bossapi::State::Fighting||!b->second.entity)continue;
                 if(const auto z=spawnerState->optStates.find(k);z==spawnerState->optStates.end()||!z->second.asleep)continue;   // it is still rising
-                BeastPack::Free q;q.key=trapMemberKey(gk,i).value_or(solo);q.boss=lead=="boss";q.ref.kind=mod::btprobe::Kind::Catcher;q.ref.type=mod::bossapi::catcherType(b->second.kind);q.ref.id=f->second.fight.id;q.ref.entity=b->second.entity;q.ref.actor=mod::bossapi::catcherActor(*sampler,q.ref.id,q.ref.type);
+                BeastPack::Free q;q.key=trapMemberKey(gk,i).value_or(solo);q.boss=lead=="boss";q.ref.kind=mod::btprobe::Kind::Catcher;q.ref.type=mod::bossapi::catcherType(b->second.kind);q.ref.id=f->second.fight.id;q.ref.entity=b->second.entity;q.ref.actor=mod::bossapi::actorIn(p.seen,q.ref.id,q.ref.type);
                 const auto at=mod::puppet::readEntityPose(*sampler,q.ref.entity);if(!at.available||!at.coherent)continue;q.at=at.position;p.all.push_back(q);
                 auto& r=p.rests[q.key];if(r.entity!=q.ref.entity){r=BeastPack::Rest();r.entity=q.ref.entity;r.at=b->second.at;const auto& from=run->job().start.at;r.yaw=std::atan2(from.x-r.at[0],from.z-r.at[1])*Deg;   // it looks at those who begin
                     if(const auto g=groundUnder(r.at[0],r.at[1],r.at[2]+20);g.found)r.at[2]=g.z;if(!beastControls(r.entity,q.ref.type,r.c))note("BEAST its animations are not found\n");r.saddle=beastSaddle(r.entity,q.ref.type);}}}
