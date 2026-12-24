@@ -639,7 +639,7 @@ def light(p):
     p.pad('F6', 'key F6 250', 'wait 2500', expect=r'^STRANDBOX flying', capture=show); p.shot('light-day')
     p.pad('he looks at Night', 'key TAB 120', 'wait 700', *typed('night'), 'wait 1800', expect=r'^LIGHT .*building', capture=show); p.shot('light-card')
     p.pad('takes it', 'key ENTER 120', 'wait 1800', expect=r'^STRANDBOX taken: light night', capture=show); p.shot('light-taken')
-    p.pad('looks at Alarm and leaves it', 'key TAB 120', 'wait 700', *typed('alarm'), 'wait 1800', expect=r'^LIGHT .*building', capture=show); p.shot('light-alarm'); p.pad('back', 'key ESC 120', 'wait 400', 'key ESC 120', 'wait 1500', capture=show)
+    p.pad('looks at Alarm and leaves it', 'key TAB 120', 'wait 700', *typed('alarm'), 'wait 1800', expect=r'^LIGHT .*building', capture=show); p.shot('light-alarm'); p.pad('back', 'press B 120', 'wait 1800', expect=r'^LIGHT .*building', capture=show)
     at = p.mark(); p.pad('Enter: played', 'key ENTER 150', 'wait 1500', expect=r'^STRANDBOX', capture=show, stop=True); p.observe('it begins with the job', 45, show, until=r'^LIGHT .*the job: night', offset=at); p.sleep(6); p.shot('light-played')
     at = p.mark(); job('stopped', 'back'); p.observe('and is over with it', 15, show, until=r'^LIGHT stops 0 .*(the run is over|building)', offset=at); p.sleep(5); p.shot('light-over'); job('closed', 'close')
 
