@@ -319,7 +319,8 @@ std::optional<Job> parse(const std::string& s,std::string* why,bool draft){
             j.tar.ground=flag(t,"ground","tar",false);
             j.tar.spread=whole(t,"spread","tar",0,TarSpreadMax,0);if(j.tar.spread&&j.tar.spread<TarSpreadMin)bad("tar.spread is 0 or 10 to 6000 metres a minute");
             j.tar.rise=whole(t,"rise","tar",0,TarRiseMax,j.tar.ground||j.tar.spread?0:d.rise);j.tar.wait=whole(t,"wait","tar",0,TarWaitMax,d.wait);
-            if(j.tar.spread&&(j.tar.rise||j.tar.ground))bad("tar.spread goes alone");if(!j.tar.spread&&!j.tar.rise&&!j.tar.ground)bad("tar: it rises, spreads, or the ground is tar");}
+            if(j.tar.spread&&(j.tar.rise||j.tar.ground))bad("tar.spread goes alone");
+            if(!j.tar.spread&&!j.tar.rise&&!j.tar.ground)bad("tar: it rises, spreads, or the ground is tar");}
         if(v.has("powers")&&!v.get("powers").isNull()){const V& m=v.get("powers");only(m,"powers",{"leap","again","glide"});
             j.powers.leap=whole(m,"leap","powers",0,forcekinds::LeapMax,0);if(j.powers.leap&&j.powers.leap<forcekinds::LeapMin)bad("powers.leap is 0 or 10 to 1000");
             j.powers.again=whole(m,"again","powers",0,forcekinds::AgainMax,0);j.powers.glide=flag(m,"glide","powers",false);if(!j.powers.leap)j.powers.again=0;}
