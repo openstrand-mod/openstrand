@@ -74,6 +74,20 @@ bool category(const Reader& r,uint64_t reg,uint8_t cat,uint16_t& a38,uint16_t& a
     a38=a3A=0;
     const uint64_t e=regFind(r,reg,RegCatCount,RegCatList,cat);
     return e&&rd(r,e+CatAttack,a38)&&rd(r,e+CatAttackAlt,a3A);}
+bool attackListed(const Reader& r,uint64_t reg,uint16_t attack){
+#ifdef MUTANT_SHOTSYNC_ATTACK_LISTED
+    (void)r;(void)reg;return attack!=0;
+#else
+    int32_t n=0;
+    if(!attack||!reg||!rd(r,reg+RegAttackCount,n)||n<=0||n>4096)return false;
+    const uint64_t list=q(r,reg+RegAttackList);
+    if(!list)return false;
+    for(int32_t i=0;i<n;++i){
+        const uint64_t e=q(r,list+8ull*unsigned(i));uint16_t k=0;
+        if(e&&rd(r,e+EntryKey,k)&&k==attack)return true;}
+    return false;
+#endif
+}
 shotrules::IdCheck weaponCheck(const Reader& r,uint64_t reg,uint8_t id){
     shotrules::IdCheck c;const uint64_t w=regFind(r,reg,RegWeaponCount,RegWeaponList,id);
     c.listed=w!=0;
@@ -139,7 +153,7 @@ Prepared prepare(const Reader& r,const Shot& s,const double (&origin)[3],const P
     Prepared p;
     shotrules::AdmitIn a;
     a.on=in.on;a.dummyKnown=in.dummy!=0;a.haveBody=in.haveBody;a.bodyToUsM=in.bodyToUsM;a.originToBodyM=in.originToBodyM;
-    a.attackOk=shotrules::attackAllowed(s.attack,nullptr);a.speed=s.speed;a.setRoom=in.setRoom;a.duplicate=in.duplicate;a.ageMs=in.ageMs;
+    a.attackOk=shotrules::attackAllowed(s.attack,nullptr)&&attackListed(r,in.registry,s.attack);a.speed=s.speed;a.setRoom=in.setRoom;a.duplicate=in.duplicate;a.ageMs=in.ageMs;
     const uint8_t d1=shotrules::maskD1(s.recD1);
     uint16_t a38=0,a3A=0;
     const bool listed=s.rec5A&&category(r,in.registry,s.rec5A,a38,a3A);

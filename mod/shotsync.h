@@ -31,7 +31,7 @@ using Reader=samdamage::Reader;
 // ---- The game (RVAs of build 13300582; the atlas and the pins above each are in game_offsets.md) ----------------------------------
 constexpr uint64_t RvaEnqueue=0x2916860,RvaCreate=0x294AD40,RvaBulletA=0x2912120,RvaBulletB=0x2912380,RvaHitProc=0x291CBC0,RvaBtReact=0x2992D80,
     RvaBtReturn=0x291D653,RvaRegGlobal=0x7BEB0F8,RvaSysGlobal=0x7BEB108,RvaPlayerVtable=game::DSPlayerEntity::Vtable;
-constexpr uint64_t RegDummy=0x5D718,RegWeaponCount=0x10,RegWeaponList=0x18,RegMagCount=0x20,RegMagList=0x28,RegCatCount=0x30,RegCatList=0x38,EntryKey=0x20,
+constexpr uint64_t RegDummy=0x5D718,RegWeaponCount=0x10,RegWeaponList=0x18,RegMagCount=0x20,RegMagList=0x28,RegCatCount=0x30,RegCatList=0x38,RegAttackCount=0x60,RegAttackList=0x68,EntryKey=0x20,
     CatAttack=0x38,CatAttackAlt=0x3A,WeaponChild=0x80,ChildCount=0x90,ChildList=0x98;
 // Owner chain (Sam at +0x300, its instance at +0x338), the inventory slot (size, id, param), magazines, the record's fields.
 constexpr uint64_t RotationAt=0x18;   // the shot's rotation after its 24-byte root in a wire block
@@ -49,6 +49,9 @@ extern const codepins::Table Pins;   // everything else the replay and the judge
 uint64_t registryOf(const Reader&,mod::ImageBase base);                       // [base+RegGlobal]: the weapon, magazine and category registry (0: unreadable)
 uint64_t dummyOf(const Reader&,uint64_t registry);                      // the bullet system's dummy owner entity, 0 when unknown
 bool category(const Reader&,uint64_t registry,uint8_t cat,uint16_t& at38,uint16_t& at3A);   // the registry lists it, with both attack words readable
+// The registry has what this attack does (its DSAttackParameter). The game looks it up for every bullet (0x2925630), takes whatever lies before the list when it is not there, and a bullet
+// without one ends the game when it hits anybody (live 2026-12-25): a round from another player's game is never replayed without this check.
+bool attackListed(const Reader&,uint64_t registry,uint16_t attack);
 shotrules::IdCheck weaponCheck(const Reader&,uint64_t registry,uint8_t id);
 shotrules::IdCheck magazineCheck(const Reader&,uint64_t registry,uint8_t id);
 // 0: not ours; 1: the record's owner is our Sam; 2: an object whose +0x300 is our Sam (a weapon instance); 3: a weapon entity whose instance's (+0x338) +0x300 is.
@@ -71,7 +74,7 @@ struct Prepared {
 };
 struct PrepareIn {uint64_t registry=0,dummy=0;bool muzzle=true,sound=true;bool haveBody=true;double bodyToUsM=0,originToBodyM=0;bool setRoom=true,duplicate=false;double ageMs=0;bool on=true;};
 // Every refusal of shotrules::admit, with the registry's checks (the category listed, the ids listed); the weapon and magazine fall back to
-// 0 (the bullet still flies). The attack registry is not read: an id above 0x18C is never replayed.
+// 0 (the bullet still flies). An attack the registry does not list, or one above 0x18C, is never replayed.
 Prepared prepare(const Reader&,const shotrules::Shot&,const double (&origin)[3],const PrepareIn&);
 // ---- The judges (worker threads; pure over a Reader) ----------------------------------------------------------------------------------
 struct BulletFacts {bool replay=false,ownerDummy=false,ourSam=false;uint64_t ref=0,owner=0;uint8_t kind=0;uint64_t who=0;};
