@@ -225,6 +225,8 @@ Api nativeApi(discovery::Sampler& s){
         for(float x:w)if(!std::isfinite(x)||std::fabs(x)>30.0f)return false;
         const float lin[3]={v[0],v[1],v[2]},ang[3]={w[0],w[1],w[2]};
         reinterpret_cast<void(*)(uint32_t,const float*,const float*)>(b+SetVel)(id,lin,ang);return true;};
+    api.bodyOf=[=](uint64_t e,uint8_t kind)->std::optional<Body>{
+        uint32_t id=0;uint64_t motion=0;Body out;if(!api.bodyPinned||!api.alive(e,kind)||!findBody(e,kind,id,motion)||!readMotion(motion,out))return std::nullopt;return out;};
     api.detach=[=](int h,bool live){
         auto* sl=slotOf(h);if(!sl)return;
         InBuf* ib=bufOf(sl->block);ib->on=0;

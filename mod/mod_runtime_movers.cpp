@@ -21,9 +21,10 @@ bool same(const mod::puppet::Transform& a,const mod::puppet::Transform& b){
     return true;}
 }
 struct Runtime::Movers {
-    struct One { mod::movekinds::Moves moves;mod::motion::Motion motion;mod::motion::Piece piece;mod::motion::Told told;mod::puppet::Transform is;bool lab=false,known=false;double from=0;uint64_t entity=0;std::vector<uint64_t> bodies;
+    struct One { mod::movekinds::Moves moves;mod::motion::Motion motion;mod::motion::Piece piece;mod::motion::Told told;mod::puppet::Transform is,was;bool lab=false,known=false,went=false;double from=0;uint64_t entity=0;std::vector<uint64_t> bodies;
         bool has(uint64_t body) const {return std::find(bodies.begin(),bodies.end(),body)!=bodies.end();} };
     std::map<std::string,One> all;bool carry=true;std::string on;uint64_t tracedAt=0,traceUntil=0;unsigned moved=0;
+    std::vector<mod::motion::Vec3> carsAt;std::map<uint64_t,mod::motion::Vec3> cars;                               // vehicles that stand on one, and how fast it went under them
     double at=0;uint64_t thrownAt=0,leftAt=0;mod::motion::Vec3 speed{};      // when the pieces were moved last; when one threw him; when he left the ground of one, and how fast that went
     uint64_t run=0;std::optional<double> clock;std::set<std::string> shown;double shownFrom=0;   // the run these belong to, by when it began; the run's clock against the counter; what a builder has chosen, which moves for him, and since when
 };
@@ -53,6 +54,19 @@ void Runtime::moversWant(std::vector<mod::scenery::Want>& wants,const mod::jobs:
                 m.piece.foot={(w.box[0]+w.box[3])/2,(w.box[1]+w.box[4])/2,w.box[5]-k.h*.1};m.piece.yaw=std::atan2(double(w.at.rotation[3]),double(w.at.rotation[4]))*57.29577951308232;break;}}
         if(!m.entity&&t>=0&&!m.lab)m.is=mod::motion::place(m.motion,m.piece,mod::motion::along(m.motion,t,m.told));   // it comes into sight where it is by now
         w.at=m.is;w.moving=true;for(auto& s:shining)if(s.id==w.id)s.at=m.is;}}
+// Another player is shown some moments late, and what he stands on has gone on since: he would stand beside it. Where he is on it now, if that is what he stood on.
+mod::puppet::Transform Runtime::moversOn(const mod::puppet::Transform& at,uint64_t player,double lateMs){
+    if(!movers||movers->all.empty()||!scenerySet)return at;
+    auto& v=*movers;const double run=moversTime();if(run<0)return at;
+    const auto* s=shownOf(player);const double late=(lateMs+(s?double(s->render.delayMs):0))/1e3;const auto ray=rays();if(!ray)return at;
+    for(auto& [id,m]:v.all){
+        if(!m.entity||m.lab)continue;
+        const auto was=mod::motion::place(m.motion,m.piece,mod::motion::along(m.motion,std::max(0.,run-late),m.told));if(same(was,m.is))continue;
+        const auto on=mod::motion::carried(was,m.is,at);const auto& p=on.position;
+        mod::motion::Vec3 mid=m.piece.foot;mid[2]+=m.piece.size[2]*.5;mid=mod::motion::carried(m.piece.at,m.is,mid);
+        if(std::hypot(mid[0]-p[0],mid[1]-p[1],mid[2]-p[2])>.5*std::hypot(m.piece.size[0],m.piece.size[1],m.piece.size[2])+2)continue;
+        const auto h=ray({p[0],p[1],p[2]+.6},{p[0],p[1],p[2]-.8},mod::groundz::WalkLayer);if(h)for(auto& x:*h)if(m.has(x.body))return on;}
+    return at;}
 void Runtime::moversFrame(){
     if(!movers||movers->all.empty()||!scenerySet||!sampler)return;
     using mod::motion::Vec3;auto& v=*movers;const uint64_t now=mod::nowMs(),me=anchorNow().entity;const double fine=double(mod::nowUs())/1e6,dt=v.at>0?std::clamp(fine-v.at,.002,.2):0;v.at=fine;
@@ -76,10 +90,10 @@ void Runtime::moversFrame(){
         if(top){under=top->body;for(auto& [id,m]:v.all)if(m.has(under))on=id;}}
     std::optional<mod::motion::Bump> hit;std::string by;
     for(auto& [id,m]:v.all){
-        if(!m.entity)continue;
+        m.went=false;if(!m.entity)continue;
         const auto to=mod::motion::place(m.motion,m.piece,part(id,m));if(same(to,m.is)){if(id==on)v.speed={};continue;}
         const auto was=m.is;if(!scenerySet->carry(id,to))continue;
-        m.is=to;++v.moved;if(!his||!v.carry)continue;
+        m.is=to;m.was=was;m.went=true;++v.moved;if(!his||!v.carry)continue;
         if(id==on){const auto before=p;who=mod::motion::carried(was,to,who);if(dt>0)for(size_t i=0;i<3;++i)v.speed[i]=(p[i]-before[i])/dt;v.leftAt=now;continue;}
         // Does it come at him? Only one that is near enough is asked.
         Vec3 mid=m.piece.foot;mid[2]+=m.piece.size[2]*.5;mid=mod::motion::carried(m.piece.at,to,mid);
@@ -95,10 +109,41 @@ void Runtime::moversFrame(){
             if(hit){const Vec3 a{p[0],p[1],p[2]+.9},z{p[0]+hit->by[0]*1.5,p[1]+hit->by[1]*1.5,p[2]+.9};const auto h=ray(a,z,mod::groundz::WalkLayer);bool free=true;if(h)for(auto& x:*h){bool its=false;for(auto& [id,m]:v.all)its|=id==by&&m.has(x.body);free&=its;}
                 if(free)for(size_t i=0;i<2;++i)p[i]+=hit->by[i];}
             if(!same(who,first))passengerApi.exactSeat(me,who);}}
+    if(v.carry)moversVehicles(dt);
     if(on!=v.on){v.on=on;note(("MOVES he stands on "+(on.empty()?std::string("nothing that moves"):on)+"\n").c_str());}
     if(now<v.traceUntil&&now>=v.tracedAt+100){v.tracedAt=now;std::ostringstream s;s<<std::fixed<<std::setprecision(3)<<"MOVES at "<<fine<<" run "<<run<<" sam "<<p[0]<<" "<<p[1]<<" "<<p[2]<<" on "<<(on.empty()?"-":on)<<(hit?hit->thrown?" thrown":" pushed":"");
         for(auto& [id,m]:v.all)s<<" "<<id<<" "<<m.is.position[0]<<" "<<m.is.position[1]<<" "<<m.is.position[2];
+        for(auto& c:v.carsAt)s<<" car "<<c[0]<<" "<<c[1]<<" "<<c[2];
         s<<" moved "<<v.moved<<"\n";note(s.str().c_str());}
+}
+// The vehicle he drives and those of the job: what stands on a piece gets its speed, in every frame. To the physics the floor stands still, so left to itself a truck stays behind.
+void Runtime::moversVehicles(double dt){
+    auto& v=*movers;bool any=!v.cars.empty();for(auto& [id,m]:v.all)any|=m.went;
+    if(!any||!(dt>0))return;
+    std::map<uint64_t,std::pair<uint8_t,bool>> cars;const uint64_t now=mod::nowMs();                                            // kind, driven
+    for(auto& [id,j]:jobVehicles)if(j.entity&&j.there){const mod::vehiclekinds::Kind* k=nullptr;if(jobGlue&&jobGlue->runner())for(auto& o:jobGlue->runner()->job().objects)if(o.id==id)k=mod::vehiclekinds::find(o.vehicle);if(k)cars[j.entity]={k->kind,false};}
+    if(localVehicle.riding&&localVehicle.entity&&localVehicle.at+1500>now)cars[localVehicle.entity]={localVehicle.kind,true};
+    for(auto i=v.cars.begin();i!=v.cars.end();)if(cars.count(i->first))++i;else i=v.cars.erase(i);
+    if(cars.empty()||!driveReady()||!driveApi->bodyOf||!driveApi->setOwn||!driveApi->pose||!liveWriteReady())return;
+    const auto ray=rays();if(!ray)return;
+    v.carsAt.clear();
+    for(auto& [e,what]:cars){
+        const auto pose=driveApi->pose(e);if(!pose)continue;
+        const auto& p=pose->position;const Movers::One* on=nullptr;
+        const auto h=ray({p[0],p[1],p[2]+.6},{p[0],p[1],p[2]-1.2},mod::groundz::WalkLayer);const mod::groundz::Hit* top=nullptr;if(h)for(auto& x:*h){bool its=false;for(auto& [id,m]:v.all)its|=m.has(x.body);if(its&&(!top||x.at[2]>top->at[2]))top=&x;}   // (its own body is met as well)
+        if(top)for(auto& [id,m]:v.all)if(m.has(top->body))on=&m;
+        if(on)v.carsAt.push_back(p);
+        const auto had=v.cars.find(e);if(!on){if(had!=v.cars.end())v.cars.erase(had);continue;}
+        mod::motion::Vec3 floor{};double turning=0;
+        if(on->went){const auto to=mod::motion::carried(on->was,on->is,p);for(size_t i=0;i<3;++i)floor[i]=(to[i]-p[i])/dt;
+            mod::puppet::Transform t;t.position=p;t.rotation=pose->rotation;const auto n=mod::motion::carried(on->was,on->is,t);double a=std::atan2(n.rotation[3],n.rotation[4])-std::atan2(pose->rotation[3],pose->rotation[4]);a=std::remainder(a,6.283185307179586);turning=-a/dt;}
+        const auto body=driveApi->bodyOf(e,what.first);const bool parked=!what.second;const mod::motion::Vec3 last=had==v.cars.end()?mod::motion::Vec3{}:had->second;
+        if(!on->went&&last==mod::motion::Vec3{}){if(had==v.cars.end())note("MOVES a vehicle stands on it\n");v.cars[e]=floor;continue;}
+        mod::motion::Vec3 have{};std::array<float,3> w{};if(body){for(size_t i=0;i<3;++i)have[i]=double(body->vel[i]);w=body->ang;}
+        const auto to=mod::motion::ferried(have,last,floor,{double(pose->rotation[3]),double(pose->rotation[4]),double(pose->rotation[5])},parked);
+        if(parked)w={0,0,float(turning)};else w[2]+=float(turning);
+        if(had==v.cars.end())note("MOVES a vehicle stands on it\n");
+        driveApi->setOwn(e,what.first,{float(to[0]),float(to[1]),float(to[2])},w);v.cars[e]=floor;}
 }
 // The lab: `scenery moves ID slide|round AHEAD SIDE UP TURN up|ahead|side middle|left|right|front|back SECONDS WAIT AFTER [told]` (decimetres), `scenery moves ID off`,
 // `scenery tell ID`, `scenery ride on|off` (whether who stands on one is taken along), `scenery watch MS`.

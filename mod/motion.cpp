@@ -117,4 +117,9 @@ std::optional<Bump> bump(const puppet::Transform& was,const puppet::Transform& i
         for(size_t i=0;i<2;++i)b.by[i]=-way[i]*std::min(push,flat+BodyMetres);
         worst=b;}
     return worst;}
+Vec3 ferried(const Vec3& now,const Vec3& last,const Vec3& floor,const Vec3& nose,bool parked){
+    Vec3 v=floor;if(parked)return v;
+    const double on=(now[0]-last[0])*nose[0]+(now[1]-last[1])*nose[1]+(now[2]-last[2])*nose[2];
+    for(size_t i=0;i<3;++i)v[i]+=nose[i]*on;
+    return v;}
 }

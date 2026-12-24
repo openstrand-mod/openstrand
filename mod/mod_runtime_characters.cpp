@@ -111,7 +111,7 @@ void Runtime::tickCharacters(const mod::puppet::Anchor& anchor,bool event,uint64
 #endif
         if(riding&&!mount&&!seat&&!beastPack){st.glides.erase(a.player);continue;}   // no vehicle of theirs drawn here: placed in the tick, as before (a monster that is not here: along his line)
         auto& g=st.glides[a.player];g.mount=mount.has_value();g.ride=!mount&&seat.has_value();
-        if(mount){g.place=mod::glide::Places();a.at=*mount;}else if(seat)a.at=*seat;else{g.place.push(t,a.at);a.at=g.place.at(shownAt);}
+        if(mount){g.place=mod::glide::Places();a.at=*mount;}else if(seat)a.at=*seat;else{g.place.push(t,a.at);a.at=moversOn(g.place.at(shownAt),a.player,st.delay.ms());}
         g.packRel=packAgainst(a.player,st.bodies->shownEntity(a.player));}
     for(auto it=st.glides.begin();it!=st.glides.end();){bool here=false;for(const auto& a:asked)here|=a.player==it->first;if(here)++it;else it=st.glides.erase(it);}
     st.tickAt=now;st.armed=!ctx.stopped&&!away;
@@ -165,7 +165,7 @@ void Runtime::charactersFrame(bool mounted){
         mod::puppet::Transform at;
         if(g.mount){const auto* s=shownOf(player);const auto seat=s?mountOf(*s):std::nullopt;if(!seat)continue;at=*seat;}
         else if(g.ride){const auto* s=shownOf(player);mod::puppet::Transform exact;const auto seat=s?riderAt(player,s->render.state,false,&exact):std::nullopt;if(!seat)continue;at=*seat;meterRider(body,exact);}
-        else at=g.place.at(shownAt);
+        else at=moversOn(g.place.at(shownAt),player,st.delay.ms());
         g.packRel=packAgainst(player,body);
         if(!st.bodies->follow(player,at))continue;
         const uint64_t carrier=charCarrierOf(player);
@@ -201,7 +201,7 @@ void Runtime::othersGlide(const mod::puppet::Anchor& anchor,bool stopped){
 #endif
         if(riding&&!mount&&!seat&&!beastPack)continue;   // no vehicle of theirs drawn here: driven to their place in the tick, as before
         auto& g=st.glides[w.key];here.insert(w.key);g.mount=mount.has_value();g.ride=!mount&&seat.has_value();
-        if(mount){g.place=mod::glide::Places();g.shown=*mount;}else if(seat)g.shown=*seat;else{g.place.push(t,*w.goal);g.shown=g.place.at(shownAt);}
+        if(mount){g.place=mod::glide::Places();g.shown=*mount;}else if(seat)g.shown=*seat;else{g.place.push(t,*w.goal);g.shown=moversOn(g.place.at(shownAt),w.key,st.delay.ms());}
         w.goal=&g.shown;   // the pointer stays valid until drive() returns (others.h Want)
         const uint64_t body=otherBodies->entity(w.key);
         g.packRel=packAgainst(w.key,body);
@@ -222,7 +222,7 @@ void Runtime::othersFrame(bool mounted){
         mod::puppet::Transform at;
         if(g.mount){const auto* s=shownOf(key);const auto seat=s?mountOf(*s):std::nullopt;if(!seat)continue;at=g.shown=*seat;}
         else if(g.ride){const auto* s=shownOf(key);mod::puppet::Transform exact;const auto seat=s?riderAt(key,s->render.state,true,&exact):std::nullopt;if(!seat)continue;at=*seat;meterRider(body,exact);}
-        else at=g.place.at(shownAt);
+        else at=moversOn(g.place.at(shownAt),key,st.delay.ms());
         g.packRel=packAgainst(key,body);
         if(!otherBodies->follow(key,at))continue;
         if(g.packRel&&stacks)stacks->follow(key,mod::carryplace::compose(at,*g.packRel));}

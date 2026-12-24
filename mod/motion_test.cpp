@@ -77,5 +77,7 @@ int main(){
         b.position={3,0,0};h=bump(a,b,he,dt,wall(9.9,0,2));CHECK(h&&h->thrown&&near(h->speed[0],ThrowMost));
         // Wholly past him within one frame: he is pushed as if it were just before him, not left behind it.
         b.position={.6,0,0};h=bump(a,b,he,dt,wall(10.3,0,2));CHECK(h&&h->thrown);}
+    {   // a truck on a ferry: parked it goes as the floor does; driven it keeps its own speed the way it points, and is not left behind to the side
+        CHECK(ferried({1,2,3},{0,0,0},{5,0,1},{0,1,0},true)==(Vec3{5,0,1}));const auto d=ferried({5-.2,8,1},{5,0,1},{5.5,0,1},{0,1,0},false);CHECK(near(d[0],5.5)&&near(d[1],8)&&near(d[2],1));}
     if(failures)return 1;
     std::puts("PASS: scenery that moves, and who stands on it");return 0;}

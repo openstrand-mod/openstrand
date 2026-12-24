@@ -657,6 +657,35 @@ def night(p):
     p.pad('on his way', 'key W+SHIFT 9000', 'wait 500'); p.shot('night-way')
     p.command('stopped', 'puppet.job', ['edit', 'back'], r'^STRANDBOX ', capture=show, kind='native'); p.command('closed', 'puppet.job', ['edit', 'close'], r'^STRANDBOX ', capture=show, kind='native')
 
+def course(p):
+    """"Obstacle course", found by its name and placed: looked at from the air while its parts move, then played: up with the lift, and on from there on his feet as far as he gets."""
+    import re
+    from pathlib import Path
+    show = r'^(STRANDBOX|MOVES (?:he|b|\S+ throws)|JOB state|GODMODE) '; which = re.findall(r'\{"(start:\w+)",', (Path(__file__).resolve().parents[3] / 'mod/creator.cpp').read_text()).index('start:course')
+    p.ride('goto', *OUTDOORS); p.command('nobody dies on this one', 'puppet.cargo', ['godmode', 'on'], r'^GODMODE', capture=show, stop=False)
+    p.command('a new draft', 'puppet.job', ['edit', 'new'], r'^STRANDBOX new', capture=show, kind='native')
+    p.pad('F6: the catalogue', 'key F6 250', 'wait 4500', *(('press RIGHT 150', 'wait 330') * which), 'wait 400', expect=r'^STRANDBOX flying', capture=show, stop=True); p.shot('course-card')
+    p.pad('in the hand', 'press A 150', 'wait 700', 'key E 3500', 'look 0 -1 420', 'wait 1500'); p.shot('course-hand')
+    p.pad('placed', 'press A 150', 'wait 7000', expect=r'^STRANDBOX put start ', bad=r': refused', capture=show, stop=True); p.shot('course-air'); p.sleep(2); p.shot('course-air2')
+    at = p.mark(); p.pad('played', 'press START 150', 'wait 16000', expect=r'^JOB state held -> running', capture=show, stop=True); p.shot('course-start')
+    p.pad('to the lift', 'key W 3400', 'wait 300'); p.shot('course-lift'); p.observe('he is on it', 20, show, until=r'^MOVES he stands on o\d+', offset=at, stop=False)
+    for n in range(6): p.sleep(1.6); p.shot(f'course-up{n}')
+    p.command('stopped', 'puppet.job', ['edit', 'back'], r'^STRANDBOX ', capture=show, kind='native'); p.command('closed', 'puppet.job', ['edit', 'close'], r'^STRANDBOX ', capture=show, kind='native')
+
+def moving(p):
+    """The shelf Moving: every card of it placed on its own and looked at twice, a moment apart, so that one sees it move."""
+    import re
+    from pathlib import Path
+    show = r'^(STRANDBOX|MOVES) '; src = (Path(__file__).resolve().parents[3] / 'mod/creator.cpp').read_text(); cards = re.findall(r'\{"scene:(\w+)",[^\n]*"Moving"\}', src)
+    shelf = [x for x in re.findall(r'\{"([\w ]+)",\w+,\w+,0\}', src[src.index('std::vector<overlay::Shelf> s{'):])].index('Moving')
+    p.ride('goto', *OUTDOORS)
+    for n, card in enumerate(cards):
+        p.command('a new draft', 'puppet.job', ['edit', 'new'], r'^STRANDBOX new', capture=show, kind='native')
+        p.pad('up' if n else 'F6', *(('key F6 250', 'wait 2500', 'press B 120', 'wait 300', 'key E 2600', 'look 0 -1 300') if not n else ()), 'press BACK 120', 'wait 500', *(('press RB 160', 'wait 340') * (shelf if not n else 0)), *(('press RIGHT 160', 'wait 340') * n), 'wait 300', capture=show, stop=True)
+        if n in (0, 4): p.shot('moving-shelf%d' % n)
+        p.pad(card, 'press A 120', 'wait 900', 'press A 150', 'wait 3500', expect=r'^STRANDBOX put ', bad=r': refused', capture=show); p.shot(f'moving-{card}0'); p.sleep(2.2); p.shot(f'moving-{card}1')
+    p.command('closed', 'puppet.job', ['edit', 'close'], r'^STRANDBOX ', capture=show, kind='native')
+
 def everything(p):
     # All of the job stands there while it is built: enemies asleep, cargo, a vehicle; one moved goes along; off, and all of it is gone.
     import re
@@ -1043,6 +1072,8 @@ STEPS = [('clear', 'native', 'the game\'s HUD gone while he builds, its notices 
          ('songs', 'native', 'the songs, heard in the catalogue, placed, and played with the job', songs),
          ('light', 'native', 'the light of a job: seen on its card, taken, played in, and gone with the job', light),
          ('night', 'native', 'a whole job at night: lamps that shine while it is built and while it is played', night),
+         ('course', 'native', 'the obstacle course: placed, seen moving from the air, and played: he rides up with the lift', course),
+         ('moving', 'native', 'everything on the shelf Moving, each looked at twice', moving),
          ('buildings', 'native', 'every kind of building, each on its ground, looked at and taken down', buildings),
          ('scenery', 'native', 'the game\'s own ruins, tents and wrecks at will', scenery),
          ('pieces', 'native', 'the scenery by its cards: seen in the hand, placed, moved, a camp and a street', pieces),

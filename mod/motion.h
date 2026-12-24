@@ -14,6 +14,9 @@ using Vec3=std::array<double,3>;
 struct Piece { puppet::Transform at;Vec3 foot{};double yaw=0;Vec3 size{}; };
 // One that moves only when it is told: since when it is on its way there or back (seconds of the run), and how far it was then.
 struct Told { bool there=false;double since=-1e9,part=0; };
+// A vehicle on a piece that goes at `floor` metres a second there and turns at `turning` radians a second: the velocity it is given. `now`: what it has; `last`: what the floor had
+// a moment ago. Its own rolling, the way it points, stays its own; to the side it goes with the floor. parked: all of it goes with the floor.
+Vec3 ferried(const Vec3& now,const Vec3& last,const Vec3& floor,const Vec3& nose,bool parked);
 double along(const Motion&,double t,const Told& told={});          // Slide: 0 at its place, 1 there. Round: how many times `turn`
 // It is told at t. A slide goes there, rests `wait` seconds and comes back; told while it rests, it rests as long again; told on its way back, it turns round. With no
 // `wait` it stays there, and is told to come back. One on its way there goes on, whoever else tells it. Round: it goes on for `wait` seconds, with 0 until it is told again.

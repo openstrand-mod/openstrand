@@ -87,7 +87,8 @@ JOBS['night'] = job('Smoke night', format=6, checkpoints=[dict(id='c1', name='En
 SLAB = 'scenery:mnmd_road_p012'                       # ten metres of road, 40 cm thick
 JOBS['moves'] = job('Smoke moves', format=6, checkpoints=[dict(id='c1', name='End', at=at(0, 900), radius=10)], areas=[dict(id='z1', circle=dict(at=at(0, 60), radius=9))],
                     objects=[dict(id='p1', asset=SLAB, at=at(22, 4), lift=40, moves={'as': 'slide', 'on': 160, 'seconds': 5, 'wait': 2}), dict(id='p2', asset=SLAB, at=at(-22, 4), lift=30, moves={'as': 'slide', 'up': 80, 'seconds': 4}),
-                             dict(id='b1', asset='scenery:mnmd_beam_b009_c005', at=at(0, -34), lift=14, moves={'as': 'round', 'seconds': 5})],
+                             dict(id='b1', asset='scenery:mnmd_beam_b009_c005', at=at(0, -34), lift=-8, moves={'as': 'round', 'seconds': 5}),
+                             dict(id='p3', asset='scenery:mnmd_road_b006_c002', at=at(-60, 10), lift=20, moves={'as': 'slide', 'on': 150, 'seconds': 8, 'wait': 4, 'after': 25}), dict(id='car', asset='truck', at=at(-60, 10, 3), yaw=90)],
                     triggers=[dict(id='t1', when=dict(enter='z1'), once=False, every=1, do=[dict(move=['p2'])])], stages=[dict(id='s1', objectives=[dict(reach=['c1'], order=True, by='any')])])
 JOBS['giant'] = job('Smoke giant', format=5, modes=['race'], powers=dict(leap=0, size=60, giant=500), checkpoints=[], restrictions=[dict(rule='no_death', on='fail')],
                     stages=[dict(id='s1', objectives=[dict(outlast=True)])])
@@ -641,10 +642,16 @@ def moves():
     ride = [a[2] - a[5] for a in way[0]]; went = max(a[5] for a in way[0]) - min(a[5] for a in way[0]) if way[0] else 0
     report['moves'] = dict(went=round(went, 2), apart=[round(max(apart), 3), len(apart)] if apart else None, slipped=round(max(ride) - min(ride), 3) if ride else None)
     check('it_goes', went > 14); check('at_the_same_place', len(apart) > 3 and max(apart) < .5); check('he_goes_with_it', bool(ride) and max(ride) - min(ride) < .3)
-    stand(0, -22, 4, 5.5); time.sleep(5); goto(1, 0, 60, 4); check('told_in_both', bool(both(r'^MOVES p2 is told to go', 25, m))); time.sleep(1.5); look_at(1, X - 22, Y + 4, 'moves-lift', 30, 6); time.sleep(4)
+    # A truck on a ferry goes with it, in both games.
+    check('truck_on_it', bool(both(r'^MOVES a vehicle stands on it', 40, m)))
+    for s in (0, 1): env(s, 'scenery', 'watch', 30000)
+    time.sleep(6); look_at(1, X - 60, Y + 18, 'moves-ferry', 40, 9); time.sleep(20); num = r'(-?\d[\d.]*)'
+    car = {s: [tuple(float(v) for v in q) for q in re.findall(rf'^MOVES at {num} .*? p3 {num} {num} {num} .*? car {num} {num} {num}', log(s)[m[s]:], re.M)] for s in (0, 1)}; report['ferry'] = [[round(f(a[5] - a[2] for a in car[s]), 2) for f in (min, max)] + [round(max(a[5] for a in car[s]) - min(a[5] for a in car[s]), 1)] if car[s] else None for s in (0, 1)]
+    check('truck_goes_with_it', all(r and r[1] - r[0] < 1.2 and r[2] > 13 for r in report['ferry']))
+    stand(0, -22, 4, 4.4); time.sleep(5); goto(1, 0, 60, 4); check('told_in_both', bool(both(r'^MOVES p2 is told to go', 25, m))); time.sleep(1.5); look_at(1, X - 22, Y + 4, 'moves-lift', 30, 6); time.sleep(4)
     for s in (0, 1): env(s, 'scenery', 'watch', 600)
     time.sleep(1.5); up = [re.findall(r'^MOVES at .*? sam \S+ \S+ (\S+) .*? p2 -?\d\S+ \S+ (\S+)', log(s)[m[s]:], re.M)[-1] for s in (0, 1)]; report['lift'] = up; check('up_in_both', abs(float(up[0][1]) - float(up[1][1])) < .05 and float(up[0][0]) > Z + 9)
-    mark = len(log(0)); stand(0, 7, -30, 2.5); check('beam_throws_him', bool(until(lambda: re.search(r'^MOVES b1 throws him', log(0)[mark:], re.M), 20))); live.pictures('moves-beam')
+    mark = len(log(0)); stand(0, 7, -30, 1.5); check('beam_throws_him', bool(until(lambda: re.search(r'^MOVES b1 throws him', log(0)[mark:], re.M), 20))); live.pictures('moves-beam')
     report['moves_lines'] = [re.findall(r'^MOVES (?!at).*$', log(s)[m[s]:], re.M)[-14:] for s in (0, 1)]
     for s in (0, 1): ds(s, 'cmd', 'puppet.job', 'abandon')
 
