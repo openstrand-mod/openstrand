@@ -45,11 +45,14 @@ def leap(p):
         p.report.setdefault('leaps', {})[name] = got; print('  ', name, got); p.sleep(3); alive(p)
     wild(p, 'enough', 'off')
 
-def into_truck(p):
+def into_truck(p, *has):
+    """In a truck of a job of its own; has: more edit lines for the truck (its machine)."""
     x, y = (float(v) for v in OUTDOORS[:2]); show = r'^(JOBVEHICLE|STRANDBOX|JOB|RIDE) '
     job = lambda what, *line, **k: p.command(what, 'puppet.job', ['edit', *line], k.pop('expect', r'^STRANDBOX '), capture=show, kind='native', **k)
     p.ride('goto', *OUTDOORS); job('a new draft', 'new', expect=r'^STRANDBOX new'); job('a checkpoint far off', 'put', 'checkpoint', str(x), '149', str(y + 900), expect=r'placed checkpoint')
-    job('a truck', 'put', 'truck', str(x + 8), '149', str(y), expect=r'placed truck'); job('turned to the plain', 'set', 'yaw', '180'); mark = p.mark(); job('played', 'dry', expect=r'^JOB state held -> running', secs=30)
+    job('a truck', 'put', 'truck', str(x + 8), '149', str(y), expect=r'placed truck'); job('turned to the plain', 'set', 'yaw', '180')
+    for line in has: job('its machine: ' + line, *line.split())
+    mark = p.mark(); job('played', 'dry', expect=r'^JOB state held -> running', secs=30)
     p.observe('it stands there', 40, show, until=r'^JOBVEHICLE o\d+ ', offset=mark); p.sleep(4); at = re.findall(r'JOBVEHICLE o\d+ .*? (-?\d[\d.]*) (-?\d[\d.]*) (-?\d[\d.]*)', '' if p.dry else p.log()[mark:])
     tx, ty, tz = (float(v) for v in at[-1]) if at else (x + 8, y, 149.); p.report['truck_at'] = (tx, ty, tz)
     for dx, h in ((2.4, 180), (-2.4, 0)):
@@ -86,6 +89,39 @@ def wings(p):
     for name, after in (('start', 2.4), ('up', 1.6), ('level', 4.5), ('bank', 2.4), ('other', 3.6), ('later', 7)): p.sleep(after); p.shot('wings-' + name)
     p.sleep(6); r = rows(p, mark, TRUCK); air = [k for k in r if k[7] > 3 or k[7] < 0]
     p.report['flight'] = dict(kmh=max(x[3] for x in r), top=round(max(x[2] for x in r) - r[0][2]), metres=round(math.dist(r[0][:2], r[-1][:2])), looks=len(r), in_air=len(air), wings=max(x[8] for x in r)) if r else None; print('   flight', p.report['flight']); wild(p, 'its numbers', 'status')
+
+def shapes(p):
+    # One truck, one button: on the road, on giant wheels, on air, with wings; a picture of each, and some metres on each.
+    alive(p); into_truck(p, 'set jets 26', 'set wings 1', 'set hover 1', 'set wheels 30', 'set changes 1'); p.shot('shape-road'); mark = p.mark(); wild(p, 'watched', 'trace', 60000)
+    for name in ('climber', 'cushion', 'wings'):
+        p.pad('G: ' + name, 'key G 150', 'wait 1500'); p.sleep(.5); p.shot('shape-' + name); p.pad('it goes', 'key W 3500', 'wait 100', wait=False); p.sleep(2.6); p.shot(f'shape-{name}-goes'); p.sleep(1.2); p.pad('it stops', 'key S 2500', 'wait 500')
+    r = rows(p, mark, TRUCK); p.report['shapes'] = dict(gaps=sorted({round(k[7], 1) for k in r})[-6:], kmh=max(k[3] for k in r), wings=max(k[8] for k in r)) if r else None; print('   shapes', p.report['shapes'])
+
+def train(p):
+    # Ten wagons behind it, on a straight and round a bend, looked back at.
+    alive(p); into_truck(p, 'set train 10'); p.sleep(4); p.pad('he looks back', 'mouse 1500 0 700', 'wait 500'); p.shot('train-stands')
+    p.pad('a straight and a bend', 'key W 7000', 'key W+D 3500', 'wait 100', wait=False); p.sleep(5); p.shot('train-straight'); p.sleep(3.5); p.shot('train-bend'); p.sleep(3)
+
+def places(p):
+    # What is placed: a pad that throws, a well that pulls, a wind, and a hop where there is little weight; each at his feet.
+    alive(p); p.ride('goto', *OUTDOORS); p.pad('awake', 'tap C', 'wait 900', 'tap C', 'wait 900'); wild(p, 'he may leap', 'leap', 80, 1, 1); p.report['places'] = {}
+    for kind, more, keys in (('launch_pad', (4, 120, 180, 50), ()), ('well', (30, 14, 0, 0), ()), ('slipstream', (15, 25, 180, 0), ()), ('low_gravity', (40, 17, 0, 0), ('key W 900', 'key SPACE 150', 'wait 3000')), ('updraft', (12, 12, 0, 0), ('key SPACE 1500', 'wait 100'))):
+        wild(p, 'where he is', 'trace', 600); p.sleep(1); x, y, z = here(p); wild(p, kind, 'field', 'off'); mark = p.mark(); wild(p, 'watched', 'trace', 12000)
+        wild(p, kind, 'field', kind, x if kind != 'well' else x + 18, y, z, *more)
+        if keys: p.pad(kind, *keys, wait=False)
+        p.sleep(1.2); p.shot('place-' + kind.replace('_', '-')); p.sleep(9); r = rows(p, mark, SAM)
+        got = dict(phases=sorted({int(k[3]) for k in r}), metres=round(math.dist(r[0][:2], r[-1][:2]), 1), top=round(max(k[2] for k in r) - r[0][2], 1)) if r else None; p.report['places'][kind] = got; print('  ', kind, got); wild(p, 'gone', 'field', 'off'); p.sleep(2)
+    wild(p, 'enough', 'off')
+
+def gates(p):
+    # A run through two gates by leaps, and tar that rises over the plain: does he count as through, is it drawn, is he out in the end?
+    alive(p); x, y = (float(v) for v in OUTDOORS[:2]); show = r'^(STRANDBOX|JOB|WILD) '; p.ride('goto', *OUTDOORS)
+    job = lambda what, *line, **k: p.command(what, 'puppet.job', ['edit', *line], k.pop('expect', r'^STRANDBOX '), capture=show, kind='native', **k)
+    job('a new draft', 'new', expect=r'^STRANDBOX new'); job('a gate', 'put', 'gate', str(x), '155', str(y - 30), '180'); job('a higher one', 'put', 'gate', str(x), '160', str(y - 75), '180')
+    for line in ('sel none', 'set leap 80', 'set again 2', 'set tar 1', 'set tarfrom -2', 'set tarrise 12', 'set tarwait 20'): job(line, *line.split())
+    mark = p.mark(); job('played', 'dry', expect=r'^JOB state held -> running', secs=30); p.sleep(2); p.shot('gates-ahead'); wild(p, 'watched', 'trace', 60000)
+    wild(p, 'a leap through them', 'press', 1100, 180, 12); p.sleep(1.6); p.shot('gates-first'); p.sleep(8); p.shot('tar-begins'); p.sleep(14); p.shot('tar-knee'); p.sleep(12); p.shot('tar-over')
+    lines = [l for l in ('' if p.dry else p.log()[mark:]).splitlines() if l.startswith('JOB ') and ' sample:' not in l]; p.report['gates'] = lines[-14:]; print('   gates', *lines[-8:], sep='\n      ')
 
 def pieces(p):
     # What the rising tar could be made of: a flat piece of it around him, ten times as large, and up in small steps; and the one large piece there is.
@@ -134,6 +170,10 @@ def monster(p):
     p.sleep(3); wild(p, 'let go', 'beast', 'off')
 
 STEPS = [('stand', 'native', 'on the plain, unhurt', stand),
+         ('shapes', 'native', 'one truck that changes: road, giant wheels, cushion, wings', shapes),
+         ('train', 'native', 'ten wagons, a straight and a bend', train),
+         ('places', 'native', 'a pad, a well, a wind, little weight, an updraft', places),
+         ('gates', 'native', 'through two gates by a leap, and the tar that rises', gates),
          ('size', 'native', 'his own body small and large', sizes),
          ('monster', 'native', 'a monster, its own mind, then led', monster),
          ('sam', 'native', 'his jump with a quarter of his weight, with none, and with a quarter of the world\'s', sam),
