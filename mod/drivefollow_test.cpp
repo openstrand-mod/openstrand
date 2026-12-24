@@ -24,10 +24,13 @@ static void inputs(){
     bad=idle;bad.bytes[44]=2;CHECK(!inputsOk(bad));
     bad=idle;const float huge=9.0f;std::memcpy(bad.bytes.data()+8,&huge,4);CHECK(!inputsOk(bad));
     bad=idle;const float nan=std::nanf("");std::memcpy(bad.bytes.data()+8,&nan,4);CHECK(!inputsOk(bad));
+    // Braking against the way it goes the game says 10 for how hard: that is said as it is, and nothing else may be so much.
+    {auto brakes=idle;const float ten=10;std::memcpy(brakes.bytes.data()+BrakeOffset,&ten,4);CHECK(inputsOk(brakes)&&saneInputs(brakes).bytes==brakes.bytes);
+     const float more=10.5f;std::memcpy(brakes.bytes.data()+BrakeOffset,&more,4);CHECK(!inputsOk(brakes));std::memcpy(brakes.bytes.data()+BrakeOffset,&ten,4);std::memcpy(brakes.bytes.data(),&ten,4);CHECK(!inputsOk(brakes));}
     // Whatever the game gives, there are inputs to say: the nearest ones; good ones stay as they are.
     CHECK(saneInputs(idle).bytes==idle.bytes&&saneInputs(idle).valid);
-    {auto odd=idle;const float far=-60.f,no=std::nanf(""),fine=1.5f;std::memcpy(odd.bytes.data()+8,&far,4);std::memcpy(odd.bytes.data()+16,&no,4);std::memcpy(odd.bytes.data()+12,&fine,4);odd.bytes[45]=7;odd.bytes[47]=3;const auto ok=saneInputs(odd);
-     float a,b,c;std::memcpy(&a,ok.bytes.data()+8,4);std::memcpy(&b,ok.bytes.data()+16,4);std::memcpy(&c,ok.bytes.data()+12,4);CHECK(!inputsOk(odd)&&inputsOk(ok)&&a==-4&&b==0&&c==1.5f&&ok.bytes[45]==1&&ok.bytes[47]==0);}
+    {auto odd=idle;const float far=-60.f,no=std::nanf(""),fine=1.5f;std::memcpy(odd.bytes.data()+8,&far,4);std::memcpy(odd.bytes.data()+20,&no,4);std::memcpy(odd.bytes.data()+12,&fine,4);odd.bytes[45]=7;odd.bytes[47]=3;const auto ok=saneInputs(odd);
+     float a,b,c;std::memcpy(&a,ok.bytes.data()+8,4);std::memcpy(&b,ok.bytes.data()+20,4);std::memcpy(&c,ok.bytes.data()+12,4);CHECK(!inputsOk(odd)&&inputsOk(ok)&&a==-4&&b==0&&c==1.5f&&ok.bytes[45]==1&&ok.bytes[47]==0);}
     auto s=withSteer(idle,0.3);std::memcpy(&steer,s.bytes.data()+SteerOffset,4);CHECK(near(steer,0.3,1e-6));
     s=withSteer(withSteer(idle,0.8),0.8);std::memcpy(&steer,s.bytes.data()+SteerOffset,4);CHECK(steer==1.0f);   // kept in -1..1
 }

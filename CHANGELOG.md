@@ -38,6 +38,7 @@ Jobs where the usual rules of the world do not hold: [how to build them](docs/pl
 ### Fixed
 
 - After a job the old line about it no longer comes back over the game's own gauges once its card is gone.
+- Braking hard in a truck or on a trike no longer interrupts what the others see of it: for as long as the brake was held, how it is driven was not sent to them.
 - In rare cases the game could close by itself right after its start with OpenStrand: when a sound began in the very moment the mod took hold of the game's sounds.
 
 ## v0.7.0 (2026-12-24, alpha)

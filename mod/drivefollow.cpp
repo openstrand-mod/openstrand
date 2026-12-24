@@ -26,14 +26,15 @@ Inputs idleInputs(){
     in.bytes[0x34-8]=1;
     return in;
 }
+namespace { float mostOf(size_t offset){return offset==BrakeOffset?BrakeMost:InputMost;} }
 bool inputsOk(const Inputs& in){
-    for(size_t i=0;i<44;i+=4){float f;std::memcpy(&f,in.bytes.data()+i,4);if(!std::isfinite(f)||std::fabs(f)>4.0f)return false;}
+    for(size_t i=0;i<44;i+=4){float f;std::memcpy(&f,in.bytes.data()+i,4);if(!std::isfinite(f)||std::fabs(f)>mostOf(i))return false;}
     for(size_t i=44;i<47;++i)if(in.bytes[i]>1)return false;
     return in.bytes[47]==0;
 }
 Inputs saneInputs(const Inputs& given){
     Inputs in=given;
-    for(size_t i=0;i<44;i+=4){float f;std::memcpy(&f,in.bytes.data()+i,4);f=std::isfinite(f)?std::fmin(4.0f,std::fmax(-4.0f,f)):0;std::memcpy(in.bytes.data()+i,&f,4);}
+    for(size_t i=0;i<44;i+=4){float f;std::memcpy(&f,in.bytes.data()+i,4);f=std::isfinite(f)?std::fmin(mostOf(i),std::fmax(-mostOf(i),f)):0;std::memcpy(in.bytes.data()+i,&f,4);}
     for(size_t i=44;i<47;++i)in.bytes[i]=in.bytes[i]?1:0;
     in.bytes[47]=0;in.valid=true;return in;
 }
