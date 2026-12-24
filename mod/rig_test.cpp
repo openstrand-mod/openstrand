@@ -38,7 +38,7 @@ int main(){
     {std::map<uint64_t,std::vector<uint8_t>> mem;unsigned told=0;const auto write=[&](uint64_t at,const void* d,size_t n){const auto* p=static_cast<const uint8_t*>(d);mem[at].assign(p,p+n);told+=at==tarsea::Told;};
      const auto f=[&](uint64_t at){float v=-1;std::memcpy(&v,mem.at(at).data(),4);return v;};tarsea::Sea sea;const Vec3 at{1000,-500,150};const tarsea::Disc d{{1100,-500,140},300};
      CHECK(!sea.step(.1,std::nullopt,at,1,write)&&mem.empty());
-     CHECK(sea.step(.1,d,at,1,write)&&sea.on()&&told==1&&mem.at(tarsea::Told)[0]==1&&mem.at(tarsea::Changed)[0]==1&&f(tarsea::Share)==1&&f(tarsea::Weight)>0&&f(tarsea::Weight)<.1f&&f(tarsea::Radius)==float(300-tarsea::Seen));
+     CHECK(sea.step(.1,d,at,1,write)&&sea.on()&&told==1&&mem.at(tarsea::Told)[0]==1&&mem.at(tarsea::Changed)[0]==1&&f(tarsea::Share)==1&&f(tarsea::Weight)>0&&f(tarsea::Weight)<.1f&&f(tarsea::Radius)==300);
      double x=0;std::memcpy(&x,mem.at(tarsea::Middle).data(),8);CHECK(x==1100);std::memcpy(&x,mem.at(tarsea::Watcher).data(),8);CHECK(x==1000);
      for(int i=0;i<60;++i)sea.step(.1,d,at,1,write);CHECK(f(tarsea::Weight)==1&&told==1);
      int left=0;while(sea.step(.1,std::nullopt,at,1,write)&&left<100)++left;CHECK(left>15&&left<25&&told==2&&!sea.on()&&mem.at(tarsea::Told)[0]==0&&f(tarsea::Weight)==0&&f(tarsea::Share)==0&&f(tarsea::Radius)==0);
@@ -46,7 +46,7 @@ int main(){
     // Its shore on a slope that falls to the east: straight below him, as far off as the land goes under there; nearer as it rises; round him once he stands in it.
     {const auto slope=[](double x,double){return std::optional<double>(100-x*.2);};tarsea::Shore shore;const Vec3 at{0,0,100};std::optional<tarsea::Disc> d;
      const auto edge=[&]{return std::hypot(d->middle[0]-at[0],d->middle[1]-at[1])-d->radius;};
-     for(int i=0;i<200;++i)d=shore.step(1/60.,at,92,slope);CHECK(d&&d->radius==tarsea::Side&&std::fabs(edge()-40)<3&&d->middle[0]>600&&std::fabs(d->middle[1])<60);
+     for(int i=0;i<200;++i)d=shore.step(1/60.,at,92,slope);CHECK(d&&d->radius==tarsea::Side&&std::fabs(edge()-40)<3&&d->middle[0]>300&&std::fabs(d->middle[1])<60);
      for(int i=0;i<300;++i)d=shore.step(1/60.,at,98,slope);CHECK(d&&std::fabs(edge()-10)<1.5);
      d=shore.step(1/60.,at,101,slope);CHECK(d&&d->radius==tarsea::All&&d->middle==at);
      tarsea::Shore none;for(int i=0;i<40;++i)d=none.step(1/60.,at,-500,slope);CHECK(!d);

@@ -33,6 +33,7 @@ using Vec3=std::array<double,3>;
 constexpr uint64_t QueryFn=0x1c20ce0,FilterVtable=0x3ba8938,WorldSlot=0x578c140,FilterDtor=0x1a47ea0,ProjectionCall=0x2dd5ab5,FilterInfo=0x1c3e950;
 constexpr uint32_t MuleLayer=0x4f,MaxHits=0x30;
 // Layers (EPhysicsCollisionLayerGame) the lab line names; WalkLayer: what a walking porter collides with (Player).
+constexpr uint32_t LandLayer=0x01;                       // the land itself; rocks and what is built have others (live 2026-12-24: 0x27)
 constexpr uint32_t PlayerLayer=0x08,RayStaticLayer=0x2f,WalkLayer=PlayerLayer,NoLayer=0xffffffff;
 constexpr size_t HitCollidable=0x00,InstanceFilterInfo=0x58;constexpr uint32_t LayerMask=0x7f;constexpr size_t HitSize=0x40,HitPlace=0x08,FilterSize=0x28;
 constexpr double TopM=60,DownM=400,SkyZ=3000,FloorZ=-1000,Limit=200000;

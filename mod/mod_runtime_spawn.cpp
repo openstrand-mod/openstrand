@@ -37,7 +37,11 @@ namespace mod_runtime {
             if(!b.opts.any()&&!held)continue;
             auto& st=spawnerState->optStates[key];
             if(st.entity!=b.entity){st=OptState{};st.entity=b.entity;st.since=now;}
-            if(now<st.next)continue;st.next=now+1000;
+            // One that a player leads sleeps once it has come up: put to sleep before, it is never drawn (catchercopy.h). It has when it goes somewhere; tickBeasts
+            // puts it back to its place and keeps it there.
+            if(b.opts.led&&!st.asleep&&now>=st.since+1200){mod::bossapi::Vec3 at{};if(sampler->readStrict(b.entity+ba::EntityPosition,at.data(),24)&&(now-st.since>=12000||std::hypot(at[0]-b.at[0],at[1]-b.at[1])>2)){
+                ba::SleepMessage m;m.vtable=B+ba::SleepVtable;m.asleep=1;send(b.entity,&m);st.asleep=true;say(key,b,"led: AI sleep sent, a player leads it");}}
+            if(now<st.next)continue;st.next=now+(b.opts.led&&!st.asleep?100:1000);
             if(now-st.since<2000)continue;   // the fight's actor bound to its components first (MsgSetGameActorId)
             mod::bossapi::Vec3 place{};sampler->readStrict(b.entity+ba::EntityPosition,place.data(),24);
             if(!st.applied){st.applied=true;st.at=place;st.checkAt=now+10000;std::string why;
@@ -65,8 +69,6 @@ namespace mod_runtime {
                 if(b.opts.calm&&!b.opts.led){   // its AI asleep (MsgSleepAIIndividual) until hurt or the porter within engage
                     ba::SleepMessage m;m.vtable=B+ba::SleepVtable;m.asleep=1;send(b.entity,&m);st.asleep=true;
                     say(key,b,"calm: AI sleep sent"+(b.opts.engage?", woken by a hit or the porter within "+std::to_string(b.opts.engage)+" m":", woken by a hit"));}}
-            // One that a player leads sleeps once it has risen: put to sleep before, it is never drawn (catchercopy.h).
-            if(b.opts.led&&!st.asleep&&(now-st.since>=12000||std::hypot(place[0]-st.at[0],place[1]-st.at[1])>2)){ba::SleepMessage m;m.vtable=B+ba::SleepVtable;m.asleep=1;send(b.entity,&m);st.asleep=true;say(key,b,"led: AI sleep sent, a player leads it");}
             if(b.kind==ba::Kind::Titan&&st.scale>0){   // unknown: does the game write the scale again (a difficulty change)?
                 const uint64_t c=[&]{std::string w;return ba::componentOf(*sampler,b.entity,ba::TitanDamageType,w);}();float s=0;
                 if(c&&sampler->readStrict(c+ba::TitanScale,&s,4)&&s!=st.scale){say(key,b,"life: the game wrote the damage scale again ("+std::to_string(s)+"); applied again");

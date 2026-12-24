@@ -12,17 +12,16 @@ namespace mod::tarsea {
 using Vec3=std::array<double,3>;
 constexpr uint64_t World=0x7bf9a30;                     // the global that points to what keeps it
 constexpr uint64_t Watcher=0x6a18,Middle=0x6a30,Area=0x6a48,Share=0x6a88,Radius=0x6a8c,Weight=0x6a90,AreaRadius=0x6a94,Told=0x6aa9,Changed=0x6aac;   // 3 x f64 each up to Share, then f32, then two bytes
-constexpr double All=1500,Side=600;                     // so wide where all the land is tar; and where it has a shore: so nearly a straight one
-constexpr double Seen=75;                               // it is drawn so much wider than it is
+constexpr double All=1500,Side=300;                     // so wide where all the land is tar; and where it has a shore: so nearly a straight one
 constexpr double InS=2.5,OutS=2;                        // so long until it is all there, and gone
-struct Disc { Vec3 middle{};double radius=0; };          // radius: to where it is seen
+struct Disc { Vec3 middle{};double radius=0; };          // it is solid tar that far, puddles 75 m farther, and has its waves from a twentieth farther in (live 2026-12-24)
 class Sea {
 public:
     // One frame. disc: where it lies, nothing for none; write(offset, bytes, size). True while there is any.
     template<class Write> bool step(double dt,const std::optional<Disc>& disc,const Vec3& watcher,double most,Write write){
         if(disc){disc_=*disc;weight_=std::min(most,weight_+dt*most/InS);}
         else{if(!told_)return false;weight_=std::max(0.,weight_-dt/OutS);}
-        const bool on=weight_>0;const uint8_t yes=1,is=on?1:0;const float share=on?1.f:0.f,w=float(weight_),r=on?float(std::max(1.,disc_.radius-Seen)):0.f;
+        const bool on=weight_>0;const uint8_t yes=1,is=on?1:0;const float share=on?1.f:0.f,w=float(weight_),r=on?float(std::max(1.,disc_.radius)):0.f;
         write(Watcher,watcher.data(),24);write(Middle,disc_.middle.data(),24);write(Radius,&r,4);write(Weight,&w,4);write(Share,&share,4);
         if(is!=uint8_t(told_)){write(Told,&is,1);write(Changed,&yes,1);told_=on;}
         write(Area,disc_.middle.data(),24);write(AreaRadius,&r,4);
