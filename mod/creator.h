@@ -26,7 +26,7 @@ std::vector<std::string> bar();                         // the nine at hand in t
 // A whole job to begin with ("start:race"): its parts around the point aimed at, `ahead` metres the way the camera looks and `aside`
 // to its right. what "": only the lines of `then`; they follow the part, which is the chosen one then.
 // turn: the way it stands, degrees clockwise from the way the camera looks, -1 as anything placed.
-struct Part { std::string what;double ahead=0,aside=0;std::vector<std::string> then={};int turn=-1,lift=0; };   // lift: scenery on top of other scenery, decimetres
+struct Part { std::string what;double ahead=0,aside=0;std::vector<std::string> then={};int turn=-1,lift=0;bool level=false; };   // lift: scenery on top of other scenery, decimetres; level: over the ground at the place he points at, not over its own
 std::vector<Part> parts(const std::string& id);
 // "start:surprise": another whole job for every number, for someone who has no idea yet: what it is about, where things are, who is in the way, the
 // weather and a song. Only what this build and this game have.

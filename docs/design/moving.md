@@ -16,7 +16,12 @@ Whoever stands on a piece goes with it. Everyone in the run sees it at the same 
   - **Slide**: there in so many seconds, a rest, back, a rest, for ever. It sets off and stops gently.
   - **Round**: so many degrees in so many seconds, for ever, about its own middle or a place beside it.
   - **Told**: it goes there when it is told, and back when it is told; from wherever it is.
-- Nothing about it is sent while it moves. Every game knows how long the run has gone on, so all of them have it at the same place. What a trigger tells a piece goes to the others like every trigger's action does.
+  - **Told**: a trigger of the job names it (`{"move": ["o3"]}`). It goes there when it is told; it comes back after its rest, or with no rest when it is told again. Told on its way there it goes on; told on its way back it turns round where it is.
+- Nothing about it is sent while it moves. Every game knows how long the run has gone on, so all of them have it at the same place. That a trigger was set off goes to everyone in the run anyway, and each game tells the piece then: in a convoy, and in a race as well, where
+  triggers are otherwise each player's own. The same bridge is down for all of them.
 - `mod/mod_runtime_movers.cpp` moves the pieces in every frame with the game's own function that puts an entity elsewhere with all it has: meshes and collision bodies together (`game_offsets.md`, "Scenery at will").
 - **Who stands on one.** The game does not take Sam along: the ground slides away under him (live 2026-12-25). Its mover knows where the floor under him is, but not whose (`HumanoidMover` +0xb8 is empty on these pieces). So the mod casts a ray down from his feet; what it meets is a collision body, and that body belongs to a piece or it does not. He is then moved by as much as the piece was, in the same frame, and keeps walking on it as he likes.
+- **Who stands in its way.** The game's walker takes no notice of a solid thing that is put elsewhere: a lift goes up through him, a beam sweeps through him (live 2026-12-25). So in every frame the mod asks for each piece near him: seen from the piece, has he come into it? A ray from where he would be if he had gone
+  along with it to where he is meets the piece or it does not, at three heights. If it does, he is pushed out of it the way it goes; from 3.2 m/s on he is thrown (`leap.h`, the flight a monster's blow gives him: no fall hurts).
+- In the air he keeps the speed of what he jumped off.
 - Enemies plan their ways over the ground as it is when a piece is placed. A piece that moves all the time is left out of that: planning anew in every frame would cost more than it is worth.

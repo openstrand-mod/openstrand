@@ -121,7 +121,7 @@ std::string songName(unsigned id){for(auto& s:known())if(s.id==id)return s.title
 const std::vector<overlay::Shelf>& shelves(){
     static size_t with=size_t(-1);static std::vector<overlay::Shelf> v;
     if(with==known().size()&&!stale)return v;
-    with=known().size();stale=false;v=[]{std::vector<overlay::Shelf> s{{"Begin with",Wand,Ice,0},{"The job",Flag,Ice,0},{"Compete",Capture,Amber,0},{"Scenes",Layers,Mint,0},{"Cargo",Crate,Gold,0},{cargokinds::Arms,Rifle,Clay,0},{cargokinds::Gear,Exo,Mint,0},{"Vehicles",Truck,Mint,0},{"Forces",Vortex,Violet,0},{"Structures",Shelter,Clay,0},{"Ruins",Ruin,SceneryTints[0],0},{"Buildings",House,SceneryTints[1],0},{"Camps",Tent,SceneryTints[2],0},{"Things",Car,SceneryTints[3],0},{"Nature",Cliff,SceneryTints[4],0},{"Weather",Rain,Sky,0},{"Light",Moon,Gold,0},{"Songs",Note,Leaf,0},
+    with=known().size();stale=false;v=[]{std::vector<overlay::Shelf> s{{"Begin with",Wand,Ice,0},{"The job",Flag,Ice,0},{"Compete",Capture,Amber,0},{"Scenes",Layers,Mint,0},{"Moving",Turn,Sky,0},{"Cargo",Crate,Gold,0},{cargokinds::Arms,Rifle,Clay,0},{cargokinds::Gear,Exo,Mint,0},{"Vehicles",Truck,Mint,0},{"Forces",Vortex,Violet,0},{"Structures",Shelter,Clay,0},{"Ruins",Ruin,SceneryTints[0],0},{"Buildings",House,SceneryTints[1],0},{"Camps",Tent,SceneryTints[2],0},{"Things",Car,SceneryTints[3],0},{"Nature",Cliff,SceneryTints[4],0},{"Weather",Rain,Sky,0},{"Light",Moon,Gold,0},{"Songs",Note,Leaf,0},
         {"Enemies",Mule,Coral,0},{"BTs",Bt,Violet,0},{"War machines",Tank,Rose,0},{"Bosses",Titan,Blood,0}};
         for(auto& k:kinds())for(auto& x:s)x.count+=x.name==k.shelf;
         s.erase(std::remove_if(s.begin(),s.end(),[](auto& x){return !x.count;}),s.end());
@@ -161,6 +161,7 @@ std::vector<Kind>& table(){
             {"start:dusk","One whole night","Set out at dusk, arrive at dawn. What lies between is dark.","New",Moon,Ice,"Begin with"},
             {"start:dead","Through the BTs","One small crate, and the dead between you and its place.","",Bt,Ice,"Begin with"},
             {"start:boss","Boss fight","A titan, launchers at the start, a shelter to hide in, and points for beating it.","Boss",Titan,Ice,"Begin with"},
+            {"start:course","Obstacle course","Up with the lift, past a sweeping beam, over a gorge, between the pistons, across the stones. Whoever falls begins again.","New",Trophy,Ice,"Begin with"},
             {"start:surprise","Surprise me","No idea yet? A new job every time, to play as it is or to change.","New",Star,Ice,"Begin with"},
             {"checkpoint","Checkpoint","A place to reach, in the order you place them.","",Pin,Ice,"The job"},{"finish","Delivery point","Where the cargo goes.","",Delivery,Ice,"The job"},
             {"gate","Sky gate","A ring in the air that everyone has to go through. It floats before you: fly the course and leave one at every turn.","Wild",Hoop,Ice,"The job"},
@@ -173,7 +174,16 @@ std::vector<Kind>& table(){
             {"scene:yard","Container yard","Lanes and corners: good cover for a match.","",Container,Mint,"Scenes"},
             {"scene:roadblock","Roadblock","Cars across the way and four MULEs behind them.","",Barrier,Mint,"Scenes"},
             {"scene:trench","Trench","A line of trench with dead soldiers and a gun.","",Trench,Mint,"Scenes"},
-            {"scene:square","Bombed square","Broken house fronts, rubble, and soldiers in it.","",Ruin,Mint,"Scenes"}};
+            {"scene:square","Bombed square","Broken house fronts, rubble, and soldiers in it.","",Ruin,Mint,"Scenes"},
+            {"scene:platform","Platform","A slab of road that carries you across and comes back.","New",Floor,Sky,"Moving"},
+            {"scene:lift","Lift","Twelve metres up, a rest, and down again.","New",Lift,Sky,"Moving"},
+            {"scene:gate","Gate","It sinks into the ground when somebody walks up to it, and closes behind them.","New",Gate,Sky,"Moving"},
+            {"scene:bridge","Drawbridge","Two halves that tip up together. Whoever is late slides off.","New",Bridge,Sky,"Moving"},
+            {"scene:stones","Stepping stones","Six stones that sink one after another. Keep up with them.","New",Stairs,Sky,"Moving"},
+            {"scene:sweeper","Sweeping beam","It goes round and throws whoever does not jump.","New",Turn,Sky,"Moving"},
+            {"scene:pistons","Pistons","Containers that shoot out from both sides, one after another.","New",Container,Sky,"Moving"},
+            {"scene:carousel","Carousel","Four slabs that go round in a circle.","New",Hoop,Sky,"Moving"},
+            {"scene:mill","Mill","Four long arms. Walk through between two of them.","New",Windmill,Sky,"Moving"}};
         constexpr uint32_t Crates[]={rgb(0xF2C14E),rgb(0xF2A33C),rgb(0xB9C7D6),rgb(0xE6DCC8),rgb(0x9BD770),rgb(0xD49BE8),rgb(0xF6E27A)};size_t n=0;
         auto add=[&](const std::string& id,const std::string& name,const char* shelf,uint32_t tint){const auto* t=textOf(id);k.push_back({id,name,t?t->text:"",t?t->tag:"",t?t->icon:uint16_t(Blank),tint,shelf});};
         for(auto& c:cargokinds::Kinds)add(c.name,c.title,c.shelf,!c.own()?Crates[n++%7]:c.arms()?Clay:Mint);
@@ -295,6 +305,7 @@ std::vector<std::string> ideas(const jobeditor::Editor& e,Words of,bool whole){
     return v;}
 // ---- Whole scenes ----
 namespace {
+constexpr const char* Slab="mnmd_road_p012";constexpr const char* Stone="mnmd_base_b011_c002";constexpr const char* Beam="mnmd_beam_b009_c005";constexpr const char* Road="mnmd_road_b006_c002";   // ten metres of road; four by four; eighteen metres long; twenty by twenty
 // Pieces that go together, looked at in the running game (dskit probe strandfly --steps scenes). Ahead is away from the camera.
 std::vector<Part> scene(const std::string& id){
     std::vector<Part> v;auto put=[&](const char* piece,double ahead,double aside,int turn,int lift=0){v.push_back({std::string(scenerykinds::Prefix)+piece,ahead,aside,{},turn,lift});};
@@ -322,6 +333,17 @@ std::vector<Part> scene(const std::string& id){
     else if(id=="square"){   // what the bombs left of a square
         put("war2_buld_p002",38,-22,90);put("war2_wall_p009",34,24,270);put("war2_wall_p012",62,2,180);put("mnmd_rbbl_b104_c001",20,-8,0);put("mnmd_rbbl_b104_c001",30,6,90);put("mnmd_rbbl_b104_c001",44,-4,200);
         put("assh_vhcl_p023",14,8,40);who("soldier_ww2",34,0,{"set count 4","set size 10"});}
+    // ---- What moves (movekinds.h). As it is here, it moves all the time; only the gate waits for somebody.
+    auto moves=[&](const char* piece,double ahead,double aside,int turn,int lift,const char* how,std::vector<std::string> then,bool level=false){then.insert(then.begin(),std::string("set moves ")+how);v.push_back({std::string(scenerykinds::Prefix)+piece,ahead,aside,std::move(then),turn,lift,level});};
+    if(id=="platform")moves(Slab,0,0,0,25,"slide",{"set moveon 140","set movefor 6","set moverest 3"});
+    else if(id=="lift")moves(Slab,0,0,0,2,"slide",{"set moveon 0","set moveup 120","set movefor 6","set moverest 4"});
+    else if(id=="stones")for(int i=0;i<6;++i)moves(Stone,i*5.2,0,0,12,"slide",{"set moveon 0","set moveup -30","set movefor 2","set moverest 3","set moveafter "+std::to_string(i)},true);
+    else if(id=="gate"){moves("mnmd_gate_b007_c001",0,0,0,0,"slide",{"set moveon 0","set moveup -112","set movefor 4","set moverest 8"});v.push_back({"area",-9,0,{"set size 10","link @0"}});}
+    else if(id=="bridge"){moves(Slab,0,0,0,2,"bridge",{"set moveturn 60","set movefor 4","set moverest 5"},true);moves(Slab,10,0,180,2,"bridge",{"set moveturn 60","set movefor 4","set moverest 5"},true);}
+    else if(id=="sweeper")moves(Beam,0,0,0,4,"round",{"set movefor 8"});
+    else if(id=="pistons")for(int i=0;i<3;++i)moves("assh_cntn_b101_c001",i*6.6,i%2?9:-9,i%2?270:90,2,"slide",{"set moveon 90","set movefor 2","set moverest 2","set moveafter "+std::to_string(i*2)});
+    else if(id=="carousel")for(int i=0;i<4;++i){const double a=i*1.5707963267948966;moves(Stone,12*std::cos(a),12*std::sin(a),(i*90+180)%360,12,"round",{"set moveon 120","set movefor 24"},true);}
+    else if(id=="mill")for(int i=0;i<2;++i)moves(Beam,i*.1,0,0,90,"mill",{"set movefor 12","set moveafter "+std::to_string(i*3)});
     return v;}
 // The scenery of a scene around a place of a job, without those who live there.
 void around(std::vector<Part>& v,const std::string& id,double ahead,double aside){for(auto p:scene(id))if(scenerykinds::is(p.what)){p.ahead+=ahead;p.aside+=aside;v.push_back(std::move(p));}}
@@ -446,6 +468,17 @@ std::vector<Part> bare(const std::string& id){
     if(id=="start:dusk")return {{"start",0,0,{}},{"trike",5,-6,{}},{"trike",5,-2,{}},{"trike",5,2,{}},{"trike",5,6,{}},{"checkpoint",140,30,{"set size 14","set light night","set lightover 25"}},{"mule",215,0,{"set count 3","set size 12"}},{"checkpoint",290,-25,{"set size 14","set light dark","set lightover 20"}},{"btarea",365,0,{"set size 50"}},
         {"checkpoint",440,30,{"set size 14","set light night","set lightover 15"}},{"checkpoint",540,-10,{"set size 14","set light dawn","set lightover 25"}},{"finish",600,0,{"set size 18"}},{"",0,0,{"sel none","set light evening"}}};
     if(id=="start:night")return {{"start",-20,0,{}},{"resins_small",-14,3,{}},{"hematic_grenades",-14,-3,{"set count 2"}},{"blood_bag",-17,-6,{"set count 2"}},{"btarea",92,0,{"set size 65"}},{"finish",190,0,{"set size 15"}},{"",0,0,{"sel none","set light dark"}}};
+    if(id=="start:course"){   // all of it on one level over the start: up, and from there on nobody touches the ground
+        std::vector<Part> l{{"start",0,0,{}}};const int top=60;
+        auto put=[&](const char* piece,double ahead,double aside,int turn,int lift,std::vector<std::string> then={}){l.push_back({std::string(scenerykinds::Prefix)+piece,ahead,aside,std::move(then),turn,lift,true});};
+        auto gate=[&](double ahead){l.push_back({scene::Gate,ahead,0,{"set size 6"},0,(top/10+4)*10,true});};
+        put(Slab,14,0,0,5,{"set moves slide","set moveon 0","set moveup "+std::to_string(top-4),"set movefor 5","set moverest 4"});
+        put(Road,29.3,0,0,top);put(Beam,30,0,0,top+7,{"set moves round","set movefor 8"});gate(38);
+        put(Slab,44.5,0,0,top+1,{"set moves slide","set moveon 120","set movefor 5","set moverest 3"});
+        put(Road,71.8,0,0,top);for(int i=0;i<3;++i)put("assh_cntn_b101_c001",65.2+i*6.6,i%2?14:-14,i%2?270:90,top+6,{"set moves slide","set moveon 100","set movefor 2","set moverest 2","set moveafter "+std::to_string(i*2)});gate(81);
+        for(int i=0;i<4;++i)put(Stone,84.6+i*4.9,0,0,top,{"set moves slide","set moveon 0","set moveup -60","set movefor 2","set moverest 3","set moveafter "+std::to_string(i)});
+        put(Road,112,0,0,top);for(int i=0;i<2;++i)put(Beam,108+i*.1,0,0,top+95,{"set moves mill","set movefor 12","set moveafter "+std::to_string(i*3)});gate(121);
+        l.push_back({"",0,0,{"sel none","set mode race"}});return l;}
     if(id=="start:ambush")return {{"start",0,0,{}},{"checkpoint",120,0,{"set size 15"}},{"mule",70,-18,{"set count 2"}},{"mule",70,18,{"set count 2"}},{"area",60,0,{"set size 20","link @2","link @3","sel none"}},{"stun_bombs",5,3,{"set count 2","sel none"}}};
     if(id=="start:boss")return {{"start",-70,0,{}},{"titan",0,0,{"set opt.life 40"}},{"shelter",-60,-15,{}},{"generator",-60,15,{}},{"quad_launcher",-63,7,{"set count 2","set refill 60"}},{"rocket_launcher",-63,-7,{"set count 2","set refill 60"}},{"hematic_grenades",-62,0,{"set count 4","set refill 30"}},{"blood_bag",-69,8,{"set count 3","set refill 60"}},{"",0,0,{"sel none","set points 100","set minutes 15"}}};
     return {};

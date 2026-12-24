@@ -14,6 +14,12 @@ Everyone in a group needs this version, and a server of your own has to be updat
 - **Lamps shine.** Street lamps, floodlights and tubes from the scenery light what stands near them, in the colour you choose, and so does any other piece from within: a ruin with red windows, a container that glows. Seen live.
 - **Night delivery** is a new ready job: pitch dark, one crate, a lamp every so often, and BTs between them.
 
+### New: scenery that moves
+
+- **Any piece of the scenery can move.** Platforms and lifts that carry you, gates and drawbridges, carousels, beams that sweep round and throw whoever is in their way. All the time, or when somebody walks into an area, reaches a checkpoint or has beaten a group of enemies.
+  [How to build with it](docs/players/strandbox.md#scenery-that-moves).
+- **Obstacle course** is a new ready job, and the shelf **Moving** has the parts for your own.
+
 ### New: shoot-outs
 
 - **Players shoot each other, in a match that says so.** Two sides, a base for each, weapons that lie there for everyone, cover in between. A knock-out is worth 20 points and costs nothing: you play on in your base a few seconds later.

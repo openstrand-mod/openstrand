@@ -7,6 +7,7 @@
 #include <algorithm>
 #include <cmath>
 #include <iomanip>
+#include <set>
 #include <sstream>
 namespace mod_runtime {
 #ifndef _WIN32
@@ -24,7 +25,7 @@ struct Runtime::Movers {
         bool has(uint64_t body) const {return std::find(bodies.begin(),bodies.end(),body)!=bodies.end();} };
     std::map<std::string,One> all;bool carry=true;std::string on;uint64_t tracedAt=0,traceUntil=0;unsigned moved=0;
     double at=0;uint64_t thrownAt=0,leftAt=0;mod::motion::Vec3 speed{};      // when the pieces were moved last; when one threw him; when he left the ground of one, and how fast that went
-    uint64_t run=0;std::optional<double> clock;std::string shown;double shownFrom=0;   // the run these belong to, by when it began; the run's clock against the counter; the one the builder looks at, which moves for him, and since when
+    uint64_t run=0;std::optional<double> clock;std::set<std::string> shown;double shownFrom=0;   // the run these belong to, by when it began; the run's clock against the counter; what a builder has chosen, which moves for him, and since when
 };
 // Seconds of the run by the fine clock (the run counts in steps of a sixteenth of a second); less than 0: none is under way.
 double Runtime::moversTime(){
@@ -43,9 +44,9 @@ void Runtime::moversWant(std::vector<mod::scenery::Want>& wants,const mod::jobs:
         if(m.moves!=o.moves){m.moves=o.moves;m.motion=mod::movekinds::motionOf(o.moves);m.told={};}
         m.piece.foot={p.x,p.z,p.y+o.lift*.1};m.piece.yaw=o.yaw;m.piece.size={k->w*.1,k->d*.1,k->h*.1};}
     for(auto i=v.all.begin();i!=v.all.end();){bool there=i->second.lab;if(some&&!there)for(auto& o:job->objects)there|=o.id==i->first&&o.moves.any();if(there)++i;else i=v.all.erase(i);}
-    // The one a builder has chosen shows him what it does; the others wait for the run.
-    std::string shown;if(t<0&&editor&&editor->active()&&!editor->dragging()&&editor->selected().size()==1&&v.all.count(editor->selected()[0]))shown=editor->selected()[0];
-    if(shown!=v.shown){v.shown=shown;v.shownFrom=double(mod::nowUs())/1e6;}
+    // What a builder has chosen shows him what it does; the rest waits for the run.
+    std::set<std::string> shown;if(t<0&&editor&&editor->active()&&!editor->dragging())for(auto& id:editor->selected())if(v.all.count(id))shown.insert(id);
+    if(shown!=v.shown){v.shown=std::move(shown);v.shownFrom=double(mod::nowUs())/1e6;}
     for(auto& w:wants)if(const auto i=v.all.find(w.id);i!=v.all.end()){auto& m=i->second;
         if(!m.known||!same(m.piece.at,w.at)){m.piece.at=w.at;if(!m.entity||!m.known)m.is=w.at;m.known=true;
             if(m.lab)for(auto& k:mod::scenerykinds::Kinds)if(mod::scenerykinds::location(k)==w.location){m.piece.size={k.w*.1,k.d*.1,k.h*.1};
@@ -61,8 +62,8 @@ void Runtime::moversFrame(){
     const auto part=[&](const std::string& id,const Movers::One& m){
         if(m.lab)return mod::motion::along(m.motion,fine-m.from,m.told);
         if(run>=0)return mod::motion::along(m.motion,run,m.told);
-        if(id!=v.shown)return 0.;
-        auto x=m.motion;x.told=false;x.after=0;if(m.motion.told&&x.how==mod::motion::How::Slide)x.wait=std::clamp(x.wait,1u,3u);
+        if(!v.shown.count(id))return 0.;
+        auto x=m.motion;x.told=false;if(v.shown.size()==1)x.after=0;if(m.motion.told&&x.how==mod::motion::How::Slide)x.wait=std::clamp(x.wait,1u,3u);
         return mod::motion::along(x,fine-v.shownFrom-.6);};
     for(auto& [id,m]:v.all){const uint64_t e=m.known?scenerySet->entity(id):0;if(e!=m.entity){m.entity=e;m.bodies=e?scenerySet->bodies(id):std::vector<uint64_t>();}}
     const auto pose=me?mod::puppet::readEntityPose(*sampler,me):mod::Pose{};   // where he is in this frame, not when he was last looked at

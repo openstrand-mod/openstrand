@@ -75,6 +75,7 @@ The card at the top left says whether the job can be played and, if not, what is
 | Ruins, Buildings, Camps, Things, Nature | The game's own scenery, more than 3,000 pieces on 69 cards. The piece in your hand is seen where it would stand; **Left** and **Right** (D-pad) go through the others of the same card |
 | Forces | Places that pull, push and throw: see [the wild things](#the-wild-things) |
 | Weather, Songs | Timefall, a storm, a clear sky; the game's own songs. Stay on one to hear it. Placed, a song is a zone: whoever walks in hears it. A checkpoint and the start of the job can have one too |
+| Moving | Platforms, lifts, gates, beams that sweep: see [scenery that moves](#scenery-that-moves) |
 | Light | Dawn, evening, night, pitch dark, the red of an alarm and more: see [the light](#the-light) |
 | Enemies, BTs, War machines, Bosses | Who is in the way |
 | My things | What you kept with **K** and named: a camp or a whole arena, in every job you build |
@@ -129,6 +130,21 @@ The world of the game is always in daylight. A job can change that.
 **Night delivery** on the shelf **Begin with** is a whole job in the dark: one crate, a lamp every so often, and BTs between them.
 
 What lights itself stays as bright as it is: strands, signs, the rings of a job, headlights. A job with a light of its own needs this version or a later one.
+
+### Scenery that moves
+
+Every piece of scenery can move: a road that carries you over a gorge, a lift, a gate, a beam that sweeps everyone off a bridge.
+
+- **It moves** in the settings of a piece says how: **There and back**, **Like a door**, **Like a drawbridge**, **Round and round**, **Like a mill**, **Like a wheel**. Choose one, and the piece shows you what it does.
+- Then how far, how long it takes, and how long it rests at both ends. **Begins after** lets several of a kind go one after another, like a wave.
+- **Whoever stands on it goes with it**, and can walk about on it and jump off. Whoever stands in its way is pushed aside; a quick one throws them.
+- **When it is told.** Choose the piece, point at an area, a checkpoint or a group of enemies and press **C** (Y on a controller): now it moves only when somebody walks in there, or once they are beaten. A gate that opens when somebody comes, a bridge that comes down when the last MULE is
+  beaten, a lift that is called. **Stays there** brings it back by itself after a while; otherwise it comes back when it is told again.
+- Everyone in the job sees it at the same place in the same moment.
+
+The shelf **Moving** has ready ones: a platform, a lift, stepping stones, a gate, a sweeping beam and more. **Obstacle course** on the shelf **Begin with** is a whole race made of them.
+
+Enemies do not plan with it: they walk as if it stood where you placed it.
 
 ### The wild things
 

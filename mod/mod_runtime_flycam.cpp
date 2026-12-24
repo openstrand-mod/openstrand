@@ -504,10 +504,10 @@ bool flycamAllowed(Runtime& r){return r.inWorldNow()&&!(r.cache.local.flags&(ds:
         const bool any=id=="start:surprise",had=editor->things().size()>1;
         editor->apply("batch begin",{},now);
         for(auto& p:mod::creator::parts(id)){
-            if(!p.what.empty()){auto on=mod::creator::spot(p,at,h);const auto g=groundUnder(on.x,on.z,at.y);if(g.found)on.y=g.z;
+            if(!p.what.empty()){auto on=mod::creator::spot(p,at,h);const auto g=p.level?mod::groundz::Ground{}:groundUnder(on.x,on.z,at.y);if(g.found)on.y=g.z;
                 for(auto& l:mod::creator::lines(p,on,h))run(l);made.push_back(editor->selected().empty()?std::string():editor->selected().front());}
             for(auto l:p.then){if(const auto n=l.find('@');n!=std::string::npos){const size_t k=size_t(std::atoi(l.c_str()+n+1));l=l.substr(0,n)+(k<made.size()?made[k]:std::string());}run(l);}}
-        if(mod::creator::together(id)){run("sel none");for(auto& m:made)run("seladd "+m);run("group");}   // one thing from here on, to be turned and moved as such
+        if(mod::creator::together(id)){run("sel none");for(auto& m:made)run("seladd "+m);if(made.size()>1)run("group");}   // one thing from here on, to be turned and moved as such
         if(any&&editor->draft().name=="New job")run("write "+common::tongue::say(mod::creator::ideas(*editor,mod::creator::Words::Job,common::tongue::foreign()).front()));   // a name that fits it
         editor->apply("batch end",{},now);if(any){mod::creator::deal(uint32_t(now));if(!had&&!refused){flyBelow.reset();flyLook(true);}}   // another one the next time; and all of it to look at, M goes back down
         const auto* k=mod::creator::find(id);flySay=refused?"Some of it could not be placed here":(any?"\""+editor->draft().name+"\"":k?k->name:id)+(mod::creator::together(id)?" placed: turn it, move it, or place another":" placed: change anything, or press play");flyGood=!refused;flySaidAt=now;flySayUntil=now+5000;

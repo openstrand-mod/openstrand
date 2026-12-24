@@ -635,15 +635,15 @@ def moves():
     check('stands_in_both', bool(both(r'^SCENERY b1 stands', 40, m))); stand = lambda s, dx, dy, up, h=0: ds(s, 'cmd', 'puppet.ride', 'place', f'{X + dx:.2f}', f'{Y + dy:.2f}', f'{Z + up:.2f}', str(h))
     stand(0, 22, 4, 6.5); stand(1, 36, 12, 1.5, 270); check('s0_on_it', bool(said(0, r'^MOVES he stands on p1', 20))); time.sleep(4)
     for s in (0, 1): env(s, 'scenery', 'watch', 9000)
-    time.sleep(1.5); live.pictures('moves-ride'); time.sleep(9)
-    way = {s: [tuple(float(v) for v in q) for q in re.findall(r'^MOVES at (\S+) run \S+ sam (\S+) (\S+) (\S+) .*? p1 (\S+) (\S+) (\S+)', log(s)[m[s]:], re.M)] for s in (0, 1)}
+    time.sleep(.5); look_at(1, X + 22, Y + 12, 'moves-seen', 26, 5); time.sleep(9)
+    way = {s: [tuple(float(v) for v in q) for q in re.findall(r'^MOVES at N run \S+ sam N N N .*? p1 N N N'.replace('N', r'(-?\d[\d.]*)'), log(s)[m[s]:], re.M)] for s in (0, 1)}
     apart = [abs(a[5] - min(way[1], key=lambda b: abs(b[0] - a[0]))[5]) for a in way[0] if min(abs(b[0] - a[0]) for b in way[1]) < .02] if way[1] else []
     ride = [a[2] - a[5] for a in way[0]]; went = max(a[5] for a in way[0]) - min(a[5] for a in way[0]) if way[0] else 0
     report['moves'] = dict(went=round(went, 2), apart=[round(max(apart), 3), len(apart)] if apart else None, slipped=round(max(ride) - min(ride), 3) if ride else None)
     check('it_goes', went > 14); check('at_the_same_place', len(apart) > 3 and max(apart) < .5); check('he_goes_with_it', bool(ride) and max(ride) - min(ride) < .3)
-    stand(0, -22, 4, 5.5); time.sleep(5); goto(1, 0, 60, 4); check('told_in_both', bool(both(r'^MOVES p2 is told to go', 25, m))); time.sleep(2); live.pictures('moves-lift'); time.sleep(4)
+    stand(0, -22, 4, 5.5); time.sleep(5); goto(1, 0, 60, 4); check('told_in_both', bool(both(r'^MOVES p2 is told to go', 25, m))); time.sleep(1.5); look_at(1, X - 22, Y + 4, 'moves-lift', 30, 6); time.sleep(4)
     for s in (0, 1): env(s, 'scenery', 'watch', 600)
-    time.sleep(1.5); up = [re.findall(r'^MOVES at .*? sam \S+ \S+ (\S+) .*? p2 \S+ \S+ (\S+)', log(s)[m[s]:], re.M)[-1] for s in (0, 1)]; report['lift'] = up; check('up_in_both', abs(float(up[0][1]) - float(up[1][1])) < .05 and float(up[0][0]) > Z + 9)
+    time.sleep(1.5); up = [re.findall(r'^MOVES at .*? sam \S+ \S+ (\S+) .*? p2 -?\d\S+ \S+ (\S+)', log(s)[m[s]:], re.M)[-1] for s in (0, 1)]; report['lift'] = up; check('up_in_both', abs(float(up[0][1]) - float(up[1][1])) < .05 and float(up[0][0]) > Z + 9)
     mark = len(log(0)); stand(0, 7, -30, 2.5); check('beam_throws_him', bool(until(lambda: re.search(r'^MOVES b1 throws him', log(0)[mark:], re.M), 20))); live.pictures('moves-beam')
     report['moves_lines'] = [re.findall(r'^MOVES (?!at).*$', log(s)[m[s]:], re.M)[-14:] for s in (0, 1)]
     for s in (0, 1): ds(s, 'cmd', 'puppet.job', 'abandon')
