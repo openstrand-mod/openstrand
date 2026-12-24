@@ -517,6 +517,7 @@ std::vector<Setting> settings(const jobeditor::Editor& e){
         r.number("Jets","jets",jets,0,int(forcekinds::JetsMax),"","How hard they push while the booster is held. There is no top speed.",jets>=40?10:jets>=5?5:jets?1:int(forcekinds::JetsDefault),jets>0);r.v.back().look.value=jets?std::to_string(jets):"None";if(jets==int(forcekinds::JetsDefault))r.v.back().less="set jets 0";
         r.toggle("Wings","wings",has("wings",0)>0,"They fold out at a press. Fast enough, it flies.",has("wings",0)>0);
         r.toggle("Hovers","hover",has("hover",0)>0,"On a cushion of air: over rocks, rivers and snow.",has("hover",0)>0);
+        if(has("wings",0)+has("hover",0)+(wheels!=int(forcekinds::WheelsOwn))>1||has("changes",0))r.toggle("Changes shape","changes",has("changes",0)>0,"One at a time: G goes from the road to giant wheels, to the cushion, to the wings.",has("changes",0)>0);
         {const int n=has("train",0);r.number("Wagons","train",n,0,int(forcekinds::TrainMost),"","A train floats along behind it. Too fast into a bend, and the last ones are gone.",n>=10?5:1,n>0);if(!n)r.v.back().look.value="None";}
         r.number("Wheels","wheels",wheels,int(forcekinds::WheelsMin),int(forcekinds::WheelsMax),"","How large they are. From twice their size on it climbs what stops every truck.",wheels>=30?10:wheels>=10?5:1,wheels!=int(forcekinds::WheelsOwn));{char b[24];std::snprintf(b,sizeof b,"x %.1f",wheels*.1);r.v.back().look.value=wheels==int(forcekinds::WheelsOwn)?"Its own":std::string(b);}
         break;}

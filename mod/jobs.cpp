@@ -378,7 +378,7 @@ std::optional<Job> parse(const std::string& s,std::string* why,bool draft){
                 else if(x.get("asset").isString()&&vehiclekinds::find(x.get("asset").string())){
                     only(x,w,{"id","asset","at","yaw","machine","name","group"});if(!x.has("at"))bad(w+" needs at");
                     o.vehicle=x.get("asset").string();o.spawn.at=point(x.get("at"),w+".at");o.yaw=whole(x,"yaw",w,0,359,0);
-                    if(x.has("machine")){const V& m=x.get("machine");const std::string q=w+".machine";only(m,q,{"jets","wings","hover","wheels","train"});o.machine.train=whole(m,"train",q,0,forcekinds::TrainMost,0);
+                    if(x.has("machine")){const V& m=x.get("machine");const std::string q=w+".machine";only(m,q,{"jets","wings","hover","wheels","train","changes"});o.machine.changes=flag(m,"changes",q,false);o.machine.train=whole(m,"train",q,0,forcekinds::TrainMost,0);
                         o.machine.jets=whole(m,"jets",q,0,forcekinds::JetsMax,0);o.machine.wings=flag(m,"wings",q,false);o.machine.hover=flag(m,"hover",q,false);o.machine.wheels=whole(m,"wheels",q,forcekinds::WheelsMin,forcekinds::WheelsMax,forcekinds::WheelsOwn);}}
                 else if(const auto* f=x.get("asset").isString()?forcekinds::find(x.get("asset").string()):nullptr){
                     if(f->aimed)only(x,w,{"id","asset","at","radius","strength","yaw","tilt","name","group"});else only(x,w,{"id","asset","at","radius","strength","name","group"});
@@ -591,7 +591,7 @@ std::string write(const Job& given,bool rules,bool id){
         if(!x.structure.empty()||!x.vehicle.empty()){o+=std::string(i?",":"")+"{\"id\":"+quote(x.id)+",\"asset\":"+quote(x.structure.empty()?x.vehicle:x.structure)+",\"at\":"+pt(a.at)+",\"yaw\":"+u(x.yaw)+(x.lift?",\"lift\":"+std::to_string(x.lift):std::string())+(x.tilt?",\"tilt\":"+std::to_string(x.tilt):std::string());
             if(!x.machine.plain()){const auto& m=x.machine;std::string q;auto put=[&](const std::string& t){q+=(q.empty()?"":",")+t;};
                 if(m.jets){put("\"jets\":"+u(m.jets));}if(m.wings){put("\"wings\":true");}if(m.hover){put("\"hover\":true");}if(m.wheels!=forcekinds::WheelsOwn)put("\"wheels\":"+u(m.wheels));
-                if(m.train)put("\"train\":"+u(m.train));
+                if(m.train){put("\"train\":"+u(m.train));}if(m.changes)put("\"changes\":true");
                 o+=",\"machine\":{"+q+"}";}
             if(!rules)o+=(x.name.empty()?std::string():",\"name\":"+quote(x.name))+(x.group.empty()?std::string():",\"group\":"+quote(x.group));
             o+="}";continue;}

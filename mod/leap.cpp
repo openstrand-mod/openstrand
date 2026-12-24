@@ -13,6 +13,8 @@ Vec3 Leaper::launch(const In& in,const Tune& t,double part) const {
     // The way he steers, else the way he looks.
     double yaw=in.yaw;if(std::hypot(in.forward,in.right)>.3)yaw+=std::atan2(in.right,in.forward)/Rad;
     const auto h=field::heading(yaw,tilt);const double s=std::min(SpeedMax,field::throwSpeed(metres,tilt,t.weight));return {h[0]*s,h[1]*s,h[2]*s};}
+Vec3 Leaper::hop(const In& in){
+    const double on=std::min(1.,std::hypot(in.forward,in.right));const auto h=field::heading(in.yaw+(on>.3?std::atan2(in.right,in.forward)/Rad:0),0);return {h[0]*HopOn*on,h[1]*HopOn*on,HopUp};}
 namespace {
 Vec3 lies(const field::Barrel& b,double yaw,double tilt){   // his feet: his head looks out of the mouth
     const auto h=field::heading(yaw,tilt);return {b.middle[0]+h[0]*.35,b.middle[1]+h[1]*.35,b.middle[2]+field::barrelLift(tilt)+h[2]*.35};}
@@ -53,8 +55,8 @@ Out Leaper::step(double dt,const Vec3& sam,const In& in,const Tune& t,const Worl
         else if(t.metres>0){
             if(pressed&&since_<=BoundS){++bounds_;held_=0;leave(launch(in,t,1),t.weight);}                              // as he lands: on, and further
             else if(in.jump){held_+=dt;if(held_>TapS)phase_=Phase::Charge;}
-            else{const double held=held_;held_=0;phase_=Phase::Ground;if(released&&held>TapS)leave(launch(in,t,std::clamp((held-TapS)/(ChargeS-TapS),0.,1.)),t.weight);}
-        }else{held_=0;phase_=Phase::Ground;}
+            else{const double held=held_;held_=0;phase_=Phase::Ground;if(released&&held>TapS)leave(launch(in,t,std::clamp((held-TapS)/(ChargeS-TapS),0.,1.)),t.weight);else if(released&&pull.weight<=Moon)leave(hop(in),1);}
+        }else{held_=0;phase_=Phase::Ground;if(pressed&&pull.weight<=Moon)leave(hop(in),1);}
         out.charge=phase_==Phase::Charge?std::clamp((held_-TapS)/(ChargeS-TapS),0.,1.):0;out.phase=phase_;return out;}
     // In the air.
     air_+=dt;

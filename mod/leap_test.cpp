@@ -64,6 +64,11 @@ int main(){
      r=q.step(1./60,at,in,none,w,field::at(f,at,{}));CHECK(!r.loaded);for(int i=0;i<200;++i)r=q.step(1./60,at,in,none,w);r=q.step(1./60,at,in,none,w,field::at(f,at,{}));CHECK(r.loaded);}   // and in again a moment later
     // What his own leap weighs is his; what throws him does not make him heavier.
     {leap::Leaper a,b;a.toss({0,0,.1},{0,20,20});const auto x=fly(a,{},{},t,w);CHECK(std::fabs(x.metres-2*20*20/9.81)<2);leap::In in;in.jump=true;Vec3 at{};for(int i=0;i<60;++i)(void)b.step(1./60,at,in,t,w);in.jump=false;(void)b.step(1./60,at,in,t,w);const auto y=fly(b,at,in,t,w);CHECK(std::fabs(y.metres-80)<3);}
+    // Little weight: a tap is a hop as on the moon, forward the way he walks, straight up when he stands; where he weighs what he always does it stays the game's.
+    {std::vector<field::Field> f{{field::Kind::Light,{},300,17}};auto none=t;none.metres=0;for(auto& k:{none,t}){leap::Leaper l;leap::In in;in.jump=true;auto r=l.step(1./60,{},in,k,w,field::at(f,{},{}));in.jump=false;if(!r.left)r=l.step(1./60,{},in,k,w,field::at(f,{},{}));
+      CHECK(r.left);const auto s=fly(l,{},in,k,w,f);CHECK(s.landed&&s.metres<.1&&s.top>4.5&&s.top<6&&s.seconds>4);}
+     leap::Leaper l;leap::In in;in.jump=true;in.forward=1;(void)l.step(1./60,{},in,none,w,field::at(f,{},{}));in.jump=false;const auto s=fly(l,{},in,none,w,f);CHECK(s.metres>20&&s.at[1]>20);
+     leap::Leaper m;in.jump=true;CHECK(!m.step(1./60,{},in,none,w).left);in.jump=false;CHECK(!m.step(1./60,{},in,none,w).left);}
     if(!failures)std::puts("leap tests passed");
     return failures?1:0;
 }
