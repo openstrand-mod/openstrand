@@ -681,6 +681,10 @@ def moves():
     ride = [a[2] - a[5] for a in way[0]]; went = max(a[5] for a in way[0]) - min(a[5] for a in way[0]) if way[0] else 0
     report['moves'] = dict(went=round(went, 2), apart=[round(max(apart), 3), len(apart)] if apart else None, slipped=round(max(ride) - min(ride), 3) if ride else None)
     check('it_goes', went > 14); check('at_the_same_place', len(apart) > 3 and max(apart) < .5); check('he_goes_with_it', bool(ride) and max(ride) - min(ride) < .3)
+    # He jumps while it goes, and comes down on it again.
+    mark = len(log(0)); env(0, 'scenery', 'watch', 3500); time.sleep(.4); ds(0, 'pad', 'key SPACE 120', 'wait 60'); time.sleep(3.6)
+    over = [(float(a[0]) - float(a[2]), a[1]) for a in re.findall(r'^MOVES at \S+ run \S+ sam \S+ \S+ (\S+) on \S+ ground (\d) .*? p1 -?[\d.]+ -?[\d.]+ (-?[\d.]+)', log(0)[mark:], re.M)]
+    report['jump'] = [round(v, 2) for v, g in over]; check('he_jumps_on_it', bool(over) and max(v for v, g in over) > min(v for v, g in over) + .08 and any(g == '0' for v, g in over) and over[-1][1] == '1' and abs(over[-1][0] - over[0][0]) < .08)
     # A truck on a ferry goes with it, in both games.
     check('truck_on_it', bool(both(r'^MOVES a vehicle stands on it', 40, m)))
     for s in (0, 1): env(s, 'scenery', 'watch', 30000)
@@ -883,7 +887,7 @@ def party():
     at_ = marks(); exact(1, -8, -13.2, 0); check('s1_catches_in_both', in_both(r'^PARTY \d+ caught \d+', 12, at_)); check('the_other_way_round', bool(one) and pair(0, at_[0]) == one[::-1] == pair(1, at_[1])); time.sleep(1); exact(1, 30, -6, 0); time.sleep(3)
     # Through a portal, seen from where it ends; and on a strand.
     exact(1, 38, 14, 200); time.sleep(1); check('set_down_is_no_passage', seen(1)['party']['passed'] == 0); exact(0, -10, 0, 270); time.sleep(2); at_ = marks(); ds(0, 'pad', 'key W 2600', 'wait 60'); check('s0_through_the_portal', bool(said(0, r'^PARTY through portal in out of out', 8, at_[0]))); time.sleep(.5); live.pictures('party-portal')
-    time.sleep(3); exact(0, 0, 14, 0); exact(1, 16, 26, 233); time.sleep(3); ds(0, 'cmd', 'puppet.wild', 'grab', '5000', '0', '58'); check('s0_hangs', bool(said(0, r'^WILD a strand of', 5, at_[0]))); time.sleep(1.2); report['party_strands'] = [seen(s).get('party') for s in (0, 1)]; live.pictures('party-strand')
+    time.sleep(3); exact(0, 0, 14, 0); exact(1, 16, 26, 272); time.sleep(3); ds(0, 'cmd', 'puppet.wild', 'grab', '5000', '0', '58'); check('s0_hangs', bool(said(0, r'^WILD a strand of', 5, at_[0]))); time.sleep(1.2); report['party_strands'] = [seen(s).get('party') for s in (0, 1)]; live.pictures('party-strand')
     check('s1_sees_the_strand', report['party_strands'][1] and report['party_strands'][1]['strands'] == 1); time.sleep(5); check('and_that_it_is_gone', seen(1)['party']['strands'] == 0)
     report['party'] = [re.findall(r'^(?:PARTY|JOB (?:state|result|You|.*caught|points)).*$', log(s)[m[s]:], re.M)[-40:] for s in (0, 1)]
     for s in (0, 1): ds(s, 'cmd', 'puppet.job', 'abandon')

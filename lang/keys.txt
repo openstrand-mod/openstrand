@@ -5031,6 +5031,7 @@ Go to {1}
 {#1} to go
 Somebody
 {1} caught {2}.
+{1} caught you.
 You caught {1}.
 You caught {1}: you are free!
 {1} caught you. Now you look for the others too.

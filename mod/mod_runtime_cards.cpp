@@ -148,6 +148,6 @@ void Runtime::tickCards(uint64_t now){
 }
 // The scoreboard says it: the run's caption is not needed over the gauges.
 bool Runtime::cardsMatchShown() const {
-    const auto* run=jobGlue?jobGlue->runner():nullptr;const bool told=run&&!mod::jobs::pointsOf(run->job())&&(run->state()==mod::jobs::State::Finished||run->state()==mod::jobs::State::Failed);   // the card said how it went
+    const auto* run=jobGlue?jobGlue->runner():nullptr;const bool told=run&&(run->state()==mod::jobs::State::Finished||(!mod::jobs::pointsOf(run->job())&&run->state()==mod::jobs::State::Failed));   // the card said how it went
     return config.overlay&&((told&&cardsDrew)||((tourAt||cardsKey.rfind("match|",0)==0||cardsKey.rfind("run|",0)==0)&&mod::overlay::drawing()));}   // (with the card gone nothing is drawn, and it is still said)
 }

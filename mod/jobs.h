@@ -520,7 +520,7 @@ public:
     bool heardOut(const std::string& person) const;                // he, or in a convoy anybody, has
     personkinds::Talk says(const std::string& person) const;       // what that one has to say to him now: once an answer had its consequence, nothing is asked any more
     // They catch each other: who does now, how long the others have before it begins (ms), and how many are free.
-    struct ChaseNow { bool on=false,hide=false,mine=false,spread=false;uint64_t lead=0;std::set<uint64_t> it;size_t free=0; };ChaseNow chaseNow() const;
+    struct ChaseNow { bool on=false,hide=false,mine=false,spread=false;uint64_t lead=0;std::set<uint64_t> it;size_t free=0; };ChaseNow chaseNow() const;bool chaseSpreads() const {return chase_.kind()==chase::Kind::Spread;}
     void sees(uint64_t player,const Point& at){seen_[player]=at;seenAt_[player]=lastMs_;}   // where another player is seen now: what he lost lies there
     // What only goes on while somebody is with it (escort.h), by the id of its route: how far it is at that time of the clock (ms), whether anybody is with it, and that an enemy beside it holds it up (told by his game).
     struct Rolling { std::string path,piece;escort::Roll roll;size_t with=0;bool told=false,out=false,held=false,went=false;uint64_t saidAt=0,stoodAt=0; };

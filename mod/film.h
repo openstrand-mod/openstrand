@@ -18,7 +18,7 @@ double far(const Shot&);                                     // how many metres
 flycam::View view(const Shot&,double u);                     // u 0..1 of its time: at 0 exactly as it was taken
 // The end of a job: whoever finished it, seen from before him, and slowly round him. yaw: the way he looks. nullopt: there is no room.
 using Free=std::function<bool(const flycam::Vec3& from,const flycam::Vec3& to)>;
-std::optional<Shot> hero(const flycam::Vec3& feet,double yaw,const Free&);
+std::optional<Shot> hero(const flycam::Vec3& feet,double yaw,const Free&,bool low=false);   // low: he crouches or sits
 class Reel {
 public:
     enum class Is : uint8_t { Leaving,Shows,Coming,Over };   // the game's picture goes dark; one of them; the game's own again, still dark

@@ -34,7 +34,8 @@ void Runtime::tickFilm(uint64_t now){
     if(const auto st=run?run->state():mod::jobs::State::Idle;st!=f.was){f.heroAt=st==mod::jobs::State::Finished&&f.was==mod::jobs::State::Running&&config.jobTour&&config.overlay&&!editorDry?now+1100:0;f.was=st;}
     if(f.heroAt&&now>=f.heroAt){f.heroAt=0;const auto me=anchorNow();if(me.pose.available&&flycamReady()){
         const auto& r=me.pose.rotation;const auto free=[this](const mod::flycam::Vec3& a,const mod::flycam::Vec3& b){if(!flycamApis.cast)return true;const auto hits=flycamApis.cast(a,b);return !hits||!mod::flycam::nearest(*hits,a,b);};
-        if(const auto s=mod::film::hero(me.pose.position,std::atan2(double(r[3]),double(r[4])),free)){Film::Ask a;a.shots={*s};a.why="the end";a.hero=true;a.by=now+1500;f.asks.push_back(std::move(a));}}}
+        const bool low=(cache.local.flags&ds::Crouch)||(passengerReady()&&passengerApi.still.rests&&passengerApi.still.rests(me.entity).has_value());
+        if(const auto s=mod::film::hero(me.pose.position,std::atan2(double(r[3]),double(r[4])),free,low)){Film::Ask a;a.shots={*s};a.why="the end";a.hero=true;a.by=now+1500;f.asks.push_back(std::move(a));}}}
     const auto give=[&](const char* why){if(!f.camera)return;f.camera=false;
         if(f.now&&f.now->builds){flycamView=f.back;mod::flycam::Lens l;l.across=f.lens[0];l.nearFuzzy=f.lens[1];l.nearSharp=f.lens[2];l.farFuzzy=f.lens[3];l.farSharp=f.lens[4];l.softNear=f.lens[5];l.softFar=f.lens[6];flycamLens(l);if(flyHand)flyHand->stop();}
         else if(flycamCamera&&flycamCamera->held())flycamStop(why);};

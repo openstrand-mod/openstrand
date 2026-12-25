@@ -1,6 +1,6 @@
 # Portals, strands, shoving and catching
 
-Things for jobs that are only about the fun of moving, and of meeting each other. For contributors. Status: In development, not in a release and not seen in the game yet.
+Things for jobs that are only about the fun of moving, and of meeting each other. For contributors. Status: Experimental, from v0.10.0 on; what was seen of it: [VERIFICATION](../VERIFICATION.md#portals).
 
 ## What it is for the player
 

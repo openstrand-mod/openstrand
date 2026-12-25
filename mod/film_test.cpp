@@ -24,6 +24,7 @@ int main(){
     {   // Whoever finished: from before him, his chest in the middle, out of walls, and round him without a wall being asked for more than there is.
         const auto open=hero({10,20,5},0,[](const flycam::Vec3&,const flycam::Vec3&){return true;});CHECK(open&&open->at.at[1]>22.5&&std::fabs(open->at.pitch)<.2);const auto f=flycam::forward(open->at);CHECK(f[1]<-.8);
         const auto last=view(*open,1);CHECK(std::hypot(last.at[0]-10,last.at[1]-20)>3&&dist(last.at,open->at.at)>1);
+        {const auto sits=hero({10,20,5},0,[](const flycam::Vec3&,const flycam::Vec3&){return true;},true);CHECK(sits&&open&&sits->at.at[2]<open->at.at[2]-.4);}   // his face is lower then
         const auto wall=hero({10,20,5},0,[](const flycam::Vec3&,const flycam::Vec3& to){return to[1]<20;});CHECK(wall&&wall->at.at[1]<20);CHECK(!hero({0,0,0},0,[](const flycam::Vec3&,const flycam::Vec3&){return false;}));}
     if(failures)return 1;
     std::puts("PASS: what a job's cameras show");return 0;}

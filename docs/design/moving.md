@@ -1,6 +1,6 @@
 # Scenery that moves
 
-Platforms that go there and back, lifts, doors, drawbridges, beams that sweep round: any piece of the game's scenery in a job can move, all the time or when something happens. For contributors. Status: In development, not in a release.
+Platforms that go there and back, lifts, doors, drawbridges, beams that sweep round: any piece of the game's scenery in a job can move, all the time or when something happens. For contributors. Status: Experimental, since v0.9.0; along a route from v0.10.0 on. What was seen of it: [VERIFICATION](../VERIFICATION.md#moving).
 
 ## What it is for the player
 

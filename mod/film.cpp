@@ -32,8 +32,8 @@ flycam::View view(const Shot& s,double u){
         const double a=m/flat,x=s.at.at[0]-what[0],y=s.at.at[1]-what[1];v.at={what[0]+x*std::cos(a)+y*std::sin(a),what[1]-x*std::sin(a)+y*std::cos(a),s.at.at[2]};lookAt(v,what);return v;}
     v.at=along(s.at.at,heads(s),m);if(s.move==Up)lookAt(v,what);
     return v;}
-std::optional<Shot> hero(const flycam::Vec3& feet,double yaw,const Free& free){
-    const flycam::Vec3 chest{feet[0],feet[1],feet[2]+1.35};
+std::optional<Shot> hero(const flycam::Vec3& feet,double yaw,const Free& free,bool low){
+    const flycam::Vec3 chest{feet[0],feet[1],feet[2]+(low?.8:1.35)};
     for(double metres:{3.7,2.8,2.})for(double side:{28.,-28.,55.,-55.,85.,-85.,125.,-125.}){
         const double a=yaw+side*Pi/180;Shot s;s.at.at={chest[0]+std::sin(a)*metres,chest[1]+std::cos(a)*metres,chest[2]-.25};
 #ifndef MUTANT_FILM_HERO_IN_A_WALL

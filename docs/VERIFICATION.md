@@ -481,6 +481,42 @@ How it works: [moving.md](design/moving.md). Building with it: [Strandbox](playe
 - **Game-free:** `make -C mod motion-test returns-test jobs-test jobeditor-test flyedit-test`, `make -C world job-editor-test`.
 - **Not seen yet:** two PCs; more than two players; an area that sends people back; the Epic and Xbox versions.
 
+- **Live 2026-12-26, two copies** (the same part): he jumps while the platform goes and comes down on it again, 0.6 m high; the ferry, the truck on it and the lift are at the same place in both games within 0.3 m. **One copy:** on a slab at 3 and at 10 m/s he stands still, walks and jumps as on the ground.
+- **Found and fixed that way:** whoever stands on a piece was taken along with the game's teleport, which takes the speed out of its walker in every frame. So nobody could jump from a platform that moved (v0.9.0 has this), and whoever came down on one hung up to 0.6 m over it. Now his place and his capsule's are set, and his own motion goes on.
+- **Live 2026-12-26, one copy:** a job closed while he stood on a ship 57 m over the land: he comes down unhurt. Before, he fell, died, and the game set him up there again. Back from trying a job with **F6** he is where he was before it.
+
+<a id="routes"></a>
+### Scenery along a route, and only with somebody near (`jobs`)
+
+How it works: [moving.md](design/moving.md), [party.md](design/party.md).
+
+- **Live 2026-12-26, two copies and a server on one PC** (`dskit smoke jobmatch`, part `escort`): a truck stands while nobody is near, goes with one player beside it and quicker with both, stands again when both have left, and the job is done for both at the end of its way. How far it is on its way differs by 0.4 m at most.
+- **Live 2026-12-26, one copy:** the ferry and the train of **Moving** go their ways over uneven land. **The sky freighter** played to its end: shot up from the cannon onto its deck, walked and jumped there while it flew at 7 m/s, and through its three gates with it (2:34). A strand from the ground holds on to it, and takes him along.
+- **Found and fixed that way:** the freighter is a model that the game only shows from far away and has nothing solid, so hidden floors go with it; a wagon that ran into a slope left him in it to the hips; what goes along a route went through the rises between its points.
+- **Game-free:** `make -C mod track-test motion-test escort-test jobs-test`.
+- **Not seen yet:** two PCs; Big Blue past its three camps with two players; more than two players on one ship; the Epic and Xbox versions.
+
+<a id="portals"></a>
+### Portals, strands and shoving (`jobs`)
+
+How it works: [party.md](design/party.md).
+
+- **Live 2026-12-25 and 26, one copy:** **The short way** played to its end, through every pair of its portals on foot and in the air; a fall into the one on the ground was a shot out of the other at 148 km/h. **On a strand** played to its end by a bot that uses the same keys: through all four gates, 43 s.
+- **Live 2026-12-26, two copies** (`dskit smoke jobmatch`, part `party`): one shoves the other, and both games say so; one goes through a portal and stands before the other one 50 m away, in both games; one hangs on a strand, and the other game knows of it until he lets go.
+- **Found and fixed that way:** whoever was set down somewhere by the game counted as having gone through every portal on the way; a landing upset the BB for forty seconds, which is all of its nerves; whoever looked where he was going found nothing to hold on to.
+- **Game-free:** `make -C mod portals-test leap-test jobs-test`.
+- **Not seen yet:** a truck through a portal in a job of one's own; **Off the island** with players; two PCs; the Epic and Xbox versions.
+
+<a id="catching"></a>
+### Catching each other, and hide and seek (`jobs`)
+
+How it works: [party.md](design/party.md).
+
+- **Live 2026-12-26, two copies and a server on one PC** (`dskit smoke jobmatch`, part `party`; every picture looked at): who catches first waits out the head start, in hide and seek in the dark with a countdown; a touch is one in both games, and the other way round afterwards; both see the seconds of both; hide and seek is over in both when the last one is found, with the same result.
+- **Found and fixed that way:** nobody was told of the last catch, with which it is over.
+- **Game-free:** `make -C mod jobs-test`.
+- **Not seen yet:** three players or more, for whom it is meant; two PCs; the Epic and Xbox versions.
+
 <a id="crates"></a>
 ### Crates to steal (`jobs`)
 

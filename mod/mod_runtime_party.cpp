@@ -34,6 +34,7 @@ struct Runtime::Party {
 bool Runtime::partyMay(uint64_t now){return inWorldNow()&&!inEvent&&!flyEditing&&!filmOn()&&!talkView()&&!beastSits()&&!rider.riding()&&!jobBack.left(now);}
 void Runtime::tickParty(uint64_t now){
     partyBlind=0;                                                                             // (partyChase says so anew while it is so: whoever leaves the job in the dark has his keys again)
+    partyCaught();
     using S=mod::jobs::State;const auto* run=jobGlue?jobGlue->runner():nullptr;const bool on=run&&(run->state()==S::Running||run->state()==S::Ready||run->state()==S::Held||run->state()==S::Suspended)&&mod::jobs::party(run->job());
     if(!on){if(party){party.reset();partyLamps.clear();}return;}
     if(!party)party=std::make_shared<Party>();
@@ -58,12 +59,17 @@ void Runtime::tickParty(uint64_t now){
     if(run->job().powers.shove){const bool busy=chatTyping.load()||statusOpen||listKey.load()||(finder&&finder->shown());const bool key=!busy&&(rawKeyDown('V')||(flyPad().buttons&0x8000));const bool pressed=key&&!p.key;p.key=key;
         if(pressed&&now>=p.shovedAt+mod::shove::EveryMs&&partyMay(now)&&!(localVehicle.riding&&localVehicle.at+1500>now))partyShove(now);}
 }
-// They catch each other: who caught whom is said, whoever catches goes about in a red light, and whoever seeks stands still in the dark until it begins.
+// Who caught whom is said to everybody, the last one too, with whom it is over (live 2026-12-26: nobody was told of that one).
+void Runtime::partyCaught(){
+    const auto* run=jobGlue?jobGlue->runner():nullptr;if(!run)return;
+    const auto got=jobGlue->takeCatches();if(got.empty())return;
+    using S=mod::jobs::State;const bool spread=run->chaseSpreads(),over=run->state()!=S::Running;const uint64_t self=jobGlue->self();const auto name=[&](uint64_t id){const auto n=jobGlue->nameOf(id);return n.empty()?std::string("Somebody"):n;};
+    for(auto& [by,whom]:got){cardsAt=0;note(("PARTY "+std::to_string(by)+" caught "+std::to_string(whom)+"\n").c_str());
+        jobSay(by==self?"You caught "+name(whom)+(spread||over?".":": you are free!"):whom!=self?name(by)+" caught "+name(whom)+".":name(by)+(over?" caught you.":spread?" caught you. Now you look for the others too.":" caught you. Now you catch!"));}}
+// They catch each other: whoever catches goes about in a red light, and whoever seeks stands still in the dark until it begins.
 void Runtime::partyChase(uint64_t now){
     const auto* run=jobGlue->runner();const auto c=run->chaseNow();if(!c.on)return;
-    const uint64_t self=jobGlue->self();const auto name=[&](uint64_t id){const auto n=jobGlue->nameOf(id);return n.empty()?std::string("Somebody"):n;};
-    for(auto& [by,whom]:jobGlue->takeCatches()){cardsAt=0;note(("PARTY "+std::to_string(by)+" caught "+std::to_string(whom)+"\n").c_str());
-        jobSay(by==self?"You caught "+name(whom)+(c.spread?".":": you are free!"):whom==self?name(by)+(c.spread?" caught you. Now you look for the others too.":" caught you. Now you catch!"):name(by)+" caught "+name(whom)+".");}
+    const uint64_t self=jobGlue->self();
     if(c.mine&&c.hide&&c.lead){sceneLock(now);partyBlind=now+c.lead;}
     const float day=mod::lampkinds::by(mod::lightkinds::bright(mod::worldlight::now()));
     const auto lamp=[&](uint64_t id,const V3& at){mod::lamps::Lamp x;x.at=at;x.at[2]+=1.9;x.colour={1.f,.16f,.10f};x.strength=mod::lampkinds::Tube*day;x.reach=10;partyLamps["chase/"+std::to_string(id)]=x;};
