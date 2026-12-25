@@ -40,6 +40,12 @@ Everyone in a group needs this version, and a server of your own has to be updat
 - **The answer decides.** Enemies, gates, the light, a song or the end of the job can follow from having heard somebody out, or from one answer.
 - **A favour** is a new ready job: somebody sits by a broken truck and needs help, and there are two ways to do it.
 
+### New: things to pick up
+
+- **Crystals to collect,** in six colours, low or 200 m up. All of them together in a convoy, the most of them in a match, everybody their own in a race. A gate can open or enemies can come once you have those of one colour.
+- **Whoever takes one of the others is stronger for a while:** big leaps, fast feet, a shield, blood, three times as large, or a surprise. They come back after a while. [How to use them](docs/players/strandbox.md#things-to-pick-up).
+- **Crystal rush** and **Treasure hunt** are new ready jobs.
+
 ### New: cameras in your jobs
 
 - **Scenes like in a film.** Place a camera where you fly, and for some seconds everybody sees what you saw: the camp before one goes in, a gate that opens far away, the boss as it comes. With words under the picture, seven ways to move, three lenses, and several one after the other.

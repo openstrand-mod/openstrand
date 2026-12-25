@@ -74,6 +74,7 @@ The card at the top left says whether the job can be played and, if not, what is
 | Cargo, Vehicles, Structures | Crates to deliver, trucks and trikes, shelters, bridges, zip-lines and the rest |
 | Arms, Gear | Weapons, grenades, blood bags, skeletons, ladders and carriers for everyone who plays: see [arms and gear](#arms-and-gear) |
 | Ruins, Buildings, Camps, Things, Nature | The game's own scenery, more than 3,000 pieces on 69 cards. The piece in your hand is seen where it would stand; **Left** and **Right** (D-pad) go through the others of the same card |
+| Pick-ups | Crystals to collect, and what makes somebody quicker, larger or unhurt for a while: see [things to pick up](#things-to-pick-up) |
 | Forces | Places that pull, push and throw: see [the wild things](#the-wild-things) |
 | Weather, Songs | Timefall, a storm, a clear sky; the game's own songs. Stay on one to hear it. Placed, a song is a zone: whoever walks in hears it. A checkpoint and the start of the job can have one too |
 | Moving | Platforms, lifts, gates, beams that sweep: see [scenery that moves](#scenery-that-moves) |
@@ -128,6 +129,30 @@ Every side has a crate in its base, and wants the others'. **Steal the crate** o
 - A base protects only its own side: in the base of the others you can be hit.
 
 It does not need weapons. A race with teams, leaps and crates is as good as a shoot-out with them.
+
+### Things to pick up
+
+They float where you put them, from the shelf **Pick-ups**. Whoever walks, drives, leaps or flies through one has it.
+
+- **Crystals** come in six colours, and those of one colour belong together. As soon as you place the first one, collecting all of them is a goal of the job; **Crystals to collect** and **Of which colour** in the rules change that.
+  In a convoy you collect together, in a race everybody for themselves. In a match for points a crystal goes to whoever is first and is **Worth** 5 points, or as many as you set.
+- **The others help whoever takes them:**
+
+  | | What it does | There again after |
+  |---|---|---|
+  | **Big leaps** | For 15 s the jump key carries you 60 m, and once more in the air | 20 s |
+  | **Fast feet** | For 10 s twice as fast on foot; a vehicle has jets meanwhile | 20 s |
+  | **Shield** | For 10 s nothing hurts you | 30 s |
+  | **Blood** | All the blood and stamina there is, at once | 30 s |
+  | **Giant** | For 12 s three times as large; in a race or a match whoever gets under your feet is thrown | 45 s |
+  | **Surprise** | One of the others, another each time | 20 s |
+
+- **Height** goes up to 200 m. What floats up there is for whoever leaps, climbs or flies.
+- **Comes back after** sets how long until there is another one. In a race everybody finds their own; **Only for whoever is first** changes that.
+- **Something can follow.** Choose a crystal, point at a gate, enemies or a camera and press **C**: it opens, they come or it is shown once those of its colour are collected, or as many of them as you set. **Then the job** in its settings ends the job with it, and a message, a song or
+  another light can come with it too.
+
+Two ready jobs show it: **Crystal rush**, a match of five minutes, and **Treasure hunt**, with a gate that opens once you have found five blue ones.
 
 ### The light
 
@@ -248,7 +273,7 @@ All of this is in the settings of the enemies you have chosen.
 
 ### Goals, and trying it
 
-- **Goals:** checkpoints, a capture zone, cargo with a delivery point, enemies that have to be beaten, and **Stay alive for** some minutes in the job's rules (the settings while nothing is chosen).
+- **Goals:** checkpoints, a capture zone, cargo with a delivery point, crystals to collect, enemies that have to be beaten, and **Stay alive for** some minutes in the job's rules (the settings while nothing is chosen).
 - **Try only these:** choose one group of enemies or several and press **Ctrl** and **Enter**. You stand a little way off and only they come, at once, whatever else the job has; the rest may be unfinished. **F6** ends it.
 - **Unhurt while you try it** is among the job's rules. It is only for your own test and is not saved with the job.
 

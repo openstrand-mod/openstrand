@@ -42,11 +42,11 @@ Live checks used two or three copies of the game on one PC; the main paths also 
 
 | Group | Supported | Experimental | In development | Planned | All |
 |---|---:|---:|---:|---:|---:|
-| [New — please test](#new--please-test) | 0 | 59 | 45 | 0 | 104 |
+| [New — please test](#new--please-test) | 0 | 64 | 45 | 0 | 109 |
 | [Working](#working) | 42 | 8 | 0 | 0 | 50 |
 | [In development — not ready for testing](#in-development--not-ready-for-testing) | 0 | 38 | 29 | 17 | 84 |
 | [Legacy (kept, not developed)](#legacy-kept-not-developed) | 1 | 0 | 0 | 0 | 1 |
-| All | 43 | 105 | 74 | 17 | 239 |
+| All | 43 | 110 | 74 | 17 | 244 |
 
 Open work for contributors and testers: [docs/TASKS.md](docs/TASKS.md).
 Grids: [Strandbox entities](docs/status/entities.md), [story](docs/status/story.md).
@@ -79,6 +79,11 @@ Story co-op features built and not yet verified, or verified once and wanting mo
 | <a id="job-arms"></a>Arms and gear in a job: weapons, blood bags, skeletons and more that every player finds for themselves (`jobs`, `overlay`) | Post-story | Experimental | 2026-12-24 | [record](docs/VERIFICATION.md#wild) |
 | <a id="job-light"></a>The light of a job: dawn, evening, night, pitch dark, the red of an alarm, and lamps of the scenery that shine (`jobs`, `overlay`) | Post-story | Experimental | 2026-12-25 | [record](docs/VERIFICATION.md#night) |
 | <a id="job-shootout"></a>Shoot-outs: matches in which players shoot each other, with a base for each side (`jobs`, `hostile`, `hostile_damage`) | Post-story | Experimental | 2026-12-25 | [record](docs/VERIFICATION.md#shootout) |
+| <a id="job-moving"></a>Scenery that moves: platforms, lifts, gates, carousels and beams, all the time or when something happens, and back at the last checkpoint after a fall (`jobs`, `overlay`) | Post-story | Experimental | 2026-12-25 | [record](docs/VERIFICATION.md#moving) |
+| <a id="job-crates"></a>Crates to steal: every side has one in its base, and the others want it (`jobs`) | Post-story | Experimental | 2026-12-25 | [record](docs/VERIFICATION.md#crates) |
+| <a id="job-people"></a>People in a job: somebody to talk to, with answers that decide what happens (`jobs`, `overlay`) | Post-story | Experimental | 2026-12-25 | [record](docs/VERIFICATION.md#people) |
+| <a id="job-cameras"></a>Cameras in a job: scenes, an opening, and words under the picture (`jobs`, `overlay`) | Post-story | Experimental | 2026-12-25 | [record](docs/VERIFICATION.md#cameras) |
+| <a id="job-picks"></a>Things to pick up: crystals to collect, and leaps, speed, a shield, blood or size for a while (`jobs`, `overlay`) | Post-story | Experimental | 2026-12-25 | [record](docs/VERIFICATION.md#pick-ups) |
 | <a id="veteran"></a>I have played this before: no camera swing at BTs, the pages after a delivery, loading screens and cutscenes go by themselves, fewer labels on loaded cargo (`skip_bt_camera`, `skip_results`, `skip_loading_wait`, `skip_scenes`, `cargo_labels`) | Both | Experimental | 2026-12-23 | [record](docs/VERIFICATION.md#veteran) |
 | <a id="self-view"></a>See yourself as your character (`self_character`) | Both | Experimental | 2026-12-21 | [record](docs/VERIFICATION.md#seeing-yourself-as-your-character-self_character) |
 | <a id="own-look"></a>Your own look after a start from another player's save (`keep_own_look`) | Both | Experimental | 2026-12-13 | [reference](docs/reference/features/own-look.md) |

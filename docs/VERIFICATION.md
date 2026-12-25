@@ -469,6 +469,61 @@ How it works: [shootout.md](design/shootout.md). Building one: [Strandbox](playe
 - **Game-free:** `make -C mod shothit-test shotsync-test shotrules-test jobs-test`, `make -C world jobs-test policy-test`.
 - **Not seen yet:** a round fired by hand at a player who moves; more than two players; two PCs; a controller.
 
+<a id="moving"></a>
+### Scenery that moves, and back at the last checkpoint (`jobs`)
+
+How it works: [moving.md](design/moving.md). Building with it: [Strandbox](players/strandbox.md#scenery-that-moves).
+
+- **Live 2026-12-25, two copies and a server on one PC** (`dskit smoke jobmatch`, part `moves`; every picture looked at): a platform is at the same place in both games within 0.3 m, who stands on it goes with it and is seen on it by the other, and so is a truck; a gate that a trigger opens is up in both; a sweeping beam throws who
+  is in its way.
+- **Live 2026-12-25, one copy** (`dskit probe strandfly`, step `course`): **Obstacle course** from the catalogue run along its lift and its platforms; off its edge he stands at the last checkpoint again, unhurt.
+- **Found and fixed that way:** the game's walker is neither carried nor pushed by a body that is put elsewhere, so the mod does both; a piece that moved while the game was still making it was asked for again and again and never drawn.
+- **Game-free:** `make -C mod motion-test returns-test jobs-test jobeditor-test flyedit-test`, `make -C world job-editor-test`.
+- **Not seen yet:** two PCs; more than two players; an area that sends people back; the Epic and Xbox versions.
+
+<a id="crates"></a>
+### Crates to steal (`jobs`)
+
+How it works: [raid.md](design/raid.md). Playing it: [Strandbox](players/strandbox.md#crates-to-steal).
+
+- **Live 2026-12-25, two copies and a server on one PC** (`dskit smoke jobmatch`, part `raid`; every picture looked at): both crates stand in their bases in both games; who takes the other side's has it over the head in both, brings it home for the points, and both are told; one that lies outside is sent home by its own side; whoever is
+  knocked out drops it; the match ends for both.
+- **Game-free:** `make -C mod raid-test jobs-test`, `make -C world jobs-test job-editor-test`.
+- **Not seen yet:** sides of more than one; two PCs; the smaller crate over the head since then.
+
+<a id="people"></a>
+### People in a job (`jobs`)
+
+How it works: [people.md](design/people.md). Using them: [Strandbox](players/strandbox.md#people).
+
+- **Live 2026-12-25, one copy** (`dskit probe strandfly`, step `talk`; every picture looked at): they stand and sit in their poses, turn to whoever comes, call out, and speak in a picture of their own with the words written as they are said and the answers under them.
+- **Live 2026-12-25, two copies and a server on one PC** (`dskit smoke jobmatch`, part `people`): somebody stands in both games; one player asks, takes the second answer and only a message comes; asked again, the first answer brings its enemies in both games; the other player hears the rest without being asked again; they are gone with
+  the job.
+- **Found and fixed that way:** the key that ends a talk also opened the pause menu; an answer that brings enemies could be given twice.
+- **Game-free:** `make -C mod acting-test talkview-test jobs-test jobeditor-test flyedit-test`, `make -C world job-editor-test`.
+- **Not seen yet:** two PCs; a controller; the Epic and Xbox versions.
+
+<a id="cameras"></a>
+### Cameras in a job, and how it ends (`jobs`)
+
+How it works: [film.md](design/film.md). Using them: [Strandbox](players/strandbox.md#cameras).
+
+- **Live 2026-12-25, one copy** (`dskit probe strandfly`, step `film`; every picture looked at): a camera shown from the building screen, and one that an answer brings, with black bars, words and a slow move along; the end of a job with him in the picture from before him.
+- **Live 2026-12-25, two copies and a server on one PC** (`dskit smoke jobmatch`, part `opening`): a published job with an opening is seen by both when they come to its start, ends by itself, and is shown once.
+- **Game-free:** `make -C mod film-test talkview-test jobs-test jobeditor-test flyedit-test`, `make -C world job-editor-test`.
+- **Not seen yet:** two PCs; a controller; the Epic and Xbox versions.
+
+<a id="pick-ups"></a>
+### Things to pick up (`jobs`)
+
+How it works: [picks.md](design/picks.md). Using them: [Strandbox](players/strandbox.md#things-to-pick-up).
+
+- **Live 2026-12-25, one copy** (`dskit probe strandfly`, step `picks`; every picture looked at): crystals of six colours and all six others placed, their settings and rules; each taken in a run by going through it: the leaps, the speed, the shield, the blood, the size of a giant and a surprise; eight of eight crystals counted, and the
+  job was done.
+- **Found and fixed that way:** only the first of several sounds in one file was heard; the colour of a crystal could hardly be told in play.
+- **Game-free:** `make -C mod picks-test cues-test scenery-test jobs-test jobeditor-test flyedit-test`, `make -C world jobs-test job-editor-test`.
+- **Not seen yet:** two copies; the two ready jobs played; up on a tower; a controller; the Epic and Xbox versions.
+
 <a id="strandbox"></a>
 ### Strandbox, the job editor (`strandbox`)
 

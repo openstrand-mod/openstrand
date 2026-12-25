@@ -786,6 +786,81 @@ needs = "two-pcs"
 priority = 2
 
 [[feature]]
+id = "job-moving"
+name = "Scenery that moves: platforms, lifts, gates, carousels and beams, all the time or when something happens, and back at the last checkpoint after a fall"
+pillar = "post-story"
+area = "strandbox"
+keys = ["jobs", "overlay"]
+status = "Experimental"
+verified = "2026-12-25"
+record = "docs/VERIFICATION.md#moving"
+next = "live-test"
+task = "Play Obstacle course with two players or more, on two PCs: does everyone see each beam at the same place?"
+test = "Setup: two players or more on one server, a race. Do: take **Obstacle course** from **Begin with** and run it. Expect: platforms carry whoever stands on them, beams throw whoever is in their way, everyone sees them at the same place, and whoever falls stands at the last checkpoint again, unhurt."
+needs = "two-pcs"
+priority = 2
+
+[[feature]]
+id = "job-crates"
+name = "Crates to steal: every side has one in its base, and the others want it"
+pillar = "post-story"
+area = "strandbox"
+keys = ["jobs"]
+status = "Experimental"
+verified = "2026-12-25"
+record = "docs/VERIFICATION.md#crates"
+next = "live-test"
+task = "Play Steal the crate with four players or more."
+test = "Setup: two players or more on one server. Do: take **Steal the crate** from **Begin with**; walk up to the crate of the other side and carry it into your own base. Expect: it floats over whoever has it, everyone sees where that is, whoever is knocked out or gets into a vehicle loses it, and bringing it home gives the points."
+needs = "two-pcs"
+priority = 2
+
+[[feature]]
+id = "job-people"
+name = "People in a job: somebody to talk to, with answers that decide what happens"
+pillar = "post-story"
+area = "strandbox"
+keys = ["jobs", "overlay"]
+status = "Experimental"
+verified = "2026-12-25"
+record = "docs/VERIFICATION.md#people"
+next = "live-test"
+task = "Play A favour with two players: does what one of them answers happen for both?"
+test = "Setup: alone or two players on one server. Do: take **A favour** from **Begin with**, go up to who sits there, press **F** and answer. Expect: they look at you and call out, their lines come one after the other, and what follows depends on the answer."
+needs = "game"
+priority = 2
+
+[[feature]]
+id = "job-cameras"
+name = "Cameras in a job: scenes, an opening, and words under the picture"
+pillar = "post-story"
+area = "strandbox"
+keys = ["jobs", "overlay"]
+status = "Experimental"
+verified = "2026-12-25"
+record = "docs/VERIFICATION.md#cameras"
+next = "live-test"
+task = "Place three cameras and link them with an area, a gate and a boss; play it with a friend."
+test = "Setup: alone. Do: open **F6**, place **Camera** from **The job** where you fly, once at the start and once linked with an area. Play it. Expect: the first is shown as the opening, the other when you walk into the area, nothing hurts you meanwhile, and a key ends it early."
+needs = "game"
+priority = 2
+
+[[feature]]
+id = "job-picks"
+name = "Things to pick up: crystals to collect, and leaps, speed, a shield, blood or size for a while"
+pillar = "post-story"
+area = "strandbox"
+keys = ["jobs", "overlay"]
+status = "Experimental"
+verified = "2026-12-25"
+record = "docs/VERIFICATION.md#pick-ups"
+next = "live-test"
+task = "Play Crystal rush with three players or more: does everyone's count agree at the end?"
+test = "Setup: two players or more on one server. Do: take **Crystal rush** from **Begin with** and play it for five minutes. Expect: whoever goes through a crystal has its points and it is gone for everyone until it comes back; leaps, speed, shield and size last as long as the sign under the picture says; the points agree on every PC."
+needs = "two-pcs"
+priority = 2
+
+[[feature]]
 id = "strandbox-key"
 name = "Building from the air: **F6** opens Strandbox in the world, with a catalogue, a clear view and every key on **H**"
 pillar = "post-story"

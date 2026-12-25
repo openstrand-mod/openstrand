@@ -1367,6 +1367,12 @@ first stood firmly after reaching it, on a moving piece too. Such a jump is no f
 **Cameras.** An object `{"id", "asset": "camera", "at", "yaw", "tilt": -89..89, "seconds": 2..20 (5), "move": "nearer" | "still" | "back" | "left" | "right" | "up" | "round", "lens": "wide" | "normal" | "long", "text": 0..160, "name", "group"}` (format 6, at most 40; `at` is where it is itself) and an
 action `{"show": ["ID", ...], "where"}` that shows them one after the other to whoever set it off (`"where": "team"`: to the whole convoy). Those that no action shows are the opening of the job. How it works: [film.md](../../design/film.md). Code: `mod/shotkinds.h`, `mod/film.h` (pure), `jobs::opening`, `mod/mod_runtime_film.cpp`.
 
+**Things to pick up.** An object `{"id", "asset": "pick:crystal" | "pick:leap" | "pick:speed" | "pick:shield" | "pick:blood" | "pick:giant" | "pick:surprise", "at", "lift": 0..2000 (decimetres over the ground, 11), "back": 0 or 5..600 seconds (its kind's own), "name", "group"}`, a crystal with
+`"worth": 1..100 (5)` and `"tint": "gold" | "blue" | "green" | "red" | "violet" | "white"`, any other with `"first": true` (format 6, at most 300). The objective `{"collect": COLOUR | "any", "count": N}` and the conditions `{"crystals": COLOUR | "any", "count": N}` and `{"picked": "ID"}` ask for them.
+A signal (event 20, `pick`) says of eleven of them at a time whether their taker has had each an odd or an even number of times, so one that is lost is made good by the next. How it works: [picks.md](../../design/picks.md). Code: `mod/pickkinds.h`, `mod/picks.h` (pure), `Runner::picking`, `mod/mod_runtime_picks.cpp`.
+
+**Sounds.** The run plays short sounds of the game's own for what the game itself plays them for: a crystal, a memory chip, a cryptobiote, a race's hologram, its countdown, its start and its end, a like. They are named by file and UUID (`mod/cues.h`), asked for while a job is loaded and let go 20 s after it; nothing of them is in the mod.
+
 **Knocked out, not dead.** With `back` (seconds, 0 to 60, 8 unless said; in Strandbox "Knocked out for") a lethal hit does not lead through
 the Seam, which took about two minutes: the player stands at the start again with full blood, is kept there unhurt for that long, scores
 and contests nothing until then, and plays on. In a job where dying is not allowed it counts as a death. A start more than 400 m away is

@@ -26,11 +26,11 @@ Grids of the same work by piece: [Strandbox entities](status/entities.md), [stor
 
 | Group | Live tests wanted | Build | Research | Design | Polish | All |
 |---|---:|---:|---:|---:|---:|---:|
-| [New — please test](#new--please-test) | 104 | 0 | 0 | 0 | 0 | 104 |
+| [New — please test](#new--please-test) | 109 | 0 | 0 | 0 | 0 | 109 |
 | [Working](#working) | 11 | 0 | 0 | 0 | 1 | 12 |
 | [In development — not ready for testing](#in-development--not-ready-for-testing) | 56 | 3 | 12 | 6 | 1 | 78 |
 | [Legacy (kept, not developed)](#legacy-kept-not-developed) | 0 | 0 | 0 | 0 | 0 | 0 |
-| All | 171 | 3 | 12 | 6 | 2 | 194 |
+| All | 176 | 3 | 12 | 6 | 2 | 199 |
 
 ## New — please test
 
@@ -82,6 +82,21 @@ Grids of the same work by piece: [Strandbox entities](status/entities.md), [stor
 - **Shoot-outs: matches in which players shoot each other, with a base for each side (`jobs`, `hostile`, `hostile_damage`)** (id `job-shootout`): Experimental; needs two PCs. [status](../STATUS.md#job-shootout) · [record](VERIFICATION.md#shootout)
   - Task: Play a shoot-out with four players or more, on several PCs, with every weapon that hurts.
   - Test: Setup: a server whose rules allow **Hostile mode**, two players or more. Do: take **Shoot-out** from **Begin with** and play it. Expect: each side begins in its base and is safe there, rounds that hit cost blood, whoever is knocked out is back in the base after a few seconds, and the points go to who hit last.
+- **Scenery that moves: platforms, lifts, gates, carousels and beams, all the time or when something happens, and back at the last checkpoint after a fall (`jobs`, `overlay`)** (id `job-moving`): Experimental; needs two PCs. [status](../STATUS.md#job-moving) · [record](VERIFICATION.md#moving)
+  - Task: Play Obstacle course with two players or more, on two PCs: does everyone see each beam at the same place?
+  - Test: Setup: two players or more on one server, a race. Do: take **Obstacle course** from **Begin with** and run it. Expect: platforms carry whoever stands on them, beams throw whoever is in their way, everyone sees them at the same place, and whoever falls stands at the last checkpoint again, unhurt.
+- **Crates to steal: every side has one in its base, and the others want it (`jobs`)** (id `job-crates`): Experimental; needs two PCs. [status](../STATUS.md#job-crates) · [record](VERIFICATION.md#crates)
+  - Task: Play Steal the crate with four players or more.
+  - Test: Setup: two players or more on one server. Do: take **Steal the crate** from **Begin with**; walk up to the crate of the other side and carry it into your own base. Expect: it floats over whoever has it, everyone sees where that is, whoever is knocked out or gets into a vehicle loses it, and bringing it home gives the points.
+- **People in a job: somebody to talk to, with answers that decide what happens (`jobs`, `overlay`)** (id `job-people`): Experimental; needs the game. [status](../STATUS.md#job-people) · [record](VERIFICATION.md#people)
+  - Task: Play A favour with two players: does what one of them answers happen for both?
+  - Test: Setup: alone or two players on one server. Do: take **A favour** from **Begin with**, go up to who sits there, press **F** and answer. Expect: they look at you and call out, their lines come one after the other, and what follows depends on the answer.
+- **Cameras in a job: scenes, an opening, and words under the picture (`jobs`, `overlay`)** (id `job-cameras`): Experimental; needs the game. [status](../STATUS.md#job-cameras) · [record](VERIFICATION.md#cameras)
+  - Task: Place three cameras and link them with an area, a gate and a boss; play it with a friend.
+  - Test: Setup: alone. Do: open **F6**, place **Camera** from **The job** where you fly, once at the start and once linked with an area. Play it. Expect: the first is shown as the opening, the other when you walk into the area, nothing hurts you meanwhile, and a key ends it early.
+- **Things to pick up: crystals to collect, and leaps, speed, a shield, blood or size for a while (`jobs`, `overlay`)** (id `job-picks`): Experimental; needs two PCs. [status](../STATUS.md#job-picks) · [record](VERIFICATION.md#pick-ups)
+  - Task: Play Crystal rush with three players or more: does everyone's count agree at the end?
+  - Test: Setup: two players or more on one server. Do: take **Crystal rush** from **Begin with** and play it for five minutes. Expect: whoever goes through a crystal has its points and it is gone for everyone until it comes back; leaps, speed, shield and size last as long as the sign under the picture says; the points agree on every PC.
 - **I have played this before: no camera swing at BTs, the pages after a delivery, loading screens and cutscenes go by themselves, fewer labels on loaded cargo (`skip_bt_camera`, `skip_results`, `skip_loading_wait`, `skip_scenes`, `cargo_labels`)** (id `veteran`): Experimental; needs the game. [status](../STATUS.md#veteran) · [record](VERIFICATION.md#veteran)
   - Task: Play an hour with all of it on: every delivery gives its likes and grade, and no scene leaves the picture black or a menu open.
   - Test: Setup: turn the switches on under **Group settings**, **I have played this before**. Do: walk into a BT area, hand in two orders, rest in a private room and leave it. Expect: the camera stays where you look; after each hand-in you can walk on without a key; the likes and the grade are the same as without it; the packages on a loaded truck have no names over them.
