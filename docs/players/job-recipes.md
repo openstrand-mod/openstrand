@@ -16,6 +16,9 @@ it and **P** publishes it. To try only the enemies of a recipe, choose them and 
 - [Up the stairs that are not there](#up-the-stairs-that-are-not-there)
 - [The hunt from above](#the-hunt-from-above)
 - [Never enough rockets](#never-enough-rockets)
+- [The long fall](#the-long-fall)
+- [The last ferry](#the-last-ferry)
+- [Bodyguards](#bodyguards)
 - [What makes a job good](#what-makes-a-job-good)
 
 ## The ambush that finds you
@@ -119,6 +122,39 @@ Nine jobs in one, and nobody can tell the others what is coming.
 5. **Health** of the titan 40%.
 
 Everyone finds launchers of their own, so nobody has to wait for another to be done. But whoever is on the way to one leaves the rest alone with it. For a match, set **Who leads it** to **A player is it**.
+
+## The long fall
+
+*A hole in the ground, and its other end is in the sky.*
+
+1. Place a **Portal** (**Forces**) at the foot of a cliff, **Tilt** 90° so that it lies on the ground, and make it large: people have to hit it.
+2. Place a second one 400 m away. It belongs to the first one by itself. Lift it with **Height**, or set it on a hill, and turn it the way they should fly.
+3. The start is up on the cliff. A **Sky gate** or two where they come past, and the **Delivery point** where they land.
+4. **Speed** 150% on the first portal for those who want it further.
+
+The higher the cliff, the further they fly. In the rules, **Leaps** for whoever missed the hole: they get another try from below.
+
+## The last ferry
+
+*It leaves without you.*
+
+1. Place a **Ferry** (**Moving**) at a gorge or a river, and its points over to the other side. **At the end of it**: **Stays there**. **Begins after** 90 s.
+2. The start 250 m before it, the **Delivery point** on the far side.
+3. Crates on the way, some of them a detour. Whoever takes more is slower.
+4. **Homo Demens**: **It comes** **After a time** 1:00, **Where it comes** **Around whoever it is**.
+
+Whoever stands on it when it goes gets over in peace. The others have a long way round.
+
+## Bodyguards
+
+*Something has to get there, and it does not go alone.*
+
+1. Place a large piece of scenery, a wreck from **Things** or a statue. **It moves** **Along a route**, with **Only with somebody near** and **Has to get there**.
+2. A camp of **MULEs** at every bend, close enough to hear you. It stands still while one of them is beside it.
+3. One more group half way: **It comes** **After a time**, **What it does** **Comes for you**.
+4. **Stun bombs** and a **Bola gun** (**Arms**) at the start.
+
+It rolls quicker the more of you walk beside it, so everyone wants to stay, and somebody has to go.
 
 ## What makes a job good
 
