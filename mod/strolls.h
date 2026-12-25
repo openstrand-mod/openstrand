@@ -61,7 +61,7 @@ constexpr double FarM=70,HighM=6;
 // Round what is in the way: a crate, a wall, a rock, the edge of a cliff. Along it on one side until the straight way is free again; whoever finds no way round goes through, for the time goes on and they have to be somewhere.
 class Detour {
 public:
-    V3 to(const V3& is,const V3& to,const Free&,uint64_t now);                        // where to go now
+    V3 to(const V3& is,const V3& to,const Free&,uint64_t now,bool look=true);         // where to go now; look: false: as it was, they look in one of the next frames
     bool round() const {return off_!=0;}
 private:
     uint64_t looked_=0,blocked_=0,clear_=0,through_=0;double off_=0;int side_=0;

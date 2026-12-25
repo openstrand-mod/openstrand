@@ -111,7 +111,9 @@ void Set::step(const std::vector<Want>& wants,const std::array<double,3>& focus,
     for(auto i=pieces_.begin();i!=pieces_.end();){
         auto& p=i->second;if(p.entity){++i;continue;}
         const std::string key=p.want.location;auto file=files_.find(key);
-        auto lost=[&](const std::string& why){const Want w=p.want;if(p.token)api_.end(p.token,0);if(p.wasToken)api_.end(p.wasToken,p.was);fail(w,why,now,log);i=pieces_.erase(i);};
+        auto lost=[&](const std::string& why){
+            if(p.wasToken){if(p.token)api_.end(p.token,0);back(p,now);p.sized=0;p.made=std::max(1.,scaleOf(p.want.at));if(log)log("SCENERY "+i->first+" stays as it was made: "+why+"\n");++i;return;}   // another size of it: the one that stands is as good
+            const Want w=p.want;if(p.token)api_.end(p.token,0);if(p.wasToken)api_.end(p.wasToken,p.was);fail(w,why,now,log);i=pieces_.erase(i);};
         if(auto b=broken.find(key);b!=broken.end()){lost(b->second);continue;}
         if(file==files_.end()){
             if(loading>=FilesAtOnce){++i;continue;}
@@ -128,6 +130,7 @@ void Set::step(const std::vector<Want>& wants,const std::array<double,3>& focus,
         if(s==entityspawn::Poll::Failed){lost("its entity did not come");continue;}
         if(s==entityspawn::Poll::Loading){if(now>=p.at+EntityMs){lost("its entity did not come within "+std::to_string(EntityMs/1000)+" s");continue;}++i;continue;}
         Filled f;p.made=std::max(1.,scaleOf(p.want.at));const std::string why=api_.fill(e,file->second.token,float(p.made),f);
+        if(!why.empty()&&p.wasToken){api_.end(p.token,e);p.token=0;lost(why);continue;}
         if(!why.empty()){const Want w=p.want;p.entity=e;drop(p,"it could not be filled",now,{});fail(w,why,now,log);i=pieces_.erase(i);continue;}
         p.entity=e;failed_.erase(i->first);if(p.wasToken){api_.end(p.wasToken,p.was);p.wasToken=p.was=0;}
         if(std::fabs(scaleOf(p.want.at)-1)>1e-3)size(p);   // whatever it was asked for, its parts come at their own size (live fg2: figures of a few centimetres)
@@ -224,7 +227,7 @@ Api nativeApi(discovery::Sampler& s,std::function<uint64_t()> porter,std::functi
         discovery::Sampler* sp;std::map<uint64_t,float> had;
         ~Further(){for(auto& [at,v]:had)*reinterpret_cast<float*>(at)=v;}
         void one(uint64_t at,float times){float v=0;MEMORY_BASIC_INFORMATION i;if(had.count(at)||!sp->read(at,&v,4)||!std::isfinite(v)||v<=0||v>1e5f||VirtualQuery(reinterpret_cast<const void*>(at),&i,sizeof i)!=sizeof i||(i.Protect&0xff)!=PAGE_READWRITE)return;
-            had[at]=v;*reinterpret_cast<float*>(at)=std::min(v*times,DrawnMost);}
+            had[at]=v;*reinterpret_cast<float*>(at)=std::max(v,std::min(v*times,DrawnMost));}
         void mesh(uint64_t m,float times,unsigned depth=0){
             uint64_t vt=0,list=0,x=0;int32_t n=0;const auto q=[this](uint64_t a,uint64_t& v){v=0;return a&&a<0x800000000000ULL&&sp->read(a,&v,8);};if(depth>4||!q(m,vt))return;
             const bool lod=vt==sp->base+LodMeshVtable,multi=vt==sp->base+MultiMeshVtable;if(!lod&&!multi)return;

@@ -120,9 +120,9 @@ JOBS['raid'] = job('Smoke steal the crate', format=6, modes=['hostile'], pvp=dic
 
 
 # Somebody by the start with a question: the first answer brings enemies and shows them, the second only a message. One more camera is the opening.
-JOBS['walkers'] = job('Smoke walkers', format=6, finish=dict(at=at(0, 70), radius=10),
-                      objects=[dict(id='p1', asset='person:prepper', at=at(4, 12), yaw=180, pose='ground', name='Old Marta', talk=dict(lines=['Will you take me home?'], answers=['Come along', 'Not now'], call='Over here!'), walks=dict(**{'as': 'along'}, answer=1)),
-                               dict(id='p2', asset='person:guard', at=at(-12, 10), yaw=90, walks=dict(**{'as': 'about'}, within=5))],
+JOBS['walkers'] = job('Smoke walkers', format=6, finish=dict(at=at(0, -60, -3), radius=10),
+                      objects=[dict(id='p1', asset='person:prepper', at=at(4, -12), yaw=180, pose='ground', name='Old Marta', talk=dict(lines=['Will you take me home?'], answers=['Come along', 'Not now'], call='Over here!'), walks=dict(**{'as': 'along'}, answer=1)),
+                               dict(id='p2', asset='person:guard', at=at(-12, -10), yaw=90, walks=dict(**{'as': 'about'}, within=5))],
                       stages=[dict(id='s1', objectives=[dict(bring='p1', to='finish')])], triggers=[dict(id='t1', when=dict(arrived='p1'), who='each', do=[dict(message='Home, both of you.')])])
 JOBS['people'] = job('Smoke people', format=6, checkpoints=[dict(id='c1', name='End', at=at(0, 900), radius=10)],
                      objects=[dict(id='p1', asset='person:prepper', at=at(3, 12), yaw=180, pose='folded', name='Marta', talk=dict(lines=['You made it.', 'Will you go in?'], answers=['Now', 'Not yet'], call='Over here!')),
@@ -697,6 +697,11 @@ def people():
     time.sleep(3); check('gone_with_the_job', bool(both(r'^PEOPLE 0 of 0 shown|^PEOPLE CHARACTER removed', 10, at_)))
 
 
+def stand(s, dx, dy):
+    """On the ground there, whatever its height: a height of one's own ends under a hill."""
+    m = len(log(s)); ds(s, 'cmd', 'puppet.cargo', 'groundz', f'{X + dx:.2f}', f'{Y + dy:.2f}'); got = until(lambda: re.findall(r'^GROUNDZ \S+ \S+ (-?[\d.]+)', log(s)[m:], re.M), 5); goto(s, dx, dy, float(got[-1]) - Z + .4 if got else .6)
+
+
 def folk(s, who):
     """Where somebody of the job is in that game: x, y, z, on their way, with whom."""
     v = runtime.reader(s, 'group_play_read.py', 'status', f"{runtime.run(s)['created']:x}")['status']
@@ -710,13 +715,13 @@ def walkers():
     check('stand_in_both', bool(both(r'^PEOPLE 2 of 2 shown', 40, m))); note('start'); time.sleep(4); far = []
     for _ in range(8): far.append(round(apart('p2'), 2)); time.sleep(1.5)
     report['walkers_about'] = far; check('about_the_same_in_both', max(far) < 2.5 and folk(0, 'p2')[3]); live.pictures('walkers-about')
-    goto(0, 4, 10.4, .6); goto(1, 9, 9, .6); time.sleep(6); ds(0, 'pad', 'key J 150'); live.require('walkers_s0_talks', bool(said(0, r'^PEOPLE he talks to p1', 6))); time.sleep(3); at_ = marks(); ds(0, 'pad', 'key 1 120')
+    stand(0, 4, -13.6); stand(1, 9, -9); time.sleep(6); ds(0, 'pad', 'key J 150'); live.require('walkers_s0_talks', bool(said(0, r'^PEOPLE he talks to p1', 6))); time.sleep(3); at_ = marks(); ds(0, 'pad', 'key 1 120')
     check('they_come_along', bool(said(0, r'^PEOPLE p1 was heard out, answer 1', 5, at_[0]))); time.sleep(1.2); live.pictures('walkers-up'); time.sleep(3); note('up')
-    check('with_s0_in_both', bool(until(lambda: folk(0, 'p1')[4] and folk(0, 'p1')[4] == folk(1, 'p1')[4], 5))); goto(0, 4, 26, .6); time.sleep(9); note('led by s0'); live.pictures('walkers-led'); check('behind_s0_in_both', all(folk(s, 'p1')[1] > Y + 20 for s in (0, 1)) and apart('p1') < 3)
+    check('with_s0_in_both', bool(until(lambda: folk(0, 'p1')[4] and folk(0, 'p1')[4] == folk(1, 'p1')[4], 5))); stand(0, 4, -30); time.sleep(12); note('led by s0'); live.pictures('walkers-led'); check('behind_s0_in_both', all(folk(s, 'p1')[1] < Y - 24 for s in (0, 1)) and apart('p1') < 3)
     # The other one takes them over, and brings them home.
-    lx, ly = folk(1, 'p1')[:2]; goto(1, lx - X + .6, ly - Y - 1.2, 1); time.sleep(6); at_ = marks(); ds(1, 'pad', 'key J 150'); check('s1_takes_over', bool(said(1, r'^PEOPLE p1 comes along', 6, at_[1]))); check('with_s1_in_both', bool(until(lambda: folk(0, 'p1')[4] and folk(0, 'p1')[4] == folk(1, 'p1')[4], 5)))
-    ds(1, 'pad', 'key J 150'); time.sleep(1); goto(1, 0, 48, .6); time.sleep(8); note('told to wait'); live.pictures('walkers-wait'); at_ = marks(); goto(1, *[a - b for a, b in zip(folk(1, 'p1')[:2], (X - .6, Y + 1.2))], 1); time.sleep(5); ds(1, 'pad', 'key J 150'); said(1, r'^PEOPLE p1 comes along', 6, at_[1])
-    goto(1, 0, 64, .6); check('walkers_done_in_both', bool(both(r'^JOB state running -> finished', 40, m))); time.sleep(1); note('there'); live.pictures('walkers-done'); check('told_both', all(re.search(r'^JOB Home, both of you', log(s)[m[s]:], re.M) for s in (0, 1))); check('said_once', sum(len(re.findall(r'^PEOPLE p1 is there', log(s)[m[s]:], re.M)) for s in (0, 1)) == 1)
+    lx, ly = folk(1, 'p1')[:2]; stand(1, lx - X + .6, ly - Y - 1.2); time.sleep(6); at_ = marks(); ds(1, 'pad', 'key J 150'); check('s1_takes_over', bool(said(1, r'^PEOPLE p1 comes along', 6, at_[1]))); check('with_s1_in_both', bool(until(lambda: folk(0, 'p1')[4] and folk(0, 'p1')[4] == folk(1, 'p1')[4], 5)))
+    ds(1, 'pad', 'key J 150'); time.sleep(1); stand(1, 0, -44); time.sleep(8); note('told to wait'); live.pictures('walkers-wait'); at_ = marks(); stand(1, *[a - b for a, b in zip(folk(1, 'p1')[:2], (X - .6, Y + 1.2))]); time.sleep(5); ds(1, 'pad', 'key J 150'); said(1, r'^PEOPLE p1 comes along', 6, at_[1])
+    stand(1, 0, -55); check('walkers_done_in_both', bool(both(r'^JOB state running -> finished', 40, m))); time.sleep(1); note('there'); live.pictures('walkers-done'); check('told_both', all(re.search(r'^JOB Home, both of you', log(s)[m[s]:], re.M) for s in (0, 1))); check('said_once', sum(len(re.findall(r'^PEOPLE p1 is there', log(s)[m[s]:], re.M)) for s in (0, 1)) == 1)
     report['walkers'] = [re.findall(r'^(?:PEOPLE (?!CHARACTER)|JOB (?:state|result|Home)).*$', log(s)[m[s]:], re.M)[-40:] for s in (0, 1)]
     for s in (0, 1): ds(s, 'cmd', 'puppet.job', 'abandon')
 

@@ -74,6 +74,7 @@ Ask ask(personkinds::Pose p,double s,double seed,double talks){
         case P::Cheer:{const double b=std::fabs(wave(s,1.0,seed*.5));for(int i=0;i<2;++i){ArmAt h;h.wrist={.12+.05*wave(s,1.0,seed+i*.5),.10,.36+.07*b};h.elbow={1,.0,-.3};h.fingers={.12,0,1};h.palm={0,1,0};h.curl=62;h.index=62;a.arm[i]=h;}a.hipsUp=-.045*(1-b);a.back=-5;a.nod=-8;break;}
         case P::Dance:{const double b=wave(s,1.04,seed),d=wave(s,.52,seed*.5+.25);a.hipsSide=.05*b;a.side=-5*b;a.twist=9*b;a.hipsUp=-.035-.018*d;for(int i=0;i<2;++i){const double o=i?-1:1;ArmAt h;h.wrist={.05+.03*o*b,.27+.05*d,-.17+.10*o*b};h.elbow={.9,-.6,-.3};h.fingers={-.1,1,.25};h.palm={-1,0,.1};h.curl=58;h.index=58;a.arm[i]=h;}a.nod=5*d;break;}
     }
+    if(p==P::Astride){a.hipsUp=.86;a.hipsAhead=0;a.lean=10;a.back=8;a.hipsSide=0;for(auto& l:a.leg){l.ankle={.27,.10,.42};l.knee={.55,1,.35};l.toe=12;}ArmAt h;h.wrist={-.03,.40,-.36};h.elbow={1,-.5,-.2};h.fingers={-.25,1,-.15};h.palm={-.75,.1,-.5};h.curl=30;arms(h);}
     // They speak with a hand, now and then with the other one too.
     if(talks>0&&(p==P::Stand||p==P::Sit||p==P::Hips||p==P::Ease))for(int i=0;i<2;++i){
         const double k=talks*now(s,i?6.7:4.3,i?2.6:3.0,seed+i*.37);if(k<=0)continue;auto& h=a.arm[i];ArmAt g;g.wrist={.03+.04*wave(s,1.7,i*.3),.30,-.27+.045*wave(s,1.25,i*.4)};g.elbow={.7,-.6,-.4};g.fingers={-.25,1,.12};g.palm={-.45,0,.9};g.curl=16;g.index=10;

@@ -12,7 +12,7 @@ inline bool is(const std::string& asset){return asset.rfind(Prefix,0)==0;}
 inline std::string key(const std::string& asset){return is(asset)?asset.substr(7):std::string();}
 // Of the bodies players may appear as, a job takes the grown ones that have something on.
 inline bool dressed(const std::string& key){return key.find("naked")==std::string::npos&&key!="sam_child";}
-enum class Pose : uint8_t { Stand,Hips,Folded,Ease,Wave,Point,Think,Salute,Lean,Sit,Ground,Kneel,Lie,Cheer,Dance };
+enum class Pose : uint8_t { Stand,Hips,Folded,Ease,Wave,Point,Think,Salute,Lean,Sit,Ground,Kneel,Lie,Cheer,Dance,Astride };   // Astride: on a trike behind who drives it; no pose of a document
 struct Kind { const char* id;const char* title;const char* what; };
 inline constexpr Kind Poses[]={
     {"stand","Stands","Their arms at their sides."},{"hips","Hands on hips","As somebody who has been waiting."},{"folded","Arms folded","As somebody who is not convinced yet."},{"ease","At ease","Their hands behind their back."},

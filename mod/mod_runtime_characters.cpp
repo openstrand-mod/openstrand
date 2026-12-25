@@ -257,7 +257,7 @@ void Runtime::ridersFrame(){
         const auto m=rideMatch.take();
         if(m.frames||rideMatchMissed){snprintf(b,sizeof b,"RIDERS passengers' samples to their seat's path: %zu frames, median %.1f cm, 90%% %.1f cm, most %.1f cm, %d not near it\n",m.frames,m.median*100,m.p90*100,m.most*100,rideMatchMissed);note(b);}
         rideMatchMissed=0;}
-    bool any=false;
+    bool any=peopleRide;
     for(const auto& s:othersShown)any|=s.render.state.vehicle||(s.render.state.flags&(ds::Vehicle|ds::Passenger));
     // As othersFrame and charactersFrame: nothing while Photo Mode holds the bodies, nor in another world (a reload: the entities read
     // before may be gone).

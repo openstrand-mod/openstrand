@@ -16,7 +16,9 @@ int main(){
         CHECK(off<1.6&&apart<.6&&rested);CHECK(a.over(149)==(e==Ends::Once)&&!a.over(5));if(e==Ends::Once)CHECK(flat(x.at(),p[3])<.4&&!x.moves());}
     // Without a wait they never stand on a round; one that has only one point is none; time that begins anew begins anew.
     {Walks w;w.as="route";w.pace="hurry";strolls::Way a(w,{{0,0,0},{20,0,0},{20,20,0},{0,20,0}},Ends::Loop,0,1);walking::Walker x;x.stand({0,0,0},0);double least=9;for(int i=0;i<60*90;++i){const auto m=a.aim(i/60.,x.at());x.step(1/60.,m.to,m.pace,m.facing,Level,m.passes);if(i>180)least=std::min(least,x.speed());}CHECK(least>.6);const auto at=a.place(3);a.place(500);CHECK(flat(a.place(3),at)<1e-9);
-     CHECK(!strolls::Way(w,{{0,0,0}},Ends::Loop,0,1).any()&&!strolls::Way().any());}
+     CHECK(!strolls::Way(w,{{0,0,0}},Ends::Loop,0,1).any()&&!strolls::Way().any());
+     // Points that lie on one another do not keep it busy for ever.
+     CHECK(!strolls::Way(w,{{4,5,0},{4,5,0},{4,5,0}},Ends::Loop,0,1).any());for(const Ends e:{Ends::Loop,Ends::Back,Ends::Once}){strolls::Way p(w,{{0,0,0},{9,0,0},{9,0,0},{9,0,0}},e,0,1);const auto q=p.place(7200);CHECK(q[0]>=0&&q[0]<=9&&!q[1]);}}
     // About: never further than they may, rests between, and two of them do not go the same way.
     {Walks w;w.as="about";w.within=8;strolls::Way a(w,{{100,50,3}},Ends::Loop,0,5),b(w,{{100,50,3}},Ends::Loop,0,6);walking::Walker x;x.stand({100,50,3},0);const walking::Ground three=[](double,double,double){return std::optional<double>(3.);};double most=0,went=0,other=0;int rests=0;V3 was=x.at();
      for(int i=0;i<60*240;++i){const auto m=a.aim(i/60.,x.at());x.step(1/60.,m.to,m.pace,m.facing,three,m.passes);most=std::max(most,flat(x.at(),{100,50,3}));went+=flat(x.at(),was);was=x.at();rests+=m.rests;other=std::max(other,flat(a.place(i/60.),b.place(i/60.)));}

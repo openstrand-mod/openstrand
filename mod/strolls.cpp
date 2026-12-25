@@ -10,7 +10,7 @@ double dice(uint32_t seed,unsigned n,unsigned which){uint64_t h=(uint64_t(seed)<
 }
 Way::Way(const walkkinds::Walks& w,std::vector<V3> points,Ends ends,double yaw,uint32_t seed):points_(std::move(points)),ends_(ends),yaw_(yaw),pace_(w.metres()),wait_(w.wait),seed_(seed){
     if(w.as=="about"){within_=w.within;if(points_.size()>1)points_.resize(1);}
-    else if(points_.size()<2)points_.clear();
+    else{double m=0;for(size_t i=1;i<points_.size();++i)m+=flat(points_[i-1],points_[i]);if(m<.5)points_.clear();}   // all of it in one place: no way
     if(points_.empty())return;
     n_=0;leg_={points_[0],points_[0],0,0,rest(0),false};}
 V3 Way::stop(unsigned n) const {
@@ -23,7 +23,7 @@ double Way::rest(unsigned n) const {
 void Way::seek(double t){
     if(t<leg_.begins){n_=0;leg_={points_[0],points_[0],0,0,rest(0),false};}
     while(t>=leg_.until&&!leg_.last){
-        ++n_;Leg l;l.from=leg_.to;l.to=stop(n_);l.begins=leg_.until;l.arrives=l.begins+flat(l.from,l.to)/pace_+(leg_.until>leg_.arrives||n_==1?SetsOff:0);l.until=l.arrives+rest(n_);
+        ++n_;Leg l;l.from=leg_.to;l.to=stop(n_);l.begins=leg_.until;l.arrives=l.begins+std::max(.05,flat(l.from,l.to)/pace_)+(leg_.until>leg_.arrives||n_==1?SetsOff:0);l.until=l.arrives+rest(n_);
         l.last=within_<=0&&ends_==Ends::Once&&n_+1>=points_.size();if(l.last)l.until=1e18;leg_=l;}}
 V3 Way::place(double t){
     if(points_.empty())return {};
@@ -58,9 +58,9 @@ void Trail::shorten(const V3& is,const Free& free){
         ++looks;if(d<.3||free(is,std::atan2(c[0]-is[0],c[1]-is[1]),d)){crumbs_.erase(crumbs_.begin(),crumbs_.begin()+long(i));return;}
         i-=std::min<size_t>(i-3,4);}}
 void Trail::cut(double metres){V3 at=leader_;for(size_t i=crumbs_.size();i-->0;){metres-=flat(at,crumbs_[i]);at=crumbs_[i];if(metres<=0){crumbs_.erase(crumbs_.begin(),crumbs_.begin()+long(i));return;}}}
-V3 Detour::to(const V3& is,const V3& to,const Free& free,uint64_t now){
+V3 Detour::to(const V3& is,const V3& to,const Free& free,uint64_t now,bool look){
     const double dx=to[0]-is[0],dy=to[1]-is[1],far=std::hypot(dx,dy),way=std::atan2(dx,dy);if(far<.6||!free){off_=0;return to;}
-    if(now>=looked_+LookMs||now<looked_){looked_=now;const double m=std::min(LookM,far);
+    if(look&&(now>=looked_+LookMs||now<looked_)){looked_=now;const double m=std::min(LookM,far);
 #ifndef MUTANT_STROLLS_STRAIGHT_ON
         if(now<through_)off_=0;
         else if(free(is,way,m)){off_=0;if(!clear_)clear_=now;if(now>=clear_+1500){blocked_=0;side_=0;}}

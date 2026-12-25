@@ -65,6 +65,9 @@ int main(){
      const auto second=m.live;go(5,44,20);CHECK(m.live==second&&std::fabs(drawn-44)<1e-2);                                                                    // a little more is no other distance
      go(5,1);m.entityComes=false;go(5,1,12);CHECK(m.live==second&&!x.standing());const auto moved=m.moved;go(9,1);CHECK(x.standing()==1&&m.live==second&&m.moved==moved+1);   // moved while the new one is on its way: the old one is it again
      m.entityComes=true;go(9,1,20);CHECK(x.standing()==1&&m.live.size()==1&&m.live!=second&&m.filledFor==1);go(9,40,3);m.entityComes=false;go(9,40,9);x.step({},{0,0,0},7,t+=100,{});CHECK(m.live.empty()&&m.entity.empty());m.entityComes=true;
+     // It cannot be made again: the one that stands stays, and is not asked for once more in every step.
+     {World q;auto api2=q.api();api2.settle=[](uint64_t,uint64_t,float){};Set z(api2);Want w{"c","ds/tent",u,placed({3,0,5},0)};const auto more=[&](float k,int n){auto now=w;for(auto& v:now.at.rotation)v*=k;for(int i=0;i<n;++i)z.step({now},{0,0,0},7,t+=100,{});};more(1,8);const auto stood=q.live;CHECK(z.standing()==1&&stood.size()==1);
+      q.fills=false;more(30,30);CHECK(z.standing()==1&&q.live==stood);const auto asked=q.entity.size();more(30,60);CHECK(z.standing()==1&&q.live==stood&&q.entity.size()==asked);}
      // A new one: its entity has no size, so its parts are told as soon as they are there.
      Set y(api);settled=0;Want big{"b","ds/wall",u,placed({0,0,5},0)};for(auto& v:big.at.rotation)v*=12;for(int i=0;i<6;++i)y.step({big},{0,0,0},7,t+=100,{});
      CHECK(std::fabs(scaleOf(straight(big.at))-1)<1e-6&&straight(big.at).position==big.at.position&&std::fabs(m.spawnedAt-1)<1e-6&&y.standing()==1&&settled==1&&std::fabs(drawn-12)<1e-3&&std::fabs(m.filledFor-12)<1e-3);
