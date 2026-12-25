@@ -135,7 +135,7 @@ JOBS['people'] = job('Smoke people', format=6, checkpoints=[dict(id='c1', name='
 # What lies about: three red crystals and a blue one in a convoy; a race for two of one's own; a match for their points.
 lies = lambda n, dx, dy, kind='crystal', **more: dict(id=n, asset='pick:' + kind, at=at(dx, dy, -.4), **more)
 JOBS['picks'] = job('Smoke picks', format=6, objects=[lies('x1', -10, -11, tint='red'), lies('x2', -6.5, -11, tint='red'), lies('x3', -3, -11, tint='red'), lies('x4', .5, -11, tint='blue'), lies('b1', 4, -11, 'leap'), lies('b2', 7.5, -11, 'giant')],
-                    triggers=[dict(id='t1', when=dict(crystals='red'), do=[dict(message='All the red ones.')])], stages=[dict(id='s1', objectives=[dict(collect='any')])])
+                    triggers=[dict(id='t1', when=dict(crystals='red'), who='each', do=[dict(message='All the red ones.')])], stages=[dict(id='s1', objectives=[dict(collect='any')])])
 JOBS['picksrace'] = job('Smoke picks race', format=6, modes=['race'], objects=[lies('x1', -10, -11), lies('x2', -3, -11), lies('b1', 4, -11, 'shield', back=0, first=True)], stages=[dict(id='s1', objectives=[dict(collect='any')])])
 JOBS['pickspoints'] = job('Smoke picks points', format=6, modes=['race'], objects=[lies('x1', -10, -11, worth=25, back=8), lies('x2', -3, -11, worth=10), lies('x3', 4, -11, worth=25)], stages=[dict(id='s1', objectives=[dict(points=dict(to=60, seconds=300))])])
 
@@ -751,8 +751,9 @@ def picks():
     report['picksrace'] = [re.findall(r'^(?:PICKS|JOB (?:state|result)).*$', log(s)[m[s]:], re.M)[-20:] for s in (0, 1)]
     for s in (0, 1): ds(s, 'cmd', 'puppet.job', 'abandon')
     # For their points.
-    m = begin('pickspoints', 'race'); clear(); hop(0, (-10, -11)); time.sleep(5); hop(1, (-10, -11)); time.sleep(1.5); a = [list(points(s, m[s])) for s in (0, 1)]; report['picks_points'] = [a]; check('points_to_the_taker', a == [[25, 0], [0, 25]])
-    check('back_again', bool(until(lambda: points(1, m[1])[0] == 25, 14))); hop(0, (-3, -11)); time.sleep(5); live.pictures('picks-points'); hop(0, (4, -11)); check('won_by_points', bool(both(r'^JOB state running -> finished', 20, m)))
+    m = begin('pickspoints', 'race'); clear(); at_ = marks(); hop(0, (-10, -11)); said(0, has(0, 1, 3), 10, at_[0]); hop(0, (-10, -18)); hop(1, (-10, -11)); time.sleep(1.5);   # out of the way: two who stand there when it is back both have it
+    a = points(1, m[1]); report['picks_points'] = [a]; check('points_to_the_taker', a == (0, 25))   # each log says what the other has as soon as it changes, his own only when there is something to say
+    check('back_again', bool(until(lambda: points(0, m[0])[1] == 25, 14))); hop(0, (-3, -11)); time.sleep(5); live.pictures('picks-points'); hop(0, (4, -11)); check('won_by_points', bool(both(r'^JOB state running -> finished', 20, m)))
     report['picks_points'].append([points(s, m[s]) for s in (0, 1)]); time.sleep(2); live.pictures('picks-won')
     for s in (0, 1): ds(s, 'cmd', 'puppet.job', 'abandon')
 

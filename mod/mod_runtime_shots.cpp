@@ -193,6 +193,7 @@ void Runtime::shotAt(uint64_t player,const mod::shotrules::Shot& s,uint64_t now)
     const auto ray=rays();const auto v=sh::judge(r,st.trail,f,st.hitBudget,mod::shotsync::clock(),[&](const sh::Vec3& a,const sh::Vec3& b){if(!ray)return true;const auto hit=ray(a,b,mod::groundz::WalkLayer);return !hit||hit->empty();});
     ++st.judged[size_t(v.why)];
     if(v.why==sh::Why::Hit){st.owed+=v.blood;st.hitBy=player;st.hitAt=now;st.hitFrom=r.from;}
+    if(const uint64_t of=run->startedMs();st.notedOf!=of){st.notedOf=of;st.claimsNoted=0;}   // the first of every match, not of the evening
     if(++st.claimsNoted<=24||st.claimsNoted%50==0){char b[220];std::snprintf(b,sizeof b,"SHOTAT round of %llu, weapon %u: %s, %.2f m from him, %.0f m away, blood %.0f\n",(unsigned long long)player,unsigned(s.weapon),sh::name(v.why),v.metres,v.along,double(v.blood));note(b);}}
 // Who hit him last, a moment ago: his knock-out is that one's.
 uint64_t Runtime::shotLast(uint64_t now){auto& st=*shotsState;const uint64_t by=st.hitAt&&now<st.hitAt+8000?st.hitBy:0;st.hitAt=0;st.outBy=by;return by;}
