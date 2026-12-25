@@ -20,6 +20,7 @@ bool sound(const Lamp&);                                         // numbers the 
 constexpr uint64_t Resource=0x49fc210,ResourceVtable=0x3bfb9d8,ResourceSize=0x180,ResColour=0x40,ResStrength=0x50,ResFar=0xb8,ResEnable=0xed,ResDraws=0xf8,ResFade=0x160,ResReach=0x164;
 // Everything else of it, and what draws such a light at all (a RenderEffectResource, at ResDraws: without one the game ends in its next frame, live 2026-12-25), comes from a light
 // of the game's own, the plainest there is: a point without shadows. Its numbers are copied in these pieces, not what it refers to.
+constexpr uint64_t RefCount=0x18;                               // of a resource (RTTIRefObject): how many hold it
 constexpr const char* LikePath="ds/entities/player/ds_knot_light";constexpr const char* LikeUuid="c11f8f16247d4107b70331a84e66b579";
 struct Piece { uint16_t at,size; };
 constexpr Piece Copied[]={{0x28,0x78},{0xa8,0x30},{0xec,0x0c},{0x100,0x58},{0x160,0x18}};

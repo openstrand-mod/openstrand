@@ -160,7 +160,7 @@ ObserverApi nativeObserver(discovery::Sampler& s){
 }
 std::function<bool(uint64_t,float,float)> nativeTurn(discovery::Sampler& s){
     return [&s](uint64_t player,float yaw,float pitch){
-        const auto at=[&](uint64_t a){uint64_t v=0;return a&&s.read(a,&v,8)?v:0;};const auto part=[](uint64_t p){return p>0x20?p-0x20:0;};
+        const auto at=[&](uint64_t a){uint64_t v=0;return a&&s.read(a,&v,8)?v:0;};const auto part=[](uint64_t p){return p>game::WeakPtrRTTITarget::Bias?p-game::WeakPtrRTTITarget::Bias:0;};
         const uint64_t entity=player?at(player+PlayerEntityAt):0,holder=entity?part(at(entity+EntityCameraAt)):0,mode=holder?part(at(holder+CameraModeAt)):0;
         float now[2]{};if(!mode||at(mode)!=s.base+CameraModeVtable||!s.read(mode+CameraModePitch,now,sizeof now)||!std::isfinite(now[0])||!std::isfinite(now[1])||!std::isfinite(yaw)||!std::isfinite(pitch))return false;
         const float to[2]={-pitch,-float(std::remainder(double(yaw),2*3.14159265358979))};std::memcpy(reinterpret_cast<void*>(mode+CameraModePitch),to,sizeof to);return true;};
