@@ -16,6 +16,8 @@ V3 Walker::home(int i,const V3& body,double yaw) const {const auto p=along(body,
 void Walker::stand(const V3& at,double yaw,double height){
     k_=std::clamp(height,.5,1.6);at_=at;yaw_=wrap(yaw);speed_=phase_=go_=turn_=fall_=steps_=0;there_=true;strides_=false;
     for(int i=0;i<2;++i){feet_[size_t(i)]={};feet_[size_t(i)].at=home(i,at,yaw_);feet_[size_t(i)].yaw=yaw_;}}
+void Walker::carried(const std::function<V3(const V3&)>& to,double turn){
+    at_=to(at_);yaw_=wrap(yaw_+turn);for(auto& f:feet_){f.rest=to({f.from[0],f.from[1],f.rest})[2];f.down=to({f.at[0],f.at[1],f.down})[2];f.at=to(f.at);f.from=to(f.from);f.yaw=wrap(f.yaw+turn);f.fromYaw=wrap(f.fromYaw+turn);}}
 // How long both steps take, and for which part of that a foot is down: longer steps the quicker, and off the ground when running.
 double Walker::period() const {const double v=std::max(speed_,.75);return 2*k_*(v<2.4?.34+.25*v:.94+.26*(v-2.4))/v;}
 double Walker::down() const {return .62-.27*ease((speed_-1.45)/1.4);}

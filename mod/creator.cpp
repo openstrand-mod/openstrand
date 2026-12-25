@@ -406,7 +406,7 @@ void dress(std::vector<Part>& v,const std::string& id){
     else if(id=="start:waves")ring(v,0,0,20,8);
     else if(id=="start:heist")around(v,"camp",112,0);
     else if(id=="start:favour"){put("assh_vhcl_p007",-4.5,10,250);put("assh_lght_b101_c001",-13,8,160);around(v,"camp",112,0);put("mnmd_tent_p025",222,-11,200);put("mnmd_lght_p004",207,-26,0);put("assh_cntn_b101_c004",223,-28,90);}
-    else if(id=="start:guide"){put("mnmd_lght_p004",-14,-8,0);put("ruin_wall_p002",38,14,20);put("assh_vhcl_p018",66,-22,140);put("mnmd_rbbl_b104_c001",112,26,0);put("ruin_wall_p002",140,-26,200);put("assh_vhcl_p021",176,12,80);}
+    else if(id=="start:guide"){put("mnmd_lght_p004",-14,-8,0);put("ruin_wall_p002",24,44,20);put("assh_vhcl_p018",66,-24,140);put("mnmd_rbbl_b104_c001",112,34,0);put("ruin_wall_p002",136,-52,200);put("assh_vhcl_p021",176,14,80);}
     else if(id=="start:home"){   // lamps where somebody waits for them, a wreck and a wall where they sit, the camp between
         put("mnmd_lght_p004",-13,14,0);put("mnmd_lght_p004",-1,15,180);put("assh_cntn_b101_c001",-20,12,90);around(v,"camp",84,-26);
         put("assh_vhcl_p021",172,9,110);put("ruin_wall_p002",176,2,250);put("mnmd_rbbl_b104_c001",163,13,40);put("assh_vhcl_p018",128,6,60);}

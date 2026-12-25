@@ -51,12 +51,12 @@ private:
 // Somebody who leads the way: they wait when whoever they lead falls behind, and hurry when that one is close and quick.
 class Guide {
 public:
-    double rate(const V3& is,const V3& he,const V3& next,double pace,double dt);      // how fast the time of their way goes: 0 they wait, 1 as it was set. next: where they go now
+    double rate(const V3& is,const V3& he,const V3& next,double pace,double dt);      // how fast the time of their way goes: 0 they wait, 1 as it was set. next: a place FurtherM on along their way: whoever is nearer to that than they are is no longer behind
     bool waits() const {return waits_;}
 private:
     V3 was_{};double quick_=0;bool known_=false,waits_=false;
 };
-constexpr double WaitsM=13,GoesOnM=6,AheadM=4.5;
+constexpr double WaitsM=13,GoesOnM=6,AheadM=4.5,FurtherM=25;
 constexpr double FarM=70,HighM=6;
 // Round what is in the way: a crate, a wall, a rock, the edge of a cliff. Along it on one side until the straight way is free again; whoever finds no way round goes through, for the time goes on and they have to be somewhere.
 class Detour {

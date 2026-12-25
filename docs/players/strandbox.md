@@ -75,7 +75,7 @@ The card at the top left says whether the job can be played and, if not, what is
 | Arms, Gear | Weapons, grenades, blood bags, skeletons, ladders and carriers for everyone who plays: see [arms and gear](#arms-and-gear) |
 | Ruins, Buildings, Camps, Things, Nature | The game's own scenery, more than 3,000 pieces on 69 cards. The piece in your hand is seen where it would stand; **Left** and **Right** (D-pad) go through the others of the same card |
 | Pick-ups | Crystals to collect, and what makes somebody quicker, larger or unhurt for a while: see [things to pick up](#things-to-pick-up) |
-| Statues | Figures of the people of the story and of the BTs, crystals, helmets, a helicopter and holograms. **Size** makes each as small as a toy or up to 100 m high. Nothing touches them: you walk through |
+| Statues | Figures of the people of the story and of the BTs, crystals, helmets, a helicopter and a house of blue light. **Size** makes each as small as a toy or up to 100 m high. Nothing touches them: you walk through |
 | Forces | Places that pull, push and throw: see [the wild things](#the-wild-things) |
 | Weather, Songs | Timefall, a storm, a clear sky; the game's own songs. Stay on one to hear it. Placed, a song is a zone: whoever walks in hears it. A checkpoint and the start of the job can have one too |
 | Moving | Platforms, lifts, gates, beams that sweep: see [scenery that moves](#scenery-that-moves) |
@@ -209,10 +209,15 @@ Under **Walks** you choose what somebody does with their legs. While they are ch
 - **Walks a route**: from point to point. Choosing it sets a first point ahead of them; move it, and add more with **Patrol point** from the shelf **Enemies** while they are chosen. **At the end of it** they go round again, back the same way, or stay there.
 - **Comes along**: with whoever talked to them, so they need something to say. They go where that player went, round the same corners. Turn round to them and press **J** (Y on a controller) and they wait there; press it again and they come on. Another player can take them over.
 - **Sets out** says when it begins: at the start, once somebody has heard them out, or with one of the answers. So a guide leads the way once you have said that you are ready.
+- **Waits for you** makes a guide of somebody who was sent along a route: they stop when whoever sent them falls behind, go on when that one is near again, and hurry when you run close behind them.
 - **Has to get to** makes it part of the job: it is done only once they are at the delivery point, or at the checkpoint you choose. The marker shows where that is, and leads back to whoever was left behind.
 - **When**: with **They are there**, what you link them with happens once they have come to that place, or to the end of their route.
 
-They keep to the ground, but they go through walls and rocks on a route: draw it around them. Drive, fly or leap away from somebody who comes along, and they catch up once you take your time again.
+They get up before they go, turn to whoever talks to them, step aside for you, and walk around a crate, a rock or a cliff that is in their way; through a wall only when there is no way round. Drive, fly or leap away from somebody who comes along, and they catch up once you take your time again.
+
+**Carries a light** gives anybody a light of their own, in seven colours, which goes with them. At night it is the one thing to follow.
+
+Two whole jobs under **Begin with** are made of this: **Bring them home** and **Follow the light**.
 
 ### Cameras
 

@@ -40,11 +40,14 @@ int main(){
         CHECK(wall?most>12.5&&cut>10:most<11);CHECK(t.behind(x.at())<3.2);}   // (at a run nobody turns on the spot)
     // A guide: whoever is led walks, runs, stands about and falls behind; the guide is never on his toes for long, never out of sight, waits, and gets there.
     {Walks w;w.as="route";w.told=w.guides=true;strolls::Way a(w,{{0,0,0},{60,0,0},{60,60,0},{140,80,0}},Ends::Once,0,1);strolls::Guide g;walking::Walker x;x.stand({0,0,0},1.57);strolls::Trail t;V3 he{0,-2,0};double on=0,far=0,mean=0;int n=0;bool waited=false;
-     for(int i=0;i<60*150;++i){const double s=i/60.;const auto way=a.aim(on,x.at());const double r=g.rate(x.at(),he,way.to,w.metres(),1/60.);on+=r/60;auto m=a.aim(on,x.at());m.pace=std::min(strolls::Quickest,m.pace*std::max(1.,r));if(r<=0){m={};m.to=x.at();}x.step(1/60.,m.to,m.pace,m.facing,Level,m.passes);waited|=g.waits();
+     for(int i=0;i<60*150;++i){const double s=i/60.;const double r=g.rate(x.at(),he,a.place(on+strolls::FurtherM/w.metres()),w.metres(),1/60.);on+=r/60;auto m=a.aim(on,x.at());m.pace=std::min(strolls::Quickest,m.pace*std::max(1.,r));if(r<=0){m={};m.to=x.at();}x.step(1/60.,m.to,m.pace,m.facing,Level,m.passes);waited|=g.waits();
         const double v=s<15?1.4:s<30?4.2:s<50?0:s<60?6:1.8;const double d=flat(x.at(),he);if(d>1.6&&v>0){const double k=std::min(v/60,d-1.6)/d;he[0]+=(x.at()[0]-he[0])*k;he[1]+=(x.at()[1]-he[1])*k;}
         far=std::max(far,d);if(s>16&&s<30){mean+=x.speed();++n;}}
      if(!(waited&&far<17&&mean/n>2.4&&flat(x.at(),{140,80,0})<.5))std::printf("guide: waited %d far %.1f quick %.2f at %.1f %.1f on %.1f\n",int(waited),far,mean/n,x.at()[0],x.at()[1],on);
      CHECK(waited&&far<17&&mean/n>2.4&&a.over(on)&&flat(x.at(),{140,80,0})<.5);}
+    // He has overtaken them: they do not wait for him, wherever on their way that is, and hurry after him.
+    {Walks w;w.as="route";strolls::Way a(w,{{0,0,0},{20,6,0},{49,15,0},{80,0,0}},Ends::Once,0,1);strolls::Guide g;const double on=20.9/w.metres()+.95;CHECK(flat(a.place(on),{20,6,0})<.6);double r=0;for(int i=0;i<60;++i)r=g.rate(a.place(on),{37,-5,0},a.place(on+strolls::FurtherM/w.metres()),w.metres(),1/60.);CHECK(!g.waits()&&r>=1.5);
+     for(int i=0;i<60;++i)r=g.rate(a.place(on),{4,-9,0},a.place(on+strolls::FurtherM/w.metres()),w.metres(),1/60.);CHECK(g.waits()&&r==0);}
     // Left behind: not while he goes on, not at once; first only where he does not look.
     {using C=strolls::Left::Come;strolls::Left l;uint64_t t=1000;CHECK(l.at(5,0,1,t)==C::No&&l.at(80,0,20,t)==C::No&&l.at(300,0,20,t+=9000)==C::No&&l.at(300,0,1,t+=100)==C::No&&l.at(300,0,1,t+=900)==C::Unseen&&l.at(300,0,1,t+=5500)==C::Anyhow&&l.at(9,0,1,t+=50)==C::No&&l.at(80,0,0,t+=50)==C::No);
      strolls::Left h;CHECK(h.at(4,9,0,1000)==C::No&&h.at(4,9,0,3000)==C::No&&h.at(4,9,0,3600)==C::Unseen&&h.at(4,3,0,3700)==C::No);}

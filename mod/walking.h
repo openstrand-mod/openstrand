@@ -11,6 +11,7 @@ using Ground=std::function<std::optional<double>(double x,double y,double z)>;  
 constexpr double Walk=1.35,Hurry=2.1,Run=3.9;                                     // metres a second
 class Walker {
 public:
+    void carried(const std::function<V3(const V3&)>& to,double turn);             // what they stand on has moved: where each place is now, and how far it turned
     void shift(double east,double north){at_[0]+=east;at_[1]+=north;there_=false;}   // a little aside without going anywhere: its feet come after it
     void stand(const V3& at,double yaw,double height=1);                          // here now, on both feet; height: of the body over a grown man's (acting::Bones::height)
     // On towards `to`, at most so quick; there it stops, and turns the way `facing` says. passes: it will go on from there, so it does not slow down for it.
