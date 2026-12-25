@@ -40,7 +40,7 @@ Where the nearest crystal is, nobody is told; how far it is, is.
 
 A player may send two signals a second in all, and a row of crystals is taken quicker than that. So a signal does not say "he took this one": it says of eleven things at a time, for each, whether he has taken it an odd or an even number of times (`picks.h`). A word that is lost is made good by the next one, each is said once more some seconds later, and somebody who comes later is told everything with the last word of each eleven.
 
-Every game sees for its own player what he goes through, and nobody is asked: two who take the same thing in the same moment both have what it gives, and it counts once.
+Every game sees for its own player what he goes through, and nobody is asked: two who take the same thing in the same moment both have what it gives, and for the job it counts once. In a match both have its points then: for the second or so until each has heard of the other, neither was later.
 
 ## The referee
 

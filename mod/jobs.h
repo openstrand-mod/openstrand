@@ -223,6 +223,7 @@ unsigned gearOf(const Job&);     // its arms and gear, each player's own (cargok
 bool outlastOf(const Job&);
 bool swift(const Job&);          // it has something that makes people quicker than any vehicle of the game: leaps, jets, forces, long legs, monsters to ride. What speed says of cheating does not hold in it
 bool shoots(const Job&);         // its players can shoot each other
+bool endsUnseen(const Job&);                             // it can end by what a track does not show: somebody heard out, enemies beaten, cargo brought
 bool lights(const Job&);                                 // somewhere in it the light changes, or a piece of scenery shines as the job says
 bool moving(const Job&);          // a piece of its scenery moves
 unsigned peopleOf(const Job&);    // how many people stand in it
@@ -463,7 +464,7 @@ public:
     bool contested() const {return contested_;}bool holding() const {return holding_;}   // a points match: the zone he stands in
     unsigned stage() const {return stage_;}             // the stage running (== stages.size() when all are done)
     uint64_t elapsed() const;                           // the clock (penalties not added)
-    uint64_t startedMs() const {return state_==State::Running?startMs_:0;}   // when it began, on this game's clock; 0: it is not under way
+    uint64_t startedMs() const {return state_==State::Running||state_==State::Suspended?startMs_:0;}   // when it began, on this game's clock (a fight in between is part of it); 0: it is not under way
     uint64_t result() const {return result_;}           // finished: the time with penalties
     uint64_t penalty() const {return penaltyMs_;}
     const std::string& reason() const {return reason_;}
@@ -550,7 +551,7 @@ private:
     std::vector<bool> broken_;                          // per restriction: this episode already acted on
     std::vector<uint64_t> through_;bool swift_=false;    // per checkpoint: when he last went through it (a gate; 0 never); forces, machines or powers
     uint64_t tarIn_=0;                                  // since when the tar is over his head, 0 not
-    std::vector<uint64_t> lastFired_;std::vector<bool> condition_,areaIn_;std::vector<uint8_t> met_;std::map<unsigned,unsigned> fallen_;std::vector<uint64_t> holdSince_,surviveSince_;
+    std::vector<uint64_t> lastFired_;std::set<unsigned> movedOnce_;std::vector<bool> condition_,areaIn_;std::vector<uint8_t> met_;std::map<unsigned,unsigned> fallen_;std::vector<uint64_t> holdSince_,surviveSince_;
     std::map<std::pair<unsigned,unsigned>,unsigned> deliveredSaid_;
     std::map<std::pair<int,int>,std::vector<unsigned>> grid_;std::vector<unsigned> wide_;   // areas by grid cell, and those too big for it
     std::set<unsigned> trapAreas_;                      // areas whose in and out the convoy is told (all triggers, hold)

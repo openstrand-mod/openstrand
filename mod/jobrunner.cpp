@@ -186,10 +186,11 @@ std::string Glue::join(uint32_t team,uint64_t startedMs,uint64_t now){
     log_.push_back("JOB joins convoy "+std::to_string(team)+", under way for "+std::to_string((now-std::min(now,startedMs))/1000)+" s\n");return {};
 }
 void Glue::remember(const jobs::TeamEvent& e){
-    using E=jobs::EventKind;auto same=[&](const jobs::TeamEvent& x){
+    using E=jobs::EventKind;if(e.kind==E::Out)return;   // whoever was knocked out plays on
+    auto same=[&](const jobs::TeamEvent& x){
         if(e.kind==E::AreaIn||e.kind==E::AreaOut)return (x.kind==E::AreaIn||x.kind==E::AreaOut)&&x.arg==e.arg;
         if(x.kind!=e.kind)return false;
-        return e.kind==E::Points||(e.kind==E::Delivered&&(x.arg&0xffc0)==(e.arg&0xffc0))||(e.kind==E::TrapLife&&x.arg>>7==e.arg>>7)||(e.kind==E::Pick&&picks::blockOf(x.arg)==picks::blockOf(e.arg));};
+        return e.kind==E::Points||(e.kind==E::Delivered&&(x.arg&0xffc0)==(e.arg&0xffc0))||(e.kind==E::TrapLife&&x.arg>>7==e.arg>>7)||(e.kind==E::Pick&&picks::blockOf(x.arg)==picks::blockOf(e.arg))||(e.kind==E::Raid&&(x.arg&3)==(e.arg&3))||(e.kind==E::Talk&&x.arg==e.arg);};   // the last there is to say of a crate; an answer once
     history_.erase(std::remove_if(history_.begin(),history_.end(),same),history_.end());
     if(history_.size()<HistoryMax)history_.push_back(e);
 }

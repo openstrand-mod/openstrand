@@ -54,6 +54,7 @@ double along(const Motion& m,double t,const Told& told){
     return x<rest+m.wait?1:1-eased(std::min(1.,(x-rest-m.wait)/s));}
 Told tell(const Motion& m,double t,const Told& told){
     const double at=along(m,t,told),x=t-told.since-m.after,s=std::max(1u,m.seconds);
+    if(told.since>0&&t-told.since<OnceSeconds)return told;          // two who tell it in the same moment tell it once
     if(m.how==How::Round)return m.wait||!told.there?Told{true,t,at}:Told{false,t,at};
     if(told.there){
         const double rest=(1-uneased(told.part))*s;

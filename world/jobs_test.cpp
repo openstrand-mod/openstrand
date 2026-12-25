@@ -618,6 +618,12 @@ static void ladders(){
     {Server s;std::vector<std::string> t;for(int i=0;i<4;++i)t.push_back(s.token("p"+std::to_string(i)));const auto p=s.publish(doc(2),t[0]);s.now+=600000;std::vector<Value> r;for(auto& x:t)r.push_back(s.start(p,x,"race",5));s.now+=125000;
      const int64_t pts[]={60,90,55,10};for(int i=3;i>=0;--i)CHECK(run(s,r[size_t(i)],t[size_t(i)],p,pts[i],i%2).status==200);
      int won=0,lost=0;const auto table=ladder(s,p);for(const auto& x:table.items()){won+=x.get("wins").integer()==1&&(x.get("best").integer()==60||x.get("best").integer()==55);lost+=x.get("wins").integer()==0;}CHECK(won==2&&lost==2);}
+    // What gives points besides: crystals as often as they come back, the crates of the others, knock-outs; and never more than that.
+    {const auto rush=json::parse(R"({"format":6,"name":"Rush","start":{"at":[0,0,0],"countdown":false},"modes":["race"],"objects":[{"id":"o1","asset":"pick:crystal","at":[20,0,0],"worth":100,"back":30}],"stages":[{"id":"s1","objectives":[{"points":{"to":300,"seconds":300,"teams":0}}]}]})"),
+        steal=json::parse(R"({"format":6,"name":"Steal","start":{"at":[0,0,0],"countdown":false},"modes":["race"],"areas":[{"id":"b1","circle":{"at":[-60,0,0],"radius":9},"side":1},{"id":"b2","circle":{"at":[60,0,0],"radius":9},"side":2}],"stages":[{"id":"s1","objectives":[{"points":{"to":100,"teams":2,"back":5,"crate":50}}]}]})");
+     for(const auto* d:{&rush,&steal}){Server s;const auto a=s.token("ann"),b=s.token("bob");const auto p=s.publish(*d,a);const int64_t fits=d==&rush?500:2050,most=d==&rush?300:100;
+        s.now+=600000;{const auto ra=s.start(p,a,"race",5),rb=s.start(p,b,"race",5);s.now+=125000;const auto x=run(s,ra,a,p,most,0),y=run(s,rb,b,p,50,1);if(x.status!=200)std::puts(x.body.c_str());CHECK(x.status==200&&y.status==200);}CHECK(ladder(s,p).items().size()==2);
+        s.now+=600000;{const auto r=s.start(p,a,"race",6);s.now+=125000;CHECK(run(s,r,a,p,fits+200,0).status==403);}}}
     (void)row;
 }
 // Runs under way that take others: listed by convoy with how long and how many, gone soon after nobody says so any more.

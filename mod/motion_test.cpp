@@ -48,6 +48,7 @@ int main(){
     {   // round and round: until it is told again, or for so long
         Motion m;m.how=How::Round;m.turn=90;m.seconds=4;m.told=true;auto d=tell(m,10,Told{});CHECK(near(along(m,14,d),1)&&near(along(m,30,d),5));
         d=tell(m,14,d);CHECK(near(along(m,99,d),1));d=tell(m,100,d);CHECK(near(along(m,102,d),1.5));
+        {const auto e=tell(m,100.6,d);CHECK(e.there&&near(along(m,104,e),2)&&!tell(m,101.2,d).there);}                          // two who tell it in the same moment tell it once
         m.wait=6;d=tell(m,10,Told{});CHECK(near(along(m,14,d),1)&&near(along(m,16,d),1.5)&&near(along(m,99,d),1.5));d=tell(m,14,d);CHECK(near(along(m,20,d),2.5)&&near(along(m,99,d),2.5));}
     {   // what a job says of a piece, and the motion that makes
         namespace mk=movekinds;auto m=mk::fresh("slide",9.8);CHECK(m.on==100&&m.wait==2&&mk::motionOf(m).ahead==100&&mk::motionOf(m).how==How::Slide&&!mk::round(m));

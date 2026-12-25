@@ -51,7 +51,7 @@ Replay replay(const Document& doc,const json::Value& in,int64_t claimed,const st
     j::Runner runner(*job,0,mode=="hostile"?j::Mode::Hostile:mode=="race"?j::Mode::Race:j::Mode::Coop);runner.quiet(true);runner.trustUnseen(true);
     if(together)runner.hold(1000+track->points.front().ms,j::Runner::teamId(0,track->digest32));
     for(const auto& p:track->points){j::Sample s;s.ms=1000+p.ms;s.at=p.at;s.vehicle=p.vehicle;s.suspended=p.suspended;s.story=p.story;s.inWorld=!p.suspended;
-        j::Out ignored;runner.feed(s,ignored);if(runner.state()==j::State::Finished){out.finishMs=int64_t(p.ms);out.penaltyMs=int64_t(runner.penalty());break;}}
+        j::Out ignored;runner.feed(s,ignored);if(runner.state()==j::State::Finished){if(!j::endsUnseen(*job))out.finishMs=int64_t(p.ms);out.penaltyMs=int64_t(runner.penalty());break;}}
 
     for(const auto& p:track->points)out.samples.push_back({int64_t(p.ms),{p.at.x,p.at.y,p.at.z}});
     return out;

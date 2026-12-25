@@ -1103,7 +1103,7 @@ Runner::Runner(Job j,uint64_t self,Mode mode):doc_(j),job_(std::move(j)),digest_
     digest_=digestHex(job_);   // the mutant: the digest of the runner's copy, with the rules the mode added (live jb4)
 #endif
     episode_.assign(job_.restrictions.size(),0);broken_.assign(job_.restrictions.size(),false);
-    lastFired_.assign(job_.triggers.size(),0);condition_.assign(job_.triggers.size(),false);met_.assign(job_.triggers.size(),0);fallen_.clear();everIn_.assign(job_.triggers.size(),false);
+    lastFired_.assign(job_.triggers.size(),0);movedOnce_.clear();condition_.assign(job_.triggers.size(),false);met_.assign(job_.triggers.size(),0);fallen_.clear();everIn_.assign(job_.triggers.size(),false);
     areaIn_.assign(job_.areas.size(),false);holdSince_.assign(ObjectivesMax,0);surviveSince_.assign(ObjectivesMax,0);
     for(unsigned a=0;a<job_.areas.size();++a){
         const Area& r=job_.areas[a];double x0,x1,z0,z1;
@@ -1584,7 +1584,8 @@ void Runner::picking(const Sample& s,Out& out){
             out.picks.push_back(t);pickNow_.push_back(t.index);if(trust_)continue;
             if(picks_.things()[t.index].kind==pickkinds::Id::Crystal&&pointsOf(job_,stage_)){unsigned n=0,k=0;for(auto& o:job_.objects)if(!o.pick.empty()&&k++==t.index)n=o.worth;points_=std::min(points_+n,65535u);}
 #ifndef MUTANT_JOB_PICK_TRACK
-            if(racing(mode_)){keep(s,true);if(!track_.empty())track_.back().kept=true;}   // the server's replay finds them where he did
+            // Both ends of the way it was on: the server's replay finds it where he did, however quick he was.
+            if(racing(mode_)){if(!put){keep(*prev_,true);if(!track_.empty())track_.back().kept=true;}keep(s,true);if(!track_.empty())track_.back().kept=true;}
 #endif
         }}
     if(const auto w=picks_.say(s.ms);w&&!trust_)send(EventKind::Pick,*w,out);}
@@ -1789,14 +1790,14 @@ void Runner::fire(unsigned t,Out& out){
     unsigned picked=0;if(g.pick){picked=std::max(convoy_.picked(t),field_.picked(t));
         if(!picked){std::vector<unsigned> l;for(size_t i=0;i<g.actions.size();++i)if(g.actions[i].kind==ActionKind::Spawn)l.push_back(unsigned(i)+1);
             uint64_t h=lastMs_*0x9e3779b97f4a7c15ull+self_*31+t;h^=h>>29;h*=0xbf58476d1ce4e5b9ull;h^=h>>32;if(!l.empty())picked=l[size_t(h%l.size())];}}
-    send(EventKind::Trigger,triggerArg(t,picked),out);
+    send(EventKind::Trigger,triggerArg(t,picked),out);bool moves=false;
     for(auto& a:g.actions){
         if(!does(t,size_t(&a-g.actions.data())))continue;
         switch(a.kind){
         case ActionKind::Message:out.notes.push_back({a.text,false});break;
         case ActionKind::Song:out.songs.push_back(a.song);break;
         case ActionKind::Light:out.lights.push_back({a.light,a.seconds});break;
-        case ActionKind::Move:out.told.push_back(a.object);break;
+        case ActionKind::Move:if(!g.once||!movedOnce_.count(t))out.told.push_back(a.object);moves=true;break;   // once is once for all of them, in a race too
         case ActionKind::Show:out.shots.push_back(a.object);break;
         case ActionKind::Back:out.back=true;break;
         case ActionKind::Succeed:if(!a.text.empty())out.notes.push_back({a.text,false});stage_=unsigned(job_.stages.size());end(State::Finished,"",lastMs_,out);return;
@@ -1829,6 +1830,7 @@ void Runner::fire(unsigned t,Out& out){
         default:out.actions.push_back({t,a,false,0,stage_});break;
         }
     }
+    if(moves)movedOnce_.insert(t);
 }
 void Runner::resetCatchOutcomes(){
 #ifndef MUTANT_JOB_CATCHFEED_OUTCOME_KEPT
@@ -1859,8 +1861,9 @@ void Runner::arenaRefused(unsigned t,Out& out){
 // Scenery moves for everyone, whoever set it off and however they play: the same bridge is down in every game.
 void Runner::tells(const TeamEvent& e,Out& out){
     const unsigned t=triggerOf(e.arg);if(e.kind!=EventKind::Trigger||t>=job_.triggers.size())return;
-    bool any=false;for(auto& a:job_.triggers[t].actions)if(a.kind==ActionKind::Move){out.told.push_back(a.object);any=true;}
-    if(any)lastFired_[t]=lastMs_;}                                  // and nobody here sets it off a second time in the same moment
+    const Trigger& g=job_.triggers[t];bool any=false,all=true;for(auto& a:g.actions)if(a.kind==ActionKind::Move){if(!g.once||!movedOnce_.count(t))out.told.push_back(a.object);any=true;}else all=false;
+    if(!any)return;
+    movedOnce_.insert(t);if(all||mode_==Mode::Coop)lastFired_[t]=lastMs_;}                                  // and nobody here sets it off a second time in the same moment
 void Runner::remote(const TeamEvent& e,Out& out){
     if(e.player==self_||state_==State::Idle)return;
     if(racing(mode_)){   // a race: others' progress is only shown, but for the traps they send the others (games=rival)
@@ -2058,6 +2061,12 @@ std::optional<Track> decodeTrack(const std::string& s,const Point& o,std::string
         unsigned f=unsigned(get(1));if(f>7)return fail("the track is damaged");p.vehicle=f&1;p.suspended=f&2;p.story=f&4;t.points.push_back(p);}
     return t;
 }
+bool endsUnseen(const Job& j){
+    for(auto& s:j.stages)for(auto& o:s.objectives)if(o.kind==ObjectiveKind::Deliver||o.kind==ObjectiveKind::Defeat||o.kind==ObjectiveKind::Talk)return true;
+    const auto unseen=[](const When& w){return w.kind==WhenKind::Talk||w.kind==WhenKind::Cleared||w.kind==WhenKind::Down||w.kind==WhenKind::Caught||w.kind==WhenKind::CasesBelow;};
+    for(auto& t:j.triggers){bool ends=false;for(auto& a:t.actions)ends|=a.kind==ActionKind::Succeed||a.kind==ActionKind::Stage;
+        if(ends&&(unseen(t.when)||std::any_of(t.also.begin(),t.also.end(),unseen)))return true;}
+    return false;}
 std::string verify(const Job& j,const Track& t,Mode m,bool together){
     if(t.digest32!=digest32(j))return "the track is for another job";
     if(t.points.size()<2)return "the track is too short";
@@ -2072,8 +2081,9 @@ std::string verify(const Job& j,const Track& t,Mode m,bool together){
         if(r.state()==State::Finished)break;}
     // A convoy member's track: the convoy's objectives are not all in it (the others reached what he did not), so the
     // replay checks the rules over the whole track and the claimed time against its span from the start.
-    if(m==Mode::Coop||pointsOf(j)||outlastOf(j)){   // nor does a points match, or a last one standing: the others are not in it either
-        if(r.state()!=State::Running&&r.state()!=State::Suspended&&!(outlastOf(j)&&r.state()==State::Finished))return "the replay does not start";
+    // Nor is what somebody said, or who was beaten: such a run is over when he says so, and its time is that of the track.
+    if(m==Mode::Coop||pointsOf(j)||outlastOf(j)||endsUnseen(j)){   // nor does a points match, or a last one standing: the others are not in it either
+        if(r.state()!=State::Running&&r.state()!=State::Suspended&&!((outlastOf(j)||endsUnseen(j))&&r.state()==State::Finished))return "the replay does not start";
         const uint64_t span=t.points.back().ms-(together?t.points.front().ms:std::min<uint64_t>(t.points.back().ms,t.points[1].ms));
         if(t.claimedMs>span+r.penalty()+ClaimSlackMs)return "the claimed time "+route::clock(t.claimedMs)+" is longer than the track's "+route::clock(span);
 #ifndef MUTANT_JOB_COOP_SPAN

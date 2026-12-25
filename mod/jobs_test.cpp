@@ -334,7 +334,7 @@ static void arena(){
     s=replaceOnce(s,"{\"follow\":true}","{\"defeat\":\"t1\"}");
     Job j=must(s);CHECK(usesFallback(j)&&tier(j)==Tier::Boss);
     Walk w(j,Mode::Race);w.at(0,0);w.to(20,0);w.to(100,0);w.to(150,0);
-    CHECK(w.r.state()==State::Suspended&&w.posted(ActionKind::Arena)==1&&w.out.actions.back().step==0);
+    CHECK(w.r.state()==State::Suspended&&w.posted(ActionKind::Arena)==1&&w.out.actions.back().step==0&&w.r.startedMs()>0);   // still under way for whoever wants to join
     auto flags=[&](uint64_t f,double x,double z,bool world){Sample q;q.ms=w.ms+=100;q.at={x,10,z};q.flagsKnown=true;q.flags=f;q.inWorld=world;q.vitals=Vitals::Ok;q.cases=3;w.r.feed(q,w.out);};
     for(int i=0;i<5;++i)flags(0,150,0,true);CHECK(w.posted(ActionKind::Arena)==1);
     flags(FlagPrivateRoom,5000,5000,false);CHECK(w.posted(ActionKind::Arena)==2&&w.out.actions.back().step==1&&w.out.actions.back().action.replay==289);
@@ -1161,7 +1161,8 @@ static void coopTraps(){
       {const auto d=tell.find("{\"move\":[\"bar\"]}"),o=tell.rfind("\"once\":true",d);CHECK(o!=std::string::npos);const std::string again=tell.substr(0,o)+"\"once\":false,\"every\":1,\"do\":[{\"move\":[\"bar\"]}]"+tell.substr(tell.find("]}",d+16)+1);   // (that and nothing else)
         CHECK(refusal(again).empty()&&refusal(replaceOnce(again,"{\"move\":[\"bar\"]}","{\"message\":\"a\"}")).find("every must be")!=std::string::npos);}
       for(const char* mode:{"coop","race"}){Two w;std::string why;w.a.selfName("Ann");w.b.selfName("Bob");CHECK(w.a.load(tell,mode,f,&why)&&w.b.load(tell,mode,f,&why));start(w);CHECK(w.a.runner()->startedMs()>0);for(int i=0;i<5;++i)tick(w,140,60);
-        const auto a=w.a.takeTold(),b=w.b.takeTold();CHECK(a==std::vector<std::string>{"bar"}&&b==a&&w.a.takeTold().empty());}}
+        const auto a=w.a.takeTold(),b=w.b.takeTold();CHECK(a==std::vector<std::string>{"bar"}&&b==a&&w.a.takeTold().empty());
+        for(int i=0;i<20;++i)tick(w,140,140);CHECK(w.a.takeTold().empty()&&w.b.takeTold().empty());}}   // once is once for all of them
      std::set<std::string> came;for(uint64_t s=0;s<24;++s){Two w;w.ms=1000+s*137;std::string why;w.a.selfName("Ann");w.b.selfName("Bob");CHECK(w.a.load(p,"coop",f,&why)&&w.b.load(p,"coop",f,&why));start(w);for(int i=0;i<5;++i)tick(w,140,60);
         auto one=[&](const std::vector<std::string>& v){std::string r;unsigned n=0;for(auto& l:v)if(l.rfind("spawn ",0)==0){r=l.substr(0,l.find(" tag "));++n;}CHECK(n==1);return r;};
         const auto a=one(w.pa),b=one(w.pb);CHECK(a==b&&w.a.runner()->convoy().picked(at)==w.b.runner()->convoy().picked(at)&&w.a.runner()->convoy().picked(at)>0&&has(w.la,"There")==1);came.insert(a);}
@@ -1858,6 +1859,12 @@ void people(){namespace personkinds=mod::personkinds;
     // One of several conditions: the other one may come first.
     {const auto two=must(with(R"({"id":"t3","when":{"talk":"p1","answer":1},)",R"({"id":"t3","when":{"after":2,"since":"start"},"also":[{"talk":"p1","answer":1}],)"));Runner a(two,5,Mode::Race);a.hold(500,0);uint64_t t=1000;size_t n=0;auto go=[&](int k){for(int i=0;i<k;++i){Out o;Sample s;s.ms=t+=100;s.vitals=Vitals::Ok;s.flagsKnown=true;s.at={0,10,0};a.feed(s,o);for(auto& x:o.notes)n+=x.text=="Off you go.";}};
      go(40);CHECK(n==0);Out o;a.talked("p1",2,o);go(3);CHECK(n==0);a.talked("p1",1,o);go(3);CHECK(n==1);}
+    // A race with somebody to hear out: no track shows that, so its time is the track's, neither shorter nor longer, and the rules hold all along.
+    {CHECK(endsUnseen(*j)&&!endsUnseen(must(with(R"({"talk":"p1"},{"reach":["c1"]})",R"({"reach":["c1"]})"))));
+     const auto ends=must(with(R"({"talk":"p1"},{"reach":["c1"]})",R"({"reach":["c1"]}]},{"id":"s2","objectives":[{"talk":"p1"})"));Runner r(ends,5,Mode::Race);r.hold(500,0);uint64_t ms=1000;Out o;auto at=[&](double x){Sample s;s.ms=ms+=100;s.vitals=Vitals::Ok;s.flagsKnown=true;s.at={x,10,0};r.feed(s,o);};
+     for(double x=0;x<=500;x+=.6)at(x);for(double x=500;x>=3;x-=.6)at(x);CHECK(r.state()==State::Running);r.talked("p1",1,o);at(3);CHECK(r.state()==State::Finished);
+     Track t{digest32(ends),r.result(),r.track()};CHECK(verify(ends,t,Mode::Race).empty());auto x=t;x.claimedMs-=10000;CHECK(verify(ends,x,Mode::Race).find("shorter than the track")!=std::string::npos);x=t;x.claimedMs+=10000;CHECK(verify(ends,x,Mode::Race).find("longer than the track")!=std::string::npos);
+     x=t;x.points[x.points.size()/2].at.x+=3000;CHECK(!verify(ends,x,Mode::Race).empty());}
     // What they say the next time: an answer that only showed something can be given again; one that brought somebody is final, for the whole convoy.
     {const auto brings=must(with(R"("do":[{"message":"Off you go."}])",R"("do":[{"spawn":{"kind":"mule","count":2,"at":[40,10,0]}}])"));std::vector<Runner> r;for(uint64_t id:{31,32})r.emplace_back(brings,id,Mode::Coop);for(auto& x:r)x.hold(500,77);
      for(auto& x:r){Out o;for(int i=0;i<6;++i){Sample s;s.ms=1000+uint64_t(i)*100;s.vitals=Vitals::Ok;s.flagsKnown=true;s.at={0,10,0};x.feed(s,o);}}
