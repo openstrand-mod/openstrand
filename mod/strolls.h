@@ -1,0 +1,38 @@
+#pragma once
+// Where a person of a job goes (docs/design/people.md): about their place, along a route, or with whoever leads them. On the first two everybody is at the same place at the same moment in every game, for it goes by
+// the time since they set out and by nothing else. How they walk there is walking.h. Pure. Game axes: east, north, up; yaw: radians, 0 north, on to the east.
+#include "walkkinds.h"
+#include <array>
+#include <deque>
+#include <optional>
+#include <vector>
+namespace mod::strolls {
+using V3=std::array<double,3>;
+struct Aim { V3 to{};double pace=0;std::optional<double> facing;bool rests=true,passes=false; };   // rests: they stand there in the pose they have; passes: they go on from `to` without a stop
+enum class Ends : uint8_t { Loop,Back,Once };                                         // a route: round and round, back the same way, or there and no further
+class Way {
+public:
+    Way()=default;
+    Way(const walkkinds::Walks&,std::vector<V3> points,Ends,double yaw,uint32_t seed);   // points: their own place first, then those of a route; yaw: as they were placed
+    bool any() const {return !points_.empty();}
+    Aim aim(double seconds,const V3& is);                                             // seconds: since they set out; is: where they are now
+    V3 place(double seconds);                                                         // where they should be: for whoever comes to see them later
+    bool over(double seconds);                                                        // a way there and no further: they have arrived
+private:
+    struct Leg { V3 from{},to{};double begins=0,arrives=0,until=0;bool last=false; }; // until: they rest there so long
+    void seek(double seconds);
+    V3 stop(unsigned n) const;double rest(unsigned n) const;
+    std::vector<V3> points_;Ends ends_=Ends::Loop;double yaw_=0,pace_=1.35,wait_=0,within_=0;uint32_t seed_=0;unsigned n_=0;Leg leg_;
+};
+// With somebody: along the way he went himself, so never through a wall he went round.
+class Trail {
+public:
+    void at(const V3& leader,double dt);                                              // where he is now
+    Aim aim(const V3& is,double keep);                                                // keep: how far behind him they stay
+    double behind(const V3& is) const;                                                // metres along his way
+    void clear(){crumbs_.clear();quick_=0;known_=false;}
+private:
+    std::deque<V3> crumbs_;V3 leader_{};double quick_=0;bool known_=false,stands_=true;
+};
+constexpr double Quickest=5.2,Keep=1.9;                                               // metres a second when they have to catch up; metres behind him
+}
