@@ -18,13 +18,14 @@ struct TitleFacts {
 };
 overlay::Greeting title(const TitleFacts&);
 struct MatchFacts {
-    struct Row { std::string name;unsigned side=0,points=0;bool mine=false;int crate=0; };   // crate: overlay.h Score::Side
+    struct Row { std::string name;unsigned side=0,points=0;bool mine=false;int crate=0;bool catches=false; };   // crate: overlay.h Score::Side; catches: one of those who catch the others (chase.h)
     std::string job;std::vector<Row> rows;bool sides=false,together=false;   // the most first; together: a convoy, one score
     unsigned to=0;uint64_t leftMs=0;bool timed=false;
     enum class Zone : uint8_t { None,Away,Holding,Contested } zone=Zone::None;std::string next;double metres=0;   // next: the place to go to
     bool has=false,robbed=false;                         // he carries a crate home; what is next is his own side's, which is away
     unsigned out=0,outOf=0;std::string by;bool base=false;   // knocked out: seconds until he plays on, who did it ("" nobody), he has a base to come back to
     bool over=false,won=false;std::string outcome;
+    std::string chase;bool hunts=false;                  // they catch each other: what to do now (jobs::Runner::objectiveLine); he is one of those who catch
 };
 overlay::Score match(const MatchFacts&);
 // A run that is no points match: its clock against the best run's, what to do now, his place, the checkpoints.

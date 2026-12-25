@@ -2156,7 +2156,9 @@ std::string Runner::objectiveLine(const Point& here) const {
     if(state_==State::Suspended)return arena_.trigger==StoryTrigger&&arena_.step==1?std::string("To the private room..."):arena_.trigger==StoryTrigger?std::string("Beat the boss."):std::string("Trap: beat the boss.");
     if(const auto c=chaseNow();c.on){const std::string wait=std::to_string((c.lead+999)/1000)+" s";
         if(c.lead)return c.mine?(c.hide?"They are hiding: ":"They are running: ")+wait:(c.hide?"Hide! They come in ":"Run! They come in ")+wait;
-        return (c.mine?"Catch them: "+std::to_string(c.free)+" still free":std::string(c.hide?"Stay hidden":"Stay free"))+", "+minutes(pointsLeft())+" left";}
+        // How near the nearest of them is, once that matters: nobody's name says it in hide and seek.
+        double least=60;if(!c.mine)for(auto id:c.it)if(const auto at=seen_.find(id);at!=seen_.end())if(const auto t=seenAt_.find(id);t!=seenAt_.end()&&lastMs_<t->second+3000)least=std::min(least,route::ground(at->second,here));
+        return (c.mine?"Catch them: "+std::to_string(c.free)+" still free":std::string(c.hide?"Stay hidden":"Stay free")+(least<60?": "+metres(least):std::string()))+", "+minutes(pointsLeft())+" left";}
     if(job_.start.anywhere&&(state_==State::Loaded||state_==State::Ready))return "Start it when ready";
     if(job_.start.anywhere&&state_==State::Held)return "Starting together...";
     if(story_&&state_==State::Running&&!storyDone_&&stage_==0)return "Complete "+story_->name;

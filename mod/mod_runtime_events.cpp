@@ -631,6 +631,8 @@ namespace mod_runtime {
     std::set<uint64_t> Runtime::unseenFoes() const {
         std::set<uint64_t> v;const auto* run=jobGlue&&jobGlue->shoots()?jobGlue->runner():nullptr;
         if(run&&run->state()==mod::jobs::State::Running)for(const auto id:run->players())if(run->foe(id))v.insert(id);
+        // Hide and seek: nobody at all is told of the others.
+        if(const auto* hides=jobGlue?jobGlue->runner():nullptr;hides&&hides->chaseNow().hide)for(const auto id:hides->players())if(id!=jobGlue->self())v.insert(id);
         return v;}
     void Runtime::tickTag(const mod::puppet::Anchor& anchor) {
         const bool bodyTags=tagTest||config.partnerTag;   // far players' names (farNamesNow) are a lab test of their own

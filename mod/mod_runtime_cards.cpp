@@ -82,12 +82,13 @@ void Runtime::tickCards(uint64_t now){
         if(p&&(st==St::Running||(over&&now<cardsOverAt+12000))&&world&&!inEvent&&!pauseOnlyNow){
             mod::cards::MatchFacts f;f.job=run->job().name;f.to=p->cases;f.timed=p->seconds&&!over;f.leftMs=run->pointsLeft();
             f.sides=run->sides()!=0;f.together=!mod::jobs::racing(run->mode());
-            for(auto& x:run->scores())f.rows.push_back({jobGlue->nameOf(x),x.side,x.points,x.mine});
+            std::vector<uint64_t> ids;for(auto& x:run->scores()){f.rows.push_back({jobGlue->nameOf(x),x.side,x.points,x.mine});ids.push_back(x.player);}
             if(const auto& r=run->raid();r.on()){for(auto& x:f.rows)if(const auto& c=r.crates()[x.side%mod::raid::SidesMost];c.there)x.crate=c.is==mod::raid::Is::Home?1:c.is==mod::raid::Is::Carried?2:3;
                 f.has=r.carries(jobGlue->self()).has_value();}
             using Z=mod::cards::MatchFacts::Zone;f.zone=run->contested()?Z::Contested:run->holding()?Z::Holding:Z::Away;
             if(auto t=run->target()){f.next=t->first;const auto& at=cache.local.position;f.metres=mod::route::ground(mod::jobs::Point{at[0],at[1],at[2]},t->second);f.robbed=t->first=="Your crate";}
             f.out=jobBack.left(now);f.outOf=p->back;f.base=run->base()!=nullptr;if(f.out)if(const auto by=shotOutBy())f.by=jobGlue->nameOf(by);f.over=over;f.outcome=over?jobGlue->outcome():std::string();
+            if(const auto c=run->chaseNow();!p->chase.empty()){f.to=0;f.hunts=c.mine;const auto& at=cache.local.position;if(c.on)f.chase=run->objectiveLine({at[0],at[1],at[2]});for(size_t i=0;i<f.rows.size()&&i<ids.size();++i)f.rows[i].catches=c.it.count(ids[i])>0;}
             f.won=over&&(f.together||(!f.rows.empty()&&f.rows[0].mine&&(f.rows.size()<2||f.rows[0].points>f.rows[1].points)));
             scene->score=mod::cards::match(f);const auto& s=scene->score;
             key="match|"+s.clock+"|"+s.zone+"|"+s.big+"|"+std::to_string(s.count);for(auto& x:s.sides)key+="|"+x.name+std::to_string(x.points);}

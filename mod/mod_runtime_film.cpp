@@ -89,7 +89,7 @@ bool Runtime::filmPaint(mod::overlay::Scene& scene,std::string& key){
 // ---- The game's controls while somebody speaks to him or a camera shows something: locked, and given back once nothing is held down any more ----
 void Runtime::sceneLock(uint64_t){if(!sceneKeys.take&&sampler)sceneKeys=mod::dialog::nativeLock(*sampler,0x4d53434e);if(!sceneLocked)sceneLocked=sceneKeys.take&&sceneKeys.take();}   // 'MSCN': its own, so that nobody else's end gives his keys back
 void Runtime::tickSceneLock(uint64_t now){
-    const bool on=talkView()||(filmOn()&&!film->now->builds);talkingNow.store(on||sceneLocked,std::memory_order_relaxed);
+    const bool on=talkView()||(filmOn()&&!film->now->builds)||partyBlind>now;talkingNow.store(on||sceneLocked,std::memory_order_relaxed);
     if(on||talkKeys())sceneQuietFrom=now;
     if(on)sceneUnlockBy=now+4000;
     if(sceneLocked&&!on&&(now>=sceneQuietFrom+250||now>=sceneUnlockBy)){if(sceneKeys.give)sceneKeys.give();sceneLocked=false;}}

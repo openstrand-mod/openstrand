@@ -5,9 +5,13 @@
 #include "drivenative.h"
 #include "forceart.h"
 #include "icons.h"
+#include "lampkinds.h"
+#include "lamps.h"
 #include "portals.h"
 #include "shove.h"
 #include "vehiclekinds.h"
+#include "worldlight.h"
+#include <algorithm>
 #include <cmath>
 namespace mod_runtime {
 #ifndef _WIN32
@@ -30,11 +34,12 @@ struct Runtime::Party {
 bool Runtime::partyMay(uint64_t now){return inWorldNow()&&!inEvent&&!flyEditing&&!filmOn()&&!talkView()&&!beastSits()&&!rider.riding()&&!jobBack.left(now);}
 void Runtime::tickParty(uint64_t now){
     using S=mod::jobs::State;const auto* run=jobGlue?jobGlue->runner():nullptr;const bool on=run&&(run->state()==S::Running||run->state()==S::Ready||run->state()==S::Held||run->state()==S::Suspended)&&mod::jobs::party(run->job());
-    if(!on){if(party){party.reset();}return;}
+    if(!on){if(party){party.reset();partyLamps.clear();}return;}
     if(!party)party=std::make_shared<Party>();
     auto& p=*party;if(p.run!=jobGlue->serial()||p.digest!=run->digest()){p=Party();p.run=jobGlue->serial();p.digest=run->digest();p.doors=mod::forceart::doors(run->job());if(!p.doors.all.empty())note(("PARTY "+std::to_string(p.doors.all.size())+" portals\n").c_str());}
-    if(run->state()!=S::Running)return;
+    partyLamps.clear();if(run->state()!=S::Running)return;
     if(!p.since)p.since=now;
+    partyChase(now);
     // Somebody shoved him: he flies, the way it was from them to him.
     for(const uint64_t by:jobGlue->takeShoves()){const auto me=anchorNow();const auto* s=shownOf(by);if(!me.pose.available||!s||!partyMay(now)||(localVehicle.riding&&localVehicle.at+1500>now))continue;
         const V3 at=me.pose.position,them=mod::puppet::fromState(s->render.state.position,s->render.state.yaw).position;
@@ -44,6 +49,18 @@ void Runtime::tickParty(uint64_t now){
     if(run->job().powers.shove){const bool key=!chatTyping.load()&&(rawKeyDown('V')||(flyPad().buttons&0x8000));const bool pressed=key&&!p.key;p.key=key;
         if(pressed&&now>=p.shovedAt+mod::shove::EveryMs&&partyMay(now)&&!(localVehicle.riding&&localVehicle.at+1500>now))partyShove(now);}
 }
+// They catch each other: who caught whom is said, whoever catches goes about in a red light, and whoever seeks stands still in the dark until it begins.
+void Runtime::partyChase(uint64_t now){
+    const auto* run=jobGlue->runner();const auto c=run->chaseNow();if(!c.on)return;
+    const uint64_t self=jobGlue->self();const auto name=[&](uint64_t id){const auto n=jobGlue->nameOf(id);return n.empty()?std::string("Somebody"):n;};
+    for(auto& [by,whom]:jobGlue->takeCatches()){cardsAt=0;note(("PARTY "+std::to_string(by)+" caught "+std::to_string(whom)+"\n").c_str());
+        jobSay(by==self?"You caught "+name(whom)+(c.spread?".":": you are free!"):whom==self?name(by)+(c.spread?" caught you. Now you look for the others too.":" caught you. Now you catch!"):name(by)+" caught "+name(whom)+".");}
+    if(c.mine&&c.hide&&c.lead){sceneLock(now);partyBlind=now+c.lead;}
+    const float day=mod::lampkinds::by(mod::lightkinds::bright(mod::worldlight::now()));
+    const auto lamp=[&](uint64_t id,const V3& at){mod::lamps::Lamp x;x.at=at;x.at[2]+=1.9;x.colour={1.f,.16f,.10f};x.strength=mod::lampkinds::Tube*day;x.reach=10;partyLamps["chase/"+std::to_string(id)]=x;};
+    if(c.lead)return;
+    if(c.mine){if(const auto me=anchorNow();me.pose.available)lamp(self,me.pose.position);}
+    for(const auto id:c.it)if(const auto* s=id==self?nullptr:shownOf(id);s&&s->visible)lamp(id,mod::puppet::fromState(s->render.state.position,s->render.state.yaw).position);}
 void Runtime::partyShove(uint64_t now){
     auto& p=*party;const auto me=anchorNow();if(!me.pose.available)return;
     std::vector<std::pair<uint64_t,V3>> others;for(auto& s:othersShown)if(s.visible)others.push_back({s.id,mod::puppet::fromState(s.render.state.position,s.render.state.yaw).position});
@@ -100,6 +117,11 @@ bool Runtime::partyPaint(mod::overlay::Scene& scene,std::string& key){
     if(!party)return false;
     auto& p=*party;const uint64_t now=mod::nowMs();bool any=false;const auto* run=jobGlue?jobGlue->runner():nullptr;
     if(p.flashAt&&now<=p.flashAt+350&&!filmOn()){const double at=mod::overlay::clock()+(double(p.flashAt)-double(now))/1000;auto& f=scene.film;f.on=true;f.from=at-.05;f.cut=f.end=at;scene.play=true;key+="+portal|"+std::to_string(p.flashAt);any=true;}
+    if(run)if(const auto c=run->chaseNow();c.on){
+        if(partyBlind>now&&c.mine&&c.hide&&c.lead){auto& b=scene.blind;b.on=true;b.until=mod::overlay::clock()+double(partyBlind-now)/1000;b.text=c.free==1?"One of them is hiding":std::to_string(c.free)+" of them are hiding";scene.play=true;key+="+blind|"+std::to_string(partyBlind/1000);any=true;}
+        // Who catches, for everybody to see from afar; in hide and seek only their light says it.
+        if(!c.hide&&!c.lead)for(const auto id:c.it)if(const auto* s=id==jobGlue->self()?nullptr:shownOf(id);s&&s->visible){const V3 at=mod::puppet::fromState(s->render.state.position,s->render.state.yaw).position;
+            mod::overlay::Ring g;g.at=at;g.at[2]+=.06;g.radius=1.1f;g.color=0xff7881ff;g.width=3;g.wall=1.2f;g.strong=true;scene.rings.push_back(g);mod::overlay::Line up;up.color=0x907881ff;up.width=3;up.points={{at[0],at[1],at[2]+2.4},{at[0],at[1],at[2]+14}};scene.lines.push_back(up);any=true;}}
     if(run&&run->state()==mod::jobs::State::Running&&run->job().powers.shove&&!p.shoves&&p.since&&now<p.since+ShoveShownMs&&!(localVehicle.riding&&localVehicle.at+1500>now)){const bool pad=flyPad().buttons||false;scene.keys.push_back({pad?"Y":"V","Shove whoever stands before you"});any=true;}
     return any;}
 // For the tools: how often he went through, and whose strands are seen.

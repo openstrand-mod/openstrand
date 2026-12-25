@@ -490,6 +490,13 @@ void film(const Pen& p,const Film& s){
         float x=p.w-40*k;for(auto q=s.keys.rbegin();q!=s.keys.rend();++q){x-=p.wide(p.f.text,16,q->second);p.text(p.f.text,16,x,p.h-bar/2-9*k,rgb(0xA9BAC6,.8f),q->second);x-=std::max(26*k,p.wide(p.f.bold,15,q->first)+14*k)+8*k;p.cap(q->first,x,p.h-bar/2-13*k,.75f);x-=22*k;}}
     const float dark=std::max(t<s.cut?ramp(t,s.from,s.cut):1-ramp(t,s.cut,s.cut+D),t<s.end?ramp(t,s.end-D,s.end):1-ramp(t,s.end,s.end+D));
     if(dark>.003f&&(t<s.cut+D||t>=s.end-D))d.AddRectFilled({0,0},{p.w,p.h},rgb(0,dark));}
+// Whoever seeks waits in the dark: what the others do meanwhile, and how long still.
+void blind(const Pen& p,const Blind& s){
+    static Blind last;const float in=p.ease("blind",s.on?1.f:0.f,s.on?9.f:3.f,0);if(s.on)last=s;if(in<.01f)return;
+    const float k=p.k,x=p.w/2,y=p.h*.45f;auto& d=*p.d;d.AddRectFilled({0,0},{p.w,p.h},rgb(0x04070A,.985f*in));if(!s.on)return;
+    const double left=std::max(0.,s.until-p.t);const int secs=int(std::ceil(left));const float round=float(std::fmod(left,1.));
+    d.PathArcTo({x,y},86*k,-1.5708f,-1.5708f+6.2832f*round,64);d.PathStroke(rgb(0xFF8178,.85f*in),0,4*k);d.AddCircle({x,y},86*k,rgb(0xCFE8F5,.12f*in),64,2*k);
+    p.text(p.f.bold,72,x,y-46*k,fade(Text,in),std::to_string(secs),.5f);p.text(p.f.text,26,x,y+118*k,fade(Text,in),last.text,.5f,0,true);}
 // The name of a song as it begins, the way the game does it: low on the left, nothing around it.
 void song(const Pen& p,const Song& s){
     static Song last;const float in=p.ease("song",s.on?1.f:0.f,s.on?2.2f:3.f,0);if(s.on)last=s;if(in<.01f)return;
@@ -560,7 +567,7 @@ void score(const Pen& p,const Score& s){
     for(size_t i=0;i<n;++i){side(s.sides[i],x);x+=cell+gap;
         if(i==0&&mid>0){p.glass(x,y,mid,H,12*k);const float beat=s.hurry?.65f+.35f*float(std::sin(p.t*6)):1;
             if(s.clock.empty())p.text(p.f.bold,24,x+mid/2,y+7*k,Text,std::to_string(s.to),.5f);else p.text(p.f.bold,28,x+mid/2,y+3*k,fade(s.hurry?Bad:Text,beat),s.clock,.5f);
-            p.text(p.f.text,16,x+mid/2,y+36*k,rgb(0xC4D3DD),s.clock.empty()?"points to win":"first to "+std::to_string(s.to),.5f);x+=mid+gap;}}
+            p.text(p.f.text,16,x+mid/2,y+36*k,rgb(0xC4D3DD),s.clock.empty()?"points to win":s.to?"first to "+std::to_string(s.to):std::string("seconds free"),.5f);x+=mid+gap;}}
     if(!s.zone.empty()){const float w=p.wide(p.f.bold,17,s.zone)+46*k,zx=(p.w-w)/2,zy=y+H+10*k,beat=s.beat?.55f+.45f*float(std::sin(p.t*7)):1;p.glass(zx,zy,w,32*k,16*k);
         p.d->AddCircleFilled({zx+18*k,zy+16*k},5*k,fade(s.zoneColor,beat));p.text(p.f.bold,17,zx+31*k,zy+4.5f*k,mix(s.zoneColor,Text,.5f),s.zone);}
     const float in=p.ease("big",s.big.empty()?0.f:1.f,9,0);if(s.big.empty())return;
@@ -605,7 +612,7 @@ void draw(const Scene& s,const Camera& c,float w,float h,const Fonts& f,double s
     static double last=0;const float dt=float(std::clamp(seconds-last,0.,.1));last=seconds;
     Pen p{ImGui::GetBackgroundDrawList(),f,scale(h),w,h,seconds,dt};
     const bool his=!s.film.on||seconds<s.film.cut||seconds>=s.film.end;if(his)drawn(p,s,c,w,h,f,seconds);   // else the picture is the camera's, and nothing else is in it
-    film(p,s.film);if(!his&&s.film.through){beside=.26f;Run r=s.run;r.on=false;run(p,r,false);if(s.score.on)score(p,s.score);beside=0;}}
+    blind(p,s.blind);film(p,s.film);if(!his&&s.film.through){beside=.26f;Run r=s.run;r.on=false;run(p,r,false);if(s.score.on)score(p,s.score);beside=0;}}
 void drawn(Pen& p,const Scene& s,const Camera& c,float w,float h,const Fonts& f,double seconds){
     World world{p,c};
     if(c.outline)for(auto& o:world.cover.outlines())for(size_t i=0;i<o.size();++i){const auto &a=o[i],&b=o[(i+1)%o.size()];p.d->AddLine({float(a[0]),float(a[1])},{float(b[0]),float(b[1])},0xffff40ff,1);}

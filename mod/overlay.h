@@ -66,8 +66,9 @@ constexpr double PopSeconds=.9;constexpr float GemsFar=320;
 struct Boon { uint16_t icon=0;uint32_t color=0xffffffff;std::string text;float part=0;bool hurry=false; };   // what he has of them for a while and how much of it is left (0 to 1), or how many crystals there are
 // What a camera of the job shows (film.h), at clock(): the picture goes dark from..cut, is the camera's until end, and the game's again. textAt..textTo: the words under it; title: over the first of an opening. through: what is said of the run stays over it (its end).
 struct Film { bool on=false,through=false;double from=0,cut=0,end=0,textAt=0,textTo=0;std::string text,title,sub;std::vector<std::pair<std::string,std::string>> keys; };
+struct Blind { bool on=false;double until=0;std::string text; };   // he sees nothing until then (clock()), and what the others do meanwhile
 struct Scene {
-    Film film;Speech speech;Song song;Wheel wheel;Gauge gauge;Fire fire;
+    Film film;Blind blind;Speech speech;Song song;Wheel wheel;Gauge gauge;Fire fire;
     double go=0;                                           // when the start is (clock()): it is counted down to, 0 none
     bool play=false;Hint hint;Greeting greeting;Score score;Run run;std::vector<Racer> racers;                          // instead of the editor's
     std::vector<Ring> rings;std::vector<Line> lines;std::vector<Label> labels;std::vector<Gem> gems;std::vector<Sign> signs;std::vector<Pop> pops;std::vector<Boon> boons;
