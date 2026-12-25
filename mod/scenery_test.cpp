@@ -6,7 +6,7 @@ using namespace mod::scenery;
 // arenaload.cpp and entityspawn.cpp are the game's side: not reached here (nativeApi throws off Windows).
 struct World {
     std::map<uint64_t,std::string> open;std::map<uint64_t,uint64_t> entity;std::set<uint64_t> live;std::vector<std::string> order;uint64_t next=1;
-    std::map<uint64_t,bool> softs;std::vector<Box> marked;bool fileComes=true,entityComes=true,fills=true,exists=true;unsigned asked=0,moved=0;double spawnedAt=0;float filledFor=0;   // how long the rows of the last spawn were; for which size it was made
+    std::map<uint64_t,bool> softs;std::set<uint64_t> hidden;std::vector<Box> marked;bool fileComes=true,entityComes=true,fills=true,exists=true;unsigned asked=0,moved=0;double spawnedAt=0;float filledFor=0;   // how long the rows of the last spawn were; for which size it was made
     Api api(){Api a;
         a.open=[this](const std::string& l,const Uuid&,std::string& why)->uint64_t{++asked;if(!exists){why="the game has no such file";return 0;}for(auto& [t,o]:open)CHECK(o!=l);open[next]=l;return next++;};
         a.file=[this](uint64_t f,std::string&){CHECK(open.count(f));return fileComes?File::Ready:File::Loading;};
@@ -17,7 +17,7 @@ struct World {
         a.alive=[this](uint64_t e){return live.count(e)>0;};
         a.move=[this](uint64_t e,const mod::puppet::Transform&){CHECK(live.count(e));++moved;return true;};
         a.changed=[this](const Box& b){marked.push_back(b);};
-        a.soft=[this](uint64_t e,bool on){CHECK(live.count(e));softs[e]=on;};
+        a.soft=[this](uint64_t e,bool on){CHECK(live.count(e));softs[e]=on;};a.hide=[this](uint64_t e){CHECK(live.count(e));hidden.insert(e);};
         a.end=[this](uint64_t t,uint64_t){live.erase(t+1000);entity.erase(t);order.push_back("end");};return a;}
 };
 int main(){
@@ -50,6 +50,9 @@ int main(){
      go(put(0,true),20);CHECK(x.standing()==1&&m.marked.empty());go(put(0,false),10);CHECK(m.marked.size()==1&&m.marked[0][0]<-1&&m.marked[0][1]<-2.9&&m.marked[0][4]>2.9&&m.marked[0][2]<5&&m.marked[0][5]>7);
      m.marked.clear();for(int i=1;i<=10;++i)go(put(i*3.,false),1);CHECK(m.marked.empty());go(put(30,false),10);CHECK(m.marked.size()==2&&m.marked[0][0]<0&&m.marked[1][0]>28);
      m.marked.clear();go(put(30,true),10);CHECK(m.marked.size()==1);m.marked.clear();go({},10);CHECK(m.marked.empty());go(put(0,false),20);m.marked.clear();go({},10);CHECK(m.marked.size()==1);}
+    // A hidden one is hidden once, and never the one that is seen next: nor the other way round.
+    {World m;Set x(m.api());uint64_t t=1000;Want w{"o1/deck0","ds/road",u,placed({0,0,5},0)};w.hidden=true;for(int i=0;i<6;++i)x.step({w},{0,0,0},7,t+=100,{});CHECK(x.standing()==1&&m.hidden==m.live&&m.marked.empty());
+     Want seen{"o2","ds/road",u,placed({9,0,5},0)};for(int i=0;i<6;++i)x.step({seen},{0,0,0},7,t+=100,{});CHECK(x.standing()==1&&m.live.size()==1&&m.hidden.size()==1&&!m.hidden.count(*m.live.begin()));}
     // One that goes on moving by itself marks the ground where it came, and never on its way; it can be put exactly where it belongs.
     {World m;auto api=m.api();unsigned settled=0;api.settle=[&](uint64_t e,uint64_t f,float k){CHECK(m.live.count(e)&&m.open.count(f)&&std::fabs(k-1)<1e-5);++settled;};Set x(api);const auto& k=*mod::scenerykinds::find("scenery:assh_cntn_b101_c001");uint64_t t=1000;
      auto go=[&](double at,int n){auto w=want("o1",k,{at,0,5},90);w.moving=true;for(int i=0;i<n;++i)x.step({w},{0,0,0},7,t+=100,{});};

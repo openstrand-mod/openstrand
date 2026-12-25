@@ -4948,3 +4948,123 @@ Follow me	Folge mir
 Watching {1}. Press Esc to return.	Du siehst {1} zu. Esc zum Zurückkehren.
 Spectating (Esc to return)	Du siehst zu (Esc zum Zurückkehren)
 Watching {1}	Du siehst {1} zu
+
+# ==== In the game: portals, strands, shoving, catching each other, and scenery along a route
+One at a time	Einer nach dem anderen
+Whoever is caught catches next, and the other one is free again.	Wer gefangen wird, fängt als Nächstes, und der andere ist wieder frei.
+It spreads	Es breitet sich aus
+Whoever is caught catches too. The last one who is free wins.	Wer gefangen wird, fängt mit. Wer zuletzt frei bleibt, gewinnt.
+Place two: whoever goes into the one comes out of the other, as fast as they went in.	Setze zwei: Wer in das eine hineingeht, kommt aus dem anderen heraus, so schnell wie beim Hineingehen.
+Leads to	Führt zu
+On a strand	Am Strang
+Pieces of road hang in the sky. Swing from one to the next, through the gates between them.	Straßenstücke hängen am Himmel. Schwing dich durch die Tore dazwischen von einem zum nächsten.
+The short way	Der kurze Weg
+In at one portal, out at another high up. A fall into the next one is a shot over the plain.	In ein Portal hinein, hoch oben aus einem anderen heraus. Ein Sturz ins nächste ist ein Schuss über die Ebene.
+Off the island	Runter von der Insel
+A piece of road in a sea of tar, and everyone can shove. The last one on it wins.	Ein Straßenstück in einem Teermeer, und alle können schubsen. Wer zuletzt darauf steht, gewinnt.
+Catch me	Fang mich
+Whoever starts it catches, and whoever is caught catches too. Containers to run round, crystals that make you quicker, leaps to get away.	Wer startet, fängt, und wer gefangen wird, fängt mit. Container zum Herumrennen, Kristalle, die schneller machen, Riesensprünge zum Entkommen.
+Hide and seek	Verstecken
+Half a minute to hide in the ruins, then somebody comes looking. Whoever is found looks too.	Eine halbe Minute Zeit, sich in den Ruinen zu verstecken, dann kommt jemand suchen. Wer gefunden wird, sucht mit.
+Big Blue	Big Blue
+An old truck that only rolls while one of you walks beside it, and never while an enemy does. Three camps lie on its way.	Ein alter Truck, der nur rollt, solange einer von euch neben ihm geht, und nie, solange ein Gegner das tut. Drei Lager liegen auf seinem Weg.
+The sky freighter	Der Himmelsfrachter
+A ship sails through the air, and through three gates. Whoever is on deck by then goes through them. A cannon shoots you up there.	Ein Schiff segelt durch die Luft, auch durch drei Tore. Wer dann an Deck ist, fliegt durch sie hindurch. Eine Kanone schießt dich hinauf.
+Ferry	Fähre
+A raft that goes along a route and comes back. Move the points of its route, or place more.	Ein Floß, das eine Route entlangfährt und zurückkommt. Verschiebe die Punkte seiner Route oder setze weitere.
+Train	Zug
+Four wagons that go round and round. Jump on.	Vier Waggons, die immer im Kreis fahren. Spring auf.
+Freighter in the sky	Frachter im Himmel
+A ship of two hundred and forty metres, on its way through the air. Get up there with a leap, a strand or a cannon.	Ein Schiff von zweihundertvierzig Metern, unterwegs durch die Luft. Komm mit einem Riesensprung, einem Strang oder einer Kanone hinauf.
+Choose an enemy, a person or a piece of scenery, then place where it should go.	Wähle einen Gegner, eine Person oder ein Kulissenteil und setze dann, wohin es soll.
+Along a route	Entlang einer Route
+It goes along a route you draw: a ferry, a train, an island on its way.	Es folgt einer Route, die du zeichnest: eine Fähre, ein Zug, eine wandernde Insel.
+A ferry takes its time, a train does not. Quick ones throw whoever they hit.	Eine Fähre lässt sich Zeit, ein Zug nicht. Schnelle werfen um, wen sie treffen.
+Only with somebody near	Nur mit jemandem in der Nähe
+It stands until one of you is so near to it, and stops when you leave it or while an enemy is beside it. The more of you, the quicker it goes.	Es steht still, bis einer von euch nahe genug ist, und hält an, wenn ihr weggeht oder solange ein Gegner daneben steht. Je mehr ihr seid, desto schneller fährt es.
+Goes by itself	Fährt von selbst
+Has to get there	Muss ankommen
+The job is done only once it is at the end of its route.	Der Job ist erst geschafft, wenn es am Ende seiner Route ist.
+What it does when it has come to the end of its route.	Was es tut, wenn es am Ende seiner Route angekommen ist.
+Stays level	Bleibt waagerecht
+It does not tip where its route climbs or falls: a ferry, a cable car.	Es kippt nicht, wo seine Route steigt oder fällt: eine Fähre, eine Seilbahn.
+Like a train	Wie ein Zug
+Each piece follows the route by itself, like the cars of a train. Off: all of them go as one, like a raft.	Jedes Teil folgt der Route für sich, wie die Wagen eines Zuges. Aus: Alle fahren als eines, wie ein Floß.
+They catch each other	Sie fangen sich gegenseitig
+Whoever starts it catches, the others run. Every second one is free counts.	Wer startet, fängt, die anderen rennen. Jede Sekunde in Freiheit zählt.
+Nobody sees the names of the others, and whoever seeks waits in the dark until it begins.	Niemand sieht die Namen der anderen, und wer sucht, wartet im Dunkeln, bis es losgeht.
+Head start	Vorsprung
+So long before whoever catches may go.	So lange, bis die Fänger loslegen dürfen.
+Strand	Strang
+A strand to whatever you look at: it pulls you there, and from something overhead you swing.	Ein Strang zu allem, was du ansiehst: Er zieht dich hin, und von etwas über dir schwingst du.
+Shoving	Schubsen
+Everyone can throw whoever stands before them this far. It hurts nobody.	Alle können jeden, der vor ihnen steht, so weit wegschleudern. Das tut niemandem weh.
+Portal	Portal
+Portal {#1}	Portal {#1}
+Place a second one: they lead to each other.	Setze ein zweites: Sie führen zueinander.
+It is shut. Whoever comes out of it cannot go back.	Es ist verschlossen. Wer herauskommt, kann nicht zurück.
+Whoever goes in here comes out there. That one can lead back, or somewhere else.	Wer hier hineingeht, kommt dort heraus. Das andere kann zurückführen oder woandershin.
+From its middle to its rim. A truck needs 4 m.	Von der Mitte bis zum Rand. Ein Truck braucht 4 m.
+How fast they come out, of how fast they went in.	Wie schnell sie herauskommen, im Verhältnis zum Tempo beim Hineingehen.
+Which way its front looks. Who goes in at the front comes out at the other's front.	Wohin seine Vorderseite blickt. Wer vorn hineingeht, kommt vorn aus dem anderen heraus.
+90° lies on the ground: fall in, and you are shot out of the other one.	Bei 90° liegt es auf dem Boden: Fall hinein, und du wirst aus dem anderen geschossen.
+How high its lower rim is over the ground.	Wie hoch sein unterer Rand über dem Boden liegt.
+first to {#1} points	wer zuerst {#1} Punkte hat
+everyone for himself	jeder für sich
+a race: everyone for himself	ein Rennen: jeder für sich
+catch: off, tag or spread	catch: off, tag oder spread
+this job has its own stages	dieser Job hat eigene Abschnitte
+they catch each other: {1}	sie fangen sich gegenseitig: {1}
+nobody catches the others	niemand fängt die anderen
+hide goes with catching each other	hide gehört zum gegenseitigen Fangen
+hide and seek: nobody sees where the others are	Verstecken: niemand sieht, wo die anderen sind
+everybody sees the others	alle sehen die anderen
+a head start goes with catching each other	ein Vorsprung gehört zum gegenseitigen Fangen
+lead: 0 to 120 seconds	lead: 0 bis 120 Sekunden
+a head start of {#1} s	ein Vorsprung von {#1} s
+strand: 0 for none, or 20 to 300 m	strand: 0 für keinen oder 20 bis 300 m
+a strand that reaches {#1} m	ein Strang, der {#1} m weit reicht
+no strand	kein Strang
+shove: 0 for nobody, or 3 to 100 m	shove: 0 für niemanden oder 3 bis 100 m
+everyone can shove the others {#1} m	alle können die anderen {#1} m weit schubsen
+nobody shoves	niemand schubst
+choose a piece of scenery first	wähle zuerst ein Kulissenteil
+choose an enemy, a person or a piece of scenery first, then point at where it should go	wähle zuerst einen Gegner, eine Person oder ein Kulissenteil und zeig dann, wohin es soll
+it goes to that point and back: move it, or place more	es fährt zu diesem Punkt und zurück: verschiebe ihn oder setze weitere
+it goes only while somebody is near it	es fährt nur, solange jemand in der Nähe ist
+it goes by itself	es fährt von selbst
+it goes by itself, or the job has eight goals	es fährt von selbst, oder der Job hat acht Ziele
+the job is done only once it is there	der Job ist erst geschafft, wenn es dort ist
+it need not get there	es muss nicht ankommen
+there is no portal called {1}	es gibt kein Portal namens {1}
+it leads to {1}	es führt zu {1}
+it leads nowhere	es führt nirgendwohin
+the transport	der Transport
+They are hiding: {#1} s	Sie verstecken sich: {#1} s
+They are running: {#1} s	Sie rennen: {#1} s
+Hide! They come in {#1} s	Versteck dich! Sie kommen in {#1} s
+Run! They come in {#1} s	Lauf! Sie kommen in {#1} s
+Catch them: {#1} still free	Fang sie: noch {#1} frei
+Stay hidden	Bleib versteckt
+Stay free	Bleib frei
+Stay hidden: {#1}	Bleib versteckt: {#1}
+Stay free: {#1}	Bleib frei: {#1}
+Set {1} going	{1} in Gang setzen
+Enemies hold up {1}	Gegner halten {1} auf
+Stay with {1}	Bleib bei {1}
+Go to {1}	Geh zu {1}
+{#1} to go	noch {#1}
+Somebody	Jemand
+{1} caught {2}.	{1} hat {2} gefangen.
+You caught {1}.	Du hast {1} gefangen.
+You caught {1}: you are free!	Du hast {1} gefangen: Du bist frei!
+{1} caught you. Now you look for the others too.	{1} hat dich gefangen. Jetzt suchst du auch die anderen.
+{1} caught you. Now you catch!	{1} hat dich gefangen. Jetzt fängst du!
+One of them is hiding	Einer von ihnen versteckt sich
+{#1} of them are hiding	{#1} von ihnen verstecken sich
+Shove whoever stands before you	Schubse, wer vor dir steht
+Again in the air, and hold it: a strand to where you look	Noch einmal in der Luft und gedrückt halten: ein Strang dorthin, wohin du blickst
+Stick	Stick
+Up and down the strand	Auf und ab am Strang
+Let go on the way up	Auf dem Weg nach oben loslassen
+seconds free	Sekunden frei

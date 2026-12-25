@@ -4922,3 +4922,123 @@ Follow me
 Watching {1}. Press Esc to return.
 Spectating (Esc to return)
 Watching {1}
+
+# ==== In the game: portals, strands, shoving, catching each other, and scenery along a route
+One at a time
+Whoever is caught catches next, and the other one is free again.
+It spreads
+Whoever is caught catches too. The last one who is free wins.
+Place two: whoever goes into the one comes out of the other, as fast as they went in.
+Leads to
+On a strand
+Pieces of road hang in the sky. Swing from one to the next, through the gates between them.
+The short way
+In at one portal, out at another high up. A fall into the next one is a shot over the plain.
+Off the island
+A piece of road in a sea of tar, and everyone can shove. The last one on it wins.
+Catch me
+Whoever starts it catches, and whoever is caught catches too. Containers to run round, crystals that make you quicker, leaps to get away.
+Hide and seek
+Half a minute to hide in the ruins, then somebody comes looking. Whoever is found looks too.
+Big Blue
+An old truck that only rolls while one of you walks beside it, and never while an enemy does. Three camps lie on its way.
+The sky freighter
+A ship sails through the air, and through three gates. Whoever is on deck by then goes through them. A cannon shoots you up there.
+Ferry
+A raft that goes along a route and comes back. Move the points of its route, or place more.
+Train
+Four wagons that go round and round. Jump on.
+Freighter in the sky
+A ship of two hundred and forty metres, on its way through the air. Get up there with a leap, a strand or a cannon.
+Choose an enemy, a person or a piece of scenery, then place where it should go.
+Along a route
+It goes along a route you draw: a ferry, a train, an island on its way.
+A ferry takes its time, a train does not. Quick ones throw whoever they hit.
+Only with somebody near
+It stands until one of you is so near to it, and stops when you leave it or while an enemy is beside it. The more of you, the quicker it goes.
+Goes by itself
+Has to get there
+The job is done only once it is at the end of its route.
+What it does when it has come to the end of its route.
+Stays level
+It does not tip where its route climbs or falls: a ferry, a cable car.
+Like a train
+Each piece follows the route by itself, like the cars of a train. Off: all of them go as one, like a raft.
+They catch each other
+Whoever starts it catches, the others run. Every second one is free counts.
+Nobody sees the names of the others, and whoever seeks waits in the dark until it begins.
+Head start
+So long before whoever catches may go.
+Strand
+A strand to whatever you look at: it pulls you there, and from something overhead you swing.
+Shoving
+Everyone can throw whoever stands before them this far. It hurts nobody.
+Portal
+Portal {#1}
+Place a second one: they lead to each other.
+It is shut. Whoever comes out of it cannot go back.
+Whoever goes in here comes out there. That one can lead back, or somewhere else.
+From its middle to its rim. A truck needs 4 m.
+How fast they come out, of how fast they went in.
+Which way its front looks. Who goes in at the front comes out at the other's front.
+90° lies on the ground: fall in, and you are shot out of the other one.
+How high its lower rim is over the ground.
+first to {#1} points
+everyone for himself
+a race: everyone for himself
+catch: off, tag or spread
+this job has its own stages
+they catch each other: {1}
+nobody catches the others
+hide goes with catching each other
+hide and seek: nobody sees where the others are
+everybody sees the others
+a head start goes with catching each other
+lead: 0 to 120 seconds
+a head start of {#1} s
+strand: 0 for none, or 20 to 300 m
+a strand that reaches {#1} m
+no strand
+shove: 0 for nobody, or 3 to 100 m
+everyone can shove the others {#1} m
+nobody shoves
+choose a piece of scenery first
+choose an enemy, a person or a piece of scenery first, then point at where it should go
+it goes to that point and back: move it, or place more
+it goes only while somebody is near it
+it goes by itself
+it goes by itself, or the job has eight goals
+the job is done only once it is there
+it need not get there
+there is no portal called {1}
+it leads to {1}
+it leads nowhere
+the transport
+They are hiding: {#1} s
+They are running: {#1} s
+Hide! They come in {#1} s
+Run! They come in {#1} s
+Catch them: {#1} still free
+Stay hidden
+Stay free
+Stay hidden: {#1}
+Stay free: {#1}
+Set {1} going
+Enemies hold up {1}
+Stay with {1}
+Go to {1}
+{#1} to go
+Somebody
+{1} caught {2}.
+You caught {1}.
+You caught {1}: you are free!
+{1} caught you. Now you look for the others too.
+{1} caught you. Now you catch!
+One of them is hiding
+{#1} of them are hiding
+Shove whoever stands before you
+Again in the air, and hold it: a strand to where you look
+Stick
+Up and down the strand
+Let go on the way up
+seconds free

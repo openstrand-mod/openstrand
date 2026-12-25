@@ -89,7 +89,7 @@ overlay::Run run(const RunFacts& f){
     if(f.now==N::Failed){r.on=false;r.big="Failed";r.bigColor=Coral;r.small=f.reason;if(!r.small.empty()&&r.small[0]>='a'&&r.small[0]<='z')r.small[0]=char(r.small[0]-32);field(f,r);return r;}
     // What to do now: its last ": 120 m" is the distance, ": 3 of 8, the nearest 12 m away" how much of it is done.
     std::string s=f.objective;const auto at=s.rfind(": ");
-    if(at!=std::string::npos&&at+2<s.size()&&s[at+2]>='0'&&s[at+2]<='9'&&(s.back()=='m'||s.find(" of ",at)!=std::string::npos)){r.sub=s.substr(at+2);s=s.substr(0,at);}
+    if(at!=std::string::npos&&at+2<s.size()&&s[at+2]>='0'&&s[at+2]<='9'&&(s.back()=='m'||s.find(" of ",at)!=std::string::npos||s.find(" to go",at)!=std::string::npos)){r.sub=s.substr(at+2);s=s.substr(0,at);}
     if(f.life>=0){r.life=std::clamp(f.life/100,0.f,1.f);if(f.lone&&!f.monster)s="Bring it down";}
     r.step=s;r.icon=f.cargo?icons::Crate:f.enemies?icons::Target:icons::Flag;r.stepColor=f.cargo?0xff66c9ff:f.enemies?Coral:0xffffe08b;
     if(f.now==N::Before){r.clock=f.best?tenths(f.best):std::string("0:00.0");r.under=f.best?"to beat: "+who:"";r.done=0;return r;}

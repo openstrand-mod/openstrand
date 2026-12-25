@@ -1,5 +1,6 @@
 // Scenery that moves (motion.h): where a piece is so long after the run began, and who stands on it with it. Each MUTANT_MOTION_* build must fail.
 #include "motion.h"
+#include "decks.h"
 #include "scenery.h"
 #include "../common/test_support.h"
 #include <cmath>
@@ -108,5 +109,19 @@ int main(){
         const auto lead=piece({0,0,2},0),car=piece({0,-20,2},0);const double end=m.track->length();double most=0;CHECK(at(place(m,car,0),car.at.position));
         for(double k=20;k<=end;k+=5){const auto a=place(m,car,k),b=place(m,lead,k-20);CHECK(at(a,b.position,.3));for(size_t i=0;i<9;++i)CHECK(near(a.rotation[i],b.rotation[i],.02));}
         m.train=false;for(double k=20;k<=end;k+=5){const auto a=place(m,car,k),b=place(m,lead,k-20);most=std::max(most,std::hypot(a.position[0]-b.position[0],a.position[1]-b.position[1]));}CHECK(most>5&&at(place(m,car,10),Vec3{car.at.position[0],car.at.position[1]+10,car.at.position[2]},1.5));}
+    {   // on wheels it goes over the land: up a rise with its nose, down into a dip, as high over it as it stood at its beginning; what stays level goes on as the route does
+        Motion m;m.how=How::Route;m.wheels=3;m.track=std::make_shared<const track::Track>(std::vector<track::Vec3>{{0,0,0},{0,200,0}},track::Ends::Once);const auto truck=piece({0,0,1},0);
+        const auto land=[](const track::Vec3& p)->std::optional<double>{return p[1]<60?0.:p[1]<80?(p[1]-60)*.08:p[1]<120?1.6:p[1]<140?1.6-(p[1]-120)*.13:-1.;};
+        const auto o=truck.at.position;const auto over=[&](double k){return place(m,truck,k).position[2]-o[2];};
+        m.bed=std::make_shared<track::Bed>();CHECK(at(place(m,truck,70),Vec3{o[0],o[1]+70,o[2]},.05));while(m.bed->look(*m.track,0,200,land,50)>0){}
+        CHECK(near(over(70),.8,.3)&&place(m,truck,70).rotation[5]>.05&&near(over(100),1.6,.05)&&near(place(m,truck,100).rotation[8],1,1e-3)&&near(over(170),-1,.05)&&near(over(20),0,.05));
+        double most=0,last=over(1);for(double k=1.1;k<190;k+=.1){const double is=over(k);most=std::max(most,std::fabs(is-last));last=is;}CHECK(most<.06);
+        m.level=true;CHECK(near(over(100),0,.05));}
+    {   // the freighter's hidden floors: where its decks and sides are, whatever way it stands, raised and tipped too
+        const auto& ship=*scenerykinds::find("scenery:mnmd_ship_p001");const auto& slab=*scenerykinds::find(std::string("scenery:")+decks::Slab);const auto& d=decks::on(ship);const auto places=decks::of(ship.name);
+        CHECK(d.size()==places.size()&&d.size()>40&&&decks::on(ship)==&d&&decks::on(slab).empty());
+        const auto is=scenery::want("",ship,{100,200,32},90).at;for(size_t i=0;i<d.size();++i){const auto& p=places[i];const auto a=from(is,d[i]),b=scenery::want("",slab,{100+p.ahead,200-p.aside,32+p.top-(p.tilt?0:decks::SlabThick)},float(90+p.turn),0,p.tilt).at;
+            CHECK(at(a,b.position,1e-3));for(size_t k=0;k<9;++k)CHECK(near(a.rotation[k],b.rotation[k],1e-4));}
+        const auto tipped=scenery::want("",ship,{0,0,0},0,50,20).at;const auto up=from(tipped,d[0]);CHECK(near(up.rotation[8],tipped.rotation[8],1e-4)&&up.position[2]<tipped.position[2]);}
     if(failures)return 1;
     std::puts("PASS: scenery that moves, and who stands on it");return 0;}

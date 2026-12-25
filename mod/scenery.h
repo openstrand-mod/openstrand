@@ -42,6 +42,7 @@ constexpr uint64_t LodFar=0x80,LodParts=0x88,LodList=0x90,LodPart=0x20,LodFrom=0
 constexpr uint64_t MarkGroundFn=0x1d71960,AiManager=game::AIManagerGame::Slot,AiManagerVtable=0x3f24178,NavBuilder=0x30,NavBuilderVtable=0x3c0f360,NavTypes=0x130;
 constexpr double MarkMetres=200,MarkMost=1000;                                 // one call's box at most; a larger piece than this is no piece
 constexpr uint32_t NoTouch=0x7f;                                               // the layer the game itself gives an invisible one's bodies
+constexpr uint64_t SetVisibleFn=0x2361e90;                                     // (entity, whether it is seen): with it its bodies go to NoTouch, or get their own layer back
 constexpr const char* EmptyPath="ds/entities/gimmick/pe_dynamic_prefab";
 constexpr const char* EmptyUuid="18763fa727ce4e719a3cfa58993b4a76";
 using gamefile::parseUuid;
@@ -50,8 +51,8 @@ using gamefile::goodLocation;
 puppet::Transform placed(const std::array<double,3>& at,float yaw,float tilt=0,const std::array<double,3>& middle={});
 // soft: seen, but nothing touches it (what is in the hand, and what is dragged).
 using Box=std::array<double,6>;                                                // min x, y, z, max x, y, z in the world
-struct Want { std::string id,location;Uuid uuid{};puppet::Transform at;bool soft=false;Box box{};bool moving=false;   // moving: it goes on moving by itself (motion.h), so nobody plans a way over it
-    bool kind(const Want& o) const {return location==o.location&&uuid==o.uuid;}
+struct Want { std::string id,location;Uuid uuid{};puppet::Transform at;bool soft=false;Box box{};bool moving=false,hidden=false;   // moving: it goes on moving by itself (motion.h), so nobody plans a way over it; hidden: not seen, but one stands on it all the same (decks.h)
+    bool kind(const Want& o) const {return location==o.location&&uuid==o.uuid&&hidden==o.hidden;}
     bool place(const Want& o) const {return at.position==o.at.position&&at.rotation==o.at.rotation;} };
 puppet::Transform straight(puppet::Transform);                                  // the same place and way, at its own size: an entity has no other, only its parts do
 double scaleOf(const puppet::Transform&);                                       // how many times its size it is drawn: the length of its rows
@@ -73,6 +74,7 @@ struct Api {
     std::function<bool(uint64_t entity,const puppet::Transform&)> move;
     std::function<void(uint64_t entity,uint64_t file,float times)> settle;     // every part exactly where it belongs, so many times as large: the game turns and shifts them by what the entity did, and what is rounded each time adds up in one that never rests
     std::function<void(uint64_t entity,bool soft)> soft;
+    std::function<void(uint64_t entity)> hide;                                 // seen no more, and as solid as before
     std::function<std::vector<uint64_t>(uint64_t entity)> bodies;              // its collision bodies: what a ray meets of it
     std::function<void(const Box&)> changed;                                   // what stands here is another than before: enemies plan their way anew
     std::function<void(uint64_t token,uint64_t entity)> end;

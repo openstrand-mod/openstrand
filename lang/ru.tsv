@@ -4948,3 +4948,123 @@ Follow me	Идите за мной
 Watching {1}. Press Esc to return.	Наблюдение за {1}. Esc — вернуться.
 Spectating (Esc to return)	Наблюдение (Esc — вернуться)
 Watching {1}	Наблюдение за {1}
+
+# ==== In the game: portals, strands, shoving, catching each other, and scenery along a route
+One at a time	По одному
+Whoever is caught catches next, and the other one is free again.	Кого поймали, тот ловит следующим, а прежний ловец снова свободен.
+It spreads	Заражение
+Whoever is caught catches too. The last one who is free wins.	Кого поймали, тот ловит тоже. Побеждает последний, кто остался свободным.
+Place two: whoever goes into the one comes out of the other, as fast as they went in.	Поставьте два: кто входит в один, выходит из другого — с той же скоростью, с какой вошёл.
+Leads to	Ведёт к
+On a strand	На нити
+Pieces of road hang in the sky. Swing from one to the next, through the gates between them.	Куски дороги висят в небе. Раскачивайтесь от одного к другому, проходя через ворота между ними.
+The short way	Короткий путь
+In at one portal, out at another high up. A fall into the next one is a shot over the plain.	Входите в один портал, выходите из другого высоко над землёй. Падение в следующий — это выстрел через всю равнину.
+Off the island	Прочь с острова
+A piece of road in a sea of tar, and everyone can shove. The last one on it wins.	Кусок дороги в море смолы, и каждый может толкаться. Побеждает тот, кто останется на нём последним.
+Catch me	Поймай меня
+Whoever starts it catches, and whoever is caught catches too. Containers to run round, crystals that make you quicker, leaps to get away.	Кто начинает, тот ловит, а кого поймали, тот ловит тоже. Контейнеры, вокруг которых можно бегать, кристаллы, что дают скорость, и прыжки, чтобы уйти от погони.
+Hide and seek	Прятки
+Half a minute to hide in the ruins, then somebody comes looking. Whoever is found looks too.	Полминуты, чтобы спрятаться среди руин, потом кто-то идёт искать. Кого нашли, тот тоже ищет.
+Big Blue	Big Blue
+An old truck that only rolls while one of you walks beside it, and never while an enemy does. Three camps lie on its way.	Старый грузовик, который едет, только пока кто-то из вас идёт рядом, и никогда — пока рядом враг. На его пути три лагеря.
+The sky freighter	Небесный грузовоз
+A ship sails through the air, and through three gates. Whoever is on deck by then goes through them. A cannon shoots you up there.	Корабль плывёт по воздуху и проходит через трое ворот. Кто к тому времени на палубе, пролетает через них. Пушка отправит вас наверх.
+Ferry	Паром
+A raft that goes along a route and comes back. Move the points of its route, or place more.	Плот, который идёт по маршруту и возвращается. Передвигайте точки маршрута или ставьте новые.
+Train	Поезд
+Four wagons that go round and round. Jump on.	Четыре вагона ездят по кругу. Запрыгивайте.
+Freighter in the sky	Грузовоз в небе
+A ship of two hundred and forty metres, on its way through the air. Get up there with a leap, a strand or a cannon.	Корабль длиной двести сорок метров плывёт по воздуху. Забирайтесь на него прыжком, нитью или пушкой.
+Choose an enemy, a person or a piece of scenery, then place where it should go.	Выберите врага, человека или элемент декора, затем укажите, куда ему идти.
+Along a route	По маршруту
+It goes along a route you draw: a ferry, a train, an island on its way.	Движется по маршруту, который вы рисуете: паром, поезд, остров в пути.
+A ferry takes its time, a train does not. Quick ones throw whoever they hit.	Паром не торопится, поезд торопится. Быстрые отбрасывают тех, в кого попадут.
+Only with somebody near	Только когда кто-то рядом
+It stands until one of you is so near to it, and stops when you leave it or while an enemy is beside it. The more of you, the quicker it goes.	Стоит, пока кто-нибудь из вас не подойдёт близко, и останавливается, когда вы уходите или пока рядом враг. Чем вас больше, тем быстрее он едет.
+Goes by itself	Едет сам
+Has to get there	Должен добраться
+The job is done only once it is at the end of its route.	Задание выполнено, только когда он в конце маршрута.
+What it does when it has come to the end of its route.	Что он делает, дойдя до конца маршрута.
+Stays level	Не наклоняется
+It does not tip where its route climbs or falls: a ferry, a cable car.	Не кренится там, где маршрут идёт вверх или вниз: паром, канатная дорога.
+Like a train	Как поезд
+Each piece follows the route by itself, like the cars of a train. Off: all of them go as one, like a raft.	Каждая часть идёт по маршруту сама, как вагоны поезда. Выкл: все движутся как одно целое, как плот.
+They catch each other	Ловят друг друга
+Whoever starts it catches, the others run. Every second one is free counts.	Кто начинает, тот ловит, остальные бегут. Считается каждая секунда на свободе.
+Nobody sees the names of the others, and whoever seeks waits in the dark until it begins.	Никто не видит имён других, а тот, кто ищет, ждёт в темноте до начала.
+Head start	Фора
+So long before whoever catches may go.	За сколько времени до старта ловца.
+Strand	Нить
+A strand to whatever you look at: it pulls you there, and from something overhead you swing.	Нить к тому, на что вы смотрите: она тянет вас туда, а от чего-то над головой вы раскачиваетесь.
+Shoving	Толчок
+Everyone can throw whoever stands before them this far. It hurts nobody.	Каждый может отбросить стоящего перед ним на столько метров. Никому не больно.
+Portal	Портал
+Portal {#1}	Портал {#1}
+Place a second one: they lead to each other.	Поставьте второй: они ведут друг к другу.
+It is shut. Whoever comes out of it cannot go back.	Закрыт. Кто выйдет из него, назад не вернётся.
+Whoever goes in here comes out there. That one can lead back, or somewhere else.	Кто войдёт сюда, выйдет там. Тот может вести обратно или куда-то ещё.
+From its middle to its rim. A truck needs 4 m.	От центра до края. Грузовику нужно 4 м.
+How fast they come out, of how fast they went in.	С какой скоростью выходят, относительно той, с какой вошли.
+Which way its front looks. Who goes in at the front comes out at the other's front.	Куда смотрит его передняя сторона. Кто входит спереди, выходит спереди у другого.
+90° lies on the ground: fall in, and you are shot out of the other one.	90° — лежит на земле: падаете в него, вылетаете из другого.
+How high its lower rim is over the ground.	На какой высоте над землёй его нижний край.
+first to {#1} points	первый до {#1} очков
+everyone for himself	каждый сам за себя
+a race: everyone for himself	гонка: каждый сам за себя
+catch: off, tag or spread	catch: off, tag или spread
+this job has its own stages	у этого задания свои этапы
+they catch each other: {1}	ловят друг друга: {1}
+nobody catches the others	никто никого не ловит
+hide goes with catching each other	hide связано с «ловят друг друга»
+hide and seek: nobody sees where the others are	прятки: никто не видит, где остальные
+everybody sees the others	все видят остальных
+a head start goes with catching each other	фора связана с «ловят друг друга»
+lead: 0 to 120 seconds	lead: от 0 до 120 секунд
+a head start of {#1} s	фора {#1} с
+strand: 0 for none, or 20 to 300 m	strand: 0 — нет, или от 20 до 300 м
+a strand that reaches {#1} m	нить длиной {#1} м
+no strand	нити нет
+shove: 0 for nobody, or 3 to 100 m	shove: 0 — никто, или от 3 до 100 м
+everyone can shove the others {#1} m	каждый может отбросить остальных на {#1} м
+nobody shoves	никто не толкается
+choose a piece of scenery first	сначала выберите элемент декора
+choose an enemy, a person or a piece of scenery first, then point at where it should go	сначала выберите врага, человека или элемент декора, затем укажите, куда ему идти
+it goes to that point and back: move it, or place more	едет до этой точки и обратно: передвиньте её или поставьте ещё
+it goes only while somebody is near it	едет, только пока кто-то рядом
+it goes by itself	едет сам
+it goes by itself, or the job has eight goals	едет сам, или в задании восемь целей
+the job is done only once it is there	задание выполнено, только когда он на месте
+it need not get there	ему не нужно добираться
+there is no portal called {1}	портала с именем {1} нет
+it leads to {1}	ведёт к {1}
+it leads nowhere	никуда не ведёт
+the transport	транспорт
+They are hiding: {#1} s	Они прячутся: {#1} с
+They are running: {#1} s	Они бегут: {#1} с
+Hide! They come in {#1} s	Прячьтесь! Они придут через {#1} с
+Run! They come in {#1} s	Бегите! Они придут через {#1} с
+Catch them: {#1} still free	Ловите: ещё свободны {#1}
+Stay hidden	Оставайтесь в укрытии
+Stay free	Не давайтесь
+Stay hidden: {#1}	Оставайтесь в укрытии: {#1}
+Stay free: {#1}	Не давайтесь: {#1}
+Set {1} going	Запустите {1}
+Enemies hold up {1}	Враги задерживают {1}
+Stay with {1}	Держитесь рядом с {1}
+Go to {1}	Идите к {1}
+{#1} to go	Осталось {#1}
+Somebody	Кто-то
+{1} caught {2}.	{1} поймал {2}.
+You caught {1}.	Вы поймали {1}.
+You caught {1}: you are free!	Вы поймали {1}: вы свободны!
+{1} caught you. Now you look for the others too.	{1} поймал вас. Теперь вы тоже ищете остальных.
+{1} caught you. Now you catch!	{1} поймал вас. Теперь ловите вы!
+One of them is hiding	Один из них прячется
+{#1} of them are hiding	Прячутся: {#1}
+Shove whoever stands before you	Оттолкните того, кто перед вами
+Again in the air, and hold it: a strand to where you look	Ещё раз в воздухе и удерживайте: нить туда, куда вы смотрите
+Stick	Стик
+Up and down the strand	Вверх и вниз по нити
+Let go on the way up	Отпустите на подъёме
+seconds free	секунд на свободе

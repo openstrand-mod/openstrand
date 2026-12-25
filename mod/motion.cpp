@@ -72,7 +72,13 @@ Told tell(const Motion& m,double t,const Told& told){
 namespace {
 // Somebody who stands on the route there and looks along it, level or as it climbs.
 puppet::Transform rides(const Motion& m,double metres){
-    const auto w=m.track->at(metres);puppet::Transform t;t.position=w.at;const double flat=std::hypot(w.ahead[0],w.ahead[1]),yaw=flat>1e-6?std::atan2(w.ahead[0],w.ahead[1]):0,c=std::cos(yaw),s=std::sin(yaw),up=m.level?0:std::atan2(w.ahead[2],std::max(flat,1e-6)),q=std::sin(up),l=std::cos(up);
+    auto w=m.track->at(metres);
+#ifndef MUTANT_MOTION_NO_LAND
+    if(m.bed&&!m.level){   // on its wheels: each pair on the land where it is, itself between them
+        const double h=std::clamp(m.wheels,1.,12.);auto a=m.track->at(metres+h).at,b=m.track->at(metres-h).at;a[2]+=m.bed->over(*m.track,metres+h);b[2]+=m.bed->over(*m.track,metres-h);
+        const Vec3 d{a[0]-b[0],a[1]-b[1],a[2]-b[2]};const double n=std::sqrt(d[0]*d[0]+d[1]*d[1]+d[2]*d[2]);w.at[2]=(a[2]+b[2])/2;if(n>.1)w.ahead={d[0]/n,d[1]/n,d[2]/n};}
+#endif
+    puppet::Transform t;t.position=w.at;const double flat=std::hypot(w.ahead[0],w.ahead[1]),yaw=flat>1e-6?std::atan2(w.ahead[0],w.ahead[1]):0,c=std::cos(yaw),s=std::sin(yaw),up=m.level?0:std::atan2(w.ahead[2],std::max(flat,1e-6)),q=std::sin(up),l=std::cos(up);
     t.rotation={float(c),float(-s),0,float(s*l),float(c*l),float(q),float(-s*q),float(-c*q),float(l)};return t;}
 }
 puppet::Transform place(const Motion& m,const Piece& p,double k){

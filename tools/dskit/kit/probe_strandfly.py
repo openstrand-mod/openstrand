@@ -914,6 +914,14 @@ def party(p):
     made('start:hide', (x - 40, y - 30, z + 40, 60, 22)); p.shot('party-blind'); p.sleep(30); p.shot('party-seeks'); job('stopped', 'back'); job('closed', 'close')
 
 
+def onto(p, piece, up, lead=.5):
+    """Sam put on top of a piece of the job that is on its way, by where the last seconds took it."""
+    import re, math
+    _, new = p.command('where it goes', 'puppet.environment', ['scenery', 'watch', '2500'], r'^MOVES at ', capture=r'^MOVES he', kind='native', stop=False); at = p.mark(); p.sleep(1.4)
+    rows = [tuple(map(float, m)) for m in re.findall(r'^MOVES at (\S+) .*?\b' + piece + r' (\S+) (\S+) (\S+)', p.log()[at:], re.M)]
+    if len(rows) < 6: return
+    a, b = rows[-6], rows[-1]; dt = b[0] - a[0]; v = [(b[k] - a[k]) / dt for k in (1, 2, 3)]; h = math.degrees(math.atan2(v[1], v[0]))
+    p.ride('place', *[f'{b[k + 1] + v[k] * lead + (up if k == 2 else 0):.2f}' for k in range(3)], f'{h:.0f}'); p.command('the camera that way', 'puppet.flycam', ['behind', f'{90 - h:.0f}'], r'^FLYCAM ', capture=r'^FLYCAM', kind='native', stop=False)
 def rides(p):
     """Scenery along a route: the ferry and the train of the shelf Moving with Sam on them, "Big Blue" walked with, left alone and held up, and the freighter in the sky with Sam on deck."""
     import json, re
@@ -930,7 +938,7 @@ def rides(p):
         p.pad('played', 'press START 150', 'wait 16000', expect=r'^JOB state held -> running', capture=show, stop=True); return p.log()[at:]
     p.command('nobody dies on this one', 'puppet.cargo', ['godmode', 'on'], r'^GODMODE', capture=show, stop=False)
     for what, view in (('scene:ferry', (x + 40, y - 60, z + 30, 10, 20)), ('scene:train', (x, y - 90, z + 60, 5, 24))):
-        made(what, view, 'put checkpoint 1300 146 300', 'put finish 1330 146 300', 'sel none'); at = p.mark(); at_ground(x + (0 if 'ferry' in what else -8), y, 90, 5 if 'train' in what else 1.8); p.sleep(2.5); p.shot('rides-' + what[6:] + '-on'); p.command('watched', 'puppet.scenery', ['watch', '9000'], None, capture=show, stop=False)
+        made(what, view, 'put checkpoint 1300 146 300', 'put finish 1330 146 300', 'sel none'); at = p.mark(); at_ground(x + (0 if 'ferry' in what else -8), y, 90, 5 if 'train' in what else 1.8); p.sleep(2.5); p.shot('rides-' + what[6:] + '-on'); onto(p, 'o1', 4.6 if 'train' in what else 1.4)
         for i in range(3): p.sleep(3); p.shot(f'rides-{what[6:]}-on{i}')
         p.observe('he stands on it', 3, show, until=r'^MOVES he stands on ', offset=at); job('stopped', 'back'); job('closed', 'close')
     made('start:escort', (x + 60, y - 70, z + 46, 20, 24)); at_ground(x + 22, y + 5, 90); p.sleep(4); p.shot('rides-escort-0')

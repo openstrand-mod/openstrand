@@ -4948,3 +4948,123 @@ Follow me	Sígueme
 Watching {1}. Press Esc to return.	Observando a {1}. Pulsa Esc para volver.
 Spectating (Esc to return)	Observando (Esc para volver)
 Watching {1}	Observando a {1}
+
+# ==== In the game: portals, strands, shoving, catching each other, and scenery along a route
+One at a time	De uno en uno
+Whoever is caught catches next, and the other one is free again.	Quien es atrapado atrapa después, y el otro queda libre de nuevo.
+It spreads	Se contagia
+Whoever is caught catches too. The last one who is free wins.	Quien es atrapado también atrapa. Gana el último que siga libre.
+Place two: whoever goes into the one comes out of the other, as fast as they went in.	Coloca dos: quien entra en uno sale por el otro, tan rápido como entró.
+Leads to	Lleva a
+On a strand	En un hilo
+Pieces of road hang in the sky. Swing from one to the next, through the gates between them.	Trozos de carretera cuelgan del cielo. Columpíate de uno a otro por las puertas que hay entre ellos.
+The short way	El camino corto
+In at one portal, out at another high up. A fall into the next one is a shot over the plain.	Entras por un portal y sales por otro, muy arriba. Caer en el siguiente es salir disparado sobre la llanura.
+Off the island	Fuera de la isla
+A piece of road in a sea of tar, and everyone can shove. The last one on it wins.	Un trozo de carretera en un mar de brea, y todos pueden empujar. Gana el último que siga en él.
+Catch me	Atrápame
+Whoever starts it catches, and whoever is caught catches too. Containers to run round, crystals that make you quicker, leaps to get away.	Quien empieza atrapa, y quien es atrapado atrapa también. Contenedores para rodear, cristales que te hacen más rápido, saltos para escapar.
+Hide and seek	Escondite
+Half a minute to hide in the ruins, then somebody comes looking. Whoever is found looks too.	Medio minuto para esconderte entre las ruinas, y luego alguien sale a buscar. Quien es encontrado busca también.
+Big Blue	Big Blue
+An old truck that only rolls while one of you walks beside it, and never while an enemy does. Three camps lie on its way.	Un camión viejo que solo avanza mientras uno de vosotros camina a su lado, y nunca mientras lo hace un enemigo. Tres campamentos quedan en su camino.
+The sky freighter	El carguero del cielo
+A ship sails through the air, and through three gates. Whoever is on deck by then goes through them. A cannon shoots you up there.	Una nave surca el aire y atraviesa tres puertas. Quien esté a bordo para entonces pasa por ellas. Un cañón te dispara hasta allí.
+Ferry	Ferri
+A raft that goes along a route and comes back. Move the points of its route, or place more.	Una balsa que recorre una ruta y vuelve. Mueve los puntos de su ruta o coloca más.
+Train	Tren
+Four wagons that go round and round. Jump on.	Cuatro vagones que dan vueltas y más vueltas. Sube de un salto.
+Freighter in the sky	Carguero en el cielo
+A ship of two hundred and forty metres, on its way through the air. Get up there with a leap, a strand or a cannon.	Una nave de doscientos cuarenta metros, en camino por el aire. Sube con un salto, un hilo o un cañón.
+Choose an enemy, a person or a piece of scenery, then place where it should go.	Elige un enemigo, una persona o una pieza de escenario y coloca adónde debe ir.
+Along a route	Por una ruta
+It goes along a route you draw: a ferry, a train, an island on its way.	Sigue una ruta que dibujas tú: un ferri, un tren, una isla en marcha.
+A ferry takes its time, a train does not. Quick ones throw whoever they hit.	Un ferri se toma su tiempo; un tren, no. Los rápidos lanzan a quien golpean.
+Only with somebody near	Solo con alguien cerca
+It stands until one of you is so near to it, and stops when you leave it or while an enemy is beside it. The more of you, the quicker it goes.	Se queda quieto hasta que uno de vosotros se acerca lo bastante, y se detiene cuando os alejáis o mientras hay un enemigo a su lado. Cuantos más seáis, más rápido va.
+Goes by itself	Va solo
+Has to get there	Tiene que llegar
+The job is done only once it is at the end of its route.	El trabajo termina solo cuando llega al final de su ruta.
+What it does when it has come to the end of its route.	Lo que hace al llegar al final de su ruta.
+Stays level	Se mantiene nivelado
+It does not tip where its route climbs or falls: a ferry, a cable car.	No se inclina donde su ruta sube o baja: un ferri, un teleférico.
+Like a train	Como un tren
+Each piece follows the route by itself, like the cars of a train. Off: all of them go as one, like a raft.	Cada pieza sigue la ruta por su cuenta, como los vagones de un tren. Desactivado: todas van juntas, como una balsa.
+They catch each other	Se atrapan entre sí
+Whoever starts it catches, the others run. Every second one is free counts.	Quien empieza atrapa y los demás corren. Cuenta cada segundo que sigues libre.
+Nobody sees the names of the others, and whoever seeks waits in the dark until it begins.	Nadie ve los nombres de los demás, y quien busca espera a oscuras hasta que empieza.
+Head start	Ventaja
+So long before whoever catches may go.	Cuánto tiempo antes de que pueda salir quien atrapa.
+Strand	Hilo
+A strand to whatever you look at: it pulls you there, and from something overhead you swing.	Un hilo hacia lo que miras: te lleva hasta allí, y de algo que esté sobre ti te columpias.
+Shoving	Empujón
+Everyone can throw whoever stands before them this far. It hurts nobody.	Todos pueden lanzar a quien tienen delante hasta esta distancia. No hace daño a nadie.
+Portal	Portal
+Portal {#1}	Portal {#1}
+Place a second one: they lead to each other.	Coloca otro: cada uno lleva al otro.
+It is shut. Whoever comes out of it cannot go back.	Está cerrado. Quien sale por él no puede volver.
+Whoever goes in here comes out there. That one can lead back, or somewhere else.	Quien entra aquí sale allí. Ese puede llevar de vuelta, o a otro sitio.
+From its middle to its rim. A truck needs 4 m.	Del centro al borde. Un camión necesita 4 m.
+How fast they come out, of how fast they went in.	Con qué velocidad salen, respecto a la que llevaban al entrar.
+Which way its front looks. Who goes in at the front comes out at the other's front.	Hacia dónde mira su frente. Quien entra por el frente sale por el frente del otro.
+90° lies on the ground: fall in, and you are shot out of the other one.	90° queda tumbado en el suelo: caes dentro y sales disparado por el otro.
+How high its lower rim is over the ground.	A qué altura está su borde inferior sobre el suelo.
+first to {#1} points	primero en {#1} puntos
+everyone for himself	cada uno por su cuenta
+a race: everyone for himself	una carrera: cada uno por su cuenta
+catch: off, tag or spread	catch: off, tag o spread
+this job has its own stages	este trabajo tiene sus propias etapas
+they catch each other: {1}	se atrapan entre sí: {1}
+nobody catches the others	nadie atrapa a los demás
+hide goes with catching each other	hide va con atraparse entre sí
+hide and seek: nobody sees where the others are	escondite: nadie ve dónde están los demás
+everybody sees the others	todos ven a los demás
+a head start goes with catching each other	la ventaja va con atraparse entre sí
+lead: 0 to 120 seconds	lead: de 0 a 120 segundos
+a head start of {#1} s	una ventaja de {#1} s
+strand: 0 for none, or 20 to 300 m	strand: 0 para ninguno, o de 20 a 300 m
+a strand that reaches {#1} m	un hilo que llega a {#1} m
+no strand	sin hilo
+shove: 0 for nobody, or 3 to 100 m	shove: 0 para nadie, o de 3 a 100 m
+everyone can shove the others {#1} m	todos pueden empujar a los demás {#1} m
+nobody shoves	nadie empuja
+choose a piece of scenery first	elige primero una pieza de escenario
+choose an enemy, a person or a piece of scenery first, then point at where it should go	elige primero un enemigo, una persona o una pieza de escenario y señala adónde debe ir
+it goes to that point and back: move it, or place more	va hasta ese punto y vuelve: muévelo o coloca más
+it goes only while somebody is near it	solo va mientras hay alguien cerca
+it goes by itself	va solo
+it goes by itself, or the job has eight goals	va solo, o el trabajo tiene ocho objetivos
+the job is done only once it is there	el trabajo termina solo cuando está allí
+it need not get there	no tiene que llegar
+there is no portal called {1}	no hay ningún portal llamado {1}
+it leads to {1}	lleva a {1}
+it leads nowhere	no lleva a ninguna parte
+the transport	el transporte
+They are hiding: {#1} s	Se esconden: {#1} s
+They are running: {#1} s	Corren: {#1} s
+Hide! They come in {#1} s	¡Escóndete! Llegan en {#1} s
+Run! They come in {#1} s	¡Corre! Llegan en {#1} s
+Catch them: {#1} still free	Atrápalos: quedan {#1} libres
+Stay hidden	Sigue escondido
+Stay free	Sigue libre
+Stay hidden: {#1}	Sigue escondido: {#1}
+Stay free: {#1}	Sigue libre: {#1}
+Set {1} going	Pon en marcha {1}
+Enemies hold up {1}	Los enemigos retienen {1}
+Stay with {1}	Quédate con {1}
+Go to {1}	Ve a {1}
+{#1} to go	{#1} restantes
+Somebody	Alguien
+{1} caught {2}.	{1} ha atrapado a {2}.
+You caught {1}.	Has atrapado a {1}.
+You caught {1}: you are free!	Has atrapado a {1}: ¡quedas libre!
+{1} caught you. Now you look for the others too.	{1} te ha atrapado. Ahora tú también buscas a los demás.
+{1} caught you. Now you catch!	{1} te ha atrapado. ¡Ahora atrapas tú!
+One of them is hiding	Uno de ellos se esconde
+{#1} of them are hiding	{#1} de ellos se esconden
+Shove whoever stands before you	Empuja a quien tengas delante
+Again in the air, and hold it: a strand to where you look	Otra vez en el aire, y mantén: un hilo hacia donde miras
+Stick	Palanca
+Up and down the strand	Arriba y abajo por el hilo
+Let go on the way up	Suelta al subir
+seconds free	segundos libre

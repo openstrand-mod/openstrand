@@ -2,6 +2,7 @@
 #include "runtime.h"
 #include "runtime_headers.h"
 #include "creator.h"
+#include "decks.h"
 #include "lampkinds.h"
 #include "rig.h"
 #include "scenery.h"
@@ -36,7 +37,9 @@ namespace mod_runtime {
         if(job){
             const std::vector<std::string> held=editor&&editor->dragging()?editor->selected():std::vector<std::string>();
             for(auto& o:job->objects)if(const auto* kind=mod::scenerykinds::find(o.structure)){const auto& p=o.spawn.at;const auto k=mod::scenerykinds::grown(*kind,o.size);
-                wants.push_back(mod::scenery::want(o.id,k,{p.x,p.z,p.y},float(o.yaw),o.lift,o.tilt,std::find(held.begin(),held.end(),o.id)!=held.end()));shines(k,o.shine);}
+                const bool lifted=std::find(held.begin(),held.end(),o.id)!=held.end();wants.push_back(mod::scenery::want(o.id,k,{p.x,p.z,p.y},float(o.yaw),o.lift,o.tilt,lifted));shines(k,o.shine);
+                if(const auto& decks=mod::decks::on(k);!lifted&&!decks.empty()){const auto under=wants.back().at;const auto* slab=mod::scenerykinds::find(std::string(mod::scenerykinds::Prefix)+mod::decks::Slab);   // what one stands on there
+                    for(size_t n=0;n<decks.size();++n){auto w=mod::scenery::want(mod::decks::id(o.id,n),*slab,{0,0,0},0);w.at=mod::motion::from(under,decks[n]);w.box={};w.hidden=true;wants.push_back(std::move(w));}}}
             for(auto& o:job->objects)if(o.force==mod::forcekinds::of(mod::forcekinds::Id::Cannon).name)for(auto& w:cannonWants(o))wants.push_back(std::move(w));
             // The piece in the hand itself, where it would go: seen, but in nobody's way and not in the way of the look at the ground.
             const bool shows=building&&!flyHand->open()&&!flyWriting&&!editor->dragging()&&flyAim.found&&flyAim.thing.empty()&&!sceneryCovers();

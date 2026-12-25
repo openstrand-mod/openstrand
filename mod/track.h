@@ -59,4 +59,28 @@ private:
         const size_t i=std::clamp<size_t>(size_t(std::upper_bound(far_.begin(),far_.end(),m)-far_.begin()),1,far_.size()-1);const auto &a=points_[i-1],&b=points_[i];const double w=far_[i]-far_[i-1],u=w>0?(m-far_[i-1])/w:0;return {a[0]+(b[0]-a[0])*u,a[1]+(b[1]-a[1])*u,a[2]+(b[2]-a[2])*u};}
     Ends ends_=Ends::Loop;std::vector<Vec3> points_;std::vector<double> far_;
 };
+// The land along a route. It is drawn from point to point, and between them the land goes its own way: what follows the route on wheels goes over that, neither through a rise nor in the air over a dip.
+// Where the land is further away from it the route itself counts: a bridge, the sky, a tunnel. Looked at bit by bit as something comes near; the same land in every game gives the same.
+class Bed {
+public:
+    static constexpr double CellM=1.5,WithM=2.2,NoneM=3.6;               // how finely; so near the land is followed all the way, and so far away no more
+    // The land from so far along to so far, at most `most` places of it now. ground: how high the land is near a place, nothing where it is not known yet.
+    template<class Ground> unsigned look(const Track& t,double from,double to,const Ground& ground,unsigned most){
+        if(!t.any())return 0;
+        if(cells_.empty())cells_.resize(size_t(std::ceil(t.length()/CellM))+1);
+        unsigned n=0;for(double m=from;m<=to&&n<most;m+=CellM){const auto i=cell(t,m);if(i<0||cells_[size_t(i)].known)continue;
+            const auto p=t.at((double(i)+.5)*CellM).at;++n;if(const auto z=ground(p)){auto& c=cells_[size_t(i)];c.known=true;const double d=*z-p[2],far=std::fabs(d);c.over=float(far>=NoneM?0:far<=WithM?d:d*(NoneM-far)/(NoneM-WithM));}}
+        return n;}
+    // How much higher than the route the land is there, evened out over a few metres.
+    double over(const Track& t,double m) const {
+        if(cells_.empty())return 0;
+        double sum=0,all=0;for(int k=-2;k<=2;++k){const double at=m+k*CellM;const auto i=cell(t,at);if(i<0||!cells_[size_t(i)].known)continue;
+            const double w=std::max(0.,1-std::fabs(middle(t,i,m)-m)/(2.4*CellM));sum+=w*double(cells_[size_t(i)].over);all+=w;}
+        return all>0?sum/all:0;}
+private:
+    struct Cell { bool known=false;float over=0; };
+    long cell(const Track& t,double m) const {const double l=t.length();if(t.ends()==Ends::Loop){m=std::fmod(m,l);if(m<0)m+=l;}return m<0||m>l?-1:std::min(long(m/CellM),long(cells_.size())-1);}
+    double middle(const Track& t,long i,double near) const {double c=(double(i)+.5)*CellM;if(t.ends()==Ends::Loop){const double l=t.length();c+=std::round((near-c)/l)*l;}return c;}
+    std::vector<Cell> cells_;
+};
 }

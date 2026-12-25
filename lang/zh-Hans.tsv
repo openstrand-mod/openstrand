@@ -4951,3 +4951,123 @@ Follow me	跟我来
 Watching {1}. Press Esc to return.	正在观战{1}。按Esc返回。
 Spectating (Esc to return)	正在观战（按Esc返回）
 Watching {1}	正在观战{1}
+
+# ==== In the game: portals, strands, shoving, catching each other, and scenery along a route
+One at a time	一次一个
+Whoever is caught catches next, and the other one is free again.	被抓的人成为下一个抓人者，前一个抓人者重获自由。
+It spreads	越抓越多
+Whoever is caught catches too. The last one who is free wins.	被抓到的人也成为抓人者。最后一个保持自由的人获胜。
+Place two: whoever goes into the one comes out of the other, as fast as they went in.	放置两个：从一个进去的人，会以进去时同样的速度从另一个出来。
+Leads to	通往
+On a strand	丝线上
+Pieces of road hang in the sky. Swing from one to the next, through the gates between them.	空中悬着一块块道路。穿过它们之间的环门，从一块荡到下一块。
+The short way	近路
+In at one portal, out at another high up. A fall into the next one is a shot over the plain.	从一个传送门进去，从高处的另一个出来。掉进下一个，就是一炮飞越平原。
+Off the island	离开小岛
+A piece of road in a sea of tar, and everyone can shove. The last one on it wins.	焦油海里的一块道路，所有人都能推人。最后留在上面的人获胜。
+Catch me	来抓我
+Whoever starts it catches, and whoever is caught catches too. Containers to run round, crystals that make you quicker, leaps to get away.	发起的人负责抓人，被抓到的人也跟着抓人。有可以绕着跑的集装箱，有让你变快的水晶，还有用来逃脱的大跳。
+Hide and seek	捉迷藏
+Half a minute to hide in the ruins, then somebody comes looking. Whoever is found looks too.	半分钟时间躲进废墟，然后有人来找。被找到的人也加入找人。
+Big Blue	Big Blue
+An old truck that only rolls while one of you walks beside it, and never while an enemy does. Three camps lie on its way.	一辆旧卡车，只有你们中有人在它旁边步行时才会前进，敌人在旁边时绝不会动。沿途有三处营地。
+The sky freighter	天空货船
+A ship sails through the air, and through three gates. Whoever is on deck by then goes through them. A cannon shoots you up there.	一艘船在空中航行，穿过三道环门。到时在甲板上的人会穿过去。一门大炮会把你射上去。
+Ferry	渡船
+A raft that goes along a route and comes back. Move the points of its route, or place more.	一条沿路线往返的木筏。移动它路线上的点，或再放置更多。
+Train	火车
+Four wagons that go round and round. Jump on.	四节车厢，一圈又一圈地跑。跳上去。
+Freighter in the sky	空中货船
+A ship of two hundred and forty metres, on its way through the air. Get up there with a leap, a strand or a cannon.	一艘长二百四十米的船，正飞过天空。用大跳、丝线或大炮上去。
+Choose an enemy, a person or a piece of scenery, then place where it should go.	选择一个敌人、一个人物或一件布景，然后放置它该去的地方。
+Along a route	沿路线
+It goes along a route you draw: a ferry, a train, an island on its way.	沿着你画的路线移动：渡船、火车、一座在途中的小岛。
+A ferry takes its time, a train does not. Quick ones throw whoever they hit.	渡船慢悠悠，火车可不。速度快的会把撞到的人撞飞。
+Only with somebody near	有人在附近才行
+It stands until one of you is so near to it, and stops when you leave it or while an enemy is beside it. The more of you, the quicker it goes.	它会一直停着，直到你们中有人靠得够近，你们离开或有敌人在旁边时它就会停下。人越多，它走得越快。
+Goes by itself	自动前进
+Has to get there	必须到达
+The job is done only once it is at the end of its route.	它到达路线终点后，任务才算完成。
+What it does when it has come to the end of its route.	它走到路线终点后会怎么做。
+Stays level	保持水平
+It does not tip where its route climbs or falls: a ferry, a cable car.	路线上坡下坡时不会倾斜：渡船、缆车。
+Like a train	像火车一样
+Each piece follows the route by itself, like the cars of a train. Off: all of them go as one, like a raft.	每一节各自沿路线前进，像火车的车厢。关闭：全部一起移动，像木筏。
+They catch each other	互相抓人
+Whoever starts it catches, the others run. Every second one is free counts.	发起的人抓人，其他人逃跑。保持自由的每一秒都计分。
+Nobody sees the names of the others, and whoever seeks waits in the dark until it begins.	谁也看不到别人的名字，找人的一方在黑暗中等到开始。
+Head start	先跑时间
+So long before whoever catches may go.	抓人的一方要等这么久才能出发。
+Strand	丝线
+A strand to whatever you look at: it pulls you there, and from something overhead you swing.	朝你所看之处射出一根丝线：它把你拉过去，若是头顶上的东西，你就荡过去。
+Shoving	推搡
+Everyone can throw whoever stands before them this far. It hurts nobody.	每个人都能把面前的人推出这么远。不会伤到任何人。
+Portal	传送门
+Portal {#1}	传送门{#1}
+Place a second one: they lead to each other.	再放置第二个：它们互相通向对方。
+It is shut. Whoever comes out of it cannot go back.	已封闭。从它出来的人无法回去。
+Whoever goes in here comes out there. That one can lead back, or somewhere else.	从这里进去的人会从那边出来。那一个可以通回来，也可以通往别处。
+From its middle to its rim. A truck needs 4 m.	从中心到边缘。卡车需要4米。
+How fast they come out, of how fast they went in.	出来时的速度，相对于进去时速度的倍数。
+Which way its front looks. Who goes in at the front comes out at the other's front.	它的正面朝向哪边。从正面进去的人，会从另一个的正面出来。
+90° lies on the ground: fall in, and you are shot out of the other one.	90°时平躺在地面上：掉进去，就会从另一个里射出来。
+How high its lower rim is over the ground.	它的下缘离地面多高。
+first to {#1} points	先得{#1}分
+everyone for himself	人人为己
+a race: everyone for himself	竞速：人人为己
+catch: off, tag or spread	catch：off、tag 或 spread
+this job has its own stages	这个任务有自己的阶段
+they catch each other: {1}	互相抓人：{1}
+nobody catches the others	没有人抓别人
+hide goes with catching each other	hide 要和互相抓人搭配
+hide and seek: nobody sees where the others are	捉迷藏：谁也看不到别人在哪
+everybody sees the others	所有人都能看到别人
+a head start goes with catching each other	先跑时间要和互相抓人搭配
+lead: 0 to 120 seconds	lead：0到120秒
+a head start of {#1} s	先跑{#1}秒
+strand: 0 for none, or 20 to 300 m	strand：0为无，或20到300米
+a strand that reaches {#1} m	射程{#1}米的丝线
+no strand	无丝线
+shove: 0 for nobody, or 3 to 100 m	shove：0为无人，或3到100米
+everyone can shove the others {#1} m	每个人都能把别人推出{#1}米
+nobody shoves	没有人推搡
+choose a piece of scenery first	请先选择一件布景
+choose an enemy, a person or a piece of scenery first, then point at where it should go	请先选择一个敌人、一个人物或一件布景，然后指向它该去的地方
+it goes to that point and back: move it, or place more	它走到那个点再返回：移动它，或再放置更多
+it goes only while somebody is near it	只有附近有人时它才会走
+it goes by itself	它会自动前进
+it goes by itself, or the job has eight goals	它会自动前进，或者任务已有八个目标
+the job is done only once it is there	它到达那里后任务才算完成
+it need not get there	它不必到达
+there is no portal called {1}	没有叫{1}的传送门
+it leads to {1}	通向{1}
+it leads nowhere	哪里也不通
+the transport	运输工具
+They are hiding: {#1} s	他们在躲藏：{#1}秒
+They are running: {#1} s	他们在逃跑：{#1}秒
+Hide! They come in {#1} s	快躲起来！他们{#1}秒后到
+Run! They come in {#1} s	快跑！他们{#1}秒后到
+Catch them: {#1} still free	抓住他们：还剩{#1}人自由
+Stay hidden	继续躲好
+Stay free	保持自由
+Stay hidden: {#1}	继续躲好：{#1}
+Stay free: {#1}	保持自由：{#1}
+Set {1} going	让{1}动起来
+Enemies hold up {1}	敌人拖住了{1}
+Stay with {1}	留在{1}身边
+Go to {1}	前往{1}
+{#1} to go	还剩{#1}
+Somebody	有人
+{1} caught {2}.	{1}抓住了{2}。
+You caught {1}.	你抓住了{1}。
+You caught {1}: you are free!	你抓住了{1}：你自由了！
+{1} caught you. Now you look for the others too.	{1}抓住了你。现在你也要去找其他人。
+{1} caught you. Now you catch!	{1}抓住了你。现在轮到你抓人！
+One of them is hiding	其中一人在躲藏
+{#1} of them are hiding	其中{#1}人在躲藏
+Shove whoever stands before you	推开你面前的人
+Again in the air, and hold it: a strand to where you look	在空中再按一次并按住：朝你看的地方射出丝线
+Stick	摇杆
+Up and down the strand	沿丝线上下
+Let go on the way up	向上荡时松开
+seconds free	未被抓的秒数

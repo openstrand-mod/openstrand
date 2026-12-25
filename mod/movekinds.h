@@ -21,6 +21,8 @@ struct Motion {
     unsigned seconds=4,wait=0,after=0;         // one way (or a round); how long it rests at both ends; when it begins
     bool told=false;                           // only when a trigger says so
     std::shared_ptr<const track::Track> track; // Route: along this one, `pace` metres a second, up and down as it goes unless it stays level. Its rests are `wait`
+    std::shared_ptr<track::Bed> bed;           // the land along it, once somebody is near enough to see that: what does not stay level goes over it,
+    double wheels=2.5;                         // so many metres from its middle to its wheels, before and behind
     double pace=4;bool level=false,train=false;   // train: it follows the route by itself, as far ahead or behind as it stands to the beginning; else it stands to the route as it does there, all the way
 };
 }

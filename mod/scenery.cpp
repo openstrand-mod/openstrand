@@ -134,6 +134,7 @@ void Set::step(const std::vector<Want>& wants,const std::array<double,3>& focus,
         if(!why.empty()){const Want w=p.want;p.entity=e;drop(p,"it could not be filled",now,{});fail(w,why,now,log);i=pieces_.erase(i);continue;}
         p.entity=e;failed_.erase(i->first);if(p.wasToken){api_.end(p.wasToken,p.was);p.wasToken=p.was=0;}
         if(std::fabs(scaleOf(p.want.at)-1)>1e-3)size(p);   // whatever it was asked for, its parts come at their own size (live fg2: figures of a few centimetres)
+        if(p.want.hidden&&api_.hide)api_.hide(e);
         if(p.want.soft)api_.soft(e,true);else touched(p.want,now);
         if(log)log("SCENERY "+i->first+" stands: "+key+", "+std::to_string(f.meshes)+" mesh(es), "+std::to_string(f.inWorld)+" of "+std::to_string(f.bodies)+" bodies solid"+(f.shifted?f.shifted<0?", a shifted part of it could not be put right":", "+std::to_string(f.shifted)+" part(s) put right":"")+"\n");
         ++i;}
@@ -158,6 +159,7 @@ Api nativeApi(discovery::Sampler& s,std::function<uint64_t()> porter,std::functi
         {"fill a prefab entity",FillFn,{0x40,0x53,0x55,0x57,0x48,0x81,0xec,0xd0,0x00,0x00,0x00,0x48,0x8b,0x05,-1,-1,-1,-1,0x48,0x33,0xc4,0x48,0x89,0x84,0x24,0xa8,0x00,0x00,0x00,0x4c,0x89,0x44,0x24,0x20,0x49,0x8b,0xe8,0x48,0x8b,0xda}},
         {"mark the ground",MarkGroundFn,{0x4c,0x8b,0xdc,0x55,0x56,0x41,0x57,0x48,0x81,0xec,0x10,0x01,0x00,0x00,0x48,0x8b,0x05,-1,-1,-1,-1,0x48,0x33,0xc4}},
         {"place a node",SetNodePlace,{0x40,0x53,0x48,0x83,0xec,0x70,0x48,0x8b,0x05,-1,-1,-1,-1,0x48,0x33,0xc4,0x48,0x89,0x44,0x24,0x60}},
+        {"set visible",SetVisibleFn,{0x48,0x85,0xc9,0x0f,0x85,0xa7,0xd7,0xff,0xff,0xc3}},
         {"teleport entity",TeleportFn,{0x48,0x8b,0xc4,0x48,0x89,0x58,0x18,0x48,0x89,0x70,0x20,0x55,0x57,0x41,0x56,0x48,0x8d,0xa8,0x48,0xff,0xff,0xff,0x48,0x81,0xec,0xa0,0x01,0x00,0x00}},
     };
     static codepins::Once checked;checked.require(s,pins,"scenery functions");
@@ -261,6 +263,7 @@ Api nativeApi(discovery::Sampler& s,std::function<uint64_t()> porter,std::functi
         for(int i=0;i<n;++i){uint64_t b=0,vt=0,set=0;uint32_t own=0;
             if(!q(list+8*uint64_t(i),b)||!q(b,vt)||vt!=sp->base+BodyVtable||!q(vt+SetLayerSlot,set)||set!=sp->base+SetLayer||!sp->read(layers+4*uint64_t(i),&own,4))continue;
             reinterpret_cast<void(*)(uint64_t,uint32_t)>(set)(b,on?NoTouch:own);}};
+    a.hide=[sp,stands,soft=a.soft](uint64_t e){if(!stands(e))return;reinterpret_cast<void(*)(uint64_t,bool)>(sp->base+SetVisibleFn)(e,false);soft(e,false);};
     a.bodies=[q,stands,count](uint64_t e){
         std::vector<uint64_t> v;const int n=stands(e)?count(e+Bodies):0;uint64_t list=0;if(n<=0||!q(e+BodyArray,list))return v;
         for(int i=0;i<n;++i){uint64_t b=0;if(q(list+8*uint64_t(i),b)&&b)v.push_back(b);}

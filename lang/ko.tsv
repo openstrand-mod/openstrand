@@ -4948,3 +4948,123 @@ Follow me	따라와요
 Watching {1}. Press Esc to return.	{1} 님을 보는 중이에요. Esc로 돌아가요.
 Spectating (Esc to return)	관전 중 (Esc로 돌아가기)
 Watching {1}	{1} 님 보는 중
+
+# ==== In the game: portals, strands, shoving, catching each other, and scenery along a route
+One at a time	한 명씩
+Whoever is caught catches next, and the other one is free again.	붙잡힌 사람이 다음 술래가 되고, 이전 술래는 다시 풀려나요.
+It spreads	번져 나가요
+Whoever is caught catches too. The last one who is free wins.	붙잡힌 사람도 술래가 돼요. 끝까지 잡히지 않은 사람이 이겨요.
+Place two: whoever goes into the one comes out of the other, as fast as they went in.	두 개를 놓으세요. 한쪽으로 들어간 사람은 들어간 속도 그대로 다른 쪽에서 나와요.
+Leads to	연결 대상
+On a strand	스트랜드 위에서
+Pieces of road hang in the sky. Swing from one to the next, through the gates between them.	하늘에 도로 조각이 떠 있어요. 사이의 관문을 지나며 하나에서 다음으로 스윙하세요.
+The short way	지름길
+In at one portal, out at another high up. A fall into the next one is a shot over the plain.	한 포털로 들어가면 높은 곳의 다른 포털로 나와요. 다음 포털로 떨어지면 평원 위로 쏘아져요.
+Off the island	섬 밖으로
+A piece of road in a sea of tar, and everyone can shove. The last one on it wins.	타르 바다 위의 도로 조각, 그리고 모두가 밀칠 수 있어요. 마지막까지 남은 사람이 이겨요.
+Catch me	날 잡아봐
+Whoever starts it catches, and whoever is caught catches too. Containers to run round, crystals that make you quicker, leaps to get away.	시작한 사람이 술래이고, 붙잡힌 사람도 술래가 돼요. 빙 돌아 달릴 컨테이너, 빨라지는 결정, 도망칠 도약.
+Hide and seek	숨바꼭질
+Half a minute to hide in the ruins, then somebody comes looking. Whoever is found looks too.	폐허에 숨을 시간은 30초, 그다음 누군가 찾으러 와요. 들킨 사람도 찾는 쪽이 돼요.
+Big Blue	Big Blue
+An old truck that only rolls while one of you walks beside it, and never while an enemy does. Three camps lie on its way.	오래된 트럭이에요. 일행 중 누군가 곁에서 걸어야만 굴러가고, 적이 곁에 있으면 절대 가지 않아요. 가는 길에 캠프가 세 곳 있어요.
+The sky freighter	하늘의 화물선
+A ship sails through the air, and through three gates. Whoever is on deck by then goes through them. A cannon shoots you up there.	배가 공중을 날아 관문 세 개를 지나요. 그때 갑판에 있는 사람이 관문을 통과해요. 대포가 위로 쏘아 올려 줘요.
+Ferry	페리
+A raft that goes along a route and comes back. Move the points of its route, or place more.	경로를 따라갔다가 돌아오는 뗏목. 경로의 지점을 옮기거나 더 놓으세요.
+Train	열차
+Four wagons that go round and round. Jump on.	빙글빙글 도는 객차 네 대. 올라타세요.
+Freighter in the sky	하늘 위의 화물선
+A ship of two hundred and forty metres, on its way through the air. Get up there with a leap, a strand or a cannon.	길이 240미터의 배가 공중을 가고 있어요. 도약, 스트랜드, 대포로 올라가세요.
+Choose an enemy, a person or a piece of scenery, then place where it should go.	적, 사람, 구조물 중 하나를 고른 다음 갈 곳을 놓으세요.
+Along a route	경로를 따라
+It goes along a route you draw: a ferry, a train, an island on its way.	직접 그린 경로를 따라가요. 페리, 열차, 가는 길 위의 섬.
+A ferry takes its time, a train does not. Quick ones throw whoever they hit.	페리는 느긋하고 열차는 그렇지 않아요. 빠른 것은 부딪힌 사람을 날려 버려요.
+Only with somebody near	누군가 가까이 있을 때만
+It stands until one of you is so near to it, and stops when you leave it or while an enemy is beside it. The more of you, the quicker it goes.	일행 중 누군가 충분히 가까이 올 때까지 서 있다가, 멀어지거나 적이 곁에 있는 동안 멈춰요. 사람이 많을수록 빨리 가요.
+Goes by itself	저절로 움직임
+Has to get there	도착해야 함
+The job is done only once it is at the end of its route.	경로 끝에 도착해야만 임무가 끝나요.
+What it does when it has come to the end of its route.	경로 끝에 도착했을 때 하는 일.
+Stays level	수평 유지
+It does not tip where its route climbs or falls: a ferry, a cable car.	경로가 오르내려도 기울지 않아요: 페리, 케이블카.
+Like a train	열차처럼
+Each piece follows the route by itself, like the cars of a train. Off: all of them go as one, like a raft.	각 조각이 열차의 객차처럼 따로 경로를 따라가요. 끔: 뗏목처럼 전체가 하나로 움직여요.
+They catch each other	술래잡기
+Whoever starts it catches, the others run. Every second one is free counts.	시작한 사람이 붙잡고 나머지는 달아나요. 잡히지 않고 버틴 시간이 1초마다 점수가 돼요.
+Nobody sees the names of the others, and whoever seeks waits in the dark until it begins.	다른 사람의 이름은 아무도 볼 수 없고, 찾는 사람은 시작할 때까지 어둠 속에서 기다려요.
+Head start	유예 시간
+So long before whoever catches may go.	술래가 움직이기까지 기다리는 시간.
+Strand	스트랜드
+A strand to whatever you look at: it pulls you there, and from something overhead you swing.	바라보는 곳으로 스트랜드를 쏴요. 그쪽으로 끌려가고, 머리 위의 것에서는 매달려 스윙해요.
+Shoving	밀치기
+Everyone can throw whoever stands before them this far. It hurts nobody.	모두가 앞에 선 사람을 이만큼 멀리 날릴 수 있어요. 아무도 다치지 않아요.
+Portal	포털
+Portal {#1}	포털 {#1}
+Place a second one: they lead to each other.	두 번째를 놓으세요. 서로 이어져요.
+It is shut. Whoever comes out of it cannot go back.	닫혀 있어요. 여기서 나온 사람은 돌아갈 수 없어요.
+Whoever goes in here comes out there. That one can lead back, or somewhere else.	여기로 들어가면 저기로 나와요. 저쪽은 되돌아오게 하거나 다른 곳으로 이을 수 있어요.
+From its middle to its rim. A truck needs 4 m.	중심에서 가장자리까지. 트럭에는 4m가 필요해요.
+How fast they come out, of how fast they went in.	나오는 속도를 들어간 속도의 몇 배로 할지.
+Which way its front looks. Who goes in at the front comes out at the other's front.	앞면이 향하는 방향. 앞으로 들어가면 다른 포털의 앞으로 나와요.
+90° lies on the ground: fall in, and you are shot out of the other one.	90°면 바닥에 누워요. 떨어지면 다른 쪽에서 쏘아져 나와요.
+How high its lower rim is over the ground.	아래쪽 가장자리가 땅에서 얼마나 높은지.
+first to {#1} points	{#1}점 먼저
+everyone for himself	각자 따로
+a race: everyone for himself	경주: 각자 따로
+catch: off, tag or spread	catch: off, tag 또는 spread
+this job has its own stages	이 임무에는 자체 단계가 있어요
+they catch each other: {1}	술래잡기: {1}
+nobody catches the others	술래잡기 없음
+hide goes with catching each other	hide는 술래잡기와 함께 써요
+hide and seek: nobody sees where the others are	숨바꼭질: 다른 사람이 어디 있는지 아무도 볼 수 없어요
+everybody sees the others	모두가 다른 사람을 볼 수 있어요
+a head start goes with catching each other	유예 시간은 술래잡기와 함께 써요
+lead: 0 to 120 seconds	lead: 0~120초
+a head start of {#1} s	{#1}초 유예
+strand: 0 for none, or 20 to 300 m	strand: 0은 없음, 또는 20~300 m
+a strand that reaches {#1} m	{#1}m까지 닿는 스트랜드
+no strand	스트랜드 없음
+shove: 0 for nobody, or 3 to 100 m	shove: 0은 아무도 없음, 또는 3~100 m
+everyone can shove the others {#1} m	모두가 다른 사람을 {#1}m 밀칠 수 있어요
+nobody shoves	아무도 밀치지 않아요
+choose a piece of scenery first	먼저 구조물을 고르세요
+choose an enemy, a person or a piece of scenery first, then point at where it should go	먼저 적, 사람, 구조물 중 하나를 고른 다음 갈 곳을 가리키세요
+it goes to that point and back: move it, or place more	그 지점까지 갔다가 돌아와요. 지점을 옮기거나 더 놓으세요
+it goes only while somebody is near it	누군가 가까이 있을 때만 움직여요
+it goes by itself	저절로 움직여요
+it goes by itself, or the job has eight goals	저절로 움직이거나, 임무에 목표가 여덟 개 있어요
+the job is done only once it is there	거기에 도착해야만 임무가 끝나요
+it need not get there	도착하지 않아도 돼요
+there is no portal called {1}	{1} 포털은 없어요
+it leads to {1}	이어지는 곳: {1}
+it leads nowhere	어디로도 이어지지 않아요
+the transport	운송 수단
+They are hiding: {#1} s	숨는 중: {#1}초
+They are running: {#1} s	달리는 중: {#1}초
+Hide! They come in {#1} s	숨으세요! {#1}초 뒤에 와요
+Run! They come in {#1} s	달리세요! {#1}초 뒤에 와요
+Catch them: {#1} still free	붙잡으세요: 아직 {#1}명이 자유예요
+Stay hidden	계속 숨어 있으세요
+Stay free	계속 붙잡히지 마세요
+Stay hidden: {#1}	숨어 있기: {#1}
+Stay free: {#1}	붙잡히지 않기: {#1}
+Set {1} going	{1} 출발시키기
+Enemies hold up {1}	적이 {1}의 발을 묶고 있어요
+Stay with {1}	{1} 곁에 있으세요
+Go to {1}	{1} 쪽으로 가세요
+{#1} to go	{#1} 남음
+Somebody	누군가
+{1} caught {2}.	{1} 님이 {2} 님을 붙잡았어요.
+You caught {1}.	{1} 님을 붙잡았어요.
+You caught {1}: you are free!	{1} 님을 붙잡았어요. 이제 자유예요!
+{1} caught you. Now you look for the others too.	{1} 님에게 붙잡혔어요. 이제 다른 사람을 찾으세요.
+{1} caught you. Now you catch!	{1} 님에게 붙잡혔어요. 이제 붙잡을 차례예요!
+One of them is hiding	한 명이 숨어 있어요
+{#1} of them are hiding	{#1}명이 숨어 있어요
+Shove whoever stands before you	앞에 선 사람을 밀치기
+Again in the air, and hold it: a strand to where you look	공중에서 한 번 더 누르고 유지: 바라보는 곳으로 스트랜드
+Stick	스틱
+Up and down the strand	스트랜드 위아래로
+Let go on the way up	올라가는 중에 놓기
+seconds free	초 동안 자유

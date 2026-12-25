@@ -4951,3 +4951,123 @@ Follow me	ついてきて
 Watching {1}. Press Esc to return.	{1}を観戦中。Escで戻ります。
 Spectating (Esc to return)	観戦中（Escで戻る）
 Watching {1}	{1}を観戦中
+
+# ==== In the game: portals, strands, shoving, catching each other, and scenery along a route
+One at a time	ひとりずつ
+Whoever is caught catches next, and the other one is free again.	捕まった人が次の鬼になり、前の鬼は自由になる。
+It spreads	増え鬼
+Whoever is caught catches too. The last one who is free wins.	捕まった人も鬼になる。最後まで逃げ切った人の勝ち。
+Place two: whoever goes into the one comes out of the other, as fast as they went in.	2つ置こう。片方に入った人は、入ったときと同じ速さでもう片方から出てくる。
+Leads to	つながる先
+On a strand	ストランドの上で
+Pieces of road hang in the sky. Swing from one to the next, through the gates between them.	道の欠片が空に浮かんでいる。間にあるゲートをくぐりながら、次から次へと揺れて渡ろう。
+The short way	近道
+In at one portal, out at another high up. A fall into the next one is a shot over the plain.	ポータルに入ると、高い空にある別のポータルから出る。次のポータルへ落ちれば、平原を一気に撃ち抜ける。
+Off the island	島の外へ
+A piece of road in a sea of tar, and everyone can shove. The last one on it wins.	タールの海に浮かぶ道の欠片。全員が押し合える。最後まで残った人の勝ち。
+Catch me	つかまえて
+Whoever starts it catches, and whoever is caught catches too. Containers to run round, crystals that make you quicker, leaps to get away.	始めた人が鬼。捕まった人も鬼になる。走り回れるコンテナ、速くなる結晶、逃げるための大ジャンプ。
+Hide and seek	かくれんぼ
+Half a minute to hide in the ruins, then somebody comes looking. Whoever is found looks too.	30秒で廃墟に隠れる。そのあと誰かが探しに来る。見つかった人も探す側に。
+Big Blue	Big Blue
+An old truck that only rolls while one of you walks beside it, and never while an enemy does. Three camps lie on its way.	古いトラック。仲間の誰かがそばを歩いている間だけ進み、敵がそばにいる間は決して進まない。道中に拠点が3つ。
+The sky freighter	空を行く貨物船
+A ship sails through the air, and through three gates. Whoever is on deck by then goes through them. A cannon shoots you up there.	船が空を渡り、3つのゲートを抜ける。そのときデッキにいた人が通り抜ける。大砲で打ち上げてもらおう。
+Ferry	フェリー
+A raft that goes along a route and comes back. Move the points of its route, or place more.	ルートを進んで戻ってくるいかだ。ルートの地点を動かすか、増やそう。
+Train	列車
+Four wagons that go round and round. Jump on.	ぐるぐる回る4両の車両。飛び乗ろう。
+Freighter in the sky	空の貨物船
+A ship of two hundred and forty metres, on its way through the air. Get up there with a leap, a strand or a cannon.	全長240メートルの船が空を進んでいる。大ジャンプ、ストランド、大砲のどれかで乗り込もう。
+Choose an enemy, a person or a piece of scenery, then place where it should go.	敵、人、背景のどれかを選んで、行き先を置く。
+Along a route	ルートに沿って
+It goes along a route you draw: a ferry, a train, an island on its way.	自分で描いたルートに沿って動く。フェリー、列車、移動する島など。
+A ferry takes its time, a train does not. Quick ones throw whoever they hit.	フェリーはゆっくり、列車は速い。速いものは当たった人をはね飛ばす。
+Only with somebody near	誰かが近くにいるときだけ
+It stands until one of you is so near to it, and stops when you leave it or while an enemy is beside it. The more of you, the quicker it goes.	誰かが近づくまで止まっていて、離れたときや敵がそばにいる間は止まる。人数が多いほど速く進む。
+Goes by itself	ひとりでに動く
+Has to get there	到達が必要
+The job is done only once it is at the end of its route.	ルートの終点に着いたときにはじめてジョブが完了する。
+What it does when it has come to the end of its route.	ルートの終点に着いたときの動き。
+Stays level	水平を保つ
+It does not tip where its route climbs or falls: a ferry, a cable car.	ルートが上り下りしても傾かない。フェリーやロープウェイなど。
+Like a train	列車のように
+Each piece follows the route by itself, like the cars of a train. Off: all of them go as one, like a raft.	各パーツが列車の車両のように個別にルートをたどる。オフ：いかだのように全部が一体で動く。
+They catch each other	鬼ごっこ
+Whoever starts it catches, the others run. Every second one is free counts.	始めた人が鬼で、ほかは逃げる。逃げ切った秒数が得点になる。
+Nobody sees the names of the others, and whoever seeks waits in the dark until it begins.	ほかの人の名前は誰にも見えず、探す側は開始まで暗闇で待つ。
+Head start	先行時間
+So long before whoever catches may go.	鬼が動き出すまでの時間。
+Strand	ストランド
+A strand to whatever you look at: it pulls you there, and from something overhead you swing.	見ている先へのストランド。そこへ引き寄せられ、頭上のものからはぶら下がって揺れる。
+Shoving	突き飛ばし
+Everyone can throw whoever stands before them this far. It hurts nobody.	全員が目の前の相手をこの距離まで投げ飛ばせる。ダメージはない。
+Portal	ポータル
+Portal {#1}	ポータル{#1}
+Place a second one: they lead to each other.	もう1つ置くと、おたがいにつながる。
+It is shut. Whoever comes out of it cannot go back.	閉じている。出てきた人は戻れない。
+Whoever goes in here comes out there. That one can lead back, or somewhere else.	ここに入った人はあちらから出る。あちらは、ここに戻すことも、別の場所につなぐこともできる。
+From its middle to its rim. A truck needs 4 m.	中心から縁まで。トラックには4mが必要。
+How fast they come out, of how fast they went in.	入ったときの速さに対して、出るときの速さをどうするか。
+Which way its front looks. Who goes in at the front comes out at the other's front.	前面が向く方向。前から入った人は、もう片方の前から出てくる。
+90° lies on the ground: fall in, and you are shot out of the other one.	90°だと地面に寝て、落ちるともう片方から撃ち出される。
+How high its lower rim is over the ground.	下の縁が地面からどれだけ高いか。
+first to {#1} points	{#1}ポイント先取
+everyone for himself	各自で
+a race: everyone for himself	レース：各自で競う
+catch: off, tag or spread	catch：off、tag、spread
+this job has its own stages	このジョブには専用のステージがある
+they catch each other: {1}	鬼ごっこ：{1}
+nobody catches the others	鬼ごっこなし
+hide goes with catching each other	hideは「鬼ごっこ」とセット
+hide and seek: nobody sees where the others are	かくれんぼ：ほかの人の居場所は誰にも見えない
+everybody sees the others	全員がほかの人を見られる
+a head start goes with catching each other	先行時間は「鬼ごっこ」とセット
+lead: 0 to 120 seconds	lead：0〜120秒
+a head start of {#1} s	{#1}秒の先行
+strand: 0 for none, or 20 to 300 m	strand：0でなし、または20〜300m
+a strand that reaches {#1} m	届く距離{#1}mのストランド
+no strand	ストランドなし
+shove: 0 for nobody, or 3 to 100 m	shove：0で誰もなし、または3〜100m
+everyone can shove the others {#1} m	全員が{#1}m先まで突き飛ばせる
+nobody shoves	誰も突き飛ばさない
+choose a piece of scenery first	先に背景を選んでください
+choose an enemy, a person or a piece of scenery first, then point at where it should go	先に敵、人、背景のどれかを選び、行き先を指してください
+it goes to that point and back: move it, or place more	その地点まで行って戻る。地点を動かすか、増やそう
+it goes only while somebody is near it	誰かが近くにいる間だけ動く
+it goes by itself	ひとりでに動く
+it goes by itself, or the job has eight goals	ひとりでに動く。または、ジョブの目標が8つある
+the job is done only once it is there	そこに着いたときにはじめてジョブが完了する
+it need not get there	到達しなくてよい
+there is no portal called {1}	{1}というポータルはありません
+it leads to {1}	{1}につながる
+it leads nowhere	どこにもつながらない
+the transport	乗り物
+They are hiding: {#1} s	隠れ中：{#1}秒
+They are running: {#1} s	逃走中：{#1}秒
+Hide! They come in {#1} s	隠れろ！{#1}秒後に来る
+Run! They come in {#1} s	逃げろ！{#1}秒後に来る
+Catch them: {#1} still free	捕まえろ：残り{#1}人
+Stay hidden	隠れ続けろ
+Stay free	逃げ続けろ
+Stay hidden: {#1}	隠れ続けろ：{#1}
+Stay free: {#1}	逃げ続けろ：{#1}
+Set {1} going	{1}を動かそう
+Enemies hold up {1}	敵が{1}を足止めしている
+Stay with {1}	{1}のそばにいよう
+Go to {1}	{1}へ向かおう
+{#1} to go	あと{#1}
+Somebody	誰か
+{1} caught {2}.	{1}が{2}を捕まえた。
+You caught {1}.	{1}を捕まえた。
+You caught {1}: you are free!	{1}を捕まえた。自由だ！
+{1} caught you. Now you look for the others too.	{1}に捕まった。今度はほかの人を探す側だ。
+{1} caught you. Now you catch!	{1}に捕まった。今度は捕まえる側だ！
+One of them is hiding	1人が隠れている
+{#1} of them are hiding	{#1}人が隠れている
+Shove whoever stands before you	目の前の相手を突き飛ばす
+Again in the air, and hold it: a strand to where you look	空中でもう一度長押し：見ている先へストランド
+Stick	スティック
+Up and down the strand	ストランドを上下
+Let go on the way up	上りの途中で離す
+seconds free	逃げ切った秒数
