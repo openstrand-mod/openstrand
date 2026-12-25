@@ -15,7 +15,8 @@
 #   --name TEXT     the world's display name (1..12 characters); default "Alpha"
 #   --ssh-port N    the SSH port the firewall keeps open; default: the port sshd says it listens on, else 22
 #   --open          yes: a public server for everyone: joined without an invite (--public-prefix public), its jobs for every player
-#                   (open_play), everyone may publish, bosses in jobs, shoves in hostile matches; kept until --open no
+#                   (open_play), everyone may publish, bosses in jobs, shoves in hostile matches and
+#                   shots in shoot-outs, for whoever chose one; kept until --open no
 #   --fail2ban      yes: install fail2ban and ban addresses that keep failing SSH logins; default no
 set -eu
 
@@ -100,7 +101,7 @@ EOF
 # The unit for the configuration FILE: with COOP_OPEN=yes the server is open to everyone.
 unit_for() {
     if [ "$(conf_get COOP_OPEN "$1")" = yes ]; then
-        print_unit | sed -e 's/--policy-set identity=keys/& --public-prefix public --policy-set open_play=on --policy-set job_events=20 --policy-set travel=everyone --policy-set travel_cases=1000 --policy-set travel_cooldown=15 --policy-set jobs=everyone --policy-set job_actions=boss --policy-set hostile=on --policy-set hostile_damage=stamina --policy-set test_mode=off --policy-set chat=on/' \
+        print_unit | sed -e 's/--policy-set identity=keys/& --public-prefix public --policy-set open_play=on --policy-set job_events=20 --policy-set travel=everyone --policy-set travel_cases=1000 --policy-set travel_cooldown=15 --policy-set jobs=everyone --policy-set job_actions=boss --policy-set hostile=on --policy-set hostile_damage=job --policy-set test_mode=off --policy-set chat=on/' \
             -e 's/--max-connections 64 --ip-connections 8/--max-connections 256 --ip-connections 16/'
     else print_unit; fi
 }
