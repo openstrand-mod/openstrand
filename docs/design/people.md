@@ -27,7 +27,7 @@ These bodies have no movements of their own, and none of the game's may be in th
 - On top of it everybody breathes, shifts their weight and moves their head a little, each in their own time (`seed`).
 - **They look at you:** eyes, then neck, then a little of the back, no further than a neck goes, no quicker than a head turns. Not at somebody behind them.
 - While they speak to you they use their hands.
-- **They are afraid** (`Runtime::peopleFears`, `Gait::duck`): with an enemy who is up within 13 m, or a boss within 45 m, they go down on bent knees with their hands on their head; with a BT within 11 m they crouch and hold a hand over their mouth. Whoever walks goes on in a crouch, whoever sits or kneels stays as they are and moves only their arms. Their eyes are on what they are afraid of. Soldiers, Demens, Cliff and Higgs do not mind, guards only BTs (`personkinds::brave`). Every game decides it by what it sees: it is about how they stand, never where. To talk they come up.
+- **They are afraid** (`Runtime::peopleFears`, `Gait::duck`): with an enemy who is up within 13 m, or a boss within 45 m, they go down on bent knees with their hands on their head; with a BT within 14 m they crouch and hold a hand over their mouth. Whoever walks goes on in a crouch, whoever sits or kneels stays as they are and moves only their arms. Their eyes are on what they are afraid of. Soldiers, Demens, Cliff and Higgs do not mind, guards only BTs (`personkinds::brave`). Every game decides it by what it sees: it is about how they stand, never where. To talk they come up.
 
 A pose is about thirty numbers in `ask()`. A new one is a new line in `personkinds.h` and a new case there.
 

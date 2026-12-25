@@ -83,8 +83,9 @@ void Runtime::tickPeople(uint64_t now){
     if(!some&&v.all.empty()&&(!v.bodies||!v.bodies->size()))return;
     peopleWant(some?job:nullptr);peopleFears(now);peopleTalk(now);
     // A light with them, at the height of a hand that holds it.
-    {const float day=mod::lampkinds::by(mod::lightkinds::bright(mod::worldlight::now()));for(auto& [id,o]:v.all)if(const auto* c=mod::lampkinds::colour(o.shine)){mod::lamps::Lamp x;const auto& r=o.at.rotation;for(size_t i=0;i<3;++i)x.at[i]=o.at.position[i]+.6*double(r[3+i])+.3*double(r[i]);
-        x.at[2]+=std::clamp(o.eyes[2]*.6,.4,1.2);x.colour=c->rgb;x.strength=mod::lampkinds::Tube*day;x.reach=11;peopleLamps["person/"+id]=x;}}
+    {const float day=mod::lampkinds::by(mod::lightkinds::bright(mod::worldlight::now()));for(auto& [id,o]:v.all)if(const auto* c=mod::lampkinds::colour(o.shine)){mod::lamps::Lamp x;const auto& r=o.at.rotation;for(size_t i=0;i<3;++i)x.at[i]=o.at.position[i]+.8*double(r[3+i])+.35*double(r[i]);
+        x.at[2]+=std::clamp(o.eyes[2]*.7,.45,1.3);x.colour=c->rgb;x.strength=mod::lampkinds::Lantern*day;x.reach=12;   // as bright as a lamp on a wall it burnt out whoever holds it (live wk8)
+        peopleLamps["person/"+id]=x;}}
     const auto anchor=anchorNow();const auto u=mod::ui::read(*sampler,sampler->base,cache.available);const bool loading=u.flagsKnown&&(u.flags&mod::ui::LoadingMask),away=inEvent&&!flyEditing&&v.with.empty();
     if(!animHookUp()){if(v.noted!="no hook"){v.noted="no hook";note("PEOPLE are not shown here: no body can be posed in this game\n");}return;}
     if(!v.bodies&&!v.tried&&!v.all.empty()){v.tried=true;
@@ -130,11 +131,11 @@ void Runtime::tickPeople(uint64_t now){
 void Runtime::peopleFears(uint64_t now){
     auto& v=*people;if(now<v.fearsAt)return;
     v.fearsAt=now+300;using S=mod::jobs::State;const auto* run=jobGlue?jobGlue->runner():nullptr;
-    const bool runs=run&&(run->state()==S::Running||run->state()==S::Suspended)&&!(editor&&editor->active());bool any=false;for(auto& [id,o]:v.all)any|=o.made&&!(o.brave&&o.braveDead);
+    const bool runs=run&&(run->state()==S::Running||run->state()==S::Suspended)&&!(flyEditing&&editor&&editor->active());bool any=false;for(auto& [id,o]:v.all)any|=o.made&&!(o.brave&&o.braveDead);   // a job that is tried out counts: its builder has it open all the while (live wk7: nobody was afraid)
     if(!runs||!any){for(auto& [id,o]:v.all)o.fears.reset();return;}
     struct Foe { std::array<double,3> at;double near;bool dead,hush; };std::vector<Foe> foes;
     for(auto& m:censusNow().mules(*sampler))if(m.state!=5&&mod::enemies::condition(m.state,m.flags)==mod::enemies::Up)foes.push_back({m.position,13,false,false});
-    for(auto& g:censusNow().scanGazers(*sampler))foes.push_back({g.at,11,true,true});
+    for(const auto& a:censusNow().units(*sampler).actors(mod::census::Kind::Gazer))if(a.life>0)foes.push_back({a.place,14,true,true});   // the job's own have no name in the world, and count as well (live wk8)
     if(mod::bts::readFights(*sampler,sampler->base).active>0)for(auto& c:mod::bts::readCatchers(*sampler,sampler->base))if(c.percent>0)for(const auto& a:censusNow().units(*sampler).actors(mod::census::Kind::Catcher))if(a.locator&&a.id==c.id)foes.push_back({a.place,45,true,false});
     for(auto& [id,o]:v.all){
         const bool was=o.fears.has_value();const double longer=was?1.45:1;o.fears.reset();double best=1;

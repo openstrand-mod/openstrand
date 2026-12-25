@@ -729,11 +729,12 @@ def walks(p):
     p.observe('and duck where the enemies are', 12, show, until=r'^PEOPLE \S+ is afraid of an enemy', offset=at); p.sleep(1); p.shot('walks-afraid')
     at = p.mark(); at_ground(hx + 6, hy, 270); p.observe('home', 40, show, until=r'^JOB state running -> finished', offset=at); p.sleep(2); p.shot('walks-home'); p.sleep(9); job('closed', 'close')
     # A guide at night.
-    p.ride('goto', *OUTDOORS); job('a new draft', 'new'); at = p.mark(); p.pad('F6', 'key F6 250', 'wait 2500', 'press B 120', 'wait 500', expect=r'^STRANDBOX flying', capture=show, stop=True); fly('east', 'look', 90, 10); fly('made', 'make', 'start:guide', x, y, z, expect=r'^FLYCAM made'); p.sleep(6)
+    p.ride('goto', *OUTDOORS); job('a new draft', 'new'); at = p.mark(); p.pad('F6', 'key F6 250', 'wait 2500', 'press B 350', 'wait 500', expect=r'^STRANDBOX flying', capture=show, stop=True); fly('east', 'look', 90, 10); fly('made', 'make', 'start:guide', x, y, z, expect=r'^FLYCAM made'); p.sleep(6)
     log = p.log()[at:]; gx, gz, gy = spot('person:porter'); p.pad('played', 'press START 150', 'wait 16000', expect=r'^JOB state held -> running', capture=show, stop=True); at_ground(gx + 1.5, gy - .4, 285); p.sleep(3); p.pad('J: they talk', 'key J 150', 'wait 1900', expect=r'^PEOPLE he talks to', capture=show, stop=True); p.pad('the next line', 'wait 2600', 'key ENTER 120', 'wait 2500'); p.shot('walks-guide')
     p.pad('Lead the way', 'key 1 120', 'wait 200', expect=r'^PEOPLE \S+ was heard out, answer 1', capture=show, stop=True); p.pad('he stands up himself', 'wait 1500', 'key C 400', 'wait 9000'); p.shot('walks-dark'); at_ground(gx + 9, gy + 1, 80); p.sleep(1)
+    at = p.mark()
     for n in range(4): p.pad('after the light', 'key W 2200', 'wait 300'); p.shot(f'walks-light{n}')
-    job('stopped', 'back'); job('closed', 'close')
+    p.observe('a hand over the mouth where the BTs are', 20, show, until=r'^PEOPLE \S+ is afraid of a BT', offset=at); p.sleep(1.2); p.shot('walks-hush'); job('stopped', 'back'); job('closed', 'close')
 
 def film(p):
     """The cameras of "A favour": seen while it is built, shown from there, the opening, and what follows the first answer when it is played."""
