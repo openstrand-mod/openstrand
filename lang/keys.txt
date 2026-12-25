@@ -57,7 +57,6 @@ Each side has a crate in its base. Take theirs, bring it home on foot, and do no
 Crates to steal
 Each side has one in its base. Whoever brings home another side's has the points. On foot only.
 Crates to steal need a base for every side: they are under Compete
-Nothing gives points yet: a capture zone, a checkpoint, enemies or crates to steal
 Your crate
 Blue crate
 Orange crate
@@ -1757,6 +1756,93 @@ Night falls, and most of them sleep. Stay low.
 You have them? Put them down right here.
 Tonight nobody has to go without medicine. Thank you.
 This way!
+Nothing gives points yet: a capture zone, a checkpoint, crystals, enemies or crates to steal
+Pick-ups
+Crystal
+To collect: all of them, or the most in a match. Those of one colour belong together, and once they are collected something can follow.
+Big leaps
+For 15 seconds the jump key carries whoever took it 60 metres far, and once more in the air.
+Fast feet
+For 10 seconds twice as fast on foot. A vehicle has jets for as long.
+Shield
+For 10 seconds nothing hurts whoever took it.
+Blood
+All the blood and stamina there is, at once.
+Giant
+For 12 seconds three times as large. In a race or a match whoever gets under those feet is thrown.
+Surprise
+One of the others, another each time.
+Gold
+Red
+Violet
+White
+Crystal rush
+Crystals everywhere, the best ones high up, and things that make you quicker, larger or unhurt. Five minutes, the most points win.
+Treasure hunt
+Five blue crystals are hidden in the ruins. Once you have them all, a gate opens to the last ones.
+The way is open.
+Five blue ones, somewhere in these ruins.
+The job is done
+Something moves
+A camera
+Back to the last checkpoint
+{1}: somebody took it
+{1}: {#2} crystals are collected
+{1}: the crystals are collected
+Colour
+Worth
+What follows
+For whoever is first
+Crystals to collect
+The job is done only once so many are collected. 0: none has to be.
+All {#1}
+Any colour
+Of which colour
+The others are there all the same: for points, or to open something.
+What it is
+Those of one colour belong together: there is 1 of this one.
+Those of one colour belong together: there are {#1} of this one.
+For whoever collects it.
+So long after somebody took it, it is there again.
+It is there once.
+How high it floats over the ground. Up there it is for whoever leaps, climbs or flies.
+Only for whoever is first
+In a race everybody has their own. On: one for all of them.
+{#1} of them
+Collected
+How many of this colour are enough for what follows.
+Once those of this colour are collected. Link one of them with enemies, a gate or a camera for more to happen.
+Once somebody has it. Link it with enemies, a gate or a camera for more to happen.
+To everybody, as it happens.
+It begins as it happens.
+Shown once it is collected
+at most 300 things to pick up
+there are no such crystals in the job
+a job has room for eight goals
+no crystal has to be collected
+{#1} crystals are enough
+all crystals have to be collected
+there is nothing like that to pick up
+there is no such colour
+{#1} of them are enough
+there again after {#1} s
+there once
+for whoever is first
+each their own in a race
+no message
+it comes once that is collected
+A surprise: {1} for {#2} s.
+A surprise: {1}.
+{1} for {#2} s.
+{1} is a giant for {#2} s.
+Collect the crystals
+Collect the gold crystals
+Collect the blue crystals
+Collect the green crystals
+Collect the red crystals
+Collect the violet crystals
+Collect the white crystals
+{#1} of {#2}, the nearest {#3} away
 Back after a fall of
 Whoever drops further than this stands at the last checkpoint again, unhurt. For courses high up.
 Sends them back

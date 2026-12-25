@@ -58,7 +58,6 @@ Each side has a crate in its base. Take theirs, bring it home on foot, and do no
 Crates to steal	Caisses à voler
 Each side has one in its base. Whoever brings home another side's has the points. On foot only.	Chaque camp en a une dans sa base. Qui rapporte celle d’un autre marque les points. À pied seulement.
 Crates to steal need a base for every side: they are under Compete	Les caisses à voler demandent une base pour chaque camp : elles sont sous Compétition
-Nothing gives points yet: a capture zone, a checkpoint, enemies or crates to steal	Rien ne donne encore de points : une zone de capture, un point de contrôle, des ennemis ou des caisses à voler
 Your crate	Votre caisse
 Blue crate	Caisse bleue
 Orange crate	Caisse orange
@@ -1711,7 +1710,7 @@ the job is named {1}	la mission s’appelle {1}
 it comes with that answer	cela arrive avec cette réponse
 it comes once they were heard out	cela arrive une fois la personne écoutée
 at most 40 people	40 personnes au maximum
-{1}: they were given that answer	{1} : elle a reçu cette réponse
+{1}: they were given that answer	{1} : cette réponse lui a été donnée
 {1}: they were heard out	{1} : elle a été écoutée
 Talk	Parler
 Talk to {1}	Parler à {1}
@@ -1746,6 +1745,93 @@ Night falls, and most of them sleep. Stay low.	La nuit tombe et la plupart dorme
 You have them? Put them down right here.	Vous les avez ? Posez-les juste ici.
 Tonight nobody has to go without medicine. Thank you.	Cette nuit, personne ne manquera de médicaments. Merci.
 This way!	Par ici !
+Nothing gives points yet: a capture zone, a checkpoint, crystals, enemies or crates to steal	Rien ne rapporte encore de points : une zone à capturer, un point de passage, des cristaux, des ennemis ou des caisses à voler
+Pick-ups	À ramasser
+Crystal	Cristal
+To collect: all of them, or the most in a match. Those of one colour belong together, and once they are collected something can follow.	À collecter : tous, ou le plus possible dans un match. Ceux d’une même couleur vont ensemble, et une fois réunis, quelque chose peut suivre.
+Big leaps	Grands bonds
+For 15 seconds the jump key carries whoever took it 60 metres far, and once more in the air.	Pendant 15 secondes, la touche de saut porte à 60 mètres, et encore une fois en l’air.
+Fast feet	Pieds légers
+For 10 seconds twice as fast on foot. A vehicle has jets for as long.	Deux fois plus rapide à pied pendant 10 secondes. Un véhicule a des réacteurs pendant ce temps.
+Shield	Bouclier
+For 10 seconds nothing hurts whoever took it.	Pendant 10 secondes, rien ne blesse la personne qui l’a pris.
+Blood	Sang
+All the blood and stamina there is, at once.	Tout le sang et toute l’endurance, d’un coup.
+Giant	Géant
+For 12 seconds three times as large. In a race or a match whoever gets under those feet is thrown.	Trois fois plus grand pendant 12 secondes. Dans une course ou un match, quiconque passe sous ces pieds est projeté.
+Surprise	Surprise
+One of the others, another each time.	L’un des autres, différent à chaque fois.
+Gold	Doré
+Red	Rouge
+Violet	Violet
+White	Blanc
+Crystal rush	Ruée vers les cristaux
+Crystals everywhere, the best ones high up, and things that make you quicker, larger or unhurt. Five minutes, the most points win.	Des cristaux partout, les meilleurs en hauteur, et de quoi être plus rapide, plus grand ou invulnérable. Cinq minutes, le plus de points l’emporte.
+Treasure hunt	Chasse au trésor
+Five blue crystals are hidden in the ruins. Once you have them all, a gate opens to the last ones.	Cinq cristaux bleus sont cachés dans les ruines. Une fois tous réunis, un portail s’ouvre sur les derniers.
+The way is open.	La voie est libre.
+Five blue ones, somewhere in these ruins.	Cinq bleus, quelque part dans ces ruines.
+The job is done	La mission est accomplie
+Something moves	Quelque chose bouge
+A camera	Une caméra
+Back to the last checkpoint	Retour au dernier point de passage
+{1}: somebody took it	{1} : quelqu’un l’a pris
+{1}: {#2} crystals are collected	{1} : {#2} cristaux sont réunis
+{1}: the crystals are collected	{1} : les cristaux sont réunis
+Colour	Couleur
+Worth	Valeur
+What follows	Ce qui suit
+For whoever is first	Pour qui arrive premier
+Crystals to collect	Cristaux à collecter
+The job is done only once so many are collected. 0: none has to be.	La mission n’est accomplie qu’une fois ce nombre réuni. 0 : aucun n’est nécessaire.
+All {#1}	Les {#1}
+Any colour	Toutes les couleurs
+Of which colour	De quelle couleur
+The others are there all the same: for points, or to open something.	Les autres sont là quand même : pour des points, ou pour ouvrir quelque chose.
+What it is	Ce que c’est
+Those of one colour belong together: there is 1 of this one.	Ceux d’une même couleur vont ensemble : il y en a 1 de celle-ci.
+Those of one colour belong together: there are {#1} of this one.	Ceux d’une même couleur vont ensemble : il y en a {#1} de celle-ci.
+For whoever collects it.	Pour qui le ramasse.
+So long after somebody took it, it is there again.	Ce délai après que quelqu’un l’a pris, il est de nouveau là.
+It is there once.	Il n’est là qu’une fois.
+How high it floats over the ground. Up there it is for whoever leaps, climbs or flies.	À quelle hauteur il flotte au-dessus du sol. Là-haut, il est pour qui bondit, grimpe ou vole.
+Only for whoever is first	Seulement pour qui arrive premier
+In a race everybody has their own. On: one for all of them.	Dans une course, chacun a le sien. Activé : un seul pour tous.
+{#1} of them	{#1} d’entre eux
+Collected	Réunis
+How many of this colour are enough for what follows.	Combien de cette couleur suffisent pour la suite.
+Once those of this colour are collected. Link one of them with enemies, a gate or a camera for more to happen.	Une fois ceux de cette couleur réunis. Liez-en un à des ennemis, un portail ou une caméra pour que d’autres choses se produisent.
+Once somebody has it. Link it with enemies, a gate or a camera for more to happen.	Une fois que quelqu’un l’a. Liez-le à des ennemis, un portail ou une caméra pour que d’autres choses se produisent.
+To everybody, as it happens.	À tout le monde, au moment où cela arrive.
+It begins as it happens.	Elle commence au moment où cela arrive.
+Shown once it is collected	Affiché une fois ramassé
+at most 300 things to pick up	300 choses à ramasser au maximum
+there are no such crystals in the job	il n’y a pas de tels cristaux dans la mission
+a job has room for eight goals	une mission peut avoir huit objectifs
+no crystal has to be collected	aucun cristal n’est à collecter
+{#1} crystals are enough	{#1} cristaux suffisent
+all crystals have to be collected	tous les cristaux sont à collecter
+there is nothing like that to pick up	il n’y a rien de tel à ramasser
+there is no such colour	cette couleur n’existe pas
+{#1} of them are enough	{#1} d’entre eux suffisent
+there again after {#1} s	de retour après {#1} s
+there once	là une seule fois
+for whoever is first	pour qui arrive premier
+each their own in a race	dans une course, à chacun le sien
+no message	aucun message
+it comes once that is collected	cela arrive une fois que c’est ramassé
+A surprise: {1} for {#2} s.	Une surprise : {1} pendant {#2} s.
+A surprise: {1}.	Une surprise : {1}.
+{1} for {#2} s.	{1} pendant {#2} s.
+{1} is a giant for {#2} s.	{1} devient géant pendant {#2} s.
+Collect the crystals	Collectez les cristaux
+Collect the gold crystals	Collectez les cristaux dorés
+Collect the blue crystals	Collectez les cristaux bleus
+Collect the green crystals	Collectez les cristaux verts
+Collect the red crystals	Collectez les cristaux rouges
+Collect the violet crystals	Collectez les cristaux violets
+Collect the white crystals	Collectez les cristaux blancs
+{#1} of {#2}, the nearest {#3} away	{#1} sur {#2}, le plus proche à {#3}
 Back after a fall of	Retour après une chute de
 Whoever drops further than this stands at the last checkpoint again, unhurt. For courses high up.	Quiconque tombe de plus haut se retrouve indemne au dernier point de passage. Pour les parcours en hauteur.
 Sends them back	Renvoie en arrière

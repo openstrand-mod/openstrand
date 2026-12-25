@@ -58,7 +58,6 @@ Each side has a crate in its base. Take theirs, bring it home on foot, and do no
 Crates to steal	Ящики для кражи
 Each side has one in its base. Whoever brings home another side's has the points. On foot only.	У каждой стороны на базе есть один. Кто принесёт домой чужой, получает очки. Только пешком.
 Crates to steal need a base for every side: they are under Compete	Для ящиков нужна база каждой стороне: базы на полке «Соревнование»
-Nothing gives points yet: a capture zone, a checkpoint, enemies or crates to steal	Пока ничто не даёт очков: зона захвата, контрольная точка, враги или ящики
 Your crate	Ваш ящик
 Blue crate	Ящик синих
 Orange crate	Ящик оранжевых
@@ -1746,6 +1745,93 @@ Night falls, and most of them sleep. Stay low.	Наступает ночь, бо
 You have them? Put them down right here.	Они у вас? Положите их прямо здесь.
 Tonight nobody has to go without medicine. Thank you.	Сегодня ночью никто не останется без лекарств. Спасибо.
 This way!	Сюда!
+Nothing gives points yet: a capture zone, a checkpoint, crystals, enemies or crates to steal	Пока ничто не даёт очков: зона захвата, контрольная точка, кристаллы, враги или ящики для кражи
+Pick-ups	Подбираемое
+Crystal	Кристалл
+To collect: all of them, or the most in a match. Those of one colour belong together, and once they are collected something can follow.	Их собирают: все или, в матче, больше других. Кристаллы одного цвета — один набор, и когда он собран, может что-то случиться.
+Big leaps	Большие прыжки
+For 15 seconds the jump key carries whoever took it 60 metres far, and once more in the air.	15 секунд клавиша прыжка переносит на 60 метров, и ещё раз в воздухе.
+Fast feet	Быстрые ноги
+For 10 seconds twice as fast on foot. A vehicle has jets for as long.	10 секунд вдвое быстрее пешком. У транспорта на это время реактивные двигатели.
+Shield	Щит
+For 10 seconds nothing hurts whoever took it.	10 секунд ничто не ранит того, кто его взял.
+Blood	Кровь
+All the blood and stamina there is, at once.	Вся кровь и вся выносливость разом.
+Giant	Великан
+For 12 seconds three times as large. In a race or a match whoever gets under those feet is thrown.	12 секунд втрое больше. В гонке или матче того, кто попадёт под эти ноги, отбрасывает.
+Surprise	Сюрприз
+One of the others, another each time.	Одно из остальных, каждый раз другое.
+Gold	Золотой
+Red	Красный
+Violet	Фиолетовый
+White	Белый
+Crystal rush	Кристальная лихорадка
+Crystals everywhere, the best ones high up, and things that make you quicker, larger or unhurt. Five minutes, the most points win.	Кристаллы повсюду, лучшие — высоко, и вещи, от которых становишься быстрее, больше или неуязвимее. Пять минут, побеждает тот, у кого больше очков.
+Treasure hunt	Поиск сокровищ
+Five blue crystals are hidden in the ruins. Once you have them all, a gate opens to the last ones.	В руинах спрятаны пять синих кристаллов. Когда соберёте все, откроются ворота к последним.
+The way is open.	Путь открыт.
+Five blue ones, somewhere in these ruins.	Пять синих, где-то в этих руинах.
+The job is done	Задание выполнено
+Something moves	Что-то движется
+A camera	Камера
+Back to the last checkpoint	Назад к последней контрольной точке
+{1}: somebody took it	{1}: кто-то это взял
+{1}: {#2} crystals are collected	{1}: собрано кристаллов: {#2}
+{1}: the crystals are collected	{1}: кристаллы собраны
+Colour	Цвет
+Worth	Стоимость
+What follows	Что потом
+For whoever is first	Кто первый
+Crystals to collect	Сколько собрать кристаллов
+The job is done only once so many are collected. 0: none has to be.	Задание выполнено, только когда собрано столько. 0: собирать не нужно.
+All {#1}	Все {#1}
+Any colour	Любого цвета
+Of which colour	Какого цвета
+The others are there all the same: for points, or to open something.	Остальные тоже лежат: ради очков или чтобы что-то открыть.
+What it is	Что это
+Those of one colour belong together: there is 1 of this one.	Кристаллы одного цвета — один набор: такого цвета 1.
+Those of one colour belong together: there are {#1} of this one.	Кристаллы одного цвета — один набор: такого цвета {#1}.
+For whoever collects it.	Тому, кто его подберёт.
+So long after somebody took it, it is there again.	Через столько после того, как его взяли, он появится снова.
+It is there once.	Он там только один раз.
+How high it floats over the ground. Up there it is for whoever leaps, climbs or flies.	Как высоко он парит над землёй. Наверху он для тех, кто прыгает, лезет или летит.
+Only for whoever is first	Только для того, кто первый
+In a race everybody has their own. On: one for all of them.	В гонке у каждого свой. Вкл.: один на всех.
+{#1} of them	{#1} из них
+Collected	Собрано
+How many of this colour are enough for what follows.	Сколько кристаллов этого цвета хватит для того, что потом.
+Once those of this colour are collected. Link one of them with enemies, a gate or a camera for more to happen.	Когда кристаллы этого цвета собраны. Свяжите один из них с врагами, воротами или камерой, чтобы случилось ещё что-то.
+Once somebody has it. Link it with enemies, a gate or a camera for more to happen.	Когда его кто-то взял. Свяжите его с врагами, воротами или камерой, чтобы случилось ещё что-то.
+To everybody, as it happens.	Всем, как только это случится.
+It begins as it happens.	Начнётся, как только это случится.
+Shown once it is collected	Показывается, когда это подобрано
+at most 300 things to pick up	не более 300 вещей, которые можно подобрать
+there are no such crystals in the job	в задании нет таких кристаллов
+a job has room for eight goals	в задании помещается восемь целей
+no crystal has to be collected	собирать кристаллы не нужно
+{#1} crystals are enough	хватит {#1} кристаллов
+all crystals have to be collected	нужно собрать все кристаллы
+there is nothing like that to pick up	такого подобрать нельзя
+there is no such colour	такого цвета нет
+{#1} of them are enough	хватит {#1} из них
+there again after {#1} s	появится снова через {#1} с
+there once	только один раз
+for whoever is first	для того, кто первый
+each their own in a race	в гонке у каждого свой
+no message	нет сообщения
+it comes once that is collected	это случится, когда то будет подобрано
+A surprise: {1} for {#2} s.	Сюрприз: {1} на {#2} с.
+A surprise: {1}.	Сюрприз: {1}.
+{1} for {#2} s.	{1} на {#2} с.
+{1} is a giant for {#2} s.	{1} — великан на {#2} с.
+Collect the crystals	Соберите кристаллы
+Collect the gold crystals	Соберите золотые кристаллы
+Collect the blue crystals	Соберите синие кристаллы
+Collect the green crystals	Соберите зелёные кристаллы
+Collect the red crystals	Соберите красные кристаллы
+Collect the violet crystals	Соберите фиолетовые кристаллы
+Collect the white crystals	Соберите белые кристаллы
+{#1} of {#2}, the nearest {#3} away	{#1} из {#2}, до ближайшего {#3}
 Back after a fall of	Назад после падения с
 Whoever drops further than this stands at the last checkpoint again, unhurt. For courses high up.	Кто упадёт ниже, снова окажется целым на последней контрольной точке. Для трасс на высоте.
 Sends them back	Отправляет назад

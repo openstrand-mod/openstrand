@@ -61,7 +61,6 @@ Each side has a crate in its base. Take theirs, bring it home on foot, and do no
 Crates to steal	奪い合う箱
 Each side has one in its base. Whoever brings home another side's has the points. On foot only.	どの陣営も拠点に一つ持っています。ほかの陣営の箱を持ち帰った人に得点が入ります。徒歩のみ。
 Crates to steal need a base for every side: they are under Compete	奪い合う箱には陣営ごとの拠点が必要です：「競う」の棚にあります
-Nothing gives points yet: a capture zone, a checkpoint, enemies or crates to steal	まだ得点になるものがありません：制圧ゾーン、チェックポイント、敵、奪い合う箱のどれかを
 Your crate	自分たちの箱
 Blue crate	青の箱
 Orange crate	オレンジの箱
@@ -1714,7 +1713,7 @@ the job is named {1}	ジョブの名前は{1}
 it comes with that answer	その返答で起こる
 it comes once they were heard out	話を聞き終えると起こる
 at most 40 people	人は最大40人まで
-{1}: they were given that answer	{1}：その返答があった
+{1}: they were given that answer	{1}：その答えを返した
 {1}: they were heard out	{1}：話を聞き終えた
 Talk	話す
 Talk to {1}	{1}と話す
@@ -1749,6 +1748,93 @@ Night falls, and most of them sleep. Stay low.	夜になり、ほとんどが眠
 You have them? Put them down right here.	持ってきましたか？ ここに置いてください。
 Tonight nobody has to go without medicine. Thank you.	今夜は誰も薬なしで過ごさずに済みます。ありがとう。
 This way!	こっちです！
+Nothing gives points yet: a capture zone, a checkpoint, crystals, enemies or crates to steal	まだ点の入るものがありません：占領ゾーン、チェックポイント、結晶、敵、奪う木箱のどれかを置こう
+Pick-ups	アイテム
+Crystal	結晶
+To collect: all of them, or the most in a match. Those of one colour belong together, and once they are collected something can follow.	集めるもの：全部、マッチでは誰よりも多く。同じ色はひとまとまりで、集め終わると何かを起こせる。
+Big leaps	大ジャンプ
+For 15 seconds the jump key carries whoever took it 60 metres far, and once more in the air.	15秒間、ジャンプキーで60メートル跳べる。空中でもう一度跳べる。
+Fast feet	俊足
+For 10 seconds twice as fast on foot. A vehicle has jets for as long.	10秒間、足の速さが2倍。乗り物ならその間ジェットが付く。
+Shield	シールド
+For 10 seconds nothing hurts whoever took it.	10秒間、取った人は何を受けても傷つかない。
+Blood	血液
+All the blood and stamina there is, at once.	血液とスタミナが一気に満タン。
+Giant	巨人
+For 12 seconds three times as large. In a race or a match whoever gets under those feet is thrown.	12秒間、大きさが3倍。レースやマッチでは、足の下に入った人が吹き飛ぶ。
+Surprise	おたのしみ
+One of the others, another each time.	ほかのどれか。毎回変わる。
+Gold	金
+Red	赤
+Violet	紫
+White	白
+Crystal rush	クリスタルラッシュ
+Crystals everywhere, the best ones high up, and things that make you quicker, larger or unhurt. Five minutes, the most points win.	結晶だらけ。いいものは高い所に。速くなる、大きくなる、無傷になるアイテムも。5分間で点の多い人が勝ち。
+Treasure hunt	宝探し
+Five blue crystals are hidden in the ruins. Once you have them all, a gate opens to the last ones.	廃墟に青い結晶が5つ隠されている。全部集めると、最後の結晶へのゲートが開く。
+The way is open.	道が開いた。
+Five blue ones, somewhere in these ruins.	青い結晶が5つ、この廃墟のどこかに。
+The job is done	ジョブ完了
+Something moves	何かが動く
+A camera	カメラ
+Back to the last checkpoint	最後のチェックポイントへ戻る
+{1}: somebody took it	{1}：だれかが取った
+{1}: {#2} crystals are collected	{1}：結晶を{#2}個集めた
+{1}: the crystals are collected	{1}：結晶を集め終えた
+Colour	色
+Worth	点数
+What follows	その後
+For whoever is first	早い者勝ち
+Crystals to collect	集める結晶
+The job is done only once so many are collected. 0: none has to be.	この数を集めるとジョブ完了。0なら集めなくてよい。
+All {#1}	{#1}個すべて
+Any colour	色は問わない
+Of which colour	どの色
+The others are there all the same: for points, or to open something.	ほかの色も置かれたまま。点のため、または何かを開けるために。
+What it is	種類
+Those of one colour belong together: there is 1 of this one.	同じ色はひとまとまり。この色は1個。
+Those of one colour belong together: there are {#1} of this one.	同じ色はひとまとまり。この色は{#1}個。
+For whoever collects it.	取った人に入る。
+So long after somebody took it, it is there again.	だれかが取ってからこの時間がたつと、また現れる。
+It is there once.	一度きり。
+How high it floats over the ground. Up there it is for whoever leaps, climbs or flies.	地面からどれだけ浮くか。高い所のものは、跳ぶ、登る、飛ぶ人のため。
+Only for whoever is first	最初の人だけ
+In a race everybody has their own. On: one for all of them.	レースでは一人にひとつずつある。オン：全員でひとつ。
+{#1} of them	そのうち{#1}個
+Collected	集めた数
+How many of this colour are enough for what follows.	続きが起こるのに、この色がいくつ必要か。
+Once those of this colour are collected. Link one of them with enemies, a gate or a camera for more to happen.	この色を集め終えたとき。ひとつを敵やゲート、カメラとつなぐと、さらに何かが起こる。
+Once somebody has it. Link it with enemies, a gate or a camera for more to happen.	だれかが取ったとき。敵やゲート、カメラとつなぐと、さらに何かが起こる。
+To everybody, as it happens.	そのとき全員に表示。
+It begins as it happens.	そのときに始まる。
+Shown once it is collected	取ると表示
+at most 300 things to pick up	拾うものは最大300個
+there are no such crystals in the job	その結晶はこのジョブにありません
+a job has room for eight goals	ひとつのジョブの目標は8つまで
+no crystal has to be collected	結晶は集めなくてよい
+{#1} crystals are enough	結晶{#1}個で足りる
+all crystals have to be collected	結晶をすべて集める
+there is nothing like that to pick up	そのようなアイテムはありません
+there is no such colour	その色はありません
+{#1} of them are enough	そのうち{#1}個で足りる
+there again after {#1} s	{#1}秒後にまた現れる
+there once	一度きり
+for whoever is first	最初の人のもの
+each their own in a race	レースでは一人にひとつ
+no message	メッセージなし
+it comes once that is collected	それを取ると起こる
+A surprise: {1} for {#2} s.	おたのしみ：{1}、{#2}秒間。
+A surprise: {1}.	おたのしみ：{1}。
+{1} for {#2} s.	{1}、{#2}秒間。
+{1} is a giant for {#2} s.	{1}が{#2}秒間、巨人になった。
+Collect the crystals	結晶を集めろ
+Collect the gold crystals	金の結晶を集めろ
+Collect the blue crystals	青い結晶を集めろ
+Collect the green crystals	緑の結晶を集めろ
+Collect the red crystals	赤い結晶を集めろ
+Collect the violet crystals	紫の結晶を集めろ
+Collect the white crystals	白い結晶を集めろ
+{#1} of {#2}, the nearest {#3} away	{#1}/{#2}、最も近いものまで{#3}
 Back after a fall of	落下で戻る高さ
 Whoever drops further than this stands at the last checkpoint again, unhurt. For courses high up.	これより深く落ちた人は、無傷で最後のチェックポイントに戻ります。高い場所のコース向けです。
 Sends them back	戻される場所

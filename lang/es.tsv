@@ -58,7 +58,6 @@ Each side has a crate in its base. Take theirs, bring it home on foot, and do no
 Crates to steal	Cajas que robar
 Each side has one in its base. Whoever brings home another side's has the points. On foot only.	Cada bando tiene una en su base. Quien lleve a casa la de otro se queda los puntos. Solo a pie.
 Crates to steal need a base for every side: they are under Compete	Las cajas que robar necesitan una base para cada bando: están en Competir
-Nothing gives points yet: a capture zone, a checkpoint, enemies or crates to steal	Todavía nada da puntos: una zona de captura, un punto de control, enemigos o cajas que robar
 Your crate	Tu caja
 Blue crate	Caja azul
 Orange crate	Caja naranja
@@ -1711,7 +1710,7 @@ the job is named {1}	el trabajo se llama {1}
 it comes with that answer	ocurre con esa respuesta
 it comes once they were heard out	ocurre cuando se la escucha hasta el final
 at most 40 people	como máximo 40 personas
-{1}: they were given that answer	{1}: se le dio esa respuesta
+{1}: they were given that answer	{1}: recibió esa respuesta
 {1}: they were heard out	{1}: se la escuchó hasta el final
 Talk	Hablar
 Talk to {1}	Hablar con {1}
@@ -1746,6 +1745,93 @@ Night falls, and most of them sleep. Stay low.	Cae la noche y casi todos duermen
 You have them? Put them down right here.	¿Los tienes? Déjalos aquí mismo.
 Tonight nobody has to go without medicine. Thank you.	Esta noche nadie se quedará sin medicinas. Gracias.
 This way!	¡Por aquí!
+Nothing gives points yet: a capture zone, a checkpoint, crystals, enemies or crates to steal	Aún no hay nada que dé puntos: una zona de captura, un punto de control, cristales, enemigos o cajas que robar
+Pick-ups	Recogibles
+Crystal	Cristal
+To collect: all of them, or the most in a match. Those of one colour belong together, and once they are collected something can follow.	Para reunir: todos, o más que nadie en una partida. Los de un color van juntos, y cuando se han reunido puede pasar algo.
+Big leaps	Grandes saltos
+For 15 seconds the jump key carries whoever took it 60 metres far, and once more in the air.	Durante 15 segundos la tecla de salto lleva a 60 metros de distancia, y una vez más en el aire.
+Fast feet	Pies veloces
+For 10 seconds twice as fast on foot. A vehicle has jets for as long.	Durante 10 segundos, el doble de rápido a pie. Un vehículo tiene reactores durante ese tiempo.
+Shield	Escudo
+For 10 seconds nothing hurts whoever took it.	Durante 10 segundos nada hiere a quien lo recoge.
+Blood	Sangre
+All the blood and stamina there is, at once.	Toda la sangre y la resistencia, de golpe.
+Giant	Gigante
+For 12 seconds three times as large. In a race or a match whoever gets under those feet is thrown.	Durante 12 segundos, el triple de grande. En una carrera o partida, quien quede bajo esos pies sale despedido.
+Surprise	Sorpresa
+One of the others, another each time.	Uno de los otros, cada vez distinto.
+Gold	Dorado
+Red	Rojo
+Violet	Violeta
+White	Blanco
+Crystal rush	Fiebre de cristales
+Crystals everywhere, the best ones high up, and things that make you quicker, larger or unhurt. Five minutes, the most points win.	Cristales por todas partes, los mejores en lo alto, y cosas que te hacen más veloz, más grande o invulnerable. Cinco minutos; gana quien tenga más puntos.
+Treasure hunt	Búsqueda del tesoro
+Five blue crystals are hidden in the ruins. Once you have them all, a gate opens to the last ones.	Hay cinco cristales azules escondidos en las ruinas. Cuando los tengas todos, se abre una puerta a los últimos.
+The way is open.	El camino está abierto.
+Five blue ones, somewhere in these ruins.	Cinco azules, en algún lugar de estas ruinas.
+The job is done	El trabajo está hecho
+Something moves	Algo se mueve
+A camera	Una cámara
+Back to the last checkpoint	Vuelta al último punto de control
+{1}: somebody took it	{1}: alguien lo recogió
+{1}: {#2} crystals are collected	{1}: se han reunido {#2} cristales
+{1}: the crystals are collected	{1}: se han reunido los cristales
+Colour	Color
+Worth	Valor
+What follows	Qué pasa después
+For whoever is first	Para quien llegue primero
+Crystals to collect	Cristales que reunir
+The job is done only once so many are collected. 0: none has to be.	El trabajo termina solo cuando se han reunido tantos. 0: no hace falta ninguno.
+All {#1}	Los {#1}
+Any colour	Cualquier color
+Of which colour	De qué color
+The others are there all the same: for points, or to open something.	Los demás están ahí igualmente: por puntos o para abrir algo.
+What it is	Qué es
+Those of one colour belong together: there is 1 of this one.	Los de un color van juntos: de este hay 1.
+Those of one colour belong together: there are {#1} of this one.	Los de un color van juntos: de este hay {#1}.
+For whoever collects it.	Para quien lo recoja.
+So long after somebody took it, it is there again.	Tanto tiempo después de que alguien lo recoja, vuelve a estar ahí.
+It is there once.	Está ahí una sola vez.
+How high it floats over the ground. Up there it is for whoever leaps, climbs or flies.	A qué altura flota sobre el suelo. Allá arriba es para quien salta, trepa o vuela.
+Only for whoever is first	Solo para quien llegue primero
+In a race everybody has their own. On: one for all of them.	En una carrera cada cual tiene el suyo. Activado: uno para todos.
+{#1} of them	{#1} de ellos
+Collected	Reunidos
+How many of this colour are enough for what follows.	Cuántos de este color bastan para lo que pasa después.
+Once those of this colour are collected. Link one of them with enemies, a gate or a camera for more to happen.	Cuando se hayan reunido los de este color. Enlaza uno de ellos con enemigos, una puerta o una cámara para que pase más.
+Once somebody has it. Link it with enemies, a gate or a camera for more to happen.	Cuando alguien lo tenga. Enlázalo con enemigos, una puerta o una cámara para que pase más.
+To everybody, as it happens.	A todos, cuando ocurre.
+It begins as it happens.	Empieza cuando ocurre.
+Shown once it is collected	Se muestra cuando se recoge
+at most 300 things to pick up	como máximo 300 cosas que recoger
+there are no such crystals in the job	no hay cristales así en el trabajo
+a job has room for eight goals	en un trabajo caben ocho objetivos
+no crystal has to be collected	no hace falta reunir ningún cristal
+{#1} crystals are enough	bastan {#1} cristales
+all crystals have to be collected	hay que reunir todos los cristales
+there is nothing like that to pick up	no hay nada así que recoger
+there is no such colour	no existe ese color
+{#1} of them are enough	bastan {#1} de ellos
+there again after {#1} s	vuelve tras {#1} s
+there once	solo una vez
+for whoever is first	para quien llegue primero
+each their own in a race	en una carrera, cada cual el suyo
+no message	sin mensaje
+it comes once that is collected	ocurre cuando se recoge
+A surprise: {1} for {#2} s.	Una sorpresa: {1} durante {#2} s.
+A surprise: {1}.	Una sorpresa: {1}.
+{1} for {#2} s.	{1} durante {#2} s.
+{1} is a giant for {#2} s.	{1} es gigante durante {#2} s.
+Collect the crystals	Reúne los cristales
+Collect the gold crystals	Reúne los cristales dorados
+Collect the blue crystals	Reúne los cristales azules
+Collect the green crystals	Reúne los cristales verdes
+Collect the red crystals	Reúne los cristales rojos
+Collect the violet crystals	Reúne los cristales violeta
+Collect the white crystals	Reúne los cristales blancos
+{#1} of {#2}, the nearest {#3} away	{#1} de {#2}, el más cercano a {#3}
 Back after a fall of	Vuelve tras una caída de
 Whoever drops further than this stands at the last checkpoint again, unhurt. For courses high up.	Quien caiga más que esto vuelve ileso al último punto de control. Para recorridos en las alturas.
 Sends them back	Los hace volver

@@ -58,7 +58,6 @@ Each side has a crate in its base. Take theirs, bring it home on foot, and do no
 Crates to steal	훔칠 상자
 Each side has one in its base. Whoever brings home another side's has the points. On foot only.	편마다 기지에 하나씩 있어요. 다른 편의 것을 가져온 사람이 점수를 얻어요. 걸어서만 돼요.
 Crates to steal need a base for every side: they are under Compete	훔칠 상자에는 편마다 기지가 필요해요: 경쟁 선반에 있어요
-Nothing gives points yet: a capture zone, a checkpoint, enemies or crates to steal	아직 점수를 주는 것이 없어요: 점령 구역, 체크포인트, 적, 또는 훔칠 상자
 Your crate	우리 상자
 Blue crate	파랑 상자
 Orange crate	주황 상자
@@ -1711,7 +1710,7 @@ the job is named {1}	임무 이름: {1}
 it comes with that answer	그 답변과 함께 일어남
 it comes once they were heard out	끝까지 들으면 일어남
 at most 40 people	최대 40명
-{1}: they were given that answer	{1}: 그 답변을 받음
+{1}: they were given that answer	{1}: 그 대답을 들음
 {1}: they were heard out	{1}: 끝까지 들음
 Talk	대화
 Talk to {1}	{1}와 대화
@@ -1746,6 +1745,93 @@ Night falls, and most of them sleep. Stay low.	밤이 되어 대부분 자고 �
 You have them? Put them down right here.	가져왔나요? 바로 여기에 내려놓으세요.
 Tonight nobody has to go without medicine. Thank you.	오늘 밤은 아무도 약 없이 지내지 않아도 돼요. 고마워요.
 This way!	이쪽이에요!
+Nothing gives points yet: a capture zone, a checkpoint, crystals, enemies or crates to steal	아직 점수를 주는 것이 없어요: 점령 구역, 체크포인트, 결정, 적, 훔칠 상자 중 하나를 놓으세요
+Pick-ups	줍는 것
+Crystal	결정
+To collect: all of them, or the most in a match. Those of one colour belong together, and once they are collected something can follow.	모으는 것: 전부, 매치에서는 가장 많이. 같은 색끼리 한 묶음이고, 다 모으면 무언가가 일어나게 할 수 있어요.
+Big leaps	큰 도약
+For 15 seconds the jump key carries whoever took it 60 metres far, and once more in the air.	15초 동안 점프 키로 60미터를 뛰고, 공중에서 한 번 더 뛰어요.
+Fast feet	빠른 발
+For 10 seconds twice as fast on foot. A vehicle has jets for as long.	10초 동안 걸음이 두 배 빨라져요. 차량에는 그동안 제트가 달려요.
+Shield	보호막
+For 10 seconds nothing hurts whoever took it.	주운 사람은 10초 동안 아무것에도 다치지 않아요.
+Blood	혈액
+All the blood and stamina there is, at once.	혈액과 스태미나가 한 번에 가득 차요.
+Giant	거인
+For 12 seconds three times as large. In a race or a match whoever gets under those feet is thrown.	12초 동안 세 배로 커져요. 레이스나 매치에서는 그 발밑에 들어간 사람이 날아가요.
+Surprise	깜짝 선물
+One of the others, another each time.	나머지 중 하나, 매번 달라요.
+Gold	금색
+Red	빨강
+Violet	보라
+White	하양
+Crystal rush	결정 러시
+Crystals everywhere, the best ones high up, and things that make you quicker, larger or unhurt. Five minutes, the most points win.	사방에 결정이 있고, 가장 좋은 것은 높은 곳에 있어요. 더 빨라지거나 커지거나 다치지 않게 해 주는 것도 있어요. 5분 동안 점수가 가장 많으면 이겨요.
+Treasure hunt	보물찾기
+Five blue crystals are hidden in the ruins. Once you have them all, a gate opens to the last ones.	폐허에 파란 결정 다섯 개가 숨겨져 있어요. 모두 모으면 마지막 결정으로 가는 관문이 열려요.
+The way is open.	길이 열렸어요.
+Five blue ones, somewhere in these ruins.	이 폐허 어딘가에 파란 것 다섯 개.
+The job is done	임무 완료
+Something moves	무언가 움직임
+A camera	카메라
+Back to the last checkpoint	마지막 체크포인트로 돌아감
+{1}: somebody took it	{1}: 누군가 주웠음
+{1}: {#2} crystals are collected	{1}: 결정 {#2}개를 모음
+{1}: the crystals are collected	{1}: 결정을 모두 모음
+Colour	색
+Worth	점수
+What follows	그다음
+For whoever is first	먼저 온 사람만
+Crystals to collect	모을 결정
+The job is done only once so many are collected. 0: none has to be.	이만큼 모아야 임무가 끝나요. 0: 모으지 않아도 돼요.
+All {#1}	{#1}개 모두
+Any colour	아무 색이나
+Of which colour	어떤 색
+The others are there all the same: for points, or to open something.	나머지도 그대로 있어요: 점수를 위해, 또는 무언가를 열기 위해.
+What it is	종류
+Those of one colour belong together: there is 1 of this one.	같은 색끼리 한 묶음이에요. 이 색은 1개예요.
+Those of one colour belong together: there are {#1} of this one.	같은 색끼리 한 묶음이에요. 이 색은 {#1}개예요.
+For whoever collects it.	줍는 사람의 점수예요.
+So long after somebody took it, it is there again.	누군가 주운 뒤 이만큼 지나면 다시 생겨요.
+It is there once.	한 번만 있어요.
+How high it floats over the ground. Up there it is for whoever leaps, climbs or flies.	땅 위로 얼마나 높이 떠 있는지예요. 저 위에 있는 것은 뛰거나 오르거나 나는 사람의 몫이에요.
+Only for whoever is first	가장 먼저 온 사람만
+In a race everybody has their own. On: one for all of them.	레이스에서는 각자 자기 것이 있어요. 켜면 모두에게 하나뿐이에요.
+{#1} of them	그중 {#1}개
+Collected	모은 수
+How many of this colour are enough for what follows.	그다음 일이 일어나는 데 이 색이 몇 개면 되는지예요.
+Once those of this colour are collected. Link one of them with enemies, a gate or a camera for more to happen.	이 색을 다 모으면 일어나요. 그중 하나를 적이나 관문, 카메라와 연결하면 더 많은 일이 생겨요.
+Once somebody has it. Link it with enemies, a gate or a camera for more to happen.	누군가 주우면 일어나요. 적이나 관문, 카메라와 연결하면 더 많은 일이 생겨요.
+To everybody, as it happens.	그 순간 모두에게 보여요.
+It begins as it happens.	그 순간 시작돼요.
+Shown once it is collected	주우면 보임
+at most 300 things to pick up	줍는 것은 최대 300개
+there are no such crystals in the job	이 임무에는 그런 결정이 없어요
+a job has room for eight goals	임무 하나에 목표는 여덟 개까지예요
+no crystal has to be collected	결정을 모으지 않아도 됨
+{#1} crystals are enough	결정 {#1}개면 됨
+all crystals have to be collected	모든 결정을 모아야 함
+there is nothing like that to pick up	그런 것은 주울 수 없어요
+there is no such colour	그런 색은 없어요
+{#1} of them are enough	그중 {#1}개면 됨
+there again after {#1} s	{#1}초 뒤 다시 생김
+there once	한 번만 있음
+for whoever is first	먼저 온 사람의 것
+each their own in a race	레이스에서는 각자 하나씩
+no message	메시지 없음
+it comes once that is collected	그것을 주우면 일어남
+A surprise: {1} for {#2} s.	깜짝 선물: {1}, {#2}초 동안.
+A surprise: {1}.	깜짝 선물: {1}.
+{1} for {#2} s.	{1}, {#2}초 동안.
+{1} is a giant for {#2} s.	{1}님이 {#2}초 동안 거인이 됐어요.
+Collect the crystals	결정을 모으세요
+Collect the gold crystals	금색 결정을 모으세요
+Collect the blue crystals	파란 결정을 모으세요
+Collect the green crystals	초록 결정을 모으세요
+Collect the red crystals	빨간 결정을 모으세요
+Collect the violet crystals	보라 결정을 모으세요
+Collect the white crystals	하얀 결정을 모으세요
+{#1} of {#2}, the nearest {#3} away	{#1}/{#2}, 가장 가까운 것까지 {#3}
 Back after a fall of	이만큼 떨어지면 되돌아감
 Whoever drops further than this stands at the last checkpoint again, unhurt. For courses high up.	이보다 더 떨어지면 다치지 않고 마지막 체크포인트로 돌아가요. 높은 곳의 코스에 좋아요.
 Sends them back	되돌려 보냄

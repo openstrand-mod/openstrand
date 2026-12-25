@@ -2003,7 +2003,7 @@ std::string Runner::objectiveLine(const Point& here) const {
     if(!t&&state_==State::Running&&stage_<job_.stages.size())for(unsigned oi=0;oi<job_.stages[stage_].objectives.size();++oi){const auto& o=job_.stages[stage_].objectives[oi];if(o.kind!=ObjectiveKind::Collect||objectiveDone(stage_,oi))continue;
         const int tint=pickkinds::tint(o.to);const unsigned all=o.cases?o.cases:picks_.crystals(tint);double near=1e18;
         for(unsigned i=0;i<picks_.things().size();++i){const auto& x=picks_.things()[i];if(x.kind==pickkinds::Id::Crystal&&(tint<0||x.tint==unsigned(tint))&&picks_.there(i,lastMs_))near=std::min(near,std::hypot(x.at[0]-here.x,x.at[2]-here.z));}
-        return "Collect the crystals"+(tint<0?std::string():std::string(" (")+pickkinds::Tints[tint].id+")")+": "+std::to_string(std::min(all,o.cases?picks_.taken(tint):picks_.found(tint)))+" of "+std::to_string(all)+(near<1e17?", the nearest "+metres(near)+" away":std::string());}
+        return "Collect the "+(tint<0?std::string():std::string(pickkinds::Tints[tint].id)+" ")+"crystals: "+std::to_string(std::min(all,o.cases?picks_.taken(tint):picks_.found(tint)))+" of "+std::to_string(all)+(near<1e17?", the nearest "+metres(near)+" away":std::string());}
     // How long he still has to stay alive.
     if(!t&&state_==State::Running&&stage_<job_.stages.size())for(auto& o:job_.stages[stage_].objectives)if(o.kind==ObjectiveKind::Survive&&o.area.empty()){const uint64_t been=lastMs_-std::min(lastMs_,stageMs_),all=uint64_t(o.seconds)*1000;if(been<all)return "Stay alive: "+minutes(all-been)+" left";}
     if(!t)return state_==State::Running?std::string("Stage "+std::to_string(stage_+1)):std::string();

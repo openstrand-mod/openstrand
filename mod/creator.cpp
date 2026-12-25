@@ -238,7 +238,7 @@ std::string missing(const jobeditor::Editor& e){
     std::string s=e.errors().empty()?"Nothing to do in it yet":e.errors().front();
     if(s.rfind("nothing to do yet",0)==0)s="Give it a goal: a checkpoint, a capture zone, cargo with a delivery point, or enemies to beat";
     if(s.find("crates to steal need a base")!=std::string::npos)s="Crates to steal need a base for every side: they are under Compete";
-    if(s.find("nothing gives points")!=std::string::npos)s="Nothing gives points yet: a capture zone, a checkpoint, enemies or crates to steal";
+    if(s.find("nothing gives points")!=std::string::npos)s="Nothing gives points yet: a capture zone, a checkpoint, crystals, enemies or crates to steal";
     return s;}
 }
 std::vector<flyedit::Item> mine(const jobeditor::Editor& e){std::vector<flyedit::Item> v;for(auto& k:e.kits())v.push_back({"kit:"+k.id,k.name,flyedit::Hand::Mine,inIt(k,", ")});std::sort(v.begin(),v.end(),[](auto& a,auto& b){return a.name<b.name;});return v;}

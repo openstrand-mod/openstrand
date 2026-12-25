@@ -61,7 +61,6 @@ Each side has a crate in its base. Take theirs, bring it home on foot, and do no
 Crates to steal	可抢的箱子
 Each side has one in its base. Whoever brings home another side's has the points. On foot only.	每一方的基地里都有一个。谁把别方的带回家，谁就得分。只能步行。
 Crates to steal need a base for every side: they are under Compete	可抢的箱子需要每一方都有基地：在“对战”架上
-Nothing gives points yet: a capture zone, a checkpoint, enemies or crates to steal	还没有能得分的东西：占领区、检查点、敌人或可抢的箱子
 Your crate	你们的箱子
 Blue crate	蓝方的箱子
 Orange crate	橙方的箱子
@@ -1714,7 +1713,7 @@ the job is named {1}	任务名为{1}
 it comes with that answer	选这个回答时发生
 it comes once they were heard out	听完之后发生
 at most 40 people	最多40个人
-{1}: they were given that answer	{1}：得到了这个回答
+{1}: they were given that answer	{1}：对方得到了那个回答
 {1}: they were heard out	{1}：听完了对方的话
 Talk	交谈
 Talk to {1}	与{1}交谈
@@ -1749,6 +1748,93 @@ Night falls, and most of them sleep. Stay low.	夜幕降临，他们大多睡着
 You have them? Put them down right here.	拿到了吗？就放在这儿。
 Tonight nobody has to go without medicine. Thank you.	今晚没有人会缺药了。谢谢你。
 This way!	这边！
+Nothing gives points yet: a capture zone, a checkpoint, crystals, enemies or crates to steal	还没有能得分的东西：占领区、检查点、水晶、敌人或可抢的货箱
+Pick-ups	拾取物
+Crystal	水晶
+To collect: all of them, or the most in a match. Those of one colour belong together, and once they are collected something can follow.	用来收集：全部收集，或在比赛中收集最多。同色的是一组，收齐后可以触发别的事。
+Big leaps	大跳跃
+For 15 seconds the jump key carries whoever took it 60 metres far, and once more in the air.	15秒内按跳跃键可跳出60米，在空中还能再跳一次。
+Fast feet	飞毛腿
+For 10 seconds twice as fast on foot. A vehicle has jets for as long.	10秒内步行速度加倍。载具则在这段时间装上喷射器。
+Shield	护盾
+For 10 seconds nothing hurts whoever took it.	拾取者10秒内不会受到任何伤害。
+Blood	血液
+All the blood and stamina there is, at once.	血量和耐力一次补满。
+Giant	巨人
+For 12 seconds three times as large. In a race or a match whoever gets under those feet is thrown.	12秒内身形变为三倍。在竞速或比赛中，被踩到的人会被震飞。
+Surprise	惊喜
+One of the others, another each time.	其他拾取物之一，每次都不同。
+Gold	金色
+Red	红色
+Violet	紫色
+White	白色
+Crystal rush	水晶争夺
+Crystals everywhere, the best ones high up, and things that make you quicker, larger or unhurt. Five minutes, the most points win.	到处都是水晶，最好的在高处，还有让你更快、更大或不受伤的东西。五分钟，得分最多者获胜。
+Treasure hunt	寻宝
+Five blue crystals are hidden in the ruins. Once you have them all, a gate opens to the last ones.	废墟里藏着五颗蓝色水晶。全部找到后，通往最后几颗的大门就会打开。
+The way is open.	路已打开。
+Five blue ones, somewhere in these ruins.	五颗蓝色水晶，就在这片废墟某处。
+The job is done	任务完成
+Something moves	有东西移动
+A camera	一个镜头
+Back to the last checkpoint	返回上一个检查点
+{1}: somebody took it	{1}：有人拾取了
+{1}: {#2} crystals are collected	{1}：已收集{#2}颗水晶
+{1}: the crystals are collected	{1}：水晶已收齐
+Colour	颜色
+Worth	分值
+What follows	后续
+For whoever is first	先到先得
+Crystals to collect	要收集的水晶
+The job is done only once so many are collected. 0: none has to be.	收集到这么多，任务才算完成。0：不必收集。
+All {#1}	全部{#1}个
+Any colour	任意颜色
+Of which colour	哪种颜色
+The others are there all the same: for points, or to open something.	其他颜色仍在原处：用来得分，或打开什么。
+What it is	种类
+Those of one colour belong together: there is 1 of this one.	同色的是一组：这种颜色有1颗。
+Those of one colour belong together: there are {#1} of this one.	同色的是一组：这种颜色有{#1}颗。
+For whoever collects it.	归拾取者所有。
+So long after somebody took it, it is there again.	被拾取后过这么久会再次出现。
+It is there once.	只出现一次。
+How high it floats over the ground. Up there it is for whoever leaps, climbs or flies.	悬浮在离地多高处。放在高处，就留给会跳、会爬或会飞的人。
+Only for whoever is first	只给最先到的人
+In a race everybody has their own. On: one for all of them.	竞速中每人各有一份。开启：所有人只有一份。
+{#1} of them	其中{#1}个
+Collected	收集数量
+How many of this colour are enough for what follows.	这种颜色收集多少颗就触发后续。
+Once those of this colour are collected. Link one of them with enemies, a gate or a camera for more to happen.	收齐这种颜色之后触发。把其中一颗与敌人、大门或镜头关联，就会发生更多事。
+Once somebody has it. Link it with enemies, a gate or a camera for more to happen.	有人拾取之后触发。与敌人、大门或镜头关联，就会发生更多事。
+To everybody, as it happens.	发生时显示给所有人。
+It begins as it happens.	发生时开始播放。
+Shown once it is collected	拾取后显示
+at most 300 things to pick up	拾取物最多300个
+there are no such crystals in the job	任务里没有这种水晶
+a job has room for eight goals	一个任务最多八个目标
+no crystal has to be collected	不必收集水晶
+{#1} crystals are enough	{#1}颗水晶就够
+all crystals have to be collected	必须收集全部水晶
+there is nothing like that to pick up	没有这种拾取物
+there is no such colour	没有这种颜色
+{#1} of them are enough	其中{#1}个就够
+there again after {#1} s	{#1}秒后再次出现
+there once	只出现一次
+for whoever is first	给最先到的人
+each their own in a race	竞速中每人一份
+no message	没有消息
+it comes once that is collected	拾取后发生
+A surprise: {1} for {#2} s.	惊喜：{1}，持续{#2}秒。
+A surprise: {1}.	惊喜：{1}。
+{1} for {#2} s.	{1}，持续{#2}秒。
+{1} is a giant for {#2} s.	{1}变成巨人，持续{#2}秒。
+Collect the crystals	收集水晶
+Collect the gold crystals	收集金色水晶
+Collect the blue crystals	收集蓝色水晶
+Collect the green crystals	收集绿色水晶
+Collect the red crystals	收集红色水晶
+Collect the violet crystals	收集紫色水晶
+Collect the white crystals	收集白色水晶
+{#1} of {#2}, the nearest {#3} away	{#1}/{#2}，最近的一颗距离{#3}
 Back after a fall of	坠落多高后返回
 Whoever drops further than this stands at the last checkpoint again, unhurt. For courses high up.	坠落超过这个高度的人会毫发无伤地回到上一个检查点。适合高处的赛道。
 Sends them back	送回

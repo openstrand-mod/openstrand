@@ -58,7 +58,6 @@ Each side has a crate in its base. Take theirs, bring it home on foot, and do no
 Crates to steal	Caixas para roubar
 Each side has one in its base. Whoever brings home another side's has the points. On foot only.	Cada lado tem uma na base. Quem levar para casa a de outro ganha os pontos. Só a pé.
 Crates to steal need a base for every side: they are under Compete	Caixas para roubar precisam de uma base para cada lado: elas estão em Competir
-Nothing gives points yet: a capture zone, a checkpoint, enemies or crates to steal	Nada dá pontos ainda: uma zona de captura, um ponto de controle, inimigos ou caixas para roubar
 Your crate	Sua caixa
 Blue crate	Caixa azul
 Orange crate	Caixa laranja
@@ -1746,6 +1745,93 @@ Night falls, and most of them sleep. Stay low.	A noite cai e a maioria dorme. Fi
 You have them? Put them down right here.	Está com eles? Coloque-os bem aqui.
 Tonight nobody has to go without medicine. Thank you.	Esta noite ninguém vai ficar sem remédio. Obrigada.
 This way!	Por aqui!
+Nothing gives points yet: a capture zone, a checkpoint, crystals, enemies or crates to steal	Nada dá pontos ainda: uma zona de captura, um ponto de controle, cristais, inimigos ou caixas para roubar
+Pick-ups	Itens de coleta
+Crystal	Cristal
+To collect: all of them, or the most in a match. Those of one colour belong together, and once they are collected something can follow.	Para juntar: todos, ou mais do que os outros numa partida. Os de uma cor formam um conjunto, e quando estão reunidos algo pode acontecer.
+Big leaps	Grandes saltos
+For 15 seconds the jump key carries whoever took it 60 metres far, and once more in the air.	Por 15 segundos a tecla de pulo leva a 60 metros de distância, e mais uma vez no ar.
+Fast feet	Pés velozes
+For 10 seconds twice as fast on foot. A vehicle has jets for as long.	Por 10 segundos, duas vezes mais rápido a pé. Um veículo ganha jatos nesse tempo.
+Shield	Escudo
+For 10 seconds nothing hurts whoever took it.	Por 10 segundos nada fere quem o pegou.
+Blood	Sangue
+All the blood and stamina there is, at once.	Todo o sangue e toda a resistência de uma vez.
+Giant	Gigante
+For 12 seconds three times as large. In a race or a match whoever gets under those feet is thrown.	Por 12 segundos, três vezes maior. Numa corrida ou partida, quem ficar debaixo desses pés é arremessado.
+Surprise	Surpresa
+One of the others, another each time.	Um dos outros, diferente a cada vez.
+Gold	Dourado
+Red	Vermelho
+Violet	Violeta
+White	Branco
+Crystal rush	Corrida dos cristais
+Crystals everywhere, the best ones high up, and things that make you quicker, larger or unhurt. Five minutes, the most points win.	Cristais por toda parte, os melhores no alto, e coisas que deixam você mais rápido, maior ou invulnerável. Cinco minutos; vence quem tiver mais pontos.
+Treasure hunt	Caça ao tesouro
+Five blue crystals are hidden in the ruins. Once you have them all, a gate opens to the last ones.	Há cinco cristais azuis escondidos nas ruínas. Quando todos forem reunidos, um portão se abre para os últimos.
+The way is open.	O caminho está aberto.
+Five blue ones, somewhere in these ruins.	Cinco azuis, em algum lugar destas ruínas.
+The job is done	O trabalho está feito
+Something moves	Algo se move
+A camera	Uma câmera
+Back to the last checkpoint	De volta ao último ponto de controle
+{1}: somebody took it	{1}: alguém pegou
+{1}: {#2} crystals are collected	{1}: {#2} cristais reunidos
+{1}: the crystals are collected	{1}: os cristais foram reunidos
+Colour	Cor
+Worth	Valor
+What follows	O que vem depois
+For whoever is first	Para quem chegar primeiro
+Crystals to collect	Cristais a juntar
+The job is done only once so many are collected. 0: none has to be.	O trabalho só termina quando tantos forem reunidos. 0: nenhum é preciso.
+All {#1}	Todos os {#1}
+Any colour	Qualquer cor
+Of which colour	De que cor
+The others are there all the same: for points, or to open something.	Os outros continuam lá: por pontos ou para abrir algo.
+What it is	O que é
+Those of one colour belong together: there is 1 of this one.	Os de uma cor formam um conjunto: desta há 1.
+Those of one colour belong together: there are {#1} of this one.	Os de uma cor formam um conjunto: desta há {#1}.
+For whoever collects it.	Para quem o pegar.
+So long after somebody took it, it is there again.	Tanto tempo depois de alguém pegar, ele volta.
+It is there once.	Aparece uma única vez.
+How high it floats over the ground. Up there it is for whoever leaps, climbs or flies.	A que altura flutua do chão. Lá no alto, é para quem salta, escala ou voa.
+Only for whoever is first	Só para quem chegar primeiro
+In a race everybody has their own. On: one for all of them.	Numa corrida cada um tem o seu. Ligado: um só para todos.
+{#1} of them	{#1} deles
+Collected	Reunidos
+How many of this colour are enough for what follows.	Quantos desta cor bastam para o que vem depois.
+Once those of this colour are collected. Link one of them with enemies, a gate or a camera for more to happen.	Quando os desta cor estiverem reunidos. Ligue um deles a inimigos, um portão ou uma câmera para mais coisas acontecerem.
+Once somebody has it. Link it with enemies, a gate or a camera for more to happen.	Quando alguém o pegar. Ligue-o a inimigos, um portão ou uma câmera para mais coisas acontecerem.
+To everybody, as it happens.	A todos, na hora em que acontece.
+It begins as it happens.	Começa na hora em que acontece.
+Shown once it is collected	Mostrado quando é pego
+at most 300 things to pick up	no máximo 300 itens de coleta
+there are no such crystals in the job	não há cristais assim no trabalho
+a job has room for eight goals	um trabalho comporta oito objetivos
+no crystal has to be collected	nenhum cristal precisa ser reunido
+{#1} crystals are enough	{#1} cristais bastam
+all crystals have to be collected	todos os cristais precisam ser reunidos
+there is nothing like that to pick up	não há nada assim para pegar
+there is no such colour	essa cor não existe
+{#1} of them are enough	{#1} deles bastam
+there again after {#1} s	volta após {#1} s
+there once	uma única vez
+for whoever is first	para quem chegar primeiro
+each their own in a race	numa corrida, cada um com o seu
+no message	sem mensagem
+it comes once that is collected	acontece quando isso é pego
+A surprise: {1} for {#2} s.	Uma surpresa: {1} por {#2} s.
+A surprise: {1}.	Uma surpresa: {1}.
+{1} for {#2} s.	{1} por {#2} s.
+{1} is a giant for {#2} s.	{1} vira gigante por {#2} s.
+Collect the crystals	Junte os cristais
+Collect the gold crystals	Junte os cristais dourados
+Collect the blue crystals	Junte os cristais azuis
+Collect the green crystals	Junte os cristais verdes
+Collect the red crystals	Junte os cristais vermelhos
+Collect the violet crystals	Junte os cristais violeta
+Collect the white crystals	Junte os cristais brancos
+{#1} of {#2}, the nearest {#3} away	{#1} de {#2}, o mais próximo a {#3}
 Back after a fall of	Volta após uma queda de
 Whoever drops further than this stands at the last checkpoint again, unhurt. For courses high up.	Quem cair mais do que isso volta ileso ao último ponto de controle. Para percursos nas alturas.
 Sends them back	Manda de volta
