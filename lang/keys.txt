@@ -1970,7 +1970,8 @@ Up with the lift|and do not look down
 Do not touch|the ground
 KEEP OUT
 Climb in|and take aim
-Climb in|and land on deck
+Look up! Climb in|and land on deck
+Get up here
 Leap, press again|and hold on
 Walk beside it
 Stay in the light

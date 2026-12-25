@@ -403,7 +403,8 @@ void dress(std::vector<Part>& v,const std::string& id){
     else if(id=="start:rush")says("Crystal rush",0,0,150,28,{"set tint gold"});
     else if(id=="start:hunt")says("KEEP OUT",99.6,0,75,9,{"set look board","set tint red","set stands 1"},180,true);
     else if(id=="start:cannon")says("Climb in|and take aim",9,6,25,4);
-    else if(id=="start:ship")says("Climb in|and land on deck",12,6,25,4);
+    else if(id=="start:ship")says("Look up! Climb in|and land on deck",12,6,25,4);
+    else if(id=="start:sumo")says("Get up here",44,0,50,9,{"set tint violet"});
     else if(id=="start:strands")says("Leap, press again|and hold on",14,7,30,5,{"set tint gold"});
     else if(id=="start:escort")says("Walk beside it",13,-7,25,4);
     else if(id=="start:night")says("Stay in the light",-14,4,25,4,{"set tint gold"});
@@ -616,7 +617,7 @@ std::vector<Part> bare(const std::string& id){
         for(int s:{-1,1})l.push_back({s<0?"bola_gun":"rifle_rubber",8,s*6.,{}});
         l.push_back({"stun_bombs",11,0,{"set count 3","set refill 60"}});l.push_back({"",0,0,{"sel none"}});return l;}
     if(id=="start:ship"){   // it comes to whoever waits, and they have to be up there before its first gate
-        std::vector<Part> l{{"start",0,0,{"set size 8"}},{"cannon",18,10,{"set strength 150","set tilt 60"},0},{"scenery:mnmd_ship_p001",-15,-70,{},0,320,true}};
+        std::vector<Part> l{{"start",0,0,{"set size 8"}},{"cannon",18,10,{"set strength 175","set tilt 70"},0},{"scenery:mnmd_ship_p001",-15,-70,{},0,320,true}};
         for(auto [a,b]:{std::pair{240,-60},{480,-20},{720,-60},{960,-40}})l.push_back({"patrol",double(a),double(b),{},-1,0,true});
         l.back().then={"sel @2","set movepace 70","set movelevel 1","set route once","set moveafter 25"};
         for(auto [a,b]:{std::pair{300,-52},{560,-34},{840,-52}})l.push_back({scene::Gate,double(a),double(b),{"set size 30"},0,560,true});
