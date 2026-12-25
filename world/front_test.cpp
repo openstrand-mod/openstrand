@@ -10,6 +10,8 @@ int main(){
     const std::string ticket="14000000aabbccddeeff00117856341201001001"+std::string(40,'0');
     CHECK(steamIdOf(ticket)=="76561198265685624");CHECK(steamIdOf("1400")=="");CHECK(steamIdOf(std::string(60,'z'))=="");
     CHECK(steamIdOf("14000000aabbccddeeff00117856341201001002"+std::string(40,'0'))=="");   // not a player account
+    // What the player's own proxy leaves of a ticket (redirect/steam_private.h): the same player, without the token and the proof.
+    CHECK(steamIdOf("1400000000000000000000007856341201001001")=="76561198265685624");
     unsigned n=0;World w([&n]{return "tok"+std::to_string(++n);});Front f(w,"s3cret");
     // Without the prefix nothing answers and nothing is created.
     CHECK(f.handle(req("GET","/auth/ds?provider=steam&display_name=&code="+ticket),1).status==404);

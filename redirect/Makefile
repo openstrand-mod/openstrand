@@ -12,8 +12,8 @@ FLAGS += -DCOOP_RELEASE
 endif
 # -static: MSYS2's toolchain otherwise links libwinpthread-1.dll dynamically and the binaries fail to start (0xC000007B).
 LIBS = -lshell32 -lole32 -luuid -lws2_32 -lwinhttp -lbcrypt -lwinmm
-PROXY_SRC = path_map.cpp module_policy.cpp audit_throttle.cpp objects.cpp network_policy.cpp game_service.cpp crash_record.cpp test_run.cpp redirect.cpp proxy.cpp ../mod/config.cpp ../mod/comfort.cpp ../mod/flow.cpp ../mod/cargolabels.cpp
-PROXY_DEPS = game_service.h ../common/crash_rules.h ../common/fileio.h feature_module.h ../mod/hotload_name.h ../common/diag_log.h ../common/crash_handler.h $(PROXY_SRC) ../mod/config.h redirect.h startup_policy.h release_startup_win.h comfort_win.h ../mod/comfort.h package_win.h hook_list.h module_policy.h audit_throttle.h objects.h network_policy.h thread_trace.h virtual_pad.h virtual_kbm.h frame_cap.h api_lease.h iat_patch.h module_hold.h crash_record.h test_run.h ../mod/game_thread.h ../mod/build_stamps.h ../mod/mod.h
+PROXY_SRC = path_map.cpp module_policy.cpp audit_throttle.cpp objects.cpp network_policy.cpp game_service.cpp steam_private.cpp crash_record.cpp test_run.cpp redirect.cpp proxy.cpp ../mod/config.cpp ../mod/comfort.cpp ../mod/flow.cpp ../mod/cargolabels.cpp
+PROXY_DEPS = game_service.h steam_private.h ../common/crash_rules.h ../common/fileio.h feature_module.h ../mod/hotload_name.h ../common/diag_log.h ../common/crash_handler.h $(PROXY_SRC) ../mod/config.h redirect.h startup_policy.h release_startup_win.h comfort_win.h ../mod/comfort.h package_win.h hook_list.h module_policy.h audit_throttle.h objects.h network_policy.h thread_trace.h virtual_pad.h virtual_kbm.h frame_cap.h api_lease.h iat_patch.h module_hold.h crash_record.h test_run.h ../mod/game_thread.h ../mod/build_stamps.h ../mod/mod.h
 all: build/thread_trace_probe_module.dll build/thread_trace_probe.exe build/d3dcompiler_47.dll build/avrt.dll build/mutant-avrt-forward-broken.dll build/mutant-missing-config-closes.dll build/proxy_fixture.exe build/redirect_probe.exe build/redirect_probe_module.dll build/hooks-disabled.dll build/mutant-queries-unmapped.dll build/mutant-find-unmapped.dll build/mutant-attributes-unmapped.dll build/mutant-net-unhooked.dll build/net_probe.exe build/pad_probe.exe build/research-crash-fault.dll
 build:
 	mkdir -p build
@@ -133,6 +133,17 @@ service-proxy-test: build/avrt.dll build/net_probe.exe build/mutant-service-all-
 	 python3 -B test_service_windows.py --work-dir "$$w" --probe build/net_probe.exe --proxy build/avrt.dll --mutant build/mutant-service-all-calls.dll
 .PHONY: service-proxy-test
 test: service-proxy-test
+# What the players' own server receives of a player's Steam account (steam_private.h), read from the wire.
+build/mutant-steam-ticket.dll: $(AVRT_DEPS) | build
+	$(CXX) $(FLAGS) -DCOOP_PROXY_AVRT -DMUTANT_STEAM_TICKET_SENT -shared $(PROXY_SRC) avrt.def -o $@ $(LIBS)
+build/mutant-steam-friends.dll: $(AVRT_DEPS) | build
+	$(CXX) $(FLAGS) -DCOOP_PROXY_AVRT -DMUTANT_STEAM_FRIENDS_SENT -shared $(PROXY_SRC) avrt.def -o $@ $(LIBS)
+steam-proxy-test: build/avrt.dll build/net_probe.exe build/mutant-steam-ticket.dll build/mutant-steam-friends.dll
+	@./build/net_probe.exe >/dev/null 2>&1; code=$$?; if test $$code -eq 126 -o $$code -eq 127; then echo "steam-proxy-test: no Windows interop, skipped"; exit 0; fi; \
+	 w=$$(wslpath "$$(cmd.exe /c 'echo %TEMP%' 2>/dev/null | tr -d '\r')") && \
+	 python3 -B test_steam_windows.py --work-dir "$$w" --probe build/net_probe.exe --proxy build/avrt.dll --mutant build/mutant-steam-ticket.dll --mutant build/mutant-steam-friends.dll
+.PHONY: steam-proxy-test
+test: steam-proxy-test
 # By hand, never in a suite: one request to a public host in the service's place, to see that Windows' own name lookup and connection work behind the hooks.
 build/service-outside.dll: $(AVRT_DEPS) | build
 	$(CXX) $(FLAGS) -DCOOP_PROXY_AVRT '-DSERVICE_PROBE_TAIL=L".example.com"' -shared $(PROXY_SRC) avrt.def -o $@ $(LIBS)
@@ -183,6 +194,9 @@ portable-test: thread-trace-test | build
 	$(HOSTCXX) -std=c++17 -Wall -Wextra -Werror game_service.cpp game_service_test.cpp -o build/game-service-test
 	./build/game-service-test
 	@python3 -B ../mod/mutants.py --sources "game_service.cpp game_service_test.cpp" SERVICE_HOST_LOOSE SERVICE_AUTH_ANYWHERE SERVICE_UNKNOWN_PASSES SERVICE_LOOPBACK_OPENS SERVICE_PLAIN SERVICE_ALL_CALLS
+	$(HOSTCXX) -std=c++17 -Wall -Wextra -Werror steam_private.cpp steam_private_test.cpp -o build/steam-private-test
+	./build/steam-private-test
+	@python3 -B ../mod/mutants.py --sources "steam_private.cpp steam_private_test.cpp" STEAM_TICKET_SENT STEAM_TOKEN_KEPT STEAM_ID_ALWAYS STEAM_FRIENDS_SENT
 	$(HOSTCXX) -std=c++17 -Wall -Wextra -Werror network_policy.cpp game_service.cpp network_test.cpp -o build/network-test
 	./build/network-test
 	@python3 -B ../mod/mutants.py --sources "network_policy.cpp game_service.cpp network_test.cpp" NET_SERVICE_ALWAYS NET_ALLOW_ALL NET_EXACT_LOOPBACK NET_NO_PEERS NET_ANY_V6 NET_MAPPED_LOCAL NET_NAME_PREFIX NET_NEVER_REFUSE NET_REFUSE_LOG_ONLY NET_PEER_LOOPBACK_LISTED NET_SERVER_UNLISTED NET_STORE_ANY_BUILD NET_STORE_SUFFIX NET_STORE_ANY_ADDRESS NET_STORE_LEARN_ANY NET_STORE_FROM_PEERS NET_STORE_XBOX_NONE NET_STORE_XBOX_LOOSE

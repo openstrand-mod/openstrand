@@ -68,10 +68,61 @@ static int service(const std::wstring& how,const wchar_t* outside) {
         SOCKET s=socket(AF_INET,SOCK_STREAM,IPPROTO_TCP);auto testnet=v4("192.0.2.1",9);int c=connect(s,(sockaddr*)&testnet,sizeof testnet);field("own_socket_error",c?WSAGetLastError():0,c&&WSAGetLastError()==WSAEACCES);closesocket(s);}
     closesocket(stand_in);std::printf("%s,\"ok\":%s}\n",out.c_str(),ok?"true":"false");return ok?0:5;
 }
+// net_probe.exe <proxy.dll> steam: what a server really receives of the player's Steam account (steam_private.h), read from the wire. A stand-in on this PC takes
+// what the game sends when it signs in and asks for its friends, by both kinds of address; the bodies are written the way the game writes them (WinHttpWriteData).
+static std::string received;static HANDLE taken=nullptr;
+static DWORD WINAPI listen_whole(void*) {
+    for(;;) {SOCKET c=accept(stand_in,nullptr,nullptr);if(c==INVALID_SOCKET) return 0;
+        std::string all;char b[4096];size_t need=0;
+        for(int n;(n=recv(c,b,sizeof b,0))>0;) {all.append(b,n);auto end=all.find("\r\n\r\n");if(end==std::string::npos) continue;
+            auto at=all.find("Content-Length: ");need=end+4+(at<end?strtoul(all.c_str()+at+16,nullptr,10):0);if(all.size()>=need) break;}
+        received=all;const char a[]="HTTP/1.1 200 OK\r\nContent-Length: 2\r\nConnection: close\r\n\r\n{}";send(c,a,sizeof a-1,0);shutdown(c,SD_SEND);Sleep(20);closesocket(c);SetEvent(taken);}
+}
+static std::string wire(unsigned short port,const wchar_t* verb,const std::wstring& path,std::string body) {
+    received.clear();ResetEvent(taken);
+    HINTERNET session=WinHttpOpen(L"coop-net-probe",WINHTTP_ACCESS_TYPE_NO_PROXY,WINHTTP_NO_PROXY_NAME,WINHTTP_NO_PROXY_BYPASS,0);
+    HINTERNET connection=WinHttpConnect(session,L"127.0.0.1",port,0);HINTERNET request=WinHttpOpenRequest(connection,verb,path.c_str(),nullptr,WINHTTP_NO_REFERER,WINHTTP_DEFAULT_ACCEPT_TYPES,0);
+    if(request&&WinHttpSendRequest(request,WINHTTP_NO_ADDITIONAL_HEADERS,0,nullptr,0,(DWORD)body.size(),0)) {
+        const size_t half=body.size()/2;DWORD n=0;   // in two parts, cut inside the list
+        if(body.empty()||(WinHttpWriteData(request,body.data(),(DWORD)half,&n)&&WinHttpWriteData(request,body.data()+half,(DWORD)(body.size()-half),&n))) {WinHttpReceiveResponse(request,nullptr);WaitForSingleObject(taken,15000);}
+    }
+    if(request) WinHttpCloseHandle(request);
+    WinHttpCloseHandle(connection);WinHttpCloseHandle(session);return received;
+}
+static int steam() {
+    bool ok=true;std::string out="{";auto field=[&](const char* k,bool good){char b[120];snprintf(b,sizeof b,"%s\"%s\":%s",out.size()>1?",":"",k,good?"true":"false");out+=b;ok=ok&&good;};
+    stand_in=socket(AF_INET,SOCK_STREAM,IPPROTO_TCP);auto at=v4("127.0.0.1",0);int len=sizeof at;bind(stand_in,(sockaddr*)&at,sizeof at);listen(stand_in,4);getsockname(stand_in,(sockaddr*)&at,&len);
+    taken=CreateEventW(nullptr,FALSE,FALSE,nullptr);CreateThread(nullptr,0,listen_whole,nullptr,0,nullptr);const auto port=ntohs(at.sin_port);
+    const std::string id="7856341201001001",secret="aabbccddeeff0011",proof(400,'7'),ticket="14000000"+secret+id+proof;
+    const std::wstring ask=L"/auth/ds?provider=steam&display_name=&code="+std::wstring(ticket.begin(),ticket.end());
+    const std::string friends="{\"data\":\"{\"p\":\"steam\", \"bs\":[\"76561198265685624\", \"76561197960265728\", \"76561198265685624\"]}\"}";
+    const auto has=[](const std::string& t,const std::string& what){return t.find(what)!=std::string::npos;};
+    const auto clean=[&](const std::string& t){return !t.empty()&&!has(t,secret)&&!has(t,"7777");};
+    // The main server and every server with player keys, and the address of a named player.
+    for(auto named:{L"/public/t/Abc123",L"/w1/k/p5"}) {
+        auto got=wire(port,L"GET",named+ask,"");field("named_no_ticket",clean(got)&&!has(got,id)&&has(got,"code=00 HTTP/1.1"));
+        got=wire(port,L"POST",L"/public/gate/e/reverseLookup",friends);
+        field("named_no_friends",has(got,"Content-Length: "+std::to_string(friends.size())+"\r\n")&&has(got,"\"p\":\"steam\", \"bs\":[\"00000000000000000\", \"00000000000000000\", \"00000000000000000\"]}\"}")&&!has(got,"7656"));
+        got=wire(port,L"POST",L"/public/gate/e/lookup",friends);field("other_calls_untouched",has(got,friends));
+    }
+    // A friend's server without player keys: the player and his friends there are found by Steam account, as before.
+    auto got=wire(port,L"GET",L"/w1"+ask,"");field("account_no_ticket",clean(got)&&has(got,"code=140000000000000000000000"+id+" HTTP/1.1"));
+    got=wire(port,L"POST",L"/w1/gate/e/reverseLookup",friends);field("account_friends",has(got,friends));
+    if(env(L"COOP_GAME_SERVICE")==L"1") {   // the game's own service: only a handle, nothing is sent; it would carry the whole ticket, as the game made it
+        HINTERNET session=WinHttpOpen(L"coop-net-probe",WINHTTP_ACCESS_TYPE_NO_PROXY,WINHTTP_NO_PROXY_NAME,WINHTTP_NO_PROXY_BYPASS,0),connection=WinHttpConnect(session,L"prod-pc-15.wws-gs2.com",443,0);
+        HINTERNET request=WinHttpOpenRequest(connection,L"GET",ask.c_str(),nullptr,WINHTTP_NO_REFERER,WINHTTP_DEFAULT_ACCEPT_TYPES,WINHTTP_FLAG_SECURE);
+        wchar_t url[2048]{};DWORD size=sizeof url;const bool read=request&&WinHttpQueryOption(request,WINHTTP_OPTION_URL,url,&size);
+        field("own_service_whole_ticket",read&&std::wstring(url).find(ask)!=std::wstring::npos);
+        if(request) WinHttpCloseHandle(request);
+        WinHttpCloseHandle(connection);WinHttpCloseHandle(session);
+    }
+    closesocket(stand_in);std::printf("%s,\"ok\":%s}\n",out.c_str(),ok?"true":"false");return ok?0:5;
+}
 int wmain(int argc,wchar_t** argv) {
     if(argc!=2&&argc!=3) return 2;
     if(!LoadLibraryW(argv[1])) return 3;
     WSADATA w;if(WSAStartup(MAKEWORD(2,2),&w)) return 4;
+    if(argc==3&&std::wstring(argv[2])==L"steam") return steam();
     if(auto how=env(L"COOP_GAME_SERVICE");!how.empty()) return service(how,argc==3?argv[2]:nullptr);
     bool enforce=env(L"COOP_NETWORK_POLICY")!=L"log-only";
     bool ok=true;

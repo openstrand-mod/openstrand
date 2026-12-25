@@ -29,6 +29,7 @@
 #include "objects.h"
 #include "network_policy.h"
 #include "game_service.h"
+#include "steam_private.h"
 #include "thread_trace.h"
 #include "virtual_pad.h"
 #include "virtual_kbm.h"
@@ -1145,9 +1146,37 @@ HINTERNET WINAPI hook_WinHttpConnect(HINTERNET session,LPCWSTR server,INTERNET_P
     }
     return made;
 }
+// The requests whose body lists the player's Steam friends for a server that knows nobody by a Steam account (steam_private.h).
+std::set<HINTERNET>& friends_requests=forever<std::set<HINTERNET>>();
+std::atomic<bool> steam_account_server{false};   // the last sign-in over plain HTTP named no player: that server knows its players by Steam account
+// Over plain HTTP, which is the players' own server: no Steam ticket, and no friends' ids where they are of no use. The game's own service is HTTPS and passes as it is.
+HINTERNET open_request(HINTERNET connection,LPCWSTR verb,LPCWSTR path,LPCWSTR version,LPCWSTR referrer,LPCWSTR* types,DWORD flags) {
+    const bool open=path && !(flags&WINHTTP_FLAG_SECURE);
+    const auto sent=open?redirect::steam::plain(path):redirect::steam::Request{};
+    if(sent.signIn) {
+        steam_account_server=!sent.named;
+        note(L"STEAM_PRIVATE",L"sign-in",sent.named?L"ticket kept here; the server knows the player by name":L"ticket kept here; the Steam id alone is sent");
+    }
+    auto made=::WinHttpOpenRequest(connection,verb,open?sent.path.c_str():path,version,referrer,types,flags);
+    if(made) {   // Windows gives a closed handle's number out again: each new request says anew what it is.
+        auto error=GetLastError();AcquireSRWLockExclusive(&http_lock);
+        if(sent.friends && !steam_account_server) friends_requests.insert(made); else friends_requests.erase(made);
+        ReleaseSRWLockExclusive(&http_lock);SetLastError(error);
+    }
+    return made;
+}
+// The game writes a body from a buffer it made for this one call and frees afterwards (0x19d8f50), so the ids are blanked in place.
+BOOL WINAPI hook_WinHttpWriteData(HINTERNET request,LPCVOID data,DWORD size,LPDWORD written) {
+    AcquireSRWLockShared(&http_lock);const bool friends=friends_requests.count(request)!=0;ReleaseSRWLockShared(&http_lock);
+    if(friends && data && size) {
+        redirect::steam::blankIds(static_cast<char*>(const_cast<void*>(data)),size);
+        note(L"STEAM_PRIVATE",L"friends",L"ids blanked; the server knows nobody by a Steam account");
+    }
+    return ::WinHttpWriteData(request,data,size,written);
+}
 // With the game's service on, each request is read before it exists (game_service.h): one that is not on the list gets no handle, as on a PC without a connection.
 HINTERNET WINAPI hook_WinHttpOpenRequest(HINTERNET connection,LPCWSTR verb,LPCWSTR path,LPCWSTR version,LPCWSTR referrer,LPCWSTR* types,DWORD flags) {
-    if(game_service==redirect::service::Access::closed) return ::WinHttpOpenRequest(connection,verb,path,version,referrer,types,flags);
+    if(game_service==redirect::service::Access::closed) return open_request(connection,verb,path,version,referrer,types,flags);
     std::wstring host;
     AcquireSRWLockShared(&http_lock);if(auto at=http_hosts.find(connection);at!=http_hosts.end())host=at->second;ReleaseSRWLockShared(&http_lock);
     const std::wstring asked=path?path:L"";const auto call=redirect::service::call(asked);
@@ -1155,7 +1184,7 @@ HINTERNET WINAPI hook_WinHttpOpenRequest(HINTERNET connection,LPCWSTR verb,LPCWS
     note(passes?L"SERVICE_CALL":L"SERVICE_REFUSED",call.empty()?L"<not a call>":std::wstring(call.begin(),call.end()),
         std::wstring(redirect::service::name(redirect::service::kind(call)))+L" host="+(host.empty()?L"<unknown>":host));
     if(!passes) {SetLastError(ERROR_WINHTTP_CANNOT_CONNECT);return nullptr;}
-    auto made=::WinHttpOpenRequest(connection,verb,path,version,referrer,types,flags);
+    auto made=open_request(connection,verb,path,version,referrer,types,flags);
     // An answer that sends the request on to another host would pass that host unread.
     if(made) {DWORD never=WINHTTP_OPTION_REDIRECT_POLICY_NEVER;auto error=GetLastError();::WinHttpSetOption(made,WINHTTP_OPTION_REDIRECT_POLICY,&never,sizeof never);SetLastError(error);}
     return made;
@@ -1319,7 +1348,7 @@ void install_redirect(void* self,bool releaseSession) {
 #define ADDNET(module,name) {auto m=GetModuleHandleW(L##module); auto o=m?real_gpa(m,#name):nullptr; if(!o) fatal("redirect: missing required network API " #name "\n");entries.push_back({#name,(FARPROC)hook_##name,o});}
         ADDNET("ws2_32.dll",connect);ADDNET("ws2_32.dll",WSAConnect);ADDNET("ws2_32.dll",sendto);ADDNET("ws2_32.dll",WSASendTo);
         ADDNET("ws2_32.dll",WSAIoctl);ADDNET("ws2_32.dll",getaddrinfo);ADDNET("ws2_32.dll",GetAddrInfoW);ADDNET("ws2_32.dll",gethostbyname);
-        ADDNET("winhttp.dll",WinHttpConnect);ADDNET("winhttp.dll",WinHttpOpenRequest);
+        ADDNET("winhttp.dll",WinHttpConnect);ADDNET("winhttp.dll",WinHttpOpenRequest);ADDNET("winhttp.dll",WinHttpWriteData);
 #undef ADDNET
         auto ws2=GetModuleHandleW(L"ws2_32.dll");
 #define ADDNETOPT(name,real) {auto o=real_gpa(ws2,#name); if(o) {real=reinterpret_cast<decltype(real)>(reinterpret_cast<void*>(o));entries.push_back({#name,(FARPROC)hook_##name,o});}}

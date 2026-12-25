@@ -3,7 +3,7 @@
 User-visible changes in each OpenStrand release, newest first. For players and server hosts. Feature-by-feature
 verification status is in [STATUS.md](STATUS.md).
 
-## Next, after v0.8.0
+## Next, after v0.8.1
 
 Everyone in a group needs this version, and a server of your own has to be updated too.
 
@@ -55,11 +55,26 @@ Everyone in a group needs this version, and a server of your own has to be updat
 - **Your own words in the world.** A name over a gate, "This way" at a fork, the rules where a match begins: letters of light, a dark board, or an arrow that runs the way it points. Six colours, up to three lines, letters from the height of a hand to ten metres.
   [How to use them](docs/players/strandbox.md#signs). In six of the ready jobs you find some.
 
+### New: people who walk
+
+- **They stroll about, walk a route you draw, or come along with you.** On their own feet, up and down the hill, with a rest where you want one. While you build you see where one goes.
+- **Bring them home.** Whoever talked to them leads the way, and the job can be done only once they are there. Turn round to tell them to wait, or to come on. Drive or fly off, and they catch up when you take your time again.
+- **Something can happen once they are there:** a message, a gate, enemies, the end of the job. [How to use them](docs/players/strandbox.md#people-who-walk).
+
 ### New: cameras in your jobs
 
 - **Scenes like in a film.** Place a camera where you fly, and for some seconds everybody sees what you saw: the camp before one goes in, a gate that opens far away, the boss as it comes. With words under the picture, seven ways to move, three lenses, and several one after the other.
   [How to use them](docs/players/strandbox.md#cameras).
 - **An opening for your job.** Cameras that nothing is linked with are shown to whoever comes to its start for the first time.
+## v0.8.1 (2026-12-25, alpha)
+
+### Privacy
+
+- **Your Steam session ticket stays on your PC.** When the game signed in to an OpenStrand server it sent its Steam session ticket along, unencrypted, to the main server and to friends' servers. The ticket is no password and nobody can
+  sign in to Steam with it, but it did not belong there. It is not sent any more. A friend's server still gets your Steam id, by which it knows you.
+- **The main server is no longer told who your Steam friends are.** The game asked it for them by their Steam ids. It never answered or stored them.
+- **[Is OpenStrand safe?](docs/players/safety.md) now says what of your Steam account goes where.** It left out the ticket and the friends' ids, and said that servers never show your Steam id to other players. On a friend's
+  server the others' games can read it.
 
 ## v0.8.0 (2026-12-25, alpha)
 

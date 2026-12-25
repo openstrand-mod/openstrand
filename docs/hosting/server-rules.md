@@ -355,7 +355,8 @@ Under `identity=keys` (default in `public`), each player is identified by an Ed2
 launcher (`player.key` beside `launcher.ini`). The secret half never leaves the player's PC; the public half forms the
 account `ed25519-<64 hex digits>`. There are no passwords and no accounts to register.
 
-- **No Steam IDs.** The server ignores the game's Steam ticket and never stores or returns Steam IDs.
+- **No Steam IDs.** The server never stores or returns Steam IDs, and the players' games send it none: neither the game's Steam
+  ticket nor the Steam IDs of a player's friends (`redirect/steam_private.h`, since v0.8.1).
 - **Launcher display names.** The launcher sends the player's chosen name in `POST .../coop/ticket`; the server
   ignores the Steam `display_name` sent by the game so strangers do not see each other's Steam names. Without a
   launcher name, the player appears as `Porter`.

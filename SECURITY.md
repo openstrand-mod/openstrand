@@ -53,8 +53,9 @@ Out of scope:
 
 These are documented and planned; a report that shows a new consequence of one is still welcome.
 
-- Traffic to the OpenStrand server and the relay is not encrypted. A sign-in ticket, session or relay token seen on
-  the network path can be reused within its lifetime. Planned: [ROADMAP.md](docs/ROADMAP.md#before-a-public-release).
+- Traffic to the OpenStrand server and the relay is not encrypted. An OpenStrand sign-in ticket, session or relay token seen on
+  the network path can be reused within its lifetime. The game's Steam session ticket is not among them: since v0.8.1 it never
+  leaves the PC over plain HTTP ([`redirect/steam_private.h`](redirect/steam_private.h)). Planned: [ROADMAP.md](docs/ROADMAP.md#before-a-public-release).
 - A server without player keys hands the game's Steam ids to other players through `lookup`
   ([ROADMAP.md](docs/ROADMAP.md#before-a-public-release)).
 - Rate limits apply per address, not per player key.
