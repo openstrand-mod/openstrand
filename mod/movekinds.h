@@ -20,7 +20,7 @@ struct Motion {
     unsigned seconds=4,wait=0,after=0;         // one way (or a round); how long it rests at both ends; when it begins
     bool told=false;                           // only when a trigger says so
     std::shared_ptr<const track::Track> track; // Route: along this one, `pace` metres a second, up and down as it goes unless it stays level. Its rests are `wait`
-    double pace=4;bool level=false;
+    double pace=4;bool level=false,train=false;   // train: it follows the route by itself, as far ahead or behind as it stands to the beginning; else it stands to the route as it does there, all the way
 };
 }
 namespace mod::movekinds {
@@ -43,15 +43,15 @@ constexpr int ShiftMax=2000,TurnMax=360;constexpr unsigned SecondsMin=1,SecondsM
 // there, rests so long and comes back; with no rest it stays, and comes back when it is told again; one that goes round does so for that long, with 0 until it is told again.
 struct Moves {
     std::string as;int on=0,side=0,up=0,turn=0;bool far=false;unsigned seconds=SecondsDefault,wait=0,after=0;bool told=false;
-    std::string path;unsigned pace=PaceDefault;bool level=false;                                 // along a route: which of the job's paths, how fast, and whether it stays level where that goes up or down
+    std::string path;unsigned pace=PaceDefault;bool level=false,train=false;                     // along a route: which of the job's paths, how fast, whether it stays level where that goes up or down, and whether it follows it by itself like the cars of a train
     bool any() const {return !as.empty();}
-    bool operator==(const Moves& o) const {return as==o.as&&on==o.on&&side==o.side&&up==o.up&&turn==o.turn&&far==o.far&&seconds==o.seconds&&wait==o.wait&&after==o.after&&told==o.told&&path==o.path&&pace==o.pace&&level==o.level;}
+    bool operator==(const Moves& o) const {return as==o.as&&on==o.on&&side==o.side&&up==o.up&&turn==o.turn&&far==o.far&&seconds==o.seconds&&wait==o.wait&&after==o.after&&told==o.told&&path==o.path&&pace==o.pace&&level==o.level&&train==o.train;}
     bool operator!=(const Moves& o) const {return !(*this==o);} };
 inline bool round(const Moves& m){const auto* k=find(m.as);return k&&k->how==How::Round;}
 inline bool routed(const Moves& m){const auto* k=find(m.as);return k&&k->how==How::Route;}
 inline motion::Motion motionOf(const Moves& m){
     motion::Motion v;const auto* k=find(m.as);if(!k)return v;
-    v.how=k->how;v.axis=k->axis;v.hinge=m.far?k->far:k->near;v.turn=m.turn;v.seconds=std::max(1u,m.seconds);v.wait=m.wait;v.after=m.after;v.told=m.told;v.pace=m.pace*.1;v.level=m.level;
+    v.how=k->how;v.axis=k->axis;v.hinge=m.far?k->far:k->near;v.turn=m.turn;v.seconds=std::max(1u,m.seconds);v.wait=m.wait;v.after=m.after;v.told=m.told;v.pace=m.pace*.1;v.level=m.level;v.train=m.train;
     if(k->shifts){v.ahead=m.on;v.side=m.side;v.up=m.up;}else if(k->how==How::Round&&k->axis==Axis::Up)v.ahead=m.on;
     return v;}
 // How fast its quickest edge goes, metres a second; reach: from its middle to its corner.
@@ -67,14 +67,14 @@ inline Moves read(const Options& o){
     m.as=k->id;const auto n=[&](const char* key,int none){const auto x=o.find(key);return x==o.end()?none:std::atoi(x->second.c_str());};
     m.on=n("moveon",0);m.side=n("moveside",0);m.up=n("moveup",0);m.turn=n("moveturn",k->turn);m.far=n("movefar",0)!=0;m.seconds=unsigned(std::clamp(n("movefor",int(SecondsDefault)),int(SecondsMin),int(SecondsMost)));
     m.wait=unsigned(std::clamp(n("moverest",0),0,int(SecondsMost)));m.after=unsigned(std::clamp(n("moveafter",0),0,int(SecondsMost)));
-    if(k->how==How::Route){const auto p=o.find("path");if(p!=o.end())m.path=p->second;m.pace=unsigned(std::clamp(n("movepace",int(PaceDefault)),int(PaceMin),int(PaceMax)));m.level=n("movelevel",0)!=0;}
+    if(k->how==How::Route){const auto p=o.find("path");if(p!=o.end())m.path=p->second;m.pace=unsigned(std::clamp(n("movepace",int(PaceDefault)),int(PaceMin),int(PaceMax)));m.level=n("movelevel",0)!=0;m.train=n("movetrain",0)!=0;}
     return m;}
 inline void write(Options& o,const Moves& m){
-    for(const char* key:{"moves","moveon","moveside","moveup","moveturn","movefar","movefor","moverest","moveafter","movepace","movelevel","path"})o.erase(key);
+    for(const char* key:{"moves","moveon","moveside","moveup","moveturn","movefar","movefor","moverest","moveafter","movepace","movelevel","movetrain","path"})o.erase(key);
     const auto* k=find(m.as);if(!k)return;
     o["moves"]=m.as;const auto put=[&](const char* key,int v,int none){if(v!=none)o[key]=std::to_string(v);};
     put("moveon",m.on,0);put("moveside",m.side,0);put("moveup",m.up,0);put("moveturn",m.turn,k->turn);put("movefar",m.far,0);put("movefor",int(m.seconds),int(SecondsDefault));put("moverest",int(m.wait),0);put("moveafter",int(m.after),0);
-    if(k->how==How::Route){if(!m.path.empty())o["path"]=m.path;put("movepace",int(m.pace),int(PaceDefault));put("movelevel",m.level,0);}}
+    if(k->how==How::Route){if(!m.path.empty())o["path"]=m.path;put("movepace",int(m.pace),int(PaceDefault));put("movelevel",m.level,0);put("movetrain",m.train,0);}}
 // One of a kind as it begins: a slide goes about as far as the piece is long.
 inline Moves fresh(const std::string& as,double along){
     Moves m;const auto* k=find(as);if(!k)return m;

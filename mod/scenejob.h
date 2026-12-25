@@ -67,7 +67,8 @@ bool together(jobs::Job&,const std::string& enemy,bool all);
 constexpr size_t PatrolMax=24;
 void noChase(jobs::Job&);   // they catch each other no more; a match that was nothing else has no goal again
 std::string patrol(jobs::Job&,const std::string& after,const jobs::Point& at,std::string* why=nullptr);
-std::string routeOf(const jobs::Job&,const std::string& walker);      // the route an enemy or a person walks, "" none
+std::string routeOf(const jobs::Job&,const std::string& walker);      // the route an enemy or a person walks or a piece of scenery goes along, "" none
+void along(jobs::Job&,const std::string& piece,const std::string& lead);   // it goes along the route of that other piece, as it stands to it, and whatever tells one tells both
 void dropRoute(jobs::Job&,const std::string& route);                // when nobody walks it any more
 using personkinds::There;                                             // "p1#4", as one of their answers
 void comeBack(jobs::Job&,const jobs::Job& before);                   // whom nothing sets off any more, as something did before: they come when somebody is near again

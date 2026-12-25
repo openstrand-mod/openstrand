@@ -22,7 +22,12 @@ The others see it: event 24 of a job says which way it goes from him, a degree e
 **A shove** (`mod/shove.h`). His game sees who stands within 3.4 m before him and tells them (event 23). Theirs checks that he is near enough, and throws them away from him. Falls hurt nobody in such a job's flights.
 
 **Catching** (`mod/chase.h`, pure) is a points match of its own kind. The game of whoever catches says whom he touched (event 25): within 2 m, not in the first 3 s after he was caught himself, and not the one who had him for 7 s. All games go by that. Who catches first is the player the run's number comes from, or the first of them by number once he has left.
-Whoever comes later hears from each of those who catch that they do (the same event, naming themselves). A match is over when its time is, or when it has spread to everybody.
+While the head start lasts, games still find each other, and the one who catches first is chosen anew with everybody that comes; once it is over, that one says so once (the same event, naming themselves), and from then on it stands.
+Whoever comes later hears it from each of those who catch, and waits up to 10 s for that before it goes by its own choice, so nobody is caught by somebody who does not catch. A match is over when its time is, or when it has spread to everybody.
+
+**What waits to be sent.** A game sends a few events a second. Where a strand holds and how the points stand are only worth their last word, so a new one takes the place of the one that still waits; that somebody was caught goes before everything else (`Glue::queue`).
+
+**Scenery along a route** is described in [moving.md](moving.md).
 
 ## In the document
 

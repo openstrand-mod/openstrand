@@ -93,6 +93,8 @@ public:
     void placed(){if(!before_.empty())bar_[slot_]=before_;}
     Out begin(const Aim&);
     void hold(const std::string& id);          // to it when it is on the bar, else in the place of what is in the hand
+    void lend(const std::string& id);          // what goes with what he does just now (the points of a route); back: what was there is in the hand again, unless he took something else
+    void back();
     // ---- The catalogue: shelves of cards, or what the search finds on all of them ----------------------------------------
     bool open() const {return open_;}
     void open(bool on);
@@ -118,7 +120,7 @@ public:
     // The same as two or three lines, for the game's own caption where the overlay cannot draw.
     std::string text(const Aim&,const Seen&,bool pad) const;
 private:
-    std::vector<Item> items_;std::vector<std::string> bar_,shelves_;size_t slot_=0;std::string before_;std::map<std::string,size_t> look_;
+    std::vector<Item> items_;std::vector<std::string> bar_,shelves_;size_t slot_=0;std::string before_,lent_,lentFor_;std::map<std::string,size_t> look_;
     bool open_=false;size_t shelf_=0,card_=0;std::string search_,taken_,doomed_;std::function<std::string(const std::string&)> words_;   // doomed_: the card whose delete button was pressed once
     size_t row_=0;bool job_=false,help_=false;std::string rowOf_;
     Buttons was_;uint64_t copyAt_=0;   // copyAt_: a controller's copy button went down, and nothing came of it yet

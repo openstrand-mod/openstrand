@@ -701,8 +701,10 @@ bool flycamAllowed(Runtime& r){return r.inWorldNow()&&!(r.cache.local.flags&(ds:
             const auto r=editor->apply(l,{},now);
             if(r.ok&&r.effect==mod::jobeditor::Effect::Film){std::vector<std::string> ids;for(size_t at=0;at<r.file.size();){const size_t e=std::min(r.file.find(' ',at),r.file.size());ids.push_back(r.file.substr(at,e-at));at=e+1;}filmAsk(editor->draft(),ids,"whoever builds",true);}
             if(l.rfind("moveto",0)!=0)note(("STRANDBOX "+routeJson(l)+": "+routeJson(r.line)+"\n").c_str());
+            const bool sets=r.ok&&(l=="set walks route"||l=="set moves route");if(sets)flyHand->lend("patrol");   // the next points of it are in the hand
             if(r.ok&&(l.rfind("set song ",0)==0||l.rfind("put song:",0)==0)){songTried=now;const auto id=unsigned(std::atoi(l.c_str()+9));if(!musicDeck||musicDeck->song()!=id)playSong(id,"given a place",now);}
-            if(!r.ok||l=="del"||l=="group"||l=="ungroup"||(l.rfind("sel",0)==0&&l.rfind("sel ",0)!=0)||l.rfind("put kit:",0)==0||l=="undo"||l=="redo"||l.rfind("link",0)==0){flySay=r.line;flyGood=r.ok;flySaidAt=now;flySayUntil=now+3500;}}
+            if(!r.ok||sets||l=="del"||l=="group"||l=="ungroup"||(l.rfind("sel",0)==0&&l.rfind("sel ",0)!=0)||l.rfind("put kit:",0)==0||l=="undo"||l=="redo"||l.rfind("link",0)==0){flySay=r.line;flyGood=r.ok;flySaidAt=now;flySayUntil=now+3500;}}
+        {const auto& on=editor->selected();if(on.empty()||(on.front().find('.')==std::string::npos&&mod::scenejob::routeOf(editor->draft(),on.front()).empty()))flyHand->back();}   // nothing with a route is chosen any more
         if(out.look!=mod::flyedit::Out::Look::No)flyLook(out.look==mod::flyedit::Out::Look::Map);
         if(out.size)overlaySize(out.size);
         if(out.keep){flyWrite(true);flyKeeps=true;flyAsks={"Name of your own thing","",mod::kits::NameMax};flyTyped.clear();return;}

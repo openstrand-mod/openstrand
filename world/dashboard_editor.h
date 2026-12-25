@@ -147,14 +147,16 @@ function getsThere(j,o,to){const g=o.walks,p=j.paths.find(x=>x.id===g.path);if(g
  for(let i=1;i<l.length;++i){const a=l[i-1],x=l[i][0]-a[0],y=l[i][2]-a[2],n=x*x+y*y,k=n>0?Math.min(1,Math.max(0,((z.at[0]-a[0])*x+(z.at[2]-a[2])*y)/n)):0;if(Math.hypot(a[0]+x*k-z.at[0],a[2]+y*k-z.at[2])<=z.radius)return true;}
  return false;}
 // How a piece of scenery moves (mod/movekinds.h, mod/jobs.cpp moves).
-const MOVES={slide:{turn:0,shifts:true},door:{turn:90,hinge:true},bridge:{turn:90,hinge:true},round:{turn:360,circle:true},mill:{turn:360},wheel:{turn:360}};
-function moves(v,at){only(v,at,['as','on','side','up','turn','far','seconds','wait','after']);if(!has(v,'as')||typeof v.as!=='string'||!has(v,'seconds'))bad(at+' needs as and seconds');
+const MOVES={slide:{turn:0,shifts:true},door:{turn:90,hinge:true},bridge:{turn:90,hinge:true},round:{turn:360,circle:true},mill:{turn:360},wheel:{turn:360},route:{turn:0,route:true}};
+function moves(v,at){if(v===null||typeof v!=='object'||Array.isArray(v)||!has(v,'as')||typeof v.as!=='string')bad(at+' needs as');
  const k=Object.prototype.hasOwnProperty.call(MOVES,v.as)?MOVES[v.as]:null;if(!k)bad(at+'.as: this build knows no "'+v.as+'"');
+ if(k.route){only(v,at,['as','path','pace','level','train','wait','after']);if(!has(v,'path'))bad(at+' needs a path');return {as:v.as,path:ident(v.path,at+'.path'),pace:wholeKey(v,'pace',at,5,600,40),level:flag(v,'level',at,false),train:flag(v,'train',at,false),wait:wholeKey(v,'wait',at,0,600,0),after:wholeKey(v,'after',at,0,600,0)};}
+ only(v,at,['as','on','side','up','turn','far','seconds','wait','after']);if(!has(v,'seconds'))bad(at+' needs seconds');
  const shift=(n,may)=>{if(!has(v,n))return 0;if(!may)bad(at+'.'+n+': not for '+v.as);return signedKey(v,n,at,k.circle?0:-2000,2000);};
  const m={as:v.as,on:shift('on',k.shifts||k.circle),side:shift('side',k.shifts),up:shift('up',k.shifts)};m.turn=has(v,'turn')?signedKey(v,'turn',at,-360,360):k.turn;if(!m.turn&&!k.shifts)bad(at+'.turn must not be 0');
  m.far=flag(v,'far',at,false);if(m.far&&!k.hinge)bad(at+'.far: '+v.as+' has no hinge');
  m.seconds=wholeKey(v,'seconds',at,1,600,4);m.wait=wholeKey(v,'wait',at,0,600,0);m.after=wholeKey(v,'after',at,0,600,0);return m;}
-const movesJson=m=>!m?'':',"moves":{"as":'+q(m.as)+(m.on?',"on":'+m.on:'')+(m.side?',"side":'+m.side:'')+(m.up?',"up":'+m.up:'')+(m.turn!==MOVES[m.as].turn?',"turn":'+m.turn:'')+(m.far?',"far":true':'')+',"seconds":'+m.seconds+(m.wait?',"wait":'+m.wait:'')+(m.after?',"after":'+m.after:'')+'}';
+const movesJson=m=>!m?'':m.path?',"moves":{"as":'+q(m.as)+',"path":'+q(m.path)+',"pace":'+m.pace+(m.level?',"level":true':'')+(m.train?',"train":true':'')+(m.wait?',"wait":'+m.wait:'')+(m.after?',"after":'+m.after:'')+'}':',"moves":{"as":'+q(m.as)+(m.on?',"on":'+m.on:'')+(m.side?',"side":'+m.side:'')+(m.up?',"up":'+m.up:'')+(m.turn!==MOVES[m.as].turn?',"turn":'+m.turn:'')+(m.far?',"far":true':'')+',"seconds":'+m.seconds+(m.wait?',"wait":'+m.wait:'')+(m.after?',"after":'+m.after:'')+'}';
 // What an object (or an old spawn action) places; what: the field with its kind ('asset', 'kind').
 function spawnOf(p,at,what){
  if(!has(p,what)||!has(p,'count')||!has(p,'at'))bad(at+' needs '+what+', count and at');const a={};
@@ -306,7 +308,7 @@ function parseValue(v){
     if(crystal){o.worth=wholeKey(x,'worth',w,1,100,5);o.tint='gold';if(has(x,'tint')){if(!TINTS.some(t=>t[0]===x.tint))bad(w+'.tint: this build knows no such colour');o.tint=x.tint;}}else o.first=flag(x,'first',w,false);}
    else if(typeof x.asset==='string'&&x.asset.startsWith('scenery:')){   // the game's own scenery (mod/scenerykinds.h): the server knows which pieces there are
     only(x,w,['id','asset','at','yaw','lift','tilt','size','shine','moves','name','group']);if(!has(x,'at'))bad(w+' needs at');if(!/^scenery:[a-z0-9_]{3,40}$/.test(x.asset))bad(w+': this build has no '+x.asset);
-    o={id,name:'',group:'',structure:x.asset,at:point(x.at,w+'.at'),yaw:wholeKey(x,'yaw',w,0,359,0),lift:signedKey(x,'lift',w,-500,2000),tilt:signedKey(x,'tilt',w,-90,90)};{const size=wholeKey(x,'size',w,5,3000,100);if(size!==100)o.size=size;}if(has(x,'shine'))o.shine=ident(x.shine,w+'.shine');if(has(x,'moves'))o.moves=moves(x.moves,w+'.moves');}
+    o={id,name:'',group:'',structure:x.asset,at:point(x.at,w+'.at'),yaw:wholeKey(x,'yaw',w,0,359,0),lift:signedKey(x,'lift',w,-500,2000),tilt:signedKey(x,'tilt',w,-90,90)};{const size=wholeKey(x,'size',w,5,3000,100);if(size!==100)o.size=size;}if(has(x,'shine'))o.shine=ident(x.shine,w+'.shine');if(has(x,'moves')){o.moves=moves(x.moves,w+'.moves');if(o.moves.path&&!j.paths.some(p=>p.id===o.moves.path))bad(w+'.moves.path: '+o.moves.path+' does not exist');}}
    else   if(build){only(x,w,['id','asset','at','yaw','name','group']);if(!has(x,'at'))bad(w+' needs at');o={id,name:'',group:'',structure:x.asset,at:point(x.at,w+'.at'),yaw:wholeKey(x,'yaw',w,0,359,0)};}
    else if(VEHICLES.includes(x.asset)){only(x,w,['id','asset','at','yaw','machine','name','group']);if(!has(x,'at'))bad(w+' needs at');o={id,name:'',group:'',vehicle:x.asset,at:point(x.at,w+'.at'),yaw:wholeKey(x,'yaw',w,0,359,0)};
     if(has(x,'machine')){const m=x.machine,q=w+'.machine';only(m,q,['jets','wings','hover','wheels','train','changes']);const k={jets:wholeKey(m,'jets',q,0,100,0),wings:flag(m,'wings',q,false),hover:flag(m,'hover',q,false),wheels:wholeKey(m,'wheels',q,5,80,10),train:wholeKey(m,'train',q,0,20,0),changes:flag(m,'changes',q,false)};if(!plainMachine(k))o.machine=k;}}
@@ -490,7 +492,7 @@ function actionJson(a){
 const authorJson=a=>'{"key":'+q(a.key)+',"name":'+q(a.name)+'}';
 const plainMachine=m=>!m||(!m.jets&&!m.wings&&!m.hover&&!m.train&&m.wheels===10);
 const powered=j=>!!(j.powers&&(j.powers.leap||j.powers.glide||j.powers.size!==100||j.powers.giant||j.powers.strand||j.powers.shove));
-const party=j=>!!(j.powers&&(j.powers.strand||j.powers.shove))||j.objects.some(o=>o.force==='portal')||j.stages.some(s=>s.objectives.some(o=>o.chase));   // mod/jobs.cpp party
+const party=j=>!!(j.powers&&(j.powers.strand||j.powers.shove))||j.objects.some(o=>o.force==='portal'||(o.moves&&o.moves.path))||j.stages.some(s=>s.objectives.some(o=>o.chase));   // mod/jobs.cpp party
 const hasArms=j=>j.objects.some(o=>ARMS.includes(o.cargo));
 const led=o=>!!o&&!!o.options&&(o.options.lead==='ride'||o.options.lead==='boss');
 const isWild=j=>powered(j)||!!j.tar||j.objects.some(led)||j.triggers.some(t=>t.actions.some(led))||j.stages.some(s=>s.objectives.some(o=>o.kind==='outlast'))||j.checkpoints.some(c=>c.gate)||j.objects.some(o=>o.force||!plainMachine(o.machine));   // mod/jobs.cpp wild: only such a job is of format 5

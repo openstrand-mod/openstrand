@@ -77,7 +77,9 @@ puppet::Transform rides(const Motion& m,double metres){
 }
 puppet::Transform place(const Motion& m,const Piece& p,double k){
     if(m.how==How::Still||k==0)return p.at;
-    if(m.how==How::Route)return m.track&&m.track->any()?from(rides(m,k),on(rides(m,0),p.at)):p.at;   // it stands to the route all the way as it does at its beginning
+    if(m.how==How::Route){if(!m.track||!m.track->any())return p.at;
+        auto own=rides(m,0);double far=0;if(m.train){const auto way=m.track->at(0).ahead;for(size_t i=0;i<3;++i)far+=(p.foot[i]-own.position[i])*way[i];for(size_t i=0;i<3;++i)own.position[i]+=way[i]*far;}
+        return from(rides(m,k+far),on(own,p.at));}                     // it stands to the route all the way as it does at its beginning
     const auto f=frame(p.yaw);auto t=p.at;
     if(m.turn){const auto& a=m.axis==Axis::Up?f.up:m.axis==Axis::Ahead?f.ahead:f.right;const auto r=about(a,angle(m,k));const auto c=pivot(m,p,f);
         Vec3 d{};for(size_t i=0;i<3;++i)d[i]=t.position[i]-c[i];

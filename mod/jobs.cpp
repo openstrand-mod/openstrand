@@ -219,8 +219,12 @@ walkkinds::Walks walksOf(const V& v,const std::string& at){
     return g;}
 // How a piece of scenery moves (movekinds.h).
 movekinds::Moves moves(const V& v,const std::string& at){
-    only(v,at,{"as","on","side","up","turn","far","seconds","wait","after"});if(!v.has("as")||!v.get("as").isString()||!v.has("seconds"))bad(at+" needs as and seconds");
+    if(!v.isObject()||!v.has("as")||!v.get("as").isString())bad(at+" needs as");
     movekinds::Moves m;m.as=v.get("as").string();const auto* k=movekinds::find(m.as);if(!k)bad(at+".as: this build knows no \""+m.as+"\"");
+    if(k->how==motion::How::Route){   // along one of the job's paths
+        only(v,at,{"as","path","pace","level","train","wait","after"});if(!v.has("path"))bad(at+" needs a path");
+        m.path=ident(v.get("path"),at+".path");m.pace=whole(v,"pace",at,movekinds::PaceMin,movekinds::PaceMax,movekinds::PaceDefault);m.level=flag(v,"level",at,false);m.train=flag(v,"train",at,false);m.wait=whole(v,"wait",at,0,movekinds::SecondsMost,0);m.after=whole(v,"after",at,0,movekinds::SecondsMost,0);return m;}
+    only(v,at,{"as","on","side","up","turn","far","seconds","wait","after"});if(!v.has("seconds"))bad(at+" needs seconds");
     const bool round=k->how==motion::How::Round,circle=round&&k->axis==motion::Axis::Up;
     auto shift=[&](const char* n,bool may){if(!v.has(n))return 0;if(!may)bad(at+"."+n+": not for "+m.as);return signedWhole(v,n,at,circle?0:-movekinds::ShiftMax,movekinds::ShiftMax);};
     m.on=shift("on",k->shifts||circle);m.side=shift("side",k->shifts);m.up=shift("up",k->shifts);
@@ -297,7 +301,7 @@ double wayBetween(const Job& j,const Point& from,const Point& to){
     for(size_t n=0;n<doors.size();++n){bool nearer=false;for(size_t i=0;i<doors.size();++i)for(size_t k=0;k<doors.size();++k)if(const double w=out[k]+route::ground(doors[k].second,doors[i].first);w<out[i]){out[i]=w;nearer=true;}if(!nearer)break;}
     for(size_t i=0;i<doors.size();++i)best=std::min(best,out[i]+route::ground(doors[i].second,to));
     return best;}
-bool party(const Job& j){for(auto& s:j.stages)for(auto& o:s.objectives)if(!o.chase.empty())return true;return j.powers.party()||portalsOf(j);}
+bool party(const Job& j){for(auto& o:j.objects)if(movekinds::routed(o.moves))return true;for(auto& s:j.stages)for(auto& o:s.objectives)if(!o.chase.empty())return true;return j.powers.party()||portalsOf(j);}
 const Checkpoint* checkpointAt(const Job& j,const Point& p){for(auto& c:j.checkpoints)if(gate::apart(middle(c),p)<1)return &c;return nullptr;}
 bool outlastOf(const Job& j){for(auto& s:j.stages)for(auto& o:s.objectives)if(o.kind==ObjectiveKind::Outlast)return true;return false;}
 double tarLevel(const Job& j,uint64_t ms){
@@ -563,7 +567,8 @@ std::optional<Job> parse(const std::string& s,std::string* why,bool draft){
                     if(crystal){o.worth=whole(x,"worth",w,pickkinds::WorthMin,pickkinds::WorthMax,pickkinds::WorthDefault);o.tint=pickkinds::Tints[0].id;if(x.has("tint")){const V& t=x.get("tint");if(!t.isString()||pickkinds::tint(t.string())<0)bad(w+".tint: this build knows no such colour");o.tint=t.string();}}
                     else o.first=flag(x,"first",w,false);}
                 else if(x.get("asset").isString()&&scenerykinds::is(x.get("asset").string())){
-                    only(x,w,{"id","asset","at","yaw","lift","tilt","size","shine","moves","name","group"});if(!x.has("at"))bad(w+" needs at");if(x.has("moves"))o.moves=moves(x.get("moves"),w+".moves");
+                    only(x,w,{"id","asset","at","yaw","lift","tilt","size","shine","moves","name","group"});if(!x.has("at"))bad(w+" needs at");
+                    if(x.has("moves")){o.moves=moves(x.get("moves"),w+".moves");if(movekinds::routed(o.moves)){bool known=false;for(auto& p:j.paths)known|=p.id==o.moves.path;if(!known&&!draft)bad(w+".moves.path: "+o.moves.path+" does not exist");}}
                     o.structure=x.get("asset").string();if(!scenerykinds::find(o.structure))bad(w+": this build has no "+o.structure);
                     o.spawn.at=point(x.get("at"),w+".at");o.yaw=whole(x,"yaw",w,0,359,0);o.lift=signedWhole(x,"lift",w,scenerykinds::LiftMin,scenerykinds::LiftMax);o.tilt=signedWhole(x,"tilt",w,-scenerykinds::TiltMax,scenerykinds::TiltMax);if(x.has("shine"))o.shine=ident(x.get("shine"),w+".shine");
                     if(x.has("size")){const auto* k=scenerykinds::find(o.structure);o.size=whole(x,"size",w,scenerykinds::SizeMin,scenerykinds::SizeMax,scenerykinds::SizeOwn);if(k->solid())bad(w+".size: only what nothing touches can be of another size");if(o.size>scenerykinds::sizeMost(*k))bad(w+".size: at most 100 m");}}
@@ -792,6 +797,7 @@ std::string whenJson(const When& w){
 // Only what is not as its kind begins, but for how it moves and how long it takes.
 std::string movesJson(const movekinds::Moves& m){
     const auto* k=movekinds::find(m.as);auto i=[](int v){return std::to_string(v);};
+    if(k&&k->how==motion::How::Route)return "{\"as\":"+quote(m.as)+",\"path\":"+quote(m.path)+",\"pace\":"+u(m.pace)+(m.level?",\"level\":true":"")+(m.train?",\"train\":true":"")+(m.wait?",\"wait\":"+u(m.wait):"")+(m.after?",\"after\":"+u(m.after):"")+"}";
     return "{\"as\":"+quote(m.as)+(m.on?",\"on\":"+i(m.on):"")+(m.side?",\"side\":"+i(m.side):"")+(m.up?",\"up\":"+i(m.up):"")+(k&&m.turn!=k->turn?",\"turn\":"+i(m.turn):"")+(m.far?",\"far\":true":"")
         +",\"seconds\":"+u(m.seconds)+(m.wait?",\"wait\":"+u(m.wait):"")+(m.after?",\"after\":"+u(m.after):"")+"}";}
 std::string alsoJson(const Trigger& t){if(t.also.empty())return {};std::string o=",\"also\":[";for(size_t i=0;i<t.also.size();++i)o+=(i?",":"")+whenJson(t.also[i]);return o+"]";}

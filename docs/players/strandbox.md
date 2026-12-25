@@ -185,8 +185,10 @@ What lights itself stays as bright as it is: strands, signs, the rings of a job,
 
 Every piece of scenery can move: a road that carries you over a gorge, a lift, a gate, a beam that sweeps everyone off a bridge.
 
-- **It moves** in the settings of a piece says how: **There and back**, **Like a door**, **Like a drawbridge**, **Round and round**, **Like a mill**, **Like a wheel**. Choose one, and the piece shows you what it does.
+- **It moves** in the settings of a piece says how: **There and back**, **Like a door**, **Like a drawbridge**, **Round and round**, **Like a mill**, **Like a wheel**, **Along a route**. Choose one, and the piece shows you what it does.
 - Then how far, how long it takes, and how long it rests at both ends. **Begins after** lets several of a kind go one after another, like a wave.
+- **Along a route**: a ferry over a gorge, a train, an island on its way. The first point lies ahead of the piece, and the next ones are in your hand: point at the ground and place them. Drag a point to bend the route. Then the speed, whether it goes **Round again**, **Back the same way** or **Stays there** at the end, and
+  **Stays level** for one that must not tip where the route climbs. Choose several pieces before you send them off, or add one later, and they go as one, like a raft; **Like a train** lets each follow the route by itself. The shelf **Moving** has a **Ferry** and a **Train** to begin with.
 - **Whoever stands on it goes with it**, and can walk about on it and jump off. Whoever stands in its way is pushed aside; a quick one throws them.
 - **When it is told.** Choose the piece, point at an area, a checkpoint or a group of enemies and press **C** (Y on a controller): now it moves only when somebody walks in there, or once they are beaten. A gate that opens when somebody comes, a bridge that comes down when the last MULE is
   beaten, a lift that is called. **Stays there** brings it back by itself after a while; otherwise it comes back when it is told again.
@@ -218,7 +220,7 @@ Whoever plays walks up to them and presses **J** (Y on a controller): the pictur
 Under **Walks** you choose what somebody does with their legs. While they are chosen you see them do it.
 
 - **Walks about**: here and there around their place, no further than **How far** says, with a rest now and then.
-- **Walks a route**: from point to point. Choosing it sets a first point ahead of them; move it, and add more with **Patrol point** from the shelf **Enemies** while they are chosen. **At the end of it** they go round again, back the same way, or stay there.
+- **Walks a route**: from point to point. Choosing it sets a first point ahead of them, and the next ones are in your hand: point at the ground and place them, or drag those that are there. **Patrol point** on the shelf **Enemies** adds more later. **At the end of it** they go round again, back the same way, or stay there.
 - **Comes along**: with whoever talked to them, so they need something to say. They go where that player went, round the same corners. Turn round to them and press **J** (Y on a controller) and they wait there; press it again and they come on. Another player can take them over. Drive up to them and they ride along: in the seat beside you and on the back of a truck, or one of them behind you on a trike. They get out when you do.
 - **Sets out** says when it begins: at the start, once somebody has heard them out, or with one of the answers. So a guide leads the way once you have said that you are ready.
 - **Waits for you** makes a guide of somebody who was sent along a route: they stop when whoever sent them falls behind, go on when that one is near again, and hurry when you run close behind them.

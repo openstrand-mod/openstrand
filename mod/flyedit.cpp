@@ -51,6 +51,8 @@ void Hand::hold(const std::string& id){
     if(bar_.empty()){bar_.push_back(id);slot_=0;return;}
     if(once(id)){if(!once(bar_[slot_]))before_=bar_[slot_];}
     bar_[slot_]=id;}
+void Hand::lend(const std::string& id){if(!itemOf(id)||item()==id||bar_.empty())return;if(std::find(bar_.begin(),bar_.end(),id)!=bar_.end()){hold(id);return;}back();lentFor_=item();lent_=id;bar_[slot_]=id;}
+void Hand::back(){if(!lent_.empty())for(auto& b:bar_)if(b==lent_){b=lentFor_;break;}lent_.clear();}
 // A press, and while it is held again and again after a moment.
 bool Hand::pressed(bool now,bool was,Repeat& r,uint64_t t) const {
     if(!now)return false;

@@ -4,7 +4,7 @@ Platforms that go there and back, lifts, doors, drawbridges, beams that sweep ro
 
 ## What it is for the player
 
-1. Place a piece of scenery in the [Strandbox](../players/strandbox.md) and choose how it moves: **Slides**, **Lifts**, **Swings like a door**, **Tips like a drawbridge**, **Turns round**, **Circles**.
+1. Place a piece of scenery in the [Strandbox](../players/strandbox.md) and choose how it moves: **There and back**, **Like a door**, **Like a drawbridge**, **Round and round**, **Like a mill**, **Like a wheel**, **Along a route**.
 2. Set how far, how long it takes, how long it rests at both ends, and whether it moves all the time or only when told.
 3. What is told moves by a trigger, like everything else in a job: somebody walks into an area, a boss is beaten, a time is over.
 
@@ -15,7 +15,8 @@ Whoever stands on a piece goes with it. Everyone in the run sees it at the same 
 - `mod/motion.h` (pure) says where a piece is so long after the run began. A motion is a shift (on, to the side, up, as the piece faces) and a turn about a line (upright, the way it faces, or across that; through its middle or one of its edges).
   - **Slide**: there in so many seconds, a rest, back, a rest, for ever. It sets off and stops gently.
   - **Round**: so many degrees in so many seconds, for ever, about its own middle or a place beside it.
-  - **Told**: it goes there when it is told, and back when it is told; from wherever it is.
+  - **Route**: along one of the job's paths (`mod/track.h`): through its points, round where they turn, at an even pace, slower at its ends. The piece stands to the route all the way as it did at its beginning; it climbs and falls with it, unless it stays level. Several pieces may name the same path: they go as one, with one
+    pace, and what tells one tells all of them (`scenejob::along`, `tell`). With `train` each follows it by itself, as far behind as it stood to the beginning; before the first point and after the last the route goes straight on for that.
   - **Told**: a trigger of the job names it (`{"move": ["o3"]}`). It goes there when it is told; it comes back after its rest, or with no rest when it is told again. Told on its way there it goes on; told on its way back it turns round where it is.
 - Nothing about it is sent while it moves. Every game knows how long the run has gone on, so all of them have it at the same place. That a trigger was set off goes to everyone in the run anyway, and each game tells the piece then: in a convoy, and in a race as well, where
   triggers are otherwise each player's own. The same bridge is down for all of them.

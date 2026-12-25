@@ -100,6 +100,8 @@ private:
     void reindex(size_t from=0);
     std::vector<std::string> known(const std::vector<std::string>&) const;   // those that exist, each once
 };
+// It goes along a route no more, whether it walked it or moved along it: the route is the job's.
+inline void noWay(Object& o){for(auto* k:{"move.route","move.mode"})o.options.erase(k);if(o.options.erase("path"))for(auto* k:{"walks","rest","sets out","guides","moves","movepace","movelevel","movetrain","moverest","moveafter"})o.options.erase(k);}
 // How large a piece of scenery is, percent of what it is by itself (option "scale").
 inline unsigned sizeOf(const Object& o){const auto i=o.options.find("scale");const int n=i==o.options.end()?100:std::atoi(i->second.c_str());return n>0?unsigned(n):100u;}
 float turned(float yaw,float degrees);                    // 0 <= result < 360

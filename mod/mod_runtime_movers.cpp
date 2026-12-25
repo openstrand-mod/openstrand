@@ -22,7 +22,7 @@ bool same(const mod::puppet::Transform& a,const mod::puppet::Transform& b){
 }
 struct Runtime::Movers {
     struct Car { mod::motion::Vec3 floor{};std::string on;std::optional<mod::puppet::Transform> at;unsigned put=0; };   // on, at: one that stands there: on which piece, and where on it; put: how often it had to be put there
-    struct One { mod::movekinds::Moves moves;mod::motion::Motion motion;mod::motion::Piece piece;mod::motion::Told told;mod::puppet::Transform is,was;bool lab=false,known=false,went=false;uint64_t settled=0;double from=0;uint64_t entity=0;std::vector<uint64_t> bodies;
+    struct One { mod::movekinds::Moves moves;std::string way;mod::motion::Motion motion;mod::motion::Piece piece;mod::motion::Told told;mod::puppet::Transform is,was;bool lab=false,known=false,went=false;uint64_t settled=0;double from=0;uint64_t entity=0;std::vector<uint64_t> bodies;
         bool has(uint64_t body) const {return std::find(bodies.begin(),bodies.end(),body)!=bodies.end();} };
     std::map<std::string,One> all;bool carry=true;std::string on;uint64_t tracedAt=0,traceUntil=0;unsigned moved=0;
     std::vector<mod::motion::Vec3> carsAt;std::map<uint64_t,Car> cars;                               // vehicles that stand on one, and how fast it went under them
@@ -43,7 +43,11 @@ void Runtime::moversWant(std::vector<mod::scenery::Want>& wants,const mod::jobs:
     if(!movers)movers=std::make_shared<Movers>();
     auto& v=*movers;const double t=moversTime();
     if(some)for(auto& o:job->objects)if(o.moves.any())if(const auto* k=mod::scenerykinds::find(o.structure)){auto& m=v.all[o.id];const auto& p=o.spawn.at;if(m.lab)continue;
-        if(m.moves!=o.moves){m.moves=o.moves;m.motion=mod::movekinds::motionOf(o.moves);m.told={};}
+        const mod::jobs::Path* way=nullptr;if(mod::movekinds::routed(o.moves))for(auto& r:job->paths)if(r.id==o.moves.path)way=&r;
+        const std::string is=way?std::string(mod::jobs::pathModeName(way->mode))+" "+way->points:std::string();
+        if(m.moves!=o.moves||m.way!=is){m.moves=o.moves;m.way=is;m.motion=mod::movekinds::motionOf(o.moves);m.told={};
+            if(way){std::vector<mod::track::Vec3> l;for(auto& q:way->decoded)l.push_back({q.x,q.z,q.y});using E=mod::track::Ends;using P=mod::jobs::PathMode;
+                m.motion.track=std::make_shared<const mod::track::Track>(l,way->mode==P::Loop?E::Loop:way->mode==P::Once?E::Once:E::Back);}}
         m.piece.foot={p.x,p.z,p.y+o.lift*.1};m.piece.yaw=o.yaw;m.piece.size={k->w*.1,k->d*.1,k->h*.1};}
     for(auto i=v.all.begin();i!=v.all.end();){bool there=i->second.lab;if(some&&!there)for(auto& o:job->objects)there|=o.id==i->first&&o.moves.any();if(there)++i;else i=v.all.erase(i);}
     // What a builder has chosen shows him what it does; the rest waits for the run.

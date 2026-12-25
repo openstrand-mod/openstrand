@@ -1093,13 +1093,28 @@ std::optional<Result> Editor::settingEdit(const std::vector<std::string>& w,uint
             if(value!="own"&&value!=lampkinds::Off&&!lampkinds::colour(value))return refuse("set shine COLOUR, off or own");
             if(!s.change(keep,"",[&](scene::Object& o){if(o.kind==K::Person?value==lampkinds::Off:o.kind!=K::Structure||!scenerykinds::is(o.asset))return;if(value=="own")o.options.erase(k);else o.options[k]=value;}))return done("nothing to change");
             remember();draft_=scenejob::compose(draft_,s.objects());const auto held=selected_;changed();selected_=held;return done(person()?value=="own"?"no light with them":"they carry a light":value=="own"?"as it is by itself":value==lampkinds::Off?"it does not shine":"it shines "+value);}
+        if(k=="moves"&&value=="route"){   // along a route: its first point lies ahead of the piece, to be moved, and more of them placed. What else is chosen goes along with it
+            jobs::Job j=draft_;const auto piece=[&](const std::string& id)->const jobs::Object*{for(auto& o:j.objects)if(o.id==id&&scenerykinds::is(o.structure))return &o;return nullptr;};
+            std::string lead;bool some=false;for(auto& id:keep)if(const auto* o=piece(id);o&&lead.empty()&&movekinds::routed(o->moves))lead=id;
+            if(lead.empty()){for(auto& id:keep)if(lead.empty()&&piece(id))lead=id;
+                if(lead.empty())return refuse("choose a piece of scenery first");
+                const auto* o=piece(lead);const double far=std::clamp(scenerykinds::find(o->structure)->d*.15,12.,60.),a=o->yaw*3.14159265358979/180;
+                jobs::Point to{o->spawn.at.x+far*std::sin(a),o->spawn.at.y,o->spawn.at.z+far*std::cos(a)};if(ground_)if(const auto y=ground_(to.x,to.z,to.y))to.y=*y;
+                std::string why;if(scenejob::patrol(j,lead,to,&why).empty())return refuse(why);some=true;}
+            for(auto& id:keep)if(id!=lead&&piece(id)&&piece(id)->moves.path!=piece(lead)->moves.path){scenejob::along(j,id,lead);some=true;}
+            if(!some)return done("nothing to change");
+            remember();draft_=j;const auto held=selected_;changed();selected_=held;return done("it goes to that point and back: move it, or place more");}
         if(k.rfind("move",0)==0){   // a piece of scenery that moves (movekinds.h): how, how far, how long it takes
-            namespace mk=movekinds;const auto* kind=mk::find(value);const bool first=k=="moves",none=first&&value=="no";if(first&&!kind&&!none)return refuse("set moves slide, door, bridge, round, mill, wheel or no");
-            static const char* const Known[]={"moves","moveon","moveside","moveup","moveturn","movefar","movefor","moverest","moveafter"};if(std::find(std::begin(Known),std::end(Known),k)==std::end(Known)||(!first&&!num))return refuse(k+" N");
-            const bool some=s.change(keep,"",[&](scene::Object& o){const auto* piece=o.kind==K::Structure?scenerykinds::find(o.asset):nullptr;if(!piece)return;
+            namespace mk=movekinds;const auto* kind=mk::find(value);const bool first=k=="moves",none=first&&value=="no";if(first&&!kind&&!none)return refuse("set moves slide, door, bridge, round, mill, wheel, route or no");
+            static const char* const Known[]={"moves","moveon","moveside","moveup","moveturn","movefar","movefor","moverest","moveafter","movepace","movelevel","movetrain"};if(std::find(std::begin(Known),std::end(Known),k)==std::end(Known)||(!first&&!num))return refuse(k+" N");
+            auto those=keep;if(!first){std::set<std::string> ways;for(auto& o:draft_.objects)if(movekinds::routed(o.moves)&&std::find(keep.begin(),keep.end(),o.id)!=keep.end())ways.insert(o.moves.path);   // what goes along one route goes as one
+                for(auto& o:draft_.objects)if(movekinds::routed(o.moves)&&ways.count(o.moves.path)&&std::find(keep.begin(),keep.end(),o.id)==keep.end())those.push_back(o.id);}
+            const bool some=s.change(those,"",[&](scene::Object& o){const auto* piece=o.kind==K::Structure?scenerykinds::find(o.asset):nullptr;if(!piece)return;
                 auto m=mk::read(o.options);if(first){mk::write(o.options,none?mk::Moves{}:mk::fresh(value,piece->d*.1));return;}
-                const auto* as=mk::find(m.as);if(!as)return;const bool circle=as->how==motion::How::Round&&as->axis==motion::Axis::Up;
+                const auto* as=mk::find(m.as);if(!as)return;const bool circle=as->how==motion::How::Round&&as->axis==motion::Axis::Up,route=as->how==motion::How::Route;
                 const int n=int(std::clamp<int64_t>(*num,-100000,100000));const auto shift=std::clamp(n,circle?0:-mk::ShiftMax,mk::ShiftMax);
+                if(k=="movepace"||k=="movelevel"||k=="movetrain"){if(!route)return;if(k=="movelevel")m.level=n!=0;else if(k=="movetrain")m.train=n!=0;else m.pace=unsigned(std::clamp(n,int(mk::PaceMin),int(mk::PaceMax)));mk::write(o.options,m);return;}
+                if(route&&k!="moverest"&&k!="moveafter")return;
                 if(k=="moveon"&&(as->shifts||circle))m.on=shift;else if(k=="moveside"&&as->shifts)m.side=shift;else if(k=="moveup"&&as->shifts)m.up=shift;
                 else if(k=="moveturn"){if(n||as->shifts)m.turn=std::clamp(n,-mk::TurnMax,mk::TurnMax);}else if(k=="movefar"&&as->near!=as->far)m.far=n!=0;
                 else if(k=="movefor")m.seconds=unsigned(std::clamp(n,int(mk::SecondsMin),int(mk::SecondsMost)));else if(k=="moverest")m.wait=unsigned(std::clamp(n,0,int(mk::SecondsMost)));else if(k=="moveafter")m.after=unsigned(std::clamp(n,0,int(mk::SecondsMost)));
@@ -1437,12 +1452,14 @@ std::optional<Result> Editor::sceneEdit(const std::vector<std::string>& w,uint64
             for(size_t i=0;i<made.size()&&made.size()==chosen.size();++i)s.change({made[i]},"",[&](scene::Object& o){const auto l=o.options.find("leads");if(l==o.options.end())return;for(size_t k=0;k<chosen.size();++k)if(chosen[k]==l->second)l->second=made[k];});
             // A copy walks a route of its own beside the first one's.
             const jobs::Point by{to.x-from.x,to.y-from.y,to.z-from.z};
-            s.change(made,"",[&](scene::Object& o){const bool folk=o.kind==scene::Kind::Person;const auto r=o.options.find(folk?"path":"move.route");if((o.kind!=scene::Kind::Enemy&&!folk)||r==o.options.end())return;
+            std::map<std::string,std::string> beside;
+            s.change(made,"",[&](scene::Object& o){const bool own=o.kind!=scene::Kind::Enemy;const auto r=o.options.find(own?"path":"move.route");if((own&&o.kind!=scene::Kind::Person&&o.kind!=scene::Kind::Structure)||r==o.options.end())return;
+                if(const auto had=beside.find(r->second);had!=beside.end()){r->second=had->second;return;}
                 std::set<std::string> ids;for(auto& x:draft_.paths)ids.insert(x.id);for(auto& x:routes)ids.insert(x.id);
                 for(auto& p:draft_.paths)if(p.id==r->second&&draft_.paths.size()+routes.size()<jobs::PathsMax){jobs::Path c=p;auto l=p.decoded;for(auto& q:l){q.x+=by.x;q.y+=by.y;q.z+=by.z;}
                     c.id.clear();for(unsigned k=1;c.id.empty();++k)if(!ids.count("r"+std::to_string(k)+scene::tail()))c.id="r"+std::to_string(k)+scene::tail();
-                    if(scenejob::setRoute(c,l)){routes.push_back(c);r->second=c.id;return;}}
-                if(folk)for(auto* k:{"path","walks","rest","sets out","guides"})o.options.erase(k);else for(auto* k:{"move.route","move.mode"})o.options.erase(k);});}
+                    if(scenejob::setRoute(c,l)){routes.push_back(c);beside[r->second]=c.id;r->second=c.id;return;}}
+                scene::noWay(o);});}
         else if(v=="row"){using K=scene::Kind;const std::string first=chosen.front();if(chosen.size()>1)s.remove(std::vector<std::string>(chosen.begin()+1,chosen.end()));
             const scene::Object one=*s.find(first);const auto to=at(0);const jobs::Point by{to.x-one.at.x,to.y-one.at.y,to.z-one.at.z};
             const size_t gone=chosen.size()-1;size_t room=jobs::ObjectsMax-std::min(jobs::ObjectsMax,draft_.objects.size()-(one.kind==K::Area||one.kind==K::Checkpoint?0:gone));
@@ -1455,7 +1472,7 @@ std::optional<Result> Editor::sceneEdit(const std::vector<std::string>& w,uint64
             const bool full=k>room+1;k=std::min(k,room+1);if(k<2)return refuse("there is no room for more of these in this job");
             std::vector<std::string> ids{first};s.change({first},"",[](scene::Object& o){o.group.clear();});
             for(size_t i=1;i<k;++i){const double t=double(i)/double(k-1);const auto made=s.copy({first},{by.x*t,by.y*t,by.z*t});if(made.empty())break;ids.push_back(made.front());}
-            s.change(std::vector<std::string>(ids.begin()+1,ids.end()),"",[&](scene::Object& o){for(auto* k:{"move.route","move.mode"})o.options.erase(k);if(o.options.erase("path"))for(auto* k:{"walks","rest","sets out","guides"})o.options.erase(k);});
+            s.change(std::vector<std::string>(ids.begin()+1,ids.end()),"",[&](scene::Object& o){scene::noWay(o);});
             size_t cp=0;if(one.kind==K::Checkpoint&&(one.name.empty()||one.name.rfind("CP ",0)==0))for(auto& id:ids){if(!cp){for(auto& c:draft_.checkpoints)if(++cp&&c.id==first)break;}else s.change({id},"",[&](scene::Object& o){o.name="CP "+std::to_string(++cp);});}
             settle(ids);s.select("");for(auto& id:ids)s.select(id,true);changedAny=true;what=std::to_string(ids.size())+" in a row"+(full?": the job has no room for more":"");}
         else if(v=="del"){std::vector<std::string> l;for(auto& id:chosen)if(id!="start")l.push_back(id);

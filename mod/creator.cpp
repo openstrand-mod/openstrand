@@ -198,6 +198,8 @@ std::vector<Kind>& table(){
             {"scene:trench","Trench","A line of trench with dead soldiers and a gun.","",Trench,Mint,"Scenes"},
             {"scene:square","Bombed square","Broken house fronts, rubble, and soldiers in it.","",Ruin,Mint,"Scenes"},
             {"scene:platform","Platform","A slab of road that carries you across and comes back.","New",Floor,Sky,"Moving"},
+            {"scene:ferry","Ferry","A raft that goes along a route and comes back. Move the points of its route, or place more.","New",Route,Sky,"Moving"},
+            {"scene:train","Train","A lorry and four wagons that go round and round. Jump on.","New",Truck,Sky,"Moving"},
             {"scene:lift","Lift","Twelve metres up, a rest, and down again.","New",Lift,Sky,"Moving"},
             {"scene:gate","Gate","A wall whose middle sinks into the ground when somebody walks up to it, and closes behind them.","New",Gate,Sky,"Moving"},
             {"scene:bridge","Drawbridge","Two halves that tip up together. Whoever is late slides off.","New",Bridge,Sky,"Moving"},
@@ -222,7 +224,7 @@ std::vector<Kind>& table(){
             k.push_back({"do:light "+id,c.title,c.what,"",uint16_t(id=="night"||id=="dark"?Moon:id=="evening"||id=="dawn"?Sun:id=="alarm"?Warn:id=="frost"?Crystal:Cloud),0xff000000u|part(q[2])<<16|part(q[1])<<8|part(q[0]),"Light"});}
         for(auto s:{"Enemies","BTs","War machines","Bosses"})for(size_t i=0;i<assets::count();++i){const auto a=assets::at(i);const auto t=assets::shown(a.name);
             if(a.refused.empty()&&std::string(t.shelf)==s)add(a.name,t.title?t.title:a.name,s,*s=='E'?Coral:s[1]=='T'?Violet:*s=='W'?Rose:Blood);}
-        for(size_t i=0;i<k.size();++i)if(k[i].id=="mule"){k.insert(k.begin()+long(i),{"patrol","Patrol point","Choose an enemy or a person, then place where they should walk.","",Route,Coral,"Enemies"});break;}
+        for(size_t i=0;i<k.size();++i)if(k[i].id=="mule"){k.insert(k.begin()+long(i),{"patrol","Patrol point","Choose an enemy, a person or a piece of scenery, then place where it should go.","",Route,Coral,"Enemies"});break;}
         return k;}();
     return v;}
 }
@@ -371,6 +373,10 @@ std::vector<Part> scene(const std::string& id){
     // ---- What moves (movekinds.h). As it is here, it moves all the time; only the gate waits for somebody.
     auto moves=[&](const char* piece,double ahead,double aside,int turn,int lift,const char* how,std::vector<std::string> then,bool level=false){then.insert(then.begin(),std::string("set moves ")+how);v.push_back({std::string(scenerykinds::Prefix)+piece,ahead,aside,std::move(then),turn,lift,level});};
     if(id=="platform")moves(Slab,0,0,0,25,"slide",{"set moveon 140","set movefor 6","set moverest 3"});
+    // Along a route: the first piece gets it by its points, whatever goes along with that one takes it over.
+    else if(id=="ferry"){v.push_back({std::string(scenerykinds::Prefix)+Slab,0,0,{},0,8,true});who("patrol",34,9,{});who("patrol",70,-7,{});who("patrol",104,0,{"sel @0","set moverest 4"});v.push_back({"scenery:assh_lght_b109_c001",-4,4,{"seladd @0","set moves route"},200,12,true});}
+    else if(id=="train"){v.push_back({"scenery:assh_vhcl_p011",0,0,{},90,3});for(auto [a,b]:{std::pair{38,0},{64,26},{38,52},{-46,52},{-72,26},{-46,0}})who("patrol",a,b,{});
+        for(int i=0;i<4;++i)v.push_back({"scenery:assh_cntn_b101_c00"+std::to_string(i+1),-8.4-i*6.9,0,{"seladd @0","set moves route"},90,3});v.back().then.insert(v.back().then.end(),{"set movetrain 1","set movepace 60","set route loop"});}
     else if(id=="lift")moves(Slab,0,0,0,2,"slide",{"set moveon 0","set moveup 120","set movefor 6","set moverest 4"});
     else if(id=="stones")for(int i=0;i<6;++i)moves(Stone,i*5.2,0,0,12,"slide",{"set moveon 0","set moveup -30","set movefor 2","set moverest 3","set moveafter "+std::to_string(i)},true);
     else if(id=="gate"){moves(Panel,0,0,180,0,"slide",{"set moveon 0","set moveup -64","set movefor 3","set moverest 8"},true);for(int s:{-1,1})v.push_back({std::string(scenerykinds::Prefix)+Panel,0,s*6.1,{},180,0,true});v.push_back({"area",-7,0,{"set size 9","link @0"}});}
@@ -631,6 +637,15 @@ void moveRows(Rows& r,const jobs::Job& j,const scene::Object& o){
         char b[24];std::snprintf(b,sizeof b,lo?"%+.1f m":"%.1f m",dm*.1);auto& l=r.v.back().look;l.value=dm?b:zero;l.part=lo?std::clamp(.5f+float(dm)/800.f,0.f,1.f):std::min(1.f,float(dm)/400.f);};
     const auto after=[&](const char* label,const char* key,unsigned s,const char* zero,const char* help){r.number(label,key,int(s),0,int(mk::SecondsMost)," s",help,s>=60?30:s>=20?5:1,s>0);if(!s)r.v.back().look.value=zero;};
     const bool round=mk::round(m),told=!scenejob::tellers(j,o.id).empty();
+    const auto when=[&]{after("Begins after","moveafter",m.after,"At once",told?"So long after it is told to.":"Several of a kind, each a little later than the one before: a wave.");
+        Setting s;s.look.label="Moves when";s.look.value=told?"Told to":"All the time";s.look.changed=told;s.help=told?"By what it is linked with: the lines show it. Link it again to take that away.":"Choose it, point at an area, a checkpoint or enemies and link them: then it moves when somebody gets there, or once they are beaten.";r.v.push_back(s);};
+    if(k->how==motion::How::Route){std::string mode="loop";for(auto& p:j.paths)if(p.id==m.path)mode=jobs::pathModeName(p.mode);
+        r.number("Speed","movepace",int(m.pace),int(mk::PaceMin),int(mk::PaceMax),"","A ferry takes its time, a train does not. Quick ones throw whoever they hit.",m.pace>=200?50:m.pace>=80?20:m.pace>=30?10:5,m.pace!=mk::PaceDefault);r.v.back().look.value=std::to_string(std::lround(m.pace*.36))+" km/h";
+        r.choice("At the end of it","route",mode,{{"loop","Round again"},{"pingpong","Back the same way"},{"once","Stays there"}},"What it does when it has come to the end of its route.",mode!="pingpong");
+        if(mode=="pingpong")after("Rests at both ends","moverest",m.wait,"Not at all","Time to get on and off.");
+        r.toggle("Stays level","movelevel",m.level,"It does not tip where its route climbs or falls: a ferry, a cable car.",m.level);
+        {bool more=false;for(auto& x:j.objects)more|=x.id!=o.id&&movekinds::routed(x.moves)&&x.moves.path==m.path;if(more)r.toggle("Like a train","movetrain",m.train,"Each piece follows the route by itself, like the cars of a train. Off: all of them go as one, like a raft.",m.train);}
+        when();return;}
     if(k->shifts){far("Forward","moveon",m.on,-mk::ShiftMax,"Not at all","How far it goes the way it faces. Less than 0: backwards.");far("To the right","moveside",m.side,-mk::ShiftMax,"Not at all","As it faces. Less than 0: to the left.");
         far("Up","moveup",m.up,-mk::ShiftMax,"Not at all","A lift, or a wall that sinks into the ground: less than 0.");r.number("Turns on the way","moveturn",m.turn,-mk::TurnMax,mk::TurnMax,"\xc2\xb0","How far it has turned when it is there.",15,m.turn!=0);}
     else if(!round){r.number("Opens","moveturn",m.turn,-mk::TurnMax,mk::TurnMax,"\xc2\xb0","How far. Less than 0: the other way.",15);{auto& q=r.v.back();if(m.turn>0&&m.turn<=15)q.less="set moveturn -15";else if(m.turn<0&&m.turn>=-15)q.more="set moveturn 15";}const bool door=k->near==motion::Hinge::Left;
@@ -640,8 +655,7 @@ void moveRows(Rows& r,const jobs::Job& j,const scene::Object& o){
     r.number(round?"A round takes":"One way takes","movefor",int(m.seconds),int(mk::SecondsMin),int(mk::SecondsMost)," s","Quick ones throw whoever they hit.",m.seconds>=60?30:m.seconds>=20?5:1);
     if(!round)after(told?"Stays there":"Rests at both ends","moverest",m.wait,told?"Until told again":"Not at all",told?"Then it comes back by itself.":"Time to get on and off.");
     else if(told)after("Goes on for","moverest",m.wait,"Until told again","So long after somebody told it to.");
-    after("Begins after","moveafter",m.after,"At once",told?"So long after it is told to.":"Several of a kind, each a little later than the one before: a wave.");
-    {Setting s;s.look.label="Moves when";s.look.value=told?"Told to":"All the time";s.look.changed=told;s.help=told?"By what it is linked with: the lines show it. Link it again to take that away.":"Choose it, point at an area, a checkpoint or enemies and link them: then it moves when somebody gets there, or once they are beaten.";r.v.push_back(s);}}
+    when();}
 // The light of the world: of the whole job, or from a place on.
 void lightRow(Rows& r,const jobs::Job& j,const std::string& source){
     const std::string now=scenejob::lightAt(j,source);const auto* l=lightkinds::find(now);std::vector<std::pair<std::string,std::string>> v{{"none",source.empty()?"As it is":"No change"}};

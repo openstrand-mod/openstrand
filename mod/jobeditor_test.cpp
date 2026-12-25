@@ -528,6 +528,21 @@ int main(){
        assert(go("link "+foe));assert(go("link "+area));assert(!piece().moves.told);assert(d.valid());assert(go("link "+area));assert(piece().moves.told);assert(go("sel "+area));assert(go("del"));assert(!piece().moves.told);assert(d.valid());   // its area gone: nothing says so any more
        assert(go("undo")&&piece().moves.told&&go("sel "+id)&&go("set moves no")&&!piece().moves.any()&&scenejob::tellers(d.draft(),id).empty()&&d.valid()&&!go("link "+area));
        assert(go("sel "+area)&&go("del")&&go("sel "+foe)&&go("del")&&go("sel "+id));assert(jobs::formatOf(d.draft())==jobs::FormatPlain);(void)rest;}
+      {   // along a route: its first point lies ahead of the piece, more are placed; what goes along together has one route, one speed and is told together; a copy has a route of its own; the last one that stays takes it away
+       jobeditor::Editor r;auto run=[&](const std::string& l){return r.apply(l,at(0,0),0).ok;};const auto one=[&](const std::string& id)->const jobs::Object&{for(auto& o:r.draft().objects)if(o.id==id)return o;return r.draft().objects.at(0);};
+       assert(run("new")&&run("put checkpoint 5 10 5")&&run("put scenery:mnmd_tent_p017 70 10 30 90"));const auto a=r.draft().objects.back().id;const auto& ways=r.draft().paths;
+       assert(run("set moves route")&&one(a).moves.as=="route"&&ways.size()==1&&one(a).moves.path==ways[0].id&&one(a).moves.wait==3&&one(a).moves.pace==movekinds::PaceDefault);
+       assert(ways[0].mode==jobs::PathMode::Pingpong&&ways[0].decoded.size()==2&&ways[0].decoded[0].x==70&&ways[0].decoded[1].x>=82&&std::fabs(ways[0].decoded[1].z-30)<.1&&r.valid()&&jobs::formatOf(r.draft())==jobs::Format);
+       assert(run("set movepace 9000")&&one(a).moves.pace==movekinds::PaceMax&&run("set movelevel 1")&&one(a).moves.level&&run("set moverest 0")&&run("set moveafter 4")&&one(a).moves.after==4&&run("set route loop")&&ways[0].mode==jobs::PathMode::Loop);
+       {const auto was=one(a).moves;run("set moveturn 40");run("set movefor 9");run("set moveon 50");assert(one(a).moves==was);}
+       assert(run("sel "+a)&&run("put patrol 120 10 60")&&ways[0].decoded.size()==3&&r.valid());{jobeditor::Editor y;std::string why;assert(y.load(r.document(),&why)&&y.document()==r.document()&&y.things()==r.things());}
+       assert(run("sel "+a)&&run("moveto 60 10 20")&&ways[0].decoded[0].x==60&&ways[0].decoded[1].x>=82);
+       assert(run("put scenery:mnmd_tent_p002 64 10 24"));const auto b=r.draft().objects.back().id;assert(run("set moves slide")&&run("seladd "+a)&&run("set moves route")&&ways.size()==1&&one(b).moves==one(a).moves);
+       assert(run("sel "+b)&&run("set movepace 20")&&one(a).moves.pace==20&&one(b).moves.pace==20&&run("set movetrain 1")&&one(a).moves.train&&one(b).moves.train&&r.valid());
+       assert(run("put area 5 10 60"));const auto area=r.draft().areas.back().id;assert(run("link "+b)&&one(a).moves.told&&one(b).moves.told&&scenejob::brings(r.draft(),area,a)&&r.valid()&&run("link "+a)&&!one(a).moves.told&&!one(b).moves.told&&r.draft().triggers.empty());
+       assert(run("link "+a)&&run("put scenery:mnmd_tent_p002 56 10 24"));const auto c=r.draft().objects.back().id;assert(run("seladd "+a)&&run("set moves route")&&one(c).moves.told&&one(c).moves==one(a).moves&&r.valid());
+       assert(run("sel "+a)&&run("seladd "+b)&&run("dup 200 10 100")&&ways.size()==2);{const auto l=r.selected();assert(l.size()==2&&one(l[0]).moves.path==ways[1].id&&one(l[1]).moves.path==ways[1].id&&std::fabs(ways[1].decoded[1].x-ways[0].decoded[1].x-(ways[1].decoded[0].x-ways[0].decoded[0].x))<.2&&r.valid());}
+       assert(run("del")&&ways.size()==1&&run("sel "+a)&&run("set moves no")&&ways.size()==1&&one(b).moves.any()&&run("sel "+b)&&run("seladd "+c)&&run("set moves door")&&ways.empty()&&one(b).moves.as=="door"&&r.valid());}
       jobeditor::Editor y;std::string why;assert(y.load(d.document(),&why)&&y.things()==d.things());
       assert(go("put shelter 90 10 30")&&!go("set lift 5",9)==false&&last().lift==0);   // only scenery is raised
       // On a slope it is sunk until no corner hangs over the ground, there and where it goes, until its height is set by hand; over an edge it is not.

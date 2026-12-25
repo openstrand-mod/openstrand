@@ -103,5 +103,10 @@ int main(){
         const double half=m.track->length()/2,up=double(place(m,slab,half).rotation[8]);m.level=true;const auto flat=place(m,slab,half);CHECK(up<.95&&near(flat.rotation[8],1,1e-4)&&flat.position[2]>25&&near(yawOf(flat),yawOf(slab.at),1e-2));
         const auto end=place(m,slab,m.track->length());CHECK(at(end,Vec3{300+slab.at.position[0],slab.at.position[1],60+slab.at.position[2]},.1)&&at(place(m,slab,along(m,1000*2*(m.track->length()/10+2+3))),slab.at.position,.5));
         m.told=true;CHECK(along(m,50)==0&&along(m,50,tell(m,40,{}))>50&&tell(m,60,tell(m,40,{})).since==40&&along(m,41,tell(m,40,{}))>0);m.track.reset();CHECK(along(m,50,tell(m,40,{}))==0&&at(place(m,slab,30),slab.at.position));}
+    {   // like a train: what stands behind another follows it round the bend, exactly where that one was; as one with it, it swings out there
+        Motion m;m.how=How::Route;m.train=true;m.track=std::make_shared<const track::Track>(std::vector<track::Vec3>{{0,0,0},{0,100,0},{100,100,20},{200,100,20}},track::Ends::Once);
+        const auto lead=piece({0,0,2},0),car=piece({0,-20,2},0);const double end=m.track->length();double most=0;CHECK(at(place(m,car,0),car.at.position));
+        for(double k=20;k<=end;k+=5){const auto a=place(m,car,k),b=place(m,lead,k-20);CHECK(at(a,b.position,.3));for(size_t i=0;i<9;++i)CHECK(near(a.rotation[i],b.rotation[i],.02));}
+        m.train=false;for(double k=20;k<=end;k+=5){const auto a=place(m,car,k),b=place(m,lead,k-20);most=std::max(most,std::hypot(a.position[0]-b.position[0],a.position[1]-b.position[1]));}CHECK(most>5&&at(place(m,car,10),Vec3{car.at.position[0],car.at.position[1]+10,car.at.position[2]},1.5));}
     if(failures)return 1;
     std::puts("PASS: scenery that moves, and who stands on it");return 0;}

@@ -26,12 +26,10 @@ public:
     double length() const {return any()?far_.back():0;}
     Ends ends() const {return ends_;}
     struct At { Vec3 at{},ahead{0,1,0}; };
-    // So many metres along it, and which way it leads there.
+    // So many metres along it, and which way it leads there. Before its beginning and after its end it goes straight on, for what comes behind or goes ahead.
     At at(double m) const {
         At o;if(!any())return o;
-        const double l=length();if(ends_==Ends::Loop){m=std::fmod(m,l);if(m<0)m+=l;}else m=std::clamp(m,0.,l);
-        const size_t i=std::clamp<size_t>(size_t(std::upper_bound(far_.begin(),far_.end(),m)-far_.begin()),1,far_.size()-1);const auto &a=points_[i-1],&b=points_[i];const double w=far_[i]-far_[i-1],u=w>0?(m-far_[i-1])/w:0;
-        for(size_t k=0;k<3;++k)o.at[k]=a[k]+(b[k]-a[k])*u;
+        o.at=place(m);
         // Its way as an even mean of what lies a little before and after: nothing jerks round at a corner.
         const auto x=place(m-2.5),y=place(m+2.5);Vec3 d{y[0]-x[0],y[1]-x[1],y[2]-x[2]};const double n=std::sqrt(d[0]*d[0]+d[1]*d[1]+d[2]*d[2]);if(n>1e-6)for(size_t k=0;k<3;++k)o.ahead[k]=d[k]/n;
         return o;}
