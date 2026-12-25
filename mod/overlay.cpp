@@ -35,6 +35,16 @@ std::array<double,3> project(const Camera& c,const Vec3& p,double w,double h){
     const double f=w/2/std::tan(double(c.fov)*3.14159265358979/360);
     return {w/2+(z>0?x/z*f:0),h/2-(z>0?y/z*f:0),z};
 }
+std::optional<Pointer> pointer(const Camera& c,const Vec3& p,double w,double h){
+    const auto s=project(c,p,w,h);if(s[2]>.25&&s[0]>w*.03&&s[0]<w*.97&&s[1]>h*.04&&s[1]<h*.95)return std::nullopt;
+    const double dx=p[0]-c.at[0],dy=p[1]-c.at[1],dz=p[2]-c.at[2];const auto& r=c.rotation;
+    double x=dx*r[0]+dy*r[1]+dz*r[2],y=-(dx*r[6]+dy*r[7]+dz*r[8]);
+#ifndef MUTANT_ARENA_POINTER_BEHIND
+    y+=std::max(0.,-s[2]);
+#endif
+    const double n=std::hypot(x,y);if(n<1e-6){x=0;y=1;}else{x/=n;y/=n;}
+    const double across=w*.42,down=h*.25,t=1/std::hypot(x/across,y/down);
+    return Pointer{w/2+x*t,h*.53+y*t,x,y};}
 Cover::Cover(const Camera& c,double w,double h){
     const double f=w/2/std::tan(double(c.fov)*3.14159265358979/360);
     for(auto& p:c.solid){

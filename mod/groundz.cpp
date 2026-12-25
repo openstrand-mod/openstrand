@@ -72,6 +72,14 @@ std::optional<double> landOf(const std::vector<Hit>& hits){
 }
 }
 std::optional<double> landAt(const RayCast& ray,uint32_t layer,double x,double y,double z){const auto hits=column(ray,layer,x,y,z);return hits?landOf(*hits):std::nullopt;}
+std::optional<Reach> reachAt(const RayCast& ray,uint32_t layer,double x,double y,double z){
+    const auto hits=column(ray,layer,x,y,z);if(!hits)return std::nullopt;
+    double low=1e18,high=-1e18;for(const auto& h:*hits)if(std::isfinite(h.at[2])){low=std::min(low,h.at[2]);high=std::max(high,h.at[2]);}
+    if(low>high)return std::nullopt;
+    return Reach{landOf(*hits).value_or(low),high};}
+bool freeOf(const RayCast& ray,uint32_t layer,const Vec3& from,const Vec3& to){
+    const auto hits=ray?ray(from,to,layer):std::nullopt;if(hits)for(const auto& h:*hits)if(h.layer!=LandLayer&&h.layer!=NoLayer)return false;
+    return true;}
 Ground floorOn(const RayCast& ray,uint32_t layer,double x,double y,double z){
     const auto hits=column(ray,layer,x,y,z);if(!hits)return floorAt(placesOf(ray,layer),x,y,z);
 #ifndef MUTANT_GROUNDZ_HILL

@@ -504,11 +504,27 @@ double overLand(double x,double z,double height,double radius,const Land& ground
     double up=0;
     for(int i=0;i<=8;++i){const double a=i*3.14159265358979/4,r=i<8?radius*.9:0;if(const auto g=ground(x+r*std::sin(a),z+r*std::cos(a)))up=std::max(up,*g+.5-height);}
     return std::min(up,12.);}
-Lie lie(const std::vector<Part>& parts,const jobs::Point& at,double heading,const Land& land,double most){
+Lie lie(const std::vector<Part>& parts,const jobs::Point& at,double heading,const Land& land,const Built& built,double most){
+    constexpr double Head=2.5,Perch=6,Porch=20;                             // so much air over it is no roof; so high up on something nobody gets to it; as far as he takes the roof over himself for granted
+    constexpr double Before=60;                                             // what stands farther away than that on the way to the first goal is part of the way
     Lie l;l.heading=heading;double ride=0,near=-1e18,high=-1e18;bool low=false;
+    const auto over=built.reach?built.reach(at.x,at.z):std::nullopt;const bool porch=over&&over->top>at.y+Head;
+    [[maybe_unused]] const auto shut=[&](const Part& p,const jobs::Point& on,double tall){
+        if(!built.reach||p.what.empty()||(porch&&std::hypot(on.x-at.x,on.z-at.z)<=Porch))return false;
+        const auto c=built.reach(on.x,on.z);if(!c)return false;
+        if(p.level)return c->top>at.y+tall+Head;
+        if(c->top<=c->land+Head)return false;                                // open ground
+        const double floor=land(on.x,on.z).value_or(c->land);
+        return c->top>floor+tall+Head||(floor>c->land+Perch&&floor>at.y+Perch);};
+    jobs::Point eye=at;const Part* goal=nullptr;
     for(auto& p:parts){
-        if(!p.level&&!p.apart)continue;
         const auto on=spot(p,at,heading);const auto* k=scenerykinds::find(p.what);
+        if(p.what=="start")eye=on;else if(!goal&&(p.what==scene::Gate||p.what=="checkpoint"||p.what=="finish"))goal=&p;
+#ifndef MUTANT_FLYEDIT_ROOM_BUILT
+        l.shut+=shut(p,on,p.lift*.1+(k?k->h*.1:0));
+#endif
+        if(l.up-Lie::Bears+2*l.shut>most)return l;
+        if(!p.level&&!p.apart)continue;
         if(p.apart){if(const auto g=land(on.x,on.z)){l.apart=l.apart?std::min(*l.apart,*g):*g;high=std::max(high,*g);}continue;}
         if(!k){if(const auto g=land(on.x,on.z))l.in=std::max(l.in,*g-at.y-(p.what=="patrol"?ride:p.lift*.1));continue;}   // a route is as high as what goes along it
         ride=p.lift*.1;const double a=facing(p,heading)*3.14159265358979/180,c=std::cos(a),s=std::sin(a),top=at.y+p.lift*.1+k->h*.1;
@@ -516,24 +532,34 @@ Lie lie(const std::vector<Part>& parts,const jobs::Point& at,double heading,cons
             if(g&&p.lift>=100)l.in=std::max(l.in,*g-at.y-ride);
             else if(g){l.up=std::max(l.up,*g+.25-top);if(p.lift<=10){low=true;near=std::max(near,*g);}}}
         if(l.up-Lie::Bears>most)return l;}
+#ifndef MUTANT_FLYEDIT_ROOM_SIGHT
+    if(built.free&&(goal||porch)){
+        const double h=heading*3.14159265358979/180;jobs::Point to{eye.x+Before*std::sin(h),eye.y,eye.z+Before*std::cos(h)};
+        if(goal){to=spot(*goal,at,heading);if(!goal->level)to.y=land(to.x,to.z).value_or(at.y);to.y+=std::max(2.,goal->lift*.1);}
+        eye.y+=1.7;const double far=std::max(1.,std::hypot(to.x-eye.x,to.z-eye.z)/Before);to={eye.x+(to.x-eye.x)/far,eye.y+(to.y-eye.y)/far,eye.z+(to.z-eye.z)/far};
+        l.unseen=goal&&!built.free(eye,to);
+        constexpr int Looks=6;const auto on=[&](int i){return jobs::Point{eye.x+(to.x-eye.x)*i/Looks,eye.y,eye.z+(to.z-eye.z)*i/Looks};};
+        if(porch&&!built.free(eye,on(Looks/2)))l.under=1;                      // a wall: no way out there
+        else if(porch)for(int i=1;i<=Looks;++i){const auto w=on(i);if(const auto c=built.reach(w.x,w.z);c&&c->top>c->land+Head&&c->top>land(w.x,w.z).value_or(c->land)+Head)l.under+=1./Looks;}}
+#endif
     if(low)l.step=std::max(0.,at.y-near);
     if(l.apart)l.rise=high-*l.apart;
     return l;}
 void Room::begin(std::vector<Part> parts,const jobs::Point& at,double heading,bool turns){
     parts_=std::move(parts);at_=at;heading_=heading;try_=0;turns_=false;
 #ifndef MUTANT_FLYEDIT_ROOM_NONE
-    if(turns)for(auto& p:parts_)turns_|=p.level||p.apart;
+    turns_=turns;
 #endif
 }
-bool Room::step(const Land& land,const std::function<bool()>& more){
+bool Room::step(const Land& land,const std::function<bool()>& more,const Built& built){
     constexpr int Tries=24,Turn=15;
     while(try_>=0){
-        const int by=(try_+1)/2*Turn*(try_&1?1:-1);const auto l=lie(parts_,at_,heading_+by,land,try_?least_:1e18);const double steep=l.steep();
+        const int by=(try_+1)/2*Turn*(try_&1?1:-1);const auto l=lie(parts_,at_,heading_+by,land,built,try_?least_:1e18);const double steep=l.steep();
         if(!try_||steep<=0||steep<least_-.01){best_=l;least_=steep;}
         if(steep<=0||!turns_||++try_==Tries)try_=-1;
         else if(!more())return false;}
     return true;}
-Lie room(const std::vector<Part>& parts,const jobs::Point& at,double heading,const Land& land){Room r;r.begin(parts,at,heading);r.step(land,[]{return true;});return r.found();}
+Lie room(const std::vector<Part>& parts,const jobs::Point& at,double heading,const Land& land,const Built& built){Room r;r.begin(parts,at,heading);r.step(land,[]{return true;},built);return r.found();}
 std::vector<std::string> lines(const Part& p,const jobs::Point& on,double heading){
     char b[200];std::snprintf(b,sizeof b,"put %s %.2f %.2f %.2f",p.what.c_str(),on.x,on.y,on.z);std::vector<std::string> v{b};
     if(p.what==shotkinds::Asset){std::snprintf(b,sizeof b,"put camera %.2f %.2f %.2f %d",on.x,on.y+p.lift*.1,on.z,facing(p,heading));return {b};}   // its height is its own

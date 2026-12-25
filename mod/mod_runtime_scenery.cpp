@@ -57,7 +57,7 @@ constexpr double LetDownMetres=2.5;              // from here on a floor that go
                 const auto look=mod::flycam::forward(flycamView);const double looks=std::atan2(double(look[0]),double(look[1]))*180/3.14159265358979;size_t n=0;auto& lies=sceneryLie;
                 if(const auto& item=flyHand->item();lies.of!=item||(lies.room.done()&&now>=lies.at+400)){if(lies.of!=item){lies.turn=lies.up=0;lies.apart.reset();}
                     lies.of=item;lies.at=now;lies.looks=looks;lies.on=flyAim.at;lies.room.begin(mod::creator::parts(item),flyAim.at,looks,mod::creator::whole(item));}
-                if(const uint64_t from=mod::nowUs();!lies.room.done()&&lies.room.step(flyGround(lies.on.y),[&]{return mod::nowUs()-from<2500;})){   // no longer a step than that: he sees every one of them
+                if(const uint64_t from=mod::nowUs();!lies.room.done()&&lies.room.step(flyGround(lies.on.y),[&]{return mod::nowUs()-from<2500;},flyBuilt(lies.on.y))){   // no longer a step than that: he sees every one of them
                     const auto& l=lies.room.found();lies.turn=l.heading-lies.looks;lies.up=std::min(l.up,8.);lies.apart.reset();if(l.apart)lies.apart=*l.apart-lies.on.y;}
                 const double h=looks+lies.turn;
                 for(auto& part:mod::creator::parts(flyHand->item()))if(const auto* k=mod::scenerykinds::find(part.what)){auto on=mod::creator::spot(part,flyAim.at,h);

@@ -65,6 +65,11 @@ Ground floorAt(const Cast&,double x,double y,double z);
 // The land itself there, the highest of its faces up to LandUpM over z, whatever stands on it or lies in it. nullopt: not loaded, or no layers are read.
 constexpr double LandUpM=400;
 std::optional<double> landAt(const RayCast&,uint32_t layer,double x,double y,double z);
+// The land there and how high whatever stands on it reaches (a roof, the top of a rock; the land where nothing does); and whether nothing but the land is between two places. Where the land has a hole (the way down into a
+// distribution centre, live 2026-12-26) the lowest face there is stands for it.
+struct Reach { double land=0,top=0; };
+std::optional<Reach> reachAt(const RayCast&,uint32_t layer,double x,double y,double z);
+bool freeOf(const RayCast&,uint32_t layer,const Vec3& from,const Vec3& to);
 // The floor where the height is only a guess (a part of a ready job further along, the edge of a ring): as floorAt, but never inside the hill. A rock that
 // is buried there has faces too, and the space between them passed for a room (live 2026-12-26: a ring put at 153.36 in one, the land 163.14 over it).
 Ground floorOn(const RayCast&,uint32_t layer,double x,double y,double z);

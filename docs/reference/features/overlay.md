@@ -5,7 +5,7 @@ What OpenStrand draws over the game's finished picture, and when. For players an
 | Where | What | Code |
 |---|---|---|
 | The title screen | A card at the lower left: whose game this is, what Continue and New Game do now, who else waits there. A guest reads that Continue waits for the host. | `mod/cards.h` |
-| Any job while it is played | Its places in the world (`mod/arena.h`): a ring with a glow for each capture zone in the colour of who holds it, with its name and state; the next checkpoint or finish under a light; before the start, the start. From 700 m on |
+| Any job while it is played | Its places in the world (`mod/arena.h`): a ring with a glow for each capture zone in the colour of who holds it, with its name and state; the next checkpoint or finish under a light, and while it is out of the picture an arrow at the edge that points there, with its name and the metres (`overlay::pointer`); before the start, the start. From 700 m on |
 | Any other job | The clock at the top with the best time, what to do now and how far, the place in a race, the checkpoints done; at each checkpoint how far ahead of the best run or behind; at the end the time |
 | A server's job for the first time | The camera flies along it once ([below](#the-flight-along-a-job)) |
 | The best run | A light that runs the best run beside you, with its player's name ([jobs.md](jobs.md#the-best-run-to-run-against)) |

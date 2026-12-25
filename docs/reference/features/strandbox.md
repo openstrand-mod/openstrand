@@ -74,7 +74,9 @@ whether it can be played (top left), what is at hand (the bar at the bottom) and
   rocks buried in the hill have faces too, and the space between two of them passed for a room. Whoever builds from inside a tunnel or a cellar (`Runtime::insideHill`) keeps the rule for a known height. A flat portal ring is also
   raised over the highest land under it (`creator::overLand`), or whoever drops towards it falls past it.
 - **A ready job finds its room.** What is level in it (platforms, gates in the air, a ship's route) needs land that does not rise into it or fall away from its lowest step. `creator::room` keeps the way the camera looks where that fits,
-  else turns the whole job in steps of 15 degrees to the nearest way that does, in the hand as well as where it is put down (`Runtime::flyLies`). Where none fits it takes the best one and says that flatter ground suits it better.
+  else turns the whole job in steps of 15 degrees to the nearest way that does, in the hand as well as where it is put down (`Runtime::flyLies`). Where none fits it takes the best one and says that flat, open ground suits it better.
+  What is built counts too (`creator::Built`, one ray per place): no part of it stands inside a building, under its roof or up on it, and from the start the first goal is not behind one (within 60 m). Whoever stands under a roof
+  himself keeps what is within 20 m of him, and the job leads out into the open the short way, not through a wall (`Lie::under`).
   What is level only with itself (the strongroom of the treasure hunt) stands on the lowest ground under it (a part's `apart`).
 - An empty draft opens the catalogue on **Begin with**: a delivery, a race, a team battle, a capture match, an ambush, a last stand, a heist, a way through BTs, a boss fight or one of the [wild ones](#wild), placed whole
   around the point you look at, each part on its own ground, as one step of undo.

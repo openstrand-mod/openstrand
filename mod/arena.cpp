@@ -65,6 +65,10 @@ bool Painter::paint(const Facts& f,overlay::Scene& s){
         if(next||gone){overlay::Line up;up.color=(col&0xffffff)|0x90000000;up.width=3;up.points={{c.at[0],c.at[1],c.at[2]+1.6},{c.at[0],c.at[1],c.at[2]+std::clamp(away(c.at)*.12,8.,45.)}};s.lines.push_back(std::move(up));}}
     if(f.next&&!f.ready&&f.base&&!f.crates.empty()&&f.base->circle&&std::hypot(f.next->second.x-f.base->at.x,f.next->second.z-f.base->at.z)<1.5){   // he has one: that is where it goes
         isBase=true;const auto p=at(f.base->at);overlay::Line up;up.color=(cards::sideColor(f.base->side-1)&0xffffff)|0x90000000;up.width=3;up.points={{p[0],p[1],p[2]+1},{p[0],p[1],p[2]+std::clamp(away(p)*.12,8.,45.)}};s.lines.push_back(std::move(up));}
+    // And from everywhere else an arrow at the edge of the picture (overlay.h pointer): whoever fell or turned round finds his way again.
+    if(f.next&&!f.ready){const auto p=at(f.next->second);const auto* c=jobs::checkpointAt(*f.job,f.next->second);const bool air=c&&c->gate.on;
+        if(away(p)>(air?4.:std::max(6.,double(f.nextRadius))))s.goal=overlay::Goal{{p[0],p[1],p[2]+(air?0:1.5)},f.next->first,metres(p,0),isBase?cards::sideColor(f.base->side-1):Next,
+            air?icons::Hoop:isCrate?icons::Crate:isBase?icons::Shield:f.nextTalks?icons::Message:icons::Flag};}
     // The places that pull: each with what it does, its name while he is outside of it.
     if(jobs::portalsOf(*f.job)){const auto d=forceart::doors(*f.job);for(size_t i=0;i<d.all.size();++i){const auto& p=d.all[i];if(away(p.at)>FarMetres)continue;
             forceart::portal(s,p,d.tints[i],3.5f);for(auto& o:f.job->objects)if(o.id==p.id&&!o.name.empty())label(p.at,p.radius+.6,o.name,metres(p.at,0),d.tints[i],icons::Vortex,0);}}
@@ -98,5 +102,5 @@ bool Painter::paint(const Facts& f,overlay::Scene& s){
         if(f.job->finish){const auto p=at(f.job->finish->at);if(away(p)<=FarMetres){ring("finish",p,std::max(2u,f.job->finish->radius),0xff7ee08a,3.f,true);label(p,4,"Finish","",0xff7ee08a,icons::Flag,1);}}
         for(auto& o:f.job->objects){if(o.cargo.empty()||cargokinds::own(o.cargo))continue;const auto p=at(o.spawn.at);if(away(p)<=FarMetres)label(p,1.5,"Cargo","",0xff66c9ff,icons::Crate,0);}}
     if(f.ready){const auto p=at(f.job->start.at);const double r=std::max(2u,f.job->start.radius);if(away(p)-r<=FarMetres)ring("start",p,r,Next,away(p)<r?1.f:3.f,true);}
-    rims_.keep(alive);return s.rings.size()+s.lines.size()>before;}
+    rims_.keep(alive);return s.goal||s.rings.size()+s.lines.size()>before;}
 }

@@ -12,6 +12,7 @@
 #include <cstdint>
 #include <iterator>
 #include <memory>
+#include <optional>
 #include <string>
 #include <utility>
 #include <vector>
@@ -21,6 +22,7 @@ using Vec3=std::array<double,3>;
 struct Ring { Vec3 at{};float radius=1;uint32_t color=0xffffffff;float width=2;std::vector<Vec3> rim;float wall=0;bool strong=false;std::vector<float> open={}; };   // rim: its edge on the ground; wall: a glow so many metres high
 struct Line { std::vector<Vec3> points;uint32_t color=0xffffffff;float width=2;bool closed=false,flows=false,arrow=false;std::vector<float> open={}; };   // flows: dashes that run along it
 struct Label { Vec3 at{};std::string text,sub;uint32_t color=0xffffffff;uint16_t icon=0;int weight=1; };                      // weight: 0 quiet, 1, 2 chosen or pointed at
+struct Goal { Vec3 at{};std::string text,sub;uint32_t color=0xffffffff;uint16_t icon=0; };                                      // where he has to go next: from the edge of the picture an arrow points to it while it is out of it (pointer)
 // A place seen from above, north up, instead of the card's big picture: 0..1 across and down a box PlanWide times as wide as high; r in the
 // box's widths. way: walked in this order.
 constexpr float PlanWide=1.5f;
@@ -71,7 +73,7 @@ struct Scene {
     Film film;Blind blind;Speech speech;Song song;Wheel wheel;Gauge gauge;Fire fire;
     double go=0;                                           // when the start is (clock()): it is counted down to, 0 none
     bool play=false;Hint hint;Greeting greeting;Score score;Run run;std::vector<Racer> racers;                          // instead of the editor's
-    std::vector<Ring> rings;std::vector<Line> lines;std::vector<Label> labels;std::vector<Gem> gems;std::vector<Sign> signs;std::vector<Pop> pops;std::vector<Boon> boons;
+    std::vector<Ring> rings;std::vector<Line> lines;std::vector<Label> labels;std::vector<Gem> gems;std::vector<Sign> signs;std::vector<Pop> pops;std::vector<Boon> boons;std::optional<Goal> goal;
     std::string title;std::vector<Chip> chips;std::string status;bool ready=false;   // the job, and whether it can be played
     std::string action;bool able=false;                     // what the main button does now, and whether it does
     std::string say;bool good=false;uint64_t saidAt=0;      // a message: done, or why not
@@ -102,6 +104,10 @@ std::string trouble();                          // why it cannot draw, "" when i
 std::pair<unsigned,unsigned> size();            // the picture's, 0 before the first frame
 // Where a place is on a picture of w by h: x, y and the depth in metres (behind the camera: not above 0).
 std::array<double,3> project(const Camera&,const Vec3&,double w,double h);
+// Where to point to a place that is out of the picture: a spot on an oval around its middle, clear of the cards, and the way the arrow goes from there (a unit, y down).
+// What is behind him is pointed to below, on the side that is nearer. Nothing while the place is in the picture.
+struct Pointer { double x=0,y=0,dx=0,dy=0; };
+std::optional<Pointer> pointer(const Camera&,const Vec3&,double w,double h);
 // The camera's solid parts as they are on a picture of w by h. The overlay is drawn over the finished picture, so whatever stands in
 // front of a ring has to be left out of it by hand.
 class Cover {

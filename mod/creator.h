@@ -44,19 +44,26 @@ std::vector<std::string> lines(const Part&,const jobs::Point& on,double heading)
 // How much higher a ring that lies flat has to hang, or the land would stick out of it: on a slope the highest under it counts. 0: none does.
 using Land=std::function<std::optional<double>(double x,double z)>;   // the ground there; nothing where it is not loaded
 double overLand(double x,double z,double height,double radius,const Land& ground);
+// What stands on it: at one place the land itself and how high anything there reaches (a roof, the top of a rock), and whether one sees from one place to another past all of it (the land does not count). Empty: nobody looks.
+struct Built {
+    struct Reach { double land=0,top=0; };
+    std::function<std::optional<Reach>(double x,double z)> reach;std::function<bool(const jobs::Point&,const jobs::Point&)> free; };
 // How a ready job or a scene lies on this land, the way it is turned (metres). up: how far what is level has to be raised, or the land sticks out of its floors; in: how far what hangs high up, and every gate, ring and route
 // that is level, is in the land; step: how much lower the land is beside its lowest floor than it was made for; apart: where what is level by itself stands, and how much higher the land is on its other side (rise).
-struct Lie { double heading=0,up=0,in=0,step=0,rise=0;std::optional<double> apart;
+// shut: so many of its parts would be in a building, under its roof or up on it (what is near him may be under one, if he is himself); unseen: from its start the first goal is behind one;
+// under: he stands under a roof himself, and so much of the way there still is (0 to 1; 1 through a wall).
+struct Lie { double heading=0,up=0,in=0,step=0,rise=0;std::optional<double> apart;unsigned shut=0;bool unseen=false;double under=0;
     static constexpr double Bears=.8,Wall=2;            // more than that he sees, or cannot get up on it; and with more he steps over the walls of a strongroom
-    double steep() const {return std::max(0.,up-Bears)+3*std::max(0.,in-up)+2*std::max(0.,step+up-Bears)+std::max(0.,rise-Wall);} };   // 0: it has room there
-Lie lie(const std::vector<Part>&,const jobs::Point& at,double heading,const Land&,double most=1e18);                // most: no need to go on once it is steeper than that
-// Turned as little as it takes for a job that is level (up in the air, on platforms) to have room; where it has none, the best there is.
-Lie room(const std::vector<Part>&,const jobs::Point& at,double heading,const Land&);
+    double tight() const {return std::max(0.,up-Bears)+3*std::max(0.,in-up)+2*std::max(0.,step+up-Bears)+std::max(0.,rise-Wall)+2*shut;}
+    double steep() const {return tight()+(unseen?1:0)+under;} };   // 0: it has room there, and he sees where to begin
+Lie lie(const std::vector<Part>&,const jobs::Point& at,double heading,const Land&,const Built& ={},double most=1e18);   // most: no need to go on once it is steeper than that
+// Turned as little as it takes to have room: what is level (up in the air, on platforms) over the land, all of it beside what is built; where it has none, the best there is.
+Lie room(const std::vector<Part>&,const jobs::Point& at,double heading,const Land&,const Built& ={});
 // The same a little at a time, for what is in the hand: `more` tells whether there is time for another try. turns: false for a scene, which stands the way he looks.
 class Room {
 public:
     void begin(std::vector<Part>,const jobs::Point& at,double heading,bool turns=true);
-    bool step(const Land&,const std::function<bool()>& more);   // true once it is found
+    bool step(const Land&,const std::function<bool()>& more,const Built& ={});   // true once it is found
     bool done() const {return try_<0;}
     const Lie& found() const {return best_;}
 private:

@@ -1,6 +1,7 @@
 // arena.h: what a match shows in the world, from two games' runners.
 #include "arena.h"
 #include "cards.h"
+#include "icons.h"
 #include "../common/test_support.h"
 #include <algorithm>
 #include <cstdio>
@@ -26,7 +27,7 @@ int main(){
     CHECK(looks==96&&s.rings[0].rim.size()==48&&s.rings[0].rim[0][2]>11);
     {overlay::Scene t;p.paint(f,t);CHECK(looks==96&&t.rings[1].rim.size()==48);}                                                     // the ground is looked at once
     // Far away nothing is drawn; before the start only the start is shown, the zones have no holder.
-    f.eye={5000,0,20};{overlay::Scene t;CHECK(!p.paint(f,t)&&t.labels.empty());}
+    f.eye={5000,0,20};{overlay::Scene t;const bool on=p.paint(f,t);CHECK(on==f.next.has_value()&&t.labels.empty()&&t.rings.empty()&&t.goal.has_value()==on);}
     f.eye={0,-30,20};f.ready=true;{overlay::Scene t;CHECK(p.paint(f,t)&&t.rings.size()==3&&t.rings.back().radius==10&&t.labels[0].text=="Zone A");}
 
     // The words that stand in it, as far as they can be read.
@@ -57,6 +58,16 @@ int main(){
      CHECK(say("Your crate")=="60 m"&&say("Orange crate")=="60 m"&&lights().size()==1&&lights()[0].points[0][0]==60);
      h.crates[0].is=mod::raid::Is::Carried;h.crates[0].by="Ann";h.crates[0].at={20,0,14};CHECK(say("Your crate")=="Ann has it, 20 m"&&lights().size()==2);h.crates[0].is=mod::raid::Is::Lies;h.crates[0].left=12;CHECK(say("Your crate")=="goes home in 12 s, 20 m");
      h.crates[0].is=mod::raid::Is::Home;h.crates[1].is=mod::raid::Is::Carried;h.crates[1].his=true;h.crates[1].at={5,0,14};h.next=std::make_pair(std::string("Your base"),Point{-60,10,0});CHECK(say("Orange crate")=="none"&&lights().size()==1&&lights()[0].points[0][0]==-60);}
+    // An arrow at the edge of the picture to what comes next, while it is out of it: the way he has to turn, and down for what is behind him.
+    {overlay::Camera c;c.at={0,0,2};c.fov=70;const auto to=[&](double x,double y,double z){return overlay::pointer(c,{x,y,z},1920,1080);};
+     CHECK(!to(0,60,2)&&!to(25,60,2)&&!to(0,60,20)&&to(60,60,2)&&to(0,20,40));
+     const auto right=to(80,20,2),left=to(-80,20,2),up=to(0,10,60),behind=to(6,-50,2),back=to(-6,-50,2);CHECK(right&&left&&up&&behind&&back);if(right&&left&&up&&behind&&back){
+         CHECK(right->dx>.99&&right->x>1700&&right->x<1800&&std::fabs(right->y-572)<2&&left->dx<-.99&&std::fabs(left->x+right->x-1920)<1);
+         CHECK(up->dy<-.99&&up->y>280&&up->y<320&&behind->dy>.9&&behind->dx>0&&back->dx<0&&behind->y>820&&behind->y<860&&std::fabs(std::hypot(behind->dx,behind->dy)-1)<1e-9);}
+     overlay::Camera down=c;down.rotation={1,0,0,0,.5f,-.8660254f,0,.8660254f,.5f};CHECK(!overlay::pointer(down,{0,20,-30},1920,1080)&&overlay::pointer(down,{0,20,60},1920,1080)->dy<-.9);}   // looking down at it, and at one that is above him
+    // Where it goes: the next one with its name and how far it is, until he is in it; not before the start.
+    {arena::Facts h=g;h.eye={0,0,12};overlay::Scene u;arena::Painter e;e.paint(h,u);CHECK(u.goal&&u.goal->text=="c1"&&u.goal->sub=="100 m"&&u.goal->at==overlay::Vec3({100,0,11.5})&&u.goal->icon==icons::Flag);
+     h.eye={95,0,12};overlay::Scene in;e.paint(h,in);CHECK(!in.goal);h.eye={0,0,12};h.ready=true;overlay::Scene before;e.paint(h,before);CHECK(!before.goal);h.ready=false;h.next.reset();overlay::Scene none;e.paint(h,none);CHECK(!none.goal);}
     if(failures)return 1;
     std::puts("arena tests passed");return 0;
 }

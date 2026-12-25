@@ -37,7 +37,7 @@ bool signs(const jobs::Job&,const overlay::Vec3& eye,overlay::Scene&);   // the 
 class Painter {
 public:
     explicit Painter(Ground g={}):rims_(std::move(g)){}
-    bool paint(const Facts&,overlay::Scene&);                            // false: nothing near enough to show
+    bool paint(const Facts&,overlay::Scene&);                            // false: nothing near enough to show, and nowhere to go
 private:
     std::map<std::string,std::vector<overlay::Vec3>> edges_;Rims rims_;
 };

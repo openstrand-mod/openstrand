@@ -61,6 +61,11 @@ int main(){
     {uint32_t seen=0;RayCast rc=[&](const Vec3& f,const Vec3&,uint32_t l)->std::optional<std::vector<Hit>>{seen=l;return std::vector<Hit>{{{f[0],f[1],150},1,0}};};
      auto g=groundAt(placesOf(rc,MuleLayer),1,2,152.0);CHECK(g.found&&g.z==150&&seen==MuleLayer);
      CHECK(!placesOf(nullptr,MuleLayer));}
+    // How high what stands there reaches over the land, and whether anything but the land is between two places.
+    {std::vector<Hit> there{{{0,0,150},1,0},{{0,0,171},15,0},{{0,0,154},15,0}};bool works=true;const RayCast rc=[&](const Vec3&,const Vec3&,uint32_t l)->std::optional<std::vector<Hit>>{if(!works||l!=MuleLayer)return std::nullopt;return there;};
+     auto r=reachAt(rc,MuleLayer,1,2,151);CHECK(r&&r->land==150&&r->top==171&&!freeOf(rc,MuleLayer,{0,0,0},{9,0,0}));there.resize(1);r=reachAt(rc,MuleLayer,1,2,151);CHECK(r&&r->land==150&&r->top==150&&freeOf(rc,MuleLayer,{0,0,0},{9,0,0}));
+     there={{{0,0,171},15,0},{{0,0,154},15,0}};r=reachAt(rc,MuleLayer,1,2,151);CHECK(r&&r->land==154&&r->top==171);there={{{0,0,171},NoLayer,0}};CHECK(freeOf(rc,MuleLayer,{0,0,0},{9,0,0}));there.clear();CHECK(!reachAt(rc,MuleLayer,1,2,151));works=false;
+     CHECK(!reachAt(rc,MuleLayer,1,2,151)&&!reachAt(nullptr,MuleLayer,1,2,151)&&freeOf(rc,MuleLayer,{0,0,0},{9,0,0})&&freeOf(nullptr,MuleLayer,{0,0,0},{9,0,0}));}
     // The native cast's code on the Xbox app's build: its own bytes pass, the pinned build's query there is refused.
     {namespace fx=mod::fakexbox;
      const std::vector<int16_t> head={0x40,0x55,0x56,0x57,0x41,0x54,0x41,0x55,0x41,0x56,0x41,0x57,0x48,0x81,0xec};

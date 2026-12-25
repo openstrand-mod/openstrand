@@ -92,6 +92,9 @@ int main(int n,char** a){
             r.rows={{mine?"Porter 7":"Host Sam",0,mine?81400u:0u,mine,false,mine},{mine?"Host Sam":"Porter 7",0,mine?81300u:52300u,false,true,!mine},{"Visiting Sam",0,20100,false,true,false},{"Bea",0,0,false,true,false}};}
         if(what=="runhunt"||what=="runhunted"){r.best=0;r.limitMs=600000;r.ms=192400;r.place=r.field=0;r.together=3;r.all=0;r.done=0;r.enemies=true;r.life=64;r.lone=true;r.monster=what=="runhunted";r.objective=r.monster?"Do not let them bring you down":"Beat the enemies: 38 m";}
         if(what=="rundown"){r.monster=true;r.now=cards::RunFacts::Now::Done;r.ms=192400;}
+        // Out of the picture: to the right, behind him on the left, right behind him, high over him.
+        if(what.rfind("runlost",0)==0){const double a=what=="runlost"?1.1:what=="runlost2"?-2.4:what=="runlost3"?3.14:0,x=s.cam.rotation[3],y=s.cam.rotation[4],c_=std::cos(a),s_=std::sin(a);
+            card.goal=overlay::Goal{{s.cam.at[0]+(x*c_+y*s_)*90,s.cam.at[1]+(y*c_-x*s_)*90,s.cam.at[2]+(what=="runlost4"?160:0)},what=="runlost2"?"Delivery point":"CP 2","131 m",0xffffe08b,what=="runlost2"?icons::Flag:icons::Hoop};}
         card.run=cards::run(r);card.play=true;if(what=="runthree")card.go=11.95+2.72;if(what=="rungo")card.go=11.95-.25;
         overlay::Racer g;g.color=cards::bestColor();g.name="Host Sam";g.sub="3:21.3";const double t=(what=="rundone"||what=="runfailed"||what=="runbefore")?1e9:11.95;for(int i=-30;i<=12;++i){const double u=i*.1,x=8+u*5.2,y=-12+u*2.4;g.path.push_back({t+u,{x,y,100+1.2*std::sin(x/11)+.9*std::cos(y/9)}});}card.racers.push_back(g);
         overlay::Ring n;n.at={14,-22,100};n.radius=8;n.color=0xffffe08b;n.wall=3;n.strong=true;card.rings.push_back(n);}

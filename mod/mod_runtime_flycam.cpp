@@ -576,14 +576,18 @@ bool flycamAllowed(Runtime& r){return r.inWorldNow()&&!(r.cache.local.flags&(ds:
         if(mod::creator::together(id)){run("sel none");for(auto& m:made)run("seladd "+m);if(made.size()>1)run("group");}   // one thing from here on, to be turned and moved as such
         if(any&&editor->draft().name=="New job")run("write "+common::tongue::say(mod::creator::ideas(*editor,mod::creator::Words::Job,common::tongue::foreign()).front()));   // a name that fits it
         editor->apply("batch end",{},now);if(any){mod::creator::deal(uint32_t(now));if(!had&&!refused){flyBelow.reset();flyLook(true);}}   // another one the next time; and all of it to look at, M goes back down
-        const auto* k=mod::creator::find(id);flySay=refused?"Some of it could not be placed here":(any?"\""+editor->draft().name+"\"":k?k->name:id)+(mod::creator::together(id)?" placed: turn it, move it, or place another":any&&lies.steep()>.5?" placed: it is steep here, and flatter ground suits it better":" placed: change anything, or press play");flyGood=!refused;flySaidAt=now;flySayUntil=now+5000;
+        const auto* k=mod::creator::find(id);flySay=refused?"Some of it could not be placed here":(any?"\""+editor->draft().name+"\"":k?k->name:id)+(mod::creator::together(id)?" placed: turn it, move it, or place another":any&&lies.tight()>.5?" placed: there is little room for it here, and flat, open ground suits it better":" placed: change anything, or press play");flyGood=!refused;flySaidAt=now;flySayUntil=now+5000;
     }
     // How it lies around the place he points at: a whole job turns to where it has room, a scene stands the way he looks. What is in the hand is looked at a little at a time (mod_runtime_scenery.cpp).
     mod::creator::Land Runtime::flyGround(double y){return [this,y](double x,double z)->std::optional<double>{const auto g=floorNear(x,z,y);if(!g.found)return std::nullopt;return double(g.z);};}
+    mod::creator::Built Runtime::flyBuilt(double y){
+        if(insideHill())return {};                                                // in a tunnel everything has a roof
+        return {[this,y](double x,double z)->std::optional<mod::creator::Built::Reach>{const auto r=mod::groundz::reachAt(rays(),mod::groundz::MuleLayer,x,z,y);if(!r)return std::nullopt;return mod::creator::Built::Reach{r->land,r->top};},
+            [this](const mod::jobs::Point& a,const mod::jobs::Point& b){return mod::groundz::freeOf(rays(),mod::groundz::MuleLayer,{a.x,a.z,a.y},{b.x,b.z,b.y});}};}
     mod::creator::Lie Runtime::flyLies(const std::string& id,const mod::flyedit::Point& at,double heading){
         const auto land=flyGround(at.y);const auto v=mod::creator::parts(id);if(!mod::creator::whole(id))return mod::creator::lie(v,at,heading,land);
-        const uint64_t from=mod::nowUs();const auto l=mod::creator::room(v,at,heading,land);
-        if(l.heading!=heading||l.steep()>0){char b[160];std::snprintf(b,sizeof b,"STRANDBOX %s is turned by %.0f degrees to where it has room, steep %.1f (%llu us)\n",id.c_str(),l.heading-heading,l.steep(),(unsigned long long)(mod::nowUs()-from));note(b);}
+        const uint64_t from=mod::nowUs();const auto l=mod::creator::room(v,at,heading,land,flyBuilt(at.y));
+        if(l.heading!=heading||l.steep()>0){char b[200];std::snprintf(b,sizeof b,"STRANDBOX %s is turned by %.0f degrees to where it has room, steep %.1f, %u in what is built%s, %.0f m under a roof (%llu us)\n",id.c_str(),l.heading-heading,l.steep(),l.shut,l.unseen?", the first goal out of sight":"",l.under*60,(unsigned long long)(mod::nowUs()-from));note(b);}
         return l;}
     // What a ready job set down where the ground was not loaded (one is 600 m long) stands on it as soon as he is near, flying or trying the job.
     void Runtime::flyLand(uint64_t now){

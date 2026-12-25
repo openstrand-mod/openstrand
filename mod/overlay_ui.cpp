@@ -272,6 +272,19 @@ struct World {
             const float tx=a.r.x+H+1*k,ty=a.r.y+(H-size*1.33f*k)/2-.5f*k;p.text(p.f.bold,size,tx,ty,fade(Text,near),text);
             if(!small&&!l.sub.empty())p.text(p.f.text,15,tx+p.wide(p.f.bold,size,text)+8*k,a.r.y+(H-20*k)/2,fade(Soft,near),l.sub);}}
 };
+// Where he has to go next while it is out of the picture: its name at the edge, and an arrow the way he has to turn.
+void goal(const Pen& p,const Camera& c,const std::optional<Goal>& g){
+    const auto at=g?pointer(c,g->at,p.w,p.h):std::nullopt;const float in=p.ease("goal",at?1.f:0.f,9,0);if(!at||in<.02f)return;
+    const float k=p.k,H=34*k;const std::string text=p.fit(p.f.bold,19,g->text,240*k);const float W=H+p.wide(p.f.bold,19,text)+14*k+(g->sub.empty()?0:p.wide(p.f.text,15,g->sub)+8*k);
+    const float dx=float(at->dx),dy=float(at->dy),x=std::clamp(float(at->x),W/2+44*k,p.w-W/2-44*k),y=float(at->y),beat=.5f+.5f*float(std::sin(p.t*4));
+    // The arrow stands beyond the name on the way there, with a dark edge: it has to be seen before a bright sky as well.
+    const float reach=std::min(std::fabs(dx)>.01f?W/2/std::fabs(dx):1e9f,std::fabs(dy)>.01f?H/2/std::fabs(dy):1e9f)+(16+3*beat)*k,ax=x+dx*reach,ay=y+dy*reach;
+    auto arrow=[&](float s,ImU32 col){auto at_=[&](float f,float w){return ImVec2{ax+(dx*f-dy*w)*s,ay+(dy*f+dx*w)*s};};   // notched behind, so that one sees which of its corners goes ahead
+        p.d->AddTriangleFilled(at_(1.35f,0),at_(-.75f,.95f),at_(-.25f,0),col);p.d->AddTriangleFilled(at_(1.35f,0),at_(-.25f,0),at_(-.75f,-.95f),col);};
+    arrow(21*k,fade(Glass,in*.8f));arrow(14.5f*k,fade(g->color,in));
+    p.box(x-W/2,y-H/2,W,H,fade(Glass,in),H/2);p.edge(x-W/2,y-H/2,W,H,fade(g->color,in),H/2,2*k);
+    p.d->AddCircleFilled({x-W/2+H/2,y},H/2-4*k,fade((g->color&0xffffff)|0x38000000,in));p.icon(g->icon,x-W/2+H/2,y,17,fade(g->color,in));
+    const float tx=x-W/2+H+1*k;p.text(p.f.bold,19,tx,y-13*k,fade(Text,in),text);if(!g->sub.empty())p.text(p.f.text,15,tx+p.wide(p.f.bold,19,text)+8*k,y-10*k,fade(Soft,in),g->sub);}
 void job(const Pen& p,const Scene& s){
     const float k=p.k,x=40*k,y=36*k;float chips=0;for(auto& c:s.chips)chips+=p.wide(p.f.text,16,c.text)+44*k;
     const float W=std::max({chips+32*k-8*k,p.wide(p.f.bold,28,s.title)+48*k,p.wide(p.f.text,17,s.status)+70*k,300*k}),H=136*k;
@@ -621,7 +634,7 @@ void drawn(Pen& p,const Scene& s,const Camera& c,float w,float h,const Fonts& f,
     if(!s.catalogue.open)song(p,s.song);
     if(s.play)for(auto& f:c.flames)world.flame(f);
     if(s.play)for(auto& q:c.cords)world.cord(q);
-    if(s.play&&!s.catalogue.open){for(auto& l:s.lines)world.path(l);for(auto& r:s.rings)world.ring(r);auto names=s.labels;for(auto& q:s.signs)world.sign(q);for(auto& g:s.gems)world.gem(g);for(auto& r:s.racers)world.racer(r,names);world.labels(names);for(auto& q:s.pops)world.pop(q);}   // the places of the job he plays (arena.h)
+    if(s.play&&!s.catalogue.open){for(auto& l:s.lines)world.path(l);for(auto& r:s.rings)world.ring(r);auto names=s.labels;for(auto& q:s.signs)world.sign(q);for(auto& g:s.gems)world.gem(g);for(auto& r:s.racers)world.racer(r,names);world.labels(names);for(auto& q:s.pops)world.pop(q);goal(p,c,s.goal);}   // the places of the job he plays (arena.h)
     if(s.play)fire(p,s.fire);   // under the cards: they keep their colours
     if(s.score.on)score(p,s.score);
     if(s.play){run(p,s.run,s.hint.on);countdown(p,s.go);}
