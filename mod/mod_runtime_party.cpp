@@ -27,7 +27,7 @@ struct Runtime::Party {
     unsigned run=0;std::string digest;mod::forceart::Doors doors;                             // of the job that is played or stands ready
     std::optional<V3> was;uint64_t wasAt=0,entity=0,restsUntil=0,flashAt=0;uint32_t flash=0;V3 speed{};unsigned passed=0;
     struct Car { uint64_t entity=0;uint8_t kind=0;V3 to{};std::array<float,3> v{};uint64_t until=0,there=0; };std::optional<Car> car;
-    bool key=false;uint64_t shovedAt=0,flewAt=0,since=0;unsigned shoves=0;                              // shoving: his key, when he last did it; since: when he could, for the words that say so
+    bool key=false;uint64_t shovedAt=0,flewAt=0,since=0,foesAt=0;unsigned shoves=0;                              // shoving: his key, when he last did it; since: when he could, for the words that say so
     struct Rope { uint16_t word=mod::shove::NoStrand;V3 to{}; };std::map<uint64_t,Rope> ropes;std::vector<mod::overlay::Cord> cords;
 };
 // Whether he may be moved now: not in a scene, a load, the air of a flight or somebody's vehicle.
@@ -41,6 +41,13 @@ void Runtime::tickParty(uint64_t now){
     partyLamps.clear();const auto shoves=jobGlue->takeShoves();if(run->state()!=S::Running)return;   // (one that came while it did not go on is over)
     if(!p.since)p.since=now;
     partyChase(now);
+    // What goes along with somebody stands while an enemy is beside it: whoever is with it has to deal with them first.
+    if(!run->rolling().empty()&&now>=p.foesAt){p.foesAt=now+300;std::vector<FoeUp> foes;
+        for(auto& r:run->rolling()){if(!r.roll.on())continue;
+            if(foes.empty()&&r.with)foes=foesUp();
+            const auto at=r.roll.at();bool on=false;for(auto& f:foes)on|=!f.hush&&std::hypot(f.at[0]-at[0],f.at[1]-at[1])<=(f.dead?25:mod::escort::HoldMetres)&&std::fabs(f.at[2]-at[2])<8;
+            if(on!=r.held)note(("PARTY "+r.path+(on?" is held up\n":" can go on\n")).c_str());
+            jobGlue->held(r.path,on);}}
     // Somebody shoved him: he flies, the way it was from them to him.
     for(const uint64_t by:shoves){if(now<p.flewAt+mod::shove::EveryMs/2)break;                   // several at once are one
         const auto me=anchorNow();const auto* s=shownOf(by);if(!me.pose.available||!s||!partyMay(now)||(localVehicle.riding&&localVehicle.at+1500>now))continue;
@@ -129,7 +136,11 @@ bool Runtime::partyPaint(mod::overlay::Scene& scene,std::string& key){
 // For the tools: how often he went through, and whose strands are seen.
 std::string Runtime::partyStatus() const {
     if(!party)return "null";
-    const auto c=wildCord();char b[200];std::snprintf(b,sizeof b,"{\"portals\":%zu,\"passed\":%u,\"shoves\":%u,\"strand\":%s,\"strands\":%zu}",party->doors.all.size(),party->passed,party->shoves,c?"true":"false",size_t(std::count_if(party->ropes.begin(),party->ropes.end(),[](const auto& r){return r.second.word!=mod::shove::NoStrand;})));return b;}
+    const auto c=wildCord();char b[200];std::snprintf(b,sizeof b,"{\"portals\":%zu,\"passed\":%u,\"shoves\":%u,\"strand\":%s,\"strands\":%zu}",party->doors.all.size(),party->passed,party->shoves,c?"true":"false",size_t(std::count_if(party->ropes.begin(),party->ropes.end(),[](const auto& r){return r.second.word!=mod::shove::NoStrand;})));
+    std::string o=b;const auto* run=jobGlue?jobGlue->runner():nullptr;if(run&&!run->rolling().empty()){o.pop_back();o+=",\"rolls\":[";bool any=false;
+        for(auto& r:run->rolling())if(r.roll.on()){std::snprintf(b,sizeof b,"%s{\"path\":\"%s\",\"metres\":%.2f,\"left\":%.2f,\"with\":%zu,\"held\":%s}",any?",":"",r.path.c_str(),r.roll.metres(),r.roll.left(),r.with,r.held?"true":"false");o+=b;any=true;}
+        o+="]}";}
+    return o;}
 #ifndef _WIN32
 #pragma GCC visibility pop
 #endif

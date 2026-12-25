@@ -26,11 +26,11 @@ Grids of the same work by piece: [Strandbox entities](status/entities.md), [stor
 
 | Group | Live tests wanted | Build | Research | Design | Polish | All |
 |---|---:|---:|---:|---:|---:|---:|
-| [New — please test](#new--please-test) | 115 | 0 | 0 | 0 | 0 | 115 |
+| [New — please test](#new--please-test) | 116 | 0 | 0 | 0 | 0 | 116 |
 | [Working](#working) | 11 | 0 | 0 | 0 | 1 | 12 |
 | [In development — not ready for testing](#in-development--not-ready-for-testing) | 56 | 3 | 12 | 6 | 1 | 78 |
 | [Legacy (kept, not developed)](#legacy-kept-not-developed) | 0 | 0 | 0 | 0 | 0 | 0 |
-| All | 182 | 3 | 12 | 6 | 2 | 205 |
+| All | 183 | 3 | 12 | 6 | 2 | 206 |
 
 ## New — please test
 
@@ -115,6 +115,9 @@ Grids of the same work by piece: [Strandbox entities](status/entities.md), [stor
 - **Catching each other, and hide and seek, as a match (`jobs`; `jobs`)** (id `job-catching`): In development; needs two PCs. [status](../STATUS.md#job-catching) · [reference](design/party.md)
   - Task: Play both with three players or more: who catches first, the names that stay hidden, the end when nobody is free
   - Test: Setup: three players or more on one server. Do: play **Catch me**, then **Hide and seek** from **Begin with**. Expect: whoever started it catches first, a touch is enough and both games say so at once, in hide and seek no name is seen, and the scoreboard counts the seconds everyone was free. Report: a touch that did not count or counted from afar, and names that were seen.
+- **Scenery along a route: ferries, trains, a ship in the sky, and a truck that only goes with somebody (`jobs`; `jobs`)** (id `job-routes`): In development; needs two PCs. [status](../STATUS.md#job-routes) · [reference](design/moving.md)
+  - Task: Stand on a ferry and on a train as they go round bends, ride the freighter through its gates, and bring Big Blue to its end, alone and with somebody else, past the camps
+  - Test: Setup: two players on one server. Do: open **F6**, take **Big Blue** from **Begin with** and play it together, then **The sky freighter**. Expect: the truck rolls while one of you walks beside it, quicker with two, stands when you leave it or while a MULE is beside it, and is at the same place for both; on deck of the ship you stand and walk as on the ground, and go through its gates with it. Report: a truck that jumps or is elsewhere for the other player, and whoever falls through the deck.
 - **I have played this before: no camera swing at BTs, the pages after a delivery, loading screens and cutscenes go by themselves, fewer labels on loaded cargo (`skip_bt_camera`, `skip_results`, `skip_loading_wait`, `skip_scenes`, `cargo_labels`)** (id `veteran`): Experimental; needs the game. [status](../STATUS.md#veteran) · [record](VERIFICATION.md#veteran)
   - Task: Play an hour with all of it on: every delivery gives its likes and grade, and no scene leaves the picture black or a menu open.
   - Test: Setup: turn the switches on under **Group settings**, **I have played this before**. Do: walk into a BT area, hand in two orders, rest in a private room and leave it. Expect: the camera stays where you look; after each hand-in you can walk on without a key; the likes and the grade are the same as without it; the packages on a loaded truck have no names over them.

@@ -412,6 +412,8 @@ void Editor::changed(){
         // Who has to get somewhere, as long as they walk and it is there. Whoever begins to come along has to get to the end, if there is one.
         if(!draft_.stages.empty())for(auto& o:draft_.stages[0].objectives)if(o.kind==jobs::ObjectiveKind::Bring&&s.objectives.size()<jobs::ObjectivesMax)if(const auto* p=jobs::personOf(draft_,o.to);p&&p->walks.any()){
             bool there=o.area=="finish"&&draft_.finish;for(auto& c:draft_.checkpoints)there|=c.id==o.area;if(there)s.objectives.push_back(o);}
+        // What has to be at the end of its route, as long as it goes there with somebody.
+        if(!draft_.stages.empty())for(auto& o:draft_.stages[0].objectives)if(o.kind==jobs::ObjectiveKind::Escort)for(auto& x:draft_.objects)if(x.id==o.to&&movekinds::routed(x.moves)&&x.moves.with&&s.objectives.size()<jobs::ObjectivesMax)s.objectives.push_back(o);
         // Crystals: all of them, from the first one on, until the rules say otherwise ("Crystals to collect").
         if(const unsigned n=jobs::crystalsOf(draft_)){std::string tint=pickkinds::Any;auto want=scenejob::toCollect(draft_,&tint);const bool fresh=!undo_.empty()&&(!jobs::crystalsOf(undo_.back())||jobs::pointsOf(undo_.back()));if(!want&&fresh)want=0;
             if(want&&s.objectives.size()<jobs::ObjectivesMax){jobs::Objective o;o.kind=jobs::ObjectiveKind::Collect;o.to=jobs::crystalsOf(draft_,tint)?tint:std::string(pickkinds::Any);o.cases=*want;(void)n;s.objectives.push_back(o);}}
@@ -1106,7 +1108,7 @@ std::optional<Result> Editor::settingEdit(const std::vector<std::string>& w,uint
             remember();draft_=j;const auto held=selected_;changed();selected_=held;return done("it goes to that point and back: move it, or place more");}
         if(k.rfind("move",0)==0){   // a piece of scenery that moves (movekinds.h): how, how far, how long it takes
             namespace mk=movekinds;const auto* kind=mk::find(value);const bool first=k=="moves",none=first&&value=="no";if(first&&!kind&&!none)return refuse("set moves slide, door, bridge, round, mill, wheel, route or no");
-            static const char* const Known[]={"moves","moveon","moveside","moveup","moveturn","movefar","movefor","moverest","moveafter","movepace","movelevel","movetrain"};if(std::find(std::begin(Known),std::end(Known),k)==std::end(Known)||(!first&&!num))return refuse(k+" N");
+            static const char* const Known[]={"moves","moveon","moveside","moveup","moveturn","movefar","movefor","moverest","moveafter","movepace","movelevel","movetrain","movewith"};if(std::find(std::begin(Known),std::end(Known),k)==std::end(Known)||(!first&&!num))return refuse(k+" N");
             auto those=keep;if(!first){std::set<std::string> ways;for(auto& o:draft_.objects)if(movekinds::routed(o.moves)&&std::find(keep.begin(),keep.end(),o.id)!=keep.end())ways.insert(o.moves.path);   // what goes along one route goes as one
                 for(auto& o:draft_.objects)if(movekinds::routed(o.moves)&&ways.count(o.moves.path)&&std::find(keep.begin(),keep.end(),o.id)==keep.end())those.push_back(o.id);}
             const bool some=s.change(those,"",[&](scene::Object& o){const auto* piece=o.kind==K::Structure?scenerykinds::find(o.asset):nullptr;if(!piece)return;
@@ -1114,14 +1116,23 @@ std::optional<Result> Editor::settingEdit(const std::vector<std::string>& w,uint
                 const auto* as=mk::find(m.as);if(!as)return;const bool circle=as->how==motion::How::Round&&as->axis==motion::Axis::Up,route=as->how==motion::How::Route;
                 const int n=int(std::clamp<int64_t>(*num,-100000,100000));const auto shift=std::clamp(n,circle?0:-mk::ShiftMax,mk::ShiftMax);
                 if(k=="movepace"||k=="movelevel"||k=="movetrain"){if(!route)return;if(k=="movelevel")m.level=n!=0;else if(k=="movetrain")m.train=n!=0;else m.pace=unsigned(std::clamp(n,int(mk::PaceMin),int(mk::PaceMax)));mk::write(o.options,m);return;}
-                if(route&&k!="moverest"&&k!="moveafter")return;
+                if(k=="movewith"){if(!route)return;m.with=n<=0?0:unsigned(std::clamp(n,int(escort::NearMin),int(escort::NearMost)));if(m.with)m.wait=m.after=0;mk::write(o.options,m);return;}   // it goes when they do: no rest, no wait
+                if(route&&(m.with||(k!="moverest"&&k!="moveafter")))return;
                 if(k=="moveon"&&(as->shifts||circle))m.on=shift;else if(k=="moveside"&&as->shifts)m.side=shift;else if(k=="moveup"&&as->shifts)m.up=shift;
                 else if(k=="moveturn"){if(n||as->shifts)m.turn=std::clamp(n,-mk::TurnMax,mk::TurnMax);}else if(k=="movefar"&&as->near!=as->far)m.far=n!=0;
                 else if(k=="movefor")m.seconds=unsigned(std::clamp(n,int(mk::SecondsMin),int(mk::SecondsMost)));else if(k=="moverest")m.wait=unsigned(std::clamp(n,0,int(mk::SecondsMost)));else if(k=="moveafter")m.after=unsigned(std::clamp(n,0,int(mk::SecondsMost)));
                 mk::write(o.options,m);});
             if(!some)return done("nothing to change");
             std::string mark=k;for(auto& id:keep)mark+=" "+id;if(!(!first&&mark==setKey_&&now&&now<setAt_+1500&&!undo_.empty()))remember();setKey_=mark;setAt_=now;
-            draft_=scenejob::compose(draft_,s.objects());const auto held=selected_;changed();selected_=held;return done(none?"it stays where it is":first?std::string("it moves: ")+kind->title:"it moves that way");}
+            bool byItself=true;for(auto& o:draft_.objects)byItself&=!(o.moves.with&&std::find(those.begin(),those.end(),o.id)!=those.end());
+            draft_=scenejob::compose(draft_,s.objects());if(k=="movewith"&&*num>0&&byItself&&managed_&&!jobs::pointsOf(draft_))for(auto& id:keep)if(scenejob::setEscort(draft_,id,true))break;   // from then on that is what the job is about
+            const auto held=selected_;changed();selected_=held;return done(none?"it stays where it is":first?std::string("it moves: ")+kind->title:k=="movewith"?*num>0?"it goes only while somebody is near it":"it goes by itself":"it moves that way");}
+        if(k=="escort"){   // the job is done once it is at the end of its route
+            if(value!="0"&&value!="1")return refuse("set escort 0 or 1");
+            if(!managed_||jobs::pointsOf(draft_))return refuse("a match for points ends with the points");
+            jobs::Job j=draft_;bool some=false;for(auto& id:keep)if(!some)some=scenejob::setEscort(j,id,value=="1");
+            if(!some)return refuse("it goes by itself, or the job has eight goals");
+            remember();draft_=j;const auto held=selected_;changed();selected_=held;return done(value=="1"?"the job is done only once it is there":"it need not get there");}
         if(k=="air"){   // a checkpoint becomes a gate over the same place, or comes down again
             if(value!="0"&&value!="1")return refuse("set air 0 or 1");
             if(!s.change(keep,"",[&](scene::Object& o){if(o.kind!=K::Checkpoint||(value=="1")==(o.asset==scene::Gate))return;

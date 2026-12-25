@@ -1,6 +1,6 @@
 # Portals, strands, shoving and catching
 
-Four things for jobs that are only about the fun of moving, and of meeting each other. For contributors. Status: In development, not in a release and not seen in the game yet.
+Things for jobs that are only about the fun of moving, and of meeting each other. For contributors. Status: In development, not in a release and not seen in the game yet.
 
 ## What it is for the player
 
@@ -28,6 +28,10 @@ Whoever comes later hears it from each of those who catch, and waits up to 10 s 
 **What waits to be sent.** A game sends a few events a second. Where a strand holds and how the points stand are only worth their last word, so a new one takes the place of the one that still waits; that somebody was caught goes before everything else (`Glue::queue`).
 
 **Scenery along a route** is described in [moving.md](moving.md).
+
+**What only goes with somebody** (`mod/escort.h`, pure): a piece of scenery along a route with `with`, so many metres. It goes on while somebody is that near to it, a quarter quicker for each one more and never more than twice as quick, and stands while an enemy is within 8 m of it (`Runtime::tickParty`, `foesUp`). Where it is does not go by the
+clock then, so the games have to agree: each works it out by whom it sees beside it, and the game of the first of those by number says every 1.5 s, and when it stops, how far it is and whether it goes on (event 26: route, one bit, 2048 steps of its length). The others make up what they are off bit by bit, or at once from 20 m on.
+Whoever joins later hears the last such event. The objective `{"escort": "o3"}` is done when it is at the end of its route; a route that goes round is gone round once.
 
 ## In the document
 

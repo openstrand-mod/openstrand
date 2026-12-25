@@ -126,6 +126,13 @@ void Runtime::tickPeople(uint64_t now){
     if(auto* h=mod::animpose::hook())h->tick(now,!loading,config.characterForceMs);
     const std::string say=std::to_string(shown)+" of "+std::to_string(v.all.size())+" shown";if(say!=v.noted&&now>=v.notedAt+1500){v.noted=say;v.notedAt=now;note(("PEOPLE "+say+"\n").c_str());}
 }
+// Enemies who are up, BTs and bosses, near or far: where, from how far they frighten people, whether they are of the dead, and whether one is quiet near them.
+std::vector<Runtime::FoeUp> Runtime::foesUp(){
+    std::vector<FoeUp> foes;
+    for(auto& m:censusNow().mules(*sampler))if(m.state!=5&&mod::enemies::condition(m.state,m.flags)==mod::enemies::Up)foes.push_back({m.position,13,false,false});
+    for(const auto& a:censusNow().units(*sampler).actors(mod::census::Kind::Gazer))if(a.life>0)foes.push_back({a.place,14,true,true});   // the job's own have no name in the world, and count as well (live wk8)
+    if(mod::bts::readFights(*sampler,sampler->base).active>0)for(auto& c:mod::bts::readCatchers(*sampler,sampler->base))if(c.percent>0)for(const auto& a:censusNow().units(*sampler).actors(mod::census::Kind::Catcher))if(a.locator&&a.id==c.id)foes.push_back({a.place,45,true,false});
+    return foes;}
 // What they are afraid of: an enemy who is up, a BT, a boss, each from as far away as is fitting, and a while longer once they are. Looked at now and then and in this game only: it is about how
 // they stand, not where.
 void Runtime::peopleFears(uint64_t now){
@@ -133,10 +140,7 @@ void Runtime::peopleFears(uint64_t now){
     v.fearsAt=now+300;using S=mod::jobs::State;const auto* run=jobGlue?jobGlue->runner():nullptr;
     const bool runs=run&&(run->state()==S::Running||run->state()==S::Suspended)&&!(flyEditing&&editor&&editor->active());bool any=false;for(auto& [id,o]:v.all)any|=o.made&&!(o.brave&&o.braveDead);   // a job that is tried out counts: its builder has it open all the while (live wk7: nobody was afraid)
     if(!runs||!any){for(auto& [id,o]:v.all)o.fears.reset();return;}
-    struct Foe { std::array<double,3> at;double near;bool dead,hush; };std::vector<Foe> foes;
-    for(auto& m:censusNow().mules(*sampler))if(m.state!=5&&mod::enemies::condition(m.state,m.flags)==mod::enemies::Up)foes.push_back({m.position,13,false,false});
-    for(const auto& a:censusNow().units(*sampler).actors(mod::census::Kind::Gazer))if(a.life>0)foes.push_back({a.place,14,true,true});   // the job's own have no name in the world, and count as well (live wk8)
-    if(mod::bts::readFights(*sampler,sampler->base).active>0)for(auto& c:mod::bts::readCatchers(*sampler,sampler->base))if(c.percent>0)for(const auto& a:censusNow().units(*sampler).actors(mod::census::Kind::Catcher))if(a.locator&&a.id==c.id)foes.push_back({a.place,45,true,false});
+    const auto foes=foesUp();
     for(auto& [id,o]:v.all){
         const bool was=o.fears.has_value();const double longer=was?1.45:1;o.fears.reset();double best=1;
         for(auto& f:foes)if(!(f.dead?o.braveDead:o.brave))if(const double d=apart(f.at,o.at.position)/(f.near*longer);d<best){best=d;o.fears=f.at;o.hush=f.hush;}

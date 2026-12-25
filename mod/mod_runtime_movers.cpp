@@ -27,6 +27,8 @@ struct Runtime::Movers {
     std::map<std::string,One> all;bool carry=true;std::string on;uint64_t tracedAt=0,traceUntil=0;unsigned moved=0;
     std::vector<mod::motion::Vec3> carsAt;std::map<uint64_t,Car> cars;                               // vehicles that stand on one, and how fast it went under them
     double at=0;uint64_t thrownAt=0,leftAt=0;mod::motion::Vec3 speed{};      // when the pieces were moved last; when one threw him; when he left the ground of one, and how fast that went
+    // How far one is on its way at so many seconds of the run: by the clock, or as far as those who are with it have brought it (escort.h).
+    double part(const One& m,double at,const mod::jobs::Runner* r) const {return m.moves.with?r?r->rolled(m.moves.path,double(run)+at*1000):0:mod::motion::along(m.motion,std::max(0.,at),m.told);}
     uint64_t run=0;std::optional<double> clock;std::set<std::string> shown;double shownFrom=0;   // the run these belong to, by when it began; the run's clock against the counter; what a builder has chosen, which moves for him, and since when
 };
 // Seconds of the run by the fine clock (the run counts in steps of a sixteenth of a second); less than 0: none is under way.
@@ -46,8 +48,7 @@ void Runtime::moversWant(std::vector<mod::scenery::Want>& wants,const mod::jobs:
         const mod::jobs::Path* way=nullptr;if(mod::movekinds::routed(o.moves))for(auto& r:job->paths)if(r.id==o.moves.path)way=&r;
         const std::string is=way?std::string(mod::jobs::pathModeName(way->mode))+" "+way->points:std::string();
         if(m.moves!=o.moves||m.way!=is){m.moves=o.moves;m.way=is;m.motion=mod::movekinds::motionOf(o.moves);m.told={};
-            if(way){std::vector<mod::track::Vec3> l;for(auto& q:way->decoded)l.push_back({q.x,q.z,q.y});using E=mod::track::Ends;using P=mod::jobs::PathMode;
-                m.motion.track=std::make_shared<const mod::track::Track>(l,way->mode==P::Loop?E::Loop:way->mode==P::Once?E::Once:E::Back);}}
+            if(way)m.motion.track=std::make_shared<const mod::track::Track>(mod::jobs::trackOf(*way,o.moves.with>0));}
         m.piece.foot={p.x,p.z,p.y+o.lift*.1};m.piece.yaw=o.yaw;m.piece.size={k->w*.1,k->d*.1,k->h*.1};}
     for(auto i=v.all.begin();i!=v.all.end();){bool there=i->second.lab;if(some&&!there)for(auto& o:job->objects)there|=o.id==i->first&&o.moves.any();if(there)++i;else i=v.all.erase(i);}
     // What a builder has chosen shows him what it does; the rest waits for the run.
@@ -57,7 +58,7 @@ void Runtime::moversWant(std::vector<mod::scenery::Want>& wants,const mod::jobs:
         if(!m.known||!same(m.piece.at,w.at)){m.piece.at=w.at;if(!m.entity||!m.known)m.is=w.at;m.known=true;
             if(m.lab)for(auto& k:mod::scenerykinds::Kinds)if(mod::scenerykinds::location(k)==w.location){m.piece.size={k.w*.1,k.d*.1,k.h*.1};
                 m.piece.foot={(w.box[0]+w.box[3])/2,(w.box[1]+w.box[4])/2,w.box[5]-k.h*.1};m.piece.yaw=std::atan2(double(w.at.rotation[3]),double(w.at.rotation[4]))*57.29577951308232;break;}}
-        if(!m.entity&&t>=0&&!m.lab)m.is=mod::motion::place(m.motion,m.piece,mod::motion::along(m.motion,t,m.told));   // it comes into sight where it is by now
+        if(!m.entity&&t>=0&&!m.lab)m.is=mod::motion::place(m.motion,m.piece,v.part(m,t,jobGlue?jobGlue->runner():nullptr));   // it comes into sight where it is by now
         w.at=m.is;w.moving=true;for(auto& s:shining)if(s.id==w.id)s.at=m.is;}}
 // Another player is shown some moments late, and what he stands on has gone on since: he would stand beside it. Where he is on it now, if that is what he stood on.
 mod::puppet::Transform Runtime::moversOn(const mod::puppet::Transform& at,uint64_t player,double lateMs){
@@ -66,7 +67,7 @@ mod::puppet::Transform Runtime::moversOn(const mod::puppet::Transform& at,uint64
     const auto* s=shownOf(player);const double late=(lateMs+(s?double(s->render.delayMs):0))/1e3;const auto ray=rays();if(!ray)return at;
     for(auto& [id,m]:v.all){
         if(!m.entity||m.lab)continue;
-        const auto was=mod::motion::place(m.motion,m.piece,mod::motion::along(m.motion,std::max(0.,run-late),m.told));if(same(was,m.is))continue;
+        const auto was=mod::motion::place(m.motion,m.piece,v.part(m,run-late,jobGlue?jobGlue->runner():nullptr));if(same(was,m.is))continue;
         const auto on=mod::motion::carried(was,m.is,at);const auto& p=on.position;
         mod::motion::Vec3 mid=m.piece.foot;mid[2]+=m.piece.size[2]*.5;mid=mod::motion::carried(m.piece.at,m.is,mid);
         if(std::hypot(mid[0]-p[0],mid[1]-p[1],mid[2]-p[2])>.5*std::hypot(m.piece.size[0],m.piece.size[1],m.piece.size[2])+2)continue;
@@ -87,9 +88,9 @@ void Runtime::moversFrame(){
     // How far each is on its way in this moment.
     const auto part=[&](const std::string& id,const Movers::One& m){
         if(m.lab)return mod::motion::along(m.motion,fine-m.from,m.told);
-        if(run>=0)return mod::motion::along(m.motion,run,m.told);
+        if(run>=0)return v.part(m,run,jobGlue?jobGlue->runner():nullptr);
         if(!v.shown.count(id))return 0.;
-        auto x=m.motion;x.told=false;if(v.shown.size()==1)x.after=0;if(m.motion.told&&x.how==mod::motion::How::Slide)x.wait=std::clamp(x.wait,1u,3u);
+        auto x=m.motion;x.told=false;if(x.how==mod::motion::How::Route&&x.track&&x.track->ends()==mod::track::Ends::Once&&x.pace>0)return mod::motion::along(x,std::fmod(std::max(0.,fine-v.shownFrom-.6),x.track->length()/x.pace+4),{});   // one that goes there once: shown again and againif(v.shown.size()==1)x.after=0;if(m.motion.told&&x.how==mod::motion::How::Slide)x.wait=std::clamp(x.wait,1u,3u);
         return mod::motion::along(x,fine-v.shownFrom-.6);};
     for(auto& [id,m]:v.all){const uint64_t e=m.known?scenerySet->entity(id):0;if(e!=m.entity){m.entity=e;m.bodies=e?scenerySet->bodies(id):std::vector<uint64_t>();}}
     const auto pose=me?mod::puppet::readEntityPose(*sampler,me):mod::Pose{};   // where he is in this frame, not when he was last looked at

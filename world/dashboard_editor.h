@@ -77,6 +77,7 @@ function objective(v,w){
   const seconds=whole(d.seconds,w+'.survive.seconds',1,L.SecondsMax);return {kind:'survive',seconds,area:has(d,'in')&&d.in!==null?ident(d.in,w+'.survive.in'):''};}
  if(has(v,'story')){only(v,w,['story']);if(v.story!==true)bad(w+'.story must be true');return {kind:'story'};}
  if(has(v,'outlast')){only(v,w,['outlast']);if(v.outlast!==true)bad(w+'.outlast must be true');return {kind:'outlast'};}
+ if(has(v,'escort')){only(v,w,['escort']);return {kind:'escort',to:ident(v.escort,w+'.escort')};}
  if(has(v,'bring')){only(v,w,['bring','to']);const to=ident(v.bring,w+'.bring');return {kind:'bring',to,area:!has(v,'to')||v.to==='finish'?'finish':ident(v.to,w+'.to')};}
  if(has(v,'talk')){only(v,w,['talk']);return {kind:'talk',to:ident(v.talk,w+'.talk')};}
  if(has(v,'collect')){only(v,w,['collect','count']);const to=ident(v.collect,w+'.collect');if(!isTint(to))bad(w+'.collect: a colour of crystals, or any');return {kind:'collect',to,count:wholeKey(v,'count',w,0,10000,0)};}
@@ -150,13 +151,14 @@ function getsThere(j,o,to){const g=o.walks,p=j.paths.find(x=>x.id===g.path);if(g
 const MOVES={slide:{turn:0,shifts:true},door:{turn:90,hinge:true},bridge:{turn:90,hinge:true},round:{turn:360,circle:true},mill:{turn:360},wheel:{turn:360},route:{turn:0,route:true}};
 function moves(v,at){if(v===null||typeof v!=='object'||Array.isArray(v)||!has(v,'as')||typeof v.as!=='string')bad(at+' needs as');
  const k=Object.prototype.hasOwnProperty.call(MOVES,v.as)?MOVES[v.as]:null;if(!k)bad(at+'.as: this build knows no "'+v.as+'"');
- if(k.route){only(v,at,['as','path','pace','level','train','wait','after']);if(!has(v,'path'))bad(at+' needs a path');return {as:v.as,path:ident(v.path,at+'.path'),pace:wholeKey(v,'pace',at,5,600,40),level:flag(v,'level',at,false),train:flag(v,'train',at,false),wait:wholeKey(v,'wait',at,0,600,0),after:wholeKey(v,'after',at,0,600,0)};}
+ if(k.route){only(v,at,['as','path','pace','level','train','with','wait','after']);if(!has(v,'path'))bad(at+' needs a path');if(has(v,'with')&&(wholeKey(v,'wait',at,0,600,0)||wholeKey(v,'after',at,0,600,0)))bad(at+': what goes with somebody has no wait and no after');return {as:v.as,path:ident(v.path,at+'.path'),pace:wholeKey(v,'pace',at,5,600,40),level:flag(v,'level',at,false),train:flag(v,'train',at,false),with:has(v,'with')?wholeKey(v,'with',at,4,60,12):0,wait:wholeKey(v,'wait',at,0,600,0),after:wholeKey(v,'after',at,0,600,0)};}
  only(v,at,['as','on','side','up','turn','far','seconds','wait','after']);if(!has(v,'seconds'))bad(at+' needs seconds');
  const shift=(n,may)=>{if(!has(v,n))return 0;if(!may)bad(at+'.'+n+': not for '+v.as);return signedKey(v,n,at,k.circle?0:-2000,2000);};
  const m={as:v.as,on:shift('on',k.shifts||k.circle),side:shift('side',k.shifts),up:shift('up',k.shifts)};m.turn=has(v,'turn')?signedKey(v,'turn',at,-360,360):k.turn;if(!m.turn&&!k.shifts)bad(at+'.turn must not be 0');
  m.far=flag(v,'far',at,false);if(m.far&&!k.hinge)bad(at+'.far: '+v.as+' has no hinge');
  m.seconds=wholeKey(v,'seconds',at,1,600,4);m.wait=wholeKey(v,'wait',at,0,600,0);m.after=wholeKey(v,'after',at,0,600,0);return m;}
-const movesJson=m=>!m?'':m.path?',"moves":{"as":'+q(m.as)+',"path":'+q(m.path)+',"pace":'+m.pace+(m.level?',"level":true':'')+(m.train?',"train":true':'')+(m.wait?',"wait":'+m.wait:'')+(m.after?',"after":'+m.after:'')+'}':',"moves":{"as":'+q(m.as)+(m.on?',"on":'+m.on:'')+(m.side?',"side":'+m.side:'')+(m.up?',"up":'+m.up:'')+(m.turn!==MOVES[m.as].turn?',"turn":'+m.turn:'')+(m.far?',"far":true':'')+',"seconds":'+m.seconds+(m.wait?',"wait":'+m.wait:'')+(m.after?',"after":'+m.after:'')+'}';
+const escorts=j=>j.objects.filter(o=>o.moves&&o.moves.path&&o.moves.with);   // what only goes on while somebody is with it (mod/escort.h)
+const movesJson=m=>!m?'':m.path?',"moves":{"as":'+q(m.as)+',"path":'+q(m.path)+',"pace":'+m.pace+(m.level?',"level":true':'')+(m.train?',"train":true':'')+(m.with?',"with":'+m.with:'')+(m.wait?',"wait":'+m.wait:'')+(m.after?',"after":'+m.after:'')+'}':',"moves":{"as":'+q(m.as)+(m.on?',"on":'+m.on:'')+(m.side?',"side":'+m.side:'')+(m.up?',"up":'+m.up:'')+(m.turn!==MOVES[m.as].turn?',"turn":'+m.turn:'')+(m.far?',"far":true':'')+',"seconds":'+m.seconds+(m.wait?',"wait":'+m.wait:'')+(m.after?',"after":'+m.after:'')+'}';
 // What an object (or an old spawn action) places; what: the field with its kind ('asset', 'kind').
 function spawnOf(p,at,what){
  if(!has(p,what)||!has(p,'count')||!has(p,'at'))bad(at+' needs '+what+', count and at');const a={};
@@ -401,6 +403,7 @@ function parseValue(v){
   if(o.kind==='points'&&!o.crate&&!o.chase&&!j.checkpoints.length&&!shoots(j)&&!crystalsOf(j,'any').length&&!j.areas.some(a=>a.capture)&&!j.triggers.some(t=>t.actions.some(a=>a.kind==='spawn'||a.kind==='boss_trap'||a.kind==='arena')))bad(w+': nothing gives points: add a capture zone, a checkpoint, crystals or enemies');
   if(o.kind==='hold'){area(o.area,w);if(o.players>j.teamMax)bad(w+': hold needs more players than the team may have');}
   if(o.kind==='talk')person(o.to,0,w);
+  if(o.kind==='escort'&&!escorts(j).some(x=>x.id===o.to))bad(w+': '+o.to+' is nothing that goes along with somebody');
   if(o.kind==='bring'){if(o.area==='finish'){if(!j.finish)bad(w+': bring to the finish needs a finish');}else cp(o.area,w);walker(o.to,w);if(bringOf(j,o.to).area!==o.area)bad(w+': '+o.to+' can only be brought to one place');}
   if(o.kind==='collect')crystals(o.to,o.count,w);
   if(o.kind==='story')bad(w+': the story objective is for a story job');
@@ -452,6 +455,7 @@ function objectiveJson(o){
  case 'points':return '{"points":{"to":'+o.to+',"seconds":'+o.seconds+',"teams":'+o.teams+',"back":'+o.back+(o.crate?',"crate":'+o.crate:'')+(o.chase?',"catch":'+q(o.chase)+(o.hide?',"hide":true':'')+',"lead":'+o.lead:'')+'}}';
  case 'outlast':return '{"outlast":true}';
  case 'talk':return '{"talk":'+q(o.to)+'}';
+ case 'escort':return '{"escort":'+q(o.to)+'}';
  case 'bring':return '{"bring":'+q(o.to)+',"to":'+q(o.area)+'}';
  case 'collect':return '{"collect":'+q(o.to)+',"count":'+o.count+'}';
  case 'story':return '{"story":true}';}
@@ -720,6 +724,7 @@ function prune(j){
     if(o.kind==='hold')return ar(o.area);
     if(o.kind==='defeat')return tr(o.trigger);
     if(o.kind==='talk')return says(o.to,0);
+    if(o.kind==='escort')return escorts(j).some(x=>x.id===o.to);
     if(o.kind==='bring')return walks(o.to)&&!!placeOf(j,o.area);
     if(o.kind==='collect'){const l=crystalsOf(j,o.to);if(!l.some(k=>k.back)&&o.count>=l.length)o.count=0;return l.length>0;}
     return true;});
@@ -837,7 +842,7 @@ function placesOf(j){const out=[[j.start.at[0],j.start.at[2]]];
  if(j.finish)out.push([j.finish.at[0],j.finish.at[2]]);
  if(j.route)for(const p of j.route.decoded)out.push([p[0],p[2]]);
  return out;}
-return {tierOf,writesSave,usesFallback,policyProblem,TIERS,L,MODES,WHO,ON,WHERE,BOSSES,ITEMS,PATH_MODES,RULES,SPAWN_KINDS,BEHAVIOURS,PEOPLE,POSES,GLIDES,LENSES,PICKS,TINTS,SIGN_LOOKS,SIGN_TINTS,signLines,WALKS,PACES,LIGHTS,bringOf,crystalsOf,parse,parseValue,canonical,rulesText,localId,crc32,base32,unbase32,dsr1Encode,dsr1Decode,
+return {tierOf,writesSave,usesFallback,policyProblem,TIERS,L,MODES,WHO,ON,WHERE,BOSSES,ITEMS,PATH_MODES,RULES,SPAWN_KINDS,BEHAVIOURS,PEOPLE,POSES,GLIDES,LENSES,PICKS,TINTS,SIGN_LOOKS,SIGN_TINTS,signLines,WALKS,PACES,LIGHTS,bringOf,crystalsOf,escorts,parse,parseValue,canonical,rulesText,localId,crc32,base32,unbase32,dsr1Encode,dsr1Decode,
  compress,decompress,encodePaste,decodePaste,blank,check,document,freshId,polygonArea,polygonProblems,segmentsCross,inPolygon,Draft,View,placesOf,clone};
 })();
 )JS";}
@@ -921,6 +926,7 @@ const OBJECTIVES={
  survive:{label:'Survive',make:()=>({seconds:60,area:''})},
  outlast:{label:'Be the last one standing',make:()=>({})},
  talk:{label:'Talk to somebody',make:j=>({to:(j.objects.find(o=>o.person&&o.talk.lines.length)||{id:''}).id})},
+ escort:{label:'Bring something to the end of its route (how it goes is set in the game)',make:j=>({to:(E.escorts(j)[0]||{id:''}).id})},
  bring:{label:'Bring somebody to a place',make:j=>({to:(j.objects.find(o=>o.walks)||{id:''}).id,area:j.finish?'finish':(j.checkpoints[0]||{id:''}).id})},
  collect:{label:'Collect crystals',make:()=>({to:'any',count:0})},
  points:{label:'Score points',make:()=>({to:100,seconds:600,teams:0,back:8})},
@@ -971,6 +977,7 @@ function objectiveForm(j,st,o,i){
   parts.push(chk(o.order,on=>set(x=>{x.order=on;}),'in order'),sel([['any','any runner'],['all','every runner']],o.all?'all':'any',v=>set(x=>{x.all=v==='all';})));}
  if(o.kind==='deliver')parts.push(num(o.cases,1,L.CasesMax,v=>set(x=>{x.cases=v;})),h('span',{},' cases to '),sel([['finish','the finish']].concat(ids(j.checkpoints)),o.to,v=>set(x=>{x.to=v;})));
  if(o.kind==='talk')parts.push(sel(whoTalks(j),o.to,v=>set(x=>{x.to=v;})));
+ if(o.kind==='escort')parts.push(sel(ids(E.escorts(j)),o.to,v=>set(x=>{x.to=v;})));
  if(o.kind==='bring')parts.push(sel(whoWalks(j),o.to,v=>set(x=>{x.to=v;})),h('span',{},' to '),sel((j.finish?[['finish','the finish']]:[]).concat(ids(j.checkpoints)),o.area,v=>set(x=>{x.area=v;})));
  if(o.kind==='collect')parts.push(num(o.count,0,10000,v=>set(x=>{x.count=v;})),h('span',{},' of them (0: all) '),sel(tintsOf(j),o.to,v=>set(x=>{x.to=v;})));
  if(o.kind==='defeat')parts.push(sel(ids(j.triggers.filter(t=>t.actions.some(a=>a.kind==='boss_trap'||a.kind==='arena'||a.kind==='spawn'))),o.trigger,v=>set(x=>{x.trigger=v;})));

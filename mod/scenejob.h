@@ -72,6 +72,8 @@ void along(jobs::Job&,const std::string& piece,const std::string& lead);   // it
 void dropRoute(jobs::Job&,const std::string& route);                // when nobody walks it any more
 using personkinds::There;                                             // "p1#4", as one of their answers
 void comeBack(jobs::Job&,const jobs::Job& before);                   // whom nothing sets off any more, as something did before: they come when somebody is near again
+std::string escorted(const jobs::Job&,const std::string& piece);      // the piece whose arrival the job waits for, of those that go along the same route; "" none
+bool setEscort(jobs::Job&,const std::string& piece,bool on);         // false: it goes by itself, or the job has eight goals
 std::string mustGet(const jobs::Job&,const std::string& person);      // where the job wants them to come: "finish", a checkpoint, "" nowhere
 bool setMustGet(jobs::Job&,const std::string& person,const std::string& to);
 bool setRoute(jobs::Path&,const std::vector<jobs::Point>&);           // the points and their string; false: not a route

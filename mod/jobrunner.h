@@ -189,6 +189,7 @@ public:
     std::optional<unsigned> takeSong(){auto v=song_;song_.reset();return v;}   // the song that begins now, 0 silence
     std::optional<jobs::LightNow> takeLight(){auto v=light_;light_.reset();return v;}   // the light from now on
     bool takeBack(){const bool b=back_;back_=false;return b;}   // something sends him back to his last checkpoint now
+    void held(const std::string& route,bool on){if(runner_)runner_->held(route,on);}   // an enemy stands beside what goes along it (escort.h)
     void shove(uint64_t player);void strand(uint16_t word);   // he shoves somebody; where his strand holds now (shove.h)
     std::vector<uint64_t> takeShoves(){auto v=std::move(shoved_);shoved_.clear();return v;}   // who shoved him since the last look
     std::vector<std::pair<uint64_t,uint64_t>> takeCatches(){auto v=std::move(catches_);catches_.clear();return v;}   // who caught whom since the last look (chase.h)

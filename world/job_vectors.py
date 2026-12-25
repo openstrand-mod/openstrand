@@ -310,6 +310,10 @@ def main(tool, out_path):
     bad("moves still", moving(slide, [{"move": ["still"]}])); bad("moves nobody", moving(slide, [{"move": ["nobody"]}])); bad("moves and more", moving(slide, [{"move": ["ruin"], "message": "m"}])); bad("moves where", moving(slide, [{"move": ["ruin"], "where": "here"}]))
     way = {"as": "route", "path": "r1"}
     def routed(how, do=[{"message": "m"}], paths=None): return put(moving(how, do), ["paths"], [{"id": "r1", "points": line, "mode": "pingpong"}] if paths is None else paths)
+    alone = dict(way, **{"with": 12}); escort = lambda doc, who="ruin": put(doc, ["stages", 0, "objectives"], [{"escort": who}])
+    case("escort", escort(routed(alone))); case("escort all", escort(routed(dict(alone, pace=30, level=True, train=True, wait=0, after=0)))); case("only with somebody", routed(dict(way, **{"with": 60}))); bad("escort by itself", escort(routed(way))); bad("escort nobody", escort(routed(alone), "nobody")); bad("escort a mill", escort(routed(alone), "tent"))
+    bad("escort text", escort(routed(alone), 5)); bad("escort and more", put(routed(alone), ["stages", 0, "objectives"], [{"escort": "ruin", "to": "finish"}]))
+    for n, how in enumerate((dict(alone, wait=3), dict(alone, after=3), dict(way, **{"with": 3}), dict(way, **{"with": 61}), dict(way, **{"with": True}), {"as": "slide", "with": 12, "seconds": 3})): bad("escort bad %d" % n, routed(how))
     case("moves route", routed(way)); case("moves route all", routed(dict(way, pace=600, level=True, train=True, wait=600, after=9))); case("moves route told", routed(way, [{"move": ["ruin", "tent"]}])); bad("moves route nowhere", routed(way, paths=[]))
     for n, how in enumerate(({"as": "route"}, dict(way, path="r2"), dict(way, path=3), dict(way, pace=4), dict(way, pace=601), dict(way, level=1), dict(way, train="yes"), dict(way, seconds=4), dict(way, on=5), dict(way, turn=90), dict(way, far=True), dict(way, wait=601), dict(way, after=601),
                              {"as": "slide", "path": "r1", "seconds": 3}, {"as": "slide", "pace": 20, "seconds": 3}, {"as": "door", "level": True, "seconds": 3})): bad("moves route bad %d" % n, routed(how))

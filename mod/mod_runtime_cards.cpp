@@ -15,7 +15,7 @@ bool Runtime::placesPaint(mod::overlay::Scene& scene){
     const bool words=says&&mod::arena::signs(run->job(),arenaEye,scene);if(!places)return words;
     if(!arenaPainter)arenaPainter=std::make_unique<mod::arena::Painter>([this](double x,double y,double z){const auto g=floorUnder(x,y,z);return g.found&&std::fabs(g.z-z)<60?double(g.z):z;});
     mod::arena::Facts f;f.job=&run->job();f.ready=st!=St::Running;f.zones=run->zones();f.next=run->target();f.then=run->afterNext();f.tour=tourAt!=0;f.eye=arenaEye;f.base=run->base();f.crates=raidSeen();
-    f.nextTalks=run->seeks()!=nullptr;
+    f.nextTalks=run->seeks()!=nullptr||run->escorts();
     if(f.next){if(const auto* c=mod::jobs::checkpointAt(*f.job,f.next->second))f.nextRadius=c->radius;else if(f.job->finish&&mod::route::ground(f.job->finish->at,f.next->second)<1)f.nextRadius=f.job->finish->radius;}
     return arenaPainter->paint(f,scene)||words;
 }

@@ -2194,6 +2194,13 @@ track-test: build/track-test
 	./build/track-test
 .PHONY: track-test
 test: track-test
+# What only goes on while somebody is with it (escort.h).
+build/escort-test: escort_test.cpp escort.h track.h ../common/test_support.h | build
+	$(CXX) $(FLAGS) escort_test.cpp -o $@
+escort-test: build/escort-test
+	./build/escort-test
+.PHONY: escort-test
+test: escort-test
 # Portals: in at the one, out at the other (portals.h).
 build/portals-test: portals_test.cpp portals.h ../common/test_support.h | build
 	$(CXX) $(FLAGS) portals_test.cpp -o $@
@@ -2736,7 +2743,7 @@ raid-test: build/raid-test
 .PHONY: raid-test
 test: raid-test
 MOTION_SRC = motion_test.cpp motion.cpp scenery.cpp gamefile.cpp
-build/motion-test: $(MOTION_SRC) motion.h movekinds.h track.h scenery.h gamefile.h entityspawn.h puppet.h | build
+build/motion-test: $(MOTION_SRC) motion.h movekinds.h escort.h track.h scenery.h gamefile.h entityspawn.h puppet.h | build
 	$(CXX) $(FLAGS) $(MOTION_SRC) -o $@
 MOTION_MUTANTS = MOTION_TOLD_TWICE MOTION_JERK MOTION_NO_REST MOTION_TOLD_JUMPS MOTION_LEANS MOTION_LIFT_BUMPS MOTION_NEVER_THROWN MOTION_SLEEPS MOTION_LAGS
 motion-test: build/motion-test

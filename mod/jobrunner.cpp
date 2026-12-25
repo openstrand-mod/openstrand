@@ -195,7 +195,7 @@ std::string Glue::join(uint32_t team,uint64_t startedMs,uint64_t now){
 void Glue::queue(SignalOut s){
     using E=jobs::EventKind;const auto what=[](const SignalOut& x){return x.kind==bc::SignalKind::JobEvent?E(bc::jobField(x.target)):E(0);};const E k=what(s);
 #ifndef MUTANT_JOB_QUEUE_PLAIN
-    if(k==E::Strand||k==E::Points)for(auto& x:out_)if(what(x)==k&&bc::jobTeam(x.target)==bc::jobTeam(s.target)){x=s;return;}
+    if(k==E::Strand||k==E::Points||k==E::Rolls)for(auto& x:out_)if(what(x)==k&&bc::jobTeam(x.target)==bc::jobTeam(s.target)&&(k!=E::Rolls||escort::routeOf(bc::jobArg(x.target))==escort::routeOf(bc::jobArg(s.target)))){x=s;return;}
     if(k==E::Caught){auto i=out_.begin();while(i!=out_.end()&&what(*i)==k)++i;out_.insert(i,s);return;}
 #endif
     if(out_.size()<SendQueueMax)out_.push_back(s);else ++dropped_;}
@@ -204,7 +204,7 @@ void Glue::remember(const jobs::TeamEvent& e){
     auto same=[&](const jobs::TeamEvent& x){
         if(e.kind==E::AreaIn||e.kind==E::AreaOut)return (x.kind==E::AreaIn||x.kind==E::AreaOut)&&x.arg==e.arg;
         if(x.kind!=e.kind)return false;
-        return e.kind==E::Points||(e.kind==E::Delivered&&(x.arg&0xffc0)==(e.arg&0xffc0))||(e.kind==E::TrapLife&&x.arg>>7==e.arg>>7)||(e.kind==E::Pick&&picks::blockOf(x.arg)==picks::blockOf(e.arg))||(e.kind==E::Raid&&(x.arg&3)==(e.arg&3))||((e.kind==E::Talk||e.kind==E::Arrived)&&x.arg==e.arg)||(e.kind==E::Lead&&(x.arg&63)==(e.arg&63));};   // the last there is to say of a crate; an answer once
+        return e.kind==E::Points||(e.kind==E::Delivered&&(x.arg&0xffc0)==(e.arg&0xffc0))||(e.kind==E::TrapLife&&x.arg>>7==e.arg>>7)||(e.kind==E::Pick&&picks::blockOf(x.arg)==picks::blockOf(e.arg))||(e.kind==E::Raid&&(x.arg&3)==(e.arg&3))||((e.kind==E::Talk||e.kind==E::Arrived)&&x.arg==e.arg)||(e.kind==E::Lead&&(x.arg&63)==(e.arg&63))||(e.kind==E::Rolls&&escort::routeOf(x.arg)==escort::routeOf(e.arg));};   // the last there is to say of a crate; an answer once
     history_.erase(std::remove_if(history_.begin(),history_.end(),same),history_.end());
     if(history_.size()<HistoryMax)history_.push_back(e);
 }

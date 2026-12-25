@@ -8,6 +8,7 @@
 #include <map>
 #include <memory>
 #include <string>
+#include "escort.h"
 #include "track.h"
 namespace mod::motion {
 enum class How : uint8_t { Still, Slide, Round, Route };
@@ -43,9 +44,9 @@ constexpr int ShiftMax=2000,TurnMax=360;constexpr unsigned SecondsMin=1,SecondsM
 // there, rests so long and comes back; with no rest it stays, and comes back when it is told again; one that goes round does so for that long, with 0 until it is told again.
 struct Moves {
     std::string as;int on=0,side=0,up=0,turn=0;bool far=false;unsigned seconds=SecondsDefault,wait=0,after=0;bool told=false;
-    std::string path;unsigned pace=PaceDefault;bool level=false,train=false;                     // along a route: which of the job's paths, how fast, whether it stays level where that goes up or down, and whether it follows it by itself like the cars of a train
+    std::string path;unsigned pace=PaceDefault,with=0;bool level=false,train=false;              // with: it only goes on while somebody is that near to it (escort.h, metres; 0: by itself), once, to the end of its route. Along a route: which of the job's paths, how fast, whether it stays level where that goes up or down, and whether it follows it by itself like the cars of a train
     bool any() const {return !as.empty();}
-    bool operator==(const Moves& o) const {return as==o.as&&on==o.on&&side==o.side&&up==o.up&&turn==o.turn&&far==o.far&&seconds==o.seconds&&wait==o.wait&&after==o.after&&told==o.told&&path==o.path&&pace==o.pace&&level==o.level&&train==o.train;}
+    bool operator==(const Moves& o) const {return as==o.as&&on==o.on&&side==o.side&&up==o.up&&turn==o.turn&&far==o.far&&seconds==o.seconds&&wait==o.wait&&after==o.after&&told==o.told&&path==o.path&&pace==o.pace&&level==o.level&&train==o.train&&with==o.with;}
     bool operator!=(const Moves& o) const {return !(*this==o);} };
 inline bool round(const Moves& m){const auto* k=find(m.as);return k&&k->how==How::Round;}
 inline bool routed(const Moves& m){const auto* k=find(m.as);return k&&k->how==How::Route;}
@@ -67,14 +68,14 @@ inline Moves read(const Options& o){
     m.as=k->id;const auto n=[&](const char* key,int none){const auto x=o.find(key);return x==o.end()?none:std::atoi(x->second.c_str());};
     m.on=n("moveon",0);m.side=n("moveside",0);m.up=n("moveup",0);m.turn=n("moveturn",k->turn);m.far=n("movefar",0)!=0;m.seconds=unsigned(std::clamp(n("movefor",int(SecondsDefault)),int(SecondsMin),int(SecondsMost)));
     m.wait=unsigned(std::clamp(n("moverest",0),0,int(SecondsMost)));m.after=unsigned(std::clamp(n("moveafter",0),0,int(SecondsMost)));
-    if(k->how==How::Route){const auto p=o.find("path");if(p!=o.end())m.path=p->second;m.pace=unsigned(std::clamp(n("movepace",int(PaceDefault)),int(PaceMin),int(PaceMax)));m.level=n("movelevel",0)!=0;m.train=n("movetrain",0)!=0;}
+    if(k->how==How::Route){const auto p=o.find("path");if(p!=o.end())m.path=p->second;m.pace=unsigned(std::clamp(n("movepace",int(PaceDefault)),int(PaceMin),int(PaceMax)));m.level=n("movelevel",0)!=0;m.train=n("movetrain",0)!=0;if(const int w=n("movewith",0);w>0)m.with=unsigned(std::clamp(w,int(escort::NearMin),int(escort::NearMost)));}
     return m;}
 inline void write(Options& o,const Moves& m){
-    for(const char* key:{"moves","moveon","moveside","moveup","moveturn","movefar","movefor","moverest","moveafter","movepace","movelevel","movetrain","path"})o.erase(key);
+    for(const char* key:{"moves","moveon","moveside","moveup","moveturn","movefar","movefor","moverest","moveafter","movepace","movelevel","movetrain","movewith","path"})o.erase(key);
     const auto* k=find(m.as);if(!k)return;
     o["moves"]=m.as;const auto put=[&](const char* key,int v,int none){if(v!=none)o[key]=std::to_string(v);};
     put("moveon",m.on,0);put("moveside",m.side,0);put("moveup",m.up,0);put("moveturn",m.turn,k->turn);put("movefar",m.far,0);put("movefor",int(m.seconds),int(SecondsDefault));put("moverest",int(m.wait),0);put("moveafter",int(m.after),0);
-    if(k->how==How::Route){if(!m.path.empty())o["path"]=m.path;put("movepace",int(m.pace),int(PaceDefault));put("movelevel",m.level,0);put("movetrain",m.train,0);}}
+    if(k->how==How::Route){if(!m.path.empty())o["path"]=m.path;put("movepace",int(m.pace),int(PaceDefault));put("movelevel",m.level,0);put("movetrain",m.train,0);put("movewith",int(m.with),0);}}
 // One of a kind as it begins: a slide goes about as far as the piece is long.
 inline Moves fresh(const std::string& as,double along){
     Moves m;const auto* k=find(as);if(!k)return m;

@@ -948,6 +948,20 @@ needs = "two-pcs"
 priority = 2
 
 [[feature]]
+id = "job-routes"
+name = "Scenery along a route: ferries, trains, a ship in the sky, and a truck that only goes with somebody (`jobs`)"
+pillar = "post-story"
+area = "strandbox"
+keys = ["jobs"]
+status = "In development"
+record = "docs/design/moving.md"
+next = "live-test"
+task = "Stand on a ferry and on a train as they go round bends, ride the freighter through its gates, and bring Big Blue to its end, alone and with somebody else, past the camps"
+test = "Setup: two players on one server. Do: open **F6**, take **Big Blue** from **Begin with** and play it together, then **The sky freighter**. Expect: the truck rolls while one of you walks beside it, quicker with two, stands when you leave it or while a MULE is beside it, and is at the same place for both; on deck of the ship you stand and walk as on the ground, and go through its gates with it. Report: a truck that jumps or is elsewhere for the other player, and whoever falls through the deck."
+needs = "two-pcs"
+priority = 2
+
+[[feature]]
 id = "strandbox-key"
 name = "Building from the air: **F6** opens Strandbox in the world, with a catalogue, a clear view and every key on **H**"
 pillar = "post-story"

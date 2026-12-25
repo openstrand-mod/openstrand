@@ -95,7 +95,7 @@ struct Area { std::string id;bool circle=true;Point at;unsigned radius=10;std::v
 inline Point middle(const Area& a){if(a.circle)return a.at;Point c{0,a.band?a.low:a.at.y,0};for(auto& k:a.corners){c.x+=k[0]/double(a.corners.size());c.z+=k[1]/double(a.corners.size());}return c;}
 // Outlast: the last one who is still in it (where the stage has a Survive: whoever is when that is over). Alone it has no end.
 // Story: the story entry's own end (a story job only, in its first stage): an order completed, a replay's boss beaten.
-enum class ObjectiveKind : uint8_t { Reach, Follow, Deliver, Defeat, Survive, Hold, Story, Points, Outlast, Talk, Collect, Bring };   // Bring: a person of the job who walks (`to`) comes to `area`, "finish" or a checkpoint. Talk: hear a person of the job out (`to`: who). Collect: `cases` crystals (0 all of them) of the colour `to` ("any")
+enum class ObjectiveKind : uint8_t { Reach, Follow, Deliver, Defeat, Survive, Hold, Story, Points, Outlast, Talk, Collect, Bring, Escort };   // Escort: a piece of scenery (`to`) that only goes on while somebody is with it is at the end of its route. Bring: a person of the job who walks (`to`) comes to `area`, "finish" or a checkpoint. Talk: hear a person of the job out (`to`: who). Collect: `cases` crystals (0 all of them) of the colour `to` ("any")
 // Points: the first to `cases` points, or the most when `seconds` are over (0: no end). A capture zone held alone gives a point a
 // second, a checkpoint 10 once, a trap beaten 25, a boss 100. In a convoy the points are everybody's together.
 constexpr unsigned PointsMin=10,PointsLimit=10000,PointsCheckpoint=10,PointsTrap=25,PointsBoss=100,PointsKnock=20,SidesMax=4,BackDefault=8,BackMax=60;
@@ -232,7 +232,8 @@ unsigned gearOf(const Job&);     // its arms and gear, each player's own (cargok
 bool outlastOf(const Job&);
 unsigned portalsOf(const Job&);  // how many portals stand in it
 double wayBetween(const Job&,const Point& from,const Point& to);   // how far it is on the ground, by the shortest way its portals leave: what is a teleport to everybody else is none to whoever went through one
-bool party(const Job&);          // it has portals, strands or shoving (format 7)
+bool party(const Job&);
+track::Track trackOf(const Path&,bool with);                     // a route as a piece of scenery goes along it; with: once to its end, a round one once round (escort.h)          // it has portals, strands or shoving (format 7)
 bool swift(const Job&);          // it has something that makes people quicker than any vehicle of the game: leaps, jets, forces, long legs, monsters to ride. What speed says of cheating does not hold in it
 bool shoots(const Job&);         // its players can shoot each other
 bool endsUnseen(const Job&);                             // it can end by what a track does not show: somebody heard out, enemies beaten, cargo brought
@@ -317,8 +318,8 @@ Job storyJob(const StoryEntry&);
 // to the server.
 enum class EventKind : uint8_t { Started=1, Checkpoint=2, StageDone=3, Trigger=4, Delivered=5, ObjectiveDone=6, Breach=7,
                                  AreaIn=8, AreaOut=9, Finished=10, Failed=11, TrapLife=12, TrapCleared=13, TrapGone=14,
-                                 TrapDespawned=15, Points=16, Out=17, Raid=18, Talk=19, Pick=20, Lead=21, Arrived=22, Shove=23, Strand=24, Caught=25 };   // Points: the sender's points so far. Out: he is knocked out; by whom (playerTag), 0 nobody. Raid: what he did with a crate (raid.h word). Talk: whom he has heard out (personIndex, 6 bits), and his answer (2 bits). Pick: which of eleven things he has taken (picks.h word)
-constexpr uint8_t EventKindLast=25;   // Caught: he has caught somebody (playerTag); himself: he is one of those who catch. Shove: he shoves somebody (playerTag). Strand: where his strand holds now, or nowhere (shove.h strandWord). Nobody who joins later needs either. Lead: somebody who goes along with players (personIndex, 6 bits) comes with him from now on (bit 6), or waits; of somebody who was sent off (said to whoever joins later): how long they have been on their way, in twos of seconds (the high 9 bits). Arrived: a person has come to where the job wants them, or to the end of their way
+                                 TrapDespawned=15, Points=16, Out=17, Raid=18, Talk=19, Pick=20, Lead=21, Arrived=22, Shove=23, Strand=24, Caught=25, Rolls=26 };   // Points: the sender's points so far. Out: he is knocked out; by whom (playerTag), 0 nobody. Raid: what he did with a crate (raid.h word). Talk: whom he has heard out (personIndex, 6 bits), and his answer (2 bits). Pick: which of eleven things he has taken (picks.h word)
+constexpr uint8_t EventKindLast=26;   // Rolls: how far something is along its route that only goes on while somebody is with it (escort.h word), said by the first of those who are. Caught: he has caught somebody (playerTag); himself: he is one of those who catch. Shove: he shoves somebody (playerTag). Strand: where his strand holds now, or nowhere (shove.h strandWord). Nobody who joins later needs either. Lead: somebody who goes along with players (personIndex, 6 bits) comes with him from now on (bit 6), or waits; of somebody who was sent off (said to whoever joins later): how long they have been on their way, in twos of seconds (the high 9 bits). Arrived: a person has come to where the job wants them, or to the end of their way
 uint16_t playerTag(uint64_t player);   // a player's number in an event's argument: never 0
 inline bool trapSync(EventKind k){return k==EventKind::TrapLife||k==EventKind::TrapCleared||k==EventKind::TrapGone||k==EventKind::TrapDespawned;}
 // TrapLife: trigger 6 bits, member 3 bits (the first 8 boss members of a trap share their life), life 0..100 percent.
@@ -520,6 +521,11 @@ public:
     // They catch each other: who does now, how long the others have before it begins (ms), and how many are free.
     struct ChaseNow { bool on=false,hide=false,mine=false,spread=false;uint64_t lead=0;std::set<uint64_t> it;size_t free=0; };ChaseNow chaseNow() const;
     void sees(uint64_t player,const Point& at){seen_[player]=at;seenAt_[player]=lastMs_;}   // where another player is seen now: what he lost lies there
+    // What only goes on while somebody is with it (escort.h), by the id of its route: how far it is at that time of the clock (ms), whether anybody is with it, and that an enemy beside it holds it up (told by his game).
+    struct Rolling { std::string path,piece;escort::Roll roll;size_t with=0;bool told=false,out=false,held=false,went=false;uint64_t saidAt=0,stoodAt=0; };
+    const std::vector<Rolling>& rolling() const {return rolls_;}const Rolling* rolling(const std::string& path) const;
+    double rolled(const std::string& path,double ms) const;void held(const std::string& path,bool on);
+    bool escorts() const;                                         // where to go now is one of these: no ring stands around what moves
     bool foe(uint64_t player) const,ally(uint64_t player) const;                // plays this run against him; plays it on his side
     void knocked(uint64_t by,uint64_t ms,Out&);// this player is knocked out: the others are told, and by whom
     std::optional<std::pair<Point,unsigned>> afterNext() const;   // the place after the one to go to, and its radius: where the way goes on
@@ -562,7 +568,7 @@ private:
     void advance(const Sample&,Out&);
     void breach(unsigned r,const std::string& why,uint64_t ms,Out&);
     void end(State,const std::string& why,uint64_t ms,Out&);
-    void send(EventKind,uint16_t arg,Out&);void tells(const TeamEvent&,Out&);void stealing(const Sample&,bool up,Out&);void picking(const Sample&,Out&);void chasing(const Sample&,bool up,uint64_t dt,Out&);std::set<uint64_t> playing() const;std::optional<uint64_t> starter() const;chase::Chase chase_;uint64_t freeMs_=0,chaseFrom_=0;bool chaseSaid_=false;std::map<uint64_t,uint64_t> seenAt_;picks::Picks picks_;std::vector<unsigned> pickNow_;raid::Raid raid_;bool raidOn_=false;std::map<uint64_t,Point> seen_;std::vector<std::pair<unsigned,unsigned>> talkNow_;
+    void send(EventKind,uint16_t arg,Out&);void tells(const TeamEvent&,Out&);void stealing(const Sample&,bool up,Out&);void picking(const Sample&,Out&);void chasing(const Sample&,bool up,uint64_t dt,Out&);void escorting(const Sample&,Out&);void setOff(const std::string& piece,Out&);std::vector<Rolling> rolls_;std::set<uint64_t> playing() const;std::optional<uint64_t> starter() const;chase::Chase chase_;uint64_t freeMs_=0,chaseFrom_=0;bool chaseSaid_=false;std::map<uint64_t,uint64_t> seenAt_;picks::Picks picks_;std::vector<unsigned> pickNow_;raid::Raid raid_;bool raidOn_=false;std::map<uint64_t,Point> seen_;std::vector<std::pair<unsigned,unsigned>> talkNow_;
     void keep(const Sample&,bool force=false);
     bool inArea(unsigned a,const Point&) const;
     bool inZone(const Point& at,unsigned radius,const Point& p) const;

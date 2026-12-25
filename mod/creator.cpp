@@ -17,6 +17,7 @@
 #include "vehiclekinds.h"
 #include <algorithm>
 #include <iterator>
+#include <tuple>
 #include <cmath>
 #include <map>
 #include <set>
@@ -184,6 +185,8 @@ std::vector<Kind>& table(){
             {"start:sumo","Off the island","A piece of road in a sea of tar, and everyone can shove. The last one on it wins.","New",Push,Ice,"Begin with"},
             {"start:catch","Catch me","Whoever starts it catches, and whoever is caught catches too. Containers to run round, crystals that make you quicker, leaps to get away.","New",Speed,Ice,"Begin with"},
             {"start:hide","Hide and seek","Half a minute to hide in the ruins, then somebody comes looking. Whoever is found looks too.","New",Eye,Ice,"Begin with"},
+            {"start:escort","Big Blue","An old truck that only rolls while one of you walks beside it, and never while an enemy does. Three camps lie on its way.","New",Truck,Ice,"Begin with"},
+            {"start:ship","The sky freighter","A ship sails through the air, and through three gates. Whoever is on deck by then goes through them. A cannon shoots you up there.","New",Ship,Ice,"Begin with"},
             {"start:surprise","Surprise me","No idea yet? A new job every time, to play as it is or to change.","New",Star,Ice,"Begin with"},
             {"checkpoint","Checkpoint","A place to reach, in the order you place them.","",Pin,Ice,"The job"},{"finish","Delivery point","Where the cargo goes.","",Delivery,Ice,"The job"},
             {"gate","Sky gate","A ring in the air that everyone has to go through. It floats before you: fly the course and leave one at every turn.","Wild",Hoop,Ice,"The job"},
@@ -199,7 +202,8 @@ std::vector<Kind>& table(){
             {"scene:square","Bombed square","Broken house fronts, rubble, and soldiers in it.","",Ruin,Mint,"Scenes"},
             {"scene:platform","Platform","A slab of road that carries you across and comes back.","New",Floor,Sky,"Moving"},
             {"scene:ferry","Ferry","A raft that goes along a route and comes back. Move the points of its route, or place more.","New",Route,Sky,"Moving"},
-            {"scene:train","Train","A lorry and four wagons that go round and round. Jump on.","New",Truck,Sky,"Moving"},
+            {"scene:train","Train","Four wagons that go round and round. Jump on.","New",Truck,Sky,"Moving"},
+            {"scene:ship","Freighter in the sky","A ship of two hundred and forty metres, on its way through the air. Get up there with a leap, a strand or a cannon.","New",Ship,Sky,"Moving"},
             {"scene:lift","Lift","Twelve metres up, a rest, and down again.","New",Lift,Sky,"Moving"},
             {"scene:gate","Gate","A wall whose middle sinks into the ground when somebody walks up to it, and closes behind them.","New",Gate,Sky,"Moving"},
             {"scene:bridge","Drawbridge","Two halves that tip up together. Whoever is late slides off.","New",Bridge,Sky,"Moving"},
@@ -375,8 +379,9 @@ std::vector<Part> scene(const std::string& id){
     if(id=="platform")moves(Slab,0,0,0,25,"slide",{"set moveon 140","set movefor 6","set moverest 3"});
     // Along a route: the first piece gets it by its points, whatever goes along with that one takes it over.
     else if(id=="ferry"){v.push_back({std::string(scenerykinds::Prefix)+Slab,0,0,{},0,8,true});who("patrol",34,9,{});who("patrol",70,-7,{});who("patrol",104,0,{"sel @0","set moverest 4"});v.push_back({"scenery:assh_lght_b109_c001",-4,4,{"seladd @0","set moves route"},200,12,true});}
-    else if(id=="train"){v.push_back({"scenery:assh_vhcl_p011",0,0,{},90,3});for(auto [a,b]:{std::pair{38,0},{64,26},{38,52},{-46,52},{-72,26},{-46,0}})who("patrol",a,b,{});
-        for(int i=0;i<4;++i)v.push_back({"scenery:assh_cntn_b101_c00"+std::to_string(i+1),-8.4-i*6.9,0,{"seladd @0","set moves route"},90,3});v.back().then.insert(v.back().then.end(),{"set movetrain 1","set movepace 60","set route loop"});}
+    else if(id=="train"){v.push_back({"scenery:mnmd_trin_b001_c001",0,0,{},0,3});for(auto [a,b]:{std::pair{44,0},{74,30},{44,60},{-48,60},{-78,30},{-48,0}})who("patrol",a,b,{});
+        for(int i=1;i<4;++i)v.push_back({"scenery:mnmd_trin_b001_c001",i*-12.6,0,{"seladd @0","set moves route"},0,3});v.back().then.insert(v.back().then.end(),{"set movetrain 1","set movepace 60","set route loop"});}
+    else if(id=="ship"){v.push_back({"scenery:mnmd_ship_p001",0,0,{},0,400,true});for(auto [a,b]:{std::pair{280,50},{520,-40},{780,30}})v.push_back({"patrol",double(a),double(b),{},-1,0,true});v.back().then={"sel @0","set movepace 80","set movelevel 1","set moverest 10"};}
     else if(id=="lift")moves(Slab,0,0,0,2,"slide",{"set moveon 0","set moveup 120","set movefor 6","set moverest 4"});
     else if(id=="stones")for(int i=0;i<6;++i)moves(Stone,i*5.2,0,0,12,"slide",{"set moveon 0","set moveup -30","set movefor 2","set moverest 3","set moveafter "+std::to_string(i)},true);
     else if(id=="gate"){moves(Panel,0,0,180,0,"slide",{"set moveon 0","set moveup -64","set movefor 3","set moverest 8"},true);for(int s:{-1,1})v.push_back({std::string(scenerykinds::Prefix)+Panel,0,s*6.1,{},180,0,true});v.push_back({"area",-7,0,{"set size 9","link @0"}});}
@@ -432,6 +437,7 @@ void dress(std::vector<Part>& v,const std::string& id){
     else if(id=="start:night"){   // from lamp to lamp, a little further apart each time
         put("assh_lght_b101_c001",-16,9,200);put("mnmd_lght_p004",28,-7,0);put("assh_lght_b101_c001",72,10,160);put("mnmd_lght_p004",122,-9,0);put("mnmd_lght_p011",196,14,0);
         put("assh_vhcl_p018",52,-6,65);put("assh_vhcl_p022",98,12,150);put("ruin_wall_p002",140,16,20);put("mnmd_rbbl_b104_c001",110,-22,40);}
+    else if(id=="start:escort"){for(auto [a,b,t]:{std::tuple{70,42,200},{130,-42,20},{190,36,170}}){put("mnmd_tent_p025",a,b,t);put("assh_boxx_b112_c003",a+7,b*.8,t+40);}put("assh_vhcl_p018",88,8,70);put("mnmd_rbbl_b104_c001",118,16,0);put("assh_vhcl_p021",166,-10,110);put("assh_sdbg_b002_c016",176,14,30);}
     else if(id=="start:ambush")around(v,"roadblock",62,0);
     else if(id=="start:boss"){for(auto [a,b]:{std::pair{-34,-24},{-30,20},{22,-34},{26,30}})put("mnmd_rbbl_b104_c001",a,b,b<0?40:200);put("ruin_wall_p002",-44,34,270);}}
 }
@@ -600,6 +606,18 @@ std::vector<Part> bare(const std::string& id){
         for(int s:{-1,1}){pick("pick:speed",38,s*26);pick("pick:leap",s*-24,s*20);pick("pick:surprise",10,s*48);}
         l.push_back({"",0,0,{"sel none","set catch spread","set minutes 5","set leap 25"}});return l;}
     if(id=="start:hide")return {{"start",-24,0,{"set size 12"}},{"",0,0,{"sel none","set catch spread","set hide 1","set lead 40","set minutes 8","set light evening"}}};
+    if(id=="start:escort"){   // from camp to camp, those who live there beside its way
+        std::vector<Part> l{{"start",0,0,{}},{"scenery:gmrl_vhcl_b002_c002",22,0,{"write Big Blue"},0,2}};for(auto [a,b]:{std::pair{60,12},{100,-10},{145,10},{190,-6},{235,4}})l.push_back({"patrol",double(a),double(b),{}});
+        l.back().then={"sel @1","set movepace 35","set movewith 14"};
+        for(auto [a,b,n]:{std::tuple{72,34,3},{128,-32,3},{186,26,4}})l.push_back({"mule",double(a),double(b),{"set count "+std::to_string(n),"set size 7"}});
+        for(int s:{-1,1})l.push_back({s<0?"bola_gun":"rifle_rubber",8,s*6.,{}});
+        l.push_back({"stun_bombs",11,0,{"set count 3","set refill 60"}});l.push_back({"",0,0,{"sel none"}});return l;}
+    if(id=="start:ship"){   // it comes to whoever waits, and they have to be up there before its first gate
+        std::vector<Part> l{{"start",0,0,{"set size 8"}},{"cannon",18,10,{"set strength 150","set tilt 60"},0},{"scenery:mnmd_ship_p001",-60,-70,{},0,320,true}};
+        for(auto [a,b]:{std::pair{240,-60},{480,-20},{720,-60},{960,-40}})l.push_back({"patrol",double(a),double(b),{},-1,0,true});
+        l.back().then={"sel @2","set movepace 70","set movelevel 1","set route once","set moveafter 25"};
+        for(auto [a,b]:{std::pair{300,-52},{560,-34},{840,-52}})l.push_back({scene::Gate,double(a),double(b),{"set size 30"},0,560,true});
+        l.push_back({"",0,0,{"sel none","set leap 60","set strand 150"}});return l;}
     if(id=="start:ambush")return {{"start",0,0,{}},{"checkpoint",120,0,{"set size 15"}},{"mule",70,-18,{"set count 2"}},{"mule",70,18,{"set count 2"}},{"area",60,0,{"set size 20","link @2","link @3","sel none"}},{"stun_bombs",5,3,{"set count 2","sel none"}}};
     if(id=="start:boss")return {{"start",-70,0,{}},{"titan",0,0,{"set opt.life 40"}},{"shelter",-60,-15,{}},{"generator",-60,15,{}},{"quad_launcher",-63,7,{"set count 2","set refill 60"}},{"rocket_launcher",-63,-7,{"set count 2","set refill 60"}},{"hematic_grenades",-62,0,{"set count 4","set refill 30"}},{"blood_bag",-69,8,{"set count 3","set refill 60"}},{"",0,0,{"sel none","set points 100","set minutes 15"}}};
     return {};
@@ -637,12 +655,15 @@ void moveRows(Rows& r,const jobs::Job& j,const scene::Object& o){
         char b[24];std::snprintf(b,sizeof b,lo?"%+.1f m":"%.1f m",dm*.1);auto& l=r.v.back().look;l.value=dm?b:zero;l.part=lo?std::clamp(.5f+float(dm)/800.f,0.f,1.f):std::min(1.f,float(dm)/400.f);};
     const auto after=[&](const char* label,const char* key,unsigned s,const char* zero,const char* help){r.number(label,key,int(s),0,int(mk::SecondsMost)," s",help,s>=60?30:s>=20?5:1,s>0);if(!s)r.v.back().look.value=zero;};
     const bool round=mk::round(m),told=!scenejob::tellers(j,o.id).empty();
-    const auto when=[&]{after("Begins after","moveafter",m.after,"At once",told?"So long after it is told to.":"Several of a kind, each a little later than the one before: a wave.");
+    const auto when=[&]{if(!m.with)after("Begins after","moveafter",m.after,"At once",told?"So long after it is told to.":"Several of a kind, each a little later than the one before: a wave.");
         Setting s;s.look.label="Moves when";s.look.value=told?"Told to":"All the time";s.look.changed=told;s.help=told?"By what it is linked with: the lines show it. Link it again to take that away.":"Choose it, point at an area, a checkpoint or enemies and link them: then it moves when somebody gets there, or once they are beaten.";r.v.push_back(s);};
     if(k->how==motion::How::Route){std::string mode="loop";for(auto& p:j.paths)if(p.id==m.path)mode=jobs::pathModeName(p.mode);
         r.number("Speed","movepace",int(m.pace),int(mk::PaceMin),int(mk::PaceMax),"","A ferry takes its time, a train does not. Quick ones throw whoever they hit.",m.pace>=200?50:m.pace>=80?20:m.pace>=30?10:5,m.pace!=mk::PaceDefault);r.v.back().look.value=std::to_string(std::lround(m.pace*.36))+" km/h";
-        r.choice("At the end of it","route",mode,{{"loop","Round again"},{"pingpong","Back the same way"},{"once","Stays there"}},"What it does when it has come to the end of its route.",mode!="pingpong");
-        if(mode=="pingpong")after("Rests at both ends","moverest",m.wait,"Not at all","Time to get on and off.");
+        r.number("Only with somebody near","movewith",int(m.with),0,int(escort::NearMost)," m","It stands until one of you is so near to it, and stops when you leave it or while an enemy is beside it. The more of you, the quicker it goes.",m.with>=20?5:2,m.with>0);
+        {auto& q=r.v.back();if(!m.with){q.look.value="Goes by itself";q.more="set movewith "+std::to_string(escort::NearDefault);}else if(m.with<=escort::NearMin)q.less="set movewith 0";}
+        if(m.with){if(!jobs::pointsOf(j))r.toggle("Has to get there","escort",!scenejob::escorted(j,o.id).empty(),"The job is done only once it is at the end of its route.",false);}
+        else r.choice("At the end of it","route",mode,{{"loop","Round again"},{"pingpong","Back the same way"},{"once","Stays there"}},"What it does when it has come to the end of its route.",mode!="pingpong");
+        if(mode=="pingpong"&&!m.with)after("Rests at both ends","moverest",m.wait,"Not at all","Time to get on and off.");
         r.toggle("Stays level","movelevel",m.level,"It does not tip where its route climbs or falls: a ferry, a cable car.",m.level);
         {bool more=false;for(auto& x:j.objects)more|=x.id!=o.id&&movekinds::routed(x.moves)&&x.moves.path==m.path;if(more)r.toggle("Like a train","movetrain",m.train,"Each piece follows the route by itself, like the cars of a train. Off: all of them go as one, like a raft.",m.train);}
         when();return;}
@@ -1040,6 +1061,8 @@ overlay::Scene Painter::paint(const View& v){
         if(x.walks.as=="about"&&!crowd&&std::find(chosen.begin(),chosen.end(),x.id)!=chosen.end())ring(x.id+"/about",p,double(x.walks.within),(Chosen&0xffffff)|0xa0000000,2.f,0.f,false);
         const auto* b=jobs::bringOf(d,x.id);jobs::Point to;unsigned round=0;if(!b||!jobs::placeOf(d,b->area,to,round)||ground2(x.spawn.at,to)<0.5)continue;
         auto a=p,q=at(to);a[2]+=1;q[2]+=1;overlay::Line r;r.color=Mint;r.width=3;r.flows=true;r.arrow=true;r.points={a,q};s.lines.push_back(r);}
+    // How near to a chosen piece somebody has to be for it to go on.
+    if(!crowd)for(auto& o:things)if(o.kind==K::Structure&&std::find(chosen.begin(),chosen.end(),o.id)!=chosen.end())if(const auto m=movekinds::read(o.options);m.with)ring(o.id+"/with",at(o.at),double(m.with),(Ice&0xffffff)|0xa0000000,2.f,0.f,false);
     // Where a chosen piece goes: the way it slides, or round what it circles.
     for(auto& o:things)if(o.kind==K::Structure&&std::find(chosen.begin(),chosen.end(),o.id)!=chosen.end()&&!crowd){const auto m=movekinds::read(o.options);if(!m.any())continue;
         const auto* piece=scenerykinds::find(o.asset);const double a=o.yaw*3.14159265358979/180,c=std::cos(a),q=std::sin(a),on=m.on*.1,side=m.side*.1;auto p=at(o.at);p[2]+=o.lift*.1+(piece?scenerykinds::grown(*piece,scene::sizeOf(o)).h*.05:0);

@@ -913,6 +913,33 @@ def party(p):
     made('start:hide', (x - 40, y - 30, z + 40, 60, 22)); p.shot('party-blind'); p.sleep(30); p.shot('party-seeks'); job('stopped', 'back'); job('closed', 'close')
 
 
+def rides(p):
+    """Scenery along a route: the ferry and the train of the shelf Moving with Sam on them, "Big Blue" walked with, left alone and held up, and the freighter in the sky with Sam on deck."""
+    import json, re
+    show = r'^(STRANDBOX|MOVES|PARTY|JOB|FLYCAM made|GODMODE|PICKS) '; x, y, z = 1125, 255, 146
+    fly = lambda what, *line, expect=r'^FLYCAM ': p.command(what, 'puppet.flycam', [str(v) for v in line], expect, capture=show, kind='native', stop=False)
+    job = lambda what, *line, expect=r'^STRANDBOX ': p.command(what, 'puppet.job', ['edit', *[str(v) for v in line]], expect, capture=show, kind='native', stop=False)
+    at_ground = lambda east, north, yaw, up=.4: p.ride('goto', f'{east:.2f}', f'{north:.2f}', f'{float(ground(p, round(east, 2), round(north, 2))) + up:.2f}', yaw)
+
+    def made(what, view, *more):
+        p.ride('goto', *OUTDOORS); job('a new draft', 'new'); at = p.mark(); p.pad('F6', 'key F6 250', 'wait 2500', 'press B 350', 'wait 500', expect=r'^STRANDBOX flying', capture=show, stop=True); fly('east', 'look', 90, 10)
+        fly('made', 'make', what, x, y, z, expect=r'^FLYCAM made'); p.sleep(5)
+        for line in more: job(line, *line.split(' '))
+        fly('all of it', 'goto', *view); p.sleep(5); p.shot('rides-' + what[6:] + '-air'); p.sleep(3); p.shot('rides-' + what[6:] + '-air2')
+        p.pad('played', 'press START 150', 'wait 16000', expect=r'^JOB state held -> running', capture=show, stop=True); return p.log()[at:]
+    p.command('nobody dies on this one', 'puppet.cargo', ['godmode', 'on'], r'^GODMODE', capture=show, stop=False)
+    for what, view in (('scene:ferry', (x + 40, y - 60, z + 30, 10, 20)), ('scene:train', (x, y - 90, z + 60, 5, 24))):
+        made(what, view, 'put checkpoint 1300 146 300', 'put finish 1330 146 300', 'sel none'); at = p.mark(); at_ground(x + (0 if 'ferry' in what else -8), y, 90, 5 if 'train' in what else 1.8); p.sleep(2.5); p.shot('rides-' + what[6:] + '-on'); p.command('watched', 'puppet.scenery', ['watch', '9000'], None, capture=show, stop=False)
+        for i in range(3): p.sleep(3); p.shot(f'rides-{what[6:]}-on{i}')
+        p.observe('he stands on it', 3, show, until=r'^MOVES he stands on ', offset=at); job('stopped', 'back'); job('closed', 'close')
+    made('start:escort', (x + 60, y - 70, z + 46, 20, 24)); at_ground(x + 22, y + 5, 90); p.sleep(4); p.shot('rides-escort-0')
+    for i in range(1, 4): p.pad('beside it', 'key W 2600', 'wait 200'); p.shot(f'rides-escort-{i}')
+    p.sleep(14); p.shot('rides-escort-alone'); job('stopped', 'back'); job('closed', 'close')
+    made('start:ship', (x - 40, y - 300, z + 150, 10, 16)); p.shot('rides-ship-start'); p.ride('goto', f'{x - 60:.1f}', f'{y + 70:.1f}', f'{z + 95:.1f}', '90'); p.sleep(4); p.shot('rides-ship-deck'); p.sleep(12)
+    for i in range(3): p.sleep(6); p.shot(f'rides-ship-{i}')
+    job('stopped', 'back'); job('closed', 'close')
+
+
 def ground(p, x, y):
     import re
     rec, new = p.command('the ground there', 'puppet.cargo', ['groundz', x, y], r'^GROUNDZ ', capture=r'^GROUNDZ ', stop=False); got = re.findall(r'^GROUNDZ \S+ \S+ (-?[\d.]+)', new, re.M)
@@ -1231,7 +1258,7 @@ STEPS = [('clear', 'native', 'the game\'s HUD gone while he builds, its notices 
          ('whole', 'native', 'a ready job as a whole (STRANDFLY_JOB, start:raid unless said), from the air, from one end and from its middle', whole),
          ('talk', 'native', 'a favour: somebody asks, he answers, and what waits for him is another thing with every answer', talk),
          ('walks', 'native', 'somebody to bring home, and a guide with a lantern', walks),
-         ('party', 'native', 'portals, strands, the island and hide and seek, each placed and played alone', party),
+         ('party', 'native', 'portals, strands, the island and hide and seek, each placed and played alone', party), ('rides', 'native', 'scenery along a route: a ferry, a train, a ship in the sky, and a truck that only goes with somebody', rides),
          ('film', 'native', 'cameras of a job: while it is built, shown from there, and told by an answer', film),
          ('moving', 'native', 'everything on the shelf Moving, each looked at twice', moving),
          ('buildings', 'native', 'every kind of building, each on its ground, looked at and taken down', buildings),

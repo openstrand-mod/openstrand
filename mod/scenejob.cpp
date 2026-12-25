@@ -213,6 +213,7 @@ void prune(jobs::Job& j,std::vector<std::string>* removed){
                     case O::Survive:return !o.area.empty()&&!has(j.areas,o.area);case O::Hold:return !has(j.areas,o.area);
                     case O::Talk:{const auto* p=jobs::personOf(j,o.to);return !p||!p->talk.any();}
                     case O::Bring:{const auto* p=jobs::personOf(j,o.to);return !p||!p->walks.any()||(o.area=="finish"?!j.finish:!has(j.checkpoints,o.area));}
+                    case O::Escort:{for(auto& x:j.objects)if(x.id==o.to)return !movekinds::routed(x.moves)||!x.moves.with;return true;}
                     case O::Collect:return !jobs::crystalsOf(j,o.to);
                     case O::Defeat:{for(auto& t:j.triggers)if(t.id==o.trigger)for(auto& a:t.actions)if(a.kind==A::Spawn||a.kind==A::BossTrap||a.kind==A::Arena)return false;return true;}
                     default:return false;}}),s.objectives.end());
@@ -415,6 +416,14 @@ void comeBack(jobs::Job& j,const jobs::Job& before){
     std::set<std::string> had,now;for(auto& t:before.triggers)for(auto& a:t.actions)if(a.kind==jobs::ActionKind::Spawn)had.insert(a.object);for(auto& t:j.triggers)for(auto& a:t.actions)if(a.kind==jobs::ActionKind::Spawn)now.insert(a.object);
     for(auto& o:j.objects)if(!o.fixed()&&had.count(o.id)&&!now.count(o.id))nearTrigger(j,o.id);
     jobs::expand(j);}
+std::string escorted(const jobs::Job& j,const std::string& piece){
+    const auto way=routeOf(j,piece);if(!way.empty()&&!j.stages.empty())for(auto& o:j.stages[0].objectives)if(o.kind==jobs::ObjectiveKind::Escort&&routeOf(j,o.to)==way)return o.to;
+    return {};}
+bool setEscort(jobs::Job& j,const std::string& piece,bool on){
+    bool goes=false;for(auto& o:j.objects)goes|=o.id==piece&&movekinds::routed(o.moves)&&o.moves.with;if(!goes||j.stages.empty())return false;
+    auto& l=j.stages[0].objectives;const auto way=routeOf(j,piece);l.erase(std::remove_if(l.begin(),l.end(),[&](const jobs::Objective& o){return o.kind==jobs::ObjectiveKind::Escort&&routeOf(j,o.to)==way;}),l.end());
+    if(on){if(l.size()>=jobs::ObjectivesMax)return false;jobs::Objective o;o.kind=jobs::ObjectiveKind::Escort;o.to=piece;l.push_back(o);}
+    return true;}
 std::string mustGet(const jobs::Job& j,const std::string& person){if(!j.stages.empty())for(auto& o:j.stages[0].objectives)if(o.kind==jobs::ObjectiveKind::Bring&&o.to==person)return o.area;return {};}
 bool setMustGet(jobs::Job& j,const std::string& person,const std::string& to){
     const auto* p=jobs::personOf(j,person);if(!p||!p->walks.any()||j.stages.empty()||(!to.empty()&&(to=="finish"?!j.finish:!has(j.checkpoints,to))))return false;
