@@ -94,7 +94,7 @@ bool Glue::load(const std::string& text,const std::string& mode,const jobaction:
 #ifndef MUTANT_JOB_RUN_SERIAL
     ++serial_;
 #endif
-    runner_=std::make_unique<jobs::Runner>(*j,self_,m);gate_=jobaction::Gate();marks_.clear();joiners_.clear();coming_.clear();joined_.clear();history_.clear();again_.clear();told_.clear();shoved_.clear();strands_.clear();againAt_=0;rivalSaid_=0;countdown_=route::Countdown();
+    runner_=std::make_unique<jobs::Runner>(*j,self_,m);gate_=jobaction::Gate();marks_.clear();joiners_.clear();coming_.clear();joined_.clear();history_.clear();again_.clear();told_.clear();shoved_.clear();strands_.clear();catches_.clear();againAt_=0;rivalSaid_=0;countdown_=route::Countdown();
     posted_.clear();refused_.clear();notMade_.clear();left_=false;askedAt_=0;sideSaid_={99,0,0};lastState_=jobs::State::Loaded;own_.clear();verdict_.clear();
     bossOwn_=bossTotal_=0;bossKnown_=bossPrimed_=false;
 #ifndef MUTANT_HOSTILE_SCORE_RESET
@@ -146,6 +146,7 @@ void Glue::ended(jobs::Out& o,const std::string& why,uint64_t now){
     back_|=o.back;if(picked_.size()<512)picked_.insert(picked_.end(),o.picks.begin(),o.picks.end());
     if(shoved_.size()<32)shoved_.insert(shoved_.end(),o.shoves.begin(),o.shoves.end());
     for(auto& x:o.strands)strands_[x.first]=x.second;
+    if(catches_.size()<64)catches_.insert(catches_.end(),o.catches.begin(),o.catches.end());
     for(auto& e:o.send){mine(e);queue({bc::SignalKind::JobEvent,digest32_,bc::jobTarget(runner_->team(),uint8_t(e.kind),e.arg,e.seq)});if(own_.size()<4096)own_.push_back({e,runner_->elapsed()});}
     keepEnd(now);
 }
@@ -192,7 +193,7 @@ std::string Glue::join(uint32_t team,uint64_t startedMs,uint64_t now){
     log_.push_back("JOB joins convoy "+std::to_string(team)+", under way for "+std::to_string((now-std::min(now,startedMs))/1000)+" s\n");return {};
 }
 void Glue::remember(const jobs::TeamEvent& e){
-    using E=jobs::EventKind;if(e.kind==E::Out||e.kind==E::Shove||e.kind==E::Strand)return;   // whoever was knocked out plays on; the others are over in a moment
+    using E=jobs::EventKind;if(e.kind==E::Out||e.kind==E::Shove||e.kind==E::Strand||e.kind==E::Caught)return;   // whoever was knocked out plays on; the others are over in a moment
     auto same=[&](const jobs::TeamEvent& x){
         if(e.kind==E::AreaIn||e.kind==E::AreaOut)return (x.kind==E::AreaIn||x.kind==E::AreaOut)&&x.arg==e.arg;
         if(x.kind!=e.kind)return false;
@@ -252,6 +253,7 @@ void Glue::handle(jobs::Out& o,const jobaction::Facts& f,uint64_t now,const jobs
     back_|=o.back;if(picked_.size()<512)picked_.insert(picked_.end(),o.picks.begin(),o.picks.end());
     if(shoved_.size()<32)shoved_.insert(shoved_.end(),o.shoves.begin(),o.shoves.end());
     for(auto& x:o.strands)strands_[x.first]=x.second;
+    if(catches_.size()<64)catches_.insert(catches_.end(),o.catches.begin(),o.catches.end());
     for(auto& e:o.send){++eventsOut_;mine(e);remember(e);queue({bc::SignalKind::JobEvent,digest32_,bc::jobTarget(runner_->team(),uint8_t(e.kind),e.arg,e.seq)});
 #ifndef MUTANT_JOB_TRAP_SYNC_REPORTED
         if(jobs::trapSync(e.kind))continue;   // the convoy's only: never reported to the server

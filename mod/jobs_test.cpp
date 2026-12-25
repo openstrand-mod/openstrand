@@ -88,6 +88,23 @@ static void partyThings(){
         CHECK(a.state()==State::Running&&b.state()==State::Running);Out o;a.shove(32,o);CHECK(o.send.size()==1&&o.send[0].kind==EventKind::Shove);auto l=tell(a,o);CHECK(l[1].shoves==std::vector<uint64_t>{31}&&l[2].shoves.empty()&&l[0].shoves.empty());
         Out w;c.strand(1234,w);l=tell(c,w);CHECK(l[0].strands.size()==1&&l[0].strands[0].first==33&&l[0].strands[0].second==1234&&l[1].strands.size()==1);Out self;a.shove(31,self);CHECK(self.send.empty());
         const Job calm=must(with("",R"(,"powers":{"strand":120})"));Runner d(calm,31,m);Out none;d.shove(32,none);CHECK(none.send.empty());}
+    // They catch each other: the one who began it catches first, once the others have had their start; a second in which one is free is a point.
+    for(const bool spread:{false,true}){const Job k=must(replaceOnce(with("",""),R"({"reach":["c1"]})",std::string(R"({"points":{"to":10000,"seconds":120,"catch":")")+(spread?"spread":"tag")+R"(","lead":5}})"));
+        CHECK(party(k)&&formatOf(k)==Format&&k.stages[0].objectives[0].lead==5&&canonical(must(canonical(k)))==canonical(k)&&canonical(k).find(std::string("\"catch\":\"")+(spread?"spread":"tag")+"\",\"lead\":5}")!=std::string::npos);
+        const uint32_t team=Runner::teamId(32,digest32(k));Runner a(k,31,Mode::Race),b(k,32,Mode::Race),c(k,33,Mode::Race),late(k,34,Mode::Race);std::vector<Runner*> all{&a,&b,&c};std::map<uint64_t,Point> at{{31,{0,0,0}},{32,{6,0,0}},{33,{-6,0,0}},{34,{0,0,6}}};
+        uint64_t ms=1000;for(auto* r:all)r->hold(500,team);
+        std::vector<std::pair<uint64_t,uint64_t>> heard;const auto pass=[&](Runner* from,Out& o){for(auto& e:o.send)for(auto* x:all)if(x!=from){Out q;x->remote(e,q);if(x==&c)heard.insert(heard.end(),q.catches.begin(),q.catches.end());}};
+        const auto feed=[&](int n){for(int i=0;i<n;++i){ms+=100;for(auto* r:all){for(auto* x:all)if(x!=r)r->sees(x->self(),at[x->self()]);Sample s;s.ms=ms;s.at=at[r->self()];s.vitals=Vitals::Ok;s.flagsKnown=true;Out o;r->feed(s,o);pass(r,o);}}};
+        feed(12);for(auto* r:all)CHECK(r->state()==State::Running&&r->chaseNow().on&&r->chaseNow().it==std::set<uint64_t>{32}&&r->chaseNow().lead>3000);CHECK(b.objectiveLine({}).find("They are running: ")==0&&a.objectiveLine({}).find("Run! They come in ")==0);
+        at[33]={40,0,0};at[32]={1,0,0};feed(20);CHECK(a.chaseNow().it==std::set<uint64_t>{32}&&!a.pointsMine());                                 // not yet, however near he stands
+        feed(40);for(auto* r:all)CHECK(r->chaseNow().it==(spread?std::set<uint64_t>{31,32}:std::set<uint64_t>{31}));CHECK(!heard.empty()&&heard.front()==std::make_pair(uint64_t(32),uint64_t(31))&&a.objectiveLine({}).find("Catch them: ")==0);
+        const unsigned was=c.pointsMine();CHECK(was&&!a.pointsMine()&&(b.pointsMine()>0)==!spread);
+        if(!spread){feed(25);CHECK(b.chaseNow().it==std::set<uint64_t>{31});at[31]={39,0,0};feed(5);CHECK(c.chaseNow().it==std::set<uint64_t>{33}&&a.chaseNow().free==2);   // not back at once to the one who had him
+            Out w;c.welcome(w);CHECK(w.send.size()==1&&w.send[0].arg==playerTag(33));all.push_back(&late);late.hold(500,team);late.late(1500);Out q;for(auto* r:{&a,&b,&c}){Out n;TeamEvent e;e.player=r->self();e.seq=900;e.kind=EventKind::Started;late.remote(e,n);}late.remote(w.send[0],q);feed(3);CHECK(late.chaseNow().it==std::set<uint64_t>{33}&&late.chaseNow().free==3);}
+        else{at[31]={39,0,0};feed(25);for(auto* r:all)CHECK(r->state()==State::Finished);CHECK(c.pointsMine()>was&&c.pointsMine()>a.pointsMine());}                                    // nobody is left: it is over, and who was free longest has won
+    }
+    for(const char* bad:{R"("catch":"all","seconds":60)",R"("catch":"tag")",R"("catch":"tag","seconds":60,"teams":2)",R"("hide":true,"seconds":60)",R"("lead":5,"seconds":60)",R"("catch":"tag","seconds":60,"lead":121)",R"("catch":"tag","seconds":29)"})CHECK(!refusal(replaceOnce(with("",""),R"({"reach":["c1"]})",std::string(R"({"points":{"to":10000,)")+bad+"}}")).empty());
+    CHECK(must(replaceOnce(with("",""),R"({"reach":["c1"]})",R"({"points":{"to":100,"seconds":60,"catch":"spread","hide":true}})")).stages[0].objectives[0].lead==mod::chase::HideDefault);
     // Whoever walks into the one and out of the other a tenth of a second later was not put there; whoever is elsewhere all at once was.
     CHECK(std::fabs(wayBetween(j,{49,0,0},{802,20,0})-3)<1e-9&&wayBetween(j,{0,0,0},{30,0,0})==30);
     for(const bool door:{true,false}){const Job k=must(with(door?two:std::string(R"({"id":"o1","asset":"well","at":[-300,0,0]})"),""));Runner r(k,1,Mode::Race);r.hold(500,77);uint64_t ms=1000;

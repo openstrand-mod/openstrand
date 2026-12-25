@@ -789,6 +789,10 @@ int main(){
         assert(say("sel "+o(2).id)&&say("set leads "+a)&&o(2).leads==a&&o(0).leads==b&&!say("set leads nobody")&&say("set leads "+o(2).id)&&o(2).leads==a&&say("set leads none")&&o(2).leads.empty());
         assert(say("set tilt -200")&&o(2).tilt==-90&&say("set lift 30")&&o(2).lift==30&&say("size 90")&&o(2).spawn.spread==20&&say("set strength 300")&&o(2).strength==300&&w.valid());
         assert(say("sel "+b)&&say("del")&&w.draft().objects.size()==4&&o(0).id==a&&o(0).leads.empty()&&w.valid());
+        // Catching each other: a race for the most seconds; hiding, a head start, and back to a job with a goal of its own.
+        assert(say("new")&&!w.valid()&&!say("set hide 1")&&say("set catch spread")&&w.valid()&&jobs::pointsOf(w.draft())->chase=="spread"&&w.draft().modes==std::vector<jobs::Mode>{jobs::Mode::Race}&&jobs::pointsOf(w.draft())->lead==mod::chase::LeadDefault&&jobs::formatOf(w.draft())==jobs::Format);
+        assert(say("set hide 1")&&jobs::pointsOf(w.draft())->lead==mod::chase::HideDefault&&say("set lead 45")&&say("set hide 0")&&jobs::pointsOf(w.draft())->lead==45&&say("set minutes 3")&&jobs::pointsOf(w.draft())->seconds==180&&w.valid()&&!say("set catch all"));
+        assert(say("set teams 2")&&jobs::pointsOf(w.draft())->chase.empty()&&say("set catch tag")&&!jobs::pointsOf(w.draft())->sides&&say("set catch off")&&!jobs::pointsOf(w.draft())&&!w.valid());
         // Strands and shoving are the job's.
         assert(say("set strand 120")&&w.draft().powers.strand==120&&!say("set strand 5")&&say("set shove 12")&&w.draft().powers.shove==12&&!say("set shove 101")&&say("set strand 0")&&say("set shove 0")&&w.draft().powers.none());}
        assert(say("new")&&say("put launch_pad 10 5 0")&&w.draft().objects.size()==1&&w.draft().objects[0].force=="launch_pad"&&w.draft().objects[0].strength==120&&w.draft().objects[0].tilt==45&&w.draft().objects[0].spawn.spread==4);

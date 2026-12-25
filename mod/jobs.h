@@ -10,6 +10,7 @@
 #include "spawnkinds.h"
 #include "trapopts.h"
 #include "buildkinds.h"
+#include "chase.h"
 #include "forcekinds.h"
 #include "gate.h"
 #include "scenerykinds.h"
@@ -107,6 +108,7 @@ struct Objective {
     unsigned seconds=0;std::string area;unsigned players=1;           // survive (area optional), hold
     unsigned sides=0,back=BackDefault;   // Points; back: seconds until who is knocked out plays on (comeback.h), 0: the game's own way back
     unsigned crate=0;                    // Points, with sides: what a crate stolen from another side is worth once it is home (raid.h); 0: there are none
+    std::string chase;bool hide=false;unsigned lead=0;   // Points without sides: they catch each other (chase.h: "tag", "spread", "" not), and a second in which one is free is a point. hide: nobody sees where the others are; lead: seconds before whoever catches may go
 };
 struct Stage { std::string id;bool any=false;std::vector<Objective> objectives; };
 struct Zone { Point at;unsigned radius=10; };
@@ -314,8 +316,8 @@ Job storyJob(const StoryEntry&);
 // to the server.
 enum class EventKind : uint8_t { Started=1, Checkpoint=2, StageDone=3, Trigger=4, Delivered=5, ObjectiveDone=6, Breach=7,
                                  AreaIn=8, AreaOut=9, Finished=10, Failed=11, TrapLife=12, TrapCleared=13, TrapGone=14,
-                                 TrapDespawned=15, Points=16, Out=17, Raid=18, Talk=19, Pick=20, Lead=21, Arrived=22, Shove=23, Strand=24 };   // Points: the sender's points so far. Out: he is knocked out; by whom (playerTag), 0 nobody. Raid: what he did with a crate (raid.h word). Talk: whom he has heard out (personIndex, 6 bits), and his answer (2 bits). Pick: which of eleven things he has taken (picks.h word)
-constexpr uint8_t EventKindLast=24;   // Shove: he shoves somebody (playerTag). Strand: where his strand holds now, or nowhere (shove.h strandWord). Nobody who joins later needs either. Lead: somebody who goes along with players (personIndex, 6 bits) comes with him from now on (bit 6), or waits; of somebody who was sent off (said to whoever joins later): how long they have been on their way, in twos of seconds (the high 9 bits). Arrived: a person has come to where the job wants them, or to the end of their way
+                                 TrapDespawned=15, Points=16, Out=17, Raid=18, Talk=19, Pick=20, Lead=21, Arrived=22, Shove=23, Strand=24, Caught=25 };   // Points: the sender's points so far. Out: he is knocked out; by whom (playerTag), 0 nobody. Raid: what he did with a crate (raid.h word). Talk: whom he has heard out (personIndex, 6 bits), and his answer (2 bits). Pick: which of eleven things he has taken (picks.h word)
+constexpr uint8_t EventKindLast=25;   // Caught: he has caught somebody (playerTag); himself: he is one of those who catch. Shove: he shoves somebody (playerTag). Strand: where his strand holds now, or nowhere (shove.h strandWord). Nobody who joins later needs either. Lead: somebody who goes along with players (personIndex, 6 bits) comes with him from now on (bit 6), or waits; of somebody who was sent off (said to whoever joins later): how long they have been on their way, in twos of seconds (the high 9 bits). Arrived: a person has come to where the job wants them, or to the end of their way
 uint16_t playerTag(uint64_t player);   // a player's number in an event's argument: never 0
 inline bool trapSync(EventKind k){return k==EventKind::TrapLife||k==EventKind::TrapCleared||k==EventKind::TrapGone||k==EventKind::TrapDespawned;}
 // TrapLife: trigger 6 bits, member 3 bits (the first 8 boss members of a trap share their life), life 0..100 percent.
@@ -423,7 +425,7 @@ constexpr unsigned StoryTrigger=0xffff;                 // a story start's Dispa
 struct TrapSync { unsigned trigger=0;int member=-1;float percent=100;bool despawn=false;EventKind cause=EventKind::TrapGone; };
 struct Raided { uint64_t who=0;raid::Said what; };   // somebody of this run did something with a crate
 struct Knock { uint64_t who=0,by=0; };   // somebody of this run is knocked out, and whoever hit him last (0 nobody)
-struct Out { std::vector<Note> notes;std::vector<Dispatch> actions;std::vector<TeamEvent> send;std::vector<TrapSync> traps;std::vector<unsigned> songs;std::vector<LightNow> lights;std::vector<Knock> knocks;std::vector<std::string> told;std::vector<Raided> raids;std::vector<std::string> shots;bool back=false;std::vector<picks::Took> picks;std::vector<uint64_t> shoves;std::vector<std::pair<uint64_t,uint16_t>> strands; };   // songs: what begins to play now in this game, 0 silence; shoves: who shoved him; strands: whose strand holds where now (shove.h)
+struct Out { std::vector<Note> notes;std::vector<Dispatch> actions;std::vector<TeamEvent> send;std::vector<TrapSync> traps;std::vector<unsigned> songs;std::vector<LightNow> lights;std::vector<Knock> knocks;std::vector<std::string> told;std::vector<Raided> raids;std::vector<std::string> shots;bool back=false;std::vector<picks::Took> picks;std::vector<uint64_t> shoves;std::vector<std::pair<uint64_t,uint16_t>> strands;std::vector<std::pair<uint64_t,uint64_t>> catches; };   // songs: what begins to play now in this game, 0 silence; shoves: who shoved him; strands: whose strand holds where now (shove.h); catches: who caught whom
 struct Breach { unsigned restriction=0;uint64_t ms=0;std::string why; };
 struct TrackPoint { uint64_t ms=0;Point at;bool vehicle=false,suspended=false,story=false,kept=false; };   // kept: never thinned out (either side of a gate)
 constexpr uint64_t TrackEveryMs=2000;constexpr size_t TrackPointsMax=1024;
@@ -514,7 +516,9 @@ public:
     void talked(const std::string& person,unsigned answer,Out&);   // this player has heard that person out, and gave that answer (0: there was none to give)
     bool heardOut(const std::string& person) const;                // he, or in a convoy anybody, has
     personkinds::Talk says(const std::string& person) const;       // what that one has to say to him now: once an answer had its consequence, nothing is asked any more
-    void sees(uint64_t player,const Point& at){seen_[player]=at;}   // where another player is seen now: what he lost lies there
+    // They catch each other: who does now, how long the others have before it begins (ms), and how many are free.
+    struct ChaseNow { bool on=false,hide=false,mine=false,spread=false;uint64_t lead=0;std::set<uint64_t> it;size_t free=0; };ChaseNow chaseNow() const;
+    void sees(uint64_t player,const Point& at){seen_[player]=at;seenAt_[player]=lastMs_;}   // where another player is seen now: what he lost lies there
     bool foe(uint64_t player) const,ally(uint64_t player) const;                // plays this run against him; plays it on his side
     void knocked(uint64_t by,uint64_t ms,Out&);// this player is knocked out: the others are told, and by whom
     std::optional<std::pair<Point,unsigned>> afterNext() const;   // the place after the one to go to, and its radius: where the way goes on
@@ -557,7 +561,7 @@ private:
     void advance(const Sample&,Out&);
     void breach(unsigned r,const std::string& why,uint64_t ms,Out&);
     void end(State,const std::string& why,uint64_t ms,Out&);
-    void send(EventKind,uint16_t arg,Out&);void tells(const TeamEvent&,Out&);void stealing(const Sample&,bool up,Out&);void picking(const Sample&,Out&);picks::Picks picks_;std::vector<unsigned> pickNow_;raid::Raid raid_;bool raidOn_=false;std::map<uint64_t,Point> seen_;std::vector<std::pair<unsigned,unsigned>> talkNow_;
+    void send(EventKind,uint16_t arg,Out&);void tells(const TeamEvent&,Out&);void stealing(const Sample&,bool up,Out&);void picking(const Sample&,Out&);void chasing(const Sample&,bool up,uint64_t dt,Out&);std::set<uint64_t> playing() const;std::optional<uint64_t> starter() const;chase::Chase chase_;uint64_t freeMs_=0;std::map<uint64_t,uint64_t> seenAt_;picks::Picks picks_;std::vector<unsigned> pickNow_;raid::Raid raid_;bool raidOn_=false;std::map<uint64_t,Point> seen_;std::vector<std::pair<unsigned,unsigned>> talkNow_;
     void keep(const Sample&,bool force=false);
     bool inArea(unsigned a,const Point&) const;
     bool inZone(const Point& at,unsigned radius,const Point& p) const;

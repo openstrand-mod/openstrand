@@ -118,11 +118,13 @@ Objective objective(const V& v,const std::string& w){
         if(!d.has("area")||!d.has("seconds"))bad(w+".hold needs area and seconds");
         o.area=ident(d.get("area"),w+".hold.area");o.players=whole(d,"players",w+".hold",1,TeamMax,1);o.seconds=whole(d.get("seconds"),w+".hold.seconds",1,SecondsMax);
     }else if(v.has("points")){
-        only(v,w,{"points"});o.kind=ObjectiveKind::Points;const V& d=v.get("points");only(d,w+".points",{"to","seconds","teams","back","crate"});
+        only(v,w,{"points"});o.kind=ObjectiveKind::Points;const V& d=v.get("points");only(d,w+".points",{"to","seconds","teams","back","crate","catch","hide","lead"});
         if(!d.has("to"))bad(w+".points needs to");
         o.cases=whole(d.get("to"),w+".points.to",PointsMin,PointsLimit);o.sides=whole(d,"teams",w+".points",0,SidesMax,0);if(o.sides==1)bad(w+".points.teams must be 0 or 2 to 4");o.seconds=whole(d,"seconds",w+".points",0,SecondsMax,0);o.back=whole(d,"back",w+".points",0,BackMax,BackDefault);
         if(d.has("crate")&&!(number(d.get("crate"))&&d.get("crate").real()==0))o.crate=whole(d.get("crate"),w+".points.crate",raid::PointsLeast,raid::PointsMost);
         if(o.crate&&!o.sides)bad(w+".points.crate needs teams");
+        if(d.has("catch")&&!d.get("catch").isNull()){const V& c=d.get("catch");if(!c.isString()||!chase::find(c.string()))bad(w+".points.catch is tag or spread");o.chase=c.string();if(o.sides)bad(w+".points.catch goes without teams");if(o.seconds<chase::SecondsLeast)bad(w+".points.catch needs seconds, 30 or more");}
+        o.hide=flag(d,"hide",w+".points",false);if(o.chase.empty()&&(o.hide||d.has("lead")))bad(w+".points: hide and lead go with catch");if(!o.chase.empty())o.lead=whole(d,"lead",w+".points",0,chase::LeadMax,o.hide?chase::HideDefault:chase::LeadDefault);
     }else if(v.has("bring")){
         only(v,w,{"bring","to"});o.kind=ObjectiveKind::Bring;o.to=ident(v.get("bring"),w+".bring");o.area="finish";
         if(v.has("to")){const V& t=v.get("to");o.area=t.isString()&&t.string()=="finish"?std::string("finish"):ident(t,w+".to");}
@@ -291,7 +293,7 @@ double wayBetween(const Job& j,const Point& from,const Point& to){
     double best=route::ground(from,to);
     for(auto& o:j.objects)if(!o.leads.empty())for(auto& x:j.objects)if(x.id==o.leads&&!x.force.empty())best=std::min(best,route::ground(from,o.spawn.at)+route::ground(x.spawn.at,to));
     return best;}
-bool party(const Job& j){return j.powers.party()||portalsOf(j);}
+bool party(const Job& j){for(auto& s:j.stages)for(auto& o:s.objectives)if(!o.chase.empty())return true;return j.powers.party()||portalsOf(j);}
 const Checkpoint* checkpointAt(const Job& j,const Point& p){for(auto& c:j.checkpoints)if(gate::apart(middle(c),p)<1)return &c;return nullptr;}
 bool outlastOf(const Job& j){for(auto& s:j.stages)for(auto& o:s.objectives)if(o.kind==ObjectiveKind::Outlast)return true;return false;}
 double tarLevel(const Job& j,uint64_t ms){
@@ -683,7 +685,7 @@ std::optional<Job> parse(const std::string& s,std::string* why,bool draft){
             if(o.kind==ObjectiveKind::Deliver){if(o.to=="finish"){if(!j.finish)bad(w+": deliver to the finish needs a finish");}else cp(o.to,w);}
             if(o.kind==ObjectiveKind::Survive&&!o.area.empty())area(o.area,w);
             if(o.kind==ObjectiveKind::Hold){area(o.area,w);if(o.players>j.teamMax)bad(w+": hold needs more players than the team may have");}
-            if(o.kind==ObjectiveKind::Points){bool any=!j.checkpoints.empty()||shoots(j)||o.crate||crystalsOf(j);for(auto& a:j.areas)any|=a.capture;for(auto& t:j.triggers)for(auto& a:t.actions)any|=a.kind==ActionKind::Spawn||a.kind==ActionKind::BossTrap||a.kind==ActionKind::Arena;
+            if(o.kind==ObjectiveKind::Points){bool any=!j.checkpoints.empty()||shoots(j)||o.crate||!o.chase.empty()||crystalsOf(j);for(auto& a:j.areas)any|=a.capture;for(auto& t:j.triggers)for(auto& a:t.actions)any|=a.kind==ActionKind::Spawn||a.kind==ActionKind::BossTrap||a.kind==ActionKind::Arena;
                 if(!any)bad(w+": nothing gives points: add a capture zone, a checkpoint, crystals or enemies");}
             if(o.crate)for(unsigned n=1;n<=o.sides;++n){bool has=false;for(auto& a:j.areas)has|=a.side==n;if(!has)bad(w+": crates to steal need a base for every side");}
             if(o.kind==ObjectiveKind::Talk)person(o.to,0,w);
@@ -759,7 +761,7 @@ std::string objectiveJson(const Objective& o){
     case ObjectiveKind::Collect:return "{\"collect\":"+quote(o.to)+",\"count\":"+u(o.cases)+"}";
     case ObjectiveKind::Survive:return "{\"survive\":{\"seconds\":"+u(o.seconds)+",\"in\":"+(o.area.empty()?std::string("null"):quote(o.area))+"}}";
     case ObjectiveKind::Hold:return "{\"hold\":{\"area\":"+quote(o.area)+",\"players\":"+u(o.players)+",\"seconds\":"+u(o.seconds)+"}}";
-    case ObjectiveKind::Points:return "{\"points\":{\"to\":"+u(o.cases)+",\"seconds\":"+u(o.seconds)+",\"teams\":"+u(o.sides)+",\"back\":"+u(o.back)+(o.crate?",\"crate\":"+u(o.crate):std::string())+"}}";
+    case ObjectiveKind::Points:return "{\"points\":{\"to\":"+u(o.cases)+",\"seconds\":"+u(o.seconds)+",\"teams\":"+u(o.sides)+",\"back\":"+u(o.back)+(o.crate?",\"crate\":"+u(o.crate):std::string())+(o.chase.empty()?std::string():",\"catch\":\""+o.chase+"\""+(o.hide?",\"hide\":true":"")+",\"lead\":"+u(o.lead))+"}}";
     case ObjectiveKind::Story:return "{\"story\":true}";}
     return "{}";
 }
@@ -1117,7 +1119,7 @@ bool Team::apply(const TeamEvent& e){
     case EventKind::Points:{auto& p=points_[e.player];p=std::max<unsigned>(p,e.arg);break;}
     case EventKind::Finished:finished_=true;out_.insert(e.player);break;
     case EventKind::Failed:out_.insert(e.player);break;
-    case EventKind::TrapLife:case EventKind::TrapCleared:case EventKind::TrapGone:case EventKind::TrapDespawned:case EventKind::Out:case EventKind::Raid:case EventKind::Pick:case EventKind::Lead:case EventKind::Arrived:case EventKind::Shove:case EventKind::Strand:break;   // the runner acts on them (remote)
+    case EventKind::TrapLife:case EventKind::TrapCleared:case EventKind::TrapGone:case EventKind::TrapDespawned:case EventKind::Out:case EventKind::Raid:case EventKind::Pick:case EventKind::Lead:case EventKind::Arrived:case EventKind::Shove:case EventKind::Strand:case EventKind::Caught:break;   // the runner acts on them (remote)
     case EventKind::Talk:talks_[e.arg&63u]|=1u|1u<<(e.arg>>6&3u);break;
     }
     return true;
@@ -1556,7 +1558,7 @@ bool Runner::objectiveDone(unsigned si,unsigned oi) const {
             if(!ok)return false;}
         return true;
     case ObjectiveKind::Points:   // everyone in the match reads the same end from the same points; a track does not show it
-        return !trust_&&((racing(mode_)&&field_.finished())||(racing(mode_)?std::max(pointsMine(),pointsRival()):convoy_.pointsAll())>=o.cases||(o.seconds&&lastMs_>=stageMs_+uint64_t(o.seconds)*1000));
+        return !trust_&&((racing(mode_)&&field_.finished())||chase_.over(playing())||(racing(mode_)?std::max(pointsMine(),pointsRival()):convoy_.pointsAll())>=o.cases||(o.seconds&&lastMs_>=stageMs_+uint64_t(o.seconds)*1000));
     case ObjectiveKind::Deliver:return trust_||convoy_.delivered(si,oi)>=o.cases;
     case ObjectiveKind::Defeat:for(unsigned t=0;t<job_.triggers.size();++t)if(job_.triggers[t].id==o.trigger&&beaten_.count(t))return true;return trust_&&false;
     case ObjectiveKind::Hold:return false;   // said by the member whose clock reached it (ObjectiveDone)
@@ -1642,6 +1644,20 @@ void Runner::stealing(const Sample& s,bool up,Out& out){
     const bool fit=!s.out&&!s.vehicle&&!(s.flagsKnown&&(s.flags&(FlagsAway|FlagPrivateRoom)))&&s.vitals!=Vitals::Dead&&s.vitals!=Vitals::Down&&s.vitals!=Vitals::Caught;
     raid::Self me{self_,side(),{s.at.x,s.at.y,s.at.z},fit,false,!up};for(unsigned a=0;a<job_.areas.size();++a)me.home|=job_.areas[a].side==side()+1&&inArea(a,s.at);
     for(auto& d:raid_.step(me,s.ms)){send(EventKind::Raid,raid::word(d),out);if(!d.again)out.raids.push_back({self_,d});if(d.did==raid::Did::Brought)points_+=p->crate;}}
+// They catch each other (chase.h). Everybody who plays, he with them; and who began it: the run's number comes from him.
+std::set<uint64_t> Runner::playing() const {auto all=field_.active();all.insert(self_);return all;}
+std::optional<uint64_t> Runner::starter() const {const uint32_t d=digest32(doc_);for(auto id:playing())if(team_&&teamId(id,d)==team_)return id;return std::nullopt;}
+Runner::ChaseNow Runner::chaseNow() const {
+    ChaseNow n;const auto* p=pointsOf(job_,stage_);if(!chase_.on()||!p||state_!=State::Running)return n;
+    const uint64_t run=lastMs_-std::min(lastMs_,stageMs_),lead=uint64_t(p->lead)*1000;n.on=true;n.hide=p->hide;n.it=chase_.it();n.mine=chase_.catches(self_);n.spread=chase_.kind()==chase::Kind::Spread;n.lead=run<lead?lead-run:0;n.free=chase_.free(playing());return n;}
+void Runner::chasing(const Sample& s,bool up,uint64_t dt,Out& out){
+    const auto* p=pointsOf(job_,stage_);if(!p||p->chase.empty()||!racing(mode_))return;
+    if(!chase_.on())chase_.begin(chase::find(p->chase)->kind,self_);
+    const auto all=playing();const uint64_t from=stageMs_+uint64_t(p->lead)*1000;chase_.there(all,starter(),s.ms,s.ms<std::max(from,stageMs_+2000));if(s.ms<from)return;            // the others get away first
+    if(!chase_.catches(self_)){if(up)freeMs_+=dt;while(freeMs_>=1000){freeMs_-=1000;++points_;}return;}
+    if(!up)return;
+    std::map<uint64_t,chase::Vec3> others;for(auto& [id,at]:seen_)if(const auto t=seenAt_.find(id);t!=seenAt_.end()&&s.ms<t->second+1500)others[id]={at.x,at.y,at.z};
+    if(const auto whom=chase_.touch({s.at.x,s.at.y,s.at.z},others,all,s.ms)){chase_.caught(self_,*whom,s.ms);send(EventKind::Caught,playerTag(*whom),out);out.catches.push_back({self_,*whom});}}
 // What he takes on the way from the last place he was seen at to this one.
 void Runner::picking(const Sample& s,Out& out){
     if(!picks_.on())return;
@@ -1681,7 +1697,7 @@ void Runner::scorePoints(const Sample& s,Out& out){
         if(mode_==Mode::Coop){const auto f=convoy_.fired(t);if(f&&f->second!=self_)continue;}
         bool boss=false;for(auto& a:job_.triggers[t].actions)boss|=a.kind==ActionKind::BossTrap||a.kind==ActionKind::Arena||(a.kind==ActionKind::Spawn&&spawnBoss(a));
         const unsigned n=boss?PointsBoss:PointsTrap;points_+=n;out.notes.push_back({std::string(boss?"Boss":"Enemies")+" beaten: +"+std::to_string(n)+" points.",false});}
-    stealing(s,up,out);
+    stealing(s,up,out);chasing(s,up,dt,out);
     points_=std::min(points_,65535u);
     const auto* goal=pointsOf(job_,stage_);   // the last one always goes out: it ends the match for the others too (live jm1: it did not)
     if(points_!=pointsSent_&&(points_>before+1||s.ms>=pointsSentAt_+1000||(racing(mode_)?pointsMine():convoy_.pointsAll())+points_-pointsSent_>=goal->cases||(goal->seconds&&!pointsLeft()))){pointsSent_=points_;pointsSentAt_=s.ms;send(EventKind::Points,uint16_t(points_),out);}
@@ -1868,6 +1884,7 @@ void Runner::walksOn(unsigned n,unsigned answer,uint64_t player){
 void Runner::whereabouts(const std::string& id,const Point& at){if(const int n=personIndex(job_,id);n>=0)folk_[unsigned(n)]=at;}
 Point Runner::folkAt(const Object& p) const {const auto i=folk_.find(unsigned(personIndex(job_,p.id)));return i==folk_.end()?p.spawn.at:i->second;}
 void Runner::welcome(Out& out){
+    if(chase_.on()&&chase_.catches(self_)&&state_==State::Running&&!trust_)send(EventKind::Caught,playerTag(self_),out);   // whoever comes now has to know whom to run from
     if(racing(mode_)||trust_||(state_!=State::Running&&state_!=State::Suspended))return;
     int n=-1;for(auto& o:job_.objects)if(!o.person.empty()){++n;if(const auto i=walkers_.find(unsigned(n));i!=walkers_.end()&&i->second.out&&i->second.with==self_&&o.walks.told)send(EventKind::Lead,uint16_t(unsigned(n)|std::min<uint64_t>(511,walked(o.id)/2000)<<7),out);}}
 uint64_t Runner::setOut(const std::string& id) const {
@@ -1972,6 +1989,14 @@ void Runner::tells(const TeamEvent& e,Out& out){
     movedOnce_.insert(t);if(all||mode_==Mode::Coop)lastFired_[t]=lastMs_;}                                  // and nobody here sets it off a second time in the same moment
 void Runner::remote(const TeamEvent& e,Out& out){
     if(e.player==self_||state_==State::Idle)return;
+    if(e.kind==EventKind::Caught){   // the game of whoever caught them says so
+        if(!racing(mode_)||!field_.apply(e))return;
+        const auto* p=pointsOf(job_,stage_);if(!p||p->chase.empty())return;
+        if(!chase_.on())chase_.begin(chase::find(p->chase)->kind,self_);
+        uint64_t whom=e.arg==playerTag(self_)?self_:0;for(auto id:field_.members())if(!whom&&playerTag(id)==e.arg)whom=id;
+        if(!whom||(whom!=e.player&&chase_.catches(whom)&&chase_.kind()==chase::Kind::Spread))return;
+        chase_.caught(e.player,whom,lastMs_);if(whom!=e.player&&state_==State::Running)out.catches.push_back({e.player,whom});
+        return;}
     if(e.kind==EventKind::Shove||e.kind==EventKind::Strand){   // of this moment only, and the same however they play
         if(!(racing(mode_)?field_:convoy_).apply(e)||state_!=State::Running)return;
         if(e.kind==EventKind::Strand)out.strands.push_back({e.player,e.arg});else if(job_.powers.shove&&e.arg==playerTag(self_))out.shoves.push_back(e.player);
@@ -2129,6 +2154,9 @@ const Object* Runner::seeks() const {
 std::string Runner::objectiveLine(const Point& here) const {
     unsigned which=~0u;const auto t=target(&which);
     if(state_==State::Suspended)return arena_.trigger==StoryTrigger&&arena_.step==1?std::string("To the private room..."):arena_.trigger==StoryTrigger?std::string("Beat the boss."):std::string("Trap: beat the boss.");
+    if(const auto c=chaseNow();c.on){const std::string wait=std::to_string((c.lead+999)/1000)+" s";
+        if(c.lead)return c.mine?(c.hide?"They are hiding: ":"They are running: ")+wait:(c.hide?"Hide! They come in ":"Run! They come in ")+wait;
+        return (c.mine?"Catch them: "+std::to_string(c.free)+" still free":std::string(c.hide?"Stay hidden":"Stay free"))+", "+minutes(pointsLeft())+" left";}
     if(job_.start.anywhere&&(state_==State::Loaded||state_==State::Ready))return "Start it when ready";
     if(job_.start.anywhere&&state_==State::Held)return "Starting together...";
     if(story_&&state_==State::Running&&!storyDone_&&stage_==0)return "Complete "+story_->name;

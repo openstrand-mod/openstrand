@@ -908,12 +908,21 @@ std::optional<Result> Editor::settingEdit(const std::vector<std::string>& w,uint
         line=*num?value+(*num==1?" minute":" minutes"):"no time limit";}
     else if(k=="teams"){if(!points)return refuse("teams play for points: set the points first");
         if(!whole(0,jobs::SidesMax)||*num==1)return refuse("teams: 0 for none, or 2 to 4");
-        points->sides=unsigned(*num);if(!*num)points->crate=0;if(*num&&j.modes.front()==M::Coop)j.modes={M::Race,M::Coop};line=*num?value+" teams":"everyone for himself";}
+        points->sides=unsigned(*num);if(!*num)points->crate=0;if(*num){points->chase.clear();points->hide=false;points->lead=0;}if(*num&&j.modes.front()==M::Coop)j.modes={M::Race,M::Coop};line=*num?value+" teams":"everyone for himself";}
     else if(k=="back"){if(!points)return refuse("the quick return is for a points match: set the points first");
         if(!whole(0,jobs::BackMax))return refuse("back: 0 for the game's own way, to 60 seconds");points->back=unsigned(*num);line=*num?"knocked out: back after "+value+" s":"knocked out: the game's own way back";}
     else if(k=="crate"){if(!points)return refuse("crates to steal are for a points match: set the points first");
         if(!whole(0,raid::PointsMost))return refuse("crate: 0 for none, or 10 to 500 points");points->crate=unsigned(*num?std::max<int64_t>(*num,raid::PointsLeast):0);if(*num&&!points->sides){points->sides=2;if(j.modes.front()==M::Coop)j.modes={M::Race,M::Coop};}
         line=*num?"a crate brought home is worth "+std::to_string(points->crate)+" points":"no crates to steal";}
+    else if(k=="catch"){   // they catch each other: a race for the most seconds in which one is free
+        const auto* way=chase::find(value);if(!way&&value!="off")return refuse("catch: off, tag or spread");if(!managed_)return refuse("this job has its own stages");
+        auto& l=j.stages[0].objectives;if(!points&&way){jobs::Objective o;o.kind=jobs::ObjectiveKind::Points;o.cases=jobs::PointsLimit;o.seconds=300;l={o};points=&l[0];}
+        if(way){if(points->chase.empty()){points->cases=jobs::PointsLimit;points->lead=chase::LeadDefault;}points->chase=value;points->sides=points->crate=0;points->seconds=std::max(points->seconds,300u);if(j.modes.front()!=M::Race)j.modes={M::Race};line=std::string("they catch each other: ")+way->title;}
+        else if(points&&!points->chase.empty()){points->chase.clear();points->hide=false;points->lead=0;bool any=!j.checkpoints.empty()||jobs::crystalsOf(j);for(auto& a:j.areas)any|=a.capture;if(any)points->cases=250;else l.clear();line="nobody catches the others";}
+        else line="nobody catches the others";}
+    else if(k=="hide"){if(!points||points->chase.empty())return refuse("hide goes with catching each other");if(!whole(0,1))return refuse("hide: 0 or 1");
+        points->hide=*num!=0;if(points->lead==(points->hide?chase::LeadDefault:chase::HideDefault))points->lead=points->hide?chase::HideDefault:chase::LeadDefault;line=points->hide?"hide and seek: nobody sees where the others are":"everybody sees the others";}
+    else if(k=="lead"){if(!points||points->chase.empty())return refuse("a head start goes with catching each other");if(!whole(0,chase::LeadMax))return refuse("lead: 0 to 120 seconds");points->lead=unsigned(*num);line="a head start of "+value+" s";}
     else if(k=="leap"){if(!whole(0,forcekinds::LeapMax)||(*num&&*num<int64_t(forcekinds::LeapMin)))return refuse("leap: 0 for none, or 10 to 1000 m");j.powers.leap=unsigned(*num);if(!*num)j.powers.again=0;line=*num?"leaps of "+value+" m":"no leaps";}
     else if(k=="again"){if(!whole(0,forcekinds::AgainMax))return refuse("again: 0 to 5");if(!j.powers.leap)return refuse("again: set the leaps first");j.powers.again=unsigned(*num);line=*num?value+(*num==1?" more leap in the air":" more leaps in the air"):"no leaps in the air";}
     else if(k=="body"){if(!whole(int64_t(forcekinds::SizeMin),int64_t(forcekinds::SizeMax)))return refuse("body: 25 to 600 percent of a porter");j.powers.size=unsigned(*num);line=*num==100?"everyone is their own size":"everyone is "+value+" percent of their size";}

@@ -182,6 +182,8 @@ std::vector<Kind>& table(){
             {"start:strands","On a strand","Pieces of road hang in the sky. Swing from one to the next, through the gates between them.","New",Strands,Ice,"Begin with"},
             {"start:portals","The short way","In at one portal, out at another high up. A fall into the next one is a shot over the plain.","New",Hoop,Ice,"Begin with"},
             {"start:sumo","Off the island","A piece of road in a sea of tar, and everyone can shove. The last one on it wins.","New",Push,Ice,"Begin with"},
+            {"start:catch","Catch me","Whoever starts it catches, and whoever is caught catches too. Containers to run round, crystals that make you quicker, leaps to get away.","New",Speed,Ice,"Begin with"},
+            {"start:hide","Hide and seek","Half a minute to hide in the ruins, then somebody comes looking. Whoever is found looks too.","New",Eye,Ice,"Begin with"},
             {"start:surprise","Surprise me","No idea yet? A new job every time, to play as it is or to change.","New",Star,Ice,"Begin with"},
             {"checkpoint","Checkpoint","A place to reach, in the order you place them.","",Pin,Ice,"The job"},{"finish","Delivery point","Where the cargo goes.","",Delivery,Ice,"The job"},
             {"gate","Sky gate","A ring in the air that everyone has to go through. It floats before you: fly the course and leave one at every turn.","Wild",Hoop,Ice,"The job"},
@@ -403,6 +405,8 @@ void dress(std::vector<Part>& v,const std::string& id){
     else if(id=="start:rush"){around(v,"yard",-16,0);for(int s:{-1,1}){put("ruin_wall_p002",s*36,s*34,s<0?0:180);put("mnmd_rbbl_b104_c001",s*-20,s*38,s*40+40);put("assh_vhcl_p018",s*44,s*-28,s*35+90);put("assh_cntn_b101_c001",s*34,s*-3,90);}
         for(int i=0;i<3;++i){const double a=i*2.0943951+.6;for(int k=0;k<3;++k)v.push_back({std::string(scenerykinds::Prefix)+"assh_cntn_b101_c001",17*std::cos(a),17*std::sin(a),{},90,k*26});}}   // three towers of them
     else if(id=="start:hunt")around(v,"street",0,0);
+    else if(id=="start:hide"){around(v,"street",14,0);around(v,"yard",96,-20);for(auto [a,b]:{std::pair{66,34},{118,30},{140,-40},{40,-52}}){put("ruin_wall_p002",a,b,(a*7)%360);put("mnmd_rbbl_b104_c001",a+9,b-12,(a*5)%360);put("assh_vhcl_p018",a-8,b+9,(a*3)%360);}}
+    else if(id=="start:catch"){around(v,"yard",14,0);for(int s:{-1,1}){put("assh_cntn_b101_c001",-18,s*24,90);put("assh_cntn_b101_c004",-26,s*24,90);put("ruin_wall_p002",52,s*30,s<0?0:180);put("mnmd_rbbl_b104_c001",30,s*46,s*40+40);}}
     else if(id=="start:raid"){   // the same for both sides: sandbags before the base, two ways round through ruins, containers in the middle so that nobody sees from one base into the other
         for(int s:{-1,1}){const int back=s<0?0:180;for(int i:{-1,0,1})put("assh_sdbg_b002_c016",s*58,i*10,90);put("assh_cntn_b101_c001",s*10,s*-11,90);put("assh_cntn_b101_c003",s*10,s*1,90);put("assh_cntn_b101_c004",s*24,s*12,0);put("assh_cntn_b101_c002",s*36,s*-8,90);
             put("ruin_wall_p002",s*34,s*30,back+90);put("ruin_wall_p002",s*14,s*-38,back+90);put("mnmd_rbbl_b104_c001",s*22,s*-26,s*40+40);put("mnmd_rbbl_b104_c001",s*46,s*22,0);put("assh_vhcl_p018",s*42,s*-22,back+35);put("assh_vhcl_p021",s*20,s*42,back+110);}
@@ -585,6 +589,11 @@ std::vector<Part> bare(const std::string& id){
     if(id=="start:sumo"){
         std::vector<Part> l{{"start",0,0,{"set size 8"}}};for(int s:{-1,1})l.push_back({std::string(scenerykinds::Prefix)+Road,34,s*10.1,{},0,9,true});for(int s:{-1,1})l.push_back({std::string(scenerykinds::Prefix)+Road,54.2,s*10.1,{},0,9,true});
         l.push_back({"",0,0,{"sel none","set mode race","set tar ground","set tarrise 0","set tarwait 25","set outlast 1","set shove 14"}});return l;}
+    if(id=="start:catch"){
+        std::vector<Part> l{{"start",0,0,{"set size 12"}}};auto pick=[&](const char* what,double ahead,double aside){l.push_back({what,ahead,aside,{"set returns 40"}});};
+        for(int s:{-1,1}){pick("pick:speed",38,s*26);pick("pick:leap",s*-24,s*20);pick("pick:surprise",10,s*48);}
+        l.push_back({"",0,0,{"sel none","set catch spread","set minutes 5","set leap 25"}});return l;}
+    if(id=="start:hide")return {{"start",-24,0,{"set size 12"}},{"",0,0,{"sel none","set catch spread","set hide 1","set lead 40","set minutes 8","set light evening"}}};
     if(id=="start:ambush")return {{"start",0,0,{}},{"checkpoint",120,0,{"set size 15"}},{"mule",70,-18,{"set count 2"}},{"mule",70,18,{"set count 2"}},{"area",60,0,{"set size 20","link @2","link @3","sel none"}},{"stun_bombs",5,3,{"set count 2","sel none"}}};
     if(id=="start:boss")return {{"start",-70,0,{}},{"titan",0,0,{"set opt.life 40"}},{"shelter",-60,-15,{}},{"generator",-60,15,{}},{"quad_launcher",-63,7,{"set count 2","set refill 60"}},{"rocket_launcher",-63,-7,{"set count 2","set refill 60"}},{"hematic_grenades",-62,0,{"set count 4","set refill 30"}},{"blood_bag",-69,8,{"set count 3","set refill 60"}},{"",0,0,{"sel none","set points 100","set minutes 15"}}};
     return {};
@@ -665,11 +674,15 @@ std::vector<Setting> settings(const jobeditor::Editor& e){
     if(e.selected().empty()){
         const auto* p=jobs::pointsOf(j);auto rule=[&](jobs::Rule x)->const jobs::Restriction*{for(auto& y:j.restrictions)if(y.rule==x)return &y;return nullptr;};
         r.choice("Played as","mode",j.has(M::Hostile)?jobs::shoots(j)?"shoot":"hostile":j.modes.front()==M::Race?"race":"convoy",{{"convoy","A convoy"},{"race","A race"},{"hostile","A hostile race"},{"shoot","A shoot-out"}},"A convoy works together. In a race everyone is for himself; hostile lets them shove each other, and in a shoot-out they shoot each other.");
+        const bool hunts=p&&!p->chase.empty();
         if(e.managed()){
-            r.number("Points to win","points",p?int(p->cases):0,0,1000,"","Zones, checkpoints, enemies and bosses give points. 0: no points.",p&&p->cases>=500?100:p&&p->cases>=100?50:10);r.v.back().look.value=p?std::to_string(p->cases):"Off";
-            if(p)r.choice("Teams","teams",std::to_string(p->sides),{{"0","None"},{"2","Two"},{"3","Three"},{"4","Four"}},"Sides are dealt out when it starts, and a side's points count together.");
-            if(p){r.number("Crates to steal","crate",int(p->crate),0,int(raid::PointsMost)," points","Each side has one in its base. Whoever brings home another side's has the points. On foot only.",p->crate>=100?50:25,p->crate>0);if(!p->crate)r.v.back().look.value="None";}
-            if(p){r.number("Knocked out for","back",int(p->back),0,60," s","Who is beaten stands at the start again after this long. 0: the game's own way back, about two minutes.",p->back>=20?10:p->back>=10?5:2);if(!p->back)r.v.back().look.value="The Seam";}}
+            {std::vector<std::pair<std::string,std::string>> v{{"off","No"}};for(auto& w:chase::Ways)v.push_back({w.id,w.title});const auto* w=p?chase::find(p->chase):nullptr;r.choice("They catch each other","catch",w?w->id:"off",v,w?w->what:"Whoever starts it catches, the others run. Every second one is free counts.",hunts);}
+            if(hunts){r.toggle("Hide and seek","hide",p->hide,"Nobody sees the names of the others, and whoever seeks waits in the dark until it begins.",p->hide);r.number("Head start","lead",int(p->lead),0,int(chase::LeadMax)," s","So long before whoever catches may go.",p->lead>=30?10:5);}
+            if(!hunts)r.number("Points to win","points",p?int(p->cases):0,0,1000,"","Zones, checkpoints, enemies and bosses give points. 0: no points.",p&&p->cases>=500?100:p&&p->cases>=100?50:10);
+            if(!hunts)r.v.back().look.value=p?std::to_string(p->cases):"Off";
+            if(p&&!hunts)r.choice("Teams","teams",std::to_string(p->sides),{{"0","None"},{"2","Two"},{"3","Three"},{"4","Four"}},"Sides are dealt out when it starts, and a side's points count together.");
+            if(p&&!hunts){r.number("Crates to steal","crate",int(p->crate),0,int(raid::PointsMost)," points","Each side has one in its base. Whoever brings home another side's has the points. On foot only.",p->crate>=100?50:25,p->crate>0);if(!p->crate)r.v.back().look.value="None";}
+            if(p&&!hunts){r.number("Knocked out for","back",int(p->back),0,60," s","Who is beaten stands at the start again after this long. 0: the game's own way back, about two minutes.",p->back>=20?10:p->back>=10?5:2);if(!p->back)r.v.back().look.value="The Seam";}}
         const auto* t=rule(jobs::Rule::TimeLimit);const int minutes=p?int(p->seconds/60):t?int(t->seconds/60):0;
         r.number("Time limit","minutes",minutes,0,120," min",p?"When it is over, the most points win.":"When it is over, the job is failed.",minutes>=30?10:minutes>=10?5:1);if(!minutes)r.v.back().look.value="None";
         r.number("Players","players",int(j.teamMax),1,32,"","How many can play it together.",1);
