@@ -60,7 +60,7 @@ In this order, unless testers find something that matters more:
 2. **Two friends on the game's own online service.** [Two accounts at once](../STATUS.md#game-service) have to be tried by players with stories of their own.
 3. **More than two players in one place, for real.** Up to 100 simulated ones hold; three game copies were the most in a match.
 4. **The story to its end**, order by order, with a host and at least one friend.
-5. **Strandbox:** an order handed in at a real terminal ([native orders](../STATUS.md#native-orders)), enemies that hunt any player and not only the one whose game runs them, jobs over a link.
+5. **Strandbox:** an order handed in at a real terminal ([native orders](../STATUS.md#native-orders)), BTs that notice every player as MULEs, Demens, soldiers and bosses do ([gazers](../STATUS.md#group-enemy-authority-gazers)), the world's own enemies kept away from a job that runs, jobs over a link.
 6. **The Xbox app copy** level with Steam.
 
 ## Jobs and Strandbox

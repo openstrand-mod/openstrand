@@ -148,11 +148,11 @@
   }
  ],
  "summary": {
-  "Live-proven": 173,
-  "Built not live": 23,
+  "Live-proven": 174,
+  "Built not live": 24,
   "Designed": 9,
   "Not started": 5,
-  "Needs research": 25
+  "Needs research": 24
  },
  "items": [
   {
@@ -3224,44 +3224,36 @@
   {
    "id": "SB-PATH-009",
    "area": "Movement, routes and targeting",
-   "behaviour": "Inside one game an enemy targets another player's body, not only the local porter.",
-   "status": "Needs research",
-   "evidence": "research/multi-sam-targeting.md; the first live read (2026-11-25) found the hostility gate refuses the stand-in body",
+   "behaviour": "Enemies go after whichever player they notice or who is nearest, not only the one whose game runs them.",
+   "status": "Live-proven",
+   "evidence": "VERIFICATION.md#mules-that-react-to-every-sam-group_enemy_authority (camp MULEs, Demens, a trap's soldiers; live 2026-12-02); docs/reference/features/story-bosses.md (a boss is handed over); BTs: SB-PATH-020",
    "value": 3,
    "size": "XL",
    "deps": [
     "SB-PATH-008"
    ],
-   "acceptance": "A MULE told to target body 1 reads body 1 as its target with the bodies 200 m apart (far beyond any splash).",
-   "matrix": true,
-   "needs_read": [],
-   "row": {
-    "id": "SB-PATH-009",
-    "setup": [
-     "puppet.ride goto 1134 301 151",
-     "godmode on",
-     "puppet.double crowd 1",
-     "spawn mule 2 1160 300 tag 61",
-     "targetinfo 4",
-     "aitarget 61 1"
-    ],
-    "wait_s": 10,
-    "asserts": [
-     {
-      "read": "targetinfo 4",
-      "expect": {
-       "line": "target body 1",
-       "op": "count>=",
-       "value": 1
-      }
-     }
-    ],
-    "cleanup": [
-     "despawn all",
-     "godmode off"
-    ],
-    "proposed": true
-   }
+   "acceptance": "A MULE that player 1 attacks turns on player 1, and on player 2 when he comes nearer, and both see the same.",
+   "matrix": false,
+   "needs_read": [
+    "copy2"
+   ]
+  },
+  {
+   "id": "SB-PATH-020",
+   "area": "Movement, routes and targeting",
+   "behaviour": "Gazers, the world's and a job's, notice every player.",
+   "status": "Built not live",
+   "evidence": "docs/reference/features/enemies.md#gazers-that-notice-every-sam-group_gazer_authority (following and sleeping run live, hunts and grabs not; off)",
+   "value": 3,
+   "size": "L",
+   "deps": [
+    "SB-PATH-009"
+   ],
+   "acceptance": "A gazer that hunts player 2 catches player 2, and player 1 sees it go there.",
+   "matrix": false,
+   "needs_read": [
+    "copy2"
+   ]
   },
   {
    "id": "SB-PATH-010",

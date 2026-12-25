@@ -448,10 +448,15 @@ after the setup before the reads), `asserts` and `cleanup`. Each assert names a 
   Built not live (value 3, size M) | 9352830; game-free tests only (the two-PC check is queued) | Depends on:
   SB-MODE-007 | Accept: In a two-copy convoy a trap with games=player NAME exists only in that player's copy. | Matrix:
   needs `copy2`
-- [ ] **SB-PATH-009** Inside one game an enemy targets another player's body, not only the local porter.
-  Needs research (value 3, size XL) | research/multi-sam-targeting.md; the first live read (2026-11-25) found the
-  hostility gate refuses the stand-in body | Depends on: SB-PATH-008 | Accept: A MULE told to target body 1 reads body 1
-  as its target with the bodies 200 m apart (far beyond any splash). | Matrix: yes
+- [x] **SB-PATH-009** Enemies go after whichever player they notice or who is nearest, not only the one whose game runs them.
+  Live-proven (value 3, size XL) | VERIFICATION.md#mules-that-react-to-every-sam-group_enemy_authority (camp MULEs,
+  Demens, a trap's soldiers; live 2026-12-02); docs/reference/features/story-bosses.md (a boss is handed over); BTs:
+  SB-PATH-020 | Depends on: SB-PATH-008 | Accept: A MULE that player 1 attacks turns on player 1, and on player 2 when he
+  comes nearer, and both see the same. | Matrix: needs `copy2`
+- [ ] **SB-PATH-020** Gazers, the world's and a job's, notice every player.
+  Built not live (value 3, size L) | docs/reference/features/enemies.md#gazers-that-notice-every-sam-group_gazer_authority
+  (following and sleeping run live, hunts and grabs not; off) | Depends on: SB-PATH-009 | Accept: A gazer that hunts
+  player 2 catches player 2, and player 1 sees it go there. | Matrix: needs `copy2`
 - [ ] **SB-PATH-010** A trap goes to the convoy member nearest its place (`games=nearest`).
   Designed (value 2, size S) | docs/design/boss-trap-options.md#co-op-which-games-make-a-trap | Depends on: SB-MODE-007
   | Accept: With members at 50 m and 250 m only the nearer copy makes it. | Matrix: needs `copy2`
@@ -1010,13 +1015,13 @@ In order of player value and dependency; each step makes the steps after it test
 - **9. Structures and props.** SB-ASSET-002 with SB-ASSET-004 (never saved) first, then SB-ASSET-003/006/008.
 - **10. Map and sharing.** SB-UI-006/007 (map view), SB-SHARE-013/016 (board search, preview), SB-SHARE-015,
   SB-SHARE-010, SB-SHARE-011.
-- **11. Research track (in parallel, game-free first).** SB-PATH-009 (target another player's body), SB-ENEMY-031
+- **11. Research track (in parallel, game-free first).** SB-ENEMY-031
   (damage), SB-ENEMY-029 (target point), SB-BOSS-016/018/022 (calm bosses, whale attacks, titan phases), SB-CARGO-004
   (terminal hand-in), SB-ASSET-004, SB-WORLD-002, SB-ENEMY-021 (native appearance), SB-PLACE-006 (ghost preview).
 
 ## Summary
 
-Counts per status, as of 2026-12-25: 232 items. 93 have a matrix row on today's
+Counts per status, as of 2026-12-25: 236 items. 92 have a matrix row on today's
 reads (36 of them need job files the matrix writes first); 19 more have a proposed row that waits for a read, and
 SB-PLACE-003 one that waits for its feature.
 
@@ -1025,7 +1030,7 @@ SB-PLACE-003 one that waits for its feature.
 | Placing and editing | 22 | 1 | 1 | 0 | 0 | 24 |
 | Enemies and bosses: kinds, counts, speed | 26 | 1 | 0 | 0 | 8 | 35 |
 | Boss options | 15 | 2 | 2 | 0 | 11 | 30 |
-| Movement, routes and targeting | 12 | 4 | 1 | 1 | 1 | 19 |
+| Movement, routes and targeting | 13 | 5 | 1 | 1 | 0 | 20 |
 | Structures, props and assets | 7 | 1 | 0 | 1 | 0 | 9 |
 | Cargo, orders and objectives | 12 | 1 | 1 | 0 | 3 | 17 |
 | Weather, time and BT areas | 6 | 1 | 1 | 0 | 1 | 9 |
@@ -1035,6 +1040,6 @@ SB-PLACE-003 one that waits for its feature.
 | Save, share and publish | 12 | 3 | 1 | 1 | 0 | 17 |
 | Interface in the game | 16 | 1 | 0 | 0 | 0 | 17 |
 | Limits and safety | 7 | 5 | 0 | 0 | 0 | 12 |
-| **All** | **173** | **23** | **9** | **5** | **25** | **235** |
+| **All** | **174** | **24** | **9** | **5** | **24** | **236** |
 
-By value: value 3: 83 of 93 Live-proven; value 2: 82 of 100 Live-proven; value 1: 8 of 42 Live-proven.
+By value: value 3: 84 of 94 Live-proven; value 2: 82 of 100 Live-proven; value 1: 8 of 42 Live-proven.
