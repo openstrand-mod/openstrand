@@ -17,6 +17,7 @@
 #include "train.h"
 #include "changer.h"
 #include "scenery.h"
+#include "shove.h"
 #include "tarsea.h"
 #include "scenerykinds.h"
 #include "machine.h"
@@ -58,6 +59,7 @@ struct Runtime::Wild {
     mod::leap::In press,asked;uint64_t pressUntil=0;mod::machine::Hands hands;uint64_t handsUntil=0;uint64_t traceUntil=0,tracedAt=0;double top=0;
     std::string cannon;std::array<double,3> cannonAt{};uint64_t loadedAt=0,firedAt=0,standsUntil=0,lightUntil=0;double fell=0;uint64_t safeParams=0;uint32_t safeBits=0;int safePins=-1;std::array<std::array<double,3>,2> muzzle{};   // the cannon he lies in; the last shot: its mouth and which way
     bool pushed=false;                          // his vehicle has jets for a while (picks.h)
+    bool jumpWas=false,wants=false,hung=false;std::optional<mod::leap::Vec3> mark;uint64_t markAt=0;   // the strand: the jump key was held, and is held for one; he has hung on one before; what one would hold on to now
     std::string job;uint64_t drives=0;            // whose forces and powers these are (a run's digest and number, "" none); the job's vehicle whose machine is on
     uint64_t padAt=0,gainedAt=0;bool leapt=false,flew=false;      // when a controller was last used; when he got what he has now; he has done it once: no more words about it
     uint64_t frameAt=0;std::string said;bool inWell=false;unsigned away=0;   // away: frames he is not where the flight has him
@@ -144,12 +146,16 @@ void Runtime::wildFrame(){
     try{beastFrame(mod::nowMs());}catch(const std::exception& e){noteLimited("beast-frame",10000,std::string("BEAST stopped: ")+e.what());beastFault();}
     try{beastRiders();}catch(const std::exception& e){noteLimited("beast-riders",10000,std::string("BEAST riders stopped: ")+e.what());}
     try{giantsFrame(mod::nowMs());}catch(const std::exception& e){noteLimited("giants-frame",10000,std::string("GIANT stopped: ")+e.what());if(giants){try{giantsCamera(1,mod::nowMs());}catch(...){}giantsEnd();}}
-    try{wildOthers();wildStep();}catch(const std::exception& e){noteLimited("wild-frame",10000,std::string("WILD stopped: ")+e.what());try{wildStop("a fault");}catch(...){}}}
+    try{wildOthers();wildStep();partyFrame(mod::nowMs());}catch(const std::exception& e){noteLimited("wild-frame",10000,std::string("WILD stopped: ")+e.what());try{wildStop("a fault");}catch(...){}}}
 // He is put somewhere else now: whatever carried him through the air is over.
 void Runtime::wildDrop(){
     if(!wild)return;
     auto& w=*wild;if(w.held&&passengerApi.release)passengerApi.release(anchorNow().entity);
     w.held=false;w.lightUntil=mod::nowMs()+LightMs;w.leaper.stop();}
+std::optional<Runtime::WildFlight> Runtime::wildFlight() const {if(!wild||!wild->leaper.flying())return std::nullopt;return WildFlight{wild->leaper.at(),wild->leaper.speed(),wild->leaper.yaw()};}
+std::optional<mod::overlay::Cord> Runtime::wildCord() const {
+    if(!wild||!wild->leaper.strand())return std::nullopt;
+    const auto& l=wild->leaper;const auto r=l.rows();mod::overlay::Cord c;for(size_t i=0;i<3;++i)c.from[i]=l.at()[i]+r[6+i]*1.25+r[3+i]*.22;c.to=l.anchor();return c;}   // from his chest
 bool Runtime::wildHeld() const {return wild&&(wild->held||wild->leaper.flying());}
 void Runtime::wildStep(){
     if(!wild||!sampler)return;
@@ -184,7 +190,7 @@ void Runtime::wildStep(){
             }}
         w.strode=to;w.strodeAt=us;}
     mod::leap::In in;
-    if(now<w.pressUntil+80){in=w.press;in.jump=now<w.pressUntil;}   // (let go it still goes the way the line said)
+    if(now<w.pressUntil+80){in=w.press;const bool still=now<w.pressUntil;in.jump=still&&!w.press.strand;in.strand=still&&w.press.strand;}   // (let go it still goes the way the line said)
     else{
         const auto pad=flyPad();const bool busy=chatTyping.load()||statusOpen||listKey.load();
         auto stick=[](int16_t v){const double x=v/32767.0,d=.22;return std::fabs(x)<d?0.:(x>0?x-d:x+d)/(1-d);};
@@ -192,7 +198,17 @@ void Runtime::wildStep(){
         in.jump=!busy&&(rawKeyDown(0x20)||(pad.buttons&0x4000));
         in.forward=std::clamp((rawKeyDown('W')?1.:0)-(rawKeyDown('S')?1.:0)+stick(pad.ly),-1.,1.);in.right=std::clamp((rawKeyDown('D')?1.:0)-(rawKeyDown('A')?1.:0)+stick(pad.lx),-1.,1.);
         if(w.look){in.yaw=(*w.look)[0];in.pitch=(*w.look)[1];}else in.yaw=std::atan2(pose.rotation[3],pose.rotation[4])*Deg;}
-    auto tune=w.tune;if(!w.can)tune.metres=0;
+    auto tune=w.tune;if(!w.can)tune.metres=tune.strand=0;
+    // The strand: the jump key once more in the air, his own jump's too, held as long as he hangs on it.
+    if(tune.strand>0){
+        const auto low=world.ground?world.ground(pose.position[0],pose.position[1],pose.position[2]+.5):std::nullopt;const bool aloft=w.leaper.flying()||!low||pose.position[2]-*low>.4;
+        if(in.jump&&!w.jumpWas&&aloft)w.wants=true;
+        if(!in.jump)w.wants=false;
+        in.strand|=w.wants;if(arenaCamera&&now>=w.pressUntil+80)in.eye=arenaEye;
+        if(now>=w.markAt+120&&!w.leaper.strand()){w.markAt=now;w.mark=mod::leap::Leaper::aim(w.leaper.flying()?w.leaper.at():pose.position,in,tune,world);}
+        if(w.leaper.strand())w.mark.reset();}
+    else w.mark.reset();
+    w.jumpWas=in.jump;
     // Somebody put him somewhere else while he flew (brought to a friend, sent back to a start): that is where he is now.
     if(w.held&&w.leaper.flying()){const auto& at=w.leaper.at();const auto& v=w.leaper.speed();const double off=std::sqrt(std::pow(pose.position[0]-at[0],2)+std::pow(pose.position[1]-at[1],2)+std::pow(pose.position[2]-at[2],2)),speed=std::sqrt(v[0]*v[0]+v[1]*v[1]+v[2]*v[2]);
         w.away=off>12+speed*.2?w.away+1:0;if(w.away>=2){w.away=0;note(("WILD he was put "+std::to_string(int(off))+" m away: the flight is over\n").c_str());if(passengerApi.release)passengerApi.release(anchor.entity);w.held=false;w.lightUntil=now+LightMs;w.leaper.stop();return;}}
@@ -210,6 +226,8 @@ void Runtime::wildStep(){
             scenerySet->carry(w.cannon+"/"+q.id,mod::rig::origin(q.at,k->x,k->y,-double(k->up),k->h,q.scale));}
     if(o.fired){w.firedAt=now;const auto r=w.leaper.rows();const auto& p=w.leaper.at();w.muzzle[0]={p[0]-r[6]*.4,p[1]-r[7]*.4,p[2]-r[8]*.4};w.muzzle[1]={r[6],r[7],r[8]};note("WILD fired\n");}
     w.asked=in;if(o.left&&w.can)w.leapt=true;
+    if(o.caught){w.hung=true;cardsAt=0;if(jobGlue)jobGlue->strand(mod::shove::strandWord({w.leaper.at()[0],w.leaper.at()[1],w.leaper.at()[2]+1.25},w.leaper.anchor()));note(("WILD a strand of "+std::to_string(int(w.leaper.rope()))+" m, "+(w.leaper.swings()?"he swings":"it pulls him")+"\n").c_str());}
+    if(o.loose){cardsAt=0;if(jobGlue)jobGlue->strand(mod::shove::NoStrand);note("WILD the strand is gone\n");}
     if(o.left||o.again){if(!w.held){w.held=passengerApi.hold(anchor.entity,place());w.top=sam[2];}
         note(("WILD leaves the ground at "+std::to_string(int(std::sqrt(std::pow(w.leaper.speed()[0],2)+std::pow(w.leaper.speed()[1],2)+std::pow(w.leaper.speed()[2],2))*3.6))+" km/h"+(o.again?" again":"")+(w.held?"":" (not held)")+"\n").c_str());}
     if(w.leaper.flying()){w.top=std::max(w.top,w.leaper.at()[2]);if(w.held&&!passengerApi.move(anchor.entity,place())&&passengerApi.state&&!passengerApi.state(anchor.entity))w.held=passengerApi.hold(anchor.entity,place());}
@@ -413,6 +431,10 @@ bool Runtime::wildPaint(mod::overlay::Scene& scene,uint64_t now){
         if(w.tune.again)k.push_back({jump,"Again in the air"});
         if(w.tune.glide)k.push_back({jump,"Hold on the way down to glide"});
         any|=!k.empty();}
+    if(!drives&&w.can&&w.tune.strand>0){   // what it would hold on to, and until he has done it once how
+        if(w.mark){mod::overlay::Ring g;g.at=*w.mark;g.radius=.45f;g.color=0xff5ad1ff;g.width=2.5f;g.strong=true;scene.rings.push_back(g);any=true;}
+        if(!w.hung&&now<w.gainedAt+60000){scene.keys.push_back({pad?"X":keyName(0x20),"Again in the air, and hold it: a strand to where you look"});any=true;}
+        else if(w.leaper.strand()&&w.leaper.swings()){scene.keys.push_back({pad?"Stick":"W S","Up and down the strand"});any=true;}}
     return any;
 }
 std::vector<mod::overlay::Flame> Runtime::wildFlames() const {
@@ -435,8 +457,8 @@ void Runtime::wildJob(){
         if(!w.job.empty()&&!inEvent&&(w.held||w.leaper.flying()||w.leaper.barrel()||(w.vehicle&&w.parts.parts&&w.last.air&&localVehicle.riding)))return;
         if(!w.job.empty())wildStop("the job is over");
         w.job=key;w.fields.clear();w.can=false;w.tune=mod::leap::Tune();w.parts=mod::machine::Tune();w.want=mod::truckworks::Want();w.drives=0;w.changes=false;
-        if(on){w.gainedAt=mod::nowMs();w.leapt=false;const auto& j=run->job();w.fields=mod::forceart::fields(j);w.can=j.powers.leaps();w.tune.metres=j.powers.leap;w.tune.again=j.powers.again;w.tune.glide=j.powers.glide;
-            note(("WILD the job has "+std::to_string(w.fields.size())+" forces, leaps of "+std::to_string(j.powers.leap)+" m, "+std::to_string(j.powers.again)+" in the air"+(j.powers.glide?", gliding":"")+"\n").c_str());}
+        if(on){w.gainedAt=mod::nowMs();w.leapt=false;const auto& j=run->job();w.fields=mod::forceart::fields(j);w.can=j.powers.leaps();w.tune.metres=j.powers.leap;w.tune.again=j.powers.again;w.tune.glide=j.powers.glide;w.tune.strand=j.powers.strand;w.hung=false;
+            note(("WILD the job has "+std::to_string(w.fields.size())+" forces, leaps of "+std::to_string(j.powers.leap)+" m, "+std::to_string(j.powers.again)+" in the air"+(j.powers.glide?", gliding":"")+(j.powers.strand?", strands of "+std::to_string(j.powers.strand)+" m":"")+"\n").c_str());}
         else if(everywhere){w.gainedAt=mod::nowMs();w.can=true;w.tune.metres=FreeLeapM;w.tune.again=1;w.tune.glide=true;note("WILD the server gives everyone leaps, and vehicles that change\n");}}
     if(!on&&!everywhere)return;
     if(on&&picksAny()){   // what he picked up lets him leap for a while, or gives his vehicle jets
@@ -469,6 +491,8 @@ void Runtime::tickWild(uint64_t now){
     else if(verb=="weight"){if(what=="off")w.weight.reset();else w.weight=float(num(1,1));o<<"weight "<<what;}
     else if(verb=="world"){wildWorld(what=="off"?std::optional<float>():std::optional<float>(float(num(1,1))));o<<"world "<<what<<" (was "<<(w.worldWas?*w.worldWas:-1.f)<<")";}
     else if(verb=="leap"){w.can=what!="off";if(w.can)w.tune.metres=num(1,80);w.tune.again=unsigned(num(2,0));w.tune.glide=num(3,0)>0;o<<"leap "<<what;}
+    else if(verb=="strand"){w.can=true;w.tune.strand=num(1,120);o<<"strand "<<w.tune.strand;}
+    else if(verb=="grab"){w.press=mod::leap::In();w.press.strand=true;w.press.yaw=num(2,0);w.press.pitch=num(3,0);w.pressUntil=now+uint64_t(num(1,1500));o<<"grab "<<what;}
     else if(verb=="press"){w.press=mod::leap::In();w.press.jump=true;w.press.yaw=num(2,0);w.press.pitch=num(3,0);w.pressUntil=now+uint64_t(num(1,1000));o<<"press "<<what;}
     else if(verb=="toss"){const auto p=mod::puppet::readEntityPose(*sampler,anchorNow().entity);if(p.available)wildToss(p.position,{num(1,0),num(2,0),num(3,10)});o<<"toss held "<<w.held;}
     else if(verb=="field"){if(what=="off")w.fields.clear();else if(const auto* k=mod::forcekinds::find(what)){mod::field::Field f;f.kind=k->id;f.at={num(2,0),num(3,0),num(4,0)};f.radius=num(5,k->radius);f.strength=num(6,k->strength);f.yaw=num(7,0);f.tilt=num(8,45);w.fields.push_back(f);}o<<"fields "<<w.fields.size();}

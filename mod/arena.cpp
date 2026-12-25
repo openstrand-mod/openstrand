@@ -66,8 +66,10 @@ bool Painter::paint(const Facts& f,overlay::Scene& s){
     if(f.next&&!f.ready&&f.base&&!f.crates.empty()&&f.base->circle&&std::hypot(f.next->second.x-f.base->at.x,f.next->second.z-f.base->at.z)<1.5){   // he has one: that is where it goes
         isBase=true;const auto p=at(f.base->at);overlay::Line up;up.color=(cards::sideColor(f.base->side-1)&0xffffff)|0x90000000;up.width=3;up.points={{p[0],p[1],p[2]+1},{p[0],p[1],p[2]+std::clamp(away(p)*.12,8.,45.)}};s.lines.push_back(std::move(up));}
     // The places that pull: each with what it does, its name while he is outside of it.
+    if(jobs::portalsOf(*f.job)){const auto d=forceart::doors(*f.job);for(size_t i=0;i<d.all.size();++i){const auto& p=d.all[i];if(away(p.at)>FarMetres)continue;
+            forceart::portal(s,p,d.tints[i],3.5f);for(auto& o:f.job->objects)if(o.id==p.id&&!o.name.empty())label(p.at,p.radius+.6,o.name,metres(p.at,0),d.tints[i],icons::Vortex,0);}}
     for(auto& o:f.job->objects){if(o.force.empty())continue;
-        const auto l=forceart::look(o);if(away(l.at)-l.radius>FarMetres)continue;
+        const auto l=forceart::look(o);if(l.kind==forcekinds::Id::Portal||away(l.at)-l.radius>FarMetres)continue;
         const auto* k=forcekinds::find(o.force);constexpr uint32_t Force=0xffffa4cb;const bool in=away(l.at)<l.radius;
         ring(o.id,l.at,l.kind==forcekinds::Id::Cannon?field::BarrelReach:l.radius,Force,in?.6f:1.6f,forcekinds::steep(l.kind));
         if(away(l.at)<260)forceart::draw(s,l,(Force&0xffffff)|0xC0000000,2.5f,rims_.ground());

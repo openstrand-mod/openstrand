@@ -136,7 +136,7 @@ void Runtime::tickCards(uint64_t now){
     if(quickDrawn&&quickWheel&&quickWheel->open()&&world){   // what he can say, while he holds the key
         scene->play=true;scene->catalogue={};auto& q=scene->wheel;q.on=true;q.key=keyName(mod::quickchat::Key);q.chosen=int(quickWheel->selected())-1;for(auto l:quicklines::Lines)q.words.push_back(l);key+="+wheel|"+std::to_string(q.chosen);}
     if(!tourAt&&config.overlay&&world&&!inEvent&&!pauseOnlyNow&&songTold&&now<songTold+6500){scene->song=songNow;scene->play=true;key+=(key.empty()?"song|":"+song|")+songNow.title;}
-    talkPaint(*scene,key);filmPaint(*scene,key);returnsPaint(*scene,key);
+    talkPaint(*scene,key);filmPaint(*scene,key);returnsPaint(*scene,key);partyPaint(*scene,key);
     scene->play|=scene->score.on;
     if(key==cardsKey)return;
     const bool had=!cardsKey.empty();cardsKey=key;

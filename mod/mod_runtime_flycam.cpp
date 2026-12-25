@@ -4,6 +4,7 @@
 #include "assets.h"
 #include "buildkinds.h"
 #include "scenejob.h"
+#include "forceart.h"
 #include "signart.h"
 #include "../common/tongue.h"
 #include "../common/utf8.h"
@@ -245,7 +246,7 @@ bool flycamAllowed(Runtime& r){return r.inWorldNow()&&!(r.cache.local.flags&(ds:
         const auto p=flycamApis.stack.read(arenaCamera);if(!p.available){arenaCamera=0;return;}
         mod::overlay::Camera c;c.at=p.position;for(size_t i=0;i<9;++i)c.rotation[i]=p.rotation[i];
         float fov=0;if(sampler->read(arenaCamera+mod::flycam::CameraFov,&fov,4)&&fov>10&&fov<150)c.fov=fov;
-        arenaEye=c.at;for(size_t i=0;i<3;++i)arenaAhead[i]=double(c.rotation[3+i]);{std::array<double,9> r;for(size_t i=0;i<9;++i)r[i]=double(c.rotation[i]);wildSees(r);}c.flames=wildFlames();c.solid=solids();c.outline=solidsOutline;mod::overlay::camera(c);
+        arenaEye=c.at;for(size_t i=0;i<3;++i)arenaAhead[i]=double(c.rotation[3+i]);{std::array<double,9> r;for(size_t i=0;i<9;++i)r[i]=double(c.rotation[i]);wildSees(r);}c.flames=wildFlames();c.cords=partyCords();c.solid=solids();c.outline=solidsOutline;mod::overlay::camera(c);
     }
     void Runtime::flycamFrame(){
         if(!flycamCamera||!flycamCamera->held())return;
@@ -634,6 +635,10 @@ bool flycamAllowed(Runtime& r){return r.inWorldNow()&&!(r.cache.local.flags&(ds:
         if(flyAim.thing.empty()){double best=0;for(auto& o:s.objects())if(o.asset==mod::scene::Gate){
             const double x=o.at.x-flyAim.from.x,y=o.at.y+o.lift*.1-flyAim.from.y,z=o.at.z-flyAim.from.z,along=x*look[0]+z*look[1]+y*look[2],off=std::sqrt(std::max(0.,x*x+y*y+z*z-along*along));
             if(along>0&&along<1500&&off<=std::max(double(o.radius)*.6,along*.02)&&(flyAim.thing.empty()||along<best)){best=along;flyAim.thing=o.id;}}}
+        // A portal through its ring too.
+        if(flyAim.thing.empty()){double best=0;for(auto& o:s.objects())if(o.asset==mod::forcekinds::of(mod::forcekinds::Id::Portal).name){const auto d=mod::forceart::door(o.id,{o.at.x,o.at.z,o.at.y},double(o.radius),double(o.yaw),double(o.tilt),double(o.lift),100);
+            const double x=d.at[0]-flyAim.from.x,y=d.at[2]-flyAim.from.y,z=d.at[1]-flyAim.from.z,along=x*look[0]+z*look[1]+y*look[2],off=std::sqrt(std::max(0.,x*x+y*y+z*z-along*along));
+            if(along>0&&off<=std::max(double(o.radius)*.8,along*.02)&&(flyAim.thing.empty()||along<best)){best=along;flyAim.thing=o.id;}}}
         // A sign is pointed at through its words.
         if(flyAim.thing.empty()){double best=0;for(auto& o:s.objects())if(o.kind==mod::scene::Kind::Sign){const double high=mod::signart::high(mod::scenejob::signOf(o));
             const double x=o.at.x-flyAim.from.x,y=o.at.y+o.lift*.1+high/2-flyAim.from.y,z=o.at.z-flyAim.from.z,along=x*look[0]+z*look[1]+y*look[2],off=std::sqrt(std::max(0.,x*x+y*y+z*z-along*along));

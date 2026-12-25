@@ -1,0 +1,112 @@
+// What players do with each other and the land for the fun of it (docs/design/party.md): whoever goes through a portal comes out of the one it leads to (portals.h), on foot, in the air and at
+// the wheel; whoever stands before somebody who shoves flies (shove.h); and the strands the others hang on are seen. His own strand is a leap's (leap.h, mod_runtime_wild.cpp).
+#include "runtime.h"
+#include "runtime_headers.h"
+#include "drivenative.h"
+#include "forceart.h"
+#include "icons.h"
+#include "portals.h"
+#include "shove.h"
+#include "vehiclekinds.h"
+#include <cmath>
+namespace mod_runtime {
+#ifndef _WIN32
+#pragma GCC visibility push(hidden)
+#endif
+namespace {
+using V3=std::array<double,3>;
+constexpr double Deg=57.29577951308232,Middle=1,Chest=1.25,CarMiddle=1.3;                  // his middle over his feet, where a strand begins, and a vehicle's middle over its wheels
+constexpr uint64_t RestMs=350,CarMs=900,GapMs=400,ShoveShownMs=20000;                       // out of one he is in none for so long; so long a vehicle is given its speed after it was put there; a longer gap between two looks was no way
+double apart(const V3& a,const V3& b){return std::hypot(a[0]-b[0],a[1]-b[1],a[2]-b[2]);}
+}
+struct Runtime::Party {
+    unsigned run=0;std::string digest;mod::forceart::Doors doors;                             // of the job that is played or stands ready
+    std::optional<V3> was;uint64_t wasAt=0,entity=0,restsUntil=0,flashAt=0;uint32_t flash=0;V3 speed{};unsigned passed=0;
+    struct Car { uint64_t entity=0;uint8_t kind=0;V3 to{};std::array<float,3> v{};uint64_t until=0,there=0; };std::optional<Car> car;
+    bool key=false;uint64_t shovedAt=0,since=0;unsigned shoves=0;                              // shoving: his key, when he last did it; since: when he could, for the words that say so
+    struct Rope { uint16_t word=mod::shove::NoStrand;V3 to{}; };std::map<uint64_t,Rope> ropes;std::vector<mod::overlay::Cord> cords;
+};
+// Whether he may be moved now: not in a scene, a load, the air of a flight or somebody's vehicle.
+bool Runtime::partyMay(uint64_t now){return inWorldNow()&&!inEvent&&!flyEditing&&!filmOn()&&!talkView()&&!beastSits()&&!rider.riding()&&!jobBack.left(now);}
+void Runtime::tickParty(uint64_t now){
+    using S=mod::jobs::State;const auto* run=jobGlue?jobGlue->runner():nullptr;const bool on=run&&(run->state()==S::Running||run->state()==S::Ready||run->state()==S::Held||run->state()==S::Suspended)&&mod::jobs::party(run->job());
+    if(!on){if(party){party.reset();}return;}
+    if(!party)party=std::make_shared<Party>();
+    auto& p=*party;if(p.run!=jobGlue->serial()||p.digest!=run->digest()){p=Party();p.run=jobGlue->serial();p.digest=run->digest();p.doors=mod::forceart::doors(run->job());if(!p.doors.all.empty())note(("PARTY "+std::to_string(p.doors.all.size())+" portals\n").c_str());}
+    if(run->state()!=S::Running)return;
+    if(!p.since)p.since=now;
+    // Somebody shoved him: he flies, the way it was from them to him.
+    for(const uint64_t by:jobGlue->takeShoves()){const auto me=anchorNow();const auto* s=shownOf(by);if(!me.pose.available||!s||!partyMay(now)||(localVehicle.riding&&localVehicle.at+1500>now))continue;
+        const V3 at=me.pose.position,them=mod::puppet::fromState(s->render.state.position,s->render.state.yaw).position;
+        if(!mod::shove::near(at,them)){note(("PARTY "+std::to_string(by)+" shoved him from "+std::to_string(int(apart(at,them)))+" m away: too far\n").c_str());continue;}
+        wildToss(at,mod::shove::thrown(at,them,run->job().powers.shove));cardsAt=0;note(("PARTY shoved by "+std::to_string(by)+"\n").c_str());}
+    // And he shoves: the game's own key for a blow does it, or his own beside it.
+    if(run->job().powers.shove){const bool key=!chatTyping.load()&&(rawKeyDown('V')||(flyPad().buttons&0x8000));const bool pressed=key&&!p.key;p.key=key;
+        if(pressed&&now>=p.shovedAt+mod::shove::EveryMs&&partyMay(now)&&!(localVehicle.riding&&localVehicle.at+1500>now))partyShove(now);}
+}
+void Runtime::partyShove(uint64_t now){
+    auto& p=*party;const auto me=anchorNow();if(!me.pose.available)return;
+    std::vector<std::pair<uint64_t,V3>> others;for(auto& s:othersShown)if(s.visible)others.push_back({s.id,mod::puppet::fromState(s.render.state.position,s.render.state.yaw).position});
+    const auto hit=mod::shove::before(me.pose.position,std::atan2(double(me.pose.rotation[3]),double(me.pose.rotation[4]))*Deg,others);
+    if(hit.empty())return;
+    p.shovedAt=now;++p.shoves;for(const auto id:hit)jobGlue->shove(id);
+    note(("PARTY he shoves "+std::to_string(hit.size())+(hit.size()==1?" player\n":" players\n")).c_str());}
+// Every frame: did the way since the last one lead through a portal? On his feet and in the air it is his middle that goes through, at the wheel the vehicle's.
+void Runtime::partyFrame(uint64_t now){
+    if(!party||!sampler)return;
+    auto& p=*party;
+    if(p.car){auto& c=*p.car;   // a vehicle that was put there keeps the speed it had: the game asks for it a frame or two later
+        const auto pose=driveApi&&driveApi->pose?driveApi->pose(c.entity):std::nullopt;if(pose&&!c.there&&apart(pose->position,c.to)<9)c.there=now;
+        if(!pose||now>c.until||(c.there&&now>c.there+120))p.car.reset();else if(c.there&&driveApi->setOwn)driveApi->setOwn(c.entity,c.kind,c.v,{0,0,0});}
+    const auto* run=jobGlue?jobGlue->runner():nullptr;
+    if(p.doors.all.empty()||!run||run->state()!=mod::jobs::State::Running||!partyMay(now)){p.was.reset();return;}
+    const bool drives=localVehicle.riding&&localVehicle.entity&&localVehicle.at+1500>now;const auto anchor=anchorNow();if(!anchor.entity){p.was.reset();return;}
+    const uint64_t who=drives?localVehicle.entity:anchor.entity;V3 at{};std::array<double,9> rows{};
+    if(drives){if(!driveReady()||!driveApi->pose)return;
+        const auto pose=driveApi->pose(who);if(!pose)return;
+        for(size_t i=0;i<9;++i)rows[i]=double(pose->rotation[i]);for(size_t i=0;i<3;++i)at[i]=pose->position[i]+rows[6+i]*CarMiddle;}
+    else{const auto f=wildFlight();const auto pose=mod::puppet::readEntityPose(*sampler,anchor.entity);if(!pose.available||!pose.coherent)return;
+        at=f?f->at:pose.position;at[2]+=Middle;const double yaw=f?f->yaw/Deg:std::atan2(double(pose.rotation[3]),double(pose.rotation[4]));rows={std::cos(yaw),-std::sin(yaw),0,std::sin(yaw),std::cos(yaw),0,0,0,1};}
+    if(who!=p.entity||!p.was||now>p.wasAt+GapMs){p.entity=who;p.was=at;p.wasAt=now;p.speed={};return;}
+    const V3 was=*p.was;const double dt=double(now-p.wasAt)/1000;if(now==p.wasAt)return;
+    V3 speed{};for(size_t i=0;i<3;++i)speed[i]=(at[i]-was[i])/dt;
+    for(size_t i=0;i<3;++i)p.speed[i]+=(speed[i]-p.speed[i])*std::min(1.,dt*20);                // (a frame is no measure: a stretch of them)
+    p.was=at;p.wasAt=now;if(now<p.restsUntil||p.car)return;
+    if(const auto f=drives?std::nullopt:wildFlight())p.speed=f->speed;
+    const auto o=mod::portals::through(p.doors.all,was,at,p.speed,std::atan2(rows[3],rows[4])*Deg);if(!o)return;
+    ++p.passed;p.restsUntil=now+RestMs;p.was.reset();p.flashAt=now;p.flash=p.doors.tints[o->out];cardsAt=0;
+    if(drives){const auto r=mod::portals::turned(*o,rows);mod::drivenative::Transform t;for(size_t i=0;i<9;++i)t.rotation[i]=float(r[i]);for(size_t i=0;i<3;++i)t.position[i]=o->at[i]-r[6+i]*CarMiddle;
+        if(!driveApi->teleport||!driveApi->teleport(who,t)){note("PARTY the vehicle could not go through\n");return;}
+        Party::Car c;c.entity=who;c.kind=localVehicle.kind;c.to=t.position;for(size_t i=0;i<3;++i)c.v[i]=float(o->speed[i]);c.until=now+CarMs;p.car=c;}
+    else{V3 feet=o->at;feet[2]-=Middle;auto v=o->speed;
+        // On its own feet somebody comes out at a run, with a little hop that takes them clear of the rim.
+        if(!wildFlight())v[2]+=1.6;
+        if(wildHeld())wildDrop();
+        mod::puppet::Transform t;t.position=feet;t.rotation=mod::puppet::turned(o->yaw/Deg);if(!movePorter(t,false)){noteLimited("portal-move",5000,"PARTY he could not go through");return;}
+        wildToss(feet,v);cameraBehind(&t.rotation);behindAt=now+120;}
+    note(("PARTY through portal "+p.doors.all[o->in].id+" out of "+p.doors.all[o->out].id+(drives?" at the wheel":"")+", "+std::to_string(int(std::sqrt(mod::portals::dot(o->speed,o->speed))*3.6))+" km/h\n").c_str());}
+// The strands that are seen: his own, and the others' to where their games say they hold. How far that is this game sees for itself, once.
+std::vector<mod::overlay::Cord> Runtime::partyCords(){
+    std::vector<mod::overlay::Cord> v;if(const auto c=wildCord())v.push_back(*c);
+    const auto* run=jobGlue?jobGlue->runner():nullptr;if(!party||!run||run->state()!=mod::jobs::State::Running)return v;
+    auto& p=*party;const auto ray=rays();
+    for(auto& [id,word]:jobGlue->strands()){auto& r=p.ropes[id];const auto* s=shownOf(id);if(word==mod::shove::NoStrand||!s||!s->visible){r.word=mod::shove::NoStrand;continue;}
+        V3 from=mod::puppet::fromState(s->render.state.position,s->render.state.yaw).position;from[2]+=Chest;
+        if(r.word!=word){const auto [yaw,up]=mod::shove::strandWay(word);const auto h=mod::field::heading(yaw,up);const double most=std::max(20u,run->job().powers.strand);r.word=word;r.to={from[0]+h[0]*most,from[1]+h[1]*most,from[2]+h[2]*most};
+            if(ray)if(const auto hits=ray(from,r.to,mod::groundz::WalkLayer))for(auto& q:*hits)if(apart(from,q.at)<apart(from,r.to)&&apart(from,q.at)>2)r.to=q.at;}
+        mod::overlay::Cord c;c.from=from;c.to=r.to;v.push_back(c);}
+    return v;}
+bool Runtime::partyPaint(mod::overlay::Scene& scene,std::string& key){
+    if(!party)return false;
+    auto& p=*party;const uint64_t now=mod::nowMs();bool any=false;const auto* run=jobGlue?jobGlue->runner():nullptr;
+    if(p.flashAt&&now<=p.flashAt+350&&!filmOn()){const double at=mod::overlay::clock()+(double(p.flashAt)-double(now))/1000;auto& f=scene.film;f.on=true;f.from=at-.05;f.cut=f.end=at;scene.play=true;key+="+portal|"+std::to_string(p.flashAt);any=true;}
+    if(run&&run->state()==mod::jobs::State::Running&&run->job().powers.shove&&!p.shoves&&p.since&&now<p.since+ShoveShownMs&&!(localVehicle.riding&&localVehicle.at+1500>now)){const bool pad=flyPad().buttons||false;scene.keys.push_back({pad?"Y":"V","Shove whoever stands before you"});any=true;}
+    return any;}
+// For the tools: how often he went through, and whose strands are seen.
+std::string Runtime::partyStatus() const {
+    if(!party)return "null";
+    const auto c=wildCord();char b[200];std::snprintf(b,sizeof b,"{\"portals\":%zu,\"passed\":%u,\"shoves\":%u,\"strand\":%s,\"strands\":%zu}",party->doors.all.size(),party->passed,party->shoves,c?"true":"false",size_t(std::count_if(party->ropes.begin(),party->ropes.end(),[](const auto& r){return r.second.word!=mod::shove::NoStrand;})));return b;}
+#ifndef _WIN32
+#pragma GCC visibility pop
+#endif
+}

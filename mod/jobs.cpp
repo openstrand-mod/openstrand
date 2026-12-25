@@ -286,6 +286,12 @@ unsigned ownCargo(const Job& j){unsigned n=0;for(auto& o:j.objects)n+=!o.cargo.e
 unsigned gearOf(const Job& j){unsigned n=0;for(auto& o:j.objects)n+=cargokinds::own(o.cargo);return n;}
 unsigned weatherOf(const Job& j){unsigned n=0;for(auto& o:j.objects)n+=!o.weather.empty();return n;}
 unsigned forcesOf(const Job& j){unsigned n=0;for(auto& o:j.objects)n+=!o.force.empty();return n;}
+unsigned portalsOf(const Job& j){unsigned n=0;for(auto& o:j.objects)if(const auto* f=forcekinds::find(o.force))n+=f->id==forcekinds::Id::Portal;return n;}
+double wayBetween(const Job& j,const Point& from,const Point& to){
+    double best=route::ground(from,to);
+    for(auto& o:j.objects)if(!o.leads.empty())for(auto& x:j.objects)if(x.id==o.leads&&!x.force.empty())best=std::min(best,route::ground(from,o.spawn.at)+route::ground(x.spawn.at,to));
+    return best;}
+bool party(const Job& j){return j.powers.party()||portalsOf(j);}
 const Checkpoint* checkpointAt(const Job& j,const Point& p){for(auto& c:j.checkpoints)if(gate::apart(middle(c),p)<1)return &c;return nullptr;}
 bool outlastOf(const Job& j){for(auto& s:j.stages)for(auto& o:s.objectives)if(o.kind==ObjectiveKind::Outlast)return true;return false;}
 double tarLevel(const Job& j,uint64_t ms){
@@ -370,10 +376,10 @@ std::optional<Point> firstGoal(const Job& j){
     return std::nullopt;}
 bool characterKnown(const std::string& asset){const auto k=personkinds::key(asset);const auto* b=characters::findByKey(k.c_str());return b&&k==b->key&&b->id!=characters::SamId&&characters::isOffered(b->id)&&personkinds::dressed(k);}   // Sam himself is whoever plays
 bool moving(const Job& j){for(auto& o:j.objects)if(o.moves.any())return true;return false;}
-unsigned formatOf(const Job& j){bool bases=false;for(auto& a:j.areas)bases|=a.side!=0;bool crates=false;for(auto& s:j.stages)for(auto& o:s.objectives)crates|=o.crate!=0;for(auto& o:j.objects)if(o.size!=scenerykinds::SizeOwn)return Format;return bases||shoots(j)||lights(j)||moving(j)||crates||peopleOf(j)||camerasOf(j)||picksOf(j)||signsOf(j)||j.falls||sendsBack(j)?Format:wild(j)||gearOf(j)?FormatWild:FormatPlain;}
+unsigned formatOf(const Job& j){bool bases=false;for(auto& a:j.areas)bases|=a.side!=0;bool crates=false;for(auto& s:j.stages)for(auto& o:s.objectives)crates|=o.crate!=0;if(party(j))return Format;for(auto& o:j.objects)if(o.size!=scenerykinds::SizeOwn)return FormatStory;return bases||shoots(j)||lights(j)||moving(j)||crates||peopleOf(j)||camerasOf(j)||picksOf(j)||signsOf(j)||j.falls||sendsBack(j)?FormatStory:wild(j)||gearOf(j)?FormatWild:FormatPlain;}
 uint16_t playerTag(uint64_t id){id^=id>>32;id^=id>>16;const auto t=uint16_t(id*0x9e37u);return t?t:uint16_t(1);}
 bool swift(const Job& j){
-    if(j.powers.leap||j.powers.glide||j.powers.giant||j.powers.size>100)return true;
+    if(j.powers.leaps()||j.powers.giant||j.powers.size>100||j.powers.shove)return true;
     for(auto& o:j.objects)if(const auto* k=pickkinds::find(o.pick);k&&(k->id==pickkinds::Id::Leap||k->id==pickkinds::Id::Speed||k->id==pickkinds::Id::Giant||k->id==pickkinds::Id::Surprise))return true;
     const auto led=[](const Action& a){return a.kind==ActionKind::Spawn&&a.options.has("lead");};
     for(auto& o:j.objects)if(!o.force.empty()||!o.machine.plain()||led(o.spawn))return true;
@@ -456,10 +462,12 @@ std::optional<Job> parse(const std::string& s,std::string* why,bool draft){
             j.tar.rise=whole(t,"rise","tar",0,TarRiseMax,j.tar.ground||j.tar.spread?0:d.rise);j.tar.wait=whole(t,"wait","tar",0,TarWaitMax,d.wait);
             if(j.tar.spread&&(j.tar.rise||j.tar.ground))bad("tar.spread goes alone");
             if(!j.tar.spread&&!j.tar.rise&&!j.tar.ground)bad("tar: it rises, spreads, or the ground is tar");}
-        if(v.has("powers")&&!v.get("powers").isNull()){const V& m=v.get("powers");only(m,"powers",{"leap","again","glide","size","giant"});
+        if(v.has("powers")&&!v.get("powers").isNull()){const V& m=v.get("powers");only(m,"powers",{"leap","again","glide","size","giant","strand","shove"});
             j.powers.leap=whole(m,"leap","powers",0,forcekinds::LeapMax,0);if(j.powers.leap&&j.powers.leap<forcekinds::LeapMin)bad("powers.leap is 0 or 10 to 1000");
             j.powers.again=whole(m,"again","powers",0,forcekinds::AgainMax,0);j.powers.glide=flag(m,"glide","powers",false);if(!j.powers.leap)j.powers.again=0;
-            j.powers.size=whole(m,"size","powers",forcekinds::SizeMin,forcekinds::SizeMax,100);j.powers.giant=whole(m,"giant","powers",0,forcekinds::GiantMax,0);if(j.powers.giant&&j.powers.giant<forcekinds::GiantMin)bad("powers.giant is 0 or 150 to 800");}
+            j.powers.size=whole(m,"size","powers",forcekinds::SizeMin,forcekinds::SizeMax,100);j.powers.giant=whole(m,"giant","powers",0,forcekinds::GiantMax,0);if(j.powers.giant&&j.powers.giant<forcekinds::GiantMin)bad("powers.giant is 0 or 150 to 800");
+            j.powers.strand=whole(m,"strand","powers",0,forcekinds::StrandMax,0);if(j.powers.strand&&j.powers.strand<forcekinds::StrandMin)bad("powers.strand is 0 or 20 to 300");
+            j.powers.shove=whole(m,"shove","powers",0,forcekinds::ShoveMax,0);if(j.powers.shove&&j.powers.shove<forcekinds::ShoveMin)bad("powers.shove is 0 or 3 to 100");}
         if(v.has("modes")){
             const V& m=v.get("modes");if(!m.isArray()||m.items().empty()||m.items().size()>3)bad("modes must list coop, race or hostile");
             bool seen[4]={};for(auto& x:m.items()){int i=pick(x,"modes",ModeNames,1);if(seen[i])bad("modes: each once");seen[i]=true;}
@@ -559,10 +567,12 @@ std::optional<Job> parse(const std::string& s,std::string* why,bool draft){
                     if(x.has("machine")){const V& m=x.get("machine");const std::string q=w+".machine";only(m,q,{"jets","wings","hover","wheels","train","changes"});o.machine.changes=flag(m,"changes",q,false);o.machine.train=whole(m,"train",q,0,forcekinds::TrainMost,0);
                         o.machine.jets=whole(m,"jets",q,0,forcekinds::JetsMax,0);o.machine.wings=flag(m,"wings",q,false);o.machine.hover=flag(m,"hover",q,false);o.machine.wheels=whole(m,"wheels",q,forcekinds::WheelsMin,forcekinds::WheelsMax,forcekinds::WheelsOwn);}}
                 else if(const auto* f=x.get("asset").isString()?forcekinds::find(x.get("asset").string()):nullptr){
-                    if(f->aimed)only(x,w,{"id","asset","at","radius","strength","yaw","tilt","name","group"});else only(x,w,{"id","asset","at","radius","strength","name","group"});
+                    const bool door=f->id==forcekinds::Id::Portal;if(door)only(x,w,{"id","asset","at","radius","strength","yaw","tilt","lift","to","name","group"});
+                    else if(f->aimed)only(x,w,{"id","asset","at","radius","strength","yaw","tilt","name","group"});else only(x,w,{"id","asset","at","radius","strength","name","group"});
                     if(!x.has("at"))bad(w+" needs at");
-                    o.force=f->name;o.spawn.at=point(x.get("at"),w+".at");o.spawn.spread=whole(x,"radius",w,forcekinds::RadiusMin,forcekinds::RadiusMax,f->radius);o.strength=whole(x,"strength",w,f->low,f->high,f->strength);
-                    if(f->aimed){o.yaw=whole(x,"yaw",w,0,359,0);if(forcekinds::steep(f->id))o.tilt=int(whole(x,"tilt",w,0,forcekinds::TiltMax,forcekinds::TiltDefault));else if(x.has("tilt"))bad(w+": only a launch pad or a cannon has a tilt");}}
+                    o.force=f->name;o.spawn.at=point(x.get("at"),w+".at");o.spawn.spread=whole(x,"radius",w,forcekinds::RadiusMin,door?forcekinds::PortalWide:forcekinds::RadiusMax,f->radius);o.strength=whole(x,"strength",w,f->low,f->high,f->strength);
+                    if(door){o.tilt=signedWhole(x,"tilt",w,-forcekinds::PortalTilt,forcekinds::PortalTilt);o.lift=int(whole(x,"lift",w,0,unsigned(forcekinds::PortalHigh),0));if(x.has("to"))o.leads=ident(x.get("to"),w+".to");}
+                    if(f->aimed){o.yaw=whole(x,"yaw",w,0,359,0);if(forcekinds::steep(f->id))o.tilt=int(whole(x,"tilt",w,0,forcekinds::TiltMax,forcekinds::TiltDefault));else if(x.has("tilt")&&!door)bad(w+": only a launch pad or a cannon has a tilt");}}
                 else if(x.get("asset").isString()&&skykinds::find(x.get("asset").string())){
                     only(x,w,{"id","asset","at","radius","name","group"});if(!x.has("at"))bad(w+" needs at");
                     o.weather=x.get("asset").string();o.spawn.at=point(x.get("at"),w+".at");o.spawn.spread=whole(x,"radius",w,skykinds::RadiusMin,skykinds::RadiusMax,skykinds::RadiusDefault);}
@@ -712,6 +722,7 @@ std::optional<Job> parse(const std::string& s,std::string* why,bool draft){
         if(!draft&&signsOf(j)>signkinds::Most)bad("objects: at most 100 signs");
         if(!draft&&picksOf(j)>pickkinds::Most)bad("objects: at most 300 things to pick up");
         if(!draft&&forcesOf(j)>forcekinds::Most)bad("objects: at most 64 forces");
+        for(auto& o:j.objects)if(!o.leads.empty()){bool there=false;for(auto& x:j.objects)if(x.id==o.leads&&x.id!=o.id)if(const auto* f=forcekinds::find(x.force))there|=f->id==forcekinds::Id::Portal;if(!there&&!draft)bad("object "+o.id+": it leads to "+o.leads+", which is no other portal");}
         if(!draft&&gearOf(j)>cargokinds::GearMost)bad("objects: at most 60 of arms and gear");
         if(j.story){unsigned n=0,first=0;
             for(size_t i=0;i<j.stages.size();++i)for(auto& o:j.stages[i].objectives)if(o.kind==ObjectiveKind::Story){++n;if(i==0)++first;}
@@ -851,7 +862,8 @@ std::string write(const Job& given,bool rules,bool id){
             if(!rules)o+=(x.name.empty()?std::string():",\"name\":"+quote(x.name))+(x.group.empty()?std::string():",\"group\":"+quote(x.group));
             o+="}";continue;}
         if(!x.force.empty()){const auto* f=forcekinds::find(x.force);o+=std::string(i?",":"")+"{\"id\":"+quote(x.id)+",\"asset\":"+quote(x.force)+",\"at\":"+pt(a.at)+",\"radius\":"+u(a.spread)+",\"strength\":"+u(x.strength);
-            if(f&&f->aimed)o+=",\"yaw\":"+u(x.yaw)+(forcekinds::steep(f->id)?",\"tilt\":"+std::to_string(x.tilt):std::string());
+            if(f&&f->aimed)o+=",\"yaw\":"+u(x.yaw)+(forcekinds::steep(f->id)||(x.tilt&&f->id==forcekinds::Id::Portal)?",\"tilt\":"+std::to_string(x.tilt):std::string());
+            if(f&&f->id==forcekinds::Id::Portal)o+=(x.lift?",\"lift\":"+std::to_string(x.lift):std::string())+(x.leads.empty()?std::string():",\"to\":"+quote(x.leads));
             if(!rules)o+=(x.name.empty()?std::string():",\"name\":"+quote(x.name))+(x.group.empty()?std::string():",\"group\":"+quote(x.group));
             o+="}";continue;}
         if(!x.weather.empty()){o+=std::string(i?",":"")+"{\"id\":"+quote(x.id)+",\"asset\":"+quote(x.weather)+",\"at\":"+pt(a.at)+",\"radius\":"+u(a.spread);
@@ -894,7 +906,7 @@ std::string write(const Job& given,bool rules,bool id){
     else{o+="{\"actions\":[";if(j.pvp->shove)o+="\"shove\"";if(j.pvp->battery)o+=std::string(j.pvp->shove?",":"")+"\"battery\"";if(j.pvp->shoot)o+=std::string(j.pvp->shove||j.pvp->battery?",":"")+"\"shoot\"";o+="],\"friendly_fire\":false}";}
     if(j.falls)o+=",\"falls\":"+u(j.falls);
     if(j.tar.on)o+=",\"tar\":{\"from\":"+std::to_string(j.tar.from)+",\"to\":"+std::to_string(j.tar.to)+",\"rise\":"+u(j.tar.rise)+",\"wait\":"+u(j.tar.wait)+(j.tar.ground?",\"ground\":true":"")+(j.tar.spread?",\"spread\":"+u(j.tar.spread):"")+"}";
-    if(!j.powers.none())o+=std::string(",\"powers\":{\"leap\":")+u(j.powers.leap)+",\"again\":"+u(j.powers.again)+",\"glide\":"+b(j.powers.glide)+(j.powers.size!=100?",\"size\":"+u(j.powers.size):"")+(j.powers.giant?",\"giant\":"+u(j.powers.giant):"")+"}";
+    if(!j.powers.none())o+=std::string(",\"powers\":{\"leap\":")+u(j.powers.leap)+",\"again\":"+u(j.powers.again)+",\"glide\":"+b(j.powers.glide)+(j.powers.size!=100?",\"size\":"+u(j.powers.size):"")+(j.powers.giant?",\"giant\":"+u(j.powers.giant):"")+(j.powers.strand?",\"strand\":"+u(j.powers.strand):"")+(j.powers.shove?",\"shove\":"+u(j.powers.shove):"")+"}";
     o+="}";
     return o;
 }
@@ -1105,7 +1117,7 @@ bool Team::apply(const TeamEvent& e){
     case EventKind::Points:{auto& p=points_[e.player];p=std::max<unsigned>(p,e.arg);break;}
     case EventKind::Finished:finished_=true;out_.insert(e.player);break;
     case EventKind::Failed:out_.insert(e.player);break;
-    case EventKind::TrapLife:case EventKind::TrapCleared:case EventKind::TrapGone:case EventKind::TrapDespawned:case EventKind::Out:case EventKind::Raid:case EventKind::Pick:case EventKind::Lead:case EventKind::Arrived:break;   // the runner acts on them (remote)
+    case EventKind::TrapLife:case EventKind::TrapCleared:case EventKind::TrapGone:case EventKind::TrapDespawned:case EventKind::Out:case EventKind::Raid:case EventKind::Pick:case EventKind::Lead:case EventKind::Arrived:case EventKind::Shove:case EventKind::Strand:break;   // the runner acts on them (remote)
     case EventKind::Talk:talks_[e.arg&63u]|=1u|1u<<(e.arg>>6&3u);break;
     }
     return true;
@@ -1219,6 +1231,8 @@ void Runner::keep(const Sample& s,bool force){
     if(!track_.empty()&&track_.back().ms==s.ms)return;
     trackAt_=s.ms;track_.push_back({s.ms,s.at,s.vehicle,state_==State::Suspended,storyDone_});
 }
+void Runner::shove(uint64_t player,Out& out){if(state_==State::Running&&job_.powers.shove&&player!=self_)send(EventKind::Shove,playerTag(player),out);}
+void Runner::strand(uint16_t word,Out& out){if(state_==State::Running)send(EventKind::Strand,word,out);}
 bool Runner::hold(uint64_t goMs,uint32_t team){
     if(state_!=State::Loaded&&state_!=State::Ready)return false;
     goMs_=goMs;team_=team;state_=State::Held;return true;
@@ -1501,7 +1515,7 @@ void Runner::running(const Sample& s,Out& out){
         case Rule::NoCaught:now=s.vitals==Vitals::Caught;why="was caught by BTs";break;
         case Rule::NoFastTravel:{
             // A job with jets and launch pads: only what no machine of it can do is a teleport.
-            if(!setBack&&prev_&&s.ms>prev_->ms&&s.ms-prev_->ms<route::JumpMs&&route::ground(prev_->at,s.at)>(swift_?gate::JumpFree+gate::SpeedMost*double(s.ms-prev_->ms)/1000:route::JumpMetres))now=true;
+            if(!setBack&&prev_&&s.ms>prev_->ms&&s.ms-prev_->ms<route::JumpMs&&wayBetween(job_,prev_->at,s.at)>(swift_?gate::JumpFree+gate::SpeedMost*double(s.ms-prev_->ms)/1000:route::JumpMetres))now=true;
             if(speedFrom_&&s.ms-speedFrom_->ms>=route::SpeedWindowMs){if(route::ground(speedFrom_->at,s.at)*1000.0/double(s.ms-speedFrom_->ms)>(swift_?gate::SpeedMost:route::TeleportSpeed))now=true;speedFrom_=s;}
             why="teleported";break;}
         }
@@ -1958,6 +1972,10 @@ void Runner::tells(const TeamEvent& e,Out& out){
     movedOnce_.insert(t);if(all||mode_==Mode::Coop)lastFired_[t]=lastMs_;}                                  // and nobody here sets it off a second time in the same moment
 void Runner::remote(const TeamEvent& e,Out& out){
     if(e.player==self_||state_==State::Idle)return;
+    if(e.kind==EventKind::Shove||e.kind==EventKind::Strand){   // of this moment only, and the same however they play
+        if(!(racing(mode_)?field_:convoy_).apply(e)||state_!=State::Running)return;
+        if(e.kind==EventKind::Strand)out.strands.push_back({e.player,e.arg});else if(job_.powers.shove&&e.arg==playerTag(self_))out.shoves.push_back(e.player);
+        return;}
     if(racing(mode_)){   // a race: others' progress is only shown, but for the traps they send the others (games=rival)
         if(!field_.apply(e))return;
         if(e.kind==EventKind::Pick)for(auto& t:picks_.heard(e.player,e.seq,e.arg,lastMs_))out.picks.push_back(t);   // (heard before he plays as well: what is gone is gone)

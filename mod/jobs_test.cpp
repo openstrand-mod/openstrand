@@ -66,6 +66,33 @@ static void wildThings(){
         std::make_pair(R"({"id":"o1","asset":"truck","at":[0,0,0],"machine":{"wheels":200}})",""),std::make_pair(R"({"id":"o1","asset":"truck","at":[0,0,0],"machine":{"rocket":1}})",""),std::make_pair("",R"(,"powers":{"leap":5})"),std::make_pair("",R"(,"powers":{"fly":true})")})CHECK(!refusal(with(bad.first,bad.second)).empty());
     CHECK(must(with("",R"(,"powers":{"leap":0,"again":3})")).powers.none());
 }
+// Portals, strands and shoving (format 7): read back the same, refused where they make no sense, and whoever goes through a portal was not teleported.
+static void partyThings(){
+    const std::string plain=R"({"format":4,"name":"P","start":{"at":[0,0,0],"countdown":false},"modes":["race","coop"],"checkpoints":[{"id":"c1","at":[900,0,0],"radius":10}],"objects":[OBJ],"stages":[{"id":"s1","objectives":[{"reach":["c1"]}]}]POW})";
+    auto with=[&](const std::string& o,const std::string& p){return replaceOnce(replaceOnce(plain,"OBJ",o),"POW",p);};
+    const std::string two=R"({"id":"d1","asset":"portal","at":[50,0,0],"yaw":270,"to":"d2"},{"id":"d2","asset":"portal","at":[800,20,0],"radius":5,"yaw":90,"tilt":-30,"lift":12,"strength":200,"to":"d1","name":"Up there"})";
+    const Job j=must(with(two,""));const std::string c=canonical(j);
+    CHECK(party(j)&&wild(j)&&swift(j)&&portalsOf(j)==2&&forcesOf(j)==2&&formatOf(j)==Format&&c.find("{\"format\":7,")==0&&canonical(must(c))==c&&j.objects[0].leads=="d2"&&j.objects[0].strength==100&&j.objects[0].spawn.spread==3&&j.objects[1].tilt==-30&&j.objects[1].lift==12);
+    CHECK(c.find(R"("asset":"portal","at":[50,0,0],"radius":3,"strength":100,"yaw":270,"to":"d2"})")!=std::string::npos&&c.find(R"("radius":5,"strength":200,"yaw":90,"tilt":-30,"lift":12,"to":"d1","name":"Up there"})")!=std::string::npos);
+    CHECK(digestHex(j)!=digestHex(must(replaceOnce(with(two,""),R"("yaw":270,"to":"d2")",R"("yaw":270)"))));                                          // one way only is another job
+    for(const char* bad:{R"("to":"d9")",R"("to":"d1")",R"("to":7)",R"("radius":21)",R"("tilt":91)",R"("lift":-1)",R"("lift":5001)",R"("strength":501)"}){const std::string s=with(std::string(R"({"id":"d1","asset":"portal","at":[50,0,0],)")+bad+R"(},{"id":"d2","asset":"portal","at":[80,0,0]})","");CHECK(!refusal(s).empty());}
+    std::string why;CHECK(parse(with(R"({"id":"d1","asset":"portal","at":[50,0,0],"to":"d9"})",""),&why,true)&&!refusal(with(R"({"id":"o1","asset":"well","at":[0,0,0],"to":"o2"})","")).empty());   // while it is built it may lead to one that is gone
+    {const Job p=must(with("",R"(,"powers":{"strand":120,"shove":12})"));const std::string t=canonical(p);CHECK(p.powers.strand==120&&p.powers.shove==12&&p.powers.leaps()&&party(p)&&swift(p)&&formatOf(p)==Format&&t.find(R"("powers":{"leap":0,"again":0,"glide":false,"strand":120,"shove":12})")!=std::string::npos&&canonical(must(t))==t);
+     const Job s=must(with("",R"(,"powers":{"shove":12})"));CHECK(!s.powers.leaps()&&!s.powers.none()&&formatOf(s)==Format&&!party(must(with("",R"(,"powers":{"strand":0,"shove":0})"))));
+     for(const char* bad:{R"({"strand":19})",R"({"strand":301})",R"({"shove":2})",R"({"shove":101})",R"({"strand":"far"})"})CHECK(!refusal(with("",std::string(",\"powers\":")+bad)).empty());}
+    // Whoever is shoved hears it, however they play, and nobody else; where a strand holds is for everybody, and neither is told to whoever joins later.
+    for(const Mode m:{Mode::Race,Mode::Coop}){const Job k=must(with("",R"(,"powers":{"strand":120,"shove":12})"));Runner a(k,31,m),b(k,32,m),c(k,33,m);std::vector<Runner*> all{&a,&b,&c};uint64_t ms=1000;
+        for(auto* r:all)r->hold(500,77);
+        const auto feed=[&]{ms+=100;for(auto* r:all){Sample s;s.ms=ms;s.at={0,0,0};s.vitals=Vitals::Ok;s.flagsKnown=true;Out o;r->feed(s,o);for(auto& e:o.send)for(auto* x:all)if(x!=r){Out q;x->remote(e,q);}}};for(int i=0;i<15;++i)feed();
+        const auto tell=[&](Runner& from,Out& o){std::vector<Out> l(3);for(auto& e:o.send)for(size_t i=0;i<3;++i)if(all[i]!=&from)all[i]->remote(e,l[i]);return l;};
+        CHECK(a.state()==State::Running&&b.state()==State::Running);Out o;a.shove(32,o);CHECK(o.send.size()==1&&o.send[0].kind==EventKind::Shove);auto l=tell(a,o);CHECK(l[1].shoves==std::vector<uint64_t>{31}&&l[2].shoves.empty()&&l[0].shoves.empty());
+        Out w;c.strand(1234,w);l=tell(c,w);CHECK(l[0].strands.size()==1&&l[0].strands[0].first==33&&l[0].strands[0].second==1234&&l[1].strands.size()==1);Out self;a.shove(31,self);CHECK(self.send.empty());
+        const Job calm=must(with("",R"(,"powers":{"strand":120})"));Runner d(calm,31,m);Out none;d.shove(32,none);CHECK(none.send.empty());}
+    // Whoever walks into the one and out of the other a tenth of a second later was not put there; whoever is elsewhere all at once was.
+    CHECK(std::fabs(wayBetween(j,{49,0,0},{802,20,0})-3)<1e-9&&wayBetween(j,{0,0,0},{30,0,0})==30);
+    for(const bool door:{true,false}){const Job k=must(with(door?two:std::string(R"({"id":"o1","asset":"well","at":[-300,0,0]})"),""));Runner r(k,1,Mode::Race);r.hold(500,77);uint64_t ms=1000;
+        const auto at=[&](double x,double y){Sample s;s.ms=ms+=100;s.at={x,y,0};s.vitals=Vitals::Ok;s.flagsKnown=true;Out o;r.feed(s,o);};for(int i=0;i<12;++i)at(0,0);for(double x=0;x<50;x+=.5)at(x,0);CHECK(r.state()==State::Running);at(802,20);at(803,20);CHECK((r.state()==State::Running)==door);}
+}
 // Gates (gate.h): checkpoints in the air, gone through at any speed; the server's replay sees the same from his track.
 static void skyGates(){
     using mod::gate::Gate;using mod::gate::through;const Point at{100,10,0};const Gate east{true,90,0,40},flat{true,0,90,40};   // their middle 40 m over the ground, y 50
@@ -186,7 +213,7 @@ static void format(){
     CHECK(refusal(replaceOnce(example(),"{\"message\":\"Something is coming.\"}","{\"boss_trap\":{\"boss\":\"titan\",\"at\":[150,10,0]}}")).empty());   // a boss trap is a format 1 kind
     {Job k=must(replaceOnce(replaceOnce(example(),"{\"message\":\"Something is coming.\"}","{\"boss_trap\":{\"boss\":\"titan\",\"at\":[150,10,0]}}"),"{\"follow\":true}","{\"defeat\":\"t1\"}"));CHECK(tier(k)==Tier::Boss);}
     CHECK(!refusal(replaceOnce(example(),"{\"follow\":true}","{\"defeat\":\"t2\"}")).empty());   // t2 has no boss trap
-    CHECK(!refusal(replaceOnce(example(),"\"format\":1","\"format\":7")).empty()&&!refusal(replaceOnce(example(),"\"format\":1","\"format\":0")).empty());
+    CHECK(!refusal(replaceOnce(example(),"\"format\":1","\"format\":8")).empty()&&!refusal(replaceOnce(example(),"\"format\":1","\"format\":0")).empty());
     for(const char* f:{"1","2","3","4"}){Job k=must(replaceOnce(example(),"\"format\":1",std::string("\"format\":")+f));CHECK(k.format==4&&canonical(k)==canonical(j)&&canonical(k).rfind("{\"format\":4,",0)==0);}   // read in any format, kept in one
     CHECK(!refusal("").empty()&&!refusal("[]").empty()&&!refusal("{\"format\":1}").empty());
     CHECK(!refusal(std::string(BytesMax+1,' ')).empty());
@@ -1130,22 +1157,22 @@ static void coopTraps(){
         const auto a=w.a.takeSong(),b=w.b.takeSong();CHECK(a&&*a==21&&bool(b)==all&&(!all||*b==21)&&!w.a.takeSong());}}
      // A piece of scenery that shines, in a colour a later version may have; nothing else can.
      {const std::string ruin="\"objects\":[{\"id\":\"ruin\",\"asset\":\"scenery:ruin_buld_p005\",\"at\":[5,0,3],\"yaw\":45,\"shine\":\"red\"}],\"stages\":";const std::string lit=replaceOnce(t,"\"stages\":",ruin);const Job q=must(lit);
-      CHECK(q.objects.size()==4&&q.objects[0].shine=="red"&&lights(q)&&formatOf(q)==Format&&canonical(must(canonical(q)))==canonical(q)&&canonical(q).find("\"yaw\":45,\"shine\":\"red\"}")!=std::string::npos);
+      CHECK(q.objects.size()==4&&q.objects[0].shine=="red"&&lights(q)&&formatOf(q)==FormatStory&&canonical(must(canonical(q)))==canonical(q)&&canonical(q).find("\"yaw\":45,\"shine\":\"red\"}")!=std::string::npos);
       CHECK(must(replaceOnce(lit,"\"red\"","\"a-colour-to-come\"")).objects[0].shine=="a-colour-to-come"&&!refusal(replaceOnce(lit,"\"red\"","\"Bright red\"")).empty()&&!refusal(replaceOnce(lit,"\"red\"","7")).empty()&&!refusal(replaceOnce(lit,"scenery:ruin_buld_p005","shelter")).empty());}
      // A single mesh of the game's at another size: only what nothing touches, and at most 100 m.
      {const std::string one="\"objects\":[{\"id\":\"ruin\",\"asset\":\"scenery:figure_amelie\",\"at\":[5,0,3],\"yaw\":45,\"size\":900}],\"stages\":";const std::string big=replaceOnce(t,"\"stages\":",one);const Job q=must(big);
-      CHECK(q.objects[0].size==900&&formatOf(q)==Format&&canonical(must(canonical(q)))==canonical(q)&&canonical(q).find("\"yaw\":45,\"size\":900}")!=std::string::npos&&canonical(must(replaceOnce(big,",\"size\":900",",\"size\":100"))).find("size")==std::string::npos);
+      CHECK(q.objects[0].size==900&&formatOf(q)==FormatStory&&canonical(must(canonical(q)))==canonical(q)&&canonical(q).find("\"yaw\":45,\"size\":900}")!=std::string::npos&&canonical(must(replaceOnce(big,",\"size\":900",",\"size\":100"))).find("size")==std::string::npos);
       CHECK(!refusal(replaceOnce(big,"figure_amelie","ruin_buld_p005")).empty()&&!refusal(replaceOnce(big,"\"size\":900","\"size\":4")).empty()&&!refusal(replaceOnce(big,"figure_amelie","helicopter")).empty()&&!refusal(replaceOnce(big,"\"size\":900","\"size\":\"big\"")).empty());}
      // A light: for whoever comes, or for all of them; a job with one is of the newest format, and it says how long the change takes.
      {std::string dark=replaceOnce(p,three,"{\"light\":{\"to\":\"night\"}}");dark=replaceOnce(dark,"\"pick\":true,","");const Job q=must(dark);
-      CHECK(canonical(q).find("{\"light\":{\"to\":\"night\",\"seconds\":4},\"where\":\"self\"}")!=std::string::npos&&canonical(must(canonical(q)))==canonical(q)&&formatOf(q)==Format&&lights(q)&&actionName(ActionKind::Light)==std::string("light"));
+      CHECK(canonical(q).find("{\"light\":{\"to\":\"night\",\"seconds\":4},\"where\":\"self\"}")!=std::string::npos&&canonical(must(canonical(q)))==canonical(q)&&formatOf(q)==FormatStory&&lights(q)&&actionName(ActionKind::Light)==std::string("light"));
       for(const char* bad:{"{\"light\":\"night\"}","{\"light\":{\"seconds\":4}}","{\"light\":{\"to\":\"night\",\"seconds\":121}}","{\"light\":{\"to\":\"Night fall\"}}","{\"light\":{\"to\":\"night\",\"at\":[0,0,0]}}"})CHECK(!refusal(replaceOnce(dark,"{\"light\":{\"to\":\"night\"}}",bad)).empty());
       for(const bool all:{false,true}){Two w;std::string why;w.a.selfName("Ann");w.b.selfName("Bob");const auto x=all?replaceOnce(dark,"{\"light\":{\"to\":\"night\"}}","{\"light\":{\"to\":\"night\",\"seconds\":9},\"where\":\"team\"}"):dark;CHECK(w.a.load(x,"coop",f,&why)&&w.b.load(x,"coop",f,&why));start(w);for(int i=0;i<5;++i)tick(w,140,60);
         const auto a=w.a.takeLight(),b=w.b.takeLight();CHECK(a&&a->to=="night"&&a->seconds==(all?9u:4u)&&bool(b)==all&&(!all||b->to=="night")&&!w.a.takeLight());}}
      // A piece of scenery that moves, all the time or when it is told; a trigger tells it in everyone's game, in a convoy and in a race.
      {const std::string bar="\"objects\":[{\"id\":\"bar\",\"asset\":\"scenery:mnmd_beam_b009_c005\",\"at\":[5,0,3],\"yaw\":45,\"moves\":{\"as\":\"slide\",\"on\":80,\"up\":-30,\"seconds\":5,\"wait\":2}}],\"stages\":";
       const std::string all=replaceOnce(t,"\"stages\":",bar);const Job q=must(all);const auto& m=q.objects[0].moves;
-      CHECK(moving(q)&&formatOf(q)==Format&&m.as=="slide"&&m.on==80&&m.side==0&&m.up==-30&&m.seconds==5&&m.wait==2&&m.after==0&&!m.told&&canonical(must(canonical(q)))==canonical(q)&&canonical(q).find("\"moves\":{\"as\":\"slide\",\"on\":80,\"up\":-30,\"seconds\":5,\"wait\":2}}")!=std::string::npos);
+      CHECK(moving(q)&&formatOf(q)==FormatStory&&m.as=="slide"&&m.on==80&&m.side==0&&m.up==-30&&m.seconds==5&&m.wait==2&&m.after==0&&!m.told&&canonical(must(canonical(q)))==canonical(q)&&canonical(q).find("\"moves\":{\"as\":\"slide\",\"on\":80,\"up\":-30,\"seconds\":5,\"wait\":2}}")!=std::string::npos);
       auto with=[&](const std::string& how){return replaceOnce(all,"{\"as\":\"slide\",\"on\":80,\"up\":-30,\"seconds\":5,\"wait\":2}",how);};
       for(const char* good:{"{\"as\":\"door\",\"seconds\":2}","{\"as\":\"door\",\"turn\":-110,\"far\":true,\"seconds\":2}","{\"as\":\"bridge\",\"far\":true,\"seconds\":600,\"wait\":600,\"after\":600}","{\"as\":\"round\",\"on\":200,\"turn\":-360,\"seconds\":9}","{\"as\":\"mill\",\"seconds\":9}","{\"as\":\"round\",\"seconds\":9,\"wait\":20}","{\"as\":\"wheel\",\"turn\":90,\"seconds\":1}"}){
         const Job g=must(with(good));CHECK(canonical(g).find(std::string("\"moves\":")+good)!=std::string::npos&&canonical(must(canonical(g)))==canonical(g));}
@@ -1904,7 +1931,7 @@ void walkers(){
     std::string why;const auto j=parse(text,&why);if(!j)std::puts(why.c_str());CHECK(j);if(!j)return;
     const auto& w1=personOf(*j,"p1")->walks;const auto& w2=personOf(*j,"p2")->walks;const auto& w3=personOf(*j,"p3")->walks;CHECK(w1.as=="along"&&w1.answer==1&&!w1.told&&w2.within==6&&w2.pace=="walk"&&w3.path=="r1"&&w3.told&&w3.wait==4&&std::fabs(w3.metres()-2.1)<1e-9&&!personOf(*j,"p1")->walks.path.size());
     const auto c=canonical(*j);CHECK(canonical(must(c))==c&&c.find(R"("walks":{"as":"along","answer":1})")!=std::string::npos&&c.find(R"("walks":{"as":"about","within":6})")!=std::string::npos&&c.find(R"("walks":{"as":"route","path":"r1","pace":"hurry","wait":4,"told":true})")!=std::string::npos&&c.find(R"({"bring":"p1","to":"finish"})")!=std::string::npos&&c.find(R"("when":{"arrived":"p3"})")!=std::string::npos);
-    CHECK(rulesText(*j).find("\"walks\"")!=std::string::npos&&formatOf(*j)==Format&&endsUnseen(*j)&&firstGoal(*j)&&std::fabs(firstGoal(*j)->x-3)<1e-9);
+    CHECK(rulesText(*j).find("\"walks\"")!=std::string::npos&&formatOf(*j)==FormatStory&&endsUnseen(*j)&&firstGoal(*j)&&std::fabs(firstGoal(*j)->x-3)<1e-9);
     auto with=[&](const std::string& a,const std::string& b){return replaceOnce(text,a,b);};auto says=[&](const std::string& a,const std::string& b,const char* what){const auto r=refusal(with(a,b));if(r.find(what)==std::string::npos)std::printf("\"%s\" is not in \"%s\"\n",what,r.c_str());return r.find(what)!=std::string::npos;};
     CHECK(says("\"as\":\"about\"","\"as\":\"fly\"","knows no")&&says("\"within\":6","\"within\":1","within")&&says("\"within\":6","\"wait\":6","walks a route")&&says("\"pace\":\"hurry\"","\"pace\":\"crawl\"","walk, hurry or run")&&says("\"path\":\"r1\"","\"path\":\"r9\"","r9 does not exist")&&says("\"path\":\"r1\",","","needs the path"));
     CHECK(says("{\"as\":\"along\",\"answer\":1}","{\"as\":\"along\",\"answer\":3}","no answer 3")&&says("{\"as\":\"along\",\"answer\":1}","{\"as\":\"along\",\"pace\":\"run\"}","as quick as you")&&says("\"lines\":[\"Follow me.\"]","\"lines\":[]","nothing to say yet")&&says("{\"as\":\"about\",\"within\":6}","{\"as\":\"along\"}","nothing to say yet"));
@@ -2005,7 +2032,7 @@ void pickedUp(){
 // Signs (docs/design/signs.md): what a document may say of them; the lines of their text.
 void signs(){
     const std::string base=R"({"format":6,"name":"Signs","start":{"at":[0,10,0],"countdown":false},"modes":["coop","race"],"objects":[{"id":"w1","asset":"sign","at":[5,10,5],"text":"Down here|and mind the tar","lift":0,"size":30,"tint":"red","look":"board","yaw":90,"name":"Gate"},{"id":"w2","asset":"sign","at":[9,10,5],"text":"Hello"},{"id":"w3","asset":"sign","at":[9,10,9],"text":"This way","look":"arrow"}],"checkpoints":[{"id":"c1","at":[60,10,0]}],"stages":[{"id":"s1","objectives":[{"reach":["c1"]}]}]})";
-    const Job j=must(base);CHECK(signsOf(j)==3&&formatOf(j)==Format&&j.objects[0].fixed()&&!j.objects[0].sign.turns&&j.objects[1].sign.turns&&j.objects[2].sign.turns&&j.objects[1].lift==mod::signkinds::LiftDefault&&j.objects[0].sign.size==30&&swift(j)==false&&!shoots(j));
+    const Job j=must(base);CHECK(signsOf(j)==3&&formatOf(j)==FormatStory&&j.objects[0].fixed()&&!j.objects[0].sign.turns&&j.objects[1].sign.turns&&j.objects[2].sign.turns&&j.objects[1].lift==mod::signkinds::LiftDefault&&j.objects[0].sign.size==30&&swift(j)==false&&!shoots(j));
     const auto c=canonical(j);CHECK(canonical(must(c))==c&&c.find(R"({"id":"w1","asset":"sign","at":[5,10,5],"text":"Down here|and mind the tar","lift":0,"size":30,"tint":"red","look":"board","yaw":90,"name":"Gate"})")!=std::string::npos&&c.find(R"({"id":"w2","asset":"sign","at":[9,10,5],"text":"Hello"})")!=std::string::npos&&c.find(R"("text":"This way","look":"arrow","yaw":0})")!=std::string::npos);
     auto no=[&](const std::string& a,const std::string& b,const char* what){return refusal(replaceOnce(base,a,b)).find(what)!=std::string::npos;};
     CHECK(no("\"Hello\"","\"\"","w2")&&no("\"Hello\"","\"|\"","says something")&&no("\"red\"","\"pink\"","no such colour")&&no("\"board\"","\"neon\"","light, board or arrow")&&no("\"size\":30","\"size\":101","size")&&no("\"lift\":0","\"lift\":2001","lift")&&no("\"lift\":0","\"tilt\":3","tilt"));
@@ -2020,7 +2047,7 @@ int main(){
     people();
     steals();
     shootOut();
-    wildThings();
+    wildThings();partyThings();
     skyGates();
     floorIsTar();
     teamMatch();

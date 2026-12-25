@@ -509,11 +509,11 @@ int main(){
      {jobeditor::Editor d;auto go=[&](const std::string& l,uint64_t t=0){return d.apply(l,at(0,0),t).ok;};auto last=[&]()->const jobs::Object&{return d.draft().objects.back();};
       assert(go("new")&&go("put checkpoint 5 10 5")&&go("put scenery:mnmd_tent_p017 70 10 30 90")&&last().structure=="scenery:mnmd_tent_p017"&&last().yaw==90&&d.draft().triggers.empty()&&!go("put scenery:no_such_thing 1 1 1"));
       assert(go("set look scenery:mnmd_tent_p002")&&go("set lift 15")&&go("set tilt -20")&&last().structure=="scenery:mnmd_tent_p002"&&last().lift==15&&last().tilt==-20&&last().yaw==90&&!go("set look shelter")&&d.things().back().radius>25);
-      assert(last().shine.empty()&&go("set shine red")&&last().shine=="red"&&jobs::formatOf(d.draft())==jobs::Format&&!go("set shine pink")&&go("set shine off")&&last().shine=="off"&&go("set shine own")&&last().shine.empty()&&jobs::formatOf(d.draft())==jobs::FormatPlain);   // it shines, in a colour
+      assert(last().shine.empty()&&go("set shine red")&&last().shine=="red"&&jobs::formatOf(d.draft())==jobs::FormatStory&&!go("set shine pink")&&go("set shine off")&&last().shine=="off"&&go("set shine own")&&last().shine.empty()&&jobs::formatOf(d.draft())==jobs::FormatPlain);   // it shines, in a colour
       assert(go("set tilt 400")&&last().tilt==90&&go("undo")&&last().tilt==-20);
       {   // it moves: how, how far, how long; what cannot be of its kind changes nothing; back at rest it is the plain job again
        const auto rest=d.document();const auto id=last().id;const auto m=[&]()->const movekinds::Moves&{return last().moves;};
-       assert(go("set moves slide")&&m().as=="slide"&&m().on>=30&&m().on%10==0&&m().wait==2&&!m().told&&jobs::formatOf(d.draft())==jobs::Format&&d.valid()&&!go("set moves sideways")&&!go("set moveit 3")&&!go("set moveon far"));
+       assert(go("set moves slide")&&m().as=="slide"&&m().on>=30&&m().on%10==0&&m().wait==2&&!m().told&&jobs::formatOf(d.draft())==jobs::FormatStory&&d.valid()&&!go("set moves sideways")&&!go("set moveit 3")&&!go("set moveon far"));
        assert(go("set moveon -40")&&go("set moveside 25")&&go("set moveup 9999")&&go("set moveturn 90")&&go("set movefor 7")&&go("set moverest 0")&&go("set moveafter 3")&&m().on==-40&&m().side==25&&m().up==2000&&m().turn==90&&m().seconds==7&&m().wait==0&&m().after==3);
        assert(go("set movefar 1")&&!m().far&&go("set moves door")&&m().as=="door"&&m().on==0&&m().turn==90&&go("set movefar 1")&&m().far&&go("set moveon 50")&&m().on==0&&go("set moveturn 0")&&m().turn==90&&go("set moveturn -110")&&m().turn==-110);
        assert(go("set moves round")&&m().turn==360&&go("set moveon -50")&&m().on==0&&go("set moveon 50")&&m().on==50&&go("set moveturn -360")&&go("set moves mill")&&go("set moveon 50")&&m().on==0&&m().turn==360);
@@ -660,7 +660,7 @@ int main(){
      // The light of the world: the whole job's, or from an area or a checkpoint on, beside its song; whatever else is chosen, it is the whole job's.
      {jobeditor::Editor d;d.apply("new",at(0,0),1);auto go=[&](const std::string& l){return d.apply(l,at(0,0)).ok;};auto light=[&](const std::string& s){return scenejob::lightAt(d.draft(),s);};
       assert(go("put checkpoint 50 10 0")&&go("put song:21 100 10 0"));const auto a=d.draft().areas[0].id,c=d.draft().checkpoints[0].id;
-      assert(go("set light night")&&light(a)=="night"&&light("").empty()&&scenejob::songAt(d.draft(),a)==21&&d.draft().triggers.size()==2&&jobs::formatOf(d.draft())==jobs::Format&&d.valid());
+      assert(go("set light night")&&light(a)=="night"&&light("").empty()&&scenejob::songAt(d.draft(),a)==21&&d.draft().triggers.size()==2&&jobs::formatOf(d.draft())==jobs::FormatStory&&d.valid());
       assert(go("set light own")&&light(a)=="own"&&go("sel "+c)&&go("set light alarm")&&light(c)=="alarm"&&go("sel none")&&go("set light evening")&&light("")=="evening"&&light(a)=="own"&&d.valid());
       std::string why;jobeditor::Editor y;assert(y.load(d.document(),&why)&&y.document()==d.document());
       assert(go("sel "+a)&&go("set light evening")&&scenejob::lightOver(d.draft(),a)==jobs::LightOver&&go("set lightover 60")&&scenejob::lightOver(d.draft(),a)==60&&go("set light night")&&light(a)=="night"&&scenejob::lightOver(d.draft(),a)==60&&!go("set lightover 121")&&go("set light own")&&go("sel none")&&scenejob::lightOver(d.draft(),"")==jobs::LightOver);   // another light keeps its time
@@ -782,6 +782,15 @@ int main(){
        assert(say("put checkpoint 80 10 0")&&w.draft().stages[0].objectives.size()==2&&jobs::outlastOf(w.draft())&&say("set outlast 0")&&!jobs::outlastOf(w.draft())&&say("set tar 0")&&!jobs::wild(w.draft()));}
       // Forces, a machine, and what everyone can do.
       {jobeditor::Editor w;auto say=[&](const std::string& s){return w.apply(s,at(0,0)).ok;};
+       // Portals: the second one placed belongs to the first, a third is open and waits for a fourth; copied together they lead to each other; what is deleted is led to no more.
+       {assert(say("new")&&say("put checkpoint 200 5 0")&&say("put portal 10 5 0 90")&&w.draft().objects[0].leads.empty()&&w.draft().objects[0].yaw==90&&say("put portal 60 5 0 180 90 12.5"));const auto o=[&](size_t i)->const mod::jobs::Object&{return w.draft().objects[i];};const std::string a=o(0).id,b=o(1).id;
+        assert(o(0).leads==b&&o(1).leads==a&&o(1).tilt==90&&o(1).lift==125&&mod::jobs::formatOf(w.draft())==mod::jobs::Format&&w.valid());assert(say("undo")&&w.draft().objects.size()==1&&o(0).leads.empty()&&say("redo")&&o(0).leads==b);
+        assert(say("put portal 90 5 0")&&o(2).leads.empty()&&o(0).leads==b&&say("sel "+a)&&say("seladd "+b)&&say("dup 10 5 50")&&w.draft().objects.size()==5&&o(3).leads==o(4).id&&o(4).leads==o(3).id);
+        assert(say("sel "+o(2).id)&&say("set leads "+a)&&o(2).leads==a&&o(0).leads==b&&!say("set leads nobody")&&say("set leads "+o(2).id)&&o(2).leads==a&&say("set leads none")&&o(2).leads.empty());
+        assert(say("set tilt -200")&&o(2).tilt==-90&&say("set lift 30")&&o(2).lift==30&&say("size 90")&&o(2).spawn.spread==20&&say("set strength 300")&&o(2).strength==300&&w.valid());
+        assert(say("sel "+b)&&say("del")&&w.draft().objects.size()==4&&o(0).id==a&&o(0).leads.empty()&&w.valid());
+        // Strands and shoving are the job's.
+        assert(say("set strand 120")&&w.draft().powers.strand==120&&!say("set strand 5")&&say("set shove 12")&&w.draft().powers.shove==12&&!say("set shove 101")&&say("set strand 0")&&say("set shove 0")&&w.draft().powers.none());}
        assert(say("new")&&say("put launch_pad 10 5 0")&&w.draft().objects.size()==1&&w.draft().objects[0].force=="launch_pad"&&w.draft().objects[0].strength==120&&w.draft().objects[0].tilt==45&&w.draft().objects[0].spawn.spread==4);
        assert(say("set strength 5000")&&w.draft().objects[0].strength==1000&&say("set tilt 99")&&w.draft().objects[0].tilt==85&&say("set yaw 90")&&w.draft().objects[0].yaw==90&&say("set size 9")&&w.draft().objects[0].spawn.spread==9);
        assert(say("undo")&&w.draft().objects[0].spawn.spread==4&&say("dup 40 5 0")&&w.draft().objects.size()==2&&w.draft().objects[1].strength==1000&&w.draft().objects[1].yaw==90);

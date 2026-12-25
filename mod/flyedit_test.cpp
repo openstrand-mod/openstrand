@@ -199,7 +199,7 @@ int main(){
     // A figure is as large as he likes, a ruin as large as it is.
     {Bench t;const auto shows=[&]{for(auto& r:creator::settings(t.e))if(r.look.label=="Size")return r.look.value;return std::string("no such row");};const auto& o=t.e.draft().objects;
      CHECK(t.e.apply("put look:figure 20 10 0",{},1).ok&&shows()=="2.5 m high"&&t.e.apply("set scale 1000",{},2).ok&&shows()=="25 m high"&&o[0].size==1000&&t.e.apply("set look scenery:figure_higgs",{},3).ok&&o[0].size==1000);
-     CHECK(t.e.apply("set scale 100",{},4).ok&&o[0].size==100&&!t.e.apply("set scale 4",{},5).ok&&t.e.apply("put look:aircraft 90 10 0",{},6).ok&&t.e.apply("set scale 3000",{},7).ok&&o[1].size<700&&jobs::formatOf(t.e.draft())==jobs::Format);
+     CHECK(t.e.apply("set scale 100",{},4).ok&&o[0].size==100&&!t.e.apply("set scale 4",{},5).ok&&t.e.apply("put look:aircraft 90 10 0",{},6).ok&&t.e.apply("set scale 3000",{},7).ok&&o[1].size<700&&jobs::formatOf(t.e.draft())==jobs::FormatStory);
      CHECK(t.e.apply("put scenery:ruin_buld_p005 60 10 0",{},8).ok&&shows()=="no such row"&&!creator::find("look:figure")->name.empty());}
     // A lamp shines by itself, a ruin when it is told to.
     {Bench t;const auto shows=[&]{for(auto& r:creator::settings(t.e))if(r.look.label=="Shines")return r.look.value;return std::string("no such row");};

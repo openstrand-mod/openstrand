@@ -545,7 +545,7 @@ unsigned mod_status(char* out,unsigned cap) {
         o<<",\"bossstate_sample_ms\":"<<r.bossStateSampled<<",\"bossstate\":"<<r.bossStateJson;
         o<<",\"godmode\":"<<r.godmodeJson;
         o<<",\"achievements\":"<<r.achievementsJson();
-        o<<",\"job\":"<<(r.jobGlue?r.jobGlue->statusJson():std::string("{\"on\":false,\"state\":\"off\"}"))<<",\"people\":"<<r.peopleStatus();
+        o<<",\"job\":"<<(r.jobGlue?r.jobGlue->statusJson():std::string("{\"on\":false,\"state\":\"off\"}"))<<",\"people\":"<<r.peopleStatus()<<",\"party\":"<<r.partyStatus();
         o<<r.arenaStatusJson();   // the active driver (the titan's first) and both
         o<<",\"job_caption\":{\"up\":"<<(r.jobCaption.up()?"true":"false")<<",\"shows\":"<<r.fakeJobShows<<",\"hides\":"<<r.fakeJobHides<<"}";
         o<<",\"strandbox\":"<<r.strandboxStatus();

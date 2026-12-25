@@ -36,7 +36,8 @@ namespace mod::jobs {
 // count, place, behaviour, spread, options, and the player's name and group for it); a trigger's `place` action names
 // them. A document of formats 1 to 3 is read once more: a `spawn` action becomes an object with a `place` (objects
 // "o1", "o2", ... in the order met), and it is written as format 4 from then on.
-constexpr unsigned Format=6,FormatFirst=1,FormatPlain=4,FormatWild=5;   // 5 only for a job with forces, machines, powers, arms or gear, 6 for one with bases or players who shoot each other: without them it is written as 4, so its rules keep their digest
+constexpr unsigned Format=7,FormatFirst=1,FormatPlain=4,FormatWild=5,FormatStory=6;   // 5 only for a job with forces, machines, powers, arms or gear, 6 for one with bases or players who shoot each other, light, people, cameras, signs, what moves or is picked up,
+                                                       // 7 for one with portals, strands or shoving: without them it is written as 4, so its rules keep their digest
 constexpr size_t BytesMax=65536;                       // a document, UTF-8
 constexpr size_t CheckpointsMax=200,AreasMax=64,StagesMax=32,ObjectivesMax=8,RestrictionsMax=16,TriggersMax=500,ActionsMax=8;
 constexpr size_t ObjectsMax=1000,PathsMax=16,GiveMax=4,CornersMin=3,CornersMax=32,NameMax=48,TextMax=280,MessageMax=120,IdMax=16,AuthorKeyMax=128;
@@ -171,20 +172,22 @@ inline bool canWait(WhenKind k){return k==WhenKind::Enter||k==WhenKind::Checkpoi
 // A vehicle (vehiclekinds.h, `vehicle`) stands there from then on too, facing `yaw`.
 // Weather (skykinds.h, `weather`) hangs over its place from then on, `spawn.spread` metres around.
 // A force (forcekinds.h, `force`): a place that pulls, `spawn.spread` metres around, as strong as `strength` says; a wind and a pad point along `yaw`, a pad up by `tilt`.
+// A portal is one too (portals.h): a ring that faces `yaw` and looks up by `tilt`, its lower edge `lift` decimetres over its place, and it leads to the portal `leads` ("" nowhere).
 struct Machine { unsigned jets=0,wheels=forcekinds::WheelsOwn;bool wings=false,hover=false,changes=false;unsigned train=0;bool plain() const {return !jets&&!wings&&!hover&&!train&&wheels==forcekinds::WheelsOwn;} };   // what a vehicle has besides its engine; changes: one of it at a time, a press goes on to the next (changer.h)
 // A person (personkinds.h, `person` "person:FRAGILE") stands there from when the job is loaded, facing `yaw`, in a `pose` ("" standing), `lift` over the ground; `looks`: turns to whoever comes near. `talk`: what they say. `walks`: they do not stay there (walkkinds.h).
 // Something to pick up (pickkinds.h, `pick` "pick:crystal") floats `lift` decimetres over its place once the run is under way, and is there again `back` seconds after it was taken (0: never). A crystal has a colour (`tint`)
 // and is worth so many points in a match (`worth`). In a race everyone has his own, but of what is only for whoever is `first`.
 // A sign (signkinds.h, `sign` with something written on it) is words that stand in the world, `lift` decimetres over its place. By itself it turns to whoever reads it; one that does not stands by `yaw`, and an arrow points there.
 // A piece of scenery may shine (lampkinds.h): `shine` is a colour by name, "off", or "" for what it does by itself. And it may move (movekinds.h).
-struct Object { std::string id,name,group;Action spawn;std::string structure,cargo,vehicle,weather,force,shine;unsigned yaw=0,strength=0,back=0;int lift=0,tilt=0;unsigned size=100;Machine machine;movekinds::Moves moves;std::string person,pose;bool camera=false;shotkinds::Shot shot;bool looks=true;personkinds::Talk talk;walkkinds::Walks walks;std::string pick,tint;unsigned worth=0;bool first=false;signkinds::Sign sign;
+struct Object { std::string id,name,group;Action spawn;std::string structure,cargo,vehicle,weather,force,leads,shine;unsigned yaw=0,strength=0,back=0;int lift=0,tilt=0;unsigned size=100;Machine machine;movekinds::Moves moves;std::string person,pose;bool camera=false;shotkinds::Shot shot;bool looks=true;personkinds::Talk talk;walkkinds::Walks walks;std::string pick,tint;unsigned worth=0;bool first=false;signkinds::Sign sign;
     bool fixed() const {return !structure.empty()||!cargo.empty()||!vehicle.empty()||!weather.empty()||!force.empty()||!person.empty()||camera||!pick.empty()||!sign.text.empty();} };
 // What stands by itself: a building or a piece of scenery this build knows, and about its size on the ground.
 inline bool standing(const std::string& asset){return buildkinds::find(asset)||scenerykinds::find(asset);}
 inline float standingRadius(const std::string& asset){if(const auto* b=buildkinds::find(asset))return b->radius;if(const auto* s=scenerykinds::find(asset))return s->radius();return 1;}
 struct Content { std::string catalogue,entry; };   // a story job's entry in the story catalogue
 // What everyone is and can do in this job: how far a whole leap goes (0 none), how many more in the air, gliding; how large they are, and whoever starts it (0: as the others), percent.
-struct Powers { unsigned leap=0,again=0;bool glide=false;unsigned size=100,giant=0;bool leaps() const {return leap||glide;}bool sized() const {return size!=100||giant;}bool none() const {return !leaps()&&!sized();} };
+// strand: how far one reaches that pulls them to where they look, or that they swing on; shove: how far they throw whoever stands before them; metres, 0 none.
+struct Powers { unsigned leap=0,again=0;bool glide=false;unsigned size=100,giant=0,strand=0,shove=0;bool leaps() const {return leap||glide||strand;}bool sized() const {return size!=100||giant;}bool party() const {return strand||shove;}bool none() const {return !leaps()&&!sized()&&!shove;} };
 // The tar of a job, which takes whoever it has for a moment. It comes `wait` seconds after the run began, in one of these ways:
 //  it rises: a level over the whole job, `from` metres over the start (less than 0: under it), then `rise` metres a minute as far as `to`; it has who is
 //    under it over his head;
@@ -224,6 +227,9 @@ std::vector<std::string> kindsOf(const Job&);   // whom it places, enemies and b
 bool wild(const Job&);           // it has forces, machines, powers, gates, rising tar or monsters that are led
 unsigned gearOf(const Job&);     // its arms and gear, each player's own (cargokinds.h): how many things, not pieces
 bool outlastOf(const Job&);
+unsigned portalsOf(const Job&);  // how many portals stand in it
+double wayBetween(const Job&,const Point& from,const Point& to);   // how far it is on the ground, by the shortest way its portals leave: what is a teleport to everybody else is none to whoever went through one
+bool party(const Job&);          // it has portals, strands or shoving (format 7)
 bool swift(const Job&);          // it has something that makes people quicker than any vehicle of the game: leaps, jets, forces, long legs, monsters to ride. What speed says of cheating does not hold in it
 bool shoots(const Job&);         // its players can shoot each other
 bool endsUnseen(const Job&);                             // it can end by what a track does not show: somebody heard out, enemies beaten, cargo brought
@@ -308,8 +314,8 @@ Job storyJob(const StoryEntry&);
 // to the server.
 enum class EventKind : uint8_t { Started=1, Checkpoint=2, StageDone=3, Trigger=4, Delivered=5, ObjectiveDone=6, Breach=7,
                                  AreaIn=8, AreaOut=9, Finished=10, Failed=11, TrapLife=12, TrapCleared=13, TrapGone=14,
-                                 TrapDespawned=15, Points=16, Out=17, Raid=18, Talk=19, Pick=20, Lead=21, Arrived=22 };   // Points: the sender's points so far. Out: he is knocked out; by whom (playerTag), 0 nobody. Raid: what he did with a crate (raid.h word). Talk: whom he has heard out (personIndex, 6 bits), and his answer (2 bits). Pick: which of eleven things he has taken (picks.h word)
-constexpr uint8_t EventKindLast=22;   // Lead: somebody who goes along with players (personIndex, 6 bits) comes with him from now on (bit 6), or waits; of somebody who was sent off (said to whoever joins later): how long they have been on their way, in twos of seconds (the high 9 bits). Arrived: a person has come to where the job wants them, or to the end of their way
+                                 TrapDespawned=15, Points=16, Out=17, Raid=18, Talk=19, Pick=20, Lead=21, Arrived=22, Shove=23, Strand=24 };   // Points: the sender's points so far. Out: he is knocked out; by whom (playerTag), 0 nobody. Raid: what he did with a crate (raid.h word). Talk: whom he has heard out (personIndex, 6 bits), and his answer (2 bits). Pick: which of eleven things he has taken (picks.h word)
+constexpr uint8_t EventKindLast=24;   // Shove: he shoves somebody (playerTag). Strand: where his strand holds now, or nowhere (shove.h strandWord). Nobody who joins later needs either. Lead: somebody who goes along with players (personIndex, 6 bits) comes with him from now on (bit 6), or waits; of somebody who was sent off (said to whoever joins later): how long they have been on their way, in twos of seconds (the high 9 bits). Arrived: a person has come to where the job wants them, or to the end of their way
 uint16_t playerTag(uint64_t player);   // a player's number in an event's argument: never 0
 inline bool trapSync(EventKind k){return k==EventKind::TrapLife||k==EventKind::TrapCleared||k==EventKind::TrapGone||k==EventKind::TrapDespawned;}
 // TrapLife: trigger 6 bits, member 3 bits (the first 8 boss members of a trap share their life), life 0..100 percent.
@@ -417,7 +423,7 @@ constexpr unsigned StoryTrigger=0xffff;                 // a story start's Dispa
 struct TrapSync { unsigned trigger=0;int member=-1;float percent=100;bool despawn=false;EventKind cause=EventKind::TrapGone; };
 struct Raided { uint64_t who=0;raid::Said what; };   // somebody of this run did something with a crate
 struct Knock { uint64_t who=0,by=0; };   // somebody of this run is knocked out, and whoever hit him last (0 nobody)
-struct Out { std::vector<Note> notes;std::vector<Dispatch> actions;std::vector<TeamEvent> send;std::vector<TrapSync> traps;std::vector<unsigned> songs;std::vector<LightNow> lights;std::vector<Knock> knocks;std::vector<std::string> told;std::vector<Raided> raids;std::vector<std::string> shots;bool back=false;std::vector<picks::Took> picks; };   // songs: what begins to play now in this game, 0 silence
+struct Out { std::vector<Note> notes;std::vector<Dispatch> actions;std::vector<TeamEvent> send;std::vector<TrapSync> traps;std::vector<unsigned> songs;std::vector<LightNow> lights;std::vector<Knock> knocks;std::vector<std::string> told;std::vector<Raided> raids;std::vector<std::string> shots;bool back=false;std::vector<picks::Took> picks;std::vector<uint64_t> shoves;std::vector<std::pair<uint64_t,uint16_t>> strands; };   // songs: what begins to play now in this game, 0 silence; shoves: who shoved him; strands: whose strand holds where now (shove.h)
 struct Breach { unsigned restriction=0;uint64_t ms=0;std::string why; };
 struct TrackPoint { uint64_t ms=0;Point at;bool vehicle=false,suspended=false,story=false,kept=false; };   // kept: never thinned out (either side of a gate)
 constexpr uint64_t TrackEveryMs=2000;constexpr size_t TrackPointsMax=1024;
@@ -437,6 +443,8 @@ public:
     // A player of the convoy stands at its start again: he left, or his game was started anew. false: he was not in it.
     const std::set<uint64_t>& players() const {return (racing(mode_)?field_:convoy_).members();}   // who is in this run, as far as this game knows
     void fall(const std::string& why,uint64_t ms,Out&);   // he is out of it: somebody or something had him
+    void shove(uint64_t player,Out&);         // he shoves somebody who plays (shove.h); what comes of it is for their game to say
+    void strand(uint16_t word,Out&);          // his strand holds there now (shove.h strandWord), or no longer
     bool comesBack(uint64_t player){auto& t=racing(mode_)?field_:convoy_;if(player==self_||!t.members().count(player))return false;t.forget(player);return true;}
     bool joinable() const;                    // others may still come in: a convoy or a points match under way, not full
     size_t others() const {return (racing(mode_)?field_:convoy_).active().size()-(racing(mode_)?0:(convoy_.active().count(self_)));}

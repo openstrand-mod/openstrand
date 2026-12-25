@@ -140,7 +140,7 @@ std::vector<scene::Object> objects(const jobs::Job& j){
             if(g.size!=signkinds::SizeDefault){b.options["letters"]=std::to_string(g.size);}if(g.tint){b.options["tint"]=signkinds::Tints[g.tint].id;}if(g.look!=signkinds::Look::Light){b.options["look"]=signkinds::Looks[size_t(g.look)].id;}if(!g.turns)b.options["stands"]="1";continue;}
         if(!e.pick.empty()){auto& b=add(Kind::Pick,e.id,e.spawn.at,1,e.name);b.asset=e.pick;b.group=e.group;b.lift=e.lift;if(const auto* k=pickkinds::find(e.pick);k&&e.back!=k->back)b.options["returns"]=std::to_string(e.back);
             if(!e.tint.empty()){if(e.worth!=pickkinds::WorthDefault){b.options["worth"]=std::to_string(e.worth);}if(e.tint!=pickkinds::Tints[0].id)b.options["tint"]=e.tint;}else if(e.first)b.options["first"]="1";continue;}
-        if(!e.force.empty()){auto& b=add(Kind::Force,e.id,e.spawn.at,e.spawn.spread,e.name);b.asset=e.force;b.group=e.group;b.yaw=float(e.yaw);b.tilt=e.tilt;b.options["strength"]=std::to_string(e.strength);continue;}
+        if(!e.force.empty()){auto& b=add(Kind::Force,e.id,e.spawn.at,e.spawn.spread,e.name);b.asset=e.force;b.group=e.group;b.yaw=float(e.yaw);b.tilt=e.tilt;b.lift=e.lift;b.options["strength"]=std::to_string(e.strength);if(!e.leads.empty())b.options["leads"]=e.leads;continue;}
         if(!e.weather.empty()){auto& b=add(Kind::Weather,e.id,e.spawn.at,e.spawn.spread,e.name);b.asset=e.weather;b.group=e.group;continue;}
         if(!e.cargo.empty()){auto& b=add(Kind::Cargo,e.id,e.spawn.at,1,e.name);b.asset=e.cargo;b.group=e.group;if(cargokinds::own(e.cargo)){b.count=e.spawn.count;if(e.back)b.options["refill"]=std::to_string(e.back);}continue;}
         auto& o=add(Kind::Enemy,e.id,e.spawn.at,e.spawn.spread,e.name);
@@ -529,7 +529,10 @@ jobs::Job compose(const jobs::Job& given,const std::vector<scene::Object>& l,std
             jobs::Object e;e.id=o.id;e.name=o.name;e.group=o.group;e.force=o.asset;e.spawn.at=o.at;e.spawn.spread=whole(o.radius,forcekinds::RadiusMin,forcekinds::RadiusMax);
             const auto s=o.options.find("strength");e.strength=s==o.options.end()?f->strength:unsigned(std::clamp(std::atoi(s->second.c_str()),int(f->low),int(f->high)));
             if(f->aimed){e.yaw=unsigned(std::lround(o.yaw))%360;}
-            if(forcekinds::steep(f->id))e.tilt=std::clamp(o.tilt,0,int(forcekinds::TiltMax));j.objects.push_back(e);break;}
+            if(forcekinds::steep(f->id))e.tilt=std::clamp(o.tilt,0,int(forcekinds::TiltMax));
+            if(f->id==forcekinds::Id::Portal){e.spawn.spread=std::min(e.spawn.spread,forcekinds::PortalWide);e.tilt=std::clamp(o.tilt,-forcekinds::PortalTilt,forcekinds::PortalTilt);e.lift=std::clamp(o.lift,0,forcekinds::PortalHigh);
+                if(const auto to=o.options.find("leads");to!=o.options.end()&&to->second!=o.id)for(auto& x:l)if(x.id==to->second&&x.asset==o.asset)e.leads=x.id;}   // one that is gone leads nowhere
+            j.objects.push_back(e);break;}
         case Kind::Weather:{if(!skykinds::find(o.asset))break;
             jobs::Object e;e.id=o.id;e.name=o.name;e.group=o.group;e.weather=o.asset;e.spawn.at=o.at;e.spawn.spread=whole(o.radius,skykinds::RadiusMin,skykinds::RadiusMax);j.objects.push_back(e);break;}
         case Kind::Cargo:{if(!cargokinds::find(o.asset))break;

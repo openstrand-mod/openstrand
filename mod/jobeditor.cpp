@@ -918,6 +918,8 @@ std::optional<Result> Editor::settingEdit(const std::vector<std::string>& w,uint
     else if(k=="again"){if(!whole(0,forcekinds::AgainMax))return refuse("again: 0 to 5");if(!j.powers.leap)return refuse("again: set the leaps first");j.powers.again=unsigned(*num);line=*num?value+(*num==1?" more leap in the air":" more leaps in the air"):"no leaps in the air";}
     else if(k=="body"){if(!whole(int64_t(forcekinds::SizeMin),int64_t(forcekinds::SizeMax)))return refuse("body: 25 to 600 percent of a porter");j.powers.size=unsigned(*num);line=*num==100?"everyone is their own size":"everyone is "+value+" percent of their size";}
     else if(k=="giant"){if(!whole(0,int64_t(forcekinds::GiantMax))||(*num&&*num<int64_t(forcekinds::GiantMin)))return refuse("giant: 0 for nobody, or 150 to 800 percent of a porter");j.powers.giant=unsigned(*num);line=*num?"whoever starts it is a giant":"nobody is a giant";}
+    else if(k=="strand"){if(!whole(0,forcekinds::StrandMax)||(*num&&*num<int64_t(forcekinds::StrandMin)))return refuse("strand: 0 for none, or 20 to 300 m");j.powers.strand=unsigned(*num);line=*num?"a strand that reaches "+value+" m":"no strand";}
+    else if(k=="shove"){if(!whole(0,forcekinds::ShoveMax)||(*num&&*num<int64_t(forcekinds::ShoveMin)))return refuse("shove: 0 for nobody, or 3 to 100 m");j.powers.shove=unsigned(*num);line=*num?"everyone can shove the others "+value+" m":"nobody shoves";}
     else if(k=="glide"){if(!whole(0,1))return refuse("glide: 0 or 1");j.powers.glide=*num!=0;line=*num?"everyone can glide":"nobody glides";}
     else if(k=="players"){if(!whole(1,jobs::TeamMax))return refuse("players: 1 to 32");j.teamMax=unsigned(*num);j.teamMin=std::min(j.teamMin,j.teamMax);line="up to "+value+(*num==1?" player":" players");}
     else if(k=="vehicles"||k=="deaths"||k=="travel"){if(!whole(0,1))return refuse(k+": 0 or 1");
@@ -1061,7 +1063,7 @@ std::optional<Result> Editor::settingEdit(const std::vector<std::string>& w,uint
             return done(k=="look"?std::string(signkinds::Looks[signkinds::look(value)].title):k=="tint"?std::string(signkinds::Tints[signkinds::tint(value)].title):k=="lift"?"raised by "+metres(int(*num)):k=="letters"?"letters of "+metres(int(*num)):*num?"it stands as you placed it":"it turns to whoever reads it");}
         if(k=="look"||k=="lift"||k=="tilt"){   // scenery: another piece in its place, higher or lower, tilted
             if(k=="look"?!scenerykinds::find(value):!num)return refuse(k=="look"?"this build has no such piece of scenery":k+" is a number");
-            if(!s.change(keep,"",[&](scene::Object& o){if(k=="tilt"&&o.kind==K::Force){if(const auto* f=forcekinds::find(o.asset);f&&forcekinds::steep(f->id))o.tilt=int(std::clamp<int64_t>(*num,0,forcekinds::TiltMax));return;}
+            if(!s.change(keep,"",[&](scene::Object& o){if(o.kind==K::Force){const auto* f=forcekinds::find(o.asset);if(!f||k=="look")return;if(f->id==forcekinds::Id::Portal){if(k=="lift")o.lift=int(std::clamp<int64_t>(*num,0,forcekinds::PortalHigh));else o.tilt=int(std::clamp<int64_t>(*num,-forcekinds::PortalTilt,forcekinds::PortalTilt));}else if(k=="tilt"&&forcekinds::steep(f->id))o.tilt=int(std::clamp<int64_t>(*num,0,forcekinds::TiltMax));return;}
                 if(o.asset==scene::Gate){if(k=="lift")o.lift=int(std::clamp<int64_t>(*num,0,int64_t(gate::UpMax)*10));else if(k=="tilt")o.tilt=int(std::clamp<int64_t>(*num,0,gate::TiltMax));return;}
                 if(o.kind==K::Person&&k=="lift"){o.lift=int(std::clamp<int64_t>(*num,scenerykinds::LiftMin,scenerykinds::LiftMax));return;}
                 if(o.kind!=K::Structure||!scenerykinds::is(o.asset))return;
@@ -1100,6 +1102,10 @@ std::optional<Result> Editor::settingEdit(const std::vector<std::string>& w,uint
             if(!s.change(keep,"",[&](scene::Object& o){if(o.kind!=K::Checkpoint||(value=="1")==(o.asset==scene::Gate))return;
                 o.asset=value=="1"?scene::Gate:"";o.lift=value=="1"?int(gate::UpDefault)*10:0;o.tilt=0;}))return done("nothing to change");
             remember();draft_=scenejob::compose(draft_,s.objects());const auto held=selected_;changed();selected_=held;return done(value=="1"?"it stands in the air":"it is on the ground");}
+        if(k=="leads"){   // a portal: the one whoever goes in comes out of; "none": it is shut. The other one is asked for itself
+            const std::string door=forcekinds::of(forcekinds::Id::Portal).name;const auto* to=value=="none"?nullptr:s.find(value);if(value!="none"&&(!to||to->asset!=door))return refuse("there is no portal called "+value);
+            if(!s.change(keep,"",[&](scene::Object& o){if(o.asset!=door||o.id==value)return;if(!to)o.options.erase(k);else o.options[k]=value;}))return done("nothing to change");
+            remember();draft_=scenejob::compose(draft_,s.objects());const auto held=selected_;changed();selected_=held;return done(to?"it leads to "+value:"it leads nowhere");}
         // Forces and machines: how strong it is, and what a vehicle has besides its engine.
         if(k=="strength"||k=="jets"||k=="wheels"||k=="wings"||k=="hover"||k=="train"||k=="changes"){
             if(!num)return refuse(k+" is a number");
@@ -1344,7 +1350,7 @@ std::optional<Result> Editor::sceneEdit(const std::vector<std::string>& w,uint64
         if(areas>jobs::AreasMax)return refuse("at most 64 areas");if(cps>jobs::CheckpointsMax)return refuse("at most 200 checkpoints");if(draft_.triggers.size()+enemies>jobs::TriggersMax||draft_.objects.size()+ids.size()>jobs::ObjectsMax)return refuse("this job is full");
         settle(ids);sit(ids,true);if(ids.size()>1)s.group(ids);s.select(ids);what="placed "+k->name;changedAny=true;}
     else if(v=="put"){
-        if(w.size()<5||(n.size()!=3&&n.size()!=4&&!(n.size()==6&&w[1]==scene::Gate)&&!(n.size()==5&&w[1]==shotkinds::Asset)))return refuse("put WHAT X Y Z [COUNT]");
+        if(w.size()<5||(n.size()!=3&&n.size()!=4&&!(n.size()==6&&(w[1]==scene::Gate||w[1]==forcekinds::of(forcekinds::Id::Portal).name))&&!(n.size()==5&&w[1]==shotkinds::Asset)))return refuse("put WHAT X Y Z [COUNT]");
         scene::Object o;o.at=at(0);std::string k=w[1];if(k.rfind("folk:",0)==0)for(auto& f:personkinds::Folks)if(k.substr(5)==f.id){k=personkinds::bodies(f).front();break;}   // folk:CARD: the first of them
         if(k=="start"){o.kind=scene::Kind::Start;}
         else if(k=="checkpoint"||k==scene::Gate){o.kind=scene::Kind::Checkpoint;o.radius=10;
@@ -1357,7 +1363,8 @@ std::optional<Result> Editor::sceneEdit(const std::vector<std::string>& w,uint64
             o.kind=scene::Kind::Weather;o.asset=k;o.radius=float(skykinds::RadiusDefault);}
         else if(const auto* f=forcekinds::find(k)){if(jobs::forcesOf(draft_)>=forcekinds::Most)return refuse("at most 64 forces");
             if(draft_.objects.size()>=jobs::ObjectsMax)return refuse("at most 1000 things");
-            o.kind=scene::Kind::Force;o.asset=k;o.radius=float(f->radius);o.options["strength"]=std::to_string(f->strength);if(forcekinds::steep(f->id))o.tilt=int(forcekinds::TiltDefault);}
+            o.kind=scene::Kind::Force;o.asset=k;o.radius=float(f->radius);o.options["strength"]=std::to_string(f->strength);if(forcekinds::steep(f->id))o.tilt=int(forcekinds::TiltDefault);
+            if(f->id==forcekinds::Id::Portal&&n.size()==6){o.yaw=float(n[3]);o.tilt=int(std::lround(std::clamp(n[4],-90.,90.)));o.lift=int(std::lround(std::clamp(n[5],0.,double(forcekinds::PortalHigh)/10)*10));}}   // put portal X Y Z [YAW [TILT UP]]
         else if(k=="area"||k=="message"||k.rfind("song:",0)==0){o.kind=scene::Kind::Area;o.radius=k=="area"?30:k=="message"?10:25;if(draft_.areas.size()>=jobs::AreasMax)return refuse("at most 64 areas");}
         else if(k==shotkinds::Asset){if(jobs::camerasOf(draft_)>=shotkinds::Most)return refuse("at most 40 cameras");if(draft_.objects.size()>=jobs::ObjectsMax)return refuse("at most 1000 things");   // put camera X Y Z [YAW [TILT]]
             o.kind=scene::Kind::Camera;o.asset=k;o.radius=1;if(n.size()>=4)o.yaw=float(n[3]);if(n.size()==5)o.tilt=int(std::lround(std::clamp(n[4],double(-shotkinds::TiltMax),double(shotkinds::TiltMax))));}
@@ -1389,7 +1396,11 @@ std::optional<Result> Editor::sceneEdit(const std::vector<std::string>& w,uint64
         if(o.asset==scene::Gate||o.kind==scene::Kind::Camera||o.kind==scene::Kind::Sign);
         else if(n.size()==4&&(scenerykinds::is(o.asset)||o.kind==scene::Kind::Force||o.kind==scene::Kind::Person))o.yaw=float(n[3]);   // which way it stands, from the hand
         else if(n.size()==4){if(n[3]<1||n[3]!=std::floor(n[3])||n[3]>8192)return refuse("how many: 1 or more");o.count=unsigned(n[3]);}
-        const auto id=s.place(o);sit({id},true);selected_=s.selected();what="placed "+k+" ("+id+")";changedAny=true;}
+        // The second portal belongs to the first: the last one that leads nowhere, and that nothing leads to.
+        std::string open;if(o.asset==forcekinds::of(forcekinds::Id::Portal).name){std::set<std::string> led;for(auto& x:s.objects())if(const auto l=x.options.find("leads");l!=x.options.end())led.insert(l->second);
+            for(auto& x:s.objects())if(x.asset==o.asset&&!x.options.count("leads")&&!led.count(x.id))open=x.id;}
+        const auto id=s.place(o);if(!open.empty()){s.change({id},"",[&](scene::Object& x){x.options["leads"]=open;});s.change({open},"",[&](scene::Object& x){x.options["leads"]=id;});}
+        sit({id},true);selected_=s.selected();what="placed "+k+" ("+id+")";changedAny=true;}
     else{
         if(chosen.empty())return refuse("choose something first");
         if(v=="moveto"){if(n.size()!=3)return refuse("moveto X Y Z");const auto from=s.find(chosen.front())->at,to=at(0);
@@ -1412,6 +1423,8 @@ std::optional<Result> Editor::sceneEdit(const std::vector<std::string>& w,uint64
              unsigned l=jobs::picksOf(draft_);for(auto& id:chosen)l+=s.find(id)->kind==scene::Kind::Pick;if(l>pickkinds::Most)return refuse(PicksFull);
              unsigned b=jobs::signsOf(draft_);for(auto& id:chosen)b+=s.find(id)->kind==scene::Kind::Sign;if(b>signkinds::Most)return refuse(SignsFull);}
             const auto made=s.copy(chosen,{to.x-from.x,to.y-from.y,to.z-from.z});if(made.empty())return refuse("the start is there once");changedAny=true;settle(made);sit(made,true);what="copied "+said(made.size());
+            // Two portals copied together lead to each other as the first two do.
+            for(size_t i=0;i<made.size()&&made.size()==chosen.size();++i)s.change({made[i]},"",[&](scene::Object& o){const auto l=o.options.find("leads");if(l==o.options.end())return;for(size_t k=0;k<chosen.size();++k)if(chosen[k]==l->second)l->second=made[k];});
             // A copy walks a route of its own beside the first one's.
             const jobs::Point by{to.x-from.x,to.y-from.y,to.z-from.z};
             s.change(made,"",[&](scene::Object& o){const bool folk=o.kind==scene::Kind::Person;const auto r=o.options.find(folk?"path":"move.route");if((o.kind!=scene::Kind::Enemy&&!folk)||r==o.options.end())return;

@@ -107,6 +107,14 @@ struct World {
             for(int j=0;j<rows;++j)for(int i=0;i<n;++i){const int k=j*(n+1)+i;for(int o:{k,k+1,k+n+2,k,k+n+2,k+n+1})d->PrimWriteIdx(ImDrawIdx(first+o));}
             return;}
         d->PrimReserve(6,4);const auto n=ImDrawIdx(d->_VtxCurrentIdx);for(int i:{0,1,2,0,2,3})d->PrimWriteIdx(ImDrawIdx(n+i));for(int i=0;i<4;++i)d->PrimWriteVtx(q[i],uv,i<2?col:(col&0xffffff));}
+    // A strand: a thread of light, never quite still, with a knot of light where it holds and sparks that run there.
+    void cord(const Cord& q) const {
+        const Vec3 way{q.to[0]-q.from[0],q.to[1]-q.from[1],q.to[2]-q.from[2]};const double length=std::sqrt(way[0]*way[0]+way[1]*way[1]+way[2]*way[2]);if(length<.2)return;
+        const double flat=std::max(.01,std::hypot(way[0],way[1])),wide=std::min(.16,.02+length*.0016);const Vec3 side{way[1]/flat,-way[0]/flat,0};constexpr int N=28;
+        const auto at=[&](double u){const double w=std::sin(u*3.14159265)*wide*(std::sin(u*length*.55-p.t*17)+.5*std::sin(u*length*1.3+p.t*11));return Vec3{q.from[0]+way[0]*u+side[0]*w,q.from[1]+way[1]*u+side[1]*w,q.from[2]+way[2]*u+w*.6};};
+        for(const auto& [k,much]:{std::pair<float,float>{4.2f,.16f},{2.f,.4f},{.9f,1.f}}){Vec3 last=at(0);for(int i=1;i<=N;++i){const Vec3 next=at(double(i)/N);line(last,next,fade(much==1?0xfff2fbff:q.color,much),q.width*k);last=next;}}
+        for(int i=0;i<4;++i){const double u=std::fmod(p.t*1.7+i*.25,1.);line(at(u),at(std::min(1.,u+.6/length)),0xffffffff,q.width*2.2f);}
+        for(const double r:{.18,.34}){Vec3 last{q.to[0]+r,q.to[1],q.to[2]};for(int i=1;i<=10;++i){const double a=i*.62831853;const Vec3 next{q.to[0]+std::cos(a)*r,q.to[1]+std::sin(a)*r*.7,q.to[2]+std::sin(a)*r*.7};line(last,next,fade(q.color,r<.2?1.f:.4f),q.width);last=next;}}}
     // A soft tongue of light: bright along its middle, nothing at its edges and its tip, and never still.
     void flame(const Flame& f) const {
         const double flicker=.86+.09*std::sin(p.t*61+f.at[0]*7)+.05*std::sin(p.t*97+f.at[1]*5);double length=double(f.length)*flicker;if(length<.05)return;
@@ -605,6 +613,7 @@ void drawn(Pen& p,const Scene& s,const Camera& c,float w,float h,const Fonts& f,
     speech(p,s.speech);if(s.speech.on||s.speech.alone)return;   // nothing else while somebody speaks to him
     if(!s.catalogue.open)song(p,s.song);
     if(s.play)for(auto& f:c.flames)world.flame(f);
+    if(s.play)for(auto& q:c.cords)world.cord(q);
     if(s.play&&!s.catalogue.open){for(auto& l:s.lines)world.path(l);for(auto& r:s.rings)world.ring(r);auto names=s.labels;for(auto& q:s.signs)world.sign(q);for(auto& g:s.gems)world.gem(g);for(auto& r:s.racers)world.racer(r,names);world.labels(names);for(auto& q:s.pops)world.pop(q);}   // the places of the job he plays (arena.h)
     if(s.play)fire(p,s.fire);   // under the cards: they keep their colours
     if(s.score.on)score(p,s.score);
