@@ -1026,10 +1026,10 @@ def gallery(p):
         at, page = 0, 0
         while at < count:
             rec, new = p.command(f'{card} from {at}', 'puppet.environment', ['scenery', 'show', card, at, '1150', '262', '230'], r'^SCENERY show ', capture=show, kind='native')
-            m = re.search(r'^SCENERY show \S+ (\d+) to (\d+) of \d+, (\S+) by (\S+) m', new, re.M)
+            m = re.search(r'^SCENERY show \S+ (\d+) to (\d+) of \d+, (\S+) by (\S+) m, (\S+) m high', new, re.M)
             if not m: break
-            w, d = float(m[3]), float(m[4]); far = max(w * .5, d * .75, 2.5)
-            fly('looked at', 'goto', 1150 + w / 2, 262 + d / 2 - far * .9, 230 + far * .75, 0, 36); p.sleep(3.5); p.shot(f'gallery-{card}-{page}'); at = int(m[2]) + 1; page += 1
+            w, d, h = float(m[3]), float(m[4]), float(m[5]); far = max(w * .7, d * .95, h * 1.25, 1.6) + d / 2
+            fly('looked at', 'goto', 1150 + w / 2, 262 + d / 2 - far * .87, 230 + h / 2 + far * .5, 0, 30); p.sleep(3.5); p.shot(f'gallery-{card}-{page}'); at = int(m[2]) + 1; page += 1
     p.command('all of it away', 'puppet.environment', ['scenery', 'clear'], r'^SCENERY 0 asked', capture=show, kind='native'); fly('back', 'off')
 
 

@@ -98,15 +98,15 @@ namespace mod_runtime {
             for(size_t n=0;n<3;++n){const double l=std::sqrt(r[3*n]*r[3*n]+r[3*n+1]*r[3*n+1]+r[3*n+2]*r[3*n+2]);for(size_t m=0;m<3&&l>0;++m)r[3*n+m]=float(r[3*n+m]/l*k);}}
         else if(verb=="show"){   // the pieces of a card from the FROMth, smallest first, in rows from X Y at the height Z: a page of a picture book
             std::string card;size_t from=0;double x0=0,y0=0,z=0;const auto* f=in>>card>>from>>x0>>y0>>z?mod::scenerykinds::family(card):nullptr;if(!f||from>=f->count){note("SCENERY no such card\n");return;}
-            sceneryLab.clear();size_t last=from;double x=0,y=0,row=0,wide=0,large=0;
+            sceneryLab.clear();size_t last=from;double x=0,y=0,row=0,wide=0,large=0,high=0;
             // A page: pieces of about one size, as many as make about a square of six by six of them.
             for(size_t i=from;i<f->count;++i){const auto& k=mod::scenerykinds::Kinds[f->first+i];const double w=k.w*.1,d=k.d*.1,size=std::max({w,d,k.h*.1});
                 if(i==from)large=size;
                 if(sceneryLab.size()>=36||size>std::max(large*2.5,large+1.5))break;
                 const double gap=std::max(.4,size*.25),across=std::max(4.,large*8);
                 if(x>0&&x+w>across){y+=row+gap;x=row=0;if(y>across*.75)break;}
-                sceneryLab.push_back(mod::scenery::want("show"+std::to_string(i),k,{x0+x+w/2,y0+y+d/2,z},0));x+=w+gap;row=std::max(row,d);wide=std::max(wide,x);last=i;}
-            note(("SCENERY show "+card+" "+std::to_string(from)+" to "+std::to_string(last)+" of "+std::to_string(f->count)+", "+std::to_string(wide)+" by "+std::to_string(y+row)+" m\n").c_str());return;}
+                sceneryLab.push_back(mod::scenery::want("show"+std::to_string(i),k,{x0+x+w/2,y0+y+d/2,z},0));x+=w+gap;row=std::max(row,d);wide=std::max(wide,x);high=std::max(high,k.h*.1);last=i;}
+            note(("SCENERY show "+card+" "+std::to_string(from)+" to "+std::to_string(last)+" of "+std::to_string(f->count)+", "+std::to_string(wide)+" by "+std::to_string(y+row)+" m, "+std::to_string(high)+" m high\n").c_str());return;}
         else if(verb=="clear")sceneryLab.clear();
         else if(moversLine(verb,in))return;
         // `scenery lamp ID X Y Z R G B STRENGTH REACH`, `scenery lamp ID out`, `scenery lamp all out`: a light that shines (lamps.h)

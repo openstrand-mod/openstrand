@@ -16679,8 +16679,11 @@ Build 13300582, read in the pinned executable and tried live 2026-12-25 (`mod/sc
 - What the game's own fill function (`0x22e78f0`) reads of a prefab is little: its reference count `+0x18`, its collection `+0x20`; of the collection how many objects it holds `+0x38` and where they are `+0x40`; of each object its vtable and, for a mesh instance, the
   mesh resource it draws (`+0xd0`). So a prefab made by the mod, with one mesh instance in it, is filled like any other. The mesh resource may be a `LodMeshResource` (vtable `0x3bbc630`), a `StaticMeshResource` (`0x3bbce58`) or a `MultiMeshResource` (`0x3bbc868`).
 - Such files are `ds/models/.../core/NAME/model/model`; 121 of them hold a mesh that needs no skeleton (figures of the people and the BTs, helmets, a helicopter, holograms). They bring no collision.
-- **Size.** The rows of the entity's transform may be longer than 1: a new entity's meshes are drawn that much larger. A piece that stands already keeps the size its meshes were made with, until each of them is put where it belongs once more (`0x1e0b020`, as after a move).
-- **How far it is seen.** `LodDistanceScale`, a float of the mesh instance at `+0x90`, multiplies the distances at which it changes its detail and disappears. A figure 6 cm high is gone after 10 m; drawn 40 times as large it needs 40 there.
+- **Size.** An entity has none: its teleport straightens the matrix it is given (`0x19c38d0`). A mesh is drawn with the matrix it has: with rows longer than 1 it is that much larger. So once the entity is filled, each mesh is put where it belongs once more
+  (`0x1e0b020`) with longer rows. It keeps them on every later move: the game moves a part by what its entity did (`0x22e8670`: the inverse of the old place `+0x108`, times the new one `+0xc8`). An entity spawned with longer rows loses them at its first move, and its meshes with it.
+- **How far it is seen.** A mesh instance takes that over from its resource in the moment it is made: of a `LodMeshResource` the last distance (`+0x80`), its parts (`+0x88` how many, `+0x90` where, 0x20 bytes each: the mesh, `+0x8` from which distance on it is drawn); a
+  `MultiMeshResource` is a list of meshes (`+0x80`, `+0x88`) and has no limit of its own. A figure 4 cm high is gone after 10 m, however large it is drawn. What is written later into the resource or into the instance (`LodDistanceScale +0x90`) changes nothing (live). So the numbers of the
+  resource are larger while the entity is filled, and then the game's again; one that gets another size for good is made once more.
 
 ### A camera of one's own, and turning the game's
 

@@ -6,14 +6,14 @@ using namespace mod::scenery;
 // arenaload.cpp and entityspawn.cpp are the game's side: not reached here (nativeApi throws off Windows).
 struct World {
     std::map<uint64_t,std::string> open;std::map<uint64_t,uint64_t> entity;std::set<uint64_t> live;std::vector<std::string> order;uint64_t next=1;
-    std::map<uint64_t,bool> softs;std::vector<Box> marked;bool fileComes=true,entityComes=true,fills=true,exists=true;unsigned asked=0,moved=0;
+    std::map<uint64_t,bool> softs;std::vector<Box> marked;bool fileComes=true,entityComes=true,fills=true,exists=true;unsigned asked=0,moved=0;double spawnedAt=0;float filledFor=0;   // how long the rows of the last spawn were; for which size it was made
     Api api(){Api a;
         a.open=[this](const std::string& l,const Uuid&,std::string& why)->uint64_t{++asked;if(!exists){why="the game has no such file";return 0;}for(auto& [t,o]:open)CHECK(o!=l);open[next]=l;return next++;};
         a.file=[this](uint64_t f,std::string&){CHECK(open.count(f));return fileComes?File::Ready:File::Loading;};
         a.close=[this](uint64_t f){CHECK(open.erase(f)==1);order.push_back("close");};
-        a.spawn=[this](const mod::puppet::Transform&){entity[next]=0;return next++;};
+        a.spawn=[this](const mod::puppet::Transform& t){spawnedAt=scaleOf(t);entity[next]=0;return next++;};
         a.poll=[this](uint64_t t,uint64_t& e){if(!entityComes)return mod::entityspawn::Poll::Loading;e=entity[t]=t+1000;live.insert(e);return mod::entityspawn::Poll::Ready;};
-        a.fill=[this](uint64_t e,uint64_t f,Filled& o)->std::string{CHECK(live.count(e)&&open.count(f));o={1,2,2,0};return fills?"":"the game did not take it";};
+        a.fill=[this](uint64_t e,uint64_t f,float times,Filled& o)->std::string{CHECK(live.count(e)&&open.count(f)&&times>=1);filledFor=times;o={1,2,2,0};return fills?"":"the game did not take it";};
         a.alive=[this](uint64_t e){return live.count(e)>0;};
         a.move=[this](uint64_t e,const mod::puppet::Transform&){CHECK(live.count(e));++moved;return true;};
         a.changed=[this](const Box& b){marked.push_back(b);};
@@ -51,15 +51,25 @@ int main(){
      m.marked.clear();for(int i=1;i<=10;++i)go(put(i*3.,false),1);CHECK(m.marked.empty());go(put(30,false),10);CHECK(m.marked.size()==2&&m.marked[0][0]<0&&m.marked[1][0]>28);
      m.marked.clear();go(put(30,true),10);CHECK(m.marked.size()==1);m.marked.clear();go({},10);CHECK(m.marked.empty());go(put(0,false),20);m.marked.clear();go({},10);CHECK(m.marked.size()==1);}
     // One that goes on moving by itself marks the ground where it came, and never on its way; it can be put exactly where it belongs.
-    {World m;auto api=m.api();unsigned settled=0;api.settle=[&](uint64_t e,uint64_t f){CHECK(m.live.count(e)&&m.open.count(f));++settled;};Set x(api);const auto& k=*mod::scenerykinds::find("scenery:assh_cntn_b101_c001");uint64_t t=1000;
+    {World m;auto api=m.api();unsigned settled=0;api.settle=[&](uint64_t e,uint64_t f,float k){CHECK(m.live.count(e)&&m.open.count(f)&&std::fabs(k-1)<1e-5);++settled;};Set x(api);const auto& k=*mod::scenerykinds::find("scenery:assh_cntn_b101_c001");uint64_t t=1000;
      auto go=[&](double at,int n){auto w=want("o1",k,{at,0,5},90);w.moving=true;for(int i=0;i<n;++i)x.step({w},{0,0,0},7,t+=100,{});};
      go(0,20);CHECK(x.standing()==1&&m.marked.size()==1);m.marked.clear();for(int i=1;i<=30;++i)go(i*.2,1);go(6,20);CHECK(m.marked.empty()&&m.moved==30&&x.carry("o1",placed({7,0,5},90))&&m.moved==31);
      x.settle("o1");x.settle("nobody");CHECK(settled==1);}
-    // One that grows is put there anew, and seen from further; one that only goes somewhere else is not.
-    {World m;auto api=m.api();unsigned settled=0;std::vector<float> far;api.settle=[&](uint64_t,uint64_t){++settled;};api.far=[&](uint64_t e,float k){CHECK(m.live.count(e));far.push_back(k);};Set x(api);uint64_t t=1000;
-     auto go=[&](double at,float k){Want w{"a","ds/tent",u,placed({at,0,5},30)};for(auto& v:w.at.rotation)v*=k;for(int i=0;i<6;++i)x.step({w},{0,0,0},7,t+=100,{});};
-     go(0,1);CHECK(x.standing()==1&&far.empty()&&!settled);go(3,1);CHECK(far.empty()&&!settled);go(3,40);CHECK(settled==1&&far.size()==1&&std::fabs(far[0]-40)<1e-2&&std::fabs(scaleOf(placed({0,0,0},70,20))-1)<1e-6);go(5,40);CHECK(settled==1);go(5,1);CHECK(settled==2&&far.back()<1.001f);
-     Set y(api);far.clear();Want big{"b","ds/wall",u,placed({0,0,5},0)};for(auto& v:big.at.rotation)v*=12;for(int i=0;i<6;++i)y.step({big},{0,0,0},7,t+=100,{});CHECK(y.standing()==1&&far.size()==1&&std::fabs(far[0]-12)<1e-3);}
+    // One that grows is put there anew at once. Once that is its size for good it is made again, to be seen from further; the old one stands until then.
+    {World m;auto api=m.api();unsigned settled=0;float drawn=0;api.settle=[&](uint64_t e,uint64_t f,float k){CHECK(m.live.count(e)&&m.open.count(f));drawn=k;++settled;};Set x(api);uint64_t t=1000;
+     auto go=[&](double at,float k,int n=1){Want w{"a","ds/tent",u,placed({at,0,5},30)};for(auto& v:w.at.rotation)v*=k;for(int i=0;i<n;++i)x.step({w},{0,0,0},7,t+=100,{});};
+     go(0,1,6);CHECK(x.standing()==1&&!settled&&m.filledFor==1);go(3,1,3);CHECK(!settled&&std::fabs(scaleOf(placed({0,0,0},70,20))-1)<1e-6);const auto first=m.live;
+     go(3,40,3);CHECK(settled==1&&std::fabs(drawn-40)<1e-2&&m.live==first);go(5,40);CHECK(settled==1);x.settle("a");CHECK(settled==2&&std::fabs(drawn-40)<1e-2);
+     go(5,40,3);CHECK(m.live==first&&x.standing()==1);m.entityComes=false;go(5,40,5);CHECK(m.live==first&&!x.standing());                                        // the old one is still there
+     m.entityComes=true;go(5,40,2);CHECK(m.live.size()==1&&m.live!=first&&x.standing()==1&&std::fabs(m.filledFor-40)<1e-2&&std::fabs(drawn-40)<1e-2);
+     const auto second=m.live;go(5,44,20);CHECK(m.live==second&&std::fabs(drawn-44)<1e-2);                                                                    // a little more is no other distance
+     go(5,1);m.entityComes=false;go(5,1,12);CHECK(m.live==second&&!x.standing());const auto moved=m.moved;go(9,1);CHECK(x.standing()==1&&m.live==second&&m.moved==moved+1);   // moved while the new one is on its way: the old one is it again
+     m.entityComes=true;go(9,1,20);CHECK(x.standing()==1&&m.live.size()==1&&m.live!=second&&m.filledFor==1);go(9,40,3);m.entityComes=false;go(9,40,9);x.step({},{0,0,0},7,t+=100,{});CHECK(m.live.empty()&&m.entity.empty());m.entityComes=true;
+     // A new one: its entity has no size, so its parts are told as soon as they are there.
+     Set y(api);settled=0;Want big{"b","ds/wall",u,placed({0,0,5},0)};for(auto& v:big.at.rotation)v*=12;for(int i=0;i<6;++i)y.step({big},{0,0,0},7,t+=100,{});
+     CHECK(std::fabs(scaleOf(straight(big.at))-1)<1e-6&&straight(big.at).position==big.at.position&&std::fabs(m.spawnedAt-1)<1e-6&&y.standing()==1&&settled==1&&std::fabs(drawn-12)<1e-3&&std::fabs(m.filledFor-12)<1e-3);
+     // Another world while it is made again: what still stands stays, what went is built once more.
+     big.at.rotation=placed({0,0,5},0).rotation;m.entityComes=false;for(int i=0;i<12;++i)y.step({big},{0,0,0},7,t+=100,{});CHECK(!y.standing()&&m.live.size()==1);const auto stood=m.live;y.step({big},{0,0,0},8,t+=100,{});CHECK(y.standing()==1&&m.live==stood);}
     // One that is moving while the game still makes it is not asked for again and again: it comes, and is put where it is by then.
     {World m;Set x(m.api());const auto& k=*mod::scenerykinds::find("scenery:assh_cntn_b101_c001");uint64_t t=1000;m.entityComes=false;auto go=[&](double at,bool moving){auto w=want("o1",k,{at,0,5},90);w.moving=moving;x.step({w},{0,0,0},7,t+=100,{});};
      for(int i=0;i<20;++i)go(i*.3,true);const auto asked=m.entity.size();const auto ended=m.order.size();m.entityComes=true;go(6,true);go(6.3,true);CHECK(asked==1&&ended==0&&x.standing()==1&&m.moved>=1&&m.live.size()==1);}
