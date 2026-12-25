@@ -29,7 +29,7 @@ until = smokelib.until_every(1.0)
 run = smokelib.run_reader(EV, lambda: tag)
 modlog = smokelib.Logs(run)
 ok = True
-RULES = ['identity=keys', 'open_play=on', 'jobs=everyone', 'job_actions=boss', 'hostile=on', 'hostile_damage=stamina', 'test_mode=off', 'travel=everyone', 'travel_cases=1000', 'travel_cooldown=15']   # deploy/vps/install.sh
+RULES = ['identity=keys', 'open_play=on', 'jobs=everyone', 'job_actions=boss', 'hostile=on', 'hostile_damage=job', 'test_mode=off', 'travel=everyone', 'travel_cases=1000', 'travel_cooldown=15']   # deploy/vps/install.sh
 PART = os.environ.get('MAINSERVER_PARTS', ''); MEET = PART in ('meet', 'strangers'); SLOTS = (0, 1) if MEET else (0,)
 NAMES = ('Анна 蓝', 'Bob')
 class Copy:

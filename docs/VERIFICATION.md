@@ -510,11 +510,12 @@ How it works: [people.md](design/people.md#walking). Using them: [Strandbox](pla
 
 - **Live 2026-12-25, one copy** (`dskit probe strandfly`, step `walks`, and by hand; every picture looked at): a guard walks his route while he is chosen, over uneven ground with his feet on it; somebody who sits on the ground gets up once told to come along, follows the player round, waits and comes on when told so,
   comes after him from a jump of 170 m, and the job is done with his message when both are at the delivery point. A route through two containers goes round both; somebody with their back to him turns round when he talks to them, and steps aside when he walks into them. A guide goes ahead in the dark with a light that falls on the ground and on him.
-  With a truck two of them ride along, in the cab and on its back, also at speed, and get out with him; on a trike one sits behind him.
+  With a truck two of them ride along, in the cab and on its back, also at speed, and get out with him; on a trike one sits behind him. On a lift both somebody who stands there and somebody who walks about go up and down with it.
+  Near MULEs who are up they duck with their hands on their head; near a BT they crouch with a hand over their mouth, and Cliff does not.
 - **Live 2026-12-25, two copies and a server on one PC** (`dskit smoke jobmatch`, part `walkers`): one player takes somebody along, the other one takes them over and brings them to the delivery point, and the job is done for both. In both games they were at the same place, to a centimetre; somebody who walks about by themselves to half a metre.
-- **Found and fixed that way:** alone, without a server, whoever came along counted as left behind; somebody placed with their back to you talked over their shoulder; whoever sat turned like a figure on a plate; the way back past them was walked to its end first; a guide waited for somebody who had overtaken him; with the end of the job one of two players missed the message.
+- **Found and fixed that way:** alone, without a server, whoever came along counted as left behind; somebody placed with their back to you talked over their shoulder; whoever sat turned like a figure on a plate; the way back past them was walked to its end first; a guide waited for somebody who had overtaken him; with the end of the job one of two players missed the message; nobody was afraid while a job was tried out, nor of the BTs a job brings itself; the light somebody carried burnt them out.
 - **Game-free:** `make -C mod walking-test strolls-test acting-test jobs-test jobeditor-test flyedit-test`, `make -C world jobs-test job-editor-test`.
-- **Not seen yet:** two PCs; riding along with another player; somebody on a lift; a controller; the Epic and Xbox versions.
+- **Not seen yet:** two PCs; riding along with another player; a controller; the Epic and Xbox versions.
 
 <a id="signs-in-a-job"></a>
 ### Signs in a job (`jobs`)
