@@ -823,6 +823,7 @@ static void server(){
         {auto x=facts(Level::Stamina,full);CHECK(!x.hostile&&x.hostileLevel==Level::Stamina);}                    // opted in to stamina: a server on full switches it off
         {auto x=facts(Level::Full,full);CHECK(x.hostile&&x.hostileLevel==Level::Full&&x.hostileHitCap==40&&x.hostileBudget==90&&x.hostileRoundBlood==25);}
         {auto x=facts(Level::Full,stamina);CHECK(x.hostile&&x.hostileLevel==Level::Stamina);}                      // opted in to full: a server on stamina costs no blood
+        {const auto job=pol(R"(,"hostile_damage":"job")");auto x=facts(Level::Stamina,job),y=facts(Level::Job,job),z=facts(Level::Job,full);CHECK(x.hostile&&x.hostileLevel==Level::Stamina&&y.hostile&&y.hostileLevel==Level::Job&&!z.hostile);}   // as the job says: opted in to stamina he has every hostile race but a shoot-out
         {auto x=facts(Level::Full,odd);CHECK(!x.hostile);}                                                         // a level this build does not know
         {auto x=facts(Level::Full,std::nullopt);CHECK(x.hostile&&x.hostileLevel==Level::Stamina);}                 // the server has not said: stamina applies
     }

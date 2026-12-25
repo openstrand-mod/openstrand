@@ -26,10 +26,12 @@ void apply(const std::optional<Policy>& p,jobaction::Facts& f){
 #ifndef MUTANT_JOB_POLICY_LOCAL
     if(!p)return;
     f.limit=p->actions;f.saves=p->saves;f.fallback=p->fallback;f.hostile=f.hostile&&p->hostile;
+    // Where a job may say what a hit costs, whoever opted in to stamina has every hostile race whose players do not shoot each other.
+    using hostiledmg::Level;const auto rule=p->damage==Level::Job&&f.hostileConsent==Level::Stamina?Level::Stamina:p->damage;
 #ifndef MUTANT_JOB_POLICY_CONSENT
-    f.hostile=f.hostile&&hostiledmg::covers(f.hostileConsent,p->damage);   // a server above what this player opted in to: his hostile mode is off until he opts in again
+    f.hostile=f.hostile&&hostiledmg::covers(f.hostileConsent,rule);   // a server above what this player opted in to: his hostile mode is off until he opts in again
 #endif
-    f.hostileLevel=f.hostile?p->damage:hostiledmg::Level::Stamina;f.hostileHitCap=p->hitCap;f.hostileBudget=p->budget;f.hostileRoundBlood=p->roundBlood;
+    f.hostileLevel=f.hostile?rule:Level::Stamina;f.hostileHitCap=p->hitCap;f.hostileBudget=p->budget;f.hostileRoundBlood=p->roundBlood;
 #else
     (void)p;(void)f;   // the mutant: the config's tier and switches stand whatever the server says
 #endif
