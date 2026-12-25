@@ -95,8 +95,8 @@ if cmd == 'launch':
         problems = fast.preflight(__import__('kitenv').W, [inst / 'redirect-data' / 'mod' / 'mod.dll'])
         if problems: raise SystemExit('fast timers: ' + '; '.join(problems))
         fast.switch_on(inst / 'redirect-data' / 'mod' / 'mod.json')
-    import addconfig   # DSKIT_ADD_CONFIG: features run together in a smoke that was written for one of them
-    added, kept = addconfig.apply(inst / 'redirect-data' / 'mod' / 'mod.json')
+    import addconfig   # DSKIT_ADD_CONFIG, DSKIT_PLAYER: features run together in a smoke that was written for one of them
+    added, kept = addconfig.apply(inst / 'redirect-data' / 'mod' / 'mod.json', folder=EV)
     if added or kept: print('mod.json: added ' + json.dumps(added) + ', the smoke\'s own kept ' + json.dumps(kept), file=sys.stderr)
     if EPIC:   # the Epic copy: started through DS_EPIC_START with a kit copy's isolation, no kit gates (epiccopy.py)
         r = epiccopy.launch(slot, run_file, dict(kv.split('=', 1) for kv in os.environ.get('DS_EXTRA_ENV', '').split(',') if kv))

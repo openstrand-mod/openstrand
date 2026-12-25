@@ -3,17 +3,48 @@
 ds.py applies it at launch, after the smoke wrote its own config. A key the smoke already wrote keeps the smoke's value,
 so a smoke's own apply-off control stays a control; the rest are added. It is how several features are run together in a
 smoke that was written for one of them. The smoke's own ending puts the copy's clean mod.json back.
+
+DSKIT_PLAYER=1 adds what a player has switched on: the settings the launcher wrote for Play online in the last
+`dskit smoke mainserver`, without anything that says who or where the player is. A smoke turns on the few features it is
+about; a player runs with all of them, and what two of them do to each other is only seen that way.
 """
 import json
 import os
 from pathlib import Path
 
 ENV = 'DSKIT_ADD_CONFIG'
+PLAYER = 'DSKIT_PLAYER'
+PLAYER_FILE = 'player-keys.json'   # in the run's evidence folder, written by mainserver_smoke.py
+WHO = ('look_player', 'player_id', 'session', 'slot')                                         # numbers that are the player, not a setting
+CHOICES = ('cutscene_watch', 'hostile_damage', 'story_early_finish', 'story_finish', 'story_lead')   # the settings that are words
 
 
-def wanted(env=None):
-    """The keys asked for ({} when the variable is unset or empty); SystemExit when it is not a flat JSON object."""
-    text = (os.environ if env is None else env).get(ENV, '').strip()
+def player(config):
+    """The settings in a mod.json the launcher wrote: what is on, the numbers and the choices; no address, name, id or token."""
+    return {k: v for k, v in config.items()
+            if v is True or (isinstance(v, int) and not isinstance(v, bool) and k not in WHO) or k in CHOICES}
+
+
+def remember(config, folder):
+    """Keeps a player's settings for DSKIT_PLAYER=1."""
+    (Path(folder) / PLAYER_FILE).write_text(json.dumps(player(config), indent=1, sort_keys=True))
+
+
+def wanted(env=None, folder=None):
+    """The keys asked for ({} when nothing is asked for); SystemExit when DSKIT_ADD_CONFIG is not a flat JSON object, or a
+    player's settings are asked for and none were ever written down."""
+    env = os.environ if env is None else env
+    keys = {}
+    if env.get(PLAYER) == '1':
+        known = Path(folder or '.') / PLAYER_FILE
+        if not known.is_file():
+            raise SystemExit(f"{PLAYER}: no player's settings are known yet ({known}): run dskit smoke mainserver once")
+        keys = json.loads(known.read_text())
+    return {**keys, **asked(env)}
+
+
+def asked(env):
+    text = env.get(ENV, '').strip()
     if not text:
         return {}
     try:
@@ -25,9 +56,9 @@ def wanted(env=None):
     return keys
 
 
-def apply(path, env=None):
+def apply(path, env=None, folder=None):
     """Adds the wanted keys to the mod.json at PATH (written whole, then moved into place): (added, kept as they were)."""
-    keys = wanted(env)
+    keys = wanted(env, folder)
     if not keys:
         return {}, {}
     path = Path(path)

@@ -590,6 +590,9 @@ def machine(m, said, place):
     check('s1_told_of_the_machine', bool(said(1, r"^WILD another player's machine: jets wings, 5 wagons", 10)))
     ds(0, 'pad', 'key W 900', 'key W+SHIFT 700', 'key S 3000', 'wait 100'); time.sleep(1.2); live.pictures('wild-jets'); time.sleep(6)   # (the canyon is 80 m that way)
     live.pad_done(0, ('key F 300', 'wait 5000'))
+    # With DSKIT_PLAYER=1 vehicles that are left are shared through the server. The job's own are not among them: they stay in both games, and nobody is offered this one.
+    lines = [re.findall(r'^PARKED (?!the server|reads).*$', log(s)[m[s]:], re.M) for s in (0, 1)]; report['parked'] = [x[-6:] for x in lines]
+    check('truck_is_the_jobs_alone', not any('yjob-' in l or 'left their vehicle' in l for x in lines for l in x))
 
 
 def wild():

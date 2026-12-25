@@ -31,6 +31,22 @@ class AddConfig(unittest.TestCase):
             with self.assertRaises(SystemExit):
                 addconfig.wanted({addconfig.ENV: text})
 
+    def test_a_players_settings_without_the_player(self):
+        wrote = {'parked_vehicles': True, 'others': 15, 'story_lead': 'host', 'nickname': 'Sam', 'player_id': 7, 'job_token': 'secret', 'server': '1.2.3.4', 'off': False}
+        with tempfile.TemporaryDirectory() as d:
+            env = {addconfig.PLAYER: '1'}
+            with self.assertRaises(SystemExit):
+                addconfig.wanted(env, d)
+            addconfig.remember(wrote, d)
+            self.assertEqual(addconfig.wanted(env, d), {'parked_vehicles': True, 'others': 15, 'story_lead': 'host'})
+            self.assertEqual(addconfig.wanted({}, d), {})
+            both = dict(env, **{addconfig.ENV: '{"others": 3, "more": true}'})
+            self.assertEqual(addconfig.wanted(both, d), {'parked_vehicles': True, 'others': 3, 'story_lead': 'host', 'more': True})
+            p = Path(d) / 'mod.json'
+            p.write_text('{"others": 2}')
+            addconfig.apply(p, env, d)
+            self.assertEqual(json.loads(p.read_text()), {'others': 2, 'parked_vehicles': True, 'story_lead': 'host'})
+
     def test_the_launch_applies_it_before_the_game_starts(self):
         text = (Path(__file__).resolve().parents[1] / 'kit/ds.py').read_text()
         self.assertLess(text.index('addconfig.apply('), text.index('launch_instance.launch('))

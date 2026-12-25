@@ -5,7 +5,8 @@ the checkout's launcher runs with --dev-direct --dev-start --prepare-only --play
 exactly as its Play online card does. The test adds auto_continue and nothing else: no debug menu, no test mode, no scripted
 pad, so every key is a real key press and the game has to be in front (nobody may use the PC meanwhile).
 Checks: the launcher turned the player's parts on and the tests' off; the card of the first visits; F6 takes off with the kept draft, P opens the shelf, the job is
-named, published, and its link is on the clipboard; F11 lists it, Del reports it; alive, no fault record, saves unchanged, the slot verifies.
+named, published, and its link is on the clipboard; F11 lists it, Del reports it, Enter plays it and its trike stays there; alive, no fault record, saves unchanged,
+the slot verifies.
 MAINSERVER_PARTS=meet instead: both copies come from the launcher as two players with keys of their own (with the lab's lines on, to put one of them 900 m
 away); s0 finds the other in F11 under Who is here, goes there, stands beside him, and goes back.
 MAINSERVER_PARTS=strangers: the same two, a few steps apart, the first named in Cyrillic and Chinese, the second's mod in German: a ready line of the quick chat
@@ -22,7 +23,7 @@ LAUNCHER = W / 'launcher/build/openstrand.exe'
 tag = sys.argv[1]; report = {'tag': tag}; t0 = time.time()
 RUN = kitenv.run_dir(f'mainserver-{tag}')
 PORT = 49100
-import smokelib
+import addconfig, smokelib
 win = smokelib.win
 ds = smokelib.ds_runner(lambda: tag)
 until = smokelib.until_every(1.0)
@@ -61,8 +62,8 @@ def said(pattern, seconds, start=0):
 
 
 def draft():
-    """A job that can be published and has no name yet: P asks for the name first."""
-    return dict(format=1, name='New job', modes=['coop', 'race'], team=dict(min=1, max=8), start=dict(at=[1145, 149, 295], radius=15),
+    """A job that can be published and has no name yet: P asks for the name first. The trike in it has to stay where it stands."""
+    return dict(format=4, name='New job', objects=[dict(id='o1', asset='trike', at=[1151, 149, 301], yaw=0)], modes=['coop', 'race'], team=dict(min=1, max=8), start=dict(at=[1145, 149, 295], radius=15),
                 checkpoints=[dict(id='c1', name='CP 1', at=[1145, 149, 395], radius=10)], stages=[dict(id='s1', objectives=[dict(reach=['c1'], order=True, by='any')])])
 
 
@@ -78,6 +79,7 @@ def prepare(c, ident):
     except subprocess.TimeoutExpired: p.kill(); report['launcher_exit' + name] = 'timeout (an error dialog?)'
     require('launcher_wrote_config' + name, report['launcher_exit' + name] == 0 and c.mod.stat().st_mtime_ns != before)
     d = json.loads(c.mod.read_text(encoding='utf-8'))
+    addconfig.remember(d, EV)                                                 # for DSKIT_PLAYER=1: the other smokes with all a player has on
     report['config' + name] = {k: d.get(k) for k in ('jobs', 'strandbox', 'strandbox_key', 'job_finder', 'play_key', 'job_links', 'overlay', 'travel', 'debug_menu', 'test_mode', 'virtual_pad', 'puppet_probe')}
     check('players_parts_on' + name, d.get('jobs') is True and d.get('strandbox') is True and d.get('job_links') is True and d.get('travel') is True and bool(d.get('job_token')))
     check('tests_parts_off' + name, not any(d.get(k) for k in ('debug_menu', 'virtual_pad', 'auto_continue')))
@@ -87,8 +89,14 @@ def prepare(c, ident):
     tmp = c.mod.with_suffix('.tmp'); tmp.write_text(json.dumps(d, ensure_ascii=False), encoding='utf-8'); tmp.replace(c.mod)   # escapes are refused: the launcher writes the letters themselves
 
 
+def trike(name, mark):
+    """The job's trike comes and is still the same one eight seconds later: what the server knows of vehicles is no reason to take it away."""
+    came = said(r'^JOBVEHICLE o1 stands there as yjob-', 45, mark); time.sleep(8); lines = re.findall(r'^(?:JOBVEHICLE|PARKED removed).*$', modlog(0)[mark:], re.M)
+    report[name] = lines[-8:]; check(name, came and sum('o1 trike asked for' in l for l in lines) == 1 and not any(l.startswith('PARKED') or 'taken away' in l for l in lines))
+
+
 def alone():
-    """What one player does: builds, names, publishes and finds a job, with real keys only."""
+    """What one player does: builds, names, publishes, finds and plays a job, with real keys only."""
     require('jobs_allowed', said(r'^JOBS server policy: publish everyone', 60)); time.sleep(8)
     ds(0, 'shot', 'hello'); time.sleep(15); check('welcome_card', said(r'^WELCOME the card of the first visits', 5) and bool(until(lambda: re.match(r'\d+ 1$', (COPIES[0].inst / 'redirect-data/mod/welcome.txt').read_text().strip()) if (COPIES[0].inst / 'redirect-data/mod/welcome.txt').exists() else None, 15))); ds(0, 'shot', 'hello-build'); mark = len(modlog(0)); report['keys_f6'] = keys('tap:75', 'wait:4000')
     require('took_off', said(r'^STRANDBOX flying', 15, mark)); ds(0, 'shot', 'air')
@@ -103,6 +111,11 @@ def alone():
     keys('tap:7A', 'wait:3000'); ds(0, 'shot', 'finder')
     mark = len(modlog(0)); keys('tap:2E', 'wait:800'); ds(0, 'shot', 'report'); keys('tap:RIGHT', 'wait:300', 'tap:ENTER', 'wait:1500'); ds(0, 'shot', 'reported')   # Del, then: it cannot be finished
     check('job_reported', said(r'^FINDER reports \{"job":"%s","why":"broken"\}' % got.group(1), 5, mark) and said(r'^FINDER report: 200', 10, mark)); keys('tap:ESC', 'wait:500')
+    # Then he plays it: Enter on the job, F11 takes him to its start and shows the way, F11 begins.
+    check('vehicles_left_are_shared', said(r'^PARKED on', 5))
+    mark = len(modlog(0)); keys('tap:7A', 'wait:3000', 'tap:ENTER', 'wait:2000'); check('job_taken', said(r'^JOB loaded ', 20, mark)); time.sleep(3)
+    keys('tap:7A', 'wait:1500'); check('its_start', said(r'^JOB state loaded -> ready', 40, mark)); check('way_shown', said(r'^TOUR over', 30, mark)); time.sleep(2)
+    keys('tap:7A', 'wait:1500'); check('played', said(r'^JOB state held -> running', 40, mark)); trike('trike_stays', mark); ds(0, 'shot', 'played')
     done = (COPIES[0].inst / 'redirect-data/mod/welcome.txt').read_text().split()[0]; report['welcome'] = done; check('welcome_ticked', int(done) & 9 == 9)   # he looked who is here, and built
 
 def finder(slot, *line):
@@ -202,7 +215,7 @@ except Exception as e: ok = False; report['error'] = repr(e)[-600:]
 finally:
     for c in COPIES:
         if not c.started: continue
-        report[f'lines{c.slot}'] = [x[:200] for x in modlog(c.slot).splitlines() if x.startswith(('STRANDBOX', 'JOB ', 'JOBS ', 'FINDER', 'OVERLAY', 'FLYCAM', 'TRAVEL', 'QUICKCHAT', 'SILENCED', 'CHAT')) and 'DSJ1-' not in x][-40:]
+        report[f'lines{c.slot}'] = [x[:200] for x in modlog(c.slot).splitlines() if x.startswith(('JOBVEHICLE', 'PARKED', 'STRANDBOX', 'JOB ', 'JOBS ', 'FINDER', 'OVERLAY', 'FLYCAM', 'TRAVEL', 'QUICKCHAT', 'SILENCED', 'CHAT')) and 'DSJ1-' not in x][-40:]
         report[f'stop{c.slot}'] = ds(c.slot, 'stop')[-100:]
     subprocess.run(['powershell.exe', '-NoProfile', '-Command', "Get-Process openstrand-server -ErrorAction SilentlyContinue | Where-Object { $_.Path -like '*\\mainserver-%s\\*' } | Stop-Process -Force" % tag], capture_output=True, timeout=60)
     for c in COPIES:

@@ -261,10 +261,11 @@ smokes are in [group-smokes.md](group-smokes.md).
   sign in to the shared world as two players. The server starts before the launchers: a joiner's launcher reads the server's
   rules first and refuses (exit 3) a server it cannot reach. Needs `DS_MOD` when run by hand outside `dskit`. Its evidence
   names the porter's real Steam account id (the shared world's player key): do not publish it.
-- **`mainserver`** (about 3 minutes). One copy on a server open to everyone (the rules of `deploy/vps/install.sh --open yes`, on
+- **`mainserver`** (about 5 minutes). One copy on a server open to everyone (the rules of `deploy/vps/install.sh --open yes`, on
   loopback), with the config the launcher writes for **Play online** (`--play-online --main-server`). Only `auto_continue` is added, so
   what depends on the debug menu, test mode or the scripted pad fails here. **F6**, **P**, a name, published, the link on the clipboard, **F11**, all with
-  real key presses: the game has to stay in front. `MAINSERVER_PARTS=meet`: both copies, as two players with keys of their own; s0 finds the
+  real key presses: the game has to stay in front. Then the job is played, and its trike has to be the same one eight seconds later. The settings the launcher
+  wrote are kept for `DSKIT_PLAYER=1`, with which any other smoke runs with all that a player has switched on. `MAINSERVER_PARTS=meet`: both copies, as two players with keys of their own; s0 finds the
   other under **Who is here**, goes to them 900 m away, and goes back (the lab's lines are on in this one). `MAINSERVER_PARTS=strangers`: the same two
   side by side, one named in Cyrillic and Chinese, the other's mod in German: a ready line of the quick chat both ways, one silences and reports the
   other, the server's owner reads the report on the command line and closes it.
