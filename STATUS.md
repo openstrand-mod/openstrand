@@ -42,11 +42,11 @@ Live checks used two or three copies of the game on one PC; the main paths also 
 
 | Group | Supported | Experimental | In development | Planned | All |
 |---|---:|---:|---:|---:|---:|
-| [New — please test](#new--please-test) | 0 | 67 | 45 | 0 | 112 |
+| [New — please test](#new--please-test) | 0 | 67 | 48 | 0 | 115 |
 | [Working](#working) | 42 | 8 | 0 | 0 | 50 |
 | [In development — not ready for testing](#in-development--not-ready-for-testing) | 0 | 38 | 29 | 17 | 84 |
 | [Legacy (kept, not developed)](#legacy-kept-not-developed) | 1 | 0 | 0 | 0 | 1 |
-| All | 43 | 113 | 74 | 17 | 247 |
+| All | 43 | 113 | 77 | 17 | 250 |
 
 Open work for contributors and testers: [docs/TASKS.md](docs/TASKS.md).
 Grids: [Strandbox entities](docs/status/entities.md), [story](docs/status/story.md).
@@ -87,6 +87,9 @@ Story co-op features built and not yet verified, or verified once and wanting mo
 | <a id="job-picks"></a>Things to pick up: crystals to collect, and leaps, speed, a shield, blood or size for a while (`jobs`, `overlay`) | Post-story | Experimental | 2026-12-25 | [record](docs/VERIFICATION.md#pick-ups) |
 | <a id="job-signs"></a>Signs in a job: words that stand in the world, as letters of light, on a board or with an arrow (`jobs`, `overlay`) | Post-story | Experimental | 2026-12-25 | [record](docs/VERIFICATION.md#signs-in-a-job) |
 | <a id="job-statues"></a>Statues: 73 single meshes of the game as pieces of a job, and a size for every piece that nothing touches (`jobs`) | Post-story | Experimental | 2026-12-25 | [record](docs/VERIFICATION.md#statues) |
+| <a id="job-portals"></a>Portals in a job: in at the one, out at the other, on foot, in the air and at the wheel (`jobs`; `jobs`) | Post-story | In development | — | [reference](docs/design/party.md) |
+| <a id="job-strands"></a>Strands to swing on, and shoving, in a job (`jobs`; `jobs`) | Post-story | In development | — | [reference](docs/design/party.md) |
+| <a id="job-catching"></a>Catching each other, and hide and seek, as a match (`jobs`; `jobs`) | Post-story | In development | — | [reference](docs/design/party.md) |
 | <a id="veteran"></a>I have played this before: no camera swing at BTs, the pages after a delivery, loading screens and cutscenes go by themselves, fewer labels on loaded cargo (`skip_bt_camera`, `skip_results`, `skip_loading_wait`, `skip_scenes`, `cargo_labels`) | Both | Experimental | 2026-12-23 | [record](docs/VERIFICATION.md#veteran) |
 | <a id="self-view"></a>See yourself as your character (`self_character`) | Both | Experimental | 2026-12-21 | [record](docs/VERIFICATION.md#seeing-yourself-as-your-character-self_character) |
 | <a id="own-look"></a>Your own look after a start from another player's save (`keep_own_look`) | Both | Experimental | 2026-12-13 | [reference](docs/reference/features/own-look.md) |

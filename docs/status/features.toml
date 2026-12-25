@@ -906,6 +906,48 @@ needs = "two-pcs"
 priority = 2
 
 [[feature]]
+id = "job-portals"
+name = "Portals in a job: in at the one, out at the other, on foot, in the air and at the wheel (`jobs`)"
+pillar = "post-story"
+area = "strandbox"
+keys = ["jobs"]
+status = "In development"
+record = "docs/design/party.md"
+next = "live-test"
+task = "Go through each kind of pair: two that stand, one that lies on the ground, one far up; on foot, in a leap and in a truck"
+test = "Setup: alone. Do: open **F6**, take **The short way** from **Begin with** and play it; then place two portals of 4 m and drive a truck through. Expect: you come out as fast as you went in, the camera behind you, and the truck on its wheels. Report: a black picture that stays, a fall through the ground, a truck that stands still behind the second one."
+needs = "game"
+priority = 2
+
+[[feature]]
+id = "job-strands"
+name = "Strands to swing on, and shoving, in a job (`jobs`)"
+pillar = "post-story"
+area = "strandbox"
+keys = ["jobs"]
+status = "In development"
+record = "docs/design/party.md"
+next = "live-test"
+task = "Swing from one piece of road to the next, and see another player's strand"
+test = "Setup: two players on one server. Do: play **On a strand** together, then **Off the island**. Expect: the jump key pressed again in the air holds on to what you look at and pulls you there, or you swing under it; each sees the other's strand; whoever is shoved flies off and lands unhurt. Report: a strand that holds on to nothing you looked at, and where you got stuck."
+needs = "two-pcs"
+priority = 2
+
+[[feature]]
+id = "job-catching"
+name = "Catching each other, and hide and seek, as a match (`jobs`)"
+pillar = "post-story"
+area = "strandbox"
+keys = ["jobs"]
+status = "In development"
+record = "docs/design/party.md"
+next = "live-test"
+task = "Play both with three players or more: who catches first, the names that stay hidden, the end when nobody is free"
+test = "Setup: three players or more on one server. Do: play **Catch me**, then **Hide and seek** from **Begin with**. Expect: whoever started it catches first, a touch is enough and both games say so at once, in hide and seek no name is seen, and the scoreboard counts the seconds everyone was free. Report: a touch that did not count or counted from afar, and names that were seen."
+needs = "two-pcs"
+priority = 2
+
+[[feature]]
 id = "strandbox-key"
 name = "Building from the air: **F6** opens Strandbox in the world, with a catalogue, a clear view and every key on **H**"
 pillar = "post-story"

@@ -26,11 +26,11 @@ Grids of the same work by piece: [Strandbox entities](status/entities.md), [stor
 
 | Group | Live tests wanted | Build | Research | Design | Polish | All |
 |---|---:|---:|---:|---:|---:|---:|
-| [New — please test](#new--please-test) | 112 | 0 | 0 | 0 | 0 | 112 |
+| [New — please test](#new--please-test) | 115 | 0 | 0 | 0 | 0 | 115 |
 | [Working](#working) | 11 | 0 | 0 | 0 | 1 | 12 |
 | [In development — not ready for testing](#in-development--not-ready-for-testing) | 56 | 3 | 12 | 6 | 1 | 78 |
 | [Legacy (kept, not developed)](#legacy-kept-not-developed) | 0 | 0 | 0 | 0 | 0 | 0 |
-| All | 179 | 3 | 12 | 6 | 2 | 202 |
+| All | 182 | 3 | 12 | 6 | 2 | 205 |
 
 ## New — please test
 
@@ -106,6 +106,15 @@ Grids of the same work by piece: [Strandbox entities](status/entities.md), [stor
 - **Statues: 73 single meshes of the game as pieces of a job, and a size for every piece that nothing touches (`jobs`)** (id `job-statues`): Experimental; needs two PCs. [status](../STATUS.md#job-statues) · [record](VERIFICATION.md#statues)
   - Task: Place something as high as a tower and look at it from another player's game
   - Test: Setup: two players on one server. Do: one takes a figure from the shelf **Statues**, sets **Size** to a hundred metres, publishes the job, and both play it. Expect: it stands at the same place and size in both games and is seen from a kilometre away. Report: a figure that is tiny, dark or gone when you come nearer or go away, and how fast the game still is with ten of them.
+- **Portals in a job: in at the one, out at the other, on foot, in the air and at the wheel (`jobs`; `jobs`)** (id `job-portals`): In development; needs the game. [status](../STATUS.md#job-portals) · [reference](design/party.md)
+  - Task: Go through each kind of pair: two that stand, one that lies on the ground, one far up; on foot, in a leap and in a truck
+  - Test: Setup: alone. Do: open **F6**, take **The short way** from **Begin with** and play it; then place two portals of 4 m and drive a truck through. Expect: you come out as fast as you went in, the camera behind you, and the truck on its wheels. Report: a black picture that stays, a fall through the ground, a truck that stands still behind the second one.
+- **Strands to swing on, and shoving, in a job (`jobs`; `jobs`)** (id `job-strands`): In development; needs two PCs. [status](../STATUS.md#job-strands) · [reference](design/party.md)
+  - Task: Swing from one piece of road to the next, and see another player's strand
+  - Test: Setup: two players on one server. Do: play **On a strand** together, then **Off the island**. Expect: the jump key pressed again in the air holds on to what you look at and pulls you there, or you swing under it; each sees the other's strand; whoever is shoved flies off and lands unhurt. Report: a strand that holds on to nothing you looked at, and where you got stuck.
+- **Catching each other, and hide and seek, as a match (`jobs`; `jobs`)** (id `job-catching`): In development; needs two PCs. [status](../STATUS.md#job-catching) · [reference](design/party.md)
+  - Task: Play both with three players or more: who catches first, the names that stay hidden, the end when nobody is free
+  - Test: Setup: three players or more on one server. Do: play **Catch me**, then **Hide and seek** from **Begin with**. Expect: whoever started it catches first, a touch is enough and both games say so at once, in hide and seek no name is seen, and the scoreboard counts the seconds everyone was free. Report: a touch that did not count or counted from afar, and names that were seen.
 - **I have played this before: no camera swing at BTs, the pages after a delivery, loading screens and cutscenes go by themselves, fewer labels on loaded cargo (`skip_bt_camera`, `skip_results`, `skip_loading_wait`, `skip_scenes`, `cargo_labels`)** (id `veteran`): Experimental; needs the game. [status](../STATUS.md#veteran) · [record](VERIFICATION.md#veteran)
   - Task: Play an hour with all of it on: every delivery gives its likes and grade, and no scene leaves the picture black or a menu open.
   - Test: Setup: turn the switches on under **Group settings**, **I have played this before**. Do: walk into a BT area, hand in two orders, rest in a private room and leave it. Expect: the camera stays where you look; after each hand-in you can walk on without a key; the likes and the grade are the same as without it; the packages on a loaded truck have no names over them.
