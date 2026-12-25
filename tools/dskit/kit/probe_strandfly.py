@@ -750,6 +750,26 @@ def picks(p):
     p.shot('picks-seven'); offset = p.mark(); p.ride('goto', f'{x:.2f}', f'{y - 16:.2f}', f'{ground + .4:.2f}'); p.observe('all of them: done', 10, show, until=r'^JOB state running -> finished', offset=offset); p.sleep(2.5); p.shot('picks-done')
     print('PICKS', re.findall(r'^PICKS .*', p.log()[mark:], re.M)[-20:]); print('CUE', re.findall(r'^CUE .*', p.log()[mark:], re.M)[-10:]); job('stopped', 'back')
 
+def signs(p):
+    """Words in the world: each look while building, from before, from behind, large and far, chosen with its rows, one in the hand and written with the keyboard; then as whoever plays sees them, with Sam before them; and the ready jobs that have some."""
+    show = r'^(STRANDBOX|JOB|GODMODE|FLYCAM made) '; x, y, ground = 1145, 284, 148.6
+    fly = lambda what, *line, expect=r'^FLYCAM ': p.command(what, 'puppet.flycam', [str(v) for v in line], expect, capture=show, kind='native', stop=False)
+    job = lambda what, *line, expect=r'^STRANDBOX ': p.command(what, 'puppet.job', ['edit', *[str(v) for v in line]], expect, capture=show, kind='native', stop=False)
+    def sign(text, east, north, yaw, *settings):
+        job(text, 'put', 'sign', east, ground, north, yaw, expect=r'placed sign'); job('it says', 'write', text, expect=r'the sign says')
+        for k, v in settings: job(k, 'set', k, v)
+    p.ride('goto', *OUTDOORS); job('a new draft', 'new', expect=r'^STRANDBOX new'); p.pad('F6', 'key F6 250', 'wait 2500', 'press B 120', 'wait 500', expect=r'^STRANDBOX flying', capture=show, stop=True)
+    for name, ahead in (('rush', 70), ('course', 26), ('hunt', 60), ('tar', 26), ('cannon', 20)):
+        job('a new draft', 'new', expect=r'^STRANDBOX new'); p.sleep(.5); fly('the way it will face', 'look', 0, 10); fly(name, 'make', 'start:' + name, x, y - 60, ground, expect=r'^FLYCAM made'); job('nothing chosen', 'sel', 'none'); fly('looked at', 'goto', x + 5, y - 60 - ahead, ground + (22 if name == 'rush' else 6), 0, 6); p.sleep(4); p.shot(f'signs-{name}')
+    job('a new draft', 'new', expect=r'^STRANDBOX new')
+    job('where it goes', 'put', 'checkpoint', x + 150, ground, y); sign('Down here|and mind the tar', x, y, 180); sign('PORTERS ONLY', x - 9, y + 2, 160, ('look', 'board'), ('tint', 'gold'), ('stands', 1)); sign('This way', x + 9, y, 180, ('look', 'arrow'), ('tint', 'green'), ('yaw', 90))
+    sign('THE PIT', x + 14, y + 95, 180, ('look', 'light'), ('tint', 'red'), ('letters', 60), ('lift', 200)); sign('Read me from behind', x - 3, y - 7, 0, ('look', 'board'), ('tint', 'white'), ('letters', 3), ('lift', 12), ('stands', 1)); job('nothing chosen', 'sel', 'none')
+    p.sleep(2); fly('before them', 'goto', x, y - 14, 152.4, 0, 4); p.sleep(3); p.shot('signs-row'); fly('from the side', 'goto', x - 12, y - 9, 151.4, 50, 4); p.sleep(2); p.shot('signs-side'); fly('from behind', 'goto', x, y + 13, 152, 180, 5); p.sleep(2); p.shot('signs-behind')
+    fly('before the first', 'goto', x, y - 8, 151.2, 0, 2); job('the first chosen', 'pick', x, 151.2, y - 8, x, 151.1, y); p.sleep(1.5); p.shot('signs-rows'); job('nothing chosen', 'sel', 'none')
+    p.pad('the shelf', 'press BACK 120', 'wait 700'); p.shot('signs-shelf'); p.pad('closed', 'press B 120', 'wait 600')
+    p.pad('played', 'press START 150', 'wait 14000', expect=r'^JOB state held -> running', capture=show, stop=True); p.shot('signs-start'); p.ride('goto', f'{x:.2f}', f'{y - 9:.2f}', f'{ground + .4:.2f}', 0); p.sleep(2); p.shot('signs-sam'); p.ride('goto', f'{x - 8:.2f}', f'{y - 4:.2f}', f'{ground + .4:.2f}', 0); p.sleep(2); p.shot('signs-board'); job('stopped', 'back')
+    job('closed', 'close')
+
 def moving(p):
     """The shelf Moving: everything on it made on its own and looked at from the side three times, a moment apart, so that one sees it move (STRANDFLY_CARDS=gate,sweeper: only these)."""
     import os, re
@@ -1166,6 +1186,7 @@ STEPS = [('clear', 'native', 'the game\'s HUD gone while he builds, its notices 
          ('row', 'native', 'forty pieces of fence and twelve containers from one piece each', row),
          ('rowto', 'native', 'Ctrl and click: a row from what is chosen to there', rowto),
          ('letters', 'native', 'which letters the game writes, and its pages in its own language', letters),
+         ('signs', 'native', 'words in the world, while building and while playing', signs),
          ('gallery', 'native', 'a picture of every piece of scenery there is', gallery),
          ('surprise', 'native', 'three surprises, each seen, placed and played, and things set out in a circle, a line and rows', surprise),
          ('shown', 'native', 'a group to look at while he builds, and one of three that comes', shown),

@@ -214,7 +214,7 @@ struct World {
         if(s.look==2){   // three arrowheads that run
             const double h=double(s.letter)*.8;const Vec3 mid{s.at[0],s.at[1],s.at[2]+h};const float w=std::clamp(px*.13f,1.5f*p.k,14*p.k)/p.k;
             for(int i=0;i<3;++i){const double on_=(i-1)*h*1.5+h*.6;const Vec3 tip{mid[0]+fx*on_,mid[1]+fy*on_,mid[2]};const float beat=much*(.35f+.65f*float(std::pow(std::max(0.,std::cos(p.t*3.2-i*1.1)),2)));
-                for(int k=0;k<4;++k){const double up=k==0?h*.8:k==1?-h*.8:0,side=k==2?h*.8:k==3?-h*.8:0;const Vec3 end{tip[0]-fx*h+fy*side,tip[1]-fy*h-fx*side,tip[2]+up};line(tip,end,fade(s.color,.25f*beat),w*3);line(tip,end,fade(mix(s.color|0xff000000,rgb(0xFFFFFF),.25f),beat),w);}}
+                for(int k=0;k<4;++k){const double up=k==0?h*.8:k==1?-h*.8:0,side=k==2?h*.8:k==3?-h*.8:0;const Vec3 end{tip[0]-fx*h+fy*side,tip[1]-fy*h-fx*side,tip[2]+up};line(tip,end,rgb(0x081018,.35f*beat),w*2.1f);line(tip,end,fade(s.color,.25f*beat),w*3);line(tip,end,fade(mix(s.color|0xff000000,rgb(0xFFFFFF),.25f),beat),w);}}
             low+=h*2.6;}
         const auto lines=signkinds::lines(s.text);if(lines.empty())return;
         // As large as it is written, so that the letters are sharp: capitals are seven tenths of a line's size.
@@ -229,6 +229,7 @@ struct World {
         const int first=p.d->VtxBuffer.Size;p.d->PushClipRect({-30000,-30000},{30000,30000},false);
         const ImU32 main=mix(s.color|0xff000000,rgb(0xFFFFFF),s.look==1?.55f:.4f);const float glow=size*.045f;
         for(size_t i=0;i<lines.size();++i){const float y=row*float(i);
+            if(s.look!=1)for(int g=0;g<8;++g){const float q=float(g)*.7853982f;p.text(p.f.bold,size/p.k,std::cos(q)*glow*1.25f,y+std::sin(q)*glow*1.25f,rgb(0x081018,.17f),lines[i],.5f);}   // a dark edge: light letters before a bright sky
             if(px>12&&s.look!=1)for(int g=0;g<(px>20?16:8);++g){const float q=float(g)*.7853982f+(g>7?.39f:0),far_=glow*(g>7?3.4f:1.6f);p.text(p.f.bold,size/p.k,std::cos(q)*far_,y+std::sin(q)*far_,fade(s.color,g>7?.05f:.10f),lines[i],.5f);}   // it shines
             p.text(p.f.bold,size/p.k,0,y,main,lines[i],.5f);}
         p.d->PopClipRect();
