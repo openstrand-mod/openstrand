@@ -2696,7 +2696,7 @@ strolls-test: build/strolls-test
 test: strolls-test
 # A conversation with one of them: what is written when, the answers, where the camera stands (talkview.h).
 TALKVIEW_SRC = talkview_test.cpp talkview.cpp flycam.cpp
-TALKVIEW_MUTANTS = TALKVIEW_DEAF TALKVIEW_HURRY TALKVIEW_IN_THE_WAY TALKVIEW_BEHIND_A_ROCK
+TALKVIEW_MUTANTS = TALKVIEW_DEAF TALKVIEW_HURRY TALKVIEW_IN_THE_WAY TALKVIEW_BEHIND_A_ROCK TALKVIEW_THEIR_BACK
 build/talkview-test: $(TALKVIEW_SRC) talkview.h flycam.h ../common/test_support.h | build
 	$(CXX) $(FLAGS) $(TALKVIEW_SRC) -o $@
 talkview-test: build/talkview-test

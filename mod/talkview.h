@@ -41,7 +41,7 @@ using Free=std::function<bool(const Vec3& from,const Vec3& to)>;   // nothing so
 // Where it stands: beside the line from the face to his head, so that he is not in the way; higher for somebody who sits or lies, and
 // where something in front of them would hide all but their eyes.
 // `high`: the face over the ground they are on. nullopt: there is no room for it.
-std::optional<flycam::View> shot(const Vec3& face,const Vec3& his,double high,const Free&);
+std::optional<flycam::View> shot(const Vec3& face,const Vec3& his,double high,const Free&,std::optional<double> front={});   // front: which way somebody looks who cannot turn round to him, because they sit (radians, 0 along y): from before them then
 // The same `ms` later: slowly nearer.
 flycam::View drift(const flycam::View&,const Vec3& face,double ms);
 // A longer lens, and what is far behind the face not sharp. u 0..1: from the game's own to this one; `from`: how far across the game's sees, in degrees.

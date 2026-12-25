@@ -39,6 +39,10 @@ int main(){
         const auto flat=shot(face,his,.75,open),over=shot(face,his,.75,rock);CHECK(flat&&over&&flat->at[2]<1.1&&over->at[2]>1.2&&over->pitch>flat->pitch&&!rock(chest,flat->at)&&rock(chest,over->at)&&apart(*over)>2);
         ceiling=1.1;const auto low=shot(face,his,.75,rock);CHECK(low&&low->at[2]<1.1&&rock(chest,low->at)&&apart(*low)<1.3);
         ledge=.74;ceiling=1;const auto eyes=shot(face,his,.75,rock);CHECK(eyes&&!rock(chest,eyes->at)&&rock(face,eyes->at));}
+    // Somebody who sits and cannot turn round: their face is seen, whichever side he comes from, and never through him.
+    for(double sits:{0.,1.,2.5,4.})for(double from=0;from<6.28;from+=.3){const Vec3 face{5,6,.8},his{5+1.6*std::sin(from),6+1.6*std::cos(from),1.6};const auto v=shot(face,his,.8,open,sits);CHECK(v);if(!v)continue;
+        const double cx=v->at[0]-face[0],cy=v->at[1]-face[1],n=std::hypot(cx,cy);CHECK((cx*std::sin(sits)+cy*std::cos(sits))/n>-.2);
+        const double hx=his[0]-face[0],hy=his[1]-face[1],along=(hx*cx+hy*cy)/n;CHECK(along<=0||along>n+.4||std::fabs(hx*cy-hy*cx)/n>=.49);}
     {   const auto v=*shot({0,0,1.6},{0,2,1.6},1.6,open);const auto d=drift(v,{0,0,1.6},20000);const double a=std::hypot(v.at[0],v.at[1]),b=std::hypot(d.at[0],d.at[1]);CHECK(b<a&&b>a*.9);
         const auto l=lens(70,0,2),m=lens(70,1,2);CHECK(l.across==70&&l.softFar==0&&std::fabs(m.across-Across)<1e-4&&m.softFar==1&&m.nearSharp<2&&m.farSharp>2&&m.farFuzzy>m.farSharp);}
     if(failures)return 1;

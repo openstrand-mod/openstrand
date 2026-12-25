@@ -38,8 +38,14 @@ Talk::End Talk::press(Key k,uint64_t now){
     }
     if(line_+1<lines_.size()){begin(line_+1,now);return {};}
     return {true,true,answers_.empty()?0:chosen_+1};}
-std::optional<flycam::View> shot(const Vec3& face,const Vec3& his,double high,const Free& free){
-    double x=his[0]-face[0],y=his[1]-face[1];double far=std::hypot(x,y);if(far<.05){x=0;y=1;far=1;}x/=far;y/=far;
+std::optional<flycam::View> shot(const Vec3& face,const Vec3& his,double high,const Free& free,std::optional<double> front){
+    double x=his[0]-face[0],y=his[1]-face[1];double far=std::hypot(x,y);if(far<.05){x=0;y=1;far=1;}x/=far;y/=far;const double hx=x*far,hy=y*far;
+    // Somebody who sits with their back to him would be a cap and a collar (live 2026-12-25): from before them, a little to his side.
+#ifndef MUTANT_TALKVIEW_THEIR_BACK
+    if(front){const double fx=std::sin(*front),fy=std::cos(*front);if(x*fx+y*fy<.35){const double a=*front+(fx*y-fy*x<0?.45:-.45);x=std::sin(a);y=std::cos(a);}}
+#else
+    (void)front;
+#endif
     const double up=std::clamp((1.5-high)*.35,.04,.6);const Vec3 chest{face[0],face[1],face[2]-std::clamp(high-.2,0.,.3)};
     // The nicest first: as far as it likes to stand, little to the side of him, and no higher than it has to be.
     struct Place { double cost,metres,side,lift; };std::vector<Place> all;
@@ -50,7 +56,7 @@ std::optional<flycam::View> shot(const Vec3& face,const Vec3& his,double high,co
         const double a=p.side*3.14159265358979/180,s=std::sin(a),c=std::cos(a),metres=p.metres;
         // He stands between, or the camera in his back: another side.
 #ifndef MUTANT_TALKVIEW_IN_THE_WAY
-        if(far*std::cos(a)<metres+.45&&far*std::fabs(s)<std::min(.5,far*.85))continue;
+        {const double dx=x*c-y*s,dy=x*s+y*c,along=hx*dx+hy*dy;if(along>0&&along<metres+.45&&std::fabs(hx*dy-hy*dx)<std::min(.5,far*.85))continue;}
 #endif
         const Vec3 at{face[0]+(x*c-y*s)*metres,face[1]+(x*s+y*c)*metres,face[2]+(up+p.lift)*metres/Metres};
         if(free&&(!free(face,at)||!free(face,{at[0],at[1],at[2]-.2})))continue;

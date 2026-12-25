@@ -369,7 +369,8 @@ bool Runtime::talkBegin(uint64_t now){
     if(auto& o=i->second;o.duck>0){auto gait=o.strolls?o.walker.gait():mod::acting::Gait{};gait.up=o.strolls?o.up:0;const auto at=mod::acting::place(o.bones,mod::acting::act(o.bones,o.pose,0,o.seed,{},0,&gait));o.eyes=at.at[31];o.eyes[2]+=.08;}   // they come up to talk
     const auto face=v.faceOf(i->second);const auto& p=me.pose.position;
     const auto free=[this](const std::array<double,3>& a,const std::array<double,3>& b){if(!flycamApis.cast)return true;const auto hits=flycamApis.cast(a,b);if(!hits)return true;const double n=apart(a,b);for(auto& h:*hits){const double d=apart(a,h);if(d>.15&&d<n-.02)return false;}return true;};
-    const auto shot=mod::talkview::shot(face,{p[0],p[1],p[2]+1.62},face[2]-i->second.at.position[2],free);if(!shot){note("PEOPLE there is no room for a camera here\n");return false;}
+    std::optional<double> front;{using P=mod::personkinds::Pose;const auto& o=i->second;const bool sits=o.pose==P::Sit||o.pose==P::Ground||o.pose==P::Lie||o.pose==P::Kneel||o.pose==P::Lean;if(sits&&!(o.strolls&&o.up>.5))front=std::atan2(double(o.at.rotation[3]),double(o.at.rotation[4]));}   // whoever sits does not turn round to him
+    const auto shot=mod::talkview::shot(face,{p[0],p[1],p[2]+1.62},face[2]-i->second.at.position[2],free,front);if(!shot){note("PEOPLE there is no room for a camera here\n");return false;}
     std::string why;flyBlood.reset();flyBloodAt=0;if(!flycamStart(std::nullopt,why)){note(("PEOPLE no camera for the talk: "+why+"\n").c_str());return false;}
     for(auto& l:t.lines)l=common::tongue::say(l);for(auto& a:t.answers)a=common::tongue::say(a);
     sceneLock(now);
