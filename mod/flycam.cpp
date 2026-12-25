@@ -120,7 +120,7 @@ Command parse(const std::string& line,const std::string& stamp){
     if(verb=="on"&&w.size()==1)c.kind=Command::Kind::On;
     else if(verb=="off"&&w.size()==1)c.kind=Command::Kind::Off;
     else if(verb=="status"&&w.size()==1)c.kind=Command::Kind::Status;
-    else if(verb=="behind"&&w.size()==1)c.kind=Command::Kind::Behind;
+    else if(verb=="behind"&&numbers&&n.size()<=1){c.kind=Command::Kind::Behind;c.hasLook=!n.empty();if(c.hasLook)c.yaw=n[0]*3.14159265358979/180;}
     else if(verb=="observer"&&w.size()==2&&(w[1]=="on"||w[1]=="off")){c.kind=Command::Kind::Observer;c.flag=w[1]=="on";}
     else if(verb=="outline"&&w.size()==2&&(w[1]=="on"||w[1]=="off")){c.kind=Command::Kind::Outline;c.flag=w[1]=="on";}   // what the overlay takes for solid, drawn (silhouette.h)
     else if(verb=="make"&&w.size()==5){

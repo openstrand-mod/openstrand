@@ -50,6 +50,7 @@ int main(){
      c=parse("goto 1 2 3 90 10 run","run");CHECK(c.kind==Command::Kind::Goto&&c.hasLook&&near(c.yaw,Pi/2)&&c.v[2]==3);
      c=parse("goto 1 2 3 run","run");CHECK(c.kind==Command::Kind::Goto&&!c.hasLook);
      c=parse("observer on run","run");CHECK(c.kind==Command::Kind::Observer&&c.flag);
+     c=parse("behind run","run");CHECK(c.kind==Command::Kind::Behind&&!c.hasLook);c=parse("behind 90 run","run");CHECK(c.kind==Command::Kind::Behind&&c.hasLook&&near(c.yaw,Pi/2));CHECK(parse("behind x run","run").kind==Command::Kind::None);
      c=parse("aim run","run");CHECK(c.kind==Command::Kind::Aim&&c.range==300);
      c=parse("aim 120 run","run");CHECK(c.kind==Command::Kind::Aim&&c.range==120);
      CHECK(parse("on","run").kind==Command::Kind::None&&parse("on other","run").kind==Command::Kind::None);

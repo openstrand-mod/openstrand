@@ -204,7 +204,7 @@ bool flycamAllowed(Runtime& r){return r.inWorldNow()&&!(r.cache.local.flags&(ds:
         if(c.kind==K::None){note("FLYCAM ignored a malformed or foreign line\n");return;}
         if(c.kind==K::Status){flycamStatus("status");return;}
         if(c.kind==K::Outline){solidsOutline=c.flag;note(("FLYCAM outline "+std::string(c.flag?"on":"off")+": "+solidsText()+"\n").c_str());solidsTell();return;}
-        if(c.kind==K::Behind){flycamTold=now+700;note(cameraBehind()?"FLYCAM the game's camera is put behind him\n":"FLYCAM behind refused\n");return;}
+        if(c.kind==K::Behind){flycamTold=now+700;const auto to=mod::puppet::turned(c.yaw);note(cameraBehind(c.hasLook?&to:nullptr)?c.hasLook?"FLYCAM the game's camera is turned\n":"FLYCAM the game's camera is put behind him\n":"FLYCAM behind refused\n");return;}
         if(c.kind==K::Off){if(flycamCamera&&flycamCamera->held())flycamStop("command");else note("FLYCAM off: not flying\n");return;}
         if(c.kind==K::On){
             if(flycamCamera&&flycamCamera->held()){note("FLYCAM on: already flying\n");return;}

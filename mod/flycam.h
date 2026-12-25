@@ -71,7 +71,7 @@ Aim aim(const Cast&,const View&,double range);
 //   observer on|off        stream the world around the camera, or around Sam again
 //   aim [RANGE]            log where the view's ray first hits (default 300 m)
 //   status                 log one status line now
-//   behind                 put the game's own camera behind Sam (not in flight), and say where it looks after that
+//   behind [YAW]           put the game's own camera behind Sam (not in flight), or have it look that way (degrees), and say where it looks after that
 //   lens FOV [NF NS FS FF MN MF]   how it sees: degrees across, and what is sharp (Lens)
 // Every line ends with the run's stamp.
 struct Command {
