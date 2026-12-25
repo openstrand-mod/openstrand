@@ -51,6 +51,11 @@ int main(){
      auto go=[&](double at,int n){auto w=want("o1",k,{at,0,5},90);w.moving=true;for(int i=0;i<n;++i)x.step({w},{0,0,0},7,t+=100,{});};
      go(0,20);CHECK(x.standing()==1&&m.marked.size()==1);m.marked.clear();for(int i=1;i<=30;++i)go(i*.2,1);go(6,20);CHECK(m.marked.empty()&&m.moved==30&&x.carry("o1",placed({7,0,5},90))&&m.moved==31);
      x.settle("o1");x.settle("nobody");CHECK(settled==1);}
+    // One that grows is put there anew, and seen from further; one that only goes somewhere else is not.
+    {World m;auto api=m.api();unsigned settled=0;std::vector<float> far;api.settle=[&](uint64_t,uint64_t){++settled;};api.far=[&](uint64_t e,float k){CHECK(m.live.count(e));far.push_back(k);};Set x(api);uint64_t t=1000;
+     auto go=[&](double at,float k){Want w{"a","ds/tent",u,placed({at,0,5},30)};for(auto& v:w.at.rotation)v*=k;for(int i=0;i<6;++i)x.step({w},{0,0,0},7,t+=100,{});};
+     go(0,1);CHECK(x.standing()==1&&far.empty()&&!settled);go(3,1);CHECK(far.empty()&&!settled);go(3,40);CHECK(settled==1&&far.size()==1&&std::fabs(far[0]-40)<1e-2&&std::fabs(scaleOf(placed({0,0,0},70,20))-1)<1e-6);go(5,40);CHECK(settled==1);go(5,1);CHECK(settled==2&&far.back()<1.001f);
+     Set y(api);far.clear();Want big{"b","ds/wall",u,placed({0,0,5},0)};for(auto& v:big.at.rotation)v*=12;for(int i=0;i<6;++i)y.step({big},{0,0,0},7,t+=100,{});CHECK(y.standing()==1&&far.size()==1&&std::fabs(far[0]-12)<1e-3);}
     // One that is moving while the game still makes it is not asked for again and again: it comes, and is put where it is by then.
     {World m;Set x(m.api());const auto& k=*mod::scenerykinds::find("scenery:assh_cntn_b101_c001");uint64_t t=1000;m.entityComes=false;auto go=[&](double at,bool moving){auto w=want("o1",k,{at,0,5},90);w.moving=moving;x.step({w},{0,0,0},7,t+=100,{});};
      for(int i=0;i<20;++i)go(i*.3,true);const auto asked=m.entity.size();const auto ended=m.order.size();m.entityComes=true;go(6,true);go(6.3,true);CHECK(asked==1&&ended==0&&x.standing()==1&&m.moved>=1&&m.live.size()==1);}

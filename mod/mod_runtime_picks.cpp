@@ -30,6 +30,7 @@ uint64_t Runtime::picksGive(mod::pickkinds::Id id,uint64_t player) const {
     if(!pickState||!pickState->any||flyEditing)return 0;
     const auto* run=jobGlue?jobGlue->runner():nullptr;return run&&run->state()==St::Running?run->picks().left(player?player:config.playerId,id,run->now()):0;}
 bool Runtime::picksAny() const {return pickState&&pickState->any;}
+std::set<std::string> Runtime::picksDrawn() const {std::set<std::string> v;if(pickState&&scenerySet)for(auto& l:pickState->lies)if(l.mesh&&scenerySet->entity(l.id))v.insert(l.id.substr(5));return v;}
 void Runtime::cue(mod::cues::Cue c){
     if(!pickState||!pickState->box)return;
     const auto me=anchorNow();if(me.pose.available&&!pickState->box->play(c,me.pose.position,mod::nowMs()))noteLimited("cue",5000,"CUE "+std::to_string(int(c))+" was not played: "+std::to_string(pickState->box->here())+" here, "+std::to_string(pickState->box->sounding())+" sounding "+pickState->box->why()+"\n");}
@@ -67,7 +68,8 @@ void Runtime::tickPicks(uint64_t now){
 // What of it the game draws: its own mesh turns there, for the nearest; and a light in it.
 void Runtime::picksWant(std::vector<mod::scenery::Want>& wants,const mod::jobs::Job* job){
     pickLamps.clear();const bool building=flyEditing&&editor&&editor->active();
-    if(!job||!mod::jobs::picksOf(*job)){if(pickState)pickState->lies.clear();return;}
+    const auto* held=building&&flyHand&&!flyHand->open()&&!flyWriting&&!editor->dragging()&&flyAim.found&&flyAim.thing.empty()?mod::pickkinds::find(flyHand->held()):nullptr;   // and what is in the hand, where it would go
+    if(!job||(!mod::jobs::picksOf(*job)&&!held)){if(pickState)pickState->lies.clear();return;}
     if(!pickState)pickState=std::make_shared<Picks>();
     auto& p=*pickState;const auto* run=jobGlue?jobGlue->runner():nullptr;const bool plays=!building&&run&&run->state()==St::Running;
     const auto eye=flyEditing?flycamView.at:anchorNow().pose.position;const double t=mod::overlay::clock();p.lies.clear();std::vector<std::pair<double,Picks::Lies>> near;unsigned i=0;
@@ -75,6 +77,7 @@ void Runtime::picksWant(std::vector<mod::scenery::Want>& wants,const mod::jobs::
         const unsigned n=i++;if(plays&&!run->picks().there(n,run->now()))continue;
         Picks::Lies l;l.at={o.spawn.at.x,o.spawn.at.z,o.spawn.at.y+o.lift*.1};const double away=std::hypot(l.at[0]-eye[0],l.at[1]-eye[1],l.at[2]-eye[2]);if(away>MeshMetres)continue;
         l.id="pick/"+o.id;l.index=n;l.kind=k->id;l.tint=unsigned(std::max(0,mod::pickkinds::tint(o.tint)));l.mesh=mod::pickart::mesh(k->id,o.worth);near.push_back({away,std::move(l)});}
+    if(held){Picks::Lies l;l.id="pick/in the hand";l.at={flyAim.at.x,flyAim.at.z,flyAim.at.y+mod::pickkinds::LiftDefault*.1};l.kind=held->id;l.mesh=mod::pickart::mesh(held->id);near.push_back({0,std::move(l)});}
     std::sort(near.begin(),near.end(),[](auto& a,auto& b){return a.first<b.first;});
     const float light=mod::lampkinds::by(mod::lightkinds::bright(mod::worldlight::now()));size_t lamps=0;
     for(auto& [away,l]:near){

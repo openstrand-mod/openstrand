@@ -3,6 +3,7 @@
 // begin with, the settings of what is chosen, and the picture made of it all (overlay.h). Pure: the draft and the hand in, a
 // scene out; the runtime gives it the game's places, and overlay_shot.cpp made-up ones.
 #include "flyedit.h"
+#include "pickkinds.h"
 #include "jobclient.h"
 #include "jobeditor.h"
 #include "overlay.h"
@@ -66,6 +67,7 @@ struct View {
     struct Builder { std::string name;overlay::Vec3 at{};double heading=0;std::vector<std::string> chosen; };
     std::vector<Builder> builders;                      // who builds along: where they look from and what they have chosen
     std::string say;bool good=false;uint64_t saidAt=0;std::string asks,typed,waiting;bool cursor=false;float cx=0,cy=0;overlay::Steps steps;
+    std::set<std::string> drawn={};                     // things to pick up whose own mesh the game draws there, by their ids ("in the hand"): the picture adds only light
 };
 class Painter {
 public:

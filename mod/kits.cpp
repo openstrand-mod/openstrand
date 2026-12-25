@@ -6,7 +6,7 @@
 namespace mod::kits {
 using json::Value;using scene::Kind;using scene::Object;
 namespace {
-constexpr Kind Kept[]={Kind::Checkpoint,Kind::Area,Kind::Enemy,Kind::Structure,Kind::Cargo,Kind::Vehicle,Kind::Weather,Kind::Force,Kind::Person,Kind::Camera};
+constexpr Kind Kept[]={Kind::Checkpoint,Kind::Area,Kind::Enemy,Kind::Structure,Kind::Cargo,Kind::Vehicle,Kind::Weather,Kind::Force,Kind::Person,Kind::Camera,Kind::Pick};
 bool kept(Kind k){for(auto x:Kept)if(x==k)return true;return false;}
 bool plain(const std::string& s,size_t most){if(s.size()>most)return false;for(unsigned char c:s)if(c<0x20||c==0x7f)return false;return true;}
 bool near(double v,double most){return std::isfinite(v)&&std::fabs(v)<=most;}

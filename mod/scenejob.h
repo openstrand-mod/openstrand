@@ -67,11 +67,13 @@ constexpr size_t PatrolMax=24;
 std::string patrol(jobs::Job&,const std::string& after,const jobs::Point& at,std::string* why=nullptr);
 std::string routeOf(const jobs::Job&,const std::string& enemy);       // the route he walks, "" none
 bool setRoute(jobs::Path&,const std::vector<jobs::Point>&);           // the points and their string; false: not a route
-// What somebody has to say is a source like a place: "p1" is that they were heard out, "p1#2" that they were given their second answer. saidBy: the condition it stands for, nullopt for
-// anything else. mustTalk: the job is done only once they were heard out. ending: 1 the job is done with it, -1 it is lost, 0 it goes on.
+// What somebody has to say is a source like a place: "p1" is that they were heard out, "p1#2" that they were given their second answer. So is something to pick up: a crystal stands for
+// all of its colour being collected (or for so many of them: enoughOf), anything else for somebody taking it. saidBy: the condition it stands for, nullopt for anything else. mustTalk: the job is done only once they were heard out. ending: 1 the job is done with it, -1 it is lost, 0 it goes on.
 std::optional<jobs::When> saidBy(const jobs::Job&,const std::string& source);
 // SOURCE (a place, enemies, "p1", "p1#2") brings these enemies, moves this piece or shows this camera now.
 bool brings(const jobs::Job&,const std::string& source,const std::string& id);
+unsigned enoughOf(const jobs::Job&,const std::string& tint);void setEnoughOf(jobs::Job&,const std::string& tint,unsigned n);   // how many crystals of that colour are enough for what follows, 0 all of them
+std::optional<unsigned> toCollect(const jobs::Job&,std::string* tint=nullptr);bool setToCollect(jobs::Job&,std::optional<unsigned> n,const std::string& tint);   // how many crystals the job is done with (0 all), of which colour; nullopt: none has to be
 bool mustTalk(const jobs::Job&,const std::string& person);
 bool setMustTalk(jobs::Job&,const std::string& person,bool on);
 int ending(const jobs::Job&,const std::string& source);

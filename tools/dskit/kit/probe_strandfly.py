@@ -724,6 +724,32 @@ def film(p):
     for n in range(4): p.sleep(1.1); p.shot(f'film-camp{n}')
     p.observe('and back', 12, show, until=r'^FILM over', offset=at); p.sleep(1); p.shot('film-after'); job('stopped', 'back'); job('closed', 'close')
 
+def picks(p):
+    """Things to pick up: one of each and the crystals' colours seen while building, their rows and their shelf; then played: collected, a leap, quicker, unhurt, blood, large, and what follows once all are collected."""
+    import re
+    show = r'^(STRANDBOX|PICKS|CUE|SCENERY|JOB|LAMP|GIANT|WILD|GODMODE|FLYCAM made) '; x, y = 1145, 284
+    fly = lambda what, *line, expect=r'^FLYCAM ': p.command(what, 'puppet.flycam', [str(v) for v in line], expect, capture=show, kind='native', stop=False)
+    job = lambda what, *line, expect=r'^STRANDBOX ': p.command(what, 'puppet.job', ['edit', *[str(v) for v in line]], expect, capture=show, kind='native', stop=False)
+    wild = lambda what, *line, expect=r'^WILD ': p.command(what, 'puppet.wild', [str(v) for v in line], expect, capture=show, kind='native', stop=False)
+    p.ride('goto', *OUTDOORS); job('a new draft', 'new', expect=r'^STRANDBOX new')
+    p.pad('F6', 'key F6 250', 'wait 2500', 'press B 120', 'wait 500', expect=r'^STRANDBOX flying', capture=show, stop=True)
+    kinds = ('crystal', 'leap', 'speed', 'shield', 'blood', 'giant', 'surprise'); ground = 148.6; at = {}
+    for i, k in enumerate(kinds): at[k] = (x - 10.5 + 3.5 * i, y); job(k, 'put', 'pick:' + k, at[k][0], ground, y, expect=r'placed pick:' + k)
+    for i, tint in enumerate(('gold', 'blue', 'green', 'red', 'violet', 'white')): job(tint, 'put', 'pick:crystal', x - 9 + 3.5 * i, ground, y - 9, expect=r'placed pick:crystal'); job(tint, 'set', 'tint', tint)
+    job('the dear one', 'put', 'pick:crystal', x, ground, y - 16, expect=r'placed pick:crystal'); job('in its colour', 'set', 'tint', 'gold'); job('nothing chosen', 'sel', 'none')
+    p.sleep(4); fly('before them', 'goto', x, y + 9, 151.4, 180, 11); p.sleep(3); p.shot('picks-row'); p.sleep(.8); p.shot('picks-row2'); fly('near', 'goto', at['speed'][0] + .5, y + 3.4, 150.2, 180, 6); p.sleep(2); p.shot('picks-near')
+    job('the first crystal chosen', 'sel', 'o1'); p.sleep(1); p.shot('picks-rows'); job('nothing chosen', 'sel', 'none'); p.pad('their shelf', 'press BACK 120', 'wait 700', 'press RB 120', 'wait 250', 'press RB 120', 'wait 250', 'press RB 120', 'wait 700'); p.shot('picks-shelf'); p.pad('closed', 'press B 120', 'wait 600')
+    p.pad('the rules', 'press UP 120', 'wait 900'); p.shot('picks-rules'); p.pad('closed', 'press B 120', 'wait 500')
+    mark = p.mark(); p.pad('played', 'press START 150', 'wait 14000', expect=r'^JOB state held -> running', capture=show, stop=True); p.shot('picks-start')
+    def go(k, what=None):
+        spot = at.get(k, k); offset = p.mark(); p.ride('goto', f'{spot[0]:.2f}', f'{spot[1]:.2f}', f'{ground + .4:.2f}'); p.observe(what or k, 6, show, until=r'^PICKS he has', offset=offset, bad=None); return offset
+    go('crystal'); p.shot('picks-one'); wild('watched', 'trace', 9000); go('speed'); p.shot('picks-quick'); p.pad('he runs', 'hold LS 0 1 2600', 'wait 300'); p.shot('picks-runs')
+    go('shield'); p.command('nothing hurts him', 'puppet.cargo', ['godmode', 'state'], r'^GODMODE', capture=show, stop=False); p.shot('picks-shield'); go('blood')
+    go('leap'); p.sleep(.6); wild('a leap', 'press', 900, 200, -28); p.sleep(1.6); p.shot('picks-leaps'); p.sleep(5); go('giant'); p.sleep(2.4); p.shot('picks-giant'); p.pad('he walks', 'hold LS 0 1 2200', 'wait 200'); p.shot('picks-giant2'); go('surprise'); p.shot('picks-surprise'); p.sleep(12)
+    for i in range(6): go((x - 9 + 3.5 * i, y - 9), f'crystal {i + 2}')
+    p.shot('picks-seven'); offset = p.mark(); p.ride('goto', f'{x:.2f}', f'{y - 16:.2f}', f'{ground + .4:.2f}'); p.observe('all of them: done', 10, show, until=r'^JOB state running -> finished', offset=offset); p.sleep(2.5); p.shot('picks-done')
+    print('PICKS', re.findall(r'^PICKS .*', p.log()[mark:], re.M)[-20:]); print('CUE', re.findall(r'^CUE .*', p.log()[mark:], re.M)[-10:]); job('stopped', 'back')
+
 def moving(p):
     """The shelf Moving: everything on it made on its own and looked at from the side three times, a moment apart, so that one sees it move (STRANDFLY_CARDS=gate,sweeper: only these)."""
     import os, re
@@ -1124,6 +1150,7 @@ STEPS = [('clear', 'native', 'the game\'s HUD gone while he builds, its notices 
          ('songs', 'native', 'the songs, heard in the catalogue, placed, and played with the job', songs),
          ('light', 'native', 'the light of a job: seen on its card, taken, played in, and gone with the job', light),
          ('night', 'native', 'a whole job at night: lamps that shine while it is built and while it is played', night),
+         ('picks', 'native', 'things to pick up: seen while building, then played', picks),
          ('course', 'native', 'the obstacle course: placed, seen moving from the air, and played: he rides up with the lift', course),
          ('whole', 'native', 'a ready job as a whole (STRANDFLY_JOB, start:raid unless said), from the air, from one end and from its middle', whole),
          ('talk', 'native', 'a favour: somebody asks, he answers, and what waits for him is another thing with every answer', talk),

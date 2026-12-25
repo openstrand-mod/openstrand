@@ -545,7 +545,7 @@ bool flycamAllowed(Runtime& r){return r.inWorldNow()&&!(r.cache.local.flags&(ds:
         const auto* k=mod::creator::find(id);flySay=refused?"Some of it could not be placed here":(any?"\""+editor->draft().name+"\"":k?k->name:id)+(mod::creator::together(id)?" placed: turn it, move it, or place another":" placed: change anything, or press play");flyGood=!refused;flySaidAt=now;flySayUntil=now+5000;
     }
     mod::creator::View Runtime::flyView(){
-        mod::creator::View v;v.deeds=flyDeeds;v.editor=editor.get();v.hand=flyHand.get();v.aim=flyAim;v.pad=flyPadUsed;v.eye=flycamView.at;const auto look=mod::flycam::forward(flycamView);v.heading=std::atan2(double(look[0]),double(look[1]))*180/3.14159265358979;
+        mod::creator::View v;v.deeds=flyDeeds;v.drawn=picksDrawn();v.editor=editor.get();v.hand=flyHand.get();v.aim=flyAim;v.pad=flyPadUsed;v.eye=flycamView.at;const auto look=mod::flycam::forward(flycamView);v.heading=std::atan2(double(look[0]),double(look[1]))*180/3.14159265358979;
         v.seen.chosen=editor->selected().size();v.seen.enemies=editor->chosenEnemies();v.seen.row=editor->canRow();if(v.seen.chosen)v.seen.first=editor->selected().front();
         if(v.seen.chosen>1){std::string g;v.seen.grouped=true;for(auto& o:editor->things())if(std::find(editor->selected().begin(),editor->selected().end(),o.id)!=editor->selected().end()){if(o.group.empty()||(!g.empty()&&g!=o.group))v.seen.grouped=false;g=o.group;}}
         for(auto& r:mod::creator::settings(*editor))v.seen.settings.push_back({r.less,r.more,r.write});
@@ -619,7 +619,7 @@ bool flycamAllowed(Runtime& r){return r.inWorldNow()&&!(r.cache.local.flags&(ds:
             const double x=o.at.x-flyAim.from.x,y=o.at.y+o.lift*.1-flyAim.from.y,z=o.at.z-flyAim.from.z,along=x*look[0]+z*look[1]+y*look[2],off=std::sqrt(std::max(0.,x*x+y*y+z*z-along*along));
             if(along>0&&along<1500&&off<=std::max(double(o.radius)*.6,along*.02)&&(flyAim.thing.empty()||along<best)){best=along;flyAim.thing=o.id;}}}
         // A thing behind the hill is not pointed at.
-        if(a.found&&!flyAim.thing.empty()){const auto& o=*s.find(flyAim.thing);auto t=o.at;if(o.asset==mod::scene::Gate)t.y+=o.lift*.1;
+        if(a.found&&!flyAim.thing.empty()){const auto& o=*s.find(flyAim.thing);auto t=o.at;if(o.asset==mod::scene::Gate||o.kind==mod::scene::Kind::Pick)t.y+=o.lift*.1;
             if(std::hypot(t.x-flyAim.from.x,t.y-flyAim.from.y,t.z-flyAim.from.z)>a.distance+15+(mod::scenerykinds::is(o.asset)?o.radius:0))flyAim.thing.clear();}
         if(const auto* o=flyAim.thing.empty()?nullptr:s.find(flyAim.thing))flyAim.stays=o->kind==mod::scene::Kind::Camera;
         if(mod::creator::whole(flyHand->item())||mod::creator::together(flyHand->item()))flyAim.thing.clear();   // a whole job or scene goes where the view points, whatever stands there
@@ -627,7 +627,7 @@ bool flycamAllowed(Runtime& r){return r.inWorldNow()&&!(r.cache.local.flags&(ds:
         // Between a place (an area, a checkpoint) and an enemy, whichever is chosen: what the link button would do.
         if(seen.chosen&&!flyAim.thing.empty()){using K=mod::scene::Kind;const auto* a1=s.find(editor->selected().front());const auto* a2=s.find(flyAim.thing);
             // A place, or somebody who has something to say: with one answer of theirs while that is what is set.
-            const auto speaks=[&](const std::string& id){const auto* p=mod::jobs::personOf(editor->draft(),id);return p&&p->talk.any();};auto place=[&](const mod::scene::Object* x){return x->kind==K::Area||x->kind==K::Checkpoint||(x->kind==K::Person&&speaks(x->id));};
+            const auto speaks=[&](const std::string& id){const auto* p=mod::jobs::personOf(editor->draft(),id);return p&&p->talk.any();};auto place=[&](const mod::scene::Object* x){return x->kind==K::Area||x->kind==K::Checkpoint||(x->kind==K::Person&&speaks(x->id))||x->kind==K::Pick;};
             const auto off=[&](const mod::scene::Object* from,const mod::scene::Object* to){if(mod::scenejob::brings(editor->draft(),editor->heeded(from->id),to->id))flyAim.link=mod::flyedit::Link::Off;};
             const bool both=a1&&a2&&a1->kind==K::Enemy&&a2->kind==K::Enemy&&a1->id!=a2->id;   // the one pointed at comes once the chosen one is beaten
             if(a1&&a2&&(both||(place(a1)&&a2->kind==K::Enemy)||(place(a2)&&a1->kind==K::Enemy))){

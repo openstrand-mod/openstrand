@@ -19,6 +19,7 @@ puppet::Transform compose(const puppet::Transform& a,const puppet::Transform& b)
     puppet::Transform t=a;for(size_t i=0;i<3;++i){t.position[i]=a.position[i];for(size_t k=0;k<3;++k)t.position[i]+=b.position[k]*double(a.rotation[3*k+i]);}
     for(size_t r=0;r<3;++r)for(size_t i=0;i<3;++i){double v=0;for(size_t k=0;k<3;++k)v+=double(b.rotation[3*r+k])*double(a.rotation[3*k+i]);t.rotation[3*r+i]=float(v);}
     return t;}
+double scaleOf(const puppet::Transform& t){return std::sqrt(double(t.rotation[6])*t.rotation[6]+double(t.rotation[7])*t.rotation[7]+double(t.rotation[8])*t.rotation[8]);}
 bool identity(const puppet::Transform& t){
     for(double v:t.position)if(!(std::fabs(v)<1e-3))return false;
     for(size_t i=0;i<9;++i)if(!(std::fabs(t.rotation[i]-(i%4?0.f:1.f))<1e-4f))return false;
@@ -74,8 +75,11 @@ void Set::step(const std::vector<Want>& wants,const std::array<double,3>& focus,
             else if(p.token){
                 if(w->second->moving){++i;continue;}                                    // one that never rests comes where it was asked for, and is put where it is by then
                 drop(p,"moved on its way",now,log);p.at=now;}                            // asked for again at the new place, below
-            const bool still=p.entity&&!p.want.soft&&!w->second->moving;if(still)touched(p.want,now);
-            p.want.at=w->second->at;p.want.box=w->second->box;if(still)touched(p.want,now);}
+            const bool still=p.entity&&!p.want.soft&&!w->second->moving,grown=std::fabs(scaleOf(p.want.at)-scaleOf(w->second->at))>1e-3;if(still)touched(p.want,now);
+            p.want.at=w->second->at;
+            // The game moves a part by what its entity did and keeps its size: one that is larger now is put there anew.
+            if(grown&&p.entity){const auto f=files_.find(p.want.location);if(api_.settle&&f!=files_.end())api_.settle(p.entity,f->second.token);if(api_.far)api_.far(p.entity,float(scaleOf(p.want.at)));}
+            p.want.box=w->second->box;if(still)touched(p.want,now);}
         if(w->second->soft!=p.want.soft){p.want.soft=w->second->soft;if(p.entity){api_.soft(p.entity,p.want.soft);touched(p.want,now);}}
         ++i;}
     for(auto& [id,w]:by){
@@ -109,7 +113,8 @@ void Set::step(const std::vector<Want>& wants,const std::array<double,3>& focus,
         if(s==entityspawn::Poll::Loading){if(now>=p.at+EntityMs){lost("its entity did not come within "+std::to_string(EntityMs/1000)+" s");continue;}++i;continue;}
         Filled f;const std::string why=api_.fill(e,file->second.token,f);
         if(!why.empty()){const Want w=p.want;api_.end(p.token,e);fail(w,why,now,log);i=pieces_.erase(i);continue;}
-        p.entity=e;failed_.erase(i->first);if(p.want.soft)api_.soft(e,true);else touched(p.want,now);
+        p.entity=e;failed_.erase(i->first);if(api_.far&&std::fabs(scaleOf(p.want.at)-1)>1e-3)api_.far(e,float(scaleOf(p.want.at)));
+        if(p.want.soft)api_.soft(e,true);else touched(p.want,now);
         if(log)log("SCENERY "+i->first+" stands: "+key+", "+std::to_string(f.meshes)+" mesh(es), "+std::to_string(f.inWorld)+" of "+std::to_string(f.bodies)+" bodies solid"+(f.shifted?f.shifted<0?", a shifted part of it could not be put right":", "+std::to_string(f.shifted)+" part(s) put right":"")+"\n");
         ++i;}
     size_t places=0;for(auto i=ground_.begin();i!=ground_.end();)if(now>=i->second.due){for(auto& b:i->second.boxes){api_.changed(b);++places;}i=ground_.erase(i);}else ++i;
@@ -212,6 +217,9 @@ Api nativeApi(discovery::Sampler& s,std::function<uint64_t()> porter,std::functi
         if(!stands(e))return false;
         alignas(16) puppet::Transform at=t;reinterpret_cast<void(*)(uint64_t,const void*,uint8_t,uint8_t)>(sp->base+TeleportFn)(e,&at,0,0);return true;};   // as given: not put on the ground
     a.settle=[stands,prefab,putRight](uint64_t e,uint64_t f){std::string why;if(stands(e))if(const uint64_t p=prefab(f,why))putRight(e,p,true);};
+    a.far=[sp,q,stands,count](uint64_t e,float times){
+        const int n=stands(e)?count(e+Meshes):0;uint64_t list=0;if(n<=0||!q(e+MeshArray,list)||!(times>0)||times>1000)return;
+        for(int i=0;i<n;++i){uint64_t m=0,vt=0;float had=0;if(q(list+8*uint64_t(i),m)&&q(m,vt)&&(vt==sp->base+MeshVtable||vt==sp->base+DsMeshVtable)&&sp->read(m+MeshFar,&had,4)&&std::isfinite(had)&&had>0&&had<=1000){const float to=std::max(1.f,times);*reinterpret_cast<float*>(m+MeshFar)=to;}}};
     // As the game does with an invisible one: its bodies stay where they are, on the layer nothing meets, and get their own back.
     a.soft=[sp,q,stands,count](uint64_t e,bool on){
         const int n=stands(e)?count(e+Bodies):0,m=n?count(e+Layers):0;uint64_t list=0,layers=0;

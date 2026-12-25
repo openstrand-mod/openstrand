@@ -49,7 +49,17 @@ std::string patrol(jobs::Job& j,const std::string& after,const jobs::Point& at,s
         return id+"."+std::to_string(place);}
     return no("there is no such route");
 }
+unsigned enoughOf(const jobs::Job& j,const std::string& tint){for(auto& t:j.triggers){if(t.when.kind==jobs::WhenKind::Crystals&&t.when.ref==tint)return t.when.cases;for(auto& w:t.also)if(w.kind==jobs::WhenKind::Crystals&&w.ref==tint)return w.cases;}return 0;}
+void setEnoughOf(jobs::Job& j,const std::string& tint,unsigned n){const auto set=[&](jobs::When& w){if(w.kind==jobs::WhenKind::Crystals&&w.ref==tint)w.cases=n;};for(auto& t:j.triggers){set(t.when);for(auto& w:t.also)set(w);}}
+std::optional<unsigned> toCollect(const jobs::Job& j,std::string* tint){if(!j.stages.empty())for(auto& o:j.stages[0].objectives)if(o.kind==jobs::ObjectiveKind::Collect){if(tint)*tint=o.to;return o.cases;}return std::nullopt;}
+bool setToCollect(jobs::Job& j,std::optional<unsigned> n,const std::string& tint){
+    if(j.stages.empty()||!jobs::crystalsOf(j,tint))return false;
+    auto& l=j.stages[0].objectives;l.erase(std::remove_if(l.begin(),l.end(),[](const jobs::Objective& o){return o.kind==jobs::ObjectiveKind::Collect;}),l.end());
+    if(!n)return true;
+    if(l.size()>=jobs::ObjectivesMax)return false;
+    jobs::Objective o;o.kind=jobs::ObjectiveKind::Collect;o.to=tint;o.cases=*n;l.push_back(o);return true;}
 std::optional<jobs::When> saidBy(const jobs::Job& j,const std::string& source){
+    for(auto& o:j.objects)if(!o.pick.empty()&&o.id==source){jobs::When w;if(o.tint.empty()){w.kind=jobs::WhenKind::Picked;w.ref=o.id;}else{w.kind=jobs::WhenKind::Crystals;w.ref=o.tint;w.cases=enoughOf(j,o.tint);}return w;}
     const auto at=source.find('#');const auto id=source.substr(0,at);const auto* p=jobs::personOf(j,id);if(!p||!p->talk.any())return std::nullopt;
     jobs::When w;w.kind=jobs::WhenKind::Talk;w.ref=id;if(at!=std::string::npos)w.answer=unsigned(std::max(0,std::atoi(source.c_str()+at+1)));if(w.answer>p->talk.answers.size())return std::nullopt;
     return w;}
@@ -77,7 +87,7 @@ bool setMessage(jobs::Job& j,const std::string& area,const std::string& text){
     if(text.empty())return true;
     std::set<std::string> ids;for(auto& x:j.triggers)ids.insert(x.id);
     jobs::Trigger t;for(unsigned k=1;t.id.empty();++k)if(!ids.count("t"+std::to_string(k)+scene::tail()))t.id="t"+std::to_string(k)+scene::tail();
-    if(said){t.when=*said;t.once=false;t.every=jobs::EveryMin;}else{t.when.kind=jobs::WhenKind::Enter;t.when.ref=area;}   // each time they are told so
+    if(said){t.when=*said;if(said->kind==jobs::WhenKind::Talk){t.once=false;t.every=jobs::EveryMin;}}else{t.when.kind=jobs::WhenKind::Enter;t.when.ref=area;}   // each time they are told so
     t.who=jobs::Who::Each;                                                   // each player reads it when he gets there
     jobs::Action a;a.kind=jobs::ActionKind::Message;a.text=text;t.actions.push_back(a);j.triggers.push_back(t);return true;
 }
@@ -107,6 +117,8 @@ std::vector<scene::Object> objects(const jobs::Job& j){
             continue;}
         if(!e.person.empty()){auto& b=add(Kind::Person,e.id,e.spawn.at,1,e.name);b.asset=e.person;b.group=e.group;b.yaw=float(e.yaw);b.lift=e.lift;writePerson(b.options,e);continue;}
         if(e.camera){auto& b=add(Kind::Camera,e.id,e.spawn.at,1,e.name);b.asset=shotkinds::Asset;b.group=e.group;b.yaw=float(e.yaw);b.tilt=e.tilt;b.options=std::map<std::string,std::string>{{"seconds",std::to_string(e.shot.seconds)},{"glides",e.shot.move},{"lens",e.shot.lens},{"words",e.shot.text}};continue;}
+        if(!e.pick.empty()){auto& b=add(Kind::Pick,e.id,e.spawn.at,1,e.name);b.asset=e.pick;b.group=e.group;b.lift=e.lift;if(const auto* k=pickkinds::find(e.pick);k&&e.back!=k->back)b.options["returns"]=std::to_string(e.back);
+            if(!e.tint.empty()){if(e.worth!=pickkinds::WorthDefault){b.options["worth"]=std::to_string(e.worth);}if(e.tint!=pickkinds::Tints[0].id)b.options["tint"]=e.tint;}else if(e.first)b.options["first"]="1";continue;}
         if(!e.force.empty()){auto& b=add(Kind::Force,e.id,e.spawn.at,e.spawn.spread,e.name);b.asset=e.force;b.group=e.group;b.yaw=float(e.yaw);b.tilt=e.tilt;b.options["strength"]=std::to_string(e.strength);continue;}
         if(!e.weather.empty()){auto& b=add(Kind::Weather,e.id,e.spawn.at,e.spawn.spread,e.name);b.asset=e.weather;b.group=e.group;continue;}
         if(!e.cargo.empty()){auto& b=add(Kind::Cargo,e.id,e.spawn.at,1,e.name);b.asset=e.cargo;b.group=e.group;if(cargokinds::own(e.cargo)){b.count=e.spawn.count;if(e.back)b.options["refill"]=std::to_string(e.back);}continue;}
@@ -123,6 +135,10 @@ bool films(const jobs::Job& j,const std::string& id){for(auto& o:j.objects)if(o.
 void prune(jobs::Job& j,std::vector<std::string>* removed){
     using O=jobs::ObjectiveKind;using W=jobs::WhenKind;using A=jobs::ActionKind;
     auto say=[&](const std::string& s){if(removed)removed->push_back(s);};
+    // More crystals than there are now can only be had where they come back: then all of them.
+    const auto fewer=[&](const std::string& tint,unsigned& n){bool back=false;for(auto& o:j.objects)back|=!o.tint.empty()&&o.back&&(tint==pickkinds::Any||o.tint==tint);if(!back&&n>=jobs::crystalsOf(j,tint))n=0;};
+    for(auto& t:j.triggers){if(t.when.kind==W::Crystals)fewer(t.when.ref,t.when.cases);for(auto& w:t.also)if(w.kind==W::Crystals)fewer(w.ref,w.cases);}
+    for(auto& s:j.stages)for(auto& o:s.objectives)if(o.kind==O::Collect)fewer(o.to,o.cases);
     for(bool again=true;again;){again=false;
         // Triggers first: what sets them off, then what they do.
         for(size_t i=0;i<j.triggers.size();){auto& t=j.triggers[i];bool gone=false;
@@ -131,6 +147,8 @@ void prune(jobs::Job& j,std::vector<std::string>* removed){
                 if(w.kind==W::Checkpoint)return !has(j.checkpoints,w.ref);
                 if(w.kind==W::StageStart||w.kind==W::StageEnd)return !has(j.stages,w.ref);
                 if(w.kind==W::Talk){const auto* p=jobs::personOf(j,w.ref);return !p||!p->talk.any()||w.answer>p->talk.answers.size();}
+                if(w.kind==W::Picked)return jobs::pickIndex(j,w.ref)<0;
+                if(w.kind==W::Crystals)return !jobs::crystalsOf(j,w.ref);
                 if(w.kind==W::Cleared){for(auto& x:j.triggers)if(x.id==w.ref)for(auto& a:x.actions)if(a.kind==A::Spawn)return false;return true;}
                 return false;};
             // Of several conditions the others stay.
@@ -154,6 +172,7 @@ void prune(jobs::Job& j,std::vector<std::string>* removed){
                 switch(o.kind){case O::Reach:return o.checkpoints.empty();case O::Follow:return !j.line;case O::Deliver:return o.to=="finish"?!j.finish:!has(j.checkpoints,o.to);
                     case O::Survive:return !o.area.empty()&&!has(j.areas,o.area);case O::Hold:return !has(j.areas,o.area);
                     case O::Talk:{const auto* p=jobs::personOf(j,o.to);return !p||!p->talk.any();}
+                    case O::Collect:return !jobs::crystalsOf(j,o.to);
                     case O::Defeat:{for(auto& t:j.triggers)if(t.id==o.trigger)for(auto& a:t.actions)if(a.kind==A::Spawn||a.kind==A::BossTrap||a.kind==A::Arena)return false;return true;}
                     default:return false;}}),s.objectives.end());
             if(s.objectives.size()!=before){again=true;say("part of stage "+s.id);}}
@@ -180,7 +199,7 @@ const jobs::Trigger* named(const jobs::Job& j,const std::string& id){for(auto& t
 bool byPlace(const jobs::When& w){return w.kind==jobs::WhenKind::Enter||w.kind==jobs::WhenKind::Checkpoint;}
 bool isFrom(const jobs::Job& j,const jobs::When& w,const std::string& source){   // SOURCE, an area, a checkpoint, enemies or what somebody was told, makes this true
     if(byPlace(w))return w.ref==source;
-    if(w.kind==jobs::WhenKind::Talk){const auto s=saidBy(j,source);return s&&s->ref==w.ref&&s->answer==w.answer;}
+    if(w.kind==jobs::WhenKind::Talk||w.kind==jobs::WhenKind::Picked||w.kind==jobs::WhenKind::Crystals){const auto s=saidBy(j,source);return s&&s->kind==w.kind&&s->ref==w.ref&&s->answer==w.answer;}
     const auto* t=w.kind==jobs::WhenKind::Cleared?named(j,w.ref):nullptr;return t&&places(*t,source);}
 std::string freshId(const jobs::Job& j){for(unsigned k=1;;++k){const auto id="t"+std::to_string(k)+scene::tail();if(!named(j,id))return id;}}
 void without(jobs::Job& j,size_t i,const std::string& enemy){auto& l=j.triggers[i].actions;l.erase(std::remove_if(l.begin(),l.end(),[&](const jobs::Action& a){return a.kind==jobs::ActionKind::Spawn&&a.object==enemy;}),l.end());}
@@ -199,10 +218,11 @@ std::vector<std::string> companions(const jobs::Job& j,const std::string& enemy)
 void bring(const jobs::Job& j,jobs::Trigger& t,const std::vector<std::string>& ids){
     t.pick=ids.size()>1;for(auto& id:ids)for(auto& o:j.objects)if(o.id==id){auto a=o.spawn;a.object=id;a.where=jobs::Where::Self;t.actions.push_back(a);}}
 }
+namespace { std::string firstOf(const jobs::Job& j,const jobs::When& w){if(w.kind!=jobs::WhenKind::Crystals)return w.ref;for(auto& o:j.objects)if(!o.tint.empty()&&(w.ref==pickkinds::Any||o.tint==w.ref))return o.id;return {};} }   // of crystals of a colour the first stands for all
 std::vector<std::pair<std::string,std::string>> links(const jobs::Job& j){
     std::vector<std::pair<std::string,std::string>> v;
     for(auto& t:j.triggers)for(auto& a:t.actions)if((a.kind==jobs::ActionKind::Spawn||a.kind==jobs::ActionKind::Move||a.kind==jobs::ActionKind::Show)&&!a.object.empty())for(auto& w:conditions(t)){
-        if(byPlace(w)||w.kind==jobs::WhenKind::Talk)v.push_back({w.ref,a.object});
+        if(byPlace(w)||w.kind==jobs::WhenKind::Talk||w.kind==jobs::WhenKind::Picked||w.kind==jobs::WhenKind::Crystals)v.push_back({firstOf(j,w),a.object});
         else if(const auto* x=w.kind==jobs::WhenKind::Cleared?named(j,w.ref):nullptr)for(auto& f:x->actions)if(f.kind==jobs::ActionKind::Spawn&&!f.object.empty())v.push_back({f.object,a.object});}
     return v;}
 namespace {
@@ -240,7 +260,7 @@ bool goal(jobs::Job& j,const std::string& enemy,bool on){
 // What tells a piece of scenery to move has a trigger of its own, for all the pieces it tells. An area does so each time somebody walks in; a checkpoint and enemies once.
 std::vector<std::string> tellers(const jobs::Job& j,const std::string& piece){
     std::vector<std::string> v;for(auto& t:j.triggers)for(auto& a:t.actions)if((a.kind==jobs::ActionKind::Move||a.kind==jobs::ActionKind::Show)&&a.object==piece){
-        if(byPlace(t.when)||t.when.kind==jobs::WhenKind::Talk)v.push_back(t.when.ref);else if(const auto* x=t.when.kind==jobs::WhenKind::Cleared?named(j,t.when.ref):nullptr){for(auto& f:x->actions)if(f.kind==jobs::ActionKind::Spawn&&!f.object.empty()){v.push_back(f.object);break;}}}
+        if(byPlace(t.when)||t.when.kind==jobs::WhenKind::Talk||t.when.kind==jobs::WhenKind::Picked||t.when.kind==jobs::WhenKind::Crystals)v.push_back(firstOf(j,t.when));else if(const auto* x=t.when.kind==jobs::WhenKind::Cleared?named(j,t.when.ref):nullptr){for(auto& f:x->actions)if(f.kind==jobs::ActionKind::Spawn&&!f.object.empty()){v.push_back(f.object);break;}}}
     return v;}
 std::optional<bool> tell(jobs::Job& j,const std::string& source,const std::string& piece){
     const bool area=has(j.areas,source),cp=has(j.checkpoints,source);const auto said=saidBy(j,source);bool enemies=false;for(auto& o:j.objects)enemies|=!o.fixed()&&o.id==source;
@@ -255,7 +275,8 @@ std::optional<bool> tell(jobs::Job& j,const std::string& source,const std::strin
     jobs::Trigger t;t.id=freshId(j);if(said)t.when=*said;else{t.when.kind=area?jobs::WhenKind::Enter:cp?jobs::WhenKind::Checkpoint:jobs::WhenKind::Cleared;t.when.ref=source;}
     if(enemies){for(auto& x:j.triggers)if(places(x,source)){t.when.ref=x.id;break;}if(t.when.ref==source)return std::nullopt;}
     // A picture is for whoever gets there himself, once; what somebody was told, for whoever they told it.
-    if(film){t.who=said?jobs::Who::First:jobs::Who::Each;}else if(area||said){t.once=false;t.every=1;}
+    const bool told=said&&said->kind==jobs::WhenKind::Talk,taken=said&&said->kind==jobs::WhenKind::Picked;
+    if(film){t.who=told?jobs::Who::First:jobs::Who::Each;}else if(area||told||taken){t.once=false;t.every=1;}
     t.actions.push_back(a);j.triggers.push_back(t);jobs::expand(j);return true;}
 bool brings(const jobs::Job& j,const std::string& source,const std::string& id){
     for(auto& t:j.triggers)for(auto& a:t.actions)if((a.kind==jobs::ActionKind::Spawn||a.kind==jobs::ActionKind::Move||a.kind==jobs::ActionKind::Show)&&a.object==id)for(auto& w:conditions(t))if(isFrom(j,w,source))return true;
@@ -294,7 +315,7 @@ bool at(const jobs::Job& j,const jobs::Trigger& t,const std::string& source){
     bool back=!t.actions.empty();for(auto& a:t.actions)back&=a.kind==jobs::ActionKind::Back;
     if((!t.once&&t.when.kind!=jobs::WhenKind::Talk&&!back)||!t.also.empty())return false;
     if(source.empty())return t.when.kind==jobs::WhenKind::StageStart&&!j.stages.empty()&&t.when.ref==j.stages[0].id;
-    return (byPlace(t.when)||t.when.kind==jobs::WhenKind::Talk)&&isFrom(j,t.when,source);}
+    return (byPlace(t.when)||t.when.kind==jobs::WhenKind::Talk||t.when.kind==jobs::WhenKind::Picked||t.when.kind==jobs::WhenKind::Crystals)&&isFrom(j,t.when,source);}
 }
 std::optional<jobs::Job> only(const jobs::Job& whole,const std::vector<std::string>& enemies,const jobs::Point& from){
     jobs::Job j=whole;std::vector<std::string> ids;
@@ -321,7 +342,7 @@ bool setAt(jobs::Job& j,const std::string& source,jobs::ActionKind kind,const jo
             l.erase(l.begin()+long(k));if(l.empty())j.triggers.erase(j.triggers.begin()+long(i));return true;}}
     if(!what)return true;
     if(j.triggers.size()>=jobs::TriggersMax)return false;
-    jobs::Trigger t;t.id=freshId(j);t.when.kind=source.empty()?jobs::WhenKind::StageStart:area?jobs::WhenKind::Enter:jobs::WhenKind::Checkpoint;t.when.ref=source.empty()?j.stages[0].id:source;if(said){t.when=*said;t.once=false;t.every=jobs::EveryMin;}
+    jobs::Trigger t;t.id=freshId(j);t.when.kind=source.empty()?jobs::WhenKind::StageStart:area?jobs::WhenKind::Enter:jobs::WhenKind::Checkpoint;t.when.ref=source.empty()?j.stages[0].id:source;if(said){t.when=*said;if(said->kind==jobs::WhenKind::Talk){t.once=false;t.every=jobs::EveryMin;}}
     t.who=jobs::Who::Each;t.actions.push_back(*what);j.triggers.push_back(t);return true;}
 const jobs::Action* actionAt(const jobs::Job& j,const std::string& source,jobs::ActionKind kind){for(auto& t:j.triggers)if(at(j,t,source))for(auto& a:t.actions)if(a.kind==kind)return &a;return nullptr;}
 }
@@ -448,6 +469,13 @@ jobs::Job compose(const jobs::Job& given,const std::vector<scene::Object>& l,std
             if(shotkinds::move(get("glides"))>=0)e.shot.move=get("glides");
             if(shotkinds::lens(get("lens"))>=0)e.shot.lens=get("lens");
             e.shot.text=get("words");j.objects.push_back(e);break;}
+        case Kind::Pick:{const auto* k=pickkinds::find(o.asset);if(!k)break;
+            jobs::Object e;e.id=o.id;e.name=o.name;e.group=o.group;e.pick=k->name;e.spawn.at=o.at;e.lift=std::clamp(o.lift,0,pickkinds::LiftMax);const auto get=[&](const char* q)->const std::string*{const auto i=o.options.find(q);return i==o.options.end()?nullptr:&i->second;};
+            e.back=k->back;if(const auto* v=get("returns")){const int n=std::atoi(v->c_str());e.back=n<=0?0:unsigned(std::clamp(n,int(pickkinds::BackMin),int(pickkinds::BackMax)));}
+            if(k->id==pickkinds::Id::Crystal){e.worth=pickkinds::WorthDefault;if(const auto* v=get("worth"))e.worth=unsigned(std::clamp(std::atoi(v->c_str()),int(pickkinds::WorthMin),int(pickkinds::WorthMax)));
+                const auto* t=get("tint");e.tint=t&&pickkinds::tint(*t)>=0?*t:std::string(pickkinds::Tints[0].id);}
+            else if(const auto* v=get("first"))e.first=*v=="1";
+            j.objects.push_back(e);break;}
         case Kind::Person:{if(!jobs::characterKnown(o.asset))break;
             jobs::Object e;e.id=o.id;e.name=o.name;e.group=o.group;e.person=o.asset;e.spawn.at=o.at;e.yaw=unsigned(std::lround(o.yaw))%360;e.lift=o.lift;readPerson(e,o.options);j.objects.push_back(e);break;}
         case Kind::Vehicle:{if(!vehiclekinds::find(o.asset))break;

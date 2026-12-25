@@ -29,7 +29,7 @@ constexpr uint64_t EntityVtable=0x3cf9868,PrefabVtable=0x3ba7970,DsPrefabVtable=
     PhysicsWorld=0x578c140,PhysicsWorldVtable=0x3bdb328;
 constexpr uint64_t PrefabCollection=0x20,HeldPrefab=0x330,Meshes=0x338,MeshArray=0x340,Bodies=0x348,BodyArray=0x350,BodyIndex=0x70,Layers=0x358,LayerArray=0x360,BodyVtable=0x3bdde88,SetLayerSlot=0x68,SetLayer=0x1c46690;
 // Of the prefab's own objects, and what puts a mesh or a body somewhere else.
-constexpr uint64_t MeshVtable=0x3bbcf28,DsMeshVtable=0x3e20448,AnimatedMeshVtable=0x3bab6e8,TriggerVtable=0x3bd7510,NestedVtable=0x3ba7840,NodePlace=0x20,MeshResource=0xd0,NestedPrefab=0xb0,BodyResource=0x30,BodyPlace=0x98,SetNodePlace=0x1e0b020,MeshMovedSlot=0x68,MeshMoved=0x1b19cd0,
+constexpr uint64_t MeshVtable=0x3bbcf28,DsMeshVtable=0x3e20448,AnimatedMeshVtable=0x3bab6e8,TriggerVtable=0x3bd7510,NestedVtable=0x3ba7840,NodePlace=0x20,MeshFar=0x90,MeshResource=0xd0,NestedPrefab=0xb0,BodyResource=0x30,BodyPlace=0x98,SetNodePlace=0x1e0b020,MeshMovedSlot=0x68,MeshMoved=0x1b19cd0,
     SetBodyPlaceSlot=0xb0,SetBodyPlace=0x1c46ee0;
 // A mesh by itself (a crystal, a statue, a thing somebody holds) has no prefab. It gets one of our own, with nothing in it but that mesh: these members are all that the game's function
 // reads of one (0x22e78f0: the collection, how many it holds and where, each one's class and the mesh it draws), and it counts its references on it like on its own.
@@ -51,6 +51,7 @@ using Box=std::array<double,6>;                                                /
 struct Want { std::string id,location;Uuid uuid{};puppet::Transform at;bool soft=false;Box box{};bool moving=false;   // moving: it goes on moving by itself (motion.h), so nobody plans a way over it
     bool kind(const Want& o) const {return location==o.location&&uuid==o.uuid;}
     bool place(const Want& o) const {return at.position==o.at.position&&at.rotation==o.at.rotation;} };
+double scaleOf(const puppet::Transform&);                                       // how many times its size it is drawn: the length of its rows
 // `inner`, given from `outer`, in the world.
 puppet::Transform compose(const puppet::Transform& outer,const puppet::Transform& inner);
 bool identity(const puppet::Transform&);
@@ -67,6 +68,7 @@ struct Api {
     std::function<std::string(uint64_t entity,uint64_t file,Filled&)> fill;    // "" when it stands, else why not
     std::function<bool(uint64_t entity)> alive;                                // still ours, in the world and filled
     std::function<bool(uint64_t entity,const puppet::Transform&)> move;
+    std::function<void(uint64_t entity,float times)> far;                      // drawn so many times as large it is seen from as many times as far
     std::function<void(uint64_t entity,uint64_t file)> settle;                 // every part exactly where it belongs: the game turns and shifts them by what the entity did, and what is rounded each time adds up in one that never rests
     std::function<void(uint64_t entity,bool soft)> soft;
     std::function<std::vector<uint64_t>(uint64_t entity)> bodies;              // its collision bodies: what a ray meets of it
