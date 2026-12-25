@@ -55,6 +55,7 @@ constexpr uint64_t ArenaRoomMs=30000;                  // arena: the private roo
 // where it fired, or the run fails; the server's replay holds a track's suspended points to the same bounds.
 constexpr uint64_t ArenaMaxMs=1800000;
 constexpr double ArenaBackMetres=250;
+constexpr uint64_t ChaseToldMs=10000;                  // whoever joins a match in which they catch each other waits so long to hear who does (chase.h)
 constexpr uint64_t JoinEveryMs=2000,JoinFreshMs=5000;  // a convoy's members at the start: JobJoin every 2 s, counted for 5 s
 constexpr uint64_t ClaimSlackMs=3000;                  // verify: the claimed time against the replay's
 // verify: a track's places are quantised (half metres on the ground), so a point the game saw just inside a zone may lie
@@ -561,7 +562,7 @@ private:
     void advance(const Sample&,Out&);
     void breach(unsigned r,const std::string& why,uint64_t ms,Out&);
     void end(State,const std::string& why,uint64_t ms,Out&);
-    void send(EventKind,uint16_t arg,Out&);void tells(const TeamEvent&,Out&);void stealing(const Sample&,bool up,Out&);void picking(const Sample&,Out&);void chasing(const Sample&,bool up,uint64_t dt,Out&);std::set<uint64_t> playing() const;std::optional<uint64_t> starter() const;chase::Chase chase_;uint64_t freeMs_=0;std::map<uint64_t,uint64_t> seenAt_;picks::Picks picks_;std::vector<unsigned> pickNow_;raid::Raid raid_;bool raidOn_=false;std::map<uint64_t,Point> seen_;std::vector<std::pair<unsigned,unsigned>> talkNow_;
+    void send(EventKind,uint16_t arg,Out&);void tells(const TeamEvent&,Out&);void stealing(const Sample&,bool up,Out&);void picking(const Sample&,Out&);void chasing(const Sample&,bool up,uint64_t dt,Out&);std::set<uint64_t> playing() const;std::optional<uint64_t> starter() const;chase::Chase chase_;uint64_t freeMs_=0,chaseFrom_=0;bool chaseSaid_=false;std::map<uint64_t,uint64_t> seenAt_;picks::Picks picks_;std::vector<unsigned> pickNow_;raid::Raid raid_;bool raidOn_=false;std::map<uint64_t,Point> seen_;std::vector<std::pair<unsigned,unsigned>> talkNow_;
     void keep(const Sample&,bool force=false);
     bool inArea(unsigned a,const Point&) const;
     bool inZone(const Point& at,unsigned radius,const Point& p) const;

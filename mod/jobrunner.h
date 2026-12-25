@@ -264,7 +264,7 @@ private:
     unsigned trapStage(unsigned trigger,unsigned fired) const;
     std::vector<Trap> traps_;std::deque<std::pair<std::string,Trap>> spawns_;   // traps posted and not cleaned up; spawner lines awaiting their result
     std::map<uint32_t,ArenaWant> arenaFights_;uint32_t arenaSerial_=0;std::set<uint32_t> arenaRan_;std::string preloading_;bool arenaOk_=false;   // the titan or whale trap's fight wanted; the boss preloaded; may one run here
-    void queue(SignalOut s){if(out_.size()<SendQueueMax)out_.push_back(s);else ++dropped_;}
+    void queue(SignalOut);   // an event of which only the last word counts takes the place of the one that still waits; that somebody was caught goes before the rest
     void tell(const jobs::Note& n){if(drawn_&&n.card)log_.push_back("JOB "+n.text+"\n");else say(n.text,n.warning);}   // what the card at the top says is not said twice
     void say(const std::string& line,bool warning=false){lines_.push_back(line);log_.push_back(std::string("JOB ")+(warning?"warning: ":"")+line+"\n");}
     void ended(jobs::Out&,const std::string& why,uint64_t now);

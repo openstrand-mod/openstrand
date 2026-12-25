@@ -96,5 +96,12 @@ int main(){
     {   // on a lift it is not held up in the air: it comes down onto it, and goes up with it; on a carousel it turns with it
         const auto h=held(scenery::placed({0,0,5},0),scenery::placed({0,0,5},10),{0,0,-2},{0,0,1},{0,0,1.5},.4,4,true);CHECK(!h.put&&near(h.v[2],1.5-3)&&h.turn<.4);
         CHECK(held(scenery::placed({0,0,5},0),scenery::placed({0,0,5},0),{},{},{0,0,1},0,5.5,true).put&&near(held(scenery::placed({0,0,5},0),scenery::placed({0,0,5},0),{0,0,-3},{},{1,0,0},0,5,true).v[2],-3));}
+    {   // along a route: it begins where and as it stands, keeps its height over the route and its side to it, climbs with it unless it stays level, and rests at its ends
+        Motion m;m.how=How::Route;m.pace=10;m.wait=3;m.track=std::make_shared<const track::Track>(std::vector<track::Vec3>{{0,0,0},{100,0,0},{200,0,60},{300,0,60}},track::Ends::Back);
+        const auto slab=piece({0,0,8},0);CHECK(at(place(m,slab,along(m,0)),slab.at.position));double most=0;auto last=slab.at;
+        for(double t=0;t<200;t+=.1){const auto is=place(m,slab,along(m,t));const Vec3 d{is.position[0]-last.position[0],is.position[1]-last.position[1],is.position[2]-last.position[2]};most=std::max(most,std::hypot(d[0],d[1],d[2]));last=is;for(size_t i=0;i<3;++i){double n=0;for(size_t k=0;k<3;++k)n+=double(is.rotation[3*i+k])*is.rotation[3*i+k];CHECK(near(n,1,1e-4));}}CHECK(most<1.3&&most>.9);
+        const double half=m.track->length()/2,up=double(place(m,slab,half).rotation[8]);m.level=true;const auto flat=place(m,slab,half);CHECK(up<.95&&near(flat.rotation[8],1,1e-4)&&flat.position[2]>25&&near(yawOf(flat),yawOf(slab.at),1e-2));
+        const auto end=place(m,slab,m.track->length());CHECK(at(end,Vec3{300+slab.at.position[0],slab.at.position[1],60+slab.at.position[2]},.1)&&at(place(m,slab,along(m,1000*2*(m.track->length()/10+2+3))),slab.at.position,.5));
+        m.told=true;CHECK(along(m,50)==0&&along(m,50,tell(m,40,{}))>50&&tell(m,60,tell(m,40,{})).since==40&&along(m,41,tell(m,40,{}))>0);m.track.reset();CHECK(along(m,50,tell(m,40,{}))==0&&at(place(m,slab,30),slab.at.position));}
     if(failures)return 1;
     std::puts("PASS: scenery that moves, and who stands on it");return 0;}

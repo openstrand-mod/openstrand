@@ -59,7 +59,7 @@ struct Runtime::Wild {
     mod::leap::In press,asked;uint64_t pressUntil=0;mod::machine::Hands hands;uint64_t handsUntil=0;uint64_t traceUntil=0,tracedAt=0;double top=0;
     std::string cannon;std::array<double,3> cannonAt{};uint64_t loadedAt=0,firedAt=0,standsUntil=0,lightUntil=0;double fell=0;uint64_t safeParams=0;uint32_t safeBits=0;int safePins=-1;std::array<std::array<double,3>,2> muzzle{};   // the cannon he lies in; the last shot: its mouth and which way
     bool pushed=false;                          // his vehicle has jets for a while (picks.h)
-    bool jumpWas=false,wants=false,hung=false;std::optional<mod::leap::Vec3> mark;uint64_t markAt=0;   // the strand: the jump key was held, and is held for one; he has hung on one before; what one would hold on to now
+    bool jumpWas=false,wants=false,hung=false,strandTold=false;std::optional<mod::leap::Vec3> mark;uint64_t markAt=0;   // the strand: the jump key was held, and is held for one; he has hung on one before; what one would hold on to now
     std::string job;uint64_t drives=0;            // whose forces and powers these are (a run's digest and number, "" none); the job's vehicle whose machine is on
     uint64_t padAt=0,gainedAt=0;bool leapt=false,flew=false;      // when a controller was last used; when he got what he has now; he has done it once: no more words about it
     uint64_t frameAt=0;std::string said;bool inWell=false;unsigned away=0;   // away: frames he is not where the flight has him
@@ -142,7 +142,10 @@ void Runtime::wildToss(const std::array<double,3>& from,const std::array<double,
     wildReady();auto& w=*wild;const auto me=anchorNow().entity;if(!me||!passengerReady()||!passengerApi.hold||inEvent)return;
     w.porter=me;w.leaper.toss(from,speed);mod::puppet::Transform t;t.position=from;t.rotation=facing(w.leaper.yaw());w.held=passengerApi.hold(me,t);w.top=from[2];w.standsUntil=0;}
 // A fault in it is said, and he is given back: half a frame would be a flight without its safety (live w4, w5).
+// The others see his strand until they hear that it is gone: however it ended (he let go, went through a portal, was shoved, a cutscene began).
+void Runtime::wildStrandOver(){if(!wild||!wild->strandTold||wild->leaper.strand())return;wild->strandTold=false;cardsAt=0;if(jobGlue)jobGlue->strand(mod::shove::NoStrand);note("WILD the strand is gone\n");}
 void Runtime::wildFrame(){
+    wildStrandOver();
     try{beastFrame(mod::nowMs());}catch(const std::exception& e){noteLimited("beast-frame",10000,std::string("BEAST stopped: ")+e.what());beastFault();}
     try{beastRiders();}catch(const std::exception& e){noteLimited("beast-riders",10000,std::string("BEAST riders stopped: ")+e.what());}
     try{giantsFrame(mod::nowMs());}catch(const std::exception& e){noteLimited("giants-frame",10000,std::string("GIANT stopped: ")+e.what());if(giants){try{giantsCamera(1,mod::nowMs());}catch(...){}giantsEnd();}}
@@ -226,8 +229,8 @@ void Runtime::wildStep(){
             scenerySet->carry(w.cannon+"/"+q.id,mod::rig::origin(q.at,k->x,k->y,-double(k->up),k->h,q.scale));}
     if(o.fired){w.firedAt=now;const auto r=w.leaper.rows();const auto& p=w.leaper.at();w.muzzle[0]={p[0]-r[6]*.4,p[1]-r[7]*.4,p[2]-r[8]*.4};w.muzzle[1]={r[6],r[7],r[8]};note("WILD fired\n");}
     w.asked=in;if(o.left&&w.can)w.leapt=true;
-    if(o.caught){w.hung=true;cardsAt=0;if(jobGlue)jobGlue->strand(mod::shove::strandWord({w.leaper.at()[0],w.leaper.at()[1],w.leaper.at()[2]+1.25},w.leaper.anchor()));note(("WILD a strand of "+std::to_string(int(w.leaper.rope()))+" m, "+(w.leaper.swings()?"he swings":"it pulls him")+"\n").c_str());}
-    if(o.loose){cardsAt=0;if(jobGlue)jobGlue->strand(mod::shove::NoStrand);note("WILD the strand is gone\n");}
+    if(o.caught){w.hung=w.strandTold=true;cardsAt=0;if(jobGlue)jobGlue->strand(mod::shove::strandWord({w.leaper.at()[0],w.leaper.at()[1],w.leaper.at()[2]+1.25},w.leaper.anchor()));note(("WILD a strand of "+std::to_string(int(w.leaper.rope()))+" m, "+(w.leaper.swings()?"he swings":"it pulls him")+"\n").c_str());}
+    wildStrandOver();
     if(o.left||o.again){if(!w.held){w.held=passengerApi.hold(anchor.entity,place());w.top=sam[2];}
         note(("WILD leaves the ground at "+std::to_string(int(std::sqrt(std::pow(w.leaper.speed()[0],2)+std::pow(w.leaper.speed()[1],2)+std::pow(w.leaper.speed()[2],2))*3.6))+" km/h"+(o.again?" again":"")+(w.held?"":" (not held)")+"\n").c_str());}
     if(w.leaper.flying()){w.top=std::max(w.top,w.leaper.at()[2]);if(w.held&&!passengerApi.move(anchor.entity,place())&&passengerApi.state&&!passengerApi.state(anchor.entity))w.held=passengerApi.hold(anchor.entity,place());}

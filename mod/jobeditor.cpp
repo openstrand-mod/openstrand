@@ -856,7 +856,8 @@ std::optional<Result> Editor::settingEdit(const std::vector<std::string>& w,uint
     if(k=="mode"){
         if(value!="convoy"&&value!="race"&&value!="hostile"&&value!="shoot")return refuse("mode convoy, race, hostile or shoot");
         if(value!="shoot"&&j.pvp&&j.pvp->shoot)j.pvp.reset();                    // nobody is shot in the others
-        if(value=="convoy")j.modes={M::Coop};else if(value=="race")j.modes={M::Race,M::Coop};else if(value=="hostile"){j.modes={M::Hostile,M::Race};if(!j.pvp)j.pvp=jobs::HostileRules{true,true};}
+        const bool hunts=points&&!points->chase.empty();if(hunts&&(value=="convoy"||value=="shoot")){scenejob::noChase(j);points=j.stages.empty()||!jobs::pointsOf(j)?nullptr:points;}   // together nobody catches anybody
+        if(value=="convoy")j.modes={M::Coop};else if(value=="race"){if(hunts)j.modes={M::Race};else j.modes={M::Race,M::Coop};}else if(value=="hostile"){j.modes={M::Hostile,M::Race};if(!j.pvp)j.pvp=jobs::HostileRules{true,true};}
         else{if(!managed_)return refuse("this job has its own stages");
             j.modes={M::Hostile};j.pvp=jobs::HostileRules{true,false,true};unsigned sides=0;for(auto& a:j.areas)sides=std::max(sides,a.side);
             if(!points){jobs::Objective o;o.kind=jobs::ObjectiveKind::Points;o.cases=200;o.seconds=600;o.sides=sides>1?sides:0;j.stages[0].objectives={o};}}
@@ -917,9 +918,9 @@ std::optional<Result> Editor::settingEdit(const std::vector<std::string>& w,uint
     else if(k=="catch"){   // they catch each other: a race for the most seconds in which one is free
         const auto* way=chase::find(value);if(!way&&value!="off")return refuse("catch: off, tag or spread");if(!managed_)return refuse("this job has its own stages");
         auto& l=j.stages[0].objectives;if(!points&&way){jobs::Objective o;o.kind=jobs::ObjectiveKind::Points;o.cases=jobs::PointsLimit;o.seconds=300;l={o};points=&l[0];}
-        if(way){if(points->chase.empty()){points->cases=jobs::PointsLimit;points->lead=chase::LeadDefault;}points->chase=value;points->sides=points->crate=0;points->seconds=std::max(points->seconds,300u);if(j.modes.front()!=M::Race)j.modes={M::Race};line=std::string("they catch each other: ")+way->title;}
-        else if(points&&!points->chase.empty()){points->chase.clear();points->hide=false;points->lead=0;bool any=!j.checkpoints.empty()||jobs::crystalsOf(j);for(auto& a:j.areas)any|=a.capture;if(any)points->cases=250;else l.clear();line="nobody catches the others";}
-        else line="nobody catches the others";}
+        if(way){if(points->chase.empty()){points->cases=jobs::PointsLimit;points->lead=chase::LeadDefault;}points->chase=value;points->sides=points->crate=0;points->seconds=std::max(points->seconds,300u);j.modes.erase(std::remove(j.modes.begin(),j.modes.end(),M::Coop),j.modes.end());if(j.modes.empty())j.modes={M::Race};line=std::string("they catch each other: ")+way->title;}
+        else{scenejob::noChase(j);points=nullptr;}
+        if(!way)line="nobody catches the others";}
     else if(k=="hide"){if(!points||points->chase.empty())return refuse("hide goes with catching each other");if(!whole(0,1))return refuse("hide: 0 or 1");
         points->hide=*num!=0;if(points->lead==(points->hide?chase::LeadDefault:chase::HideDefault))points->lead=points->hide?chase::HideDefault:chase::LeadDefault;line=points->hide?"hide and seek: nobody sees where the others are":"everybody sees the others";}
     else if(k=="lead"){if(!points||points->chase.empty())return refuse("a head start goes with catching each other");if(!whole(0,chase::LeadMax))return refuse("lead: 0 to 120 seconds");points->lead=unsigned(*num);line="a head start of "+value+" s";}
@@ -1266,8 +1267,8 @@ std::optional<Result> Editor::sceneEdit(const std::vector<std::string>& w,uint64
         remember();draft_=j;changed();selected_=keep;return done(job?"the job is named "+t:t.empty()?"no text":message?"message: "+t:"named "+t);}
     if(v=="put"&&w.size()>1){   // what is set for the whole job: where it is put does not matter
         const std::string& k=w[1];const auto keep=selected_;using M=jobs::Mode;auto set=[&](const std::string& line){changed();selected_=keep;return done(line);};
-        if(k=="convoy"){remember();draft_.modes={M::Coop};return set("played together, as a convoy");}
-        if(k=="race"){remember();draft_.modes={M::Race,M::Coop};return set("a race: everyone for himself");}
+        if(k=="convoy"){remember();scenejob::noChase(draft_);draft_.modes={M::Coop};return set("played together, as a convoy");}
+        if(k=="race"){remember();if(const auto* p=jobs::pointsOf(draft_);p&&!p->chase.empty())draft_.modes={M::Race};else draft_.modes={M::Race,M::Coop};return set("a race: everyone for himself");}
         if(k=="hostile"){remember();draft_.modes={M::Hostile,M::Race};draft_.pvp=jobs::HostileRules{true,true};return set("a hostile race: runners may shove and drain each other");}
         if(k=="teams"){
             if(!managed_)return refuse("this job has its own stages");

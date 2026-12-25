@@ -24,12 +24,14 @@ public:
     const std::set<uint64_t>& it() const {return it_;}
     bool catches(uint64_t id) const {return it_.count(id)>0;}
     // Who plays now. Nobody catches at the beginning, or whoever did has left: the one who began it does, else the first of them by number, the same in every game. early: it is only beginning, and
-    // not everybody has said that they are in it.
-    void there(const std::set<uint64_t>& all,const std::optional<uint64_t>& first,uint64_t now,bool early=false){
-        if(!on()||all.empty())return;
-        if(early&&!began_)it_.clear();
+    // not everybody has said that they are in it. true: somebody else catches from now on than a moment ago.
+    bool there(const std::set<uint64_t>& all,const std::optional<uint64_t>& first,uint64_t now,bool early=false){
+        if(!on()||all.empty())return false;
+        const auto was=it_;if(early&&!began_)it_.clear();
         for(auto i=it_.begin();i!=it_.end();)if(all.count(*i))++i;else i=it_.erase(i);
-        if(it_.empty())put(first&&all.count(*first)?*first:*all.begin(),now);}
+        if(it_.empty())put(first&&all.count(*first)?*first:*all.begin(),now);
+        return it_!=was;}
+    bool knows() const {return !it_.empty();}
     // Whom this player touches now, if he is one of those who catch.
     std::optional<uint64_t> touch(const Vec3& me,const std::map<uint64_t,Vec3>& others,const std::set<uint64_t>& all,uint64_t now) const {
         if(!on()||!catches(self_))return std::nullopt;

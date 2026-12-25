@@ -192,6 +192,13 @@ std::string Glue::join(uint32_t team,uint64_t startedMs,uint64_t now){
     runner_->late(startedMs);lateAt_=now+LateMs;joinAt_=0;say("You join "+runner_->job().name+" in "+std::to_string(LateMs/1000)+" s.");
     log_.push_back("JOB joins convoy "+std::to_string(team)+", under way for "+std::to_string((now-std::min(now,startedMs))/1000)+" s\n");return {};
 }
+void Glue::queue(SignalOut s){
+    using E=jobs::EventKind;const auto what=[](const SignalOut& x){return x.kind==bc::SignalKind::JobEvent?E(bc::jobField(x.target)):E(0);};const E k=what(s);
+#ifndef MUTANT_JOB_QUEUE_PLAIN
+    if(k==E::Strand||k==E::Points)for(auto& x:out_)if(what(x)==k&&bc::jobTeam(x.target)==bc::jobTeam(s.target)){x=s;return;}
+    if(k==E::Caught){auto i=out_.begin();while(i!=out_.end()&&what(*i)==k)++i;out_.insert(i,s);return;}
+#endif
+    if(out_.size()<SendQueueMax)out_.push_back(s);else ++dropped_;}
 void Glue::remember(const jobs::TeamEvent& e){
     using E=jobs::EventKind;if(e.kind==E::Out||e.kind==E::Shove||e.kind==E::Strand||e.kind==E::Caught)return;   // whoever was knocked out plays on; the others are over in a moment
     auto same=[&](const jobs::TeamEvent& x){

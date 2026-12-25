@@ -2736,7 +2736,7 @@ raid-test: build/raid-test
 .PHONY: raid-test
 test: raid-test
 MOTION_SRC = motion_test.cpp motion.cpp scenery.cpp gamefile.cpp
-build/motion-test: $(MOTION_SRC) motion.h movekinds.h scenery.h gamefile.h entityspawn.h puppet.h | build
+build/motion-test: $(MOTION_SRC) motion.h movekinds.h track.h scenery.h gamefile.h entityspawn.h puppet.h | build
 	$(CXX) $(FLAGS) $(MOTION_SRC) -o $@
 MOTION_MUTANTS = MOTION_TOLD_TWICE MOTION_JERK MOTION_NO_REST MOTION_TOLD_JUMPS MOTION_LEANS MOTION_LIFT_BUMPS MOTION_NEVER_THROWN MOTION_SLEEPS MOTION_LAGS
 motion-test: build/motion-test

@@ -26,7 +26,7 @@ Vec3 ferried(const Vec3& now,const Vec3& last,const Vec3& floor,const Vec3& nose
 constexpr double HeldMetres=.25,HeldPull=5,HeldMost=2;
 struct Held { bool put=false;Vec3 v{};double turn=0; };
 Held held(const puppet::Transform& is,const puppet::Transform& wanted,const Vec3& now,const Vec3& last,const Vec3& floor,double turning,double low,bool awake);
-double along(const Motion&,double t,const Told& told={});          // Slide: 0 at its place, 1 there. Round: how many times `turn`
+double along(const Motion&,double t,const Told& told={});          // Slide: 0 at its place, 1 there. Round: how many times `turn`. Route: metres along it; one that is told sets out once and goes on by itself
 // It is told at t. A slide goes there, rests `wait` seconds and comes back; told while it rests, it rests as long again; told on its way back, it turns round. With no
 // `wait` it stays there, and is told to come back. One on its way there goes on, whoever else tells it. Round: it goes on for `wait` seconds, with 0 until it is told again.
 constexpr double OnceSeconds=1;

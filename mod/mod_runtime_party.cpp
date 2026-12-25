@@ -27,26 +27,28 @@ struct Runtime::Party {
     unsigned run=0;std::string digest;mod::forceart::Doors doors;                             // of the job that is played or stands ready
     std::optional<V3> was;uint64_t wasAt=0,entity=0,restsUntil=0,flashAt=0;uint32_t flash=0;V3 speed{};unsigned passed=0;
     struct Car { uint64_t entity=0;uint8_t kind=0;V3 to{};std::array<float,3> v{};uint64_t until=0,there=0; };std::optional<Car> car;
-    bool key=false;uint64_t shovedAt=0,since=0;unsigned shoves=0;                              // shoving: his key, when he last did it; since: when he could, for the words that say so
+    bool key=false;uint64_t shovedAt=0,flewAt=0,since=0;unsigned shoves=0;                              // shoving: his key, when he last did it; since: when he could, for the words that say so
     struct Rope { uint16_t word=mod::shove::NoStrand;V3 to{}; };std::map<uint64_t,Rope> ropes;std::vector<mod::overlay::Cord> cords;
 };
 // Whether he may be moved now: not in a scene, a load, the air of a flight or somebody's vehicle.
 bool Runtime::partyMay(uint64_t now){return inWorldNow()&&!inEvent&&!flyEditing&&!filmOn()&&!talkView()&&!beastSits()&&!rider.riding()&&!jobBack.left(now);}
 void Runtime::tickParty(uint64_t now){
+    partyBlind=0;                                                                             // (partyChase says so anew while it is so: whoever leaves the job in the dark has his keys again)
     using S=mod::jobs::State;const auto* run=jobGlue?jobGlue->runner():nullptr;const bool on=run&&(run->state()==S::Running||run->state()==S::Ready||run->state()==S::Held||run->state()==S::Suspended)&&mod::jobs::party(run->job());
     if(!on){if(party){party.reset();partyLamps.clear();}return;}
     if(!party)party=std::make_shared<Party>();
     auto& p=*party;if(p.run!=jobGlue->serial()||p.digest!=run->digest()){p=Party();p.run=jobGlue->serial();p.digest=run->digest();p.doors=mod::forceart::doors(run->job());if(!p.doors.all.empty())note(("PARTY "+std::to_string(p.doors.all.size())+" portals\n").c_str());}
-    partyLamps.clear();if(run->state()!=S::Running)return;
+    partyLamps.clear();const auto shoves=jobGlue->takeShoves();if(run->state()!=S::Running)return;   // (one that came while it did not go on is over)
     if(!p.since)p.since=now;
     partyChase(now);
     // Somebody shoved him: he flies, the way it was from them to him.
-    for(const uint64_t by:jobGlue->takeShoves()){const auto me=anchorNow();const auto* s=shownOf(by);if(!me.pose.available||!s||!partyMay(now)||(localVehicle.riding&&localVehicle.at+1500>now))continue;
+    for(const uint64_t by:shoves){if(now<p.flewAt+mod::shove::EveryMs/2)break;                   // several at once are one
+        const auto me=anchorNow();const auto* s=shownOf(by);if(!me.pose.available||!s||!partyMay(now)||(localVehicle.riding&&localVehicle.at+1500>now))continue;
         const V3 at=me.pose.position,them=mod::puppet::fromState(s->render.state.position,s->render.state.yaw).position;
         if(!mod::shove::near(at,them)){note(("PARTY "+std::to_string(by)+" shoved him from "+std::to_string(int(apart(at,them)))+" m away: too far\n").c_str());continue;}
-        wildToss(at,mod::shove::thrown(at,them,run->job().powers.shove));cardsAt=0;note(("PARTY shoved by "+std::to_string(by)+"\n").c_str());}
+        p.flewAt=now;wildToss(at,mod::shove::thrown(at,them,run->job().powers.shove));cardsAt=0;note(("PARTY shoved by "+std::to_string(by)+"\n").c_str());}
     // And he shoves: the game's own key for a blow does it, or his own beside it.
-    if(run->job().powers.shove){const bool key=!chatTyping.load()&&(rawKeyDown('V')||(flyPad().buttons&0x8000));const bool pressed=key&&!p.key;p.key=key;
+    if(run->job().powers.shove){const bool busy=chatTyping.load()||statusOpen||listKey.load()||(finder&&finder->shown());const bool key=!busy&&(rawKeyDown('V')||(flyPad().buttons&0x8000));const bool pressed=key&&!p.key;p.key=key;
         if(pressed&&now>=p.shovedAt+mod::shove::EveryMs&&partyMay(now)&&!(localVehicle.riding&&localVehicle.at+1500>now))partyShove(now);}
 }
 // They catch each other: who caught whom is said, whoever catches goes about in a red light, and whoever seeks stands still in the dark until it begins.

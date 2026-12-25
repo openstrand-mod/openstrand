@@ -29,6 +29,11 @@ void dropRoute(jobs::Job& j,const std::string& route){for(auto& o:j.objects)if(r
 bool setRoute(jobs::Path& p,const std::vector<jobs::Point>& l){
     route::Route r;r.name="Path";r.points=l;
     try{const auto s=route::encode(r);const auto d=route::decode(s);if(!d)return false;p.points=s;p.decoded=d->points;return true;}catch(const std::exception&){return false;}}
+void noChase(jobs::Job& j){
+    for(auto& st:j.stages)for(auto i=st.objectives.begin();i!=st.objectives.end();++i){auto& o=*i;if(o.chase.empty())continue;
+        o.chase.clear();o.hide=false;o.lead=0;bool any=!j.checkpoints.empty()||jobs::crystalsOf(j)||jobs::shoots(j);for(auto& a:j.areas)any|=a.capture;for(auto& t:j.triggers)for(auto& a:t.actions)any|=a.kind==jobs::ActionKind::Spawn;
+        if(any)o.cases=250;else st.objectives.erase(i);
+        break;}}
 std::string patrol(jobs::Job& j,const std::string& after,const jobs::Point& at,std::string* why){
     auto no=[&](const std::string& s){if(why)*why=s;return std::string();};
     std::string id=after;size_t place=0;

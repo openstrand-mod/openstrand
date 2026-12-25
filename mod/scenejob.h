@@ -65,6 +65,7 @@ bool together(jobs::Job&,const std::string& enemy,bool all);
 // one while an enemy that walks it stands there: it goes with him. patrol: another point after `after` (an enemy: at the end of
 // his route, a new one when he has none; a point: right after it). The new point's id, or "" with why.
 constexpr size_t PatrolMax=24;
+void noChase(jobs::Job&);   // they catch each other no more; a match that was nothing else has no goal again
 std::string patrol(jobs::Job&,const std::string& after,const jobs::Point& at,std::string* why=nullptr);
 std::string routeOf(const jobs::Job&,const std::string& walker);      // the route an enemy or a person walks, "" none
 void dropRoute(jobs::Job&,const std::string& route);                // when nobody walks it any more

@@ -394,6 +394,7 @@ function parseValue(v){
   if(o.kind==='follow'&&!j.route)bad(w+': follow needs a route');
   if(o.kind==='deliver'){if(o.to==='finish'){if(!j.finish)bad(w+': deliver to the finish needs a finish');}else cp(o.to,w);}
   if(o.kind==='survive'&&o.area)area(o.area,w);
+  if(o.chase&&j.modes.includes('coop'))bad(w+': who catch each other play against each other: a race, not a convoy');
   if(o.crate)for(let n=1;n<=o.teams;++n)if(!j.areas.some(a=>a.side===n))bad(w+': crates to steal need a base for every side');
   if(o.kind==='points'&&!o.crate&&!o.chase&&!j.checkpoints.length&&!shoots(j)&&!crystalsOf(j,'any').length&&!j.areas.some(a=>a.capture)&&!j.triggers.some(t=>t.actions.some(a=>a.kind==='spawn'||a.kind==='boss_trap'||a.kind==='arena')))bad(w+': nothing gives points: add a capture zone, a checkpoint, crystals or enemies');
   if(o.kind==='hold'){area(o.area,w);if(o.players>j.teamMax)bad(w+': hold needs more players than the team may have');}

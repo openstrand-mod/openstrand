@@ -291,7 +291,11 @@ unsigned forcesOf(const Job& j){unsigned n=0;for(auto& o:j.objects)n+=!o.force.e
 unsigned portalsOf(const Job& j){unsigned n=0;for(auto& o:j.objects)if(const auto* f=forcekinds::find(o.force))n+=f->id==forcekinds::Id::Portal;return n;}
 double wayBetween(const Job& j,const Point& from,const Point& to){
     double best=route::ground(from,to);
-    for(auto& o:j.objects)if(!o.leads.empty())for(auto& x:j.objects)if(x.id==o.leads&&!x.force.empty())best=std::min(best,route::ground(from,o.spawn.at)+route::ground(x.spawn.at,to));
+    std::vector<std::pair<Point,Point>> doors;for(auto& o:j.objects)if(!o.leads.empty())for(auto& x:j.objects)if(x.id==o.leads&&!x.force.empty())doors.push_back({o.spawn.at,x.spawn.at});
+    // One after another as well: how far it is to the way out of each, the shorter ones found first.
+    std::vector<double> out;for(auto& d:doors)out.push_back(route::ground(from,d.first));
+    for(size_t n=0;n<doors.size();++n){bool nearer=false;for(size_t i=0;i<doors.size();++i)for(size_t k=0;k<doors.size();++k)if(const double w=out[k]+route::ground(doors[k].second,doors[i].first);w<out[i]){out[i]=w;nearer=true;}if(!nearer)break;}
+    for(size_t i=0;i<doors.size();++i)best=std::min(best,out[i]+route::ground(doors[i].second,to));
     return best;}
 bool party(const Job& j){for(auto& s:j.stages)for(auto& o:s.objectives)if(!o.chase.empty())return true;return j.powers.party()||portalsOf(j);}
 const Checkpoint* checkpointAt(const Job& j,const Point& p){for(auto& c:j.checkpoints)if(gate::apart(middle(c),p)<1)return &c;return nullptr;}
@@ -687,6 +691,7 @@ std::optional<Job> parse(const std::string& s,std::string* why,bool draft){
             if(o.kind==ObjectiveKind::Hold){area(o.area,w);if(o.players>j.teamMax)bad(w+": hold needs more players than the team may have");}
             if(o.kind==ObjectiveKind::Points){bool any=!j.checkpoints.empty()||shoots(j)||o.crate||!o.chase.empty()||crystalsOf(j);for(auto& a:j.areas)any|=a.capture;for(auto& t:j.triggers)for(auto& a:t.actions)any|=a.kind==ActionKind::Spawn||a.kind==ActionKind::BossTrap||a.kind==ActionKind::Arena;
                 if(!any)bad(w+": nothing gives points: add a capture zone, a checkpoint, crystals or enemies");}
+            if(!o.chase.empty())for(auto m:j.modes)if(!racing(m))bad(w+": who catch each other play against each other: a race, not a convoy");
             if(o.crate)for(unsigned n=1;n<=o.sides;++n){bool has=false;for(auto& a:j.areas)has|=a.side==n;if(!has)bad(w+": crates to steal need a base for every side");}
             if(o.kind==ObjectiveKind::Talk)person(o.to,0,w);
             if(o.kind==ObjectiveKind::Bring){if(o.area=="finish"){if(!j.finish)bad(w+": bring to the finish needs a finish");}else cp(o.area,w);walker(o.to,w);if(bringOf(j,o.to)->area!=o.area)bad(w+": "+o.to+" can only be brought to one place");}
@@ -1652,8 +1657,14 @@ Runner::ChaseNow Runner::chaseNow() const {
     const uint64_t run=lastMs_-std::min(lastMs_,stageMs_),lead=uint64_t(p->lead)*1000;n.on=true;n.hide=p->hide;n.it=chase_.it();n.mine=chase_.catches(self_);n.spread=chase_.kind()==chase::Kind::Spread;n.lead=run<lead?lead-run:0;n.free=chase_.free(playing());return n;}
 void Runner::chasing(const Sample& s,bool up,uint64_t dt,Out& out){
     const auto* p=pointsOf(job_,stage_);if(!p||p->chase.empty()||!racing(mode_))return;
-    if(!chase_.on())chase_.begin(chase::find(p->chase)->kind,self_);
-    const auto all=playing();const uint64_t from=stageMs_+uint64_t(p->lead)*1000;chase_.there(all,starter(),s.ms,s.ms<std::max(from,stageMs_+2000));if(s.ms<from)return;            // the others get away first
+    if(!chase_.on()){chase_.begin(chase::find(p->chase)->kind,self_);}
+    if(!chaseFrom_)chaseFrom_=s.ms;
+    const auto all=playing();const uint64_t from=stageMs_+uint64_t(p->lead)*1000;const bool early=s.ms<std::max(from,stageMs_+2000);
+    // Whoever comes later is told who catches: until then, and for a while, nobody does, least of all he.
+    if(isLate()&&!chase_.knows()&&s.ms<chaseFrom_+ChaseToldMs){if(up)freeMs_+=dt;return;}
+    // Who catches is worked out alike in every game, and said once by the one it is: at the beginning, and when whoever caught has left.
+    const bool other=chase_.there(all,starter(),s.ms,early);if(early)chaseSaid_=false;else if((!chaseSaid_||other)&&chase_.catches(self_)&&(chase_.kind()==chase::Kind::Tag||chase_.it().size()==1)){send(EventKind::Caught,playerTag(self_),out);chaseSaid_=true;}else chaseSaid_=true;
+    if(s.ms<from)return;                                                                                                // the others get away first
     if(!chase_.catches(self_)){if(up)freeMs_+=dt;while(freeMs_>=1000){freeMs_-=1000;++points_;}return;}
     if(!up)return;
     std::map<uint64_t,chase::Vec3> others;for(auto& [id,at]:seen_)if(const auto t=seenAt_.find(id);t!=seenAt_.end()&&s.ms<t->second+1500)others[id]={at.x,at.y,at.z};

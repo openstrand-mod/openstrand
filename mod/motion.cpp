@@ -30,6 +30,7 @@ double angle(const Motion& m,double along){return (m.axis==Axis::Up?-1:1)*m.turn
 }
 double along(const Motion& m,double t,const Told& told){
     const double s=std::max(1u,m.seconds),x=std::max(0.,t-told.since-m.after);   // x: how long it has done what it was told last
+    if(m.how==How::Route)return !m.track||(m.told&&!told.there)?0:m.track->now(m.told?x:t-m.after,m.pace,m.wait).metres;
     if(m.how==How::Round){
         if(!m.told)return std::max(0.,t-m.after)/s;
         return told.part+(told.there?(m.wait?std::min(x,double(m.wait)):x)/s:0);}
@@ -54,6 +55,7 @@ double along(const Motion& m,double t,const Told& told){
     return x<rest+m.wait?1:1-eased(std::min(1.,(x-rest-m.wait)/s));}
 Told tell(const Motion& m,double t,const Told& told){
     const double at=along(m,t,told),x=t-told.since-m.after,s=std::max(1u,m.seconds);
+    if(m.how==How::Route)return told.there?told:Told{true,t,0};
     if(told.since>0&&t-told.since<OnceSeconds)return told;          // two who tell it in the same moment tell it once
     if(m.how==How::Round)return m.wait||!told.there?Told{true,t,at}:Told{false,t,at};
     if(told.there){
@@ -67,8 +69,15 @@ Told tell(const Motion& m,double t,const Told& told){
     if(at>1e-6&&!m.wait)return told;                                // on its way back, for good
 #endif
     return {true,t,at};}
+namespace {
+// Somebody who stands on the route there and looks along it, level or as it climbs.
+puppet::Transform rides(const Motion& m,double metres){
+    const auto w=m.track->at(metres);puppet::Transform t;t.position=w.at;const double flat=std::hypot(w.ahead[0],w.ahead[1]),yaw=flat>1e-6?std::atan2(w.ahead[0],w.ahead[1]):0,c=std::cos(yaw),s=std::sin(yaw),up=m.level?0:std::atan2(w.ahead[2],std::max(flat,1e-6)),q=std::sin(up),l=std::cos(up);
+    t.rotation={float(c),float(-s),0,float(s*l),float(c*l),float(q),float(-s*q),float(-c*q),float(l)};return t;}
+}
 puppet::Transform place(const Motion& m,const Piece& p,double k){
     if(m.how==How::Still||k==0)return p.at;
+    if(m.how==How::Route)return m.track&&m.track->any()?from(rides(m,k),on(rides(m,0),p.at)):p.at;   // it stands to the route all the way as it does at its beginning
     const auto f=frame(p.yaw);auto t=p.at;
     if(m.turn){const auto& a=m.axis==Axis::Up?f.up:m.axis==Axis::Ahead?f.ahead:f.right;const auto r=about(a,angle(m,k));const auto c=pivot(m,p,f);
         Vec3 d{};for(size_t i=0;i<3;++i)d[i]=t.position[i]-c[i];
