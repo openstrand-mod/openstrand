@@ -56,7 +56,7 @@ void Runtime::tickPicks(uint64_t now){
             if(his&&!crystal)q.text=k.gives;
             else if(his&&mod::jobs::pointsOf(run->job())){unsigned i=0;for(auto& o:run->job().objects)if(!o.pick.empty()&&i++==t.index)q.text="+"+std::to_string(o.worth);}
             if(p.pops.size()<24)p.pops.push_back(q);}
-        if(!his)continue;
+        if(!his){if(!lies.own)note(("PICKS player "+std::to_string(t.who)+" has "+std::to_string(t.index)+" ("+std::string(k.name)+"), "+std::to_string(all.found())+" of "+std::to_string(all.crystals())+" crystals\n").c_str());continue;}
         cue(crystal?mod::jobs::pointsOf(run->job())?Cue::Like:Cue::Crystal:t.gives==Id::Blood?Cue::Blood:Cue::Boon);
         if(t.gives==Id::Blood)p.fillUntil=now+FillMs;
         if(!crystal||now>=p.saidAt+2000){p.saidAt=now;note(("PICKS he has "+std::to_string(t.index)+" ("+std::string(k.name)+"), "+std::to_string(all.found())+" of "+std::to_string(all.crystals())+" crystals\n").c_str());}}

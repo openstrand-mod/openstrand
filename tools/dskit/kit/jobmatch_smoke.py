@@ -27,6 +27,8 @@ shoot     two sides who shoot each other: a base for each, rounds judged by the 
 night     a job at night: both games get dark and its lamps shine in both; dawn comes for the one who walks into the area; it is day again for both once it is over.
 moves     scenery that moves: at the same place in both games; s0 rides on it, and s1 sees him there; a lift that an area tells to go, a beam that throws whoever is in its way.
 people    somebody to talk to: stands there in both games; s0 hears them out and gives the first answer, enemies come in both games and only s0 sees what the camera shows; nobody is asked again, and s1 can still hear the rest.
+picks     things to pick up: in a convoy what one takes is gone for both and counts for both, what hangs on a colour comes once it is collected, and one who is a giant is seen as one; in a
+          race each has their own, but for one that is for whoever is first; in a match whoever takes one has its points, and it comes back.
 opening   the same job published and fetched by both: whoever stands at its start sees the opening its builder made, once.
 giant     a race that s0 starts, so s0 is the giant and s1 small: both games draw both so; s0 walks over s1, who is thrown and loses blood until s1 is out;
           s0 is the last one standing, and both are their own size again.
@@ -124,6 +126,14 @@ JOBS['people'] = job('Smoke people', format=6, checkpoints=[dict(id='c1', name='
                               dict(id='k2', asset='camera', at=at(-12, -14, 6), yaw=32, tilt=-10, seconds=4, move='right', text='Marta waits.')],
                      triggers=[dict(id='t1', when=dict(talk='p1', answer=1), do=[dict(place=['o1'])]), dict(id='t2', when=dict(talk='p1', answer=1), do=[dict(show=['k1'])]), dict(id='t3', when=dict(talk='p1', answer=2), once=False, every=10, do=[dict(message='Take your time.')])],
                      stages=[dict(id='s1', objectives=[dict(talk='p1'), dict(reach=['c1'], order=True, by='any')])])
+
+
+# What lies about: three red crystals and a blue one in a convoy; a race for two of one's own; a match for their points.
+lies = lambda n, dx, dy, kind='crystal', **more: dict(id=n, asset='pick:' + kind, at=at(dx, dy, -.4), **more)
+JOBS['picks'] = job('Smoke picks', format=6, objects=[lies('x1', -10, -11, tint='red'), lies('x2', -6.5, -11, tint='red'), lies('x3', -3, -11, tint='red'), lies('x4', .5, -11, tint='blue'), lies('b1', 4, -11, 'leap'), lies('b2', 7.5, -11, 'giant')],
+                    triggers=[dict(id='t1', when=dict(crystals='red'), do=[dict(message='All the red ones.')])], stages=[dict(id='s1', objectives=[dict(collect='any')])])
+JOBS['picksrace'] = job('Smoke picks race', format=6, modes=['race'], objects=[lies('x1', -10, -11), lies('x2', -3, -11), lies('b1', 4, -11, 'shield', back=0, first=True)], stages=[dict(id='s1', objectives=[dict(collect='any')])])
+JOBS['pickspoints'] = job('Smoke picks points', format=6, modes=['race'], objects=[lies('x1', -10, -11, worth=25, back=8), lies('x2', -3, -11, worth=10), lies('x3', 4, -11, worth=25)], stages=[dict(id='s1', objectives=[dict(points=dict(to=60, seconds=300))])])
 
 
 def configure(c, slot):
@@ -683,6 +693,31 @@ def people():
     time.sleep(3); check('gone_with_the_job', bool(both(r'^PEOPLE 0 of 0 shown|^PEOPLE CHARACTER removed', 10, at_)))
 
 
+def picks():
+    """Things to pick up (docs/design/picks.md): for both in a convoy, each their own in a race, for whoever is there in a match."""
+    said = lambda s, rx, seconds, at0: until(lambda: re.search(rx, log(s)[at0:], re.M), seconds); marks = lambda: [len(log(s)) for s in (0, 1)]; has = lambda n, of, all_: rf'^PICKS he has {n} \(pick:\w+\), {of} of {all_} crystals'
+    other = lambda n, of, all_: rf'^PICKS player \d+ has {n} \(pick:\w+\), {of} of {all_} crystals'; clear = lambda: [goto(0, -14, -20), goto(1, -14, -24), time.sleep(5)]
+    m = begin('picks', 'coop'); clear(); at_ = marks(); goto(0, -10, -11); check('s0_takes_one', bool(said(0, has(0, 1, 4), 10, at_[0]))); check('gone_for_both', bool(said(1, other(0, 1, 4), 4, at_[1]))); time.sleep(3)
+    at_ = marks(); goto(1, -6.5, -11); check('s1_takes_one', bool(said(1, has(1, 2, 4), 10, at_[1])) and bool(said(0, other(1, 2, 4), 4, at_[0]))); time.sleep(3); look_at(1, X - 3, Y - 11, 'picks-lie', 7, 2)
+    at_ = marks(); goto(1, -10, -11); time.sleep(5); check('not_twice', not re.search(r'^PICKS he has 0 ', log(1)[at_[1]:], re.M)); goto(0, -3, -11)
+    check('red_for_both', all(bool(said(s, r'^JOB All the red ones', 12, at_[s])) for s in (0, 1))); time.sleep(3)
+    at_ = marks(); goto(0, 7.5, -11); check('s0_is_a_giant', bool(said(0, r'^PICKS he has 5 \(pick:giant\)', 10, at_[0])) and bool(said(1, r'^JOB .* is a giant for 12 s', 5, at_[1]))); time.sleep(1.2); look_at(1, X + 7.5, Y - 11, 'picks-giant', 11, 2)
+    time.sleep(12); at_ = marks(); goto(1, .5, -11); check('picks_done_in_both', bool(both(r'^JOB state running -> finished', 15, m))); time.sleep(2); live.pictures('picks-done')
+    report['picks'] = [re.findall(r'^(?:PICKS|CUE|JOB (?:state|result|All|Visiting|Host|Big|Giant)).*$', log(s)[m[s]:], re.M)[-30:] for s in (0, 1)]
+    for s in (0, 1): ds(s, 'cmd', 'puppet.job', 'abandon')
+    # Each their own, but for one.
+    m = begin('picksrace', 'race'); clear(); at_ = marks(); goto(0, -10, -11); said(0, has(0, 1, 2), 10, at_[0]); goto(0, 4, -11); check('first_has_it', bool(said(0, r'^PICKS he has 2 \(pick:shield\)', 10, at_[0]))); time.sleep(3)
+    goto(1, 4, -11); time.sleep(6); check('second_has_not', not re.search(r'^PICKS he has 2 ', log(1)[at_[1]:], re.M)); goto(1, -10, -11); check('each_their_own', bool(said(1, has(0, 1, 2), 10, at_[1])))
+    goto(0, -3, -11); check('s0_done', bool(said(0, r'^JOB state running -> finished', 12, m[0]))); check('s1_goes_on', not re.search(r'^JOB state running -> finished', log(1)[m[1]:], re.M)); time.sleep(3); goto(1, -3, -11); check('s1_done', bool(said(1, r'^JOB state running -> finished', 12, m[1])))
+    report['picksrace'] = [re.findall(r'^(?:PICKS|JOB (?:state|result)).*$', log(s)[m[s]:], re.M)[-20:] for s in (0, 1)]
+    for s in (0, 1): ds(s, 'cmd', 'puppet.job', 'abandon')
+    # For their points.
+    m = begin('pickspoints', 'race'); clear(); goto(0, -10, -11); time.sleep(5); goto(1, -10, -11); time.sleep(1.5); a = [list(points(s, m[s])) for s in (0, 1)]; report['picks_points'] = [a]; check('points_to_the_taker', a == [[25, 0], [0, 25]])
+    check('back_again', bool(until(lambda: points(1, m[1])[0] == 25, 14))); goto(0, -3, -11); time.sleep(5); live.pictures('picks-points'); goto(0, 4, -11); check('won_by_points', bool(both(r'^JOB state running -> finished', 20, m)))
+    report['picks_points'].append([points(s, m[s]) for s in (0, 1)]); time.sleep(2); live.pictures('picks-won')
+    for s in (0, 1): ds(s, 'cmd', 'puppet.job', 'abandon')
+
+
 def opening():
     until(lambda: all('JOBS server policy' in log(s) for s in (0, 1)), 40, 2)
     mark = len(log(0)); ds(0, 'cmd', 'puppet.job', 'publish', 'people'); pub = until(lambda: re.search(r'^JOB published ([0-9a-z]{12}) v(\d+) digest ([0-9a-f]{32})', log(0)[mark:], re.M), 20)
@@ -816,7 +851,7 @@ try:
     live.setup(configure, (*on('hostile=on', 'shoot', 'online', 'find', 'publish', 'events', 'trial', 'under', 'change'), *on('open_play=on', 'find', 'publish', 'events', 'trial', 'under', 'change', 'best'), *on('job_events=2', 'events'), *on('powers=on', 'powers')), before_launch=write_jobs)
     for slot in ALL: ds(slot, 'cmd', 'puppet.ride', 'on')
     time.sleep(3)
-    for part in PARTS: dict(match=match, delivery=delivery, online=online, wild=wild, giant=giant, boss=boss, tar=tar, night=night, moves=moves, people=people, opening=opening, raid=raid, arms=arms, powers=powers, shoot=shoot, lab=lab, teams=teams, find=find, starters=starters, events=events, publish=publish, chain=chain, rival=rival, trial=trial, late=late, under=under, change=change, together=together, best=best)[part]()
+    for part in PARTS: dict(match=match, delivery=delivery, online=online, wild=wild, giant=giant, boss=boss, tar=tar, night=night, moves=moves, people=people, opening=opening, picks=picks, raid=raid, arms=arms, powers=powers, shoot=shoot, lab=lab, teams=teams, find=find, starters=starters, events=events, publish=publish, chain=chain, rival=rival, trial=trial, late=late, under=under, change=change, together=together, best=best)[part]()
     check('alive', live.alive())
 except (Exception, SystemExit, KeyboardInterrupt):
     live.ok = False
