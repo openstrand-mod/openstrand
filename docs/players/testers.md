@@ -111,6 +111,18 @@ under **Live tests wanted** the steps and the expected result.
 
 Only the live tests are for testers. The Test result form asks for the task id: copy it from the list. A feature that is not in the list can still be tested; give its name from [STATUS.md](../../STATUS.md).
 
+### Wanted now: jobs that tell a story, with others
+
+New in v0.9.0 and seen with two copies of the game on one PC only. Two of you, or more, each in your own home, on one server. Each of these is a whole job on the shelf **Begin with** (**F6**; **P** publishes it, and everyone chooses it in **F11**):
+
+1. **Bring them home.** One of you talks to whoever sits out there and takes them along. Do all of you see them get up, walk behind that player and keep up? Then somebody else goes to them and presses **J**: do they come with that one now, on every screen? Drive up with a truck: do they get in, and out again? Is the job done for everybody once they are home?
+2. **Follow the light.** Send the guide off and stay back, then run close behind him. Does he wait and hurry, and is he at the same place for all of you? Does his light fall where he is?
+3. **A favour.** One of you gives the answer. Do the others get what follows from it too, and is nobody asked twice?
+4. **Shoot-out** and **Steal the crate**, two against two if you can. Does every hit count that you saw hit, on both screens? Is the crate over the head of whoever carries it? Are you unhurt in your own base?
+5. **Crystal rush** and **Treasure hunt.** Is a crystal gone for everyone the moment one of you has it, and does the count agree?
+6. **Obstacle course.** Do you stand on the lift where the others see you stand?
+7. Anything that looked different on two screens is what we want to know: send both reports.
+
 ### Wanted now: the wild things, with others
 
 New in v0.8.0 and seen with two copies of the game on one PC only. Two of you, or more, each in your own home, on one server:

@@ -81,8 +81,8 @@ void Runtime::tickPeople(uint64_t now){
     if(!some&&v.all.empty()&&(!v.bodies||!v.bodies->size()))return;
     peopleWant(some?job:nullptr);peopleTalk(now);
     // A light with them, at the height of a hand that holds it.
-    {const float day=mod::lampkinds::by(mod::lightkinds::bright(mod::worldlight::now()));for(auto& [id,o]:v.all)if(const auto* c=mod::lampkinds::colour(o.shine)){mod::lamps::Lamp x;const auto& r=o.at.rotation;for(size_t i=0;i<3;++i)x.at[i]=o.at.position[i]+.35*double(r[3+i])+.2*double(r[i]);
-        x.at[2]+=std::clamp(o.eyes[2]*.72,.4,1.4);x.colour=c->rgb;x.strength=mod::lampkinds::Tube*day;x.reach=11;peopleLamps["person/"+id]=x;}}
+    {const float day=mod::lampkinds::by(mod::lightkinds::bright(mod::worldlight::now()));for(auto& [id,o]:v.all)if(const auto* c=mod::lampkinds::colour(o.shine)){mod::lamps::Lamp x;const auto& r=o.at.rotation;for(size_t i=0;i<3;++i)x.at[i]=o.at.position[i]+.6*double(r[3+i])+.3*double(r[i]);
+        x.at[2]+=std::clamp(o.eyes[2]*.6,.4,1.2);x.colour=c->rgb;x.strength=mod::lampkinds::Tube*day;x.reach=11;peopleLamps["person/"+id]=x;}}
     const auto anchor=anchorNow();const auto u=mod::ui::read(*sampler,sampler->base,cache.available);const bool loading=u.flagsKnown&&(u.flags&mod::ui::LoadingMask),away=inEvent&&!flyEditing&&v.with.empty();
     if(!animHookUp()){if(v.noted!="no hook"){v.noted="no hook";note("PEOPLE are not shown here: no body can be posed in this game\n");}return;}
     if(!v.bodies&&!v.tried&&!v.all.empty()){v.tried=true;

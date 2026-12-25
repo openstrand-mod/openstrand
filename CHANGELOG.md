@@ -58,7 +58,7 @@ Everyone in a group needs this version, and a server of your own has to be updat
 ### New: people who walk
 
 - **They stroll about, walk a route you draw, or come along with you.** On their own feet, up and down the hill, with a rest where you want one. While you build you see where one goes.
-- **Bring them home.** Whoever talked to them leads the way, and the job can be done only once they are there. Turn round to tell them to wait, or to come on. Stop beside them with a truck or a trike and they ride along.
+- **Bring them home.** Whoever talked to them leads the way, and the job can be done only once they are there. Turn round to tell them to wait, or to come on. Drive up to them and they ride along, in the cab, on the back of the truck or behind you on a trike.
 - **Guides.** Somebody you send along a route can wait when you fall behind and hurry when you do, and anybody can carry a light, which at night is the one thing to follow.
 - **Something can happen once they are there:** a message, a gate, enemies, the end of the job. [How to use them](docs/players/strandbox.md#people-who-walk).
 - **Bring them home** and **Follow the light** are new ready jobs.
