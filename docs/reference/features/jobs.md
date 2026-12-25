@@ -1411,7 +1411,7 @@ Off by default at every layer. A shove lands only when every gate below passes.
 | The job | `hostile` among its `modes` (never a default) | not listed |
 | The server | policy `hostile` (`on`, `off`), in every preset | `off` |
 | The server | policy `friendly_fire`: shoves between friends | `off` |
-| The server | policy `hostile_damage` (`stamina`, `full`) and the caps `hostile_hit_cap`, `hostile_budget`, `hostile_round_blood` | `stamina` |
+| The server | policy `hostile_damage` (`job`, `stamina`, `full`) and the caps `hostile_hit_cap`, `hostile_budget`, `hostile_round_blood` | `job`: what the job says, which is `stamina` for all but a shoot-out |
 | The shoved player's game | config `hostile` (also off in test mode); with `job_token`, the server's `hostile` too | off |
 | The shoved player's game | config `hostile_damage`: the level this player opted in to; a server above it switches their hostile mode off | `stamina` |
 | The run | loaded in mode `hostile`, started together (a convoy id), under way | |

@@ -61,7 +61,7 @@ Api nativeApi(const discovery::Sampler& s){
         const uint64_t r=reinterpret_cast<uint64_t(*)(uint64_t)>(allocate)(type);if(!r)return 0;
         std::memset(reinterpret_cast<void*>(r),0,ResourceSize);reinterpret_cast<void(*)(uint64_t)>(build)(r);
         const auto put=[r](uint64_t at,float v){std::memcpy(reinterpret_cast<void*>(r+at),&v,4);};
-        const auto hold=[](uint64_t o){__atomic_add_fetch(reinterpret_cast<int32_t*>(o+0x18),1,__ATOMIC_SEQ_CST);};
+        const auto hold=[](uint64_t o){__atomic_add_fetch(reinterpret_cast<int32_t*>(o+RefCount),1,__ATOMIC_SEQ_CST);};
         for(auto& p:Copied)std::memcpy(reinterpret_cast<void*>(r+p.at),reinterpret_cast<const void*>(from+p.at),p.size);
         const uint64_t draws=*reinterpret_cast<const uint64_t*>(from+ResDraws);hold(draws);*reinterpret_cast<uint64_t*>(r+ResDraws)=draws;hold(r);   // ours, until a light has it
         for(size_t i=0;i<3;++i)put(ResColour+4*i,l.colour[i]);
