@@ -864,7 +864,6 @@ Which way it is gone through. Either side counts.	穿过的方向。从哪一侧
 How steeply the way through leads up. 90° lies flat: jump through it.	穿行路径向上倾斜的程度。90°是平放：跳过去即可。
 Jets	喷射器
 How hard they push while the booster is held. The push ends at 1,600 km/h.	按住加速键时的推力。到时速1600公里为止。
-Jets up to 1,600 km/h, wings that fold out, giant wheels, and one truck that changes its shape with M. Races lead through the sky, past launch pads and cannons.	能把卡车推到时速1600公里的喷射器、可展开的机翼、巨大的轮子，还有一辆按M变换形态的卡车。竞速穿过天空，途经发射台和大炮。
 Wings	机翼
 They fold out at a press. Fast enough, it flies.	按一下就展开。速度够快就能飞。
 Hovers	悬浮
@@ -1748,6 +1747,43 @@ Night falls, and most of them sleep. Stay low.	夜幕降临，他们大多睡着
 You have them? Put them down right here.	拿到了吗？就放在这儿。
 Tonight nobody has to go without medicine. Thank you.	今晚没有人会缺药了。谢谢你。
 This way!	这边！
+Somebody to talk to	可以交谈的人
+Place people in your jobs, write what they say and up to three answers. Enemies, a gate or the end of the job can depend on the answer.	在任务里放置人物，写下他们说的话和最多三个回答。敌人、大门或任务的结局都可以取决于回答。
+Scenes like in a film	电影般的场景
+Place a camera where you fly, and everybody sees what you saw: with words under it, on the move, as an opening or in the middle of the job.	在你飞行的位置放一台镜头，所有人都会看到你看到的画面：可加字幕、可移动，作为开场或放在任务中途。
+Night, and lamps that shine	夜晚，以及会亮的灯
+Dawn, evening, a blue night or pitch dark, for the whole job or from one place on. Street lamps light what stands near them.	黎明、傍晚、蓝色的夜或一片漆黑，可用于整个任务或从某处开始。路灯会照亮附近的东西。
+Shoot-outs and stolen crates	枪战与抢货箱
+Two sides, a base for each, and points for a knock-out or for the crate of the others. Only for players who chose such a job.	两方各有基地，击倒对手或抢到对方货箱即可得分。只涉及选择了这类任务的玩家。
+Scenery that moves	会动的场景
+Platforms and lifts carry you, gates open, beams throw you off. Whoever falls is back at the last checkpoint.	平台和升降梯载着你，大门会开启，横梁会把你扫下去。掉下去的人会回到上一个检查点。
+Things to pick up	可以拾取的东西
+Crystals to collect, and what makes you leap, run, grow or keeps you unhurt for a while. A gate can open once the blue ones are found.	可以收集的水晶，以及让你在一段时间内跳得更远、跑得更快、变大或不受伤的东西。找齐蓝色水晶后，大门可以打开。
+Statues	雕像
+Figure of somebody	人物雕像
+The people of the story as toy figures, from as small as a hand to as large as a tower.	故事中人物的玩具雕像，小到手掌大，大到像一座塔。
+Figure of a BT	BT雕像
+What comes out of the tar, as figures. The titan too.	从焦油中出现之物的雕像，泰坦也在其中。
+One of them, or one as large as a house.	一颗普通的，或一颗像房子那么大的。
+Helmets and a skull	头盔与头骨
+Of the soldiers who fell, and what is left of one.	阵亡士兵的头盔，以及其中一人的遗骸。
+Boots	靴子
+Sam's, and other people's. Large ones make a gate.	山姆和其他人的靴子。放大后可以当门。
+Bombs and shells	炸弹与炮弹
+What falls from the sky in a war.	战争中从天而降之物。
+Helicopter	直升机
+From a war that is long over. It does not fly.	来自一场早已结束的战争。它不会飞。
+Mannequin	人体模型
+Sam's size, without Sam.	和山姆一样大，但没有山姆。
+Prints and holograms	打印体与全息影像
+Structures as the printer sees them, before they are there.	建成之前，打印机眼中的建筑。
+Miniatures	微缩模型
+Small things from Sam's room, at the size of the real ones.	山姆房间里的小物件，做成实物大小。
+Birds, fish and a crab	鸟、鱼和螃蟹
+They stand still, whatever happens.	无论发生什么都一动不动。
+From a toy to a tower. Nothing touches it, whatever its size.	从玩具到高塔。无论多大，都碰不到它。
+as large as it is by itself	原本的大小
+{#1}% of its size	原大小的{#1}%
 Nothing gives points yet: a capture zone, a checkpoint, crystals, enemies or crates to steal	还没有能得分的东西：占领区、检查点、水晶、敌人或可抢的货箱
 Pick-ups	拾取物
 Crystal	水晶
@@ -4755,15 +4791,6 @@ What is new	新内容
 What is new in OpenStrand {1}	OpenStrand {1}的新内容
 OpenStrand {1} is here.	OpenStrand {1}来了。
 Shows what this version brought.	看看这个版本带来了什么。
-Leap a kilometre	一跃千米
-In a job with leaps, hold the jump button, look where you want to go and let go. Press it again as you land and you bound on, further each time.	在有大跳的任务里，按住跳跃键，看向想去的地方，然后松开。落地时再按一次就能接着跳，一次比一次远。
-Vehicles that fly	会飞的载具
-Arms and gear for everyone	人人都有武器和装备
-Place launchers, rifles, grenades, blood bags or skeletons in a job, and everyone who plays finds their own. They are gone when it is over.	在任务里放上火箭发射器、步枪、手榴弹、血袋或骨架，每个玩家都会找到自己的那一份。任务结束后它们就消失。
-Ride the monsters	骑上怪物
-Climb on the titan, the whale, the lion or the octopus with J, lead it and strike with it. Or one player is the monster.	按J爬上巨像、鲸鱼、狮子或章鱼，操控它并发动攻击。也可以由一名玩家扮演怪物。
-The sea of tar covers the ground, rises, or comes after you. The last one standing wins.	焦油之海覆盖地面、不断上涨，或者追着你。最后站着的人获胜。
-Whoever starts the job is up to eight times as large and treads on the others. Or everyone is tiny.	发起任务的人最多变大八倍，踩踏其他人。也可以让所有人都变得很小。
 A ready job for each	每一样都有现成的任务
 F6 opens the Strandbox. Under Begin with there is a ready job for each of these: choose one and press Ctrl and Enter.	按F6打开Strandbox。“从这里开始”里为每一样都准备了现成的任务：选一个，然后按Ctrl和Enter。
 

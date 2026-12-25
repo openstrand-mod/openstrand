@@ -868,7 +868,6 @@ How steeply the way through leads up. 90° lies flat: jump through it.
 # a vehicle with more than an engine
 Jets
 How hard they push while the booster is held. The push ends at 1,600 km/h.
-Jets up to 1,600 km/h, wings that fold out, giant wheels, and one truck that changes its shape with M. Races lead through the sky, past launch pads and cannons.
 Wings
 They fold out at a press. Fast enough, it flies.
 Hovers
@@ -1756,6 +1755,43 @@ Night falls, and most of them sleep. Stay low.
 You have them? Put them down right here.
 Tonight nobody has to go without medicine. Thank you.
 This way!
+Somebody to talk to
+Place people in your jobs, write what they say and up to three answers. Enemies, a gate or the end of the job can depend on the answer.
+Scenes like in a film
+Place a camera where you fly, and everybody sees what you saw: with words under it, on the move, as an opening or in the middle of the job.
+Night, and lamps that shine
+Dawn, evening, a blue night or pitch dark, for the whole job or from one place on. Street lamps light what stands near them.
+Shoot-outs and stolen crates
+Two sides, a base for each, and points for a knock-out or for the crate of the others. Only for players who chose such a job.
+Scenery that moves
+Platforms and lifts carry you, gates open, beams throw you off. Whoever falls is back at the last checkpoint.
+Things to pick up
+Crystals to collect, and what makes you leap, run, grow or keeps you unhurt for a while. A gate can open once the blue ones are found.
+Statues
+Figure of somebody
+The people of the story as toy figures, from as small as a hand to as large as a tower.
+Figure of a BT
+What comes out of the tar, as figures. The titan too.
+One of them, or one as large as a house.
+Helmets and a skull
+Of the soldiers who fell, and what is left of one.
+Boots
+Sam's, and other people's. Large ones make a gate.
+Bombs and shells
+What falls from the sky in a war.
+Helicopter
+From a war that is long over. It does not fly.
+Mannequin
+Sam's size, without Sam.
+Prints and holograms
+Structures as the printer sees them, before they are there.
+Miniatures
+Small things from Sam's room, at the size of the real ones.
+Birds, fish and a crab
+They stand still, whatever happens.
+From a toy to a tower. Nothing touches it, whatever its size.
+as large as it is by itself
+{#1}% of its size
 Nothing gives points yet: a capture zone, a checkpoint, crystals, enemies or crates to steal
 Pick-ups
 Crystal
@@ -4726,15 +4762,6 @@ What is new
 What is new in OpenStrand {1}
 OpenStrand {1} is here.
 Shows what this version brought.
-Leap a kilometre
-In a job with leaps, hold the jump button, look where you want to go and let go. Press it again as you land and you bound on, further each time.
-Vehicles that fly
-Arms and gear for everyone
-Place launchers, rifles, grenades, blood bags or skeletons in a job, and everyone who plays finds their own. They are gone when it is over.
-Ride the monsters
-Climb on the titan, the whale, the lion or the octopus with J, lead it and strike with it. Or one player is the monster.
-The sea of tar covers the ground, rises, or comes after you. The last one standing wins.
-Whoever starts the job is up to eight times as large and treads on the others. Or everyone is tiny.
 A ready job for each
 F6 opens the Strandbox. Under Begin with there is a ready job for each of these: choose one and press Ctrl and Enter.
 

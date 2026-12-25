@@ -864,7 +864,6 @@ Which way it is gone through. Either side counts.	くぐる向き。どちら側
 How steeply the way through leads up. 90° lies flat: jump through it.	通り抜ける道がどれだけ急に上向くか。90°は水平：ジャンプで通り抜けよう。
 Jets	ジェット
 How hard they push while the booster is held. The push ends at 1,600 km/h.	ブースターを長押し中の推力。時速1,600kmまで加速します。
-Jets up to 1,600 km/h, wings that fold out, giant wheels, and one truck that changes its shape with M. Races lead through the sky, past launch pads and cannons.	トラックを時速1,600kmまで押し出すジェット、開く翼、巨大なホイール、そしてMで変形するトラック。レースは空へ。発射台や大砲を通ります。
 Wings	翼
 They fold out at a press. Fast enough, it flies.	ボタンで展開。十分な速さなら飛べる。
 Hovers	ホバー
@@ -1748,6 +1747,43 @@ Night falls, and most of them sleep. Stay low.	夜になり、ほとんどが眠
 You have them? Put them down right here.	持ってきましたか？ ここに置いてください。
 Tonight nobody has to go without medicine. Thank you.	今夜は誰も薬なしで過ごさずに済みます。ありがとう。
 This way!	こっちです！
+Somebody to talk to	話せる人たち
+Place people in your jobs, write what they say and up to three answers. Enemies, a gate or the end of the job can depend on the answer.	ジョブに人を置いて、話す言葉と最大3つの返事を書ける。返事しだいで敵が現れ、ゲートが開き、ジョブの結末も変わる。
+Scenes like in a film	映画のような場面
+Place a camera where you fly, and everybody sees what you saw: with words under it, on the move, as an opening or in the middle of the job.	飛んでいる場所にカメラを置けば、見た景色が全員に見える。字幕、動き、オープニング、ジョブの途中でも。
+Night, and lamps that shine	夜と、灯るランプ
+Dawn, evening, a blue night or pitch dark, for the whole job or from one place on. Street lamps light what stands near them.	夜明け、夕方、青い夜、真っ暗闇。ジョブ全体にも、ある場所からでも。街灯はそばのものを照らす。
+Shoot-outs and stolen crates	銃撃戦と奪われた木箱
+Two sides, a base for each, and points for a knock-out or for the crate of the others. Only for players who chose such a job.	2チームにそれぞれ拠点。ノックアウトか、相手の木箱で得点。こうしたジョブを選んだ人だけの対戦。
+Scenery that moves	動く景色
+Platforms and lifts carry you, gates open, beams throw you off. Whoever falls is back at the last checkpoint.	足場やリフトが運び、ゲートが開き、梁がはね飛ばす。落ちた人は最後のチェックポイントへ。
+Things to pick up	拾えるもの
+Crystals to collect, and what makes you leap, run, grow or keeps you unhurt for a while. A gate can open once the blue ones are found.	集める結晶と、しばらくのあいだ跳べる、速く走れる、大きくなる、無傷になるアイテム。青を見つけたら開くゲートも。
+Statues	像
+Figure of somebody	人物の像
+The people of the story as toy figures, from as small as a hand to as large as a tower.	物語の人々のフィギュア。手のひらサイズから塔の大きさまで。
+Figure of a BT	BTの像
+What comes out of the tar, as figures. The titan too.	タールから現れるものたちの像。タイタンも。
+One of them, or one as large as a house.	ひとつだけでも、家ほど大きくても。
+Helmets and a skull	ヘルメットと頭蓋骨
+Of the soldiers who fell, and what is left of one.	倒れた兵士たちのものと、そのひとりの残り。
+Boots	ブーツ
+Sam's, and other people's. Large ones make a gate.	サムのものと、ほかの人のもの。大きくすれば門になる。
+Bombs and shells	爆弾と砲弾
+What falls from the sky in a war.	戦争で空から降ってくるもの。
+Helicopter	ヘリコプター
+From a war that is long over. It does not fly.	とうに終わった戦争のもの。飛ばない。
+Mannequin	マネキン
+Sam's size, without Sam.	サムと同じ大きさ。サムはいない。
+Prints and holograms	プリントとホログラム
+Structures as the printer sees them, before they are there.	建つ前の、プリンターが見ている建造物。
+Miniatures	ミニチュア
+Small things from Sam's room, at the size of the real ones.	サムの部屋の小物を、本物の大きさで。
+Birds, fish and a crab	鳥と魚とカニ
+They stand still, whatever happens.	何があっても動かない。
+From a toy to a tower. Nothing touches it, whatever its size.	おもちゃから塔まで。大きさに関係なく、何も触れない。
+as large as it is by itself	もとの大きさ
+{#1}% of its size	もとの大きさの{#1}%
 Nothing gives points yet: a capture zone, a checkpoint, crystals, enemies or crates to steal	まだ点の入るものがありません：占領ゾーン、チェックポイント、結晶、敵、奪う木箱のどれかを置こう
 Pick-ups	アイテム
 Crystal	結晶
@@ -4755,15 +4791,6 @@ What is new	新着情報
 What is new in OpenStrand {1}	OpenStrand {1}の新着情報
 OpenStrand {1} is here.	OpenStrand {1}が登場しました。
 Shows what this version brought.	このバージョンで追加されたものを表示します。
-Leap a kilometre	1キロの大ジャンプ
-In a job with leaps, hold the jump button, look where you want to go and let go. Press it again as you land and you bound on, further each time.	大ジャンプのあるジョブでは、ジャンプボタンを長押しし、行きたい方を見て離します。着地のときにもう一度押すと、さらに遠くへ跳び続けます。
-Vehicles that fly	空飛ぶ車両
-Arms and gear for everyone	全員に武器と装備
-Place launchers, rifles, grenades, blood bags or skeletons in a job, and everyone who plays finds their own. They are gone when it is over.	ジョブにランチャー、ライフル、グレネード、血液袋、スケルトンを置くと、全員に自分の分があります。終わると消えます。
-Ride the monsters	モンスターに乗る
-Climb on the titan, the whale, the lion or the octopus with J, lead it and strike with it. Or one player is the monster.	Jでタイタン、クジラ、ライオン、タコに乗り、操って攻撃できます。1人がモンスターになることもできます。
-The sea of tar covers the ground, rises, or comes after you. The last one standing wins.	タールの海が地面を覆い、上昇し、あるいは追ってきます。最後まで残った人の勝ち。
-Whoever starts the job is up to eight times as large and treads on the others. Or everyone is tiny.	ジョブを始めた人が最大8倍の大きさになり、ほかの人を踏みつけます。全員を小さくすることもできます。
 A ready job for each	どれにも完成済みのジョブ
 F6 opens the Strandbox. Under Begin with there is a ready job for each of these: choose one and press Ctrl and Enter.	F6でStrandboxを開きます。「はじめる」に、それぞれの完成済みジョブがあります。1つ選んでCtrlとEnterを押してください。
 

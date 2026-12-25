@@ -861,7 +861,6 @@ Which way it is gone through. Either side counts.	En qué sentido se atraviesa. 
 How steeply the way through leads up. 90° lies flat: jump through it.	Cuán inclinado sube el paso. 90° queda plano: salta a través.
 Jets	Reactores
 How hard they push while the booster is held. The push ends at 1,600 km/h.	Con cuánta fuerza empujan mientras se mantiene el impulso. El empuje acaba a los 1600 km/h.
-Jets up to 1,600 km/h, wings that fold out, giant wheels, and one truck that changes its shape with M. Races lead through the sky, past launch pads and cannons.	Reactores que llevan un camión hasta los 1600 km/h, alas que se despliegan, ruedas gigantes y un camión que cambia de forma con M. Las carreras van por el cielo, con plataformas de lanzamiento y cañones.
 Wings	Alas
 They fold out at a press. Fast enough, it flies.	Se despliegan al pulsar. Con suficiente velocidad, vuela.
 Hovers	Flota
@@ -1745,6 +1744,43 @@ Night falls, and most of them sleep. Stay low.	Cae la noche y casi todos duermen
 You have them? Put them down right here.	¿Los tienes? Déjalos aquí mismo.
 Tonight nobody has to go without medicine. Thank you.	Esta noche nadie se quedará sin medicinas. Gracias.
 This way!	¡Por aquí!
+Somebody to talk to	Alguien con quien hablar
+Place people in your jobs, write what they say and up to three answers. Enemies, a gate or the end of the job can depend on the answer.	Coloca personas en tus trabajos, escribe lo que dicen y hasta tres respuestas. De la respuesta pueden depender enemigos, una puerta o el final del trabajo.
+Scenes like in a film	Escenas de película
+Place a camera where you fly, and everybody sees what you saw: with words under it, on the move, as an opening or in the middle of the job.	Coloca una cámara donde vueles y todos verán lo que viste: con texto debajo, en movimiento, como apertura o en mitad del trabajo.
+Night, and lamps that shine	Noche, y lámparas que alumbran
+Dawn, evening, a blue night or pitch dark, for the whole job or from one place on. Street lamps light what stands near them.	Amanecer, atardecer, una noche azul u oscuridad total, para todo el trabajo o a partir de un lugar. Las farolas iluminan lo que tienen cerca.
+Shoot-outs and stolen crates	Tiroteos y cajas robadas
+Two sides, a base for each, and points for a knock-out or for the crate of the others. Only for players who chose such a job.	Dos bandos, una base para cada uno, y puntos por un noqueo o por la caja de los otros. Solo para quienes hayan elegido un trabajo así.
+Scenery that moves	Escenario que se mueve
+Platforms and lifts carry you, gates open, beams throw you off. Whoever falls is back at the last checkpoint.	Plataformas y ascensores te llevan, las puertas se abren, las vigas te derriban. Quien cae vuelve al último punto de control.
+Things to pick up	Cosas que recoger
+Crystals to collect, and what makes you leap, run, grow or keeps you unhurt for a while. A gate can open once the blue ones are found.	Cristales que reunir, y cosas que te hacen saltar, correr, crecer o ser invulnerable por un rato. Una puerta puede abrirse cuando se encuentran los azules.
+Statues	Estatuas
+Figure of somebody	Figura de alguien
+The people of the story as toy figures, from as small as a hand to as large as a tower.	Las personas de la historia como figuras de juguete, desde el tamaño de una mano hasta el de una torre.
+Figure of a BT	Figura de un EV
+What comes out of the tar, as figures. The titan too.	Lo que sale del alquitrán, en figuras. También el titán.
+One of them, or one as large as a house.	Uno de ellos, o uno tan grande como una casa.
+Helmets and a skull	Cascos y una calavera
+Of the soldiers who fell, and what is left of one.	De los soldados que cayeron, y lo que queda de uno.
+Boots	Botas
+Sam's, and other people's. Large ones make a gate.	Las de Sam y las de otros. Las grandes sirven de puerta.
+Bombs and shells	Bombas y proyectiles
+What falls from the sky in a war.	Lo que cae del cielo en una guerra.
+Helicopter	Helicóptero
+From a war that is long over. It does not fly.	De una guerra que acabó hace mucho. No vuela.
+Mannequin	Maniquí
+Sam's size, without Sam.	Del tamaño de Sam, sin Sam.
+Prints and holograms	Impresiones y hologramas
+Structures as the printer sees them, before they are there.	Estructuras como las ve la impresora, antes de existir.
+Miniatures	Miniaturas
+Small things from Sam's room, at the size of the real ones.	Cosas pequeñas de la habitación de Sam, al tamaño de las de verdad.
+Birds, fish and a crab	Aves, peces y un cangrejo
+They stand still, whatever happens.	No se mueven, pase lo que pase.
+From a toy to a tower. Nothing touches it, whatever its size.	De un juguete a una torre. Nada lo toca, sea cual sea su tamaño.
+as large as it is by itself	tan grande como es de por sí
+{#1}% of its size	{#1} % de su tamaño
 Nothing gives points yet: a capture zone, a checkpoint, crystals, enemies or crates to steal	Aún no hay nada que dé puntos: una zona de captura, un punto de control, cristales, enemigos o cajas que robar
 Pick-ups	Recogibles
 Crystal	Cristal
@@ -4752,15 +4788,6 @@ What is new	Novedades
 What is new in OpenStrand {1}	Novedades de OpenStrand {1}
 OpenStrand {1} is here.	OpenStrand {1} ya está aquí.
 Shows what this version brought.	Muestra lo que trajo esta versión.
-Leap a kilometre	Salta un kilómetro
-In a job with leaps, hold the jump button, look where you want to go and let go. Press it again as you land and you bound on, further each time.	En un trabajo con saltos enormes, mantén el botón de salto, mira hacia donde quieras ir y suéltalo. Púlsalo otra vez al caer y seguirás saltando, cada vez más lejos.
-Vehicles that fly	Vehículos que vuelan
-Arms and gear for everyone	Armas y equipo para todos
-Place launchers, rifles, grenades, blood bags or skeletons in a job, and everyone who plays finds their own. They are gone when it is over.	Pon lanzacohetes, fusiles, granadas, bolsas de sangre o exoesqueletos en un trabajo y cada cual encuentra los suyos. Al terminar, desaparecen.
-Ride the monsters	Cabalga los monstruos
-Climb on the titan, the whale, the lion or the octopus with J, lead it and strike with it. Or one player is the monster.	Súbete al titán, la ballena, el león o el pulpo con J, dirígelo y golpea con él. O un jugador es el monstruo.
-The sea of tar covers the ground, rises, or comes after you. The last one standing wins.	El mar de brea cubre el suelo, sube o te persigue. Gana quien quede en pie.
-Whoever starts the job is up to eight times as large and treads on the others. Or everyone is tiny.	Quien inicia el trabajo es hasta ocho veces más grande y pisa al resto. O todo el mundo es diminuto.
 A ready job for each	Un trabajo listo para cada idea
 F6 opens the Strandbox. Under Begin with there is a ready job for each of these: choose one and press Ctrl and Enter.	F6 abre el Strandbox. En «Empezar con» hay un trabajo listo para cada una de estas ideas: elige uno y pulsa Ctrl y Enter.
 

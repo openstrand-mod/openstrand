@@ -75,6 +75,7 @@ The card at the top left says whether the job can be played and, if not, what is
 | Arms, Gear | Weapons, grenades, blood bags, skeletons, ladders and carriers for everyone who plays: see [arms and gear](#arms-and-gear) |
 | Ruins, Buildings, Camps, Things, Nature | The game's own scenery, more than 3,000 pieces on 69 cards. The piece in your hand is seen where it would stand; **Left** and **Right** (D-pad) go through the others of the same card |
 | Pick-ups | Crystals to collect, and what makes somebody quicker, larger or unhurt for a while: see [things to pick up](#things-to-pick-up) |
+| Statues | Figures of the people of the story and of the BTs, crystals, helmets, a helicopter and holograms. **Size** makes each as small as a toy or up to 100 m high. Nothing touches them: you walk through |
 | Forces | Places that pull, push and throw: see [the wild things](#the-wild-things) |
 | Weather, Songs | Timefall, a storm, a clear sky; the game's own songs. Stay on one to hear it. Placed, a song is a zone: whoever walks in hears it. A checkpoint and the start of the job can have one too |
 | Moving | Platforms, lifts, gates, beams that sweep: see [scenery that moves](#scenery-that-moves) |

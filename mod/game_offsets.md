@@ -16672,6 +16672,34 @@ Build 13300582, read in the pinned executable and tried live 2026-12-25 (`mod/mo
 - Moved by as much as the piece in the same frame, with the entity's teleport, he stands on it as on the land: he walks, turns and jumps on it, the camera goes along. At 34 km/h too.
 - A vehicle's body takes the velocity of the floor in every frame (`0x1c34330`); its position is left to the physics.
 
+### A single mesh as a piece of its own, at any size
+
+Build 13300582, read in the pinned executable and tried live 2026-12-25 (`mod/scenery.cpp`, the lab's `scenery put ID LOCATION UUID X Y Z` with a file that is no prefab).
+
+- What the game's own fill function (`0x22e78f0`) reads of a prefab is little: its reference count `+0x18`, its collection `+0x20`; of the collection how many objects it holds `+0x38` and where they are `+0x40`; of each object its vtable and, for a mesh instance, the
+  mesh resource it draws (`+0xd0`). So a prefab made by the mod, with one mesh instance in it, is filled like any other. The mesh resource may be a `LodMeshResource` (vtable `0x3bbc630`), a `StaticMeshResource` (`0x3bbce58`) or a `MultiMeshResource` (`0x3bbc868`).
+- Such files are `ds/models/.../core/NAME/model/model`; 121 of them hold a mesh that needs no skeleton (figures of the people and the BTs, helmets, a helicopter, holograms). They bring no collision.
+- **Size.** The rows of the entity's transform may be longer than 1: a new entity's meshes are drawn that much larger. A piece that stands already keeps the size its meshes were made with, until each of them is put where it belongs once more (`0x1e0b020`, as after a move).
+- **How far it is seen.** `LodDistanceScale`, a float of the mesh instance at `+0x90`, multiplies the distances at which it changes its detail and disappears. A figure 6 cm high is gone after 10 m; drawn 40 times as large it needs 40 there.
+
+### A camera of one's own, and turning the game's
+
+Build 13300582, live 2026-12-25 (`mod/talkview.h`, `mod/film.h`, `mod/mod_runtime_flycam.cpp`).
+
+- Of the pushed camera ([a free camera](#a-free-camera-for-the-editor-strandbox-research)): `FOV +0x3c4`, degrees across; from `+0x3f0` on six floats, `NearFuzzy`, `NearSharp`, `FarFuzzy`, `FarSharp`, `MaxFuzzyNear`, `MaxFuzzyFar`: what is out of focus. All take effect at once.
+- **The camera behind Sam can be turned.** It is his `DSCameraMode` (vtable `0x3d6f398`): from the player `[+0x70]`, `[+0x330] - 0x20`, `[+0x54d0] - 0x20`. `+0xc10` is its pitch, up is positive; `+0xc14` its heading, minus the yaw from north. Both have to be written. The message for it
+  (`SetCameraRotationHeading` of `DSCameraInterface`) is taken and does nothing in ordinary play.
+
+### Short sounds at will
+
+Build 13300582 (`mod/cues.h`, by the calls of [the songs](#songs)): files under `ds/sounds/wwise_graph_sound_resource`, each a `WWise` graph resource by its UUID.
+
+- `sfx/special/items/sd_sfx_items_all`: what Sam's own resource plays when he gets chiral crystals (`0853754225a14046a3476f8981f9bd24`), a memory chip (`9f7c4d4226c54d13b611ae6a07b893bc`), a cryptobiote (`d59f3a3257bb498d9c3feac8a7b14fd9`).
+- `interface/hud/race/sd_sfx_hud_race_all`: a race's hologram (`c35b30d2b7254a5c967d44c073e091e9`), its countdown (`750d9615bff34ad6a5c1af9c6c1ef363`), its start (`732b3fa64c674373a7cb4a00dfd8b788`). `music/race_track_music/sd_race_track_music_all`: its end (`2adf1bf39b7c4b26af692e44d5eff590`).
+- `interface/hud/sns/sd_hud_sns_sound_all`: a like (`49aaf736d52e434c8adfef6c246d1b9d`).
+- Several objects of one file need a reference each: one reference names one object.
+- Not checked yet: how each of them sounds in a job, and how long it lasts.
+
 ## Labels of cargo
 
 Build 13300582, read in the pinned executable, tried live 2026-12-23 with 42 packages on a truck (`mod/cargolabels.h`, `dskit probe labels`).

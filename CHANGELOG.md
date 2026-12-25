@@ -46,6 +46,10 @@ Everyone in a group needs this version, and a server of your own has to be updat
 - **Whoever takes one of the others is stronger for a while:** big leaps, fast feet, a shield, blood, three times as large, or a surprise. They come back after a while. [How to use them](docs/players/strandbox.md#things-to-pick-up).
 - **Crystal rush** and **Treasure hunt** are new ready jobs.
 
+### New: statues
+
+- **Figures of the people of the story and of the BTs, at any size,** from a toy to a tower of 100 m. Chiral crystals, helmets, boots, bombs, a helicopter, a mannequin and holograms too: 80 pieces on the new shelf **Statues**. **Size** in their settings; nothing touches them, you walk through.
+
 ### New: cameras in your jobs
 
 - **Scenes like in a film.** Place a camera where you fly, and for some seconds everybody sees what you saw: the camp before one goes in, a gate that opens far away, the boss as it comes. With words under the picture, seven ways to move, three lenses, and several one after the other.

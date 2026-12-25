@@ -861,7 +861,6 @@ Which way it is gone through. Either side counts.	어느 방향으로 통과하�
 How steeply the way through leads up. 90° lies flat: jump through it.	통과하는 길이 얼마나 가파르게 위로 향하는지. 90°는 평평해요. 점프해서 통과해요.
 Jets	제트
 How hard they push while the booster is held. The push ends at 1,600 km/h.	부스터를 누르는 동안 얼마나 세게 밀어요. 시속 1,600km에서 멈춰요.
-Jets up to 1,600 km/h, wings that fold out, giant wheels, and one truck that changes its shape with M. Races lead through the sky, past launch pads and cannons.	트럭을 시속 1,600km까지 밀어 주는 제트, 펼쳐지는 날개, 거대한 바퀴, 그리고 M으로 모양을 바꾸는 트럭. 경주는 하늘로 이어지고 발사대와 대포를 지나가요.
 Wings	날개
 They fold out at a press. Fast enough, it flies.	누르면 펼쳐져요. 충분히 빠르면 날아요.
 Hovers	호버
@@ -1745,6 +1744,43 @@ Night falls, and most of them sleep. Stay low.	밤이 되어 대부분 자고 �
 You have them? Put them down right here.	가져왔나요? 바로 여기에 내려놓으세요.
 Tonight nobody has to go without medicine. Thank you.	오늘 밤은 아무도 약 없이 지내지 않아도 돼요. 고마워요.
 This way!	이쪽이에요!
+Somebody to talk to	이야기할 사람
+Place people in your jobs, write what they say and up to three answers. Enemies, a gate or the end of the job can depend on the answer.	임무에 사람을 세우고 하는 말과 대답을 세 개까지 적으세요. 대답에 따라 적이 나타나거나 관문이 열리거나 임무가 끝나요.
+Scenes like in a film	영화 같은 장면
+Place a camera where you fly, and everybody sees what you saw: with words under it, on the move, as an opening or in the middle of the job.	날고 있는 곳에 카메라를 놓으면 모두가 그 장면을 봐요. 자막을 넣고, 움직이게 하고, 시작이나 도중에 보여 줄 수 있어요.
+Night, and lamps that shine	밤, 그리고 빛나는 등
+Dawn, evening, a blue night or pitch dark, for the whole job or from one place on. Street lamps light what stands near them.	새벽, 저녁, 푸른 밤 또는 칠흑 같은 어둠. 임무 전체에, 또는 어느 곳부터. 가로등은 가까이 있는 것을 비춰요.
+Shoot-outs and stolen crates	총격전과 훔친 상자
+Two sides, a base for each, and points for a knock-out or for the crate of the others. Only for players who chose such a job.	두 편, 각자의 기지, 그리고 녹아웃이나 상대편 상자로 얻는 점수. 그런 임무를 고른 사람만 해당돼요.
+Scenery that moves	움직이는 구조물
+Platforms and lifts carry you, gates open, beams throw you off. Whoever falls is back at the last checkpoint.	발판과 승강기가 실어 나르고, 관문이 열리고, 들보가 밀쳐 내요. 떨어지면 마지막 체크포인트로 돌아가요.
+Things to pick up	주울 수 있는 것들
+Crystals to collect, and what makes you leap, run, grow or keeps you unhurt for a while. A gate can open once the blue ones are found.	모을 결정과, 잠시 동안 뛰어오르거나 빨리 달리거나 커지거나 다치지 않게 해 주는 것들. 파란 결정을 다 찾으면 관문이 열리게 할 수도 있어요.
+Statues	조각상
+Figure of somebody	인물상
+The people of the story as toy figures, from as small as a hand to as large as a tower.	이야기 속 인물들의 장난감 피규어. 손바닥만 한 것부터 탑만 한 것까지.
+Figure of a BT	BT 조각상
+What comes out of the tar, as figures. The titan too.	타르에서 나오는 것들의 조각상. 타이탄도 있어요.
+One of them, or one as large as a house.	하나, 또는 집채만 한 하나.
+Helmets and a skull	헬멧과 해골
+Of the soldiers who fell, and what is left of one.	쓰러진 병사들의 것, 그리고 한 사람이 남긴 것.
+Boots	부츠
+Sam's, and other people's. Large ones make a gate.	샘의 것과 다른 사람들의 것. 크게 하면 문이 돼요.
+Bombs and shells	폭탄과 포탄
+What falls from the sky in a war.	전쟁에서 하늘에서 떨어지는 것.
+Helicopter	헬리콥터
+From a war that is long over. It does not fly.	오래전에 끝난 전쟁의 것. 날지는 않아요.
+Mannequin	마네킹
+Sam's size, without Sam.	샘과 같은 크기, 샘은 없음.
+Prints and holograms	출력물과 홀로그램
+Structures as the printer sees them, before they are there.	아직 세워지기 전, 프린터가 보는 구조물.
+Miniatures	미니어처
+Small things from Sam's room, at the size of the real ones.	샘의 방에 있는 작은 것들을 실물 크기로.
+Birds, fish and a crab	새, 물고기, 게
+They stand still, whatever happens.	무슨 일이 있어도 가만히 있어요.
+From a toy to a tower. Nothing touches it, whatever its size.	장난감에서 탑까지. 크기와 상관없이 아무것도 닿지 않아요.
+as large as it is by itself	원래 크기
+{#1}% of its size	원래 크기의 {#1}%
 Nothing gives points yet: a capture zone, a checkpoint, crystals, enemies or crates to steal	아직 점수를 주는 것이 없어요: 점령 구역, 체크포인트, 결정, 적, 훔칠 상자 중 하나를 놓으세요
 Pick-ups	줍는 것
 Crystal	결정
@@ -4752,15 +4788,6 @@ What is new	새 소식
 What is new in OpenStrand {1}	OpenStrand {1}의 새 소식
 OpenStrand {1} is here.	새 버전이 나왔어요: OpenStrand {1}
 Shows what this version brought.	이 버전에서 달라진 점을 보여줘요.
-Leap a kilometre	1킬로미터 도약
-In a job with leaps, hold the jump button, look where you want to go and let go. Press it again as you land and you bound on, further each time.	도약이 있는 임무에서 점프 버튼을 누른 채 가고 싶은 곳을 보고 놓아요. 착지할 때 다시 누르면 매번 더 멀리 이어서 뛰어요.
-Vehicles that fly	하늘을 나는 차량
-Arms and gear for everyone	모두를 위한 무기와 장비
-Place launchers, rifles, grenades, blood bags or skeletons in a job, and everyone who plays finds their own. They are gone when it is over.	임무에 런처, 라이플, 그레네이드, 혈액팩, 스켈레톤을 놓으면 모두 자기 몫을 찾아요. 끝나면 사라져요.
-Ride the monsters	몬스터를 타라
-Climb on the titan, the whale, the lion or the octopus with J, lead it and strike with it. Or one player is the monster.	J로 타이탄, 고래, 사자, 문어에 올라타 조종하고 공격해요. 한 명이 몬스터가 될 수도 있어요.
-The sea of tar covers the ground, rises, or comes after you. The last one standing wins.	타르 바다가 땅을 덮거나, 차오르거나, 쫓아와요. 마지막까지 서 있는 사람이 이겨요.
-Whoever starts the job is up to eight times as large and treads on the others. Or everyone is tiny.	임무를 시작한 사람이 최대 여덟 배로 커져 나머지를 밟아요. 모두가 아주 작아질 수도 있어요.
 A ready job for each	모두 준비된 임무로
 F6 opens the Strandbox. Under Begin with there is a ready job for each of these: choose one and press Ctrl and Enter.	F6으로 Strandbox를 열어요. ‘이걸로 시작’에 각각 준비된 임무가 있어요. 하나를 골라 Ctrl과 Enter를 눌러요.
 
