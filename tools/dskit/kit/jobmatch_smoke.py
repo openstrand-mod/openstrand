@@ -120,6 +120,10 @@ JOBS['raid'] = job('Smoke steal the crate', format=6, modes=['hostile'], pvp=dic
 
 
 # Somebody by the start with a question: the first answer brings enemies and shows them, the second only a message. One more camera is the opening.
+JOBS['walkers'] = job('Smoke walkers', format=6, finish=dict(at=at(0, 70), radius=10),
+                      objects=[dict(id='p1', asset='person:prepper', at=at(4, 12), yaw=180, pose='ground', name='Old Marta', talk=dict(lines=['Will you take me home?'], answers=['Come along', 'Not now'], call='Over here!'), walks=dict(**{'as': 'along'}, answer=1)),
+                               dict(id='p2', asset='person:guard', at=at(-12, 10), yaw=90, walks=dict(**{'as': 'about'}, within=5))],
+                      stages=[dict(id='s1', objectives=[dict(bring='p1', to='finish')])], triggers=[dict(id='t1', when=dict(arrived='p1'), who='each', do=[dict(message='Home, both of you.')])])
 JOBS['people'] = job('Smoke people', format=6, checkpoints=[dict(id='c1', name='End', at=at(0, 900), radius=10)],
                      objects=[dict(id='p1', asset='person:prepper', at=at(3, 12), yaw=180, pose='folded', name='Marta', talk=dict(lines=['You made it.', 'Will you go in?'], answers=['Now', 'Not yet'], call='Over here!')),
                               dict(id='o1', asset='mule', count=2, at=at(0, 70), spread=4, options=dict(aware='calm', formation='line')), dict(id='k1', asset='camera', at=at(-6, 42, 9), yaw=12, tilt=-14, seconds=5, move='nearer', text='There they are.'),
@@ -138,7 +142,7 @@ JOBS['pickspoints'] = job('Smoke picks points', format=6, modes=['race'], object
 
 def configure(c, slot):
     c.update(jobs=True, job_actions='boss', virtual_pad=True, puppet_probe=True)
-    if {'people', 'opening'} & AS: c.update(overlay=True, passenger_key=0x4a, job_tour=True)
+    if {'people', 'opening', 'walkers'} & AS: c.update(overlay=True, passenger_key=0x4a, job_tour=True)
     if {'shoot', 'online', 'opening', 'find', 'publish', 'events', 'trial', 'under', 'change', 'together', 'best'} & AS:   # the server listens by now: a job token for this copy's account, as hostile_smoke (the rules of the server come with it)
         c.update(hostile=True)
         token = live.http('POST', '/coop/job-token', {'player': ACCOUNTS[slot], 'publish': True}, header='X-Coop-Job-Token').get('token', '')
@@ -693,6 +697,30 @@ def people():
     time.sleep(3); check('gone_with_the_job', bool(both(r'^PEOPLE 0 of 0 shown|^PEOPLE CHARACTER removed', 10, at_)))
 
 
+def folk(s, who):
+    """Where somebody of the job is in that game: x, y, z, on their way, with whom."""
+    v = runtime.reader(s, 'group_play_read.py', 'status', f"{runtime.run(s)['created']:x}")['status']
+    p = next((x for x in v.get('people', []) if x['id'] == who), None); return p and (*p['at'], p['walks'], p['with'])
+
+
+def walkers():
+    """Somebody who comes along (docs/design/people.md): behind the one who leads them in both games, taken over by the other, there for both; and one who walks about is at the same place in both."""
+    m = begin('walkers', 'coop'); said = lambda s, rx, seconds, at0=0: until(lambda: re.search(rx, log(s)[max(m[s], at0):], re.M), seconds); marks = lambda: [len(log(s)) for s in (0, 1)]; report['walkers_at'] = []
+    apart = lambda who: (lambda a, b: math.hypot(a[0] - b[0], a[1] - b[1]) if a and b else 99)(folk(0, who), folk(1, who)); note = lambda what: report['walkers_at'].append([what, *[folk(s, 'p1') for s in (0, 1)], round(apart('p1'), 2), round(apart('p2'), 2)])
+    check('stand_in_both', bool(both(r'^PEOPLE 2 of 2 shown', 40, m))); note('start'); time.sleep(4); far = []
+    for _ in range(8): far.append(round(apart('p2'), 2)); time.sleep(1.5)
+    report['walkers_about'] = far; check('about_the_same_in_both', max(far) < 2.5 and folk(0, 'p2')[3]); live.pictures('walkers-about')
+    goto(0, 4, 10.4, .6); goto(1, 9, 9, .6); time.sleep(6); ds(0, 'pad', 'key J 150'); live.require('walkers_s0_talks', bool(said(0, r'^PEOPLE he talks to p1', 6))); time.sleep(3); at_ = marks(); ds(0, 'pad', 'key 1 120')
+    check('they_come_along', bool(said(0, r'^PEOPLE p1 was heard out, answer 1', 5, at_[0]))); time.sleep(1.2); live.pictures('walkers-up'); time.sleep(3); note('up')
+    check('with_s0_in_both', bool(until(lambda: folk(0, 'p1')[4] and folk(0, 'p1')[4] == folk(1, 'p1')[4], 5))); goto(0, 4, 26, .6); time.sleep(9); note('led by s0'); live.pictures('walkers-led'); check('behind_s0_in_both', all(folk(s, 'p1')[1] > Y + 20 for s in (0, 1)) and apart('p1') < 3)
+    # The other one takes them over, and brings them home.
+    lx, ly = folk(1, 'p1')[:2]; goto(1, lx - X + .6, ly - Y - 1.2, 1); time.sleep(6); at_ = marks(); ds(1, 'pad', 'key J 150'); check('s1_takes_over', bool(said(1, r'^PEOPLE p1 comes along', 6, at_[1]))); check('with_s1_in_both', bool(until(lambda: folk(0, 'p1')[4] and folk(0, 'p1')[4] == folk(1, 'p1')[4], 5)))
+    ds(1, 'pad', 'key J 150'); time.sleep(1); goto(1, 0, 48, .6); time.sleep(8); note('told to wait'); live.pictures('walkers-wait'); at_ = marks(); goto(1, *[a - b for a, b in zip(folk(1, 'p1')[:2], (X - .6, Y + 1.2))], 1); time.sleep(5); ds(1, 'pad', 'key J 150'); said(1, r'^PEOPLE p1 comes along', 6, at_[1])
+    goto(1, 0, 64, .6); check('walkers_done_in_both', bool(both(r'^JOB state running -> finished', 40, m))); time.sleep(1); note('there'); live.pictures('walkers-done'); check('told_both', all(re.search(r'^JOB Home, both of you', log(s)[m[s]:], re.M) for s in (0, 1))); check('said_once', sum(len(re.findall(r'^PEOPLE p1 is there', log(s)[m[s]:], re.M)) for s in (0, 1)) == 1)
+    report['walkers'] = [re.findall(r'^(?:PEOPLE (?!CHARACTER)|JOB (?:state|result|Home)).*$', log(s)[m[s]:], re.M)[-40:] for s in (0, 1)]
+    for s in (0, 1): ds(s, 'cmd', 'puppet.job', 'abandon')
+
+
 def picks():
     """Things to pick up (docs/design/picks.md): for both in a convoy, each their own in a race, for whoever is there in a match."""
     said = lambda s, rx, seconds, at0: until(lambda: re.search(rx, log(s)[at0:], re.M), seconds); marks = lambda: [len(log(s)) for s in (0, 1)]; has = lambda n, of, all_: rf'^PICKS he has {n} \(pick:\w+\), {of} of {all_} crystals'
@@ -851,7 +879,7 @@ try:
     live.setup(configure, (*on('hostile=on', 'shoot', 'online', 'find', 'publish', 'events', 'trial', 'under', 'change'), *on('open_play=on', 'find', 'publish', 'events', 'trial', 'under', 'change', 'best'), *on('job_events=2', 'events'), *on('powers=on', 'powers')), before_launch=write_jobs)
     for slot in ALL: ds(slot, 'cmd', 'puppet.ride', 'on')
     time.sleep(3)
-    for part in PARTS: dict(match=match, delivery=delivery, online=online, wild=wild, giant=giant, boss=boss, tar=tar, night=night, moves=moves, people=people, opening=opening, picks=picks, raid=raid, arms=arms, powers=powers, shoot=shoot, lab=lab, teams=teams, find=find, starters=starters, events=events, publish=publish, chain=chain, rival=rival, trial=trial, late=late, under=under, change=change, together=together, best=best)[part]()
+    for part in PARTS: dict(match=match, delivery=delivery, online=online, wild=wild, giant=giant, boss=boss, tar=tar, night=night, moves=moves, people=people, walkers=walkers, opening=opening, picks=picks, raid=raid, arms=arms, powers=powers, shoot=shoot, lab=lab, teams=teams, find=find, starters=starters, events=events, publish=publish, chain=chain, rival=rival, trial=trial, late=late, under=under, change=change, together=together, best=best)[part]()
     check('alive', live.alive())
 except (Exception, SystemExit, KeyboardInterrupt):
     live.ok = False

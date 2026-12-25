@@ -750,8 +750,10 @@ int main(){
       // A copy walks a way of its own beside theirs. Its point taken away, the copy walks no more; deleted, its way goes with it.
       assert(go("dup 20 10 30")&&jobs::peopleOf(d.draft())==2&&d.draft().paths.size()==2);{const auto q=d.selected().front();const auto r=scenejob::routeOf(d.draft(),q);assert(!r.empty()&&r!="r1"&&jobs::personOf(d.draft(),q)->walks.pace=="hurry");assert(go("del")&&d.draft().paths.size()==1&&d.valid());}
       // Once they were heard out, or with one answer.
-      assert(go("sel "+p)&&say("say1","Follow me.")&&d.heed()==0&&go("set heed 4")&&d.heed()==4&&go("set setsout 0")&&g().told&&!g().answer&&!go("set setsout 1")&&say("answer1","Lead on")&&say("answer2","Later")&&go("set setsout 2")&&g().answer==2&&d.valid());
-      assert(say("answer2","")&&g().answer<=1&&d.valid()&&go("set setsout -1")&&!g().told&&d.valid());
+      assert(go("sel "+p)&&say("say1","Follow me.")&&d.heed()==0&&go("set heed 4")&&d.heed()==4&&go("set setsout 0")&&g().told&&!g().answer&&!go("set setsout 1")&&say("answer1","Lead on")&&say("answer2","Later")&&go("set setsout 2")&&g().answer==2&&g().guides&&go("set guides 0")&&!g().guides&&go("set setsout 1")&&!g().guides&&go("set guides 1")&&go("set setsout 2")&&g().guides&&d.valid());
+      {jobeditor::Editor y;assert(y.load(d.document(),&why)&&y.things()==d.things()&&jobs::personOf(y.draft(),p)->walks.guides);}
+      assert(go("set shine warm")&&who().shine=="warm"&&d.valid()&&!go("set shine pink")&&go("set shine own")&&who().shine.empty());
+      assert(say("answer2","")&&g().answer<=1&&d.valid()&&go("set setsout -1")&&!g().told&&!g().guides&&!go("set guides 1")&&d.valid());
       // With him: to the end, when the job has one; nothing of the route is left.
       assert(go("put finish 500 10 0")&&go("sel "+p)&&go("set setsout 1")&&go("set bring none")&&go("set walks along")&&g().as=="along"&&g().answer==1&&!g().told&&g().pace=="walk"&&d.draft().paths.empty()&&scenejob::mustGet(d.draft(),p)=="finish"&&d.valid()&&!go("set pace run")&&!go("set setsout -1"));
       assert(say("answer1","")&&!g().answer&&d.valid()&&say("say1","")&&!g().any()&&scenejob::mustGet(d.draft(),p).empty()&&d.valid());   // nobody can tell them any more: they stay

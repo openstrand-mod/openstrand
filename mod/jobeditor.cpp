@@ -991,7 +991,7 @@ std::optional<Result> Editor::settingEdit(const std::vector<std::string>& w,uint
         // A person: who it is, how they stand, whether they turn to whoever comes; what follows when they were heard out, or with one answer (heed).
         if(k=="heed"){if(!person()||!whole(0,int64_t(scenejob::There)))return refuse("set heed 0 to 4");const bool there=*num==int64_t(scenejob::There);if(there?!person()->walks.any():uint64_t(*num)>person()->talk.answers.size())return refuse(there?"they stay where they are":"they have no such answer");heed_=unsigned(*num);heedOf_=person()->id;return done(there?std::string("once they are there"):heed_?"with answer "+value:std::string("when they were heard out"));}
         // Whether and how somebody walks; when they set out; where the job wants them to get.
-        if(k=="walks"||k=="pace"||k=="within"||k=="rest"||k=="setsout"||k=="bring"){
+        if(k=="walks"||k=="pace"||k=="within"||k=="rest"||k=="setsout"||k=="guides"||k=="bring"){
             if(!person())return refuse("choose somebody first");
             const std::string id=person()->id;jobs::Job j=draft_;jobs::Object* o=nullptr;for(auto& x:j.objects)if(x.id==id)o=&x;auto& g=o->walks;const bool speaks=o->talk.any();std::string said;
             if(k=="walks"){
@@ -1003,7 +1003,7 @@ std::optional<Result> Editor::settingEdit(const std::vector<std::string>& w,uint
                     const double a=o->yaw*3.14159265358979/180;jobs::Point to{o->spawn.at.x+8*std::sin(a),o->spawn.at.y,o->spawn.at.z+8*std::cos(a)};if(ground_)if(const auto y=ground_(to.x,to.z,to.y))to.y=*y;
                     std::string why;o->walks={};if(scenejob::patrol(j,id,to,&why).empty())return refuse(why);for(auto& x:j.objects)if(x.id==id)o=&x;}
                 else{o->walks={};if(value!="no")o->walks.as=value;if(!path.empty())scenejob::dropRoute(j,path);}
-                auto& now=o->walks;if(now.any()){o->lift=0;if(now.as!="along")now.pace=pace;if(was&&speaks){now.told=now.as!="along";now.answer=answer;}}
+                auto& now=o->walks;if(now.any()){o->lift=0;if(now.as!="along")now.pace=pace;if(was&&speaks){now.told=now.as!="along";now.answer=answer;now.guides=now.told&&now.as=="route";}}
                 if(now.as=="along"&&j.finish&&scenejob::mustGet(j,id).empty())scenejob::setMustGet(j,id,"finish");
                 const auto as=now.as;scenejob::prune(j,nullptr);scenejob::comeBack(j,draft_);if(j.triggers.size()>jobs::TriggersMax)return refuse("this job is full");
                 said=as.empty()?"they stay here":as=="about"?"they walk about":as=="route"?"they walk to that point and back: move it, or place more":"they come along with whoever talked to them";}
@@ -1012,7 +1012,9 @@ std::optional<Result> Editor::settingEdit(const std::vector<std::string>& w,uint
             else if(k=="within"){if(g.as!="about"||!whole(int64_t(walkkinds::WithinMin),int64_t(walkkinds::WithinMax)))return refuse("set within 2 to 60, for whoever walks about");g.within=unsigned(*num);said="no further than "+value+" m";}
             else if(k=="rest"){if(g.as!="route"||!whole(0,int64_t(walkkinds::WaitMax)))return refuse("set rest 0 to 600, for whoever walks a route");g.wait=unsigned(*num);said=*num?"they rest there for "+value+" s":"they do not rest";}
             else if(k=="setsout"){if(!whole(-1,int64_t(personkinds::AnswersMax))||(*num>=0&&!speaks)||*num>int64_t(o->talk.answers.size())||(*num<0&&g.as=="along"))return refuse(speaks?"they have no such answer":"give them something to say first");
-                g.told=*num>=0&&g.as!="along";g.answer=*num>0?unsigned(*num):0;said=*num<0?"they are on the way from the start":*num?"they set out with answer "+value:"they set out once they were heard out";}
+                const bool was=g.told;g.told=*num>=0&&g.as!="along";g.guides=g.told&&g.as=="route"&&(g.guides||!was);   // whoever is sent off leads the way, unless he says otherwise
+                g.answer=*num>0?unsigned(*num):0;said=*num<0?"they are on the way from the start":*num?"they set out with answer "+value:"they set out once they were heard out";}
+            else if(k=="guides"){if(!whole(0,1)||g.as!="route"||!g.told)return refuse("only whoever is told to walk a route waits for you");g.guides=*num>0;said=g.guides?"they wait for whoever sent them":"they go on, whoever falls behind";}
             else{if(!managed_||jobs::pointsOf(draft_))return refuse("a match for points ends with the points");if(!scenejob::setMustGet(j,id,value=="none"?std::string():value))return refuse("there is no such place in the job, or it has eight goals");said=value=="none"?"they need not get anywhere":"the job is done only once they are there";}
             const std::string mark=k+" "+id;if(!(mark==setKey_&&now&&now<setAt_+1500&&!undo_.empty()))remember();
             setKey_=mark;setAt_=now;draft_=j;const auto held=selected_;changed();selected_=held;return done(said);}
@@ -1077,8 +1079,8 @@ std::optional<Result> Editor::settingEdit(const std::vector<std::string>& w,uint
             draft_=scenejob::compose(draft_,s.objects());const auto held=selected_;changed();selected_=held;return done(*num==int64_t(scenerykinds::SizeOwn)?"as large as it is by itself":value+"% of its size");}
         if(k=="shine"){   // a piece of scenery: the light it gives, "own" for what it does by itself
             if(value!="own"&&value!=lampkinds::Off&&!lampkinds::colour(value))return refuse("set shine COLOUR, off or own");
-            if(!s.change(keep,"",[&](scene::Object& o){if(o.kind!=K::Structure||!scenerykinds::is(o.asset))return;if(value=="own")o.options.erase(k);else o.options[k]=value;}))return done("nothing to change");
-            remember();draft_=scenejob::compose(draft_,s.objects());const auto held=selected_;changed();selected_=held;return done(value=="own"?"as it is by itself":value==lampkinds::Off?"it does not shine":"it shines "+value);}
+            if(!s.change(keep,"",[&](scene::Object& o){if(o.kind==K::Person?value==lampkinds::Off:o.kind!=K::Structure||!scenerykinds::is(o.asset))return;if(value=="own")o.options.erase(k);else o.options[k]=value;}))return done("nothing to change");
+            remember();draft_=scenejob::compose(draft_,s.objects());const auto held=selected_;changed();selected_=held;return done(person()?value=="own"?"no light with them":"they carry a light":value=="own"?"as it is by itself":value==lampkinds::Off?"it does not shine":"it shines "+value);}
         if(k.rfind("move",0)==0){   // a piece of scenery that moves (movekinds.h): how, how far, how long it takes
             namespace mk=movekinds;const auto* kind=mk::find(value);const bool first=k=="moves",none=first&&value=="no";if(first&&!kind&&!none)return refuse("set moves slide, door, bridge, round, mill, wheel or no");
             static const char* const Known[]={"moves","moveon","moveside","moveup","moveturn","movefar","movefor","moverest","moveafter"};if(std::find(std::begin(Known),std::end(Known),k)==std::end(Known)||(!first&&!num))return refuse(k+" N");
@@ -1415,7 +1417,7 @@ std::optional<Result> Editor::sceneEdit(const std::vector<std::string>& w,uint64
                 for(auto& p:draft_.paths)if(p.id==r->second&&draft_.paths.size()+routes.size()<jobs::PathsMax){jobs::Path c=p;auto l=p.decoded;for(auto& q:l){q.x+=by.x;q.y+=by.y;q.z+=by.z;}
                     c.id.clear();for(unsigned k=1;c.id.empty();++k)if(!ids.count("r"+std::to_string(k)+scene::tail()))c.id="r"+std::to_string(k)+scene::tail();
                     if(scenejob::setRoute(c,l)){routes.push_back(c);r->second=c.id;return;}}
-                if(folk)for(auto* k:{"path","walks","rest","sets out"})o.options.erase(k);else for(auto* k:{"move.route","move.mode"})o.options.erase(k);});}
+                if(folk)for(auto* k:{"path","walks","rest","sets out","guides"})o.options.erase(k);else for(auto* k:{"move.route","move.mode"})o.options.erase(k);});}
         else if(v=="row"){using K=scene::Kind;const std::string first=chosen.front();if(chosen.size()>1)s.remove(std::vector<std::string>(chosen.begin()+1,chosen.end()));
             const scene::Object one=*s.find(first);const auto to=at(0);const jobs::Point by{to.x-one.at.x,to.y-one.at.y,to.z-one.at.z};
             const size_t gone=chosen.size()-1;size_t room=jobs::ObjectsMax-std::min(jobs::ObjectsMax,draft_.objects.size()-(one.kind==K::Area||one.kind==K::Checkpoint?0:gone));
@@ -1428,7 +1430,7 @@ std::optional<Result> Editor::sceneEdit(const std::vector<std::string>& w,uint64
             const bool full=k>room+1;k=std::min(k,room+1);if(k<2)return refuse("there is no room for more of these in this job");
             std::vector<std::string> ids{first};s.change({first},"",[](scene::Object& o){o.group.clear();});
             for(size_t i=1;i<k;++i){const double t=double(i)/double(k-1);const auto made=s.copy({first},{by.x*t,by.y*t,by.z*t});if(made.empty())break;ids.push_back(made.front());}
-            s.change(std::vector<std::string>(ids.begin()+1,ids.end()),"",[&](scene::Object& o){for(auto* k:{"move.route","move.mode"})o.options.erase(k);if(o.options.erase("path"))for(auto* k:{"walks","rest","sets out"})o.options.erase(k);});
+            s.change(std::vector<std::string>(ids.begin()+1,ids.end()),"",[&](scene::Object& o){for(auto* k:{"move.route","move.mode"})o.options.erase(k);if(o.options.erase("path"))for(auto* k:{"walks","rest","sets out","guides"})o.options.erase(k);});
             size_t cp=0;if(one.kind==K::Checkpoint&&(one.name.empty()||one.name.rfind("CP ",0)==0))for(auto& id:ids){if(!cp){for(auto& c:draft_.checkpoints)if(++cp&&c.id==first)break;}else s.change({id},"",[&](scene::Object& o){o.name="CP "+std::to_string(++cp);});}
             settle(ids);s.select("");for(auto& id:ids)s.select(id,true);changedAny=true;what=std::to_string(ids.size())+" in a row"+(full?": the job has no room for more":"");}
         else if(v=="del"){std::vector<std::string> l;for(auto& id:chosen)if(id!="start")l.push_back(id);

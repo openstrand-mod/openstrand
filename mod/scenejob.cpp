@@ -73,15 +73,15 @@ std::optional<jobs::When> saidBy(const jobs::Job& j,const std::string& source){
     jobs::When w;w.kind=jobs::WhenKind::Talk;w.ref=id;if(at!=std::string::npos)w.answer=unsigned(std::max(0,std::atoi(source.c_str()+at+1)));if(w.answer>p->talk.answers.size())return std::nullopt;
     return w;}
 void writePerson(std::map<std::string,std::string>& o,const jobs::Object& e){
-    if(!e.pose.empty()){o["pose"]=e.pose;}if(!e.looks)o["looks"]="0";
+    if(!e.pose.empty()){o["pose"]=e.pose;}if(!e.shine.empty()){o["shine"]=e.shine;}if(!e.looks)o["looks"]="0";
     if(!e.talk.call.empty())o["call"]=e.talk.call;
     for(size_t i=0;i<e.talk.lines.size();++i)o["say"+std::to_string(i+1)]=e.talk.lines[i];
     for(size_t i=0;i<e.talk.answers.size();++i)o["answer"+std::to_string(i+1)]=e.talk.answers[i];
     if(const auto& g=e.walks;g.any()){o["walks"]=g.as;if(g.pace!="walk")o["pace"]=g.pace;if(g.as=="about"&&g.within!=walkkinds::WithinDefault)o["within"]=std::to_string(g.within);if(!g.path.empty())o["path"]=g.path;if(g.wait)o["rest"]=std::to_string(g.wait);
-        if(g.told||g.as=="along")o["sets out"]=std::to_string(g.answer);}}
+        if(g.told||g.as=="along")o["sets out"]=std::to_string(g.answer);if(g.guides)o["guides"]="1";}}
 void readPerson(jobs::Object& e,const std::map<std::string,std::string>& o){
     const auto get=[&](const std::string& k){const auto i=o.find(k);return i==o.end()?std::string():i->second;};
-    const auto pose=get("pose");e.pose=personkinds::pose(pose)>0?pose:std::string();e.looks=get("looks")!="0";e.talk={};e.talk.call=get("call");
+    const auto pose=get("pose");e.pose=personkinds::pose(pose)>0?pose:std::string();e.looks=get("looks")!="0";e.shine=get("shine");e.talk={};e.talk.call=get("call");
     for(size_t i=1;i<=personkinds::LinesMax;++i)if(auto t=get("say"+std::to_string(i));!t.empty())e.talk.lines.push_back(t);
     if(!e.talk.lines.empty())for(size_t i=1;i<=personkinds::AnswersMax;++i)if(auto t=get("answer"+std::to_string(i));!t.empty())e.talk.answers.push_back(t);
     e.walks={};const auto as=get("walks");if(walkkinds::kind(as)<0||(as=="route"&&get("path").empty()))return;
@@ -91,7 +91,7 @@ void readPerson(jobs::Object& e,const std::map<std::string,std::string>& o){
     if(as=="route"){g.path=get("path");g.wait=num("rest",0,walkkinds::WaitMax,0);}
     // Told to go they are once they have been heard out: with nothing to say they go at once, or stay with nobody.
     const bool told=as=="along"||!get("sets out").empty();if(told&&e.talk.lines.empty()){if(as=="along")g={};return;}
-    g.told=told&&as!="along";if(told)g.answer=std::min(num("sets out",0,unsigned(personkinds::AnswersMax),0),unsigned(e.talk.answers.size()));}
+    g.told=told&&as!="along";g.guides=g.told&&as=="route"&&get("guides")=="1";if(told)g.answer=std::min(num("sets out",0,unsigned(personkinds::AnswersMax),0),unsigned(e.talk.answers.size()));}
 std::string messageOf(const jobs::Job& j,const std::string& area){
     if(const auto w=saidBy(j,area)){for(auto& t:j.triggers)if(t.when.kind==w->kind&&t.when.ref==w->ref&&t.when.answer==w->answer&&t.also.empty())for(auto& a:t.actions)if(a.kind==jobs::ActionKind::Message)return a.text;return {};}
     for(auto& t:j.triggers)if(t.when.kind==jobs::WhenKind::Enter&&t.when.ref==area)for(auto& a:t.actions)if(a.kind==jobs::ActionKind::Message)return a.text;
@@ -168,7 +168,7 @@ void prune(jobs::Job& j,std::vector<std::string>* removed){
     for(auto& t:j.triggers){if(t.when.kind==W::Crystals)fewer(t.when.ref,t.when.cases);for(auto& w:t.also)if(w.kind==W::Crystals)fewer(w.ref,w.cases);}
     for(auto& s:j.stages)for(auto& o:s.objectives)if(o.kind==O::Collect)fewer(o.to,o.cases);
     // Nobody is told to go who has nothing to say: they go by themselves, or with nobody.
-    for(auto& o:j.objects)if(auto& g=o.walks;g.any()){if(!o.talk.any()){if(g.as=="along")g={};g.told=false;g.answer=0;}if(g.answer>o.talk.answers.size())g.answer=0;}
+    for(auto& o:j.objects)if(auto& g=o.walks;g.any()){if(!o.talk.any()){if(g.as=="along")g={};g.told=g.guides=false;g.answer=0;}if(g.answer>o.talk.answers.size())g.answer=0;}
     for(bool again=true;again;){again=false;
         // Triggers first: what sets them off, then what they do.
         for(size_t i=0;i<j.triggers.size();){auto& t=j.triggers[i];bool gone=false;

@@ -1931,9 +1931,25 @@ void walkers(){
         arrive(0,"p1");step(3);CHECK(r[0].hasArrived("p1")&&r[1].hasArrived("p1")==coop&&r[0].state()==State::Running&&r[0].target()->first=="Guide");talk(0,"p3",0);step(100);const auto off=r[0].setOut("p3");CHECK(off&&off==ms-10000&&r[0].leader("p3")==31&&r[0].objectiveLine({0,10,0}).rfind("Bring Guide to The gate: ",0)==0);
         // Who comes later has them where they are by now, not at the beginning of their way.
         if(coop){Runner late(*j,33,mode);late.hold(500,77);{Out o;Sample s;s.vitals=Vitals::Ok;s.flagsKnown=true;s.at={0,10,0};s.ms=ms;late.feed(s,o);s.ms=ms+100;late.feed(s,o);}Out had,y;had.send.push_back({31,uint16_t(900),EventKind::Talk,uint16_t(personIndex(*j,"p3"))});late.remote(had.send[0],y);CHECK(late.setOut("p3")>ms-1000);
-            Out o;r[0].welcome(o);CHECK(o.send.size()==1&&o.send[0].kind==EventKind::Lead&&o.send[0].arg>>7==5);late.remote(o.send[0],y);CHECK(late.setOut("p3")<=ms-9900&&late.leader("p3")==31);const auto was=r[1].setOut("p3");Out z;r[1].remote(o.send[0],z);CHECK(r[1].setOut("p3")==was);Out n;r[1].welcome(n);CHECK(n.send.empty());}
+            Out o;r[0].welcome(o);CHECK(o.send.size()==1&&o.send[0].kind==EventKind::Lead&&o.send[0].arg>>7==5);late.remote(o.send[0],y);CHECK(late.walked("p3")>=9900&&late.walked("p3")<12200&&late.leader("p3")==31u);const auto was=r[1].setOut("p3");Out z;r[1].remote(o.send[0],z);CHECK(r[1].setOut("p3")==was);Out n;r[1].welcome(n);CHECK(n.send.empty());}
         arrive(0,"p3");arrive(0,"p3");step(3);CHECK(std::count(heard[0].begin(),heard[0].end(),std::string("There it is."))==1&&r[0].state()==State::Finished);CHECK(std::count(heard[0].begin(),heard[0].end(),std::string("Once."))==1&&!std::count(heard[1].begin(),heard[1].end(),std::string("Once.")));CHECK(coop?r[1].state()==State::Finished&&std::count(heard[1].begin(),heard[1].end(),std::string("There it is."))==1:r[1].state()==State::Running);
         lead(0,"p1",true);arrive(0,"nobody");}
+}
+// A guide (strolls.h Guide): the time of their way stands still while they wait; the others hear of it when it adds up, and who comes later has them where they are. And a light with them.
+void guides(){
+    const auto way=[](std::vector<Point> l){mod::route::Route r;r.name="Path";r.points=std::move(l);return mod::route::encode(r);};
+    const std::string text=R"({"format":6,"name":"Follow me","start":{"at":[0,10,0],"countdown":false},"finish":{"at":[200,10,0],"radius":10},"modes":["coop","race"],"objects":[{"id":"p1","asset":"person:guard","at":[20,10,0],"shine":"warm","talk":{"lines":["Follow me."],"answers":[],"call":""},"walks":{"as":"route","path":"r1","told":true,"guides":true}}],)"
+        R"("paths":[{"id":"r1","points":")"+way({{20,10,0},{100,10,20},{200,10,0}})+R"(","mode":"once"}],"stages":[{"id":"s1","objectives":[{"bring":"p1","to":"finish"}]}]})";
+    const auto j=must(text);const auto c=canonical(j);CHECK(personOf(j,"p1")->walks.guides&&personOf(j,"p1")->shine=="warm"&&canonical(must(c))==c&&c.find(R"("told":true,"guides":true})")!=std::string::npos&&c.find(R"("shine":"warm","talk":)")!=std::string::npos);
+    CHECK(refusal(replaceOnce(text,"\"told\":true,","")).find("guides")!=std::string::npos&&refusal(replaceOnce(text,"\"as\":\"route\",\"path\":\"r1\"","\"as\":\"about\"")).find("guides")!=std::string::npos);
+    for(const Mode mode:{Mode::Coop,Mode::Race}){std::vector<Runner> r;for(uint64_t id:{31,32})r.emplace_back(j,id,mode);for(auto& x:r)x.hold(500,77);uint64_t ms=1000;int told=0;
+        const auto step=[&](int n,int64_t late){for(int i=0;i<n;++i){ms+=100;std::vector<Out> o(2);for(int k=0;k<2;++k){Sample s;s.ms=ms;s.vitals=Vitals::Ok;s.flagsKnown=true;s.at={0,10,0};r[size_t(k)].feed(s,o[size_t(k)]);}if(late)r[0].delayed("p1",late,o[0]);
+            for(int k=0;k<2;++k)for(auto& e:o[size_t(k)].send){told+=e.kind==EventKind::Lead;Out x;r[size_t(1-k)].remote(e,x);}}};
+        step(5,0);{Out o;r[0].delayed("p1",500,o);CHECK(o.send.empty()&&!r[0].walked("p1"));r[0].talked("p1",0,o);for(auto& e:o.send){Out x;r[1].remote(e,x);}}step(50,0);CHECK(r[0].walked("p1")==5000&&(r[1].walked("p1")==5000)==(mode==Mode::Coop)&&!told);
+        // Twelve seconds they wait: in his game they are where they were; the other one is told, now and then, and no further off than a few steps.
+        step(120,100);CHECK(r[0].walked("p1")==5000);if(mode==Mode::Race){CHECK(!told&&!r[1].walked("p1"));continue;}
+        CHECK(told>=1&&told<=3&&std::llabs(int64_t(r[1].walked("p1"))-5000)<8000);step(100,0);step(80,-100);CHECK(r[0].walked("p1")==5000+10000+16000&&std::llabs(int64_t(r[1].walked("p1"))-int64_t(r[0].walked("p1")))<7000);
+        Runner late(j,33,mode);late.hold(500,77);{Out o;Sample s;s.vitals=Vitals::Ok;s.flagsKnown=true;s.at={0,10,0};s.ms=ms;late.feed(s,o);s.ms=ms+100;late.feed(s,o);Out x;late.remote({31,uint16_t(900),EventKind::Talk,0},x);r[0].welcome(o);for(auto& e:o.send)late.remote(e,x);}CHECK(std::llabs(int64_t(late.walked("p1"))-int64_t(r[0].walked("p1")))<2300&&late.leader("p1")==31u);}
 }
 // Things to pick up (picks.h): the document, who has them in a convoy, a race and a match, what follows, and the server's replay of a race for them.
 void pickedUp(){
@@ -1998,6 +2014,7 @@ void signs(){
 }
 int main(){
     walkers();
+    guides();
     signs();
     pickedUp();
     people();

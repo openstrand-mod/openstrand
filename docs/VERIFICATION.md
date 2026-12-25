@@ -503,6 +503,37 @@ How it works: [people.md](design/people.md). Using them: [Strandbox](players/str
 - **Game-free:** `make -C mod acting-test talkview-test jobs-test jobeditor-test flyedit-test`, `make -C world job-editor-test`.
 - **Not seen yet:** two PCs; a controller; the Epic and Xbox versions.
 
+<a id="people-who-walk"></a>
+### People who walk (`jobs`)
+
+How it works: [people.md](design/people.md#walking). Using them: [Strandbox](players/strandbox.md#people-who-walk).
+
+- **Live 2026-12-25, one copy** (`dskit probe strandfly`, step `walks`, and by hand; every picture looked at): a guard walks his route while he is chosen, over uneven ground with his feet on it; somebody who sits on the ground gets up once told to come along, follows the player round, waits and comes on when told so,
+  comes after him from a jump of 170 m, and the job is done with his message when both are at the delivery point.
+- **Found and fixed that way:** alone, without a server, whoever came along counted as left behind; somebody placed with their back to you talked over their shoulder; whoever sat turned like a figure on a plate; the way back past them was walked to its end first.
+- **Game-free:** `make -C mod walking-test strolls-test acting-test jobs-test jobeditor-test flyedit-test`, `make -C world jobs-test job-editor-test`.
+- **Not seen yet:** two players, one of whom leads; the way round a wall or a crate; two PCs; a controller; the Epic and Xbox versions.
+
+<a id="signs-in-a-job"></a>
+### Signs in a job (`jobs`)
+
+How it works: [signs.md](design/signs.md). Using them: [Strandbox](players/strandbox.md#signs).
+
+- **Live 2026-12-25, one copy** (`dskit probe strandfly`, step `signs`; every picture looked at): letters of light, a board and an arrow from before, from the side and from behind, one of 6 m letters read from 95 m away, one chosen with its rows, and as whoever plays sees them, with Sam before them.
+- **Found and fixed that way:** letters of light were hardly read before a bright sky, and have a dark edge now.
+- **Game-free:** `make -C mod jobs-test jobeditor-test flyedit-test sight-test`, `make -C world job-editor-test`.
+- **Not seen yet:** two copies; the Epic and Xbox versions.
+
+<a id="statues"></a>
+### Statues (`jobs`)
+
+How it works: [the size of a piece](../mod/game_offsets.md). Using them: [Strandbox](players/strandbox.md#what-there-is-to-place).
+
+- **Live 2026-12-25, one copy** (`dskit probe strandfly`, step `gallery`; every picture looked at): all 17 people and 12 BT figures, the boots, helmets, bombs, bullets, the helicopter, crystals, miniatures, the animals and the house of blue light, each at its size; a Higgs of 75 m seen over the valley; a new size takes the place of the old one.
+- **Found and fixed that way:** figures were 4 cm high and gone from 12 m on, for a piece has no size of its own in the game: its parts are told how large they are and seen from as many times as far. Seven pieces that show nothing are gone.
+- **Game-free:** `make -C mod scenery-test scene-test jobs-test`.
+- **Not seen yet:** two copies; many large ones at once; the Epic and Xbox versions.
+
 <a id="cameras"></a>
 ### Cameras in a job, and how it ends (`jobs`)
 

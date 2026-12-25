@@ -75,6 +75,13 @@ V3 Detour::to(const V3& is,const V3& to,const Free& free,uint64_t now){
     }
     if(off_==0)return to;
     const double y=way+off_;return {is[0]+1.6*std::sin(y),is[1]+1.6*std::cos(y),is[2]};}
+double Guide::rate(const V3& is,const V3& he,const V3& next,double pace,double dt){
+    if(known_&&dt>0)quick_+=(std::min(flat(he,was_)/dt,12.)-quick_)*(1-std::exp(-dt*2.5));
+    was_=he;known_=true;const double far=flat(is,he);const bool behind=flat(he,next)>flat(is,next)+1;
+    waits_=behind&&far>(waits_?GoesOnM:WaitsM);if(waits_)return 0;
+    if(behind&&far>AheadM)return 1;
+    // On their heels, or past them: as quick as he is, and a little more until there is room between them again.
+    const double p=std::max(pace,.5);return std::clamp(std::max(quick_/p,behind?1+(AheadM-far)*.8:1.5),1.,Quickest/p);}
 Left::Come Left::at(double far,double up,double quick,uint64_t now){
     const bool left=far>FarM||(std::fabs(up)>HighM&&far<FarM);if(!left){since_=slow_=0;return Come::No;}
     if(!since_)since_=now;

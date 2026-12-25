@@ -12,8 +12,8 @@ inline int kind(const std::string& id){for(size_t i=0;i<sizeof Kinds/sizeof *Kin
 inline int pace(const std::string& id){for(size_t i=0;i<sizeof Paces/sizeof *Paces;++i)if(id==Paces[i].id)return int(i);return -1;}
 constexpr unsigned WithinMin=2,WithinMax=60,WithinDefault=8,WaitMax=600;            // metres around their place; seconds of rest at each end of a route
 struct Walks {
-    std::string as,pace="walk",path;unsigned within=WithinDefault,wait=0,answer=0;bool told=false;   // as: "" they stay; path: of the route (jobs.h Path); told: only once they were heard out, with that answer (0: with any)
+    std::string as,pace="walk",path;unsigned within=WithinDefault,wait=0,answer=0;bool told=false,guides=false;   // as: "" they stay; path: of the route (jobs.h Path); told: only once they were heard out, with that answer (0: with any); guides: on a route they wait for whoever sent them, and hurry when that one does
     bool any() const {return !as.empty();}
     double metres() const {const int i=walkkinds::pace(pace);return Paces[i<0?0:i].metres;}
-    bool operator==(const Walks& o) const {return as==o.as&&pace==o.pace&&path==o.path&&within==o.within&&wait==o.wait&&answer==o.answer&&told==o.told;} };
+    bool operator==(const Walks& o) const {return as==o.as&&pace==o.pace&&path==o.path&&within==o.within&&wait==o.wait&&answer==o.answer&&told==o.told&&guides==o.guides;} };
 }

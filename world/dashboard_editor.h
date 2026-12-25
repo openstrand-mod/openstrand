@@ -124,8 +124,9 @@ const crystalsOf=(j,tint)=>j.objects.filter(o=>o.pick&&o.tint&&(tint==='any'||o.
 function talkOf(v,at){only(v,at,['lines','answers','call']);const list=(k,most,longest)=>{if(!has(v,k))return [];if(!Array.isArray(v[k])||v[k].length>most)bad(at+'.'+k+': at most '+most);return v[k].map(x=>text(x,at+'.'+k,longest,false));};
  const t={lines:list('lines',8,240),answers:list('answers',3,48),call:textKey(v,'call',at,60,true,'')};if(t.answers.length&&!t.lines.length)bad(at+': answers need something to answer');return t;}
 // How somebody walks (mod/walkkinds.h, mod/jobs.cpp walksOf), and whether they can ever be where the job wants them (getsThere).
+const LIGHTS=[['','no light'],['warm','a warm light'],['white','a white light'],['orange','an orange light'],['red','a red light'],['green','a green light'],['blue','a blue light'],['violet','a violet light']];   // mod/lampkinds.h
 const WALKS=[['about','Walks about'],['route','Walks a route'],['along','Comes along']],PACES=[['walk','walks'],['hurry','hurries'],['run','runs']];
-function walksOf(v,at){only(v,at,['as','within','path','pace','wait','told','answer']);if(!has(v,'as')||typeof v.as!=='string')bad(at+' needs as');
+function walksOf(v,at){only(v,at,['as','within','path','pace','wait','told','answer','guides']);if(!has(v,'as')||typeof v.as!=='string')bad(at+' needs as');
  if(!WALKS.some(k=>k[0]===v.as))bad(at+'.as: this build knows no "'+v.as+'"');const about=v.as==='about',route=v.as==='route',along=v.as==='along';
  if(has(v,'within')&&!about)bad(at+'.within is for whoever walks about');
  if((has(v,'path')||has(v,'wait'))&&!route)bad(at+': path and wait are for whoever walks a route');
@@ -134,7 +135,8 @@ function walksOf(v,at){only(v,at,['as','within','path','pace','wait','told','ans
  if(route){if(!has(v,'path'))bad(at+' needs the path of the route');g.path=ident(v.path,at+'.path');}
  if(has(v,'pace')){if(!PACES.some(p=>p[0]===v.pace))bad(at+'.pace is walk, hurry or run');g.pace=v.pace;}
  g.wait=wholeKey(v,'wait',at,0,600,0);g.told=flag(v,'told',at,false);g.answer=wholeKey(v,'answer',at,1,3,0);
- if(g.answer&&!g.told&&!along)bad(at+'.answer: only for whoever is told to go');return g;}
+ if(g.answer&&!g.told&&!along)bad(at+'.answer: only for whoever is told to go');
+ g.guides=flag(v,'guides',at,false);if(g.guides&&!(route&&g.told))bad(at+'.guides: only for whoever is told to walk a route');return g;}
 const bringOf=(j,id)=>{for(const s of j.stages)for(const o of s.objectives)if(o.kind==='bring'&&o.to===id)return o;return null;};
 const placeOf=(j,to)=>to==='finish'?j.finish:j.checkpoints.find(c=>c.id===to)||null;
 function getsThere(j,o,to){const g=o.walks,p=j.paths.find(x=>x.id===g.path);if(g.as==='along')return !!to;if(!to)return !!p&&p.mode==='once';
@@ -275,9 +277,10 @@ function parseValue(v){
   for(const x of l){if(!isObj(x)||!has(x,'id'))bad('an object needs id');
    const id=ident(x.id,'objects.id');fresh(id,'objects');const w='object '+id,build=BUILDS.includes(x.asset);let o;
    if(typeof x.asset==='string'&&x.asset.startsWith('person:')){   // somebody who stands there (docs/design/people.md)
-    only(x,w,['id','asset','at','yaw','lift','pose','looks','talk','walks','name','group']);if(!has(x,'at'))bad(w+' needs at');if(!PEOPLE.includes(x.asset.slice(7)))bad(w+': this build has nobody called '+x.asset);
+    only(x,w,['id','asset','at','yaw','lift','pose','looks','talk','walks','shine','name','group']);if(!has(x,'at'))bad(w+' needs at');if(!PEOPLE.includes(x.asset.slice(7)))bad(w+': this build has nobody called '+x.asset);
     o={id,name:'',group:'',person:x.asset,at:point(x.at,w+'.at'),yaw:wholeKey(x,'yaw',w,0,359,0),lift:signedKey(x,'lift',w,-500,2000),looks:flag(x,'looks',w,true),pose:'',talk:{lines:[],answers:[],call:''}};
     if(has(x,'pose')){if(!POSES.some(p=>p[0]===x.pose))bad(w+'.pose: this build has no such pose');if(x.pose!=='stand')o.pose=x.pose;}
+    if(has(x,'shine'))o.shine=ident(x.shine,w+'.shine');
     if(has(x,'talk'))o.talk=talkOf(x.talk,w+'.talk');
     if(has(x,'walks')){const g=o.walks=walksOf(x.walks,w+'.walks');if(g.path&&!j.paths.some(p=>p.id===g.path))bad(w+'.walks.path: '+g.path+' does not exist');
      if((g.told||g.as==='along')&&!o.talk.lines.length)bad(w+'.walks: they have nothing to say yet, so nobody can tell them to go');if(g.answer>o.talk.answers.length)bad(w+'.walks: they take no answer '+g.answer);}}
@@ -490,10 +493,10 @@ const formatOf=j=>shoots(j)||lights(j)||j.objects.some(o=>o.moves||o.size)||j.ar
 const machineJson=m=>plainMachine(m)?'':',"machine":{'+[m.jets?'"jets":'+m.jets:'',m.wings?'"wings":true':'',m.hover?'"hover":true':'',m.wheels!==10?'"wheels":'+m.wheels:'',m.train?'"train":'+m.train:'',m.changes?'"changes":true':''].filter(Boolean).join(',')+'}';
 const namesJson=(o,rules)=>rules?'':(o.name?',"name":'+q(o.name):'')+(o.group?',"group":'+q(o.group):'');
 const talkJson=t=>!t.lines.length&&!t.call?'':',"talk":{"lines":['+t.lines.map(q).join(',')+'],"answers":['+t.answers.map(q).join(',')+'],"call":'+q(t.call)+'}';
-const walksJson=g=>!g?'':',"walks":{"as":'+q(g.as)+(g.as==='about'?',"within":'+g.within:g.as==='route'?',"path":'+q(g.path):'')+(g.pace!=='walk'?',"pace":'+q(g.pace):'')+(g.wait?',"wait":'+g.wait:'')+(g.told?',"told":true':'')+(g.answer?',"answer":'+g.answer:'')+'}';
+const walksJson=g=>!g?'':',"walks":{"as":'+q(g.as)+(g.as==='about'?',"within":'+g.within:g.as==='route'?',"path":'+q(g.path):'')+(g.pace!=='walk'?',"pace":'+q(g.pace):'')+(g.wait?',"wait":'+g.wait:'')+(g.told?',"told":true':'')+(g.answer?',"answer":'+g.answer:'')+(g.guides?',"guides":true':'')+'}';
 const pickJson=(o,rules)=>'{"id":'+q(o.id)+',"asset":'+q(o.pick)+',"at":'+pt(o.at)+(o.lift!==11?',"lift":'+o.lift:'')+(o.back!==PICKS[o.pick][1]?',"back":'+o.back:'')+(o.tint?(o.worth!==5?',"worth":'+o.worth:'')+(o.tint!=='gold'?',"tint":'+q(o.tint):''):o.first?',"first":true':'')+namesJson(o,rules)+'}';
 const signJson=(o,rules)=>'{"id":'+q(o.id)+',"asset":"sign","at":'+pt(o.at)+',"text":'+q(o.sign.text)+(o.lift!==25?',"lift":'+o.lift:'')+(o.sign.size!==5?',"size":'+o.sign.size:'')+(o.sign.tint!=='blue'?',"tint":'+q(o.sign.tint):'')+(o.sign.look!=='light'?',"look":'+q(o.sign.look):'')+(!o.sign.turns||o.sign.look==='arrow'?',"yaw":'+o.yaw:'')+namesJson(o,rules)+'}';
-const objectJson=(o,rules)=>o.pick?pickJson(o,rules):o.sign?signJson(o,rules):o.camera?'{"id":'+q(o.id)+',"asset":"camera","at":'+pt(o.at)+',"yaw":'+o.yaw+(o.tilt?',"tilt":'+o.tilt:'')+',"seconds":'+o.seconds+(o.move==='nearer'?'':',"move":'+q(o.move))+(o.lens==='normal'?'':',"lens":'+q(o.lens))+(o.text?',"text":'+q(o.text):'')+namesJson(o,rules)+'}':o.person?'{"id":'+q(o.id)+',"asset":'+q(o.person)+',"at":'+pt(o.at)+',"yaw":'+o.yaw+(o.lift?',"lift":'+o.lift:'')+(o.pose?',"pose":'+q(o.pose):'')+(o.looks?'':',"looks":false')+talkJson(o.talk)+walksJson(o.walks)+namesJson(o,rules)+'}':o.force?'{"id":'+q(o.id)+',"asset":'+q(o.force)+',"at":'+pt(o.at)+',"radius":'+o.radius+',"strength":'+o.strength+(FORCES[o.force][4]?',"yaw":'+o.yaw:'')+(FORCES[o.force][5]?',"tilt":'+o.tilt:'')+namesJson(o,rules)+'}':o.weather?'{"id":'+q(o.id)+',"asset":'+q(o.weather)+',"at":'+pt(o.at)+',"radius":'+o.radius+(rules?'':(o.name?',"name":'+q(o.name):'')+(o.group?',"group":'+q(o.group):''))+'}':o.cargo?'{"id":'+q(o.id)+',"asset":'+q(o.cargo)+',"at":'+pt(o.at)+(ARMS.includes(o.cargo)?(o.count!==1?',"count":'+o.count:'')+(o.back?',"back":'+o.back:''):'')+(rules?'':(o.name?',"name":'+q(o.name):'')+(o.group?',"group":'+q(o.group):''))+'}':o.structure||o.vehicle?'{"id":'+q(o.id)+',"asset":'+q(o.structure||o.vehicle)+',"at":'+pt(o.at)+',"yaw":'+o.yaw+(o.lift?',"lift":'+o.lift:'')+(o.tilt?',"tilt":'+o.tilt:'')+(o.size?',"size":'+o.size:'')+(o.shine?',"shine":'+q(o.shine):'')+movesJson(o.moves)+machineJson(o.machine)+(rules?'':(o.name?',"name":'+q(o.name):'')+(o.group?',"group":'+q(o.group):''))+'}':'{"id":'+q(o.id)+',"asset":'+q(o.spawn)+',"count":'+o.count+',"at":'+pt(o.at)+',"behaviour":"'+o.behaviour+'","spread":'+o.spread
+const objectJson=(o,rules)=>o.pick?pickJson(o,rules):o.sign?signJson(o,rules):o.camera?'{"id":'+q(o.id)+',"asset":"camera","at":'+pt(o.at)+',"yaw":'+o.yaw+(o.tilt?',"tilt":'+o.tilt:'')+',"seconds":'+o.seconds+(o.move==='nearer'?'':',"move":'+q(o.move))+(o.lens==='normal'?'':',"lens":'+q(o.lens))+(o.text?',"text":'+q(o.text):'')+namesJson(o,rules)+'}':o.person?'{"id":'+q(o.id)+',"asset":'+q(o.person)+',"at":'+pt(o.at)+',"yaw":'+o.yaw+(o.lift?',"lift":'+o.lift:'')+(o.pose?',"pose":'+q(o.pose):'')+(o.looks?'':',"looks":false')+(o.shine?',"shine":'+q(o.shine):'')+talkJson(o.talk)+walksJson(o.walks)+namesJson(o,rules)+'}':o.force?'{"id":'+q(o.id)+',"asset":'+q(o.force)+',"at":'+pt(o.at)+',"radius":'+o.radius+',"strength":'+o.strength+(FORCES[o.force][4]?',"yaw":'+o.yaw:'')+(FORCES[o.force][5]?',"tilt":'+o.tilt:'')+namesJson(o,rules)+'}':o.weather?'{"id":'+q(o.id)+',"asset":'+q(o.weather)+',"at":'+pt(o.at)+',"radius":'+o.radius+(rules?'':(o.name?',"name":'+q(o.name):'')+(o.group?',"group":'+q(o.group):''))+'}':o.cargo?'{"id":'+q(o.id)+',"asset":'+q(o.cargo)+',"at":'+pt(o.at)+(ARMS.includes(o.cargo)?(o.count!==1?',"count":'+o.count:'')+(o.back?',"back":'+o.back:''):'')+(rules?'':(o.name?',"name":'+q(o.name):'')+(o.group?',"group":'+q(o.group):''))+'}':o.structure||o.vehicle?'{"id":'+q(o.id)+',"asset":'+q(o.structure||o.vehicle)+',"at":'+pt(o.at)+',"yaw":'+o.yaw+(o.lift?',"lift":'+o.lift:'')+(o.tilt?',"tilt":'+o.tilt:'')+(o.size?',"size":'+o.size:'')+(o.shine?',"shine":'+q(o.shine):'')+movesJson(o.moves)+machineJson(o.machine)+(rules?'':(o.name?',"name":'+q(o.name):'')+(o.group?',"group":'+q(o.group):''))+'}':'{"id":'+q(o.id)+',"asset":'+q(o.spawn)+',"count":'+o.count+',"at":'+pt(o.at)+',"behaviour":"'+o.behaviour+'","spread":'+o.spread
   +(o.options&&Object.keys(o.options).length?',"options":'+JSON.stringify(o.options):'')
   +(rules?'':(o.name?',"name":'+q(o.name):'')+(o.group?',"group":'+q(o.group):''))+'}';
 // Objects placed one after another, by the same games, are one action; an object placed again begins another.
@@ -696,7 +699,7 @@ function prune(j){
  const cp=id=>j.checkpoints.some(c=>c.id===id),ar=id=>j.areas.some(a=>a.id===id),st=id=>j.stages.some(s=>s.id===id),tr=id=>j.triggers.some(t=>t.id===id);
  const says=(id,answer)=>{const o=j.objects.find(k=>k.person&&k.id===id);return !!o&&o.talk.lines.length>0&&answer<=o.talk.answers.length;};
  const walks=id=>j.objects.some(k=>k.person&&k.id===id&&k.walks);
- for(const o of j.objects)if(o.walks){const g=o.walks;if(!o.talk.lines.length){g.told=false;g.answer=0;if(g.as==='along')delete o.walks;}else if(g.answer>o.talk.answers.length)g.answer=0;}
+ for(const o of j.objects)if(o.walks){const g=o.walks;if(!o.talk.lines.length){g.told=g.guides=false;g.answer=0;if(g.as==='along')delete o.walks;}else if(g.answer>o.talk.answers.length)g.answer=0;}
  for(let again=true;again;){again=false;
   if(!j.route&&j.restrictions.some(r=>r.rule==='corridor')){j.restrictions=j.restrictions.filter(r=>r.rule!=='corridor');say('the corridor rule');again=true;}
   for(const s of j.stages){const n=s.objectives.length;
@@ -825,7 +828,7 @@ function placesOf(j){const out=[[j.start.at[0],j.start.at[2]]];
  if(j.finish)out.push([j.finish.at[0],j.finish.at[2]]);
  if(j.route)for(const p of j.route.decoded)out.push([p[0],p[2]]);
  return out;}
-return {tierOf,writesSave,usesFallback,policyProblem,TIERS,L,MODES,WHO,ON,WHERE,BOSSES,ITEMS,PATH_MODES,RULES,SPAWN_KINDS,BEHAVIOURS,PEOPLE,POSES,GLIDES,LENSES,PICKS,TINTS,SIGN_LOOKS,SIGN_TINTS,signLines,WALKS,PACES,bringOf,crystalsOf,parse,parseValue,canonical,rulesText,localId,crc32,base32,unbase32,dsr1Encode,dsr1Decode,
+return {tierOf,writesSave,usesFallback,policyProblem,TIERS,L,MODES,WHO,ON,WHERE,BOSSES,ITEMS,PATH_MODES,RULES,SPAWN_KINDS,BEHAVIOURS,PEOPLE,POSES,GLIDES,LENSES,PICKS,TINTS,SIGN_LOOKS,SIGN_TINTS,signLines,WALKS,PACES,LIGHTS,bringOf,crystalsOf,parse,parseValue,canonical,rulesText,localId,crc32,base32,unbase32,dsr1Encode,dsr1Decode,
  compress,decompress,encodePaste,decodePaste,blank,check,document,freshId,polygonArea,polygonProblems,segmentsCross,inPolygon,Draft,View,placesOf,clone};
 })();
 )JS";}
@@ -1117,17 +1120,18 @@ function areasPanel(j){
  return section('areas','Areas ('+j.areas.length+' of '+L.AreasMax+')',...p);}
 function walksForm(j,o,set){   // whether they walk, how, and from when on; where they have to get is an objective
  const g=o.walks,p=[h('br',{}),sel([['','stays there']].concat(E.WALKS.filter(k=>k[0]!=='route'||j.paths.length).filter(k=>k[0]!=='along'||o.talk.lines.length).map(k=>[k[0],k[1].toLowerCase()])),g?g.as:'',v=>set(x=>{
-  const was=x.walks;if(!v){delete x.walks;return;}x.walks={as:v,within:8,path:v==='route'?j.paths[0].id:'',pace:was&&v!=='along'?was.pace:'walk',wait:0,told:!!was&&v!=='along'&&(was.told||was.as==='along'),answer:was?was.answer:0};x.lift=0;}))];
+  const was=x.walks;if(!v){delete x.walks;return;}x.walks={as:v,within:8,path:v==='route'?j.paths[0].id:'',pace:was&&v!=='along'?was.pace:'walk',wait:0,told:!!was&&v!=='along'&&(was.told||was.as==='along'),answer:was?was.answer:0,guides:false};x.walks.guides=v==='route'&&x.walks.told;x.lift=0;}))];
  if(!g)return p;
  if(g.as==='about')p.push(h('span',{},' no further than '),num(g.within,2,60,v=>set(x=>{x.walks.within=v;})),h('span',{},' m '));
  if(g.as==='route')p.push(h('span',{},' '),sel(j.paths.map(x=>[x.id,x.id+' ('+x.mode+')']),g.path,v=>set(x=>{x.walks.path=v;})),h('span',{},' rests at its ends '),num(g.wait,0,600,v=>set(x=>{x.walks.wait=v;})),h('span',{},' s '));
  if(g.as!=='along')p.push(sel(E.PACES,g.pace,v=>set(x=>{x.walks.pace=v;})));
- if(o.talk.lines.length)p.push(h('span',{},' sets out '),sel((g.as==='along'?[]:[['-1','at the start']]).concat([['0','once they were heard out']],o.talk.answers.map((a,i)=>[String(i+1),'with "'+a+'"'])),g.told||g.as==='along'?String(g.answer):'-1',v=>set(x=>{const n=Number(v);x.walks.told=n>=0&&x.walks.as!=='along';x.walks.answer=Math.max(0,n);})));
+ if(o.talk.lines.length)p.push(h('span',{},' sets out '),sel((g.as==='along'?[]:[['-1','at the start']]).concat([['0','once they were heard out']],o.talk.answers.map((a,i)=>[String(i+1),'with "'+a+'"'])),g.told||g.as==='along'?String(g.answer):'-1',v=>set(x=>{const n=Number(v),was=x.walks.told;x.walks.told=n>=0&&x.walks.as!=='along';x.walks.answer=Math.max(0,n);x.walks.guides=x.walks.told&&x.walks.as==='route'&&(x.walks.guides||!was);})));
+ if(g.as==='route'&&g.told)p.push(chk(g.guides,on=>set(x=>{x.walks.guides=on;}),'waits for whoever sent them'));
  return p;}
 function peoplePanel(j){   // whom one can talk to: words are written more easily here than in the game
  const p=[h('p',{class:'hint'},'They stand there while the job is played. Whoever walks up to them can talk to them; the last line is the question when there are answers. Drag them on the map.')];
  j.objects.forEach((o,i)=>{if(!o.person)return;const set=fn=>edit(x=>{fn(x.objects[i]);return {removed:E.prune(x)};}),t=o.talk;
-  const parts=[h('strong',{},o.id+' '),sel(E.PEOPLE,o.person.slice(7),v=>set(x=>{x.person='person:'+v;})),h('span',{},' called '),txt(o.name,v=>set(x=>{x.name=v;}),L.NameMax),h('span',{},' '),sel(E.POSES,o.pose||'stand',v=>set(x=>{x.pose=v==='stand'?'':v;})),chk(o.looks,on=>set(x=>{x.looks=on;}),'turns to whoever comes near'),
+  const parts=[h('strong',{},o.id+' '),sel(E.PEOPLE,o.person.slice(7),v=>set(x=>{x.person='person:'+v;})),h('span',{},' called '),txt(o.name,v=>set(x=>{x.name=v;}),L.NameMax),h('span',{},' '),sel(E.POSES,o.pose||'stand',v=>set(x=>{x.pose=v==='stand'?'':v;})),chk(o.looks,on=>set(x=>{x.looks=on;}),'turns to whoever comes near'),h('span',{},' and carries '),sel(E.LIGHTS,E.LIGHTS.some(l=>l[0]===(o.shine||''))?o.shine||'':'',v=>set(x=>{if(v)x.shine=v;else delete x.shine;})),
    place(o.at,v=>set(x=>{x.at=v;})),h('span',{},' facing '),num(o.yaw,0,359,v=>set(x=>{x.yaw=v;})),h('span',{},'°'),...walksForm(j,o,set)];
   const words=(label,list,most,longest)=>{list.concat(list.length<most?['']:[]).forEach((w,k)=>parts.push(row(label+' '+(k+1),h('textarea',{rows:longest>100?2:1,maxlength:longest,value:w,on:{change:ev=>set(x=>{const l=label==='Says'?x.talk.lines:x.talk.answers,v=ev.target.value.replace(/\s+/g,' ').trim();if(v)l[k]=v;else l.splice(k,1);if(!x.talk.lines.length)x.talk.answers=[];})}}))));};
   words('Says',t.lines,8,240);if(t.lines.length)words('Answer',t.answers,3,48);

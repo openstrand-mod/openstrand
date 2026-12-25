@@ -204,7 +204,7 @@ Action spawnOf(const V& p,const std::string& at,const char* what){
 }
 // How somebody walks (walkkinds.h).
 walkkinds::Walks walksOf(const V& v,const std::string& at){
-    only(v,at,{"as","within","path","pace","wait","told","answer"});walkkinds::Walks g;if(!v.has("as")||!v.get("as").isString())bad(at+" needs as");
+    only(v,at,{"as","within","path","pace","wait","told","answer","guides"});walkkinds::Walks g;if(!v.has("as")||!v.get("as").isString())bad(at+" needs as");
     g.as=v.get("as").string();if(walkkinds::kind(g.as)<0)bad(at+".as: this build knows no \""+g.as+"\"");const bool about=g.as=="about",route=g.as=="route",along=g.as=="along";
     if(v.has("within")&&!about)bad(at+".within is for whoever walks about");
     if((v.has("path")||v.has("wait"))&&!route)bad(at+": path and wait are for whoever walks a route");
@@ -213,6 +213,7 @@ walkkinds::Walks walksOf(const V& v,const std::string& at){
     if(v.has("pace")){const V& p=v.get("pace");if(!p.isString()||walkkinds::pace(p.string())<0)bad(at+".pace is walk, hurry or run");g.pace=p.string();}
     g.wait=whole(v,"wait",at,0,walkkinds::WaitMax,0);g.told=flag(v,"told",at,false);g.answer=whole(v,"answer",at,1,unsigned(personkinds::AnswersMax),0);
     if(g.answer&&!g.told&&!along)bad(at+".answer: only for whoever is told to go");
+    g.guides=flag(v,"guides",at,false);if(g.guides&&!(route&&g.told))bad(at+".guides: only for whoever is told to walk a route");
     return g;}
 // How a piece of scenery moves (movekinds.h).
 movekinds::Moves moves(const V& v,const std::string& at){
@@ -515,7 +516,7 @@ std::optional<Job> parse(const std::string& s,std::string* why,bool draft){
                     only(x,w,{"id","asset","at","yaw","name","group"});if(!x.has("at"))bad(w+" needs at");
                     o.structure=x.get("asset").string();o.spawn.at=point(x.get("at"),w+".at");o.yaw=whole(x,"yaw",w,0,359,0);}
                 else if(x.get("asset").isString()&&personkinds::is(x.get("asset").string())){
-                    only(x,w,{"id","asset","at","yaw","lift","pose","looks","talk","walks","name","group"});if(!x.has("at"))bad(w+" needs at");
+                    only(x,w,{"id","asset","at","yaw","lift","pose","looks","talk","walks","shine","name","group"});if(!x.has("at"))bad(w+" needs at");if(x.has("shine"))o.shine=ident(x.get("shine"),w+".shine");
                     o.person=x.get("asset").string();if(!characterKnown(o.person))bad(w+": this build has nobody called "+o.person);
                     o.spawn.at=point(x.get("at"),w+".at");o.yaw=whole(x,"yaw",w,0,359,0);o.lift=signedWhole(x,"lift",w,scenerykinds::LiftMin,scenerykinds::LiftMax);o.looks=flag(x,"looks",w,true);
                     if(x.has("pose")){const V& p=x.get("pose");if(!p.isString()||personkinds::pose(p.string())<0)bad(w+".pose: this build has no such pose");if(personkinds::pose(p.string()))o.pose=p.string();}
@@ -830,10 +831,10 @@ std::string write(const Job& given,bool rules,bool id){
                 o+=",\"machine\":{"+q+"}";}
             if(!rules)o+=(x.name.empty()?std::string():",\"name\":"+quote(x.name))+(x.group.empty()?std::string():",\"group\":"+quote(x.group));
             o+="}";continue;}
-        if(!x.person.empty()){o+=std::string(i?",":"")+"{\"id\":"+quote(x.id)+",\"asset\":"+quote(x.person)+",\"at\":"+pt(a.at)+",\"yaw\":"+u(x.yaw)+(x.lift?",\"lift\":"+std::to_string(x.lift):std::string())+(x.pose.empty()?std::string():",\"pose\":"+quote(x.pose))+(x.looks?"":",\"looks\":false");
+        if(!x.person.empty()){o+=std::string(i?",":"")+"{\"id\":"+quote(x.id)+",\"asset\":"+quote(x.person)+",\"at\":"+pt(a.at)+",\"yaw\":"+u(x.yaw)+(x.lift?",\"lift\":"+std::to_string(x.lift):std::string())+(x.pose.empty()?std::string():",\"pose\":"+quote(x.pose))+(x.looks?"":",\"looks\":false")+(x.shine.empty()?std::string():",\"shine\":"+quote(x.shine));
             if(!(x.talk==personkinds::Talk())){const auto list=[&](const std::vector<std::string>& l){std::string t="[";for(auto& y:l)t+=(t.size()>1?",":"")+quote(y);return t+"]";};
                 o+=",\"talk\":{\"lines\":"+list(x.talk.lines)+",\"answers\":"+list(x.talk.answers)+",\"call\":"+quote(x.talk.call)+"}";}
-            if(const auto& g=x.walks;g.any())o+=",\"walks\":{\"as\":"+quote(g.as)+(g.as=="about"?",\"within\":"+u(g.within):g.as=="route"?",\"path\":"+quote(g.path):std::string())+(g.pace!="walk"?",\"pace\":"+quote(g.pace):std::string())+(g.wait?",\"wait\":"+u(g.wait):std::string())+(g.told?",\"told\":true":"")+(g.answer?",\"answer\":"+u(g.answer):std::string())+"}";
+            if(const auto& g=x.walks;g.any())o+=",\"walks\":{\"as\":"+quote(g.as)+(g.as=="about"?",\"within\":"+u(g.within):g.as=="route"?",\"path\":"+quote(g.path):std::string())+(g.pace!="walk"?",\"pace\":"+quote(g.pace):std::string())+(g.wait?",\"wait\":"+u(g.wait):std::string())+(g.told?",\"told\":true":"")+(g.answer?",\"answer\":"+u(g.answer):std::string())+(g.guides?",\"guides\":true":"")+"}";
             if(!rules)o+=(x.name.empty()?std::string():",\"name\":"+quote(x.name))+(x.group.empty()?std::string():",\"group\":"+quote(x.group));
             o+="}";continue;}
         if(x.camera){o+=std::string(i?",":"")+"{\"id\":"+quote(x.id)+",\"asset\":"+quote(shotkinds::Asset)+",\"at\":"+pt(a.at)+",\"yaw\":"+u(x.yaw)+(x.tilt?",\"tilt\":"+std::to_string(x.tilt):std::string())+",\"seconds\":"+u(x.shot.seconds)
@@ -1855,11 +1856,17 @@ void Runner::whereabouts(const std::string& id,const Point& at){if(const int n=p
 Point Runner::folkAt(const Object& p) const {const auto i=folk_.find(unsigned(personIndex(job_,p.id)));return i==folk_.end()?p.spawn.at:i->second;}
 void Runner::welcome(Out& out){
     if(racing(mode_)||trust_||(state_!=State::Running&&state_!=State::Suspended))return;
-    int n=-1;for(auto& o:job_.objects)if(!o.person.empty()){++n;if(const auto i=walkers_.find(unsigned(n));i!=walkers_.end()&&i->second.out&&i->second.with==self_&&o.walks.told)send(EventKind::Lead,uint16_t(unsigned(n)|std::min<uint64_t>(511,(lastMs_-std::min(lastMs_,std::max(startMs_,i->second.since)))/2000)<<7),out);}}
+    int n=-1;for(auto& o:job_.objects)if(!o.person.empty()){++n;if(const auto i=walkers_.find(unsigned(n));i!=walkers_.end()&&i->second.out&&i->second.with==self_&&o.walks.told)send(EventKind::Lead,uint16_t(unsigned(n)|std::min<uint64_t>(511,walked(o.id)/2000)<<7),out);}}
 uint64_t Runner::setOut(const std::string& id) const {
     const auto* o=personOf(job_,id);if(!o||!o->walks.any()||(state_!=State::Running&&state_!=State::Suspended))return 0;
     if(o->walks.as!="along"&&!o->walks.told)return std::max<uint64_t>(startMs_,1);
     const auto i=walkers_.find(unsigned(personIndex(job_,id)));return i==walkers_.end()||!i->second.out?0:std::max<uint64_t>(i->second.since?i->second.since:startMs_,1);}
+uint64_t Runner::walked(const std::string& id) const {
+    const uint64_t since=setOut(id);const auto i=walkers_.find(unsigned(personIndex(job_,id)));const int64_t t=int64_t(lastMs_)-int64_t(since)-(i==walkers_.end()?0:i->second.paused);return since&&t>0?uint64_t(t):0;}
+void Runner::delayed(const std::string& id,int64_t ms,Out& out){
+    const int n=personIndex(job_,id);const auto i=walkers_.find(unsigned(n));if(n<0||n>63||i==walkers_.end()||!i->second.out||state_!=State::Running||trust_)return;
+    auto& w=i->second;w.paused+=ms;w.untold+=ms;if(racing(mode_)||w.with!=self_||std::llabs(w.untold)<3000||lastMs_<w.toldAt+5000)return;
+    w.untold=0;w.toldAt=lastMs_;send(EventKind::Lead,uint16_t(unsigned(n)|std::min<uint64_t>(511,walked(id)/2000)<<7),out);}
 std::optional<uint64_t> Runner::leader(const std::string& id) const {const auto i=walkers_.find(unsigned(personIndex(job_,id)));return i==walkers_.end()||i->second.waits?std::nullopt:i->second.with;}
 bool Runner::waits(const std::string& id) const {const auto i=walkers_.find(unsigned(personIndex(job_,id)));return i!=walkers_.end()&&i->second.waits;}
 void Runner::lead(const std::string& id,bool comes,Out& out){
@@ -1977,7 +1984,8 @@ void Runner::remote(const TeamEvent& e,Out& out){
     if(e.kind==EventKind::Talk)walksOn(e.arg&63u,e.arg>>6&3u,e.player);
     if(e.kind==EventKind::Lead){auto& w=walkers_[e.arg&63u];int n=-1;const Object* o=nullptr;for(auto& x:job_.objects)if(!x.person.empty()&&++n==int(e.arg&63u))o=&x;
         if(o&&o->walks.told){   // sent off a while ago: that they are where they are by now
-            const uint64_t ago=uint64_t(e.arg>>7)*2000,since=std::max<uint64_t>(1,lastMs_>ago?lastMs_-ago:1);if(!w.out||!w.since||w.since>since+5000){w.since=since;}w.out=true;if(!w.with)w.with=e.player;return;}
+            const int64_t ago=int64_t(e.arg>>7)*2000,here=w.out?int64_t(walked(o->id)):-100000;
+            if(std::llabs(here-ago)>4000){if(!w.since)w.since=std::max<uint64_t>(startMs_,1);w.paused=int64_t(lastMs_)-int64_t(w.since)-ago;}w.out=true;if(!w.with)w.with=e.player;return;}
         w.waits=!(e.arg&64u);if(!w.waits)w.with=e.player;w.out=true;return;}
     if(e.kind==EventKind::Arrived){if(arrived_.insert(e.arg&63u).second&&state_==State::Running)arrivedHeard_.insert(e.arg&63u);return;}
 #ifndef MUTANT_JOB_PICK_BEFORE

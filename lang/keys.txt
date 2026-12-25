@@ -1750,6 +1750,25 @@ they stay here
 they walk about
 they walk to that point and back: move it, or place more
 they come along with whoever talked to them
+Follow the light
+Pitch dark, and the dead are out. One who knows the way goes ahead with a lantern: stay close.
+They are out there tonight. I know where they do not go.
+Stay in my light. If you fall behind, I wait for you.
+Lead the way
+Give me a moment
+You want to cross? Not alone.
+The way across. Nobody comes back from there who went alone.
+Stay close to the light.
+The day breaks. From here on you know the way.
+Waits for you
+They stop when whoever sent them falls behind, and hurry when that one runs close behind them.
+only whoever is told to walk a route waits for you
+they wait for whoever sent them
+they go on, whoever falls behind
+Carries a light
+They are seen at night, and light the way for whoever goes with them.
+no light with them
+they carry a light
 they are as quick as you
 no further than {1}
 they rest there for {1}

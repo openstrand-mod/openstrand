@@ -38,6 +38,13 @@ int main(){
         for(int i=0;i<60*16;++i){const double m=i*4.5/60;const V3 he=m<14?V3{0,m,0}:m<15.5?V3{m-14,14,0}:V3{1.5,std::max(-6.,29.5-m),0};t.at(he,1/60.);if(i%15==0)t.shorten(x.at(),free);const auto a=t.aim(x.at(),strolls::Keep);const double was=x.at()[0];x.step(1/60.,a.to,a.pace,a.facing,Level,a.passes);most=std::max(most,x.at()[1]);if((was<.75)!=(x.at()[0]<.75))cut=std::min(cut,x.at()[1]);}
         if(wall?!(most>12.5&&cut>10):!(most<11))std::printf("wall %d: as far as %.2f, over at %.2f\n",int(wall),most,cut);
         CHECK(wall?most>12.5&&cut>10:most<11);CHECK(t.behind(x.at())<3.2);}   // (at a run nobody turns on the spot)
+    // A guide: whoever is led walks, runs, stands about and falls behind; the guide is never on his toes for long, never out of sight, waits, and gets there.
+    {Walks w;w.as="route";w.told=w.guides=true;strolls::Way a(w,{{0,0,0},{60,0,0},{60,60,0},{140,80,0}},Ends::Once,0,1);strolls::Guide g;walking::Walker x;x.stand({0,0,0},1.57);strolls::Trail t;V3 he{0,-2,0};double on=0,far=0,mean=0;int n=0;bool waited=false;
+     for(int i=0;i<60*150;++i){const double s=i/60.;const auto way=a.aim(on,x.at());const double r=g.rate(x.at(),he,way.to,w.metres(),1/60.);on+=r/60;auto m=a.aim(on,x.at());m.pace=std::min(strolls::Quickest,m.pace*std::max(1.,r));if(r<=0){m={};m.to=x.at();}x.step(1/60.,m.to,m.pace,m.facing,Level,m.passes);waited|=g.waits();
+        const double v=s<15?1.4:s<30?4.2:s<50?0:s<60?6:1.8;const double d=flat(x.at(),he);if(d>1.6&&v>0){const double k=std::min(v/60,d-1.6)/d;he[0]+=(x.at()[0]-he[0])*k;he[1]+=(x.at()[1]-he[1])*k;}
+        far=std::max(far,d);if(s>16&&s<30){mean+=x.speed();++n;}}
+     if(!(waited&&far<17&&mean/n>2.4&&flat(x.at(),{140,80,0})<.5))std::printf("guide: waited %d far %.1f quick %.2f at %.1f %.1f on %.1f\n",int(waited),far,mean/n,x.at()[0],x.at()[1],on);
+     CHECK(waited&&far<17&&mean/n>2.4&&a.over(on)&&flat(x.at(),{140,80,0})<.5);}
     // Left behind: not while he goes on, not at once; first only where he does not look.
     {using C=strolls::Left::Come;strolls::Left l;uint64_t t=1000;CHECK(l.at(5,0,1,t)==C::No&&l.at(80,0,20,t)==C::No&&l.at(300,0,20,t+=9000)==C::No&&l.at(300,0,1,t+=100)==C::No&&l.at(300,0,1,t+=900)==C::Unseen&&l.at(300,0,1,t+=5500)==C::Anyhow&&l.at(9,0,1,t+=50)==C::No&&l.at(80,0,0,t+=50)==C::No);
      strolls::Left h;CHECK(h.at(4,9,0,1000)==C::No&&h.at(4,9,0,3000)==C::No&&h.at(4,9,0,3600)==C::Unseen&&h.at(4,3,0,3700)==C::No);}

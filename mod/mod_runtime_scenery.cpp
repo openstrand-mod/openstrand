@@ -15,7 +15,7 @@ namespace mod_runtime {
     // Lamps that shine (lamps.h): the pieces of a job that do, and the lab's.
     void Runtime::tickLamps(const std::vector<Shining>& pieces){
         if(!sampler)return;
-        std::map<std::string,mod::lamps::Lamp> all=lampsLab;all.insert(pickLamps.begin(),pickLamps.end());const float bright=mod::lampkinds::by(mod::lightkinds::bright(mod::worldlight::now()));
+        std::map<std::string,mod::lamps::Lamp> all=lampsLab;all.insert(pickLamps.begin(),pickLamps.end());all.insert(peopleLamps.begin(),peopleLamps.end());const float bright=mod::lampkinds::by(mod::lightkinds::bright(mod::worldlight::now()));
         for(auto& p:pieces){size_t n=0;auto at=p.at;if(p.kind.scale!=1)for(auto& v:at.rotation)v/=p.kind.scale;for(auto& l:mod::lampkinds::lights(p.kind,p.shine)){mod::puppet::Transform in;in.position=l.at;in.rotation={1,0,0,0,1,0,0,0,1};
             all[p.id+"/"+std::to_string(n++)]={mod::scenery::compose(at,in).position,l.rgb,l.strength*bright,l.reach};}}
         if(all.empty()&&(!lampSet||!lampSet->shining()))return;

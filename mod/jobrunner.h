@@ -119,6 +119,7 @@ public:
     void fall(const std::string& why,uint64_t now);   // he is out of the run (Runner::fall)
     void knockedOut(uint64_t by);                     // he is knocked out, by whoever hit him last (0 nobody): the run is told
     void whereabouts(const std::string& person,const jobs::Point& at){if(runner_)runner_->whereabouts(person,at);}   // where somebody who walks is by now
+    void delayed(const std::string& person,int64_t ms){if(!runner_)return;jobs::Out o;runner_->delayed(person,ms,o);if(!o.send.empty())pending_.push_back(std::move(o));}
     void lead(const std::string& person,bool comes);void arrived(const std::string& person);   // somebody who walks comes along with him from now on, or waits; is where the job wants them (jobs.h Runner)
     void talked(const std::string& person,unsigned answer);   // he has heard a person of the job out, and gave that answer (0: none was asked for)
     bool mayHost() const {return host()==self_;}
