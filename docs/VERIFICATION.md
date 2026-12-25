@@ -663,7 +663,9 @@ either kind of address, the friends' ids blanked where the address names the pla
 without the protection failed it. The server read the same player from what is left on a server without player keys (`world`: `front-test`).
 
 **2026-12-25, live, one copy on one PC, Episode 3 save.** The game as the launcher starts it for **Play online**, on a main server of the lab that wrote down the lengths of what came in: the sign-in's `code` was `00` and was accepted, the
-friends' list held 91 ids and none of them was a real one, and building, publishing and finding a job went on as before (`dskit smoke mainserver`). Passed. Not seen live: a sign-in by Steam id with two players on a friend's server.
+friends' list held 91 ids and none of them was a real one, and building, publishing and finding a job went on as before (`dskit smoke mainserver`). Passed.
+
+**2026-12-25, live, the installed release, a real Steam copy, one player.** Started with the launcher's own buttons. **Host a game**: the proxy wrote that the Steam id alone is sent, the game signed in, the server knew the player by the same Steam account as before, and the save loaded into the world. **Play online**, on the public main server: the proxy wrote that the server knows the player by name, the game signed in and the save loaded. Passed. Not seen live: two players on a friend's server that knows them by Steam id.
 
 <a id="a-server-for-outside-testers"></a>
 ### A server for outside testers (rented Linux machine)
