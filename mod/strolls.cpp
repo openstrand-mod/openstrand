@@ -42,10 +42,22 @@ Aim Way::aim(double t,const V3& is){
     return a;}
 void Trail::at(const V3& p,double dt){
     if(!known_){known_=true;leader_=p;crumbs_={p};return;}
-    const double d=flat(p,leader_);if(dt>0)quick_+=(std::min(d/dt,40.)-quick_)*(1-std::exp(-dt*3));leader_=p;
+    const double d=flat(p,leader_);if(d>25){leader_=p;crumbs_={p};quick_=0;return;}       // put somewhere else: there is no way between
+    if(dt>0)quick_+=(std::min(d/dt,40.)-quick_)*(1-std::exp(-dt*3));leader_=p;
     if(crumbs_.empty()||std::hypot(flat(p,crumbs_.back()),p[2]-crumbs_.back()[2])>.45)crumbs_.push_back(p);
     while(crumbs_.size()>4000)crumbs_.pop_front();}
 double Trail::behind(const V3& is) const {double m=0;V3 at=is;for(auto& c:crumbs_){m+=flat(at,c);at=c;}return m+flat(at,leader_);}
+std::optional<V3> Trail::back(double metres) const {
+    if(!known_)return std::nullopt;
+    V3 at=leader_;for(size_t i=crumbs_.size();i-->0;){const double d=flat(at,crumbs_[i]);if(d>=metres&&d>0){V3 p;for(size_t n=0;n<3;++n)p[n]=at[n]+(crumbs_[i][n]-at[n])*metres/d;return p;}metres-=d;at=crumbs_[i];}
+    return at;}
+void Trail::cut(double metres){V3 at=leader_;for(size_t i=crumbs_.size();i-->0;){metres-=flat(at,crumbs_[i]);at=crumbs_[i];if(metres<=0){crumbs_.erase(crumbs_.begin(),crumbs_.begin()+long(i));return;}}}
+Left::Come Left::at(double far,double up,double quick,uint64_t now){
+    const bool left=far>FarM||(std::fabs(up)>HighM&&far<FarM);if(!left){since_=slow_=0;return Come::No;}
+    if(!since_)since_=now;
+    if(quick>3){slow_=0;return Come::No;}
+    if(!slow_)slow_=now;
+    return now<since_+2500||now<slow_+800?Come::No:now<slow_+6000?Come::Unseen:Come::Anyhow;}
 Aim Trail::aim(const V3& is,double keep){
     Aim a;a.to=is;if(!known_)return a;
     // What of the way is behind them already; and never back to something they are past.

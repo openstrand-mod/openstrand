@@ -31,6 +31,11 @@ int main(){
     {strolls::Trail t;walking::Walker x;x.stand({0,-14,0},0);double cut=0;for(int i=0;i<60*30;++i){const double m=i*1.6/60;const V3 he=m<12?V3{0,m,0}:V3{std::min(m-12,25.),12,0};t.at(he,1/60.);const auto a=t.aim(x.at(),strolls::Keep);x.step(1/60.,a.to,a.pace,a.facing,Level,a.passes);cut=std::max(cut,std::min(x.at()[0],12-x.at()[1]));}CHECK(cut<1.1&&t.behind(x.at())<3);}
     // Left behind by a truck they run after him, as quick as anybody runs, and come.
     {strolls::Trail t;walking::Walker x;x.stand({0,-2,0},0);V3 he{0,0,0};double quick=0;for(int i=0;i<60*60;++i){if(i<60*8)he[1]+=20/60.;t.at(he,1/60.);const auto a=t.aim(x.at(),strolls::Keep);x.step(1/60.,a.to,a.pace,a.facing,Level,a.passes);quick=std::max(quick,x.speed());}CHECK(quick>4.8&&quick<=strolls::Quickest+1e-9&&flat(x.at(),he)<3);}
+    // Behind him on the way he went; put somewhere else at once he left no way.
+    {strolls::Trail t;CHECK(!t.back(5));for(int i=0;i<=600;++i)t.at(i<300?V3{0,i*.1,0}:V3{(i-300)*.1,30,0},1/60.);const auto b=t.back(10),c=t.back(40),d=t.back(500);CHECK(b&&flat(*b,{20,30,0})<.01&&c&&flat(*c,{0,20,0})<.5&&d&&flat(*d,{0,0,0})<.5);t.at({500,30,0},1/60.);CHECK(flat(*t.back(10),{500,30,0})<.01&&!t.quick());}
+    // Left behind: not while he goes on, not at once; first only where he does not look.
+    {using C=strolls::Left::Come;strolls::Left l;uint64_t t=1000;CHECK(l.at(5,0,1,t)==C::No&&l.at(80,0,20,t)==C::No&&l.at(300,0,20,t+=9000)==C::No&&l.at(300,0,1,t+=100)==C::No&&l.at(300,0,1,t+=900)==C::Unseen&&l.at(300,0,1,t+=5500)==C::Anyhow&&l.at(9,0,1,t+=50)==C::No&&l.at(80,0,0,t+=50)==C::No);
+     strolls::Left h;CHECK(h.at(4,9,0,1000)==C::No&&h.at(4,9,0,3000)==C::No&&h.at(4,9,0,3600)==C::Unseen&&h.at(4,3,0,3700)==C::No);}
     if(!failures)std::puts("PASS: they are where they should be, in every game");
     return failures?1:0;
 }

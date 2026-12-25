@@ -36,6 +36,7 @@ inline constexpr Folk Folks[]={
 inline std::vector<std::string> bodies(const Folk& f){std::vector<std::string> v;std::string s=f.keys;for(size_t at=0;at<s.size();){const size_t e=std::min(s.find(' ',at),s.size());v.push_back(std::string(Prefix)+s.substr(at,e-at));at=e+1;}return v;}
 inline const Folk* folk(const std::string& asset){for(auto& f:Folks)for(auto& b:bodies(f))if(b==asset)return &f;return nullptr;}   // of whom that body is one
 constexpr size_t PeopleMax=40,LinesMax=8,LineMax=240,AnswersMax=3,AnswerMax=48,CallMax=60;     // in a job; what one says, one after another; what one can say back; what they call out to whoever comes near
+constexpr unsigned There=unsigned(AnswersMax)+1;                                            // beside their answers, for what follows: once they have come to where the job wants them, or to the end of their way
 constexpr double TalkMetres=2.6,CallMetres=14;                                             // so near one can talk to them; so near they call
 // What one of them has to say. The last line is the question when there are answers.
 struct Talk { std::vector<std::string> lines,answers;std::string call;bool any() const {return !lines.empty();}bool operator==(const Talk& o) const {return lines==o.lines&&answers==o.answers&&call==o.call;} };

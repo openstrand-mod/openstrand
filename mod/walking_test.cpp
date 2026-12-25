@@ -34,7 +34,10 @@ int main(){
     {Walker w;w.stand({0,0,0},0);const auto s=go(w,{0,-8,0},1.35,{},level,1/60.,20);CHECK(w.there()&&s.wander<8.4&&s.seconds<11);Walker c;c.stand({0,0,0},0);for(int i=0;i<240;++i)c.step(1/60.,{0,40,0},1.35,{},level);const auto t=go(c,{30,5,0},1.35,{},level,1/60.,60);CHECK(c.there()&&t.slid<1e-6&&t.quick<9);}
     // Up and down a hill he is on the ground; over an edge he does not step.
     {const walking::Ground hill=[](double,double y,double){return std::optional<double>(y<20?y*.3:6-(y-20)*.25);};Walker w;w.stand({0,0,0},0);double off=0;for(int i=0;i<60*40&&!(w.there()&&i>60);++i){w.step(1/60.,{0,40,1},1.35,{},hill);off=std::max(off,std::fabs(w.at()[2]-*hill(0,w.at()[1],0)));}CHECK(w.there()&&off<.14);
-     const walking::Ground edge=[](double,double y,double){return std::optional<double>(y<5?0.:-30.);};Walker e;e.stand({0,0,0},0);go(e,{0,9,0},1.35,{},edge,1/60.,20);CHECK(e.at()[2]>-.01);}
+     // Over an edge he falls no quicker than anybody and stands below it; onto a crate he climbs; into a rock he does not.
+     const walking::Ground edge=[](double,double y,double){return std::optional<double>(y<5?0.:-12.);};Walker e;e.stand({0,0,0},0);double was=0,most=0,first=-1,down=-1;int n=0;for(;n<60*20&&!(e.there()&&n>60);++n){e.step(1/60.,{0,9,0},1.35,{},edge);most=std::max(most,(was-e.at()[2])*60);was=e.at()[2];if(first<0&&was<-1)first=n/60.;if(down<0&&was<-11.9)down=n/60.;}CHECK(down-first>.8&&down-first<2&&e.there()&&std::fabs(e.at()[2]+12)<.01&&most>8&&most<17);
+     const walking::Ground crate=[](double,double y,double){return std::optional<double>(y>5&&y<9?1.2:0.);};Walker c;c.stand({0,0,0},0);go(c,{0,7,0},1.35,{},crate,1/60.,20);CHECK(c.there()&&std::fabs(c.at()[2]-1.2)<.01);
+     const walking::Ground rock=[](double,double y,double){return std::optional<double>(y>5?9.:0.);};Walker r;r.stand({0,0,0},0);go(r,{0,7,0},1.35,{},rock,1/60.,20);CHECK(std::fabs(r.at()[2])<.01);}
     // A tall and a small one: as long steps as their legs are.
     {double steps[2]={0,0};for(int i=0;i<2;++i){Walker w;w.stand({0,0,0},0,i?1.15:.8);const auto s=go(w,{0,20,0},1.35,{},level,1/60.,40,i?1.15:.8);CHECK(w.there()&&s.slid<1e-6);steps[i]=s.high;}CHECK(steps[1]>steps[0]*1.3);}
     if(!failures)std::puts("PASS: whoever walks stays on his feet");

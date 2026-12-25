@@ -1609,7 +1609,7 @@ struct Runtime final {
     std::optional<mod::scenery::Set> scenerySet;uint64_t sceneryAt=0,sceneryLowAt=0;std::string sceneryLowOf;std::map<size_t,std::pair<uint64_t,double>> sceneryLows;int sceneryLow=0;bool sceneryNoted=false;std::vector<mod::scenery::Want> sceneryLab;std::optional<mod::lamps::Set> lampSet;bool lampsNoted=false;size_t lampsSaid=0;uint64_t lampsSaidAt=0;std::map<std::string,mod::lamps::Lamp> lampsLab;
     struct Shining { std::string id;mod::scenerykinds::Kind kind;std::string shine;mod::puppet::Transform at; };   // a piece that may shine (lampkinds.h)
     // The people of a job (personkinds.h, mod_runtime_people.cpp).
-    struct People;std::shared_ptr<People> people;void tickPeople(uint64_t now);void peopleWant(const mod::jobs::Job*);void peopleFrame();void peopleTalk(uint64_t now);bool peoplePaint(mod::overlay::Scene&);void peopleEnd();
+    struct People;std::shared_ptr<People> people;void tickPeople(uint64_t now);void peopleWant(const mod::jobs::Job*);void peopleFrame();void peopleWalk(double dt);bool peopleComes(const std::string& id) const;void peopleTalk(uint64_t now);bool peoplePaint(mod::overlay::Scene&);void peopleEnd();
     // A camera of the job shows something (film.h): asked for by a trigger, the opening of a job, or whoever builds one.
     struct Film;std::shared_ptr<Film> film;bool filmOn() const;void filmAsk(const mod::jobs::Job&,const std::vector<std::string>& ids,const std::string& why,bool builds=false);void tickFilm(uint64_t now);bool filmFrame(uint64_t now);bool filmPaint(mod::overlay::Scene&,std::string& key);
     struct Returns;std::shared_ptr<Returns> returns;void tickReturns(uint64_t now);bool returnsPaint(mod::overlay::Scene&,std::string& key);void wildDrop();   // whoever falls is back at his last checkpoint (returns.h)
@@ -1653,7 +1653,7 @@ struct Runtime final {
     std::vector<mod::creator::Deed> flyDeeds;std::vector<std::string> flySaved_;std::string flyThen;uint64_t flyShelfAt=0;std::pair<uint64_t,uint64_t> flyEarlierOf{};void flyShelf(bool read);void flyDeed(const std::string& id,uint64_t now);
     void flyOpen();void flyEnd();void flyTick(uint64_t now);void flyBack(FlyReturn);void flyNow(const mod::flyedit::Out&,uint64_t now);std::string flyText() const;void flyDraw();void flyCamera(const mod::puppet::Transform&);bool flyOverlayNoted=false;
     mod::pad::Gamepad flyPad(uint8_t* mouse=nullptr) const;
-    std::unique_ptr<mod::arena::Painter> arenaPainter;uint64_t arenaCamera=0;std::array<double,3> arenaEye{};
+    std::unique_ptr<mod::arena::Painter> arenaPainter;uint64_t arenaCamera=0;std::array<double,3> arenaEye{},arenaAhead{0,1,0};
     // What covers a place the overlay draws (mod_runtime_sight.cpp).
     uint64_t setupLookAt=0,setupSince=0,setupSaidAt=0;unsigned setupTold=0;bool higgsReadyTold=false;void tickSetup(uint64_t now);   // the game does not come out of its set-up (setupwatch.h)
     struct Solids;std::shared_ptr<Solids> solidsState;void solidsLook(const std::array<double,3>& eye);std::vector<mod::overlay::Part> solids();std::string solidsText() const;std::shared_ptr<mod::sight::Board> sightBoard;uint64_t sightUs=0;bool solidsOutline=false;void solidsTell();void sightLook(mod::overlay::Scene&,const std::array<double,3>& eye,uint64_t now);

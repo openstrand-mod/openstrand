@@ -96,7 +96,7 @@ void bestTracks(std::vector<Jobs::Run>& rows){
     std::set<std::string> any,seen;for(auto& r:rows){const bool first=any.insert(r.mode).second,sure=r.verdict=="verified"&&seen.insert(r.mode).second;if(!first&&!sure)r.track=Value();}}
 // Event kinds by name, in mod::jobs::EventKind's order (1..11), and the points of a match (16); the traps' (12..15) stay in the convoy.
 bool eventKind(const std::string& k){
-    for(const char* n:{"started","checkpoint","stage","trigger","delivered","objective","breach","area_in","area_out","finished","failed","points","out","raid","talk","pick"})if(k==n)return true;
+    for(const char* n:{"started","checkpoint","stage","trigger","delivered","objective","breach","area_in","area_out","finished","failed","points","out","raid","talk","pick","lead","arrived"})if(k==n)return true;
     return false;}
 std::string newId(uint64_t n){const char* digits="0123456789abcdefghjkmnpqrstvwxyz";std::string out(12,'0');for(size_t i=12;i>0;){out[--i]=digits[n&31];n>>=5;}return out;}
 // A player's name as a job document, a run and a convoy row take it (mod::route::nameText: 1..24 characters

@@ -21,9 +21,9 @@ public:
     bool moves() const {return go_>.001;}
     acting::Gait gait() const;                                                    // for acting::act
 private:
-    struct Foot { V3 at{},from{};double yaw=0,fromYaw=0,air=-1,heel=0,off=.6,last=0; };                // air: how far through the air it is, 0 to 1; -1 it stands; heel: raised, degrees; off: the moment of the stride it was lifted; last: which one it was
+    struct Foot { V3 at{},from{};double yaw=0,fromYaw=0,air=-1,heel=0,off=.6,last=0,rest=0,down=0; };                // air: how far through the air it is, 0 to 1; -1 it stands; heel: raised, degrees; off: the moment of the stride it was lifted; last: which one it was; rest, down: how high the ground is where it was lifted and where it comes down
     V3 home(int foot,const V3& body,double yaw) const;                            // where it stands beside a body that stands
     double period() const,down() const;
-    std::array<Foot,2> feet_{};V3 at_{};double yaw_=0,speed_=0,phase_=0,k_=1,go_=0,turn_=0;bool there_=true,strides_=false;
+    std::array<Foot,2> feet_{};V3 at_{};double yaw_=0,speed_=0,phase_=0,k_=1,go_=0,turn_=0,fall_=0;bool there_=true,strides_=false;
 };
 }

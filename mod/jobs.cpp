@@ -123,6 +123,9 @@ Objective objective(const V& v,const std::string& w){
         o.cases=whole(d.get("to"),w+".points.to",PointsMin,PointsLimit);o.sides=whole(d,"teams",w+".points",0,SidesMax,0);if(o.sides==1)bad(w+".points.teams must be 0 or 2 to 4");o.seconds=whole(d,"seconds",w+".points",0,SecondsMax,0);o.back=whole(d,"back",w+".points",0,BackMax,BackDefault);
         if(d.has("crate")&&!(number(d.get("crate"))&&d.get("crate").real()==0))o.crate=whole(d.get("crate"),w+".points.crate",raid::PointsLeast,raid::PointsMost);
         if(o.crate&&!o.sides)bad(w+".points.crate needs teams");
+    }else if(v.has("bring")){
+        only(v,w,{"bring","to"});o.kind=ObjectiveKind::Bring;o.to=ident(v.get("bring"),w+".bring");o.area="finish";
+        if(v.has("to")){const V& t=v.get("to");o.area=t.isString()&&t.string()=="finish"?std::string("finish"):ident(t,w+".to");}
     }else if(v.has("talk")){
         only(v,w,{"talk"});o.kind=ObjectiveKind::Talk;o.to=ident(v.get("talk"),w+".talk");
     }else if(v.has("outlast")){
@@ -148,6 +151,7 @@ When when(const V& v,const std::string& w){
     else if(v.has("cleared")){only(v,w,{"cleared","beaten"});c.kind=WhenKind::Cleared;c.ref=ident(v.get("cleared"),w+".cleared");if(v.has("beaten"))c.beaten=whole(v.get("beaten"),w+".beaten",1,spawnkinds::CountMax);}
     else if(v.has("near")){only(v,w,{"near"});c.kind=WhenKind::Near;c.metres=whole(v.get("near"),w+".near",NearMin,NearMax);}
     else if(v.has("talk")){only(v,w,{"talk","answer"});c.kind=WhenKind::Talk;c.ref=ident(v.get("talk"),w+".talk");if(v.has("answer"))c.answer=whole(v.get("answer"),w+".answer",1,unsigned(personkinds::AnswersMax));}
+    else if(v.has("arrived")){only(v,w,{"arrived"});c.kind=WhenKind::Arrived;c.ref=ident(v.get("arrived"),w+".arrived");}
     else if(v.has("picked")){only(v,w,{"picked"});c.kind=WhenKind::Picked;c.ref=ident(v.get("picked"),w+".picked");}
     else if(v.has("crystals")){only(v,w,{"crystals","count"});c.kind=WhenKind::Crystals;c.ref=ident(v.get("crystals"),w+".crystals");if(c.ref!=pickkinds::Any&&pickkinds::tint(c.ref)<0)bad(w+".crystals: a colour of crystals, or any");c.cases=whole(v,"count",w,0,PointsLimit,0);}
     else if(v.has("damage_above"))bad(w+": damage_above is not checkable in this build");
@@ -198,6 +202,18 @@ Action spawnOf(const V& p,const std::string& at,const char* what){
             if(auto why=trapopts::check(a.options,a.spawn,a.behaviour);!why.empty())bad(at+".options: "+why);}
     return a;
 }
+// How somebody walks (walkkinds.h).
+walkkinds::Walks walksOf(const V& v,const std::string& at){
+    only(v,at,{"as","within","path","pace","wait","told","answer"});walkkinds::Walks g;if(!v.has("as")||!v.get("as").isString())bad(at+" needs as");
+    g.as=v.get("as").string();if(walkkinds::kind(g.as)<0)bad(at+".as: this build knows no \""+g.as+"\"");const bool about=g.as=="about",route=g.as=="route",along=g.as=="along";
+    if(v.has("within")&&!about)bad(at+".within is for whoever walks about");
+    if((v.has("path")||v.has("wait"))&&!route)bad(at+": path and wait are for whoever walks a route");
+    if((v.has("pace")||v.has("told"))&&along)bad(at+": whoever comes along goes as quick as you, once they were heard out");
+    g.within=whole(v,"within",at,walkkinds::WithinMin,walkkinds::WithinMax,walkkinds::WithinDefault);if(route){if(!v.has("path"))bad(at+" needs the path of the route");g.path=ident(v.get("path"),at+".path");}
+    if(v.has("pace")){const V& p=v.get("pace");if(!p.isString()||walkkinds::pace(p.string())<0)bad(at+".pace is walk, hurry or run");g.pace=p.string();}
+    g.wait=whole(v,"wait",at,0,walkkinds::WaitMax,0);g.told=flag(v,"told",at,false);g.answer=whole(v,"answer",at,1,unsigned(personkinds::AnswersMax),0);
+    if(g.answer&&!g.told&&!along)bad(at+".answer: only for whoever is told to go");
+    return g;}
 // How a piece of scenery moves (movekinds.h).
 movekinds::Moves moves(const V& v,const std::string& at){
     only(v,at,{"as","on","side","up","turn","far","seconds","wait","after"});if(!v.has("as")||!v.get("as").isString()||!v.has("seconds"))bad(at+" needs as and seconds");
@@ -307,6 +323,22 @@ std::optional<Point> nearestCrystal(const Job& j,const std::string& tint,const P
 }
 int personIndex(const Job& j,const std::string& id){int n=0;for(auto& o:j.objects)if(!o.person.empty()){if(o.id==id)return n;++n;}return -1;}
 const Object* personOf(const Job& j,const std::string& id){for(auto& o:j.objects)if(!o.person.empty()&&o.id==id)return &o;return nullptr;}
+const Objective* bringOf(const Job& j,const std::string& person){for(auto& s:j.stages)for(auto& o:s.objectives)if(o.kind==ObjectiveKind::Bring&&o.to==person)return &o;return nullptr;}
+bool placeOf(const Job& j,const std::string& to,Point& at,unsigned& radius){
+    if(to=="finish"){if(!j.finish)return false;at=j.finish->at;radius=j.finish->radius;return true;}
+    for(auto& c:j.checkpoints)if(c.id==to){at=c.at;radius=c.radius;return true;}
+    return false;}
+bool getsThere(const Job& j,const Object& o,const std::string& to){
+    const auto& g=o.walks;if(g.as=="along")return !to.empty();
+    const Path* p=nullptr;for(auto& x:j.paths)if(x.id==g.path)p=&x;
+    if(to.empty())return p&&p->mode==PathMode::Once;
+    Point at;unsigned radius=0;if(!placeOf(j,to,at,radius))return false;
+    if(g.as=="about")return route::ground(at,o.spawn.at)<=double(radius)+g.within;
+    if(!p||p->decoded.empty())return false;
+    auto l=p->decoded;if(p->mode==PathMode::Loop)l.push_back(l.front());
+    l.insert(l.begin(),o.spawn.at);
+    for(size_t i=1;i<l.size();++i){const double x=l[i].x-l[i-1].x,z=l[i].z-l[i-1].z,n=x*x+z*z,k=n>0?std::clamp(((at.x-l[i-1].x)*x+(at.z-l[i-1].z)*z)/n,0.,1.):0;if(std::hypot(l[i-1].x+x*k-at.x,l[i-1].z+z*k-at.z)<=double(radius))return true;}
+    return false;}
 std::string callName(const Object& o){if(!o.name.empty())return o.name;const auto k=personkinds::key(o.person);const auto* b=characters::findByKey(k.c_str());std::string n=b?b->label:k;const auto at=n.find(" (");return at==std::string::npos?n:n.substr(0,at);}
 bool sendsBack(const Job& j){for(auto& t:j.triggers)for(auto& a:t.actions)if(a.kind==ActionKind::Back)return true;return false;}
 unsigned signsOf(const Job& j){unsigned n=0;for(auto& o:j.objects)n+=!o.sign.text.empty();return n;}
@@ -328,7 +360,7 @@ std::optional<Point> firstGoal(const Job& j){
             if(!p)p=nearestCrystal(j,pickkinds::Any,j.start.at);}break;
         case ObjectiveKind::Collect:p=nearestCrystal(j,o.to,j.start.at);break;
         case ObjectiveKind::Defeat:{for(auto& g:j.triggers)if(g.id==o.trigger)for(auto& a:g.actions)if(!p&&(a.kind==ActionKind::Spawn||a.kind==ActionKind::BossTrap))p=a.at;}break;
-        case ObjectiveKind::Talk:{if(const auto* x=personOf(j,o.to))p=x->spawn.at;}break;
+        case ObjectiveKind::Talk:case ObjectiveKind::Bring:{if(const auto* x=personOf(j,o.to))p=x->spawn.at;}break;
         case ObjectiveKind::Hold:case ObjectiveKind::Survive:{if(!o.area.empty())p=area(o.area);}break;
         default:break;}
         if(p&&route::ground(*p,j.start.at)>1.5)return p;}
@@ -483,14 +515,17 @@ std::optional<Job> parse(const std::string& s,std::string* why,bool draft){
                     only(x,w,{"id","asset","at","yaw","name","group"});if(!x.has("at"))bad(w+" needs at");
                     o.structure=x.get("asset").string();o.spawn.at=point(x.get("at"),w+".at");o.yaw=whole(x,"yaw",w,0,359,0);}
                 else if(x.get("asset").isString()&&personkinds::is(x.get("asset").string())){
-                    only(x,w,{"id","asset","at","yaw","lift","pose","looks","talk","name","group"});if(!x.has("at"))bad(w+" needs at");
+                    only(x,w,{"id","asset","at","yaw","lift","pose","looks","talk","walks","name","group"});if(!x.has("at"))bad(w+" needs at");
                     o.person=x.get("asset").string();if(!characterKnown(o.person))bad(w+": this build has nobody called "+o.person);
                     o.spawn.at=point(x.get("at"),w+".at");o.yaw=whole(x,"yaw",w,0,359,0);o.lift=signedWhole(x,"lift",w,scenerykinds::LiftMin,scenerykinds::LiftMax);o.looks=flag(x,"looks",w,true);
                     if(x.has("pose")){const V& p=x.get("pose");if(!p.isString()||personkinds::pose(p.string())<0)bad(w+".pose: this build has no such pose");if(personkinds::pose(p.string()))o.pose=p.string();}
                     if(x.has("talk")){const V& t=x.get("talk");const std::string q=w+".talk";only(t,q,{"lines","answers","call"});
                         const auto list=[&](const char* k,size_t most,size_t longest){std::vector<std::string> l;if(!t.has(k))return l;const V& a=t.get(k);if(!a.isArray()||a.items().size()>most)bad(q+"."+k+": at most "+std::to_string(most));for(auto& y:a.items())l.push_back(text(y,q+"."+k,longest,false));return l;};
                         o.talk.lines=list("lines",personkinds::LinesMax,personkinds::LineMax);o.talk.answers=list("answers",personkinds::AnswersMax,personkinds::AnswerMax);o.talk.call=text(t,"call",q,personkinds::CallMax,true,"");
-                        if(!o.talk.answers.empty()&&o.talk.lines.empty())bad(q+": answers need something to answer");}}
+                        if(!o.talk.answers.empty()&&o.talk.lines.empty())bad(q+": answers need something to answer");}
+                    if(x.has("walks")){o.walks=walksOf(x.get("walks"),w+".walks");const auto& g=o.walks;bool known=g.path.empty();for(auto& p:j.paths)known|=p.id==g.path;
+                        if(draft){if(!known){o.walks={};}else if((g.told||g.as=="along")&&g.answer>o.talk.answers.size())o.walks.answer=0;}
+                        else{if(!known)bad(w+".walks.path: "+g.path+" does not exist");if((g.told||g.as=="along")&&!o.talk.any())bad(w+".walks: they have nothing to say yet, so nobody can tell them to go");if(g.answer>o.talk.answers.size())bad(w+".walks: they take no answer "+std::to_string(g.answer));}}}
                 else if(x.get("asset").isString()&&x.get("asset").string()==shotkinds::Asset){   // at: where it is itself, its height too; tilt: up
                     only(x,w,{"id","asset","at","yaw","tilt","seconds","move","lens","text","name","group"});if(!x.has("at"))bad(w+" needs at");
                     o.camera=true;o.spawn.at=point(x.get("at"),w+".at");o.yaw=whole(x,"yaw",w,0,359,0);o.tilt=signedWhole(x,"tilt",w,-shotkinds::TiltMax,shotkinds::TiltMax);
@@ -626,6 +661,7 @@ std::optional<Job> parse(const std::string& s,std::string* why,bool draft){
         auto area=[&](const std::string& id,const std::string& w){for(auto& a:j.areas)if(a.id==id)return;bad(w+": area "+id+" does not exist");};
         auto stage=[&](const std::string& id,const std::string& w){for(auto& s:j.stages)if(s.id==id)return;bad(w+": stage "+id+" does not exist");};
         auto person=[&](const std::string& id,unsigned answer,const std::string& w){const auto* o=personOf(j,id);if(!o)bad(w+": there is nobody called "+id);if(!o->talk.any())bad(w+": "+id+" has nothing to say yet");if(answer>o->talk.answers.size())bad(w+": "+id+" takes no answer "+std::to_string(answer));};
+        auto walker=[&](const std::string& id,const std::string& w){const auto* o=personOf(j,id);if(!o)bad(w+": there is nobody called "+id);if(!o->walks.any()&&!draft)bad(w+": "+id+" stays where they are");const auto* b=bringOf(j,id);const std::string to=b?b->area:"";if(!draft&&!getsThere(j,*o,to))bad(w+": the way of "+id+(to.empty()?std::string(" has no end"):" never comes to "+to));};
         auto crystals=[&](const std::string& tint,unsigned count,const std::string& w){   // enough of them, if they do not come back
             const unsigned n=crystalsOf(j,tint);if(!n)bad(w+": there are no "+(tint==pickkinds::Any?std::string():tint+" ")+"crystals");
             bool back=false;for(auto& o:j.objects)back|=!o.tint.empty()&&o.back&&(tint==pickkinds::Any||o.tint==tint);
@@ -640,6 +676,7 @@ std::optional<Job> parse(const std::string& s,std::string* why,bool draft){
                 if(!any)bad(w+": nothing gives points: add a capture zone, a checkpoint, crystals or enemies");}
             if(o.crate)for(unsigned n=1;n<=o.sides;++n){bool has=false;for(auto& a:j.areas)has|=a.side==n;if(!has)bad(w+": crates to steal need a base for every side");}
             if(o.kind==ObjectiveKind::Talk)person(o.to,0,w);
+            if(o.kind==ObjectiveKind::Bring){if(o.area=="finish"){if(!j.finish)bad(w+": bring to the finish needs a finish");}else cp(o.area,w);walker(o.to,w);if(bringOf(j,o.to)->area!=o.area)bad(w+": "+o.to+" can only be brought to one place");}
             if(o.kind==ObjectiveKind::Collect)crystals(o.to,o.cases,w);
             if(o.kind==ObjectiveKind::Story&&!j.story)bad(w+": the story objective is for a story job");
             if(o.kind==ObjectiveKind::Defeat){bool ok=false,spawn=false;
@@ -652,6 +689,7 @@ std::optional<Job> parse(const std::string& s,std::string* why,bool draft){
                 if(x.kind==WhenKind::Enter||x.kind==WhenKind::Leave)area(x.ref,w);
                 if(x.kind==WhenKind::Checkpoint)cp(x.ref,w);
                 if(x.kind==WhenKind::Talk)person(x.ref,x.answer,w);
+                if(x.kind==WhenKind::Arrived)walker(x.ref,w);
                 if(x.kind==WhenKind::Picked&&pickIndex(j,x.ref)<0)bad(w+": "+x.ref+" is nothing to pick up");
                 if(x.kind==WhenKind::Crystals)crystals(x.ref,x.cases,w);
                 if(x.kind==WhenKind::StageStart||x.kind==WhenKind::StageEnd)stage(x.ref,w);}
@@ -705,6 +743,7 @@ std::string objectiveJson(const Objective& o){
     case ObjectiveKind::Defeat:return "{\"defeat\":"+quote(o.trigger)+"}";
     case ObjectiveKind::Outlast:return "{\"outlast\":true}";
     case ObjectiveKind::Talk:return "{\"talk\":"+quote(o.to)+"}";
+    case ObjectiveKind::Bring:return "{\"bring\":"+quote(o.to)+",\"to\":"+quote(o.area)+"}";
     case ObjectiveKind::Collect:return "{\"collect\":"+quote(o.to)+",\"count\":"+u(o.cases)+"}";
     case ObjectiveKind::Survive:return "{\"survive\":{\"seconds\":"+u(o.seconds)+",\"in\":"+(o.area.empty()?std::string("null"):quote(o.area))+"}}";
     case ObjectiveKind::Hold:return "{\"hold\":{\"area\":"+quote(o.area)+",\"players\":"+u(o.players)+",\"seconds\":"+u(o.seconds)+"}}";
@@ -726,6 +765,7 @@ std::string whenJson(const When& w){
     case WhenKind::Cleared:return "{\"cleared\":"+quote(w.ref)+(w.beaten?",\"beaten\":"+u(w.beaten):std::string())+"}";
     case WhenKind::Talk:return "{\"talk\":"+quote(w.ref)+(w.answer?",\"answer\":"+u(w.answer):std::string())+"}";
     case WhenKind::Picked:return "{\"picked\":"+quote(w.ref)+"}";
+    case WhenKind::Arrived:return "{\"arrived\":"+quote(w.ref)+"}";
     case WhenKind::Crystals:return "{\"crystals\":"+quote(w.ref)+",\"count\":"+u(w.cases)+"}";
     case WhenKind::Near:return "{\"near\":"+u(w.metres)+"}";}
     return "{}";
@@ -793,6 +833,7 @@ std::string write(const Job& given,bool rules,bool id){
         if(!x.person.empty()){o+=std::string(i?",":"")+"{\"id\":"+quote(x.id)+",\"asset\":"+quote(x.person)+",\"at\":"+pt(a.at)+",\"yaw\":"+u(x.yaw)+(x.lift?",\"lift\":"+std::to_string(x.lift):std::string())+(x.pose.empty()?std::string():",\"pose\":"+quote(x.pose))+(x.looks?"":",\"looks\":false");
             if(!(x.talk==personkinds::Talk())){const auto list=[&](const std::vector<std::string>& l){std::string t="[";for(auto& y:l)t+=(t.size()>1?",":"")+quote(y);return t+"]";};
                 o+=",\"talk\":{\"lines\":"+list(x.talk.lines)+",\"answers\":"+list(x.talk.answers)+",\"call\":"+quote(x.talk.call)+"}";}
+            if(const auto& g=x.walks;g.any())o+=",\"walks\":{\"as\":"+quote(g.as)+(g.as=="about"?",\"within\":"+u(g.within):g.as=="route"?",\"path\":"+quote(g.path):std::string())+(g.pace!="walk"?",\"pace\":"+quote(g.pace):std::string())+(g.wait?",\"wait\":"+u(g.wait):std::string())+(g.told?",\"told\":true":"")+(g.answer?",\"answer\":"+u(g.answer):std::string())+"}";
             if(!rules)o+=(x.name.empty()?std::string():",\"name\":"+quote(x.name))+(x.group.empty()?std::string():",\"group\":"+quote(x.group));
             o+="}";continue;}
         if(x.camera){o+=std::string(i?",":"")+"{\"id\":"+quote(x.id)+",\"asset\":"+quote(shotkinds::Asset)+",\"at\":"+pt(a.at)+",\"yaw\":"+u(x.yaw)+(x.tilt?",\"tilt\":"+std::to_string(x.tilt):std::string())+",\"seconds\":"+u(x.shot.seconds)
@@ -1063,7 +1104,7 @@ bool Team::apply(const TeamEvent& e){
     case EventKind::Points:{auto& p=points_[e.player];p=std::max<unsigned>(p,e.arg);break;}
     case EventKind::Finished:finished_=true;out_.insert(e.player);break;
     case EventKind::Failed:out_.insert(e.player);break;
-    case EventKind::TrapLife:case EventKind::TrapCleared:case EventKind::TrapGone:case EventKind::TrapDespawned:case EventKind::Out:case EventKind::Raid:case EventKind::Pick:break;   // the runner acts on them (remote)
+    case EventKind::TrapLife:case EventKind::TrapCleared:case EventKind::TrapGone:case EventKind::TrapDespawned:case EventKind::Out:case EventKind::Raid:case EventKind::Pick:case EventKind::Lead:case EventKind::Arrived:break;   // the runner acts on them (remote)
     case EventKind::Talk:talks_[e.arg&63u]|=1u|1u<<(e.arg>>6&3u);break;
     }
     return true;
@@ -1118,7 +1159,7 @@ Runner::Runner(Job j,uint64_t self,Mode mode):doc_(j),job_(std::move(j)),digest_
     digest_=digestHex(job_);   // the mutant: the digest of the runner's copy, with the rules the mode added (live jb4)
 #endif
     episode_.assign(job_.restrictions.size(),0);broken_.assign(job_.restrictions.size(),false);
-    lastFired_.assign(job_.triggers.size(),0);movedOnce_.clear();condition_.assign(job_.triggers.size(),false);met_.assign(job_.triggers.size(),0);fallen_.clear();everIn_.assign(job_.triggers.size(),false);
+    lastFired_.assign(job_.triggers.size(),0);movedOnce_.clear();walkers_.clear();folk_.clear();arrived_.clear();arrivedNow_.clear();arrivedHeard_.clear();condition_.assign(job_.triggers.size(),false);met_.assign(job_.triggers.size(),0);fallen_.clear();everIn_.assign(job_.triggers.size(),false);
     areaIn_.assign(job_.areas.size(),false);holdSince_.assign(ObjectivesMax,0);surviveSince_.assign(ObjectivesMax,0);
     for(unsigned a=0;a<job_.areas.size();++a){
         const Area& r=job_.areas[a];double x0,x1,z0,z1;
@@ -1675,6 +1716,7 @@ void Runner::objectives(const Sample& s,Out& out){
             done=objectiveDone(stage_,oi);break;}
         case ObjectiveKind::Defeat:done=objectiveDone(stage_,oi);break;
         case ObjectiveKind::Talk:done=heardOut(o.to);break;
+        case ObjectiveKind::Bring:done=hasArrived(o.to);break;
         case ObjectiveKind::Collect:done=objectiveDone(stage_,oi);break;
         case ObjectiveKind::Points:done=objectiveDone(stage_,oi);break;
         case ObjectiveKind::Story:done=storyDone_;break;
@@ -1694,7 +1736,7 @@ void Runner::objectives(const Sample& s,Out& out){
             else holdSince_[oi]=0;
             break;}
         }
-        if(trust_&&(o.kind==ObjectiveKind::Deliver||o.kind==ObjectiveKind::Defeat||o.kind==ObjectiveKind::Talk))done=true;
+        if(trust_&&(o.kind==ObjectiveKind::Deliver||o.kind==ObjectiveKind::Defeat||o.kind==ObjectiveKind::Talk||o.kind==ObjectiveKind::Bring))done=true;
         if(done&&!convoy_.objectiveDone(stage_,oi))send(EventKind::ObjectiveDone,objectiveArg(stage_,oi),out);
     }
     // The stage: all its objectives, or one with "any".
@@ -1741,6 +1783,9 @@ void Runner::triggers(const Sample& s,Out& out){
         case WhenKind::Cleared:now=isBeaten(w);break;
         case WhenKind::Talk:for(auto& x:talkNow_)now|=int(x.first)==personIndex(job_,w.ref)&&(!w.answer||x.second==w.answer);break;
         case WhenKind::Picked:for(auto i:pickNow_)now|=int(i)==pickIndex(job_,w.ref);break;
+        case WhenKind::Arrived:for(auto i:arrivedNow_)now|=int(i)==personIndex(job_,w.ref);
+            if(g.who==Who::Each){for(auto i:arrivedHeard_)now|=int(i)==personIndex(job_,w.ref);}   // seen by another: what is for each is for him too, the rest that one tells
+            break;
         case WhenKind::Crystals:now=picks_.done(pickkinds::tint(w.ref),w.cases);break;
 #ifndef MUTANT_JOB_NEAR_ANYWHERE
         case WhenKind::Near:if(s.inWorld)for(auto& a:g.actions)if(a.kind==ActionKind::Spawn&&route::ground(a.at,s.at)<=double(w.metres))now=true;
@@ -1759,6 +1804,7 @@ void Runner::triggers(const Sample& s,Out& out){
                 case WhenKind::Cleared:return isBeaten(c);
                 case WhenKind::Talk:return convoy_.talked(unsigned(std::max(0,personIndex(job_,c.ref))),c.answer);
                 case WhenKind::Picked:return picks_.times(unsigned(std::max(0,pickIndex(job_,c.ref))))>0;
+                case WhenKind::Arrived:return hasArrived(c.ref);
                 case WhenKind::Crystals:return picks_.done(pickkinds::tint(c.ref),c.cases);
                 default:return false;}};
             if(done(w))met_[t]|=1;
@@ -1774,9 +1820,9 @@ void Runner::triggers(const Sample& s,Out& out){
 #endif
         }else if(lastFired_[t]&&s.ms<lastFired_[t]+uint64_t(g.every)*1000)continue;
         fire(t,out);
-        if(state_!=State::Running||armedNow()){talkNow_.clear();pickNow_.clear();return;}
+        if(state_!=State::Running||armedNow()){talkNow_.clear();pickNow_.clear();arrivedNow_.clear();arrivedHeard_.clear();return;}
     }
-    talkNow_.clear();pickNow_.clear();
+    talkNow_.clear();pickNow_.clear();arrivedNow_.clear();arrivedHeard_.clear();
 }
 bool Runner::heardOut(const std::string& id) const {const int n=personIndex(job_,id);return n>=0&&convoy_.talked(unsigned(n));}
 // Where a job sets back whoever falls: from A to B at once, and B is at the start or at a checkpoint he had already. A track of a run tells no more than that.
@@ -1798,7 +1844,32 @@ personkinds::Talk Runner::says(const std::string& id) const {
     return t;}
 void Runner::talked(const std::string& id,unsigned answer,Out& out){
     const int n=personIndex(job_,id);if(n<0||n>63||state_!=State::Running||trust_)return;
-    answer=std::min(answer,unsigned(personkinds::AnswersMax));talkNow_.push_back({unsigned(n),answer});send(EventKind::Talk,uint16_t(unsigned(n)|answer<<6),out);}
+    answer=std::min(answer,unsigned(personkinds::AnswersMax));talkNow_.push_back({unsigned(n),answer});send(EventKind::Talk,uint16_t(unsigned(n)|answer<<6),out);walksOn(unsigned(n),answer,self_);}
+// Somebody who walks once they are told to: whoever heard them out has told them, and leads those who come along.
+void Runner::walksOn(unsigned n,unsigned answer,uint64_t player){
+    int at=-1;const Object* o=nullptr;for(auto& x:job_.objects)if(!x.person.empty()&&++at==int(n))o=&x;
+    if(!o||!o->walks.any()||(o->walks.as!="along"&&!o->walks.told)||(o->walks.answer&&o->walks.answer!=answer))return;
+    auto& w=walkers_[n];if(!w.out){w.out=true;w.since=state_==State::Running||state_==State::Suspended?lastMs_:0;}
+    w.with=player;w.waits=false;}
+void Runner::whereabouts(const std::string& id,const Point& at){if(const int n=personIndex(job_,id);n>=0)folk_[unsigned(n)]=at;}
+Point Runner::folkAt(const Object& p) const {const auto i=folk_.find(unsigned(personIndex(job_,p.id)));return i==folk_.end()?p.spawn.at:i->second;}
+void Runner::welcome(Out& out){
+    if(racing(mode_)||trust_||(state_!=State::Running&&state_!=State::Suspended))return;
+    int n=-1;for(auto& o:job_.objects)if(!o.person.empty()){++n;if(const auto i=walkers_.find(unsigned(n));i!=walkers_.end()&&i->second.out&&i->second.with==self_&&o.walks.told)send(EventKind::Lead,uint16_t(unsigned(n)|std::min<uint64_t>(511,(lastMs_-std::min(lastMs_,std::max(startMs_,i->second.since)))/2000)<<7),out);}}
+uint64_t Runner::setOut(const std::string& id) const {
+    const auto* o=personOf(job_,id);if(!o||!o->walks.any()||(state_!=State::Running&&state_!=State::Suspended))return 0;
+    if(o->walks.as!="along"&&!o->walks.told)return std::max<uint64_t>(startMs_,1);
+    const auto i=walkers_.find(unsigned(personIndex(job_,id)));return i==walkers_.end()||!i->second.out?0:std::max<uint64_t>(i->second.since?i->second.since:startMs_,1);}
+uint64_t Runner::leader(const std::string& id) const {const auto i=walkers_.find(unsigned(personIndex(job_,id)));return i==walkers_.end()||i->second.waits?0:i->second.with;}
+bool Runner::waits(const std::string& id) const {const auto i=walkers_.find(unsigned(personIndex(job_,id)));return i!=walkers_.end()&&i->second.waits;}
+void Runner::lead(const std::string& id,bool comes,Out& out){
+    const int n=personIndex(job_,id);if(n<0||n>63||state_!=State::Running||trust_)return;
+    const auto i=walkers_.find(unsigned(n));if(i==walkers_.end()||!i->second.out||personOf(job_,id)->walks.as!="along")return;
+    i->second.waits=!comes;if(comes)i->second.with=self_;send(EventKind::Lead,uint16_t(unsigned(n)|(comes?64u:0u)),out);}
+bool Runner::hasArrived(const std::string& id) const {return arrived_.count(unsigned(personIndex(job_,id)))>0;}
+void Runner::arrived(const std::string& id,Out& out){
+    const int n=personIndex(job_,id);if(n<0||n>63||state_!=State::Running||trust_||!arrived_.insert(unsigned(n)).second)return;
+    arrivedNow_.insert(unsigned(n));send(EventKind::Arrived,uint16_t(n),out);}
 void Runner::fire(unsigned t,Out& out){
     const Trigger& g=job_.triggers[t];lastFired_[t]=lastMs_;
     // Of several one: what the others heard before him, else his own pick.
@@ -1902,6 +1973,13 @@ void Runner::remote(const TeamEvent& e,Out& out){
         for(auto& a:g.actions)if(a.kind==ActionKind::Spawn&&a.options.get("games")=="rival"&&does(t,size_t(&a-g.actions.data())))out.actions.push_back({t,a,true,0,stage_,false,e.player});
         return;}
     if(!convoy_.apply(e))return;
+    // (Also before he plays: whoever joins later has them with the one they went with.)
+    if(e.kind==EventKind::Talk)walksOn(e.arg&63u,e.arg>>6&3u,e.player);
+    if(e.kind==EventKind::Lead){auto& w=walkers_[e.arg&63u];int n=-1;const Object* o=nullptr;for(auto& x:job_.objects)if(!x.person.empty()&&++n==int(e.arg&63u))o=&x;
+        if(o&&o->walks.told){   // sent off a while ago: that they are where they are by now
+            const uint64_t ago=uint64_t(e.arg>>7)*2000,since=std::max<uint64_t>(1,lastMs_>ago?lastMs_-ago:1);if(!w.out||!w.since||w.since>since+5000){w.since=since;}w.out=true;if(!w.with)w.with=e.player;return;}
+        w.waits=!(e.arg&64u);if(!w.waits)w.with=e.player;w.out=true;return;}
+    if(e.kind==EventKind::Arrived){if(arrived_.insert(e.arg&63u).second&&state_==State::Running)arrivedHeard_.insert(e.arg&63u);return;}
 #ifndef MUTANT_JOB_PICK_BEFORE
     if(e.kind==EventKind::Pick)for(auto& t:picks_.heard(e.player,e.seq,e.arg,lastMs_))out.picks.push_back(t);
 #endif
@@ -1968,12 +2046,13 @@ std::optional<std::pair<Point,unsigned>> Runner::afterNext() const {
         else if(next&&o.kind==ObjectiveKind::Deliver&&o.to=="finish"&&job_.finish)return std::make_pair(job_.finish->at,job_.finish->radius);
         else return std::nullopt;}
     return std::nullopt;}
-std::optional<std::pair<std::string,Point>> Runner::target() const {
+std::optional<std::pair<std::string,Point>> Runner::target(unsigned* which) const {   // which: of the objectives of this stage; none of them: as many as there are
+    if(which)*which=~0u;
     if(state_==State::Loaded||state_==State::Ready||state_==State::Held){if(job_.start.anywhere)return std::nullopt;return std::make_pair(std::string("Start"),job_.start.at);}
     if(state_!=State::Running||stage_>=job_.stages.size())return std::nullopt;
     const Stage& st=job_.stages[stage_];
     for(unsigned oi=0;oi<st.objectives.size();++oi){
-        if(objectiveDone(stage_,oi)){continue;}const Objective& o=st.objectives[oi];
+        if(objectiveDone(stage_,oi)){continue;}const Objective& o=st.objectives[oi];if(which)*which=oi;
         switch(o.kind){
         case ObjectiveKind::Reach:for(auto& id:o.checkpoints)for(unsigned c=0;c<job_.checkpoints.size();++c)if(job_.checkpoints[c].id==id){
                 const bool ok=racing(mode_)?convoy_.reached(c,self_):(o.all?convoy_.reached(c,self_):convoy_.reachedAny(c));
@@ -1998,18 +2077,23 @@ std::optional<std::pair<std::string,Point>> Runner::target() const {
             break;}
         case ObjectiveKind::Defeat:for(auto& g:job_.triggers)if(g.id==o.trigger)for(auto& a:g.actions)if((a.kind==ActionKind::Spawn&&!a.options.has("near"))||a.kind==ActionKind::BossTrap)return std::make_pair(std::string("Enemies"),a.at);   // near: they come to him, there is no way to show
             break;
-        case ObjectiveKind::Talk:if(const auto* p=personOf(job_,o.to))return std::make_pair(callName(*p),p->spawn.at);
+        case ObjectiveKind::Talk:if(const auto* p=personOf(job_,o.to))return std::make_pair(callName(*p),folkAt(*p));
+            break;
+        case ObjectiveKind::Bring:if(const auto* p=personOf(job_,o.to)){Point at;unsigned radius=0;   // to them, until they are on the way; then to where they have to get
+            if(!setOut(o.to)||(p->walks.as=="along"&&!leader(o.to)))return std::make_pair(callName(*p),folkAt(*p));   // (or where they were left)
+            if(placeOf(job_,o.area,at,radius)){std::string name=o.area=="finish"?std::string("Finish"):o.area;for(auto& c:job_.checkpoints)if(c.id==o.area&&!c.name.empty())name=c.name;return std::make_pair(name,at);}}
             break;
         case ObjectiveKind::Collect:return std::nullopt;   // to be found: how far the nearest is, not where (objectiveLine)
         case ObjectiveKind::Hold:case ObjectiveKind::Survive:
             for(auto& a:job_.areas)if(a.id==o.area){Point c=a.at;if(!a.circle){c={0,0,0};for(auto& k:a.corners){c.x+=k[0];c.z+=k[1];}c.x/=double(a.corners.size());c.z/=double(a.corners.size());}return std::make_pair(a.id,c);}
             break;
         default:break;}}
+    if(which)*which=~0u;
     if(job_.finish)return std::make_pair(std::string("Finish"),job_.finish->at);
     return std::nullopt;
 }
 std::string Runner::objectiveLine(const Point& here) const {
-    auto t=target();
+    unsigned which=~0u;const auto t=target(&which);
     if(state_==State::Suspended)return arena_.trigger==StoryTrigger&&arena_.step==1?std::string("To the private room..."):arena_.trigger==StoryTrigger?std::string("Beat the boss."):std::string("Trap: beat the boss.");
     if(job_.start.anywhere&&(state_==State::Loaded||state_==State::Ready))return "Start it when ready";
     if(job_.start.anywhere&&state_==State::Held)return "Starting together...";
@@ -2039,12 +2123,12 @@ std::string Runner::objectiveLine(const Point& here) const {
         return "Pick up the cargo"+(cargo_->size()>1?" ("+std::to_string(n)+" of "+std::to_string(cargo_->size())+" with you)":std::string())+": "+metres(d);}
     if(cargo_&&t->first=="Finish")for(auto& x:*cargo_)if(x.carried)return "Bring the cargo to the finish: "+metres(d);
     if(t->first=="Enemies")return "Beat the enemies: "+metres(d);
-    if(stage_<job_.stages.size())for(auto& o:job_.stages[stage_].objectives){
-        if(o.kind==ObjectiveKind::Talk&&!heardOut(o.to))if(const auto* p=personOf(job_,o.to);p&&t->first==callName(*p))return "Talk to "+t->first+": "+metres(d);
+    if(stage_<job_.stages.size()&&which<job_.stages[stage_].objectives.size()){const auto& o=job_.stages[stage_].objectives[which];
+        if(o.kind==ObjectiveKind::Talk)return "Talk to "+t->first+": "+metres(d);
+        if(o.kind==ObjectiveKind::Bring)if(const auto* p=personOf(job_,o.to))return t->first==callName(*p)?(setOut(o.to)?"Fetch ":"Talk to ")+t->first+": "+metres(d):"Bring "+callName(*p)+" to "+t->first+": "+metres(d);
         if(o.kind==ObjectiveKind::Deliver)return "Deliver "+std::to_string(o.cases)+(o.cases==1?" case to ":" cases to ")+t->first+": "+metres(d);
         if(o.kind==ObjectiveKind::Hold)return "Hold "+t->first+": "+metres(d);
-        if(o.kind==ObjectiveKind::Survive)return "Survive";
-        break;}
+        if(o.kind==ObjectiveKind::Survive)return "Survive";}
     return "Reach "+t->first+": "+metres(d);
 }
 
@@ -2077,8 +2161,8 @@ std::optional<Track> decodeTrack(const std::string& s,const Point& o,std::string
     return t;
 }
 bool endsUnseen(const Job& j){
-    for(auto& s:j.stages)for(auto& o:s.objectives)if(o.kind==ObjectiveKind::Deliver||o.kind==ObjectiveKind::Defeat||o.kind==ObjectiveKind::Talk)return true;
-    const auto unseen=[](const When& w){return w.kind==WhenKind::Talk||w.kind==WhenKind::Cleared||w.kind==WhenKind::Down||w.kind==WhenKind::Caught||w.kind==WhenKind::CasesBelow;};
+    for(auto& s:j.stages)for(auto& o:s.objectives)if(o.kind==ObjectiveKind::Deliver||o.kind==ObjectiveKind::Defeat||o.kind==ObjectiveKind::Talk||o.kind==ObjectiveKind::Bring)return true;
+    const auto unseen=[](const When& w){return w.kind==WhenKind::Talk||w.kind==WhenKind::Arrived||w.kind==WhenKind::Cleared||w.kind==WhenKind::Down||w.kind==WhenKind::Caught||w.kind==WhenKind::CasesBelow;};
     for(auto& t:j.triggers){bool ends=false;for(auto& a:t.actions)ends|=a.kind==ActionKind::Succeed||a.kind==ActionKind::Stage;
         if(ends&&(unseen(t.when)||std::any_of(t.also.begin(),t.also.end(),unseen)))return true;}
     return false;}

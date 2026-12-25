@@ -214,7 +214,7 @@ std::vector<Kind>& table(){
             k.push_back({"do:light "+id,c.title,c.what,"",uint16_t(id=="night"||id=="dark"?Moon:id=="evening"||id=="dawn"?Sun:id=="alarm"?Warn:id=="frost"?Crystal:Cloud),0xff000000u|part(q[2])<<16|part(q[1])<<8|part(q[0]),"Light"});}
         for(auto s:{"Enemies","BTs","War machines","Bosses"})for(size_t i=0;i<assets::count();++i){const auto a=assets::at(i);const auto t=assets::shown(a.name);
             if(a.refused.empty()&&std::string(t.shelf)==s)add(a.name,t.title?t.title:a.name,s,*s=='E'?Coral:s[1]=='T'?Violet:*s=='W'?Rose:Blood);}
-        for(size_t i=0;i<k.size();++i)if(k[i].id=="mule"){k.insert(k.begin()+long(i),{"patrol","Patrol point","Choose an enemy, then place where it should walk.","",Route,Coral,"Enemies"});break;}
+        for(size_t i=0;i<k.size();++i)if(k[i].id=="mule"){k.insert(k.begin()+long(i),{"patrol","Patrol point","Choose an enemy or a person, then place where they should walk.","",Route,Coral,"Enemies"});break;}
         return k;}();
     return v;}
 }
@@ -246,6 +246,8 @@ std::string missing(const jobeditor::Editor& e){
     if(s.rfind("nothing to do yet",0)==0)s="Give it a goal: a checkpoint, a capture zone, cargo with a delivery point, or enemies to beat";
     if(s.find("crates to steal need a base")!=std::string::npos)s="Crates to steal need a base for every side: they are under Compete";
     if(s.find("nothing gives points")!=std::string::npos)s="Nothing gives points yet: a capture zone, a checkpoint, crystals, enemies or crates to steal";
+    if(s.find(" never comes to ")!=std::string::npos)s="Somebody has to get to a place their way never comes to: move their points, or let them come along";
+    if(s.find(" has no end")!=std::string::npos)s="Something happens once somebody is there, but their way has no end: let them stay at the end of it, or choose where they have to get to";
     return s;}
 }
 std::vector<flyedit::Item> mine(const jobeditor::Editor& e){std::vector<flyedit::Item> v;for(auto& k:e.kits())v.push_back({"kit:"+k.id,k.name,flyedit::Hand::Mine,inIt(k,", ")});std::sort(v.begin(),v.end(),[](auto& a,auto& b){return a.name<b.name;});return v;}
@@ -732,17 +734,29 @@ std::vector<Setting> settings(const jobeditor::Editor& e){
         {const auto& now=personkinds::Poses[std::max(0,personkinds::pose(p->pose))];std::vector<std::pair<std::string,std::string>> v;for(auto& x:personkinds::Poses)v.push_back({x.id,x.title});r.choice("Pose","pose",now.id,v,now.what,!p->pose.empty());}
         facing("Which way they face.");r.toggle("Turns to you","looks",p->looks,"Their head follows whoever comes near.");
         {char b[24];std::snprintf(b,sizeof b,"%+.1f m",o->lift*.1);r.number("Height","lift",o->lift,scenerykinds::LiftMin,scenerykinds::LiftMax,"","Up on a crate or a wall.",std::abs(o->lift)>=20?5:1,o->lift!=0);r.v.back().look.value=o->lift?b:"On the ground";r.v.back().look.part=std::min(1.f,.5f+float(o->lift)*.004f);}
-        const auto& t=p->talk;for(size_t i=0;i<t.lines.size();++i)words(i?"Then":"Says","say"+std::to_string(i+1),t.lines[i],"");
+        const auto& t=p->talk;
+        // Whether they walk, how, from when on, and where they have to get.
+        {const auto& g=p->walks;std::vector<std::pair<std::string,std::string>> v{{"no","Stays here"}};for(auto& x:walkkinds::Kinds)if(t.any()||std::string(x.id)!="along")v.push_back({x.id,x.title});const int k=walkkinds::kind(g.as);
+         r.choice("Walks","walks",g.any()?g.as:"no",v,k<0?t.any()?"Or they walk about, walk a route, or come along with you.":"Or they walk about, or walk a route. With something to say they can come along with you.":walkkinds::Kinds[k].what,g.any());
+         if(g.as=="about")r.number("How far","within",int(g.within),int(walkkinds::WithinMin),int(walkkinds::WithinMax)," m","So far from their place, no further.",g.within>=20?5:2,g.within!=walkkinds::WithinDefault);
+         if(g.any()&&g.as!="along"){std::vector<std::pair<std::string,std::string>> q;for(auto& x:walkkinds::Paces)q.push_back({x.id,x.title});r.choice("How quick","pace",g.pace,q,"As somebody on a stroll, as somebody who is late, or as somebody who runs for it.",g.pace!="walk");}
+         if(g.as=="route"){std::string mode="loop";for(auto& x:j.paths)if(x.id==g.path)mode=jobs::pathModeName(x.mode);r.choice("At the end of it","route",mode,{{"loop","Round again"},{"pingpong","Back the same way"},{"once","Stays there"}},"What they do when they have walked the whole route.",mode!="loop");
+             r.number("Rests there","rest",int(g.wait),0,int(walkkinds::WaitMax)," s","At each end of it, in the pose they have.",g.wait>=60?30:g.wait>=20?10:5,g.wait>0);if(!g.wait)r.v.back().look.value="Not at all";}
+         if(g.any()&&t.any()){std::vector<std::pair<std::string,std::string>> q;if(g.as!="along")q.push_back({"-1","At the start"});q.push_back({"0","Once they were heard out"});for(size_t i=0;i<t.answers.size();++i)q.push_back({std::to_string(i+1),t.answers[i]});
+             r.choice("Sets out","setsout",g.told||g.as=="along"?std::to_string(g.answer):"-1",q,g.as=="along"?"With this they come along, with whoever said it. Talk to them again, and they wait.":"When they begin to walk: from the start of the job, or once somebody has talked to them.",g.told||g.answer);}
+         if(g.any()&&j.modes.front()!=M::Hostile&&!jobs::pointsOf(j)&&(j.finish||!j.checkpoints.empty())){std::vector<std::pair<std::string,std::string>> q{{"none","Nowhere"}};if(j.finish)q.push_back({"finish","The delivery point"});for(size_t i=0;i<j.checkpoints.size()&&i<24;++i)q.push_back({j.checkpoints[i].id,j.checkpoints[i].name.empty()||j.checkpoints[i].name.rfind("CP ",0)==0?"Checkpoint "+std::to_string(i+1):j.checkpoints[i].name});
+             const auto to=scenejob::mustGet(j,o->id);r.choice("Has to get to","bring",to.empty()?"none":to,q,"The job is done only once they are there.",!to.empty());}}
+        for(size_t i=0;i<t.lines.size();++i)words(i?"Then":"Says","say"+std::to_string(i+1),t.lines[i],"");
         if(t.lines.size()<personkinds::LinesMax)words(t.lines.empty()?"Says":"And then","say"+std::to_string(t.lines.size()+1),"","What they tell whoever talks to them, line by line.");
         words("Calls out","call",t.call,"Shown over their head to whoever comes near.");
-        if(t.any()){for(size_t i=0;i<t.answers.size();++i)words("Answer "+std::to_string(i+1),"answer"+std::to_string(i+1),t.answers[i],"");
+        if(t.any()||p->walks.any()){if(t.any()){for(size_t i=0;i<t.answers.size();++i)words("Answer "+std::to_string(i+1),"answer"+std::to_string(i+1),t.answers[i],"");
             if(t.answers.size()<personkinds::AnswersMax)words(t.answers.empty()?"Asks for an answer":"Another answer","answer"+std::to_string(t.answers.size()+1),"","What one can say to their last line. Each answer can have its own consequence.");
-            if(e.managed()&&!jobs::pointsOf(j)){const bool must=scenejob::mustTalk(j,o->id);r.toggle("Has to be talked to","goal",must,"The job is done only once somebody has heard them out.",must);}
+            if(e.managed()&&!jobs::pointsOf(j)){const bool must=scenejob::mustTalk(j,o->id);r.toggle("Has to be talked to","goal",must,"The job is done only once somebody has heard them out.",must);}}
             // What follows: when they were heard out, or from one answer.
-            const std::string from=e.heeded(o->id);if(!t.answers.empty()){std::vector<std::pair<std::string,std::string>> v{{"0","They were heard out"}};for(size_t i=0;i<t.answers.size();++i)v.push_back({std::to_string(i+1),t.answers[i]});
+            const std::string from=e.heeded(o->id);if(!t.answers.empty()||p->walks.any()){std::vector<std::pair<std::string,std::string>> v;if(t.any())v.push_back({"0","They were heard out"});for(size_t i=0;i<t.answers.size();++i)v.push_back({std::to_string(i+1),t.answers[i]});if(p->walks.any())v.push_back({std::to_string(scenejob::There),"They are there"});
                 r.choice("When","heed",std::to_string(e.heed()),v,"The rows below, and whatever you link them with now, happen then.",e.heed()>0);}
-            {const int how=scenejob::ending(j,from);r.choice("The job","ending",std::to_string(how),{{"0","Goes on"},{"1","Is done"},{"-1","Is lost"}},t.answers.empty()?"Once they were heard out. Link them with enemies or a gate for more to happen.":"With that.",how!=0);}
-            words("Shows a message","then",scenejob::messageOf(j,from),"To whoever talked to them.");song(from,"It begins for whoever talked to them.");lightRow(r,j,from);}}
+            {const int how=scenejob::ending(j,from);r.choice("The job","ending",std::to_string(how),{{"0","Goes on"},{"1","Is done"},{"-1","Is lost"}},t.answers.empty()&&!p->walks.any()?"Once they were heard out. Link them with enemies or a gate for more to happen.":"With that.",how!=0);}
+            const bool there=e.heed()==scenejob::There;words("Shows a message","then",scenejob::messageOf(j,from),there?"To everybody.":"To whoever talked to them.");song(from,there?"It begins for everybody.":"It begins for whoever talked to them.");lightRow(r,j,from);}}
         break;
     case K::Pick:{const auto* k=pickkinds::find(o->asset);if(!k)break;const auto get=[&](const char* n,int none){const auto i=o->options.find(n);return i==o->options.end()?none:std::atoi(i->second.c_str());};const bool crystal=k->id==pickkinds::Id::Crystal;
         std::vector<std::pair<std::string,std::string>> all;for(auto& x:pickkinds::Kinds)all.push_back({x.name,x.title});r.choice("What it is","look",o->asset,all,k->what);
@@ -940,6 +954,11 @@ overlay::Scene Painter::paint(const View& v){
     for(auto& l:scenejob::links(d)){const scene::Object *a=nullptr,*b=nullptr;for(auto& o:things){if(o.id==l.first)a=&o;if(o.id==l.second)b=&o;}
         if(!a||!b||ground2(a->at,b->at)<0.5)continue;
         auto p=at(a->at),q=at(b->at);p[2]+=a->kind==K::Pick?a->lift*.1:1;q[2]+=b->kind==K::Camera?0:1;overlay::Line r;r.color=Amber;r.width=3;r.flows=true;r.arrow=true;r.points={p,q};s.lines.push_back(r);}
+    // Where somebody has to get; and how far one who walks about goes, when they are chosen.
+    for(auto& x:d.objects)if(x.walks.any()){const auto p=at(x.spawn.at);
+        if(x.walks.as=="about"&&!crowd&&std::find(chosen.begin(),chosen.end(),x.id)!=chosen.end())ring(x.id+"/about",p,double(x.walks.within),(Chosen&0xffffff)|0xa0000000,2.f,0.f,false);
+        const auto* b=jobs::bringOf(d,x.id);jobs::Point to;unsigned round=0;if(!b||!jobs::placeOf(d,b->area,to,round)||ground2(x.spawn.at,to)<0.5)continue;
+        auto a=p,q=at(to);a[2]+=1;q[2]+=1;overlay::Line r;r.color=Mint;r.width=3;r.flows=true;r.arrow=true;r.points={a,q};s.lines.push_back(r);}
     // Where a chosen piece goes: the way it slides, or round what it circles.
     for(auto& o:things)if(o.kind==K::Structure&&std::find(chosen.begin(),chosen.end(),o.id)!=chosen.end()&&!crowd){const auto m=movekinds::read(o.options);if(!m.any())continue;
         const auto* piece=scenerykinds::find(o.asset);const double a=o.yaw*3.14159265358979/180,c=std::cos(a),q=std::sin(a),on=m.on*.1,side=m.side*.1;auto p=at(o.at);p[2]+=o.lift*.1+(piece?scenerykinds::grown(*piece,scene::sizeOf(o)).h*.05:0);

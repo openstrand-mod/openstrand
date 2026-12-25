@@ -1892,6 +1892,48 @@ void people(){namespace personkinds=mod::personkinds;
     // Where to look at the start: the first goal, not the start itself.
     {CHECK(std::fabs(firstGoal(*j)->x-3)<1e-9);const auto far=must(with(R"({"talk":"p1"},{"reach":["c1"]})",R"({"reach":["c1"]})"));CHECK(firstGoal(far)&&firstGoal(far)->x==500);}
 }
+// People who walk (walkkinds.h): what a document may say of them, whether they can ever get where they have to, who leads them, and what follows once they are there.
+void walkers(){
+    const auto way=[](std::vector<Point> l){mod::route::Route r;r.name="Path";r.points=std::move(l);return mod::route::encode(r);};
+    const std::string text=R"({"format":6,"name":"Bring them home","start":{"at":[0,10,0],"countdown":false},"finish":{"at":[200,10,0],"radius":10},"modes":["coop","race"],"checkpoints":[{"id":"c1","at":[60,10,40],"radius":8,"name":"The gate"}],"objects":[)"
+        R"({"id":"p1","asset":"person:prepper","at":[3,10,0],"name":"Old Marta","talk":{"lines":["Will you take me home?"],"answers":["Come along","Not today"],"call":""},"walks":{"as":"along","answer":1}},)"
+        R"({"id":"p2","asset":"person:fragile","at":[9,10,0],"walks":{"as":"about","within":6}},)"
+        R"({"id":"p3","asset":"person:guard","at":[20,10,0],"name":"Guide","talk":{"lines":["Follow me."],"answers":[],"call":""},"walks":{"as":"route","path":"r1","pace":"hurry","wait":4,"told":true}}],)"
+        R"("paths":[{"id":"r1","points":")"+way({{20,10,0},{60,10,20},{60,10,44}})+R"(","mode":"once"}],"stages":[{"id":"s1","objectives":[{"bring":"p1","to":"finish"},{"bring":"p3","to":"c1"}]}],"triggers":[{"id":"t1","when":{"arrived":"p3"},"who":"each","do":[{"message":"There it is."}]},{"id":"t3","when":{"arrived":"p3"},"do":[{"message":"Once."}]},{"id":"t2","when":{"talk":"p1","answer":2},"once":false,"every":10,"do":[{"message":"Then go."}]}]})";
+    std::string why;const auto j=parse(text,&why);if(!j)std::puts(why.c_str());CHECK(j);if(!j)return;
+    const auto& w1=personOf(*j,"p1")->walks;const auto& w2=personOf(*j,"p2")->walks;const auto& w3=personOf(*j,"p3")->walks;CHECK(w1.as=="along"&&w1.answer==1&&!w1.told&&w2.within==6&&w2.pace=="walk"&&w3.path=="r1"&&w3.told&&w3.wait==4&&std::fabs(w3.metres()-2.1)<1e-9&&!personOf(*j,"p1")->walks.path.size());
+    const auto c=canonical(*j);CHECK(canonical(must(c))==c&&c.find(R"("walks":{"as":"along","answer":1})")!=std::string::npos&&c.find(R"("walks":{"as":"about","within":6})")!=std::string::npos&&c.find(R"("walks":{"as":"route","path":"r1","pace":"hurry","wait":4,"told":true})")!=std::string::npos&&c.find(R"({"bring":"p1","to":"finish"})")!=std::string::npos&&c.find(R"("when":{"arrived":"p3"})")!=std::string::npos);
+    CHECK(rulesText(*j).find("\"walks\"")!=std::string::npos&&formatOf(*j)==Format&&endsUnseen(*j)&&firstGoal(*j)&&std::fabs(firstGoal(*j)->x-3)<1e-9);
+    auto with=[&](const std::string& a,const std::string& b){return replaceOnce(text,a,b);};auto says=[&](const std::string& a,const std::string& b,const char* what){const auto r=refusal(with(a,b));if(r.find(what)==std::string::npos)std::printf("\"%s\" is not in \"%s\"\n",what,r.c_str());return r.find(what)!=std::string::npos;};
+    CHECK(says("\"as\":\"about\"","\"as\":\"fly\"","knows no")&&says("\"within\":6","\"within\":1","within")&&says("\"within\":6","\"wait\":6","walks a route")&&says("\"pace\":\"hurry\"","\"pace\":\"crawl\"","walk, hurry or run")&&says("\"path\":\"r1\"","\"path\":\"r9\"","r9 does not exist")&&says("\"path\":\"r1\",","","needs the path"));
+    CHECK(says("{\"as\":\"along\",\"answer\":1}","{\"as\":\"along\",\"answer\":3}","no answer 3")&&says("{\"as\":\"along\",\"answer\":1}","{\"as\":\"along\",\"pace\":\"run\"}","as quick as you")&&says("\"lines\":[\"Follow me.\"]","\"lines\":[]","nothing to say yet")&&says("{\"as\":\"about\",\"within\":6}","{\"as\":\"along\"}","nothing to say yet"));
+    CHECK(says("\"bring\":\"p1\"","\"bring\":\"p9\"","nobody called p9")&&says("\"to\":\"c1\"","\"to\":\"c9\"","c9")&&says("\"walks\":{\"as\":\"route\",\"path\":\"r1\",\"pace\":\"hurry\",\"wait\":4,\"told\":true}","\"looks\":false","stays where they are")&&says("{\"bring\":\"p3\",\"to\":\"c1\"}","{\"bring\":\"p1\",\"to\":\"c1\"}","only be brought to one place"));
+    // Whether their way ever comes there: the ways of the first and the last of them end elsewhere, and one who walks about gets no further than he may.
+    CHECK(says("{\"bring\":\"p3\",\"to\":\"c1\"}","{\"bring\":\"p3\",\"to\":\"finish\"}","never comes to finish")&&says("{\"bring\":\"p3\",\"to\":\"c1\"}","{\"bring\":\"p2\",\"to\":\"c1\"}","never comes to c1")&&says("{\"arrived\":\"p3\"}","{\"arrived\":\"p2\"}","has no end"));
+    {auto free=must(with(",{\"bring\":\"p3\",\"to\":\"c1\"}",""));const auto& p3=*personOf(free,"p3");CHECK(getsThere(free,p3,"")&&getsThere(free,p3,"c1")&&!getsThere(free,p3,"finish")&&!bringOf(free,"p3")&&bringOf(free,"p1")->area=="finish");free.paths[0].mode=PathMode::Loop;CHECK(!getsThere(free,p3,"")&&getsThere(free,p3,"c1"));
+     CHECK(refusal(replaceOnce(with(",{\"bring\":\"p3\",\"to\":\"c1\"}",""),"\"mode\":\"once\"","\"mode\":\"loop\"")).find("the way of p3 has no end")!=std::string::npos);
+     free.checkpoints[0].at={40,10,-6};free.checkpoints[0].radius=5;CHECK(!getsThere(free,p3,"c1"));free.checkpoints[0].at={30,10,8};CHECK(getsThere(free,p3,"c1"));free.checkpoints[0].at={30,10,30};CHECK(!getsThere(free,p3,"c1"));free.paths[0].mode=PathMode::Once;CHECK(!getsThere(free,p3,"c1"));}
+    // In a convoy and in a race.
+    for(const Mode mode:{Mode::Coop,Mode::Race}){const bool coop=mode==Mode::Coop;std::vector<Runner> r;for(uint64_t id:{31,32})r.emplace_back(*j,id,mode);for(auto& x:r)x.hold(500,77);uint64_t ms=1000;double x[2]={0,0};std::vector<std::string> heard[2];
+        const auto pass=[&](int k,Out& o){for(auto& e:o.send){Out y;r[size_t(1-k)].remote(e,y);r[size_t(1-k)].remote(e,y);for(auto& n:y.notes)heard[1-k].push_back(n.text);}for(auto& n:o.notes)heard[k].push_back(n.text);};
+        const auto step=[&](int n){for(int i=0;i<n;++i){ms+=100;std::vector<Out> o(2);for(int k=0;k<2;++k){Sample s;s.ms=ms;s.vitals=Vitals::Ok;s.flagsKnown=true;s.at={x[k],10,0};r[size_t(k)].feed(s,o[size_t(k)]);}for(int k=0;k<2;++k)pass(k,o[size_t(k)]);}};
+        const auto talk=[&](int k,const char* who,unsigned a){Out o;r[size_t(k)].talked(who,a,o);pass(k,o);};const auto lead=[&](int k,const char* who,bool comes){Out o;r[size_t(k)].lead(who,comes,o);pass(k,o);};const auto arrive=[&](int k,const char* who){Out o;r[size_t(k)].arrived(who,o);pass(k,o);};
+        CHECK(!r[0].setOut("p2"));step(5);const auto began=r[0].setOut("p2");CHECK(began>0&&began<=ms&&!r[0].setOut("p1")&&!r[0].setOut("p3")&&!r[0].setOut("p9")&&!r[0].leader("p1"));
+        CHECK(r[0].target()->first=="Old Marta"&&r[0].objectiveLine({0,10,0})=="Talk to Old Marta: 3 m");
+        // The wrong answer, and nobody goes; the right one, and he leads them, for everybody in the convoy.
+        talk(0,"p1",2);step(2);CHECK(!r[0].setOut("p1"));lead(0,"p1",true);CHECK(!r[0].setOut("p1"));talk(0,"p1",1);step(2);CHECK(r[0].setOut("p1")==ms-200&&r[0].leader("p1")==31&&!r[0].waits("p1")&&(r[1].leader("p1")==31)==coop&&(r[1].setOut("p1")>0)==coop);
+        CHECK(r[0].target()->first=="Finish"&&r[0].objectiveLine({0,10,0})=="Bring Old Marta to Finish: 200 m");
+        // Told to wait they are to be fetched where they are by now; the other one takes them on.
+        r[0].whereabouts("p1",{40,10,0});lead(0,"p1",false);step(1);CHECK(!r[0].leader("p1")&&r[0].waits("p1")&&r[1].waits("p1")==coop&&r[0].objectiveLine({0,10,0})=="Fetch Old Marta: 40 m"&&r[0].setOut("p1")==ms-300);
+        if(coop){lead(1,"p1",true);CHECK(r[0].leader("p1")==32&&r[1].leader("p1")==32&&!r[0].waits("p1"));}else{lead(0,"p1",true);CHECK(r[0].leader("p1")==31&&!r[1].leader("p1"));talk(1,"p1",1);CHECK(r[1].leader("p1")==32&&r[0].leader("p1")==31);}
+        // Home. Then the guide: heard out they go, to the gate; what follows is told once.
+        arrive(0,"p1");step(3);CHECK(r[0].hasArrived("p1")&&r[1].hasArrived("p1")==coop&&r[0].state()==State::Running&&r[0].target()->first=="Guide");talk(0,"p3",0);step(100);const auto off=r[0].setOut("p3");CHECK(off&&off==ms-10000&&r[0].leader("p3")==31&&r[0].objectiveLine({0,10,0}).rfind("Bring Guide to The gate: ",0)==0);
+        // Who comes later has them where they are by now, not at the beginning of their way.
+        if(coop){Runner late(*j,33,mode);late.hold(500,77);{Out o;Sample s;s.vitals=Vitals::Ok;s.flagsKnown=true;s.at={0,10,0};s.ms=ms;late.feed(s,o);s.ms=ms+100;late.feed(s,o);}Out had,y;had.send.push_back({31,uint16_t(900),EventKind::Talk,uint16_t(personIndex(*j,"p3"))});late.remote(had.send[0],y);CHECK(late.setOut("p3")>ms-1000);
+            Out o;r[0].welcome(o);CHECK(o.send.size()==1&&o.send[0].kind==EventKind::Lead&&o.send[0].arg>>7==5);late.remote(o.send[0],y);CHECK(late.setOut("p3")<=ms-9900&&late.leader("p3")==31);const auto was=r[1].setOut("p3");Out z;r[1].remote(o.send[0],z);CHECK(r[1].setOut("p3")==was);Out n;r[1].welcome(n);CHECK(n.send.empty());}
+        arrive(0,"p3");arrive(0,"p3");step(3);CHECK(std::count(heard[0].begin(),heard[0].end(),std::string("There it is."))==1&&r[0].state()==State::Finished);CHECK(std::count(heard[0].begin(),heard[0].end(),std::string("Once."))==1&&!std::count(heard[1].begin(),heard[1].end(),std::string("Once.")));CHECK(coop?r[1].state()==State::Finished&&std::count(heard[1].begin(),heard[1].end(),std::string("There it is."))==1:r[1].state()==State::Running);
+        lead(0,"p1",true);arrive(0,"nobody");}
+}
 // Things to pick up (picks.h): the document, who has them in a convoy, a race and a match, what follows, and the server's replay of a race for them.
 void pickedUp(){
     const std::string base=R"({"format":6,"name":"Crystals","start":{"at":[0,10,0],"countdown":false},"modes":["coop","race"],"checkpoints":[],"objects":[)"
@@ -1954,6 +1996,7 @@ void signs(){
     using mod::signkinds::lines;CHECK(lines("a|b|c|d e")==(std::vector<std::string>{"a","b","c d e"})&&lines("| a ||")==std::vector<std::string>{"a"}&&lines("  ").empty()&&lines("|").empty()&&mod::signkinds::far(5)==200);
 }
 int main(){
+    walkers();
     signs();
     pickedUp();
     people();

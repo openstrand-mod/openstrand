@@ -130,6 +130,8 @@ void Glue::fall(const std::string& why,uint64_t now){
     jobs::Out o;runner_->fall(why,now,o);ended(o,why,now);}
 void Glue::knockedOut(uint64_t by){if(!runner_)return;jobs::Out o;runner_->knocked(by,runner_->elapsed(),o);pending_.push_back(std::move(o));}
 void Glue::talked(const std::string& person,unsigned answer){if(!runner_)return;jobs::Out o;runner_->talked(person,answer,o);pending_.push_back(std::move(o));}
+void Glue::lead(const std::string& person,bool comes){if(!runner_)return;jobs::Out o;runner_->lead(person,comes,o);pending_.push_back(std::move(o));}
+void Glue::arrived(const std::string& person){if(!runner_)return;jobs::Out o;runner_->arrived(person,o);pending_.push_back(std::move(o));}
 void Glue::abandon(const std::string& why,uint64_t now){
     if(!runner_){return;}jobs::Out o;runner_->abandon(why,o);ended(o,why.empty()?std::string("abandoned"):why,now);}
 void Glue::ended(jobs::Out& o,const std::string& why,uint64_t now){
@@ -190,7 +192,7 @@ void Glue::remember(const jobs::TeamEvent& e){
     auto same=[&](const jobs::TeamEvent& x){
         if(e.kind==E::AreaIn||e.kind==E::AreaOut)return (x.kind==E::AreaIn||x.kind==E::AreaOut)&&x.arg==e.arg;
         if(x.kind!=e.kind)return false;
-        return e.kind==E::Points||(e.kind==E::Delivered&&(x.arg&0xffc0)==(e.arg&0xffc0))||(e.kind==E::TrapLife&&x.arg>>7==e.arg>>7)||(e.kind==E::Pick&&picks::blockOf(x.arg)==picks::blockOf(e.arg))||(e.kind==E::Raid&&(x.arg&3)==(e.arg&3))||(e.kind==E::Talk&&x.arg==e.arg);};   // the last there is to say of a crate; an answer once
+        return e.kind==E::Points||(e.kind==E::Delivered&&(x.arg&0xffc0)==(e.arg&0xffc0))||(e.kind==E::TrapLife&&x.arg>>7==e.arg>>7)||(e.kind==E::Pick&&picks::blockOf(x.arg)==picks::blockOf(e.arg))||(e.kind==E::Raid&&(x.arg&3)==(e.arg&3))||((e.kind==E::Talk||e.kind==E::Arrived)&&x.arg==e.arg)||(e.kind==E::Lead&&(x.arg&63)==(e.arg&63));};   // the last there is to say of a crate; an answer once
     history_.erase(std::remove_if(history_.begin(),history_.end(),same),history_.end());
     if(history_.size()<HistoryMax)history_.push_back(e);
 }
@@ -203,6 +205,7 @@ void Glue::tellAgain(uint64_t source,uint64_t now){
     const bool first=was==told_.end();auto& t=told_[source];++t.first;t.second=now;
     again_.push_back({bc::SignalKind::JobJoin,digest32_,bc::jobTarget(runner_->team(),uint8_t(runner_->mode()),stateCode(jobs::State::Running),0)});
     for(auto& e:history_)again_.push_back({bc::SignalKind::JobEvent,digest32_,bc::jobTarget(runner_->team(),uint8_t(e.kind),e.arg,e.seq)});
+    {jobs::Out o;runner_->welcome(o);for(auto& e:o.send)again_.push_back({bc::SignalKind::JobEvent,digest32_,bc::jobTarget(runner_->team(),uint8_t(e.kind),e.arg,e.seq)});}
     againAt_=now;log_.push_back("JOB tells player "+std::to_string(source)+" what happened: "+std::to_string(history_.size())+" events\n");if(!first)return;
     const auto i=names_.find(source);say((i==names_.end()?std::string("Someone"):i->second)+" joins.");
 }
@@ -232,6 +235,7 @@ void Glue::signal(const SignalIn& n,uint64_t now){
         ++eventsIn_;jobs::Out o;runner_->remote(e,o);pending_.push_back(std::move(o));return;}
     default:return;}
 }
+static_assert(bc::JobEventKindLast==jobs::EventKindLast,"the server passes on every event a job has");
 namespace { bool cannotNow(const jobaction::Facts& f){return f.down||f.inEvent||!f.inWorld;} }
 void Glue::handle(jobs::Out& o,const jobaction::Facts& f,uint64_t now,const jobs::Point& here){
     for(auto& n:o.notes)tell(n);

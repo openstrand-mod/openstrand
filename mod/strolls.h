@@ -30,9 +30,21 @@ public:
     void at(const V3& leader,double dt);                                              // where he is now
     Aim aim(const V3& is,double keep);                                                // keep: how far behind him they stay
     double behind(const V3& is) const;                                                // metres along his way
+    std::optional<V3> back(double metres) const;                                      // so far behind him on the way he went, as far back as it is known
+    void cut(double metres);                                                          // what lies further back is no longer their way: they are there now
+    double quick() const {return quick_;}                                             // metres a second he goes
     void clear(){crumbs_.clear();quick_=0;known_=false;}
 private:
     std::deque<V3> crumbs_;V3 leader_{};double quick_=0;bool known_=false,stands_=true;
 };
+// Whoever cannot come after him: he flew, drove or leapt there, or stands on something nobody walks up to. Once he takes his time again they come from where he does not look, or after a while from anywhere.
+class Left {
+public:
+    enum class Come : uint8_t { No,Unseen,Anyhow };
+    Come at(double far,double up,double quick,uint64_t now);                          // far: metres to him on the ground; up: how much higher he is; quick: metres a second he goes
+private:
+    uint64_t since_=0,slow_=0;
+};
+constexpr double FarM=70,HighM=6;
 constexpr double Quickest=5.2,Keep=1.9;                                               // metres a second when they have to catch up; metres behind him
 }

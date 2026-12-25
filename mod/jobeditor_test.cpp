@@ -720,7 +720,7 @@ int main(){
       assert(go("set goal 1")&&d.valid()&&scenejob::mustTalk(d.draft(),p)&&go("put checkpoint 400 10 0")&&scenejob::mustTalk(d.draft(),p)&&go("sel "+p));                       // it stays when the job changes
       // With the second answer the enemies come, with the first one the job is lost; heard out, there is a message.
       assert(go("set heed 2")&&d.heeded(p)==p+"#2"&&go("link "+m)&&d.valid());{bool ok=false;for(auto& t:d.draft().triggers)for(auto& a:t.actions)ok|=a.kind==A::Spawn&&a.object==m&&t.when.kind==W::Talk&&t.when.ref==p&&t.when.answer==2;assert(ok);}
-      assert(go("set heed 1")&&go("set ending -1")&&scenejob::ending(d.draft(),p+"#1")==-1&&scenejob::ending(d.draft(),p+"#2")==0&&scenejob::ending(d.draft(),p)==0&&go("set light night")&&scenejob::lightAt(d.draft(),p+"#1")=="night");
+      assert(go("set heed 1")&&go("set ending 1")&&d.valid()&&scenejob::ending(d.draft(),p+"#1")==1&&go("set ending -1")&&scenejob::ending(d.draft(),p+"#1")==-1&&scenejob::ending(d.draft(),p+"#2")==0&&scenejob::ending(d.draft(),p)==0&&go("set light night")&&scenejob::lightAt(d.draft(),p+"#1")=="night");
       assert(go("set heed 0")&&say("then","Marta nods.")&&scenejob::messageOf(d.draft(),p)=="Marta nods."&&scenejob::messageOf(d.draft(),p+"#1").empty()&&d.valid());
       {bool line=false;for(auto& l:scenejob::links(d.draft()))line|=l.first==p&&l.second==m;assert(line);}
       std::string why;jobeditor::Editor y;assert(y.load(d.document(),&why)&&y.things()==d.things()&&y.document()==d.document());
@@ -730,6 +730,36 @@ int main(){
       assert(say("say2","")&&!say("say1","")&&who().talk.lines.size()==1&&scenejob::mustTalk(d.draft(),p)&&d.valid());   // the last words stay while something hangs on them
       assert(go("del")&&!jobs::peopleOf(d.draft())&&d.valid());for(auto& t:d.draft().triggers)assert(t.when.kind!=W::Talk);assert(go("undo")&&jobs::peopleOf(d.draft())==1);
       for(int i=0;i<60;++i)go("put person:guard "+std::to_string(i*3)+" 10 50");assert(jobs::peopleOf(d.draft())==personkinds::PeopleMax&&d.valid());}
+     // Somebody who walks: about, along a route of their own, or with whoever talked to them; where they have to get, and what happens then.
+     {jobeditor::Editor d;d.apply("new",at(0,0),1);auto go=[&](const std::string& l){return d.apply(l,at(0,0)).ok;};using W=jobs::WhenKind;
+      assert(go("put checkpoint 300 10 0")&&go("put mule 80 10 0"));const auto c=d.draft().checkpoints[0].id,m=d.draft().objects[0].id;assert(go("put person:guard 10 10 0")&&go("face 90"));
+      const auto p=d.selected().front();auto who=[&]()->const jobs::Object&{return *jobs::personOf(d.draft(),p);};auto g=[&]()->const walkkinds::Walks&{return who().walks;};auto say=[&](const std::string& f,const std::string& t){return go("set field "+f)&&go("write "+t);};
+      auto error=[&](const char* t){return !d.valid()&&!d.errors().empty()&&d.errors()[0].find(t)!=std::string::npos;};
+      assert(!g().any()&&!go("set pace run")&&!go("set within 9")&&!go("set bring "+c)&&!go("set heed 4")&&!go("set walks along")&&!go("set walks fly")&&!go("set setsout 0")&&go("set walks no")&&d.valid());
+      assert(go("set lift 5")&&go("set walks about")&&g().as=="about"&&g().within==8&&!who().lift&&go("set within 20")&&g().within==20&&!go("set within 61")&&!go("set rest 5")&&go("set pace hurry")&&g().pace=="hurry"&&!go("set pace crawl")&&!go("set setsout 0")&&d.valid());
+      // Without a word to say, what is linked with them happens once they are there: and whoever walks about never is.
+      assert(d.heed()==personkinds::There&&d.heeded(p)==p+"#4"&&go("link "+m)&&error("has no end")&&scenejob::tellers(d.draft(),m).empty());
+      // A route: its first point ahead of them, more of them placed; back again, or there and no further.
+      assert(go("set walks route")&&g().as=="route"&&g().pace=="hurry"&&g().path=="r1"&&d.draft().paths.size()==1&&d.draft().paths[0].decoded.size()==2&&std::fabs(d.draft().paths[0].decoded[1].x-18)<.3&&scenejob::routeOf(d.draft(),p)=="r1"&&error("has no end"));
+      assert(go("put patrol 300 10 4")&&d.draft().paths[0].decoded.size()==3&&go("sel "+p)&&go("set route once")&&d.valid()&&d.draft().paths[0].mode==jobs::PathMode::Once&&go("set rest 12")&&g().wait==12&&!go("set within 5"));
+      {bool ok=false;for(auto& t:d.draft().triggers)for(auto& a:t.actions)ok|=a.object==m&&t.when.kind==W::Arrived&&t.when.ref==p;assert(ok);bool line=false;for(auto& l:scenejob::links(d.draft()))line|=l.first==p&&l.second==m;assert(line);}
+      // They have to get to the checkpoint, and they do; not to the end, for there is none.
+      assert(!go("set bring finish")&&go("set bring "+c)&&scenejob::mustGet(d.draft(),p)==c&&d.valid()&&go("set light night")&&scenejob::lightAt(d.draft(),p+"#4")=="night"&&go("set ending 1")&&scenejob::ending(d.draft(),p+"#4")==1&&d.valid()&&go("set ending 0"));
+      assert(go("set field then")&&go("write They made it.")&&scenejob::messageOf(d.draft(),p+"#4")=="They made it."&&d.valid());
+      std::string why;{jobeditor::Editor y;assert(y.load(d.document(),&why)&&y.things()==d.things()&&y.document()==d.document());}
+      // A copy walks a way of its own beside theirs. Its point taken away, the copy walks no more; deleted, its way goes with it.
+      assert(go("dup 20 10 30")&&jobs::peopleOf(d.draft())==2&&d.draft().paths.size()==2);{const auto q=d.selected().front();const auto r=scenejob::routeOf(d.draft(),q);assert(!r.empty()&&r!="r1"&&jobs::personOf(d.draft(),q)->walks.pace=="hurry");assert(go("del")&&d.draft().paths.size()==1&&d.valid());}
+      // Once they were heard out, or with one answer.
+      assert(go("sel "+p)&&say("say1","Follow me.")&&d.heed()==0&&go("set heed 4")&&d.heed()==4&&go("set setsout 0")&&g().told&&!g().answer&&!go("set setsout 1")&&say("answer1","Lead on")&&say("answer2","Later")&&go("set setsout 2")&&g().answer==2&&d.valid());
+      assert(say("answer2","")&&g().answer<=1&&d.valid()&&go("set setsout -1")&&!g().told&&d.valid());
+      // With him: to the end, when the job has one; nothing of the route is left.
+      assert(go("put finish 500 10 0")&&go("sel "+p)&&go("set setsout 1")&&go("set bring none")&&go("set walks along")&&g().as=="along"&&g().answer==1&&!g().told&&g().pace=="walk"&&d.draft().paths.empty()&&scenejob::mustGet(d.draft(),p)=="finish"&&d.valid()&&!go("set pace run")&&!go("set setsout -1"));
+      assert(say("answer1","")&&!g().answer&&d.valid()&&say("say1","")&&!g().any()&&scenejob::mustGet(d.draft(),p).empty()&&d.valid());   // nobody can tell them any more: they stay
+      for(auto& t:d.draft().triggers)assert(t.when.kind!=W::Arrived);
+      {bool still=false;for(auto& t:d.draft().triggers)for(auto& a:t.actions)still|=a.object==m;assert(still);}                            // and who came then is near him again
+      assert(go("undo")&&g().as=="along"&&go("set walks no")&&!g().any()&&d.valid());
+      // Taken off the shelf again, one of his own walks no route it does not have.
+      assert(go("set walks route")&&go("set walks about")&&d.draft().paths.empty()&&go("set walks route")&&d.draft().paths.size()==1&&go("del")&&d.draft().paths.empty()&&d.valid());}
      // A match made from the air: zones to hold, weather, the hour, the rules. Points come back out of the document as they went in.
      {jobeditor::Editor d;d.apply("new",at(0,0),1);auto go=[&](const std::string& l){return d.apply(l,at(0,0)).ok;};
       assert(go("put capture 50 10 0")&&d.valid()&&d.draft().areas[0].capture&&jobs::pointsOf(d.draft())->cases==100&&d.draft().modes.front()==jobs::Mode::Race);

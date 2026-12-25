@@ -66,7 +66,12 @@ bool together(jobs::Job&,const std::string& enemy,bool all);
 // his route, a new one when he has none; a point: right after it). The new point's id, or "" with why.
 constexpr size_t PatrolMax=24;
 std::string patrol(jobs::Job&,const std::string& after,const jobs::Point& at,std::string* why=nullptr);
-std::string routeOf(const jobs::Job&,const std::string& enemy);       // the route he walks, "" none
+std::string routeOf(const jobs::Job&,const std::string& walker);      // the route an enemy or a person walks, "" none
+void dropRoute(jobs::Job&,const std::string& route);                // when nobody walks it any more
+using personkinds::There;                                             // "p1#4", as one of their answers
+void comeBack(jobs::Job&,const jobs::Job& before);                   // whom nothing sets off any more, as something did before: they come when somebody is near again
+std::string mustGet(const jobs::Job&,const std::string& person);      // where the job wants them to come: "finish", a checkpoint, "" nowhere
+bool setMustGet(jobs::Job&,const std::string& person,const std::string& to);
 bool setRoute(jobs::Path&,const std::vector<jobs::Point>&);           // the points and their string; false: not a route
 // What somebody has to say is a source like a place: "p1" is that they were heard out, "p1#2" that they were given their second answer. So is something to pick up: a crystal stands for
 // all of its colour being collected (or for so many of them: enoughOf), anything else for somebody taking it. saidBy: the condition it stands for, nullopt for anything else. mustTalk: the job is done only once they were heard out. ending: 1 the job is done with it, -1 it is lost, 0 it goes on.

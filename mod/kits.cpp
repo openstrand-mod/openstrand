@@ -19,7 +19,7 @@ std::optional<Kit> of(const std::string& name,const std::vector<Object>& chosen,
     Kit k;k.name=name;k.id=idOf(name);auto no=[&](const char* w)->std::optional<Kit>{if(why)*why=w;return std::nullopt;};
     if(name.empty()||!plain(name,NameMax))return no("a name is 1 to 32 letters");
     for(auto o:chosen){if(!kept(o.kind))continue;
-        o.id.clear();o.group.clear();o.options.erase("move.route");o.options.erase("move.mode");k.things.push_back(std::move(o));}
+        o.id.clear();o.group.clear();for(auto* x:{"move.route","move.mode"})o.options.erase(x);if(o.options.erase("path"))for(auto* x:{"walks","rest","sets out"})o.options.erase(x);k.things.push_back(std::move(o));}
     if(k.things.empty())return no("choose something to keep first: enemies, structures, zones, cargo");
     if(k.things.size()>ThingsMax)return no("at most 200 things in one");
     const auto from=k.things.front().at;for(auto& o:k.things){o.at.x-=from.x;o.at.y-=from.y;o.at.z-=from.z;}

@@ -185,7 +185,7 @@ public:
     std::vector<scene::Object> things() const;
     Writing writing() const;
     const jobs::Object* person() const;            // the one chosen, when it is somebody; nullptr
-    unsigned heed() const {const auto* p=person();return p&&heedOf_==p->id&&heed_<=p->talk.answers.size()?heed_:0;}   // of a person: what is set now happens when they are heard out (0), or with that answer
+    unsigned heed() const {const auto* p=person();if(p&&!p->talk.any()&&p->walks.any())return personkinds::There;return p&&heedOf_==p->id&&(heed_<=p->talk.answers.size()||(heed_==personkinds::There&&p->walks.any()))?heed_:0;}   // of a person: what is set now happens when they are heard out (0), with that answer, or once they are there (personkinds.h There)
     std::string heeded(const std::string& id) const {return heed()&&person()->id==id?id+"#"+std::to_string(heed()):id;}   // as scenejob names it
     bool canUndo() const {return !undo_.empty();}
     bool canRedo() const {return !redo_.empty();}

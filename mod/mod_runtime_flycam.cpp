@@ -245,7 +245,7 @@ bool flycamAllowed(Runtime& r){return r.inWorldNow()&&!(r.cache.local.flags&(ds:
         const auto p=flycamApis.stack.read(arenaCamera);if(!p.available){arenaCamera=0;return;}
         mod::overlay::Camera c;c.at=p.position;for(size_t i=0;i<9;++i)c.rotation[i]=p.rotation[i];
         float fov=0;if(sampler->read(arenaCamera+mod::flycam::CameraFov,&fov,4)&&fov>10&&fov<150)c.fov=fov;
-        arenaEye=c.at;{std::array<double,9> r;for(size_t i=0;i<9;++i)r[i]=double(c.rotation[i]);wildSees(r);}c.flames=wildFlames();c.solid=solids();c.outline=solidsOutline;mod::overlay::camera(c);
+        arenaEye=c.at;for(size_t i=0;i<3;++i)arenaAhead[i]=double(c.rotation[3+i]);{std::array<double,9> r;for(size_t i=0;i<9;++i)r[i]=double(c.rotation[i]);wildSees(r);}c.flames=wildFlames();c.solid=solids();c.outline=solidsOutline;mod::overlay::camera(c);
     }
     void Runtime::flycamFrame(){
         if(!flycamCamera||!flycamCamera->held())return;
