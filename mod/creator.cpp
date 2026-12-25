@@ -179,6 +179,9 @@ std::vector<Kind>& table(){
             {"start:dead","Through the BTs","One small crate, and the dead between you and its place.","",Bt,Ice,"Begin with"},
             {"start:boss","Boss fight","A titan, launchers at the start, a shelter to hide in, and points for beating it.","Boss",Titan,Ice,"Begin with"},
             {"start:course","Obstacle course","Up with the lift, past a sweeping beam, over a gorge, between the pistons, across the stones. Whoever falls begins again.","New",Trophy,Ice,"Begin with"},
+            {"start:strands","On a strand","Pieces of road hang in the sky. Swing from one to the next, through the gates between them.","New",Strands,Ice,"Begin with"},
+            {"start:portals","The short way","In at one portal, out at another high up. A fall into the next one is a shot over the plain.","New",Hoop,Ice,"Begin with"},
+            {"start:sumo","Off the island","A piece of road in a sea of tar, and everyone can shove. The last one on it wins.","New",Push,Ice,"Begin with"},
             {"start:surprise","Surprise me","No idea yet? A new job every time, to play as it is or to change.","New",Star,Ice,"Begin with"},
             {"checkpoint","Checkpoint","A place to reach, in the order you place them.","",Pin,Ice,"The job"},{"finish","Delivery point","Where the cargo goes.","",Delivery,Ice,"The job"},
             {"gate","Sky gate","A ring in the air that everyone has to go through. It floats before you: fly the course and leave one at every turn.","Wild",Hoop,Ice,"The job"},
@@ -569,6 +572,19 @@ std::vector<Part> bare(const std::string& id){
         for(int i=0;i<4;++i)put(Stone,84.6+i*4.9,0,0,top,{"set moves slide","set moveon 0","set moveup -60","set movefor 2","set moverest 3","set moveafter "+std::to_string(i)});
         put(Road,112,0,0,top);for(int i=0;i<2;++i)put(Beam,108+i*.1,0,0,top+95,{"set moves mill","set movefor 12","set moveafter "+std::to_string(i*3)});gate(121);
         l.push_back({"",0,0,{"sel none","set mode race","set falls 4"}});return l;}
+    if(id=="start:strands"){   // each piece of road sixty metres on from the last, the gates where one swings through between them
+        std::vector<Part> l{{"start",0,0,{}}};auto road=[&](double ahead,double aside,int up){l.push_back({std::string(scenerykinds::Prefix)+Road,ahead,aside,{},0,up*10,true});};auto gate=[&](double ahead,double aside,int up){l.push_back({scene::Gate,ahead,aside,{"set size 13"},0,up*10,true});};
+        road(45,0,58);gate(78,0,24);road(108,14,66);gate(140,8,32);road(170,-14,70);gate(203,-8,36);road(234,6,66);gate(268,4,28);
+        l.push_back({"finish",325,0,{"set size 18"}});l.push_back({"",0,0,{"sel none","set mode race","set strand 120","set leap 40"}});return l;}
+    if(id=="start:portals"){   // up on to a piece of road, over its edge into the one below, and out of the third as from a cannon
+        std::vector<Part> l{{"start",0,0,{}}};auto door=[&](double ahead,double aside,int turn,int lift,std::vector<std::string> then){l.push_back({"portal",ahead,aside,std::move(then),turn,lift,true});};
+        door(14,0,180,0,{});l.push_back({std::string(scenerykinds::Prefix)+Road,96,-60,{},0,300,true});door(89,-60,0,306,{"set size 3"});                  // 1; 2 the road; 3 on it, facing on
+        door(113,-60,0,0,{"set tilt 90","set size 6"});door(24,45,0,10,{"set size 4","set tilt 38","set strength 130"});                                   // 4 at the foot of its edge; 5
+        l.push_back({scene::Gate,70,45,{"set size 10"},0,220,true});l.push_back({"finish",122,45,{"set size 20"}});
+        l.push_back({"",0,0,{"sel none","set mode race"}});return l;}
+    if(id=="start:sumo"){
+        std::vector<Part> l{{"start",0,0,{"set size 8"}}};for(int s:{-1,1})l.push_back({std::string(scenerykinds::Prefix)+Road,34,s*10.1,{},0,9,true});for(int s:{-1,1})l.push_back({std::string(scenerykinds::Prefix)+Road,54.2,s*10.1,{},0,9,true});
+        l.push_back({"",0,0,{"sel none","set mode race","set tar ground","set tarrise 0","set tarwait 25","set outlast 1","set shove 14"}});return l;}
     if(id=="start:ambush")return {{"start",0,0,{}},{"checkpoint",120,0,{"set size 15"}},{"mule",70,-18,{"set count 2"}},{"mule",70,18,{"set count 2"}},{"area",60,0,{"set size 20","link @2","link @3","sel none"}},{"stun_bombs",5,3,{"set count 2","sel none"}}};
     if(id=="start:boss")return {{"start",-70,0,{}},{"titan",0,0,{"set opt.life 40"}},{"shelter",-60,-15,{}},{"generator",-60,15,{}},{"quad_launcher",-63,7,{"set count 2","set refill 60"}},{"rocket_launcher",-63,-7,{"set count 2","set refill 60"}},{"hematic_grenades",-62,0,{"set count 4","set refill 30"}},{"blood_bag",-69,8,{"set count 3","set refill 60"}},{"",0,0,{"sel none","set points 100","set minutes 15"}}};
     return {};
