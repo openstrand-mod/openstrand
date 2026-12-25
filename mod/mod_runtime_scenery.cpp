@@ -26,7 +26,7 @@ namespace mod_runtime {
         // What is in the hand or dragged follows the view: more often than what only stands.
         const bool building=flyEditing&&editor&&editor->active()&&flyHand&&flyReturn==FlyReturn::No;
         if(now<sceneryAt+(building?33:100)||!sampler)return;
-        sceneryAt=now;
+        sceneryAt=now;flyLand(now);
         std::vector<mod::scenery::Want> wants=sceneryLab;std::vector<Shining> shining;
         const auto shines=[&](const mod::scenerykinds::Kind& k,const std::string& how){shining.push_back({wants.back().id,k,how,wants.back().at});};   // the last one wanted
         const mod::jobs::Job* job=nullptr;

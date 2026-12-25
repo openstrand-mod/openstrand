@@ -366,6 +366,21 @@ int Editor::sunk(const std::string& asset,const jobs::Point& at,float yaw,unsign
     for(int i=0;i<4;++i){const double x=(i&1?.45:-.45)*k->w*.1,y=(i&2?.45:-.45)*k->d*.1;
         if(const auto z=ground_(at.x+x*c+y*s,at.z-x*s+y*c,at.y);z&&at.y-*z<=most)low=std::max(low,at.y-*z);}
     return low<.15?0:-int(std::lround(low*10));}
+bool Editor::landed(const std::string& id,const jobs::Point& was,double y){
+    const auto sat=sunk_.find(id);const bool sits=sat!=sunk_.end();const int by=sits?sat->second:0;int now=by;bool any=false;   // sits: its lift is the uneven ground's, not one set by hand
+    const auto down=[&](jobs::Job& j){
+        const auto on=[&](jobs::Point& p){const bool here=p.x==was.x&&p.y==was.y&&p.z==was.z;if(here){p.y=y;any=true;}return here;};
+        for(auto& o:j.objects)if(o.id==id&&on(o.spawn.at)&&sits&&o.lift==by&&scenerykinds::is(o.structure))now=o.lift=sunk(o.structure,o.spawn.at,float(o.yaw),o.size);
+        for(auto& c:j.checkpoints)if(c.id==id)on(c.at);
+        for(auto& a:j.areas)if(a.id==id)on(a.at);
+        if(id=="finish"&&j.finish)on(j.finish->at);else if(id=="start")on(j.start.at);};
+    down(draft_);
+#ifndef MUTANT_STRANDBOX_LANDED_STEPS
+    for(auto* l:{&undo_,&redo_})for(auto& j:*l)down(j);
+#endif
+    if(!any)return false;
+    if(sits)sat->second=now;
+    changed();return true;}
 void Editor::stillThere(){const auto l=things();selected_.erase(std::remove_if(selected_.begin(),selected_.end(),[&](auto& id){return std::none_of(l.begin(),l.end(),[&](auto& o){return o.id==id;});}),selected_.end());}   // of what was chosen, what an undo left
 void Editor::remember(){redo_.clear();setKey_.clear();if(batch_&&batched_)return;batched_=true;undo_.push_back(draft_);while(undo_.size()>UndoMax)undo_.pop_front();}
 std::string saveName(const std::string& base,const std::string& own,const std::function<bool(const std::string&)>& exists){

@@ -895,7 +895,7 @@ def party(p):
     show = r'^(STRANDBOX|PARTY|WILD|JOB|FLYCAM made|GODMODE) '; x, y, z = 1125, 255, 146
     fly = lambda what, *line, expect=r'^FLYCAM ': p.command(what, 'puppet.flycam', [str(v) for v in line], expect, capture=show, kind='native', stop=False)
     job = lambda what, *line, expect=r'^STRANDBOX ': p.command(what, 'puppet.job', ['edit', *[str(v) for v in line]], expect, capture=show, kind='native', stop=False)
-    at_ground = lambda east, north, yaw: p.ride('goto', f'{east:.2f}', f'{north:.2f}', f'{float(ground(p, round(east, 2), round(north, 2))) + .4:.2f}', yaw)
+    at_ground = lambda east, north, yaw: (p.ride('goto', f'{east:.2f}', f'{north:.2f}', f'{float(ground(p, round(east, 2), round(north, 2))) + .4:.2f}', yaw), fly('the camera behind him', 'behind'), p.sleep(1))   # he runs where it looks
     grab = lambda ms, yaw, pitch: p.command('a strand', 'puppet.wild', ['grab', str(ms), str(yaw), str(pitch)], r'^WILD grab', capture=show, kind='native', stop=False)
 
     def made(what, view):
@@ -919,7 +919,7 @@ def rides(p):
     show = r'^(STRANDBOX|MOVES|PARTY|JOB|FLYCAM made|GODMODE|PICKS) '; x, y, z = 1125, 255, 146
     fly = lambda what, *line, expect=r'^FLYCAM ': p.command(what, 'puppet.flycam', [str(v) for v in line], expect, capture=show, kind='native', stop=False)
     job = lambda what, *line, expect=r'^STRANDBOX ': p.command(what, 'puppet.job', ['edit', *[str(v) for v in line]], expect, capture=show, kind='native', stop=False)
-    at_ground = lambda east, north, yaw, up=.4: p.ride('goto', f'{east:.2f}', f'{north:.2f}', f'{float(ground(p, round(east, 2), round(north, 2))) + up:.2f}', yaw)
+    at_ground = lambda east, north, yaw, up=.4: (p.ride('goto', f'{east:.2f}', f'{north:.2f}', f'{float(ground(p, round(east, 2), round(north, 2))) + up:.2f}', yaw), fly('the camera behind him', 'behind'), p.sleep(1))
 
     def made(what, view, *more):
         p.ride('goto', *OUTDOORS); job('a new draft', 'new'); at = p.mark(); p.pad('F6', 'key F6 250', 'wait 2500', 'press B 350', 'wait 500', expect=r'^STRANDBOX flying', capture=show, stop=True); fly('east', 'look', 90, 10)

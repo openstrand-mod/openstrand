@@ -178,6 +178,9 @@ public:
     // How far a piece of scenery is sunk into uneven ground so that no side of it hangs over it: its lift there, 0 or less. Placed
     // pieces get it, and keep getting it where they go until their height is set by hand.
     int sunk(const std::string& asset,const jobs::Point& at,float yaw,unsigned size=100) const;
+    // What was put where the ground was not known yet (a ready job can be 600 m long) stands on it now, at `y`: here and in every step back and
+    // forward that has it at that place, so it is no step of its own. False: it is not there any more.
+    bool landed(const std::string& id,const jobs::Point& was,double y);
     // How many stand in the chosen row (`set row N` makes it another number): scenery end to end, 1 one piece alone; anything else between the two ends of its row; 0 neither.
     unsigned inRow() const;
     bool canRow() const;   // `row` has something to go on from: one thing there can be more of, or a row

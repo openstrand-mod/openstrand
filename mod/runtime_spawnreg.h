@@ -12,7 +12,7 @@ struct Runtime::SpawnRegState {
     bool spawnRegReady=false;   // spawnRegSetup ran
     // The hands watch's own bytes (tickHandsWatch; the lab's switches stay in runtime.h).
     mod::spawnreg::ByteWatch handsManagerBytes,handsCrowdBytes;uint64_t handsWatchAt=0;unsigned handsWatchLines=0;
-    std::map<uint32_t,mod::muleat::State> spawnMules;std::map<uint32_t,mod::btareas::Holder> spawnBts;
+    std::map<uint32_t,mod::muleat::State> spawnMules;std::map<uint32_t,std::pair<uint64_t,uint64_t>> muleAsked; /* a group whose MULEs could not be given back: when it is asked again, and the wait */ std::map<uint32_t,mod::btareas::Holder> spawnBts;
     mod::patrolpath::Store patrolPaths;mod::patrolpath::VisitTracker patrolVisits;
     // Since the last mreset: soldier placements that borrowed a world path, members whose native patrol stalled, and the
     // registered DSPatrolPath count read just before the first mod-owned path was made (mstate's paths_delta).

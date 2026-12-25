@@ -179,6 +179,14 @@ int main(){try{
     {Fake f;REQUIRE(f.spawn());f.tick();f.put(Fake::D+8,Uuid{{1}});f.tick();REQUIRE(!f.inserts);}
     {Fake f;f.complete();auto o=f.state.batches[0].actors[0];f.put(o.actor+sp::ActorLive,uint8_t(0));f.live.clear();REQUIRE(f.release()&&!f.releases&&f.state.batches[0].actors.empty());}
     {Fake f;f.complete();f.g.loaded=false;f.tick();f.us.clear();f.list();f.live.clear();f.g.loaded=true;REQUIRE(f.drop()&&!f.releases&&f.state.retired.empty());}
+    // Live st2 (2026-12-25): a load that keeps the world (back to Sam from far away) leaves the pool and its live actors.
+    // What still is the mod's own is given back, and only that: an id that finds somebody else's actor is not touched.
+    {Fake f;f.req.count=3;f.complete();const auto u=f.state.batches[0].unit;f.g.loaded=false;f.tick();REQUIRE(f.state.retired.size()==1&&f.live.size()==3);
+        f.g.loaded=true;f.g.porter=0x5678;f.tick();REQUIRE(f.release()&&f.releases==0);
+        REQUIRE(f.drop()&&f.releases==3&&f.live.empty()&&f.unlists==1&&f.state.retired.empty());
+        for(auto left:f.us)REQUIRE(left!=u);}
+    {Fake f;f.req.count=2;f.complete();auto o=f.state.batches[0].actors[1];f.g.loaded=false;f.tick();f.live[o.id]=o.actor+0x4000;f.g.loaded=true;
+        REQUIRE(!f.drop()&&f.releases==1&&f.live.count(o.id)==1&&!f.unlists&&f.state.retired.size()==1&&f.state.retired[0].actors.size()==1);}
     // Live sk1 crash: a locator whose OriginalUUID (+0x88) is not its ObjectUUID is never used, and a release of an actor
     // whose locator lost it is refused before the game's release.
     {Fake f;f.noOriginal=true;f.complete();REQUIRE(!f.inserts&&f.state.failure.find("OriginalUUID")!=std::string::npos&&f.destroys==1);}

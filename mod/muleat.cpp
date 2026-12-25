@@ -202,13 +202,17 @@ void original(const discovery::Sampler& s,const Owned& o){
     (void)s;(void)o;
 #endif
 }
+// The id finds this very actor, in the batch's own pool, on the locator the mod made: nobody else's.
+bool mine(const discovery::Sampler& s,const Api& api,const Batch& b,const Owned& o){
+    return api.find(o.id)==o.actor&&is(s,o.actor,Actor)&&read<uint32_t>(s,o.actor+8)==o.id
+        &&read<uint64_t>(s,o.actor+sp::ActorUnit)==b.unit&&read<uint64_t>(s,o.actor+game::GameActor::Locator)==o.locator;
+}
 void releaseActor(const discovery::Sampler& s,const Api& api,const Batch& b,const Owned& o,const Log& log){
     identity(s,b.resource,Resource,b.uuid);require(unitOf(s,b.resource)==b.unit,"owned unit changed");original(s,o);
     if(!api.find(o.id)&&is(s,o.actor,Actor)&&read<uint32_t>(s,o.actor+8)==o.id&&read<uint64_t>(s,o.actor+sp::ActorUnit)==b.unit
        &&read<uint8_t>(s,o.actor+sp::ActorLive)==0){forgetKept(s,sp::mapHash(o.id)^0x6d756c65u,o.id,api,log);locatorActor(s,api,o,false);api.destroy(o.locator);return;}
 #ifndef MUTANT_MULEAT_OWNED
-    require(api.find(o.id)==o.actor&&is(s,o.actor,Actor)&&read<uint32_t>(s,o.actor+8)==o.id
-        &&read<uint64_t>(s,o.actor+sp::ActorUnit)==b.unit&&read<uint64_t>(s,o.actor+game::GameActor::Locator)==o.locator,"owned actor identity changed");
+    require(mine(s,api,b,o),"owned actor identity changed");
 #endif
     require(api.release(o.id),"native actor release refused");
 #ifndef MUTANT_MULEAT_RELEASE
@@ -523,6 +527,11 @@ bool release(const discovery::Sampler& s,const Gate& g,const Api& api,State& sta
 bool drop(const discovery::Sampler& s,const Gate& g,const Api& api,State& state,const Log& log){
     world(state,g,log);try{gate(g,false);pin(s);
         auto one=[&](Batch& b,bool retired){identity(s,b.resource,Resource,b.uuid);const auto u=unitOf(s,b.resource);
+#ifndef MUTANT_MULEAT_SAMEWORLD
+            // A load can keep the world: back to Sam from far away, a long jump. The pool and its actors are still there
+            // then, live, while the ledger was retired: those that are still ours are given back like any other.
+            if(retired&&u&&u==b.unit)for(size_t i=b.actors.size();i--;)if(mine(s,api,b,b.actors[i])){releaseActor(s,api,b,b.actors[i],log);b.actors.erase(b.actors.begin()+std::ptrdiff_t(i));}
+#endif
 #ifndef MUTANT_MULEAT_DROP
             require(retired||b.actors.empty(),"release the owned actors first");
             if(u){const auto n=read<uint32_t>(s,u+sp::UnitPool);const auto a=read<uint64_t>(s,u+sp::UnitActors);require(n<=IndexLimit,"pool invalid");

@@ -159,7 +159,7 @@ namespace mod_runtime {
                 if(u==sr::Unstick::Release){
                     if(regState->patrolApi&&regState->patrolPaths.release(*sampler,key,aid,patrolGate(true),*regState->patrolApi))w.nudged=false;}
                 else if(u==sr::Unstick::Nudge){w.lastNudge=now;
-                    const bool stood=un.stoodMs>=sr::StoodMs;const double aside=stood?(w.rounds++%2?-sr::AsideM:sr::AsideM)*double(1+(w.rounds-1)/2%3):0;   // left, right, then wider
+                    const bool stood=un.stoodMs>=sr::StoodMs;const unsigned round=stood?w.rounds++:0;const double aside=stood?(round%2?-sr::AsideM:sr::AsideM)*double(1+round/2%3):0;   // left, right, then wider
                     if(stood)say("member "+std::to_string(i)+" has stood for "+std::to_string(un.stoodMs/1000)+" s "+std::to_string(int(off))+" m off its porter: sent round, "+std::to_string(int(aside))+" m aside");
                     const uint64_t own=ensureGroupPatrolPath(key,g,k->family!=sr::Family::Mule,*target,follow?std::optional<sr::Vec3>(at):std::nullopt,aside);   // a follower: a way laid from him to the porter; else a loop round this target
                     auto plog=[this](const std::string& row){note(row.c_str());};
@@ -514,6 +514,9 @@ namespace mod_runtime {
     mod::groundz::Ground Runtime::groundUnder(double x,double y,std::optional<double> hint){
         if(!regState->groundTried&&sampler){regState->groundTried=true;if(const auto r=rays())regState->groundCast=mod::groundz::placesOf(r,mod::groundz::MuleLayer);}
         return mod::groundz::groundAt(regState->groundCast,x,y,hint);}
+    // Where the height is a guess: the floor there, else the ground from further up. Nothing: it is not loaded.
+    std::optional<double> Runtime::groundFrom(double x,double y,double z){
+        for(double up:{0.,100.,250.}){const auto g=up==0?floorUnder(x,y,z):groundUnder(x,y,z+up);if(g.found)return double(g.z);}return std::nullopt;}
     mod::groundz::Ground Runtime::floorUnder(double x,double y,double z){groundUnder(x,y,z);return mod::groundz::floorAt(regState->groundCast,x,y,z);}
     mod::groundz::RayCast Runtime::rays(){
 #if defined(_WIN32) && !defined(MOD_FAKE_NETWORK)
@@ -2459,11 +2462,13 @@ namespace mod_runtime {
             const auto g=spawnReg.groups().find(it->first);
             const bool held=g!=spawnReg.groups().end()&&(g->second.state==mod::spawnreg::State::Placing||g->second.state==mod::spawnreg::State::Alive||g->second.state==mod::spawnreg::State::Releasing
                 ||bodiesKept(g->second,now));
-            if(!held&&!it->second.pending){
+            const auto asked=regState->muleAsked.find(it->first);
+            if(!held&&!it->second.pending&&gate.loaded&&(asked==regState->muleAsked.end()||now>=asked->second.first)){
                 if(regState->patrolApi&&regState->patrolPaths.forGroup(it->first))regState->patrolPaths.detachGroup(*sampler,it->first,patrolGate(true),*regState->patrolApi,log);
                 if(mod::muleat::release(*sampler,gate,*spawnerState->muleAtApi,it->second,log)&&mod::muleat::drop(*sampler,gate,*spawnerState->muleAtApi,it->second,log)){
                     if(regState->patrolApi&&regState->patrolPaths.forGroup(it->first))regState->patrolPaths.teardownGroup(*sampler,sampler->base,it->first,patrolGate(true),*regState->patrolApi,log);
-                    it=regState->spawnMules.erase(it);continue;}}
+                    regState->muleAsked.erase(it->first);it=regState->spawnMules.erase(it);continue;}
+                auto& again=regState->muleAsked[it->first];again.second=std::min<uint64_t>(again.second?again.second*2:250,30000);again.first=now+again.second;}   // refused: asked again, ever more seldom
             ++it;}
         for(auto it=regState->spawnBts.begin();it!=regState->spawnBts.end();){
             auto gate=btAreasGate(true);gate.lab=false;gate.job=true;const uint64_t porter=anchorNow().entity;

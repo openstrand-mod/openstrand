@@ -539,13 +539,24 @@ bool flycamAllowed(Runtime& r){return r.inWorldNow()&&!(r.cache.local.flags&(ds:
         editor->apply("batch begin",{},now);
         for(auto& p:mod::creator::parts(id)){
             if(!p.what.empty()){auto on=mod::creator::spot(p,at,h);const auto g=p.level?mod::groundz::Ground{}:floorUnder(on.x,on.z,at.y);if(g.found)on.y=g.z;
-                for(auto& l:mod::creator::lines(p,on,h))run(l);made.push_back(editor->selected().empty()?std::string():editor->selected().front());}
+                for(auto& l:mod::creator::lines(p,on,h))run(l);made.push_back(editor->selected().empty()?std::string():editor->selected().front());
+                if(!p.level&&!g.found&&!made.back().empty()){if(flyAfloatOf!=editor->draftSerial())flyAfloat.clear();flyAfloatOf=editor->draftSerial();   // no ground there yet: flyLand
+                    for(auto& o:editor->things())if(o.id==made.back())flyAfloat.push_back({o.id,o.at});}}
             for(auto l:p.then){if(const auto n=l.find('@');n!=std::string::npos){const size_t k=size_t(std::atoi(l.c_str()+n+1));l=l.substr(0,n)+(k<made.size()?made[k]:std::string());}run(l);}}   // (what people in it say is in English there: every player reads it in his own language)
         if(mod::creator::together(id)){run("sel none");for(auto& m:made)run("seladd "+m);if(made.size()>1)run("group");}   // one thing from here on, to be turned and moved as such
         if(any&&editor->draft().name=="New job")run("write "+common::tongue::say(mod::creator::ideas(*editor,mod::creator::Words::Job,common::tongue::foreign()).front()));   // a name that fits it
         editor->apply("batch end",{},now);if(any){mod::creator::deal(uint32_t(now));if(!had&&!refused){flyBelow.reset();flyLook(true);}}   // another one the next time; and all of it to look at, M goes back down
         const auto* k=mod::creator::find(id);flySay=refused?"Some of it could not be placed here":(any?"\""+editor->draft().name+"\"":k?k->name:id)+(mod::creator::together(id)?" placed: turn it, move it, or place another":" placed: change anything, or press play");flyGood=!refused;flySaidAt=now;flySayUntil=now+5000;
     }
+    // What a ready job set down where the ground was not loaded (one is 600 m long) stands on it as soon as he is near, flying or trying the job.
+    void Runtime::flyLand(uint64_t now){
+        if(flyAfloat.empty()||now<flyAfloatAt+700)return;flyAfloatAt=now;
+        if(!editor||!editor->active()||editor->draftSerial()!=flyAfloatOf){flyAfloat.clear();return;}
+        const double x=flyEditing?double(flycamView.at[0]):cache.local.position[0],y=flyEditing?double(flycamView.at[1]):cache.local.position[2];
+        for(size_t i=0;i<flyAfloat.size();){const auto [id,at]=flyAfloat[i];const auto z=std::hypot(at.x-x,at.z-y)>300?std::nullopt:groundFrom(at.x,at.z,at.y);
+            if(!z){++i;continue;}
+            const bool there=editor->landed(id,at,*z);char b[160];std::snprintf(b,sizeof b,"STRANDBOX %s stands on its ground now: %.2f m, it was put at %.2f%s\n",id.c_str(),*z,at.y,there?"":" (it is not there any more)");note(b);
+            flyAfloat.erase(flyAfloat.begin()+long(i));}}
     // The ready job in the hand, begun anew where he looks, and played. What was open is kept first, under its name or without one; what cannot be kept yet
     // stays, and the job is set into it.
     void Runtime::flyNow(const mod::flyedit::Out& out,uint64_t now){

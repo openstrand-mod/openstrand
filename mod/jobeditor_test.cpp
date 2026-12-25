@@ -866,6 +866,18 @@ int main(){
          for(size_t r=0;r<y.rows().size();++r){const std::string l=y.rowLine(pg,r);if(l.empty())continue;
              jobeditor::Editor t;t.apply("new",at(0,0),1);auto res=t.apply(l.substr(5)+(y.rows()[r].text?" text":""),at(0,0));
              assert(res.line.find("unknown edit")==std::string::npos&&res.line.find("an empty edit")==std::string::npos);}}}
+    // Put where the ground is not loaded yet: on it once it is, and that is no step of undo. A height set by hand stays, and so does what went elsewhere.
+    {jobeditor::Editor g([](const std::string&){return true;});g.apply("new",at(0,0),1);bool there=false;
+     g.ground([&](double x,double,double)->std::optional<double>{if(!there)return std::nullopt;return x>500?40.:39.4;});   // uneven under the lamp's piece
+     assert(g.apply("put look:camp_tent 500 5 0",at(0,0),2).ok&&g.apply("put checkpoint 700 5 0",at(0,0),3).ok&&g.apply("put checkpoint 40 5 0",at(0,0),4).ok);
+     const auto tent=g.draft().objects[0].id,far=g.draft().checkpoints[0].id;there=true;const auto was=g.draft().objects[0].spawn.at;
+     assert(g.draft().objects[0].lift==0&&g.landed(tent,was,40)&&g.draft().objects[0].spawn.at.y==40&&g.draft().objects[0].lift==-6&&g.landed(far,{700,5,0},40)&&g.draft().checkpoints[0].at.y==40);
+     {jobeditor::Editor f([](const std::string&){return true;});f.apply("new",at(0,0),1);f.ground([](double,double,double){return std::optional<double>();});
+      assert(f.apply("put finish 650 5 0",at(0,0),2).ok&&f.landed("finish",{650,5,0},52)&&f.draft().finish->at.y==52&&f.landed("start",f.draft().start.at,9)&&f.draft().start.at.y==9);}
+     assert(!g.landed(tent,was,41)&&!g.landed("o99",was,41)&&g.draft().checkpoints[1].at.y==5);
+     assert(g.apply("undo",at(0,0),5).ok&&g.draft().checkpoints.size()==1&&g.draft().checkpoints[0].at.y==40&&g.draft().objects[0].spawn.at.y==40);
+     assert(g.apply("undo",at(0,0),6).ok&&g.draft().checkpoints.empty()&&g.draft().objects[0].spawn.at.y==40&&g.draft().objects[0].lift==-6);
+     assert(g.apply("redo",at(0,0),7).ok&&g.apply("redo",at(0,0),8).ok&&g.draft().checkpoints[0].at.y==40&&g.draft().checkpoints.size()==2&&g.draft().objects[0].lift==-6);}
     std::puts("Strandbox: pages and pickers post the edit lines; edits keep a document the parser accepts or say why not; line, points, areas, polygons and height bands, renamed checkpoints, traps, messages, who and every, several actions, stages and objectives, the arena, story jobs, rules, undo; the dry run finishes; the paste string has the same digest; unavailable bosses and replays refused");
     return 0;
 }
