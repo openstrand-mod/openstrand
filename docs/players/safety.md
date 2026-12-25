@@ -29,13 +29,25 @@ trusting us as you trust any mod. Here is what you can check.
 
 - **To the server you play on:** your nickname, where your character is and what it does, what you build and carry, and,
   as with any online game, your IP address. That server is the project's main server (**Play online**), a friend's PC,
-  or your own. Servers do not show your IP address, Steam name or Steam id to other players.
+  or your own. Servers do not show your IP address or Steam name to other players.
+- **Of your Steam account:** the main server gets nothing. A friend's server (**Host a game**, **Join a friend**) knows players of the
+  Steam version by their Steam id, the number that also finds your Steam profile: it keeps your place and what you built under it, the games of
+  the others there can read it, and your game asks it which of your Steam friends play there, by their ids. In a shared story the host's save goes to
+  the friends who join, and a save has its owner's Steam id in it. No server gets your password or anything it could sign in to Steam with.
 - **To GitHub:** once a day the launcher looks whether there is a new version. You can turn that off under **About**.
 - **To us:** nothing. There is no telemetry. Diagnostics are a file on your desktop until you send it yourself.
 - **To the game's publisher:** nothing while you play co-op, unless you turn on **Stay on the game's own online
   service**. **The normal game** is the game as you bought it.
 
-The connection to a server is not encrypted yet. On public Wi-Fi somebody could read what the game sends.
+The connection to a server is not encrypted yet. On public Wi-Fi, or anywhere else on the way, somebody could read what the game
+sends: everything in the first two points above, and the chat. They could also take your place on that OpenStrand server until you are signed in
+anew. Play from a network you trust; with friends, a VPN such as Tailscale encrypts all of it.
+
+**Until v0.8.0 the game also sent its Steam session ticket** to the OpenStrand server you played on, unencrypted, and the ids of your Steam
+friends. The ticket is a pass that says "this Steam account is playing this game", good for a limited time. It is no password: nobody can sign in to
+Steam, buy or trade with it. Somebody who caught it could perhaps have shown it to the game's own online service as you while it was valid; we know of nobody
+who did. OpenStrand servers never checked or stored it. Since v0.8.1 it stays on your PC. A player found this by
+checking the source as described [below](#check-it-yourself).
 
 ## Why Windows or your antivirus warns
 

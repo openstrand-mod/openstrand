@@ -252,10 +252,10 @@ other, as read from `world/`, `core/relay.h` and `launcher/core.cpp`.
 - **IP address:** the relay passes on the server's own record of the sender (its id), and its datagrams have no
   address field; invites carry only the server's address. The server sees addresses on connections and logs each
   relay join.
-- **Steam id:** nothing is stored or answered by Steam id (`reverseLookup` of Steam IDs finds no player). The game's
-  sign-in still sends its Steam session ticket (which holds the Steam id) in the address, and its friend lookups name
-  the Steam ids of the player's Steam friends; the server does not write them (no `--trace`). On the network path they
-  can be read ([Unfixed gaps](#unfixed-gaps)).
+- **Steam id:** nothing is stored or answered by Steam id (`reverseLookup` of Steam IDs finds no player). Since
+  v0.8.1 the players' games send none here either: the proxy takes the Steam session ticket out of the sign-in and blanks the
+  Steam ids in friend lookups (`redirect/steam_private.h`). A server without player keys still gets the player's Steam id, which is
+  his account there, and those of his Steam friends.
 - **Windows username, real name, email, location:** never sent by the mod or the launcher.
 
 ### Relayed, never direct
@@ -304,8 +304,8 @@ Loopback (`127.0.0.1`) is exempt so `openstrand-admin` calls are never blocked.
 ### Unfixed gaps
 
 - **No TLS or relay encryption.** HTTP and UDP relay traffic travel in cleartext. An observer on the network path can
-  read nicknames, positions, keys, tokens and the **Steam session ticket** (which contains the Steam ID) sent at
-  sign-in, and can reuse a sign-in ticket or relay token while it remains valid. Current mitigations: all traffic is
+  read nicknames, positions, chat, keys and tokens, and can reuse an OpenStrand sign-in ticket, session or relay token while it
+  remains valid. The game's Steam session ticket is not sent (v0.8.1). Current mitigations: all traffic is
   relayed (no peer IP exposure), identity keys limit tokens to one player for a short lifetime, and Steam IDs are
   neither stored nor served. Wrapping the game's plain HTTP traffic requires TLS support in the mod or proxy
   ([Roadmap](../ROADMAP.md#before-a-public-release)).

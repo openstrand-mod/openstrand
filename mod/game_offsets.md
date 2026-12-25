@@ -6628,7 +6628,8 @@ Observed (live, against a logging server and then `world/`):
 1. `GET <address>?provider=steam&display_name=&code=<hex of the Steam session ticket>` with a fixed `Authorization:
    Basic` header, `x-game-id: ds`, `User-Agent: Guerrilla`. The answer is `OTGCAuthResponse` as JSON: `user`
    (`provider`, `providerId`, `id`, `entity`, `displayName`, `display_name`) and `session` (`zone`, `token`,
-   `gateway`, `properties`, `roles`).
+   `gateway`, `properties`, `roles`). Since v0.8.1 the proxy sends no ticket to the players' own server
+   (`redirect/steam_private.h`).
 2. `GET <gateway>/e/getVersion` with `Authorization: Bearer <token>`. The answer must carry `major` 0 and `minor` 12
    (compared at `0x346f83a`; anything else fails the login with 0xcb23).
 3. Then `POST <gateway>/e/<name>` calls. With plain bodies the request body is `{"data":"<JSON>"}` with the inner

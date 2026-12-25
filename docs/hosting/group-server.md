@@ -120,7 +120,7 @@ openstrand-server --port 8089 [--bind 127.0.0.1] [--data world.json] [--prefix S
   good file, and a change made while the file is written is saved by the next write. A world file over 512 MB is not
   written (a start refuses one that large); from 384 MB on, the server takes no new structures.
 - **`--prefix`:** requests without it receive 404 and change nothing. Always set one when binding beyond loopback:
-  the server does not verify Steam tickets, so the prefix gates access.
+  the server takes the Steam id a game names without proof (no Steam ticket is sent to it), so the prefix gates access.
 - **`--idle-exit`:** games, dashboard requests and players on the relay count as activity. A linked server asking
   does not.
 - **`--trace`:** bodies can contain Steam friend IDs; keep this file private. Sign-in tickets (`/t/`), Steam tickets,

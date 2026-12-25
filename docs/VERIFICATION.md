@@ -655,6 +655,16 @@ Built without a game (2026-11-16, [Server policy](hosting/server-rules.md)): a w
 
 Built without a game (2026-11-17, [Identity](reference/server-api.md#identity-keys-and-request-signing); [Player keys](reference/launcher.md#group-invite-dsg--player-id-and-player-keys)): a policy setting `identity`, `none` (friends, solo: as before) or `keys` (public). Every launcher makes an Ed25519 key pair once (vendored Monocypher, RFC 8032 vectors in the tests); its public key is the player there, its secret half never leaves the PC, and the Steam id is not used. Under keys the launcher's API calls are signed (method, address, server id, time, nonce, body hash; 300 s window, each nonce once, bounded) and act for the signer only; the game signs in only with a short-lived ticket the launcher took for it (`online_server` `.../t/TICKET/auth/ds`), never by `/k/NAME` or a Steam ticket; the relay takes a HELLO only with the player's relay token (in the old key field, the envelope unchanged) for the relay id made from their key. The host's key is the owner's (`--owner`): review, members, removing a player and the rules work on the running server through their signed calls. Not protected: plain HTTP and UDP, so a ticket, session or relay token seen on the path can be used within its lifetime (use a LAN or VPN; encryption is a later step). Not done: no game has signed in with a ticket (whether the game signs in again later in a session is unknown; after the ticket's two minutes it would be refused). The owner's calls have a window (Server owner, row above), not seen on a screen.
 
+<a id="steam-account"></a>
+### What a server gets of a player's Steam account
+
+**2026-12-25, game-free, Windows.** The real proxy and Windows' own HTTP client against a stand-in that read the bytes from the wire ([proxy](reference/proxy.md#build-and-game-free-tests), `steam-proxy-test`): no Steam ticket by
+either kind of address, the friends' ids blanked where the address names the player, every other request as it was written, and the whole ticket left alone on a request to the game's own service (a handle only, nothing sent). Two proxies
+without the protection failed it. The server read the same player from what is left on a server without player keys (`world`: `front-test`).
+
+**2026-12-25, live, one copy on one PC, Episode 3 save.** The game as the launcher starts it for **Play online**, on a main server of the lab that wrote down the lengths of what came in: the sign-in's `code` was `00` and was accepted, the
+friends' list held 91 ids and none of them was a real one, and building, publishing and finding a job went on as before (`dskit smoke mainserver`). Passed. Not seen live: a sign-in by Steam id with two players on a friend's server.
+
 <a id="a-server-for-outside-testers"></a>
 ### A server for outside testers (rented Linux machine)
 

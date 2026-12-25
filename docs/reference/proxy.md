@@ -71,6 +71,10 @@ When active, the proxy patches the import address tables (IATs) of every loaded 
   defaults.
 - **Per-copy kernel objects (`objects.h`):** listed named kernel objects (such as the game's single-instance mutex)
   receive a per-copy suffix so two copies can run side by side.
+- **The player's Steam account (`steam_private.h`):** a request over plain HTTP (the players' own server) never carries the
+  game's Steam session ticket. Where the address names the player (`/t/TICKET`, `/k/NAME`), `code=` goes out as `00`; else as the
+  ticket's first 20 bytes with the token blanked, from which the server reads the Steam id. The Steam ids in `reverseLookup` are blanked
+  where the address names the player. HTTPS requests (the game's own service) are not touched. Log lines: `STEAM_PRIVATE`.
 - **Network policy (`network_policy.h`):** defaults to `enforce`. Only loopback and explicitly listed IPv4 addresses
   (`COOP_NETWORK_PEERS`: the OpenStrand server) are reachable. All other sockets, DNS lookups and
   WinHTTP connections fail as if offline, keeping the modded game off the publisher's online service. `log-only`
@@ -367,7 +371,8 @@ make -C redirect all test
 make -C redirect build/avrt.dll
 ```
 
-- `portable-test`: host tests and parallel mutants for `network_policy` (10 mutants), `objects` (4), `module_policy`
+- `steam-proxy-test`: the real proxy and Windows' own HTTP client against a stand-in that reads the bytes from the wire (`steam_private.h`; 2 mutant DLLs).
+- `portable-test`: host tests and parallel mutants for `steam_private` (4 mutants), `network_policy` (10), `objects` (4), `module_policy`
   (20), `path_map` (22), `hook_list` (2), `virtual_pad` (4), `virtual_kbm` (12), `frame_cap` (2), `audit_throttle` (2),
   `api_lease` (1) and `thread_trace` (4 + `test_read_thread_trace`).
 - `all`: builds `d3dcompiler_47.dll`, `avrt.dll`, `research-crash-fault.dll`, probes (`redirect_probe.exe`,
