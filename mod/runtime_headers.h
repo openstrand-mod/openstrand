@@ -231,6 +231,8 @@ constexpr int INVALID_SOCKET=-1;
 #include "bossstate.h"
 #include "unitcensus.h"
 #include "godmode.h"
+#include "cues.h"
+#include "picks.h"
 #include "achievements.h"
 #include "eos_achievements.h"
 #include "xbl_achievements.h"

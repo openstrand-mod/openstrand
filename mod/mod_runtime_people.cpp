@@ -57,7 +57,7 @@ void Runtime::peopleWant(const mod::jobs::Job* job){
         if(!o.on.empty()){if(const auto* is=moversIs(o.on))o.at=mod::motion::from(*is,o.rel);else o.on.clear();}}}
 void Runtime::tickPeople(uint64_t now){
     if(!sampler)return;
-    tickFilm(now);tickReturns(now);tickSceneLock(now);
+    tickFilm(now);tickReturns(now);tickPicks(now);tickSceneLock(now);
     if(!people){people=std::make_shared<People>();animHookUp();}                              // the hook goes in at the start, never in the middle of a game
     auto& v=*people;const mod::jobs::Job* job=nullptr;using S=mod::jobs::State;
     if(editor&&editor->active())job=&editor->draft();else if(jobGlue&&jobGlue->runner()){const auto st=jobGlue->runner()->state();if(st!=S::Finished&&st!=S::Failed&&st!=S::Abandoned)job=&jobGlue->runner()->job();}

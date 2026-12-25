@@ -119,7 +119,7 @@ void Runtime::tickCards(uint64_t now){
         scene->play=true;scene->steps.title=welcomeGuide->title();key+="+welcome|"+welcomeGuide->title();
         const auto say=keyName(mod::quickchat::Key);auto named=[](unsigned k){return k?keyName(k):std::string();};
         for(auto& r:config.jobFinder?welcomeGuide->rows({named(config.playKey),say,named(config.playKey),named(config.strandboxKey)}):welcomeGuide->rows({named(mod::help::Key),say,named(config.storyPanelKey),named(mod::grouppings::PingKey)},true)){key+=r.done?"*":"-";scene->steps.rows.push_back({r.key,r.text,r.done});}}
-    if(config.overlay&&world&&!inEvent&&!pauseOnlyNow){const bool places=placesPaint(*scene),runner=rivalPaint(*scene),folk=peoplePaint(*scene),wilds=wildPaint(*scene,now);if(places||runner||wilds||folk){scene->play=true;sightLook(*scene,arenaEye,now);key+=(key.empty()?"arena|":"+arena|")+std::to_string(now/100);}}else arenaCamera=0;
+    if(config.overlay&&world&&!inEvent&&!pauseOnlyNow){const bool places=placesPaint(*scene),runner=rivalPaint(*scene),folk=peoplePaint(*scene),wilds=wildPaint(*scene,now),lies=picksPaint(*scene,key);if(places||runner||wilds||folk||lies){scene->play=true;sightLook(*scene,arenaEye,now);key+=(key.empty()?"arena|":"+arena|")+std::to_string(now/100);}}else arenaCamera=0;
     // While a draft is tried: how to get back to building it, and what was just set off and why.
     if(!editorDry||!jobGlue||!jobGlue->runner()){dryFired.clear();dryTold.clear();}
     else{std::vector<std::pair<std::string,std::string>> told;const auto* run=jobGlue->runner();   // what, why: things with one reason are said together

@@ -139,7 +139,7 @@ void Glue::ended(jobs::Out& o,const std::string& why,uint64_t now){
     for(auto& x:o.lights)light_=x;
     if(moved_.size()<256)moved_.insert(moved_.end(),o.told.begin(),o.told.end());
     if(shots_.size()<64)shots_.insert(shots_.end(),o.shots.begin(),o.shots.end());
-    back_|=o.back;
+    back_|=o.back;if(picked_.size()<512)picked_.insert(picked_.end(),o.picks.begin(),o.picks.end());
     for(auto& e:o.send){mine(e);queue({bc::SignalKind::JobEvent,digest32_,bc::jobTarget(runner_->team(),uint8_t(e.kind),e.arg,e.seq)});if(own_.size()<4096)own_.push_back({e,runner_->elapsed()});}
     keepEnd(now);
 }
@@ -189,7 +189,7 @@ void Glue::remember(const jobs::TeamEvent& e){
     using E=jobs::EventKind;auto same=[&](const jobs::TeamEvent& x){
         if(e.kind==E::AreaIn||e.kind==E::AreaOut)return (x.kind==E::AreaIn||x.kind==E::AreaOut)&&x.arg==e.arg;
         if(x.kind!=e.kind)return false;
-        return e.kind==E::Points||(e.kind==E::Delivered&&(x.arg&0xffc0)==(e.arg&0xffc0))||(e.kind==E::TrapLife&&x.arg>>7==e.arg>>7);};
+        return e.kind==E::Points||(e.kind==E::Delivered&&(x.arg&0xffc0)==(e.arg&0xffc0))||(e.kind==E::TrapLife&&x.arg>>7==e.arg>>7)||(e.kind==E::Pick&&picks::blockOf(x.arg)==picks::blockOf(e.arg));};
     history_.erase(std::remove_if(history_.begin(),history_.end(),same),history_.end());
     if(history_.size()<HistoryMax)history_.push_back(e);
 }
@@ -238,7 +238,7 @@ void Glue::handle(jobs::Out& o,const jobaction::Facts& f,uint64_t now,const jobs
     for(auto& x:o.lights)light_=x;
     if(moved_.size()<256)moved_.insert(moved_.end(),o.told.begin(),o.told.end());
     if(shots_.size()<64)shots_.insert(shots_.end(),o.shots.begin(),o.shots.end());
-    back_|=o.back;
+    back_|=o.back;if(picked_.size()<512)picked_.insert(picked_.end(),o.picks.begin(),o.picks.end());
     for(auto& e:o.send){++eventsOut_;mine(e);remember(e);queue({bc::SignalKind::JobEvent,digest32_,bc::jobTarget(runner_->team(),uint8_t(e.kind),e.arg,e.seq)});
 #ifndef MUTANT_JOB_TRAP_SYNC_REPORTED
         if(jobs::trapSync(e.kind))continue;   // the convoy's only: never reported to the server
@@ -249,6 +249,11 @@ void Glue::handle(jobs::Out& o,const jobaction::Facts& f,uint64_t now,const jobs
         const auto name=[&](uint64_t id){const auto i=names_.find(id);return i==names_.end()||i->second.empty()?std::string("Somebody"):i->second;};
         const bool scores=jobs::shoots(runner_->job())||jobs::bossOf(runner_->job())||runner_->job().powers.giant;
         say(k.who==self_?k.by?name(k.by)+" knocked you out.":std::string("You are knocked out."):k.by==self_?"You knocked out "+name(k.who)+(scores?": +"+std::to_string(jobs::PointsKnock)+" points.":std::string(".")):k.by?name(k.by)+" knocked out "+name(k.who)+".":name(k.who)+" is knocked out.",k.who==self_);}
+    for(auto& t:o.picks){   // what he picked up, and whoever is a giant now
+        const auto& k=pickkinds::of(t.gives);if(t.gives==pickkinds::Id::Crystal)continue;
+        const bool surprise=t.index<runner_->picks().things().size()&&runner_->picks().things()[t.index].kind==pickkinds::Id::Surprise;const std::string for_=k.seconds?" for "+std::to_string(k.seconds)+" s":std::string();
+        if(t.who==self_)tell({std::string(surprise?"A surprise: ":"")+k.gives+for_+".",false,true});
+        else if(t.gives==pickkinds::Id::Giant){const auto i=names_.find(t.who);say((i==names_.end()||i->second.empty()?std::string("Somebody"):i->second)+" is a giant"+for_+".",jobs::racing(runner_->mode()));}}
     for(auto& r:o.raids){   // the crates of the sides
         const auto name=[&](uint64_t id){const auto i=names_.find(id);return i==names_.end()||i->second.empty()?std::string("Somebody"):i->second;};
         const auto* p=jobs::pointsOf(runner_->job());const bool me=r.who==self_,ours=r.what.side==runner_->side();const std::string whose=jobs::SideNames[r.what.side],crate=ours?"your crate":"the "+whose+" crate",worth=p?std::to_string(p->crate):"0";

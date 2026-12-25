@@ -441,7 +441,7 @@ void Runtime::beastShock(uint8_t type,int blow,const std::array<double,3>& hit,b
     if(hurts)wildHurt(float(HurtPart*k),"struck down",mod::nowMs(),by);}
 // It costs him this part of all his blood. It never kills him; where who dies is out, he is out of the run instead, and has some of it back.
 void Runtime::wildHurt(float part,const char* why,uint64_t now,uint64_t by){
-    if(part<=0||godmode.isOn()||!rescueReady())return;                                            // "Unhurt while you try it" holds against these as well
+    if(part<=0||godmode.isOn()||picksGive(mod::pickkinds::Id::Shield)||!rescueReady())return;                                            // "Unhurt while you try it" holds against these as well
     const auto me=anchorNow();const uint64_t status=me.entity?rescueApi->status(me.entity):0;float v=0,m=0;if(!status||!rescueApi->read(status,v,m)||!(m>0))return;
     float left=v-part*m;const auto* run=jobGlue?jobGlue->runner():nullptr;
     if(by&&run&&run->foe(by))shotBy(by,now);                                                                     // a knock-out would be that one's doing

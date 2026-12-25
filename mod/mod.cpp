@@ -447,6 +447,7 @@ int mod_game_thread_frame(const mod_game_thread_context* context) {
     try{r.sampleCutscene(mod::cutscene::Callback::Frame);
         {std::unique_lock<std::timed_mutex> guard(r.mutex,std::try_to_lock);if(guard)r.tickCutvote(mod::nowMs());}
         try{r.moversFrame();}catch(const std::exception& e){r.noteLimited("movers-frame",10000,std::string("MOVES stopped: ")+e.what());}   // first: whoever stands on something that moves is shown on it
+        try{r.picksFrame();}catch(const std::exception& e){r.noteLimited("picks-frame",10000,std::string("PICKS stopped: ")+e.what());}
         try{r.raidFrame();}catch(const std::exception& e){r.noteLimited("raid-frame",10000,std::string("RAID stopped: ")+e.what());}
         try{r.peopleFrame();}catch(const std::exception& e){r.noteLimited("people-frame",10000,std::string("PEOPLE stopped: ")+e.what());}
         r.movePassenger();r.moveCarried();r.ridersFrame();r.othersFrame();r.charactersFrame();r.selfViewFrame();r.applySpectateFrame();r.flycamFrame();r.placesFrame();r.wildFrame();r.enemyAnimFrame();r.animCopyFrame();r.btProbeFrame();return r.sampleControls()?1:0;}catch(...){return 0;}

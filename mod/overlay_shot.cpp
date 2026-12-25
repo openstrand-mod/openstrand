@@ -7,6 +7,7 @@
 #include "welcome.h"
 #include "../common/quicklines.h"
 #include "overlay_shot.h"
+#include "pickart.h"
 #include "overlay_ui.h"
 #include "../common/tongue.h"
 #include <cstring>
@@ -107,6 +108,12 @@ int main(int n,char** a){
     else if(what.rfind("speech",0)==0){   // somebody of a job speaks to him: under way, asking, and with nothing asked
         card.play=true;auto& t=card.speech;t.on=true;t.who="Porter";t.color=0xffc09bf4;t.at=11.95-(what=="speech"?1.1:9);t.text=what=="speechask"?"Will you get them back?":"My truck gave up, right here. MULEs came and took the chemicals I was carrying, and nobody has come this way since the rain began.";
         if(what=="speechask")t.answers={"I'll go in right now","I'll wait until it is dark","Tell me more"};t.chosen=1;for(size_t i=0;i<t.text.size();++i)t.when.push_back(float(i)/46);t.keys={{"Enter",what=="speechask"?"Answer":"Go on"},{"Esc","Walk away"}};}
+    else if(what=="picks"){   // things to pick up: crystals the game draws and those it does not, and what one has of the others
+        card.play=true;s.look(0,-9,102.4,0,.12);const double at=11.95;size_t n=0;
+        for(auto& k:pickkinds::Kinds){const double x=-6+double(n)*2.1;card.gems.push_back(pickart::gem(k.id,unsigned(n),{x,2+double(n%3)*1.5,101.1},false));if(k.id!=pickkinds::Id::Crystal)card.gems.push_back(pickart::gem(k.id,0,{x*2.2,34,101.1},false));++n;}
+        for(unsigned i=0;i<14;++i)card.gems.push_back(pickart::gem(pickkinds::Id::Crystal,i%6,{-15.+i*2.3,12+double(i%4)*(i>6?16:5),101.1+i*.12},false));
+        overlay::Pop q;q.at={3,-1,101.6};q.color=0xff4fc8ff;q.text="+5";q.when=at-.25;card.pops.push_back(q);
+        card.boons={{icons::Crystal,0xff4fc8ff,"12 of 20",.6f,false},{icons::Launch,0xffe8d24a,"14 s",.93f,false},{icons::Shield,0xffffb35a,"3 s",.3f,true}};}
     else if(what=="wheel"||what=="wheelnone"){card.play=true;card.wheel.on=true;card.wheel.key="X";card.wheel.chosen=what=="wheel"?3:-1;for(auto l:quicklines::Lines)card.wheel.words.push_back(l);}
     else if(what=="welcome"||what=="welcomed"||what=="welcomegroup"){   // the first visits to a server (welcome.h)
         card.play=true;welcome::Guide g;g.inWorld(1);g.inWorld(1+welcome::SettleMs);g.saw(welcome::Find,2+welcome::SettleMs);if(what=="welcomed")for(auto x:{welcome::Say,welcome::Play,welcome::Build})g.saw(x,3+welcome::SettleMs);

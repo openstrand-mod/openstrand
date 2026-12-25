@@ -15,7 +15,7 @@ namespace mod_runtime {
     // Lamps that shine (lamps.h): the pieces of a job that do, and the lab's.
     void Runtime::tickLamps(const std::vector<Shining>& pieces){
         if(!sampler)return;
-        std::map<std::string,mod::lamps::Lamp> all=lampsLab;const float bright=mod::lampkinds::by(mod::lightkinds::bright(mod::worldlight::now()));
+        std::map<std::string,mod::lamps::Lamp> all=lampsLab;all.insert(pickLamps.begin(),pickLamps.end());const float bright=mod::lampkinds::by(mod::lightkinds::bright(mod::worldlight::now()));
         for(auto& p:pieces){size_t n=0;for(auto& l:mod::lampkinds::lights(*p.kind,p.shine)){mod::puppet::Transform in;in.position=l.at;in.rotation={1,0,0,0,1,0,0,0,1};
             all[p.id+"/"+std::to_string(n++)]={mod::scenery::compose(p.at,in).position,l.rgb,l.strength*bright,l.reach};}}
         if(all.empty()&&(!lampSet||!lampSet->shining()))return;
@@ -52,7 +52,7 @@ namespace mod_runtime {
                 const auto& p=flyAim.at;const float yaw=float(mod::flyedit::Hand::facing(flyAim));
                 if(now>=sceneryLowAt+100||flyHand->held()!=sceneryLowOf){sceneryLowAt=now;sceneryLowOf=flyHand->held();sceneryLow=editor->sunk(sceneryLowOf,p,yaw);}
                 wants.push_back(mod::scenery::want("in the hand",*k,{p.x,p.z,p.y},yaw,sceneryLow,0,true));shines(*k,"");}}
-        raidWant(wants,shining);moversWant(wants,job,shining);
+        raidWant(wants,shining);moversWant(wants,job,shining);picksWant(wants,job);
         if(inWorldNow()||flyEditing)tickLamps(shining);
         if(wants.empty()&&(!scenerySet||scenerySet->idle()))return;
         // What is no longer wanted goes also while he sleeps or a page is open, only not during a loading screen (live scn4).

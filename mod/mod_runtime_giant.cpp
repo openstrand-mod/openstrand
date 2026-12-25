@@ -65,7 +65,7 @@ void Runtime::giantsCamera(double size,uint64_t now){
 double Runtime::bodySize(uint64_t entity) const {if(giants&&entity)for(auto& b:giants->bodies)if(b.second.entity==entity)return b.second.grow.now();return 1;}
 // Every frame.
 void Runtime::giantsFrame(uint64_t now){
-    using St=mod::jobs::State;const auto* run=jobGlue?jobGlue->runner():nullptr;const bool on=run&&run->state()==St::Running&&!flyEditing&&run->job().powers.sized()&&cache.available;
+    using St=mod::jobs::State;const auto* run=jobGlue?jobGlue->runner():nullptr;const bool on=run&&run->state()==St::Running&&!flyEditing&&(run->job().powers.sized()||picksAny())&&cache.available;
     if(!on&&!giants)return;
     if(!sampler)return;
     if(!giants)giants=std::make_shared<Giants>();
@@ -76,7 +76,7 @@ void Runtime::giantsFrame(uint64_t now){
         g.giant=jobGlue->startedBy(here);
         if(g.giant){const bool mine=*g.giant==config.playerId;note(("GIANT player "+std::to_string(*g.giant)+(mine?" (this one)":"")+", "+std::to_string(run->job().powers.giant)+" percent\n").c_str());
             if(mine)jobSay("You are the giant. Whoever gets under your feet is thrown.");else{std::string who="One of the others";for(auto& s:othersShown)if(s.id==*g.giant&&!s.name.empty())who=s.name;jobSay(who+" is the giant. Stay out from under those feet.");}}}
-    const auto want=[&](uint64_t id){if(!on)return 1.;const auto& p=run->job().powers;return (p.giant&&g.giant&&id==*g.giant?p.giant:p.size)/100.;};
+    const auto want=[&](uint64_t id){if(!on)return 1.;const auto& p=run->job().powers;const double own=(p.giant&&g.giant&&id==*g.giant?p.giant:p.size)/100.;return picksGive(mod::pickkinds::Id::Giant,id)?std::max(own,1.)*mod::pickkinds::GiantTimes:own;};
     const auto me=anchorNow();std::set<uint64_t> ids;if(on){ids=run->players();ids.insert(config.playerId);}
     for(auto& b:g.bodies)ids.insert(b.first);
     for(auto id:ids){auto& b=g.bodies[id];const uint64_t e=id==config.playerId?me.entity:otherBodies?otherBodies->entity(id):0;
@@ -85,13 +85,14 @@ void Runtime::giantsFrame(uint64_t now){
     auto& mine=g.bodies[config.playerId];const double k=mine.grow.now();
     giantsCamera(k,now);
     const bool walks=me.entity&&me.pose.available&&me.pose.coherent&&!inEvent&&!localVehicle.riding&&!rider.riding()&&!beastSits()&&!(wild&&wildHeld())&&!(cache.local.flags&(ds::PrivateRoom|ds::Down|ds::Caught));
-    if(!walks||k<=1+Same)g.strider.stop();
+    const double far=std::max(1.,k)*(picksGive(mod::pickkinds::Id::Speed)?mod::pickkinds::SpeedTimes:1);   // his steps: as long as his legs, or he has taken something that makes him quick
+    if(!walks||far<=1+Same)g.strider.stop();
     else if(passengerReady()&&passengerApi.exactSeat){   // (the lab sees how far his steps go: `puppet.wild trace`)
         const auto ray=rays();mod::giant::World w;
         if(ray){w.hit=[&ray](const mod::giant::Vec3& a,const mod::giant::Vec3& b)->std::optional<mod::giant::Vec3>{const auto h=ray(a,b,mod::groundz::WalkLayer);if(!h||h->empty())return std::nullopt;return h->front().at;};
             w.ground=[&ray](double x,double y,double z,double down)->std::optional<double>{const auto h=ray({x,y,z},{x,y,z-down},mod::groundz::WalkLayer);if(!h||h->empty())return std::nullopt;double top=-1e18;for(auto& q:*h)top=std::max(top,double(q.at[2]));return top;};}
         const double natural=walksAt(me.entity),yaw=std::atan2(double(me.pose.rotation[3]),double(me.pose.rotation[4]))*Deg;
-        if(const auto to=g.strider.step(dt,me.pose.position,natural,yaw,k,w)){auto t=mod::puppet::transform(me.pose);t.position=*to;passengerApi.exactSeat(me.entity,t);
+        if(const auto to=g.strider.step(dt,me.pose.position,natural,yaw,far,w)){auto t=mod::puppet::transform(me.pose);t.position=*to;passengerApi.exactSeat(me.entity,t);
             if(k>=1.5&&now>=g.trodAt+200){g.trodAt=now;trample(*to,mod::giant::foot(k),now,g.trod);}}}
     // Whoever is much larger than he is and near him.
     for(auto& [id,b]:g.bodies){if(id==config.playerId||!b.entity)continue;

@@ -187,7 +187,7 @@ void Runtime::tickShots(uint64_t now){
 void Runtime::shotAt(uint64_t player,const mod::shotrules::Shot& s,uint64_t now){
     namespace sh=mod::shothit;auto& st=*shotsState;const auto* run=jobGlue?jobGlue->runner():nullptr;if(!run)return;
     if(!mod::shotsync::attackListed(mod::shotsync::liveReader(),mod::shotsync::registry(),s.attack))return;   // no weapon of the game fires such a round
-    const auto h=jobGlue->hostile();sh::Facts f;f.on=jobGlue->shoots()&&h.running&&h.inWorld&&!h.down&&!inEvent&&!jobBack.left(now)&&!godmode.isOn();f.foe=run->foe(player);f.safe=h.safeZone||(st.backAt&&now<st.backAt+sh::ShelterMs);f.hitCap=h.hitCap;f.budget=h.budget;f.each=h.roundBlood;
+    const auto h=jobGlue->hostile();sh::Facts f;f.on=jobGlue->shoots()&&h.running&&h.inWorld&&!h.down&&!inEvent&&!jobBack.left(now)&&!godmode.isOn()&&!picksGive(mod::pickkinds::Id::Shield);f.foe=run->foe(player);f.safe=h.safeZone||(st.backAt&&now<st.backAt+sh::ShelterMs);f.hitCap=h.hitCap;f.budget=h.budget;f.each=h.roundBlood;
     sh::Round r;r.weapon=s.weapon;for(size_t i=0;i<3;++i){r.from[i]=s.origin[i];r.way[i]=double(s.dir[i]);}
     if(const auto* o=shownOf(player)){const auto at=mod::puppet::fromState(o->render.state.position,o->render.state.yaw).position;r.shooter=at;f.shooterSafe=run->sheltered(player,{at[0],at[2],at[1]});}
     const auto ray=rays();const auto v=sh::judge(r,st.trail,f,st.hitBudget,mod::shotsync::clock(),[&](const sh::Vec3& a,const sh::Vec3& b){if(!ray)return true;const auto hit=ray(a,b,mod::groundz::WalkLayer);return !hit||hit->empty();});

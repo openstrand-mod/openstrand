@@ -57,6 +57,7 @@ struct Runtime::Wild {
     // The lab: what is pressed for him, and for how long.
     mod::leap::In press,asked;uint64_t pressUntil=0;mod::machine::Hands hands;uint64_t handsUntil=0;uint64_t traceUntil=0,tracedAt=0;double top=0;
     std::string cannon;std::array<double,3> cannonAt{};uint64_t loadedAt=0,firedAt=0,standsUntil=0,lightUntil=0;double fell=0;uint64_t safeParams=0;uint32_t safeBits=0;int safePins=-1;std::array<std::array<double,3>,2> muzzle{};   // the cannon he lies in; the last shot: its mouth and which way
+    bool pushed=false;                          // his vehicle has jets for a while (picks.h)
     std::string job;uint64_t drives=0;            // whose forces and powers these are (a run's digest and number, "" none); the job's vehicle whose machine is on
     uint64_t padAt=0,gainedAt=0;bool leapt=false,flew=false;      // when a controller was last used; when he got what he has now; he has done it once: no more words about it
     uint64_t frameAt=0;std::string said;bool inWell=false;unsigned away=0;   // away: frames he is not where the flight has him
@@ -154,13 +155,14 @@ void Runtime::wildStep(){
     if(!wild||!sampler)return;
     auto& w=*wild;const uint64_t us=mod::nowUs();const double dt=w.frameAt&&us>w.frameAt?std::min(.1,double(us-w.frameAt)/1e6):0;w.frameAt=us;const uint64_t now=mod::nowMs();
     if(beastSits()){const auto me=anchorNow();if(me.entity&&!inEvent){w.porter=me.entity;wildSafe(me.entity,true);}return;}   // he sits on a monster, or is it: its strikes, its tar and whoever shoots at it do not reach him
-    if(!w.can&&!w.held&&!w.lightUntil&&w.fields.empty()&&!w.parts.parts&&w.want.nothing()&&!w.weight&&!w.weighed&&!w.safeBits&&w.works.empty()&&w.stride==1&&now>=w.traceUntil)return;
+    const bool shield=picksGive(mod::pickkinds::Id::Shield)>0;   // nothing hurts him for a while
+    if(!shield&&!w.can&&!w.held&&!w.lightUntil&&w.fields.empty()&&!w.parts.parts&&w.want.nothing()&&!w.weight&&!w.weighed&&!w.safeBits&&w.works.empty()&&w.stride==1&&now>=w.traceUntil)return;
     const auto anchor=anchorNow();
     if(!anchor.entity)return;   // a load, or not to be read just now: what was changed is given back when he is there again, or went with his world
     if(w.porter&&w.porter!=anchor.entity){w.held=false;w.weighed=0;w.leaper.stop();w.safeBits=0;w.works.clear();w.drawn.clear();w.machine.reset();w.vehicle=0;w.carriers.clear();}   // another world: nothing to give back
     if(inEvent||!cache.available||rider.riding()){if(w.held||w.weighed||w.safeBits||!w.works.empty())wildStop(inEvent?"a game event":"he rides along");return;}
     w.porter=anchor.entity;
-    if(localVehicle.riding&&localVehicle.entity&&localVehicle.at+1500>now){if(w.held)wildStop("he drives");wildDrive(dt,now);return;}
+    if(localVehicle.riding&&localVehicle.entity&&localVehicle.at+1500>now){if(w.held)wildStop("he drives");if(shield||w.safeBits)wildSafe(anchor.entity,shield);wildDrive(dt,now);return;}
     if(w.vehicle){if(w.job.empty()){wildNumbers(0,mod::truckworks::Want());}else if(auto i=w.works.find(w.vehicle);i!=w.works.end()){auto rest=w.want;rest.unbound=false;wildNumbers(w.vehicle,rest);}w.machine.reset();w.vehicle=0;}   // parked it keeps its wheels, and nothing else
     if(!passengerReady()||!passengerApi.move)return;
     // ---- Sam on his own feet, or in the air.
@@ -217,7 +219,7 @@ void Runtime::wildStep(){
         note(("WILD lands at "+std::to_string(int(o.fall*3.6))+" km/h, "+std::to_string(int(w.top-w.leaper.at()[2]))+" m under the top\n").c_str());}
     // His weight on his own feet: the place's, or what the lab says.
     if(!w.held&&w.lightUntil&&now>=w.lightUntil)w.lightUntil=0;
-    wildSafe(anchor.entity,w.held||w.lightUntil);
+    wildSafe(anchor.entity,w.held||w.lightUntil||shield);
     if(w.held||w.lightUntil){const double high=wildFall(anchor.entity,w.held?w.leaper.at():sam);w.fell=std::max(w.fell,high);}
     if(o.landed||(w.lightUntil&&now+20>=w.lightUntil)){const auto p=mod::godmode::porter(*sampler,anchor.entity);std::ostringstream t;t<<"WILD the game counted a fall of "<<w.fell<<" m; flags "<<std::hex<<(p?p->flags:0)<<std::dec<<", blood "<<(p?p->blood:-1)<<"\n";note(t.str().c_str());if(!o.landed)w.fell=0;}
     if(w.held||w.lightUntil)wildWeight(anchor.entity,0.f);
@@ -421,7 +423,7 @@ std::vector<mod::overlay::Flame> Runtime::wildFlames() const {
 std::optional<std::array<double,2>> Runtime::wildAim(const std::string& cannon) const {if(wild&&wild->leaper.barrel()&&wild->cannon==cannon)return std::array<double,2>{wild->leaper.yaw(),wild->leaper.aim()};return std::nullopt;}
 // What the job he plays gives him: its forces and powers while it runs, and the machine of the job's vehicle he sits in. All of it ends with the run.
 void Runtime::wildJob(){
-    using St=mod::jobs::State;const auto* run=jobGlue?jobGlue->runner():nullptr;const bool on=run&&run->state()==St::Running&&!flyEditing&&mod::jobs::wild(run->job());
+    using St=mod::jobs::State;const auto* run=jobGlue?jobGlue->runner():nullptr;const bool on=run&&run->state()==St::Running&&!flyEditing&&(mod::jobs::wild(run->job())||picksAny());
     // Outside a run: what the server gives everyone (its rule `powers`). A run has only what its job gives.
     const bool everywhere=!on&&config.powers&&!flyEditing&&(!run||(run->state()!=St::Running&&run->state()!=St::Held&&run->state()!=St::Suspended));
     const std::string key=on?run->digest()+"/"+std::to_string(jobGlue->serial()):everywhere?std::string("everywhere"):std::string();
@@ -437,8 +439,14 @@ void Runtime::wildJob(){
             note(("WILD the job has "+std::to_string(w.fields.size())+" forces, leaps of "+std::to_string(j.powers.leap)+" m, "+std::to_string(j.powers.again)+" in the air"+(j.powers.glide?", gliding":"")+"\n").c_str());}
         else if(everywhere){w.gainedAt=mod::nowMs();w.can=true;w.tune.metres=FreeLeapM;w.tune.again=1;w.tune.glide=true;note("WILD the server gives everyone leaps, and vehicles that change\n");}}
     if(!on&&!everywhere)return;
+    if(on&&picksAny()){   // what he picked up lets him leap for a while, or gives his vehicle jets
+        const auto& j=run->job();const bool leaps=picksGive(mod::pickkinds::Id::Leap)>0,push=picksGive(mod::pickkinds::Id::Speed)>0&&localVehicle.riding;
+        if(leaps&&!w.can){w.gainedAt=mod::nowMs();w.leapt=false;}
+        w.can=j.powers.leaps()||leaps;w.tune.metres=std::max(double(j.powers.leap),leaps?mod::pickkinds::LeapMetres:0);w.tune.again=std::max(j.powers.again,leaps?mod::pickkinds::LeapAgain:0u);
+        if(push&&!w.pushed&&!(w.parts.parts&mod::machine::Jets)&&w.drives==localVehicle.entity){w.pushed=true;w.parts.parts|=mod::machine::Jets;w.gainedAt=mod::nowMs();}
+        else if(!push&&w.pushed){w.pushed=false;w.parts.parts&=~mod::machine::Jets;}}
     const uint64_t e=localVehicle.riding?localVehicle.entity:0;if(e==w.drives)return;
-    w.drives=e;w.parts=mod::machine::Tune();w.want=mod::truckworks::Want();w.changes=false;if(e)w.gainedAt=mod::nowMs();
+    w.drives=e;w.pushed=false;w.parts=mod::machine::Tune();w.want=mod::truckworks::Want();w.changes=false;if(e)w.gainedAt=mod::nowMs();
     if(everywhere){if(e){w.has={mod::machine::Jets|mod::machine::Wings,FreeWheels};w.changes=true;w.changer.reset();w.parts.parts=w.changer.parts(w.has);w.want=wheelsOf(1);}return;}
     for(auto& v:jobVehicles)if(e&&v.second.entity==e)for(auto& o:run->job().objects)if(o.id==v.first&&!o.machine.plain()){const auto& m=o.machine;
         w.parts.parts=(m.jets?mod::machine::Jets:0u)|(m.wings?mod::machine::Wings:0u)|(m.hover?mod::machine::Hover:0u);if(m.jets)w.parts.thrust=m.jets;

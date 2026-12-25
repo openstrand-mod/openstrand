@@ -82,7 +82,7 @@ std::vector<mod::overlay::Part> Runtime::solids(){
 void Runtime::sightLook(mod::overlay::Scene& scene,const std::array<double,3>& eye,uint64_t now){
     const auto ray=rays();if(!ray)return;
     if(!sightBoard)sightBoard=std::make_shared<mod::sight::Board>();
-    sightBoard->paint(scene,now);const auto began=mod::nowUs();if(const unsigned n=sightBoard->look(eye,ray,now))sightUs=(mod::nowUs()-began)*1000/n;   // ns a ray
+    sightBoard->paint(scene,now,scene.play);const auto began=mod::nowUs();if(const unsigned n=sightBoard->look(eye,ray,now))sightUs=(mod::nowUs()-began)*1000/n;   // ns a ray
 }
 void Runtime::solidsTell(){   // the lab: where his cases sit against the backpack
     if(!solidsState)return;

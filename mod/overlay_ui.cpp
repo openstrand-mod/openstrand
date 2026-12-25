@@ -168,6 +168,47 @@ struct World {
                 at=u-len;if(at>0)at-=step;}}
         if(l.arrow){const auto &b=q.back(),&a=q[q.size()-2];const double x=b[0]-a[0],y=b[1]-a[1],n=std::hypot(x,y);if(n<.1)return;const double ux=x/n,uy=y/n,s=std::clamp(n*.25,.8,3.);
             line(b,{b[0]-ux*s-uy*s*.55,b[1]-uy*s+ux*s*.55,b[2]},l.color,l.width);line(b,{b[0]-ux*s+uy*s*.55,b[1]-uy*s-ux*s*.55,b[2]},l.color,l.width);}}
+    // A mesh of rings round a place of the picture, each with its own share of the colour; what somebody stands in front of is left out.
+    template<size_t R> void rings(const ImVec2& o,float r,double z,ImU32 col,const float (&far_)[R],const float (&a)[R],float much,float squeeze=1) const {
+        const int n=r>40?40:r>14?28:16;const auto uv=ImGui::GetFontTexUvWhitePixel();const bool near=cover.touches(o.x-r*far_[R-1],o.y-r*far_[R-1],o.x+r*far_[R-1],o.y+r*far_[R-1]);
+        p.d->PrimReserve(n*int(R-1)*6,n*int(R));const auto first=ImDrawIdx(p.d->_VtxCurrentIdx);
+        for(size_t g=0;g<R;++g)for(int i=0;i<n;++i){const float an=float(i)*6.2831853f/float(n),x=o.x+std::cos(an)*r*far_[g]*squeeze,y=o.y+std::sin(an)*r*far_[g];p.d->PrimWriteVtx({x,y},uv,fade(col,a[g]*much*(near?cover.clear(x,y,z):1)));}
+        for(size_t g=0;g+1<R;++g)for(int i=0;i<n;++i){const int j=(i+1)%n,A=int(g)*n;for(int v:{A+i,A+j,A+n+j,A+i,A+n+j,A+n+i})p.d->PrimWriteIdx(ImDrawIdx(first+v));}}
+    // A crystal where the game draws none: six sides, a point at each end, turning.
+    void facets(const Vec3& at,float radius,uint32_t col,float much) const {
+        const double turn=p.t*.75+at[0]*.6+at[1]*.35;Vec3 q[8];for(int i=0;i<6;++i){const double a=turn+i*1.0471975512;q[i]={at[0]+radius*.62*std::cos(a),at[1]+radius*.62*std::sin(a),at[2]+radius*.12*(i%2?1:-1)};}
+        q[6]={at[0],at[1],at[2]+radius*1.25};q[7]={at[0],at[1],at[2]-radius*1.15};
+        const auto uv=ImGui::GetFontTexUvWhitePixel();for(int s=0;s<2;++s)for(int i=0;i<6;++i){const Vec3 &a=q[i],&b=q[(i+1)%6],&t=q[6+s];Vec3 u,v;for(size_t k=0;k<3;++k){u[k]=b[k]-a[k];v[k]=t[k]-a[k];}
+            Vec3 n{u[1]*v[2]-u[2]*v[1],u[2]*v[0]-u[0]*v[2],u[0]*v[1]-u[1]*v[0]};double l=std::sqrt(n[0]*n[0]+n[1]*n[1]+n[2]*n[2]);if(l<1e-9)continue;if(s)l=-l;for(auto& x:n)x/=l;
+            if((c.at[0]-a[0])*n[0]+(c.at[1]-a[1])*n[1]+(c.at[2]-a[2])*n[2]<=0)continue;                                 // its far side
+            const float shine=float(std::clamp(.35+.5*(n[0]*.35+n[1]*-.45+n[2]*.82)+.25*std::pow(std::max(0.,n[0]*std::cos(p.t*.4)+n[1]*std::sin(p.t*.4)),6),.12,1.));const ImU32 k=shine>.6f?mix(col|0xff000000,rgb(0xFFFFFF),(shine-.6f)*1.5f):mix(rgb(0x1A1408),col|0xff000000,shine/.6f);
+            const Vec3* e[3]={&a,&b,&t};p.d->PrimReserve(3,3);const auto first=ImDrawIdx(p.d->_VtxCurrentIdx);for(auto* x:e){const auto o=on(*x);p.d->PrimWriteVtx(o,uv,fade(k,much*cover.clear(o.x,o.y,depth(*x))));}for(int x=0;x<3;++x)p.d->PrimWriteIdx(ImDrawIdx(first+x));}}
+    void gem(const Gem& g) const {
+        Vec3 at=g.at;at[2]+=.07*std::sin(p.t*1.9+at[0]*.7+at[1]*.9);const double z=depth(at),away=std::sqrt(std::pow(at[0]-c.at[0],2)+std::pow(at[1]-c.at[1],2)+std::pow(at[2]-c.at[2],2));if(z<Near*2||away>GemsFar)return;
+        const auto o=on(at);if(o.x<-200||o.x>p.w+200||o.y<-200||o.y>p.h+200)return;
+        const double focal=p.w/2/std::tan(double(c.fov)*3.14159265358979/360);const float much=g.open*float(std::clamp((GemsFar-away)/90,0.,1.))*float(std::clamp((away-.6)/.8,0.,1.)),r=float(g.radius*focal/z);if(much<.01f)return;
+        if(g.crystal){
+            if(!g.drawn){if(r>3*p.k)facets(at,g.radius,g.color,much);}
+            // Its own light, and from afar a spark that can still be seen.
+            {static constexpr float F[4]={0,.3f,.65f,1},A[4]={.34f,.2f,.07f,0};rings(o,std::max(r*2.1f,9*p.k),z,g.color,F,A,much*(g.drawn?1.f:.8f));}
+            if(r<9*p.k){static constexpr float F[3]={0,.45f,1},A[3]={1,.85f,0};rings(o,std::max(r*.9f,2.6f*p.k),z,mix(g.color|0xff000000,rgb(0xFFFFFF),.45f),F,A,much);}
+            for(int i=0;i<2;++i){const double q=p.t*.8+at[0]*1.3+at[1]*.9+i*1.7,on_=std::pow(std::max(0.,std::sin(q*2.1)),10);if(on_<.02)continue;   // glints
+                const float sx=o.x+r*.55f*float(std::sin(q*5.3+i*2)),sy=o.y-r*(.2f+.6f*float(std::cos(q*3.1+i))),s=std::clamp(r*.55f,4*p.k,17*p.k)*float(on_);const float a=much*cover.clear(sx,sy,z);
+                for(int k=0;k<2;++k){const float dx=k?0:s,dy=k?s*1.35f:0,w=s*.13f;const ImVec2 v[4]={{sx-dx,sy-dy},{sx+(k?w:0),sy+(k?0:-w)},{sx+dx,sy+dy},{sx-(k?w:0),sy-(k?0:-w)}};p.d->AddConvexPolyFilled(v,4,fade(rgb(0xFFFDF4),a));}}
+            return;}
+        const float R=std::max(r,7*p.k)*(1+.03f*float(std::sin(p.t*2.6+at[0])));static constexpr float F[7]={0,.55f,.86f,.95f,1.f,1.05f,1.35f};const float A[7]={.12f,.09f,.22f,.75f,.95f,.42f,0};
+        rings(o,R,z,g.color,F,A,much);
+        if(R>16*p.k){const float a=much*cover.clear(o.x-R*.5f,o.y-R*.55f,z);p.d->PathArcTo(o,R*.8f,3.6f,4.35f,14);p.d->PathStroke(fade(rgb(0xFFFFFF),.55f*a),0,std::max(1.5f,R*.05f));}
+        // Its sign: in the bubble, or a small one under it where the thing itself is in there and near.
+        const float in=g.drawn?float(std::clamp((away-16)/8,0.,1.)):1,seen=much*cover.clear(o.x,o.y,z);
+        if(in>.01f&&R>9*p.k){const float s=std::clamp(R*1.05f/p.k,9.f,74.f);p.icon(g.icon,o.x+1.2f*p.k,o.y+1.6f*p.k,s,rgb(0x05080B,.5f*in*seen));p.icon(g.icon,o.x,o.y,s,fade(mix(g.color|0xff000000,rgb(0xFFFFFF),.55f),in*seen));}
+        if(in<.99f&&R>9*p.k){const float y=o.y+R*1.02f,a=(1-in)*much*cover.clear(o.x,y,z),b=std::clamp(R*.34f,11*p.k,17*p.k);p.d->AddCircleFilled({o.x,y},b,rgb(0x0D131A,.92f*a),24);p.d->AddCircle({o.x,y},b,fade(g.color,a),24,1.6f*p.k);p.icon(g.icon,o.x,y,b*1.15f/p.k,fade(g.color,a));}}
+    void pop(const Pop& q) const {
+        const float u=float((p.t-q.when)/PopSeconds);if(u<0||u>1)return;
+        const double z=depth(q.at);if(z<Near)return;const auto o=on(q.at);const float a=(1-u)*(1-u),e=1-(1-u)*(1-u),k=p.k,s=float(std::clamp(9/z,.35,1.3));
+        p.d->AddCircle(o,(16+92*e)*k*s,fade(q.color,.9f*a),48,(6*(1-u)+1)*k);p.d->AddCircle(o,(8+60*e)*k*s,fade(rgb(0xFFFFFF),.5f*a),40,(3*(1-u)+.6f)*k);
+        for(int i=0;i<9;++i){const float an=float(i)*.698f+float(q.at[0]);const float d0=(14+78*e)*k*s,d1=d0+(16*(1-u))*k*s;p.d->AddLine({o.x+std::cos(an)*d0,o.y+std::sin(an)*d0},{o.x+std::cos(an)*d1,o.y+std::sin(an)*d1},fade(q.color,a),2.2f*k);}
+        if(!q.text.empty())p.text(p.f.bold,25,o.x,std::clamp(o.y-(54+46*e)*k,70*k,p.h-220*k),fade(mix(q.color,Text,.55f),std::min(1.f,(1-u)*2.2f)),q.text,.5f,0,true);}
     void labels(const std::vector<Label>& all) const {
         struct At { const Label* l;ImVec2 q;double z;ImVec4 r; };std::vector<At> v;
         for(auto& l:all){const auto s=project(c,l.at,p.w,p.h);if(s[2]<Near||s[0]<-200||s[0]>p.w+200||s[1]<-100||s[1]>p.h+100)continue;v.push_back({&l,{float(s[0]),float(s[1])},s[2],{}});}
@@ -496,6 +537,15 @@ Fonts fonts(const std::string& folder){
     f.bold=load("seguisb.ttf");if(!f.bold)f.bold=f.text;
     f.icons=load("segmdl2.ttf");if(!f.icons)f.icons=load("SegoeIcons.ttf");if(!f.icons)f.icons=f.text;   // Windows 11's name for it
     return f;}
+// What he has of what he picked up, and how many crystals there are: a row of discs over the bottom of the picture, what is left of each running round it.
+void boons(const Pen& p,const std::vector<Boon>& all,bool higher){
+    static std::vector<Boon> last;const float in=p.ease("boons",all.empty()?0.f:1.f,9,0);if(!all.empty())last=all;if(in<.01f||last.empty())return;
+    const float k=p.k,R=25*k;std::vector<float> w;float W=0;for(auto& b:last){w.push_back(2*R+12*k+p.wide(p.f.bold,21,b.text)+18*k);W+=w.back()+10*k;}W-=10*k;
+    float x=(p.w-W)/2;const float y=p.h-(higher?262:158)*k+(1-in)*14*k;
+    for(size_t i=0;i<last.size();++i){const auto& b=last[i];const float beat=b.hurry?.55f+.45f*float(std::sin(p.t*8)):1;const ImVec2 o{x+R,y};
+        p.glass(x-3*k,y-R-3*k,w[i]+3*k,2*R+6*k,R+3*k,in);p.d->AddCircle(o,R-2*k,fade(rgb(0xCFE8F5,.18f),in),48,4*k);
+        const float part=std::clamp(b.part,0.f,1.f);if(part>.002f){p.d->PathArcTo(o,R-2*k,-1.5708f,-1.5708f+6.28318f*part,48);p.d->PathStroke(fade(b.color,in*beat),0,4*k);}
+        p.icon(b.icon,o.x,o.y,23,fade(b.color,in*beat));p.text(p.f.bold,21,x+2*R+10*k,y-14*k,fade(mix(b.color,Text,.6f),in),b.text);x+=w[i]+10*k;}}
 // While he plays: what he can do that the game never let him, on one line at the bottom, and over it how fast and how high his machine is.
 void deeds(Pen& p,const Scene& s){
     const float k=p.k,mid=p.w/2;static std::vector<std::pair<std::string,std::string>> keys;if(!s.keys.empty())keys=s.keys;
@@ -523,13 +573,14 @@ void drawn(Pen& p,const Scene& s,const Camera& c,float w,float h,const Fonts& f,
     speech(p,s.speech);if(s.speech.on||s.speech.alone)return;   // nothing else while somebody speaks to him
     if(!s.catalogue.open)song(p,s.song);
     if(s.play)for(auto& f:c.flames)world.flame(f);
-    if(s.play&&!s.catalogue.open){for(auto& l:s.lines)world.path(l);for(auto& r:s.rings)world.ring(r);auto names=s.labels;for(auto& r:s.racers)world.racer(r,names);world.labels(names);}   // the places of the job he plays (arena.h)
+    if(s.play&&!s.catalogue.open){for(auto& l:s.lines)world.path(l);for(auto& r:s.rings)world.ring(r);auto names=s.labels;for(auto& g:s.gems)world.gem(g);for(auto& r:s.racers)world.racer(r,names);world.labels(names);for(auto& q:s.pops)world.pop(q);}   // the places of the job he plays (arena.h)
     if(s.play)fire(p,s.fire);   // under the cards: they keep their colours
     if(s.score.on)score(p,s.score);
     if(s.play){run(p,s.run,s.hint.on);countdown(p,s.go);}
-    if(s.play){if(s.catalogue.open)catalogue(p,s);else{hint(p,s.hint,s.score.on||s.run.on);steps(p,s);deeds(p,s);wheel(p,s.wheel);}return;}   // not the editor
+    if(s.play){if(s.catalogue.open)catalogue(p,s);else{hint(p,s.hint,s.score.on||s.run.on);steps(p,s);deeds(p,s);boons(p,s.boons,s.gauge.on);wheel(p,s.wheel);}return;}   // not the editor
     for(auto& l:s.lines)world.path(l);
     for(auto& r:s.rings)world.ring(r);
+    for(auto& g:s.gems)world.gem(g);
     world.labels(s.labels);
     if(!s.waiting.empty()){const float k=p.k,W=p.wide(f.bold,22,s.waiting)+100*k,x=(w-W)/2,y=h/2-35*k;p.glass(x,y,W,70*k,35*k);for(int i=0;i<8;++i){const float a=float(i)*.7853982f;const float on=float(std::fmod(8-std::fmod(seconds*9,8.)+i,8.))/8;p.d->AddCircleFilled({x+38*k+std::cos(a)*13*k,y+35*k+std::sin(a)*13*k},2.6f*k,fade(Accent,.2f+.8f*on));}
         p.text(f.bold,22,x+68*k,y+19*k,Text,s.waiting);return;}

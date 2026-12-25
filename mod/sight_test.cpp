@@ -21,6 +21,9 @@ int main(){
     b.paint(s,2200);CHECK(s.rings[1].open[3]>.999f&&b.hidden()==0);
     b.look(eye,ray,2200+sight::ForgetMs+1);CHECK(b.size()==0);                                                                                            // nobody asks any more
     {overlay::Scene t;overlay::Line up;up.points={{0,80,0},{0,80,30}};t.lines={up};b.paint(t,9000);CHECK(t.lines[0].open.empty()&&b.size()==0);}
+    {   // something to pick up behind the wall: who plays does not see it, also not before anybody looked; who builds sees it faintly
+        sight::Board h;overlay::Scene t;overlay::Gem in,out;in.at={0,80,1.1};out.at={0,20,1.1};t.gems={in,out};wall=50;h.paint(t,1000,true);CHECK(t.gems[0].open==0&&t.gems[1].open==0);h.look(eye,ray,1000);h.paint(t,1010,true);CHECK(t.gems[0].open==0&&t.gems[1].open==1);
+        sight::Board k;k.paint(t,1000);k.look(eye,ray,1000);k.paint(t,1010);CHECK(t.gems[0].open==sight::Through&&t.gems[1].open==1);}
     if(!failures)std::puts("sight tests passed");
     return failures?1:0;
 }

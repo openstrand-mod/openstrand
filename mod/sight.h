@@ -15,10 +15,11 @@ constexpr double FromM=3.5,ShortM=2.0,FarM=450,LiftM=.6;         // a hit nearer
 constexpr unsigned Budget=12;constexpr uint64_t AgainMs=400,ForgetMs=3000;   // a ray over open country takes about 50 us: together under 1 ms a tick
 class Board {
 public:
-    float of(const Vec3& place,uint64_t now);                    // 1 in the open, down to Through behind something; not looked at yet: 1
+    float of(const Vec3& place,uint64_t now,float yet=1);        // 1 in the open, down to Through behind something; not looked at yet: `yet`
     // Whether anything is in the way, for the places asked for lately: the rays cast now.
     unsigned look(const Vec3& eye,const groundz::RayCast&,uint64_t now,unsigned budget=Budget);
-    void paint(overlay::Scene&,uint64_t now);                    // every ring's edge (of a fine one every second place, the ones between as their neighbours) and every line's points
+    // hides: something to pick up that is behind a hill or a house is not seen at all (who plays has to find it), else faintly (who builds).
+    void paint(overlay::Scene&,uint64_t now,bool hides=false);   // every ring's edge (of a fine one every second place, the ones between as their neighbours) and every line's points
     size_t size() const {return seen_.size();}
     size_t hidden() const;
 private:
