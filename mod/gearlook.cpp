@@ -164,6 +164,9 @@ bool isPodEntity(const discovery::Sampler& s,uint64_t entity){
     for(uint32_t i=0;i<n;++i){uint64_t c=0;if(q(s,array+8*i,c)&&c&&isVtable(s,c,PodVtable))return true;}
     return false;
 }
+std::optional<uint64_t> stressAt(const discovery::Sampler& s,uint64_t porter){
+    uint64_t params=0,owner=0;if(!porter||!q(s,porter+PorterParams,params)||!params||!isVtable(s,params,ParamsVtable)||!q(s,params+ComponentOwner,owner)||owner!=porter)return std::nullopt;
+    return params+ParamStress;}
 std::optional<Bb> readBb(const discovery::Sampler& s,uint64_t porter){
     uint64_t params=0,inv=0,owner=0,pod=0;float stress=0,max=0;uint8_t black=0;
     if(!q(s,porter+PorterParams,params)||!params||!isVtable(s,params,ParamsVtable)||!q(s,params+ComponentOwner,owner)||owner!=porter)return std::nullopt;

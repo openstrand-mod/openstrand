@@ -182,6 +182,7 @@ int main(){
         m.put<uint32_t>(pod+mod::gear::ComponentCount,1);m.put(pod+mod::gear::ComponentArray,arr);m.put(arr,comp);m.put(comp,Image+PodVtable);
         m.put<float>(params+ParamStress,37.f);m.put<float>(params+ParamMax,100.f);
         auto b=readBb(m.sampler,porter);CHECK(b&&b->pct==35&&b->flags==FlagPod);   // 37 percent, in steps of 5
+        CHECK(stressAt(m.sampler,porter)==params+ParamStress&&!stressAt(m.sampler,porter+8)&&!stressAt(m.sampler,0));
         m.put<float>(params+ParamStress,38.f);CHECK(readBb(m.sampler,porter)->pct==40);
         m.put<float>(params+ParamStress,250.f);CHECK(readBb(m.sampler,porter)->pct==100);
         m.put<float>(params+ParamStress,-3.f);CHECK(readBb(m.sampler,porter)->pct==0);

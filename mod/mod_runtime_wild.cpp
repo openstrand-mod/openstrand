@@ -12,6 +12,7 @@
 #include "gamelayout.h"
 #include "godmode.h"
 #include "icons.h"
+#include "gearlook.h"
 #include "leap.h"
 #include "strandbot.h"
 #include "rig.h"
@@ -60,7 +61,7 @@ struct Runtime::Wild {
     mod::leap::In press,asked;uint64_t pressUntil=0;mod::machine::Hands hands;uint64_t handsUntil=0;uint64_t traceUntil=0,tracedAt=0;double top=0;
     std::string cannon;std::array<double,3> cannonAt{};uint64_t loadedAt=0,firedAt=0,standsUntil=0,lightUntil=0;double fell=0;uint64_t safeParams=0;uint32_t safeBits=0;int safePins=-1;std::array<std::array<double,3>,2> muzzle{};   // the cannon he lies in; the last shot: its mouth and which way
     bool pushed=false;                          // his vehicle has jets for a while (picks.h)
-    mod::strandbot::Bot swinger;uint64_t swingUntil=0;bool jumpWas=false,wants=false,hung=false,strandTold=false;unsigned swung=0;std::optional<mod::leap::Vec3> mark;uint64_t markAt=0;   // the strand: the jump key was held, and is held for one; he has hung on one before; what one would hold on to now
+    mod::strandbot::Bot swinger;uint64_t swingUntil=0,upUntil=0;std::optional<float> baby;bool jumpWas=false,wants=false,hung=false,strandTold=false;unsigned swung=0;std::optional<mod::leap::Vec3> mark;uint64_t markAt=0;   // the strand: the jump key was held, and is held for one; he has hung on one before; what one would hold on to now
     std::string job;uint64_t drives=0;            // whose forces and powers these are (a run's digest and number, "" none); the job's vehicle whose machine is on
     uint64_t padAt=0,gainedAt=0;bool leapt=false,flew=false;      // when a controller was last used; when he got what he has now; he has done it once: no more words about it
     uint64_t frameAt=0;std::string said;bool inWell=false;unsigned away=0;   // away: frames he is not where the flight has him
@@ -105,6 +106,11 @@ void Runtime::wildSafe(uint64_t porter,bool on){
         const uint32_t miss=gm::Held&~p->flags;if(!miss)return;
         w.safeBits|=miss;const uint32_t f=p->flags|gm::Held;liveWrite(p->params+gm::FlagWord,&f,4);}
     else{if(p->params==w.safeParams&&!godmode.isOn()){const uint32_t f=p->flags&~w.safeBits;if(f!=p->flags)liveWrite(p->params+gm::FlagWord,&f,4);}w.safeBits=0;}}
+// A flight is no reason for his BB to be upset (it would be poisoned after some of them): its stress does not rise while he is in the air or has just come down.
+void Runtime::wildBaby(uint64_t porter,bool on){
+    auto& w=*wild;if(!on){w.baby.reset();return;}
+    const auto at=sampler&&liveWriteReady()?mod::gearlook::stressAt(*sampler,porter):std::nullopt;float is=0;if(!at||!sampler->read(*at,&is,4)||!std::isfinite(is)||is<0){w.baby.reset();return;}
+    if(!w.baby||is<=*w.baby)w.baby=is;else liveWrite(*at,&*w.baby,4);}
 void Runtime::wildWorld(std::optional<float> factor){
     if(!wildReady()||!liveWriteReady())return;
 #if defined(_WIN32) && !defined(MOD_FAKE_NETWORK)
@@ -166,7 +172,7 @@ void Runtime::wildStep(){
     auto& w=*wild;const uint64_t us=mod::nowUs();const double dt=w.frameAt&&us>w.frameAt?std::min(.1,double(us-w.frameAt)/1e6):0;w.frameAt=us;const uint64_t now=mod::nowMs();
     if(beastSits()){const auto me=anchorNow();if(me.entity&&!inEvent){w.porter=me.entity;wildSafe(me.entity,true);}return;}   // he sits on a monster, or is it: its strikes, its tar and whoever shoots at it do not reach him
     const bool shield=picksGive(mod::pickkinds::Id::Shield)>0;   // nothing hurts him for a while
-    if(!shield&&!w.can&&!w.held&&!w.lightUntil&&w.fields.empty()&&!w.parts.parts&&w.want.nothing()&&!w.weight&&!w.weighed&&!w.safeBits&&w.works.empty()&&w.stride==1&&now>=w.traceUntil)return;
+    if(!shield&&!w.can&&!w.held&&!w.lightUntil&&w.job.empty()&&w.fields.empty()&&!w.parts.parts&&w.want.nothing()&&!w.weight&&!w.weighed&&!w.safeBits&&w.works.empty()&&w.stride==1&&now>=w.traceUntil)return;
     const auto anchor=anchorNow();
     if(!anchor.entity)return;   // a load, or not to be read just now: what was changed is given back when he is there again, or went with his world
     if(w.porter&&w.porter!=anchor.entity){w.held=false;w.weighed=0;w.leaper.stop();w.safeBits=0;w.works.clear();w.drawn.clear();w.machine.reset();w.vehicle=0;w.carriers.clear();}   // another world: nothing to give back
@@ -245,6 +251,8 @@ void Runtime::wildStep(){
     // His weight on his own feet: the place's, or what the lab says.
     if(!w.held&&w.lightUntil&&now>=w.lightUntil)w.lightUntil=0;
     wildSafe(anchor.entity,w.held||w.lightUntil||shield);
+    {const auto low=!w.held&&world.ground?world.ground(sam[0],sam[1],sam[2]+.5):std::nullopt;if(w.held||!low||sam[2]-*low>1.2)w.upUntil=now+1500;}   // in the air: a fall of his own as well
+    wildBaby(anchor.entity,now<w.upUntil);
     if(w.held||w.lightUntil){const double high=wildFall(anchor.entity,w.held?w.leaper.at():sam);w.fell=std::max(w.fell,high);}
     if(o.landed||(w.lightUntil&&now+20>=w.lightUntil)){const auto p=mod::godmode::porter(*sampler,anchor.entity);std::ostringstream t;t<<"WILD the game counted a fall of "<<w.fell<<" m; flags "<<std::hex<<(p?p->flags:0)<<std::dec<<", blood "<<(p?p->blood:-1)<<"\n";note(t.str().c_str());if(!o.landed)w.fell=0;}
     if(w.held||w.lightUntil)wildWeight(anchor.entity,0.f);

@@ -126,6 +126,7 @@ std::vector<Var> lightVars(const Light&);
 std::optional<Piece> readPiece(const discovery::Sampler&,uint64_t entity,uint8_t index);
 bool isPodEntity(const discovery::Sampler&,uint64_t entity);   // a component of the entity is a DSBBPodComponent
 std::optional<Bb> readBb(const discovery::Sampler&,uint64_t porter);
+std::optional<uint64_t> stressAt(const discovery::Sampler&,uint64_t porter);   // where his BB's stress is kept, a float; nullopt: he is not to be read
 // The porter's own pieces (gear::wornSources) in the order of the set that goes with them, and his BB.
 Looks read(const discovery::Sampler&,const std::vector<uint64_t>& sources,uint64_t porter);
 // The variation resources reachable from entities this game already holds, by id: the applied variation components' resources

@@ -371,6 +371,11 @@ unsigned camerasOf(const Job& j){unsigned n=0;for(auto& o:j.objects)n+=o.camera;
 std::vector<const Object*> opening(const Job& j){
     std::set<std::string> shown;for(auto& t:j.triggers)for(auto& a:t.actions)if(a.kind==ActionKind::Show)shown.insert(a.object);
     std::vector<const Object*> v;for(auto& o:j.objects)if(o.camera&&!shown.count(o.id))v.push_back(&o);return v;}
+std::optional<Point> looksTo(const Job& j){
+    if(auto p=firstGoal(j))return p;
+    Point m{};double n=0;for(auto& o:j.objects){const bool stands=!o.structure.empty();if((!stands&&o.force.empty())||route::ground(o.spawn.at,j.start.at)>400)continue;const double k=stands?standingRadius(o.structure):4;m.x+=o.spawn.at.x*k;m.y+=o.spawn.at.y*k;m.z+=o.spawn.at.z*k;n+=k;}   // the larger the more
+    if(n<=0)return std::nullopt;
+    m={m.x/n,m.y/n,m.z/n};return route::ground(m,j.start.at)>1.5?std::optional<Point>(m):std::nullopt;}
 std::optional<Point> firstGoal(const Job& j){
     const auto cp=[&](const std::string& id)->std::optional<Point>{for(auto& c:j.checkpoints)if(c.id==id)return middle(c);return std::nullopt;};
     const auto area=[&](const std::string& id)->std::optional<Point>{for(auto& a:j.areas)if(a.id==id)return middle(a);return std::nullopt;};

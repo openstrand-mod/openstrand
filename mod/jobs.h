@@ -247,6 +247,7 @@ int pickIndex(const Job&,const std::string& id);   // which of its things to pic
 std::vector<picks::Thing> thingsOf(const Job&,Mode);   // all of them, as whoever plays it like that finds them
 bool sendsBack(const Job&);unsigned camerasOf(const Job&);std::vector<const Object*> opening(const Job&);   // its cameras; those that nothing shows: they are seen by whoever comes to the start
 std::optional<Point> firstGoal(const Job&);                 // where whoever stands at its start has to go first; nullopt: nowhere in particular
+std::optional<Point> looksTo(const Job&);                   // where he looks as it begins: there, else to the middle of what stands in it; nullopt: there is nothing
 const Object* personOf(const Job&,const std::string& id);   // nullptr: nobody of that name
 int personIndex(const Job&,const std::string& id);          // which of its people, from 0; -1 nobody
 const Objective* bringOf(const Job&,const std::string& person);   // the objective that wants them somewhere; nullptr: none

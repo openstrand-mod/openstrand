@@ -25,7 +25,7 @@ std::optional<Vec3> Leaper::aim(const Vec3& sam,const In& in,const Tune& t,const
     // (There has to be a way under it: on the face of a wall he would only swing against it.)
     for(const auto& round:{std::array<double,5>{0,12,-12,26,-26},{42,-42,60,-60,60}})for(double up:{24.,34.,44.,54.,64.,74.})for(double aside:round)if(const auto p=holds(aside,up-in.pitch)){
         const auto d=from(body,*p);if(d[2]<=len(d)*std::sin(Over*Rad))continue;
-        const double r=std::hypot(d[0],d[1]);const auto h=field::heading(in.yaw,0);const Vec3 way=r>.5?Vec3{d[0]/r,d[1]/r,0}:h;if(!w.hit(body,on(body,way,r+8)))return p;}
+        const double r=std::hypot(d[0],d[1]);const auto h=field::heading(in.yaw,0);const Vec3 way=r>.5?Vec3{d[0]/r,d[1]/r,0}:h;const Vec3 over{body[0],body[1],body[2]+2.5};if(!w.hit(over,on(over,way,r+8)))return p;}   // (rocks and grass are no wall)
 #endif
     return low;}
 double pitchOf(const In& in){return std::clamp(42+in.pitch*.8,18.,82.);}

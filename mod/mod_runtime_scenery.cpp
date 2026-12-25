@@ -45,8 +45,9 @@ namespace mod_runtime {
                     wants.push_back(mod::scenery::want("in the hand/"+std::to_string(n++),k,{flyAim.at.x+o.at.x,flyAim.at.z+o.at.z,flyAim.at.y+o.at.y},o.yaw,o.lift,o.tilt,true));const auto i=o.options.find("shine");shines(k,i==o.options.end()?std::string():i->second);}}
             if(shows&&(mod::creator::together(flyHand->item())||mod::creator::whole(flyHand->item()))){   // a whole scene or job: the scenery in it
                 const auto look=mod::flycam::forward(flycamView);const double h=std::atan2(double(look[0]),double(look[1]))*180/3.14159265358979;size_t n=0;
+                if(now>=sceneryRaise.first+400)sceneryRaise={now,flyRaise(flyHand->item(),flyAim.at,h)};
                 for(auto& part:mod::creator::parts(flyHand->item()))if(const auto* k=mod::scenerykinds::find(part.what)){auto on=mod::creator::spot(part,flyAim.at,h);
-                    auto& low=sceneryLows[n];if(now>=low.first+200||!low.first){const auto g=part.level?mod::groundz::Ground{}:floorUnder(on.x,on.z,on.y);low={now,g.found?double(g.z)-flyAim.at.y:0};}
+                    auto& low=sceneryLows[n];if(now>=low.first+200||!low.first){const auto g=part.level?mod::groundz::Ground{}:floorUnder(on.x,on.z,on.y);low={now,g.found?double(g.z)-flyAim.at.y:part.level?sceneryRaise.second:0};}
                     wants.push_back(mod::scenery::want("in the hand/"+std::to_string(n++),*k,{on.x,on.z,flyAim.at.y+low.second},float(mod::creator::facing(part,h)),part.lift,0,true));shines(*k,"");}}
             if(shows)if(const auto* k=mod::scenerykinds::find(flyHand->held())){
                 const auto& p=flyAim.at;const float yaw=float(mod::flyedit::Hand::facing(flyAim));

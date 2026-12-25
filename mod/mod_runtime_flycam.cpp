@@ -491,7 +491,7 @@ bool flycamAllowed(Runtime& r){return r.inWorldNow()&&!(r.cache.local.flags&(ds:
         if(to==FlyReturn::Play){flyResume=flycamView;if(flyGuide){flyGuide->plays(flyReturnFrom);flySteps(flyReturnFrom);}
             const auto& at=editor->dryStart();flycamSamT.position={at.x,at.z,at.y};flycamSamAt=flycamSamT.position;
             // He looks where he has to go first.
-            if(const auto goal=mod::jobs::firstGoal(editor->draft());goal&&mod::route::ground(*goal,at)>.5)yaw=std::atan2(goal->x-at.x,goal->z-at.z);
+            if(const auto goal=mod::jobs::looksTo(editor->draft());goal&&mod::route::ground(*goal,at)>.5)yaw=std::atan2(goal->x-at.x,goal->z-at.z);
             flycamSamT.rotation=mod::puppet::turned(yaw);}
         const auto& p=flycamSamT.position;
         const bool farAway=std::hypot(p[0]-flycamView.at[0],p[1]-flycamView.at[1])>FlyNearMetres;
@@ -536,9 +536,9 @@ bool flycamAllowed(Runtime& r){return r.inWorldNow()&&!(r.cache.local.flags&(ds:
         const auto look=mod::flycam::forward(flycamView);const double h=std::atan2(double(look[0]),double(look[1]))*180/3.14159265358979;std::vector<std::string> made;unsigned refused=0;
         auto run=[&](const std::string& l){const auto r=editor->apply(l,{},now);note(("STRANDBOX "+routeJson(l)+": "+routeJson(r.line)+"\n").c_str());refused+=!r.ok;};
         const bool any=id=="start:surprise",had=editor->things().size()>1;
-        editor->apply("batch begin",{},now);
+        editor->apply("batch begin",{},now);const double up=flyRaise(id,at,h);
         for(auto& p:mod::creator::parts(id)){
-            if(!p.what.empty()){auto on=mod::creator::spot(p,at,h);const auto g=p.level?mod::groundz::Ground{}:floorUnder(on.x,on.z,at.y);if(g.found)on.y=g.z;
+            if(!p.what.empty()){auto on=mod::creator::spot(p,at,h);const auto g=p.level?mod::groundz::Ground{}:floorUnder(on.x,on.z,at.y);if(g.found)on.y=g.z;else if(p.level)on.y+=up;
                 for(auto& l:mod::creator::lines(p,on,h))run(l);made.push_back(editor->selected().empty()?std::string():editor->selected().front());
                 if(!p.level&&!g.found&&!made.back().empty()){if(flyAfloatOf!=editor->draftSerial())flyAfloat.clear();flyAfloatOf=editor->draftSerial();   // no ground there yet: flyLand
                     for(auto& o:editor->things())if(o.id==made.back())flyAfloat.push_back({o.id,o.at});}}
@@ -548,6 +548,12 @@ bool flycamAllowed(Runtime& r){return r.inWorldNow()&&!(r.cache.local.flags&(ds:
         editor->apply("batch end",{},now);if(any){mod::creator::deal(uint32_t(now));if(!had&&!refused){flyBelow.reset();flyLook(true);}}   // another one the next time; and all of it to look at, M goes back down
         const auto* k=mod::creator::find(id);flySay=refused?"Some of it could not be placed here":(any?"\""+editor->draft().name+"\"":k?k->name:id)+(mod::creator::together(id)?" placed: turn it, move it, or place another":" placed: change anything, or press play");flyGood=!refused;flySaidAt=now;flySayUntil=now+5000;
     }
+    // How much higher everything of it has to stand that is level with the place aimed at, or the land would stick out of its floors: on a slope the highest of it counts.
+    double Runtime::flyRaise(const std::string& id,const mod::flyedit::Point& at,double heading){
+        double up=0;for(auto& p:mod::creator::parts(id))if(const auto* k=p.level?mod::scenerykinds::find(p.what):nullptr){
+            const auto on=mod::creator::spot(p,at,heading);const double a=mod::creator::facing(p,heading)*3.14159265358979/180,c=std::cos(a),s=std::sin(a),top=at.y+p.lift*.1+k->h*.1;
+            for(int i=0;i<5;++i){const double x=i<4?(i&1?.45:-.45)*k->w*.1:0,z=i<4?(i&2?.45:-.45)*k->d*.1:0;const auto g=floorUnder(on.x+x*c+z*s,on.z-x*s+z*c,at.y);if(g.found)up=std::max(up,double(g.z)+.25-top);}}
+        return std::min(up,8.);}
     // What a ready job set down where the ground was not loaded (one is 600 m long) stands on it as soon as he is near, flying or trying the job.
     void Runtime::flyLand(uint64_t now){
         if(flyAfloat.empty()||now<flyAfloatAt+700)return;flyAfloatAt=now;

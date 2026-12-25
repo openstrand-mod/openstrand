@@ -1962,6 +1962,7 @@ void people(){namespace personkinds=mod::personkinds;
      auto step=[&](double x0,double x1){for(int i=0;i<4;++i){ms+=100;Out o[2];for(int k=0;k<2;++k){Sample s;s.ms=ms;s.vitals=Vitals::Ok;s.flagsKnown=true;s.at={k?x1:x0,10,0};r[size_t(k)].feed(s,o[k]);}for(int k=0;k<2;++k){for(auto& e:o[k].send){Out x;r[size_t(1-k)].remote(e,x);for(auto& q:x.shots)seen[1-k].push_back(q);}for(auto& q:o[k].shots)seen[k].push_back(q);}}};
      step(0,0);CHECK(seen[0].empty());step(50,0);CHECK((seen[0]==std::vector<std::string>{"k1","k2"})&&seen[1].empty());step(0,0);step(50,0);CHECK(seen[0].size()==2);step(0,50);CHECK(seen[1].size()==2);}   // each of them, once
     // Where to look at the start: the first goal, not the start itself.
+    {Job k;k.start.at={0,0,0};CHECK(!looksTo(k));Object o;o.id="o1";o.structure=std::string(mod::scenerykinds::Prefix)+"mnmd_road_b006_c002";o.spawn.at={30,0,10};k.objects={o};CHECK(!firstGoal(k)&&looksTo(k)&&looksTo(k)->x==30);o.spawn.at={900,0,0};k.objects.push_back(o);CHECK(looksTo(k)->x==30);}   // nowhere to go: he looks at what stands there
     {CHECK(std::fabs(firstGoal(*j)->x-3)<1e-9);const auto far=must(with(R"({"talk":"p1"},{"reach":["c1"]})",R"({"reach":["c1"]})"));CHECK(firstGoal(far)&&firstGoal(far)->x==500);}
 }
 // People who walk (walkkinds.h): what a document may say of them, whether they can ever get where they have to, who leads them, and what follows once they are there.
