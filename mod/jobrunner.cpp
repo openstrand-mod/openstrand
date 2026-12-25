@@ -232,7 +232,9 @@ void Glue::signal(const SignalIn& n,uint64_t now){
         else{e.seq=0;e.kind=bc::jobField(n.target)==3?jobs::EventKind::Finished:jobs::EventKind::Failed;e.arg=0xffff;}
         if(jobs::racing(runner_->mode()))standing(n.source,e.kind,e.seq,e.arg,now);
         if(runner_->isLate()&&eventsIn_<40)log_.push_back("JOB hears of player "+std::to_string(n.source)+": event "+std::to_string(unsigned(e.kind))+" "+std::to_string(e.arg)+" seq "+std::to_string(e.seq)+"\n");
-        ++eventsIn_;jobs::Out o;runner_->remote(e,o);pending_.push_back(std::move(o));return;}
+        ++eventsIn_;
+        if(e.kind==jobs::EventKind::Lead)history_.erase(std::remove_if(history_.begin(),history_.end(),[&](const jobs::TeamEvent& x){return x.kind==e.kind&&(x.arg&63)==(e.arg&63);}),history_.end());   // what he said of them is over: whoever joins later hears it from the other one
+        jobs::Out o;runner_->remote(e,o);pending_.push_back(std::move(o));return;}
     default:return;}
 }
 static_assert(bc::JobEventKindLast==jobs::EventKindLast,"the server passes on every event a job has");

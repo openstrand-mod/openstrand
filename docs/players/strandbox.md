@@ -207,13 +207,13 @@ Under **Walks** you choose what somebody does with their legs. While they are ch
 
 - **Walks about**: here and there around their place, no further than **How far** says, with a rest now and then.
 - **Walks a route**: from point to point. Choosing it sets a first point ahead of them; move it, and add more with **Patrol point** from the shelf **Enemies** while they are chosen. **At the end of it** they go round again, back the same way, or stay there.
-- **Comes along**: with whoever talked to them, so they need something to say. They go where that player went, round the same corners. Turn round to them and press **J** (Y on a controller) and they wait there; press it again and they come on. Another player can take them over.
+- **Comes along**: with whoever talked to them, so they need something to say. They go where that player went, round the same corners. Turn round to them and press **J** (Y on a controller) and they wait there; press it again and they come on. Another player can take them over. Drive up to them with a truck or a trike and they ride along: beside you, on the roof, behind you. They get out when you do.
 - **Sets out** says when it begins: at the start, once somebody has heard them out, or with one of the answers. So a guide leads the way once you have said that you are ready.
 - **Waits for you** makes a guide of somebody who was sent along a route: they stop when whoever sent them falls behind, go on when that one is near again, and hurry when you run close behind them.
 - **Has to get to** makes it part of the job: it is done only once they are at the delivery point, or at the checkpoint you choose. The marker shows where that is, and leads back to whoever was left behind.
 - **When**: with **They are there**, what you link them with happens once they have come to that place, or to the end of their route.
 
-They get up before they go, turn to whoever talks to them, step aside for you, and walk around a crate, a rock or a cliff that is in their way; through a wall only when there is no way round. Drive, fly or leap away from somebody who comes along, and they catch up once you take your time again.
+They get up before they go, turn to whoever talks to them, step aside for you, and walk around a crate, a rock or a cliff that is in their way; through a wall only when there is no way round. Leave somebody who comes along behind, and they catch up once you take your time again.
 
 **Carries a light** gives anybody a light of their own, in seven colours, which goes with them. At night it is the one thing to follow.
 

@@ -162,8 +162,8 @@ def write_jobs():
             tmp = folder / 'jobmatch.tmp'; tmp.write_text(json.dumps(doc)); tmp.replace(folder / (name + '.dsjob.json'))
 
 
-def goto(slot, dx, dy, up=16):
-    ds(slot, 'cmd', 'puppet.ride', 'goto', f'{X + dx:g}', f'{Y + dy:g}', f'{Z + up:g}')
+def goto(slot, dx, dy, up=16, yaw=None):
+    ds(slot, 'cmd', 'puppet.ride', 'goto', f'{X + dx:g}', f'{Y + dy:g}', f'{Z + up:g}', *([] if yaw is None else [f'{yaw:g}']))
 
 
 def both(pattern, seconds, marks=(0, 0, 0)):
@@ -697,9 +697,9 @@ def people():
     time.sleep(3); check('gone_with_the_job', bool(both(r'^PEOPLE 0 of 0 shown|^PEOPLE CHARACTER removed', 10, at_)))
 
 
-def stand(s, dx, dy):
+def stand(s, dx, dy, yaw=None):
     """On the ground there, whatever its height: a height of one's own ends under a hill."""
-    m = len(log(s)); ds(s, 'cmd', 'puppet.cargo', 'groundz', f'{X + dx:.2f}', f'{Y + dy:.2f}'); got = until(lambda: re.findall(r'^GROUNDZ \S+ \S+ (-?[\d.]+)', log(s)[m:], re.M), 5); goto(s, dx, dy, float(got[-1]) - Z + .4 if got else .6)
+    m = len(log(s)); ds(s, 'cmd', 'puppet.cargo', 'groundz', f'{X + dx:.2f}', f'{Y + dy:.2f}'); got = until(lambda: re.findall(r'^GROUNDZ \S+ \S+ (-?[\d.]+)', log(s)[m:], re.M), 5); goto(s, dx, dy, float(got[-1]) - Z + .4 if got else .6, yaw)
 
 
 def folk(s, who):
@@ -719,8 +719,8 @@ def walkers():
     check('they_come_along', bool(said(0, r'^PEOPLE p1 was heard out, answer 1', 5, at_[0]))); time.sleep(1.2); live.pictures('walkers-up'); time.sleep(3); note('up')
     check('with_s0_in_both', bool(until(lambda: folk(0, 'p1')[4] and folk(0, 'p1')[4] == folk(1, 'p1')[4], 5))); stand(0, 4, -30); time.sleep(12); note('led by s0'); live.pictures('walkers-led'); check('behind_s0_in_both', all(folk(s, 'p1')[1] < Y - 24 for s in (0, 1)) and apart('p1') < 3)
     # The other one takes them over, and brings them home.
-    lx, ly = folk(1, 'p1')[:2]; stand(1, lx - X + .6, ly - Y - 1.2); time.sleep(6); at_ = marks(); ds(1, 'pad', 'key J 150'); check('s1_takes_over', bool(said(1, r'^PEOPLE p1 comes along', 6, at_[1]))); check('with_s1_in_both', bool(until(lambda: folk(0, 'p1')[4] and folk(0, 'p1')[4] == folk(1, 'p1')[4], 5)))
-    ds(1, 'pad', 'key J 150'); time.sleep(1); stand(1, 0, -44); time.sleep(8); note('told to wait'); live.pictures('walkers-wait'); at_ = marks(); stand(1, *[a - b for a, b in zip(folk(1, 'p1')[:2], (X - .6, Y + 1.2))]); time.sleep(5); ds(1, 'pad', 'key J 150'); said(1, r'^PEOPLE p1 comes along', 6, at_[1])
+    lx, ly = folk(1, 'p1')[:2]; stand(1, lx - X + .6, ly - Y - 1.2, 334); time.sleep(6); at_ = marks(); ds(1, 'pad', 'key J 150'); check('s1_takes_over', bool(said(1, r'^PEOPLE p1 comes along', 6, at_[1]))); check('with_s1_in_both', bool(until(lambda: folk(0, 'p1')[4] and folk(0, 'p1')[4] == folk(1, 'p1')[4], 5)))
+    ds(1, 'pad', 'key J 150'); time.sleep(1); stand(1, 0, -44); time.sleep(8); note('told to wait'); live.pictures('walkers-wait'); at_ = marks(); stand(1, *[a - b for a, b in zip(folk(1, 'p1')[:2], (X - .6, Y + 1.2))], 334); time.sleep(5); ds(1, 'pad', 'key J 150'); said(1, r'^PEOPLE p1 comes along', 6, at_[1])
     stand(1, 0, -55); check('walkers_done_in_both', bool(both(r'^JOB state running -> finished', 40, m))); time.sleep(1); note('there'); live.pictures('walkers-done'); check('told_both', all(re.search(r'^JOB Home, both of you', log(s)[m[s]:], re.M) for s in (0, 1))); check('said_once', sum(len(re.findall(r'^PEOPLE p1 is there', log(s)[m[s]:], re.M)) for s in (0, 1)) == 1)
     report['walkers'] = [re.findall(r'^(?:PEOPLE (?!CHARACTER)|JOB (?:state|result|Home)).*$', log(s)[m[s]:], re.M)[-40:] for s in (0, 1)]
     for s in (0, 1): ds(s, 'cmd', 'puppet.job', 'abandon')

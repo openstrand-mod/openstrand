@@ -1850,7 +1850,8 @@ void Runner::talked(const std::string& id,unsigned answer,Out& out){
 void Runner::walksOn(unsigned n,unsigned answer,uint64_t player){
     int at=-1;const Object* o=nullptr;for(auto& x:job_.objects)if(!x.person.empty()&&++at==int(n))o=&x;
     if(!o||!o->walks.any()||(o->walks.as!="along"&&!o->walks.told)||(o->walks.answer&&o->walks.answer!=answer))return;
-    auto& w=walkers_[n];if(!w.out){w.out=true;w.since=state_==State::Running||state_==State::Suspended?lastMs_:0;}
+    auto& w=walkers_[n];if(w.out&&o->walks.as=="along")return;                          // with whom they go by now is said by Lead, in whatever order one hears of it
+    if(!w.out){w.out=true;w.since=state_==State::Running||state_==State::Suspended?lastMs_:0;}
     w.with=player;w.waits=false;}
 void Runner::whereabouts(const std::string& id,const Point& at){if(const int n=personIndex(job_,id);n>=0)folk_[unsigned(n)]=at;}
 Point Runner::folkAt(const Object& p) const {const auto i=folk_.find(unsigned(personIndex(job_,p.id)));return i==folk_.end()?p.spawn.at:i->second;}

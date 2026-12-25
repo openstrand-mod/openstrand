@@ -756,10 +756,10 @@ int main(){
       assert(say("answer2","")&&g().answer<=1&&d.valid()&&go("set setsout -1")&&!g().told&&!g().guides&&!go("set guides 1")&&d.valid());
       // With him: to the end, when the job has one; nothing of the route is left.
       assert(go("put finish 500 10 0")&&go("sel "+p)&&go("set setsout 1")&&go("set bring none")&&go("set walks along")&&g().as=="along"&&g().answer==1&&!g().told&&g().pace=="walk"&&d.draft().paths.empty()&&scenejob::mustGet(d.draft(),p)=="finish"&&d.valid()&&!go("set pace run")&&!go("set setsout -1"));
-      assert(say("answer1","")&&!g().answer&&d.valid()&&say("say1","")&&!g().any()&&scenejob::mustGet(d.draft(),p).empty()&&d.valid());   // nobody can tell them any more: they stay
+      assert(say("answer1","")&&!g().answer&&d.valid()&&!say("say1","")&&g().as=="along"&&go("set walks no")&&say("say1","")&&!g().any()&&scenejob::mustGet(d.draft(),p).empty()&&d.valid());   // what they are told to go with stays as long as they go
       for(auto& t:d.draft().triggers)assert(t.when.kind!=W::Arrived);
       {bool still=false;for(auto& t:d.draft().triggers)for(auto& a:t.actions)still|=a.object==m;assert(still);}                            // and who came then is near him again
-      assert(go("undo")&&g().as=="along"&&go("set walks no")&&!g().any()&&d.valid());
+      assert(go("undo")&&go("undo")&&g().as=="along"&&go("set walks no")&&!g().any()&&d.valid());
       // Taken off the shelf again, one of his own walks no route it does not have.
       assert(go("set walks route")&&go("set walks about")&&d.draft().paths.empty()&&go("set walks route")&&d.draft().paths.size()==1&&go("del")&&d.draft().paths.empty()&&d.valid());}
      // A match made from the air: zones to hold, weather, the hour, the rules. Points come back out of the document as they went in.

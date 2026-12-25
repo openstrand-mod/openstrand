@@ -1004,7 +1004,7 @@ std::optional<Result> Editor::settingEdit(const std::vector<std::string>& w,uint
                     std::string why;o->walks={};if(scenejob::patrol(j,id,to,&why).empty())return refuse(why);for(auto& x:j.objects)if(x.id==id)o=&x;}
                 else{o->walks={};if(value!="no")o->walks.as=value;if(!path.empty())scenejob::dropRoute(j,path);}
                 auto& now=o->walks;if(now.any()){o->lift=0;if(now.as!="along")now.pace=pace;if(was&&speaks){now.told=now.as!="along";now.answer=answer;now.guides=now.told&&now.as=="route";}}
-                if(now.as=="along"&&j.finish&&scenejob::mustGet(j,id).empty())scenejob::setMustGet(j,id,"finish");
+                if(now.as=="along"&&managed_&&!jobs::pointsOf(j)&&j.finish&&scenejob::mustGet(j,id).empty())scenejob::setMustGet(j,id,"finish");
                 const auto as=now.as;scenejob::prune(j,nullptr);scenejob::comeBack(j,draft_);if(j.triggers.size()>jobs::TriggersMax)return refuse("this job is full");
                 said=as.empty()?"they stay here":as=="about"?"they walk about":as=="route"?"they walk to that point and back: move it, or place more":"they come along with whoever talked to them";}
             else if(!g.any())return refuse("they stay where they are");
@@ -1227,19 +1227,21 @@ std::optional<Result> Editor::sceneEdit(const std::vector<std::string>& w,uint64
         const auto keep=selected_;jobs::Job j=draft_;
         if(const auto* p=person();p&&!field_.empty()&&fieldOf_==p->id){                       // a person's words: with none the line is gone
             const std::string f=field_,id=p->id;field_.clear();const auto n=[&](const char* k)->size_t{const std::string s=k;return f.rfind(s,0)==0?size_t(std::max(0,std::atoi(f.c_str()+s.size()))):0;};
-            jobs::Object* o=nullptr;for(auto& x:j.objects)if(x.id==id)o=&x;
+            jobs::Object* o=nullptr;for(auto& x:j.objects)if(x.id==id)o=&x;bool goes=false;   // goes: with the answer that is gone they were sent off
             const auto put=[&](std::vector<std::string>& l,size_t at,size_t most){if(at<=l.size()){if(t.empty())l.erase(l.begin()+long(at)-1);else l[at-1]=t;}else if(!t.empty()&&l.size()<most)l.push_back(t);};
             if(f=="call")o->talk.call=t;else if(f=="then"){if(!scenejob::setMessage(j,heeded(id),t))return refuse("give them something to say first");}
             else if(const size_t a=n("say")){
-                if(t.empty()&&o->talk.lines.size()==1&&a==1){for(auto& x:j.triggers)if(x.when.kind==jobs::WhenKind::Talk&&x.when.ref==id)return refuse("give them something to say first");}   // something hangs on it
+                if(t.empty()&&o->talk.lines.size()==1&&a==1){
+                    if(o->walks.told||o->walks.as=="along")return refuse("give them something to say first");   // it is what they are told to go with
+                    for(auto& x:j.triggers)if(x.when.kind==jobs::WhenKind::Talk&&x.when.ref==id)return refuse("give them something to say first");}   // something hangs on it
                 put(o->talk.lines,a,personkinds::LinesMax);if(o->talk.lines.empty())o->talk.answers.clear();}
-            else if(const size_t b=n("answer")){if(o->talk.lines.empty())return refuse("give them something to say first");
+            else if(const size_t b=n("answer")){goes=t.empty()&&o->walks.answer==b;if(o->talk.lines.empty())return refuse("give them something to say first");
                 // An answer that is gone takes what hangs on it with it, and those after it move up with theirs.
                 if(t.empty()&&b<=o->talk.answers.size()){const auto up=[&](jobs::When& w){if(w.kind!=jobs::WhenKind::Talk||w.ref!=id||!w.answer)return;if(w.answer==b)w.answer=unsigned(personkinds::AnswersMax)+1;else if(w.answer>b)--w.answer;};for(auto& x:j.triggers){up(x.when);for(auto& y:x.also)up(y);}
                     if(auto& go=o->walks.answer;go==b)go=0;else if(go>b)--go;}
                 put(o->talk.answers,b,personkinds::AnswersMax);}
             scenejob::prune(j,nullptr);scenejob::comeBack(j,draft_);if(j.triggers.size()>jobs::TriggersMax)return refuse("this job is full");
-            remember();draft_=j;changed();selected_=keep;return done(t.empty()?"no text":f=="call"?"they call: "+t:f=="then"?"message: "+t:f[0]=='s'?"they say: "+t:"an answer: "+t);}
+            remember();draft_=j;changed();selected_=keep;return done(goes?"they set out once they were heard out":t.empty()?"no text":f=="call"?"they call: "+t:f=="then"?"message: "+t:f[0]=='s'?"they say: "+t:"an answer: "+t);}
         if(field_=="then"&&!keep.empty()&&fieldOf_==keep.front()&&jobs::pickIndex(j,keep.front())>=0){if(!scenejob::setMessage(j,keep.front(),t))return refuse("at most 500 things happen in a job");field_.clear();remember();draft_=j;changed();selected_=keep;return done(t.empty()?"no message":"message: "+t);}
         if(!keep.empty())for(auto& x:j.objects)if(x.id==keep.front()&&!x.sign.text.empty()){if(signkinds::lines(t).empty())return refuse("a sign says something");x.sign.text=t;remember();draft_=j;changed();selected_=keep;return done("the sign says: "+t);}
         if(field_=="words"&&!keep.empty()&&fieldOf_==keep.front()&&now.most==shotkinds::TextMax){for(auto& x:j.objects)if(x.id==keep.front()&&x.camera)x.shot.text=t;field_.clear();remember();draft_=j;changed();selected_=keep;return done(t.empty()?"no text":"under the picture: "+t);}
