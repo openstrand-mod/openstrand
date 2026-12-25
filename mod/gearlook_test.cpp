@@ -183,6 +183,13 @@ int main(){
         m.put<float>(params+ParamStress,37.f);m.put<float>(params+ParamMax,100.f);
         auto b=readBb(m.sampler,porter);CHECK(b&&b->pct==35&&b->flags==FlagPod);   // 37 percent, in steps of 5
         CHECK(stressAt(m.sampler,porter)==params+ParamStress&&!stressAt(m.sampler,porter+8)&&!stressAt(m.sampler,0));
+        {   // what upsets it: the landing, a gazer; not what soothes it, nor what is over
+            const uint64_t list=params+0x9000;m.put<int32_t>(params+ParamWorries,0);auto w=worries(m.sampler,porter);CHECK(w.lock==params+ParamWorryLock&&w.all.empty());
+            auto one=[&](int i,int32_t kind,uint8_t soothes,float rate,float left){const uint64_t e=list+uint64_t(i)*WorryBytes;m.put<int32_t>(e,kind);m.put<uint8_t>(e+WorrySoothes,soothes);m.put<float>(e+WorryRate,rate);m.put<float>(e+WorryLeft,left);};
+            one(0,WorryDeed,0,2.5f,4.f);one(1,7,1,3.f,9.f);one(2,1,0,1.f,2.f);one(3,WorryDeed,0,2.f,0.f);m.put(params+ParamWorryList,list);m.put<int32_t>(params+ParamWorries,4);w=worries(m.sampler,porter);
+            CHECK(w.all.size()==2&&w.all[0].kind==WorryDeed&&w.all[0].at==list+WorryLeft&&w.all[0].rate==2.5f&&w.all[0].left==4.f&&w.all[1].kind==1&&w.all[1].at==list+2*WorryBytes+WorryLeft);
+            m.put<int32_t>(params+ParamWorries,4000);CHECK(!worries(m.sampler,porter).lock);m.put<int32_t>(params+ParamWorries,-1);CHECK(!worries(m.sampler,porter).lock&&!worries(m.sampler,porter+8).lock);
+            m.put<int32_t>(params+ParamWorries,3);m.put<uint64_t>(params+ParamWorryList,0);CHECK(!worries(m.sampler,porter).lock);}
         m.put<float>(params+ParamStress,38.f);CHECK(readBb(m.sampler,porter)->pct==40);
         m.put<float>(params+ParamStress,250.f);CHECK(readBb(m.sampler,porter)->pct==100);
         m.put<float>(params+ParamStress,-3.f);CHECK(readBb(m.sampler,porter)->pct==0);

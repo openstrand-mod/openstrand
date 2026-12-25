@@ -1970,6 +1970,9 @@ Up with the lift|and do not look down
 Do not touch|the ground
 KEEP OUT
 Climb in|and take aim
+Climb in|and land on deck
+Leap, press again|and hold on
+Walk beside it
 Stay in the light
 at most 100 signs
 What the sign says

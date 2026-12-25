@@ -28,7 +28,7 @@ Everyone in a group needs this version, and a server of your own has to be updat
 
 ### Fixed
 
-- Leaps drove the BB to autotoxemia: a flight leaves it calm now.
+- Leaps drove the BB to autotoxemia: a single landing upset it for forty seconds. A flight leaves it calm now.
 - The far parts of a ready job longer than a few hundred metres floated or sank where the ground was not loaded yet.
 - After a loading screen that keeps the world (back to Sam from far away while building, a long jump) the MULEs of a job stayed in the game's memory, and the log grew by two lines a frame.
 - Whoever stood on a piece that ran into a hillside was left in the ground.

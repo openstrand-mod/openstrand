@@ -127,6 +127,12 @@ std::optional<Piece> readPiece(const discovery::Sampler&,uint64_t entity,uint8_t
 bool isPodEntity(const discovery::Sampler&,uint64_t entity);   // a component of the entity is a DSBBPodComponent
 std::optional<Bb> readBb(const discovery::Sampler&,uint64_t porter);
 std::optional<uint64_t> stressAt(const discovery::Sampler&,uint64_t porter);   // where his BB's stress is kept, a float; nullopt: he is not to be read
+// What upsets it just now: each adds so much a second for so long. The game keeps a list of them beside the stress (0x2789c20 puts one in, 0x27f54c0 goes through them in every frame, both under the lock
+// beside it), with what soothes it in the same list. A hard landing or a stumble is one of the first kind and lasts for seconds.
+constexpr uint64_t ParamWorries=0x4340,ParamWorryList=0x4348,ParamWorryLock=0x4360,WorryBytes=0x20,WorrySoothes=4,WorryRate=0x14,WorryLeft=0x1c;constexpr int32_t WorryDeed=0,WorriesMost=64;
+struct Worry { uint64_t at=0;int32_t kind=0;float rate=0,left=0; };            // at: where the seconds it has left are kept, a float
+struct Worries { uint64_t lock=0;std::vector<Worry> all; };                 // lock: of the list, 0 when it is not to be read
+Worries worries(const discovery::Sampler&,uint64_t porter);
 // The porter's own pieces (gear::wornSources) in the order of the set that goes with them, and his BB.
 Looks read(const discovery::Sampler&,const std::vector<uint64_t>& sources,uint64_t porter);
 // The variation resources reachable from entities this game already holds, by id: the applied variation components' resources

@@ -167,6 +167,16 @@ bool isPodEntity(const discovery::Sampler& s,uint64_t entity){
 std::optional<uint64_t> stressAt(const discovery::Sampler& s,uint64_t porter){
     uint64_t params=0,owner=0;if(!porter||!q(s,porter+PorterParams,params)||!params||!isVtable(s,params,ParamsVtable)||!q(s,params+ComponentOwner,owner)||owner!=porter)return std::nullopt;
     return params+ParamStress;}
+Worries worries(const discovery::Sampler& s,uint64_t porter){
+    Worries w;const auto stress=stressAt(s,porter);if(!stress)return w;
+    const uint64_t params=*stress-ParamStress;int32_t n=0;uint64_t list=0;
+    if(!s.read(params+ParamWorries,&n,4)||n<0||n>WorriesMost)return w;
+    if(n&&(!q(s,params+ParamWorryList,list)||!list))return w;
+    w.lock=params+ParamWorryLock;
+    for(int32_t i=0;i<n;++i){const uint64_t e=list+uint64_t(i)*WorryBytes;uint8_t soothes=1;Worry x;x.at=e+WorryLeft;
+        if(!s.read(e,&x.kind,4)||!s.read(e+WorrySoothes,&soothes,1)||!s.read(e+WorryRate,&x.rate,4)||!s.read(e+WorryLeft,&x.left,4)){w.lock=0;w.all.clear();return w;}
+        if(!soothes&&x.left>0)w.all.push_back(x);}
+    return w;}
 std::optional<Bb> readBb(const discovery::Sampler& s,uint64_t porter){
     uint64_t params=0,inv=0,owner=0,pod=0;float stress=0,max=0;uint8_t black=0;
     if(!q(s,porter+PorterParams,params)||!params||!isVtable(s,params,ParamsVtable)||!q(s,params+ComponentOwner,owner)||owner!=porter)return std::nullopt;

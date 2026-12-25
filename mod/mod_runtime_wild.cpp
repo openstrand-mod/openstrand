@@ -110,7 +110,15 @@ void Runtime::wildSafe(uint64_t porter,bool on){
 void Runtime::wildBaby(uint64_t porter,bool on){
     auto& w=*wild;if(!on){w.baby.reset();return;}
     const auto at=sampler&&liveWriteReady()?mod::gearlook::stressAt(*sampler,porter):std::nullopt;float is=0;if(!at||!sampler->read(*at,&is,4)||!std::isfinite(is)||is<0){w.baby.reset();return;}
-    if(!w.baby||is<=*w.baby)w.baby=is;else liveWrite(*at,&*w.baby,4);}
+    if(!w.baby||is<=*w.baby)w.baby=is;else liveWrite(*at,&*w.baby,4);
+    // To the game his landing is a fall, and what comes of that goes on for seconds after it (live 2026-12-26): it is over before it counts. What else is about, a gazer, stays.
+#if defined(_WIN32) && !defined(MOD_FAKE_NETWORK)
+    if(const auto seen=mod::gearlook::worries(*sampler,porter);seen.lock&&!seen.all.empty()&&TryAcquireSRWLockExclusive(reinterpret_cast<PSRWLOCK>(seen.lock))){
+        const float none=0;for(auto& q:mod::gearlook::worries(*sampler,porter).all)if(q.kind==mod::gearlook::WorryDeed){liveWrite(q.at,&none,4);noteLimited("wild-baby",3000,"WILD the BB is spared "+std::to_string(q.rate)+" a second for "+std::to_string(q.left)+" s");}
+            else noteLimited("wild-baby-"+std::to_string(q.kind),10000,"WILD something else upsets the BB: kind "+std::to_string(q.kind)+", "+std::to_string(q.rate)+" a second for "+std::to_string(q.left)+" s");
+        ReleaseSRWLockExclusive(reinterpret_cast<PSRWLOCK>(seen.lock));}
+#endif
+}
 void Runtime::wildWorld(std::optional<float> factor){
     if(!wildReady()||!liveWriteReady())return;
 #if defined(_WIN32) && !defined(MOD_FAKE_NETWORK)
@@ -265,7 +273,8 @@ void Runtime::wildStep(){
     if(w.held||w.lightUntil)wildWeight(anchor.entity,0.f);
     else if(w.weight)wildWeight(anchor.entity,w.weight);else if(pull.weight!=1)wildWeight(anchor.entity,float(pull.weight));else if(w.weighed)wildWeight(anchor.entity,std::nullopt);
     if(now<w.traceUntil&&now>=w.tracedAt+100){w.tracedAt=now;std::ostringstream t;t<<std::fixed<<std::setprecision(2)<<"WILD sam "<<sam[0]<<" "<<sam[1]<<" "<<sam[2]<<" phase "<<int(w.leaper.phase())<<" at "<<w.leaper.at()[0]<<" "<<w.leaper.at()[1]<<" "<<w.leaper.at()[2]<<" held "<<w.held
-            <<" mover "<<(passengerApi.state?int(passengerApi.state(anchor.entity)):-1)<<" weight "<<pull.weight<<"\n";note(t.str().c_str());}
+            <<" mover "<<(passengerApi.state?int(passengerApi.state(anchor.entity)):-1)<<" weight "<<pull.weight;
+        {const auto at_=mod::gearlook::stressAt(*sampler,anchor.entity);float is=-1;if(at_)sampler->read(*at_,&is,4);t<<" baby "<<std::setprecision(4)<<is<<" held "<<(w.baby?1:0)<<"\n";}note(t.str().c_str());}
 }
 void Runtime::wildDrive(double dt,uint64_t now){
     auto& w=*wild;if(!driveReady()||!driveApi->own||!driveApi->setOwn||!liveWriteReady())return;

@@ -1021,7 +1021,7 @@ In order of player value and dependency; each step makes the steps after it test
 
 ## Summary
 
-Counts per status, as of 2026-12-25: 236 items. 92 have a matrix row on today's
+Counts per status, as of 2026-12-26: 236 items. 92 have a matrix row on today's
 reads (36 of them need job files the matrix writes first); 19 more have a proposed row that waits for a read, and
 SB-PLACE-003 one that waits for its feature.
 
