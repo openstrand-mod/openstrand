@@ -2187,6 +2187,13 @@ rival-test: build/rival-test
 	./build/rival-test
 .PHONY: rival-test
 test: rival-test
+# A route as something large goes along it (track.h).
+build/track-test: track_test.cpp track.h ../common/test_support.h | build
+	$(CXX) $(FLAGS) track_test.cpp -o $@
+track-test: build/track-test
+	./build/track-test
+.PHONY: track-test
+test: track-test
 # Portals: in at the one, out at the other (portals.h).
 build/portals-test: portals_test.cpp portals.h ../common/test_support.h | build
 	$(CXX) $(FLAGS) portals_test.cpp -o $@

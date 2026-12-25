@@ -76,7 +76,7 @@ The card at the top left says whether the job can be played and, if not, what is
 | Ruins, Buildings, Camps, Things, Nature | The game's own scenery, more than 3,000 pieces on 69 cards. The piece in your hand is seen where it would stand; **Left** and **Right** (D-pad) go through the others of the same card |
 | Pick-ups | Crystals to collect, and what makes somebody quicker, larger or unhurt for a while: see [things to pick up](#things-to-pick-up) |
 | Statues | Figures of the people of the story and of the BTs, crystals, helmets, a helicopter and a house of blue light. **Size** makes each as small as a toy or up to 100 m high. Nothing touches them: you walk through |
-| Forces | Places that pull, push and throw: see [the wild things](#the-wild-things) |
+| Forces | Places that pull, push and throw, and portals: see [the wild things](#the-wild-things) |
 | Weather, Songs | Timefall, a storm, a clear sky; the game's own songs. Stay on one to hear it. Placed, a song is a zone: whoever walks in hears it. A checkpoint and the start of the job can have one too |
 | Moving | Platforms, lifts, gates, beams that sweep: see [scenery that moves](#scenery-that-moves) |
 | Light | Dawn, evening, night, pitch dark, the red of an alarm and more: see [the light](#the-light) |
@@ -119,6 +119,18 @@ A match in which players shoot each other. **Shoot-out** on the shelf **Begin wi
 - **Nobody is told where the others are:** the names and marks of the other side are not shown while it lasts.
 
 A knock-out is no death: no voidout, no Seam, nothing lost. Who may play it is up to the server: **Hostile mode** has to be allowed in its rules. Whoever finds such a job in **F11** reads that players shoot each other in it before they join. Nobody can hurt you outside of one.
+
+### Catching each other, and hide and seek
+
+A match without weapons, for two players or twenty. **Catch me** and **Hide and seek** on the shelf **Begin with** are whole ones; **They catch each other** in the settings of a job makes one of any other.
+
+- **Whoever starts the job catches first**, once the others have had their **Head start**. A touch is enough.
+- **One at a time:** whoever is caught catches next, and the other one is free again. **It spreads:** whoever is caught catches too, and it is over when nobody is free any more.
+- **Every second in which you are free is a point.** The most points win.
+- Whoever catches goes about in a red light. After being caught you catch nobody for three seconds, so run.
+- **Hide and seek:** nobody sees the names of the others, over their heads or on the display, and whoever seeks waits in the dark until the head start is over. The card at the top says how near the nearest of them is once it is less than 60 m.
+
+Leaps, strands, portals and things that make you quicker go well with it. Buildings, ruins and evening light are good to hide in.
 
 ### Crates to steal
 
@@ -256,6 +268,10 @@ Jobs where the usual rules of the world do not hold. Each of these is a thing yo
 | Updraft, Slipstream | Air that carries everyone up, or along |
 | Launch pad | Throws whoever steps on it, up to 1,000 m. The arc shows where to |
 | Cannon | Climb in, look where you want to go, and press the jump button |
+| Portal | Place two: whoever goes into the one comes out of the other, on foot, in the air or at the wheel, as fast as before |
+
+**Portals** find each other: the second one you place leads to the first and back, and both have the same colour. **Leads to** in their settings links them otherwise, one way only if you like; a grey one leads nowhere. **Tilt** 90° lays one on the ground: whoever falls into it is shot out of the one that stands on the cliff.
+**Speed** sends them on quicker than they came, up to five times. A truck needs one of 4 m. Two far apart are for land that is loaded: within about 500 m of each other.
 
 **Vehicles** have more settings than the way they are parked: **Jets** (held with the booster; the push ends at 1,600 km/h, where the land does not load any faster), **Wings** that fold out at a press (fast enough, it flies; pull back to take off), **Hovers** for a cushion of air, **Wheels** up to eight times as
 large, up to 20 **Wagons** behind it, and **Changes shape**: **M** (left stick pressed) goes from one of these to the next while you drive.
@@ -266,6 +282,8 @@ large, up to 20 **Wagons** behind it, and **Changes shape**: **M** (left stick p
 |---|---|
 | Leaps | Hold the jump button, look where you want to go and let go: you leap up to 1,000 m. The arc shows where you land. Nobody is hurt by a fall. Pressed again as you land, you bound on, further each time |
 | Leaps in the air, Gliding | So many more leaps before you land; the jump button held on the way down glides |
+| Strand | Press the jump button once more in the air and hold it: a strand holds on to what you look at, as far away as you set, and pulls you there. A small ring shows where it would hold. From something over your head you swing; **W** and **S** take you up and down it. Let go, and you fly on |
+| Shoving | Everyone can throw whoever stands before them as far as you set, with the key for a blow (**V**, Y on a controller). It hurts nobody |
 | Everyone's size | Tiny, small, large or giant, with a view and steps to match |
 | One of them is a giant | Whoever starts the job, three, five or eight times as large. Anyone under those feet is thrown, and loses blood in a race |
 | Tar | **The ground is tar:** after a wait, all bare ground; rocks, buildings and what you placed are safe. **It rises:** higher and higher from a level you choose. **It comes after you:** from the start over the land. Whoever it has for a moment is out |
