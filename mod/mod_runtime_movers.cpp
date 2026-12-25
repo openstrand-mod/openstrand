@@ -85,6 +85,13 @@ std::string Runtime::moversUnder(const std::array<double,3>& p){
     const auto ray=rays();const auto h=ray?ray({p[0],p[1],p[2]+.5},{p[0],p[1],p[2]-.6},mod::groundz::WalkLayer):std::nullopt;const mod::groundz::Hit* top=nullptr;if(h)for(auto& x:*h)if(!top||x.at[2]>top->at[2])top=&x;
     if(top)for(auto& [id,m]:movers->all)if(m.has(top->body))return id;
     return {};}
+// The moving piece that a strand holds on to there, "" none.
+std::string Runtime::moversMet(const std::array<double,3>& from,const std::array<double,3>& at){
+    if(!movers||movers->all.empty())return {};
+    const double x=at[0]-from[0],y=at[1]-from[1],z=at[2]-from[2],l=std::sqrt(x*x+y*y+z*z),k=l>.1?(l+.4)/l:0;const auto ray=rays();const auto h=ray&&k>0?ray(from,{from[0]+x*k,from[1]+y*k,from[2]+z*k},mod::groundz::WalkLayer):std::nullopt;
+    const mod::groundz::Hit* best=nullptr;double least=.6;if(h)for(auto& q:*h){const double d=std::sqrt((q.at[0]-at[0])*(q.at[0]-at[0])+(q.at[1]-at[1])*(q.at[1]-at[1])+(q.at[2]-at[2])*(q.at[2]-at[2]));if(d<least){least=d;best=&q;}}
+    if(best)for(auto& [id,m]:movers->all)if(m.has(best->body))return id;
+    return {};}
 const mod::puppet::Transform* Runtime::moversIs(const std::string& id) const {if(!movers)return nullptr;const auto i=movers->all.find(id);return i==movers->all.end()||!i->second.entity?nullptr:&i->second.is;}
 void Runtime::moversFrame(){
     if(!movers||movers->all.empty()||!scenerySet||!sampler)return;

@@ -42,7 +42,7 @@ constexpr uint64_t LodFar=0x80,LodParts=0x88,LodList=0x90,LodPart=0x20,LodFrom=0
 constexpr uint64_t MarkGroundFn=0x1d71960,AiManager=game::AIManagerGame::Slot,AiManagerVtable=0x3f24178,NavBuilder=0x30,NavBuilderVtable=0x3c0f360,NavTypes=0x130;
 constexpr double MarkMetres=200,MarkMost=1000;                                 // one call's box at most; a larger piece than this is no piece
 constexpr uint32_t NoTouch=0x7f;                                               // the layer the game itself gives an invisible one's bodies
-constexpr uint64_t SetVisibleFn=0x2361e90;                                     // (entity, whether it is seen): with it its bodies go to NoTouch, or get their own layer back
+constexpr uint64_t ShowPartsFn=0x22e9040,ShowParts=0x22e8840;                  // (entity, whether its meshes are drawn): hidden, its bodies go to NoTouch; the first holds the entity's lock around the second. The entity's own SetVisible does nothing to one that was filled this way (live sh2)
 constexpr const char* EmptyPath="ds/entities/gimmick/pe_dynamic_prefab";
 constexpr const char* EmptyUuid="18763fa727ce4e719a3cfa58993b4a76";
 using gamefile::parseUuid;

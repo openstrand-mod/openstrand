@@ -50,6 +50,6 @@ Whoever joins later hears the last such event. The objective `{"escort": "o3"}` 
 
 ## Not done
 
-- A strand to something that moves stays where that was. Enemies and thrown things do not go through portals, and nothing is seen of the other side.
+- Enemies and thrown things do not go through portals, and nothing is seen of the other side.
 - Nobody is asked whether he agrees to be caught when his own game saw it otherwise: the game of whoever catches decides.
 - Two portals far apart (over about 500 m) may lead to land that is not loaded yet.

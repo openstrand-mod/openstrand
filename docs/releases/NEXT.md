@@ -1,0 +1,57 @@
+# OpenStrand v0.10.0 (alpha)
+
+Release notes for OpenStrand v0.10.0: portals, strands to swing on, catching each other, and things that go along a route. For players and
+testers. Install, join and reporting instructions are in
+[Testing OpenStrand](https://github.com/openstrand-mod/openstrand/blob/main/docs/players/testers.md); the full list of changes is in the
+[changelog](https://github.com/openstrand-mod/openstrand/blob/main/CHANGELOG.md).
+
+Requirements: DEATH STRANDING DIRECTOR'S CUT on Steam (build 13300582), on the Epic Games Store (the same game version) or,
+experimental, from the Xbox app / PC Game Pass (1.4.1961.0), and 64-bit Windows 10 or 11.
+
+## Updating
+
+Close the game and the launcher, run the new `OpenStrand-Setup.exe` and choose **Update**. Co-op saves, settings and
+keys are kept. Everyone in a group needs this version, and a server of your own has to be updated too.
+
+## Downloads
+
+| File | Description |
+|---|---|
+| `OpenStrand-Setup.exe` (+ `.sha256`) | Single-file Setup installer. Not code-signed; in Windows SmartScreen choose **More info**, then **Run anyway**. |
+| `openstrand-v0.10.0.zip` (+ `.sha256`) | Portable zip for manual install (run `openstrand.exe` from the extracted folder). |
+
+## New: other ways to get about
+
+All of it is built with **F6**, and for each there is a ready job in the catalogue under **Begin with**: choose one, press **Ctrl** and **Enter**, and you are in it.
+
+- **Portals.** Place two rings: whoever goes into the one comes out of the other, as fast as they went in, on foot or at the wheel. One that lies on the ground and one in a wall turn a fall into a shot across the plain. Ready job: **The short way**.
+- **Strands.** Leap, press the jump key once more in the air and hold it: a strand holds on to what hangs over your way, and you swing. Let go on the way up and catch the next one. Ready job: **On a strand**.
+- **Shoving.** Everybody can throw whoever stands before them, as far as the job says. It hurts nobody. Ready job: **Off the island**, a piece of road in a sea of tar.
+
+## New: catching each other
+
+- **Catch me.** Whoever starts it catches, the others run, and every second in which you are free is a point. Either whoever is caught catches next, or they catch too and the last one who is free wins.
+- **Hide and seek.** Half a minute to hide in the ruins, while the one who seeks waits in the dark. Nobody sees where the others are. Whoever is found looks too.
+
+## New: along a route
+
+Any piece of the scenery can go along a route you draw, over hills and round bends, and whoever stands on it goes with it.
+
+- **A ferry, a train, a freighter in the sky.** They are ready on the shelf **Moving**. The freighter is 240 m long, and you can walk about on its deck. Ready job: **The sky freighter**.
+- **Big Blue.** An old truck that only rolls while one of you walks beside it, and never while an enemy does. Three camps lie on its way. Your own piece can do the same: **Only with somebody near** in its settings.
+
+## Better
+
+- A flight no longer upsets your BB: leaps, strands and portals leave it calm.
+- A ready job that is longer than a few hundred metres stands on the ground all the way: far lamps could float or sink. On a slope its floors no longer disappear in the hill.
+- After some loading screens the MULEs of a job stayed behind, and the log grew without end. They are given back now.
+
+The rest is in the [changelog](https://github.com/openstrand-mod/openstrand/blob/main/CHANGELOG.md).
+
+## Known issues
+
+- All of this was tested with one and two copies of the game on one PC. Tell us what breaks with more players.
+- Jobs with any of it need this version: they do not start in an older one.
+- The new parts were not tested on the Epic Games Store and Xbox app versions. On Xbox there is no building from the air.
+- The cards and the building screens are drawn over the game. If they do not show, the picture flickers or the game stops at the start,
+  turn off **Drawing over the game** in the launcher (**Settings**, **Group settings**, **Show every setting**) and tell us your graphics card and whether HDR is on.

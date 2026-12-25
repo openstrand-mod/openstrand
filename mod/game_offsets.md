@@ -16638,6 +16638,8 @@ fences stood in an open field near Lake Knot, solid, were moved and went away ag
 - **It ignores a part's own place.** 117 of the listed pieces have a part shifted from the piece's middle (bunkers, large ruins, the distribution center). The mod goes through the prefab in the same
   order (its meshes are `StaticMeshInstance`, `DSStaticMeshInstance` or `AnimatedStaticMeshInstance`; the counts agreed with the entity's for all 362 pieces compared) and puts those right: a mesh with `0x1e0b020` and its slot `+0x68`, a body with its slot `+0xb0`.
 - **Moving and removing.** `0x235a010(entity, transform, 0, 0)` moves all of it, also 60 times a second. Removing the entity takes the meshes and bodies out (`0x22e82a0`).
+- **Solid but not seen.** `0x22e9040(entity, 0)` (the entity's lock at `+0x288` around `0x22e8840`) takes flag `0x100` off every mesh (`mesh+0x88`) and out of the picture (`0x1c6b0e0(mesh+0x60)`), and puts the bodies on
+  layer `0x7f`; given their own layers back they are met as before. The entity's `SetVisible` (`0x2361e90`) only turns its own flag: the meshes of an entity filled as above stay (live 2026-12-25).
 - **Seen but not solid.** The game's own way for an invisible one (`0x22e8840`): each body's slot `+0x68` with layer `0x7f`, and its own layer again later. Taking a body out of the physics world instead
   would crash when the entity goes: the removal does not look whether it is there.
 - **Enemies and placed pieces.** The game builds the ground its enemies walk on while it runs, in tiles of 12.8 m near Sam and near enemies, from every solid body in the physics world. A tile built before a piece came

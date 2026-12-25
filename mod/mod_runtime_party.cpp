@@ -28,7 +28,7 @@ struct Runtime::Party {
     std::optional<V3> was;uint64_t wasAt=0,entity=0,restsUntil=0,flashAt=0;uint32_t flash=0;V3 speed{};unsigned passed=0;
     struct Car { uint64_t entity=0;uint8_t kind=0;V3 to{};std::array<float,3> v{};uint64_t until=0,there=0; };std::optional<Car> car;
     bool key=false;uint64_t shovedAt=0,flewAt=0,since=0,foesAt=0;unsigned shoves=0;                              // shoving: his key, when he last did it; since: when he could, for the words that say so
-    struct Rope { uint16_t word=mod::shove::NoStrand;V3 to{}; };std::map<uint64_t,Rope> ropes;std::vector<mod::overlay::Cord> cords;
+    struct Rope { uint16_t word=mod::shove::NoStrand;V3 to{};std::string on;mod::puppet::Transform rel; };std::map<uint64_t,Rope> ropes;std::vector<mod::overlay::Cord> cords;
 };
 // Whether he may be moved now: not in a scene, a load, the air of a flight or somebody's vehicle.
 bool Runtime::partyMay(uint64_t now){return inWorldNow()&&!inEvent&&!flyEditing&&!filmOn()&&!talkView()&&!beastSits()&&!rider.riding()&&!jobBack.left(now);}
@@ -119,7 +119,9 @@ std::vector<mod::overlay::Cord> Runtime::partyCords(){
     for(auto& [id,word]:jobGlue->strands()){auto& r=p.ropes[id];const auto* s=shownOf(id);if(word==mod::shove::NoStrand||!s||!s->visible){r.word=mod::shove::NoStrand;continue;}
         V3 from=mod::puppet::fromState(s->render.state.position,s->render.state.yaw).position;from[2]+=Chest;
         if(r.word!=word){const auto [yaw,up]=mod::shove::strandWay(word);const auto h=mod::field::heading(yaw,up);const double most=std::max(20u,run->job().powers.strand);r.word=word;r.to={from[0]+h[0]*most,from[1]+h[1]*most,from[2]+h[2]*most};
-            if(ray)if(const auto hits=ray(from,r.to,mod::groundz::WalkLayer))for(auto& q:*hits)if(apart(from,q.at)<apart(from,r.to)&&apart(from,q.at)>2)r.to=q.at;}
+            if(ray)if(const auto hits=ray(from,r.to,mod::groundz::WalkLayer))for(auto& q:*hits)if(apart(from,q.at)<apart(from,r.to)&&apart(from,q.at)>2)r.to=q.at;
+            r.on=moversMet(from,r.to);mod::puppet::Transform t;t.position=r.to;t.rotation=mod::puppet::turned(0);if(const auto* is=r.on.empty()?nullptr:moversIs(r.on))r.rel=mod::motion::on(*is,t);}
+        if(const auto* is=r.on.empty()?nullptr:moversIs(r.on))r.to=mod::motion::from(*is,r.rel).position;
         mod::overlay::Cord c;c.from=from;c.to=r.to;v.push_back(c);}
     return v;}
 bool Runtime::partyPaint(mod::overlay::Scene& scene,std::string& key){

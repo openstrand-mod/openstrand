@@ -3,6 +3,37 @@
 User-visible changes in each OpenStrand release, newest first. For players and server hosts. Feature-by-feature
 verification status is in [STATUS.md](STATUS.md).
 
+## Unreleased (v0.10.0, alpha)
+
+Everyone in a group needs this version, and a server of your own has to be updated too.
+
+### New: other ways to get about
+
+- **Portals.** Two rings that belong together: in at the one, out at the other, as fast as you went in, on foot, in the air or at the wheel. **Leads to** links them otherwise: one way only, or three in a ring. [How to build with them](docs/players/strandbox.md).
+- **Strands to swing on.** The jump key once more in the air, held: a strand holds on to what you look at and pulls you there, or to what hangs over your way, and you swing. A small ring shows where it would hold.
+- **Shoving.** In a job that has it everybody can throw whoever stands before them. It hurts nobody.
+- New ready jobs: **The short way**, **On a strand**, **Off the island**.
+
+### New: catching each other
+
+- **They catch each other**, among the rules of a job for whoever plays against the others: one at a time, or it spreads. Every second in which one is free is a point. With a head start, and as **hide and seek**: no names, and whoever seeks waits in the dark.
+- New ready jobs: **Catch me**, **Hide and seek**.
+
+### New: scenery along a route
+
+- **Any piece goes along a route you draw**: once, there and back, or round and round, alone, several as one, or each by itself like the cars of a train. On the ground it goes over the land between the points.
+- **Only with somebody near**: it goes on while one of you is beside it and stands while an enemy is. **Has to get there** makes it a goal of the job.
+- **Ferry**, **Train** and **Freighter in the sky** on the shelf **Moving**. The freighter can be walked about on.
+- New ready jobs: **Big Blue**, **The sky freighter**.
+
+### Fixed
+
+- Leaps drove the BB to autotoxemia: a flight leaves it calm now.
+- The far parts of a ready job longer than a few hundred metres floated or sank where the ground was not loaded yet.
+- After a loading screen that keeps the world (back to Sam from far away while building, a long jump) the MULEs of a job stayed in the game's memory, and the log grew by two lines a frame.
+- Whoever stood on a piece that ran into a hillside was left in the ground.
+- In a talk with somebody who sits against a wall the camera showed their back.
+
 ## v0.9.0 (2026-12-25, alpha)
 
 Everyone in a group needs this version, and a server of your own has to be updated too.

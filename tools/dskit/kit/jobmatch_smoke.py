@@ -33,6 +33,8 @@ opening   the same job published and fetched by both: whoever stands at its star
 giant     a race that s0 starts, so s0 is the giant and s1 small: both games draw both so; s0 walks over s1, who is thrown and loses blood until s1 is out;
           s0 is the last one standing, and both are their own size again.
 powers    a server with the rule powers=on: both leap 80 m without any job, and neither is hurt.
+party     they catch each other: s0 catches s1 once the head start is over, and s1 him again; s0 shoves s1 away; s0 goes through a portal and hangs on a strand, and s1 sees both; then hide and seek, over when both are found.
+escort    a truck along a route that only goes with somebody beside it: with s0, with both quicker, not alone; as far on its way in both games, and at the end of it the job is done for both.
 lab       a part from a file of one's own (JOBMATCH_LAB=FILE), run each time the file changes until it sets `over = True`; JOBMATCH_AS=PARTS: set up as for these.
 teams     three copies, two sides: a mate's points count for both, two mates in the zone score once, the other side stops them,
           one mate is knocked out and comes back, and the two win. dskit trio deploy TAG first.
@@ -42,6 +44,7 @@ entry('jobmatch', __doc__, __file__)
 import json, math, os, re, sys, time, traceback
 from pathlib import Path
 from group_live import Live, in_world, until
+from group_play_route import challenge
 PARTS = [x for x in os.environ.get('JOBMATCH_PARTS', 'match,delivery,online').split(',') if x]
 AS = set(PARTS) | set(filter(None, os.environ.get('JOBMATCH_AS', '').split(',')))   # (lab: set up as for these parts)
 ALL = (0, 1, 2) if 'teams' in PARTS else (0, 1)     # a team match takes a third copy (deployed with dskit trio deploy)
@@ -138,6 +141,14 @@ JOBS['picks'] = job('Smoke picks', format=6, objects=[lies('x1', -10, -11, tint=
                     triggers=[dict(id='t1', when=dict(crystals='red'), who='each', do=[dict(message='All the red ones.')])], stages=[dict(id='s1', objectives=[dict(collect='any')])])
 JOBS['picksrace'] = job('Smoke picks race', format=6, modes=['race'], objects=[lies('x1', -10, -11), lies('x2', -3, -11), lies('b1', 4, -11, 'shield', back=0, first=True)], stages=[dict(id='s1', objectives=[dict(collect='any')])])
 JOBS['pickspoints'] = job('Smoke picks points', format=6, modes=['race'], objects=[lies('x1', -10, -11, worth=25, back=8), lies('x2', -3, -11, worth=10), lies('x3', 4, -11, worth=25)], stages=[dict(id='s1', objectives=[dict(points=dict(to=60, seconds=300))])])
+
+
+# They catch each other; two portals, a piece of road over their heads for a strand, and everybody can shove. And a truck that only goes with somebody beside it.
+JOBS['party'] = job('Smoke catch', format=7, modes=['race'], powers=dict(strand=120, shove=12, leap=40), objects=[dict(id='in', asset='portal', at=at(-16, 0), yaw=90, radius=3, to='out'), dict(id='out', asset='portal', at=at(34, 6), yaw=90, radius=3, to='in'),
+                    dict(id='o1', asset='scenery:mnmd_road_b006_c002', at=at(0, 34, 36), yaw=0)], stages=[dict(id='s1', objectives=[dict(points=dict(to=10000, seconds=600, catch='tag', lead=12))])])
+JOBS['hide'] = job('Smoke hide and seek', format=7, modes=['race'], stages=[dict(id='s1', objectives=[dict(points=dict(to=10000, seconds=600, catch='spread', hide=True, lead=14))])])
+JOBS['escort'] = job('Smoke escort', format=7, objects=[dict(id='w1', name='Big Blue', asset='scenery:gmrl_vhcl_b002_c002', at=at(14, 0), yaw=90, moves={'as': 'route', 'path': 'r1', 'pace': 40, 'with': 12})],
+                     paths=[dict(id='r1', mode='once', points=challenge('Path', [at(14, 0), at(40, 4), at(64, 0)]))], stages=[dict(id='s1', objectives=[dict(escort='w1')])])
 
 
 def configure(c, slot):
@@ -851,6 +862,53 @@ def raid():
     for s in (0, 1): ds(s, 'cmd', 'puppet.job', 'abandon')
 
 
+def seen(s):
+    """What one game says of itself."""
+    return runtime.reader(s, 'group_play_read.py', 'status', f"{runtime.run(s)['created']:x}")['status']
+
+
+def exact(s, dx, dy, yaw, up=.3):
+    """There, on the ground, his camera that way (degrees from north): what he runs to and shoves is where it looks."""
+    m = len(log(s)); ds(s, 'cmd', 'puppet.cargo', 'groundz', f'{X + dx:.2f}', f'{Y + dy:.2f}'); got = until(lambda: re.findall(r'^GROUNDZ \\S+ \\S+ (-?[\\d.]+)', log(s)[m:], re.M), 5); z = float(got[-1]) if got else Z
+    ds(s, 'cmd', 'puppet.ride', 'place', f'{X + dx:.2f}', f'{Y + dy:.2f}', f'{z + up:.2f}', f'{90 - yaw:g}'); time.sleep(.4); ds(s, 'cmd', 'puppet.flycam', 'behind', f'{yaw:g}')
+
+
+def party():
+    """Catching each other, shoving, a portal and a strand (docs/design/party.md), and hide and seek."""
+    m = begin('party', 'race'); said = lambda s, rx, seconds, at0=0: until(lambda: re.search(rx, log(s)[max(m[s], at0):], re.M), seconds); marks = lambda: [len(log(s)) for s in (0, 1)]; pair = lambda s, at0: (re.findall(r'^PARTY (\d+) caught (\d+)', log(s)[at0:], re.M) or [None])[-1]
+    in_both = lambda rx, seconds, at_: all([bool(said(s, rx, seconds, at_[s])) for s in (0, 1)])
+    # He throws whoever stands before him, still within the head start.
+    exact(1, 0, 6, 0); exact(0, 0, 3.4, 0); time.sleep(2.2); at_ = marks(); ds(0, 'pad', 'key W 160', 'wait 120', 'key V 150'); check('s0_shoves', bool(said(0, r'^PARTY he shoves 1 player', 5, at_[0]))); check('s1_is_thrown', bool(said(1, r'^PARTY shoved by', 5, at_[1]))); time.sleep(.6); live.pictures('party-shove')
+    time.sleep(9); at_ = marks(); exact(1, 10, -12, 0); time.sleep(2.5); exact(0, 10, -13.2, 0); check('s0_catches_in_both', in_both(r'^PARTY \d+ caught \d+', 10, at_)); one = pair(0, at_[0]); check('the_same_two', bool(one) and one == pair(1, at_[1])); live.pictures('party-caught'); exact(0, -8, -12, 0); time.sleep(9)
+    at_ = marks(); exact(1, -8, -13.2, 0); check('s1_catches_in_both', in_both(r'^PARTY \d+ caught \d+', 12, at_)); check('the_other_way_round', bool(one) and pair(0, at_[0]) == one[::-1] == pair(1, at_[1])); time.sleep(1); exact(1, 30, -6, 0); time.sleep(3)
+    # Through a portal, seen from where it ends; and on a strand.
+    exact(1, 38, 14, 200); exact(0, -10, 0, 270); time.sleep(2); at_ = marks(); ds(0, 'pad', 'key W 2600', 'wait 60'); check('s0_through_the_portal', bool(said(0, r'^PARTY through portal in out of out', 8, at_[0]))); time.sleep(.5); live.pictures('party-portal')
+    time.sleep(3); exact(0, 0, 14, 0); exact(1, 16, 26, 280); time.sleep(3); ds(0, 'cmd', 'puppet.wild', 'grab', '5000', '0', '58'); check('s0_hangs', bool(said(0, r'^WILD a strand of', 5, at_[0]))); time.sleep(1.2); report['party_strands'] = [seen(s).get('party') for s in (0, 1)]; live.pictures('party-strand')
+    check('s1_sees_the_strand', report['party_strands'][1] and report['party_strands'][1]['strands'] == 1); time.sleep(5); check('and_that_it_is_gone', seen(1)['party']['strands'] == 0)
+    report['party'] = [re.findall(r'^(?:PARTY|JOB (?:state|result|You|.*caught|points)).*$', log(s)[m[s]:], re.M)[-40:] for s in (0, 1)]
+    for s in (0, 1): ds(s, 'cmd', 'puppet.job', 'abandon')
+    time.sleep(3); m = begin('hide', 'race'); time.sleep(4); live.pictures('party-hide'); exact(1, 14, 10, 0); time.sleep(13); live.pictures('party-seek'); at_ = marks(); exact(0, 14, 8.8, 0)
+    check('found_in_both', in_both(r'^PARTY \d+ caught \d+', 12, at_)); check('hide_over_in_both', bool(both(r'^JOB state running -> finished', 20, m))); time.sleep(2); live.pictures('party-over')
+    report['hide'] = [re.findall(r'^(?:PARTY|JOB (?:state|result|You|.*caught|points)).*$', log(s)[m[s]:], re.M)[-20:] for s in (0, 1)]
+    for s in (0, 1): ds(s, 'cmd', 'puppet.job', 'abandon')
+
+
+def escort():
+    """What only goes on with somebody beside it (docs/design/party.md, moving.md): as far on its way in both games, and done for both."""
+    m = begin('escort', 'coop'); rolls = lambda s: ((seen(s).get('party') or {}).get('rolls') or [{}])[0]; way = report['escort'] = []; note = lambda what: way.append([what, *[rolls(s) for s in (0, 1)]]) or way[-1]
+    check('truck_in_both', bool(both(r'^SCENERY w1 stands', 40, m))); goto(0, -8, -8); goto(1, -10, -4); time.sleep(6); a = note('nobody near'); time.sleep(4); b = note('still nobody'); check('it_waits', a[1].get('metres') == b[1].get('metres') and b[1].get('with') == 0)
+    exact(0, 14, 5, 90); time.sleep(3); ds(0, 'pad', 'key W 1500', 'wait 60'); time.sleep(3); c = note('s0 beside it'); live.pictures('escort-one'); check('it_goes_with_s0', c[1].get('metres', 0) > b[1].get('metres', 0) + 3); check('as_far_in_both', abs(c[1].get('metres', 0) - c[2].get('metres', 99)) < 2.5)
+    x = c[1].get('metres', 0); exact(1, 14 + x + 2, 7, 90); exact(0, 14 + x, 5, 90); time.sleep(2.5); d = note('both beside it'); live.pictures('escort-two'); check('two_are_with_it', d[1].get('with') == 2 and d[2].get('with') == 2)
+    for s in (0, 1): goto(s, -10 - 3 * s, -8)
+    time.sleep(5); e = note('left alone'); time.sleep(3); f = note('still alone'); check('it_stands_again', abs(e[1].get('metres', 0) - f[1].get('metres', 9)) < .1 and abs(f[1].get('metres', 0) - f[2].get('metres', 99)) < 2)
+    for _ in range(14):
+        got = rolls(1)
+        if not got or got.get('left', 0) < .5: break
+        exact(1, 14 + got['metres'] + 4, 6, 90); time.sleep(3)
+    check('escort_done_in_both', bool(both(r'^JOB state running -> finished', 25, m))); note('there'); time.sleep(1); live.pictures('escort-done')
+    for s in (0, 1): ds(s, 'cmd', 'puppet.job', 'abandon')
+
+
 def lab():
     """A part from a file of one's own (JOBMATCH_LAB=FILE), run each time the file changes until it sets `over`: for finding out how a part has to go, with both copies up."""
     path, seen, env = Path(os.environ['JOBMATCH_LAB']), None, dict(globals())
@@ -891,7 +949,7 @@ try:
     live.setup(configure, (*on('hostile=on', 'shoot', 'online', 'find', 'publish', 'events', 'trial', 'under', 'change'), *on('open_play=on', 'find', 'publish', 'events', 'trial', 'under', 'change', 'best'), *on('job_events=2', 'events'), *on('powers=on', 'powers')), before_launch=write_jobs)
     for slot in ALL: ds(slot, 'cmd', 'puppet.ride', 'on')
     time.sleep(3)
-    for part in PARTS: dict(match=match, delivery=delivery, online=online, wild=wild, giant=giant, boss=boss, tar=tar, night=night, moves=moves, people=people, walkers=walkers, opening=opening, picks=picks, raid=raid, arms=arms, powers=powers, shoot=shoot, lab=lab, teams=teams, find=find, starters=starters, events=events, publish=publish, chain=chain, rival=rival, trial=trial, late=late, under=under, change=change, together=together, best=best)[part]()
+    for part in PARTS: dict(match=match, delivery=delivery, online=online, wild=wild, giant=giant, boss=boss, tar=tar, night=night, moves=moves, people=people, walkers=walkers, opening=opening, picks=picks, raid=raid, party=party, escort=escort, arms=arms, powers=powers, shoot=shoot, lab=lab, teams=teams, find=find, starters=starters, events=events, publish=publish, chain=chain, rival=rival, trial=trial, late=late, under=under, change=change, together=together, best=best)[part]()
     check('alive', live.alive())
 except (Exception, SystemExit, KeyboardInterrupt):
     live.ok = False

@@ -61,7 +61,7 @@ struct Runtime::Wild {
     mod::leap::In press,asked;uint64_t pressUntil=0;mod::machine::Hands hands;uint64_t handsUntil=0;uint64_t traceUntil=0,tracedAt=0;double top=0;
     std::string cannon;std::array<double,3> cannonAt{};uint64_t loadedAt=0,firedAt=0,standsUntil=0,lightUntil=0;double fell=0;uint64_t safeParams=0;uint32_t safeBits=0;int safePins=-1;std::array<std::array<double,3>,2> muzzle{};   // the cannon he lies in; the last shot: its mouth and which way
     bool pushed=false;                          // his vehicle has jets for a while (picks.h)
-    mod::strandbot::Bot swinger;uint64_t swingUntil=0,upUntil=0;std::optional<float> baby;bool jumpWas=false,wants=false,hung=false,strandTold=false;unsigned swung=0;std::optional<mod::leap::Vec3> mark;uint64_t markAt=0;   // the strand: the jump key was held, and is held for one; he has hung on one before; what one would hold on to now
+    std::string hook;mod::puppet::Transform hookAt;mod::strandbot::Bot swinger;uint64_t swingUntil=0,upUntil=0;std::optional<float> baby;bool jumpWas=false,wants=false,hung=false,strandTold=false;unsigned swung=0;std::optional<mod::leap::Vec3> mark;uint64_t markAt=0;   // the strand: the jump key was held, and is held for one; he has hung on one before; what one would hold on to now
     std::string job;uint64_t drives=0;            // whose forces and powers these are (a run's digest and number, "" none); the job's vehicle whose machine is on
     uint64_t padAt=0,gainedAt=0;bool leapt=false,flew=false;      // when a controller was last used; when he got what he has now; he has done it once: no more words about it
     uint64_t frameAt=0;std::string said;bool inWell=false;unsigned away=0;   // away: frames he is not where the flight has him
@@ -229,6 +229,7 @@ void Runtime::wildStep(){
     const mod::leap::Vec3 sam=pose.position,here=w.leaper.flying()?w.leaper.at():sam;const auto pull=mod::field::at(w.fields,here,w.leaper.speed());
     w.inWell=pull.sling>0&&w.leaper.flying();
     in.out=!chatTyping.load()&&(rawKeyDown('C')||(flyPad().buttons&0x2000));
+    if(w.leaper.strand()&&!w.hook.empty()){if(const auto* is=moversIs(w.hook))w.leaper.anchor(mod::motion::from(*is,w.hookAt).position);else w.hook.clear();}
     const auto o=w.leaper.step(dt,sam,in,tune,world,pull);
     auto place=[&]{mod::puppet::Transform t;t.position=w.leaper.at();const auto r=w.leaper.rows();for(size_t i=0;i<9;++i)t.rotation[i]=float(r[i]);return t;};
     if(o.loaded){w.held=w.held||passengerApi.hold(anchor.entity,place());w.cannon.clear();double least=9;   // which one it is: its barrel follows his look
@@ -239,6 +240,8 @@ void Runtime::wildStep(){
             scenerySet->carry(w.cannon+"/"+q.id,mod::rig::origin(q.at,k->x,k->y,-double(k->up),k->h,q.scale));}
     if(o.fired){w.firedAt=now;const auto r=w.leaper.rows();const auto& p=w.leaper.at();w.muzzle[0]={p[0]-r[6]*.4,p[1]-r[7]*.4,p[2]-r[8]*.4};w.muzzle[1]={r[6],r[7],r[8]};note("WILD fired\n");}
     w.asked=in;if(o.left&&w.can)w.leapt=true;
+    if(o.caught){   // what it holds on to may go on: a ship, a platform
+        const auto& a=w.leaper.anchor();w.hook=moversMet({w.leaper.at()[0],w.leaper.at()[1],w.leaper.at()[2]+1.1},a);mod::puppet::Transform t;t.position=a;t.rotation=mod::puppet::turned(0);if(const auto* is=w.hook.empty()?nullptr:moversIs(w.hook))w.hookAt=mod::motion::on(*is,t);}
     if(o.caught){w.hung=w.strandTold=true;w.swung+=w.leaper.swings();cardsAt=0;if(jobGlue)jobGlue->strand(mod::shove::strandWord({w.leaper.at()[0],w.leaper.at()[1],w.leaper.at()[2]+1.25},w.leaper.anchor()));note(("WILD a strand of "+std::to_string(int(w.leaper.rope()))+" m, "+(w.leaper.swings()?"he swings":"it pulls him")+"\n").c_str());}
     wildStrandOver();
     if(o.left||o.again){if(!w.held){w.held=passengerApi.hold(anchor.entity,place());w.top=sam[2];}
