@@ -1830,18 +1830,6 @@ Night falls, and most of them sleep. Stay low.	La nuit tombe et la plupart dorme
 You have them? Put them down right here.	Vous les avez ? Posez-les juste ici.
 Tonight nobody has to go without medicine. Thank you.	Cette nuit, personne ne manquera de médicaments. Merci.
 This way!	Par ici !
-Somebody to talk to	Quelqu’un à qui parler
-Place people in your jobs, write what they say and up to three answers. Enemies, a gate or the end of the job can depend on the answer.	Placez des gens dans vos missions, écrivez ce qu’ils disent et jusqu’à trois réponses. Des ennemis, un portail ou la fin de la mission peuvent dépendre de la réponse.
-Scenes like in a film	Des scènes de cinéma
-Place a camera where you fly, and everybody sees what you saw: with words under it, on the move, as an opening or in the middle of the job.	Placez une caméra là où vous volez, et tout le monde voit ce que vous avez vu : avec du texte, en mouvement, en ouverture ou au milieu de la mission.
-Night, and lamps that shine	La nuit, et des lampes qui éclairent
-Dawn, evening, a blue night or pitch dark, for the whole job or from one place on. Street lamps light what stands near them.	L’aube, le soir, une nuit bleue ou le noir complet, pour toute la mission ou à partir d’un endroit. Les réverbères éclairent ce qui les entoure.
-Shoot-outs and stolen crates	Fusillades et caisses volées
-Two sides, a base for each, and points for a knock-out or for the crate of the others. Only for players who chose such a job.	Deux camps, une base pour chacun, et des points pour un K.-O. ou pour la caisse des autres. Seulement pour qui a choisi une telle mission.
-Scenery that moves	Un décor qui bouge
-Platforms and lifts carry you, gates open, beams throw you off. Whoever falls is back at the last checkpoint.	Des plateformes et des ascenseurs vous portent, des portails s’ouvrent, des poutres vous éjectent. Qui tombe revient au dernier point de passage.
-Things to pick up	Des choses à ramasser
-Crystals to collect, and what makes you leap, run, grow or keeps you unhurt for a while. A gate can open once the blue ones are found.	Des cristaux à collecter, et de quoi bondir, courir, grandir ou rester indemne un moment. Un portail peut s’ouvrir une fois les bleus trouvés.
 Statues	Statues
 Figure of somebody	Figurine de quelqu’un
 The people of the story as toy figures, from as small as a hand to as large as a tower.	Les personnages de l’histoire en figurines, de la taille d’une main à celle d’une tour.
@@ -4917,6 +4905,16 @@ What is new in OpenStrand {1}	Quoi de neuf dans OpenStrand {1}
 OpenStrand {1} is here.	OpenStrand {1} est là.
 Shows what this version brought.	Montre ce qu’apporte cette version.
 A ready job for each	Une mission prête pour chaque idée
+Portals	Portails
+Place two rings: whoever goes into the one comes out of the other, as fast as they went in. A fall becomes a shot across the plain.	Placez deux anneaux : qui entre dans l’un ressort par l’autre, aussi vite. Une chute devient un tir à travers la plaine.
+Strands to swing on	Des liens pour se balancer
+Leap, press the jump key again in the air and hold it: a strand catches what hangs over your way, and you swing from one to the next.	Bondissez, appuyez de nouveau sur la touche de saut en l’air et maintenez-la : un lien accroche ce qui surplombe votre chemin, et vous vous balancez de l’un à l’autre.
+Catch me, and hide and seek	Chat et cache-cache
+Whoever starts it catches, the others run or hide. Every second in which you are free is a point.	Qui lance la partie attrape, les autres courent ou se cachent. Chaque seconde passée libre vaut un point.
+A truck that needs company	Un camion qui a besoin de compagnie
+Big Blue only rolls while one of you walks beside it, and never while an enemy does. Three camps lie on its way.	Big Blue ne roule que si l’un de vous marche à côté, et jamais tant qu’un ennemi s’y trouve. Trois camps sont sur sa route.
+Trains, ferries, a flying ship	Des trains, des ferrys et un navire dans le ciel
+Any piece of the scenery goes along a route you draw, and you ride on it. The freighter is 240 metres long, and you can walk about on deck.	N’importe quel élément de décor suit un trajet que vous tracez, et vous montez dessus. Le cargo mesure 240 mètres, et on peut se promener sur le pont.
 F6 opens the Strandbox. Under Begin with there is a ready job for each of these: choose one and press Ctrl and Enter.	F6 ouvre le Strandbox. Sous « Pour commencer », une mission prête vous attend pour chacune de ces idées : choisissez-en une et appuyez sur Ctrl et Entrée.
 
 # ==== First steps: a small list on the first flights, a key and what it does (firststeps.h)

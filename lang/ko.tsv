@@ -1830,18 +1830,6 @@ Night falls, and most of them sleep. Stay low.	밤이 되어 대부분 자고 �
 You have them? Put them down right here.	가져왔나요? 바로 여기에 내려놓으세요.
 Tonight nobody has to go without medicine. Thank you.	오늘 밤은 아무도 약 없이 지내지 않아도 돼요. 고마워요.
 This way!	이쪽이에요!
-Somebody to talk to	이야기할 사람
-Place people in your jobs, write what they say and up to three answers. Enemies, a gate or the end of the job can depend on the answer.	임무에 사람을 세우고 하는 말과 대답을 세 개까지 적으세요. 대답에 따라 적이 나타나거나 관문이 열리거나 임무가 끝나요.
-Scenes like in a film	영화 같은 장면
-Place a camera where you fly, and everybody sees what you saw: with words under it, on the move, as an opening or in the middle of the job.	날고 있는 곳에 카메라를 놓으면 모두가 그 장면을 봐요. 자막을 넣고, 움직이게 하고, 시작이나 도중에 보여 줄 수 있어요.
-Night, and lamps that shine	밤, 그리고 빛나는 등
-Dawn, evening, a blue night or pitch dark, for the whole job or from one place on. Street lamps light what stands near them.	새벽, 저녁, 푸른 밤 또는 칠흑 같은 어둠. 임무 전체에, 또는 어느 곳부터. 가로등은 가까이 있는 것을 비춰요.
-Shoot-outs and stolen crates	총격전과 훔친 상자
-Two sides, a base for each, and points for a knock-out or for the crate of the others. Only for players who chose such a job.	두 편, 각자의 기지, 그리고 녹아웃이나 상대편 상자로 얻는 점수. 그런 임무를 고른 사람만 해당돼요.
-Scenery that moves	움직이는 구조물
-Platforms and lifts carry you, gates open, beams throw you off. Whoever falls is back at the last checkpoint.	발판과 승강기가 실어 나르고, 관문이 열리고, 들보가 밀쳐 내요. 떨어지면 마지막 체크포인트로 돌아가요.
-Things to pick up	주울 수 있는 것들
-Crystals to collect, and what makes you leap, run, grow or keeps you unhurt for a while. A gate can open once the blue ones are found.	모을 결정과, 잠시 동안 뛰어오르거나 빨리 달리거나 커지거나 다치지 않게 해 주는 것들. 파란 결정을 다 찾으면 관문이 열리게 할 수도 있어요.
 Statues	조각상
 Figure of somebody	인물상
 The people of the story as toy figures, from as small as a hand to as large as a tower.	이야기 속 인물들의 장난감 피규어. 손바닥만 한 것부터 탑만 한 것까지.
@@ -4917,6 +4905,16 @@ What is new in OpenStrand {1}	OpenStrand {1}의 새 소식
 OpenStrand {1} is here.	새 버전이 나왔어요: OpenStrand {1}
 Shows what this version brought.	이 버전에서 달라진 점을 보여줘요.
 A ready job for each	모두 준비된 임무로
+Portals	포털
+Place two rings: whoever goes into the one comes out of the other, as fast as they went in. A fall becomes a shot across the plain.	고리 두 개를 놓으세요. 한쪽으로 들어가면 같은 속도로 다른 쪽에서 나와요. 추락이 평원을 가로지르는 발사가 돼요.
+Strands to swing on	매달려 흔드는 스트랜드
+Leap, press the jump key again in the air and hold it: a strand catches what hangs over your way, and you swing from one to the next.	뛰어오른 뒤 공중에서 점프 키를 다시 누르고 있으세요. 길 위에 걸린 것에 스트랜드가 닿아, 하나에서 다음으로 흔들며 건너가요.
+Catch me, and hide and seek	술래잡기와 숨바꼭질
+Whoever starts it catches, the others run or hide. Every second in which you are free is a point.	시작한 사람이 술래이고, 나머지는 달아나거나 숨어요. 잡히지 않은 1초마다 1점이에요.
+A truck that needs company	함께 걸어야 가는 트럭
+Big Blue only rolls while one of you walks beside it, and never while an enemy does. Three camps lie on its way.	Big Blue는 일행이 곁에서 걷는 동안에만 가고, 적이 곁에 있으면 멈춰요. 가는 길에 거점이 세 곳 있어요.
+Trains, ferries, a flying ship	열차, 페리, 그리고 하늘의 배
+Any piece of the scenery goes along a route you draw, and you ride on it. The freighter is 240 metres long, and you can walk about on deck.	어떤 구조물이든 직접 그린 경로를 따라가고, 그 위에 탈 수 있어요. 화물선은 길이가 240미터이고 갑판을 돌아다닐 수 있어요.
 F6 opens the Strandbox. Under Begin with there is a ready job for each of these: choose one and press Ctrl and Enter.	F6으로 Strandbox를 열어요. ‘이걸로 시작’에 각각 준비된 임무가 있어요. 하나를 골라 Ctrl과 Enter를 눌러요.
 
 # ==== First steps: a small list on the first flights, a key and what it does (firststeps.h)

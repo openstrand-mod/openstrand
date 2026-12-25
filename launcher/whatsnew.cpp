@@ -1,14 +1,13 @@
 #include "whatsnew.h"
 namespace launcher::whatsnew {
-const char* of(){return "0.9";}
+const char* of(){return "0.10";}
 const std::vector<Point>& points(){
     static const std::vector<Point> v{
-        {0xE77B,"Somebody to talk to","Place people in your jobs, write what they say and up to three answers. Enemies, a gate or the end of the job can depend on the answer."},
-        {0xE722,"Scenes like in a film","Place a camera where you fly, and everybody sees what you saw: with words under it, on the move, as an opening or in the middle of the job."},
-        {0xE708,"Night, and lamps that shine","Dawn, evening, a blue night or pitch dark, for the whole job or from one place on. Street lamps light what stands near them."},
-        {0xF272,"Shoot-outs and stolen crates","Two sides, a base for each, and points for a knock-out or for the crate of the others. Only for players who chose such a job."},
-        {0xE7AD,"Scenery that moves","Platforms and lifts carry you, gates open, beams throw you off. Whoever falls is back at the last checkpoint."},
-        {0xE734,"Things to pick up","Crystals to collect, and what makes you leap, run, grow or keeps you unhurt for a while. A gate can open once the blue ones are found."},
+        {0xE8AB,"Portals","Place two rings: whoever goes into the one comes out of the other, as fast as they went in. A fall becomes a shot across the plain."},
+        {0xE71B,"Strands to swing on","Leap, press the jump key again in the air and hold it: a strand catches what hangs over your way, and you swing from one to the next."},
+        {0xE716,"Catch me, and hide and seek","Whoever starts it catches, the others run or hide. Every second in which you are free is a point."},
+        {0xE7AD,"Trains, ferries, a flying ship","Any piece of the scenery goes along a route you draw, and you ride on it. The freighter is 240 metres long, and you can walk about on deck."},
+        {0xE805,"A truck that needs company","Big Blue only rolls while one of you walks beside it, and never while an enemy does. Three camps lie on its way."},
         {0xE768,"A ready job for each","F6 opens the Strandbox. Under Begin with there is a ready job for each of these: choose one and press Ctrl and Enter."}};
     return v;}
 std::string series(const std::string& version){

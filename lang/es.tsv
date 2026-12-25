@@ -1830,18 +1830,6 @@ Night falls, and most of them sleep. Stay low.	Cae la noche y casi todos duermen
 You have them? Put them down right here.	¿Los tienes? Déjalos aquí mismo.
 Tonight nobody has to go without medicine. Thank you.	Esta noche nadie se quedará sin medicinas. Gracias.
 This way!	¡Por aquí!
-Somebody to talk to	Alguien con quien hablar
-Place people in your jobs, write what they say and up to three answers. Enemies, a gate or the end of the job can depend on the answer.	Coloca personas en tus trabajos, escribe lo que dicen y hasta tres respuestas. De la respuesta pueden depender enemigos, una puerta o el final del trabajo.
-Scenes like in a film	Escenas de película
-Place a camera where you fly, and everybody sees what you saw: with words under it, on the move, as an opening or in the middle of the job.	Coloca una cámara donde vueles y todos verán lo que viste: con texto debajo, en movimiento, como apertura o en mitad del trabajo.
-Night, and lamps that shine	Noche, y lámparas que alumbran
-Dawn, evening, a blue night or pitch dark, for the whole job or from one place on. Street lamps light what stands near them.	Amanecer, atardecer, una noche azul u oscuridad total, para todo el trabajo o a partir de un lugar. Las farolas iluminan lo que tienen cerca.
-Shoot-outs and stolen crates	Tiroteos y cajas robadas
-Two sides, a base for each, and points for a knock-out or for the crate of the others. Only for players who chose such a job.	Dos bandos, una base para cada uno, y puntos por un noqueo o por la caja de los otros. Solo para quienes hayan elegido un trabajo así.
-Scenery that moves	Escenario que se mueve
-Platforms and lifts carry you, gates open, beams throw you off. Whoever falls is back at the last checkpoint.	Plataformas y ascensores te llevan, las puertas se abren, las vigas te derriban. Quien cae vuelve al último punto de control.
-Things to pick up	Cosas que recoger
-Crystals to collect, and what makes you leap, run, grow or keeps you unhurt for a while. A gate can open once the blue ones are found.	Cristales que reunir, y cosas que te hacen saltar, correr, crecer o ser invulnerable por un rato. Una puerta puede abrirse cuando se encuentran los azules.
 Statues	Estatuas
 Figure of somebody	Figura de alguien
 The people of the story as toy figures, from as small as a hand to as large as a tower.	Las personas de la historia como figuras de juguete, desde el tamaño de una mano hasta el de una torre.
@@ -4917,6 +4905,16 @@ What is new in OpenStrand {1}	Novedades de OpenStrand {1}
 OpenStrand {1} is here.	OpenStrand {1} ya está aquí.
 Shows what this version brought.	Muestra lo que trajo esta versión.
 A ready job for each	Un trabajo listo para cada idea
+Portals	Portales
+Place two rings: whoever goes into the one comes out of the other, as fast as they went in. A fall becomes a shot across the plain.	Coloca dos aros: quien entra en uno sale por el otro igual de rápido. Una caída se convierte en un disparo a través de la llanura.
+Strands to swing on	Hilos para columpiarte
+Leap, press the jump key again in the air and hold it: a strand catches what hangs over your way, and you swing from one to the next.	Salta, pulsa otra vez el botón de salto en el aire y mantenlo: un hilo se engancha a lo que cuelga sobre tu camino, y te columpias de uno a otro.
+Catch me, and hide and seek	Pillapilla y escondite
+Whoever starts it catches, the others run or hide. Every second in which you are free is a point.	Quien empieza atrapa; los demás corren o se esconden. Cada segundo que sigues libre es un punto.
+A truck that needs company	Un camión que necesita compañía
+Big Blue only rolls while one of you walks beside it, and never while an enemy does. Three camps lie on its way.	Big Blue solo avanza mientras uno de vosotros camina a su lado, y nunca mientras lo hace un enemigo. Hay tres campamentos en su camino.
+Trains, ferries, a flying ship	Trenes, ferris y un barco en el cielo
+Any piece of the scenery goes along a route you draw, and you ride on it. The freighter is 240 metres long, and you can walk about on deck.	Cualquier pieza de escenario sigue la ruta que dibujes, y tú viajas encima. El carguero mide 240 metros y puedes pasear por la cubierta.
 F6 opens the Strandbox. Under Begin with there is a ready job for each of these: choose one and press Ctrl and Enter.	F6 abre el Strandbox. En «Empezar con» hay un trabajo listo para cada una de estas ideas: elige uno y pulsa Ctrl y Enter.
 
 # ==== First steps: a small list on the first flights, a key and what it does (firststeps.h)

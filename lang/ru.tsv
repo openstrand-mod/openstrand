@@ -1830,18 +1830,6 @@ Night falls, and most of them sleep. Stay low.	Наступает ночь, бо
 You have them? Put them down right here.	Они у вас? Положите их прямо здесь.
 Tonight nobody has to go without medicine. Thank you.	Сегодня ночью никто не останется без лекарств. Спасибо.
 This way!	Сюда!
-Somebody to talk to	Есть с кем поговорить
-Place people in your jobs, write what they say and up to three answers. Enemies, a gate or the end of the job can depend on the answer.	Ставьте в задания людей, пишите, что они говорят, и до трёх ответов. От ответа могут зависеть враги, ворота или конец задания.
-Scenes like in a film	Сцены как в кино
-Place a camera where you fly, and everybody sees what you saw: with words under it, on the move, as an opening or in the middle of the job.	Поставьте камеру там, где летите, и все увидят то же, что вы: с текстом, в движении, как вступление или посреди задания.
-Night, and lamps that shine	Ночь и фонари, которые светят
-Dawn, evening, a blue night or pitch dark, for the whole job or from one place on. Street lamps light what stands near them.	Рассвет, вечер, синяя ночь или кромешная тьма — на всё задание или с какого-то места. Фонари освещают то, что рядом.
-Shoot-outs and stolen crates	Перестрелки и украденные ящики
-Two sides, a base for each, and points for a knock-out or for the crate of the others. Only for players who chose such a job.	Две стороны, у каждой своя база, и очки за нокаут или за чужой ящик. Только для тех, кто выбрал такое задание.
-Scenery that moves	Декорации, которые движутся
-Platforms and lifts carry you, gates open, beams throw you off. Whoever falls is back at the last checkpoint.	Платформы и лифты везут вас, ворота открываются, балки сбивают с ног. Кто упал — снова на последней контрольной точке.
-Things to pick up	Что можно подобрать
-Crystals to collect, and what makes you leap, run, grow or keeps you unhurt for a while. A gate can open once the blue ones are found.	Кристаллы, которые собирают, и вещи, от которых какое-то время прыгаешь, бежишь, растёшь или неуязвим. Ворота могут открыться, когда найдены синие.
 Statues	Статуи
 Figure of somebody	Фигура человека
 The people of the story as toy figures, from as small as a hand to as large as a tower.	Люди из истории в виде игрушечных фигурок — от размера ладони до башни.
@@ -4917,6 +4905,16 @@ What is new in OpenStrand {1}	Что нового в OpenStrand {1}
 OpenStrand {1} is here.	OpenStrand {1} уже здесь.
 Shows what this version brought.	Показывает, что принесла эта версия.
 A ready job for each	Для всего есть готовое задание
+Portals	Порталы
+Place two rings: whoever goes into the one comes out of the other, as fast as they went in. A fall becomes a shot across the plain.	Поставьте два кольца: кто входит в одно, с той же скоростью выходит из другого. Падение превращается в выстрел через равнину.
+Strands to swing on	Нити, на которых качаются
+Leap, press the jump key again in the air and hold it: a strand catches what hangs over your way, and you swing from one to the next.	Прыгните, в воздухе ещё раз нажмите прыжок и удерживайте: нить зацепится за то, что висит над дорогой, и вы полетите от одного к другому.
+Catch me, and hide and seek	Догонялки и прятки
+Whoever starts it catches, the others run or hide. Every second in which you are free is a point.	Кто начинает, тот ловит, остальные бегут или прячутся. Каждая секунда на свободе — очко.
+A truck that needs company	Грузовик, которому нужна компания
+Big Blue only rolls while one of you walks beside it, and never while an enemy does. Three camps lie on its way.	Big Blue едет, только пока кто-то из вас идёт рядом, и стоит, пока рядом враг. На его пути три лагеря.
+Trains, ferries, a flying ship	Поезда, паромы и корабль в небе
+Any piece of the scenery goes along a route you draw, and you ride on it. The freighter is 240 metres long, and you can walk about on deck.	Любой элемент декора едет по нарисованному вами маршруту, а вы — на нём. Длина грузовоза 240 метров, по палубе можно ходить.
 F6 opens the Strandbox. Under Begin with there is a ready job for each of these: choose one and press Ctrl and Enter.	F6 открывает Strandbox. В разделе «Начать с» для всего этого есть готовые задания: выберите одно и нажмите Ctrl и Enter.
 
 # ==== First steps: a small list on the first flights, a key and what it does (firststeps.h)

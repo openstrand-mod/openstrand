@@ -1830,18 +1830,6 @@ Night falls, and most of them sleep. Stay low.	A noite cai e a maioria dorme. Fi
 You have them? Put them down right here.	Está com eles? Coloque-os bem aqui.
 Tonight nobody has to go without medicine. Thank you.	Esta noite ninguém vai ficar sem remédio. Obrigada.
 This way!	Por aqui!
-Somebody to talk to	Alguém para conversar
-Place people in your jobs, write what they say and up to three answers. Enemies, a gate or the end of the job can depend on the answer.	Coloque pessoas nos seus trabalhos, escreva o que dizem e até três respostas. Da resposta podem depender inimigos, um portão ou o fim do trabalho.
-Scenes like in a film	Cenas de cinema
-Place a camera where you fly, and everybody sees what you saw: with words under it, on the move, as an opening or in the middle of the job.	Coloque uma câmera onde você voa, e todos veem o que você viu: com texto embaixo, em movimento, como abertura ou no meio do trabalho.
-Night, and lamps that shine	Noite, e lâmpadas que iluminam
-Dawn, evening, a blue night or pitch dark, for the whole job or from one place on. Street lamps light what stands near them.	Amanhecer, entardecer, uma noite azul ou escuridão total, no trabalho todo ou a partir de um lugar. Os postes iluminam o que está perto.
-Shoot-outs and stolen crates	Tiroteios e caixas roubadas
-Two sides, a base for each, and points for a knock-out or for the crate of the others. Only for players who chose such a job.	Dois lados, uma base para cada um, e pontos por nocaute ou pela caixa dos outros. Só para quem escolheu um trabalho assim.
-Scenery that moves	Cenário que se move
-Platforms and lifts carry you, gates open, beams throw you off. Whoever falls is back at the last checkpoint.	Plataformas e elevadores carregam você, portões se abrem, vigas derrubam. Quem cai volta ao último ponto de controle.
-Things to pick up	Coisas para pegar
-Crystals to collect, and what makes you leap, run, grow or keeps you unhurt for a while. A gate can open once the blue ones are found.	Cristais para juntar, e coisas que por um tempo fazem você saltar, correr, crescer ou ficar invulnerável. Um portão pode se abrir quando os azuis forem achados.
 Statues	Estátuas
 Figure of somebody	Figura de alguém
 The people of the story as toy figures, from as small as a hand to as large as a tower.	As pessoas da história como bonecos, do tamanho de uma mão ao de uma torre.
@@ -4917,6 +4905,16 @@ What is new in OpenStrand {1}	Novidades do OpenStrand {1}
 OpenStrand {1} is here.	O OpenStrand {1} chegou.
 Shows what this version brought.	Mostra o que esta versão trouxe.
 A ready job for each	Um trabalho pronto para cada ideia
+Portals	Portais
+Place two rings: whoever goes into the one comes out of the other, as fast as they went in. A fall becomes a shot across the plain.	Coloque dois anéis: quem entra em um sai pelo outro com a mesma velocidade. Uma queda vira um tiro através da planície.
+Strands to swing on	Fios para se balançar
+Leap, press the jump key again in the air and hold it: a strand catches what hangs over your way, and you swing from one to the next.	Pule, aperte de novo a tecla de pulo no ar e segure: um fio se prende ao que está acima do seu caminho, e você se balança de um para o outro.
+Catch me, and hide and seek	Pega-pega e esconde-esconde
+Whoever starts it catches, the others run or hide. Every second in which you are free is a point.	Quem começa pega, os outros correm ou se escondem. Cada segundo livre vale um ponto.
+A truck that needs company	Um caminhão que precisa de companhia
+Big Blue only rolls while one of you walks beside it, and never while an enemy does. Three camps lie on its way.	Big Blue só anda enquanto um de vocês caminha ao lado, e nunca enquanto um inimigo está por perto. Há três acampamentos no caminho.
+Trains, ferries, a flying ship	Trens, balsas e um navio no céu
+Any piece of the scenery goes along a route you draw, and you ride on it. The freighter is 240 metres long, and you can walk about on deck.	Qualquer peça de cenário segue a rota que você desenhar, e você vai em cima dela. O cargueiro tem 240 metros, e dá para andar pelo convés.
 F6 opens the Strandbox. Under Begin with there is a ready job for each of these: choose one and press Ctrl and Enter.	F6 abre o Strandbox. Em “Comece com” há um trabalho pronto para cada uma destas ideias: escolha um e aperte Ctrl e Enter.
 
 # ==== First steps: a small list on the first flights, a key and what it does (firststeps.h)
