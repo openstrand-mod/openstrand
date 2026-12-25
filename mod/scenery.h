@@ -97,6 +97,7 @@ public:
     bool carry(const std::string& id,const puppet::Transform& to){const auto i=pieces_.find(id);if(i==pieces_.end()||!i->second.entity||!api_.move||!api_.move(i->second.entity,to))return false;i->second.want.at=to;return true;}
     void settle(const std::string& id){const auto i=pieces_.find(id);if(i==pieces_.end()||!i->second.entity||!api_.settle)return;const auto f=files_.find(i->second.want.location);if(f!=files_.end()&&f->second.ready)api_.settle(i->second.entity,f->second.token,float(scaleOf(i->second.want.at)));}
     uint64_t entity(const std::string& id) const {const auto i=pieces_.find(id);return i==pieces_.end()?0:i->second.entity;}   // 0: it does not stand yet
+    std::vector<std::string> leaving(const std::vector<Want>&) const;              // what stands and would go with this step: wanted no more, or as another piece
     std::vector<uint64_t> bodies(const std::string& id) const {const auto e=entity(id);return e&&api_.bodies?api_.bodies(e):std::vector<uint64_t>();}
     std::string why(const std::string& id) const {auto i=failed_.find(id);return i==failed_.end()?std::string():i->second.why;}
 private:

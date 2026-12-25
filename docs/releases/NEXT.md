@@ -44,6 +44,8 @@ Any piece of the scenery can go along a route you draw, over hills and round ben
 
 - A flight no longer upsets your BB: leaps, strands and portals leave it calm.
 - A ready job that is longer than a few hundred metres stands on the ground all the way: far lamps could float or sink. On a slope its floors no longer disappear in the hill.
+- You can jump on a platform that moves, and from one to the next. Until now a jump there did nothing.
+- When a job ends high up in the air, you come down from there unhurt.
 - After some loading screens the MULEs of a job stayed behind, and the log grew without end. They are given back now.
 
 The rest is in the [changelog](https://github.com/openstrand-mod/openstrand/blob/main/CHANGELOG.md).

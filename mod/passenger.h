@@ -30,9 +30,13 @@ constexpr uint64_t SetBool=0x273f7f0,SetFloat=0x2741df0,Pulse=0x2741c80;
 // which take the mover from their first argument's +8 (the pinned build's 0x2743a70 and 0x270b360 jump to the two). There the mod
 // calls these with {0, mover}: the same arguments otherwise.
 constexpr uint64_t FixedHoldVia=0x2743a70,LetGoVia=0x270b360;
+// Taken along (Api::along): an entity's place, three doubles and nine floats, under its lock; where it was in the frame before (0x2356b70 copies it: how fast he goes is taken from the two); and
+// where the mover says his fall began. The last two, x y z in doubles, go along with him.
+constexpr uint64_t AlongEntity=0x22dff80,EntityBefore=0x108,MoverFallFrom=0x220;
 // The checked code for a build ("xbox"; any other name the pinned build's): the mover's calls, the setters, the capsule's and the
-// place's, the inventory update's test of the pack flags, and the player states' reads of the flags StillHold writes.
-enum class Part { Mover, Setters, Capsule, Pack, Still, Solid };
+// place's, the inventory update's test of the pack flags, the player states' reads of the flags StillHold writes, and the two setters
+// that take somebody along with what they stand on.
+enum class Part { Mover, Setters, Capsule, Pack, Still, Solid, Along };
 const codepins::Table& pins(const std::string& build,Part);
 // The Xbox app's build compiled the pack's and the player states' code into other functions, so the map has no place for those
 // pins: the same reads at their own places there, with the same fields. Empty for every other part.
@@ -303,6 +307,9 @@ struct Api {
     SolidApi solid; // empty when the switch differs
     StillApi still; // empty when the player states differ
     std::function<bool(uint64_t porter,const Transform&)> exactSeat;
+    // He goes along with what he stands on: his place and his body are put there, and all he does himself goes on as it was: a step, a jump, a fall. The teleport above ends all of that,
+    // in every frame it is called (live 2026-12-25: nobody could jump from a platform that moved, and whoever came down on one hung half a metre over it). Empty when the setters differ.
+    std::function<bool(uint64_t porter,const Transform& to)> along;
 };
 // The follow state (the mover's byte 0x720) of a porter, read only from a live DSPlayerMover: the mover pointer must be a user
 // address and its first word the DSPlayerMover vtable. A stale mover (the porter's mover freed or replaced since the pointer

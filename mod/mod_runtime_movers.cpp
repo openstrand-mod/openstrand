@@ -5,6 +5,7 @@
 #include "gamelayout.h"
 #include "motion.h"
 #include "scenery.h"
+#include "wildpins.h"
 #include <algorithm>
 #include <cmath>
 #include <iomanip>
@@ -16,6 +17,8 @@ namespace mod_runtime {
 #endif
 namespace {
 constexpr uint64_t OnGround=0x111;          // of the game's walking mover (HumanoidMover): it has ground under him (the handler of MsgGetFloorInfo, 0x3608420)
+constexpr double GoneMetres=40;             // a piece that is so far off in one step did not go there: its run is over, or begins anew
+constexpr uint64_t AirMs=4000;              // so long after he left one he has its speed, while he is in the air
 bool same(const mod::puppet::Transform& a,const mod::puppet::Transform& b){
     for(size_t i=0;i<3;++i)if(std::fabs(a.position[i]-b.position[i])>1e-4)return false;
     for(size_t i=0;i<9;++i)if(std::fabs(a.rotation[i]-b.rotation[i])>1e-5f)return false;
@@ -28,7 +31,7 @@ struct Runtime::Movers {
     std::map<std::string,std::shared_ptr<mod::track::Bed>> beds;   // the land along each route, by the route
     std::map<std::string,One> all;bool carry=true;std::string on;uint64_t tracedAt=0,traceUntil=0;unsigned moved=0;
     std::vector<mod::motion::Vec3> carsAt;std::map<uint64_t,Car> cars;                               // vehicles that stand on one, and how fast it went under them
-    double at=0;uint64_t thrownAt=0,leftAt=0;mod::motion::Vec3 speed{};      // when the pieces were moved last; when one threw him; when he left the ground of one, and how fast that went
+    double at=0,last=-1;uint64_t thrownAt=0,leftAt=0;mod::motion::Vec3 speed{};      // when the pieces were moved last; the last second of the run that was asked for; when one threw him; when he left the ground of one, and how fast that went
     // How far one is on its way at so many seconds of the run: by the clock, or as far as those who are with it have brought it (escort.h).
     double part(const One& m,double at,const mod::jobs::Runner* r) const {return m.moves.with?r?r->rolled(m.moves.path,double(run)+at*1000):0:mod::motion::along(m.motion,std::max(0.,at),m.told);}
     uint64_t run=0;std::optional<double> clock;std::set<std::string> shown;double shownFrom=0;   // the run these belong to, by when it began; the run's clock against the counter; what a builder has chosen, which moves for him, and since when
@@ -36,11 +39,13 @@ struct Runtime::Movers {
 // Seconds of the run by the fine clock (the run counts in steps of a sixteenth of a second); less than 0: none is under way.
 double Runtime::moversTime(){
     auto& v=*movers;const auto* run=jobGlue?jobGlue->runner():nullptr;const uint64_t began=run?run->startedMs():0;const double us=double(mod::nowUs())/1e6;
-    if(!began){v.run=0;v.clock.reset();return -1;}
+    if(!began){
+        if(run&&run->state()==mod::jobs::State::Finished&&v.last>=0)return v.last;                 // over: each stays where it was then, for as long as it stands
+        v.run=0;v.clock.reset();return v.last=-1;}
     const double off=us-double(mod::nowMs())/1e3;                              // never less than the true difference, up to a step more
     if(v.run!=began||!v.clock){v.run=began;v.clock=off;for(auto& [id,m]:v.all)m.told={};}
     else *v.clock=off<*v.clock?off:*v.clock+(off-*v.clock)*.0005;
-    return std::max(0.,us-*v.clock-double(began)/1e3);}
+    return v.last=std::max(0.,us-*v.clock-double(began)/1e3);}
 // The pieces of the job that move. What stands is wanted where it is now, not where it rests.
 void Runtime::moversWant(std::vector<mod::scenery::Want>& wants,const mod::jobs::Job* job,std::vector<Shining>& shining){
     const bool some=job&&mod::jobs::moving(*job);if(!some&&!movers)return;
@@ -61,7 +66,7 @@ void Runtime::moversWant(std::vector<mod::scenery::Want>& wants,const mod::jobs:
         if(!m.known||!same(m.piece.at,w.at)){m.piece.at=w.at;if(!m.entity||!m.known)m.is=w.at;m.known=true;
             if(m.lab)for(auto& k:mod::scenerykinds::Kinds)if(mod::scenerykinds::location(k)==w.location){m.piece.size={k.w*.1,k.d*.1,k.h*.1};
                 m.piece.foot={(w.box[0]+w.box[3])/2,(w.box[1]+w.box[4])/2,w.box[5]-k.h*.1};m.piece.yaw=std::atan2(double(w.at.rotation[3]),double(w.at.rotation[4]))*57.29577951308232;break;}}
-        if(!m.entity&&t>=0&&!m.lab)m.is=mod::motion::place(m.motion,m.piece,v.part(m,t,jobGlue?jobGlue->runner():nullptr));   // it comes into sight where it is by now
+        if(!m.entity&&!m.lab)m.is=t>=0?mod::motion::place(m.motion,m.piece,v.part(m,t,jobGlue?jobGlue->runner():nullptr)):m.piece.at;   // it comes into sight where it is by now
         w.at=m.is;w.moving=true;for(auto& s:shining)if(s.id==w.id)s.at=m.is;}
     // Its floors are where it is by now.
     for(auto& w:wants)if(w.hidden)if(const auto cut=w.id.rfind("/deck");cut!=std::string::npos)if(const auto i=v.all.find(w.id.substr(0,cut));i!=v.all.end()&&i->second.decks&&i->second.known){
@@ -127,6 +132,7 @@ void Runtime::moversFrame(){
         if(m.decksIn)for(size_t n=0;n<m.decks->size();++n)scenerySet->carry(mod::decks::id(id,n),mod::motion::from(to,(*m.decks)[n]));
         if(now>=m.settled+20000){if(m.settled){scenerySet->settle(id);if(m.decksIn)for(size_t n=0;n<m.decks->size();++n)scenerySet->settle(mod::decks::id(id,n));}m.settled=now;}
         m.is=to;m.was=was;m.went=true;++v.moved;if(!his||!v.carry)continue;
+        if(id==on&&std::hypot(to.position[0]-was.position[0],to.position[1]-was.position[1],to.position[2]-was.position[2])>GoneMetres){v.speed={};v.leftAt=0;if(!flyEditing)letDown("what he stood on is somewhere else at once");continue;}
         if(id==on){const auto before=p;who=mod::motion::carried(was,to,who);if(dt>0)for(size_t i=0;i<3;++i)v.speed[i]=(p[i]-before[i])/dt;v.leftAt=now;continue;}
         // Does it come at him? Only one that is near enough is asked.
         Vec3 mid=m.piece.foot;mid[2]+=m.piece.size[2]*.5;mid=mod::motion::carried(m.piece.at,to,mid);
@@ -135,7 +141,7 @@ void Runtime::moversFrame(){
         if(b&&(!hit||b->thrown)){hit=b;by=id;}}
     if(his&&v.carry){
         // He jumped off one, or walked over its edge: in the air he keeps the speed it had.
-        uint8_t ground=1;uint64_t mover=0;if(on.empty()&&v.leftAt&&now<v.leftAt+1500&&dt>0&&sampler->read(me+mod::game::Entity::Mover,&mover,8)&&mover&&sampler->read(mover+OnGround,&ground,1)&&!ground)for(size_t i=0;i<2;++i)p[i]+=v.speed[i]*dt;
+        uint8_t ground=1;uint64_t mover=0;if(on.empty()&&v.leftAt&&now<v.leftAt+AirMs&&dt>0&&sampler->read(me+mod::game::Entity::Mover,&mover,8)&&mover&&sampler->read(mover+OnGround,&ground,1)&&!ground)for(size_t i=0;i<2;++i)p[i]+=v.speed[i]*dt;
         else if(on.empty())v.leftAt=0;
         if(hit&&hit->thrown){if(now>=v.thrownAt+900){v.thrownAt=now;wildToss(p,hit->speed);char b[160];std::snprintf(b,sizeof b,"MOVES %s throws him, %.0f km/h\n",by.c_str(),std::hypot(hit->speed[0],hit->speed[1])*3.6);note(b);}}
         else{
@@ -145,10 +151,11 @@ void Runtime::moversFrame(){
             if(!same(who,first)){const auto solid=[&](const Vec3& a,const Vec3& z){const auto h=ray(a,z,mod::groundz::WalkLayer);if(h)for(auto& x:*h){bool its=false;for(auto& [id,m]:v.all)its|=m.has(x.body);if(!its)return true;}return false;};
                 const auto& f=first.position;const double x=p[0]-f[0],y=p[1]-f[1],far=std::hypot(x,y);
                 if((far>1e-4&&solid({f[0],f[1],f[2]+1.1},{p[0]+x/far*.35,p[1]+y/far*.35,p[2]+1.1}))||solid({p[0],p[1],p[2]+2.1},{p[0],p[1],p[2]+.5})){who=first;v.speed={};}
-                else passengerApi.exactSeat(me,who);}}}
+                else if(!(passengerApi.along&&passengerApi.along(me,who)))passengerApi.exactSeat(me,who);}}}   // (a teleport ends his jump in every frame: only where the game's setters are not known)
     if(v.carry)moversVehicles(dt);
     if(on!=v.on){v.on=on;note(("MOVES he stands on "+(on.empty()?std::string("nothing that moves"):on)+"\n").c_str());}
     if(now<v.traceUntil&&now>=v.tracedAt+100){v.tracedAt=now;std::ostringstream s;s<<std::fixed<<std::setprecision(3)<<"MOVES at "<<fine<<" run "<<run<<" sam "<<p[0]<<" "<<p[1]<<" "<<p[2]<<" on "<<(on.empty()?"-":on)<<(hit?hit->thrown?" thrown":" pushed":"");
+        {uint64_t mover=0;uint8_t ground=9;float rise=0;if(me&&sampler->read(me+mod::game::Entity::Mover,&mover,8)&&mover){sampler->read(mover+OnGround,&ground,1);sampler->read(mover+mod::wildpins::MoverRise,&rise,4);}s<<" ground "<<int(ground)<<" rise "<<rise;}
         for(auto& [id,m]:v.all)s<<" "<<id<<" "<<m.is.position[0]<<" "<<m.is.position[1]<<" "<<m.is.position[2];
         for(auto& c:v.carsAt)s<<" car "<<c[0]<<" "<<c[1]<<" "<<c[2];
         s<<" moved "<<v.moved<<"\n";note(s.str().c_str());}

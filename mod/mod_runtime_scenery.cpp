@@ -7,12 +7,17 @@
 #include "rig.h"
 #include "scenery.h"
 #include <algorithm>
+#include <set>
 #include <sstream>
 
 namespace mod_runtime {
 #ifndef _WIN32
 #pragma GCC visibility push(hidden)
 #endif
+namespace {
+constexpr uint64_t EndMs=2500,EndMostMs=14000;   // so long after its end the scenery of a job stays, and at most while he is seen from before him (film.h)
+constexpr double LetDownMetres=2.5;              // from here on a floor that goes is a fall
+}
     // Lamps that shine (lamps.h): the pieces of a job that do, and the lab's.
     void Runtime::tickLamps(const std::vector<Shining>& pieces){
         if(!sampler)return;
@@ -33,7 +38,9 @@ namespace mod_runtime {
         const mod::jobs::Job* job=nullptr;
         if(editor&&editor->active())job=&editor->draft();   // while it is tried too: what stands stays
         else if(jobGlue&&jobGlue->runner()){using S=mod::jobs::State;const auto st=jobGlue->runner()->state();
-            if(st!=S::Finished&&st!=S::Failed&&st!=S::Abandoned)job=&jobGlue->runner()->job();}
+            if(st!=S::Finished)sceneryEndAt=0;else if(!sceneryEndAt)sceneryEndAt=now;
+            const bool last=st==S::Finished&&now<sceneryEndAt+(filmOn()?EndMostMs:EndMs);             // finished, it stays for the last look at him
+            if(last||(st!=S::Finished&&st!=S::Failed&&st!=S::Abandoned))job=&jobGlue->runner()->job();}
         if(job){
             const std::vector<std::string> held=editor&&editor->dragging()?editor->selected():std::vector<std::string>();
             for(auto& o:job->objects)if(const auto* kind=mod::scenerykinds::find(o.structure)){const auto& p=o.spawn.at;const auto k=mod::scenerykinds::grown(*kind,o.size);
@@ -66,8 +73,18 @@ namespace mod_runtime {
             if(sceneryNoted)return;
             try{scenerySet.emplace(mod::scenery::nativeApi(*sampler,[this]{return anchorNow().entity;},[this](const std::string& t){note(t.c_str());}));}
             catch(const std::exception& e){sceneryNoted=true;note((std::string("SCENERY unavailable: ")+e.what()+"\n").c_str());return;}}
+        if(const auto gone=scenerySet->leaving(wants);!gone.empty())sceneryLetDown(gone);
         scenerySet->step(wants,flyEditing?flycamView.at:anchor.pose.position,anchor.entity,now,[this](const std::string& t){note(t.c_str());});
     }
+    // Some of what stands goes (the job is over, it was taken out of the draft). Whoever stands on it, or drives there, comes down unhurt: the land may be far below (live 2026-12-25: a freighter in the sky, and
+    // the game sets whoever died of it up there again).
+    void Runtime::sceneryLetDown(const std::vector<std::string>& gone){
+        const uint64_t now=mod::nowMs();const auto me=anchorNow();if(!me.entity||!me.pose.available||!me.pose.coherent||inEvent||flyEditing||wildHeld()||beastSits()||rider.riding())return;   // (while he builds he is held where he is: flycamPin)
+        const auto& p=me.pose.position;const auto ray=rays();const auto h=ray?ray({p[0],p[1],p[2]+.6},{p[0],p[1],p[2]-600},mod::groundz::WalkLayer):std::nullopt;if(!h)return;
+        std::set<uint64_t> its;for(auto& id:gone)for(const auto b:scenerySet->bodies(id))its.insert(b);
+        const bool drives=localVehicle.riding&&localVehicle.at+1500>now;double floor=-1e9,land=-1e9;
+        for(auto& q:*h)if(its.count(q.body))floor=std::max(floor,q.at[2]);else if(!drives||q.at[2]<p[2]-1.5)land=std::max(land,q.at[2]);   // (under a driver his own vehicle is met first)
+        if(floor>land+LetDownMetres&&p[2]-land>LetDownMetres)letDown("what he stood on goes");}
     // A cannon of the job: its pieces as it points now (whoever lies in it aims it, mod_runtime_wild.cpp).
     std::vector<mod::scenery::Want> Runtime::cannonWants(const mod::jobs::Object& o){
         std::vector<mod::scenery::Want> v;const auto aim=wildAim(o.id).value_or(std::array<double,2>{double(o.yaw),std::clamp(double(o.tilt),mod::field::BarrelLow,mod::field::BarrelHigh)});

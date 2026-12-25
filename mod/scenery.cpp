@@ -59,6 +59,10 @@ void Set::fail(const Want& w,const std::string& why,uint64_t now,const Log& log)
     auto& f=failed_[w.id];if(!f.want.kind(w)||!f.want.place(w))f=Failure{};
     f.want=w;++f.tries;f.at=now;f.why=why;
     if(log)log("SCENERY "+w.id+" "+w.location+": "+why+(f.tries>=Tries?"; not tried again":"")+"\n");}
+std::vector<std::string> Set::leaving(const std::vector<Want>& wants) const {
+    std::vector<std::string> v;std::map<std::string,const Want*> by;for(auto& w:wants)by[w.id]=&w;
+    for(auto& [id,p]:pieces_)if(p.entity){const auto w=by.find(id);if(w==by.end()||!w->second->kind(p.want))v.push_back(id);}
+    return v;}
 void Set::step(const std::vector<Want>& wants,const std::array<double,3>& focus,uint64_t world,uint64_t now,const Log& log){
     if(world!=world_){
         // Another world: what went with the old one is forgotten without a call; the files are the mod's own and stay.

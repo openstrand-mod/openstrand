@@ -39,7 +39,7 @@ constexpr unsigned OthersMachines=24,OthersWagons=60;  // of the other players: 
 // Let go as he comes down he died of it (live w2): the game measures how fast he was between two frames. It does not where he has no weight (0x360c0b0), so he
 // has none in the air, stands still for a moment before he is let go, and gets it back a little later. And of the height he fell (live w3): the game's own flags
 // for "nothing hurts him" are his from the moment he leaves the ground until shortly after (godmode.h; 0x28d4297 looks at one of them after its look at the height).
-constexpr uint64_t StandMs=110,LightMs=700;
+constexpr uint64_t StandMs=110,LightMs=700,SoftMs=9000;
 constexpr double FreeLeapM=80,FreeWheels=2.5;   // what everyone has outside a run where the server's rule `powers` is on
 mod::truckworks::Want wheelsOf(double k){mod::truckworks::Want w;w.wheels=k;w.torque=k>1?std::min(3.,1+(k-1)*.5):1;w.grip=k>1?std::min(2.5,1+(k-1)*.4):1;return w;}
 constexpr const char* Rock="natr_rock_lugh_b003_c001";constexpr double RockScale=1.15;   // what the titan throws: nine metres of it
@@ -59,7 +59,7 @@ struct Runtime::Wild {
     std::map<uint64_t,Carrier> carriers;std::optional<mod::scenery::Api> rigApi;std::optional<mod::scenery::Set> rigs;bool rigTried=false;std::map<std::string,mod::puppet::Transform> rigFirst;
     // The lab: what is pressed for him, and for how long.
     mod::leap::In press,asked;uint64_t pressUntil=0;mod::machine::Hands hands;uint64_t handsUntil=0;uint64_t traceUntil=0,tracedAt=0;double top=0;
-    std::string cannon;std::array<double,3> cannonAt{};uint64_t loadedAt=0,firedAt=0,standsUntil=0,lightUntil=0;double fell=0;uint64_t safeParams=0;uint32_t safeBits=0;int safePins=-1;std::array<std::array<double,3>,2> muzzle{};   // the cannon he lies in; the last shot: its mouth and which way
+    std::string cannon;std::array<double,3> cannonAt{};uint64_t loadedAt=0,firedAt=0,standsUntil=0,lightUntil=0,softUntil=0;double fell=0;uint64_t safeParams=0;uint32_t safeBits=0;int safePins=-1;std::array<std::array<double,3>,2> muzzle{};   // the cannon he lies in; the last shot: its mouth and which way
     bool pushed=false;                          // his vehicle has jets for a while (picks.h)
     std::string hook;mod::puppet::Transform hookAt;mod::strandbot::Bot swinger;uint64_t swingUntil=0,upUntil=0;std::optional<float> baby;bool jumpWas=false,wants=false,hung=false,strandTold=false;unsigned swung=0;std::optional<mod::leap::Vec3> mark;uint64_t markAt=0;   // the strand: the jump key was held, and is held for one; he has hung on one before; what one would hold on to now
     std::string job;uint64_t drives=0;            // whose forces and powers these are (a run's digest and number, "" none); the job's vehicle whose machine is on
@@ -145,6 +145,10 @@ int Runtime::sizeBody(uint64_t entity,float k){
         if(!sampler->read(child+ge::NextSibling,&child,8))break;}
     return int(h->sized());}
 // Thrown from there, whatever threw him: he flies like one who leaps, and comes down unhurt.
+void Runtime::letDown(const std::string& why){   // what he stands on goes: he comes down unhurt, however high up that was. At the wheel nothing hurts him until he is down
+    const auto me=anchorNow();const uint64_t now=mod::nowMs();if(!me.entity||!me.pose.available||inEvent)return;
+    wildReady();wild->softUntil=now+SoftMs;if(!(localVehicle.riding&&localVehicle.at+1500>now)&&!wildHeld())wildToss(me.pose.position,{0,0,3});   // (a little up: in this frame the floor is still there for whoever asks, and he would have landed on it)
+    note(("WILD he is let down: "+why+"\n").c_str());}
 void Runtime::wildToss(const std::array<double,3>& from,const std::array<double,3>& speed){
     wildReady();auto& w=*wild;const auto me=anchorNow().entity;if(!me||!passengerReady()||!passengerApi.hold||inEvent)return;
     w.porter=me;w.leaper.toss(from,speed);mod::puppet::Transform t;t.position=from;t.rotation=facing(w.leaper.yaw());w.held=passengerApi.hold(me,t);w.top=from[2];w.standsUntil=0;}
@@ -171,7 +175,7 @@ void Runtime::wildStep(){
     if(!wild||!sampler)return;
     auto& w=*wild;const uint64_t us=mod::nowUs();const double dt=w.frameAt&&us>w.frameAt?std::min(.1,double(us-w.frameAt)/1e6):0;w.frameAt=us;const uint64_t now=mod::nowMs();
     if(beastSits()){const auto me=anchorNow();if(me.entity&&!inEvent){w.porter=me.entity;wildSafe(me.entity,true);}return;}   // he sits on a monster, or is it: its strikes, its tar and whoever shoots at it do not reach him
-    const bool shield=picksGive(mod::pickkinds::Id::Shield)>0;   // nothing hurts him for a while
+    const bool shield=picksGive(mod::pickkinds::Id::Shield)>0||now<w.softUntil;   // nothing hurts him for a while
     if(!shield&&!w.can&&!w.held&&!w.lightUntil&&w.job.empty()&&w.fields.empty()&&!w.parts.parts&&w.want.nothing()&&!w.weight&&!w.weighed&&!w.safeBits&&w.works.empty()&&w.stride==1&&now>=w.traceUntil)return;
     const auto anchor=anchorNow();
     if(!anchor.entity)return;   // a load, or not to be read just now: what was changed is given back when he is there again, or went with his world

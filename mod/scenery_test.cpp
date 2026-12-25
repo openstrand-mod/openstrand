@@ -27,6 +27,7 @@ int main(){
     uint64_t now=1000;auto run=[&](uint64_t world=7){s.step(w,{0,0,0},world,now,{});now+=100;};
     for(int i=0;i<6;++i)run();
     CHECK(s.standing()==2&&g.live.size()==2&&g.open.size()==1&&g.asked==1);                   // one file for the two of them; the far one is not built
+    {auto other=w;other[1].location="ds/wall";CHECK(s.leaving(w).empty()&&s.leaving({})==std::vector<std::string>({"a","b"})&&s.leaving(other)==std::vector<std::string>{"b"}&&s.standing()==2);}   // what would go: only what stands
     w[0].at.position[0]=3;run();CHECK(g.moved==1&&s.standing()==2);run();CHECK(g.moved==1);                  // moved as it stands, once
     w.erase(w.begin(),w.begin()+2);run();CHECK(g.live.empty()&&g.open.size()==1);                  // the pieces first
     now+=KeepFileMs;run();CHECK(g.open.empty()&&g.order.back()=="close"&&s.idle());                // the file a while later

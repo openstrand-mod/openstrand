@@ -32,6 +32,10 @@ Everyone in a group needs this version, and a server of your own has to be updat
 - The far parts of a ready job longer than a few hundred metres floated or sank where the ground was not loaded yet.
 - After a loading screen that keeps the world (back to Sam from far away while building, a long jump) the MULEs of a job stayed in the game's memory, and the log grew by two lines a frame.
 - Whoever stood on a piece that ran into a hillside was left in the ground.
+- **Nobody could jump from a platform that moved**, and whoever came down on one hung half a metre over it. Both work now.
+- When a job ends, its scenery stays for the last look at you, and whoever stands on a piece high up comes down unhurt. Before, you fell, died, and were set down up there again.
+- Back from trying your own job you are where you were before it, not wherever the job left you.
+- Whoever is brought back to a checkpoint or to a friend has gone through no portal on the way.
 - In a talk with somebody who sits against a wall the camera showed their back.
 
 ## v0.9.0 (2026-12-25, alpha)

@@ -282,19 +282,22 @@ int main(){
             for(const auto& p:xboxOnly(part)){own->mem[p.at.rva+p.bytes.size()-1]^=1;CHECK(!differs(own->sampler,"xbox",part).empty());own->bytes(p.at.rva,p.bytes);}
             auto steam=std::make_unique<mod::fakexbox::Image>();steam->put(pins("",part));
             CHECK(differs(steam->sampler,"",part)==mod::codepins::check(steam->sampler,pins("",part)));}
-        for(Part part:{Part::Mover,Part::Setters,Part::Capsule,Part::Solid})CHECK(xboxOnly(part).empty());
+        for(Part part:{Part::Mover,Part::Setters,Part::Capsule,Part::Solid,Part::Along})CHECK(xboxOnly(part).empty());
     }
     {   // the Xbox app's build: its own tables pass on an image laid out so; the pinned tables do not, nor its tables on the pinned layout
         using mod::fakexbox::Image;
-        for(Part part:{Part::Mover,Part::Setters,Part::Capsule}){
+        for(Part part:{Part::Mover,Part::Setters,Part::Capsule,Part::Along}){
             auto img=std::make_unique<Image>();img->put(pins("xbox",part));
             if(part==Part::Capsule){img->ripAt(mod::collide::DisableInlineAt,9,1,5,mod::collide::AddRemoveWorld);
                 img->ripAt(mod::collide::EnableInlineAt,0x1e,1,5,mod::collide::AddRemoveWorld);}
             const auto why=mod::codepins::check(img->sampler,pins("xbox",part));
             if(!why.empty())std::fprintf(stderr,"xbox passenger: %s\n",why.c_str());
             CHECK(why.empty());
-            if(part!=Part::Setters){auto bad=std::make_unique<Image>();bad->put(pins("",part));CHECK(!mod::codepins::check(bad->sampler,pins("xbox",part)).empty());}
+            if(part!=Part::Setters&&part!=Part::Along){auto bad=std::make_unique<Image>();bad->put(pins("",part));CHECK(!mod::codepins::check(bad->sampler,pins("xbox",part)).empty());}
         }
+        // taken along: one table for both builds, and one other byte in either setter is refused
+        CHECK(pins("xbox",Part::Along).size()==2&&&pins("xbox",Part::Along)==&pins("",Part::Along));
+        for(const auto& p:pins("",Part::Along)){auto bad=std::make_unique<Image>();bad->put(pins("",Part::Along));bad->mem[bad->build(p.rva)+3]^=1;CHECK(!mod::codepins::check(bad->sampler,pins("xbox",Part::Along)).empty());}
         // no Disable or Enable of its own, no mover-direct fixed hold or let go: their callers instead
         for(const auto& p:pins("xbox",Part::Capsule))CHECK(p.rva!=mod::collide::Disable&&p.rva!=mod::collide::Enable);
         for(const auto& p:pins("xbox",Part::Mover))CHECK(p.rva!=FixedHold&&p.rva!=LetGo);

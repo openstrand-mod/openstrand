@@ -78,7 +78,10 @@ bool flycamAllowed(Runtime& r){return r.inWorldNow()&&!(r.cache.local.flags&(ds:
     void Runtime::flycamPin(uint64_t now){
         if(!flycamPinning)return;
         const bool flying=flycamCamera&&flycamCamera->held();
-        if(!inWorldNow()||(cache.local.flags&(ds::Down|ds::Caught|ds::Passenger))){flycamPinning=false;note("FLYCAM sam no longer held: not in play\n");return;}
+        // A loading screen (the view comes back from far away) is waited out: let go in it he fell from where nothing was under him any more (live 2026-12-25).
+        const bool world=inWorldNow();const auto u=world?mod::ui::State{}:mod::ui::read(*sampler,sampler->base,cache.available);const bool loads=!world&&u.flagsKnown&&(u.flags&mod::ui::LoadingMask);
+        if((!world&&!loads)||(cache.local.flags&(ds::Down|ds::Caught|ds::Passenger))){flycamPinning=false;note("FLYCAM sam no longer held: not in play\n");return;}
+        if(loads){if(flycamReleaseFrom)flycamReleaseFrom=now;return;}
         const auto anchor=anchorNow();
         if(!anchor.pose.available)return;
         const auto& p=anchor.pose.position;const auto& q=flycamSamT.position;
@@ -86,8 +89,9 @@ bool flycamAllowed(Runtime& r){return r.inWorldNow()&&!(r.cache.local.flags&(ds:
         if(!flying&&!flycamObserving){
             const auto g=floorUnder(q[0],q[1],q[2]);
             const bool back=g.found&&std::fabs(g.z-q[2])<3;
-            if(back||now-flycamReleaseFrom>=20000){flycamPinning=false;
-                note(("FLYCAM sam released: "+std::string(back?"the ground under him is back":"no ground after 20 s")+" after "+std::to_string(now-flycamReleaseFrom)+" ms, pins "+std::to_string(flycamPins)+"\n").c_str());}
+            const bool none=!back&&g.found&&g.z<q[2]-3&&now-flycamReleaseFrom>=1500;                 // the land is there, and what he stood on is not: it was taken away while he built
+            if(back||none||now-flycamReleaseFrom>=20000){flycamPinning=false;if(none)letDown("what he stood on is gone");
+                note(("FLYCAM sam released: "+std::string(back?"the ground under him is back":none?"what he stood on is gone":"no ground after 20 s")+" after "+std::to_string(now-flycamReleaseFrom)+" ms, pins "+std::to_string(flycamPins)+"\n").c_str());}
         }
     }
     bool Runtime::flycamStart(const std::optional<mod::flycam::View>& from,std::string& why){
@@ -307,6 +311,9 @@ bool flycamAllowed(Runtime& r){return r.inWorldNow()&&!(r.cache.local.flags&(ds:
         else if(!flycamApis.cast)why="the ground cannot be read in this game build";
         else if(!flycamApis.observer.available())why="the world cannot follow the camera in this game build";
         if(!why.empty()||!flycamStart(flyResume,why)){strandboxSay("cannot leave Sam now: "+why);strandboxShow();return;}
+        // Tried out, he is back where he was before it: the job may have left him far from here, or up in the air on what stands at its beginning again.
+        if(flyResume&&flyWas){flycamSamT=*flyWas;flycamSamAt=flyWas->position;}
+        flyWas.reset();
         flyResume.reset();flyReturn=FlyReturn::No;flyEditing=true;flyingKey=config.strandboxKey?config.strandboxKey:0xffffu;flyBlood.reset();flyBloodAt=0;
         if(flySongs()||!flyHand){flyHand=std::make_unique<mod::flyedit::Hand>(mod::creator::items(),mod::creator::bar());flyHand->speaks([](const std::string& t){return common::tongue::say(t);});}
         if(!flyPainter)flyPainter=std::make_unique<mod::creator::Painter>([this](double x,double y,double z){const auto g=floorUnder(x,y,z);return g.found&&std::fabs(g.z-z)<60?double(g.z):z;},
@@ -488,7 +495,7 @@ bool flycamAllowed(Runtime& r){return r.inWorldNow()&&!(r.cache.local.flags&(ds:
     void Runtime::flyBack(FlyReturn to){
         flyReturn=to;flyReturnFrom=mod::nowMs();
         double yaw=0;
-        if(to==FlyReturn::Play){flyResume=flycamView;if(flyGuide){flyGuide->plays(flyReturnFrom);flySteps(flyReturnFrom);}
+        if(to==FlyReturn::Play){flyResume=flycamView;flyWas=flycamSamT;if(flyGuide){flyGuide->plays(flyReturnFrom);flySteps(flyReturnFrom);}
             const auto& at=editor->dryStart();flycamSamT.position={at.x,at.z,at.y};flycamSamAt=flycamSamT.position;
             // He looks where he has to go first.
             if(const auto goal=mod::jobs::looksTo(editor->draft());goal&&mod::route::ground(*goal,at)>.5)yaw=std::atan2(goal->x-at.x,goal->z-at.z);
@@ -626,7 +633,9 @@ bool flycamAllowed(Runtime& r){return r.inWorldNow()&&!(r.cache.local.flags&(ds:
         flySteps(now);flyDraw();if(filmOn())return;   // it is the camera's picture: nothing is built now
         if(flyReturn!=FlyReturn::No){
             const auto& p=flycamSamT.position;const auto g=floorUnder(p[0],p[1],p[2]);
-            const bool there=g.found&&std::fabs(g.z-p[2])<5&&now>=flyReturnFrom+flySettleMs;
+            // What he stood on may have been taken away while he built: then he is set down on the land under it.
+            const bool low=flyReturn==FlyReturn::ToSam&&g.found&&g.z<p[2]-3&&now>=flyReturnFrom+1500;
+            const bool there=g.found&&(std::fabs(g.z-p[2])<5||low)&&now>=flyReturnFrom+flySettleMs;
             if(!there&&now<flyReturnFrom+FlyReturnMs)return;
             const bool play=flyReturn==FlyReturn::Play&&there;
             if(flyReturn==FlyReturn::Play&&!there)strandboxSay("the start of the job did not load: back to Sam");

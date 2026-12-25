@@ -506,7 +506,12 @@ const codepins::Table& steamPins(Part part){
     static const codepins::Table solid={
         {"set collision enabled",charbody::SetCollisionEnabled,{0x40,0x53,0x48,0x83,0xec,0x50,0x48,0x8b,0x05,-1,-1,-1,-1,0x48,0x33,0xc4,0x48,0x89,0x44,0x24,0x40,0x48,0x8b,0x81,0x88,0x00,0x00,0x00,
             0x48,0x8b,0xd9,0x48,0xc1,0xe8,0x0e,0x24,0x01,0x3a,0xc2,0x0f,0x84}}};
-    return part==Part::Mover?mover:part==Part::Setters?setters:part==Part::Pack?pack:part==Part::Still?still:part==Part::Solid?solid:capsule;
+    // The game's setters of an entity's place and of a capsule's (bossapi.h, collide.h): the first with registers of its own on the Xbox app's build.
+    static const codepins::Table along={
+        {"the entity's place",AlongEntity,{0x48,0x89,0x5c,0x24,0x08,0x48,0x89,0x74,0x24,0x10,0x57,0x48,0x83,0xec,0x20,0x48,0x8d,0x99,0x88,0x02,0x00,0x00},
+            {{"xbox",{0x48,0x89,0x5c,0x24,0x18,0x48,0x89,0x74,0x24,0x20,0x57,0x48,0x83,0xec,0x20,0x48,0x8d,0x99,0x88,0x02,0x00,0x00}}}},
+        {"the capsule's place",collide::SetTransform,{0x48,0x89,0x5c,0x24,0x08,0x57,0x48,0x83,0xec,0x60,0x48,0x8b,0xd9,0x48,0x8b,0xfa,0x48,0x8b,0x49,0x60,0x48,0x85,0xc9,0x74}}};
+    return part==Part::Mover?mover:part==Part::Setters?setters:part==Part::Pack?pack:part==Part::Still?still:part==Part::Solid?solid:part==Part::Along?along:capsule;
 }
 const codepins::Table& xboxPins(Part part){
     static const codepins::Table mover={
@@ -735,6 +740,17 @@ Api nativeApi(discovery::Sampler& s){
             std::copy(at.position.begin(),at.position.end(),world.position);
             std::copy(at.rotation.begin(),at.rotation.end(),world.rotation);
             reinterpret_cast<void(*)(uint64_t,const World*,bool,bool)>(base+Teleport)(porter,&world,false,false);
+            return true;
+        };
+        // What the teleport's message does to the mover (0x3608c30) without its zeros: the speed it falls or rises with (+0x140) stays.
+        if(codepins::check(s,pins(build,Part::Along)).empty())a.along=[&s,base,mover,find=a.capsule.find](uint64_t porter,const Transform& to){
+            const uint64_t m=mover(porter),c=find(porter);double was[3]{},before[3]{},from[3]{};
+            if(!m||!c||!s.readOnce(porter+game::Entity::Position,was,sizeof was)||!s.readOnce(porter+EntityBefore,before,sizeof before)||!s.readOnce(m+MoverFallFrom,from,sizeof from))return false;
+            alignas(16) World w{};std::copy(to.position.begin(),to.position.end(),w.position);std::copy(to.rotation.begin(),to.rotation.end(),w.rotation);
+            for(int k=0;k<3;++k){const double by=w.position[k]-was[k];before[k]+=by;from[k]+=by;}
+            reinterpret_cast<void(*)(uint64_t,const World*)>(base+AlongEntity)(porter,&w);
+            reinterpret_cast<void(*)(uint64_t,const World*)>(base+collide::SetTransform)(c,&w);
+            std::memcpy(reinterpret_cast<void*>(porter+EntityBefore),before,sizeof before);std::memcpy(reinterpret_cast<void*>(m+MoverFallFrom),from,sizeof from);
             return true;
         };
     }
