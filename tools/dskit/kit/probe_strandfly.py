@@ -743,9 +743,9 @@ def picks(p):
     mark = p.mark(); p.pad('played', 'press START 150', 'wait 14000', expect=r'^JOB state held -> running', capture=show, stop=True); p.shot('picks-start')
     def go(k, what=None):
         spot = at.get(k, k); offset = p.mark(); p.ride('goto', f'{spot[0]:.2f}', f'{spot[1]:.2f}', f'{ground + .4:.2f}'); p.observe(what or k, 6, show, until=r'^PICKS he has', offset=offset, bad=None); return offset
-    go('crystal'); p.shot('picks-one'); wild('watched', 'trace', 9000); go('speed'); p.shot('picks-quick'); p.pad('he runs', 'hold LS 0 1 2600', 'wait 300'); p.shot('picks-runs')
+    go('crystal'); p.shot('picks-one'); wild('watched', 'trace', 9000); go('speed'); p.shot('picks-quick'); p.pad('he runs', 'stick 0 1 2600', 'wait 300'); p.shot('picks-runs')
     go('shield'); p.command('nothing hurts him', 'puppet.cargo', ['godmode', 'state'], r'^GODMODE', capture=show, stop=False); p.shot('picks-shield'); go('blood')
-    go('leap'); p.sleep(.6); wild('a leap', 'press', 900, 200, -28); p.sleep(1.6); p.shot('picks-leaps'); p.sleep(5); go('giant'); p.sleep(2.4); p.shot('picks-giant'); p.pad('he walks', 'hold LS 0 1 2200', 'wait 200'); p.shot('picks-giant2'); go('surprise'); p.shot('picks-surprise'); p.sleep(12)
+    go('leap'); p.sleep(.6); wild('a leap', 'press', 900, 200, -28); p.sleep(1.6); p.shot('picks-leaps'); p.sleep(5); go('giant'); p.sleep(2.4); p.shot('picks-giant'); p.pad('he walks', 'stick 0 1 2200', 'wait 200'); p.shot('picks-giant2'); go('surprise'); p.shot('picks-surprise'); p.sleep(12)
     for i in range(6): go((x - 9 + 3.5 * i, y - 9), f'crystal {i + 2}')
     p.shot('picks-seven'); offset = p.mark(); p.ride('goto', f'{x:.2f}', f'{y - 16:.2f}', f'{ground + .4:.2f}'); p.observe('all of them: done', 10, show, until=r'^JOB state running -> finished', offset=offset); p.sleep(2.5); p.shot('picks-done')
     print('PICKS', re.findall(r'^PICKS .*', p.log()[mark:], re.M)[-20:]); print('CUE', re.findall(r'^CUE .*', p.log()[mark:], re.M)[-10:]); job('stopped', 'back')
