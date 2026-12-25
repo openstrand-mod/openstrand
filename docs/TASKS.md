@@ -26,11 +26,11 @@ Grids of the same work by piece: [Strandbox entities](status/entities.md), [stor
 
 | Group | Live tests wanted | Build | Research | Design | Polish | All |
 |---|---:|---:|---:|---:|---:|---:|
-| [New — please test](#new--please-test) | 109 | 0 | 0 | 0 | 0 | 109 |
+| [New — please test](#new--please-test) | 110 | 0 | 0 | 0 | 0 | 110 |
 | [Working](#working) | 11 | 0 | 0 | 0 | 1 | 12 |
 | [In development — not ready for testing](#in-development--not-ready-for-testing) | 56 | 3 | 12 | 6 | 1 | 78 |
 | [Legacy (kept, not developed)](#legacy-kept-not-developed) | 0 | 0 | 0 | 0 | 0 | 0 |
-| All | 176 | 3 | 12 | 6 | 2 | 199 |
+| All | 177 | 3 | 12 | 6 | 2 | 200 |
 
 ## New — please test
 
@@ -43,6 +43,9 @@ Grids of the same work by piece: [Strandbox entities](status/entities.md), [stor
 - **Something to play: one key lists the server's jobs and matches, asks everyone, and takes you to the start (`job_finder`, `play_key`; rule `open_play`)** (id `job-finder`): Experimental; needs two PCs. [status](../STATUS.md#job-finder) · [record](VERIFICATION.md#main-server)
   - Task: Play a match from the finder with three or more players on the main server.
   - Test: Setup: **Play online** in the launcher, with two friends or more. Do: one presses **F11** and picks a match; the others press **F11** when asked. Expect: everyone stands at the start within a few seconds, **F11** starts it, and afterwards **Go back** returns you.
+- **People who walk: about, along a route, or with whoever talked to them, and somewhere they have to get (`jobs`, `overlay`)** (id `job-walkers`): Experimental; needs two PCs. [status](../STATUS.md#job-walkers) · [record](VERIFICATION.md#people-who-walk)
+  - Task: Play Bring them home with two players: does whoever is led walk behind the same player on both screens?
+  - Test: Setup: two players on one server. Do: one of you takes **Bring them home** from **Begin with** and publishes it, both play it; one talks to whoever sits out there and takes them along, the other goes to them and presses **J**, then drives up with a truck. Expect: they get up, walk behind the one who leads them and never through a wall, come with the other one after **J**, get in and out of the truck with him, and the job is done for both once they are home. Report: a difference between your two screens, somebody who stands still, slides or hangs in the air.
 - **Co-op while each player's game stays on its own online service (`game_service`)** (id `game-service`): Experimental; needs two PCs. [status](../STATUS.md#game-service) · [record](VERIFICATION.md#game-service)
   - Task: Two accounts online at once, each with a story of its own that can build: one structure said, copied, liked and taken down.
   - Test: Setup: two players on Steam, both with **Stay on the game's own online service** on. Do: one builds a ladder and takes it down again. Expect: it stands once in the friend's game within a minute and goes again; strangers' structures are there as usual; the Strandbox and shared cargo are off.
@@ -90,7 +93,7 @@ Grids of the same work by piece: [Strandbox entities](status/entities.md), [stor
   - Test: Setup: two players or more on one server. Do: take **Steal the crate** from **Begin with**; walk up to the crate of the other side and carry it into your own base. Expect: it floats over whoever has it, everyone sees where that is, whoever is knocked out or gets into a vehicle loses it, and bringing it home gives the points.
 - **People in a job: somebody to talk to, with answers that decide what happens (`jobs`, `overlay`)** (id `job-people`): Experimental; needs the game. [status](../STATUS.md#job-people) · [record](VERIFICATION.md#people)
   - Task: Play A favour with two players: does what one of them answers happen for both?
-  - Test: Setup: alone or two players on one server. Do: take **A favour** from **Begin with**, go up to who sits there, press **F** and answer. Expect: they look at you and call out, their lines come one after the other, and what follows depends on the answer.
+  - Test: Setup: alone or two players on one server. Do: take **A favour** from **Begin with**, go up to who sits there, press **J** and answer. Expect: they look at you and call out, their lines come one after the other, and what follows depends on the answer.
 - **Cameras in a job: scenes, an opening, and words under the picture (`jobs`, `overlay`)** (id `job-cameras`): Experimental; needs the game. [status](../STATUS.md#job-cameras) · [record](VERIFICATION.md#cameras)
   - Task: Place three cameras and link them with an area, a gate and a boss; play it with a friend.
   - Test: Setup: alone. Do: open **F6**, place **Camera** from **The job** where you fly, once at the start and once linked with an area. Play it. Expect: the first is shown as the opening, the other when you walk into the area, nothing hurts you meanwhile, and a key ends it early.

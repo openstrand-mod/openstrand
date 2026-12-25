@@ -826,9 +826,24 @@ verified = "2026-12-25"
 record = "docs/VERIFICATION.md#people"
 next = "live-test"
 task = "Play A favour with two players: does what one of them answers happen for both?"
-test = "Setup: alone or two players on one server. Do: take **A favour** from **Begin with**, go up to who sits there, press **F** and answer. Expect: they look at you and call out, their lines come one after the other, and what follows depends on the answer."
+test = "Setup: alone or two players on one server. Do: take **A favour** from **Begin with**, go up to who sits there, press **J** and answer. Expect: they look at you and call out, their lines come one after the other, and what follows depends on the answer."
 needs = "game"
 priority = 2
+
+[[feature]]
+id = "job-walkers"
+name = "People who walk: about, along a route, or with whoever talked to them, and somewhere they have to get"
+pillar = "post-story"
+area = "strandbox"
+keys = ["jobs", "overlay"]
+status = "Experimental"
+verified = "2026-12-25"
+record = "docs/VERIFICATION.md#people-who-walk"
+next = "live-test"
+task = "Play Bring them home with two players: does whoever is led walk behind the same player on both screens?"
+test = "Setup: two players on one server. Do: one of you takes **Bring them home** from **Begin with** and publishes it, both play it; one talks to whoever sits out there and takes them along, the other goes to them and presses **J**, then drives up with a truck. Expect: they get up, walk behind the one who leads them and never through a wall, come with the other one after **J**, get in and out of the truck with him, and the job is done for both once they are home. Report: a difference between your two screens, somebody who stands still, slides or hangs in the air."
+needs = "two-pcs"
+priority = 1
 
 [[feature]]
 id = "job-cameras"

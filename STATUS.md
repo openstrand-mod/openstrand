@@ -42,11 +42,11 @@ Live checks used two or three copies of the game on one PC; the main paths also 
 
 | Group | Supported | Experimental | In development | Planned | All |
 |---|---:|---:|---:|---:|---:|
-| [New — please test](#new--please-test) | 0 | 64 | 45 | 0 | 109 |
+| [New — please test](#new--please-test) | 0 | 65 | 45 | 0 | 110 |
 | [Working](#working) | 42 | 8 | 0 | 0 | 50 |
 | [In development — not ready for testing](#in-development--not-ready-for-testing) | 0 | 38 | 29 | 17 | 84 |
 | [Legacy (kept, not developed)](#legacy-kept-not-developed) | 1 | 0 | 0 | 0 | 1 |
-| All | 43 | 110 | 74 | 17 | 244 |
+| All | 43 | 111 | 74 | 17 | 245 |
 
 Open work for contributors and testers: [docs/TASKS.md](docs/TASKS.md).
 Grids: [Strandbox entities](docs/status/entities.md), [story](docs/status/story.md).
@@ -66,6 +66,7 @@ Story co-op features built and not yet verified, or verified once and wanting mo
 |---|---|---|---|---|
 | <a id="story-panel"></a>Story orders on screen: the order strip and the group panel, hold F4 (`story_panel`) | <a id="story-mode"></a><a id="story-together"></a>Story (shared) | Experimental | Partly, 2026-12-05 | [record](docs/VERIFICATION.md#the-group-story-display-story_panel) |
 | <a id="job-finder"></a>Something to play: one key lists the server's jobs and matches, asks everyone, and takes you to the start (`job_finder`, `play_key`; rule `open_play`) | <a id="post-story-mode"></a><a id="post-story-jobs"></a><a id="orders-races-and-jobs"></a>Post-story | Experimental | 2026-12-22 | [record](docs/VERIFICATION.md#main-server) |
+| <a id="job-walkers"></a>People who walk: about, along a route, or with whoever talked to them, and somewhere they have to get (`jobs`, `overlay`) | <a id="post-story-strandbox"></a>Post-story | Experimental | 2026-12-25 | [record](docs/VERIFICATION.md#people-who-walk) |
 | <a id="game-service"></a>Co-op while each player's game stays on its own online service (`game_service`) | <a id="both-parts"></a><a id="both-session"></a>Both | Experimental | Partly, 2026-12-23 | [record](docs/VERIFICATION.md#game-service) |
 | <a id="status-screen"></a>Mod status screen, F5: what runs and what does not work (`status_screen`) | <a id="both-together"></a>Both | Experimental | 2026-12-05 | [reference](docs/reference/features/status-screen.md) |
 | <a id="group-cargo"></a>Cargo through the case ledger: set down, picked up, handed over, story cargo (`case_ledger`; rule `cargo`) | <a id="both-world"></a>Both | Experimental | 2026-12-03 | [record](docs/VERIFICATION.md#cargo-set-down-for-the-others) |
@@ -73,7 +74,7 @@ Story co-op features built and not yet verified, or verified once and wanting mo
 | <a id="shared-story-cases"></a>Story cargo through the case ledger (`share_story_cases`, `story_finish`) | <a id="story-orders"></a>Story (shared) | Experimental | Partly, 2026-12-01 | [record](docs/VERIFICATION.md#shared-story-cases) |
 | <a id="best-run"></a>Racing the best run: it runs beside you as a light, with the difference at each checkpoint, on a card with clock, place and next checkpoint; a flight along the job before the first time (`jobs`, `overlay`, `job_tour`) | Post-story | Experimental | 2026-12-23 | [record](docs/VERIFICATION.md#main-server) |
 | <a id="points-matches"></a>Points matches: capture zones, checkpoints and enemies, alone or in two to four teams, with a scoreboard and a ladder (`jobs`) | Post-story | Experimental | 2026-12-22 | [record](docs/VERIFICATION.md#main-server) |
-| <a id="strandbox-scenery"></a>The game's own scenery in a job: more than 3,000 pieces on 69 cards and six whole scenes, seen in the hand, placed, raised, tilted, solid for everyone who plays it (`strandbox`, `overlay`) | <a id="post-story-strandbox"></a>Post-story | Experimental | 2026-12-23 | [record](docs/VERIFICATION.md#scenery) |
+| <a id="strandbox-scenery"></a>The game's own scenery in a job: more than 3,000 pieces on 69 cards and six whole scenes, seen in the hand, placed, raised, tilted, solid for everyone who plays it (`strandbox`, `overlay`) | Post-story | Experimental | 2026-12-23 | [record](docs/VERIFICATION.md#scenery) |
 | <a id="wild-monsters"></a>The titan, the whale, the lion and the octopus led by a player: ridden, ridden along, or one player is it (`jobs`, `overlay`) | Post-story | Experimental | 2026-12-24 | [record](docs/VERIFICATION.md#wild) |
 | <a id="wild-giant"></a>One player a giant against small ones, or everyone of another size (`jobs`, `overlay`) | Post-story | Experimental | 2026-12-24 | [record](docs/VERIFICATION.md#wild) |
 | <a id="job-arms"></a>Arms and gear in a job: weapons, blood bags, skeletons and more that every player finds for themselves (`jobs`, `overlay`) | Post-story | Experimental | 2026-12-24 | [record](docs/VERIFICATION.md#wild) |
@@ -82,11 +83,8 @@ Story co-op features built and not yet verified, or verified once and wanting mo
 | <a id="job-moving"></a>Scenery that moves: platforms, lifts, gates, carousels and beams, all the time or when something happens, and back at the last checkpoint after a fall (`jobs`, `overlay`) | Post-story | Experimental | 2026-12-25 | [record](docs/VERIFICATION.md#moving) |
 | <a id="job-crates"></a>Crates to steal: every side has one in its base, and the others want it (`jobs`) | Post-story | Experimental | 2026-12-25 | [record](docs/VERIFICATION.md#crates) |
 | <a id="job-people"></a>People in a job: somebody to talk to, with answers that decide what happens (`jobs`, `overlay`) | Post-story | Experimental | 2026-12-25 | [record](docs/VERIFICATION.md#people) |
-| <a id="job-walkers"></a>People who walk: about, along a route, or with whoever talked to them, and somewhere they have to get (`jobs`) | Post-story | Experimental | 2026-12-25 | [record](docs/VERIFICATION.md#people-who-walk) |
 | <a id="job-cameras"></a>Cameras in a job: scenes, an opening, and words under the picture (`jobs`, `overlay`) | Post-story | Experimental | 2026-12-25 | [record](docs/VERIFICATION.md#cameras) |
 | <a id="job-picks"></a>Things to pick up: crystals to collect, and leaps, speed, a shield, blood or size for a while (`jobs`, `overlay`) | Post-story | Experimental | 2026-12-25 | [record](docs/VERIFICATION.md#pick-ups) |
-| <a id="job-signs"></a>Signs in a job: words that stand in the world, as letters of light, on a board or with an arrow (`jobs`, `overlay`) | Post-story | Experimental | 2026-12-25 | [record](docs/VERIFICATION.md#signs-in-a-job) |
-| <a id="job-statues"></a>Statues: 73 single meshes of the game as pieces of a job, and a size for every piece that nothing touches (`jobs`) | Post-story | Experimental | 2026-12-25 | [record](docs/VERIFICATION.md#statues) |
 | <a id="veteran"></a>I have played this before: no camera swing at BTs, the pages after a delivery, loading screens and cutscenes go by themselves, fewer labels on loaded cargo (`skip_bt_camera`, `skip_results`, `skip_loading_wait`, `skip_scenes`, `cargo_labels`) | Both | Experimental | 2026-12-23 | [record](docs/VERIFICATION.md#veteran) |
 | <a id="self-view"></a>See yourself as your character (`self_character`) | Both | Experimental | 2026-12-21 | [record](docs/VERIFICATION.md#seeing-yourself-as-your-character-self_character) |
 | <a id="own-look"></a>Your own look after a start from another player's save (`keep_own_look`) | Both | Experimental | 2026-12-13 | [reference](docs/reference/features/own-look.md) |
