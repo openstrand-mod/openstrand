@@ -1772,8 +1772,6 @@ Helicopter	Hubschrauber
 From a war that is long over. It does not fly.	Aus einem Krieg, der längst vorbei ist. Er fliegt nicht.
 Mannequin	Schaufensterpuppe
 Sam's size, without Sam.	So groß wie Sam, ohne Sam.
-Prints and holograms	Drucke und Hologramme
-Structures as the printer sees them, before they are there.	Bauwerke, wie der Drucker sie sieht, bevor sie dastehen.
 Miniatures	Miniaturen
 Small things from Sam's room, at the size of the real ones.	Kleine Dinge aus Sams Zimmer, so groß wie die echten.
 Birds, fish and a crab	Vögel, Fische und eine Krabbe
@@ -1855,6 +1853,50 @@ there once	nur einmal da
 for whoever is first	für den, der zuerst da ist
 each their own in a race	in einem Rennen jedem sein eigenes
 no message	keine Nachricht
+Hologram of a safe house	Hologramm einer Schutzhütte
+A house of blue light, as the printer sees it. Or the house itself, that nobody runs into.	Ein Haus aus blauem Licht, wie der Drucker es sieht. Oder das Haus selbst, an dem sich niemand stößt.
+Sign	Schild
+Words that stand in the world: a name over a gate, the way at a fork, the rules where it begins.	Worte, die in der Welt stehen: ein Name über einem Tor, der Weg an einer Gabelung, die Regeln am Start.
+Write on me	Beschrifte mich
+Letters of light	Buchstaben aus Licht
+They float there by themselves.	Sie schweben einfach da.
+A board	Eine Tafel
+Dark, with an edge of light: to be read in front of anything.	Dunkel, mit leuchtendem Rand: vor jedem Hintergrund zu lesen.
+An arrow	Ein Pfeil
+Under the words, and it runs the way it is turned.	Unter den Worten, und er läuft dorthin, wohin er gedreht ist.
+It says	Darauf steht
+Up to three lines: a | begins a new one.	Bis zu drei Zeilen: ein | beginnt eine neue.
+Looks like	Aussehen
+What its letters shine in.	Worin die Buchstaben leuchten.
+Letters	Buchstaben
+How high each letter is. Large ones are read from far away.	Wie hoch jeder Buchstabe ist. Große liest man von weitem.
+How high over the ground it hangs.	Wie hoch es über dem Boden hängt.
+Which way it points.	Wohin er zeigt.
+On: it stands as you placed it, like a board on a wall. Off: it turns to whoever reads it.	An: Es steht, wie du es hingestellt hast, wie eine Tafel an der Wand. Aus: Es dreht sich zu dem, der es liest.
+Which way its front looks.	Wohin seine Vorderseite zeigt.
+Not this way	Nicht hier entlang
+Jump!	Spring!
+Mind the tar	Vorsicht, Teer
+Good luck	Viel Glück
+You are here	Du bist hier
+Nobody lives here|any more	Hier wohnt|niemand mehr
+Last one there|carries the cargo	Wer zuletzt da ist,|trägt die Fracht
+Up with the lift|and do not look down	Mit dem Aufzug hoch|und nicht nach unten sehen
+Do not touch|the ground	Nicht den Boden|berühren
+KEEP OUT	ZUTRITT VERBOTEN
+Climb in|and take aim	Steig ein|und ziel
+Stay in the light	Bleib im Licht
+at most 100 signs	höchstens 100 Schilder
+What the sign says	Was auf dem Schild steht
+they have no such answer	so eine Antwort haben sie nicht
+only crystals are collected	gesammelt werden nur Kristalle
+a sign has no such look	so kann ein Schild nicht aussehen
+it stands as you placed it	es steht, wie du es hingestellt hast
+it turns to whoever reads it	es dreht sich zu dem, der es liest
+a sign says something	auf einem Schild steht etwas
+the sign says: {1}	auf dem Schild steht: {1}
+raised by {1}	um {1} angehoben
+letters of {1}	Buchstaben von {1}
 it comes once that is collected	es kommt, wenn das eingesammelt ist
 A surprise: {1} for {#2} s.	Eine Überraschung: {1} für {#2} s.
 A surprise: {1}.	Eine Überraschung: {1}.

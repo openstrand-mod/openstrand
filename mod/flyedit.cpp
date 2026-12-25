@@ -1,5 +1,6 @@
 #include "flyedit.h"
 #include "shotkinds.h"
+#include "signkinds.h"
 #include "../common/utf8.h"
 #include <algorithm>
 #include <cmath>
@@ -153,7 +154,7 @@ Out Hand::step(const Buttons& given,const Aim& aim,const Seen& seen,uint64_t now
         else if(!aim.thing.empty()){out.lines.push_back("sel "+aim.thing);holding_=!aim.stays;floats_=aim.air.on;grabbed_=last_=floats_?hangs(aim.air):aim.at;}
         else if(aim.air.on&&!item().empty())out.lines.push_back("put "+held()+" "+place(aim.air.at)+" "+std::to_string(aim.air.yaw)+" "+std::to_string(aim.air.tilt)+" "+std::to_string(aim.air.up));   // before him, in the air
         else if(!aim.found)out.say="Point at the ground to place it.";
-        else if(!item().empty()){const auto* i=itemOf(item());out.lines.push_back("put "+held()+" "+place(aim.at)+(i&&!i->looks.empty()?" "+std::to_string(facing(aim)):std::string()));
+        else if(!item().empty()){const auto* i=itemOf(item());out.lines.push_back("put "+held()+" "+place(aim.at)+((i&&!i->looks.empty())||item()==signkinds::Asset?" "+std::to_string(facing(aim)):std::string()));
             if(once(item()))placed();   // a whole job: placed once, and not dragged
             else if(item().rfind("scene:",0)!=0){holding_=true;floats_=false;grabbed_=last_=aim.at;}}   // held on: it follows the aim
     }else if(b.act&&holding_&&(floats_?aim.air.on:aim.found)){

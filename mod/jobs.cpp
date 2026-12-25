@@ -309,6 +309,7 @@ int personIndex(const Job& j,const std::string& id){int n=0;for(auto& o:j.object
 const Object* personOf(const Job& j,const std::string& id){for(auto& o:j.objects)if(!o.person.empty()&&o.id==id)return &o;return nullptr;}
 std::string callName(const Object& o){if(!o.name.empty())return o.name;const auto k=personkinds::key(o.person);const auto* b=characters::findByKey(k.c_str());std::string n=b?b->label:k;const auto at=n.find(" (");return at==std::string::npos?n:n.substr(0,at);}
 bool sendsBack(const Job& j){for(auto& t:j.triggers)for(auto& a:t.actions)if(a.kind==ActionKind::Back)return true;return false;}
+unsigned signsOf(const Job& j){unsigned n=0;for(auto& o:j.objects)n+=!o.sign.text.empty();return n;}
 unsigned camerasOf(const Job& j){unsigned n=0;for(auto& o:j.objects)n+=o.camera;return n;}
 std::vector<const Object*> opening(const Job& j){
     std::set<std::string> shown;for(auto& t:j.triggers)for(auto& a:t.actions)if(a.kind==ActionKind::Show)shown.insert(a.object);
@@ -336,7 +337,7 @@ std::optional<Point> firstGoal(const Job& j){
     return std::nullopt;}
 bool characterKnown(const std::string& asset){const auto k=personkinds::key(asset);const auto* b=characters::findByKey(k.c_str());return b&&k==b->key&&b->id!=characters::SamId&&characters::isOffered(b->id)&&personkinds::dressed(k);}   // Sam himself is whoever plays
 bool moving(const Job& j){for(auto& o:j.objects)if(o.moves.any())return true;return false;}
-unsigned formatOf(const Job& j){bool bases=false;for(auto& a:j.areas)bases|=a.side!=0;bool crates=false;for(auto& s:j.stages)for(auto& o:s.objectives)crates|=o.crate!=0;for(auto& o:j.objects)if(o.size!=scenerykinds::SizeOwn)return Format;return bases||shoots(j)||lights(j)||moving(j)||crates||peopleOf(j)||camerasOf(j)||picksOf(j)||j.falls||sendsBack(j)?Format:wild(j)||gearOf(j)?FormatWild:FormatPlain;}
+unsigned formatOf(const Job& j){bool bases=false;for(auto& a:j.areas)bases|=a.side!=0;bool crates=false;for(auto& s:j.stages)for(auto& o:s.objectives)crates|=o.crate!=0;for(auto& o:j.objects)if(o.size!=scenerykinds::SizeOwn)return Format;return bases||shoots(j)||lights(j)||moving(j)||crates||peopleOf(j)||camerasOf(j)||picksOf(j)||signsOf(j)||j.falls||sendsBack(j)?Format:wild(j)||gearOf(j)?FormatWild:FormatPlain;}
 uint16_t playerTag(uint64_t id){id^=id>>32;id^=id>>16;const auto t=uint16_t(id*0x9e37u);return t?t:uint16_t(1);}
 bool swift(const Job& j){
     if(j.powers.leap||j.powers.glide||j.powers.giant||j.powers.size>100)return true;
@@ -496,6 +497,13 @@ std::optional<Job> parse(const std::string& s,std::string* why,bool draft){
                     o.shot.seconds=whole(x,"seconds",w,shotkinds::SecondsMin,shotkinds::SecondsMax,shotkinds::SecondsDefault);o.shot.text=text(x,"text",w,shotkinds::TextMax,true,"");
                     if(x.has("move")){const V& m=x.get("move");if(!m.isString()||shotkinds::move(m.string())<0)bad(w+".move: this build knows no such one");o.shot.move=m.string();}
                     if(x.has("lens")){const V& m=x.get("lens");if(!m.isString()||shotkinds::lens(m.string())<0)bad(w+".lens is wide, normal or long");o.shot.lens=m.string();}}
+                else if(x.get("asset").isString()&&x.get("asset").string()==signkinds::Asset){   // words in the world; with a yaw it stands that way, without one it turns to whoever reads it
+                    only(x,w,{"id","asset","at","text","lift","size","tint","look","yaw","name","group"});if(!x.has("at"))bad(w+" needs at");auto& g=o.sign;
+                    g.text=text(x,"text",w,signkinds::TextMax,false,"");if(signkinds::lines(g.text).empty())bad(w+".text: a sign says something");
+                    o.spawn.at=point(x.get("at"),w+".at");o.lift=int(whole(x,"lift",w,0,unsigned(signkinds::LiftMax),unsigned(signkinds::LiftDefault)));g.size=whole(x,"size",w,signkinds::SizeMin,signkinds::SizeMax,signkinds::SizeDefault);
+                    if(x.has("tint")){const V& t=x.get("tint");const int n=t.isString()?signkinds::tint(t.string()):-1;if(n<0)bad(w+".tint: this build knows no such colour");g.tint=unsigned(n);}
+                    if(x.has("look")){const V& t=x.get("look");const int n=t.isString()?signkinds::look(t.string()):-1;if(n<0)bad(w+".look is light, board or arrow");g.look=signkinds::Looks[n].look;}
+                    o.yaw=whole(x,"yaw",w,0,359,0);g.turns=!x.has("yaw")||g.look==signkinds::Look::Arrow;}
                 else if(x.get("asset").isString()&&pickkinds::is(x.get("asset").string())){   // something to pick up: over its place, there again after a while
                     const auto* k=pickkinds::find(x.get("asset").string());if(!k)bad(w+": this build has no "+x.get("asset").string());const bool crystal=k->id==pickkinds::Id::Crystal;
                     if(crystal)only(x,w,{"id","asset","at","lift","back","worth","tint","name","group"});else only(x,w,{"id","asset","at","lift","back","first","name","group"});
@@ -606,6 +614,7 @@ std::optional<Job> parse(const std::string& s,std::string* why,bool draft){
                         if(!o->person.empty())bad(w+": "+id+" stands there without a trigger");
                         if(o->camera)bad(w+": "+id+" is a camera: show it");
                         if(!o->pick.empty())bad(w+": "+id+" lies there without a trigger");
+                        if(!o->sign.text.empty())bad(w+": "+id+" is a sign: it stands there without a trigger");
                         Action a=o->spawn;a.where=where;a.object=id;t.actions.push_back(a);}}
                 bool tells=!t.actions.empty();for(auto& a:t.actions)tells&=a.kind==ActionKind::Move||a.kind==ActionKind::Back;   // a lift may be called again after a second, and whoever walks into the wrong place twice is sent back twice
                 if(t.every&&t.every<EveryMin&&!tells)bad(w+".every must be 0 or 10 to 3600");
@@ -661,6 +670,7 @@ std::optional<Job> parse(const std::string& s,std::string* why,bool draft){
         if(!draft&&vehiclesOf(j)>vehiclekinds::Most)bad("objects: at most 8 vehicles");
         if(!draft&&weatherOf(j)>skykinds::Most)bad("objects: at most 6 of weather");
         if(!draft&&camerasOf(j)>shotkinds::Most)bad("objects: at most 40 cameras");
+        if(!draft&&signsOf(j)>signkinds::Most)bad("objects: at most 100 signs");
         if(!draft&&picksOf(j)>pickkinds::Most)bad("objects: at most 300 things to pick up");
         if(!draft&&forcesOf(j)>forcekinds::Most)bad("objects: at most 64 forces");
         if(!draft&&gearOf(j)>cargokinds::GearMost)bad("objects: at most 60 of arms and gear");
@@ -787,6 +797,11 @@ std::string write(const Job& given,bool rules,bool id){
             o+="}";continue;}
         if(x.camera){o+=std::string(i?",":"")+"{\"id\":"+quote(x.id)+",\"asset\":"+quote(shotkinds::Asset)+",\"at\":"+pt(a.at)+",\"yaw\":"+u(x.yaw)+(x.tilt?",\"tilt\":"+std::to_string(x.tilt):std::string())+",\"seconds\":"+u(x.shot.seconds)
                 +(x.shot.move=="nearer"?std::string():",\"move\":"+quote(x.shot.move))+(x.shot.lens=="normal"?std::string():",\"lens\":"+quote(x.shot.lens))+(x.shot.text.empty()?std::string():",\"text\":"+quote(x.shot.text));
+            if(!rules)o+=(x.name.empty()?std::string():",\"name\":"+quote(x.name))+(x.group.empty()?std::string():",\"group\":"+quote(x.group));
+            o+="}";continue;}
+        if(!x.sign.text.empty()){const auto& g=x.sign;o+=std::string(i?",":"")+"{\"id\":"+quote(x.id)+",\"asset\":"+quote(signkinds::Asset)+",\"at\":"+pt(a.at)+",\"text\":"+quote(g.text)+(x.lift!=signkinds::LiftDefault?",\"lift\":"+std::to_string(x.lift):std::string())
+                +(g.size!=signkinds::SizeDefault?",\"size\":"+u(g.size):std::string())+(g.tint?",\"tint\":"+quote(signkinds::Tints[g.tint].id):std::string())+(g.look!=signkinds::Look::Light?",\"look\":"+quote(signkinds::Looks[size_t(g.look)].id):std::string())
+                +(!g.turns||g.look==signkinds::Look::Arrow?",\"yaw\":"+u(x.yaw):std::string());
             if(!rules)o+=(x.name.empty()?std::string():",\"name\":"+quote(x.name))+(x.group.empty()?std::string():",\"group\":"+quote(x.group));
             o+="}";continue;}
         if(const auto* k=pickkinds::find(x.pick)){o+=std::string(i?",":"")+"{\"id\":"+quote(x.id)+",\"asset\":"+quote(x.pick)+",\"at\":"+pt(a.at)+(x.lift!=pickkinds::LiftDefault?",\"lift\":"+std::to_string(x.lift):std::string())+(x.back!=k->back?",\"back\":"+u(x.back):std::string());

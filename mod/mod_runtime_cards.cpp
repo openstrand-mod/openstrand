@@ -8,13 +8,16 @@ namespace mod_runtime {
 // The places of the job this player is in, drawn in the world: zones in the colour of who holds them, where to go next, or its start.
 bool Runtime::placesPaint(mod::overlay::Scene& scene){
     using St=mod::jobs::State;const auto* run=jobGlue?jobGlue->runner():nullptr;
-    if(!run||(run->state()!=St::Running&&run->state()!=St::Ready)){arenaCamera=0;arenaPainter.reset();return false;}
+    const auto st=run?run->state():St::Idle;const bool places=st==St::Running||st==St::Ready||st==St::Held,says=(places||st==St::Loaded||st==St::Suspended)&&mod::jobs::signsOf(run->job());
+    if(!places)arenaPainter.reset();
+    if(!places&&!says){arenaCamera=0;return false;}
     placesLook();if(!arenaCamera)return false;
+    const bool words=says&&mod::arena::signs(run->job(),arenaEye,scene);if(!places)return words;
     if(!arenaPainter)arenaPainter=std::make_unique<mod::arena::Painter>([this](double x,double y,double z){const auto g=floorUnder(x,y,z);return g.found&&std::fabs(g.z-z)<60?double(g.z):z;});
-    mod::arena::Facts f;f.job=&run->job();f.ready=run->state()==St::Ready;f.zones=run->zones();f.next=run->target();f.then=run->afterNext();f.tour=tourAt!=0;f.eye=arenaEye;f.base=run->base();f.crates=raidSeen();
+    mod::arena::Facts f;f.job=&run->job();f.ready=st!=St::Running;f.zones=run->zones();f.next=run->target();f.then=run->afterNext();f.tour=tourAt!=0;f.eye=arenaEye;f.base=run->base();f.crates=raidSeen();
     if(f.next&&mod::jobs::peopleOf(*f.job))for(auto& o:f.job->objects)if(!o.person.empty()&&mod::route::ground(o.spawn.at,f.next->second)<.1&&f.next->first==mod::jobs::callName(o))f.nextTalks=true;
     if(f.next){if(const auto* c=mod::jobs::checkpointAt(*f.job,f.next->second))f.nextRadius=c->radius;else if(f.job->finish&&mod::route::ground(f.job->finish->at,f.next->second)<1)f.nextRadius=f.job->finish->radius;}
-    return arenaPainter->paint(f,scene);
+    return arenaPainter->paint(f,scene)||words;
 }
 // ---- The best run, to run against (rival.h) ----
 void Runtime::rivalTick(uint64_t now){

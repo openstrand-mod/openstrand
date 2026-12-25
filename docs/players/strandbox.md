@@ -212,6 +212,18 @@ The camp from above before one goes in, a gate that opens far away, the boss as 
 
 Any key ends it, and it ends by itself if Sam is hurt. Whoever drives does not see it. The clock of a race goes on meanwhile.
 
+### Signs
+
+A name over a gate, "This way" at a fork, the rules of a match where it begins, a joke on a wall: words that stand in the world.
+
+- Take **Sign** from the shelf **The job**, place it and write what it says. A `|` begins a new line, up to three.
+- **Looks like**: letters of light, a dark board with an edge of light, or an arrow under the words that runs the way you turn it (**Z** and **X**).
+- **Letters** makes them from the height of a hand to ten metres: large ones are read from far away. **Height** hangs them up to 200 m over the ground. **Colour** has six.
+- A sign turns to whoever reads it. With **Stands still** it stays as you placed it, like a board on a wall, and can be read from behind too.
+- Nobody sees it through a hill, a house or somebody who stands in front of it. The next one you place looks like the last one.
+
+A job has room for 100 of them. In the browser editor they have a list of their own, where longer words are written more easily.
+
 ### The wild things
 
 Jobs where the usual rules of the world do not hold. Each of these is a thing you place or a setting, and they all go together. A job that has one is only played by people with this version or a later one.

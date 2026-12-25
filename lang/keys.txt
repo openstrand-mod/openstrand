@@ -1783,8 +1783,6 @@ Helicopter
 From a war that is long over. It does not fly.
 Mannequin
 Sam's size, without Sam.
-Prints and holograms
-Structures as the printer sees them, before they are there.
 Miniatures
 Small things from Sam's room, at the size of the real ones.
 Birds, fish and a crab
@@ -1866,6 +1864,50 @@ there once
 for whoever is first
 each their own in a race
 no message
+Hologram of a safe house
+A house of blue light, as the printer sees it. Or the house itself, that nobody runs into.
+Sign
+Words that stand in the world: a name over a gate, the way at a fork, the rules where it begins.
+Write on me
+Letters of light
+They float there by themselves.
+A board
+Dark, with an edge of light: to be read in front of anything.
+An arrow
+Under the words, and it runs the way it is turned.
+It says
+Up to three lines: a | begins a new one.
+Looks like
+What its letters shine in.
+Letters
+How high each letter is. Large ones are read from far away.
+How high over the ground it hangs.
+Which way it points.
+On: it stands as you placed it, like a board on a wall. Off: it turns to whoever reads it.
+Which way its front looks.
+Not this way
+Jump!
+Mind the tar
+Good luck
+You are here
+Nobody lives here|any more
+Last one there|carries the cargo
+Up with the lift|and do not look down
+Do not touch|the ground
+KEEP OUT
+Climb in|and take aim
+Stay in the light
+at most 100 signs
+What the sign says
+they have no such answer
+only crystals are collected
+a sign has no such look
+it stands as you placed it
+it turns to whoever reads it
+a sign says something
+the sign says: {1}
+raised by {1}
+letters of {1}
 it comes once that is collected
 A surprise: {1} for {#2} s.
 A surprise: {1}.

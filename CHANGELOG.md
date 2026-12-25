@@ -48,7 +48,12 @@ Everyone in a group needs this version, and a server of your own has to be updat
 
 ### New: statues
 
-- **Figures of the people of the story and of the BTs, at any size,** from a toy to a tower of 100 m. Chiral crystals, helmets, boots, bombs, a helicopter, a mannequin and holograms too: 80 pieces on the new shelf **Statues**. **Size** in their settings; nothing touches them, you walk through.
+- **Figures of the people of the story and of the BTs, at any size,** from a toy to a tower of 100 m. Chiral crystals, helmets, boots, bombs, a helicopter, a mannequin and a house of blue light too: 73 pieces on the new shelf **Statues**. **Size** in their settings; nothing touches them, you walk through.
+
+### New: signs
+
+- **Your own words in the world.** A name over a gate, "This way" at a fork, the rules where a match begins: letters of light, a dark board, or an arrow that runs the way it points. Six colours, up to three lines, letters from the height of a hand to ten metres.
+  [How to use them](docs/players/strandbox.md#signs). In six of the ready jobs you find some.
 
 ### New: cameras in your jobs
 

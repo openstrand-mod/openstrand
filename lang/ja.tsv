@@ -1775,8 +1775,6 @@ Helicopter	ヘリコプター
 From a war that is long over. It does not fly.	とうに終わった戦争のもの。飛ばない。
 Mannequin	マネキン
 Sam's size, without Sam.	サムと同じ大きさ。サムはいない。
-Prints and holograms	プリントとホログラム
-Structures as the printer sees them, before they are there.	建つ前の、プリンターが見ている建造物。
 Miniatures	ミニチュア
 Small things from Sam's room, at the size of the real ones.	サムの部屋の小物を、本物の大きさで。
 Birds, fish and a crab	鳥と魚とカニ
@@ -1858,6 +1856,50 @@ there once	一度きり
 for whoever is first	最初の人のもの
 each their own in a race	レースでは一人にひとつ
 no message	メッセージなし
+Hologram of a safe house	セーフハウスのホログラム
+A house of blue light, as the printer sees it. Or the house itself, that nobody runs into.	プリンターが見ている青い光の家。または、通り抜けられる家そのもの。
+Sign	看板
+Words that stand in the world: a name over a gate, the way at a fork, the rules where it begins.	世界に浮かぶ言葉。門の上の名前、分かれ道の案内、スタート地点のルールなど。
+Write on me	ここに書いて
+Letters of light	光の文字
+They float there by themselves.	そこに浮かんでいるだけ。
+A board	掲示板
+Dark, with an edge of light: to be read in front of anything.	暗い板に光の縁。どんな背景の前でも読める。
+An arrow	矢印
+Under the words, and it runs the way it is turned.	言葉の下で、向けた方へ流れる。
+It says	書いてあること
+Up to three lines: a | begins a new one.	3行まで。| で改行。
+Looks like	見た目
+What its letters shine in.	文字が光る色。
+Letters	文字
+How high each letter is. Large ones are read from far away.	1文字の高さ。大きければ遠くからでも読める。
+How high over the ground it hangs.	地面からの高さ。
+Which way it points.	どちらを指すか。
+On: it stands as you placed it, like a board on a wall. Off: it turns to whoever reads it.	オン: 置いた向きのまま、壁の看板のように立つ。オフ: 読む人の方を向く。
+Which way its front looks.	正面が向く方向。
+Not this way	こっちじゃない
+Jump!	跳べ！
+Mind the tar	タールに注意
+Good luck	幸運を
+You are here	現在地
+Nobody lives here|any more	もう誰も|住んでいない
+Last one there|carries the cargo	最後の人が|荷物を運ぶ
+Up with the lift|and do not look down	リフトで上へ|下は見ないで
+Do not touch|the ground	地面に|触れるな
+KEEP OUT	立入禁止
+Climb in|and take aim	中に入って|狙いを定めろ
+Stay in the light	光の中にいろ
+at most 100 signs	看板は最大100個
+What the sign says	看板に書くこと
+they have no such answer	その返事はない
+only crystals are collected	集めるのは結晶だけ
+a sign has no such look	その見た目の看板はない
+it stands as you placed it	置いた向きのまま立つ
+it turns to whoever reads it	読む人の方を向く
+a sign says something	看板には何か書いて
+the sign says: {1}	看板の文字: {1}
+raised by {1}	{1} 上げた
+letters of {1}	文字の高さ {1}
 it comes once that is collected	それを取ると起こる
 A surprise: {1} for {#2} s.	おたのしみ：{1}、{#2}秒間。
 A surprise: {1}.	おたのしみ：{1}。

@@ -9,7 +9,7 @@ enum : uint16_t { None=0,Crate,Truck,Trike,Titan,Whale,Octopus,Lion,Bt,Jellyfish
     Ruin,Column,Rubble,Bricks,Frame,Road,House,Depot,Bunker,Gate,Centre,Cross,Flask,Flame,Windmill,Anchor,Antenna,Bed,Floor,Arch,Stairs,Door,Crane,Silo,Pipe,Tent,Barrier,Sandbags,Trench,Fence,Container,Mast,Fire,Lamp,Sign,Car,Ship,Cart,Chair,Statue,Book,Boards,Cliff,Lava,Rock,Earth,Tree,Grass,Drop,Strands,Bone,Waves,
     Lighter,Heavier,Vortex,Push,Lift,Wind,Launch,Hoop,
     Rifle,Pistol,Grenade,Rocket,BloodBag,Exo,Spray,Bolas,
-    Moon,Cloud,
+    Moon,Cloud,Letters,
     DrawnLast,
     Flag=0xE7C1,Pin=0xE819,People=0xE716,Person=0xE77B,Sun=0xE706,Bolt=0xE945,Pad=0xE7FC,Message=0xE8BD,Pencil=0xE70F,Undo=0xE7A7,Bin=0xE74D,Copy=0xE8C8,Turn=0xE7AD,Search=0xE721,Play=0xE768,Tick=0xE8FB,Warn=0xE7BA,Link=0xE71B,Save=0xE74E,
     Gear=0xE713,Clock=0xE916,Walk=0xE805,Target=0xF272,Star=0xE734,Grid=0xF0E2,Wand=0xF133,Layers=0xE81E,Shield=0xEA18,Heart=0xE95E,Speed=0xEC4A,Eye=0xE890,Note=0xE8D6,Trophy=0xE735,Exit=0xF3B1,Hammer=0xE90F,Sorts=0xE8CB,Camera=0xE722 };
@@ -116,7 +116,8 @@ inline const char* drawing(uint16_t i){
         "m9 13 l19 13 l19 29 l9 29 z m11 13 l11 8 l17 8 l17 13 m17 9.5 l21 9.5 m24 5 l28 3 m25 9.5 l29 9.5 m24 14 l28 16 m9 19 l19 19",
         "o7 24 4 o25 24 4 m9 20.5 q12 8 16 8 q20 8 23 20.5 d16 8 2 m16 6 l16 2",
         "m19 4 q6 7 7 18 q9 28 19 28 q25 27 28 21 q20 23 16 17 q13 11 19 4",
-        "m8 23 q3 22 4 17 q5 13 10 14 q12 8 18 9 q24 10 24 16 q29 17 28 21 q27 23 24 23 z m9 27 l23 27"};
+        "m8 23 q3 22 4 17 q5 13 10 14 q12 8 18 9 q24 10 24 16 q29 17 28 21 q27 23 24 23 z m9 27 l23 27",
+        "m7 24 l16 4 l25 24 m10.6 16 l21.4 16 m3 29 l29 29"};
     static_assert(sizeof k/sizeof k[0]==DrawnLast);return i<DrawnLast?k[i]:"";
 }
 }

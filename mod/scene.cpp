@@ -2,7 +2,7 @@
 #include <algorithm>
 #include <cmath>
 namespace mod::scene {
-const char* kindName(Kind k){static const char* const n[]={"start","finish","checkpoint","area","enemy","structure","cargo","vehicle","patrol","weather","force","person","camera","pick"};return n[size_t(k)];}
+const char* kindName(Kind k){static const char* const n[]={"start","finish","checkpoint","area","enemy","structure","cargo","vehicle","patrol","weather","force","person","camera","pick","sign"};return n[size_t(k)];}
 bool Object::operator==(const Object& o) const {
     return id==o.id&&kind==o.kind&&asset==o.asset&&name==o.name&&at.x==o.at.x&&at.y==o.at.y&&at.z==o.at.z&&yaw==o.yaw&&lift==o.lift&&tilt==o.tilt&&radius==o.radius
         &&count==o.count&&group==o.group&&options==o.options&&behaviour==o.behaviour&&corners==o.corners&&band==o.band&&low==o.low&&high==o.high;}
@@ -148,7 +148,7 @@ std::string Scene::pick(Point from,Point to,double metres) const {
     if(!(len>1e-6))return {};
     std::string best;double bestAlong=0;
     for(auto& o:objects_){
-        const double x=double(o.at.x)-from.x,y=double(o.at.y)+(o.kind==Kind::Pick?o.lift*.1:0)-from.y,z=double(o.at.z)-from.z,along=(x*dx+y*dy+z*dz)/len;   // (what floats is pointed at up there)
+        const double x=double(o.at.x)-from.x,y=double(o.at.y)+(o.kind==Kind::Pick||o.kind==Kind::Sign?o.lift*.1:0)-from.y,z=double(o.at.z)-from.z,along=(x*dx+y*dy+z*dz)/len;   // (what floats is pointed at up there)
 #ifndef MUTANT_SCENE_PICK_BEHIND
         if(along<=0)continue;
 #endif

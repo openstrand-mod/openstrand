@@ -35,4 +35,6 @@ there (`sight.h`). From far away it fades: a letter that would be less than 5 pi
 
 ## Code
 
-`mod/signkinds.h` the words of the document; `mod/overlay_ui.cpp` `World::sign`; `mod/arena.cpp` puts those of a run into the picture, `mod/creator.cpp` those of a draft.
+`mod/signkinds.h` the words of the document and its limits; `mod/signart.h` how one becomes a thing of the picture; `mod/overlay_ui.cpp` `World::sign` draws it. `mod/arena.cpp` `signs` puts those of a run into the picture (from the moment the job is loaded), `mod/creator.cpp` those of a draft and the
+one in the hand. In the scene (`scene.h`) a sign is a `Kind::Sign` with the options `words`, `look`, `tint`, `letters` and `stands`; the edit lines are `put sign X Y Z [YAW]`, `set look|tint|letters|lift|stands`, and `write TEXT` with one chosen. What it says is translated whole, bars and all, when it is a
+sentence of ours (the ready jobs); what a player wrote stays as it is.

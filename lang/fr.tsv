@@ -1772,8 +1772,6 @@ Helicopter	Hélicoptère
 From a war that is long over. It does not fly.	D’une guerre finie depuis longtemps. Il ne vole pas.
 Mannequin	Mannequin
 Sam's size, without Sam.	De la taille de Sam, sans Sam.
-Prints and holograms	Impressions et hologrammes
-Structures as the printer sees them, before they are there.	Des structures telles que l’imprimante les voit, avant qu’elles n’existent.
 Miniatures	Miniatures
 Small things from Sam's room, at the size of the real ones.	De petites choses de la chambre de Sam, à la taille des vraies.
 Birds, fish and a crab	Oiseaux, poissons et un crabe
@@ -1855,6 +1853,50 @@ there once	là une seule fois
 for whoever is first	pour qui arrive premier
 each their own in a race	dans une course, à chacun le sien
 no message	aucun message
+Hologram of a safe house	Hologramme d’un refuge
+A house of blue light, as the printer sees it. Or the house itself, that nobody runs into.	Une maison de lumière bleue, telle que la voit l’imprimante. Ou la maison elle-même, que l’on traverse.
+Sign	Panneau
+Words that stand in the world: a name over a gate, the way at a fork, the rules where it begins.	Des mots qui se dressent dans le monde : un nom au-dessus d’un portail, le chemin à une fourche, les règles au départ.
+Write on me	Écrivez sur moi
+Letters of light	Lettres de lumière
+They float there by themselves.	Elles flottent toutes seules.
+A board	Un écriteau
+Dark, with an edge of light: to be read in front of anything.	Sombre, au bord lumineux : lisible devant n’importe quoi.
+An arrow	Une flèche
+Under the words, and it runs the way it is turned.	Sous les mots, elle file dans la direction où elle est tournée.
+It says	Il dit
+Up to three lines: a | begins a new one.	Jusqu’à trois lignes : un | en commence une autre.
+Looks like	Apparence
+What its letters shine in.	La couleur dont brillent ses lettres.
+Letters	Lettres
+How high each letter is. Large ones are read from far away.	La hauteur de chaque lettre. Les grandes se lisent de loin.
+How high over the ground it hangs.	À quelle hauteur du sol il est accroché.
+Which way it points.	Dans quelle direction elle pointe.
+On: it stands as you placed it, like a board on a wall. Off: it turns to whoever reads it.	Oui : il reste comme vous l’avez placé, tel un écriteau sur un mur. Non : il se tourne vers qui le lit.
+Which way its front looks.	Où regarde sa face.
+Not this way	Pas par ici
+Jump!	Sautez !
+Mind the tar	Attention au goudron
+Good luck	Bonne chance
+You are here	Vous êtes ici
+Nobody lives here|any more	Plus personne|n’habite ici
+Last one there|carries the cargo	Le dernier arrivé|porte la cargaison
+Up with the lift|and do not look down	Montez par l’ascenseur|et ne regardez pas en bas
+Do not touch|the ground	Ne touchez pas|le sol
+KEEP OUT	ACCÈS INTERDIT
+Climb in|and take aim	Grimpez dedans|et visez
+Stay in the light	Restez dans la lumière
+at most 100 signs	100 panneaux au plus
+What the sign says	Ce que dit le panneau
+they have no such answer	ils n’ont pas cette réponse
+only crystals are collected	seuls les cristaux se collectent
+a sign has no such look	un panneau n’a pas cette apparence
+it stands as you placed it	il reste comme vous l’avez placé
+it turns to whoever reads it	il se tourne vers qui le lit
+a sign says something	un panneau doit dire quelque chose
+the sign says: {1}	le panneau dit : {1}
+raised by {1}	surélevé de {1}
+letters of {1}	lettres de {1}
 it comes once that is collected	cela arrive une fois que c’est ramassé
 A surprise: {1} for {#2} s.	Une surprise : {1} pendant {#2} s.
 A surprise: {1}.	Une surprise : {1}.

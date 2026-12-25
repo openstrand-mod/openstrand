@@ -2,6 +2,7 @@
 #include "cards.h"
 #include "forceart.h"
 #include "icons.h"
+#include "signart.h"
 #include <cmath>
 #include <set>
 namespace mod::arena {
@@ -13,6 +14,11 @@ std::vector<overlay::Vec3> Rims::of(const std::string& id,const overlay::Vec3& a
     budget-=n;c={at[0],at[1],at[2],r,{}};double z=at[2];
     for(unsigned i=0;i<n;++i){const double a=i*6.283185307179586/n;const double x=at[0]+r*std::sin(a),y=at[1]+r*std::cos(a);z=ground_(x,y,z);c.points.push_back({x,y,z+0.12});}
     return c.points;}
+bool signs(const jobs::Job& j,const overlay::Vec3& eye,overlay::Scene& s){
+    bool any=false;for(auto& o:j.objects){if(o.sign.text.empty())continue;
+        const overlay::Vec3 at{o.spawn.at.x,o.spawn.at.z,o.spawn.at.y+o.lift*.1};if(std::hypot(at[0]-eye[0],at[1]-eye[1])>signkinds::far(o.sign.size))continue;
+        s.signs.push_back(signart::of(o.sign,at,double(o.yaw)));any=true;}
+    return any;}
 bool Painter::paint(const Facts& f,overlay::Scene& s){
     constexpr uint32_t Free=0xffe8dfd6,Next=0xffffe08b,Fought=0xff4db8ff;   // 0xAABBGGRR
     if(!f.job)return false;

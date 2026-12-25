@@ -3,6 +3,7 @@
 #include "widefonts.h"
 #include "../common/tongue.h"
 #include "../common/utf8.h"
+#include "signkinds.h"
 #include "icons.h"
 #include "../vendor/imgui/imgui.h"
 #include "../vendor/imgui/imgui_internal.h"
@@ -215,10 +216,10 @@ struct World {
             for(int i=0;i<3;++i){const double on_=(i-1)*h*1.5+h*.6;const Vec3 tip{mid[0]+fx*on_,mid[1]+fy*on_,mid[2]};const float beat=much*(.35f+.65f*float(std::pow(std::max(0.,std::cos(p.t*3.2-i*1.1)),2)));
                 for(int k=0;k<4;++k){const double up=k==0?h*.8:k==1?-h*.8:0,side=k==2?h*.8:k==3?-h*.8:0;const Vec3 end{tip[0]-fx*h+fy*side,tip[1]-fy*h-fx*side,tip[2]+up};line(tip,end,fade(s.color,.25f*beat),w*3);line(tip,end,fade(mix(s.color|0xff000000,rgb(0xFFFFFF),.25f),beat),w);}}
             low+=h*2.6;}
-        if(s.lines.empty())return;
+        const auto lines=signkinds::lines(s.text);if(lines.empty())return;
         // As large as it is written, so that the letters are sharp: capitals are seven tenths of a line's size.
         float size=120;for(float q:{20.f,32.f,50.f,80.f})if(q*.7f>=px*.9f){size=q;break;}
-        const double metre=double(s.letter)/(size*.7);const float row=size*1.2f,high=row*float(s.lines.size());float wide=0;for(auto& l:s.lines)wide=std::max(wide,p.wide(p.f.bold,size/p.k,l));
+        const double metre=double(s.letter)/(size*.7);const float row=size*1.2f,high=row*float(lines.size());float wide=0;for(auto& l:lines)wide=std::max(wide,p.wide(p.f.bold,size/p.k,l));
         const auto there=[&](float x,float y){const double u=x*metre,v=(high-y)*metre;return Vec3{s.at[0]+rx*u,s.at[1]+ry*u,low+v};};
         if(s.look==1){const float m=size*.45f,x=wide/2+m;const Vec3 q[4]={there(-x,-m*.6f),there(x,-m*.6f),there(x,high+m*.5f),there(-x,high+m*.5f)};bool all=true;for(auto& v:q)all=all&&depth(v)>Near;
             if(all){constexpr int N=16;const auto uv=ImGui::GetFontTexUvWhitePixel();p.d->PrimReserve(N*6,(N+1)*2);const auto first=ImDrawIdx(p.d->_VtxCurrentIdx);   // in strips, so that a person before it is left out finely enough
@@ -227,9 +228,9 @@ struct World {
                 for(int i=0;i<4;++i)line(q[i],q[(i+1)%4],fade(s.color,.8f*much),std::clamp(px*.05f,1.f*p.k,5*p.k)/p.k);}}
         const int first=p.d->VtxBuffer.Size;p.d->PushClipRect({-30000,-30000},{30000,30000},false);
         const ImU32 main=mix(s.color|0xff000000,rgb(0xFFFFFF),s.look==1?.55f:.4f);const float glow=size*.045f;
-        for(size_t i=0;i<s.lines.size();++i){const float y=row*float(i);
-            if(px>12&&s.look!=1)for(int g=0;g<(px>20?16:8);++g){const float q=float(g)*.7853982f+(g>7?.39f:0),far_=glow*(g>7?3.4f:1.6f);p.text(p.f.bold,size/p.k,std::cos(q)*far_,y+std::sin(q)*far_,fade(s.color,g>7?.05f:.10f),s.lines[i],.5f);}   // it shines
-            p.text(p.f.bold,size/p.k,0,y,main,s.lines[i],.5f);}
+        for(size_t i=0;i<lines.size();++i){const float y=row*float(i);
+            if(px>12&&s.look!=1)for(int g=0;g<(px>20?16:8);++g){const float q=float(g)*.7853982f+(g>7?.39f:0),far_=glow*(g>7?3.4f:1.6f);p.text(p.f.bold,size/p.k,std::cos(q)*far_,y+std::sin(q)*far_,fade(s.color,g>7?.05f:.10f),lines[i],.5f);}   // it shines
+            p.text(p.f.bold,size/p.k,0,y,main,lines[i],.5f);}
         p.d->PopClipRect();
         for(int i=first;i+3<p.d->VtxBuffer.Size;i+=4){bool all=true;Vec3 q[4];for(int k=0;k<4;++k){const auto& v=p.d->VtxBuffer[i+k].pos;q[k]=there(v.x,v.y);all=all&&depth(q[k])>Near;}
             for(int k=0;k<4;++k){auto& v=p.d->VtxBuffer[i+k];if(!all){v.pos={-9000,-9000};v.col&=0xffffff;continue;}v.pos=on(q[k]);v.col=fade(v.col,much*cover.clear(v.pos.x,v.pos.y,depth(q[k])));}}}

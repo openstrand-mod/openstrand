@@ -40,7 +40,8 @@ All of it is built with **F6**. For each there is a ready job in the catalogue u
 ## New: more to build with
 
 - **Any piece of the scenery can move:** slide, turn, swing like a door, sweep round. All the time, or when somebody walks in, reaches a checkpoint or has beaten a group of enemies.
-- **Statues.** Figures of the people of the story and of the BTs, chiral crystals, helmets, a helicopter, holograms: each at any size, from a toy to a tower 100 m high.
+- **Statues.** Figures of the people of the story and of the BTs, chiral crystals, helmets, bombs, a helicopter, a house of blue light: each at any size, from a toy to a tower 100 m high.
+- **Signs.** Your own words in the world: a name over a gate, "This way" at a fork, the rules where the match begins. As letters of light, on a board or with an arrow, up to ten metres high.
 
 The rest is in the [changelog](https://github.com/openstrand-mod/openstrand/blob/main/CHANGELOG.md).
 

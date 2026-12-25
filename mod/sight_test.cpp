@@ -24,6 +24,7 @@ int main(){
     {   // something to pick up behind the wall: who plays does not see it, also not before anybody looked; who builds sees it faintly
         sight::Board h;overlay::Scene t;overlay::Gem in,out;in.at={0,80,1.1};out.at={0,20,1.1};t.gems={in,out};wall=50;h.paint(t,1000,true);CHECK(t.gems[0].open==0&&t.gems[1].open==0);h.look(eye,ray,1000);h.paint(t,1010,true);CHECK(t.gems[0].open==0&&t.gems[1].open==1);
         sight::Board k;k.paint(t,1000);k.look(eye,ray,1000);k.paint(t,1010);CHECK(t.gems[0].open==sight::Through&&t.gems[1].open==1);}
+    {sight::Board h;overlay::Scene t;overlay::Sign in,out;in.at={0,80,3};out.at={0,20,3};t.signs={in,out};wall=50;h.paint(t,1000,true);h.look(eye,ray,1000);h.paint(t,1010,true);CHECK(t.signs[0].open==0&&t.signs[1].open==1);h.paint(t,1020);CHECK(t.signs[0].open==sight::Through);}   // a sign: the same
     if(!failures)std::puts("sight tests passed");
     return failures?1:0;
 }

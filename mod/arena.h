@@ -33,6 +33,7 @@ struct Facts {
     std::vector<Crate> crates;                                           // that the sides steal from each other (raid.h)
     bool nextTalks=false;                                                // where to go now is somebody to talk to
 };
+bool signs(const jobs::Job&,const overlay::Vec3& eye,overlay::Scene&);   // the words that stand in it (signkinds.h), as far as they can be read; false: none of them
 class Painter {
 public:
     explicit Painter(Ground g={}):rims_(std::move(g)){}

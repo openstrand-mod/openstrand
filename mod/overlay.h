@@ -59,7 +59,7 @@ struct Fire { double hit=0,hurt=0;float turn=0,part=0; };   // in a shoot-out, a
 struct Speech { bool on=false,alone=false;std::string who,text;uint32_t color=0xffffffff;double at=0;std::vector<float> when;std::vector<std::string> answers;int chosen=0;std::vector<std::pair<std::string,std::string>> keys; };
 // Something to pick up (picks.h, pickart.h): a bubble of light with its sign in it, that floats a little; round the game's own mesh where one is drawn there. A crystal has none: it glints, and where the game does not draw it, it is drawn here. open: how much of it shows past a hill (sight.h).
 // Words that stand in the world (signkinds.h). at: under the middle of their lowest line; letter: how high one is, metres; look: 0 of light, 1 on a board, 2 over an arrow that runs towards yaw (degrees from north, east 90); turns: to whoever looks, else its front is yaw.
-struct Sign { Vec3 at{};double yaw=0;bool turns=true;uint8_t look=0;uint32_t color=0xffffffff;float letter=.5f;std::vector<std::string> lines;float open=1; };
+struct Sign { Vec3 at{};double yaw=0;bool turns=true;uint8_t look=0;uint32_t color=0xffffffff;float letter=.5f;std::string text;float open=1; };
 struct Gem { Vec3 at{};uint32_t color=0xffffffff;uint16_t icon=0;float radius=.6f;bool crystal=false,drawn=false;float open=1; };
 struct Pop { Vec3 at{};uint32_t color=0xffffffff;std::string text;double when=0; };   // one was taken there, at clock(): a ring that flies apart, and what it was
 constexpr double PopSeconds=.9;constexpr float GemsFar=320;

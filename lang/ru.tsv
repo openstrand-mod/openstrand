@@ -1772,8 +1772,6 @@ Helicopter	Вертолёт
 From a war that is long over. It does not fly.	С давно закончившейся войны. Не летает.
 Mannequin	Манекен
 Sam's size, without Sam.	Ростом с Сэма, но без Сэма.
-Prints and holograms	Отпечатки и голограммы
-Structures as the printer sees them, before they are there.	Сооружения, какими их видит принтер, пока их ещё нет.
 Miniatures	Миниатюры
 Small things from Sam's room, at the size of the real ones.	Мелочи из комнаты Сэма величиной с настоящие.
 Birds, fish and a crab	Птицы, рыбы и краб
@@ -1855,6 +1853,50 @@ there once	только один раз
 for whoever is first	для того, кто первый
 each their own in a race	в гонке у каждого свой
 no message	нет сообщения
+Hologram of a safe house	Голограмма базы
+A house of blue light, as the printer sees it. Or the house itself, that nobody runs into.	Дом из синего света, каким его видит принтер. Или сам дом, сквозь который можно пройти.
+Sign	Надпись
+Words that stand in the world: a name over a gate, the way at a fork, the rules where it begins.	Слова, которые стоят в мире: название над воротами, путь на развилке, правила на старте.
+Write on me	Напиши на мне
+Letters of light	Буквы из света
+They float there by themselves.	Просто парят в воздухе.
+A board	Табличка
+Dark, with an edge of light: to be read in front of anything.	Тёмная, со светящимся краем: читается на любом фоне.
+An arrow	Стрелка
+Under the words, and it runs the way it is turned.	Под словами, бежит туда, куда повёрнута.
+It says	На ней написано
+Up to three lines: a | begins a new one.	До трёх строк: | начинает новую.
+Looks like	Вид
+What its letters shine in.	Каким цветом светятся буквы.
+Letters	Буквы
+How high each letter is. Large ones are read from far away.	Высота каждой буквы. Большие видно издалека.
+How high over the ground it hangs.	Как высоко над землёй она висит.
+Which way it points.	Куда она указывает.
+On: it stands as you placed it, like a board on a wall. Off: it turns to whoever reads it.	Вкл.: стоит так, как вы её поставили, словно табличка на стене. Выкл.: поворачивается к тому, кто читает.
+Which way its front looks.	Куда смотрит лицевая сторона.
+Not this way	Не сюда
+Jump!	Прыгай!
+Mind the tar	Осторожно, смола
+Good luck	Удачи
+You are here	Вы здесь
+Nobody lives here|any more	Здесь больше|никто не живёт
+Last one there|carries the cargo	Кто последний,|тот несёт груз
+Up with the lift|and do not look down	Вверх на лифте|и не смотри вниз
+Do not touch|the ground	Не касайся|земли
+KEEP OUT	ВХОД ВОСПРЕЩЁН
+Climb in|and take aim	Забирайся|и целься
+Stay in the light	Держись света
+at most 100 signs	не больше 100 надписей
+What the sign says	Что написано на табличке
+they have no such answer	такого ответа у них нет
+only crystals are collected	собирают только кристаллы
+a sign has no such look	такого вида у надписи нет
+it stands as you placed it	она стоит так, как вы её поставили
+it turns to whoever reads it	она поворачивается к читающему
+a sign says something	на табличке должно быть что-то написано
+the sign says: {1}	на табличке: {1}
+raised by {1}	поднято на {1}
+letters of {1}	буквы высотой {1}
 it comes once that is collected	это случится, когда то будет подобрано
 A surprise: {1} for {#2} s.	Сюрприз: {1} на {#2} с.
 A surprise: {1}.	Сюрприз: {1}.

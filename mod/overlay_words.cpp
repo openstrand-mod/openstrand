@@ -15,6 +15,7 @@ template<class S,class F> void each(S& s,F f){      // f(text,0), for what is pa
     f(s.run.under,0);f(s.run.step,0);f(s.run.sub,0);f(s.run.of,0);f(s.run.gap,0);f(s.run.big,0);f(s.run.small,0);f(s.run.peril,0);for(auto& r:s.run.field)f(r.text,0);
     for(auto& r:s.racers){f(r.name,'n');f(r.sub,0);}
     for(auto& l:s.labels){f(l.text,'n');f(l.sub,0);}
+    for(auto& q:s.signs)f(q.text,0);   // (whole: in another language it is parted elsewhere)
     for(auto& q:s.pops)f(q.text,0);for(auto& b:s.boons)f(b.text,0);
     f(s.title,'n');for(auto& c:s.chips)f(c.text,0);f(s.status,0);f(s.action,0);f(s.say,0);
     for(auto& c:s.bar)card(c);

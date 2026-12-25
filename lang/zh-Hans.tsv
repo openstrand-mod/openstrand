@@ -1775,8 +1775,6 @@ Helicopter	直升机
 From a war that is long over. It does not fly.	来自一场早已结束的战争。它不会飞。
 Mannequin	人体模型
 Sam's size, without Sam.	和山姆一样大，但没有山姆。
-Prints and holograms	打印体与全息影像
-Structures as the printer sees them, before they are there.	建成之前，打印机眼中的建筑。
 Miniatures	微缩模型
 Small things from Sam's room, at the size of the real ones.	山姆房间里的小物件，做成实物大小。
 Birds, fish and a crab	鸟、鱼和螃蟹
@@ -1858,6 +1856,50 @@ there once	只出现一次
 for whoever is first	给最先到的人
 each their own in a race	竞速中每人一份
 no message	没有消息
+Hologram of a safe house	安全屋全息影像
+A house of blue light, as the printer sees it. Or the house itself, that nobody runs into.	打印机眼中的蓝光房屋。或者房屋本身，人可以直接穿过。
+Sign	标牌
+Words that stand in the world: a name over a gate, the way at a fork, the rules where it begins.	立在世界中的文字：大门上的名字、岔路口的指引、起点处的规则。
+Write on me	在这里写字
+Letters of light	光之文字
+They float there by themselves.	就那样飘浮在空中。
+A board	一块牌子
+Dark, with an edge of light: to be read in front of anything.	深色底板带光边：在任何背景前都能看清。
+An arrow	箭头
+Under the words, and it runs the way it is turned.	在文字下方，朝所指的方向流动。
+It says	写着
+Up to three lines: a | begins a new one.	最多三行：用 | 换行。
+Looks like	样式
+What its letters shine in.	文字发光的颜色。
+Letters	文字
+How high each letter is. Large ones are read from far away.	每个字的高度。大的从远处就能看见。
+How high over the ground it hangs.	离地面有多高。
+Which way it points.	指向哪个方向。
+On: it stands as you placed it, like a board on a wall. Off: it turns to whoever reads it.	开：保持你放置的朝向，像墙上的牌子。关：转向读它的人。
+Which way its front looks.	正面朝向哪里。
+Not this way	不是这边
+Jump!	跳！
+Mind the tar	小心焦油
+Good luck	祝你好运
+You are here	你在这里
+Nobody lives here|any more	这里已经|没有人住了
+Last one there|carries the cargo	最后到的人|背货物
+Up with the lift|and do not look down	乘升降台上去|别往下看
+Do not touch|the ground	不要|碰到地面
+KEEP OUT	禁止入内
+Climb in|and take aim	爬进去|瞄准
+Stay in the light	待在光里
+at most 100 signs	最多 100 个标牌
+What the sign says	标牌上的文字
+they have no such answer	没有这个回答
+only crystals are collected	只收集晶体
+a sign has no such look	标牌没有这种样式
+it stands as you placed it	保持你放置的朝向
+it turns to whoever reads it	转向读它的人
+a sign says something	标牌上得写点什么
+the sign says: {1}	标牌写着：{1}
+raised by {1}	抬高 {1}
+letters of {1}	文字高 {1}
 it comes once that is collected	拾取后发生
 A surprise: {1} for {#2} s.	惊喜：{1}，持续{#2}秒。
 A surprise: {1}.	惊喜：{1}。

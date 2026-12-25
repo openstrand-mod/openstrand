@@ -1772,8 +1772,6 @@ Helicopter	Helicóptero
 From a war that is long over. It does not fly.	De uma guerra que acabou há muito tempo. Não voa.
 Mannequin	Manequim
 Sam's size, without Sam.	Do tamanho do Sam, sem o Sam.
-Prints and holograms	Impressões e hologramas
-Structures as the printer sees them, before they are there.	Estruturas como a impressora as vê, antes de existirem.
 Miniatures	Miniaturas
 Small things from Sam's room, at the size of the real ones.	Coisinhas do quarto do Sam, no tamanho das de verdade.
 Birds, fish and a crab	Aves, peixes e um caranguejo
@@ -1855,6 +1853,50 @@ there once	uma única vez
 for whoever is first	para quem chegar primeiro
 each their own in a race	numa corrida, cada um com o seu
 no message	sem mensagem
+Hologram of a safe house	Holograma de um abrigo
+A house of blue light, as the printer sees it. Or the house itself, that nobody runs into.	Uma casa de luz azul, como a impressora a vê. Ou a própria casa, em que ninguém esbarra.
+Sign	Placa
+Words that stand in the world: a name over a gate, the way at a fork, the rules where it begins.	Palavras que ficam no mundo: um nome sobre um portão, o caminho numa bifurcação, as regras no início.
+Write on me	Escreva em mim
+Letters of light	Letras de luz
+They float there by themselves.	Flutuam ali sozinhas.
+A board	Um quadro
+Dark, with an edge of light: to be read in front of anything.	Escuro, com borda de luz: dá para ler na frente de qualquer coisa.
+An arrow	Uma seta
+Under the words, and it runs the way it is turned.	Embaixo das palavras, correndo para onde está virada.
+It says	Está escrito
+Up to three lines: a | begins a new one.	Até três linhas: um | começa outra.
+Looks like	Aparência
+What its letters shine in.	A cor em que as letras brilham.
+Letters	Letras
+How high each letter is. Large ones are read from far away.	A altura de cada letra. As grandes são lidas de longe.
+How high over the ground it hangs.	A que altura do chão ela fica.
+Which way it points.	Para onde aponta.
+On: it stands as you placed it, like a board on a wall. Off: it turns to whoever reads it.	Ligado: fica como você colocou, como um quadro na parede. Desligado: vira-se para quem lê.
+Which way its front looks.	Para onde a frente está virada.
+Not this way	Não é por aqui
+Jump!	Pule!
+Mind the tar	Cuidado com o piche
+Good luck	Boa sorte
+You are here	Você está aqui
+Nobody lives here|any more	Ninguém mais|mora aqui
+Last one there|carries the cargo	O último a chegar|carrega a carga
+Up with the lift|and do not look down	Suba pelo elevador|e não olhe para baixo
+Do not touch|the ground	Não toque|no chão
+KEEP OUT	NÃO ENTRE
+Climb in|and take aim	Entre|e mire
+Stay in the light	Fique na luz
+at most 100 signs	no máximo 100 placas
+What the sign says	O que a placa diz
+they have no such answer	não há essa resposta
+only crystals are collected	só cristais são coletados
+a sign has no such look	uma placa não tem essa aparência
+it stands as you placed it	fica como você colocou
+it turns to whoever reads it	vira-se para quem lê
+a sign says something	uma placa precisa dizer algo
+the sign says: {1}	a placa diz: {1}
+raised by {1}	elevado em {1}
+letters of {1}	letras de {1}
 it comes once that is collected	acontece quando isso é pego
 A surprise: {1} for {#2} s.	Uma surpresa: {1} por {#2} s.
 A surprise: {1}.	Uma surpresa: {1}.

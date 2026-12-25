@@ -4,6 +4,7 @@
 #include "assets.h"
 #include "buildkinds.h"
 #include "scenejob.h"
+#include "signart.h"
 #include "../common/tongue.h"
 #include "../common/utf8.h"
 #include "cargokinds.h"
@@ -509,7 +510,7 @@ bool flycamAllowed(Runtime& r){return r.inWorldNow()&&!(r.cache.local.flags&(ds:
         using P=mod::chat::Press;
         // Ready words, up and down through them: on a controller they are the only ones, so the first is there already.
         {const uint16_t was=flyWritePad;flyWritePad=flyPad().buttons;const uint16_t now_=uint16_t(flyWritePad&~was);if(now_)flyPadUsed=true;else if(!presses.empty())flyPadUsed=false;
-         if(!flyAsked){flyAsked=true;using W=mod::creator::Words;flyIdeas=mod::creator::ideas(*editor,flyKeeps?W::Own:flyAsks.what=="What they say"?W::Says:flyAsks.what=="What they call out"?W::Calls:flyAsks.what=="An answer to it"?W::Answers:flyAsks.most==mod::jobs::MessageMax?W::Message:flyAsks.what=="Name of the job"?W::Job:W::Thing,common::tongue::foreign());for(auto& x:flyIdeas)x=common::tongue::say(x);flyIdea=flyIdeas.size()-1;
+         if(!flyAsked){flyAsked=true;using W=mod::creator::Words;flyIdeas=mod::creator::ideas(*editor,flyKeeps?W::Own:flyAsks.what=="What they say"?W::Says:flyAsks.what=="What they call out"?W::Calls:flyAsks.what=="An answer to it"?W::Answers:flyAsks.what=="What the sign says"?W::Signs:flyAsks.most==mod::jobs::MessageMax?W::Message:flyAsks.what=="Name of the job"?W::Job:W::Thing,common::tongue::foreign());for(auto& x:flyIdeas)x=common::tongue::say(x);flyIdea=flyIdeas.size()-1;
              flyReady=false;if(flyPadUsed&&flyTyped.empty()){flyIdea=0;flyTyped=flyIdeas[0];flyReady=true;}}
          for(auto b:{std::pair<uint16_t,P::Kind>{0x1,P::Up},{0x2,P::Down},{0x8,P::Down},{0x4,P::Up},{0x1000,P::Enter},{0x2000,P::Escape}})if(now_&b.first){P x{};x.kind=b.second;presses.push_back(x);}
          if(now_&0x4000)flyTyped.clear();}
@@ -633,8 +634,12 @@ bool flycamAllowed(Runtime& r){return r.inWorldNow()&&!(r.cache.local.flags&(ds:
         if(flyAim.thing.empty()){double best=0;for(auto& o:s.objects())if(o.asset==mod::scene::Gate){
             const double x=o.at.x-flyAim.from.x,y=o.at.y+o.lift*.1-flyAim.from.y,z=o.at.z-flyAim.from.z,along=x*look[0]+z*look[1]+y*look[2],off=std::sqrt(std::max(0.,x*x+y*y+z*z-along*along));
             if(along>0&&along<1500&&off<=std::max(double(o.radius)*.6,along*.02)&&(flyAim.thing.empty()||along<best)){best=along;flyAim.thing=o.id;}}}
+        // A sign is pointed at through its words.
+        if(flyAim.thing.empty()){double best=0;for(auto& o:s.objects())if(o.kind==mod::scene::Kind::Sign){const double high=mod::signart::high(mod::scenejob::signOf(o));
+            const double x=o.at.x-flyAim.from.x,y=o.at.y+o.lift*.1+high/2-flyAim.from.y,z=o.at.z-flyAim.from.z,along=x*look[0]+z*look[1]+y*look[2],off=std::sqrt(std::max(0.,x*x+y*y+z*z-along*along));
+            if(along>0&&off<=std::max(std::clamp(high*.7,1.,12.),along*.02)&&(flyAim.thing.empty()||along<best)){best=along;flyAim.thing=o.id;}}}
         // A thing behind the hill is not pointed at.
-        if(a.found&&!flyAim.thing.empty()){const auto& o=*s.find(flyAim.thing);auto t=o.at;if(o.asset==mod::scene::Gate||o.kind==mod::scene::Kind::Pick)t.y+=o.lift*.1;
+        if(a.found&&!flyAim.thing.empty()){const auto& o=*s.find(flyAim.thing);auto t=o.at;if(o.asset==mod::scene::Gate||o.kind==mod::scene::Kind::Pick||o.kind==mod::scene::Kind::Sign)t.y+=o.lift*.1;
             if(std::hypot(t.x-flyAim.from.x,t.y-flyAim.from.y,t.z-flyAim.from.z)>a.distance+15+(mod::scenerykinds::is(o.asset)?o.radius:0))flyAim.thing.clear();}
         if(const auto* o=flyAim.thing.empty()?nullptr:s.find(flyAim.thing))flyAim.stays=o->kind==mod::scene::Kind::Camera;
         if(mod::creator::whole(flyHand->item())||mod::creator::together(flyHand->item()))flyAim.thing.clear();   // a whole job or scene goes where the view points, whatever stands there
@@ -696,7 +701,7 @@ bool flycamAllowed(Runtime& r){return r.inWorldNow()&&!(r.cache.local.flags&(ds:
         if(out.look!=mod::flyedit::Out::Look::No)flyLook(out.look==mod::flyedit::Out::Look::Map);
         if(out.size)overlaySize(out.size);
         if(out.keep){flyWrite(true);flyKeeps=true;flyAsks={"Name of your own thing","",mod::kits::NameMax};flyTyped.clear();return;}
-        if(out.write||std::any_of(out.lines.begin(),out.lines.end(),[](auto& l){return l.rfind("put message",0)==0;})){flyWrite(true);return;}
+        if(out.write||std::any_of(out.lines.begin(),out.lines.end(),[](auto& l){return l.rfind("put message",0)==0||l.rfind("put sign ",0)==0;})){flyWrite(true);return;}
         if(!out.say.empty()){flyGood=false;flySay=out.say;flySaidAt=now;flySayUntil=now+4000;}
         if(out.leave==mod::flyedit::Leave::PlayWhole)flyNow(out,now);
         if(out.leave==mod::flyedit::Leave::ToSam)flyBack(FlyReturn::ToSam);

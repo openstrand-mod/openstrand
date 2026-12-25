@@ -117,6 +117,8 @@ std::vector<scene::Object> objects(const jobs::Job& j){
             continue;}
         if(!e.person.empty()){auto& b=add(Kind::Person,e.id,e.spawn.at,1,e.name);b.asset=e.person;b.group=e.group;b.yaw=float(e.yaw);b.lift=e.lift;writePerson(b.options,e);continue;}
         if(e.camera){auto& b=add(Kind::Camera,e.id,e.spawn.at,1,e.name);b.asset=shotkinds::Asset;b.group=e.group;b.yaw=float(e.yaw);b.tilt=e.tilt;b.options=std::map<std::string,std::string>{{"seconds",std::to_string(e.shot.seconds)},{"glides",e.shot.move},{"lens",e.shot.lens},{"words",e.shot.text}};continue;}
+        if(!e.sign.text.empty()){const auto& g=e.sign;auto& b=add(Kind::Sign,e.id,e.spawn.at,1,e.name);b.asset=signkinds::Asset;b.group=e.group;b.yaw=float(e.yaw);b.lift=e.lift;b.options["words"]=g.text;
+            if(g.size!=signkinds::SizeDefault){b.options["letters"]=std::to_string(g.size);}if(g.tint){b.options["tint"]=signkinds::Tints[g.tint].id;}if(g.look!=signkinds::Look::Light){b.options["look"]=signkinds::Looks[size_t(g.look)].id;}if(!g.turns)b.options["stands"]="1";continue;}
         if(!e.pick.empty()){auto& b=add(Kind::Pick,e.id,e.spawn.at,1,e.name);b.asset=e.pick;b.group=e.group;b.lift=e.lift;if(const auto* k=pickkinds::find(e.pick);k&&e.back!=k->back)b.options["returns"]=std::to_string(e.back);
             if(!e.tint.empty()){if(e.worth!=pickkinds::WorthDefault){b.options["worth"]=std::to_string(e.worth);}if(e.tint!=pickkinds::Tints[0].id)b.options["tint"]=e.tint;}else if(e.first)b.options["first"]="1";continue;}
         if(!e.force.empty()){auto& b=add(Kind::Force,e.id,e.spawn.at,e.spawn.spread,e.name);b.asset=e.force;b.group=e.group;b.yaw=float(e.yaw);b.tilt=e.tilt;b.options["strength"]=std::to_string(e.strength);continue;}
@@ -130,6 +132,13 @@ std::vector<scene::Object> objects(const jobs::Job& j){
 }
 namespace {
 bool moves(const jobs::Job& j,const std::string& id){for(auto& o:j.objects)if(o.id==id)return o.moves.any();return false;}
+}
+signkinds::Sign signOf(const scene::Object& o){
+    signkinds::Sign g;const auto get=[&](const char* k){const auto i=o.options.find(k);return i==o.options.end()?std::string():i->second;};
+    g.text=get("words");if(signkinds::lines(g.text).empty())g.text=signkinds::Fresh;
+    if(const auto v=get("letters");!v.empty())g.size=unsigned(std::clamp(std::atoi(v.c_str()),int(signkinds::SizeMin),int(signkinds::SizeMax)));
+    g.tint=unsigned(std::max(0,signkinds::tint(get("tint"))));g.look=signkinds::Looks[size_t(std::max(0,signkinds::look(get("look"))))].look;g.turns=g.look==signkinds::Look::Arrow||get("stands")!="1";return g;}
+namespace {
 bool films(const jobs::Job& j,const std::string& id){for(auto& o:j.objects)if(o.id==id)return o.camera;return false;}
 }
 void prune(jobs::Job& j,std::vector<std::string>* removed){
@@ -469,6 +478,7 @@ jobs::Job compose(const jobs::Job& given,const std::vector<scene::Object>& l,std
             if(shotkinds::move(get("glides"))>=0)e.shot.move=get("glides");
             if(shotkinds::lens(get("lens"))>=0)e.shot.lens=get("lens");
             e.shot.text=get("words");j.objects.push_back(e);break;}
+        case Kind::Sign:{jobs::Object e;e.id=o.id;e.name=o.name;e.group=o.group;e.spawn.at=o.at;e.yaw=unsigned((std::lround(o.yaw)%360+360)%360);e.lift=std::clamp(o.lift,0,signkinds::LiftMax);e.sign=signOf(o);j.objects.push_back(e);break;}
         case Kind::Pick:{const auto* k=pickkinds::find(o.asset);if(!k)break;
             jobs::Object e;e.id=o.id;e.name=o.name;e.group=o.group;e.pick=k->name;e.spawn.at=o.at;e.lift=std::clamp(o.lift,0,pickkinds::LiftMax);const auto get=[&](const char* q)->const std::string*{const auto i=o.options.find(q);return i==o.options.end()?nullptr:&i->second;};
             e.back=k->back;if(const auto* v=get("returns")){const int n=std::atoi(v->c_str());e.back=n<=0?0:unsigned(std::clamp(n,int(pickkinds::BackMin),int(pickkinds::BackMax)));}

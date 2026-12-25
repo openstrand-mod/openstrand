@@ -14,6 +14,7 @@
 #include "gate.h"
 #include "scenerykinds.h"
 #include "shotkinds.h"
+#include "signkinds.h"
 #include "returns.h"
 #include "movekinds.h"
 #include "personkinds.h"
@@ -173,9 +174,10 @@ struct Machine { unsigned jets=0,wheels=forcekinds::WheelsOwn;bool wings=false,h
 // A person (personkinds.h, `person` "person:FRAGILE") stands there from when the job is loaded, facing `yaw`, in a `pose` ("" standing), `lift` over the ground; `looks`: turns to whoever comes near. `talk`: what they say.
 // Something to pick up (pickkinds.h, `pick` "pick:crystal") floats `lift` decimetres over its place once the run is under way, and is there again `back` seconds after it was taken (0: never). A crystal has a colour (`tint`)
 // and is worth so many points in a match (`worth`). In a race everyone has his own, but of what is only for whoever is `first`.
+// A sign (signkinds.h, `sign` with something written on it) is words that stand in the world, `lift` decimetres over its place. By itself it turns to whoever reads it; one that does not stands by `yaw`, and an arrow points there.
 // A piece of scenery may shine (lampkinds.h): `shine` is a colour by name, "off", or "" for what it does by itself. And it may move (movekinds.h).
-struct Object { std::string id,name,group;Action spawn;std::string structure,cargo,vehicle,weather,force,shine;unsigned yaw=0,strength=0,back=0;int lift=0,tilt=0;unsigned size=100;Machine machine;movekinds::Moves moves;std::string person,pose;bool camera=false;shotkinds::Shot shot;bool looks=true;personkinds::Talk talk;std::string pick,tint;unsigned worth=0;bool first=false;
-    bool fixed() const {return !structure.empty()||!cargo.empty()||!vehicle.empty()||!weather.empty()||!force.empty()||!person.empty()||camera||!pick.empty();} };
+struct Object { std::string id,name,group;Action spawn;std::string structure,cargo,vehicle,weather,force,shine;unsigned yaw=0,strength=0,back=0;int lift=0,tilt=0;unsigned size=100;Machine machine;movekinds::Moves moves;std::string person,pose;bool camera=false;shotkinds::Shot shot;bool looks=true;personkinds::Talk talk;std::string pick,tint;unsigned worth=0;bool first=false;signkinds::Sign sign;
+    bool fixed() const {return !structure.empty()||!cargo.empty()||!vehicle.empty()||!weather.empty()||!force.empty()||!person.empty()||camera||!pick.empty()||!sign.text.empty();} };
 // What stands by itself: a building or a piece of scenery this build knows, and about its size on the ground.
 inline bool standing(const std::string& asset){return buildkinds::find(asset)||scenerykinds::find(asset);}
 inline float standingRadius(const std::string& asset){if(const auto* b=buildkinds::find(asset))return b->radius;if(const auto* s=scenerykinds::find(asset))return s->radius();return 1;}
@@ -228,6 +230,7 @@ bool lights(const Job&);                                 // somewhere in it the 
 bool moving(const Job&);          // a piece of its scenery moves
 unsigned peopleOf(const Job&);    // how many people stand in it
 unsigned picksOf(const Job&);     // how many things to pick up it has
+unsigned signsOf(const Job&);     // how many signs stand in it
 unsigned crystalsOf(const Job&,const std::string& tint=pickkinds::Any);   // how many of them are crystals, of one colour or of any
 int pickIndex(const Job&,const std::string& id);   // which of its things to pick up, from 0; -1 none of them
 std::vector<picks::Thing> thingsOf(const Job&,Mode);   // all of them, as whoever plays it like that finds them

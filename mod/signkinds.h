@@ -7,6 +7,7 @@
 namespace mod::signkinds {
 inline constexpr const char* Asset="sign";
 constexpr size_t TextMax=80,LinesMost=3,Most=100;                               // characters; lines; signs in a job
+inline constexpr const char* Fresh="Write on me";                               // what stands on a new one
 constexpr unsigned SizeMin=1,SizeMax=100,SizeDefault=5;                         // how high a letter is, decimetres
 constexpr int LiftDefault=25,LiftMax=2000;                                      // decimetres over the ground
 enum class Look : uint8_t { Light, Board, Arrow };

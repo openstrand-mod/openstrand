@@ -1772,8 +1772,6 @@ Helicopter	헬리콥터
 From a war that is long over. It does not fly.	오래전에 끝난 전쟁의 것. 날지는 않아요.
 Mannequin	마네킹
 Sam's size, without Sam.	샘과 같은 크기, 샘은 없음.
-Prints and holograms	출력물과 홀로그램
-Structures as the printer sees them, before they are there.	아직 세워지기 전, 프린터가 보는 구조물.
 Miniatures	미니어처
 Small things from Sam's room, at the size of the real ones.	샘의 방에 있는 작은 것들을 실물 크기로.
 Birds, fish and a crab	새, 물고기, 게
@@ -1855,6 +1853,50 @@ there once	한 번만 있음
 for whoever is first	먼저 온 사람의 것
 each their own in a race	레이스에서는 각자 하나씩
 no message	메시지 없음
+Hologram of a safe house	세이프 하우스 홀로그램
+A house of blue light, as the printer sees it. Or the house itself, that nobody runs into.	프린터가 보는 푸른 빛의 집. 또는 그대로 지나갈 수 있는 집.
+Sign	표지판
+Words that stand in the world: a name over a gate, the way at a fork, the rules where it begins.	세상에 떠 있는 글자. 문 위의 이름, 갈림길의 안내, 출발점의 규칙.
+Write on me	여기에 쓰세요
+Letters of light	빛나는 글자
+They float there by themselves.	그냥 거기에 떠 있어요.
+A board	게시판
+Dark, with an edge of light: to be read in front of anything.	어두운 판에 빛나는 테두리. 어떤 배경 앞에서도 잘 읽혀요.
+An arrow	화살표
+Under the words, and it runs the way it is turned.	글자 아래에서 향한 쪽으로 흘러가요.
+It says	쓰인 글
+Up to three lines: a | begins a new one.	최대 세 줄. | 로 줄을 바꿔요.
+Looks like	모양
+What its letters shine in.	글자가 빛나는 색.
+Letters	글자
+How high each letter is. Large ones are read from far away.	글자 하나의 높이. 크면 멀리서도 읽혀요.
+How high over the ground it hangs.	땅에서 얼마나 높이 걸려 있는지.
+Which way it points.	어느 쪽을 가리키는지.
+On: it stands as you placed it, like a board on a wall. Off: it turns to whoever reads it.	켜기: 놓은 그대로, 벽의 간판처럼 서 있어요. 끄기: 읽는 사람 쪽으로 돌아봐요.
+Which way its front looks.	앞면이 향하는 쪽.
+Not this way	이쪽이 아니에요
+Jump!	뛰어!
+Mind the tar	타르 조심
+Good luck	행운을 빌어요
+You are here	현재 위치
+Nobody lives here|any more	이제 아무도|살지 않아요
+Last one there|carries the cargo	꼴찌가|화물을 나른다
+Up with the lift|and do not look down	승강기로 올라가고|아래는 보지 마
+Do not touch|the ground	땅에|닿지 마
+KEEP OUT	출입 금지
+Climb in|and take aim	들어가서|조준해
+Stay in the light	빛 안에 머물러
+at most 100 signs	표지판은 최대 100개
+What the sign says	표지판에 쓸 글
+they have no such answer	그런 대답은 없어요
+only crystals are collected	모으는 것은 결정뿐이에요
+a sign has no such look	그런 모양의 표지판은 없어요
+it stands as you placed it	놓은 그대로 서 있어요
+it turns to whoever reads it	읽는 사람 쪽으로 돌아봐요
+a sign says something	표지판에는 글이 있어야 해요
+the sign says: {1}	표지판: {1}
+raised by {1}	{1} 올렸어요
+letters of {1}	글자 높이 {1}
 it comes once that is collected	그것을 주우면 일어남
 A surprise: {1} for {#2} s.	깜짝 선물: {1}, {#2}초 동안.
 A surprise: {1}.	깜짝 선물: {1}.

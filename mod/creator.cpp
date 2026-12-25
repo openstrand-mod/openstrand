@@ -1,5 +1,6 @@
 #include "creator.h"
 #include "pickart.h"
+#include "signart.h"
 #include "../common/utf8.h"
 #include "forceart.h"
 #include "formation.h"
@@ -94,7 +95,7 @@ const Look Looks[]={
     {"crystal_piece",Crystal,"One of them, or one as large as a house."},{"headgear",Skull,"Of the soldiers who fell, and what is left of one."},
     {"boot",Walk,"Sam's, and other people's. Large ones make a gate."},{"shell",Mortar,"What falls from the sky in a war."},
     {"aircraft",Plane,"From a war that is long over. It does not fly."},{"likeness",People,"Sam's size, without Sam."},
-    {"print",Eye,"Structures as the printer sees them, before they are there."},{"miniature",Truck,"Small things from Sam's room, at the size of the real ones."},
+    {"print",Eye,"A house of blue light, as the printer sees it. Or the house itself, that nobody runs into."},{"miniature",Truck,"Small things from Sam's room, at the size of the real ones."},
     {"creature",Wind,"They stand still, whatever happens."}};
 const char* const SceneryShelves[]={"Ruins","Buildings","Camps","Things","Nature","Statues"};
 bool sceneryShelf(const std::string& s){for(auto* n:SceneryShelves)if(s==n)return true;return false;}
@@ -178,7 +179,7 @@ std::vector<Kind>& table(){
             {"start:surprise","Surprise me","No idea yet? A new job every time, to play as it is or to change.","New",Star,Ice,"Begin with"},
             {"checkpoint","Checkpoint","A place to reach, in the order you place them.","",Pin,Ice,"The job"},{"finish","Delivery point","Where the cargo goes.","",Delivery,Ice,"The job"},
             {"gate","Sky gate","A ring in the air that everyone has to go through. It floats before you: fly the course and leave one at every turn.","Wild",Hoop,Ice,"The job"},
-            {"area","Area","Link enemies with it: they come when someone walks in.","",Layers,Ice,"The job"},{"message","Message","Words shown to whoever walks in here.","",Message,Ice,"The job"},{"camera","Camera","For some seconds everybody sees what you see now, with your words under it. By itself it is part of the opening.","New",Camera,Ice,"The job"},{"start","Start","Where the job begins.","",Flag,Ice,"The job"},
+            {"area","Area","Link enemies with it: they come when someone walks in.","",Layers,Ice,"The job"},{"message","Message","Words shown to whoever walks in here.","",Message,Ice,"The job"},{"camera","Camera","For some seconds everybody sees what you see now, with your words under it. By itself it is part of the opening.","New",Camera,Ice,"The job"},{"sign","Sign","Words that stand in the world: a name over a gate, the way at a fork, the rules where it begins.","New",Letters,Ice,"The job"},{"start","Start","Where the job begins.","",Flag,Ice,"The job"},
             {"capture","Capture zone","A point a second for whoever holds it alone.","",Capture,Amber,"Compete"},
             {"base1","Blue base","The blue side begins here and comes back here. Here it cannot be hurt.","New",Shield,jobs::SideColors[0],"Compete"},{"base2","Orange base","The orange side begins here and comes back here. Here it cannot be hurt.","New",Shield,jobs::SideColors[1],"Compete"},
             {"base3","Green base","The green side begins here and comes back here. Here it cannot be hurt.","New",Shield,jobs::SideColors[2],"Compete"},{"base4","Purple base","The purple side begins here and comes back here. Here it cannot be hurt.","New",Shield,jobs::SideColors[3],"Compete"},
@@ -313,6 +314,7 @@ std::vector<std::string> ideas(const jobeditor::Editor& e,Words of,bool whole){
     if(of==Words::Calls)return {"Over here!","Hey, you!","Wait!","Help!","Do not go in there!","Need a rest?"};
     if(of==Words::Answers)return {"I will do it","Not now","Tell me more","Yes","No","Goodbye"};
     if(of==Words::Message)return {"Enemies ahead","This way","Watch your step","Hold this place","It gets worse from here","Take cover","Almost there","Do not stop here","Look up","Well done","Turn back","Listen"};
+    if(of==Words::Signs)return {"This way","Not this way","Wait here","Jump!","Mind the tar","Good luck","Look up","Almost there","No way back","You are here","Nobody lives here|any more","Last one there|carries the cargo"};
     if(of==Words::Own)return {"My camp","My arena","My outpost","My ambush","My course","My base","My fort","My stage"};
     if(of==Words::Thing)return {"First stop","Halfway","The climb","The crossing","The camp","The gate","The drop","The ruins","Last stretch","The top"};
     if(whole){   // names that can be said in any language: not two words put together
@@ -372,8 +374,15 @@ std::vector<Part> scene(const std::string& id){
 void around(std::vector<Part>& v,const std::string& id,double ahead,double aside){for(auto p:scene(id))if(scenerykinds::is(p.what)){p.ahead+=ahead;p.aside+=aside;v.push_back(std::move(p));}}
 // Sandbags in a ring, their fronts out.
 void ring(std::vector<Part>& v,double ahead,double aside,double r,int n){for(int i=0;i<n;++i){const int turn=360*i/n;const double a=turn*3.14159265358979/180;v.push_back({"scenery:assh_sdbg_b002_c016",ahead+r*std::cos(a),aside+r*std::sin(a),{},turn});}}
-// What stands around the ready-made jobs.
+// What stands around the ready-made jobs, and what is written there.
 void dress(std::vector<Part>& v,const std::string& id){
+    auto says=[&](const char* text,double ahead,double aside,int lift,int letters,std::vector<std::string> then={},int turn=-1,bool level=false){then.push_back("set letters "+std::to_string(letters));then.push_back(std::string("write ")+text);then.push_back("sel none");v.push_back({signkinds::Asset,ahead,aside,std::move(then),turn,lift,level});};
+    if(id=="start:course"){says("Up with the lift|and do not look down",11,8,30,4);says("Jump!",83,0,100,6,{"set tint gold"},-1,true);}
+    else if(id=="start:tar")says("Do not touch|the ground",12,-8,30,6,{"set tint violet"});
+    else if(id=="start:rush")says("Crystal rush",0,0,150,28,{"set tint gold"});
+    else if(id=="start:hunt")says("KEEP OUT",99.6,0,75,9,{"set look board","set tint red","set stands 1"},180,true);
+    else if(id=="start:cannon")says("Climb in|and take aim",9,6,25,4);
+    else if(id=="start:night")says("Stay in the light",-14,4,25,4,{"set tint gold"});
     auto put=[&](const char* piece,double ahead,double aside,int turn){v.push_back({std::string(scenerykinds::Prefix)+piece,ahead,aside,{},turn});};
     if(id=="start:delivery"){put("assh_vhcl_p018",36,9,70);put("assh_vhcl_p022",48,-7,160);put("mnmd_tent_p025",68,-26,60);put("mnmd_tent_p028",82,26,250);put("mnmd_antn_b002_c001",76,12,0);}
     else if(id=="start:race"){put("assh_vhcl_p018",92,-3,45);put("assh_vhcl_p021",152,6,120);put("assh_vhcl_p023",208,12,20);}
@@ -750,6 +759,16 @@ std::vector<Setting> settings(const jobeditor::Editor& e){
         {const int how=scenejob::ending(j,o->id);r.choice("Then the job","ending",std::to_string(how),{{"0","Goes on"},{"1","Is done"},{"-1","Is lost"}},of>1?"Once those of this colour are collected. Link one of them with enemies, a gate or a camera for more to happen.":"Once somebody has it. Link it with enemies, a gate or a camera for more to happen.",how!=0);}
         {Setting q;q.look.label="Shows a message";const auto t=scenejob::messageOf(j,o->id);q.look.value=t.empty()?"Write it":t;q.look.changed=!t.empty();q.help=t.empty()?"To everybody, as it happens.":t;q.write="then";r.v.push_back(q);}
         song(o->id,"It begins as it happens.");lightRow(r,j,o->id);break;}
+    case K::Sign:{const auto g=scenejob::signOf(*o);const bool arrow=g.look==signkinds::Look::Arrow;
+        {Setting s;s.look.label="It says";s.look.value=g.text;s.help="Up to three lines: a | begins a new one.";s.write="words";r.v.push_back(s);}
+        {const auto& now=signkinds::Looks[size_t(g.look)];std::vector<std::pair<std::string,std::string>> v;for(auto& x:signkinds::Looks)v.push_back({x.id,x.title});r.choice("Looks like","look",now.id,v,now.what,g.look!=signkinds::Look::Light);}
+        {std::vector<std::pair<std::string,std::string>> v;for(auto& t:signkinds::Tints)v.push_back({t.id,t.title});r.choice("Colour","tint",signkinds::Tints[g.tint].id,v,"What its letters shine in.",g.tint!=0);}
+        const auto metres=[](double m){char b[24];std::snprintf(b,sizeof b,m>=10?"%.0f m":"%.1f m",m);return std::string(b);};
+        r.number("Letters","letters",int(g.size),int(signkinds::SizeMin),int(signkinds::SizeMax),"","How high each letter is. Large ones are read from far away.",g.size>=40?10:g.size>=20?5:g.size>=10?2:1,g.size!=signkinds::SizeDefault);r.v.back().look.value=metres(g.size*.1);r.v.back().look.part=float(std::log(double(g.size))/std::log(double(signkinds::SizeMax)));
+        r.number("Height","lift",o->lift,0,signkinds::LiftMax,"","How high over the ground it hangs.",o->lift>=500?100:o->lift>=200?50:o->lift>=50?10:5,o->lift!=signkinds::LiftDefault);r.v.back().look.value=metres(o->lift*.1);r.v.back().look.part=std::min(1.f,float(o->lift)/300.f);
+        if(arrow)facing("Which way it points.");
+        else{r.toggle("Stands still","stands",!g.turns,"On: it stands as you placed it, like a board on a wall. Off: it turns to whoever reads it.",!g.turns);if(!g.turns)facing("Which way its front looks.");}
+        break;}
     case K::Camera:{const auto get=[&](const char* k){const auto i=o->options.find(k);return i==o->options.end()?std::string():i->second;};
         {Setting s;s.look.label="Show it";s.look.value="Now";s.help="What everybody will see. Any key ends it.";s.more="film";r.v.push_back(s);}
         {Setting s;s.look.label="Words";const auto t=get("words");s.look.value=t.empty()?"Write it":t;s.look.changed=!t.empty();s.help=t.empty()?"Shown under the picture.":t;s.write="words";r.v.push_back(s);}
@@ -872,6 +891,12 @@ overlay::Scene Painter::paint(const View& v){
             overlay::Label t;t.at=p;t.at[2]+=.35;t.color=edge;t.icon=icon;t.weight=on||aimed?2:1;t.text=o.name.empty()?k?k->name:"Camera":o.name;if(on||aimed||away>150)t.sub=trim(away)+" m";
             if(by>=0){t.sub+=(t.sub.empty()?"":"  ")+v.builders[size_t(by)].name;t.weight=2;}
             s.labels.push_back(t);continue;}
+        if(o.kind==K::Sign){   // the words themselves; where it stands when it is chosen or pointed at
+            const auto g=scenejob::signOf(o);auto q=p;q[2]+=o.lift*.1;s.signs.push_back(signart::of(g,q,double(o.yaw)));if(!on&&!aimed&&by<0)continue;
+            overlay::Ring z;z.at={p[0],p[1],p[2]+.05};z.radius=.9f;z.color=edge;z.width=w;s.rings.push_back(z);if(o.lift>8){overlay::Line up;up.color=(edge&0xffffff)|0x90000000;up.width=2;up.points={z.at,{q[0],q[1],q[2]-.15}};s.lines.push_back(up);}
+            if(one)continue;
+            overlay::Label t;t.at={p[0],p[1],p[2]+.35};t.color=edge;t.icon=icon;t.weight=2;t.text=o.name.empty()?k?k->name:"Sign":o.name;if(by>=0)t.sub=v.builders[size_t(by)].name;
+            s.labels.push_back(t);continue;}
         if(o.kind==K::Pick){   // something to pick up shows itself; its name when it is chosen or pointed at
             const auto* pk=pickkinds::find(o.asset);if(!pk)continue;auto q=p;q[2]+=o.lift*.1;const auto i=o.options.find("tint");const unsigned tint=unsigned(std::max(0,i==o.options.end()?0:pickkinds::tint(i->second)));
             s.gems.push_back(pickart::gem(pk->id,tint,q,v.drawn.count(o.id)>0));if(!on&&!aimed&&by<0)continue;
@@ -940,6 +965,10 @@ overlay::Scene Painter::paint(const View& v){
         if(whole(held->id)||together(held->id)){for(auto& part:parts(held->id)){const auto* k=find(part.what);if(!k||scenerykinds::is(part.what))continue;   // scenery is seen itself
             const auto on=spot(part,v.aim.at,v.heading);overlay::Label l;l.at={on.x,on.z,p[2]+1};l.icon=k->icon;l.color=k->tint;l.text=k->name;l.weight=0;s.labels.push_back(l);overlay::Ring g;g.at=l.at;g.at[2]-=1;g.radius=2.5;g.color=(k->tint&0xffffff)|0x90000000;s.rings.push_back(g);}}
         else if(const auto* pk=pickkinds::find(held->id)){auto q=p;q[2]+=pickkinds::LiftDefault*.1;s.gems.push_back(pickart::gem(pk->id,0,q,v.drawn.count("in the hand")>0));}
+        else if(held->id==signkinds::Asset){   // like the last one of them, as it will be placed
+            signkinds::Sign g;int lift=signkinds::LiftDefault;for(auto& o:things)if(o.kind==K::Sign){g=scenejob::signOf(o);lift=o.lift;}
+            g.text=signkinds::Fresh;auto q=p;q[2]+=lift*.1;const double to=flyedit::Hand::facing(v.aim)+(g.look==signkinds::Look::Arrow?180:0);s.signs.push_back(signart::of(g,q,to));s.signs.back().open=.7f;
+            overlay::Ring z;z.at=p;z.radius=.9f;z.color=(held->tint&0xffffff)|0xa0000000;z.width=2;s.rings.push_back(z);}
         else{double r=2;if(auto* b=buildkinds::find(held->id))r=b->radius;else if(auto* q=scenerykinds::find(hand.held()))r=q->radius();else if(auto* c=vehiclekinds::find(held->id))r=c->radius;else if(held->id=="capture")r=20;else if(scene::baseOf(held->id))r=12;else if(held->id=="area")r=30;else if(held->shelf=="Songs")r=25;else if(held->id=="message"||held->id=="checkpoint"||held->id=="finish"||held->id=="start")r=10;else if(skykinds::find(held->id))r=skykinds::RadiusDefault;else if(auto* x=spawnkinds::find(held->id))r=std::max(3.0,x->spread);
             overlay::Ring g;g.at=p;g.radius=float(r);g.color=(held->tint&0xffffff)|0xa0000000;g.width=2;s.rings.push_back(g);}}
     for(auto i=rims_.begin();i!=rims_.end();)i=alive.count(i->first)?std::next(i):rims_.erase(i);

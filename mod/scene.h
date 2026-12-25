@@ -25,7 +25,7 @@
 #include <vector>
 namespace mod::scene {
 using Point=route::Point;
-enum class Kind : uint8_t { Start, Finish, Checkpoint, Area, Enemy, Structure, Cargo, Vehicle, Patrol, Weather, Force, Person, Camera, Pick };   // Pick: something to pick up (pickkinds.h), `lift` decimetres over `at`; Camera: `at` is where it is itself, high up or not (shotkinds.h); Patrol: one point of a patrol route ("r1.2"), made and ordered by the job
+enum class Kind : uint8_t { Start, Finish, Checkpoint, Area, Enemy, Structure, Cargo, Vehicle, Patrol, Weather, Force, Person, Camera, Pick, Sign };   // Sign: words (signkinds.h), `lift` decimetres over `at`; Pick: something to pick up (pickkinds.h), `lift` decimetres over `at`; Camera: `at` is where it is itself, high up or not (shotkinds.h); Patrol: one point of a patrol route ("r1.2"), made and ordered by the job
 const char* kindName(Kind);
 inline constexpr const char* Gate="gate";      // the asset of a checkpoint in the air (gate.h); `at` is the ground under it
 inline unsigned baseOf(const std::string& asset){return asset.size()==5&&asset.rfind("base",0)==0&&asset[4]>='1'&&asset[4]<='4'?unsigned(asset[4]-'0'):0;}   // an area that is a side's base ("base1" to "base4"); 0: it is none
@@ -36,7 +36,7 @@ struct Object {
     std::string name;                             // the player's own name for it, "" none
     Point at;
     float yaw=0;                                  // degrees, 0..360
-    int lift=0,tilt=0;                            // scenery, something to pick up, and a checkpoint that is a gate (asset "gate"): raised by decimetres, tilted by degrees (its front up)
+    int lift=0,tilt=0;                            // scenery, a sign, something to pick up, and a checkpoint that is a gate (asset "gate"): raised by decimetres, tilted by degrees (its front up)
     float radius=0;                               // a zone's or area's size; an enemy group's spread
     unsigned count=1;
     std::string group;                            // objects moved together ("g1"), "" none

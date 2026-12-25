@@ -1943,7 +1943,18 @@ void pickedUp(){
      r.hold(500,77);r.feed(sample(1000,0,0),o);CHECK(r.state()==State::Running&&r.objectiveLine({0,10,0}).find("2 of 3")!=std::string::npos);
      for(double z=0;z<=30;z+=.5)r.feed(sample(uint64_t(1100+z*200),30*z/30,z),o);CHECK(r.picks().left(9,mod::pickkinds::Id::Shield,r.now())>5000);auto s=sample(r.now()+100,30,30);s.vitals=Vitals::Down;r.feed(s,o);CHECK(!r.picks().left(9,mod::pickkinds::Id::Shield,r.now()));}
 }
+// Signs (docs/design/signs.md): what a document may say of them; the lines of their text.
+void signs(){
+    const std::string base=R"({"format":6,"name":"Signs","start":{"at":[0,10,0],"countdown":false},"modes":["coop","race"],"objects":[{"id":"w1","asset":"sign","at":[5,10,5],"text":"Down here|and mind the tar","lift":0,"size":30,"tint":"red","look":"board","yaw":90,"name":"Gate"},{"id":"w2","asset":"sign","at":[9,10,5],"text":"Hello"},{"id":"w3","asset":"sign","at":[9,10,9],"text":"This way","look":"arrow"}],"checkpoints":[{"id":"c1","at":[60,10,0]}],"stages":[{"id":"s1","objectives":[{"reach":["c1"]}]}]})";
+    const Job j=must(base);CHECK(signsOf(j)==3&&formatOf(j)==Format&&j.objects[0].fixed()&&!j.objects[0].sign.turns&&j.objects[1].sign.turns&&j.objects[2].sign.turns&&j.objects[1].lift==mod::signkinds::LiftDefault&&j.objects[0].sign.size==30&&swift(j)==false&&!shoots(j));
+    const auto c=canonical(j);CHECK(canonical(must(c))==c&&c.find(R"({"id":"w1","asset":"sign","at":[5,10,5],"text":"Down here|and mind the tar","lift":0,"size":30,"tint":"red","look":"board","yaw":90,"name":"Gate"})")!=std::string::npos&&c.find(R"({"id":"w2","asset":"sign","at":[9,10,5],"text":"Hello"})")!=std::string::npos&&c.find(R"("text":"This way","look":"arrow","yaw":0})")!=std::string::npos);
+    auto no=[&](const std::string& a,const std::string& b,const char* what){return refusal(replaceOnce(base,a,b)).find(what)!=std::string::npos;};
+    CHECK(no("\"Hello\"","\"\"","w2")&&no("\"Hello\"","\"|\"","says something")&&no("\"red\"","\"pink\"","no such colour")&&no("\"board\"","\"neon\"","light, board or arrow")&&no("\"size\":30","\"size\":101","size")&&no("\"lift\":0","\"lift\":2001","lift")&&no("\"lift\":0","\"tilt\":3","tilt"));
+    CHECK(refusal(replaceOnce(base,"\"checkpoints\":","\"triggers\":[{\"id\":\"t1\",\"when\":{\"after\":1},\"do\":[{\"place\":[\"w2\"]}]}],\"checkpoints\":")).find("without a trigger")!=std::string::npos);
+    using mod::signkinds::lines;CHECK(lines("a|b|c|d e")==(std::vector<std::string>{"a","b","c d e"})&&lines("| a ||")==std::vector<std::string>{"a"}&&lines("  ").empty()&&lines("|").empty()&&mod::signkinds::far(5)==200);
+}
 int main(){
+    signs();
     pickedUp();
     people();
     steals();

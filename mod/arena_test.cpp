@@ -29,6 +29,11 @@ int main(){
     f.eye={5000,0,20};{overlay::Scene t;CHECK(!p.paint(f,t)&&t.labels.empty());}
     f.eye={0,-30,20};f.ready=true;{overlay::Scene t;CHECK(p.paint(f,t)&&t.rings.size()==3&&t.rings.back().radius==10&&t.labels[0].text=="Zone A");}
 
+    // The words that stand in it, as far as they can be read.
+    {const auto w=job(R"({"format":6,"name":"Words","start":{"at":[0,10,0],"countdown":false},"modes":["coop"],"objects":[{"id":"w1","asset":"sign","at":[5,10,30],"text":"One|two","lift":40},{"id":"w2","asset":"sign","at":[5,10,30],"text":"Far","size":1,"look":"arrow","yaw":90}],"checkpoints":[{"id":"c1","at":[60,10,0]}],"stages":[{"id":"s1","objectives":[{"reach":["c1"]}]}]})");
+     overlay::Scene u;CHECK(arena::signs(w,{0,0,12},u)&&u.signs.size()==2&&u.signs[0].at==overlay::Vec3({5,30,14})&&u.signs[0].text=="One|two"&&u.signs[0].turns&&u.signs[1].look==2&&u.signs[1].yaw==90);
+     overlay::Scene v;CHECK(arena::signs(w,{0,-120,12},v)&&v.signs.size()==1);overlay::Scene n;CHECK(!arena::signs(w,{0,-900,12},n)&&!arena::signs(j,{0,0,0},n)&&n.signs.empty());}
+
     // A race: the next checkpoint with a light over it.
     const auto r=job(R"({"format":4,"name":"Run","start":{"at":[0,10,0],"countdown":false},"modes":["race"],"checkpoints":[{"id":"c1","at":[100,10,0],"radius":12}],"finish":{"at":[200,10,0]},"stages":[{"id":"s1","objectives":[{"reach":["c1"]}]}]})");
     arena::Facts g;g.job=&r;g.next=std::make_pair(std::string("c1"),Point{100,10,0});g.nextRadius=12;arena::Painter q;overlay::Scene t;

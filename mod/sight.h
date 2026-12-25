@@ -18,7 +18,7 @@ public:
     float of(const Vec3& place,uint64_t now,float yet=1);        // 1 in the open, down to Through behind something; not looked at yet: `yet`
     // Whether anything is in the way, for the places asked for lately: the rays cast now.
     unsigned look(const Vec3& eye,const groundz::RayCast&,uint64_t now,unsigned budget=Budget);
-    // hides: something to pick up that is behind a hill or a house is not seen at all (who plays has to find it), else faintly (who builds).
+    // hides: something to pick up, and a sign, that is behind a hill or a house is not seen at all (who plays), else faintly (who builds).
     void paint(overlay::Scene&,uint64_t now,bool hides=false);   // every ring's edge (of a fine one every second place, the ones between as their neighbours) and every line's points
     size_t size() const {return seen_.size();}
     size_t hidden() const;

@@ -1772,8 +1772,6 @@ Helicopter	Helicóptero
 From a war that is long over. It does not fly.	De una guerra que acabó hace mucho. No vuela.
 Mannequin	Maniquí
 Sam's size, without Sam.	Del tamaño de Sam, sin Sam.
-Prints and holograms	Impresiones y hologramas
-Structures as the printer sees them, before they are there.	Estructuras como las ve la impresora, antes de existir.
 Miniatures	Miniaturas
 Small things from Sam's room, at the size of the real ones.	Cosas pequeñas de la habitación de Sam, al tamaño de las de verdad.
 Birds, fish and a crab	Aves, peces y un cangrejo
@@ -1855,6 +1853,50 @@ there once	solo una vez
 for whoever is first	para quien llegue primero
 each their own in a race	en una carrera, cada cual el suyo
 no message	sin mensaje
+Hologram of a safe house	Holograma de un refugio
+A house of blue light, as the printer sees it. Or the house itself, that nobody runs into.	Una casa de luz azul, como la ve la impresora. O la propia casa, con la que nadie choca.
+Sign	Letrero
+Words that stand in the world: a name over a gate, the way at a fork, the rules where it begins.	Palabras que están en el mundo: un nombre sobre una puerta, el camino en una bifurcación, las reglas al empezar.
+Write on me	Escribe en mí
+Letters of light	Letras de luz
+They float there by themselves.	Flotan ahí por sí solas.
+A board	Un tablero
+Dark, with an edge of light: to be read in front of anything.	Oscuro, con un borde de luz: se lee ante cualquier fondo.
+An arrow	Una flecha
+Under the words, and it runs the way it is turned.	Bajo las palabras, y corre hacia donde está girada.
+It says	Pone
+Up to three lines: a | begins a new one.	Hasta tres líneas: un | empieza otra.
+Looks like	Aspecto
+What its letters shine in.	De qué color brillan sus letras.
+Letters	Letras
+How high each letter is. Large ones are read from far away.	La altura de cada letra. Las grandes se leen desde lejos.
+How high over the ground it hangs.	A qué altura del suelo cuelga.
+Which way it points.	Hacia dónde apunta.
+On: it stands as you placed it, like a board on a wall. Off: it turns to whoever reads it.	Sí: queda como lo colocaste, como un tablero en una pared. No: se gira hacia quien lo lee.
+Which way its front looks.	Hacia dónde mira su frente.
+Not this way	Por aquí no
+Jump!	¡Salta!
+Mind the tar	Cuidado con el alquitrán
+Good luck	Buena suerte
+You are here	Estás aquí
+Nobody lives here|any more	Aquí ya no|vive nadie
+Last one there|carries the cargo	El último|lleva la carga
+Up with the lift|and do not look down	Sube en el ascensor|y no mires abajo
+Do not touch|the ground	No toques|el suelo
+KEEP OUT	PROHIBIDO EL PASO
+Climb in|and take aim	Métete|y apunta
+Stay in the light	Quédate en la luz
+at most 100 signs	100 letreros como máximo
+What the sign says	Lo que pone en el letrero
+they have no such answer	no tienen esa respuesta
+only crystals are collected	solo se reúnen cristales
+a sign has no such look	un letrero no tiene ese aspecto
+it stands as you placed it	queda como lo colocaste
+it turns to whoever reads it	se gira hacia quien lo lee
+a sign says something	un letrero tiene que decir algo
+the sign says: {1}	el letrero pone: {1}
+raised by {1}	elevado {1}
+letters of {1}	letras de {1}
 it comes once that is collected	ocurre cuando se recoge
 A surprise: {1} for {#2} s.	Una sorpresa: {1} durante {#2} s.
 A surprise: {1}.	Una sorpresa: {1}.
