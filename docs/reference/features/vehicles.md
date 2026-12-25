@@ -102,6 +102,10 @@ the game that anyone may drive away, and whoever gets in first has it (`parked.h
   each keep theirs (the second take is answered 409, logged).
 - **Gone.** A copy whose vehicle the server lists as gone (taken by someone else, driven back by its owner, a week old,
   the rule `cargo` off) is released with the game's own routine (`0x2f69a70`), never while this porter sits in it.
+- **What is not the server's.** The mod asks the game for vehicles of its own in the same way: the vehicles of a job (`yjob-…`), the follower of
+  somebody who drives (`ydrive-…`), one asked for by hand (`ydebug-…`). The server's ids are letters and digits only, so an id with a hyphen
+  is none of its business: the plan never sees such a copy, and never takes it away as "no longer on the server" (`mod::parked::onlyShared`). While
+  the player rides a job's vehicle they count as on foot here, so one that is left is not told to the server and does not outlive its job.
 - **The owner's display.** While a copy of a player's vehicle stands here, their display vehicle parked where they got off
   (`others_vehicles`) goes, never while they drive; it comes back under them when they ride again (`othervehicles.h`
   `Fleet::hide`; mutant `OTHERVEHICLES_HIDE_DRIVEN`).
@@ -120,7 +124,7 @@ vehicle E is ID on the server`, `PARKED asked the game for another player's truc
 the vehicle ID`, `PARKED this porter drives their vehicle ID again`, `PARKED removed the copy of ID: …`, `PARKED given up:
 …`, `PARKED unavailable: …` (the game's code differs: nothing is made). Status `parked_vehicles` (reads, listed, copies,
 parked_here, made, removed, parks, takes, backs, lost). Tests: `parked_test.cpp` (mutants `AT_ONCE`, `NO_BACK`,
-`TAKE_LOST`, `KEEP_REMOVED`, `FAR`, `AREA`, `UNCAPPED`, `RETRY_FOREVER`, `HIDE_EARLY`, `OWN`, `REMOVE_USED`), config mutant
+`TAKE_LOST`, `KEEP_REMOVED`, `FAR`, `AREA`, `UNCAPPED`, `RETRY_FOREVER`, `HIDE_EARLY`, `OWN`, `REMOVE_USED`, `JOB_VEHICLES`, `JOB_RIDE`), config mutant
 `CONFIG_PARKED_VEHICLES`, and in the fake world with the real server `test_parked_group.py` (park after the wait, the
 copy at its place, back removes it, a take is the taker's, a vehicle they leave reaches its first owner as their, nothing
 with `cargo=off`). Not known until a live run: that the request makes a drivable vehicle at the place asked, the "Use"

@@ -2285,7 +2285,7 @@ test: silhouette-test
 ARENA_SRC = arena_test.cpp arena.cpp overlay.cpp overlay_words.cpp ../common/tongue.cpp cards.cpp jobs.cpp raid.cpp picks.cpp ../common/characters.cpp route.cpp ../vendor/monocypher/monocypher.c ../vendor/monocypher/monocypher-ed25519.c
 build/arena-test: $(ARENA_SRC) arena.h cards.h icons.h jobs.h overlay.h ../common/tongue.h ../common/build/tongue_tables.inc | build
 	$(CXX) $(FLAGS) $(ARENA_SRC) -o $@
-ARENA_MUTANTS = ARENA_POINTER_BEHIND
+ARENA_MUTANTS = ARENA_POINTER_BEHIND ARENA_POINTER_CARD
 arena-test: build/arena-test
 	./build/arena-test
 	python3 -B mutants.py --sources "$(ARENA_SRC)" --prefix build/mutant-arena- $(ARENA_MUTANTS) && echo KILLED $(words $(ARENA_MUTANTS)) arena mutants

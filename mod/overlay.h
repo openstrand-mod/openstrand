@@ -105,7 +105,8 @@ std::pair<unsigned,unsigned> size();            // the picture's, 0 before the f
 // Where a place is on a picture of w by h: x, y and the depth in metres (behind the camera: not above 0).
 std::array<double,3> project(const Camera&,const Vec3&,double w,double h);
 // Where to point to a place that is out of the picture: a spot on an oval around its middle, clear of the cards, and the way the arrow goes from there (a unit, y down).
-// What is behind him is pointed to below, on the side that is nearer. Nothing while the place is in the picture.
+// What is behind him is pointed to below, on the side that is nearer. Nothing while the place is in the picture (what is behind the run's
+// card at the top is not).
 struct Pointer { double x=0,y=0,dx=0,dy=0; };
 std::optional<Pointer> pointer(const Camera&,const Vec3&,double w,double h);
 // The camera's solid parts as they are on a picture of w by h. The overlay is drawn over the finished picture, so whatever stands in

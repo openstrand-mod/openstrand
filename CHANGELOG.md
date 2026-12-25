@@ -28,6 +28,7 @@ Everyone in a group needs this version, and a server of your own has to be updat
 
 ### Fixed
 
+- **On a server the trikes and trucks of a job vanished the moment they appeared**, in every version since v0.5.0. They stay now, and one you got off is not handed to everybody else on the server.
 - Leaps drove the BB to autotoxemia: a single landing upset it for forty seconds. A flight leaves it calm now.
 - The far parts of a ready job longer than a few hundred metres floated or sank where the ground was not loaded yet.
 - After a loading screen that keeps the world (back to Sam from far away while building, a long jump) the MULEs of a job stayed in the game's memory, and the log grew by two lines a frame.
@@ -44,6 +45,7 @@ Everyone in a group needs this version, and a server of your own has to be updat
 - A ready job with platforms or gates in the air ran into the mountain when you looked up a slope, and any ready job ran into a building beside you. It turns to where it has room now, as you can see before you place it, and tells you when there is little room for it.
 - Whoever fell or turned round in a job lost sight of the way. When the next place to reach is out of the picture, an arrow at its edge points there, with its name and how far it is.
 - The outline of a piece of scenery you have chosen follows the land. Before, it lay flat and went into every slope.
+- When you came back to building from a job you had tried, the catalogue flashed up over the screen once more.
 
 ## v0.9.0 (2026-12-25, alpha)
 

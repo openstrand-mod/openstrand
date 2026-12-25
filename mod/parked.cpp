@@ -139,6 +139,20 @@ std::optional<Copy> followerCopy(const std::map<std::string,Copy>& copies,uint64
     if(c==copies.end()||!c->second.actor||!c->second.entity)return std::nullopt;
     return c->second;
 }
+bool fromServer(const std::string& id){
+#ifndef MUTANT_PARKED_JOB_VEHICLES
+    return id.find('-')==std::string::npos;
+#else
+    return id.compare(0,7,"ydebug-")!=0&&id.compare(0,7,"ydrive-")!=0;
+#endif
+}
+void onlyShared(Seen& s){
+    for(auto it=s.copies.begin();it!=s.copies.end();){
+#ifndef MUTANT_PARKED_JOB_RIDE
+        if(s.riding&&it->second.entity==s.riding&&it->first.compare(0,5,"yjob-")==0){s.riding=0;s.kind=0;s.look={};}
+#endif
+        it=fromServer(it->first)?std::next(it):s.copies.erase(it);}
+}
 void Plan::forget(){own_.clear();riding_=0;made_.clear();givenUp_.clear();persistNoted_.clear();}
 std::vector<Say> Plan::answered(uint64_t local,const std::string& id){
     auto o=own_.find(local);

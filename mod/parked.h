@@ -90,6 +90,13 @@ struct Seen {
     std::map<std::string,Copy> copies;         // every copy the game holds now, by id
     int64_t area=0; uint64_t me=0;             // the game's area; this player's relay id
 };
+// Whether a copy's id is one the server gave ("y" and letters and digits, world/collections.cpp freshId). What a game makes for
+// itself carries a hyphen: "ydebug-" (asked for by hand), "ydrive-" (the follower of somebody who drives), "yjob-" (a job's).
+bool fromServer(const std::string& id);
+// What is not the server's business leaves the picture: this game's own copies, which the server cannot know and the plan would
+// take away as "no longer listed", and the ride itself while it is a job's vehicle, so that one left somewhere is not offered to
+// everybody and never outlives its job.
+void onlyShared(Seen&);
 struct Step {
     std::vector<Say> say;                      // for the server, in order
     std::vector<Vehicle> make;                 // others' vehicles to ask the game for

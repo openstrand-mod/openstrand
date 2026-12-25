@@ -169,6 +169,21 @@ static void follower(){   // the drive glue's real vehicle for one player, from 
     CHECK(!followerCopy(held,0));    // a zero player never names a copy
     CHECK(!followerCopy({{"ydrive-0",{0xa0,0xe0}}},0));
 }
+// What this game made for itself stands beside the server's vehicles: a job's trike stays while the server lists nothing, and
+// one that was ridden and left is not offered to the others. His own truck he left for it is.
+static void ownCopies(){
+    CHECK(fromServer("y3xK9aBcD012z")&&fromServer("y1")&&!fromServer("yjob-715752-1")&&!fromServer("ydebug-88-2")&&!fromServer("ydrive-201"));
+    const std::map<std::string,Copy> held{{"yjob-7-1",{0xa1,Bike}},{"ydebug-7-1",{0xa2,0xe2}},{"ydrive-11",{0xa3,0xe3}},{"y1",{0xa4,0xe4}}};
+    Plan plan;plan.take(answer({},{},true));const std::map<uint64_t,Place> places{{Truck,at(5,6)},{Bike,at(8,6)}};
+    auto next=[&](uint64_t riding,uint64_t now){auto s=seen(riding,places,held);onlyShared(s);return plan.step(s,now);};
+    auto first=seen(Bike,places,held);onlyShared(first);
+    CHECK(first.copies.size()==1&&first.copies.count("y1")&&!first.riding&&!first.kind&&first.look.paint==0);
+    auto s=next(Truck,1000);CHECK(s.remove==std::vector<std::string>{"y1"});   // the server's own leftover goes, nothing else does
+    s=next(Bike,2000);CHECK(s.say.empty()&&plan.wanted()==std::vector<uint64_t>{Truck});   // onto the job's trike: his truck is left behind
+    s=next(Bike,2000+ParkAfterMs);CHECK(count(s,Op::Park)==1&&s.say[0].kind==2);
+    s=next(0,3000+ParkAfterMs);s=next(0,9000+2*ParkAfterMs);CHECK(s.say.empty()&&plan.wanted()==std::vector<uint64_t>{Truck});   // off the trike: nobody is told of it
+    auto lab=seen(0xe2,{},held);onlyShared(lab);CHECK(lab.riding==0xe2);   // one asked for by hand is left to the others like his own
+}
 static void courier(){
     std::vector<std::string> posted;std::mutex m;int reads=0;
     Courier c([&](const std::string&){std::lock_guard<std::mutex> g(m);++reads;
@@ -312,7 +327,7 @@ void requestCodePins(){
         const auto& p=table[i];one->mem[one->build(p.rva)+(p.rva==0x2f654f6?1:0)+1]^=1;CHECK(!mod::codepins::differs(one->sampler,p).empty());}
 }
 int main(){
-    requestCodePins();parsing();own();others();kept();follower();courier();arrivals();savePersistence();persistenceNote();copyPlace();persistCensusCheck();
+    requestCodePins();parsing();own();others();kept();follower();ownCopies();courier();arrivals();savePersistence();persistenceNote();copyPlace();persistCensusCheck();
     if(failures){std::fprintf(stderr,"%u parked oracle failures\n",failures);return 1;}
     std::puts("parked oracles passed");return 0;
 }

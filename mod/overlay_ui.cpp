@@ -623,6 +623,7 @@ void deeds(Pen& p,const Scene& s){
 void drawn(Pen& p,const Scene& s,const Camera& c,float w,float h,const Fonts& f,double seconds);
 void draw(const Scene& s,const Camera& c,float w,float h,const Fonts& f,double seconds){
     static double last=0;const float dt=float(std::clamp(seconds-last,0.,.1));last=seconds;
+    static bool played=s.play;if(played!=s.play){played=s.play;Pen::eased().clear();}   // from building to playing and back: nothing of the one fades out over the other (the catalogue a job was begun from)
     Pen p{ImGui::GetBackgroundDrawList(),f,scale(h),w,h,seconds,dt};
     const bool his=!s.film.on||seconds<s.film.cut||seconds>=s.film.end;if(his)drawn(p,s,c,w,h,f,seconds);   // else the picture is the camera's, and nothing else is in it
     blind(p,s.blind);film(p,s.film);if(!his&&s.film.through){beside=.26f;Run r=s.run;r.on=false;run(p,r,false);if(s.score.on)score(p,s.score);beside=0;}}

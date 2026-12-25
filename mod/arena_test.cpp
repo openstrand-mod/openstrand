@@ -61,6 +61,7 @@ int main(){
     // An arrow at the edge of the picture to what comes next, while it is out of it: the way he has to turn, and down for what is behind him.
     {overlay::Camera c;c.at={0,0,2};c.fov=70;const auto to=[&](double x,double y,double z){return overlay::pointer(c,{x,y,z},1920,1080);};
      CHECK(!to(0,60,2)&&!to(25,60,2)&&!to(0,60,20)&&to(60,60,2)&&to(0,20,40));
+     const auto high=to(0,60,21);CHECK(high&&high->dy<-.99&&!to(25,60,21)&&!to(-20,60,21));   // in the picture, but behind the card with the time; beside the card it is seen
      const auto right=to(80,20,2),left=to(-80,20,2),up=to(0,10,60),behind=to(6,-50,2),back=to(-6,-50,2);CHECK(right&&left&&up&&behind&&back);if(right&&left&&up&&behind&&back){
          CHECK(right->dx>.99&&right->x>1700&&right->x<1800&&std::fabs(right->y-572)<2&&left->dx<-.99&&std::fabs(left->x+right->x-1920)<1);
          CHECK(up->dy<-.99&&up->y>280&&up->y<320&&behind->dy>.9&&behind->dx>0&&back->dx<0&&behind->y>820&&behind->y<860&&std::fabs(std::hypot(behind->dx,behind->dy)-1)<1e-9);}

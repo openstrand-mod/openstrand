@@ -36,7 +36,13 @@ std::array<double,3> project(const Camera& c,const Vec3& p,double w,double h){
     return {w/2+(z>0?x/z*f:0),h/2-(z>0?y/z*f:0),z};
 }
 std::optional<Pointer> pointer(const Camera& c,const Vec3& p,double w,double h){
-    const auto s=project(c,p,w,h);if(s[2]>.25&&s[0]>w*.03&&s[0]<w*.97&&s[1]>h*.04&&s[1]<h*.95)return std::nullopt;
+    const auto s=project(c,p,w,h);
+#ifndef MUTANT_ARENA_POINTER_CARD
+    const bool card=s[1]<h*.11&&s[0]>w*.27&&s[0]<w*.63;   // the run's own card is there, and he sees nothing behind it
+#else
+    const bool card=false;
+#endif
+    if(s[2]>.25&&s[0]>w*.03&&s[0]<w*.97&&s[1]>h*.04&&s[1]<h*.95&&!card)return std::nullopt;
     const double dx=p[0]-c.at[0],dy=p[1]-c.at[1],dz=p[2]-c.at[2];const auto& r=c.rotation;
     double x=dx*r[0]+dy*r[1]+dz*r[2],y=-(dx*r[6]+dy*r[7]+dz*r[8]);
 #ifndef MUTANT_ARENA_POINTER_BEHIND
