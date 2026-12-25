@@ -31,6 +31,9 @@ constexpr uint64_t PrefabCollection=0x20,HeldPrefab=0x330,Meshes=0x338,MeshArray
 // Of the prefab's own objects, and what puts a mesh or a body somewhere else.
 constexpr uint64_t MeshVtable=0x3bbcf28,DsMeshVtable=0x3e20448,AnimatedMeshVtable=0x3bab6e8,TriggerVtable=0x3bd7510,NestedVtable=0x3ba7840,NodePlace=0x20,MeshResource=0xd0,NestedPrefab=0xb0,BodyResource=0x30,BodyPlace=0x98,SetNodePlace=0x1e0b020,MeshMovedSlot=0x68,MeshMoved=0x1b19cd0,
     SetBodyPlaceSlot=0xb0,SetBodyPlace=0x1c46ee0;
+// A mesh by itself (a crystal, a statue, a thing somebody holds) has no prefab. It gets one of our own, with nothing in it but that mesh: these members are all that the game's function
+// reads of one (0x22e78f0: the collection, how many it holds and where, each one's class and the mesh it draws), and it counts its references on it like on its own.
+constexpr uint64_t LodMeshVtable=0x3bbc630,StaticMeshVtable=0x3bbce58,MultiMeshVtable=0x3bbc868,References=0x18,PrefabSize=0x28,CollectionSize=0x48,MeshSize=0x200;constexpr uint32_t KeptReferences=1u<<20;
 // The game builds the ground its enemies walk on while it runs, in tiles, from every solid body there is; a tile built before a
 // piece came does not have it (live pth3: MULEs walked into a wall and stayed there). This marks the tiles under a box to be built again,
 // as the game's own structures do.

@@ -127,6 +127,8 @@ Objective objective(const V& v,const std::string& w){
         only(v,w,{"talk"});o.kind=ObjectiveKind::Talk;o.to=ident(v.get("talk"),w+".talk");
     }else if(v.has("outlast")){
         only(v,w,{"outlast"});o.kind=ObjectiveKind::Outlast;if(!(v.get("outlast").kind()==V::Bool&&v.get("outlast").boolean()))bad(w+".outlast must be true");
+    }else if(v.has("collect")){   // so many crystals of a colour, or all of them
+        only(v,w,{"collect","count"});o.kind=ObjectiveKind::Collect;o.to=ident(v.get("collect"),w+".collect");if(o.to!=pickkinds::Any&&pickkinds::tint(o.to)<0)bad(w+".collect: a colour of crystals, or any");o.cases=whole(v,"count",w,0,PointsLimit,0);
     }else bad(w+": unknown objective \""+k+"\"");
     return o;
 }
@@ -146,6 +148,8 @@ When when(const V& v,const std::string& w){
     else if(v.has("cleared")){only(v,w,{"cleared","beaten"});c.kind=WhenKind::Cleared;c.ref=ident(v.get("cleared"),w+".cleared");if(v.has("beaten"))c.beaten=whole(v.get("beaten"),w+".beaten",1,spawnkinds::CountMax);}
     else if(v.has("near")){only(v,w,{"near"});c.kind=WhenKind::Near;c.metres=whole(v.get("near"),w+".near",NearMin,NearMax);}
     else if(v.has("talk")){only(v,w,{"talk","answer"});c.kind=WhenKind::Talk;c.ref=ident(v.get("talk"),w+".talk");if(v.has("answer"))c.answer=whole(v.get("answer"),w+".answer",1,unsigned(personkinds::AnswersMax));}
+    else if(v.has("picked")){only(v,w,{"picked"});c.kind=WhenKind::Picked;c.ref=ident(v.get("picked"),w+".picked");}
+    else if(v.has("crystals")){only(v,w,{"crystals","count"});c.kind=WhenKind::Crystals;c.ref=ident(v.get("crystals"),w+".crystals");if(c.ref!=pickkinds::Any&&pickkinds::tint(c.ref)<0)bad(w+".crystals: a colour of crystals, or any");c.cases=whole(v,"count",w,0,PointsLimit,0);}
     else if(v.has("damage_above"))bad(w+": damage_above is not checkable in this build");
     else bad(w+": unknown condition \""+v.members()[0].first+"\"");
     return c;
@@ -288,6 +292,19 @@ bool lights(const Job& j){
     for(auto& t:j.triggers){for(auto& a:t.actions)if(a.kind==ActionKind::Light)return true;}
     return false;}
 unsigned peopleOf(const Job& j){unsigned n=0;for(auto& o:j.objects)n+=!o.person.empty();return n;}
+unsigned picksOf(const Job& j){unsigned n=0;for(auto& o:j.objects)n+=!o.pick.empty();return n;}
+unsigned crystalsOf(const Job& j,const std::string& tint){unsigned n=0;for(auto& o:j.objects)n+=!o.pick.empty()&&!o.tint.empty()&&(tint==pickkinds::Any||o.tint==tint);return n;}
+int pickIndex(const Job& j,const std::string& id){int n=0;for(auto& o:j.objects)if(!o.pick.empty()){if(o.id==id)return n;++n;}return -1;}
+std::vector<picks::Thing> thingsOf(const Job& j,Mode m){
+    std::vector<picks::Thing> v;const bool own=racing(m)&&!pointsOf(j);   // a race is run as if nobody else were there; what lies in a match is for whoever comes first
+    for(auto& o:j.objects)if(const auto* k=pickkinds::find(o.pick)){picks::Thing t;t.at={o.spawn.at.x,o.spawn.at.y+o.lift*.1,o.spawn.at.z};t.kind=k->id;t.back=o.back;t.own=own&&!o.first;t.tint=unsigned(std::max(0,pickkinds::tint(o.tint)));v.push_back(t);}
+    return v;}
+namespace {
+// The place of the crystal nearest to this one, of that colour.
+std::optional<Point> nearestCrystal(const Job& j,const std::string& tint,const Point& from){
+    std::optional<Point> p;for(auto& o:j.objects)if(!o.pick.empty()&&!o.tint.empty()&&(tint==pickkinds::Any||o.tint==tint)&&(!p||route::ground(o.spawn.at,from)<route::ground(*p,from)))p=o.spawn.at;
+    return p;}
+}
 int personIndex(const Job& j,const std::string& id){int n=0;for(auto& o:j.objects)if(!o.person.empty()){if(o.id==id)return n;++n;}return -1;}
 const Object* personOf(const Job& j,const std::string& id){for(auto& o:j.objects)if(!o.person.empty()&&o.id==id)return &o;return nullptr;}
 std::string callName(const Object& o){if(!o.name.empty())return o.name;const auto k=personkinds::key(o.person);const auto* b=characters::findByKey(k.c_str());std::string n=b?b->label:k;const auto at=n.find(" (");return at==std::string::npos?n:n.substr(0,at);}
@@ -306,7 +323,9 @@ std::optional<Point> firstGoal(const Job& j){
         case ObjectiveKind::Deliver:{for(auto& x:j.objects)if(!x.cargo.empty()&&!cargokinds::own(x.cargo)&&(!p||route::ground(x.spawn.at,j.start.at)<route::ground(*p,j.start.at)))p=x.spawn.at;
             if(!p||route::ground(*p,j.start.at)<12)p=o.to=="finish"?j.finish?std::optional<Point>(j.finish->at):std::nullopt:cp(o.to);}break;   // (it lies beside him: the way he goes with it)
         case ObjectiveKind::Points:{for(auto& a:j.areas)if(a.capture&&(!p||route::ground(middle(a),j.start.at)<route::ground(*p,j.start.at)))p=middle(a);
-            if(!p&&!j.checkpoints.empty())p=middle(j.checkpoints[0]);}break;
+            if(!p&&!j.checkpoints.empty())p=middle(j.checkpoints[0]);
+            if(!p)p=nearestCrystal(j,pickkinds::Any,j.start.at);}break;
+        case ObjectiveKind::Collect:p=nearestCrystal(j,o.to,j.start.at);break;
         case ObjectiveKind::Defeat:{for(auto& g:j.triggers)if(g.id==o.trigger)for(auto& a:g.actions)if(!p&&(a.kind==ActionKind::Spawn||a.kind==ActionKind::BossTrap))p=a.at;}break;
         case ObjectiveKind::Talk:{if(const auto* x=personOf(j,o.to))p=x->spawn.at;}break;
         case ObjectiveKind::Hold:case ObjectiveKind::Survive:{if(!o.area.empty())p=area(o.area);}break;
@@ -317,10 +336,11 @@ std::optional<Point> firstGoal(const Job& j){
     return std::nullopt;}
 bool characterKnown(const std::string& asset){const auto k=personkinds::key(asset);const auto* b=characters::findByKey(k.c_str());return b&&k==b->key&&b->id!=characters::SamId&&characters::isOffered(b->id)&&personkinds::dressed(k);}   // Sam himself is whoever plays
 bool moving(const Job& j){for(auto& o:j.objects)if(o.moves.any())return true;return false;}
-unsigned formatOf(const Job& j){bool bases=false;for(auto& a:j.areas)bases|=a.side!=0;bool crates=false;for(auto& s:j.stages)for(auto& o:s.objectives)crates|=o.crate!=0;return bases||shoots(j)||lights(j)||moving(j)||crates||peopleOf(j)||camerasOf(j)||j.falls||sendsBack(j)?Format:wild(j)||gearOf(j)?FormatWild:FormatPlain;}
+unsigned formatOf(const Job& j){bool bases=false;for(auto& a:j.areas)bases|=a.side!=0;bool crates=false;for(auto& s:j.stages)for(auto& o:s.objectives)crates|=o.crate!=0;return bases||shoots(j)||lights(j)||moving(j)||crates||peopleOf(j)||camerasOf(j)||picksOf(j)||j.falls||sendsBack(j)?Format:wild(j)||gearOf(j)?FormatWild:FormatPlain;}
 uint16_t playerTag(uint64_t id){id^=id>>32;id^=id>>16;const auto t=uint16_t(id*0x9e37u);return t?t:uint16_t(1);}
 bool swift(const Job& j){
     if(j.powers.leap||j.powers.glide||j.powers.giant||j.powers.size>100)return true;
+    for(auto& o:j.objects)if(const auto* k=pickkinds::find(o.pick);k&&(k->id==pickkinds::Id::Leap||k->id==pickkinds::Id::Speed||k->id==pickkinds::Id::Giant||k->id==pickkinds::Id::Surprise))return true;
     const auto led=[](const Action& a){return a.kind==ActionKind::Spawn&&a.options.has("lead");};
     for(auto& o:j.objects)if(!o.force.empty()||!o.machine.plain()||led(o.spawn))return true;
     for(auto& o:j.objects)if(o.moves.any())if(const auto* k=scenerykinds::find(o.structure);k&&movekinds::fastest(o.moves,.05*std::hypot(double(k->w),double(k->d),double(k->h)))>20)return true;   // it takes people along, or throws them
@@ -476,6 +496,14 @@ std::optional<Job> parse(const std::string& s,std::string* why,bool draft){
                     o.shot.seconds=whole(x,"seconds",w,shotkinds::SecondsMin,shotkinds::SecondsMax,shotkinds::SecondsDefault);o.shot.text=text(x,"text",w,shotkinds::TextMax,true,"");
                     if(x.has("move")){const V& m=x.get("move");if(!m.isString()||shotkinds::move(m.string())<0)bad(w+".move: this build knows no such one");o.shot.move=m.string();}
                     if(x.has("lens")){const V& m=x.get("lens");if(!m.isString()||shotkinds::lens(m.string())<0)bad(w+".lens is wide, normal or long");o.shot.lens=m.string();}}
+                else if(x.get("asset").isString()&&pickkinds::is(x.get("asset").string())){   // something to pick up: over its place, there again after a while
+                    const auto* k=pickkinds::find(x.get("asset").string());if(!k)bad(w+": this build has no "+x.get("asset").string());const bool crystal=k->id==pickkinds::Id::Crystal;
+                    if(crystal)only(x,w,{"id","asset","at","lift","back","worth","tint","name","group"});else only(x,w,{"id","asset","at","lift","back","first","name","group"});
+                    if(!x.has("at"))bad(w+" needs at");
+                    o.pick=k->name;o.spawn.at=point(x.get("at"),w+".at");o.lift=int(whole(x,"lift",w,0,unsigned(pickkinds::LiftMax),unsigned(pickkinds::LiftDefault)));
+                    o.back=whole(x,"back",w,0,pickkinds::BackMax,k->back);if(o.back&&o.back<pickkinds::BackMin)bad(w+".back is 0 or 5 to 600 seconds");
+                    if(crystal){o.worth=whole(x,"worth",w,pickkinds::WorthMin,pickkinds::WorthMax,pickkinds::WorthDefault);o.tint=pickkinds::Tints[0].id;if(x.has("tint")){const V& t=x.get("tint");if(!t.isString()||pickkinds::tint(t.string())<0)bad(w+".tint: this build knows no such colour");o.tint=t.string();}}
+                    else o.first=flag(x,"first",w,false);}
                 else if(x.get("asset").isString()&&scenerykinds::is(x.get("asset").string())){
                     only(x,w,{"id","asset","at","yaw","lift","tilt","shine","moves","name","group"});if(!x.has("at"))bad(w+" needs at");if(x.has("moves"))o.moves=moves(x.get("moves"),w+".moves");
                     o.structure=x.get("asset").string();if(!scenerykinds::find(o.structure))bad(w+": this build has no "+o.structure);
@@ -539,8 +567,8 @@ std::optional<Job> parse(const std::string& s,std::string* why,bool draft){
                 if(x.has("also")){const V& a=x.get("also");if(!a.isArray()||a.items().empty()||a.items().size()>AlsoMax)bad(w+".also: 1 to 7 conditions");
                     for(auto& y:a.items())t.also.push_back(when(y,w+".also"));
                     if(!t.once)bad(w+": also is for once: true");
-                    if(!canWait(t.when.kind))bad(w+": also goes with enter, checkpoint, stage, after or cleared");
-                    for(auto& y:t.also)if(!canWait(y.kind))bad(w+".also: enter, checkpoint, stage, after or cleared");}
+                    if(!canWait(t.when.kind))bad(w+": also goes with enter, checkpoint, stage, after, cleared, talk, picked or crystals");
+                    for(auto& y:t.also)if(!canWait(y.kind))bad(w+".also: enter, checkpoint, stage, after, cleared, talk, picked or crystals");}
                 const V& d=x.get("do");if(!d.isArray()||d.items().empty()||d.items().size()>ActionsMax)bad(w+".do: 1 to 8 actions");
                 for(auto& y:d.items()){
                     if(y.isObject()&&y.has("move")){   // the pieces it tells to move, each as an action of its own
@@ -576,6 +604,7 @@ std::optional<Job> parse(const std::string& s,std::string* why,bool draft){
                         if(!o->force.empty())bad(w+": "+id+" is a force: it is there without a trigger");
                         if(!o->person.empty())bad(w+": "+id+" stands there without a trigger");
                         if(o->camera)bad(w+": "+id+" is a camera: show it");
+                        if(!o->pick.empty())bad(w+": "+id+" lies there without a trigger");
                         Action a=o->spawn;a.where=where;a.object=id;t.actions.push_back(a);}}
                 bool tells=!t.actions.empty();for(auto& a:t.actions)tells&=a.kind==ActionKind::Move||a.kind==ActionKind::Back;   // a lift may be called again after a second, and whoever walks into the wrong place twice is sent back twice
                 if(t.every&&t.every<EveryMin&&!tells)bad(w+".every must be 0 or 10 to 3600");
@@ -587,16 +616,21 @@ std::optional<Job> parse(const std::string& s,std::string* why,bool draft){
         auto area=[&](const std::string& id,const std::string& w){for(auto& a:j.areas)if(a.id==id)return;bad(w+": area "+id+" does not exist");};
         auto stage=[&](const std::string& id,const std::string& w){for(auto& s:j.stages)if(s.id==id)return;bad(w+": stage "+id+" does not exist");};
         auto person=[&](const std::string& id,unsigned answer,const std::string& w){const auto* o=personOf(j,id);if(!o)bad(w+": there is nobody called "+id);if(!o->talk.any())bad(w+": "+id+" has nothing to say yet");if(answer>o->talk.answers.size())bad(w+": "+id+" takes no answer "+std::to_string(answer));};
+        auto crystals=[&](const std::string& tint,unsigned count,const std::string& w){   // enough of them, if they do not come back
+            const unsigned n=crystalsOf(j,tint);if(!n)bad(w+": there are no "+(tint==pickkinds::Any?std::string():tint+" ")+"crystals");
+            bool back=false;for(auto& o:j.objects)back|=!o.tint.empty()&&o.back&&(tint==pickkinds::Any||o.tint==tint);
+            if(!back&&count>n)bad(w+": there are only "+std::to_string(n)+" crystals to collect");};
         for(auto& st:j.stages)for(auto& o:st.objectives){const std::string w="stage "+st.id;
             for(auto& c:o.checkpoints)cp(c,w);
             if(o.kind==ObjectiveKind::Follow&&!j.line)bad(w+": follow needs a route");
             if(o.kind==ObjectiveKind::Deliver){if(o.to=="finish"){if(!j.finish)bad(w+": deliver to the finish needs a finish");}else cp(o.to,w);}
             if(o.kind==ObjectiveKind::Survive&&!o.area.empty())area(o.area,w);
             if(o.kind==ObjectiveKind::Hold){area(o.area,w);if(o.players>j.teamMax)bad(w+": hold needs more players than the team may have");}
-            if(o.kind==ObjectiveKind::Points){bool any=!j.checkpoints.empty()||shoots(j)||o.crate;for(auto& a:j.areas)any|=a.capture;for(auto& t:j.triggers)for(auto& a:t.actions)any|=a.kind==ActionKind::Spawn||a.kind==ActionKind::BossTrap||a.kind==ActionKind::Arena;
-                if(!any)bad(w+": nothing gives points: add a capture zone, a checkpoint or enemies");}
+            if(o.kind==ObjectiveKind::Points){bool any=!j.checkpoints.empty()||shoots(j)||o.crate||crystalsOf(j);for(auto& a:j.areas)any|=a.capture;for(auto& t:j.triggers)for(auto& a:t.actions)any|=a.kind==ActionKind::Spawn||a.kind==ActionKind::BossTrap||a.kind==ActionKind::Arena;
+                if(!any)bad(w+": nothing gives points: add a capture zone, a checkpoint, crystals or enemies");}
             if(o.crate)for(unsigned n=1;n<=o.sides;++n){bool has=false;for(auto& a:j.areas)has|=a.side==n;if(!has)bad(w+": crates to steal need a base for every side");}
             if(o.kind==ObjectiveKind::Talk)person(o.to,0,w);
+            if(o.kind==ObjectiveKind::Collect)crystals(o.to,o.cases,w);
             if(o.kind==ObjectiveKind::Story&&!j.story)bad(w+": the story objective is for a story job");
             if(o.kind==ObjectiveKind::Defeat){bool ok=false,spawn=false;
                 for(auto& t:j.triggers)if(t.id==o.trigger)for(auto& a:t.actions){if(a.kind==ActionKind::BossTrap||a.kind==ActionKind::Arena)ok=true;if(a.kind==ActionKind::Spawn)spawn=true;}
@@ -608,6 +642,8 @@ std::optional<Job> parse(const std::string& s,std::string* why,bool draft){
                 if(x.kind==WhenKind::Enter||x.kind==WhenKind::Leave)area(x.ref,w);
                 if(x.kind==WhenKind::Checkpoint)cp(x.ref,w);
                 if(x.kind==WhenKind::Talk)person(x.ref,x.answer,w);
+                if(x.kind==WhenKind::Picked&&pickIndex(j,x.ref)<0)bad(w+": "+x.ref+" is nothing to pick up");
+                if(x.kind==WhenKind::Crystals)crystals(x.ref,x.cases,w);
                 if(x.kind==WhenKind::StageStart||x.kind==WhenKind::StageEnd)stage(x.ref,w);}
             if(t.when.kind==WhenKind::Near){bool places=false;for(auto& a:t.actions)places|=a.kind==ActionKind::Spawn;if(!places)bad(w+": near needs something it places");}
             for(auto& c:all)if(c.kind==WhenKind::Cleared){bool spawn=false;   // another trigger that places something
@@ -624,6 +660,7 @@ std::optional<Job> parse(const std::string& s,std::string* why,bool draft){
         if(!draft&&vehiclesOf(j)>vehiclekinds::Most)bad("objects: at most 8 vehicles");
         if(!draft&&weatherOf(j)>skykinds::Most)bad("objects: at most 6 of weather");
         if(!draft&&camerasOf(j)>shotkinds::Most)bad("objects: at most 40 cameras");
+        if(!draft&&picksOf(j)>pickkinds::Most)bad("objects: at most 300 things to pick up");
         if(!draft&&forcesOf(j)>forcekinds::Most)bad("objects: at most 64 forces");
         if(!draft&&gearOf(j)>cargokinds::GearMost)bad("objects: at most 60 of arms and gear");
         if(j.story){unsigned n=0,first=0;
@@ -657,6 +694,7 @@ std::string objectiveJson(const Objective& o){
     case ObjectiveKind::Defeat:return "{\"defeat\":"+quote(o.trigger)+"}";
     case ObjectiveKind::Outlast:return "{\"outlast\":true}";
     case ObjectiveKind::Talk:return "{\"talk\":"+quote(o.to)+"}";
+    case ObjectiveKind::Collect:return "{\"collect\":"+quote(o.to)+",\"count\":"+u(o.cases)+"}";
     case ObjectiveKind::Survive:return "{\"survive\":{\"seconds\":"+u(o.seconds)+",\"in\":"+(o.area.empty()?std::string("null"):quote(o.area))+"}}";
     case ObjectiveKind::Hold:return "{\"hold\":{\"area\":"+quote(o.area)+",\"players\":"+u(o.players)+",\"seconds\":"+u(o.seconds)+"}}";
     case ObjectiveKind::Points:return "{\"points\":{\"to\":"+u(o.cases)+",\"seconds\":"+u(o.seconds)+",\"teams\":"+u(o.sides)+",\"back\":"+u(o.back)+(o.crate?",\"crate\":"+u(o.crate):std::string())+"}}";
@@ -676,6 +714,8 @@ std::string whenJson(const When& w){
     case WhenKind::CasesBelow:return "{\"cases_below\":"+u(w.cases)+"}";
     case WhenKind::Cleared:return "{\"cleared\":"+quote(w.ref)+(w.beaten?",\"beaten\":"+u(w.beaten):std::string())+"}";
     case WhenKind::Talk:return "{\"talk\":"+quote(w.ref)+(w.answer?",\"answer\":"+u(w.answer):std::string())+"}";
+    case WhenKind::Picked:return "{\"picked\":"+quote(w.ref)+"}";
+    case WhenKind::Crystals:return "{\"crystals\":"+quote(w.ref)+",\"count\":"+u(w.cases)+"}";
     case WhenKind::Near:return "{\"near\":"+u(w.metres)+"}";}
     return "{}";
 }
@@ -746,6 +786,10 @@ std::string write(const Job& given,bool rules,bool id){
             o+="}";continue;}
         if(x.camera){o+=std::string(i?",":"")+"{\"id\":"+quote(x.id)+",\"asset\":"+quote(shotkinds::Asset)+",\"at\":"+pt(a.at)+",\"yaw\":"+u(x.yaw)+(x.tilt?",\"tilt\":"+std::to_string(x.tilt):std::string())+",\"seconds\":"+u(x.shot.seconds)
                 +(x.shot.move=="nearer"?std::string():",\"move\":"+quote(x.shot.move))+(x.shot.lens=="normal"?std::string():",\"lens\":"+quote(x.shot.lens))+(x.shot.text.empty()?std::string():",\"text\":"+quote(x.shot.text));
+            if(!rules)o+=(x.name.empty()?std::string():",\"name\":"+quote(x.name))+(x.group.empty()?std::string():",\"group\":"+quote(x.group));
+            o+="}";continue;}
+        if(const auto* k=pickkinds::find(x.pick)){o+=std::string(i?",":"")+"{\"id\":"+quote(x.id)+",\"asset\":"+quote(x.pick)+",\"at\":"+pt(a.at)+(x.lift!=pickkinds::LiftDefault?",\"lift\":"+std::to_string(x.lift):std::string())+(x.back!=k->back?",\"back\":"+u(x.back):std::string());
+            if(k->id==pickkinds::Id::Crystal)o+=(x.worth!=pickkinds::WorthDefault?",\"worth\":"+u(x.worth):std::string())+(x.tint!=pickkinds::Tints[0].id?",\"tint\":"+quote(x.tint):std::string());else if(x.first)o+=",\"first\":true";
             if(!rules)o+=(x.name.empty()?std::string():",\"name\":"+quote(x.name))+(x.group.empty()?std::string():",\"group\":"+quote(x.group));
             o+="}";continue;}
         if(!x.force.empty()){const auto* f=forcekinds::find(x.force);o+=std::string(i?",":"")+"{\"id\":"+quote(x.id)+",\"asset\":"+quote(x.force)+",\"at\":"+pt(a.at)+",\"radius\":"+u(a.spread)+",\"strength\":"+u(x.strength);
@@ -1003,7 +1047,7 @@ bool Team::apply(const TeamEvent& e){
     case EventKind::Points:{auto& p=points_[e.player];p=std::max<unsigned>(p,e.arg);break;}
     case EventKind::Finished:finished_=true;out_.insert(e.player);break;
     case EventKind::Failed:out_.insert(e.player);break;
-    case EventKind::TrapLife:case EventKind::TrapCleared:case EventKind::TrapGone:case EventKind::TrapDespawned:case EventKind::Out:case EventKind::Raid:break;   // the runner acts on them (remote)
+    case EventKind::TrapLife:case EventKind::TrapCleared:case EventKind::TrapGone:case EventKind::TrapDespawned:case EventKind::Out:case EventKind::Raid:case EventKind::Pick:break;   // the runner acts on them (remote)
     case EventKind::Talk:talks_[e.arg&63u]|=1u|1u<<(e.arg>>6&3u);break;
     }
     return true;
@@ -1047,7 +1091,7 @@ uint32_t Runner::teamId(uint64_t starter,uint32_t d){
     uint32_t t=uint32_t(x&0xffffff);return t?t:1;
 }
 Runner::Runner(Job j,uint64_t self,Mode mode):doc_(j),job_(std::move(j)),digest_(digestHex(doc_)),self_(self),mode_(mode){
-    story_=storyOf(doc_);
+    story_=storyOf(doc_);picks_.begin(thingsOf(job_,mode_),self_);
     // Race: no fast travel, always (the doc's rule); a line to follow: its corridor unless a rule says how.
     bool fast=false,corridor=false;for(auto& r:job_.restrictions){fast|=r.rule==Rule::NoFastTravel;corridor|=r.rule==Rule::Corridor;}
     if(racing(mode_)&&!fast&&!pointsOf(job_))job_.restrictions.push_back({Rule::NoFastTravel,On::Fail,false,0,0,0});
@@ -1414,7 +1458,7 @@ void Runner::running(const Sample& s,Out& out){
         if(!in)tarIn_=0;
         else if(!tarIn_){tarIn_=s.ms;out.notes.push_back({"The tar has you: get out of it!",true});}
         else if(s.ms-tarIn_>=(trust_?6000:TarMs)||drowned){end(State::Failed,"taken by the tar",s.ms,out);return;}}
-    gates(s);prev_=s;
+    gates(s);picking(s,out);prev_=s;
     if(state_!=State::Running)return;
     // Progress along the line.
     if(job_.line){auto a=route::nearest(job_.line->decoded,s.at,progress_,progress_+route::Lookahead);
@@ -1445,6 +1489,7 @@ bool Runner::objectiveDone(unsigned si,unsigned oi) const {
     case ObjectiveKind::Defeat:for(unsigned t=0;t<job_.triggers.size();++t)if(job_.triggers[t].id==o.trigger&&beaten_.count(t))return true;return trust_&&false;
     case ObjectiveKind::Hold:return false;   // said by the member whose clock reached it (ObjectiveDone)
     case ObjectiveKind::Story:return storyDone_;
+    case ObjectiveKind::Collect:return picks_.done(pickkinds::tint(o.to),o.cases);   // (any: no colour, -1)
     default:return false;
     }
 }
@@ -1525,6 +1570,23 @@ void Runner::stealing(const Sample& s,bool up,Out& out){
     const bool fit=!s.out&&!s.vehicle&&!(s.flagsKnown&&(s.flags&(FlagsAway|FlagPrivateRoom)))&&s.vitals!=Vitals::Dead&&s.vitals!=Vitals::Down&&s.vitals!=Vitals::Caught;
     raid::Self me{self_,side(),{s.at.x,s.at.y,s.at.z},fit,false,!up};for(unsigned a=0;a<job_.areas.size();++a)me.home|=job_.areas[a].side==side()+1&&inArea(a,s.at);
     for(auto& d:raid_.step(me,s.ms)){send(EventKind::Raid,raid::word(d),out);if(!d.again)out.raids.push_back({self_,d});if(d.did==raid::Did::Brought)points_+=p->crate;}}
+// What he takes on the way from the last place he was seen at to this one.
+void Runner::picking(const Sample& s,Out& out){
+    if(!picks_.on())return;
+    const bool up=s.inWorld&&!s.out&&!(s.flagsKnown&&(s.flags&(FlagsAway|FlagPrivateRoom)))&&s.vitals!=Vitals::Dead&&s.vitals!=Vitals::Down&&s.vitals!=Vitals::Caught;
+    if(!up)picks_.lose(self_);                                   // and what he had of them is over
+    else if(prev_){
+        // Put somewhere else (a set-back, a fast travel): nothing that lies between.
+        const bool put=!prev_->inWorld||route::ground(prev_->at,s.at)>gate::JumpFree+gate::SpeedMost*double(s.ms-prev_->ms)/1000||returned(*prev_,s);
+        const auto at=[](const Point& p){return picks::Vec3{p.x,p.y,p.z};};
+        for(auto& t:picks_.step(at(put?s.at:prev_->at),at(s.at),s.vehicle,s.ms,trust_?PickSlackMetres:0)){
+            out.picks.push_back(t);pickNow_.push_back(t.index);if(trust_)continue;
+            if(picks_.things()[t.index].kind==pickkinds::Id::Crystal&&pointsOf(job_,stage_)){unsigned n=0,k=0;for(auto& o:job_.objects)if(!o.pick.empty()&&k++==t.index)n=o.worth;points_=std::min(points_+n,65535u);}
+#ifndef MUTANT_JOB_PICK_TRACK
+            if(racing(mode_)){keep(s,true);if(!track_.empty())track_.back().kept=true;}   // the server's replay finds them where he did
+#endif
+        }}
+    if(const auto w=picks_.say(s.ms);w&&!trust_)send(EventKind::Pick,*w,out);}
 // What this player has scored since the last sample. In a convoy each thing is scored by one of them: a zone by the first of those
 // in it, a checkpoint by who got there first, a trap by who set it off.
 void Runner::scorePoints(const Sample& s,Out& out){
@@ -1596,6 +1658,7 @@ void Runner::objectives(const Sample& s,Out& out){
             done=objectiveDone(stage_,oi);break;}
         case ObjectiveKind::Defeat:done=objectiveDone(stage_,oi);break;
         case ObjectiveKind::Talk:done=heardOut(o.to);break;
+        case ObjectiveKind::Collect:done=objectiveDone(stage_,oi);break;
         case ObjectiveKind::Points:done=objectiveDone(stage_,oi);break;
         case ObjectiveKind::Story:done=storyDone_;break;
         case ObjectiveKind::Survive:{
@@ -1660,6 +1723,8 @@ void Runner::triggers(const Sample& s,Out& out){
         case WhenKind::CasesBelow:now=s.cases&&*s.cases<w.cases;break;
         case WhenKind::Cleared:now=isBeaten(w);break;
         case WhenKind::Talk:for(auto& x:talkNow_)now|=int(x.first)==personIndex(job_,w.ref)&&(!w.answer||x.second==w.answer);break;
+        case WhenKind::Picked:for(auto i:pickNow_)now|=int(i)==pickIndex(job_,w.ref);break;
+        case WhenKind::Crystals:now=picks_.done(pickkinds::tint(w.ref),w.cases);break;
 #ifndef MUTANT_JOB_NEAR_ANYWHERE
         case WhenKind::Near:if(s.inWorld)for(auto& a:g.actions)if(a.kind==ActionKind::Spawn&&route::ground(a.at,s.at)<=double(w.metres))now=true;
             break;
@@ -1676,6 +1741,8 @@ void Runner::triggers(const Sample& s,Out& out){
                 case WhenKind::After:return s.ms>=(c.sinceStage?stageMs_:startMs_)+uint64_t(c.seconds)*1000;
                 case WhenKind::Cleared:return isBeaten(c);
                 case WhenKind::Talk:return convoy_.talked(unsigned(std::max(0,personIndex(job_,c.ref))),c.answer);
+                case WhenKind::Picked:return picks_.times(unsigned(std::max(0,pickIndex(job_,c.ref))))>0;
+                case WhenKind::Crystals:return picks_.done(pickkinds::tint(c.ref),c.cases);
                 default:return false;}};
             if(done(w))met_[t]|=1;
             for(size_t i=0;i<g.also.size();++i)if(done(g.also[i]))met_[t]|=uint8_t(2u<<i);
@@ -1690,9 +1757,9 @@ void Runner::triggers(const Sample& s,Out& out){
 #endif
         }else if(lastFired_[t]&&s.ms<lastFired_[t]+uint64_t(g.every)*1000)continue;
         fire(t,out);
-        if(state_!=State::Running||armedNow()){talkNow_.clear();return;}
+        if(state_!=State::Running||armedNow()){talkNow_.clear();pickNow_.clear();return;}
     }
-    talkNow_.clear();
+    talkNow_.clear();pickNow_.clear();
 }
 bool Runner::heardOut(const std::string& id) const {const int n=personIndex(job_,id);return n>=0&&convoy_.talked(unsigned(n));}
 // Where a job sets back whoever falls: from A to B at once, and B is at the start or at a checkpoint he had already. A track of a run tells no more than that.
@@ -1796,7 +1863,9 @@ void Runner::tells(const TeamEvent& e,Out& out){
 void Runner::remote(const TeamEvent& e,Out& out){
     if(e.player==self_||state_==State::Idle)return;
     if(racing(mode_)){   // a race: others' progress is only shown, but for the traps they send the others (games=rival)
-        if(!field_.apply(e)||state_!=State::Running)return;
+        if(!field_.apply(e))return;
+        if(e.kind==EventKind::Pick)for(auto& t:picks_.heard(e.player,e.seq,e.arg,lastMs_))out.picks.push_back(t);   // (heard before he plays as well: what is gone is gone)
+        if(state_!=State::Running||e.kind==EventKind::Pick)return;
 #ifndef MUTANT_JOB_MOVES_ALONE
         tells(e,out);
 #endif
@@ -1814,7 +1883,10 @@ void Runner::remote(const TeamEvent& e,Out& out){
         for(auto& a:g.actions)if(a.kind==ActionKind::Spawn&&a.options.get("games")=="rival"&&does(t,size_t(&a-g.actions.data())))out.actions.push_back({t,a,true,0,stage_,false,e.player});
         return;}
     if(!convoy_.apply(e))return;
-    if(state_!=State::Running&&state_!=State::Suspended)return;
+#ifndef MUTANT_JOB_PICK_BEFORE
+    if(e.kind==EventKind::Pick)for(auto& t:picks_.heard(e.player,e.seq,e.arg,lastMs_))out.picks.push_back(t);
+#endif
+    if((state_!=State::Running&&state_!=State::Suspended)||e.kind==EventKind::Pick)return;
     tells(e,out);
     if(e.kind==EventKind::Out){out.knocks.push_back({e.player,0});return;}      // they play together: nobody's doing
     if(e.kind==EventKind::Started)out.notes.push_back({"A player joined the convoy.",false});
@@ -1909,6 +1981,7 @@ std::optional<std::pair<std::string,Point>> Runner::target() const {
             break;
         case ObjectiveKind::Talk:if(const auto* p=personOf(job_,o.to))return std::make_pair(callName(*p),p->spawn.at);
             break;
+        case ObjectiveKind::Collect:return std::nullopt;   // to be found: how far the nearest is, not where (objectiveLine)
         case ObjectiveKind::Hold:case ObjectiveKind::Survive:
             for(auto& a:job_.areas)if(a.id==o.area){Point c=a.at;if(!a.circle){c={0,0,0};for(auto& k:a.corners){c.x+=k[0];c.z+=k[1];}c.x/=double(a.corners.size());c.z/=double(a.corners.size());}return std::make_pair(a.id,c);}
             break;
@@ -1927,6 +2000,10 @@ std::string Runner::objectiveLine(const Point& here) const {
     if(!t&&state_==State::Running&&stage_<job_.stages.size())for(auto& o:job_.stages[stage_].objectives)if(o.kind==ObjectiveKind::Outlast){
         const size_t all=(racing(mode_)?field_:convoy_).members().size()+((racing(mode_)?field_:convoy_).members().count(self_)?0:1);std::string l=all>1?"Be the last one standing: "+std::to_string(standing())+" of "+std::to_string(all)+" left":std::string("Stay in it as long as you can");
         return l;}
+    if(!t&&state_==State::Running&&stage_<job_.stages.size())for(unsigned oi=0;oi<job_.stages[stage_].objectives.size();++oi){const auto& o=job_.stages[stage_].objectives[oi];if(o.kind!=ObjectiveKind::Collect||objectiveDone(stage_,oi))continue;
+        const int tint=pickkinds::tint(o.to);const unsigned all=o.cases?o.cases:picks_.crystals(tint);double near=1e18;
+        for(unsigned i=0;i<picks_.things().size();++i){const auto& x=picks_.things()[i];if(x.kind==pickkinds::Id::Crystal&&(tint<0||x.tint==unsigned(tint))&&picks_.there(i,lastMs_))near=std::min(near,std::hypot(x.at[0]-here.x,x.at[2]-here.z));}
+        return "Collect the crystals"+(tint<0?std::string():std::string(" (")+pickkinds::Tints[tint].id+")")+": "+std::to_string(std::min(all,o.cases?picks_.taken(tint):picks_.found(tint)))+" of "+std::to_string(all)+(near<1e17?", the nearest "+metres(near)+" away":std::string());}
     // How long he still has to stay alive.
     if(!t&&state_==State::Running&&stage_<job_.stages.size())for(auto& o:job_.stages[stage_].objectives)if(o.kind==ObjectiveKind::Survive&&o.area.empty()){const uint64_t been=lastMs_-std::min(lastMs_,stageMs_),all=uint64_t(o.seconds)*1000;if(been<all)return "Stay alive: "+minutes(all-been)+" left";}
     if(!t)return state_==State::Running?std::string("Stage "+std::to_string(stage_+1)):std::string();

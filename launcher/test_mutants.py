@@ -8,7 +8,7 @@ import sys
 import tempfile
 
 ROOT = Path(__file__).resolve().parent
-KEYS = ['advice.cpp', '../common/characters.cpp', 'jobs.cpp', '../mod/jobs.cpp', '../mod/raid.cpp', '../mod/route.cpp', '../world/identity.cpp', '../world/collection.cpp', '../vendor/monocypher/monocypher.c', '../vendor/monocypher/monocypher-ed25519.c']
+KEYS = ['advice.cpp', '../common/characters.cpp', 'jobs.cpp', '../mod/jobs.cpp', '../mod/raid.cpp', '../mod/picks.cpp', '../mod/route.cpp', '../world/identity.cpp', '../world/collection.cpp', '../vendor/monocypher/monocypher.c', '../vendor/monocypher/monocypher-ed25519.c']
 
 sys.path.insert(0, str(ROOT.parent/'mod'))
 import mutants  # the shared side-by-side runner

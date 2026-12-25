@@ -140,9 +140,21 @@ Api nativeApi(discovery::Sampler& s,std::function<uint64_t()> porter,std::functi
     auto spawn=std::make_shared<entityspawn::Api>(entityspawn::nativeApi(s,std::move(porter),log,"SCENERY"));
     auto* sp=&s;
     auto q=[sp](uint64_t a,uint64_t& v){v=0;return a&&a<0x800000000000ULL&&sp->read(a,&v,8);};
+    // A mesh that has no prefab: ours, one for each file, kept for good (whatever stands of it refers to it).
+    struct Ours { alignas(16) std::array<unsigned char,MeshSize> mesh{};alignas(16) std::array<unsigned char,CollectionSize> list{};alignas(16) std::array<unsigned char,PrefabSize> prefab{};uint64_t first=0; };
+    auto ours=std::make_shared<std::map<uint64_t,std::unique_ptr<Ours>>>();
+    auto wrapped=[sp,ours](uint64_t file,uint64_t mesh)->uint64_t{
+        auto& o=(*ours)[file];const auto set=[](auto& at,uint64_t where,auto v){std::memcpy(at.data()+where,&v,sizeof v);};
+        if(!o){o=std::make_unique<Ours>();
+            set(o->mesh,0,uint64_t(sp->base+MeshVtable));set(o->mesh,References,KeptReferences);const float one=1;for(int i=0;i<3;++i)set(o->mesh,NodePlace+24+16*uint64_t(i),one);   // at the piece's own place, as it lies in its file
+            o->first=reinterpret_cast<uint64_t>(o->mesh.data());
+            set(o->list,0,uint64_t(sp->base+al::CollectionClass));set(o->list,References,KeptReferences);set(o->list,al::CollectionCount,int32_t(1));set(o->list,al::CollectionCount+4,int32_t(1));set(o->list,al::CollectionArray,reinterpret_cast<uint64_t>(&o->first));
+            set(o->prefab,0,uint64_t(sp->base+PrefabVtable));set(o->prefab,References,KeptReferences);set(o->prefab,PrefabCollection,reinterpret_cast<uint64_t>(o->list.data()));}
+        set(o->mesh,MeshResource,mesh);return reinterpret_cast<uint64_t>(o->prefab.data());};
     // The prefab of a file that is here: its class, and a collection with something in it. 0 with the reason otherwise.
-    auto prefab=[sp,q,files](uint64_t file,std::string& why)->uint64_t{
+    auto prefab=[sp,q,files,wrapped](uint64_t file,std::string& why)->uint64_t{
         const uint64_t o=files.object(file,why);uint64_t vt=0,c=0,cvt=0;if(!o)return 0;
+        if(q(o,vt)&&(vt==sp->base+LodMeshVtable||vt==sp->base+StaticMeshVtable||vt==sp->base+MultiMeshVtable))return wrapped(file,o);
         if(!q(o,vt)||(vt!=sp->base+PrefabVtable&&vt!=sp->base+DsPrefabVtable)){why="the file's object is not a prefab";return 0;}
         std::vector<uint64_t> all;
         if(!q(o+PrefabCollection,c)||!c||!q(c,cvt)||cvt!=sp->base+al::CollectionClass||!al::collectionObjects(*sp,c,all)||all.empty()){why="the prefab has nothing in it";return 0;}

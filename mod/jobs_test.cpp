@@ -1881,7 +1881,59 @@ void people(){namespace personkinds=mod::personkinds;
     // Where to look at the start: the first goal, not the start itself.
     {CHECK(std::fabs(firstGoal(*j)->x-3)<1e-9);const auto far=must(with(R"({"talk":"p1"},{"reach":["c1"]})",R"({"reach":["c1"]})"));CHECK(firstGoal(far)&&firstGoal(far)->x==500);}
 }
+// Things to pick up (picks.h): the document, who has them in a convoy, a race and a match, what follows, and the server's replay of a race for them.
+void pickedUp(){
+    const std::string base=R"({"format":6,"name":"Crystals","start":{"at":[0,10,0],"countdown":false},"modes":["coop","race"],"checkpoints":[],"objects":[)"
+        R"({"id":"o1","asset":"pick:crystal","at":[20,10,0],"tint":"red"},{"id":"o2","asset":"pick:crystal","at":[40,10,0],"tint":"red","worth":25,"lift":0,"group":"g1","name":"The big one"},)"
+        R"({"id":"o3","asset":"pick:crystal","at":[60,10,0]},{"id":"o4","asset":"pick:leap","at":[60,10,30],"back":5,"first":true},{"id":"o5","asset":"pick:shield","at":[30,10,30],"back":30,"first":false}],)"
+        R"("stages":[{"id":"s1","objectives":[{"collect":"any","count":0}]}],"triggers":[{"id":"t1","when":{"crystals":"red","count":0},"do":[{"message":"All the red ones."}]},{"id":"t2","when":{"picked":"o5"},"do":[{"message":"Nothing hurts you now."}]}]})";
+    const auto j=must(base);
+    CHECK(formatOf(j)==6&&picksOf(j)==5&&crystalsOf(j)==3&&crystalsOf(j,"red")==2&&!crystalsOf(j,"blue")&&pickIndex(j,"o4")==3&&pickIndex(j,"o9")==-1&&j.objects[0].fixed()&&swift(j)&&!wild(j)&&firstGoal(j)&&firstGoal(j)->x==20);
+    CHECK(j.objects[1].worth==25&&!j.objects[1].lift&&j.objects[0].worth==5&&j.objects[0].lift==11&&j.objects[2].tint=="gold"&&j.objects[3].first&&j.objects[3].back==5&&j.objects[4].back==30&&j.objects[4].tint.empty());
+    const auto c=canonical(j);CHECK(canonical(must(c))==c&&c.find(R"({"id":"o3","asset":"pick:crystal","at":[60,10,0]})")!=std::string::npos&&c.find(R"({"id":"o5","asset":"pick:shield","at":[30,10,30]})")!=std::string::npos
+        &&c.find(R"({"id":"o2","asset":"pick:crystal","at":[40,10,0],"lift":0,"worth":25,"tint":"red","name":"The big one","group":"g1"})")!=std::string::npos&&c.find(R"("lift":11)")==std::string::npos&&c.find(R"({"collect":"any","count":0})")!=std::string::npos&&c.find(R"("when":{"crystals":"red","count":0})")!=std::string::npos);
+    CHECK(rulesText(j).find("The big one")==std::string::npos&&rulesText(j).find("\"tint\":\"red\"")!=std::string::npos);
+    auto no=[&](const std::string& a,const std::string& b,const char* what){return refusal(replaceOnce(base,a,b)).find(what)!=std::string::npos;};
+    CHECK(no("\"tint\":\"red\"}","\"tint\":\"pink\"}","no such colour")&&no("\"back\":5","\"back\":4","5 to 600")&&no("\"back\":5","\"worth\":9","worth")&&no("\"worth\":25","\"first\":true","first")&&no("\"worth\":25","\"worth\":0","worth")&&no("pick:leap","pick:wings","no pick:wings"));
+    CHECK(no("\"collect\":\"any\",\"count\":0","\"collect\":\"blue\",\"count\":0","no blue crystals")&&no("\"collect\":\"any\",\"count\":0","\"collect\":\"any\",\"count\":4","only 3")&&no("\"collect\":\"any\"","\"collect\":\"pink\"","colour")&&no("\"picked\":\"o5\"","\"picked\":\"o9\"","nothing to pick up")
+        &&no("\"crystals\":\"red\",\"count\":0","\"crystals\":\"red\",\"count\":3","only 2")&&no("{\"message\":\"All the red ones.\"}","{\"place\":[\"o1\"]}","without a trigger"));
+    CHECK(refusal(replaceOnce(replaceOnce(base,"\"collect\":\"any\",\"count\":0","\"collect\":\"any\",\"count\":40"),"[60,10,0]}","[60,10,0],\"back\":10}")).empty());   // one of them comes back
+    auto sample=[](uint64_t ms,double x,double z){Sample s;s.ms=ms;s.vitals=Vitals::Ok;s.flagsKnown=true;s.at={x,10,z};return s;};
+    // A convoy: what one takes is gone for all of them, and counts for all.
+    {std::vector<Runner> r;for(uint64_t id:{31,32})r.emplace_back(j,id,Mode::Coop);for(auto& x:r)x.hold(500,77);std::vector<std::string> said[2];uint64_t ms=1000;double x[2]={0,0},z[2]={0,0};unsigned took=0;
+     auto step=[&](int n){for(int i=0;i<n;++i){ms+=100;Out o[2];for(int k=0;k<2;++k)r[size_t(k)].feed(sample(ms,x[k],z[k]),o[k]);for(int k=0;k<2;++k){took+=unsigned(o[k].picks.size());for(auto& e:o[k].send){Out y;r[size_t(1-k)].remote(e,y);took+=unsigned(y.picks.size());for(auto& m:y.notes)said[1-k].push_back(m.text);}for(auto& m:o[k].notes)said[k].push_back(m.text);}}};
+     auto go=[&](int k,double tx,double tz){while(std::hypot(tx-x[k],tz-z[k])>.4){const double d=std::hypot(tx-x[k],tz-z[k]);x[k]+=(tx-x[k])/d*.5;z[k]+=(tz-z[k])/d*.5;step(1);}};
+     auto heard=[&](int k,const char* t){return std::count(said[k].begin(),said[k].end(),std::string(t));};
+     step(3);CHECK(!r[0].target()&&r[0].objectiveLine({0,10,0})=="Collect the crystals: 0 of 3, the nearest 20 m away");
+     go(0,20,0);step(8);CHECK(!r[1].picks().there(0,ms)&&r[1].picks().found()==1&&r[1].objectiveLine({0,10,0})=="Collect the crystals: 1 of 3, the nearest 40 m away"&&!heard(0,"All the red ones."));
+     go(1,30,30);CHECK(heard(1,"Nothing hurts you now.")==1&&r[1].picks().left(32,mod::pickkinds::Id::Shield,ms)>9000&&!r[1].picks().left(31,mod::pickkinds::Id::Shield,ms));step(8);CHECK(r[0].picks().left(32,mod::pickkinds::Id::Shield,ms)>7000);
+     go(1,40,0);step(8);CHECK(heard(0,"All the red ones.")+heard(1,"All the red ones.")>=1&&r[0].state()==State::Running);
+     go(0,60,0);step(8);CHECK(r[0].state()==State::Finished&&r[1].state()==State::Finished&&took==8);}
+    // A race: each has his own, and the server's replay finds all of them where he did; one who left one out is not done.
+    {uint64_t claimed=0;for(int miss=0;miss<2;++miss){Runner r(j,5,Mode::Race);r.quiet(true);Track t;t.digest32=digest32(j);uint64_t ms=1000;Out o;r.feed(sample(ms,0,0),o);
+        const auto to=[&](double x0,double z0,double x1,double z1){const int n=int(std::ceil(std::hypot(x1-x0,z1-z0)/.7));for(int i=1;i<=n&&r.state()!=State::Finished;++i)r.feed(sample(ms+=100,x0+(x1-x0)*i/n,z0+(z1-z0)*i/n),o);};
+        to(0,0,20,0);CHECK(!r.picks().there(0,ms));Out other;r.remote({9,3,EventKind::Pick,mod::picks::word(0,7)},other);CHECK(r.picks().there(1,ms)&&r.picks().there(2,ms)&&other.picks.size()==3);
+        to(20,0,30,9);if(miss){to(30,9,60,9);to(60,9,60,3);CHECK(r.state()==State::Running);}else to(30,9,40,0);
+        if(miss){to(60,3,60,0);to(60,0,80,0);}else{to(40,0,50,12);to(50,12,60,0);CHECK(r.state()==State::Finished);claimed=r.result();}
+        t.points=r.track();if(miss){CHECK(r.state()==State::Running);t.claimedMs=claimed;CHECK(verify(j,t,Mode::Race)=="the replay does not finish");continue;}
+        t.claimedMs=r.result();std::string why;const auto again=mod::jobs::decodeTrack(encodeTrack(t,j.start.at),j.start.at,&why);CHECK(again&&verify(j,*again,Mode::Race).empty());
+        if(again){auto quick=*again;quick.claimedMs-=4000;CHECK(verify(j,quick,Mode::Race).find("is not the track's")!=std::string::npos);}}}
+    // A match: whoever is there first has it and its points; it is there again after a while.
+    {const auto m=must(replaceOnce(replaceOnce(base,R"({"collect":"any","count":0})",R"({"points":{"to":60,"seconds":0,"teams":0,"back":8}})"),"\"worth\":25,","\"worth\":25,\"back\":10,"));
+     Runner a(m,1,Mode::Race),b(m,2,Mode::Race);a.hold(500,77);b.hold(500,77);uint64_t ms=1000;double ax=30,bx=0;
+     auto step=[&](int n){for(int i=0;i<n;++i){ms+=100;Out o,p,q;a.feed(sample(ms,ax,0),o);b.feed(sample(ms,bx,0),p);for(auto& e:o.send)b.remote(e,q);for(auto& e:p.send)a.remote(e,q);}};
+     ax=0;step(3);ax=40;step(16);CHECK(a.points()==30&&b.pointsRival()==30);bx=40;step(3);CHECK(!b.points()&&b.picks().times(0)==1&&b.picks().times(1)==1);   // both on his way there: gone
+     bx=60.5;step(110);CHECK(a.points()==55&&a.picks().times(1)==2&&b.points()==5&&b.picks().times(1)==2);}
+    // Put back to his last checkpoint he does not take what lies on the way.
+    {const auto f=must(replaceOnce(base,"\"checkpoints\":[]","\"falls\":5,\"checkpoints\":[]"));Runner r(f,5,Mode::Race);r.hold(500,0);uint64_t ms=1000;Out o;for(double x=0;x<=35;x+=.5)r.feed(sample(ms+=100,x,x>10?8:0),o);CHECK(!r.picks().found());
+     r.feed(sample(ms+=100,35,0),o);r.feed(sample(ms+=100,0,0),o);CHECK(r.state()==State::Running&&!r.picks().found());for(double x=0;x<=22;x+=.5)r.feed(sample(ms+=100,x,0),o);CHECK(r.picks().found()==1);}
+    // Who comes later hears what is gone, also before he plays; and who is down has nothing of it any more.
+    {Runner r(j,9,Mode::Coop);Out o;r.remote({3,4,EventKind::Started,0},o);r.remote({3,5,EventKind::Pick,mod::picks::word(0,5)},o);CHECK(r.picks().found()==2&&!r.picks().there(0,1)&&r.picks().there(1,1));
+     r.hold(500,77);r.feed(sample(1000,0,0),o);CHECK(r.state()==State::Running&&r.objectiveLine({0,10,0}).find("2 of 3")!=std::string::npos);
+     for(double z=0;z<=30;z+=.5)r.feed(sample(uint64_t(1100+z*200),30*z/30,z),o);CHECK(r.picks().left(9,mod::pickkinds::Id::Shield,r.now())>5000);auto s=sample(r.now()+100,30,30);s.vitals=Vitals::Down;r.feed(s,o);CHECK(!r.picks().left(9,mod::pickkinds::Id::Shield,r.now()));}
+}
 int main(){
+    pickedUp();
     people();
     steals();
     shootOut();
