@@ -67,7 +67,7 @@ class RunFaults(unittest.TestCase):
         self.assertEqual(cl.run_faults(self.f.ev, 0, self.t0), 2)
 
     def test_an_earlier_launch_of_the_run_counts_too(self):
-        self.f.launch(0, 'a', 'CRASH_RECORD v1\nCRASH access violation\n'); self.f.launch(0, 'ab')
+        self.f.launch(0, 'a', 'CRASH_RECORD v1\nCRASH access violation\n', mtime=self.t0 + 1); self.f.launch(0, 'ab', mtime=self.t0 + 2)   # apart by more than a coarse file clock
         self.assertEqual(cl.run_faults(self.f.ev, 0, self.t0), 1)
 
     def test_slots_are_apart(self):
