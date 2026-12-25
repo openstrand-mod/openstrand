@@ -705,27 +705,34 @@ def talk(p):
     p.command('stopped', 'puppet.job', ['edit', 'back'], r'^STRANDBOX ', capture=show, kind='native'); p.command('closed', 'puppet.job', ['edit', 'close'], r'^STRANDBOX ', capture=show, kind='native')
 
 def walks(p):
-    """"Bring them home", made and played: somebody sits out there, gets up with the first answer and comes along; told to wait and to come on; left behind and there again; home, and the job is done."""
+    """"Bring them home", made and played: a guard goes his round; somebody sits out there, gets up with the first answer and comes along, waits, comes on, comes after a jump, and home, and the job is done. Then "Follow the light" at night."""
     import re
-    show = r'^(STRANDBOX|PEOPLE|LIGHT|JOB|SPAWNREG|FLYCAM made|GODMODE) '; x, y, z = 1150, 240, 149
+    show = r'^(STRANDBOX|PEOPLE|LIGHT|JOB|FLYCAM made|GODMODE) '; x, y, z = 1125, 255, 146
     fly = lambda what, *line, expect=r'^FLYCAM ': p.command(what, 'puppet.flycam', [str(v) for v in line], expect, capture=show, kind='native', stop=False)
-    p.ride('goto', *OUTDOORS); p.command('nobody dies on this one', 'puppet.cargo', ['godmode', 'on'], r'^GODMODE', capture=show, stop=False)
-    p.command('a new draft', 'puppet.job', ['edit', 'new'], r'^STRANDBOX new', capture=show, kind='native')
-    at = p.mark(); p.pad('F6', 'key F6 250', 'wait 2500', 'press B 120', 'wait 500', expect=r'^STRANDBOX flying', capture=show, stop=True); fly('north', 'look', 0, 10); fly('made', 'make', 'start:home', x, y, z, expect=r'^FLYCAM made'); p.sleep(6)
+    job = lambda what, *line, expect=r'^STRANDBOX ': p.command(what, 'puppet.job', ['edit', *[str(v) for v in line]], expect, capture=show, kind='native', stop=False)
+    at_ground = lambda east, north, yaw: p.ride('goto', f'{east:.2f}', f'{north:.2f}', f'{float(ground(p, round(east, 2), round(north, 2))) + .4:.2f}', yaw)
+    p.ride('goto', *OUTDOORS); p.command('nobody dies on this one', 'puppet.cargo', ['godmode', 'on'], r'^GODMODE', capture=show, stop=False); job('a new draft', 'new')
+    at = p.mark(); p.pad('F6', 'key F6 250', 'wait 2500', 'press B 120', 'wait 500', expect=r'^STRANDBOX flying', capture=show, stop=True); fly('east', 'look', 90, 10); fly('made', 'make', 'start:home', x, y, z, expect=r'^FLYCAM made'); p.sleep(6)
     log = p.log()[at:]; spot = lambda what: tuple(float(v) for v in re.findall(rf'STRANDBOX put {what} (-?[\d.]+) (-?[\d.]+) (-?[\d.]+)', log)[-1]); ids = dict(re.findall(r'placed (person:\w+) \((\w+)\)', log))
     lx, lz, ly = spot('person:porter_plain'); hx, hz, hy = spot('finish'); gx, gz, gy = spot('person:guard')
-    p.command('the guard chosen: he goes his round', 'puppet.job', ['edit', 'sel', ids['person:guard']], r'^STRANDBOX sel', capture=show, kind='native', stop=False); fly('the house', 'goto', gx + 8, gy - 13, gz + 4, 335, 12)
+    job('the guard chosen: he goes his round', 'sel', ids['person:guard']); fly('the house', 'goto', gx - 9, gy + 4, gz + 4.5, 80, 14)
     for n in range(4): p.sleep(1.6); p.shot(f'walks-guard{n}')
-    p.command('nobody chosen', 'puppet.job', ['edit', 'sel', 'none'], r'^STRANDBOX sel', capture=show, kind='native', stop=False); fly('who waits out there', 'goto', lx - 5, ly - 6, lz + 2.2, 40, 10); p.sleep(3); p.shot('walks-lost')
+    job('nobody chosen', 'sel', 'none'); fly('who waits out there', 'goto', lx - 6, ly - 4, lz + 2.4, 58, 11); p.sleep(3); p.shot('walks-lost')
     p.pad('played', 'press START 150', 'wait 16000', expect=r'^JOB state held -> running', capture=show, stop=True); p.shot('walks-start')
-    p.ride('goto', f'{lx - .4:.2f}', f'{ly - 1.7:.2f}', f'{lz + .3:.2f}', 15); p.sleep(3); p.shot('walks-near'); p.pad('J: they talk', 'key J 150', 'wait 1900', expect=r'^PEOPLE he talks to', capture=show, stop=True); p.shot('walks-line')
+    at_ground(lx - 1.7, ly + .3, 95); p.sleep(3); p.shot('walks-near'); p.pad('J: they talk', 'key J 150', 'wait 1900', expect=r'^PEOPLE he talks to', capture=show, stop=True); p.shot('walks-line')
     for n in (2, 3): p.pad(f'line {n}', 'wait 2600', 'key ENTER 120', 'wait 1500')
-    p.shot('walks-asks'); at = p.mark(); p.pad('the first answer', 'wait 800', 'key 1 120', 'wait 200', expect=r'^PEOPLE \S+ was heard out, answer 1', capture=show, stop=True)
-    for n in range(6): p.sleep(.35); p.shot(f'walks-up{n}')
-    p.ride('goto', f'{lx - .4:.2f}', f'{ly - 2.2:.2f}', f'{lz + .3:.2f}', 180); p.pad('he goes, they come along', 'stick 0 .5 7000', 'wait 100'); p.shot('walks-behind'); p.pad('he looks round', 'look 1 0 1150', 'wait 500'); p.shot('walks-along')
-    p.pad('J: wait here', 'key J 150', 'wait 700', expect=r'^PEOPLE \S+ waits here', capture=show); p.shot('walks-wait')
-    at = p.mark(); p.ride('goto', f'{hx + 3:.2f}', f'{hy + 60:.2f}', f'{hz + 1:.2f}', 0); p.sleep(4); p.shot('walks-fetch')
-    p.ride('goto', f'{lx - .4:.2f}', f'{ly - 8:.2f}', f'{lz + .5:.2f}', 0); p.sleep(2); p.shot('walks-back')
+    p.shot('walks-asks'); p.pad('the first answer', 'wait 800', 'key 1 120', 'wait 200', expect=r'^PEOPLE \S+ was heard out, answer 1', capture=show, stop=True)
+    for n in range(4): p.sleep(.35); p.shot(f'walks-up{n}')
+    p.pad('he stands up himself', 'key C 400', 'wait 1500'); at_ground(lx - 5, ly, 270); p.pad('he goes, they come along', 'key W 4500', 'wait 100'); p.shot('walks-behind'); p.pad('he comes back past them', 'key S 1800', 'wait 600'); p.shot('walks-along'); p.sleep(1.2)
+    p.pad('J: wait here', 'key J 150', 'wait 700', expect=r'^PEOPLE \S+ waits here', capture=show); p.shot('walks-wait'); p.pad('J: come on', 'wait 600', 'key J 150', 'wait 700', expect=r'^PEOPLE \S+ comes along', capture=show)
+    at = p.mark(); at_ground(hx + 60, hy, 270); p.observe('they come after him', 14, show, until=r'^PEOPLE \S+ comes after him', offset=at); p.sleep(4); p.shot('walks-after')
+    at = p.mark(); at_ground(hx + 6, hy, 270); p.observe('home', 40, show, until=r'^JOB state running -> finished', offset=at); p.sleep(2); p.shot('walks-home'); p.sleep(9); job('closed', 'close')
+    # A guide at night.
+    p.ride('goto', *OUTDOORS); job('a new draft', 'new'); at = p.mark(); p.pad('F6', 'key F6 250', 'wait 2500', 'press B 120', 'wait 500', expect=r'^STRANDBOX flying', capture=show, stop=True); fly('east', 'look', 90, 10); fly('made', 'make', 'start:guide', x, y, z, expect=r'^FLYCAM made'); p.sleep(6)
+    log = p.log()[at:]; gx, gz, gy = spot('person:porter'); p.pad('played', 'press START 150', 'wait 16000', expect=r'^JOB state held -> running', capture=show, stop=True); at_ground(gx + 1.5, gy - .4, 285); p.sleep(3); p.pad('J: they talk', 'key J 150', 'wait 1900', expect=r'^PEOPLE he talks to', capture=show, stop=True); p.pad('the next line', 'wait 2600', 'key ENTER 120', 'wait 2500'); p.shot('walks-guide')
+    p.pad('Lead the way', 'key 1 120', 'wait 200', expect=r'^PEOPLE \S+ was heard out, answer 1', capture=show, stop=True); p.pad('he stands up himself', 'wait 1500', 'key C 400', 'wait 9000'); p.shot('walks-dark'); at_ground(gx + 9, gy + 1, 80); p.sleep(1)
+    for n in range(4): p.pad('after the light', 'key W 2200', 'wait 300'); p.shot(f'walks-light{n}')
+    job('stopped', 'back'); job('closed', 'close')
 
 def film(p):
     """The cameras of "A favour": seen while it is built, shown from there, the opening, and what follows the first answer when it is played."""
@@ -1197,7 +1204,7 @@ STEPS = [('clear', 'native', 'the game\'s HUD gone while he builds, its notices 
          ('course', 'native', 'the obstacle course: placed, seen moving from the air, and played: he rides up with the lift', course),
          ('whole', 'native', 'a ready job as a whole (STRANDFLY_JOB, start:raid unless said), from the air, from one end and from its middle', whole),
          ('talk', 'native', 'a favour: somebody asks, he answers, and what waits for him is another thing with every answer', talk),
-         ('walks', 'native', 'somebody to bring home: they get up, come along, wait, and are there', walks),
+         ('walks', 'native', 'somebody to bring home, and a guide with a lantern', walks),
          ('film', 'native', 'cameras of a job: while it is built, shown from there, and told by an answer', film),
          ('moving', 'native', 'everything on the shelf Moving, each looked at twice', moving),
          ('buildings', 'native', 'every kind of building, each on its ground, looked at and taken down', buildings),

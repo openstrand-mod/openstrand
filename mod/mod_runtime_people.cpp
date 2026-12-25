@@ -126,7 +126,7 @@ void Runtime::tickPeople(uint64_t now){
 // How somebody of a job sits where a porter would ride along: the place is that of his feet, or of the cushion under him.
 namespace {
 struct Sits { mod::personkinds::Pose pose;double up,ahead; };
-Sits sitsOn(uint8_t kind,size_t place){using P=mod::personkinds::Pose;return kind==ds::Truck?place?Sits{P::Ground,0,0}:Sits{P::Sit,-.41,0}:Sits{P::Astride,0,0};}
+Sits sitsOn(uint8_t kind,size_t place){using P=mod::personkinds::Pose;return kind==ds::Truck?place?Sits{P::Ground,-.33,0}:Sits{P::Sit,-.33,.08}:Sits{P::Astride,0,0};}   // looked at live ride1
 }
 // The vehicle that somebody drives, or rides along in, as this game draws it.
 std::optional<Runtime::RiderVehicle> Runtime::peopleCar(uint64_t leader){
@@ -221,7 +221,8 @@ void Runtime::peopleWalk(double dt){
             if(!o.car&&car&&!there&&!talks&&o.up>=1&&o.trail.quick()<4&&apart(o.walker.at(),carAt.position)<6.5){
                 std::set<size_t> taken;const auto places=mod::passenger::seats(car->kind,true);for(auto& [x,q]:v.all)if(q.car==car->entity)taken.insert(q.seat);for(auto& [player,s]:riderSeats)if(const auto h=s.held();h&&h->vehicle==car->entity)taken.insert(h->seat);
                 if(rider.riding()&&rider.truck()==car->entity)for(size_t n=0;n<places.size();++n)if(apart(mod::rideseat::place(carAt,{places[n].right,places[n].forward,places[n].up}).position,me.pose.position)<.6)taken.insert(n);
-                for(size_t n=0;n<places.size();++n)if(!taken.count(n)&&places[n].place){const auto how=sitsOn(car->kind,n);o.car=car->entity;o.carKind=car->kind;o.seat=n;o.sitting=how.pose;o.sits={places[n].right,places[n].forward+how.ahead,places[n].up+how.up};note(("PEOPLE "+id+" rides along, place "+std::to_string(n)+"\n").c_str());break;}}
+                for(size_t n=0;n<(car->kind==ds::Truck?places.size():std::min<size_t>(1,places.size()));++n)if(!taken.count(n)&&places[n].place){   // (a trike has room for one)
+                    const auto how=sitsOn(car->kind,n);o.car=car->entity;o.carKind=car->kind;o.seat=n;o.sitting=how.pose;o.sits={places[n].right,places[n].forward+how.ahead,places[n].up+how.up};note(("PEOPLE "+id+" rides along, place "+std::to_string(n)+"\n").c_str());break;}}
             if(o.car){peopleRide=true;o.walker.stand(carAt.position,std::atan2(double(carAt.rotation[3]),double(carAt.rotation[4])),o.bones.height);}
             if(he&&!there&&!o.car){
                 if(now>=o.shortAt+240&&casts<CastsMost){o.shortAt=now;o.trail.shorten(is,free);}
