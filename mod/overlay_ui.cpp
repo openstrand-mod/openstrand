@@ -203,6 +203,36 @@ struct World {
         const float in=g.drawn?float(std::clamp((away-16)/8,0.,1.)):1,seen=much*cover.clear(o.x,o.y,z);
         if(in>.01f&&R>9*p.k){const float s=std::clamp(R*1.05f/p.k,9.f,74.f);p.icon(g.icon,o.x+1.2f*p.k,o.y+1.6f*p.k,s,rgb(0x05080B,.5f*in*seen));p.icon(g.icon,o.x,o.y,s,fade(mix(g.color|0xff000000,rgb(0xFFFFFF),.55f),in*seen));}
         if(in<.99f&&R>9*p.k){const float y=o.y+R*1.02f,a=(1-in)*much*cover.clear(o.x,y,z),b=std::clamp(R*.34f,11*p.k,17*p.k);p.d->AddCircleFilled({o.x,y},b,rgb(0x0D131A,.92f*a),24);p.d->AddCircle({o.x,y},b,fade(g.color,a),24,1.6f*p.k);p.icon(g.icon,o.x,y,b*1.15f/p.k,fade(g.color,a));}}
+    // Words on a plane of their own: written flat first, then every corner of every letter is put where it is in the world.
+    void sign(const Sign& s) const {
+        const double dx=s.at[0]-c.at[0],dy=s.at[1]-c.at[1],flat=std::hypot(dx,dy),z=depth(s.at),away=std::sqrt(flat*flat+std::pow(s.at[2]-c.at[2],2));if(z<Near*3)return;
+        const double focal=p.w/2/std::tan(double(c.fov)*3.14159265358979/360),a=s.yaw*3.14159265358979/180,fx=std::sin(a),fy=std::cos(a);
+        double rx=dy/std::max(flat,.01),ry=-dx/std::max(flat,.01);if(!s.turns){rx=-fy;ry=fx;if(fx*dx+fy*dy>0){rx=-rx;ry=-ry;}}                       // its right, as whoever looks sees it: from behind it reads as well
+        const float px=float(double(s.letter)*focal/z),much=s.open*std::clamp((px-5)/4,0.f,1.f)*float(std::clamp((away-1.2)/1.5,0.,1.));if(much<.01f)return;   // px: how high a letter is in the picture
+        double low=s.at[2];
+        if(s.look==2){   // three arrowheads that run
+            const double h=double(s.letter)*.8;const Vec3 mid{s.at[0],s.at[1],s.at[2]+h};const float w=std::clamp(px*.13f,1.5f*p.k,14*p.k)/p.k;
+            for(int i=0;i<3;++i){const double on_=(i-1)*h*1.5+h*.6;const Vec3 tip{mid[0]+fx*on_,mid[1]+fy*on_,mid[2]};const float beat=much*(.35f+.65f*float(std::pow(std::max(0.,std::cos(p.t*3.2-i*1.1)),2)));
+                for(int k=0;k<4;++k){const double up=k==0?h*.8:k==1?-h*.8:0,side=k==2?h*.8:k==3?-h*.8:0;const Vec3 end{tip[0]-fx*h+fy*side,tip[1]-fy*h-fx*side,tip[2]+up};line(tip,end,fade(s.color,.25f*beat),w*3);line(tip,end,fade(mix(s.color|0xff000000,rgb(0xFFFFFF),.25f),beat),w);}}
+            low+=h*2.6;}
+        if(s.lines.empty())return;
+        // As large as it is written, so that the letters are sharp: capitals are seven tenths of a line's size.
+        float size=120;for(float q:{20.f,32.f,50.f,80.f})if(q*.7f>=px*.9f){size=q;break;}
+        const double metre=double(s.letter)/(size*.7);const float row=size*1.2f,high=row*float(s.lines.size());float wide=0;for(auto& l:s.lines)wide=std::max(wide,p.wide(p.f.bold,size/p.k,l));
+        const auto there=[&](float x,float y){const double u=x*metre,v=(high-y)*metre;return Vec3{s.at[0]+rx*u,s.at[1]+ry*u,low+v};};
+        if(s.look==1){const float m=size*.45f,x=wide/2+m;const Vec3 q[4]={there(-x,-m*.6f),there(x,-m*.6f),there(x,high+m*.5f),there(-x,high+m*.5f)};bool all=true;for(auto& v:q)all=all&&depth(v)>Near;
+            if(all){constexpr int N=16;const auto uv=ImGui::GetFontTexUvWhitePixel();p.d->PrimReserve(N*6,(N+1)*2);const auto first=ImDrawIdx(p.d->_VtxCurrentIdx);   // in strips, so that a person before it is left out finely enough
+                for(int i=0;i<=N;++i)for(int j:{0,1}){const Vec3 v=there(-x+2*x*float(i)/N,j?high+m*.5f:-m*.6f);const auto o=on(v);p.d->PrimWriteVtx(o,uv,rgb(0x0B1016,.86f*much*cover.clear(o.x,o.y,depth(v))));}
+                for(int i=0;i<N;++i)for(int k:{0,1,3,0,3,2})p.d->PrimWriteIdx(ImDrawIdx(first+i*2+k));
+                for(int i=0;i<4;++i)line(q[i],q[(i+1)%4],fade(s.color,.8f*much),std::clamp(px*.05f,1.f*p.k,5*p.k)/p.k);}}
+        const int first=p.d->VtxBuffer.Size;p.d->PushClipRect({-30000,-30000},{30000,30000},false);
+        const ImU32 main=mix(s.color|0xff000000,rgb(0xFFFFFF),s.look==1?.55f:.4f);const float glow=size*.045f;
+        for(size_t i=0;i<s.lines.size();++i){const float y=row*float(i);
+            if(px>12&&s.look!=1)for(int g=0;g<(px>20?16:8);++g){const float q=float(g)*.7853982f+(g>7?.39f:0),far_=glow*(g>7?3.4f:1.6f);p.text(p.f.bold,size/p.k,std::cos(q)*far_,y+std::sin(q)*far_,fade(s.color,g>7?.05f:.10f),s.lines[i],.5f);}   // it shines
+            p.text(p.f.bold,size/p.k,0,y,main,s.lines[i],.5f);}
+        p.d->PopClipRect();
+        for(int i=first;i+3<p.d->VtxBuffer.Size;i+=4){bool all=true;Vec3 q[4];for(int k=0;k<4;++k){const auto& v=p.d->VtxBuffer[i+k].pos;q[k]=there(v.x,v.y);all=all&&depth(q[k])>Near;}
+            for(int k=0;k<4;++k){auto& v=p.d->VtxBuffer[i+k];if(!all){v.pos={-9000,-9000};v.col&=0xffffff;continue;}v.pos=on(q[k]);v.col=fade(v.col,much*cover.clear(v.pos.x,v.pos.y,depth(q[k])));}}}
     void pop(const Pop& q) const {
         const float u=float((p.t-q.when)/PopSeconds);if(u<0||u>1)return;
         const double z=depth(q.at);if(z<Near)return;const auto o=on(q.at);const float a=(1-u)*(1-u),e=1-(1-u)*(1-u),k=p.k,s=float(std::clamp(9/z,.35,1.3));
@@ -573,14 +603,14 @@ void drawn(Pen& p,const Scene& s,const Camera& c,float w,float h,const Fonts& f,
     speech(p,s.speech);if(s.speech.on||s.speech.alone)return;   // nothing else while somebody speaks to him
     if(!s.catalogue.open)song(p,s.song);
     if(s.play)for(auto& f:c.flames)world.flame(f);
-    if(s.play&&!s.catalogue.open){for(auto& l:s.lines)world.path(l);for(auto& r:s.rings)world.ring(r);auto names=s.labels;for(auto& g:s.gems)world.gem(g);for(auto& r:s.racers)world.racer(r,names);world.labels(names);for(auto& q:s.pops)world.pop(q);}   // the places of the job he plays (arena.h)
+    if(s.play&&!s.catalogue.open){for(auto& l:s.lines)world.path(l);for(auto& r:s.rings)world.ring(r);auto names=s.labels;for(auto& q:s.signs)world.sign(q);for(auto& g:s.gems)world.gem(g);for(auto& r:s.racers)world.racer(r,names);world.labels(names);for(auto& q:s.pops)world.pop(q);}   // the places of the job he plays (arena.h)
     if(s.play)fire(p,s.fire);   // under the cards: they keep their colours
     if(s.score.on)score(p,s.score);
     if(s.play){run(p,s.run,s.hint.on);countdown(p,s.go);}
     if(s.play){if(s.catalogue.open)catalogue(p,s);else{hint(p,s.hint,s.score.on||s.run.on);steps(p,s);deeds(p,s);boons(p,s.boons,s.gauge.on);wheel(p,s.wheel);}return;}   // not the editor
     for(auto& l:s.lines)world.path(l);
     for(auto& r:s.rings)world.ring(r);
-    for(auto& g:s.gems)world.gem(g);
+    for(auto& q:s.signs)world.sign(q);for(auto& g:s.gems)world.gem(g);
     world.labels(s.labels);
     if(!s.waiting.empty()){const float k=p.k,W=p.wide(f.bold,22,s.waiting)+100*k,x=(w-W)/2,y=h/2-35*k;p.glass(x,y,W,70*k,35*k);for(int i=0;i<8;++i){const float a=float(i)*.7853982f;const float on=float(std::fmod(8-std::fmod(seconds*9,8.)+i,8.))/8;p.d->AddCircleFilled({x+38*k+std::cos(a)*13*k,y+35*k+std::sin(a)*13*k},2.6f*k,fade(Accent,.2f+.8f*on));}
         p.text(f.bold,22,x+68*k,y+19*k,Text,s.waiting);return;}

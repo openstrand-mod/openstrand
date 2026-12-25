@@ -58,6 +58,8 @@ struct Fire { double hit=0,hurt=0;float turn=0,part=0; };   // in a shoot-out, a
 // Somebody of a job speaks to him (talkview.h): the line, written letter by letter from `at` (clock()) on, `when` the seconds to each of them, and what he can answer once all of it is there. alone: nothing else is drawn, as long as the camera is not back.
 struct Speech { bool on=false,alone=false;std::string who,text;uint32_t color=0xffffffff;double at=0;std::vector<float> when;std::vector<std::string> answers;int chosen=0;std::vector<std::pair<std::string,std::string>> keys; };
 // Something to pick up (picks.h, pickart.h): a bubble of light with its sign in it, that floats a little; round the game's own mesh where one is drawn there. A crystal has none: it glints, and where the game does not draw it, it is drawn here. open: how much of it shows past a hill (sight.h).
+// Words that stand in the world (signkinds.h). at: under the middle of their lowest line; letter: how high one is, metres; look: 0 of light, 1 on a board, 2 over an arrow that runs towards yaw (degrees from north, east 90); turns: to whoever looks, else its front is yaw.
+struct Sign { Vec3 at{};double yaw=0;bool turns=true;uint8_t look=0;uint32_t color=0xffffffff;float letter=.5f;std::vector<std::string> lines;float open=1; };
 struct Gem { Vec3 at{};uint32_t color=0xffffffff;uint16_t icon=0;float radius=.6f;bool crystal=false,drawn=false;float open=1; };
 struct Pop { Vec3 at{};uint32_t color=0xffffffff;std::string text;double when=0; };   // one was taken there, at clock(): a ring that flies apart, and what it was
 constexpr double PopSeconds=.9;constexpr float GemsFar=320;
@@ -68,7 +70,7 @@ struct Scene {
     Film film;Speech speech;Song song;Wheel wheel;Gauge gauge;Fire fire;
     double go=0;                                           // when the start is (clock()): it is counted down to, 0 none
     bool play=false;Hint hint;Greeting greeting;Score score;Run run;std::vector<Racer> racers;                          // instead of the editor's
-    std::vector<Ring> rings;std::vector<Line> lines;std::vector<Label> labels;std::vector<Gem> gems;std::vector<Pop> pops;std::vector<Boon> boons;
+    std::vector<Ring> rings;std::vector<Line> lines;std::vector<Label> labels;std::vector<Gem> gems;std::vector<Sign> signs;std::vector<Pop> pops;std::vector<Boon> boons;
     std::string title;std::vector<Chip> chips;std::string status;bool ready=false;   // the job, and whether it can be played
     std::string action;bool able=false;                     // what the main button does now, and whether it does
     std::string say;bool good=false;uint64_t saidAt=0;      // a message: done, or why not

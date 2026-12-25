@@ -8,6 +8,7 @@
 #include "../common/quicklines.h"
 #include "overlay_shot.h"
 #include "pickart.h"
+#include "signart.h"
 #include "overlay_ui.h"
 #include "../common/tongue.h"
 #include <cstring>
@@ -108,6 +109,10 @@ int main(int n,char** a){
     else if(what.rfind("speech",0)==0){   // somebody of a job speaks to him: under way, asking, and with nothing asked
         card.play=true;auto& t=card.speech;t.on=true;t.who="Porter";t.color=0xffc09bf4;t.at=11.95-(what=="speech"?1.1:9);t.text=what=="speechask"?"Will you get them back?":"My truck gave up, right here. MULEs came and took the chemicals I was carrying, and nobody has come this way since the rain began.";
         if(what=="speechask")t.answers={"I'll go in right now","I'll wait until it is dark","Tell me more"};t.chosen=1;for(size_t i=0;i<t.text.size();++i)t.when.push_back(float(i)/46);t.keys={{"Enter",what=="speechask"?"Answer":"Go on"},{"Esc","Walk away"}};}
+    else if(what=="signs"){   // words in the world: each look, turned and not, large and far, and one from behind
+        card.play=true;s.look(0,-9,102.4,0,.1);using signkinds::Look;auto put=[&](const char* text,double x,double y,double up,Look l,unsigned tint,unsigned size,bool turns,double yaw){signkinds::Sign q;q.text=text;q.look=l;q.tint=tint;q.size=size;q.turns=turns;card.signs.push_back(signart::of(q,{x,y,100+up},yaw));};
+        put("Down here|and mind the tar",0,6,2.2,Look::Light,0,5,true,0);put("PORTERS ONLY",-8,8,1.5,Look::Board,2,5,false,135);put("This way",7,7,1.2,Look::Arrow,3,4,true,90);put("THE PIT",0,90,16,Look::Light,4,60,false,180);
+        put("Read me from behind",8,20,4,Look::Board,1,6,false,20);put("small print",-3,1,.6,Look::Light,5,1,true,0);put("To the south",-9,24,4,Look::Arrow,5,8,true,180);}
     else if(what=="picks"){   // things to pick up: crystals the game draws and those it does not, and what one has of the others
         card.play=true;s.look(0,-9,102.4,0,.12);const double at=11.95;size_t n=0;
         for(auto& k:pickkinds::Kinds){const double x=-6+double(n)*2.1;card.gems.push_back(pickart::gem(k.id,unsigned(n),{x,2+double(n%3)*1.5,101.1},false));if(k.id!=pickkinds::Id::Crystal)card.gems.push_back(pickart::gem(k.id,0,{x*2.2,34,101.1},false));++n;}
