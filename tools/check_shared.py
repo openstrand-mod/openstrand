@@ -32,6 +32,7 @@ KINDS = {
                       'launcher/portmap_win.h': 2,
                       'directory/http.cpp': 1,     # the read loop waiting for a head's end; common/http.h parses it
                       'world/main.cpp': 1,
+                      'redirect/net_probe.cpp': 2, # a stand-in server that keeps what came over the wire, byte for byte
                   }),
     'atomic-write': (re.compile(r'MoveFileEx[AW]?\(|\+=\s*"\.tmp"|\+\s*"\.tmp"'), ['common/fileio.h'], {
                       'redirect/redirect.cpp': 6,  # the save redirection hooks the game's own moves

@@ -726,6 +726,7 @@ def walks(p):
     p.pad('he stands up himself', 'key C 400', 'wait 1500'); at_ground(lx - 5, ly, 270); p.pad('he goes, they come along', 'key W 4500', 'wait 100'); p.shot('walks-behind'); p.pad('he comes back past them', 'key S 1800', 'wait 600'); p.shot('walks-along'); p.sleep(1.2)
     p.pad('J: wait here', 'key J 150', 'wait 700', expect=r'^PEOPLE \S+ waits here', capture=show); p.shot('walks-wait'); p.pad('J: come on', 'wait 600', 'key J 150', 'wait 700', expect=r'^PEOPLE \S+ comes along', capture=show)
     at = p.mark(); at_ground(hx + 60, hy, 270); p.observe('they come after him', 14, show, until=r'^PEOPLE \S+ comes after him', offset=at); p.sleep(4); p.shot('walks-after')
+    p.observe('and duck where the enemies are', 12, show, until=r'^PEOPLE \S+ is afraid of an enemy', offset=at); p.sleep(1); p.shot('walks-afraid')
     at = p.mark(); at_ground(hx + 6, hy, 270); p.observe('home', 40, show, until=r'^JOB state running -> finished', offset=at); p.sleep(2); p.shot('walks-home'); p.sleep(9); job('closed', 'close')
     # A guide at night.
     p.ride('goto', *OUTDOORS); job('a new draft', 'new'); at = p.mark(); p.pad('F6', 'key F6 250', 'wait 2500', 'press B 120', 'wait 500', expect=r'^STRANDBOX flying', capture=show, stop=True); fly('east', 'look', 90, 10); fly('made', 'make', 'start:guide', x, y, z, expect=r'^FLYCAM made'); p.sleep(6)

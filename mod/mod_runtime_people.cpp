@@ -19,6 +19,7 @@
 #include "strolls.h"
 #include "talkview.h"
 #include "walking.h"
+#include "../common/hash.h"
 #include "../common/tongue.h"
 #include <cmath>
 namespace mod_runtime {
@@ -136,8 +137,9 @@ void Runtime::peopleFears(uint64_t now){
     for(auto& g:censusNow().scanGazers(*sampler))foes.push_back({g.at,11,true,true});
     if(mod::bts::readFights(*sampler,sampler->base).active>0)for(auto& c:mod::bts::readCatchers(*sampler,sampler->base))if(c.percent>0)for(const auto& a:censusNow().units(*sampler).actors(mod::census::Kind::Catcher))if(a.locator&&a.id==c.id)foes.push_back({a.place,45,true,false});
     for(auto& [id,o]:v.all){
-        const double longer=o.fears?1.45:1;o.fears.reset();double best=1;
-        for(auto& f:foes)if(!(f.dead?o.braveDead:o.brave))if(const double d=apart(f.at,o.at.position)/(f.near*longer);d<best){best=d;o.fears=f.at;o.hush=f.hush;}}}
+        const bool was=o.fears.has_value();const double longer=was?1.45:1;o.fears.reset();double best=1;
+        for(auto& f:foes)if(!(f.dead?o.braveDead:o.brave))if(const double d=apart(f.at,o.at.position)/(f.near*longer);d<best){best=d;o.fears=f.at;o.hush=f.hush;}
+        if(was!=o.fears.has_value())note(("PEOPLE "+id+(was?" is calm again":o.hush?" is afraid of a BT":" is afraid of an enemy")+"\n").c_str());}}
 // How somebody of a job sits where a porter would ride along: the place is that of his feet, or of the cushion under him.
 namespace {
 struct Sits { mod::personkinds::Pose pose;double up,ahead; };
@@ -219,7 +221,7 @@ void Runtime::peopleWalk(double dt){
         if(!o.strolls||(!chosen&&o.since!=since)){                                            // they set out; or he comes to them later
             o.strolls=true;o.since=since;o.there=o.far=false;o.thereAt=o.comesAt=0;o.up=mod::acting::rises(o.pose)>0?0:1;const double yaw=std::atan2(double(o.at.rotation[3]),double(o.at.rotation[4]));
             auto points=o.route;if(points.empty())points={{o.place.position[0],o.place.position[1],o.at.position[2]}};
-            uint32_t seed=2166136261u;for(char c:id)seed=(seed^uint8_t(c))*16777619u;
+            const uint32_t seed=common::fnv1a32(id);
             o.way=st::Way(o.walks,points,o.ends,yaw,seed);o.trail.clear();o.left={};o.detour={};o.guide={};o.walker.stand(o.at.position,yaw,o.bones.height);
             if(there&&along&&place)put(o,{to.x+std::min(1.8,round*.5)*std::sin(seed%628*.01),to.z+std::min(1.8,round*.5)*std::cos(seed%628*.01),to.y},yaw,20);
             else if(t>3&&o.way.any())put(o,o.way.place(t),yaw,20);

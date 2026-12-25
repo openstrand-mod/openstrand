@@ -519,9 +519,10 @@ after the setup before the reads), `asserts` and `cleanup`. Each assert names a 
 - [x] **SB-ASSET-006** Vehicles (truck, trike) are placed for a job. Live-proven (value 2, size M) | live 2026-12-22,
   two copies (`dskit smoke jobmatch`) | Depends on: SB-ASSET-001 | Accept: A truck asset exists at its place and is
   gone at the run's end. | Matrix: needs `vehiclestate`
-- [ ] **SB-ASSET-007** Signs and holograms are placed as job props.
-  Not started (value 1, size M) | group signs are In development (STATUS.md#both-world) | Depends on: SB-ASSET-001
-  | Accept: A sign asset is shown at its place. | Matrix: needs `structstate`
+- [x] **SB-ASSET-007** Signs and holograms are placed as job props.
+  Live-proven (value 1, size M) | docs/design/signs.md; docs/VERIFICATION.md#signs-in-a-job (live 2026-12-25, `dskit
+  probe strandfly` step signs) | Depends on: SB-ASSET-001 | Accept: A sign asset is shown at its place. | Matrix:
+  needs `structstate`
 - [x] **SB-ASSET-008** Assets of a convoy job are made in every member's game, given back together. Live-proven (value
   2, size M) | live 2026-12-22, two copies (`dskit smoke jobmatch`) | Depends on: SB-ASSET-002, SB-MODE-009 | Accept:
   A structure asset exists in both copies and is gone from both at the run's end. | Matrix: needs `structstate`,
@@ -1025,7 +1026,7 @@ SB-PLACE-003 one that waits for its feature.
 | Enemies and bosses: kinds, counts, speed | 26 | 1 | 0 | 0 | 8 | 35 |
 | Boss options | 15 | 2 | 2 | 0 | 11 | 30 |
 | Movement, routes and targeting | 12 | 4 | 1 | 1 | 1 | 19 |
-| Structures, props and assets | 6 | 1 | 0 | 2 | 0 | 9 |
+| Structures, props and assets | 7 | 1 | 0 | 1 | 0 | 9 |
 | Cargo, orders and objectives | 12 | 1 | 1 | 0 | 3 | 17 |
 | Weather, time and BT areas | 6 | 1 | 1 | 0 | 1 | 9 |
 | Triggers and logic | 15 | 3 | 0 | 0 | 1 | 19 |
@@ -1034,6 +1035,6 @@ SB-PLACE-003 one that waits for its feature.
 | Save, share and publish | 12 | 3 | 1 | 1 | 0 | 17 |
 | Interface in the game | 16 | 1 | 0 | 0 | 0 | 17 |
 | Limits and safety | 7 | 5 | 0 | 0 | 0 | 12 |
-| **All** | **172** | **23** | **9** | **6** | **25** | **235** |
+| **All** | **173** | **23** | **9** | **5** | **25** | **235** |
 
-By value: value 3: 83 of 93 Live-proven; value 2: 82 of 100 Live-proven; value 1: 7 of 42 Live-proven.
+By value: value 3: 83 of 93 Live-proven; value 2: 82 of 100 Live-proven; value 1: 8 of 42 Live-proven.

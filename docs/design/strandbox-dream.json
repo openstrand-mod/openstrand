@@ -148,10 +148,10 @@
   }
  ],
  "summary": {
-  "Live-proven": 172,
+  "Live-proven": 173,
   "Built not live": 23,
   "Designed": 9,
-  "Not started": 6,
+  "Not started": 5,
   "Needs research": 25
  },
  "items": [
@@ -3610,8 +3610,8 @@
    "id": "SB-ASSET-007",
    "area": "Structures, props and assets",
    "behaviour": "Signs and holograms are placed as job props.",
-   "status": "Not started",
-   "evidence": "group signs are In development (STATUS.md#the-shared-world)",
+   "status": "Live-proven",
+   "evidence": "docs/design/signs.md; docs/VERIFICATION.md#signs-in-a-job (live 2026-12-25, `dskit probe strandfly` step signs)",
    "value": 1,
    "size": "M",
    "deps": [
