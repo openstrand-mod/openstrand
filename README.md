@@ -17,7 +17,7 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/openstrand-mod/openstrand/releases/tag/v0.7.0">Download</a> ·
+  <a href="https://github.com/openstrand-mod/openstrand/releases/tag/v0.8.0">Download</a> ·
   <a href="docs/players/safety.md">Is it safe?</a> ·
   <a href="docs/players/testers.md">Help test</a> ·
   <a href="CONTRIBUTING.md">Contribute</a> ·
@@ -47,7 +47,7 @@ New here? [Is it safe?](docs/players/safety.md) says what it changes on your PC,
 yourself. Then: [Quick start](#quick-start).
 
 **Status: alpha.** The current release is
-[`v0.7.0`](https://github.com/openstrand-mod/openstrand/releases/tag/v0.7.0) (2026-12-24). Expect bugs,
+[`v0.8.0`](https://github.com/openstrand-mod/openstrand/releases/tag/v0.8.0) (2026-12-25). Expect bugs,
 crashes and unfinished features. [STATUS.md](STATUS.md) says what works, what is experimental and when each feature
 was last checked in the real game.
 
@@ -299,7 +299,7 @@ needed.
 ```sh
 make test                          # every game-free test and mutant
 make all                           # Windows binaries (proxy, mod, probes)
-tools/release.sh v0.7.0           # release files into local/release/; publishes nothing
+tools/release.sh v0.8.0           # release files into local/release/; publishes nothing
 ```
 
 The supported build host is Linux. On Windows, MSYS2 (`mingw-w64-x86_64-gcc`, `make`, `python`) builds `make all`;
