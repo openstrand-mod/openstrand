@@ -2206,7 +2206,7 @@ build/portals-test: portals_test.cpp portals.h ../common/test_support.h | build
 	$(CXX) $(FLAGS) portals_test.cpp -o $@
 portals-test: build/portals-test
 	./build/portals-test
-	python3 -B mutants.py --sources "portals_test.cpp" --prefix build/mutant-portals- PORTALS_FEET PORTALS_RIM && echo KILLED 2 portal mutants
+	python3 -B mutants.py --sources "portals_test.cpp" --prefix build/mutant-portals- PORTALS_FEET PORTALS_RIM PORTALS_CARRIED && echo KILLED 3 portal mutants
 .PHONY: portals-test
 test: portals-test
 LEAP_SRC = leap_test.cpp leap.cpp field.cpp

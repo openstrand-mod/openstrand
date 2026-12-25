@@ -95,10 +95,12 @@ void Runtime::partyFrame(uint64_t now){
         at=f?f->at:pose.position;at[2]+=Middle;const double yaw=f?f->yaw/Deg:std::atan2(double(pose.rotation[3]),double(pose.rotation[4]));rows={std::cos(yaw),-std::sin(yaw),0,std::sin(yaw),std::cos(yaw),0,0,0,1};}
     if(who!=p.entity||!p.was||now>p.wasAt+GapMs){p.entity=who;p.was=at;p.wasAt=now;p.speed={};return;}
     const V3 was=*p.was;const double dt=double(now-p.wasAt)/1000;if(now==p.wasAt)return;
+    const auto flies=drives?std::nullopt:wildFlight();const auto quick=[](const V3& v){return std::sqrt(mod::portals::dot(v,v));};
+    if(mod::portals::carried(was,at,dt,std::max(quick(p.speed),flies?quick(flies->speed):0))){p.was=at;p.wasAt=now;p.speed={};return;}   // put somewhere: he went through nothing on the way
     V3 speed{};for(size_t i=0;i<3;++i)speed[i]=(at[i]-was[i])/dt;
     for(size_t i=0;i<3;++i)p.speed[i]+=(speed[i]-p.speed[i])*std::min(1.,dt*20);                // (a frame is no measure: a stretch of them)
     p.was=at;p.wasAt=now;if(now<p.restsUntil||p.car)return;
-    if(const auto f=drives?std::nullopt:wildFlight())p.speed=f->speed;
+    if(flies)p.speed=flies->speed;
     const auto o=mod::portals::through(p.doors.all,was,at,p.speed,std::atan2(rows[3],rows[4])*Deg,drives?CarMiddle:Middle);if(!o)return;
     ++p.passed;p.restsUntil=now+RestMs;p.was.reset();p.flashAt=now;p.flash=p.doors.tints[o->out];cardsAt=0;
     if(drives){const auto r=mod::portals::turned(*o,rows);mod::drivenative::Transform t;for(size_t i=0;i<9;++i)t.rotation[i]=float(r[i]);for(size_t i=0;i<3;++i)t.position[i]=o->at[i]-r[6+i]*CarMiddle;

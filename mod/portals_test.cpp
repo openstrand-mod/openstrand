@@ -28,6 +28,9 @@ int main(){
      auto over=q;over[0].at[2]=2.6;over[0].tilt=-90;CHECK(!portals::through(over,{3.1,0,1},{2.9,0,1},{-3,0,0},270,1));const auto h=portals::through(over,{0,0,1},{0,0,1.7},{0,0,6},0,1);CHECK(h&&h->speed[0]>5.9);}
     // Whoever hardly moves comes out all the same, and far enough in front of it not to stand in it; some send him on quicker.
     {const auto o=portals::through(p,{0,49.99,2},{0,50.001,2},{0,.1,0},0);CHECK(o&&o->speed[0]>=portals::LeastOut-1e-9&&o->at[0]>=300+portals::ClearM-1e-9);p[0].quick=3;const auto f=portals::through(p,{0,49.9,2},{0,50.1,2},{0,10,0},0);CHECK(f&&std::fabs(f->speed[0]-30)<1e-6);p[0].quick=1;}
+    // Set down somewhere is not gone there, on foot or at the wheel; whoever runs, falls, flies or drives is, however long a picture takes.
+    CHECK(portals::carried({30,-6,150},{38,14,152},.012,5)&&portals::carried({0,0,0},{0,12,0},.012,0)&&portals::carried({0,0,0},{0,59,0},.016,120));
+    CHECK(!portals::carried({0,0,0},{0,.1,0},.016,6)&&!portals::carried({0,0,0},{0,4.8,0},.016,300)&&!portals::carried({0,0,0},{0,0,-5},.012,100)&&!portals::carried({0,0,0},{0,30,0},.3,100)&&!portals::carried({0,0,0},{1.5,0,0},.012,0));
     // Different sizes: the edge of the one is the edge of the other.
     {auto w=p;w[1].radius=6;const auto o=portals::through(w,{1.8,49.9,2},{1.8,50.1,2},{0,4,0},0);CHECK(o&&std::fabs(o->at[1]+5.4)<1e-6);}
     // Two on the way: the first one counts.

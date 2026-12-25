@@ -21,6 +21,15 @@ inline Frame frame(const Portal& p){
 // What looks this way before one, looks that way behind the other: half a turn about its own upright.
 inline Vec3 across(const Frame& a,const Frame& b,const Vec3& v,double wide=1){
     const double n=-dot(v,a.ahead),r=-dot(v,a.side)*wide,u=dot(v,a.top)*wide;return {b.ahead[0]*n+b.side[0]*r+b.top[0]*u,b.ahead[1]*n+b.side[1]*r+b.top[1]*u,b.ahead[2]*n+b.side[2]*r+b.top[2]*u};}
+// A way nobody goes by himself in that time: something else put him there (back at a checkpoint, set down beside a friend), so it led through nothing. fast: how quick he has been, m/s. A picture
+// that took long is told a moment later than what moved in it, so no way counts as shorter than two or three of them.
+inline bool carried(const Vec3& was,const Vec3& is,double seconds,double fast){
+#ifndef MUTANT_PORTALS_CARRIED
+    return std::hypot(is[0]-was[0],is[1]-was[1],is[2]-was[2])>3+(2*fast+60)*std::max(seconds,.05);
+#else
+    (void)was;(void)is;(void)seconds;(void)fast;return false;
+#endif
+}
 struct Passed { size_t in=0,out=0;Vec3 at{},speed{};double yaw=0;Frame from,to; };   // at: his middle on the other side; yaw: the way he faces there
 // Whether the way from `was` to `is` (the middle of somebody, or of a vehicle) led through one, and where to. faces: the way he looks now, degrees. half: how far his feet are under his middle, and
 // his head over it: what lies on the ground or hangs over him is touched with those first, and whoever steps over the rim of one that lies falls in.
