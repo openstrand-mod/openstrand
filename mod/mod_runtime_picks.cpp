@@ -16,13 +16,13 @@ namespace mod_runtime {
 #endif
 namespace {
 using Id=mod::pickkinds::Id;using St=mod::jobs::State;using mod::cues::Cue;
-constexpr double MeshMetres=260,TurnMetres=70,LightMetres=90;constexpr size_t MeshesMost=140,LightsMost=48;   // the game draws the nearest ones; those near enough to see it turn; those with a light of their own
+constexpr double MeshMetres=260,TurnMetres=70,LightMetres=90;constexpr size_t MeshesMost=140,LightsMost=48,TurnMost=40;   // the game draws the nearest ones; those near enough to see it turn; those with a light of their own
 constexpr float Bright=5200,Reach=5;                                                                       // of that light, in the game's own measure (lampkinds.h)
 constexpr uint64_t FillMs=600,SettleMs=20000;
 }
 struct Runtime::Picks {
     struct Lies { std::string id;const mod::pickart::Mesh* mesh=nullptr;std::array<double,3> at{};Id kind=Id::Crystal;unsigned tint=0,index=0; };
-    std::vector<Lies> lies;std::vector<mod::overlay::Pop> pops;uint64_t run=0,fillUntil=0,settled=0,saidAt=0;bool any=false;   // lies: what the game draws now
+    std::vector<Lies> lies;std::vector<mod::overlay::Pop> pops;uint64_t run=0,fillUntil=0,settled=0,saidAt=0;size_t settleNext=0;bool any=false;   // lies: what the game draws now
     std::optional<mod::cues::Box> box;bool boxNoted=false,ready=false,went=false,over=false;size_t boxSaid=0;unsigned reached=0;
 };
 // How long he still has it, milliseconds; anybody else as well.
@@ -41,7 +41,7 @@ void Runtime::tickPicks(uint64_t now){
     // The sounds of a job are here while one is loaded.
     if(run&&!p.box&&!p.boxNoted&&sampler){p.boxNoted=true;try{p.box.emplace(mod::cues::nativeApi(*sampler));}catch(const std::exception& e){note((std::string("CUE no sounds: ")+e.what()+"\n").c_str());}}
     if(p.box&&inWorldNow()){p.box->want(run!=nullptr,now);p.box->step(now);if(p.box->here()!=p.boxSaid){p.boxSaid=p.box->here();note(("CUE "+std::to_string(p.boxSaid)+" sounds are here "+p.box->why()+"\n").c_str());}}
-    if(!run){p.any=false;p.lies.clear();if(!p.box||!p.box->here())pickState.reset();return;}
+    if(!run){p.any=false;p.lies.clear();if(!p.box||p.box->idle())pickState.reset();return;}   // (a job that is gone before its sounds came: their files are still to be let go)
     if(p.run!=jobGlue->serial()){p.run=jobGlue->serial();p.any=mod::jobs::picksOf(run->job())>0;p.pops.clear();p.fillUntil=0;p.ready=p.went=p.over=false;p.reached=0;}
     const auto state=run->state();const uint64_t go=jobGlue->goAt();
     if(state==St::Held&&go>now&&go<=now+3200&&!p.ready){p.ready=true;cue(Cue::Ready);}
@@ -87,10 +87,10 @@ void Runtime::picksWant(std::vector<mod::scenery::Want>& wants,const mod::jobs::
 // Every frame: those near him turn.
 void Runtime::picksFrame(){
     if(!scenerySet||!pickState||pickState->lies.empty())return;
-    auto& p=*pickState;const uint64_t now=mod::nowMs();const bool settle=now>=p.settled+SettleMs;if(settle)p.settled=now;
+    auto& p=*pickState;const uint64_t now=mod::nowMs();const size_t due=now>=p.settled+SettleMs/TurnMost?p.settleNext++%TurnMost:TurnMost;if(due<TurnMost)p.settled=now;   // one of them at a time
     const auto eye=flyEditing?flycamView.at:anchorNow().pose.position;const double t=mod::overlay::clock();
-    for(auto& l:p.lies){if(!l.mesh||std::hypot(l.at[0]-eye[0],l.at[1]-eye[1],l.at[2]-eye[2])>TurnMetres||!scenerySet->entity(l.id))continue;
-        scenerySet->carry(l.id,mod::pickart::placed(*l.mesh,l.at,t));if(settle)scenerySet->settle(l.id);}}
+    for(size_t n=0;n<p.lies.size()&&n<TurnMost;++n){auto& l=p.lies[n];if(!l.mesh||std::hypot(l.at[0]-eye[0],l.at[1]-eye[1],l.at[2]-eye[2])>TurnMetres||!scenerySet->entity(l.id))continue;
+        scenerySet->carry(l.id,mod::pickart::placed(*l.mesh,l.at,t));if(n==due)scenerySet->settle(l.id);}}
 // In the picture: what is there now, what was just taken, and what he has of it.
 bool Runtime::picksPaint(mod::overlay::Scene& scene,std::string& key){
     const auto* run=jobGlue?jobGlue->runner():nullptr;if(!run||!pickState||!pickState->any)return false;

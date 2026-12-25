@@ -656,7 +656,7 @@ std::optional<Job> parse(const std::string& s,std::string* why,bool draft){
             for(auto& a:t.actions)if(a.kind==ActionKind::Spawn)if(auto why=trapopts::check(a.options,a.spawn,a.behaviour,&paths);!why.empty())bad(w+": "+why);}
         {std::vector<std::string> paths;for(auto& x:j.paths)paths.push_back(x.id);
          for(auto& o:j.objects)if(!o.fixed())if(auto why=trapopts::check(o.spawn.options,o.spawn.spawn,o.spawn.behaviour,&paths);!why.empty())bad("object "+o.id+": "+why);}}
-        if(peopleOf(j)>personkinds::PeopleMax)bad("at most "+std::to_string(personkinds::PeopleMax)+" people");
+        if(!draft&&peopleOf(j)>personkinds::PeopleMax)bad("at most "+std::to_string(personkinds::PeopleMax)+" people");
         adopt(j);if(j.objects.size()>ObjectsMax)bad("objects: at most 1000");
         if(!draft&&vehiclesOf(j)>vehiclekinds::Most)bad("objects: at most 8 vehicles");
         if(!draft&&weatherOf(j)>skykinds::Most)bad("objects: at most 6 of weather");

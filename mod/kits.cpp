@@ -1,4 +1,5 @@
 #include "kits.h"
+#include "personkinds.h"
 #include "gate.h"
 #include "../common/json.h"
 #include "scenerykinds.h"
@@ -46,7 +47,7 @@ std::optional<Kit> decode(const std::string& text,std::string* why){
         o.count=unsigned(n);
         for(auto& q:x.get("corners").items()){if(q.items().size()!=2||o.corners.size()>=32||!near(q.items()[0].real(),1000)||!near(q.items()[1].real(),1000))return no("a zone in it is out of range");o.corners.push_back({q.items()[0].real(),q.items()[1].real()});}
         if(x.has("low")&&x.has("high")){o.band=true;o.low=x.get("low").real();o.high=x.get("high").real();if(!near(o.low,1000)||!near(o.high,1000)||o.low>o.high)return no("a zone in it is out of range");}
-        for(auto& p:x.get("options").members()){if(!plain(p.first,40)||!plain(p.second.string(),64)||o.options.size()>=40)return no("a setting in it is not known");o.options[p.first]=p.second.string();}
+        for(auto& p:x.get("options").members()){if(!plain(p.first,40)||!plain(p.second.string(),personkinds::LineMax)||o.options.size()>=40)return no("a setting in it is not known");o.options[p.first]=p.second.string();}
         k.things.push_back(std::move(o));}
     if(k.things.empty())return no("nothing is in it");
     return k;}

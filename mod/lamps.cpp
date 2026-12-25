@@ -50,7 +50,7 @@ Api nativeApi(const discovery::Sampler& s){
     const auto world=[sp,slot,vtable]{uint64_t w=0,v=0;return sp->read(slot,&w,8)&&w&&sp->read(w,&v,8)&&v==vtable?w:0;};
     const auto graph=[sp,scene]{uint64_t v=0;return sp->read(scene,&v,8)?v:0;};
     const auto call=[sp](uint64_t w,uint64_t at,uint64_t node){uint64_t v=0,f=0;if(!sp->read(w,&v,8)||!sp->read(v+at,&f,8)||!f)return false;reinterpret_cast<void(*)(uint64_t,uint64_t)>(f)(w,node+Drawable);return true;};
-    Api a;a.world=world;
+    Api a;a.world=[world,graph]{const uint64_t w=world();return w?w*31+graph():0;};   // another scene is another world
     a.ready=[sp,files,file,like,resource]{
         std::string why;*like=0;if(!*file){gamefile::Uuid u{};gamefile::parseUuid(LikeUuid,u);*file=files.open(LikePath,u,why);return false;}
         const uint64_t o=files.object(*file,why);uint64_t vt=0,draws=0;if(!o){if(!why.empty()){files.close(*file);*file=0;}return false;}

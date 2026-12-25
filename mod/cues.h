@@ -42,6 +42,7 @@ public:
     void stop(Cue,unsigned ms);                                          // what is left of it fades out
     void step(uint64_t now);
     size_t here() const;                                                 // how many of them are loaded
+    bool idle() const;                                                   // no file is asked for and nothing sounds: it can go
     size_t sounding() const {return plays_.size();}
     std::string why() const {return why_;}                               // the first one that did not come, "" none
 private:

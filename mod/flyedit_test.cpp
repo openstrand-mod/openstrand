@@ -151,6 +151,12 @@ int main(){
      CHECK(t.e.apply("set mode race",{},9).ok&&t.e.valid()&&t.e.apply("set teams 3",{},9).ok&&!t.e.valid());CHECK(creator::deeds(t.e,{},"")[0].card.text=="Crates to steal need a base for every side: they are under Compete");CHECK(t.e.apply("set teams 0",{},9).ok&&!jobs::pointsOf(d)->crate);
      CHECK(t.e.apply("set crate 100",{},9).ok&&jobs::pointsOf(d)->sides==2&&t.e.valid()&&t.e.apply("set points 300",{},9).ok&&jobs::pointsOf(d)->crate==100);
      Bench n;CHECK(!n.e.apply("set crate 50",{},1).ok);}
+    // Somebody with two answers and something behind each: the first answer goes, and what hung on the second stays with it. The last line cannot go while something hangs on it.
+    {Bench t;auto go=[&](const std::string& l){return t.e.apply(l,{},9).ok;};const auto& d=t.e.draft();CHECK(go("put person:prepper 20 10 0")&&go("set field say1")&&go("write Hello there")&&go("set field answer1")&&go("write One")&&go("set field answer2")&&go("write Two"));
+     const std::string who=d.objects[0].id;CHECK(go("set heed 1")&&go("set field then")&&go("write first")&&go("set heed 2")&&go("set field then")&&go("write second")&&d.triggers.size()==2);
+     CHECK(go("set field answer1")&&go("write ")&&d.objects[0].talk.answers==std::vector<std::string>{"Two"}&&d.triggers.size()==1&&d.triggers[0].when.answer==1&&d.triggers[0].actions[0].text=="second");
+     CHECK(go("set field say1")&&!go("write ")&&d.objects[0].talk.lines.size()==1&&!go("set field say0")&&!go("set field zzz")&&!go("set heed 2")&&go("set heed 1"));
+     CHECK(go("put person:porter 40 10 0")&&go("set field say1")&&go("write Hi")&&go("set field answer1")&&go("write Yes")&&t.e.heed()==0&&go("sel "+who)&&t.e.heed()==1);}   // which answer is meant is his alone
     // A figure is as large as he likes, a ruin as large as it is.
     {Bench t;const auto shows=[&]{for(auto& r:creator::settings(t.e))if(r.look.label=="Size")return r.look.value;return std::string("no such row");};const auto& o=t.e.draft().objects;
      CHECK(t.e.apply("put look:figure 20 10 0",{},1).ok&&shows()=="2.5 m high"&&t.e.apply("set scale 1000",{},2).ok&&shows()=="25 m high"&&o[0].size==1000&&t.e.apply("set look scenery:figure_higgs",{},3).ok&&o[0].size==1000);

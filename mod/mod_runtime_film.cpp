@@ -87,10 +87,10 @@ bool Runtime::filmPaint(mod::overlay::Scene& scene,std::string& key){
     o.keys={{flyPadUsed||(people&&flyPad().buttons)?"B":"Esc","Skip"}};scene.play|=!f.now->builds;
     key+="+film|"+std::to_string(n.shot)+"|"+std::to_string(int(n.is))+"|"+std::to_string(f.reel.end());return true;}
 // ---- The game's controls while somebody speaks to him or a camera shows something: locked, and given back once nothing is held down any more ----
-void Runtime::sceneLock(uint64_t){if(!flyLock.take&&sampler)flyLock=mod::dialog::nativeLock(*sampler,0x4d464c59);if(!sceneLocked)sceneLocked=flyLock.take&&flyLock.take();}
+void Runtime::sceneLock(uint64_t){if(!sceneKeys.take&&sampler)sceneKeys=mod::dialog::nativeLock(*sampler,0x4d53434e);if(!sceneLocked)sceneLocked=sceneKeys.take&&sceneKeys.take();}   // 'MSCN': its own, so that nobody else's end gives his keys back
 void Runtime::tickSceneLock(uint64_t now){
     const bool on=talkView()||(filmOn()&&!film->now->builds);talkingNow.store(on||sceneLocked,std::memory_order_relaxed);
     if(on||talkKeys())sceneQuietFrom=now;
     if(on)sceneUnlockBy=now+4000;
-    if(sceneLocked&&!on&&(now>=sceneQuietFrom+250||now>=sceneUnlockBy)){if(flyLock.give)flyLock.give();sceneLocked=false;}}
+    if(sceneLocked&&!on&&(now>=sceneQuietFrom+250||now>=sceneUnlockBy)){if(sceneKeys.give)sceneKeys.give();sceneLocked=false;}}
 }

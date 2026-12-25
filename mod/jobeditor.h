@@ -177,7 +177,7 @@ public:
     void ground(std::function<std::optional<double>(double x,double z,double y)> g){ground_=std::move(g);}
     // How far a piece of scenery is sunk into uneven ground so that no side of it hangs over it: its lift there, 0 or less. Placed
     // pieces get it, and keep getting it where they go until their height is set by hand.
-    int sunk(const std::string& asset,const jobs::Point& at,float yaw) const;
+    int sunk(const std::string& asset,const jobs::Point& at,float yaw,unsigned size=100) const;
     // How many stand in the chosen row (`set row N` makes it another number): scenery end to end, 1 one piece alone; anything else between the two ends of its row; 0 neither.
     unsigned inRow() const;
     bool canRow() const;   // `row` has something to go on from: one thing there can be more of, or a row
@@ -185,7 +185,7 @@ public:
     std::vector<scene::Object> things() const;
     Writing writing() const;
     const jobs::Object* person() const;            // the one chosen, when it is somebody; nullptr
-    unsigned heed() const {const auto* p=person();return p&&heed_<=p->talk.answers.size()?heed_:0;}   // of a person: what is set now happens when they are heard out (0), or with that answer
+    unsigned heed() const {const auto* p=person();return p&&heedOf_==p->id&&heed_<=p->talk.answers.size()?heed_:0;}   // of a person: what is set now happens when they are heard out (0), or with that answer
     std::string heeded(const std::string& id) const {return heed()&&person()->id==id?id+"#"+std::to_string(heed()):id;}   // as scenejob names it
     bool canUndo() const {return !undo_.empty();}
     bool canRedo() const {return !redo_.empty();}
@@ -267,7 +267,7 @@ private:
     void post(size_t page,size_t row);
     std::function<bool(const std::string&)> post_;
     jobs::Job draft_;bool active_=false,shown_=false,managed_=true,dry_=false,recording_=false,recordingPath_=false;   // recordingPath_: a patrol route, not the line
-    std::vector<std::string> errors_;std::deque<jobs::Job> undo_,redo_;bool batch_=false,batched_=false;std::string setKey_,field_,fieldOf_;unsigned heed_=0;uint64_t setAt_=0;   // batch_: everything until its end is one step of undo; setKey_: the setting changed last
+    std::vector<std::string> errors_;std::deque<jobs::Job> undo_,redo_;bool batch_=false,batched_=false;std::string setKey_,field_,fieldOf_,heedOf_;unsigned heed_=0;uint64_t setAt_=0;   // batch_: everything until its end is one step of undo; setKey_: the setting changed last
     std::optional<Result> settingEdit(const std::vector<std::string>& w,uint64_t now);
     std::vector<jobs::Point> raw_;uint64_t rawAt_=0;unsigned finishRadius_=10;
     bool placing_=false;std::vector<std::array<double,2>> corners_;   // the polygon being placed

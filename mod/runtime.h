@@ -1613,7 +1613,7 @@ struct Runtime final {
     // A camera of the job shows something (film.h): asked for by a trigger, the opening of a job, or whoever builds one.
     struct Film;std::shared_ptr<Film> film;bool filmOn() const;void filmAsk(const mod::jobs::Job&,const std::vector<std::string>& ids,const std::string& why,bool builds=false);void tickFilm(uint64_t now);bool filmFrame(uint64_t now);bool filmPaint(mod::overlay::Scene&,std::string& key);
     struct Returns;std::shared_ptr<Returns> returns;void tickReturns(uint64_t now);bool returnsPaint(mod::overlay::Scene&,std::string& key);void wildDrop();   // whoever falls is back at his last checkpoint (returns.h)
-    bool sceneLocked=false;uint64_t sceneUnlockBy=0,sceneQuietFrom=0;void sceneLock(uint64_t now);void tickSceneLock(uint64_t now);
+    mod::dialog::Lock sceneKeys;bool sceneLocked=false;uint64_t sceneUnlockBy=0,sceneQuietFrom=0;void sceneLock(uint64_t now);void tickSceneLock(uint64_t now);
     bool talkView() const;bool talkBegin(uint64_t now);void talkTick(uint64_t now);void talkCamera(uint64_t now);bool talkPaint(mod::overlay::Scene&,std::string& key);uint32_t talkKeys() const;   // somebody speaks to him, with a camera of its own (talkview.h)
     // What lies about to be picked up (picks.h, mod_runtime_picks.cpp), and the short sounds of a job.
     struct Picks;std::shared_ptr<Picks> pickState;std::map<std::string,mod::lamps::Lamp> pickLamps;uint64_t picksGive(mod::pickkinds::Id,uint64_t player=0) const;bool picksAny() const;std::set<std::string> picksDrawn() const;void tickPicks(uint64_t now);void picksWant(std::vector<mod::scenery::Want>&,const mod::jobs::Job*);void picksFrame();bool picksPaint(mod::overlay::Scene&,std::string& key);void cue(mod::cues::Cue);

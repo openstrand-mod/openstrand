@@ -725,10 +725,10 @@ int main(){
       {bool line=false;for(auto& l:scenejob::links(d.draft()))line|=l.first==p&&l.second==m;assert(line);}
       std::string why;jobeditor::Editor y;assert(y.load(d.document(),&why)&&y.things()==d.things()&&y.document()==d.document());
       assert(go("dup 20 10 0")&&jobs::peopleOf(d.draft())==2&&go("del")&&go("sel "+p));
-      // The second answer goes: what came with it is near him again. Without words nothing follows any more; deleted, nothing is left of it.
+      // The second answer goes, and what came with it is near him again. Deleted, nothing is left of the person.
       assert(say("answer2","")&&who().talk.answers.size()==1&&d.valid());for(auto& t:d.draft().triggers)assert(t.when.kind!=W::Talk||t.when.answer<2);
-      assert(say("say2","")&&say("say1","")&&who().talk.lines.empty()&&who().talk.answers.empty()&&!scenejob::mustTalk(d.draft(),p)&&d.valid());for(auto& t:d.draft().triggers)assert(t.when.kind!=W::Talk);
-      assert(go("del")&&!jobs::peopleOf(d.draft())&&d.valid()&&go("undo")&&jobs::peopleOf(d.draft())==1);
+      assert(say("say2","")&&!say("say1","")&&who().talk.lines.size()==1&&scenejob::mustTalk(d.draft(),p)&&d.valid());   // the last words stay while something hangs on them
+      assert(go("del")&&!jobs::peopleOf(d.draft())&&d.valid());for(auto& t:d.draft().triggers)assert(t.when.kind!=W::Talk);assert(go("undo")&&jobs::peopleOf(d.draft())==1);
       for(int i=0;i<60;++i)go("put person:guard "+std::to_string(i*3)+" 10 50");assert(jobs::peopleOf(d.draft())==personkinds::PeopleMax&&d.valid());}
      // A match made from the air: zones to hold, weather, the hour, the rules. Points come back out of the document as they went in.
      {jobeditor::Editor d;d.apply("new",at(0,0),1);auto go=[&](const std::string& l){return d.apply(l,at(0,0)).ok;};

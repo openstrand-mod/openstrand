@@ -7,6 +7,7 @@ void Box::want(bool on,uint64_t now){
             gamefile::Uuid u{};std::string why;o.file=gamefile::parseUuid(s.uuid,u)?api_.files.open(s.file,u,why):0;if(!o.file){o.failed=true;if(why_.empty())why_=std::string(s.file)+": "+why;}}
         return;}
     if(on_&&!offAt_)offAt_=now;}
+bool Box::idle() const {for(auto& o:all_)if(o.file)return false;return plays_.empty();}
 size_t Box::here() const {size_t n=0;for(auto& o:all_)n+=o.object!=0;return n;}
 bool Box::play(Cue c,const std::array<double,3>& at,uint64_t now){
     auto& o=all_[size_t(c)];if(!o.object||plays_.size()>=Together||(o.last&&now<o.last+SameMs))return false;

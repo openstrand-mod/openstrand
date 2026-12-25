@@ -358,8 +358,8 @@ bool Editor::canRow() const {
     if(selected_.empty()||(selected_.size()>1&&selected_!=fence_))return false;
     for(auto& o:things())if(o.id==selected_.front())return o.kind!=scene::Kind::Start&&o.kind!=scene::Kind::Finish&&o.kind!=scene::Kind::Patrol;
     return false;}
-int Editor::sunk(const std::string& asset,const jobs::Point& at,float yaw) const {
-    const auto* k=scenerykinds::find(asset);if(!k||!ground_)return 0;
+int Editor::sunk(const std::string& asset,const jobs::Point& at,float yaw,unsigned size) const {
+    const auto* kind=scenerykinds::find(asset);if(!kind||!ground_)return 0;const auto grown=scenerykinds::grown(*kind,size);const auto* k=&grown;
     // Under its corners, a little in from them. A corner far below is not uneven ground: the piece stands on something, or at an edge.
     const double a=yaw*3.14159265358979/180,c=std::cos(a),s=std::sin(a),most=std::min(6.,k->h*.025);double low=0;
     for(int i=0;i<4;++i){const double x=(i&1?.45:-.45)*k->w*.1,y=(i&2?.45:-.45)*k->d*.1;
@@ -978,16 +978,18 @@ std::optional<Result> Editor::settingEdit(const std::vector<std::string>& w,uint
             s.change({first},"",[](scene::Object& o){o.group.clear();});const scene::Object one=*s.find(first);const auto* kind=scenerykinds::find(one.asset);if(!kind)return refuse("this build has no such piece of scenery");const auto piece=scenerykinds::grown(*kind,scene::sizeOf(one));
             const bool sits=sunk_.count(first)&&sunk_[first]==one.lift;const double a=one.yaw*3.14159265358979/180,wide=piece.w*.099;
             for(int64_t i=1;i<*num;++i){auto o=one;o.at.x+=double(i)*wide*std::cos(a);o.at.z-=double(i)*wide*std::sin(a);if(ground_)if(const auto y=ground_(o.at.x,o.at.z,o.at.y))o.at.y=*y;
-                if(sits)o.lift=sunk(o.asset,o.at,o.yaw);
+                if(sits)o.lift=sunk(o.asset,o.at,o.yaw,scene::sizeOf(o));
                 const auto id=s.place(o);if(sits)sunk_[id]=o.lift;ids.push_back(id);}
             if(ids.size()>1)s.group(ids);
             const std::string mark="row "+first;if(!(mark==setKey_&&now&&now<setAt_+1500&&!undo_.empty()))remember();setKey_=mark;setAt_=now;
             draft_=scenejob::compose(draft_,s.objects());changed();selected_=ids;fence_=ids;return done(*num>1?value+" in a row":"one alone");}
         // A person: who it is, how they stand, whether they turn to whoever comes; what follows when they were heard out, or with one answer (heed).
-        if(k=="heed"){if(!person()||!whole(0,int64_t(personkinds::AnswersMax)))return refuse("set heed 0 to 3");heed_=unsigned(*num);return done(heed_?"with answer "+value:"when they were heard out");}
+        if(k=="heed"){if(!person()||!whole(0,int64_t(personkinds::AnswersMax)))return refuse("set heed 0 to 3");if(uint64_t(*num)>person()->talk.answers.size())return refuse("they have no such answer");heed_=unsigned(*num);heedOf_=person()->id;return done(heed_?"with answer "+value:"when they were heard out");}
         if(k=="ending"){const auto* one=s.find(keep.front());const bool lies=one&&one->kind==K::Pick;if((!person()&&!lies)||!whole(-1,1))return refuse("set ending -1, 0 or 1");jobs::Job j=draft_;if(!scenejob::setEnding(j,lies?one->id:heeded(person()->id),int(*num)))return refuse(lies||person()->talk.any()?"at most 500 things happen in a job":"give them something to say first");
             remember();draft_=j;const auto held=selected_;changed();selected_=held;return done(*num>0?"the job is done with that":*num<0?"the job is lost with that":"the job goes on");}
-        if(k=="field"){const auto* one=s.find(keep.front());const bool cam=one&&((one->kind==K::Camera&&value=="words")||(one->kind==K::Pick&&value=="then"));if(!person()&&!cam)return refuse("choose somebody first");field_=value;fieldOf_=cam?one->id:person()->id;return done("write it");}
+        if(k=="field"){const auto* one=s.find(keep.front());const bool cam=one&&((one->kind==K::Camera&&value=="words")||(one->kind==K::Pick&&value=="then"));if(!person()&&!cam)return refuse("choose somebody first");
+            if(!cam){const auto numbered=[&](const char* of,size_t most){const std::string p=of;return value.size()==p.size()+1&&value.rfind(p,0)==0&&value.back()>='1'&&size_t(value.back()-'0')<=most;};if(value!="call"&&value!="then"&&!numbered("say",personkinds::LinesMax)&&!numbered("answer",personkinds::AnswersMax))return refuse("set field say1, answer1, call or then");}
+            field_=value;fieldOf_=cam?one->id:person()->id;return done("write it");}
         if(k=="pose"||k=="looks"||(k=="look"&&personkinds::is(value))){
             if(k=="pose"?personkinds::pose(value)<0:k=="look"?!jobs::characterKnown(value):!whole(0,1))return refuse(k=="pose"?"there is no such pose":k=="look"?"this build has nobody called "+value:"set looks 0 or 1");
             if(!s.change(keep,"",[&](scene::Object& o){if(o.kind!=K::Person)return;if(k=="look")o.asset=value;else if(k=="pose"){if(personkinds::pose(value))o.options[k]=value;else o.options.erase(k);}else if(*num)o.options.erase(k);else o.options[k]="0";}))return done("nothing to change");
@@ -1003,7 +1005,7 @@ std::optional<Result> Editor::settingEdit(const std::vector<std::string>& w,uint
             const auto* kind=k=="look"?pickkinds::find(value):nullptr;
             if(k=="look"?!kind:k=="tint"?pickkinds::tint(value)<0:k=="lift"?!whole(0,pickkinds::LiftMax):k=="returns"?!whole(0,int64_t(pickkinds::BackMax)):k=="worth"?!whole(int64_t(pickkinds::WorthMin),int64_t(pickkinds::WorthMax)):k=="first"?!whole(0,1):!whole(0,int64_t(pickkinds::Most)))
                 return refuse(k=="look"?"there is nothing like that to pick up":k=="tint"?"there is no such colour":k=="lift"?"0 to 200 m":k=="returns"?"0 for never, to 600 seconds":k=="worth"?"1 to 100 points":k=="first"?"set first 0 or 1":"set enough N, 0 all of them");
-            if(k=="enough"){const auto i=one->options.find("tint");scenejob::setEnoughOf(j,i==one->options.end()?std::string(pickkinds::Tints[0].id):i->second,unsigned(*num));scenejob::prune(j);if(!same)remember();setKey_=mark;setAt_=now;draft_=j;changed();selected_=keep;return done(*num?value+" of them are enough":"all of them");}
+            if(k=="enough"){const auto* is=pickkinds::find(one->asset);if(!is||is->id!=pickkinds::Id::Crystal)return refuse("only crystals are collected");const auto i=one->options.find("tint");scenejob::setEnoughOf(j,i==one->options.end()?std::string(pickkinds::Tints[0].id):i->second,unsigned(*num));scenejob::prune(j);if(!same)remember();setKey_=mark;setAt_=now;draft_=j;changed();selected_=keep;return done(*num?value+" of them are enough":"all of them");}
             if(!s.change(keep,"",[&](scene::Object& o){if(o.kind!=K::Pick)return;const auto* is=pickkinds::find(o.asset);const bool crystal=is&&is->id==pickkinds::Id::Crystal;
                 if(k=="look"){if(o.asset==value)return;o.asset=value;const auto keepTint=o.options.count("tint")?o.options["tint"]:std::string();o.options.clear();if(kind->id==pickkinds::Id::Crystal&&!keepTint.empty())o.options["tint"]=keepTint;}
                 else if(k=="lift")o.lift=int(*num);
@@ -1021,7 +1023,7 @@ std::optional<Result> Editor::settingEdit(const std::vector<std::string>& w,uint
                 if(o.kind==K::Person&&k=="lift"){o.lift=int(std::clamp<int64_t>(*num,scenerykinds::LiftMin,scenerykinds::LiftMax));return;}
                 if(o.kind!=K::Structure||!scenerykinds::is(o.asset))return;
                 if(k=="look"){o.asset=value;const auto* piece=scenerykinds::find(value);if(piece->solid()||scene::sizeOf(o)>scenerykinds::sizeMost(*piece))o.options.erase("scale");o.radius=scenerykinds::grown(*piece,scene::sizeOf(o)).radius();}else if(k=="lift")o.lift=int(std::clamp<int64_t>(*num,scenerykinds::LiftMin,scenerykinds::LiftMax));else o.tilt=int(std::clamp<int64_t>(*num,-scenerykinds::TiltMax,scenerykinds::TiltMax));}))return done("nothing to change");
-            if(k=="look")for(auto& id:keep)if(const auto* o=s.find(id);o&&scenerykinds::is(o->asset)&&sunk_.count(id)&&sunk_[id]==o->lift){const int to=sunk(o->asset,o->at,o->yaw);s.change({id},"",[&](scene::Object& x){x.lift=to;});sunk_[id]=to;}
+            if(k=="look")for(auto& id:keep)if(const auto* o=s.find(id);o&&scenerykinds::is(o->asset)&&sunk_.count(id)&&sunk_[id]==o->lift){const int to=sunk(o->asset,o->at,o->yaw,scene::sizeOf(*o));s.change({id},"",[&](scene::Object& x){x.lift=to;});sunk_[id]=to;}
             // Stepped through quickly it is one step of undo.
             std::string mark=k;for(auto& id:keep)mark+=" "+id;if(!(mark==setKey_&&now&&now<setAt_+1500&&!undo_.empty()))remember();setKey_=mark;setAt_=now;
             draft_=scenejob::compose(draft_,s.objects());const auto held=selected_;changed();selected_=held;return done(k=="look"?"another one":k=="lift"?"raised by "+value+" dm":"tilted by "+value);}
@@ -1029,6 +1031,7 @@ std::optional<Result> Editor::settingEdit(const std::vector<std::string>& w,uint
             if(!num||*num<int64_t(scenerykinds::SizeMin)||*num>int64_t(scenerykinds::SizeMax))return refuse("set scale PERCENT, 5 to 3000");
             if(!s.change(keep,"",[&](scene::Object& o){const auto* piece=o.kind==K::Structure?scenerykinds::find(o.asset):nullptr;if(!piece||piece->solid())return;
                 const unsigned to=std::min(unsigned(*num),scenerykinds::sizeMost(*piece));if(to==scenerykinds::SizeOwn)o.options.erase(k);else o.options[k]=std::to_string(to);o.radius=scenerykinds::grown(*piece,to).radius();}))return done("nothing to change");
+            for(auto& id:keep)if(const auto* o=s.find(id);o&&scenerykinds::is(o->asset)&&sunk_.count(id)&&sunk_[id]==o->lift){const int to=sunk(o->asset,o->at,o->yaw,scene::sizeOf(*o));if(to!=o->lift)s.change({id},"",[&](scene::Object& x){x.lift=to;});sunk_[id]=to;}
             std::string mark=k;for(auto& id:keep)mark+=" "+id;if(!(mark==setKey_&&now&&now<setAt_+1500&&!undo_.empty()))remember();setKey_=mark;setAt_=now;
             draft_=scenejob::compose(draft_,s.objects());const auto held=selected_;changed();selected_=held;return done(*num==int64_t(scenerykinds::SizeOwn)?"as large as it is by itself":value+"% of its size");}
         if(k=="shine"){   // a piece of scenery: the light it gives, "own" for what it does by itself
@@ -1184,8 +1187,13 @@ std::optional<Result> Editor::sceneEdit(const std::vector<std::string>& w,uint64
             jobs::Object* o=nullptr;for(auto& x:j.objects)if(x.id==id)o=&x;
             const auto put=[&](std::vector<std::string>& l,size_t at,size_t most){if(at<=l.size()){if(t.empty())l.erase(l.begin()+long(at)-1);else l[at-1]=t;}else if(!t.empty()&&l.size()<most)l.push_back(t);};
             if(f=="call")o->talk.call=t;else if(f=="then"){if(!scenejob::setMessage(j,heeded(id),t))return refuse("give them something to say first");}
-            else if(const size_t a=n("say")){put(o->talk.lines,a,personkinds::LinesMax);if(o->talk.lines.empty())o->talk.answers.clear();}
-            else if(const size_t b=n("answer")){if(o->talk.lines.empty())return refuse("give them something to say first");put(o->talk.answers,b,personkinds::AnswersMax);}
+            else if(const size_t a=n("say")){
+                if(t.empty()&&o->talk.lines.size()==1&&a==1){for(auto& x:j.triggers)if(x.when.kind==jobs::WhenKind::Talk&&x.when.ref==id)return refuse("give them something to say first");}   // something hangs on it
+                put(o->talk.lines,a,personkinds::LinesMax);if(o->talk.lines.empty())o->talk.answers.clear();}
+            else if(const size_t b=n("answer")){if(o->talk.lines.empty())return refuse("give them something to say first");
+                // An answer that is gone takes what hangs on it with it, and those after it move up with theirs.
+                if(t.empty()&&b<=o->talk.answers.size()){const auto up=[&](jobs::When& w){if(w.kind!=jobs::WhenKind::Talk||w.ref!=id||!w.answer)return;if(w.answer==b)w.answer=unsigned(personkinds::AnswersMax)+1;else if(w.answer>b)--w.answer;};for(auto& x:j.triggers){up(x.when);for(auto& y:x.also)up(y);}}
+                put(o->talk.answers,b,personkinds::AnswersMax);}
             scenejob::prune(j,nullptr);if(j.triggers.size()>jobs::TriggersMax)return refuse("this job is full");
             remember();draft_=j;changed();selected_=keep;return done(t.empty()?"no text":f=="call"?"they call: "+t:f=="then"?"message: "+t:f[0]=='s'?"they say: "+t:"an answer: "+t);}
         if(field_=="then"&&!keep.empty()&&fieldOf_==keep.front()&&jobs::pickIndex(j,keep.front())>=0){if(!scenejob::setMessage(j,keep.front(),t))return refuse("at most 500 things happen in a job");field_.clear();remember();draft_=j;changed();selected_=keep;return done(t.empty()?"no message":"message: "+t);}
@@ -1208,7 +1216,7 @@ std::optional<Result> Editor::sceneEdit(const std::vector<std::string>& w,uint64
             if(!managed_)return refuse("this job has its own stages");
             bool zones=false;for(auto& a:draft_.areas)zones|=a.capture;
             const auto* p=jobs::pointsOf(draft_);const unsigned sides=p?p->sides:0,back=p?p->back:jobs::BackDefault,crate=p?p->crate:0;unsigned to=!p?100:p->cases<250?250:p->cases<500?500:p->cases<1000?1000:0;
-            if(!to&&zones)to=100;
+            if(!to&&(zones||jobs::shoots(draft_)||crate))to=100;
             remember();auto& l=draft_.stages[0].objectives;l.clear();
             if(!to)return set("no points: the job ends when it is done");
             jobs::Objective o;o.kind=jobs::ObjectiveKind::Points;o.cases=to;o.seconds=600;o.sides=sides;o.back=back;o.crate=crate;l.push_back(o);
@@ -1265,7 +1273,7 @@ std::optional<Result> Editor::sceneEdit(const std::vector<std::string>& w,uint64
         if(!ground_||ids.size()>64)return;
         for(auto& id:ids){const auto* o=s.find(id);if(!o||!scenerykinds::is(o->asset))continue;
             const auto had=sunk_.find(id);if(had==sunk_.end()?!(fresh&&o->lift<=0):had->second!=o->lift)continue;
-            const int to=sunk(o->asset,o->at,o->yaw);if(to!=o->lift)s.change({id},"",[&](scene::Object& x){x.lift=to;});sunk_[id]=to;}};
+            const int to=sunk(o->asset,o->at,o->yaw,scene::sizeOf(*o));if(to!=o->lift)s.change({id},"",[&](scene::Object& x){x.lift=to;});sunk_[id]=to;}};
     // Things that go somewhere together each stand on their own ground; the first is where it was put.
     auto settle=[&](const std::vector<std::string>& ids){
         if(!ground_||ids.size()<2||ids.size()>64)return;

@@ -578,7 +578,7 @@ void moveRows(Rows& r,const jobs::Job& j,const scene::Object& o){
     const bool round=mk::round(m),told=!scenejob::tellers(j,o.id).empty();
     if(k->shifts){far("Forward","moveon",m.on,-mk::ShiftMax,"Not at all","How far it goes the way it faces. Less than 0: backwards.");far("To the right","moveside",m.side,-mk::ShiftMax,"Not at all","As it faces. Less than 0: to the left.");
         far("Up","moveup",m.up,-mk::ShiftMax,"Not at all","A lift, or a wall that sinks into the ground: less than 0.");r.number("Turns on the way","moveturn",m.turn,-mk::TurnMax,mk::TurnMax,"\xc2\xb0","How far it has turned when it is there.",15,m.turn!=0);}
-    else if(!round){r.number("Opens","moveturn",m.turn,-mk::TurnMax,mk::TurnMax,"\xc2\xb0","How far. Less than 0: the other way.",15);const bool door=k->near==motion::Hinge::Left;
+    else if(!round){r.number("Opens","moveturn",m.turn,-mk::TurnMax,mk::TurnMax,"\xc2\xb0","How far. Less than 0: the other way.",15);{auto& q=r.v.back();if(m.turn>0&&m.turn<=15)q.less="set moveturn -15";else if(m.turn<0&&m.turn>=-15)q.more="set moveturn 15";}const bool door=k->near==motion::Hinge::Left;
         r.choice("Hinge","movefar",m.far?"1":"0",door?std::vector<std::pair<std::string,std::string>>{{"0","Left"},{"1","Right"}}:std::vector<std::pair<std::string,std::string>>{{"0","At its back"},{"1","At its front"}},"The edge that stays where it is.",m.far);}
     else{if(k->axis==motion::Axis::Up)far("Circle","moveon",m.on,0,"On the spot","How far from it the middle of its circle is, the way it faces. On the spot it turns about itself.");
         r.choice("Which way","moveturn",m.turn<0?"-360":"360",{{"360","Clockwise"},{"-360","The other way"}},"",m.turn<0);}

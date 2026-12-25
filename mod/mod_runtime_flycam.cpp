@@ -830,7 +830,8 @@ bool flycamAllowed(Runtime& r){return r.inWorldNow()&&!(r.cache.local.flags&(ds:
     void Runtime::tickJobBase(uint64_t now){
         const auto* run=jobGlue?jobGlue->runner():nullptr;const auto* base=run&&run->state()==mod::jobs::State::Running?run->base():nullptr;(void)now;
         // Who plays with him is told in the first moments; whose side he is on follows from it, so it is waited for, and once more looked at.
-        const bool again=jobBaseRun==jobGlue->serial();if(!base||run->elapsed()<1500||(again&&(base->id==jobBaseId||run->elapsed()>12000))||!inWorldNow()||!anchorNow().entity)return;
+        if(!base)return;
+        const bool again=jobBaseRun==jobGlue->serial();if(run->elapsed()<1500||(again&&(base->id==jobBaseId||run->elapsed()>12000))||!inWorldNow()||!anchorNow().entity)return;
         jobBaseRun=jobGlue->serial();jobBaseId=base->id;
         const auto at=mod::jobs::middle(*base);const auto& to=run->job().start.at;unsigned n=0;for(const auto id:run->players())n+=id<config.playerId;
         const double turn=double(n)*2.399963,wide=std::min(4.,base->circle?base->radius*.6:4.),yaw=std::atan2(to.x-at.x,to.z-at.z);   // each a place of his own

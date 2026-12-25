@@ -14,6 +14,8 @@ std::string keyOf(const V& v){
     if(!v.isObject()||v.members().empty())return {};
     if(const V* i=field(v,"id");i&&i->isString())return "#"+i->string();
     const auto& m=v.members().front();return m.first+(m.second.isString()?":"+m.second.string():std::string());}
+// What people say, their answers (the triggers name them by number) and the cameras of a scene come one after the other: never put together out of two.
+bool ordered(const std::string& k){return k=="lines"||k=="answers"||k=="show";}
 bool keyed(const V& a){std::set<std::string> s;for(auto& x:a.items()){const auto k=keyOf(x);if(k.empty()||!s.insert(k).second)return false;}return true;}
 const V* element(const V& a,const std::string& k){for(auto& x:a.items())if(keyOf(x)==k)return &x;return nullptr;}
 std::optional<V> three(const V* b,const V* m,const V* t){
@@ -26,7 +28,8 @@ std::optional<V> three(const V* b,const V* m,const V* t){
     if(m->isObject()&&t->isObject()&&!m->members().empty()&&!t->members().empty()&&m->members().front().first!=t->members().front().first)return *m;
     if(m->isObject()&&t->isObject()&&m->get("asset").string()!=t->get("asset").string())return *m;   // another thing under a name used before (undone, then something else placed)
     if(m->isObject()&&t->isObject()){
-        V o=V::object();auto put=[&](const std::string& k){if(o.has(k))return;if(auto v=three(b&&b->isObject()?field(*b,k):nullptr,field(*m,k),field(*t,k)))o.set(k,std::move(*v));};
+        V o=V::object();auto put=[&](const std::string& k){if(o.has(k))return;const V* was=b&&b->isObject()?field(*b,k):nullptr;if(ordered(k)&&field(*m,k)&&field(*t,k)){o.set(k,same(field(*m,k),was)?*field(*t,k):*field(*m,k));return;}
+            if(auto v=three(was,field(*m,k),field(*t,k)))o.set(k,std::move(*v));};
         for(auto& x:t->members())put(x.first);
         for(auto& x:m->members())put(x.first);
         return o;}
@@ -54,7 +57,7 @@ std::optional<jobs::Job> together(const std::string& base,const std::string& min
     try{auto j=jobs::parse(merge(base,mine,theirs),why,true);if(!j)return std::nullopt;
         // Together they placed more than a job may have: the last ones go.
         for(size_t i=j->objects.size();i-->0;){const auto& o=j->objects[i];
-            if((!o.vehicle.empty()&&jobs::vehiclesOf(*j)>vehiclekinds::Most)||(!o.weather.empty()&&jobs::weatherOf(*j)>skykinds::Most)||(!o.force.empty()&&jobs::forcesOf(*j)>forcekinds::Most)||(!o.cargo.empty()&&(cargokinds::own(o.cargo)?jobs::gearOf(*j)>cargokinds::GearMost:jobs::ownCargo(*j)>jobs::CasesMax)))j->objects.erase(j->objects.begin()+long(i));}
+            if((!o.vehicle.empty()&&jobs::vehiclesOf(*j)>vehiclekinds::Most)||(!o.weather.empty()&&jobs::weatherOf(*j)>skykinds::Most)||(!o.force.empty()&&jobs::forcesOf(*j)>forcekinds::Most)||(!o.person.empty()&&jobs::peopleOf(*j)>personkinds::PeopleMax)||(o.camera&&jobs::camerasOf(*j)>shotkinds::Most)||(!o.pick.empty()&&jobs::picksOf(*j)>pickkinds::Most)||(!o.cargo.empty()&&(cargokinds::own(o.cargo)?jobs::gearOf(*j)>cargokinds::GearMost:jobs::ownCargo(*j)>jobs::CasesMax)))j->objects.erase(j->objects.begin()+long(i));}
         scenejob::bringAll(*j);return scenejob::compose(*j,scenejob::objects(*j));}
     catch(const std::exception& e){if(why)*why=e.what();return std::nullopt;}}
 }
